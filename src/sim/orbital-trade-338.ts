@@ -1,4 +1,5 @@
 import {isOrdinaryApparel279} from './apparel-trade-279.ts';
+import {APPAREL_TRADE_MATERIAL_VALUES_279} from './apparel-trade-279.ts';
 import {isSmithingApparel267} from './smithing-apparel-267.ts';
 import {ticksUntilRot} from './food-preservation.ts';
 import {tradeCatalogueEntry} from './trade-catalogue.ts';
@@ -38,19 +39,20 @@ const BULK_338=set(['silver','component','advanced-component','steel','wood','pl
  'kibble','pemmican',
  // Schema 358: Core DevilstrandCloth is in the Textiles category this trader handles.
  'devilstrand']);
-const EXOTIC_338=set(['silver','component','advanced-component','gold','plasteel','glitterworld-medicine','neutroamine','beer','novel','prosthetic-arm','prosthetic-leg','ai-core']);
-const EXPENSIVE_SIMPLE_338=set(['component','advanced-component','gold','ai-core','novel','prosthetic-arm','prosthetic-leg','survival-meal']);
+const EXOTIC_338=set(['silver','component','advanced-component','gold','plasteel','glitterworld-medicine','neutroamine','beer','novel','prosthetic-arm','prosthetic-leg','bionic-leg','bionic-eye','bionic-heart','bionic-arm','bionic-spine','bionic-stomach','bionic-ear','bionic-jaw','bionic-tongue','ai-core']);
+const EXPENSIVE_SIMPLE_338=set(['component','advanced-component','gold','ai-core','novel','prosthetic-arm','prosthetic-leg','bionic-leg','bionic-eye','bionic-heart','bionic-arm','bionic-spine','bionic-stomach','bionic-ear','bionic-jaw','bionic-tongue','survival-meal']);
 /** Core tradeability All; the shared catalogue keeps them closed elsewhere. */
 const OPENED_338=set(['chemfuel','kibble']);
 const clothing338=(item:ItemId):boolean=>isOrdinaryApparel279(item)||isSmithingApparel267(item);
 /** Trader-side handling, both directions unless `side` is the player's sale
  * of a BuyExpensiveSimple item. */
-export function orbitalWillTrade338(kind:OrbitalKind,item:ItemId,side:'buy'|'sell'):boolean {
+export function orbitalWillTrade338(kind:OrbitalKind,item:ItemId,side:'buy'|'sell',version=Number.MAX_SAFE_INTEGER):boolean {
+ if(version>=383&&(kind==='bulk'&&Object.hasOwn(APPAREL_TRADE_MATERIAL_VALUES_279,item)||kind==='exotic'&&item==='hyperweave'))return true;
  if(kind==='bulk'&&(BULK_338.has(item)||clothing338(item))||kind==='exotic'&&EXOTIC_338.has(item))return true;
  return side==='sell'&&EXPENSIVE_SIMPLE_338.has(item);
 }
 /** A pile a ship of this kind may hold: its stock or what it bought. */
-export const orbitalMayHold338=(kind:OrbitalKind,item:ItemId):boolean=>orbitalWillTrade338(kind,item,'sell');
+export const orbitalMayHold338=(kind:OrbitalKind,item:ItemId,version=Number.MAX_SAFE_INTEGER):boolean=>orbitalWillTrade338(kind,item,'sell',version);
 /** Orbital_BulkGoods StockGenerator_MarketValue BasicClothing (7~15) then
  * Clothing (3~5): the schema 332 caravan draw per garment (def by value
  * weight, stuff, quality). Unrepresented defs and stuffs keep their weight
@@ -76,15 +78,16 @@ export function orbitalClothing338(state:{rng:number},version=338):{item:ItemId;
 const TECH_HEDIFF_338:readonly (ItemId|null)[]=Object.freeze([...Array<null>(17).fill(null),'prosthetic-leg','prosthetic-arm',null,null,null,null,null]);
 /** Orbital_Exotic StockGenerator_Tag TechHediff: 3~5 distinct defs, equal
  * weight, one unit each. */
-export function orbitalTechHediff338(state:{rng:number}):ItemId[] {
+const TECH_HEDIFF_383:readonly (ItemId|null)[]=Object.freeze([null,null,null,'bionic-eye','bionic-arm','bionic-leg','bionic-spine','bionic-heart','bionic-stomach',null,'bionic-ear','bionic-tongue','bionic-jaw',...TECH_HEDIFF_338.slice(13)]);
+export function orbitalTechHediff338(state:{rng:number},version=338):ItemId[] {
  const remaining=TECH_HEDIFF_338.map((_,i)=>i),out:ItemId[]=[];
  for(let k=integer(state,3,5);k>0&&remaining.length;k--){
-  const index=remaining.splice(Math.min(remaining.length-1,Math.floor(random(state)*remaining.length)),1)[0]!,item=TECH_HEDIFF_338[index];
+  const index=remaining.splice(Math.min(remaining.length-1,Math.floor(random(state)*remaining.length)),1)[0]!,item=(version>=383?TECH_HEDIFF_383:TECH_HEDIFF_338)[index];
   if(item)out.push(item);
  }
  return out;
 }
-export function orbitalItemRefusal338(pile:MaterialPile,side:'buy'|'sell',tick:number,kind:OrbitalKind):string|undefined {
+export function orbitalItemRefusal338(pile:MaterialPile,side:'buy'|'sell',tick:number,kind:OrbitalKind,version=Number.MAX_SAFE_INTEGER):string|undefined {
  const e=tradeCatalogueEntry(pile.item);
  if(!e||pile.quantity<=0||ticksUntilRot(pile,tick)<=0)return 'Objet indisponible ou sans profil commercial.';
  if(pile.kind==='weapon'||pile.unfinished||pile.corpse||pile.humanCorpse||pile.mechCorpse||pile.kind==='apparel'&&!clothing338(pile.item))return 'Ce profil orbital ne commerce pas cet objet.';
@@ -92,5 +95,5 @@ export function orbitalItemRefusal338(pile:MaterialPile,side:'buy'|'sell',tick:n
  if(side==='sell'&&!e.playerCanSell&&!opened||side==='buy'&&!e.playerCanBuy&&!opened)return 'Cet objet ne peut pas être échangé dans ce sens.';
  // Core TradeUtility.PlayerSellableNow: apparel worn by a corpse.
  if(side==='sell'&&pile.apparel?.corpseWear284===true)return 'Personne n’achète un vêtement porté par un mort.';
- if(!orbitalWillTrade338(kind,pile.item,side))return 'Ce profil orbital ne commerce pas cette catégorie.';
+ if(!orbitalWillTrade338(kind,pile.item,side,version))return 'Ce profil orbital ne commerce pas cette catégorie.';
 }

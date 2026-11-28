@@ -1,6 +1,7 @@
 import {revokeActorRecordSource297} from './actor-record-source-297.ts';
 import {isSchema286OrLater} from './schema-compatibility-257.ts';
 import {captureLinkedStorageOwners286,type LinkedStorageOwner286,type LinkedStorageOwners286} from './linked-storage-owners-286.ts';
+import {isBookcaseKind383} from './bookcase-383.ts';
 import {validLinkedStorageWorld286,validLinkedStorageRegistryShape286} from './linked-storage-save-286.ts';
 import {cloneLinkedShelfPolicy286,sameLinkedShelfPolicy286,patchLinkedShelfPolicy286,validLinkedShelfPolicy286} from './linked-storage-policy-286.ts';
 import {removalWritesMutable259,sealRemovalOriginal259,type MapRemovalWrite259} from './map-removal-writes-259.ts';
@@ -91,6 +92,7 @@ class Draft {
  }
  link(selected:readonly LinkedStorageOwner286[]):string|undefined{
   const source=selected[0]!,sourceLink=source.building.shelf!.linked286;
+  if(selected.some(o=>isBookcaseKind383(o.building.kind)!==isBookcaseKind383(source.building.kind)))return 'Les bibliothèques et les étagères ont des catégories de stockage différentes.';
   if(sourceLink&&selected.every(o=>o.building.shelf!.linked286?.groupId===sourceLink.groupId))return;
   let destination:LinkedStorageGroup286;
   if(sourceLink)destination=this.mutableGroup(sourceLink.groupId)!;

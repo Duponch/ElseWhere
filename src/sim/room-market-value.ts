@@ -11,6 +11,7 @@ import { structureMaxHp } from './thing-damage-rules.ts';
 import { roundTradeSilver, tradeHealthFactor } from './trade-prices.ts';
 import type { ConstructionMaterial } from './building-materials.ts';
 import {barricadeStuff382} from './barricade-382.ts';
+import {isBookcaseKind383} from './bookcase-383.ts';
 import type { FloorKind } from './flooring.ts';
 import type { Resource, ResourceKind, Structure, StructureKind, Tile } from './types.ts';
 
@@ -83,7 +84,7 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'ancient-road-lamp':def(0,400,'pass-through',{steel:15}),
   'ship-chunk':def(0,12000,'pass-through',{component:11,steel:40}),
   vent:def(0,400,'impassable',{steel:30}),
-  shelf:def(20,500,'pass-through'),'small-shelf':def(10,250,'pass-through'),
+  shelf:def(20,500,'pass-through'),'small-shelf':def(10,250,'pass-through'),bookcase:def(20,500,'pass-through'),'small-bookcase':def(10,250,'pass-through'),
   'spike-trap':def(45,3200,'standable'),
   'electric-crematorium':def(150,4500,'impassable',{steel:20,component:2}),
   bedroll:def(40,600,'standable',{},true),
@@ -193,7 +194,7 @@ export function structureRoomStandable(kind: StructureKind): boolean {
 export function structureRoomMarketValue(structure: Structure): number {
   const d = coreDef(structure.kind);
   const material = d.stuff && structure.material ? structure.material : undefined;
-  const barricade=structure.kind==='barricade'?barricadeStuff382(material):undefined;
+  const barricade=structure.kind==='barricade'||isBookcaseKind383(structure.kind)?barricadeStuff382(material):undefined;
   const factors = barricade?{workFactor:barricade.work,workOffset:barricade.offset}:material ? FURNITURE_MATERIALS[material as keyof typeof FURNITURE_MATERIALS] : undefined;
   if (material && !factors) throw new RangeError(`Unmapped building material: ${material}`);
   const stuffValue = d.stuff * (material ? MATERIAL_VALUE[material] : UNKNOWN_STUFF_VALUE);

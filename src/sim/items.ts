@@ -1,6 +1,7 @@
 import {PROSTHETIC_ITEM_DEFINITIONS_273} from './prosthetic-content-273.ts';
 import {SHELL_ITEM_DEFINITIONS_357} from './ied-traps-357.ts';
-import { GARMENT_ITEM_DEFINITIONS312,HAT_ITEM_DEFINITIONS353,DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358 } from './apparel-definitions.ts';
+import { GARMENT_ITEM_DEFINITIONS312,HAT_ITEM_DEFINITIONS353,DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358,SPECIAL_APPAREL_ITEM_DEFINITIONS_383 } from './apparel-definitions.ts';
+import {SPECIAL_FABRIC_ITEM_DEFINITIONS_383} from './special-textiles-383.ts';
 import { DEVILSTRAND_FABRIC_358 } from './devilstrand-358.ts';
 import {SPEAR_ITEM_DEFINITIONS_272} from './spear-content-272.ts';
 import {SHORT_BOW_COLOR_316} from './short-bow-316.ts';
@@ -56,6 +57,8 @@ export const ITEM_DEFINITIONS = Object.freeze({
   ...ANIMAL_ITEM_DEFINITIONS_256,
   ...BIOME_ITEM_DEFINITIONS,
   ...TEXTILE_APPAREL_ITEM_DEFINITIONS308,
+  ...SPECIAL_APPAREL_ITEM_DEFINITIONS_383,
+  ...SPECIAL_FABRIC_ITEM_DEFINITIONS_383,
   ...GARMENT_ITEM_DEFINITIONS312,
   'unfinished-tshirt':Object.freeze({label:'T-shirt inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   'unfinished-jacket':Object.freeze({label:'Blouson inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),

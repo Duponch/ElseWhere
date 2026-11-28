@@ -4,6 +4,7 @@ import {isTextileApparelItem308,isTextileMaterial308} from '../../src/sim/textil
 import {isGarmentItem312,isHatItem353} from '../../src/sim/apparel-definitions.ts';
 import {isCookingAnimalProduct353} from '../../src/sim/cooking-ingredients-353.ts';
 import {isDevilstrandItem358} from '../../src/sim/devilstrand-358.ts';
+import {isSpecialApparel383,isSpecialTextileMaterial383,isFutureSpecialTextileItem383} from '../../src/sim/special-textiles-383.ts';
 import {unavailableEcologyItem} from '../../src/sim/cave-products-256.ts';
 import {deserializeWorld,serializeWorld} from '../../src/sim/serialization.ts';
 import type {World} from '../../src/sim/types.ts';
@@ -51,6 +52,13 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<383&&Object.hasOwn(o,'beer')&&Object.hasOwn(o,'ambrosia383'))delete o.ambrosia383;
+  if(version<383&&Object.hasOwn(o,'activeColor383'))delete o.activeColor383;
+  if(version<383){
+    if(Array.isArray(o.allowedItems)&&Array.isArray(o.allowedMaterials)){o.allowedItems=o.allowedItems.filter(i=>!isSpecialApparel383(i));o.allowedMaterials=o.allowedMaterials.filter(m=>!isSpecialTextileMaterial383(m));}
+    if(typeof o.recipe==='string'&&o.filters&&typeof o.filters==='object'&&!Array.isArray(o.filters))for(const k of Object.keys(o.filters))if(isFutureSpecialTextileItem383(k)||isSpecialTextileMaterial383(k))delete (o.filters as Record<string,unknown>)[k];
+    if(o.items&&typeof o.items==='object'&&!Array.isArray(o.items))for(const k of Object.keys(o.items))if(isFutureSpecialTextileItem383(k))delete (o.items as Record<string,unknown>)[k];
+  }
   if(version<382&&o.research&&typeof o.research==='object'&&!Array.isArray(o.research)){
     const research=o.research as Record<string,unknown>;delete research.electricity;delete research.passiveCooler;
   }
@@ -150,7 +158,7 @@ export function stripFutureContent(value:unknown,version:number):void {
   if(version<352&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).letters352;
   // Schema 349: the lessons' record of a tutorial game.
   if(version<349&&value&&typeof value==='object'&&!Array.isArray(value)){const tutorial=((value as Record<string,{tutorial347?:Record<string,unknown>}>).gameProfile)?.tutorial347;if(tutorial)delete tutorial.lessons349;}
-  if(version<382)strip(value,version);
+  if(version<383)strip(value,version);
 }
 
 /** The reference for a number-only migration step from `version`: the same

@@ -37,7 +37,7 @@ const mechanites:Readonly<Record<string,MechaniteKind307>>={FibrousMechanites:'f
 const parasites:Readonly<Record<string,ParasiteKind306>>={GutWorms:'gut-worms',MuscleParasites:'muscle-parasites'};
 const ageConditions=ANIMAL_AGE_CONDITION_DEFINITIONS_256;
 const alcoholDefs=new Set(['AlcoholHigh','AlcoholTolerance','AlcoholAddiction','Hangover','AlcoholHangover','Cirrhosis','AlcoholBrainDamage']);
-const systemic=new Set(['BloodLoss','Heatstroke','Hypothermia','Malnutrition','CryptosleepSickness','Flu','WoundInfection','ToxicBuildup','Anesthetic','FoodPoisoning','PenoxycylineHigh','AmbrosiaHigh','AmbrosiaTolerance',...alcoholDefs,...Object.keys(immune),...Object.keys(mechanites),...Object.keys(parasites),...Object.keys(ageConditions)]);
+const systemic=new Set(['BloodLoss','Heatstroke','Hypothermia','Malnutrition','CryptosleepSickness','Flu','WoundInfection','ToxicBuildup','Anesthetic','FoodPoisoning','PenoxycylineHigh','AmbrosiaHigh','AmbrosiaTolerance','AmbrosiaAddiction',...alcoholDefs,...Object.keys(immune),...Object.keys(mechanites),...Object.keys(parasites),...Object.keys(ageConditions)]);
 export const isStoredHumanMedicalDef=(def:string)=>systemic.has(def);
 const scaled=(raw:number,unit:number)=>Math.max(0,Math.min(unit,Math.round(raw*unit)));
 const f=Math.fround;
@@ -99,6 +99,14 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
  const {w,notes}=ctx;
  if(!p.health)return;
  const rows=items(node,'healthTracker/hediffSet/hediffs').filter(r=>options?.sourceLimitCore===undefined||(num(r,'tickAdded')??0)<=options.sourceLimitCore).sort((a,b)=>(num(a,'tickAdded')??0)-(num(b,'tickAdded')??0));
+ if(w.schemaVersion>=383){
+  const take=drugRecord(node,'Ambrosia'),last=num(take,'lastTakenTicks')??0,count=num(take,'timesTakenThisDay')??0,day=num(take,'thisDay')??0,observed=options?.sourceLimitCore??effectiveCore297(w);
+  if(take){
+   if(Number.isSafeInteger(last)&&last>=0&&last<=observed&&last<=p.health.tick*10+9&&Number.isSafeInteger(count)&&count>=0&&count<=60000&&Number.isSafeInteger(day)&&day>=0&&day<=Math.floor(observed/60000)){
+    (p.health.ambrosia382??={}).take383={lastTakenCore:last,timesTaken:count,day};notes.def('health','Historique de prise : Ambrosia','exact','Ambrosia');
+   }else notes.def('health','Historique de prise : Ambrosia','dropped',undefined,'Le reçu de consommation source est hors de la chronologie réelle admissible.');
+  }
+ }
  let alcoholResult:{represented:boolean;why?:string}|undefined;
  for(const row of rows){
   const def=text(row,'def')??'';if(!isStoredHumanMedicalDef(def))continue;
@@ -115,11 +123,13 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
    if(validCryptosleepSicknessState256(receipt)){h.cryptosleepSickness=receipt;represented=true;}
   }else if(Object.hasOwn(ageConditions,def)){
    const result=ageCondition(h,row,def as AnimalAgeConditionKind256,bornAt,age);({represented,exact,why}=result);
-  }else if(def==='AmbrosiaTolerance'||def==='AmbrosiaHigh'){
-   const sourceBirth=num(row,'tickAdded'),key=def==='AmbrosiaHigh'?'high':'tolerance';
-   if(w.schemaVersion>=382&&sourceBirth!==undefined&&Number.isSafeInteger(sourceBirth)&&sourceBirth>=0&&sourceBirth<=observed&&Number.isSafeInteger(age)&&age>=0&&severity!==undefined&&severity>0&&severity<=1&&!h.ambrosia382?.[key]){
-    (h.ambrosia382??={})[key]={bornAtCore:sourceBirth,ageCore:age,severity:f(severity)};represented=true;exact=false;
-    why='Sévérité, âge et progression Core repris ; consommation d’ambroisie, dépendance et politique de prise non raccordées.';
+  }else if(def==='AmbrosiaTolerance'||def==='AmbrosiaHigh'||def==='AmbrosiaAddiction'){
+   const sourceBirth=num(row,'tickAdded'),key=def==='AmbrosiaHigh'?'high':def==='AmbrosiaTolerance'?'tolerance':'addiction',need=key==='addiction'?num(items(node,'needs/needs').find(n=>text(n,'def')==='Chemical_Ambrosia'),'curLevel'):undefined;
+   if(w.schemaVersion>=(key==='addiction'?383:382)&&sourceBirth!==undefined&&Number.isSafeInteger(sourceBirth)&&sourceBirth>=0&&sourceBirth<=observed&&Number.isSafeInteger(age)&&age>=0&&severity!==undefined&&severity>0&&severity<=1&&!h.ambrosia382?.[key]&&(key!=='addiction'||need!==undefined&&need>=0&&need<=1)){
+    const receipt={bornAtCore:sourceBirth,ageCore:age,severity:f(severity)};
+    if(key==='addiction')(h.ambrosia382??={}).addiction={...receipt,need:f(need!)};else(h.ambrosia382??={})[key]=receipt;
+    represented=true;exact=w.schemaVersion>=383;
+    why=exact?undefined:'Sévérité, âge et progression Core repris ; consommation d’ambroisie, dépendance et politique de prise non raccordées.';
    }else why='Affection sans date, sévérité ou identité de dose clinique admissible.';
   }else if(alcoholDefs.has(def)){
    if(alcoholResult){notes.def('health',def,alcoholResult.represented?'adapted':'dropped',alcoholResult.represented?def:undefined,alcoholResult.why);continue;}

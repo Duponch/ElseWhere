@@ -2,7 +2,7 @@ import {medicalCivilTick271,validMedicalCivilHeader271} from './suspended-human-
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
 import {isSchema277OrLater} from './schema-compatibility-257.ts';
 import {isAnimalSpecies} from './animal-species.ts';
-import {hasAlcoholConsumeMarker265,validAlcoholConsumePawnShape265,validAlcoholConsumeTransport265} from './alcohol-consume-save-265.ts';
+import {hasChemicalConsumeMarker383,validAlcoholConsumePawnShape265,validAlcoholConsumeTransport265} from './alcohol-consume-save-265.ts';
 import type {VomitState} from './food-poisoning.ts';
 import type {MedicalRecord} from './injury-types.ts';
 import {campaignPhysicalCaptures} from './campaign-people.ts';
@@ -71,7 +71,7 @@ export function validAlcoholWorld265(world:World,version:number=world.schemaVers
     if(a.vomitRequestedAt!==undefined){const edge=toxicVomitEngagement256(p,slot.validationTick);if(!spatial||!groupPawnInterval256(p.id,a.vomitRequestedAt,600,1)||!edge||edge.startCore>a.vomitRequestedAt||edge.endCore<=slot.validationTick*10||!pawnBody(p).canBeAwake)return false;}
     if(a.bingeRequestedAt!==undefined&&(!spatial||!groupPawnInterval256(p.id,a.bingeRequestedAt,60,1)||a.bingeRequestedAt<(slot.validationTick-1)*10))return false;
    }
-   if(hasAlcoholConsumeMarker265(p)&&(slot.simulation!=='local'||!validAlcoholConsumePawnShape265(p,version,capture.world??world)))return false;
+   if(hasChemicalConsumeMarker383(p)&&(slot.simulation!=='local'||!validAlcoholConsumePawnShape265(p,version,capture.world??world)))return false;
    if(!validPenoxycylineIntake337(p,version,capture.world??world,slot.simulation==='local'))return false;
    const tolerance=p.recreation?.tolerance as Record<string,unknown>|undefined,bored=p.recreation?.bored as Record<string,unknown>|undefined;
    if(tolerance&&('chemical'in tolerance||bored&&'chemical'in bored)){

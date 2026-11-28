@@ -8,7 +8,7 @@ import {isSchema273OrLater,isSchema278OrLater,isSchema283OrLater} from './schema
 import {validBillWorkerPolicy283} from './bill-worker-rules-283.ts';
 import {validBillReservePauseState289} from './bill-pause-rules-289.ts';
 import {isApparelCountRecipe278,newApparelCountFilter278,validApparelCountFilter278,countedApparelProducts278} from './apparel-count-278.ts';
-import {isProstheticRecipe273} from './prosthetic-content-273.ts';
+import {isBionicRecipe383,isProstheticRecipe273} from './prosthetic-content-273.ts';
 import {isSchema272OrLater,isSchema269OrLater,isSchema270OrLater} from './schema-compatibility-257.ts';
 import {isSpearItem272} from './spear-content-272.ts';
 import {isLongswordItem270} from './longsword-content-270.ts';
@@ -36,18 +36,19 @@ import type { CookingBill, BillSettings } from './cooking-types.ts';
 import type {StagingGeometryReader} from './staging-validation.ts';
 import { SCHEMA_VERSION,type Cell,type Structure,type World } from './types.ts';
 import {isDevilstrandItem358} from './devilstrand-358.ts';
+import {isSpecialTextileMaterial383,isFutureSpecialTextileItem383} from './special-textiles-383.ts';
 
 export const COOK_TICKS=60; // 300 reference work / 10 local ticks × campfire factor 2.
 export const INGREDIENT_UNITS=10; // 0.5 nutrition for the supported raw ingredients.
 export function newCookingBill(id:number,recipe:ProductionRecipe='simple-meal',version:number=SCHEMA_VERSION):CookingBill {
-  const inputs=PRODUCTION_RECIPES[recipe].inputs.filter(i=>(isSchema272OrLater(version)||!isSpearItem272(i))&&(version>=270||!isLongswordItem270(i))&&(version>=269||!isMaceItem269(i))&&(version>=267||!isSmithingProduct267(i))&&!unavailableEcologyItem(i,version)&&(version>=197||!V219_ITEM_IDS.some(future=>future===i))&&(version>=308||!isTailoring(recipe)||!isTextileMaterial308(i))&&(version>=353||!isCookingAnimalProduct353(i)&&!isHatItem353(i))&&(version>=358||!isDevilstrandItem358(i)));
+  const inputs=PRODUCTION_RECIPES[recipe].inputs.filter(i=>(isSchema272OrLater(version)||!isSpearItem272(i))&&(version>=270||!isLongswordItem270(i))&&(version>=269||!isMaceItem269(i))&&(version>=267||!isSmithingProduct267(i))&&!unavailableEcologyItem(i,version)&&(version>=197||!V219_ITEM_IDS.some(future=>future===i))&&(version>=308||!isTailoring(recipe)||!isTextileMaterial308(i))&&(version>=353||!isCookingAnimalProduct353(i)&&!isHatItem353(i))&&(version>=358||!isDevilstrandItem358(i))&&(version>=383||!isTailoring(recipe)||!isSpecialTextileMaterial383(i)));
   return {id,recipe,mode:'times',target:1,suspended:false,filters:Object.fromEntries(inputs.map(i=>[i,isCremationRecipe(recipe)?i==='human-corpse':isSmithingRecipe267(recipe)?smithingInitialMaterial267(i as import('./smithing-content-267.ts').SmithingMaterial267,recipe):(recipe==='smelt-slag'||!isSmeltingRecipe(recipe))&&!isBurnApparelRecipe(recipe)&&(recipe!=='chemfuel-from-organics'||(BIOFUEL_INITIAL_ORGANICS as readonly string[]).includes(i))&&cookingDefaultAllowed353(i)])),radius:999,destination:isCremationRecipe(recipe)||isBurnApparelRecipe(recipe)?'drop':'stockpile',
     ...(recipe==='smelt-weapon'||recipe==='smelt-apparel'||isBurnApparelRecipe(recipe))?{smeltFilter:{hpMin:0,hpMax:100,qualityMin:'awful',qualityMax:'legendary'}}:{},
     ...isCremationRecipe(recipe)?{cremationFilter:{colonists:true,strangers:true,fresh:true,rotting:true,desiccated:true}}:{},
     ...(isSchema278OrLater(version)&&isApparelCountRecipe278(recipe)?{apparelCount:newApparelCountFilter278(version)}:{})};
 }
 export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-meal',version:number=SCHEMA_VERSION):value is BillSettings {
-  if(isProstheticRecipe273(recipe)&&!isSchema273OrLater(version))return false;
+  if(isProstheticRecipe273(recipe)&&(!isSchema273OrLater(version)||isBionicRecipe383(recipe)&&version<383))return false;
   if(isSmithingRecipe267(recipe)&&!smithingRecipeAvailable267(recipe,version)||recipe==='smelt-apparel'&&!isSchema267OrLater(version))return false;
   if(recipe==='brew-wort'&&version<265)return false;
   if(recipe==='smelt-slag'&&version<256)return false;
@@ -86,10 +87,10 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   return Object.keys(v).every(k=>['id','recipe','mode','target','suspended','filters','radius','destination',...smelting?['smeltFilter']:[],...cremation?['cremationFilter']:[],...apparelCount?['apparelCount']:[],...worker?['worker']:[],...reservePause?['reservePause']:[]].includes(k))
     &&(smelting||cremation?['times','forever']:['times','until','forever']).includes(v.mode)&&Number.isSafeInteger(v.target)&&v.target>=0&&v.target<=9999
     &&typeof v.suspended==='boolean'&&!!v.filters&&typeof v.filters==='object'&&!Array.isArray(v.filters)
-    &&Object.keys(v.filters).every(i=>(PRODUCTION_RECIPES[recipe].inputs as readonly string[]).includes(i)&&(isSchema272OrLater(version)||!isSpearItem272(i))&&(isSchema269OrLater(version)||!isMaceItem269(i))&&(isSchema270OrLater(version)||!isLongswordItem270(i))&&(version>=267||!isSmithingProduct267(i))&&(version>=265||i!=='hops')&&!unavailableEcologyItem(i,version)&&(version>=197||!V219_ITEM_IDS.some(future=>future===i))&&(version>=308||!isTailoring(recipe)||!isTextileMaterial308(i))&&(version>=353||!isCookingAnimalProduct353(i)&&!isHatItem353(i))&&(version>=358||!isDevilstrandItem358(i)))
+    &&Object.keys(v.filters).every(i=>(PRODUCTION_RECIPES[recipe].inputs as readonly string[]).includes(i)&&(isSchema272OrLater(version)||!isSpearItem272(i))&&(isSchema269OrLater(version)||!isMaceItem269(i))&&(isSchema270OrLater(version)||!isLongswordItem270(i))&&(version>=267||!isSmithingProduct267(i))&&(version>=265||i!=='hops')&&!unavailableEcologyItem(i,version)&&(version>=197||!V219_ITEM_IDS.some(future=>future===i))&&(version>=308||!isTailoring(recipe)||!isTextileMaterial308(i))&&(version>=353||!isCookingAnimalProduct353(i)&&!isHatItem353(i))&&(version>=358||!isDevilstrandItem358(i))&&(version>=383||!isTailoring(recipe)||!isSpecialTextileMaterial383(i)))
     // Old carcass filters stay absent after migration and therefore reject new
     // sources. Only a new bill or explicit settings can opt into those inputs.
-    &&PRODUCTION_RECIPES[recipe].inputs.every(i=>typeof v.filters[i]==='boolean'||(isSmithingProduct267(i)||isMaceItem269(i)||isLongswordItem270(i)||isSpearItem272(i)||i==='hops'&&recipe!=='brew-wort'||isFutureEcologyItem256(i)||V219_ITEM_IDS.some(future=>future===i)||isTailoring(recipe)&&isTextileMaterial308(i)||isCookingAnimalProduct353(i)||isHatItem353(i)||isDevilstrandItem358(i)||(['milk','muffalo-wool'].includes(i)?version<120:['hare-meat','potato','corn',...V91_ITEM_IDS,...V190_ITEM_IDS].includes(i)))&&v.filters[i]===undefined)
+    &&PRODUCTION_RECIPES[recipe].inputs.every(i=>typeof v.filters[i]==='boolean'||(isSmithingProduct267(i)||isMaceItem269(i)||isLongswordItem270(i)||isSpearItem272(i)||i==='hops'&&recipe!=='brew-wort'||isFutureEcologyItem256(i)||V219_ITEM_IDS.some(future=>future===i)||isTailoring(recipe)&&isTextileMaterial308(i)||isCookingAnimalProduct353(i)||isHatItem353(i)||isDevilstrandItem358(i)||isFutureSpecialTextileItem383(i)||isTailoring(recipe)&&isSpecialTextileMaterial383(i)||(['milk','muffalo-wool'].includes(i)?version<120:['hare-meat','potato','corn',...V91_ITEM_IDS,...V190_ITEM_IDS].includes(i)))&&v.filters[i]===undefined)
     &&Number.isFinite(v.radius)&&v.radius>=0&&v.radius<=999&&(cremation||isBurnApparelRecipe(recipe)?v.destination==='drop':['stockpile','drop'].includes(v.destination));
 }
 /** Reference resource counter includes stored items and current task cargo.

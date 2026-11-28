@@ -1,6 +1,7 @@
 import {APPAREL,type ApparelItem,type ApparelFamily,type ApparelMaterial} from './apparel-definitions.ts';
 import {TEXTILE_MATERIALS308,TEXTILE_MATERIAL_FACTS308,type TextileApparelItem308,type TextileMaterial308} from './textile-apparel-308.ts';
 import {DEVILSTRAND_FABRIC_358} from './devilstrand-358.ts';
+import {SPECIAL_TEXTILE_FACTS_383,type SpecialApparelItem383} from './special-textiles-383.ts';
 
 /** Core1.6.4871 ordinary textiles already represented by the tailoring chain.
  * Values are knowledge, not permission to trade raw textiles in any channel. */
@@ -9,8 +10,9 @@ export const APPAREL_TRADE_MATERIAL_VALUES_279:Readonly<Record<ApparelMaterial,n
  ...Object.fromEntries(TEXTILE_MATERIALS308.map(m=>[m,TEXTILE_MATERIAL_FACTS308[m].marketValue])) as Record<TextileMaterial308,number>,
  // Schema 358: Core DevilstrandCloth MarketValue 5.5.
  devilstrand:DEVILSTRAND_FABRIC_358.marketValue,
+ synthread:SPECIAL_TEXTILE_FACTS_383.synthread.marketValue,hyperweave:SPECIAL_TEXTILE_FACTS_383.hyperweave.marketValue,thrumbofur:SPECIAL_TEXTILE_FACTS_383.thrumbofur.marketValue,
 });
-export type OrdinaryApparelItem279=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|'devilstrand-tuque';
+export type OrdinaryApparelItem279=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|'devilstrand-tuque'|SpecialApparelItem383;
 export interface ApparelTradeProfile279 {
  readonly family:ApparelFamily;
  readonly material:ApparelMaterial;

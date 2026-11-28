@@ -11,7 +11,7 @@ import {attachGeneratedAnimalGrowth256} from '../src/sim/animal-growth-runtime-2
 import {animalNutritionMax,adultAgeTicks} from '../src/sim/animal-life.ts';
 import {effectiveCore297,effectiveLocal297} from '../src/sim/core-phase-297.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import {recordShipCasketFilthMovement277} from '../src/sim/filth.ts';
+import {recordAnimalFilthMovement383} from '../src/sim/filth.ts';
 import {createAnimalMedicalRecord256} from '../src/sim/animal-clinical-age-v256.ts';
 import {reconcileAnimalHealth,delayAnimalImpact} from '../src/sim/wildlife-health.ts';
 import {BLOOD_UNIT} from '../src/sim/injury-rules.ts';
@@ -67,7 +67,7 @@ test('one Core12 fine arrival spends carried filth exactly once, and its own pha
  world.filth={rng:1,items:[],cleaned:0};animal.filthFeet={carried:[{kind:'slime',thickness:2}]};
  until(world,11);
  const reference=structuredClone(world),ref=reference.wildlife!.animals.find(a=>a.id===animal.id)!;
- recordShipCasketFilthMovement277(reference,ref);
+ recordAnimalFilthMovement383(reference,ref);
  core(world);
  expect(world.phaseCore297).toBe(2);expect(world.filth!.rng).toBe(reference.filth!.rng);expect(animal.filthFeet).toEqual(ref.filthFeet);
  expect(world.filth!.items.map(f=>[f.kind,f.x,f.z,f.thickness])).toEqual(reference.filth!.items.map(f=>[f.kind,f.x,f.z,f.thickness]));

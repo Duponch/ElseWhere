@@ -52,6 +52,7 @@ import { craftingQuality,craftingSkill } from './crafting-quality.ts';
 import { learnSkill } from './skills.ts';
 import { healthRandom } from './health.ts';
 import { newApparelState, type ApparelItem } from './apparel-rules.ts';
+import {drawManufacturedApparelColor383} from './apparel-active-color-383.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
 import { isComponentRecipe,isTailoring, PRODUCTION_RECIPES, PRODUCTION_WORK_SCALE, productionStationUsable, productionWorkTotal, recipeProduct, taskRecipe, taskWork, validSurvivalMealIngredients, validFineMealIngredients, validFineMealBulkIngredients, validLavishMealIngredients, validLavishMealBulkIngredients, validVegetarianFineMealIngredients, validVegetarianFineMealBulkIngredients, validVegetarianLavishMealIngredients, validVegetarianLavishMealBulkIngredients, validCarnivoreFineMealIngredients, validCarnivoreFineMealBulkIngredients, validCarnivoreLavishMealIngredients, validCarnivoreLavishMealBulkIngredients } from './production-recipes.ts';
 import { processProductionOutput, type ProductionContext } from './production-output.ts';
@@ -220,7 +221,9 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   const rice=task.ingredients.filter(i=>i.item==='rice').reduce((n,i)=>n+i.quantity,0),item=smith?smithingProduct267(smith.smithingWork!.recipe,smith.smithingWork!.material):recipeProduct(taskRecipe(task),task.ingredients,material);
   const potato=task.ingredients.filter(i=>i.item==='potato').reduce((n,i)=>n+i.quantity,0),corn=task.ingredients.filter(i=>i.item==='corn').reduce((n,i)=>n+i.quantity,0);
   if(isTailoring(task.recipe)&&!Number.isSafeInteger((world.tailoring?.completed??0)+1))return;
-  const random={rng:world.rng},apparel=smithing&&!isSmithingWeaponRecipe267(task.recipe)||isTailoring(task.recipe)||isFlakRecipe(task.recipe)?{...newApparelState(item as ApparelItem,material,world.schemaVersion),quality:craftingQuality(craftingSkill(pawn).level,()=>healthRandom(random),useInspiration360(world,pawn,'creativity'))}:undefined;
+  const random={rng:world.rng},isGarment=smithing&&!isSmithingWeaponRecipe267(task.recipe)||isTailoring(task.recipe)||isFlakRecipe(task.recipe);
+  const activeColor=isGarment&&world.schemaVersion>=383?drawManufacturedApparelColor383(item,()=>healthRandom(random)):undefined;
+  const apparel=isGarment?{...newApparelState(item as ApparelItem,material,world.schemaVersion),...(activeColor?{activeColor383:activeColor}:{}),quality:craftingQuality(craftingSkill(pawn).level,()=>healthRandom(random),useInspiration360(world,pawn,'creativity'))}:undefined;
   const weapon=isGunRecipe(task.recipe)||isSmithingWeaponRecipe267(task.recipe)?{...newWeaponState(item as WeaponItem),quality:craftingQuality(craftingSkill(pawn).level,()=>healthRandom(random),useInspiration360(world,pawn,'creativity'))}:undefined;
   const foodPoison=world.schemaVersion>=89&&culinary&&!kibble&&!brewing?foodPoisonFromRecipe(roomCleanliness(world,pawn),(pawn.skills.cooking?.level??0),()=>healthRandom(random)):undefined;
   const medicineSkill=medicine?completedMedicineSkill(pawn,task.workTicks??0):undefined;

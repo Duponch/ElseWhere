@@ -26,7 +26,7 @@ const aliases:Readonly<Record<string,string>>={
  'small-shelf':'small-shelf',horseshoe:'horseshoes','animal-bed':'animal-sleeping-spot','medical-bed':'hospital-bed',
  sword:'longsword',gun:'revolver',cross:'medicine',shirt:'shirt',limb:'prosthetic-leg',paint:'palette',food:'meal',pot:'cooking-pot',drop:'chemfuel',flag:'factions',sensors:'ship-sensors',
  'rotate-left':'rotate-left','rotate-right':'rotate-right','clear-orders':'cancel','manage-work':'travail','toggle-draft':'shield',mobilize:'shield','target-shot':'target','target-melee':'longsword','fire-at-will':'revolver',
- ieds:'ied-high-explosive','tree-sowing':'resource-tree',firefoam:'foam','ship-cryptosleep':'ship-casket','ship-basics':'rocket',prosthetics:'prosthetic-leg',cryptosleep:'casket','long-blades':'longsword',brewing:'brewery','geothermal-power':'geothermal-generator','biofuel-refining':'refinery','nutrient-paste':'paste-dispenser','deep-drilling':'drill','sterile-materials':'sterile-tile','drug-production':'drug-lab','penoxycyline-production':'drug-lab','medicine-production':'medicine','gun-turrets':'mini-turret','complex-furniture':'chair',stonecutting:'stonecutter',smithing:'smithy',gunsmithing:'revolver','blowback-operation':'machine-pistol','gas-operation':'lmg','precision-rifling':'sniper-rifle','complex-clothing':'shirt','packaged-survival-meals':'meal',autodoors:'autodoor','flak-armor':'flak-vest',batteries:'battery','solar-power':'solar','air-conditioning':'cooler',microelectronics:'chip','advanced-fabrication':'fabrication','long-range-mineral-scanner':'radar',
+ ieds:'ied-high-explosive','tree-sowing':'resource-tree',firefoam:'foam','ship-cryptosleep':'ship-casket','ship-basics':'rocket',prosthetics:'prosthetic-leg',bionics:'bionic-leg',cryptosleep:'casket','long-blades':'longsword',brewing:'brewery','geothermal-power':'geothermal-generator','biofuel-refining':'refinery','nutrient-paste':'paste-dispenser','deep-drilling':'drill','sterile-materials':'sterile-tile','drug-production':'drug-lab','penoxycyline-production':'drug-lab','medicine-production':'medicine','gun-turrets':'mini-turret','complex-furniture':'chair',stonecutting:'stonecutter',smithing:'smithy',gunsmithing:'revolver','blowback-operation':'machine-pistol','gas-operation':'lmg','precision-rifling':'sniper-rifle','complex-clothing':'shirt','packaged-survival-meals':'meal',autodoors:'autodoor','flak-armor':'flak-vest',batteries:'battery','solar-power':'solar','air-conditioning':'cooler',microelectronics:'chip','advanced-fabrication':'fabrication','long-range-mineral-scanner':'radar',
  // Schema 369: the plan tools (Designator_Plan_Add / Designator_Plan_Remove).
  'remove-plan':'plan-remove',
 };
@@ -97,7 +97,7 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
   else if(/-(tshirt|shirt|jacket|tribalwear|parka|pants|duster|tuque|cowboy-hat|bowler-hat|plate-armor|simple-helmet|flak-helmet)$/.test(id))id=id.match(/-(tshirt|shirt|jacket|tribalwear|parka|pants|duster|tuque|cowboy-hat|bowler-hat|plate-armor|simple-helmet|flak-helmet)$/)![1]!;
   else if(/-wool$/.test(id))id='wool';else if(/leather|fur|camelhide/.test(id))id='leather';
   // Schema 358: the devilstrand fabric is a folded bolt like cloth, in its red.
-  else if(id==='devilstrand')id='cloth';
+  else if(id==='devilstrand'||id==='synthread'||id==='hyperweave')id='cloth';
   else if(/-blocks$/.test(id))id='blocks';else if(/-chunk$/.test(id))id='chunk';
   else if(/^shell-/.test(id))id='shell';
   else if(/meal/.test(id))id='meal';else if(/longsword$/.test(id))id='longsword';else if(/spear$/.test(id))id='spear';else if(/mace$/.test(id))id='mace';
@@ -227,6 +227,7 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
  case 'couch':d.path('M 9 38 L 9 20 Q 10 13 17 13 L 47 13 Q 54 13 55 20 L 55 38 Z',P.sage);d.rect(8,34,48,15,P.sage);d.line([[32,35],[32,48]],1.4);d.rect(3,28,9,23,P.green);d.rect(52,28,9,23,P.green);d.line([[10,52],[9,57]],3);d.line([[54,52],[55,57]],3);d.line([[32,49],[32,56]],2.5);break;
  case 'armchair':d.path('M 16 40 L 16 18 Q 17 10 25 11 L 43 11 Q 50 12 49 19 L 49 41 Z',P.sage);d.rect(12,35,41,16,P.sage);d.rect(7,28,10,23,P.green);d.rect(48,28,10,23,P.green);d.line([[17,52],[16,57]],3);d.line([[49,52],[50,57]],3);break;
  case 'stool':d.ellipse(32,26,21,9,P.wood);d.line([[17,32],[14,55]],3);d.line([[47,32],[50,55]],3);d.line([[32,35],[32,54]],2.5);break;
+ case 'bookcase':case 'small-bookcase':{const x=id==='bookcase'?7:18,w=id==='bookcase'?50:28;d.rect(x,11,w,43,P.wood);for(let i=0;i<(id==='bookcase'?6:3);i++)d.rect(x+4+i*7,17+(i%3)*3,6,28-(i%3)*3,[P.sage,P.ochre,P.blue,P.red][i%4]);d.line([[x+2,47],[x+w-2,47]],3,P.ink);break;}
  case 'shelf':case 'small-shelf':case 'dresser':d.rect(12,8,40,48,P.wood);for(const y of[23,39])d.line([[14,y],[50,y]],2);if(id==='dresser'){for(const y of[16,31,47])d.line([[28,y],[36,y]],2,P.paper);}else{d.rect(17,12,9,10,P.sage);d.rect(31,10,14,12,P.ochre);if(id==='shelf'){d.rect(18,29,15,9,P.blue);d.rect(36,26,10,12,P.paper);}d.rect(18,45,26,9,P.paper);}break;
  case 'flower-pot':d.shape([[18,37],[47,37],[43,55],[22,55]],P.red);d.line([[32,37],[32,19]],2,P.green);d.ellipse(32,18,9,9,P.ochre);d.ellipse(32,18,3,3,P.red);d.path('M 31 33 Q 16 32 18 24 Q 28 23 31 33 Z',P.sage);break;
  case 'horseshoes':d.path('M 12 10 L 23 10 L 22 34 Q 21 45 32 45 Q 43 45 42 34 L 41 10 L 52 10 L 54 34 Q 55 57 32 58 Q 8 56 10 34 Z',P.silver);for(const x of[16,48])for(const y of[18,29,39])d.ellipse(x,y,1.3,1.5,P.ink,0);break;
@@ -368,6 +369,10 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
   else if(id==='knife'||id==='plasteel-knife'){d.path('M 25 34 Q 34 18 54 16 Q 51 29 32 40 Z',material);d.line([[24,32],[33,40]],2.5,P.wood);}
   else{d.shape([[27,34],[47,11],[57,6],[52,17],[32,40]],material);d.line([[23,29],[37,43]],3,P.ochre);}break;
  }
+ case 'bionic-ear':case 'bionic-jaw':case 'bionic-tongue':case 'bionic-stomach':case 'bionic-heart':d.ellipse(22,31,15,20,P.ochre);d.ellipse(42,31,15,20,P.ochre);d.rect(25,8,7,13,P.stone);d.rect(38,8,7,13,P.stone);break;
+ case 'bionic-eye':d.ellipse(32,32,23,23,P.ochre);d.ellipse(34,33,13,13,P.ink);d.ellipse(31,29,5,5,P.paper);break;
+
+ case 'bionic-arm':case 'bionic-spine':case 'bionic-leg':d.shape([[23,7],[39,7],[36,31],[42,36],[40,49],[53,53],[52,59],[27,57],[28,36],[22,31]],P.ochre);d.ellipse(33,32,5,5,P.stone);break;
  case 'prosthetic-leg':case 'prosthetic-arm':d.shape(id==='prosthetic-leg'?[[23,7],[39,7],[36,31],[42,36],[40,49],[53,53],[52,59],[27,57],[28,36],[22,31]]:[[17,9],[30,8],[33,29],[46,39],[43,47],[27,40],[21,34]],P.stone);d.ellipse(id==='prosthetic-leg'?33:29,32,5,5,P.ochre);break;
  case 'minified-tree':tree(d,'tree');d.ellipse(32,53,15,7,P.wood);break;
  case 'passion':d.path('M 18 47 Q 8 35 22 24 Q 31 17 29 6 Q 44 14 40 28 Q 46 24 47 17 Q 60 40 43 51 Q 27 61 18 47 Z',P.red);d.path('M 25 48 Q 20 39 32 31 Q 44 43 35 52 Z',P.ochre,1);break;

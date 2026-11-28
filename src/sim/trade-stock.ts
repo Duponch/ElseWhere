@@ -7,6 +7,7 @@ import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import {APPAREL} from './apparel-definitions.ts';
 import {isSchema279OrLater} from './schema-compatibility-257.ts';
 import { SCHEMA_VERSION,type MaterialPile } from './types.ts';
+import {exoticHyperweaveStock383} from './textile-stock-383.ts';
 
 export interface StockCandidate {readonly value:number;readonly item?:ItemId}
 /** All 25 Core-only WeaponRanged candidates participate. Unsupported selections
@@ -69,7 +70,7 @@ const CLOTHING_STUFF314:readonly (readonly [string|null,number,boolean])[]=Objec
 export function visitorClothingStuff314(roll:number,fabricOnly:boolean,version=0):string|undefined {
   const rows=CLOTHING_STUFF314.filter(r=>!fabricOnly||r[2]);
   let ticket=roll*rows.reduce((n,r)=>n+r[1],0);
-  for(const row of rows){const [material,weight]=row;ticket-=weight;if(ticket<0)return material??(row===CLOTHING_STUFF314[2]&&version>=358?'devilstrand':undefined);}
+  for(const row of rows){const [material,weight]=row;ticket-=weight;if(ticket<0)return material??(row===CLOTHING_STUFF314[2]&&version>=358?'devilstrand':version>=383?(row===CLOTHING_STUFF314[1]?'synthread':row===CLOTHING_STUFF314[3]?'hyperweave':row===CLOTHING_STUFF314[27]?'thrumbofur':undefined):undefined);}
   return undefined;
 }
 export function visitorSelectionWeight(value:number):number {
@@ -154,5 +155,6 @@ export function generateExoticStock(seed:number,pawnId:number,nextId:number,tick
   // Core Base_Outlander_Standard range; appended to our existing physical
   // exotic profile. Historical arrivals keep their exact draw sequence.
   if(version>=241)add('uranium',integer(state,40,200));
+  if(version>=383)add('hyperweave',exoticHyperweaveStock383(()=>random(state),false));
   return {piles,nextId,rng:state.rng};
 }

@@ -1,6 +1,6 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
-import {assignPileOwner} from './pile-index.ts';
+import {assignPileOwner,chemicalPiles383} from './pile-index.ts';
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
 import {isColonist} from './affiliation.ts';
 import {allowedAreaAllows} from './allowed-area-state.ts';
@@ -28,7 +28,7 @@ import type {MaterialPile,NeedTask,Pawn,World} from './types.ts';
 type Eat=Extract<NeedTask,{kind:'eat'}>;
 export const beerPile265=(pile:MaterialPile|undefined):pile is MaterialPile&{kind:'beer';item:'beer'}=>!!pile&&pile.kind==='beer'&&pile.item==='beer'&&pile.quantity>0;
 const sourceCache=new WeakMap<World,{tick:number;piles:MaterialPile[];length:number;beer:MaterialPile[]}>();
-function beers(world:World):MaterialPile[]{let cache=sourceCache.get(world);if(!cache||cache.tick!==world.tick||cache.piles!==world.piles||cache.length!==world.piles.length){cache={tick:world.tick,piles:world.piles,length:world.piles.length,beer:world.piles.filter(beerPile265)};sourceCache.set(world,cache);}return cache.beer;}
+function beers(world:World):readonly MaterialPile[]{if(world.schemaVersion>=383)return chemicalPiles383(world,'beer');let cache=sourceCache.get(world);if(!cache||cache.tick!==world.tick||cache.piles!==world.piles||cache.length!==world.piles.length){cache={tick:world.tick,piles:world.piles,length:world.piles.length,beer:world.piles.filter(beerPile265)};sourceCache.set(world,cache);}return cache.beer;}
 /** Read-only UI refusal. Explicit orders bypass a policy, as Core direct
  * ingestion does; permission, owner and physiological ability still apply. */
 export function alcoholDrinkReason265(world:World,pawn:Pawn,pile:MaterialPile|undefined):string|null {
@@ -44,6 +44,7 @@ export function alcoholDrinkReason265(world:World,pawn:Pawn,pile:MaterialPile|un
  return null;
 }
 const idleForJoy=(p:Pawn)=>p.jobId===null&&!p.brewing&&!p.openCasket&&!p.haul&&!p.cooking&&!p.hunting&&!p.research&&!p.burial&&!p.cleaning&&!p.recreation.task&&!p.deepWork&&!p.orbitalTrade&&!p.animalHandling&&!p.animalCare&&!p.animalFeed&&!p.animalRescue&&!p.rescue&&!p.tend&&!p.feed&&!p.ward&&!p.surgery&&!p.trade&&!p.equipmentTask&&!p.firefighting;
+export const idleForChemicalJoy383=idleForJoy;
 /** No decision PRNG: a stable per-day appointment replaces Core's temporary
  * seeded stream without touching the gameplay stream or replaying past days. */
 export function scheduledAlcoholDue265(tick:number,pawn:Pawn,e:BeerPolicy265):boolean {

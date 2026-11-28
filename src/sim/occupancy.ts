@@ -37,6 +37,8 @@ export const OCCUPANCY = Object.freeze({
   'remove-bridge':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
   shelf:Object.freeze({clearItems:true,items:true,zones:false,store:true}),
   'small-shelf':Object.freeze({clearItems:true,items:true,zones:false,store:true}),
+  bookcase:Object.freeze({clearItems:true,items:true,zones:false,store:true}),
+  'small-bookcase':Object.freeze({clearItems:true,items:true,zones:false,store:true}),
   'spike-trap':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
   'ied-high-explosive':Object.freeze({clearItems:false,items:true,zones:true,store:true}),'ied-incendiary':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
   'electric-crematorium':Object.freeze({clearItems:false,items:true,zones:false,store:false}),

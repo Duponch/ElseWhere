@@ -8,7 +8,7 @@ import { storageCells } from '../sim/shelf-storage';
 import {freeColonistsSpawned,joyKindsOnMap,readColonistsNeedRescue,readColonistsNeedTend,readCropBlight,readFireInHomeArea,readIdleColonists,readLowFood,readNeedColonistBeds,readNeedDefenses,readNeedJoySources,readNeedMealSource,readNeedWarden,readSeriousHypothermia,readUnburiedColonists} from './core-colony-alerts';
 import {AlertCensus} from './alert-census';
 import {readBoredom,readExhaustion,readLifeThreatening,readLowMedicine,readNeedBatteries,readNeedWarmClothes,readTatteredApparel} from './core-needs-alerts';
-import {readAnimalPenAlerts,readStarvationAnimals} from './core-animal-alerts';
+import {readAnimalFilthAlert383,readAnimalPenAlerts,readStarvationAnimals} from './core-animal-alerts';
 import {readAwaitingMedicalOperation,readCaravanIdle,readImmobileCaravan,readNeedDoctor,readNeedMiner,readNeedResearchBench,readPasteDispenserNeedsHopper} from './core-occasional-alerts';
 import type {CoreAlertPriority} from './alert-priority';
 import { constructionRecipe } from '../sim/construction-materials';
@@ -163,6 +163,7 @@ export function readStatusAlerts(world:World,food:FoodReadability=captureFoodRea
   core(readNeedBatteries(world));
   rows.push(...readAnimalPenAlerts(world,free));
   core(readStarvationAnimals(world));
+  core(readAnimalFilthAlert383(world));
   core(readCropBlight(world,knownBlighted));
   // Alerts lot C: occasional Core alerts (caravan, doctor, miner, dispenser,
   // operation, research bench).

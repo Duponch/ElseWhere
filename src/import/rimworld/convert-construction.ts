@@ -11,7 +11,7 @@ import {frameMaxHp256} from '../../sim/roof-frame-256.ts';
 import {markFrameGeometryChanged379} from '../../sim/frame-geometry-379.ts';
 import {setWorkUnits} from '../../sim/work-progress.ts';
 import {isConstruction} from '../../sim/construction-rules.ts';
-import {newShelfStorage} from '../../sim/shelf-storage.ts';
+import {newShelfStorage,isShelfKind} from '../../sim/shelf-storage.ts';
 import {BUILDING_MAP} from './map-buildings.ts';
 import {ITEM_MAP,STUFF_MAP} from './map-items.ts';
 import {lookup,isDropped} from './mapping.ts';
@@ -61,9 +61,9 @@ export function importConstructionPlans(ctx:ImportContext):void {
    if(work>0)setWorkUnits(job,Math.min(Math.round(recipe.work*10000),Math.round(work*1000)));
   }
   if(t.forbidden&&w.schemaVersion>=379)job.forbidden379=true;
-  if((job.kind==='shelf'||job.kind==='small-shelf')&&w.schemaVersion>=380){
+  if(isShelfKind(job.kind)&&w.schemaVersion>=380){
    const settings=storageSettingsFromCore(child(t.node,'storageSettings'));
-   if(settings)job.storage380={...newShelfStorage([0],w.schemaVersion).settings,...settings};
+   if(settings)job.storage380={...newShelfStorage([0],w.schemaVersion,job.kind).settings,...settings};
   }
   for(const [item,quantity] of delivered)addMaterial(w,ITEM_DEFINITIONS[item].kind,quantity,{type:'job',jobId:job.id},item);
   ctx.thingIds.set(t.id,job.id);

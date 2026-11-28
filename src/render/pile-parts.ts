@@ -7,7 +7,7 @@ import {tagPlacementTargets,type Placement} from './primitives';
 import type {CorpseStage} from './corpse-presentation';
 import type {CorpseState} from '../sim/corpses';
 
-export interface PileBundle {x:number;z:number;kind:MaterialKind;item:ItemId;quantity:number;supplied:boolean;forbidden?:true;markerOnly?:true;pileId?:number;surface?:PileSurface;corpseStage?:CorpseStage;facing?:number;corpse?:CorpseState;targetId?:number;innerResource?:TreeVisualTraits}
+export interface PileBundle {x:number;z:number;kind:MaterialKind;item:ItemId;quantity:number;supplied:boolean;forbidden?:true;markerOnly?:true;pileId?:number;surface?:PileSurface;corpseStage?:CorpseStage;facing?:number;corpse?:CorpseState;targetId?:number;innerResource?:TreeVisualTraits;activeColor383?:number}
 
 /** Physical item parts retain their support and target; overlay icons are
  * published separately by DesignationIconLayer. */
@@ -28,7 +28,7 @@ export function pileParts(bundles:readonly PileBundle[]):Placement[] {
   for(const bundle of bundles){
     const start=result.length,x=bundle.x+(bundle.supplied?(bundle.kind==='wood'?-.12:.2):0),z=bundle.z+(bundle.supplied?.16:0);
     // Human and mechanical bodies keep their dedicated rigs.
-    if(!bundle.markerOnly)for(const part of itemGeometry(bundle.item,bundle.quantity,{x:bundle.x,z:bundle.z},bundle.innerResource)){
+    if(!bundle.markerOnly)for(const part of itemGeometry(bundle.item,bundle.quantity,{x:bundle.x,z:bundle.z},bundle.innerResource,bundle.activeColor383)){
       result.push(placedPilePart(part,bundle,x,z));
     }
     if(bundle.targetId!==undefined)tagPlacementTargets(result,start,bundle.targetId);

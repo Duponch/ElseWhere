@@ -2,7 +2,7 @@ import {expect,test} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {ITEM_DEFINITIONS,type ItemId} from '../src/sim/items';
 import {ITEM_SHAPES,createItemGeometry} from '../src/render/item-geometry';
-import {ITEM_VISUAL_IDS,itemGeometry,itemCargoKind} from '../src/render/item-presentation';
+import {EXACT_CARGO_GROUPS_383,ITEM_VISUAL_IDS,itemGeometry,itemCargoKind,centreItemParts} from '../src/render/item-presentation';
 import {itemPortraitSvg,itemPortraitDataUrl,placementsPortraitSvg,geometryPortraitSvg,placementGeometry} from '../src/render/item-portrait';
 import {pileParts} from '../src/render/pile-parts';
 import {cargoGeometry,selectCargoGeometryKinds} from '../src/render/pawn-geometry';
@@ -95,6 +95,17 @@ test('cargo uses the same meshes and all supported item kinds in resident geomet
   expect(kinds.has(4)).toBe(true);for(const item of ITEM_VISUAL_IDS)expect(kinds.has(itemCargoKind(item)),item).toBe(true);
   expect(position.count).toBeLessThan(90000);expect(geometry.getAttribute('color').count).toBe(position.count);
   const source=placementGeometry(itemGeometry('wood')[0]!);expect(source.getAttribute('position').count).toBeGreaterThan(0);geometry.dispose();
+});
+
+test('exactly identical authored cargo parts share one resident range without changing their physical Defs',()=>{
+  for(const group of EXACT_CARGO_GROUPS_383){
+    const original=group[0]!,expected=centreItemParts(itemGeometry(original),true),kind=itemCargoKind(original);
+    expect(kind).toBeGreaterThan(0);expect(ITEM_VISUAL_IDS).toContain(original);
+    for(const item of group.slice(1)){
+      expect(centreItemParts(itemGeometry(item),true),item).toEqual(expected);
+      expect(itemCargoKind(item),item).toBe(kind);expect(ITEM_VISUAL_IDS).not.toContain(item);
+    }
+  }
 });
 
 test('cargo ranges submit only selected models without rewriting vertices; cloned growth keeps ranges',()=>{

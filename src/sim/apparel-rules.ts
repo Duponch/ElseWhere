@@ -2,6 +2,7 @@ import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {pileIndex,pileIndexMismatch,verifyPileIndex} from './pile-index.ts';
 import {APPAREL,APPAREL_MATERIALS,APPAREL_FAMILIES,HAT_FAMILIES353,type ApparelMaterial,type ApparelFamily,type ApparelItem,type ApparelDefinition} from './apparel-definitions.ts';
 import {FABRIC_TEXTILES308,type FabricTextile308} from './textile-apparel-308.ts';
+import {isSpacerFabric383} from './special-textiles-383.ts';
 export * from './apparel-definitions.ts';
 import {apparelCompatible,type ArmorPiece} from './armor.ts';
 import {QUALITY_LABELS,WEAPON_QUALITIES,type WeaponQuality} from './equipment-rules.ts';
@@ -14,6 +15,8 @@ export interface ApparelState {
   corpseWear284?:boolean;
   /** Actual prospective MakeThing ColorGenerator outcome, not a texture sample. */
   birthColor?:import("./starting-apparel-color-256.ts").StartingApparelColor256;
+  /** The saved active colour, independent of MakeThing's birth pigment. */
+  activeColor383?:import('./apparel-active-color-383.ts').ActiveApparelColor383;
   quality:WeaponQuality;
   hitPoints:number;
   /** Required on V90 textile products; absent remains the neutral legacy cloth representation. */
@@ -36,6 +39,7 @@ export function apparelItemFor(family:ApparelFamily,material:ApparelMaterial):Ap
     if((FABRIC_TEXTILES308 as readonly string[]).includes(material))return `${material as FabricTextile308}-tuque`;
     // Schema 358: devilstrand is a Fabric.
     if(material==='devilstrand')return 'devilstrand-tuque';
+    if(isSpacerFabric383(material))return `${material}-tuque`;
     throw new RangeError('Tuque requires a fabric');
   }
   return ITEM_BY_FAMILY[family][material];

@@ -37,7 +37,7 @@ export const isCouchKind365=(v:unknown):v is CouchKind365=>v==='couch';
  * def honours FilthMultiplier (no ignoreFilthMultiplierStat, no Natural mask):
  * Filth_Dirt, Filth_Trash, Filth_RubbleRock, Filth_RubbleBuilding,
  * Filth_Slime. Blood, ash, vomit, corpse bile and firefoam ignore it. */
-export const filthHonoursMultiplier365=(kind:string):boolean=>kind==='dirt'||kind==='trash'||kind==='rock-rubble'||kind==='building-rubble'||kind==='slime';
+export const filthHonoursMultiplier365=(kind:string):boolean=>kind==='dirt'||kind==='trash'||kind==='rock-rubble'||kind==='building-rubble'||kind==='slime'||kind==='animal-filth';
 
 /** Core Couch occupies (2,1): rotated like the tool cabinet, its second cell
  * lies to the side of the facing direction. Each cell is a seat. */

@@ -1,3 +1,4 @@
+import {hasBionicPart383} from './artificial-parts-rules.ts';
 import { isPenoxycyline337,penoxycylineImmuneTo337 } from './penoxycyline-337.ts';
 import {journalLetter352,actors352} from './letter-producers-352.ts';
 import {storytellerIncidents347,isPhoebe382,diseaseIntervalFactor382} from './game-profile.ts';
@@ -170,7 +171,7 @@ export function resolveParasiteIncident306(world:World,kind:ParasiteKind306,
   state:ImmuneDiseaseIncidentCalendar|undefined=world.fluIncidents?.immuneDiseases):number {
   if(!state||!isParasites306(Number(world.schemaVersion)))return 0;
   const all=fluCandidates(world);if(!all.length)return 0;
-  const candidates=all.filter(p=>!p.health?.parasites306?.[kind]&&(kind!=='gut-worms'||!p.health?.missing.some(m=>m.part==='stomach'||m.part==='torso')));
+  const candidates=all.filter(p=>!p.health?.parasites306?.[kind]&&(kind!=='gut-worms'||!p.health?.missing.some(m=>m.part==='stomach'||m.part==='torso')&&!hasBionicPart383(p.health,'bionic-stomach')));
   if(!candidates.length)return 0;
   const min=coreRound(all.length*.2),max=coreRound(all.length*.5);
   const requested=Math.min(99_999,Math.max(1,min+Math.floor(random(state)*(max-min+1))));

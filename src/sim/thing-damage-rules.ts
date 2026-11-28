@@ -3,19 +3,21 @@ import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {isDevilstrandApparel358} from './devilstrand-358.ts';
 import { SCHEMA_VERSION } from './types.ts';
 import {BARRICADE_382,barricadeStuff382} from './barricade-382.ts';
+import {bookcaseMaxHp383,isBookcaseKind383} from './bookcase-383.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {AI_CORE_CONTENT_298} from './ai-core-content-298.ts';
 import {NOVEL_MAX_HIT_POINTS_295} from './book-state-295.ts';
 import {SHIP_CASKET_CONTENT_277} from './ship-casket-content-277.ts';
 import {SHIP_BEAM_CONTENT_276,SHIP_ENGINE_CONTENT_276} from './ship-part-content-276.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
-import {isProstheticItem273} from './prosthetic-content-273.ts';
+import {isBionicItem383,isProstheticItem273} from './prosthetic-content-273.ts';
 import {isLongswordItem270,longswordMaterial270,LONGSWORD_DEFINITIONS_270} from './longsword-content-270.ts';
 import {isSpearItem272,spearMaterial272,SPEAR_DEFINITIONS_272} from './spear-content-272.ts';
 import {isAncientMonumentKind256,ancientMonumentMaterial256,ancientMonumentMaxHp256,ancientNeutralMaxHp256,ANCIENT_MONUMENT_DEFS_256} from './ancient-monument-props-256.ts';
 import {isHabitatFurnitureKind,FURNITURE_DEFINITIONS} from './furniture-stats.ts';
 import {ANIMAL_ITEM_HP_256,ANIMAL_ITEM_FLAMMABILITY_256,isAnimalItem256} from './animal-items-v256.ts';
-import {BEDROLL_TEXTILES_256,isBedrollTextile256} from './bedroll-textiles-256.ts';
+import {BEDROLL_TEXTILES_256,isBedrollTextile256,textileStructureMaxHp383} from './bedroll-textiles-256.ts';
+import {isSpecialTextileMaterial383,isSpecialApparel383,SPECIAL_TEXTILE_FACTS_383} from './special-textiles-383.ts';
 import { APPAREL } from './apparel-rules.ts';
 import {isSmithingApparel267,smithingApparelStuff267,ARMOR_STUFF_DEFINITIONS267} from './smithing-apparel-267.ts';
 import { weaponMaxHitPoints } from './equipment-rules.ts';
@@ -41,7 +43,7 @@ const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
   'ship-chunk':[300,0,false],
   'ancient-cryptosleep-casket':[250,1,false],
   'cryptosleep-casket':[250,.5,false],
-  shelf:[100,1,true],'small-shelf':[50,1,true],
+  shelf:[100,1,true],'small-shelf':[50,1,true],bookcase:[100,1,true],'small-bookcase':[50,1,true],
   'spike-trap':[40,1,true],
   // Schema 357 TrapIEDBase: 40 HP, Flammability 1, leaveResourcesWhenKilled false.
   'ied-high-explosive':[40,1,false],'ied-incendiary':[40,1,false],
@@ -74,22 +76,24 @@ const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
   'power-conduit':[80,.7,false],'hidden-conduit':[100,0,false],'power-switch':[120,.5,false],'solar-generator':[300,.7,true],heater:[100,.5,true],'wind-turbine':[150,.5,true],
 };
 const STUFF_HP:Readonly<Record<string,number>>={wood:.65,steel:1,jade:.5,'granite-blocks':1.7,'limestone-blocks':1.55,'marble-blocks':1.2,'sandstone-blocks':1.4,'slate-blocks':1.3};
-const STUFF_BUILDINGS=new Set(['egg-box','shelf','small-shelf','spike-trap','electric-crematorium','double-bed','drug-lab','fence','fence-gate','pen-marker','wall','door','autodoor','bedroll','bed','hospital-bed','table','table-square','table-long','table-large','double-bedroll','stool','dining-chair','end-table','dresser','flower-pot','horseshoes','chess-table','hoopstone-ring','billiards-table','game-of-ur-board','poker-table','stonecutter','butcher-table','fueled-stove','electric-stove','tailor-bench','electric-tailor-bench','research-bench','art-bench','small-sculpture','large-sculpture']);
+const STUFF_BUILDINGS=new Set(['egg-box','shelf','small-shelf','bookcase','small-bookcase','spike-trap','electric-crematorium','double-bed','drug-lab','fence','fence-gate','pen-marker','wall','door','autodoor','bedroll','bed','hospital-bed','table','table-square','table-long','table-large','double-bedroll','stool','dining-chair','end-table','dresser','flower-pot','horseshoes','chess-table','hoopstone-ring','billiards-table','game-of-ur-board','poker-table','stonecutter','butcher-table','fueled-stove','electric-stove','tailor-bench','electric-tailor-bench','research-bench','art-bench','small-sculpture','large-sculpture']);
 /** Schema 311: Core MaxHitPoints of eight buildings whose table value was
  * wrong before (Fence, FenceGate, PenMarker, Table2x4c, DiningChair,
  * EndTable, Dresser, PlantPot). Older schemas keep validating with theirs. */
 const BUILDING_HP311:Readonly<Record<string,number>>=Object.freeze({fence:40,'fence-gate':20,'pen-marker':100,'table-long':150,'table-large':175,'double-bedroll':100,'wall-lamp':35,'dining-chair':100,'end-table':75,dresser:120,'flower-pot':75});
 export const HP_CHANGED_KINDS311:readonly string[]=Object.freeze(Object.keys(BUILDING_HP311));
 const buildingBaseHp=(kind:string,version:number):number=>Number(version)>=311&&Object.hasOwn(BUILDING_HP311,kind)?BUILDING_HP311[kind]!:BUILDINGS[kind]?.[0]??0;
-export const structureMaxHp=(s:Pick<Structure,'kind'|'material'>,version:number=SCHEMA_VERSION)=>s.kind==='barricade'?Math.round(BARRICADE_382.maxHp*(barricadeStuff382(s.material)?.hp??NaN)):isAncientMonumentKind256(s.kind)&&ancientMonumentMaterial256(s.kind,s.material,256)?ancientMonumentMaxHp256(s.kind,s.material):Object.hasOwn(s,'factionId')&&(s.kind==='wall'||s.kind==='door'||s.kind==='table'||s.kind==='table-square')&&ancientMonumentMaterial256('column',s.material,256)?ancientNeutralMaxHp256(s.kind,s.material):s.material==='jade'&&isHabitatFurnitureKind(s.kind)?Math.round(FURNITURE_DEFINITIONS[s.kind].maxHitPoints*.5):s.kind==='bedroll'&&isBedrollTextile256(s.material)?Math.round(75*BEDROLL_TEXTILES_256[s.material].hitPointsFactor):s.kind==='couch'&&isBedrollTextile256(s.material)?Math.round(160*BEDROLL_TEXTILES_256[s.material].hitPointsFactor):Math.round(buildingBaseHp(s.kind,version)*(STUFF_BUILDINGS.has(s.kind)?STUFF_HP[s.material??'wood']??1:1));
-export const structureFlammability=(s:Pick<Structure,'kind'|'material'>)=>s.kind==='barricade'?(barricadeStuff382(s.material)?.flammability??0):isAncientMonumentKind256(s.kind)?ANCIENT_MONUMENT_DEFS_256[s.kind].flammability*(s.material==='wood'?1:s.material==='steel'?.4:0):s.material==='jade'?0:(s.kind==='bedroll'||s.kind==='couch')&&isBedrollTextile256(s.material)?BEDROLL_TEXTILES_256[s.material].flammabilityFactor:(BUILDINGS[s.kind]?.[1]??0)*(STUFF_BUILDINGS.has(s.kind)?s.material?.endsWith('-blocks')?0:s.material==='steel'?.4:1:1);
+export const structureMaxHp=(s:Pick<Structure,'kind'|'material'>,version:number=SCHEMA_VERSION)=>isBookcaseKind383(s.kind)?bookcaseMaxHp383(s.kind,barricadeStuff382(s.material)?.hp??NaN):version>=383&&(s.kind==='sandbags'||s.kind==='armchair'||(s.kind==='bedroll'||s.kind==='double-bedroll'||s.kind==='couch')&&isSpecialTextileMaterial383(s.material))&&isBedrollTextile256(s.material)?textileStructureMaxHp383(s.kind==='sandbags'?300:s.kind==='armchair'?120:s.kind==='bedroll'?75:s.kind==='double-bedroll'?100:160,s.material):s.kind==='barricade'?Math.round(BARRICADE_382.maxHp*(barricadeStuff382(s.material)?.hp??NaN)):isAncientMonumentKind256(s.kind)&&ancientMonumentMaterial256(s.kind,s.material,256)?ancientMonumentMaxHp256(s.kind,s.material):Object.hasOwn(s,'factionId')&&(s.kind==='wall'||s.kind==='door'||s.kind==='table'||s.kind==='table-square')&&ancientMonumentMaterial256('column',s.material,256)?ancientNeutralMaxHp256(s.kind,s.material):s.material==='jade'&&isHabitatFurnitureKind(s.kind)?Math.round(FURNITURE_DEFINITIONS[s.kind].maxHitPoints*.5):s.kind==='bedroll'&&isBedrollTextile256(s.material)?Math.round(75*BEDROLL_TEXTILES_256[s.material].hitPointsFactor):s.kind==='couch'&&isBedrollTextile256(s.material)?Math.round(160*BEDROLL_TEXTILES_256[s.material].hitPointsFactor):Math.round(buildingBaseHp(s.kind,version)*(STUFF_BUILDINGS.has(s.kind)?STUFF_HP[s.material??'wood']??1:1));
+export const structureFlammability=(s:Pick<Structure,'kind'|'material'>)=>isBookcaseKind383(s.kind)?barricadeStuff382(s.material)?.flammability??0:s.kind==='armchair'&&isBedrollTextile256(s.material)&&s.material!=='cloth'&&s.material!=='light-leather'||s.kind==='double-bedroll'&&isSpecialTextileMaterial383(s.material)?BEDROLL_TEXTILES_256[s.material as keyof typeof BEDROLL_TEXTILES_256].flammabilityFactor:s.kind==='barricade'?(barricadeStuff382(s.material)?.flammability??0):isAncientMonumentKind256(s.kind)?ANCIENT_MONUMENT_DEFS_256[s.kind].flammability*(s.material==='wood'?1:s.material==='steel'?.4:0):s.material==='jade'?0:(s.kind==='bedroll'||s.kind==='couch')&&isBedrollTextile256(s.material)?BEDROLL_TEXTILES_256[s.material].flammabilityFactor:(BUILDINGS[s.kind]?.[1]??0)*(STUFF_BUILDINGS.has(s.kind)?s.material?.endsWith('-blocks')?0:s.material==='steel'?.4:1:1);
 export const structureLeavesResources=(s:Pick<Structure,'kind'>)=>isAncientMonumentKind256(s.kind)|| (BUILDINGS[s.kind]?.[2]??false);
 export const resourceMaxHp=(r:Pick<Resource,'kind'|'species'>)=>floraDefinition(r)?.hitPoints??(r.kind==='healroot'?60:r.kind==='tree'?200:r.kind==='berries'?120:r.kind==='corn'?150:r.kind==='tinctoria'?100:r.kind==='rock'?0:85);
 export const resourceFlammability=(r:Pick<Resource,'kind'|'species'>)=>floraDefinition(r)?.flammability??(r.kind==='rock'?0:r.kind==='tree'?.8:r.kind==='haygrass'?1.3:1);
-export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=isShellItem357(p.item)?357:p.item==='devilstrand'?358:p.item==='ai-core'?298:p.item==='novel'?295:isProstheticItem273(p.item)?273:isSmithingApparel267(p.item)?267:193):number {
+export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=p.item==='thrumbofur'?382:isSpecialTextileMaterial383(p.item)||isSpecialApparel383(p.item)?383:isShellItem357(p.item)?357:p.item==='devilstrand'?358:p.item==='ai-core'?298:p.item==='novel'?295:isBionicItem383(p.item)?383:isProstheticItem273(p.item)?273:isSmithingApparel267(p.item)?267:193):number {
+  if(isSpecialTextileMaterial383(p.item))return (version>=(p.item==='thrumbofur'?382:383))&&p.kind==='textile'?SPECIAL_TEXTILE_FACTS_383[p.item].maxHitPoints:0;
+  if(isSpecialApparel383(p.item))return (version>=383)&&p.kind==='apparel'?APPAREL[p.item].hitPoints:0;
   if(p.item==='ai-core')return isSchema298OrLater(version)&&p.kind==='ai-core'?AI_CORE_CONTENT_298.maxHitPoints:0;
   if(p.item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)))&&p.kind==='book'?NOVEL_MAX_HIT_POINTS_295:0;
-  if(isProstheticItem273(p.item))return isSchema273OrLater(version)&&p.kind==='prosthesis'?50:0;
+  if(isProstheticItem273(p.item))return isSchema273OrLater(version)&&(!isBionicItem383(p.item)||version>=383)&&p.kind==='prosthesis'?50:0;
   if(isSmithingApparel267(p.item))return version>=267&&p.kind==='apparel'?APPAREL[p.item].hitPoints:0;
   if(version<256&&(p.item==='flak-pants'||p.item==='plasteel-flak-helmet'))return 0;
   if(p.item==='slag-steel-chunk')return version>=256?300:0;
@@ -109,6 +113,8 @@ export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=isShellItem
   return p.item==='wood'?150:p.item==='cloth'?80:p.item==='light-leather'?60:p.item==='component'?70:0;
 }
 export function pileFlammability(p:Pick<MaterialPile,'kind'|'item'>):number {
+  if(isSpecialTextileMaterial383(p.item))return SPECIAL_TEXTILE_FACTS_383[p.item].flammability;
+  if(isSpecialApparel383(p.item))return SPECIAL_TEXTILE_FACTS_383[APPAREL[p.item].material as keyof typeof SPECIAL_TEXTILE_FACTS_383].flammability;
   if(p.item==='dye'||p.item==='ambrosia')return 1;
   if(p.item==='ai-core'&&p.kind==='ai-core')return AI_CORE_CONTENT_298.flammability;
   if(p.item==='novel'&&p.kind==='book')return 1;

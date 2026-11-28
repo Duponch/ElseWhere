@@ -97,3 +97,17 @@ test('food contact compilation preserves duplicate occurrence ties and preferred
  expect(route.target({x:5,z:5})!.id).toBe(3);
  const historical=foodRouting379(world,a,food.slice(0,2));expect(historical.rank).toBeUndefined();expect(historical.target({x:4,z:4})!.id).toBe(2);
 });
+
+test('preferred-target minimum retains source identity, including negative score and stable cross-cell ties',()=>{
+ const world={width:16,height:16},a={x:4,z:4},food:AnimalFood[]=[
+  {id:10,kind:'plant',x:5,z:4,quantity:1,preference:-1},
+  {id:11,kind:'pile',x:4,z:5,quantity:1,preference:7},
+  {id:12,kind:'pile',x:5,z:4,quantity:1,preference:7},
+  {id:13,kind:'pile',x:5,z:5,quantity:1,preference:100},
+ ];
+ const route=foodRouting379(world,a,food),goal={x:4,z:4};
+ expect(route.target(goal)).toBe(food[1]);expect(route.rank!(goal)).toBe(-6);
+ expect(route.target({x:5,z:4})).toBe(food[3]);
+ const none={x:15,z:15};expect(route.rank!(none)).toBeUndefined();expect(route.target(none)).toBeUndefined();
+ const empty=foodRouting379(world,a,[]);expect(empty.rank).toBeUndefined();expect(empty.goals).toEqual([]);expect(empty.target(goal)).toBeUndefined();
+});

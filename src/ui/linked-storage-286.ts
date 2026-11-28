@@ -1,5 +1,6 @@
 import {isSchema286OrLater} from '../sim/schema-compatibility-257';
 import {isShelfKind} from '../sim/shelf-storage';
+import {isBookcaseKind383} from '../sim/bookcase-383';
 import {targetBuildingPlayerUse263} from '../sim/world-target-building-263';
 import type {LinkedStorageCommand286,LinkedStorageGroup286} from '../sim/linked-storage-state-286';
 import type {Structure,World} from '../sim/types';
@@ -83,7 +84,7 @@ export function createLinkedStorageControls286(actions:LinkedStorageActions286){
  function choices(v:View):Choice[]{
   const independent:Choice[]=[],groups=new Map<number,{group:LinkedStorageGroup286;shelf:Structure}>();
   for(const shelf of v.context.world.structures){
-   if(shelf.id===v.shelf.id||!usable(v.context.world,shelf))continue;
+   if(shelf.id===v.shelf.id||!usable(v.context.world,shelf)||isBookcaseKind383(shelf.kind)!==isBookcaseKind383(v.shelf.kind))continue;
    if(linkedId(shelf)===undefined){independent.push({key:`s:${shelf.id}`,label:`${buildingLabel(shelf)} · indépendante`,representativeId:shelf.id,stamp:shelfStamp(shelf)});continue;}
    const group=groupFor(v.context.world,shelf);if(!group||group.id===v.group?.id||group.originMapId!==v.context.mapId||!group.memberIds.includes(shelf.id))continue;
    const previous=groups.get(group.id);if(!previous||shelf.id<previous.shelf.id)groups.set(group.id,{group,shelf});

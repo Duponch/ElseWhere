@@ -9,7 +9,8 @@ import type {ImportContext} from './convert.ts';
 import {referencedThingId,readThing,type RwsThing} from './rws-save.ts';
 import {items,num,text} from './xml.ts';
 import type {XmlNode} from './xml.ts';
-import {socialSeed,socialMemoryDuration,memoryOffset,type SocialKind,type SocialMemory} from '../../sim/social-state.ts';
+import {socialSeed,socialMemoryDuration,memoryOffset,INSULT_MOOD_DURATION,type SocialKind,type SocialMemory,type SocialMoodKind383} from '../../sim/social-state.ts';
+import {socialStamp383} from '../../sim/social-memory-core-383.ts';
 import {validateHumanSocial} from '../../sim/social-save.ts';
 import {relationshipLinkCompare,type RelationshipKind,type RelationshipLink} from '../../sim/relationship-state.ts';
 import {validateRelationships} from '../../sim/relationship-save.ts';
@@ -22,7 +23,7 @@ import {COUPLE_MEMORY_DURATION_285,validCoupleMemories285} from '../../sim/coupl
 import {sourceWorldHumans} from './import-world-people.ts';
 type Human={thing:RwsThing;pawn:Pawn};
 const relationKinds:Readonly<Record<string,RelationshipKind>>={Parent:'parent',Child:'parent',Sibling:'sibling',Lover:'lover',Spouse:'spouse',ExLover:'ex-lover',ExSpouse:'ex-spouse'};
-const socialKinds:Readonly<Record<string,SocialKind>>={Chitchat:'chitchat',DeepTalk:'deep-talk',RapportBuilt:'rapport',KindWords:'kind-words',Slighted:'slight',Insulted:'insult',SocialFightCatharsis:'fight-cathartic',SocialFightAnger:'fight-angering',RecruitedMe:'recruited-me',CrashedTogether:'crashed-together',RescuedMe:'rescued-me'};
+const socialKinds:Readonly<Record<string,SocialKind>>={Chitchat:'chitchat',DeepTalk:'deep-talk',RapportBuilt:'rapport',KindWords:'kind-words',Slighted:'slight',Insulted:'insult',HadCatharticFight:'fight-cathartic',HadAngeringFight:'fight-angering',SocialFightCatharsis:'fight-cathartic',SocialFightAnger:'fight-angering',RecruitedMe:'recruited-me',CrashedTogether:'crashed-together',RescuedMe:'rescued-me'};
 const mealKinds:Readonly<Record<string,Memory['kind']>>={AteWithoutTable:'ate-without-table',AteRawFood:'ate-raw-food',AteFineMeal:'ate-fine-meal',AteLavishMeal:'ate-lavish-meal',AteNutrientPaste:'ate-nutrient-paste',AteKibble:'ate-kibble'};
 const roomKinds:Readonly<Record<string,RoomMemoryKind>>={SleptInBedroom:'bedroom',SleptInBarracks:'barracks',AteInImpressiveDiningRoom:'dining',JoyActivityInImpressiveRecRoom:'recreation',
  SleptInCold:'slept-in-cold',SleptInHeat:'slept-in-heat',SleptOutside:'slept-outside',SleptOnGround:'slept-on-ground',SoakingWet:'soaking-wet',SleepDisturbed:'sleep-disturbed',Nuzzled:'nuzzled',ReleasedHealthyPrisoner:'released-prisoner',BondedAnimalDied:'bonded-animal-died',BondedAnimalLost:'bonded-animal-lost',BondedAnimalReleased:'bonded-animal-released',ColonistBanished:'colonist-banished',ColonistBanishedToDie:'colonist-banished-to-die'};
@@ -69,14 +70,18 @@ function importRelationships(ctx:ImportContext,humans:readonly Human[],humanIds:
 
 function importMemories(ctx:ImportContext,h:Human,humanIds:ReadonlySet<number>):void {
  const {w,notes}=ctx,{pawn:p,thing}=h;
- const rows=memoryRows(thing.node).sort((a,b)=>ageCore(a)-ageCore(b));
+ // Decide compatibility in the old youngest-first order for stores that
+ // still admit only one representative. Keep each real source position so
+ // the admitted occurrences can be selected in their original Core order.
+ const rows=memoryRows(thing.node).map((row,ordinal)=>({row,ordinal})).sort((a,b)=>ageCore(a.row)-ageCore(b.row));
  p.social??={rng:socialSeed(w.seed,p.id),memories:[]};
- for(const row of rows){
+ for(const {row,ordinal} of rows){
+  const order=w.schemaVersion>=383?{sourceMemoryOrdinal383:ordinal}:{};
   const def=text(row,'def')??'?',age=ageLocal(row),meal=mealKinds[def],room=roomKinds[def];
   const exactTime=ageCore(row)%10===0,plainMood=(num(row,'moodPowerFactor')??1)===1;
   if(meal){
    if(age>=TICKS_PER_DAY||p.memories.some(m=>m.kind===meal)){notes.def('social',def,'dropped',meal,'Souvenir expiré ou doublon non admis.');continue;}
-   p.memories.push({kind:meal,expiresAt:w.tick+TICKS_PER_DAY-age});
+   p.memories.push({kind:meal,expiresAt:w.tick+TICKS_PER_DAY-age,...order});
    notes.def('social',def,exactTime&&plainMood?'exact':'adapted',meal,'Durée restante reprise.');continue;
   }
   if(room){
@@ -85,7 +90,7 @@ function importMemories(ctx:ImportContext,h:Human,humanIds:ReadonlySet<number>):
    const otherId=pool?.perOther?endpoint(ctx,row):undefined;
    if(age>=duration||pool?.perOther&&otherId===undefined){notes.def('social',def,'dropped',room,'Souvenir expiré ou référent absent.');continue;}
    const stage=pool||isFirstDaysMemory343(room)?0:num(row,'stageIndex')??0;
-   const entry:RoomMemory={kind:room,stage,expiresAt:w.tick+duration-age,...otherId!==undefined?{otherId}:{}};
+   const entry:RoomMemory={kind:room,stage,expiresAt:w.tick+duration-age,...otherId!==undefined?{otherId}:{},...order};
    const next=[...(p.roomMemories??[]),entry];
    if(validRoomExperience({...p,roomMemories:next},w.schemaVersion,w.tick)){
     p.roomMemories=next;notes.def('social',def,exactTime&&plainMood?'exact':'adapted',room,'Durée restante reprise.');
@@ -95,15 +100,28 @@ function importMemories(ctx:ImportContext,h:Human,humanIds:ReadonlySet<number>):
   const kind=socialKinds[def],other=endpoint(ctx,row);
   if(def==='GotSomeLovin'){
    if(other===undefined||!humanIds.has(other)||other===p.id||age>=COUPLE_MEMORY_DURATION_285){notes.def('social',def,'dropped',undefined,'Partenaire absent ou souvenir expiré.');continue;}
-   const at=Math.max(0,w.tick-age),next=[...(p.coupleMemories285??[]),{otherId:other,at}];
+   const at=Math.max(0,w.tick-age),next=[...(p.coupleMemories285??[]),{otherId:other,at,...order}];
    if(validCoupleMemories285(next,w.schemaVersion,w.tick)){
     p.coupleMemories285=next;notes.def('social',def,age<=w.tick&&exactTime?'exact':'adapted','souvenir intime',age>w.tick?'Âge antérieur à l’horloge de la carte ; date bornée.':undefined);
    }else notes.def('social',def,'dropped',undefined,'Cumul incompatible.');
    continue;
   }
-  if(!kind||other===undefined||!humanIds.has(other)||other===p.id){
+  const moodKind:SocialMoodKind383|undefined=w.schemaVersion>=383?(def==='InsultedMood'?'insult-mood':def==='KindWordsMood'?'kind-words-mood':undefined):undefined;
+  const canonicalKind=moodKind??kind;
+  if(!canonicalKind||other===undefined||!humanIds.has(other)||other===p.id){
    notes.def('social',def,'dropped',kind,!kind?'Souvenir non représenté dans le modèle actuel.':'Personne référencée non importée.');continue;
   }
+  const coreAge=ageCore(row),power=num(row,'moodPowerFactor')??1,sourceOffset=moodKind?(num(row,'moodOffset')??0):num(row,'opinionOffset');
+  if(w.schemaVersion>=383&&Number.isSafeInteger(coreAge)&&coreAge>=0&&Number.isFinite(power)&&power>=0&&sourceOffset!==undefined&&Number.isFinite(sourceOffset)&&(moodKind?Number.isInteger(sourceOffset):sourceOffset!==0)&&
+    (num(row,'stageIndex')??0)===0&&(num(row,'durationTicksOverride')??-1)===-1&&text(row,'permanent')!=='True'&&(moodKind||(num(row,'moodOffset')??0)===0)){
+   const durationCore=(moodKind?INSULT_MOOD_DURATION:socialMemoryDuration(kind!))*10,live=kind==='chitchat'?coreAge<60000:coreAge<=durationCore;
+   if(!live){notes.def('social',def,'dropped',canonicalKind,'Souvenir expiré.');continue;}
+   const memory:SocialMemory={kind:canonicalKind,otherId:other,at:Math.max(0,w.tick-age),offset:moodKind?sourceOffset:Math.fround(sourceOffset),...order,core383:socialStamp383(p.nativeHuman?.sourceThingId382??p.id,w.tick,coreAge,power,w.phaseCore297??0)};
+   p.social.memories.push(memory);
+   if(validateHumanSocial(p,w.schemaVersion,w.tick,humanIds,w.pawns).length){p.social.memories.pop();notes.def('social',def,'dropped',canonicalKind,'Valeur ou cumul incompatible avec les règles actuelles.');continue;}
+   notes.def('social',def,'exact',canonicalKind,'Occurrence Core distincte, âge exact, position source et valeur flottante conservés.');continue;
+  }
+  if(!kind){notes.def('social',def,'dropped',moodKind,'Paramètres spéciaux de ce souvenir moral hors du modèle.');continue;}
   const raw=num(row,'opinionOffset')??fallbackOffset[kind];
   const duration=socialMemoryDuration(kind),at=Math.max(0,w.tick-age);
   if(raw===undefined||raw===0||(kind!=='chitchat'&&age>=duration)){
@@ -119,7 +137,7 @@ function importMemories(ctx:ImportContext,h:Human,humanIds:ReadonlySet<number>):
    const factor=memoryOffset({otherId:other,kind,at,offset:1},w.tick);
    if(factor>0)offset=target/factor;
   }
-  const memory:SocialMemory={kind,otherId:other,at,offset};
+  const memory:SocialMemory={kind,otherId:other,at,offset,...order};
   p.social.memories.push(memory);
   if(validateHumanSocial(p,w.schemaVersion,w.tick,humanIds,w.pawns).length){
    p.social.memories.pop();notes.def('social',def,'dropped',kind,'Valeur ou cumul incompatible avec les règles actuelles.');continue;
@@ -127,7 +145,7 @@ function importMemories(ctx:ImportContext,h:Human,humanIds:ReadonlySet<number>):
   const adapted=age>w.tick||offset!==raw||!exactTime||!plainMood;
   notes.def('social',def,adapted?'adapted':'exact',kind,adapted?'Effet d’opinion conservé au plus proche ; âge antérieur à l’horloge locale ou autre facteur non représenté.':undefined);
  }
- if(!p.social.memories.length)delete p.social;
+ if(!p.social.memories.length)delete p.social;else if(w.schemaVersion>=383)p.social.memories.sort((a,b)=>(a.sourceMemoryOrdinal383??-1)-(b.sourceMemoryOrdinal383??-1));
 }
 
 export function importHumanSocial(ctx:ImportContext,humans:readonly Human[]):void {

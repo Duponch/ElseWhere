@@ -10,7 +10,9 @@ import {CLOTHING_RESEARCH_COST} from '../src/sim/research.ts';
 import {APPAREL_TRADE_279} from '../src/sim/apparel-trade-279.ts';
 import {createDefaultApparelPolicyRegistry,validApparelPolicy} from '../src/sim/apparel-policy.ts';
 import {TEXTILE_APPAREL_ITEMS308,TEXTILE_MATERIALS308,FABRIC_TEXTILES308} from '../src/sim/textile-apparel-308.ts';
+import {isSpecialTextileMaterial383} from '../src/sim/special-textiles-383.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 import {SCHEMA_VERSION,type Command,type MaterialPile,type Structure,type World} from '../src/sim/types.ts';
 
 const accept=(w:World,c:Command)=>expect(applyCommand(w,c),JSON.stringify(c)).toMatchObject({ok:true});
@@ -28,7 +30,7 @@ const garment=(item:keyof typeof APPAREL,id=1):MaterialPile=>({id,kind:'apparel'
 
 test('every Core leather and wool is a tailoring material with its Core stuff powers',()=>{
   // 7 historical + 15 from 308, then devilstrand (schema 358).
-  expect(APPAREL_MATERIALS).toHaveLength(23);
+  expect(APPAREL_MATERIALS.filter(m=>!isSpecialTextileMaterial383(m))).toHaveLength(23);
   expect(TEXTILE_APPAREL_ITEMS308).toHaveLength(15*5+3);
   for(const item of TEXTILE_APPAREL_ITEMS308){expect(APPAREL[item]).toBeDefined();expect(ITEM_DEFINITIONS[item].kind).toBe('apparel');}
   // Bear leather parka: cold 20 x 2, sharp 1.12 x 0.2, 180 HP x 1.3.
@@ -43,7 +45,7 @@ test('every Core leather and wool is a tailoring material with its Core stuff po
   // The tuque takes fabric only.
   for(const m of FABRIC_TEXTILES308)expect(tailoringMaterialAllowed('tuque',m)).toBe(true);
   expect(tailoringMaterialAllowed('tuque','wolf-leather')).toBe(false);expect(()=>apparelItemFor('tuque','wolf-leather')).toThrow(RangeError);
-  expect(PRODUCTION_RECIPES.tuque.inputs).toEqual(['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand']);
+  expect(PRODUCTION_RECIPES.tuque.inputs.filter(m=>!isSpecialTextileMaterial383(m))).toEqual(['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand']);
 });
 
 test('market value follows the Core cost: stuff count times stuff value plus work',()=>{
@@ -86,7 +88,7 @@ test('migration 307 -> 308: policies that allowed plain leather or muffalo wool 
   w.apparelPolicies=legacy.apparelPolicies;w.nextApparelPolicyId=legacy.nextApparelPolicyId;
   // A third policy: cloth shirts only.
   w.apparelPolicies.push({...w.apparelPolicies[0]!,id:3,label:'Chemises en tissu',allowedItems:['cloth-shirt'],allowedMaterials:['cloth']});w.nextApparelPolicyId=4;
-  const old=serializeWorld(w).replace(`{"schemaVersion":${SCHEMA_VERSION},`,'{"schemaVersion":307,');
+  const old=asOldSchema(serializeWorld(w),307);
   const migrated=deserializeWorld(old);
   const all=migrated.apparelPolicies![0]!,clothOnly=migrated.apparelPolicies![2]!;
   expect(all.allowedItems).toEqual(expect.arrayContaining(['dog-leather-shirt','wolf-leather-parka','alpaca-wool-tuque','megasloth-wool-pants']));

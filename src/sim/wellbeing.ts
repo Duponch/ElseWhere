@@ -107,5 +107,10 @@ export function rememberIngestionAt(pawn:Pawn,tick:number,{atTable,raw=false,foo
   // Fine and lavish tastes replace one another; table/raw thoughts remain independent.
   const taste=food==='fine-meal'||food==='vegetarian-fine-meal'||food==='carnivore-fine-meal'?'ate-fine-meal' as const:food==='lavish-meal'||food==='vegetarian-lavish-meal'||food==='carnivore-lavish-meal'?'ate-lavish-meal' as const:undefined;
   const kinds = [...(atTable===false ? ['ate-without-table' as const] : []), ...(raw ? ['ate-raw-food' as const] : []), ...(taste ? [taste] : []),...(food==='nutrient-paste-meal'?['ate-nutrient-paste' as const]:[]),...(food==='kibble'?['ate-kibble' as const]:[])];
-  pawn.memories = [...pawn.memories.filter(memory => !kinds.includes(memory.kind)&&!(taste&&(memory.kind==='ate-fine-meal'||memory.kind==='ate-lavish-meal'))), ...kinds.map(kind => ({kind, expiresAt: tick + TICKS_PER_DAY}))];
+  pawn.memories = [...pawn.memories.filter(memory => !kinds.includes(memory.kind)&&!(taste&&(memory.kind==='ate-fine-meal'||memory.kind==='ate-lavish-meal'))), ...kinds.map(kind => {
+   // A same-def stack-one renewal retains the actual source occurrence's
+   // ordinal; a different taste replaces it with a new occurrence.
+   const prior=pawn.memories.find(memory=>memory.kind===kind),ordinal=prior&&prior.expiresAt+(prior.suspendedTicks??0)>tick?prior.sourceMemoryOrdinal383:undefined;
+   return {kind,expiresAt:tick+TICKS_PER_DAY,...ordinal!==undefined?{sourceMemoryOrdinal383:ordinal}:{}};
+  })];
 }

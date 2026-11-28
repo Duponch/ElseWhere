@@ -2,6 +2,7 @@ import {SCHEMA_VERSION} from './types.ts';
 import {isSchema286OrLater} from './schema-compatibility-257.ts';
 import {validLinkedShelfPolicy286,sameLinkedShelfPolicy286} from './linked-storage-policy-286.ts';
 import {captureLinkedStorageOwners286,type LinkedStorageOwners286} from './linked-storage-owners-286.ts';
+import {isBookcaseKind383} from './bookcase-383.ts';
 import {registeredCampaign} from './world-map-context.ts';
 import {validWorldPawnOriginProjection256} from './world-pawn-origin-projection-256.ts';
 import {planetTileCount} from './planet-geography-256.ts';
@@ -92,12 +93,13 @@ function validate(input:unknown,complete:boolean,captured?:LinkedStorageOwners28
   const policies=new Set<object>();
   const uniquePolicy=(p:ShelfStorageSettings):boolean=>{const visit=(v:unknown):boolean=>{if(v===null||typeof v!=='object')return true;if(policies.has(v))return false;policies.add(v);return Reflect.ownKeys(v).every(k=>visit(Object.getOwnPropertyDescriptor(v,k)!.value));};return visit(p);};
   for(const g of groups.values())if(!live.has(g.originMapId)&&!retired.has(g.originMapId)||!uniquePolicy(g.settings))return false;
-  const present=new Set<number>(),groupMembers=new Map([...groups].map(([id,g])=>[id,new Set(g.memberIds)]));
+  const present=new Set<number>(),groupMembers=new Map([...groups].map(([id,g])=>[id,new Set(g.memberIds)])),bookcaseTags=new Map<number,boolean>();
   for(const row of owners.members){
    const sf=Object.getOwnPropertyDescriptor(row.building,'shelf');if(!sf?.enumerable||!own(sf,'value'))return false;
    const shelf=sf.value as NonNullable<typeof row.building.shelf>;if(!shelf||!validLinkedShelfField286(shelf,Number(input.schemaVersion)))return false;
    if(!own(shelf,'linked286'))continue;
    const link=shelf.linked286!,g=groups.get(link.groupId);if(!g||!groupMembers.get(g.id)!.has(row.building.id)||!sameLinkedShelfPolicy286(shelf.settings,g.settings)||!validLinkedShelfPolicy286(shelf.settings,Number(input.schemaVersion))||!uniquePolicy(shelf.settings)||!uniquePolicy(link.independent))return false;
+   const bookcaseTag=isBookcaseKind383(row.building.kind),priorTag=bookcaseTags.get(g.id);if(priorTag!==undefined&&priorTag!==bookcaseTag)return false;bookcaseTags.set(g.id,bookcaseTag);
    if(row.installed&&(row.mapId!==g.originMapId||!live.has(g.originMapId))||!row.installed&&!row.packed)return false;
    present.add(row.building.id);
   }

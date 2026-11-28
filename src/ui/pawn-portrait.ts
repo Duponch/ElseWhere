@@ -95,14 +95,16 @@ function colorOf(face: Face, appearance: PawnAppearance, look: ApparelLook): num
   if(face.dye===PLATE_ARMOR_DYE)return look.color??face.color;
   if(face.dye===SIMPLE_HELMET_DYE)return look.simpleHelmetColor??face.color;
   if(face.dye===-2&&look.vestTintColor!==undefined)return look.vestTintColor;
-  if(face.dye===FLAK_HELMET_DYE&&look.plasteelHelmet)return 0xa0b2b5;
-  if (face.dye === TUQUE_DYE) return look.tuque===2?0xb3c0ba:0xd8c8a2;
+  if(face.dye===FLAK_HELMET_DYE)return look.hatColor383??(look.plasteelHelmet?0xa0b2b5:face.color);
+  if (face.dye === TUQUE_DYE) return look.hatColor383??(look.tuque===2?0xb3c0ba:0xd8c8a2);
   if ((face.dye === COWBOY_HAT_DYE353 || face.dye === BOWLER_HAT_DYE353) && face.color !== 0x2f2a26) return look.hatColor353 ?? face.color;
-  if (face.dye === ORIGAMI_RECON_ARMOR_DYE) return face.color;
+  if (face.dye === RECON_HELMET_DYE) return look.hatColor383??face.color;
+  if (face.dye === ORIGAMI_RECON_ARMOR_DYE) return look.reconColor383??face.color;
   if (face.dye >= 100) return appearance.hairColor;
   if (face.dye === 2 || look.silhouette === 2 && (face.bone === 2 || face.bone === 3)) return appearance.skinColor;
-  if (face.dye === 1 || face.dye === -3 || face.dye === -6 || face.dye===ORIGAMI_DUSTER_DYE || face.dye===ORIGAMI_PARKA_DYE) return look.color ?? 0x789082;
-  if (face.bone >= 4 && face.dye===0 && look.pants) return [0, 0xd8c8a2, 0xad8a61, 0xa88b63, 0x839ac5, 0xc3a375,0xb3c0ba,0xb26422,0x707070,0xcecece,0xb1b1b1][look.pants] ?? face.color;
+  if (face.dye === 1) return look.shirtColor383??look.color??0x789082;
+  if (face.dye === -3 || face.dye === -6 || face.dye===ORIGAMI_DUSTER_DYE || face.dye===ORIGAMI_PARKA_DYE) return look.outerColor383??look.color??0x789082;
+  if (face.bone >= 4 && face.dye===0 && look.pants) return look.pantsColor383??([0, 0xd8c8a2, 0xad8a61, 0xa88b63, 0x839ac5, 0xc3a375,0xb3c0ba,0xb26422,0x707070,0xcecece,0xb1b1b1][look.pants] ?? face.color);
   return face.color;
 }
 

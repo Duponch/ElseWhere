@@ -11,10 +11,12 @@ import { relationshipIndex } from './relationship-runtime.ts';
 import { RELATIONSHIP_OPINION,type RelationshipViewKind } from './relationship-state.ts';
 import { expireRomanceMemories,romanceOpinionCauses,type RomanceOpinionKind } from './romance-memories.ts';
 import {coupleOpinionOffset285,COUPLE_MEMORY_DURATION_285} from './couple-memories-285.ts';
+import {type SocialCoreStamp383,socialStamp383,socialAgeCore383,socialCoreExpiry383,rebaseSocialStamp383} from './social-memory-core-383.ts';
 
 export type SocialKind='chitchat'|'deep-talk'|'rapport'|'kind-words'|'slight'|'insult'|'fight-cathartic'|'fight-angering'|'recruited-me'|'crashed-together'|'rescued-me';
 export type SocialInteractionKind=SocialKind|'romance-attempt'|'breakup';
-export interface SocialMemory { otherId:number;kind:SocialKind;at:number;offset:number;suspendedTicks?:number }
+export type SocialMoodKind383='insult-mood'|'kind-words-mood';
+export interface SocialMemory { otherId:number;kind:SocialKind|SocialMoodKind383;at:number;offset:number;suspendedTicks?:number;core383?:SocialCoreStamp383;sourceMemoryOrdinal383?:number }
 export interface SocialState {
   rng:number; wants?:true;
   last?:{otherId:number;kind:SocialInteractionKind;tick:number;initiated:boolean};
@@ -33,6 +35,11 @@ export const CRASHED_TOGETHER_OPINION=25;
 export const RESCUED_ME_OPINION=15,RESCUED_ME_DURATION=30*TICKS_PER_DAY;
 export const socialMemoryDuration=(kind:SocialKind):number=>kind==='recruited-me'?RECRUITED_ME_DURATION:kind==='rescued-me'?RESCUED_ME_DURATION:DEEP_TALK_DURATION;
 export const INSULT_MOOD_DURATION=2*TICKS_PER_DAY;
+export const isSocialMood383=(kind:SocialMemory['kind']):kind is SocialMoodKind383=>kind==='insult-mood'||kind==='kind-words-mood';
+const socialDuration383=(m:SocialMemory):number=>isSocialMood383(m.kind)?INSULT_MOOD_DURATION:socialMemoryDuration(m.kind);
+const socialAge=(m:SocialMemory,tick:number):number=>m.core383?socialAgeCore383(m.core383,tick)/10:memoryAge271(m,m.at,tick);
+const socialExpiry=(m:SocialMemory):number=>m.core383?socialCoreExpiry383(m.core383,socialDuration383(m)*10):memoryExpiry271(m,m.at+socialDuration383(m));
+const f=Math.fround;
 
 /** Independent stream: social rolls never perturb mining, medicine or raids. */
 export function socialRandom(state:{rng:number}):number {
@@ -67,9 +74,12 @@ export function deepTalkWeight(compatibility:number):number {
   return .225;
 }
 export function memoryOffset(memory:SocialMemory,tick:number):number {
-  const age=Math.max(0,memoryAge271(memory,memory.at,tick));
+  const stamp=memory.core383;
+  if(isSocialMood383(memory.kind))return 0;
+  const age=stamp?socialAgeCore383(stamp,tick)/10:memoryAge271(memory,memory.at,tick);
   if(memory.kind==='chitchat')return Math.min(10,Math.max(0,memory.offset-Math.floor(age/TICKS_PER_DAY)));
   const duration=socialMemoryDuration(memory.kind);
+  if(stamp){const fraction=f(f(f(age/duration)-1)/f(f(.7)-1));return f(memory.offset*Math.max(0,Math.min(1,fraction)));}
   return memory.offset*Math.max(0,Math.min(1,(duration-age)/(duration*.3)));
 }
 function roundPositiveOpinion(n:number):number {const lo=Math.floor(n);return n<=0?0:Math.max(1,n-lo===.5?lo+lo%2:Math.round(n));}
@@ -79,11 +89,15 @@ export interface OpinionCause {kind:OpinionCauseKind;count:number;value:number;n
 const relationLabels:Readonly<Record<RelationshipViewKind,string>>={parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire',spouse:'Conjoint','ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint'};
 export function opinionCauses(pawn:Pawn,otherId:number,tick:number,world?:World):OpinionCause[] {
   tick=memoryReadTick271(pawn,tick);
-  const memories=pawn.social?.memories.filter(m=>m.otherId===otherId&&memoryOffset(m,tick)!==0)??[];
+  const memories=pawn.social?.memories.filter(m=>m.otherId===otherId&&memoryOffset(m,tick)!==0&&!(m.core383&&(m.kind==='chitchat'||m.kind==='deep-talk')&&pawn.traits?.includes('psychopath')))??[];
   const causes:OpinionCause[]=(['chitchat','deep-talk','rapport','kind-words','slight','insult','fight-cathartic','fight-angering','recruited-me','crashed-together','rescued-me'] as const).flatMap(kind=>{
-    const group=memories.filter(m=>m.kind===kind).sort((a,b)=>b.at-a.at);if(!group.length)return [];
-    const value=roundOpinion(group.reduce((s,m,i)=>s+memoryOffset(m,tick)*((kind==='deep-talk'||kind==='kind-words'||kind==='slight'||kind==='insult'||kind==='fight-cathartic'||kind==='fight-angering'||kind==='rescued-me') ? .9**i : 1),0));
-    const nextChange=kind==='chitchat'?memoryExpiry271(group[0]!,group[0]!.at+(Math.floor((memoryAge271(group[0]!,group[0]!.at,tick))/TICKS_PER_DAY)+1)*TICKS_PER_DAY):Math.min(...group.map(m=>memoryExpiry271(m,m.at+socialMemoryDuration(kind))));
+    const group=memories.filter(m=>m.kind===kind).sort((a,b)=>a.core383||b.core383?socialAge(a,tick)-socialAge(b,tick):b.at-a.at);if(!group.length)return [];
+    const stacked=kind==='deep-talk'||kind==='kind-words'||kind==='slight'||kind==='insult'||kind==='fight-cathartic'||kind==='fight-angering'||kind==='rescued-me';
+    let sum=0;
+    if(group.some(m=>m.core383)){let weight=f(1);for(const m of group){sum=f(sum+f(memoryOffset(m,tick)*weight));if(stacked)weight=f(weight*f(.9));}}
+    else sum=group.reduce((s,m,i)=>s+memoryOffset(m,tick)*(stacked ? .9**i : 1),0);
+    const value=roundOpinion(sum),first=group[0]!;
+    const nextChange=kind==='chitchat'?(first.core383?socialCoreExpiry383(first.core383,60000-150):memoryExpiry271(first,first.at+(Math.floor(memoryAge271(first,first.at,tick)/TICKS_PER_DAY)+1)*TICKS_PER_DAY)):Math.min(...group.map(socialExpiry));
     return [{kind,count:group.length,value,nextChange,label:SOCIAL_LABELS[kind],description:kind==='crashed-together'?'Arrivés ensemble dans les capsules de survie ; l’effet s’estompe pendant les derniers 30 % des vingt jours.':kind==='rescued-me'?'M’a porté jusqu’à un lit quand j’étais à terre ; l’effet s’estompe pendant les derniers 30 % des trente jours.':'Souvenir dirigé d’un échange social réel.'}];
   });
   if(world&&world.schemaVersion>=195&&world.relationships?.links.length)for(const kind of relationshipIndex(world).kinds(pawn.id,otherId)){
@@ -107,13 +121,37 @@ export const opinionOf=(pawn:Pawn,otherId:number,tick:number,world?:World):numbe
 /** InsultedMood is a separate two-day thought in Core, with fixed -5 per
  * occurrence before stacking, independent of the speaker's SocialImpact. */
 function socialMoodMemories(pawn:Pawn,tick:number,kind:'insult'|'kind-words'):{otherId:number;count:number;offset:number;expiresAt:number}[] {
+  const memories=pawn.social?.memories;if(!memories?.length)return [];
   tick=memoryReadTick271(pawn,tick);
-  const active=(pawn.social?.memories??[]).filter(m=>m.kind===kind&&memoryExpiry271(m,m.at+INSULT_MOOD_DURATION)>tick)
-    .sort((a,b)=>b.at-a.at||a.otherId-b.otherId).slice(0,10);
+  // Historical opinions carried an implicit mood until its two-day deadline.
+  // New Core occurrences have their own independent lifetime and can be
+  // forgotten independently (including a source mood whose opinion is gone).
+  let coreGroups:Map<number,{count:number;power:number;expiresAt:number}>|undefined,coreCount=0,corePower=f(0);
+  const moodKind=kind==='insult'?'insult-mood':'kind-words-mood';
+  let active:SocialMemory[]|undefined;
+  for(const m of memories){
+    if(m.kind===moodKind&&m.core383){
+      const expiresAt=socialExpiry(m);if(expiresAt<=tick)continue;
+      const power=f(f((kind==='insult'?-5:5)*m.core383.moodPowerFactor)+m.offset);
+      if(power!==0){coreCount++;corePower=f(corePower+power);coreGroups??=new Map();const group=coreGroups.get(m.otherId)??{count:0,power:f(0),expiresAt:0};group.count++;group.power=f(group.power+power);group.expiresAt=Math.max(group.expiresAt,expiresAt);coreGroups.set(m.otherId,group);}
+    }else if(m.kind===kind&&!m.core383&&memoryExpiry271(m,m.at+INSULT_MOOD_DURATION)>tick)(active??=[]).push(m);
+  }
+  if(!active&&!coreGroups)return [];
+  active??=[];if(active.length>1)active.sort((a,b)=>b.at-a.at||a.otherId-b.otherId);const legacyLimit=Math.max(0,10-coreCount);if(active.length>legacyLimit)active.length=legacyLimit;
   const groups=new Map<number,{otherId:number;count:number;offset:number;expiresAt:number}>();
   for(const [index,m] of active.entries()){
     let group=groups.get(m.otherId);if(!group){group={otherId:m.otherId,count:0,offset:0,expiresAt:memoryExpiry271(m,m.at+INSULT_MOOD_DURATION)};groups.set(m.otherId,group);}
     group.count++;group.offset+=(kind==='insult'?-5:5)*.9**index;group.expiresAt=Math.max(group.expiresAt,memoryExpiry271(m,m.at+INSULT_MOOD_DURATION));
+  }
+  // Core's literal InsultedMood and KindWordsMood labels group across
+  // speakers. Its total is one average times one geometric weight sum,
+  // not an independently restarted stack per speaker. Keep the existing
+  // per-speaker display rows, partitioning that exact total between them.
+  if(coreGroups){
+    for(const m of active){const power=kind==='insult'?-5:5;coreCount++;corePower=f(corePower+power);const group=coreGroups.get(m.otherId)??{count:0,power:f(0),expiresAt:0};group.count++;group.power=f(group.power+power);group.expiresAt=Math.max(group.expiresAt,memoryExpiry271(m,m.at+INSULT_MOOD_DURATION));coreGroups.set(m.otherId,group);}
+    let sum=f(0),weight=f(1);for(let i=0;i<coreCount;i++){sum=f(sum+weight);weight=f(weight*f(.9));}
+    const total=f(f(corePower/coreCount)*sum);groups.clear();let assigned=0,remaining=coreGroups.size;
+    for(const [otherId,g] of coreGroups){const offset=--remaining===0?total-assigned:f(f(g.power/coreCount)*sum);assigned+=offset;groups.set(otherId,{otherId,count:g.count,offset,expiresAt:g.expiresAt});}
   }
   return [...groups.values()];
 }
@@ -124,19 +162,51 @@ export const kindWordsMoodMemories=(pawn:Pawn,tick:number)=>socialMoodMemories(p
 export function expireSocialMemories(pawn:Pawn,tick:number):void {
   if((pawn.cryptosleepHeldAt271!==undefined||pawn.shipCryptosleepHeldAt277!==undefined))return;
   if(pawn.romanceMemories)expireRomanceMemories(pawn,tick);
-  const s=pawn.social;if(!s)return;
-  for(const m of s.memories)if(m.kind==='chitchat'){
-    const days=Math.floor((memoryAge271(m,m.at,tick))/TICKS_PER_DAY);if(days>0){m.offset=Math.max(0,m.offset-days);m.at+=days*TICKS_PER_DAY;}
+  const s=pawn.social,list=s?.memories;if(!list?.length)return;
+  // No extra pass, callback allocations or changing array identity unless an
+  // occurrence actually expires. Each record's age is independently owned.
+  let survivors:SocialMemory[]|undefined;
+  for(let i=0;i<list.length;i++){
+    const m=list[i]!,stamp=m.core383;
+    if(m.kind==='chitchat'){
+      const age=stamp?socialAgeCore383(stamp,tick)/10:memoryAge271(m,m.at,tick),days=Math.floor(age/TICKS_PER_DAY);
+      if(days>0){m.offset=Math.max(0,stamp?f(m.offset-days):m.offset-days);if(stamp){m.core383=rebaseSocialStamp383(stamp,pawn.nativeHuman?.sourceThingId382??pawn.id,tick,(age%TICKS_PER_DAY)*10);m.at=tick-Math.floor(age%TICKS_PER_DAY);delete m.suspendedTicks;}else m.at+=days*TICKS_PER_DAY;}
+    }
+    const expired=stamp?(m.kind==='chitchat'?m.offset===0:socialExpiry(m)<=tick):memoryOffset(m,tick)===0;
+    if(expired){survivors??=list.slice(0,i);}else if(survivors)survivors.push(m);
   }
-  if(s.memories.some(m=>memoryOffset(m,tick)===0))s.memories=s.memories.filter(m=>memoryOffset(m,tick)!==0);
+  if(survivors)s!.memories=survivors;
 }
-export function addSocialMemory(state:SocialState,otherId:number,kind:SocialKind,tick:number,impact:number):void {
+export function addSocialMemory(state:SocialState,otherId:number,kind:SocialKind,tick:number,impact:number,coreOwner?:{pawn:Pawn;world:Pick<World,'schemaVersion'|'phaseCore297'>}):void {
+  if(coreOwner&&coreOwner.world.schemaVersion>=383){addCoreSocialMemory383(state,otherId,kind,tick,impact,coreOwner);return;}
   const same=state.memories.filter(m=>m.kind===kind&&m.otherId===otherId);
   if(kind==='chitchat'&&same.length){same[0]!.offset+=.66*impact;return;}
   if(kind!=='chitchat'&&same.length>=(kind==='recruited-me'?1:kind==='rescued-me'?3:kind==='rapport'?50:kind==='fight-cathartic'||kind==='fight-angering'?5:10))state.memories.splice(state.memories.indexOf(same.reduce((a,b)=>a.at<=b.at?a:b)),1);
   const all=state.memories.filter(m=>m.kind===kind);
   if(all.length>=300)state.memories.splice(state.memories.indexOf(all.reduce((a,b)=>a.at<=b.at?a:b)),1);
   state.memories.push({otherId,kind,at:tick,offset:(kind==='chitchat'?.66:kind==='rapport'?2:kind==='kind-words'?15:kind==='slight'?-5:kind==='insult'?-15:kind==='fight-cathartic'?38:kind==='fight-angering'?-22:15)*(kind==='recruited-me'||kind==='rescued-me'?0:impact)+(kind==='recruited-me'?RECRUITED_ME_OPINION:kind==='rescued-me'?RESCUED_ME_OPINION:0)});
+}
+
+function addCoreSocialMemory383(state:SocialState,otherId:number,kind:SocialKind,tick:number,impact:number,{pawn,world}:NonNullable<Parameters<typeof addSocialMemory>[5]>):void {
+ const id=pawn.nativeHuman?.sourceThingId382??pawn.id,phase=world.phaseCore297??0;
+ const stamp=(power:number)=>socialStamp383(id,tick,0,power,phase);
+ const base=kind==='chitchat'?.66:kind==='rapport'?2:kind==='kind-words'?15:kind==='slight'?-5:kind==='insult'?-15:kind==='fight-cathartic'?38:kind==='fight-angering'?-22:kind==='recruited-me'?20:kind==='crashed-together'?25:15;
+ const fixed=['fight-cathartic','fight-angering','recruited-me','crashed-together','rescued-me'].includes(kind),power=f(impact),offset=f(f(base)*(fixed?1:power));
+ const same=state.memories.filter(m=>m.kind===kind&&m.otherId===otherId),oldest=(list:SocialMemory[])=>list.reduce((a,b)=>socialAge(a,tick)>=socialAge(b,tick)?a:b);
+ const discard=(m:SocialMemory)=>state.memories.splice(state.memories.indexOf(m),1);
+ if(kind==='chitchat'&&same.length){same[0]!.offset=f(same[0]!.offset+offset);return;}
+ const cap=kind==='recruited-me'||kind==='crashed-together'?1:kind==='rescued-me'?3:kind==='rapport'?50:kind==='fight-cathartic'||kind==='fight-angering'?5:10;
+ if(same.length>=cap)discard(oldest(same));
+ const global=state.memories.filter(m=>m.kind===kind);if(global.length>=300)discard(oldest(global));
+ state.memories.push({otherId,kind,at:tick,offset,core383:stamp(fixed?1:power)});
+ if(kind==='insult'||kind==='kind-words'){
+  const moodKind:SocialMoodKind383=kind==='insult'?'insult-mood':'kind-words-mood',moods=state.memories.filter(m=>m.kind===moodKind);
+  // Non-social Thought_Memory groups by the literal label here, so the
+  // tenth moral occurrence renews the oldest group entry irrespective of
+  // speaker and preserves its actual reference and power.
+  if(moods.length>=10){const renew=oldest(moods);renew.at=tick;renew.core383=stamp(renew.core383!.moodPowerFactor);delete renew.suspendedTicks;return;}
+  state.memories.push({kind:moodKind,otherId,at:tick,offset:0,core383:stamp(1)});
+ }
 }
 
 /** Called once when an actual social fight ends, including before its first
@@ -146,6 +216,6 @@ export function addFightAftermath(world:World,a:Pawn,b:Pawn):void {
     if(pawn.state==='dead'||other.state==='dead')continue;
     const state=pawn.social??={rng:socialSeed(world.seed,pawn.id),memories:[]};
     expireSocialMemories(pawn,world.tick);
-    addSocialMemory(state,other.id,socialRandom(state)<.5?'fight-cathartic':'fight-angering',world.tick,1);
+    addSocialMemory(state,other.id,socialRandom(state)<.5?'fight-cathartic':'fight-angering',world.tick,1,{pawn,world});
   }
 }

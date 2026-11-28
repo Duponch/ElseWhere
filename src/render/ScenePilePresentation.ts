@@ -9,6 +9,7 @@ import {pileParts,type PileBundle} from './pile-parts';
 import type {Placement} from './primitives';
 import {pileSurfaces,pileShelfCells,pileIdentitySurfacesFromCells,type PileSurface,type PileShelfCell,type PileSurfaceReadPair} from './pile-surfaces';
 import {isActorPlaybackWorld435} from './ActorPlayback435';
+import {activeApparelColorHex383} from '../sim/apparel-active-color-383';
 
 type Geometry=Pick<Structure,'id'|'kind'|'x'|'z'|'orientation'|'footprint'>;
 const geometry=(s:Structure):Geometry=>({id:s.id,kind:s.kind,x:s.x,z:s.z,orientation:s.orientation,footprint:s.footprint});
@@ -25,7 +26,7 @@ export interface ScenePileChunks {readonly activeKeys:ReadonlySet<string>;readon
 /** Capture once with the owned bundle. Reassembling a changed chunk can then
  * reuse the exact text for all of its unchanged neighbours, in source order. */
 function pileSignature(bundle:PileBundle):string {
- return `${bundle.x}:${bundle.z}:${bundle.item}:${bundle.quantity}:${bundle.supplied}:${bundle.pileId??''}:${bundle.corpseStage??''}:${bundle.facing??0}:${bundle.innerResource?`${bundle.innerResource.species??'legacy'}:${bundle.innerResource.growth??1}:${bundle.innerResource.blight??false}`:''}:${bundle.corpse?corpseVisualMask(bundle.corpse):0}:${bundle.surface?Object.values(bundle.surface).join(','):'ground'}${bundle.forbidden?':forbidden':''}${bundle.markerOnly?':marker-only':''}`;
+ return `${bundle.x}:${bundle.z}:${bundle.item}:${bundle.quantity}:${bundle.supplied}:${bundle.pileId??''}:${bundle.corpseStage??''}:${bundle.facing??0}:${bundle.innerResource?`${bundle.innerResource.species??'legacy'}:${bundle.innerResource.growth??1}:${bundle.innerResource.blight??false}`:''}:${bundle.corpse?corpseVisualMask(bundle.corpse):0}:${bundle.surface?Object.values(bundle.surface).join(','):'ground'}${bundle.forbidden?':forbidden':''}${bundle.markerOnly?':marker-only':''}${bundle.activeColor383===undefined?'':`:color:${bundle.activeColor383}`}`;
 }
 
 /** Clone BEFORE freezing: seeds may contain nested references to the admitted
@@ -152,19 +153,20 @@ export class ScenePilePresentation {
   const job=pile.owner.type==='job'?jobs.get(pile.owner.jobId):undefined;if(pile.owner.type==='job'&&!job)return;
   const position=pile.owner.type==='ground'?pile.owner:job!,identity=job?undefined:supports.identities.get(pile.id),surface=job?undefined:identity??supports.cells.get(position.z*world.width+position.x),stage=!markerOnly&&pile.kind==='corpse'?corpseStage(pile,world.tick):undefined;
   const before=old?.input;
+  const color=pile.apparel?.activeColor383?activeApparelColorHex383(pile.apparel.activeColor383):undefined;
   if((pile.corpse||pile.innerResource)&&old?.pile===pile&&before&&!!before.seed.forbidden===forbidden&&!!before.seed.markerOnly===markerOnly&&Object.is(before.hidden,masked)&&Object.is(before.quantity,quantity)&&before.surface===surface&&before.corpseStage===stage&&before.jobX===job?.x&&before.jobZ===job?.z)return before;
   // Rot clocks and durability replace native pile leaves without changing
   // ground geometry. Compare the complete ordinary-pile graphical capture
   // before allocating a seed or dirtying its aggregation cell. Nested corpse
   // and tree values retain their complete historical capture below.
   if(before&&!pile.corpse&&!pile.innerResource&&!before.seed.corpse&&!before.seed.innerResource
-   &&before.seed.kind===pile.kind&&before.seed.item===pile.item&&Object.is(before.seed.x,position.x)&&Object.is(before.seed.z,position.z)
+   &&before.seed.kind===pile.kind&&before.seed.item===pile.item&&before.seed.activeColor383===color&&Object.is(before.seed.x,position.x)&&Object.is(before.seed.z,position.z)
    &&Object.is(before.quantity,quantity)&&Object.is(before.hidden,masked)&&!!before.job===!!job
    &&!!before.seed.forbidden===forbidden&&!!before.seed.markerOnly===markerOnly&&before.surface===surface
    &&before.corpseStage===stage&&Object.is(before.jobX,job?.x)&&Object.is(before.jobZ,job?.z))return before;
-  const key=`${position.x}:${position.z}:${pile.item}:${job?'job':'ground'}${pile.corpse||pile.innerResource||identity||markerOnly?`:${pile.id}`:''}${forbidden?':forbidden':''}`;
+  const key=`${position.x}:${position.z}:${pile.item}:${job?'job':'ground'}${pile.corpse||pile.innerResource||identity||markerOnly?`:${pile.id}`:''}${forbidden?':forbidden':''}${color===undefined?'':`:color:${color}`}`;
   const seed:PileBundle={x:position.x,z:position.z,kind:pile.kind,item:pile.item,quantity,supplied:!!job,...(forbidden?{forbidden:true as const}:{}),...(markerOnly?{markerOnly:true as const}:{}),
-   ...(identity||pile.innerResource||markerOnly?{pileId:pile.id}:{}),...(pile.innerResource?{innerResource:pile.innerResource}:{}),
+   ...(identity||pile.innerResource||markerOnly?{pileId:pile.id}:{}),...(pile.innerResource?{innerResource:pile.innerResource}:{}),...(color===undefined?{}:{activeColor383:color}),
    ...(pile.kind==='chunk'&&pile.owner.type==='ground'?{targetId:position.z*world.width+position.x}:{}),surface,
    ...(!markerOnly&&pile.kind==='corpse'?{corpseStage:stage!,facing:pile.corpse?.facing??0,corpse:pile.corpse}:{})};
   return {key,chunk:chunkKey(position.x,position.z),quantity,hidden:masked,job,jobX:job?.x,jobZ:job?.z,surface,corpseStage:stage,seed};

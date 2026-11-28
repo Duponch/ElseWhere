@@ -4,6 +4,7 @@ import {isSchema271OrLater} from './schema-compatibility-257.ts';
 import {isLocalRoadProp256} from './local-road-props-256.ts';
 import {isStrawCouchSchema365} from './straw-couch-365.ts';
 import {isProspectiveFurnitureTextile256} from './bedroll-textiles-256.ts';
+import {isSpecialTextileMaterial383} from './special-textiles-383.ts';
 import { STRUCTURE_DEFINITIONS } from './definitions.ts';
 import { isBlockMaterial,isUpholsteryMaterial } from './building-materials.ts';
 import { validConstructionMaterial } from './construction-materials.ts';
@@ -22,7 +23,7 @@ export function validateDeconstruction(world: World, version: number, shapesOnly
     || ledger.lostSteel!==undefined&&(version<30||!Number.isSafeInteger(ledger.lostSteel)||ledger.lostSteel<0)
     || ledger.lostSilver!==undefined&&(version<211||!Number.isSafeInteger(ledger.lostSilver)||ledger.lostSilver<0)
     || ledger.lostBlocks!==undefined&&(version<33||!ledger.lostBlocks||typeof ledger.lostBlocks!=='object'||Array.isArray(ledger.lostBlocks)||Object.entries(ledger.lostBlocks).some(([item,n])=>!isBlockMaterial(item)||!Number.isSafeInteger(n)||n<0))
-    || ledger.lostTextiles!==undefined&&(version<189||!ledger.lostTextiles||typeof ledger.lostTextiles!=='object'||Array.isArray(ledger.lostTextiles)||!Object.keys(ledger.lostTextiles).length||Object.entries(ledger.lostTextiles).some(([item,n])=>!isUpholsteryMaterial(item)||version<256&&isProspectiveFurnitureTextile256(item)||!Number.isSafeInteger(n)||n<=0))
+    || ledger.lostTextiles!==undefined&&(version<189||!ledger.lostTextiles||typeof ledger.lostTextiles!=='object'||Array.isArray(ledger.lostTextiles)||!Object.keys(ledger.lostTextiles).length||Object.entries(ledger.lostTextiles).some(([item,n])=>!isUpholsteryMaterial(item)||version<256&&isProspectiveFurnitureTextile256(item)||version<383&&isSpecialTextileMaterial383(item)||!Number.isSafeInteger(n)||n<=0))
     || Object.keys(ledger).some(k => !['count', 'lostWood', 'fuelTicks',...(isSchema298OrLater(version)?['lostAiCores298','lostGold298']:[]),...(version>=42?['lostComponents']:[]),...(version>=30?['lostSteel']:[]),...(version>=211?['lostSilver']:[]),...(version>=256?['lostUranium']:[]),...(isSchema271OrLater(version)?['lostAdvancedComponents271']:[]),...(isSchema275OrLater(version)?['lostPlasteel275']:[]),...(version>=265?['lostWort','lostBeer']:[]),...(version>=33?['lostBlocks']:[]),...(version>=189?['lostTextiles']:[]),...(isStrawCouchSchema365(version)?['lostHay365']:[]),...(version>=382?['lostJade382']:[])].includes(k))) errors.push('Invalid deconstruction ledger.');
   // Schema 365: hay lost when straw matting is removed (half the 2 hay, Core resourcesFractionWhenDeconstructed).
   if(ledger&&typeof ledger==='object'&&'lostHay365'in ledger){const d=Object.getOwnPropertyDescriptor(ledger,'lostHay365');if(!isStrawCouchSchema365(version)||!d||!('value'in d)||!d.enumerable||!Number.isSafeInteger(d.value)||d.value<=0)errors.push('Invalid or future removed straw matting hay loss.');}

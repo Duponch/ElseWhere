@@ -50,7 +50,7 @@ export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:numb
   'ancient-cryptosleep-casket':{delay:4.2,stand:false,repeat:true},
   'cryptosleep-casket':{delay:4.2,stand:false,repeat:true},
   column:{delay:0,stand:false,repeat:true},urn:{delay:3,stand:false,repeat:true},'stele-large':{delay:5,stand:false,repeat:true},'stele-grand':{delay:5,stand:false,repeat:true},sarcophagus:{delay:4.2,stand:false,repeat:true},
-  shelf:{delay:5,stand:false,repeat:true},'small-shelf':{delay:5,stand:false,repeat:true},
+  shelf:{delay:5,stand:false,repeat:true},'small-shelf':{delay:5,stand:false,repeat:true},bookcase:{delay:5,stand:false,repeat:true},'small-bookcase':{delay:5,stand:false,repeat:true},
   'firefoam-popper':{delay:3,stand:false,repeat:true},
   'tool-cabinet':{delay:4.2,stand:false,repeat:true},
   // Schema 374 EggBox: Standable, pathCost 10, pathCostIgnoreRepeat default.

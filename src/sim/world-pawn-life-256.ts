@@ -32,8 +32,24 @@ import {medicalStatus,freshMissing,createMedicalRecord} from './injury-state.ts'
 import {groupPawnInterval256} from './group-core-cadence-256.ts';
 import {autoTendWorldPawn256} from './world-pawn-auto-tend-256.ts';
 import {terminalWorldPawn256,mutableWorldPawnOriginal256,type WorldPawnOwner256,type WorldPawnsState256} from './world-pawn-state-256.ts';
+import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 const f=Math.fround,year=3600000,facts=new Map(Object.values(INITIAL_ANIMAL_FACTS_256).map(r=>[r.species,r]));
 export type WorldPawnLifeResult256={ok:true}|{ok:false;reason:string};
+/** An already preflighted closed Worker owns unchanged data descriptors until
+ * synchronous adoption. Keep objects in their existing shape when the complete
+ * enumerable string-key order is identical. Any changed order/membership, a
+ * caller with an exotic prototype, or a public mutable call keeps the literal
+ * historical delete-and-copy transaction. Prisoner/history are still restored
+ * by the original caller after copying the private outcome. */
+function adoptWorldPawnActor383(original:object,draft:object,owned:boolean):void {
+ const keys=Object.keys(original);
+ if(owned&&(Object.getPrototypeOf(original)===Object.prototype||Object.getPrototypeOf(original)===null)&&Object.getPrototypeOf(draft)===Object.prototype&&Object.isExtensible(original)){
+  const after=Object.keys(draft);let same=keys.length===after.length;
+  for(let i=0;same&&i<keys.length;i++)if(keys[i]!==after[i]||keys[i]==='__proto__')same=false;
+  if(same){Object.assign(original,draft);return;}
+ }
+ for(const k of keys)delete (original as Record<string,unknown>)[k];Object.assign(original,draft);
+}
 /** Exact supported permanent dossiers; other defs need their REAL mothball
  * flags before they may freeze. Unknown is not converted into false/healthy. */
 export function worldPawnMothballReadiness256(row:WorldPawnOwner256):'yes'|'blocked'{
@@ -139,6 +155,7 @@ export function prepareWorldPawnRemoval256(row:WorldPawnOwner256,atCore:number,a
 }
 /** Transaction preparation only; does not clone geography or any map. */
 export function prepareWorldPawnLife256(state:WorldPawnsState256,atCore:number,randomOwner:{rng:number;gameProfile?:import('./game-profile.ts').GameProfile},version=256,firefoamActiveIds?:ReadonlySet<number>):{ok:true;notices:readonly string[];deceasedHumanIds:readonly number[];commit():void}|{ok:false;reason:string}{
+ const owner383=version>=383?terrainJournalReadOwner():undefined;
  const nativeBefore=state.nativeOrder;if(!nativeWorldPawnOrderCurrent256(state,nativeBefore))return {ok:false,reason:'Actual native life order is not mutable/admitted'};
  let nativeAfter=nativeBefore;
  if(atCore!==state.atCore+10)return {ok:false,reason:'WorldPawn runtime requires the next actual local frontier'};
@@ -170,7 +187,8 @@ export function prepareWorldPawnLife256(state:WorldPawnsState256,atCore:number,r
  // Unsupported true hediff flags stay ACTIVE conservatively. This does not
  // certify their native mothball eligibility or silently suspend them.
  let used=false;return {ok:true,notices:Object.freeze(notices.slice()),deceasedHumanIds:Object.freeze(deceasedHumanIds),commit(){if(used||!nativeWorldPawnOrderCurrent256(state,nativeBefore)||state.atCore!==atBefore||state.owners.length!==membership.length||state.owners.some((r,i)=>r!==membership[i])||pairs.some(p=>JSON.stringify(p.row)!==p.before)||randomOwner.rng!==rngBefore||!canAdoptFree())throw Error('Stale WorldPawn life transaction');used=true;
-  for(const {row,draft:d} of pairs){if(isCorePhysicalSchema297(version)&&Object.hasOwn(row,'physicalClockCore297'))d.physicalClockCore297=d.clockCore;const prisoner=row.kind==='human'?row.actor.prisoner:undefined,history=row.kind==='human'?row.actor.prisonerHistory259:undefined;for(const k of Object.keys(row.actor))delete (row.actor as unknown as Record<string,unknown>)[k];Object.assign(row.actor,d.actor);if(row.kind==='human'){if(prisoner)row.actor.prisoner=prisoner;if(history)row.actor.prisonerHistory259=history;}row.clockCore=d.clockCore;if(isCorePhysicalSchema297(version)&&Object.hasOwn(d,'physicalClockCore297'))row.physicalClockCore297=d.physicalClockCore297;row.mode=d.mode;if(!Object.hasOwn(d,'free'))delete row.free;}
+  const owned383=owner383!==undefined&&owner383===terrainJournalReadOwner();
+  for(const {row,draft:d} of pairs){if(isCorePhysicalSchema297(version)&&Object.hasOwn(row,'physicalClockCore297'))d.physicalClockCore297=d.clockCore;const prisoner=row.kind==='human'?row.actor.prisoner:undefined,history=row.kind==='human'?row.actor.prisonerHistory259:undefined;adoptWorldPawnActor383(row.actor,d.actor,owned383);if(row.kind==='human'){if(prisoner)row.actor.prisoner=prisoner;if(history)row.actor.prisonerHistory259=history;}row.clockCore=d.clockCore;if(isCorePhysicalSchema297(version)&&Object.hasOwn(d,'physicalClockCore297'))row.physicalClockCore297=d.physicalClockCore297;row.mode=d.mode;if(!Object.hasOwn(d,'free'))delete row.free;}
   commitNativeWorldPawnOrder256(state,nativeBefore,nativeAfter);state.atCore=atCore;randomOwner.rng=randomState.rng;
  }};
 }

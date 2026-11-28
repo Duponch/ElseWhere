@@ -1,5 +1,6 @@
 import {schemaAtLeast} from './schema-range.ts';
 import {HP_UNIT} from './injury-rules.ts';
+import {hasBionicPart383} from './artificial-parts-rules.ts';
 import type {MedicalRecord} from './injury-types.ts';
 import {mechaniteModifiers307} from './mechanites-307.ts';
 
@@ -65,7 +66,7 @@ export function tendParasite306(record:MedicalRecord,kind:ParasiteKind306,qualit
 }
 /** A new case; an existing one of the same kind is not doubled. */
 export function acquireParasite306(record:MedicalRecord,kind:ParasiteKind306):boolean {
-  if(record.death||record.parasites306?.[kind])return false;
+  if(record.death||record.parasites306?.[kind]||kind==='gut-worms'&&hasBionicPart383(record,'bionic-stomach'))return false;
   (record.parasites306??={})[kind]={bornAt:record.tick,totalTend:0};return true;
 }
 export function validParasites306(value:unknown,version:number,tick:number):boolean {

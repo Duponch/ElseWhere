@@ -57,7 +57,7 @@ export function validDiningPlace(world: World, place: DiningPlace): boolean {
  * search is deferred until there is a candidate requiring a route.
  */
 /** `standingOnly`: Core chairSearchRadius 0 (pills), chewed standing nearby. */
-export function chooseDiningPlace(world: World, pawn: Pawn, context: NeedContext,beer=false,standingOnly=false): { place: DiningPlace; path: Cell[] } | null {
+export function chooseDiningPlace(world: World, pawn: Pawn, context: NeedContext,beer=false,standingOnly=false,chairRadius?:number): { place: DiningPlace; path: Cell[] } | null {
   const key = (cell: Cell): number => cell.z * world.width + cell.x;
   const reserved = reservedServiceCells(world,pawn.id);
   // The simulation owns footprint membership at each decision. Faction and
@@ -83,7 +83,7 @@ export function chooseDiningPlace(world: World, pawn: Pawn, context: NeedContext
   const topology=pawn.prisoner?capturePrisonTopology(world):undefined;
   // Each seat cell is a candidate: a couch (schema 365) offers its two cells.
   const consider=(seat:typeof world.structures[number],at:Cell)=>{
-    if (!isDiningSeat(seat.kind) || distance(pawn, at) > (beer?25:MATERIAL_DEFINITIONS.food.chairSearchRadius) ** 2) return;
+    if (!isDiningSeat(seat.kind) || distance(pawn, at) > (chairRadius??(beer?25:MATERIAL_DEFINITIONS.food.chairSearchRadius)) ** 2) return;
     if(!allowedAreaAllows(world,pawn,at))return;
     if(!prisonerAllowedCell(world,pawn,at,topology))return;
     if (!targetBuildingPlayerUse263(world,seat) || deconstructionReserved(world,seat.id,pawn.id) || world.schemaVersion>=22&&!canStandAt(world,at,geometry) || reserved.has(key(at))) return;

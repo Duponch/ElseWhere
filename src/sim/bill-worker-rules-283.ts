@@ -12,7 +12,7 @@ export type ProductionRecipeSkill283=Extract<BackgroundSkillId,'cooking'|'crafti
  * Stonecutting retains Crafting despite its zero learning factor. */
 const recipeSkills:Readonly<Record<ProductionRecipe,ProductionRecipeSkill283|null>>=Object.freeze({
  'make-prosthetic-arm':'crafting',
- 'make-prosthetic-leg':'crafting',
+ 'make-prosthetic-leg':'crafting','make-bionic-leg':'crafting','make-bionic-eye':'crafting','make-bionic-heart':'crafting','make-bionic-arm':'crafting','make-bionic-spine':'crafting','make-bionic-stomach':'crafting','make-bionic-ear':'crafting','make-bionic-tongue':'crafting','make-bionic-jaw':'crafting',
  'brew-wort':'cooking',
  'make-pemmican':'cooking',
  'make-kibble':'cooking',

@@ -6,7 +6,9 @@ import {isSchema279OrLater} from './schema-compatibility-257.ts';
 import {isOrdinaryApparel279} from './apparel-trade-279.ts';
 import {isTextileApparelItem308} from './textile-apparel-308.ts';
 import {isDevilstrandApparel358} from './devilstrand-358.ts';
+import {isSpecialApparel383} from './special-textiles-383.ts';
 import {validStartingApparelColor256} from './starting-apparel-color-256.ts';
+import {validActiveApparelColor383} from './apparel-active-color-383.ts';
 import { V91_ITEM_IDS } from './biome-items.ts';
 import {isCoreStartingApparel256} from './starting-gear-256.ts';
 import { V120_ANIMAL_PRODUCT_ITEMS } from './animal-product-items.ts';
@@ -21,7 +23,7 @@ const capturedApparel=(item:ApparelItem,version:number):MaterialPile=>({id:0,kin
 const capturedApparelCandidates=(version:number):MaterialPile[]=>{
   const seen=new Set<string>(),out:MaterialPile[]=[];
   for(const item of Object.keys(APPAREL) as ApparelItem[]){
-    if(version<267&&isSmithingApparel267(item))continue;
+    if(version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))continue;
     if(version<256&&isCoreStartingApparel256(item))continue;
     const historical=item==='flak-vest'||item==='cloth-shirt'||version>=72&&item==='cloth-tribalwear';
     if(version<90&&!historical||version<91&&V91_ITEM_IDS.includes(item)||version<120&&V120_ANIMAL_PRODUCT_ITEMS.includes(item)||version<141&&item==='flak-helmet'||version<148&&item==='recon-helmet'||version<241&&item==='recon-armor'||version<245&&item.endsWith('-tuque')||version<178&&item.startsWith('foxfur-')||version<308&&isTextileApparelItem308(item)||version<312&&isGarmentItem312(item)||version<353&&isHatItem353(item)||version<358&&isDevilstrandApparel358(item))continue;
@@ -37,12 +39,12 @@ export function validApparelShape(p:Record<string,unknown>,version:number):boole
   if(version<63||typeof p.item!=='string'||!Object.hasOwn(APPAREL,p.item)||!record(a))return false;
   if(!validApparelProvenance284(a,version))return false;
   const item=p.item as ApparelItem,definition=APPAREL[item];
-  if(version<267&&isSmithingApparel267(item))return false;
-  if(!validStartingApparelColor256(a,item,version))return false;
+  if(version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))return false;
+  if(!validStartingApparelColor256(a,item,version)||!validActiveApparelColor383(a,version))return false;
   if(version<256&&isCoreStartingApparel256(item))return false;
   const historical=item==='flak-vest'||item==='cloth-shirt'||version>=72&&item==='cloth-tribalwear';
   if(version<90&&!historical||version<91&&V91_ITEM_IDS.includes(item)||version<120&&V120_ANIMAL_PRODUCT_ITEMS.includes(item)||version<141&&item==='flak-helmet'||version<148&&item==='recon-helmet'||version<241&&item==='recon-armor'||version<245&&item.endsWith('-tuque')||version<178&&item.startsWith('foxfur-')||version<308&&isTextileApparelItem308(item)||version<312&&isGarmentItem312(item)||version<353&&isHatItem353(item)||version<358&&isDevilstrandApparel358(item))return false;
-  return Object.keys(a).every(k=>['quality','hitPoints','forbidden',...(version>=90?['material','forced']:[]),...(isSchema256Or257(version)?['birthColor']:[]),...(isSchema284OrLater(version)?['corpseWear284']:[])].includes(k))
+  return Object.keys(a).every(k=>['quality','hitPoints','forbidden',...(version>=90?['material','forced']:[]),...(isSchema256Or257(version)?['birthColor']:[]),...(isSchema284OrLater(version)?['corpseWear284']:[]),...(version>=383?['activeColor383']:[])].includes(k))
     &&typeof a.quality==='string'&&(WEAPON_QUALITIES as readonly string[]).includes(a.quality)
     &&typeof a.hitPoints==='number'&&Number.isInteger(a.hitPoints)&&a.hitPoints>0&&a.hitPoints<=definition.hitPoints
     &&(version<90?a.material===undefined:definition.material===undefined?a.material===undefined:a.material===definition.material)

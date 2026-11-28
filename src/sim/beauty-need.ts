@@ -5,6 +5,13 @@ import { TICKS_PER_DAY,type World } from './types.ts';
 import { isShelfKind,shelfStorageCells } from './shelf-storage.ts';
 import { naturalWallBeauty373 } from './rock-beauty-373.ts';
 import { explorationEnabled256 } from './exploration-state-256.ts';
+import {isBookcaseKind383} from './bookcase-383.ts';
+import {coreBeauty311,furnitureQuality,QUALITY_BEAUTY} from './furniture-stats.ts';
+import type {MaterialPile,Structure} from './types.ts';
+
+/** Stored book Beauty belongs to the bookcase's anchor, unlike ordinary
+ * shelf contents. A book has Core base Beauty 1 and quality factor. */
+const bookBeauty383=(p:MaterialPile)=>p.book?coreBeauty311(1,1,0,QUALITY_BEAUTY[furnitureQuality(p.book.quality)]):0;
 
 export const BEAUTY_NEED_INTERVAL=20;
 const RISE_PER_HOUR=32,FALL_PER_HOUR=8;
@@ -14,8 +21,9 @@ const RISE_PER_HOUR=32,FALL_PER_HOUR=8;
  * `beautyMapAt` below reads the same contributions, in the same order, and
  * must change with it. */
 export function worldBeautyInput(world:World):BeautyInput {
-  const protectedCells=new Set(world.structures.filter(s=>isShelfKind(s.kind)).flatMap(s=>shelfStorageCells(s).map(c=>c.z*world.width+c.x)));
-  const objects=[...world.piles.flatMap(p=>p.owner.type==='ground'?[{id:p.id,x:p.owner.x,z:p.owner.z,kind:p.kind,beauty:p.kind==='corpse'?-20:-4,visible:!protectedCells.has(p.owner.z*world.width+p.owner.x)}]:[]),
+  const protectedCells=new Set<number>();let bookcases:Map<number,Structure>|undefined;
+  for(const s of world.structures)if(isShelfKind(s.kind))for(const c of shelfStorageCells(s)){const key=c.z*world.width+c.x;protectedCells.add(key);if(isBookcaseKind383(s.kind))(bookcases??=new Map()).set(key,s);}
+  const objects=[...world.piles.flatMap(p=>{if(p.owner.type!=='ground')return [];const key=p.owner.z*world.width+p.owner.x,bookcase=bookcases?.get(key);return [{id:p.id,x:bookcase?.x??p.owner.x,z:bookcase?.z??p.owner.z,kind:p.kind,beauty:bookcase?bookBeauty383(p):p.kind==='corpse'?-20:-4,visible:!!bookcase||!protectedCells.has(key)}];}),
     ...world.packed.flatMap(p=>p.owner.type==='ground'?[{id:p.building.id,x:p.owner.x,z:p.owner.z,kind:'packed-furniture',beauty:-4}]:[]),
     ...world.structures.flatMap(s=>s.kind==='flower-pot'?[{id:s.id,x:s.x,z:s.z,kind:'flower',beauty:daylilyBeauty(s.flower?.plant)}]:[])];
   // The pot keeps its material/quality contribution; the plant is additional.
@@ -51,11 +59,13 @@ export function beautyMapAt(world:World,perceivers:readonly BeautyCell[]):Beauty
     if(tile.terrain==='rock'){const wall=naturalWallBeauty373(tile,version);if(wall!==0){thingsIn[i]=wall;thingsOut[i]=wall;}}
   }
   const index=(cell:BeautyCell)=>Number.isInteger(cell.x)&&Number.isInteger(cell.z)&&cell.x>=0&&cell.z>=0&&cell.x<width&&cell.z<height?cell.z*width+cell.x:-1;
-  for(const structure of world.structures as readonly BeautyStructure[]){const i=index(structure.beautyCell??structure);if(i<0||!needed[i])continue;const value=structureBeauty(structure,version);thingsIn[i]+=value;thingsOut[i]+=value;}
+  let bookcases:Map<number,Structure>|undefined;
+  for(const structure of world.structures as readonly (Structure&BeautyStructure)[]){const i=index(structure.beautyCell??structure);if(i<0||!needed[i])continue;const value=structureBeauty(structure,version);thingsIn[i]+=value;thingsOut[i]+=value;if(isBookcaseKind383(structure.kind))for(const c of shelfStorageCells(structure))(bookcases??=new Map()).set(c.z*width+c.x,structure);}
   for(const filth of world.filth?.items??[]){const i=index(filth);if(i<0||!needed[i])continue;thingsIn[i]+=filthBeauty(filth,false);thingsOut[i]+=filthBeauty(filth,true);}
   let protectedCells:Set<number>|undefined;
   for(const p of world.piles)if(p.owner.type==='ground'){
-    const i=index(p.owner);if(i<0||!needed[i])continue;
+    const key=index(p.owner);if(key<0)continue;const bookcase=bookcases?.get(key),i=bookcase?index(bookcase):key;if(!needed[i])continue;
+    if(bookcase){const value=bookBeauty383(p);thingsIn[i]+=value;thingsOut[i]+=value;continue;}
     protectedCells??=new Set(world.structures.filter(s=>isShelfKind(s.kind)).flatMap(s=>shelfStorageCells(s).map(c=>c.z*world.width+c.x)));
     const value=groundObjectBeauty({x:p.owner.x,z:p.owner.z,beauty:p.kind==='corpse'?-20:-4,visible:!protectedCells.has(p.owner.z*world.width+p.owner.x)});thingsIn[i]+=value;thingsOut[i]+=value;
   }

@@ -125,6 +125,9 @@ export function importHumanNeeds(ctx:ImportContext,p:Pawn,node:XmlNode,detached=
     }
     notes.def('pawn-state','Tolérance aux loisirs','adapted','sept catégories','Sept catégories reprises ; télescope, musique et gloutonnerie ne sont pas représentés.');
    }
+  }else if(def==='Chemical_Ambrosia'&&w.schemaVersion>=383&&items(node,'healthTracker/hediffSet/hediffs').some(row=>text(row,'def')==='AmbrosiaAddiction')){
+   // Its true owner is the imported addiction hediff; the medical importer
+   // validates this need with that condition and emits the joint receipt.
   }else if(def)notes.def('pawn-state',`Besoin : ${def}`,'dropped',undefined,'Besoin absent ou incompatible avec le modèle du colon actuel.');
  }
 }

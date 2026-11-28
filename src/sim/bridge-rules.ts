@@ -49,7 +49,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   'dining-chair':'Light',
   'armchair':'Light','couch':'Light',
   'shelf':'Light',
-  'small-shelf':'Light',
+  'small-shelf':'Light',bookcase:'Light','small-bookcase':'Light',
   'end-table':'Light',
   'dresser':'Light',
   'flower-pot':'Light',

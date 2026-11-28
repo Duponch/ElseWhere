@@ -189,7 +189,7 @@ export function furnitureSurfaceDesign(item:Placement,kind:Structure['kind'],mat
     if(top)return wood?tabletop:worktop;
     return kind==='dining-chair'&&vertical?panel:0;
   }
-  if(kind==='shelf'||kind==='small-shelf')return top?wood?shelf:worktop:vertical?panel:0;
+  if(kind==='shelf'||kind==='small-shelf'||kind==='bookcase'||kind==='small-bookcase')return top?wood?shelf:worktop:vertical?panel:0;
   if(kind==='dresser')return vertical&&sy>=.7?dresser:top?(wood?tabletop:worktop):0;
   if(kind==='tool-cabinet')return vertical?cabinet:top?metal:0;
   if(kind==='armchair'||kind==='couch')return cushion;

@@ -20,7 +20,7 @@ const positions:Record<ResearchProject,readonly [number,number]>={
   microelectronics:[10,3],'medicine-production':[11,0],'precision-rifling':[11,3.6],
   'long-range-mineral-scanner':[12,4.2],'hospital-bed':[13,1.8],'deep-drilling':[13,4.2],
   'multi-analyzer':[14,3],'ground-scanner':[14,4.2],'vitals-monitor':[15,1.8],cryptosleep:[15,2.4],
-  fabrication:[16,3],'recon-armor':[17,1.1],'advanced-fabrication':[18,3],
+  fabrication:[16,3],bionics:[17,3.6],'recon-armor':[17,1.1],'advanced-fabrication':[18,3],
   'ship-basics':[20,3],'ship-sensors':[21,.6],'ship-computer':[21,1.8],'ship-cryptosleep':[21,3],
   'ship-reactor':[21,4.3],'ship-engine':[21,5.4],
 };

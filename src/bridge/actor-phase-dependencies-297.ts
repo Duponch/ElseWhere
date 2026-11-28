@@ -173,7 +173,7 @@ function captureDependencies297(world:World,held?:ActorPhaseDependencies297,reso
   if(pile.humanCorpse)bodies.set(pile.humanCorpse.pawnId,pile);
   if(pile.owner.type==='pawn')carried.set(pile.owner.pawnId,pile);
   if(pile.owner.type==='equipment')gear.set(pile.owner.pawnId,pile.item);
-  if(pile.owner.type==='apparel'){const list=apparel.get(pile.owner.pawnId)??[];list.push([pile.item,pile.apparel?.birthColor]);apparel.set(pile.owner.pawnId,list);}
+  if(pile.owner.type==='apparel'){const list=apparel.get(pile.owner.pawnId)??[];list.push(pile.apparel?.activeColor383?[pile.item,pile.apparel.birthColor,pile.apparel.activeColor383]:[pile.item,pile.apparel?.birthColor]);apparel.set(pile.owner.pawnId,list);}
  }
  const packed=new Set((world.packed??[]).flatMap(p=>p.owner.type==='pawn'?[p.owner.pawnId]:[]));
  const pawnFires=new Map<number,unknown[]>(),animalFires=new Map<number,unknown[]>();

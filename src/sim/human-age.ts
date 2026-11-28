@@ -1,3 +1,4 @@
+import {hasBionicPart383} from './artificial-parts-rules.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {nativeHumanBiologicalCore256,type NativeHumanIdentity256} from './native-human-identity-256.ts';
 import {syncNativeHumanClinicalScale256} from './native-human-clinical-scale-256.ts';
@@ -109,7 +110,7 @@ function birthdayAt(pawn:Pawn,years:number,c:HumanAgeContext):void {
   const fraction=years/HUMAN_LIFE_EXPECTANCY;
   const ailments=pawn.health?.ageAilments??[];
   for(const [kind,points] of AILMENT_CHANCES){
-    if(ailments.includes(kind))continue;
+    if(ailments.includes(kind)||kind==='bad-back'&&hasBionicPart383(pawn.health,'bionic-spine'))continue;
     const chance=interpolated(fraction,points);
     if(chance<=0||c.random()>=chance)continue;
     const health=pawn.health??=createMedicalRecord(c.tick);

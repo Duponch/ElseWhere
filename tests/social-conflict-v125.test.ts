@@ -7,6 +7,7 @@ import { addFightAftermath,addSocialMemory,expireSocialMemories,insultMoodMemori
 import { validateSocial } from '../src/sim/social-save.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { TICKS_PER_DAY } from '../src/sim/types.ts';
+import {socialCoreExpiry383} from '../src/sim/social-memory-core-383.ts';
 
 describe('V125 negative social interactions',()=>{
   test('slight and insult are directed, give no Social XP, and insult mood is fixed despite speaker impact',()=>{
@@ -17,18 +18,19 @@ describe('V125 negative social interactions',()=>{
     const rng=world.rng,impact=socialImpact(speaker!);
     expect(exchangeSocial(world,speaker!,victim!,'slight')).toBe(true);
     expect(speaker!.social?.memories).toEqual([]);
-    expect(victim!.social?.memories).toMatchObject([{otherId:speaker!.id,kind:'slight',offset:-5*impact}]);
+    expect(victim!.social?.memories).toMatchObject([{otherId:speaker!.id,kind:'slight',offset:Math.fround(-5*Math.fround(impact))}]);
     expect(opinionOf(victim!,speaker!.id,world.tick)).toBeLessThan(0);
     expect(insultMoodMemories(victim!,world.tick)).toEqual([]);
     expect(speaker!.skills.social.xp).toBe(0);
     world.tick+=12;
     expect(exchangeSocial(world,speaker!,victim!,'insult')).toBe(true);
-    expect(victim!.social!.memories.at(-1)).toMatchObject({otherId:speaker!.id,kind:'insult',offset:-15*impact});
-    expect(insultMoodMemories(victim!,world.tick)).toEqual([{otherId:speaker!.id,count:1,offset:-5,expiresAt:world.tick+2*TICKS_PER_DAY}]);
+    expect(victim!.social!.memories.find(m=>m.kind==='insult')).toMatchObject({otherId:speaker!.id,kind:'insult',offset:Math.fround(-15*Math.fround(impact))});
+    const mood=victim!.social!.memories.at(-1)!;expect(mood.kind).toBe('insult-mood');
+    expect(insultMoodMemories(victim!,world.tick)).toEqual([{otherId:speaker!.id,count:1,offset:-5,expiresAt:socialCoreExpiry383(mood.core383!,120000)}]);
     expect(speaker!.social?.memories).toEqual([]);
     expect(speaker!.skills.social.xp).toBe(0);
     expect(world.rng).toBe(rng);
-    expect(validateSocial(world,125)).toEqual([]);
+    expect(validateSocial(world,world.schemaVersion)).toEqual([]);
   });
 
   test('opinion curves affect content weights while keeping chitchat weight and one total attempt',()=>{
@@ -114,7 +116,7 @@ describe('V125 negative social interactions',()=>{
     expect(copy).toEqual(world);
     expect(a!.social.memories.at(-1)?.kind).toMatch(/^fight-/);
     expect(b!.social.memories.at(-1)?.kind).toMatch(/^fight-/);
-    expect(validateSocial(world,125)).toEqual([]);
+    expect(validateSocial(world,world.schemaVersion)).toEqual([]);
   });
 
   test('a reciprocal fight saves mid-combat and cancellation reconciles both markers on the next social pass',()=>{

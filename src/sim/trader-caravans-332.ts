@@ -2,6 +2,8 @@ import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {freshRot} from './food-preservation.ts';
 import {ITEM_DEFINITIONS,type ItemId} from './items.ts';
 import {APPAREL} from './apparel-definitions.ts';
+import {APPAREL_TRADE_MATERIAL_VALUES_279} from './apparel-trade-279.ts';
+import {exoticHyperweaveStock383} from './textile-stock-383.ts';
 import {tradeCatalogueEntry} from './trade-catalogue.ts';
 import {curve320} from './population-intent-320.ts';
 import {isIedSchema357,mortarShellStock357,SHELL_ITEMS_357} from './ied-traps-357.ts';
@@ -226,20 +228,24 @@ export function generateCaravanStock332(seed:number,pawnId:number,nextId:number,
       }
     }
   }
+  if(version>=383&&kind==='outlander-exotic')add('hyperweave',exoticHyperweaveStock383(()=>random(state),false));
   return {piles,nextId,rng:state.rng};
 }
 /** Items the kind's represented generators sell, hence also buy back (Core
  * StockGenerator.HandlesThingDef). Garments already pass the visitor rules. */
-const DEALS=new Map<CaravanTraderKind332,ReadonlySet<ItemId>>();
-export function caravanDealsIn332(kind:CaravanTraderKind332):ReadonlySet<ItemId> {
-  let set=DEALS.get(kind);if(set)return set;
+const DEALS=new Map<string,ReadonlySet<ItemId>>();
+export function caravanDealsIn332(kind:CaravanTraderKind332,version=Number.MAX_SAFE_INTEGER):ReadonlySet<ItemId> {
+  const key=`${kind}:${version>=383}`;let set=DEALS.get(key);if(set)return set;
   const items=new Set<ItemId>();
   for(const g of CARAVAN_TRADER_KINDS_332[kind].stock){
     if(g.kind==='single'||g.kind==='price')items.add(g.item);
     else if(g.kind==='ranged')for(const i of g.pool){const item=rangedItem(i);if(item)items.add(item);}
     else if(g.kind==='mortar-shells')for(const item of SHELL_ITEMS_357)items.add(item);
   }
-  set=Object.freeze(items) as ReadonlySet<ItemId>;DEALS.set(kind,set);return set;
+  // Bulk's Textiles category has a zero stock quantity, but buys these defs.
+  if(version>=383&&kind==='outlander-bulk')for(const item of Object.keys(APPAREL_TRADE_MATERIAL_VALUES_279) as ItemId[])items.add(item);
+  if(version>=383&&kind==='outlander-exotic')items.add('hyperweave');
+  set=Object.freeze(items) as ReadonlySet<ItemId>;DEALS.set(key,set);return set;
 }
 /** Private stream of one caravan opportunity: the visitor business RNG and
  * every other stream stay untouched. */

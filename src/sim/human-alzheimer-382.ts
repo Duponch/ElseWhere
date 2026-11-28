@@ -5,9 +5,10 @@ import {VerseRand} from './verse-rand.ts';
 import {coreThoughtIndex382} from './core-thought-indices-382.ts';
 
 /** One draw over individual stored occurrences, not aggregated mood rows.
- * Core uses a single list; ElseWhere still owns memories in separate stores.
- * This is uniform over represented occurrences, but the source list order
- * (and therefore exact seeded selection) is not yet preserved by import. */
+ * A RWS-admitted occurrence carries its source-list ordinal (383). Merge
+ * those ordinals for this rare clinical draw, never a per-tick traversal of
+ * all pawn memories. Unknown historical/native inter-store order is still
+ * adapted; it must not invent ordinals for memories not admitted by import. */
 export function forgetHumanMemory382(p:Pawn,random:InitialAnimalRandom256):boolean {
  const stores:{entries:unknown[];empty?:()=>void}[]=[{entries:p.memories}];
  for(const key of ['roomMemories','bereavement','deathThoughts','familyBereavement','romanceMemories','partyMemories292','coupleMemories285','deniedJoining','hiveDefeats'] as const){
@@ -15,13 +16,15 @@ export function forgetHumanMemory382(p:Pawn,random:InitialAnimalRandom256):boole
  }
  if(p.social?.memories.length)stores.push({entries:p.social.memories});
  if(p.mental?.catharsis.length)stores.push({entries:p.mental.catharsis});
- const candidates:{store:typeof stores[number];index:number}[]=[];
+ const candidates:{store:typeof stores[number];index:number;ordinal?:number}[]=[];let ordered=false;
  for(const store of stores)for(let index=0;index<store.entries.length;index++){
   // Darkness is a recent perceptual sample, not a Thought_Memory.
   if(store.entries===p.roomMemories&&p.roomMemories?.[index]?.kind==='darkness')continue;
-  candidates.push({store,index});
+  const value=store.entries[index],ordinal=value&&typeof value==='object'?(value as {sourceMemoryOrdinal383?:number}).sourceMemoryOrdinal383:undefined;
+  if(ordinal!==undefined){ordered=true;candidates.push({store,index,ordinal});}else candidates.push({store,index});
  }
  if(!candidates.length)return false;
+ if(ordered)candidates.sort((a,b)=>(a.ordinal??Number.MAX_SAFE_INTEGER)-(b.ordinal??Number.MAX_SAFE_INTEGER));
  const {store:{entries,empty},index}=candidates[random.integer(0,candidates.length)]!;
  entries.splice(index,1);
  if(entries===p.hiveDefeats&&p.hiveDefeatSuspendedTicks271)p.hiveDefeatSuspendedTicks271.splice(index,1);

@@ -3,8 +3,9 @@ import {isSchema285OrLater} from './schema-compatibility-257.ts';
 import {memoryAge271,memoryExpiry271,memoryReadTick271,validSuspendedMemory271} from './suspended-memory-271.ts';
 import {TICKS_PER_DAY} from './types.ts';
 import type {MoodThought} from './mood.ts';
+import {validSourceMemoryOrdinal383} from './social-memory-core-383.ts';
 
-export interface CoupleMemory285 {otherId:number;at:number;suspendedTicks?:number}
+export interface CoupleMemory285 {otherId:number;at:number;suspendedTicks?:number;sourceMemoryOrdinal383?:number}
 /** The same person's own memories; no World, roster or relationship capture. */
 export interface CoupleMemoryHolder285 {
  coupleMemories285?:CoupleMemory285[];
@@ -97,9 +98,9 @@ export function validCoupleMemories285(value:unknown,version:number,tick:number,
  for(let i=0;i<value.length;i++){
   const slot=Object.getOwnPropertyDescriptor(value,String(i));if(!slot||!slot.enumerable||!Object.hasOwn(slot,'value')||!plain(slot.value))return false;
   const m=slot.value,keys=Reflect.ownKeys(m),suspended=Object.hasOwn(m,'suspendedTicks');
-  if(keys.length!==(suspended?3:2)||!keys.every(k=>{
-   const d=Object.getOwnPropertyDescriptor(m,k);return typeof k==='string'&&['otherId','at','suspendedTicks'].includes(k)&&d?.enumerable===true&&Object.hasOwn(d,'value');
-  })||!int(m.otherId,1)||!int(m.at,0,Math.min(civilTick,Number.MAX_SAFE_INTEGER-COUPLE_MEMORY_DURATION_285))||!validSuspendedMemory271(m,version,tick,m.at))return false;
+  if(keys.length!==(suspended?3:2)+Number(Object.hasOwn(m,'sourceMemoryOrdinal383'))||!keys.every(k=>{
+   const d=Object.getOwnPropertyDescriptor(m,k);return typeof k==='string'&&['otherId','at','suspendedTicks',...(version>=383?['sourceMemoryOrdinal383']:[])].includes(k)&&d?.enumerable===true&&Object.hasOwn(d,'value');
+  })||!validSourceMemoryOrdinal383(m,version)||!int(m.otherId,1)||!int(m.at,0,Math.min(civilTick,Number.MAX_SAFE_INTEGER-COUPLE_MEMORY_DURATION_285))||!validSuspendedMemory271(m,version,tick,m.at))return false;
   const end=memoryExpiry271(m,m.at+COUPLE_MEMORY_DURATION_285);
   if(!int(end)||end<=Math.max(tick,m.at))return false;
  }

@@ -72,7 +72,7 @@ test('sandbag persistence requires cloth, orientation zero, standard footprint a
   const saved=serializeWorld(w);expect(deserializeWorld(saved)).toEqual(w);
   const corruptions:Array<{label:string;change:(v:ReturnType<typeof raw>)=>void}>=[
     {label:'missing cloth',change:v=>delete v.structures[0].material},
-    {label:'leather substitute',change:v=>v.structures[0].material='light-leather'},
+    {label:'wood substitute',change:v=>v.structures[0].material='wood'},
     {label:'rotation',change:v=>v.structures[0].orientation=1},
     {label:'legacy footprint',change:v=>v.structures[0].footprint='legacy-single'},
     {label:'quality',change:v=>v.structures[0].quality='normal'},
@@ -91,7 +91,7 @@ test('sandbag plans and removal payloads reject incompatible orientation/materia
     const saved=serializeWorld(w);expect(deserializeWorld(saved)).toEqual(w);
     const changes:Array<(v:ReturnType<typeof raw>)=>void>=[
       v=>v.jobs[0].orientation=1,v=>v.jobs[0].footprint='legacy-single',
-      v=>{const target=label==='plan'?v.jobs[0]:v.jobs[0].deconstruction;target.material='light-leather';},
+      v=>{const target=label==='plan'?v.jobs[0]:v.jobs[0].deconstruction;target.material='wood';},
       v=>{const target=label==='plan'?v.jobs[0]:v.jobs[0].deconstruction;delete target.material;},
     ];
     for(const change of changes){const v=JSON.parse(saved);change(v);expect(()=>deserializeWorld(JSON.stringify(v)),label).toThrow();}

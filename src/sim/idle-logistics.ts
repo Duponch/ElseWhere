@@ -26,10 +26,11 @@ export function mayImproveStorage(world:World):boolean {
   const items=conditional?[...new Set(piles.map(p=>p.item))]:Object.keys(ITEM_DEFINITIONS) as ItemId[];
   for(const zone of cells) {
     const occupants=byCell.get(zone.z*world.width+zone.x)??[],pile=occupants[0];
-    const policy=candidates?`${zone.quality?.min??'-'}:${zone.quality?.max??'-'}:${zone.hitPoints?.min??'-'}:${zone.hitPoints?.max??'-'}:${zone.allowFresh??true}:${zone.allowRotten??true}:${zone.shelfId===undefined?'ground':'shelf'}`:'';
+    const policy=candidates?`${zone.quality?.min??'-'}:${zone.quality?.max??'-'}:${zone.hitPoints?.min??'-'}:${zone.hitPoints?.max??'-'}:${zone.allowFresh??true}:${zone.allowRotten??true}:${zone.shelfId===undefined?'ground':zone.bookcase?'bookcase':'shelf'}`:'';
+    const maxStacks=zone.bookcase?5:3;
     for(const item of items) {
       const definition=ITEM_DEFINITIONS[item];
-      if(storageAccepts(zone,item)&&(zone.shelfId!==undefined?occupants.length<3||occupants.some(p=>p.item===item&&p.quantity<Math.min(zone.capacity,definition.stackLimit)):(!pile||pile.item===item)&&Math.min(zone.capacity,definition.stackLimit)>(pile?.quantity??0))){
+      if((!zone.bookcase||definition.kind==='book')&&storageAccepts(zone,item)&&(zone.shelfId!==undefined?occupants.length<maxStacks||occupants.some(p=>p.item===item&&p.quantity<Math.min(zone.capacity,definition.stackLimit)):(!pile||pile.item===item)&&Math.min(zone.capacity,definition.stackLimit)>(pile?.quantity??0))){
         best.set(item,Math.max(best.get(item)??0,zone.priority));
         // Once geometry/item admission is known, identical range policies
         // differ only by priority for this conservative gate. Keep the best.

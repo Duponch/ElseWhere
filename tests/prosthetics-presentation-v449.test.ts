@@ -2,7 +2,7 @@ import {expect,test,vi} from 'vitest';
 import {createWorld} from '../src/sim/engine.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
 import {installArtificialPart} from '../src/sim/artificial-parts.ts';
-import {PROSTHETIC_ITEMS_273} from '../src/sim/prosthetic-content-273.ts';
+import {BIONIC_ITEMS_383,PROSTHETIC_ITEMS_273} from '../src/sim/prosthetic-content-273.ts';
 import {itemGeometry,itemCargoKind} from '../src/render/item-presentation';
 import {pawnGeometry,cargoGeometry,type CargoGeometryRange} from '../src/render/pawn-geometry';
 import {humanLimbVisualMask} from '../src/render/human-anatomy-presentation';
@@ -33,7 +33,7 @@ test('original prosthetic shapes reuse ground/cargo/portrait geometry and leave 
 
 test('storage and item information expose one physical prosthesis per item without weapon quality or fictitious clinical effects',()=>{
  const manufactured=STORAGE_FILTER_TREE.find(n=>n.id==='manufactured')!,branch=manufactured.children!.find(n=>n.id==='prostheses')!;
- expect(storageNodeLeaves(branch)).toEqual([...PROSTHETIC_ITEMS_273]);
+ expect(storageNodeLeaves(branch)).toEqual([...PROSTHETIC_ITEMS_273,...BIONIC_ITEMS_383]);
  for(const item of PROSTHETIC_ITEMS_273){
   expect(STORAGE_LEAVES.filter(i=>i===item)).toHaveLength(1);
   const pile:MaterialPile={id:1,item,kind:'prosthesis',quantity:1,owner:{type:'ground',x:3,z:3}},info=itemInformation(pile);

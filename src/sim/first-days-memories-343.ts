@@ -43,7 +43,7 @@ export function setFirstDaysMemory343(p:Pawn,kind:FirstDaysMemoryKind343,tick:nu
  const list=p.roomMemories,index=list?list.findIndex(m=>m.kind===kind):-1;
  if(!list)p.roomMemories=[entry];
  else if(index<0)p.roomMemories=[...list,entry];
- else{const next=[...list];next[index]=entry;p.roomMemories=next;}
+ else{const next=[...list],prior=list[index]!;if(prior.sourceMemoryOrdinal383!==undefined&&memoryExpiry271(prior,prior.expiresAt)>tick)entry.sourceMemoryOrdinal383=prior.sourceMemoryOrdinal383;next[index]=entry;p.roomMemories=next;}
 }
 export function removeFirstDaysMemory343(p:Pawn,kind:FirstDaysMemoryKind343):void {
  if(!p.roomMemories?.some(m=>m.kind===kind))return;

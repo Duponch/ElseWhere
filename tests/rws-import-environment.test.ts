@@ -85,9 +85,9 @@ describe('RWS environmental and historical state',()=>{
   const source=parseXml('<thing><filth><lastTerrainFilthDef>Filth_Dirt</lastTerrainFilthDef><carriedFilth><li><def>Filth_Dirt</def></li><li><def>Filth_Dirt</def><thickness>2</thickness></li><li><def>Filth_Blood</def></li><li><def>Filth_AnimalFilth</def></li></carriedFilth></filth></thing>');
   const before=ctx.w.filth?.items.length??0;
   importActorFilthFeet(ctx,actor,source,'pawn-state');
-  expect(actor.filthFeet).toEqual({lastTerrain:'dirt',carried:[{kind:'dirt',thickness:3},{kind:'blood',thickness:1}]});
+  expect(actor.filthFeet).toEqual({lastTerrain:'dirt',carried:[{kind:'dirt',thickness:3},{kind:'blood',thickness:1},{kind:'animal-filth',thickness:1}]});
   expect(ctx.w.filth?.items.length).toBe(before);
-  expect(ctx.notes.summary('pawn-state').dropped).toBe(1);
+  expect(ctx.notes.summary('pawn-state').dropped).toBe(0);
  });
  it('preserves actual weather ages and archive entries and validates the complete reloaded world',()=>{
   const ctx=context(),{w}=ctx;

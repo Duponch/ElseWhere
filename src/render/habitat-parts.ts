@@ -5,6 +5,17 @@ import type { Placement } from './primitives';
 import { WORLD_SCALE } from '../world/scale';
 import {shelfParts} from './shelf-presentation';
 
+/** One continuous library row per occupied cell. Solid back/ends distinguish
+ * the actual bookcase from the open three-tier storage shelf. */
+function bookcaseParts(add:(lx:number,y:number,lz:number,sx:number,sy:number,sz:number,color?:number)=>void,width:number,body:number,trim:number):void {
+  add(0,.36,0,width,.10,.74,body);
+  add(0,.98,-.32,width,1.22,.09,body);
+  add(0,1.63,0,width,.09,.74,trim);
+  for(const side of [-1,1])add(side*(width/2-.05),1.01,0,.10,1.24,.74,trim);
+  if(width>1)add(0,1.01,0,.07,1.24,.74,body);
+  add(0,.14,-.31,width,.24,.14,trim);
+}
+
 /**
  * Static habitat furniture for the resident furniture batch.  These are only
  * expanded when that batch is rebuilt; the render loop never creates a mesh
@@ -35,6 +46,7 @@ export function habitatParts(world: World): Placement[] {
     };
     switch (kind) {
       case 'shelf':case 'small-shelf': parts.push(...shelfParts(structure,body,trim));break;
+      case 'bookcase':case 'small-bookcase': bookcaseParts(add,kind==='bookcase'?1.9:.9,body,trim);break;
       case 'dining-chair': {
         const seat = WORLD_SCALE.stoolHeight + 0.03;
         add(0, seat, 0, 0.62, 0.10, 0.62);
@@ -109,7 +121,7 @@ export function habitatParts(world: World): Placement[] {
 }
 
 const HABITAT_KINDS = new Set([
-  'shelf','small-shelf',
+  'shelf','small-shelf','bookcase','small-bookcase',
   'dining-chair', 'armchair', 'couch', 'end-table', 'dresser', 'table-square', 'table-long', 'table-large', 'flower-pot',
 ]);
 
@@ -171,6 +183,7 @@ export function habitatPartsForStructure(structure: Structure): Placement[] {
   };
   switch (kind) {
     case 'shelf':case 'small-shelf': parts.push(...shelfParts(structure,body,trim));break;
+    case 'bookcase':case 'small-bookcase': bookcaseParts(add,kind==='bookcase'?1.9:.9,body,trim);break;
     case 'dining-chair': {
       const seat = WORLD_SCALE.stoolHeight + 0.03;
       add(0, seat, 0, 0.62, 0.10, 0.62);

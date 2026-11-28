@@ -22,13 +22,20 @@ export function updateFoodTemperatures(world:World,layout?:ThermalLayout):void {
   let pawns:Map<number,World['pawns'][number]>|undefined,jobs:Map<number,World['jobs'][number]>|undefined;
   for(const pile of piles)if(pile.rot) {
     if(pile.humanCorpse)continue;
-    const o=pile.owner,owner='pawnId' in o?(pawns??=new Map(world.pawns.map(p=>[p.id,p]))).get(o.pawnId):undefined;
-    const contents=owner?.body?pawnContentsLocation(world,owner):!owner&&o.type==='inventory'&&world.schemaVersion>=256?animalContentsLocation256(world,o.pawnId):null;
-    const cell=o.type==='ground'?o:owner?(contents?.cell??(owner.body?null:owner)):contents?.cell??(o.type==='job'?(jobs??=new Map(world.jobs.map(j=>[j.id,j]))).get(o.jobId):null);
-    if(!cell)continue;
-    const rate=contents?.suspended?0:rotRateAtTemperature(view.at(world,cell));
-    if(rate===(pile.rot.rate??1))continue;
-    const fallout=pile.rot.fallout294;pile.rot={progress:rotAge(pile,world.tick),atTick:world.tick,...rate!==1?{rate}:{},...fallout!==undefined?{fallout294:fallout}:{}};
+    const o=pile.owner,rot=pile.rot;
+    // Most perishable piles already own their ground cell. They do not need
+    // the holder lookup or its suspended-body tests at each thermal pass.
+    let rate:number;
+    if(o.type==='ground')rate=rotRateAtTemperature(view.at(world,o));
+    else{
+      const owner='pawnId' in o?(pawns??=new Map(world.pawns.map(p=>[p.id,p]))).get(o.pawnId):undefined;
+      const contents=owner?.body?pawnContentsLocation(world,owner):!owner&&o.type==='inventory'&&world.schemaVersion>=256?animalContentsLocation256(world,o.pawnId):null;
+      const cell=owner?(contents?.cell??(owner.body?null:owner)):contents?.cell??(o.type==='job'?(jobs??=new Map(world.jobs.map(j=>[j.id,j]))).get(o.jobId):null);
+      if(!cell)continue;
+      rate=contents?.suspended?0:rotRateAtTemperature(view.at(world,cell));
+    }
+    if(rate===(rot.rate??1))continue;
+    const fallout=rot.fallout294;pile.rot={progress:rotAge(pile,world.tick),atTick:world.tick,...rate!==1?{rate}:{},...fallout!==undefined?{fallout294:fallout}:{}};
   }
   // Retained bodies have the same thermal timeline as already transferable
   // corpses, including commands changing a room between simulation ticks.

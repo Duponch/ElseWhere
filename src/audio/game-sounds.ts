@@ -162,7 +162,7 @@ const PRODUCTION: Readonly<Record<string, string>> = {
   'make-flak-helmet': 'crafting.machining',
   'make-spear': 'crafting.smith', 'make-longsword': 'crafting.smith', 'make-mace': 'crafting.smith', 'make-plasteel-knife': 'crafting.smith',
   'make-plate-armor': 'crafting.smith', 'make-simple-helmet': 'crafting.smith', 'make-prosthetic-arm': 'crafting.smith',
-  'make-prosthetic-leg': 'crafting.smith', 'make-revolver': 'crafting.smith', 'make-bolt-action-rifle': 'crafting.smith',
+  'make-bionic-leg':'crafting.smith','make-bionic-eye':'crafting.smith','make-bionic-heart':'crafting.smith','make-bionic-arm':'crafting.smith','make-bionic-spine':'crafting.smith','make-bionic-stomach':'crafting.smith','make-bionic-ear':'crafting.smith','make-bionic-tongue':'crafting.smith','make-bionic-jaw':'crafting.smith','make-prosthetic-leg': 'crafting.smith', 'make-revolver': 'crafting.smith', 'make-bolt-action-rifle': 'crafting.smith',
   'make-pump-shotgun': 'crafting.smith', 'make-autopistol': 'crafting.smith', 'make-machine-pistol': 'crafting.smith',
   'make-chain-shotgun': 'crafting.smith', 'make-heavy-smg': 'crafting.smith', 'make-lmg': 'crafting.smith',
   'make-assault-rifle': 'crafting.smith', 'make-sniper-rifle': 'crafting.smith', 'make-emp-launcher': 'crafting.smith',

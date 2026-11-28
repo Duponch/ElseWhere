@@ -20,6 +20,7 @@ import {isMoodPool350} from './mood-pool-memories-350.ts';
 import {homeRecentFactor341,recordHomeIncident341,type HomeRecentIncident341} from './recent-incidents-341.ts';
 import { TICKS_PER_DAY,type World } from './types.ts';
 import {eligibleThrumboPasses382,resolveSelectedThrumboPasses382} from './thrumbo-passes-382.ts';
+import {prepareAmbrosiaSprout383,resolveSelectedAmbrosiaSprout383} from './ambrosia-sprout-383.ts';
 
 /** A deliberately fixed local envelope for the Core Misc category. Core
  * filters and storyteller population intent change the effective weights;
@@ -163,7 +164,7 @@ export function miscLotteryRows329(world:World,state:CassandraMiscCalendar):Misc
     {id:'resource-pod',weight:1,population:null,resolve:()=>resolveSelectedResourcePod305(world,seed())},
     psychic?{id:'psychic-soothe',weight:1,population:null,eligible:()=>eligiblePsychic350(world,'soothe',state),resolve:()=>resolveSelectedPsychic350(world,'soothe',draw,state)}:{id:'psychic-soothe',weight:1,population:null},
     {id:'self-tame',weight:1,population:null,resolve:()=>resolveSelectedSelfTame305(world,draw)},
-    {id:'ambrosia-sprout',weight:1,population:null},
+    world.schemaVersion>=383?{id:'ambrosia-sprout',weight:1,population:null,eligible:()=>!!prepareAmbrosiaSprout383(world),resolve:()=>resolveSelectedAmbrosiaSprout383(world,seed())}:{id:'ambrosia-sprout',weight:1,population:null},
     {id:'farm-animals',weight:.4,population:null,resolve:()=>resolveSelectedFarmAnimals305(world,seed())},
     {id:'wanderer-join',weight:.4,population:-.4},
     world.schemaVersion>=382?{id:'thrumbo-passes',weight:.7,population:null,eligible:()=>eligibleThrumboPasses382(world),resolve:()=>resolveSelectedThrumboPasses382(world,seed())}:{id:'thrumbo-passes',weight:.7,population:null},

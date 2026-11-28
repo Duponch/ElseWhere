@@ -4,7 +4,7 @@ import {convertRwsSave,ImportContext,placeGear} from '../src/import/rimworld/con
 import {readRwsSave,readThing} from '../src/import/rimworld/rws-save.ts';
 import {ImportNotes} from '../src/import/rimworld/notes.ts';
 import {parseXml} from '../src/import/rimworld/xml.ts';
-import {placeRwsMaterial,placeRwsPacked,importRwsFilth,importRwsCarried,importRwsGearExtras,resolveRwsArtAuthor,bindRwsEggParents} from '../src/import/rimworld/convert-items.ts';
+import {placeRwsMaterial,placeRwsPacked,importRwsFilth,importRwsCarried,resolveRwsArtAuthor,bindRwsEggParents} from '../src/import/rimworld/convert-items.ts';
 import {analyzeRwsSave} from '../src/import/rimworld/analyze.ts';
 import {groundCapacity,groundPilesAt} from '../src/sim/ground-placement.ts';
 import {shelfAt} from '../src/sim/shelf-storage.ts';
@@ -48,7 +48,7 @@ describe('RimWorld physical item adoption',()=>{
    thing('<thing Class="Corpse"><def>Corpse_Human</def></thing>'),thing('<thing><def>TextBook</def></thing>'));
   const rows=[...(analyzeRwsSave(save).notes.tallies.get('items')?.values()??[])];
   expect(rows.find(r=>r.def==='Filth_Ash')).toMatchObject({status:'exact',to:'ash'});
-  expect(rows.find(r=>r.def==='Filth_AnimalFilth')).toMatchObject({status:'dropped',origin:'model'});
+  expect(rows.find(r=>r.def==='Filth_AnimalFilth')).toMatchObject({status:'exact',to:'animal-filth'});
   expect(rows.find(r=>r.def==='MinifiedThing (Table1x2c)')).toMatchObject({status:'adapted',to:'table'});
   expect(rows.find(r=>r.def==='Corpse_Human')).toMatchObject({status:'adapted',to:'human-corpse'});
   expect(rows.find(r=>r.def==='TextBook')).toMatchObject({status:'dropped',origin:'model'});
@@ -95,15 +95,20 @@ describe('RimWorld physical item adoption',()=>{
   expect(novel).toMatchObject({owner,item:'novel',kind:'book',quantity:1,damage:1,book:{revision:1,quality:'awful',title:'Titre original',description:'Texte enregistré du roman.'}});
   refreshStock(w);expect(validateWorld(w)).toEqual([]);
  });
- it('retains the supported active flak tint without pretending a foreign custom hue is representable',()=>{
+ it('retains every valid saved active garment pigment independently of the birth palette',()=>{
   const ctx=context(),owner={type:'ground' as const,...free(ctx)};
   const source=thing('<thing><def>Apparel_FlakPants</def><id>TintedPants</id><color>RGBA(0.620, 0.620, 0.620, 1.000)</color><colorActive>True</colorActive></thing>');
   const pile=placeGear(ctx,source,owner)!;
-  importRwsGearExtras(ctx,source,pile);
-  expect(pile.apparel?.birthColor).toEqual({r:Math.fround(.62),g:Math.fround(.62),b:Math.fround(.62)});
+  expect(pile.apparel?.activeColor383).toEqual({r:Math.fround(.62),g:Math.fround(.62),b:Math.fround(.62),a:1});
+  expect(pile.apparel?.birthColor).toBeUndefined();
   const foreign=thing('<thing><def>Apparel_FlakPants</def><id>ForeignTint</id><color>RGBA(0.900, 0.200, 0.300, 1.000)</color><colorActive>True</colorActive></thing>');
   const changed=placeGear(ctx,foreign,{type:'ground',...free(ctx)})!;
-  importRwsGearExtras(ctx,foreign,changed);expect(changed.apparel?.birthColor).toBeUndefined();
+  expect(changed.apparel?.activeColor383).toEqual({r:Math.fround(.9),g:Math.fround(.2),b:Math.fround(.3),a:1});
+  expect(changed.apparel?.birthColor).toBeUndefined();
+  refreshStock(ctx.w);expect(validateWorld(ctx.w)).toEqual([]);
+  const serialized=serializeWorld(ctx.w),loaded=deserializeWorld(serialized);
+  expect(loaded.piles.find(p=>p.id===changed.id)?.apparel?.activeColor383).toEqual(changed.apparel?.activeColor383);
+  expect(serializeWorld(loaded)).toBe(serialized);
  });
  it('keeps actual traces in their reflected cell rather than scattering/regenerating them',()=>{
   const ctx=context(),w=ctx.w,local=free(ctx),source=ctx.coordinates.cell(local);

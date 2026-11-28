@@ -10,21 +10,21 @@ export interface BeerPolicy265 {
 }
 /** Schema 337 adds the optional penoxycyline entry; absent is Core's default
  * entry (unscheduled, every 1 day), never a historical choice. */
-export interface DrugPolicy265 {id:number;name:string;beer:BeerPolicy265;penoxycyline337?:PenoxycylinePolicy337}
+export interface DrugPolicy265 {id:number;name:string;beer:BeerPolicy265;penoxycyline337?:PenoxycylinePolicy337;ambrosia383?:BeerPolicy265}
 export type DrugPolicyCommand265=
  |{type:'drug-policy-create';name:string;copyFromId?:number}
- |{type:'drug-policy-update';policyId:number;name?:string;beer?:BeerPolicy265;penoxycyline337?:PenoxycylinePolicy337}
+ |{type:'drug-policy-update';policyId:number;name?:string;beer?:BeerPolicy265;penoxycyline337?:PenoxycylinePolicy337;ambrosia383?:BeerPolicy265}
  |{type:'drug-policy-delete';policyId:number}
  |{type:'drug-policy-assign';pawnId:number;policyId:number}
  |{type:'drug-policy-default';policyId:number};
 const entry=(addiction:boolean,joy:boolean,scheduled=false,inventory=0):BeerPolicy265=>({allowedForAddiction:addiction,allowedForJoy:joy,allowScheduled:scheduled,daysFrequency:1,onlyIfMoodBelow:1,onlyIfJoyBelow:1,takeToInventory:inventory});
 /** Core4871's explicit Beer entries replace the initialized addiction=true.
  * In particular Social and OneDrinkPerDay do NOT allow addiction doses. */
-export function initialDrugPolicies265():DrugPolicy265[]{return [
- {id:1,name:'Drogues sociales',beer:entry(false,true)},
- {id:2,name:'Aucune drogue',beer:entry(true,false)},
- {id:3,name:'Sans restriction',beer:entry(true,true)},
- {id:4,name:'Une bière par jour',beer:entry(false,true,true,1)},
+export function initialDrugPolicies265(version=265):DrugPolicy265[]{return [
+ {id:1,name:'Drogues sociales',beer:entry(false,true),...version>=383?{ambrosia383:entry(true,false)}:{}},
+ {id:2,name:'Aucune drogue',beer:entry(true,false),...version>=383?{ambrosia383:entry(true,false)}:{}},
+ {id:3,name:'Sans restriction',beer:entry(true,true),...version>=383?{ambrosia383:entry(true,true)}:{}},
+ {id:4,name:'Une bière par jour',beer:entry(false,true,true,1),...version>=383?{ambrosia383:entry(true,false)}:{}},
 ];}
 const social=initialDrugPolicies265()[0]!;
 Object.freeze(social.beer);Object.freeze(social);
@@ -44,6 +44,8 @@ export function validBeerPolicy265(v:unknown):v is BeerPolicy265 {
  Number.isInteger(v.takeToInventory)&&Number(v.takeToInventory)>=0&&Number(v.takeToInventory)<=3;
 }
 export const penoxycylinePolicyOf337=(policy:Pick<DrugPolicy265,'penoxycyline337'>):Readonly<PenoxycylinePolicy337>=>policy.penoxycyline337??DEFAULT_PENOXYCYLINE_POLICY_337;
+const implicitAmbrosia383:Readonly<BeerPolicy265>=Object.freeze(entry(true,false));
+export const ambrosiaPolicyOf383=(policy:Pick<DrugPolicy265,'ambrosia383'>):Readonly<BeerPolicy265>=>policy.ambrosia383??implicitAmbrosia383;
 /** `version` admits the schema 337 penoxycyline entry; callers that only know
  * a registry without its world keep the historical three fields. */
 export function validDrugPolicyRegistry265(policies:unknown,nextId:unknown,version=0):boolean {
@@ -51,8 +53,8 @@ export function validDrugPolicyRegistry265(policies:unknown,nextId:unknown,versi
  if(!Array.isArray(policies)||policies.length<1||policies.length>32||!Number.isSafeInteger(nextId)||Number(nextId)<2||Reflect.ownKeys(policies).length!==policies.length+1)return false;
  const ids=new Set<number>();
  for(let i=0;i<policies.length;i++){const d=Object.getOwnPropertyDescriptor(policies,String(i));if(!d||!('value'in d)||!d.enumerable)return false;const p=d.value;
-  const penoxycyline=isPenoxycyline337(version)&&plain(p)&&Object.hasOwn(p,'penoxycyline337');
-  if(!fields(p,['id','name','beer',...(penoxycyline?['penoxycyline337']:[])])||penoxycyline&&!validPenoxycylinePolicy337((p as Record<string,unknown>).penoxycyline337)||!Number.isSafeInteger(p.id)||Number(p.id)<1||Number(p.id)>=Number(nextId)||ids.has(Number(p.id))||!name(p.name)||!validBeerPolicy265(p.beer))return false;ids.add(Number(p.id));}
+  const penoxycyline=isPenoxycyline337(version)&&plain(p)&&Object.hasOwn(p,'penoxycyline337'),ambrosia=version>=383&&plain(p)&&Object.hasOwn(p,'ambrosia383');
+  if(!fields(p,['id','name','beer',...(penoxycyline?['penoxycyline337']:[]),...ambrosia?['ambrosia383']:[]])||penoxycyline&&!validPenoxycylinePolicy337((p as Record<string,unknown>).penoxycyline337)||ambrosia&&!validBeerPolicy265(p.ambrosia383)||!Number.isSafeInteger(p.id)||Number(p.id)<1||Number(p.id)>=Number(nextId)||ids.has(Number(p.id))||!name(p.name)||!validBeerPolicy265(p.beer))return false;ids.add(Number(p.id));}
  return true;
 }
 /** Command boundary only. Absent old registries are materialized at an actual
@@ -66,7 +68,7 @@ export function applyDrugPolicyCommand265(world:World,command:DrugPolicyCommand2
   if(policies.length>=32||!Number.isSafeInteger((world.nextDrugPolicyId??2)+1))return 'Limite de politiques atteinte.';
   const next=world.nextDrugPolicyId??2;
   world.drugPolicies??=[structuredClone(social)];world.nextDrugPolicyId=next+1;
-  world.drugPolicies.push({id:next,name:command.name.trim(),beer:{...(source?.beer??entry(true,false))},...(isPenoxycyline337(world.schemaVersion)&&source?.penoxycyline337?{penoxycyline337:{...source.penoxycyline337}}:{})});return null;
+  world.drugPolicies.push({id:next,name:command.name.trim(),beer:{...(source?.beer??entry(true,false))},...(isPenoxycyline337(world.schemaVersion)&&source?.penoxycyline337?{penoxycyline337:{...source.penoxycyline337}}:{}),...world.schemaVersion>=383?{ambrosia383:{...(source?ambrosiaPolicyOf383(source):implicitAmbrosia383)}}:{}});return null;
  }
  const policy=policies.find(p=>p.id===command.policyId);if(!policy)return 'Politique introuvable.';
  if(command.type==='drug-policy-assign'){
@@ -75,10 +77,12 @@ export function applyDrugPolicyCommand265(world:World,command:DrugPolicyCommand2
  }
  if(command.type==='drug-policy-update'){
   if(command.penoxycyline337!==undefined&&(!isPenoxycyline337(world.schemaVersion)||!validPenoxycylinePolicy337(command.penoxycyline337)))return 'Réglages de pénoxycyline invalides.';
-  if(command.name===undefined&&command.beer===undefined&&command.penoxycyline337===undefined||command.name!==undefined&&!name(command.name)||command.beer!==undefined&&!validBeerPolicy265(command.beer))return 'Réglages de consommation invalides.';
+  if(command.ambrosia383!==undefined&&(world.schemaVersion<383||!validBeerPolicy265(command.ambrosia383)))return 'Réglages d’ambroisie invalides.';
+  if(command.name===undefined&&command.beer===undefined&&command.penoxycyline337===undefined&&command.ambrosia383===undefined||command.name!==undefined&&!name(command.name)||command.beer!==undefined&&!validBeerPolicy265(command.beer))return 'Réglages de consommation invalides.';
   world.drugPolicies??=[structuredClone(social)];world.nextDrugPolicyId??=2;
   const actual=world.drugPolicies.find(p=>p.id===policy.id)!;
   if(command.name!==undefined)actual.name=command.name.trim();if(command.beer!==undefined)actual.beer={...command.beer};if(command.penoxycyline337!==undefined)actual.penoxycyline337={...command.penoxycyline337};
+  if(command.ambrosia383!==undefined)actual.ambrosia383={...command.ambrosia383};
   for(const pawn of users())if(drugPolicyFor265(world,pawn).id===policy.id)pawn.needCooldown=0;return null;
  }
  if(command.type==='drug-policy-default'){

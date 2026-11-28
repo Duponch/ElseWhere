@@ -6,11 +6,11 @@ import type {World} from '../sim/types';
 
 /** Core4871 CountAsResource/Middle order for supported Stuff, Leather, Stone
  * definitions. Jade/devilstrand cannot suggest a default; explicit picks work. */
-const SUGGESTED_STUFF_ORDER:readonly ConstructionMaterial[]=['steel','wood','cloth','alpaca-wool','megasloth-wool','muffalo-wool','bison-wool','plainleather','dog-leather','wolf-leather','panthera-fur','camelhide','bluefur','bear-leather','guinea-pig-fur','pig-leather','light-leather','bird-leather','chinchilla-fur','foxfur','lizard-leather','elephant-leather','heavy-fur','rhinoceros-leather','sandstone-blocks','granite-blocks','limestone-blocks','slate-blocks','marble-blocks'];
+const SUGGESTED_STUFF_ORDER:readonly ConstructionMaterial[]=['steel','wood','cloth','alpaca-wool','megasloth-wool','muffalo-wool','bison-wool','plainleather','dog-leather','wolf-leather','panthera-fur','camelhide','bluefur','bear-leather','guinea-pig-fur','pig-leather','light-leather','bird-leather','chinchilla-fur','foxfur','lizard-leather','elephant-leather','heavy-fur','rhinoceros-leather','thrumbofur','sandstone-blocks','granite-blocks','limestone-blocks','slate-blocks','marble-blocks'];
 export function countedConstructionMaterials(world:World):ReadonlyMap<ConstructionMaterial,number> {
  const cells=coreSlotGroupCells(world),result=new Map<ConstructionMaterial,number>();
  for(const pile of world.piles)if(pile.owner.type==='ground'&&cells.has(pile.owner.z*world.width+pile.owner.x)&&knownPile256(world,pile)){
-  const item=pile.item as ConstructionMaterial;if(SUGGESTED_STUFF_ORDER.includes(item)||item==='jade'||item==='devilstrand')result.set(item,(result.get(item)??0)+pile.quantity);
+  const item=pile.item as ConstructionMaterial;if(SUGGESTED_STUFF_ORDER.includes(item)||item==='jade'||item==='devilstrand'||item==='synthread'||item==='hyperweave')result.set(item,(result.get(item)??0)+pile.quantity);
  }
  return result;
 }

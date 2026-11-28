@@ -6,7 +6,7 @@ import {LONGSWORD_ITEMS_270,longswordBaseValue270,longswordMaxHitPoints270} from
 import {SPEAR_ITEMS_272,spearBaseValue272,spearMaxHitPoints272} from './spear-content-272.ts';
 import type { ItemId } from './items.ts';
 import {SMITHING_APPAREL_ITEMS267,SMITHING_APPAREL_DEFINITIONS267,smithingApparelBaseValue267} from './smithing-apparel-267.ts';
-import {APPAREL_TRADE_ITEMS_279,APPAREL_TRADE_279,isNewApparelTrade279} from './apparel-trade-279.ts';
+import {APPAREL_TRADE_ITEMS_279,APPAREL_TRADE_279,APPAREL_TRADE_MATERIAL_VALUES_279,isNewApparelTrade279} from './apparel-trade-279.ts';
 
 /** Core 1.6.4871 normal-quality values before quality, condition and rounding.
  * Fixed material is part of each existing ItemId; there is no generic price by kind. */
@@ -27,10 +27,13 @@ function gear(baseMarketValue:number,maxHitPoints:number,visitorHandles:boolean,
   return value(baseMarketValue,visitorHandles,{healthAffectsPrice:true,maxHitPoints,hasQuality:true,sellPriceFactor:weapon?.2:1,...extra});
 }
 export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>>>=Object.freeze({
+  ...Object.fromEntries(Object.entries(APPAREL_TRADE_MATERIAL_VALUES_279).map(([material,price])=>[material,value(price,false)])),
   'ai-core':value(4000,false,{healthAffectsPrice:true,maxHitPoints:100,playerCanBuy:false,playerCanSell:true}),
   novel:gear(160,60,false),
   'prosthetic-arm':value(258,false,{healthAffectsPrice:true,maxHitPoints:50}),
   'prosthetic-leg':value(258,false,{healthAffectsPrice:true,maxHitPoints:50}),
+  'bionic-leg':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-eye':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-heart':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),
+  'bionic-arm':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-spine':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-stomach':value(783.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-ear':value(783.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-jaw':value(783.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-tongue':value(565.6,false,{healthAffectsPrice:true,maxHitPoints:50}),
   ...Object.fromEntries(SPEAR_ITEMS_272.map(item=>[item,gear(spearBaseValue272(item),spearMaxHitPoints272(item),false,true)])),
   ...Object.fromEntries(LONGSWORD_ITEMS_270.map(item=>[item,gear(longswordBaseValue270(item),longswordMaxHitPoints270(item),false,true)])),
   ...Object.fromEntries(MACE_ITEMS_269.map(item=>[item,gear(maceBaseValue269(item),maceMaxHitPoints269(item),false,true)])),

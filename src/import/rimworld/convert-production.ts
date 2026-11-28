@@ -59,7 +59,7 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_Gun_Revolver:'make-revolver',Make_Gun_Autopistol:'make-autopistol',Make_Gun_MachinePistol:'make-machine-pistol',
  Make_Gun_BoltActionRifle:'make-bolt-action-rifle',Make_Gun_PumpShotgun:'make-pump-shotgun',Make_Gun_ChainShotgun:'make-chain-shotgun',
  Make_Gun_HeavySMG:'make-heavy-smg',Make_Gun_LMG:'make-lmg',Make_Gun_AssaultRifle:'make-assault-rifle',Make_Gun_SniperRifle:'make-sniper-rifle',Make_Gun_EmpLauncher:'make-emp-launcher',
- Make_SimpleProstheticArm:'make-prosthetic-arm',Make_SimpleProstheticLeg:'make-prosthetic-leg',
+ Make_SimpleProstheticArm:'make-prosthetic-arm',Make_SimpleProstheticLeg:'make-prosthetic-leg',Make_BionicLeg:'make-bionic-leg',Make_BionicEye:'make-bionic-eye',Make_BionicHeart:'make-bionic-heart',Make_BionicArm:'make-bionic-arm',Make_BionicSpine:'make-bionic-spine',Make_BionicStomach:'make-bionic-stomach',Make_BionicEar:'make-bionic-ear',Make_BionicJaw:'make-bionic-jaw',Make_BionicTongue:'make-bionic-tongue',
  Make_Penoxycyline:'make-penoxycyline',Make_PenoxycylineBulk:'make-penoxycyline-bulk',
  Make_ComponentIndustrial:'make-component',Make_ComponentSpacer:'make-advanced-component',
  Make_MedicineIndustrial:'make-medicine',Make_MedicineIndustrialBulk:'make-medicine',
@@ -238,7 +238,7 @@ export function importUnfinishedWorks(ctx:ImportContext):void{
    const material=stuff!.construction!,progress=progressAt(artWorkTotal(recipe,material));if(progress!==undefined)candidate('unfinished-sculpture',{artWork:{recipe,material,...bound,parts:itemParts,progress}},validArtWorkShape);
   }else if(isSmithingRecipe267(recipe)&&smithingMaterialAllowed267(recipe,stuff?.metal)&&homogeneous(stuff!.metal!)){
    const material=stuff!.metal!,progress=progressAt(smithingWorkTotal267(recipe,material));if(progress!==undefined)candidate(smithingWorkpiece267(recipe),{smithingWork:{recipe,material,...bound,parts:itemParts.map(quantity=>({item:material,quantity})),progress}},validSmithingWorkShape267);
-  }else if(isProstheticRecipe273(recipe)&&parts.every(p=>p.item==='steel'||p.item==='component')){
+  }else if(isProstheticRecipe273(recipe)&&parts.every(p=>p.item==='steel'||p.item==='component'||p.item==='plasteel'||p.item==='advanced-component')){
    const progress=progressAt(productionWorkTotal(recipe));if(progress!==undefined)candidate('unfinished-prosthetic',{prostheticWork273:{recipe,...bound,parts:parts as import('../../sim/prosthetic-work-273.ts').ProstheticWork273['parts'],progress}},validProstheticWorkShape273);
   }else if(isGunRecipe(recipe)&&parts.every(p=>p.item==='steel'||p.item==='component')){
    const progress=progressAt(productionWorkTotal(recipe));if(progress!==undefined)candidate('unfinished-gun',{gunWork:{recipe,...bound,parts:parts as import('../../sim/gun-work.ts').GunWork['parts'],progress}},validGunWorkShape);

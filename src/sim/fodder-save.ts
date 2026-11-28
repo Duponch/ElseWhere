@@ -1,4 +1,5 @@
 import {memoryExpiry271,validSuspendedMemory271} from './suspended-memory-271.ts';
+import {validSourceMemoryOrdinal383} from './social-memory-core-383.ts';
 import {animalNutritionMax} from './animal-life.ts';
 import {validAnimalAgeCoreRemainder256} from './initial-animal-age-owner-256.ts';
 import {captureHumanOwners} from './human-owners.ts';
@@ -140,7 +141,7 @@ export function validFodderTransport(w:World,version:number=w?.schemaVersion):bo
         ||pawn.ward?.kind==='food'&&humanTaskTargetsHay(pawn.ward,hayIds))return false;
       let kibbleMemory=false;
       for(const memory of records(pawn.memories))if(memory.kind==='ate-kibble'){
-        if(kibbleMemory||Object.keys(memory).length!==(Object.hasOwn(memory,'suspendedTicks')?3:2)||!validSuspendedMemory271(memory,version,slot.validationTick,Number(memory.expiresAt)-TICKS_PER_DAY)||!Object.hasOwn(memory,'expiresAt')
+        if(kibbleMemory||Object.keys(memory).length!==(Object.hasOwn(memory,'suspendedTicks')?3:2)+Number(Object.hasOwn(memory,'sourceMemoryOrdinal383'))||!validSourceMemoryOrdinal383(memory,version)||!validSuspendedMemory271(memory,version,slot.validationTick,Number(memory.expiresAt)-TICKS_PER_DAY)||!Object.hasOwn(memory,'expiresAt')
           ||!Number.isSafeInteger(memory.expiresAt)||memoryExpiry271(memory,Number(memory.expiresAt))<=slot.validationTick
           ||memoryExpiry271(memory,Number(memory.expiresAt))>slot.validationTick+TICKS_PER_DAY)return false;
         kibbleMemory=true;

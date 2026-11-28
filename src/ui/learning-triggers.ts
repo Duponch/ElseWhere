@@ -57,7 +57,7 @@ export function digestLearningWorld(world:World,open:(concept:string)=>boolean):
       else if(hostileHuman(p)&&p.state==='downed')hostile.add(p.id);
       if(p.visitor?.role==='trader'&&p.visitor.phase==='staying')traders.add(p.visitor.group);
       if(p.prisoner&&p.prisoner.releasedAt===undefined&&p.state!=='dead')prisoners.add(p.id);
-      if(p.health?.alcohol?.addiction&&(isColonist(p)||p.prisoner)&&p.state!=='dead')addicted.add(p.id);
+      if((p.health?.alcohol?.addiction||p.health?.ambrosia382?.addiction)&&(isColonist(p)||p.prisoner)&&p.state!=='dead')addicted.add(p.id);
     }
     Object.assign(digest,{downedColonists:downed,lostAway:lost,downedHostiles:hostile,traders,prisoners,addicted});
   }

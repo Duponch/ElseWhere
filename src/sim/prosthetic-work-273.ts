@@ -7,7 +7,7 @@ import { groundCapacity, planGroundPlacement } from './ground-placement.ts';
 import { healthRandom } from './health.ts';
 import { addMaterial, refreshStock } from './materials.ts';
 import { isCookingOrder } from './order-types.ts';
-import { PROSTHETIC_REQUIREMENTS_273,isProstheticRecipe273,type ProstheticRecipe273 } from './prosthetic-content-273.ts';
+import { isBionicRecipe383,prostheticRequirements383,PROSTHETIC_MATERIALS_383,isProstheticRecipe273,type ProstheticRecipe273 } from './prosthetic-content-273.ts';
 import { releaseAssignments } from './work-release.ts';
 import type { Cell, CommandResult, MaterialPile, Pawn, World } from './types.ts';
 
@@ -15,11 +15,11 @@ export interface ProstheticWork273 {
   recipe:ProstheticRecipe273;
   authorId:number;
   progress:number;
-  parts:{item:'steel'|'component';quantity:number}[];
+  parts:{item:ProstheticMaterial273;quantity:number}[];
   billId?:number;
 }
 
-const materials=['steel','component'] as const;
+const materials=PROSTHETIC_MATERIALS_383;
 type ProstheticMaterial273=typeof materials[number];
 const integer=(value:unknown,min=0,max=Number.MAX_SAFE_INTEGER):boolean=>Number.isSafeInteger(value)&&Number(value)>=min&&Number(value)<=max;
 
@@ -27,14 +27,14 @@ const integer=(value:unknown,min=0,max=Number.MAX_SAFE_INTEGER):boolean=>Number.
 export function beginProstheticWork273(world:World,pawn:Pawn):MaterialPile|null {
   if(!allowedAreaWorkAllowed(world,pawn))return null;
   const task=pawn.cooking,recipe=task?.recipe;
-  if(!isSchema273OrLater(world.schemaVersion)||!task||!isProstheticRecipe273(recipe))return null;
+  if(!isSchema273OrLater(world.schemaVersion)||!task||!isProstheticRecipe273(recipe)||isBionicRecipe383(recipe)&&world.schemaVersion<383)return null;
   if(task.ingredients.length===1&&task.ingredients[0]?.item==='unfinished-prosthetic'){
     const ingredient=task.ingredients[0]!,existing=world.piles.find(p=>p.id===ingredient.pileId);
     if(ingredient.quantity!==1||ingredient.stage!=='placed'||existing?.item!=='unfinished-prosthetic'||existing.owner.type!=='ground'||existing.owner.x!==ingredient.cell.x||existing.owner.z!==ingredient.cell.z||!validProstheticWorkShape273(existing as unknown as Record<string,unknown>,world.schemaVersion)||!existing.prostheticWork273||existing.prostheticWork273.recipe!==recipe||existing.prostheticWork273.authorId!==pawn.id||existing.prostheticWork273.billId!==undefined&&existing.prostheticWork273.billId!==task.billId)return null;
     existing.prostheticWork273.billId=task.billId;
     return existing;
   }
-  const required=PROSTHETIC_REQUIREMENTS_273,totals={steel:0,component:0},used=new Map<number,{item:ProstheticMaterial273;quantity:number}>();
+  const required=prostheticRequirements383(recipe),totals={steel:0,component:0,plasteel:0,'advanced-component':0},used=new Map<number,{item:ProstheticMaterial273;quantity:number}>();
   if(!task.ingredients.length)return null;
   for(const ingredient of task.ingredients){
     if(ingredient.stage!=='placed'||!materials.includes(ingredient.item as ProstheticMaterial273)||!integer(ingredient.quantity,1))return null;
@@ -43,7 +43,7 @@ export function beginProstheticWork273(world:World,pawn:Pawn):MaterialPile|null 
     totals[item]+=ingredient.quantity;
     const previous=used.get(pile.id);used.set(pile.id,{item,quantity:(previous?.quantity??0)+ingredient.quantity});
   }
-  if(totals.steel!==required.steel||totals.component!==required.component||[...used].some(([id,part])=>world.piles.find(p=>p.id===id)!.quantity<part.quantity))return null;
+  if(materials.some(item=>totals[item]!==required[item])||[...used].some(([id,part])=>world.piles.find(p=>p.id===id)!.quantity<part.quantity))return null;
   const parts:ProstheticWork273['parts']=[...used.values()].map(part=>({...part}));
   const piles=world.piles.map(p=>used.has(p.id)?{...p,quantity:p.quantity-used.get(p.id)!.quantity}:p).filter(p=>p.quantity>0);
   if(piles.length>=32768||!Number.isSafeInteger(world.nextId+1))return null;
@@ -63,7 +63,7 @@ export function beginProstheticWork273(world:World,pawn:Pawn):MaterialPile|null 
 export function cancelProstheticWork273(world:World,itemId:number):CommandResult {
   const pile=world.piles.find(p=>p.id===itemId);
   if(pile?.item!=='unfinished-prosthetic'||!pile.prostheticWork273||pile.owner.type!=='ground')return {ok:false,code:'missing-target',reason:'Arme inachevée introuvable au sol.'};
-  const random={rng:world.rng},refund:{steel:number;component:number}={steel:0,component:0};
+  const random={rng:world.rng},refund:Record<ProstheticMaterial273,number>={steel:0,component:0,plasteel:0,'advanced-component':0};
   for(const part of pile.prostheticWork273.parts){
     const raw=part.quantity*.75,whole=Math.floor(raw);
     refund[part.item]+=whole+(raw>whole&&healthRandom(random)<raw-whole?1:0);

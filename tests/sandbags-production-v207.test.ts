@@ -1,7 +1,7 @@
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
 import { addGroundMaterial } from '../src/sim/materials';
-import { constructionMaterials,constructionRecipe,deliveredMaterial } from '../src/sim/construction-materials';
+import { constructionMaterials,constructionRecipe,deliveredMaterial,validConstructionMaterial } from '../src/sim/construction-materials';
 import { finishDeconstruction } from '../src/sim/deconstruction';
 import { deconstructionCamp,fixtureBuilding } from './scenarios/deconstruction';
 import type { World,Structure } from '../src/sim/types';
@@ -12,7 +12,7 @@ function replay(w:World,ticks:number){const copy=deserializeWorld(serializeWorld
 
 test('five real cloth, no substitute or threshold, supplied frame and physical completion survive checkpoints',()=>{
   const w=deconstructionCamp(),p=w.pawns[0]!;p.priorities.build=0;p.priorities.haul=1;
-  expect(constructionMaterials('sandbags')).toEqual(['cloth']);
+  const materials=constructionMaterials('sandbags');expect(materials.filter(material=>validConstructionMaterial('sandbags',material,382))).toEqual(['cloth']);expect(materials).toContain('light-leather');
   expect(constructionRecipe({kind:'sandbags',material:'cloth'})).toEqual({ingredients:[{item:'cloth',quantity:5}],work:18,coreWork:180});
   addGroundMaterial(w,'textile',4,{x:11,z:16},'cloth');addGroundMaterial(w,'textile',5,{x:10,z:16},'light-leather');
   expect(applyCommand(w,{type:'designate',kind:'sandbags',x:18,z:16}).ok).toBe(true);
@@ -28,7 +28,8 @@ test('five real cloth, no substitute or threshold, supplied frame and physical c
 
 test('cancel during real delivery returns identical cloth and refuses material, rotation and minification atomically',()=>{
   const w=deconstructionCamp(),p=w.pawns[0]!;addGroundMaterial(w,'textile',5,{x:10,z:16},'cloth');
-  for(const command of [{type:'designate',kind:'sandbags',material:'light-leather',x:20,z:16},{type:'designate',kind:'sandbags',material:'wood',x:20,z:16},{type:'designate',kind:'sandbags',material:'cloth',orientation:1,x:20,z:16}] as const){const before=serializeWorld(w);expect(applyCommand(w,command).ok).toBe(false);expect(serializeWorld(w)).toBe(before);}
+  expect(validConstructionMaterial('sandbags','light-leather',382)).toBe(false);
+  for(const command of [{type:'designate',kind:'sandbags',material:'wood',x:20,z:16},{type:'designate',kind:'sandbags',material:'steel',x:20,z:16},{type:'designate',kind:'sandbags',material:'cloth',orientation:1,x:20,z:16}] as const){const before=serializeWorld(w);expect(applyCommand(w,command).ok).toBe(false);expect(serializeWorld(w)).toBe(before);}
   expect(applyCommand(w,{type:'designate',kind:'sandbags',x:22,z:16}).ok).toBe(true);
   until(w,()=>p.haul?.phase==='deliver');replay(w,1);
   expect(applyCommand(w,{type:'cancel',x:22,z:16}).ok).toBe(true);expect(w.jobs).toEqual([]);expect(w.structures).toEqual([]);expect(textiles(w)).toBe(5);replay(w,20);

@@ -9,6 +9,7 @@ import { validateSocial } from '../src/sim/social-save.ts';
 import { arrivalTraits,validTraits } from '../src/sim/traits.ts';
 import { SCHEMA_VERSION,TICKS_PER_DAY } from '../src/sim/types.ts';
 import { withoutFutureHelmetPolicy } from './scenarios/legacy-skills.ts';
+import {socialCoreExpiry383} from '../src/sim/social-memory-core-383.ts';
 
 test('Core social dispositions change only the eligible content and victim fight roll',()=>{
   const world=medicalCamp(2),[speaker,victim]=world.pawns;
@@ -35,9 +36,10 @@ test('kind words are physical conversations with directed opinion and a separate
   speaker!.traits=['kind'];
   const rng=world.rng,impact=socialImpact(speaker!);
   expect(exchangeSocial(world,speaker!,victim!,'kind-words')).toBe(true);
-  expect(victim!.social!.memories).toMatchObject([{kind:'kind-words',otherId:speaker!.id,offset:15*impact}]);
+  expect(victim!.social!.memories).toMatchObject([{kind:'kind-words',otherId:speaker!.id,offset:Math.fround(15*Math.fround(impact))},{kind:'kind-words-mood',otherId:speaker!.id,offset:0}]);
   expect(opinionOf(victim!,speaker!.id,world.tick)).toBeGreaterThan(0);
-  expect(kindWordsMoodMemories(victim!,world.tick)).toEqual([{otherId:speaker!.id,count:1,offset:5,expiresAt:world.tick+2*TICKS_PER_DAY}]);
+  const expiry=socialCoreExpiry383(victim!.social!.memories[1]!.core383!,120000);
+  expect(kindWordsMoodMemories(victim!,world.tick)).toEqual([{otherId:speaker!.id,count:1,offset:5,expiresAt:expiry}]);
   expect(moodThoughts(world,victim!).find(t=>t.id===`kind-words-${speaker!.id}`)?.offset).toBe(5);
   expect(speaker!.social!.last?.kind).toBe('kind-words');
   expect(speaker!.skills.social?.xp??0).toBe(0);
@@ -48,7 +50,7 @@ test('kind words are physical conversations with directed opinion and a separate
   world.tick+=12;
   expect(exchangeSocial(world,speaker!,victim!,'kind-words')).toBe(true);
   expect(kindWordsMoodMemories(victim!,world.tick)[0]?.offset).toBeCloseTo(9.5);
-  world.tick+=2*TICKS_PER_DAY;
+  world.tick=Math.max(...victim!.social!.memories.filter(m=>m.kind==='kind-words-mood').map(m=>socialCoreExpiry383(m.core383!,120000)));
   expect(kindWordsMoodMemories(victim!,world.tick)).toEqual([]);
   expect(opinionOf(victim!,speaker!.id,world.tick)).toBeGreaterThan(0);
 });

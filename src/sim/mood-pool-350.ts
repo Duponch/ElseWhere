@@ -112,7 +112,7 @@ export function releasedHealthyPrisoner350(w:World,prisoner:Pawn):void {
 export function rescuedMe350(w:World,patient:Pawn,rescuer:Pawn):void {
  if(!isMoodPool350(w.schemaVersion)||patient===rescuer||!isColonist(patient)||patient.prisoner||patient.state==='dead')return;
  const state=patient.social??={rng:socialSeed(w.seed,patient.id),memories:[]};
- expireSocialMemories(patient,w.tick);addSocialMemory(state,rescuer.id,'rescued-me',w.tick,1);
+ expireSocialMemories(patient,w.tick);addSocialMemory(state,rescuer.id,'rescued-me',w.tick,1,{pawn:patient,world:w});
 }
 
 /** Toils_Recipe.DoRecipeWork: GainComfortFromCellIfPossible(chairsOnly): a

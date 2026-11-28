@@ -78,12 +78,13 @@ export function createGroundCapacityReader(world:World):GroundCapacityReader {
   return {piles,storage,reservations,packed:new Set(world.packed.filter(p=>p.owner.type==='ground').map(p=>p.owner.type==='ground'?p.owner.z*world.width+p.owner.x:-1))};
 }
 function shelfCapacity(world:World,cell:Cell,subject:ItemId|MaterialPile,exceptPawn:number|undefined,zone:StorageCell,geometry:StorageGeometry|undefined,reader?:GroundCapacityReader,policy=true):number {
-  if(!(policy?storageCellAccepts(world,zone,subject):shelfFixedAccepts(subject))||!(geometry?geometry.groundAllows(cell):groundOccupancyAllowsIndexed(world,cell)))return 0;
+  if(!(policy?storageCellAccepts(world,zone,subject):shelfFixedAccepts(subject,zone.bookcase?'bookcase':undefined))||!(geometry?geometry.groundAllows(cell):groundOccupancyAllowsIndexed(world,cell)))return 0;
   if(policy&&!(geometry?.storageAllows?geometry.storageAllows(cell):storageOccupancyAllowsIndexed(world,cell)))return 0;
   const facts=reader??createGroundCapacityReader(world),key=cell.z*world.width+cell.x;
   if(facts.packed.has(key))return 0;
   const piles=facts.piles.get(key)??[],reserved=new Map<ItemId,number>();
-  if(piles.length>3)return 0;
+  const maxStacks=zone.bookcase?5:3;
+  if(piles.length>maxStacks)return 0;
   for(const r of facts.reservations.get(key)??[]){
     if(r.pawnId===exceptPawn&&!r.queued)continue;
     if(r.exclusive||!r.item||!Number.isSafeInteger(r.quantity)||r.quantity<1)return 0;
@@ -91,7 +92,7 @@ function shelfCapacity(world:World,cell:Cell,subject:ItemId|MaterialPile,exceptP
   }
   const residual=new Map<ItemId,number>();
   for(const p of piles)if(p.item!==(typeof subject==='string'?subject:subject.item)||canMergeEggPile256(p,typeof subject==='string'?EMPTY_EGG_CONDITION_256:subject))residual.set(p.item,(residual.get(p.item)??0)+Math.max(0,ITEM_DEFINITIONS[p.item].stackLimit-p.quantity));
-  let free=3-piles.length;
+  let free=maxStacks-piles.length;
   for(const [item,n] of reserved){
     const stack=ITEM_DEFINITIONS[item].stackLimit,available=residual.get(item)??0,extra=Math.max(0,n-available),newStacks=Math.ceil(extra/stack);
     free-=newStacks;residual.set(item,Math.max(0,available-n)+newStacks*stack-extra);

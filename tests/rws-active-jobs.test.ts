@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {importActiveJobs} from '../src/import/rimworld/import-active-jobs.ts';
+import {importRwsFilth} from '../src/import/rimworld/convert-items.ts';
 import {readRwsSave,readThing} from '../src/import/rimworld/rws-save.ts';
 import {parseXml} from '../src/import/rimworld/xml.ts';
 import {RwsLocalCoordinates} from '../src/import/rimworld/local-coordinates.ts';
@@ -106,4 +107,20 @@ it('restores a real awake medical rest in its original bed without creating a fi
  ctx.thingIds.set('Bed1',bed.id);Object.assign(p,{x:bed.x,z:bed.z});p.priorities.patient=1;p.priorities.bedrest=1;controlledInjury(w,p,'torso',10,'bruise');
  sourceJob(ctx,p,'<def>LayDown</def><targetA>Thing_Bed1</targetA>','<curToilIndex>2</curToilIndex>','','<lastJobTag>RestingForMedicalReasons</lastJobTag>');
  importActiveJobs(ctx);expect(p.need).toMatchObject({kind:'sleep',phase:'sleep',bedId:bed.id,medical:'patient'});expect(p.state).toBe('resting');check(ctx);
+});
+
+it('retains the real animal-filth owner, thickness and two-target Clean job with paid work',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,a={x:p.x,z:p.z},b={x:p.x+1,z:p.z};
+ p.priorities.clean=1;w.home=[ctx.index(a),ctx.index(b)].sort((x,y)=>x-y);
+ for(const c of [a,b])w.tiles[ctx.index(c)]={terrain:'grass',floor:'wood-planks'};
+ for(const [id,cell,thickness] of [['AnimalTrace1',a,2],['AnimalTrace2',b,1]] as const){
+  ctx.map.things.push(readThing(parseXml(`<thing Class="Filth"><def>Filth_AnimalFilth</def><id>${id}</id><pos>${raw(ctx,cell)}</pos><thickness>${thickness}</thickness><growTick>${ctx.save.ticksGame-200}</growTick><disappearAfterTicks>2750000</disappearAfterTicks></thing>`)));
+ }
+ importRwsFilth(ctx);const ids=['AnimalTrace1','AnimalTrace2'].map(id=>ctx.thingIds.get(id)!);
+ expect(ids.every(Number.isSafeInteger)).toBe(true);
+ expect(w.filth!.items.filter(f=>f.kind==='animal-filth')).toMatchObject([{id:ids[0],...a,thickness:2,expiresAfterCore:2750000},{id:ids[1],...b,thickness:1,expiresAfterCore:2750000}]);
+ sourceJob(ctx,p,'<def>Clean</def><targetA>Thing_AnimalTrace1</targetA><targetQueueA><li>Thing_AnimalTrace2</li></targetQueueA>','<curToilIndex>4</curToilIndex><cleaningWorkDone>15</cleaningWorkDone>');
+ importActiveJobs(ctx);expect(p.cleaning).toEqual({targets:ids,forced:false,phase:'clean',progress:15});expect(p.state).toBe('working');check(ctx);
+ const rawSave=serializeWorld(w),reloaded=deserializeWorld(rawSave);expect(serializeWorld(reloaded)).toEqual(rawSave);
+ stepWorld(w,100);stepWorld(reloaded,100);expect(w.filth!.items.some(f=>ids.includes(f.id))).toBe(false);expect(w.filth!.cleaned).toBe(2);expect(serializeWorld(reloaded)).toEqual(serializeWorld(w));check(ctx);
 });

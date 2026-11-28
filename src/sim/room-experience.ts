@@ -12,13 +12,14 @@ import {sleepMemoryKinds343} from './first-days-sleep-343.ts';
 import {MOOD_POOL_MEMORIES_350,isMoodPool350,isMoodPoolMemory350,moodPoolKindInVersion,moodPoolMemoryThoughts350,type MoodPoolMemoryKind350} from './mood-pool-memories-350.ts';
 import type { MoodThought } from './mood.ts';
 import type { Pawn,World } from './types.ts';
+import {validSourceMemoryOrdinal383} from './social-memory-core-383.ts';
 
 /** Schema 343 adds the sleep, soaking-wet and darkness entries, each with its
  * own Core duration (first-days-memories-343). */
 export type RoomMemoryKind=keyof typeof ROOM_MEMORY_OFFSETS|FirstDaysMemoryKind343|MoodPoolMemoryKind350;
 /** Schema 350 adds the mood pool memories (mood-pool-350); some name the other
  * pawn they are about (otherId). */
-export interface RoomMemory {kind:RoomMemoryKind;stage:number;expiresAt:number;suspendedTicks?:number;otherId?:number}
+export interface RoomMemory {kind:RoomMemoryKind;stage:number;expiresAt:number;suspendedTicks?:number;otherId?:number;sourceMemoryOrdinal383?:number}
 export interface RoomRest {nextAt:number;applied:boolean}
 const labels:Record<keyof typeof ROOM_MEMORY_OFFSETS,string>={bedroom:'Chambre',barracks:'Dortoir',dining:'Salle du dernier repas',recreation:'Salle du dernier loisir'};
 const admitted=(w:World,p:Pawn)=>w.schemaVersion>=103&&(p.faction??'colony')==='colony'&&!p.visitor&&!p.prisoner&&p.state!=='dead';
@@ -32,7 +33,8 @@ function roomRestTask285(w:World,p:Pawn):RoomRestTask285|undefined {
 
 function remember(w:World,p:Pawn,kind:keyof typeof ROOM_MEMORY_OFFSETS,stage:number):void {
   if(ROOM_MEMORY_OFFSETS[kind][stage]==null)return;
-  p.roomMemories=[...(p.roomMemories??[]).filter(m=>m.kind!==kind),{kind,stage,expiresAt:w.tick+ROOM_MEMORY_DURATION}];
+  const ordinal=p.roomMemories?.find(m=>m.kind===kind&&m.stage===stage&&memoryExpiry271(m,m.expiresAt)>w.tick)?.sourceMemoryOrdinal383;
+  p.roomMemories=[...(p.roomMemories??[]).filter(m=>m.kind!==kind),{kind,stage,expiresAt:w.tick+ROOM_MEMORY_DURATION,...ordinal!==undefined?{sourceMemoryOrdinal383:ordinal}:{}}];
 }
 /** Called only after an actual ingestion or supported indoor leisure use. A
  * room name, table reservation or unfinished action alone cannot create it. */
@@ -114,7 +116,7 @@ export function validRoomExperience(p:Record<string,unknown>,version:number,tick
        if(def.perOther)others.add(`${m.kind}:${m.otherId}`);
       }else if(Object.hasOwn(m,'otherId'))return false;
       const first=v343&&isFirstDaysMemory343(m.kind),duration=def?def.duration:first?FIRST_DAYS_MEMORIES_343[m.kind as FirstDaysMemoryKind343].duration:ROOM_MEMORY_DURATION;
-      if(Object.keys(m).some(k=>!['kind','stage','expiresAt','suspendedTicks',...def?.perOther?['otherId']:[]].includes(k))||!first&&!def&&!Object.hasOwn(ROOM_MEMORY_OFFSETS,m.kind)||!(first||def?m.stage===0:integer(m.stage,0,9))||!validSuspendedMemory271(m,version,tick,Number(m.expiresAt)-duration)||!integer(memoryExpiry271(m,Number(m.expiresAt)),(civilTick===tick?tick:Math.max(tick,Number(m.expiresAt)-duration))+1,(civilTick===tick?tick:Math.max(tick,Number(m.expiresAt)-duration))+duration)||civilTick!==tick&&!integer(Number(m.expiresAt)-duration,0,civilTick)||!first&&!def&&ROOM_MEMORY_OFFSETS[m.kind as keyof typeof ROOM_MEMORY_OFFSETS][Number(m.stage)]==null||!def&&kinds.has(m.kind))return false;
+      if(Object.keys(m).some(k=>!['kind','stage','expiresAt','suspendedTicks',...(version>=383?['sourceMemoryOrdinal383']:[]),...def?.perOther?['otherId']:[]].includes(k))||!validSourceMemoryOrdinal383(m,version)||!first&&!def&&!Object.hasOwn(ROOM_MEMORY_OFFSETS,m.kind)||!(first||def?m.stage===0:integer(m.stage,0,9))||!validSuspendedMemory271(m,version,tick,Number(m.expiresAt)-duration)||!integer(memoryExpiry271(m,Number(m.expiresAt)),(civilTick===tick?tick:Math.max(tick,Number(m.expiresAt)-duration))+1,(civilTick===tick?tick:Math.max(tick,Number(m.expiresAt)-duration))+duration)||civilTick!==tick&&!integer(Number(m.expiresAt)-duration,0,civilTick)||!first&&!def&&ROOM_MEMORY_OFFSETS[m.kind as keyof typeof ROOM_MEMORY_OFFSETS][Number(m.stage)]==null||!def&&kinds.has(m.kind))return false;
       kinds.add(m.kind);if(m.kind==='bedroom'||m.kind==='barracks'){if(bedroom)return false;bedroom=true;}
     }
   }

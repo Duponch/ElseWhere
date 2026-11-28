@@ -87,7 +87,7 @@ export class SceneApplicationContext {
   if(this.width===world.width&&this.height===world.height&&support.length===this.supportRows.length&&support.every((s,i)=>sameGeometry(s,this.supportRows[i])))return;
   this.supportRows=support;
   const surfaceWorld={...world,structures:support};
-  const cells=retainMapValues(this.cells,pileSurfaces(surfaceWorld),sameSurface),shelves=retainMapValues(this.shelves,pileShelfCells(surfaceWorld),(a,b)=>!!a&&a.id===b.id&&a.orientation===b.orientation);
+  const cells=retainMapValues(this.cells,pileSurfaces(surfaceWorld),sameSurface),shelves=retainMapValues(this.shelves,pileShelfCells(surfaceWorld),(a,b)=>!!a&&a.id===b.id&&a.orientation===b.orientation&&a.bookcase===b.bookcase);
   if(cells!==this.cells||shelves!==this.shelves){this.cells=cells;this.shelves=shelves;this.supportChanged=true;this.counts.supportBuilds++;}
  }
 

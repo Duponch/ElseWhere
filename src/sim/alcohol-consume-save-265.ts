@@ -19,6 +19,7 @@ import {bedSlotCell} from './bed-slots.ts';
 import {isCookingOrder} from './order-types.ts';
 import {urgentTreatment} from './care-rules.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
+import {AMBROSIA_INGEST_TICKS_383} from './ambrosia-clinical-382.ts';
 import type {AlcoholReason265} from './alcohol-state-265.ts';
 import type {Cell,MaterialPile,NeedTask,Pawn,World} from './types.ts';
 
@@ -36,17 +37,21 @@ const step=(a:Cell,b:Cell)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z));
 /** Presence includes inherited/undefined markers, so an old packet cannot hide
  * a future task behind a false value. Unmarked historical meals are untouched. */
 export function hasAlcoholConsumeMarker265(pawn:{need?:unknown}):boolean {return !!pawn.need&&typeof pawn.need==='object'&&'alcoholReason'in pawn.need;}
+export function hasChemicalConsumeMarker383(pawn:{need?:unknown}):boolean {return !!pawn.need&&typeof pawn.need==='object'&&('alcoholReason'in pawn.need||'ambrosiaReason383'in pawn.need);}
 export function validAlcoholConsumePawnShape265(pawn:{need?:unknown;orders?:unknown;draft?:unknown},version:number,w:Pick<World,'width'|'height'|'nextId'|'tick'>):boolean {
- if(!hasAlcoholConsumeMarker265(pawn))return true;
+ if(!hasChemicalConsumeMarker383(pawn))return true;
  const t=pawn.need;
- if(!isSchema265OrLater(version)||!closed(t,['kind','alcoholReason','forced','phase','sourcePileId','carryPileId','quantity','progress','workRemainder','dining'])
-  ||!['kind','alcoholReason','phase','sourcePileId','carryPileId','quantity','progress','dining'].every(k=>Object.hasOwn(t,k))
-  ||t.kind!=='eat'||!reasons.includes(t.alcoholReason as AlcoholReason265)||!['pickup','choose-spot','travel','ingest'].includes(t.phase as string)
-  ||!int(t.sourcePileId,1,w.nextId-1)||!int(t.quantity,1,t.alcoholReason==='inventory'?3:1)||!int(t.progress,0,49))return false;
- if(t.alcoholReason==='ordered'?!Object.hasOwn(t,'forced')||t.forced!==true||!validForcedConsumePawnShape(pawn,version,w):'forced'in t)return false;
+ const ambrosia=!!t&&typeof t==='object'&&'ambrosiaReason383'in t,marker=ambrosia?'ambrosiaReason383':'alcoholReason';
+ if(ambrosia?version<383:!isSchema265OrLater(version))return false;
+ if(!closed(t,['kind',marker,'forced','phase','sourcePileId','carryPileId','quantity','progress','workRemainder','dining'])
+  ||!['kind',marker,'phase','sourcePileId','carryPileId','quantity','progress','dining'].every(k=>Object.hasOwn(t,k))
+  ||t.kind!=='eat'||!reasons.includes(t[marker] as AlcoholReason265)||ambrosia&&t[marker]==='binge'||!['pickup','choose-spot','travel','ingest'].includes(t.phase as string)
+  ||!int(t.sourcePileId,1,w.nextId-1)||!int(t.quantity,1,t[marker]==='inventory'?3:1)||!int(t.progress,0,ambrosia?AMBROSIA_INGEST_TICKS_383-1:49))return false;
+ const reason=t[marker];
+ if(reason==='ordered'?!Object.hasOwn(t,'forced')||t.forced!==true||!validForcedConsumePawnShape(pawn,version,w):'forced'in t)return false;
  if(t.phase==='pickup'?t.carryPileId!==null:!int(t.carryPileId,1,w.nextId-1))return false;
  if(t.phase!=='ingest'&&(t.progress!==0||Object.hasOwn(t,'workRemainder'))||Object.hasOwn(t,'workRemainder')&&!int(t.workRemainder,1,9999))return false;
- if(t.alcoholReason==='inventory'&&t.phase!=='pickup')return false;
+ if(reason==='inventory'&&t.phase!=='pickup')return false;
  if(t.phase==='pickup'||t.phase==='choose-spot')return t.dining===null;
  const d=t.dining;
  return closed(d,['target','seatId','tableId'])&&['target','seatId','tableId'].every(k=>Object.hasOwn(d,k))&&cell(d.target,w)
@@ -65,12 +70,13 @@ function validTravel(p:Pawn,w:World):boolean {
 function actorValid(p:Pawn,w:World,t:Eat):boolean {
  if(!isColonist(p)||p.prisoner||p.visitor||p.raid||p.podRescue||p.health?.body!==undefined||p.health?.death||p.health&&medicalStatus(p.health)!=='mobile')return false;
  const body=pawnBody(p);if(!body.canBeAwake||body.capacities.eating<=0||body.capacities.manipulation<=0)return false;
- if(t.alcoholReason==='ordered')return consumeActivityValid(w,p);
+ const reason=t.alcoholReason??t.ambrosiaReason383;
+ if(reason==='ordered')return consumeActivityValid(w,p);
  if(p.orders.active!==null||p.draft||p.priorityWork||p.interruptedCargo||p.medicalSleep||p.jobId!==null||p.haul||p.cooking||p.brewing
   ||p.research||p.orbitalTrade||p.deepWork||p.animalHandling||p.animalCare||p.animalFeed||p.animalRescue||p.rescue||p.tend||p.feed||p.ward||p.surgery
   ||p.hunting||p.burial||p.cleaning||p.firefighting||p.trade||p.equipmentTask||p.recreation.task||p.openCasket||p.transitExit
   ||p.burning||p.bombRefuge||p.heatRefuge||p.flee||p.melee||p.shooting)return false;
- if(p.mental?.crisis&&(p.mental.crisis.kind!=='drug-binge'||t.alcoholReason!=='binge')||t.alcoholReason==='binge'&&p.mental?.crisis?.kind!=='drug-binge')return false;
+ if(p.mental?.crisis&&(p.mental.crisis.kind!=='drug-binge'||reason!=='binge')||reason==='binge'&&p.mental?.crisis?.kind!=='drug-binge')return false;
  return t.phase==='ingest'?p.state==='eating':p.state==='moving';
 }
 /** One local map after ordinary collection/owner guards. The caller validates
@@ -79,7 +85,7 @@ function actorValid(p:Pawn,w:World,t:Eat):boolean {
  * a marked task exists and discarded before the next mutation. */
 export function validAlcoholConsumeTransport265(w:World,knownConsumers?:readonly Pawn[]):boolean {
  try {
- const consumers=knownConsumers??w.pawns.filter(hasAlcoholConsumeMarker265);if(!consumers.length)return true;
+ const consumers=knownConsumers??w.pawns.filter(hasChemicalConsumeMarker383);if(!consumers.length)return true;
  if(!isSchema265OrLater(w.schemaVersion))return false;
  const key=(c:Cell)=>c.z*w.width+c.x;
  const piles=new Map<number,MaterialPile>(),carried=new Map<number,MaterialPile[]>(),actors=new Map<number,Pawn>();
@@ -107,19 +113,20 @@ export function validAlcoholConsumeTransport265(w:World,knownConsumers?:readonly
  const free=(p:Pawn,c:Cell)=>{const owners=services.get(key(c));return !owners||owners.size===1&&owners.has(p.id);};
  for(const p of consumers){
   if(actors.get(p.id)!==p||unavailable.has(p.id)||patients.has(p.id)||!validAlcoholConsumePawnShape265(p,w.schemaVersion,w))return false;
-  const t=p.need;if(t?.kind!=='eat'||!hasAlcoholConsumeMarker265(p)||!actorValid(p,w,t)||!cell({x:p.x,z:p.z},w)||!validTravel(p,w)||!Array.isArray(p.path)||p.path.length>w.width*w.height)return false;
+  const t=p.need;if(t?.kind!=='eat'||!hasChemicalConsumeMarker383(p)||!actorValid(p,w,t)||!cell({x:p.x,z:p.z},w)||!validTravel(p,w)||!Array.isArray(p.path)||p.path.length>w.width*w.height)return false;
+  const ambrosia=t.ambrosiaReason383!==undefined,reason=t.alcoholReason??t.ambrosiaReason383,item=ambrosia?'ambrosia':'beer';
   let previous:Cell=p;for(const c of p.path){if(!cell(c,w)||step(previous,c)!==1)return false;previous=c;}
   const held=carried.get(p.id)??[],pile=piles.get((t.phase==='pickup'?t.sourcePileId:t.carryPileId)??-1);
-  if(!pile||pile.kind!=='beer'||pile.item!=='beer'||!int(pile.id,1,w.nextId-1)||!int(pile.quantity,1,ITEM_DEFINITIONS.beer.stackLimit)||t.quantity>pile.quantity)return false;
+  if(!pile||pile.kind!==(ambrosia?'drug':'beer')||pile.item!==item||!int(pile.id,1,w.nextId-1)||!int(pile.quantity,1,ITEM_DEFINITIONS[item].stackLimit)||t.quantity>pile.quantity)return false;
   const moving=p.moveCooldown>0||(p.motion?.end??0)>w.tick;
   if(t.phase==='pickup'){
    if(held.length)return false;
    if(pile.owner.type==='inventory'){
-    if(t.alcoholReason==='inventory'||t.alcoholReason==='ordered'||pile.owner.pawnId!==p.id||p.path.length||moving)return false;
+    if(reason==='inventory'||reason==='ordered'||pile.owner.pawnId!==p.id||p.path.length||moving)return false;
    }else {
-    if(pile.owner.type!=='ground'||!cell({x:pile.owner.x,z:pile.owner.z},w)||t.alcoholReason!=='binge'&&!inArea(p,pile.owner)||!int(reserved.get(pile.id),t.quantity,pile.quantity))return false;
+    if(pile.owner.type!=='ground'||!cell({x:pile.owner.x,z:pile.owner.z},w)||reason!=='binge'&&!inArea(p,pile.owner)||!int(reserved.get(pile.id),t.quantity,pile.quantity))return false;
     const end=p.path.at(-1)??p;if(!standable(end)||distance(end,pile.owner)>1)return false;
-    if(t.alcoholReason==='ordered'&&!free(p,end))return false;
+    if(reason==='ordered'&&!free(p,end))return false;
    }
   }else {
    if(held.length!==1||held[0]!==pile||pile.owner.type!=='pawn'||pile.owner.pawnId!==p.id||pile.quantity!==1)return false;

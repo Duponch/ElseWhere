@@ -2,6 +2,12 @@ import {isPenRegionInput,penAnimalsForVersion,penHoldOpen,penRegion,penTerrainBl
 import {animalSpecies,type AnimalSpeciesId} from '../sim/animal-species';
 import {malnutritionRate} from '../sim/malnutrition';
 import {workPriority} from '../sim/work-types';
+import {ANIMAL_FILTH_RATES_383,animalFilthPawnTerrain383} from '../sim/filth';
+import {inHome} from '../sim/repairs';
+import {isRoofed} from '../sim/roof-rules';
+import {RoomTopologyCache,type RoomTopology} from '../sim/room-topology';
+import {animalCarrier} from '../sim/animal-rest-state';
+import {actualAnimalName256} from '../sim/starting-pet-state-256';
 import type {Pawn,Structure,World} from '../sim/types';
 import type {WildAnimal} from '../sim/wildlife-state';
 import {isPlayerHomeMap} from './alert-priority';
@@ -139,5 +145,24 @@ export function readStarvationAnimals(world:World):StatusAlert|undefined {
   if(!starving.length)return;
   return {key:'starvation-animals',text:plural(starving.length,'Animal affamé','animaux affamés'),targets:animalTargets(starving),context:{panel:'animals'},explanation:
     'Ces animaux de la colonie meurent de faim. Donnez-leur accès à de la nourriture : pâturage, foin ou aliments autorisés dans leur zone.'};
+}
+
+// Alert_AnimalFilth: read only on the existing once-per-second alert cadence.
+// A topology read is lazy and shared by every candidate; a straw-covered or
+// open-air pasture never requests it. The cache checks live barriers/terrain.
+const animalFilthRooms383=new RoomTopologyCache();
+export function readAnimalFilthAlert383(world:World):StatusAlert|undefined {
+  if(world.schemaVersion<383||!world.home?.length)return;
+  let topology:RoomTopology|undefined;const culprits:WildAnimal[]=[];
+  for(const a of world.wildlife?.animals??[]){
+    if(!a.domestic||!living(a)||ANIMAL_FILTH_RATES_383[a.species]<4||!knownPosition256(world,a))continue;
+    const i=a.z*world.width+a.x,tile=world.tiles[i]!;
+    if(tile.floor==='straw-matting'||!animalFilthPawnTerrain383(tile)||!inHome(world,i)||!isRoofed(world,i)||animalCarrier(world,a.id))continue;
+    const room=(topology??=animalFilthRooms383.read(world)).at(a.x,a.z);
+    if(room?.kind==='space'&&!room.touchesMapEdge)culprits.push(a);
+  }
+  if(!culprits.length)return;
+  return {key:'animal-filth',text:'Saleté animale',targets:animalTargets(culprits),context:{panel:'animals'},explanation:
+    `Ces animaux salissent les pièces intérieures. Réservez-leur une zone extérieure ou installez une natte de paille : ${culprits.map(a=>actualAnimalName256(a)??`${animalSpecies(a.species).label} ${a.id}`).join(', ')}.`};
 }
 

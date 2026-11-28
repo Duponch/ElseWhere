@@ -17,6 +17,7 @@ import type { Cell, HaulDestination, Job, MaterialPile, Pawn, Resource, World } 
 import { serviceCell } from './service-reservations.ts';
 import { spikeTrapPlacementAllowed } from './spike-trap-state.ts';
 import { isShelfKind,shelfFixedAccepts } from './shelf-storage.ts';
+import {isBookcaseKind383} from './bookcase-383.ts';
 import { structureById } from './structure-navigation.ts';
 import {wallLampSupported363} from './wall-lamp-363.ts';
 import { resourceArrayDelta } from './resource-array-delta.ts';
@@ -54,7 +55,7 @@ function constructionSites379(world:World,candidates:readonly Job[],owner:object
  for(const job of source)if(!jobs.has(job.id))jobs.set(job.id,job);
  for(const job of candidates)if(isConstruction(job)){
   ids.add(job.id);if(clearsGroundItems(world,job.furniture?.kind??job.kind))clearItems.add(job.id);
-  if(isShelfKind(job.furniture?.kind??job.kind))shelves.add(job.id);
+  if(isShelfKind(job.furniture?.kind??job.kind)&&!isBookcaseKind383(job.furniture?.kind??job.kind))shelves.add(job.id);
   for(const c of footprintCells(job)){const cell=c.z*world.width+c.x,rows=sites.get(cell);if(rows)rows.push(job.id);else sites.set(cell,[job.id]);}
   constructionSiteWork.footprints++;
  }
@@ -111,7 +112,7 @@ function scanConstructionObstructions(world:World,candidates:readonly Job[]):Rea
   const sites=new Map<number,number[]>(),result=new Map<number,ConstructionObstruction>(),clearItems=new Set<number>(),shelves=new Set<number>();
   for(const job of candidates)if(isConstruction(job)) {
     result.set(job.id,{});if(clearsGroundItems(world,job.furniture?.kind??job.kind))clearItems.add(job.id);
-    if(isShelfKind(job.furniture?.kind??job.kind))shelves.add(job.id);
+    if(isShelfKind(job.furniture?.kind??job.kind)&&!isBookcaseKind383(job.furniture?.kind??job.kind))shelves.add(job.id);
     for(const c of footprintCells(job)) {
       const cell=c.z*world.width+c.x,ids=sites.get(cell)??[];
       ids.push(job.id);sites.set(cell,ids);
@@ -185,7 +186,7 @@ export function constructionObstruction(world: World, job: Job):ConstructionObst
   const cells=new Set(footprintCells(job).map(c=>c.z*world.width+c.x));
   const plant=firstResourceAt(world,cells,r=>constructionPlantBlocks(job,r));
   const kind=job.furniture?.kind??job.kind;
-  const pile=clearsGroundItems(world,kind)?firstGroundPileAt(world,cells,p=>!isShelfKind(kind)||!shelfFixedAccepts(p)):undefined;
+  const pile=clearsGroundItems(world,kind)?firstGroundPileAt(world,cells,p=>!isShelfKind(kind)||isBookcaseKind383(kind)||!shelfFixedAccepts(p)):undefined;
   const pack=(job.kind==='sow'||clearsGroundItems(world,job.furniture?.kind??job.kind))?world.packed?.find(p=>p.owner.type==='ground'&&cells.has(p.owner.z*world.width+p.owner.x)&&p.building.id!==job.furniture?.structureId):undefined;
   return {plant,pile,pack};
 }

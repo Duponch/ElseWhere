@@ -13,19 +13,28 @@ import { storageAccepts } from './storage-filters.ts';
 import type { StorageConditions } from './storage-condition.ts';
 import {SCHEMA_VERSION} from './types.ts';
 import type { Cell,MaterialPile,StockpileCell,StorageFilters,Structure,World } from './types.ts';
+import {isBookcaseKind383,BOOKCASE_MAX_PER_CELL_383,type BookcaseKind383} from './bookcase-383.ts';
 
-export type ShelfKind='shelf'|'small-shelf';
-export const isShelfKind=(kind:string):kind is ShelfKind=>kind==='shelf'||kind==='small-shelf';
+export type ShelfKind='shelf'|'small-shelf'|BookcaseKind383;
+export const isShelfKind=(kind:string):kind is ShelfKind=>kind==='shelf'||kind==='small-shelf'||isBookcaseKind383(kind);
+export const shelfCellCount=(kind:string):number=>kind==='shelf'||kind==='bookcase'?2:1;
+export const shelfMaxStacks=(kind:string):number=>isBookcaseKind383(kind)?BOOKCASE_MAX_PER_CELL_383:3;
+export function shelfMaxStacksAt(structures:readonly Structure[]):number {
+ for(const s of structures)if(isShelfKind(s.kind)&&s.shelf)return shelfMaxStacks(s.kind);
+ return 1;
+}
 export interface ShelfStorageSettings extends StorageConditions {filters:StorageFilters;priority:number;capacity:number;items?:Partial<Record<ItemId,boolean>>}
 /** Cell identities belong to the same building through construction and packing. */
 export interface ShelfStorageState {cells:number[];settings:ShelfStorageSettings;linked286?:import('./linked-storage-state-286.ts').LinkedShelfMember286}
-export interface StorageCell extends StockpileCell {shelfId?:number}
-export function newShelfStorage(cells:readonly number[],version:number=SCHEMA_VERSION):ShelfStorageState {
+export interface StorageCell extends StockpileCell {shelfId?:number;bookcase?:true}
+export function newShelfStorage(cells:readonly number[],version:number=SCHEMA_VERSION,kind:ShelfKind='shelf'):ShelfStorageState {
+  if(isBookcaseKind383(kind))return {cells:[...cells],settings:{priority:4,capacity:500,filters:{wood:false,food:false,book:true}}};
   return {cells:[...cells],settings:{priority:3,capacity:500,filters:{...(version>=382?{dye:true}:{}),...(isSchema298OrLater(version)?{'ai-core':true}:{}),...((version===295||(version===296||isCorePhysicalSchema297(version)))?{book:true}:{}),...(isSchema273OrLater(version)?{prosthesis:true}:{}),...(isPenoxycyline337(version)?{drug:true}:{}),...(version>=265?{wort:true,beer:true}:{}),...(isIedSchema357(version)?{shell:true}:{}),wood:true,food:true,chemfuel:true,neutroamine:true,silver:true,unfinished:true,textile:true,steel:true,gold:true,uranium:true,plasteel:true,component:true,'advanced-component':true,medicine:true,weapon:true,apparel:true,blocks:true}}};
 }
 /** Fixed physical exclusions are independent of the player's policy. */
-export function shelfFixedAccepts(subject:ItemId|MaterialPile):boolean {
+export function shelfFixedAccepts(subject:ItemId|MaterialPile,kindName?:string):boolean {
   const item=typeof subject==='string'?subject:subject.item,kind=ITEM_DEFINITIONS[item].kind;
+  if(isBookcaseKind383(kindName))return kind==='book';
   if(kind==='chunk'||kind==='mech-corpse')return false;
   if(kind!=='corpse')return true;
   if(typeof subject!=='string')return !!subject.corpse&&!subject.humanCorpse&&bodySizeAtAge(subject.corpse.species,subject.corpse.ageTicks??adultAgeTicks(subject.corpse.species),subject.corpse.growthTracker?.value)<.75;
@@ -35,9 +44,10 @@ export function shelfFixedAccepts(subject:ItemId|MaterialPile):boolean {
 export function shelfAt(world:Pick<World,'structures'>,cell:Cell):Structure|undefined {
   return structureFamily379(world,'shelves',isShelfKind).find(s=>isShelfKind(s.kind)&&s.shelf&&footprintContains(s,cell));
 }
-export function groundMaxStacks(world:Pick<World,'structures'>,cell:Cell):number {return shelfAt(world,cell)?3:1;}
+export function groundMaxStacks(world:Pick<World,'structures'>,cell:Cell):number {const s=shelfAt(world,cell);return s?shelfMaxStacks(s.kind):1;}
 export function shelfStorageCells(s:Structure):StorageCell[] {
   if(!isShelfKind(s.kind)||!s.shelf)return [];
+  if(isBookcaseKind383(s.kind))return footprintCells(s).map((c,i)=>({id:s.shelf!.cells[i]!,...c,...s.shelf!.settings,shelfId:s.id,bookcase:true as const}));
   return footprintCells(s).map((c,i)=>({id:s.shelf!.cells[i]!,...c,...s.shelf!.settings,shelfId:s.id}));
 }
 /** A read-only decision view, never a second mutable storage registry. */
@@ -55,5 +65,5 @@ export function storageAt(world:Pick<World,'stockpiles'|'structures'>&Partial<Pi
   const s=shelfAt(world,cell);if(s&&!targetBuildingPlayerUse263(world,s))return;return s?shelfStorageCells(s).find(c=>c.x===cell.x&&c.z===cell.z):world.stockpiles.find(z=>z.x===cell.x&&z.z===cell.z);
 }
 export function storageCellAccepts(world:Pick<World,'tick'>,cell:StorageCell,subject:ItemId|MaterialPile):boolean {
-  return (cell.shelfId===undefined||shelfFixedAccepts(subject))&&storageAccepts(cell,subject,world.tick);
+  return (cell.shelfId===undefined||shelfFixedAccepts(subject,cell.bookcase?'bookcase':undefined))&&storageAccepts(cell,subject,world.tick);
 }

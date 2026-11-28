@@ -14,6 +14,7 @@ import {isSchema271OrLater} from './schema-compatibility-257.ts';
 import {validCraftingFuelDestination269} from './fuel-purpose-save-269.ts';
 import {validCryptosleepTaskField271} from './cryptosleep-task-save-271.ts';
 import {memoryExpiry271,validSuspendedMemory271} from './suspended-memory-271.ts';
+import {validSourceMemoryOrdinal383} from './social-memory-core-383.ts';
 import {validWorldAffiliationFields259,validWorldAffiliationForeignKeys259} from './world-affiliation-259.ts';
 import {validCaravanRestField266} from './caravan-rest-state-266.ts';
 import {validPrisonerStateRecord259} from './prisoner-save.ts';
@@ -87,7 +88,7 @@ const bounded = (value: unknown): value is number => typeof value === 'number' &
 const oneOf = (value: unknown, values: string[]): boolean => typeof value === 'string' && values.includes(value);
 function validMealMemoryClock271(memory:Record<string,unknown>,version:number,tick:number,civilTick:number):boolean {
  const born=Number(memory.expiresAt)-TICKS_PER_DAY;
- if(!validSuspendedMemory271(memory,version,tick,born))return false;
+ if(!validSourceMemoryOrdinal383(memory,version)||!validSuspendedMemory271(memory,version,tick,born))return false;
  // Preserve literal historical admission when no new suspension is present.
  if(civilTick===tick&&!Object.hasOwn(memory,'suspendedTicks'))return integer(memory.expiresAt,tick+1,tick+TICKS_PER_DAY);
  const observed=Math.max(tick,born);

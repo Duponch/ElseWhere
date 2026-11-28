@@ -56,7 +56,7 @@ describe('physical social interactions and directed memories',()=>{
     const a=w.pawns[0]!,b=w.pawns[1]!;expect(exchangeSocial(w,a,b,'deep-talk')).toBe(true);const saved=serializeWorld(w);expect(deserializeWorld(saved)).toEqual(w);
     for(const mutate of [
       (v:any)=>v.pawns[0].social.rng=0,(v:any)=>v.pawns[0].social.extra=1,(v:any)=>v.pawns[0].social.last.otherId=v.pawns[0].id,
-      (v:any)=>v.pawns[0].social.memories[0].otherId=999999,(v:any)=>v.pawns[0].social.memories[0].kind='unknown-interaction',(v:any)=>v.pawns[0].social.memories[0].offset=21,
+      (v:any)=>v.pawns[0].social.memories[0].otherId=999999,(v:any)=>v.pawns[0].social.memories[0].kind='unknown-interaction',(v:any)=>v.pawns[0].social.memories[0].offset=-21,
       (v:any)=>v.pawns[0].social.memories[0].at=v.tick+1,(v:any)=>v.pawns[0].social.memories=Array(11).fill(v.pawns[0].social.memories[0]),
       (v:any)=>v.pawns[0].skills.social.level=21,(v:any)=>v.schemaVersion=69,
     ]){const bad=JSON.parse(saved);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}

@@ -1,6 +1,6 @@
 import type { Cell,World } from './types.ts';
 
-export const FILTH_KINDS=['dirt','trash','blood','ash','vomit','corpse-bile','rock-rubble','building-rubble','slime','firefoam'] as const;
+export const FILTH_KINDS=['dirt','trash','blood','ash','vomit','corpse-bile','rock-rubble','building-rubble','slime','firefoam','animal-filth'] as const;
 export type FilthKind=typeof FILTH_KINDS[number];
 export interface FilthRecord extends Cell {
   id:number;kind:FilthKind;thickness:number;grownCore:number;expiresAfterCore:number;nextCheckCore:number;
@@ -18,6 +18,7 @@ export const FILTH_DEFINITIONS:Readonly<Record<FilthKind,{label:string;cleanline
   'corpse-bile':{label:'Bile de dépouille',cleanliness:-20,work:80,minDays:35,maxDays:40,rain:true},
   'rock-rubble':{label:'Gravats de roche',cleanliness:-5,work:35,minDays:45,maxDays:50,rain:false},
   'building-rubble':{label:'Débris de construction',cleanliness:-5,work:35,minDays:45,maxDays:50,rain:false},
+  'animal-filth':{label:'Saleté animale',cleanliness:-5,work:35,minDays:45,maxDays:50,rain:true},
 });
 export const isFilthKind=(v:unknown):v is FilthKind=>typeof v==='string'&&(FILTH_KINDS as readonly string[]).includes(v);
 export function ensureFilth(w:World):FilthState {return w.filth??={rng:((w.seed^0x357ddacf)>>>0)||1,items:[],cleaned:0};}

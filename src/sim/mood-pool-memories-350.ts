@@ -52,7 +52,7 @@ export function gainMoodPoolMemory350(p:Pawn,kind:MoodPoolMemoryKind350,tick:num
   next=list.filter(m=>!(m.kind===kind&&m.otherId===otherId));
   next.push(entry);
   for(let group=next.filter(m=>m.kind===kind);group.length>def.stack;group=next.filter(m=>m.kind===kind)){const drop=oldest(group);next=next.filter(m=>m!==drop);}
- }else if(same.length>=def.stack){const renew=oldest(same);next=list.map(m=>m===renew?entry:m);}
+ }else if(same.length>=def.stack){const renew=oldest(same);if(renew.sourceMemoryOrdinal383!==undefined)entry.sourceMemoryOrdinal383=renew.sourceMemoryOrdinal383;next=list.map(m=>m===renew?entry:m);}
  else next=[...list,entry];
  p.roomMemories=next;
 }

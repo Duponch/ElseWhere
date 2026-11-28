@@ -21,7 +21,7 @@ export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:Pa
   const home=new Set(w.home??[]),zones=new Set(storageCells(w).map(z=>z.z*w.width+z.x));
   let reach:ReturnType<typeof reachableCells>|undefined;
   // Schema 332: a caravan trader deals in its own Core kind's goods.
-  const caravan=t.visitor?.role==='trader'?w.visitors?.groups.find(g=>g.id===t.visitor!.group)?.caravan332:undefined,deals=caravan?caravanDealsIn332(caravan.traderKind):undefined;
+  const caravan=t.visitor?.role==='trader'?w.visitors?.groups.find(g=>g.id===t.visitor!.group)?.caravan332:undefined,deals=caravan?caravanDealsIn332(caravan.traderKind,w.schemaVersion):undefined;
   for(const pile of w.piles) {
     const held=pile.owner.type==='inventory'&&pile.owner.pawnId===t.id&&!t.visitor?.personalFoodIds.includes(pile.id);
     const o=pile.owner,colonial=o.type==='ground'&&(home.has(o.z*w.width+o.x)||zones.has(o.z*w.width+o.x));

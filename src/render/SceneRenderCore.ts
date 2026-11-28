@@ -43,6 +43,7 @@ import type { BuildableFloorKind } from '../sim/flooring';
 import type { ConstructionMaterial } from '../sim/construction-materials';
 import { WindLayer } from './WindLayer';
 import { pileParts,type PileBundle } from './pile-parts';
+import {activeApparelColorHex383} from '../sim/apparel-active-color-383';
 import {materialAllowedForPlayer256} from '../sim/material-permission-256';
 import { corpseStage } from '../sim/corpses';
 import { corpseVisualMask } from './corpse-presentation';
@@ -2114,12 +2115,13 @@ export class SceneRenderCore {
       if (pile.owner.type === 'job' && !job) continue;
       const position = pile.owner.type === 'ground' ? pile.owner : job!;
       const identitySurface=job?undefined:identitySurfaces.get(pile.id);
-      const key = `${position.x}:${position.z}:${pile.item}:${job ? 'job' : 'ground'}${pile.corpse||pile.innerResource||identitySurface||markerOnly?`:${pile.id}`:''}${forbidden?':forbidden':''}`;
+      const color=pile.apparel?.activeColor383?activeApparelColorHex383(pile.apparel.activeColor383):undefined;
+      const key = `${position.x}:${position.z}:${pile.item}:${job ? 'job' : 'ground'}${pile.corpse||pile.innerResource||identitySurface||markerOnly?`:${pile.id}`:''}${forbidden?':forbidden':''}${color===undefined?'':`:color:${color}`}`;
       const bundle = cells.get(key);
       if (bundle) bundle.quantity += quantity;
       else cells.set(key, { x: position.x, z: position.z, kind: pile.kind, item: pile.item, quantity, supplied: !!job,...(forbidden?{forbidden:true as const}:{}),...(markerOnly?{markerOnly:true as const}:{}),...(identitySurface||pile.innerResource||markerOnly?{pileId:pile.id}:{}),...(pile.innerResource?{innerResource:pile.innerResource}:{}),
         ...(pile.kind==='chunk'&&pile.owner.type==='ground'?{targetId:position.z*world.width+position.x}:{}),
-        surface:job?undefined:identitySurface??surfaces.get(position.z*world.width+position.x),...(!markerOnly&&pile.kind==='corpse'?{corpseStage:corpseStage(pile,world.tick),facing:pile.corpse?.facing??0,corpse:pile.corpse}:{}) });
+        surface:job?undefined:identitySurface??surfaces.get(position.z*world.width+position.x),...(color===undefined?{}:{activeColor383:color}),...(!markerOnly&&pile.kind==='corpse'?{corpseStage:corpseStage(pile,world.tick),facing:pile.corpse?.facing??0,corpse:pile.corpse}:{}) });
     }
     const chunks = new Map<string, PileBundle[]>();
     for (const bundle of cells.values()) {
@@ -2132,7 +2134,7 @@ export class SceneRenderCore {
       this.boxes.set(chunk.group, `pile:${key}`, []); chunk.signature = '';
     }
     for (const [key, bundles] of chunks) {
-      const signature = bundles.map(bundle => `${bundle.x}:${bundle.z}:${bundle.item}:${bundle.quantity}:${bundle.supplied}:${bundle.pileId??''}:${bundle.corpseStage??''}:${bundle.facing??0}:${bundle.innerResource?`${bundle.innerResource.species??'legacy'}:${bundle.innerResource.growth??1}:${bundle.innerResource.blight??false}`:''}:${bundle.corpse?corpseVisualMask(bundle.corpse):0}:${bundle.surface?Object.values(bundle.surface).join(','):'ground'}${bundle.forbidden?':forbidden':''}${bundle.markerOnly?':marker-only':''}`).join('|');
+      const signature = bundles.map(bundle => `${bundle.x}:${bundle.z}:${bundle.item}:${bundle.quantity}:${bundle.supplied}:${bundle.pileId??''}:${bundle.corpseStage??''}:${bundle.facing??0}:${bundle.innerResource?`${bundle.innerResource.species??'legacy'}:${bundle.innerResource.growth??1}:${bundle.innerResource.blight??false}`:''}:${bundle.corpse?corpseVisualMask(bundle.corpse):0}:${bundle.surface?Object.values(bundle.surface).join(','):'ground'}${bundle.forbidden?':forbidden':''}${bundle.markerOnly?':marker-only':''}${bundle.activeColor383===undefined?'':`:color:${bundle.activeColor383}`}`).join('|');
       const previous = this.pileChunks.get(key);
       if (previous?.signature === signature) continue;
       const group = previous?.group ?? this.createPileChunkGroup();

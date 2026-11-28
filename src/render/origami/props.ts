@@ -13,7 +13,7 @@ import type { Placement } from '../primitives';
  */
 export const ORIGAMI_FURNITURE_KINDS: ReadonlySet<Structure['kind']> = new Set([
   'bed', 'solar-generator', 'wood-generator', 'heater', 'table', 'stool',
-  'table-square', 'table-long', 'table-large', 'shelf', 'small-shelf',
+  'table-square', 'table-long', 'table-large', 'shelf', 'small-shelf', 'bookcase', 'small-bookcase',
 ]);
 
 const edge = 0x796044, wood = 0xa78154, cream = 0xe9dcc0;
@@ -53,6 +53,12 @@ export function origamiFurnitureParts(world: World): Placement[] {
         add(0, sign < 0 ? .35 : .24, sign * (length / 2 - .05), width, sign < 0 ? .63 : .40, .08, body);
         add(0, sign < 0 ? .675 : .45, sign * (length / 2 - .05), width + .045, .035, .10, trim);
       }
+    } else if(s.kind==='bookcase'||s.kind==='small-bookcase'){
+      const width=s.kind==='bookcase'?1.9:.9;
+      add(0,.36,0,width,.10,.74,body);add(0,.98,-.32,width,1.22,.09,body);add(0,1.63,0,width,.09,.74,trim);
+      for(const side of [-1,1])add(side*(width/2-.05),1.01,0,.10,1.24,.74,trim);
+      if(width>1)add(0,1.01,0,.07,1.24,.74,body);
+      add(0,.14,-.31,width,.24,.14,trim);
     } else if (s.kind === 'shelf' || s.kind === 'small-shelf') {
       const width = s.kind === 'shelf' ? 1.9 : .9;
       // Three saved item supports stay exactly at the shared storage heights.

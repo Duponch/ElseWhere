@@ -2,9 +2,11 @@ import {BEDROLL_TEXTILES_256,type BedrollTextile256} from './bedroll-textiles-25
 import {SCHEMA_VERSION} from './types.ts';
 import { isBedKind } from './bed-kinds.ts';
 import { WEAPON_QUALITIES,type WeaponQuality } from './equipment-rules.ts';
+import {isBookcaseKind383} from './bookcase-383.ts';
+import {barricadeStuff382} from './barricade-382.ts';
 
 /** Core 1.6.4871 names adapted to the stable ids proposed for V90. */
-export const HABITAT_FURNITURE_KINDS=['shelf','small-shelf','double-bed','bedroll','bed','hospital-bed','table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot','chess-table','table-large','double-bedroll','couch'] as const;
+export const HABITAT_FURNITURE_KINDS=['shelf','small-shelf','bookcase','small-bookcase','double-bed','bedroll','bed','hospital-bed','table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot','chess-table','table-large','double-bedroll','couch'] as const;
 export type HabitatFurnitureKind=typeof HABITAT_FURNITURE_KINDS[number];
 export type FurnitureQuality=WeaponQuality;
 export const FURNITURE_QUALITIES=WEAPON_QUALITIES;
@@ -36,6 +38,8 @@ const hard=Object.freeze(['woody','metallic','stony'] as const);
 export const FURNITURE_DEFINITIONS:Readonly<Record<HabitatFurnitureKind,FurnitureDefinition>>=Object.freeze({
   shelf:definition({label:'Étagère',width:2,depth:1,stuff:20,categories:hard,coreWork:500,constructionSkill:0,research:'complex-furniture',maxHitPoints:100,beauty:0,quality:false}),
   'small-shelf':definition({label:'Petite étagère',width:1,depth:1,stuff:10,categories:hard,coreWork:250,constructionSkill:0,research:'complex-furniture',maxHitPoints:50,beauty:0,quality:false}),
+  bookcase:definition({label:'Bibliothèque',width:2,depth:1,stuff:20,categories:hard,coreWork:500,constructionSkill:0,research:'complex-furniture',maxHitPoints:100,beauty:.5,quality:false}),
+  'small-bookcase':definition({label:'Petite bibliothèque',width:1,depth:1,stuff:10,categories:hard,coreWork:250,constructionSkill:0,research:'complex-furniture',maxHitPoints:50,beauty:.5,quality:false}),
   // Core gates the bed behind Complex furniture. Lisière already shipped it;
   // V90 keeps it unlocked while retaining the reference prerequisite here.
   bedroll:definition({label:'Sac de couchage',width:1,depth:2,stuff:40,categories:['fabric','leathery'],coreWork:600,constructionSkill:0,research:null,maxHitPoints:75,beauty:0,comfort:.68,restEffectiveness:.95,quality:true}),
@@ -172,6 +176,7 @@ export const furnitureBeautyFactor311=(material:unknown,version:number):number=>
   Number(version)>=311&&typeof material==='string'&&Object.hasOwn(BEAUTY_FACTOR311,material)?BEAUTY_FACTOR311[material]!:isFurnitureMaterial(material)?FURNITURE_MATERIALS[material].beautyFactor:1;
 export function furnitureBeauty(value:FurnitureLike,version:number=SCHEMA_VERSION):number {
   if(!isHabitatFurnitureKind(value.kind))return 0;
+  if(isBookcaseKind383(value.kind))return coreBeauty311(.5,value.material==='silver'?2:value.material==='gold'?4:value.material==='uranium'?.5:furnitureBeautyFactor311(value.material,version),(barricadeStuff382(value.material)?.beautyOffset??0)-.001,1);
   if(Number(version)>=311){
     // Core: shelves have Beauty 0.5 (ShelfBase), the hospital bed has none.
     const base=value.kind==='shelf'||value.kind==='small-shelf'?.5:value.kind==='hospital-bed'?0:FURNITURE_DEFINITIONS[value.kind].beauty;

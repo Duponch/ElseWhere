@@ -10,6 +10,7 @@ import {lookup,isDropped} from './mapping.ts';
 import {ITEM_MAP,APPAREL_MAP,WEAPON_MAP,QUALITY_MAP} from './map-items.ts';
 import {rwsItemCondition} from './convert-items.ts';
 import {ITEM_DEFINITIONS,type ItemId} from '../../sim/items.ts';
+import {tradeRequestFamilyForItem284} from '../../sim/trade-request-content-284.ts';
 import type {MaterialPile} from '../../sim/types.ts';
 import {validatePileRecordShape} from '../../sim/material-record-save.ts';
 import {planetTileCount} from '../../sim/planet-geography-256.ts';
@@ -195,7 +196,13 @@ export function importRwsWorldQuests(ctx:ImportContext):void {
   if(restored.has(id)){notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Mission active et contenu physique repris ; le modèle ne porte pas les titres et textes de quête originaux.');continue;}
   const destination=text(partOfClass(q,'QuestPart_SpawnWorldObject'),'worldObject');
   const request=partOfClass(q,'QuestPart_InitiateTradeRequest'),requested=text(request,'requestedThingDef'),quantity=num(request,'requestedCount');
-  const reason=ended?`Quête historique (${outcome}) : reçu complet (propriétaires, récompenses ou site d’origine) non conservé par Core après nettoyage ; aucun faux historique produit.`:root==='TradeRequest'?`Commande active${requested?` (${quantity??'?'} × ${requested})`:''} : ${requested?.startsWith('Bionic')?'famille bionique absente ; ':''}récompenses et reçu complet de génération/valeur à vérifier avant admission ; pas de transaction de remplacement.`:destination&&objectReasons.get(destination)||'Type ou état de quête sans propriétaire complet dans Elsewhere.';
-  notes.def('history',`Quête ${id} : ${name}`,'dropped',root,reason);
+  const requestedMapping=requested?lookup(ITEM_MAP,requested):undefined;
+  const requestFamily=requestedMapping&&!isDropped(requestedMapping)?tradeRequestFamilyForItem284(requestedMapping.to):undefined;
+  const reason=ended?`Quête historique (${outcome}) : reçu complet (propriétaires, récompenses ou site d’origine) non conservé par Core après nettoyage ; aucun faux historique produit.`:root==='TradeRequest'?`Commande active${requested?` (${quantity??'?'} × ${requested})`:''} : ${requestFamily?'famille admise':'famille de commande non représentée dans le modèle'} ; composition des options, récompenses et preuves de génération/valeur non raccordée à l'import. Aucune transaction de remplacement.`:destination&&objectReasons.get(destination)||'Type ou état de quête sans propriétaire complet dans Elsewhere.';
+  // The active Core request cannot be admitted merely because the requested
+  // item now exists as a real pile. Its authority still needs the matching
+  // request family and the original offer/option/reward receipts; neither a
+  // fresh generated offer nor a fictitious reward budget is a replacement.
+  notes.def('history',`Quête ${id} : ${name}`,'dropped',root,reason,1,!ended&&root==='TradeRequest'?(!requested||quantity===undefined?'source':requestFamily?'importer':'both'):undefined);
  }
 }

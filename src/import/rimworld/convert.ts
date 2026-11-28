@@ -3,7 +3,7 @@ import {isConduitKind} from '../../sim/conduit-kinds-382.ts';
  * schema, with no new field: what Elsewhere cannot hold is adapted or left
  * out, and every such case is counted in the notes. */
 import type {World,Structure,Cell,Tile,StockpileCell,GrowingZone,MaterialPile,Pawn,StructureKind,StorageFilters,MaterialKind} from '../../sim/types.ts';
-import {saveCompatibility,decodeDefGrid,type RwsSave,type RwsThing,type RwsMap} from './rws-save.ts';
+import {saveCompatibility,decodeDefGrid,readThing,type RwsSave,type RwsThing,type RwsMap} from './rws-save.ts';
 import {items as listItems,text,num,at,child,type XmlNode} from './xml.ts';
 import {savedBytes} from './bytes.ts';
 import {ImportNotes} from './notes.ts';
@@ -47,7 +47,9 @@ import {newHeaterState} from '../../sim/heater.ts';
 import {newCoolerState} from '../../sim/cooler.ts';
 import {isFueledBuilding,newBuildingFuel} from '../../sim/fuel.ts';
 import {stationRecipes} from '../../sim/production-recipes.ts';
-import {newShelfStorage} from '../../sim/shelf-storage.ts';
+import {newShelfStorage,isShelfKind} from '../../sim/shelf-storage.ts';
+import {isBookcaseKind383} from '../../sim/bookcase-383.ts';
+import {groundCapacity,groundPilesAt} from '../../sim/ground-placement.ts';
 import {initialGrave} from '../../sim/burial.ts';
 import {PEN_ANIMALS,animalPenAt,invalidateAnimalPens,penAnimalsForVersion} from '../../sim/animal-pens.ts';
 import {createFlowerPotState} from '../../sim/flower-pot.ts';
@@ -325,7 +327,7 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  // Material from stuff, validated by Elsewhere's own rules.
  const allowed=constructionMaterials(kind);
  if(allowed.length){
-  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined,raw=kind==='barricade'&&t.stuff?lookup(ITEM_MAP,t.stuff):undefined,wanted=raw&&!isDropped(raw)&&validConstructionMaterial(kind,raw.to,w.schemaVersion)?raw.to as ConstructionMaterial:stuff&&!isDropped(stuff)?stuff.to.construction:undefined;
+  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined,raw=(kind==='barricade'||isBookcaseKind383(kind))&&t.stuff?lookup(ITEM_MAP,t.stuff):undefined,wanted=raw&&!isDropped(raw)&&validConstructionMaterial(kind,raw.to,w.schemaVersion)?raw.to as ConstructionMaterial:stuff&&!isDropped(stuff)?stuff.to.construction:undefined;
   let material:ConstructionMaterial|undefined=wanted&&validConstructionMaterial(kind,wanted,w.schemaVersion)?wanted:undefined;
   if(!material){material=allowed.find(m=>validConstructionMaterial(kind,m,w.schemaVersion));if(t.stuff&&material)ctx.notes.def('buildings',`${t.def} (${t.stuff})`,'adapted',`${kind} en ${material}`,'Matière non admise pour ce bâtiment dans Elsewhere : matière par défaut.');}
   if(material)s.material=material;
@@ -350,7 +352,7 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  if(isFueledBuilding(kind))s.fuel=newBuildingFuel(kind);
  if(stationRecipes(s).length||kind==='campfire')s.bills=[];
  if(isPassageDoor(kind))s.door=builtDoorState(w,s);
- if(kind==='shelf'||kind==='small-shelf')s.shelf=newShelfStorage(footprintCells(s).map(()=>w.nextId++),w.schemaVersion);
+ if(isShelfKind(kind))s.shelf=newShelfStorage(footprintCells(s).map(()=>w.nextId++),w.schemaVersion,kind);
  if(t.node&&text(t.node,'forOwnerType')==='Prisoner'&&(kind==='bed'||kind==='double-bed'||kind==='bedroll'))s.prisoner=true;
  if(text(t.node,'forOwnerType')==='Prisoner'||text(t.node,'medical')==='True')ctx.notes.def('buildings',`${t.def} (lit de prisonnier ou médical)`,'adapted',kind,'Usage du lit repris quand Elsewhere le connaît.');
  if(text(t.node,'medical')==='True'&&(kind==='bed'||kind==='double-bed'))s.medical=true;
@@ -437,6 +439,20 @@ function importGroundItems(ctx:ImportContext):void {
   if(Object.hasOwn(APPAREL_MAP,t.def)||Object.hasOwn(WEAPON_MAP,t.def)){placeGear(ctx,t,{type:'ground',...local});continue;}
   placeRwsMaterial(ctx,t,{type:'ground',...local});
  }
+ // Bookcase contents are original Things nested in the Core holder, not
+ // spawned map Things. Project onto the admitted storage cells in their
+ // source order; never conflate book identity/quality/text or move overflow.
+ for(const t of map.things)if(t.def==='Bookcase'||t.def==='BookcaseSmall'){
+  const s=w.structures.find(s=>s.id===ctx.thingIds.get(t.id)&&isBookcaseKind383(s.kind));
+  const cells=s?footprintCells(s):[];
+  for(const entry of listItems(at(t.node,'innerContainer/innerList'))){
+   const book=readThing(entry),mapping=lookup(ITEM_MAP,book.def),mapped=mapping&&!isDropped(mapping)?mapping.to:undefined;
+   if(mapped&&ITEM_DEFINITIONS[mapped]?.kind!=='book'){notes.countBefore('items');notes.def('items',book.def,'dropped',undefined,'Contenu de bibliothèque non admis : seul un livre Core peut occuper ce propriétaire.',1,'source');continue;}
+   const cell=cells.find(c=>groundPilesAt(w,c).length<5&&(!mapped||groundCapacity(w,c,mapped)>=book.stack));
+   if(!cell){notes.countBefore('items');notes.def('items',book.def,'dropped',undefined,'Contenu de bibliothèque : propriétaire ou emplacement de rangement absent.',1,'model');continue;}
+   placeRwsMaterial(ctx,book,{type:'ground',...cell});
+  }
+ }
  for(const c of ctx.pendingChunks.splice(0)){const owner={type:'ground' as const,x:c.cell%w.width,z:Math.floor(c.cell/w.width)};placeRwsMaterial(ctx,{def:c.def,id:'',cls:'',pos:null,rot:0,stack:1,forbidden:false,node:{name:'thing',text:'',children:[],attrs:{}}},owner);}
  refreshStock(w);
 }
@@ -487,7 +503,7 @@ export function resolveApparel(t:RwsThing):Resolved {
  let material=stuff&&!isDropped(stuff)?stuff.to.apparel:undefined;if(stuff&&!isDropped(stuff)&&stuff.adapt)notes.push(stuff.adapt);
  if(!material){notes.push(`Matière ${t.stuff??'inconnue'} absente pour ce vêtement : tissu.`);material='cloth';}
  const family=m.to.family;
- if(family==='tuque'&&!['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand'].includes(material)){notes.push('Tuque en cuir : devient en tissu.');material='cloth';}
+ if(family==='tuque'&&!['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand','synthread','hyperweave'].includes(material)){notes.push('Tuque en cuir : devient en tissu.');material='cloth';}
  return {item:`${material}-${family}`,...notes.length?{note:notes.join(' ')}:{}};
 }
 export function resolveWeapon(t:RwsThing):Resolved {
@@ -535,7 +551,7 @@ function importZones(ctx:ImportContext):void {
  }
  // Shelves keep their storage settings.
  for(const t of map.things){
-  if(t.def!=='Shelf'&&t.def!=='ShelfSmall')continue;const id=ctx.thingIds.get(t.id),s=w.structures.find(x=>x.id===id);if(!s?.shelf)continue;
+  if(!['Shelf','ShelfSmall','Bookcase','BookcaseSmall'].includes(t.def))continue;const id=ctx.thingIds.get(t.id),s=w.structures.find(x=>x.id===id);if(!s?.shelf)continue;
   const settings=storageSettings(child(t.node,'settings'));if(!settings)continue;
   s.shelf.settings={...s.shelf.settings,...settings,filters:{...settings.filters},items:{...settings.items}};
  }

@@ -10,6 +10,7 @@ import { MEDICINES,type MedicineItem } from './medicine-rules.ts';
 import { XP_SCALE } from './skills.ts';
 import { SURGICAL_LIMBS,isSurgicalLimb } from './surgery-anatomy.ts';
 import type { Pawn } from './types.ts';
+import {artificialPartAvailable273} from './artificial-parts-rules.ts';
 import { artificialPartInstallReason,artificialPartRemovalReason273 } from './artificial-parts.ts';
 import type { ArtificialPartKind } from './artificial-parts-types.ts';
 import { isWithinPart } from './injury-rules.ts';
@@ -44,7 +45,7 @@ export function surgeryInstallRequestReason(patient:Pawn,part:unknown,implant:un
   if(patient.age&&biologicalYears(patient.age)<18)return 'Cette opération est réservée aux adultes.';
   if(patient.state==='dead'||patient.health?.death)return 'Ce colon est décédé.';
   if(patient.health?.anesthetic&&!options.allowAnesthetic)return 'Attendre la disparition de l’anesthésie avant une nouvelle demande.';
-  return artificialPartInstallReason(patient.health,part,implant);
+  return artificialPartAvailable273(implant,options.version??SCHEMA_VERSION)?artificialPartInstallReason(patient.health,part,implant):'Cette prothèse est indisponible dans ce schéma.';
 }
 export function surgeryRemoveRequestReason273(patient:Pawn,part:unknown,kind:unknown,options:Pick<SurgeryPatientOptions,'version'|'allowAnesthetic'>={}):string|undefined {
   if(!isColonist(patient)||patient.prisoner||patient.visitor||patient.raid||patient.podRescue||patient.age&&biologicalYears(patient.age)<18)return 'Cette opération est réservée aux colons adultes libres.';

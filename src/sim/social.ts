@@ -120,12 +120,18 @@ export function exchangeSocial(world:World,a:Pawn,b:Pawn,kind:SocialInteractionK
   const sa=stateFor(world,a),sb=stateFor(world,b),impactA=socialImpact(a,wornSocialImpactOffset353(world,a.id)),impactB=socialImpact(b,wornSocialImpactOffset353(world,b.id));
   expireSocialMemories(a,world.tick);expireSocialMemories(b,world.tick);
   if(kind==='slight'||kind==='insult'){
-    addSocialMemory(sb,a.id,kind,world.tick,impactA);
+    addSocialMemory(sb,a.id,kind,world.tick,impactA,{pawn:b,world});
     if(canStartSocialFight(world,a,b)&&socialRandom(sb)<socialFightChance(world,b,a,kind))startSocialFight(world,a,b);
+  }else if(world.schemaVersion>=383&&kind==='kind-words'){
+    // The Core interaction definition grants KindWords to the recipient
+    // only, and its thoughtToMake is a second independent moral occurrence.
+    addSocialMemory(sb,a.id,kind,world.tick,impactA,{pawn:b,world});
   }else{
-    // Schema 361: Chitchat and DeepTalk are nullified by Psychopath (no opinion memory).
-    const unfelt=(p:Pawn)=>(kind==='chitchat'||kind==='deep-talk')&&!!p.traits?.includes('psychopath');
-    if(!unfelt(a))addSocialMemory(sa,b.id,kind,world.tick,impactB);if(!unfelt(b))addSocialMemory(sb,a.id,kind,world.tick,impactA);
+    // Before 383 nullification omitted the whole memory. Core's 383
+    // occurrence stays in the list (and can be forgotten), but its opinion
+    // is suppressed by the corresponding trait at the reader.
+    const unfelt=(p:Pawn)=>world.schemaVersion<383&&(kind==='chitchat'||kind==='deep-talk')&&!!p.traits?.includes('psychopath');
+    if(!unfelt(a))addSocialMemory(sa,b.id,kind,world.tick,impactB,{pawn:a,world});if(!unfelt(b))addSocialMemory(sb,a.id,kind,world.tick,impactA,{pawn:b,world});
     if(kind==='chitchat'||kind==='deep-talk'){
       a.skills.social??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(a.skills.social,(kind==='chitchat'?4:10)*1000,a);
     }

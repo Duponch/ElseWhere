@@ -5,7 +5,7 @@ import {GUNS_FACTS_342} from './guns-342.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
-import {isProstheticItem273,PROSTHETIC_DEFINITIONS_273} from './prosthetic-content-273.ts';
+import {isBionicItem383,isProstheticItem273,PROSTHETIC_DEFINITIONS_273} from './prosthetic-content-273.ts';
 import {isLongswordItem270} from './longsword-content-270.ts';
 import {isSpearItem272} from './spear-content-272.ts';
 import {ANIMAL_ITEM_MASS_GRAMS_256,isAnimalItem256} from './animal-items-v256.ts';
@@ -14,6 +14,7 @@ import {isCoreStartingApparel256} from './starting-gear-256.ts';
 import {physicalTravelUnitMass} from './tree-transfer-mass.ts';
 import {SCHEMA_VERSION} from './types.ts';
 import { apparelFamily,isApparelItem } from './apparel-rules.ts';
+import {isSpecialTextileMaterial383,isSpecialApparel383,SPECIAL_TEXTILE_FACTS_383} from './special-textiles-383.ts';
 import {isSmithingApparel267,smithingApparelMass267} from './smithing-apparel-267.ts';
 import { biologicalYears } from './human-age.ts';
 import type { ItemId } from './items.ts';
@@ -33,10 +34,12 @@ const TEXTILE=Object.freeze({tribalwear:500,shirt:300,pants:500,duster:2000,park
 /** The delivered shirt is Core's CollarShirt, not the lighter BasicShirt.
  * Quality, HP and the seven represented stuffs do not alter these masses. */
 export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSION):number|undefined {
+  if(isSpecialTextileMaterial383(item))return version>=(item==='thrumbofur'?382:383)?SPECIAL_TEXTILE_FACTS_383[item].massGrams:undefined;
+  if(version<383&&isSpecialApparel383(item))return undefined;
   if(item==='ai-core')return isSchema298OrLater(version)?2000:undefined;
   if(item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)))?500:undefined;
   if(item==='unfinished-prosthetic')return isSchema273OrLater(version)?23400:undefined;
-  if(isProstheticItem273(item))return isSchema273OrLater(version)?PROSTHETIC_DEFINITIONS_273[item].massGrams:undefined;
+  if(isProstheticItem273(item))return isSchema273OrLater(version)&&(!isBionicItem383(item)||version>=383)?PROSTHETIC_DEFINITIONS_273[item].massGrams:undefined;
   if(isSpearItem272(item))return version>=272?2000:undefined;
   if(isLongswordItem270(item))return version>=270?2000:undefined;
   if(isMaceItem269(item))return version>=269?1250:undefined;

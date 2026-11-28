@@ -1,5 +1,6 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
-import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
+import {appendPileEntries,filterPileEntries,pileById} from './pile-identity-directory.ts';
+import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {toxicCorpseRot256} from './toxic-victim-256.ts';
 import {prepareLinkedShelfRetirement286} from './linked-storage-lifecycle-286.ts';
 import { constructionRecipe,type ConstructionMaterial } from './construction-materials.ts';
@@ -77,11 +78,16 @@ export function pickUpRetainedHumanCorpse(w:World,actor:Pawn,bodyPawnId:number):
 export function updateHumanCorpseTemperatures(w:World,layout?:ThermalLayout):void {
   if(w.schemaVersion<89)return;
   const bodies=w.pawns.filter(p=>p.body&&p.body.lostAt===undefined);if(!bodies.length)return;
-  const view=new TemperatureView(w,layout),piles=new Map(w.piles.map(p=>[p.id,p])),pawns=new Map(w.pawns.map(p=>[p.id,p]));
+  const view=new TemperatureView(w,layout),closed=terrainJournalReadOwner()!==undefined;
+  // A validated closed map has unique immutable ids and the real pile
+  // directory already follows all writes. Do not clone the whole stock list
+  // just to locate one retained body. Public readers keep the last-wins map.
+  const piles=closed?undefined:new Map(w.piles.map(p=>[p.id,p]));
+  let pawns:Map<number,Pawn>|undefined;
   for(const p of bodies){
     if(p.body!.rot)p.body!.rot=anchor(p.body!.rot,w.tick,rotRateAtTemperature(view.at(w,p)));
-    const pile=piles.get(p.body!.pileId??-1);if(!pile?.rot)continue;
-    const o=pile.owner,cell=o.type==='ground'?o:o.type==='pawn'?pawns.get(o.pawnId):null;
+    const pile=closed?(p.body!.pileId===undefined?undefined:pileById(w,p.body!.pileId)):piles!.get(p.body!.pileId??-1);if(!pile?.rot)continue;
+    const o=pile.owner,cell=o.type==='ground'?o:o.type==='pawn'?(pawns??=new Map(w.pawns.map(a=>[a.id,a]))).get(o.pawnId):null;
     const rate=o.type==='grave'?0:cell?rotRateAtTemperature(view.at(w,cell)):pile.rot.rate??1;
     pile.rot=anchor(pile.rot,w.tick,rate);
   }

@@ -99,6 +99,7 @@ export function analyzeRwsSave(save:RwsSave):RwsAnalysis {
    if(Object.hasOwn(BUILDING_MAP,t.def)||t.cls.startsWith('Building')){
     const m=lookup(BUILDING_MAP,t.def);tally(notes,'buildings',t.def,m,to=>to.kind);
     if(t.stuff&&m&&!isDropped(m))tally(notes,'buildings',`matière ${t.stuff}`,lookup(STUFF_MAP,t.stuff),to=>to.construction??'aucune');
+    if(t.def==='Bookcase'||t.def==='BookcaseSmall')for(const entry of listItems(at(t.node,'innerContainer/innerList'))){const book=readThing(entry);tally(notes,'items',book.def,lookup(ITEM_MAP,book.def));}
     continue;
    }
    if(t.cls==='Corpse'){

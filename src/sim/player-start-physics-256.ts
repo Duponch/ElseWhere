@@ -32,6 +32,8 @@ export const START_STRUCTURE_PHYSICS_256={
  "vent":{"defId":"Vent","passability":2,"edifice":true,"door":false,"fence":false,"fullFill":true},
  "shelf":{"defId":"Shelf","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "small-shelf":{"defId":"ShelfSmall","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
+ "bookcase":{"defId":"Bookcase","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
+ "small-bookcase":{"defId":"BookcaseSmall","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "spike-trap":{"defId":"TrapSpike","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "ied-high-explosive":{"defId":"TrapIED_HighExplosive","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "ied-incendiary":{"defId":"TrapIED_Incendiary","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},

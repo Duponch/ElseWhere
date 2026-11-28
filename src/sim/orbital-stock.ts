@@ -5,6 +5,7 @@ import { freshRot } from './food-preservation.ts';
 import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import { APPAREL,type ApparelItem } from './apparel-definitions.ts';
 import { orbitalClothing338,orbitalTechHediff338 } from './orbital-trade-338.ts';
+import {orbitalTextileStock383,exoticHyperweaveStock383} from './textile-stock-383.ts';
 import type { OrbitalKind,OrbitalShip,OrbitalState } from './orbital-state.ts';
 import type { MaterialPile,World } from './types.ts';
 
@@ -52,8 +53,12 @@ export function orbitalStock(w:World,ship:OrbitalShip,state:Pick<OrbitalState,'r
   if(w.schemaVersion>=338){
     for(const {item,quality} of ship.kind==='bulk'?orbitalClothing338(state,w.schemaVersion):[])
       result.push({id:w.nextId++,item,kind:'apparel',quantity:1,owner:{type:'orbital-ship',shipId:ship.id},apparel:{quality,hitPoints:tradeCatalogueEntry(item)!.maxHitPoints,material:APPAREL[item as ApparelItem].material,corpseWear284:false}});
-    for(const item of ship.kind==='exotic'?orbitalTechHediff338(state):[])
+    for(const item of ship.kind==='exotic'?orbitalTechHediff338(state,w.schemaVersion):[])
       result.push({id:w.nextId++,item,kind:ITEM_DEFINITIONS[item].kind,quantity:1,owner:{type:'orbital-ship',shipId:ship.id}});
+  }
+  if(w.schemaVersion>=383){
+    const stock=ship.kind==='bulk'?orbitalTextileStock383(()=>orbitalRandom(state)):[{item:'hyperweave' as const,quantity:exoticHyperweaveStock383(()=>orbitalRandom(state),true)}];
+    for(const {item,quantity:total} of stock)for(let quantity=total;quantity>0;){const n=Math.min(quantity,ITEM_DEFINITIONS[item].stackLimit);result.push({id:w.nextId++,item,kind:'textile',quantity:n,owner:{type:'orbital-ship',shipId:ship.id}});quantity-=n;}
   }
   return result;
 }

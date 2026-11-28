@@ -1,10 +1,12 @@
 import { FILTH_KINDS, type FilthKind, type FilthRecord } from '../sim/filth-rules';
 
-export const FILTH_ATLAS = { tileSize: 128, columns: 8, rows: 5, variants: 4 } as const;
+// Exactly 44 tiles for 11 kinds, no empty row or second draw call.
+export const FILTH_ATLAS = { tileSize: 128, columns: 11, rows: 4, variants: 4 } as const;
 const colors: Record<FilthKind, readonly [number, number, number, number]> = {
   firefoam:[211,225,215,225],
   slime:[130,142,120,170],
   dirt: [91, 75, 65, 97], trash: [157, 139, 105, 255], blood: [131, 34, 34, 180],
+  'animal-filth': [97, 65, 48, 97],
   'rock-rubble':[117,128,130,255],'building-rubble':[169,151,127,255],
   ash: [111, 108, 103, 220], vomit: [179, 185, 73, 180], 'corpse-bile': [87, 101, 48, 255],
 };
@@ -36,7 +38,7 @@ export function createFilthAtlas(): { data: Uint8Array; width: number; height: n
   for (const [kindIndex, kind] of FILTH_KINDS.entries()) for (let variant = 0; variant < variants; variant++) {
     const tile = kindIndex * variants + variant, seed = tile + 73, r = (i: number) => sample(seed, i);
     const rubble=kind==='rock-rubble'||kind==='building-rubble';
-    const powder = kind === 'dirt' || kind === 'ash', debris = kind === 'trash'||rubble;
+    const powder = kind === 'dirt' || kind === 'animal-filth' || kind === 'ash', debris = kind === 'trash'||rubble;
     const lobes = Array.from({ length: debris ? 15 : powder ? 13 : 9 }, (_, i) => {
       const angle = r(i * 6) * Math.PI * 2, distance = i === 0 ? 0 : !powder && !debris && i >= 5 ? .25 + r(i * 6 + 1) * .15 : r(i * 6 + 1) * .30;
       const radius = debris ? .025 + r(i * 6 + 2) * .045 : i < 5 ? .10 + r(i * 6 + 2) * .13 : .025 + r(i * 6 + 2) * .06;

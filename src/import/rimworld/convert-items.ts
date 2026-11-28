@@ -38,6 +38,7 @@ import {effectiveCore297} from '../../sim/core-phase-297.ts';
 import {isNovelBook295,NOVEL_JOY_FACTORS_295,NOVEL_TITLE_MAX_LENGTH_295,NOVEL_DESCRIPTION_MAX_LENGTH_295} from '../../sim/book-state-295.ts';
 import {WEAPON_QUALITIES} from '../../sim/equipment-rules.ts';
 import {validStartingApparelColor256} from '../../sim/starting-apparel-color-256.ts';
+import {parseActiveApparelColor383} from '../../sim/apparel-active-color-383.ts';
 import {createWildPlantResource256} from '../../sim/wild-plant-acquisition-v256.ts';
 import {extractTreeDefinition} from '../../sim/tree-transfer-rules.ts';
 import {TREE_PACK_LIFETIME,type MinifiedTreePile} from '../../sim/tree-transfer-state.ts';
@@ -54,6 +55,12 @@ const pendingEggParents=new WeakMap<ImportContext,PendingEggParents[]>();
  * A custom dye color or alpha is not a legal native palette entry. */
 export function importRwsGearExtras(ctx:ImportContext,t:RwsThing,pile:MaterialPile):void {
  if(!pile.apparel||text(t.node,'colorActive')!=='True')return;
+ if(ctx.w.schemaVersion>=383){
+  const color=parseActiveApparelColor383(text(t.node,'color'));
+  if(color){pile.apparel.activeColor383=color;ctx.notes.def('apparel',t.def+' : couleur','exact',pile.item,'RGBA actif conservé ; la peinture 3D est une projection de ce pigment.');}
+  else ctx.notes.def('apparel',t.def+' : couleur','dropped',pile.item,'Couleur active illisible ou hors domaine RGBA.',1,'source');
+  return;
+ }
  const raw=text(t.node,'color'),m=raw&&/^RGBA\(\s*([.\d]+),\s*([.\d]+),\s*([.\d]+),\s*([.\d]+)\s*\)$/.exec(raw);
  if(!m)return;
  const color={r:Math.fround(Number(m[1])),g:Math.fround(Number(m[2])),b:Math.fround(Number(m[3]))};
@@ -263,7 +270,7 @@ export function importRwsFilth(ctx:ImportContext):void {
   // report when the lifetime must stay within the current validated domain.
   const grownCore=Math.max(0,now-elapsed),age=now-grownCore;
   const sourceLifetime=Math.round(num(t.node,'disappearAfterTicks')??d.minDays*60000);
-  const expiresAfterCore=clamp(sourceLifetime-Math.max(0,elapsed-age),d.minDays*60000,d.maxDays*60000-(kind==='rock-rubble'?0:1));
+  const expiresAfterCore=clamp(sourceLifetime-Math.max(0,elapsed-age),d.minDays*60000,d.maxDays*60000-(kind==='rock-rubble'||kind==='animal-filth'?0:1));
   const phase=(Math.imul(ctx.index(cell),1103515245)>>>0)%period;
   // Filth aging itself runs at the macro frontier; only a newly grown
   // trace may have a substep origin. Its strict save interval is bounded

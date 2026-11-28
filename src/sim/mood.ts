@@ -42,7 +42,7 @@ import type { BodyAssessment } from './body-capacities.ts';
 import { TICKS_PER_DAY,type Pawn,type World,type MaterialPile } from './types.ts';
 
 import {alzheimerMoodThoughts382} from './human-alzheimer-382.ts';
-import {ambrosiaThought382} from './ambrosia-clinical-382.ts';
+import {ambrosiaThought382,ambrosiaWithdrawalThought383} from './ambrosia-clinical-382.ts';
 export const MOOD_BASE=32;
 export const MOOD_RISE_PER_HOUR=12,MOOD_FALL_PER_HOUR=8;
 export interface MoodThought {
@@ -153,7 +153,7 @@ export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly M
   if(pawn.state==='dead')return [];
   const expectation=c.expectation;
   const thoughts:MoodThought[]=[expectation?expectationThoughts.get(expectation.id)!:camp,...roomMoodThoughtsAt(pawn,c.tick),...hiveDefeatThoughts256(pawn,c.tick),...alcoholThoughts265(pawn)];
-  if(pawn.health?.ambrosia382){const t=ambrosiaThought382(pawn);if(t)thoughts.push(t);}
+  if(pawn.health?.ambrosia382){const t=ambrosiaThought382(pawn);if(t)thoughts.push(t);const withdrawal=ambrosiaWithdrawalThought383(pawn);if(withdrawal)thoughts.push(withdrawal);}
   if(pawn.bereavement)thoughts.push(...bereavementThoughtsAt(pawn,c.tick,c.people));
   if(pawn.deathThoughts)thoughts.push(...deathThoughtsAt(pawn,c.tick,c.people));
   if(c.lost)thoughts.push(...c.lost);

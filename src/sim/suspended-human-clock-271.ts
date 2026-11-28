@@ -5,6 +5,8 @@ import {isSchema271OrLater} from './schema-compatibility-257.ts';
 import type {MedicalRecord} from './injury-types.ts';
 import type {Pawn} from './types.ts';
 import {prepareAnestheticResume271} from './anesthetic.ts';
+import {socialAgeCore383,socialStamp383} from './social-memory-core-383.ts';
+import type {SocialCoreStamp383} from './social-memory-core-383.ts';
 
 /** All owner frontiers are civil. The medical kernel owns active time. */
 export const medicalCivilTick271=(record:MedicalRecord):number=>record.civilTick271??record.tick;
@@ -48,6 +50,12 @@ export function prepareSuspendedHumanResume271(pawn:Pawn,heldAt:number,targetCiv
    if(anesthetic&&cadence)put(anesthetic,'cadence271',cadence);
    put(h,'civilTick271',targetCivil);
   }
+  const take=h.ambrosia382?.take383;
+  if(take&&!h.death&&deltaCore297){const before=JSON.stringify(take);links.push(()=>h.ambrosia382?.take383===take&&JSON.stringify(take)===before);
+   add(take,'lastTakenCore',deltaCore297);
+   const from=physical297?.heldAtCore297??heldAt*10,to=physical297?.targetCore297??targetCivil*10;
+   if(take.day===Math.floor(from/60000))put(take,'day',Math.floor(to/60000));
+  }
  }
  if(age&&delta)add(age,'chronologicalTicks',delta);
  // Schema 360: a suspended pawn is not ticked, so its inspiration does not age.
@@ -65,6 +73,14 @@ export function prepareSuspendedHumanResume271(pawn:Pawn,heldAt:number,targetCiv
   for(const memory of list){const m=memory as Record<string,unknown>,at=born(m),old=m.suspendedTicks??0;
    links.push(()=>born(m)===at&&(m.suspendedTicks??0)===old);
    if(!Number.isSafeInteger(at)||at<0||at>targetCivil||typeof old!=='number'||!Number.isSafeInteger(old)||old<0)throw Error('Invalid actual suspended memory');
+   // Core stamped social occurrences retain their exact active age across a
+   // holder. Re-anchor the first need interval after release: translating
+   // the hash cadence by arbitrary suspended time would shift its phase.
+   if(list===pawn.social?.memories&&m.core383){
+    const stamp=m.core383 as SocialCoreStamp383,proof=JSON.stringify(stamp);links.push(()=>m.core383===stamp&&JSON.stringify(stamp)===proof);
+    if(deltaCore297)put(memory,'core383',socialStamp383(pawn.nativeHuman?.sourceThingId382??pawn.id,targetCivil,socialAgeCore383(stamp,heldAt),stamp.moodPowerFactor,physical297?physical297.targetCore297%10:0));
+    continue;
+   }
    const span=targetCivil-Math.max(heldAt,at);if(span){if(!Number.isSafeInteger(old+span))throw Error('Suspended memory clock exhausted');put(memory,'suspendedTicks',old+span);}
   }
  };

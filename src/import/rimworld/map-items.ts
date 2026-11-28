@@ -24,14 +24,14 @@ const items:Record<string,Item>={
  Leather_Pig:i('pig-leather'),Leather_Rhinoceros:i('rhinoceros-leather'),Leather_Wolf:i('wolf-leather'),Leather_Fox:i('foxfur'),
  Leather_Bluefur:i('bluefur'),Leather_Camel:i('camelhide'),WoolMuffalo:i('muffalo-wool'),WoolAlpaca:i('alpaca-wool'),WoolBison:i('bison-wool'),
  WoolMegasloth:i('megasloth-wool'),
- WoolSheep:ia('muffalo-wool','Laine de mouton : devient de la laine de muffalo.'),Synthread:ia('cloth','Synthétique : devient du tissu.'),
- Hyperweave:ia('devilstrand','Hypertissu : devient de la soie du diable.'),Leather_Thrumbo:i('thrumbofur'),
+ WoolSheep:ia('muffalo-wool','Laine de mouton : devient de la laine de muffalo.'),Synthread:i('synthread'),
+ Hyperweave:i('hyperweave'),Leather_Thrumbo:i('thrumbofur'),
  Leather_Patch:ia('plainleather','Cuir rapiécé : devient du cuir ordinaire.'),Leather_Human:ix('Cuir humain : absent.'),
  MealNutrientPaste:i('nutrient-paste-meal'),MealSimple:i('simple-meal'),MealFine:i('fine-meal'),MealFine_Veg:i('vegetarian-fine-meal'),
  MealFine_Meat:i('carnivore-fine-meal'),MealLavish:i('lavish-meal'),MealLavish_Veg:i('vegetarian-lavish-meal'),MealLavish_Meat:i('carnivore-lavish-meal'),
  MealSurvivalPack:i('survival-meal'),Hay:i('hay'),RawBerries:i('berries'),RawRice:i('rice'),RawPotatoes:i('potato'),RawCorn:i('corn'),RawAgave:i('agave-fruit'),
  RawFungus:i('raw-fungus'),RawHops:i('hops'),Milk:i('milk'),InsectJelly:i('insect-jelly'),Pemmican:i('pemmican'),Kibble:i('kibble'),
- Chocolate:ix('Chocolat : absent.'),Ambrosia:ia('ambrosia','Fruit conservé ; effets de la drogue et dépendance non modélisés.'),Dye:ia('dye','Teinture conservée ; travaux de peinture non modélisés.'),ReinforcedBarrel:ix('Canon renforcé : absent.'),
+ Chocolate:ix('Chocolat : absent.'),Ambrosia:i('ambrosia'),Dye:ia('dye','Teinture conservée ; travaux de peinture non modélisés.'),ReinforcedBarrel:ix('Canon renforcé : absent.'),
  ThrumboHorn:i('thrumbo-horn'),ElephantTusk:ix('Défense d’éléphant : absente.'),InsectJellyBottle:ix('Absent.'),
  Novel:i('novel'),TextBook:ix('Manuel d’apprentissage : absent.'),Textbook:ix('Manuel d’apprentissage : absent.'),Schematic:ix('Schéma : absent.'),
  PsychicAnimalPulser:ix('Pulser animal : artefact d’incident absent.'),PsychicSoothePulser:ix('Pulser d’apaisement : artefact d’incident absent.'),
@@ -41,15 +41,15 @@ const items:Record<string,Item>={
  Skull:ix('Crâne humain conservé : objet absent.'),TornadoGenerator:ix('Générateur de tornade : absent.'),
  OrbitalTargeterBombardment:ix('Artefact de ciblage orbital : absent.'),OrbitalTargeterPowerBeam:ix('Artefact de ciblage orbital : absent.'),
  ArchotechArm:ix('Bras archotech : absent.'),ArchotechEye:ix('Œil archotech : absent.'),ArchotechLeg:ix('Jambe archotech : absente.'),
- BionicJaw:ix('Mâchoire bionique : absente.'),BionicTongue:ix('Langue bionique : absente.'),DeathAcidifier:ix('Implant de désintégration à la mort : absent.'),
+ BionicJaw:i('bionic-jaw'),BionicTongue:i('bionic-tongue'),DeathAcidifier:ix('Implant de désintégration à la mort : absent.'),
  SimpleProstheticHeart:ix('Cœur prothétique : absent.'),Heart:ix('Organe prélevé : absent.'),Kidney:ix('Organe prélevé : absent.'),Liver:ix('Organe prélevé : absent.'),Lung:ix('Organe prélevé : absent.'),
  Luciferium:ix('Lucifèrium : drogue absente.'),Flake:ix('Flake : drogue absente.'),Yayo:ix('Yayo : drogue absente.'),GoJuice:ix('Go-juice : drogue absente.'),
  WakeUp:ix('Wake-up : drogue absente.'),PsychiteTea:ix('Thé de psychite : drogue absente.'),SmokeleafJoint:ix('Joint : drogue absente.'),
  SmokeleafLeaves:ix('Feuilles à fumer : absentes.'),PsychoidLeaves:ix('Feuilles de psychoïde : absentes.'),
  Joywire:ix('Fil de joie : implant absent.'),Painstopper:ix('Inhibiteur de douleur : implant absent.'),
- BionicLeg:ix('Jambe bionique : prothèse absente.'),BionicArm:ix('Bras bionique : prothèse absente.'),BionicEye:ix('Œil bionique : prothèse absente.'),
- BionicHeart:ix('Cœur bionique : prothèse absente.'),BionicSpine:ix('Colonne bionique : prothèse absente.'),BionicStomach:ix('Estomac bionique : prothèse absente.'),
- BionicEar:ix('Oreille bionique : prothèse absente.'),CochlearImplant:ix('Implant cochléaire : absent.'),PowerClaw:ix('Griffe : absente.'),
+ BionicLeg:i('bionic-leg'),BionicArm:i('bionic-arm'),BionicEye:i('bionic-eye'),
+ BionicHeart:i('bionic-heart'),BionicSpine:i('bionic-spine'),BionicStomach:i('bionic-stomach'),
+ BionicEar:i('bionic-ear'),CochlearImplant:ix('Implant cochléaire : absent.'),PowerClaw:ix('Griffe : absente.'),
  Shell_Firefoam:ix('Obus à mousse : absent.'),Shell_EMP:ix('Obus IEM : absent.'),Shell_Smoke:ix('Obus fumigène : absent.'),Shell_AntigrainWarhead:ix('Ogive antigrain : absente.'),
  MinifiedThing:ix('Meuble emballé : type intérieur à résoudre pendant la conversion.'),MinifiedTree:i('minified-tree'),UnfinishedApparel:ix('Ouvrage inachevé : type et travail à résoudre pendant la conversion.'),
  UnfinishedSculpture:ix('Ouvrage inachevé : non importé.'),UnfinishedWeapon:ix('Ouvrage inachevé : non importé.'),UnfinishedGun:ix('Ouvrage inachevé : non importé.'),
@@ -82,10 +82,10 @@ for(const bird of ['Cassowary','Cobra','Duck','Emu','Iguana','Ostrich','Tortoise
 for(const bird of ['Chicken','Goose'])for(const f of ['Fertilized','Unfertilized'])items[`Egg${bird}${f}`]=ix('Œuf de cet oiseau : absent.');
 export const ITEM_MAP:Readonly<Record<string,DefMapping<ItemId>>>=items;
 /** The explicit source definitions of actual floor traces. Animal filth
- * remains a distinct missing Core type, not a replacement by common dirt. */
+ * has its own actual definition, never a replacement by common dirt. */
 export const FILTH_MAP:Readonly<Record<string,FilthKind>>=Object.freeze({
  Filth_Dirt:'dirt',Filth_Trash:'trash',Filth_Blood:'blood',Filth_Ash:'ash',Filth_Vomit:'vomit',Filth_CorpseBile:'corpse-bile',
- Filth_RubbleRock:'rock-rubble',Filth_RubbleBuilding:'building-rubble',Filth_Slime:'slime',Filth_FireFoam:'firefoam',
+ Filth_RubbleRock:'rock-rubble',Filth_RubbleBuilding:'building-rubble',Filth_Slime:'slime',Filth_FireFoam:'firefoam',Filth_AnimalFilth:'animal-filth',
 });
 /** Explicit, reviewed item gaps: distinguish absent catalogue entries from
  * the dedicated state/owner paths and unfamiliar historical aliases. */
@@ -106,9 +106,9 @@ const stuff:Record<string,DefMapping<StuffSpec>>={
  Gold:adapt({construction:'steel',metal:'gold'},'Or : les bâtiments en or deviennent en acier.'),Silver:adapt({construction:'steel',metal:'silver'},'Argent : les bâtiments en argent deviennent en acier.'),
  Uranium:adapt({construction:'steel',metal:'uranium'},'Uranium : les bâtiments en uranium deviennent en acier.'),
  Cloth:exact({construction:'cloth',apparel:'cloth'}),DevilstrandCloth:exact({construction:'devilstrand',apparel:'devilstrand'}),
- Synthread:adapt({construction:'cloth',apparel:'cloth'},'Synthétique : devient du tissu.'),Hyperweave:adapt({construction:'devilstrand',apparel:'devilstrand'},'Hypertissu : devient de la soie du diable.'),
+ Synthread:exact({construction:'synthread',apparel:'synthread'}),Hyperweave:exact({construction:'hyperweave',apparel:'hyperweave'}),
  WoolSheep:adapt({construction:'muffalo-wool',apparel:'muffalo-wool'},'Laine de mouton : devient de la laine de muffalo.'),
- Leather_Thrumbo:adapt({construction:'heavy-fur',apparel:'heavy-fur'},'Cuir de thrumbo : devient de la fourrure épaisse.'),
+ Leather_Thrumbo:exact({construction:'thrumbofur',apparel:'thrumbofur'}),
  Leather_Patch:adapt({construction:'plainleather',apparel:'plainleather'},'Cuir rapiécé : devient du cuir ordinaire.'),
  Leather_Human:adapt({construction:'plainleather',apparel:'plainleather'},'Cuir humain : devient du cuir ordinaire.'),
 };

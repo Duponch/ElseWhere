@@ -16,7 +16,7 @@ const dense=(v:unknown[])=>Object.keys(v).length===v.length&&Object.keys(v).ever
  * Added roots are present; their direct biological children remain absent. */
 export function validArtificialParts(record:MedicalRecord,version:number,human=true):boolean {
   const raw=record as unknown as Record<string,unknown>,value=raw.artificialParts;
-  if(Object.hasOwn(raw,'artificialParts')&&(version<210||!human||!Array.isArray(value)||!value.length||value.length>4||!dense(value)))return false;
+  if(Object.hasOwn(raw,'artificialParts')&&(version<210||!human||!Array.isArray(value)||!value.length||value.length>(version>=383?12:4)||!dense(value)))return false;
   const parts:ArtificialPart[]=value===undefined?[]:value as ArtificialPart[];
   const nativeHuman=isSchema256Or257(version)&&human&&Object.hasOwn(raw,'humanHealthScale')&&validHumanHealthScaleHeader256(raw,version);
   if(parts.length&&record.infections!==undefined&&(!object(record.infections)||!Array.isArray(record.infections.cases)))return false;
@@ -26,6 +26,7 @@ export function validArtificialParts(record:MedicalRecord,version:number,human=t
       ||!artificialPartAvailable273(part.kind,version)||!isArtificialPartSite(part.part)||!ARTIFICIAL_PARTS[part.kind].sites.includes(part.part)
       ||!integer(part.installedAt,0,record.tick)||sites.has(part.part))return false;
     sites.add(part.part);
+    if(part.kind==='bionic-stomach'&&record.parasites306?.['gut-worms']||part.kind==='bionic-spine'&&record.ageAilments?.includes('bad-back'))return false;
     if(parts.some(other=>other!==part&&(!object(other)||!isArtificialPartSite(other.part)
       ||isWithinPart(part.part,other.part,HUMAN_MODEL)||isWithinPart(other.part,part.part,HUMAN_MODEL)))
       ||record.missing.some(m=>isWithinPart(part.part,m.part,HUMAN_MODEL))
@@ -41,7 +42,7 @@ export function validArtificialParts(record:MedicalRecord,version:number,human=t
     if(version>=256&&(nativeHuman||record.animalAgeConditions||!human&&record.body&&medicalModel(record).byId[marker.part]?.nativeDefId)){const d=Object.getOwnPropertyDescriptor(marker,'nonFresh');if(!d||!Object.hasOwn(d,'value')||d.enumerable!==true||d.value!==true||Object.hasOwn(marker,'tended'))return false;continue;}
     if(version<210||!human||marker.nonFresh!==true||Object.hasOwn(marker,'tended'))return false;
     const parent=parts.find(p=>HUMAN_MODEL.byId[marker.part]?.parent===p.part);
-    if(parent?marker.bornAt!==parent.installedAt:!(isWoodenPartSite(marker.part)||isSchema273OrLater(version)&&isArtificialPartSite(marker.part))||parts.some(p=>isWithinPart(marker.part,p.part,HUMAN_MODEL)))return false;
+    if(parent?marker.bornAt!==parent.installedAt:!(isWoodenPartSite(marker.part)||isSchema273OrLater(version)&&['left-shoulder','right-shoulder'].includes(marker.part)||version>=383&&isArtificialPartSite(marker.part))||parts.some(p=>isWithinPart(marker.part,p.part,HUMAN_MODEL)))return false;
   }
   return true;
 }

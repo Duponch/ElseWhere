@@ -9,7 +9,9 @@ import {footprintCells} from './definitions.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import {validStorageItems,validAiCoreStorageFilters298} from './storage-filters.ts';
 import {validStorageConditions} from './storage-condition.ts';
-import {isShelfKind,shelfFixedAccepts} from './shelf-storage.ts';
+import {isShelfKind,shelfFixedAccepts,shelfCellCount,shelfMaxStacks} from './shelf-storage.ts';
+import {isBookcaseKind383} from './bookcase-383.ts';
+import {isBarricadeMaterial382} from './barricade-382.ts';
 import {structureMaxHp} from './thing-damage-rules.ts';
 import {validateFurniture} from './furniture-transfer-save.ts';
 import type {Structure,World} from './types.ts';
@@ -28,14 +30,15 @@ export function validShelfSettings(value:unknown,version:number):boolean {
 export function validShelfBuildingShape(value:unknown,version:number):boolean {
   if(!object(value))return false;
   if(!isShelfKind(String(value.kind)))return !Object.hasOwn(value,'shelf');
+  if(isBookcaseKind383(value.kind)&&version<383)return false;
   if(Reflect.ownKeys(value).some(k=>typeof k!=='string'||!['id','kind','x','z','orientation','footprint','material','shelf','damage',...(isSchema263OrLater(version)?['factionId']:[])].includes(k)))return false;
   if(Object.hasOwn(value,'factionId')&&!validTargetBuildingFactionShape263(value,version))return false;
   const state=value.shelf;
   if(version<229||!object(state)||Reflect.ownKeys(state).length!==(Object.hasOwn(state,'linked286')?3:2)||!validLinkedShelfField286(state,version)||!Object.hasOwn(state,'cells')||!Object.hasOwn(state,'settings')
-    ||!Array.isArray(state.cells)||state.cells.length!==(value.kind==='shelf'?2:1)||Reflect.ownKeys(state.cells).length!==state.cells.length+1
+    ||!Array.isArray(state.cells)||state.cells.length!==shelfCellCount(String(value.kind))||Reflect.ownKeys(state.cells).length!==state.cells.length+1
     ||state.cells.some((id,i)=>!Object.hasOwn(state.cells as object,i)||!integer(id,1))||new Set(state.cells).size!==state.cells.length
     ||!validShelfSettings(state.settings,version)||!integer(value.orientation,0,3)||value.footprint!=='standard'
-    ||!(value.material==='wood'||value.material==='steel'||version>=256&&value.material==='jade'||isBlockMaterial(value.material))
+    ||!(isBookcaseKind383(value.kind)?isBarricadeMaterial382(value.material):value.material==='wood'||value.material==='steel'||version>=256&&value.material==='jade'||isBlockMaterial(value.material))
     ||['quality','art','fuel','bills','power','medical','prisoner','spikeTrap'].some(k=>Object.hasOwn(value,k)))return false;
   return !Object.hasOwn(value,'damage')||integer(value.damage,1,structureMaxHp(value as unknown as Structure)-1);
 }
@@ -67,8 +70,8 @@ export function validShelfTransport(w:World,version:number=w.schemaVersion):bool
     const noStockpileCells=w.stockpiles.length?new Set<number>():undefined;
     for(const j of w.jobs){
       if(Object.hasOwn(j,'shelf'))return false;
-      if(isShelfKind(j.kind)&&(!integer(j.orientation,0,3)||j.footprint!=='standard'
-        ||!(j.material==='wood'||j.material==='steel'||version>=256&&j.material==='jade'||isBlockMaterial(j.material))
+      if(isShelfKind(j.kind)&&(isBookcaseKind383(j.kind)&&version<383||!integer(j.orientation,0,3)||j.footprint!=='standard'
+        ||!(isBookcaseKind383(j.kind)?isBarricadeMaterial382(j.material):j.material==='wood'||j.material==='steel'||version>=256&&j.material==='jade'||isBlockMaterial(j.material))
         ||['quality','art','fuel','bills','power','medical','prisoner','damage'].some(k=>Object.hasOwn(j,k))))return false;
       if(noStockpileCells&&(isShelfKind(j.kind)||j.kind==='install'&&isShelfKind(j.furniture?.kind??'')))
         for(const c of footprintCells(j))noStockpileCells.add(c.z*w.width+c.x);
@@ -91,12 +94,12 @@ export function validShelfTransport(w:World,version:number=w.schemaVersion):bool
 export function validShelfGround(w:World):boolean {
   const shelves=w.structures.filter(s=>isShelfKind(s.kind));
   if(w.schemaVersion<229&&!shelves.length)return true;
-  const cells=new Set(shelves.flatMap(s=>footprintCells(s).map(c=>c.z*w.width+c.x)));
+  const cells=new Map(shelves.flatMap(s=>footprintCells(s).map(c=>[c.z*w.width+c.x,s] as const)));
   for(const pack of w.packed??[])if(pack.owner.type==='ground'&&cells.has(pack.owner.z*w.width+pack.owner.x))return false;
   const counts=new Map<number,number>();
   for(const p of w.piles)if(p.owner.type==='ground'){
-    const key=p.owner.z*w.width+p.owner.x,shelf=cells.has(key),count=(counts.get(key)??0)+1;
-    if(count>(shelf?3:1)||shelf&&!shelfFixedAccepts(p))return false;
+    const key=p.owner.z*w.width+p.owner.x,shelf=cells.get(key),count=(counts.get(key)??0)+1;
+    if(count>(shelf?shelfMaxStacks(shelf.kind):1)||shelf&&!shelfFixedAccepts(p,shelf.kind))return false;
     counts.set(key,count);
   }
   return true;

@@ -167,7 +167,7 @@ export function importHealth(ctx:ImportContext,p:Pawn,node:XmlNode,wimp:boolean)
   if(!m||isDropped(m)){notes.def('health',def,m?'dropped':'unknown',undefined,m&&isDropped(m)?`${m.drop} La partie redevient naturelle.`:'Partie artificielle inconnue.');if(part)covered.add(part);continue;}
   if(!part){notes.def('health',def,'dropped',m.to,'Partie du corps introuvable.');continue;}
   const before=JSON.stringify(record);
-  if(!record.missing.some(x=>x.part===part))record.missing.push({part,bornAt:w.tick,tended:true});
+  if(['peg-leg','wooden-foot','wooden-hand'].includes(m.to)&&!record.missing.some(x=>x.part===part))record.missing.push({part,bornAt:w.tick,tended:true});
   if(installArtificialPart(record,part,m.to)&&valid()){
    const entry=record.artificialParts?.find(a=>a.part===part);if(entry)entry.installedAt=bornAt(h);
    for(const stump of record.missing)if(ancestors(stump.part).includes(part)&&stump.nonFresh)stump.bornAt=bornAt(h);

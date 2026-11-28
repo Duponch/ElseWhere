@@ -12,7 +12,7 @@ export function blueprintStorageJob380(world:Pick<World,'schemaVersion'|'jobs'>,
 }
 export function blueprintStorageSettings380(world:Pick<World,'schemaVersion'|'jobs'>,jobId:number):ShelfStorageSettings|undefined {
  const job=blueprintStorageJob380(world,jobId);
- return job?cloneLinkedShelfPolicy286(job.storage380??newShelfStorage([],world.schemaVersion).settings):undefined;
+ return job&&isShelfKind(job.kind)?cloneLinkedShelfPolicy286(job.storage380??newShelfStorage([],world.schemaVersion,job.kind).settings):undefined;
 }
 /** Reuse the completed shelf's exact policy patch contract, including explicit
  * clears and fixed capacity, while leaving construction and logistics alone. */

@@ -131,10 +131,10 @@ export const INJURY_MAP:Readonly<Record<string,DefMapping<InjuryKind>>>={
 };
 export const ADDED_PART_MAP:Readonly<Record<string,DefMapping<ArtificialPartKind>>>={
  PegLeg:exact('peg-leg'),WoodenFoot:exact('wooden-foot'),WoodenHand:exact('wooden-hand'),SimpleProstheticLeg:exact('prosthetic-leg'),SimpleProstheticArm:exact('prosthetic-arm'),
- BionicLeg:adapt('prosthetic-leg','Jambe bionique : devient une prothèse simple.'),BionicArm:adapt('prosthetic-arm','Bras bionique : devient une prothèse simple.'),
+ BionicLeg:exact('bionic-leg'),BionicArm:exact('bionic-arm'),
  ArchotechLeg:adapt('prosthetic-leg','Jambe archotech : devient une prothèse simple.'),ArchotechArm:adapt('prosthetic-arm','Bras archotech : devient une prothèse simple.'),
- BionicEye:drop('Œil bionique : absent.'),BionicEar:drop('Oreille bionique : absente.'),BionicSpine:drop('Colonne bionique : absente.'),
- BionicHeart:drop('Cœur bionique : absent.'),BionicStomach:drop('Estomac bionique : absent.'),CochlearImplant:drop('Implant cochléaire : absent.'),
+ BionicEye:exact('bionic-eye'),BionicEar:exact('bionic-ear'),BionicSpine:exact('bionic-spine'),
+ BionicHeart:exact('bionic-heart'),BionicStomach:exact('bionic-stomach'),BionicJaw:exact('bionic-jaw'),BionicTongue:exact('bionic-tongue'),CochlearImplant:drop('Implant cochléaire : absent.'),
  DenturesSimple:drop('Dentier : absent.'),PowerClaw:drop('Griffe : absente.'),Joywire:drop('Fil de joie : absent.'),Painstopper:drop('Inhibiteur de douleur : absent.'),
 };
 /** Other health conditions (diseases, addictions, tolerances, pregnancy…). */

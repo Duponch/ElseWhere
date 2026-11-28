@@ -10,7 +10,7 @@ const GOODS:Readonly<Partial<Record<ItemId,number>>>=Object.freeze({
 });
 export const additionalGroupFreightMass258=(item:ItemId,version:number):number|undefined=>version>=258?GOODS[item]:undefined;
 const PACKS:Readonly<Partial<Record<PackedFurniture['building']['kind'],number>>>=Object.freeze({
- 'glow-pod':4000,urn:5000,shelf:8000,'small-shelf':4000,'spike-trap':2500,'electric-smelter':20000,
+ 'glow-pod':4000,urn:5000,shelf:8000,'small-shelf':4000,bookcase:8000,'small-bookcase':4000,'spike-trap':2500,'electric-smelter':20000,
  'orbital-beacon':5000,'deep-drill':35000,'vitals-monitor':20000,'drug-lab':20000,'tube-television':14000,
  'art-bench':20000,'hi-tech-research-bench':20000,'multi-analyzer':60000,'fabrication-bench':20000,
  'small-sculpture':3000,'large-sculpture':7000,'machining-table':20000,heater:6000,battery:20000,

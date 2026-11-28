@@ -5,25 +5,47 @@ import {ITEM_DEFINITIONS,type ItemId} from '../sim/items';
 import {blockParts} from './block-presentation';
 import {chunkParts} from './chunk-presentation';
 import {weaponVisual} from './weapon-shape';
+import {isSpacerFabric383,isSpecialApparel383} from '../sim/special-textiles-383';
 import type {Placement} from './primitives';
 
 /** Schema 353: a carried cowboy or bowler hat (or its workpiece) shows the
  * cloth tuque's cargo model; on the ground it keeps its own shape and colour.
  * The resident cargo geometry gains no vertex and every older item keeps its
  * cargo kind (new kinds would also reach the tree cargo kinds at 600). */
-const sharedHatCargo353=(id:string):ItemId|undefined=>id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':sharedDevilstrandCargo358(id);
+const sharedHatCargo353=(id:string):ItemId|undefined=>id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id);
 /** Schema 358: carried devilstrand and its garments show the cloth bolt and the
  * cloth garment of the same family (hats above: the cloth tuque). The resident
  * cargo geometry has 72 vertices of headroom, too few for new models, and every
  * older item keeps its cargo kind. On the ground they keep their own colour. */
 function sharedDevilstrandCargo358(id:string):ItemId|undefined {
-  if(id==='devilstrand')return 'cloth';
+  if(id==='devilstrand'||isSpacerFabric383(id))return 'cloth';
+  // 383: keep the finite carried geometry, not the old material identity.
+  if(isSpecialApparel383(id))return `cloth-${id.slice(id.indexOf('-')+1)}` as ItemId;
   return id.startsWith('devilstrand-')?`cloth-${id.slice(12)}` as ItemId:undefined;
 }
+/** Distinct simulation Defs can already have byte-identical cargo parts.
+ * Keep one actual range for each such group, including the same colours and
+ * dimensions. The equality of every pair is a tested contract, not a new
+ * visual approximation. Historical non-identical ranges keep their codes. */
+export const EXACT_CARGO_GROUPS_383:readonly (readonly ItemId[])[]=Object.freeze([
+ ['alpaca-meat','bison-meat','boomalope-meat','boomrat-meat','capybara-meat','caribou-meat','cassowary-meat','cat-meat','chinchilla-meat','cobra-meat','cougar-meat','donkey-meat','duck-meat','elephant-meat','elk-meat','fennec-fox-meat','goat-meat','grizzly-bear-meat','guinea-pig-meat','horse-meat','husky-meat','ibex-meat','iguana-meat','labrador-retriever-meat','lynx-meat','megasloth-meat','monkey-meat','panther-meat','pig-meat','raccoon-meat','rat-meat','rhinoceros-meat','squirrel-meat','thrumbo-meat','timber-wolf-meat','tortoise-meat','turkey-meat','warg-meat','yak-meat','yorkshire-terrier-meat'],
+ ['cassowary-egg-fertilized','cassowary-egg-unfertilized','cobra-egg-fertilized','cobra-egg-unfertilized','duck-egg-fertilized','duck-egg-unfertilized','emu-egg-fertilized','emu-egg-unfertilized','iguana-egg-fertilized','iguana-egg-unfertilized','ostrich-egg-fertilized','ostrich-egg-unfertilized','tortoise-egg-fertilized','tortoise-egg-unfertilized','turkey-egg-fertilized','turkey-egg-unfertilized'],
+ ['alpaca-wool','bison-wool','megasloth-wool'],
+ ['bear-leather','bird-leather','chinchilla-fur','elephant-leather','guinea-pig-fur','heavy-fur','lizard-leather','panthera-fur','pig-leather','rhinoceros-leather','wolf-leather'],
+ ['cloth-duster','unfinished-duster'],['cloth-pants','unfinished-pants'],['cloth-parka','unfinished-parka'],['cloth-shirt','unfinished-shirt'],['cloth-tribalwear','unfinished-tribalwear'],['cloth-tuque','unfinished-tuque'],
+ ['flak-helmet','unfinished-flak-helmet'],['flak-pants','unfinished-flak-pants'],['flak-vest','unfinished-flak-vest'],
+ ['heavy-fur-duster','megasloth-wool-duster'],['heavy-fur-jacket','megasloth-wool-jacket'],['heavy-fur-pants','megasloth-wool-pants'],['heavy-fur-parka','megasloth-wool-parka'],['heavy-fur-shirt','megasloth-wool-shirt'],['heavy-fur-tribalwear','megasloth-wool-tribalwear'],['heavy-fur-tshirt','megasloth-wool-tshirt'],
+ ['legacy-portion','simple-meal'],['recon-armor','unfinished-recon-armor'],['recon-helmet','unfinished-recon-helmet'],['steel-plate-armor','unfinished-plate-armor'],['steel-simple-helmet','unfinished-simple-helmet'],
+] as const);
+const allCargoItems=Object.keys(ITEM_DEFINITIONS) as ItemId[];
+const historicalVisualIds=allCargoItems.filter(id=>!id.endsWith('-corpse')&&(sharedHatCargo353(id)??id)===id).sort();
+const historicalKinds=new Map(historicalVisualIds.map((item,ordinal)=>[item,200+ordinal] as const));
+const exactCargoAliases=new Map<ItemId,ItemId>();for(const group of EXACT_CARGO_GROUPS_383)for(const item of group.slice(1))exactCargoAliases.set(item,group[0]!);
 /** Explicit visual order, independent of save IDs and insertion order. */
-export const ITEM_VISUAL_IDS:readonly ItemId[]=Object.freeze((Object.keys(ITEM_DEFINITIONS) as ItemId[]).filter(id=>!id.endsWith('-corpse')&&(sharedHatCargo353(id)??id)===id).sort());
-const cargoKinds=new Map(ITEM_VISUAL_IDS.map((item,ordinal)=>[item,200+ordinal] as const));
-export const itemCargoKind=(item:ItemId):number=>item==='minified-tree'?treeCargoKind():cargoKinds.get(sharedHatCargo353(item)??item)??0;
+export const ITEM_VISUAL_IDS:readonly ItemId[]=Object.freeze(historicalVisualIds.filter(id=>!exactCargoAliases.has(id)));
+// One lookup per actual cargo update: no repeated name/family tests.
+const cargoKinds=new Map<ItemId,number>();for(const item of allCargoItems){const old=sharedHatCargo353(item)??item,base=exactCargoAliases.get(old)??old,kind=historicalKinds.get(base);if(kind!==undefined)cargoKinds.set(item,kind);}
+export const itemCargoKind=(item:ItemId):number=>item==='minified-tree'?treeCargoKind():cargoKinds.get(item)??0;
 
 type ItemArt='wood'|'book'|'cloth'|'leaf'|'corn'|'hay'|'hide'|'wool'|'tuque'|'parka'|'armor'|'tshirt'|'jacket'|'meal'|'crate'|'fuel'|'wort'|'component'|'medicine'|'rigid-material';
 
@@ -32,7 +54,7 @@ type ItemArt='wood'|'book'|'cloth'|'leaf'|'corn'|'hay'|'hide'|'wool'|'tuque'|'pa
 function itemArt(item:ItemId):ItemArt|undefined {
   switch(item){
     case 'wood':return 'wood';case 'novel':return 'book';
-    case 'cloth':case 'devilstrand':return 'cloth';
+    case 'cloth':case 'devilstrand':case 'synthread':case 'hyperweave':return 'cloth';
     case 'herbal-medicine':case 'berries':case 'agave-fruit':return 'leaf';
     case 'corn':return 'corn';case 'hay':return 'hay';
     case 'recon-armor':case 'unfinished-recon-armor':return 'armor';
@@ -83,8 +105,8 @@ function itemPartDesign(art:ItemArt|undefined,shape:Placement['shape'],sx:number
 }
 
 /** Local ground assembly, centred on X/Z; never owns mutable gameplay state. */
-export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].stackLimit,anchor?:{x:number;z:number},tree?:TreeVisualTraits):Placement[] {
-  const definition=ITEM_DEFINITIONS[item],color=definition.color,parts:Placement[]=[],art=itemArtById.get(item);
+export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].stackLimit,anchor?:{x:number;z:number},tree?:TreeVisualTraits,activeColor?:number):Placement[] {
+  const definition=ITEM_DEFINITIONS[item],color=activeColor??definition.color,parts:Placement[]=[],art=itemArtById.get(item);
   if(item.endsWith('-corpse'))return parts;
   if(item==='minified-tree')return centreItemParts(treeVisualParts(tree));
   const add=(shape:Placement['shape'],x:number,y:number,z:number,sx:number,sy:number,sz:number,tint:number=color,ry=0)=>{
@@ -100,9 +122,14 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
     box(0,.025,0,.42,.028,.32);box(-.095,.071,.005,.18,.064,.275,0xe7dfbe);box(.095,.071,.005,.18,.064,.275,0xe7dfbe);
     box(-.105,.116,0,.205,.024,.32);box(.105,.116,0,.205,.024,.32);box(-.203,.07,0,.024,.10,.32,0x776647);
     box(0,.134,.018,.15,.009,.16,0xe9dfbd);box(0,.140,.008,.09,.004,.012,0x4c4938);box(0,.140,.039,.065,.004,.009,0x4c4938);
-  }else if(item==='prosthetic-arm'||item==='prosthetic-leg'||item==='unfinished-prosthetic'){
+  }else if(item.startsWith('bionic-')&&item!=='bionic-leg'&&item!=='bionic-arm'&&item!=='bionic-spine'){
+    // Compact authored organ models. Cargo uses the prior industrial rig; no
+    // new resident cargo vertex budget is consumed.
+    if(item==='bionic-eye'){round(0,.12,0,.25,.24,.25);add('item-disc',0,.13,.08,.16,.15,.10,0x634e3b);round(0,.14,.13,.07,.07,.05,0x293e43);}
+    else{round(-.075,.13,.01,.24,.25,.23);round(.075,.13,.01,.24,.25,.23);box(0,.07,.04,.12,.12,.20,0x7b7463);box(-.09,.27,0,.065,.12,.055,0x839c9c);box(.09,.27,0,.065,.12,.055,0x839c9c);}
+  }else if(item==='prosthetic-arm'||item==='prosthetic-leg'||item==='bionic-leg'||item==='bionic-arm'||item==='bionic-spine'||item==='unfinished-prosthetic'){
     // Original assembled limb, reused by ground, cargo and portrait batches.
-    const leg=item==='prosthetic-leg',unfinished=item==='unfinished-prosthetic';
+    const leg=item==='prosthetic-leg'||item==='bionic-leg',unfinished=item==='unfinished-prosthetic';
     box(0,.12,-.18,.18,.16,.32);box(0,.12,.15,.15,.14,.30);
     add('item-disc',0,.12,-.01,.21,.16,.21,0x586b70);
     box(0,.12,-.36,.23,.19,.09,0x6e7f82);
@@ -181,7 +208,7 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
     if(item.endsWith('recon-helmet')){box(0,.16,.18,.30,.065,.05,0x344a57);for(const side of [-1,1])box(side*.17,.08,.10,.06,.15,.16,0x657d84);}
     else if(helmet)add('item-disc',0,.04,.01,.45,.025,.39,0x424e51);
   }else if(definition.kind==='textile'){
-    if(item==='cloth'||item==='devilstrand'){box(0,.045,.04,.48,.065,.36);add('item-log',0,.13,-.12,.49,.19,.19);}
+    if(item==='cloth'||item==='devilstrand'||isSpacerFabric383(item)){box(0,.045,.04,.48,.065,.36);add('item-log',0,.13,-.12,.49,.19,.19);}
     else if(item.includes('wool')){round(-.13,.1,0,.25,.20,.25);round(.13,.1,0,.25,.20,.25);round(0,.22,0,.25,.20,.25);}
     else {add('item-leaf',0,.04,0,.58,.065,.65);add('item-leaf',.04,.095,.02,.50,.045,.56,color,.24);}
   }else if(item==='herbal-medicine'){

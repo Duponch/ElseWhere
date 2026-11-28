@@ -92,7 +92,7 @@ export function validOrbitalTransport(w:World,version:number,powerTopology?:Powe
       const ship=o.type==='orbital-ship'?w.orbital!.ships.find(s=>s.id===o.shipId):undefined;
       // Schema 338: Core WillTrade of the ship's kind (its stock or its purchases).
       const current338=version>=ORBITAL_TRADE_SCHEMA_338;
-      const allowed=current338?ship?orbitalMayHold338(ship.kind,p.item):orbitalMayHold338('bulk',p.item)||orbitalMayHold338('exotic',p.item):ship?(version===295||(version===296||isCorePhysicalSchema297(version)))&&orbitalNovelCatalogue295(version,ship.kind,p.item)||orbitalBeerCatalogue265(version,ship.kind,p.item)||ORBITAL_STOCK[ship.kind].some(([item])=>item===p.item)||ship.kind==='bulk'&&ORBITAL_BULK_EXTRAS.has(p.item)
+      const allowed=current338?ship?orbitalMayHold338(ship.kind,p.item,version):orbitalMayHold338('bulk',p.item,version)||orbitalMayHold338('exotic',p.item,version):ship?(version===295||(version===296||isCorePhysicalSchema297(version)))&&orbitalNovelCatalogue295(version,ship.kind,p.item)||orbitalBeerCatalogue265(version,ship.kind,p.item)||ORBITAL_STOCK[ship.kind].some(([item])=>item===p.item)||ship.kind==='bulk'&&ORBITAL_BULK_EXTRAS.has(p.item)
         :(version===295||(version===296||isCorePhysicalSchema297(version)))&&orbitalNovelCatalogue295(version,'bulk',p.item)||orbitalBeerCatalogue265(version,'bulk',p.item)||Object.values(ORBITAL_STOCK).some(stock=>stock.some(([item])=>item===p.item))||ORBITAL_BULK_EXTRAS.has(p.item);
       if(!obj(o)||!keys(o,o.type==='orbital-ship'?['type','shipId']:['type','deliveryId'])
         ||o.type==='orbital-ship'&&!ships.has(o.shipId)||o.type==='orbital-cargo'&&!deliveries.has(o.deliveryId)

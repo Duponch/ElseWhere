@@ -2,20 +2,26 @@ import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {groupIngestionCore299,commitHumanIngestion299} from './human-ingestion-clock299.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
-import {drugPolicyFor265,type DrugPolicy265} from './alcohol-policy-265.ts';
+import {ambrosiaPolicyOf383,drugPolicyFor265,type DrugPolicy265} from './alcohol-policy-265.ts';
 import {alcoholBodySize265,scheduledAlcoholDue265} from './alcohol-ingestion-265.ts';
 import {ingestAlcoholDose265} from './alcohol-clinical-265.ts';
 import {createMedicalRecord,medicalStatus} from './injury-state.ts';
 import {groupPawnInterval256} from './group-core-cadence-256.ts';
 import {recordCaravanAnimalConsumption256} from './group-animal-food-256.ts';
 import {gainRecreation} from './recreation-rules.ts';
+import {ingestAmbrosiaDose383} from './ambrosia-clinical-382.ts';
+import {ambrosiaAddictionDue383,scheduledAmbrosiaDue383} from './ambrosia-ingestion-383.ts';
+import {ticksUntilRot} from './food-preservation.ts';
+import {planetHomeCivilCore,tileHour} from './planet-navigation.ts';
+import {sendLetter352} from './letters-352.ts';
 import type {GroupState} from './group-state.ts';
 import type {ConsumedGroupMass} from './group-care.ts';
-import type {Pawn} from './types.ts';
+import type {Pawn,World} from './types.ts';
 type Group=Extract<GroupState,{members:unknown}>;
 export interface GroupAlcoholContext265 {
  tick:number;schemaVersion:number;drugPolicies?:DrugPolicy265[];onlyPerson256?:Pawn;resting:boolean;
  core256?:{tick:number;delta:number};
+ world383?:World;
  random():number;notice(person:Pawn,message:string):void;
 }
 /** Core caravans ingest from their actual shared retained inventories; they
@@ -23,7 +29,7 @@ export interface GroupAlcoholContext265 {
  * always names the real original carrier, independently of who drinks. */
 export function advanceGroupAlcohol265(group:Group,c:GroupAlcoholContext265):ConsumedGroupMass {
  const none:ConsumedGroupMass={massRemovedGrams:0,removed:[]};
- if(!isSchema265OrLater(c.schemaVersion)||!group.items.some(p=>p.kind==='beer'&&p.item==='beer'))return none;
+ if(!isSchema265OrLater(c.schemaVersion)||!group.items.some(p=>p.kind==='beer'&&p.item==='beer'||c.schemaVersion>=383&&p.kind==='drug'&&p.item==='ambrosia'))return none;
  if(group.lastPersonalTick!==c.tick||c.onlyPerson256&&!group.members.includes(c.onlyPerson256))throw Error('Alcohol ingestion lost its actual caravan person');
  // Every prospective goods transformation needs a real inventory opening.
  // A historical group is never silently enriched with an effects ledger.
@@ -36,10 +42,10 @@ export function advanceGroupAlcohol265(group:Group,c:GroupAlcoholContext265):Con
  const carriers=new Set([...group.members,...group.animalOwners?.members??[]].filter(p=>p.state!=='dead'&&!p.health?.death).map(p=>p.id));
  for(const p of c.onlyPerson256?[c.onlyPerson256]:group.members){
   if(p.state==='dead'||p.state==='downed'||p.state==='sleeping'||p.health?.death||p.health?.body!==undefined)continue;
-  const policy=drugPolicyFor265(c,p).beer,chemical=p.health?.alcohol?.addiction;
+  const regimen=drugPolicyFor265(c,p),policy=regimen.beer,chemical=p.health?.alcohol?.addiction;
   const addictionDue=!!chemical&&chemical.need<=Math.fround(.1)&&policy.allowedForAddiction&&groupPawnInterval256(p.id,core.tick,150,core.delta);
-  if(!addictionDue&&!(scheduledPulse&&scheduledAlcoholDue265(c.tick,p,policy)))continue;
-  const pile=group.items.find(q=>q.kind==='beer'&&q.item==='beer'&&q.quantity>0&&q.owner.type==='inventory'&&carriers.has(q.owner.pawnId));if(!pile||pile.owner.type!=='inventory')continue;
+  if(addictionDue||scheduledPulse&&scheduledAlcoholDue265(c.tick,p,policy)){
+  const pile=group.items.find(q=>q.kind==='beer'&&q.item==='beer'&&q.quantity>0&&q.owner.type==='inventory'&&carriers.has(q.owner.pawnId));if(pile&&pile.owner.type==='inventory'){
   const originalCarrier=pile.owner.pawnId;
   if(!Number.isSafeInteger(pile.quantity)||p.health&&medicalCivilTick271(p.health)!==c.tick)throw Error('Caravan beer is not at its actual clinical frontier');
   const previous=group.reorganization.inventoryEffects?.beer??0;if(!Number.isSafeInteger(previous-1))throw Error('Alcohol consumption effects exhausted');
@@ -49,6 +55,25 @@ export function advanceGroupAlcohol265(group:Group,c:GroupAlcoholContext265):Con
   p.health??=createMedicalRecord(c.tick);ingestAlcoholDose265(p.health,bodySize,c.tick,c.random);p.hunger=Math.min(100,p.hunger+8);gainRecreation(p.recreation,'chemical',17);commitHumanIngestion299(p,ingestedAt299);
   const status=medicalStatus(p.health);if(status!=='mobile')p.state=status;
   removed.push({pawnId:originalCarrier,grams:300});c.notice(p,`${p.name} a bu une bière des provisions de la caravane.`);
+  }}
+  if(c.schemaVersion>=383&&p.state!=='downed'&&p.state!=='dead'&&!p.health?.death){
+   const entry=ambrosiaPolicyOf383(regimen),clock=c.world383;
+   const addiction=ambrosiaAddictionDue383(p,entry)&&groupPawnInterval256(p.nativeHuman?.sourceThingId382??p.id,core.tick,150,core.delta);
+   const scheduled=scheduledPulse&&entry.allowScheduled&&!!clock?.planet&&scheduledAmbrosiaDue383(p,entry,core.tick,tileHour(clock.planet,group.tile,planetHomeCivilCore(clock)+core.tick-c.tick*10),true);
+   if(!addiction&&!scheduled)continue;
+   const fruit=group.items.find(q=>q.kind==='drug'&&q.item==='ambrosia'&&q.quantity>0&&q.owner.type==='inventory'&&carriers.has(q.owner.pawnId)&&ticksUntilRot(q,c.tick)>0);
+   if(!fruit||fruit.owner.type!=='inventory')continue;
+   const originalCarrier=fruit.owner.pawnId;
+   if(!Number.isSafeInteger(fruit.quantity)||p.health&&medicalCivilTick271(p.health)!==c.tick)throw Error('Caravan Ambrosia is not at its actual clinical frontier');
+   const ingestedAt=groupIngestionCore299(group,p,c.schemaVersion,c.tick,core.tick);
+   recordCaravanAnimalConsumption256(group,'ambrosia',1);
+   if(fruit.quantity===1)group.items.splice(group.items.indexOf(fruit),1);else markPileContentWrite379(fruit).quantity--;
+   p.health??=createMedicalRecord(c.tick);
+   const acquired=ingestAmbrosiaDose383(p.health,alcoholBodySize265(p),core.tick,c.random);
+   p.hunger=Math.min(100,p.hunger+20);gainRecreation(p.recreation,'chemical',50);commitHumanIngestion299(p,ingestedAt);
+   removed.push({pawnId:originalCarrier,grams:100});c.notice(p,`${p.name} a mangé une ambroisie des provisions de la caravane.`);
+   if(acquired){const message=`${p.name} est devenu dépendant à l’ambroisie.`;c.notice(p,message);if(clock)sendLetter352(clock,{cls:'negative',title:'Dépendance à l’ambroisie',text:message,targets:[{kind:'actor',id:p.id}]});}
+  }
  }
- return {massRemovedGrams:removed.length*300,removed};
+ return {massRemovedGrams:removed.reduce((mass,line)=>mass+line.grams,0),removed};
 }

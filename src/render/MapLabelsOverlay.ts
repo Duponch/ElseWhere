@@ -66,7 +66,7 @@ function sameSurfaces(a:ReadonlyMap<number,PileSurface>,b:ReadonlyMap<number,Pil
 }
 function sameShelfCells(a:ReadonlyMap<number,PileShelfCell>,b:ReadonlyMap<number,PileShelfCell>):boolean {
   if(a.size!==b.size)return false;
-  for(const [cell,value]of a){const next=b.get(cell);if(!next||value.id!==next.id||value.orientation!==next.orientation)return false;}
+  for(const [cell,value]of a){const next=b.get(cell);if(!next||value.id!==next.id||value.orientation!==next.orientation||value.bookcase!==next.bookcase)return false;}
   return true;
 }
 

@@ -8,6 +8,7 @@ import {prepareWorldPawnLife256} from '../src/sim/world-pawn-life-256';
 import {registryCamp} from './helpers/world-maps-v255';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
 import type {WorldFactionRegistry256} from '../src/sim/world-faction-state';
+import {withJournalTerrainReadScope} from '../src/sim/terrain-read-scope';
 function prepared(){
  const factions:WorldFactionRegistry256={revision:1,contentModel:'original-faction-content-v1',generatedAt:0,playerFactionId:11,nextFactionId:12,nextSettlementId:1,factions:[{id:11,def:'PlayerColony',hidden:false,name:'Prepared actual player',randomKey:1,colorFromSpectrum:0,leaderOwnerId:null}],relations:[],settlements:[],leaders:[]};
  const request=startingOriginalRequestFromRoster256(359,Array.from({length:8},(_,i)=>({serial:i+1,generation:0})));
@@ -25,6 +26,18 @@ describe('WorldPawns actual original starters and admission boundaries (prepared
  it('refuses a retained comp not yet bound without changing earlier actor/record/skills/RNG',()=>{
   const {roster}=prepared(),state=roster.worldPawns,third=state.owners[2]!;third.items.push({id:2000,kind:'wood',item:'wood',quantity:1,owner:{type:'inventory',pawnId:third.actor.id}});
   const before=JSON.stringify(state),refs=state.owners.map(r=>r.actor),rng={rng:123};expect(prepareWorldPawnLife256(state,10,rng)).toMatchObject({ok:false});expect(JSON.stringify(state)).toBe(before);expect(rng.rng).toBe(123);state.owners.forEach((r,i)=>expect(r.actor).toBe(refs[i]));
+ });
+ it('closed Worker identical-key adoption is byte-exact to literal public commit, including an expired own field and real history alias',()=>{
+  const {roster}=prepared(),state=roster.worldPawns,original=state.owners[0]!,expiry=state.owners[1]!;
+  if(original.kind!=='human'||expiry.kind!=='human')throw Error('Expected actual prepared human reserve');
+  const history={capturedAt:0,initialResistance:10,resistance:5,mode:'recruit' as const,chatDay:0,chatCount:0,rng:263};
+  original.actor.prisonerHistory259=history;expiry.actor.deniedJoining=[1];
+  const ref=original.actor,expiryRef=expiry.actor,keys=Object.keys(ref),beforeExpiryKeys=Object.keys(expiryRef),literal=structuredClone(state),a={rng:123},b={rng:123};
+  const literalPlan=prepareWorldPawnLife256(literal,10,b,SCHEMA_VERSION);if(!literalPlan.ok)throw Error(literalPlan.reason);literalPlan.commit();
+  withJournalTerrainReadScope({},()=>{const plan=prepareWorldPawnLife256(state,10,a,SCHEMA_VERSION);if(!plan.ok)throw Error(plan.reason);plan.commit();expect(()=>plan.commit()).toThrow('Stale');});
+  expect(original.actor).toBe(ref);expect(original.actor.prisonerHistory259).toBe(history);expect(Object.keys(ref)).toEqual(keys);
+  expect(expiry.actor).toBe(expiryRef);expect(Object.keys(expiryRef)).toEqual(beforeExpiryKeys.filter(k=>k!=='deniedJoining'));
+  expect(JSON.stringify(state)).toBe(JSON.stringify(literal));expect(a.rng).toBe(b.rng);
  });
  it('joins the actual faction FK and one caller namespace, rejecting collisions rather than knowledge owners',()=>{
   const {roster,header}=prepared(),state=roster.worldPawns,id=state.owners[0]!.actor.id;

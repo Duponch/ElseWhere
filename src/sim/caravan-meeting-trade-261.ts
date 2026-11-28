@@ -28,7 +28,7 @@ export function quoteMeetingTrade261(root:Pick<CampaignState,'schemaVersion'|'ti
  if(!Array.isArray(lines)||lines.length>128||new Set(lines.map(l=>l.pileId)).size!==lines.length||lines.some(l=>!l||Reflect.ownKeys(l).length!==2||!Number.isSafeInteger(l.pileId)||!Number.isSafeInteger(l.quantity)||!l.quantity||Math.abs(l.quantity)>250000))return fail('Panier de rencontre invalide.');
  const improvement=tradeImprovement(negotiator),goods:MeetingTradeGood261[]=[];
  // Schema 338: a met trader caravan sells and buys back its own kind's goods.
- const deals=p.caravanKind338?caravanDealsIn332(p.caravanKind338):undefined;
+ const deals=p.caravanKind338?caravanDealsIn332(p.caravanKind338,root.schemaVersion):undefined;
  for(const [items,side] of [[g.items,'sell'],[p.items,'buy']] as const)for(const i of items){
   if(i.owner.type!=='inventory'||i.item==='silver')continue;
   // Only the actual merchant's current inventory is the current producer's stock.

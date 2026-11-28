@@ -1,4 +1,4 @@
-import {isProstheticItem273,PROSTHETIC_DEFINITIONS_273} from '../sim/prosthetic-content-273';
+import {bionicRecipe383,prostheticRequirements383,isBionicItem383,isProstheticItem273,PROSTHETIC_DEFINITIONS_273} from '../sim/prosthetic-content-273';
 import {knownPile256} from './exploration-readers-256';
 import {UNDISCOVERED_CELL_LABEL_256} from '../sim/exploration-visibility-256';
 import {eggSpeciesForItem256} from '../sim/animal-egg-content-v256';
@@ -24,6 +24,7 @@ import {isMinifiedTree} from '../sim/tree-transfer-state';
 import {floraDefinition} from '../sim/biome-flora';
 import { pileMaxHp,pileDamage } from '../sim/thing-damage-rules';
 import { ROT_DAYS } from '../sim/food-preservation';
+import {isSpecialTextileMaterial383,SPECIAL_TEXTILE_FACTS_383} from '../sim/special-textiles-383';
 
 /** Only delivered properties, evaluated on explicit inspection of one item. */
 export function itemInformation(pile:MaterialPile,world?:World):ObjectInformationInput {
@@ -61,9 +62,10 @@ export function itemInformation(pile:MaterialPile,world?:World):ObjectInformatio
   if(definition.nutrition)add('Alimentation','Nutrition',String(definition.nutrition/100),'Nutrition par unité consommée. La jauge de nourriture de 100 points représente une unité de nutrition.');
   if(isProstheticItem273(pile.item)){
     const rule=PROSTHETIC_DEFINITIONS_273[pile.item];
-    add('Prothèse','Usage','Pose chirurgicale','La pièce réelle est transportée au chevet avec deux médicaments autorisés du même type. Médecine 4 ; la pose peut échouer.');
+    add('Prothèse','Usage','Pose chirurgicale',`La pièce réelle est transportée au chevet avec deux médicaments autorisés du même type. Médecine ${rule.medicineSkill} ; la pose peut échouer.`);
     add('Prothèse','Efficacité',`${Math.round(rule.efficiency*100)} %`,'Fonction du membre installé avant les autres effets sur les capacités du patient.');
-    add('Fabrication','Recette','40 acier + 4 composants','Recherche Prothèses après Usinage ; atelier d’usinage alimenté, Artisanat 5. Sans qualité.');
+    if(isBionicItem383(pile.item)){const r=prostheticRequirements383(bionicRecipe383(pile.item));add('Fabrication','Recette',`${r.plasteel} plastacier + ${r['advanced-component']} composants avancés`,'Recherche Bionique après Fabrication et Prothèses ; établi de fabrication alimenté, Artisanat 8. Sans qualité.');}
+    else add('Fabrication','Recette','40 acier + 4 composants','Recherche Prothèses après Usinage ; atelier d’usinage alimenté, Artisanat 5. Sans qualité.');
   }
   // Schema 358: Core DevilstrandCloth stuff powers and factors.
   if(pile.item==='devilstrand'){
@@ -71,6 +73,14 @@ export function itemInformation(pile:MaterialPile,world?:World):ObjectInformatio
     add('Couture','Protection','Tranchant ×1,40 · contondant ×0,36 · chaleur ×3,00','Multipliée par le facteur d’armure de chaque vêtement.');
     add('Couture','Isolation','Froid 20 · chaud 24','Multipliée par les facteurs d’isolation de chaque vêtement.');
     add('Couture','Facteurs','Solidité ×1,3 · inflammabilité ×0,4 · beauté ×3,2','Appliqués à ce qui est fait de soie du diable.');
+  }
+  if(isSpecialTextileMaterial383(pile.item)){
+    const f=SPECIAL_TEXTILE_FACTS_383[pile.item],format=(n:number)=>n.toLocaleString('fr-FR',{maximumFractionDigits:2});
+    add('Couture','Usage',f.category==='fabric'?'Tissu':'Cuir','Matière utilisable par les recettes existantes de vêtements, meubles et sacs de sable. '+(f.category==='fabric'?'Les tuques acceptent aussi ce tissu.':'Les tuques exigent du tissu.'));
+    add('Couture','Protection',`Tranchant ×${format(f.armor.sharp)} · contondant ×${format(f.armor.blunt)} · chaleur ×${format(f.armor.heat)}`,'Multipliée par le facteur d’armure de chaque vêtement.');
+    add('Couture','Isolation',`Froid ${f.coldInsulation} · chaud ${f.heatInsulation}`,'Multipliée par les facteurs d’isolation de chaque vêtement.');
+    add('Couture','Facteurs',`Solidité ×${format(f.hitPointsFactor)} · inflammabilité ×${format(f.flammability)} · beauté ×${format(f.beautyFactor)}`,'Facteurs de ce qui est confectionné dans cette matière.');
+    add('Commerce','Valeur unitaire',format(f.marketValue),'Valeur de marché avant négociation.');
   }
   if(pile.item==='hops')add('Brassage','Usage','Ingrédient végétal','25 houblons donnent 5 moûts à la brasserie. Le houblon n’est pas proposé comme repas aux personnes ni comme provision de voyage.');
   if(pile.item==='wort'){

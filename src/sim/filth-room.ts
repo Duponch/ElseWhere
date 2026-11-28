@@ -26,10 +26,10 @@ const isCleanlinessSource=(s:World['structures'][number]):boolean=>CLEANLINESS_S
  * same sequence of additions as a fresh flood. */
 interface RoomShape {roofs:RoofIdentity;width:number;start:number;order:Int32Array;cells:ReadonlySet<number>;adjacent:ReadonlySet<number>;covered:number}
 const roomShapes=new WeakMap<RoomTopology,Map<number,RoomShape>>();
-function roomShape(w:World,topology:RoomTopology,id:number,index:number):RoomShape {
+function roomShape(w:World,topology:RoomTopology,id:number,index:number,reuseAnyStart=false):RoomShape {
   const roofs=roofIdentity(w);let shapes=roomShapes.get(topology);
   const cached=shapes?.get(id);
-  if(cached&&cached.width===w.width&&cached.start===index&&sameRoofIdentity(cached.roofs,roofs))return cached;
+  if(cached&&cached.width===w.width&&(reuseAnyStart||cached.start===index)&&sameRoofIdentity(cached.roofs,roofs))return cached;
   const cells=new Set<number>([index]),adjacent=new Set<number>(),queue=[index];let covered=0;
   for(let head=0;head<queue.length;head++){
     const i=queue[head]!,c={x:i%w.width,z:Math.floor(i/w.width)};
@@ -126,7 +126,22 @@ export class CleanlinessCapture {
     return total;
   }
 }
+function cleanlinessTopology(w:World):RoomTopology {
+  let cache=caches.get(w);if(!cache){cache=new RoomTopologyCache();caches.set(w,cache);}return cache.read(w);
+}
+/** Pawn-origin filth is permitted on a roofed cell or a non-outdoor room.
+ * No cleanliness sums, filth list, room-quality reads, or roof sweep on an
+ * outdoor/roofless cell. An already known shape can be read from any start
+ * because only its integer covered count matters here, not its sum order. */
+export function shelteredPawnFilth383(w:World,c:Cell):boolean {
+  const i=c.z*w.width+c.x;if(isRoofed(w,i))return true;
+  const roofs=w.roofing;if(!roofs||!roofs.constructed.length&&!roofs.natural?.thin.length&&!roofs.natural?.thick.length)return false;
+  const topology=cleanlinessTopology(w),space=topology.at(c.x,c.z);
+  if(!space||space.kind!=='space'||space.touchesMapEdge)return false;
+  const r=roomShape(w,topology,space.id,i,true);
+  return r.cells.size-r.covered<Math.ceil(r.cells.size*.25);
+}
 export function captureCleanliness(w:World):CleanlinessCapture {
-  let cache=caches.get(w);if(!cache){cache=new RoomTopologyCache();caches.set(w,cache);}return new CleanlinessCapture(w,cache.read(w));
+  return new CleanlinessCapture(w,cleanlinessTopology(w));
 }
 export const roomCleanliness=(w:World,c:Cell,capture=captureCleanliness(w)):number|null=>capture.cleanliness(c);

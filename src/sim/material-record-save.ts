@@ -10,7 +10,7 @@ import {validNovelPile295} from './book-save-295.ts';
 import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import {validProstheticWorkShape273} from './prosthetic-work-save-273.ts';
-import {isProstheticItem273} from './prosthetic-content-273.ts';
+import {isBionicItem383,isProstheticItem273} from './prosthetic-content-273.ts';
 import {isSchema272OrLater} from './schema-compatibility-257.ts';
 import {isSchema269OrLater,isSchema270OrLater} from './schema-compatibility-257.ts';
 import {isSpearItem272} from './spear-content-272.ts';
@@ -58,7 +58,7 @@ export function validatePileRecordShape(item:Record<string,unknown>,world:Pick<W
  if(!validNovelPile295(item,version))return ['Invalid or future Novel exemplar.'];
  if(!validToxicFalloutRotCredit294(item.rot,version,item.kind==='corpse'))return ['Invalid or future corpse fallout rot credit.'];
  if(item.kind==='prosthesis'&&record(item.owner)&&item.owner.type==='job')return ['Prosthesis cannot be a construction deposit.'];
- if(!isSchema273OrLater(version)&&(isProstheticItem273(item.item)||item.item==='unfinished-prosthetic'||Object.hasOwn(item,'prostheticWork273')))return ['Future industrial prosthetics.'];
+ if(version<383&&isBionicItem383(item.item)||!isSchema273OrLater(version)&&(isProstheticItem273(item.item)||item.item==='unfinished-prosthetic'||Object.hasOwn(item,'prostheticWork273')))return ['Future industrial prosthetics.'];
  if(!validProstheticWorkShape273(item,version))errors.push('Invalid prosthetic work.');
  if(!isSchema272OrLater(version)&&(isSpearItem272(item.item)||item.item==='unfinished-spear'))return ['Future spear catalogue.'];
  if(!isIedSchema357(version)&&(isShellItem357(item.item)||item.kind==='shell'))return ['Future mortar shell.'];

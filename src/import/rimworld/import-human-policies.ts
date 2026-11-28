@@ -83,7 +83,7 @@ function sourceDrug(ctx:ImportContext):DrugPolicy265[] {
  const rows:DrugPolicy265[]=[];
  for(const policy of items(ctx.save.game,'drugPolicyDatabase/policies')){
   const id=num(policy,'id'),name=text(policy,'label');if(!validId(id)||!validPolicyName(name))continue;
-  const entries=items(policy,'drugs'),beerNode=entries.find(d=>text(d,'drug')==='Beer'),penNode=entries.find(d=>text(d,'drug')==='Penoxycyline');
+  const entries=items(policy,'drugs'),beerNode=entries.find(d=>text(d,'drug')==='Beer'),penNode=entries.find(d=>text(d,'drug')==='Penoxycyline'),ambrosiaNode=entries.find(d=>text(d,'drug')==='Ambrosia');
   // Core explicit records omit default numbers, but missing entries are not
   // a licence to add a recreational or scheduled dose.
   const numeric=(n:XmlNode|undefined,key:string,def=1)=>num(n,key)??def;
@@ -91,12 +91,14 @@ function sourceDrug(ctx:ImportContext):DrugPolicy265[] {
   const beer:BeerPolicy265={allowedForAddiction:text(beerNode,'allowedForAddiction')==='True',allowedForJoy:text(beerNode,'allowedForJoy')==='True',allowScheduled:text(beerNode,'allowScheduled')==='True',
    daysFrequency:numeric(beerNode,'daysFrequency'),onlyIfMoodBelow:scaled(beerNode,'onlyIfMoodBelow'),onlyIfJoyBelow:scaled(beerNode,'onlyIfJoyBelow'),takeToInventory:numeric(beerNode,'takeToInventory',0)};
   const penoxycyline337:PenoxycylinePolicy337={allowScheduled:text(penNode,'allowScheduled')==='True',daysFrequency:numeric(penNode,'daysFrequency'),onlyIfMoodBelow:scaled(penNode,'onlyIfMoodBelow'),onlyIfJoyBelow:scaled(penNode,'onlyIfJoyBelow')};
-  if(!validBeerPolicy265(beer)||!validPenoxycylinePolicy337(penoxycyline337)){
-   ctx.notes.def('policies',`Drogues : ${name}`,'dropped',undefined,'Paramètres hors des domaines admis pour bière et pénoxycycline.');continue;
+  const ambrosia383:BeerPolicy265={allowedForAddiction:text(ambrosiaNode,'allowedForAddiction')==='True',allowedForJoy:text(ambrosiaNode,'allowedForJoy')==='True',allowScheduled:text(ambrosiaNode,'allowScheduled')==='True',daysFrequency:numeric(ambrosiaNode,'daysFrequency'),onlyIfMoodBelow:scaled(ambrosiaNode,'onlyIfMoodBelow'),onlyIfJoyBelow:scaled(ambrosiaNode,'onlyIfJoyBelow'),takeToInventory:numeric(ambrosiaNode,'takeToInventory',0)};
+  const useAmbrosia=ctx.w.schemaVersion>=383;
+  if(!validBeerPolicy265(beer)||!validPenoxycylinePolicy337(penoxycyline337)||useAmbrosia&&!validBeerPolicy265(ambrosia383)){
+   ctx.notes.def('policies',`Drogues : ${name}`,'dropped',undefined,'Paramètres hors des domaines admis pour bière, ambroisie et pénoxycycline.');continue;
   }
-  rows.push({id,name,beer,penoxycyline337});
-  const missing=entries.filter(n=>!['Beer','Penoxycyline'].includes(text(n,'drug')??'')).length;
-  ctx.notes.def('policies',`Drogues : ${name}`,missing?'adapted':'exact','bière et pénoxycycline',missing?`${missing} autres drogues sans règle correspondante.`:undefined);
+  rows.push({id,name,beer,penoxycyline337,...useAmbrosia?{ambrosia383}:{}});
+  const missing=entries.filter(n=>!['Beer','Penoxycyline',...(useAmbrosia?['Ambrosia']:[])].includes(text(n,'drug')??'')).length;
+  ctx.notes.def('policies',`Drogues : ${name}`,missing?'adapted':'exact',useAmbrosia?'bière, ambroisie et pénoxycycline':'bière et pénoxycycline',missing?`${missing} autres drogues sans règle correspondante.`:undefined);
  }
  return rows;
 }

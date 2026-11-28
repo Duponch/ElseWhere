@@ -24,7 +24,8 @@ import { animalDescription, animalTitle, buildingDescription, buildingTitle, ite
 import { plantInspection } from '../ui/plant-inspection';
 import { STORAGE_FILTER_TREE, storageTreeSelection, storageTreePermissions, storageNodeLeaves, STORAGE_LEAVES } from '../ui/storage-filter-tree';
 import {nativeStorageTreeRows} from './native-storage-editor';
-import { shelfControlOptions } from '../ui/shelf-inspection';
+import { readShelfInspection,storageFurnitureControlOptions } from '../ui/shelf-inspection';
+import {isBookcaseKind383} from '../sim/bookcase-383';
 import { ITEM_DEFINITIONS } from '../sim/items';
 import { STRUCTURE_DEFINITIONS } from '../sim/definitions';
 import { stationRecipes, PRODUCTION_RECIPES } from '../sim/production-recipes';
@@ -716,7 +717,7 @@ function storagePage(world: World, structureId?: number, stockpileId?: number): 
   if(hpMinimum){hpMinimum.column=0;hpMinimum.label='PV min %';hpMinimum.labelWidth=78;}
   if(hpMaximum){hpMaximum.column=1;hpMaximum.label='PV max %';hpMaximum.labelWidth=78;}
   for (const entry of rows) { entry.region = 'details'; entry.compact = true; entry.presentation = 'plain'; }
-  const fixedAllows = structureId === undefined ? undefined : shelfControlOptions.fixedAllows;
+  const fixedAllows = structureId === undefined ? undefined : storageFurnitureControlOptions(structure?.kind).fixedAllows;
   const setAll = (allow:boolean) => {
     const policy = currentPolicy(), next = storageTreeSelection(policy.filters, policy.items);
     for (const node of STORAGE_FILTER_TREE) for (const leaf of storageNodeLeaves(node)) if (!fixedAllows || fixedAllows(leaf)) { if (allow) next.add(leaf); else next.delete(leaf); }
@@ -797,6 +798,13 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     const definition = STRUCTURE_DEFINITIONS[structure.kind]; rows.push(row('structure-size', 'Encombrement', `${definition.width} × ${definition.depth} cases`), row('structure-movement', 'Passage', definition.blocksMovement ? 'Bloque le déplacement' : 'Ne bloque pas le déplacement'));
     if (use && stationRecipes(structure).length) paneTabs.push({ id: 'bills', label: 'Factures', hint: 'Les factures de ce poste de travail (ITab_Bills).', width: 420, height: 480, margin: 10, rows: () => billPage(world, structure).rows });
     if (use && structure.shelf) paneTabs.push({ id: 'storage', label: 'Stockage', hint: 'Les réglages de stockage de ce meuble (ITab_Storage).', width: 300, height: 480, margin: 10, rows: () => storagePage(world, structure.id)?.rows ?? [] });
+    if(isBookcaseKind383(structure.kind)){
+      const content=readShelfInspection(world,structure);
+      if(content){
+        rows.push(row('bookcase-contents','Livres',`${content.piles.length} / ${content.capacity}`,'Bonus de lecture et de recherche dans la même pièce, jusqu’à +20 % ; livres protégés de la détérioration.'));
+        paneTabs.push({id:'bookcase-books',label:'Livres',hint:'Les livres réellement contenus (ITab_ContentsBooks).',width:300,height:480,margin:10,rows:()=>content.piles.length?content.piles.map(p=>({id:`book-${p.id}`,label:p.book?.title??ITEM_DEFINITIONS[p.item].label,value:p.book?.quality,controls:owner.selectObject?[control(`book-inspect-${p.id}`,'Inspecter',()=>owner.selectObject!({kind:'pile',id:p.id}))]:[]})):[row('bookcase-empty','Bibliothèque vide')]});
+      }
+    }
     if (use && minifiable(structure.kind)) actions.push(command('uninstall', 'Désinstaller', { type: 'designate', kind: 'uninstall', x: structure.x, z: structure.z, targetId: structure.id }));
     if (use && minifiable(structure.kind) && owner.placeFurniture) actions.push(control('reinstall', 'Réinstaller', () => owner.placeFurniture!(structure.id)));
     if (use && structure.door) rows.push(booleanRow('door-hold', 'Maintenir ouverte', !!structure.door.holdOpen, value => send({ type: 'door-policy', structureId: structure.id, setting: 'holdOpen', value })), booleanRow('door-forbidden', 'Interdire le passage', !!structure.door.forbidden, value => send({ type: 'door-policy', structureId: structure.id, setting: 'forbidden', value })));

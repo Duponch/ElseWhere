@@ -16,7 +16,7 @@ export type MapObjectSelection = { kind:'geyser'|'packed'|'pile'|'structure'|'re
 
 /** Core Building_Storage (shelves and the hopper): Selector.SelectUnderMouse
  * sorts them before everything else on the clicked cell. */
-const STORAGE_KINDS:ReadonlySet<string>=new Set(['shelf','small-shelf','hopper']);
+const STORAGE_KINDS:ReadonlySet<string>=new Set(['shelf','small-shelf','bookcase','small-bookcase','hopper']);
 /** Core AltitudeLayer of the structures that are not ordinary Buildings
  * (GenUI sorts the things of a cell by drawing altitude, highest first). */
 function structureAltitude(kind:string):number {

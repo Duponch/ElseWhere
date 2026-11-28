@@ -51,7 +51,7 @@ const STATUS_PRIORITY:Readonly<Record<string,CoreAlertPriority>>=Object.freeze({
   // Lot B Medium Core alerts: Alert_TatteredApparel, Alert_Boredom,
   // Alert_NeedBatteries, the four pen alerts and Alert_StarvationAnimals.
   'tattered-apparel':'medium',boredom:'medium','need-batteries':'medium','animal-pen-needed':'medium',
-  'animal-pen-not-enclosed':'medium','predator-in-pen':'medium','penned-animal-hungry':'medium','starvation-animals':'medium',
+  'animal-pen-not-enclosed':'medium','predator-in-pen':'medium','penned-animal-hungry':'medium','starvation-animals':'medium','animal-filth':'medium',
   blight:'medium',hungry:'medium',infection:'medium',flu:'medium',malaria:'medium',plague:'medium','sleeping-sickness':'medium',
   'sad-wander':'medium','food-binge':'medium',party:'medium','pending-jobs':'medium','no-stockpile':'medium',
   'disabled-construction':'medium','interrupted-cargo':'medium','food-policy-blocked':'medium',

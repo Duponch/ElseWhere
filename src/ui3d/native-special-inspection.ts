@@ -1,4 +1,5 @@
 import {captureBedOwners} from '../render/bed-owner-labels';
+import {isBookcaseKind383} from '../sim/bookcase-383';
 import {isDoubleBedKind} from '../sim/bed-kinds';
 import {constructionCostText} from '../ui/construction-material-presentation';
 import { IED_COMMON_357,IED_TRAPS_357,iedsUnlocked357,isIedTrapKind357 } from '../sim/ied-traps-357';
@@ -21,7 +22,7 @@ import { normalizeLinkedStorageName286 } from '../sim/linked-storage-plan-286';
 import { isShelfKind } from '../sim/shelf-storage';
 import {blueprintStorageJob380,blueprintStorageSettings380} from '../sim/blueprint-storage-380';
 import {createNativeStorageEditor} from './native-storage-editor';
-import {shelfControlOptions} from '../ui/shelf-inspection';
+import {storageFurnitureControlOptions} from '../ui/shelf-inspection';
 import { isColonist } from '../sim/affiliation';
 import { isBedKind } from '../sim/bed-kinds';
 import { footprintCells } from '../sim/definitions';
@@ -130,6 +131,7 @@ export function nativeClinicalConditionRows(health: MedicalRecord | undefined, s
   if (health.anesthetic) rows.push(row('anesthetic', 'Anesthésie', percent(health.anesthetic.severity / ANESTHETIC_UNIT), suspended ? 'Dissipation suspendue pendant le cryptosommeil' : 'Dissipation selon le temps clinique actif'));
   if(health.ambrosia382?.high)rows.push(row('ambrosia-high','Douceur d’ambroisie',percent(health.ambrosia382.high.severity)));
   if(health.ambrosia382?.tolerance)rows.push(row('ambrosia-tolerance','Tolérance à l’ambroisie',percent(health.ambrosia382.tolerance.severity)));
+  if(health.ambrosia382?.addiction){const a=health.ambrosia382.addiction;rows.push(row('ambrosia-addiction',a.need<=Math.fround(.01)?'Sevrage de l’ambroisie':'Dépendance à l’ambroisie',`${percent(a.severity)} · Besoin ${percent(a.need)}`));}
   if (health.alcohol) {
     const alcohol = health.alcohol;
     rows.push(row('alcohol-high', 'Alcoolémie', percent(alcohol.high)), row('alcohol-tolerance', 'Tolérance à l’alcool', percent(alcohol.tolerance)), row('alcohol-hangover', 'Gueule de bois', percent(alcohol.hangover)), row('alcohol-doses', 'Doses aujourd’hui', String(alcohol.dosesToday)));
@@ -223,7 +225,7 @@ const shelfStamp = (world: World, shelf: Structure) => JSON.stringify([shelf.id,
 function linkedChoices(world: World, source: Structure): LinkChoice[] {
   const mapId = registeredMapId(world), own = linkedGroup(world, source), independent: LinkChoice[] = [], groups = new Map<number, { shelf: Structure; group: LinkedStorageGroup286 }>();
   for (const shelf of world.structures) {
-    if (shelf.id === source.id || !usableShelf(world, shelf)) continue;
+    if (shelf.id === source.id || !usableShelf(world, shelf)||isBookcaseKind383(shelf.kind)!==isBookcaseKind383(source.kind)) continue;
     const group = linkedGroup(world, shelf);
     if (shelf.shelf?.linked286?.groupId === undefined) independent.push({ id: shelf.id, label: `${buildingLabels[shelf.kind]} ${shelf.id} (${shelf.x}, ${shelf.z}) · Indépendante`, stamp: shelfStamp(world, shelf) });
     else if (group && group.originMapId === mapId && group.id !== own?.id && group.memberIds.includes(shelf.id)) { const prior = groups.get(group.id); if (!prior || shelf.id < prior.shelf.id) groups.set(group.id, { shelf, group }); }
@@ -322,8 +324,8 @@ export function nativeBlueprintStoragePage380(state:NativeUiState,nativeActions:
   if(!target||!settings||JSON.stringify([target.id,target.kind,target.x,target.z,target.orientation,target.footprint])!==identity||JSON.stringify(settings)!==policy)throw Error('Ce plan ou ses réglages ont changé. Rouvrez ses réglages.');
   return world;
  };
- return createNativeStorageEditor({id:`blueprint-storage-${jobId}`,title:`${buildingLabels[job.kind as 'shelf'|'small-shelf']} · Stockage`,initial,
-  fixedAllows:shelfControlOptions.fixedAllows,show:page=>nativeActions.showPage(page),
+ return createNativeStorageEditor({id:`blueprint-storage-${jobId}`,title:`${buildingLabels[job.kind as import('../sim/shelf-storage').ShelfKind]} · Stockage`,initial,
+  fixedAllows:storageFurnitureControlOptions(job.kind).fixedAllows,show:page=>nativeActions.showPage(page),
   onBack:()=>{(nativeActions as ExtendedActions).closePage?.();nativeActions.refresh();},
   onApply:async settings=>{
    fresh();const result=await nativeActions.command({type:'blueprint-storage-policy',jobId,settings});

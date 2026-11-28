@@ -21,7 +21,7 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  Table1x2c:b('table',1,2),Table2x2c:b('table-square',2,2),Table2x4c:b('table-long',2,4),Table3x3c:b('table-large',3,3),
  DiningChair:b('dining-chair'),Stool:b('stool'),Armchair:b('armchair'),Couch:b('couch',2,1),EndTable:b('end-table'),Dresser:b('dresser',2,1),
  PlantPot:b('flower-pot'),Shelf:b('shelf',2,1),ShelfSmall:b('small-shelf'),ToolCabinet:b('tool-cabinet',2,1),
- Bookcase:x('Bibliothèque : meuble absent (les romans d’Elsewhere se rangent ailleurs).'),BookcaseSmall:x('Petite bibliothèque : meuble absent.'),
+ Bookcase:a('bookcase','Contenu projeté dans des cellules de rangement dédiées, plutôt que le conteneur Core interne.',2,1),BookcaseSmall:a('small-bookcase','Contenu projeté dans une cellule de rangement dédiée, plutôt que le conteneur Core interne.'),
  ChessTable:b('chess-table'),HorseshoesPin:b('horseshoes'),HoopstoneRing:b('hoopstone-ring'),BilliardsTable:b('billiards-table',2,3),
  GameOfUrBoard:b('game-of-ur-board'),PokerTable:b('poker-table',2,2),TubeTelevision:b('tube-television'),
  FlatscreenTelevision:a('tube-television','Télévision à écran plat : devient une télévision à tube.',2,1),

@@ -68,7 +68,7 @@ export function orbitalAtContact(w:World,p:Pawn,ship:OrbitalShip):boolean {
 export function orbitalOtherActivity(w:World,p:Pawn):boolean {return !!(factionCommsTask298(p)||p.need||p.jobId!==null||p.orders.active!==null||p.orders.queue.length||p.haul||p.cooking||p.brewing||p.deepWork||p.trade||p.research||p.hunting||p.animalHandling||p.rescue||p.tend||p.feed||p.ward||p.surgery||p.animalCare||p.animalFeed||p.animalRescue||p.equipmentTask||p.burial||p.cleaning||p.firefighting||p.shooting||p.melee||p.tactics||p.flee||p.heatRefuge||p.bombRefuge||p.recreation.task||w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id));}
 export const ORBITAL_BULK_EXTRAS=new Set(['light-leather','muffalo-wool','foxfur','berries','rice','potato','corn','hare-meat','red-fox-meat','survival-meal']);
 export function orbitalItemRefusal(pile:MaterialPile,side:'buy'|'sell',w:World,ship:OrbitalShip):string|undefined {
-  if(w.schemaVersion>=338)return orbitalItemRefusal338(pile,side,w.tick,ship.kind);
+  if(w.schemaVersion>=338)return orbitalItemRefusal338(pile,side,w.tick,ship.kind,w.schemaVersion);
   const e=tradeCatalogueEntry(pile.item);
   if(!e||pile.quantity<=0||ticksUntilRot(pile,w.tick)<=0)return 'Objet indisponible ou sans profil commercial.';
   if(pile.kind==='weapon'||pile.kind==='apparel'||pile.unfinished||pile.corpse||pile.humanCorpse||pile.mechCorpse)return 'Ce profil orbital ne commerce pas cet objet.';

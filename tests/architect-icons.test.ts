@@ -16,8 +16,10 @@ describe('Architect generated icon atlases', () => {
     // Schema 367 adds the wall smoothing tools (Orders and Structure).
     // Schema 369 adds the two plan tools; schema 374 the egg box.
     // Schema 382: the distinct hidden conduit and barricade.
-    expect(rendered).toHaveLength(207);
-    expect(new Set(rendered).size).toBe(207);
+    // Schema 383: both bookcase footprints, with authored pictograms.
+    expect(rendered).toHaveLength(209);
+    expect(new Set(rendered).size).toBe(209);
+    expect(rendered).toContain('bookcase');expect(rendered).toContain('small-bookcase');
     expect(rendered).toContain('hidden-conduit');expect(rendered).toContain('barricade');
     expect(rendered).toContain('spike-trap');
     expect(rendered).toContain('double-bed');

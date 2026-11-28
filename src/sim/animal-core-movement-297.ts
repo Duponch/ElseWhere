@@ -8,7 +8,7 @@ import {isLeadSchema377} from './animal-leading-377.ts';
 import {groupAnimalPreparationIds256} from './group-animal-formation-256.ts';
 import {animalBodySize} from './animal-life.ts';
 import {finishSnowStep} from './snow-surface.ts';
-import {recordShipCasketFilthMovement277} from './filth.ts';
+import {recordAnimalFilthMovement383,recordShipCasketFilthMovement277} from './filth.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import type {World} from './types.ts';
 
@@ -45,9 +45,10 @@ export function createAnimalCoreMovement297(world:World){
    // Snow and carried traces are ground presentation: published by the next
    // calm Full, not a hard one (deferredChange297).
    if(world.tiles[index]?.snowDepth!==depth)pendingSurface=true;
-   // Preserve the old carried-traces operation, not ambient animal dirt. Its
-   // private filth RNG is authoritative even when no visible deposit results.
-   if(a.filthFeet){recordShipCasketFilthMovement277(world,a);pendingSurface=true;}
+   // The actual animal arrival owns carried and newly generated filth from
+   // schema383. Existing historical schemas retain their exact older path.
+   if(world.schemaVersion>=383){if(recordAnimalFilthMovement383(world,a))pendingSurface=true;}
+   else if(a.filthFeet){recordShipCasketFilthMovement277(world,a);pendingSurface=true;}
    pendingActors.add(a.id);pendingCells=true;
   }
   lastArrivalCore=core;

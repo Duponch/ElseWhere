@@ -8,6 +8,7 @@ import {allowedAreaAllows} from './allowed-area-state.ts';
 import {reservedSource} from './materials.ts';
 import {readingBook295,readingPile295,readingSourceAllowed295,readingPickupCandidates295,readingTaskSiteValid295,chooseReadingPlace295,chooseReadingStorage295} from './reading-space-295.ts';
 import {novelJoyFactor295} from './book-state-295.ts';
+import {bookcaseBonusAt383} from './bookcase-room-383.ts';
 import {gainRecreation,RECREATION_GAIN} from './recreation-rules.ts';
 import {assignmentAt} from './schedule.ts';
 import {allowedAreaRecreationAllowed} from './allowed-area-services.ts';
@@ -121,7 +122,7 @@ export function processReading295(world:World,pawn:Pawn,context:NeedContext):boo
  }
  if(task.stage==='read'){
   if(!readingTaskSiteValid295(world,task)||!same(pawn,task.target))return stop(world,pawn);
-  pawn.state='recreating';gainRecreation(pawn.recreation,'reading',RECREATION_GAIN*novelJoyFactor295(book.book!.quality));
+  pawn.state='recreating';gainRecreation(pawn.recreation,'reading',RECREATION_GAIN*novelJoyFactor295(book.book!.quality)*bookcaseBonusAt383(world,pawn,context.recreationTopology));
   pawn.skills.intellectual??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(pawn.skills.intellectual,XP_SCALE,pawn);
   task.elapsed++;
   if(task.elapsed<readingDuration295(task)&&(manual||pawn.recreation.level<99.99))return true;

@@ -21,7 +21,7 @@ export const RESEARCH_MAP:Readonly<Record<string,DefMapping<ResearchProject>>>={
  Electricity:r('electricity'),PassiveCooler:r('passive-cooler'),
  Cocoa:none('Cacao : culture absente.'),ColoredLights:none('Lumières colorées : absentes.'),Mortars:none('Mortiers : absents.'),FoamTurret:none('Tourelle à mousse : absente.'),
  TransportPod:none('Capsules de transport : absentes.'),ShieldBelt:none('Ceinture bouclier : absente.'),HeavyTurrets:none('Tourelles lourdes : absentes.'),
- Bionics:none('Bionique : absente.'),SniperTurret:none('Tourelle de précision : absente.'),PsychoidBrewing:none('Psychoïde : absent.'),PsychiteRefining:none('Psychite : absente.'),
+ Bionics:r('bionics'),SniperTurret:none('Tourelle de précision : absente.'),PsychoidBrewing:none('Psychoïde : absent.'),PsychiteRefining:none('Psychite : absente.'),
  WakeUpProduction:none('Wake-up : absent.'),GoJuiceProduction:none('Go-juice : absent.'),WatermillGenerator:none('Moulin à eau : absent.'),SmokepopBelt:none('Ceinture fumigène : absente.'),
  FlatscreenTelevision:none('Télévision à écran plat : absente.'),MoisturePump:none('Pompe à humidité : absente.'),MultibarrelWeapons:none('Armes multicanons : absentes.'),
  PoweredArmor:none('Armure assistée : absente.'),ChargedShot:none('Tir chargé : absent.'),RocketswarmLauncher:none('Lance-roquettes : absent.'),

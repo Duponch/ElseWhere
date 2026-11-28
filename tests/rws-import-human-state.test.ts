@@ -75,16 +75,16 @@ describe('Imported Core human original state',()=>{
   expect(w.piles.find(p=>p.owner.type==='apparel'&&p.owner.pawnId===b.id)?.apparel?.forced).toBe(true);
   expect(w.foodPolicies.some(p=>p.id===1)).toBe(true);expect(w.apparelPolicies!.some(p=>p.id===1)).toBe(true);
  });
- it('retains a single real relation and exact remaining meal/room durations; records old social memory as adapted',()=>{
+ it('retains a single real relation, exact remaining meal/room durations and the original Core social memory age',()=>{
   const w=conversion.world;
   // Core omits startTicks when the actual start is tick zero.
   expect(w.relationships?.links).toEqual([{kind:'lover',aId:Math.min(a.id,b.id),bId:Math.max(a.id,b.id),recordedAt:0}]);
-  expect(a.memories).toEqual([{kind:'ate-fine-meal',expiresAt:w.tick+3000}]);
-  expect(a.roomMemories).toEqual(expect.arrayContaining([{kind:'dining',stage:5,expiresAt:w.tick+4500},{kind:'nuzzled',stage:0,expiresAt:w.tick+5000}]));
+  expect(a.memories).toEqual([{kind:'ate-fine-meal',expiresAt:w.tick+3000,sourceMemoryOrdinal383:0}]);
+  expect(a.roomMemories).toEqual(expect.arrayContaining([{kind:'dining',stage:5,expiresAt:w.tick+4500,sourceMemoryOrdinal383:1},{kind:'nuzzled',stage:0,expiresAt:w.tick+5000,sourceMemoryOrdinal383:2}]));
   const deep=a.social?.memories.find(m=>m.kind==='deep-talk')!;
-  expect(deep.otherId).toBe(b.id);expect(memoryOffset(deep,w.tick)).toBeCloseTo(5);
+  expect(deep.otherId).toBe(b.id);expect(deep.sourceMemoryOrdinal383).toBe(3);expect(deep.core383?.ageCore).toBe(1080000);expect(memoryOffset(deep,w.tick)).toBeCloseTo(5);
   expect(a.social?.memories).toHaveLength(2);
-  expect(conversion.notes.summary('social').adapted).toBeGreaterThan(0);
+  expect([...conversion.notes.tallies.get('social')!.values()]).toContainEqual(expect.objectContaining({def:'DeepTalk',status:'exact',count:1}));
   expect(conversion.notes.summary('social').dropped).toBeGreaterThan(0);
  });
  it('is admitted as a world and round-trips at the current schema',()=>{

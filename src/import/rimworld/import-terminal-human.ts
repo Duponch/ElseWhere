@@ -45,16 +45,24 @@ export function importTerminalHumanMedical(ctx:ImportContext,p:Pawn,node:XmlNode
  };
  const outerMissing=eligible.filter(h=>h.attrs?.Class==='Hediff_MissingPart').flatMap(h=>{const part=partOf(h);return part?[{h,part}]:[];});
  const prosthesisRoots=eligible.filter(h=>h.attrs?.Class==='Hediff_AddedPart').flatMap(h=>{const part=partOf(h),m=lookup(ADDED_PART_MAP,text(h,'def')??'');return part&&m&&!isDropped(m)?[part]:[];});
+ // Adopt prior implants before terminal amputations/wounds can make the
+ // provisional clinical record lethal. Preserve the actual historical birth.
+ for(const h of eligible.filter(h=>h.attrs?.Class==='Hediff_AddedPart')){
+  const def=text(h,'def')??'',part=partOf(h),m=lookup(ADDED_PART_MAP,def);
+  if(!part||!m||isDropped(m)||!tryEdit(d=>{
+   if(['peg-leg','wooden-foot','wooden-hand'].includes(m.to)&&!d.missing.some(x=>x.part===part))d.missing.push({part,bornAt:born(h)!,tended:true});
+   if(!installArtificialPart(d,part,m.to))return false;
+   const entry=d.artificialParts?.find(a=>a.part===part);if(entry)entry.installedAt=born(h)!;
+   for(const marker of d.missing)if(marker.nonFresh&&BODY_PARTS[marker.part]?.parent===part)marker.bornAt=born(h)!;
+   return true;
+  }))notes.def('health',def,'dropped',undefined,'Prothèse terminale non représentable.');
+  else notes.def('health',def,mappingStatus(m),m.to);
+ }
  for(const {h,part} of outerMissing){
   if(outerMissing.some(m=>m.part!==part&&partAncestor(part,m.part))||prosthesisRoots.some(root=>part===root||partAncestor(part,root)))continue;
   if(BODY_PARTS[part]?.parent===null||!tryEdit(d=>{d.missing.push({part,bornAt:born(h)!,...text(h,'isFresh')==='True'?{}:{tended:true as const}});return true;})){
    notes.def('health','Partie manquante (décès)','dropped',undefined,'Anatomie terminale non admise.');
   }else notes.def('health','Partie manquante (décès)','exact',part);
- }
- for(const h of eligible.filter(h=>h.attrs?.Class==='Hediff_AddedPart')){
-  const def=text(h,'def')??'',part=partOf(h),m=lookup(ADDED_PART_MAP,def);
-  if(!part||!m||isDropped(m)||!tryEdit(d=>{if(!d.missing.some(x=>x.part===part))d.missing.push({part,bornAt:born(h)!,tended:true});return installArtificialPart(d,part,m.to);}))notes.def('health',def,'dropped',undefined,'Prothèse terminale non représentable.');
-  else notes.def('health',def,mappingStatus(m),m.to);
  }
  for(const h of eligible.filter(h=>h.attrs?.Class==='Hediff_Injury')){
   const def=text(h,'def')??'',part=partOf(h),m=lookup(INJURY_MAP,def),severity=Math.round((num(h,'severity')??0)*1000);

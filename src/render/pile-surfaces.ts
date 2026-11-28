@@ -7,7 +7,7 @@ import {SHELF_ITEM_SCALE,SHELF_LEVELS} from './shelf-presentation';
 
 export interface PileSurface { x:number;y:number;z:number;scale:number;scaleHeight?:boolean;shelfId?:number;level?:number }
 export interface PileSurfaceReadPair {readonly cells:ReadonlyMap<number,PileSurface>;readonly identities:ReadonlyMap<number,PileSurface>}
-export type PileShelfCell=Pick<Structure,'id'|'orientation'>;
+export type PileShelfCell=Pick<Structure,'id'|'orientation'>&{bookcase?:true};
 type SurfaceReads={cells?:ReadonlyMap<number,PileSurface>;identities?:ReadonlyMap<number,PileSurface>};
 let retained:((world:World)=>PileSurfaceReadPair|undefined)|undefined;
 let application:WeakMap<World,SurfaceReads>|undefined;
@@ -84,7 +84,7 @@ export function pileSurfaces(world:World):ReadonlyMap<number,PileSurface> {
  * collapse into one presentation bundle. No world state is changed. */
 export function pileShelfCells(world:World):ReadonlyMap<number,PileShelfCell>{
   const cells=new Map<number,PileShelfCell>();
-  for(const s of world.structures)if(isShelfKind(s.kind))for(const cell of footprintCells(s))cells.set(cell.z*world.width+cell.x,{id:s.id,orientation:s.orientation});
+  for(const s of world.structures)if(isShelfKind(s.kind))for(const cell of footprintCells(s))cells.set(cell.z*world.width+cell.x,{id:s.id,orientation:s.orientation,...s.kind==='bookcase'||s.kind==='small-bookcase'?{bookcase:true as const}:{}});
   return cells;
 }
 /** Shared exact shelf arithmetic; the owner may retain the closed geometry
@@ -99,6 +99,7 @@ export function pileIdentitySurfacesFromCells(width:number,piles:World['piles'],
   for(const [cell,ids]of byCell){
     const shelf=cells.get(cell)!,angle=shelf.orientation*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle);ids.sort((a,b)=>a-b);
     for(let level=0;level<ids.length;level++){
+      if(shelf.bookcase){const dx=(level-2)*.16;result.set(ids[level]!,{x:dx*c,y:.42,z:-dx*s,scale:.3,scaleHeight:true,shelfId:shelf.id,level});continue;}
       const dx=(level-1)*.13,dz=.16-level*.12;
       result.set(ids[level]!,{x:dx*c+dz*s,y:SHELF_LEVELS[Math.min(level,2)]!,z:dz*c-dx*s,scale:SHELF_ITEM_SCALE,scaleHeight:true,shelfId:shelf.id,level});
     }

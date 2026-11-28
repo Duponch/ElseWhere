@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { World } from '../sim/types';
 import type { Placement } from './primitives';
+import {buildingMaterialColor} from './building-material-color';
 
 export const SANDBAG_HEIGHT=.66;
 
@@ -40,8 +41,10 @@ export function sandbagParts(world:World):Placement[] {
   const parts:Placement[]=[];
   for(const bag of world.structures){
     if(bag.kind!=='sandbags')continue;
+    const pigment=bag.material&&bag.material!=='cloth'?buildingMaterialColor(bag.material):undefined;
+    const dye=(historical:number)=>pigment===undefined?historical:pigment;
     const add=(dx:number,y:number,dz:number,sx:number,sy:number,sz:number,color:number)=>
-      parts.push({targetId:bag.id,key:bag.id,shape:'sandbag',x:bag.x+dx,y,z:bag.z+dz,sx,sy,sz,color});
+      parts.push({targetId:bag.id,key:bag.id,shape:'sandbag',x:bag.x+dx,y,z:bag.z+dz,sx,sy,sz,color:dye(color)});
     add(-.245,.17,-.025,.47,.32,.88,0xd6c8a5);
     add(.245,.17,-.025,.47,.32,.88,0xcabd98);
     // A central upper bag bridges the lower seam. Short end bags complete the

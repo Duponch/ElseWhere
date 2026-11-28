@@ -82,7 +82,7 @@ function withoutResource(list:readonly Resource[],r:Resource):Resource[] {
   return list.slice(0,at).concat(list.slice(at+1));
 }
 /** Shared destructive plant boundary; the cause never creates a harvest. */
-export function damageResource(world:World,r:Resource,amount:number,reason:'fire'|'frost'|'darkness'|'age'|'bullet'|'bomb'|'rotting'|'blight'|'roof'|'fallout'='fire'):boolean {
+export function damageResource(world:World,r:Resource,amount:number,reason:'fire'|'frost'|'darkness'|'age'|'bullet'|'bomb'|'rotting'|'blight'|'roof'|'fallout'|'replacement'='fire'):boolean {
   const max=resourceMaxHp(r);if(!max||!positive(amount)||!world.resources.includes(r))return false;
   const damage=(r.damage??0)+amount;if(damage<max){markPileContentWrite379(r).damage=damage;markResourceChanged(world,r);return true;}
   const ledger=reason==='fire'?ensureFireState(world).ledger:undefined;
@@ -91,7 +91,7 @@ export function damageResource(world:World,r:Resource,amount:number,reason:'fire
   if(neutral===null)return false;
   if(ledger&&(!addSafe(ledger.resources[r.kind]??0,1)||!addSafe(ledger.woodPotentialLost,woodPotential)))return false;
   const jobs=new Set(world.jobs.filter(j=>at(j,r)&&['mine','chop','cut','harvest','extract-tree'].includes(j.kind)).map(j=>j.id));
-  const growth=world.schemaVersion>=382&&r.kind==='tree'&&r.species!==undefined&&reason!=='roof'&&reason!=='frost'?plantGrowth(world,r):0;
+  const growth=world.schemaVersion>=382&&r.kind==='tree'&&r.species!==undefined&&reason!=='roof'&&reason!=='frost'&&reason!=='replacement'?plantGrowth(world,r):0;
   const leavesStump=treeLeavesStump382(world,r,growth);if(leavesStump&&!Number.isSafeInteger(world.nextId+1))return false;
   removeJobs(world,jobs,reason==='roof');const beforeResources=world.resources;world.resources=withoutResource(world.resources,r);
   const stump=leavesStump?treeStump382(world,r,growth,reason==='fire'?'burned-stump':'smashed-stump'):undefined;

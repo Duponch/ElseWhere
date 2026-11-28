@@ -11,6 +11,7 @@ export function gapOrigin(family:Family,row:DefTally):GapOrigin|undefined {
  if(row.origin)return row.origin;
  const reason=normalized(row.note??''),def=normalized(row.def);
  if(family==='plants'&&['smashedstump','choppedstump','burnedtree'].includes(def)&&reason.includes('cadence de deterioration'))return 'model';
+ if(family==='buildings'&&['bookcase','bookcasesmall'].includes(def)&&reason.includes('conteneur core interne'))return 'model';
  if(family==='health'&&(def==='ambrosiatolerance'||def==='ambrosiahigh')&&reason.includes('politique de prise non raccordees'))return 'model';
  if(family==='weapons'&&def==='thrumbohorn'&&reason.includes('cornes individuelles'))return 'model';
  // Unknown definition names are not evidence that a mechanic is missing.

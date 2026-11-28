@@ -1,7 +1,7 @@
 import { painShockThreshold362 } from '../sim/trait-links-362';
 import {firefoamProtectionText290} from './firefoam-inspection-290.ts';
 import {isSchema273OrLater,isSchema280OrLater} from '../sim/schema-compatibility-257.ts';
-import {artificialPartIngredient273} from '../sim/artificial-parts-rules';
+import {artificialPartAvailable273,artificialPartIngredient273} from '../sim/artificial-parts-rules';
 import {isProstheticItem273} from '../sim/prosthetic-content-273';
 import {ITEM_DEFINITIONS} from '../sim/items';
 import {alcoholInspection265} from '../sim/alcohol-rules-265';
@@ -75,7 +75,7 @@ export function healthSurgeryView(pawn:Pawn,world?:World) {
     choices:SURGERY_PARTS.map(part=>({part,label:BODY_PARTS[part].label,
       reason:request?'Une opération est déjà demandée pour ce patient.':surgeryRequestReason(pawn,part,{version:world?.schemaVersion})})),
     removals:world&&isSchema273OrLater(world.schemaVersion)?(pawn.health?.artificialParts??[]).filter(a=>isProstheticItem273(a.kind)).map(a=>({part:a.part,kind:a.kind,label:`${ARTIFICIAL_PARTS[a.kind].label} · ${BODY_PARTS[a.part].label.toLocaleLowerCase('fr-FR')}`,reason:request?'Une opération est déjà demandée pour ce patient.':surgeryRemoveRequestReason273(pawn,a.part,a.kind,{version:world.schemaVersion})})):[],
-    installations:world&&world.schemaVersion>=210?artificialOperationChoices().filter(choice=>isSchema273OrLater(world.schemaVersion)||!isProstheticItem273(choice.implant)).map(choice=>({...choice,
+    installations:world&&world.schemaVersion>=210?artificialOperationChoices().filter(choice=>artificialPartAvailable273(choice.implant,world.schemaVersion)).map(choice=>({...choice,
       reason:request?'Une opération est déjà demandée pour ce patient.':surgeryInstallRequestReason(pawn,choice.part,choice.implant,{version:world.schemaVersion})})):[]};
 }
 
@@ -318,6 +318,7 @@ export function updateHealthInspection(panel:HTMLElement,pawn:Pawn,world?:World)
   const alcohol=alcoholInspection265(pawn),ambrosia=pawn.health?.ambrosia382;
   if(ambrosia?.high)alcohol.push(`Douceur d’ambroisie (${Math.round(ambrosia.high.severity*100)} %)`);
   if(ambrosia?.tolerance)alcohol.push(`Tolérance à l’ambroisie (${Math.round(ambrosia.tolerance.severity*100)} %)`);
+  if(ambrosia?.addiction)alcohol.push(`${ambrosia.addiction.need<=Math.fround(.01)?'Sevrage':'Dépendance'} à l’ambroisie : besoin ${Math.round(ambrosia.addiction.need*100)} %, dépendance ${Math.round(ambrosia.addiction.severity*100)} %.`);
   const alcoholRow=details.querySelector('[data-health="alcohol"]');if(alcoholRow)alcoholRow.textContent=alcohol.join(' · ');
   const anesthetic=details.querySelector('[data-health="anesthetic"]');if(anesthetic)anesthetic.textContent=healthAnestheticText(pawn);
   const crypto=details.querySelector('[data-health="cryptosleep-sickness"]'),sickness=health?.cryptosleepSickness;if(crypto)crypto.textContent=sickness?`${sickness.remainingCore>0?`Mal de cryptosommeil · ${(sickness.remainingCore/2500).toFixed(1)} h restantes`:'Vomissement résiduel'}${sickness.vomit?' · Vomit':''}`:'';

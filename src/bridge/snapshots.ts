@@ -114,6 +114,7 @@ import {validEggPile256} from '../sim/animal-egg-save-v256.ts';
 import {eggSpeciesForItem256} from '../sim/animal-egg-content-v256.ts';
 import {isEggBoxSchema374,EGG_BOX_MAX_CONTENT_374} from '../sim/egg-box-state-374.ts';
 import {unavailableEcologyItem} from '../sim/cave-products-256.ts';
+import {validSpecialTextileTransport383} from '../sim/special-textiles-383.ts';
 import {registerProjectedFactionOwners256} from '../sim/world-faction-projection-save-256.ts';
 import {captureFactionInitializations256,sameFactionInitializations256,type ConfirmedFactionInitializations256} from '../sim/world-faction-no-expansion-ideo-256.ts';
 import {PlanetGeographyTransportEncoder256,PlanetGeographyTransportDecoder256,type PlanetGeographyTransport256} from './planet-geography-transport-256.ts';
@@ -1370,6 +1371,7 @@ export class SnapshotDecoder {
     if(!validPrisonerSurgeryHistoricalTransport280(packet,packet.world.schemaVersion))return resync('Future captive surgery.');
     if(!validApparelTradeHistoricalTransport279(packet,packet.world.schemaVersion))return resync('Future ordinary apparel inventory or trade.');
     if(!validApparelReservesHistoricalTransport278(packet,packet.world.schemaVersion))return resync('Future apparel reserve settings.');
+    if(!validSpecialTextileTransport383(packet,packet.world.schemaVersion))return resync('Future textile content.');
     if(!validVictoryContentHistorical298(packet,packet.world.schemaVersion))return resync('Invalid or future victory content.');
     if(!validWallDoorHistoricalTransport296(packet,packet.world.schemaVersion))return resync('Invalid or future wall-door successor data.');
     if(!validNovelHistoricalTransport295(packet,packet.world.schemaVersion))return resync('Invalid or future Novel/reading data.');

@@ -28,16 +28,16 @@ afterEach(()=>resetNativeResearch());
 
 describe('shared delivered research hierarchy',()=>{
   it('keeps the exact delivered legacy SVG routes and current project coordinates',()=>{
-    expect(researchProjects).toHaveLength(56);expect(researchLinks).toHaveLength(55);
+    expect(researchProjects).toHaveLength(57);expect(researchLinks).toHaveLength(57);
     // Golden requalified on the untouched pre-lot-7 integration copy, after
     // twelve later research additions and the conformed prerequisite table.
-    const paths=researchLinks.filter(([from])=>from!=='electricity').map(([from,to])=>[from,to,researchLinkSvgPath(from,to)]);
+    const paths=researchLinks.filter(([from,to])=>from!=='electricity'&&to!=='bionics').map(([from,to])=>[from,to,researchLinkSvgPath(from,to)]);
     expect(createHash('sha256').update(JSON.stringify(paths)).digest('hex')).toBe('0a5852c0f82d48ba0c5398b3c7a82f93a7b898c7811c33a5cb70ba7bd9bb5b74');
-    expect([RESEARCH_NODE_WIDTH,RESEARCH_NODE_HEIGHT,RESEARCH_GRAPH_WIDTH,RESEARCH_GRAPH_HEIGHT]).toEqual([142,66,850,992]);
+    expect([RESEARCH_NODE_WIDTH,RESEARCH_NODE_HEIGHT,RESEARCH_GRAPH_WIDTH,RESEARCH_GRAPH_HEIGHT]).toEqual([142,66,850,1081]);
     const positions=researchProjects.map(researchNodePosition);
     // The delivered DOM coordinates contain this pre-existing overlap. Native
     // presentation repairs it separately without rewriting the legacy oracle.
-    expect(new Set(positions.map(position=>`${position.x}:${position.y}`)).size).toBe(55);
+    expect(new Set(positions.map(position=>`${position.x}:${position.y}`)).size).toBe(56);
     expect(researchNodePosition(researchProjects.find(project=>project.id==='prosthetics')!)).toEqual(researchNodePosition(researchProjects.find(project=>project.id==='recon-armor')!));
     for(const position of positions){expect(position.x).toBeGreaterThanOrEqual(0);expect(position.y).toBeGreaterThanOrEqual(0);expect(position.x+142).toBeLessThanOrEqual(RESEARCH_GRAPH_WIDTH);expect(position.y+66).toBeLessThanOrEqual(RESEARCH_GRAPH_HEIGHT);}
   });

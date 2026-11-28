@@ -1471,7 +1471,7 @@ export class PawnLayer {
       if(this.graphics){
         const hat=look.simpleHelmet?(SIMPLE_HELMET_COLORS267[look.simpleHelmetMaterial-1]??0x8c5832):look.reconHelmet?APPAREL['recon-helmet'].color:look.helmet?(look.plasteelHelmet?0xa0b2b5:APPAREL['flak-helmet'].color):look.tuque===2?0xb3c0ba:look.tuque===1?APPAREL['cloth-tuque'].color:look.hatColor353??0x8c5832;
         const vestCode=(look.vestTintCode??0)-1,vest=vestCode<0?APPAREL['flak-vest'].color:scratchVestColor.setRGB(Math.floor(vestCode/1024)/31,Math.floor(vestCode/32)%32/31,vestCode%32/31).getHex();
-        const row=this.graphics.registerHumanAppearance({skin:identity.skinColor,hair:identity.hairColor,shirt:scratchColor.getHex(),outerwear:scratchColor.getHex(),pants:ORIGAMI_PANTS_COLORS[look.pants]??ORIGAMI_PANTS_COLORS[0],hat,vest,reconArmor:APPAREL['recon-armor'].color,plate:scratchColor.getHex()});
+        const row=this.graphics.registerHumanAppearance({skin:identity.skinColor,hair:identity.hairColor,shirt:look.shirtColor383??scratchColor.getHex(),outerwear:look.outerColor383??scratchColor.getHex(),pants:look.pantsColor383??ORIGAMI_PANTS_COLORS[look.pants]??ORIGAMI_PANTS_COLORS[0],hat:look.hatColor383??hat,vest:look.vestTintColor??vest,reconArmor:look.reconColor383??APPAREL['recon-armor'].color,plate:scratchColor.getHex()});
         shape.setW(index,variant[3]+row*32);
       }
       equipment.setXYZW(index,equipmentCode,look.silhouette,(look.vest?1:0)+(look.simpleHelmet?10:look.reconHelmet?4:look.helmet?2:look.tuque===2?8:look.tuque===1?6:look.hat353===1?12:look.hat353===2?14:0)+(look.vestTintCode??0)/65536,look.pants+(look.simpleHelmet?look.simpleHelmetMaterial/16:look.plasteelHelmet?.5:0));

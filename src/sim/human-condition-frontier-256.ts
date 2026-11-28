@@ -11,12 +11,12 @@ import {BACKGROUND_SKILL_IDS,backgroundSkillRefusal} from './colonist-background
 import type {MedicalRecord,MedicalRandom} from './injury-types.ts';
 import type {Pawn,World} from './types.ts';
 import {forgetHumanMemory382} from './human-alzheimer-382.ts';
-import {advanceAmbrosiaClinical382} from './ambrosia-clinical-382.ts';
+import {activeAmbrosiaHediffs383,advanceAmbrosiaClinical382} from './ambrosia-clinical-382.ts';
 export type HumanConditionOwner256={kind:'map';world:World}|{kind:'caravan';schemaVersion?:number}|{kind:'world-pawn';schemaVersion?:number};
 /** Same actual actor/record/owner clock. WorldPawn admission intentionally
  * cannot start a new mental episode, as the primary StateCanOccur refuses it. */
 export function humanConditionMedicalFrontier256(p:Pawn,record:MedicalRecord,clock:number,draw:MedicalRandom,owner:HumanConditionOwner256,actualCommitPawn?:Pawn):AnimalConditionMedicalFrontier256|undefined {
- if(!record.animalAgeConditions&&p.mental?.crisis?.kind!=='confused-wander'&&!record.toxicBuildup&&!record.ambrosia382)return;
+ if(!record.animalAgeConditions&&p.mental?.crisis?.kind!=='confused-wander'&&!record.toxicBuildup&&!(record.ambrosia382&&activeAmbrosiaHediffs383(record)))return;
  if(record.body)throw Error('Human condition frontier requires the actual human record');
  const version=owner.kind==='map'?owner.world.schemaVersion:owner.schemaVersion??256;
  if(version<382&&record.humanHealthScale!==undefined&&record.animalAgeConditions?.cases.some(c=>c.kind==='Alzheimers'))throw Error('Actual native Human Alzheimer memories and conditional thoughts are not bound');
@@ -44,7 +44,7 @@ export function humanConditionMedicalFrontier256(p:Pawn,record:MedicalRecord,clo
   step(current){
    if(current!==record||record.tick!==last+1||done)throw Error('Human condition frontier lost its actual original');last=record.tick;
    for(let core=(record.tick-1)*10+1;core<=record.tick*10&&!record.death;core++){
-    if(record.ambrosia382)advanceAmbrosiaClinical382(record,clinicalId,medicalCivilCore271(record,core)+phase);
+    if(record.ambrosia382&&activeAmbrosiaHediffs383(record))advanceAmbrosiaClinical382(record,clinicalId,medicalCivilCore271(record,core)+phase,owner.kind==='world-pawn');
     tickAnimalConditionTends256(record);
     advanceAnimalAgeConditionInterval256(record,{actorId:clinicalId,atCore:core,civilCore:medicalCivilCore271(record,core)+phase,deltaCore:1,random,bindings});
     for(const c of record.animalAgeConditions?.cases??[])if(c.kind==='Dementia'&&!bindings.deferNewCondition?.(c)){
