@@ -195,7 +195,7 @@ test('drafted Capture: the downed outlaw is carried to the prison bed by the dra
  const {world:w,actorId,patientId,bedId}=prisonerUiFixture(),a=w.pawns.find(p=>p.id===actorId)!,patient=w.pawns.find(p=>p.id===patientId)!;
  ok(w,{type:'prison-bed',bedId,enabled:true});ok(w,{type:'draft',pawnIds:[actorId],enabled:true});
  const menu=await rightClick(w,[actorId],{x:patient.x,z:patient.z},patientId);
- const capture=rowLabelled(menu,/^Prioriser : Capturer/)!;expect(capture).toBeDefined();
+ const capture=rowLabelled(menu,/^Capturer/)!;expect(capture).toBeDefined();
  expect(lastRows(menu)[0]).toBe(capture);
  await capture.controls![0]!.onActivate();
  expect(menu.sent).toEqual([{type:'order-capture',pawnId:actorId,patientId,queue:false}]);

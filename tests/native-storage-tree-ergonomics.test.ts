@@ -115,7 +115,7 @@ describe('compact native storage preserves permissions and local navigation',()=
     const corpses=STORAGE_FILTER_TREE.find(node=>node.id==='corpses')!,leaves=storageNodeLeaves(corpses);
     const allowed=leaves.filter(shelfControlOptions.fixedAllows!);
     const f=await storageFixture('shelf',(_world,shelf)=>Object.assign(shelf.shelf!.settings,storageTreePermissions(new Set([allowed[0]!]))));
-    expect(f.page.inspectTab).toMatchObject({id:'storage',width:300,height:480});expect(f.page.actions?.some(action=>/appliquer/i.test(action.label))).toBe(false);
+    expect(f.page.inspectTab).toMatchObject({id:'storage',width:480,height:760});expect(f.page.actions?.some(action=>/appliquer/i.test(action.label))).toBe(false);
     expect(findRow(f.page,'storage-node-corpses').tree?.state).toBe('mixed');
     const click=findControl(f.page,'storage-node-corpses-permission');
     // A real confirmed policy update intervenes without refreshing the drawn page.

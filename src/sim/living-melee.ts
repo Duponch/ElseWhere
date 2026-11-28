@@ -28,6 +28,7 @@ import { cancelAnimalPredation } from './wildlife-predation.ts';
 import { mechaAssessment,commitMechanoidImpact } from './mechanoid-health.ts';
 import { isManhunterRevengeSchema348,rollManhunterOnHarm348 } from './animal-manhunter-revenge-348.ts';
 import { delayMechanoidImpact,mechanoidProtection } from './mechanoid-impact.ts';
+import {notifyVisitorHarm384} from './visitor-hostility-384.ts';
 
 /** The same anatomical transaction serves both directions of interspecies
  * combat. Recovery is installed before injury can interrupt either actor. */
@@ -79,7 +80,7 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
       if(isManhunterRevengeSchema348(w.schemaVersion))rollManhunterOnHarm348(w,target,combatTargetKey(attacker),randomState,core);
     }
     else if(isMechanoidTarget(target)){if(!commitMechanoidImpact(w,target,impact.record,randomState,core))throw new Error('Mechanical melee transaction refused');}
-    else target.health=impact.record;
+    else {target.health=impact.record;if(target.visitor&&w.schemaVersion>=384)notifyVisitorHarm384(w,target,isPawnTarget(attacker)?attacker:undefined,impact.totalDamageDealt);}
   }
   w.rng=randomState.rng;
   if(isAnimalTarget(target))delayAnimalImpact(target,core,stun||!!(options.surprise&&options.surpriseStun),

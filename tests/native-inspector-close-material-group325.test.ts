@@ -19,8 +19,10 @@ function host(state:NativeUiState,withClosePage=true){
 async function storageFixture(withClosePage=true){
  const world=createWorld(325,16,16),pile:World['stockpiles'][number]={id:world.nextId++,x:7,z:8,priority:3,capacity:75,filters:{wood:true,food:true}};world.stockpiles=[pile];delete world.tiles[8*world.width+7]!.fogged;
  const state=baseState(world);state.selectedObjects=[{kind:'stockpile',id:pile.id}];const h=host(state,withClosePage);
- await h.page!.actions!.find(c=>c.id==='stockpile-settings')!.onActivate();expect(h.custom?.id).toBe('inspect-storage-'+pile.id);
- const rotten=h.page!.rows.find(r=>r.id==='rotten')!.controls![0]!;await rotten.onActivate();expect(pile.allowRotten).toBe(false);return {world,state,h};
+ // The historical modal has become Core's actual storage tab. Exercise the
+ // same retained-page close contract through its real current entry point.
+ await h.page!.rows.flatMap(r=>r.controls??[]).find(c=>c.id==='pane-tab-storage')!.onActivate();expect(h.custom?.inspectTab?.id).toBe('storage');
+ const rotten=h.page!.rows.find(r=>r.id==='storage-freshness')!.controls![1]!;await rotten.onActivate();expect(pile.allowRotten).toBe(false);return {world,state,h};
 }
 test('storage inspector close releases the retained custom page after a real policy repaint',async()=>{
  for(const method of ['X/Escape','Fermer'] as const){const f=await storageFixture(),before=JSON.stringify(f.world);

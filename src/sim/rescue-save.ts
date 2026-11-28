@@ -66,7 +66,7 @@ export function validateRescues(world:World,onlyArrestDomain=false,onlyBedIds?:R
       if(actor.orders.active!=='rescue'||actor.orders.queue.length||actor.priorityWork||actor.surgery||actor.animalCare||actor.animalHandling||actor.hunting||actor.research||actor.equipmentTask||actor.burial||actor.cleaning||actor.firefighting||actor.trade||actor.melee?.order||actor.shooting?.order||actor.tactics)errors.push('Invalid arrest authority.');
       if(t.phase==='carry'&&bed&&actor.path.length&&!same(actor.path.at(-1)!,bed))errors.push('Invalid arrest carry route.');
     }else{
-      if(patient?.visitor&&(world.schemaVersion<237||t.capture||actor.orders.active!=='rescue'
+      if(patient?.visitor&&!(world.schemaVersion>=384&&t.capture)&&(world.schemaVersion<237||t.capture||actor.orders.active!=='rescue'
         ||rescueContinuationReason(world,actor,patient)||t.phase==='carry'&&patient.visitor.medicalGuestAt===undefined))errors.push('Invalid visitor rescue admission or explicit authority.');
       if(!patient||patient===actor||(t.capture?!!captureReason(world,actor,patient,true):!wantsRescue(patient,actor.orders.active==='rescue'))||patient.rescue||patients.has(t.patientId)||world.schemaVersion>=233&&patientClaimed(world,t.patientId,actor))errors.push('Invalid or duplicate rescue patient.');
       if(!bed||!patient||!rescueBedAvailable(world,bed,patient,actor.id,!!t.capture,t.bedSlot)||beds.has(bedKey))errors.push('Invalid or duplicate rescue bed.');

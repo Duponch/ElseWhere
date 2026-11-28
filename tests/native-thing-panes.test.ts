@@ -135,7 +135,7 @@ describe('a building: the pane of InspectPaneUtility with its tabs, gizmos and i
   });
 });
 
-describe('a shelf and a stockpile zone: the Stockage tab at ITab_Storage size (300 × 480)', () => {
+describe('a shelf and a stockpile zone: the unified storage geometry (480 × 760)', () => {
   it('opens on both, and a zone has no hit points bar (it is not a Thing)', () => {
     const world = createWorld(5301, 16, 16);
     const zone = { id: world.nextId++, x: 7, z: 8, priority: 3, capacity: 75, filters: { wood: true, food: true } };
@@ -143,9 +143,9 @@ describe('a shelf and a stockpile zone: the Stockage tab at ITab_Storage size (3
     world.stockpiles = [zone]; world.structures.push(shelf); for (const x of [7, 9]) delete world.tiles[8 * world.width + x]!.fogged;
     setNativeInspectorTab('storage');
     const onZone = inspector(world, { selectedObjects: [{ kind: 'stockpile', id: zone.id }] }).page;
-    expect(onZone.inspectTab).toEqual({ id: 'storage', width: 300, height: 480, margin: 10 }); expect(onZone.rows.some(row => row.id === 'pane-gauges')).toBe(false);
+    expect(onZone.inspectTab).toEqual({ id: 'storage', width: 480, height: 760, margin: 18 }); expect(onZone.rows.some(row => row.id === 'pane-gauges')).toBe(false);
     const onShelf = inspector(world, { selectedObjects: [{ kind: 'structure', id: shelf.id }] }).page;
-    expect(onShelf.inspectTab).toMatchObject({ id: 'storage', width: 300, height: 480 }); expect(onShelf.rows.some(row => row.id === 'pane-gauges')).toBe(true);
+    expect(onShelf.inspectTab).toMatchObject({ id: 'storage', width: 480, height: 760 }); expect(onShelf.rows.some(row => row.id === 'pane-gauges')).toBe(true);
     expect(onShelf.rows.some(row => row.controls?.some(control => control.id === 'storage-copy'))).toBe(true);
     setNativeInspectorTab('none');
   });

@@ -85,7 +85,7 @@ export function validPrisonerPawnShape(p:Record<string,unknown>,version:number,w
   if(active&&!validActiveBreakoutPawn(p as unknown as Pawn))return false;
   if(object(p.melee)&&object(p.melee.order)&&p.melee.order.auto==='prison-break'&&!active)return false;
   const r=p.recruitment;
-  if(r!==undefined&&(!object(r)||!keys(r,['capturedAt','recruitedAt','fromFaction','raidGroup'])||!integer(r.capturedAt,0,w.tick)||!integer(r.recruitedAt,r.capturedAt,w.tick)||r.fromFaction!=='outlaws'||r.raidGroup!==undefined&&!integer(r.raidGroup,1)))return false;
+  if(r!==undefined&&(!object(r)||!keys(r,['capturedAt','recruitedAt','fromFaction','raidGroup'])||!integer(r.capturedAt,0,w.tick)||!integer(r.recruitedAt,r.capturedAt,w.tick)||r.fromFaction!=='outlaws'&&!(version>=384&&r.fromFaction==='outlanders'&&r.raidGroup===undefined)||r.raidGroup!==undefined&&!integer(r.raidGroup,1)))return false;
   if(colony&&object(r)&&(Number(r.recruitedAt)>Number(s.capturedAt)||r.raidGroup!==undefined&&(!w.raids||Number(r.raidGroup)>w.raids.serial)))return false;
   const t=p.ward;if(t===undefined)return true;
   if(!object(t)||!integer(t.patientId,1,w.nextId-1)||!cell(t.spot,w))return false;

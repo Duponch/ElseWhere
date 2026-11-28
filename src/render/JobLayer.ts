@@ -11,6 +11,7 @@ import type { Placement } from './primitives';
 import type { World, Job } from '../sim/types';
 import { footprintCells, STRUCTURE_DEFINITIONS } from '../sim/definitions';
 import { jobDuration } from '../sim/farming';
+import { workProgress } from '../sim/work-progress';
 import { WORLD_SCALE } from '../world/scale';
 import { hasDesignationPictogram } from './DesignationIconLayer';
 import { buildingMaterialColor } from './building-material-color';
@@ -21,14 +22,22 @@ import type { ConstructionPreviewPlacement, ConstructionPreviewSpec } from './co
  * World, or the executed World under confirmed intentions). */
 interface JobMarkerParts {orders:Placement[];intentSolids:Placement[];frames:Placement[];progress:Placement[];
   ghosts:{world?:World;specs:ConstructionPreviewSpec[];outline:ConstructionPreviewPlacement[]}}
+/** Use the exact rendered count as the adoption key, including fractional
+ * work. A fixed 5% bucket could skip several tiles of a large Core frame. */
+export function frameProgressTileCount(world:World,job:Job,cellCount?:number):number {
+  if(job.construction!=='frame'||!constructsSomething(job))return 0;
+  const done=workProgress(job);if(done<=0)return 0;
+  const total=(cellCount??footprintCells(job).length)*4;
+  return Math.min(total,Math.ceil(done/jobDuration(world,job)*total));
+}
 /** Core Frame.DrawAt: four corner marks of min(width,length)*0.38 inside the
- * footprint, then ceil(percent*width*length*4) half-cell tiles laid row by row
- * from the lower corner (here at floor level, under the ghost). */
-function frameMarks(job:Job,cells:readonly {x:number;z:number}[],percent:number|undefined,frame:boolean,frames:Placement[],progress:Placement[]):void {
+ * rotated footprint, then ceil(percent*width*length*4) half-cell tiles laid
+ * row by row. Both are unlit markers drawn above the translucent ghost. */
+function frameMarks(job:Job,cells:readonly {x:number;z:number}[],count:number,frames:Placement[],progress:Placement[]):void {
   let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
   for(const c of cells){minX=Math.min(minX,c.x);maxX=Math.max(maxX,c.x);minZ=Math.min(minZ,c.z);maxZ=Math.max(maxZ,c.z);}
   const width=maxX-minX+1,length=maxZ-minZ+1,cx=(minX+maxX)/2,cz=(minZ+maxZ)/2,color=buildingMaterialColor(job.material,FRAME_WOOD)??FRAME_WOOD;
-  if(frame){
+  {
     const size=Math.min(width,length)*.38,bar=.07;
     for(const dx of [-1,1])for(const dz of [-1,1]){
       const ox=cx+dx*(width/2-size/2),oz=cz+dz*(length/2-size/2);
@@ -36,11 +45,13 @@ function frameMarks(job:Job,cells:readonly {x:number;z:number}[],percent:number|
       frames.push({targetId:job.id,x:ox+dx*(size-bar)/2,z:oz,y:FRAME_MARK_Y,sx:bar,sy:.016,sz:size,color});
     }
   }
-  if(!percent||percent<=0)return;
-  const columns=width*2,count=Math.min(columns*length*2,Math.ceil(percent*width*length*4));
+  if(count<=0)return;
+  const columns=width*2;
   for(let j=0;j<count;j++){
     const row=Math.floor(j/columns),column=j-row*columns;
-    progress.push({targetId:job.id,x:minX-.25+column*.5,z:minZ-.25+row*.5,y:FRAME_TILE_Y,sx:.44,sy:.012,sz:.44,color});
+    // Core fills from south (+Z in our local convention, the reverse of its
+    // Unity coordinate). This applies to both imported and native frames.
+    progress.push({targetId:job.id,x:minX-.25+column*.5,z:maxZ+.25-row*.5,y:FRAME_TILE_Y,sx:.44,sy:.012,sz:.44,color});
   }
 }
 /** Above a laid floor and the lifted floor ghost, under every furniture base. */
@@ -69,7 +80,7 @@ function readJobMarkerParts(jobs:readonly Job[],cutaway:boolean,physical?:World,
       if(constructsSomething(job)){
         const ghost=ghostWorld&&job.wallDoor296?.manual!==false?constructionGhostSpec(job,ghostWorld):undefined;
         if(ghost)specs.push(ghost);
-        if(physical)frameMarks(job,cells,job.progress/jobDuration(physical,job),job.construction==='frame',frames,progress);
+        if(physical&&job.construction==='frame')frameMarks(job,cells,frameProgressTileCount(physical,job,cells.length),frames,progress);
         continue;
       }
       // Automatic sowing is not a player designation. Explicit order icons
@@ -103,7 +114,7 @@ function constructsSomething(job:Job):boolean {
 function writeJobMarkers(parts:JobMarkerParts,group:THREE.Group,batches:BoxBatches,ghosts?:ConstructionGhosts,cutaway=false):void {
     const {orders,intentSolids,frames,progress}=parts;
     batches.set(group, 'job-orders', orders.map(p => ({ ...p, sx: 0.9, sy: 0.025, sz: 0.9 })), 'overlay', false);
-    batches.set(group, 'job-solids', [...intentSolids.map(p=>({...p,color:p.color??0x9f7e52})),...frames.map(p => ({ ...p, color: p.color??0x9f7e52 })), ...progress.map(p => ({ ...p, color: p.color??0xa6916e }))]);
+    batches.set(group, 'job-solids', [...intentSolids.map(p=>({...p,color:p.color??0x9f7e52})),...frames.map(p => ({ ...p, color: p.color??0x9f7e52 })), ...progress.map(p => ({ ...p, color: p.color??0xa6916e }))],'marker',false);
     ghosts?.present(parts.ghosts.world,parts.ghosts.specs,parts.ghosts.outline,cutaway);
   }
 

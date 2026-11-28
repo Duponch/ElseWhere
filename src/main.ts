@@ -100,7 +100,7 @@ import {portraitDataUrl,portraitExpressionOf,setPortraitPersonalizedTextures} fr
 import {updatePawnAppearanceInspection} from './ui/pawn-appearance-inspection';
 import {pawnBaseColor} from './render/pawn-appearance-shape';
 import { createColonyEconomyUI } from './ui/colony-economy';
-import {QUALITY_LABELS} from './sim/equipment-rules';
+import {QUALITY_LABELS,equippedWeapon,isRangedWeaponItem} from './sim/equipment-rules';
 import {structureBeauty} from './sim/room-beauty';
 import { floraDefinition } from './sim/biome-flora';
 import { updateBurialControls } from './ui/burial-controls';
@@ -182,7 +182,7 @@ import { isColonist,activeThreat } from './sim/affiliation';
 import { prisonBreakActive } from './sim/prison-break-state';
 import { ShootingControls } from './ui/shooting-controls';
 const shootingControls=new ShootingControls();
-import { createDraftControls,updateDraftControls,toggleDraft,draftLabel } from './ui/drafting-controls';
+import { createDraftControls,updateDraftControls,toggleDraft,draftLabel,draftedPawns } from './ui/drafting-controls';
 import { apparelProjection,apparelAppearance } from './render/character-apparel';
 import { createEquipmentInspection,updateEquipmentInspection } from './ui/equipment-inspection';
 import { equipmentProjection,equipmentDescription } from './render/character-equipment';
@@ -1386,6 +1386,7 @@ function applyNativeViewControl(action:NativeHudViewAction):void {
 }
 function readNativeState():NativeUiState {
   if(nativeUi){const material=selectedConstructionMaterial(currentTool);if(material&&material!==nativeConstructionMaterial){nativeConstructionMaterial=material;renderer?.setConstructionMaterial(material);}}
+  if(shootingControls.active&&(!snapshot||!selectedAttackPawns(snapshot,shootingControls.mode!).length))shootingControls.cancel();
   return {world:snapshot,epoch:session.generation,publicationRevision:nativePublicationRevision,campaign:campaignOnly,panel:currentPanel,category:currentCategory,tool:currentTool,
     orientation:placementOrientation,constructionMaterial:nativeConstructionMaterial,creationStorage:nativeCreationStorage,selectedPawnIds:[...selection.ids],selectedCell,
     selectedObjects,campProgress:nativeCampProgress,caravanProgress:nativeCaravanProgress,
@@ -1393,7 +1394,7 @@ function readNativeState():NativeUiState {
     selectedMechanoidId:selectedPawn!==undefined&&snapshot?.mechanoids?.some(actor=>actor.id===selectedPawn)?selectedPawn:undefined,
     speed:currentSpeed,hasGame:session.hasWorld,busy:session.busy||replacingWorld||waitingRequests.size>0,
     fault:simulationStopped?'La simulation s’est arrêtée. Rechargez une colonie validée.':graphicsFault?'Le rendu doit être rétabli.':undefined,
-    saves:saveStorageReady?session.saves():[],planColor369:nativePlanColor369};
+    saves:saveStorageReady?session.saves():[],planColor369:nativePlanColor369,attackTargetMode:shootingControls.mode};
 }
 function nativeActions():NativeUiActions {
   return {
@@ -1406,6 +1407,15 @@ function nativeActions():NativeUiActions {
       renderState();return result;
     },
     panel:panel=>switchPanel(panel),category:setCategory,tool:setTool,selectPawn,
+    targetAttack:mode=>{
+      const active=shootingControls.mode===mode?null:mode;
+      nativeCustomPage=undefined;nativeToolPalette=undefined;setPanel(null,true);applyTool('select');
+      if(active&&snapshot&&selectedAttackPawns(snapshot,active).length){
+        shootingControls.mode=active;
+        notify('Choisissez une cible sur la carte. Échap ou clic droit : annuler.');
+      }
+      renderState();
+    },
     speed:value=>{learningRuntime?.speed(value);const token=client.getThreatPauseToken();return changeSpeed(value,token);},rotate:direction=>{if(isShipComputerSensorsKind298(currentTool))return;placementOrientation=((placementOrientation+direction+4)%4) as Orientation;renderer?.setPlacementRotation(placementOrientation);refreshNativeUi();},
     material:material=>{if(isShipComputerSensorsKind298(currentTool))return;if(!tutorialAllows({tag:tutorialStuffTag349(currentTool,material)})||!nativeConstructionChoices.choose(currentTool,material))return;nativeConstructionChoiceKey='';nativeConstructionMaterial=material;renderer?.setConstructionMaterial(material);refreshNativeUi();},
     creationStorage:settings=>{nativeCreationStorage=structuredClone(settings);refreshNativeUi();},
@@ -1706,6 +1716,9 @@ function syncArchitectAvailability(force=false):void {
   }
 }
 function selectedColonyIds():number[]{return snapshot?.pawns.filter(p=>selection.ids.has(p.id)&&isColonist(p)&&!p.prisoner).map(p=>p.id)??[];}
+function selectedAttackPawns(world:World,type:'shoot'|'melee',targetId?:number):Pawn[]{
+  return draftedPawns(world.pawns.filter(p=>selection.ids.has(p.id)&&p.id!==targetId)).filter(p=>type==='melee'||isRangedWeaponItem(equippedWeapon(world,p)?.item));
+}
 function renderWildlife(world:World){updateWildlifePanel(el('wildlife-content'),world,id=>selectPawn(id),()=>void attempt(async()=>{await client.command({type:'enable-wildlife'});renderState();}),[...selection.ids],id=>void attempt(async()=>{await client.command({type:'shoot',pawnIds:selectedColonyIds(),targetId:id});renderState();}),id=>void attempt(async()=>{await client.command({type:'melee',pawnIds:selectedColonyIds(),targetId:id});renderState();}),(id,enabled)=>void attempt(async()=>{await client.command({type:'hunt',animalId:id,enabled});renderState();}),(id,enabled)=>void attempt(async()=>{await client.command({type:'tame',animalId:id,enabled});renderState();}));}
 function setPanel(panel: Panel, preserveTool = false) {
   if(nativeUi){
@@ -1910,8 +1923,9 @@ function pickCell(x: number, z: number, preferred?: MapObjectSelection) {
   if(applyArmedDevAction(x,z))return;
   if(shootingControls.active){
     if(!knownPosition256(snapshot,{x,z})){shootingControls.cancel();renderState();return;}
-    const target=shootingControls.mode==='melee'?snapshot.structures.find(s=>isBarrier(s)&&s.x===x&&s.z===z):undefined;
-    shootingControls.cancel();if(target)void attempt(async()=>{await client.command({type:'melee',pawnIds:selectedColonyIds(),targetId:target.id,structure:true});renderState();});else renderState();return;
+    const target=shootingControls.mode==='melee'?snapshot.structures.find(s=>isBarrier(s)&&(preferred?.kind==='structure'?s.id===preferred.id:s.x===x&&s.z===z)):undefined;
+    const pawnIds=selectedAttackPawns(snapshot,'melee').map(p=>p.id);
+    shootingControls.cancel();if(target&&pawnIds.length)void attempt(async()=>{await client.command({type:'melee',pawnIds,targetId:target.id,structure:true});renderState();});else renderState();return;
   }
   if (currentTool !== 'select') {
     const tool = currentTool;
@@ -1979,6 +1993,7 @@ function designateArea(action: AreaAction, from: Cell, to: Cell) {
   });
 }
 function clearSelection() {
+  shootingControls.cancel();
   resetNativeInspectorSession();
   nativeHudHiddenInspectorKey=undefined;
   selection.clear();renderer?.setSelectedPawns(selection.ids);orderMenu.close();
@@ -1987,6 +2002,7 @@ function clearSelection() {
 }
 function selectObjects(objects:MapObjectSelection[],additive=false):void {
   if(!snapshot||replacingWorld||frontMenu.isOpen())return;
+  if(shootingControls.active){shootingControls.cancel();renderState();return;}
   nativeHudHiddenInspectorKey=undefined;
   selectedObjects=mergeMapObjectGroups(snapshot,selectedObjects,objects,additive);
   selectedObject=selectedObjects[0];selectedCell=selectedObject?mapObjectGroupCells(snapshot,[selectedObject])[0]?.[0]:undefined;
@@ -3284,7 +3300,7 @@ async function prepareWorldView(): Promise<void> {
         syncAudioSources(snapshot,view.camera);
       audio.update({ presentedTick: view.tick, paused: view.paused || frontMenu.isOpen() || replacingWorld, hidden: document.hidden, speed: currentSpeed });
     };
-    renderer.onSelection=gesture=>{if(shootingControls.active){const targetId=gesture.ids[0];if(targetId!==undefined){const type=shootingControls.mode!;shootingControls.cancel();void attempt(async()=>{const direct:Command={type,pawnIds:selectedColonyIds(),targetId};for(const command of snapshot?personalOrderCommands378(snapshot,direct,gesture.additive):[direct])await client.command(command);renderState();});}return;}selectPawns(gesture);};
+    renderer.onSelection=gesture=>{if(shootingControls.active){const targetId=gesture.ids.length===1?gesture.ids[0]:undefined;if(targetId!==undefined&&snapshot){const type=shootingControls.mode!,world=snapshot,pawnIds=selectedAttackPawns(world,type,targetId).map(p=>p.id);shootingControls.cancel();renderState();if(pawnIds.length)void attempt(async()=>{const direct:Command={type,pawnIds,targetId};for(const command of personalOrderCommands378(world,direct,gesture.additive))await client.command(command);renderState();});}return;}selectPawns(gesture);};
     renderer.onObjectSelection=selectObjects;
     renderer.onHover=cell=>{hoveredCell=cell;if(cell)hoverReadoutLayout?.resume();updateMapHover(true);};
     renderer.onCarpetEyedropper=cell=>{if(!snapshot||replacingWorld||frontMenu.isOpen())return;const floor=carpetEyedropper(snapshot,currentTool,cell);if(!floor){audio.playInterface('ui.reject');return;}if(floor!==currentTool)applyTool(floor);};

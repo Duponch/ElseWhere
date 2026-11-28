@@ -17,7 +17,7 @@ export const draftedOrdersActive346=(version:number):boolean=>Number(version)>=D
  * consume (234), drafted tend (233) and turret reload (193) keep their own
  * older admissions in the engine. */
 export function draftedOrderAdmitted346(world:Pick<World,'schemaVersion'>,command:Command):boolean {
-  return draftedOrdersActive346(world.schemaVersion)&&(command.type==='order-equipment'||command.type==='order-capture');
+  return draftedOrdersActive346(world.schemaVersion)&&(command.type==='order-equipment'||command.type==='order-capture'||world.schemaVersion>=384&&command.type==='order-arrest');
 }
 
 /** An ordered (not automatic) equip, wear or drop of a drafted colonist. */

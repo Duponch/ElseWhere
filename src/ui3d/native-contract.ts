@@ -118,7 +118,7 @@ export interface NativeRow {
    * than of the open inspector tab. */
   inspectPane?:true;
   /** Semantic activity ink, resolved against the chosen interface theme. */
-  inspectInk?:'text'|'subtle'|'richAction'|'royal'|'positive'|'negative'|'painSevere';
+  inspectInk?:'text'|'subtle'|'richAction'|'activity'|'royal'|'positive'|'negative'|'painSevere';
   /** Inspect pane gauges (Core `InspectPaneFiller`: 93 × 16, 6 apart). A gauge
    * with a select opens it on click (allowed area). */
   gauges?:readonly {id:string;label:string;fill:number;color:string;hint:string;select?:NativeControl['select']}[];
@@ -215,6 +215,7 @@ export interface NativeUiState {
   saves:readonly SavedColony[];
   /** Schema 369: the colour of the Planifier tool. */
   planColor369?:import('../sim/plans-369').PlanColor369;
+  attackTargetMode?:'shoot'|'melee'|null;
 }
 export interface NativeUiActions {
   command:(command:Command)=>Promise<unknown>;
@@ -224,6 +225,8 @@ export interface NativeUiActions {
   category:(category:ArchitectCategory)=>void;
   tool:(tool:Tool)=>void;
   selectPawn:(id:number)=>void;
+  /** Core equipment/melee target gizmos, distinct from a contextual attack. */
+  targetAttack?:(mode:'shoot'|'melee')=>void;
   speed:(speed:number)=>void|Promise<unknown>;
   rotate:(direction:number)=>void;
   material:(material:ConstructionMaterial)=>void;

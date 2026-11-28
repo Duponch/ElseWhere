@@ -45,12 +45,12 @@ test('adult arrest chance follows Social and normalized Manipulation, with autom
   p.background={childhood:'quiet-child'};expect(arrestAcceptChance(a,p)).toBe(1);
 });
 
-test('admission is a forced free-adult crisis service and excludes hostility, provenance and previous schemas',()=>{
+test('Core admission requires a drafted actor and excludes hostility, infants, conflicting provenance and previous schemas',()=>{
   const {w,a,p}=camp();a.priorities.warden=0;a.priorities.basic=0;expect(arrestReason(w,a,p)).toBeUndefined();
   p.mental!.crisis={kind:'berserk',age:0,target:null,waitUntil:w.tick,targetId:null,jobUntilCore:null};expect(arrestReason(w,a,p)).toBeDefined();
-  p.mental!.crisis={kind:'sad-wander',age:0,target:null,waitUntil:w.tick};p.age={...legacyHumanAge(),biologicalTicks:17*HUMAN_YEAR_TICKS};expect(arrestReason(w,a,p)).toBeDefined();
+  p.mental!.crisis={kind:'sad-wander',age:0,target:null,waitUntil:w.tick};p.age={...legacyHumanAge(),biologicalTicks:2*HUMAN_YEAR_TICKS};expect(arrestReason(w,a,p)).toBeDefined();
   p.age=legacyHumanAge();p.surgeryRequest={part:'left-arm',requestedAt:w.tick};expect(arrestReason(w,a,p)).toBeDefined();delete p.surgeryRequest;
-  a.draft={lastActiveTick:w.tick,target:null,queue:[]};expect(arrestReason(w,a,p)).toBeDefined();delete a.draft;
+  delete a.draft;expect(arrestReason(w,a,p)).toMatch(/Mobilisez/);
   w.schemaVersion=212 as World['schemaVersion'];expect(arrestReason(w,a,p)).toBeDefined();
 });
 
@@ -68,11 +68,12 @@ test('successful pickup keeps identity, recruitment and clothing, grounds the sa
   addMaterial(w,'apparel',1,{type:'apparel',pawnId:p.id},'cloth-shirt');
   const shirt=w.piles.find(i=>i.item==='cloth-shirt')!;shirt.apparel=newApparelState('cloth-shirt');refreshStock(w);
   p.mental!.below=[1800,900,150];p.mental!.cooldown=321;p.mental!.catharsis=[w.tick+100];
+  const wander=p.mental!.wander&&structuredClone(p.mental!.wander);
   const skills=p.skills,recruitment=p.recruitment,faction=p.faction,rng={rng:w.rng};healthRandom(rng);
   pickup(w,a,p);
   expect(w.rng).toBe(rng.rng);expect(w.pawns).toContain(p);expect(p.skills).toBe(skills);expect(p.recruitment).toBe(recruitment);expect(p.faction).toBe(faction);
   expect(p.prisoner).toMatchObject({capturedAt:w.tick,mode:'maintain'});expect(p.hostilityResponse).toBeUndefined();
-  expect(p.mental).toEqual({below:[0,0,0],cooldown:321,catharsis:[w.tick+100]});
+  expect(p.mental).toEqual({below:[0,0,0],cooldown:321,catharsis:[w.tick+100],...wander?{wander}:{}});
   expect(w.piles.find(i=>i.id===weaponId)!.owner.type).toBe('ground');expect(w.piles.find(i=>i.id===shirt.id)).toBe(shirt);
   expect(shirt.owner).toEqual({type:'apparel',pawnId:p.id});expect(carrierOf(w,p.id)).toBe(a);
   expect(validateWorld(w)).toEqual([]);
@@ -107,13 +108,13 @@ test('a full physical floor postpones the contact before RNG, status and equipme
   expect(a.rescue?.phase).toBe('carry');expect(w.piles.find(i=>i.id===weaponId)!.owner).toEqual({type:'ground',x:p.x,z:p.z});
 });
 
-test('contact waits for the actual edge and stun, while a recovered crisis cancels before pickup',()=>{
+test('contact waits for the actual edge and stun, while newly hostile crisis cancels before pickup',()=>{
   const {w,a,p}=camp();order(w,a,p);a.x=p.x;a.z=p.z;a.path=[];
   p.motion={from:{x:p.x-1,z:p.z},to:{x:p.x,z:p.z},start:w.tick,end:w.tick+2};p.moveCooldown=2;
   const rng=w.rng;processRescue(w,a,context(w,a));expect(p.prisoner).toBeUndefined();expect(w.rng).toBe(rng);
   p.motion=null;p.moveCooldown=0;p.stun={sinceCore:w.tick*10,untilCore:w.tick*10+45};
   processRescue(w,a,context(w,a));expect(p.prisoner).toBeUndefined();expect(w.rng).toBe(rng);
-  delete p.stun;resetMentalBreakForArrest(p);reconcileRescues(w);
+  delete p.stun;p.mental!.crisis={kind:'berserk',age:0,target:null,waitUntil:w.tick,targetId:null,jobUntilCore:null};reconcileRescues(w);
   expect(a.rescue).toBeUndefined();expect(p.prisoner).toBeUndefined();expect(w.rng).toBe(rng);
 });
 
@@ -136,6 +137,7 @@ test('the real loop picks up once, resumes in carry, deposits and returns the sa
   stepWorld(w,5);stepWorld(restored,5);expect(serializeWorld(restored)).toBe(serializeWorld(w));
   until(w,()=>!a.rescue);expect(p.prisoner!.capturedAt).toBe(capturedAt);expect(p.bedId).toBe(bedId);
   expect(w.events.filter(e=>e.message.includes('arrête')&&e.message.includes(p.name))).toHaveLength(1);
+  expect(a.draft).toBeDefined();expect(applyCommand(w,{type:'draft',pawnIds:[a.id],enabled:false}).ok).toBe(true);
   expect(applyCommand(w,{type:'prisoner-mode',patientId:p.id,mode:'release'})).toEqual({ok:true});
   until(w,()=>!p.prisoner);expect(w.pawns).toContain(p);expect(p.faction).toBe('colony');
   expect(p.x>0&&p.z>0&&p.x<w.width-1&&p.z<w.height-1).toBe(true);expect(w.prisonDepartures??[]).toEqual([]);

@@ -74,6 +74,18 @@ export function visitorGroupDanger(w:World,p:Pawn,reason:'danger'|'hostile'|'blo
   const g=groupOf(w,p);if(!g)return;if(reason==='hostile')g.hostile=true;
   leaveGroup(w,g,reason);
 }
+/** A person made prisoner leaves the visiting lord, not the map. Keep other
+ * members (including frozen departures/casket holders) under their own lord;
+ * there is never a second visitor copy of the prisoner. */
+export function detachCapturedVisitor384(w:World,p:Pawn):void {
+ const visit=p.visitor;if(!visit)return;
+ const group=groupOf(w,p);delete p.visitor;
+ if(group&&w.visitors){
+   group.members=group.members.filter(id=>id!==p.id);
+   if(!group.members.length||![...w.pawns,...shipCasketHumanReferences277(w)].some(q=>q.visitor?.group===group.id))w.visitors.groups=w.visitors.groups.filter(g=>g!==group);
+ }
+ for(const q of w.pawns)if(q.trade?.traderId===p.id){delete q.trade;q.path=[];if(q.state==='moving'&&q.moveCooldown===0)q.state='idle';}
+}
 function leaveGroup(w:World,g:VisitorGroup,reason:VisitorGroup['reason']):void {
   if(g.phase==='leaving'){if(reason==='hostile'){g.reason=reason;g.hostile=true;}return;}
   g.phase='leaving';g.reason=reason;

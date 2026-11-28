@@ -24,6 +24,9 @@ export type NativeTextRole=keyof typeof NATIVE_TEXT;
 export const NATIVE_LINE={tiny:18,small:22,medium:30} as const;
 /** `GenUI` gaps. */
 export const NATIVE_GAP={tiny:4,small:10,normal:17,wide:26,pad:10,label:22,list:28} as const;
+/** The activity is the one changing headline in the inspect summary. Keep
+ * its size and spacing shared by measurement, painting and the hit rect. */
+export const NATIVE_INSPECT_ACTIVITY={size:NATIVE_TEXT.small+2,line:NATIVE_LINE.small+4,before:6,after:6} as const;
 /** `Window`/`Widgets` frame: standard margin, close button 18 with a margin of
  * 4, scroll bar 16, usual icon 24 (`GenUI.SmallIconSize`), common button 30. */
 export const NATIVE_WINDOW={margin:18,close:18,closeMargin:4,scrollbar:16,icon:24,button:30,tab:30} as const;
@@ -87,13 +90,14 @@ const DEFAULT_NATIVE_INK={
   gaugeMood:'#9fc4bc',
   gaugeHunger:'#b89c5a',
   richPerson:'#795121',richItem:'#456444',richAction:'#86532f',richValue:'#754e76',richWarning:'#9b3e32',
+  activity:'#a54500',
 } as const;
 export const NATIVE_INK:{-readonly [K in keyof typeof DEFAULT_NATIVE_INK]:string}={...DEFAULT_NATIVE_INK};
 export function applyNativeInkTheme(theme:UiTheme):void{
  Object.assign(NATIVE_INK,DEFAULT_NATIVE_INK);if(isDefaultUiTheme(theme))return;
  const bg=theme.background,ink=readableUiInk(theme.text,bg),subtle=readableUiInk(mixUiColor(ink,bg,.22),bg);
  const surface=(tint:string,t:number)=>uiTintedSurface(bg,ink,tint,t),wash=(alpha:number)=>uiInkWash(ink,alpha);
- const roles=['sectionTitle','royal','positive','negative','painMedium','painSevere','good','red','enhanced','richPerson','richItem','richAction','richValue','richWarning'] as const;
+ const roles=['sectionTitle','royal','positive','negative','painMedium','painSevere','good','red','enhanced','richPerson','richItem','richAction','richValue','richWarning','activity'] as const;
  for(const role of roles)NATIVE_INK[role]=readableUiInk(DEFAULT_NATIVE_INK[role],bg);
  Object.assign(NATIVE_INK,{text:ink,subtle,none:subtle,disabled:subtle,relation:subtle,separator:subtle,line:wash(.45),barFrame:ink,barBack:surface(ink,.16),tickPassed:ink,tickAhead:subtle,marker:ink,arrow:ink,panelFill:wash(.06),panelEdge:wash(.5),buttonFill:surface(ink,.1),buttonActive:surface('#d9993e',.28),buttonEdge:wash(.7),scrollTrack:wash(.14),scrollThumb:wash(.5),rowAlt:wash(.07),chipFill:wash(.10),chipEdge:wash(.42),highlight:uiInkWash(readableUiInk('#b07a28',bg),.16),highlightPlane:readableUiInk('#b07a28',bg),skillFill:wash(.16),gaugeBack:surface(ink,.15),gaugeHealth:surface('#bdb39c',.55),gaugeMood:surface('#9fc4bc',.55),gaugeHunger:surface('#b89c5a',.55)});
 }

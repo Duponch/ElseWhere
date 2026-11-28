@@ -76,10 +76,9 @@ import { prepareShadowPipelines } from './shadow-preparation';
 import { PausedShadowCache } from './PausedShadowCache';
 import { installCommand } from '../sim/furniture-commands';
 import type { Structure } from '../sim/types';
-import { buildJobMarkers, ConfirmedJobMarkers } from './JobLayer';
+import { buildJobMarkers, ConfirmedJobMarkers,frameProgressTileCount } from './JobLayer';
 import type { ClosedMainMapIntentReader } from './closed-main-map-intents';
 import {confirmedZoneSelectionCells,isIntentZoneSelection,type ConfirmedIntentFields} from './confirmed-intent-fields';
-import { jobDuration } from '../sim/farming';
 import { travelHeight } from './furniture-motion';
 import { pileSurfaces,pileIdentitySurfaces,withPileSurfaceReads } from './pile-surfaces';
 import { CropLayer } from './CropLayer';
@@ -777,6 +776,8 @@ export class SceneRenderCore {
   /** Ghosts of the placed constructions (blueprints and frames). */
   protected readonly constructionGhosts=new ConstructionGhosts();
   protected areaIndex: AreaIndex | undefined;
+  private areaIndexWorld:World|undefined;
+  private zoneQueryFrontier:World|undefined;
   protected orderTargetIndex: OrderTargetIndex | undefined;
   protected readonly orderRockPreview=new OrderTargetPreviewLayer();
   protected constructionIndex: ConstructionCellIndex | undefined;
@@ -1050,7 +1051,11 @@ export class SceneRenderCore {
     }
     if(this.confirmedIntentReader?.admit){
       const intents=this.confirmedIntentReader.admit(world);
-      if(intents!==this.confirmedIntents||reset){this.confirmedIntents=intents;this.confirmedIntentsDirty=true;}
+      if(intents!==this.confirmedIntents||reset){
+        const prior=this.confirmedIntents;
+        if(reset||!prior||prior.stockpiles!==intents.stockpiles||prior.growingZones!==intents.growingZones||prior.home!==intents.home||prior.snowClearArea!==intents.snowClearArea||prior.allowedAreas!==intents.allowedAreas||prior.plans369!==intents.plans369||prior.roofBuild!==intents.roofBuild||prior.roofRemove!==intents.roofRemove)this.zoneQueryFrontier=world;
+        this.confirmedIntents=intents;this.confirmedIntentsDirty=true;
+      }
     }
     this.received={world,speed,tracks,immutableSnapshot,coreInput297};
     if(this.holdSurfaceWorld){
@@ -1110,11 +1115,12 @@ export class SceneRenderCore {
 
   private applyWorldWithinSurfaceReads(world: World, resetPresentation = false): void {
     if (this.disposed) return;
+    if(this.zoneQueryFrontier&&this.zoneFrontierReached(world,this.zoneQueryFrontier))this.zoneQueryFrontier=undefined;
     this.invalidatePausedShadow(resetPresentation);
     // A same-map redraw discards uncommitted pointer gestures, not a
     // pending context-menu query against the current selection.
     if (resetPresentation) this.cancelDesignation('presentation');
-    this.areaIndex = undefined; this.constructionIndex = undefined; this.areaSignature = '';
+    this.areaIndex = undefined; this.areaIndexWorld=undefined; this.constructionIndex = undefined; this.areaSignature = '';
     this.orderTargetIndex=undefined;
     const now = this.hostPort.now();
     const previousWorld = this.world;
@@ -1206,9 +1212,9 @@ export class SceneRenderCore {
     if (structureKey !== this.structureKey || newMap) { this.structureKey = structureKey; this.buildStructures(world); }
     if(this.geysers.adopt(world,newMap))this.invalidatePausedShadow();
     this.turretTops.update(world,this.structureGroup,this.boxes,resetPoses);
-    // Quantize presentation of progression to avoid rebuilding static meshes for
-    // every work tick. Saved simulation progress remains exact and authoritative.
-    const jobKey = world.jobs.filter(j=>j.kind!=='fix-breakdown').map((j) => `${j.id}:${j.kind}:${j.floor}:${j.material}:${j.x}:${j.z}:${j.orientation}:${j.footprint}:${j.status}:${j.construction}:${j.escrow.wood}:${j.kind === 'mine' || j.kind === 'chop' || j.kind === 'harvest' || j.kind === 'cut' || j.kind === 'sow' || j.kind === 'deconstruct' || j.kind==='repair' ? 0 : Math.floor(j.progress / jobDuration(world,j) * 20)}${j.wallDoor296?`:wall-door:${j.wallDoor296.manual}:${j.wallDoor296.plan?.id}:${j.wallDoor296.plan?.kind}:${j.wallDoor296.plan?.material}`:''}`).join('|');
+    // The displayed count, not a generic 5% work bucket, owns frame tiles.
+    // Non-frame work doesn't change this batch at all.
+    const jobKey = world.jobs.filter(j=>j.kind!=='fix-breakdown').map((j) => `${j.id}:${j.kind}:${j.floor}:${j.material}:${j.x}:${j.z}:${j.orientation}:${j.footprint}:${j.status}:${j.construction}:${j.escrow.wood}:${frameProgressTileCount(world,j)}${j.wallDoor296?`:wall-door:${j.wallDoor296.manual}:${j.wallDoor296.plan?.id}:${j.wallDoor296.plan?.kind}:${j.wallDoor296.plan?.material}`:''}`).join('|');
     const jobsChanged=jobKey!==this.jobKey||newMap||resetPoses;
     if (jobsChanged) { this.jobKey = jobKey; this.buildJobs(world); }
     // Chunk permissions and unscheduled roof intentions have no Job. Check
@@ -1282,12 +1288,14 @@ export class SceneRenderCore {
   setTool(tool: string): void {
     if (tool !== this.tool) this.cancelDesignation();
     const areaOverlay=(value:string)=>value==='home'||value==='remove-home'?'home':value==='snow-clear'||value==='remove-snow-clear'?'snow':undefined;
-    const areaBefore=areaOverlay(this.tool);
+    const areaBefore=areaOverlay(this.tool),zonesBefore=this.ordinaryZonesVisible();
     this.tool = tool;
     if(tool!=='replant-tree')this.treePlacementId=undefined;
     this.updateDeepResources();
     if(this.updateGrowingZones(false))this.zonesTintDirty=true;
     if(this.world&&areaBefore!==areaOverlay(tool))this.buildStorage(this.world,false,true);
+    if(zonesBefore!==this.ordinaryZonesVisible()){this.zonesTintDirty=true;this.updateSelectedObject();}
+    this.syncZoneVisibility();
     if (tool in STRUCTURE_DEFINITIONS) this.keys.delete('q');
     const color = tool === 'cancel' ? 0xe6876a : tool === 'select' ? 0xf9ebae : 0x9dd9ca;
     (this.hover.material as THREE.MeshBasicNodeMaterial).color.setHex(color);
@@ -1441,7 +1449,7 @@ export class SceneRenderCore {
     if (this.world) this.grass.update(this.world, true);
   }
   setRoofAreasVisible(visible:boolean):void {
-    this.roofAreasVisible=visible;if(!this.preparing)this.roofs.areas.visible=visible&&this.zonesVisible;
+    this.roofAreasVisible=visible;if(!this.preparing)this.roofs.areas.visible=visible;
     this.zonesTintDirty=true;this.refreshZonesTint();
   }
   setDecorOcclusion(enabled:boolean):void {
@@ -1522,13 +1530,28 @@ export class SceneRenderCore {
     if (this.dioramaEnabled) this.diorama.presentSky(this.daylight.sample.y);
     this.diorama.present(this.camera, this.controls.target, this.rig.span);
   }
+  /** Core Designator_Zone.SelectedUpdate forces ordinary zone drawing even
+   * when the global visibility toggle is off. Area designators mark their
+   * own overlay independently (home, snow, permitted area, roofing). */
+  private ordinaryZonesVisible():boolean {
+    return this.zonesVisible||this.tool==='stockpile'||this.tool==='remove-stockpile'||this.tool==='growing'||this.tool==='remove-growing';
+  }
+  private syncZoneVisibility(force=false):void {
+    if(this.preparing&&!force)return;
+    const ordinary=this.ordinaryZonesVisible(),area=this.tool==='home'||this.tool==='remove-home'||this.tool==='snow-clear'||this.tool==='remove-snow-clear';
+    this.storageGroup.visible=ordinary||area;
+    for(const child of this.storageGroup.children)child.visible=child.name==='storage-home'?area:ordinary;
+    this.growing.group.visible=ordinary;this.allowedAreaLayer.group.visible=this.allowedAreaTarget!==undefined;
+    this.roofs.areas.visible=this.roofAreasVisible;
+  }
   setZonesVisible(visible:boolean):void {
     if(this.zonesVisible===visible)return;this.zonesVisible=visible;
-    if(!this.preparing){this.storageGroup.visible=this.growing.group.visible=this.allowedAreaLayer.group.visible=visible;this.roofs.areas.visible=visible&&this.roofAreasVisible;}
+    this.syncZoneVisibility();
     this.zonesTintDirty=true;this.refreshZonesTint();this.updateSelectedObject();
   }
   setAllowedAreaTarget(id:number|undefined):void {
     this.allowedAreaTarget=id;this.areaSignature='';
+    this.syncZoneVisibility();
     if(this.world&&this.allowedAreaLayer.updateIntents(this.world,this.confirmedIntents?this.confirmedIntents.allowedAreas:this.world.allowedAreas,id,false,this.confirmedIntents?i=>knownCell256(this.world!,i):undefined)){this.zonesTintDirty=true;this.refreshZonesTint();}this.updateHover();
   }
   setZoneTarget(id:number|undefined):void {
@@ -1540,8 +1563,8 @@ export class SceneRenderCore {
   private refreshZonesTint():void {
     const world=this.world;if(!world||!this.zonesTintDirty)return;this.zonesTintDirty=false;
     this.surfaceTint.setZones(world.width,world.height,[{placements:this.storageTintPlacements,opacity:ZONE_FILL_OPACITY},
-      {placements:this.growing.surfaces,opacity:ZONE_FILL_OPACITY},{placements:this.allowedAreaLayer.surfaces,opacity:ZONE_FILL_OPACITY},{placements:this.homeTintPlacements,opacity:.28},
-      {placements:this.planTintPlacements369,opacity:PLAN_TINT_OPACITY_369,always:true}],this.zonesVisible);
+      {placements:this.growing.surfaces,opacity:ZONE_FILL_OPACITY},{placements:this.allowedAreaLayer.surfaces,opacity:ZONE_FILL_OPACITY,always:true},{placements:this.homeTintPlacements,opacity:.28,always:true},
+      {placements:this.planTintPlacements369,opacity:PLAN_TINT_OPACITY_369,always:true}],this.ordinaryZonesVisible());
     this.refreshGroundOverlays();
   }
   setWallCutaway(enabled: boolean): void {
@@ -1685,6 +1708,7 @@ export class SceneRenderCore {
       this.hover.visible = true;
       this.objectSelection.visible = true;
       this.storageGroup.visible=this.growing.group.visible=this.allowedAreaLayer.group.visible=true;
+      for(const child of this.storageGroup.children)child.visible=true;
       this.overview.group.visible = this.terrainGroup.visible = this.resourceGroup.visible = this.plants.group.visible = true;
       this.rocks.setDistant(false); this.rocks.mesh.visible = true;
       this.staticSceneCompiler435?.syncVisibility();
@@ -1730,8 +1754,7 @@ export class SceneRenderCore {
       this.overview.group.visible = distant; this.terrainGroup.visible = this.resourceGroup.visible = this.plants.group.visible = !distant;
       this.rocks.setDistant(distant); this.landscape.refresh(this.backend==='WebGPU'&&distant); this.preparing = this.holdSurfaceWorld;
       this.staticSceneCompiler435?.syncVisibility();
-      this.storageGroup.visible=this.growing.group.visible=this.allowedAreaLayer.group.visible=this.zonesVisible;
-      this.roofs.areas.visible=this.zonesVisible&&this.roofAreasVisible;
+      this.syncZoneVisibility(true);
       this.invalidatePausedShadow();
       this.updateSelectedObject();
       this.updateHover();
@@ -1785,7 +1808,7 @@ export class SceneRenderCore {
   private refreshGroundOverlays():void {
     const world=this.world;if(!world||this.preparing)return;
     const hints=this.recreationHints.group.visible?this.recreationHints.surfaces:EMPTY_GROUND_OVERLAYS;
-    const roof=this.zonesVisible&&this.roofAreasVisible?this.roofs.areaSurfaces:EMPTY_GROUND_OVERLAYS;
+    const roof=this.roofAreasVisible?this.roofs.areaSurfaces:EMPTY_GROUND_OVERLAYS;
     const turret=this.turretPreviewVisible?this.turretTintSurfaces:EMPTY_GROUND_OVERLAYS;
     const deep=this.deepResources.mesh.visible?this.deepResources.surfaces:EMPTY_GROUND_OVERLAYS;
     const selection=this.objectSelection.visible?this.objectTintSurfaces:EMPTY_GROUND_OVERLAYS;
@@ -1853,8 +1876,8 @@ export class SceneRenderCore {
     if(isZone)this.objectTintSurfaces=EMPTY_GROUND_OVERLAYS;
     const cells=this.world&&this.selectedObject?(confirmedZoneSelectionCells(this.world,this.confirmedIntents,this.selectedObject)??(this.selectedObject.kind==='stockpile'?stockpileZoneCells(this.world,this.selectedObject.id):mapObjectCells(this.world,this.selectedObject))):[];
     const zoneCells=isZone?cells.map(c=>c.z*this.world!.width+c.x):[];
-    if(this.world)this.surfaceTint.setSelection(this.world.width,this.world.height,zoneCells,isZone&&(this.zonesVisible||plan369));
-    if(isZone&&!this.zonesVisible&&!plan369){this.objectSelection.visible=false;this.objectSelectionSignature='';return;}
+    if(this.world)this.surfaceTint.setSelection(this.world.width,this.world.height,zoneCells,isZone&&(this.ordinaryZonesVisible()||plan369));
+    if(isZone&&!this.ordinaryZonesVisible()&&!plan369){this.objectSelection.visible=false;this.objectSelectionSignature='';return;}
     if(!cells.length){this.objectTintSurfaces=EMPTY_GROUND_OVERLAYS;this.objectSelection.visible=false;this.objectSelectionSignature='';return;}
     if(isZone){
       const signature=`${this.selectedObject!.kind}:${this.selectedObject!.id}:${zoneCells.join(',')}`;
@@ -2058,6 +2081,12 @@ export class SceneRenderCore {
     this.presentedIntentFields=intents;
     this.confirmedIntentsDirty=this.confirmedSurfaceDirty=this.confirmedPathDirty=this.confirmedDesignationsDirty=false;
     if(zonesChanged){this.zonesTintDirty=true;this.refreshZonesTint();}
+    // A new confirmation can arrive before the actor playhead advances. The
+    // open tool must immediately re-evaluate its hover/unfinished rectangle
+    // on the same authoritative membership as the just-repainted fill.
+    if((zonesChanged||first||previous.roofBuild!==intents.roofBuild||previous.roofRemove!==intents.roofRemove)&&this.isZoneEditAction(this.tool)&&(this.hoverCell||this.areaDrag)){
+      this.areaSignature='';this.areaIndex=undefined;this.areaIndexWorld=undefined;this.updateHover();
+    }
   }
 
   protected buildStorage(world: World,updateStockpiles=true,updateArea=true): void {
@@ -2077,6 +2106,7 @@ export class SceneRenderCore {
       this.boxes.set(this.storageGroup, 'storage-home', home, 'storage-home', false);
       setGroundOverlayRenderOrder(this.storageGroup,'storage-home',GROUND_OVERLAY_RENDER_ORDER.home);
     }
+    this.syncZoneVisibility();
   }
 
   protected updatePiles(world: World, newMap: boolean): void {
@@ -2390,6 +2420,30 @@ export class SceneRenderCore {
     if(held===this.designationControlHeld)return;this.designationControlHeld=held;
     if(this.areaDrag||this.tool==='lay-floor'&&isCarpetFloor355(this.selectedFloor)){this.areaSignature='';this.updateHover();}
   }
+  private isZoneEditAction(action:string):boolean {
+    return ZONE_TOOLS.has(action)||action==='allowed-expand'||action==='allowed-shrink'||action==='plan'||action==='remove-plan';
+  }
+  /** Prefer the latest admitted immutable World for editing. It has the
+   * worker's real target IDs and membership, which can be newer than the
+   * delayed physical presentation. The frontier only moves on a zone change,
+   * never on ordinary movement publications. No predictive copy or scan. */
+  private areaQueryWorld(action:string):World|undefined {
+    const world=this.world,confirmed=this.zoneQueryFrontier;
+    const tile=(w:World)=>w.site?.revision===3?w.site.tileId:undefined;
+    return world&&confirmed&&this.isZoneEditAction(action)&&world.seed===confirmed.seed&&world.width===confirmed.width&&world.height===confirmed.height&&tile(world)===tile(confirmed)&&!this.zoneFrontierReached(world,confirmed)?confirmed:world??undefined;
+  }
+  private zoneFrontierReached(world:World,frontier:World):boolean {
+    if(world===frontier)return true;
+    // Several authoritative designations can share the same simulation tick.
+    // Only the actual native Full revision distinguishes their admission order.
+    const played=this.coreFullInputs297?.get(world)?.anchor,confirmed=this.coreFullInputs297?.get(frontier)?.anchor;
+    if(played&&confirmed)return played.epoch===confirmed.epoch&&played.mapId===confirmed.mapId&&played.revision>=confirmed.revision;
+    return world.tick>frontier.tick;
+  }
+  private readAreaIndex(world:World):AreaIndex {
+    if(!this.areaIndex||this.areaIndexWorld!==world){this.areaIndex=buildAreaIndex(world);this.areaIndexWorld=world;}
+    return this.areaIndex;
+  }
   protected updateAreaPreview(): void {
     const drag = this.areaDrag, world = this.world, rawCell = this.hoverCell,cell=drag&&rawCell?this.areaDragEndpoint(drag,rawCell):rawCell;
     if (!drag || !world) return;
@@ -2411,8 +2465,8 @@ export class SceneRenderCore {
       bounds={minX:Math.min(drag.from.x,cell.x),maxX:Math.max(drag.from.x,cell.x),minZ:Math.min(drag.from.z,cell.z),maxZ:Math.max(drag.from.z,cell.z)};
       cells=[];for(let z=bounds.minZ;z<=bounds.maxZ;z++)for(let x=bounds.minX;x<=bounds.maxX;x++)cells.push(z*world.width+x);skipped=0;
     }else if ('action' in drag) {
-      if(drag.action!=='allow'&&drag.action!=='forbid')this.areaIndex ??= buildAreaIndex(world);
-      const result = queryArea(world, { type: 'area', action: drag.action, from: drag.from, to: cell, ...this.zoneTargetCommand(drag.action), ...(drag.action==='lay-floor'?{floor:this.selectedFloor}:{}) }, this.areaIndex);
+      const queryWorld=this.areaQueryWorld(drag.action)??world,index=drag.action==='allow'||drag.action==='forbid'?undefined:this.readAreaIndex(queryWorld);
+      const result = queryArea(queryWorld, { type: 'area', action: drag.action, from: drag.from, to: cell, ...this.zoneTargetCommand(drag.action), ...(drag.action==='lay-floor'?{floor:this.selectedFloor}:{}) }, index);
       if (!result.ok) {this.hover.visible=false;this.areaPreview.hide();this.constructionPreview.hide();this.surfaceTint.clearPreview();this.designations.clearPreview();this.clearOrderTargets();this.onAreaPreview(null);return;}
       ({ bounds, cells, skipped } = result);
     } else {
@@ -2510,8 +2564,8 @@ export class SceneRenderCore {
     if (isAreaAction(this.tool) && this.tool!=='lay-floor' && this.tool!=='build-roof' && this.tool!=='build-bridge' && this.tool!=='remove-bridge') {
       let color=0x8bcef0;
       if(ZONE_TOOLS.has(this.tool)||this.tool==='allow'||this.tool==='forbid'){
-        if(this.tool!=='allow'&&this.tool!=='forbid')this.areaIndex??=buildAreaIndex(this.world);
-        const result=queryArea(this.world,{type:'area',action:this.tool,from:cell,to:cell,...this.zoneTargetCommand(this.tool)},this.areaIndex);
+        const queryWorld=this.areaQueryWorld(this.tool)??this.world,index=this.tool==='allow'||this.tool==='forbid'?undefined:this.readAreaIndex(queryWorld);
+        const result=queryArea(queryWorld,{type:'area',action:this.tool,from:cell,to:cell,...this.zoneTargetCommand(this.tool)},index);
         color=areaPreviewColor(this.tool,result.ok?result.cells.length:0,result.ok?result.skipped:1);
       }
       const material=this.hover.material as THREE.MeshBasicNodeMaterial;material.color.setHex(color);material.opacity=.55;
@@ -2561,7 +2615,7 @@ export class SceneRenderCore {
     this.graphicsStyle.surfacePreparation?.dispose();
     this.cancelGraphicsMeasurement('renderer-disposed');
     this.releaseCalmFullFrame297();this.presentation.clear();this.pendingCore297.length=0;this.latestCoreInput297=undefined;
-    this.confirmedIntentReader?.clear();this.confirmedIntents=this.presentedIntentFields=undefined;
+    this.confirmedIntentReader?.clear();this.confirmedIntents=this.presentedIntentFields=undefined;this.zoneQueryFrontier=this.areaIndexWorld=undefined;
     this.confirmedJobMarkers.clear();this.confirmedJobsSource=undefined;
     this.armedRoom = null;
     this.diorama?.dispose(); this.diorama = null;

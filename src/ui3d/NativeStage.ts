@@ -1227,7 +1227,7 @@ export class NativeStage {
         if(hit&&!event.repeat){this.gesture();this.activate(hit,false,{shift:event.shiftKey});}return;
       }
     }
-    if(this.page?.layout==='storage'&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='f'){
+    if((this.page?.layout==='storage'||this.page?.inspectTab?.id==='storage')&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='f'){
       const search=this.pageControls.find(hit=>hit.input&&String(hit.piece.userData.nativeId).endsWith('-search'));
       if(search){this.swallow(event);this.closeDropdown();this.activate(search);return;}
     }
@@ -1579,7 +1579,7 @@ export class NativeStage {
    * lines carry hit planes (tooltip, or the allowed area's list). */
   private drawInspectPane(page:NativePage,box:NativePageBox):void{
     const parts=box.inspectorParts!,pane=parts.summary,k=.01;
-    const ink=JSON.stringify([page.title,parts.gauges?.map(({gauge})=>[gauge.label,Math.round(gauge.fill*200),gauge.color]),parts.lines?.map(line=>[line.lines,line.row.emphasis,line.row.inspectInk]),this.textFontRevision,NATIVE_INK.text,NATIVE_INK.subtle,NATIVE_TEXT_STYLES.person.color]);
+    const ink=JSON.stringify([page.title,parts.gauges?.map(({gauge})=>[gauge.label,Math.round(gauge.fill*200),gauge.color]),parts.lines?.map(line=>[line.lines,line.row.emphasis,line.row.inspectInk&&NATIVE_INK[line.row.inspectInk],line.rect.y,line.textSize,line.lineHeight]),this.textFontRevision,NATIVE_INK.text,NATIVE_INK.subtle,NATIVE_TEXT_STYLES.person.color]);
     this.pagePiece('page:summary',{w:pane.width*k,h:pane.height*k,uvPadding:1,depth:.046,bevel:.038,surface:'panel',bgColor:PALETTE.creamPaper,seed:2080,cacheBackground:true,textureWidth:Math.ceil(pane.width*2),textureHeight:Math.ceil(pane.height*2),drawFn:(ctx,wp,hp,rng)=>{
       ctx.save();ctx.scale(wp/pane.width,hp/pane.height);ctx.translate(-pane.x,-pane.y);ctx.textAlign='left';
       if(parts.name)this.semanticText(ctx,page.title,parts.name.x,parts.name.y+NATIVE_TEXT.medium,parts.name.width,NATIVE_TEXT.medium);
@@ -1590,7 +1590,7 @@ export class NativeStage {
         drawHandRect(ctx,rect.x,rect.y,rect.width,rect.height,null,PALETTE.inkDark,.8,rng);
         ctx.font=this.font('tiny',true);ctx.textAlign='center';ctx.fillStyle=readableUiInk(NATIVE_INK.text,color);ctx.fillText(gauge.label,rect.x+rect.width/2,rect.y+rect.height/2+NATIVE_TEXT.tiny*.36,rect.width-4);ctx.textAlign='left';
       }
-      for(const line of parts.lines??[]){const action=line.row.id==='pawn-action';line.lines.forEach((text,index)=>this.semanticText(ctx,text,line.rect.x,line.rect.y+index*NATIVE_LINE.small+NATIVE_LINE.small/2+NATIVE_TEXT.small*.36,line.rect.width,NATIVE_TEXT.small,action,line.row.inspectInk?NATIVE_INK[line.row.inspectInk]:line.row.emphasis==='muted'?NATIVE_INK.subtle:NATIVE_INK.text,action));}
+      for(const line of parts.lines??[]){const action=line.row.id==='pawn-action';line.lines.forEach((text,index)=>this.semanticText(ctx,text,line.rect.x,line.rect.y+index*line.lineHeight+line.lineHeight/2+line.textSize*.36,line.rect.width,line.textSize,action,line.row.inspectInk?NATIVE_INK[line.row.inspectInk]:line.row.emphasis==='muted'?NATIVE_INK.subtle:NATIVE_INK.text));}
       ctx.restore();
     }},ink,(pane.x+pane.width/2-box.width/2)*k,(box.height/2-pane.y-pane.height/2)*k,.025).userData.nativeStatic=true;
     const target=(id:string,rect:NativeRect,hint:string,control?:NativeControl)=>{

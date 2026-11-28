@@ -93,6 +93,7 @@ test('accepted queued capture and arrest retain their human claimant in the dire
   for(const kind of ['order-capture','order-arrest'] as const){
     const fixture=kind==='order-arrest'?arrestCamp():prisonerUiFixture(),w=fixture.world;
     const actor=w.pawns.find(p=>p.id===fixture.actorId)!,patient=w.pawns.find(p=>p.id===fixture.patientId)!,other=w.pawns.find(p=>p!==actor&&p!==patient)!;
+    if(kind==='order-arrest')ok(w,{type:'draft',pawnIds:[other.id],enabled:true});
     w.structures.find(b=>b.id===fixture.bedId)!.prisoner=true;
     const reason=kind==='order-arrest'?arrestReason:captureReason;
     expect(reason(w,other,patient)).toBeUndefined();

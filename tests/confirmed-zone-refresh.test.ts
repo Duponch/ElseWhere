@@ -100,6 +100,20 @@ test('an open home or snow tool refreshes fill and actual resident mesh from con
   }finally{f.dispose();}
 });
 
+test('the global zone toggle cannot hide the area currently being painted, and successive confirmations share the tool frontier',()=>{
+  const f=sceneFixture();try{
+    const scene=f.scene as typeof f.scene&{zoneQueryFrontier:World;areaQueryWorld(action:string):World;ordinaryZonesVisible():boolean;syncZoneVisibility():void};
+    scene.zonesVisible=false;scene.zonesTintDirty=true;scene.syncZoneVisibility();scene.refreshZonesTint();
+    expect(f.alpha(18)).toBeCloseTo(.28);expect(f.alpha(68)).toBe(0);expect(f.mesh('storage-home').visible).toBe(true);expect(f.mesh('storage-cells').visible).toBe(false);
+    const add=structuredClone(f.played);add.home=[18,20];scene.zoneQueryFrontier=add;f.admit(add);expect(f.alpha(20)).toBeCloseTo(.28);
+    const again=structuredClone(add);again.home=[18,20,21];scene.zoneQueryFrontier=again;f.admit(again);expect(f.alpha(21)).toBeCloseTo(.28);
+    expect(scene.areaQueryWorld('home')).toBe(again);expect(scene.areaQueryWorld('mine')).toBe(f.played);
+    scene.tool='stockpile';scene.buildStorage(f.played,false,true);scene.zonesTintDirty=true;scene.refreshZonesTint();expect(scene.ordinaryZonesVisible()).toBe(true);expect(f.alpha(68)).toBeCloseTo(.2);expect(f.alpha(21)).toBe(0);
+    expect(f.mesh('storage-cells').visible).toBe(true);
+    scene.tool='select';scene.syncZoneVisibility();scene.zonesTintDirty=true;scene.refreshZonesTint();expect(f.alpha(68)).toBe(0);
+  }finally{f.dispose();}
+});
+
 test('confirmed storage, growing, allowed, roof and plan changes update their real fills and selected contours before the physical World advances',()=>{
   const f=sceneFixture();try{
     const grow=f.played.growingZones[0]!,stored=f.played.stockpiles[0]!;

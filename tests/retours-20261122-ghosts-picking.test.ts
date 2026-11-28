@@ -10,7 +10,7 @@ import type {Job,Structure,World} from '../src/sim/types';
 import {BoxBatches} from '../src/render/BoxBatches';
 import type {BoxMesh} from '../src/render/BoxMesh';
 import type {Placement} from '../src/render/primitives';
-import {buildJobMarkers} from '../src/render/JobLayer';
+import {buildJobMarkers,frameProgressTileCount} from '../src/render/JobLayer';
 import {ConstructionGhosts,constructionGhostSpec} from '../src/render/construction-ghosts';
 import {ConstructionPreviewLayer} from '../src/render/ConstructionPreviewLayer';
 import {constructionGhostParts,constructionPreviewParts,GHOST_FLOOR_LIFT,type ConstructionPreviewSpec} from '../src/render/construction-preview-parts';
@@ -108,8 +108,8 @@ describe('item 13 · placed constructions are the cursor ghost, not a box over t
       expect(solids.filter(p=>p.targetId===plan.id)).toEqual([]);
       const own=solids.filter(p=>p.targetId===frame.id),tiles=own.filter(p=>p.sx===.44&&p.sz===.44),corners=own.filter(p=>!(p.sx===.44&&p.sz===.44));
       expect(corners).toHaveLength(8);expect(tiles).toHaveLength(Math.ceil(.4*1*2*4));
-      // Tiles are laid row by row from the lower corner of the footprint.
-      expect(tiles.map(p=>[p.x,p.z])).toEqual([[5.75,5.75],[6.25,5.75],[5.75,6.25],[6.25,6.25]]);
+      // The lower (southern) Core corner is max Z in Elsewhere.
+      expect(tiles.map(p=>[p.x,p.z])).toEqual([[5.75,7.25],[6.25,7.25],[5.75,6.75],[6.25,6.75]]);
     }finally{ghosts.dispose();}
   });
   test('progress never rebuilds the ghosts; a new placed order does, in the same resident meshes',()=>{
@@ -119,6 +119,19 @@ describe('item 13 · placed constructions are the cursor ghost, not a box over t
       frame.progress=jobDuration(world,frame)*.6;buildJobMarkers(world,group,false,boxes,ghosts);expect(ghosts.parts).toBe(parts);
       job(world,'wall',7,6,{material:'wood'});buildJobMarkers(world,group,false,boxes,ghosts);expect(ghosts.parts).not.toBe(parts);
       expect(ghosts.layer.group.children).toEqual(meshes);expect(meshes.map(m=>m.geometry)).toEqual(geometries);
+    }finally{boxes.dispose();ghosts.dispose();}
+  });
+  test('fractional Core work fills a half-cell even below five percent, and the resident tiles render over the translucent ghost',()=>{
+    const world=bareWorld(384),frame=job(world,'shelf',10,10,{material:'wood',orientation:1,construction:'frame',workRemainder:1}),ghosts=new ConstructionGhosts(),boxes=new BoxBatches(),group=new THREE.Group();
+    try{
+      expect(frameProgressTileCount(world,frame)).toBe(1);
+      buildJobMarkers(world,group,false,boxes,ghosts);
+      const mesh=group.getObjectByName('job-solids') as BoxMesh,ghost=ghosts.group.children[0] as BoxMesh,mat=mesh.material as THREE.Material;
+      expect(mesh.activeCount).toBe(9);expect(mesh.renderOrder).toBeGreaterThan(ghost.renderOrder);expect(mat.transparent).toBe(true);expect(mat.depthTest).toBe(true);expect(mat.depthWrite).toBe(false);expect(mesh.castShadow).toBe(false);
+      const first=new THREE.Matrix4(),cells=footprintCells(frame);mesh.getMatrixAt(8,first);expect(first.elements[12]).toBeCloseTo(Math.min(...cells.map(c=>c.x))-.25);expect(first.elements[14]).toBeCloseTo(Math.max(...cells.map(c=>c.z))+.25);
+      const geometry=mesh.geometry,parts=ghosts.parts;frame.progress=Math.floor(jobDuration(world,frame)*.75);delete frame.workRemainder;
+      buildJobMarkers(world,group,false,boxes,ghosts);expect(mesh.activeCount).toBe(8+frameProgressTileCount(world,frame));expect(mesh.geometry).toBe(geometry);expect(ghosts.parts).toBe(parts);
+      frame.construction='blueprint';buildJobMarkers(world,group,false,boxes,ghosts);expect(mesh.activeCount).toBe(0);
     }finally{boxes.dispose();ghosts.dispose();}
   });
   test('a change of the placed set draws again only the ghosts near it, with the same result as a full drawing',()=>{

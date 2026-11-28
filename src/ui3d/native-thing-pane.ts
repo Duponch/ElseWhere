@@ -61,7 +61,10 @@ export function composeThingPane(options:ComposeOptions):NativePage {
   // A tab's rows flow in the window's width: a long `detail` is a tooltip (as the dossier already folds it), never a second line under the row.
   if(active)rows.push(...active.rows().map(row=>{
     const {detail,...rest}=row,hint=[row.hint,detail].filter(Boolean).join(' · ')||undefined;
-    return {...rest,hint,region:undefined,controls:hint?row.controls?.map(control=>({...control,hint:[control.hint,hint].filter(Boolean).join(' · ')})):row.controls};
+    // Storage has its own fixed settings/search and independently scrolling
+    // catalogue, shared with the blueprint and creation storage windows.
+    // The other ITabs still use the generic flowing sheet.
+    return {...rest,hint,region:active.id==='storage'?row.region:undefined,controls:hint?row.controls?.map(control=>({...control,hint:[control.hint,hint].filter(Boolean).join(' · ')})):row.controls};
   }));
   // A map-object command keeps the icon of its designation (`object-action-chop` draws the axe).
   const withIcon=(control:NativeControl):NativeControl=>control.icon||!control.id.startsWith('object-action-')?control:{...control,icon:control.id.slice('object-action-'.length)};

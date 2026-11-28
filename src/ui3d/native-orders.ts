@@ -4,6 +4,7 @@ import {draftedOrdersActive346} from '../sim/drafted-orders-346';
 import {groundPilesAt} from '../sim/ground-placement';
 import {equippedWeapon} from '../sim/equipment-rules';
 import {canCapturePatient} from '../sim/capture';
+import {arrestTarget384} from '../sim/arrest';
 import type {OrderOption} from '../sim/player-orders';
 import {isColonist} from '../sim/affiliation';
 import {footprintContains} from '../sim/definitions';
@@ -52,13 +53,13 @@ function draftedCellContext346(world: World, actor: Pawn, at: Cell): boolean {
     || actor.x === at.x && actor.z === at.z && !!equippedWeapon(world, actor);
 }
 /** A downed outsider the actor may capture. */
-function draftedTarget346(world: World, targetId: number): Pawn | undefined {
+function draftedTarget346(world: World, targetId: number,actor:Pawn): Pawn | undefined {
   const target = world.pawns.find(pawn => pawn.id === targetId);
-  return target && (canCapturePatient(target) || stripTargetsAt351(world, target).some(strippable => strippable.pawn === target)) ? target : undefined;
+  return target && (canCapturePatient(target,world.schemaVersion)||arrestTarget384(world,actor,target) || stripTargetsAt351(world, target).some(strippable => strippable.pawn === target)) ? target : undefined;
 }
 /** The options of Core's drafted ordinary providers among the worker's menu. */
 export function draftedOption346(option: OrderOption, targetId: number | undefined): boolean {
-  return targetId === undefined ? option.consumePileId !== undefined || option.equipmentItemId !== undefined || option.stripTargetId !== undefined : option.capturePatientId === targetId || option.stripTargetId === targetId;
+  return targetId === undefined ? option.consumePileId !== undefined || option.equipmentItemId !== undefined || option.stripTargetId !== undefined : option.capturePatientId === targetId || option.arrestPatientId===targetId || option.stripTargetId === targetId;
 }
 
 /** Retire the displayed context as well as its pending query. In particular,
@@ -202,7 +203,7 @@ export async function nativeOrderPage(
     || !actor346 && contextConsumesFood(world, selection, at, targetId)
     || targetId === undefined && world.structures.some(structure => structure.kind === 'mini-turret' && structure.x === at.x && structure.z === at.z);
   const orderRow = (option: OrderOption, pawnId: number, cell: Cell = at): NativeRow => {
-    const direct = option.openCasketId !== undefined || option.consumePileId !== undefined;
+    const direct = option.openCasketId !== undefined || option.consumePileId !== undefined || option.arrestPatientId!==undefined || option.capturePatientId!==undefined;
     const label = option.enabled && !direct ? `${queue ? 'Mettre en file :' : 'Prioriser :'} ${option.label}` : option.label;
     return commandRow(`order-${optionKey(option)}`, label, option.enabled, option.reason, async () => {
       const queued = shift();
@@ -277,7 +278,7 @@ export async function nativeOrderPage(
         return personalOrderCommands378(live,{type: option.kind, pawnIds: accepted.pawnIds, targetId},shift());
       }, `${option.kind === 'shoot' ? 'Tir' : 'Mêlée'} demandé sur ${policy.target}.`,undefined,attackPriority));
     }
-    const captive346 = actor346 ? draftedTarget346(world, targetId) : undefined;
+    const captive346 = actor346 ? draftedTarget346(world, targetId,actor346) : undefined;
     if (actor346 && captive346) {
       try { const extra = await draftedRows346(actor346.id, false, {x: captive346.x, z: captive346.z}); if (!extra) return; rows.unshift(...extra); }
       catch (error) { fail(error); return; }

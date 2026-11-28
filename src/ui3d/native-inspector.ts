@@ -36,8 +36,9 @@ import { isApparelCountRecipe278, isBillTaintedSchema374, newApparelCountFilter2
 import { isSchema278OrLater } from '../sim/schema-compatibility-257';
 import { groundMaxStacks } from '../sim/shelf-storage';
 import { stockpileZoneId } from '../sim/stockpile-zones';
-import { buildCopy346 } from './native-build-copy-346';
-import { selectionDraftCommand, selectionFireAtWillCommand, selectionStopCommand } from '../ui/drafting-controls';
+import { buildCopy346,buildCopyJob346 } from './native-build-copy-346';
+import { draftedPawns,selectionDraftCommand, selectionFireAtWillCommand, selectionStopCommand } from '../ui/drafting-controls';
+import { meleeTools } from '../sim/melee-statistics';
 import { isColonist, isCarePatient } from '../sim/affiliation';
 import { biologicalYears, chronologicalYears } from '../sim/human-age';
 import { appearanceOf } from '../sim/pawn-appearance';
@@ -83,7 +84,7 @@ import { BODY_COVERAGE } from '../sim/body-definition';
 import { HEAT_UNIT, comfortableTemperature, apparelInsulation } from '../sim/heat-rules';
 import { INFECTION_UNIT } from '../sim/infection-rules';
 import { wornApparel, apparelLabel, apparelDefinition, armorPiece } from '../sim/apparel-rules';
-import { QUALITY_LABELS, WEAPON_QUALITIES, equippedWeapon, weaponLabel, type WeaponQuality } from '../sim/equipment-rules';
+import { QUALITY_LABELS, WEAPON_QUALITIES, equippedWeapon,isRangedWeaponItem, weaponLabel, type WeaponQuality } from '../sim/equipment-rules';
 import { minifiable } from '../sim/furniture-rules';
 import { targetBuildingPlayerUse263 } from '../sim/world-target-building-263';
 import { healthCapacityTooltip, healthPartTooltip, healthSurgeryView } from '../ui/health-inspection';
@@ -391,11 +392,11 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
   rows.push({ id: 'pawn-gauges', label: '', inspectPane: true, gauges });
   if (!colonist) rows.push({ ...row('pawn-status', '', status), inspectPane: true });
   const activity=owner.pawnActivity?.(pawn.id) || coupleActivity285(world, pawn)?.label || specificWorkActivity(world, pawn) || queryPawnStatus(world, pawn).reason;
-  const activityInk:NativeRow['inspectInk']=pawn.state==='dead'||pawn.state==='downed'||pawn.mental?.crisis?'negative':pawn.state==='hungry'||pawn.draft?'painSevere':activity==='Inoccupé'||pawn.state==='idle'?'subtle':pawn.state==='sleeping'||pawn.state==='resting'||pawn.state==='recreating'?'royal':pawn.state==='eating'?'positive':'richAction';
-  rows.push({ ...row('pawn-action', '', activity, `Activité · case ${pawn.x}, ${pawn.z}`),emphasis:activityInk==='subtle'?'muted':'normal',inspectPane:true,inspectInk:activityInk });
+  const activityInk:NativeRow['inspectInk']=pawn.state==='dead'||pawn.state==='downed'||pawn.mental?.crisis?'negative':pawn.state==='hungry'||pawn.draft?'painSevere':activity==='Inoccupé'||pawn.state==='idle'?'subtle':pawn.state==='sleeping'||pawn.state==='resting'||pawn.state==='recreating'?'royal':pawn.state==='eating'?'positive':'activity';
+  rows.push({ ...row('pawn-action', '', activity),emphasis:activityInk==='subtle'?'muted':'normal',inspectPane:true,inspectInk:activityInk });
   // Schema 360: Core's Pawn.GetInspectString shows the inspiration and its time left.
   const inspiration360 = inspirationInspectLine360(world, pawn); if (inspiration360) rows.push({ ...row('pawn-inspiration', inspiration360.label, inspiration360.value, inspiration360.hint), inspectPane: true });
-  if (colonist && alive) {const queue=queuedOrderLabels378(world,pawn);rows.push({ ...row('pawn-orders', 'Ordres', `${pawn.orders.active !== null||isForcedPersonalAnimalOrder378(pawn) ? 'Travail imposé · ' : ''}${queue.length} en file${pawn.priorityWork ? ` · Case ${pawn.priorityWork.cell.x}, ${pawn.priorityWork.cell.z}` : ''}`),...queue.length?{detail:queue.join(' → ')}:{}, inspectPane: true });}
+  if (colonist && alive) {const queue=queuedOrderLabels378(world,pawn);rows.push({ ...row('pawn-orders', 'Ordres', `${pawn.orders.active !== null||isForcedPersonalAnimalOrder378(pawn) ? 'Travail imposé · ' : ''}${queue.length} en file`),...queue.length?{detail:queue.join(' → ')}:{}, inspectPane: true });}
   if (pawnTab === 'bio') {
     rows.push({ id: 'bio-card', label: '', bio: bioCard(world, pawn, sex, colonist) });
   } else if (pawnTab === 'needs') {
@@ -575,6 +576,13 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
   // Schema 351: Designator_Strip is a reverse designator of the selected pawn or corpse.
   const strip351 = stripInspectorAction351(world, pawn.id); if (strip351) actions.push(command('strip-designate', strip351.label, strip351.command));
   if (colonist && alive && stop && fire) actions.push({ ...command('draft-stop', 'Stop', stop), icon: 'clear-orders' }, { ...command('fire-at-will', fire.type === 'fire-at-will' && fire.enabled ? 'Feu à volonté' : 'Cesser le feu', fire), icon: 'fire-at-will' });
+  if(colonist&&alive&&stop&&owner.targetAttack){
+    const fighters=draftedPawns(group),ranged=fighters.some(p=>isRangedWeaponItem(equippedWeapon(world,p)?.item));
+    // The direct targeter may select a peaceful human (ForAttackAny). It
+    // never changes normal selection or the right-click hostility rule.
+    if(ranged)actions.push({...control('target-shot',latest.attackTargetMode==='shoot'?'Annuler le tir':'Tirer sur une cible',()=>owner.targetAttack?.('shoot'),false,latest.attackTargetMode==='shoot','Choisissez explicitement une cible, y compris un visiteur ou un allié. Échap ou clic droit : annuler.'),icon:'target-shot'});
+    if(fighters.length)actions.push({...control('target-melee',latest.attackTargetMode==='melee'?'Annuler la mêlée':'Attaque de mêlée',()=>owner.targetAttack?.('melee'),!fighters.some(p=>meleeTools(world,p).length),latest.attackTargetMode==='melee','Choisissez explicitement une cible, y compris un visiteur ou un allié. Échap ou clic droit : annuler.'),icon:'target-melee'});
+  }
   // Core's hostility response gizmo (also a column of Assignations).
   if (colonist && alive) { const hostility = choices('pawn-hostility', 'Réaction hostile', pawn.hostilityResponse ?? 'flee', ['flee', 'ignore', 'attack'] as const, response => send({ type: 'hostility-response', pawnId: pawn.id, response }), response => ({ flee: 'Fuir', ignore: 'Ignorer', attack: 'Attaquer' })[response]).controls![0]!; actions.push({ ...hostility, icon: 'target-melee', hint: `Réaction hostile : ${hostility.label}` }); }
   actions.push(control('inspect-info','i',()=>{subpage={kind:'info'};},false,false,'Informations : toutes les caractéristiques de ce personnage'));
@@ -779,7 +787,8 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
   const paneTabs: PaneTab[] = []; paneSpec = { tabs: paneTabs };
   const actions = mapObjectActions(world, selected).map(action => action.command ? command(`object-action-${action.id}`, action.label, action.command,false,false,mapGizmoHint(action.id)) : control(`object-action-${action.id}`, action.label, () => action.placementPileId === undefined ? undefined : owner.replant?.(action.placementPileId), !owner.replant));
   // Core BuildCopyCommandUtility: "Copier" selects the same construction and material.
-  const copy = structure ? buildCopy346(world, structure) : undefined;
+  const selectedJob=selected.kind==='job'?selectedMapJob296(world,selected.id):undefined;
+  const copy = structure ? buildCopy346(world, structure) : selectedJob ? buildCopyJob346(world,selectedJob) : undefined;
   if (copy) actions.push(control('object-action-copy', 'Copier', () => { owner.tool(copy.tool); if (copy.material) owner.material(copy.material); }, false, false, 'Choisir la même construction et le même matériau dans l’Architecte.'));
   rows.push(row('object-id', 'Identité', String(selected.id)));
   const wallProject=world.jobs.find(job=>job.wallDoor296?.plan&&(selected.kind==='structure'&&job.deconstruction?.structureId===selected.id||selected.kind==='job'&&(job.id===selected.id||job.wallDoor296.plan.id===selected.id)));
@@ -797,7 +806,7 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     if (structure.quality) rows.push(row('structure-quality', 'Qualité', structure.quality));
     const definition = STRUCTURE_DEFINITIONS[structure.kind]; rows.push(row('structure-size', 'Encombrement', `${definition.width} × ${definition.depth} cases`), row('structure-movement', 'Passage', definition.blocksMovement ? 'Bloque le déplacement' : 'Ne bloque pas le déplacement'));
     if (use && stationRecipes(structure).length) paneTabs.push({ id: 'bills', label: 'Factures', hint: 'Les factures de ce poste de travail (ITab_Bills).', width: 420, height: 480, margin: 10, rows: () => billPage(world, structure).rows });
-    if (use && structure.shelf) paneTabs.push({ id: 'storage', label: 'Stockage', hint: 'Les réglages de stockage de ce meuble (ITab_Storage).', width: 300, height: 480, margin: 10, rows: () => storagePage(world, structure.id)?.rows ?? [] });
+    if (use && structure.shelf) paneTabs.push({ id: 'storage', label: 'Stockage', hint: 'Les réglages de stockage de ce meuble (ITab_Storage).', width: 480, height: 760, margin: 18, rows: () => storagePage(world, structure.id)?.rows ?? [] });
     if(isBookcaseKind383(structure.kind)){
       const content=readShelfInspection(world,structure);
       if(content){
@@ -882,7 +891,7 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
       if (!cell) throw Error('Cette réserve n’est plus disponible.');
       return stockpileZoneId(cell);
     };
-    paneTabs.push({ id: 'storage', label: 'Stockage', hint: 'Les réglages de cette zone de stockage (ITab_Storage).', width: 300, height: 480, margin: 10, rows: () => storagePage(world, undefined, selected.id)?.rows ?? [] });
+    paneTabs.push({ id: 'storage', label: 'Stockage', hint: 'Les réglages de cette zone de stockage (ITab_Storage).', width: 480, height: 760, margin: 18, rows: () => storagePage(world, undefined, selected.id)?.rows ?? [] });
     if (owner.resizeZone) actions.push(control('stockpile-expand', 'Agrandir la zone', () => owner.resizeZone!('stockpile', currentZoneId(), false)), control('stockpile-shrink', 'Réduire la zone', () => owner.resizeZone!('stockpile', currentZoneId(), true)));
     actions.push(control('delete-stockpile', 'Supprimer la zone', () => send({ type: 'delete-zone', kind: 'stockpile', zoneId: currentZoneId() })));
   }
@@ -1217,6 +1226,7 @@ function buildPane(state: NativeUiState, actions: NativeUiActions, informationOn
     const clear=owner.clearSelection,closePage=owner.closePage,close=()=>{resetNativeInspectorSession();clear();closePage?.();};
     page.actions ??= []; page.actions.push(control('inspect-close', 'Fermer', close)); page.onClose = close;
   }
+  if(state.attackTargetMode&&owner.targetAttack)page.onCancel=()=>owner.targetAttack?.(state.attackTargetMode!);
   page.textEntities=nativeTextEntitiesFor(world,state.campaign);
   return page;
 }

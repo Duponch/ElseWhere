@@ -7,7 +7,8 @@ import { firePosition } from '../sim/fire-rules';
 import type { SimulationClient } from '../bridge/SimulationClient';
 import type { Cell, Pawn, World } from '../sim/types';
 import { isColonist } from '../sim/affiliation';
-import { combatTarget, isAnimalTarget,isMechanoidTarget,hostileTarget } from '../sim/combat-target';
+import { combatTarget, isAnimalTarget,isMechanoidTarget,isPawnTarget,hostileTarget } from '../sim/combat-target';
+import {visitorHostile384} from '../sim/visitor-hostility-384';
 import { animalSpecies } from '../sim/animal-species';
 import { mechanoidDefinition } from '../sim/mechanoid-definition';
 import { shotPlan, shootingQueries } from '../sim/shooting';
@@ -54,7 +55,7 @@ export function tacticalAttackPolicy(world: World, ids: ReadonlySet<number>, tar
   if (!target || target.state === 'dead') return { ...base, reason: 'Cible vivante indisponible.', options: [] };
   // The ordinary context action must not turn a selected friend or neutral human
   // into a target. Explicit attack targeting elsewhere has its own controls.
-  if (!isAnimalTarget(target) && !pawns.some(pawn => hostileTarget(pawn, target))) return { ...base, reason: 'Aucune attaque contextuelle sur un allié ou une personne neutre.', options: [] };
+  if (!isAnimalTarget(target) && !pawns.some(pawn => hostileTarget(pawn, target))&&!(isPawnTarget(target)&&visitorHostile384(world,target))) return { ...base, reason: 'Pour attaquer une personne neutre ou alliée, utilisez la commande de tir ou de mêlée du colon mobilisé.', options: [] };
   if (queue&&Number(world.schemaVersion)<378) return { ...base, options: (['shoot', 'melee'] as const).map(kind => ({
     kind, label: `${kind === 'shoot' ? 'Tirer sur' : 'Attaquer au contact'} ${base.target}`,
     pawnIds: [], enabled: false, reason: 'La file d’attaques n’est pas disponible ; relâchez Maj.',
@@ -93,6 +94,7 @@ export interface TacticalTendingOption {
 /** Clinical eligibility is independent of the ability to attack. */
 export function tacticalTendingPolicy(world:World,ids:ReadonlySet<number>,targetId:number,queue:boolean):TacticalTendingOption|undefined {
   const patient=world.pawns.find(p=>p.id===targetId);if(!patient)return;
+  if(world.schemaVersion>=384&&!isColonist(patient)&&!patient.prisoner&&patient.state!=='downed')return;
   const doctor=ids.size===1?world.pawns.find(p=>ids.has(p.id)):undefined;
   const reason=queue&&Number(world.schemaVersion)<378?'Les soins mobilisés ne peuvent pas être mis en file ; relâchez Maj.'
     :ids.size!==1?'Sélectionnez un seul colon pour les soins mobilisés.'

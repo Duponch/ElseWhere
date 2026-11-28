@@ -17,6 +17,7 @@ import { chunkContour, configureChunkMaterial, createChunkGeometry, isSmallChunk
 import { chunkPaintUv, createChunkSurfacePaint } from './chunk-surface-paint';
 import { InstanceTargetTint } from './instance-target-tint';
 import {ZONE_FILL_OPACITY} from './zone-surface-presentation';
+import {GROUND_OVERLAY_RENDER_ORDER} from './ground-overlay-surfaces';
 import {ITEM_SHAPES,type ItemShape} from './item-geometry';
 import {ItemMeshAtlas} from './item-mesh-atlas';
 import {createSandbagGeometry} from './sandbag-parts';
@@ -34,7 +35,7 @@ import {furnitureTileForNormal} from './furniture-surface-design';
 import {itemSurfaceTile} from './item-surface-design';
 
 const object = new THREE.Object3D(), color = new THREE.Color();
-type Style = 'solid' | 'overlay' | 'wire' | 'storage' | 'storage-home' | 'border';
+type Style = 'solid' | 'overlay' | 'wire' | 'storage' | 'storage-home' | 'border' | 'marker';
 interface PileBatchState {readonly geometry:THREE.BufferGeometry;readonly matrix:THREE.InstancedInterleavedBuffer;matrixVersion:number;readonly items:Placement[]}
 const sameTransform=(a:Placement,b:Placement):boolean=>Object.is(a.x,b.x)&&Object.is(a.y,b.y)&&Object.is(a.z,b.z)&&Object.is(a.ry??0,b.ry??0)&&Object.is(a.sx??1,b.sx??1)&&Object.is(a.sy??1,b.sy??1)&&Object.is(a.sz??1,b.sz??1);
 const sameScale=(a:Placement,b:Placement):boolean=>Object.is(a.sx??1,b.sx??1)&&Object.is(a.sy??1,b.sy??1)&&Object.is(a.sz??1,b.sz??1);
@@ -77,6 +78,10 @@ export class BoxBatches {
     'storage-home': new THREE.MeshBasicNodeMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false }),
     border: new THREE.MeshBasicNodeMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }),
     overlay: new THREE.MeshBasicNodeMaterial({ color: 0xffffff, transparent: true, opacity: 0.48, depthWrite: false }),
+    // Core's frame tiles are MetaOverlay, not lit building geometry. Draw
+    // them after the translucent construction ghost without hiding them
+    // behind its colour; still depth-test against actual opaque objects.
+    marker: new THREE.MeshBasicNodeMaterial({color:0xffffff,transparent:true,opacity:1,depthTest:true,depthWrite:false}),
     wire: new THREE.MeshBasicNodeMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.65, depthWrite: false }),
   };
   private readonly batches = new Map<string, BoxMesh>();
@@ -105,6 +110,7 @@ export class BoxBatches {
     }
     solidExplorationMaterial256(this.materials.solid);solidExplorationMaterial256(this.texturedSolid);solidExplorationMaterial256(this.texturedNonBox);
     configure?.(this.materials.solid);
+    configure?.(this.materials.marker);
     configure?.(this.texturedSolid);
     configure?.(this.texturedNonBox);
     configure?.(this.plainRock);
@@ -320,6 +326,7 @@ export class BoxBatches {
       if(style==='solid'&&this.ownedProducer435)retainFixedLocalMatrix(mesh);
       if(rock)this.allocateRockContour(mesh);
       mesh.name = key;
+      if(style==='marker')mesh.renderOrder=GROUND_OVERLAY_RENDER_ORDER.frame;
       mesh.castShadow = style === 'solid' && shadows; mesh.receiveShadow = true;
       if(style==='solid')this.ownedProducer435?.register(mesh,
         atlas?[this.plainItem,this.texturedItem]:rock?[this.plainRock,this.texturedRock]:[this.materials.solid,geometry===this.geometry?this.texturedSolid:this.texturedNonBox],

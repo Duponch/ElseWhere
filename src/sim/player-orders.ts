@@ -18,8 +18,9 @@ import {smoothFloorReason281} from './smooth-floor-281.ts';
 import {smoothWallReason367} from './smooth-wall-367.ts';
 import { FLOOR_DEFINITIONS } from './flooring.ts';
 import { isColonist } from './affiliation.ts';
-import { captureReason,captureProposal } from './capture.ts';
-import { arrestReason,arrestProposal } from './arrest.ts';
+import { captureReason,captureProposal,canCapturePatient } from './capture.ts';
+import { arrestReason,arrestProposal,arrestTarget384 } from './arrest.ts';
+import {visitorHostile384} from './visitor-hostility-384.ts';
 import { arrestSuccessChance } from './arrest-rules.ts';
 import { feedingReason } from './feeding-rules.ts';
 import { feedingProposal } from './feeding.ts';
@@ -184,17 +185,17 @@ export function queryOrderOptions(world:World,pawnId:number,cell:Cell,queue=fals
     const view=orderView(world,pawn,queue),proposal=planCookingOrder(view,view.pawns.find(p=>p.id===pawn.id)!,fire.id),reason=exhausted(world,pawn)??proposal.reason;
     options.push({jobId:0,cookStationId:fire.id,label:proposal.label,enabled:!reason,...(reason?{reason}:{})});
   }
-  if(world.schemaVersion>=213)for(const patient of world.pawns)if(patient!==pawn&&patient.x===cell.x&&patient.z===cell.z&&isColonist(patient)&&!patient.prisoner&&patient.mental?.crisis&&patient.state!=='dead'){
+  if(world.schemaVersion>=213)for(const patient of world.pawns)if(patient!==pawn&&patient.x===cell.x&&patient.z===cell.z&&(world.schemaVersion>=384?arrestTarget384(world,pawn,patient):isColonist(patient)&&!patient.prisoner&&patient.mental?.crisis&&patient.state!=='dead')){
     const admission=exhausted(world,pawn)??arrestReason(world,pawn,patient);
     const reason=queue&&world.schemaVersion<378?'L’arrestation est un ordre direct, sans mise en file.':admission
       ??(!arrestProposal(world,pawn,patient,reachableCells(world,pawn,blockedCells(world),new Set()))?'Aucun lit de prison accessible et disponible.':undefined);
     const chance=admission?undefined:patient.state==='downed'||violentWorkRefusal(patient)?1:arrestSuccessChance(pawn);
-    options.push({jobId:0,arrestPatientId:patient.id,label:`Arrêter ${patient.name}${chance!==undefined?` · acceptation ${Number((chance*100).toFixed(1)).toLocaleString('fr-FR')} %`:''}`,enabled:!reason,...reason?{reason}:{}});
+    options.push({jobId:0,arrestPatientId:patient.id,label:`${world.schemaVersion>=384?'Tenter d’arrêter':'Arrêter'} ${patient.name}${chance!==undefined?` · acceptation ${Number((chance*100).toFixed(1)).toLocaleString('fr-FR')} %`:''}`,enabled:!reason,...world.schemaVersion>=384&&patient.visitor?{warnings:['Cette tentative rendra sa faction hostile.']}: {},...reason?{reason}:{}});
   }
-  for(const patient of world.pawns)if(patient!==pawn&&patient.x===cell.x&&patient.z===cell.z&&!isColonist(patient)&&!patient.prisoner&&patient.state!=='dead'){
+  for(const patient of world.pawns)if(patient!==pawn&&patient.x===cell.x&&patient.z===cell.z&&(world.schemaVersion>=384?canCapturePatient(patient,world.schemaVersion):!isColonist(patient)&&!patient.prisoner&&patient.state!=='dead')){
     const reason=queue&&world.schemaVersion<378?'La capture ne peut pas encore être ajoutée à une file.':exhausted(world,pawn)??captureReason(world,pawn,patient)
       ??(!captureProposal(world,pawn,patient,reachableCells(world,pawn,blockedCells(world),new Set()))?'Aucun lit de prison accessible et disponible.':undefined);
-    options.push({jobId:0,capturePatientId:patient.id,label:`Capturer ${patient.name}`,enabled:!reason,...reason?{reason}:{}});
+    options.push({jobId:0,capturePatientId:patient.id,label:`Capturer ${patient.name}`,enabled:!reason,...world.schemaVersion>=384&&patient.visitor&&!visitorHostile384(world,patient)?{warnings:['La capture rendra sa faction hostile.']}: {},...reason?{reason}:{}});
   }
   for(const patient of world.pawns)if(patient.id!==pawn.id&&patient.x===cell.x&&patient.z===cell.z&&wantsRescue(patient,true)){
     const reason=queue&&world.schemaVersion<378?'Le secours direct ne peut pas encore être ajouté à une file.':exhausted(world,pawn)??rescueReason(world,pawn,patient,true)

@@ -1,5 +1,5 @@
 import type {NativeControl,NativeControlStyle,NativePage,NativeRow} from './native-contract';
-import {NATIVE_GAP,NATIVE_LINE,NATIVE_TEXT,NATIVE_WINDOW} from './native-ui-scale';
+import {NATIVE_GAP,NATIVE_INSPECT_ACTIVITY,NATIVE_LINE,NATIVE_TEXT,NATIVE_WINDOW} from './native-ui-scale';
 import {layoutNativeBioCard,NATIVE_BIO_SIZE,type NativeBioLayout} from './native-bio-card';
 import {layoutNativeTab} from './native-tab-layout';
 import {appliedScroll,type NativeTabCard} from './native-tab-card';
@@ -32,7 +32,7 @@ export interface NativeInspectorParts {
   sheet:NativeRect;tabs:NativeRect;summary:NativeRect;actions:NativeRect;
   name?:NativeRect;
   gauges?:{rowId:string;gauge:NonNullable<NativeRow['gauges']>[number];rect:NativeRect}[];
-  lines?:{row:NativeRow;rect:NativeRect;lines:string[]}[];
+  lines?:{row:NativeRow;rect:NativeRect;lines:string[];textSize:number;lineHeight:number}[];
 }
 export interface NativeRowBox {
   row:NativeRow;x:number;top:number;width:number;height:number;labelWidth:number;
@@ -285,17 +285,13 @@ function storageFixedRowBox(row:NativeRow,x:number,top:number,width:number,measu
   }
   return rowBox(row,x,top,width,measure,false);
 }
-/** Search and footer stay fixed. Only a short viewport makes settings scroll. */
-function storagePage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox {
-  const pad=NATIVE_UI.padding,gap=6,header=page.subtitle?76:48,bottom=NATIVE_UI.bottom+10;
-  const width=Math.min(Math.max(220,Math.min(requestedWidth(page,480),viewport.width-32)),Math.max(1,viewport.width-24));
-  const maximumHeight=Math.min(page.height??760,760,Math.max(1,viewport.height-bottom-12));
-  const contentWidth=Math.max(1,width-pad*2-12),rows:NativeRowBox[]=[];
-  const actionFlow=flowNativeControls(page.actions??[],{x:pad,y:0,width:Math.max(1,width-pad*2),height:0},measure);
-  const footerPad=14,footer=page.actions?.length?actionFlow.height+footerPad*2:footerPad;
+const STORAGE_SECTION_GAP=6;
+/** One measurement for both the standalone editor and the actual ITab. */
+function measureStorageContent(sourceRows:readonly NativeRow[],pad:number,contentWidth:number,measure:TextMeasure) {
+  const gap=STORAGE_SECTION_GAP;
   const fixed:Partial<Record<'details'|'navigation',{boxes:NativeRowBox[];height:number}>>={};
   for(const key of ['details','navigation'] as const){
-    const fixedRows=page.rows.filter(row=>(row.region??'details')===key),boxes:NativeRowBox[]=[];
+    const fixedRows=sourceRows.filter(row=>(row.region??'details')===key),boxes:NativeRowBox[]=[];
     let top=0,left=0,right=0,columns=false;
     for(const row of fixedRows){
       const inColumns=key==='details'&&row.column!==undefined&&contentWidth>=426;
@@ -312,26 +308,43 @@ function storagePage(page:NativePage,viewport:{width:number;height:number},measu
   // Measure each tree row once, before deciding the paper height. Search may
   // leave no rows; it must not reserve an empty viewport-sized catalogue.
   const treeBoxes:NativeRowBox[]=[];let treeTop=0;
-  for(const row of page.rows.filter(row=>row.region==='catalogue')){const box=rowBox(row,pad,treeTop,contentWidth,measure,false);treeBoxes.push(box);treeTop+=box.height;}
+  for(const row of sourceRows.filter(row=>row.region==='catalogue')){const box=rowBox(row,pad,treeTop,contentWidth,measure,false);treeBoxes.push(box);treeTop+=box.height;}
   const details=fixed.details!,navigation=fixed.navigation!;
   const sectionGaps=(details.boxes.length?gap:0)+(navigation.boxes.length?gap:0);
-  const height=Math.min(maximumHeight,header+footer+gap+details.height+navigation.height+sectionGaps+Math.max(1,treeTop));
-  const footerTop=Math.max(header,height-footer),contentBottom=Math.max(header,footerTop-gap);
+  return {fixed,details,navigation,treeBoxes,treeTop,sectionGaps};
+}
+function placeStorageContent(content:ReturnType<typeof measureStorageContent>,pad:number,contentWidth:number,header:number,contentBottom:number,searchRegion:'navigation'|'toolbar') {
+  const {fixed,details,navigation,treeBoxes,treeTop,sectionGaps}=content,gap=STORAGE_SECTION_GAP,rows:NativeRowBox[]=[];
   const detailsBudget=Math.max(0,contentBottom-header-navigation.height-sectionGaps-Math.min(72,treeTop));
   const detailsHeight=Math.min(details.height,detailsBudget);
   const regions:Partial<Record<NativeRegion,NativeRegionBox>>={};let nextTop=header;
   for(const key of ['details','navigation'] as const){
     const section=fixed[key]!,visibleHeight=key==='details'?detailsHeight:section.height;
-    regions[key]={x:pad,y:nextTop,width:contentWidth+12,height:visibleHeight,contentHeight:section.height};
-    for(const box of section.boxes){const delta=nextTop-header;box.top+=delta;box.controls=box.controls.map(control=>({...control,y:control.y+delta}));rows.push(box);}
+    const region=key==='navigation'?searchRegion:key;
+    regions[region]={x:pad,y:nextTop,width:contentWidth+12,height:visibleHeight,contentHeight:section.height};
+    for(const box of section.boxes){const delta=nextTop-header;box.row={...box.row,region};box.top+=delta;box.controls=box.controls.map(control=>({...control,y:control.y+delta}));rows.push(box);}
     nextTop+=visibleHeight+(section.boxes.length?gap:0);
   }
   const catalogueHeight=Math.max(0,contentBottom-nextTop);
   regions.catalogue={x:pad,y:nextTop,width:contentWidth+12,height:catalogueHeight,contentHeight:treeTop};
   const treeDelta=nextTop-header;
   for(const box of treeBoxes){box.top+=treeDelta;box.controls=box.controls.map(control=>({...control,y:control.y+treeDelta}));rows.push(box);}
+  return {rows,regions,body:{...regions.catalogue},contentHeight:treeTop};
+}
+/** Search and footer stay fixed. Only a short viewport makes settings scroll. */
+function storagePage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox {
+  const pad=NATIVE_UI.padding,gap=STORAGE_SECTION_GAP,header=page.subtitle?76:48,bottom=NATIVE_UI.bottom+10;
+  const width=Math.min(Math.max(220,Math.min(requestedWidth(page,480),viewport.width-32)),Math.max(1,viewport.width-24));
+  const maximumHeight=Math.min(page.height??760,760,Math.max(1,viewport.height-bottom-12));
+  const contentWidth=Math.max(1,width-pad*2-12);
+  const actionFlow=flowNativeControls(page.actions??[],{x:pad,y:0,width:Math.max(1,width-pad*2),height:0},measure);
+  const footerPad=14,footer=page.actions?.length?actionFlow.height+footerPad*2:footerPad;
+  const measured=measureStorageContent(page.rows,pad,contentWidth,measure);
+  const height=Math.min(maximumHeight,header+footer+gap+measured.details.height+measured.navigation.height+measured.sectionGaps+Math.max(1,measured.treeTop));
+  const footerTop=Math.max(header,height-footer),contentBottom=Math.max(header,footerTop-gap);
+  const content=placeStorageContent(measured,pad,contentWidth,header,contentBottom,'navigation');
   const actions=actionFlow.controls.map(control=>({...control,y:footerTop-header+footerPad+control.y}));
-  return {x:12,y:viewport.height-bottom-height,width,height,header,footer,body:{...regions.catalogue},contentHeight:treeTop,rows,layout:'storage',regions,actions};
+  return {x:12,y:viewport.height-bottom-height,width,height,header,footer,...content,layout:'storage',actions};
 }
 /** A message's whole text is laid out only for the selected dossier. The
  * list has fixed cells; do not wrap or flow every archived message to throw
@@ -593,12 +606,12 @@ function inspectorPage(page:NativePage,viewport:{width:number;height:number},mea
   const tabs:NativeRect={x:0,y:height-lower,width:paneWidth,height:I.tabHeight};
   const summary:NativeRect={x:0,y:height-I.paneHeight,width:paneWidth,height:I.paneHeight};
   const actionRect:NativeRect={x:gizmoLeft,y:height-gizmoHeight,width:Math.max(0,width-gizmoLeft),height:gizmoHeight};
-  const margin=tab?.margin??NATIVE_UI.padding,header=sheet.y+margin;
+  const storageTab=tab?.id==='storage',margin=tab?.margin??NATIVE_UI.padding,header=sheet.y+(storageTab?Math.max(margin,NATIVE_WINDOW.close+2*NATIVE_WINDOW.closeMargin):margin);
   const bio=page.rows.some(row=>(row.bio||row.card)&&!row.inspectPane),contentWidth=Math.max(1,sheetWidth-margin*2-(bio?0:12));
   // The open tab's rows: the two-column flow of the generic tabs, or the card.
   const rows:NativeRowBox[]=[];let top=0,left=0,right=0,columns=false;
   for(const row of page.rows){
-    if(row===tabsRow||row.inspectPane||!tab)continue;
+    if(row===tabsRow||row.inspectPane||!tab||storageTab)continue;
     if(row.column!==undefined&&!columns){columns=true;left=right=top;}
     else if(row.column===undefined&&columns){columns=false;top=Math.max(left,right);}
     const ratio=page.columnRatio??.5,columnWidth=columns?(row.column===1?contentWidth*(1-ratio)-5:contentWidth*ratio-5):contentWidth;
@@ -606,7 +619,9 @@ function inspectorPage(page:NativePage,viewport:{width:number;height:number},mea
     const box=rowBox(row,x,rowTop,columnWidth,measure,false);rows.push(box);
     if(columns){if(row.column===1)right+=box.height;else left+=box.height;}else top+=box.height;
   }
-  const contentHeight=Math.max(top,left,right),bodyHeight=Math.max(0,sheetHeight-margin*2);
+  const storage=storageTab?placeStorageContent(measureStorageContent(page.rows.filter(row=>row!==tabsRow&&!row.inspectPane),margin,contentWidth,measure),margin,contentWidth,header,Math.max(header,sheet.y+sheet.height-margin),'toolbar'):undefined;
+  if(storage)rows.push(...storage.rows);
+  const body=storage?.body??{x:margin,y:header,width:contentWidth,height:Math.max(0,sheetHeight-margin*2)},contentHeight=storage?.contentHeight??Math.max(top,left,right);
   // Tabs: 72 × 30 from the pane's right edge leftwards; declared left to right.
   const tabsBox=rowBox({...tabsRow,region:'navigation'},0,tabs.y-header,paneWidth,measure,false);
   tabsBox.controls=(tabsRow.controls??[]).map((control,index):NativeControlBox=>({control,style:'tab',x:paneWidth-I.tabWidth*(tabCount-index),y:tabs.y-header,width:I.tabWidth,height:I.tabHeight}));
@@ -631,15 +646,16 @@ function inspectorPage(page:NativePage,viewport:{width:number;height:number},mea
     if(!row.inspectPane)continue;
     if(row.gauges){lineTop=inner.y+26+3;row.gauges.forEach((gauge,index)=>gauges.push({rowId:row.id,gauge,rect:{x:inner.x+index*(I.gaugeWidth+I.gaugeGap),y:lineTop,width:I.gaugeWidth,height:I.gaugeHeight}}));lineTop+=18;continue;}
     const text=row.label&&row.value?`${row.label} : ${row.value}`:row.value??row.label;
-    const inset=4,lineHeight=NATIVE_LINE.small,textWidth=inner.width-inset*2;
-    const wrapped=wrapNativeText(text,textWidth,(value,size)=>measure(value,size,false),NATIVE_TEXT.small),room=Math.floor((inner.y+inner.height-lineTop)/lineHeight);
+    const activity=row.id==='pawn-action',inset=4,lineHeight=activity?NATIVE_INSPECT_ACTIVITY.line:NATIVE_LINE.small,textSize=activity?NATIVE_INSPECT_ACTIVITY.size:NATIVE_TEXT.small,textWidth=inner.width-inset*2;
+    if(activity)lineTop+=NATIVE_INSPECT_ACTIVITY.before;
+    const wrapped=wrapNativeText(text,textWidth,(value,size)=>measure(value,size,activity),textSize),room=Math.floor((inner.y+inner.height-lineTop)/lineHeight);
     if(room<=0)break;const shown=wrapped.slice(0,room);
-    lines.push({row,rect:{x:inner.x+inset,y:lineTop,width:textWidth,height:shown.length*lineHeight},lines:shown});lineTop+=shown.length*lineHeight;
+    lines.push({row,rect:{x:inner.x+inset,y:lineTop,width:textWidth,height:shown.length*lineHeight},lines:shown,textSize,lineHeight});lineTop+=shown.length*lineHeight+(activity?NATIVE_INSPECT_ACTIVITY.after:0);
   }
   const gearCard=cardRow&&tab?.id==='gear'?cardLayoutOf(cardRow,measure):undefined,gearRegion=gearCard?.regions[0];
   const portraitRect=gearCard&&gearRegion&&page.portrait?(appliedScroll(gearRegion)>0?undefined:(rect=>({x:sheet.x+rect.x,y:sheet.y+rect.y,width:rect.width,height:rect.height}))(gearPortraitRect(gearCard))):tab?.id==='gear'&&page.portrait?{x:sheetWidth-margin-92,y:sheet.y+margin,width:92,height:128}:undefined;
-  return {x:12,y:viewport.height-bottom-height,width,height,header,footer:height-header-bodyHeight,body:{x:margin,y:header,width:contentWidth,height:bodyHeight},contentHeight,rows:[tabsBox,...rows],layout:'inspector',
-    regions:{navigation:{...tabs,contentHeight:tabs.height}},actions,portraitRect,inspectorParts:{sheet,tabs,summary,actions:actionRect,name,gauges,lines}};
+  return {x:12,y:viewport.height-bottom-height,width,height,header,footer:height-body.y-body.height,body,contentHeight,rows:[tabsBox,...rows],layout:'inspector',
+    regions:{...storage?.regions,navigation:{...tabs,contentHeight:tabs.height}},actions,portraitRect,inspectorParts:{sheet,tabs,summary,actions:actionRect,name,gauges,lines}};
 }
 /** Animal catalogues pin their measured toolbar and headings above the list.
  * Other table layouts keep their existing geometry and scroll owners. */

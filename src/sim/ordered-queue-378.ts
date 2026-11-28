@@ -98,7 +98,7 @@ function actorReason(w:World,p:Pawn|undefined,c:OrderedCommand378):string|undefi
  if(carrierOf(w,p.id)||p.interruptedCargo||p.collapsePending)return 'Ce colon doit terminer son transport ou récupérer avant cet ordre.';
  if(groupOnMapMember(w,p.id)||p.id===(scoutOnMapId(w)??commercialOnMapId(w)))return 'Terminez ou annulez le voyage avant de donner un autre ordre.';
  const h=p.health;if(h?.foodPoisoning?.vomit||h?.cryptosleepSickness?.vomit||h?.toxicBuildup?.vomit||h?.toxicBuildup?.vomitRequestedAt!==undefined||h?.flu?.vomit||h?.immuneDiseases?.malaria?.vomit)return 'Ce colon vomit et ne peut pas suivre cet ordre.';
- if(p.draft&&['order-job','order-cook','order-haul','order-arrest','order-feed','order-tend','order-animal-rescue','order-animal-378'].includes(c.type)&&!(c.type==='order-haul'&&c.target.type==='turret'))return 'Démobilisez ce colon avant un ordre civil.';
+ if(p.draft&&['order-job','order-cook','order-haul','order-arrest','order-feed','order-tend','order-animal-rescue','order-animal-378'].includes(c.type)&&!(c.type==='order-haul'&&c.target.type==='turret')&&!(w.schemaVersion>=384&&c.type==='order-arrest'))return 'Démobilisez ce colon avant un ordre civil.';
 }
 /** Command-specific admission remains owned by the real order providers. */
 export function orderedCommandReason378(w:World,c:OrderedCommand378):string|undefined {

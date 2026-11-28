@@ -12,6 +12,7 @@ function fixture(){
   Object.assign(actor!,{x:13,z:16,faction:'colony',name:'Lou'});Object.assign(patient!,{x:15,z:16,faction:'colony',name:'Iris'});
   for(const p of world.pawns){delete p.background;delete p.draft;delete p.health;p.age={biologicalTicks:30*HUMAN_YEAR_TICKS,chronologicalTicks:30*HUMAN_YEAR_TICKS};}
   actor!.skills.social={level:0,xp:0,dailyXp:0,passion:0};
+  actor!.draft={lastActiveTick:world.tick,target:null,queue:[]};
   patient!.mental={below:[0,0,0],cooldown:0,catharsis:[],crisis:{kind:'sad-wander',age:0,target:null,waitUntil:0}};
   enclosedRoom(world,{x:8,z:8});
   const bed={id:world.nextId++,kind:'bed' as const,x:10,z:10,orientation:0 as const,footprint:'standard' as const,material:'wood' as const,quality:'normal' as const,prisoner:true as const};world.structures.push(bed);
@@ -21,20 +22,20 @@ const options=(f:ReturnType<typeof fixture>,queue=false)=>queryOrderOptions(f.wo
 
 test('query offers a real arrest target with adult chance and leaves the world untouched',()=>{
   const f=fixture(),before=structuredClone(f.world),option=options(f).find(o=>o.arrestPatientId===f.patient.id)!;
-  expect(option).toMatchObject({jobId:0,arrestPatientId:f.patient.id,enabled:true});expect(option.label).toContain('Arrêter Iris');expect(option.label).toContain('60 %');expect(f.world).toEqual(before);
+  expect(option).toMatchObject({jobId:0,arrestPatientId:f.patient.id,enabled:true});expect(option.label).toContain('Tenter d’arrêter Iris');expect(option.label).toContain('60 %');expect(f.world).toEqual(before);
   f.actor.skills.social!.level=5;expect(options(f).find(o=>o.arrestPatientId===f.patient.id)!.label).toContain('97,5 %');
 });
 
-test('queue, mobilized actor and missing prison expose refusals rather than a promised arrest',()=>{
-  const f=fixture();expect(options(f,true).find(o=>o.arrestPatientId===f.patient.id)).toMatchObject({enabled:false,reason:expect.stringMatching(/file/)});
-  f.actor.draft={lastActiveTick:f.world.tick,target:null,queue:[]};expect(options(f).find(o=>o.arrestPatientId===f.patient.id)?.enabled).toBe(false);delete f.actor.draft;
+test('current queue, drafted actor and missing prison follow the Core arrest provider',()=>{
+  const f=fixture();expect(options(f,true).find(o=>o.arrestPatientId===f.patient.id)).toMatchObject({enabled:true});
+  delete f.actor.draft;expect(options(f).find(o=>o.arrestPatientId===f.patient.id)).toBeUndefined();f.actor.draft={lastActiveTick:f.world.tick,target:null,queue:[]};
   f.world.structures=f.world.structures.filter(s=>s!==f.bed);const option=options(f).find(o=>o.arrestPatientId===f.patient.id)!;expect(option.enabled).toBe(false);expect(option.reason).toMatch(/prison/);
 });
 
-test('berserk is an explicitly refused target and ordinary calm colonists are not arrest options',()=>{
+test('berserk is excluded, and drafted colonists may explicitly arrest calm people',()=>{
   const f=fixture();f.patient.mental!.crisis={kind:'berserk',age:0,target:null,waitUntil:0,targetId:null,jobUntilCore:null};
-  expect(options(f).find(o=>o.arrestPatientId===f.patient.id)?.enabled).toBe(false);
-  delete f.patient.mental!.crisis;expect(options(f).some(o=>o.arrestPatientId===f.patient.id)).toBe(false);
+  expect(options(f).find(o=>o.arrestPatientId===f.patient.id)).toBeUndefined();
+  delete f.patient.mental!.crisis;expect(options(f).some(o=>o.arrestPatientId===f.patient.id)).toBe(true);
   f.world.schemaVersion=212 as World['schemaVersion'];f.patient.mental!.crisis={kind:'sad-wander',age:0,target:null,waitUntil:0};expect(options(f).some(o=>o.arrestPatientId!==undefined)).toBe(false);
 });
 

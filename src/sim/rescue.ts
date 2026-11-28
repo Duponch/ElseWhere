@@ -34,7 +34,7 @@ export interface RescueProposal {patientId:number;bedId:number;path:Cell[];bedSl
  * saved flag, arrest/release authority or automatic work is introduced. From
  * schema 346 the same mandate covers a drafted capture (Core
  * FloatMenuOptionProvider_CapturePawn, Drafted = true). */
-export const isDraftedRescue=(world:World,actor:Pawn):boolean=>world.schemaVersion>=237&&isColonist(actor)&&!actor.prisoner&&!!actor.draft&&actor.orders.active==='rescue'&&!!actor.rescue&&(!actor.rescue.capture||draftedOrdersActive346(world.schemaVersion))&&!actor.rescue.arrest&&!actor.rescue.release;
+export const isDraftedRescue=(world:World,actor:Pawn):boolean=>world.schemaVersion>=237&&isColonist(actor)&&!actor.prisoner&&!!actor.draft&&actor.orders.active==='rescue'&&!!actor.rescue&&(!actor.rescue.capture||draftedOrdersActive346(world.schemaVersion))&&(!actor.rescue.arrest||world.schemaVersion>=384)&&!actor.rescue.release;
 
 /** Read-only admission is shared by the menu, proposal and command. Cancelling
  * an accepted attack must never erase a strike or post-shot recovery. */
