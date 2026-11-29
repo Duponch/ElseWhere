@@ -51,14 +51,14 @@ export function presentNativeFront(page:NativePage,screen:NativeFrontScreen,cont
     if(!cards.some(row=>row.id===context.tests.selected))context.tests.selected=cards[0]?.id;
     const chosen=cards.find(row=>row.id===context.tests.selected),query=normalize(context.tests.search.trim());
     const matches=cards.filter(row=>!query||normalize(row.controls!.map(control=>[control.label,control.caption,control.description].join(' ')).join(' ')).includes(query));
-    const search=context.field('test-catalogue-search','Rechercher une colonie de test',context.tests.search,value=>{context.tests.search=value;});search.region='navigation';
+    const search=context.field('test-catalogue-search','Rechercher une colonie de test',context.tests.search,value=>{context.tests.search=value;});search.region='navigation';search.labelWidth=230;
     const list:NativeRow[]=matches.map(row=>{const load=row.controls!.find(control=>control.id.startsWith('load-test-'))!,download=row.controls!.find(control=>control.id.startsWith('download-test-'));
-      return{id:row.id,label:'',region:'catalogue',controlStyle:'button',controls:[context.button('inspect-'+row.id,load.label,()=>{context.tests.selected=row.id;},false,row.id===context.tests.selected),{...load,label:'Charger',presentation:'button',caption:undefined,description:undefined},...(download?[{...download,label:'Télécharger',presentation:'button' as const,caption:undefined,description:undefined}]:[])]};
+      return{id:row.id,label:'',region:'catalogue',controlStyle:'button',controls:[context.button('inspect-'+row.id,load.label,()=>{context.tests.selected=row.id;},false,row.id===context.tests.selected),{...load,label:'Charger',presentation:'button',caption:undefined,description:undefined},...(download?[{...download,label:'Télécharger',presentation:'icon' as const,icon:'export',caption:undefined,description:undefined}]:[])]};
     });
     const selectedLoad=chosen?.controls?.find(control=>control.id.startsWith('load-test-'));
     page.rows=[...notices,search,{id:'test-catalogue-count',label:`${matches.length} / ${cards.length} colonies`,region:'navigation'},...list,
       ...(!matches.length?[{id:'test-no-match',label:'Aucune colonie ne correspond à cette recherche.',region:'catalogue' as const}]:[]),
-      ...(selectedLoad?[{id:'test-current-details',label:selectedLoad.label,value:selectedLoad.caption,detail:selectedLoad.description,region:'details' as const}]:[]),
+      ...(selectedLoad?[{id:'test-current-details',label:selectedLoad.label,value:selectedLoad.caption,detail:selectedLoad.description,labelWidth:250,region:'details' as const}]:[]),
       ...content.filter(row=>row.id==='test-preservation').map(row=>({...row,region:'details' as const}))];
     page.contentKey='front-tests:'+context.tests.search+':'+context.tests.selected;
   }

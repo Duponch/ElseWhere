@@ -4,7 +4,7 @@ import type {FrontMenuOptions} from '../src/ui/front-menu';
 import type {NativeControl,NativePage} from '../src/ui3d/native-contract';
 import type {TestColony} from '../src/ui/test-colonies';
 import {layoutNativePage} from '../src/ui3d/native-layout';
-import {NATIVE_CREATION,NATIVE_HOME} from '../src/ui3d/native-front-metrics';
+import {NATIVE_CREATION,NATIVE_FRONT_SPACING,NATIVE_HOME} from '../src/ui3d/native-front-metrics';
 
 // Private source-to-real-producer contracts. Root supplies the composed source
 // tree including native-front-presentation; no copy of presentation/guard logic.
@@ -47,7 +47,7 @@ test('Home and Scenario keep distinct navigation controls, unavailable scenarios
   await f.click('new-game');expect(f.page).toMatchObject({id:'front-scenario',layout:'setup',setupProfile:'scenario',width:1020,height:764,setupCatalogueWidth:344});
   const choices=f.page.rows.filter(row=>row.region==='catalogue');expect(choices).toHaveLength(6);expect(choices[0]?.controls?.[0]).toMatchObject({id:'crashlanded',label:'Atterrissage forcé',active:true});
   const scenario=layoutNativePage(f.page,{width:1440,height:900},true,(text,size)=>text.length*size*.53),rail=scenario.regions.catalogue!,details=scenario.regions.details!;
-  expect([scenario.width,scenario.height,scenario.header]).toEqual([1020,764,18+45]);expect(rail.width).toBe(344);expect(details.x).toBe(rail.x+rail.width+17);
+  expect([scenario.width,scenario.height,scenario.header]).toEqual([1020,764,18+45]);expect(rail.width).toBe(344);expect(details.x).toBe(rail.x+rail.width+NATIVE_FRONT_SPACING.scrollGap);
   expect(scenario.rows.filter(row=>row.row.region==='catalogue').map(row=>row.height)).toEqual(Array(6).fill(NATIVE_CREATION.scenarioHeight));
   expect(scenario.actions.map(action=>[action.width,action.height])).toEqual([[150,38],[150,38]]);expect(scenario.actions[0]!.x).toBe(18);expect(scenario.actions[1]!.x+150).toBe(1020-18);
   for(const row of choices.slice(1)){const unavailable=row.controls![0]!;expect(unavailable.disabled).toBe(true);await unavailable.onActivate();expect(f.page.id).toBe('front-scenario');}
@@ -62,7 +62,7 @@ test('Story keeps the supported difficulty and save-mode guards before World, in
   expect(f.control('narrator-current').active).toBe(true);for(const id of ['narrator-phoebe','narrator-randy']){expect(f.control(id).disabled).toBe(true);await f.control(id).onActivate();}
   const story=layoutNativePage(f.page,{width:1440,height:900},true,(text,size)=>text.length*size*.53);
   expect(story.rows.filter(row=>row.row.region==='catalogue').map(row=>row.height)).toEqual([130,130,130]);
-  expect(story.rows.filter(row=>row.row.id.startsWith('difficulty-choice-')||row.row.id.startsWith('saving-choice-')).every(row=>row.controls[0]!.style==='radio'&&row.height===22)).toBe(true);
+  expect(story.rows.filter(row=>row.row.id.startsWith('difficulty-choice-')||row.row.id.startsWith('saving-choice-')).every(row=>row.controls[0]!.style==='radio'&&row.height===NATIVE_FRONT_SPACING.storyRadioHeight)).toBe(true);
   expect(f.control('story-next').disabled).toBe(true);await f.control('story-next').onActivate();expect(f.page.id).toBe('front-story');
   const unsupported=f.control('difficulty-Pacifique');expect(unsupported.disabled).toBe(true);await unsupported.onActivate();expect(f.control('story-next').disabled).toBe(true);
   await f.click('difficulty-Récit d’aventure');expect(f.control('story-next').disabled).toBe(true);

@@ -431,14 +431,14 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       catalogue(choice('season','Saison de départ',parameters.season,GEOGRAPHIC_CREATION_SEASONS_262,value=>update(()=>{parameters.season=value;}),value=>CREATION_SEASON_LABELS_262[value])));
     if(parameters.size>280)rows.push(catalogue({id:'size-warning',label:'Les grandes cartes augmentent le coût de simulation et peuvent modifier les déplacements.'}));
     if(parameters.season==='winter')rows.push(catalogue({id:'winter-warning',label:'Commencer en hiver peut rendre la survie plus difficile.'}));
-    rows.push(catalogue({id:'world-explanation',label:'La population règle les implantations du monde ; elle ne change pas votre équipe. Auto choisit la première période chaude du lieu ou son été.'}));
+    rows.push(catalogue({id:'world-explanation',emphasis:'muted',label:'La population règle les implantations du monde ; elle ne change pas votre équipe. Auto choisit la première période chaude du lieu ou son été.'}));
     rows.push(details({id:'world-factions-heading',label:'Factions installées',emphasis:'heading'}));
     parameters.settings.factions.forEach((def,index)=>{
       if(isIntrinsicWorldFaction(def))return;
-      rows.push(details({id:`faction-${index}`,label:factionTypeLabel(def,names[def]??def),controls:[control(`remove-faction-${index}`,'Retirer',()=>update(()=>{parameters.settings.factions.splice(index,1);}))]}));
+      rows.push({...details({id:`faction-${index}`,label:factionTypeLabel(def,names[def]??def),controls:[control(`remove-faction-${index}`,'Retirer',()=>update(()=>{parameters.settings.factions.splice(index,1);}))]}),presentation:'record'});
     });
     const humans=parameters.settings.factions.filter(def=>!isIntrinsicWorldFaction(def)&&def!=='Mechanoid'&&def!=='Insect').length;
-    rows.push(details({id:'human-faction-count',label:`${humans} / 12 factions humaines`,detail:humans?undefined:'Vous avez retiré toutes les factions humaines.'}));
+    rows.push(details({id:'human-faction-count',label:`${humans} / 12 factions humaines`,emphasis:'muted',detail:humans?undefined:'Vous avez retiré toutes les factions humaines.'}));
     const addControls=CONFIGURABLE_WORLD_FACTIONS.filter(def=>!isIntrinsicWorldFaction(def)).map(def=>{
       const hidden=def==='Mechanoid'||def==='Insect';
       return control(`add-faction-${def}`,factionTypeLabel(def,names[def]??def),()=>{
@@ -449,7 +449,8 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
         update(()=>{parameters.settings.factions.push(def as ConfigurableWorldFaction);});
       },hidden?parameters.settings.factions.includes(def):humans>=12);
     });
-    rows.push(details({id:'world-add-factions',label:'Ajouter une faction',controls:addControls}),details({id:'reset-factions',label:'Factions',controls:[control('reset-factions','Réinitialiser',()=>update(()=>{parameters.settings.factions=defaultWorldGenerationSettings().factions;}))]}));
+    rows.push(details({id:'world-add-factions-heading',label:'Ajouter une faction',emphasis:'heading'}),details({id:'world-add-factions',label:'',controls:addControls}),
+      details({id:'reset-factions',label:'Revenir aux factions par défaut',controls:[control('reset-factions','Réinitialiser',()=>update(()=>{parameters.settings.factions=defaultWorldGenerationSettings().factions;}))]}));
     const primary=busy&&!pending?control('cancel-generation','Annuler la génération',()=>{invalidateDraft();busy=false;status='';paint();},false,false,true):control('generate-world','Générer',generateWorld,!flow||!options.getWorldCreationPlayer);
     return{id:'',title:tutorial?'Tutoriel · Créer le monde':'Créer le monde',layout:'setup',rows,actions:[...navigation(),control('reset-world','Réinitialiser tout',()=>update(()=>{parameters={seed:randomSiteSeed(),settings:defaultWorldGenerationSettings(),size:250,season:'auto'};})),primary]};
   }
@@ -503,7 +504,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
         facts.forEach(([label,value],index)=>rows.push(detail({id:`site-fact-${index+2}`,label:label!,value:value!})));
       }
     }else if(nativeSiteView.tab==='places'){
-      rows.push(detail({id:'site-list-summary',label:`${offered.length} lieux disponibles`,hint:'Choisir une ligne ouvre les informations du lieu sans créer de carte.'}));
+      rows.push(detail({id:'site-list-summary',label:'Choisissez une ligne pour lire le lieu.',emphasis:'muted',hint:'Choisir une ligne ouvre les informations du lieu sans créer de carte.'}));
       for(const id of offered.slice(siteOffset,siteOffset+16)){
         const tile=surface.tiles[id]!;
         rows.push(detail({id:`tile-${id}`,label:`Case ${id} · ${nativeSiteBiome(tile.biome)}`,value:`${tile.meanTemperature.toFixed(1)} °C · ${Math.round(tile.rainfall)} mm/an · ${HILLINESS_LABELS[tile.hilliness]}`,controls:[control(`choose-tile-${id}`,'Choisir',()=>choose(id),false,selectedTile===id)]}));
@@ -550,6 +551,15 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       // when a left-behind candidate joins the starting group.
       if(tutorial){options.tutorialLessons?.notify('ReorderPawn');if(from>=3&&target<3)options.tutorialLessons?.notify('ReorderPawnOptionalToStarting');}
     };
+    // Core ReorderableWidget (Page_ConfigureStartingPawns.DrawPawnList): a
+    // dragged candidate takes its final place in the one list; the first three
+    // leave, so the group sizes never change. The moved candidate is shown.
+    const dragReorder=(serial:number,from:number,to:number)=>{
+      if(!current()||busy||pending||roster[from]?.serial!==serial)return;
+      const refusal=tutorial?options.tutorialLessons?.allow('ReorderPawn'):undefined;
+      if(refusal!==undefined){error=refusal;paint();return;}
+      error='';reorder(serial,to);inspected=serial;paint();
+    };
     const rows: NativeRow[]=[];
     for(const [index,descriptor] of roster.entries()){
       if(index===0||index===3)rows.push({id:index===0?'party-selected-heading':'party-reserve-heading',region:'catalogue',presentation:'plain',compact:true,emphasis:'heading',label:index===0?'Au départ':'Laissés sur place'});
@@ -557,10 +567,11 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       rows.push({id:`candidate-${descriptor.serial}`,region:'catalogue',label:'',compact:true,controlStyle:'button',controls:[{
         ...control(`inspect-${descriptor.serial}`,pawn.name,()=>{if(live(descriptor.serial,descriptor.generation))inspected=descriptor.serial;},false,inspected===descriptor.serial),
         caption:story,portraitUrl:portraitOf(pawn),
-        hint:[pawn.name,index<3?'Au départ':'Laissé sur place',story,pawn.age?`${biologicalYears(pawn.age)} ans biologiques · ${chronologicalYears(pawn.age)} ans chronologiques`:'Âge non renseigné'].join('\n'),
+        hint:[pawn.name,index<3?'Au départ':'Laissé sur place',story,pawn.age?`${biologicalYears(pawn.age)} ans biologiques · ${chronologicalYears(pawn.age)} ans chronologiques`:'Âge non renseigné','Glisser pour changer sa place'].join('\n'),
+        reorder:{group:'starting-pawns',index,split:3,onReorder:(from,to)=>dragReorder(descriptor.serial,from,to)},
       }]});
     }
-    rows.push({id:'party-help',region:'catalogue',presentation:'plain',compact:true,label:'Les trois premiers partent.',hint:'Sélectionnez un candidat dans la liste puis choisissez sa place dans le dossier. Monter et descendre conservent les huit profils et leur ordre relatif.'});
+    rows.push({id:'party-help',region:'catalogue',presentation:'plain',compact:true,emphasis:'muted',label:'Glissez un nom pour changer sa place.',hint:'Les trois premiers partent. Glissez un candidat dans la liste, ou choisissez sa place avec les boutons du dossier : les huit profils et leur ordre relatif sont conservés.'});
     let portrait:NativePage['portrait'];
     const descriptor=roster.find(candidate=>candidate.serial===inspected)??roster[0];
     if(descriptor){
@@ -806,7 +817,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
         fileEntry:{date:save.savedAt===undefined?'—':new Date(save.savedAt).toLocaleDateString('fr-FR'),kind:save.kind?shortKinds[save.kind]:'Colonie enregistrée',index},controls:[{
         ...control(`select-save-${save.key}`,save.label,()=>{if(open&&!externalPage&&page==='load')selectedLoadKey=save.key;},false,selectedLoadKey===save.key),hint:[save.label,caption,save.detail].join('\n'),
         },{...load,hint:[`Charger « ${save.label} »`,caption,save.detail].join('\n')}]}))];
-    if(!visible.length)rows.push({id:'no-save',label:saves.length?'Aucune copie ne correspond à la recherche.':'Aucune colonie enregistrée',region:'catalogue'});
+    if(!visible.length)rows.push({id:'no-save',label:saves.length?'Aucune copie ne correspond à la recherche.':'Aucune colonie enregistrée',emphasis:'muted',region:'catalogue'});
     if(selected){
       rows.push({id:'selected-save-name',label:selected.save.label,emphasis:'heading',region:'details'},
         {id:'selected-save-kind',label:'Type de copie',value:selected.save.kind?kinds[selected.save.kind]:'Colonie enregistrée',region:'details'},
@@ -830,7 +841,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
     if (page === 'world') return renderWorld();
     if (page === 'site') return renderSite();
     if (page === 'pawns') return renderPawns();
-    if (page === 'home') return { id: '', title: 'ELSEWHERE', subtitle: 'Trois vies. Un nouveau foyer. À vous d’écrire la suite.', closable:hasGame,rows: [
+    if (page === 'home') return { id: '', title: 'Elsewhere', subtitle: 'Trois vies. Un nouveau foyer. À vous d’écrire la suite.', closable:hasGame,rows: [
       ...(hasGame ? [{ id: 'resume', label: 'Colonie en pause', controls: [control('resume', 'Reprendre la colonie', () => run(options.onResume, 'Reprise de la colonie…'))] }] : []),
       { id: 'home-tutorial', label: 'Apprendre à jouer', controls: [control('tutorial', 'Tutoriel', showTutorial)] },
       { id: 'home-new', label: 'Nouvelle partie', controls: [control('new-game', 'Nouvelle partie', showCreation)] },

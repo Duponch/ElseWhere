@@ -9,7 +9,7 @@ import {PAWN_TABLE,pawnTableSpec,type PawnTableKind,type PawnTableSpec} from './
 import {NATIVE_RESEARCH} from './native-research-metrics';
 import {factionTableColumns,historyColumns,NATIVE_FACTIONS,NATIVE_HISTORY,NATIVE_MENU,NATIVE_QUESTS} from './native-main-tab-metrics';
 import {NATIVE_INFO,NATIVE_MESSAGE,NATIVE_OPTIONS,NATIVE_TRADE,nativeTradeColumns} from './native-dialog-metrics';
-import {NATIVE_CREATION,NATIVE_FILE_LIST,NATIVE_HOME,nativeFileColumns} from './native-front-metrics';
+import {NATIVE_CREATION,NATIVE_FILE_LIST,NATIVE_FRONT_SPACING,NATIVE_HOME,NATIVE_LAUNCH,nativeFileColumns} from './native-front-metrics';
 import {NATIVE_MAP_SEARCH} from './native-map-search-metrics';
 
 /** Design tokens in RimWorld interface points (see native-ui-scale.ts); neither
@@ -59,6 +59,13 @@ export interface NativePageBox {
   visualRect?:NativeRect;
   /** Fixed portrait in the pregame dossier; absent for existing layouts. */
   portraitRect?:NativeRect;
+  /** The game's title drawn on the illustration beside the home menu, in
+   * page points relative to this box (it may lie outside the paper). */
+  displayTitle?:NativeRect;
+  /** Painted paper of the starting-site dossier, around its scrolled rows. */
+  dossierRect?:NativeRect;
+  /** Loading screen parts, drawn straight on the title illustration. */
+  launchParts?:{title:NativeRect;bar:NativeRect;line:NativeRect;message?:NativeRect;tip?:NativeRect};
   /** Fixed column headings for the two long animal catalogues only. */
   tableHeader?:NativeRect;
   matrixColumnWeights?:readonly number[];
@@ -898,27 +905,37 @@ function worldPage(page:NativePage,viewport:{width:number;height:number},measure
 /** MainMenuDrawer's two lanes. The actual game actions stay in the 170-point
  * lane; a supplementary local action can use the 145-point one. */
 function homePage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox {
-  const m=NATIVE_HOME,width=Math.max(1,Math.min(m.width,viewport.width-24)),height=Math.max(1,Math.min(m.height,viewport.height-24));
-  const pad=Math.min(NATIVE_UI.padding,width/4,height/4),inner=Math.max(1,width-pad*2),header=Math.min(page.subtitle?76:48,height/2),footer=pad;
+  const m=NATIVE_HOME,width=Math.max(1,Math.min(m.width,viewport.width-24)),maxHeight=Math.max(1,Math.min(m.height,viewport.height-24));
+  // The game's title stands on the illustration, as on the loading screen,
+  // beside the menu paper when there is room for it (or above it).
+  const x=page.setupAnchor==='right'?Math.max(0,viewport.width-width-24):(viewport.width-width)/2,y=Math.max(0,Math.min(viewport.height-maxHeight,(viewport.height-maxHeight)/2+m.offsetY));
+  const titleHeight=Math.ceil(NATIVE_TEXT.medium*NATIVE_LAUNCH.titleScale*1.2)+8;
+  const displayTitle:NativeRect|undefined=x>=440?{x:Math.max(24,x/2-Math.min(620,x-48)/2)-x,y:Math.max(16,viewport.height*.12)-y,width:Math.min(620,x-48),height:titleHeight}
+    :y>=titleHeight+24?{x:0,y:-titleHeight-12,width,height:titleHeight}:undefined;
+  const pad=Math.min(NATIVE_UI.padding,width/4,maxHeight/4),inner=Math.max(1,width-pad*2),header=Math.min(displayTitle?page.subtitle?52:pad:page.subtitle?76:48,maxHeight/2),footer=pad;
   const rows:NativeRowBox[]=[],regions:Partial<Record<NativeRegion,NativeRegionBox>>={};
   let noticeNeed=0;
   for(const row of page.rows.filter(row=>row.region==='navigation')){const box=rowBox(row,pad,noticeNeed,Math.max(1,inner-NATIVE_WINDOW.scrollbar),measure,false);rows.push(box);noticeNeed+=box.height+m.buttonGap;}
-  const space=Math.max(0,height-header-footer),noticeHeight=Math.min(noticeNeed,space/3),noticeGap=noticeHeight?Math.min(m.buttonGap,space-noticeHeight):0;
+  const space=Math.max(0,maxHeight-header-footer),noticeHeight=Math.min(noticeNeed,space/3),noticeGap=noticeHeight?Math.min(m.buttonGap,space-noticeHeight):0;
   if(noticeNeed)regions.navigation={x:pad,y:header,width:Math.max(1,inner-NATIVE_WINDOW.scrollbar),height:noticeHeight,contentHeight:noticeNeed};
-  const top=header+noticeHeight+noticeGap,room=Math.max(0,space-noticeHeight-noticeGap),split=inner>=m.gameWidth+m.columnGap+m.extraWidth;
-  const catalogue:NativeRegionBox={x:pad,y:top,width:split?m.gameWidth:Math.min(m.gameWidth,inner),height:room,contentHeight:0};
+  const top=header+noticeHeight+noticeGap,maxRoom=Math.max(0,space-noticeHeight-noticeGap),split=inner>=m.gameWidth+m.columnGap+m.extraWidth;
+  const catalogue:NativeRegionBox={x:pad,y:top,width:split?m.gameWidth:Math.min(m.gameWidth,inner),height:maxRoom,contentHeight:0};
   regions.catalogue=catalogue;
-  if(split&&page.rows.some(row=>row.region==='details'))regions.details={x:pad+m.gameWidth+m.columnGap,y:top,width:m.extraWidth,height:room,contentHeight:0};
+  if(split&&page.rows.some(row=>row.region==='details'))regions.details={x:pad+m.gameWidth+m.columnGap,y:top,width:m.extraWidth,height:maxRoom,contentHeight:0};
   for(const source of page.rows.filter(row=>row.region!=='navigation')){
     const key=source.region==='details'&&regions.details?'details':'catalogue',region=regions[key]!,row={...source,region:key as NativeRegion},rowTop=region.y-header+region.contentHeight;
     const box=rowBox(row,region.x,rowTop,region.width,measure,false);
-    if(row.controls?.length){const h=Math.max(1,Math.min(m.buttonHeight,room));box.controls=row.controls.map((control,index)=>({control,style:'button',x:region.x,y:rowTop+index*(h+m.buttonGap),height:h,width:region.width}));box.controlTop=0;box.controlHeight=h;box.controlColumns=1;box.height=row.controls.length*(h+m.buttonGap)-m.buttonGap;}
+    if(row.controls?.length){const h=Math.max(1,Math.min(m.buttonHeight,maxRoom));box.controls=row.controls.map((control,index)=>({control,style:'button',x:region.x,y:rowTop+index*(h+m.buttonGap),height:h,width:region.width}));box.controlTop=0;box.controlHeight=h;box.controlColumns=1;box.height=row.controls.length*(h+m.buttonGap)-m.buttonGap;}
     rows.push(box);region.contentHeight+=box.height+m.buttonGap;
   }
   for(const region of [catalogue,regions.details])if(region&&region.contentHeight)region.contentHeight-=m.buttonGap;
+  // The paper ends a little below its last button instead of leaving an
+  // empty sheet; its vertical anchor stays that of the reference size.
+  const need=Math.max(catalogue.contentHeight,regions.details?.contentHeight??0),height=Math.max(1,Math.min(maxHeight,top+need+footer+NATIVE_FRONT_SPACING.headingBefore));
+  const room=Math.max(0,height-top-footer);catalogue.height=room;if(regions.details)regions.details.height=room;
   // The user's previous illustrated backdrop and right-hand menu placement
-  // are retained; the reference's vertical offset and dimensions are used.
-  return{x:page.setupAnchor==='right'?Math.max(0,viewport.width-width-24):(viewport.width-width)/2,y:Math.max(0,Math.min(viewport.height-height,(viewport.height-height)/2+m.offsetY)),width,height,header,footer,body:catalogue,contentHeight:catalogue.contentHeight,rows,layout:'home',regions,actions:[]};
+  // are retained; the reference's vertical offset is used.
+  return{x,y,width,height,header,footer,body:catalogue,contentHeight:catalogue.contentHeight,rows,layout:'home',regions,actions:[],displayTitle};
 }
 
 /** Dialog_FileList: compact, actual saved records with an explicit action on
@@ -927,7 +944,9 @@ function homePage(page:NativePage,viewport:{width:number;height:number},measure:
 function filesPage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox {
   const m=NATIVE_FILE_LIST,width=Math.max(1,Math.min(m.width,viewport.width-24)),height=Math.max(1,Math.min(m.height,viewport.height-24));
   const pad=Math.min(NATIVE_UI.padding,width/4,height/4),inner=Math.max(1,width-pad*2),usable=Math.max(1,inner-NATIVE_WINDOW.scrollbar);
-  const buttonHeight=Math.min(m.actionHeight,height/4),footer=pad+buttonHeight+8,header=Math.min(page.subtitle?76:48,Math.max(0,height-footer-1));
+  // The subtitle keeps its own lines: the first row never sits under it.
+  const subtitleLines=page.subtitle?Math.min(2,wrapNativeText(page.subtitle,width-pad*2,measure,NATIVE_TEXT.small).length):0;
+  const buttonHeight=Math.min(m.actionHeight,height/4),footer=pad+buttonHeight+8,header=Math.min(page.subtitle?48+subtitleLines*17+12:48,Math.max(0,height-footer-1));
   const rows:NativeRowBox[]=[],regions:Partial<Record<NativeRegion,NativeRegionBox>>={},space=Math.max(0,height-header-footer),gap=8;
   const actions=page.actions??[],first=actions[0],last=actions.length>1?actions.at(-1):undefined,extras=actions.slice(1,-1);
   // The managed-save form owns the Core name field + create button below
@@ -945,7 +964,17 @@ function filesPage(page:NativePage,viewport:{width:number;height:number},measure
   const toolbarHeight=Math.min(Math.max(0,toolbarNeed-4),space*.3),toolbarGap=toolbarHeight?Math.min(gap,space*.08):0,bodySpace=Math.max(0,space-toolbarHeight-toolbarGap);
   let navigationNeed=0;
   const navigation=[...page.rows.filter(row=>row.region==='navigation'),...(extras.length?[{id:'file-list-tools',label:'',region:'navigation' as const,controlStyle:'button' as const,controls:extras}]:[])];
-  for(const row of navigation){const box=rowBox(row,pad,navigationNeed,usable,measure,false);rows.push(box);navigationNeed+=box.height+4;}
+  for(const row of navigation){
+    const box=rowBox(row,pad,navigationNeed,usable,measure,false);
+    if(row.id==='file-list-tools'&&row.controls!.length>1){
+      // The file tools as an even grid: two equal columns, an odd last tool
+      // spanning the row, one height (Elsewhere's own arrangement).
+      const columns=usable>=360?2:1,toolGap=NATIVE_FRONT_SPACING.entryActionGap,h=NATIVE_FRONT_SPACING.navigationHeight,cell=(usable-toolGap*(columns-1))/columns,count=row.controls!.length;
+      box.controls=row.controls!.map((control,index)=>{const line=Math.floor(index/columns),col=index%columns,span=index===count-1&&col===0;return{control,style:control.presentation??'button',x:pad+col*(cell+toolGap),y:navigationNeed+4+line*(h+toolGap),width:span?usable:cell,height:h};});
+      box.height=Math.ceil(count/columns)*(h+toolGap)-toolGap+8;box.controlTop=4;box.controlHeight=h;box.controlColumns=columns;
+    }
+    rows.push(box);navigationNeed+=box.height+4;
+  }
   if(navigationNeed)navigationNeed-=4;
   const navigationHeight=Math.min(navigationNeed,Math.max(0,bodySpace*.4));
   if(navigationNeed)regions.navigation={x:pad,y:header,width:usable,height:navigationHeight,contentHeight:navigationNeed};
@@ -1120,13 +1149,25 @@ function startingSitePage(page:NativePage,viewport:{width:number;height:number},
   const wide=width>=850,visualWidth=wide?Math.min(innerWidth-280-gap,Math.floor(innerWidth*.64)):innerWidth;
   const visualHeight=wide?room:Math.max(0,(room-gap)*.58);
   const visualRect={x:pad,y:header,width:Math.max(1,visualWidth),height:visualHeight};
-  const details:NativeRegionBox=wide?{x:pad+visualWidth+gap,y:header,width:Math.max(1,innerWidth-visualWidth-gap),height:room,contentHeight:0}:
-    {x:pad,y:header+visualHeight+gap,width:innerWidth,height:Math.max(0,room-visualHeight-gap),contentHeight:0};
+  // The paper dossier keeps an inner margin: its rows and its scroll bar
+  // never touch the cut edge of the panel.
+  const dossierRect:NativeRect=wide?{x:pad+visualWidth+gap,y:header,width:Math.max(1,innerWidth-visualWidth-gap),height:room}:
+    {x:pad,y:header+visualHeight+gap,width:innerWidth,height:Math.max(0,room-visualHeight-gap)};
+  const inset=Math.min(NATIVE_FRONT_SPACING.sitePad,dossierRect.width/8,dossierRect.height/8);
+  const details:NativeRegionBox={x:dossierRect.x+inset,y:dossierRect.y+inset,width:Math.max(1,dossierRect.width-inset*2-NATIVE_WINDOW.scrollbar),height:Math.max(1,dossierRect.height-inset*2),contentHeight:0};
   const rows:NativeRowBox[]=[];let top=0;
-  for(const source of page.rows){const row={...source,region:'details' as const},box=rowBox(row,details.x,details.y-header+top,Math.max(1,details.width-NATIVE_WINDOW.scrollbar),measure,false);rows.push(box);top+=box.height+3;}
+  for(const source of page.rows){
+    const row={...source,region:'details' as const},box=rowBox(row,details.x,details.y-header+top,Math.max(1,details.width-6),measure,false);
+    if(row.controlStyle==='tab'&&box.controls.length){
+      // Each tab shows its whole name (no « … » on « Lieux disponibles »).
+      let x=details.x;for(const control of box.controls){const w=Math.min(details.width/box.controls.length*1.6,measure(control.control.label,NATIVE_TEXT.small,true)+30);Object.assign(control,{x,width:w,height:NATIVE_UI.tab});x+=w+4;}
+      box.height=NATIVE_UI.tab+6;
+    }
+    rows.push(box);top+=box.height+(row.controlStyle==='tab'?8:3);
+  }
   details.contentHeight=Math.max(0,top-3);
   const actions=flow.controls.map(control=>({...control,y:height-pad-flow.height-header+control.y}));
-  return{x:(viewport.width-width)/2,y:(viewport.height-height)/2,width,height,header,footer,body:details,contentHeight:details.contentHeight,rows,layout:'setup',regions:{graph:{...visualRect,contentHeight:0},details},actions,visualRect};
+  return{x:(viewport.width-width)/2,y:(viewport.height-height)/2,width,height,header,footer,body:details,contentHeight:details.contentHeight,rows,layout:'setup',regions:{graph:{...visualRect,contentHeight:0},details},actions,visualRect,dossierRect};
 }
 
 /** Pregame choices and their dossier share one opt-in regional layout.
@@ -1134,10 +1175,23 @@ function startingSitePage(page:NativePage,viewport:{width:number;height:number},
 function setupPage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox {
   const profile=page.setupProfile,core=!!profile,m=NATIVE_CREATION;
   if(profile==='site'&&page.visual)return startingSitePage(page,viewport,measure);
-  const pad=NATIVE_UI.padding,gap=profile==='story'?8:core?m.columnGap:10;
+  const s=NATIVE_FRONT_SPACING,pad=NATIVE_UI.padding,gap=profile==='story'?s.storyColumnGap:core?m.columnGap:10;
+  // A column beside the dossier keeps room for its own scroll bar and air.
+  const sideGap=Math.max(gap,s.scrollGap);
   const width=core?Math.max(1,Math.min(m.width,viewport.width-24)):Math.min(Math.max(220,Math.min(requestedWidth(page,1160),viewport.width-32)),Math.max(1,viewport.width-24));
   const innerWidth=Math.max(1,width-pad*2-(core?0:12)),maximumHeight=Math.max(1,Math.min(page.height??760,viewport.height-24));
-  const actionFlow=core?creationActions(page.actions??[],innerWidth,pad,false):flowNativeControls(page.actions??[],{x:pad,y:0,width:innerWidth,height:0},measure);
+  // Footer actions of the other pregame pages share the creation pages'
+  // minimum width and one height, so Retour is never a small stub.
+  const frontActions=(controls:readonly NativeControl[])=>{
+    const boxes:NativeControlBox[]=[],h=s.navigationHeight+2;let x=pad,y=0;
+    for(const control of controls){
+      const w=Math.min(innerWidth,Math.max(m.buttonWidth,naturalWidth(control,measure,'button')));
+      if(x>pad&&x+w>pad+innerWidth+.01){x=pad;y+=h+s.entryActionGap;}
+      boxes.push({control,style:control.presentation??'button',x,y,width:w,height:h});x+=w+NATIVE_UI.gap;
+    }
+    return{controls:boxes,height:boxes.length?y+h:0};
+  };
+  const actionFlow=core?creationActions(page.actions??[],innerWidth,pad,false):frontActions(page.actions??[]);
   const footer=page.actions?.length?actionFlow.height+pad+(core?m.footerGap:pad):pad;
   const header=core?Math.min(pad+m.titleHeight,Math.max(0,maximumHeight-footer-24)):page.subtitle?76:48;
   // Very short screens cannot dedicate a zero-height ribbon to notices.
@@ -1147,7 +1201,7 @@ function setupPage(page:NativePage,viewport:{width:number;height:number},measure
   const sourceRows=collapseNavigation?page.rows.map(row=>row.region==='navigation'?{...row,region:navTarget as NativeRegion}:row):page.rows;
   const has=(key:NativeRegion)=>sourceRows.some(row=>(row.region??'details')===key);
   const catalogue=has('catalogue'),details=has('details')||!!page.portrait,summary=!page.visual&&has('graph');
-  const wide=width>=(page.visual?900:profile==='pawns'?490:760),rail=profile==='scenario'?Math.round(innerWidth*m.scenarioFraction):profile==='world'?Math.floor((innerWidth-gap)/2):Math.min(page.setupCatalogueWidth??240,innerWidth*.44);
+  const wide=width>=(page.visual?900:profile==='pawns'?490:760),rail=profile==='scenario'?Math.round(innerWidth*m.scenarioFraction):profile==='world'?Math.floor((innerWidth-sideGap)/2):Math.min(page.setupCatalogueWidth??240,innerWidth*.44);
   const navigationRows:NativeRowBox[]=[];let navigationNeed=0;
   for(const row of sourceRows.filter(row=>row.region==='navigation')){
     const box=rowBox(row,pad,navigationNeed,innerWidth,measure,false);navigationRows.push(box);navigationNeed+=box.height+3;
@@ -1167,7 +1221,7 @@ function setupPage(page:NativePage,viewport:{width:number;height:number},measure
     }
     const hasDossier=details||summary;
     if(catalogue&&hasDossier){
-      if(wide&&!page.visual){regions.catalogue={...area,width:rail,contentHeight:0};area={...area,x:area.x+rail+gap,width:Math.max(1,area.width-rail-gap)};}
+      if(wide&&!page.visual){regions.catalogue={...area,width:rail,contentHeight:0};area={...area,x:area.x+rail+sideGap,width:Math.max(1,area.width-rail-sideGap)};}
       else{
         const catalogueNeed=needs.catalogue??180,dossierNeed=(needs.details??180)+(summary?127:0);
         const splitGap=core?Math.min(gap,area.height*.12):gap,available=Math.max(0,area.height-splitGap),share=catalogueNeed/Math.max(1,catalogueNeed+dossierNeed);
@@ -1190,7 +1244,8 @@ function setupPage(page:NativePage,viewport:{width:number;height:number},measure
         regions.details={...area,contentHeight:0,contentWidth};
       }else{
         if(page.portrait){const portraitHeight=Math.min(m.portraitHeight,Math.max(0,area.height)),portraitWidth=portraitHeight*m.portraitWidth/m.portraitHeight;portraitRect={x:area.x+area.width-portraitWidth-12,y:area.y,width:portraitWidth,height:portraitHeight};}
-        regions.details={...area,contentHeight:0};
+        // A creation page's dossier keeps its scroll bar inside the paper margin.
+        regions.details={...area,width:core&&!page.portrait?Math.max(1,area.width-NATIVE_WINDOW.scrollbar):area.width,contentHeight:0};
       }
     }
     return{regions,visualRect,portraitRect};
@@ -1207,8 +1262,25 @@ function setupPage(page:NativePage,viewport:{width:number;height:number},measure
         const rightX=region.x+NATIVE_BIO_SIZE.width+gap,rightWidth=Math.max(1,(region.contentWidth??region.width)-NATIVE_BIO_SIZE.width-gap-NATIVE_WINDOW.scrollbar);
         let rightTop=portraitRect?portraitRect.height+8:0;
         for(const row of source.filter(row=>row!==bio)){
-          const box=rowBox({...row,region:key},rightX,region.y-header+rightTop,rightWidth,measure,false);
-          rows.push(box);rightTop+=box.height+(row.dense?1:3);
+          const laneTop=rightTop+(row.emphasis==='heading'&&rightTop>0?s.headingBefore:0);
+          const box=rowBox({...row,region:key},rightX,region.y-header+laneTop,rightWidth,measure,false);
+          if(row.controls?.length&&!row.label&&!row.value&&!row.input){
+            // Dossier actions: word buttons share the lane, one-glyph buttons
+            // (↑ ↓) stay square beside the first one instead of being stretched.
+            const h=NATIVE_UI.button+2,actionGap=s.entryActionGap,y0=region.y-header+laneTop,glyph=(control:NativeControl)=>Array.from(control.label).length<=2;
+            const words=row.controls.filter(control=>!glyph(control)),glyphs=row.controls.filter(glyph),squares=glyphs.length*h+glyphs.length*actionGap;
+            const placed:NativeControlBox[]=[];let y=y0;
+            words.forEach((control,index)=>{
+              const width=index===0?Math.max(1,rightWidth-squares):rightWidth;
+              placed.push({control,style:control.presentation??'button',x:rightX,y,width,height:h});
+              if(index===0)glyphs.forEach((square,i)=>placed.push({control:square,style:square.presentation??'button',x:rightX+width+actionGap+i*(h+actionGap),y,width:h,height:h}));
+              y+=h+actionGap;
+            });
+            if(!words.length)glyphs.forEach((square,i)=>placed.push({control:square,style:square.presentation??'button',x:rightX+i*(h+actionGap),y,width:h,height:h}));
+            box.controls=row.controls.map(control=>placed.find(entry=>entry.control===control)!);
+            box.height=Math.max(h,y-y0-actionGap);box.controlTop=0;box.controlHeight=h;box.controlColumns=1+glyphs.length;box.labelLines=[];
+          }
+          rows.push(box);rightTop=laneTop+box.height+(row.dense?1:s.dossierGap);
         }
         region.contentHeight=Math.max(bioBox.height,rightTop);continue;
       }
@@ -1231,43 +1303,71 @@ function setupPage(page:NativePage,viewport:{width:number;height:number},measure
         }
         region.contentHeight=top;continue;
       }
-      let top=0,inColumns=false,portraitPlaced=false;const lanes=Array.from({length:count},()=>0);
+      let top=0,inColumns=false,portraitPlaced=false,laneStart=0;const lanes=Array.from({length:count},()=>0);
       for(const sourceRow of source){
         const row={...sourceRow,region:key},explicit=setupColumns?row.setupColumn:undefined,useColumn=explicit!==undefined;
         const column=setupColumns&&count===2&&explicit===2?0:Math.min(count-1,explicit??0);
         if(useColumn&&!inColumns){
-          inColumns=true;lanes.fill(top);
+          // A creation page leaves air between its lead rows and its columns.
+          inColumns=true;laneStart=top+(core&&top>0?s.headingBefore:0);lanes.fill(laneStart);
           if(key==='details'&&portraitRect&&!portraitPlaced){lanes[count-1]=Math.max(top,portraitRect.height+8);portraitPlaced=true;}
         }else if(!useColumn&&inColumns){inColumns=false;top=Math.max(...lanes);}
-        const rowTop=useColumn?lanes[column]!:top;
+        // A section heading that follows other rows gets its own air.
+        const laneTop=useColumn?lanes[column]!:top,rowTop=laneTop+(key==='details'&&row.emphasis==='heading'&&laneTop>(useColumn?laneStart:0)?s.headingBefore:0);
         const portraitInset=key==='details'&&portraitRect&&!useColumn&&rowTop<portraitRect.height?portraitRect.width+12:0;
-        const columnWidth=useColumn?(region.width-12-gap*(count-1))/count:Math.max(1,region.width-12-portraitInset);
+        const columnWidth=useColumn?(region.width-s.rowInset-gap*(count-1))/count:Math.max(1,region.width-s.rowInset-portraitInset);
         const x=region.x+(useColumn?column*(columnWidth+gap):0);
         const box=rowBox(row,x,region.y-header+rowTop,columnWidth,measure,false);
         let pitchGap=row.dense?1:3;
+        if(profile==='story'&&row.emphasis==='heading')pitchGap=s.storyHeadingGap;
+        else if((profile==='scenario'||profile==='story')&&key==='details'&&!row.dense)pitchGap=s.dossierGap+2;
+        if(profile==='world'&&key==='details'){
+          pitchGap=s.dossierGap;
+          // An installed faction: one compact band, its action centred in it.
+          if(box.inlineActions&&row.controls?.length===1){const h=28;box.height=h+8;box.controlTop=4;box.controlHeight=h;Object.assign(box.controls[0]!,{y:box.top+4,height:h});pitchGap=4;}
+        }
         if(core&&key==='catalogue'&&row.controls?.length===1&&!row.label&&!row.value&&!row.input&&(profile==='scenario'||profile==='story'||profile==='pawns'&&row.controls[0]!.portraitUrl)){
           const nominal=profile==='scenario'?m.scenarioHeight:profile==='story'?m.storytellerHeight:m.rosterHeight,controlHeight=Math.max(1,Math.min(nominal-8,region.height)),controlTop=(nominal-controlHeight)/2;
           box.width=Math.max(1,region.width-NATIVE_WINDOW.scrollbar);box.height=nominal;box.controlTop=controlTop;box.controlHeight=controlHeight;box.controlColumns=1;
           box.controls=[{control:row.controls[0]!,style:profile==='pawns'?'candidate':'scenario-choice',x:region.x+4,y:region.y-header+rowTop+controlTop,width:Math.max(1,box.width-8),height:controlHeight}];pitchGap=profile==='story'?m.storytellerGap:0;
         }else if(profile==='story'&&key==='details'&&row.controls?.length===1&&row.controls[0]!.presentation==='radio'){
-          const h=Math.min(m.radioHeight,Math.max(1,region.height));box.height=m.radioHeight;box.controlTop=0;box.controlHeight=h;box.controlColumns=1;
-          box.controls=[{control:row.controls[0]!,style:'radio',x,y:box.top,width:Math.max(1,columnWidth),height:h}];pitchGap=m.radioGap;
+          // Roomy choices: a 36-point paper row each, 8 apart (Elsewhere's own).
+          const h=Math.min(s.storyRadioHeight,Math.max(1,region.height));box.height=s.storyRadioHeight;box.controlTop=0;box.controlHeight=h;box.controlColumns=1;
+          box.controls=[{control:row.controls[0]!,style:'radio',x,y:box.top,width:Math.max(1,columnWidth),height:h}];pitchGap=s.storyRadioGap;
         }else if(core&&key==='catalogue'&&profile==='pawns'&&row.emphasis==='heading'){
           box.height=Math.max(m.rosterHeadingHeight,box.labelLines.length*NATIVE_LINE.small);pitchGap=0;
         }else if(profile==='world'&&key==='catalogue'&&(row.input||row.controls?.length===1)&&columnWidth>=300){
-          // The world parameter listing reserves a 200-point label followed
-          // by a 30-point field. Keep our numeric ± controls beside that field.
-          const labelWidth=Math.min(m.worldLabelWidth,Math.floor(columnWidth*.47)),fieldX=x+labelWidth,fieldWidth=Math.max(1,columnWidth-labelWidth),fieldHeight=m.worldFieldHeight;
+          // The world parameter listing: the label, a clear gap, then the field.
+          // Numeric ± controls stand beside the field, each with its own gap.
+          const labelWidth=Math.min(m.worldLabelWidth,Math.floor(columnWidth*.44)),fieldX=x+labelWidth+s.worldLabelGap,fieldWidth=Math.max(1,columnWidth-labelWidth-s.worldLabelGap),fieldHeight=s.worldFieldHeight;
           box.labelWidth=labelWidth;box.textWidth=columnWidth;box.labelLines=wrapNativeText(row.label,labelWidth-6,measure,NATIVE_TEXT.small);box.valueLines=[];
           box.height=Math.max(fieldHeight,box.labelLines.length*NATIVE_LINE.small);box.controlTop=0;box.controlHeight=fieldHeight;
           if(row.input){
-            const controls=row.controls??[],tail=controls.length*fieldHeight;
-            box.inputRect={x:fieldX,y:box.top,width:Math.max(1,fieldWidth-tail-(controls.length?6:0)),height:fieldHeight};
-            box.controls=controls.map((control,i)=>({control,style:'button',x:x+columnWidth-tail+i*fieldHeight,y:box.top,width:fieldHeight-2,height:fieldHeight}));
-          }else box.controls=[{control:row.controls![0]!,style:'button',x:fieldX,y:box.top,width:fieldWidth,height:fieldHeight}];
-          pitchGap=m.worldRowPitch-m.worldFieldHeight;
+            const controls=row.controls??[],buttonGap=s.worldButtonGap,tail=controls.length?controls.length*fieldHeight+(controls.length-1)*buttonGap:0;
+            box.inputRect={x:fieldX,y:box.top,width:Math.max(1,fieldWidth-tail-(controls.length?buttonGap*2:0)),height:fieldHeight};
+            box.controls=controls.map((control,i)=>({control,style:'button',x:x+columnWidth-tail+i*(fieldHeight+buttonGap),y:box.top,width:fieldHeight,height:fieldHeight}));
+          }else{
+            // A select fills the field lane; a plain action keeps a button's width.
+            const control=row.controls![0]!,buttonWidth=control.select?fieldWidth:Math.min(fieldWidth,Math.max(s.worldButtonWidth,naturalWidth(control,measure,'button')));
+            box.controls=[{control,style:'button',x:fieldX,y:box.top,width:buttonWidth,height:fieldHeight}];
+          }
+          pitchGap=s.worldRowPitch-fieldHeight;
         }else if(key==='catalogue'&&row.compact&&row.controlStyle==='button'&&row.controls?.length===1&&!row.label&&!row.value&&!row.input){
           const control=box.controls[0];if(control){control.x=region.x;control.width=Math.max(1,region.width-12);control.y=region.y-header+rowTop+3;control.height=NATIVE_UI.button;box.height=NATIVE_UI.button+6;}
+        }else if(!core&&key==='catalogue'&&row.controls?.length===1&&!row.label&&!row.value&&!row.input&&!row.controlStyle){
+          // A navigation column: one width and one height for every choice.
+          const h=Math.min(s.navigationHeight,Math.max(1,region.height));
+          box.controls=[{control:row.controls[0]!,style:row.controls[0]!.presentation??'button',x:region.x,y:region.y-header+rowTop,width:Math.max(1,region.width-s.rowInset),height:h}];
+          box.height=h;box.controlTop=0;box.controlHeight=h;box.controlColumns=1;box.labelLines=[];pitchGap=s.navigationGap;
+        }else if(!core&&key==='catalogue'&&(row.controls?.length??0)>=2&&!row.label&&!row.value&&!row.input){
+          // A list entry on one line: its name fills the lane, its actions
+          // keep their own width on the right, never wrapped under it.
+          const controls=row.controls!,h=Math.min(s.entryHeight,Math.max(1,region.height)),lane=Math.max(1,region.width-s.rowInset),actionGap=s.entryActionGap;
+          const widths=controls.slice(1).map(control=>(control.presentation??'button')==='icon'?h:Math.min(160,naturalWidth(control,measure,'button')));
+          let right=region.x+lane;const tail:NativeControlBox[]=[];
+          for(let i=controls.length-1;i>=1;i--){const w=widths[i-1]!;right-=w;tail.unshift({control:controls[i]!,style:controls[i]!.presentation??'button',x:right,y:region.y-header+rowTop,width:w,height:h});right-=actionGap;}
+          box.controls=[{control:controls[0]!,style:controls[0]!.presentation??'button',x:region.x,y:region.y-header+rowTop,width:Math.max(1,right-region.x),height:h},...tail];
+          box.height=h;box.controlTop=0;box.controlHeight=h;box.controlColumns=controls.length;box.labelLines=[];pitchGap=s.entryGap;
         }
         // A single-line dense fact keeps the14px font; only unused padding shrinks.
         if(row.dense&&!row.input&&!row.meter&&!row.controls?.length&&!row.detail&&box.labelLines.length===1&&box.valueLines.length<=1)box.height=24;
@@ -1300,16 +1400,46 @@ function setupPage(page:NativePage,viewport:{width:number;height:number},measure
   return{x:page.setupAnchor==='right'?Math.max(12,viewport.width-width-24):(viewport.width-width)/2,y:(viewport.height-height)/2,width,height,header,footer,body:{x:primary.x,y:primary.y,width:primary.width,height:primary.height},contentHeight:primary.contentHeight,rows,layout:'setup',regions:final.regions,actions,visualRect:final.visualRect,portraitRect:final.portraitRect};
 }
 
+/** The loading screen has no window: the title, one large bar and the line
+ * of the step in progress sit on the illustration, centred. A stalled load
+ * adds its message and its stop action under the bar; a tip sits low. */
+function launchPage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox {
+  const l=NATIVE_LAUNCH,width=Math.max(1,viewport.width),height=Math.max(1,viewport.height),line=NATIVE_LINE.small;
+  const barWidth=Math.max(120,Math.min(l.barWidth,width-l.barMargin*2)),x=(width-barWidth)/2;
+  const titleHeight=Math.ceil(NATIVE_TEXT.medium*l.titleScale*1.2)+l.captionGap+line;
+  const waiting=page.rows.find(row=>row.id==='launch-waiting'),messageWidth=Math.min(l.messageWidth,barWidth);
+  const messageLines=waiting?wrapNativeText(waiting.label,messageWidth-28,measure,NATIVE_TEXT.small).length:0,messageHeight=waiting?messageLines*line+24:0;
+  const stop=page.actions?.[0],stopHeight=stop?Math.min(l.stopHeight,height/6):0;
+  const block=titleHeight+l.barGap+l.barHeight+l.lineGap+line+8+(waiting?l.barGap+messageHeight:0)+(stop?l.lineGap+stopHeight:0);
+  let y=Math.max(12,Math.min(height-block-12,height*.44-block/2));
+  const title={x,y,width:barWidth,height:titleHeight};y+=titleHeight+l.barGap;
+  const bar={x,y,width:barWidth,height:l.barHeight};y+=l.barHeight+l.lineGap;
+  const lineRect={x,y,width:barWidth,height:line+8};y+=line+8;
+  let message:NativeRect|undefined;
+  if(waiting){y+=l.barGap;message={x:(width-messageWidth)/2,y,width:messageWidth,height:messageHeight};y+=messageHeight;}
+  const actions:NativeControlBox[]=stop?[{control:stop,style:'button',x:(width-Math.min(l.stopWidth,barWidth))/2,y:y+l.lineGap,width:Math.min(l.stopWidth,barWidth),height:stopHeight}]:[];
+  if(stop)y+=l.lineGap+stopHeight;
+  const tipRow=page.rows.find(row=>row.id==='loading-tip'),tipWidth=Math.min(l.tipWidth,width-l.barMargin*2);
+  const tipLines=tipRow?.detail?wrapNativeText(tipRow.detail,tipWidth-24,measure,NATIVE_TEXT.small).length:0,tipHeight=tipLines?(tipLines+1)*line:0;
+  const tip=tipHeight&&height-l.tipBottom-tipHeight>y+l.barGap?{x:(width-tipWidth)/2,y:height-l.tipBottom-tipHeight,width:tipWidth,height:tipHeight}:undefined;
+  return{x:0,y:0,width,height,header:0,footer:0,body:{x:0,y:0,width,height},contentHeight:0,rows:[],layout:'launch',regions:{},actions,launchParts:{title,bar,line:lineRect,message,tip}};
+}
+
 /** A message is a centred window, not a pregame dossier or an inspector.
  * The buttons stay outside the scrolling text and keep their real callbacks. */
 function messagePage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox {
-  const m=NATIVE_MESSAGE,width=Math.max(1,Math.min(m.width,viewport.width-24)),height=Math.max(1,Math.min(m.height,viewport.height-24));
-  const pad=Math.min(NATIVE_UI.padding,width/4,height/4),inner=Math.max(1,width-pad*2),buttonHeight=Math.min(m.buttonHeight,height/4);
+  const m=NATIVE_MESSAGE,width=Math.max(1,Math.min(m.width,viewport.width-24)),maxHeight=Math.max(1,Math.min(m.height,viewport.height-24));
+  const pad=Math.min(NATIVE_UI.padding,width/4,maxHeight/4),inner=Math.max(1,width-pad*2),buttonHeight=Math.min(m.buttonHeight,maxHeight/4);
   const count=page.actions?.length??0,footer=pad+(count?buttonHeight+m.bodyGap:0);
-  const header=Math.min(pad+m.titleHeight,Math.max(0,height-footer-1));
-  const body={x:pad,y:header,width:Math.max(1,inner-NATIVE_WINDOW.scrollbar),height:Math.max(0,height-header-footer)};
+  const bodyX=pad,bodyWidth=Math.max(1,inner-NATIVE_WINDOW.scrollbar);
   const rows:NativeRowBox[]=[];let top=0;
-  for(const row of page.rows){const box=rowBox({...row,region:undefined},body.x,top,body.width,measure,false);rows.push(box);top+=box.height+m.bodyGap;}
+  for(const row of page.rows){const box=rowBox({...row,region:undefined},bodyX,top,bodyWidth,measure,false);rows.push(box);top+=box.height+m.bodyGap;}
+  // A short message is not left on a large empty sheet: the window ends
+  // below its text and buttons; a long one keeps the full sheet and scrolls.
+  const fitted=Math.min(pad+m.titleHeight,maxHeight)+Math.max(0,top-m.bodyGap)+NATIVE_GAP.wide+footer;
+  const height=Math.max(1,Math.min(maxHeight,Math.max(Math.min(maxHeight,m.height*.45),fitted)));
+  const header=Math.min(pad+m.titleHeight,Math.max(0,height-footer-1));
+  const body={x:bodyX,y:header,width:bodyWidth,height:Math.max(0,height-header-footer)};
   const lanes=Math.max(2,count),laneWidth=inner/lanes,buttonGap=Math.min(m.buttonGap,laneWidth/4);
   const actions=(page.actions??[]).map((control,index):NativeControlBox=>{
     const lane=count===1?lanes-1:index;
@@ -1354,7 +1484,8 @@ function optionsPage(page:NativePage,viewport:{width:number;height:number},measu
   }
   let top=0;
   for(const source of page.rows.filter(row=>row.region!=='catalogue'&&row.region!=='navigation')){
-    const row={...source,region:'details' as const},rowTop=details.y-header+top;
+    // A setting's name keeps one line beside its state where the dossier allows it.
+    const row={...source,region:'details' as const,...source.labelWidth===undefined&&(source.value||source.input)&&details.width>=360?{labelWidth:Math.min(230,Math.floor(details.width*.52))}:{}},rowTop=details.y-header+top;
     const box=rowBox(row,details.x,rowTop,details.width,measure,false);
     if(row.input){
       const count=box.controls.length,tail=count?count*28+6:0,remaining=details.width-box.labelWidth-tail-14;
@@ -1410,6 +1541,7 @@ export function layoutNativePage(page:NativePage,viewport:{width:number;height:n
   if(layout==='trade')return tradePage(page,viewport,measure);
   if(layout==='info')return infoPage(page,viewport,measure);
   if(layout==='message')return messagePage(page,viewport,measure);
+  if(layout==='launch')return launchPage(page,viewport,measure);
   if(layout==='options')return optionsPage(page,viewport,measure);
   if(layout==='setup')return setupPage(page,viewport,measure);
   if(layout==='storage')return storagePage(page,viewport,measure);

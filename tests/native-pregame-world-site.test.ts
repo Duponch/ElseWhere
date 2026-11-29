@@ -8,6 +8,7 @@ import type {FrontMenuOptions} from '../src/ui/front-menu';
 import type {NativeControl,NativePage} from '../src/ui3d/native-contract';
 import type {WorldCreationCallbacks256,WorldCreationPreview256} from '../src/ui/world-creation-contract';
 import {layoutNativePage} from '../src/ui3d/native-layout';
+import {NATIVE_FRONT_SPACING} from '../src/ui3d/native-front-metrics';
 
 // Same bounded92-cell geography helper as the acquired World UI workshop,
 // explicitly a presentation backend, not a normal generation or played World.
@@ -31,7 +32,11 @@ describe('pregame World/Site region presentation keeps its real creation flow',(
  it('keeps parameter and installed-faction regions, compact named Add controls, live maximum and final Generate',async()=>{
   const f=fixture();await f.openWorld();expect(f.page).toMatchObject({layout:'setup',setupProfile:'world',width:1020,height:764});
   const laid=layoutNativePage(f.page,{width:1440,height:900},true,(text,size)=>text.length*size*.53),seed=laid.rows.find(row=>row.row.id==='world-seed')!,random=laid.rows.find(row=>row.row.id==='random-seed')!;
-  expect(laid.regions.catalogue!.width).toBe(483);expect(seed.labelWidth).toBe(200);expect(seed.inputRect).toMatchObject({x:seed.x+200,height:30});expect(random.top-seed.top).toBe(40);
+  // The parameters column leaves room for a scroll bar before the factions;
+  // the label and its field are separated by a clear gap.
+  expect(laid.regions.catalogue!.width).toBe(Math.floor((1020-36-NATIVE_FRONT_SPACING.scrollGap)/2));expect(seed.labelWidth).toBe(200);
+  expect(seed.inputRect).toMatchObject({x:seed.x+200+NATIVE_FRONT_SPACING.worldLabelGap,height:NATIVE_FRONT_SPACING.worldFieldHeight});expect(random.top-seed.top).toBe(NATIVE_FRONT_SPACING.worldRowPitch);
+  expect(laid.regions.details!.x-(laid.regions.catalogue!.x+laid.regions.catalogue!.width)).toBeGreaterThanOrEqual(16+12);
   expect(laid.actions.map(action=>[action.width,action.height])).toEqual([[150,38],[150,38],[150,38]]);
   for(const id of['world-seed','coverage','world-rainfall','world-temperature','world-population','map-size','season'])expect(f.row(id).region).toBe('catalogue');
   expect(f.row('faction-0').region).toBe('details');expect(f.row('world-add-factions').controls?.find(control=>control.id==='add-faction-OutlanderCivil')?.label).toBe('Union civile');expect(f.page.actions!.at(-1)!.id).toBe('generate-world');

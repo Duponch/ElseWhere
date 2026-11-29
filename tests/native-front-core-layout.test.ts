@@ -51,7 +51,9 @@ describe('new front windows use bounded regions and the same action authorities'
   });
   it('keeps the site globe and selectable dossier disjoint, with a full four-choice footer',()=>{
     const page=cases[3]!,box=layoutNativePage(page,{width:1440,height:900},true,measure),globe=box.visualRect!,details=box.regions.details!;
-    expect(globe.x+globe.width).toBeLessThan(details.x);expect(globe.height).toBe(details.height);
+    expect(globe.x+globe.width).toBeLessThan(details.x);expect(globe.height).toBe(box.dossierRect!.height);
+    // The scrolled rows keep a margin inside the painted dossier paper.
+    const paper=box.dossierRect!;expect(details.x).toBeGreaterThan(paper.x);expect(details.x+details.width+16).toBeLessThan(paper.x+paper.width);expect(details.y).toBeGreaterThan(paper.y);
     expect(box.rows.every(row=>row.row.region==='details')).toBe(true);expect(box.rows.map(row=>row.row.id)).toEqual(page.rows.map(row=>row.id));
     expect(box.actions.every(a=>a.width===NATIVE_CREATION.buttonWidth&&a.height===NATIVE_CREATION.buttonHeight)).toBe(true);
     expect(box.actions[0]!.x+box.actions.at(-1)!.x+NATIVE_CREATION.buttonWidth).toBe(box.width);

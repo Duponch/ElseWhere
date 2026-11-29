@@ -55,6 +55,11 @@ export interface NativeControl {
   highlight?:string;
   select?:{value:string;options:readonly {value:string;label:string;hint?:string;disabled?:boolean}[];onChange:(value:string)=>void|Promise<unknown>};
   paint?:{group:string;index:number;onPaint:(indices:readonly number[])=>void|Promise<unknown>};
+  /** Core ReorderableWidget: the control can be dragged within its group (a
+   * click still activates it). `split` is the index where the second part of
+   * the list begins (Core: the left-behind pawns); `onReorder` receives the
+   * dragged index and its final index in the list. */
+  reorder?:{group:string;index:number;split?:number;onReorder:(from:number,to:number)=>void|Promise<unknown>};
   onActivate:(gesture?:NativeGesture)=>void|Promise<unknown>;
   /** Right click (secondary button) on the control, when it has its own meaning. */
   onSecondary?:(gesture?:NativeGesture)=>void|Promise<unknown>;
@@ -158,7 +163,7 @@ export interface NativePage {
   width?:number;
   height?:number;
   columnRatio?:number;
-  layout?:'inspector'|'table'|'tools'|'dialog'|'front'|'architect'|'palette'|'research'|'storage'|'world'|'setup'|'quests'|'history'|'menu'|'message'|'options'|'home'|'files'|'trade'|'info'|'map-search';
+  layout?:'inspector'|'table'|'tools'|'dialog'|'front'|'architect'|'palette'|'research'|'storage'|'world'|'setup'|'quests'|'history'|'menu'|'message'|'options'|'home'|'files'|'trade'|'info'|'map-search'|'launch';
   /** Core information window, with a separate stat list and explanation. */
   infoCard?:{section:'stats'|'bio'|'health';icon?:string;focusRow?:string};
   /** Map-search rows precede its two toolbar rows; the layout can address a
