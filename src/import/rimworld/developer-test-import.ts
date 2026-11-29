@@ -1,7 +1,7 @@
 import type {RwsConversion} from './convert.ts';
 import {DEV_BUILDING_RESEARCH381,devConcreteCell381,type DevPlacements381,type DevBuilding381} from '../../sim/developer-import-381.ts';
 import {footprintCells} from '../../sim/definitions.ts';
-import {terrainSupportsFloor256} from '../../sim/natural-terrain-runtime-256.ts';
+import {terrainRetainsFloor} from '../../sim/natural-terrain-runtime-256.ts';
 import {marshSupportsFootprint} from '../../sim/marsh.ts';
 import {researchUnlocked} from '../../sim/research.ts';
 import {productionResearchUnlocked} from '../../sim/machining.ts';
@@ -16,7 +16,7 @@ export function captureDeveloperImport381(conversion:RwsConversion,announce=true
  const p:DevPlacements381={revision:1,floors:[],buildings:[],crops:[]};
  for(let index=0;index<w.tiles.length;index++){
   const tile=w.tiles[index]!;
-  if(tile.terrain==='soft-sand'&&tile.floor==='ancient-concrete'&&!terrainSupportsFloor256(tile,w)){
+  if(tile.terrain==='soft-sand'&&tile.floor==='ancient-concrete'&&!terrainRetainsFloor(tile,w)){
    const row=devConcreteCell381(tile,index);
    if(row)p.floors.push(row);
   }

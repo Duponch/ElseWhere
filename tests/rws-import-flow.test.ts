@@ -1,12 +1,18 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {readFileSync,existsSync} from 'node:fs';
 import {resolve,basename} from 'node:path';
+import {deflateRawSync} from 'node:zlib';
 import {runRwsImport,handleRwsImportRequest,importProgress,type RwsImportOutcome,type RwsImportProgress,type RwsImportWorkerMessage,type RwsImportWorkerRequest} from '../src/import/rimworld/import-job.ts';
 import {startRimWorldImport,rimWorldReportFileName} from '../src/ui/rimworld-import.ts';
 import {readRwsSave} from '../src/import/rimworld/rws-save.ts';
 import {convertRwsSave} from '../src/import/rimworld/convert.ts';
-import {deserializeCampaign,serializeCampaignUnchecked,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
+import {deserializeCampaign,deserializeWorld,serializeCampaignUnchecked,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {GameSession} from '../src/ui/game-session.ts';
+import {rawShortHash} from '../src/import/rimworld/short-hash.ts';
+import {applyCommand} from '../src/sim/engine.ts';
+import {removeFloor} from '../src/sim/flooring.ts';
+import {terrainSupportsAffordance256} from '../src/sim/natural-terrain-runtime-256.ts';
+import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import type {SessionStorage} from '../src/ui/save-repository.ts';
 
 // Step 3 of the RimWorld save import: the job the import Worker runs, its
@@ -16,6 +22,53 @@ const fixturePath=resolve('tests/fixtures/rws/petite-colonie.rws');
 const fixture=readFileSync(fixturePath,'utf8');
 const dlc=fixture.replace('<li>ludeon.rimworld</li></modIds>','<li>ludeon.rimworld</li><li>ludeon.rimworld.biotech</li></modIds>').replace('<li>Core</li></modNames>','<li>Core</li><li>Biotech</li></modNames>');
 const converted=(o:RwsImportOutcome)=>{if(o.status!=='converted')throw Error(`expected a conversion, got ${o.status}: ${'message' in o?o.message:''}`);return o;};
+
+function existingFloors():string {
+ const {terrainTop,terrainUnder}=readRwsSave(fixture).maps[0]!.grids;
+ const encode=(grid:Uint16Array|null,defs:readonly string[])=>{
+  const values=grid!.slice();
+  defs.forEach((def,index)=>values[10*20+12+index*2]=rawShortHash(def));
+  const buffer=Buffer.alloc(values.length*2);
+  values.forEach((value,index)=>buffer.writeUInt16LE(value,index*2));
+  return deflateRawSync(buffer).toString('base64');
+ };
+ return fixture.replace(/<topGridDeflate>[^<]*<\/topGridDeflate>/,`<topGridDeflate>${encode(terrainTop,['Concrete','WoodPlankFloor','WoodPlankFloor'])}</topGridDeflate>`)
+  .replace(/<underGrid>[^<]*<\/underGrid>/,`<underGridDeflate>${encode(terrainUnder,['SoftSand','Mud','WaterShallow'])}</underGridDeflate>`);
+}
+
+it('loads both existing Core floor layers in normal import while keeping new placement strict',()=>{
+ const outcome=converted(runRwsImport(existingFloors(),'terrains.rws'));
+ const world=deserializeWorld(outcome.save),z=9,concrete=world.tiles[z*20+12]!,wood=world.tiles[z*20+14]!;
+ expect([concrete,wood]).toEqual([{terrain:'soft-sand',floor:'ancient-concrete'},{terrain:'mud',floor:'wood-planks'}]);
+ expect(world.tiles[z*20+16]).toEqual({terrain:'water-shallow'});
+ expect(outcome.report).toContain('Revêtement sur eau');
+ expect(outcome.report).toContain('devient le béton ancien');
+ expect(world.developerTest381).toBeUndefined();
+ expect(serializeWorld(world)).toBe(outcome.save);
+ for(const tile of [concrete,wood]){
+  expect(terrainSupportsAffordance256(tile,'Heavy',world)).toBe(true);
+  expect(terrainSupportsAffordance256(tile,'Diggable',world)).toBe(false);
+ }
+ const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
+ expect(decoder.adopt(structuredClone(encoder.encode(world,0,0,true))).status).toBe('applied');
+ const cell={x:12,z};
+ // Prepare completion of the real order, without claiming work ticks.
+ expect(applyCommand(world,{type:'designate',kind:'remove-floor',...cell}).ok).toBe(true);
+ const removal=world.jobs.find(job=>job.kind==='remove-floor')!;
+ expect(removeFloor(world,removal)).toBe(true);
+ world.jobs.splice(world.jobs.indexOf(removal),1);
+ expect(world.tiles[z*20+12]).toEqual({terrain:'soft-sand'});
+ expect(applyCommand(world,{type:'designate',kind:'lay-floor',floor:'wood-planks',...cell})).toMatchObject({ok:false,code:'incompatible-resource'});
+ const published=decoder.adopt(structuredClone(encoder.encode(world,0,0,false)));
+ expect(published.status).toBe('applied');
+ expect(validateWorld(world)).toEqual([]);
+});
+
+it('keeps normal import refusal and the underlying report when the remaining obstacle is hydroponics research',()=>{
+ const source=existingFloors().replace('</things>',`<thing Class="Building_PlantGrower"><def>HydroponicsBasin</def><id>Hydroponics_Basin</id><map>0</map><pos>(11,0,15)</pos><health>180</health></thing></things>`);
+ const outcome=runRwsImport(source,'hydroponie.rws');
+ expect(outcome).toMatchObject({status:'failed',message:expect.stringContaining('la recherche Hydroponie est inachevée'),report:expect.stringContaining('Locked hydroponics basin.')});
+});
 
 describe('Import job (what the import Worker runs)',()=>{
  const progress:RwsImportProgress[]=[];

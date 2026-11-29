@@ -122,7 +122,12 @@ export function runRwsImport(source:string,fileName:string,onProgress:(progress:
  stage('validate');
  const errors=validateWorld(w);
  const failedReport=(title:string,extra:{roundTrip:boolean;bytes?:number})=>frenchReport({title,analysis,conversion,checks:{valid:!errors.length,errors,ticksRun:0,validAfterTicks:true,planetMode:conversion.planetMode,elapsedMs:now()-started,...extra}});
- if(errors.length)return {status:'failed',fileName,facts,message:`Le monde converti ne passe pas la validation d’Elsewhere : ${errors.slice(0,3).join(' ; ')}`,report:failedReport(`Import de ${fileName} : échec`,{roundTrip:false})};
+ if(errors.length){
+  const reasons=errors.slice(0,3).map(error=>error==='Locked hydroponics basin.'
+   ?'la sauvegarde contient des bacs hydroponiques, des plans ou des cultures associés alors que la recherche Hydroponie est inachevée'
+   :error);
+  return {status:'failed',fileName,facts,message:`Le monde converti ne passe pas la validation d’Elsewhere : ${reasons.join(' ; ')}`,report:failedReport(`Import de ${fileName} : échec`,{roundTrip:false})};
+ }
  stage('serialize');
  let save:string;
  try{save=serializeCampaignUnchecked(w);}

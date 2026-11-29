@@ -8,6 +8,8 @@ import {PACKED_DIRT_256} from './road-ground-256.ts';
 import {isSchema281OrLater} from './schema-compatibility-257.ts';
 import {isSmoothedStone281,SMOOTHED_STONE_TERRAIN_281,SMOOTHED_STONE_FACTS_281} from './smooth-floor-terrain-281.ts';
 export const NATURAL_TERRAIN_RUNTIME_SCHEMA=256;
+const EXISTING_FLOOR_SCHEMA=385;
+const FLOOR_AFFORDANCES:readonly TerrainAffordance256[]=['Walkable','Light','Medium','Heavy'];
 export interface TerrainRuntimeMetadata256 {schemaVersion?:number;site?:{revision:number};developerTest381?:true;developerPlacements381?:import('./developer-import-381.ts').DevPlacements381}
 const historical=new Set(['grass','soil','water','rock','rough-stone','rich-soil','gravel','marsh','water-shallow']);
 export function terrainAvailable256(terrain:unknown,version:number):boolean {if(isSmoothedStone281(terrain))return isSchema281OrLater(version);return terrain==='grass'||terrain==='soil'||terrain==='water'||terrain==='rock'||terrain==='rough-stone'&&version>=28||(terrain==='rich-soil'||terrain==='gravel')&&version>=83||terrain==='marsh'&&version>=246||terrain==='water-shallow'&&version>=254||version>=256&&(terrain==='packed-dirt'||isNaturalTerrain256(terrain));}
@@ -22,17 +24,26 @@ export function terrainExtraDeterioration256(tile:Pick<Tile,'terrain'|'floor'|'b
  * geographic site3. Neutral migrations keep old rough-stone graves literal. */
 export function terrainSupportsAffordance256(tile:Pick<Tile,'terrain'|'bridge'|'floor'>&Partial<Pick<Tile,'mineable'>>,need:TerrainAffordance256,w:TerrainRuntimeMetadata256):boolean {
  if(!terrainAvailable256(tile.terrain,w.schemaVersion??255))return false;
- if(isAncientGeneratedFloor256(tile.floor))return (w.schemaVersion??255)>=256&&terrainSupportsFloor256(tile,w)&&['Walkable','Light','Medium','Heavy'].includes(need);
+ if(isAncientGeneratedFloor256(tile.floor))return (w.schemaVersion??255)>=256&&terrainRetainsFloor(tile,w)&&FLOOR_AFFORDANCES.includes(need);
  if(tile.bridge)return terrainBridgeable256(tile.terrain,w.schemaVersion??255)&&(need==='Walkable'||need==='Light');
  if(tile.floor==='broken-asphalt')return (w.schemaVersion??255)>=256&&['Walkable','Light','Medium','Heavy'].includes(need);
  if(tile.terrain==='packed-dirt'&&!tile.floor)return PACKED_DIRT_256.affordances.includes(need);
  if(!terrainHasProspectiveRules256(tile.terrain,w))return tile.terrain!=='marsh'&&tile.terrain!=='water-shallow';
- if(tile.floor)return terrainSupportsAffordance256({terrain:tile.terrain},'Heavy',w)&&['Walkable','Light','Medium','Heavy'].includes(need);
+ if(tile.floor)return FLOOR_AFFORDANCES.includes(need)&&((w.schemaVersion??255)>=EXISTING_FLOOR_SCHEMA?terrainRetainsFloor(tile,w):terrainSupportsAffordance256({terrain:tile.terrain},'Heavy',w));
  if(isSmoothedStone281(tile.terrain))return (SMOOTHED_STONE_FACTS_281.affordances as readonly TerrainAffordance256[]).includes(need);
  return isNaturalTerrain256(tile.terrain)&&DEFS[tile.terrain].affordances.includes(need);
 }
-/** Every delivered constructed floor inherits Core FloorBase Heavy. */
+/** Heavy is the Core prerequisite for placing a new floor. */
 export function terrainSupportsFloor256(tile:Pick<Tile,'terrain'|'bridge'>&Partial<Pick<Tile,'floor'|'mineable'>>,w:TerrainRuntimeMetadata256):boolean {if(isAncientGeneratedFloor256(tile.floor))return (w.schemaVersion??255)>=256&&!tile.bridge&&(tile.terrain!=='rock'||tile.mineable!==undefined)&&terrainSupportsAffordance256({terrain:tile.mineable?.terrain??tile.terrain},'Heavy',w);if(tile.floor==='broken-asphalt')return (w.schemaVersion??255)>=256&&terrainAvailable256(tile.terrain,w.schemaVersion??255)&&tile.terrain!=='rock'&&!tile.bridge;return terrainHasProspectiveRules256(tile.terrain,w)?terrainSupportsAffordance256({terrain:tile.terrain,bridge:tile.bridge},'Heavy',w):terrainAvailable256(tile.terrain,w.schemaVersion??255)&&!['rock','water','marsh','water-shallow'].includes(tile.terrain);}
+
+/** A committed Core surface keeps its substrate. On land, loading the two
+ * layers does not attempt to build the floor again. Water and rock still
+ * require their own layer/owner representation. */
+export function terrainRetainsFloor(tile:Pick<Tile,'terrain'|'bridge'|'floor'>&Partial<Pick<Tile,'mineable'>>,w:TerrainRuntimeMetadata256):boolean {
+ const version=w.schemaVersion??255;
+ if(version<EXISTING_FLOOR_SCHEMA||tile.terrain==='rock'||tile.floor==='broken-asphalt')return terrainSupportsFloor256(tile,w);
+ return !tile.bridge&&tile.terrain!=='water'&&!terrainIsWater256(tile.terrain)&&terrainAvailable256(tile.terrain,version);
+}
 export function terrainGroundFertility256(tile:Pick<Tile,'terrain'|'bridge'|'floor'>):number {if(tile.floor||tile.bridge)return 0;return isNaturalTerrain256(tile.terrain)?DEFS[tile.terrain].fertility:tile.terrain==='grass'?1:tile.terrain==='soil'?.7:0;}
 const coreIds=new Map<string,string>(Object.entries(BINDINGS).map(([core,id])=>[id,core]));
 const soilTags=new Set(['soil-natural','rich-soil','gravel','mossy-soil','marshy-soil','riverbank']);

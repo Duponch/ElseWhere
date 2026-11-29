@@ -223,16 +223,23 @@ function importTerrain(ctx:ImportContext):void {
  };
  let floors=0,rocks=0,ores=0,bridges=0;
  for(let i=0;i<cells;i++){
-  const source=ctx.coordinates.index(i),topName=top.values[source],m=lookup(TERRAIN_MAP,topName);let tile:Tile;
+  const source=ctx.coordinates.index(i),topName=top.values[source],m=lookup(TERRAIN_MAP,topName);let tile:Tile,layerLoss:string|undefined;
   if(m&&!isDropped(m)&&(m.to.kind==='floor'||m.to.kind==='bridge')){
    const base=natural(under.values[source],i).tile;
-   if(m.to.kind==='floor'){tile={...base,floor:m.to.floor};floors++;}else if(terrainBridgeable256(base.terrain,w.schemaVersion)){tile={...base,bridge:true};bridges++;}else tile=base;
-   if(isWaterTerrain(tile.terrain)&&m.to.kind==='floor'){delete tile.floor;}
+   tile=base;
+   if(m.to.kind==='floor'){
+    if(isWaterTerrain(base.terrain))layerLoss='Revêtement sur eau : cette superposition ne peut pas être représentée dans Elsewhere.';
+    else{tile={...base,floor:m.to.floor};floors++;}
+   }else if(terrainBridgeable256(base.terrain,w.schemaVersion)){tile={...base,bridge:true};bridges++;}
+   else layerLoss='Pont sur un sous-sol qui ne peut pas le porter dans le modèle Elsewhere.';
   }else if(m&&!isDropped(m)){tile=natural(topName,i).tile;}
   else{tile=natural(under.values[source],i).tile;}
   // Natural rock and ore.
   const rockThing=rockThings.get(i),rockName=compressed.values[source]&&Object.hasOwn(ROCK_MAP,compressed.values[source]!)?compressed.values[source]:rockThing?.def;
-  if(topName&&!rockName)notes.def('terrain',topName,mappingStatus(m),describeTerrain(m?.['to' as keyof typeof m] as TerrainSpec|undefined),m&&'adapt' in m?m.adapt:m&&isDropped(m)?m.drop:undefined);
+  if(topName&&!rockName){
+   if(layerLoss)notes.def('terrain',topName,'dropped',undefined,layerLoss,1,'model');
+   else notes.def('terrain',topName,mappingStatus(m),describeTerrain(m?.['to' as keyof typeof m] as TerrainSpec|undefined),m&&'adapt' in m?m.adapt:m&&isDropped(m)?m.drop:undefined);
+  }
   if(rockName){
    const rm=ROCK_MAP[rockName]!;
    const localAdapt=!isDropped(rm)&&!ctx.geographic&&(rm.to.collapsed||rm.to.smoothed);

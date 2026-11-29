@@ -4,6 +4,7 @@ import {isAncientGeneratedFloor256,type AncientGeneratedFloor256} from './ancien
 import {refreshDuckWaterCell256} from './duck-water-256.ts';
 import {geyserBlocksPlantOrFloor256} from './local-geyser-state-256.ts';
 import {terrainSupportsFloor256} from './natural-terrain-runtime-256.ts';
+import {canExposeFloorSubstrate} from './marsh.ts';
 import {ROAD_FLAGSTONES_256,type RoadFloor256,isRoadFloor256} from './road-ground-256.ts';
 import type { ConstructionRecipe } from './construction-materials.ts';
 import type { BlockMaterial } from './building-materials.ts';
@@ -67,8 +68,9 @@ export function canDesignateFloor(w:World,c:DesignateCommand):CommandResult {
     if(!isBuildableFloor(c.floor))return refuse('Choisissez un sol constructible.');
     const research=FLOOR_DEFINITIONS[c.floor].research;if(research&&!researchUnlocked(w,research))return refuse(research==='carpet-making'?'Recherchez Fabrication de tapis pour poser ce tapis.':research==='stonecutting'?'Recherchez Taille de pierre pour poser ces dalles.':research==='sterile-materials'?'Recherchez Matériaux stériles pour poser ces dalles.':'Recherchez Forge pour poser ces dalles.');
     if(tile.floor)return refuse('Retirez le revêtement existant avant de poser ce sol.','occupied');
+    if(!terrainSupportsFloor256(tile,w))return refuse('Ce terrain ne peut pas recevoir ce sol.','incompatible-resource');
   }else if(!tile.floor||c.floor!==undefined&&c.floor!==tile.floor)return refuse('Aucun revêtement correspondant à retirer.','missing-target');
-  if(!terrainSupportsFloor256(tile,w))return refuse('Ce terrain ne peut pas recevoir ce sol.','incompatible-resource');
+  else if(!canExposeFloorSubstrate(w,c,tile))return refuse('Un ouvrage occupe ce sol et dépend de son support.','incompatible-resource');
   const covers=(kind:unknown)=>kind==='wall'||kind==='cooler';
   if(w.structures.some(s=>covers(s.kind)&&footprintContains(s,c))||w.jobs.some(j=>footprintContains(j,c)&&(covers(j.furniture?.kind??j.kind)||j.kind==='lay-floor'||j.kind==='remove-floor'||w.schemaVersion<235&&['sow','cut','chop','harvest'].includes(j.kind)||j.kind==='mine')))return refuse('Un ouvrage ou un travail incompatible occupe cette case.','occupied');
   if(c.kind==='lay-floor'&&[...w.structures,...w.jobs].some(s=>s.kind==='grave'&&footprintContains(s,c)))return refuse('Une tombe doit conserver son terrain creusable.','incompatible-resource');
@@ -96,6 +98,7 @@ export function finishFloor(w:World,job:Job):boolean {
  * The small preview copies only mutable material owners/escrows, not the world. */
 export function removeFloor(w:World,job:Job):boolean {
   const tile=w.tiles[job.z*w.width+job.x];if(job.kind!=='remove-floor'||!tile?.floor||tile.floor!==job.floor)return false;
+  if(!canExposeFloorSubstrate(w,job,tile))return false;
   if(tile.floor==='sterile-tile')return removeSterileFloor(w,job);
   const d=FLOOR_DEFINITIONS[tile.floor];let rng=w.rng,quantity=d.salvage??Math.floor(d.quantity/2);
   if(d.salvage===undefined&&d.quantity%2){rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;rng>>>=0;if(rng/4294967296<.5)quantity++;}

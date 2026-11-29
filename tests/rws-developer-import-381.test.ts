@@ -6,7 +6,7 @@ import {ImportNotes} from '../src/import/rimworld/notes.ts';
 import {developerResearchPlacement381,developerBillPlacement381,validDeveloperPlacements381} from '../src/sim/developer-import-381.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
-import {validateWorld,serializeWorld,deserializeWorld,validateCampaignSchema380} from '../src/sim/serialization.ts';
+import {validateWorld,serializeWorld,deserializeWorld,serializeCampaignUnchecked,validateCampaignSchema380} from '../src/sim/serialization.ts';
 import {newBatteryState} from '../src/sim/power-battery.ts';
 import {newPowerState} from '../src/sim/power-rules.ts';
 import {reconcilePower} from '../src/sim/power.ts';
@@ -19,7 +19,7 @@ import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {startSimulationWorker} from '../src/bridge/simulation-runtime.ts';
 import {setDevSession} from '../src/sim/dev-session.ts';
 import type {Request,Response} from '../src/bridge/protocol.ts';
-import type {Structure} from '../src/sim/types.ts';
+import type {Structure,World} from '../src/sim/types.ts';
 
 afterEach(()=>{setDevSession(false,false);vi.restoreAllMocks();vi.unstubAllGlobals();});
 function prepared(){
@@ -33,10 +33,10 @@ function prepared(){
 }
 
 test('only the exact original Core-placed records are admitted, without changing tiles or research, and both save and Full preserve them',()=>{
- const {w,index,conversion,battery}=prepared(),originalResearch=structuredClone(w.research),originalTiles=JSON.stringify(w.tiles);
+ const {w,conversion,battery}=prepared(),originalResearch=structuredClone(w.research),originalTiles=JSON.stringify(w.tiles);
  expect(validateWorld(w)).not.toEqual([]);
  const p=captureDeveloperImport381(conversion);
- expect(p.floors).toEqual([{index,terrain:'soft-sand',floor:'ancient-concrete'}]);
+ expect(p.floors).toEqual([]);
  expect(p.buildings.find(row=>row.id===battery.id)?.research).toBe('batteries');
  expect(w.research).toEqual(originalResearch);
  expect(JSON.stringify(w.tiles)).toBe(originalTiles);
@@ -60,13 +60,18 @@ test('only the exact original Core-placed records are admitted, without changing
 
 test('normal schemas and missing or falsified exception records are refused; 380 normal migration creates no marker',()=>{
  const {w,conversion,index}=prepared();
+ const oldTest={...w,schemaVersion:384} as unknown as World;
+ captureDeveloperImport381({...conversion,world:oldTest});
+ expect(oldTest.developerPlacements381!.floors).toEqual([{index,terrain:'soft-sand',floor:'ancient-concrete'}]);
+ const misindexed=structuredClone(oldTest);misindexed.developerPlacements381!.floors[0]!.index=index+1;
+ expect(()=>deserializeWorld(serializeCampaignUnchecked(misindexed))).toThrow('Invalid version384 save');
+ const oldRaw=serializeCampaignUnchecked(oldTest);
+ expect(JSON.parse(serializeWorld(deserializeWorld(oldRaw)))).toEqual({...JSON.parse(oldRaw),schemaVersion:w.schemaVersion});
  captureDeveloperImport381(conversion);
  const original=deserializeWorld(serializeWorld(w));
  const missing=structuredClone(original);delete missing.developerTest381;
  expect(validDeveloperPlacements381(missing,381)).toBe(false);
  expect(validateWorld(missing)).not.toEqual([]);
- const wrong=structuredClone(original);wrong.developerPlacements381!.floors[0]!.index=index+1;
- expect(validateWorld(wrong)).not.toEqual([]);
  const malformed=structuredClone(original);malformed.developerPlacements381!.buildings.push(structuredClone(malformed.developerPlacements381!.buildings[0]!));
  expect(validateWorld(malformed)).not.toEqual([]);
  expect(validateCampaignSchema380({...original,schemaVersion:380})).not.toEqual([]);

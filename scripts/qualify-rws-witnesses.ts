@@ -86,6 +86,7 @@ function census(w:World,conversion:RwsConversion,save:RwsSave){
   workpieces:w.piles.filter(p=>p.kind==='unfinished').length,
   penoxyStacks:w.piles.filter(p=>p.item==='penoxycyline').map(p=>p.quantity).sort((a,b)=>a-b),
   completedResearch:w.research?Number(w.research.completedAt!==undefined)+Object.values(w.research).filter(v=>v&&typeof v==='object'&&'completedAt'in v&&v.completedAt!==undefined).length:0,
+  concreteOnSoftSand:w.tiles.filter(t=>t.terrain==='soft-sand'&&t.floor==='ancient-concrete').length,
   developerFloors:w.developerPlacements381?.floors.length??0,developerBills:w.developerPlacements381?.bills?.length??0,
   developerBionicBills:w.developerPlacements381?.bills?.filter(b=>b.recipe.startsWith('make-bionic-')).length??0,
   stockCells:w.stockpiles.length,fieldCells:sum(w.growingZones.filter(z=>z.basinId===undefined),z=>z.cells.length),
@@ -130,7 +131,7 @@ const contracts:Record<string,{developerTest:boolean;exact:Partial<Census>;minim
  '6ea7c4dd0b78eabe97629909344b82f918b3ae10c9b0bba54c3b123a743c992a':{
   // The source contains exactly one of each of the nine Make_Bionic* bills;
   // they become additional locked test receipts, not research unlocks.
-  developerTest:true,exact:{site:55885,core:12068,pawns:29,daylilies:1,penoxyStacks:[150,150,150],completedResearch:7,developerFloors:206,developerBills:63,developerBionicBills:9,mechs:1,casketHumans:6},
+  developerTest:true,exact:{site:55885,core:12068,pawns:29,daylilies:1,penoxyStacks:[150,150,150],completedResearch:7,concreteOnSoftSand:206,developerFloors:0,developerBills:63,developerBionicBills:9,mechs:1,casketHumans:6},
   minimum:{structures:3295,plants:11,piles:1564,filth:3812,bills:131,workpieces:3,archives:13}
  }
 };
