@@ -56,7 +56,7 @@ test.each(['temperate-forest', 'boreal-forest', 'arid-shrubland'] as const)('%s 
       const facing = nx * normal.getX(i) + nz * normal.getZ(i);
       // Every planar paper front, including the slide rods, pairs with the
       // same full-thickness back edge.
-      if (facing < .99) continue;
+      if (facing < .99 || (celestial?.getX(i) ?? 0) > 1) continue;
       observed.add(celestial?.getX(i) ?? 0); checked++;
       const expected = model.span * DIORAMA_PAPER_THICKNESS;
       if (!backs.get(key(i))?.some(back => Math.abs(depth(i) - back - expected) < model.span * 1e-6)) mismatched++;
@@ -68,34 +68,33 @@ test.each(['temperate-forest', 'boreal-forest', 'arid-shrubland'] as const)('%s 
   for (const part of model.parts) part.geometry.dispose();
 });
 
-test('the lifted cloud fold keeps its base film and tip relief at 2.5× behind the playable boundary', () => {
-  const model = createDioramaGeometry(250, 250);
-  const frontPigment = new THREE.Color(0xf5efdf), backPigment = new THREE.Color(0xc8bca7);
-  const widths: number[] = [];
-  for (const part of model.parts.filter(part => part.material === 'paper' && part.layer === 'upper')) {
-    const position = part.geometry.getAttribute('position'), normal = part.geometry.getAttribute('normal');
-    const color = part.geometry.getAttribute('color'), [nx, nz] = inward[part.side!];
-    const matches = (i: number, pigment: THREE.Color) => Math.abs(color.getX(i) - pigment.r) < 1e-6
-      && Math.abs(color.getY(i) - pigment.g) < 1e-6 && Math.abs(color.getZ(i) - pigment.b) < 1e-6;
-    const key = (i: number) => `${(nx ? position.getZ(i) : position.getX(i)).toFixed(6)},${position.getY(i).toFixed(6)}`;
-    const depth = (i: number) => nx * position.getX(i) + nz * position.getZ(i);
-    const backs = new Map<string, number>();
-    for (let i = 0; i < position.count; i++) {
-      if (nx * normal.getX(i) + nz * normal.getZ(i) < -.99 && matches(i, backPigment)) backs.set(key(i), depth(i));
+test('painted clouds stay on their wall, inside their lane and within the culling bounds', () => {
+  const model = createDioramaGeometry(250, 175);
+  const scratch = new THREE.Vector3();
+  try {
+    for (const { geometry, side } of model.parts.filter(part => part.geometry.hasAttribute('dioramaCloudTrack'))) {
+      const position = geometry.getAttribute('position'), track = geometry.getAttribute('dioramaCloudTrack');
+      const kinds = geometry.getAttribute('dioramaCelestial'), [nx, nz] = inward[side!];
+      const active = new Set<number>();
+      for (let i = 0; i < position.count; i++) {
+        if (kinds.getX(i) <= 1) continue;
+        active.add(kinds.getX(i));
+        const local = nz * position.getX(i) - nx * position.getZ(i) - track.getX(i);
+        const start = track.getZ(i), length = 1 / track.getW(i);
+        for (const phase of [0, .08, .16, .32, .54, .96, 1]) {
+          const border = Math.min(1, Math.min(phase, 1 - phase) / .21);
+          const scale = border * border * (3 - 2 * border);
+          const u = start + phase * length + local * scale;
+          expect(u).toBeGreaterThanOrEqual(start - 1e-5);
+          expect(u).toBeLessThanOrEqual(start + length + 1e-5);
+          const depth = nx * position.getX(i) + nz * position.getZ(i);
+          scratch.set(nz * u + nx * depth, track.getY(i) + scale * (position.getY(i) - track.getY(i)), -nx * u + nz * depth);
+          expect(geometry.boundingBox!.containsPoint(scratch)).toBe(true);
+        }
+      }
+      expect(active.size).toBe(6);
     }
-    for (let i = 0; i < position.count; i++) {
-      const facing = nx * normal.getX(i) + nz * normal.getZ(i);
-      if (facing <= .8 || facing >= .99 || !matches(i, frontPigment)) continue;
-      const back = backs.get(key(i));
-      expect(back).toBeDefined();
-      widths.push((depth(i) - back!) / model.span);
-    }
-  }
-  expect(widths.length).toBeGreaterThan(0);
-  expect(widths.some(value => Math.abs(value - .0001 * 2.5) < 1e-6)).toBe(true);
-  expect(widths.some(value => Math.abs(value - .00165 * 2.5) < 1e-6)).toBe(true);
-  expect(widths.every(value => Math.abs(value - .0001 * 2.5) < 1e-6 || Math.abs(value - .00165 * 2.5) < 1e-6)).toBe(true);
-  for (const part of model.parts) part.geometry.dispose();
+  } finally { for (const part of model.parts) part.geometry.dispose(); }
 });
 
 test('the high south wall carries full-scale temperate mountains, oak, poplar and sky paper', () => {

@@ -1,19 +1,19 @@
 import type { WeatherKind } from '../sim/weather-definitions';
 import type { WeatherState } from '../sim/weather';
 
-type CloudStyle = Readonly<{ coverage: number; opacity: number; color: number }>;
+type CloudStyle = Readonly<{ coverage: number; freeCoverage: number; opacity: number; color: number; wash: number }>;
 
 /** Artistic sky coverage for the eight V87 Core weather states. This table has
  * no effect on weather weights, light, temperature, wind power or saves. */
 const CLOUD_STYLE: Readonly<Record<WeatherKind, CloudStyle>> = {
-  clear: { coverage: .24, opacity: .98, color: 0xffe2aa },
-  fog: { coverage: .70, opacity: .98, color: 0xe3cfaa },
-  rain: { coverage: .88, opacity: .99, color: 0xccbaa0 },
-  'dry-thunderstorm': { coverage: .94, opacity: .99, color: 0xaea08f },
-  'rainy-thunderstorm': { coverage: 1, opacity: 1, color: 0x9e9488 },
-  'foggy-rain': { coverage: .97, opacity: .99, color: 0xc5b6a1 },
-  'snow-gentle': { coverage: .80, opacity: .99, color: 0xf4e8d0 },
-  'snow-hard': { coverage: .97, opacity: 1, color: 0xded2bd },
+  clear: { coverage: .32, freeCoverage: .24, opacity: .98, color: 0xffebcc, wash: .10 },
+  fog: { coverage: .76, freeCoverage: .70, opacity: .98, color: 0xd5d9d7, wash: .42 },
+  rain: { coverage: .88, freeCoverage: .88, opacity: .99, color: 0xaebbc4, wash: .28 },
+  'dry-thunderstorm': { coverage: .94, freeCoverage: .94, opacity: .99, color: 0xa5a0ab, wash: .31 },
+  'rainy-thunderstorm': { coverage: 1, freeCoverage: 1, opacity: 1, color: 0x8996a8, wash: .38 },
+  'foggy-rain': { coverage: .96, freeCoverage: .97, opacity: .99, color: 0xbdc8c8, wash: .40 },
+  'snow-gentle': { coverage: .69, freeCoverage: .80, opacity: .99, color: 0xf0eeea, wash: .15 },
+  'snow-hard': { coverage: .95, freeCoverage: .97, opacity: 1, color: 0xd9e0e7, wash: .26 },
 };
 
 const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
@@ -33,10 +33,14 @@ export function visualCloudAppearance(weather?: Pick<WeatherState, 'current' | '
   if (!weather) return CLOUD_STYLE.clear;
   const previous = CLOUD_STYLE[weather.previous], current = CLOUD_STYLE[weather.current];
   const transition = clamp01(weather.ageCore / 4000);
+  if (previous === current || transition === 1) return current;
+  if (transition === 0) return previous;
   return {
     coverage: blend(previous.coverage, current.coverage, transition),
+    freeCoverage: blend(previous.freeCoverage, current.freeCoverage, transition),
     opacity: blend(previous.opacity, current.opacity, transition),
     color: blendColor(previous.color, current.color, transition),
+    wash: blend(previous.wash, current.wash, transition),
   };
 }
 

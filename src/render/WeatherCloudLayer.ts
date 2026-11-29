@@ -427,7 +427,8 @@ export class WeatherCloudLayer {
     // matrix upload. Each cloud wraps at its own faded field edge.
     const poseX = Math.round(this.driftX / MATRIX_STEP) * MATRIX_STEP;
     const poseZ = Math.round(this.driftZ / MATRIX_STEP) * MATRIX_STEP;
-    const coverage = Math.round(appearance.coverage * 512) / 512;
+    // The loose clouds already have a resident field sized for the open view.
+    const coverage = Math.round(appearance.freeCoverage * 512) / 512;
     const poseChanged=seed!==this.lastPoseSeed||coverage!==this.lastCoverage||poseX!==this.lastPoseX||poseZ!==this.lastPoseZ;
     if(!this.detail&&!poseChanged)return;
     this.lastPoseSeed = seed;

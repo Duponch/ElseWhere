@@ -107,11 +107,11 @@ test('each local lantern and its thread share an anchor and remain separated ove
   } finally { dispose(room); }
 });
 
-test('six small cotton clouds are bridled from three connected arcs, clear of both moving globes', () => {
+test('twelve cotton slots are bridled from three connected arcs, clear of both moving globes', () => {
   const room = createRoomGeometry(48, 32, 84602);
   try {
-    expect(room.cloudSuspensions).toHaveLength(6); expect(room.cloudArcs).toHaveLength(3);
-    expect(room.cloudSuspensions.map(cloud => cloud.arcIndex)).toEqual([0, 0, 1, 1, 2, 2]);
+    expect(room.cloudSuspensions).toHaveLength(12); expect(room.cloudArcs).toHaveLength(3);
+    expect(room.cloudSuspensions.map(cloud => cloud.arcIndex)).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]);
     const rig = room.parts.find(part => part.name === 'room-orbit-structure')!.geometry.boundingBox!;
     const cotton = room.parts.find(part => part.material === 'cotton')!.geometry.boundingBox!;
     for (const cloud of room.cloudSuspensions) {

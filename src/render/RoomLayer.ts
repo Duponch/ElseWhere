@@ -1,6 +1,6 @@
 import { BundleGroup, Color, Frustum, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Scene, Vector2, Vector3, Vector4,
   type Camera, type WebGPURenderer } from 'three/webgpu';
-import { attribute, positionLocal, sin, uniform, vec3 } from 'three/tsl';
+import { attribute, materialColor, positionLocal, sin, uniform, vec3 } from 'three/tsl';
 import { createRoomGeometry, sampleRoomOrbit, type RoomGeometryPart } from './room-geometry';
 import { RoomLighting } from './RoomLighting';
 import { RoomBackdrop } from './RoomBackdrop';
@@ -8,6 +8,7 @@ import type { DaylightSample } from './daylight';
 import { parseLightingSettings, type LightingSettings } from './lighting-settings';
 import { DecorOcclusion } from './decor-occlusion';
 import type { ShadowSettings } from './shadow-settings';
+import { DioramaAtmosphere } from './diorama-atmosphere';
 
 /** Optional presentation owner. No World, simulation random stream, independent
  * clock, asset request or animation mixer. OFF destroys this entire owner. */
@@ -55,7 +56,8 @@ export class RoomLayer {
   private lightingSettings = parseLightingSettings(null);
   private readonly displayedSample:DaylightSample={x:NaN,y:NaN,z:NaN,daylight:NaN,warmth:NaN,sunlight:NaN,moonlight:NaN};
 
-  constructor(private readonly gameScene: Scene,private readonly decorOcclusion=new DecorOcclusion()) {
+  constructor(private readonly gameScene: Scene,private readonly decorOcclusion=new DecorOcclusion(),
+    private readonly atmosphere = new DioramaAtmosphere()) {
     this.scene.name = 'room-background'; this.scene.background = new Color(0x17151a);
     this.sun.name = 'paper-sun-carrier'; this.moon.name = 'paper-moon-carrier';
     this.scene.add(this.sun, this.moon);
@@ -84,8 +86,14 @@ export class RoomLayer {
       const mesh = new Mesh(part.geometry, this.material(key)); mesh.name = part.name;
       mesh.castShadow = false; mesh.receiveShadow = false; mesh.matrixAutoUpdate = false;
       this.meshes.push({ part, mesh });
-      if (!part.motionKind) this.staticMeshes.push(mesh);
-      (part.motionKind ? this[part.motionKind] : this.staticGroup).add(mesh);
+      if (part.material === 'cotton') {
+        // The moving batch uses the background's composed depth in the main
+        // scene. Its clock cannot dirty the room target or blur pass.
+        this.gameScene.add(mesh);
+      } else {
+        if (!part.motionKind) this.staticMeshes.push(mesh);
+        (part.motionKind ? this[part.motionKind] : this.staticGroup).add(mesh);
+      }
     }
     this.artVersion++; this.backdrop.invalidate();
   }
@@ -101,6 +109,10 @@ export class RoomLayer {
       // are separate from room walls, furniture and table surfaces.
       material.maskNode = this.decorOcclusion.visibleNode;
     }
+    if (kind === 'overhead-cotton') {
+      material.positionNode = this.atmosphere.suspensionPosition;
+      material.color = this.atmosphere.cottonPigment;
+    }
     this.materials.set(kind, material);
     this.applySurface(kind, material);
     return material;
@@ -110,7 +122,8 @@ export class RoomLayer {
     // Bounded surface detail, evaluated only for the deliberately soft backdrop.
     const grain = sin(positionLocal.x.mul(31).add(positionLocal.y.mul(83)).add(positionLocal.z.mul(17)))
       .mul(.025).add(sin(positionLocal.x.mul(137).add(positionLocal.z.mul(149))).mul(.016)).add(.96);
-    material.colorNode = this.textures ? vec3(grain) : null;
+    material.colorNode = this.textures
+      ? (kind === 'overhead-cotton' ? materialColor.rgb.mul(grain) : vec3(grain)) : null;
     if (kind === 'sun' || kind === 'moon') {
       const glow = kind === 'sun' ? this.sunGlow : this.moonGlow;
       material.emissiveNode = attribute('color', 'vec3').mul(glow);

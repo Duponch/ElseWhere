@@ -37,12 +37,12 @@ test.each([1,6])('medium FX preserve native classification with original flags a
   detail.beginFrame(171,camera,100,detail.frameTick);expect(cache.sample(0,8,0,8,publish)).toBe(1);expect(cache.get(0,0)).toBe(0);expect(calls).toBe(0);cache.dispose();
 });
 
-test('far removes ground fire, precipitation and structural FX draws; complete detail restores current membership without changing World',()=>{
+test('far removes ground fire and structural FX, and keeps a sparse weather field without changing World',()=>{
   const world=fireWorld(),before=structuredClone(world),detail=new AnimationDetail(),camera=iso(5),fire=new FireLayer(detail),structures=new StructureVfxLayer(detail),weather=new WeatherPrecipitationLayer(detail);
   const target=new THREE.Vector3(8,0,8),input={seed:world.seed,tick:world.tick,rainRate:1,snowRate:0,camera,target,strength:1,directionX:1,directionZ:0,daylight:1};
   try{
     detail.beginFrame(0,camera,100,world.tick);fire.adopt(world,true);structures.adopt(world,true);structures.setView(camera,target);fire.present(world.tick);structures.present(world.tick);weather.present(input);
-    expect((fire.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(0);expect(fire.mesh.visible).toBe(false);expect(structures.smoke.geometry.instanceCount).toBe(0);expect(weather.mesh.geometry.instanceCount).toBe(0);
+    expect((fire.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(0);expect(fire.mesh.visible).toBe(false);expect(structures.smoke.geometry.instanceCount).toBe(0);expect(weather.mesh.geometry.instanceCount).toBe(51);
     detail.setSettings({...detail.settings,enabled:false});detail.beginFrame(1,camera,100,world.tick);fire.present(world.tick);structures.present(world.tick);weather.present(input);
     expect((fire.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(1);expect(structures.smoke.geometry.instanceCount).toBeGreaterThan(0);expect(weather.mesh.geometry.instanceCount).toBeGreaterThan(0);expect(world).toEqual(before);
     ensureFireState(world).items=[];fire.adopt(world);structures.adopt(world);fire.present(world.tick);structures.present(world.tick);weather.present({...input,rainRate:0});
@@ -138,6 +138,10 @@ test('precipitation OFF restores the full native prefix without per-particle cla
   const count=Math.round(precipitationMapLayout(32,32).capacity*.82),classify=vi.spyOn(detail,'classify');
   try{
     detail.beginFrame(0,camera,100,100);layer.present(input);expect(layer.mesh.geometry.instanceCount).toBeGreaterThan(0);expect(layer.mesh.geometry.instanceCount).toBeLessThan(count);
+    const compact=layer.mesh.geometry.instanceCount, compactSlots=layer.mesh.geometry.getAttribute('fxSlot') as THREE.InstancedBufferAttribute;
+    const compactVersion=compactSlots.version;
+    classify.mockClear();detail.beginFrame(10,camera,100,100.5);layer.present({...input,tick:100.5});
+    expect(classify).not.toHaveBeenCalled();expect(layer.mesh.geometry.instanceCount).toBe(compact);expect(compactSlots.version).toBe(compactVersion);
     detail.setSettings({...detail.settings,enabled:false});classify.mockClear();detail.beginFrame(20,camera,100,101);layer.present({...input,tick:101});
     expect(classify).not.toHaveBeenCalled();expect(layer.mesh.geometry.instanceCount).toBe(count);expect(layer.mesh.visible).toBe(true);
     const slots=layer.mesh.geometry.getAttribute('fxSlot') as THREE.InstancedBufferAttribute;for(let row=0;row<count;row++)expect(slots.getX(row)).toBe(row);

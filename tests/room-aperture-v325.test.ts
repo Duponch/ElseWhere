@@ -6,9 +6,10 @@ import { SceneRenderCore } from '../src/render/SceneRenderCore';
 import { sampleDaylight } from '../src/render/daylight';
 
 test('fixed room walls survive all camera quadrants and only installation materials share a geometric fragment mask', () => {
-  const mask=new DecorOcclusion(),room = new RoomLayer(new Scene(),mask); room.configure(32, 32, 42);
+  const mask=new DecorOcclusion(), game = new Scene(), room = new RoomLayer(game,mask); room.configure(32, 32, 42);
   const camera = new PerspectiveCamera(45, 1, .1, 1000), target = new Vector3(15.5, 0, 15.5);
-  const meshes: Mesh[] = []; room.scene.traverse(object => { if (object instanceof Mesh) meshes.push(object); });
+  const meshes: Mesh[] = [];
+  for (const scene of [room.scene, game]) scene.traverse(object => { if (object instanceof Mesh) meshes.push(object); });
   try {
     for (const x of [-100, 100]) for (const z of [-100, 100]) {
       camera.position.set(x, 20, z); camera.lookAt(target);

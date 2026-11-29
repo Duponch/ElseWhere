@@ -7,6 +7,12 @@ import { RoomLighting } from '../src/render/RoomLighting';
 import { LandscapeBatch } from '../src/render/LandscapeBatch';
 import { SceneRenderCore } from '../src/render/SceneRenderCore';
 import { TICKS_PER_DAY } from '../src/sim/types';
+import { AnimationDetail } from '../src/render/AnimationDetail';
+
+const skySampling = () => {
+  const animationDetail = new AnimationDetail();
+  return { animationDetail, skyAnimation: animationDetail.createHandle() };
+};
 
 describe('optional room presentation ownership', () => {
   it('turns OFF before a world exists without reading World or creating presentation owners', () => {
@@ -16,6 +22,7 @@ describe('optional room presentation ownership', () => {
       daylight: { setExternalLighting: vi.fn() }, rig: { setRoomEnabled: vi.fn() },
       hostPort: { loadTexture }, invalidatePausedShadow: vi.fn(),
       landscape: new LandscapeBatch(),
+      ...skySampling(),
     });
     Object.defineProperty(core, 'world', { get() { throw Error('Disabled room read World'); } });
     core.setRoomEnabled(false);
@@ -33,6 +40,7 @@ describe('optional room presentation ownership', () => {
       disposed: false, roomEnabled: true, dioramaEnabled: true, room: { dispose }, landscape,
       daylight: { setExternalLighting: vi.fn() }, rig: { setRoomEnabled: vi.fn() },
       configureDiorama: vi.fn(), configureRoom: vi.fn(), invalidatePausedShadow: vi.fn(),
+      ...skySampling(),
     });
     core.setRoomEnabled(false); core.setRoomEnabled(false);
     expect(dispose).toHaveBeenCalledOnce(); expect(landscape.version).toBe(initialVersion + 1);
@@ -50,6 +58,7 @@ describe('optional room presentation ownership', () => {
       disposed: false, roomEnabled: true, dioramaEnabled: true, diorama: layer, scene,
       world: { width: 32, height: 32, seed: 7 }, texturesEnabled: false,
       daylight: { sample: { y: 1 } }, rig: { camera, controls: { target }, span: 200 },
+      ...skySampling(),
     });
     core.configureDiorama();
     const table = layer.group.children.find(o => o.name === 'diorama-diorama-wooden-table') as Mesh;
@@ -85,7 +94,11 @@ describe('optional room presentation ownership', () => {
 
   it('retains unchanged room geometry and releases replaced geometry, lights and target exactly once', () => {
     const game = new Scene(), room = new RoomLayer(game);
-    const meshes = () => { const result: Mesh[] = []; room.scene.traverse(o => { if (o instanceof Mesh) result.push(o); }); return result; };
+    const meshes = () => {
+      const result: Mesh[] = [];
+      for (const scene of [room.scene, game]) scene.traverse(o => { if (o instanceof Mesh) result.push(o); });
+      return result;
+    };
     room.configure(32, 48, 7);
     const original = meshes(); expect(original.length).toBeGreaterThan(0);
     const oldDisposals = original.map(m => vi.spyOn(m.geometry, 'dispose'));
@@ -98,7 +111,9 @@ describe('optional room presentation ownership', () => {
     const materials = new Set(current.flatMap(m => Array.isArray(m.material) ? m.material : [m.material]));
     const materialDisposals = [...materials].map(m => vi.spyOn(m, 'dispose'));
     const targetDispose = vi.spyOn(room.backdrop.target, 'dispose');
-    expect(game.children).toEqual([room.lighting.sun, room.lighting.moon, room.lighting.ambient]);
+    const cotton = game.getObjectByName('room-cotton-clouds');
+    expect(cotton).toBeInstanceOf(Mesh);
+    expect(game.children).toEqual([room.lighting.sun, room.lighting.moon, room.lighting.ambient, cotton]);
     room.dispose(); room.dispose(); room.configure(32, 48, 9);
     expect(game.children).toHaveLength(0); expect(room.scene.children).toHaveLength(0);
     expect(targetDispose).toHaveBeenCalledOnce();
@@ -132,6 +147,7 @@ describe('optional room presentation ownership', () => {
   it('keeps lighting preferences while the room is OFF without reading World or allocating the room', () => {
     const core = Object.assign(Object.create(SceneRenderCore.prototype), {
       disposed: false, roomEnabled: false, room: null, daylight: { setSettings: vi.fn() }, invalidatePausedShadow: vi.fn(),
+      ...skySampling(),
     });
     Object.defineProperty(core, 'world', { get() { throw Error('Lighting preference read World'); } });
     const settings = { sun: .75, moon: 2, ambient: 1.5 };
@@ -173,6 +189,7 @@ function compositionHarness() {
   const draws: { scene: unknown; target: RenderTarget | null; autoClear: boolean }[] = [];
   const core = Object.assign(Object.create(SceneRenderCore.prototype), {
     room, scene, rig: { camera, controls: { target } }, armedRoom: null,
+    resources: { assertFixedTreeDrawReady: vi.fn() },
   });
   const renderer = {
     get autoClear() { return state.autoClear; }, set autoClear(value: boolean) { state.autoClear = value; },
@@ -241,6 +258,7 @@ test('room OFF renders directly and never arms or touches a former background', 
   const scene = new Scene(), camera = new OrthographicCamera(), render = vi.fn();
   const core = Object.assign(Object.create(SceneRenderCore.prototype), {
     room: null, scene, rig: { camera }, renderer: { render }, armedRoom: null,
+    resources: { assertFixedTreeDrawReady: vi.fn() },
   });
   core.renderScene(); core.composeRoomBeforeRender(scene, camera);
   expect(render).toHaveBeenCalledExactlyOnceWith(scene, camera); expect(core.armedRoom).toBeNull();

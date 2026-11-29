@@ -118,14 +118,14 @@ describe('V329 B2 ordered room commands and native mobile fallback', () => {
   it('groups only fixed parts with identical geometry, opaque depth state and world matrices', () => {
     const h = harness(), reference = createRoomGeometry(32, 48, 7);
     try {
-      const group = fixedGroup(h.room), actual = new Map(meshes(h.room.scene).map(mesh => [mesh.name, mesh]));
+      const group = fixedGroup(h.room), actual = new Map([...meshes(h.room.scene), ...meshes(h.game)].map(mesh => [mesh.name, mesh]));
       expect(actual.size).toBe(reference.parts.length);
-      expect(group.children.map(o => o.name)).toEqual(reference.parts.filter(p => !p.motionKind).map(p => p.name));
+      expect(group.children.map(o => o.name)).toEqual(reference.parts.filter(p => !p.motionKind && p.material !== 'cotton').map(p => p.name));
       h.room.scene.updateMatrixWorld(true);
       for (const part of reference.parts) {
         const mesh = actual.get(part.name)!;
         expect(geometryValues(mesh.geometry)).toEqual(geometryValues(part.geometry));
-        expect(mesh.parent).toBe(part.motionKind ? h.room[part.motionKind] : group);
+        expect(mesh.parent).toBe(part.material === 'cotton' ? h.game : part.motionKind ? h.room[part.motionKind] : group);
         expect(mesh.visible).toBe(true); expect(mesh.frustumCulled).toBe(true);
         expect(mesh.castShadow).toBe(false); expect(mesh.receiveShadow).toBe(false);
         expect(mesh.matrixAutoUpdate).toBe(false);
@@ -345,7 +345,8 @@ describe('V329 B2 ordered room commands and native mobile fallback', () => {
         const current = core.room as RoomLayer;
         expect(current).not.toBe(former); expect(fixedGroup(current).children.length).toBeGreaterThan(0);
         expect(meshes(current.scene).some(mesh => parts.includes(mesh))).toBe(false);
-        expect(h.game.children).toEqual([current.lighting.sun, current.lighting.moon, current.lighting.ambient]);
+        expect(h.game.children).toEqual([current.lighting.sun, current.lighting.moon, current.lighting.ambient,
+          h.game.getObjectByName('room-cotton-clouds')]);
       }
     } finally { (core.room as RoomLayer | null)?.dispose(); h.dispose(); }
   });

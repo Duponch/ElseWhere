@@ -1,20 +1,28 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, atan, cameraPosition, cross, float, hash, instanceIndex, mix, positionLocal,
+  Fn, atan, cameraPosition, cross, float, hash, mix, positionLocal,
   sin, smoothstep, uint, uniform, uv, varyingProperty, vec2, vec3, attribute,
 } from 'three/tsl';
-import type { AnimationDetail,AnimationSampleHandle } from './AnimationDetail';
-import { FxAnimationCache,fxFract,fxSmoothstep } from './FxAnimationCache';
+import type { AnimationDetail } from './AnimationDetail';
+import { fxSmoothstep } from './FxAnimationCache';
+import { createRoomLayout } from './room-layout';
 
 const CELL_SIZE = 2;
-const FIELD_HEIGHT = 24;
+const FIELD_BOTTOM = 1.7;
+const PLAYABLE_DETAIL_HEIGHT = 12;
+const PHASE_PERIOD = 8;
+const OVERVIEW_PARTICLES = 448;
+
+export function precipitationFieldHeight(width: number, height: number): number {
+  const { rig } = createRoomLayout(width, height);
+  return Math.max(.8, rig.baseY + rig.rise - FIELD_BOTTOM);
+}
 
 function wrap(value: number, period: number): number {
   return ((value % period) + period) % period;
 }
-/** Same uint PCG as Three's native hash node; generated only on map/seed
- * changes. These stable particle facts never need a per-frame GPU hash in
- * the sampled branch. Complete detail keeps the original native hash graph. */
+/** Same uint PCG as Three's native hash node. The CPU only needs fixed
+ * particle roots to compact a mixed-depth perspective draw. */
 export function precipitationHash(seed:number):number {
   const state=(Math.imul(seed>>>0,747796405)+2891336453)>>>0;
   const word=Math.imul((state>>>( (state>>>28)+4 ))^state,277803737)>>>0;
@@ -55,14 +63,15 @@ export function precipitationMapLayout(width: number, height: number): { columns
   return { columns, capacity, stride };
 }
 
-/** The classification anchors lie in this fixed rectangle at y=12. Depth
+/** The classification anchors lie in a fixed rectangle. Depth
  * is affine, so its corner extrema bound every particle without scanning.
  * A conservative arithmetic margin leaves boundary/mixed fields to the
  * exact per-anchor classifier; behind and distant corners cannot be mixed. */
-export function precipitationGlobalDetail(detail:AnimationDetail,width:number,height:number):-1|0|1|2 {
+export function precipitationGlobalDetail(detail:AnimationDetail,width:number,height:number,
+  anchorY=PLAYABLE_DETAIL_HEIGHT):-1|0|1|2 {
   const settings=detail.settings;if(!settings.enabled)return 0;
-  if(detail.perspective.value<.5)return detail.classify(0,FIELD_HEIGHT*.5,0);
-  const v=detail.viewDepth.value,x0=-.5,x1=width-.5,z0=-.5,z1=height-.5,y=FIELD_HEIGHT*.5;
+  if(detail.perspective.value<.5)return detail.classify(0,anchorY,0);
+  const v=detail.viewDepth.value,x0=-.5,x1=width-.5,z0=-.5,z1=height-.5,y=anchorY;
   const min=v.x*(v.x<0?x1:x0)+v.y*y+v.z*(v.z<0?z1:z0)+v.w;
   const max=v.x*(v.x<0?x0:x1)+v.y*y+v.z*(v.z<0?z0:z1)+v.w;
   const margin=8*Number.EPSILON*(Math.abs(v.x)*Math.max(Math.abs(x0),Math.abs(x1))+Math.abs(v.y*y)+Math.abs(v.z)*Math.max(Math.abs(z0),Math.abs(z1))+Math.abs(v.w));
@@ -107,24 +116,29 @@ export class WeatherPrecipitationLayer {
   private readonly wind = uniform(new THREE.Vector2());
   private readonly daylight = uniform(1);
   private readonly perspective = uniform(0);
+  private readonly fieldHeight = uniform(24);
+  private readonly fadeTop = uniform(23.2);
+  private readonly particleScale = uniform(1);
+  private anchorY = PLAYABLE_DETAIL_HEIGHT;
+  private rainStep = 1.15 / 24;
+  private snowStep = .12 / 24;
   private mapCapacity = 256;
-  private readonly cache:FxAnimationCache;
-  private readonly globalHandle:AnimationSampleHandle|undefined;
-  private metadata=new Float32Array(0);
-  private metadataSeed=NaN;
-  private lastCount=-1;
-  private drawn:number[]=[];
-  private lastGlobalLevel=-1;
+  private overviewCapacity = 51;
+  private roots=new Float32Array(0);
+  private rootSeed=NaN;
   private identitySlots=true;
+  private lastCompactCount = -1;
+  private readonly lastCompactView = new THREE.Vector4();
+  private lastCompactProjection = NaN;
+  private lastCompactFar = NaN;
 
   constructor(private readonly detail?:AnimationDetail) {
-    this.cache=new FxAnimationCache(6,detail);this.globalHandle=detail?.createHandle();
     const kind = varyingProperty('float', 'weatherParticleKind');
     const ink = varyingProperty('float', 'weatherParticleInk');
     const visible = varyingProperty('float', 'weatherParticleVisible');
     const worldXZ = varyingProperty('vec2', 'weatherParticleWorldXZ');
     const sampledDaylight=varyingProperty('float','weatherParticleDaylight');
-    this.material.positionNode = this.cache.choose(()=>Fn(() => {
+    this.material.positionNode = Fn(() => {
       sampledDaylight.assign(this.daylight);
       const slot = uint(attribute('fxSlot','float')).mul(uint(this.stride)).mod(uint(this.capacity));
       const cellX = float(slot.mod(uint(this.columns)));
@@ -139,15 +153,16 @@ export class WeatherPrecipitationLayer {
       const snow = hash(key.add(uint(37))).lessThan(this.snowFraction);
       kind.assign(snow.select(1, 0));
       ink.assign(hash(key.add(uint(53))));
-      // Eighth-step speeds make a 192-unit phase wrap seamless for every cell.
+      // Each speed is a multiple of 1/8, so the normalized phase wraps
+      // seamlessly every eight falls, regardless of the height of the rig.
       const speed = hash(key.add(uint(89))).mul(4).floor().mul(.125).add(.875);
       const phase = snow.select(this.snowPhase, this.rainPhase);
       // fract(x) = x - floor(x), so one normalized wrap also handles negative
       // phase and wind offsets on both WebGPU and WebGL without a second mod.
       const height = hash(key.add(uint(97)))
-        .sub(phase.mul(speed).mul(1 / FIELD_HEIGHT)).fract().mul(FIELD_HEIGHT);
-      const y = height.add(1.7);
-      const drift = this.wind.mul(float(FIELD_HEIGHT).sub(height)).mul(snow.select(.27, .13));
+        .sub(phase.mul(speed)).fract().mul(this.fieldHeight);
+      const y = height.add(FIELD_BOTTOM);
+      const drift = this.wind.mul(this.fieldHeight.sub(height)).mul(snow.select(.27, .13));
       const wrappedX = rootX.add(drift.x).mul(this.inverseDimensions.x)
         .fract().mul(this.dimensions.x);
       const wrappedZ = rootZ.add(drift.y).mul(this.inverseDimensions.y)
@@ -156,7 +171,7 @@ export class WeatherPrecipitationLayer {
       const edge = wrappedX.min(this.dimensions.x.sub(wrappedX))
         .min(wrappedZ).min(this.dimensions.y.sub(wrappedZ));
       visible.assign(smoothstep(0, .8, height)
-        .mul(float(1).sub(smoothstep(FIELD_HEIGHT - .8, FIELD_HEIGHT, height)))
+        .mul(float(1).sub(smoothstep(this.fadeTop, this.fieldHeight, height)))
         .mul(smoothstep(0, .6, edge)));
       const toward = cameraPosition.sub(center);
       const horizontalDistance = toward.xz.length();
@@ -176,28 +191,16 @@ export class WeatherPrecipitationLayer {
       const up = snow.select(snowUp,rainUp);
       const nearScale = mix(float(1), smoothstep(2, 8, distance).max(.001), this.perspective);
       const projectionScale = snow.select(mix(float(1), float(.58), this.perspective), float(1));
+      const widthScale = snow.select(this.particleScale, this.particleScale.mul(2).sub(1));
       const width = snow.select(float(.30).add(ink.mul(.12)),
-        float(.11).add(ink.mul(.045))).mul(nearScale).mul(projectionScale);
+        float(.11).add(ink.mul(.045))).mul(nearScale).mul(projectionScale).mul(widthScale);
       const length = snow.select(float(.30).add(ink.mul(.12)),
-        float(.68).add(ink.mul(.32))).mul(nearScale).mul(projectionScale);
+        float(.68).add(ink.mul(.32))).mul(nearScale).mul(projectionScale).mul(this.particleScale);
       const point = center.add(right.mul(positionLocal.x.mul(width)))
         .add(up.mul(positionLocal.y.mul(length)));
       worldXZ.assign(point.xz);
       return point;
-    })(),()=>{
-      const facts=this.cache.cell(5),metadata=this.cache.cell(4),snow=facts.x.greaterThan(.5);
-      const phase=snow.select(this.snowPhase,this.rainPhase);
-      const height=metadata.w.sub(phase.mul(metadata.z).mul(1/FIELD_HEIGHT)).fract().mul(FIELD_HEIGHT).toVar();
-      const drift=this.wind.mul(float(FIELD_HEIGHT).sub(height)).mul(snow.select(.27,.13));
-      const wx=metadata.x.add(drift.x).mul(this.inverseDimensions.x).fract().mul(this.dimensions.x).toVar();
-      const wz=metadata.y.add(drift.y).mul(this.inverseDimensions.y).fract().mul(this.dimensions.y).toVar();
-      // Only the confirmed centre/fade are live; billboard bases stay at12Hz.
-      const point=vec3(wx.sub(.5),height.add(1.7),wz.sub(.5))
-        .add(this.cache.cell(1).xyz.mul(positionLocal.x)).add(this.cache.cell(2).xyz.mul(positionLocal.y));
-      const edge=wx.min(this.dimensions.x.sub(wx)).min(wz).min(this.dimensions.y.sub(wz));
-      const alpha=smoothstep(0,.8,height).mul(float(1).sub(smoothstep(FIELD_HEIGHT-.8,FIELD_HEIGHT,height))).mul(smoothstep(0,.6,edge));
-      kind.assign(facts.x);ink.assign(facts.y);visible.assign(alpha);sampledDaylight.assign(facts.w);worldXZ.assign(point.xz);return point;
-    });
+    })();
     const pigmentPixel = uv().sub(vec2(.5));
     const paperGrain = sin(pigmentPixel.x.mul(93).add(ink.mul(29)))
       .mul(sin(pigmentPixel.y.mul(117).sub(ink.mul(17))));
@@ -239,13 +242,22 @@ export class WeatherPrecipitationLayer {
 
   configureMap(width: number, height: number): void {
     const layout = precipitationMapLayout(width, height);
+    const heightAboveGround = precipitationFieldHeight(width, height);
+    this.fieldHeight.value = heightAboveGround;
+    this.fadeTop.value = heightAboveGround - .8;
+    // At a low camera angle the upper half of the rig can be behind the eye
+    // while precipitation at ground level is still visible in the play area.
+    this.anchorY = Math.min(PLAYABLE_DETAIL_HEIGHT, FIELD_BOTTOM + heightAboveGround * .5);
+    this.rainStep = 1.15 / heightAboveGround;
+    this.snowStep = .12 / heightAboveGround;
     this.dimensions.value.set(width, height);
     this.inverseDimensions.value.set(1 / width, 1 / height);
     this.columns.value = layout.columns;
     this.capacity.value = layout.capacity;
     this.stride.value = layout.stride;
     this.mapCapacity = layout.capacity;
-    this.metadata=new Float32Array(layout.capacity*6);this.metadataSeed=NaN;
+    this.overviewCapacity = Math.min(OVERVIEW_PARTICLES, Math.max(12, Math.round(layout.capacity * .20)));
+    this.roots=new Float32Array(layout.capacity*2);this.rootSeed=NaN;
     this.geometry.setAttribute('fxSlot',new THREE.InstancedBufferAttribute(new Float32Array(layout.capacity),1).setUsage(THREE.StaticDrawUsage));
     const slots=this.geometry.getAttribute('fxSlot') as THREE.InstancedBufferAttribute;for(let i=0;i<layout.capacity;i++)slots.setX(i,i);slots.needsUpdate=true;
     this.identitySlots=true;
@@ -255,16 +267,16 @@ export class WeatherPrecipitationLayer {
   reset(): void {
     this.geometry.instanceCount = 0;
     this.mesh.visible = false;
-    this.cache.reset();this.drawn=[];this.lastCount=-1;this.lastGlobalLevel=-1;if(this.globalHandle)this.detail?.invalidate(this.globalHandle);
+    this.lastCompactCount=-1;
   }
 
-  present({ seed, tick, rainRate, snowRate, camera,target, strength, directionX, directionZ, daylight }: PrecipitationPresentation): void {
+  present({ seed, tick, rainRate, snowRate, camera, strength, directionX, directionZ, daylight }: PrecipitationPresentation): void {
     const shares = precipitationShares(rainRate, snowRate);
     const amount = Math.min(1, shares.rain + shares.snow);
     if (amount <= 0) { if(this.mesh.visible)this.reset();this.geometry.instanceCount = 0; this.mesh.visible = false; return; }
     this.seed.value = seed;
-    this.rainPhase.value = wrap(tick * 1.15, 192);
-    this.snowPhase.value = wrap(tick * .12, 192);
+    this.rainPhase.value = wrap(tick * this.rainStep, PHASE_PERIOD);
+    this.snowPhase.value = wrap(tick * this.snowStep, PHASE_PERIOD);
     this.snowFraction.value = shares.snow / amount;
     this.wind.value.set(directionX, directionZ).multiplyScalar(THREE.MathUtils.clamp(strength, 0, 2));
     this.daylight.value = THREE.MathUtils.clamp(daylight, 0, 1);
@@ -272,58 +284,79 @@ export class WeatherPrecipitationLayer {
     const count=Math.max(1,Math.round(this.mapCapacity*amount*.82));
     // Full detail is the native uniform graph. Only returning from a compact
     // stream needs an identity-slot rewrite; steady OFF has no particle work.
-    if(!this.detail||!this.detail.settings.enabled){this.publishSlots(count);this.geometry.instanceCount=count;this.mesh.visible=true;this.lastCount=count;this.lastGlobalLevel=-1;return;}
-    const iso=this.detail?.perspective.value===0;
-    const global=precipitationGlobalDetail(this.detail,this.dimensions.value.x,this.dimensions.value.y),changedLevel=global!==this.lastGlobalLevel;
-    if(changedLevel){this.cache.reset();this.lastGlobalLevel=global;}
-    if(global===2){this.geometry.instanceCount=0;this.mesh.visible=false;this.lastCount=count;return;}
-    if(global===0){
-      // Perspective shaders read the header even for complete particles.
-      // Clear it once on entry, then only for a newly admitted intensity tail.
-      for(let row=changedLevel?0:Math.max(0,this.lastCount);row<count;row++)this.cache.set(row,0,0);
-      this.cache.flush();this.publishSlots(count);this.geometry.instanceCount=count;this.mesh.visible=true;this.lastCount=count;return;
+    this.particleScale.value=1;
+    if(!this.detail||!this.detail.settings.enabled){this.presentPrefix(count);return;}
+    if (this.detail.perspective.value === 0) {
+      const pixels = this.detail.projectionScale.value;
+      const far = this.detail.settings.farPixels;
+      // A coarse, sparse prefix keeps precipitation legible from the table.
+      // Fade the prefix into the native density as a view enters the map.
+      const blend = far > 0 ? fxSmoothstep(far * .8, far * 1.5, pixels) : 1;
+      const overview = Math.min(count, Math.ceil(this.overviewCapacity * amount));
+      const visibleCount = far > 0 && pixels < 1 ? 0 : Math.round(overview + (count - overview) * blend);
+      this.particleScale.value = 1 + (1 - blend) * (THREE.MathUtils.clamp(5 / pixels, 1, 3.5) - 1);
+      this.presentPrefix(visibleCount);
+      return;
     }
-    if(iso&&this.globalHandle){
-      const due=this.detail!.shouldSample(this.globalHandle,target.x,FIELD_HEIGHT*.5,target.z);
-      if(!changedLevel&&!due&&count===this.lastCount&&seed===this.metadataSeed)return;
+    const global=precipitationGlobalDetail(this.detail,this.dimensions.value.x,this.dimensions.value.y,this.anchorY);
+    if(global===2){
+      const view = this.detail.viewDepth.value;
+      const depth = view.x * (this.dimensions.value.x * .5 - .5) + view.y * this.anchorY
+        + view.z * (this.dimensions.value.y * .5 - .5) + view.w;
+      const pixels = depth > 0 ? this.detail.projectionScale.value / depth : 0;
+      const overview = pixels >= 1 ? Math.min(count, Math.ceil(this.overviewCapacity * amount)) : 0;
+      if (overview) this.particleScale.value = THREE.MathUtils.clamp(5 / pixels, 1, 3.5);
+      this.presentPrefix(overview);
+      return;
     }
-    if(seed!==this.metadataSeed){
-      this.metadataSeed=seed;this.cache.reset();
-      for(let row=0;row<this.mapCapacity;row++){
-        const slot=(row*this.stride.value)%this.mapCapacity,cx=slot%this.columns.value,cz=Math.floor(slot/this.columns.value),key=(Math.imul(cx,73856093)^Math.imul(cz,19349663)^Math.imul(seed,83492791))>>>0,at=row*6;
-        this.metadata[at]=cx*CELL_SIZE+precipitationHash(key+11)*Math.min(CELL_SIZE,this.dimensions.value.x-cx*CELL_SIZE);
-        this.metadata[at+1]=cz*CELL_SIZE+precipitationHash(key+23)*Math.min(CELL_SIZE,this.dimensions.value.y-cz*CELL_SIZE);
-        this.metadata[at+2]=precipitationHash(key+37);this.metadata[at+3]=precipitationHash(key+53);this.metadata[at+4]=Math.floor(precipitationHash(key+89)*4)*.125+.875;this.metadata[at+5]=precipitationHash(key+97);
+    if(global===0){this.presentPrefix(count);return;}
+    this.presentCompact(seed,count,this.detail);
+  }
+
+  private presentCompact(seed:number,count:number,detail:AnimationDetail):void {
+    const view = detail.viewDepth.value, projection = detail.projectionScale.value, far = detail.settings.farPixels;
+    if (seed === this.rootSeed && count === this.lastCompactCount && this.lastCompactView.equals(view)
+      && projection === this.lastCompactProjection && far === this.lastCompactFar) return;
+    this.lastCompactCount = count;
+    this.lastCompactView.copy(view);
+    this.lastCompactProjection = projection;
+    this.lastCompactFar = far;
+    if (seed !== this.rootSeed) {
+      this.rootSeed = seed;
+      for (let row = 0; row < this.mapCapacity; row++) {
+        const slot = (row * this.stride.value) % this.mapCapacity;
+        const cx = slot % this.columns.value, cz = Math.floor(slot / this.columns.value);
+        const key = (Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663) ^ Math.imul(seed, 83492791)) >>> 0;
+        this.roots[row * 2] = cx * CELL_SIZE + precipitationHash(key + 11) * Math.min(CELL_SIZE, this.dimensions.value.x - cx * CELL_SIZE);
+        this.roots[row * 2 + 1] = cz * CELL_SIZE + precipitationHash(key + 23) * Math.min(CELL_SIZE, this.dimensions.value.y - cz * CELL_SIZE);
       }
     }
-    const slots=this.geometry.getAttribute('fxSlot') as THREE.InstancedBufferAttribute;let visibleCount=0,dirty=false;
-    const cameraPoint=camera.position;
-    for(let row=0;row<count;row++){
-      const at=row*6,rootX=this.metadata[at]!,rootZ=this.metadata[at+1]!;
-      if(this.cache.sampleDue(row,rootX-.5,FIELD_HEIGHT*.5,rootZ-.5))this.bakeParticle(row,cameraPoint);
-      const level=this.cache.commitSample(row);
-      if(level===2)continue;if(this.drawn[visibleCount]!==row){slots.setX(visibleCount,row);this.drawn[visibleCount]=row;dirty=true;}visibleCount++;
+    const slots = this.geometry.getAttribute('fxSlot') as THREE.InstancedBufferAttribute;
+    let visibleCount = 0, dirty = false;
+    for (let row = 0; row < count; row++) {
+      if (detail.classify(this.roots[row * 2]! - .5, this.anchorY, this.roots[row * 2 + 1]! - .5) === 2) continue;
+      if (slots.getX(visibleCount) !== row) {
+        slots.setX(visibleCount, row);
+        dirty = true;
+      }
+      visibleCount++;
     }
-    this.drawn.length=visibleCount;if(dirty){slots.needsUpdate=true;this.identitySlots=false;}this.geometry.instanceCount=visibleCount;this.mesh.visible=visibleCount>0;this.lastCount=count;this.cache.flush();
+    if (dirty) { slots.needsUpdate = true; this.identitySlots = false; }
+    this.geometry.instanceCount = visibleCount;
+    this.mesh.visible = visibleCount > 0;
   }
 
-  private bakeParticle(row:number,cameraPoint:THREE.Vector3):void {
-        const at=row*6,rootX=this.metadata[at]!,rootZ=this.metadata[at+1]!;
-        const snow=this.metadata[at+2]!<this.snowFraction.value,ink=this.metadata[at+3]!,height=fxFract(this.metadata[at+5]!-(snow?this.snowPhase.value:this.rainPhase.value)*this.metadata[at+4]!/FIELD_HEIGHT)*FIELD_HEIGHT;
-        const drift=(FIELD_HEIGHT-height)*(snow?.27:.13),wx=fxFract((rootX+this.wind.value.x*drift)/this.dimensions.value.x)*this.dimensions.value.x,wz=fxFract((rootZ+this.wind.value.y*drift)/this.dimensions.value.y)*this.dimensions.value.y;
-        const x=wx-.5,y=height+1.7,z=wz-.5,dx=cameraPoint.x-x,dy=cameraPoint.y-y,dz=cameraPoint.z-z,horizontal=Math.hypot(dx,dz),distance=Math.max(.001,horizontal),length=Math.hypot(dx,dy,dz),fx=length>.001?dx/length:0,fy=length>.001?dy/length:1,fz=length>.001?dz/length:0;
-        let rx=horizontal>.001?-dz/distance:1,ry=0,rz=horizontal>.001?dx/distance:0,ux=0,uy=1,uz=0;
-        if(snow){ux=ry*fz-rz*fy;uy=rz*fx-rx*fz;uz=rx*fy-ry*fx;const n=Math.hypot(ux,uy,uz)||1;ux/=n;uy/=n;uz/=n;}
-        else{ux=-this.wind.value.x*.13;uz=-this.wind.value.y*.13;const n=Math.hypot(ux,1,uz);ux/=n;uy/=n;uz/=n;const ax=fy*uz-fz*uy,ay=fz*ux-fx*uz,az=fx*uy-fy*ux,l=Math.hypot(ax,ay,az);if(l>.001){rx=ax/l;ry=ay/l;rz=az/l;}}
-        const near=this.perspective.value?Math.max(.001,fxSmoothstep(2,8,distance)):1,projection=snow&&this.perspective.value?.58:1,width=(snow?.30+ink*.12:.11+ink*.045)*near*projection,breadth=(snow?.30+ink*.12:.68+ink*.32)*near*projection;
-        this.cache.set(row,1,rx*width,ry*width,rz*width);this.cache.set(row,2,ux*breadth,uy*breadth,uz*breadth);this.cache.set(row,3,0,0,0);this.cache.set(row,4,rootX,rootZ,this.metadata[at+4]!,this.metadata[at+5]!);
-        const edge=Math.min(wx,this.dimensions.value.x-wx,wz,this.dimensions.value.y-wz),alpha=fxSmoothstep(0,.8,height)*(1-fxSmoothstep(FIELD_HEIGHT-.8,FIELD_HEIGHT,height))*fxSmoothstep(0,.6,edge);
-        this.cache.set(row,5,snow?1:0,ink,alpha,this.daylight.value);
-  }
-
-  private publishSlots(count:number):void {
-    if(!this.identitySlots){const slots=this.geometry.getAttribute('fxSlot') as THREE.InstancedBufferAttribute;for(let i=0;i<this.mapCapacity;i++)slots.setX(i,i);slots.needsUpdate=true;this.identitySlots=true;this.drawn.length=0;}
-    this.drawn.length=count;
+  private presentPrefix(count: number): void {
+    // Zero draws leave the previous stream alone until there are slots to draw.
+    if (count > 0 && !this.identitySlots) {
+      const slots = this.geometry.getAttribute('fxSlot') as THREE.InstancedBufferAttribute;
+      for (let i = 0; i < this.mapCapacity; i++) slots.setX(i, i);
+      slots.needsUpdate = true;
+      this.identitySlots = true;
+    }
+    this.lastCompactCount = -1;
+    this.geometry.instanceCount = count;
+    this.mesh.visible = count > 0;
   }
 
   prepareForCompile(): () => void {
@@ -337,6 +370,6 @@ export class WeatherPrecipitationLayer {
     this.mesh.removeFromParent();
     this.geometry.dispose();
     this.material.dispose();
-    this.cache.dispose();this.metadata=new Float32Array(0);
+    this.roots=new Float32Array(0);
   }
 }

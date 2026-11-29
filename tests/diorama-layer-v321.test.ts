@@ -1,15 +1,32 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Group, OrthographicCamera, PerspectiveCamera, Scene, Texture, Vector3 } from 'three/webgpu';
+import { Group, Mesh, MeshStandardNodeMaterial, OrthographicCamera, PerspectiveCamera, Scene, Texture, Vector3 } from 'three/webgpu';
+import { AnimationDetail } from '../src/render/AnimationDetail';
 import { DioramaLayer } from '../src/render/DioramaLayer';
 import { SceneRenderCore } from '../src/render/SceneRenderCore';
 import type { SceneTextureLoader } from '../src/render/scene-render-ports';
 
+function expectNoPigmentSampling(group: Group): void {
+  type PigmentNode = { isTextureNode?: boolean; getChildren(): Iterable<PigmentNode> };
+  const checked = new Set<PigmentNode>();
+  const check = (node: PigmentNode) => {
+    if (checked.has(node)) return;
+    checked.add(node);
+    expect(node.isTextureNode).not.toBe(true);
+    for (const child of node.getChildren()) check(child);
+  };
+  for (const object of group.children) {
+    if (!(object instanceof Mesh) || !(object.material instanceof MeshStandardNodeMaterial)) continue;
+    if (object.material.colorNode) check(object.material.colorNode as unknown as PigmentNode);
+  }
+}
+
 describe('optional static diorama ownership', () => {
   it('does not allocate or read the map when disabled; detaches a resident scene on disable', () => {
     const scene = new Scene(), group = new Group(); scene.add(group);
-    const configure = vi.fn();
+    const configure = vi.fn(), animationDetail = new AnimationDetail();
     const core = Object.assign(Object.create(SceneRenderCore.prototype), {
       disposed: false, dioramaEnabled: true, diorama: { group, configure }, scene,
+      animationDetail, skyAnimation: animationDetail.createHandle(),
     });
     Object.defineProperty(core, 'world', { get() { throw Error('Disabled decoration read World'); } });
     core.setDioramaEnabled(false);
@@ -33,7 +50,7 @@ describe('optional static diorama ownership', () => {
     layer.setTexturesEnabled(false);
     expect(layer.group.children.map(o => (o as any).geometry)).toEqual(geometries);
     expect(load).toHaveBeenCalledTimes(2);
-    for (const o of layer.group.children) expect((o as any).material.colorNode).toBeNull();
+    expectNoPigmentSampling(layer.group);
     const dispose = geometries.map(g => vi.spyOn(g, 'dispose'));
     layer.dispose(); layer.dispose();
     for (const spy of dispose) expect(spy).toHaveBeenCalledTimes(1);
@@ -90,7 +107,7 @@ describe('optional static diorama ownership', () => {
       const restore = await ready; restore();
       const map = new Texture(), dispose = vi.spyOn(map, 'dispose'); late[0]!(map);
       expect(dispose).toHaveBeenCalledOnce();
-      for (const o of layer.group.children) expect((o as any).material.colorNode).toBeNull();
+      expectNoPigmentSampling(layer.group);
     } finally { layer.dispose(); vi.useRealTimers(); }
   });
 });

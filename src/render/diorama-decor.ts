@@ -6,6 +6,12 @@ export type DioramaDecorPoint = readonly [number, number];
 export type DioramaDecorFlora = 'oak' | 'poplar' | 'pine' | 'birch' | 'saguaro' | 'drago' | 'agave' | 'grass' | 'willow' | 'cypress' | 'palm' | 'teak' | 'bamboo' | 'low-shrub' | 'pincushion-cactus';
 export type DioramaDecorKind = 'background-ridge' | 'foreground-ridge' | 'snow' | DioramaDecorFlora
   | 'trunk' | 'cloud' | 'cloud-patch';
+export interface DioramaCloudTrack {
+  readonly center: DioramaDecorPoint;
+  readonly start: number;
+  readonly end: number;
+  readonly threshold: number;
+}
 export interface DioramaDecorCutout {
   readonly kind: DioramaDecorKind;
   readonly outline: readonly DioramaDecorPoint[];
@@ -13,13 +19,7 @@ export interface DioramaDecorCutout {
   /** Absolute local depth, toward the map; physical paper thickness stays V322. */
   readonly depth: number;
   readonly shadow: boolean;
-}
-export interface DioramaDecorFold {
-  readonly outline: readonly [DioramaDecorPoint, DioramaDecorPoint, DioramaDecorPoint];
-  readonly contactDepth: number;
-  readonly backDepth: number;
-  readonly baseDepth: number;
-  readonly tipDepth: number;
+  readonly cloud?: DioramaCloudTrack;
 }
 export interface DioramaDecorOptions {
   readonly seed: number;
@@ -30,7 +30,6 @@ export interface DioramaDecorOptions {
 }
 export interface DioramaDecor {
   readonly cutouts: readonly DioramaDecorCutout[];
-  readonly folds: readonly DioramaDecorFold[];
   /** Conservative triangles after V322 lower/upper clipping and baked shadows. */
   readonly triangleBudget: number;
 }
@@ -119,7 +118,7 @@ export function createDioramaDecor(options: DioramaDecorOptions): DioramaDecor {
   const profile = DIORAMA_DECOR_PROFILES[biome];
   const key = `${seed}/${biome}/${side}`;
   const sample = (kind: string, index = 0, channel = 0): number => hash(`${key}/${kind}/${index}/${channel}`) / 4294967296;
-  const cutouts: DioramaDecorCutout[] = [], folds: DioramaDecorFold[] = [];
+  const cutouts: DioramaDecorCutout[] = [];
   const margin = span * .024, reserveU = wallLength * .68, reserveHalf = span * .06;
   const tint = (hex: number, kind: string, index: number) => paperTint(hex, sample(`pigment-${kind}`, index));
   const shape = (points: readonly DioramaDecorPoint[], x: number, y: number, w: number, h: number,
@@ -191,39 +190,41 @@ export function createDioramaDecor(options: DioramaDecorOptions): DioramaDecor {
     }
   }
 
-  const cloudCount = biome === 'arid-shrubland'||biome==='desert'||biome==='extreme-desert' ? 2 : 2 + Math.floor(sample('cloud-count') * 2);
-  for (let i = 0; i < cloudCount; i++) {
-    const w = span * (.087 + sample('cloud-width', i) * .031), h = w * (.28 + sample('cloud-height', i) * .08);
-    const northSlots = cloudCount === 3 ? [.15, .40, .87] : [.22, .86];
-    let center = (side === 'north' ? northSlots[i]! : (i + .5) / cloudCount) * wallLength
-      + (sample('cloud-position', i) - .5) * span * .040;
-    if (side === 'north' && center + w / 2 > reserveU - reserveHalf && center - w / 2 < reserveU + reserveHalf) {
-      center = center < reserveU ? reserveU - reserveHalf - w / 2 - span * .012 : reserveU + reserveHalf + w / 2 + span * .012;
-    }
-    center = Math.max(margin + w / 2, Math.min(wallLength - margin - w / 2, center));
-    const y = Math.min(span * (.149 + sample('cloud-base', i) * .024), span * .207 - h);
+  const lanes = side === 'north'
+    ? [[margin, reserveU - reserveHalf, [.17, .54, .25, .82]],
+      [reserveU + reserveHalf, wallLength - margin, [.23, .69]]] as const
+    : [[margin, wallLength - margin, [.19, .73, .26, .56, .29, .84]]] as const;
+  let i = 0;
+  for (const [start, end, thresholds] of lanes) for (const [index, threshold] of thresholds.entries()) {
+    const w = Math.min(span * (.090 + sample('cloud-width', i) * .050), (end - start) * .33);
+    const h = w * (.29 + sample('cloud-height', i) * .08);
+    const inset = w * .51;
+    const authored = start + (end - start) * ((index + .5) / thresholds.length
+      + (sample('cloud-position', i) - .5) * .035);
+    const center = Math.max(start + inset, Math.min(end - inset, authored));
+    const y = Math.min(span * (.136 + sample('cloud-base', i) * .048), span * .208 - h);
     const cloudMirror = sample('cloud-mirror', i) < .5;
     const leftLobe = sample('cloud-lobe', i, 0), rightLobe = sample('cloud-lobe', i, 1);
     const cloudStencil = CLOUD.map(([u, v]): DioramaDecorPoint => [cloudMirror ? 1 - u : u,
       v * (.82 + .18 * (leftLobe * (1 - u) + rightLobe * u))]);
     const cloud = shape(cloudStencil, center - w / 2, y, w, h, 'cloud-shape', i, .015);
-    emit('cloud', cloud, tint(0xede7d6, 'cloud', i), .0007, true);
-    emit('cloud-patch', shape([[0, 0], [.62, -.035], [1, .04], [.88, .22], [.21, .27]],
-      center - w * .31, y + h * .035, w * .52, h * .23, 'cloud-patch', i), tint(0xf4eede, 'cloud-patch', i), .0026);
-    if (i === Math.floor(sample('fold-cloud') * cloudCount)) {
-      folds.push({ outline: [[center + w * .26, y + h * .10], [center + w * .34, y + h * .065],
-        [center + w * .335, y + h * .27]], contactDepth: span * .0045,
-        backDepth: span * .0064, baseDepth: span * .00665, tipDepth: span * .010525 });
-    }
+    const track: DioramaCloudTrack = { center: [center, y + h * .5], start, end, threshold };
+    cutouts.push({ kind: 'cloud', outline: cloud, pigment: tint(0xf2eee4, 'cloud', i),
+      depth: span * (.0014 + i * .00013), shadow: false, cloud: track });
+    cutouts.push({ kind: 'cloud-patch',
+      outline: shape([[0, 0], [.62, -.035], [1, .04], [.88, .22], [.21, .27]],
+        center - w * .31, y + h * .035, w * .52, h * .23, 'cloud-patch', i),
+      pigment: tint(0xd9d5cb, 'cloud-patch', i), depth: span * (.0015 + i * .00013), shadow: false, cloud: track });
+    i++;
   }
 
   const lip = span * .033;
   const splitCost = (outline: readonly DioramaDecorPoint[]): number => prismCost(clip(outline, lip, 1, true).length)
     + prismCost(clip(outline, lip, 1, false).length);
-  const triangleBudget = cutouts.reduce((total, cutout) => total + splitCost(cutout.outline)
-    + (cutout.shadow ? splitCost(cutout.outline.map(([u, y]) => [u + span * .0007, y - span * .00065])) : 0), 0)
-    + folds.length * 16; // Eight triangles of contact paper + eight of the closed wedge.
-  return { cutouts, folds, triangleBudget };
+  const triangleBudget = cutouts.reduce((total, cutout) => total + (cutout.cloud ? cutout.outline.length - 2
+    : splitCost(cutout.outline) + (cutout.shadow ? splitCost(cutout.outline.map(([u, y]) =>
+      [u + span * .0007, y - span * .00065])) : 0)), 0);
+  return { cutouts, triangleBudget };
 }
 
 function prismCost(points: number): number { return points < 3 ? 0 : points * 4 - 4; }

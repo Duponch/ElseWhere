@@ -32,7 +32,9 @@ type Vertex = { readonly p: Point; readonly uv: readonly [number, number] };
 /** Static batches retain hard paper edges and independent UV seams. */
 class GeometryBatch {
   celestial: -1 | 0 | 1 = 0;
+  cloud?: readonly [number, number, number, number, number];
   private readonly celestialKinds: number[] = [];
+  private readonly cloudTracks = new Map<number, NonNullable<GeometryBatch['cloud']>>();
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly colors: number[] = [];
@@ -54,7 +56,8 @@ class GeometryBatch {
     for (const v of [a, b, c]) {
       this.positions.push(...v.p); this.normals.push(nx, ny, nz);
       this.colors.push(color.r, color.g, color.b); this.uvs.push(...v.uv);
-      this.celestialKinds.push(this.celestial);
+      if (this.cloud) this.cloudTracks.set(this.celestialKinds.length, this.cloud);
+      this.celestialKinds.push(this.cloud ? 2 + this.cloud[4] : this.celestial);
     }
   }
 
@@ -69,15 +72,21 @@ class GeometryBatch {
     const positions: number[] = [], normals: number[] = [], colors: number[] = [], uvs: number[] = [], indices: number[] = [];
     const vertices = new Map<string, number>();
     const celestialKinds: number[] = [];
+    const cloudTracks = this.cloudTracks.size ? new Float32Array(this.celestialKinds.length * 4) : undefined;
     for (let i = 0; i < this.positions.length / 3; i++) {
       const p = this.positions.slice(i * 3, i * 3 + 3).map(Math.fround);
       const n = this.normals.slice(i * 3, i * 3 + 3).map(Math.fround);
       const c = this.colors.slice(i * 3, i * 3 + 3).map(Math.fround);
       const uv = this.uvs.slice(i * 2, i * 2 + 2).map(Math.fround);
       const kind = this.celestialKinds[i]!;
-      const key = [...p, ...n, ...c, ...uv, kind].join(',');
+      const track = kind > 1 ? this.cloudTracks.get(i)! : undefined;
+      const key = [...p, ...n, ...c, ...uv, kind, ...(track ?? [])].join(',');
       let index = vertices.get(key);
-      if (index === undefined) { index = positions.length / 3; vertices.set(key, index); positions.push(...p); normals.push(...n); colors.push(...c); uvs.push(...uv); celestialKinds.push(kind); }
+      if (index === undefined) {
+        index = positions.length / 3; vertices.set(key, index); positions.push(...p); normals.push(...n);
+        colors.push(...c); uvs.push(...uv); celestialKinds.push(kind);
+        if (track) for (let component = 0; component < 4; component++) cloudTracks![index * 4 + component] = track[component]!;
+      }
       indices.push(index);
     }
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -85,6 +94,7 @@ class GeometryBatch {
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     if (celestialKinds.some(kind => kind !== 0)) geometry.setAttribute('dioramaCelestial', new THREE.Float32BufferAttribute(celestialKinds, 1));
+    if (cloudTracks) geometry.setAttribute('dioramaCloudTrack', new THREE.BufferAttribute(cloudTracks.slice(0, celestialKinds.length * 4), 4));
     geometry.setIndex(indices);
     geometry.computeBoundingBox(); geometry.computeBoundingSphere();
     return geometry;
@@ -255,18 +265,20 @@ export function createDioramaGeometry(width: number, height: number, seed = 0, b
       splitPrism(false, outline, depth, depth + span * DIORAMA_PAPER_THICKNESS, color, 0xc9bfa8);
     };
     const decor = createDioramaDecor({ seed, biome, side: wall.side, wallLength: wall.length, span });
-    for (const cut of decor.cutouts) art(cut.outline, cut.pigment, cut.depth, cut.shadow);
-    for (const fold of decor.folds) {
-      art(fold.outline, 0xc4b9a4, fold.contactDepth, false);
-      const front = fold.outline.map(([u, y], k) => point(u, y, k === 2 ? fold.tipDepth : fold.baseDepth, false));
-      const back = fold.outline.map(([u, y]) => point(u, y, fold.backDepth, false));
-      upperPaper.triangle(front[0]!, front[1]!, front[2]!, 0xf5efdf, wall.inward);
-      upperPaper.triangle(back[0]!, back[1]!, back[2]!, 0xc8bca7, [-wall.inward[0], 0, -wall.inward[2]]);
-      for (let k = 0; k < 3; k++) {
-        const next = (k + 1) % 3;
-        upperPaper.quad(front[k]!, back[k]!, back[next]!, front[next]!, 0xd4c8b3);
+    const trackOrigin = wall.start[0] * wall.tangent[0] + wall.start[2] * wall.tangent[2];
+    for (const cut of decor.cutouts) {
+      if (!cut.cloud) {
+        art(cut.outline, cut.pigment, cut.depth, cut.shadow);
+        continue;
       }
+      const { center, start, end, threshold } = cut.cloud;
+      upperPaper.cloud = [trackOrigin + center[0], center[1], trackOrigin + start, 1 / (end - start), threshold];
+      // Printed gouache and its wash only need the front face.
+      const face = cut.outline.map(([u, y]) => point(u, y, cut.depth, false));
+      const triangles = THREE.ShapeUtils.triangulateShape(cut.outline.map(p => new THREE.Vector2(...p)), []);
+      for (const [a, b, c] of triangles) upperPaper.triangle(face[a!]!, face[b!]!, face[c!]!, cut.pigment, wall.inward);
     }
+    upperPaper.cloud = undefined;
     if (wall.side === 'north') {
       // Both slides share the existing north paper batch. A narrow cardboard
       // stick lies behind each cutout, moving as one rigid piece through the
@@ -319,6 +331,12 @@ export function createDioramaGeometry(width: number, height: number, seed = 0, b
     for (const [layer, material, batch] of [['lower', 'cardboard', lowerCard], ['upper', 'cardboard', upperCard],
       ['lower', 'paper', lowerPaper], ['upper', 'paper', upperPaper]] as const) {
       const geometry = batch.finish();
+      if (geometry.hasAttribute('dioramaCloudTrack')) {
+        const bounds = geometry.boundingBox!;
+        bounds.expandByPoint(new THREE.Vector3(...point(0, wallHeight, 0).p));
+        bounds.expandByPoint(new THREE.Vector3(...point(wall.length, wallHeight, 0).p));
+        bounds.getBoundingSphere(geometry.boundingSphere!);
+      }
       if (geometry.getAttribute('position').count) parts.push({ name: `diorama-${wall.side}-${layer}-${material}`,
         material, side: wall.side, layer, geometry });
       else geometry.dispose();

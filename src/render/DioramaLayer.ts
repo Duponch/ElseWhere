@@ -4,13 +4,14 @@ import { createDioramaGeometry, type DioramaGeometryPart, type DioramaMaterialKi
 import type { SceneTextureLoader } from './scene-render-ports';
 import { DioramaOcclusion } from './diorama-occlusion';
 import { DioramaSkyMotion } from './diorama-sky';
+import { DioramaAtmosphere } from './diorama-atmosphere';
 import type {DioramaBiome} from './diorama-decor';
 
 const BOX_FACES = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1],
   [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]] as const;
 const SIDE_BITS = { north: 1, south: 2, west: 4, east: 8 } as const;
 
-/** Static site decor and two GPU slides in the same resident paper batch.
+/** Static site decor, clouds and slides in resident paper batches.
  * No World, cell scans, independent clock or light field belongs to this layer. */
 export class DioramaLayer {
   readonly group = new THREE.Group();
@@ -19,10 +20,10 @@ export class DioramaLayer {
   private seed = 0;
   private biome: DioramaBiome = 'temperate-forest';
   private skyFront = -Infinity;
-  private readonly sky = new DioramaSkyMotion();
+  private readonly sky;
   private parts: { spec: DioramaGeometryPart; mesh: THREE.Mesh }[] = [];
-  private readonly plain = this.materials();
-  private readonly textured = this.materials();
+  private readonly plain;
+  private readonly textured;
   private readonly textures: THREE.Texture[] = [];
   private texturesEnabled = true;
   private boxVisible = true;
@@ -42,7 +43,10 @@ export class DioramaLayer {
   private readonly clipA = Array.from({ length: 16 }, () => new THREE.Vector3());
   private readonly clipB = Array.from({ length: 16 }, () => new THREE.Vector3());
 
-  constructor(private readonly load: SceneTextureLoader) {
+  constructor(private readonly load: SceneTextureLoader, private readonly atmosphere = new DioramaAtmosphere()) {
+    this.sky = new DioramaSkyMotion(atmosphere);
+    this.plain = this.materials();
+    this.textured = this.materials();
     this.group.name = 'cardboard-diorama';
     this.group.matrixAutoUpdate = false;
   }
@@ -50,8 +54,11 @@ export class DioramaLayer {
   private materials(): Record<DioramaMaterialKind | 'movingPaper', THREE.MeshStandardNodeMaterial> {
     const make = () => new THREE.MeshStandardNodeMaterial({ color: 0xffffff,
       roughness: .96, metalness: 0, vertexColors: true });
-    const movingPaper = make(); movingPaper.positionNode = this.sky.positionNode;
-    return { cardboard: make(), paper: make(), wood: make(), movingPaper };
+    const cardboard = make(), paper = make(), movingPaper = make();
+    cardboard.color = paper.color = this.atmosphere.cardboard;
+    movingPaper.positionNode = this.sky.positionNode;
+    movingPaper.colorNode = this.sky.pigmentNode;
+    return { cardboard, paper, wood: make(), movingPaper };
   }
 
   private loadTextures(): Promise<void> {
@@ -78,7 +85,8 @@ export class DioramaLayer {
         for (const kind of kinds as (DioramaMaterialKind | 'movingPaper')[]) {
           const mat = this.textured[kind];
           mat.colorNode = kind === 'wood' ? sample.rgb.div(vec3(.63, .43, .23)).clamp(.55, 1.4).mul(.35).add(.65)
-            : kind === 'paper' || kind === 'movingPaper' ? grain.mul(.4).add(.6) : grain;
+            : kind === 'movingPaper' ? this.sky.pigmentNode.mul(grain.mul(.4).add(.6))
+              : kind === 'paper' ? grain.mul(.4).add(.6).mul(this.atmosphere.paperPigment.rgb) : grain.mul(this.atmosphere.paperPigment.rgb);
           mat.needsUpdate = true;
         }
         finish();
@@ -99,7 +107,7 @@ export class DioramaLayer {
       const celestial = spec.geometry.getAttribute('dioramaCelestial');
       if (celestial) {
         const position = spec.geometry.getAttribute('position');
-        for (let i = 0; i < celestial.count; i++) if (celestial.getX(i) !== 0) this.skyFront = Math.max(this.skyFront, position.getZ(i));
+        for (let i = 0; i < celestial.count; i++) if (Math.abs(celestial.getX(i)) === 1) this.skyFront = Math.max(this.skyFront, position.getZ(i));
       }
       const mesh = new THREE.Mesh(spec.geometry, this.material(spec));
       mesh.name = `diorama-${spec.name}`;

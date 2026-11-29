@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import { BufferAttribute, OrthographicCamera, PerspectiveCamera, Vector2, Vector3 } from 'three/webgpu';
-import { WeatherPrecipitationLayer, precipitationMapLayout, precipitationShares } from '../src/render/WeatherPrecipitationLayer';
+import { AnimationDetail } from '../src/render/AnimationDetail';
+import { WeatherPrecipitationLayer, precipitationFieldHeight, precipitationMapLayout, precipitationShares } from '../src/render/WeatherPrecipitationLayer';
+import { createRoomLayout } from '../src/render/room-layout';
 import { WEATHER_KINDS, WEATHER } from '../src/sim/weather-definitions';
 
 const target = new Vector3(15.5, 0, 15.5);
@@ -83,20 +85,42 @@ test('la pluie accélérée suit le tick confirmé et boucle sur sa période GPU
   const layer=new WeatherPrecipitationLayer();
   try {
     const state=layer as unknown as {rainPhase:{value:number};snowPhase:{value:number};wind:{value:Vector2}};
+    const height = precipitationFieldHeight(32, 32), period = 8 * height / 1.15;
     layer.present({...input,tick:100,strength:1.5});
-    expect(state.rainPhase.value).toBeCloseTo(115);
+    expect(state.rainPhase.value).toBeCloseTo(115 / height);
     const snowPhase = state.snowPhase.value;
     expect(state.wind.value.x).toBeCloseTo(1.2);
     expect(state.wind.value.y).toBeCloseTo(.9);
     layer.present({...input,tick:101,strength:1.5});
-    expect(state.rainPhase.value).toBeCloseTo(116.15);
-    layer.present({...input,tick:100+192/1.15,strength:1.5});
-    expect(state.rainPhase.value).toBeCloseTo(115);
+    expect(state.rainPhase.value).toBeCloseTo(116.15 / height);
+    layer.present({...input,tick:100+period,strength:1.5});
+    expect(state.rainPhase.value).toBeCloseTo(115 / height);
     layer.present({...input,tick:100,strength:1.5});
     expect(state.snowPhase.value).toBe(snowPhase);
-    layer.present({...input,tick:192/1.15,strength:1.5});
+    layer.present({...input,tick:period,strength:1.5});
     expect(state.rainPhase.value).toBeCloseTo(0);
   } finally {layer.dispose();}
+});
+
+test('le sommet suit les arches et le grand angle conserve un petit préfixe GPU', () => {
+  for (const [width, depth] of [[32, 32], [250, 250], [350, 175]] as const) {
+    const room = createRoomLayout(width, depth), top = precipitationFieldHeight(width, depth) + 1.7;
+    expect(top).toBeCloseTo(room.rig.baseY + room.rig.rise);
+    expect(top + 1).toBeLessThan(room.walls.ceilingY);
+  }
+  const detail = new AnimationDetail(), layer = new WeatherPrecipitationLayer(detail);
+  const wide = new OrthographicCamera(-300, 300, 270, -270, .1, 1000);
+  wide.position.set(150, 240, 460); wide.lookAt(125, 0, 125);
+  try {
+    detail.beginFrame(0, wide, 1000, 100);
+    layer.configureMap(250, 250);
+    layer.present({ ...input, camera: wide });
+    expect(layer.mesh.geometry.instanceCount).toBe(448);
+    expect((layer.mesh.geometry.getAttribute('fxSlot') as BufferAttribute).version).toBe(1);
+    detail.beginFrame(100, wide, 1000, 101);
+    layer.present({ ...input, camera: wide, tick: 101 });
+    expect((layer.mesh.geometry.getAttribute('fxSlot') as BufferAttribute).version).toBe(1);
+  } finally { layer.dispose(); }
 });
 
 test('un seul lot résident couvre les cartes 32² et 250², sans upload de sommets par tick', () => {

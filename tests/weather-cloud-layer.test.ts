@@ -4,6 +4,9 @@ import { expect, test } from 'vitest';
 import { InterleavedBufferAttribute, Matrix4, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
 import { CLOUD_CLEAR_RADIUS, CLOUD_CLEAR_SOFT_EDGE, WeatherCloudLayer, cloudScreenMask, cloudViewOpacity } from '../src/render/WeatherCloudLayer';
 import { visualCloudAppearance, visualWindDirection } from '../src/render/visual-weather';
+import { dioramaLightning, DioramaAtmosphere, MAX_SUSPENSION_LEAN } from '../src/render/diorama-atmosphere';
+import { sampleDaylight } from '../src/render/daylight';
+import { newWeatherState } from '../src/sim/weather';
 import { WEATHER_KINDS } from '../src/sim/weather-definitions';
 
 const target = new Vector3(15.5, 0, 15.5);
@@ -13,6 +16,42 @@ const lowCamera = () => {
   camera.lookAt(target);
   return camera;
 };
+
+test('one confirmed clock drives the paper wash, drift and bridles without wall time', () => {
+  const air = new DioramaAtmosphere(), weather = newWeatherState(17);
+  const daylight = sampleDaylight(0, { x: 0, y: 0, z: 0, daylight: 1, warmth: 0, sunlight: 0, moonlight: 0 });
+  const sample = (tick: number, x = 1, z = 0) => air.sample(tick, weather, daylight, 2, x, z);
+  sample(0);
+  const clear = air.cloudPigment.value.clone();
+  weather.current = 'rainy-thunderstorm';
+  weather.ageCore = 2000;
+  sample(60);
+  expect(air.air.value.x).toBeGreaterThan(0);
+  expect(air.air.value.y).toBe(0);
+  expect(air.air.value.z).toBeCloseTo(.66);
+  expect(air.cloudPigment.value.r).toBeLessThan(clear.r);
+  const held = air.air.value.toArray();
+  sample(60, 0, -1);
+  expect(air.air.value.toArray()).toEqual(held);
+  sample(120, 0, -1);
+  expect(air.air.value.y).toBeLessThan(0);
+  for (let tick = 121; tick < 300; tick++) {
+    sample(tick, Math.SQRT1_2, -Math.SQRT1_2);
+    const { x, y, z, w } = air.lean.value;
+    expect(Math.max(Math.abs(x - z * .5), Math.abs(x + z * .5),
+      Math.abs(y - w * .5), Math.abs(y + w * .5))).toBeLessThan(MAX_SUSPENSION_LEAN);
+  }
+  weather.lastLightning = { x: 0, z: 0, coreTick: 3000 };
+  sample(299); const before = air.cardboard.r;
+  sample(300); expect(air.cardboard.r).toBeGreaterThan(before);
+  sample(305); expect(air.cardboard.r).toBe(before);
+  expect(dioramaLightning(299, 3000)).toBe(0);
+  expect(dioramaLightning(302, 3000)).toBeGreaterThan(0);
+  expect(dioramaLightning(310, 3000)).toBe(0);
+  air.reset(); sample(1);
+  expect(air.air.value.x).toBe(0);
+  expect(air.air.value.y).toBe(0);
+});
 
 // Independent uint reference for the coefficients baked at seed adoption.
 function shapeHash(seed: number): number {
@@ -57,10 +96,12 @@ test('nuages V87 : huit états, transition Core et direction de vent visuelle pu
   const clearSky = visualCloudAppearance({ current: 'clear', previous: 'clear', ageCore: 4000 });
   const stormSky = visualCloudAppearance({ current: 'rainy-thunderstorm', previous: 'rainy-thunderstorm', ageCore: 4000 });
   expect((clearSky.color >>> 16) & 255).toBeGreaterThan(clearSky.color & 255);
-  expect((stormSky.color >>> 16) & 255).toBeGreaterThan(stormSky.color & 255);
+  expect((stormSky.color >>> 16) & 255).toBeLessThan(stormSky.color & 255);
   expect(stormSky.color).toBeLessThan(clearSky.color);
+  expect(WEATHER_KINDS.map(kind => visualCloudAppearance({ current: kind, previous: kind, ageCore: 4000 }).freeCoverage))
+    .toEqual([.24, .70, .88, .94, 1, .97, .80, .97]);
   for (const kind of ['rain', 'foggy-rain', 'rainy-thunderstorm', 'snow-hard'] as const)
-    expect(visualCloudAppearance({ current: kind, previous: kind, ageCore: 4000 }).coverage).toBeGreaterThan(clearSky.coverage * 3);
+    expect(visualCloudAppearance({ current: kind, previous: kind, ageCore: 4000 }).coverage).toBeGreaterThan(clearSky.coverage * 2.5);
   for (const kind of WEATHER_KINDS) {
     const appearance = visualCloudAppearance({ current: kind, previous: kind, ageCore: 4000 });
     expect(appearance.coverage).toBeGreaterThan(0);
@@ -71,6 +112,7 @@ test('nuages V87 : huit états, transition Core et direction de vent visuelle pu
   const middle = visualCloudAppearance({ current: 'rain', previous: 'clear', ageCore: 2000 });
   const end = visualCloudAppearance({ current: 'rain', previous: 'clear', ageCore: 4000 });
   expect(middle.coverage).toBeCloseTo((start.coverage + end.coverage) / 2);
+  expect(middle.freeCoverage).toBeCloseTo((start.freeCoverage + end.freeCoverage) / 2);
   expect(middle.opacity).toBeCloseTo((start.opacity + end.opacity) / 2);
 
   const direction = visualWindDirection(12345, 901.25);

@@ -27,6 +27,7 @@ import {opaqueGroundExplorationMaterial256} from './ExplorationMask256';
 import {replantTreeReason,isMinifiedTree} from '../sim/tree-transfer';
 import { AllowedAreaLayer } from './AllowedAreaLayer';
 import { DioramaLayer } from './DioramaLayer';
+import { DioramaAtmosphere } from './diorama-atmosphere';
 import { RoomLayer } from './RoomLayer';
 import { parseLightingSettings, type LightingSettings } from './lighting-settings';
 import { DecorOcclusion } from './decor-occlusion';
@@ -247,6 +248,7 @@ export class SceneRenderCore {
     if(errors.length===1)throw errors[0];if(errors.length)throw new AggregateError(errors,'Scene disposal failed');
   }
   protected diorama: DioramaLayer | null = null;
+  private readonly dioramaAtmosphere = new DioramaAtmosphere();
   protected dioramaEnabled = true;
   protected room: RoomLayer | null = null;
   protected roomEnabled = true;
@@ -1162,8 +1164,12 @@ export class SceneRenderCore {
     if (newMap) {this.stopFollowingPawn();this.cancelDesignation();this.shadowRefresh.invalidate();}
     // The worker epoch distinguishes a checkpoint from an ordinary delta even
     // if terrain content and simulation tick match a previous session.
-    const resetPoses = resetPresentation || newMap || world.tick < (previousWorld?.tick ?? 0);
+    const rewound = !!previousWorld && world.tick < previousWorld.tick;
+    const resetPoses = resetPresentation || newMap || rewound;
     if(resetPoses)this.animationDetail.reset();
+    // Speed changes can reset animation sampling at the same site. Preserve
+    // the travelled distance so stopping the wind never snaps the wall paint.
+    if(newMap || rewound)this.dioramaAtmosphere.reset();
     // Advance memberships only for the World actually applied to the scene.
     // The journal/full capture establishes the context; a public flag alone
     // cannot certify a sparse traversal or cross a missing publication.
@@ -1556,7 +1562,7 @@ export class SceneRenderCore {
 
   private configureRoom(): void {
     if (!this.roomEnabled || !this.world) return;
-    this.room ??= new RoomLayer(this.scene,this.decorOcclusion);
+    this.room ??= new RoomLayer(this.scene,this.decorOcclusion,this.dioramaAtmosphere);
     this.room.configure(this.world.width, this.world.height, this.world.seed);
     this.room.setSettings(this.lightingSettings);
     this.room.setShadowSettings(this.shadowSettings);
@@ -1568,7 +1574,7 @@ export class SceneRenderCore {
 
   private configureDiorama(): void {
     if ((!this.dioramaEnabled && !this.roomEnabled) || !this.world) return;
-    this.diorama ??= new DioramaLayer(this.hostPort.loadTexture);
+    this.diorama ??= new DioramaLayer(this.hostPort.loadTexture,this.dioramaAtmosphere);
     this.diorama.configure(this.world.width, this.world.height, this.texturesEnabled,
       this.world.seed, this.world.site?.biome ?? 'temperate-forest');
     this.scene.add(this.diorama.group);
@@ -2371,6 +2377,13 @@ export class SceneRenderCore {
     if(this.animationDetail.shouldSample(this.skyAnimation,(this.world?.width??1)/2,0,(this.world?.height??1)/2)){
       this.daylight.update(this.world?calendarTick(this.world,skyTick):skyTick, this.controls.target,this.world??undefined);
       if (this.dioramaEnabled) this.diorama?.presentSky(this.daylight.sample.y);
+    }
+    // The room remains legible at zooms where the ordinary sky LOD holds its
+    // orbital lighting. Its clouds can still use the existing middle clock.
+    if(this.world&&(this.dioramaEnabled||this.room)){
+      const tick=this.animationDetail.middleTick;
+      const sky=this.skyAnimation.level===2?this.dioramaAtmosphere.distantDaylight(this.world,tick):this.daylight.sample;
+      this.dioramaAtmosphere.sample(tick,this.world.weather,sky,visualWindStrength,visualWind.x,visualWind.z);
     }
     if (this.roomEnabled) this.clouds.mesh.visible = false;
     else if(this.world)this.clouds.present({seed:this.world.seed,tick:skyTick,weather:this.world.weather,camera:this.camera,

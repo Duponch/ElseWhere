@@ -53,7 +53,7 @@ test('cutouts and estimated triangles remain bounded on every side, biome and su
     for (const ratio of [1.0252, 1.5252, 3.0252]) {
       const model = createDioramaDecor({ ...options, seed, biome, side, wallLength: options.span * ratio });
       expect(model.cutouts.length).toBeLessThanOrEqual(DIORAMA_DECOR_LIMITS.cutouts);
-      expect(model.folds).toHaveLength(1);
+      expect(model.cutouts.filter(cutout => cutout.kind === 'cloud')).toHaveLength(6);
       expect(model.triangleBudget).toBeGreaterThan(0);
       expect(model.triangleBudget).toBeLessThanOrEqual(DIORAMA_DECOR_LIMITS.triangles);
       for (const cutout of model.cutouts) {
@@ -82,7 +82,7 @@ test('north decorations preserve the moving sun/moon rail without hiding its noo
       const min = Math.min(...cutout.outline.map(p => p[0])), max = Math.max(...cutout.outline.map(p => p[0]));
       if (max <= left || min >= right) continue;
       const top = Math.max(...cutout.outline.map(p => p[1]));
-      if (cutout.kind === 'cloud' || cutout.kind === 'cloud-patch') expect(top).toBeLessThanOrEqual(options.span * .10);
+      expect(cutout.cloud).toBeUndefined();
       if (cutout.kind === 'background-ridge' || cutout.kind === 'foreground-ridge' || cutout.kind === 'snow') {
         expect(top).toBeLessThanOrEqual(options.span * .11 + 1e-8);
       }

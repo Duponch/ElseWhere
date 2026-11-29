@@ -89,10 +89,10 @@ test('the mixed north paper batch has signed tags and keeps every GPU buffer and
       })),
     }));
     const moving = original.filter(({ geometry }) => geometry.hasAttribute('dioramaCelestial'));
-    expect(moving).toHaveLength(1); expect(moving[0]!.mesh.name).toContain('north-upper-paper');
+    expect(moving).toHaveLength(4); expect(moving[0]!.mesh.name).toContain('north-upper-paper');
     const kinds = moving[0]!.geometry.getAttribute('dioramaCelestial');
     expect(kinds.array).toBeInstanceOf(Float32Array);
-    expect(new Set(kinds.array)).toEqual(new Set([-1, 0, 1]));
+    expect(new Set(Array.from(kinds.array).filter(kind => kind <= 1))).toEqual(new Set([-1, 0, 1]));
     const indices = moving[0]!.geometry.index!;
     for (let i = 0; i < indices.count; i += 3) {
       const kind = kinds.getX(indices.getX(i));
@@ -156,7 +156,7 @@ test('actual celestial solids fit behind the safe camera half-space and all down
         const motion = new DioramaSkyMotion(), box = part.geometry.boundingBox!;
         const maxFrontZ = -.5 - span * (.0126 - .003425);
         let count = 0, actualMaxZ = -Infinity;
-        for (let i = 0; i < kinds.count; i++) if (kinds.getX(i) !== 0) {
+        for (let i = 0; i < kinds.count; i++) if (Math.abs(kinds.getX(i)) === 1) {
           count++; actualMaxZ = Math.max(actualMaxZ, positions.getZ(i));
           expect(positions.getX(i)).toBeGreaterThan(0); expect(positions.getX(i)).toBeLessThan(width - .5);
           for (const elevation of [-1, -.3, 0, .3, 1]) {

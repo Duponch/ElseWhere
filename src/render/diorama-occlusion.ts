@@ -20,9 +20,8 @@ class TriangleTree {
     this.positions = geometry.getAttribute('position').array;
     const indices = geometry.index?.array ?? Uint32Array.from({ length: this.positions.length / 3 }, (_, i) => i);
     const celestial = geometry.getAttribute('dioramaCelestial');
-    // Sliding paper is only rendered from the interior-facing camera half-space
-    // (DioramaLayer). Its vertices stay behind every ray to playable ground.
-    // Exclude its authored maximum pose so the hierarchy remains truly static.
+    // Slides and cloud paint remain on the wall behind its cut-away shell.
+    // The fixed shell determines whether this side hides playable ground.
     this.indices = celestial ? indices.filter(index => celestial.getX(index) === 0) : indices;
     this.root = this.build(0, this.indices.length);
   }

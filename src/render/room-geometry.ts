@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { createRoomLayout, type RoomLayout } from './room-layout';
+import { MAX_SUSPENSION_LEAN } from './diorama-atmosphere';
 
 export type RoomMaterialKind = 'wood' | 'plaster' | 'fabric' | 'metal' | 'paper' | 'cotton';
 export type RoomSection = 'floor' | 'north' | 'south' | 'west' | 'east' | 'furniture' | 'orbit';
@@ -74,11 +75,13 @@ class RoomRailCurve extends THREE.Curve<THREE.Vector3> {
 /** Complete vertices are merged only at preparation; hard edges and UV seams
  * remain separate. All parts have their own bounds and resource ownership. */
 class RoomBatch {
+  suspension?: readonly [number, number, number, number];
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly colors: number[] = [];
   private readonly uvs: number[] = [];
   private readonly indices: number[] = [];
+  private readonly suspensions: number[] = [];
   private readonly vertices = new Map<string, number>();
   private readonly palette = new Map<number, THREE.Color>();
 
@@ -89,6 +92,7 @@ class RoomBatch {
     let color = this.palette.get(pigment);
     if (!color) { color = new THREE.Color(pigment); this.palette.set(pigment, color); }
     const remap: number[] = [];
+    const suspensionKey = this.suspension ? ',' + this.suspension.join(',') : '';
     for (let cursor = 0; cursor < (index ? index.count : position.count); cursor++) {
       const i = index ? index.getX(cursor) : cursor;
       const reused = remap[i];
@@ -96,11 +100,12 @@ class RoomBatch {
       const p = [position.getX(i), position.getY(i), position.getZ(i)].map(Math.fround);
       const n = [normal.getX(i), normal.getY(i), normal.getZ(i)].map(Math.fround);
       const tex = uv ? [uv.getX(i), uv.getY(i)].map(Math.fround) : [0, 0];
-      const key = [...p, ...n, pigment, ...tex].join(',');
+      const key = [...p, ...n, pigment, ...tex].join(',') + suspensionKey;
       let vertex = this.vertices.get(key);
       if (vertex === undefined) {
         vertex = this.positions.length / 3; this.vertices.set(key, vertex);
         this.positions.push(...p); this.normals.push(...n); this.colors.push(color.r, color.g, color.b); this.uvs.push(...tex);
+        if (this.suspension) this.suspensions.push(...this.suspension);
       }
       remap[i] = vertex; this.indices.push(vertex);
     }
@@ -114,6 +119,13 @@ class RoomBatch {
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2));
     geometry.setIndex(this.indices); geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+    if (this.suspensions.length) {
+      geometry.setAttribute('cloudSuspension', new THREE.Float32BufferAttribute(this.suspensions, 4));
+      const bounds = geometry.boundingBox!;
+      const margin = (bounds.max.y - bounds.min.y) * MAX_SUSPENSION_LEAN;
+      bounds.expandByVector(new THREE.Vector3(margin, 0, margin));
+      bounds.getBoundingSphere(geometry.boundingSphere!);
+    }
     return geometry;
   }
 }
@@ -454,27 +466,31 @@ export function createRoomGeometry(width: number, height: number, seed = 0): Roo
 
   const cotton = batch('room-cotton-clouds', 'cotton', 'orbit');
   const cloudSuspensions: RoomSuspension[] = [];
-  for (let j = 0; j < 6; j++) {
-    const arcIndex = Math.floor(j / 2), arc = cloudArcs[arcIndex]!;
-    const t = [[.28, .69], [.23, .77], [.39, .63]][arcIndex]![j % 2]!, anchor = sampleRoomOrbit(arc, t, new THREE.Vector3());
-    const size = span * [.031, .027, .029, .032, .023, .025][j]!;
+  for (let j = 0; j < 12; j++) {
+    const arcIndex = Math.floor(j / 4), arc = cloudArcs[arcIndex]!;
+    const slot = j % 4;
+    const t = [[.18, .38, .63, .82], [.15, .35, .61, .83], [.22, .42, .66, .86]][arcIndex]![slot]!;
+    const anchor = sampleRoomOrbit(arc, t, new THREE.Vector3());
+    const size = span * (.025 + hash(seed, 781 + j * 133) * .014);
     const center: Point = [anchor.x, anchor.y - unit * (.49 + (j % 3) * .035), anchor.z];
     const attachment: Point = [center[0], center[1] + size * .70, center[2]];
     const start: Point = [anchor.x, anchor.y, anchor.z];
     const bridleEnds: Point[] = [-1, 1].map((side): Point => [center[0] + side * size * .77, center[1] + size * .22, center[2]]);
     cloudSuspensions.push({ arcIndex, anchorT: t, anchor: start, attachment, center, bridleEnds });
-    segment(metal, start, attachment, span * .0009, 0xd8cfbd, 6);
-    for (let i = 0; i < 7; i++) {
-      const angle = i * 2.4 + j * .7, side = i - 3;
-      const x = center[0] + side * size * .32;
+    const threshold = [.20, .55, .24, .81][slot]! + (arcIndex - 1) * .025;
+    cotton.suspension = [...start, threshold];
+    segment(cotton, start, attachment, span * .0009, 0xe7ded1, 5);
+    for (let i = 0; i < 4; i++) {
+      const angle = i * 2.4 + j * .7, side = i - 1.5;
+      const x = center[0] + side * size * .55;
       const y = center[1] + Math.sin(angle) * size * .16;
       const z = center[2] + Math.cos(angle) * size * .21;
       const radius = size * (.58 + hash(seed, 887 + j * 117 + i * 31) * .16);
-      cotton.add(softSphere(radius, 12, 7, j * 2 + i * .4, .035), i % 3 === 0 ? 0xe0ddd3 : 0xeeebe3,
+      cotton.add(softSphere(radius, 9, 5, j * 2 + i * .4, .035), i % 3 === 0 ? 0xe0ddd3 : 0xeeebe3,
         matrix([x, y, z], [0, angle, 0], [1.13, .83 + (i % 2) * .09, .85]));
     }
     // Forked bridle lands in the actual outer puffs and joins the main thread.
-    for (const end of bridleEnds) segment(metal, attachment, end, span * .0007, 0xd8cfbd, 5);
+    for (const end of bridleEnds) segment(cotton, attachment, end, span * .0007, 0xe7ded1, 4);
   }
 
   for (const [name, entry] of batches) parts.push({ name, material: entry.material, section: entry.section,
