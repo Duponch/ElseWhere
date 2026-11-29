@@ -41,7 +41,8 @@ import {canTameSpecies} from '../sim/animal-handling';
 import {isManhunterRevengeSchema348,manhunterOnDamageChance348,manhunterOnTameFailChance348} from '../sim/animal-manhunter-revenge-348';
 import {slaughterRefusal} from '../sim/animal-slaughter';
 import {readAnimalTraining282,trainingRefusal282} from '../sim/animal-training-282';
-import {MEDICAL_CARE,type MedicalCare} from '../sim/medicine-rules';
+import {MEDICAL_CARE} from '../sim/medicine-rules';
+import {nativeMedicalCare} from './native-medical-care';
 import {productKind,productFullness} from '../sim/animal-products';
 import {animalPenStatus} from '../ui/pen-status';
 import {supportsAnimalAreas287,currentAnimalAreaChoice287} from '../sim/animal-area-policy-287';
@@ -56,19 +57,20 @@ import {ambrosiaPolicyOf383,effectiveDrugPolicies265,penoxycylinePolicyOf337,typ
 import {isPenoxycyline337,type PenoxycylinePolicy337} from '../sim/penoxycyline-337';
 import {APPAREL,type ApparelItem} from '../sim/apparel-rules';
 import {APPAREL_POLICY_MATERIALS267,apparelPolicyMaterialLabel267} from '../sim/apparel-policy';
-import {WEAPON_QUALITIES,QUALITY_LABELS,type WeaponQuality} from '../sim/equipment-rules';
+import {WEAPON_QUALITIES,QUALITY_LABELS} from '../sim/equipment-rules';
 import {tradeRequestContent284} from '../sim/trade-request-content-284';
 import {worldSettlementAccess256} from '../sim/world-faction-access';
 import {peaceTalksFacts293} from '../ui/peace-talks-293';
-import {constructionMaterials} from '../sim/construction-materials';
-import {constructionToolObject,constructionMaterialLines,constructionMaterialLabel,constructionThingLabel,constructionCostText} from '../ui/construction-material-presentation';
+import {constructionMaterials,validConstructionMaterial,type ConstructionMaterial} from '../sim/construction-materials';
+import {hasBulkOrder,nativeBulkOrderCommands,type NativeBulkOrder} from './native-architect-orders';
+import {CONSTRUCTION_STUFF_KINDS,constructionToolObject,constructionMaterialLines,constructionMaterialLabel,constructionThingLabel,constructionCostText} from '../ui/construction-material-presentation';
 import {createNativeStorageEditor} from './native-storage-editor';
 import {registeredMapId} from '../sim/world-map-context';
 import {previewBackgroundSkills} from '../sim/background-generation';
 import {startingSkills} from '../sim/skills';
 import {biologicalYears,chronologicalYears} from '../sim/human-age';
 import {backgroundInspectionRows,backgroundSkillSummary,BACKGROUND_SKILL_LABELS} from '../ui/background-inspection';
-import {WORK_COLUMN_LABEL} from './native-pawn-table';
+import {WORK_COLUMN_LABEL,nextPawnTableSort,type PawnTableSort} from './native-pawn-table';
 import {isSchema344OrLater,simpleWorkTab344,shownWorkPriority344,nextCellPriority344,nextWorkSort344,sortWorkRows344,relevantSkills344,relevantSkillAverage344,relevantPassion344,veryBadSkill344,type WorkClick344,type WorkSort344} from '../sim/work-tab-344';
 import {offeredRelationshipText} from '../ui/relationship-inspection';
 import {copyWorkPriorities,hasWorkPriorityClipboard,pasteWorkPriorities,workPriorityPastePlan} from '../ui/work-priority-clipboard';
@@ -83,6 +85,7 @@ let scheduleClipboard:ScheduleAssignment[]|undefined;
 let lastIdentity='',lastTick=-1;
 let panelSessionRevision=0;
 let dispatching=false;
+let architectSearch='',architectIdentity='',architectCollapsed=false,architectCategory:ArchitectCategory|undefined;
 const categories:readonly [ArchitectCategory,string][]=[['temperature','Température'],['structure','Structure'],['floors','Sols'],['furniture','Mobilier'],['recreation','Loisirs'],['production','Production'],['power','Énergie'],['ship','Vaisseau']];
 const assignmentLabels:Record<ScheduleAssignment,string>={anything:'Temps libre',work:'Travail',sleep:'Dormir',recreation:'Loisir'};
 const assignmentSymbols:Record<ScheduleAssignment,string>={anything:'·',work:'T',sleep:'Z',recreation:'L'};
@@ -112,15 +115,19 @@ function openLive(make:()=>NativePage|null):void {const page=livePanelPage(make)
 function redraw():void {host?.refresh();}
 function back():void {const state=latest,actions=host;if(!state||!actions)return;const page=buildNativePanel(state,actions);if(page)open(page);}
 function detailPage(id:string,title:string,rows:NativeRow[],actions:NativeControl[]=[],onBack:()=>void=back):NativePage{return {id,title,rows,actions:[...actions,button(`${id}-back`,'Retour',onBack)],modal:true,width:7.8,onClose:onBack};}
+function pausedDetail(page:NativePage,acceptId?:string):NativePage{
+ const accept=page.actions?.find(control=>control.id===acceptId);
+ return {...page,forcePause:true,onAccept:accept?()=>accept.onActivate():page.onAccept};
+}
 function choose(id:string,title:string,choices:{id:string;label:string;detail?:string;active?:boolean;disabled?:boolean;choose:()=>void|Promise<unknown>}[],after:()=>void=back):void {
  const rows=choices.map(choice=>row(choice.id,choice.label,undefined,choice.detail,[button(`${choice.id}-choose`,choice.active?'Choisi':'Choisir',async()=>{await choice.choose();after();},{active:choice.active,disabled:choice.disabled})]));
  open(detailPage(id,title,rows,[],after));
 }
-function confirm(id:string,title:string,detail:string,action:()=>Promise<unknown>):void {open(detailPage(id,title,[row(`${id}-message`,detail)], [button(`${id}-confirm`,'Confirmer',async()=>{await action();back();})]));}
+function confirm(id:string,title:string,detail:string,action:()=>Promise<unknown>):void {open(pausedDetail(detailPage(id,title,[row(`${id}-message`,detail)], [button(`${id}-confirm`,'Confirmer',async()=>{await action();back();})]),`${id}-confirm`));}
 function inputPage(id:string,title:string,value:string,onCommit:(value:string)=>void|Promise<unknown>,detail?:string,maxLength=60):void {
  let draft=value;
  const input:NativeRow={id:`${id}-input`,label:'Nom',detail,input:{value,placeholder:'Saisir un nom',maxLength,onCommit:text=>{draft=text;}}};
- open(detailPage(id,title,[input],[button(`${id}-apply`,'Appliquer',async()=>{await onCommit(draft);back();})]));
+ open(pausedDetail(detailPage(id,title,[input],[button(`${id}-apply`,'Appliquer',async()=>{await onCommit(draft);back();})]),`${id}-apply`));
 }
 
 function creationStorageEditor(onBack:()=>void=back):void {
@@ -147,23 +154,80 @@ function planColorPage369(state:NativeUiState,actions:NativeUiActions):void {
  ],[],reopen);
  page.width=600;open(page);
 }
+/** A menu from a previous map/session cannot arm a tool or edit new owners. */
+function architectGuard<T extends unknown[]>(state:NativeUiState,actions:NativeUiActions,action:(state:NativeUiState,...args:T)=>void|Promise<unknown>):(...args:T)=>void|Promise<unknown> {
+ const key=colonistTableKey(state),revision=panelSessionRevision;
+ return (...args)=>{
+  if(revision!==panelSessionRevision)return;
+  const current=actions.readState?.()??state;
+  if(colonistTableKey(current)!==key)throw Error('Ce menu appartient à une autre carte.');
+  if(current.busy)throw Error('Attendez la fin de l’opération courante.');
+  syncNativePanelState(current,actions);return action(current,...args);
+ };
+}
+function presentConstructionMaterials(world:World,tool:string):Map<ConstructionMaterial,number>{
+ const allowed=constructionMaterials(tool).filter(material=>validConstructionMaterial(tool,material,Number(world.schemaVersion))),counts=new Map(allowed.map(material=>[material,0]));
+ for(const pile of world.piles){
+  if(pile.owner.type!=='ground')continue;
+  const material=pile.item as ConstructionMaterial,count=counts.get(material);
+  if(count!==undefined&&knownPosition256(world,pile.owner))counts.set(material,count+pile.quantity);
+ }
+ return counts;
+}
+function constructionMaterialMenu(tool:(typeof toolDefinitions)[number],state:NativeUiState,actions:NativeUiActions,gesture?:NativeGesture):void {
+ const counts=presentConstructionMaterials(state.world!,tool.id),materials=[...counts].filter(([,count])=>count>0);
+ if(!materials.length)throw Error('Aucun matériau disponible pour cette construction.');
+ open({id:`architect-materials-${tool.id}`,title:tool.title,floatMenu:{x:gesture?.x??24,y:gesture?.y??120},rows:materials.map(([material,count])=>{
+  const label=`${constructionMaterialLabel(material)} (${count})`;
+  return row(`architect-stuff-${material}`,label,undefined,undefined,[button(`architect-stuff-${material}-choose`,label,
+   architectGuard(state,actions,current=>{
+    if(!(presentConstructionMaterials(current.world!,tool.id).get(material)??0))throw Error('Ce matériau n’est plus disponible sur la carte.');
+    actions.tool(tool.id);if(!actions.readState||actions.readState().tool===tool.id)actions.material(material);
+   }),{hint:constructionCostText(constructionToolObject(tool.id,material),true)})]);
+ })});
+}
+function bulkOrderMenu(tool:NativeBulkOrder,state:NativeUiState,actions:NativeUiActions,gesture?:NativeGesture):void {
+ const count=nativeBulkOrderCommands(state.world!,tool).length,label=tool==='allow'?`Tout autoriser (${count})`:tool==='forbid'?`Tout interdire (${count})`:tool==='cancel'?`Retirer toutes les désignations (${count})`:`Retirer toutes les désignations de ce type (${count})`;
+ open({id:`orders-all-${tool}`,title:'Ordres',floatMenu:{x:gesture?.x??24,y:gesture?.y??120},rows:[row(`orders-all-${tool}-row`,label,undefined,undefined,[button(`orders-all-${tool}-accept`,label,
+  architectGuard(state,actions,async current=>{
+   const world=current.world!,commands=nativeBulkOrderCommands(world,tool);
+   if(tool==='allow'||tool==='forbid'){
+    if(commands.length)await send({type:'area',action:tool,from:{x:0,z:0},to:{x:world.width-1,z:world.height-1}});
+   }else for(const command of commands){
+    const live=actions.readState?.()??latest;
+    if(!live||colonistTableKey(live)!==colonistTableKey(current))throw Error('Ce menu appartient à une autre carte.');
+    syncNativePanelState(live,actions);await send(command);
+   }
+  }),{disabled:count===0,disabledReason:count===0?'Aucune cible correspondante sur la carte.':undefined})])]});
+}
 function nativeToolControl(tool:(typeof toolDefinitions)[number],state:NativeUiState,actions:NativeUiActions):NativeControl {
- const selected=state.tool===tool.id,entity=selected?constructionToolObject(tool.id,state.constructionMaterial):undefined;
- return button(`tool-${tool.id}-select`,tool.title,()=>tool.id==='plan'&&actions.planColor369?planColorPage369(state,actions):actions.tool(tool.id),{
+ const id=tool.id,selected=state.tool===id,entity=selected?constructionToolObject(id,state.constructionMaterial):undefined;
+ return button(`tool-${tool.id}-select`,tool.title,architectGuard(state,actions,(current,gesture?:NativeGesture)=>{
+  if(tool.id==='plan'&&actions.planColor369)return planColorPage369(current,actions);
+  if(CONSTRUCTION_STUFF_KINDS.has(tool.id))return constructionMaterialMenu(tool,current,actions,gesture);
+  return actions.tool(tool.id);
+ }),{
   icon:tool.id,caption:tool.key||undefined,hint:`${entity?constructionThingLabel(tool.title,entity):tool.title}${tool.key?` · ${tool.key}`:''}\n${[entity?constructionCostText(entity,true):'',tool.hint].filter(Boolean).join('\n')}`,active:selected,
+  ...hasBulkOrder(id)?{onSecondary:architectGuard(state,actions,(current,gesture?:NativeGesture)=>bulkOrderMenu(id,current,actions,gesture))}:{},
  });
 }
 function architect(state:NativeUiState,actions:NativeUiActions,world:World):NativePage {
+ const identity=colonistTableKey(state);
+ if(identity!==architectIdentity){architectSearch='';architectCollapsed=false;architectCategory=undefined;architectIdentity=identity;}
  const category=state.category==='orders'||state.category==='zones'?'structure':state.category;
+ if(architectCategory!==category){architectCollapsed=false;architectCategory=category;}
+ const query=colonistSearchText(architectSearch.trim());
  // Schema 355: one carpet tile (Core's Floor_Carpet dropdown); its colour is chosen below.
  const carpetShown=isCarpetFloor355(state.tool)?state.tool:CARPET_FLOORS_355[0];
- const tools=toolDefinitions.filter(tool=>tool.category===category&&architectToolAvailable(world,tool.id)&&(!isCarpetFloor355(tool.id)||tool.id===carpetShown));
+ const tools=toolDefinitions.filter(tool=>(query?categories.some(([id])=>id===tool.category)&&colonistSearchText(tool.title).includes(query):!architectCollapsed&&tool.category===category)&&architectToolAvailable(world,tool.id)&&(!isCarpetFloor355(tool.id)||tool.id===carpetShown));
  if(category==='production')tools.sort((a,b)=>{const ai=productionToolOrder.indexOf(a.id),bi=productionToolOrder.indexOf(b.id);return (ai<0?productionToolOrder.length:ai)-(bi<0?productionToolOrder.length:bi);});
  const selected=tools.find(tool=>tool.id===state.tool),materials=selected?constructionMaterials(selected.id):[];
  const rows:NativeRow[]=[
-  {id:'architect-categories',label:'',region:'navigation',controlStyle:'navigation',controls:categories.filter(([id])=>architectCategoryAvailable(world,id)).map(([id,label])=>button(`category-${id}`,label,()=>{actions.category(id);redraw();},{icon:id,hint:`${label}\nAfficher les constructions de cette catégorie.`,active:id===category}))},
+  {id:'architect-categories',label:'',region:'navigation',controlStyle:'navigation',controls:categories.filter(([id])=>architectCategoryAvailable(world,id)).map(([id,label])=>button(`category-${id}`,label,architectGuard(state,actions,()=>{architectCollapsed=id===category?!architectCollapsed:false;architectCategory=id;architectSearch='';actions.category(id);redraw();}),{icon:id,hint:`${label}\nAfficher ou refermer les constructions de cette catégorie.`,active:id===category&&!architectCollapsed}))},
+  {id:'architect-search',label:'',region:'catalogue',compact:true,input:{value:architectSearch,placeholder:'Rechercher une construction…',maxLength:100,onCommit:architectGuard(state,actions,(_current,value:string)=>{architectSearch=value;redraw();})}},
   {id:'architect-tools',label:'',region:'catalogue',controlStyle:'tile',controls:tools.map(tool=>nativeToolControl(tool,state,actions))},
  ];
+ if(query&&!tools.length)rows.push({...row('architect-no-results','Aucune construction disponible.'),region:'catalogue',emphasis:'muted'});
  if(selected){
   const entity=constructionToolObject(selected.id,state.constructionMaterial),material=entity.material;
   rows.push({...row('architect-selected',constructionThingLabel(selected.title,entity),undefined,selected.hint),region:'details',emphasis:'heading'});
@@ -175,7 +239,8 @@ function architect(state:NativeUiState,actions:NativeUiActions,world:World):Nati
  }else rows.push({...row('architect-instruction','Choisir une construction',undefined,'Choisissez une carte du catalogue, puis désignez son emplacement sur le terrain. Q / E tourne les constructions orientables.'),region:'details'});
  const pending=world.jobs.filter(job=>job.status==='pending').length;
  rows.push({...row('architect-job-count',world.jobs.length?`${world.jobs.length} ordre(s) · ${pending} en attente`:'Aucun ordre en cours'),region:'details',emphasis:'muted'});
- return {id:'architect',title:'Architecte',layout:'architect',width:1420,height:900,rows,onClose:()=>void actions.panel(null)};
+ return {id:'architect',title:'Architecte',layout:'architect',width:1420,height:900,rows,
+  onAccept:query&&tools.length===1?()=>nativeToolControl(tools[0]!,state,actions).onActivate():undefined,onClose:()=>void actions.panel(null)};
 }
 const passionLabels=['Sans passion','Passion','Passion brûlante'] as const;
 function workSkill(pawn:Pawn,work:WorkType):{caption?:string;hint?:string} {
@@ -188,13 +253,14 @@ function workSkill(pawn:Pawn,work:WorkType):{caption?:string;hint?:string} {
 }
 type ColonistTableKind='work'|'schedule'|'assign';
 const colonistTableSearches:Record<ColonistTableKind,string>={work:'',schedule:'',assign:''};
+const colonistTableSorts:Partial<Record<ColonistTableKind,PawnTableSort>>={};
 let colonistTableIdentity='';
 const colonistSearchText=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
 function colonistTableKey(state:NativeUiState):string {
  const world=state.world;return world?`${state.epoch??''}:${registeredMapId(world)??''}:${world.seed}:${world.width}:${world.height}`:'none';
 }
 function colonistTableSearch(kind:ColonistTableKind):string {
- const key=colonistTableKey(latest!);if(key!==colonistTableIdentity){for(const id of ['work','schedule','assign'] as const)colonistTableSearches[id]='';scheduleClipboard=undefined;workSort=undefined;colonistTableIdentity=key;}
+ const key=colonistTableKey(latest!);if(key!==colonistTableIdentity){for(const id of ['work','schedule','assign'] as const){colonistTableSearches[id]='';delete colonistTableSorts[id];}scheduleClipboard=undefined;workSort=undefined;colonistTableIdentity=key;}
  return colonistTableSearches[kind];
 }
 /** Local view callbacks never reuse the owner or scope captured by an older map. */
@@ -206,7 +272,7 @@ function colonistTableControl(id:string,label:string,onActivate:NativeControl['o
  const control=button(id,label,onActivate,extra);
  return {...control,onActivate:colonistTableGuard(control.onActivate),
   ...(control.select?{select:{...control.select,onChange:colonistTableGuard(control.select.onChange)}}:{}),
-  ...(control.paint?{paint:{...control.paint,onPaint:colonistTableGuard(control.paint.onPaint)}}:{}),
+  ...(control.paint?{paint:{...control.paint,apply:colonistTableGuard(control.paint.apply)}}:{}),
   ...(control.onSecondary?{onSecondary:colonistTableGuard(control.onSecondary)}:{})};
 }
 function colonistTableRows(kind:ColonistTableKind,world:World):{all:Pawn[];shown:Pawn[];search:string} {
@@ -220,6 +286,23 @@ function colonistTableToolbar(kind:ColonistTableKind,search:string,shown:number,
 function colonistTablePawn(id:number,kind:ColonistTableKind):Pawn {
  const pawn=currentPawn(id);if(!isColonist(pawn)||(kind!=='schedule'&&pawn.prisoner))throw Error('Cette personne n’est plus dans ce tableau.');return pawn;
 }
+/** Only the view is sorted; tie breaking keeps the original roster order. */
+function sortedColonists(kind:ColonistTableKind,pawns:Pawn[],world:World):Pawn[] {
+ const sort=colonistTableSorts[kind];if(!sort)return pawns;
+ const value=(p:Pawn):string|number=>{
+  if(sort.key==='name')return p.name;if(sort.key==='activity')return host?.pawnActivity?.(p.id)??queryPawnStatus(world,p).reason;
+  if(kind==='schedule')return p.schedule[Number(sort.key)]??'anything';
+  switch(sort.key){case 'Régime':return world.foodPolicies.find(v=>v.id===p.foodPolicyId)?.name??'';case 'Hostilité':return p.hostilityResponse??'flee';case 'Zone':return p.allowedAreaId?world.allowedAreas?.find(a=>a.id===p.allowedAreaId)?.label??'':'Sans restriction';case 'Tenue':return world.apparelPolicies?.find(v=>v.id===p.apparelPolicyId)?.label??'';case 'Auto':return Number(!!p.apparelAutomation);case 'Port forcé':return world.piles.filter(a=>a.owner.type==='apparel'&&a.owner.pawnId===p.id&&a.apparel?.forced).length;case 'Drogues':return effectiveDrugPolicies265(world).find(v=>v.id===p.drugPolicyId)?.name??'';case 'Lecture':return effectiveReadingPolicy295(p);default:return '';}
+ };
+ const values=new Map(pawns.map(p=>[p,value(p)]));
+ return [...pawns].sort((a,b)=>{const av=values.get(a)!,bv=values.get(b)!,compared=typeof av==='number'&&typeof bv==='number'?av-bv:String(av).localeCompare(String(bv),'fr',{numeric:true,sensitivity:'base'});return sort.descending?-compared:compared;});
+}
+function colonistHeading(kind:ColonistTableKind,key:string,label:string):{label:string;control:NativeControl} {
+ const sort=colonistTableSorts[kind],suffix=sort?.key===key?(sort.descending?' ↓':' ↑'):'';
+ const activate=(secondary:boolean)=>(gesture?:NativeGesture)=>{if(gesture?.shift)return;colonistTableSorts[kind]=nextPawnTableSort(colonistTableSorts[kind],key,secondary);if(kind==='work')workSort=undefined;back();};
+ return {label:label+suffix,control:colonistTableControl(`${kind}-sort-${key}`,label,activate(false),{hint:`Trier par ${label.toLocaleLowerCase('fr')} · clic droit : parcourir les sens dans l’autre ordre.`,onSecondary:activate(true)})};
+}
+function colonistName(kind:ColonistTableKind,pawn:Pawn):NativeControl {return colonistTableControl(`${kind}-name-${pawn.id}`,pawn.name,()=>{colonistTablePawn(pawn.id,kind);host?.selectPawn(pawn.id);host?.panel(null);},{hint:`Aller à ${pawn.name} et fermer le tableau`});}
 /** Table order only (Core PawnTable sorting is not saved); reset with the map. */
 let workSort:WorkSort344|undefined;
 /** WidgetsWork.DrawWorkBoxBackground: Awful → Bad below 4, Bad → Mid up to
@@ -246,13 +329,13 @@ function workCell(pawn:Pawn,work:WorkType,label:string,simple:boolean):NativeCon
  const passion=relevantPassion344(pawn,work);
  return colonistTableControl(`work-${pawn.id}-${work}`,refusal?'':simple?shown>0?'Activé':'':shown>0?String(shown):'',click('primary'),{
   ...(passion?{passion:passion>=2?2 as const:1 as const}:{}),hint,disabled:!!refusal||pawn.state==='dead',
-  color:refusal?undefined:workBoxColor(average),...(simple&&shown>0?{mark:'check' as const}:{}),onSecondary:click('secondary')});
+  color:refusal?undefined:workBoxColor(average),...(simple&&shown>0?{mark:'check' as const}:{}),onSecondary:click('secondary'),...(simple?{paint:{group:`work-${work}`,value:shown===0,apply:(value:string|number|boolean)=>{const current=colonistTablePawn(pawn.id,'work');if(typeof value!=='boolean'||backgroundWorkRefusal(current,work))return;return send({type:'priority',pawnId:current.id,work,value:value?3:0});}}}:{})});
 }
 function workHeader(work:WorkType,label:string,full:string,simple:boolean):{label:string;hint:string;control:NativeControl} {
  const sorted=workSort?.work===work?workSort.descending?' ↑':' ↓':'';
  const act=(button:WorkClick344)=>(gesture?:NativeGesture)=>{
   if(gesture?.shift){const ids=sortWorkRows344(colonistTableRows('work',currentWorld()).shown,workSort).map(p=>p.id);return ids.length?send({type:'priority-column',work,pawnIds:ids,click:button}):undefined;}
-  workSort=nextWorkSort344(workSort,work,button);back();
+  delete colonistTableSorts.work;workSort=nextWorkSort344(workSort,work,button);back();
  };
  const hint=[full,
   workSort?.work===work?(workSort.descending?'Trié : compétence croissante de haut en bas.':'Trié : compétence décroissante de haut en bas.'):undefined,
@@ -268,33 +351,34 @@ function workClipboardCells(pawn:Pawn):NativeControl[] {
   colonistTableControl(`work-paste-${pawn.id}`,'Coller',()=>{const current=colonistTablePawn(pawn.id,'work');if(!hasWorkPriorityClipboard())return;return pasteWorkPriorities(send,current.id,workPriorityPastePlan(currentWorld(),current,works));},{disabled:dead||!hasWorkPriorityClipboard(),hint:`Coller les priorités copiées chez ${pawn.name}. Un travail qu’il ne peut pas faire garde sa valeur.`})];
 }
 function workPanel(world:World):NativePage {
- const {all,shown,search}=colonistTableRows('work',world),simple=simpleWorkTab344(world),pawns=sortWorkRows344(shown,workSort);
+ const {all,shown,search}=colonistTableRows('work',world),simple=simpleWorkTab344(world),pawns=sortedColonists('work',sortWorkRows344(shown,workSort),world);
  const manualToggle=colonistTableControl('work-manual-priorities','Priorités manuelles',()=>send({type:'work-tab-mode',manual:simpleWorkTab344(currentWorld())}),{active:!simple,
   hint:simple?'Désactivé : chaque travail est simplement coché ou non, tous au même rang (priorité 3).\nCliquer pour régler des priorités de 1 à 4 ; celles déjà réglées reviennent.':'Activé : priorités 1 à 4, la priorité 1 est faite en premier.\nCliquer pour revenir aux cases à cocher ; les priorités réglées sont conservées.'});
  return {id:'work',title:'Travail',layout:'table',tableProfile:'colonists',contentKey:`work:${colonistTableKey(latest!)}:${search}`,
   subtitle:simple?'Cases à cocher : un travail coché est fait, dans l’ordre naturel des travaux. Le transport livre aussi les chantiers.':'Priorités manuelles : 1 est fait en premier, 4 en dernier, vide désactivé. Le transport livre aussi les chantiers.',
   width:1480,rows:[
-  {id:'work-headings',label:'Colon',value:'Activité',compact:true,columns:[...workClipboardHeaders,...workColumns.map(c=>workHeader(c.id,WORK_COLUMN_LABEL[c.id]??c.label,c.label,simple))]},
+  {id:'work-headings',label:colonistHeading('work','name','Colon').label,labelControl:colonistHeading('work','name','Colon').control,value:colonistHeading('work','activity','Activité').label,valueControl:colonistHeading('work','activity','Activité').control,compact:true,columns:[...workClipboardHeaders,...workColumns.map(c=>workHeader(c.id,WORK_COLUMN_LABEL[c.id]??c.label,c.label,simple))]},
   ...(isSchema344OrLater(world.schemaVersion)?[{id:'work-manual-row',label:'',region:'navigation' as const,controlStyle:'button' as const,controls:[manualToggle]}]:[]),
   colonistTableToolbar('work',search,pawns.length,all.length),
-  ...pawns.map(pawn=>({...row(`worker-${pawn.id}`,pawn.name,host?.pawnActivity?.(pawn.id)??queryPawnStatus(world,pawn).reason,pawn.traits?.map(id=>traitLabel(id,appearanceOf(pawn,world.seed).sex)).join(' · ')??'Aucun trait attribué',[...workClipboardCells(pawn),...workColumns.map(({id,label})=>workCell(pawn,id,label,simple))]),compact:true})),
+  ...pawns.map(pawn=>({...row(`worker-${pawn.id}`,pawn.name,host?.pawnActivity?.(pawn.id)??queryPawnStatus(world,pawn).reason,pawn.traits?.map(id=>traitLabel(id,appearanceOf(pawn,world.seed).sex)).join(' · ')??'Aucun trait attribué',[...workClipboardCells(pawn),...workColumns.map(({id,label})=>workCell(pawn,id,label,simple))]),labelControl:colonistName('work',pawn),compact:true})),
  ],onClose:()=>void host?.panel(null)};
 }
 const assignmentColors:Record<ScheduleAssignment,string>={anything:'#e9d2a9',work:'#dfb7a4',sleep:'#c2d5e0',recreation:'#c9dfc1'};
 function schedulePanel(world:World):NativePage {
- const hour=hourOfDay(calendarTick(world)),{all,shown:pawns,search}=colonistTableRows('schedule',world);
- const rows:NativeRow[]=[{id:'schedule-headings',label:'Colon',compact:true,columns:[{label:'Copier'},{label:'Coller'},...Array.from({length:24},(_,h)=>({label:String(h),hint:`${h} h – ${h+1} h${h===hour?' · heure actuelle':''}`}))]},
+ const hour=hourOfDay(calendarTick(world)),{all,shown,search}=colonistTableRows('schedule',world),pawns=sortedColonists('schedule',shown,world);
+ const rows:NativeRow[]=[{id:'schedule-headings',label:colonistHeading('schedule','name','Colon').label,labelControl:colonistHeading('schedule','name','Colon').control,compact:true,columns:[{label:'Copier'},{label:'Coller'},...Array.from({length:24},(_,h)=>({...colonistHeading('schedule',String(h),String(h)),hint:`${h} h – ${h+1} h${h===hour?' · heure actuelle':''}`}))]},
   colonistTableToolbar('schedule',search,pawns.length,all.length),
   {id:'schedule-brush',label:'',region:'navigation',controlStyle:'button',hint:'Choisir une activité puis cliquer ou glisser sur les heures. La plage indique une priorité, pas un ordre instantané.',controls:(Object.keys(assignmentLabels) as ScheduleAssignment[]).map(id=>colonistTableControl(`brush-${id}`,assignmentLabels[id],()=>{scheduleBrush=id;redraw();},{color:assignmentColors[id],active:scheduleBrush===id}))},
  ];
  for(const pawn of pawns){
   rows.push({...row(`schedule-${pawn.id}`,pawn.name,undefined,undefined,((c:NativeControl[])=>[...c.slice(24),...c.slice(0,24)])([...Array.from({length:24},(_,h)=>{
    const assignment=pawn.schedule[h]??'anything';
-   return colonistTableControl(`hour-${pawn.id}-${h}`,assignmentSymbols[assignment],()=>{const current=colonistTablePawn(pawn.id,'schedule');return send({type:'schedule-paint',pawnId:current.id,hours:[h],assignment:scheduleBrush});},{hint:`${pawn.name} · ${h} h – ${h+1} h : ${assignmentLabels[assignment]}`,color:assignmentColors[assignment],active:h===hour,disabled:pawn.state==='dead',paint:{group:`schedule-${pawn.id}`,index:h,onPaint:indices=>{const hours=[...new Set(indices)].filter(value=>Number.isInteger(value)&&value>=0&&value<24);if(hours.length){const current=colonistTablePawn(pawn.id,'schedule');return send({type:'schedule-paint',pawnId:current.id,hours,assignment:scheduleBrush});}}}});
-  }),colonistTableControl(`copy-${pawn.id}`,'Copier',()=>{scheduleClipboard=[...colonistTablePawn(pawn.id,'schedule').schedule];redraw();},{hint:`Copier les 24 heures de ${pawn.name}`}),colonistTableControl(`paste-${pawn.id}`,'Coller',()=>{const current=colonistTablePawn(pawn.id,'schedule');if(!scheduleClipboard)return;return send({type:'schedule-replace',pawnId:current.id,assignments:[...scheduleClipboard]});},{disabled:!scheduleClipboard||pawn.state==='dead',hint:`Coller les 24 heures chez ${pawn.name}`})])),compact:true});
+   const apply=(value:string|number|boolean)=>{if(typeof value!=='string'||!Object.hasOwn(assignmentLabels,value))return;const current=colonistTablePawn(pawn.id,'schedule');return send({type:'schedule-paint',pawnId:current.id,hours:[h],assignment:value as ScheduleAssignment});};
+   return colonistTableControl(`hour-${pawn.id}-${h}`,assignmentSymbols[assignment],()=>apply(scheduleBrush),{hint:`${pawn.name} · ${h} h – ${h+1} h : ${assignmentLabels[assignment]}`,color:assignmentColors[assignment],active:h===hour,disabled:pawn.state==='dead',paint:{group:'schedule',value:scheduleBrush,apply}});
+  }),colonistTableControl(`copy-${pawn.id}`,'Copier',()=>{scheduleClipboard=[...colonistTablePawn(pawn.id,'schedule').schedule];redraw();},{hint:`Copier les 24 heures de ${pawn.name}`}),colonistTableControl(`paste-${pawn.id}`,'Coller',()=>{const current=colonistTablePawn(pawn.id,'schedule');if(!scheduleClipboard)return;return send({type:'schedule-replace',pawnId:current.id,assignments:[...scheduleClipboard]});},{disabled:!scheduleClipboard||pawn.state==='dead',hint:`Coller les 24 heures chez ${pawn.name}`})])),labelControl:colonistName('schedule',pawn),compact:true});
  }
  const help=()=>open(detailPage('schedule-help','Planning · repères',[
-  row('schedule-instructions','Peindre les horaires',undefined,'Choisir une activité puis cliquer ou glisser sur les heures. Tab parcourt les cases, Entrée ou Espace peint ; Échap annule le tracé.'),
+  row('schedule-instructions','Peindre les horaires',undefined,'Choisir une activité puis cliquer ou glisser sur les heures, y compris d’un colon à l’autre. Les cases rencontrées sont modifiées immédiatement.'),
   row('schedule-priorities','Les plages sont des priorités',undefined,'Temps libre : le colon gère ses besoins et son travail. Dormir exige un couchage accessible ; travailler permet toujours de manger. Loisir favorise les activités accessibles sous 95 % de satisfaction ; temps libre sous 35 %. Répéter la même famille crée de la lassitude.'),
   row('schedule-profile',world.restRules==='legacy'?'Sauvegarde historique : ancienne vitesse de fatigue conservée. Les horaires sont modifiables.':'Profil adulte : repos nocturne de 22 h à 6 h par défaut. Le sommeil peut continuer en plage libre jusqu’à récupération complète.'),
  ]));
@@ -312,7 +396,7 @@ function animalDetailsPage(id:number):NativePage|null {
  const rows:NativeRow[]=[row('animal-state','État',animalActivity(world,animal)),row('animal-age','Âge',`${(animal.ageTicks/(TICKS_PER_DAY*60)).toLocaleString('fr-FR',{maximumFractionDigits:2})} an · ${stageLabels[animalLifeStage(animal)]}`),row('animal-food','Nourriture',`${Math.round(100*animal.food/animalNutritionMax(animal))} %`),row('animal-mobility','Mobilité',`${Math.round(100*animalBody(animal).capacities.moving)} %`),row('animal-position','Position',`${animal.x}, ${animal.z}`)];
  if(animal.pregnancy)rows.push(row('animal-pregnancy','Gestation',`${Math.round(100*animal.pregnancy.progress/gestationTicks(animal.species))} %`));
  if(animal.domestic){
-  rows.push(row('animal-care','Soins',MEDICAL_CARE[animal.domestic.care],undefined,[button('animal-care-choose','Choisir',()=>choose(`animal-care-${id}`,'Politique médicale',(Object.keys(MEDICAL_CARE) as MedicalCare[]).map(care=>({id:care,label:MEDICAL_CARE[care],active:currentAnimal(id).domestic?.care===care,choose:()=>send({type:'animal-care-policy',animalId:id,care})}))))]));
+  rows.push({...row('animal-care','Soins',undefined,undefined,[...nativeMedicalCare(`animal-care-${id}`,animal.domestic.care,animalTableGuard(care=>{tableAnimal('animals',id);return send({type:'animal-care-policy',animalId:id,care});})).cells!]),controlStyle:'icon'});
   if(world.schemaVersion>=287&&supportsAnimalAreas287(animal.species))rows.push(row('animal-area','Zone autorisée',animalAreaLabel(world,animal),undefined,[button('animal-area-edit','Choisir',()=>animalArea(id))]));
   if(world.schemaVersion>=282)for(const skill of ['obedience','haul'] as const){const training=readAnimalTraining282(animal,skill),refusal=trainingRefusal282(world,animal,skill);rows.push(row(`training-${skill}`,skill==='haul'?'Transport':'Obéissance',`${training.steps}/${training.maxSteps}${training.learned?' · acquis':''}`,refusal??'Les leçons exigent un dresseur, la nourriture et les prérequis physiques.',[button(`training-${skill}-toggle`,training.wanted?'Demandé':'Demander',()=>send({type:'animal-training',animalId:id,skill,wanted:!readAnimalTraining282(currentAnimal(id),skill).wanted}),{active:training.wanted,disabled:!!refusal})]));}
  }
@@ -334,11 +418,10 @@ function quotaEditor(species:AutoSlaughterSpecies):void {
 }
 type AnimalTableKind='animals'|'wildlife';
 type TableAnimal=NonNullable<World['wildlife']>['animals'][number];
-type AnimalTableView={search:string;filter:string;sort:string;descending:boolean};
-const animalTableViews:Record<AnimalTableKind,AnimalTableView>={animals:{search:'',filter:'all',sort:'name',descending:false},wildlife:{search:'',filter:'all',sort:'name',descending:false}};
+type AnimalTableView={search:string;filter:string;sort?:PawnTableSort};
+const animalTableViews:Record<AnimalTableKind,AnimalTableView>={animals:{search:'',filter:'all'},wildlife:{search:'',filter:'all'}};
 let animalTableIdentity='';
 const animalSearchText=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
-const animalCareTableLabels:Record<MedicalCare,string>={none:'Aucun soin',dry:'Sans médicament',herbal:'Plantes ou moins',industrial:'Indust. ou moins',best:'Meilleurs'};
 const animalTableAgeFormat=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2});
 const animalTableCollator=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
 function animalTableKey(state:NativeUiState):string {
@@ -346,7 +429,7 @@ function animalTableKey(state:NativeUiState):string {
 }
 function animalTableView(kind:AnimalTableKind):AnimalTableView {
  const key=animalTableKey(latest!);
- if(key!==animalTableIdentity){for(const view of Object.values(animalTableViews))Object.assign(view,{search:'',filter:'all',sort:'name',descending:false});animalTableIdentity=key;}
+ if(key!==animalTableIdentity){for(const view of Object.values(animalTableViews))Object.assign(view,{search:'',filter:'all',sort:undefined});animalTableIdentity=key;}
  return animalTableViews[kind];
 }
 /** Every retained callback re-reads the real scope before exposing or ordering an actor. */
@@ -359,22 +442,37 @@ function tableAnimal(kind:AnimalTableKind,id:number):TableAnimal {
  if(kind==='animals'?(!animal.domestic||animal.state==='dead'):(!!animal.domestic||!knownPosition256(world,animal)))throw Error('Cet animal n’est plus disponible dans cette liste.');
  return animal;
 }
-function animalTableButton(id:string,label:string,activate:()=>void|Promise<unknown>,extra:Partial<NativeControl>={}):NativeControl {
- return button(id,label,extra.disabled?()=>{}:animalTableGuard(activate),extra);
+function animalTableButton(id:string,label:string,activate:NativeControl['onActivate'],extra:Partial<NativeControl>={}):NativeControl {
+ const match=/^(animal|wildlife)-(\d+)-(haul|slaughter|hunt|tame)$/.exec(id);
+ if(match){const animalId=Number(match[2]),kind=match[1]==='animal'?'animals':'wildlife',field=match[3]!;
+  const current=tableAnimal(kind,animalId),enabled=field==='haul'?readAnimalTraining282(current,'haul').wanted:field==='slaughter'?!!current.domestic?.slaughter:field==='hunt'?!!currentWorld().hunting?.targets.includes(animalId):!!current.taming?.designated;
+  extra={...extra,paint:{group:`${kind}-${field}`,value:!enabled,apply:value=>{const animal=tableAnimal(kind,animalId);if(typeof value!=='boolean')return;if(field==='haul'){if(trainingRefusal282(currentWorld(),animal,'haul'))return;return send({type:'animal-training',animalId,skill:'haul',wanted:value});}if(field==='slaughter'){if(value&&slaughterRefusal(currentWorld(),animal))return;return send({type:'slaughter',animalId,enabled:value});}return send({type:field as 'hunt'|'tame',animalId,enabled:value});}}};
+ }
+ return button(id,label,extra.disabled?()=>{}:animalTableGuard(activate),{...extra,...(extra.paint?{paint:{...extra.paint,apply:animalTableGuard(extra.paint.apply)}}:{})});
 }
-function animalFact(id:string,label:string,hint=label):NativeControl{return button(id,label,()=>{},{disabled:true,hint});}
-function animalTableToolbar(kind:AnimalTableKind,world:World,total:number,shown:number):NativeRow[] {
+function animalAreaCell(world:World,animal:TableAnimal,label:string):NativeControl {
+ const id=animal.id,current=currentAnimalAreaChoice287(world,animal),selected=current?.kind==='home'?-1:current?.kind==='allowed'?current.areaId:0;
+ const apply=animalTableGuard((value:string|number|boolean)=>{tableAnimal('animals',id);const areaId=Number(value);if(!Number.isSafeInteger(areaId)||areaId< -1||areaId>0&&!currentWorld().allowedAreas?.some(a=>a.id===areaId))return;return send({type:'animal-area-assign',animalId:id,choice:areaId===0?null:areaId===-1?{kind:'home'}:{kind:'allowed',areaId}});});
+ return {id:`animal-${id}-area`,label,onActivate:()=>{},cells:[{id:0,label:'Sans restriction',color:0xe9d2a9},{id:-1,label:'Zone de foyer',color:0x7fa18b},...(world.allowedAreas??[])].map(a=>animalTableButton(`animal-${id}-area-${a.id}`,a.id===0?'—':a.id===-1?'F':Array.from(a.label)[0]??'…',()=>apply(a.id),{hint:a.label,color:`#${a.color.toString(16).padStart(6,'0')}`,active:selected===a.id,paint:{group:'animal-area',value:a.id,apply}}))};
+}
+function animalName(kind:AnimalTableKind,animal:TableAnimal,label:string):NativeControl {return animalTableButton(`${kind}-name-${animal.id}`,label,()=>{tableAnimal(kind,animal.id);host?.selectPawn(animal.id);host?.panel(null);},{hint:`Aller à ${label} et fermer le tableau`});}
+function animalHeading(kind:AnimalTableKind,key:string,label:string):{label:string;control:NativeControl} {
+ const view=animalTableView(kind),suffix=view.sort?.key===key?(view.sort.descending?' ↓':' ↑'):'';
+ const act=(secondary:boolean)=>(gesture?:NativeGesture)=>{if(gesture?.shift)return;view.sort=nextPawnTableSort(view.sort,key,secondary);back();};
+ return {label:label+suffix,control:animalTableButton(`${kind}-sort-${key}`,label,act(false),{hint:`Trier par ${label.toLocaleLowerCase('fr')} · clic droit : parcourir les sens dans l’autre ordre.`,onSecondary:animalTableGuard(act(true))})};
+}
+function animalFact(id:string,label:string,hint=label):NativeControl{return button(id,label,()=>{},{disabled:true,readOnly:true,hint});}
+function animalTableToolbar(kind:AnimalTableKind):NativeRow[] {
  const view=animalTableView(kind),refresh=()=>back();
  const filters=kind==='animals'?[['all','Tous'],['female','Femelles'],['male','Mâles'],['young','Jeunes'],['slaughter','Abattage demandé'],['haul','Transport demandé'],['ready','Produit prêt']]:[['all','Tous'],['female','Femelles'],['male','Mâles'],['hunt','Chasse désignée'],['tame','Apprivoisement demandé']];
- const sorts=[['name','Nom'],['species','Espèce'],['age','Âge'],['sex','Sexe'],['activity','Activité'],...(kind==='animals'?[['area','Zone / enclos'],['product','Produit']]:[['position','Position'],...(isManhunterRevengeSchema348(world.schemaVersion)?[['harm-rage','Rage si blessé'],['tame-rage','Rage si raté']]:[])])];
  const select=(suffix:string,label:string,value:string,choices:string[][],write:(value:string)=>void):NativeControl=>animalTableButton(`${kind}-${suffix}`,`${label} : ${choices.find(([key])=>key===value)?.[1]??value}`,()=>{}, {select:{value,options:choices.map(([value,label])=>({value:value!,label:label!})),onChange:animalTableGuard((value:string)=>{if(!choices.some(([key])=>key===value))return;write(value);refresh();})}});
  return [
   {id:`${kind}-search`,label:'Rechercher',region:'navigation',compact:true,presentation:'plain',input:{value:view.search,placeholder:'Nom, espèce ou activité…',maxLength:160,onCommit:animalTableGuard((value:string)=>{view.search=value;refresh();})}},
-  {id:`${kind}-filters`,label:'',region:'navigation',compact:true,presentation:'plain',controls:[select('filter','Filtrer',view.filter,filters,value=>{view.filter=value;}),select('sort','Trier',view.sort,sorts,value=>{view.sort=value;}),animalTableButton(`${kind}-direction`,view.descending?'Décroissant':'Croissant',()=>{view.descending=!view.descending;refresh();},{hint:'Inverser le tri de la liste'})]},
+  {id:`${kind}-filters`,label:'',region:'navigation',compact:true,presentation:'plain',controls:[select('filter','Filtrer',view.filter,filters,value=>{view.filter=value;})]},
  ];
 }
 function filteredTableAnimals(kind:AnimalTableKind,world:World,animals:TableAnimal[],targets?:ReturnType<typeof autoSlaughterTargets>):TableAnimal[] {
- const view=animalTableView(kind),needle=animalSearchText(view.search.trim());
+ const view=animalTableView(kind),needle=animalSearchText(view.search.trim()),sort=view.sort?.key??'name';
  const activities=new Map<TableAnimal,string>();
  const activity=(animal:TableAnimal)=>{let value=activities.get(animal);if(value===undefined){value=animalActivity(world,animal,kind==='animals'?targets:undefined);activities.set(animal,value);}return value;};
  const name=(animal:TableAnimal)=>actualAnimalName256(animal)??`${animalSpecies(animal.species).label} ${animal.id}`;
@@ -383,8 +481,9 @@ function filteredTableAnimals(kind:AnimalTableKind,world:World,animals:TableAnim
   return match&&(!needle||animalSearchText([name(animal),animalSpecies(animal.species).label,animal.sex==='female'?'Femelle':'Mâle',activity(animal),kind==='animals'?animalAreaLabel(world,animal):'',animal.id].join(' ')).includes(needle));
  });
  const textKeys=new Map<TableAnimal,string>();
- const text=(animal:TableAnimal)=>{let value=textKeys.get(animal);if(value===undefined){value=view.sort==='species'?animalSpecies(animal.species).label:view.sort==='sex'?animal.sex:view.sort==='activity'?activity(animal):view.sort==='area'?animalAreaLabel(world,animal):name(animal);textKeys.set(animal,value);}return value;};
- return filtered.sort((a,b)=>{const compared=view.sort==='age'?a.ageTicks-b.ageTicks:view.sort==='product'?productFullness(a)-productFullness(b):view.sort==='position'?a.z-b.z||a.x-b.x:view.sort==='harm-rage'?manhunterOnDamageChance348(world,a)-manhunterOnDamageChance348(world,b):view.sort==='tame-rage'?manhunterOnTameFailChance348(a)-manhunterOnTameFailChance348(b):animalTableCollator.compare(text(a),text(b));return (view.descending?-compared:compared)||a.id-b.id;});
+ const text=(animal:TableAnimal)=>{let value=textKeys.get(animal);if(value===undefined){value=sort==='sex'?animal.sex:sort==='activity'?activity(animal):sort==='area'?animalAreaLabel(world,animal):name(animal);textKeys.set(animal,value);}return value;};
+ const number=(a:TableAnimal):number=>sort==='care'?Object.keys(MEDICAL_CARE).indexOf(a.domestic?.care??'none'):sort==='stage'?['baby','juvenile','adult'].indexOf(animalLifeStage(a)):sort==='haul'?Number(readAnimalTraining282(a,'haul').wanted):sort==='slaughter'?Number(!!a.domestic?.slaughter):sort==='hunt'?Number(!!world.hunting?.targets.includes(a.id)):Number(!!a.taming?.designated);
+ return filtered.sort((a,b)=>{const compared=['care','stage','haul','slaughter','hunt','tame'].includes(sort)?number(a)-number(b):sort==='age'?a.ageTicks-b.ageTicks:sort==='product'?productFullness(a)-productFullness(b):sort==='position'?a.z-b.z||a.x-b.x:sort==='harm-rage'?manhunterOnDamageChance348(world,a)-manhunterOnDamageChance348(world,b):sort==='tame-rage'?manhunterOnTameFailChance348(a)-manhunterOnTameFailChance348(b):animalTableCollator.compare(text(a),text(b));return (view.sort?.descending?-compared:compared)||a.id-b.id;});
 }
 function animalQuotaOverview():void {openLive(animalQuotaOverviewPage);}
 function animalQuotaOverviewPage():NativePage {
@@ -396,43 +495,40 @@ function animalQuotaOverviewPage():NativePage {
 }
 function animalsPanel(world:World):NativePage {
  const all=world.wildlife?.animals.filter(animal=>!!animal.domestic&&animal.state!=='dead')??[],targets=autoSlaughterTargets(world),animals=filteredTableAnimals('animals',world,all,targets);
- const rows:NativeRow[]=[...animalTableToolbar('animals',world,all.length,animals.length),{id:'animals-headings',label:'Animal',value:'Activité · gestation',region:'catalogue',compact:true,columns:['Sexe','Âge','Maturité','Soins','Zone / enclos','Produit','Transport','Abattre','Repérer','Dossier'].map(label=>({label}))}];
+ const rows:NativeRow[]=[...animalTableToolbar('animals'),{id:'animals-headings',label:animalHeading('animals','name','Animal').label,labelControl:animalHeading('animals','name','Animal').control,value:animalHeading('animals','activity','Activité · gestation').label,valueControl:animalHeading('animals','activity','Activité').control,region:'catalogue',compact:true,columns:['Sexe','Âge','Maturité','Soins','Zone / enclos','Produit','Transport','Abattre','Repérer','Dossier'].map((label,index)=>index<8?animalHeading('animals',['sex','age','stage','care','area','product','haul','slaughter'][index]!,label):{label})}];
  for(const animal of animals){
   const id=animal.id,identity=actualAnimalName256(animal)??`${animalSpecies(animal.species).label} ${id}`,product=productKind(animal),training=readAnimalTraining282(animal,'haul'),refusal=slaughterRefusal(world,animal),trainingRefusal=trainingRefusal282(world,animal,'haul');
   const areaValue=animalAreaLabel(world,animal),area=areaValue==='Aucun enclos attribué'?'Sans enclos':areaValue,productLabel=product?`${product==='milk'?'Lait':'Laine'} ${Math.round(100*Math.max(0,Math.min(1,productFullness(animal))))} %`:'—';
-  const areaControl=world.schemaVersion>=287&&supportsAnimalAreas287(animal.species)?animalTableButton(`animal-${id}-area`,area,()=>{tableAnimal('animals',id);animalArea(id);},{hint:`Zone autorisée de ${identity} · ${areaValue}`}):animalFact(`animal-${id}-area`,area,areaValue);
+  const areaControl=world.schemaVersion>=287&&supportsAnimalAreas287(animal.species)?animalAreaCell(world,animal,area):animalFact(`animal-${id}-area`,area,areaValue);
   const transport=world.schemaVersion>=282?animalTableButton(`animal-${id}-haul`,`${training.steps}/${training.maxSteps}${training.wanted?' Oui':''}`,()=>{const current=tableAnimal('animals',id);return send({type:'animal-training',animalId:id,skill:'haul',wanted:!readAnimalTraining282(current,'haul').wanted});},{active:training.wanted,disabled:!!trainingRefusal,hint:trainingRefusal??`Entraîner ${identity} au transport · ${training.steps}/${training.maxSteps}`}):animalFact(`animal-${id}-haul-unavailable`,'—');
-  const careControl=animalTableButton(`animal-${id}-care`,animalCareTableLabels[animal.domestic!.care],()=>{}, {hint:`Soins de ${identity} · ${MEDICAL_CARE[animal.domestic!.care]}`,select:{value:animal.domestic!.care,options:(Object.keys(MEDICAL_CARE) as MedicalCare[]).map(care=>({value:care,label:MEDICAL_CARE[care]})),onChange:animalTableGuard((value:string)=>{
-   const care=(Object.keys(MEDICAL_CARE) as MedicalCare[]).find(care=>care===value);if(!care)return;
-   tableAnimal('animals',id);return send({type:'animal-care-policy',animalId:id,care});
-  })}});
+  const careControl=nativeMedicalCare(`animal-${id}-care`,animal.domestic!.care,animalTableGuard(care=>{tableAnimal('animals',id);return send({type:'animal-care-policy',animalId:id,care});}),false,'animal-care');
   const controls=[animalFact(`animal-${id}-sex`,animal.sex==='female'?'F':'M',animal.sex==='female'?'Femelle':'Mâle'),animalFact(`animal-${id}-age`,`${animalTableAgeFormat.format(animal.ageTicks/(TICKS_PER_DAY*60))} an`),animalFact(`animal-${id}-stage`,stageLabels[animalLifeStage(animal)]),careControl,areaControl,animalFact(`animal-${id}-product`,productLabel),transport,
    animalTableButton(`animal-${id}-slaughter`,animal.domestic!.slaughter?'Annuler l’abattage':'Désigner pour abattage',()=>{const current=tableAnimal('animals',id);return send({type:'slaughter',animalId:id,enabled:!current.domestic!.slaughter});},{glyph:animal.domestic!.slaughter?'allow':'forbid',active:!!animal.domestic!.slaughter,disabled:!!refusal&&!animal.domestic!.slaughter,hint:refusal??`Abattage manuel de ${identity}`}),
    animalTableButton(`animal-${id}-locate`,'Repérer',()=>{tableAnimal('animals',id);host?.selectPawn(id);}),animalTableButton(`animal-${id}-details`,'Dossier',()=>{tableAnimal('animals',id);animalDetails(id);})];
   const activity=[animalActivity(world,animal,targets),animal.pregnancy?`Gestation ${Math.round(100*animal.pregnancy.progress/gestationTicks(animal.species))} %`:''].filter(Boolean).join(' · ');
-  rows.push({id:`animal-${id}`,label:identity,value:activity,region:'catalogue',compact:true,presentation:'plain',controls});
+  rows.push({id:`animal-${id}`,label:identity,labelControl:animalName('animals',animal,identity),value:activity,region:'catalogue',compact:true,presentation:'plain',controls});
  }
  if(!animals.length)rows.push({id:'animals-empty',label:all.length?'Aucun animal ne correspond à la recherche et au filtre.':'Aucun animal domestique.',region:'catalogue',presentation:'plain'});
  return {id:'animals',title:`Animaux · ${animals.length} / ${all.length}`,layout:'table',contentKey:JSON.stringify([animalTableKey(latest!),animalTableView('animals')]),rows,width:1640,actions:world.schemaVersion>=228?[animalTableButton('animals-quotas-open','Abattage automatique',animalQuotaOverview)]:undefined,onClose:()=>void host?.panel(null)};
 }
 function wildlifePanel(state:NativeUiState,world:World):NativePage {
  const all=world.wildlife?.animals.filter(animal=>!animal.domestic&&knownPosition256(world,animal))??[],animals=filteredTableAnimals('wildlife',world,all);
- const rows:NativeRow[]=[...animalTableToolbar('wildlife',world,all.length,animals.length)];
+ const rows:NativeRow[]=[...animalTableToolbar('wildlife')];
  if(!world.wildlife)rows.push({...row('wildlife-enable','Partie historique',undefined,'Introduire la faune adopte le circuit existant.',[animalTableButton('enable-wildlife','Introduire la faune',()=>send({type:'enable-wildlife'}))]),region:'navigation',presentation:'plain'});
  // Schema 348: Core's ManhunterOnDamageChance and ManhunterOnTameFailChance
  // columns, beside Hunt and Tame, now that the simulation draws both chances.
  const revenge=isManhunterRevengeSchema348(world.schemaVersion);
- rows.push({id:'wildlife-headings',label:'Animal',value:'Activité',region:'catalogue',compact:true,columns:['Sexe','Position','Chasse',...(revenge?['Rage si blessé']:[]),'Apprivoiser',...(revenge?['Rage si raté']:[]),'Repérer','Tirer','Mêlée'].map(label=>({label}))});
+ rows.push({id:'wildlife-headings',label:animalHeading('wildlife','name','Animal').label,labelControl:animalHeading('wildlife','name','Animal').control,value:animalHeading('wildlife','activity','Activité').label,valueControl:animalHeading('wildlife','activity','Activité').control,region:'catalogue',compact:true,columns:['Sexe','Âge','Position','Chasse',...(revenge?['Rage si blessé']:[]),'Apprivoiser',...(revenge?['Rage si raté']:[]),'Repérer','Tirer','Mêlée'].map(label=>{const key:Record<string,string>={'Sexe':'sex','Âge':'age','Position':'position','Chasse':'hunt','Rage si blessé':'harm-rage','Apprivoiser':'tame','Rage si raté':'tame-rage'};return key[label]?animalHeading('wildlife',key[label]!,label):{label};})});
  for(const animal of animals){
   const id=animal.id,hunted=world.hunting?.targets.includes(id)??false,drafted=state.selectedPawnIds.length>0&&state.selectedPawnIds.every(id=>world.pawns.some(pawn=>pawn.id===id&&isColonist(pawn)&&!pawn.prisoner&&pawn.draft&&pawn.state!=='dead'&&pawn.state!=='downed'));
   const combat=(type:'shoot'|'melee')=>{const current=host?.readState?.()??latest!,fresh=current.world!;tableAnimal('wildlife',id);if(!current.selectedPawnIds.length||!current.selectedPawnIds.every(id=>fresh.pawns.some(pawn=>pawn.id===id&&isColonist(pawn)&&!pawn.prisoner&&pawn.draft&&pawn.state!=='dead'&&pawn.state!=='downed')))return;return send({type,pawnIds:[...current.selectedPawnIds],targetId:id});};
-  const controls=[animalFact(`wildlife-${id}-sex`,animal.sex==='female'?'Femelle':'Mâle'),animalFact(`wildlife-${id}-position`,`${animal.x}, ${animal.z}`),
+  const controls=[animalFact(`wildlife-${id}-sex`,animal.sex==='female'?'Femelle':'Mâle'),animalFact(`wildlife-${id}-age`,`${animalTableAgeFormat.format(animal.ageTicks/(TICKS_PER_DAY*60))} an`),animalFact(`wildlife-${id}-position`,`${animal.x}, ${animal.z}`),
    animalTableButton(`wildlife-${id}-hunt`,hunted?'Annuler la chasse':'Désigner pour chasse',()=>{tableAnimal('wildlife',id);return send({type:'hunt',animalId:id,enabled:!currentWorld().hunting?.targets.includes(id)});},{glyph:hunted?'allow':'forbid',active:hunted,disabled:animal.state==='dead'}),
    ...(revenge?[revengeFact(`wildlife-${id}-harm-rage`,manhunterOnDamageChance348(world,animal),'blessé')]:[]),
    canTameSpecies(animal.species)?animalTableButton(`wildlife-${id}-tame`,animal.taming?.designated?'Annuler l’apprivoisement':'Demander l’apprivoisement',()=>{const current=tableAnimal('wildlife',id);return send({type:'tame',animalId:id,enabled:!current.taming?.designated});},{glyph:animal.taming?.designated?'allow':'forbid',active:!!animal.taming?.designated,disabled:animal.state==='dead'}):animalFact(`wildlife-${id}-tame-unavailable`,'—'),
    ...(revenge?[revengeFact(`wildlife-${id}-tame-rage`,manhunterOnTameFailChance348(animal),'raté')]:[]),
    animalTableButton(`wildlife-${id}-focus`,'Repérer',()=>{tableAnimal('wildlife',id);host?.selectPawn(id);}),animalTableButton(`wildlife-${id}-shoot`,'Tirer',()=>combat('shoot'),{disabled:!drafted||animal.state==='dead'}),animalTableButton(`wildlife-${id}-melee`,'Mêlée',()=>combat('melee'),{disabled:!drafted||animal.state==='dead'})];
-  rows.push({id:`wildlife-${id}`,label:actualAnimalName256(animal)??`${animalSpecies(animal.species).label} ${id}`,value:animalActivity(world,animal),region:'catalogue',compact:true,presentation:'plain',controls});
+  rows.push({id:`wildlife-${id}`,label:actualAnimalName256(animal)??`${animalSpecies(animal.species).label} ${id}`,labelControl:animalName('wildlife',animal,actualAnimalName256(animal)??`${animalSpecies(animal.species).label} ${id}`),value:animalActivity(world,animal),region:'catalogue',compact:true,presentation:'plain',controls});
  }
  if(world.wildlife&&!animals.length)rows.push({id:'wildlife-empty',label:all.length?'Aucun animal ne correspond à la recherche et au filtre.':'Aucun animal sauvage connu.',region:'catalogue',presentation:'plain'});
  return {id:'wildlife',title:`Faune · ${animals.length} / ${all.length}`,subtitle:'Les ordres de combat utilisent les colons mobilisés sélectionnés.',layout:'table',contentKey:JSON.stringify([animalTableKey(latest!),animalTableView('wildlife')]),rows,width:revenge?1480:1280,onClose:()=>void host?.panel(null)};
@@ -599,15 +695,30 @@ function historyPanel(state:NativeUiState):NativePage {
  ],onClose:close};
 }
 
+function policyList(kind:'food'|'apparel'|'drug'):void {
+ openLive(()=>{
+  const world=currentWorld();
+  const title=kind==='food'?'Régimes alimentaires':kind==='apparel'?'Politiques de tenue':'Politiques de drogues';
+  const controls=kind==='food'?[colonistTableControl('food-new','Nouveau régime',()=>inputPage('new-food','Nouveau régime','Nouveau régime',colonistTableGuard((name:string)=>send({type:'food-policy-create',name})))),...world.foodPolicies.map(policy=>colonistTableControl(`food-edit-${policy.id}`,policy.name,()=>foodEditor(policy.id)))]
+   :kind==='apparel'?(world.apparelPolicies??[]).map(policy=>colonistTableControl(`apparel-edit-${policy.id}`,policy.label,()=>apparelEditor(policy.id)))
+   :[colonistTableControl('drug-new','Nouvelle politique',()=>inputPage('new-drug','Nouvelle politique','Nouvelle politique',colonistTableGuard((name:string)=>send({type:'drug-policy-create',name})))),...effectiveDrugPolicies265(world).map(policy=>colonistTableControl(`drug-edit-${policy.id}`,policy.name,()=>drugEditor(policy.id)))];
+  return pausedDetail(detailPage(`assign-${kind}-policies`,title,[row(`manage-${kind}`,title,undefined,undefined,controls)]));
+ });
+}
 function foodEditor(id:number):void {
  const policy=currentWorld().foodPolicies.find(p=>p.id===id);if(!policy)throw Error('Ce régime n’existe plus.');
  let name=policy.name;const allowed=new Set(policy.allowed);
- const make=():NativePage=>detailPage(`food-policy-${id}`,policy.name,[
+ const make=():NativePage=>pausedDetail(detailPage(`food-policy-${id}`,policy.name,[
   {id:'food-name',label:'Nom du régime',input:{value:name,maxLength:60,onCommit:value=>{name=value;}}},
   row('food-users','Utilisateurs présents',currentWorld().pawns.filter(p=>p.foodPolicyId===id).map(p=>p.name).join(', ')||'Aucun','Modifier ce régime partagé affecte toutes les personnes qui l’utilisent.'),
+  row('food-policies','',undefined,undefined,[button('food-policies-open','Tous les régimes',()=>policyList('food'))]),
   row('food-all','Aliments',undefined,undefined,[button('food-allow-all','Tout autoriser',()=>{for(const item of FOOD_ITEMS)allowed.add(item);open(make());}),button('food-deny-all','Tout interdire',()=>{allowed.clear();open(make());})]),
-  ...FOOD_ITEMS.map(item=>row(`food-${item}`,ITEM_DEFINITIONS[item].label,undefined,undefined,[button(`food-${item}-toggle`,allowed.has(item)?'Autorisé':'Interdit',()=>{allowed.has(item)?allowed.delete(item):allowed.add(item);open(make());},{active:allowed.has(item)})])),
- ],[button('food-apply','Appliquer',async()=>{await send({type:'food-policy-update',policyId:id,name,allowed:[...allowed]});back();}),button('food-copy','Dupliquer',()=>inputPage(`food-copy-${id}`,'Dupliquer le régime',`${policy.name} copie`,value=>send({type:'food-policy-create',name:value,copyFromId:id}))),button('food-delete','Supprimer',()=>confirm(`food-delete-${id}`,'Supprimer ce régime ?',`La commande vérifie les utilisateurs et le régime de remplacement.`,()=>send({type:'food-policy-delete',policyId:id})))]);
+  ...FOOD_ITEMS.map(item=>{
+   const apply=(value:string|number|boolean)=>{if(value===true)allowed.add(item);else allowed.delete(item);open(make());};
+   const active=allowed.has(item);
+   return row(`food-${item}`,ITEM_DEFINITIONS[item].label,undefined,undefined,[button(`food-${item}-toggle`,active?'Autorisé':'Interdit',()=>apply(!active),{active,paint:{group:'food-allowed',value:!active,apply}})]);
+  }),
+ ],[button('food-apply','Appliquer',async()=>{await send({type:'food-policy-update',policyId:id,name,allowed:[...allowed]});back();}),button('food-copy','Dupliquer',()=>inputPage(`food-copy-${id}`,'Dupliquer le régime',`${policy.name} copie`,value=>send({type:'food-policy-create',name:value,copyFromId:id}))),button('food-delete','Supprimer',()=>confirm(`food-delete-${id}`,'Supprimer ce régime ?',`La commande vérifie les utilisateurs et le régime de remplacement.`,()=>send({type:'food-policy-delete',policyId:id})))]),'food-apply');
  open(make());
 }
 function drugEditor(id:number):void {
@@ -618,8 +729,9 @@ function drugEditor(id:number):void {
  const penoxycylineNumbers:readonly [keyof Pick<PenoxycylinePolicy337,'daysFrequency'|'onlyIfMoodBelow'|'onlyIfJoyBelow'>,string,number,number,number][]=[['daysFrequency','Pénoxycyline : fréquence en jours',1,.1,25],['onlyIfMoodBelow','Pénoxycyline : seulement si humeur inférieure (%)',100,1,100],['onlyIfJoyBelow','Pénoxycyline : seulement si loisir inférieur (%)',100,1,100]];
  const booleans:readonly [keyof Pick<BeerPolicy265,'allowedForAddiction'|'allowedForJoy'|'allowScheduled'>,string][]=[['allowedForAddiction','Autoriser pour dépendance'],['allowedForJoy','Autoriser pour loisir'],['allowScheduled','Prise programmée']];
  const numbers:readonly [keyof Pick<BeerPolicy265,'daysFrequency'|'onlyIfMoodBelow'|'onlyIfJoyBelow'|'takeToInventory'>,string,number,number,number][]=[['daysFrequency','Fréquence en jours',1,.1,25],['onlyIfMoodBelow','Seulement si humeur inférieure (%)',100,1,100],['onlyIfJoyBelow','Seulement si loisir inférieur (%)',100,1,100],['takeToInventory','Quantité dans l’inventaire',1,0,3]];
- const make=():NativePage=>detailPage(`drug-policy-${id}`,policy.name,[
-  {id:'drug-name',label:'Nom',input:{value:name,maxLength:60,onCommit:value=>{name=value;}}},row('drug-item','Substance','Bière','Les effets passent par une consommation physique ; ce réglage ne donne aucun objet.'),
+ const make=():NativePage=>pausedDetail(detailPage(`drug-policy-${id}`,policy.name,[
+  {id:'drug-name',label:'Nom',input:{value:name,maxLength:60,onCommit:value=>{name=value;}}},row('drug-policies','',undefined,undefined,[button('drug-policies-open','Toutes les politiques',()=>policyList('drug'))]),
+  row('drug-item','Substance','Bière','Les effets passent par une consommation physique ; ce réglage ne donne aucun objet.'),
   ...booleans.map(([key,label])=>row(`drug-${key}`,label,undefined,undefined,[button(`drug-${key}-toggle`,beer[key]?'Oui':'Non',()=>{beer={...beer,[key]:!beer[key]};open(make());},{active:beer[key]})])),
   ...numbers.map(([key,label,scale,min,max]):NativeRow=>({id:`drug-${key}`,label,input:{value:String(beer[key]*scale),kind:'number',onCommit:value=>{const n=Number(value);if(!Number.isFinite(n)||n<min||n>max||key==='takeToInventory'&&!Number.isInteger(n))throw Error(`Valeur attendue entre ${min} et ${max}.`);beer={...beer,[key]:n/scale};}}})),
   ...(withAmbrosia?[
@@ -632,7 +744,7 @@ function drugEditor(id:number):void {
    row('drug-penoxycyline-scheduled','Pénoxycyline : prise programmée',undefined,undefined,[button('drug-penoxycyline-scheduled-toggle',penoxycyline.allowScheduled?'Oui':'Non',()=>{penoxycyline={...penoxycyline,allowScheduled:!penoxycyline.allowScheduled};open(make());},{active:penoxycyline.allowScheduled})]),
    ...penoxycylineNumbers.map(([key,label,scale,min,max]):NativeRow=>({id:`drug-penoxycyline-${key}`,label,input:{value:String(penoxycyline[key]*scale),kind:'number',onCommit:value=>{const n=Number(value);if(!Number.isFinite(n)||n<min||n>max)throw Error(`Valeur attendue entre ${min} et ${max}.`);penoxycyline={...penoxycyline,[key]:n/scale};}}})),
   ]:[]),
- ],[button('drug-apply','Appliquer',async()=>{await send({type:'drug-policy-update',policyId:id,name,beer:{...beer},...(withAmbrosia?{ambrosia383:{...ambrosia}}:{}),...(withPenoxycyline?{penoxycyline337:{...penoxycyline}}:{})});back();}),button('drug-copy','Dupliquer',()=>inputPage(`drug-copy-${id}`,'Dupliquer',`${name} copie`,value=>send({type:'drug-policy-create',name:value,copyFromId:id}))),button('drug-default','Choisir par défaut',async()=>{await send({type:'drug-policy-default',policyId:id});back();}),button('drug-delete','Supprimer',()=>confirm(`drug-delete-${id}`,'Supprimer cette politique ?',policy.name,()=>send({type:'drug-policy-delete',policyId:id})))]);
+ ],[button('drug-apply','Appliquer',async()=>{await send({type:'drug-policy-update',policyId:id,name,beer:{...beer},...(withAmbrosia?{ambrosia383:{...ambrosia}}:{}),...(withPenoxycyline?{penoxycyline337:{...penoxycyline}}:{})});back();}),button('drug-copy','Dupliquer',()=>inputPage(`drug-copy-${id}`,'Dupliquer',`${name} copie`,value=>send({type:'drug-policy-create',name:value,copyFromId:id}))),button('drug-default','Choisir par défaut',async()=>{await send({type:'drug-policy-default',policyId:id});back();}),button('drug-delete','Supprimer',()=>confirm(`drug-delete-${id}`,'Supprimer cette politique ?',policy.name,()=>send({type:'drug-policy-delete',policyId:id})))]),'drug-apply');
  open(make());
 }
 function apparelEditor(id:number):void {
@@ -641,16 +753,20 @@ function apparelEditor(id:number):void {
  let minQuality=policy.minQuality,maxQuality=policy.maxQuality,minHitPointsPercent=policy.minHitPointsPercent,maxHitPointsPercent=policy.maxHitPointsPercent;
  // Schema 374: Core's "allow tainted apparel" filter of the policy.
  const taintedFilter=currentWorld().schemaVersion>=374;let taintedAllowed=policy.taintedAllowed374!==false;
- const quality=(which:'min'|'max'):void=>choose(`quality-${which}`,'Qualité',(WEAPON_QUALITIES as readonly WeaponQuality[]).map(value=>({id:value,label:QUALITY_LABELS[value],active:value===(which==='min'?minQuality:maxQuality),choose:()=>{if(which==='min')minQuality=value;else maxQuality=value;}})),()=>open(make()));
- const make=():NativePage=>detailPage(`apparel-policy-${id}`,policy.label,[
+ const range=(id:string,label:string,max:number,value:readonly [number,number],format:(value:number)=>string,apply:(low:number,high:number)=>void):NativeRow=>
+  row(id,label,undefined,undefined,[button(id,label,()=>{},{kind:'range',slider:{min:0,max,step:1,value,format,update:(low,high)=>{
+   if(high===undefined||!Number.isInteger(low)||!Number.isInteger(high)||low<0||low>high||high>max)return;
+   apply(low,high);open(make());
+  }}})]);
+ const make=():NativePage=>pausedDetail(detailPage(`apparel-policy-${id}`,policy.label,[
   row('apparel-users','Utilisateurs présents',currentWorld().pawns.filter(p=>p.apparelPolicyId===id).map(p=>p.name).join(', ')||'Aucun','Appliquer modifie les filtres partagés ; les affectations, Auto et ports forcés sont indépendants.'),
-  row('apparel-quality','Qualité',`${QUALITY_LABELS[minQuality]} → ${QUALITY_LABELS[maxQuality]}`,undefined,[button('apparel-min-quality','Minimum',()=>quality('min')),button('apparel-max-quality','Maximum',()=>quality('max'))]),
-  {id:'apparel-min-hp',label:'PV minimum (%)',input:{value:String(minHitPointsPercent*100),kind:'number',onCommit:value=>{const n=Number(value);if(!Number.isFinite(n)||n<0||n>100)throw Error('Pourcentage de 0 à 100 requis.');minHitPointsPercent=n/100;}}},
-  {id:'apparel-max-hp',label:'PV maximum (%)',input:{value:String(maxHitPointsPercent*100),kind:'number',onCommit:value=>{const n=Number(value);if(!Number.isFinite(n)||n<0||n>100)throw Error('Pourcentage de 0 à 100 requis.');maxHitPointsPercent=n/100;}}},
+  row('apparel-policies','',undefined,undefined,[button('apparel-policies-open','Toutes les tenues',()=>policyList('apparel'))]),
+  range('apparel-quality','Qualité',WEAPON_QUALITIES.length-1,[WEAPON_QUALITIES.indexOf(minQuality),WEAPON_QUALITIES.indexOf(maxQuality)],value=>QUALITY_LABELS[WEAPON_QUALITIES[value]!],(low,high)=>{minQuality=WEAPON_QUALITIES[low]!;maxQuality=WEAPON_QUALITIES[high]!;}),
+  range('apparel-hp','Points de vie',100,[Math.round(minHitPointsPercent*100),Math.round(maxHitPointsPercent*100)],value=>`${value} %`,(low,high)=>{minHitPointsPercent=low/100;maxHitPointsPercent=high/100;}),
   ...(taintedFilter?[row('apparel-tainted','Vêtements de mort',undefined,'Vêtements pris sur quelqu’un qui y est mort : les porter met mal à l’aise et les marchands les refusent.',[button('apparel-tainted-toggle',taintedAllowed?'Autorisés':'Interdits',()=>{taintedAllowed=!taintedAllowed;open(make());},{active:taintedAllowed})])]:[]),
   ...(Object.keys(APPAREL) as ApparelItem[]).map(item=>row(`apparel-item-${item}`,APPAREL[item].label,undefined,undefined,[button(`apparel-item-${item}-toggle`,items.has(item)?'Autorisé':'Interdit',()=>{items.has(item)?items.delete(item):items.add(item);open(make());},{active:items.has(item)})])),
   ...APPAREL_POLICY_MATERIALS267.map(material=>row(`apparel-material-${material}`,apparelPolicyMaterialLabel267(material),undefined,undefined,[button(`apparel-material-${material}-toggle`,materials.has(material)?'Autorisée':'Interdite',()=>{materials.has(material)?materials.delete(material):materials.add(material);open(make());},{active:materials.has(material)})])),
- ],[button('apparel-apply','Appliquer',async()=>{if(WEAPON_QUALITIES.indexOf(minQuality)>WEAPON_QUALITIES.indexOf(maxQuality)||minHitPointsPercent>maxHitPointsPercent)throw Error('Le minimum dépasse le maximum.');await send({type:'apparel-policy-update',policyId:id,allowedItems:[...items],allowedMaterials:[...materials],minQuality,maxQuality,minHitPointsPercent,maxHitPointsPercent,...(taintedFilter?{allowTainted374:taintedAllowed}:{})});back();}),button('apparel-copy','Copier les filtres confirmés',()=>inputPage(`apparel-copy-${id}`,'Copier la tenue',`${policy.label} copie`,label=>send({type:'apparel-policy-copy',policyId:id,label}))),button('apparel-rename','Renommer',()=>inputPage(`apparel-rename-${id}`,'Renommer la tenue',policy.label,label=>send({type:'apparel-policy-rename',policyId:id,label})))]);
+ ],[button('apparel-apply','Appliquer',async()=>{if(WEAPON_QUALITIES.indexOf(minQuality)>WEAPON_QUALITIES.indexOf(maxQuality)||minHitPointsPercent>maxHitPointsPercent)throw Error('Le minimum dépasse le maximum.');await send({type:'apparel-policy-update',policyId:id,allowedItems:[...items],allowedMaterials:[...materials],minQuality,maxQuality,minHitPointsPercent,maxHitPointsPercent,...(taintedFilter?{allowTainted374:taintedAllowed}:{})});back();}),button('apparel-copy','Copier les filtres confirmés',()=>inputPage(`apparel-copy-${id}`,'Copier la tenue',`${policy.label} copie`,label=>send({type:'apparel-policy-copy',policyId:id,label}))),button('apparel-rename','Renommer',()=>inputPage(`apparel-rename-${id}`,'Renommer la tenue',policy.label,label=>send({type:'apparel-policy-rename',policyId:id,label})))]),'apparel-apply');
  open(make());
 }
 function areaEditor(onBack:()=>void=back):void {host?.previewAllowedArea?.(undefined);openLive(()=>areaEditorPage(onBack));}
@@ -671,8 +787,8 @@ function areaEditorPage(onBack:()=>void):NativePage {
    button(`area-${area.id}-color`,'Couleur',()=>colorAllowedArea(area.id,returnToList),{color:`#${area.color.toString(16).padStart(6,'0')}`,hint:`Couleur de ${area.label}`} ),
    ...(host?.paintAllowedArea?[button(`area-${area.id}-expand`,'Agrandir',()=>host?.paintAllowedArea?.(area.id,true)),button(`area-${area.id}-shrink`,'Réduire',()=>host?.paintAllowedArea?.(area.id,false))]:[]),
    button(`area-${area.id}-paint`,'Coordonnées',()=>paintAreaCoordinates(area.id,returnToList)),
-   button(`area-${area.id}-delete`,'Supprimer',()=>open(detailPage(`area-delete-${area.id}`,'Supprimer cette zone ?',[row('area-delete-name',area.label)],
-    [button(`area-delete-${area.id}-confirm`,'Confirmer',async()=>{await send({type:'allowed-area-delete',areaId:area.id});returnToList();})],returnToList))),
+   button(`area-${area.id}-delete`,'Supprimer',()=>open(pausedDetail(detailPage(`area-delete-${area.id}`,'Supprimer cette zone ?',[row('area-delete-name',area.label)],
+    [button(`area-delete-${area.id}-confirm`,'Confirmer',async()=>{await send({type:'allowed-area-delete',areaId:area.id});returnToList();})],returnToList),`area-delete-${area.id}-confirm`))),
   ])),
  ],[button('area-new','Nouvelle zone',async()=>{await send({type:'allowed-area-create'});returnToList();},{disabled:(world.allowedAreas?.length??0)>=10})],leaveList);
  // The actions of a zone share one preview; a dialog releases it first.
@@ -684,7 +800,7 @@ function areaEditorPage(onBack:()=>void):NativePage {
    return {...action,onHover,onActivate:()=>{clearPreview();return activate();}};
   });
  }
- page.layout='table';page.width=1280;
+ page.layout='table';page.width=1280;page.forcePause=true;
  for(const entry of page.rows){entry.compact=true;entry.presentation='plain';}
  page.rows.splice(1,0,{id:'areas-headings',label:'Zone',value:'Cases · couleur',compact:true,presentation:'plain',columns:['Renommer','Couleur',...(host?.paintAllowedArea?['Agrandir','Réduire']:[]),'Coordonnées','Supprimer'].map(label=>({label}))});
  return page;
@@ -695,7 +811,7 @@ function renameAllowedArea(areaId:number,onBack:()=>void):void {
  const page=detailPage(`area-rename-${areaId}`,'Nom de zone',[
   {id:`area-rename-${areaId}-input`,label:'Nom',compact:true,presentation:'plain',input:{value:draft,maxLength:64,onCommit:value=>{draft=value;}}},
  ],[button(`area-rename-${areaId}-apply`,'Appliquer',async()=>{await send({type:'allowed-area-settings',areaId,label:draft});onBack();})],onBack);
- page.width=480;open(page);
+ page.width=480;open(pausedDetail(page,`area-rename-${areaId}-apply`));
 }
 /** Named painted swatches complement, rather than remove, the precise color. */
 function colorAllowedArea(areaId:number,onBack:()=>void):void {
@@ -708,7 +824,7 @@ function colorAllowedArea(areaId:number,onBack:()=>void):void {
    {id:'area-color-input',label:'Code précis',compact:true,presentation:'plain',input:{value:draft,placeholder:'#RRGGBB',maxLength:7,onCommit:value=>{draft=value.replace(/^#/,'');open(make());}}},
    {id:'area-color-preview',label:'Aperçu',compact:true,presentation:'plain',controls:[button('area-color-current','Couleur choisie',()=>{},{color:/^[0-9a-fA-F]{6}$/.test(draft)?`#${draft}`:undefined,hint:`#${draft}`})]},
   ],[button('area-color-apply','Appliquer',async()=>{if(!/^[0-9a-fA-F]{6}$/.test(draft))throw Error('Six chiffres hexadécimaux requis.');await send({type:'allowed-area-settings',areaId,color:parseInt(draft,16)});onBack();})],onBack);
-  page.width=600;return page;
+  page.width=600;return pausedDetail(page,'area-color-apply');
  };open(make());
 }
 /** Coordinate entry keeps the same bounded rectangle command. */
@@ -719,14 +835,14 @@ function paintAreaCoordinates(areaId:number,onBack:()=>void=()=>areaEditor()):vo
    {...row('paint-mode','Opération',enabled?'Agrandir':'Réduire',undefined,[button('paint-toggle',enabled?'Ajouter les cases':'Retirer les cases',()=>{enabled=!enabled;open(make());})]),compact:true,presentation:'plain'},
    ...([['from-x','Début X',()=>fromX,(n:number)=>{fromX=n;},world.width],['from-z','Début Z',()=>fromZ,(n:number)=>{fromZ=n;},world.height],['to-x','Fin X',()=>toX,(n:number)=>{toX=n;},world.width],['to-z','Fin Z',()=>toZ,(n:number)=>{toZ=n;},world.height]] as const).map(([id,label,read,write,limit],index):NativeRow=>({id,label,column:index%2===0?0:1,compact:true,presentation:'plain',input:{value:String(read()),kind:'number',onCommit:value=>{const n=Number(value);if(!Number.isSafeInteger(n)||n<0||n>=limit)throw Error(`Coordonnée de 0 à ${limit-1} requise.`);write(n);}}})),
   ],[button('paint-apply','Appliquer le rectangle',async()=>{await send({type:'allowed-area-paint',areaId,enabled,from:{x:fromX,z:fromZ},to:{x:toX,z:toZ}});onBack();})],onBack);
-  page.width=600;return page;
+  page.width=600;return pausedDetail(page,'paint-apply');
  };open(make());
 }
 /** Core's Assign columns first (hostility, apparel, food, drugs, reading), the allowed area last as in the Restrict table. */
 const assignOrder=<T,>(values:readonly T[]):T[]=>[1,3,4,5,0,6,7,2].filter(i=>i<values.length).map(i=>values[i]!);
 function assignPanel(world:World):NativePage {
- const {all,shown:pawns,search}=colonistTableRows('assign',world),reading=Number(world.schemaVersion)===295||Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion));
- const rows:NativeRow[]=[{id:'assign-headings',label:'Colon',value:'Activité',compact:true,columns:assignOrder(['Régime','Hostilité','Zone','Tenue','Auto','Port forcé','Drogues',...(reading?['Lecture']:[])]).map(label=>({label}))},colonistTableToolbar('assign',search,pawns.length,all.length)];
+ const {all,shown,search}=colonistTableRows('assign',world),pawns=sortedColonists('assign',shown,world),reading=Number(world.schemaVersion)===295||Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion));
+ const rows:NativeRow[]=[{id:'assign-headings',label:colonistHeading('assign','name','Colon').label,labelControl:colonistHeading('assign','name','Colon').control,value:colonistHeading('assign','activity','Activité').label,valueControl:colonistHeading('assign','activity','Activité').control,compact:true,columns:assignOrder(['Régime','Hostilité','Zone','Tenue','Auto','Port forcé','Drogues',...(reading?['Lecture']:[])]).map(label=>colonistHeading('assign',label,label))},colonistTableToolbar('assign',search,pawns.length,all.length)];
  for(const pawn of pawns){
   const food=world.foodPolicies.find(p=>p.id===pawn.foodPolicyId),apparel=world.apparelPolicies?.find(p=>p.id===pawn.apparelPolicyId),drug=effectiveDrugPolicies265(world).find(p=>p.id===pawn.drugPolicyId)??effectiveDrugPolicies265(world)[0]!;
   const area=pawn.allowedAreaId?world.allowedAreas?.find(a=>a.id===pawn.allowedAreaId)?.label??'Zone inconnue':'Sans restriction',response={flee:'Fuir',ignore:'Ignorer',attack:'Attaquer'}[pawn.hostilityResponse??'flee'];
@@ -745,18 +861,12 @@ function assignPanel(world:World):NativePage {
   );}else controls.push(...['apparel','auto','forced'].map(action=>button(`assign-${action}-${pawn.id}-unavailable`,'—',()=>{},{disabled:true,hint:'Indisponible dans cette partie.'})));
   if(world.schemaVersion>=265)controls.push(colonistTableControl(`assign-drug-${pawn.id}`,values.drug!,()=>{},{disabled:dead,hint:`${pawn.name} · Drogues : ${values.drug}`,select:{value:String(drug.id),options:effectiveDrugPolicies265(world).map(policy=>({value:String(policy.id),label:policy.name})),onChange:value=>{const policy=effectiveDrugPolicies265(currentWorld()).find(p=>p.id===Number(value));if(!policy)return;return send({type:'drug-policy-assign',pawnId:owner().id,policyId:policy.id});}}}));else controls.push(button(`assign-drug-${pawn.id}-unavailable`,'—',()=>{},{disabled:true,hint:'Indisponible dans cette partie.'}));
   if(reading)controls.push(colonistTableControl(`assign-reading-${pawn.id}`,values.reading!,()=>{},{disabled:dead,hint:`${pawn.name} · Lecture : ${values.reading}`,select:{value:String(effectiveReadingPolicy295(pawn)),options:READING_POLICIES_295.map(policy=>({value:String(policy.id),label:policy.label})),onChange:value=>{const policy=READING_POLICIES_295.find(p=>String(p.id)===value);if(!policy)return;return send({type:'reading-policy-295',pawnId:owner().id,policyId:policy.id});}}}));
-  rows.push({...row(`assign-${pawn.id}`,pawn.name,queryPawnStatus(world,pawn).reason,undefined,assignOrder(controls)),compact:true,hint:[pawn.name,`Régime : ${values.food}`,`Hostilité : ${response}`,`Zone : ${area}`,`Tenue : ${values.apparel}`,`Auto : ${values.auto}`,`Drogues : ${values.drug}`].join('\n')});
+  for(const [index,edit] of [[0,()=>foodEditor(owner().foodPolicyId)],[3,()=>{const p=owner();if(p.apparelPolicyId!==undefined)apparelEditor(p.apparelPolicyId);}],[6,()=>{const p=owner();drugEditor(p.drugPolicyId??effectiveDrugPolicies265(currentWorld())[0]!.id);}]] as const){const cell=controls[index];if(cell&&!cell.disabled&&cell.select)controls[index]={...cell,cells:[cell,colonistTableControl(`${cell.id}-edit`,'Modifier…',edit,{hint:`Modifier la politique de ${pawn.name}`})]};}
+  const applyArea=(value:string|number|boolean)=>{const areaId=Number(value);if(!Number.isSafeInteger(areaId)||areaId!==0&&!currentWorld().allowedAreas?.some(a=>a.id===areaId))return;return send({type:'assign-allowed-area',pawnId:owner().id,areaId:areaId||null});};
+  controls[2]={...controls[2]!,select:undefined,cells:[{id:0,label:'Sans restriction',color:0xe9d2a9},...(world.allowedAreas??[])].map(a=>colonistTableControl(`assign-area-${pawn.id}-${a.id}`,a.id===0?'—':Array.from(a.label)[0]??'…',()=>applyArea(a.id),{hint:`${pawn.name} · ${a.label}`,color:`#${a.color.toString(16).padStart(6,'0')}`,active:(pawn.allowedAreaId??0)===a.id,disabled:dead,paint:{group:'assign-area',target:pawn.id,value:a.id,apply:applyArea}}))};
+  rows.push({...row(`assign-${pawn.id}`,pawn.name,queryPawnStatus(world,pawn).reason,undefined,assignOrder(controls)),labelControl:colonistName('assign',pawn),compact:true,hint:[pawn.name,`Régime : ${values.food}`,`Hostilité : ${response}`,`Zone : ${area}`,`Tenue : ${values.apparel}`,`Auto : ${values.auto}`,`Drogues : ${values.drug}`].join('\n')});
  }
- const actions:NativeControl[]=[colonistTableControl('assign-manage-food','Régimes',()=>openLive(()=>detailPage('assign-food-policies','Régimes alimentaires',[
-  row('manage-food','Régimes alimentaires',undefined,undefined,[colonistTableControl('food-new','Nouveau régime',()=>inputPage('new-food','Nouveau régime','Nouveau régime',colonistTableGuard((name:string)=>send({type:'food-policy-create',name})))),...currentWorld().foodPolicies.map(policy=>colonistTableControl(`food-edit-${policy.id}`,policy.name,()=>foodEditor(policy.id)))]),
- ])))];
- if(world.apparelPolicies)actions.push(colonistTableControl('assign-manage-apparel','Tenues',()=>openLive(()=>detailPage('assign-apparel-policies','Politiques de tenue',[
-  row('manage-apparel','Politiques de tenue',undefined,'Filtre des vêtements et matières, qualité, PV, copie et renommage.',(currentWorld().apparelPolicies??[]).map(policy=>colonistTableControl(`apparel-edit-${policy.id}`,policy.label,()=>apparelEditor(policy.id)))),
- ]))));
- if(world.schemaVersion>=265)actions.push(colonistTableControl('assign-manage-drugs','Drogues',()=>openLive(()=>detailPage('assign-drug-policies','Politiques de drogues',[
-  row('manage-drugs','Politiques de drogues',undefined,undefined,[colonistTableControl('drug-new','Nouvelle politique',()=>inputPage('new-drug','Nouvelle politique','Nouvelle politique',colonistTableGuard((name:string)=>send({type:'drug-policy-create',name})))),...effectiveDrugPolicies265(currentWorld()).map(policy=>colonistTableControl(`drug-edit-${policy.id}`,policy.name,()=>drugEditor(policy.id)))]),
- ]))));
- actions.push(colonistTableControl('areas-manage','Zones',()=>areaEditor()));
+ const actions=[colonistTableControl('areas-manage','Zones',()=>areaEditor())];
  return {id:'assign',title:'Assignations',layout:'table',tableProfile:'colonists',contentKey:`assign:${colonistTableKey(latest!)}:${search}`,rows,actions,width:1480,onClose:()=>void host?.panel(null)};
 }
 
@@ -795,7 +905,7 @@ function questsPanel(state:NativeUiState):NativePage {
     const reward=current.request.options.find(option=>option.id===selected.id);if(!reward)return;
     const confirmAction=narrativeGuard(async actual=>{const value=freshTradeRequest(actual,id);if(!value||!tradeRequestAvailable(value.source,value.request)||narrativeView.tradeChoices.get(id)!==reward.id||!value.request.options.some(option=>option.id===reward.id))return;await send({type:'trade-request-answer',requestId:id,optionId:reward.id});});
     const returnToQuests=narrativeGuard(()=>back());
-    open({...detailPage('trade-answer-'+id,'Accepter la demande commerciale',[narrativeFact('trade-answer-detail',String(current.request.quantity)+' '+family,'À livrer à '+current.request.settlementName),narrativeFact('trade-answer-reward','Récompense choisie',tradeRewardText(reward))],[narrativeButton('trade-answer-'+id+'-confirm','Confirmer',async()=>{await confirmAction();returnToQuests();})],returnToQuests),layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,closeOwnsNavigation:true});
+    open(pausedDetail({...detailPage('trade-answer-'+id,'Accepter la demande commerciale',[narrativeFact('trade-answer-detail',String(current.request.quantity)+' '+family,'À livrer à '+current.request.settlementName),narrativeFact('trade-answer-reward','Récompense choisie',tradeRewardText(reward))],[narrativeButton('trade-answer-'+id+'-confirm','Confirmer',async()=>{await confirmAction();returnToQuests();})],returnToQuests),layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,closeOwnsNavigation:true},'trade-answer-'+id+'-confirm'));
    },{disabled:!available||!selected}));
    controls.push(narrativeButton('trade-request-'+id+'-dismiss',request.dismissed?'Réafficher la lettre':'Masquer la lettre',fresh=>{const current=freshTradeRequest(fresh,id);if(current&&current.request.status==='offered'&&current.source.tick*10<current.request.offerExpiresAtCore)return send({type:'trade-request-dismiss',requestId:id,dismissed:!current.request.dismissed});}));
   }
@@ -917,7 +1027,7 @@ function menuPanel(state:NativeUiState,actions:NativeUiActions):NativePage {
   if(menuView.legacy)rows.push(...legacy);
  }
  const close=narrativeGuard(()=>host?.panel(null));
- return {id:'menu',title:'Menu',contentKey:identity,layout:'menu',width:NATIVE_MENU.width,height:NATIVE_MENU.height,rows,actions:[
+ return {id:'menu',title:'Menu',contentKey:identity,layout:'menu',forcePause:true,width:NATIVE_MENU.width,height:NATIVE_MENU.height,rows,actions:[
   menuAction('menu-resume','Reprendre',fresh=>{if(!fresh.fault)return host?.panel(null);},state.busy||!!state.fault),
  ],onClose:close};
 }
@@ -929,13 +1039,14 @@ function menuPanel(state:NativeUiState,actions:NativeUiActions):NativePage {
 export function resetNativePanelSession(panel:NativeUiState['panel']):void{
  if(!panel)return;panelSessionRevision++;
  switch(panel){
+  case 'architect':architectSearch='';architectCollapsed=false;architectCategory=undefined;break;
   case 'history':Object.assign(narrativeView,{historySearch:'',historyAll:false,historyPinnedOnly:false,historyTab:'messages',historySelected:undefined,historyShowLetters:true,historyShowMessages:true});break;
   case 'quests':Object.assign(narrativeView,{questTab:undefined,questSelected:undefined,questSearch:'',questSelectionExplicit:false});narrativeView.tradeChoices.clear();break;
   case 'menu':menuView.legacy=menuView.copies=false;break;
-  case 'work':colonistTableSearches.work='';workSort=undefined;break;
-  case 'assign':colonistTableSearches.assign='';break;
-  case 'schedule':colonistTableSearches.schedule='';scheduleBrush='anything';break;
-  case 'animals':case 'wildlife':Object.assign(animalTableViews[panel],{search:'',filter:'all',sort:'name',descending:false});break;
+  case 'work':colonistTableSearches.work='';delete colonistTableSorts.work;workSort=undefined;break;
+  case 'assign':colonistTableSearches.assign='';delete colonistTableSorts.assign;break;
+  case 'schedule':colonistTableSearches.schedule='';delete colonistTableSorts.schedule;scheduleBrush='anything';break;
+  case 'animals':case 'wildlife':Object.assign(animalTableViews[panel],{search:'',filter:'all',sort:undefined});break;
   case 'research':resetNativeResearch();break;
   case 'world':resetNativeWorldSession();break;
  }
@@ -944,7 +1055,7 @@ export function syncNativePanelState(state:NativeUiState,actions:NativeUiActions
  latest=state;host=actions;
  syncNativeWorldState(state,actions);
  const source=state.world??state.campaign,identity=state.world?`${state.world.seed}:${state.world.width}:${state.world.height}`:state.campaign?`campaign:${state.campaign.campaignSeed}`:'none';
- if(identity!==lastIdentity||(source&&source.tick<lastTick)){resetNativeResearch();scheduleClipboard=undefined;lastIdentity=identity;}
+ if(identity!==lastIdentity||(source&&source.tick<lastTick)){resetNativeResearch();scheduleClipboard=undefined;architectSearch='';architectCollapsed=false;architectCategory=undefined;lastIdentity=identity;}
  lastTick=source?.tick??-1;
 }
 /** Builds data for native meshes. It never reads a legacy control or emits HTML. */

@@ -30,7 +30,8 @@ import {knownPosition256} from '../ui/exploration-readers-256';
 import {captureHudMapRead379,type HudPortraitOwnership379,type HudResourceRecord379} from '../ui/hud-map-read-379';
 import {ResidentBlightRead379} from '../ui/resident-blight-read-379';
 import type {StatusAlert} from '../ui/status-alerts';
-import type {NativePage, NativeRow,NativeUiState} from './native-contract';
+import type {NativeGesture,NativePage,NativeRow,NativeUiState} from './native-contract';
+import {colonistOrderKey,moveColonistPortrait,parseColonistOrder} from '../ui/colonist-order-preference';
 import {liveNativePage} from './native-page-refresh';
 import {NATIVE_RIGHT_DOCK_WIDTH} from './native-layout';
 import {ALERT_COLUMN_WIDTH,BAR_BASE,BAR_MARGIN_TOP,NATIVE_VIEW_ACTIONS,colonistBarLayout,colonistBarVisible,globalColumn,type BarLayout,type ColumnRect} from './native-hud-rimworld';
@@ -52,6 +53,7 @@ export interface NativeHudAnchors {
 }
 export interface NativeHudActions {
   selectPawn(id: number): void;
+  selectPortrait?(id:number,gesture:NativeGesture):void;
   speed(value: number): void;
   showPage(page: NativePage): void;
   readState?:()=>NativeUiState;
@@ -232,6 +234,8 @@ export class NativeHudCards {
   private physicalNutrition = 0;
   private selectedIds = new Set<number>();
   private portraitIds = '';
+  private orderKey='';
+  private portraitRank=new Map<number,number>();
   private barLayout?: BarLayout;
   private barPiece?: CardboardPiece;
   private barBox?: {left:number;top:number;width:number;height:number};
@@ -328,7 +332,15 @@ export class NativeHudCards {
     if (this.world === world) return;
     this.world = world;
     if (!world) { this.alertSession=''; this.blightReader379.reset(); this.setVisible(false); return; }
-    this.colonists = world.pawns.filter(p => isColonist(p) && !p.prisoner && p.state !== 'dead').sort((a, b) => a.id - b.id);
+    const key=colonistOrderKey(world);
+    if(key!==this.orderKey){
+      this.orderKey=key;
+      let order:number[]=[];
+      try{order=parseColonistOrder(localStorage.getItem(key));}catch{/* Storage may be unavailable. */}
+      this.portraitRank=new Map(order.map((id,index)=>[id,index]));
+    }
+    this.colonists = world.pawns.filter(p => isColonist(p) && !p.prisoner && p.state !== 'dead');
+    this.sortColonists();
     const reading=captureHudMapRead379(world,this.colonists);
     this.food = this.actions.readFood?.(world)??captureFoodReadability(world,reading.visibility);
     this.physicalNutrition = reading.physicalNutrition;
@@ -584,8 +596,15 @@ export class NativeHudCards {
         const entry = {pawnId: pawn.id, index: idx, name: pawnShortName(pawn.name), mood: rounded(pawn.mood), skin: '#f2cfb1', shirt: PALETTE.sageMountain, sleeping: false, selected: this.selectedIds.has(pawn.id), loaded: false, appearanceKey: '', signature: ''} as PortraitCard;
         // One hit-only plane per card (click, tooltip, highlight); the cards are
         // painted together on the bar's single sheet below.
-        entry.piece = this.makePiece({w: cardW / 100, h: cardH / 100, hitOnly: true, interactive: true, drawFn: () => {},
-          onClick: () => { if (!this.world?.pawns.some(p => p.id === entry.pawnId && isColonist(p))) return; this.setSelection([entry.pawnId]); this.actions.selectPawn(entry.pawnId); }});
+        entry.piece = this.makePiece({w: cardW / 100, h: cardH / 100, hitOnly: true, interactive: true, drawFn: () => {}});
+        entry.piece.userData.nativePortrait={
+          id:pawn.id,
+          click:(gesture:NativeGesture)=>{
+            if(this.actions.selectPortrait)this.actions.selectPortrait(pawn.id,gesture);
+            else this.actions.selectPawn(pawn.id);
+          },
+          reorder:(to:number)=>this.reorderPortraits(pawn.id,to),
+        };
         entry.piece.userData.nativeId=`hud:pawn:${pawn.id}`;
         entry.piece.setBaseTransform((loc.x + BAR_BASE * scale / 2 - this.viewportWidth / 2) / 100, -(loc.y - 3 * scale + cardH / 2) / 100, .02, 0);
         this.colonistsGroup.add(entry.piece); this.portraits.push(entry);
@@ -634,6 +653,20 @@ export class NativeHudCards {
     this.rosterButton.visible = shown.length > 1 && !!bar;
     if (bar) this.placePiece(this.rosterButton,(bar.right + 24 - this.viewportWidth / 2) / 100, -(BAR_MARGIN_TOP + 14) / 100, .02);
     this.setVisible(this.shown);
+  }
+  private sortColonists():void{
+    const rank=this.portraitRank;
+    this.colonists.sort((a,b)=>(rank.get(a.id)??rank.size)-(rank.get(b.id)??rank.size)||a.id-b.id);
+  }
+  private reorderPortraits(from:number,to:number):void{
+    if(!this.world||from===to)return;
+    const ids=this.colonists.map(p=>p.id);
+    if(!ids.includes(from)||!ids.includes(to))return;
+    const visible=new Set(ids),order=moveColonistPortrait(ids,from,to).values();
+    const remembered=[...new Set([...this.portraitRank.keys(),...ids])].map(id=>visible.has(id)?order.next().value!:id);
+    this.portraitRank=new Map(remembered.map((id,index)=>[id,index]));
+    try{localStorage.setItem(this.orderKey,JSON.stringify(remembered));}catch{/* Keep the order for this session. */}
+    this.sortColonists();this.refreshPortraits(this.world);
   }
 
   /** Repaints changed ink on the bar sheet, at most once a second:

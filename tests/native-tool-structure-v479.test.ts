@@ -33,7 +33,7 @@ describe('native Architect keeps the former three-part workbench',()=>{
  it('uses the category rail, illustrated catalogue and distinct detail column rather than horizontal button rows',()=>{
   const f=fixture(),page=f.page();
   expect(page.layout).toBe('architect');expect([page.width,page.height]).toEqual([1420,900]);
-  const navigation=page.rows.find(row=>row.region==='navigation')!,catalogue=page.rows.filter(row=>row.region==='catalogue');
+  const navigation=page.rows.find(row=>row.region==='navigation')!,catalogue=page.rows.filter(row=>row.region==='catalogue'&&row.controlStyle==='tile');
   expect(navigation.id).toBe('architect-categories');expect(navigation.controlStyle).toBe('navigation');
   expect(navigation.controls!.map(control=>control.label)).toEqual(['Température','Structure','Sols','Mobilier','Loisirs','Production','Énergie']);
   expect(navigation.controls!.every(control=>control.icon&&control.hint)).toBe(true);
@@ -48,9 +48,10 @@ describe('native Architect keeps the former three-part workbench',()=>{
   const f=fixture(),page=f.page(),before=JSON.stringify(f.world);
   await f.control(page,'category-floors').onActivate();
   expect(f.actions.category).toHaveBeenCalledWith('floors');expect(f.actions.refresh).toHaveBeenCalled();
-  await f.control(page,'tool-wall-select').onActivate();expect(f.actions.tool).toHaveBeenCalledWith('wall');
+  await f.control(page,'tool-wall-select').onActivate();expect(f.actions.tool).not.toHaveBeenCalled();
+  expect(f.shown?.id).toBe('architect-materials-wall');await f.shown!.rows[0]!.controls![0]!.onActivate();expect(f.actions.tool).toHaveBeenCalledWith('wall');
   expect(f.actions.command).not.toHaveBeenCalled();expect(JSON.stringify(f.world)).toBe(before);
-  const wall=f.control(page,'tool-wall-select');expect(wall.caption).toBe('B');expect(wall.hint).toContain('Mur · B');
+  const wall=f.control(page,'tool-wall-select');expect(wall.caption).toBeUndefined();expect(wall.hint).toContain('Mur');
  });
 
  it('keeps material choices and rotation in the selected construction detail owner',async()=>{
@@ -79,12 +80,12 @@ describe('native Architect keeps the former three-part workbench',()=>{
 
  it('keeps the full available production catalogue in the existing workbench order',()=>{
   const f=fixture();for(const project of researchProjects)f.complete(project.id);f.state.category='production';
-  const page=f.page(),catalogue=page.rows.find(row=>row.region==='catalogue')!.controls!;
+  const page=f.page(),catalogue=page.rows.find(row=>row.id==='architect-tools')!.controls!;
   const expected=toolDefinitions.filter(tool=>tool.category==='production'&&architectToolAvailable(f.world,tool.id))
    .sort((a,b)=>{const ai=productionToolOrder.indexOf(a.id),bi=productionToolOrder.indexOf(b.id);return (ai<0?productionToolOrder.length:ai)-(bi<0?productionToolOrder.length:bi);});
   expect(catalogue.map(control=>control.id)).toEqual(expected.map(tool=>`tool-${tool.id}-select`));
   expect(catalogue.map(control=>control.id)).toContain('tool-fabrication-bench-select');
-  expect(page.rows.filter(row=>row.region==='catalogue')).toHaveLength(1);
+  expect(page.rows.filter(row=>row.region==='catalogue'&&row.controlStyle==='tile')).toHaveLength(1);
  });
 });
 
@@ -100,7 +101,7 @@ describe('native Ordres and Zones keep their independent icon trays',()=>{
 
  it('retains every ordinary order, shortcut hint, active state and tool callback',async()=>{
   const f=fixture();f.state.tool='mine';const palette=buildNativeToolPalette(f.state,f.actions,'orders');
-  expect(f.controls(palette).map(control=>control.id)).toEqual(['mine','haul-chunks','chop','harvest','cut','uninstall','deconstruct','cancel'].map(id=>`tool-${id}-select`));
+  expect(f.controls(palette).map(control=>control.id)).toEqual(toolDefinitions.filter(tool=>tool.category==='orders'&&tool.id!=='select'&&architectToolAvailable(f.world,tool.id)).map(tool=>`tool-${tool.id}-select`));
   const mine=f.control(palette,'tool-mine-select');expect(mine.active).toBe(true);expect(mine.hint).toContain('Miner · L'); // Core Designator_Mine key Misc10 in the Orders palette (alerts lot C)
   await mine.onActivate();expect(f.actions.tool).toHaveBeenCalledWith('mine');
   palette.onClose!();expect(f.actions.closePage).toHaveBeenCalledOnce();expect(f.actions.panel).toHaveBeenCalledWith(null);

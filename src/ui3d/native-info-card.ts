@@ -80,6 +80,6 @@ export function buildNativeInfoCard(source:NativeInfoSource,view:NativeInfoView,
     }else rows.push({id:'info-explanation-text',label:active?'Aucune statistique ne correspond à la recherche. Tous les faits restent dans la liste.':'Aucune statistique disponible pour cet élément.',region:'details'});
     rows.push({id:'info-search',label:'Rechercher une statistique',region:'toolbar',hint:active?`${matches.size} résultat(s) sur ${facts.length}`:'Rechercher dans les caractéristiques et leurs explications.',input:{value:view.query,placeholder:'Rechercher une statistique',maxLength:160,onChange:bindings.search,onCommit:bindings.search},controls:view.query?[{...button('info-search-clear','Effacer',()=>bindings.search(''),'Effacer la recherche'),icon:'cancel',presentation:'icon'}]:undefined});
   }else if(requested)rows.push(...requested.rows.map(row=>({...row,region:'details' as const})));
-  return {id:source.id,title:source.title,layout:'info',modal:true,width:NATIVE_INFO.width,height:NATIVE_INFO.height,infoCard:{section,icon:source.icon,focusRow},contentKey:JSON.stringify([section,view.query]),detailsKey:selectedId??section,rows,
+  return {id:source.id,title:source.title,layout:'info',modal:true,forcePause:true,width:NATIVE_INFO.width,height:NATIVE_INFO.height,infoCard:{section,icon:source.icon,focusRow},contentKey:JSON.stringify([section,view.query]),detailsKey:selectedId??section,rows,
     actions:[button(source.backId??'info-back','Retour',bindings.back,'Revenir à la sélection et à son onglet')],onClose:bindings.back,closeOwnsNavigation:true};
 }

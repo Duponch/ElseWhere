@@ -8,7 +8,8 @@ import {readableUiInk,uiTintedSurface} from './ui-theme';
 import {applyNativeHudButtonPose} from './native-hud-art';
 import {applyNativeMapToolHover} from './native-map-tool-hover';
 import {createNativeTextLexicon,tokenizeNativeText,NATIVE_TEXT_STYLES,type NativeTextLexicon,type NativeTextEntity,type NativeTextSpan} from './native-rich-text';
-import type {NativeControl,NativeControlStyle,NativeGesture,NativePage,NativeRow,NativeShipCurtainPhase298} from './native-contract';
+import type {NativeControl,NativeControlStyle,NativeGesture,NativePage,NativePaintValue,NativeRow,NativeShipCurtainPhase298} from './native-contract';
+import {architectDismissPresses} from '../ui/map-interaction-shortcuts';
 import {NativeGlobe} from './NativeGlobe';
 import {NativeOverlayCache} from './NativeOverlayCache';
 import {NativeDamageTracker} from './NativeDamageTracker';
@@ -42,6 +43,16 @@ const tradeNumber=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2});
 const PANEL_IDS=['architect','work','schedule','assign','animals','wildlife','research','quests','world','history','factions','menu'] as const;
 type NativePanelId=typeof PANEL_IDS[number];
 type Hit={piece:CardboardPiece;control?:NativeControl;input?:NonNullable<NativeRow['input']>;region?:NativeRect};
+type NativeSlider=NonNullable<NativeControl['slider']>;
+type SliderDrag={pointerId:number;controlId:string;piece:CardboardPiece;left:number;right:number;slider:NativeSlider;thumb:0|1;values:[number,number?]};
+type Notice={piece:CardboardPiece;timer:ReturnType<typeof setTimeout>};
+const sliderInset=(width:number)=>Math.min(12,width*.15);
+function sliderValueAt(slider:NativeSlider,fraction:number):number{
+  const position=THREE.MathUtils.clamp(fraction,0,1);
+  const raw=slider.min+position*(slider.max-slider.min);
+  const stepped=Number((slider.min+Math.round((raw-slider.min)/slider.step)*slider.step).toPrecision(12));
+  return position===1?slider.max:THREE.MathUtils.clamp(stepped,slider.min,slider.max);
+}
 type PagePiece={piece:CardboardPiece;hit:Hit;geometry:string;paint:string};
 type FloatMenuView={page:NativePage;box?:NativePageBox;pieces:CardboardPiece[];controls:Hit[];materials:NativeOpacityMaterial[];opacity:number;scroll:number;focus?:string};
 /** Parked page pieces: at most this many, and this many canvas pixels (each
@@ -53,6 +64,9 @@ const PARKED_PAGE_PIECES=6000,PARKED_PAGE_PIXELS=16_000_000,PARKED_PIECE_MAX_PIX
 const pagePiecePixels=(piece:CardboardPiece):number=>(piece.userData.wPx??0)*(piece.userData.hPx??0);
 export interface NativeStageOptions {
   onPanel:(panel:NativePanelId)=>void;
+  onMapPressOutsideTab?:()=>void;
+  onForcePause?:(active:boolean)=>void;
+  onDisabled?:(message:string)=>void;
   onEscape:()=>void;
   /** Escape key on the current page (null: none). True when the host handled
    * one level itself (Core: the top window, then the armed designator, then
@@ -116,7 +130,10 @@ export class NativeStage {
   private extraAnimating=false;
   private lastPointer={x:-1,y:-1};
   private scrollbarDrag:{pointerId:number;startY:number;scroll:number;travel:number;max:number}|undefined;
-  private paintDrag:{pointerId:number;group:string;indices:Set<number>;onPaint:NonNullable<NativeControl['paint']>['onPaint']}|undefined;
+  private paintDrag:{pointerId:number;group:string;value:NativePaintValue;seen:Set<string|number>}|undefined;
+  private paintPending:Promise<void>|undefined;
+  private sliderDrag:SliderDrag|undefined;
+  private portraitDrag:{pointerId:number;piece:CardboardPiece;x:number;y:number;target?:CardboardPiece}|undefined;
   /** Core ReorderableWidget: a press on a reorderable entry becomes a drag
    * after 5 points of movement; until then it is an ordinary click. */
   private reorderDrag:{pointerId:number;control:NativeControl;reorder:NonNullable<NativeControl['reorder']>;piece:CardboardPiece;x:number;y:number;began:boolean;grab:{x:number;y:number};target?:number}|undefined;
@@ -146,7 +163,7 @@ export class NativeStage {
   private down:{piece:CardboardPiece;controlId?:string;outsidePage?:string;pageId?:string;layout?:NativePageBox;pose:NativeHitPose;pointerId:number;x:number;y:number}|null=null;
   private hoverPose:{piece:CardboardPiece;pose:NativeHitPose;pageId?:string}|undefined;
   private dismissedPointer:number|undefined;
-  private worldPress:{pointerId:number;button:number}|undefined;
+  private worldPress:{pointerId:number;button:number;x?:number;y?:number}|undefined;
   private focusIndex=-1;
   private pageControls:Hit[]=[];
   private scroll=0;
@@ -213,8 +230,9 @@ export class NativeStage {
   private fontRequest=0;
   private devBarGroup?:THREE.Group;
   private devBarPieces:CardboardPiece[]=[];
-  private notice:CardboardPiece|undefined;
-  private noticeTimer:ReturnType<typeof setTimeout>|undefined;
+  private readonly notices:Notice[]=[];
+  private noticeSerial=0;
+  private activePanel:string|null=null;
   private globe:NativeGlobe|undefined;
   private globeDrag:{pointerId:number;x:number;y:number;startX:number;startY:number}|undefined;
   private readonly selectionBox=new THREE.Group();
@@ -297,6 +315,12 @@ export class NativeStage {
     this.listen(document,'pointermove',event=>this.pointerMove(event as PointerEvent),true);
     this.listen(document,'pointerdown',event=>this.pointerDown(event as PointerEvent),true);
     this.listen(document,'pointerup',event=>this.pointerUp(event as PointerEvent),true);
+    this.listen(document,'dblclick',event=>{
+      if(this.hudRoot.visible===false&&!this.frontVisible)return;
+      const {clientX,clientY,shiftKey,button}=event as MouseEvent,hit=this.hit(clientX,clientY);
+      if(hit?.piece.userData.nativePortrait&&button===0)this.activate(hit,false,{shift:shiftKey,double:true});
+      if(this.frontVisible||this.page?.modal||hit)this.swallow(event);
+    },true);
     this.listen(document,'pointercancel',event=>this.cancelPointer((event as PointerEvent).pointerId),true);
     this.listen(window,'blur',()=>{this.cancelPress();this.setPointerOverUi(true);this.hover(null);setNativeCursor(document.documentElement,undefined);});
     this.listen(document,'keydown',event=>this.keyDown(event as KeyboardEvent),true);
@@ -372,6 +396,7 @@ export class NativeStage {
     else{this.ownRenderer.domElement.style.display='none';if(this.frameId){cancelAnimationFrame(this.frameId);this.frameId=0;}this.standby.setActive(false);}
   }
   setPanel(id:string|null):void{
+    this.activePanel=id;
     this.management.forEach((piece,index)=>{const active=PANEL_IDS[index]===id;if(piece.userData.active!==active){piece.setActive(active);this.moving.add(piece);}});this.invalidate();
   }
   /** World units per CSS pixel at the HUD plane, for a piece added straight to
@@ -409,7 +434,7 @@ export class NativeStage {
     if(this.page?.layout!=='map-search')return;const hit=this.pageControls.find(hit=>hit.input&&hit.piece.userData.nativeId==='map-search-input');if(hit)this.beginEdit(hit);
   }
   private cameraWorldPoint(x:number,y:number):boolean{
-    if(!this.hasOpenGamePage()||this.dropdown||this.editor)return false;
+    if(!this.hasOpenGamePage()||this.dropdown||this.editor||this.page?.modal)return false;
     const lx=x/this.displayScale,ly=y/this.displayScale;
     if(this.pageContains(lx,ly)||this.floatMenu?.box&&!pressOutsideFloatMenu(this.floatMenu.box,lx,ly))return false;
     // Modal activation can filter HUD controls, but camera gestures must still
@@ -458,7 +483,9 @@ export class NativeStage {
     }
     const contentChanged=page?.contentKey!==this.page?.contentKey,navigationChanged=page?.navigationKey!==this.page?.navigationKey,detailsChanged=page?.detailsKey!==this.page?.detailsKey;
     const same=page?.id===this.page?.id,ownerChanged=page?.visual?.surface!==this.page?.visual?.surface||page?.visual?.roads!==this.page?.visual?.roads;
+    const wasPaused=!!this.page?.forcePause;
     this.page=page;if(!same){this.activationSerial++;this.cancelPress();this.hover(null);this.focusIndex=-1;this.scroll=0;this.regionOffsets.navigation=this.regionOffsets.details=this.regionOffsets.graph=this.regionOffsets.toolbar=this.graphX=this.paletteX=this.setupDetailsX=0;this.researchFocusKey=this.infoFocusKey=undefined;this.closeDropdown();}else if(contentChanged){this.cancelPress();this.scroll=0;this.infoFocusKey=undefined;}
+    if(wasPaused!==!!page?.forcePause)this.options.onForcePause?.(!!page?.forcePause);
     if(navigationChanged&&page?.navigationKey!==undefined)this.regionOffsets.navigation=0;
     if(page?.detailsKey!==undefined&&(detailsChanged||contentChanged)){this.regionOffsets.details=0;this.setupDetailsX=0;}
     this.toolsDock.children.forEach((object,index)=>{const piece=object as CardboardPiece,active=page?.palette===(index===0?'orders':'zones');if(piece.userData.active!==active)piece.setActive(active,active?PALETTE.ochre:PALETTE.sageMountain);});
@@ -476,7 +503,7 @@ export class NativeStage {
     const chosen=`${JSON.stringify(name)}, "Segoe UI", sans-serif`;
     if(chosen===this.textFontFamily)return;
     this.textFontFamily=chosen;const request=++this.fontRequest;
-    const repaint=()=>{if(this.closed||request!==this.fontRequest)return;this.textFontRevision++;this.rebuildPage(true);this.rebuildFloatMenu();this.notice?.redraw();this.hintPiece?.redraw();this.refreshWorldReadout();this.refreshEnvironmentStats();this.editRepaint?.();this.invalidate();};
+    const repaint=()=>{if(this.closed||request!==this.fontRequest)return;this.textFontRevision++;this.rebuildPage(true);this.rebuildFloatMenu();for(const {piece} of this.notices)piece.redraw();this.hintPiece?.redraw();this.refreshWorldReadout();this.refreshEnvironmentStats();this.editRepaint?.();this.invalidate();};
     repaint();
     const fonts=document.fonts;if(!fonts)return;
     const regular=nativeFontPx(NATIVE_TEXT.medium,JSON.stringify(name)),bold=nativeFontPx(NATIVE_TEXT.medium,JSON.stringify(name),true);
@@ -485,7 +512,7 @@ export class NativeStage {
   refreshTheme(previous:import('./prototype-art').CardboardUiPalette):void{
     if(this.closed)return;
     this.art.refreshTheme(previous);this.textFontRevision++;
-    this.rebuildPage(true);this.rebuildFloatMenu();this.notice?.redraw();this.hintPiece?.redraw();this.refreshWorldReadout();this.refreshEnvironmentStats();this.editRepaint?.();this.overlayCache.invalidate();this.sceneRevision++;this.invalidate();
+    this.rebuildPage(true);this.rebuildFloatMenu();for(const {piece} of this.notices)piece.redraw();this.hintPiece?.redraw();this.refreshWorldReadout();this.refreshEnvironmentStats();this.editRepaint?.();this.overlayCache.invalidate();this.sceneRevision++;this.invalidate();
   }
   /** Every text is drawn in a role of the interface scale (native-ui-scale.ts);
    * `scale` only follows a painted texture's own resolution or a glyph. */
@@ -563,14 +590,55 @@ export class NativeStage {
     if(piece.userData.basePos.x!==x||piece.userData.basePos.y!==y||piece.userData.basePos.z!==z){piece.setBaseTransform(x,y,z);changed=true;}
     if(!piece.visible){piece.visible=true;changed=true;}if(changed){this.sceneRevision++;this.invalidate();}
   }
-  showNotice(message:string,error=false):void{
-    clearTimeout(this.noticeTimer);if(this.notice)this.unregister(this.notice);
+  showNotice(message:string,error=false,target?:()=>void):void{
     const width=Math.min(this.width-32,460,Math.max(120,this.measure(message,NATIVE_TEXT.small)+24)),lines=wrapNativeText(message,width-24,this.measure,NATIVE_TEXT.small),height=lines.length*17+20;
     const w=width*.01,h=height*.01;
-    const piece=this.art.createPiece({w,h,seed:1881,uvPadding:1,textureWidth:Math.ceil(width*2),textureHeight:Math.ceil(height*2),bgColor:error?'#e2b59a':PALETTE.creamPaper,depth:.046,bevel:.038,surface:'panel',
+    const piece=this.art.createPiece({w,h,seed:1881,uvPadding:1,textureWidth:Math.ceil(width*2),textureHeight:Math.ceil(height*2),bgColor:error?'#e2b59a':PALETTE.creamPaper,depth:.046,bevel:.038,surface:'panel',interactive:true,
       drawFn:(ctx,wp,hp)=>{ctx.save();ctx.scale(wp/width,hp/height);ctx.fillStyle=PALETTE.inkDark;ctx.font=this.font('small');ctx.textAlign='left';lines.forEach((line,index)=>ctx.fillText(line,12,23+index*17,width-24));ctx.restore();}});
-    piece.setBaseTransform(0,-1.0,.35);this.anchors.topCenter.add(piece);this.notice=piece;this.invalidate();
-    this.noticeTimer=setTimeout(()=>{if(this.notice===piece){this.unregister(piece);this.notice=undefined;this.invalidate();}},error?8000:4000);
+    const id=`message:${++this.noticeSerial}`;
+    piece.userData.nativeId=id;
+    piece.userData.tooltip=message;
+    this.register(piece,{id,label:message,onActivate:()=>target?.(),onSecondary:()=>this.dismissNotice(piece)});
+    this.hudRoot.add(piece);
+    this.notices.unshift({piece,timer:setTimeout(()=>this.dismissNotice(piece),error?8000:4000)});
+    if(this.notices.length>12)this.dismissNotice(this.notices.at(-1)!.piece);
+    this.layoutNotices();
+  }
+  private dismissNotice(piece:CardboardPiece):void{
+    const index=this.notices.findIndex(entry=>entry.piece===piece);if(index<0)return;
+    clearTimeout(this.notices[index]!.timer);this.notices.splice(index,1);this.unregister(piece);
+    this.layoutNotices();
+  }
+  clearNotices():void{
+    for(const {piece,timer} of this.notices.splice(0)){clearTimeout(timer);this.unregister(piece);}
+    this.invalidate();
+  }
+  private layoutNotices():void{
+    const z=1.2,factor=1-z/HUD_DISTANCE,scale=this.uiScale*factor,inset=NATIVE_SPACE.inset;
+    let top=inset;
+    for(const {piece} of this.notices){
+      const {w,h}=piece.userData;
+      piece.scale.setScalar(scale);
+      piece.setBaseTransform((inset*.01+w/2-this.width*.005)*scale,(this.height*.005-top*.01-h/2)*scale,z,0);
+      top+=h*100+NATIVE_SPACE.row;
+    }
+    this.invalidate();
+  }
+  portraitsInBox(left:number,top:number,right:number,bottom:number):number[]{
+    if(this.hudRoot?.visible===false||this.frontVisible||this.page?.modal)return [];
+    const ids=new Set<number>(),a=new THREE.Vector3(),b=new THREE.Vector3();
+    this.camera.updateWorldMatrix(true,false);
+    for(const mesh of this.art.interactiveMeshes){
+      const piece=mesh.userData.widgetGroup as CardboardPiece|undefined,portrait=piece?.userData.nativePortrait;
+      if(!portrait||ids.has(portrait.id)||!piece?.visible||!piece.parent?.visible)continue;
+      piece.updateWorldMatrix(true,false);
+      const {w,h}=piece.userData;
+      a.set(-w/2,h/2,0).applyMatrix4(piece.matrixWorld).project(this.camera);
+      b.set(w/2,-h/2,0).applyMatrix4(piece.matrixWorld).project(this.camera);
+      const scaleX=this.width*this.displayScale/2,scaleY=this.height*this.displayScale/2;
+      if((b.x+1)*scaleX>=left&&(a.x+1)*scaleX<=right&&(1-b.y)*scaleY>=top&&(1-a.y)*scaleY<=bottom)ids.add(portrait.id);
+    }
+    return [...ids];
   }
   /** Developer mode toolbar (Core's DebugWindowsOpener row at the top of the
    * screen): a few cardboard buttons at the top centre, only over the map.
@@ -643,6 +711,7 @@ export class NativeStage {
     this.anchors.bottomCenter.position.set(0,-halfH+(.04+this.bottomOffset)*s,0);
     placeBottomRight(this.anchors.bottomRight,halfW,halfH,s);
     this.anchors.drawerAnchor.position.set(0,-halfH,0);
+    if(this.notices.length)this.layoutNotices();
     this.rebuildFloatMenu();
     this.refreshWorldReadout();
     this.refreshEnvironmentStats();
@@ -951,10 +1020,21 @@ export class NativeStage {
       else this.setFloatMenuOpacity(floatMenuOpacity(menu.box,this.lastPointer.x,this.lastPointer.y));
     }
     if(this.editor&&event.target===this.editor)return;
+    if(this.portraitDrag?.pointerId===event.pointerId){
+      const drag=this.portraitDrag;
+      if(Math.hypot(event.clientX-drag.x,event.clientY-drag.y)>5*this.displayScale){
+        const piece=this.hit(event.clientX,event.clientY)?.piece;
+        drag.target=piece?.userData.nativePortrait?piece:undefined;
+        this.hover(drag.target??null);
+        setNativeCursor(document.documentElement,'grabbing');
+      }
+      this.swallow(event);return;
+    }
+    if(this.sliderDrag){if(this.sliderDrag.pointerId===event.pointerId)this.moveSlider(event.clientX);this.swallow(event);return;}
     if(this.reorderDrag?.pointerId===event.pointerId&&this.moveReorder(event)){this.swallow(event);return;}
     if(this.regionDrag){const drag=this.regionDrag;if(drag.pointerId!==event.pointerId)return;const value=THREE.MathUtils.clamp(drag.offset+((drag.axis==='x'?event.clientX:event.clientY)/this.displayScale-drag.start)/Math.max(1,drag.travel)*drag.max,0,drag.max);if(drag.axis==='x')this.setHorizontalOffset(drag.region,value);else this.setRegionOffset(drag.region,value);this.rebuildPage(true);this.swallow(event);this.invalidate();return;}
     if(this.scrollbarDrag){const drag=this.scrollbarDrag;if(drag.pointerId!==event.pointerId)return;this.scroll=THREE.MathUtils.clamp(drag.scroll+(event.clientY/this.displayScale-drag.startY)/Math.max(1,drag.travel)*drag.max,0,drag.max);this.rebuildPage(true);this.swallow(event);this.invalidate();return;}
-    if(this.paintDrag){if(this.paintDrag.pointerId!==event.pointerId){this.swallow(event);return;}const hit=this.hit(event.clientX,event.clientY),paint=hit?.control?.paint;if(paint?.group===this.paintDrag.group){this.paintDrag.indices.add(paint.index);hit!.piece.userData.pressVal=.7;this.moving.add(hit!.piece);this.invalidate();}this.swallow(event);return;}
+    if(this.paintDrag){if(this.paintDrag.pointerId===event.pointerId)this.paintHit(this.hit(event.clientX,event.clientY));this.swallow(event);return;}
     if(this.worldPress?.pointerId===event.pointerId&&this.worldPress.button!==0&&event.buttons!==0){this.setPointerOverUi(false);this.clearHint();this.hover(null);return;}
     if(this.dropdown){const hit=this.hit(event.clientX,event.clientY);this.setPointerOverUi(true);this.updateHint(hit,event.clientX,event.clientY);this.hover(this.dropdown.pieces.includes(hit?.piece!)?hit!.piece:null);this.swallow(event);return;}
     if(this.worldPress?.pointerId===event.pointerId&&event.buttons!==0){this.setPointerOverUi(false);this.clearHint();this.hover(null);return;}
@@ -1076,14 +1156,12 @@ export class NativeStage {
       }
       const hit=this.hit(event.clientX,event.clientY);
       this.updateHint(hit,event.clientX,event.clientY);
-      if(event.button===0&&hit?.control&&!hit.control.disabled&&menu.pieces.includes(hit.piece)){
+      if(event.button===0&&hit?.control&&menu.pieces.includes(hit.piece)){
+        if(hit.control.disabled){this.dismissedPointer=event.pointerId;this.refuse(hit.control);return;}
         this.down={piece:hit.piece,controlId:hit.control.id,pageId:this.page?.id,layout:this.pageBox,pose:new NativeHitPose(hit.piece.userData.interactiveMeshes??[]),pointerId:event.pointerId,x:event.clientX,y:event.clientY};
         hit.piece.userData.pressVal=1;this.moving.add(hit.piece);this.invalidate();
       }
       return;
-    }
-    if((event.button===1||event.button===2)&&this.cameraWorldPoint(event.clientX,event.clientY)){
-      this.clearHint();this.hover(null);this.setPointerOverUi(false);this.worldPress={pointerId:event.pointerId,button:event.button};setNativeCursor(document.documentElement,'grabbing');return;
     }
     if(event.button===0&&this.globeHit(event.clientX,event.clientY)!==null){
       this.clearHint();
@@ -1092,6 +1170,16 @@ export class NativeStage {
     const hit=this.hit(event.clientX,event.clientY);
     this.updateHint(hit,event.clientX,event.clientY);
     const box=this.pageBox,x=event.clientX/this.displayScale,y=event.clientY/this.displayScale,inside=this.pageContains(x,y);
+    if(this.page?.modal&&!this.belongsToPage(hit)&&!inside){
+      if(this.dropdown)this.closeDropdown();
+      this.dismissedPointer=event.pointerId;this.swallow(event);return;
+    }
+    if(!hit&&!inside&&!this.frontVisible&&!this.page?.modal&&!this.dropdown&&(event.button===0||event.button===2)
+      &&(this.activePanel!=null||this.page?.id==='factions')&&this.page?.layout!=='inspector'){
+      if(event.button===2&&this.activePanel==='architect')architectDismissPresses.add(event);
+      this.options.onMapPressOutsideTab?.();
+      this.passWorldPress(event);return;
+    }
     // Map tool palettes keep empty-world presses on the renderer's gesture path.
     // Actual UI hits and release-over-UI cancellation retain their ordinary rules.
     const paletteWorldPress=event.button===0&&event.isPrimary&&!!box&&!hit&&!inside&&this.worldVisible&&!this.frontVisible&&!this.editor&&!this.dropdown&&!this.page?.modal
@@ -1103,8 +1191,8 @@ export class NativeStage {
       &&this.page?.layout==='inspector';
     const searchWorldPress=event.button===0&&event.isPrimary&&!!box&&!hit&&!inside&&this.worldVisible&&!this.frontVisible&&!this.dropdown&&this.page?.layout==='map-search';
     if(searchWorldPress&&this.editor)void this.finishEdit(true);
-    const outside=!paletteWorldPress&&!inspectorWorldPress&&!searchWorldPress&&event.button===0&&this.page&&this.page.closable!==false&&!this.belongsToPage(hit)&&(!inside||!!hit)?this.page.id:undefined;
-    if(outside&&(!hit||hit.piece.userData.nativeStatic||hit.control?.disabled||this.dropdown&&!this.dropdown.pieces.includes(hit.piece))){
+    const outside=!paletteWorldPress&&!inspectorWorldPress&&!searchWorldPress&&event.button===0&&this.page&&!this.page.modal&&this.page.closable!==false&&!this.belongsToPage(hit)&&(!inside||!!hit)?this.page.id:undefined;
+    if(outside&&(!hit||hit.piece.userData.nativeStatic||this.dropdown&&!this.dropdown.pieces.includes(hit.piece))){
       this.dismissPage();this.dismissedPointer=event.pointerId;this.swallow(event);return;
     }
     if(this.dropdown&&!this.dropdown.pieces.includes(hit?.piece!)){this.closeDropdown();this.swallow(event);return;}
@@ -1122,35 +1210,59 @@ export class NativeStage {
     }
     this.setPointerOverUi(!!hit&&hit.piece!==this.worldReadout||this.frontVisible||!!this.page?.modal);
     if(hit||this.frontVisible||this.page?.modal)this.gesture();
-    if(!hit){if(this.frontVisible||this.page?.modal)this.swallow(event);else{this.worldPress={pointerId:event.pointerId,button:event.button};if(event.button!==0)setNativeCursor(document.documentElement,'grabbing');}return;}
+    if(!hit){if(this.frontVisible||this.page?.modal)this.swallow(event);else this.passWorldPress(event);return;}
     this.swallow(event);
+    if(event.button===2&&hit.piece.userData.nativePortrait){
+      this.portraitDrag={pointerId:event.pointerId,piece:hit.piece,x:event.clientX,y:event.clientY};return;
+    }
     // Right click on a HUD alert card: previous culprit (Core Alert.OnClick).
     if(event.button===2&&!hit.control?.disabled&&typeof hit.piece.userData.onSecondary==='function'){hit.piece.userData.onSecondary();this.invalidate();return;}
     // Right click on a control that has its own secondary meaning (Core work
     // cells and columns), acted on press like Core's MouseDown.
-    if(event.button===2&&!hit.control?.disabled&&hit.control?.onSecondary){this.secondary(hit,{shift:event.shiftKey,ctrl:event.ctrlKey});return;}
+    if(event.button===2&&!hit.control?.disabled&&hit.control?.onSecondary){this.secondary(hit,this.pointerGesture(event));return;}
     if(event.button!==0)return;
     if(hit.piece.userData.nativeStatic)return;
-    if(hit.control?.disabled)return;
+    if(hit.control?.disabled){this.dismissedPointer=event.pointerId;this.refuse(hit.control);return;}
+    if(hit.control?.slider){this.beginSlider(hit,event);return;}
     if(hit.control?.reorder)this.reorderDrag={pointerId:event.pointerId,control:hit.control,reorder:hit.control.reorder,piece:hit.piece,x:event.clientX,y:event.clientY,began:false,grab:{x:0,y:0}};
-    if(hit.control?.paint){const paint=hit.control.paint;this.paintDrag={pointerId:event.pointerId,group:paint.group,indices:new Set([paint.index]),onPaint:paint.onPaint};hit.piece.userData.pressVal=.7;this.moving.add(hit.piece);this.invalidate();return;}
-    const id=hit.control?.id??String(hit.piece.userData.nativeId),switchesPage=id.startsWith('tab:')||id.startsWith('map-dock:')||id.startsWith('dev-bar-')||id.startsWith('hud:speed:');
+    if(hit.control?.paint){
+      const paint=hit.control.paint;this.paintDrag={pointerId:event.pointerId,group:paint.group,value:paint.value,seen:new Set()};
+      this.paintHit(hit);return;
+    }
+    const id=hit.control?.id??String(hit.piece.userData.nativeId),switchesPage=!!hit.piece.userData.nativePortrait||id.startsWith('tab:')||id.startsWith('map-dock:')||id.startsWith('dev-bar-')||id.startsWith('hud:speed:');
     this.down={piece:hit.piece,controlId:hit.control?.id,outsidePage:switchesPage?undefined:outside,pageId:this.page?.id,layout:this.pageBox,pose:new NativeHitPose(hit.piece.userData.interactiveMeshes??[]),pointerId:event.pointerId,x:event.clientX,y:event.clientY};
     hit.piece.userData.pressVal=1;this.moving.add(hit.piece);this.invalidate();
   }
   private pointerUp(event:PointerEvent):void{
     if(this.hudRoot?.visible===false&&!this.frontVisible)return;
     if(this.dismissedPointer===event.pointerId){this.dismissedPointer=undefined;this.swallow(event);return;}
+    if(this.portraitDrag){
+      if(this.portraitDrag.pointerId===event.pointerId){
+        const {piece,target}=this.portraitDrag;this.portraitDrag=undefined;this.hover(null);
+        const destination=target?.userData.nativePortrait;
+        if(destination&&target!==piece)piece.userData.nativePortrait?.reorder(destination.id);
+        this.updatePointerCursor();
+      }
+      this.swallow(event);return;
+    }
+    if(this.sliderDrag){
+      if(this.sliderDrag.pointerId===event.pointerId){this.moveSlider(event.clientX);this.finishSlider(true);}
+      this.swallow(event);return;
+    }
     if(this.reorderDrag?.pointerId===event.pointerId){const drag=this.reorderDrag;this.reorderDrag=undefined;if(drag.began){this.swallow(event);this.finishReorder(drag);return;}}
     if(this.floatMenuDrag){if(this.floatMenuDrag.pointerId===event.pointerId)this.floatMenuDrag=undefined;this.swallow(event);return;}
     if(this.regionDrag){if(this.regionDrag.pointerId===event.pointerId){this.regionDrag=undefined;this.updatePointerCursor(this.hit(event.clientX,event.clientY));}this.swallow(event);return;}
     if(this.scrollbarDrag){if(this.scrollbarDrag.pointerId===event.pointerId){this.scrollbarDrag=undefined;this.updatePointerCursor(this.hit(event.clientX,event.clientY));}this.swallow(event);return;}
-    if(this.paintDrag){const drag=this.paintDrag;this.swallow(event);if(drag.pointerId===event.pointerId){this.paintDrag=undefined;const values=[...drag.indices],from=Math.min(...values),to=Math.max(...values);void Promise.resolve(drag.onPaint(Array.from({length:to-from+1},(_,i)=>from+i))).catch(error=>this.options.onError(String(error)));}return;}
+    if(this.paintDrag){if(this.paintDrag.pointerId===event.pointerId){this.paintHit(this.hit(event.clientX,event.clientY));this.paintDrag=undefined;}this.swallow(event);return;}
     if(this.worldPress?.pointerId===event.pointerId){
       const world=this.worldPress;this.worldPress=undefined;this.syncEnvironmentHover();
       this.updatePointerCursor();
-      if(world.button===0&&(this.hit(event.clientX,event.clientY)||this.globeHit(event.clientX,event.clientY)!==null||this.frontVisible||this.page?.modal)){
-        this.options.onCancelWorldInteraction?.();this.swallow(event);
+      if(world.button===0){
+        const hit=this.hit(event.clientX,event.clientY),portraitBox=hit?.piece.userData.nativePortrait&&world.x!==undefined&&world.y!==undefined
+          &&Math.hypot(event.clientX-world.x,event.clientY-world.y)>6;
+        if((hit&&!portraitBox)||this.globeHit(event.clientX,event.clientY)!==null||this.frontVisible||this.page?.modal){
+          this.options.onCancelWorldInteraction?.();this.swallow(event);
+        }
       }
       return;
     }
@@ -1165,15 +1277,79 @@ export class NativeStage {
     if(down.pointerId!==event.pointerId||Math.hypot(event.clientX-down.x,event.clientY-down.y)>12)return;
     if(hit?.piece!==down.piece&&down.pageId===this.page?.id&&down.layout===this.pageBox&&this.acquiredHitLive(down.piece)&&!this.insetControls.has(down.piece)&&down.pose.intersects(this.raycaster))hit=this.hits.get(down.piece.userData.mesh)??{piece:down.piece};
     if(hit?.piece!==down.piece||hit?.control?.id!==down.controlId)return;
-    const page=this.page,id=hit.control?.id??String(hit.piece.userData.nativeId??'');
+    const page=this.page;
     // Core: the time controls never close the inspect pane (second lot of the windows: V486 hid it).
     if(down.outsidePage&&page?.id===down.outsidePage)this.dismissPage();
-    this.activate(hit,false,{shift:event.shiftKey,ctrl:event.ctrlKey});
+    this.activate(hit,false,this.pointerGesture(event));
+  }
+  private pointerGesture(event:PointerEvent):NativeGesture{return {shift:event.shiftKey,ctrl:event.ctrlKey,x:event.clientX,y:event.clientY};}
+  private passWorldPress(event:PointerEvent):void{
+    this.clearHint();this.hover(null);this.setPointerOverUi(false);
+    this.worldPress={pointerId:event.pointerId,button:event.button,x:event.clientX,y:event.clientY};
+    if(event.button!==0)setNativeCursor(document.documentElement,'grabbing');
+  }
+  private refuse(control:NativeControl):void{
+    if(control.readOnly)return;
+    const message=`Commande désactivée : ${control.disabledReason??(control.hint||`« ${control.label} » est indisponible dans l’état actuel.`)}`;
+    if(this.options.onDisabled)this.options.onDisabled(message);else this.showNotice(message,true);
+  }
+  private runInteraction(action:()=>void|Promise<unknown>):void{
+    void (async()=>action())().catch(error=>{if(!this.closed)this.options.onError(error instanceof Error?error.message:String(error));});
+  }
+  private paintHit(hit:Hit|undefined):void{
+    const drag=this.paintDrag,control=hit?.control,paint=control?.paint;
+    if(!drag||!hit||!control||control.disabled||!paint||paint.group!==drag.group)return;
+    const target=paint.target??control.id;
+    if(drag.seen.has(target))return;
+    drag.seen.add(target);
+    if(this.options.allowActivate&&!this.options.allowActivate(control.id,control))return;
+    hit.piece.userData.pressVal=.7;this.moving.add(hit.piece);this.invalidate();
+    this.options.onActivate?.(control.id);
+    const serial=this.activationSerial;
+    const apply=async()=>{if(!this.closed&&serial===this.activationSerial)await paint.apply(drag.value);};
+    const work=this.paintPending?this.paintPending.then(apply):apply();
+    const pending=work.catch(error=>{if(!this.closed)this.options.onError(error instanceof Error?error.message:String(error));});
+    this.paintPending=pending;
+    void pending.then(()=>{if(this.paintPending===pending)this.paintPending=undefined;});
+  }
+  private beginSlider(hit:Hit,event:PointerEvent):void{
+    const control=hit.control!,slider=control.slider!;
+    if(this.options.allowActivate&&!this.options.allowActivate(control.id,control))return;
+    const piece=hit.piece,width=piece.userData.w;
+    piece.updateWorldMatrix(true,false);
+    const edge=(x:number)=>(new THREE.Vector3(x,0,0).applyMatrix4(piece.matrixWorld).project(this.camera).x+1)*this.width*this.displayScale/2;
+    const inset=sliderInset(width*100)*.01,left=edge(-width/2+inset),right=edge(width/2-inset);
+    const values:[number,number?]=typeof slider.value==='number'?[slider.value]:[...slider.value];
+    const value=sliderValueAt(slider,(event.clientX-left)/Math.max(1,right-left));
+    // At an overlap a click to the right can still pull out the upper thumb.
+    const thumb=values[1]!==undefined&&(values[0]===values[1]?value>values[0]:Math.abs(value-values[1])<Math.abs(value-values[0]))?1:0;
+    this.sliderDrag={pointerId:event.pointerId,controlId:control.id,piece,left,right,slider,thumb,values};
+    this.options.onActivate?.(control.id);
+    this.moveSlider(event.clientX);
+  }
+  private moveSlider(x:number):void{
+    const drag=this.sliderDrag;if(!drag)return;
+    const {left,right,slider,thumb,values}=drag;
+    let value=sliderValueAt(slider,(x-left)/Math.max(1,right-left));
+    if(values[1]!==undefined)value=thumb===0?Math.min(value,values[1]):Math.max(value,values[0]);
+    if(values[thumb]===value)return;
+    values[thumb]=value;drag.piece.redraw();this.invalidate();
+  }
+  private finishSlider(commit:boolean):void{
+    const drag=this.sliderDrag;if(!drag)return;
+    this.sliderDrag=undefined;
+    drag.piece.redraw();this.invalidate();
+    if(!commit)return;
+    const control=this.pageControls.find(hit=>hit.control?.id===drag.controlId)?.control;
+    if(control?.slider&&!control.disabled){
+      const [low,high]=drag.values,value=control.slider.value;
+      if(typeof value==='number'?value!==low:value[0]!==low||value[1]!==high)this.runInteraction(()=>control.slider!.update(low,high));
+    }
   }
   private belongsToPage(hit:Hit|undefined):boolean{if(!hit)return false;if(this.dropdown?.pieces.includes(hit.piece))return true;for(let parent:THREE.Object3D|null=hit.piece;parent;parent=parent.parent)if(parent===this.pageGroup)return true;return false;}
   private dismissPage():void{const page=this.page;if(!page||page.closable===false)return;this.activationSerial++;this.closeDropdown();this.clearHint();try{page.onClose?.();if((!this.frontVisible||!page.onClose)&&!(page.closeOwnsNavigation&&page.onClose))this.options.onEscape();}catch(error){this.options.onError(String(error));}}
-  private cancelPress():void{this.cancelReorder();this.down=null;this.dismissedPointer=undefined;this.globeDrag=undefined;this.scrollbarDrag=undefined;this.regionDrag=undefined;this.floatMenuDrag=undefined;this.paintDrag=undefined;if(this.worldPress)this.options.onCancelWorldInteraction?.();this.worldPress=undefined;}
-  private cancelPointer(pointerId:number):void{const active=this.down??this.regionDrag??this.scrollbarDrag??this.paintDrag??this.floatMenuDrag??this.globeDrag??this.worldPress;if(!active||active.pointerId===pointerId)this.cancelPress();}
+  private cancelPress():void{this.cancelReorder();this.finishSlider(false);this.portraitDrag=undefined;this.down=null;this.dismissedPointer=undefined;this.globeDrag=undefined;this.scrollbarDrag=undefined;this.regionDrag=undefined;this.floatMenuDrag=undefined;this.paintDrag=undefined;if(this.worldPress)this.options.onCancelWorldInteraction?.();this.worldPress=undefined;}
+  private cancelPointer(pointerId:number):void{const active=this.down??this.regionDrag??this.scrollbarDrag??this.paintDrag??this.sliderDrag??this.portraitDrag??this.floatMenuDrag??this.globeDrag??this.worldPress;if(!active||active.pointerId===pointerId)this.cancelPress();}
   /** Entries of a reorderable group, in page points and list order. */
   private reorderEntries(group:string):{index:number;x:number;top:number;width:number;height:number}[]{
     const box=this.pageBox;if(!box)return [];
@@ -1278,6 +1454,9 @@ export class NativeStage {
       if(this.options.allowActivate&&!this.options.allowActivate(id,live.control))return;
       if(live.input){this.beginEdit(live);return;}
       if(live.control?.select){this.openDropdown(live);return;}
+      if(live.piece.userData.nativePortrait){
+        this.options.onActivate?.(id);live.piece.userData.nativePortrait.click(gesture??{shift:false});return;
+      }
       const action=live.control?.onActivate??live.piece.userData.onClick;
       if(action){
         if(dismissInspector&&this.page&&this.page.id===pageId&&!this.frontVisible&&!this.page.modal&&this.page.closable!==false){
@@ -1344,7 +1523,8 @@ export class NativeStage {
     if(event.key==='Escape'&&event.repeat){this.swallow(event);return;}
     if(this.floatMenu){
       if(event.key==='Escape'){this.swallow(event);this.closeFloatMenu();return;}
-      if(event.key==='Tab'||event.key==='ArrowDown'||event.key==='ArrowUp'){
+      if(event.key==='Tab'&&!this.frontVisible&&!this.page?.modal)this.closeFloatMenu();
+      else if(event.key==='Tab'||event.key==='ArrowDown'||event.key==='ArrowUp'){
         this.swallow(event);this.floatMenuFocus(event.key==='ArrowUp'||event.key==='Tab'&&event.shiftKey?-1:1);return;
       }
       if(event.key==='Enter'||event.key===' '){
@@ -1357,9 +1537,13 @@ export class NativeStage {
       if(search){this.swallow(event);this.closeDropdown();this.activate(search);return;}
     }
     if(this.editor&&event.target===this.editor)return;
-    if(this.dropdown){if(event.key==='Escape'||event.key==='Tab'){this.swallow(event);this.closeDropdown();return;}if(['ArrowDown','ArrowUp','Home','End','Enter',' '].includes(event.key)){this.swallow(event);this.dropdownKey(event.key);return;}}
+    if(this.dropdown){
+      if(event.key==='Tab'&&!this.frontVisible&&!this.page?.modal)this.closeDropdown();
+      else if(event.key==='Escape'||event.key==='Tab'){this.swallow(event);this.closeDropdown();return;}
+      else if(['ArrowDown','ArrowUp','Home','End','Enter',' '].includes(event.key)){this.swallow(event);this.dropdownKey(event.key);return;}
+    }
     if(event.key==='Escape'){
-      this.activationSerial++;if(this.paintDrag||this.scrollbarDrag||this.regionDrag||this.reorderDrag?.began){this.cancelPress();this.swallow(event);return;}
+      this.activationSerial++;if(this.paintDrag||this.sliderDrag||this.portraitDrag||this.scrollbarDrag||this.regionDrag||this.reorderDrag?.began){this.cancelPress();this.swallow(event);return;}
       this.swallow(event);const cancel=this.page?.onCancel;
       if(cancel){if(!event.repeat){this.gesture();this.options.onActivate?.('page:cancel');cancel();}return;}
       if(this.page?.closable===false)return;
@@ -1367,16 +1551,25 @@ export class NativeStage {
       if(this.options.onEscapeKey?.(this.page??null))return;
       if(this.page?.onClose)this.page.onClose();else this.options.onEscape();return;
     }
-    if(event.key==='Tab'&&(this.page||this.frontVisible)){
+    if(event.key==='Tab'&&(this.page?.modal||this.page?.layout==='setup'||this.frontVisible)){
       if(!event.repeat)this.gesture();
       this.swallow(event);const list=this.pageControls.filter(hit=>!hit.control?.disabled);if(!list.length)return;
       if(this.focusIndex>=0&&list[this.focusIndex])this.hover(null);
       this.focusNextControl(event.shiftKey?-1:1);return;
     }
+    if(event.key==='Enter'&&this.page?.onAccept){
+      this.swallow(event);if(!event.repeat&&!event.isComposing){this.gesture();this.acceptPage(this.page.id);}return;
+    }
     if((event.key==='Enter'||event.key===' ')&&this.focusIndex>=0&&this.page){
       const hit=this.pageControls.filter(item=>!item.control?.disabled)[this.focusIndex];if(hit){this.swallow(event);if(!event.repeat){this.gesture();this.activate(hit,false,{shift:event.shiftKey,ctrl:event.ctrlKey});}}return;
     }
     if(this.frontVisible||this.page?.modal){if(!event.repeat)this.gesture();this.swallow(event);}
+  }
+  private acceptPage(id:string):void{
+    const page=this.page;
+    if(page?.id!==id||!page.onAccept)return;
+    if(this.options.allowActivate&&!this.options.allowActivate('page:accept',undefined))return;
+    this.options.onActivate?.('page:accept');this.runInteraction(page.onAccept);
   }
   private wheel(event:WheelEvent):void{
     if(this.hudRoot?.visible===false&&!this.frontVisible)return;
@@ -1393,7 +1586,7 @@ export class NativeStage {
     const region=this.regionAt(event.clientX,event.clientY);
     if(region){
       this.swallow(event);const unit=event.deltaMode===1?18:event.deltaMode===2?this.height:1;
-      if(this.pageBox?.layout==='palette')this.setHorizontalOffset(region,this.horizontalOffset(region)+(Math.abs(event.deltaX)>Math.abs(event.deltaY)?event.deltaX:event.deltaY)*unit);
+      if(this.pageBox?.layout==='palette'||this.pageBox?.layout==='research'&&region==='graph')this.setHorizontalOffset(region,this.horizontalOffset(region)+(Math.abs(event.deltaX)>Math.abs(event.deltaY)?event.deltaX:event.deltaY)*unit);
       else if((region==='graph'||this.pageBox?.layout==='table'&&(region==='catalogue'||region==='navigation')||region==='details'&&(this.page?.setupProfile==='pawns'||this.pageBox?.layout==='info'))&&(event.shiftKey||Math.abs(event.deltaX)>Math.abs(event.deltaY))){const target=region==='navigation'?'catalogue':region;this.setHorizontalOffset(target,this.horizontalOffset(target)+(event.shiftKey?event.deltaY:event.deltaX)*unit);}
       else this.setRegionOffset(region,this.regionOffset(region)+event.deltaY*unit);
       this.hover(null);this.rebuildPage(true);this.invalidate();return;
@@ -1663,10 +1856,17 @@ export class NativeStage {
       if(r.bio)this.bioTargets(r,box,cy-r.height/2,group);
       if(r.card)this.cardTargets(r,box,cy-r.height/2,group);
       const hint=row.bio||row.card?undefined:this.rowHint(row);
-      if(hint&&!row.graphNode){
+      if((hint||row.labelControl)&&!row.graphNode){
         const nameBand=box.layout==='table'&&row.region==='catalogue'?box.regions.navigation:undefined,width=nameBand?.width??r.width,left=nameBand?.x??r.x-this.horizontalOffset(row.region);
-        const piece=this.pagePiece('row-hint:'+row.id,{w:width*k,h:r.height*k,paper:false,hitOnly:true,interactive:true,drawFn:()=>{}},hint,(left+width/2-box.width/2)*k,(box.height/2-cy)*k,.025);
-        piece.userData.tooltip=hint;piece.userData.nativeStatic=true;(nameBand?this.regionGroups.navigation:group).add(piece);
+        const control=row.labelControl,labelHint=control?.hint??hint??control?.label??'';
+        const piece=this.pagePiece(control?.id??'row-hint:'+row.id,{w:width*k,h:r.height*k,paper:false,hitOnly:true,interactive:true,drawFn:()=>{}},labelHint,(left+width/2-box.width/2)*k,(box.height/2-cy)*k,.025,control);
+        piece.userData.tooltip=labelHint;piece.userData.nativeStatic=!control;(nameBand?this.regionGroups.navigation:group).add(piece);
+      }
+      const tail=box.matrixSpec?.tail??(r.matrixTail?192:0);
+      if(row.valueControl&&tail>0){
+        const control=row.valueControl,left=r.x+r.width-tail-this.horizontalOffset(row.region),hint=control.hint??control.label;
+        const piece=this.pagePiece(control.id,{w:tail*k,h:r.height*k,paper:false,hitOnly:true,interactive:true,drawFn:()=>{}},hint,(left+tail/2-box.width/2)*k,(box.height/2-cy)*k,.04,control);
+        group.add(piece);
       }
       if(row.columns){
         const columns=nativeMatrixColumns(row,r.x,r.width,row.columns.length,r.matrixTail,box.matrixSpec??box.matrixColumnWeights);
@@ -2139,7 +2339,19 @@ export class NativeStage {
       const ink=readableUiInk(control.disabled?NATIVE_INK.disabled:PALETTE.inkDark,background);
       ctx.save();ctx.scale(wp/cssW,hp/cssH);ctx.fillStyle=ink;ctx.textAlign='center';
       const icon=(cx:number,cy:number,r:number)=>drawNativeActionIcon(ctx,control.icon??(control.label==='▶'?'play':control.id),cx,cy,r,ink,PALETTE.creamPaper);
-      if(control.glyph){
+      if(control.slider){
+        const slider=control.slider,preview=this.sliderDrag?.controlId===control.id?this.sliderDrag.values:undefined;
+        const low=preview?.[0]??(typeof slider.value==='number'?slider.value:slider.value[0]);
+        const high=preview?.[1]??(typeof slider.value==='number'?undefined:slider.value[1]);
+        const inset=sliderInset(cssW),length=cssW-2*inset,cy=cssH-10;
+        const at=(value:number)=>inset+length*(value-slider.min)/Math.max(Number.EPSILON,slider.max-slider.min);
+        const format=slider.format??String;
+        ctx.font=this.font('tiny',true);
+        ctx.fillText(high===undefined?format(low):`${format(low)} – ${format(high)}`,cssW/2,Math.min(13,cssH*.4),cssW-2*inset);
+        drawMarkerLine(ctx,inset,cy,cssW-inset,cy,NATIVE_INK.subtle,1,rng);
+        drawMarkerLine(ctx,high===undefined?inset:at(low),cy,at(high??low),cy,ink,2,rng);
+        for(const value of high===undefined?[low]:[low,high])drawHandRect(ctx,at(value)-4,cy-5,8,10,PALETTE.ochre,ink,1,rng);
+      }else if(control.glyph){
         const cx=cssW/2,cy=cssH/2;
         if(control.glyph==='expand'||control.glyph==='collapse'){
           ctx.fillStyle=ink;ctx.beginPath();
@@ -2249,6 +2461,7 @@ export class NativeStage {
     const piece=this.pagePiece(control.id,{w,h,depth:.046,bevel:.038,uvPadding:1,textureWidth:Math.max(32,Math.ceil(cssW*2)),textureHeight:Math.max(32,Math.ceil(cssH*2)),bgColor:background,seed:this.seed(control.id)%CONTROL_CUT_VARIANTS+1,sharedGeometry:true,interactive:true,drawFn:draw},
       JSON.stringify([control.label,control.caption,control.passion,control.description,control.icon,control.glyph,control.color,style,node,inset?.icon,!!inset?.disabled,!!control.active,!!control.disabled,!!control.select,this.textFontRevision,control.mark,control.portraitUrl,portraitReady,control.hotKey&&bindingLabel(control.hotKey)]),x,y,z,control);
     piece.userData.nativeStyle=style;piece.userData.active=!!control.active;
+    if(control.slider)piece.userData.nativeSteady=true;
     piece.userData.nativeMapToolPose=this.page?.layout==='palette'&&style==='icon';piece.userData.nativeMapToolTitle=control.label;
     // Window tabs and the Architect's categories stay on their row (the active
     // one is coloured and underlined, not lifted like a bottom-bar button).
@@ -2266,9 +2479,19 @@ export class NativeStage {
     // Targets inside a fixed card are keyed by their target rectangles, not
     // by row.controls. When its ink has not changed, refresh the callbacks
     // from the current spec without re-laying-out or losing those hit planes.
-    const collectCardControls=(value:unknown):void=>{if(typeof value!=='object'||value===null)return;const candidate=value as Partial<NativeControl>;if(typeof candidate.id==='string'&&typeof candidate.onActivate==='function'){cardControls.set(candidate.id,candidate as NativeControl);return;}for(const child of Object.values(value))collectCardControls(child);};
+    const collectCardControls=(value:unknown):void=>{
+      if(typeof value!=='object'||value===null)return;
+      const candidate=value as Partial<NativeControl>;
+      if(typeof candidate.id==='string'&&typeof candidate.onActivate==='function'){
+        cardControls.set(candidate.id,candidate as NativeControl);
+        for(const child of candidate.cells??[])collectCardControls(child);
+        return;
+      }
+      for(const child of Object.values(value))collectCardControls(child);
+    };
     for(const row of page.rows){
-      for(const control of row.controls??[])controls.set(control.id,this.rowControl(row,control));if(row.input)inputs.set(row.id,row.input);
+      for(const control of row.controls??[])for(const entry of control.cells??[control])controls.set(entry.id,this.rowControl(row,entry));if(row.input)inputs.set(row.id,row.input);
+      for(const control of [row.labelControl,row.valueControl])if(control)controls.set(control.id,control);
       hints.set('row-hint:'+row.id,this.rowHint(row));
       row.columns?.forEach((column,index)=>{if(column.control)controls.set(column.control.id,column.control);else hints.set('column:'+row.id+':'+index,column.hint??column.label);});
       if(row.card)collectCardControls(row.card);
@@ -2281,7 +2504,7 @@ export class NativeStage {
     controls.set('page:close',this.closeControl());
     for(const record of this.retainedPagePieces.values()){
       const id=String(record.piece.userData.nativeId);
-      const control=controls.get(id)??(id.startsWith('card:')&&record.hit.control?cardControls.get(record.hit.control.id):undefined),input=inputs.get(id);
+      const control=controls.get(id)??(id.startsWith('card:')?cardControls.get(record.hit.control?.id??id.slice(5)):undefined),input=inputs.get(id);
       record.hit.control=control;record.hit.input=input;
       const hint=control?.hint??control?.label??hints.get(id)??record.piece.userData.tooltip??'';
       // A changed text is re-read by the shown tip (animate), not dropped.
@@ -2472,7 +2695,11 @@ export class NativeStage {
         event.preventDefault();event.stopImmediatePropagation();
         if(!event.repeat&&!event.isComposing)void this.advanceEditor(event.shiftKey?-1:1).catch(error=>{if(!this.closed)this.options.onError(String(error));});
       }else if(event.key==='Escape'){event.preventDefault();const close=this.page?.layout==='map-search'?this.page.onClose:undefined;this.finishEdit(false);close?.();}
-      else if(event.key==='Enter'&&!event.isComposing){event.preventDefault();this.finishEdit(true);}
+      else if(event.key==='Enter'&&!event.isComposing){
+        event.preventDefault();if(event.repeat)return;
+        const id=this.page?.id,serial=this.activationSerial;
+        void this.finishEdit(true).then(accepted=>{if(accepted&&id&&serial===this.activationSerial)this.acceptPage(id);});
+      }
     });
     input.addEventListener('blur',()=>this.finishEdit(true),{once:true});repaint();
   }
@@ -2523,7 +2750,7 @@ export class NativeStage {
   }
   dispose():void{
     this.frontBackdrop.dispose();
-    if(this.closed)return;this.hover(null);this.clearMapToolLabel();this.closed=true;this.resetShipCurtain298(false);this.countdownFrameAt298=undefined;this.countdownFrameDriver298=undefined;this.countdownFrameEligible298=false;this.countdownFeedEligible298=false;this.fontRequest++;this.clearHint();clearTimeout(this.noticeTimer);this.finishEdit(false,false);cancelAnimationFrame(this.frameId);
+    if(this.closed)return;this.hover(null);this.clearMapToolLabel();this.clearNotices();this.closed=true;this.resetShipCurtain298(false);this.countdownFrameAt298=undefined;this.countdownFrameDriver298=undefined;this.countdownFrameEligible298=false;this.countdownFeedEligible298=false;this.fontRequest++;this.clearHint();this.finishEdit(false,false);cancelAnimationFrame(this.frameId);
     setNativeCursor(document.documentElement,undefined);
     for(const dispose of this.disposers)dispose();this.disposers.length=0;this.overlayCache.dispose();for(const image of this.portraitImages.values()){image.onload=null;image.onerror=null;}this.portraitImages.clear();this.globe?.dispose();this.selectionFill.geometry.dispose();this.selectionFill.material.dispose();this.selectionOutline.geometry.dispose();this.selectionOutline.material.dispose();this.shipCurtainMesh298.geometry.dispose();this.shipCurtainMaterial298.dispose();this.shipCurtainScene298.clear();this.highlight.dispose();this.art.dispose();this.ownRenderer.domElement.remove();void this.ownRenderer.dispose();this.hits.clear();this.moving.clear();this.retainedPagePieces.clear();this.parkedPagePieces.clear();this.parkedPagePixels=0;
   }

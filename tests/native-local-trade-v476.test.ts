@@ -18,7 +18,7 @@ function model(world: World) {
     selectedPawnIds: [], selectedObjects: [], constructionMaterial: 'wood', creationStorage: { priority: 3, filters: { wood: true, food: true } },
     speed: 1, hasGame: true, busy: false, saves: [] };
   const options = { readState: () => state, command: vi.fn(async (command: Command) => applyCommand(state.world!, command)),
-    pause: vi.fn(async () => { state.speed = 0; }), resume: vi.fn(async () => { state.speed = 1; }),
+    resume: vi.fn(async () => { state.speed = 1; }),
     show: (next: NativePage) => { page = next; }, close: vi.fn(() => { page = undefined; }),
     isCurrent: (): boolean => manager.ownsPage(page?.id), focusPawn: vi.fn(), focusCell: vi.fn() };
   const manager = createNativeLocalTrade(options);
@@ -43,7 +43,7 @@ async function visitors() {
   for (let index = 0; index < 1200 && !tradingAtContact(world, pawn, trader); index++) stepWorld(world);
   expect(tradingAtContact(world, pawn, trader)).toBe(true);
   ui.manager.update(); await settled();
-  expect(ui.options.pause).toHaveBeenCalledTimes(1);
+  expect(ui.page?.forcePause).toBe(true);
   return { ...f, ui, pawn, trader };
 }
 
@@ -121,7 +121,7 @@ describe('native local trade keeps contact, finite ownership and quote consent',
     expect(f.world.orbital!.pending).toHaveLength(1);
     const delivery = f.world.orbital!.pending[0]!;
     expect(f.world.piles.some(pile => pile.item === 'component' && pile.owner.type === 'orbital-cargo' && pile.owner.deliveryId === delivery.id)).toBe(true);
-    expect(ui.options.resume).toHaveBeenCalledTimes(2); ui.manager.dispose();
+    expect(ui.options.resume).toHaveBeenCalledTimes(1); ui.manager.dispose();
   });
 
   it('shows each real lot in its own stock lane and keeps hidden lines in the verified basket',async()=>{

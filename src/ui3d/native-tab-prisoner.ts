@@ -1,6 +1,7 @@
 import type {NativeControl} from './native-contract';
 import {CardBuilder,wrapCardText,type CardMeasure,type NativeTabCard} from './native-tab-card';
 import {NATIVE_LINE} from './native-ui-scale';
+import {layoutNativeMedicalCare} from './native-medical-care';
 
 /** The Prisoner tab (RimWorld `ITab_Pawn_Visitor`, `ITab_Pawn_Prisoner`). Core
  * facts: 280 wide, as tall as its content plus 20; a `Listing_Standard` in the
@@ -21,11 +22,16 @@ export function layoutPrisonerTab(spec:PrisonerSpec,measure:CardMeasure):NativeT
     builder.target({id:'prisoner-line:'+line.id,x:P.pad,y,w:width,h:height,hint:line.hint,highlight:true});y+=height+P.spacing;
   }
   if(spec.medical){
+   if(spec.medical.control.cells){
+    builder.label(P.pad,y,width,spec.medical.label,{h:P.row,truncate:true});
+    layoutNativeMedicalCare(builder,spec.medical.control,P.pad,y+P.row,width,P.row);y+=P.row*2+4;
+   }else{
     y+=1;const half=width/2;
     builder.label(P.pad,y,half-4,spec.medical.label,{h:P.row,truncate:true});
     builder.button(P.pad+half+4,y,half-4,P.row,spec.medical.value,{dropdown:true,disabled:spec.medical.control.disabled});
     builder.target({id:'prisoner-medical',x:P.pad,y,w:width,h:P.row,hint:spec.medical.hint,control:spec.medical.control,highlight:true});
     y+=P.row+4;
+   }
   }
   if(spec.modes.length){
     const height=P.mode*spec.modes.length+20;builder.panel(P.pad,y,width,height);

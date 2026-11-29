@@ -20,7 +20,6 @@ import {NATIVE_MESSAGE,NATIVE_TRADE} from './native-dialog-metrics';
 export interface NativeLocalTradeOptions {
   readState: () => NativeUiState;
   command: (command: Command) => Promise<unknown>;
-  pause: () => Promise<unknown>;
   /** Main supplies its existing guarded deferred-resume callback. */
   resume: () => Promise<unknown>;
   show: (page: NativePage) => void;
@@ -57,7 +56,7 @@ function pileLabel(pile: MaterialPile): string {
 export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
   let mode: 'visitors' | 'orbital' = 'visitors', active = false, disposed = false, pending = false;
   let scope: Scope | undefined, generation = 0, pawnId: number | undefined, peerId: number | undefined, consoleId: number | undefined;
-  let error = '', readyKey = '', acceptShortfall = false, confirmation: Confirmation | undefined;
+  let error = '', acceptShortfall = false, confirmation: Confirmation | undefined;
   let search='',sort:TradeSort='catalogue',filter:TradeFilter='all',observedStamp:string|undefined;
   const quantities = new Map<string, number>();
   const ownsPage = (id: string | undefined) => !!id?.startsWith(prefix);
@@ -85,7 +84,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     else if (mode === 'orbital' && pawn?.orbitalTrade) { peerId = pawn.orbitalTrade.shipId; consoleId = pawn.orbitalTrade.consoleId; }
     else if (!choices.some(peer => peer.id === peerId)) peerId = choices[0]?.id;
     if (mode === 'orbital' && !world.structures.some(structure => structure.kind === 'comms-console' && structure.id === consoleId)) consoleId = world.structures.find(structure => structure.kind === 'comms-console')?.id;
-    if (before !== `${pawnId}:${peerId}:${consoleId}`) { resetBasket(); readyKey = ''; }
+    if (before !== `${pawnId}:${peerId}:${consoleId}`) resetBasket();
   }
   function ready(world: World): boolean {
     const pawn = selectedPawn(world); if (!pawn) return false;
@@ -109,7 +108,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     pending = true; error = ''; paint();
     let success = false;
     try { await action(); success = true; } catch (cause) { if (token === generation) error = message(cause); }
-    finally { if (token === generation) { pending = false; if (active && options.isCurrent()) { paint(); pauseAtContact(); } } }
+    finally { if (token === generation) { pending = false; if (active && options.isCurrent()) paint(); } }
     return success;
   }
   function button(id: string, label: string, action: (gesture?:NativeGesture) => unknown, disabled = false, selected = false, hint?: string): NativeControl {
@@ -120,7 +119,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
       }, token);} };
   }
   function choices(id: string, label: string, value: number | undefined, entries: { id: number; label: string }[], change: (id: number) => void, locked: boolean): NativeRow {
-    return { id: `${prefix}${id}`, label, value: entries.find(entry => entry.id === value)?.label ?? 'Aucun choix disponible', controls: entries.map(entry => button(`${id}-${entry.id}`, entry.label, () => { change(entry.id); resetBasket(); readyKey = ''; }, locked, entry.id === value)) };
+    return { id: `${prefix}${id}`, label, value: entries.find(entry => entry.id === value)?.label ?? 'Aucun choix disponible', controls: entries.map(entry => button(`${id}-${entry.id}`, entry.label, () => { change(entry.id); resetBasket(); }, locked, entry.id === value)) };
   }
   function goods(world: World): { goods: Good[]; silver: number; merchantSilver: number } {
     const pawn = selectedPawn(world); if (!pawn || !ready(world)) return { goods: [], silver: 0, merchantSilver: 0 };
@@ -231,8 +230,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     const world = current(), pawn = selectedPawn(world), stamp = taskStamp(world);
     if (!pawn || !stamp) return;
     await send(mode === 'visitors' ? { type: 'cancel-trade', pawnId: pawn.id } : { type: 'cancel-orbital-trade', pawnId: pawn.id });
-    resetBasket(); readyKey = '';
-    if (mode === 'orbital') await options.resume();
+    resetBasket();
   }
   async function finishClose(): Promise<void> {
     const token = generation, wasCurrent = options.isCurrent();
@@ -264,7 +262,6 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     if (token !== generation || !sameScope(options.readState())) return;
     resetBasket(); active = false;
     if (options.isCurrent()) options.close();
-    if (mode === 'orbital') await options.resume();
   }
   function paint(): void {
     if (!active || disposed || !options.isCurrent()) return;
@@ -285,8 +282,9 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
       for (const line of q.lines) { const key = 'packedId' in line && line.packedId !== undefined ? `packed:${line.packedId}` : `pile:${line.pileId}`; rows.push({ id: `${prefix}confirmed-${key}`, label: stock.get(key)?.label ?? `Objet ${key}`, value: `${line.quantity > 0 ? 'Acheter' : 'Vendre'} × ${Math.abs(line.quantity)}` }); }
       const checked = quote(world, q.lines), stale = !checked.ok || checked.signature !== q.signature||q.stamp!==stamp;
       if (stale) rows.push({ id: `${prefix}quote-changed`, label: checked.ok ? 'Le devis a changé.' : checked.reason, detail: 'Revenez au panier et vérifiez les nouvelles valeurs.' });
-      options.show({ id: `${prefix}confirm`, title: 'Confirmer l’échange', modal: true, closable: !pending, layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows,
-        actions: [button('confirm-back', 'Revoir le panier', () => { confirmation = undefined; }), button('confirm-apply', 'Conclure l’échange', ()=>execute(q), stale)], onClose: () => { if (token===generation&&confirmation===q&&!pending) { confirmation = undefined; paint(); } },closeOwnsNavigation:true }); return;
+      const accept=button('confirm-apply','Conclure l’échange',()=>execute(q),stale);
+      options.show({ id: `${prefix}confirm`, title: 'Confirmer l’échange', modal: true, forcePause:true, closable: !pending, layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows,
+        actions: [button('confirm-back', 'Revoir le panier', () => { confirmation = undefined; }),accept], onAccept:()=>accept.onActivate(),onClose: () => { if (token===generation&&confirmation===q&&!pending) { confirmation = undefined; paint(); } },closeOwnsNavigation:true }); return;
     }
     const closePage=()=>{if(token===generation&&!confirmation)return finishClose();},close:NativeControl={id:`${prefix}close`,label:'Fermer',disabled:pending||options.readState().busy,onActivate:closePage};
     const contactActions=[...locked?[button('cancel-contact',mode==='visitors'?'Annuler le contact':'Annuler l’appel',cancelTask)]:[],...pawn?[button('focus-negotiator','Repérer le négociateur',()=>options.focusPawn(pawn.id))]:[]];
@@ -316,15 +314,9 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
       const visibleKeys=new Set(visible.map(good=>good.key)),hidden=[...quantities].filter(([key,value])=>value!==0&&!visibleKeys.has(key)).length;
       rows.push({id:`${prefix}total`,label:'Panier',region:'details',value:checked.ok?`${checked.net>=0?'À payer':'À recevoir'} : ${money(checked.net>=0?checked.net:-checked.paid)} argent`:checked.reason,detail:`${basket.length} lot(s) dans le panier · ${visible.length} / ${stock.goods.length} affichés${hidden?` · ${hidden} lot(s) du panier masqués par les filtres`:''}.`});
       if (checked.ok && checked.forgone) rows.push({ id: `${prefix}shortfall`, label: `${money(checked.forgone)} argent sans contrepartie`,region:'details', value: acceptShortfall ? 'Perte acceptée explicitement' : 'Acceptation requise', controls: [button('accept-shortfall', acceptShortfall ? 'Refuser cette perte' : 'Accepter cette perte', () => { acceptShortfall = !acceptShortfall; }, false, acceptShortfall)] });
-      options.show({id:`${prefix}${mode}`,title,modal:true,closable:!pending,width:NATIVE_TRADE.width,layout:'trade',contentKey:`${search}:${sort}:${filter}`,rows,
+      options.show({id:`${prefix}${mode}`,title,modal:true,forcePause:true,closable:!pending,width:NATIVE_TRADE.width,layout:'trade',contentKey:`${search}:${sort}:${filter}`,rows,
         actions:[button('clear-basket','Vider le panier',resetBasket,!basket.length),button('check-quote','Vérifier le panier',confirmQuote,!checked.ok||!!checked.forgone&&!acceptShortfall,false,checked.ok?'Vérifie tous les lots, même masqués par un filtre. Une confirmation distincte reste nécessaire.':checked.reason),close],onClose:()=>{void closePage();},closeOwnsNavigation:true});
     }
-  }
-  function pauseAtContact(): void {
-    if (!active || pending || disposed || !options.isCurrent() || !sameScope(options.readState())) return;
-    const world = current(), stamp = taskStamp(world);
-    if (!stamp || !ready(world) || readyKey === stamp) return;
-    readyKey = stamp; void run(options.pause);
   }
   async function open(next: 'visitors' | 'orbital', preferredConsole?: number): Promise<void> {
     if (disposed || pending) return;
@@ -333,15 +325,15 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     if (!world) throw Error('Affichez une carte locale pour commercer avec ses habitants.');
     if (state.busy || state.fault) throw Error(state.fault ?? 'Une opération est encore en cours.');
     mode = next; active = true; generation++; scope = { epoch: state.epoch, seed: world.seed, mapId: registeredMapId(world) };
-    pawnId = peerId = undefined; consoleId = preferredConsole; readyKey = ''; error = ''; search='';sort='catalogue';filter='all';observedStamp=undefined;resetBasket(); syncChoices(world);
+    pawnId = peerId = undefined; consoleId = preferredConsole; error = ''; search='';sort='catalogue';filter='all';observedStamp=undefined;resetBasket(); syncChoices(world);
     options.opened?.();
     // Establish the owned page before normal guarded renders may inspect it.
     options.show({ id: `${prefix}${mode}`, title: mode === 'visitors' ? 'Visiteurs et commerce' : 'Commerce orbital', modal: true, rows: [] });
-    paint(); pauseAtContact();
+    paint();
   }
   return {
     openVisitors: () => open('visitors'), openOrbital: (consoleId?: number) => open('orbital', consoleId), ownsPage,
-    update(): void { if (!active || disposed || !options.isCurrent()) return; paint(); pauseAtContact(); },
+    update(): void { if (!active || disposed || !options.isCurrent()) return; paint(); },
     dispose(): void { disposed = true; active = false; generation++; resetBasket(); },
   };
 }

@@ -53,7 +53,7 @@ export function createPawnsUiHarness(factory:typeof createNativeFrontMenu=create
  async function enterPawns(){
   openSeededCreation();await click('scenario-next');await click('difficulty-Récit d’aventure');await click('reloadable');await click('story-next');
   await control('coverage').select!.onChange('1');for(const index of[7,6,5,4,3,1])await click('remove-faction-'+index);
-  await click('generate-world');await row('tile-input').input!.onCommit(String(source.firstTile));await click('confirm-site');await click('confirm-accept');
+  await click('generate-world');await row('tile-input').input!.onCommit(String(source.firstTile));await click('confirm-site');
   if(page?.id!=='front-pawns')throw Error('The real UI flow did not reach its candidate screen.');
  }
  function sourceUnchanged(){return JSON.stringify({definition:source.geography.definition,registry:source.registry})===sourceBefore&&source.geography.surface===surface;}

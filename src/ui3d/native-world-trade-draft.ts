@@ -121,7 +121,7 @@ export function createNativeWorldTradeDraft(options:Options):NativeWorldTradeDra
       acceptedSignature=accepted?undefined:now.signature;render(fresh);
     },false,undefined,accepted)]});
     const back=()=>{if(current(token,'basket'))leave();};
-    emit({id:options.id,title:options.title,modal:true,layout:'trade',width:NATIVE_TRADE.width,contentKey:JSON.stringify([query,sort,filter]),rows,actions:[
+    emit({id:options.id,title:options.title,modal:true,forcePause:true,layout:'trade',width:NATIVE_TRADE.width,contentKey:JSON.stringify([query,sort,filter]),rows,actions:[
       button(id('clear-basket'),'Vider le panier',()=>{if(!current(token,'basket'))return;const fresh=read();selected.clear();acceptedSignature=undefined;render(fresh);},!selected.size),
       button(options.verifyId,'Vérifier le panier',()=>{if(current(token,'basket'))review();},!checked.ok||!!checked.forgone&&!accepted,checked.ok?'Vérifie aussi les lots masqués, puis demande une confirmation distincte.':checked.reason),
       button(`${options.id}-back`,'Retour',back),
@@ -135,15 +135,14 @@ export function createNativeWorldTradeDraft(options:Options):NativeWorldTradeDra
     const captured:Captured={lines:basket.lines.map(line=>({...line})),signature:checked.signature,forgone,accepted},goods=new Map(view.goods.map(good=>[good.id,good]));
     phase='review';const token=++revision,rows=[...checked.review.map(r=>({...r,region:undefined})),...captured.lines.map(line=>{const good=goods.get(line.pileId)!;return {id:id(`confirmed-${good.id}`),label:good.label,value:`${sideLabel(good.side)} × ${Math.abs(line.quantity)}`,detail:`Lot n° ${good.id}`};})];
     const back=()=>{if(!current(token,'review'))return;try{render();}catch(error){leave();throw error;}};
-    emit({id:options.confirmId,title:checked.reviewTitle??options.confirmTitle,modal:true,layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows,actions:[
-      button(`${options.confirmId}-back`,'Revoir le panier',back),
-      button(`${options.confirmId}-confirm`,'Confirmer',async()=>{
+    const accept=button(`${options.confirmId}-confirm`,'Confirmer',async()=>{
         if(!current(token,'review'))return;const fresh=read(),now=fresh.quote(captured.lines);
         if(!now.ok||now.signature!==captured.signature||(now.forgone??0)!==captured.forgone)throw Error(now.ok?'Le devis, le stock ou les propriétaires ont changé. Revenez au panier.':now.reason);
         if(captured.forgone&&!captured.accepted)throw Error('La perte doit être acceptée explicitement.');
         submitting=true;try{await options.send(now.command(captured.accepted));if(active&&shown&&options.isCurrent(shown))leave();else{active=false;shown=undefined;}}finally{submitting=false;}
-      }),
-    ],onClose:back,closeOwnsNavigation:true});
+    });
+    emit({id:options.confirmId,title:checked.reviewTitle??options.confirmTitle,modal:true,forcePause:true,layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows,
+      actions:[button(`${options.confirmId}-back`,'Revoir le panier',back),accept],onAccept:()=>accept.onActivate(),onClose:back,closeOwnsNavigation:true});
   }
   return {open(){render();},owns:page=>active&&shown===page,dispose(){active=false;shown=undefined;selected.clear();acceptedSignature=undefined;}};
 }

@@ -3,6 +3,9 @@ import {isCarpetFloor355,type CarpetFloor355} from '../sim/carpet-355';
 import {architectToolAvailable} from './architect-availability';
 import {knownPosition256} from './exploration-readers-256';
 
+/** The same right press must not reopen the Architect after closing it. */
+export const architectDismissPresses=new WeakSet<PointerEvent>();
+
 /** Core's ordered pause/normal/fast/superfast controls, translated to the
  * existing Elsewhere speed multipliers. No new clock mode is introduced. */
 export function stepGameSpeed(current:number,direction:-1|1):number {

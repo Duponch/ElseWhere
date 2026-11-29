@@ -116,16 +116,17 @@ describe('native work and schedule retain their direct confirmed interactions', 
     await cell.onActivate(); expect(pawn.priorities.build).toBe(1);
   });
 
-  it('paints the supplied drag hours with one real command and leaves every other hour unchanged', async () => {
+  it('paints encountered drag hours immediately and leaves every other hour unchanged', async () => {
     const f = fixture('schedule'), pawn = f.world.pawns[0]!, before = [...pawn.schedule];
     await f.control('brush-work').onActivate(); f.rebuild();
     const row = f.page.rows.find(row => row.id === `schedule-${pawn.id}`)!;
     expect(row.controls).toHaveLength(26);
     const hours = row.controls!.slice(2, 26); // copy and paste come first since windows lot 5
-    expect(hours.map(control => control.paint!.index)).toEqual(Array.from({ length: 24 }, (_, hour) => hour));
-    expect(new Set(hours.map(control => control.paint!.group))).toEqual(new Set([`schedule-${pawn.id}`]));
-    await hours[6]!.paint!.onPaint([6, 7, 8, 9]);
-    expect(f.actions.command).toHaveBeenCalledExactlyOnceWith({ type: 'schedule-paint', pawnId: pawn.id, hours: [6, 7, 8, 9], assignment: 'work' });
+    expect(hours.map(control => control.id)).toEqual(Array.from({ length: 24 }, (_, hour) => `hour-${pawn.id}-${hour}`));
+    expect(new Set(hours.map(control => control.paint!.group))).toEqual(new Set(['schedule']));
+    const value=hours[6]!.paint!.value;
+    for(const hour of [6,7,8,9])await hours[hour]!.paint!.apply(value);
+    expect(vi.mocked(f.actions.command).mock.calls.map(([command])=>command)).toEqual([6,7,8,9].map(hour=>({type:'schedule-paint',pawnId:pawn.id,hours:[hour],assignment:'work'})));
     expect(pawn.schedule).toEqual(before.map((assignment, hour) => hour >= 6 && hour <= 9 ? 'work' : assignment));
     expect(pawn.schedule).toHaveLength(24);
   });

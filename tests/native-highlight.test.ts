@@ -57,7 +57,7 @@ function frameCenters(mesh:THREE.Mesh):THREE.Vector3[] {
   for(let frame=0;frame*48<mesh.geometry.drawRange.count;frame++){const center=new THREE.Vector3();for(let v=0;v<48;v++)center.add(new THREE.Vector3().fromBufferAttribute(positions,frame*48+v));centers.push(center.divideScalar(48));}
   return centers;
 }
-const controlsOf=(page:NativePage):NativeControl[]=>[...(page.actions??[]),...page.rows.flatMap(row=>[...(row.controls??[]),...(row.columns?.flatMap(column=>column.control?[column.control]:[])??[])])];
+const controlsOf=(page:NativePage):NativeControl[]=>[...(page.actions??[]),...page.rows.flatMap(row=>[...(row.controls?.flatMap(control=>[control,...control.cells??[]])??[]),...(row.columns?.flatMap(column=>column.control?[column.control]:[])??[])])];
 
 /** The real stage methods on the pieces they read; no renderer or DOM. */
 function stageFixture(){
@@ -126,7 +126,7 @@ describe('surbrillance des commandes natives (Core UIHighlighter)',()=>{
       setNativeInspectorTab('bio');collect(buildNativeInspector({...state,selectedPawnIds:[colonist.id]},actions));
       for(const [id,tag] of [['tool-stockpile-select','tool:stockpile'],['tool-growing-select','tool:growing'],['tool-home-select','tool:home'],['zones-areas-open','zones:allowed-areas'],
         ['tool-mine-select','tool:mine'],['category-furniture','category:furniture'],['tool-sleeping-spot-select','tool:sleeping-spot'],
-        [`assign-response-${colonist.id}`,'hostility-response'],['assign-manage-apparel','manage-outfits'],['assign-manage-drugs','manage-drug-policies'],
+        [`assign-response-${colonist.id}`,'hostility-response'],[`assign-apparel-${colonist.id}-edit`,'manage-outfits'],[`assign-drug-${colonist.id}-edit`,'manage-drug-policies'],
         ['draft-pawn','draft'],['pawn-tab-needs','inspector:needs']] as const)expect(ids.get(id),id).toBe(tag);
 
       // A page control is found through its registered control; an explicit
@@ -245,10 +245,10 @@ describe('surbrillance des commandes natives (Core UIHighlighter)',()=>{
     }
     // Every tag a notion names is carried by an existing control id.
     const ids=['tab:world','group-formation-open','draft-pawn','tab:architect','category-production','tool-orbital-beacon-select','station-bills','pawn-tab-needs','tab:assign',
-      'assign-manage-drugs','pawn-tab-prisoner','tool-shelf-select','assign-reading-7','hud:speed:0','map-dock:zones','tool-stockpile-select','object-action-material-permission',
+      'assign-drug-7-edit','pawn-tab-prisoner','tool-shelf-select','assign-reading-7','hud:speed:0','map-dock:zones','tool-stockpile-select','object-action-material-permission',
       'category-furniture','tool-sleeping-spot-select','tool-bed-select','tool-growing-select','hud:alert:downed','map-dock:orders','tool-mine-select','tab:research','tab:work',
       'door-forbidden','tab:wildlife','wildlife-12-tame','train-haul','primary-information','stockpile-settings','tool-home-select','assign-response-3','zones-areas-open',
-      'tab:schedule','assign-manage-apparel','tab:history'];
+      'tab:schedule','assign-apparel-7-edit','tab:history'];
     const carried=new Set(ids.map(id=>nativeHighlightTag(id)));
     for(const concept of LEARNING_CONCEPTS)for(const tag of concept.highlightTags??[])expect(carried.has(tag),`${concept.id} ${tag}`).toBe(true);
     expect(nativeHighlightTag('hud:clock')).toBeUndefined();expect(nativeHighlightTag('tool-mine-select')).toBe('tool:mine');

@@ -45,7 +45,8 @@ import {GRAPHICS_STYLE_PREFERENCE_KEY,effectiveGraphicsStylePreferences,normaliz
 import {GROUND_GRASS_PREFERENCE_KEY,TEXTURE_PREFERENCE_KEY,readColonyGraphicsPreferences} from './render/colony-graphics-preferences';
 import {graphicsStyleComparisonsShareScene,type GraphicsStyleComparisonResult} from './render/graphics-style-comparison';
 import {installNativeCardboardCursors} from './ui/native-cardboard-cursors';
-import type {NativeUiState,NativeUiActions,NativePage} from './ui3d/native-contract';
+import type {NativeUiState,NativeUiActions,NativePage,NativeControl} from './ui3d/native-contract';
+import {NativeDialogPause} from './ui3d/native-dialog-pause';
 import {createNativeShipTerminal298,readAdoptedShipCredits298} from './ui3d/native-ship-terminal-298';
 import type {ConstructionMaterial} from './sim/construction-materials';
 import type {CampEntryProgressMessage256,CaravanEncounterProgressMessage261} from './bridge/protocol';
@@ -62,7 +63,7 @@ import {ancientMonumentDescription256} from './ui/ancient-monument-inspection-25
 import {geyserInspection256} from './ui/geyser-inspection-256';
 import {knownPosition256,knownPile256,knownBuilding256,knownNutrition256} from './ui/exploration-readers-256';
 import {explorationEnabled256} from './sim/exploration-state-256';
-import {knownNotificationTarget256} from './ui/notification-focus';
+import {cellNotificationTarget,knownNotificationTarget256} from './ui/notification-focus';
 import {localRoadPropDescription256} from './ui/local-road-prop-inspection-256';
 import {eggSpeciesForItem256} from './sim/animal-egg-content-v256';
 import {createSettlementLimitPreference,readSettlementLimit,SETTLEMENT_LIMIT_PREFERENCE_KEY,type SettlementLimit} from './ui/settlement-limit-settings';
@@ -687,6 +688,15 @@ let currentCategory: ArchitectCategory = 'structure';
 let placementOrientation: Orientation = 0;
 let currentSpeed = 1, lastSpeed = 1, stepMs = 0;
 const deferredResumeGuard=createDeferredResumeGuard();
+const nativeDialogPause=new NativeDialogPause({
+  capture:()=>{
+    const revision=deferredResumeGuard.capture(),generation=session.generation;
+    return {speed:campaignState()&&!replacingWorld&&!simulationStopped?currentSpeed:0,
+      canResume:()=>generation===session.generation&&!!campaignState()&&!replacingWorld&&!simulationStopped&&!graphicsFault&&deferredResumeGuard.allows(revision)};
+  },
+  setSpeed:speed=>client.setSpeed(speed),
+  onError:error=>notify(error instanceof Error?error.message:String(error),true),
+});
 let wallCutaway = false, foliageVisible = true, replacingWorld = false;
 let simulationStopped = false, graphicsFault = false, graphicsRecovering = false;
 let presentationPreparation: Promise<void> | undefined;
@@ -1069,7 +1079,7 @@ const saveRepository = new BrowserSaveRepository(() => localStorage, () => globa
 let saveManager:ReturnType<typeof createSaveManager>|undefined;
 let saveStorageReady=false;
 const session = new GameSession(client, saveRepository, prepareWorld, () => {
-  simulationStopped = false; menuResumeSpeed = undefined; frontMenu.setHasGame(true);
+  simulationStopped = false; menuResumeSpeed = undefined; nativeDialogPause.discardResume();nativeUi?.clearNotices();frontMenu.setHasGame(true);
   groupUI.resetForReplacement();mapRegistry.resetForReplacement();mapJumpTo.resetForReplacement();
   if(campaignOnly){worldTab='maps';refreshWorldPanels(campaignOnly);}
   if(snapshot){worldTab=snapshot.scout||snapshot.commercialTrip?'individual':snapshot.planet||snapshot.group?'group':'individual';refreshWorldPanels(snapshot);}
@@ -1083,7 +1093,10 @@ if(nativeMode){
     void attempt(()=>switchPanel(currentPanel===id?null:id));
   },onEscape:()=>{cancelNativeOrderPage();nativeCustomPage=undefined;renderer?.cancelSelection();renderer?.cancelDesignation();if(frontMenu.isOpen())return;setPanel(null);clearSelection();},
     onEscapeKey:page=>escapeOneLevel(page),
-    onHudInspectorDismiss:()=>{resetNativeInspectorSession();nativeHudHiddenInspectorKey=nativePawnInspectorKey();nativeCustomPage=undefined;nativeUi!.showPage(null);},onError:message=>notify(message,true),
+    onMapPressOutsideTab:()=>setPanel(null,true),
+    onForcePause:active=>nativeDialogPause.set(active),
+    onDisabled:message=>{audio.playInterface('ui.reject');notify(message,true);},
+    onHudInspectorDismiss:()=>{resetNativeInspectorSession();nativeHudHiddenInspectorKey=nativePawnInspectorKey();nativeCustomPage=undefined;nativeUi!.showPage(null);},onError:message=>{audio.playInterface('ui.reject');notify(message,true);},
     onGesture:()=>{unlockAudioFromGesture();music.unlock();},
     onActivate:id=>{const cue=nativeActivationCue(id,{panel:currentPanel,palette:nativeToolPalette});if(cue)audio.playInterface(cue,1,cue==='ui.click');},
     // Schema 349: the tutorial's intro absorbs every input; an inspector tab
@@ -1113,12 +1126,12 @@ if(nativeMode){
     onPresentation:(ownerId,phase,fraction)=>nativeUi?.presentShipCurtain298(ownerId,phase,fraction),
   });
   nativeUi.setTextFont(UI_FONT_CHOICES.find(choice=>choice.id===uiFont)!.family);
-  nativeHud=new NativeHudCards(nativeUi.art,nativeUi.anchors,{selectPawn,readState:readNativeState,readFood:world=>world===snapshot?confirmedFoodReadability():undefined,isCurrentPage:page=>nativeCustomPage===page,refresh:refreshNativeUi,focus:(target,tab)=>{nativeCustomPage=undefined;focusNotification(target);if(tab)setNativeInspectorTab(tab);refreshNativeUi();},
+  nativeHud=new NativeHudCards(nativeUi.art,nativeUi.anchors,{selectPawn,selectPortrait:(id,gesture)=>selectPawns({ids:[id],additive:gesture.shift,toggle:gesture.shift&&!gesture.double},!!gesture.double,id),readState:readNativeState,readFood:world=>world===snapshot?confirmedFoodReadability():undefined,isCurrentPage:page=>nativeCustomPage===page,refresh:refreshNativeUi,focus:(target,tab)=>{nativeCustomPage=undefined;focusNotification(target);if(tab)setNativeInspectorTab(tab);refreshNativeUi();},
     domain:openNativeDomainAlert,campaign:target=>{nativeCustomPage=undefined;void attempt(async()=>{const reason=await viewUrgentThreat(target);if(reason)throw Error(reason);});},
     context:context=>{nativeCustomPage=undefined;if(context.tool){setTool(context.tool);return;}if(context.worldTab)setNativeWorldTab(context.worldTab==='group'?'groups':'individual');void attempt(async()=>{await switchPanel(context.panel);if(context.category)setCategory(context.category);});},
     speed:value=>{learningRuntime?.speed(value);const token=client.getThreatPauseToken();void attempt(()=>changeSpeed(value,token));},view:applyNativeViewControl,
     // Core Notify_Started: bell for High/Critical, one critical notice (threat sound).
-    alertStarted:started=>{const cue=alertCue(started);if(cue)audio.playInterface(cue);if(started.priority==='critical')nativeUi?.showNotice(`Alerte critique : ${started.text}`);},
+    alertStarted:started=>{const cue=alertCue(started);if(cue)audio.playInterface(cue);if(started.priority==='critical')notify(`Alerte critique : ${started.text}`,false,started.targets?.[0]);},
     showPage:page=>{nativeCustomPage=page;nativeUi!.showPage(page);}});
   nativeUi.setUiScale(nativeUiScale);
   // Schema 352: the Core letter stack, above the time board.
@@ -1352,6 +1365,7 @@ const frontOptions:FrontMenuOptions = {
     if (simulationStopped || waitingRequests.size > 0) throw new Error('Chargez une colonie validée pour reprendre.');
     await prepareWorld();
     if (simulationStopped || waitingRequests.size > 0) throw new Error('Chargez une colonie validée pour reprendre.');
+    if(nativeUi){frontMenu.hide();setPanel(null);syncStorageButtons();await nativeDialogPause.whenSettled();return;}
     const speed = menuResumeSpeed ?? 0; menuResumeSpeed = undefined;
     frontMenu.hide(); setPanel(null); syncStorageButtons();
     await changeSpeed(deferredResumeGuard.held?0:speed);
@@ -1360,7 +1374,7 @@ const frontOptions:FrontMenuOptions = {
 const frontMenu=nativeUi?createNativeFrontMenu(frontOptions,(page,origin)=>{
   // While a colony opens, its loading screen covers the menu pages.
   if(launchProgress){paintLaunch();return;}
-  nativeUi!.setFrontVisible(page!==null,origin==='game');nativeHud?.setVisible(page===null&&!!snapshot);nativeGuidance?.setHudVisible(page===null&&!!snapshot);syncNativeGuidance();nativeUi!.showPage(page);
+  nativeUi!.setFrontVisible(page!==null,origin==='game');nativeHud?.setVisible(page===null&&!!snapshot);nativeGuidance?.setHudVisible(page===null&&!!snapshot);syncNativeGuidance();nativeUi!.showPage(page&&session.hasWorld?{...page,forcePause:true}:page);
 }):createFrontMenu(frontHost,frontOptions);
 const nativeSaveManager=nativeUi?createNativeSaveManager({
   readSaves:()=>session.saves(),refresh:()=>session.refreshSaves(),save,saveNamed:(label,key,revision)=>session.saveNamed(label,key,revision),
@@ -1462,7 +1476,14 @@ function nativeActions():NativeUiActions {
     creationStorage:settings=>{nativeCreationStorage=structuredClone(settings);refreshNativeUi();},
     front:openFront,save,exportSave:exportCurrentColony,
     openSaveManager:openNativeSaveManager,openOptions:openNativeOptions,openHelp,
-    showPage:page=>{nativeCustomPage=page;nativeUi?.showPage(page);},refresh:()=>renderState(),clearSelection,
+    showPage:page=>{
+      if(page.floatMenu){
+        const close=(control:NativeControl):NativeControl=>({...control,onActivate:gesture=>{nativeUi?.hideFloatMenu(menu);return control.onActivate(gesture);}});
+        const menu={...page,rows:page.rows.map(row=>({...row,controls:row.controls?.map(close)})),actions:page.actions?.map(close)};
+        nativeUi?.showPage(menu);return;
+      }
+      nativeCustomPage=page;nativeUi?.showPage(page);
+    },refresh:()=>renderState(),clearSelection,
     readState:readNativeState,isCurrentPage:page=>nativeCustomPage===page&&!frontMenu.isOpen(),closePage:()=>{nativeToolPalette=undefined;nativeCustomPage=undefined;renderState();},
     pawnActivity:id=>{const pawn=snapshot?.pawns.find(p=>p.id===id);return pawn&&snapshot?actionLabel(pawn,carriedPatientsOf(snapshot)):'';},
     openVisitorTrade:()=>nativeLocalTrade?.openVisitors(),openOrbitalTrade:id=>openLearningOrbitalTrade(()=>nativeLocalTrade?.openOrbital(id)),openFactionComms298:id=>{void attempt(async()=>nativeFactionComms298?.open(id));},
@@ -1524,6 +1545,7 @@ void rimWorldTexts.restore();
 const initialRuntimeOptions=(async()=>{await attempt(()=>threatPausePreference.initialize());await attempt(()=>settlementPreference.initialize());})();
 async function pauseForMenu(): Promise<void> {
   renderer?.cancelDesignation(); orderMenu.close();
+  if(nativeUi)return;
   if(simulationStopped){menuResumeSpeed=0;return;}
   await menuTransition;
   if(simulationStopped){menuResumeSpeed=0;return;}
@@ -1558,7 +1580,7 @@ async function switchPanelInner(panel: Panel, preserveTool: boolean): Promise<vo
     setPanel(panel, preserveTool);
     await pauseForMenu();
     // Closed before the pause was confirmed: resume as an ordinary menu exit.
-    if(currentPanel!=='menu'&&menuResumeSpeed!==undefined&&!replacingWorld&&!frontMenu.isOpen()){const speed=menuResumeSpeed;menuResumeSpeed=undefined;void attempt(()=>client.setSpeed(deferredResumeGuard.held?0:speed));}
+    if(!nativeUi&&currentPanel!=='menu'&&menuResumeSpeed!==undefined&&!replacingWorld&&!frontMenu.isOpen()){const speed=menuResumeSpeed;menuResumeSpeed=undefined;void attempt(()=>client.setSpeed(deferredResumeGuard.held?0:speed));}
     void session.refreshSaves().then(()=>{saveManager?.refresh();if(currentPanel==='menu')refreshNativeUi();},error=>notify(error instanceof Error?error.message:String(error),true));
     return;
   }
@@ -1689,8 +1711,13 @@ function paintLaunch():void {
 }
 
 
-function notify(message: string, error = false) {
-  if(nativeUi){nativeUi.showNotice(message,error);return;}
+function notify(message: string, error = false,target?:NotificationTarget) {
+  if(nativeUi){
+    const generation=session.generation,map=snapshot?registeredMapId(snapshot):undefined;
+    nativeUi.showNotice(message,error,target?()=>{
+      if(snapshot&&session.generation===generation&&registeredMapId(snapshot)===map)focusNotification(target);
+    }:undefined);return;
+  }
   el('notice').textContent = message;
   el('notice').classList.toggle('error', error);
   el('notice').hidden = false;
@@ -1767,9 +1794,6 @@ function setPanel(panel: Panel, preserveTool = false) {
     nativeToolPalette=undefined;
     if(!snapshot&&campaignOnly&&panel===null)panel='world';
     const previous=currentPanel;if(previous!==panel&&!preserveTool)resetNativePanelSession(previous);currentPanel=panel;nativeCustomPage=undefined;
-    if(previous==='menu'&&panel!=='menu'&&menuResumeSpeed!==undefined&&!replacingWorld&&!frontMenu.isOpen()){
-      const speed=menuResumeSpeed;menuResumeSpeed=undefined;void attempt(()=>client.setSpeed(deferredResumeGuard.held?0:speed));
-    }
     if(panel!=='architect'&&!preserveTool&&currentTool!=='select')applyTool('select');
     nativeUi.setPanel(panel);refreshNativeUi();return;
   }
@@ -1947,7 +1971,7 @@ function updateMapCellDetails(force=false):void {
   }
   panel.hidden=false;positionMapCellDetails();
 }
-function selectPawns(gesture:SelectionGesture,focus=false) {
+function selectPawns(gesture:SelectionGesture,focus=false,focusId?:number) {
   if(!snapshot||replacingWorld||frontMenu.isOpen())return;
   nativeHudHiddenInspectorKey=undefined;
   shootingControls.cancel();
@@ -1956,7 +1980,7 @@ function selectPawns(gesture:SelectionGesture,focus=false) {
   selectedObject=undefined;selectedObjects=[];renderer?.setSelectedObject(undefined);
   renderer?.setSelectedPawns(selection.ids);if(selection.ids.size)audio.playInterface('ui.select');
   if(!nativeMapSearch?.isOpen)setPanel(null);
-  if(focus&&selectedPawn!==undefined)renderer?.focusPawn(selectedPawn);
+  if(focus){const target=focusId??selectedPawn;if(target!==undefined&&selection.ids.has(target))renderer?.focusPawn(target);}
   if(!nativeUi)rebuildInspector(); renderState();
 }
 function pickCell(x: number, z: number, preferred?: MapObjectSelection) {
@@ -2030,7 +2054,7 @@ function designateArea(action: AreaAction, from: Cell, to: Cell) {
     const result = JSON.parse(response!) as { affected: number; skipped: number };
     if(result.affected===0)return;
     const label = action==='strip'?'cible(s) désignée(s) pour être dépouillée(s)':action==='allow'?'objet(s) autorisé(s)':action==='forbid'?'objet(s) interdit(s)':action==='snow-clear'||action==='remove-snow-clear'?'case(s) de déneigement modifiée(s)':action==='build-bridge'||action==='remove-bridge'?'ordre(s) de pont créé(s)':action==='smooth-floor'||action==='smooth-wall'||action==='smooth-surface'?'ordre(s) de lissage créé(s)':action==='lay-floor'||action==='remove-floor'?'ordre(s) de sol créé(s)':action==='home'||action==='remove-home'?'case(s) de foyer modifiée(s)':isRoofArea(action) ? 'case(s) de zone de toiture modifiée(s)' : action === 'growing' ? 'case(s) de culture créée(s)' : action === 'remove-growing' ? 'case(s) de culture retirée(s)' : action === 'cancel' ? 'ordre(s) annulé(s)' : action === 'remove-stockpile' ? 'case(s) de réserve retirée(s)' : action === 'stockpile' ? 'case(s) de réserve créée(s)' : 'ordre(s) de collecte créé(s)';
-    notify(`${result.affected} ${label}${result.skipped ? ` · ${result.skipped} case(s) ignorée(s)` : ''}.`);
+    notify(`${result.affected} ${label}${result.skipped ? ` · ${result.skipped} case(s) ignorée(s)` : ''}.`,false,cellNotificationTarget('designation',from));
   });
 }
 function clearSelection() {
@@ -2904,7 +2928,7 @@ function showLearningModal(concept:{title:string;text:string},then?:()=>void):vo
   if(!nativeUi){notify(`${concept.title} · ${concept.text}`);then?.();return;}
   let done=false;
   const close=()=>{if(done)return;done=true;if(nativeCustomPage?.id==='native-learning-modal'){nativeCustomPage=undefined;refreshNativeUi();}then?.();};
-  nativeCustomPage={id:'native-learning-modal',title:concept.title,modal:true,rows:[{id:'native-learning-modal-text',label:concept.text}],
+  nativeCustomPage={id:'native-learning-modal',title:concept.title,modal:true,forcePause:true,onAccept:close,rows:[{id:'native-learning-modal-text',label:concept.text}],
     actions:[{id:'native-learning-modal-ok',label:'Compris',onActivate:close}],onClose:close};
   nativeUi.showPage(nativeCustomPage);
 }
@@ -2938,7 +2962,7 @@ const tradeUI=createTradeUI(command=>{tradeResumeRevision=deferredResumeGuard.ca
 let nativeTradeResumeRevision=0;
 const nativeLocalTrade:ReturnType<typeof createNativeLocalTrade>|undefined=nativeUi?createNativeLocalTrade({
   readState:readNativeState,command:command=>{nativeTradeResumeRevision=deferredResumeGuard.capture();return client.command(command);},
-  pause:()=>client.setSpeed(0),resume:async()=>{if(currentSpeed===0&&deferredResumeGuard.allows(nativeTradeResumeRevision))await client.setSpeed(1);},
+  resume:async()=>{if(currentSpeed===0&&!nativeDialogPause.active&&deferredResumeGuard.allows(nativeTradeResumeRevision))await client.setSpeed(1);},
   show:page=>{nativeCustomPage=page;nativeUi!.showPage(page);},close:()=>{nativeCustomPage=undefined;refreshNativeUi();},
   isCurrent:()=>!!nativeLocalTrade?.ownsPage(nativeCustomPage?.id),focusPawn:id=>renderer?.focusPawn(id),focusCell:cell=>renderer?.focusCell(cell),opened:()=>audio.playInterface('ui.trade-open'),
 }):undefined;
@@ -3018,7 +3042,7 @@ async function createWorld() {
     el('new-world-error').hidden=false;
   }
 }
-async function changeSpeed(speed: number,token?:ThreatPauseToken) { if (currentPanel==='menu'||graphicsFault||simulationStopped||waitingRequests.size>0) return; if (speed > 0) lastSpeed = speed; if(token&&speed!==currentSpeed){const clock=clockCue(speed);audio.playInterface(clock.kind,clock.pitch);} await client.setSpeed(speed,token?{explicit:true,token}:undefined); }
+async function changeSpeed(speed: number,token?:ThreatPauseToken) { if (nativeDialogPause.active||currentPanel==='menu'||graphicsFault||simulationStopped||waitingRequests.size>0) return; if (speed > 0) lastSpeed = speed; if(token&&speed!==currentSpeed){const clock=clockCue(speed);audio.playInterface(clock.kind,clock.pitch);} await client.setSpeed(speed,token?{explicit:true,token}:undefined); }
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tool]')) button.onclick = () => setTool(button.dataset.tool as Tool);
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-category]')) button.onclick = () => { setCategory(button.dataset.category as ArchitectCategory); applyTool('select'); };
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-panel]:not(:disabled)')) button.onclick = () => { const panel = button.dataset.panel as Panel; void attempt(() => switchPanel(currentPanel === panel ? null : panel)); };
@@ -3165,6 +3189,7 @@ document.addEventListener('keydown', event => {
   if(nativeUi&&snapshot&&letter==='z'){event.preventDefault();if(!event.repeat)openNativeMapSearch();return;}
   if (event.code === 'Space') { event.preventDefault();const token=client.getThreatPauseToken(),speed=currentSpeed===0?lastSpeed:0;learningRuntime?.speed(speed,true);void attempt(() => changeSpeed(speed,token)); return; }
   if (event.key === 'Escape') { event.preventDefault(); if (orderMenu.close()) return; escapeOneLevel(null); return; }
+  if(event.key==='Tab'&&nativeUi){event.preventDefault();if(!event.repeat)void attempt(()=>switchPanel(currentPanel==='architect'?null:'architect',true));return;}
   const tab = mainTabHotkey(event.key); if (tab) { event.preventDefault(); setPanel(currentPanel === tab ? null : tab); return; }
   // Core TimeSpeed_Normal/Fast/Superfast: Alpha1/2/3, the digit row by position.
   const speeds: Record<number, number> = { 1: 1, 2: 3, 3: 6 },digit=physicalDigit(event);
@@ -3470,12 +3495,13 @@ async function prepareWorldView(): Promise<void> {
     };
     renderer.edgeScrollBlocked=(x,y)=>nativeUi?.pointerOverWindow(x,y)??!!document.elementFromPoint(x,y)?.closest('.management-panel,dialog,#inspector');
     renderer.setCameraControls(cameraControls);
+    renderer.onPortraitsInBox=(left,top,right,bottom)=>nativeUi?.portraitsInBox(left,top,right,bottom)??[];
     renderer.onBuildLine = (kind, from, to, material) => {
       if (!snapshot || replacingWorld || frontMenu.isOpen()) return;
       void attempt(async () => {
         const response = await client.command({ type:'build-line', kind, from, to, ...(material ? { material } : {}) });
         const result = JSON.parse(response!) as { affected:number; skipped:number };
-        notify(`${result.affected} plan(s) ${(kind==='power-conduit'||kind==='hidden-conduit')?'de câble':kind==='fence'?'de clôture':'de mur'} créé(s)${result.skipped ? ` · ${result.skipped} case(s) ignorée(s)` : ''}.`);
+        notify(`${result.affected} plan(s) ${(kind==='power-conduit'||kind==='hidden-conduit')?'de câble':kind==='fence'?'de clôture':'de mur'} créé(s)${result.skipped ? ` · ${result.skipped} case(s) ignorée(s)` : ''}.`,false,cellNotificationTarget('construction',from));
       });
     };
     renderer.onAreaPreview = () => {

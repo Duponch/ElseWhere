@@ -4,7 +4,7 @@ import {
   STORAGE_FILTER_TREE, storageTreeSelection, storageTreePermissions,
   storageSearchNodes, storageNodeState, storageNodeLeaves, STORAGE_LEAVES, type StorageFilterNode, type StorageLeafId,
 } from '../ui/storage-filter-tree';
-import {WEAPON_QUALITIES, QUALITY_LABELS, type WeaponQuality} from '../sim/equipment-rules';
+import {WEAPON_QUALITIES, QUALITY_LABELS} from '../sim/equipment-rules';
 
 export interface NativeStorageEditorOptions {
   id:string;
@@ -27,6 +27,7 @@ export interface NativeStorageTreeOptions {
   fixedAllows?:(item:StorageLeafId)=>boolean;
   onExpand:(id:string)=>void;
   onToggle:(node:StorageFilterNode,state:'all'|'none'|'mixed',allowed:readonly StorageLeafId[])=>void|Promise<unknown>;
+  onSetAllowed?:(allowed:readonly StorageLeafId[],enabled:boolean)=>void|Promise<unknown>;
 }
 
 /** Pure projection: never writes to selected/expanded or sends a command.
@@ -49,6 +50,7 @@ export function nativeStorageTreeRows(options:NativeStorageTreeOptions):NativeRo
     if(branch)controls.push({id:id(`node-${node.id}-expand`),label:`${open?'Replier':'Déplier'} ${name}`,glyph:open?'collapse':'expand',onActivate:()=>{if(!disabled&&!searching)options.onExpand(node.id);},
       disabled:disabled||searching,hint:searching?`${name} · déplié par la recherche`:`${open?'Replier':'Déplier'} ${name}`,active:open});
     controls.push({id:id(`node-${node.id}-permission`),label:`${state==='all'?'Interdire':'Autoriser'} ${name}`,glyph:state==='all'?'allow':state==='none'?'forbid':'mixed',onActivate:()=>{if(!disabled)return options.onToggle(node,state,allowed);},
+      ...(options.onSetAllowed?{paint:{group:`${options.id}-permissions`,value:state!=='all',apply:(value:string|number|boolean)=>{if(!disabled&&typeof value==='boolean')return options.onSetAllowed!(allowed,value);}}}:{}),
       disabled,active:state==='all',hint:`${name} · ${status}${unavailable?'':` · ${state==='all'?'Interdire':'Autoriser'} ce groupe ou cet objet`}`});
     rows.push({id:id(`node-${node.id}`),label:node.label,hint:`${name} · ${status}`,region:'catalogue',compact:true,presentation:'plain',tree:{depth,state,branch,expanded:open},controls});
     if(open)for(const child of node.children??[])visit(child,depth+1,name);
@@ -77,31 +79,26 @@ export function createNativeStorageEditor(options:NativeStorageEditorOptions):Na
   const control=(suffix:string,label:string,onActivate:NativeControl['onActivate'],extra:Partial<NativeControl>={}):NativeControl=>({id:id(suffix),label,onActivate,...extra});
   const setAllowed=(allowed:readonly StorageLeafId[],enabled:boolean)=>{for(const leaf of allowed)if(!options.fixedAllows||options.fixedAllows(leaf)){if(enabled)selected.add(leaf);else selected.delete(leaf);}};
   function change(write:()=>void):void {if(applying)return;write();redraw();}
-  function readPercentage(value:string):number {
-    const number=Number(value);
-    if(!value.trim()||!Number.isInteger(number)||number<0||number>100)throw Error('Pourcentage entier de 0 à 100 requis.');
-    return number;
+  function rangeBounds(low:number,high:number|undefined,max:number):readonly [number,number] {
+    if(high===undefined||!Number.isInteger(low)||!Number.isInteger(high)||low<0||high>max||low>high)throw Error('Choisissez une plage valide.');
+    return [low,high];
   }
   function settings():StorageControlSettings {
     if(!Number.isInteger(priority)||priority<1||priority>5)throw Error('Priorité entière de 1 à 5 requise.');
     if(qualityStored&&(WEAPON_QUALITIES.indexOf(minQuality)<0||WEAPON_QUALITIES.indexOf(maxQuality)<0||WEAPON_QUALITIES.indexOf(minQuality)>WEAPON_QUALITIES.indexOf(maxQuality)))throw Error('La qualité minimale doit être inférieure ou égale à la qualité maximale.');
-    if(hpStored){readPercentage(String(minHp));readPercentage(String(maxHp));if(minHp>maxHp)throw Error('Le minimum de points de vie doit être inférieur ou égal au maximum.');}
+    if(hpStored)rangeBounds(minHp,maxHp,100);
     return {
       ...storageTreePermissions(selected),priority,allowFresh,allowRotten,
       ...(qualityStored?{quality:{min:minQuality,max:maxQuality}}:{}),
       ...(hpStored?{hitPoints:{min:minHp,max:maxHp}}:{}),
     };
   }
-  function qualityControl(bound:'min'|'max'):NativeControl {
-    const value=bound==='min'?minQuality:maxQuality;
-    return control(`quality-${bound}`,QUALITY_LABELS[value],()=>{}, {
-      hint:`Qualité ${bound==='min'?'minimale':'maximale'}`,caption:bound==='min'?'Minimum':'Maximum',disabled:applying,
-      select:{value,options:WEAPON_QUALITIES.map(value=>({value,label:QUALITY_LABELS[value]})),onChange:value=>{
-        if(!WEAPON_QUALITIES.includes(value as WeaponQuality))throw Error('Choisissez une qualité valide.');
-        if(value===(bound==='min'?minQuality:maxQuality))return;
-        change(()=>{qualityStored=true;if(bound==='min')minQuality=value as WeaponQuality;else maxQuality=value as WeaponQuality;});
-      }},
-    });
+  function rangeControl(suffix:string,label:string,min:number,max:number,value:readonly [number,number],format:(value:number)=>string,update:(low:number,high:number)=>void):NativeControl {
+    return control(suffix,label,()=>{}, {kind:'range',disabled:applying,slider:{min,max,step:1,value,format,update:(low,high)=>{
+      if(applying)return;
+      const bounds=rangeBounds(low,high,max);
+      if(bounds[0]!==value[0]||bounds[1]!==value[1])change(()=>update(bounds[0],bounds[1]));
+    }}});
   }
   function make():NativePage {
     const details=(suffix:string,label:string,controls:NativeControl[]):NativeRow=>({id:id(suffix),label,region:'details',compact:true,presentation:'plain',controls});
@@ -113,12 +110,9 @@ export function createNativeStorageEditor(options:NativeStorageEditorOptions):Na
         control('fresh',allowFresh?'✓ Frais':'× Frais',()=>change(()=>{allowFresh=!allowFresh;}),{active:allowFresh,disabled:applying,hint:'Autoriser ou interdire les produits frais'}),
         control('rotten',allowRotten?'✓ Pourris':'× Pourris',()=>change(()=>{allowRotten=!allowRotten;}),{active:allowRotten,disabled:applying,hint:'Autoriser ou interdire les produits pourris'}),
       ]),
-      details('quality','Qualité',[qualityControl('min'),qualityControl('max')]),
+      details('quality','Qualité',[rangeControl('quality-range','Qualité',0,WEAPON_QUALITIES.length-1,[WEAPON_QUALITIES.indexOf(minQuality),WEAPON_QUALITIES.indexOf(maxQuality)],value=>QUALITY_LABELS[WEAPON_QUALITIES[value]!],(low,high)=>{qualityStored=true;minQuality=WEAPON_QUALITIES[low]!;maxQuality=WEAPON_QUALITIES[high]!;})]),
+      details('hp','Points de vie',[rangeControl('hp-range','Points de vie',0,100,[minHp,maxHp],value=>`${value} %`,(low,high)=>{hpStored=true;minHp=low;maxHp=high;})]),
     ];
-    rows.push(
-      {id:id('hp-min'),label:'PV min. %',hint:'Points de vie minimum, en pourcentage',column:0,region:'details',compact:true,presentation:'plain',input:{value:String(minHp),kind:'number',onCommit:value=>{if(!applying){const next=readPercentage(value);if(next!==minHp){hpStored=true;minHp=next;redraw();}}}}},
-      {id:id('hp-max'),label:'PV max. %',hint:'Points de vie maximum, en pourcentage',column:1,region:'details',compact:true,presentation:'plain',input:{value:String(maxHp),kind:'number',onCommit:value=>{if(!applying){const next=readPercentage(value);if(next!==maxHp){hpStored=true;maxHp=next;redraw();}}}}},
-    );
     rows.push(
       {id:id('search'),label:'Rechercher',region:'navigation',compact:true,presentation:'plain',input:{value:search,placeholder:'Objet ou catégorie…',maxLength:160,onCommit:value=>{if(!applying){search=value;redraw();}}}},
       {id:id('all'),label:`${selected.size} / ${STORAGE_LEAVES.length}`,hint:'Nombre d’objets autorisés dans le filtre',region:'navigation',compact:true,presentation:'plain',controls:[
@@ -129,8 +123,9 @@ export function createNativeStorageEditor(options:NativeStorageEditorOptions):Na
     rows.push(...nativeStorageTreeRows({id:options.id,selected,expanded,search,disabled:applying,fixedAllows:options.fixedAllows,
       onExpand:nodeId=>change(()=>{if(expanded.has(nodeId))expanded.delete(nodeId);else expanded.add(nodeId);}),
       onToggle:(_node,state,allowed)=>change(()=>setAllowed(allowed,state!=='all')),
+      onSetAllowed:(allowed,enabled)=>change(()=>setAllowed(allowed,enabled)),
     }));
-    return {id:options.id,title:options.title,contentKey:search,layout:'storage',width:480,height:760,rows,modal:true,onClose:()=>{if(!applying)options.onBack();},actions:[
+    return {id:options.id,title:options.title,contentKey:search,layout:'storage',width:480,height:760,rows,modal:true,forcePause:true,onClose:()=>{if(!applying)options.onBack();},actions:[
       control('apply',options.applyLabel??'Appliquer',async()=>{
         if(applying)return;
         const next=settings();applying=true;redraw();

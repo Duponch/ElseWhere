@@ -1,5 +1,6 @@
 import {drawPicto,drawPictoInBox} from '../ui/picto-artwork';
 import {installReadableText} from './native-readable-text';
+import type {NativeGesture} from './native-contract';
 import * as THREE from 'three/webgpu';
 import {isDefaultUiTheme,readableUiInk,uiColorLuminance,uiTintedSurface,type UiTheme} from './ui-theme';
 
@@ -68,6 +69,7 @@ export interface CardboardPieceData {
   active: boolean;
   tooltip: string;
   onClick: (() => void) | null;
+  nativePortrait?:{id:number;click:(gesture:NativeGesture)=>void;reorder:(to:number)=>void};
   interactiveMeshes?: readonly THREE.Mesh[];
   redraw(drawFn?: CardboardDraw, bgColor?: string): void;
   setBaseTransform(x: number, y: number, z?: number, rotZ?: number): void;

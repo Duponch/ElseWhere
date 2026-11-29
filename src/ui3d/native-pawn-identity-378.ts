@@ -47,6 +47,7 @@ export function createPawnIdentityDialog378(initial:NativeUiState,pawn:Pawn,kind
    rows.push({id:'pawn-banish-thoughts',label:'Les autres colons en garderont un souvenir pendant six jours.',detail:wouldBeLeftToDie378(w,p)?'Bannissement vers une mort probable : −6 ; les proches et amis éprouvent aussi du chagrin.':'Colon banni : −3.'});
   }
   if(error)rows.push({id:'pawn-identity-error',label:error});
-  return {id:`pawn-${kind}-${id}`,title:kind==='rename'?'Renommer un colon':'Confirmer le bannissement',rows,layout:'dialog',modal:true,width:kind==='rename'?560:640,closeOwnsNavigation:true,onClose:close,onCancel:close,actions:[button('pawn-identity-cancel','Annuler',close),button(kind==='rename'?'pawn-rename-confirm':'pawn-banish-confirm',kind==='rename'?'OK':'Bannir',commit,state.busy)]};
+  const accept=button(kind==='rename'?'pawn-rename-confirm':'pawn-banish-confirm',kind==='rename'?'OK':'Bannir',commit,state.busy);
+  return {id:`pawn-${kind}-${id}`,title:kind==='rename'?'Renommer un colon':'Confirmer le bannissement',rows,layout:'dialog',modal:true,forcePause:true,width:kind==='rename'?560:640,closeOwnsNavigation:true,onClose:close,onCancel:close,onAccept:()=>accept.onActivate(),actions:[button('pawn-identity-cancel','Annuler',close),accept]};
  };
 }

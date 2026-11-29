@@ -18,7 +18,8 @@ export type NativeShipCurtainPhase298='closing'|'held'|'clear'|'reset';
 /** Pointer facts of one activation, for controls whose meaning depends on
  * them (Core tables: Shift-click on a column header; Ctrl ×10, Shift ×100 and
  * both ×1000 on a count, `GenUI.CurrentAdjustmentMultiplier`). A gesture without modifiers uses a step of one. */
-export interface NativeGesture {shift:boolean;ctrl?:boolean}
+export interface NativeGesture {shift:boolean;ctrl?:boolean;x?:number;y?:number;double?:boolean}
+export type NativePaintValue=string|number|boolean;
 /** Renderer-neutral native interface. No element, HTML, CSS, browser layout or
  * synthetic click is an authority for a visible control. */
 export interface NativeControl {
@@ -29,6 +30,8 @@ export interface NativeControl {
   glyph?:'expand'|'collapse'|'allow'|'forbid'|'mixed';
   color?:string;
   disabled?:boolean;
+  disabledReason?:string;
+  readOnly?:boolean;
   /** Core FloatMenuOption.Priority; disabled options always sort at zero. */
   floatMenuPriority?:number;
   /** Core FloatMenuOption.orderInPriority, descending within a priority. */
@@ -54,7 +57,10 @@ export interface NativeControl {
    * (src/ui/native-highlight-tags.ts). Presentation only. */
   highlight?:string;
   select?:{value:string;options:readonly {value:string;label:string;hint?:string;disabled?:boolean}[];onChange:(value:string)=>void|Promise<unknown>};
-  paint?:{group:string;index:number;onPaint:(indices:readonly number[])=>void|Promise<unknown>};
+  paint?:{group:string;target?:string|number;value:NativePaintValue;apply:(value:NativePaintValue)=>void|Promise<unknown>};
+  kind?:'slider'|'range';
+  slider?:{min:number;max:number;step:number;value:number|readonly [number,number];format?:(value:number)=>string;update:(value:number,high?:number)=>void|Promise<unknown>};
+  cells?:readonly NativeControl[];
   /** Core ReorderableWidget: the control can be dragged within its group (a
    * click still activates it). `split` is the index where the second part of
    * the list begins (Core: the left-behind pawns); `onReorder` receives the
@@ -76,6 +82,8 @@ export interface NativeRow {
   id:string;
   label:string;
   value?:string;
+  labelControl?:NativeControl;
+  valueControl?:NativeControl;
   detail?:string;
   hint?:string;
   emphasis?:'heading'|'muted'|'normal';
@@ -157,6 +165,8 @@ export interface NativePage {
   closeOwnsNavigation?:true;
   /** Explicit cancel gesture, independent of outside-click/close-button policy. */
   onCancel?:()=>void;
+  onAccept?:()=>void|Promise<unknown>;
+  forcePause?:boolean;
   /** True for front screens/confirmations. Captures world input until closed. */
   modal?:boolean;
   /** Core FloatMenu (CSS pixels of the opening click): drawn at the mouse,

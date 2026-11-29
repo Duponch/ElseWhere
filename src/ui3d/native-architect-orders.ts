@@ -1,0 +1,38 @@
+import {foggedCell256} from '../sim/exploration-state-256';
+import {materialAllowedForPlayer256,materialPermissionRefusal256} from '../sim/material-permission-256';
+import type {Command,JobKind,World} from '../sim/types';
+import type {Tool} from '../ui/layout';
+
+const jobKinds={
+ mine:['mine'],chop:['chop'],harvest:['harvest'],cut:['cut'],uninstall:['uninstall'],
+ 'smooth-surface':['smooth-floor','smooth-wall'],deconstruct:['deconstruct'],
+} as const satisfies Partial<Record<Tool,readonly JobKind[]>>;
+export type NativeBulkOrder='allow'|'forbid'|'cancel'|'strip'|'haul-chunks'|keyof typeof jobKinds;
+export function hasBulkOrder(tool:Tool):tool is NativeBulkOrder{
+ return tool==='allow'||tool==='forbid'||tool==='cancel'||tool==='strip'||tool==='haul-chunks'||Object.hasOwn(jobKinds,tool);
+}
+/** Read only, on opening/accepting the menu. The Worker still validates each
+ * actual owner and physical restitution through its existing commands. */
+export function nativeBulkOrderCommands(world:World,tool:NativeBulkOrder):Command[] {
+ if(tool==='allow'||tool==='forbid')return world.piles.filter(pile=>{
+  const owner=pile.owner,forbidden=tool==='forbid';
+  return owner.type==='ground'&&Number.isSafeInteger(owner.x)&&Number.isSafeInteger(owner.z)
+   &&owner.x>=0&&owner.z>=0&&owner.x<world.width&&owner.z<world.height
+   &&!foggedCell256(world,owner.z*world.width+owner.x)
+   &&materialAllowedForPlayer256(pile)===forbidden&&!materialPermissionRefusal256(world,pile,forbidden);
+ }).map(pile=>({type:'material-forbid',pileId:pile.id,forbidden:tool==='forbid'}));
+ const commands:Command[]=[];
+ if(tool!=='strip'&&tool!=='haul-chunks'){
+  const kinds:readonly JobKind[]|undefined=tool==='cancel'?undefined:jobKinds[tool];
+  for(const job of world.jobs){
+   // Roof/sowing/maintenance are automatic work in an area, not designations.
+   if(kinds?!kinds.includes(job.kind):['repair','fix-breakdown','sow','build-roof','remove-roof'].includes(job.kind))continue;
+   if(!job.wallDoor296||job.wallDoor296.manual)commands.push({type:'cancel-job',jobId:job.id});
+   if(job.wallDoor296?.plan)commands.push({type:'cancel-job',jobId:job.wallDoor296.plan.id});
+  }
+ }
+ if(tool==='cancel'||tool==='haul-chunks')for(const pile of world.piles)if(pile.kind==='chunk'&&pile.owner.type==='ground'&&pile.haulRequested)commands.push({type:'cancel-pile',pileId:pile.id});
+ if(tool==='cancel')for(const animalId of world.hunting?.targets??[])commands.push({type:'hunt',animalId,enabled:false});
+ if(tool==='cancel'||tool==='strip')for(const designation of world.strip351??[])commands.push({type:'strip-designate',targetId:designation.targetId,enabled:false});
+ return commands;
+}

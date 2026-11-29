@@ -1,5 +1,5 @@
 import type {NativeControl,NativeControlStyle,NativePage,NativeRow} from './native-contract';
-import {NATIVE_GAP,NATIVE_GAUGE,NATIVE_INSPECT_ACTIVITY,NATIVE_LINE,NATIVE_SCROLL,NATIVE_SPACE,NATIVE_TEXT,NATIVE_WINDOW} from './native-ui-scale';
+import {NATIVE_GAP,NATIVE_GAUGE,NATIVE_INPUT,NATIVE_INSPECT_ACTIVITY,NATIVE_LINE,NATIVE_SCROLL,NATIVE_SPACE,NATIVE_TEXT,NATIVE_WINDOW} from './native-ui-scale';
 import {layoutNativeBioCard,NATIVE_BIO_SIZE,type NativeBioLayout} from './native-bio-card';
 import {layoutNativeTab} from './native-tab-layout';
 import {appliedScroll,type NativeTabCard} from './native-tab-card';
@@ -209,6 +209,7 @@ function rowBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasu
   if(row.tree)return storageTreeRowBox(row,x,top,width,measure);
   if(row.bio)return bioRowBox(row,x,top,measure);
   if(row.card)return cardRowBox(row,x,top,measure);
+  if(row.controls?.length===1&&row.controls[0]!.slider)return sliderRowBox(row,x,top,width,measure);
   const matrix=!!row.compact&&!!row.controls?.length&&table;
   const isTabs=row.controlStyle==='tab'||row.id==='pawn-tabs'||row.id==='health-tabs';
   const rowControls=row.controls??[],onlyButtons=!row.label&&!row.value&&!row.detail||isTabs;
@@ -253,6 +254,16 @@ function rowBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasu
   if(detailLines.length&&!row.controls?.length)height+=detailLines.length*18+4;
   if(row.presentation==='record'&&!row.meter&&!isTabs&&!matrix)height+=8;
   return {row,x,top,width,height,labelWidth,controlTop,controlHeight,controlColumns,detailLines,labelLines,valueLines,matrix,controls,textWidth,inlineActions,matrixTail};
+}
+/** The caption and the draggable track have separate lanes, including on
+ * narrow cards. A range keeps both thumbs on the same full-width track. */
+function sliderRowBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasure):NativeRowBox {
+  const labelLines=wrapNativeText(row.label,width,measure,NATIVE_UI.body);
+  const detailLines=row.detail?wrapNativeText(row.detail,width,measure,NATIVE_UI.small):[];
+  const controlTop=labelLines.length*NATIVE_UI.line+detailLines.length*18+4,controlHeight=36;
+  return {row,x,top,width,height:controlTop+controlHeight+4,labelWidth:width,textWidth:width,
+    labelLines,valueLines:[],detailLines,controlTop,controlHeight,controlColumns:1,inlineActions:false,matrix:false,
+    controls:[{control:row.controls![0]!,style:'button',x,y:top+controlTop,width,height:controlHeight}]};
 }
 /** One fixed card: its own rectangles, its buttons as icon controls. */
 function bioRowBox(row:NativeRow,x:number,top:number,measure:TextMeasure):NativeRowBox {
@@ -299,6 +310,7 @@ function storageSingleLine(text:string,width:number,measure:TextMeasure):string 
 }
 /** Compact settings and toolbar rows are exclusive to the storage page. */
 function storageFixedRowBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasure):NativeRowBox {
+  if(row.controls?.length===1&&row.controls[0]!.slider)return sliderRowBox(row,x,top,width,measure);
   if(row.input){
     const wanted=row.label?(row.labelWidth??(width<260?80:130)):0,right=row.controls?.length?row.controls.length*28+6:0;
     const labelWidth=Math.min(wanted,Math.max(0,width-right-78));
@@ -398,6 +410,12 @@ function regionRows(page:NativePage,regions:Partial<Record<NativeRegion,NativeRe
   for(const row of page.rows){
     const key=row.region??'details',region=regions[key];if(!region)continue;
     const top=tops[key]??0,usableWidth=Math.max(24,region.width-(page.layout==='architect'&&key!=='catalogue'?0:12));
+    if(page.layout==='architect'&&row.id==='architect-search'){
+      const width=Math.min(NATIVE_INPUT.freeMaxWidth,usableWidth),height=NATIVE_INPUT.freeHeight;
+      const box=rowBox(row,region.x,region.y-header+top,width,measure,false);
+      box.labelWidth=0;box.height=height;box.inputRect={x:box.x,y:box.top,width,height};
+      rows.push(box);tops[key]=top+height+10;region.contentHeight=tops[key]!;continue;
+    }
     if(researchSearch&&key==='navigation'&&(row.id==='research-tabs'||row.id==='research-search')){
       const r=NATIVE_RESEARCH,inline=usableWidth>=r.searchWidth+r.tabMin+4;
       if(row.id==='research-tabs'){
@@ -492,7 +510,7 @@ function structuredPage(page:NativePage,viewport:{width:number;height:number},me
   const pad=NATIVE_UI.padding,gap=14,architectGap=ARCHITECT_WINDOW.gridGap;
   // The Core Architect has no paper around its grid: the window is as wide as its columns of gizmos.
   const toolCount=layout==='architect'?page.rows.filter(row=>row.region==='catalogue').reduce((sum,row)=>sum+(row.controls?.length??0),0):0;
-  const gridWidth=Math.max(1,Math.min(10,toolCount))*(ARCHITECT_WINDOW.gizmo+ARCHITECT_WINDOW.gizmoGapX)-ARCHITECT_WINDOW.gizmoGapX+12;
+  const gridWidth=Math.max(page.rows.some(row=>row.id==='architect-search')?280:0,Math.max(1,Math.min(10,toolCount))*(ARCHITECT_WINDOW.gizmo+ARCHITECT_WINDOW.gizmoGapX)-ARCHITECT_WINDOW.gizmoGapX+12);
   const requested=layout==='architect'?pad*2+ARCHITECT_WINDOW.width+architectGap+gridWidth:viewport.width-24,width=Math.min(Math.max(280,Math.min(layout==='architect'?Math.min(requested,1180):requested,viewport.width-(layout==='architect'?32:24))),Math.max(1,viewport.width-24));
   const header=48,bottom=NATIVE_UI.bottom+12,availableHeight=Math.max(1,viewport.height-bottom-12);
   const maximumHeight=Math.min(availableHeight,page.height??(layout==='architect'?900:780));
@@ -752,6 +770,10 @@ function pawnTablePage(page:NativePage,viewport:{width:number;height:number},mea
  const heading=page.rows.find(row=>!!row.columns)!,labels=heading.columns!.map(column=>column.label.replace(/ [↑↓]$/,'')),tail=!!heading.value;
  const screen=Math.max(300,viewport.width-24-pad*2-12);
  const {spec,target}=pawnTableSpec(kind,labels,screen,word=>measure(word,NATIVE_TEXT.small,true),tail);
+ for(let i=0;i<labels.length;i++){
+  const count=Math.max(0,...page.rows.map(row=>row.controls?.[i]?.cells?.length??0));
+  if(count>2){const minimum=count*26+(count-1)*2,extra=Math.max(0,minimum-spec.widths[i]!);spec.widths[i]!+=extra;spec.total+=extra;}
+ }
  const width=Math.min(target+pad*2+12,Math.max(1,viewport.width-24)),contentWidth=Math.max(1,width-pad*2-12),nameWidth=Math.min(spec.name,Math.max(1,contentWidth-1));
  const intrinsicWidth=Math.max(contentWidth,spec.total);
  const columns=Math.max(0,...page.rows.map(row=>row.columns?.length??0));
@@ -767,6 +789,14 @@ function pawnTablePage(page:NativePage,viewport:{width:number;height:number},mea
   const matrix=matrixRow(row),x=pad+(matrix?0:nameWidth),rowWidth=matrix?intrinsicWidth:Math.max(1,contentWidth-nameWidth),top=bodyY-header+contentHeight;
   const box=rowBox({...row,region:'catalogue'},x,top,rowWidth,measure,true,undefined,matrix?tail:undefined,matrix?spec:undefined);
   if(matrix){
+   // A compound policy, care or area cell keeps one table column while its
+   // direct controls each own a non-overlapping hit rectangle.
+   box.controls=box.controls.flatMap(cell=>{
+    const children=cell.control.cells;if(!children?.length)return [cell];
+    const gap=2,available=cell.width-gap*(children.length-1),edit=children.length===2&&children[1]!.id.endsWith('-edit'),editWidth=edit?Math.min(64,available*.4):0;
+    let left=cell.x;
+    return children.map((control,index)=>{const width=edit?(index===0?available-editWidth:editWidth):available/children.length,child={...cell,control,style:control.presentation??'button',x:left,width};left+=width+gap;return child;});
+   });
    box.height=PAWN_TABLE.rowHeight;box.controlTop=2;box.controlHeight=PAWN_TABLE.rowHeight-4;
    for(const control of box.controls){
     if(/^work-\d+-/.test(control.control.id)){const size=PAWN_TABLE.workBox;control.x+=(control.width-size)/2;control.width=size;control.y=top+PAWN_TABLE.workBoxTop;control.height=size;}
@@ -1372,7 +1402,7 @@ function setupPage(page:NativePage,viewport:{width:number;height:number},measure
           box.controls=[{control:row.controls[0]!,style:'radio',x,y:box.top,width:Math.max(1,columnWidth),height:h}];pitchGap=s.storyRadioGap;
         }else if(core&&key==='catalogue'&&profile==='pawns'&&row.emphasis==='heading'){
           box.height=Math.max(m.rosterHeadingHeight,box.labelLines.length*NATIVE_LINE.small);pitchGap=0;
-        }else if(profile==='world'&&key==='catalogue'&&(row.input||row.controls?.length===1)&&columnWidth>=300){
+        }else if(profile==='world'&&key==='catalogue'&&!row.controls?.[0]?.slider&&(row.input||row.controls?.length===1)&&columnWidth>=300){
           // The world parameter listing: the label, a clear gap, then the field.
           // Numeric ± controls stand beside the field, each with its own gap.
           const labelWidth=Math.min(m.worldLabelWidth,Math.floor(columnWidth*.44)),fieldX=x+labelWidth+s.worldLabelGap,fieldWidth=Math.max(1,columnWidth-labelWidth-s.worldLabelGap),fieldHeight=s.worldFieldHeight;

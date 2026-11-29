@@ -58,7 +58,7 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   {id:'smooth-wall',title:'Lisser les murs',hint:'Construction · mur de roche naturelle découvert, ni filon ni mur construit · 6 500 de travail · beauté 1 (marbre 2), valeur 7 · sans matériau ni recherche',key:'',category:'structure'},
   {id:'mini-turret',title:'Mini-tourelle automatique',hint:'1 × 1 fixe · 100 acier + 3 composants · Construction 5 · recherche Tourelles automatiques · 180 ticks neutres · 100 PV · 80 W · canon 60 coups · acier livré pour réarmer · portée géométrique 28,9 · danger explosif 3,9 · désinstallation indisponible',key:'',category:'structure'},
   { id:'sandbags',title:'Sacs de sable',hint:'1 × 1 · 5 unités de textile · 18 ticks de construction neutres · couvert bas 55 % selon la direction du tir · PV selon la matière (300 en tissu) · ininflammable · traversée lente, sans arrêt sur la case · sans rotation',key:'',category:'structure' },
-  { id:'barricade',title:'Barricade',hint:'1 × 1 · 5 matériaux · couvert 55 % · freine le passage et bloque certains animaux',key:'',category:'structure' },
+  { id:'barricade',title:'Barricade',hint:'1 × 1 · choisir le matériau · couvert 55 % · freine le passage et bloque certains animaux',key:'',category:'structure' },
   { id: 'fence', title: 'Clôture', hint: 'cliquer ou tracer une ligne droite · limite physique pour les herbivores errants', key: '', category: 'structure' },
   { id: 'fence-gate', title: 'Portillon', hint: 'accès nécessaire pour conduire les animaux dans un enclos', key: '', category: 'structure' },
   { id: 'pen-marker', title: 'Marqueur d’enclos', hint: 'désigne un enclos pour les herbivores errants', key: '', category: 'structure' },

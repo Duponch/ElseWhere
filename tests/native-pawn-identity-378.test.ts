@@ -15,14 +15,14 @@ const bioButton=(page:NativePage,id:string)=>page.rows.find(r=>r.bio)!.bio!.butt
 describe('native Bio decisions are confirmed commands',()=>{
  it('renders original rename/banish glyphs and keeps edits as a cancelable draft',async()=>{
   const f=ui(),name=f.p.name;expect(nativeActionIconKind('pawn-banish')).toBe('banish');expect(nativeActionIconKind('pawn-rename')).toBe('rename');
-  await bioButton(f.page,'pawn-rename').onActivate();expect(f.page).toMatchObject({modal:true,layout:'dialog'});await f.page.rows.find(r=>r.id==='pawn-name-nick')!.input!.onCommit('Éloïse');expect(f.p.name).toBe(name);expect(f.actions.command).not.toHaveBeenCalled();
+  await bioButton(f.page,'pawn-rename').onActivate();expect(f.page).toMatchObject({modal:true,layout:'dialog',forcePause:true});await f.page.rows.find(r=>r.id==='pawn-name-nick')!.input!.onCommit('Éloïse');expect(f.p.name).toBe(name);expect(f.actions.command).not.toHaveBeenCalled();
   await f.page.actions!.find(b=>b.id==='pawn-identity-cancel')!.onActivate();expect(f.p.name).toBe(name);expect(f.actions.command).not.toHaveBeenCalled();
-  await bioButton(f.page,'pawn-rename').onActivate();await f.page.rows.find(r=>r.id==='pawn-name-nick')!.input!.onCommit('Éloïse');await f.page.rows.find(r=>r.id==='pawn-name-title')!.input!.onCommit('Artisane');await f.page.actions!.find(b=>b.id==='pawn-rename-confirm')!.onActivate();
+  await bioButton(f.page,'pawn-rename').onActivate();await f.page.rows.find(r=>r.id==='pawn-name-nick')!.input!.onCommit('Éloïse');await f.page.rows.find(r=>r.id==='pawn-name-title')!.input!.onCommit('Artisane');await f.page.onAccept!();
   expect(f.actions.command).toHaveBeenCalledExactlyOnceWith({type:'pawn-rename',pawnId:f.p.id,nick:'Éloïse',title:'Artisane'});expect(f.p.name).toBe('Éloïse');expect(f.p.identity378?.title).toBe('Artisane');
  });
  it('requires confirmation and rechecks selected epoch before banishing',async()=>{
   const f=ui();await bioButton(f.page,'pawn-banish').onActivate();expect(f.actions.command).not.toHaveBeenCalled();expect(f.page.rows.some(r=>r.id==='pawn-banish-confirmation')).toBe(true);
-  const confirm=f.page.actions!.find(b=>b.id==='pawn-banish-confirm')!;f.state.epoch!++;await confirm.onActivate();expect(f.actions.command).not.toHaveBeenCalled();expect(f.page.rows.find(r=>r.id==='pawn-identity-error')!.label).toContain('changé');
+  const confirm=f.page.actions!.find(b=>b.id==='pawn-banish-confirm')!;f.state.epoch!++;await confirm.onActivate();expect(f.actions.command).not.toHaveBeenCalled();expect(f.page.layout).toBe('inspector');expect(f.page.onAccept).toBeUndefined();
  });
  it('shows pending movement/heterogeneous queues with player-facing names',()=>{
   const f=ui();f.p.orderedQueue378=[{type:'draft-move',pawnIds:[f.p.id],target:{x:2,z:2},queue:false},{type:'order-animal-378',pawnId:f.p.id,animalId:99,action:'tame',queue:false}];f.p.draft={lastActiveTick:0,target:null,queue:[{x:3,z:3}]};

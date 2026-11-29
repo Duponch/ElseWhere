@@ -97,9 +97,10 @@ export function createNativeSaveManager(options:NativeSaveManagerOptions):Native
     const locked=unavailable(),target=selected(),token=generation;
     if(confirmation){
       const dialog=confirmation,captured=dialog.entry,overwrite=dialog.action==='overwrite';
+      const accept=control('native-save-confirm-apply',overwrite?'Remplacer par la partie actuelle':'Supprimer cette copie',()=>confirmChange(dialog),locked);
       options.show({
         id:'native-saves-confirm',title:overwrite?'Remplacer cette sauvegarde ?':'Supprimer cette sauvegarde ?',
-        modal:true,closable:!pending,layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,
+        modal:true,forcePause:true,onAccept:()=>accept.onActivate(),closable:!pending,layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,
         rows:[
           {id:'native-save-confirm-target',label:captured.label,value:metadata(captured),detail:captured.detail},
           {id:'native-save-confirm-consequence',label:overwrite?'La partie actuelle remplacera le contenu de cet emplacement. Le contenu précédent sera perdu.':'Cette copie sera supprimée définitivement.',detail:overwrite?'Le nom de cet emplacement reste celui affiché. Le champ « Nouvelle sauvegarde » ne renomme pas une copie existante.':'Les autres sauvegardes et la partie actuelle sont conservées.'},
@@ -107,7 +108,7 @@ export function createNativeSaveManager(options:NativeSaveManagerOptions):Native
         ],
         actions:[
           control('native-save-confirm-cancel','Annuler',()=>{if(unavailable())return;confirmation=undefined;feedback('');paint();},locked),
-          control('native-save-confirm-apply',overwrite?'Remplacer par la partie actuelle':'Supprimer cette copie',()=>confirmChange(dialog),locked),
+          accept,
         ],
         onClose:()=>{if(alive(token)&&!pending&&confirmation===dialog){confirmation=undefined;feedback('');paint();}},closeOwnsNavigation:true,
       });
@@ -143,7 +144,7 @@ export function createNativeSaveManager(options:NativeSaveManagerOptions):Native
       if(!alive(token)||unavailable()||confirmation)return;
       nameDraft=value;feedback('');paint();
     }},controls:[control('native-save-create','Créer',createNamed,locked||!listingAvailable||count>=NAMED_SAVE_KEYS.length,'Créer une nouvelle copie sans remplacer les autres sauvegardes.')]});
-    options.show({id:'native-saves',title:'Sauvegardes',modal:true,closable:!pending,layout:'files',width:NATIVE_FILE_LIST.width,height:NATIVE_FILE_LIST.height,contentKey:`managed-saves-${search}`,detailsKey:target?.key??'',rows,actions:[control('native-saves-close','Retour',close,pending)],onClose:()=>{if(alive(token)&&!confirmation)close();},closeOwnsNavigation:true});
+    options.show({id:'native-saves',title:'Sauvegardes',modal:true,forcePause:true,closable:!pending,layout:'files',width:NATIVE_FILE_LIST.width,height:NATIVE_FILE_LIST.height,contentKey:`managed-saves-${search}`,detailsKey:target?.key??'',rows,actions:[control('native-saves-close','Retour',close,pending)],onClose:()=>{if(alive(token)&&!confirmation)close();},closeOwnsNavigation:true});
   }
 
   async function run(operation:()=>Promise<void>,pendingText:string,successText:string,settings:{refresh?:boolean;after?:()=>void;closeAfter?:boolean}={}):Promise<void> {

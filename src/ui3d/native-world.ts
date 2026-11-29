@@ -115,7 +115,10 @@ async function send(command:Command):Promise<unknown>{
  finally {pending=false;actions.refresh();}
 }
 async function pause():Promise<void>{if(!actions)throw Error('La pause est indisponible.');await actions.speed(0);}
-function confirm(id:string,title:string,rows:NativeRow[],commit:()=>Promise<unknown>,back:()=>void=rootPage):void {show(page(id,title,rows,[b(`${id}-confirm`,'Confirmer',async()=>{await commit();back();})],back));}
+function confirm(id:string,title:string,rows:NativeRow[],commit:()=>Promise<unknown>,back:()=>void=rootPage):void {
+ const accept=b(`${id}-confirm`,'Confirmer',async()=>{await commit();back();});
+ show({...page(id,title,rows,[accept],back),forcePause:true,onAccept:()=>accept.onActivate()});
+}
 function groupRow(id:number):CampaignGroupSummary {const row=campaignUIFacts(source())?.groups.find(g=>g.id===id);if(!row)throw Error('Cette caravane n’existe plus.');return row;}
 function snapshot(groupId:number|null=null):GroupPanelSnapshot {
  const input=source(),campaign=campaignUIFacts(input),row=groupId===null?undefined:campaign?.groups.find(g=>g.id===groupId),world=groupId===null?('width'in input?input:groupWorld(input,null)):groupWorld(input,groupId);
@@ -144,9 +147,11 @@ function liveTradeScope():string {
  if(!callbacks||!fresh||fresh.busy||fresh.fault||pending)throw Error(fresh?.fault??'Attendez la fin de l’opération courante.');
  update(fresh,callbacks);return JSON.stringify([fresh.epoch,scope]);
 }
-async function pauseForTrade():Promise<string>{
+async function checkTradeOpening():Promise<string>{
  const start=liveTradeScope(),token=++tradeOpenRevision,origin=shownWorldPage&&actions?.isCurrentPage?.(shownWorldPage)?shownWorldPage:undefined;
- await pause();if(liveTradeScope()!==start||token!==tradeOpenRevision||origin&&actions?.isCurrentPage&&!actions.isCurrentPage(origin))throw Error('Le contexte commercial a changé. Rouvrez le commerce.');return start;
+ await Promise.resolve();
+ if(liveTradeScope()!==start||token!==tradeOpenRevision||origin&&actions?.isCurrentPage&&!actions.isCurrentPage(origin))throw Error('Le contexte commercial a changé. Rouvrez le commerce.');
+ return start;
 }
 function openWorldTrade(config:Omit<Parameters<typeof createNativeWorldTradeDraft>[0],'show'|'isCurrent'|'send'>):void {
  activeWorldTrade?.dispose();
@@ -208,15 +213,17 @@ function renderFormation(d:Formation):void {
  ]));
  const preview=previewFormation(d);rows.push(r('formation-draft-preview','Vérification du brouillon',preview.ok?'Choix admissibles':preview.reason));if(preview.ok)rows.push(...massRows(preview.mass),...provisionsRows(preview.provisions));
  rows.push(r('formation-cleanup','Choix devenus indisponibles',undefined,'Les choix ne sont jamais remplacés silencieusement.',[b('formation-cleanup-action','Retirer les indisponibles',()=>{const fresh=formationContext(d).f;for(const id of d.members)if(!fresh.candidates.some(c=>c.pawn.id===id&&c.ok))d.members.delete(id);for(const id of d.animals)if(!fresh.animals?.some(c=>c.animal.id===id&&c.ok))d.animals.delete(id);for(const id of d.packs)if(!fresh.bedrolls?.some(c=>c.pack.building.id===id&&c.ok))d.packs.delete(id);for(const [id,n]of d.sources)if(!fresh.sources.some(c=>c.pile.id===id&&!c.reason&&n<=c.available))d.sources.delete(id);renderFormation(d);})]));
- show(page('formation',f.retreat?'Fuir par la bordure':f.reform?'Reformer la caravane':'Former une caravane',rows,[b('formation-preview','Vérifier la formation',()=>formationConfirmation(d)),b('formation-plan','Planifier des étapes',()=>itinerary(undefined,d))]));
+ const accept=b('formation-preview','Vérifier la formation',()=>formationConfirmation(d));
+ show({...page('formation',f.retreat?'Fuir par la bordure':f.reform?'Reformer la caravane':'Former une caravane',rows,[accept,b('formation-plan','Planifier des étapes',()=>itinerary(undefined,d))]),forcePause:true,onAccept:()=>accept.onActivate()});
 }
 function formationConfirmation(d:Formation):void {
  const {s,f}=formationContext(d),draft=formationDraft(d,f),preview=previewFormation(d);if(!preview.ok)throw Error(preview.reason);if(preview.provisions&&!preview.provisions.ok)throw Error(preview.provisions.reason);
  const key=JSON.stringify(draft),quote=preview.quote,warningKey=preview.provisions?.ok?preview.provisions.warnings.join(','):'';
- show(page('formation-confirm',f.reform?'Confirmer la reformation':'Confirmer le départ',[...massRows(preview.mass),r('formation-route','Itinéraire',preview.route.map(tileLabel).join(' → ')),...provisionsRows(preview.provisions),...preview.carriers.map(c=>r(`formation-carrier-${c.pileId}`,`Pile ${c.pileId}`,`${c.quantity} unités · porteur #${c.pawnId}`))],[b('formation-commit',warningKey?'Former malgré ces avertissements':'Confirmer la formation',async()=>{
+ const accept=b('formation-commit',warningKey?'Former malgré ces avertissements':'Confirmer la formation',async()=>{
   const fresh=formationContext(d),next=formationDraft(d,fresh.f),checked=previewFormation(d);if(JSON.stringify(next)!==key||!checked.ok)throw Error(checked.ok?'Le choix de départ a changé.':checked.reason);if(checked.provisions&&!checked.provisions.ok)throw Error(checked.provisions.reason);const warningsNow=checked.provisions?.ok?checked.provisions.warnings.join(','):'';if(warningsNow!==warningKey||fresh.f.reform&&(!quote||checked.quote!==quote))throw Error('Les propriétaires, l’accès ou les avertissements ont changé. Vérifiez à nouveau.');
   if(fresh.f.reform){if(!checked.quote)throw Error('Le devis réel de reformation est absent.');await send({type:'group-reform',originMapId:fresh.s.originMapId!,...next,quote:checked.quote});}else {if(next.destination===undefined)throw Error('Destination absente.');await send({type:'group-start',...fresh.f.retreat?{retreat261:true as const}:{},originMapId:fresh.s.originMapId!,...next,destination:next.destination});}formation=undefined;rootPage();
- })],()=>renderFormation(d)));
+ });
+ show({...page('formation-confirm',f.reform?'Confirmer la reformation':'Confirmer le départ',[...massRows(preview.mass),r('formation-route','Itinéraire',preview.route.map(tileLabel).join(' → ')),...provisionsRows(preview.provisions),...preview.carriers.map(c=>r(`formation-carrier-${c.pileId}`,`Pile ${c.pileId}`,`${c.quantity} unités · porteur #${c.pawnId}`))],[accept],()=>renderFormation(d)),forcePause:true,onAccept:()=>accept.onActivate()});
 }
 
 function groupPeople(s:GroupPanelSnapshot):Pawn[]{const g=s.group;return !g?[]:'members'in g?g.members:g.memberIds.map(id=>{const p=s.world.pawns.find(p=>p.id===id);if(!p)throw Error('Un membre ne possède plus son propriétaire local.');return p;});}
@@ -335,7 +342,7 @@ async function mergeEditor(id:number):Promise<void>{
 }
 
 async function tradeEditor(id:number,direction:'buy'|'sell'|'gift'):Promise<void>{
- const openedScope=await pauseForTrade();
+ const openedScope=await checkTradeOpening();
  const read=():WorldTradeView=>{
   const live=liveTradeScope(),record=groupRow(id),g=record.state,world=groupWorld(source(),id);
   if(!world||!('members'in g)||g.phase!=='at-site'||live!==openedScope)throw Error('La caravane n’est plus au véritable comptoir.');
@@ -453,7 +460,7 @@ function commercialEditor():void {
  ],[b('commercial-preview','Vérifier le chargement',()=>{const current=local(),p=current.pawns.find(p=>p.id===pawnId),food=current.piles.find(p=>p.id===foodId),lines=quantities(cargo),reserved=reservedSourcesByPile(current);if(!p||scoutEligible(current,p)!==null||commercialPreparationReason(current,p)!==null||!food||food.owner.type!=='ground'||food.item!=='survival-meal'||food.quantity-(reserved.get(food.id)??0)<quantity||food.foodPoison)throw Error('La personne ou les rations ne sont plus disponibles.');if(silver===0&&!lines.length)throw Error('Embarquez de l’argent ou des textiles.');const mass=previewCommercialLoading(current,p,quantity,silver,lines.length?lines:undefined);if(!mass||mass.grams>mass.capacityGrams)throw Error('La charge ou les possessions ne sont pas admissibles.');confirm('commercial-confirm','Confirmer le voyage',[r('commercial-load','Charge prévue',`${kg(mass.grams)} / ${kg(mass.capacityGrams)}`),r('commercial-money','Argent',String(silver)),r('commercial-rations','Repas de survie',String(quantity))],async()=>{const w=local(),pawn=w.pawns.find(q=>q.id===p.id),checked=pawn&&previewCommercialLoading(w,pawn,quantity,silver,lines.length?lines:undefined);if(!pawn||scoutEligible(w,pawn)!==null||commercialPreparationReason(w,pawn)!==null||!checked||checked.grams>checked.capacityGrams)throw Error('La situation du départ a changé.');await send({type:'commercial-start',pawnId:p.id,foodPileId:food.id,quantity,silver,...lines.length?{cargo:lines}:{}});},rootPage);})]);};show(make());
 }
 async function individualTrade(direction:'buy'|'sell'):Promise<void>{
- const openedScope=await pauseForTrade();
+ const openedScope=await checkTradeOpening();
  const read=():WorldTradeView=>{
   const live=liveTradeScope(),world=local(),trip=world.commercialTrip,post=world.civilianPost,quote=(lines:CommercialBuyLine[])=>direction==='buy'?quoteCommercial(world,lines):quoteCommercialSell(world,lines),base=quote([]);
   if(!base.ok)throw Error(base.reason);if(live!==openedScope||trip?.phase!=='at-post'||!post)throw Error('Le voyageur n’est plus au comptoir.');

@@ -78,11 +78,10 @@ describe('compact native storage preserves permissions and local navigation',()=
 
   it('leaves future-reserve policy untouched before Apply and keeps absent ranges absent after unchanged bounds',async()=>{
     const f=editor(),before=structuredClone(f.initial);
-    const quality=findControl(f.page,'draft-storage-quality-min').select!;
-    await quality.onChange(quality.value);
-    await findRow(f.page,'draft-storage-hp-min').input!.onCommit('0');
-    await findRow(f.page,'draft-storage-hp-max').input!.onCommit('100');
-    expect(f.page.rows.some(row=>row.id==='draft-storage-hp-min')).toBe(true);
+    const quality=findControl(f.page,'draft-storage-quality-range').slider!;
+    const bounds=quality.value as readonly [number,number];await quality.update(...bounds);
+    await findControl(f.page,'draft-storage-hp-range').slider!.update(0,100);
+    expect(f.page.rows.some(row=>row.id==='draft-storage-hp')).toBe(true);
     expect(f.apply).not.toHaveBeenCalled();expect(f.initial).toEqual(before);
     await findControl(f.page,'draft-storage-apply').onActivate();
     expect(f.apply).toHaveBeenCalledTimes(1);
@@ -109,6 +108,28 @@ describe('compact native storage preserves permissions and local navigation',()=
     expect(findControl(f.page,'draft-storage-apply').disabled).toBe(false);
     await findControl(f.page,'draft-storage-apply').onActivate();
     expect(apply).toHaveBeenCalledTimes(2);expect(apply.mock.calls[1]![0].filters.wood).toBe(false);expect(f.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('paints a desired draft permission and keeps physical exclusions and initial ranges intact',async()=>{
+    const initial:StorageControlSettings={priority:3,filters:{wood:true,food:true}};
+    let page:NativePage;
+    const apply=vi.fn();
+    page=createNativeStorageEditor({id:'paint',title:'Stockage',initial,fixedAllows:shelfControlOptions.fixedAllows,onApply:apply,onBack:()=>{},show:next=>{page=next;}});
+    await findControl(page,'paint-node-raw-resources-expand').onActivate();
+    const wood=findControl(page,'paint-node-wood-permission').paint!;
+    expect(wood.value).toBe(false);
+    await wood.apply(false);await wood.apply(false);
+    expect(findRow(page,'paint-node-wood').tree!.state).toBe('none');
+    const excluded=findControl(page,'paint-node-buildings-permission');
+    expect(excluded.disabled).toBe(true);await excluded.paint!.apply(true);
+    expect(findRow(page,'paint-node-buildings').tree!.state).toBe('none');
+    const hp=findControl(page,'paint-hp-range').slider!;
+    expect(()=>hp.update(75,20)).toThrow('plage valide');
+    expect(findControl(page,'paint-hp-range').slider!.value).toEqual([0,100]);
+    await hp.update(20,75);
+    expect(initial).toEqual({priority:3,filters:{wood:true,food:true}});expect(apply).not.toHaveBeenCalled();
+    await findControl(page,'paint-apply').onActivate();
+    expect(apply).toHaveBeenCalledWith(expect.objectContaining({hitPoints:{min:20,max:75}}));
   });
 
   it('applies an existing shelf group immediately from fresh confirmed permissions while preserving excluded leaves',async()=>{

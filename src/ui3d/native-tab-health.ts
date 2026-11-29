@@ -1,6 +1,7 @@
 import type {NativeControl} from './native-contract';
 import {CardBuilder,wrapCardText,type CardMeasure,type NativeTabCard} from './native-tab-card';
 import {NATIVE_INK,NATIVE_LINE} from './native-ui-scale';
+import {layoutNativeMedicalCare} from './native-medical-care';
 
 /** The Health tab (RimWorld `ITab_Pawn_Health`, `HealthCardUtility`). Core
  * facts: 630 × 430; the card starts 20 down; the summary on the left is 37.5 %
@@ -65,6 +66,10 @@ export function layoutHealthTab(spec:HealthSpec,measure:CardMeasure):NativeTabCa
     let any=false;
     for(const setting of spec.settings){
       const g=half(y);any=true;
+      if(setting.control.cells){
+        builder.label(inner.x,y,inner.width,setting.label,{h:23,truncate:true});
+        layoutNativeMedicalCare(builder,setting.control,inner.x,y+23,inner.width,24);y+=51;continue;
+      }
       builder.label(g.label.x,y,g.label.w,setting.label,{h:23,truncate:true});
       if(setting.kind==='select')builder.button(g.control.x,y,g.control.w,23,setting.value??'',{dropdown:true,disabled:setting.control.disabled});
       else builder.glyph('check',g.control.x,y,23,23,{on:setting.on,disabled:setting.control.disabled});

@@ -24,7 +24,7 @@ import { rockMaxHP } from '../sim/mining-rules';
 import { buildingLabels } from '../ui/building-labels';
 import { animalDescription, animalTitle, buildingDescription, buildingTitle, itemDescription, itemTitle, traitLabel, traitTooltip, wildPlantTitle } from '../lore/lore-text';
 import { plantInspection } from '../ui/plant-inspection';
-import { STORAGE_FILTER_TREE, storageTreeSelection, storageTreePermissions, storageNodeLeaves, STORAGE_LEAVES } from '../ui/storage-filter-tree';
+import { STORAGE_FILTER_TREE, storageTreeSelection, storageTreePermissions, storageNodeLeaves, STORAGE_LEAVES, type StorageLeafId } from '../ui/storage-filter-tree';
 import {nativeStorageTreeRows} from './native-storage-editor';
 import { readShelfInspection,storageFurnitureControlOptions } from '../ui/shelf-inspection';
 import {isBookcaseKind383} from '../sim/bookcase-383';
@@ -59,7 +59,8 @@ import { pawnBody } from '../sim/health-rules';
 import { BODY_PARTS } from '../sim/body-definition';
 import { BLOOD_UNIT, HP_UNIT, PAIN_UNIT, INJURY_RULES } from '../sim/injury-rules';
 import { medicalBleed, medicalPain } from '../sim/injury-state';
-import { MEDICAL_CARE, medicalCare, type MedicalCare } from '../sim/medicine-rules';
+import { MEDICAL_CARE, medicalCare } from '../sim/medicine-rules';
+import {nativeMedicalCare} from './native-medical-care';
 import { ARTIFICIAL_PARTS, artificialPartAvailable273, artificialPartIngredient273 } from '../sim/artificial-parts-rules';
 import type { ArtificialPartKind } from '../sim/artificial-parts-types';
 import { SURGICAL_LIMBS } from '../sim/surgery-anatomy';
@@ -194,9 +195,10 @@ export function setNativeInspectorTab(value:string):void {
   if(value!=='none'&&!tabs.some(([tab])=>tab===value)&&!THING_TAB_IDS.includes(value))return;
   resetInspectorDetails();activeTab=value==='none'?null:value;
 }
-let selectionKey = '', subpage: { kind: 'bills' | 'storage' | 'item' | 'anatomy' | 'info'; structureId?: number; stockpileId?: number; itemId?: number; pawnId?: number } | undefined;
+let selectionKey = '', subpage: { kind: 'bills' | 'storage' | 'item' | 'anatomy' | 'info'; structureId?: number; billId?:number; stockpileId?: number; itemId?: number; pawnId?: number } | undefined;
 let infoSession:{anchor:string;target:NonNullable<typeof subpage>;view:NativeInfoView;page?:NativePage}|undefined;
 const billEdits = new Map<string, Promise<void>>();
+const storageEdits = new Map<string, Promise<unknown>>();
 const billWorkers = new Map<string, BillWorkerOptions283>();
 let storageClipboard: StorageSettings | undefined;
 let storageNavigation: {target:string;search:string;expanded:Set<string>} | undefined;
@@ -277,6 +279,26 @@ function numberRow(id: string, label: string, value: number, min: number, max: n
   return { id, label, value: String(value), input: { value: String(value), kind: 'number', onCommit: apply }, controls: [
     control(`${id}-less`, '−', gesture => change(adjustedCount(value, -1, min, max, gesture)), disabled || value <= min), control(`${id}-more`, '+', gesture => change(adjustedCount(value, 1, min, max, gesture)), disabled || value >= max),
   ] };
+}
+/** Sliders commit through the same selection/map/busy guards as commands. */
+function sliderRow(id:string,label:string,value:number,min:number,max:number,change:(value:number)=>unknown,format:(value:number)=>string=String):NativeRow {
+  let draft=value;
+  const action=control(id,label,()=>{
+    if(!Number.isSafeInteger(draft)||draft<min||draft>max)throw Error(`Choisissez un entier de ${min} à ${max}.`);
+    return change(draft);
+  });
+  return {id,label,compact:true,controls:[{...action,kind:'slider',slider:{min,max,step:1,value,format,update:next=>{draft=next;return action.onActivate();}}}]};
+}
+function rangeRow(id:string,label:string,value:readonly [number,number],min:number,max:number,change:(low:number,high:number)=>unknown,format:(value:number)=>string=String):NativeRow {
+  let low=value[0],high=value[1];
+  const action=control(id,label,()=>{
+    if(!Number.isSafeInteger(low)||!Number.isSafeInteger(high)||low<min||high>max||low>high)throw Error(`Choisissez une plage de ${min} à ${max}.`);
+    return change(low,high);
+  });
+  return {id,label,compact:true,controls:[{...action,kind:'range',slider:{min,max,step:1,value,format,update:(next,upper)=>{low=next;high=upper??NaN;return action.onActivate();}}}]};
+}
+function qualityRangeRow(id:string,label:string,min:WeaponQuality,max:WeaponQuality,change:(min:WeaponQuality,max:WeaponQuality)=>unknown):NativeRow {
+  return rangeRow(id,label,[WEAPON_QUALITIES.indexOf(min),WEAPON_QUALITIES.indexOf(max)],0,WEAPON_QUALITIES.length-1,(low,high)=>change(WEAPON_QUALITIES[low]!,WEAPON_QUALITIES[high]!),value=>QUALITY_LABELS[WEAPON_QUALITIES[value]!]);
 }
 function booleanRow(id: string, label: string, value: boolean, change: (value: boolean) => unknown, disabled = false): NativeRow {
   return { id, label, value: value ? 'Oui' : 'Non', compact:true, controls: [control(id, value ? 'Désactiver' : 'Activer', () => change(!value), disabled, value)] };
@@ -449,7 +471,7 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
     const settings: HealthSettingSpec[] = [];
     if (careful) {
       const food = choices('medical-food', 'Régime alimentaire', pawn.foodPolicyId, world.foodPolicies.map(policy => policy.id), policyId => send({ type: 'food-policy-assign', pawnId: pawn.id, policyId }), id => world.foodPolicies.find(policy => policy.id === id)?.name ?? String(id)).controls![0]!;
-      const care = choices('medical-care', 'Politique médicale', medicalCare(pawn), Object.keys(MEDICAL_CARE) as MedicalCare[], value => send({ type: 'medical-care', pawnId: pawn.id, care: value }), value => MEDICAL_CARE[value]).controls![0]!;
+      const care = nativeMedicalCare('medical-care',medicalCare(pawn),care=>send({type:'medical-care',pawnId:pawn.id,care}));
       settings.push({ id: 'food', label: 'Aliments :', kind: 'select', value: food.label, control: food, hint: 'Choisir les aliments autorisés. Modifier un régime dans Assignations modifie tous ses utilisateurs. Le régime ne change pas les ingrédients de cuisine.' },
         { id: 'care', label: 'Médicaments :', kind: 'select', value: care.label, control: care, hint: 'Détermine les soins autorisés et la meilleure catégorie de médicament que les médecins peuvent utiliser. Les doses sont consommées pendant les soins.' });
       if (colonist) { const tend = booleanRow('self-tend', 'Se soigner soi-même', !!pawn.selfTend, enabled => send({ type: 'self-tend-policy', pawnId: pawn.id, enabled })).controls![0]!; settings.push({ id: 'self-tend', label: 'Auto-soins :', kind: 'check', on: !!pawn.selfTend, control: tend, hint: 'Un colon peut se soigner lui-même, moins bien qu’un médecin. Cocher pour l’autoriser.' }); }
@@ -561,7 +583,7 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
     else if (prisoner.breakout?.lastAt !== undefined) lines.push({ id: 'break', label: 'Dernière évasion consignée', value: `il y a ${((world.tick - prisoner.breakout.lastAt) / 6000).toFixed(1)} jours`, hint: 'Une évasion se prépare lorsque la colère ou l’humeur du prisonnier sont trop basses.' });
     lines.push({ id: 'resistance', label: 'Résistance au recrutement', value: prisoner.resistance.toFixed(1), hint: `La résistance actuelle (${prisoner.resistance.toFixed(1)} sur ${prisoner.initialResistance} au départ) reste distincte du mode de détention choisi et de la décision de recrutement.` },
       { id: 'captured', label: 'Capture', value: `pas ${prisoner.capturedAt}`, hint: 'Pas de la simulation où cette personne a été capturée.' });
-    const care = isCarePatient(pawn) && alive ? choices('medical-care', 'Politique médicale', medicalCare(pawn), Object.keys(MEDICAL_CARE) as MedicalCare[], value => send({ type: 'medical-care', pawnId: pawn.id, care: value }), value => MEDICAL_CARE[value]).controls![0]! : undefined;
+    const care = isCarePatient(pawn) && alive ? nativeMedicalCare('medical-care',medicalCare(pawn),care=>send({type:'medical-care',pawnId:pawn.id,care})) : undefined;
     const modes: PrisonerMode[] = isExecuteRelease364(world.schemaVersion) && !isColonist(pawn) ? ['maintain', 'reduce', 'recruit', 'release', 'execute'] : ['maintain', 'reduce', 'recruit', 'release'];
     const modeLabels = { maintain: 'Maintenir', reduce: 'Réduire la résistance', recruit: 'Recruter', release: 'Libérer', execute: 'Exécuter' } as const;
     const modeHints = { maintain: 'Garder le prisonnier sans interaction particulière.', reduce: 'Les colons parlent au prisonnier pour réduire sa résistance au recrutement.', recruit: 'Tenter de recruter le prisonnier dans la colonie, une fois sa résistance tombée.', release: 'Le prisonnier sera escorté hors de la colonie puis libéré.', execute: 'Le prisonnier sera mis à mort.' } as const;
@@ -612,14 +634,18 @@ function billPasteRows(world: World, structure: Structure): NativeRow[] {
   const label = PRODUCTION_RECIPES[copy.recipe].label, refusal = billPasteRefusal(world, structure, copy);
   return [{ id: 'bill-paste', label: 'Facture copiée', value: label, controls: [control('bill-paste', 'Coller', async () => { feedback = await pasteBillFromClipboard({ send, readWorld: () => (owner.readState?.() ?? latest).world }, structure.id, latest.epoch); }, !!refusal, false, refusal ?? `Ajouter à ce poste une facture « ${label} » avec tous les réglages copiés.`)] }];
 }
-function billPage(world: World, structure: Structure): NativePage {
+function billRows(world: World, structure: Structure, billId?:number): NativeRow[] {
   const rows: NativeRow[] = [];
-  rows.push(...billPasteRows(world, structure)); const full = (structure.bills?.length ?? 0) >= BILL_STACK_MAX_COUNT;
   // ITab_Bills: one « add a bill » button that opens the list of recipes.
-  const recipeEntries = stationRecipes(structure).map(recipe => { const rule = PRODUCTION_RECIPES[recipe]; return command(`add-bill-${recipe}`, rule.label, { type: 'bill-add', structureId: structure.id, recipe }, full, false, full ? `${BILL_STACK_MAX_COUNT} factures au plus par poste.` : `${rule.label} · Travail de recette ${rule.workTicks} pas locaux nominaux · Ingrédients autorisés : ${rule.inputs.map(item => ITEM_DEFINITIONS[item].label).join(', ')}`); });
-  rows.push({ id: 'add-bill', label: '', controls: [selectOf('add-bill', 'Ajouter une facture', '', recipeEntries, full)] });
+  if(billId===undefined){
+    rows.push(...billPasteRows(world, structure));
+    const full=(structure.bills?.length??0)>=BILL_STACK_MAX_COUNT;
+    const recipeEntries = stationRecipes(structure).map(recipe => { const rule = PRODUCTION_RECIPES[recipe]; return command(`add-bill-${recipe}`, rule.label, { type: 'bill-add', structureId: structure.id, recipe }, full, false, full ? `${BILL_STACK_MAX_COUNT} factures au plus par poste.` : `${rule.label} · Travail de recette ${rule.workTicks} pas locaux nominaux · Ingrédients autorisés : ${rule.inputs.map(item => ITEM_DEFINITIONS[item].label).join(', ')}`); });
+    rows.push({ id: 'add-bill', label: '', controls: [selectOf('add-bill', 'Ajouter une facture', '', recipeEntries, full)] });
+  }
   const bills = structure.bills ?? [];
   for (const [index, bill] of bills.entries()) {
+    if(billId!==undefined&&bill.id!==billId)continue;
     const key = `${structure.id}:${bill.id}`;
     const edit = (mutate: (settings: BillSettings) => void): Promise<void> => {
       const epoch = latest.epoch, mapId = registeredMapId(world), read = owner.readState;
@@ -642,24 +668,29 @@ function billPage(world: World, structure: Structure): NativePage {
       billEdits.set(scope, pending);
       return pending.finally(() => { if (billEdits.get(scope) === pending) billEdits.delete(scope); });
     };
-    rows.push({ ...row(`bill-${bill.id}`, `Facture ${bill.id} · ${PRODUCTION_RECIPES[bill.recipe].label}`, `${bill.suspended ? 'Suspendue' : 'Active'}${bill.reservePause?.paused ? ' · Pause de réserve acquise' : ''}`),
+    const status=row(`bill-${bill.id}`,PRODUCTION_RECIPES[bill.recipe].label,`${bill.suspended?'Suspendue':'Active'}${bill.reservePause?.paused?' · Pause de réserve acquise':''}`);
+    if(billId===undefined){
+      rows.push({...status,
       controls: [
+        control(`bill-config-${bill.id}`,'Modifier…',()=>{subpage={kind:'bills',structureId:structure.id,billId:bill.id};}),
         command(`bill-up-${bill.id}`, '↑', { type: 'bill-move', structureId: structure.id, billId: bill.id, direction: -1 }, index === 0, false, 'Remonter cette facture'),
         command(`bill-down-${bill.id}`, '↓', { type: 'bill-move', structureId: structure.id, billId: bill.id, direction: 1 }, index === bills.length - 1, false, 'Descendre cette facture'),
         command(`bill-remove-${bill.id}`, '×', { type: 'bill-remove', structureId: structure.id, billId: bill.id }, false, false, 'Supprimer cette facture'),
         billCopyControl(structure.id, bill.id),
         control(`bill-suspended-${bill.id}`, bill.suspended ? 'Reprendre' : 'Suspendre', () => edit(settings => { settings.suspended = !settings.suspended; }), false, bill.suspended),
-      ] },
-      choices(`bill-mode-${bill.id}`, 'Répéter', bill.mode, ['smelt-weapon', 'smelt-apparel', 'cremate-corpse', 'burn-apparel'].includes(bill.recipe) ? ['times', 'forever'] as const : ['times', 'until', 'forever'] as const, mode => edit(settings => { settings.mode = mode; }), mode => ({ times: 'Faire X fois', until: 'Jusqu’à X en réserve', forever: 'Sans limite' })[mode]),
-      numberRow(`bill-target-${bill.id}`, 'Quantit? X', bill.target, 0, 9999, target => edit(settings => { settings.target = target; })),
-      numberRow(`bill-radius-${bill.id}`, 'Rayon des ingrédients depuis le poste', bill.radius, 0, 999, radius => edit(settings => { settings.radius = radius; })));
+      ]});
+      continue;
+    }
+    rows.push(status,choices(`bill-mode-${bill.id}`, 'Répéter', bill.mode, ['smelt-weapon', 'smelt-apparel', 'cremate-corpse', 'burn-apparel'].includes(bill.recipe) ? ['times', 'forever'] as const : ['times', 'until', 'forever'] as const, mode => edit(settings => { settings.mode = mode; }), mode => ({ times: 'Faire X fois', until: 'Jusqu’à X en réserve', forever: 'Sans limite' })[mode]),
+      numberRow(`bill-target-${bill.id}`, 'Quantité', bill.target, 0, 9999, target => edit(settings => { settings.target = target; })),
+      sliderRow(`bill-radius-${bill.id}`, 'Rayon des ingrédients depuis le poste', bill.radius, 0, 999, radius => edit(settings => { settings.radius = radius; })));
     for (const item of PRODUCTION_RECIPES[bill.recipe].inputs) rows.push(booleanRow(`bill-filter-${bill.id}-${item}`, ITEM_DEFINITIONS[item].label, bill.filters[item] === true, allowed => edit(settings => { settings.filters[item] = allowed; })));
     if (!['cremate-corpse', 'burn-apparel'].includes(bill.recipe)) rows.push(choices(`bill-destination-${bill.id}`, 'Livraison du produit', bill.destination, ['stockpile', 'drop'] as const, destination => edit(settings => { settings.destination = destination; }), value => value === 'stockpile' ? 'Meilleur stockage' : 'Déposer au sol'));
     if (bill.smeltFilter) {
       const filter = bill.smeltFilter;
-      rows.push(numberRow(`smelt-hp-min-${bill.id}`, '?tat minimum (%)', filter.hpMin, 0, filter.hpMax, value => edit(settings => { settings.smeltFilter!.hpMin = value; })), numberRow(`smelt-hp-max-${bill.id}`, '?tat maximum (%)', filter.hpMax, filter.hpMin, 100, value => edit(settings => { settings.smeltFilter!.hpMax = value; })),
-        choices(`smelt-quality-min-${bill.id}`, 'Qualit? minimum', filter.qualityMin, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) <= WEAPON_QUALITIES.indexOf(filter.qualityMax)), value => edit(settings => { settings.smeltFilter!.qualityMin = value; })),
-        choices(`smelt-quality-max-${bill.id}`, 'Qualit? maximum', filter.qualityMax, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) >= WEAPON_QUALITIES.indexOf(filter.qualityMin)), value => edit(settings => { settings.smeltFilter!.qualityMax = value; })));
+      rows.push(rangeRow(`smelt-hp-${bill.id}`, 'État des objets', [filter.hpMin,filter.hpMax], 0, 100, (low,high) => edit(settings => { settings.smeltFilter!.hpMin=low;settings.smeltFilter!.hpMax=high; }),value=>`${value} %`),
+        qualityRangeRow(`smelt-quality-${bill.id}`, 'Qualité des objets', filter.qualityMin, filter.qualityMax, (min,max) => edit(settings => { settings.smeltFilter!.qualityMin=min;settings.smeltFilter!.qualityMax=max; })));
+
     }
     if (bill.cremationFilter) for (const [field, label] of [['colonists', 'Colons'], ['strangers', 'Étrangers'], ['fresh', 'Corps frais'], ['rotting', 'Corps pourris'], ['desiccated', 'Corps desséchés']] as const) rows.push(booleanRow(`cremate-${bill.id}-${field}`, label, bill.cremationFilter[field], value => edit(settings => { settings.cremationFilter![field] = value; })));
     if (isSchema278OrLater(world.schemaVersion) && isApparelCountRecipe278(bill.recipe)) {
@@ -672,13 +703,14 @@ function billPage(world: World, structure: Structure): NativePage {
         if (enabled) settings.apparelCount ??= newApparelCountFilter278(world.schemaVersion);
         else delete settings.apparelCount;
       })));
-      if (filter) rows.push(numberRow(`reserve-hp-min-${bill.id}`, 'Réserve · état minimum (%)', filter.hpMin, 0, filter.hpMax, value => changeFilter(filter => { filter.hpMin = value; })), numberRow(`reserve-hp-max-${bill.id}`, 'Réserve · état maximum (%)', filter.hpMax, filter.hpMin, 100, value => changeFilter(filter => { filter.hpMax = value; })),
-        choices(`reserve-quality-min-${bill.id}`, 'Réserve · qualité minimum', filter.qualityMin, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) <= WEAPON_QUALITIES.indexOf(filter.qualityMax)), value => changeFilter(filter => { filter.qualityMin = value; })),
-        choices(`reserve-quality-max-${bill.id}`, 'Réserve · qualité maximum', filter.qualityMax, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) >= WEAPON_QUALITIES.indexOf(filter.qualityMin)), value => changeFilter(filter => { filter.qualityMax = value; })), booleanRow(`reserve-equipped-${bill.id}`, 'Inclure les vêtements portés et en inventaire personnel', filter.includeEquipped, value => changeFilter(filter => { filter.includeEquipped = value; })));
+      if (filter) rows.push(rangeRow(`reserve-hp-${bill.id}`, 'Réserve · état', [filter.hpMin,filter.hpMax], 0, 100, (low,high) => changeFilter(filter => { filter.hpMin=low;filter.hpMax=high; }),value=>`${value} %`),
+        qualityRangeRow(`reserve-quality-${bill.id}`, 'Réserve · qualité', filter.qualityMin, filter.qualityMax, (min,max) => changeFilter(filter => { filter.qualityMin=min;filter.qualityMax=max; })), booleanRow(`reserve-equipped-${bill.id}`, 'Inclure les vêtements portés et en inventaire personnel', filter.includeEquipped, value => changeFilter(filter => { filter.includeEquipped = value; })));
+
       if (filter && isBillTaintedSchema374(world.schemaVersion)) rows.push(booleanRow(`reserve-tainted-${bill.id}`, 'Compter les vêtements de mort', filter.includeTainted374 !== false, value => changeFilter(filter => { filter.includeTainted374 = value; })));
     }
     const worker = readBillWorkerPolicy283(bill), skill = productionRecipeSkill283(bill.recipe);
-    rows.push(row(`worker-skill-${bill.id}`, 'Compétence de production', skill ? skillLabels[skill]! : 'Aucune compétence de recette'), numberRow(`worker-min-${bill.id}`, 'Travailleur · compétence minimum', worker.skillMin, 0, worker.skillMax, skillMin => send({ type: 'bill-worker-policy', structureId: structure.id, billId: bill.id, policy: { ...worker, skillMin } })), numberRow(`worker-max-${bill.id}`, 'Travailleur · compétence maximum', worker.skillMax, worker.skillMin, 20, skillMax => send({ type: 'bill-worker-policy', structureId: structure.id, billId: bill.id, policy: { ...worker, skillMax } })));
+    rows.push(row(`worker-skill-${bill.id}`, 'Compétence de production', skill ? skillLabels[skill]! : 'Aucune compétence de recette'), rangeRow(`worker-skill-range-${bill.id}`, 'Travailleur · compétence', [worker.skillMin,worker.skillMax], 0, 20, (skillMin,skillMax) => send({type:'bill-worker-policy',structureId:structure.id,billId:bill.id,policy:{...worker,skillMin,skillMax}})));
+
     if (owner.readBillWorkers) rows.push({ id: `workers-load-${bill.id}`, label: 'Travailleur préféré', value: worker.pawnId === null ? 'Tout travailleur admissible' : `Personne ${worker.pawnId}`, controls: [control(`workers-load-${bill.id}`, 'Choisir', async () => { const options = await owner.readBillWorkers!(structure.id, bill.id); if (options.structureId !== structure.id || options.billId !== bill.id) throw Error('Les choix de travailleur reçus ne correspondent pas à cette facture.'); billWorkers.set(key, options); })] });
     const candidates = billWorkers.get(key);
     if (candidates) {
@@ -693,7 +725,7 @@ function billPage(world: World, structure: Structure): NativePage {
     const task = world.pawns.find(pawn => pawn.cooking?.stationId === structure.id && pawn.cooking.billId === bill.id);
     if (task?.cooking) rows.push(row(`bill-task-${bill.id}`, 'Travail engagé', `${task.name} · ${{ gather: 'Rassemble les ingrédients', work: 'Produit au poste', output: 'Livre le produit', interrupted: 'Ouvrage interrompu' }[task.cooking.phase]}`));
   }
-  return { id: `inspect-bills-${structure.id}`, title: `${buildingLabels[structure.kind]} · Factures`, rows, actions: [control('bills-back', 'Retour', () => { subpage = undefined; })], layout: 'inspector' };
+  return rows;
 }
 
 function storagePage(world: World, structureId?: number, stockpileId?: number): NativePage | null {
@@ -704,9 +736,22 @@ function storagePage(world: World, structureId?: number, stockpileId?: number): 
   const navigation = storageNavigation;
   const selected = storageTreeSelection(current.filters, current.items);
   const admittedSelection=selectionKey;
-  const update = (settings: StorageSettings) => { currentPolicy(); return send(structureId !== undefined ? { type: 'shelf-policy', structureId, settings } : { type: 'stockpile-policy', stockpileId: stockpileId!, settings }); };
+  const admittedEpoch=latest.epoch,admittedMap=registeredMapId(world),admittedRevision=inspectorInteractionRevision;
+  const scope=JSON.stringify([admittedEpoch,admittedMap,world.seed,target]);
+  const edit = (mutate:(policy:ReturnType<typeof currentPolicy>)=>StorageSettings) => {
+    const commit=()=>{
+      const settings=mutate(currentPolicy());
+      return send(structureId !== undefined ? {type:'shelf-policy',structureId,settings} : {type:'stockpile-policy',stockpileId:stockpileId!,settings});
+    };
+    const previous=storageEdits.get(scope),pending=previous?previous.then(commit,commit):commit();
+    storageEdits.set(scope,pending);
+    return pending.finally(()=>{if(storageEdits.get(scope)===pending)storageEdits.delete(scope);});
+  };
+  const update = (settings: StorageSettings) => edit(()=>settings);
   const currentPolicy = () => {
     const state=owner.readState?.()??latest;
+    if(state.epoch!==admittedEpoch||state.world?.seed!==world.seed||state.world&&registeredMapId(state.world)!==admittedMap)throw Error('La carte a changé.');
+    if(inspectorInteractionRevision!==admittedRevision)throw Error('Les réglages ont été fermés.');
     if(nativeInspectorSelectionKey(state)!==admittedSelection)throw Error('La sélection a changé. Ouvrez à nouveau les réglages de cette réserve.');
     const fresh = state.world, shelf = fresh?.structures.find(structure => structure.id === structureId), policy = shelf?.shelf?.settings ?? fresh?.stockpiles.find(stockpile => stockpile.id === stockpileId);
     if (!fresh || !policy || shelf && !targetBuildingPlayerUse263(fresh, shelf)) throw Error('Ce stockage n’est plus disponible pour la colonie.');
@@ -722,43 +767,25 @@ function storagePage(world: World, structureId?: number, stockpileId?: number): 
     control('storage-paste', 'Coller', () => { currentPolicy(); if (!storageClipboard) throw Error('Copiez d’abord les réglages d’un stockage.'); return update(structuredClone(storageClipboard)); }, !storageClipboard),
   ] });
   const quality = current.quality ?? { min: WEAPON_QUALITIES[0], max: WEAPON_QUALITIES.at(-1)! }, hp = current.hitPoints ?? { min: 0, max: 100 };
-  rows.push(choices('storage-quality-min', 'Qualité minimum', quality.min, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) <= WEAPON_QUALITIES.indexOf(quality.max)), min => {
-    const fresh = currentPolicy().quality ?? { min: WEAPON_QUALITIES[0]!, max: WEAPON_QUALITIES.at(-1)! };
-    if (WEAPON_QUALITIES.indexOf(min) > WEAPON_QUALITIES.indexOf(fresh.max)) throw Error('Le minimum dépasse le maximum.');
-    return update({ quality: { ...fresh, min } });
-  }), choices('storage-quality-max', 'Qualité maximum', quality.max, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) >= WEAPON_QUALITIES.indexOf(quality.min)), max => {
-    const fresh = currentPolicy().quality ?? { min: WEAPON_QUALITIES[0]!, max: WEAPON_QUALITIES.at(-1)! };
-    if (WEAPON_QUALITIES.indexOf(max) < WEAPON_QUALITIES.indexOf(fresh.min)) throw Error('Le minimum dépasse le maximum.');
-    return update({ quality: { ...fresh, max } });
-  }), numberRow('storage-hp-min', 'PV minimum (%)', hp.min, 0, hp.max, min => {
-    const fresh = currentPolicy().hitPoints ?? { min: 0, max: 100 };
-    if (min > fresh.max) throw Error('Le minimum dépasse le maximum.');
-    return update({ hitPoints: { ...fresh, min } });
-  }), numberRow('storage-hp-max', 'PV maximum (%)', hp.max, hp.min, 100, max => {
-    const fresh = currentPolicy().hitPoints ?? { min: 0, max: 100 };
-    if (max < fresh.min) throw Error('Le minimum dépasse le maximum.');
-    return update({ hitPoints: { ...fresh, max } });
-  }));
+  rows.push(qualityRangeRow('storage-quality','Qualité',quality.min!,quality.max,(min,max)=>update({quality:{min,max}})),
+    rangeRow('storage-hp','Points de vie',[hp.min,hp.max],0,100,(min,max)=>update({hitPoints:{min,max}}),value=>`${value} %`));
   const freshRow=rows.find(entry=>entry.id==='fresh'),rottenRow=rows.find(entry=>entry.id==='rotten');
   if(freshRow&&rottenRow){
     const fresh=freshRow.controls![0]!,rotten=rottenRow.controls![0]!;
     rows.splice(rows.indexOf(freshRow),2,{id:'storage-freshness',label:'Conservation',controls:[{...fresh,label:'Frais',hint:'Autoriser ou interdire les produits frais'},{...rotten,label:'Pourris',hint:'Autoriser ou interdire les produits pourris'}]});
   }
-  const minimum=rows.find(entry=>entry.id==='storage-quality-min'),maximum=rows.find(entry=>entry.id==='storage-quality-max');
-  if(minimum&&maximum){
-    const bounds=[minimum.controls![0]!,maximum.controls![0]!].map((action,index)=>({...action,label:QUALITY_LABELS[(index===0?quality.min:quality.max)!],caption:index===0?'Minimum':'Maximum',select:action.select?{...action.select,options:action.select.options.map(option=>({...option,label:QUALITY_LABELS[option.value as WeaponQuality]}))}:undefined}));
-    rows.splice(rows.indexOf(minimum),2,{id:'storage-quality',label:'Qualité',controls:bounds});
-  }
-  const hpMinimum=rows.find(entry=>entry.id==='storage-hp-min'),hpMaximum=rows.find(entry=>entry.id==='storage-hp-max');
-  if(hpMinimum){hpMinimum.column=0;hpMinimum.label='PV min %';hpMinimum.labelWidth=78;}
-  if(hpMaximum){hpMaximum.column=1;hpMaximum.label='PV max %';hpMaximum.labelWidth=78;}
   for (const entry of rows) { entry.region = 'details'; entry.compact = true; entry.presentation = 'plain'; }
   const fixedAllows = structureId === undefined ? undefined : storageFurnitureControlOptions(structure?.kind).fixedAllows;
-  const setAll = (allow:boolean) => {
-    const policy = currentPolicy(), next = storageTreeSelection(policy.filters, policy.items);
+  const setAllowed = (allowed:readonly StorageLeafId[],allow:boolean) => edit(policy=>{
+    const next=storageTreeSelection(policy.filters,policy.items);
+    for(const leaf of allowed)if(!fixedAllows||fixedAllows(leaf)){if(allow)next.add(leaf);else next.delete(leaf);}
+    return storageTreePermissions(next);
+  });
+  const setAll = (allow:boolean) => edit(policy=>{
+    const next = storageTreeSelection(policy.filters, policy.items);
     for (const node of STORAGE_FILTER_TREE) for (const leaf of storageNodeLeaves(node)) if (!fixedAllows || fixedAllows(leaf)) { if (allow) next.add(leaf); else next.delete(leaf); }
-    return update(storageTreePermissions(next));
-  };
+    return storageTreePermissions(next);
+  });
   rows.push({ id: 'storage-search', label: 'Rechercher', region: 'navigation', compact: true, presentation: 'plain', input: {
     value: navigation.search, placeholder: 'Objet ou catégorie…', maxLength: 160,
     onCommit: async value => { await control('storage-search-commit', 'Rechercher un objet', () => { navigation.search = value; }).onActivate(); },
@@ -767,15 +794,22 @@ function storagePage(world: World, structureId?: number, stockpileId?: number): 
   ] });
   const treeRows = nativeStorageTreeRows({ id: 'storage', selected, expanded: navigation.expanded, search: navigation.search, disabled: latest.busy, fixedAllows,
     onExpand: id => { if (navigation.expanded.has(id)) navigation.expanded.delete(id); else navigation.expanded.add(id); },
-    onToggle: (_node, _state, allowed) => {
-      const policy = currentPolicy(), next = storageTreeSelection(policy.filters, policy.items);
+    onSetAllowed:(allowed,allow)=>setAllowed(allowed,allow),
+    onToggle: (_node, _state, allowed) => edit(policy=>{
+      const next = storageTreeSelection(policy.filters, policy.items);
       const all = allowed.every(leaf => next.has(leaf));
       for (const leaf of allowed) { if (all) next.delete(leaf); else next.add(leaf); }
-      return update(storageTreePermissions(next));
-    },
+      return storageTreePermissions(next);
+    }),
   });
   // Reuse the inspector's existing fresh-state/map/busy guards and repaint path.
-  for (const entry of treeRows) entry.controls = entry.controls?.map(action => ({...control(action.id, action.label, action.onActivate, action.disabled, action.active, action.hint),glyph:action.glyph}));
+  for (const entry of treeRows) entry.controls = entry.controls?.map(action => {
+    const guarded=control(action.id,action.label,action.onActivate,action.disabled,action.active,action.hint);
+    const paint=action.paint&&'apply' in action.paint?action.paint:undefined;
+    let desired: string|number|boolean=paint?.value??false;
+    const paintAction=paint?control(`${action.id}-paint`,action.label,()=>paint.apply(desired),action.disabled):undefined;
+    return {...guarded,glyph:action.glyph,...paint&&paintAction?{paint:{...paint,apply:(value:string|number|boolean)=>{desired=value;return paintAction.onActivate();}}}:{}};
+  });
   rows.push(...treeRows);
   return { id: `inspect-storage-${structureId ?? stockpileId}`, title: structure ? `${buildingLabels[structure.kind]} · Stockage` : 'Zone de stockage', contentKey:navigation.search, rows, actions: [control('storage-back', 'Retour', () => { subpage = undefined; })], layout: 'storage', width: 480, height: 760 };
 }
@@ -833,7 +867,7 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     if (structure.material) rows.push(row('structure-material', 'Matériau', constructionMaterialLabel(structure.material)));
     if (structure.quality) rows.push(row('structure-quality', 'Qualité', structure.quality));
     const definition = STRUCTURE_DEFINITIONS[structure.kind]; rows.push(row('structure-size', 'Encombrement', `${definition.width} × ${definition.depth} cases`), row('structure-movement', 'Passage', definition.blocksMovement ? 'Bloque le déplacement' : 'Ne bloque pas le déplacement'));
-    if (use && stationRecipes(structure).length) paneTabs.push({ id: 'bills', label: 'Factures', hint: 'Les factures de ce poste de travail (ITab_Bills).', width: 420, height: 480, margin: 10, rows: () => billPage(world, structure).rows });
+    if (use && stationRecipes(structure).length) paneTabs.push({ id: 'bills', label: 'Factures', hint: 'Les factures de ce poste de travail (ITab_Bills).', width: 420, height: 480, margin: 10, rows: () => billRows(world,structure) });
     if (use && structure.shelf) paneTabs.push({ id: 'storage', label: 'Stockage', hint: 'Les réglages de stockage de ce meuble (ITab_Storage).', width: 480, height: 760, margin: 18, rows: () => storagePage(world, structure.id)?.rows ?? [] });
     if(isBookcaseKind383(structure.kind)){
       const content=readShelfInspection(world,structure);
@@ -967,7 +1001,7 @@ function animalPage(world: World, animalId: number): NativePage | null {
   if (animal.pregnancy) rows.push(meterRow('pregnancy', 'Gestation', animal.pregnancy.progress, gestationTicks(animal.species), `Père : ${animal.pregnancy.fatherId}`));
   if (animal.parents) rows.push(row('parents', 'Parents', `Mère ${animal.parents.motherId} · Père ${animal.parents.fatherId}`));
   if (animal.domestic) {
-    rows.push(meterRow('animal-tameness', 'Familiarité', animal.domestic.tameness, 5, undefined, `${animal.domestic.tameness} / 5`), choices('animal-care', 'Soins vétérinaires', animal.domestic.care, Object.keys(MEDICAL_CARE) as MedicalCare[], care => send({ type: 'animal-care-policy', animalId, care }), care => MEDICAL_CARE[care], dead));
+    rows.push(meterRow('animal-tameness', 'Familiarité', animal.domestic.tameness, 5, undefined, `${animal.domestic.tameness} / 5`), {...row('animal-care','Soins vétérinaires'),controls:[...nativeMedicalCare('animal-care',animal.domestic.care,care=>send({type:'animal-care-policy',animalId,care}),dead).cells!],controlStyle:'icon'});
     for (const skill of ['obedience', 'haul'] as const) { const training = readAnimalTraining282(animal, skill), reason = trainingRefusal282(world, animal, skill); rows.push({ id: `training-${skill}`, label: ANIMAL_TRAINING_LABELS_282[skill], value: `${training.steps} / ${training.maxSteps}${training.learned ? ' · Acquis' : ''}`, detail: reason, controls: [command(`train-${skill}`, training.wanted ? 'Ne plus demander' : 'Demander', { type: 'animal-training', animalId, skill, wanted: !training.wanted }, dead || !!reason)] }); }
     if (supportsAnimalAreas287(animal.species) && world.schemaVersion >= 287) { const choice = currentAnimalAreaChoice287(world, animal); rows.push({ id: 'animal-area', label: 'Zone autorisée', value: choice === null ? 'Sans restriction' : choice.kind === 'home' ? 'Foyer' : world.allowedAreas?.find(area => area.id === choice.areaId)?.label ?? 'Zone absente', controls: [command('animal-unrestricted', 'Sans restriction', { type: 'animal-area-assign', animalId, choice: null }, dead), command('animal-home', 'Foyer', { type: 'animal-area-assign', animalId, choice: { kind: 'home' } }, dead), ...(world.allowedAreas ?? []).map(area => command(`animal-area-${area.id}`, area.label, { type: 'animal-area-assign', animalId, choice: { kind: 'allowed', areaId: area.id } }, dead))] }); }
     const masterId = animal.training?.masterId ?? animal.startingPet?.masterId;
@@ -1196,6 +1230,16 @@ function buildNativeInspectorPage(state: NativeUiState, actions: NativeUiActions
   if(identityDialog378&&nativeInspectorSelectionKey(state)!==selectionKey)resetInspectorDetails();
   if(identityDialog378){latest=state;owner=actions;return identityDialog378(state);}
   const target=subpage,world=state.world;
+  if(world&&target?.kind==='bills'&&nativeInspectorSelectionKey(state)===selectionKey){
+    latest=state;owner=actions;
+    const structure=world.structures.find(s=>s.id===target.structureId),bill=structure?.bills?.find(b=>b.id===target.billId);
+    if(structure&&bill){
+      const close=()=>{if(subpage!==target)return;subpage=undefined;repaint();};
+      return {id:`bill-config-${bill.id}`,title:PRODUCTION_RECIPES[bill.recipe].label,layout:'dialog',modal:true,forcePause:true,
+        width:630,rows:billRows(world,structure,bill.id),actions:[control('bills-back','Fermer',close)],onClose:close,onAccept:close};
+    }
+    subpage=undefined;
+  }
   if(!world||!target||!['info','item','anatomy'].includes(target.kind))return buildPane(state,actions);
   const key=nativeInspectorSelectionKey(state);if(key!==selectionKey)return buildPane(state,actions);
   latest=state;owner=actions;

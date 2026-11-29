@@ -117,15 +117,17 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   function paint(): void {
     if (!open||externalPage) return;
     if (confirmation) {
-      show({ id: 'front-confirm', title: confirmation.title ?? 'Confirmer le départ', modal: true, closeOwnsNavigation:true, layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows: [{ id: 'confirmation',label: confirmation.message }], actions: [
+      const accept=control('confirm-accept', confirmation.acceptLabel ?? 'Confirmer', () => { const accept = confirmation!.accept; confirmation = undefined; return accept(); });
+      show({ id: 'front-confirm', title: confirmation.title ?? 'Confirmer le départ', modal: true, forcePause:true,onAccept:()=>accept.onActivate(),closeOwnsNavigation:true, layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows: [{ id: 'confirmation',label: confirmation.message }], actions: [
         control('confirm-cancel', 'Annuler', () => { confirmation = undefined; }),
-        control('confirm-accept', confirmation.acceptLabel ?? 'Confirmer', () => { const accept = confirmation!.accept; confirmation = undefined; return accept(); }),
+        accept,
       ], onClose: () => { confirmation = undefined; paint(); } },origin);
       return;
     }
     if (notice) {
-      show({ id: 'front-learning-notice', title: notice.title, modal: true, closeOwnsNavigation:true, layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows: [{ id: 'learning-notice',label: notice.text }], actions: [
-        control('learning-notice-accept', 'Compris', () => { notice = undefined; }),
+      const accept=control('learning-notice-accept', 'Compris', () => { notice = undefined; });
+      show({ id: 'front-learning-notice', title: notice.title, modal: true, forcePause:true,onAccept:()=>accept.onActivate(),closeOwnsNavigation:true, layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows: [{ id: 'learning-notice',label: notice.text }], actions: [
+        accept,
       ], onClose: () => { notice = undefined; paint(); } },origin);
       return;
     }
@@ -135,6 +137,9 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     const tip = loadingTip();
     if (tip) result.rows.splice(1, 0, nativeTipRow(tip, 'navigation'));
     result.id = `front-${page}`; result.modal = true;result.closeOwnsNavigation=true;
+    const primary:Partial<Record<Page,string>>={scenario:'scenario-next',story:'story-next',world:'generate-world',pawns:'start-colony',options:'front-back'};
+    const accept=result.actions?.find(control=>control.id===primary[page]);
+    if(accept&&!accept.disabled)result.onAccept=()=>accept.onActivate();
     result.onClose = () => { if (!busy && !pending) back(); };
     show(presentNativeFront(result,page,{button:control,field:input,tests:testCatalogue}),origin);
   }
@@ -183,15 +188,14 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     return {id,label,compact:true,controls:[select]};
   }
   function range(id: string, label: string, value: number, min: number, max: number, step: number, change: (value: number) => unknown, disabled = false, unit = ''): NativeRow {
-    const apply = (next: number) => change(Math.max(min, Math.min(max, Math.round(next / step) * step)));
-    return { id, label, value: `${Math.round(value * 1000) / 1000}${unit}`, controls: [
-      control(`${id}-less`, '−', () => apply(value - step), disabled || value <= min),
-      control(`${id}-more`, '+', () => apply(value + step), disabled || value >= max),
-    ], input: { value: String(value), kind: 'number', onCommit: async text => {
-      if (disabled || busy || pending) return false;
-      const number = Number(text); if (!text.trim() || !Number.isFinite(number)) { fail('Saisissez un nombre valide.'); return false; }
-      try { const accepted=await apply(number);paint();return accepted!==false; } catch (cause) { error = errorMessage(cause);paint();return false; }
-    } } };
+    const format = (next:number) => `${Math.round(next * 1000) / 1000}${unit}`;
+    const action = control(id, label, () => undefined, disabled);
+    return { id, label, compact:true, controls: [{...action,kind:'slider',slider:{min,max,step,value,format,update:async next=>{
+      if(disabled||busy||pending)return;
+      if(!Number.isFinite(next))throw Error('Saisissez un nombre valide.');
+      const rounded=Math.round((next-min)/step)*step+min;
+      await control(`${id}-change`,label,()=>change(Math.max(min,Math.min(max,Number(rounded.toFixed(8))))),disabled).onActivate();
+    }}}] };
   }
   function toggle(id: string, label: string, value: boolean, change: (value: boolean) => unknown): NativeRow {
     return { id, label, value: value ? 'Activé' : 'Désactivé', controls: [control(id, value ? 'Désactiver' : 'Activer', () => change(!value), false, value)] };
@@ -505,7 +509,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       control('site-view-facts','Lieu choisi',()=>changeView('facts'),false,nativeSiteView.tab==='facts'),
       control('site-view-places','Lieux disponibles',()=>changeView('places'),false,nativeSiteView.tab==='places'),
     ]},{...input('tile-input','Numéro de case',selectedTile===null?'':String(selectedTile),value=>choose(Number(value)),'number'),region:'navigation',compact:true},
-      {id:'site-selection-tools',region:'navigation',presentation:'plain',compact:true,label:`${offered.length} lieux disponibles`,hint:'La sélection ne génère pas de carte locale. Confirmer valide ce lieu avant le choix des personnages.'}];
+      {id:'site-selection-tools',region:'navigation',presentation:'plain',compact:true,label:`${offered.length} lieux disponibles`,hint:'La sélection ne génère pas de carte locale. Suivant valide ce lieu avant le choix des personnages.'}];
     const detail=(row:NativeRow):NativeRow=>({...row,region:'details',presentation:'plain',dense:true,compact:true});
     if(nativeSiteView.tab==='facts'){
       if(selectedTile===null)rows.push(detail({id:'site-list-summary',label:'Choisissez un lieu sur le globe ou dans la liste.',hint:'Le numéro de case et le bouton Lieu aléatoire restent disponibles au-dessus.'}));
@@ -534,17 +538,17 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
         rows.push(detail({id:`world-faction-${faction.id}`,label:faction.name,value:`${count} implantation${count===1?'':'s'}`}));
       }
     }
-    return{id:'',title:'Choisir le lieu de départ',layout:'setup',columnRatio:.58,contentKey:`${scope}:${nativeSiteView.tab}:${selectedTile??'none'}`,rows,
+    const next=control('confirm-site','Suivant',async()=>{
+      if(selectedTile===null)return;
+      // Page_SelectStartingSite.CanDoNext: the tile's ChooseBiome tag.
+      const chosen=surface.tiles[selectedTile]!,refusal=tutorial?options.tutorialLessons?.allow(tutorialBiomeTag349(chosen.biome,chosen.hilliness)):undefined;
+      if(refusal!==undefined)throw Error(refusal);
+      await confirmSite();
+    },selectedTile===null);
+    return{id:'',title:'Choisir le lieu de départ',layout:'setup',columnRatio:.58,contentKey:`${scope}:${nativeSiteView.tab}:${selectedTile??'none'}`,rows,onAccept:()=>next.onActivate(),
       visual:{kind:'planet',surface,roads:preview.geography.roads,selected:selectedTile,markers:[...preview.settlements.map(settlement=>({tile:settlement.tile,label:settlement.name,color:0x8d7e9c})),...suggested!==null?[{tile:suggested,label:'Lieu conseillé',color:0xd9993e}]:[]],onSelect:id=>{
         error='';try{choose(id);siteOffset=Math.max(0,Math.floor(offered.indexOf(id)/16)*16);}catch(cause){error=errorMessage(cause);}paint();
-      }},actions:[...navigation(),random,control('site-view-factions','Factions',()=>changeView('factions'),false,nativeSiteView.tab==='factions'),control('confirm-site','Suivant',()=>{
-        if(selectedTile===null)return;
-        // Page_SelectStartingSite.CanDoNext: the tile's ChooseBiome tag.
-        const chosen=surface.tiles[selectedTile]!,refusal=tutorial?options.tutorialLessons?.allow(tutorialBiomeTag349(chosen.biome,chosen.hilliness)):undefined;
-        if(refusal!==undefined)throw Error(refusal);
-        const calendar=worldCreationCalendarFacts262(surface.tiles[selectedTile]!,parameters.season);
-        confirmation={message:`Confirmer la case ${selectedTile} · ${parameters.size} × ${parameters.size} · ${calendar.choice} · ${calendar.date} ?`,accept:confirmSite};
-      },selectedTile===null)]};
+      }},actions:[...navigation(),random,control('site-view-factions','Factions',()=>changeView('factions'),false,nativeSiteView.tab==='factions'),next]};
   }
 
   function renderPawns(): NativePage {

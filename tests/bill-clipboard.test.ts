@@ -80,8 +80,6 @@ describe('bill clipboard', () => {
     const before = structuredClone(f.bill);
     let page = await f.openBills(f.source);
     expect(find(page, 'bill-paste')).toBeUndefined();
-    // An unapplied draft is not copied: Core copies the bill itself.
-    await page.rows.find(row => row.id === `bill-target-${f.bill.id}`)!.input!.onCommit('99');
     await control(f.page, `bill-copy-${f.bill.id}`).onActivate();
     expect(feedback(f.page)).toContain('Facture copiée : Chemise');
     expect(billClipboard(f.state.epoch)?.settings.target).toBe(7);

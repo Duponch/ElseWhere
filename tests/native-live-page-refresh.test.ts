@@ -64,7 +64,9 @@ describe('live native owners refresh without reopening their windows',()=>{
  });
  it('keeps policy and allowed-area overview lists live while leaving their rename drafts alone',async()=>{
   const f=fixture();f.state.panel='assign';f.page=buildNativePanel(f.state,f.actions)!;
-  await control(f.page,'assign-manage-food').onActivate();
+  const pawn=f.world.pawns[0]!;
+  await control(f.page,`assign-food-${pawn.id}`).cells![1]!.onActivate();
+  await control(f.page,'food-policies-open').onActivate();
   f.accept({type:'food-policy-create',name:'Régime ajouté'});expect(rows(f.page).flatMap(r=>r.controls??[]).some(c=>c.label==='Régime ajouté')).toBe(true);
   f.page=buildNativePanel(f.state,f.actions)!;await control(f.page,'areas-manage').onActivate();
   f.accept({type:'allowed-area-create'});const area=f.world.allowedAreas!.at(-1)!;
@@ -86,16 +88,17 @@ describe('live native owners refresh without reopening their windows',()=>{
   await rows(f.page).find(r=>r.id==='storage-search')!.input!.onCommit('');
   if(branch)expect(rows(f.page).find(r=>r.id===branch.id)?.tree?.expanded).toBe(true);
  });
- it('updates pristine bill settings from accepted commands while preserving an edited bill draft',async()=>{
+ it('updates the live bill configuration and applies local edits immediately',async()=>{
   const f=fixture(),bill=newCookingBill(f.world.nextId++,'shirt',f.world.schemaVersion),station={id:f.world.nextId++,kind:'tailor-bench' as const,x:7,z:8,orientation:0 as const,footprint:'standard' as const,bills:[bill]};f.world.structures.push(station);
   f.state.selectedPawnIds=[];f.state.selectedObjects=[{kind:'structure',id:station.id}];f.inspector();await control(f.page,'pane-tab-bills').onActivate();
+  await control(f.page,`bill-config-${bill.id}`).onActivate();expect(f.page.forcePause).toBe(true);
   const target=()=>rows(f.page).find(r=>r.id===`bill-target-${bill.id}`)!;
   const settings=()=>({mode:bill.mode,target:bill.target,suspended:bill.suspended,filters:{...bill.filters},radius:bill.radius,destination:bill.destination});
   f.accept({type:'bill-update',structureId:station.id,billId:bill.id,settings:{...settings(),target:4}});expect(target().input?.value).toBe('4');
   await target().input!.onCommit('9');expect(target().input?.value).toBe('9');
+  expect(bill.target).toBe(9);
   f.accept({type:'bill-update',structureId:station.id,billId:bill.id,settings:{...settings(),target:6,suspended:true}});
-  expect(target().input?.value).toBe('9');expect(rows(f.page).find(r=>r.id===`bill-${bill.id}`)?.value).toContain('Suspendue');
-  await control(f.page,`bill-revert-${bill.id}`).onActivate();expect(target().input?.value).toBe('6');
+  expect(target().input?.value).toBe('6');expect(rows(f.page).find(r=>r.id===`bill-${bill.id}`)?.value).toContain('Suspendue');
  });
  it('updates both faction list and open faction dossier from newer accepted registry facts',async()=>{
   const f=fixture(),reg=registry(f.world),relation=reg.relations.find(r=>r.aId===reg.playerFactionId||r.bId===reg.playerFactionId)!,id=relation.aId===reg.playerFactionId?relation.bId:relation.aId;

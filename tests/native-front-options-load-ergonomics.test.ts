@@ -54,12 +54,12 @@ test('Options uses real local categories without changing preferences, then pres
   expect(f.page.rows.some(row=>row.id==='autosave')).toBe(true);
   await f.click('option-section-interface');expect(f.page.rows.some(row=>row.id==='ui-scale')).toBe(true);expect(f.page.rows.some(row=>row.id==='autosave')).toBe(false);
   expect(f.page.rows.every(row=>row.column===undefined)).toBe(true);expect(f.writes).not.toHaveBeenCalled();
-  await f.click('ui-scale-more');expect(f.writes).toHaveBeenLastCalledWith('ui-scale',.8);
-  await f.click('option-section-lighting');expect(f.page.rows.some(row=>row.id==='light-reset')).toBe(true);await f.click('light-sun-more');
+  await f.control('ui-scale').slider!.update(80);expect(f.writes).toHaveBeenLastCalledWith('ui-scale',.8);
+  await f.click('option-section-lighting');expect(f.page.rows.some(row=>row.id==='light-reset')).toBe(true);await f.control('light-sun').slider!.update(105);
   expect(f.writes).toHaveBeenLastCalledWith('lighting',{sun:1.05,moon:1,ambient:1});
   await f.click('option-section-audio');expect(f.page.rows.some(row=>row.id==='sound-volume')).toBe(true);expect(f.page.rows.some(row=>row.id==='light-reset')).toBe(false);
-  const retainedCategory=f.control('option-section-graphics'),retainedVolume=f.control('sound-volume-more'),before=f.writes.mock.calls.length;
-  f.menu.setBusy(true);await retainedCategory.onActivate();await retainedVolume.onActivate();
+  const retainedCategory=f.control('option-section-graphics'),retainedVolume=f.control('sound-volume'),before=f.writes.mock.calls.length;
+  f.menu.setBusy(true);await retainedCategory.onActivate();await retainedVolume.slider!.update(60);
   expect(f.page.rows.find(row=>row.id==='option-section-title')?.label).toBe('Audio');expect(f.writes).toHaveBeenCalledTimes(before);
   expect(f.page.actions?.map(control=>control.id)).toEqual(['front-back']);
 });

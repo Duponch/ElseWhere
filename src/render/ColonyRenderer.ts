@@ -22,11 +22,12 @@ import {cameraClipNear} from './camera-clip';
 import {installMapWheelZoom} from '../ui/map-wheel';
 import {DeferredMapHover} from './deferred-map-hover';
 import type {AreaAction,Cell} from '../sim/types';
-import {isShortMapClick} from '../ui/map-interaction-shortcuts';
+import {architectDismissPresses,isShortMapClick} from '../ui/map-interaction-shortcuts';
 import {cameraDollyDirection} from '../ui/physical-keys';
 import {EDGE_SCROLL,edgeScrollDirection,newEdgeScrollState} from './camera-edge-scroll';
 import {gotoLineRoots,multiGotoGesture} from '../ui/multi-goto';
 export class ColonyRenderer extends SceneRenderCore {
+  onPortraitsInBox?:(left:number,top:number,right:number,bottom:number)=>readonly number[];
   private actualViewSample301?:{mapKey:string;at:number;view:ActualView301|null};
   /** Sample the real camera after controls updated, at most ten times/second
    * per map; incoming immutable World publications do not invalidate this bound. */
@@ -45,7 +46,7 @@ export class ColonyRenderer extends SceneRenderCore {
   private readonly deferredHover=new DeferredMapHover();
   private areaPointer: { x:number; y:number } | undefined;
   private eyedropperPress:{pointerId:number;x:number;y:number;floor:CarpetFloor355}|undefined;
-  private orderRightPress: {pointerId:number;x:number;y:number;at:number;tool:string;moved:boolean} | null = null;
+  private orderRightPress: {pointerId:number;x:number;y:number;at:number;tool:string;moved:boolean;dismissedArchitect:boolean} | null = null;
   private cameraOnlyPointer:number|undefined;
   /** Core Designator_Place.HandleRotationShortcuts: a middle press released within 0.15 s. */
   private middlePress:{pointerId:number;x:number;y:number;at:number}|null=null;
@@ -235,6 +236,11 @@ export class ColonyRenderer extends SceneRenderCore {
   private selectInsideBox(x1:number,y1:number,x2:number,y2:number,shift:boolean):boolean{
     const left=Math.min(x1,x2),right=Math.max(x1,x2),top=Math.min(y1,y2),bottom=Math.max(y1,y2);
     const inside=this.screenPawns().filter(p=>p.x>=left&&p.x<=right&&p.y>=top&&p.y<=bottom),world=this.world;
+    const portraits=this.onPortraitsInBox?.(left,top,right,bottom);
+    if(portraits?.length){
+      const ids=new Set([...portraits,...inside.filter(p=>(p.category??0)===0).map(p=>p.id)]);
+      this.onSelection({ids:[...ids],additive:shift,toggle:false});return true;
+    }
     // The map objects are projected only when no person is in the box.
     let objects;
     if(world&&!inside.some(p=>(p.category??0)<=1)){
@@ -324,7 +330,7 @@ export class ColonyRenderer extends SceneRenderCore {
     // OrbitControls owns right-button camera navigation. Decide whether this was a brief
     // click only on release; a hold or any pan keeps the selected tool armed.
     if (event.button === 2) this.orderRightPress={
-      pointerId:event.pointerId,x:event.clientX,y:event.clientY,at:event.timeStamp,tool:this.tool,moved:false,
+      pointerId:event.pointerId,x:event.clientX,y:event.clientY,at:event.timeStamp,tool:this.tool,moved:false,dismissedArchitect:architectDismissPresses.has(event),
     };
     this.pointerDown = { x: event.clientX, y: event.clientY, button: event.button, pointerId: event.pointerId };
     this.renderer.domElement.focus({ preventScroll: true });
@@ -381,7 +387,7 @@ export class ColonyRenderer extends SceneRenderCore {
     if(right&&event.pointerId===right.pointerId&&event.button===2){
       this.orderRightPress=null;this.pointerDown=null;
       if(this.tool===right.tool&&!right.moved&&isShortMapClick(right,event,250)&&this.pointerOnCanvas(event)){
-        if(this.tool==='select')this.contextClick(event);
+        if(this.tool==='select')this.contextClick(event,right.dismissedArchitect);
         else {this.cancelDesignation();this.onExitOrder();}
       }
       return;
@@ -408,8 +414,8 @@ export class ColonyRenderer extends SceneRenderCore {
    * or animal under the mouse first, then the drawn model met by the camera
    * ray (tree crown, wall face, pile side), then the ground cell (Core
    * FloatMenuContext.ClickedThings). The host may consume it first. */
-  private contextClick(event:PointerEvent):void{
-    if(!this.pointerOnCanvas(event)||this.onSecondaryClick())return;
+  private contextClick(event:PointerEvent,dismissedArchitect=false):void{
+    if(!this.pointerOnCanvas(event)||!dismissedArchitect&&this.onSecondaryClick())return;
     const actor=hitActors(this.screenPawns(),event.clientX,event.clientY)[0]?.id;
     const cell=actor===undefined?this.objectTarget(event)?.cell??this.pick(event):this.pick(event);
     if(cell)this.onContext(cell,event.clientX,event.clientY,event.shiftKey,actor);

@@ -128,60 +128,60 @@ test('drawings can be switched live independently of the style and the other set
 
 test('Origami ranges apply exact bounded settings through the backend and switching retains slider values',async()=>{
   const f=fixture();await f.click('option-section-graphics');await f.control('graphics-style').select!.onChange('origami');
-  const input=(id:string)=>f.page.rows.find(row=>row.id===id)!.input!;
-  await input('origami-impasto').onCommit('999');expect(f.settings.impasto).toBe(2.2);
-  await input('origami-edges').onCommit('-5');expect(f.settings.edges).toBe(0);
-  await input('origami-wear').onCommit('32');expect(f.settings.wear).toBe(.32);
-  await input('origami-contourImperfection').onCommit('27');expect(f.settings.contourImperfection).toBe(.27);
-  const before=f.change.mock.calls.length;expect(await input('origami-impasto').onCommit('Infinity')).toBe(false);expect(f.change).toHaveBeenCalledTimes(before);
+  const input=(id:string)=>f.page.rows.find(row=>row.id===id)!.controls![0]!.slider!;
+  await input('origami-impasto').update(999);expect(f.settings.impasto).toBe(2.2);
+  await input('origami-edges').update(-5);expect(f.settings.edges).toBe(0);
+  await input('origami-wear').update(32);expect(f.settings.wear).toBe(.32);
+  await input('origami-contourImperfection').update(27);expect(f.settings.contourImperfection).toBe(.27);
+  const before=f.change.mock.calls.length;await expect(input('origami-impasto').update(Infinity)).rejects.toThrow('nombre valide');expect(f.change).toHaveBeenCalledTimes(before);
   await f.control('graphics-style').select!.onChange('default');expect(f.page.rows.some(row=>row.id.startsWith('origami-'))).toBe(false);
   await f.control('graphics-style').select!.onChange('origami');expect(f.settings).toEqual({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'origami',impasto:2.2,edges:0,wear:.32,contourImperfection:.27});
 });
 
 test('native black contours remain independent and retain their value across styles',async()=>{
   const f=fixture();await f.click('option-section-graphics');await f.control('graphics-style').select!.onChange('origami');
-  const input=(id:string)=>f.page.rows.find(row=>row.id===id)!.input!;
+  const input=(id:string)=>f.page.rows.find(row=>row.id===id)!.controls![0]!.slider!;
   expect(f.page.rows.find(row=>row.id==='origami-blackEdges')!.label).toBe('Contours noirs');
-  await input('origami-blackEdges').onCommit('37');expect(f.settings.blackEdges).toBe(.37);
+  await input('origami-blackEdges').update(37);expect(f.settings.blackEdges).toBe(.37);
   const other={edges:f.settings.edges,wear:f.settings.wear,contourImperfection:f.settings.contourImperfection};
   expect(other).toEqual({edges:0,wear:.75,contourImperfection:.6});
-  await input('origami-edges').onCommit('0');await input('origami-wear').onCommit('0');await input('origami-contourImperfection').onCommit('100');
+  await input('origami-edges').update(0);await input('origami-wear').update(0);await input('origami-contourImperfection').update(100);
   expect(f.settings.blackEdges).toBe(.37);
   await f.control('graphics-style').select!.onChange('default');await f.control('graphics-style').select!.onChange('origami');
-  expect(f.settings.blackEdges).toBe(.37);expect(input('origami-blackEdges').value).toBe('37');
+  expect(f.settings.blackEdges).toBe(.37);expect(input('origami-blackEdges').value).toBe(37);
 });
 
 test('native contour width commits physical multiplier units with a tenth step and preserves the other controls',async()=>{
  const f=fixture();await f.click('option-section-graphics');await f.control('graphics-style').select!.onChange('origami');
- const input=()=>f.page.rows.find(row=>row.id==='origami-edgeWidth')!.input!;
- const before={...f.settings};expect(input().value).toBe('1.7');
- await input().onCommit('2.4');expect(f.settings.edgeWidth).toBeCloseTo(2.4,12);expect(f.page.rows.find(row=>row.id==='origami-edgeWidth')!.value).toBe('2.4 ×');
+ const input=()=>f.page.rows.find(row=>row.id==='origami-edgeWidth')!.controls![0]!.slider!;
+ const before={...f.settings};expect(input().value).toBe(1.7);
+ await input().update(2.4);expect(f.settings.edgeWidth).toBeCloseTo(2.4,12);expect(f.page.rows.find(row=>row.id==='origami-edgeWidth')!.value).toBe('2.4 ×');
  const {edgeWidth:_,...oldControls}=f.settings,{edgeWidth:__,...previousControls}=before;expect(oldControls).toEqual(previousControls);
- await input().onCommit('0');expect(f.settings.edgeWidth).toBe(.5);expect(f.page.rows.find(row=>row.id==='origami-edgeWidth')!.value).toBe('0.5 ×');
- await f.click('origami-edgeWidth-more');expect(f.settings.edgeWidth).toBeCloseTo(.6,12);
- await input().onCommit('99');expect(f.settings.edgeWidth).toBe(5);
- await f.control('graphics-style').select!.onChange('default');await f.control('graphics-style').select!.onChange('origami');expect(input().value).toBe('5');
+ await input().update(0);expect(f.settings.edgeWidth).toBe(.5);expect(f.page.rows.find(row=>row.id==='origami-edgeWidth')!.value).toBe('0.5 ×');
+ await input().update(.6);expect(f.settings.edgeWidth).toBeCloseTo(.6,12);
+ await input().update(99);expect(f.settings.edgeWidth).toBe(5);
+ await f.control('graphics-style').select!.onChange('default');await f.control('graphics-style').select!.onChange('origami');expect(input().value).toBe(5);
 });
 
 test('native irregularity uses percent units independently of width and restores exact zero through the backend',async()=>{
  const f=fixture();await f.click('option-section-graphics');await f.control('graphics-style').select!.onChange('origami');
- const input=()=>f.page.rows.find(row=>row.id==='origami-strokeImperfection')!.input!;
- const before={...f.settings};expect(input().value).toBe('15');
+ const input=()=>f.page.rows.find(row=>row.id==='origami-strokeImperfection')!.controls![0]!.slider!;
+ const before={...f.settings};expect(input().value).toBe(15);
  expect(f.page.rows.find(row=>row.id==='origami-strokeImperfection')!.label).toBe('Irrégularité du trait');
- await input().onCommit('27');expect(f.settings.strokeImperfection).toBe(.27);
+ await input().update(27);expect(f.settings.strokeImperfection).toBe(.27);
  const {strokeImperfection:_,...other}=f.settings,{strokeImperfection:__,...previous}=before;expect(other).toEqual(previous);
- await input().onCommit('0');expect(f.settings.strokeImperfection).toBe(0);expect(f.page.rows.find(row=>row.id==='origami-strokeImperfection')!.value).toBe('0 %');
- await f.control('graphics-style').select!.onChange('default');await f.control('graphics-style').select!.onChange('origami');expect(input().value).toBe('0');
+ await input().update(0);expect(f.settings.strokeImperfection).toBe(0);expect(f.page.rows.find(row=>row.id==='origami-strokeImperfection')!.value).toBe('0 %');
+ await f.control('graphics-style').select!.onChange('default');await f.control('graphics-style').select!.onChange('origami');expect(input().value).toBe(0);
 });
 
 test('retained Origami controls refuse old renders, inactive style, other pages and busy operations',async()=>{
   const f=fixture();await f.click('option-section-graphics');await f.control('graphics-style').select!.onChange('origami');
-  const old=f.page.rows.find(row=>row.id==='origami-blackEdges')!.input!;
-  await f.click('origami-edges-more');const before=f.change.mock.calls.length;
-  expect(await old.onCommit('12')).toBe(false);expect(f.change).toHaveBeenCalledTimes(before);
-  const fresh=f.page.rows.find(row=>row.id==='origami-blackEdges')!.input!;
-  f.menu.setBusy(true);expect(await fresh.onCommit('13')).toBe(false);f.menu.setBusy(false);
-  await f.control('graphics-style').select!.onChange('default');expect(await fresh.onCommit('14')).toBe(false);
+  const old=f.page.rows.find(row=>row.id==='origami-blackEdges')!.controls![0]!.slider!;
+  await f.control('origami-edges').slider!.update(1);const before=f.change.mock.calls.length;
+  await old.update(12);expect(f.change).toHaveBeenCalledTimes(before);
+  const fresh=f.page.rows.find(row=>row.id==='origami-blackEdges')!.controls![0]!.slider!;
+  f.menu.setBusy(true);await fresh.update(13);f.menu.setBusy(false);
+  await f.control('graphics-style').select!.onChange('default');await fresh.update(14);
   const style=f.control('graphics-style');await f.click('front-back');await style.select!.onChange('origami');expect(f.change).toHaveBeenCalledTimes(before+1);
 });
 
@@ -192,12 +192,12 @@ test('Origami applies immediately and reports unavailable browser persistence',a
 
 test('an async renderer switch blocks retained actions and reports failure while keeping the active style',async()=>{
   const f=fixture();await f.click('option-section-graphics');await f.control('graphics-style').select!.onChange('origami');
-  const retained=f.page.rows.find(row=>row.id==='origami-wear')!.input!,otherCategory=f.control('option-section-audio');
+  const retained=f.page.rows.find(row=>row.id==='origami-wear')!.controls![0]!.slider!,otherCategory=f.control('option-section-audio');
   let refuse:(reason:Error)=>void=()=>{throw Error('Switch not started');};
   f.options.onGraphicsStylePreferencesChange=vi.fn(()=>new Promise<boolean>((_resolve,reject)=>{refuse=reject;}));
   const pending=f.control('graphics-style').select!.onChange('default');
   expect(f.page.rows.find(row=>row.id==='front-status')?.label).toContain('Application du style');
-  expect(await retained.onCommit('11')).toBe(false);await otherCategory.onActivate();expect(f.page.rows.find(row=>row.id==='option-section-title')?.label).toBe('Graphismes');
+  await retained.update(11);await otherCategory.onActivate();expect(f.page.rows.find(row=>row.id==='option-section-title')?.label).toBe('Graphismes');
   expect(f.options.onGraphicsStylePreferencesChange).toHaveBeenCalledOnce();
   refuse(Error('La préparation du rendu a échoué.'));await pending;
   expect(f.control('graphics-style').select?.value).toBe('origami');expect(f.page.rows.find(row=>row.id==='front-error')?.label).toBe('La préparation du rendu a échoué.');

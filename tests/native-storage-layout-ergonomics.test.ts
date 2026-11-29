@@ -42,3 +42,19 @@ test('narrow storage panels stack paired fields and keep their editable values c
   expect(rows[0]!.x).toBe(rows[1]!.x);expect(rows[1]!.top).toBeGreaterThanOrEqual(rows[0]!.top+rows[0]!.height);
   for(const row of rows){const right=row.controls.length*28+6,inputWidth=row.width-row.labelWidth-right-8;expect(inputWidth).toBeGreaterThanOrEqual(70);for(const control of row.controls){expect(control.x).toBeGreaterThanOrEqual(row.x);expect(control.x+control.width).toBeLessThanOrEqual(row.x+row.width);}}
 });
+
+test('range tracks retain the card width below their captions at normal and narrow sizes',()=>{
+  const f=fixture();
+  for(const width of [1280,360]){
+    const box=layout(f.page,width,720);
+    const ranges=box.rows.filter(row=>row.controls.some(control=>control.control.kind==='range'));
+    expect(ranges).toHaveLength(2);
+    for(const row of ranges){
+      const track=row.controls[0]!;
+      expect(track.x).toBe(row.x);expect(track.width).toBe(row.width);
+      expect(track.width).toBeGreaterThan(200);expect(track.height).toBeGreaterThanOrEqual(32);
+      expect(track.y).toBeGreaterThanOrEqual(row.top+row.labelLines.length*NATIVE_UI.line);
+      expect(track.y+track.height).toBeLessThanOrEqual(row.top+row.height);
+    }
+  }
+});

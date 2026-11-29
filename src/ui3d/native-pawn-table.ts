@@ -4,6 +4,14 @@
  * shares the free width, and the full short labels of the work columns. The
  * layout and the painter read them; nothing here draws or touches the World. */
 
+export type PawnTableSort={key:string;descending:boolean};
+/** The column's ordinary comparer runs first on a left click. A right click
+ * walks the same three states in the other direction. */
+export function nextPawnTableSort(previous:PawnTableSort|undefined,key:string,secondary:boolean):PawnTableSort|undefined{
+  if(previous?.key!==key)return {key,descending:secondary};
+  return previous.descending===secondary?{key,descending:!secondary}:undefined;
+}
+
 /** `PawnTable`/`MainTabWindow_PawnTable`/`WidgetsWork` constants. */
 export const PAWN_TABLE={
   /** `PawnColumnWorker.GetMinCellHeight`. */
@@ -103,10 +111,10 @@ export function pawnTableColumns(kind:PawnTableKind,labels:readonly string[],wor
   if(kind==='animals'||kind==='wildlife'){
     // Text and button cells of the animal tables: the heading's longest word is the floor.
     const animal:Record<string,PawnColumnWidth>={Sexe:col(40,64),Âge:col(56,70),Maturité:col(80,100),Soins:col(120,150),'Zone / enclos':col(150,200),Produit:col(90,110),Transport:col(90,110),Abattre:col(130,170),Repérer:col(70,80),Dossier:col(70,80),Position:col(70,90),Chasse:col(150,170),'Rage si blessé':col(96,110),Apprivoiser:col(170,200),'Rage si raté':col(96,110),Tirer:col(60,70),Mêlée:col(60,70)};
-    return labels.map(label=>widen(animal[label]??col(80,100),label));
+    return labels.map(label=>widen(animal[label.replace(/ [↑↓]$/,'')]??col(80,100),label));
   }
   const base:Record<string,PawnColumnWidth>={Hostilité:col(84,90),Tenue:PAWN_COLUMN.policy,Auto:col(56,60),'Port forcé':col(76),Régime:PAWN_COLUMN.policy,Drogues:PAWN_COLUMN.policy,Lecture:PAWN_COLUMN.policy,Zone:PAWN_COLUMN.area};
-  return labels.map(label=>widen(base[label]??PAWN_COLUMN.policy,label));
+  return labels.map(label=>widen(base[label.replace(/ [↑↓]$/,'')]??PAWN_COLUMN.policy,label));
 }
 /** The whole table: name, matrix, activity. `screen` is the usable content width. */
 export function pawnTableSpec(kind:PawnTableKind,labels:readonly string[],screen:number,wordWidth:(text:string)=>number,withTail:boolean):{spec:PawnTableSpec;target:number}{

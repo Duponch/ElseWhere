@@ -326,7 +326,7 @@ export async function nativeOrderPage(
           const name = currentWorld.pawns.find(person => person.id === pawn.id)?.name ?? 'Ce colon';
           const cancel: NativeControl = {id: 'cryptosleep-cancel', label: 'Annuler', onActivate: () => nativeOrderPage(latest(), ids, at, _x, _y, queue, targetId, client, show)};
           const accept: NativeControl = {id: 'cryptosleep-confirm', label: 'Entrer en cryptosommeil', onActivate: () => run(next => prepare(next, true), 'Ordre de cryptosommeil accepté.')};
-          present({id: 'native-cryptosleep-confirm', title: 'Dernier colon hors des caissons', layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows: [{id: 'last-colon', label: `${name} est le dernier colon libre encore présent hors des caissons. Une autre personne devra ouvrir son caisson sur place. Continuer ?`}], actions: [cancel, accept]});
+          present({id: 'native-cryptosleep-confirm', title: 'Dernier colon hors des caissons', layout:'message',forcePause:true,onAccept:()=>accept.onActivate(),width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows: [{id: 'last-colon', label: `${name} est le dernier colon libre encore présent hors des caissons. Une autre personne devra ouvrir son caisson sur place. Continuer ?`}], actions: [cancel, accept]});
           return;
         }
         return personalOrderCommands378(currentWorld,fresh.command,shift());

@@ -33,17 +33,17 @@ describe('native interface scale preference',()=>{
   });
   it('offers native controls and applies200% through the same preference callback',async()=>{
     const f=await optionsFixture();let row=f.page.rows.find(row=>row.id==='ui-scale')!;
-    expect(row.value).toBe('100 %');expect(row.input?.value).toBe('100');
-    expect(await row.input!.onCommit('200')).not.toBe(false);
+    expect(row.input).toBeUndefined();expect(row.controls![0]!.slider!.format!(100)).toBe('100 %');
+    await row.controls![0]!.slider!.update(200);
     expect(f.change).toHaveBeenLastCalledWith(2);expect(f.scale).toBe(2);
-    row=f.page.rows.find(row=>row.id==='ui-scale')!;expect(row.value).toBe('200 %');
-    expect(row.controls?.find(control=>control.id==='ui-scale-more')?.disabled).toBe(true);
-    await row.controls!.find(control=>control.id==='ui-scale-less')!.onActivate();
-    expect(f.change).toHaveBeenLastCalledWith(1.95);expect(f.page.rows.find(row=>row.id==='ui-scale')?.value).toBe('195 %');
+    row=f.page.rows.find(row=>row.id==='ui-scale')!;expect(row.controls![0]!.slider!.value).toBe(200);
+    expect(row.controls![0]!.slider!.max).toBe(200);
+    await row.controls![0]!.slider!.update(195);
+    expect(f.change).toHaveBeenLastCalledWith(1.95);expect(f.page.rows.find(row=>row.id==='ui-scale')?.controls![0]!.slider!.value).toBe(195);
   });
   it('keeps the immediate size change and reports a browser persistence failure',async()=>{
     const f=await optionsFixture(false),row=f.page.rows.find(row=>row.id==='ui-scale')!;
-    await row.input!.onCommit('150');expect(f.scale).toBe(1.5);
+    await row.controls![0]!.slider!.update(150);expect(f.scale).toBe(1.5);
     expect(f.page.rows.find(row=>row.id==='front-error')?.label).toContain('ce navigateur ne peut pas le conserver');
   });
 });
