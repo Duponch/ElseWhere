@@ -9,6 +9,8 @@ import { FLOOR_SURFACE_Y } from './surface-height';
 import { bridgePartsForCell } from './bridge-parts';
 import {isRoadFloor256} from '../sim/road-ground-256';
 import {CARPET_FLOORS_355,carpetColor355,type CarpetFloor355} from '../sim/carpet-355';
+import {currentGraphicsStyle} from './graphics-style';
+import {FloorSurfaceLayer,floorSurfaceSoup} from './FloorSurfaceLayer';
 
 const floorColors:Record<FloorKind,number>={'ancient-tile':0x8a9d9a,'ancient-concrete':0x99968b,'broken-asphalt':0x606766,'granite-flagstone':0x918c85,'limestone-flagstone':0xb5aa85,'marble-flagstone':0xc4c0b5,'sandstone-flagstone':0xb18a64,'slate-flagstone':0x626970,'wood-planks':0x98714a,'burned-wood':0x302c28,'granite-tile':0x918c85,'limestone-tile':0xb5aa85,'marble-tile':0xc4c0b5,'sandstone-tile':0xb18a64,'slate-tile':0x626970,'steel-tile':0x83989a,'sterile-tile':0xd4e0dc,
   // Schema 355 carpets: the Core Structure ColorDef of each, then the burned carpet.
@@ -23,7 +25,7 @@ export function floorPartsForKind(floor:FloorKind,x:number,z:number):Placement[]
   // Original inset-colour panels, fully covering the cell in the existing
   // resident floor batch. No texture, material, per-frame owner or new layer.
   if(floor==='ancient-tile')return [-1,1].flatMap(dx=>[-1,1].map(dz=>({x:x+dx*.25,z:z+dz*.25,y:FLOOR_SURFACE_Y-.019,sx:.5,sy:.038,sz:.5,color:dx===dz?color:0x9caaa2})));
-  if(floor==='ancient-concrete')return [{x,z,y:FLOOR_SURFACE_Y-.019,sx:1,sy:.038,sz:1,color:(Math.imul(x,17)+Math.imul(z,31))%5===0?0xa39f92:color}];
+  if(floor==='ancient-concrete')return [{x,z,y:FLOOR_SURFACE_Y-.019,sx:1,sy:.038,sz:1,color}];
   if(floor==='wood-planks'||floor==='burned-wood')return Array.from({length:3},(_,plank)=>({x:x+(plank-1)/3,z,y:FLOOR_SURFACE_Y-.038/2,sx:1/3,sy:.038,sz:1,color}));
   // Woven straw: four strips per cell whose light/dark order flips from cell
   // to cell, a checker of hay. The strips meet at the cell edges like planks.
@@ -37,17 +39,20 @@ export function floorPartsForKind(floor:FloorKind,x:number,z:number):Placement[]
   return [{x,z,y:FLOOR_SURFACE_Y-.038/2,sx:1,sy:.038,sz:1,color}];
 }
 
-/** Floors reuse box batches, traces share one transparent instanced mesh. Changes do not rebuild the
- * natural terrain, compile materials, or retain mutable simulation objects. */
+/** Floors share a resident surface. Traces share one transparent instanced mesh.
+ * Changes do not rebuild natural terrain or retain mutable simulation objects. */
 export class HygieneLayer {
   readonly group=new THREE.Group();
   private floors=new Map<number,FloorKind|'bridge'>();
   private tiles:World['tiles']|undefined;
   private world:World|undefined;
+  private readonly surface:FloorSurfaceLayer|undefined;
   readonly filth:FilthLayer;
-  constructor(configure?:(m:THREE.MeshStandardNodeMaterial)=>void){this.filth=new FilthLayer(configure);this.group.add(this.filth.mesh);}
+  constructor(configure?:(m:THREE.NodeMaterial)=>void){this.filth=new FilthLayer(configure);this.group.add(this.filth.mesh);if(currentGraphicsStyle()){this.surface=new FloorSurfaceLayer(configure);this.group.add(this.surface.mesh);}}
+  setTexturesEnabled(enabled:boolean):void{this.surface?.setTexturesEnabled(enabled);}
+  prepareForCompile():()=>void{return this.surface?.prepareForCompile()??(()=>{});}
   update(world:World,batches:BoxBatches,reset=false):void {
-    if(this.world)batches.setSpatialRanges?.(this.group,'hygiene-floors',undefined);
+    if(!this.surface&&this.world)batches.setSpatialRanges?.(this.group,'hygiene-floors',undefined);
     this.world=undefined;this.apply(world,batches,reset);
   }
   /** Closed renderer application. Keep the endpoint of this producer's own
@@ -71,7 +76,8 @@ export class HygieneLayer {
     if(!reset&&changedTiles)for(const i of changedTiles)updateFloor(i);
     else if(reset||confirmed||this.tiles!==world.tiles)for(let i=0;i<world.tiles.length;i++)updateFloor(i);
     this.tiles=world.tiles;
-    if(changed){const parts:Placement[]=[],runs:{first:number;count:number;page:number}[]=[];
+    if(changed&&this.surface)this.surface.update(floorSurfaceSoup(world.width,world.height,this.floors,(floor,x,z)=>floor==='bridge'?bridgePartsForCell(x,z):floorPartsForKind(floor,x,z)),confirmed);
+    else if(changed){const parts:Placement[]=[],runs:{first:number;count:number;page:number}[]=[];
       const columns=Math.ceil(world.width/32);
       for(const [i,floor] of this.floors){
         const x=i%world.width,z=Math.floor(i/world.width),pieces=floor==='bridge'?bridgePartsForCell(x,z):floorPartsForKind(floor,x,z);
@@ -95,5 +101,5 @@ export class HygieneLayer {
     if(confirmed)this.filth.updateWorld(world,reset);
     else this.filth.update(world.filth?.items??[],reset,world);
   }
-  dispose():void {this.filth.dispose();}
+  dispose():void {this.filth.dispose();this.surface?.dispose();}
 }

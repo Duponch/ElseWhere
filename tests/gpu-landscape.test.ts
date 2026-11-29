@@ -3,6 +3,7 @@ import { createWorld } from '../src/sim/engine';
 import type { Job, Resource } from '../src/sim/types';
 import { appendFlora, isClusterPlantSpecies, type FloraParts } from '../src/render/flora-presentation';
 import { createPlantClusterGeometry, PlantClusterLayer, plantClusterPresentation } from '../src/render/PlantClusterLayer';
+import { cropGeometry } from '../src/render/CropLayer';
 import { designationIconInstances, isIconDesignationKind } from '../src/render/DesignationIconLayer';
 import { noise } from '../src/render/StaticGeometry';
 import { material } from '../src/render/primitives';
@@ -26,11 +27,23 @@ describe('V94 resident 3D plant presentation contracts', () => {
     const depth = bounds.max.z - bounds.min.z;
     const height = bounds.max.y - bounds.min.y;
     expect(geometry.getAttribute('position').count).toBeGreaterThan(30);
-    expect(geometry.index!.count / 3).toBeLessThanOrEqual(28);
+    expect(geometry.index!.count / 3).toBeLessThanOrEqual(24);
     expect(height).toBeGreaterThan(width * 1.8);
     expect(height).toBeGreaterThan(depth * 1.8);
     expect(bounds.min.y).toBeGreaterThan(-.03);
     geometry.dispose();
+  });
+
+  test('hay and rice have distinct 3D widths within the original triangle budgets',()=>{
+    const hay=cropGeometry('haygrass'),rice=cropGeometry('rice');
+    try{
+      expect(hay.index!.count/3).toBeLessThanOrEqual(54);
+      expect(rice.index!.count/3).toBeLessThanOrEqual(18);
+      hay.computeBoundingBox();rice.computeBoundingBox();
+      const depth=(geometry:THREE.BufferGeometry)=>geometry.boundingBox!.max.z-geometry.boundingBox!.min.z;
+      expect(depth(rice)).toBeGreaterThan(.2);
+      expect(depth(hay)).toBeGreaterThan(depth(rice));
+    }finally{hay.dispose();rice.dispose();}
   });
 
   test('physical short and tall grasses have stable distinct 3D presentations in one resident batch', () => {

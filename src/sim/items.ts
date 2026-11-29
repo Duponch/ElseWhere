@@ -120,7 +120,7 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'plasteel-knife':Object.freeze({label:'Couteau en plastacier',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:0xa0b2b5}),
   'thrumbo-horn':Object.freeze({label:'Corne de thrumbo',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:0xe2dccb}),
   revolver:Object.freeze({label:'Revolver',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:0x606b72}),
-  'herbal-medicine':Object.freeze({label:'Plantes médicinales',kind:'medicine',stackLimit:25,nutrition:0,maxIngest:0,color:0x7d985c}),
+  'herbal-medicine':Object.freeze({label:'Remède à base de plantes',kind:'medicine',stackLimit:25,nutrition:0,maxIngest:0,color:0x7d985c}),
   medicine:Object.freeze({label:'Médicaments',kind:'medicine',stackLimit:25,nutrition:0,maxIngest:0,color:0x91c6cc}),
   chemfuel:Object.freeze({label:'Biocarburant',kind:'chemfuel',stackLimit:150,nutrition:0,maxIngest:0,color:0xd49e4a}),
   neutroamine:Object.freeze({label:'Neutroamine',kind:'neutroamine',stackLimit:150,nutrition:0,maxIngest:0,color:0xcbd5d3}),

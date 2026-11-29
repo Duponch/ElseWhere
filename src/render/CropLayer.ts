@@ -55,20 +55,31 @@ export function cropGeometry(kind:ResidentCropKind,painted=false):THREE.BufferGe
       parts.push(new THREE.CylinderGeometry(.045,.06,h,5).translate(x,h/2,z),new THREE.ConeGeometry(r,.16,6).translate(x,h+.04,z));
     }
   } else if(kind==='haygrass') {
-    // Blade bends are authored once in the resident mesh. Ordinary snapshots
-    // still transform one whole plant, never individual stems or seed heads.
-    parts=Array.from({length:9},(_,i)=>{
-      const angle=i*2.4,radius=i===8?0:.13+(i%2)*.08,height=1.02+(i%3)*.15;
-      return new THREE.ConeGeometry(.052,height,3).rotateZ((i%2?1:-1)*.16)
-        .rotateY(angle).translate(Math.cos(angle)*radius,height*.49,Math.sin(angle)*radius);
+    // A splayed tuft of bent ribbon blades. Two segments per blade cost the
+    // same 54 triangles as the nine capped cones they replace.
+    parts=Array.from({length:6},(_,i)=>{
+      const angle=i*Math.PI/3,height=.69+(i%3)*.15,spread=.23+(i%2)*.08;
+      const blade=new THREE.ConeGeometry(.075,height,3,2,true).scale(.32,1,1);
+      const points=blade.getAttribute('position');
+      for(let v=0;v<points.count;v++){
+        const rise=(points.getY(v)+height/2)/height;
+        points.setX(v,points.getX(v)+rise*rise*spread);
+      }
+      blade.computeVertexNormals();
+      return blade.rotateY(angle).translate(Math.cos(angle)*.11,height/2,-Math.sin(angle)*.11);
+    });
+  } else if(kind==='rice') {
+    // Slender culms and drooping panicles, within the original 18 triangles.
+    parts=[[-.18,-.13,.64,1.78],[.15,.13,.76,-1.96]].flatMap(([x,z,height,lean])=>{
+      const culm=new THREE.ConeGeometry(.045,height,3,1,true).translate(x,height*.5,z);
+      const panicle=new THREE.CylinderGeometry(.018,.043,.24,3,1,true)
+        .rotateZ(lean).translate(x-Math.sin(lean)*.10,height+Math.cos(lean)*.10,z);
+      return [culm,panicle];
     });
   } else if(kind==='potato') {
     parts=[[-.2,.1],[.2,.1],[0,-.2],[0,.25]].map(([x,z],i)=>new THREE.OctahedronGeometry(.25).scale(1,.6,1).translate(x!,.18+(i%2)*.11,z!));
   } else {
-    // Keep both existing silhouettes and their triangle counts unchanged.
-    parts=[-.22,0,.22].map((x,i)=>kind==='rice'
-      ?new THREE.ConeGeometry(.11,.8,3).translate(x,.4,(i%2)*.22-.1)
-      :new THREE.OctahedronGeometry(.22).scale(1,1.25,1).translate(x,.36+(i%2)*.15,(i%2)*.26-.13));
+    parts=[-.22,0,.22].map((x,i)=>new THREE.OctahedronGeometry(.22).scale(1,1.25,1).translate(x,.36+(i%2)*.15,(i%2)*.26-.13));
   }
   if(painted){
     // Paint coordinates for the visible surface; the ordinary UVs stay
@@ -76,7 +87,7 @@ export function cropGeometry(kind:ResidentCropKind,painted=false):THREE.BufferGe
     for(let i=0;i<parts.length;i++){
       const geometry=parts[i]!,raw=geometry.getAttribute('uv'),motif=cropPartMotif(kind,i);
       const art=new Float32Array(raw.count*2),tones=new Float32Array(raw.count);
-      const scale=kind==='devilstrand'&&i%2===1?.78:kind==='corn'&&i===0?.84:kind==='hops'&&motif==='hop-cone'?1:.96;
+      const scale=kind==='devilstrand'&&i%2===1?.78:kind==='corn'&&i===0?.84:kind==='hops'&&motif==='hop-cone'?1:kind==='rice'&&motif==='grass'?.77:.96;
       for(let v=0;v<raw.count;v++){
         const u=raw.getX(v),t=raw.getY(v),coordinate=naturalArtUv(motif,u,t);
         art.set(coordinate,v*2);
@@ -101,7 +112,7 @@ function cropPartMotif(kind:ResidentCropKind,part:number):NaturalPaintMotif{
     case 'hops':return part===0?'grass':part===4||part===6||part===8?'hop-cone':'leaf';
     case 'devilstrand':return part%2===0?'grass':'mushroom';
     case 'haygrass':return 'grass';
-    case 'rice':return 'seed';
+    case 'rice':return part%2===0?'grass':'seed';
     case 'cotton':return 'cotton';
     default:return 'leaf';
   }

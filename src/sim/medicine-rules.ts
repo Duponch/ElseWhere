@@ -8,7 +8,7 @@ export const MEDICINES=Object.freeze({
 });
 export type MedicineItem=keyof typeof MEDICINES;
 export type MedicalCare='none'|'dry'|'herbal'|'industrial'|'best';
-export const MEDICAL_CARE:Readonly<Record<MedicalCare,string>>=Object.freeze({none:'Aucun soin',dry:'Soins sans médicament',herbal:'Plantes médicinales ou inférieur',industrial:'Médicaments industriels ou inférieur',best:'Meilleurs médicaments disponibles'});
+export const MEDICAL_CARE:Readonly<Record<MedicalCare,string>>=Object.freeze({none:'Aucun soin',dry:'Soins sans médicament',herbal:'Remède à base de plantes ou inférieur',industrial:'Médicaments industriels ou inférieur',best:'Meilleurs médicaments disponibles'});
 export const isMedicine=(item:ItemId):item is MedicineItem=>typeof item==='string'&&Object.hasOwn(MEDICINES,item);
 /** Sparse absence preserves the historical permission and dry-care ceiling. */
 export const medicalCare=(pawn:Pawn):MedicalCare=>pawn.careDisabled?'none':pawn.medicalCare??'dry';

@@ -78,7 +78,10 @@ export function appendFlora(parts:FloraParts,world:World,r:Resource,turn:number,
   } else if(r.species==='agave') {
     const h=.4;
     for(let i=0;i<6;i++) {const angle=turn+i*Math.PI/3;add(parts.blades,{dx:Math.sin(angle)*.13,dz:Math.cos(angle)*.13,y:h*.5,sx:.15,sy:h,sz:.65,ry:angle});}
-  } else if(r.species==='brambles'||r.species==='chokevine'||r.species==='astragalus'||r.species==='dandelion'||r.species==='low-shrub') {
+  } else if(r.species==='dandelion') {
+    // A small golden flower, using the same faceted mesh as the old crown.
+    add(parts.bushes,{y:.09,sx:.145,sy:.09,sz:.14,ry:turn});
+  } else if(r.species==='brambles'||r.species==='chokevine'||r.species==='astragalus'||r.species==='low-shrub') {
     // Real ground-cover Resources retain their colour, footprint and identity.
     // Their low crown differs from selectable Bush without another draw batch.
     add(parts.bushes,{y:.12,sx:.43,sy:.12,sz:.41,ry:turn});

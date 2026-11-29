@@ -12,7 +12,6 @@ import { ResourceTargetTint } from './resource-target-tint';
 import { currentGraphicsStyle,type GraphicsStyleContext } from './graphics-style';
 import {PlantAtlasSurface} from './origami/baked/plants/PlantAtlasSurface';
 import {PlantAtlasAdmissionRefusal} from './origami/baked/plants/PlantAtlasPlan';
-import { createOrigamiGroundTuftGeometry } from './origami/flora';
 import {applySharedPaintSurface} from './surfaces/SharedPaintSurface';
 import {compileNaturalSurfaceModels,interleaveNaturalSurfaceFields,naturalStroke,type NaturalSurfaceModels} from './surfaces/NaturalSurfaceModels';
 import {createStylizedSurfaceTexture} from './stylized-surfaces';
@@ -36,7 +35,7 @@ export function createPlantClusterGeometry(): THREE.BufferGeometry {
     // An open triangular prism gives the stem real volume for three side
     // triangles only. Seven stems therefore remain cheaper than one small
     // conventional cylinder per plant.
-    const stem = new THREE.ConeGeometry(.024 + index % 3 * .003, height, 3, 1, true);
+    const stem = new THREE.ConeGeometry(.05 + index % 3 * .007, height, 3, 1, true).scale(1,.98,.58);
     stem.rotateX(leanZ);
     stem.rotateZ(-leanX);
     stem.translate(x, height * .5, z);
@@ -113,7 +112,7 @@ export class PlantClusterLayer {
   private targetPreviewIds=new Set<number>();
 
   constructor(private readonly plainMaterial:THREE.NodeMaterial,private readonly texturedMaterial:THREE.NodeMaterial=plainMaterial,private readonly detail?:AnimationDetail,pastelSource?:THREE.Texture) {
-    const source=createOrigamiGroundTuftGeometry();
+    const source=createPlantClusterGeometry();
     if(this.graphicsStyle){try{this.surfaceModels=compileNaturalSurfaceModels([source]);this.geometry=this.surfaceModels.geometries[0]!;interleaveNaturalSurfaceFields(this.geometry);}finally{source.dispose();}}else this.geometry=source;
     const windPosition=Fn(()=>{
       const deform=(tick:THREE.Node<'float'>)=>{

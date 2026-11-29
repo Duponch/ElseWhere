@@ -607,6 +607,8 @@ export class GpuGroundGrassLayer {
     let foregroundColumns = 0, foregroundRows = 0, foregroundFirstX = 0, foregroundFirstZ = 0;
     let foregroundSlots = 0;
     let nearLimit = 0, foregroundLimit = 0;
+    const horizontalLength = Math.hypot(this.forward.x, this.forward.z) || 1;
+    const horizontalX = this.forward.x / horizontalLength, horizontalZ = this.forward.z / horizontalLength;
     // At a grazing perspective angle the upper rays meet the horizon. The
     // conservative fallback can then cover all 250² cells; uniform budgeting
     // would leave only one blade in every cell, including the foreground.
@@ -618,8 +620,10 @@ export class GpuGroundGrassLayer {
       let nearIndex = 0;
       for (const sx of [-1, 1]) for (const sy of [-1, 0]) {
         this.corner.set(sx, sy, .5).unproject(camera);
-        this.ray.copy(this.corner).sub(camera.position).normalize();
-        if (this.ray.y >= -.025) { nearValid = false; break; }
+        // Ground intersection is a ratio: normalizing this ray cancels out.
+        // Keep the same angular guard without scaling its three components.
+        this.ray.copy(this.corner).sub(camera.position);
+        if (this.ray.y >= -.025 * this.ray.length()) { nearValid = false; break; }
         const distance = -camera.position.y / this.ray.y;
         if (distance < 0) { nearValid = false; break; }
         const x = camera.position.x + distance * this.ray.x;
@@ -630,8 +634,6 @@ export class GpuGroundGrassLayer {
         nearMinZ = Math.min(nearMinZ, z); nearMaxZ = Math.max(nearMaxZ, z);
       }
       if (nearValid) {
-        const horizontalLength = Math.hypot(this.forward.x, this.forward.z) || 1;
-        const horizontalX = this.forward.x / horizontalLength, horizontalZ = this.forward.z / horizontalLength;
         nearLimit = (this.nearFootprint[2]! - camera.position.x) * horizontalX +
           (this.nearFootprint[3]! - camera.position.z) * horizontalZ;
         nearFirstX = Math.max(firstX, Math.floor(nearMinX + .5) - 1);
@@ -662,8 +664,8 @@ export class GpuGroundGrassLayer {
             let foreIndex = 0;
             for (const sx of [-1, 1]) for (const sy of [-1, -.55]) {
               this.corner.set(sx, sy, .5).unproject(camera);
-              this.ray.copy(this.corner).sub(camera.position).normalize();
-              if (this.ray.y >= -.025) { foregroundValid = false; break; }
+              this.ray.copy(this.corner).sub(camera.position);
+              if (this.ray.y >= -.025 * this.ray.length()) { foregroundValid = false; break; }
               const distance = -camera.position.y / this.ray.y;
               if (distance < 0) { foregroundValid = false; break; }
               const x = camera.position.x + distance * this.ray.x;
@@ -691,6 +693,20 @@ export class GpuGroundGrassLayer {
               }
             }
             if (!foregroundSlots) nearSlots = Math.min(desiredSlots - slots, Math.floor(remaining / reserve));
+            // Reuse the middle band's existing cells/slots farther into the
+            // frustum instead of increasing its footprint or vertex budget.
+            // The dense foreground still overlaps its near edge. Clamp only
+            // the origin at map borders: dimensions, slot IDs and allocated
+            // instance count stay identical.
+            const nearEdge = (this.nearFootprint[0]! - camera.position.x) * horizontalX +
+              (this.nearFootprint[1]! - camera.position.z) * horizontalZ;
+            const shift = Math.max(0, Math.min(nearLimit * .15, foregroundLimit - nearEdge));
+            const shiftedX = Math.max(0, Math.min(this.map.image.width - nearColumns,
+              nearFirstX + Math.round(horizontalX * shift)));
+            const shiftedZ = Math.max(0, Math.min(this.map.image.height - nearRows,
+              nearFirstZ + Math.round(horizontalZ * shift)));
+            nearLimit += (shiftedX - nearFirstX) * horizontalX + (shiftedZ - nearFirstZ) * horizontalZ;
+            nearFirstX = shiftedX; nearFirstZ = shiftedZ;
           }
         }
       }
@@ -709,10 +725,8 @@ export class GpuGroundGrassLayer {
     this.foregroundGridOrigin.value.set(foregroundFirstX, foregroundFirstZ);
     this.foregroundGridWidth.value = Math.max(1, foregroundColumns);
     this.foregroundSlotsPerCell.value = Math.max(1, foregroundSlots);
-    const horizontalLength = Math.hypot(this.forward.x, this.forward.z) || 1;
-    this.bandView.value.set(camera.position.x, camera.position.z,
-      this.forward.x / horizontalLength, this.forward.z / horizontalLength);
-    this.bandLimits.value.set(nearLimit, Math.max(1.2, nearLimit * .18),
+    this.bandView.value.set(camera.position.x, camera.position.z, horizontalX, horizontalZ);
+    this.bandLimits.value.set(nearLimit, Math.max(1.2, nearLimit * .13),
       foregroundLimit, Math.max(.8, foregroundLimit * .18));
     this.zoomVisibility.value = zoomVisibility;
     this.mesh.geometry.instanceCount = cells * slots + this.nearInstances.value +

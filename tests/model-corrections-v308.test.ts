@@ -57,13 +57,21 @@ test('cutaway leaves a clear doorway in both axes and materials, including timbe
   }
 });
 
-test('gate cutaway removes only the top crossbar, in finished and ghost models',()=>{
+test('gate keeps only posts in both heights and aligns them with the leaves',()=>{
   for(const axis of [0,1] as const){
     const world=camp(),gate=structure('fence-gate');
     world.structures=[gate,...[-1,1].map((side,index)=>structure('fence',2+index,10+(axis===0?side:0),10+(axis===1?side:0)))];
-    const frame=penParts(world,[gate],false),cut=penParts(world,[gate],true);
-    expect(frame).toHaveLength(3);expect(cut).toEqual(frame.filter(p=>p.y!==1.04));
-    expect(constructionPreviewParts(world,[{kind:'fence-gate',x:10,z:10}],true).boxes).toHaveLength(4);
+    if(axis===1)world.structures.push(structure('fence',4,9,10));
+    const posts=penParts(world,[gate]);
+    expect(posts).toHaveLength(2);
+    for(const post of posts){
+      expect(post[axis===0?'x':'z']).not.toBe(10);
+      expect(post[axis===0?'z':'x']).toBe(10);
+    }
+    for(const cutaway of [false,true]){
+      expect(doorLeafParts(world,cutaway,[gate]).every(p=>p.ry===axis*Math.PI/2)).toBe(true);
+      expect(constructionPreviewParts(world,[{kind:'fence-gate',x:10,z:10}],cutaway).boxes).toHaveLength(4);
+    }
   }
 });
 

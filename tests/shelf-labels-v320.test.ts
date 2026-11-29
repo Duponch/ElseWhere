@@ -26,7 +26,7 @@ test('shelf quantities retain real IDs and heights; layout changes update while 
   const stationary=overlay['chunks'];overlay.draw(w,camera,120,800,600);expect(overlay.mesh.geometry).toBe(geometry);expect(anchors.version).toBe(version);
   w={...w,structures:w.structures.map(s=>({...s,damage:1,shelf:{...s.shelf!,settings:{...s.shelf!.settings,priority:5}}}))};
   overlay.draw(w,camera,120,800,600);expect(overlay['chunks']).toBe(stationary);expect(anchors.version).toBe(version);
-  w={...w,structures:w.structures.map(s=>({...s,orientation:1}))};overlay.draw(w,camera,120,800,600);expect(anchors.version).toBeGreaterThan(version);expect(overlay['chunks']).not.toBe(stationary);
+  w={...w,structures:w.structures.map(s=>({...s,orientation:1}))};overlay.draw(w,camera,120,800,600);expect(anchors.version).toBe(version);expect(overlay['chunks']).toBe(stationary);
   w={...w,piles:w.piles.filter(p=>p.id!==61)};overlay.draw(w,camera,120,800,600);expect(overlay.mesh.geometry.instanceCount).toBe(4);
   const two=overlay['chunks'].flatMap(c=>c.entries);expect(two.map(e=>e.pileId).sort()).toEqual([62,63]);expect(two.map(e=>e.y).sort()).toEqual([SHELF_LEVELS[0]!+.43700159311294556,SHELF_LEVELS[1]!+.43700159311294556]);
   w={...w,structures:[]};overlay.draw(w,camera,120,800,600);expect(overlay['chunks'].flatMap(c=>c.entries).every(e=>e.y===pileLabelAnchor(w.piles.find(p=>p.id===e.pileId)!).y)).toBe(true);

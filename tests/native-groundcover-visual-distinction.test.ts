@@ -16,7 +16,12 @@ describe('nonselectable ground cover has a distinct low silhouette',()=>{
       const r=resource(species),out=parts(r),body=out.bushes[0]!;
       expect(Object.values(out).flat()).toHaveLength(1);
       expect(body.x).toBe(r.x);expect(body.z).toBe(r.z);expect(body.key).toBe(-r.id*2);
-      expect(body.sx).toBe(bush.sx);expect(body.sz).toBe(bush.sz);expect(body.ry).toBe(bush.ry);
+      if(species==='dandelion'){
+        expect(body.sx).toBeLessThan(bush.sx!/2);expect(body.sz).toBeLessThan(bush.sz!/2);
+      }else{
+        expect(body.sx).toBe(bush.sx);expect(body.sz).toBe(bush.sz);
+      }
+      expect(body.ry).toBe(bush.ry);
       expect(body.y-(body.sy??1)).toBeGreaterThanOrEqual(0);
       expect(body.y+(body.sy??1)).toBeLessThan(bushTop/2);
     }

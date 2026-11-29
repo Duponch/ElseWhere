@@ -1410,6 +1410,7 @@ export class SceneRenderCore {
       this.overview.setTerrainMaterial(oldWater,nextWater,this.world,enabled);
     }
     this.walls.setTexturesEnabled(enabled);
+    this.hygiene.setTexturesEnabled(enabled);
     this.roofs.setTexturesEnabled(enabled);
     this.plants.setTexturesEnabled(enabled);
     this.rocks.setTexturesEnabled(enabled);
@@ -1718,6 +1719,7 @@ export class SceneRenderCore {
     const restoreDesignations=this.designations.prepareForCompile();
     const restoreLabels=this.hostPort.prepareLabelsForCompile?.();
     const restoreFilth=this.hygiene.filth.prepareForCompile();
+    const restoreFloors=this.hygiene.prepareForCompile();
     const restoreClouds=this.clouds.prepareForCompile();
     const restorePodRescue=this.podRescue.prepareForCompile();
     const restoreStartingArrival=this.startingArrival.prepareForCompile(),restoreRaidPods=this.raidPods.prepareForCompile();
@@ -1776,7 +1778,7 @@ export class SceneRenderCore {
       // restorers must therefore run last to recover their real runtime flag.
       for (const [object, value] of culling) object.frustumCulled = value;
       restoreMechanoids();
-      restoreWind();restorePawnFires();restorePawnCargo();restoreWildlife();restoreAnimalCargo();restoreRopes();restoreFeedback();restoreJournalBubbles();restoreDragMeasures();restoreActionParticles();restoreStructureVfx();restoreRoofs();restoreDoors();restoreWalls();restoreCrops();restorePlants();restoreGrass();restoreDesignations();restoreFilth();restoreClouds();restorePrecipitation();
+      restoreWind();restorePawnFires();restorePawnCargo();restoreWildlife();restoreAnimalCargo();restoreRopes();restoreFeedback();restoreJournalBubbles();restoreDragMeasures();restoreActionParticles();restoreStructureVfx();restoreRoofs();restoreDoors();restoreWalls();restoreCrops();restorePlants();restoreGrass();restoreDesignations();restoreFilth();restoreFloors();restoreClouds();restorePrecipitation();
       restoreSnow();restoreBoxes();restoreArea();restoreTurretRange();restoreFacilityLinks();restoreMapOutline();restoreHints();restoreOrderRock();restoreConstruction();restoreGhosts();restoreDeep();
       restoreOverview();
       restoreLabels?.();

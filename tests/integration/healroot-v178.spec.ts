@@ -195,7 +195,7 @@ test('natural healroot becomes one hauled dose, survives an in-progress save and
     expect(herbalTotal(treated)).toBe(0);
     expect(industrialTotal(treated)).toBe(30);
     expect(treated.resources.some(resource => resource.id === plant!.id)).toBe(false);
-    expect(treated.events.some(event => /avec Plantes médicinales/.test(event.message))).toBe(true);
+    expect(treated.events.some(event => /avec Remède à base de plantes/.test(event.message))).toBe(true);
     expect(validateWorld(treated)).toEqual([]);
     expect(errors).toEqual([]);
     await page.screenshot({ path: testOutputPath('artifacts/healroot-v178-treated.png') });

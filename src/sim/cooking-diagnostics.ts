@@ -88,7 +88,7 @@ export function queryCookingBillStatus(world:World,station:Structure,bill:Cookin
   if(isCremationRecipe(bill.recipe)&&available<1)return {code:'missing-ingredients',reason:'Aucune dépouille matérialisée au sol non réservée admise par les filtres de type, personne et état dans le rayon.'};
   if(bill.recipe==='make-medicine'){
     const quota=(Object.keys(MEDICINE_REQUIREMENTS) as (keyof typeof MEDICINE_REQUIREMENTS)[]).map(item=>({item,quantity:Math.min(byMaterial.get(item)??0,MEDICINE_REQUIREMENTS[item])}));
-    if(!validMedicineIngredients(bill.recipe,quota))return {code:'missing-ingredients',reason:`Dans le rayon et les filtres : ${byMaterial.get('herbal-medicine')??0}/${MEDICINE_REQUIREMENTS['herbal-medicine']} plante médicinale · ${byMaterial.get('neutroamine')??0}/${MEDICINE_REQUIREMENTS.neutroamine} neutroamine · ${byMaterial.get('cloth')??0}/${MEDICINE_REQUIREMENTS.cloth} tissus non réservés.`};
+    if(!validMedicineIngredients(bill.recipe,quota))return {code:'missing-ingredients',reason:`Dans le rayon et les filtres : ${byMaterial.get('herbal-medicine')??0}/${MEDICINE_REQUIREMENTS['herbal-medicine']} remède à base de plantes · ${byMaterial.get('neutroamine')??0}/${MEDICINE_REQUIREMENTS.neutroamine} neutroamine · ${byMaterial.get('cloth')??0}/${MEDICINE_REQUIREMENTS.cloth} tissus non réservés.`};
   }
   if(bill.recipe==='chemfuel-from-organics'){
     const nutrition=biofuelNutrition([...byMaterial].map(([item,quantity])=>({item,quantity})));

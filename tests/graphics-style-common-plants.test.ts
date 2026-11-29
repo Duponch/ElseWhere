@@ -9,7 +9,7 @@ vi.mock('../src/render/origami/checkpoint-paint-baker',async original=>{const s=
 import {createWorld} from '../src/sim/index';
 import type {Resource,World} from '../src/sim/types';
 import {ResourceLayer} from '../src/render/ResourceLayer';
-import {PlantClusterLayer} from '../src/render/PlantClusterLayer';
+import {createPlantClusterGeometry,PlantClusterLayer} from '../src/render/PlantClusterLayer';
 import {CropLayer} from '../src/render/CropLayer';
 import {EnvironmentLighting} from '../src/render/EnvironmentLighting';
 import {createSurfaceMaterial} from '../src/render/SurfaceMaterials';
@@ -18,7 +18,6 @@ import {DEFAULT_GRAPHICS_STYLE_PREFERENCES} from '../src/ui3d/native-preferences
 import type {ResourceRangeData} from '../src/render/StaticGeometry';
 import type {NaturalPresentationChange} from '../src/render/NaturalResourcePresentation';
 import {ReferenceFloraLibrary} from '../src/render/origami/resource-flora';
-import {createOrigamiGroundTuftGeometry} from '../src/render/origami/flora';
 
 function fixture(){
  const world=createWorld(123,32,32);world.structures=[];
@@ -55,7 +54,8 @@ function instanced(group:THREE.Group){
  }));
 }
 test('both appearances share real shrub, grass and crop models and their writers while only Origami prepares paint/ink',()=>{
- const world=fixture(),ordinary=make('default'),origami=make('origami'),bodyOnly=new ReferenceFloraLibrary(true,false),tuft=createOrigamiGroundTuftGeometry(),leafless=new Set<number>();
+ const world=fixture(),ordinary=make('default'),origami=make('origami'),bodyOnly=new ReferenceFloraLibrary(true,false),tuftSource=createPlantClusterGeometry(),leafless=new Set<number>();
+ const tuft=tuftSource.toNonIndexed();tuftSource.dispose();
  const compare=()=>{expect(resourceStreams(ordinary.group)).toEqual(resourceStreams(origami.group));expect(instanced(ordinary.grass.group)).toEqual(instanced(origami.grass.group));expect(instanced(ordinary.crops.group)).toEqual(instanced(origami.crops.group));};
  try{
   const before=JSON.stringify(world);ordinary.update(world,true,leafless);origami.update(world,true,leafless);compare();expect(JSON.stringify(world)).toBe(before);

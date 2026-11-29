@@ -385,6 +385,11 @@ describe('decorative GPU soil grass', () => {
     expect(foregroundSlots).toBeGreaterThan(80);
     expect(layer['bandLimits'].value.x).toBeGreaterThan(layer['bandLimits'].value.z);
     expect(layer['bandLimits'].value.y).toBeGreaterThan(1);
+    // Keep the dense carpet beyond the look-at point. Previously its fade
+    // started at 20.5 cells and ended at 25 in this grazing view.
+    const middleLimit = layer['bandLimits'].value.x;
+    expect(middleLimit).toBeGreaterThan(28);
+    expect(middleLimit - layer['bandLimits'].value.y).toBeGreaterThan(24.5);
     expect(firstCount).toBeLessThanOrEqual(GROUND_GRASS_MAX_BLADES);
     expect(layer['baseInstances'].value).toBeGreaterThan(0);
     const atlasVersion = layer.map.version;
@@ -394,7 +399,9 @@ describe('decorative GPU soil grass', () => {
     layer.present(camera, new THREE.Vector3(125, 0, 105), 30, 160);
     expect(layer['nearSlotsPerCell'].value).toBe(nearSlots);
     expect(layer['foregroundSlotsPerCell'].value).toBe(foregroundSlots);
-    expect(layer['bandLimits'].value.x).toBeCloseTo(25, 1);
+    // Whole-cell shifts preserve world-root identity. Their forward extent
+    // can differ by less than one cell under a diagonal rotation.
+    expect(layer['bandLimits'].value.x).toBeCloseTo(middleLimit, 0);
     expect(layer.mesh.geometry.instanceCount).toBeLessThanOrEqual(GROUND_GRASS_MAX_BLADES);
     expect(layer.map.version).toBe(atlasVersion);
     const after = { origin: layer['nearGridOrigin'].value.clone(),

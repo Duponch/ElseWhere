@@ -55,7 +55,7 @@ function itemArt(item:ItemId):ItemArt|undefined {
   switch(item){
     case 'wood':return 'wood';case 'novel':return 'book';
     case 'cloth':case 'devilstrand':case 'synthread':case 'hyperweave':return 'cloth';
-    case 'herbal-medicine':case 'berries':case 'agave-fruit':return 'leaf';
+    case 'berries':case 'agave-fruit':return 'leaf';
     case 'corn':return 'corn';case 'hay':return 'hay';
     case 'recon-armor':case 'unfinished-recon-armor':return 'armor';
     case 'survival-meal':return 'meal';
@@ -212,8 +212,11 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
     else if(item.includes('wool')){round(-.13,.1,0,.25,.20,.25);round(.13,.1,0,.25,.20,.25);round(0,.22,0,.25,.20,.25);}
     else {add('item-leaf',0,.04,0,.58,.065,.65);add('item-leaf',.04,.095,.02,.50,.045,.56,color,.24);}
   }else if(item==='herbal-medicine'){
-    for(const [x,z,turn] of [[-.15,0,-.4],[.12,0,.4],[0,-.12,0],[0,.12,Math.PI]])add('item-leaf',x!,.07,z!, .22,.06,.40,color,turn);
-    box(0,.095,.04,.29,.025,.055,0xc5ab79);
+    // Folded paper dose with a medical cross, visibly distinct from a rooted plant.
+    box(0,.045,0,.37,.09,.29,0xb8aa79);
+    box(0,.097,0,.345,.018,.26,color);
+    box(0,.11,0,.13,.012,.034,0xe9dfbd);
+    box(0,.111,0,.035,.012,.13,0xe9dfbd);
   }else if(item==='medicine'||item==='glitterworld-medicine'||item==='neutroamine'||item==='milk'){
     if(item==='glitterworld-medicine'){
       box(0,.055,0,.48,.08,.28,0xe1e3d6);add('item-disc',-.04,.16,0,.12,.15,.12,color);box(.13,.105,0,.16,.04,.055,0x748c91);box(.24,.105,0,.07,.012,.015,0xc4d5d6);

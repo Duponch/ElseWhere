@@ -123,7 +123,7 @@ test('V179 catalogue scene harvests its natural root, hauls one physical dose, a
   expect(noe.health!.injuries[0]!.tended).toBeDefined();
   expect(herbalTotal(world)).toBe(0);
   expect(industrialTotal(world)).toBe(30);
-  expect(world.events.some(event => /avec Plantes médicinales/.test(event.message))).toBe(true);
+  expect(world.events.some(event => /avec Remède à base de plantes/.test(event.message))).toBe(true);
   expect(validateWorld(world)).toEqual([]);
   expect(serializeWorld(resumed)).toBe(serializeWorld(world));
 }, 60_000);
