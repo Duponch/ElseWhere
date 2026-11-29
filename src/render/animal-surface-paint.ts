@@ -291,18 +291,26 @@ export function animalPanelUsesPhysicalCrop(panel:AnimalPastelPanel):boolean {
   return ['plain','spots','tabby','scales','shell','feathers','folds','wool'].includes(panel);
 }
 
+/** The root of a neck follows the torso pose while retaining the head's paint.
+ * Rigid torso vertices use the origin and appendages carry their own mark. */
+export function animalCoatBone(bone:number,mark:number,pivot:THREE.BufferAttribute|THREE.InterleavedBufferAttribute|undefined,i:number):number {
+  if (bone===0 && mark===-1 && pivot && (pivot.getX(i)!==0 || pivot.getY(i)!==0 || pivot.getZ(i)!==0)) return 3;
+  return bone;
+}
+
 /** Face-addressed pastel UVs. Measure the bind-space part once and place its
  * anatomical pattern in a padded panel. Neither the authored Gouache UVs nor
  * the geometry / clinical streams are changed, and no per-animal allocation
  * or runtime projection accompanies movement. */
 export function bakeAnimalCoatCoordinates(geometry: THREE.BufferGeometry, species: string): void {
   const positions = geometry.getAttribute('position'), normals = geometry.getAttribute('normal');
-  const paint = geometry.getAttribute('animalPaint'), part = geometry.getAttribute('animalPart');
+  const paint = geometry.getAttribute('animalPaint'), part = geometry.getAttribute('animalPart'), pivot = geometry.getAttribute('bindPivot');
   const coordinates = new Float32Array(positions.count * 2);
   interface PanelBounds { panel:AnimalPastelPanel; min:number[]; max:number[] }
   const groups = new Map<string,PanelBounds>(), owners:PanelBounds[] = [];
   for (let i = 0; i < positions.count; i++) {
-    const profile = paint?.getW(i) ?? 0, bone = part?.getX(i) ?? 0, mask = part?.getY(i) ?? 0, mark = part?.getW(i) ?? -1;
+    const profile = paint?.getW(i) ?? 0, mask = part?.getY(i) ?? 0, mark = part?.getW(i) ?? -1;
+    const bone = animalCoatBone(part?.getX(i) ?? 0,mark,pivot,i);
     const key = `${profile}/${bone}/${mask}/${mark}`;
     let group = groups.get(key);
     if (!group) {

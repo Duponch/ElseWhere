@@ -11,8 +11,7 @@ import {buildOrigamiAnimalPresentation} from './animal-presentation';
 import {createReferenceEdgeGeometry} from './reference-edges';
 import {appendagePivot} from './bestiary-geometry';
 import {applySpeciesCoat} from './species-coats';
-import {refineAnimalSilhouette} from './animal-silhouette';
-import {animalEyeCard} from './animal-sculpt';
+import {extendAnimalNeck,isAnimalNeckBase} from './animal-silhouette-neck';
 import {ANIMAL_APPENDAGE} from '../actor-idle-gestures';
 import {BESTIARY_ANIMAL_SPECIES,bestiaryAnimalGeometry,bestiaryAnimalBodyCenter,bestiaryAnimalReferenceInfo,bestiaryAnimalCachedWearBytes,type OrigamiAnimalReferenceInfo} from './bestiary-registry';
 
@@ -54,7 +53,25 @@ export function origamiAnimalPresentationGeometry(capacity:number,species:string
  * paint/companions only; anatomical owners and authored corrections stay equal.
  * Default omits physical wear unless its caller explicitly requests it. */
 export function commonAnimalPresentationGeometry(capacity:number,species:string,includeWear=false):THREE.InstancedBufferGeometry|undefined {
-  return origamiAnimalPresentationGeometry(capacity,species,includeWear);
+  const geometry=origamiAnimalPresentationGeometry(capacity,species,includeWear);
+  const wear=geometry?.userData.origamiWear as THREE.BufferGeometry|undefined;
+  if(wear){
+    // Each physical wear strip emits two triangles. Their repeated diagonal
+    // vertices have identical base, expansion, pigment and pose attributes.
+    // Share them in the index already used by the resident part filter.
+    const count=wear.getAttribute('position').count;
+    const indices=count>65535?new Uint32Array(count):new Uint16Array(count);
+    for(let i=0;i<count;i+=6){
+      indices[i]=i;
+      indices[i+1]=i+1;
+      indices[i+2]=i+2;
+      indices[i+3]=i;
+      indices[i+4]=i+2;
+      indices[i+5]=i+5;
+    }
+    wear.setIndex(new THREE.BufferAttribute(indices,1));
+  }
+  return geometry;
 }
 function createAnimalGeometry(capacity:number,species:string,presentation:boolean,includeWear:boolean):THREE.InstancedBufferGeometry|undefined {
   if(!ORIGAMI_ANIMAL_REFERENCES[species])return bestiaryAnimalGeometry(capacity,species,presentation,includeWear);
@@ -162,7 +179,10 @@ function compileAnimal(species:string,presentation=false,includeWear=true):Compi
     return other;
   }
   const root=presentation?buildOrigamiAnimalPresentation(reference):buildOrigamiAnimalReference(reference);
-  if(presentation){applySpeciesCoat(species,root);refineAnimalSilhouette(species,root);}
+  if(presentation){
+    applySpeciesCoat(species,root);
+    extendAnimalNeck(species,root);
+  }
   root.updateMatrixWorld(true);
   const original=animalParts(species),trunk=original[0],referenceLength={fox:1.32,camel:1.42,hare:.68,dog:1.26,buffalo:1.735,gazelle:1.06,deer:1.32,elephant:1.78}[reference];
   // Scale from the existing adult trunk length, independently of age/health;
@@ -181,6 +201,7 @@ function compileAnimal(species:string,presentation=false,includeWear=true):Compi
     if(!(object instanceof THREE.Mesh)||!object.visible)return;
     const mesh=object as RefMesh;
     if(mesh.geometry.index){const indexed=mesh.geometry;mesh.geometry=indexed.toNonIndexed();indexed.dispose();}
+    const p=mesh.geometry.getAttribute('position'),n=mesh.geometry.getAttribute('normal'),uv=mesh.geometry.getAttribute('uv');
     mesh.getWorldPosition(center);matrix.getNormalMatrix(mesh.matrixWorld);
     // Hare front legs are already meshes in the original builder. Their pivot
     // is the hip, rather than the mesh centre used by the reference demo.
@@ -199,47 +220,53 @@ function compileAnimal(species:string,presentation=false,includeWear=true):Compi
     const tail=!!tailPivot&&bone===0&&!limb&&belongsTo(mesh,tailGroup);if(tail)pivot=tailPivot;
     const medical=nativeOwner(species,owner),bit=corpseVisualPartBit(medical,species),region=bodyBloodRegion(medical,true),isEye=owner.endsWith('-eye'),mark=isEye?0:tail?ANIMAL_APPENDAGE.tail:-1;
     const color=mesh.material.color,profile=mesh.material.userData.referencePaintIndex as number;
-    if(presentation&&isEye){const box=mesh.geometry;mesh.geometry=animalEyeCard(box);box.dispose();}
-    const p=mesh.geometry.getAttribute('position'),n=mesh.geometry.getAttribute('normal'),uv=mesh.geometry.getAttribute('uv');
+    const neckBase=mesh.userData.referenceNeckBase;
+    const convertVertex=(wearNormal?:THREE.Vector3)=>{
+      const fixed=isAnimalNeckBase(neckBase,point,wearNormal);
+      point.applyMatrix4(mesh.matrixWorld);convert(point);
+      return fixed;
+    };
     count++;
     if(!other)for(let i=0;i<p.count;i++){
-      point.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);convert(point);
+      point.fromBufferAttribute(p,i);
+      const fixed=convertVertex();
       normal.fromBufferAttribute(n,i).applyNormalMatrix(matrix);normal.set(-normal.z,normal.y,normal.x);
-      data.push(point.x,point.y,point.z,normal.x,normal.y,normal.z,color.r,color.g,color.b,profile,bone,bit,region,mark,pivot.x,pivot.y,pivot.z);
+      data.push(point.x,point.y,point.z,normal.x,normal.y,normal.z,color.r,color.g,color.b,profile,fixed?0:bone,bit,region,mark,pivot.x,pivot.y,pivot.z);
       paintUV.push(uv.getX(i),uv.getY(i));
     }
-    if(!presentation||!isEye){
-      const edges=createReferenceEdgeGeometry(mesh.geometry,mesh.userData.referenceEdgeAngle as number,includeWear);
-      const lp=edges.lines.getAttribute('position');
-      if(!other)for(let i=0;i<lp.count;i++){
-        point.fromBufferAttribute(lp,i).applyMatrix4(mesh.matrixWorld);convert(point);
-        lineData.push(point.x,point.y,point.z,0,1,0,color.r,color.g,color.b,profile,bone,bit,region,mark,pivot.x,pivot.y,pivot.z);lineUV.push(0,0);
-      }
-      if(edges.wear){
-        const wn=edges.wear.getAttribute('normal'),wu=edges.wear.getAttribute('uv');
-        const base=edges.wear.userData.basePosArray as Float32Array,directions=edges.wear.userData.expandDirArray as Float32Array;
-        const linear=new THREE.Matrix3().setFromMatrix4(mesh.matrixWorld),direction=new THREE.Vector3();
-        for(let i=0;i<base.length;i+=3){
-          point.fromArray(base,i).applyMatrix4(mesh.matrixWorld);convert(point);
-          direction.fromArray(directions,i).applyMatrix3(linear);direction.set(-direction.z*scale,direction.y*scale,direction.x*scale);
-          normal.fromBufferAttribute(wn,i/3).applyNormalMatrix(matrix);normal.set(-normal.z,normal.y,normal.x);
-          wearData.push(point.x,point.y,point.z,normal.x,normal.y,normal.z,color.r,color.g,color.b,profile,bone,bit,region,mark,pivot.x,pivot.y,pivot.z);
-          wearUV.push(wu.getX(i/3),wu.getY(i/3));wearBase.push(point.x,point.y,point.z);wearDirections.push(direction.x,direction.y,direction.z);
-        }
-      }
-      edges.surface.dispose();edges.lines.dispose();edges.wear?.dispose();
+    const edges=createReferenceEdgeGeometry(mesh.geometry,mesh.userData.referenceEdgeAngle as number,includeWear);
+    const lp=edges.lines.getAttribute('position');
+    if(!other)for(let i=0;i<lp.count;i++){
+      point.fromBufferAttribute(lp,i);
+      const fixed=convertVertex();
+      lineData.push(point.x,point.y,point.z,0,1,0,color.r,color.g,color.b,profile,fixed?0:bone,bit,region,mark,pivot.x,pivot.y,pivot.z);lineUV.push(0,0);
     }
+    if(edges.wear){
+      const wn=edges.wear.getAttribute('normal'),wu=edges.wear.getAttribute('uv');
+      const base=edges.wear.userData.basePosArray as Float32Array,directions=edges.wear.userData.expandDirArray as Float32Array;
+      const linear=new THREE.Matrix3().setFromMatrix4(mesh.matrixWorld),direction=new THREE.Vector3();
+      for(let i=0;i<base.length;i+=3){
+        point.fromArray(base,i);
+        normal.fromBufferAttribute(wn,i/3);
+        const fixed=convertVertex(normal);
+        direction.fromArray(directions,i).applyMatrix3(linear);direction.set(-direction.z*scale,direction.y*scale,direction.x*scale);
+        normal.applyNormalMatrix(matrix);normal.set(-normal.z,normal.y,normal.x);
+        wearData.push(point.x,point.y,point.z,normal.x,normal.y,normal.z,color.r,color.g,color.b,profile,fixed?0:bone,bit,region,mark,pivot.x,pivot.y,pivot.z);
+        wearUV.push(wu.getX(i/3),wu.getY(i/3));wearBase.push(point.x,point.y,point.z);wearDirections.push(direction.x,direction.y,direction.z);
+      }
+    }
+    edges.surface.dispose();edges.lines.dispose();edges.wear?.dispose();
     // Death uses crossed eyes under the same anatomy bit and shader eyeMark
     // state as the existing renderer; the live pupil is not left on corpses.
     if(isEye&&!other){
       for(const roll of [-Math.PI/4,Math.PI/4]){
-        const indexed=presentation?new THREE.PlaneGeometry(.025,.067):new THREE.BoxGeometry(.025,.067,.010),cross=indexed.toNonIndexed();indexed.dispose();
-        cross.rotateZ(roll);if(presentation)cross.translate(0,0,mesh.geometry.boundingBox?.max.z??.02);cross.applyMatrix4(mesh.matrixWorld);
+        const cross=new THREE.BoxGeometry(.025,.067,.010).toNonIndexed();
+        cross.rotateZ(roll);cross.applyMatrix4(mesh.matrixWorld);
         const cp=cross.getAttribute('position'),cn=cross.getAttribute('normal'),cu=cross.getAttribute('uv');
         for(let i=0;i<cp.count;i++){
           point.fromBufferAttribute(cp,i);convert(point);normal.fromBufferAttribute(cn,i);normal.set(-normal.z,normal.y,normal.x);
           // Bring the cross just outside the original side-facing pupil.
-          if(!presentation)point.x+=Math.sign(point.x)*.017*scale;
+          point.x+=Math.sign(point.x)*.017*scale;
           data.push(point.x,point.y,point.z,normal.x,normal.y,normal.z,color.r,color.g,color.b,profile,bone,bit,region,1,pivot.x,pivot.y,pivot.z);
           paintUV.push(cu.getX(i),cu.getY(i));
         }

@@ -38,8 +38,7 @@ describe('actual Origami torso cargo attachment',()=>{
  });
  it('reproduces the analytic cougar correction from the actual cached presentation template',()=>{
   const back=bestiaryAnimalCargoBack('cougar');if(!back)throw Error('Actual cougar attachment absent');expect(back).toHaveLength(8);expect(Object.isFrozen(back)).toBe(true);
-  // Height of the tapered back inside the permitted footprint, in source units.
-  expect(back[1]).toBeCloseTo((.934656-.01)*1.22/1.36,6);
+  expect(back[1]).toBeCloseTo((.93648-.01)*1.22/1.36,6);
   const rings=animalCoreProfile('cougar').rings.filter(r=>r.headWeight===0),legacy=rings.reduce((a,b)=>Math.abs(a.z)<Math.abs(b.z)?a:b);
   expect(legacy.top-back[1]).toBeGreaterThan(.10);expect(legacy.top-back[1]).toBeLessThan(.12);
   const canonical=bestiaryAnimalGeometry(1,'cougar',false);try{expect(bestiaryAnimalCargoBack('cougar')===back,'canonical compile cannot replace the presentation attachment').toBe(true);}finally{canonical?.dispose();const wear:unknown=canonical?.userData.origamiWear;if(wear instanceof THREE.BufferGeometry)wear.dispose();}

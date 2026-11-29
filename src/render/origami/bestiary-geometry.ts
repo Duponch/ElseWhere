@@ -2,6 +2,8 @@
 // separate. This consumes real anatomy/shape recipes, never World.
 import * as THREE from 'three/webgpu';
 import {animalEyeCard} from './animal-sculpt';
+import {hasInsectoidSilhouette} from './animal-silhouette';
+import {isAnimalNeckBase} from './animal-silhouette-neck';
 import {animalCore256,isAnimalSpecies256} from '../../sim/animal-core-v256';
 import {CORE_ANIMAL_BODIES_256} from '../../sim/animal-anatomy-data-v256';
 import {animalPartId256,type AnimalBodyFact256} from '../../sim/animal-anatomy-v256';
@@ -94,12 +96,7 @@ export function describeBestiaryAnimal(species:string,root:BestiaryGroup):Bestia
    owner=isFoot?(rows.find(child=>child.parent===row.index&&FOOT_DEFS.has(child.defId))??row):row;
    const pose=nativeShape.find(part=>part.bodyPart===animalPartId256(body,row.index));if(!pose)throw Error('Native shape has no limb pose: '+species+'/'+row.index);
    bone=pose.bone;const sourcePivot=limb.getWorldPosition(new THREE.Vector3());
-   if(isMesh(limb)){
-    const bindY:unknown=limb.userData.referenceBindLocalY;
-    limb.geometry.computeBoundingBox();
-    const local=new THREE.Vector3(0,typeof bindY==='number'?bindY:limb.geometry.boundingBox!.max.y,0);
-    sourcePivot.copy(local.applyMatrix4(limb.matrixWorld));
-   }
+   if(isMesh(limb)){limb.geometry.computeBoundingBox();const local=new THREE.Vector3(0,limb.geometry.boundingBox!.max.y,0);sourcePivot.copy(local.applyMatrix4(limb.matrixWorld));}
    pivot=convertBestiaryPoint(sourcePivot,{scale,floor});
   }else owner=findRole(role,object);
   const clinical=visualRow(owner),nativePart=animalPartId256(body,clinical.index),maskBit=corpseVisualPartBit(nativePart,species);
@@ -148,23 +145,29 @@ export function compileBestiaryAnimalBody(species:string,root:BestiaryGroup,prof
 /** includeWear defaults true; product wear0 never constructs edge/wear sources. */
 export function compileBestiaryAnimalBody(species:string,root:BestiaryGroup,profileFor:ProfileForBestiaryMaterial,includeWear=true,sharedBody?:THREE.InstancedBufferGeometry):CompiledBestiaryBody {
  const plan=describeBestiaryAnimal(species,root),bodyValues:number[]=[],bodyUv:number[]=[],wearValues:number[]=[],wearUv:number[]=[],wearBase:number[]=[],wearDirections:number[]=[],cargoTorso:number[]=[];
+ const paperEyes=root.userData.referencePresentation&&hasInsectoidSilhouette(species);
  function append(geometry:THREE.BufferGeometry,part:NativeSourcePart,profile:number,values:number[],uvs:number[],matrix:THREE.Matrix4,mark=part.eyeMark):void {
   const p=geometry.getAttribute('position'),n=geometry.getAttribute('normal'),uv=geometry.getAttribute('uv'),index=geometry.getIndex(),count=index?.count??p.count;
   const normalMatrix=new THREE.Matrix3().getNormalMatrix(matrix),point=new THREE.Vector3(),normal=new THREE.Vector3(),color=part.mesh.material.color;
+  const neckBase=part.mesh.userData.referenceNeckBase,isWear=values===wearValues;
   const collectCargo=values===bodyValues&&mark===part.eyeMark&&part.bone===0&&part.sourceLimbOrdinal===null&&['torso','shell','pronotum','hump'].includes(part.visualRole);
   for(let at=0;at<count;at++){
-   const vertex=index?index.getX(at):at;point.fromBufferAttribute(p,vertex).applyMatrix4(matrix);convertBestiaryPoint(point,plan);
+   const vertex=index?index.getX(at):at;
+   point.fromBufferAttribute(p,vertex);
+   normal.fromBufferAttribute(n,vertex);
+   const fixed=isAnimalNeckBase(neckBase,point,isWear?normal:undefined);
+   point.applyMatrix4(matrix);convertBestiaryPoint(point,plan);
    // Collect only original rigid torso corners during this existing pass.
    // Head, limbs, tail, death-eye marks and expanded wear cannot support cargo.
    if(collectCargo)cargoTorso.push(Math.fround(point.x),Math.fround(point.y),Math.fround(point.z));
-   normal.fromBufferAttribute(n,vertex).applyNormalMatrix(normalMatrix);normal.set(-normal.z,normal.y,normal.x);
-   values.push(point.x,point.y,point.z,normal.x,normal.y,normal.z,color.r,color.g,color.b,profile,part.bone,part.maskBit,part.bloodRegion,mark,part.pivot.x,part.pivot.y,part.pivot.z);
+   normal.applyNormalMatrix(normalMatrix);normal.set(-normal.z,normal.y,normal.x);
+   values.push(point.x,point.y,point.z,normal.x,normal.y,normal.z,color.r,color.g,color.b,profile,fixed?0:part.bone,part.maskBit,part.bloodRegion,mark,part.pivot.x,part.pivot.y,part.pivot.z);
    uvs.push(uv?.getX(vertex)??0,uv?.getY(vertex)??0);
   }
  }
  for(const part of plan.parts){
   const mesh=part.mesh,profile=profileFor(mesh.material);if(!Number.isSafeInteger(profile)||profile<0)throw Error('Invalid admitted paint profile');
-  const paperEye=part.eyeMark===0&&root.userData.referencePresentation;
+  const paperEye=part.eyeMark===0&&paperEyes;
   if(!sharedBody){
    const geometry=paperEye?animalEyeCard(mesh.geometry):mesh.geometry;
    append(geometry,part,profile,bodyValues,bodyUv,mesh.matrixWorld);
@@ -186,7 +189,7 @@ export function compileBestiaryAnimalBody(species:string,root:BestiaryGroup,prof
    mesh.geometry.computeBoundingBox();const size=mesh.geometry.boundingBox!.getSize(new THREE.Vector3());
    for(const roll of [-Math.PI/4,Math.PI/4]){
     const width=Math.min(size.x,size.y)*.31,height=Math.max(size.x,size.y)*1.17;
-    const indexed=root.userData.referencePresentation?new THREE.PlaneGeometry(width,height):new THREE.BoxGeometry(width,height,Math.max(.004,size.z*.35)),cross=indexed.toNonIndexed();indexed.dispose();
+    const indexed=paperEye?new THREE.PlaneGeometry(width,height):new THREE.BoxGeometry(width,height,Math.max(.004,size.z*.35)),cross=indexed.toNonIndexed();indexed.dispose();
     cross.rotateZ(roll);cross.translate(0,0,size.z*.5+.004);append(cross,part,profile,bodyValues,bodyUv,mesh.matrixWorld,1);cross.dispose();
    }
   }

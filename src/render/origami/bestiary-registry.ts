@@ -7,7 +7,8 @@ import {BESTIARY_NEW_SPECIES,compileBestiaryAnimalBody,type CompiledBestiaryBody
 import type {BestiaryFactory,BestiaryGroup,RegisterMaterial} from './bestiary-types';
 import type {CompiledAnimalCargoBack} from './animal-cargo-back';
 import {applySpeciesCoat} from './species-coats';
-import {refineAnimalSilhouette} from './animal-silhouette';
+import {hasInsectoidSilhouette,refineInsectoidSilhouette} from './animal-silhouette';
+import {extendAnimalNeck} from './animal-silhouette-neck';
 
 export interface OrigamiAnimalReferenceInfo {
  readonly kind:'existing-reference'|'new-reference'|'explicit-adaptation';
@@ -38,7 +39,11 @@ export function buildBestiaryAnimal(species:string,presentation=true):BestiaryGr
  if(!information.has(species))return;
  const sources=sourceFactories(),reference=BESTIARY_NEW_SPECIES[species];
  const root=reference?(presentation?sources.presentation:sources.canonical).build(reference):sources.adapted.build(species);
- if(presentation){applySpeciesCoat(species,root);refineAnimalSilhouette(species,root);}
+ if(presentation){
+  applySpeciesCoat(species,root);
+  if(hasInsectoidSilhouette(species))refineInsectoidSilhouette(species,root);
+  else extendAnimalNeck(species,root);
+ }
  return root;
 }
 

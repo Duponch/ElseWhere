@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
 
+export const REFERENCE_WEAR_SURFACE_OFFSET = .0022;
+
 /** The reference's physical face-coplanar edge strips. Build before transforming
  * a part, then transform the surface, lines and strips together into the GPU batch.
  * The original triangles, rounding, miter widths, UV spans and fold-wrap are kept.
@@ -91,7 +93,7 @@ export function createPhysicalEdgeWearGeometry(nonIndexedGeo: THREE.BufferGeomet
           miterA.copy(inwardDir).addScaledVector(dirE, slopeA).multiplyScalar(maxWearWidth);
           miterB.copy(inwardDir).addScaledVector(dirE, -slopeB).multiplyScalar(maxWearWidth);
 
-          const epsN = 0.0022;
+          const epsN = REFERENCE_WEAR_SURFACE_OFFSET;
           const foldWrap = -0.08;
           const oaX = va.x + faceNormal.x * epsN;
           const oaY = va.y + faceNormal.y * epsN;

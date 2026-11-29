@@ -2,7 +2,7 @@ import {expect,test} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {ANIMAL_SPECIES_IDS} from '../src/sim/animal-species';
 import {AnimalModels,ANIMAL_SURFACE_PROFILE_STRIDE} from '../src/render/models/AnimalModels';
-import {animalPastelPanel,ANIMAL_PASTEL_PANELS,createAnimalCoatTexture,decorateAnimalGouachePigment,ANIMAL_GOUACHE_PANELS} from '../src/render/animal-surface-paint';
+import {animalCoatBone,animalPastelPanel,ANIMAL_PASTEL_PANELS,createAnimalCoatTexture,decorateAnimalGouachePigment,ANIMAL_GOUACHE_PANELS} from '../src/render/animal-surface-paint';
 import {referencePaintProfiles} from '../src/render/origami/reference-profiles';
 
 const pixel=(texture:THREE.DataTexture,u:number,v:number)=> {
@@ -27,7 +27,9 @@ test('every real animal triangle stays in a single padded anatomical panel, with
     const a=g.index!.getX(t),b=g.index!.getX(t+1),c=g.index!.getX(t+2);
     const ids=[a,b,c].map(i=>slot(uv.getZ(i),uv.getW(i)));
     expect(new Set(ids).size,species+' panel boundary').toBe(1);
-    const profile=paint.getW(a)%ANIMAL_SURFACE_PROFILE_STRIDE,expected=animalPastelPanel(species,profile,part.getX(a),part.getW(a),part.getY(a));
+    const profile=paint.getW(a)%ANIMAL_SURFACE_PROFILE_STRIDE;
+    const bone=animalCoatBone(part.getX(a),part.getW(a),g.getAttribute('bindPivot'),a);
+    const expected=animalPastelPanel(species,profile,bone,part.getW(a),part.getY(a));
     expect(ANIMAL_PASTEL_PANELS[ids[0]!],species).toBe(expected);
     panels.add(expected);
     for(const i of [a,b,c])for(const coordinate of [uv.getZ(i),uv.getW(i)]){
@@ -36,7 +38,6 @@ test('every real animal triangle stays in a single padded anatomical panel, with
      expect(local).toBeLessThanOrEqual(56);
     }
    }
-   // Cream, pink and white coats use their authored pigments on the solid panel.
    expect([...panels].some(panel=>panel!=='plain'),species).toBe(!solidCoats.has(species));
   }
  }finally{models.dispose();}
