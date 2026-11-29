@@ -11,3 +11,8 @@ Le raccord des cous garde le compte de triangles et les appels de dessin. Tout e
 Sur la colonie entière en pause, Chrome WebGPU AMD RDNA-1 soumet 60 appels par image ordinaire en Pastel et 76 en Gouache avec usure visible. En Pastel, les triangles passent de 137 940 à 137 560 et les médianes GPU des deux paires, en ordre inversé, de 2,03 à 2,02 ms et de 2,02 à 2,02 ms. En Gouache, les triangles passent de 182 334 à 186 514 et les médianes de 2,24 à 2,23 ms et de 2,25 à 2,24 ms. Les p95 évoluent en sens opposés selon la paire. Les durées couvrent une seule composition de colonie.
 
 81 tests ciblés passent. Le contrôle historique de libération du maillage humain échoue au même endroit que dans le lot précédent. Typage TypeScript et build Vite réussis.
+
+## Modèles conservés
+
+Les silhouettes annulées restent dans le dépôt : l'étiquette `modeles-animaux-affines-20261129` (commit 7e04ff46, version vérifiée des 56 espèces) et l'étiquette `modeles-animaux-brouillon-passage2-20261129` (second passage interrompu, non vérifié, branche `codex-animals2`). On peut les réappliquer en tout ou par espèce.
+
