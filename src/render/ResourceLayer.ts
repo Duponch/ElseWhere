@@ -1,5 +1,6 @@
 import {setStaticSceneSource435} from './StaticSceneCompiler435';
-import { appendFlora,floraSize,hydroponicFloraHeight,isClusterPlantSpecies,isMedicinalPlant,isResidentCrop } from './flora-presentation';
+import { appendFlora,BLIGHT_COLOR,floraSize,hydroponicFloraHeight,isClusterPlantSpecies,isMedicinalPlant,isResidentCrop } from './flora-presentation';
+import {groundCoverKey,groundCoverPanels} from './wild-ground-cover';
 import { plantLeafless } from '../sim/plant-life';
 import { stoneColor } from './stone-palette';
 import { harvestable } from '../sim/plants';
@@ -822,6 +823,7 @@ export class ResourceLayer {
       const trunks: Placement[] = [], crowns: Placement[] = [], upperCrowns: Placement[] = [];
       const rocks: Placement[] = [], bushes: Placement[] = [], berries: Placement[] = [];
       const cones:Placement[]=[],blades:Placement[]=[],cacti:Placement[]=[];
+      const groundCover=new Map<string,Placement[]>();
       const origamiParts=this.referenceFlora?.createBatch();
       const sharedTreeIds=new Set<number>(),treeClones=new Set<THREE.BufferGeometry>();
       const treeBodies=new Map<THREE.BufferGeometry,{geometry:THREE.BufferGeometry;items:Placement[]}>(),treeCanopies=new Map<THREE.BufferGeometry,{geometry:THREE.BufferGeometry;items:Placement[]}>();
@@ -845,10 +847,18 @@ export class ResourceLayer {
           sharedTreeIds.add(resource.id);continue;
         }
         if(origamiParts?.append(world,resource,turn,row.size))continue;
+        const panels=groundCoverPanels(resource.species);
+        if(panels){
+          panels.forEach(({color},index)=>{
+            const kind=groundCoverKey(resource.species!,index),items=groundCover.get(kind)??[];
+            if(!items.length)groundCover.set(kind,items);
+            items.push({x,z,y:0,sx:row.size,sy:row.size,sz:row.size,ry:turn,key:-resource.id*2,color:resource.blight?BLIGHT_COLOR:color,profile:GENERIC_REFERENCE_PROFILE});
+          });
+          continue;
+        }
         if(resource.species||resource.kind==='tinctoria'||isMedicinalPlant(resource)){appendFlora({trunks,crowns,cones,blades,cacti,bushes,fruit:berries},world,resource,turn,row.size);continue;}
         if (resource.kind === 'rock') {
-          rocks.push({ x: x - 0.1, y: 0.3, z, sx: 0.46 + n * 0.14, sy: 0.35 + n * 0.15, sz: 0.43, ry: turn, color: resource.stone ? stoneColor(resource.stone) : 0x92998d, pigment:'stone' });
-          rocks.push({ x: x + 0.3, y: 0.15, z: z + 0.2, sx: 0.25, sy: 0.24, sz: 0.25, ry: -turn, color: resource.stone ? stoneColor(resource.stone) : 0xa8ad9c, pigment:'stone' });
+          rocks.push({ x, y: 0.3, z, sx: 0.46 + n * 0.14, sy: 0.35 + n * 0.15, sz: 0.43, ry: turn, color: resource.stone ? stoneColor(resource.stone) : 0x92998d, pigment:'stone' });
         } else {
           trunks.push({x,y:.13,z,sx:.6,sy:.28,sz:.6,ry:turn});
           bushes.push({ x, y: 0.3, z, sx: 0.44, sy: 0.39, sz: 0.4, ry: turn, color: 0x697b55 });
@@ -860,7 +870,7 @@ export class ResourceLayer {
         parts.forEach((items, i) => { for (let j = lengths[i]!; j < items.length; j++) items[j]!.key = i === 5 ? -resource.id*2-1 : i===4 ? -resource.id*2 : resource.id; });
       }
       for (const trunk of trunks) trunk.color ??= 0x70573e;
-      for (const berry of berries) berry.color = 0xb96f63;
+      for (const berry of berries) berry.color ??= 0xb96f63;
       for(const items of [trunks,crowns,upperCrowns,rocks,bushes,berries,cones,blades,cacti])for(const item of items)item.profile??=GENERIC_REFERENCE_PROFILE;
       const mapper=(g:THREE.BufferGeometry)=>this.surfaceModels.map(g),origamiBodies=origamiParts?.parts(false,'surface',mapper)??[],origamiCanopies=origamiParts?.parts(true,'surface',mapper)??[];
       const fallbackBodies=[
@@ -870,6 +880,7 @@ export class ResourceLayer {
         { geometry:this.surfaceModels.get('cactus').clone(),items:cacti },
         { geometry:this.surfaceModels.get('bush').clone(),items:bushes },
         { geometry:this.surfaceModels.get('berry').clone(),items:berries },
+        ...Array.from(groundCover,([kind,items])=>({geometry:this.surfaceModels.get(kind).clone(),items})),
       ];
       const fallbackCanopies=[{geometry:this.surfaceModels.get(world.site?'broadleaf':'conical').clone(),items:[...crowns,...upperCrowns]},{geometry:this.surfaceModels.get('conical').clone(),items:cones}];
       const preparedIds=new Set<number>(),preparedIdentity=this.preparedResources?{identity:(geometry:THREE.BufferGeometry,item:Placement)=>{if(item.key!==undefined&&sharedTreeIds.has(rangeResourceId(item.key)))return-1;const size=item.key===undefined?1:sizes.get(rangeResourceId(item.key))??1,id=this.preparedResources!.capture(geometry,item,Math.max(1,1/Math.max(size,1e-9)));if(id>=0)preparedIds.add(id);return id;}}:undefined;

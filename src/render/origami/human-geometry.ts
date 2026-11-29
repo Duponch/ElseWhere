@@ -41,16 +41,26 @@ function appearanceParts():OrigamiHumanPart[] {
   const hair:readonly (readonly [HumanPoint,HumanPoint])[]=[
     [[.40,.14,.40],[0,1.60,-.02]],
     [[.40,.20,.11],[0,1.50,-.18]],
-    [[.20,.13,.045],[-.10,1.55,.20]],[[.20,.115,.045],[.10,1.555,.20]],
+    [[.397,.105,.07],[0,1.56,.184]],[[.397,.105,.07],[0,1.56,.184]],
     [[.11,.17,.37],[-.195,1.51,-.015]],[[.11,.17,.37],[.195,1.51,-.015]],
     [[.40,.47,.13],[0,1.32,-.19]],
     [[.20,.20,.18],[0,1.58,-.26]],
     [[.10,.45,.37],[-.205,1.40,-.015]],[[.10,.45,.37],[.205,1.40,-.015]],
     [[.10,.23,.34],[0,1.66,-.02]],[[.23,.115,.29],[0,1.70,-.03]],
-    [[.125,.125,.105],[-.12,1.655,.215]],[[.13,.10,.105],[.09,1.64,.215]],
+    [[.124,.115,.105],[-.104,1.65,.205]],[[.124,.115,.105],[.104,1.65,.205]],
     [[.355,.035,.34],[0,1.615,-.01]],
   ];
-  hair.forEach(([size,at],index)=>parts.push({id:`identity-hair-${index}`,geometry:humanBox(...size),at,bone:1,pivot:head,dye:100+index,profile:P.hair,color:0xffffff}));
+  hair.forEach(([size,at],index)=>{
+    const geometry=humanBox(...size);
+    if(index===3){
+      // Only the side-swept family uses this sloped hem. The full-width
+      // fringe has no adjoining coplanar plates or centre seam.
+      const vertices=geometry.getAttribute('position');
+      for(let i=0;i<vertices.count;i++)if(vertices.getY(i)<0)vertices.setY(i,vertices.getY(i)+vertices.getX(i)*.17);
+      geometry.computeVertexNormals();
+    }
+    parts.push({id:`identity-hair-${index}`,geometry,at,bone:1,pivot:head,dye:100+index,profile:P.hair,color:0xffffff});
+  });
   // The lower beard is the reference miner's tapered beard. The other pieces
   // retain the game's moustache/goatee/chops/full/stubble mask semantics.
   parts.push({id:'identity-beard-0',geometry:humanVerticalPrism(.36,.24,.26,.16,.18,0,.03),at:[0,1.30,.11],bone:1,pivot:head,dye:200,profile:P.hair,color:0xffffff});

@@ -4,12 +4,12 @@ import {PawnLayer} from '../src/render/PawnLayer';
 import {pawnGeometry,PAWN_EYE_OPEN,PAWN_EYE_CLOSED,PAWN_EYE_CROSS} from '../src/render/pawn-geometry';
 import {createWorld} from '../src/sim/index';
 import {startingPawn} from '../src/sim/starting-pawns';
-import {appearanceOf} from '../src/sim/pawn-appearance';
+import {appearanceOf,HAIR_STYLES} from '../src/sim/pawn-appearance';
 import {appearanceShape} from '../src/render/pawn-appearance-shape';
 import {HAIR_PARTS,BEARD_PARTS,HAIR_MASKS} from '../src/render/pawn-appearance-shape';
 import {portraitDataUrl,portraitExpressionOf,portraitCacheSize} from '../src/ui/pawn-portrait';
 import {apparelAppearance} from '../src/render/character-apparel';
-import {HUMAN_REFERENCE_SCALE} from '../src/render/origami/human-geometry';
+import {HUMAN_REFERENCE_SCALE,origamiHumanParts} from '../src/render/origami/human-geometry';
 
 test('resident appearance survives actor growth, reordering and restored legacy identity without mutating gameplay',()=>{
   const world=createWorld(42,32,32),layer=new PawnLayer();
@@ -74,6 +74,26 @@ test('hairlines and beard cheeks wrap the actual head without coplanar front fac
   expect(svg).toContain('data-source="pawn-geometry"');
   expect((svg.match(/<polygon /g)??[]).length).toBeGreaterThan(30);
   expect(svg).not.toContain('<path'); // no independent cartoon head/hair shapes
+});
+
+test('all hair identities have mirrored outlines except the intentional side sweep',()=>{
+  const parts=origamiHumanParts();
+  try{
+    const key=(x:number,y:number,z:number)=>[x,y,z].map(n=>Math.round(n*1e6)).join(':');
+    for(const {id,shape} of HAIR_STYLES){
+      const vertices:THREE.Vector3[]=[];
+      for(const part of parts){
+        const bit=part.dye-100;
+        if(bit<0||bit>14||!(HAIR_MASKS[shape]&2**bit))continue;
+        const positions=part.geometry.getAttribute('position');
+        const offset=new THREE.Vector3(...part.at);
+        for(let i=0;i<positions.count;i++)vertices.push(new THREE.Vector3().fromBufferAttribute(positions,i).add(offset));
+      }
+      const corners=new Set(vertices.map(({x,y,z})=>key(x,y,z)));
+      expect(vertices.length,id).toBeGreaterThan(0);
+      expect(vertices.every(({x,y,z})=>corners.has(key(-x,y,z))),id).toBe(shape!=='swept');
+    }
+  }finally{for(const part of parts)part.geometry.dispose();}
 });
 
 test('one resident head contains open, shut and crossed eye geometry without a new vertex stream',()=>{

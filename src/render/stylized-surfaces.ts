@@ -111,7 +111,7 @@ function paintedStone(u: number, v: number): [number, number, number] {
  * The vegetation variant has larger, stronger tonal planes so its patches
  * remain legible across the narrow UV wedges of low-poly trees. The caller
  * owns and disposes the returned texture. */
-export function createStylizedSurfaceTexture(style: 'surface' | 'vegetation' | 'stone' = 'surface'): THREE.DataTexture {
+export function createStylizedSurfaceTexture(style: 'surface' | 'vegetation' | 'stone' | 'fragment' = 'surface'): THREE.DataTexture {
   const size = style === 'stone' ? STONE_SIZE : SIZE;
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -127,6 +127,11 @@ export function createStylizedSurfaceTexture(style: 'surface' | 'vegetation' | '
       data[at + 3] = 255;
       continue;
     } else if (style === 'vegetation') value = paintedVegetation(u, v);
+    else if (style === 'fragment') {
+      // Smaller mineral washes cover the entire underlying pigment. Keep
+      // chalk subordinate and leave headroom at both ends of the ramp.
+      value = 202 + 28 * stoneNoise(u, v, 6, 71) + 15 * stoneNoise(u, v, 13, 163);
+    }
     else {
       const cloud = broadNoise(u * 2.6 + 0.2, v * 2.8 + 0.4);
       const wash = broadNoise(u * 4.2 + 7.3, v * 3.6 + 11.8);
@@ -140,7 +145,7 @@ export function createStylizedSurfaceTexture(style: 'surface' | 'vegetation' | '
       value = Math.max(178, Math.min(255, Math.round(pigment / 7) * 7));
     }
     const at = (y * size + x) * 4;
-    const detail = chalkDetail(x, y, style === 'vegetation' ? 157 : 37)
+    const detail = chalkDetail(x, y, style === 'vegetation' ? 157 : 37) * (style === 'fragment' ? .6 : 1)
       + (style === 'vegetation' ? foliageDetail(x, y) : 0);
     data[at] = data[at + 1] = data[at + 2] = Math.max(0, Math.min(255, Math.round(value + detail)));
     data[at + 3] = 255;

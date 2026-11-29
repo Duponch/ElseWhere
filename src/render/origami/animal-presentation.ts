@@ -13,7 +13,7 @@ interface Ring {point:Point;width:number;depth?:number;tangent?:Point}
  * All adjustments happen once before the existing actor batch is compiled. */
 export function buildOrigamiAnimalPresentation(kind:OrigamiAnimalReference):THREE.Group {
  const root=buildOrigamiAnimalReference(kind);
- if(kind==='dog')correctDog(root);else if(kind==='elephant')correctElephant(root);else if(kind==='hare')correctHare(root);else if(kind==='buffalo')correctMuffaloCoat(root);
+ if(kind==='dog')correctDog(root);else if(kind==='elephant')correctElephant(root);else if(kind==='hare')correctHare(root);else if(kind==='buffalo')correctMuffalo(root);else if(kind==='gazelle')correctGazelleHorns(root);
  root.userData.presentationCorrections=kind==='dog'?['single-ear','no-collar','ochre-rear']:kind==='elephant'?['continuous-trunk','continuous-tusks','attached-ear-hinges']:kind==='hare'?['inset-pink-ear-face']:kind==='buffalo'?['muffalo-blue-grey-coat']:[];
  root.updateMatrixWorld(true);return root;
 }
@@ -38,10 +38,31 @@ function muffaloCoatMaterial():THREE.MeshBasicMaterial {
  material.userData.referencePaintIndex=bestiaryPaintProfile(MUFFALO_COAT_PIGMENT);
  muffaloCoat=material;return material;
 }
-function correctMuffaloCoat(root:THREE.Group):void {
+function correctMuffalo(root:THREE.Group):void {
  const coat=muffaloCoatMaterial();
  root.traverse(object=>{if(object instanceof THREE.Mesh&&(object as Part).material.userData.referencePaintKey==='matBuffaloDark')(object as Part).material=coat;});
  root.userData.primaryMaterial=coat;
+ const fore=parts(root,'forequarters')[0]!;
+ const axis:Point=[1,0,0];
+ replace(fore,connectedAnimalLoft([
+  {point:[-.94,.94,0],width:.70,depth:.72,tangent:axis},
+  {point:[-.12,1.04,0],width:.90,depth:.84,tangent:axis},
+  {point:[.795,1.04,0],width:.84,depth:.81,tangent:axis},
+ ]));fore.position.set(0,0,0);
+ remove(parts(root,'hindquarters')[0]!);
+ for(const horn of parts(root,'hornSweep')){
+  const side=Math.sign(horn.position.z);
+  replace(horn,connectedAnimalLoft([
+   {point:[.13,.15,side*.27],width:.16,depth:.18},
+   {point:[.11,.075,side*.46],width:.13},
+   {point:[.14,.14,side*.56],width:.095},
+   {point:[.21,.43,side*.59],width:0},
+  ]));
+  horn.position.set(0,0,0);horn.rotation.set(0,0,0);
+ }
+ for(const horn of parts(root,'hornTip'))remove(horn);
+ // Give the moving tail the same small clearance on both sides of its tuft.
+ parts(root,'tailTuft')[0]!.position.x-=.012;
 }
 function parts(root:THREE.Object3D,name:string):Part[]{const found:Part[]=[];root.traverse(object=>{if(object instanceof THREE.Mesh&&object.name===name)found.push(object as Part);});return found;}
 function replace(part:Part,geometry:THREE.BufferGeometry):void {part.geometry.dispose();part.geometry=geometry;}
@@ -51,28 +72,65 @@ function remove(part:Part):void {part.removeFromParent();part.geometry.dispose()
  * between segments and no overlapping boxes. Each longitudinal side has one
  * continuous UV interval over the whole chain. Flat normals keep the low-poly
  * surface; duplicated face corners share exactly the same boundary positions. */
-export function connectedAnimalLoft(rings:readonly Ring[]):THREE.BufferGeometry {
+export function connectedAnimalLoft(rings:readonly Ring[],triangleSection=false):THREE.BufferGeometry {
  if(rings.length<2)throw new Error('Animal loft requires at least two sections');
  const centers=rings.map(r=>new THREE.Vector3(...r.point)),sections:THREE.Vector3[][]=[],lengths=[0];
  for(let i=1;i<rings.length;i++)lengths.push(lengths[i-1]!+centers[i]!.distanceTo(centers[i-1]!));
+ const profile=triangleSection?[[1,0],[-.5,.866],[-.5,-.866]]:[[-1,-1],[1,-1],[1,1],[-1,1]];
  for(let i=0;i<rings.length;i++){
   const ring=rings[i]!,tangent=ring.tangent?new THREE.Vector3(...ring.tangent):centers[Math.min(i+1,rings.length-1)]!.clone().sub(centers[Math.max(0,i-1)]!);
-  tangent.normalize();const across=new THREE.Vector3(-tangent.y,tangent.x,0).normalize(),depth=new THREE.Vector3().crossVectors(tangent,across).normalize();
-  sections.push([[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>centers[i]!.clone().addScaledVector(across,u!*ring.width*.5).addScaledVector(depth,v!*(ring.depth??ring.width)*.5)));
+  tangent.normalize();
+  const across=new THREE.Vector3(-tangent.y,tangent.x,0);
+  if(across.lengthSq()<1e-8)across.set(0,1,0);
+  across.normalize();
+  const depth=new THREE.Vector3().crossVectors(tangent,across).normalize();
+  sections.push(profile.map(([u,v])=>centers[i]!.clone().addScaledVector(across,u!*ring.width*.5).addScaledVector(depth,v!*(ring.depth??ring.width)*.5)));
  }
  const positions:number[]=[],uvs:number[]=[];
  const emit=(point:THREE.Vector3,u:number,v:number)=>{positions.push(point.x,point.y,point.z);uvs.push(u,v);};
- for(let i=0;i<rings.length-1;i++)for(let side=0;side<4;side++){
-  const a=sections[i]![side]!,b=sections[i]![(side+1)%4]!,c=sections[i+1]![(side+1)%4]!,d=sections[i+1]![side]!,v0=lengths[i]!/lengths.at(-1)!,v1=lengths[i+1]!/lengths.at(-1)!;
-  emit(a,0,v0);emit(b,1,v0);emit(c,1,v1);emit(a,0,v0);emit(c,1,v1);emit(d,0,v1);
+ for(let i=0;i<rings.length-1;i++)for(let side=0;side<profile.length;side++){
+  const a=sections[i]![side]!,b=sections[i]![(side+1)%profile.length]!,c=sections[i+1]![(side+1)%profile.length]!,d=sections[i+1]![side]!,v0=lengths[i]!/lengths.at(-1)!,v1=lengths[i+1]!/lengths.at(-1)!;
+  emit(a,0,v0);emit(b,1,v0);emit(c,rings[i+1]!.width?1:.5,v1);
+  if(rings[i+1]!.width){emit(a,0,v0);emit(c,1,v1);emit(d,0,v1);}
  }
- for(const [ring,order]of [[0,[0,3,2,0,2,1]],[rings.length-1,[0,1,2,0,2,3]]] as const)for(const corner of order){const point=sections[ring]![corner]!;emit(point,corner===1||corner===2?1:0,corner>=2?1:0);}
+ for(const ring of [0,rings.length-1]){
+  if(!rings[ring]!.width)continue;
+  for(let i=1;i<profile.length-1;i++)for(const corner of ring===0?[0,i+1,i]:[0,i,i+1]){
+   const [u,v]=profile[corner]!;
+   emit(sections[ring]![corner]!,u!*.5+.5,v!*.5+.5);
+  }
+ }
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.computeVertexNormals();
  geometry.userData.presentationLoftRings=sections.map(section=>section.map(point=>point.toArray()));return geometry;
 }
 
+function correctGazelleHorns(root:THREE.Group):void {
+ for(const horn of parts(root,'hornSeg1')){
+  const tip=horn.parent!.children.find(object=>object.isObject3D&&object.children.some(child=>child.name==='hornSeg2'))!;
+  const end=tip.children.find(child=>child.name==='hornSeg2') as Part;
+  const box=end.geometry;
+  box.computeBoundingBox();
+  const point=new THREE.Vector3(0,box.boundingBox!.max.y,0);
+  end.localToWorld(point);
+  horn.parent!.worldToLocal(point);
+  replace(horn,connectedAnimalLoft([
+   {point:[0,-.024,0],width:.084},
+   {point:[0,.20,0],width:.057},
+   {point:point.toArray(),width:0},
+  ]));
+  horn.position.set(0,0,0);horn.rotation.set(0,0,0);
+  remove(end);tip.removeFromParent();
+ }
+}
+
 function correctDog(root:THREE.Group):void {
- const chest=parts(root,'chest')[0]!,waist=parts(root,'waist')[0]!;waist.material=chest.material;
+ const chest=parts(root,'chest')[0]!,axis:Point=[1,0,0];
+ replace(chest,connectedAnimalLoft([
+  {point:[-.66,.736,0],width:.446,depth:.46,tangent:axis},
+  {point:[-.04,.756,0],width:.50,depth:.50,tangent:axis},
+  {point:[.60,.764,0],width:.50,depth:.51,tangent:axis},
+ ]));chest.position.set(0,0,0);
+ remove(parts(root,'waist')[0]!);
  for(const collar of parts(root,'collar'))remove(collar);
  for(const flap of parts(root,'earFlap'))remove(flap);
  for(const ear of parts(root,'earBase')){
@@ -93,13 +151,14 @@ function correctElephant(root:THREE.Group):void {
  for(const name of ['tSeg2','tSeg3'])for(const part of parts(root,name))remove(part);
  for(const tusk of parts(root,'tusk1')){
   const side=Math.sign(tusk.position.z),geometry=connectedAnimalLoft([
-   {point:[.34,-.235,side*.22],width:.09,tangent:[1,0,0]},
-   {point:[.61,-.34,side*.25],width:.07},
-   {point:[.82,-.22,side*.28],width:.006},
-  ]);geometry.translate(0,0,-side*.22);replace(tusk,geometry);
+   {point:[.437,-.235,side*.277],width:.096,tangent:[1,0,0]},
+   {point:[.66,-.314,side*.333],width:.078},
+   {point:[.91,-.265,side*.376],width:.040},
+   {point:[1.04,-.163,side*.385],width:0},
+  ],true);geometry.translate(0,0,-side*.277);replace(tusk,geometry);
   // The mesh origin retains its real side for the existing clinical owner
   // mapper; geometry is otherwise expressed in the same head-local frame.
-  tusk.position.set(0,0,side*.22);tusk.rotation.set(0,0,0);tusk.scale.set(1,1,1);
+  tusk.position.set(0,0,side*.277);tusk.rotation.set(0,0,0);tusk.scale.set(1,1,1);
  }
  for(const part of parts(root,'tusk2'))remove(part);
  for(const ear of parts(root,'earPlate')){

@@ -23,7 +23,8 @@ import {PRODUCTION_RECIPES,productionWorkTotal,isRecipeProduct,STONE_INPUTS} fro
 import {newBuildingFuel} from '../src/sim/fuel.ts';
 import {newPowerState} from '../src/sim/power-rules.ts';
 import {advancePower,reconcilePower} from '../src/sim/power.ts';
-import {shipChunkParts256,slagSteelChunkParts256} from '../src/render/ship-chunk-parts-256.ts';
+import {shipChunkParts256} from '../src/render/ship-chunk-parts-256.ts';
+import {chunkParts} from '../src/render/chunk-presentation';
 import type {ProductionContext} from '../src/sim/production-output.ts';
 import type {Structure,World} from '../src/sim/types.ts';
 
@@ -98,6 +99,6 @@ describe('ShipChunk and actual steel slag physical transactions',()=>{
   expect(snapshot(w)).toBe(before);expect(finishSmelting(w,p,bill,context)).toBe(true);expect(w.piles).not.toContain(source);const product=w.piles.find(q=>q.id===p.cooking!.productId)!;expect(product.id).toBe(next);expect(product.item).toBe('steel');expect(product.quantity).toBe(15);expect(product.owner).toEqual({type:'pawn',pawnId:p.id});expect(p.cooking!.phase).toBe('output');expect(w.rng).toBe(rng);expect(bill.target).toBe(30);expect(p.cooking!.ingredients).toEqual([]);
  });
  it('bakes original resident metal forms with actual building target identity',()=>{
-  const {w,s}=prepared(),shape=shipChunkParts256(w),slag=slagSteelChunkParts256(2,3);expect(shape).toHaveLength(6);expect(shape.every(part=>part.targetId===s.id)).toBe(true);expect(slag).toHaveLength(3);expect(slag.every(part=>part.shape!=='rounded-rock')).toBe(true);
+  const {w,s}=prepared(),shape=shipChunkParts256(w),slag=chunkParts(2,3,'slag-steel-chunk');expect(shape).toHaveLength(6);expect(shape.every(part=>part.targetId===s.id)).toBe(true);expect(slag).toHaveLength(1);expect(slag[0]!.sy!).toBeLessThan(slag[0]!.sx!);
  });
 });

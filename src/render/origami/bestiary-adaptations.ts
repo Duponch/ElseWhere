@@ -102,7 +102,8 @@ export function createBestiaryAdaptations(THREE:ThreeAPI,registerMaterial?:Regis
   recolor(root,sourceCoat,coat);const trunk=body(root);trunk.scale.set(.9,1.05,.9);root.scale.setScalar(.55);
   const h=head(root);clear(h);h.scale.setScalar(1.13);
   const skull=box([.38,.34,.36],coat,[.08,0,0],'head','head');h.add(skull);
-  for(const side of [-1,1])h.add(box([.17,.14,.14],cream,[.24,-.065,side*.065],'muzzle','jaw'));
+  if(root.userData.referencePresentation)h.add(mesh(tapered(.17,.14,.27,.84,.75),cream,{pos:[.24,-.065,0]},'muzzle','jaw'));
+  else for(const side of [-1,1])h.add(box([.17,.14,.14],cream,[.24,-.065,side*.065],'muzzle','jaw'));
   h.add(box([.035,.035,.055],pink,[.335,-.025,0],'nose','nose'));
   ears(h,coat,{x:.015,y:.15,z:.13,width:.15,height:.17});eyes(root,skull,pigment('matBoomSacAmber'));
   const tail=tailOf(root);clear(tail);chain(tail,[[0,0,0],[-.23,-.06,0],[-.48,0,0],[-.65,.18,0],[-.63,.39,0]],.075,coat,'tail','tail');
@@ -112,8 +113,9 @@ export function createBestiaryAdaptations(THREE:ThreeAPI,registerMaterial?:Regis
  function megascarab():BestiaryGroup{
   const root=canonical.build('spelopede'),coat=root.userData.primaryMaterial,trunk=body(root),abdomen=requireMesh(root.children.filter(isMesh)[1]);
   root.scale.set(.82,1.08,1.12);trunk.scale.set(.83,1.08,1.04);trunk.position.x=.16;
-  replaceGeometry(abdomen,tapered(.62,.44,.30,.86,1));abdomen.position.set(-.30,.49,.15);abdomen.rotation.set(0,0,0);abdomen.name='left-wing-cover';abdomen.userData.referenceAnatomyRole='torso';
-  root.add(mesh(tapered(.62,.44,.30,.86,1),coat,{pos:[-.30,.49,-.15]},'right-wing-cover','torso'));
+  const coverWidth=root.userData.referencePresentation ? .296 : .30;
+  replaceGeometry(abdomen,tapered(.62,.44,coverWidth,.86,1));abdomen.position.set(-.30,.49,.15);abdomen.rotation.set(0,0,0);abdomen.name='left-wing-cover';abdomen.userData.referenceAnatomyRole='torso';
+  root.add(mesh(tapered(.62,.44,coverWidth,.86,1),coat,{pos:[-.30,.49,-.15]},'right-wing-cover','torso'));
   // The dark centre seam is an authored beetle shell detail, not a baked fill
   // border. Both covers are closed geometry attached to the same abdomen.
   segment(root,[-.61,.715,0],[.01,.6842,0],.014,.012,charcoal,'wing-cover-seam','torso');
@@ -137,7 +139,14 @@ export function createBestiaryAdaptations(THREE:ThreeAPI,registerMaterial?:Regis
   h.add(box([.07,.065,.08],charcoal,[.59,.545,0],'nose','nose'));eyes(root,muzzle);
   for(const side of [-1,1]){
    h.add(box([.22,.10,.06],pigment('matDeerAuburn'),[.10,.66,side*.19],side>0?'left-ear':'right-ear',undefined,[side*.32,-side*.14,.28]));
-   const antler=new THREE.Group();antler.name=side>0?'left-antler':'right-antler';antler.position.set(.10,.68,side*.12);antler.userData.referenceAnatomyRole='head';h.add(antler);
+   const antler=new THREE.Group();antler.name=side>0?'left-antler':'right-antler';
+   antler.position.set(.10,.68,side*.12);
+   if(root.userData.referencePresentation){
+    muzzle.updateMatrix();
+    const hit=referenceSurfaceHit(THREE,muzzle.geometry,1,1,new THREE.Vector3(-.16,0,side*.09));
+    antler.position.copy(hit.point.addScaledVector(hit.normal,-.021).applyMatrix4(muzzle.matrix));
+   }
+   antler.userData.referenceAnatomyRole='head';h.add(antler);
    const a=[0,0,0],b=[-.12,.30,side*.10],c=[-.30,.60,side*.18],d=[-.42,.84,side*.24];
    chain(antler,[a,b,c,d],.065,pigment('matAntlerCream'),'antler-beam','head');
    segment(antler,b,[.14,.48,side*.13],.045,.045,pigment('matAntlerCream'),'antler-tine-low','head');

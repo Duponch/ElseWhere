@@ -20,6 +20,22 @@ import { GraphicsStyleContext, withGraphicsStyle } from '../src/render/graphics-
 import { DEFAULT_GRAPHICS_STYLE_PREFERENCES } from '../src/ui3d/native-preferences';
 import { ResourceLayer } from '../src/render/ResourceLayer';
 import { PlantClusterLayer } from '../src/render/PlantClusterLayer';
+import {createGroundCoverModels,groundCoverPanels} from '../src/render/wild-ground-cover';
+
+test('wild ground covers carry distinct folded silhouettes in the original crown budget',()=>{
+  const models=createGroundCoverModels();
+  try{
+    const signatures=new Set<string>();
+    for(const species of ['brambles','chokevine','astragalus','low-shrub','alocasia','clivia','rafflesia'] as const){
+      const panels=models.filter(([key])=>key.startsWith(`ground-${species}-`));
+      expect(panels).toHaveLength(groundCoverPanels(species)!.length);
+      const positions=panels.map(([,geometry])=>geometry.getAttribute('position'));
+      expect(positions.reduce((sum,attribute)=>sum+attribute.count/3,0)).toBeLessThanOrEqual(20);
+      signatures.add(JSON.stringify(positions.map(attribute=>Array.from(attribute.array))));
+    }
+    expect(signatures.size).toBe(7);
+  }finally{for(const [,geometry] of models)geometry.dispose();}
+});
 
 // Deliberately small presentation input, not a generated/admitted simulation.
 function world(seed = 123): World {

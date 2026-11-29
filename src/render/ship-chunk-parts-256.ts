@@ -15,8 +15,3 @@ export function shipChunkParts256(w:Pick<World,'structures'>):Placement[]{
  }
  return out;
 }
-export function slagSteelChunkParts256(x:number,z:number):Placement[]{
- return [{x:x-.09,y:.18,z:z+.02,sx:.61,sy:.36,sz:.42,color:0x718582,ry:.22},
-  {x:x+.18,y:.33,z:z-.07,sx:.32,sy:.30,sz:.24,color:0x9caa9a,ry:-.4},
-  {x:x-.21,y:.40,z:z+.04,sx:.19,sy:.12,sz:.35,color:0xaba58f,ry:.22}];
-}

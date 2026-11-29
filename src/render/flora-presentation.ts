@@ -81,6 +81,14 @@ export function appendFlora(parts:FloraParts,world:World,r:Resource,turn:number,
   } else if(r.species==='dandelion') {
     // A small golden flower, using the same faceted mesh as the old crown.
     add(parts.bushes,{y:.09,sx:.145,sy:.09,sz:.14,ry:turn});
+  } else if(r.species==='ambrosia') {
+    add(parts.bushes,{y:.35,sx:.24,sy:.41,sz:.24,ry:turn});
+    for(let i=0;i<3;i++){
+      const angle=turn+i*2*Math.PI/3;
+      const dx=Math.sin(angle)*.20,dz=Math.cos(angle)*.20;
+      add(parts.blades,{dx,dz,y:.19,sx:.25,sy:.12,sz:.23,ry:angle});
+      add(parts.fruit,{dx:dx*.72,dz:dz*.72,y:.41+i*.06,sx:1.2,sy:1.2,sz:1.2,color:0x9a534d,key:fruit});
+    }
   } else if(r.species==='brambles'||r.species==='chokevine'||r.species==='astragalus'||r.species==='low-shrub') {
     // Real ground-cover Resources retain their colour, footprint and identity.
     // Their low crown differs from selectable Bush without another draw batch.
@@ -88,6 +96,6 @@ export function appendFlora(parts:FloraParts,world:World,r:Resource,turn:number,
   } else {
     const moss=r.species==='moss';
     add(parts.bushes,{y:moss?.04:.3,sx:.43,sy:moss?.055:.37,sz:.41,ry:turn});
-    if(r.kind==='berries'||r.species==='ambrosia')for(let i=0;i<5;i++){const angle=turn+i*2.4;add(parts.fruit,{dx:Math.sin(angle)*.25,dz:Math.cos(angle)*.25,y:.42+(i%2)*.09,sx:1,sy:1,sz:1,color:0xb96f63,key:fruit});}
+    if(r.kind==='berries')for(let i=0;i<5;i++){const angle=turn+i*2.4;add(parts.fruit,{dx:Math.sin(angle)*.25,dz:Math.cos(angle)*.25,y:.42+(i%2)*.09,sx:1,sy:1,sz:1,color:0xb96f63,key:fruit});}
   }
 }

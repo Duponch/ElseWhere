@@ -43,7 +43,12 @@ export function polishNewAnimalPresentation(THREE:ThreeAPI,id:string,root:Bestia
    const hit=surface(THREE,skull.geometry,1,1,sample),role=side>0?'left-ear':'right-ear';
    const outer=addBox(skull,[width,height,depth],skull.material,[hit.point.x,hit.point.y+height*.39,hit.point.z],`${role}-added`,role);
    outer.rotation.x=side*.12;
-   addBox(outer,[width*.61,height*.63,.008],pigment('matPinkEarGouache'),[0,height*.06,side*(depth*.5+.004)],`${role}-inner-added`,role);
+   const indexed=new THREE.PlaneGeometry(width*.61,height*.63),geometry=indexed.toNonIndexed();
+   indexed.dispose();
+   const inner=new THREE.Mesh(geometry,pigment('matPinkEarGouache')) as BestiaryMesh;
+   inner.position.set(0,height*.06,side*(depth*.5+.0008));inner.rotation.y=side>0?0:Math.PI;
+   inner.name=`${role}-inner-added`;inner.userData.referenceAnatomyRole=role;inner.userData.referenceAuthoredAdaptation=true;
+   outer.add(inner);addedPieces++;
    outer.userData.referencePresentationChange='missing-source-ear-native-record-present';earsAdded++;
   }
   changes.push('Two ears anchored into actual skull faces, only because this species has native Ear records.');
@@ -63,7 +68,8 @@ export function polishNewAnimalPresentation(THREE:ThreeAPI,id:string,root:Bestia
  if(id==='duck'){
   const neck=mesh(head.children[0]),birdHead=mesh(head.children[1]);birdHead.material=pigment('matReptileGreen');
   neck.geometry.computeBoundingBox();const bounds=neck.geometry.boundingBox!,size=bounds.getSize(new THREE.Vector3());
-  addBox(neck,[size.x+.002,Math.min(.036,size.y*.15),size.z+.002],pigment('matCreamWhiteGouache'),[0,bounds.max.y-.018,0],'mallard-neck-collar','neck');
+  const height=Math.min(.036,size.y*.15);
+  addBox(neck,[size.x+.002,height,size.z+.002],pigment('matCreamWhiteGouache'),[0,bounds.max.y-.007-height*.5,0],'mallard-neck-collar','neck');
   changes.push('Mallard head uses complete source green paint; a cream collar follows its neck transform.');
  }
  if(id==='raccoon'){

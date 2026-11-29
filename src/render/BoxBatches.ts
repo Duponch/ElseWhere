@@ -3,7 +3,7 @@ import {currentGraphicsStyle} from './graphics-style';
 import {solidExplorationMaterial256} from './ExplorationMask256';
 import type {OwnedOpaqueProducer435} from './OwnedOpaqueRevisionRegistry435';
 import * as THREE from 'three/webgpu';
-import { attribute, texture, uv } from 'three/tsl';
+import { attribute, float, texture, uv } from 'three/tsl';
 import { material } from './primitives';
 import type { Placement } from './primitives';
 import type {ScenePileChunks,ScenePilePresentation} from './ScenePilePresentation';
@@ -144,7 +144,9 @@ export class BoxBatches {
       configureChunkMaterial(mat);
     }
     this.texturedRock.colorNode = attribute('boxColor', 'vec3').mul(texture(this.rockTexture, chunkPaintUv()).rgb);
-    applySharedPaintSurface(this.texturedRock,{context:graphics,base:attribute('boxColor','vec3'),pastel:this.texturedRock.colorNode as THREE.Node<'vec3'>,stroke:naturalStroke(graphics,this.surfaceModels?.stroke,undefined,undefined,true)});
+    // Mineral faces are pigmented throughout, including the relief probes.
+    // A rectangular exposed-paper mask makes wedges look like bare patches.
+    applySharedPaintSurface(this.texturedRock,{context:graphics,base:attribute('boxColor','vec3'),pastel:this.texturedRock.colorNode as THREE.Node<'vec3'>,coverage:()=>float(1),stroke:naturalStroke(graphics,this.surfaceModels?.stroke,undefined,undefined,true)});
     if(graphics&&this.surfaceModels){
       // The unit box is model 0: its stroke faces come first in the combined
       // bank. Only these rectangular faces read the paper mask physically.

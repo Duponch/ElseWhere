@@ -3,6 +3,7 @@ import type {ThreeAPI,BestiaryFactory,BestiaryGroup,BestiaryMesh,BestiaryMateria
 import {normalizeCutoutPaintUvs} from './face-paint-uv';
 import {polishNewAnimalPresentation} from './bestiary-polish';
 import {annotateSourceAnimal} from './bestiary-metadata';
+import {connectedAnimalLoft} from './animal-presentation';
 interface EyePlan {readonly target:number;readonly eyes?:readonly number[]}
 // New bestiary presentation adaptations, deliberately separate from literal recipes.
 // Construction-time CPU work only. No product imports, renderer or frame work.
@@ -84,13 +85,16 @@ function anchorIbexHorns(THREE:ThreeAPI,head:Three.Group,sourceChildren:readonly
  for(const [slot,side] of [-1,1].entries()){
   const horn=requireReferenceMesh(sourceChildren[slot+1]);
 
-  // The source bar is retained. Its forward end becomes an embedded root;
-  // the backwards end now rises away from the skull instead of floating.
+  // Embed the wide section in the skull, then sweep the horn backward.
   const surface=referenceSurfaceHit(THREE,carrier.geometry,1,1,new THREE.Vector3(-.02,0,side*.10));
   const anchor=surface.point.clone().addScaledVector(surface.normal,-.018).applyMatrix4(carrier.matrix);
-  horn.rotation.set(side*.22,0,-.55);
-  const root=new THREE.Vector3(.31,0,0).applyEuler(horn.rotation);
-  horn.position.copy(anchor).sub(root);
+  horn.geometry.dispose();
+  horn.geometry=connectedAnimalLoft([
+   {point:[0,0,0],width:.104},
+   {point:[-.18,.23,side*.055],width:.081},
+   {point:[-.52,.40,side*.072],width:0},
+  ],true);
+  horn.rotation.set(0,0,0);horn.position.copy(anchor);
   horn.name=side>0?'left-horn':'right-horn';
   horn.userData.referenceAnatomyRole=horn.name;
   horn.userData.referencePresentationChange='ibex-horn-root-anchor';
@@ -98,6 +102,53 @@ function anchorIbexHorns(THREE:ThreeAPI,head:Three.Group,sourceChildren:readonly
   changes.push({side,anchor:anchor.toArray(),sourcePartIndex:slot+1});
  }
  return changes;
+}
+
+function shapeShaggyBovid(THREE:ThreeAPI,id:string,root:BestiaryGroup,headParts:readonly Three.Object3D[]):void {
+ const [body,skirt]=root.children.filter(child=>child instanceof THREE.Mesh).map(requireReferenceMesh);
+ const bison=id==='bison',axis=[1,0,0] as const;
+ body!.geometry.dispose();
+ body!.geometry=connectedAnimalLoft([
+  {point:[-.78,bison?.885:.92,0],width:bison?.64:.94,depth:bison?.70:.82,tangent:axis},
+  {point:[.28,bison?1.00:.97,0],width:bison?1.16:1.12,depth:.98,tangent:axis},
+  {point:[.78,.94,0],width:bison?.84:.97,depth:.80,tangent:axis},
+ ]);
+ body!.position.set(0,0,0);skirt!.removeFromParent();skirt!.geometry.dispose();
+ for(const child of headParts.slice(1)){
+  const horn=requireReferenceMesh(child),side=Math.sign(horn.position.z);
+  horn.geometry.dispose();
+  horn.geometry=connectedAnimalLoft([
+   {point:[.15,.15,side*.238],width:bison?.12:.154},
+   {point:[bison?.22:.13,bison?.16:.12,side*(bison?.425:.48)],width:.101},
+   {point:[bison?.33:.07,bison?.37:.32,side*(bison?.49:.65)],width:0},
+  ],true);
+  horn.position.set(0,0,side*.238);horn.geometry.translate(0,0,-horn.position.z);horn.rotation.set(0,0,0);
+ }
+}
+
+function shapeBoarTusks(parts:readonly Three.Object3D[]):void {
+ for(const child of parts.slice(1)){
+  const tusk=requireReferenceMesh(child),side=Math.sign(tusk.position.z);
+  tusk.geometry.dispose();
+  tusk.geometry=connectedAnimalLoft([
+   {point:[.30,-.035,side*.093],width:.062},
+   {point:[.352,.005,side*.14],width:.046},
+   {point:[.388,.141,side*.17],width:0},
+  ],true);
+  tusk.position.set(0,0,side*.093);tusk.geometry.translate(0,0,-tusk.position.z);tusk.rotation.set(0,0,0);
+ }
+}
+
+function joinCarnivoreTorso(THREE:ThreeAPI,id:string,root:BestiaryGroup):void {
+ const [chest,rear]=root.children.filter(child=>child instanceof THREE.Mesh).map(requireReferenceMesh);
+ const warg=id==='warg',axis=[1,0,0] as const;
+ chest!.geometry.dispose();
+ chest!.geometry=connectedAnimalLoft([
+  {point:[warg?-.74:-.81,warg?.808:.91,0],width:warg?.51:.765,depth:warg?.48:.76,tangent:axis},
+  {point:[warg?-.08:-.11,warg?.866:.955,0],width:warg?.62:.85,depth:warg?.555:.81,tangent:axis},
+  {point:[warg?.66:.72,warg?.88:.981,0],width:warg?.625:.795,depth:warg?.62:.77,tangent:axis},
+ ]);
+ chest!.position.set(0,0,0);rear!.removeFromParent();rear!.geometry.dispose();
 }
 
 export function createBestiaryPresentation(THREE:ThreeAPI,registerMaterial?:RegisterMaterial,createPart?:CreatePart,reference?:BestiaryFactory){
@@ -111,7 +162,7 @@ export function createBestiaryPresentation(THREE:ThreeAPI,registerMaterial?:Regi
  const correctionManifest=Object.freeze({
   scope:'35 new mapped species plus two unbound source references; eleven existing identities excluded',
   eyes:'Two surface-anchored closed boxes; existing pigments/dimensions retained, absent source eyes added in source charcoal.',
-  ibex:'Source horn bars retained, roots embedded .018 into the actual skull surface, bars directed backwards/upwards.',
+  ibex:'Curved faceted horns with roots embedded .018 into the skull surface.',
   canonicalModified:false,productionIntegrated:true,
  });
  return Object.freeze({ids:canonical.ids,materialRecords:canonical.materialRecords,correctionManifest,
@@ -128,6 +179,17 @@ export function createBestiaryPresentation(THREE:ThreeAPI,registerMaterial?:Regi
    if(eyes.some(mesh=>!eyePigments.has(mesh.material.userData.referencePaintKey)))throw Error('Source eye topology changed: '+id);
    const installed=addSurfaceEyes(THREE,target,charcoal,eyes);
    const horns=id==='ibex'?anchorIbexHorns(THREE,head,sourceChildren):[];
+   if(id==='bison'||id==='yak')shapeShaggyBovid(THREE,id,root,sourceChildren);
+   if(id==='warg'||id==='grizzly'||id==='polar_bear')joinCarnivoreTorso(THREE,id,root);
+   if(id==='boar')shapeBoarTusks(sourceChildren);
+   if(id==='caribou'){
+    target.updateMatrix();
+    for(const child of sourceChildren.slice(5).filter(object=>object.userData.referenceAnatomyRole==='horn')){
+     const side=Math.sign(child.position.z);
+     const hit=referenceSurfaceHit(THREE,target.geometry,1,1,new THREE.Vector3(-.135,0,side*.065));
+     child.position.copy(hit.point.addScaledVector(hit.normal,-.022).applyMatrix4(target.matrix));
+    }
+   }
    const polish=polishNewAnimalPresentation(THREE,id,root,canonical.materialRecords,referenceSurfaceHit);
    root.traverse(object=>{if(object instanceof THREE.Mesh&&object.geometry.userData.paperCutout){const original=object.geometry;object.geometry=normalizeCutoutPaintUvs(original);original.dispose();}});
    root.userData.referencePresentation={id,eyesAdded:plan.eyes?0:2,eyesAnchored:2,horns,polish,canonicalSourceUnchanged:true};

@@ -31,7 +31,24 @@ const normalized = (vertices: number[], omitted: readonly number[] = []): Point[
 const largePoints = normalized(largeVertices), smallPoints = normalized(smallVertices, [0,3]);
 
 export function createChunkGeometry(small = false): THREE.BufferGeometry {
-  return small ? new THREE.PolyhedronGeometry(smallVertices, smallIndices, 1, 0) : new THREE.DodecahedronGeometry(1, 0);
+  const geometry = small ? new THREE.PolyhedronGeometry(smallVertices, smallIndices, 1, 0) : new THREE.DodecahedronGeometry(1, 0);
+  const positions = geometry.getAttribute('position'), uv = geometry.getAttribute('uv');
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i < positions.count; i += 3) {
+    a.fromBufferAttribute(positions, i);
+    b.fromBufferAttribute(positions, i + 1).sub(a);
+    n.fromBufferAttribute(positions, i + 2).sub(a).cross(b);
+    const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z);
+    // The same projection on every triangle of a facet. The greatest
+    // normal component guarantees an open chart, including at the poles.
+    const axis = x > y && x > z ? 0 : y > z ? 1 : 2;
+    for (let corner = i; corner < i + 3; corner++) {
+      const u = positions.getComponent(corner, axis === 0 ? 2 : 0);
+      const v = positions.getComponent(corner, axis === 1 ? 2 : 1);
+      uv.setXY(corner, .5 + u * .5, .5 + v * .5);
+    }
+  }
+  return geometry;
 }
 
 /** Small radial changes alter the actual contour, never stretch a whole axis.
