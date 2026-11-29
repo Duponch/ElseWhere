@@ -30,7 +30,7 @@ import {buildNativeArrivals} from './ui3d/native-arrivals';
 import type {NativeDomainAlert} from './ui3d/native-domain-alerts';
 import {buildNativeInspector,setNativeInspectorTab,resetNativeInspectorSession} from './ui3d/native-inspector';
 import {applyCardboardUiTheme} from './ui3d/prototype-art';
-import {applyNativeInkTheme} from './ui3d/native-ui-scale';
+import {applyNativeInkTheme,NATIVE_INK} from './ui3d/native-ui-scale';
 import {applyDomUiTheme,parseUiTheme,normalizeUiTheme,UI_THEME_PREFERENCE_KEY,type UiTheme} from './ui3d/ui-theme';
 import {blueprintStorageSettings380} from './sim/blueprint-storage-380';
 import {journalPictogram} from './ui/journal-events';
@@ -876,6 +876,7 @@ function setUiThemePreference(value:UiTheme):boolean{
  const next=normalizeUiTheme(value);
  if(next.background!==uiTheme.background||next.text!==uiTheme.text){
   uiTheme=next;applyNativeInkTheme(next);const previous=applyCardboardUiTheme(next);applyDomUiTheme(next);
+  renderer?.setActionGaugePalette(NATIVE_INK.gaugeBack,NATIVE_INK.gaugeMood);
   nativeHud?.refreshTheme();nativeGuidance?.refreshTheme();nativeUi?.refreshTheme(previous);
  }
  try{localStorage.setItem(UI_THEME_PREFERENCE_KEY,JSON.stringify(uiTheme));return true;}catch{return false;}
@@ -3408,6 +3409,7 @@ async function prepareWorldView(): Promise<void> {
     const created=await takeRenderer();
     if(!hasAuthority()){created.dispose();if(campaignOnly)renderCampaignOnly();return;}
     renderer=created;
+    renderer.setActionGaugePalette(NATIVE_INK.gaugeBack,NATIVE_INK.gaugeMood);
     renderer.setDioramaEnabled(dioramaEnabled);
     renderer.setRoomEnabled(roomEnabled);
     renderer.setDecorOcclusion(decorOcclusionPreference);

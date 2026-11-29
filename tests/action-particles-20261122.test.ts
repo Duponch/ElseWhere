@@ -27,7 +27,7 @@ function lookup(world: World): ActionParticleLookup {
 }
 const anchor: ParticleAnchor = { x: 10, y: .8, z: 10, dirX: 0, dirZ: 1, ground: 0 };
 
-test('every inventoried action has drawn particles, a placement rule and a pool that fits 16 quads', () => {
+test('every inventoried action fits the resident twelve-quad emitter', () => {
   const ids = new Set<string>();
   const families = new Set(PARTICLE_FAMILIES.map(f => f.id));
   expect(ACTION_PARTICLES.length).toBeGreaterThanOrEqual(60);
@@ -52,6 +52,7 @@ test('every inventoried action has drawn particles, a placement rule and a pool 
     for (const v of [a.x, a.y, a.z, a.dirX, a.dirZ, a.ground]) expect(Number.isFinite(v)).toBe(true);
   }
   expect(ACTIONS_WITHOUT_PARTICLES.length).toBeGreaterThan(0);
+  expect(PARTICLE_SLOTS).toBe(12);
   // The shader table has one row per action plus the empty row 0.
   expect(actionParticleTable().length).toBe(PARTICLE_SLOTS * 7 * (ACTION_PARTICLES.length + 1) * 4);
 });
@@ -130,6 +131,48 @@ test('pick-up, drop and confirmed hits are events, never invented for the first 
   actionParticleEvents(memory, a!, 16, look, out); expect(out).toEqual([]);
   a!.melee.strike = { ...a!.melee.strike!, atCore: 200, outcome: 'miss' };
   actionParticleEvents(memory, a!, 20, look, out); expect(out).toEqual([]);
+});
+
+test('physical contact, rest and active leisure select the new effects', () => {
+  const world = createWorld(1126, 32, 32), pawn = world.pawns[0]!, look = lookup(world);
+  const pick = (fields: Partial<Pawn>) => actionParticleForPawn({ ...pawn, ...fields }, look)?.action;
+  const animal = { id: 99, x: 8, z: 10, state: 'idle' } as NonNullable<World['wildlife']>['animals'][number];
+  look.animal = id => id === animal.id ? animal : undefined;
+  for (const kind of ['milk', 'shear'] as const) {
+    const animalHandling = { kind, phase: 'interact', animalId: animal.id } as NonNullable<Pawn['animalHandling']>;
+    expect(pick({ state: 'working', animalHandling })).toBe(kind);
+    expect(pick({ state: 'moving', animalHandling })).toBeUndefined();
+    const placement = kind === 'milk' ? 'udder' : 'fleece';
+    const point = placeActionParticles(placement, { x: 8, y: 0, z: 9, yaw: 0 }, { tx: 8, tz: 10 });
+    expect(point.z).toBeLessThan(9.7);
+    expect(point.y).toBeGreaterThanOrEqual(.45);
+  }
+  expect(pick({ state: 'downed', medicalSleep: true })).toBe('sleep');
+  expect(pick({ state: 'working', equipmentTask: { action: 'wear', itemId: 5, progress: 1 } })).toBe('change-apparel');
+  for (const [activity, action] of [['watch-television', 'watch'], ['visit-sick', 'talk']] as const) {
+    const task = { phase: 'active', target: pawn, buildingId: null, elapsed: 1, activity } as const;
+    expect(pick({ state: 'recreating', recreation: { ...pawn.recreation, task } })).toBe(action);
+    expect(pick({ state: 'moving', recreation: { ...pawn.recreation, task: { ...task, phase: 'travel' } } })).toBeUndefined();
+  }
+  const hunting = { phase: 'finish', animalId: animal.id, startedAt: 0, progress: 1 } as const;
+  expect(pick({ state: 'working', hunting })).toBeUndefined();
+  animal.state = 'downed';
+  expect(pick({ state: 'working', hunting })).toBe('finish-hunt');
+});
+
+test('only a new confirmed speaker emits, once, after the first snapshot', () => {
+  const world = createWorld(1127, 32, 32), [speaker, listener] = world.pawns, out: ActionParticleEvent[] = [];
+  const last = { otherId: listener!.id, kind: 'chitchat', tick: 22, initiated: true } as const;
+  speaker!.social = { last, rng: 1, memories: [] };
+  const look = lookup(world), memory = actionParticleEvents(undefined, speaker!, 22, look, out);
+  expect(out).toEqual([]);
+  speaker!.social.last = { ...last, tick: 23, initiated: false };
+  actionParticleEvents(memory, speaker!, 23, look, out);
+  expect(out).toEqual([]);
+  speaker!.social.last = { ...last, tick: 24 };
+  actionParticleEvents(memory, speaker!, 24, look, out);
+  actionParticleEvents(memory, speaker!, 25, look, out);
+  expect(out).toEqual([{ action: 'chitchat', tick: 24 }]);
 });
 
 test('visuals are a pure function of seed and clock, continuous across the clock wrap', () => {

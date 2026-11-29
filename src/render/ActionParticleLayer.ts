@@ -6,6 +6,7 @@ import type { WildAnimal } from '../sim/wildlife-state';
 import type { FireRecord } from '../sim/fire-rules';
 import { structureById } from '../sim/structure-navigation';
 import {readSnapshotChanges} from '../bridge/snapshot-changes';
+import {readResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379';
 import {isActorPlaybackWorld435} from './ActorPlayback435';
 import type { CachedActorPose } from './ActorAnimationCache';
 import {
@@ -16,11 +17,11 @@ import {
 } from './action-particle-catalogue';
 import { ATLAS_CELL, ATLAS_COLUMNS, ATLAS_HEIGHT, ATLAS_WIDTH, paintActionParticleAtlas } from './action-particle-atlas';
 
-/** Fixed pool: at most this many emitters (16 particle quads each) are drawn;
+/** Fixed pool: at most this many emitters are drawn;
  * beyond it the emitters nearest the camera target are kept. Never grows. */
 export const MAX_PARTICLE_EMITTERS = 512;
 /** Instance record: anchor xyz + action, direction xz + seed + event start,
- * tint rgb + stroke offset, ground + scale + visible + spare. */
+ * tint rgb + stroke offset, ground + spare + visible + spare. */
 const RECORD = 16;
 /** Smallest on-screen particle (pixels at the current zoom). */
 export const MIN_PARTICLE_PIXELS = 8;
@@ -138,6 +139,8 @@ export class ActionParticleLayer {
   private pawnIndex: { source?: readonly Pawn[]; map: Map<number, Pawn> } = { map: new Map() };
   private animalIndex: { source?: readonly WildAnimal[]; map: Map<number, WildAnimal> } = { map: new Map() };
   private pileIndex: { source?: readonly MaterialPile[]; map: Map<number, MaterialPile> } = { map: new Map() };
+  private filthIndex: { source?: NonNullable<World['filth']>['items']; map: Map<number, NonNullable<World['filth']>['items'][number]> } = { map: new Map() };
+  private resourceIndex: { source?: readonly World['resources'][number][]; map: Map<number, World['resources'][number]> } = { map: new Map() };
   private phaseSubjects297:{base:World;rows:ParticleSubject297[]}|undefined;
   readonly phaseMetrics297={rows:0,skipped:0};
 
@@ -184,7 +187,7 @@ export class ActionParticleLayer {
     const center = vec3(x0.add(ux.mul(horizontal).mul(travel)).add(uz.mul(sway)), land.select(fall.max(eD.x.add(.01)), fall), z0.add(uz.mul(horizontal).mul(travel)).sub(ux.mul(sway)));
     const alive = channel.greaterThanEqual(0).and(eA.w.greaterThan(.5)).and(eD.z.greaterThan(.5)).and(slot.lessThan(this.visibleSlots))
       .and(age.greaterThanEqual(0)).and(age.lessThanEqual(life));
-    const size = t4.x.add(t4.y.sub(t4.x).mul(r(8))).max(this.minSize.mul(r(8).mul(.3).add(.85))).mul(float(1).add(t4.z.mul(age).div(life.max(1e-3)))).mul(eD.y);
+    const size = t4.x.add(t4.y.sub(t4.x).mul(r(8))).max(this.minSize.mul(r(8).mul(.3).add(.85))).mul(float(1).add(t4.z.mul(age).div(life.max(1e-3))));
     const spinSign = r(9).lessThan(.5).select(float(-1), float(1));
     const fadeIn = t5.x.greaterThan(0).select(age.div(t5.x.max(1e-3)).min(1), float(1));
     const fadeOut = t5.y.greaterThan(0).select(life.sub(age).div(t5.y.max(1e-3)).min(1), float(1));
@@ -192,7 +195,7 @@ export class ActionParticleLayer {
     const material = new THREE.SpriteNodeMaterial({ transparent: true, depthTest: true, depthWrite: false, alphaTest: .02 });
     material.positionNode = center;
     material.scaleNode = vec2(alive.select(size, float(0)));
-    material.rotationNode = r(10).mul(TIME_WRAP).add(spinSign.mul(t4.w).mul(flight));
+    material.rotationNode = t4.w.equal(0).select(float(0), r(10).mul(TIME_WRAP).add(spinSign.mul(t4.w).mul(flight)));
     // Explicit varyings: an instanced sprite must not read vertex values in the fragment directly.
     const vUv = varying(uv()), vCell = varying(cell), vAlpha = varying(fadeIn.mul(fadeOut).max(0));
     const vTint = varying(tinted.select(eC.xyz, vec3(1))), vGlow = varying(emissive.select(float(1), float(0)));
@@ -223,7 +226,8 @@ export class ActionParticleLayer {
     world.pawns.forEach((pawn, row) => {
       if(!sparse)this.seen.add(pawn.id);
       const job=pawn.jobId===null?undefined:rows?lookup.job(pawn.jobId):undefined,old=sparse?rows![row]:undefined;
-      if(old&&old.pawn===pawn&&!phase!.humans?.has(row)&&old.job===job&&!old.humanTarget&&!old.pileIds.some(id=>phase!.piles!.has(id))){
+      if(old&&old.pawn===pawn&&!phase!.humans?.has(row)&&old.job===job&&!old.humanTarget&&!old.pileIds.some(id=>phase!.piles!.has(id))
+        &&(!pawn.cleaning||world.filth===base!.filth)&&(!job?.clearance||world.resources===base!.resources)){
         if(old.emitter)this.emitters.push(old.emitter);this.phaseMetrics297.skipped++;return;
       }
       if(sparse)this.phaseMetrics297.rows++;
@@ -249,8 +253,9 @@ export class ActionParticleLayer {
     if (!this.dirty && previous.length === this.emitters.length) {
       for (let i = 0; i < previous.length; i++) {
         const a = previous[i]!, b = this.emitters[i]!;
-        if (a.action !== b.action || a.row !== b.row || a.seed !== b.seed || a.choice.tx !== b.choice.tx || a.choice.tz !== b.choice.tz || a.choice.tint !== b.choice.tint
-          || a.pose?.x !== b.pose?.x || a.pose?.z !== b.pose?.z || a.pose?.yaw !== b.pose?.yaw) { this.dirty = true; break; }
+        if (a.action !== b.action || a.row !== b.row || a.seed !== b.seed || a.choice.tx !== b.choice.tx || a.choice.tz !== b.choice.tz
+          || a.choice.ty !== b.choice.ty || a.choice.seated !== b.choice.seated || a.choice.tint !== b.choice.tint
+          || a.pose?.x !== b.pose?.x || a.pose?.y !== b.pose?.y || a.pose?.z !== b.pose?.z || a.pose?.yaw !== b.pose?.yaw) { this.dirty = true; break; }
       }
     } else this.dirty = true;
     if(rows)this.phaseSubjects297={base:sparse?base!:world,rows};
@@ -272,12 +277,18 @@ export class ActionParticleLayer {
   setPresentation(gouache: boolean, daylight: number, cellPixels: number): void {
     this.gouache.value = gouache ? 1 : 0;
     this.light.value = .62 + .38 * Math.max(0, Math.min(1, daylight));
-    this.visibleSlots.value = cellPixels < 9 ? 0 : cellPixels < 16 ? PARTICLE_SLOTS / 2 : PARTICLE_SLOTS;
+    this.visibleSlots.value = cellPixels < 9 ? 0 : cellPixels < 16 ? 8 : PARTICLE_SLOTS;
     this.minSize.value = cellPixels > 0 ? MIN_PARTICLE_PIXELS / cellPixels : 0;
     this.mesh.visible = this.count > 0 && this.detailVisible && this.visibleSlots.value > 0;
   }
   setDetailVisible(visible: boolean): void { this.detailVisible = visible; this.mesh.visible = visible && this.count > 0 && this.visibleSlots.value > 0; }
   get emitterCount(): number { return this.count; }
+  reset(): void {
+    this.memories.clear();
+    this.events.length = 0;
+    this.phaseSubjects297 = undefined;
+    this.dirty = true;
+  }
   prepareForCompile(): () => void {
     const count = this.mesh.geometry.instanceCount, visible = this.mesh.visible, culled = this.mesh.frustumCulled;
     this.mesh.geometry.instanceCount = Math.max(1, count); this.mesh.visible = true; this.mesh.frustumCulled = false;
@@ -349,7 +360,7 @@ export class ActionParticleLayer {
     this.put(at, a.x); this.put(at + 1, a.y); this.put(at + 2, a.z); this.put(at + 3, emitter.action);
     this.put(at + 4, dx); this.put(at + 5, dz); this.put(at + 6, emitter.seed); this.put(at + 7, emitter.startTick >= 0 ? particleClock(emitter.startTick) : -1);
     this.put(at + 8, this.tint.r); this.put(at + 9, this.tint.g); this.put(at + 10, this.tint.b); this.put(at + 11, emitter.stroke);
-    this.put(at + 12, a.ground); this.put(at + 13, 1); this.put(at + 14, this.arrived ? 1 : 0); this.put(at + 15, 0);
+    this.put(at + 12, a.ground); this.put(at + 14, this.arrived ? 1 : 0);
     if (a.x < this.minX) this.minX = a.x; if (a.x > this.maxX) this.maxX = a.x; if (a.z < this.minZ) this.minZ = a.z; if (a.z > this.maxZ) this.maxZ = a.z;
   }
   private lookup(world: World,phase?:ParticlePhase297): ActionParticleLookup {
@@ -367,6 +378,14 @@ export class ActionParticleLayer {
       animal: id => index(this.animalIndex, world.wildlife?.animals).get(id),
       pile: id => {if(id<0)return;const source=phase?.pileSource?.(id),pile=source===undefined?undefined:world.piles[source];return pile?.id===id?pile:index(this.pileIndex, world.piles).get(id);},
       tile: (x, z) => x >= 0 && z >= 0 && x < world.width && z < world.height ? world.tiles[z * world.width + x] : undefined,
+      filth: id => index(this.filthIndex, world.filth?.items).get(id),
+      resource: id => {
+        const directory = readResidentCollectionDirectory379(world, 'resources');
+        if (!directory) return index(this.resourceIndex, world.resources).get(id);
+        const slot = directory.source(id);
+        return slot === undefined ? undefined : world.resources[slot];
+      },
+      snow: cell => ({ x: cell % world.width, z: Math.floor(cell / world.width) }),
     };
   }
 }

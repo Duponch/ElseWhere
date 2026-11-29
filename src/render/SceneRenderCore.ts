@@ -1280,6 +1280,7 @@ export class SceneRenderCore {
     this.timeTo = world.tick / TICKS_PER_SECOND;
     this.pawns.blend.value = resetPoses||paused ? 1 : 0;
     this.pawns.update(world, resetPoses||paused ? 1 : oldBlend, resetPoses);
+    if(resetPoses)this.actionParticles.reset();
     this.actionParticles.update(world,this.pawns.feedbackSource,this.wildlife);
     if(prepared)this.structureVfx.adoptNative(world,newMap,prepared.axes,prepared.effects);
     else this.structureVfx.adopt(world,newMap);
@@ -1823,6 +1824,10 @@ export class SceneRenderCore {
     this.invalidatePausedShadow();
     this.rig.setMode(this.rig.mode === 'orthographic' ? 'perspective' : 'orthographic');
     return this.rig.mode;
+  }
+
+  setActionGaugePalette(track:string,fill:string):void {
+    this.actionFeedback.setBarPalette(track,fill);
   }
 
   focusCell(cell:Cell):void {

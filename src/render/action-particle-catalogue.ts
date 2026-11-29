@@ -60,6 +60,7 @@ export const PARTICLE_FAMILIES = [
   { id: 'snow', variants: 2, label: 'Flocons' },
   { id: 'ash', variants: 2, label: 'Cendre' },
   { id: 'foam', variants: 2, label: 'Mousse' },
+  { id: 'speech', variants: 2, label: 'Bulle de parole en papier', emissive: true },
 ] as const satisfies readonly { id: string; variants: number; label: string; tintable?: boolean; emissive?: boolean }[];
 export type ParticleFamily = typeof PARTICLE_FAMILIES[number]['id'];
 const FAMILY_INDEX = new Map<ParticleFamily, number>(PARTICLE_FAMILIES.map((family, index) => [family.id, index]));
@@ -148,6 +149,7 @@ const PRESETS: Readonly<Record<ParticleFamily, ChannelPreset>> = Object.freeze({
   snow: base({ life: .8, speed: [1, 2], spread: Math.PI, gravity: 6, drag: .8, size: [.14, .2], spin: 5 }),
   ash: base({ life: 1.6, speed: [.3, .7], spread: Math.PI, elevation: [.8, 1.4], gravity: -.15, drag: 1.4, size: [.1, .15], spin: 2, sway: .12, fadeOut: .7, land: false }),
   foam: base({ life: .8, speed: [.3, .8], elevation: [.5, 1.2], gravity: 5, drag: 1, size: [.14, .2], growth: .3, spin: 1, land: false }),
+  speech: base({ life: 1.15, speed: [.18, .32], elevation: [1.1, 1.5], gravity: -.1, size: [.38, .43], fadeIn: .13, fadeOut: .42, radius: .05, spin: 0, land: false }),
 });
 /** A channel; a repeating particle lives at most as long as its overlapping
  * groups cover (slots / burst periods), so no particle is cut short. */
@@ -155,7 +157,7 @@ const PRESETS: Readonly<Record<ParticleFamily, ChannelPreset>> = Object.freeze({
  * fills about two thirds of its quad and must read at the default zoom. */
 const SOFT_FAMILIES = new Set<ParticleFamily>(['dust', 'smoke', 'sleep-z']);
 const ch = (family: ParticleFamily, slots: number, burst: number, rhythm: ParticleRhythm, overrides: Partial<ChannelPreset> = {}): ParticleChannel => {
-  const merged = { ...PRESETS[family], ...overrides }, k = SOFT_FAMILIES.has(family) ? 1 : 1.3;
+  const merged = { ...PRESETS[family], ...overrides }, k = SOFT_FAMILIES.has(family) ? 1.04 : 1.45;
   const preset = { ...merged, size: [merged.size[0] * k, merged.size[1] * k] as const };
   const cover = rhythm.omega > 0 ? Math.floor(slots / burst) * 2 * Math.PI / rhythm.omega : Infinity;
   const life = Math.min(preset.life, cover);
@@ -178,11 +180,14 @@ export const PLACEMENT_RULES = {
   'animal-rest': 'Au-dessus de la tête de l’animal couché',
   patient: 'Sur le corps du patient',
   'animal-body': 'Sur le flanc de l’animal',
+  udder: 'Sous le flanc, au seau de traite',
+  fleece: 'Sur la toison, du côté de la tonte',
   'animal-head': 'Devant la tête de l’animal',
   muzzle: 'Au museau de l’animal, au sol',
   fire: 'Sur les flammes',
   feet: 'Au sol devant l’acteur',
   'hit-target': 'Sur la cible touchée',
+  'above-head': 'Au-dessus de l’acteur',
 } as const;
 export type PlacementRule = keyof typeof PLACEMENT_RULES;
 
@@ -206,7 +211,7 @@ const spec = (s: ActionParticleSpec): ActionParticleSpec => Object.freeze(s);
  * (index + 1; 0 means none). */
 export const ACTION_PARTICLES = Object.freeze([
   spec({ id: 'chop-tree', label: 'Abattre un arbre', group: 'Plantes', placement: 'tree-trunk', core: 'Harvest_Tree', source: 'tâche « chop » réservée et active',
-    channels: [ch('wood-chip', 8, 4, R.chop), ch('splinter', 2, 1, R.chop), ch('bark', 2, 1, R.chop), ch('dust', 3, 1, R.chop, { tint: false })] }),
+    channels: [ch('wood-chip', 6, 3, R.chop), ch('splinter', 2, 1, R.chop), ch('bark', 2, 1, R.chop), ch('dust', 2, 1, R.chop, { tint: false })] }),
   spec({ id: 'cut-plant', label: 'Couper des plantes', group: 'Plantes', placement: 'ground-target', core: 'Harvest_Plant', source: 'tâche « cut » ou dégagement avant construction',
     channels: [ch('leaf', 6, 3, R.ground), ch('grass', 4, 2, R.ground)] }),
   spec({ id: 'harvest', label: 'Récolter', group: 'Plantes', placement: 'ground-target', core: 'Harvest_Plant', source: 'tâche « harvest »',
@@ -214,19 +219,19 @@ export const ACTION_PARTICLES = Object.freeze([
   spec({ id: 'sow', label: 'Semer', group: 'Plantes', placement: 'ground-target', core: 'Sow', source: 'tâche « sow »',
     channels: [ch('seed', 4, 2, R.ground), ch('soil', 4, 2, R.ground), ch('dust', 3, 1, R.ground)] }),
   spec({ id: 'transplant', label: 'Extraire ou replanter un arbre', group: 'Plantes', placement: 'ground-target', source: 'tâches « extract-tree » et « replant-tree »',
-    channels: [ch('soil', 6, 3, R.ground), ch('leaf', 4, 2, R.ground), ch('dust', 3, 1, R.ground)] }),
+    channels: [ch('soil', 4, 2, R.ground), ch('leaf', 4, 2, R.ground), ch('dust', 3, 1, R.ground)] }),
   spec({ id: 'mine', label: 'Miner', group: 'Construction', placement: 'rock-face', core: 'Mine', source: 'tâche « mine » (teinte de la roche ou du minerai)',
-    channels: [ch('stone-chip', 8, 4, R.mine), ch('dust', 3, 1, R.mine), ch('spark', 2, 2, R.mine)] }),
+    channels: [ch('stone-chip', 6, 3, R.mine), ch('dust', 3, 1, R.mine), ch('spark', 2, 2, R.mine)] }),
   spec({ id: 'smooth-wall', label: 'Lisser un mur de roche', group: 'Construction', placement: 'rock-face', source: 'tâche « smooth-wall »',
     channels: [ch('dust', 4, 1, R.hammer, { size: [.26, .38] }), ch('gravel', 4, 2, R.hammer), ch('stone-chip', 4, 2, R.hammer, { speed: [.8, 1.6], size: [.1, .14] })] }),
   spec({ id: 'smooth-floor', label: 'Lisser un sol de roche', group: 'Construction', placement: 'ground-target', source: 'tâche « smooth-floor »',
     channels: [ch('dust', 4, 1, R.ground, { size: [.26, .38] }), ch('gravel', 4, 2, R.ground)] }),
   spec({ id: 'build-wood', label: 'Construire en bois', group: 'Construction', placement: 'work-target', core: 'ConstructWood', source: 'chantier en bois (plan, charpente, mobilier)',
-    channels: [ch('sawdust', 6, 3, R.hammer), ch('wood-chip', 4, 2, R.hammer), ch('dust', 3, 1, R.hammer, { tint: false })] }),
+    channels: [ch('sawdust', 4, 2, R.hammer), ch('wood-chip', 4, 2, R.hammer), ch('dust', 3, 1, R.hammer, { tint: false })] }),
   spec({ id: 'build-stone', label: 'Construire en pierre', group: 'Construction', placement: 'work-target', source: 'chantier en blocs de pierre ou en jade',
-    channels: [ch('stone-chip', 6, 3, R.hammer), ch('gravel', 4, 2, R.hammer), ch('dust', 3, 1, R.hammer)] }),
+    channels: [ch('stone-chip', 4, 2, R.hammer), ch('gravel', 4, 2, R.hammer), ch('dust', 3, 1, R.hammer)] }),
   spec({ id: 'build-metal', label: 'Construire en métal', group: 'Construction', placement: 'work-target', core: 'ConstructMetal', source: 'chantier en acier ou en plastacier',
-    channels: [ch('spark', 6, 3, R.hammer), ch('ember', 2, 1, R.hammer), ch('dust', 3, 1, R.hammer, { tint: false }), ch('glint', 2, 1, R.hammer)] }),
+    channels: [ch('spark', 4, 2, R.hammer), ch('ember', 2, 1, R.hammer), ch('dust', 3, 1, R.hammer, { tint: false }), ch('glint', 2, 1, R.hammer)] }),
   spec({ id: 'build-cloth', label: 'Construire en tissu ou en cuir', group: 'Construction', placement: 'work-target', source: 'chantier rembourré (tissu, cuir)',
     channels: [ch('cloth', 4, 2, R.hammer), ch('thread', 4, 2, R.hammer), ch('dust', 2, 1, R.hammer, { tint: false })] }),
   spec({ id: 'floor-work', label: 'Poser ou retirer un sol', group: 'Construction', placement: 'ground-target', core: 'ConstructDirt', source: 'tâches « lay-floor » et « remove-floor »',
@@ -295,10 +300,11 @@ export const ACTION_PARTICLES = Object.freeze([
     channels: [ch('crumb', 4, 2, R.bench)] }),
   spec({ id: 'tame', label: 'Apprivoiser, dresser, entretenir', group: 'Animaux', placement: 'animal-head', source: 'interaction avec un animal (friandises)',
     channels: [ch('crumb', 4, 2, steady(3)), ch('dust', 2, 1, steady(3), { size: [.2, .28], tint: false })] }),
-  spec({ id: 'milk', label: 'Traire', group: 'Animaux', placement: 'animal-body', source: 'traite au contact de l’animal',
-    channels: [ch('droplet', 6, 2, R.bench, { elevation: [-.6, .1], speed: [.3, .8] })] }),
-  spec({ id: 'shear', label: 'Tondre', group: 'Animaux', placement: 'animal-body', source: 'tonte au contact de l’animal',
-    channels: [ch('wool', 6, 3, R.bench)] }),
+  spec({ id: 'milk', label: 'Traire', group: 'Animaux', placement: 'udder', source: 'traite au contact de l’animal',
+    channels: [ch('droplet', 2, 1, R.bench, { elevation: [.55, 1.15], speed: [1.2, 1.7], size: [.26, .34], land: true }),
+      ch('foam', 1, 1, R.bench, { size: [.26, .34], gravity: 3, land: true })] }),
+  spec({ id: 'shear', label: 'Tondre', group: 'Animaux', placement: 'fleece', source: 'tonte au contact de l’animal',
+    channels: [ch('wool', 4, 2, R.bench, { size: [.32, .42], speed: [.85, 1.4] })] }),
   spec({ id: 'slaughter', label: 'Abattre un animal', group: 'Animaux', placement: 'animal-body', source: 'abattage au contact de l’animal',
     channels: [ch('blood', 6, 3, R.bench)] }),
   spec({ id: 'clean', label: 'Nettoyer', group: 'Entretien', placement: 'ground-target', core: 'Clean', source: 'nettoyage des saletés',
@@ -314,11 +320,11 @@ export const ACTION_PARTICLES = Object.freeze([
   spec({ id: 'open-casket', label: 'Ouvrir ou fermer un caisson', group: 'Entretien', placement: 'bench', source: 'caissons de cryptosommeil et caissons anciens',
     channels: [ch('smoke', 4, 1, steady(6), { gravity: .3, size: [.3, .44] })] }),
   spec({ id: 'eat-meal', label: 'Manger un repas', group: 'Besoins', placement: 'mouth', core: 'EatVegetarian', source: 'ingestion d’un repas',
-    channels: [ch('crumb', 6, 3, steady(9), { spread: 1.4 })] }),
+    channels: [ch('crumb', 2, 1, steady(9), { spread: 1.4, size: [.21, .27], elevation: [.35, .85] })] }),
   spec({ id: 'eat-meat', label: 'Manger de la viande', group: 'Besoins', placement: 'mouth', core: 'EatMeat', source: 'ingestion de viande',
-    channels: [ch('meat', 6, 3, steady(9), { spread: 1.4 })] }),
+    channels: [ch('meat', 2, 1, steady(9), { spread: 1.4, size: [.20, .26], elevation: [.35, .85] })] }),
   spec({ id: 'drink', label: 'Boire', group: 'Besoins', placement: 'mouth', source: 'ingestion d’une boisson',
-    channels: [ch('droplet', 3, 1, steady(9)), ch('foam', 2, 1, steady(9))] }),
+    channels: [ch('droplet', 2, 1, steady(9), { size: [.20, .26] }), ch('foam', 2, 1, steady(9), { size: [.18, .23] })] }),
   spec({ id: 'sleep', label: 'Dormir', group: 'Besoins', placement: 'sleeper-head', core: 'SleepZ', source: 'sommeil',
     channels: [ch('sleep-z', 3, 1, steady(2))] }),
   spec({ id: 'read', label: 'Lire', group: 'Loisirs', placement: 'hands', source: 'lecture d’un livre',
@@ -347,6 +353,24 @@ export const ACTION_PARTICLES = Object.freeze([
     channels: [ch('crumb', 4, 2, steady(7), { speed: [.4, .9] })] }),
   spec({ id: 'animal-sleep', label: 'Dormir (animal)', group: 'Animaux', placement: 'animal-rest', animal: true, core: 'SleepZ', source: 'animal endormi',
     channels: [ch('sleep-z', 2, 1, steady(2), { size: [.2, .28] })] }),
+  spec({ id: 'take-drug', label: 'Prendre une drogue', group: 'Besoins', placement: 'mouth', source: 'ingestion de pénoxycyline ou d’ambroisie',
+    channels: [ch('crumb', 2, 1, steady(6), { size: [.19, .24] })] }),
+  spec({ id: 'vomit', label: 'Vomir', group: 'Soins', placement: 'ground-target', source: 'épisode confirmé, au sol devant le malade',
+    channels: [ch('droplet', 3, 1, R.ground, { size: [.16, .22], land: true })] }),
+  spec({ id: 'change-apparel', label: 'Changer de tenue', group: 'Entretien', placement: 'hands', source: 'enfilage ou retrait d’un vêtement au contact',
+    channels: [ch('cloth', 2, 1, steady(4), { tint: false })] }),
+  spec({ id: 'change-weapon', label: 'Changer d’arme', group: 'Entretien', placement: 'hands', source: 'prise ou dépose d’une arme au contact',
+    channels: [ch('glint', 1, 1, steady(6))] }),
+  spec({ id: 'firefoam', label: 'Déclencher la mousse anti-feu', group: 'Entretien', placement: 'bench', source: 'action manuelle sur le déclencheur',
+    channels: [ch('foam', 2, 1, steady(6), { size: [.22, .31] })] }),
+  spec({ id: 'finish-hunt', label: 'Achever le gibier', group: 'Animaux', placement: 'animal-body', source: 'fin de chasse au contact de l’animal à terre',
+    channels: [ch('glint', 1, 1, steady(9)), ch('blood', 3, 1, steady(9))] }),
+  spec({ id: 'watch', label: 'Observer le ciel, la télévision ou une œuvre', group: 'Loisirs', placement: 'above-head', source: 'phase active d’une observation',
+    channels: [ch('glint', 1, 1, steady(2), { life: .8, fadeIn: .18, fadeOut: .55 })] }),
+  spec({ id: 'talk', label: 'Parler pendant une visite ou une activité sociale', group: 'Loisirs', placement: 'above-head', source: 'visite, fête, détente collective ou conversation du geôlier',
+    channels: [ch('speech', 1, 1, steady(2))] }),
+  spec({ id: 'chitchat', label: 'Bavarder', group: 'Loisirs', placement: 'above-head', once: true, source: 'prise de parole confirmée par la simulation',
+    channels: [ch('speech', 1, 1, ONCE)] }),
 ] as const satisfies readonly ActionParticleSpec[]);
 export type ActionParticleId = typeof ACTION_PARTICLES[number]['id'];
 const ACTION_INDEX = new Map<string, number>(ACTION_PARTICLES.map((action, index) => [action.id, index + 1]));
@@ -354,14 +378,13 @@ const ACTION_INDEX = new Map<string, number>(ACTION_PARTICLES.map((action, index
 export const actionParticleIndex = (id: ActionParticleId): number => ACTION_INDEX.get(id)!;
 export const actionParticleSpec = (index: number): ActionParticleSpec | undefined => ACTION_PARTICLES[index - 1];
 /** Pool slots per emitter: every action fits in this fixed quad budget. */
-export const PARTICLE_SLOTS = 16;
+export const PARTICLE_SLOTS = 12;
 
 /** Actions deliberately without particles, with the reason (for the page). */
 export const ACTIONS_WITHOUT_PARTICLES = Object.freeze([
-  { label: 'Regarder le ciel, admirer une œuvre, regarder la télévision', reason: 'activités contemplatives : rien ne se touche' },
-  { label: 'Discuter, se détendre, fête, visite à un malade', reason: 'activités sociales : les bulles et animations du corps suffisent' },
-  { label: 'Porter, marcher, se battre à distance', reason: 'le mouvement et les projectiles se voient déjà' },
-  { label: 'Prier, méditer', reason: 'absent du jeu de base 1.6 sans extensions' },
+  { label: 'Transport en route, marche, poursuite', reason: 'le mouvement et la cargaison restent visibles entre les effets de contact' },
+  { label: 'Se battre à distance', reason: 'la visée, le tir et le projectile ont leur propre rendu' },
+  { label: 'Prier, méditer', reason: 'aucune tâche autonome correspondante dans Elsewhere' },
   { label: 'Mener un animal à la corde', reason: 'la corde se voit déjà (lot des enclos)' },
 ] as const);
 
@@ -376,6 +399,9 @@ export interface ActionParticleLookup {
   animal(id: number): WildAnimal | undefined;
   pile(id: number): MaterialPile | undefined;
   tile(x: number, z: number): Tile | undefined;
+  filth?(id: number): Cell | undefined;
+  resource?(id: number): World['resources'][number] | undefined;
+  snow?(index: number): Cell;
 }
 /** The chosen action and its physical target (cell centre, or contact point). */
 export interface ActionParticleChoice {
@@ -449,18 +475,28 @@ const SIMPLE_JOBS: Readonly<Record<string, ActionParticleId>> = {
  * reads the snapshot only, allocates one small object, never a random value. */
 export function actionParticleForPawn(pawn: Pawn, lookup: ActionParticleLookup): ActionParticleChoice | undefined {
   if (pawn.state === 'dead' || pawn.body?.pileId !== undefined || pawn.body?.lostAt !== undefined || pawn.stun) return undefined;
-  if (pawn.state === 'sleeping') return { action: 'sleep' };
+  if (pawn.state === 'sleeping' || pawn.medicalSleep) return { action: 'sleep' };
+  const health = pawn.health;
+  const vomit = health?.foodPoisoning?.vomit ?? health?.flu?.vomit ?? health?.immuneDiseases?.malaria?.vomit
+    ?? health?.cryptosleepSickness?.vomit ?? health?.toxicBuildup?.vomit ?? health?.alcohol?.vomit;
+  if (vomit && vomit.remainingCore > 0) return { action: 'vomit', tx: vomit.cell.x, tz: vomit.cell.z, tint: 0xb2a05b };
   const need = pawn.need;
   if (pawn.state === 'eating' && need?.kind === 'eat' && need.phase === 'ingest') {
     const pile = lookup.pile(need.carryPileId ?? need.sourcePileId ?? -1);
     const seated = need.dining?.seatId !== null && need.dining?.seatId !== undefined;
     const item = pile?.item ?? '';
-    const action: ActionParticleId = need.alcoholReason || pile?.kind === 'beer' ? 'drink' : isAnimalMeat(item) || /meat/.test(item) ? 'eat-meat' : 'eat-meal';
+    const action: ActionParticleId = need.alcoholReason || pile?.kind === 'beer' ? 'drink'
+      : need.drugReason337 || need.ambrosiaReason383 || pile?.kind === 'drug' ? 'take-drug'
+      : isAnimalMeat(item) || /meat/.test(item) ? 'eat-meat' : 'eat-meal';
     return { action, ...(seated ? { seated: true } : {}), tint: action === 'drink' ? BEER : itemTint(pile, 0xd8b680) };
   }
   const joy = pawn.recreation?.task;
-  if (joy && joy.phase === 'active' && pawn.state !== 'working') {
-    if (joy.activity === 'read') return { action: 'read' };
+  if (joy && joy.phase === 'active' && pawn.state === 'recreating') {
+    if (joy.activity === 'read') return joy.stage === 'read' ? { action: 'read' } : undefined;
+    if (joy.activity === 'skygaze' || joy.activity === 'view-art' || joy.activity === 'watch-television')
+      return { action: 'watch', ty: joy.activity === 'skygaze' ? 1 : joy.seatId === undefined ? 2.05 : 1.74 };
+    if (joy.activity === 'social-relax' || joy.activity === 'visit-sick' || joy.activity === 'party')
+      return { action: 'talk', ty: joy.seatId === undefined ? 2.22 : 1.81 };
     const building = joy.buildingId === null ? undefined : lookup.structure(joy.buildingId);
     if (joy.activity === 'billiards') return atStation(pawn, 'play-billiards', building, 0x7fa6c8);
     if (joy.activity === 'chess' || joy.activity === 'poker' || joy.activity === 'game-of-ur') return atStation(pawn, 'play-table', building);
@@ -468,6 +504,16 @@ export function actionParticleForPawn(pawn: Pawn, lookup: ActionParticleLookup):
     return undefined;
   }
   if (pawn.state !== 'working') return undefined;
+  if (pawn.equipmentTask) {
+    const action = pawn.equipmentTask.action;
+    return { action: action === 'wear' || action === 'remove' ? 'change-apparel' : 'change-weapon' };
+  }
+  if (pawn.hunting?.phase === 'finish') {
+    const animal = lookup.animal(pawn.hunting.animalId);
+    return animal?.state === 'downed' ? { action: 'finish-hunt', tx: animal.x, tz: animal.z } : undefined;
+  }
+  if (pawn.firefoamTask290?.phase === 'use') return atStation(pawn, 'firefoam', lookup.structure(pawn.firefoamTask290.structureId));
+  if (pawn.ward?.kind === 'chat' && pawn.ward.phase === 'rapport') return { action: 'talk' };
   const haul = pawn.haul;
   if (haul?.serviceProgress !== undefined && haul.phase === 'deliver') {
     const d = haul.destination, station = 'structureId' in d ? lookup.structure(d.structureId) : undefined;
@@ -492,6 +538,7 @@ export function actionParticleForPawn(pawn: Pawn, lookup: ActionParticleLookup):
   if (pawn.deepWork) { const station = lookup.structure(pawn.deepWork.structureId); return atStation(pawn, pawn.deepWork.kind === 'scan' ? 'scan' : 'deep-drill', station, 0x8f857a); }
   if (pawn.brewing) return atStation(pawn, 'barrel-extract', lookup.structure(pawn.brewing.barrelId), BEER);
   const casket = pawn.cryptosleepTask?.phase === 'closing' || pawn.cryptosleepTask?.phase === 'opening' ? pawn.cryptosleepTask.casketId
+    : pawn.shipCasketTask277?.phase === 'closing' ? pawn.shipCasketTask277.casketId
     : pawn.openCasket?.phase === 'opening' ? pawn.openCasket.casketId : undefined;
   if (casket !== undefined) return atStation(pawn, 'open-casket', lookup.structure(casket), 0xdfe8ee);
   if (pawn.tend?.phase === 'tend') { const patient = lookup.pawn(pawn.tend.patientId); return patient ? { action: 'tend', tx: patient.x, tz: patient.z, tint: WATER } : undefined; }
@@ -511,9 +558,8 @@ export function actionParticleForPawn(pawn: Pawn, lookup: ActionParticleLookup):
     return undefined;
   }
   if (pawn.cleaning?.phase === 'clean') {
-    // The worked filth is the first target; its cell is not in the task, so
-    // the particles stay at the cleaner's hands on the floor.
-    return pawn.cleaning.snowCell !== undefined ? { action: 'clear-snow', tint: 0xf4f6f8 } : { action: 'clean', tint: 0xb8ab98 };
+    const snow = pawn.cleaning.snowCell, target = snow !== undefined ? lookup.snow?.(snow) : lookup.filth?.(pawn.cleaning.targets[0]!);
+    return { action: snow !== undefined ? 'clear-snow' : 'clean', tx: target?.x, tz: target?.z, tint: snow !== undefined ? 0xf4f6f8 : 0xb8ab98 };
   }
   if (pawn.burial?.phase === 'bury') { const grave = lookup.structure(pawn.burial.graveId); return grave ? { action: 'bury', tx: grave.x, tz: grave.z, tint: SOIL } : { action: 'bury', tint: SOIL }; }
   if (pawn.strip351?.phase === 'strip') return { action: 'strip', tint: CLOTH };
@@ -522,7 +568,11 @@ export function actionParticleForPawn(pawn: Pawn, lookup: ActionParticleLookup):
     if (!job || job.status !== 'active' || job.reservedBy !== pawn.id) return undefined;
     const at = { tx: job.x, tz: job.z };
     if (job.kind === 'chop') return { action: 'chop-tree', ...at };
-    if (job.kind === 'cut' || job.clearance) return { action: 'cut-plant', ...at };
+    if (job.clearance) {
+      const plant = lookup.resource?.(job.clearance.resourceId);
+      return { action: plant?.kind === 'tree' ? 'chop-tree' : 'cut-plant', tx: plant?.x ?? job.x, tz: plant?.z ?? job.z };
+    }
+    if (job.kind === 'cut') return { action: 'cut-plant', ...at };
     if (job.kind === 'mine') {
       const tile = lookup.tile(job.x, job.z);
       return { action: 'mine', ...at, tint: tile?.ore ? ORE_TINT[tile.ore] : stoneColor(tile?.stone) };
@@ -549,20 +599,25 @@ export function actionParticleForAnimal(animal: WildAnimal): ActionParticleChoic
 
 /** Per-actor memory between confirmed snapshots, to detect events (pick-up,
  * drop, lift, hit). Presentation only, never saved. */
-export interface ActionParticleMemory { haulPhase: 'pickup' | 'deliver' | ''; carrying: boolean; lifting: boolean; strikeAt: number }
-export const emptyActionParticleMemory = (): ActionParticleMemory => ({ haulPhase: '', carrying: false, lifting: false, strikeAt: -1 });
+export interface ActionParticleMemory { carrying: boolean; lifting: boolean; strikeAt: number; speechAt: number }
+export const emptyActionParticleMemory = (): ActionParticleMemory => ({ carrying: false, lifting: false, strikeAt: -1, speechAt: -1 });
 export interface ActionParticleEvent { readonly action: ActionParticleId; readonly tick: number; readonly tx?: number; readonly tz?: number; readonly ty?: number; readonly tint?: number }
 /** Events of one human between two snapshots; updates the memory. The first
  * snapshot of an actor only records its state (no event for the past). */
 export function actionParticleEvents(memory: ActionParticleMemory | undefined, pawn: Pawn, tick: number, lookup: ActionParticleLookup,
   out: ActionParticleEvent[]): ActionParticleMemory {
   const next = memory ?? emptyActionParticleMemory();
-  const haul = pawn.haul, carrying = !!haul && haul.carryPileId !== null, lifting = pawn.rescue?.phase === 'carry';
-  const strike = pawn.melee?.strike;
+  const haul = pawn.haul, carrying = !!haul && haul.carryPileId !== null;
+  const lifting = pawn.rescue?.phase === 'carry' || pawn.animalRescue?.phase === 'carry'
+    || pawn.cryptosleepTask?.phase === 'carry' || pawn.shipCasketTask277?.phase === 'carry';
+  const strike = pawn.melee?.strike, speech = pawn.social?.last;
   if (memory) {
-    if (haul && memory.haulPhase === 'pickup' && haul.phase === 'deliver' && carrying) out.push({ action: 'haul-pickup', tick });
+    if (carrying && !memory.carrying) out.push({ action: 'haul-pickup', tick, tx: haul?.pickupCell?.x, tz: haul?.pickupCell?.z });
     else if (memory.carrying && !carrying && pawn.state !== 'dead') out.push({ action: 'haul-drop', tick });
     if (lifting && !memory.lifting) out.push({ action: 'rescue-lift', tick });
+    if (speech?.initiated && speech.tick > memory.speechAt && pawn.state !== 'dead'
+      && (speech.kind === 'chitchat' || speech.kind === 'deep-talk' || speech.kind === 'kind-words' || speech.kind === 'insult'))
+      out.push({ action: 'chitchat', tick: speech.tick });
     if (strike && strike.outcome === 'hit' && strike.atCore !== memory.strikeAt) {
       // The lunge peaks 0.125 s after the strike (PawnLayer: sin(4π·Δt)).
       const at = strike.atCore / 10 + .125 * TICKS_PER_SECOND;
@@ -575,7 +630,8 @@ export function actionParticleEvents(memory: ActionParticleMemory | undefined, p
       }
     }
   }
-  next.haulPhase = haul?.phase ?? ''; next.carrying = carrying; next.lifting = lifting; next.strikeAt = strike?.atCore ?? -1;
+  next.carrying = carrying; next.lifting = lifting; next.strikeAt = strike?.atCore ?? -1;
+  next.speechAt = Math.max(next.speechAt, speech?.tick ?? -1);
   return next;
 }
 
@@ -612,16 +668,21 @@ export function placeActionParticles(rule: PlacementRule, pose: ParticlePose, ch
     case 'hands-low': return set(pose.x + fx * .45, pose.y + .3, pose.z + fz * .45, fx, fz);
     case 'hands': return set(pose.x + fx * .36, pose.y + 1, pose.z + fz * .36, fx, fz);
     case 'bench': return hasTarget ? set(tx, (choice.ty ?? .82) + .06, tz, wx, wz, choice.ty !== undefined && choice.ty > .3 ? choice.ty : 0) : set(pose.x + fx * .4, pose.y + .9, pose.z + fz * .4, -fx, -fz);
-    case 'mouth': return set(pose.x + fx * .26, pose.y + (choice.seated ? 1.08 : 1.38), pose.z + fz * .26, fx, fz, choice.seated ? pose.y + .76 : pose.y);
+    case 'mouth': return set(pose.x + fx * .33, pose.y + (choice.seated ? 1.08 : 1.38), pose.z + fz * .33, fx, fz, choice.seated ? pose.y + .76 : pose.y);
     case 'sleeper-head': return set(pose.x - fx * .7, pose.y + .58, pose.z - fz * .7, 0, 0);
     case 'animal-rest': return set(pose.x + fx * .35, pose.y + .5, pose.z + fz * .35, 0, 0);
     case 'patient': return set(tx, .66, tz, wx, wz, .5);
     case 'animal-body': return set(tx + wx * .2, .5, tz + wz * .2, wx, wz, 0);
+    // Offset from the line between the two bodies, into the space beside
+    // the hands. The rig would otherwise occlude both contact sprites.
+    case 'udder': return set(tx + wx * .47 + wz * .44, .64, tz + wz * .47 - wx * .44, wx + wz, wz - wx, .10);
+    case 'fleece': return set(tx + wx * .36 + wz * .40, 1.15, tz + wz * .36 - wx * .40, wx + wz, wz - wx, 0);
     case 'animal-head': return set(tx + wx * .35, .55, tz + wz * .35, wx, wz, 0);
     case 'muzzle': return set(pose.x + fx * .42, pose.y + .25, pose.z + fz * .42, fx, fz);
     case 'fire': return set(tx, .28, tz, wx, wz, 0);
-    case 'feet': return set(pose.x + fx * .45, pose.y + .2, pose.z + fz * .45, fx, fz);
+    case 'feet': return hasTarget ? set(tx, .2, tz, fx, fz, 0) : set(pose.x + fx * .45, pose.y + .2, pose.z + fz * .45, fx, fz);
     case 'hit-target': return hasTarget ? set(tx, choice.ty ?? .9, tz, -wx, -wz, 0) : set(pose.x + fx * .7, choice.ty ?? .9, pose.z + fz * .7, fx, fz);
+    case 'above-head': return set(pose.x + fx * .17, pose.y + (choice.ty ?? 2.22), pose.z + fz * .17, fx, fz);
   }
 }
 
@@ -680,7 +741,7 @@ export function sampleActionParticle(action: ActionParticleSpec, slot: number, a
   const x = x0 + ux * horizontal * travel + uz * sway, z = z0 + uz * horizontal * travel - ux * sway;
   const fall = y0 + vy * t - .5 * channel.gravity * t * t, y = channel.land ? Math.max(anchor.ground + .01, fall) : fall;
   const size = Math.max(channel.size[0] + (channel.size[1] - channel.size[0]) * r(8), minSize * (.85 + .3 * r(8))) * (1 + channel.growth * age / channel.life);
-  const spinSign = r(9) < .5 ? -1 : 1, rotation = r(10) * TIME_WRAP + spinSign * channel.spin * t;
+  const spinSign = r(9) < .5 ? -1 : 1, rotation = channel.spin ? r(10) * TIME_WRAP + spinSign * channel.spin * t : 0;
   const fadeIn = channel.fadeIn > 0 ? Math.min(1, age / channel.fadeIn) : 1, fadeOut = channel.fadeOut > 0 ? Math.min(1, (channel.life - age) / channel.fadeOut) : 1;
   const family = familyInfo(channel.family), cell = FAMILY_FIRST_CELL[channel.family] + Math.min(family.variants - 1, Math.floor(r(11) * family.variants));
   return { x, y, z, size, rotation, alpha: Math.max(0, fadeIn * fadeOut), cell, channel: channelIndex };

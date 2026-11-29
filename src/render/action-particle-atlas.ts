@@ -329,6 +329,13 @@ const PAINTERS: Readonly<Record<ParticleFamily, FamilyPainter>> = {
     for (let i = 0; i < 4; i++) p.paint(subtract(circle((rand(f, v, i) - .5) * .8, (rand(f, v, i + 5) - .5) * .7, .14), circle((rand(f, v, i) - .5) * .8, (rand(f, v, i + 5) - .5) * .7, .08)),
       { color: hex(0xc9bea4), ink: 0, opacity: .6 });
   },
+  speech: (p, v) => {
+    p.clear(hex(0xe0f0ec));
+    const tail = polygon([[-.46, -.24], [-.52, -.63], [-.14, -.35]]);
+    p.paint(union(ellipse(0, .1, .73, .45, v ? .08 : -.1), tail),
+      { color: facet(hex(0xe8f4e9), hex(0x9cc5bf), .3, -.8), ink: .9 });
+    for (const x of [-.34, 0, .34]) p.paint(circle(x, .1, .084), { color: hex(0x4a6872), ink: 0 });
+  },
 };
 
 /** RGBA8 data of both layers (Pastel then Gouache), each ATLAS_WIDTH × ATLAS_HEIGHT. */

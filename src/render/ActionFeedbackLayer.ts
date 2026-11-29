@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, attribute, mix, positionLocal, uv, vec2, vec3, uint } from 'three/tsl';
+import { Fn, If, attribute, mix, positionLocal, uniform, uv, vec2, vec3, uint } from 'three/tsl';
 import type { World, Cell,Job } from '../sim/types';
 import { confirmedRouteEdgeSignature,type ConfirmedIntentRoute } from './confirmed-intent-fields';
 import { pawnPresentationPose } from './pawn-presentation';
@@ -11,6 +11,10 @@ import {readResidentCollectionDirectory379,type ResidentCollectionDirectory379} 
 import {hasOwnedResidentResourceShape379} from '../bridge/resident-resource-section-379';
 import {readSnapshotChanges} from '../bridge/snapshot-changes';
 import {ActionBarResourceCells} from './ActionBarResourceCells';
+import { HAND_GAUGE } from '../ui3d/hand-gauge-style';
+
+const BAR_WIDTH = .76;
+const BAR_HEIGHT = .105;
 
 type Clock=Pick<PawnLayer,'blend'|'travelTime'>;
 type Path491={index:number;id:number;route:readonly Readonly<Cell>[];anchor?:Readonly<Cell>};
@@ -59,6 +63,8 @@ export class ActionFeedbackLayer {
   private pathCapacity=0;
   private pathSignature='';
   private barsDetailVisible=true;
+  private readonly barTrack=uniform(new THREE.Color('#d8c7a6'));
+  private readonly barFill=uniform(new THREE.Color('#9fc4bc'));
   /** Filth thickness seen when each colonist began its current cleaning. */
   private readonly cleaningStart=new Map<number,{filthId:number;thickness:number}>();
   private readonly movingSlots:{slot:number;pawnIndex:number}[]=[];
@@ -73,18 +79,29 @@ export class ActionFeedbackLayer {
   constructor(clock:Clock){
     this.clock=clock;
     const bars=quad();
+    // Trace the paper corners once, in the shared billboard geometry.
+    const corners=bars.getAttribute('position');
+    for(let i=0;i<corners.count;i++){
+      const side=corners.getX(i),edge=corners.getY(i);
+      corners.setXY(i,side+edge*HAND_GAUGE.jitterRatio*BAR_HEIGHT/BAR_WIDTH,edge+side*HAND_GAUGE.jitterRatio);
+    }
     for(const name of poseAttributes)bars.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(4),4));
     (bars.getAttribute('aTravel') as THREE.InstancedBufferAttribute).setW(0,1);
     bars.setAttribute('aAction',new THREE.InstancedBufferAttribute(new Float32Array(2),2));
     bars.setAttribute('aActionAnchor',new THREE.InstancedBufferAttribute(new Float32Array(4),4));
-    const barMaterial=new THREE.SpriteNodeMaterial({depthTest:false,depthWrite:false,transparent:true,opacity:.65});
+    const barMaterial=new THREE.SpriteNodeMaterial({depthTest:false,depthWrite:false,transparent:true,toneMapped:false});
     barMaterial.positionNode=Fn(()=>{
       const anchor=attribute('aActionAnchor','vec4'),pose=pawnPresentationPose(clock);
       return mix(vec3(anchor.x,0,anchor.y),vec3(pose.x,0,pose.z),anchor.z).add(vec3(0,.18,anchor.w));
     })();
-    barMaterial.scaleNode=vec2(attribute('aAction','vec2').y.mul(.76),attribute('aAction','vec2').y.mul(.105));
-    barMaterial.colorNode=uv().x.lessThanEqual(attribute('aAction','vec2').x)
-      .select(vec3(.90,.85,.20),vec3(.17,.18,.17));
+    const action=attribute('aAction','vec2');
+    barMaterial.scaleNode=vec2(action.y.mul(BAR_WIDTH),action.y.mul(BAR_HEIGHT));
+    const paper=uv(),inset=HAND_GAUGE.insetRatio;
+    const left=inset*BAR_HEIGHT/BAR_WIDTH;
+    const right=action.x.mul(1-2*left).add(left);
+    const filled=paper.x.greaterThan(left).and(paper.x.lessThan(right))
+      .and(paper.y.greaterThan(inset)).and(paper.y.lessThan(1-inset));
+    barMaterial.colorNode=filled.select(this.barFill,this.barTrack);
     this.bars=new THREE.Mesh(bars,barMaterial);
     this.bars.name='Measured target action bars - confirmed anchors';
     this.bars.visible=false;
@@ -105,6 +122,11 @@ export class ActionFeedbackLayer {
     this.path.frustumCulled=false;this.path.renderOrder=6;
     this.allocatePath(16);
     this.group.add(this.path,this.bars);
+  }
+
+  setBarPalette(track:string,fill:string):void {
+    this.barTrack.value.set(track);
+    this.barFill.value.set(fill);
   }
 
   /** Called after PawnLayer.update. Its source may change only when the pawn

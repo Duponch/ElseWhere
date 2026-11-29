@@ -4,6 +4,7 @@ import {drawJournalPictogram} from '../ui/journal-pictograms';
 import {drawPictoInBox} from '../ui/picto-artwork';
 import {NATIVE_INK,NATIVE_LINE,NATIVE_TEXT,NATIVE_WINDOW,type NativeTextRole} from './native-ui-scale';
 import {paintScrollLane} from './native-scrollbar';
+import {HAND_GAUGE} from './hand-gauge-style';
 
 /** The inner pages of the inspector tabs (RimWorld `ITab_Pawn_*`,
  * `NeedsCardUtility`, `HealthCardUtility`, `SocialCardUtility`): one fixed card
@@ -135,7 +136,7 @@ function paintText(ctx:CanvasRenderingContext2D,item:CardText,ox:number,oy:numbe
 /** A rectangle traced by hand, as Elsewhere's other gauges (`drawHandRect`),
  * with a jitter bounded by the bar's height so thin bars stay clean. */
 function handRect(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,fill:string,rng:()=>number):void{
-  const amp=Math.min(1.1,h*.08),j=()=>(rng()-.5)*2*amp;
+  const amp=Math.min(HAND_GAUGE.maxJitter,h*HAND_GAUGE.jitterRatio),j=()=>(rng()-.5)*2*amp;
   const pts=[x+j(),y+j(),x+w+j(),y+j(),x+w+j(),y+h+j(),x+j(),y+h+j()];
   ctx.beginPath();ctx.moveTo(pts[0]!,pts[1]!);ctx.lineTo(pts[2]!,pts[3]!);ctx.lineTo(pts[4]!,pts[5]!);ctx.lineTo(pts[6]!,pts[7]!);ctx.closePath();
   ctx.fillStyle=fill;ctx.fill();
@@ -144,7 +145,7 @@ function handRect(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:numb
 export function paintHandGauge(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,fill:number,color:string,rng:()=>number):void{
   ctx.save();
   handRect(ctx,x,y,w,h,NATIVE_INK.gaugeBack,rng);
-  const inset=Math.min(1.5,h*.12),amount=Math.min(1,Math.max(0,fill));
+  const inset=Math.min(HAND_GAUGE.maxInset,h*HAND_GAUGE.insetRatio),amount=Math.min(1,Math.max(0,fill));
   if(amount>0)handRect(ctx,x+inset,y+inset,Math.max(.5,(w-inset*2)*amount),h-inset*2,color,rng);
   ctx.restore();
 }
