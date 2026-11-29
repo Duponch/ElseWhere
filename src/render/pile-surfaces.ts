@@ -71,8 +71,8 @@ export function pileSurfaces(world:World):ReadonlyMap<number,PileSurface> {
       // no blocking passability, ordinary drop spot) and draws it above the
       // seat (Item altitude over Building). The pile sits on the seat in front
       // of the backrest instead of crossing the chair from the floor.
-      :type==='dining-chair'?seatSurface(s,WORLD_SCALE.stoolHeight+.08,.03)
-      :type==='armchair'?seatSurface(s,.44,.08):type==='couch'?seatSurface(s,.51,.08)
+      :type==='dining-chair'?seatSurface(s,WORLD_SCALE.stoolHeight,.03)
+      :type==='armchair'?seatSurface(s,WORLD_SCALE.stoolHeight,.08):type==='couch'?seatSurface(s,WORLD_SCALE.stoolHeight,.08)
       :type==='end-table'?{x:0,y:WORLD_SCALE.tableHeight,z:0,scale:.6,scaleHeight:true}
       :type==='hopper'?{x:0,y:.14,z:0,scale:.72}:type==='horseshoes'?{x:-.18,y:0,z:.15,scale:.6}:undefined;
     if(surface)for(const c of footprintCells(s))surfaces.set(c.z*world.width+c.x,surface);

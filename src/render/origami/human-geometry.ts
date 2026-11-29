@@ -130,13 +130,19 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
     box(`weapon-${variant.item}-${i}`,[part.size[2]*inv/PAWN_MODEL_SCALE,part.size[0]*inv/PAWN_MODEL_SCALE,part.size[1]*inv/PAWN_MODEL_SCALE],[(.205+part.center[2]/PAWN_MODEL_SCALE)*inv,(.68+(long?1:-1)*part.center[0]/PAWN_MODEL_SCALE)*inv,part.center[1]*inv/PAWN_MODEL_SCALE],0,[0,.61*inv,0],variant.dye,P.steel,part.color);
   }
   const hand:HumanPoint=[.32,.82,.05],shoulder:HumanPoint=[.32,1.12,0];
-  const tool=(id:string,size:HumanPoint,offset:HumanPoint,dye:number,profile:HumanPaintProfile,color:number,roll=0)=>box(id,size,[hand[0]+offset[0],hand[1]+offset[1],hand[2]+offset[2]],3,shoulder,dye,profile,color,roll);
-  for(const [name,dye]of [['axe',-30],['pickaxe',-31],['sickle',-32]] as const)tool(`work-${name}-handle`,[.045,name==='sickle'?.45:.72,.047],[0,.14,0],dye,P.wood,0x7d4e2d);
+  // The arm hangs below the shoulder and is swung forward by up to ~80 degrees
+  // while working, so the tool's local +Y ends up pointing back at the body.
+  // The head therefore sits on the -Y side of the hand (away from the body once
+  // the arm is raised), and the grip is close to the butt end of the handle.
+  // `tool` mirrors the authored offsets across the hand and shifts them by
+  // `drop`; rolls are negated by that mirror.
+  const tool=(id:string,size:HumanPoint,offset:HumanPoint,dye:number,profile:HumanPaintProfile,color:number,roll=0,drop=.12)=>box(id,size,[hand[0]+offset[0],hand[1]-offset[1]-drop,hand[2]+offset[2]],3,shoulder,dye,profile,color,-roll);
+  for(const [name,dye]of [['axe',-30],['pickaxe',-31],['sickle',-32]] as const)tool(`work-${name}-handle`,[.045,name==='sickle'?.45:.72,.047],[0,.14,0],dye,P.wood,0x7d4e2d,0,name==='sickle'?0:.12);
   tool('work-axe-blade',[.26,.20,.053],[.105,.43,0],-30,P.steel,0x6c767d);
   tool('work-axe-poll',[.088,.12,.07],[-.053,.43,0],-30,P.steel,0x4c5459);
   tool('work-pickaxe-left',[.295,.065,.065],[-.083,.43,0],-31,P.steel,0x6c767d,-.12);
   tool('work-pickaxe-right',[.26,.054,.054],[.183,.406,0],-31,P.steel,0x6c767d,-.26);
-  for(const [i,part]of ([[[.188,.053,.038],[.065,.283,0],.20],[[.142,.047,.035],[.206,.336,0],.55],[[.106,.041,.033],[.277,.418,0],1.03],[[.083,.033,.028],[.277,.495,0],1.75]] as const).entries())tool(`work-sickle-blade-${i}`,part[0],part[1],-32,P.steel,0x6c767d,part[2]);
+  for(const [i,part]of ([[[.188,.053,.038],[.065,.283,0],.20],[[.142,.047,.035],[.206,.336,0],.55],[[.106,.041,.033],[.277,.418,0],1.03],[[.083,.033,.028],[.277,.495,0],1.75]] as const).entries())tool(`work-sickle-blade-${i}`,part[0],part[1],-32,P.steel,0x6c767d,part[2],0);
   return parts;
 }
 

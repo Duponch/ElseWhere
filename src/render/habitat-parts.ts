@@ -48,7 +48,7 @@ export function habitatParts(world: World): Placement[] {
       case 'shelf':case 'small-shelf': parts.push(...shelfParts(structure,body,trim));break;
       case 'bookcase':case 'small-bookcase': bookcaseParts(add,kind==='bookcase'?1.9:.9,body,trim);break;
       case 'dining-chair': {
-        const seat = WORLD_SCALE.stoolHeight + 0.03;
+        const seat = WORLD_SCALE.stoolHeight - 0.05; // slab top = the shared seat height
         add(0, seat, 0, 0.62, 0.10, 0.62);
         for (const dx of [-0.23, 0.23]) for (const dz of [-0.23, 0.23]) add(dx, seat / 2, dz, 0.08, seat, 0.08, trim);
         // Orientation zero faces +z; the backrest belongs behind that face.
@@ -56,7 +56,7 @@ export function habitatParts(world: World): Placement[] {
         break;
       }
       case 'armchair': {
-        const seat = 0.37;
+        const seat = 0.38;
         add(0, seat, 0.03, 0.78, 0.14, 0.78, trim);
         for (const dx of [-0.31, 0.31]) add(dx, 0.53, 0.04, 0.15, 0.36, 0.72);
         for (const dx of [-0.29, 0.29]) for (const dz of [-0.28, 0.28]) add(dx, seat / 2, dz, 0.10, seat, 0.10, trim);
@@ -65,9 +65,9 @@ export function habitatParts(world: World): Placement[] {
       }
       case 'couch': {
         // Schema 365: the two-seat couch, two cushions on one frame (local X is its long side).
-        const seat = 0.37;
+        const seat = 0.33;
         add(0, seat, 0.03, 1.78, 0.14, 0.78, trim);
-        for (const dx of [-0.45, 0.45]) add(dx, 0.47, 0.06, 0.84, 0.08, 0.66);
+        for (const dx of [-0.45, 0.45]) add(dx, 0.41, 0.06, 0.84, 0.08, 0.66);
         for (const dx of [-0.91, 0.91]) add(dx, 0.53, 0.04, 0.15, 0.36, 0.72);
         for (const dx of [-0.82, 0.82]) for (const dz of [-0.28, 0.28]) add(dx, seat / 2, dz, 0.10, seat, 0.10, trim);
         add(0, 0.69, -0.31, 1.76, 0.50, 0.12, trim);
@@ -185,7 +185,7 @@ export function habitatPartsForStructure(structure: Structure): Placement[] {
     case 'shelf':case 'small-shelf': parts.push(...shelfParts(structure,body,trim));break;
     case 'bookcase':case 'small-bookcase': bookcaseParts(add,kind==='bookcase'?1.9:.9,body,trim);break;
     case 'dining-chair': {
-      const seat = WORLD_SCALE.stoolHeight + 0.03;
+      const seat = WORLD_SCALE.stoolHeight - 0.05; // slab top = the shared seat height
       add(0, seat, 0, 0.62, 0.10, 0.62);
       for (const dx of [-0.23, 0.23]) for (const dz of [-0.23, 0.23]) add(dx, seat / 2, dz, 0.08, seat, 0.08, trim);
       // Orientation zero faces +z; the backrest belongs behind that face.
@@ -193,7 +193,7 @@ export function habitatPartsForStructure(structure: Structure): Placement[] {
       break;
     }
     case 'armchair': {
-      const seat = 0.37;
+      const seat = 0.38;
       add(0, seat, 0.03, 0.78, 0.14, 0.78, trim);
       for (const dx of [-0.31, 0.31]) add(dx, 0.53, 0.04, 0.15, 0.36, 0.72);
       for (const dx of [-0.29, 0.29]) for (const dz of [-0.28, 0.28]) add(dx, seat / 2, dz, 0.10, seat, 0.10, trim);
@@ -201,9 +201,9 @@ export function habitatPartsForStructure(structure: Structure): Placement[] {
       break;
     }
     case 'couch': {
-      const seat = 0.37;
+      const seat = 0.33;
       add(0, seat, 0.03, 1.78, 0.14, 0.78, trim);
-      for (const dx of [-0.45, 0.45]) add(dx, 0.47, 0.06, 0.84, 0.08, 0.66);
+      for (const dx of [-0.45, 0.45]) add(dx, 0.41, 0.06, 0.84, 0.08, 0.66);
       for (const dx of [-0.91, 0.91]) add(dx, 0.53, 0.04, 0.15, 0.36, 0.72);
       for (const dx of [-0.82, 0.82]) for (const dz of [-0.28, 0.28]) add(dx, seat / 2, dz, 0.10, seat, 0.10, trim);
       add(0, 0.69, -0.31, 1.76, 0.50, 0.12, trim);

@@ -39,7 +39,7 @@ test('portraits project true common-rig triangles with Source nose/jaw/torso, di
   for(const triangle of triangles('reference-left-eye',1)){expect(closed.has(triangle)).toBe(false);expect(dead.has(triangle)).toBe(false);}for(const triangle of triangles('identity-left-closed-eye',1))expect(closed.has(triangle)).toBe(true);
   const absent=points(decode(portraitDataUrl(identity,basic,undefined,'awake',2)));for(const triangle of triangles('reference-right-hand',3))expect(absent.has(triangle)).toBe(false);
   for(const [item,name]of [['cloth-duster','apparel-duster-right'],['cloth-parka','apparel-parka-coat'],['recon-armor','apparel-recon-body']] as const){const actual=points(decode(portraitDataUrl(identity,worn(item))));for(const triangle of triangles(name,0)){expect(normalPoints.has(triangle),item+' must be absent when unequipped').toBe(false);expect(actual.has(triangle),item+' must retain its real resident model').toBe(true);}}
-  for(const triangle of triangles('work-axe-blade',3))expect(normalPoints.has(triangle)).toBe(false);
+  for(const triangle of triangles('work-axe-handle',3))expect(normalPoints.has(triangle)).toBe(false);
   const emp=points(decode(portraitDataUrl(identity,basic,'emp-launcher'))),hand=shape(ORIGAMI_EQUIPMENT_HAND,3),sling=shape(ORIGAMI_EQUIPMENT_SLING,0),place=(p:V)=>origamiEquipmentPoint('emp-launcher',p,hand,sling,{pose:0,activity:0,equipment:4,cargo:0,reach:0,recoil:0});
   for(const triangle of triangles('weapon-emp-launcher-0',0,place)){expect(normalPoints.has(triangle)).toBe(false);expect(emp.has(triangle)).toBe(true);}
  }finally{source.dispose();defaultContext.dispose();origamiContext.dispose();}

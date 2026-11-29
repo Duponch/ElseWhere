@@ -77,7 +77,7 @@ import { isDiningSeat,seatAt,seatCells,isDiningTable } from '../sim/dining';
 import {targetBuildingPlayerUse263} from '../sim/world-target-building-263';
 import {origamiWorkTool} from './origami/work-tools';
 import {encodeOrigamiEquipment,origamiWeaponVisualSignal,origamiEquipmentPositionNode,ORIGAMI_EQUIPMENT_HAND,ORIGAMI_EQUIPMENT_BELT,ORIGAMI_EQUIPMENT_SLING} from './origami/equipment-pose';
-import {ORIGAMI_HUMAN_BIND,ORIGAMI_DUSTER_DYE,ORIGAMI_PARKA_DYE,ORIGAMI_RECON_ARMOR_DYE,COWBOY_HAT_DYE353,BOWLER_HAT_DYE353,humanReferencePaintProfiles} from './origami/human-geometry';
+import {HUMAN_REFERENCE_SCALE,ORIGAMI_HUMAN_BIND,ORIGAMI_DUSTER_DYE,ORIGAMI_PARKA_DYE,ORIGAMI_RECON_ARMOR_DYE,COWBOY_HAT_DYE353,BOWLER_HAT_DYE353,humanReferencePaintProfiles} from './origami/human-geometry';
 import {APPAREL} from '../sim/apparel-rules';
 import { adjacentTable } from '../sim/dining';
 import { CARRY_CAPACITY, footprintCells } from '../sim/definitions';
@@ -259,7 +259,7 @@ export class PawnLayer {
   private readonly humanBind=(()=>{
     if(!this.referenceRig)return {hip:.61,foot:.11,kneeSpan:.21,seatedHip:.605,crouchHip:.49,crouchZ:.075,kneelHip:.48,lieCenter:.65,gunY:1.02,gunZ:.45,pistolY:.99,pistolZ:.44,weaponXScale:1};
     const bind=ORIGAMI_HUMAN_BIND,legScale=(bind.hipY-bind.footY)/(.61-.11),armDelta=(bind.shoulderY-bind.handY)-(1.01-.62);
-    return {hip:bind.hipY,foot:bind.footY,kneeSpan:bind.hipY-bind.kneeY,seatedHip:bind.hipY-.005,crouchHip:bind.hipY-.12*legScale,crouchZ:.075*legScale,kneelHip:bind.hipY-.13*legScale,lieCenter:bind.hipY+.04*legScale,gunY:bind.shoulderY+.01,gunZ:.45+armDelta,pistolY:bind.shoulderY-.02,pistolZ:.44+armDelta,weaponXScale:bind.shoulderX/.23};
+    return {hip:bind.hipY,foot:bind.footY,kneeSpan:bind.hipY-bind.kneeY,seatedHip:bind.hipY-.11*HUMAN_REFERENCE_SCALE,crouchHip:bind.hipY-.12*legScale,crouchZ:.075*legScale,kneelHip:bind.hipY-.13*legScale,lieCenter:bind.hipY+.04*legScale,gunY:bind.shoulderY+.01,gunZ:.45+armDelta,pistolY:bind.shoulderY-.02,pistolZ:.44+armDelta,weaponXScale:bind.shoulderX/.23};
   })();
   /** Lying, the hip root is lieCenter from the feet and LIE_HEAD_TOP from the
    * crown: this is the crown's distance from the root along the bed. */
