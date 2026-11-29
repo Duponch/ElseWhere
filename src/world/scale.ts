@@ -17,7 +17,7 @@ export const WORLD_SCALE = Object.freeze({
   tableWidth: 0.94,
   tableLength: 1.94,
   horseshoeHeight: 0.6,
-  stoolHeight: 0.45,
+  stoolHeight: 0.30,
   stoolWidth: 0.42,
   bedWidth: 0.84,
   bedLength: 1.9,

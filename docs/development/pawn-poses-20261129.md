@@ -31,7 +31,14 @@ La pose suppose un siège unique à `stoolHeight` : les meubles sont alignés su
 Typage vert ; tests de meubles, de surfaces et de portrait verts. Captures dans `tmp/ui-polish/` (page des animations pour l'assise, jeu
 pour les outils).
 
+## Suite : pieds au sol (même jour)
+
+Les angles de genou ne peuvent pas rapprocher les pieds du sol : sous la hanche, le bas de jambe ne mesure que 0,366 (monde) et
+la cuisse repose sur le siège, donc les pieds pendaient à ~0,2. Sans changer les proportions, la hauteur de siège est abaissée :
+`WORLD_SCALE.stoolHeight` 0,45 -> 0,30 (siège proportionné à ce modèle à jambes courtes, pieds à ~0,05 du sol). Meubles recalés
+sur cette valeur (`habitat-parts.ts` : dalles, coussins, accoudoirs, dossiers abaissés de 0,15) ; surfaces de piles déjà liées à `stoolHeight`.
+Test `retours-20261122-visual-selection` mis à jour (surface = hauteur de siège). Captures : page des animations (vue latérale) et jeu.
+
 ## Reste
 
-Les pieds pendent un peu au-dessus du sol assis (jambe trop courte pour cette cuisse), sans solution propre sans
-changer la proportion du modèle. La page `animations.html` n'affiche pas les outils (non étudié).
+La page `animations.html` n'affiche pas les outils. Le siège est plus bas par rapport aux tables (0,76) : mains un peu plus bas qu'avant.

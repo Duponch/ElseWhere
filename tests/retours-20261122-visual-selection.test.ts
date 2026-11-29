@@ -96,15 +96,15 @@ describe('item 12 · an item lying on a seat is drawn on the seat',()=>{
     const world=bareWorld(12);
     const chair=structure(world,'dining-chair',2,2,0),turned=structure(world,'dining-chair',4,2,1),armchair=structure(world,'armchair',6,2,2),table=structure(world,'end-table',8,2,0);
     const surfaces=pileSurfaces(world),at=(s:Structure)=>surfaces.get(s.z*world.width+s.x)!;
-    expect(at(chair)).toMatchObject({y:WORLD_SCALE.stoolHeight+.08,scaleHeight:true});expect(at(chair).z).toBeCloseTo(.03,12);expect(at(chair).x).toBeCloseTo(0,12);
+    expect(at(chair)).toMatchObject({y:WORLD_SCALE.stoolHeight,scaleHeight:true});expect(at(chair).z).toBeCloseTo(.03,12);expect(at(chair).x).toBeCloseTo(0,12);
     expect(at(turned).x).toBeCloseTo(.03,12);expect(at(turned).z).toBeCloseTo(0,12);
-    expect(at(armchair).y).toBe(.44);expect(at(armchair).z).toBeCloseTo(-.08,12);
+    expect(at(armchair).y).toBe(WORLD_SCALE.stoolHeight);expect(at(armchair).z).toBeCloseTo(-.08,12);
     expect(at(table).y).toBe(WORLD_SCALE.tableHeight);
     // The chunk's lowest part now starts on the seat top instead of the floor.
     const placed=pileParts([{x:2,z:2,kind:'chunk',item:'limestone-chunk',quantity:1,supplied:false,surface:at(chair)}]);
     const ground=pileParts([{x:2,z:2,kind:'chunk',item:'limestone-chunk',quantity:1,supplied:false}]);
     const bottom=(parts:typeof placed)=>Math.min(...parts.map(p=>p.y-(p.sy??1)/2));
-    expect(placed.length).toBeGreaterThan(0);expect(bottom(placed)).toBeGreaterThan(bottom(ground)+.4);
+    expect(placed.length).toBeGreaterThan(0);expect(bottom(placed)).toBeGreaterThan(bottom(ground)+WORLD_SCALE.stoolHeight-.05);
   });
 });
 
