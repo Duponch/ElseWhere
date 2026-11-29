@@ -1,3 +1,7 @@
+import {cameraDollyDirection} from '../ui/physical-keys';
+import {EDGE_SCROLL} from './camera-edge-scroll';
+import {MapLabelBatch} from './MapLabelBatch';
+import {dragMeasures,dragShowsSideLengths} from './drag-measurements';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {readNativeCorePhaseInput297} from '../bridge/native-clone-resident';
 import {readResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379';
@@ -677,6 +681,21 @@ export class SceneRenderCore {
   protected readonly ropes = new RopeLayer();
   protected readonly pawns = new PawnLayer(this.environmentLighting.configure,this.animationDetail,!!this.applicationContext);
   protected readonly actionFeedback = new ActionFeedbackLayer(this.pawns);
+  /** Core DesignationDragger.DraggerOnGUI numbers, rebuilt only when the drag's cells change. */
+  private readonly dragMeasureLabels=new MapLabelBatch({aboveWorld:true});
+  private dragMeasureKey='';
+  private dragMeasureView={camera:0,height:0,verticalScale:0};
+  private showDragMeasures(action:string,line:boolean,from:Cell,to:Cell):void{
+    const entries=dragMeasures(from,to,line,dragShowsSideLengths(action,line)).map(measure=>({x:measure.x,y:.35,z:measure.z,label:measure.label}));
+    const key=entries.map(entry=>`${entry.x},${entry.z},${entry.label}`).join('|');if(key===this.dragMeasureKey)return;
+    this.dragMeasureKey=key;this.dragMeasureLabels.update(entries);
+  }
+  /** Core MultiPawnGotoController.Draw: the destinations along a dragged goto line. */
+  protected showGotoLine(cells:readonly Cell[]|null):void{
+    const world=this.world;if(!world||!cells?.length){this.areaPreview.hide();return;}
+    this.areaPreview.update(world.width,world.width*world.height,cells.filter(cell=>cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height).map(cell=>cell.z*world.width+cell.x),0x99cf87,world.snow?SNOW_OVERLAY_LIFT:0);
+  }
+  private clearDragMeasures():void{if(!this.dragMeasureKey)return;this.dragMeasureKey='';this.dragMeasureLabels.update([]);}
   private readonly journalBubbles=new PawnJournalBubbles(id=>this.journalBubbleAnchor(id),()=>this.hostPort.now());
   setJournalBubblesEnabled(enabled:boolean):void{this.journalBubbles.setEnabled(enabled);}
   journalBubblesStatus(){return this.journalBubbles.snapshot();}
@@ -967,7 +986,8 @@ export class SceneRenderCore {
     selectionGeometry.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(9),3));
     this.objectSelection = new THREE.Mesh(selectionGeometry,new THREE.MeshBasicNodeMaterial({color:0xfff5d6,side:THREE.DoubleSide,depthTest:false,depthWrite:false,transparent:true,opacity:1,forceSinglePass:true}));
     this.objectSelection.visible=false;this.objectSelection.frustumCulled=false;this.objectSelection.renderOrder=GROUND_OVERLAY_RENDER_ORDER.selection;
-    this.scene.add(this.hover,this.constructionPreview.group,this.constructionGhosts.group,this.objectSelection,this.recreationHints.group,this.actionFeedback.group,this.journalBubbles.mesh,this.actionParticles.group,this.structureVfx.group,this.podRescue.group,this.orbitalDelivery.group,this.startingArrival.group,this.raidPods.group);
+    this.dragMeasureLabels.mesh.name='drag-measure-glyphs';this.dragMeasureLabels.mesh.renderOrder=9;
+    this.scene.add(this.hover,this.constructionPreview.group,this.constructionGhosts.group,this.objectSelection,this.recreationHints.group,this.actionFeedback.group,this.journalBubbles.mesh,this.dragMeasureLabels.mesh,this.actionParticles.group,this.structureVfx.group,this.podRescue.group,this.orbitalDelivery.group,this.startingArrival.group,this.raidPods.group);
     } catch (error) {
       try { this.dispose(); } catch { /* Static create also closes the device. */ }
       throw error;
@@ -1296,7 +1316,6 @@ export class SceneRenderCore {
     if(this.world&&areaBefore!==areaOverlay(tool))this.buildStorage(this.world,false,true);
     if(zonesBefore!==this.ordinaryZonesVisible()){this.zonesTintDirty=true;this.updateSelectedObject();}
     this.syncZoneVisibility();
-    if (tool in STRUCTURE_DEFINITIONS) this.keys.delete('q');
     const color = tool === 'cancel' ? 0xe6876a : tool === 'select' ? 0xf9ebae : 0x9dd9ca;
     (this.hover.material as THREE.MeshBasicNodeMaterial).color.setHex(color);
     this.hostPort.cursor(tool === 'select' ? 'default' : 'crosshair');
@@ -1317,7 +1336,7 @@ export class SceneRenderCore {
     const selecting=this.hostPort.cancelSelection();this.onInteractionCancel(reason);
     const drag = this.areaDrag;
     this.areaDrag = null; this.pointerDown = null; this.areaSignature = ''; this.hoverCell = null;
-    this.constructionIndex = undefined;
+    this.constructionIndex = undefined;this.clearDragMeasures();
     this.onHover(null);
     this.controls.enabled = true;
     if (drag) this.hostPort.releasePointer(drag.pointerId);
@@ -1685,7 +1704,7 @@ export class SceneRenderCore {
     const restoreMechanoids=this.mechanoids.prepare();
     const restoreRopes=this.ropes.prepareForCompile();
     const restoreFeedback=this.actionFeedback.prepareForCompile();
-    const restoreJournalBubbles=this.journalBubbles.prepareForCompile();
+    const restoreJournalBubbles=this.journalBubbles.prepareForCompile(),restoreDragMeasures=this.dragMeasureLabels.prepareForCompile();
     const restoreActionParticles=this.actionParticles.prepareForCompile();
     const restoreStructureVfx=this.structureVfx.prepareForCompile();
     const restoreWind=this.wind.prepareForCompile();
@@ -1757,7 +1776,7 @@ export class SceneRenderCore {
       // restorers must therefore run last to recover their real runtime flag.
       for (const [object, value] of culling) object.frustumCulled = value;
       restoreMechanoids();
-      restoreWind();restorePawnFires();restorePawnCargo();restoreWildlife();restoreAnimalCargo();restoreRopes();restoreFeedback();restoreJournalBubbles();restoreActionParticles();restoreStructureVfx();restoreRoofs();restoreDoors();restoreWalls();restoreCrops();restorePlants();restoreGrass();restoreDesignations();restoreFilth();restoreClouds();restorePrecipitation();
+      restoreWind();restorePawnFires();restorePawnCargo();restoreWildlife();restoreAnimalCargo();restoreRopes();restoreFeedback();restoreJournalBubbles();restoreDragMeasures();restoreActionParticles();restoreStructureVfx();restoreRoofs();restoreDoors();restoreWalls();restoreCrops();restorePlants();restoreGrass();restoreDesignations();restoreFilth();restoreClouds();restorePrecipitation();
       restoreSnow();restoreBoxes();restoreArea();restoreTurretRange();restoreFacilityLinks();restoreMapOutline();restoreHints();restoreOrderRock();restoreConstruction();restoreGhosts();restoreDeep();
       restoreOverview();
       restoreLabels?.();
@@ -2333,6 +2352,13 @@ export class SceneRenderCore {
     this.renderer.info.reset();
     this.hostPort.drawLabels(this.world, this.camera, cellPixels, this.viewportWidth, this.viewportHeight,this.environmentLighting.exploration.field.revision);
     this.journalBubbles.present(this.camera,this.viewportHeight,cellPixels);
+    if(this.dragMeasureKey){
+      const view=this.dragMeasureView,verticalScale=this.camera.projectionMatrix.elements[5]!;
+      if(view.camera!==this.camera.id||view.height!==this.viewportHeight||view.verticalScale!==verticalScale){
+        view.camera=this.camera.id;view.height=this.viewportHeight;view.verticalScale=verticalScale;
+        this.dragMeasureLabels.present(this.camera,this.viewportHeight,cellPixels,0);
+      }
+    }
     if(this.graphicsMeasurement){
       const started=this.hostPort.now();
       try{this.renderScene();}catch(cause){this.cancelGraphicsMeasurement('render-failed');throw cause;}
@@ -2380,20 +2406,28 @@ export class SceneRenderCore {
     });
   }
 
+  /** Core CameraDriver: left Shift multiplies the keyboard and edge dolly by 2.4. */
+  protected cameraBoost=false;
+  /** Screen-edge dolly direction (x right, y up), or null; the DOM owner reads the pointer. */
+  protected edgeDolly():{x:number;y:number}|null{return null;}
   protected moveCamera(dt: number): void {
     // The hidden management tables can contain hundreds of people. Avoid a
     // host-wide modal query every frame when there is no keyboard motion.
-    if (!this.keys.size) return;
+    const edge=this.edgeDolly();
+    if (!this.keys.size&&!edge) return;
     if (!this.hostPort.canMoveCamera()) { this.keys.clear(); return; }
-    let horizontal = 0, vertical = 0;
-    if (this.keys.has('arrowleft') || this.keys.has('q') || this.keys.has('a')) horizontal--;
-    if (this.keys.has('arrowright') || this.keys.has('d')) horizontal++;
-    if (this.keys.has('arrowup') || this.keys.has('z') || this.keys.has('w')) vertical--;
-    if (this.keys.has('arrowdown') || this.keys.has('s')) vertical++;
+    // Core MapDolly_* keys W A S D and the arrows, read by physical position
+    // (event.code): ZQSD on an AZERTY keyboard are the same four keys.
+    let left=false,right=false,up=false,down=false;
+    for(const code of this.keys){const direction=cameraDollyDirection(code);if(direction==='left')left=true;else if(direction==='right')right=true;else if(direction==='up')up=true;else if(direction==='down')down=true;}
+    const keyX=(right?1:0)-(left?1:0),keyY=(up?1:0)-(down?1:0);
+    // The edge dolly is Core's 35 against 50 for the keys; both add before the boost.
+    const horizontal=keyX+(edge?.x??0)*EDGE_SCROLL.rateRatio,vertical=-(keyY+(edge?.y??0)*EDGE_SCROLL.rateRatio);
     if (!horizontal && !vertical) return;
+    const speed=Math.max(Math.abs(horizontal),Math.abs(vertical))*(this.cameraBoost?EDGE_SCROLL.shiftFactor:1);
     const forward = this.controls.target.clone().sub(this.camera.position).setY(0).normalize();
-    const right = new THREE.Vector3(-forward.z, 0, forward.x);
-    const offset = right.multiplyScalar(horizontal).addScaledVector(forward, -vertical).normalize().multiplyScalar(dt * 12 * this.rig.span / (WORLD_SCALE.cameraSpan * 1.06));
+    const side = new THREE.Vector3(-forward.z, 0, forward.x);
+    const offset = side.multiplyScalar(horizontal).addScaledVector(forward, -vertical).normalize().multiplyScalar(speed * dt * 12 * this.rig.span / (WORLD_SCALE.cameraSpan * 1.06));
     this.camera.position.add(offset); this.controls.target.add(offset);
   }
 
@@ -2467,7 +2501,7 @@ export class SceneRenderCore {
       this.surfaceTint.clearPreview();
       this.designations.clearPreview();
       this.clearOrderTargets();
-      this.areaSignature = ''; this.onAreaPreview(null); return;
+      this.areaSignature = ''; this.clearDragMeasures(); this.onAreaPreview(null); return;
     }
     const action = 'allowed' in drag?drag.allowed?'allowed-expand':'allowed-shrink':'action' in drag ? drag.action : drag.kind;
     const signature = `${action}:${drag.from.x}:${drag.from.z}:${cell.x}:${cell.z}`;
@@ -2480,7 +2514,7 @@ export class SceneRenderCore {
     }else if ('action' in drag) {
       const queryWorld=this.areaQueryWorld(drag.action)??world,index=drag.action==='allow'||drag.action==='forbid'?undefined:this.readAreaIndex(queryWorld);
       const result = queryArea(queryWorld, { type: 'area', action: drag.action, from: drag.from, to: cell, ...this.zoneTargetCommand(drag.action), ...(drag.action==='lay-floor'?{floor:this.selectedFloor}:{}) }, index);
-      if (!result.ok) {this.hover.visible=false;this.areaPreview.hide();this.constructionPreview.hide();this.surfaceTint.clearPreview();this.designations.clearPreview();this.clearOrderTargets();this.onAreaPreview(null);return;}
+      if (!result.ok) {this.hover.visible=false;this.areaPreview.hide();this.constructionPreview.hide();this.surfaceTint.clearPreview();this.designations.clearPreview();this.clearOrderTargets();this.clearDragMeasures();this.onAreaPreview(null);return;}
       ({ bounds, cells, skipped } = result);
     } else {
       const line = constructionLineCells(drag.from, cell);
@@ -2493,6 +2527,9 @@ export class SceneRenderCore {
       skipped = line.length-cells.length;
     }
     const width = bounds.maxX - bounds.minX + 1, height = bounds.maxZ - bounds.minZ + 1;
+    // The drag's own corners: a line ends where its cells end, a rectangle at the pointer.
+    const measureEnd='kind' in drag?{x:drag.from.x===bounds.minX?bounds.maxX:bounds.minX,z:drag.from.z===bounds.minZ?bounds.maxZ:bounds.minZ}:cell;
+    this.showDragMeasures('allowed' in drag?'allowed':action,'kind' in drag,drag.from,measureEnd);
     if ('kind' in drag || action === 'lay-floor' || action === 'build-roof' || action === 'build-bridge' || action === 'remove-bridge') {
       this.surfaceTint.clearPreview();
       this.designations.clearPreview();
@@ -2654,7 +2691,7 @@ export class SceneRenderCore {
     this.walls.dispose();
     this.hygiene.dispose();
     this.actionFeedback.dispose();
-    this.journalBubbles.dispose();
+    this.journalBubbles.dispose();this.dragMeasureLabels.dispose();
     this.actionParticles.dispose();
     this.structureVfx.dispose();
     this.podRescue.dispose();this.orbitalDelivery.dispose();

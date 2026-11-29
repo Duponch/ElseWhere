@@ -16,6 +16,8 @@ import {NativeRendererStandby} from './NativeRendererStandby';
 import {NativeFrontBackdrop} from './NativeFrontBackdrop';
 import {normalizeNativeUiScale} from './native-preferences';
 import {NativeHitPose} from './NativeHitPose';
+import {gizmoForKey} from './native-gizmo-hotkeys';
+import {bindingLabel} from '../ui/physical-keys';
 import {PHOTO_PAPER,drawPhotoTape,drawTapedPhoto,photoPrintRect,photoSeed,photoTilt} from './native-photo';
 import {paintScrollLane,paintScrollPill,scrollThumb} from './native-scrollbar';
 import {NativeHoverPreview} from './native-hover-preview';
@@ -52,6 +54,10 @@ const pagePiecePixels=(piece:CardboardPiece):number=>(piece.userData.wPx??0)*(pi
 export interface NativeStageOptions {
   onPanel:(panel:NativePanelId)=>void;
   onEscape:()=>void;
+  /** Escape key on the current page (null: none). True when the host handled
+   * one level itself (Core: the top window, then the armed designator, then
+   * the selection, then the Menu); false keeps the page's own close. */
+  onEscapeKey?:(page:NativePage|null)=>boolean;
   onHudInspectorDismiss?:()=>void;
   onError:(message:string)=>void;
   onGesture?:()=>void;
@@ -377,8 +383,27 @@ export class NativeStage {
     const v=this.getViewportMetrics(),signature=JSON.stringify([v.width,v.height,v.bottomDockHeight,v.leftHudBottom]);if(signature===this.viewportSignature)return;this.viewportSignature=signature;
     this.options.onViewport?.(v.width,v.height,.01,v.bottomDockHeight,v.leftHudBottom);
   }
-  hasOpenGamePage(modalOnly=false):boolean{return this.worldVisible&&!this.frontVisible&&(modalOnly?!!this.page?.modal:!!this.page||!!this.floatMenu);}
-  allowsMapGizmoShortcuts():boolean{return this.worldVisible&&!this.frontVisible&&!this.floatMenu&&!this.dropdown&&!this.editor&&!this.page?.modal&&this.page?.layout==='inspector';}
+  hasOpenGamePage(modalOnly=false):boolean{return this.hudRoot?.visible!==false&&this.worldVisible&&!this.frontVisible&&(modalOnly?!!this.page?.modal:!!this.page||!!this.floatMenu);}
+  allowsMapGizmoShortcuts():boolean{return this.hudRoot?.visible!==false&&this.worldVisible&&!this.frontVisible&&!this.floatMenu&&!this.dropdown&&!this.editor&&!this.page?.modal&&this.page?.layout==='inspector';}
+  /** Core GizmoGridDrawer: the physical key of a shown, enabled gizmo of the
+   * inspect pane activates it, as its click would. */
+  activateGizmoHotKey(code:string):boolean{
+    if(!this.allowsMapGizmoShortcuts())return false;
+    const hit=gizmoForKey(this.pageControls,code);if(!hit)return false;
+    this.gesture();this.activate(hit);this.invalidate();return true;
+  }
+  /** Core ScreenshotModeHandler (F11): the interface is neither drawn nor
+   * hit-tested; the map keeps its own input. */
+  setInterfaceHidden(hidden:boolean):void{if(this.hudRoot.visible===!hidden)return;if(hidden){this.cancelPress();this.closeDropdown();this.clearHint();this.hover(null);if(this.editor)void this.finishEdit(false);}
+    this.hudRoot.visible=!hidden;this.sceneRevision++;this.invalidate();}
+  /** Core CameraDriver.mouseCoveredByUI: a window (an open page or a float
+   * menu) under the pointer; the HUD bars are not windows. */
+  pointerOverWindow(x:number,y:number):boolean{
+    if(this.frontVisible)return true;
+    if(this.hudRoot?.visible===false)return false;
+    const lx=x/this.displayScale,ly=y/this.displayScale;
+    return !!this.page&&this.pageContains(lx,ly)||!!this.floatMenu?.box&&!pressOutsideFloatMenu(this.floatMenu.box,lx,ly);
+  }
   allowsMapSearch():boolean{return this.worldVisible&&!this.frontVisible&&!this.floatMenu&&!this.dropdown&&!this.editor&&!this.page?.modal;}
   focusMapSearchInput():void{
     if(this.page?.layout!=='map-search')return;const hit=this.pageControls.find(hit=>hit.input&&hit.piece.userData.nativeId==='map-search-input');if(hit)this.beginEdit(hit);
@@ -675,7 +700,7 @@ export class NativeStage {
   private overlayRenderer:THREE.WebGPURenderer|undefined;
   renderOverlay(renderer:THREE.WebGPURenderer,now=performance.now()):void{
     this.overlayRenderer=renderer;
-    if(this.closed||this.frontVisible||!this.worldVisible)return;
+    if(this.closed||this.frontVisible||!this.worldVisible||!this.hudRoot.visible)return;
     const animated=this.moving.size>0||this.extraAnimating;
     this.animate(now);
     if(this.cacheEnabled){
@@ -910,6 +935,7 @@ export class NativeStage {
     }this.invalidate();
   }
   private pointerMove(event:PointerEvent):void{
+    if(this.hudRoot?.visible===false&&!this.frontVisible)return;
     this.lastPointer={x:event.clientX/this.displayScale,y:event.clientY/this.displayScale};this.options.onPointer?.(this.lastPointer.x,this.lastPointer.y);
     const bottomOpen=this.lastPointer.y>=this.height-Math.max(14,this.bottomDockHeight+this.bottomOffset*100);
     if(bottomOpen!==this.bottomOpen){this.bottomOpen=bottomOpen;this.extraAnimating=true;this.invalidate();}
@@ -1032,6 +1058,7 @@ export class NativeStage {
     this.hover(menu.controls.find(hit=>hit.control?.id===menu.focus)?.piece??null);
   }
   private pointerDown(event:PointerEvent):void{
+    if(this.hudRoot?.visible===false&&!this.frontVisible)return;
     if(this.editor&&event.target===this.editor)return;
     if(event.isPrimary===false){if(this.frontVisible||this.page?.modal||this.hit(event.clientX,event.clientY))this.swallow(event);return;}
     if(this.floatMenuOutside(event)){this.swallow(event);return;}
@@ -1101,7 +1128,7 @@ export class NativeStage {
     if(event.button===2&&!hit.control?.disabled&&typeof hit.piece.userData.onSecondary==='function'){hit.piece.userData.onSecondary();this.invalidate();return;}
     // Right click on a control that has its own secondary meaning (Core work
     // cells and columns), acted on press like Core's MouseDown.
-    if(event.button===2&&!hit.control?.disabled&&hit.control?.onSecondary){this.secondary(hit,{shift:event.shiftKey});return;}
+    if(event.button===2&&!hit.control?.disabled&&hit.control?.onSecondary){this.secondary(hit,{shift:event.shiftKey,ctrl:event.ctrlKey});return;}
     if(event.button!==0)return;
     if(hit.piece.userData.nativeStatic)return;
     if(hit.control?.disabled)return;
@@ -1112,6 +1139,7 @@ export class NativeStage {
     hit.piece.userData.pressVal=1;this.moving.add(hit.piece);this.invalidate();
   }
   private pointerUp(event:PointerEvent):void{
+    if(this.hudRoot?.visible===false&&!this.frontVisible)return;
     if(this.dismissedPointer===event.pointerId){this.dismissedPointer=undefined;this.swallow(event);return;}
     if(this.reorderDrag?.pointerId===event.pointerId){const drag=this.reorderDrag;this.reorderDrag=undefined;if(drag.began){this.swallow(event);this.finishReorder(drag);return;}}
     if(this.floatMenuDrag){if(this.floatMenuDrag.pointerId===event.pointerId)this.floatMenuDrag=undefined;this.swallow(event);return;}
@@ -1140,7 +1168,7 @@ export class NativeStage {
     const page=this.page,id=hit.control?.id??String(hit.piece.userData.nativeId??'');
     // Core: the time controls never close the inspect pane (second lot of the windows: V486 hid it).
     if(down.outsidePage&&page?.id===down.outsidePage)this.dismissPage();
-    this.activate(hit,false,{shift:event.shiftKey});
+    this.activate(hit,false,{shift:event.shiftKey,ctrl:event.ctrlKey});
   }
   private belongsToPage(hit:Hit|undefined):boolean{if(!hit)return false;if(this.dropdown?.pieces.includes(hit.piece))return true;for(let parent:THREE.Object3D|null=hit.piece;parent;parent=parent.parent)if(parent===this.pageGroup)return true;return false;}
   private dismissPage():void{const page=this.page;if(!page||page.closable===false)return;this.activationSerial++;this.closeDropdown();this.clearHint();try{page.onClose?.();if((!this.frontVisible||!page.onClose)&&!(page.closeOwnsNavigation&&page.onClose))this.options.onEscape();}catch(error){this.options.onError(String(error));}}
@@ -1311,6 +1339,7 @@ export class NativeStage {
     const count=Math.max(1,Math.floor((state.box.height-2*NATIVE_SPACE.inset)/NATIVE_WINDOW.button));if(state.index<state.offset)state.offset=state.index;else if(state.index>=state.offset+count)state.offset=state.index-count+1;this.rebuildDropdown();
   }
   private keyDown(event:KeyboardEvent):void{
+    if(this.hudRoot?.visible===false&&!this.frontVisible)return;
     // A held key must not close a parent or menu restored by its first press.
     if(event.key==='Escape'&&event.repeat){this.swallow(event);return;}
     if(this.floatMenu){
@@ -1320,7 +1349,7 @@ export class NativeStage {
       }
       if(event.key==='Enter'||event.key===' '){
         this.swallow(event);const hit=this.floatMenu.controls.find(item=>item.control?.id===this.floatMenu?.focus);
-        if(hit&&!event.repeat){this.gesture();this.activate(hit,false,{shift:event.shiftKey});}return;
+        if(hit&&!event.repeat){this.gesture();this.activate(hit,false,{shift:event.shiftKey,ctrl:event.ctrlKey});}return;
       }
     }
     if((this.page?.layout==='storage'||this.page?.inspectTab?.id==='storage')&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='f'){
@@ -1335,6 +1364,7 @@ export class NativeStage {
       if(cancel){if(!event.repeat){this.gesture();this.options.onActivate?.('page:cancel');cancel();}return;}
       if(this.page?.closable===false)return;
       if(!event.repeat){this.gesture();this.options.onActivate?.('page:close');}
+      if(this.options.onEscapeKey?.(this.page??null))return;
       if(this.page?.onClose)this.page.onClose();else this.options.onEscape();return;
     }
     if(event.key==='Tab'&&(this.page||this.frontVisible)){
@@ -1344,11 +1374,12 @@ export class NativeStage {
       this.focusNextControl(event.shiftKey?-1:1);return;
     }
     if((event.key==='Enter'||event.key===' ')&&this.focusIndex>=0&&this.page){
-      const hit=this.pageControls.filter(item=>!item.control?.disabled)[this.focusIndex];if(hit){this.swallow(event);if(!event.repeat){this.gesture();this.activate(hit);}}return;
+      const hit=this.pageControls.filter(item=>!item.control?.disabled)[this.focusIndex];if(hit){this.swallow(event);if(!event.repeat){this.gesture();this.activate(hit,false,{shift:event.shiftKey,ctrl:event.ctrlKey});}}return;
     }
     if(this.frontVisible||this.page?.modal){if(!event.repeat)this.gesture();this.swallow(event);}
   }
   private wheel(event:WheelEvent):void{
+    if(this.hudRoot?.visible===false&&!this.frontVisible)return;
     const menu=this.floatMenu,box=menu?.box;
     if(menu&&box&&!pressOutsideFloatMenu(box,event.clientX/this.displayScale,event.clientY/this.displayScale)){
       this.swallow(event);this.setFloatMenuScroll(menu.scroll+(event.deltaMode===1?event.deltaY*NATIVE_LINE.small:event.deltaMode===2?event.deltaY*box.body.height:event.deltaY)/this.displayScale);return;
@@ -2137,8 +2168,10 @@ export class NativeStage {
         /* Preserve the seeded label paint after removing the icon disk. */for(let point=0;point<14;point++)rng();
         // A 75-point gizmo labels in Tiny (Core Command), larger tiles in Small.
         const labelRole:NativeTextRole=cssW<=80?'tiny':'small',lines=wrapNativeText(control.label,cssW-13,this.measure,NATIVE_TEXT[labelRole]).slice(0,2),bandHeight=lines.length>1?(labelRole==='tiny'?25:31):24,bandY=cssH-bandHeight-4;
-        const iconTop=control.caption?21:9;
+        const iconTop=control.caption||control.hotKey?21:9;
         drawNativeActionIconInBox(ctx,control.icon??control.id,9,iconTop,cssW-18,bandY-iconTop-8,ink);
+        // Core Command.GizmoOnGUIInt: the hot key, top left of the gizmo.
+        if(control.hotKey){ctx.save();ctx.font=this.font('tiny',true);ctx.textAlign='left';ctx.fillStyle=NATIVE_INK.subtle;ctx.fillText(bindingLabel(control.hotKey),7,14,cssW/2-8);ctx.restore();}
         ctx.save();ctx.translate(cssW/2,bandY+bandHeight/2);ctx.rotate(this.seed(control.id)%2?.024:-.024);drawHandRect(ctx,-cssW*.46,-bandHeight/2,cssW*.92,bandHeight,PALETTE.creamPaper,ink,1.1,rng);ctx.font=this.font(labelRole,true);lines.forEach((line,index)=>ctx.fillText(line,0,4+(index-(lines.length-1)/2)*(labelRole==='tiny'?11:14),cssW-13));ctx.restore();
         if(control.caption){ctx.font=this.font('tiny',true);ctx.textAlign='right';ctx.fillText(control.caption,cssW-7,14,cssW-12);}
       }else if(style==='card'){
@@ -2214,7 +2247,7 @@ export class NativeStage {
       ctx.restore();
     };
     const piece=this.pagePiece(control.id,{w,h,depth:.046,bevel:.038,uvPadding:1,textureWidth:Math.max(32,Math.ceil(cssW*2)),textureHeight:Math.max(32,Math.ceil(cssH*2)),bgColor:background,seed:this.seed(control.id)%CONTROL_CUT_VARIANTS+1,sharedGeometry:true,interactive:true,drawFn:draw},
-      JSON.stringify([control.label,control.caption,control.passion,control.description,control.icon,control.glyph,control.color,style,node,inset?.icon,!!inset?.disabled,!!control.active,!!control.disabled,!!control.select,this.textFontRevision,control.mark,control.portraitUrl,portraitReady]),x,y,z,control);
+      JSON.stringify([control.label,control.caption,control.passion,control.description,control.icon,control.glyph,control.color,style,node,inset?.icon,!!inset?.disabled,!!control.active,!!control.disabled,!!control.select,this.textFontRevision,control.mark,control.portraitUrl,portraitReady,control.hotKey&&bindingLabel(control.hotKey)]),x,y,z,control);
     piece.userData.nativeStyle=style;piece.userData.active=!!control.active;
     piece.userData.nativeMapToolPose=this.page?.layout==='palette'&&style==='icon';piece.userData.nativeMapToolTitle=control.label;
     // Window tabs and the Architect's categories stay on their row (the active

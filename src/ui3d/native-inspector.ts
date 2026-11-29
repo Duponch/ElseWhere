@@ -1,3 +1,5 @@
+import {adjustedCount} from './native-quantity';
+import {withCoreGizmoHotKeys} from './native-gizmo-hotkeys';
 import {personalJournalEvents} from '../ui/journal-events';
 import {composeThingPane, objectPaneParts, lineOfRow, type PaneGauge, type PaneSpec, type PaneTab} from './native-thing-pane';
 import { stripInspectorAction351 } from '../sim/strip-351';
@@ -194,7 +196,7 @@ export function setNativeInspectorTab(value:string):void {
 }
 let selectionKey = '', subpage: { kind: 'bills' | 'storage' | 'item' | 'anatomy' | 'info'; structureId?: number; stockpileId?: number; itemId?: number; pawnId?: number } | undefined;
 let infoSession:{anchor:string;target:NonNullable<typeof subpage>;view:NativeInfoView;page?:NativePage}|undefined;
-const billDrafts = new Map<string, {settings:BillSettings;baseline:string}>();
+const billEdits = new Map<string, Promise<void>>();
 const billWorkers = new Map<string, BillWorkerOptions283>();
 let storageClipboard: StorageSettings | undefined;
 let storageNavigation: {target:string;search:string;expanded:Set<string>} | undefined;
@@ -205,7 +207,7 @@ const lightCache = new LightEnvironmentCache();
 function resetInspectorDetails():void{
   inspectorInteractionRevision++;identityDialog378=undefined;healthPane='overview';
   logFilter.all=false;logFilter.social=logFilter.combat=true;portraitClothed=true;
-  subpage=undefined;infoSession=undefined;billDrafts.clear();billWorkers.clear();storageNavigation=undefined;feedback='';resetCardScroll();
+  subpage=undefined;infoSession=undefined;billWorkers.clear();storageNavigation=undefined;feedback='';resetCardScroll();
 }
 export function resetNativeInspectorSession():void{resetInspectorDetails();activeTab=null;selectionKey='';}
 
@@ -273,7 +275,7 @@ function numberRow(id: string, label: string, value: number, min: number, max: n
     if(revision===inspectorInteractionRevision&&nativeInspectorSelectionKey(owner.readState?.()??latest)===anchor)repaint();
   };
   return { id, label, value: String(value), input: { value: String(value), kind: 'number', onCommit: apply }, controls: [
-    control(`${id}-less`, '−', () => change(value - 1), disabled || value <= min), control(`${id}-more`, '+', () => change(value + 1), disabled || value >= max),
+    control(`${id}-less`, '−', gesture => change(adjustedCount(value, -1, min, max, gesture)), disabled || value <= min), control(`${id}-more`, '+', gesture => change(adjustedCount(value, 1, min, max, gesture)), disabled || value >= max),
   ] };
 }
 function booleanRow(id: string, label: string, value: boolean, change: (value: boolean) => unknown, disabled = false): NativeRow {
@@ -616,37 +618,64 @@ function billPage(world: World, structure: Structure): NativePage {
   // ITab_Bills: one « add a bill » button that opens the list of recipes.
   const recipeEntries = stationRecipes(structure).map(recipe => { const rule = PRODUCTION_RECIPES[recipe]; return command(`add-bill-${recipe}`, rule.label, { type: 'bill-add', structureId: structure.id, recipe }, full, false, full ? `${BILL_STACK_MAX_COUNT} factures au plus par poste.` : `${rule.label} · Travail de recette ${rule.workTicks} pas locaux nominaux · Ingrédients autorisés : ${rule.inputs.map(item => ITEM_DEFINITIONS[item].label).join(', ')}`); });
   rows.push({ id: 'add-bill', label: '', controls: [selectOf('add-bill', 'Ajouter une facture', '', recipeEntries, full)] });
-  for (const bill of structure.bills ?? []) {
-    const key = `${structure.id}:${bill.id}`; let retained = billDrafts.get(key);
-    // An untouched editor follows confirmed settings (including same-tick
-    // updates and a completed repetition). Actual local edits keep their draft.
-    if (!retained||JSON.stringify(retained.settings)===retained.baseline) {
-      const settings=settingsOf(bill);retained={settings,baseline:JSON.stringify(settings)};billDrafts.set(key,retained);
+  const bills = structure.bills ?? [];
+  for (const [index, bill] of bills.entries()) {
+    const key = `${structure.id}:${bill.id}`;
+    const edit = (mutate: (settings: BillSettings) => void): Promise<void> => {
+      const epoch = latest.epoch, mapId = registeredMapId(world), read = owner.readState;
+      const scope = JSON.stringify([epoch, mapId, world.seed, structure.id, bill.id]);
+      const commit = async () => {
+        const state = read?.() ?? latest, current = state.world;
+        if (!current || state.epoch !== epoch || current.seed !== world.seed || registeredMapId(current) !== mapId) {
+          throw Error('La carte a changé.');
+        }
+        const confirmed = current.structures.find(s => s.id === structure.id)?.bills?.find(b => b.id === bill.id);
+        if (!confirmed) throw Error('Cette facture n’existe plus.');
+        // Bill-update replaces the entire settings object. Rebase each edit on
+        // the worker's publication before preparing the next one.
+        const settings = settingsOf(confirmed);
+        mutate(settings);
+        await send({ type: 'bill-update', structureId: structure.id, billId: bill.id, settings });
+      };
+      const previous = billEdits.get(scope);
+      const pending = previous ? previous.then(commit, commit) : commit();
+      billEdits.set(scope, pending);
+      return pending.finally(() => { if (billEdits.get(scope) === pending) billEdits.delete(scope); });
+    };
+    rows.push({ ...row(`bill-${bill.id}`, `Facture ${bill.id} · ${PRODUCTION_RECIPES[bill.recipe].label}`, `${bill.suspended ? 'Suspendue' : 'Active'}${bill.reservePause?.paused ? ' · Pause de réserve acquise' : ''}`),
+      controls: [
+        command(`bill-up-${bill.id}`, '↑', { type: 'bill-move', structureId: structure.id, billId: bill.id, direction: -1 }, index === 0, false, 'Remonter cette facture'),
+        command(`bill-down-${bill.id}`, '↓', { type: 'bill-move', structureId: structure.id, billId: bill.id, direction: 1 }, index === bills.length - 1, false, 'Descendre cette facture'),
+        command(`bill-remove-${bill.id}`, '×', { type: 'bill-remove', structureId: structure.id, billId: bill.id }, false, false, 'Supprimer cette facture'),
+        billCopyControl(structure.id, bill.id),
+        control(`bill-suspended-${bill.id}`, bill.suspended ? 'Reprendre' : 'Suspendre', () => edit(settings => { settings.suspended = !settings.suspended; }), false, bill.suspended),
+      ] },
+      choices(`bill-mode-${bill.id}`, 'Répéter', bill.mode, ['smelt-weapon', 'smelt-apparel', 'cremate-corpse', 'burn-apparel'].includes(bill.recipe) ? ['times', 'forever'] as const : ['times', 'until', 'forever'] as const, mode => edit(settings => { settings.mode = mode; }), mode => ({ times: 'Faire X fois', until: 'Jusqu’à X en réserve', forever: 'Sans limite' })[mode]),
+      numberRow(`bill-target-${bill.id}`, 'Quantit? X', bill.target, 0, 9999, target => edit(settings => { settings.target = target; })),
+      numberRow(`bill-radius-${bill.id}`, 'Rayon des ingrédients depuis le poste', bill.radius, 0, 999, radius => edit(settings => { settings.radius = radius; })));
+    for (const item of PRODUCTION_RECIPES[bill.recipe].inputs) rows.push(booleanRow(`bill-filter-${bill.id}-${item}`, ITEM_DEFINITIONS[item].label, bill.filters[item] === true, allowed => edit(settings => { settings.filters[item] = allowed; })));
+    if (!['cremate-corpse', 'burn-apparel'].includes(bill.recipe)) rows.push(choices(`bill-destination-${bill.id}`, 'Livraison du produit', bill.destination, ['stockpile', 'drop'] as const, destination => edit(settings => { settings.destination = destination; }), value => value === 'stockpile' ? 'Meilleur stockage' : 'Déposer au sol'));
+    if (bill.smeltFilter) {
+      const filter = bill.smeltFilter;
+      rows.push(numberRow(`smelt-hp-min-${bill.id}`, '?tat minimum (%)', filter.hpMin, 0, filter.hpMax, value => edit(settings => { settings.smeltFilter!.hpMin = value; })), numberRow(`smelt-hp-max-${bill.id}`, '?tat maximum (%)', filter.hpMax, filter.hpMin, 100, value => edit(settings => { settings.smeltFilter!.hpMax = value; })),
+        choices(`smelt-quality-min-${bill.id}`, 'Qualit? minimum', filter.qualityMin, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) <= WEAPON_QUALITIES.indexOf(filter.qualityMax)), value => edit(settings => { settings.smeltFilter!.qualityMin = value; })),
+        choices(`smelt-quality-max-${bill.id}`, 'Qualit? maximum', filter.qualityMax, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) >= WEAPON_QUALITIES.indexOf(filter.qualityMin)), value => edit(settings => { settings.smeltFilter!.qualityMax = value; })));
     }
-    const draft=retained.settings;
-    const edit = (mutate: (settings: BillSettings) => void) => { mutate(draft!); };
-    rows.push({ ...row(`bill-${bill.id}`, `Facture ${bill.id} · ${PRODUCTION_RECIPES[bill.recipe].label}`, `${bill.suspended ? 'Suspendue' : 'Active'}${bill.reservePause?.paused ? ' · Pause de réserve acquise' : ''}`), controls: [billCopyControl(structure.id, bill.id)] },
-      choices(`bill-mode-${bill.id}`, 'Répéter', draft.mode, ['smelt-weapon', 'smelt-apparel', 'cremate-corpse', 'burn-apparel'].includes(bill.recipe) ? ['times', 'forever'] as const : ['times', 'until', 'forever'] as const, mode => edit(settings => { settings.mode = mode; }), mode => ({ times: 'Faire X fois', until: 'Jusqu’à X en réserve', forever: 'Sans limite' })[mode]),
-      numberRow(`bill-target-${bill.id}`, 'Quantité X', draft.target, 0, 9999, target => edit(settings => { settings.target = target; })),
-      booleanRow(`bill-suspended-${bill.id}`, 'Suspendre', draft.suspended, suspended => edit(settings => { settings.suspended = suspended; })),
-      numberRow(`bill-radius-${bill.id}`, 'Rayon des ingrédients depuis le poste', draft.radius, 0, 999, radius => edit(settings => { settings.radius = radius; })));
-    for (const item of PRODUCTION_RECIPES[bill.recipe].inputs) rows.push(booleanRow(`bill-filter-${bill.id}-${item}`, ITEM_DEFINITIONS[item].label, draft.filters[item] === true, allowed => edit(settings => { settings.filters[item] = allowed; })));
-    if (!['cremate-corpse', 'burn-apparel'].includes(bill.recipe)) rows.push(choices(`bill-destination-${bill.id}`, 'Livraison du produit', draft.destination, ['stockpile', 'drop'] as const, destination => edit(settings => { settings.destination = destination; }), value => value === 'stockpile' ? 'Meilleur stockage' : 'Déposer au sol'));
-    if (draft.smeltFilter) {
-      const filter = draft.smeltFilter;
-      rows.push(numberRow(`smelt-hp-min-${bill.id}`, 'État minimum (%)', filter.hpMin, 0, filter.hpMax, value => { filter.hpMin = value; }), numberRow(`smelt-hp-max-${bill.id}`, 'État maximum (%)', filter.hpMax, filter.hpMin, 100, value => { filter.hpMax = value; }),
-        choices(`smelt-quality-min-${bill.id}`, 'Qualité minimum', filter.qualityMin, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) <= WEAPON_QUALITIES.indexOf(filter.qualityMax)), value => { filter.qualityMin = value; }),
-        choices(`smelt-quality-max-${bill.id}`, 'Qualité maximum', filter.qualityMax, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) >= WEAPON_QUALITIES.indexOf(filter.qualityMin)), value => { filter.qualityMax = value; }));
-    }
-    if (draft.cremationFilter) for (const [field, label] of [['colonists', 'Colons'], ['strangers', 'Étrangers'], ['fresh', 'Corps frais'], ['rotting', 'Corps pourris'], ['desiccated', 'Corps desséchés']] as const) rows.push(booleanRow(`cremate-${bill.id}-${field}`, label, draft.cremationFilter[field], value => { draft!.cremationFilter![field] = value; }));
+    if (bill.cremationFilter) for (const [field, label] of [['colonists', 'Colons'], ['strangers', 'Étrangers'], ['fresh', 'Corps frais'], ['rotting', 'Corps pourris'], ['desiccated', 'Corps desséchés']] as const) rows.push(booleanRow(`cremate-${bill.id}-${field}`, label, bill.cremationFilter[field], value => edit(settings => { settings.cremationFilter![field] = value; })));
     if (isSchema278OrLater(world.schemaVersion) && isApparelCountRecipe278(bill.recipe)) {
-      const filter = draft.apparelCount;
-      rows.push(booleanRow(`apparel-reserve-${bill.id}`, 'Filtrer la réserve de vêtements', !!filter, enabled => { if (enabled) draft!.apparelCount = newApparelCountFilter278(world.schemaVersion); else delete draft!.apparelCount; }));
-      if (filter) rows.push(numberRow(`reserve-hp-min-${bill.id}`, 'Réserve · état minimum (%)', filter.hpMin, 0, filter.hpMax, value => { filter.hpMin = value; }), numberRow(`reserve-hp-max-${bill.id}`, 'Réserve · état maximum (%)', filter.hpMax, filter.hpMin, 100, value => { filter.hpMax = value; }),
-        choices(`reserve-quality-min-${bill.id}`, 'Réserve · qualité minimum', filter.qualityMin, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) <= WEAPON_QUALITIES.indexOf(filter.qualityMax)), value => { filter.qualityMin = value; }),
-        choices(`reserve-quality-max-${bill.id}`, 'Réserve · qualité maximum', filter.qualityMax, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) >= WEAPON_QUALITIES.indexOf(filter.qualityMin)), value => { filter.qualityMax = value; }), booleanRow(`reserve-equipped-${bill.id}`, 'Inclure les vêtements portés et en inventaire personnel', filter.includeEquipped, value => { filter.includeEquipped = value; }));
-      // Schema 374: Core's "include tainted" (Dialog_BillConfig), off by default.
-      if (filter && isBillTaintedSchema374(world.schemaVersion)) rows.push(booleanRow(`reserve-tainted-${bill.id}`, 'Compter les vêtements de mort', filter.includeTainted374 !== false, value => { filter.includeTainted374 = value; }));
+      const filter = bill.apparelCount;
+      const changeFilter = (mutate: (filter: NonNullable<BillSettings['apparelCount']>) => void) => edit(settings => {
+        if (!settings.apparelCount) throw Error('Le filtre de vêtements a changé.');
+        mutate(settings.apparelCount);
+      });
+      rows.push(booleanRow(`apparel-reserve-${bill.id}`, 'Filtrer la réserve de vêtements', !!filter, enabled => edit(settings => {
+        if (enabled) settings.apparelCount ??= newApparelCountFilter278(world.schemaVersion);
+        else delete settings.apparelCount;
+      })));
+      if (filter) rows.push(numberRow(`reserve-hp-min-${bill.id}`, 'Réserve · état minimum (%)', filter.hpMin, 0, filter.hpMax, value => changeFilter(filter => { filter.hpMin = value; })), numberRow(`reserve-hp-max-${bill.id}`, 'Réserve · état maximum (%)', filter.hpMax, filter.hpMin, 100, value => changeFilter(filter => { filter.hpMax = value; })),
+        choices(`reserve-quality-min-${bill.id}`, 'Réserve · qualité minimum', filter.qualityMin, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) <= WEAPON_QUALITIES.indexOf(filter.qualityMax)), value => changeFilter(filter => { filter.qualityMin = value; })),
+        choices(`reserve-quality-max-${bill.id}`, 'Réserve · qualité maximum', filter.qualityMax, WEAPON_QUALITIES.filter(value => WEAPON_QUALITIES.indexOf(value) >= WEAPON_QUALITIES.indexOf(filter.qualityMin)), value => changeFilter(filter => { filter.qualityMax = value; })), booleanRow(`reserve-equipped-${bill.id}`, 'Inclure les vêtements portés et en inventaire personnel', filter.includeEquipped, value => changeFilter(filter => { filter.includeEquipped = value; })));
+      if (filter && isBillTaintedSchema374(world.schemaVersion)) rows.push(booleanRow(`reserve-tainted-${bill.id}`, 'Compter les vêtements de mort', filter.includeTainted374 !== false, value => changeFilter(filter => { filter.includeTainted374 = value; })));
     }
     const worker = readBillWorkerPolicy283(bill), skill = productionRecipeSkill283(bill.recipe);
     rows.push(row(`worker-skill-${bill.id}`, 'Compétence de production', skill ? skillLabels[skill]! : 'Aucune compétence de recette'), numberRow(`worker-min-${bill.id}`, 'Travailleur · compétence minimum', worker.skillMin, 0, worker.skillMax, skillMin => send({ type: 'bill-worker-policy', structureId: structure.id, billId: bill.id, policy: { ...worker, skillMin } })), numberRow(`worker-max-${bill.id}`, 'Travailleur · compétence maximum', worker.skillMax, worker.skillMin, 20, skillMax => send({ type: 'bill-worker-policy', structureId: structure.id, billId: bill.id, policy: { ...worker, skillMax } })));
@@ -663,7 +692,6 @@ function billPage(world: World, structure: Structure): NativePage {
     }
     const task = world.pawns.find(pawn => pawn.cooking?.stationId === structure.id && pawn.cooking.billId === bill.id);
     if (task?.cooking) rows.push(row(`bill-task-${bill.id}`, 'Travail engagé', `${task.name} · ${{ gather: 'Rassemble les ingrédients', work: 'Produit au poste', output: 'Livre le produit', interrupted: 'Ouvrage interrompu' }[task.cooking.phase]}`));
-    rows.push({ id: `bill-apply-${bill.id}`, label: 'Modifications de la facture', controls: [control(`bill-apply-${bill.id}`, 'Appliquer', async () => { await send({ type: 'bill-update', structureId: structure.id, billId: bill.id, settings: structuredClone(draft!) }); billDrafts.delete(key); }), control(`bill-revert-${bill.id}`, 'Annuler les modifications', () => { billDrafts.delete(key); }), command(`bill-up-${bill.id}`, '↑', { type: 'bill-move', structureId: structure.id, billId: bill.id, direction: -1 }), command(`bill-down-${bill.id}`, '↓', { type: 'bill-move', structureId: structure.id, billId: bill.id, direction: 1 }), command(`bill-remove-${bill.id}`, 'Supprimer', { type: 'bill-remove', structureId: structure.id, billId: bill.id })] });
   }
   return { id: `inspect-bills-${structure.id}`, title: `${buildingLabels[structure.kind]} · Factures`, rows, actions: [control('bills-back', 'Retour', () => { subpage = undefined; })], layout: 'inspector' };
 }
@@ -1227,6 +1255,8 @@ function buildPane(state: NativeUiState, actions: NativeUiActions, informationOn
     page.actions ??= []; page.actions.push(control('inspect-close', 'Fermer', close)); page.onClose = close;
   }
   if(state.attackTargetMode&&owner.targetAttack)page.onCancel=()=>owner.targetAttack?.(state.attackTargetMode!);
+  // Core Command.hotKey of each gizmo (Misc1…Misc12 and the command keys).
+  if(page.layout==='inspector'&&page.actions)page.actions=withCoreGizmoHotKeys(page.actions);
   page.textEntities=nativeTextEntitiesFor(world,state.campaign);
   return page;
 }

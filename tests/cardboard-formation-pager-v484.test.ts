@@ -82,7 +82,13 @@ test('source information remains readable through native hints and its painted l
   expect(row.hint).toContain(`${source.pile.quantity} présentes`);expect(row.hint).toContain(`${source.available} disponibles`);
   expect(row.hint).toContain(`pile ${source.pile.id}`);expect(row.hint).toContain('sol (');
   expect(row.label).toContain(`${source.available} dispo.`);
-  expect(f.control(`formation-pile-${source.pile.id}-clear`)).toMatchObject({label:'Retirer',icon:'cancel',presentation:'icon',hint:'Retirer cette pile du chargement.'});
+  const id=`formation-pile-${source.pile.id}`;
+  await f.control(`${id}-more`).onActivate({shift:false,ctrl:true});
+  expect(f.row(id).input?.value).toBe(String(Math.min(10,source.available)));
+  if(source.available>10)await f.control(`${id}-all`).onActivate();
+  expect(f.row(id).input?.value).toBe(String(source.available));
+  await f.control(`${id}-none`).onActivate();
+  expect(f.row(id).input?.value).toBe('0');
   for(const viewport of [{width:1440,height:1000},{width:960,height:800}]){
     const box=layoutNativePage(f.page,viewport,false,(text,size)=>text.length*size*.6),rows=box.rows.filter(r=>/^formation-pile-\d+$/.test(r.row.id));
     expect(rows).toHaveLength(16);

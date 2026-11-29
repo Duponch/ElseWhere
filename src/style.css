@@ -67,3 +67,6 @@
 .burial-controls h3 { margin:.15rem 0 .45rem; font-size:1rem; }
 .burial-controls label,.hygiene-controls label { display:block; margin:.4rem 0; }
 .burial-controls select,.hygiene-controls select { max-width:100%; }
+
+/* The development DOM interface follows the map canvas in screenshot mode. */
+.screenshot-mode .game-shell > :not(#viewport){visibility:hidden;pointer-events:none}

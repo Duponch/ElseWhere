@@ -16,9 +16,9 @@ import type {NativeTextEntity} from './native-rich-text';
 export type NativeShipCurtainPhase298='closing'|'held'|'clear'|'reset';
 
 /** Pointer facts of one activation, for controls whose meaning depends on
- * them (Core tables: Shift-click on a column header). Keyboard activation has
- * none. */
-export interface NativeGesture {shift:boolean}
+ * them (Core tables: Shift-click on a column header; Ctrl ×10, Shift ×100 and
+ * both ×1000 on a count, `GenUI.CurrentAdjustmentMultiplier`). A gesture without modifiers uses a step of one. */
+export interface NativeGesture {shift:boolean;ctrl?:boolean}
 /** Renderer-neutral native interface. No element, HTML, CSS, browser layout or
  * synthetic click is an authority for a visible control. */
 export interface NativeControl {
@@ -61,6 +61,10 @@ export interface NativeControl {
    * dragged index and its final index in the list. */
   reorder?:{group:string;index:number;split?:number;onReorder:(from:number,to:number)=>void|Promise<unknown>};
   onActivate:(gesture?:NativeGesture)=>void|Promise<unknown>;
+  /** Core `Command.hotKey` of a command gizmo (KeyBindings.xml binding): its
+   * physical key activates the gizmo while it is shown and enabled, and the
+   * key is printed in the gizmo's corner. */
+  hotKey?:import('../ui/physical-keys').CoreCommandBinding;
   /** Right click (secondary button) on the control, when it has its own meaning. */
   onSecondary?:(gesture?:NativeGesture)=>void|Promise<unknown>;
   /** View-only pointer/focus preview, released by the native hover owner. */

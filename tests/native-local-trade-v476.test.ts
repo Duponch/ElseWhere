@@ -63,6 +63,28 @@ describe('native local trade keeps contact, finite ownership and quote consent',
     expect(ui.options.close).toHaveBeenCalledTimes(1); ui.manager.dispose();
   });
 
+  it('uses modified counts and transfer endpoints without submitting the basket', async () => {
+    const { world, ui, pawn, trader } = await visitors();
+    const good = tradeGoods(world, pawn, trader).goods.find(good => good.side === 'buy' && !good.refusal && good.pile.quantity > 1)!;
+    const id = `native-local-trade-good-pile:${good.pile.id}`;
+    const row = () => ui.page!.rows.find(row => row.id === id)!;
+    const click = async (suffix: string, gesture?: { shift: boolean; ctrl?: boolean }) => {
+      await row().controls!.find(control => control.id === `${id}-${suffix}`)!.onActivate(gesture);
+      await settled();
+    };
+    const max = row().tradeEntry!.available;
+    await click('more', { shift: false, ctrl: true });
+    expect(row().input!.value).toBe(String(Math.min(10, max)));
+    await click('less', { shift: true, ctrl: true });
+    expect(row().input!.value).toBe('0');
+    await click('all');
+    expect(row().input!.value).toBe(String(max));
+    await click('none');
+    expect(row().input!.value).toBe('0');
+    expect(ui.options.command.mock.calls.some(([command]) => command.type === 'trade-execute')).toBe(false);
+    ui.manager.dispose();
+  });
+
   it('refuses a captured confirmation when the quoted stock changes', async () => {
     const { world, ui, pawn, trader } = await visitors();
     const good = tradeGoods(world, pawn, trader).goods.find(good => good.side === 'buy' && good.pile.item === 'medicine')!;

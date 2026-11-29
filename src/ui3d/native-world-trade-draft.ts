@@ -1,3 +1,4 @@
+import {adjustedCount} from './native-quantity';
 import type {Command} from '../sim/types';
 import type {CommercialBuyLine} from '../sim/commercial-state';
 import type {NativeControl,NativePage,NativeRow} from './native-contract';
@@ -62,12 +63,13 @@ export function createNativeWorldTradeDraft(options:Options):NativeWorldTradeDra
     if(!basket.lines.length)return {ok:false,reason:'Choisissez au moins un bien.'};
     return view.quote(basket.lines);
   }
-  function edit(good:WorldTradeGood,text:string,token:number):boolean {
+  function edit(good:WorldTradeGood,change:string|((value:number,max:number)=>number),token:number):boolean {
     if(!current(token,'basket'))return false;
-    const view=read(),fresh=view.goods.find(entry=>entry.id===good.id),quantity=Number(text);
+    const view=read(),fresh=view.goods.find(entry=>entry.id===good.id);
     if(!fresh||fresh.side!==good.side||refusal(fresh))throw Error(fresh?refusal(fresh)??'Le propriétaire de ce lot a changé.':'Ce lot n’est plus disponible.');
     const max=options.mode==='mixed'?Math.min(250000,fresh.available):fresh.available;
-    if(!text.trim()||!Number.isSafeInteger(quantity)||quantity<0||quantity>max)throw Error(`Entier de 0 à ${max} requis.`);
+    const quantity=typeof change==='function'?change(selected.get(good.id)?.quantity??0,max):Number(change.trim()||NaN);
+    if(!Number.isSafeInteger(quantity)||quantity<0||quantity>max)throw Error(`Entier de 0 à ${max} requis.`);
     if(quantity)selected.set(good.id,{quantity,side:fresh.side});else selected.delete(good.id);
     acceptedSignature=undefined;render(view);return true;
   }
@@ -80,7 +82,12 @@ export function createNativeWorldTradeDraft(options:Options):NativeWorldTradeDra
     const input:NativeRow['input']=reason?undefined:{value:String(count),kind:'number',onCommit:text=>{if(!edit(good,text,token))return false;input!.value=String(Number(text));return true;}};
     return {id:controlId,label:good.label,value,detail:[good.detail,reason].filter(Boolean).join(' · ')||undefined,hint:[good.label,`Lot n° ${good.id}`,value,good.detail,reason].filter(Boolean).join('\n'),region:'catalogue',
       tradeEntry:{side:good.side,available:good.available,unitPrice:good.unitPrice,quantity:good.side==='buy'?count:-count,refused:!!reason,index,icon:good.icon},input,
-      controls:[button(`${controlId}-less`,'−',()=>{edit(good,String(count-1),token);},!!reason||count<=0),button(`${controlId}-more`,'+',()=>{edit(good,String(count+1),token);},!!reason||count>=max)]};
+      controls:[
+        button(`${controlId}-none`,'<<',()=>{edit(good,()=>0,token);},!!reason||count<=0,'Ne rien transférer'),
+        button(`${controlId}-less`,'−',gesture=>{edit(good,(value,limit)=>adjustedCount(value,-1,0,limit,gesture),token);},!!reason||count<=0),
+        button(`${controlId}-more`,'+',gesture=>{edit(good,(value,limit)=>adjustedCount(value,1,0,limit,gesture),token);},!!reason||count>=max),
+        button(`${controlId}-all`,'>>',()=>{edit(good,(_value,limit)=>limit,token);},!!reason||count>=max,'Tout transférer'),
+      ]};
   }
   function visible(goods:readonly WorldTradeGood[]):WorldTradeGood[] {
     const needle=fold(query.trim()),list=goods.filter(good=>(filter==='all'||filter==='negotiable'&&!refusal(good)||filter===good.side)&&(!needle||fold([good.label,good.detail,good.refusal,sideLabel(good.side),String(good.id)].filter(Boolean).join(' ')).includes(needle)));

@@ -8,7 +8,7 @@ export interface SceneCameraPort {
   readonly orthographic:THREE.OrthographicCamera;
   readonly perspective:THREE.PerspectiveCamera;
   readonly camera:THREE.OrthographicCamera|THREE.PerspectiveCamera;
-  readonly controls:{target:THREE.Vector3;enabled:boolean;update():unknown};
+  readonly controls:{target:THREE.Vector3;enabled:boolean;update():unknown;/** OrbitControls: zoom towards the pointer (Core Prefs.ZoomToMouse). */zoomToCursor?:boolean};
   readonly span:number;
   readonly mode:CameraMode;
   pageZoom?(direction:'in'|'out'):void;

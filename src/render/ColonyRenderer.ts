@@ -15,7 +15,6 @@ import {PawnSelectionInput,hitActors} from './PawnSelectionInput';
 import {isAreaAction} from '../sim/designation';
 import {isLineBuildKind} from '../sim/construction-line';
 import {isCarpetFloor355,type CarpetFloor355} from '../sim/carpet-355';
-import {STRUCTURE_DEFINITIONS} from '../sim/definitions';
 import {mapObjectsAt,sameMapObject,type MapObjectSelection} from '../ui/map-object-selection';
 import {matchingMapObjects,mapObjectGroupTarget} from '../ui/map-object-group-selection';
 import {mapObjectsInRect,boxSelection} from '../ui/map-object-rectangle';
@@ -23,6 +22,10 @@ import {cameraClipNear} from './camera-clip';
 import {installMapWheelZoom} from '../ui/map-wheel';
 import {DeferredMapHover} from './deferred-map-hover';
 import type {AreaAction,Cell} from '../sim/types';
+import {isShortMapClick} from '../ui/map-interaction-shortcuts';
+import {cameraDollyDirection} from '../ui/physical-keys';
+import {EDGE_SCROLL,edgeScrollDirection,newEdgeScrollState} from './camera-edge-scroll';
+import {gotoLineRoots,multiGotoGesture} from '../ui/multi-goto';
 export class ColonyRenderer extends SceneRenderCore {
   private actualViewSample301?:{mapKey:string;at:number;view:ActualView301|null};
   /** Sample the real camera after controls updated, at most ten times/second
@@ -44,6 +47,58 @@ export class ColonyRenderer extends SceneRenderCore {
   private eyedropperPress:{pointerId:number;x:number;y:number;floor:CarpetFloor355}|undefined;
   private orderRightPress: {pointerId:number;x:number;y:number;at:number;tool:string;moved:boolean} | null = null;
   private cameraOnlyPointer:number|undefined;
+  /** Core Designator_Place.HandleRotationShortcuts: a middle press released within 0.15 s. */
+  private middlePress:{pointerId:number;x:number;y:number;at:number}|null=null;
+  /** Core MultiPawnGotoController: the right drag of several drafted colonists. */
+  private gotoDrag:{pointerId:number;x:number;y:number;from:Cell;to:Cell;count:number;moved:boolean}|null=null;
+  private edgePointer:{x:number;y:number}|null=null;
+  private edgeScrollEnabled=true;
+  private edgeDirection:{x:number;y:number}|null=null;
+  private edgeDelay:ReturnType<typeof setTimeout>|undefined;
+  private readonly edgeState=newEdgeScrollState();
+  /** Host: drafted colonists of the selection that would share a goto line. */
+  multiGotoPawns:()=>number=()=>0;
+  onMultiGoto:(from:Cell,to:Cell)=>void=()=>{};
+  /** Host: a short right click of the selection tool, offered before the orders
+   * (Core MainTabsRoot: with nothing selected it opens the Architect). */
+  onSecondaryClick:()=>boolean=()=>false;
+  onMiddleClick:()=>void=()=>{};
+  /** Host: a window (open page, float menu) under the pointer stops the edge dolly. */
+  edgeScrollBlocked:(x:number,y:number)=>boolean=()=>false;
+  /** Options « Défilement par les bords » and « Zoom vers la souris » (Core Prefs.EdgeScreenScroll, Prefs.ZoomToMouse). */
+  setCameraControls(options:{edgeScroll:boolean;zoomToMouse:boolean}):void{
+    this.edgeScrollEnabled=options.edgeScroll;
+    this.controls.zoomToCursor=options.zoomToMouse;
+    this.refreshScreenEdgeScroll();
+  }
+  protected override edgeDolly():{x:number;y:number}|null{return this.edgeDirection;}
+  readonly refreshScreenEdgeScroll=():void=>{
+    const point=this.edgePointer,width=innerWidth,height=innerHeight;
+    const fullScreen=!!document.fullscreenElement||width>=screen.width&&height>=screen.height;
+    // Sample pointer, UI and the bottom dwell on input/layout changes only.
+    if(!this.edgeScrollEnabled||!point||!fullScreen||document.hidden
+      ||point.x>=EDGE_SCROLL.band&&point.x<=width-EDGE_SCROLL.band&&point.y>=EDGE_SCROLL.band&&point.y<=height-EDGE_SCROLL.bottomBand
+      ||this.edgeScrollBlocked(point.x,point.y)){
+      this.resetScreenEdgeScroll();return;
+    }
+    const now=performance.now()/1000;
+    const direction=edgeScrollDirection(point.x,point.y,width,height,now,this.edgeState);
+    this.edgeDirection=direction.x||direction.y?direction:null;
+    if(this.edgeState.bottomSince>=0&&!direction.y){
+      if(this.edgeDelay===undefined)this.edgeDelay=setTimeout(()=>{
+        this.edgeDelay=undefined;this.refreshScreenEdgeScroll();
+      },Math.max(1,Math.ceil((EDGE_SCROLL.bottomDelay-(now-this.edgeState.bottomSince))*1000)));
+    }else if(this.edgeDelay!==undefined){clearTimeout(this.edgeDelay);this.edgeDelay=undefined;}
+  };
+  private resetScreenEdgeScroll():void{
+    this.edgeDirection=null;this.edgeState.bottomSince=-1;
+    if(this.edgeDelay!==undefined){clearTimeout(this.edgeDelay);this.edgeDelay=undefined;}
+  }
+  private readonly onWindowPointerMove=(event:PointerEvent):void=>{
+    if(event.pointerType==='touch')return;
+    this.edgePointer={x:event.clientX,y:event.clientY};this.refreshScreenEdgeScroll();
+  };
+  private readonly onDocumentLeave=():void=>{this.edgePointer=null;this.resetScreenEdgeScroll();};
   private readonly resizeObserver:ResizeObserver;
   private releaseMapWheel: (() => void) | undefined;
   protected readonly mapLabels:MapLabelsOverlay;
@@ -153,6 +208,11 @@ export class ColonyRenderer extends SceneRenderCore {
     this.renderer.domElement.addEventListener('contextmenu', this.onContextMenu);
     this.releaseMapWheel = installMapWheelZoom(document.body,
       this.renderer.domElement, () => !!this.world && this.controls.enabled && !this.host.closest('[inert]'));
+    window.addEventListener('pointermove',this.onWindowPointerMove,{passive:true,capture:true});
+    window.addEventListener('resize',this.refreshScreenEdgeScroll);
+    document.addEventListener('fullscreenchange',this.refreshScreenEdgeScroll);
+    document.addEventListener('visibilitychange',this.onDocumentLeave);
+    document.documentElement.addEventListener('mouseleave',this.onDocumentLeave);
     window.addEventListener('keydown', this.onKeyDown);
     // Menus stop bubbling keyboard events; release keys held before opening one.
     window.addEventListener('keyup', this.onKeyUp, true);
@@ -208,8 +268,9 @@ export class ColonyRenderer extends SceneRenderCore {
   selectionActive():boolean{return !!this.selectionInput?.active;}
   override cancelDesignation(reason: 'interaction' | 'presentation' = 'interaction'):boolean {
     this.orderRightPress=null;const sample=this.eyedropperPress;this.eyedropperPress=undefined;
+    const goto=this.gotoDrag;if(goto){this.gotoDrag=null;this.showGotoLine(null);const canvas=this.renderer.domElement;if(canvas.hasPointerCapture(goto.pointerId))canvas.releasePointerCapture(goto.pointerId);}
     if(sample){this.pointerDown=null;const canvas=this.renderer.domElement;if(canvas.hasPointerCapture(sample.pointerId))canvas.releasePointerCapture(sample.pointerId);}
-    return super.cancelDesignation(reason)||!!sample;
+    return super.cancelDesignation(reason)||!!sample||!!goto;
   }
   cancelSelection():boolean{return this.selectionInput?.cancel()??false;}
   disposeSelection():void{this.selectionInput?.dispose();}
@@ -225,6 +286,12 @@ export class ColonyRenderer extends SceneRenderCore {
     canvas.removeEventListener('pointercancel',this.onPointerCancel);
     canvas.removeEventListener('lostpointercapture',this.onPointerCancel);
     canvas.removeEventListener('contextmenu',this.onContextMenu);
+    window.removeEventListener('pointermove',this.onWindowPointerMove,true);
+    window.removeEventListener('resize',this.refreshScreenEdgeScroll);
+    document.removeEventListener('fullscreenchange',this.refreshScreenEdgeScroll);
+    document.removeEventListener('visibilitychange',this.onDocumentLeave);
+    this.onDocumentLeave();
+    document.documentElement.removeEventListener('mouseleave',this.onDocumentLeave);
     window.removeEventListener('keydown',this.onKeyDown);
     window.removeEventListener('keyup',this.onKeyUp,true);
     window.removeEventListener('blur',this.onBlur);
@@ -237,12 +304,26 @@ export class ColonyRenderer extends SceneRenderCore {
     this.renderer.domElement.focus({preventScroll:true});
     if(this.selectionInput.down(event)){this.deferredHover.clear();return;}
     if (this.areaDrag||this.eyedropperPress) {
-      if (event.button === 2) this.cancelDesignation();
+      // Core DesignatorManager: a right click deselects the designator and ends its drag.
+      if (event.button === 2) {this.cancelDesignation();this.onExitOrder();}
       event.stopImmediatePropagation(); event.preventDefault(); return;
     }
+    if(this.gotoDrag){event.stopImmediatePropagation();event.preventDefault();return;}
+    const cameraGesture=event.altKey||event.ctrlKey||event.metaKey;
+    const gotoCount=event.button===2&&event.isPrimary&&!cameraGesture&&this.tool==='select'?this.multiGotoPawns():0;
+    if(multiGotoGesture(gotoCount,cameraGesture,this.tool)){
+      const from=this.pick(event);
+      if(from){
+        // This right press draws the goto line instead of turning the camera.
+        event.stopImmediatePropagation();event.preventDefault();this.deferredHover.clear();
+        this.gotoDrag={pointerId:event.pointerId,x:event.clientX,y:event.clientY,from,to:from,count:gotoCount,moved:false};
+        this.renderer.domElement.setPointerCapture(event.pointerId);this.renderer.domElement.focus({preventScroll:true});return;
+      }
+    }
+    if(event.button===1)this.middlePress={pointerId:event.pointerId,x:event.clientX,y:event.clientY,at:event.timeStamp};
     // OrbitControls owns right-button camera navigation. Decide whether this was a brief
     // click only on release; a hold or any pan keeps the selected tool armed.
-    if (event.button === 2 && this.tool !== 'select') this.orderRightPress={
+    if (event.button === 2) this.orderRightPress={
       pointerId:event.pointerId,x:event.clientX,y:event.clientY,at:event.timeStamp,tool:this.tool,moved:false,
     };
     this.pointerDown = { x: event.clientX, y: event.clientY, button: event.button, pointerId: event.pointerId };
@@ -282,13 +363,26 @@ export class ColonyRenderer extends SceneRenderCore {
       }
       return;
     }
+    const middle=this.middlePress;
+    if(middle&&middle.pointerId===event.pointerId&&event.button===1){
+      this.middlePress=null;
+      if(isShortMapClick(middle,event,150)&&this.pointerOnCanvas(event))this.onMiddleClick();
+    }
+    const goto=this.gotoDrag;
+    if(goto&&goto.pointerId===event.pointerId&&event.button===2){
+      this.gotoDrag=null;this.showGotoLine(null);this.pointerDown=null;
+      if(this.renderer.domElement.hasPointerCapture(event.pointerId))this.renderer.domElement.releasePointerCapture(event.pointerId);
+      if(goto.moved&&(goto.from.x!==goto.to.x||goto.from.z!==goto.to.z))this.onMultiGoto(goto.from,goto.to);
+      else if(Math.hypot(event.clientX-goto.x,event.clientY-goto.y)<=6)this.contextClick(event);
+      return;
+    }
     if(this.selectionInput.up(event))return;
     const right=this.orderRightPress;
     if(right&&event.pointerId===right.pointerId&&event.button===2){
       this.orderRightPress=null;this.pointerDown=null;
-      if(this.tool===right.tool&&!right.moved&&Math.hypot(event.clientX-right.x,event.clientY-right.y)<=6
-        &&event.timeStamp-right.at<250&&this.pointerOnCanvas(event)){
-        this.cancelDesignation();this.onExitOrder();
+      if(this.tool===right.tool&&!right.moved&&isShortMapClick(right,event,250)&&this.pointerOnCanvas(event)){
+        if(this.tool==='select')this.contextClick(event);
+        else {this.cancelDesignation();this.onExitOrder();}
       }
       return;
     }
@@ -305,28 +399,40 @@ export class ColonyRenderer extends SceneRenderCore {
       return;
     }
     const down = this.pointerDown; this.pointerDown = null;
-    if(down&&down.button===2&&event.button===2&&down.pointerId===event.pointerId&&this.tool==='select'&&Math.hypot(down.x-event.clientX,down.y-event.clientY)<=6) {
-      // Like the left click: a person or animal under the mouse first, then
-      // the drawn model met by the camera ray (tree crown, wall face, pile
-      // side), then the ground cell (Core FloatMenuContext.ClickedThings).
-      const actor=hitActors(this.screenPawns(),event.clientX,event.clientY)[0]?.id;
-      const cell=actor===undefined?this.objectTarget(event)?.cell??this.pick(event):this.pick(event);
-      if(cell)this.onContext(cell,event.clientX,event.clientY,event.shiftKey,actor);return;
-    }
     if (!down || down.pointerId !== event.pointerId || down.button !== 0 || event.button !== 0 || Math.hypot(down.x - event.clientX, down.y - event.clientY) > 6) return;
     const cell = this.pick(event);
     if (!cell) return;
     this.onPick(cell.x, cell.z);
   };
+  /** A short right click of the selection tool. Like the left click: a person
+   * or animal under the mouse first, then the drawn model met by the camera
+   * ray (tree crown, wall face, pile side), then the ground cell (Core
+   * FloatMenuContext.ClickedThings). The host may consume it first. */
+  private contextClick(event:PointerEvent):void{
+    if(!this.pointerOnCanvas(event)||this.onSecondaryClick())return;
+    const actor=hitActors(this.screenPawns(),event.clientX,event.clientY)[0]?.id;
+    const cell=actor===undefined?this.objectTarget(event)?.cell??this.pick(event):this.pick(event);
+    if(cell)this.onContext(cell,event.clientX,event.clientY,event.shiftKey,actor);
+  }
   private onPointerMove = (event: PointerEvent): void => {
+    const goto=this.gotoDrag;
+    if(goto){
+      if(event.pointerId!==goto.pointerId)return;
+      const cell=this.pick(event,true);if(!cell)return;
+      if(!goto.moved&&(cell.x!==goto.from.x||cell.z!==goto.from.z))goto.moved=true;
+      if(goto.moved&&(cell.x!==goto.to.x||cell.z!==goto.to.z||goto.to===goto.from)){goto.to=cell;this.showGotoLine(gotoLineRoots(goto.from,cell,goto.count));}
+      return;
+    }
     this.setDesignationControl(event.ctrlKey);
+    const middle=this.middlePress;
+    if(middle?.pointerId===event.pointerId&&Math.hypot(event.clientX-middle.x,event.clientY-middle.y)>6)this.middlePress=null;
     const right=this.orderRightPress;
     if(right&&event.pointerId===right.pointerId&&Math.hypot(event.clientX-right.x,event.clientY-right.y)>6)right.moved=true;
     if(this.selectionInput.move(event)){this.deferredHover.clear();return;}
     if (this.areaDrag && event.pointerId !== this.areaDrag.pointerId) return;
     if (this.areaDrag) this.areaPointer = { x:event.clientX, y:event.clientY };
     // A second mouse button changes `buttons` through pointermove, without a new pointerdown.
-    if (this.areaDrag && (event.buttons & 2)) { event.preventDefault(); this.cancelDesignation(); return; }
+    if (this.areaDrag && (event.buttons & 2)) { event.preventDefault(); this.cancelDesignation(); this.onExitOrder(); return; }
     if(this.areaDrag)return; // Existing RAF path presents the latest areaPointer.
     this.deferredHover.move(event);
   };
@@ -359,6 +465,8 @@ export class ColonyRenderer extends SceneRenderCore {
   private onPointerCancel = (event: PointerEvent): void => {
     if(this.eyedropperPress?.pointerId===event.pointerId)this.eyedropperPress=undefined;
     if(this.cameraOnlyPointer===event.pointerId)this.cameraOnlyPointer=undefined;
+    if(this.middlePress?.pointerId===event.pointerId)this.middlePress=null;
+    if(this.gotoDrag?.pointerId===event.pointerId){this.gotoDrag=null;this.showGotoLine(null);}
     this.deferredHover.cancel(event.pointerId);
     if(this.orderRightPress?.pointerId===event.pointerId)this.orderRightPress=null;
     if(this.selectionInput.active){this.selectionInput.cancel();return;}
@@ -367,20 +475,22 @@ export class ColonyRenderer extends SceneRenderCore {
   };
   private onContextMenu = (event: Event): void => { event.preventDefault(); };
   private onKeyDown = (event: KeyboardEvent): void => {
-    if (this.host.closest('[inert]')) { this.keys.clear(); return; }
+    if (this.host.closest('[inert]')) { this.keys.clear();this.cameraBoost=false; return; }
+    // Core CameraDriver: left Shift (Input.GetKey(KeyCode.LeftShift)) speeds the dolly.
+    if(event.code==='ShiftLeft')this.cameraBoost=true;
     if(event.key==='Control'&&!event.defaultPrevented&&!document.querySelector('dialog[open]')&&!(event.target instanceof HTMLElement&&(event.target.matches('input,textarea,select')||event.target.isContentEditable))){this.setDesignationControl(true);return;}
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
     if (event.target instanceof HTMLElement && (event.target.matches('input, textarea, select') || event.target.isContentEditable)) return;
     const key = event.key.toLowerCase();
     if(key==='pageup'||key==='pagedown'){event.preventDefault();if(this.world&&this.controls.enabled&&this.hostPort.canMoveCamera()){this.rig.pageZoom?.(key==='pageup'?'out':'in');this.invalidatePausedShadow();}return;}
-    // Q/E rotate a bed in Architecte. Outside placement, Q retains AZERTY pan.
-    if ((this.tool === 'install' || this.tool in STRUCTURE_DEFINITIONS) && (key === 'q' || key === 'e')) return;
-    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'q', 'a', 'd', 'z', 'w', 's'].includes(key)) {
-      this.keys.add(key); if (key.startsWith('arrow')) event.preventDefault();
+    // Core MapDolly_* bindings (W A S D and the arrows) are physical keys: the
+    // same four keys are ZQSD on AZERTY. Q/E stay the placement rotation keys.
+    if (cameraDollyDirection(event.code)) {
+      this.keys.add(event.code); if (event.code.startsWith('Arrow')) event.preventDefault();
     }
   };
-  private onKeyUp = (event: KeyboardEvent): void => { this.keys.delete(event.key.toLowerCase());if(event.key==='Control')this.setDesignationControl(event.ctrlKey); };
-  private onBlur = (): void => { this.cameraOnlyPointer=undefined;this.deferredHover.resume();this.keys.clear();this.cancelDesignation();this.setDesignationControl(false); };
+  private onKeyUp = (event: KeyboardEvent): void => { this.keys.delete(event.code);if(event.code==='ShiftLeft')this.cameraBoost=false;if(event.key==='Control')this.setDesignationControl(event.ctrlKey); };
+  private onBlur = (): void => { this.cameraOnlyPointer=undefined;this.middlePress=null;this.onDocumentLeave();this.cameraBoost=false;this.deferredHover.resume();this.keys.clear();this.cancelDesignation();this.setDesignationControl(false); };
 
 
 }

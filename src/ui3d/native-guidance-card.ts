@@ -73,7 +73,7 @@ export class NativeGuidanceCard {
     if(!ctx)throw Error('Canvas 2D is required for the native advice card.');
     this.measureCtx=ctx;
     this.helpButton=this.piece({w:.52,h:.24,depth:.036,bgColor:PALETTE.kraftLight,bevel:.03,seed:9411,interactive:true,hasBorder:false,uvPadding:1,textureWidth:104,textureHeight:48,
-      tooltip:'Aide · carnet de survie (H)',drawFn:(c,w,h)=>this.drawLabel(c,w,h,'Aide',52,24,PALETTE.kraftLight),onClick:()=>this.actions.openHelp()});
+      tooltip:'Aide · carnet de survie',drawFn:(c,w,h)=>this.drawLabel(c,w,h,'Aide',52,24,PALETTE.kraftLight),onClick:()=>this.actions.openHelp()});
     this.helpButton.userData.nativeId='hud:help';
     this.helpButton.setBaseTransform(-1.06,-.12,.02);
     this.helpGroup.add(this.helpButton);
@@ -196,7 +196,7 @@ export class NativeGuidanceCard {
       rule();
     }
     if(level==='minimal'){
-      buttons.push({id:'hud:guidance:help',label:'Carnet de survie (H)',hint:'Ouvrir l’aide : premiers gestes, commandes et conseils détaillés',x:PAD,y:y+2,width:inner,height:BUTTON,color:PALETTE.creamPaper,onClick:()=>this.actions.openHelp()});
+      buttons.push({id:'hud:guidance:help',label:'Carnet de survie',hint:'Ouvrir l’aide : premiers gestes, commandes et conseils détaillés',x:PAD,y:y+2,width:inner,height:BUTTON,color:PALETTE.creamPaper,onClick:()=>this.actions.openHelp()});
       y+=2+BUTTON+PAD;
       return {variant:'minimal',width,height:Math.ceil(y),ink,buttons,rows};
     }
@@ -234,7 +234,7 @@ export class NativeGuidanceCard {
     }
     if(compact&&unfinished.length>listed.length)y=lines(`Et ${unfinished.length-listed.length} autre(s) dans le carnet.`,y,NATIVE_TEXT.tiny,{color:NATIVE_INK.subtle});
     y+=BUTTON_GAP+2;
-    buttons.push({id:'hud:guidance:help',label:'Carnet de survie (H)',hint:'Ouvrir l’aide : premiers gestes, commandes et conseils détaillés',x:PAD,y,width:inner,height:BUTTON,color:PALETTE.creamPaper,onClick:()=>this.actions.openHelp()});
+    buttons.push({id:'hud:guidance:help',label:'Carnet de survie',hint:'Ouvrir l’aide : premiers gestes, commandes et conseils détaillés',x:PAD,y,width:inner,height:BUTTON,color:PALETTE.creamPaper,onClick:()=>this.actions.openHelp()});
     y+=BUTTON+PAD;
     return {variant:compact?'compact':'full',width,height:Math.ceil(y),ink,buttons,rows};
   }

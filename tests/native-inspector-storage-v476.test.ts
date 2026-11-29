@@ -114,16 +114,13 @@ describe('native storage controls match confirmed storage rules', () => {
     expect(f.actions.command).toHaveBeenCalledTimes(2);
   });
 
-  it('can disable, apply and re-enable an apparel reserve filter on the same confirmed bill', async () => {
-    const f = await fixture('tailor'), toggle = `apparel-reserve-${f.bill.id}`, apply = `bill-apply-${f.bill.id}`;
+  it('immediately disables and re-enables an apparel reserve filter on the same bill', async () => {
+    const f = await fixture('tailor'), toggle = `apparel-reserve-${f.bill.id}`;
     await f.page.rows.find(row => row.id === toggle)!.controls![0]!.onActivate();
-    await f.page.rows.find(row => row.id === apply)!.controls!.find(control => control.id === apply)!.onActivate();
     expect(f.bill.apparelCount).toBeUndefined();
     expect(f.page.rows.find(row => row.id === toggle)!.value).toBe('Non');
     await f.page.rows.find(row => row.id === toggle)!.controls![0]!.onActivate();
-    expect(f.bill.apparelCount).toBeUndefined();
     expect(f.page.rows.some(row => row.id === `reserve-hp-min-${f.bill.id}`)).toBe(true);
-    await f.page.rows.find(row => row.id === apply)!.controls!.find(control => control.id === apply)!.onActivate();
     expect(f.bill.apparelCount).toEqual(newApparelCountFilter278());
     expect(f.actions.command).toHaveBeenCalledTimes(2);
   });
@@ -171,18 +168,50 @@ describe('native storage controls match confirmed storage rules', () => {
     expect(f.page.inspectInfo?.some(row => row.id === 'object-id')).toBe(true);
   });
 
-  it('edits a bill through its local repeat selector and keeps the confirmed bill unchanged until Apply', async () => {
-    const f = await fixture('tailor'), before = f.bill.mode;
+  it('immediately applies the repeat selector and retains other confirmed settings', async () => {
+    const f = await fixture('tailor');
     const mode = f.page.rows.find(row => row.id === `bill-mode-${f.bill.id}`)!.controls![0]!.select!;
     expect(mode.options).toEqual([{ value: 'times', label: 'Faire X fois' }, { value: 'until', label: 'Jusqu’à X en réserve' }, { value: 'forever', label: 'Sans limite' }]);
     await mode.onChange('forever');
-    expect(f.bill.mode).toBe(before);
-    expect(f.actions.command).not.toHaveBeenCalled();
+    expect(f.page.rows.some(row => row.id.startsWith('bill-apply-'))).toBe(false);
     expect(f.page.rows.find(row => row.id === `bill-mode-${f.bill.id}`)!.controls![0]!.select!.value).toBe('forever');
-    const apply = `bill-apply-${f.bill.id}`;
-    await f.page.rows.find(row => row.id === apply)!.controls!.find(control => control.id === apply)!.onActivate();
     expect(f.bill.mode).toBe('forever');
     expect(f.actions.command).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'bill-update', structureId: f.station.id, billId: f.bill.id, settings: expect.objectContaining({ mode: 'forever' }) }));
+  });
+
+  it('moves, suspends and removes a bill from its row, with immediate modified quantity steps', async () => {
+    const f = await fixture('tailor'), id = f.bill.id;
+    const other = newCookingBill(f.world.nextId++, 'shirt', f.world.schemaVersion);
+    f.station.bills!.push(other);
+    f.actions.showPage(buildNativeInspector(f.state, f.actions)!);
+    expect(storageControl(f.page, `bill-up-${id}`).disabled).toBe(true);
+    expect(storageControl(f.page, `bill-down-${other.id}`).disabled).toBe(true);
+    await storageControl(f.page, `bill-down-${id}`).onActivate();
+    expect(f.station.bills!.map(bill => bill.id)).toEqual([other.id, id]);
+    await storageControl(f.page, `bill-up-${id}`).onActivate();
+    expect(f.station.bills!.map(bill => bill.id)).toEqual([id, other.id]);
+    await storageControl(f.page, `bill-suspended-${id}`).onActivate();
+    expect(f.bill.suspended).toBe(true);
+    const target = f.bill.target;
+    await storageControl(f.page, `bill-target-${id}-more`).onActivate({shift:true,ctrl:true});
+    expect(f.bill.target).toBe(target + 1000);
+    expect(f.bill.suspended).toBe(true);
+    await storageControl(f.page, `bill-remove-${id}`).onActivate();
+    expect(f.station.bills).toEqual([other]);
+  });
+
+  it('uses the confirmed first edit when two bill settings are changed before acknowledgement', async () => {
+    const f = await fixture('tailor'), id = f.bill.id;
+    let confirm!: () => void;
+    const gate = new Promise<void>(resolve => { confirm = resolve; });
+    vi.mocked(f.actions.command).mockImplementationOnce(async command => { await gate; return applyCommand(f.world, command); });
+    const target = f.bill.target+10;
+    const first = storageControl(f.page, `bill-target-${id}-more`).onActivate({shift:false,ctrl:true});
+    const second = storageControl(f.page, `bill-suspended-${id}`).onActivate();
+    try { expect(f.actions.command).toHaveBeenCalledTimes(1); }
+    finally { confirm(); await Promise.all([first, second]); }
+    expect(f.bill).toMatchObject({target,suspended:true});
+    expect(f.actions.command).toHaveBeenCalledTimes(2);
   });
 
   it('pastes an independent confirmed policy copy into the actual target without copying ground capacity', async () => {

@@ -30,3 +30,8 @@ export function carpetEyedropper(world:World,current:unknown,cell:Cell):CarpetFl
  const floor=world.tiles[cell.z*world.width+cell.x]?.floor;
  return isCarpetFloor355(floor)&&architectToolAvailable(world,floor)?floor:undefined;
 }
+
+/** A fast auxiliary click keeps the map gesture separate from camera motion. */
+export function isShortMapClick(press:{x:number;y:number;at:number},release:{clientX:number;clientY:number;timeStamp:number},limitMs:number):boolean {
+  return release.timeStamp-press.at<limitMs&&Math.hypot(release.clientX-press.x,release.clientY-press.y)<=6;
+}

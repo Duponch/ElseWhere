@@ -18,8 +18,11 @@ import {nativeOrderPage,cancelNativeOrderPage} from './ui3d/native-orders';
 import {nativeHelpPage} from './ui3d/native-help';
 import {createNativeGuidance,type NativeGuidanceCard} from './ui3d/native-guidance-card';
 import {loadingTips} from './ui3d/native-tips';
-import {createGuidanceCardSession,isHelpShortcut,startingArrivalPending} from './ui/guidance-card';
-import {globalHotkeyTool,mainTabHotkey,paletteHotkeyTool} from './ui/main-tab-hotkeys';
+import {createGuidanceCardSession,startingArrivalPending} from './ui/guidance-card';
+import {mainTabHotkey,paletteHotkeyTool} from './ui/main-tab-hotkeys';
+import {loadKeyboardLayoutLabels,physicalDigit,physicalLetter} from './ui/physical-keys';
+import {gotoLineRoots} from './ui/multi-goto';
+import {CAMERA_CONTROLS_PREFERENCE_KEY,parseCameraControls,type CameraControlsPreference} from './ui/camera-controls-preference';
 import {createNativeSaveManager} from './ui3d/native-saves';
 import {createNativeLocalTrade} from './ui3d/native-local-trade';
 import {createNativeFactionComms298} from './ui3d/native-faction-comms-298';
@@ -725,7 +728,16 @@ class MainColonyRenderer extends ColonyRenderer {
     return new PresentationQueue(this.confirmedIntentReader,()=>new MainPresentationChanges());
   }
   protected override createStructurePreparation():SceneStructurePreparation { return this.applicationContext!.structures; }
-  protected override renderScene():void {super.renderScene();nativeUi?.renderOverlay(this.renderer);}
+  protected override renderScene():void {
+    super.renderScene();
+    nativeUi?.renderOverlay(this.renderer);
+    // The WebGPU canvas must be read in the same task as the rendered frame.
+    const capture=pendingCanvasCapture;
+    if(capture&&renderer===this){
+      const done=capture.begin();
+      try{this.renderer.domElement.toBlob(done,'image/png');}catch{done(null);}
+    }
+  }
 }
 let renderer: ColonyRenderer | undefined;
 const SOUND_ENABLED_PREFERENCE_KEY = 'lisiere.audio.effects.enabled.v1';
@@ -858,6 +870,13 @@ function setUiThemePreference(value:UiTheme):boolean{
  }
  try{localStorage.setItem(UI_THEME_PREFERENCE_KEY,JSON.stringify(uiTheme));return true;}catch{return false;}
 }
+let cameraControls=parseCameraControls(localStorage.getItem(CAMERA_CONTROLS_PREFERENCE_KEY));
+function setCameraControlsPreference(value:CameraControlsPreference):boolean{
+ cameraControls={edgeScroll:value.edgeScroll===true,zoomToMouse:value.zoomToMouse===true};renderer?.setCameraControls(cameraControls);
+ try{localStorage.setItem(CAMERA_CONTROLS_PREFERENCE_KEY,JSON.stringify(cameraControls));return true;}catch{return false;}
+}
+// The printed characters of the player's keys (labels on the gizmos only).
+void loadKeyboardLayoutLabels().then(loaded=>{if(loaded)nativeUi?.invalidate();});
 function setJournalBubblesPreference(enabled:boolean):boolean{
  journalBubblesEnabled=enabled;renderer?.setJournalBubblesEnabled(enabled);
  try{localStorage.setItem(JOURNAL_BUBBLES_PREFERENCE_KEY,String(enabled));return true;}catch{return false;}
@@ -1058,11 +1077,12 @@ const session = new GameSession(client, saveRepository, prepareWorld, () => {
 },()=>{queueMicrotask(()=>snapshotHud.request(true));});
 const frontHost = document.createElement('div'); document.querySelector('#app')!.append(frontHost);
 if(nativeMode){
-  nativeUi=new NativeStage({onTools:kind=>{if(nativeToolPalette===kind||tutorialAllows({tag:'MainTab-Architect-Open'})){const opening=nativeToolPalette!==kind;showNativeToolPalette(kind);if(opening)tutorialNotify('MainTab-Architect-Open');}},onViewport:(w,h,k,bottom,left)=>{nativeViewport={width:w,height:h,unitsPerPixel:k,bottom:bottom??96,left};applyNativeHudViewport();},onWindowLayout:bounds=>nativeHud?.setWindowBounds(bounds)??false,onPointer:updateNativeDockPointer,onWorldHoverBlocked:blocked=>{nativeEnvironmentBlocked=blocked;updateNativeEnvironmentStats(true);},onAnimate:dt=>{const hud=nativeHud?.animate(dt)??false,letters=nativeLetters?.animate(dt)??false;return (nativeTutorialCard?.animate()??false)||hud||letters;},countdownFrame298:{canFeed:nativeShipFrameEligible298,canPresent:nativeShipCurtainEligible298,feed:delta=>{client.feedShipFrame298(delta);nativeShipTerminal298?.frame(delta);}},onPanel:id=>{
+  nativeUi=new NativeStage({onTools:kind=>{if(nativeToolPalette===kind||tutorialAllows({tag:'MainTab-Architect-Open'})){const opening=nativeToolPalette!==kind;showNativeToolPalette(kind);if(opening)tutorialNotify('MainTab-Architect-Open');}},onViewport:(w,h,k,bottom,left)=>{nativeViewport={width:w,height:h,unitsPerPixel:k,bottom:bottom??96,left};applyNativeHudViewport();},onWindowLayout:bounds=>{renderer?.refreshScreenEdgeScroll();return nativeHud?.setWindowBounds(bounds)??false;},onPointer:updateNativeDockPointer,onWorldHoverBlocked:blocked=>{nativeEnvironmentBlocked=blocked;updateNativeEnvironmentStats(true);},onAnimate:dt=>{const hud=nativeHud?.animate(dt)??false,letters=nativeLetters?.animate(dt)??false;return (nativeTutorialCard?.animate()??false)||hud||letters;},countdownFrame298:{canFeed:nativeShipFrameEligible298,canPresent:nativeShipCurtainEligible298,feed:delta=>{client.feedShipFrame298(delta);nativeShipTerminal298?.frame(delta);}},onPanel:id=>{
     nativeCustomPage=undefined;nativeToolPalette=undefined;
     if(id==='factions'){if(!tutorialAllows({tag:'MainTab-Factions-Open'}))return;nativeCustomPage=buildNativeFactions(readNativeState(),nativeActions());nativeUi!.showPage(nativeCustomPage);tutorialNotify('MainTab-Factions-Open');return;}
     void attempt(()=>switchPanel(currentPanel===id?null:id));
   },onEscape:()=>{cancelNativeOrderPage();nativeCustomPage=undefined;renderer?.cancelSelection();renderer?.cancelDesignation();if(frontMenu.isOpen())return;setPanel(null);clearSelection();},
+    onEscapeKey:page=>escapeOneLevel(page),
     onHudInspectorDismiss:()=>{resetNativeInspectorSession();nativeHudHiddenInspectorKey=nativePawnInspectorKey();nativeCustomPage=undefined;nativeUi!.showPage(null);},onError:message=>notify(message,true),
     onGesture:()=>{unlockAudioFromGesture();music.unlock();},
     onActivate:id=>{const cue=nativeActivationCue(id,{panel:currentPanel,palette:nativeToolPalette});if(cue)audio.playInterface(cue,1,cue==='ui.click');},
@@ -1287,6 +1307,7 @@ const frontOptions:FrontMenuOptions = {
   onUiFontChange:setUiFontPreference,
   getUiTheme:()=>({...uiTheme}),onUiThemeChange:setUiThemePreference,
   getJournalBubblesEnabled:()=>journalBubblesEnabled,onJournalBubblesEnabledChange:setJournalBubblesPreference,
+  getCameraControls:()=>({...cameraControls}),onCameraControlsChange:setCameraControlsPreference,
   getDecorOcclusion:()=>decorOcclusionPreference,
   onDecorOcclusionChange:setDecorOcclusionPreference,
   getDesignationMinCellPixels:()=>designationIconThreshold,
@@ -2030,13 +2051,62 @@ function selectObjects(objects:MapObjectSelection[],additive=false):void {
   if(selectedObjects.length)audio.playInterface('ui.select');
   if(!nativeMapSearch?.isOpen)setPanel(null);if(!nativeUi)rebuildInspector();renderState();
 }
+/** Core Escape, one level per press: the top window (WindowStack.Notify_PressedCancel;
+ * the Architect or a tool palette closes and its armed designator stays), then
+ * the armed designator (DesignatorManager: Deselect and EndDrag), then the
+ * attack targeter, then the selection (Selector.SelectorOnGUI), and with
+ * nothing left the Menu (UIRoot_Play.OpenMainMenuShortcut). The inspect pane
+ * is not such a window: Core's MainTabWindow_Inspect.closeOnCancel is false.
+ * False lets the page close itself (other windows, the Menu, front pages). */
+function escapeOneLevel(page:NativePage|null):boolean {
+  if(frontMenu.isOpen()||!snapshot||replacingWorld)return false;
+  if(page&&page.layout!=='inspector'){
+    if(page.layout==='palette'&&nativeToolPalette){nativeToolPalette=undefined;nativeCustomPage=undefined;refreshNativeUi();return true;}
+    if(page.layout==='architect'&&currentPanel==='architect'&&currentTool!=='select'){setPanel(null,true);return true;}
+    return false;
+  }
+  if(shootingControls.active){shootingControls.cancel();renderState();return true;}
+  if(devArmed){devArmed=undefined;devPanelHost.rebuild();return true;}
+  if(renderer?.cancelSelection())return true;
+  if(currentTool!=='select'){renderer?.cancelDesignation();applyTool('select');return true;}
+  if(renderer?.cancelDesignation())return true;
+  if(selection.ids.size||selectedObjects.length||selectedCell!==undefined){if(page?.onClose)page.onClose();else clearSelection();return true;}
+  void attempt(()=>switchPanel('menu'));return true;
+}
+/** Core ScreenshotModeHandler (F11): the interface is hidden, the map stays playable. */
+let screenshotMode=false;
+function toggleScreenshotMode():void {
+  screenshotMode=!screenshotMode;nativeUi?.setInterfaceHidden(screenshotMode);renderer?.refreshScreenEdgeScroll();
+  if(!nativeUi)document.body.classList.toggle('screenshot-mode',screenshotMode);
+}
+/** Core ScreenshotTaker (F10): the next rendered image of the map canvas is saved. */
+let pendingCanvasCapture:{begin:()=>BlobCallback}|undefined;
+let canvasCaptureInProgress=false;
+async function takeCanvasCapture():Promise<void> {
+  if(!renderer||canvasCaptureInProgress)return;
+  canvasCaptureInProgress=true;
+  const blob=await new Promise<Blob|null>(resolve=>{
+    const timer=setTimeout(()=>{pendingCanvasCapture=undefined;resolve(null);},2000);
+    pendingCanvasCapture={begin:()=>{
+      pendingCanvasCapture=undefined;
+      return blob=>{clearTimeout(timer);resolve(blob);};
+    }};
+  }).finally(()=>{canvasCaptureInProgress=false;});
+  if(!blob)throw Error('La capture d’écran a échoué.');
+  const at=new Date(),pad=(value:number)=>String(value).padStart(2,'0');
+  const name=`Elsewhere ${at.getFullYear()}-${pad(at.getMonth()+1)}-${pad(at.getDate())} ${pad(at.getHours())}-${pad(at.getMinutes())}-${pad(at.getSeconds())}.png`;
+  const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+  if(!screenshotMode)notify(`Capture d’écran enregistrée : ${name}`);
+}
 /** A keyboard gesture submits the same exact selected-target commands offered
  * by the inspector; it never arms an area tool or retargets a later map. */
-function activateMapGizmoShortcut(key:string):void {
-  if(!snapshot||!selectedObjects.length||currentPanel!==null||currentTool!=='select'||mapGizmoShortcutBusy||nativeUi&&!nativeUi.allowsMapGizmoShortcuts())return;
-  const action=mapSelectionShortcut(snapshot,selectedObjects,key);if(!action?.commands.length)return;
+function activateMapGizmoShortcut(key:string):boolean {
+  if(!snapshot||!selectedObjects.length||currentPanel!==null||currentTool!=='select'||mapGizmoShortcutBusy||nativeUi&&!nativeUi.allowsMapGizmoShortcuts())return false;
+  const action=mapSelectionShortcut(snapshot,selectedObjects,key);if(!action?.commands.length)return false;
   const generation=session.generation,epoch=campaignPresentationEpoch;mapGizmoShortcutBusy=true;
   void attempt(async()=>{try{for(const command of action.commands){if(session.generation!==generation||campaignPresentationEpoch!==epoch||!snapshot||replacingWorld||simulationStopped||graphicsFault)throw Error('La colonie ou la carte a changé.');await client.command(command);}renderState();}finally{mapGizmoShortcutBusy=false;}});
+  return true;
 }
 function objectGroupControls():void {
   if(!snapshot||!selectedObject)return;
@@ -3060,6 +3130,15 @@ window.addEventListener('keyup',event=>{
   if(event.key==='Alt'){altInspectorHeld=false;updateMapCellDetails(true);}
 },true);
 window.addEventListener('blur',()=>{altInspectorHeld=false;updateMapCellDetails(true);});
+// Capture shortcuts also work with an open game page whose own input consumes keys.
+window.addEventListener('keydown',event=>{
+  if(!snapshot||frontMenu.isOpen()||!renderer||event.ctrlKey||event.metaKey||event.altKey)return;
+  if(event.code!=='F10'&&event.code!=='F11')return;
+  event.preventDefault();event.stopPropagation();
+  if(event.repeat)return;
+  if(event.code==='F11')toggleScreenshotMode();
+  else void attempt(takeCanvasCapture);
+},true);
 document.addEventListener('keydown', event => {
   if(event.defaultPrevented || frontMenu.isOpen() || !campaignState() || replacingWorld || graphicsFault || simulationStopped || waitingRequests.size>0)return;
   // Core main-tab keys F1–F9: during a game they never reach the browser (F5 would reload the page).
@@ -3074,18 +3153,22 @@ document.addEventListener('keydown', event => {
   if (event.target instanceof HTMLElement && (event.target.matches('input, select, textarea') || event.target.isContentEditable)) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void attempt(save); return; }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
-  // Core designator keys of the open Orders or Zones palette come first (H is Harvest there, not Help).
-  const paletteTool=snapshot?paletteHotkeyTool(nativeToolPalette,event.key):undefined;
+  // Core KeyCode bindings are physical keys (event.code): the letters below
+  // are QWERTY positions, so ZQSD on AZERTY is the camera's WASD.
+  const letter=physicalLetter(event);
+  // Core designator keys of the open Orders or Zones palette come first (H is Harvest there).
+  const paletteTool=snapshot&&letter?paletteHotkeyTool(nativeToolPalette,letter):undefined;
   if(paletteTool){event.preventDefault();setTool(paletteTool);return;}
-  if(snapshot&&currentPanel==='architect'&&['c','x'].includes(event.key.toLowerCase())){event.preventDefault();setTool(event.key.toLowerCase()==='c'?'cancel':'deconstruct');return;}
-  const displayKey=event.key.toLowerCase();if(nativeUi&&snapshot&&!nativeUi.hasOpenGamePage(true)&&(displayKey==='g'||displayKey==='t')){event.preventDefault();if(!event.repeat)applyNativeViewControl(displayKey==='g'?'room-stats':'beauty');return;}
-  if(nativeUi&&snapshot&&displayKey==='z'){event.preventDefault();if(!event.repeat)openNativeMapSearch();return;}
-  if (isHelpShortcut(event)) { event.preventDefault(); if (!event.repeat) openHelp(); return; }
+  if(snapshot&&currentPanel==='architect'&&(letter==='c'||letter==='x')){event.preventDefault();setTool(letter==='c'?'cancel':'deconstruct');return;}
+  if(nativeUi&&snapshot&&!nativeUi.hasOpenGamePage(true)&&(letter==='g'||letter==='t')){event.preventDefault();if(!event.repeat)applyNativeViewControl(letter==='g'?'room-stats':'beauty');return;}
+  // Core OpenMapSearch: the Z key by position (W on an AZERTY keyboard).
+  if(nativeUi&&snapshot&&letter==='z'){event.preventDefault();if(!event.repeat)openNativeMapSearch();return;}
   if (event.code === 'Space') { event.preventDefault();const token=client.getThreatPauseToken(),speed=currentSpeed===0?lastSpeed:0;learningRuntime?.speed(speed,true);void attempt(() => changeSpeed(speed,token)); return; }
-  if (event.key === 'Escape') { event.preventDefault(); if(shootingControls.active){shootingControls.cancel();renderState();return;} if (orderMenu.close() || renderer?.cancelDesignation()) return; void attempt(() => switchPanel(null)); clearSelection(); return; }
+  if (event.key === 'Escape') { event.preventDefault(); if (orderMenu.close()) return; escapeOneLevel(null); return; }
   const tab = mainTabHotkey(event.key); if (tab) { event.preventDefault(); setPanel(currentPanel === tab ? null : tab); return; }
-  const speeds: Record<string, number> = { '1': 1, '2': 3, '3': 6 };
-  if (event.key in speeds) { const token=client.getThreatPauseToken(),speed=speeds[event.key];learningRuntime?.speed(speed);void attempt(() => changeSpeed(speed,token)); return; }
+  // Core TimeSpeed_Normal/Fast/Superfast: Alpha1/2/3, the digit row by position.
+  const speeds: Record<number, number> = { 1: 1, 2: 3, 3: 6 },digit=physicalDigit(event);
+  if (digit!==undefined&&digit in speeds) { const token=client.getThreatPauseToken(),speed=speeds[digit]!;learningRuntime?.speed(speed);void attempt(() => changeSpeed(speed,token)); return; }
   if(event.key==='Home'||event.key==='End'){event.preventDefault();if(!event.repeat){const speed=stepGameSpeed(currentSpeed,event.key==='Home'?1:-1);if(speed!==currentSpeed){learningRuntime?.speed(speed);const token=client.getThreatPauseToken();void attempt(()=>changeSpeed(speed,token));}}return;}
   // Core NextColonist (Period) / PreviousColonist (Comma):
   // ThingSelectionUtility.SelectNext/PreviousColonist, colonist bar order,
@@ -3096,17 +3179,18 @@ document.addEventListener('keydown', event => {
     event.preventDefault();const next=nextMapObject(snapshot,selectedCell,selectedObject);
     if(next)selectObjects([next]);return;
   }
-  if((event.key===','||event.key==='.')&&snapshot&&!event.repeat){
+  if((event.code==='Comma'||event.code==='Period')&&snapshot&&!event.repeat){
     const colonists=snapshot.pawns.filter(p=>isColonist(p)&&!p.prisoner&&p.state!=='dead'&&knownPosition256(snapshot!,p)).map(p=>p.id).sort((a,b)=>a-b);
-    const target=cycledColonist(colonists,selection.ids,event.key==='.');
+    const target=cycledColonist(colonists,selection.ids,event.code==='Period');
     if(target!==undefined){event.preventDefault();selectPawn(target);}
     return;
   }
-  if(event.key.toLowerCase()==='r'&&selection.ids.size){event.preventDefault();if(!event.repeat)toggleDraft(snapshot?.pawns.filter(p=>selection.ids.has(p.id)&&isColonist(p)&&!p.prisoner)??[],c=>void attempt(async()=>{await client.command(c);renderState();}));return;}
+  if(!nativeUi&&letter==='r'&&selection.ids.size){event.preventDefault();if(!event.repeat)toggleDraft(snapshot?.pawns.filter(p=>selection.ids.has(p.id)&&isColonist(p)&&!p.prisoner)??[],c=>void attempt(async()=>{await client.command(c);renderState();}));return;}
   if(!snapshot)return;
-  const key=event.key.toLowerCase();if(['f','v','c','x'].includes(key)){event.preventDefault();if(!event.repeat)activateMapGizmoShortcut(key);return;}
-  const shortcut = globalHotkeyTool(key); if (shortcut) setTool(shortcut);
-  else if (rotatableTools.has(currentTool) && (key === 'q' || key === 'e')) { event.preventDefault(); rotatePlacement(key === 'q' ? -1 : 1); }
+  if (rotatableTools.has(currentTool) && (letter === 'q' || letter === 'e')) { event.preventDefault(); rotatePlacement(letter === 'q' ? -1 : 1); return; }
+  if(!letter||currentPanel!==null||currentTool!=='select'||event.repeat)return;
+  // A gizmo shortcut follows the same control as its click, including groups.
+  if(nativeUi?nativeUi.activateGizmoHotKey(event.code):activateMapGizmoShortcut(letter))event.preventDefault();
 });
 client.onError = message => notify(message, true);
 client.onOperationProgress = progress => {
@@ -3355,7 +3439,37 @@ async function prepareWorldView(): Promise<void> {
     };
     renderer.onArea = designateArea;
     renderer.onAllowedAreaPaint=(enabled,from,to)=>{if(allowedAreaEditId!==undefined)paintAllowedArea(allowedAreaEditId,enabled,from,to);};
-    renderer.onExitOrder=()=>{if(devArmed){devArmed=undefined;devPanelHost.rebuild();return;}applyTool('select');setPanel(null);clearSelection();};
+    // Core DesignatorManager: a right click only deselects the designator; the
+    // Architect or palette and the selection stay.
+    renderer.onExitOrder=()=>{if(devArmed){devArmed=undefined;devPanelHost.rebuild();return;}applyTool('select');};
+    // Core MainTabsRoot.HandleLowPriorityShortcuts: a right click on the map with
+    // nothing selected toggles the Architect.
+    renderer.onSecondaryClick=()=>{
+      if(!snapshot||replacingWorld||frontMenu.isOpen()||shootingControls.active||currentTool!=='select'||selection.ids.size||selectedObjects.length||selectedCell!==undefined)return false;
+      void attempt(()=>switchPanel(currentPanel==='architect'?null:'architect'));return true;
+    };
+    renderer.onMiddleClick=()=>{if(rotatableTools.has(currentTool))rotatePlacement(1);};
+    renderer.multiGotoPawns=()=>{const world=snapshot;return world&&!shootingControls.active&&!devArmed?draftedPawns(world.pawns.filter(p=>selection.ids.has(p.id))).length:0;};
+    // Core MultiPawnGotoController: each drafted colonist, in selection order, goes
+    // near its point of the dragged line.
+    renderer.onMultiGoto=(from,to)=>{
+      const world=snapshot;if(!world||replacingWorld||frontMenu.isOpen())return;
+      const order=[...selection.ids],pawns=draftedPawns(world.pawns.filter(p=>selection.ids.has(p.id)&&isColonist(p)&&!p.prisoner)).sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+      const roots=gotoLineRoots(from,to,pawns.length),generation=session.generation,epoch=campaignPresentationEpoch;
+      audio.playInterface('ui.click');
+      void attempt(async()=>{
+        let refusal:unknown;
+        for(const [index,pawn] of pawns.entries()){
+          if(session.generation!==generation||campaignPresentationEpoch!==epoch||replacingWorld||simulationStopped||graphicsFault)return;
+          try{await client.command({type:'draft-move',pawnIds:[pawn.id],target:roots[index]!,queue:false});}
+          catch(error){refusal??=error;}
+        }
+        renderState();
+        if(refusal)throw refusal;
+      });
+    };
+    renderer.edgeScrollBlocked=(x,y)=>nativeUi?.pointerOverWindow(x,y)??!!document.elementFromPoint(x,y)?.closest('.management-panel,dialog,#inspector');
+    renderer.setCameraControls(cameraControls);
     renderer.onBuildLine = (kind, from, to, material) => {
       if (!snapshot || replacingWorld || frontMenu.isOpen()) return;
       void attempt(async () => {

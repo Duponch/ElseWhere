@@ -1,3 +1,4 @@
+import {adjustedCount} from './native-quantity';
 import type { NativeControl, NativeGesture, NativePage, NativeRow, NativeUiState } from './native-contract';
 import {personalOrderCommands378} from '../ui/order-queue-378';
 import type { Cell, Command, MaterialPile, Pawn, World } from '../sim/types';
@@ -164,12 +165,18 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
       hint:[good.label,value,good.packed?`Objet n° ${good.id}`:`Lot n° ${good.id}`,good.detail,good.refusal].filter(Boolean).join('\n'),
       detail: [good.detail, good.refusal].filter(Boolean).join(' · ') || undefined,
       ...!good.refusal ? { input: { value: String(count), kind: 'number' as const, onCommit: (value: string) => editQuantity(good.key, value, token,stamp) } } : {},
-      controls: [button(`good-${good.key}-less`, '−', () => editQuantityNow(good.key, -1,stamp), !!good.refusal || count <= 0), button(`good-${good.key}-more`, '+', () => editQuantityNow(good.key, 1,stamp), !!good.refusal || count >= Math.min(good.available, 250000))] };
+      controls: [
+        button(`good-${good.key}-none`, '<<', () => editQuantityNow(good.key, stamp, () => 0), !!good.refusal || count <= 0, false, 'Ne rien transférer'),
+        button(`good-${good.key}-less`, '−', gesture => editQuantityNow(good.key, stamp, (value, max) => adjustedCount(value, -1, 0, max, gesture)), !!good.refusal || count <= 0),
+        button(`good-${good.key}-more`, '+', gesture => editQuantityNow(good.key, stamp, (value, max) => adjustedCount(value, 1, 0, max, gesture)), !!good.refusal || count >= Math.min(good.available, 250000)),
+        button(`good-${good.key}-all`, '>>', () => editQuantityNow(good.key, stamp, (_value, max) => max), !!good.refusal || count >= Math.min(good.available, 250000), false, 'Tout transférer'),
+      ] };
   }
-  function editQuantityNow(key: string, delta: number,stamp:string|undefined): void {
-    const world=current();if(stamp!==taskStamp(world)||confirmation)throw Error('Le contact commercial a changé.');
-    const good = goods(world).goods.find(good => good.key === key), value = Math.abs(quantities.get(key) ?? 0) + delta;
-    if (!good || good.refusal || value < 0 || value > Math.min(good.available, 250000)) throw Error(good?.refusal ?? 'Le stock disponible a changé.');
+  function editQuantityNow(key: string, stamp: string | undefined, adjust: (value: number, max: number) => number): void {
+    const world=current();if(stamp!==taskStamp(world)||confirmation)throw Error('Le contact commercial a chang?.');
+    const good = goods(world).goods.find(good => good.key === key);
+    if (!good || good.refusal) throw Error(good?.refusal ?? 'Le stock disponible a chang?.');
+    const value = adjust(Math.abs(quantities.get(key) ?? 0), Math.min(good.available, 250000));
     if (value) quantities.set(key, good.side === 'buy' ? value : -value); else quantities.delete(key);
     acceptShortfall = false; confirmation = undefined;
   }

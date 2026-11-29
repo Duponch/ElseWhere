@@ -55,6 +55,9 @@ export interface FrontMenuOptions {
   getUiTheme?:()=>import('../ui3d/ui-theme').UiTheme;
   onUiThemeChange?:(theme:import('../ui3d/ui-theme').UiTheme)=>boolean;
   getJournalBubblesEnabled?:()=>boolean;
+  /** Core Prefs.EdgeScreenScroll and Prefs.ZoomToMouse (Options → Interface). */
+  getCameraControls?:()=>import('./camera-controls-preference').CameraControlsPreference;
+  onCameraControlsChange?:(value:import('./camera-controls-preference').CameraControlsPreference)=>boolean;
   onJournalBubblesEnabledChange?:(enabled:boolean)=>boolean;
   getGraphicsStylePreferences?:()=>GraphicsStylePreferences;
   onGraphicsStylePreferencesChange?:(value:GraphicsStylePreferences)=>boolean|Promise<boolean>;

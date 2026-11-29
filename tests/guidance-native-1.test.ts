@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import * as THREE from 'three/webgpu';
 import {PALETTE,PrototypeCardboardArt,type CardboardPiece} from '../src/ui3d/prototype-art';
 import {createNativeGuidance,GUIDANCE_READ_INTERVAL_MS} from '../src/ui3d/native-guidance-card';
-import {createGuidanceCardSession,isHelpShortcut,readGuidanceCard,startingArrivalPending} from '../src/ui/guidance-card';
+import {createGuidanceCardSession,readGuidanceCard,startingArrivalPending} from '../src/ui/guidance-card';
 import {createFirstGesturesLearning,FIRST_GESTURES_STORAGE_KEY,LESSONS} from '../src/ui/first-gestures-learning';
 import {readFirstDayGuide} from '../src/ui/first-day-guide';
 import {buildNativeHelp} from '../src/ui3d/native-help';
@@ -145,22 +145,19 @@ describe('native advice card · Aide en partie (interface)',()=>{
     }finally{f.close();}
   });
 
-  it('opens the existing help from the HUD button, the card, the H key and keeps a way back to the card',()=>{
+  it('opens the existing help from the HUD button, the card, and keeps a way back to the card',()=>{
     const f=fixture();try{
       f.session.newColony();f.state.world=deconstructionCamp(3);f.sync();
       f.click('hud:help');f.click('hud:guidance:help');expect(f.openHelp).toHaveBeenCalledTimes(2);
-      expect(String(f.find('hud:help')!.userData.tooltip)).toContain('(H)');
-      for(const key of ['h','H'])expect(isHelpShortcut({key})).toBe(true);
-      for(const event of [{key:'h',ctrlKey:true},{key:'h',altKey:true},{key:'h',metaKey:true},{key:'g'},{key:'?'}])expect(isHelpShortcut(event)).toBe(false);
+      expect(String(f.find('hud:help')!.userData.tooltip)).not.toContain('(H)');
       const toggle=vi.fn(),pages=buildNativeHelp({showPage:vi.fn(),panel:vi.fn(),category:vi.fn(),tool:vi.fn(),guidanceCard:{shown:false,toggle}});
       const control=pages[0]!.rows.find(row=>row.id==='help-card-link')!.controls![0]!;
       expect(control.label).toBe('Afficher la carte');void control.onActivate();expect(toggle).toHaveBeenCalledTimes(1);
       expect(buildNativeHelp({showPage:vi.fn(),panel:vi.fn(),category:vi.fn(),tool:vi.fn(),guidanceCard:{shown:true,toggle}})[0]!.rows.find(row=>row.id==='help-card-link')!.controls![0]!.label).toBe('Masquer la carte');
       expect(buildNativeHelp({showPage:vi.fn(),panel:vi.fn(),category:vi.fn(),tool:vi.fn()})[0]!.rows.some(row=>row.id==='help-card-link')).toBe(false);
-      expect(pages.find(page=>page.id==='help-shortcuts')!.rows.find(row=>row.id==='key-help')).toMatchObject({label:'H'});
-      // Real wiring in the play view: the key, the HUD button and the card.
+      expect(pages.find(page=>page.id==='help-shortcuts')!.rows.find(row=>row.id==='key-help')).toMatchObject({label:'Aide'});
+      // Real wiring in the play view: the HUD button and the card.
       const main=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
-      expect(main).toMatch(/if \(isHelpShortcut\(event\)\) \{ event\.preventDefault\(\); if \(!event\.repeat\) openHelp\(\); return; \}/);
       expect(main).toMatch(/createNativeGuidance\(nativeUi\.art,nativeUi\.anchors,\{session:guidanceSession,[^]*?openHelp,/);
       expect(main).toMatch(/guidanceCard:card,onGuideAction:performNativeGuideAction/);
       expect(main).toMatch(/if\(confirmedDraft\)guidanceSession\.newColony\(\);else guidanceSession\.loadedColony\(\);/);

@@ -1,11 +1,19 @@
+import {Vector3} from 'three';
+import {edgeScrollDirection,newEdgeScrollState} from '../src/render/camera-edge-scroll';
+import {dragMeasures,dragShowsSideLengths} from '../src/render/drag-measurements';
+import {parseCameraControls} from '../src/ui/camera-controls-preference';
+import {gotoLineRoots,multiGotoGesture} from '../src/ui/multi-goto';
+import {bindingCode,physicalDigit,physicalLetter,physicalKeyLabel,setKeyboardLayoutLabels} from '../src/ui/physical-keys';
+import {withCoreGizmoHotKeys} from '../src/ui3d/native-gizmo-hotkeys';
+import {adjustmentMultiplier} from '../src/ui3d/native-quantity';
 import {describe,expect,it,vi} from 'vitest';
 import {CameraRig} from '../src/render/CameraRig';
 import {SceneRenderCore} from '../src/render/SceneRenderCore';
 import {ColonyRenderer} from '../src/render/ColonyRenderer';
 import {NativeStage} from '../src/ui3d/NativeStage';
-import {stepGameSpeed,pageKeyCameraSpan,squareDesignationEnd,carpetEyedropper} from '../src/ui/map-interaction-shortcuts';
+import {stepGameSpeed,pageKeyCameraSpan,squareDesignationEnd,carpetEyedropper,isShortMapClick} from '../src/ui/map-interaction-shortcuts';
 import {mapSelectionShortcut,requestedPowerToggle} from '../src/ui/map-object-actions';
-import {globalHotkeyTool,paletteHotkeyTool} from '../src/ui/main-tab-hotkeys';
+import {paletteHotkeyTool} from '../src/ui/main-tab-hotkeys';
 import {newDoorState} from '../src/sim/door-rules';
 import {addMaterial} from '../src/sim/materials';
 import {applyCommand} from '../src/sim/engine';
@@ -22,7 +30,7 @@ const commands=(world:World,objects:MapObjectSelection[],key:string)=>mapSelecti
 
 describe('Core keyboard designators are bound to real selected Things',()=>{
  it('keeps C/X contextual and palette shortcuts independent',()=>{
-  const w=deconstructionCamp();expect(globalHotkeyTool('c')).toBeUndefined();expect(globalHotkeyTool('X')).toBeUndefined();expect(globalHotkeyTool('s')).toBeUndefined();
+  const w=deconstructionCamp();
   expect(paletteHotkeyTool('orders','C')).toBe('cancel');expect(paletteHotkeyTool('orders','x')).toBe('deconstruct');expect(paletteHotkeyTool('zones','b')).toBe('stockpile');
   expect(commands(w,[],'c')).toEqual([]);expect(commands(w,[],'x')).toEqual([]);
   const wall=structure(w,'wall'),cable=structure(w,'power-conduit',{material:'steel'}),objects=selected(wall);
@@ -87,5 +95,108 @@ describe('camera and designation Core keyboard gestures',()=>{
   const stage=Object.assign(Object.create(NativeStage.prototype),{worldVisible:true,frontVisible:false,page:{layout:'map-search'},pageControls:[input],beginEdit}) as NativeStage;
   stage.focusMapSearchInput();expect(beginEdit).toHaveBeenCalledExactlyOnceWith(input);expect(stage.allowsMapSearch()).toBe(true);expect(stage.allowsMapGizmoShortcuts()).toBe(false);
   Object.assign(stage,{page:{layout:'inspector'}});expect(stage.allowsMapGizmoShortcuts()).toBe(true);Object.assign(stage,{dropdown:{}});expect(stage.allowsMapGizmoShortcuts()).toBe(false);expect(stage.allowsMapSearch()).toBe(false);
+ });
+});
+
+describe('map interaction polish',()=>{
+ it('dispatches only displayed, enabled gizmos on their Core physical key',()=>{
+  const activate=vi.fn(),shown=withCoreGizmoHotKeys([
+   {id:'target-shot',label:'Tirer',onActivate:vi.fn(),disabled:true},
+   {id:'target-melee',label:'Mêlée',onActivate:vi.fn()},
+   {id:'group-action-material-permission',label:'Interdire',onActivate:vi.fn()},
+  ]).map(control=>({control}));
+  const stage=Object.assign(Object.create(NativeStage.prototype),{
+   worldVisible:true,frontVisible:false,page:{layout:'inspector'},pageControls:shown,
+   gesture:vi.fn(),activate,invalidate:vi.fn(),
+  }) as NativeStage;
+  expect(shown.map(entry=>bindingCode(entry.control.hotKey!))).toEqual(['KeyB','KeyH','KeyF']);
+  expect(stage.activateGizmoHotKey('KeyB')).toBe(false);
+  expect(stage.activateGizmoHotKey('KeyU')).toBe(false);
+  expect(stage.activateGizmoHotKey('KeyH')).toBe(true);
+  expect(activate).toHaveBeenCalledExactlyOnceWith(shown[1]);
+  Object.assign(stage,{hudRoot:{visible:false}});
+  expect(stage.activateGizmoHotKey('KeyH')).toBe(false);
+ });
+ it('reads AZERTY by position while keeping Core map search separate from forward',()=>{
+  expect(physicalLetter({code:'KeyW'})).toBe('w');
+  expect(physicalLetter({code:'KeyZ'})).toBe('z');
+  expect(physicalDigit({code:'Digit1'})).toBe(1);
+  setKeyboardLayoutLabels(new Map([['KeyW','z']]));
+  try {expect(physicalKeyLabel('KeyW')).toBe('Z');}
+  finally {setKeyboardLayoutLabels(undefined);}
+  const move=(keys:string[],cameraBoost:boolean,edge:{x:number;y:number}|null)=>{
+   const position=new Vector3(0,10,10),target=new Vector3();
+   const host={keys:new Set(keys),cameraBoost,edgeDolly:()=>edge,hostPort:{canMoveCamera:()=>true},camera:{position},controls:{target},rig:{span:32}};
+   const proto=SceneRenderCore.prototype as unknown as {moveCamera(this:typeof host,dt:number):void};
+   proto.moveCamera.call(host,1);
+   return target;
+  };
+  expect(move(['KeyZ'],false,null).length()).toBe(0);
+  expect(move(['KeyW'],false,null).z).toBeLessThan(0);
+  expect(move(['KeyA'],false,null).x).toBeLessThan(0);
+  expect(move(['KeyW'],true,null).length()/move(['KeyW'],false,null).length()).toBeCloseTo(2.4);
+  expect(move([],false,{x:0,y:1}).length()/move(['KeyW'],false,null).length()).toBeCloseTo(.7);
+ });
+ it('excludes the fullscreen corners and resets the bottom dwell when the pointer leaves',()=>{
+  const state=newEdgeScrollState(),edge=(x:number,y:number,t:number)=>edgeScrollDirection(x,y,1600,900,t,state);
+  expect(edge(2,2,1)).toEqual({x:0,y:0});
+  expect(edge(2,450,1)).toEqual({x:-1,y:0});
+  expect(edge(1598,450,1)).toEqual({x:1,y:0});
+  expect(edge(800,3,1)).toEqual({x:0,y:1});
+  expect(edge(800,898,1)).toEqual({x:0,y:0});
+  expect(edge(800,898,1.279)).toEqual({x:0,y:0});
+  expect(edge(800,898,1.281)).toEqual({x:0,y:-1});
+  expect(edge(800,890,1.3)).toEqual({x:0,y:0});
+  expect(edge(800,898,1.4)).toEqual({x:0,y:0});
+  expect(parseCameraControls(null)).toEqual({edgeScroll:true,zoomToMouse:false});
+  expect(parseCameraControls('{"edgeScroll":false,"zoomToMouse":true}')).toEqual({edgeScroll:false,zoomToMouse:true});
+ });
+ it('shows area and side counts only at their Core thresholds',()=>{
+  const from={x:4,z:8};
+  expect(dragMeasures(from,{x:7,z:9},false)).toEqual([]);
+  expect(dragMeasures(from,{x:6,z:6},false)).toEqual([{x:5,z:7,label:'9'}]);
+  expect(dragMeasures(from,{x:8,z:4},false)).toEqual([
+   {x:6,z:8,label:'5'},{x:4,z:6,label:'5'},{x:6,z:6,label:'25'},
+  ]);
+  expect(dragMeasures(from,{x:8,z:4},true)).toEqual([{x:6,z:8,label:'5'}]);
+  expect(dragShowsSideLengths('stockpile',false)).toBe(true);
+  expect(dragMeasures(from,{x:8,z:4},false,dragShowsSideLengths('harvest',false))).toEqual([{x:6,z:6,label:'25'}]);
+ });
+ it('spaces drafted pawns along the dragged line and reserves distinct destinations through the normal command',()=>{
+  expect(multiGotoGesture(2,false,'select')).toBe(true);
+  expect(multiGotoGesture(1,false,'select')).toBe(false);
+  expect(multiGotoGesture(2,true,'select')).toBe(false);
+  expect(multiGotoGesture(2,false,'mine')).toBe(false);
+  const world=deconstructionCamp(3),pawns=world.pawns.slice(0,3);
+  expect(applyCommand(world,{type:'draft',pawnIds:pawns.map(p=>p.id),enabled:true}).ok).toBe(true);
+  const roots=gotoLineRoots({x:7,z:7},{x:13,z:9},pawns.length);
+  expect(roots).toEqual([{x:7,z:7},{x:10,z:8},{x:13,z:9}]);
+  for(const [index,pawn] of pawns.entries())expect(applyCommand(world,{type:'draft-move',pawnIds:[pawn.id],target:roots[index]!,queue:false}).ok).toBe(true);
+  expect(new Set(pawns.map(p=>JSON.stringify(p.draft?.target))).size).toBe(3);
+ });
+ it('routes an empty-map secondary click before contextual orders and keeps rotation clicks short',()=>{
+  const hostClick=vi.fn(()=>true),orders=vi.fn();
+  const renderer={pointerOnCanvas:()=>true,onSecondaryClick:hostClick,onContext:orders};
+  const secondary=ColonyRenderer.prototype as unknown as {contextClick(this:typeof renderer,event:PointerEvent):void};
+  secondary.contextClick.call(renderer,{} as PointerEvent);
+  expect(hostClick).toHaveBeenCalledOnce();expect(orders).not.toHaveBeenCalled();
+  const start={x:80,y:80,at:100};
+  expect(isShortMapClick(start,{clientX:81,clientY:82,timeStamp:249},150)).toBe(true);
+  expect(isShortMapClick(start,{clientX:81,clientY:82,timeStamp:250},150)).toBe(false);
+  expect(isShortMapClick(start,{clientX:87,clientY:80,timeStamp:101},150)).toBe(false);
+ });
+ it('passes one Escape to its host and leaves an inspector owned by the host open',()=>{
+  const close=vi.fn(),host=vi.fn(()=>true);
+  const stage=Object.assign(Object.create(NativeStage.prototype),{
+   page:{layout:'inspector',onClose:close},options:{onEscapeKey:host},gesture:vi.fn(),swallow:vi.fn(),
+  });
+  stage.keyDown({key:'Escape',repeat:true});expect(host).not.toHaveBeenCalled();
+  stage.keyDown({key:'Escape',repeat:false});
+  expect(host).toHaveBeenCalledExactlyOnceWith(stage.page);expect(close).not.toHaveBeenCalled();
+  host.mockReturnValue(false);
+  stage.keyDown({key:'Escape',repeat:false});expect(close).toHaveBeenCalledOnce();
+ });
+ it('uses the same base count and multipliers across native controls',()=>{
+  expect([undefined,{shift:false,ctrl:true},{shift:true},{shift:true,ctrl:true}].map(adjustmentMultiplier)).toEqual([1,10,100,1000]);
  });
 });

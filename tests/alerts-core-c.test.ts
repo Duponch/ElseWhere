@@ -19,7 +19,7 @@ import type {TradeRequest284} from '../src/sim/trade-request-state-284';
 import {SCHEMA_VERSION,TICKS_PER_DAY,type World} from '../src/sim/types';
 import {coreAlertPriority} from '../src/ui/alert-priority';
 import {toolDefinitions} from '../src/ui/layout';
-import {GLOBAL_TOOL_HOTKEYS,MAIN_TAB_HOTKEYS,ORDERS_PALETTE_HOTKEYS,ZONES_PALETTE_HOTKEYS,globalHotkeyTool,mainTabHotkey,paletteHotkeyTool} from '../src/ui/main-tab-hotkeys';
+import {MAIN_TAB_HOTKEYS,ORDERS_PALETTE_HOTKEYS,ZONES_PALETTE_HOTKEYS,mainTabHotkey,paletteHotkeyTool} from '../src/ui/main-tab-hotkeys';
 import {objectNotificationTarget,personNotificationTarget} from '../src/ui/notification-focus';
 import {readStatusAlerts} from '../src/ui/status-alerts';
 import {AlertActivationTracker,readNativeAlertRows} from '../src/ui3d/native-alert-list';
@@ -268,8 +268,6 @@ describe('main-tab and designator keys (Core KeyBindings and MainButtonDefs)',()
   });
 
   test('C cancels and X deconstructs everywhere; the open palette uses Core letters, shown on its tiles',()=>{
-    expect(globalHotkeyTool('c')).toBeUndefined();expect(globalHotkeyTool('X')).toBeUndefined();
-    expect(Object.values(GLOBAL_TOOL_HOTKEYS)).not.toContain('chop');
     expect(paletteHotkeyTool('orders','b')).toBe('chop');expect(paletteHotkeyTool('orders','H')).toBe('harvest');
     expect(paletteHotkeyTool('zones','b')).toBe('stockpile');expect(paletteHotkeyTool(undefined,'b')).toBeUndefined();
     expect(paletteHotkeyTool('orders','F1')).toBeUndefined();
@@ -281,6 +279,5 @@ describe('main-tab and designator keys (Core KeyBindings and MainButtonDefs)',()
         if(tool!=='cancel'&&tool!=='deconstruct'){expect(definition.category).toBe(palette);expect(definition.key).toBe(letter.toUpperCase());}
       }
     }
-    for(const tool of Object.values(GLOBAL_TOOL_HOTKEYS))expect(toolDefinitions.some(t=>t.id===tool),tool).toBe(true);
   });
 });

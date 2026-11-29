@@ -87,6 +87,18 @@ describe('world trade uses the real owner quotes in the compact native sheet',()
   await f.click('trade-quote');expect([f.page.layout,f.page.width,f.page.height]).toEqual(['message',640,460]);expect(f.row(`trade-confirmed-${good.pile.id}`).value).toBe('Acheter × 1');expect(f.command).not.toHaveBeenCalled();
   await f.click('trade-confirm-confirm');expect(f.command).toHaveBeenCalledExactlyOnceWith({type:'group-buy',groupId:g.id,lines,quote:q.signature});expect(w.worldGroups!.groups[0]!.state).toHaveProperty('ledger');expect(w.worldGroups!.posts[0]!.state.stock.find(p=>p.id===good.pile.id)?.quantity).toBe(good.available-1);
  });
+ it('clamps modified steps to available stock and transfers all or none in one click',async()=>{
+  const {w,g}=groupCamp(),f=fixture(w);await f.group(g.id,'buy');
+  const row=f.page.rows.find(row=>(row.tradeEntry?.available??0)>1)!;
+  const count=()=>Number(f.row(row.id).input!.value),available=row.tradeEntry!.available;
+  await f.control(`${row.id}-more`).onActivate({shift:false,ctrl:true});
+  expect(count()).toBe(Math.min(10,available));
+  await f.control(`${row.id}-less`).onActivate({shift:true});
+  expect(count()).toBe(0);
+  await f.click(`${row.id}-all`);expect(count()).toBe(available);
+  await f.click(`${row.id}-none`);expect(count()).toBe(0);
+  expect(f.command).not.toHaveBeenCalled();
+ });
  it('returns to the same group sale basket and never applies an old confirmation to a new one',async()=>{
   const {w,g,cloth}=groupCamp(),f=fixture(w);await f.group(g.id,'sell');expect(f.row(`trade-good-${cloth.id}`).tradeEntry?.side).toBe('sell');
   await f.commit(`trade-good-${cloth.id}`,'1');await f.click('trade-quote');const oldPage=f.page,old=f.control('trade-confirm-confirm');await f.click('trade-confirm-back');expect(f.row(`trade-good-${cloth.id}`).input?.value).toBe('1');

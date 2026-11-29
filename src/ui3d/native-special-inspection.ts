@@ -214,7 +214,20 @@ function bedPolicyRows(world: World, bed: Structure, scope: Scope): NativeRow[] 
     rows.push(row('special-bed-prison-owner','Propriétaire',assigned.map(owner=>owner.pawn.name).join(', ')||'Non attribué','Les prisonniers prennent leur lit par les règles de détention ; ce réglage ne permet pas une attribution civile.'));
   }else for (const slot of double ? [0, 1] as const : [undefined]) {
     const current = assigned.find(owner=>slot===undefined||owner.slot===slot)?.pawn, choices = world.pawns.filter(pawn => isColonist(pawn) && pawn.state !== 'dead' && (!double || !pawn.prisoner && !pawn.visitor && !pawn.raid && !pawn.podRescue && !pawn.health?.death));
-    rows.push({ id: `special-bed-slot-${slot ?? 0}`, label: double ? `Place ${slot! + 1}` : 'Propriétaire', value: current?.name ?? 'Non attribué', controls: [button(`special-bed-clear-${slot ?? 0}`, 'Non attribué', async () => { assertScope(scope); await send({ type: 'assign-bed', bedId: bed.id, pawnId: null, ...(slot === undefined ? {} : { slot }) }); }, !!bed.medical), ...choices.map(pawn => button(`special-bed-${slot ?? 0}-${pawn.id}`, pawn.name, async () => { assertScope(scope); await send({ type: 'assign-bed', bedId: bed.id, pawnId: pawn.id, ...(slot === undefined ? {} : { slot }) }); }, !!bed.medical, current?.id === pawn.id))] });
+    const id = `special-bed-assign-${slot ?? 0}`;
+    const setOwner = async (value: string) => {
+      assertScope(scope);
+      const pawnId = value === '' ? null : choices.find(pawn => String(pawn.id) === value)?.id;
+      if (pawnId === undefined) throw Error('Cette personne ne peut plus être choisie.');
+      await send({ type: 'assign-bed', bedId: bed.id, pawnId, ...(slot === undefined ? {} : { slot }) });
+      actions.refresh();
+    };
+    const label = double ? `Attribuer la place ${slot! + 1}` : 'Attribuer le lit';
+    rows.push({ id: `special-bed-slot-${slot ?? 0}`, label, value: current?.name ?? 'Non attribué', controls: [{
+      ...button(id, label, () => {}),
+      ...(slot !== 1 ? {hotKey: 'Misc4' as const} : {}),
+      select: { value: current ? String(current.id) : '', options: [{value: '', label: 'Non attribué'}, ...choices.map(pawn => ({value: String(pawn.id), label: pawn.name}))], onChange: setOwner },
+    }] });
   }
   return rows;
 }

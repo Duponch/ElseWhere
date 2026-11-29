@@ -1,3 +1,4 @@
+import {adjustedCount} from './native-quantity';
 import type {NativeUiState,NativeUiActions,NativePage,NativeRow,NativeControl} from './native-contract';
 import {liveNativePage} from './native-page-refresh';
 import type {World,Pawn,Command,MaterialPile} from '../sim/types';
@@ -83,9 +84,17 @@ const worldPageCurrent=(page:NativePage)=>shownWorldPage===page&&(actions?.isCur
 function rootPage():void {if(state&&actions)show(buildNativeWorld(state,actions));}
 function page(id:string,title:string,rows:NativeRow[],controls:NativeControl[]=[],back:()=>void=rootPage):NativePage {return {id,title,rows,width:8.2,modal:true,actions:[...controls,b(`${id}-back`,'Retour',back)],onClose:back};}
 function integer(value:string,min=0,max=Number.MAX_SAFE_INTEGER):number {const n=Number(value);if(value.trim()===''||!Number.isSafeInteger(n)||n<min||n>max)throw Error(`Entier de ${min} à ${max} requis.`);return n;}
-function numberRow(id:string,label:string,value:number,commit:(value:number)=>void,min=0,max=Number.MAX_SAFE_INTEGER,detail?:string):NativeRow{
+function numberRow(id:string,label:string,value:number,commit:(value:number)=>void,min=0,max=Number.MAX_SAFE_INTEGER,detail?:string,transfer=false):NativeRow{
  const input:NonNullable<NativeRow['input']>={value:String(value),kind:'number',onCommit:text=>{const next=integer(text,min,max);commit(next);input.value=String(next);return true;}};
- return {id,label,detail,input};
+ const controls=[
+  b(`${id}-less`,'−',gesture=>commit(adjustedCount(value,-1,min,max,gesture)),{disabled:value<=min}),
+  b(`${id}-more`,'+',gesture=>commit(adjustedCount(value,1,min,max,gesture)),{disabled:value>=max}),
+ ];
+ if(transfer){
+  controls.unshift(b(`${id}-none`,'<<',()=>commit(min),{disabled:value<=min,hint:'Ne rien embarquer'}));
+  controls.push(b(`${id}-all`,'>>',()=>commit(max),{disabled:value>=max,hint:'Tout embarquer'}));
+ }
+ return {id,label,detail,input,controls};
 }
 function quantities(values:ReadonlyMap<number,number>):CommercialBuyLine[]{return [...values].filter(([,n])=>n!==0).map(([pileId,quantity])=>{if(!Number.isSafeInteger(quantity)||quantity<0)throw Error('Quantité entière positive ou nulle requise.');return {pileId,quantity};}).sort((a,b)=>a.pileId-b.pileId);}
 function toggle(set:Set<number>,id:number):void {set.has(id)?set.delete(id):set.add(id);}
@@ -192,7 +201,7 @@ function renderFormation(d:Formation):void {
  const sourcePageSize=16,totalSources=sourceChoices.length;
  d.sourcePage=Math.min(d.sourcePage,Math.max(0,Math.ceil(totalSources/sourcePageSize)-1));
  const sourceStart=d.sourcePage*sourcePageSize;
- for(const choice of sourceChoices.slice(sourceStart,sourceStart+sourcePageSize)){const pile=choice.pile,unit=groupFreightUnitMass258(pile,s.world.schemaVersion);rows.push({...numberRow(`formation-pile-${pile.id}`,`${ITEM_DEFINITIONS[pile.item].label} · ${choice.available} dispo.`,d.sources.get(pile.id)??0,n=>{d.sources.set(pile.id,n);renderFormation(d);},0,choice.available),hint:`${ITEM_DEFINITIONS[pile.item].label} · pile ${pile.id}\n${pile.quantity} présentes · ${choice.reserved} réservées · ${choice.available} disponibles${unit===undefined?'':` · ${kg(unit)}/unité`}${pile.owner.type==='ground'?` · sol (${pile.owner.x}, ${pile.owner.z})`:'pawnId'in pile.owner?` · détenteur #${pile.owner.pawnId}`:''}${choice.reason?` · ${choice.reason}`:''}`,controls:[b(`formation-pile-${pile.id}-clear`,'Retirer',()=>{d.sources.delete(pile.id);renderFormation(d);},{icon:'cancel',presentation:'icon',hint:'Retirer cette pile du chargement.'})]});}
+ for(const choice of sourceChoices.slice(sourceStart,sourceStart+sourcePageSize)){const pile=choice.pile,unit=groupFreightUnitMass258(pile,s.world.schemaVersion);rows.push({...numberRow(`formation-pile-${pile.id}`,`${ITEM_DEFINITIONS[pile.item].label} · ${choice.available} dispo.`,d.sources.get(pile.id)??0,n=>{if(n)d.sources.set(pile.id,n);else d.sources.delete(pile.id);renderFormation(d);},0,choice.available,undefined,true),hint:`${ITEM_DEFINITIONS[pile.item].label} · pile ${pile.id}\n${pile.quantity} présentes · ${choice.reserved} réservées · ${choice.available} disponibles${unit===undefined?'':` · ${kg(unit)}/unité`}${pile.owner.type==='ground'?` · sol (${pile.owner.x}, ${pile.owner.z})`:'pawnId'in pile.owner?` · détenteur #${pile.owner.pawnId}`:''}${choice.reason?` · ${choice.reason}`:''}`});}
  if(totalSources>sourcePageSize)rows.push(r('formation-sources-page','Sources au sol',`${sourceStart+1}–${Math.min(totalSources,sourceStart+sourcePageSize)} / ${totalSources}`,undefined,[
   b('formation-sources-previous','Précédents',()=>{d.sourcePage=Math.max(0,d.sourcePage-1);renderFormation(d);},{disabled:d.sourcePage===0,hint:'Afficher les sources précédentes. Les quantités choisies sont conservées.'}),
   b('formation-sources-next','Suivants',()=>{d.sourcePage++;renderFormation(d);},{disabled:sourceStart+sourcePageSize>=totalSources,hint:'Afficher les sources suivantes. Les quantités choisies sont conservées.'}),

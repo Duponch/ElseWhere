@@ -64,6 +64,20 @@ test('Options uses real local categories without changing preferences, then pres
   expect(f.page.actions?.map(control=>control.id)).toEqual(['front-back']);
 });
 
+test('Interface options toggle and persist both camera preferences independently',async()=>{
+  const f=fixture();
+  let camera={edgeScroll:true,zoomToMouse:false};
+  f.options.getCameraControls=()=>camera;
+  f.options.onCameraControlsChange=value=>{camera=value;return f.writes('camera',value);};
+  f.menu.showOptions!();
+  await f.click('option-section-interface');
+  expect(f.control('camera-edge-scroll').active).toBe(true);
+  expect(f.control('camera-zoom-to-mouse').active).toBe(false);
+  await f.click('camera-edge-scroll');
+  expect(f.writes).toHaveBeenLastCalledWith('camera',{edgeScroll:false,zoomToMouse:false});
+  await f.click('camera-zoom-to-mouse');
+  expect(f.writes).toHaveBeenLastCalledWith('camera',{edgeScroll:false,zoomToMouse:true});
+});
 test('Load searches and selects metadata without opening a colony, preserving source order and available tools',async()=>{
   const saves=examples(),before=JSON.stringify(saves),f=fixture(saves);f.menu.showHome(true);f.menu.showLoad();
   expect([f.page.layout,f.page.width,f.page.height]).toEqual(['files',620,700]);expect(f.control('load-selected').disabled).toBe(true);

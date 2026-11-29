@@ -37,14 +37,7 @@ export function paletteHotkeyTool(palette:'orders'|'zones'|undefined,key:string)
   return Object.hasOwn(table,letter)?table[letter]:undefined;
 }
 
-/** Remaining Elsewhere-specific convenience shortcuts. C/X outside the
- * Architect now target the selection's reverse designators, and S is the
- * Core downward camera key. The open palettes have their own bindings. */
-export const GLOBAL_TOOL_HOTKEYS:Readonly<Record<string,Tool>>=Object.freeze({
-  m:'mine',b:'wall',l:'bed',r:'harvest',
-});
-export function globalHotkeyTool(key:string):Tool|undefined {
-  if(key.length!==1)return undefined;
-  const letter=key.toLowerCase();
-  return Object.hasOwn(GLOBAL_TOOL_HOTKEYS,letter)?GLOBAL_TOOL_HOTKEYS[letter]:undefined;
-}
+/** Core has no global tool shortcut: B, M, L, R and H only reach the
+ * designators of an open palette and the commands of the selection
+ * (Misc1…Misc12, see src/ui3d/native-gizmo-hotkeys.ts). The tables above are
+ * written in QWERTY letters of physical keys (src/ui/physical-keys.ts). */

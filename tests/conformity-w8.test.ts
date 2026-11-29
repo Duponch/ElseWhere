@@ -19,7 +19,7 @@ import {groupAmbientTemperature256} from '../src/sim/group-provision-age.ts';
 import {offmapThermalRange259} from '../src/sim/offmap-thermal-259.ts';
 import {SCHEMA_VERSION,type Command,type Structure,type World} from '../src/sim/types.ts';
 import {toolDefinitions} from '../src/ui/layout.ts';
-import {GLOBAL_TOOL_HOTKEYS,ORDERS_PALETTE_HOTKEYS,ZONES_PALETTE_HOTKEYS,globalHotkeyTool,paletteHotkeyTool} from '../src/ui/main-tab-hotkeys.ts';
+import {ORDERS_PALETTE_HOTKEYS,ZONES_PALETTE_HOTKEYS,paletteHotkeyTool} from '../src/ui/main-tab-hotkeys.ts';
 import {GAMEPLAY_TIPS} from '../src/ui3d/native-tips.ts';
 import {buildNativeHelp} from '../src/ui3d/native-help.ts';
 import {LOW_FOOD_NUTRITION_PER_COLONIST,LOW_FOOD_START_TICK,SERIOUS_HYPOTHERMIA,coreHumanEdibleItem,freeColonistsSpawned,readLowFood,readSeriousHypothermia,storedHumanNutrition} from '../src/ui/core-colony-alerts.ts';
@@ -152,7 +152,6 @@ describe('keys C and X are Core Designator_Cancel and Designator_Deconstruct',()
   test('every palette and the map read C and X as Cancel and Deconstruct, with no other tool on these letters',()=>{
     expect(ORDERS_PALETTE_HOTKEYS.c).toBe('cancel');expect(ORDERS_PALETTE_HOTKEYS.x).toBe('deconstruct');
     expect(ZONES_PALETTE_HOTKEYS.c).toBe('cancel');expect(ZONES_PALETTE_HOTKEYS.x).toBe('deconstruct');
-    expect(GLOBAL_TOOL_HOTKEYS.c).toBeUndefined();expect(GLOBAL_TOOL_HOTKEYS.x).toBeUndefined();
     for(const palette of ['orders','zones'] as const){
       expect(paletteHotkeyTool(palette,'C')).toBe('cancel');
       expect(paletteHotkeyTool(palette,'X')).toBe('deconstruct');
@@ -166,7 +165,7 @@ describe('keys C and X are Core Designator_Cancel and Designator_Deconstruct',()
     expect(tip).toMatch(/C choisit Annuler et X Déconstruire/);expect(tip).not.toMatch(/Abattre/);
     const pages=buildNativeHelp({showPage:()=>{},panel:async()=>{},category:()=>{},tool:()=>{}} as never);
     const keys=pages.find(p=>p.id==='help-shortcuts')!.rows.find(r=>r.id==='key-tools')!;
-    expect(keys.label).toBe('M / C / X / B / L / S');expect(keys.detail).toBe('Choisir Miner / Annuler / Déconstruire / Mur / Lit / Réserve.');
+    expect(keys.label).toBe('Commandes de la sélection');expect(keys.detail).toContain('C choisit Annuler et X choisit Déconstruire');
   });
 });
 

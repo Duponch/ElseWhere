@@ -42,15 +42,16 @@ const shortcutRows: readonly NativeRow[] = [
   {id: 'key-f8', label: 'F8', detail: 'Ouvrir Monde sur les cartes.'},
   {id: 'key-f9', label: 'F9', detail: 'Ouvrir ou fermer Historique.'},
   {id: 'key-save', label: 'Ctrl+S / ⌘+S', detail: 'Sauvegarder la partie actuelle.'},
-  {id: 'key-help', label: 'H', detail: 'Ouvrir ce carnet de survie pendant la partie ; le bouton Aide, en haut à droite, fait de même.'},
-  {id: 'key-escape', label: 'Échap', detail: 'Annuler le ciblage de combat, fermer l’ordre contextuel ou annuler le tracé, puis fermer le panneau et retirer la sélection.'},
-  {id: 'key-rotate', label: 'Q / E', detail: 'Tourner le meuble ou le plan orientable en cours de placement.'},
-  {id: 'key-tools', label: 'M / C / X / B / L / S', detail: 'Choisir Miner / Annuler / Déconstruire / Mur / Lit / Réserve.'},
-  {id: 'key-palette', label: 'Lettres d’une palette', detail: 'Palette Ordres ou Zones ouverte : la lettre affichée sur chaque outil le choisit, comme dans RimWorld (Ordres : B abattre, H récolter, Y couper, L miner ; Zones : B réserve, H culture, N foyer).'},
-  {id: 'key-r', label: 'R', detail: 'Avec des colons sélectionnés : mobiliser ou démobiliser les personnes admissibles. Sans cette sélection : choisir Récolter.'},
+  {id: 'key-help', label: 'Aide', detail: 'Ouvrir ce carnet avec le bouton Aide, en haut à droite.'},
+  {id: 'key-escape', label: 'Échap', detail: 'Fermer la fenêtre ouverte, quitter l’outil ou retirer la sélection. Une fois ces niveaux fermés, Échap ouvre le Menu.'},
+  {id: 'key-rotate', label: 'Q / E ou clic milieu bref', detail: 'Tourner le meuble ou le plan orientable en cours de placement.'},
+  {id: 'key-tools', label: 'Commandes de la sélection', detail: 'Chaque commande affiche son raccourci quand elle en possède un. Dans Ordres et Zones, C choisit Annuler et X choisit Déconstruire.'},
+  {id: 'key-palette', label: 'Lettres d’une palette', detail: 'Palette Ordres ou Zones ouverte : la lettre affichée sur chaque outil le choisit.'},
+  {id: 'key-r', label: 'R', detail: 'Mobiliser ou démobiliser les colons sélectionnés lorsque la commande est disponible.'},
+  {id: 'key-screen', label: 'F10 / F11', detail: 'Enregistrer une image PNG de la carte / masquer ou réafficher l’interface.'},
   {id: 'map-designation', label: 'Tracer un rectangle', detail: 'Abattage, récolte, réserves et annulation : cliquer ou maintenir le bouton gauche pour tracer un rectangle. Les cases retenues sont surlignées. Relâcher applique ; Échap ou clic droit annule le tracé.'},
   {id: 'map-orders', label: 'Clic droit / Maj', detail: 'Avec un colon sélectionné, consulter les ordres réellement disponibles sur la case. Maj ajoute les travaux compatibles à leur file. Les déplacements tactiques admettent une file ; les attaques, la consommation et les autres ordres directs la refusent.'},
-  {id: 'camera', label: 'Caméra', detail: 'Molette : zoom · glisser le bouton droit : tourner · bouton central ou flèches : déplacer la caméra. La coupe des murs sert à voir les intérieurs ; leurs obstacles restent en place.'},
+  {id: 'camera', label: 'Caméra', detail: 'La molette zoome. Glissez avec le bouton droit pour tourner, ou avec le bouton milieu pour déplacer la vue. Avec plusieurs colons mobilisés, le glissé droit trace leurs destinations et Alt garde la rotation.'},
   {id: 'native-pages', label: 'Panneaux et listes', detail: 'Les fiches de gestion et leurs commandes se cliquent dans la scène 3D. La molette fait défiler un panneau ouvert. Les flèches de la barre des colons parcourent les portraits ; sa liste complète conserve toutes les personnes.'}
 ];
 

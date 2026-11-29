@@ -308,6 +308,13 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       if(uiContrast(theme.text,theme.background)<4.5)rows.push({id:'ui-theme-contrast',label:`Contraste ajusté pour la lisibilité : ${readableUiInk(theme.text,theme.background)}`,emphasis:'muted'});
     }
     if(options.getJournalBubblesEnabled&&options.onJournalBubblesEnabledChange)rows.push({...toggle('journal-bubbles','Bulles du journal des colons',options.getJournalBubblesEnabled(),enabled=>preference(options.onJournalBubblesEnabledChange!(enabled))),hint:'Affiche quelques secondes les nouvelles entrées au-dessus de leur auteur.'});
+    if(options.getCameraControls&&options.onCameraControlsChange){
+      const camera=options.getCameraControls();
+      rows.push({...toggle('camera-edge-scroll','Défilement par les bords de l’écran',camera.edgeScroll,edgeScroll=>preference(options.onCameraControlsChange!({...options.getCameraControls!(),edgeScroll}))),
+        hint:'En plein écran, la caméra se déplace quand la souris touche un bord (sauf dans les coins ; en bas, après un court instant). Maj gauche accélère la caméra.'},
+        {...toggle('camera-zoom-to-mouse','Zoom vers la souris',camera.zoomToMouse,zoomToMouse=>preference(options.onCameraControlsChange!({...options.getCameraControls!(),zoomToMouse}))),
+        hint:'La molette zoome vers le point visé plutôt que vers le centre de l’écran.'});
+    }
     if(options.getUiAutoHide&&options.onUiAutoHideChange){
       const settings=options.getUiAutoHide();
       rows.push(toggle('auto-hide-bottom','Barre du bas escamotable',settings.bottom,bottom=>preference(options.onUiAutoHideChange!({...options.getUiAutoHide!(),bottom}))),
@@ -366,7 +373,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       if(id.startsWith('rimworld-texts'))return 'rimworld-texts';
       if(id.startsWith('developer-'))return 'developer';
       if(['autosave','threat','settlements','learning-helper','learning-helper-reset'].includes(id))return 'game';
-      if(id.startsWith('ui-theme-')||['ui-scale','auto-hide-bottom','auto-hide-notifications','designation','item-label','font','journal-bubbles'].includes(id))return 'interface';
+      if(id.startsWith('ui-theme-')||['ui-scale','auto-hide-bottom','auto-hide-notifications','designation','item-label','font','journal-bubbles','camera-edge-scroll','camera-zoom-to-mouse'].includes(id))return 'interface';
       if(id.startsWith('light-'))return 'lighting';
       if(['sound','sound-volume','test-sound','music','music-volume'].includes(id))return 'audio';
       return 'graphics';

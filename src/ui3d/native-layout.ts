@@ -1043,11 +1043,13 @@ function filesPage(page:NativePage,viewport:{width:number;height:number},measure
  * note about refusal is permitted to acquire a neighbour's controls. */
 function tradeRowBox(row:NativeRow,x:number,top:number,width:number,visibleHeight:number):NativeRowBox {
   const m=NATIVE_TRADE,c=nativeTradeColumns(width),height=c.compact?m.compactRowHeight:m.rowHeight;
-  const h=Math.max(1,Math.min(26,visibleHeight)),gap=Math.min(6,c.adjust*.045),button=Math.max(1,Math.min(26,(c.adjust-gap*2)*.24));
-  const fieldWidth=Math.max(1,Math.min(100,c.adjust-2*button-2*gap)),left=x+c.adjustX+(c.adjust-(2*button+2*gap+fieldWidth))/2,y=top+height-h-2;
-  const controls:NativeControlBox[]=(row.controls??[]).map((control,index)=>({control,style:'button',x:index===0?left:left+button+2*gap+fieldWidth,y,width:button,height:h}));
-  return{row,x,top,width,height,labelWidth:c.name,textWidth:c.name,controlTop:y-top,controlHeight:h,controlColumns:controls.length,labelLines:[],valueLines:[],detailLines:[],matrix:false,inlineActions:true,controls,
-    ...(row.input?{inputRect:{x:left+button+gap,y,width:fieldWidth,height:h}}:{})};
+  const entries=row.controls??[],count=entries.length,before=Math.floor(count/2);
+  const h=Math.max(1,Math.min(26,visibleHeight)),gap=Math.min(6,c.adjust*.025);
+  const button=Math.max(1,Math.min(26,(c.adjust-count*gap)/(count+2))),fieldWidth=Math.max(1,Math.min(100,c.adjust-count*(button+gap)));
+  const left=x+c.adjustX+(c.adjust-count*(button+gap)-fieldWidth)/2,y=top+height-h-2;
+  const controls:NativeControlBox[]=entries.map((control,index)=>({control,style:'button',x:left+index*(button+gap)+(index<before?0:fieldWidth+gap),y,width:button,height:h}));
+  return{row,x,top,width,height,labelWidth:c.name,textWidth:c.name,controlTop:y-top,controlHeight:h,controlColumns:count,labelLines:[],valueLines:[],detailLines:[],matrix:false,inlineActions:true,controls,
+    ...(row.input?{inputRect:{x:left+before*(button+gap),y,width:fieldWidth,height:h}}:{})};
 }
 
 /** Search and its actual native select controls share the wide toolbar. On

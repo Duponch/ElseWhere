@@ -120,8 +120,3 @@ export function createGuidanceCardSession():GuidanceCardSession {
     attention(){if(awaitingArrival)return;mode='expanded';closedThisSession=false;},
   };
 }
-
-/** H opens the survival notebook, without a modifier. */
-export function isHelpShortcut(event:{key:string;ctrlKey?:boolean;metaKey?:boolean;altKey?:boolean}):boolean {
-  return !event.ctrlKey&&!event.metaKey&&!event.altKey&&(event.key==='h'||event.key==='H');
-}
