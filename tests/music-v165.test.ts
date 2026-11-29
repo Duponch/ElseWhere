@@ -18,12 +18,10 @@ afterEach(() => { vi.useRealTimers(); });
 
 describe('musique V165', () => {
   it('réserve chaque famille au bon contexte', () => {
-    expect(chooseMusicTrack('day', null)?.id).toBe('aube');
-    expect(chooseMusicTrack('night', null)?.id).toBe('veille');
-    expect(chooseMusicTrack('day', 'aube')?.mood).toBe('day');
-    expect(chooseMusicTrack('night', 'veille')?.mood).toBe('night');
-    expect(chooseMusicTrack('tension', 'aube')?.id).toBe('alerte');
-    expect(chooseMusicTrack('day', 'alerte')?.id).toBe('aube');
+    expect(chooseMusicTrack('menu', [])?.id).toBe('aube');
+    expect(chooseMusicTrack('day', [], MUSIC_TRACKS, false, () => 0)?.id).toBe('clairiere');
+    expect(chooseMusicTrack('night', [], MUSIC_TRACKS, false, () => 0)?.id).toBe('atelier');
+    expect(chooseMusicTrack('tension', ['alerte'])?.id).toBe('veilleurs');
     expect(MUSIC_TRACKS).toHaveLength(10);
     expect(MUSIC_TRACKS.every(track => track.src.startsWith('/assets/audio/music/'))).toBe(true);
   });
@@ -35,12 +33,12 @@ describe('musique V165', () => {
       const player = new FakeAudio();
       players.push(player);
       return player as unknown as HTMLAudioElement;
-    });
+    }, () => 0);
     music.setMood('night');
     expect(players).toHaveLength(0);
     music.unlock();
     await Promise.resolve();
-    expect(players[0]?.src).toContain('veille');
+    expect(players[0]?.src).toContain('atelier');
     expect(players[0]?.loop).toBe(false);
     music.setMood('tension');
     await Promise.resolve();
@@ -61,13 +59,13 @@ describe('musique V165', () => {
       const player = new FakeAudio();
       players.push(player);
       return player as unknown as HTMLAudioElement;
-    });
+    }, () => 0);
     music.unlock();
     await Promise.resolve();
-    expect(players[0]?.src).toContain('aube');
+    expect(players[0]?.src).toContain('clairiere');
     players[0]?.onended?.();
     expect(players).toHaveLength(1);
-    vi.advanceTimersByTime(37000);
+    vi.advanceTimersByTime(85000);
     await Promise.resolve();
     expect(players[1]?.src).toContain('atelier');
     music.dispose();
@@ -80,10 +78,10 @@ describe('musique V165', () => {
       const player = new FakeAudio();
       players.push(player);
       return player as unknown as HTMLAudioElement;
-    });
+    }, () => 0);
     music.unlock();
     await Promise.resolve();
-    expect(players[0]?.src).toContain('aube');
+    expect(players[0]?.src).toContain('clairiere');
     music.setHidden(true);
     music.setMood('tension');
     expect(players[0]?.paused).toBe(true);

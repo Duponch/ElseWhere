@@ -1,46 +1,71 @@
 /** Long music is streamed by the browser, outside the decoded SFX pool. */
 import { emptyGainOffsets, musicTrackGain, type GainOffsets } from './gain-offsets';
 
-export type MusicMood = 'day' | 'night' | 'tension';
+export type MusicMood = 'day' | 'night' | 'any' | 'tension' | 'menu';
+export type MusicContext = Exclude<MusicMood, 'any'> | 'twilight' | 'mapless';
 
 export interface MusicTrack {
   id: string;
   src: string;
   mood: MusicMood;
+  winterOnly?: boolean;
+  weight?: number;
   /** Per-master balance, applied after the independent music slider. */
   gain: number;
 }
 
 export const MUSIC_TRACKS: readonly MusicTrack[] = [
-  { id: 'aube', src: '/assets/audio/music/lisiere-aube-v1.mp3', mood: 'day', gain: 0.40 },
+  { id: 'aube', src: '/assets/audio/music/lisiere-aube-v1.mp3', mood: 'menu', gain: 0.40 },
   { id: 'clairiere', src: '/assets/audio/music/lisiere-clairiere-v175.mp3', mood: 'day', gain: 0.637 },
-  { id: 'atelier', src: '/assets/audio/music/lisiere-atelier-v175.mp3', mood: 'day', gain: 0.494 },
-  { id: 'sentier', src: '/assets/audio/music/lisiere-sentier-v175.mp3', mood: 'day', gain: 0.593 },
+  { id: 'atelier', src: '/assets/audio/music/lisiere-atelier-v175.mp3', mood: 'any', gain: 0.494 },
+  { id: 'sentier', src: '/assets/audio/music/lisiere-sentier-v175.mp3', mood: 'any', gain: 0.593 },
   { id: 'veille', src: '/assets/audio/music/lisiere-veille-v1.mp3', mood: 'night', gain: 0.75 },
   { id: 'lucioles', src: '/assets/audio/music/lisiere-lucioles-v175.mp3', mood: 'night', gain: 0.742 },
-  { id: 'brume', src: '/assets/audio/music/lisiere-brume-v175.mp3', mood: 'night', gain: 0.554 },
+  { id: 'brume', src: '/assets/audio/music/lisiere-brume-v175.mp3', mood: 'any', gain: 0.554 },
   { id: 'constellations', src: '/assets/audio/music/lisiere-constellations-v175.mp3', mood: 'night', gain: 0.405 },
   { id: 'alerte', src: '/assets/audio/music/lisiere-alerte-v1.mp3', mood: 'tension', gain: 0.32 },
   { id: 'veilleurs', src: '/assets/audio/music/lisiere-veilleurs-v175.mp3', mood: 'tension', gain: 1.102 },
 ];
 
-/** Choose only the requested family. Recent history is per family; on a small
- * custom catalogue, the least recently heard title is the safe fallback. */
-export function chooseMusicTrack(mood: MusicMood, previousId: string | null,
-  tracks: readonly MusicTrack[] = MUSIC_TRACKS, recentIds: readonly string[] = [],
-  rotation = 0): MusicTrack | null {
-  const eligible = tracks.filter(track => track.mood === mood);
+const RECENT_SONGS = 7;
+
+export function musicTimeOfDay(dayFraction: number): 'day' | 'night' | 'twilight' {
+  if (dayFraction > 0.2 && dayFraction < 0.7) return 'day';
+  if (dayFraction < 0.2 || dayFraction > 0.7) return 'night';
+  return 'twilight';
+}
+
+function isEligible(track: MusicTrack, context: MusicContext, winter: boolean): boolean {
+  if (context === 'menu' || context === 'tension') return track.mood === context;
+  if (track.winterOnly && (!winter || context === 'mapless')) return false;
+  if (context === 'mapless') return track.mood !== 'menu' && track.mood !== 'tension';
+  return track.mood === context || track.mood === 'any';
+}
+
+function samePlaybackContext(mood: MusicMood, context: MusicContext): boolean {
+  if (mood === 'menu' || context === 'menu') return mood === context;
+  return (mood === 'tension') === (context === 'tension');
+}
+
+/** Core excludes the last seven songs. With a small catalogue, release the
+ * oldest exclusions first so a fresh cycle never replays the last song. */
+export function chooseMusicTrack(context: MusicContext, recentIds: readonly string[],
+  tracks: readonly MusicTrack[] = MUSIC_TRACKS, winter = false,
+  random: () => number = Math.random): MusicTrack | null {
+  const eligible = tracks.filter(track => isEligible(track, context, winter));
   if (!eligible.length) return null;
-  const history = recentIds.length ? recentIds : previousId ? [previousId] : [];
-  const recent = history.slice(-3);
-  const fresh = eligible.filter(track => !recent.includes(track.id));
-  const pool = fresh.length ? fresh : eligible.filter(track => track.id !== previousId);
-  if (!pool.length) return eligible[0]!;
-  // Never-heard titles precede older ones; rotation breaks ties. This covers
-  // the whole family before revisiting a title, while excluding the last 3.
-  const oldestIndex = Math.min(...pool.map(track => history.indexOf(track.id)));
-  const oldest = pool.filter(track => history.indexOf(track.id) === oldestIndex);
-  return oldest[((rotation % oldest.length) + oldest.length) % oldest.length]!;
+  if (eligible.length === 1) return eligible[0]!;
+
+  const recent = recentIds.slice(-RECENT_SONGS);
+  const oldest = Math.min(...eligible.map(track => recent.lastIndexOf(track.id)));
+  const pool = eligible.filter(track => recent.lastIndexOf(track.id) === oldest);
+  if (pool.length === 1) return pool[0]!;
+  let draw = random() * pool.reduce((sum, track) => sum + (track.weight ?? 1), 0);
+  for (const track of pool) {
+    draw -= track.weight ?? 1;
+    if (draw < 0) return track;
+  }
+  return pool.at(-1)!;
 }
 
 interface Playback { track: MusicTrack; audio: HTMLAudioElement }
@@ -54,25 +79,20 @@ const FADE_MS = 3600;
 const TENSION_RELEASE_MS = 8000;
 const RETRY_MS = 15000;
 const START_TIMEOUT_MS = 20000;
-const CALM_GAPS_MS = [24000, 37000, 29000] as const;
-const MOODS: readonly MusicMood[] = ['day', 'night', 'tension'];
 
 export class MusicDirector {
-  private mood: MusicMood = 'day';
+  private mood: MusicContext = 'day';
+  private winter = false;
   private active: Playback | null = null;
   private retiring: Playback | null = null;
   private pending: Playback | null = null;
-  private readonly recent: Record<MusicMood, string[]> = { day: [], night: [], tension: [] };
-  private readonly rotation: Record<MusicMood, number> = { day: 0, night: 0, tension: 0 };
-  private readonly failed: Record<MusicMood, Set<string>> = {
-    day: new Set(), night: new Set(), tension: new Set(),
-  };
+  private readonly recent: string[] = [];
+  private readonly failed = new Set<string>();
   private volume = 0.5;
   private enabled = true;
   private hidden = false;
   private started = false;
   private disposed = false;
-  private playedCount = 0;
   private fadeTimer: ReturnType<typeof setInterval> | null = null;
   private gapTimer: ReturnType<typeof setTimeout> | null = null;
   private gapKind: 'normal' | 'retry' | null = null;
@@ -83,14 +103,15 @@ export class MusicDirector {
   private gainOffsets: GainOffsets = emptyGainOffsets();
 
   constructor(private readonly tracks: readonly MusicTrack[] = MUSIC_TRACKS,
-    private readonly createAudio: () => HTMLAudioElement = () => new Audio()) {}
+    private readonly createAudio: () => HTMLAudioElement = () => new Audio(),
+    private readonly random: () => number = Math.random) {}
 
   /** Call synchronously from a trusted pointer or keyboard gesture. */
   unlock(): void {
     if (this.disposed || !this.enabled || this.hidden || this.volume === 0) return;
     this.started = true;
     if (this.active) {
-      if (this.active.audio.paused && this.active.track.mood !== this.mood && !this.tensionReleaseTimer) {
+      if (this.active.audio.paused && !samePlaybackContext(this.active.track.mood, this.mood) && !this.tensionReleaseTimer) {
         this.release(this.active);
         this.active = null;
       } else if (this.active.audio.paused) {
@@ -104,24 +125,38 @@ export class MusicDirector {
     // Frequent pointer gestures must not shorten the intentional silence
     // after a completed title. An error backoff can retry on a new gesture.
     if (this.gapKind === 'normal') return;
-    if (this.gapKind === 'retry') this.clearGap();
-    const familySize = this.tracks.filter(track => track.mood === this.mood).length;
-    if (!this.pending && familySize > 0 && this.failed[this.mood].size >= familySize) {
-      this.failed[this.mood].clear();
+    if (this.gapKind === 'retry') {
+      this.clearGap();
+      this.failed.clear();
     }
     this.startSelected();
   }
 
-  setMood(mood: MusicMood): void {
-    if (this.mood === mood) return;
+  setMood(mood: MusicContext, winter = false): void {
+    if (this.mood === mood && this.winter === winter) return;
     const former = this.mood;
     this.mood = mood;
+    this.winter = winter;
+    if (!this.started || !this.enabled || this.hidden || this.volume === 0) return;
+    if (this.pending && !isEligible(this.pending.track, mood, winter)) this.cancelPending();
+    if (mood === 'menu' || former === 'menu') {
+      this.clearTensionRelease();
+      this.clearGap();
+      this.clearFade();
+      this.release(this.active);
+      this.release(this.retiring);
+      this.active = this.retiring = null;
+      this.startSelected();
+      return;
+    }
+    if (this.gapKind === 'normal') {
+      if ((former === 'tension') !== (mood === 'tension')) this.scheduleNormalGap();
+      return;
+    }
     if (this.tensionReleaseTimer) {
       clearTimeout(this.tensionReleaseTimer);
       this.tensionReleaseTimer = null;
     }
-    if (!this.started || !this.enabled || this.hidden || this.volume === 0) return;
-    if (this.pending && this.pending.track.mood !== mood) this.cancelPending();
     if (mood !== 'tension' && this.active?.track.mood === 'tension') {
       this.tensionReleaseTimer = setTimeout(() => {
         this.tensionReleaseTimer = null;
@@ -130,8 +165,7 @@ export class MusicDirector {
       }, TENSION_RELEASE_MS);
       return;
     }
-    if (this.active?.track.mood === mood) return;
-    if (mood === 'tension' || former === 'tension' || !this.active) {
+    if (!this.active || !samePlaybackContext(this.active.track.mood, mood)) {
       this.clearGap();
       this.startSelected();
     }
@@ -202,10 +236,8 @@ export class MusicDirector {
       } else this.release(this.retiring);
       this.retiring = null;
     }
-    const available = this.tracks.filter(track => !this.failed[this.mood].has(track.id));
-    const history = this.recent[this.mood];
-    const track = chooseMusicTrack(this.mood, history.at(-1) ?? null, available,
-      history, this.rotation[this.mood]);
+    const available = this.failed.size ? this.tracks.filter(track => !this.failed.has(track.id)) : this.tracks;
+    const track = chooseMusicTrack(this.mood, this.recent, available, this.winter, this.random);
     if (!track) {
       this.scheduleRetry();
       return;
@@ -218,7 +250,7 @@ export class MusicDirector {
     audio.onerror = () => this.onAudioError(playback);
     audio.preload = 'auto';
     audio.src = track.src;
-    audio.loop = false;
+    audio.loop = track.mood === 'menu';
     audio.volume = 0;
     // play() remains synchronous with the initiating gesture where possible.
     try {
@@ -232,7 +264,7 @@ export class MusicDirector {
     this.pending = null;
     this.clearLoadTimeout();
     if (this.disposed || !this.enabled || this.hidden || this.volume === 0 ||
-      playback.track.mood !== this.mood) {
+      !isEligible(playback.track, this.mood, this.winter)) {
       this.release(playback);
       if (!this.disposed && this.enabled && !this.hidden) this.startSelected();
       return;
@@ -241,14 +273,10 @@ export class MusicDirector {
     this.release(this.retiring);
     this.retiring = this.active;
     this.active = playback;
-    const history = this.recent[playback.track.mood];
-    const previousIndex = history.indexOf(playback.track.id);
-    if (previousIndex >= 0) history.splice(previousIndex, 1);
-    history.push(playback.track.id);
-    const familySize = this.tracks.filter(track => track.mood === playback.track.mood).length;
-    if (history.length > familySize) history.shift();
-    this.rotation[playback.track.mood]++;
-    this.playedCount++;
+    if (playback.track.mood !== 'menu') {
+      this.recent.push(playback.track.id);
+      if (this.recent.length > RECENT_SONGS) this.recent.shift();
+    }
     playback.audio.onended = () => this.onEnded(playback);
     this.startFade();
   }
@@ -263,7 +291,7 @@ export class MusicDirector {
 
   private onStartFailure(track: MusicTrack): void {
     if (this.disposed || !this.enabled || this.hidden) return;
-    this.failed[track.mood].add(track.id);
+    this.failed.add(track.id);
     // Try another file promptly, but back off once the whole family failed.
     this.startSelected();
   }
@@ -300,7 +328,7 @@ export class MusicDirector {
 
   private onEnded(playback: Playback): void {
     if (this.active !== playback) return;
-    this.failed[playback.track.mood].clear();
+    this.failed.clear();
     this.release(playback);
     this.active = null;
     this.clearFade();
@@ -309,7 +337,12 @@ export class MusicDirector {
     this.clearTensionRelease();
     if (!this.enabled || this.hidden || this.disposed) return;
     if (this.pending) return;
-    const gap = this.mood === 'tension' ? 7000 : CALM_GAPS_MS[this.playedCount % CALM_GAPS_MS.length]!;
+    this.scheduleNormalGap();
+  }
+
+  private scheduleNormalGap(): void {
+    this.clearGap();
+    const gap = this.mood === 'tension' ? 2000 + this.random() * 3000 : 85000 + this.random() * 20000;
     this.gapKind = 'normal';
     this.gapTimer = setTimeout(() => {
       this.gapTimer = null;
@@ -347,7 +380,7 @@ export class MusicDirector {
     this.gapTimer = setTimeout(() => {
       this.gapTimer = null;
       this.gapKind = null;
-      for (const mood of MOODS) this.failed[mood].clear();
+      this.failed.clear();
       this.startSelected();
     }, RETRY_MS);
   }

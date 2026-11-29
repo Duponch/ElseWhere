@@ -1,0 +1,434 @@
+{
+  "version": 1,
+  "date": "2026-11-29",
+  "status": "devis uniquement – aucune génération",
+  "audit": "core-coverage-20261129.json",
+  "balance": {
+    "endpoint": "GET https://api.elevenlabs.io/v1/user/subscription",
+    "tier": "payg",
+    "availableCredits": 10000,
+    "minimumReserveCredits": 2000,
+    "spendingCapCredits": 8000
+  },
+  "rates": {
+    "sfx": {
+      "modelId": "eleven_text_to_sound_v3",
+      "creditsPerSecond": 40,
+      "source": "https://elevenlabs.io/docs/overview/capabilities/sound-effects",
+      "request": "POST /v1/sound-generation, model_id et duration_seconds explicites"
+    },
+    "music": {
+      "modelId": "music_v2_5",
+      "approximateCreditsPerMinute": 900,
+      "source": "https://elevenlabs.io/pricing",
+      "modelSource": "https://elevenlabs.io/docs/overview/capabilities/music",
+      "request": "POST /v1/music, model_id et music_length_ms explicites"
+    }
+  },
+  "totals": {
+    "sfxEvents": 24,
+    "sfxTakes": 56,
+    "sfxByFamily": {
+      "bâtiments": 622,
+      "travaux": 68,
+      "combat": 246,
+      "arrivées": 432,
+      "interface": 450,
+      "ambiance": 240,
+      "faune": 278
+    },
+    "sfxCredits": 2336,
+    "musicTracks": 3,
+    "musicCredits": 4950,
+    "estimatedCredits": 7286,
+    "estimatedRemainingCredits": 2714,
+    "contingencyWithinCap": 714
+  },
+  "policy": [
+    "Vérifier à nouveau le solde et le tarif réel de chaque lot avant tout POST. Le coût musique est indicatif et dépend de l’offre. Réduire le lot si la réserve de 2 000 n’est plus garantie.",
+    "Une seule génération par prise prévue. La marge sous le plafond absorbe une différence de prix, sans relance automatique.",
+    "Avant d’engager les crédits, confirmer les déclencheurs observables côté présentation, notamment les dégâts, la capsule, la corde et les quêtes. Écouter et calibrer chaque prise avant raccordement. Les deux boucles nocturnes déjà générées sont à récupérer et à calibrer sans régénération."
+  ],
+  "sfx": [
+    {
+      "id": "building.collapse-wood",
+      "family": "bâtiments",
+      "core": [
+        "BuildingDestroyed_Wood_*"
+      ],
+      "prompt": "Small timber wall giving way, two dry splinter snaps and a soft scatter of light wood, close warm handcrafted foley, brief soft tail. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 3,
+      "durationSeconds": 1.25,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 50,
+      "estimatedCredits": 150
+    },
+    {
+      "id": "building.collapse-masonry",
+      "family": "bâtiments",
+      "core": [
+        "BuildingDestroyed_Stone_*"
+      ],
+      "prompt": "Short tumble of rough slate and mortar, dusty rounded stone knocks with a few pebbles settling, dry miniature set Foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 3,
+      "durationSeconds": 1.5,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 60,
+      "estimatedCredits": 180
+    },
+    {
+      "id": "building.collapse-metal",
+      "family": "bâtiments",
+      "core": [
+        "BuildingDestroyed_Metal_*"
+      ],
+      "prompt": "Small sheet-metal partition buckles, one low rounded clank and a short muted rattle, dry close tactile foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 1.35,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 54,
+      "estimatedCredits": 108
+    },
+    {
+      "id": "building.roof-collapse",
+      "family": "bâtiments",
+      "core": [
+        "Roof_Collapse"
+      ],
+      "prompt": "Cardboard-scale roof gives way overhead, brief airy crack then a blunt dusty tumble with tiny grit, compact and distant enough to sit under the scene. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 1.55,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 62,
+      "estimatedCredits": 124
+    },
+    {
+      "id": "building.trap-spring",
+      "family": "bâtiments",
+      "core": [
+        "TrapSpring"
+      ],
+      "prompt": "Small wooden spring trap clicks and snaps shut once, light wood knock and restrained metal spring ping, close dry foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 0.75,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 30,
+      "estimatedCredits": 60
+    },
+    {
+      "id": "tool.rope",
+      "family": "travaux",
+      "core": [
+        "Roping"
+      ],
+      "prompt": "Short soft hemp rope slip and cinch against a wooden hitch, textured fibres with one quiet tension creak, close dry foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 0.85,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 34,
+      "estimatedCredits": 68
+    },
+    {
+      "id": "combat.impact-wood",
+      "family": "combat",
+      "core": [
+        "BulletImpact_Wood"
+      ],
+      "prompt": "One small projectile snaps into a dry plank, warm wooden pop with a tiny splinter fall, close, quick and restrained. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 3,
+      "durationSeconds": 0.65,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 26,
+      "estimatedCredits": 78
+    },
+    {
+      "id": "combat.impact-metal",
+      "family": "combat",
+      "core": [
+        "BulletImpact_Metal"
+      ],
+      "prompt": "One compact strike on a thin sheet of weathered steel, round dull tick and a short textured metallic resonance, close dry foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 3,
+      "durationSeconds": 0.65,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 26,
+      "estimatedCredits": 78
+    },
+    {
+      "id": "combat.impact-building",
+      "family": "combat",
+      "core": [
+        "Pawn_Melee_*_HitBuilding"
+      ],
+      "prompt": "One short blunt hand-tool strike on a painted wooden barricade over stone, rounded body with a tiny gritty knock, no swing lead-in, close dry foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 3,
+      "durationSeconds": 0.75,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 30,
+      "estimatedCredits": 90
+    },
+    {
+      "id": "pod.fall",
+      "family": "arrivées",
+      "core": [
+        "DropPod_Fall"
+      ],
+      "prompt": "One small distant descent whoosh through open air, smooth rise to a short cutoff, warm weighty air with soft mechanical texture. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 2.6,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 104,
+      "estimatedCredits": 208
+    },
+    {
+      "id": "pod.impact",
+      "family": "arrivées",
+      "core": [
+        "DropPod_Impact"
+      ],
+      "prompt": "One compact cargo pod lands on packed earth, firm low thud, a little grit and one rounded hull rattle, dry miniature foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 3,
+      "durationSeconds": 1.2,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 48,
+      "estimatedCredits": 144
+    },
+    {
+      "id": "pod.open",
+      "family": "arrivées",
+      "core": [
+        "DropPod_Open"
+      ],
+      "prompt": "Small cargo capsule lid releases, short soft pressure sigh, one hinge lift and rounded latch click, tactile and close. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 1,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 40,
+      "estimatedCredits": 80
+    },
+    {
+      "id": "ui.float-menu-open",
+      "family": "interface",
+      "core": [
+        "FloatMenu_Open"
+      ],
+      "prompt": "A tiny paper list flicks open with a dry thumb tap and a soft card-edge brush, close warm tactile UI foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 3,
+      "durationSeconds": 0.45,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 18,
+      "estimatedCredits": 54
+    },
+    {
+      "id": "ui.float-menu-cancel",
+      "family": "interface",
+      "core": [
+        "FloatMenu_Cancel"
+      ],
+      "prompt": "A small paper list folds away on one quiet downward brush and muted cardboard click, close tactile UI foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 0.45,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 18,
+      "estimatedCredits": 36
+    },
+    {
+      "id": "ui.message-neutral",
+      "family": "interface",
+      "core": [
+        "Message_NeutralEvent"
+      ],
+      "prompt": "One dry soft wood bead tick on thick paper, gently rounded and plain for a routine colony notice. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 0.55,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 22,
+      "estimatedCredits": 44
+    },
+    {
+      "id": "ui.message-positive",
+      "family": "interface",
+      "core": [
+        "Message_PositiveEvent",
+        "Message_TaskCompletion"
+      ],
+      "prompt": "A warm small ceramic bead and paper tap, two very light upward notes with close dry texture, a restrained encouraging colony notice. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 0.7,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 28,
+      "estimatedCredits": 56
+    },
+    {
+      "id": "ui.message-negative",
+      "family": "interface",
+      "core": [
+        "Message_NegativeEvent",
+        "Message_NegativeHealthEvent"
+      ],
+      "prompt": "A small low muted wooden tap and a slight paper flick, gentle but clear, restrained warning UI foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 0.7,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 28,
+      "estimatedCredits": 56
+    },
+    {
+      "id": "quest.succeeded",
+      "family": "interface",
+      "core": [
+        "Quest_Succeded"
+      ],
+      "prompt": "Two warm dry plucked wooden notes rise over a soft paper stamp, quiet accomplishment for a tactile colony game. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 0.85,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 34,
+      "estimatedCredits": 68
+    },
+    {
+      "id": "quest.failed",
+      "family": "interface",
+      "core": [
+        "Quest_Failed"
+      ],
+      "prompt": "A short low felted wood note and a muted paper stamp, restrained disappointment, small and tactile. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 0.85,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 34,
+      "estimatedCredits": 68
+    },
+    {
+      "id": "quest.concluded",
+      "family": "interface",
+      "core": [
+        "Quest_Concluded"
+      ],
+      "prompt": "Close small cardboard folder settles shut, a single light wooden acknowledgment with a quick dry end. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 0.85,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 34,
+      "estimatedCredits": 68
+    },
+    {
+      "id": "ambience.geyser",
+      "family": "ambiance",
+      "core": [
+        "GeyserSpray"
+      ],
+      "prompt": "Brief soft natural steam rising in uneven puffs from a small rocky vent with faint water burble, warm air, varied soft attack, no harsh hiss. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 3,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 120,
+      "estimatedCredits": 240
+    },
+    {
+      "id": "animal.call.warg",
+      "family": "faune",
+      "core": [
+        "Pawn_Warg_Call"
+      ],
+      "prompt": "One low breathy throaty call of a large wild pack animal, rounded and organic, a quiet daytime vocalization with a short tail. No human voice, added music, harsh distortion, or background bed.",
+      "variations": 3,
+      "durationSeconds": 0.95,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 38,
+      "estimatedCredits": 114
+    },
+    {
+      "id": "animal.call.thrumbo",
+      "family": "faune",
+      "core": [
+        "Pawn_Thrumbo_Call"
+      ],
+      "prompt": "One gentle resonant call from a huge gentle long-necked imaginary herbivore, soft woody airy harmonics and a low breath, short natural fade. No human voice, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 1.15,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 46,
+      "estimatedCredits": 92
+    },
+    {
+      "id": "animal.call.goat",
+      "family": "faune",
+      "core": [
+        "Pawn_Goat_Call"
+      ],
+      "prompt": "One small natural goat bleat, soft nose and throat detail, short rounded end with gentle distance, dry quiet outdoors. No human voice, added music, harsh distortion, or background bed.",
+      "variations": 2,
+      "durationSeconds": 0.9,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "estimatedCreditsPerTake": 36,
+      "estimatedCredits": 72
+    }
+  ],
+  "music": [
+    {
+      "id": "hiver-des-vergers",
+      "prompt": "An intimate instrumental winter piece for a handcrafted colony. Felt upright piano with widely spaced notes, one lightly bowed viola line and warm wooden room tone. Slow 57 BPM, brief minor-to-major colour in the middle, quiet pauses, soft natural ending. Muted strings and warm tactile textures, no vocals, drums, cinematic build, or bright top end.",
+      "variations": 1,
+      "durationSeconds": 110,
+      "mood": "any",
+      "weight": 2,
+      "allowedSeasons": [
+        "winter"
+      ],
+      "forceInstrumental": true,
+      "estimatedCredits": 1650
+    },
+    {
+      "id": "la-route-des-sources",
+      "prompt": "Quiet instrumental exploration for a handmade frontier settlement. Fingerpicked nylon guitar, soft cello harmonics, a few gentle felt-piano responses and plenty of breathing room, 70 BPM. Slowly changing four-note motif with a contrasting middle and a small resolved outro. Warm, dry, close, no singing or loud drums, no dramatic transitions.",
+      "variations": 1,
+      "durationSeconds": 110,
+      "mood": "any",
+      "weight": 1,
+      "allowedSeasons": [],
+      "forceInstrumental": true,
+      "estimatedCredits": 1650
+    },
+    {
+      "id": "derriere-les-palissades",
+      "prompt": "Restrained instrumental tension for a quiet handcrafted colony. Low muted cello ostinato, single damped frame-drum taps and dark bowed dulcimer, 66 BPM. Leave long spaces for game sounds, rise subtly into the middle and end softly without abrupt edits or a big hit. No voices, brass, trailer booms, or piercing strings.",
+      "variations": 1,
+      "durationSeconds": 110,
+      "mood": "tension",
+      "weight": 1,
+      "allowedSeasons": [],
+      "forceInstrumental": true,
+      "estimatedCredits": 1650
+    }
+  ],
+  "backlog": [
+    "Priorité suivante : armement du piège, tirs de mortier par phase, fins de travaux, recettes et substances aux gestes spécifiques, mécanismes de machines, jeux physiques, radios et notification de santé spécifique.",
+    "Ensuite : variantes de tir/combat par arme et matière, voix animales détaillées par espèce et stade, ambiances jungle/glaces/brouillard, composants UI spécifiques de glisser-déposer et de survol. Les fonctions absentes restent hors budget.",
+    "Musique : porter à terme le catalogue à 31 titres originaux (+21 au total, +18 après ce lot), dont le thème fixe déjà disponible et 30 titres de carte. Prioriser nouvelles pièces libres, puis de tension et de nuit. Aucun objectif de reproduction des fragments ou thèmes Core."
+  ]
+}

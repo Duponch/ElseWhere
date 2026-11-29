@@ -5,8 +5,10 @@ import { MUSIC_TRACKS } from '../../src/audio/MusicDirector';
 import { observeErrors } from './helpers';
 
 const expectedFamilies = {
-  day: ['aube', 'clairiere', 'atelier', 'sentier'],
-  night: ['veille', 'lucioles', 'brume', 'constellations'],
+  menu: ['aube'],
+  day: ['clairiere'],
+  night: ['veille', 'lucioles', 'constellations'],
+  any: ['atelier', 'sentier', 'brume'],
   tension: ['alerte', 'veilleurs'],
 } as const;
 const originalIds = new Set(['aube', 'veille', 'alerte']);
@@ -20,7 +22,7 @@ async function openMusicHarness(page: import('@playwright/test').Page): Promise<
   await page.goto('/__music-v175-harness');
 }
 
-test('V175 : dix MP3 publiés (4/4/2) et durées de pistes longues', async ({ page }) => {
+test('V175 : dix MP3 publiés et durées de pistes longues', async ({ page }) => {
   test.setTimeout(120_000);
   expect(MUSIC_TRACKS).toHaveLength(10);
   expect(new Set(MUSIC_TRACKS.map(track => track.id)).size).toBe(10);
@@ -118,7 +120,7 @@ test('V175 : le vrai lecteur borne le fondu et temporise la sortie de tension', 
       const audio = new Audio();
       elements.push(audio);
       return audio;
-    });
+    }, () => 0);
     (window as any).__musicV175 = { director, elements };
     document.querySelector('#start-music')!.addEventListener('click', () => director.unlock());
   }, moduleUrl);
@@ -134,7 +136,7 @@ test('V175 : le vrai lecteur borne le fondu et temporise la sortie de tension', 
       sources: elements.filter(audio => audio.hasAttribute('src')).map(audio => new URL(audio.src).pathname),
     };
   });
-  await expect.poll(state, { timeout: 20_000 }).toMatchObject({ state: 'active', track: 'aube', live: 1 });
+  await expect.poll(state, { timeout: 20_000 }).toMatchObject({ state: 'active', track: 'clairiere', live: 1 });
   await page.evaluate(() => (window as any).__musicV175.director.setMood('tension'));
   await expect.poll(state, { timeout: 20_000 }).toMatchObject({ state: 'active', track: 'alerte', live: 2 });
   expect((await state()).playing).toBeLessThanOrEqual(2);
@@ -148,10 +150,9 @@ test('V175 : le vrai lecteur borne le fondu et temporise la sortie de tension', 
   expect((await state()).track).toBe('alerte');
   await expect.poll(async () => {
     const current = await state();
-    return { mood: MUSIC_TRACKS.find(track => track.id === current.track)?.mood, live: current.live };
-  }, { timeout: 15_000 }).toEqual({ mood: 'day', live: 2 });
+    return { track: current.track, live: current.live };
+  }, { timeout: 15_000 }).toEqual({ track: 'atelier', live: 2 });
   const afterReturn = await state();
-  expect(expectedFamilies.day).toContain(afterReturn.track as typeof expectedFamilies.day[number]);
   expect(afterReturn.playing).toBeLessThanOrEqual(2);
   const elapsed = await page.evaluate(start => performance.now() - start, releaseStart);
   expect(elapsed).toBeGreaterThanOrEqual(7_500);

@@ -288,7 +288,8 @@ import {readResidentWorkerMessage} from './bridge/resident-protocol';
 import type { AudioCue } from './bridge/audio-cues';
 import { AudioDirector } from './audio/AudioDirector';
 import { alertCue, clockCue, commandCue, letterCue, nativeActivationCue, tutorialLessonCue } from './audio/interface-cues';
-import { MusicDirector, type MusicMood } from './audio/MusicDirector';
+import { MUSIC_TRACKS, MusicDirector, musicTimeOfDay } from './audio/MusicDirector';
+import { climateDate } from './sim/site-climate';
 import { loadGainOffsets } from './audio/gain-offsets';
 import { developerPagesForMode } from './ui/developer-pages';
 import { ambientCameraGain, FoliageAmbience, gameAmbienceSources } from './audio/ambience';
@@ -527,6 +528,8 @@ const client = (() => {
 })();
 const audio = new AudioDirector();
 const music = new MusicDirector();
+const musicHasWinterTracks = MUSIC_TRACKS.some(track => track.winterOnly);
+music.setMood('menu');
 // Gain offsets of the sounds page (public/assets/audio/gain-offsets.json), applied once at load.
 void loadGainOffsets().then(offsets => { audio.setGainOffsets(offsets); music.setGainOffsets(offsets); });
 let snapshot: World | undefined;
@@ -859,11 +862,14 @@ function setMusicVolume(volume: number): boolean {
   try { localStorage.setItem(MUSIC_VOLUME_PREFERENCE_KEY, String(musicVolume)); return true; }
   catch { return false; }
 }
-function musicMood(world: World): MusicMood {
+function syncMapMusic(world: World): void {
   if (world.pawns.some(pawn => (pawn.faction === 'outlaws' && !pawn.prisoner || prisonBreakActive(pawn)) && activeThreat(pawn))
-    || world.wildlife?.animals.some(animal=>animal.manhunter&&animal.state!=='dead'&&animal.state!=='downed')) return 'tension';
-  const hour = 24 * (calendarTick(world) % TICKS_PER_DAY) / TICKS_PER_DAY;
-  return hour >= 6 && hour < 20 ? 'day' : 'night';
+    || world.wildlife?.animals.some(animal=>animal.manhunter&&animal.state!=='dead'&&animal.state!=='downed')) {
+    music.setMood('tension');
+    return;
+  }
+  const dayFraction = (calendarTick(world) % TICKS_PER_DAY) / TICKS_PER_DAY;
+  music.setMood(musicTimeOfDay(dayFraction), musicHasWinterTracks && climateDate(world).season === 'Hiver');
 }
 const textureToggle = el<HTMLInputElement>('textures-enabled');
 const fontSelect = el<HTMLSelectElement>('ui-font');
@@ -3271,7 +3277,7 @@ function receiveMainSnapshot(world: World, cost: number, speed: number, replaced
     if(remaining.length!==selectedObjects.length){const first=remaining[0]?selectedObjects.indexOf(remaining[0]):-1;selectedObjects=remaining;selectedObject=remaining[0];selectedCell=first>=0?cells[first]?.[0]:undefined;renderer?.setSelectedObjects(remaining);objectGroupChanged=true;}
   }
   if(soundEnabled)foliageAmbience.adopt(world,true);
-  music.setMood(musicMood(world));
+  syncMapMusic(world);
   const changed=replaced||[...selection.ids].some(id=>!world.pawns.some(p=>p.id===id)&&!world.wildlife?.animals.some(a=>a.id===id)&&!world.mechanoids?.some(m=>m.id===id))||!!selectedObject&&!mapObjectExists(world,selectedObject);
   if(changed){selection.clear();selectedPawn=undefined;selectedCell=undefined;selectedObject=undefined;selectedObjects=[];renderer?.setSelectedObject(undefined);orderMenu.close();rebuildInspector();}
   else if(roleChanged||zoneAnchorChanged||objectGroupChanged){orderMenu.close();rebuildInspector();}
@@ -3301,6 +3307,7 @@ function receiveMainCampaignOnly(summary:CampaignSummary,cost:number,speed:numbe
  const hadMap=!!snapshot;if(replaced||hadMap){nativeHudHiddenInspectorKey=undefined;campaignPresentationEpoch++;}
  if(hadMap||replaced){renderer?.dispose();renderer=undefined;audio.reset();foliageAmbience.reset();continuousStructureCensus.reset();latestMotion=undefined;latestCoreFullInput297=latestCorePhaseInput297=undefined;hoveredCell=null;hoverReadoutLayout?.reset();selection.clear();selectedPawn=undefined;selectedCell=undefined;selectedObject=undefined;selectedObjects=[];orderMenu.close();startingArrivalUI.reset();}
  snapshot=undefined;latestFoodReadability=undefined;campaignOnly=summary;stepMs=cost;currentSpeed=speed;if(speed>0)deferredResumeGuard.confirm(false);session.hasWorld=true;frontMenu.setHasGame(true);
+ music.setMood('mapless');
  if(worldTab==='individual')worldTab='maps';if(currentPanel!=='menu'&&currentPanel!=='world'&&currentPanel!=='quests')setPanel('world');
  if(!frontMenu.isOpen())shell.hidden=false;renderCampaignOnly();syncStorageButtons();
 }

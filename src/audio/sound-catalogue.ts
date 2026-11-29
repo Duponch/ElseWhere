@@ -19,7 +19,9 @@ export const SOUND_FAMILIES: readonly { id: SoundFamilyId; label: string }[] = [
   { id: 'other', label: 'Autres sons' },
 ];
 
-export const MUSIC_MOOD_LABELS: Record<MusicMood, string> = { day: 'Jour', night: 'Nuit', tension: 'Tension' };
+export const MUSIC_MOOD_LABELS: Record<MusicMood, string> = {
+  menu: 'Accueil', day: 'Jour', night: 'Nuit', any: 'Jour et nuit', tension: 'Tension',
+};
 
 const WORK = ['mining', 'woodcutting', 'construction', 'cooking', 'crafting', 'tailoring', 'butchering', 'research',
   'haul', 'farming', 'eating', 'cleaning', 'medical', 'maintenance', 'deconstruction', 'firefighting'];
