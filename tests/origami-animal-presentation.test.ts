@@ -23,7 +23,8 @@ describe('explicit animal presentation corrections leave reference artwork calla
     const torso=product.children.filter(part=>part instanceof THREE.Mesh);
     expect(torso).toHaveLength(1);
     closedSurface(torso[0]!.geometry);
-    expect(torso[0]!.geometry.getAttribute('position').count/3).toBe(20);
+    // Four six-sided sections retain a single closed hull through the bevels.
+    expect(torso[0]!.geometry.getAttribute('position').count/3).toBe(44);
    }finally{dispose(source);dispose(product);}
   }
  });

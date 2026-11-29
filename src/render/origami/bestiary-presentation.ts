@@ -24,7 +24,7 @@ const EYE_PLANS:Readonly<Record<string,EyePlan>>=Object.freeze({
 
 // A ray/triangle query in the geometry's own coordinates, independent of scene
 // visibility and Box3 approximations. Flat paper faces stay authoritative.
-export function referenceSurfaceHit(THREE:ThreeAPI,geometry:Three.BufferGeometry,axis:number,side:number,coordinates:Three.Vector3):ReferenceSurfaceHit{
+export function findReferenceSurface(THREE:ThreeAPI,geometry:Three.BufferGeometry,axis:number,side:number,coordinates:Three.Vector3):ReferenceSurfaceHit|undefined{
  geometry.computeBoundingBox();const bounds=geometry.boundingBox;
  if(!bounds)throw Error('No reference surface bounds');
  const extent=new THREE.Vector3().subVectors(bounds.max,bounds.min),origin=coordinates.clone();
@@ -43,8 +43,13 @@ export function referenceSurfaceHit(THREE:ThreeAPI,geometry:Three.BufferGeometry
   if(normal.dot(direction)>0)normal.negate();
   best=distance;result={point:point.clone(),normal};
  }
- if(!result)throw Error('Reference face ray missed; adaptation requires review');
  return result;
+}
+
+export function referenceSurfaceHit(THREE:ThreeAPI,geometry:Three.BufferGeometry,axis:number,side:number,coordinates:Three.Vector3):ReferenceSurfaceHit{
+ const hit=findReferenceSurface(THREE,geometry,axis,side,coordinates);
+ if(!hit)throw Error('Reference face ray missed; adaptation requires review');
+ return hit;
 }
 
 /** Adds or relocates two closed eye boxes onto the actual broad side faces.

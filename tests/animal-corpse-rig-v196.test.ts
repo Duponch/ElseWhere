@@ -11,7 +11,7 @@ import { createAnimalMedicalRecord256 } from '../src/sim/animal-clinical-age-v25
 import { ANIMAL_SPECIES_IDS,type AnimalSpeciesId } from '../src/sim/animal-species';
 import { WildlifeLayer } from '../src/render/WildlifeLayer';
 import { PawnLayer } from '../src/render/PawnLayer';
-import { commonAnimalPresentationGeometry } from '../src/render/origami/animal-geometry';
+import { AnimalModels } from '../src/render/models/AnimalModels';
 import { corpseVisualMask,corpseVisualPartBit } from '../src/render/corpse-presentation';
 import { pileParts } from '../src/render/pile-parts';
 import { cargoGeometry } from '../src/render/pawn-geometry';
@@ -31,21 +31,27 @@ test('all species keep the full shared faceted body, coat palette and resident c
   const world=animalCombatCamp(),layer=new WildlifeLayer();world.wildlife!.animals=[];world.piles=[];
   for(const [index,species] of ANIMAL_SPECIES_IDS.entries())world.piles.push({id:900+index,kind:'corpse',item:`${species}-corpse`,quantity:1,owner:{type:'ground',x:1+index%(world.width-2),z:1+Math.floor(index/(world.width-2))},corpse:corpse(species,900+index),rot:{progress:0,atTick:world.tick}});
   world.nextId=Math.max(world.nextId,900+ANIMAL_SPECIES_IDS.length);refreshStock(world);expect(validateWorld(world)).toEqual([]);
-  const before=structuredClone(world);layer.update(world,undefined,true);
+  const before=structuredClone(world),models=new AnimalModels();layer.update(world,undefined,true);
+  try{
   for(const species of ANIMAL_SPECIES_IDS){
     const mesh=rig(layer,species),geometry=mesh.geometry as THREE.InstancedBufferGeometry;
     expect(geometry.instanceCount).toBe(1);expect(geometry.getAttribute('aAnimal').getZ(0)).toBe(2);
     expect(geometry.getAttribute('aScale').getX(0)).toBe(1);
-    const bind=commonAnimalPresentationGeometry(1,species,false);if(!bind)throw Error('Missing shared species model '+species);const position=geometry.getAttribute('position'),color=geometry.getAttribute('color'),normal=geometry.getAttribute('normal'),eye=geometry.getAttribute('eyeMark');
+    const bind=models.get(species).geometry,position=geometry.getAttribute('position'),color=geometry.getAttribute('color'),normal=geometry.getAttribute('normal'),eye=geometry.getAttribute('eyeMark');
     expect(Array.from(position.array)).toEqual(Array.from(bind.getAttribute('position').array));
     expect(Array.from(color.array)).toEqual(Array.from(bind.getAttribute('color').array));
     let open=0,cross=0;for(let vertex=0;vertex<eye.count;vertex++){
       open+=eye.getX(vertex)===0?1:0;cross+=eye.getX(vertex)===1?1:0;
       expect(Math.hypot(normal.getX(vertex),normal.getY(vertex),normal.getZ(vertex))).toBeCloseTo(1,5);
     }
-    expect(open).toBeGreaterThan(0);expect(cross).toBeGreaterThan(0);bind.dispose();
+    expect(open).toBeGreaterThan(0);expect(cross).toBeGreaterThan(0);
+    const rendered=geometry.index;
+    if(!rendered)throw Error('Missing resident animal triangle index');
+    const end=geometry.drawRange.start+Math.min(geometry.drawRange.count,rendered.count-geometry.drawRange.start);
+    for(let i=geometry.drawRange.start;i<end;i++)expect(eye.getX(rendered.getX(i))).not.toBe(0);
   }
-  expect(world).toEqual(before);layer.setTexturesEnabled(false);layer.dispose();
+  expect(world).toEqual(before);layer.setTexturesEnabled(false);
+  }finally{models.dispose();layer.dispose();}
 });
 
 test('consumption updates the same rig mask at the same tick; corpses never duplicate in the proxy batches',()=>{
