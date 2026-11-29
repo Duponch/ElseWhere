@@ -6,6 +6,7 @@ import { interfaceBurstRule, isWorldInterfaceCue, MAX_INTERFACE_VOICES, type Int
 import { applyManifestGainOffsets, emptyGainOffsets, type GainOffsets } from './gain-offsets';
 import { fallbackCue, RECREATION_CUES } from './game-sounds';
 import { DECODED_BUDGET_BYTES, DecodedCache, warmKind } from './decoded-cache';
+import { CRICKET_BED, CRICKET_CHIRPS, CricketScatter } from './night-crickets';
 
 export type { AudioCue } from './scheduler';
 export type { InterfaceCueKind } from './interface-cues';
@@ -39,6 +40,7 @@ const CLUSTERED_KINDS = new Set([
  * many of them at once (grazing herds, many calls, several meals). */
 const GROUP_VOICES: Readonly<Record<string, number>> = {
   'animal-eat': 2, 'animal-voice': 3, eating: 2, 'haul-drop': 3, construction: 3, crafting: 3,
+  'weapon-tail': 2,
   [RECREATION_CUES.horseshoes]: 1, [RECREATION_CUES.hoopstone]: 1,
   [RECREATION_CUES.billiards]: 1, [RECREATION_CUES.poker]: 1,
 };
@@ -54,6 +56,8 @@ function clusterGroup(kind: string): string | null {
   if (kind === 'haul.drop' || kind.startsWith('haul.drop-')) return 'haul-drop';
   if (kind.startsWith('construction.')) return 'construction';
   if (kind.startsWith('crafting.')) return 'crafting';
+  if (kind.startsWith('cleaning.')) return 'cleaning.work';
+  if (kind.startsWith('weapon.tail-')) return 'weapon-tail';
   return CLUSTERED_KINDS.has(kind) ? kind : null;
 }
 const NO_DECODED_MP3_ERROR = 'Aucun MP3 du manifeste audio n’a pu être décodé.';
@@ -107,7 +111,7 @@ export function parseAudioManifest(input: unknown): AudioManifest {
   return { version: 1, events };
 }
 
-interface Voice { source: AudioBufferSourceNode; gain: GainNode; panner: PannerNode | null; filter?: BiquadFilterNode; kind: string; variantGain: number; x?: number; z?: number; interface?: boolean }
+interface Voice { source: AudioBufferSourceNode; gain: GainNode; panner: PannerNode | null; night?: { gate: GainNode; scatter: CricketScatter }; kind: string; variantGain: number; x?: number; z?: number; interface?: boolean }
 
 /** Plays short world sounds on the confirmed presentation clock. No World state. */
 export class AudioDirector {
@@ -164,7 +168,7 @@ export class AudioDirector {
   constructor(manifestUrl = '/assets/audio/manifest.json', decodedBudget = DECODED_BUDGET_BYTES) {
     this.manifestUrl = manifestUrl;
     this.buffers = new DecodedCache<AudioBuffer>(decodedBudget, buffer => {
-      for (const voice of this.voices) if (voice.source.buffer === buffer) return true;
+      for (const voice of this.voices) if (voice.source.buffer === buffer || voice.night?.scatter.buffer === buffer) return true;
       return this.previewSource?.buffer === buffer;
     });
   }
@@ -818,7 +822,8 @@ export class AudioDirector {
     for (const [id, active] of this.continuous) if (active === voice) this.continuous.delete(id);
     voice.source.onended = null;
     voice.source.disconnect();
-    voice.filter?.disconnect();
+    voice.night?.scatter.dispose();
+    voice.night?.gate.disconnect();
     voice.panner?.disconnect();
     voice.gain.disconnect();
   }
@@ -842,6 +847,7 @@ export class AudioDirector {
           existing.panner.maxDistance = audibleRange(event.maxDistance, this.camera);
         }
         existing.gain.gain.setTargetAtTime(this.continuousLevel(event, source) * existing.variantGain, context.currentTime, 0.12);
+        existing.night?.scatter.setLevel(source.gain ?? 1);
         continue;
       }
       const available = event.variants.filter(variant => this.buffers.get(variant.src));
@@ -874,23 +880,31 @@ export class AudioDirector {
         }
         const gain = context.createGain();
         gain.gain.value = 0;
-        // Temporary local treatment of the two historical high insect takes.
-        // A single non-resonant audio-thread filter keeps its state across the
-        // loop boundary; no fades, PCM copies, per-frame work or cache growth.
-        // Newly generated replacements must not inherit this treatment.
-        const filter=source.kind==='ambient.night-insects'&&/\/ambient-night-insects-g1122-take-[12]\.mp3$/.test(variant.src)?context.createBiquadFilter():undefined;
-        // Web Audio lowpass Q uses dB: -6 dB is linear Q≈0.5, without a
-        // resonant bump at the cutoff (unlike a positive 0.5 dB setting).
-        if(filter){filter.type='lowpass';filter.frequency.value=1500;filter.Q.value=-6;node.connect(filter);filter.connect(panner??gain);}
-        else node.connect(panner??gain);
+        const cricketBed = source.kind === CRICKET_BED;
+        const gate = cricketBed ? context.createGain() : undefined;
+        if (gate) { node.connect(gate); gate.connect(panner ?? gain); }
+        else node.connect(panner ?? gain);
         if(panner)panner.connect(gain);
         gain.connect(master);
-        voice = { source: node, panner, filter, gain, kind: source.kind, variantGain: variant.gain };
+        voice = { source: node, panner, gain, kind: source.kind, variantGain: variant.gain };
         const playingVoice = voice;
         node.onended = () => this.releaseVoice(playingVoice);
         this.voices.add(voice);
         this.continuous.set(source.id, voice);
-        node.start();
+        if (gate) {
+          const scatter = new CricketScatter(context, master, gate, kind => {
+            const event = this.manifest?.events[kind], take = event?.variants[0];
+            if (!event || !take || !this.volume || this.voices.size >= MAX_VOICES) return undefined;
+            const buffer = this.buffers.use(take.src);
+            if (buffer) return { buffer, gain: event.gain * take.gain };
+            void this.requestKind(kind);
+            return undefined;
+          });
+          scatter.setLevel(source.gain ?? 1);
+          voice.night = { gate, scatter };
+          node.start(0, Math.random() * buffer.duration);
+          void this.prefetch(CRICKET_CHIRPS);
+        } else node.start();
         gain.gain.setTargetAtTime(this.continuousLevel(event, source) * variant.gain, context.currentTime, 0.12);
       } catch {
         if (voice) {
@@ -909,6 +923,7 @@ export class AudioDirector {
 
   private fadeOutContinuous(id: string, voice: Voice): void {
     this.continuous.delete(id);
+    voice.night?.scatter.dispose();
     const context = this.context;
     if (!context || context.state === 'closed') { this.stopVoice(voice); return; }
     voice.gain.gain.cancelScheduledValues(context.currentTime);

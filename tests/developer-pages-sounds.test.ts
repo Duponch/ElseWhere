@@ -98,6 +98,7 @@ describe('sounds page data', () => {
   const measures = calibrationIndex({
     pcm20261129: json('scripts/audio/pcm-balance-20261129.json'),
     pcmG1127: json('scripts/audio/pcm-balance-g1127.json'),
+    pcmCr1129: json('scripts/audio/pcm-balance-cr1129.json'),
     pcm20261122: json('scripts/audio/pcm-balance-20261122.json'), pcmG1122: json('scripts/audio/pcm-balance-g1122.json'), pcmV175: json('scripts/audio/pcm-balance-v175.json'),
     pcmV196: json('scripts/audio/pcm-balance-v196.json'), processing: json('scripts/audio/processing-log.json'),
   });
@@ -120,15 +121,17 @@ describe('sounds page data', () => {
     const game = entries.filter(entry => entry.takes.some(take => take.src.includes('-g1122-')));
     const november29 = entries.filter(entry => entry.takes.some(take => take.src.includes('-g1129-')));
     const yes = entries.filter(entry => entry.takes.some(take => take.src.includes('-yes1129-')));
+    const crickets = entries.filter(entry => entry.takes.some(take => take.src.includes('-cr1129-')));
     expect(november29).toHaveLength(24);
     expect(yes).toHaveLength(13);
-    expect(entries.filter(entry => entry.novemberDay !== undefined)).toHaveLength(32 + game.length + 1 + november29.length + yes.length);
+    expect(crickets).toHaveLength(42);
+    expect(entries.filter(entry => entry.novemberDay !== undefined)).toHaveLength(32 + game.length + november29.length + yes.length + crickets.length);
     for (const entry of game) for (const take of entry.takes) expect(take.measure?.source, take.file).toBe('calibrage des sons du jeu');
     const insects = entries.find(entry => entry.kind === 'ambient.night-insects')!;
-    expect(insects).toMatchObject({ novemberDay: 27, loop: true });
-    expect(insects.takes).toHaveLength(2);
+    expect(insects).toMatchObject({ novemberDay: 29, loop: true });
+    expect(insects.takes).toHaveLength(1);
     for (const take of insects.takes)
-      expect(take.measure).toMatchObject({ source: 'calibrage des boucles du 27 novembre', lufs: expect.any(Number) });
+      expect(take.measure).toMatchObject({ source: 'calibrage du 29 novembre', lufs: expect.any(Number) });
   });
 
   it('lists every music title with its gain, and the calibrated loudness where it is known', () => {

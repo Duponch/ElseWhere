@@ -211,7 +211,7 @@ test('cleaning, tending and repairs sound only on physical work progress', () =>
   recorder.capture(world); expect(recorder.drain()).toEqual([]);
   world.tick++; pawn.tend.phase = 'tend'; pawn.tend.progress = 1;
   recorder.capture(world);
-  expect(recorder.drain().map(cue => cue.kind)).toEqual(['medical.tend']);
+  expect(recorder.drain().map(cue => cue.kind)).toEqual(['medical.tend-start', 'medical.tend']);
   delete pawn.tend;
   const job: Job = { id: world.nextId++, kind: 'repair', x: pawn.x + 1, z: pawn.z,
     orientation: 0, footprint: 'standard', status: 'active', reservedBy: pawn.id,
@@ -220,7 +220,7 @@ test('cleaning, tending and repairs sound only on physical work progress', () =>
   recorder.capture(world); expect(recorder.drain()).toEqual([]);
   world.tick++; job.progress++;
   recorder.capture(world);
-  expect(recorder.drain().map(cue => cue.kind)).toEqual(['maintenance.work']);
+  expect(recorder.drain().map(cue => cue.kind)).toEqual(['work.repair-start', 'maintenance.work']);
 });
 
 test('animal pain and death follow new physical damage without replaying a loaded corpse', () => {
@@ -412,6 +412,10 @@ test.each([
   ['shirt', 'tailor-bench', 'tailoring.work'],
   ['tribalwear', 'crafting-spot', 'tailoring.work'],
 ] as const)('captures %s production progress at %s as %s', (recipe, stationKind, kind) => {
+  const tailor = kind === 'tailoring.work';
+  const start = tailor ? 'work.tailor-edge' : kind === 'crafting.sculpt' ? 'work.sculpt-start' : undefined;
+  const stop = tailor ? 'work.tailor-edge' : kind === 'crafting.sculpt' ? 'work.sculpt-stop'
+    : kind === 'crafting.stonecut' ? 'work.stone-stop' : kind === 'crafting.machining' ? 'work.machining-stop' : undefined;
   const world = createWorld(296, 32, 32), pawn = world.pawns[0]!;
   const station = { id: world.nextId++, kind: stationKind, x: pawn.x + 1, z: pawn.z,
     orientation: 0 as const, footprint: 'standard' as const };
@@ -432,13 +436,15 @@ test.each([
   pawn.state = 'working'; task.phase = 'work'; task.progress = 10000;
   world.tick++;
   recorder.capture(world);
-  expect(recorder.drain()).toMatchObject([{ kind, x: station.x, z: station.z, tick: world.tick }]);
+  expect(recorder.drain()).toMatchObject((start ? [start, kind] : [kind]).map(cue => ({ kind: cue, x: station.x, z: station.z, tick: world.tick })));
   task.progress += 10000;
   world.tick++;
   recorder.capture(world);
   expect(recorder.drain()).toEqual([]); // workshop cadence
   pawn.state = 'moving'; task.progress += 10000;
   world.tick += 8;
+  recorder.capture(world);
+  expect(recorder.drain().map(cue => cue.kind)).toEqual(stop ? [stop] : []); // only the end of contact may sound
   recorder.capture(world);
   expect(recorder.drain()).toEqual([]); // no travel sound even if progress is malformed
 });
@@ -467,12 +473,37 @@ test('construction and research require persisted progress and an active worker'
   world.structures.push(station);
   pawn.research = { stationId: station.id, spot: { x: pawn.x, z: pawn.z }, worked: 0 };
   recorder.capture(world);
-  expect(recorder.drain()).toEqual([]);
+  expect(recorder.drain().map(cue => cue.kind)).toEqual(['work.wood-stop']);
   world.tick++;
   pawn.research.worked++;
   recorder.capture(world);
   expect(recorder.drain()).toMatchObject([{ kind: 'research.work', x: station.x, z: station.z }]);
   world.tick += 8;
+  recorder.capture(world);
+  expect(recorder.drain()).toEqual([]);
+});
+
+test('plays the two roof contacts once from observed work and its end', () => {
+  const world = createWorld(298, 32, 32), pawn = world.pawns[0]!;
+  const job: Job = { id: world.nextId++, kind: 'build-roof', x: pawn.x + 1, z: pawn.z,
+    orientation: 0, footprint: 'standard', status: 'active', reservedBy: pawn.id,
+    progress: 0, escrow: { wood: 0, food: 0 } };
+  world.jobs.push(job);
+  pawn.jobId = job.id;
+  pawn.state = 'working';
+  const recorder = new AudioCueRecorder();
+  recorder.capture(world);
+  expect(recorder.drain()).toEqual([]);
+  world.tick++;
+  job.progress++;
+  recorder.capture(world);
+  expect(recorder.drain()).toMatchObject([{ kind: 'work.roof-start', x: job.x, z: job.z }]);
+  recorder.capture(world);
+  expect(recorder.drain()).toEqual([]);
+  world.tick++;
+  pawn.jobId = null;
+  recorder.capture(world);
+  expect(recorder.drain()).toMatchObject([{ kind: 'work.roof-stop', x: job.x, z: job.z }]);
   recorder.capture(world);
   expect(recorder.drain()).toEqual([]);
 });
@@ -524,7 +555,9 @@ test.each([
       world.tick++;
       advance();
       recorder.capture(world);
-      for (const cue of recorder.drain()) {
+      const cues = recorder.drain();
+      if (action === 'shirt' && step === 0) expect(cues.shift()?.kind).toBe('work.tailor-edge');
+      for (const cue of cues) {
         expect(cue.kind).toBe(expectedKind);
         ticks.push(cue.tick);
       }

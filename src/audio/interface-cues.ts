@@ -16,7 +16,7 @@ export type InterfaceCueKind =
   | 'ui.draft-on' | 'ui.draft-off' | 'ui.order' | 'ui.select'
   | 'ui.trade-open' | 'ui.trade-execute'
   | 'tutorial.lesson-appear' | 'tutorial.lesson-complete' | 'quest.accepted'
-  | 'ui.float-menu-open' | 'ui.float-menu-cancel'
+  | 'ui.float-menu-open' | 'ui.float-menu-cancel' | 'ui.cancel-mode'
   | 'ui.message-neutral' | 'ui.message-positive' | 'ui.message-negative'
   | 'quest.succeeded' | 'quest.failed' | 'quest.concluded' | 'building.roof-collapse';
 

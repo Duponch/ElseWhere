@@ -5,6 +5,7 @@
  * the game applies the file at load. No World is loaded here. */
 import { parseAudioManifest, SFX_MIX_GAIN, type AudioManifest } from '../audio/AudioDirector';
 import { MUSIC_TRACKS, musicLevel } from '../audio/MusicDirector';
+import { CRICKET_BED, CRICKET_CHIRPS, CricketScatter } from '../audio/night-crickets';
 import {
   buildSoundCatalogue, calibrationIndex, MUSIC_MOOD_LABELS, type LevelMeasure, type MusicEntry, type SoundEntry, type SoundTake,
 } from '../audio/sound-catalogue';
@@ -16,6 +17,7 @@ import {
 import pcm20261122 from '../../scripts/audio/pcm-balance-20261122.json';
 import pcm20261129 from '../../scripts/audio/pcm-balance-20261129.json';
 import pcmYes1129 from '../../scripts/audio/pcm-balance-yes1129.json';
+import pcmCr1129 from '../../scripts/audio/pcm-balance-cr1129.json';
 import pcmG1127 from '../../scripts/audio/pcm-balance-g1127.json';
 import pcmG1122 from '../../scripts/audio/pcm-balance-g1122.json';
 import pcmV175 from '../../scripts/audio/pcm-balance-v175.json';
@@ -51,7 +53,7 @@ try {
   statusLine.textContent = `Le manifeste audio n’a pas pu être lu : ${error instanceof Error ? error.message : String(error)}`;
   throw error;
 }
-const measures = calibrationIndex({ pcmYes1129, pcm20261129, pcmG1127, pcm20261122, pcmG1122, pcmV175, pcmV196, processing });
+const measures = calibrationIndex({ pcmCr1129, pcmYes1129, pcm20261129, pcmG1127, pcm20261122, pcmG1122, pcmV175, pcmV196, processing });
 const catalogue = buildSoundCatalogue(manifest, MUSIC_TRACKS, measures);
 
 /** Working offsets (what the sliders show) and the last saved text. */
@@ -69,6 +71,7 @@ function setOffset(section: keyof Omit<GainOffsets, 'version'>, key: string, db:
   const value = clampOffsetDb(db);
   if (value === 0) delete offsets[section][key]; else offsets[section][key] = value;
   applied = applyManifestGainOffsets(manifest, offsets);
+  if (night) night.gain.gain.value = voiceGain(CRICKET_BED, night.src);
   updateStatus();
 }
 function updateStatus(message?: string): void {
@@ -85,6 +88,9 @@ let context: AudioContext | null = null, mix: GainNode | null = null;
 const buffers = new Map<string, Promise<AudioBuffer>>();
 const measuredHere = new Map<string, LevelMeasure>();
 let current: { kind: string; src: string; source: AudioBufferSourceNode; gain: GainNode } | null = null;
+const nightButton = $<HTMLButtonElement>('#night');
+let nightRequested = false;
+let night: { src: string; source: AudioBufferSourceNode; gate: GainNode; gain: GainNode; scatter: CricketScatter } | undefined;
 let sequence = 0;
 
 /** The game's voice gain for a take (AudioDirector: one-shot and interface
@@ -137,10 +143,64 @@ function decode(src: string): Promise<AudioBuffer> {
   return buffer;
 }
 function stopSound(): void {
+  stopNight();
   if (!current) return;
   try { current.source.stop(); } catch { /* Ended already. */ }
   current = null;
 }
+
+function stopNight(): void {
+  nightRequested = false;
+  nightButton.setAttribute('aria-pressed', 'false');
+  nightButton.textContent = 'Écouter l’ambiance nocturne';
+  if (!night) return;
+  night.scatter.dispose();
+  try { night.source.stop(); } catch { /* The source may have failed to start. */ }
+  night.source.disconnect();
+  night.gate.disconnect();
+  night.gain.disconnect();
+  night = undefined;
+}
+
+nightButton.addEventListener('click', async () => {
+  listening++;
+  const mine = ++sequence;
+  if (nightRequested) { stopNight(); return; }
+  stopSound();
+  nightRequested = true;
+  nightButton.setAttribute('aria-pressed', 'true');
+  nightButton.textContent = 'Arrêter l’ambiance nocturne';
+  try {
+    const { context, mix } = audio();
+    await context.resume();
+    const bed = applied.events[CRICKET_BED]?.variants[0];
+    if (!bed) throw Error('Fond nocturne indisponible.');
+    const pool = new Map(await Promise.all(CRICKET_CHIRPS.map(async kind => {
+      const take = applied.events[kind]?.variants[0];
+      if (!take) throw Error(`Cri indisponible : ${kind}`);
+      return [kind, { buffer: await decode(take.src), src: take.src }] as const;
+    })));
+    const buffer = await decode(bed.src);
+    if (mine !== sequence || !nightRequested) return;
+    const source = context.createBufferSource(), gate = context.createGain(), gain = context.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    gain.gain.value = voiceGain(CRICKET_BED, bed.src);
+    source.connect(gate).connect(gain).connect(mix);
+    const scatter = new CricketScatter(context, mix, gate, kind => {
+      const sample = pool.get(kind);
+      return sample && { buffer: sample.buffer, gain: voiceGain(kind, sample.src) };
+    });
+    night = { src: bed.src, source, gate, gain, scatter };
+    source.start(0, Math.random() * buffer.duration);
+  } catch (error) {
+    if (mine === sequence) {
+      stopNight();
+      updateStatus(error instanceof Error ? error.message : String(error));
+    }
+  }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopNight(); });
 async function playTake(kind: string, src: string, loop = false): Promise<void> {
   const { context, mix } = audio();
   await context.resume();

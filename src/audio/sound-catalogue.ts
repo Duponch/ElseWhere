@@ -24,7 +24,7 @@ export const MUSIC_MOOD_LABELS: Record<MusicMood, string> = {
 };
 
 const WORK = ['mining', 'woodcutting', 'construction', 'cooking', 'crafting', 'tailoring', 'butchering', 'research',
-  'haul', 'farming', 'eating', 'cleaning', 'medical', 'maintenance', 'deconstruction', 'firefighting', 'recreation'];
+  'haul', 'farming', 'eating', 'cleaning', 'medical', 'maintenance', 'deconstruction', 'firefighting', 'recreation', 'work'];
 const BUILDINGS = ['door', 'autodoor', 'fencegate', 'power', 'machine', 'building'];
 const NOTIFICATION_UI = new Set(['ui.threat', 'ui.colonist-death', 'ui.colonist-downed', 'ui.research-complete']);
 
@@ -43,6 +43,47 @@ export function soundFamily(kind: string): SoundFamilyId {
 
 /** Where a sound is heard in a game (French, shown on the page). */
 const HINTS: Record<string, string> = {
+  'ui.cancel-mode': 'Annulation du mode de désignation ou d’attaque.',
+  'cleaning.dirt': 'Balayage de la terre.',
+  'cleaning.fluid': 'Nettoyage d’une flaque ou d’une trace humide.',
+  'cleaning.scattered': 'Balayage de déchets épars.',
+  'work.repair-start': 'Premier contact pendant une réparation.',
+  'medical.tend-start': 'Début du travail de soin auprès du patient.',
+  'work.wood-stop': 'Fin du travail du bois sur un chantier.',
+  'work.stone-stop': 'Fin du travail à la table de taille de pierre.',
+  'work.tailor-edge': 'Début ou fin du travail de couture.',
+  'work.machining-stop': 'Arrêt du travail à l’établi d’usinage.',
+  'work.brew-start': 'Début du travail à la brasserie.',
+  'work.brew-stop': 'Fin du travail à la brasserie.',
+  'work.smelt-start': 'Début du travail à la fonderie.',
+  'work.smelt-stop': 'Fin du travail à la fonderie.',
+  'work.sculpt-start': 'Début du travail de sculpture.',
+  'work.sculpt-stop': 'Fin du travail de sculpture.',
+  'work.cremate-stop': 'Arrêt du travail au four.',
+  'work.roof-start': 'Début du travail sur un toit.',
+  'work.roof-stop': 'Fin du travail sur un toit.',
+  'building.uninstalled': 'Meuble effectivement désinstallé.',
+  'building.trap-arm': 'Piège à pointes mis en place.',
+  'weapon.equip-revolver': 'Prise en main d’un revolver.',
+  'weapon.equip-autopistol': 'Prise en main d’un pistolet automatique.',
+  'weapon.equip-rifle': 'Prise en main d’un fusil.',
+  'weapon.equip-smg': 'Prise en main d’une mitraillette.',
+  'weapon.equip-shotgun': 'Prise en main d’un fusil à pompe ou à chaîne.',
+  'weapon.equip-lance': 'Prise en main d’une lance de charge. Prise à écouter dans le catalogue.',
+  'weapon.tail-light': 'Réverbération courte après un tir léger.',
+  'weapon.tail-medium': 'Réverbération après un tir de puissance moyenne.',
+  'weapon.tail-heavy': 'Réverbération grave après un tir lourd.',
+  'machine.ground-scanner': 'Scanner souterrain effectivement en cours d’utilisation.',
+  'recreation.television': 'Téléviseur alimenté pendant le visionnage.',
+  'weather.wind-fog': 'Vent feutré pendant le brouillard ou la pluie brumeuse.',
+  'ambient.cricket-pair': 'Grillon proche, deux émissions courtes.',
+  'ambient.cricket-triplet': 'Grillon grave, trois émissions groupées.',
+  'ambient.cricket-trill': 'Grillon à mi-distance, trille irrégulier.',
+  'ambient.cricket-ticks': 'Grillon proche, petits sons secs.',
+  'ambient.cricket-distant': 'Grillon lointain, petits sons espacés.',
+  'ambient.cricket-broken': 'Grillon à mi-distance, reprise après une pause.',
+  'ambient.cricket-slow': 'Grillon lointain, motif lent et grave.',
+  'ambient.cricket-tremolo': 'Grillon au rythme légèrement accéléré.',
   'ui.research-start': 'Lancement d’une recherche accepté.',
   'recreation.horseshoes': 'Fer à cheval retombé près du piquet.',
   'recreation.hoopstone': 'Pierre retombée dans l’anneau de lancer.',
@@ -178,8 +219,8 @@ const GAME_HINTS: Record<string, string> = {
   'weapon.melee-wood': 'Coup d’une arme en bois.', 'weapon.melee-scratch': 'Griffure ou morsure d’un petit animal.',
   'weapon.melee-bash': 'Charge d’un grand animal.', 'weapon.melee-mech': 'Coup de lame d’un mécanoïde.',
   'weapon.melee-miss': 'Coup manqué ou esquivé.',
-  'ambient.night-insects': 'Boucle des insectes de nuit (biomes tempérés, boréaux, toundra, broussailles), par temps doux.',
-  'weather.wind-clear': 'Boucle de vent léger par temps clair, brouillard ou neige légère.',
+  'ambient.night-insects': 'Fond doux de grillons de nuit, par temps doux dans les biomes concernés.',
+  'weather.wind-clear': 'Boucle de vent léger par temps clair ou neige légère.',
   'weather.wind-storm': 'Boucle de vent d’orage ou de tempête de neige.',
   'machine.chemfuel-generator': 'Boucle d’un générateur à carburant allumé.',
   'machine.geothermal': 'Boucle d’une centrale géothermique allumée.',
@@ -242,12 +283,12 @@ const records = (value: unknown, key: string): Record<string, unknown>[] => {
 
 /** File name → measured level, from the calibration logs (first source wins:
  * the most recent pass measured the published file itself). */
-export function calibrationIndex(sources: { pcmYes1129?: unknown; pcm20261129?: unknown; pcmG1127?: unknown; pcm20261122?: unknown; pcmG1122?: unknown; pcmV175?: unknown; pcmV196?: unknown; processing?: unknown }): Map<string, LevelMeasure> {
+export function calibrationIndex(sources: { pcmCr1129?: unknown; pcmYes1129?: unknown; pcm20261129?: unknown; pcmG1127?: unknown; pcm20261122?: unknown; pcmG1122?: unknown; pcmV175?: unknown; pcmV196?: unknown; processing?: unknown }): Map<string, LevelMeasure> {
   const index = new Map<string, LevelMeasure>();
   const add = (file: unknown, measure: LevelMeasure): void => {
     if (typeof file === 'string' && !index.has(file) && (measure.rmsDbfs !== undefined || measure.peakDbfs !== undefined)) index.set(file, measure);
   };
-  for (const measures of [sources.pcmYes1129, sources.pcm20261129]) {
+  for (const measures of [sources.pcmCr1129, sources.pcmYes1129, sources.pcm20261129]) {
     for (const item of records(measures, 'files'))
       add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufsUngated), source: 'calibrage du 29 novembre' });
     for (const item of records(measures, 'music'))
@@ -276,7 +317,7 @@ export function buildSoundCatalogue(manifest: AudioManifest, tracks: readonly Mu
   let takes = 0, measuredTakes = 0;
   for (const kind of Object.keys(manifest.events).sort()) {
     const event = manifest.events[kind]!;
-    const novemberDay = event.variants.some(variant => /-(?:g1129|yes1129)-/.test(variant.src)) ? 29
+    const novemberDay = event.variants.some(variant => /-(?:g1129|yes1129|cr1129)-/.test(variant.src)) ? 29
       : event.variants.some(variant => variant.src.includes('-g1127-')) ? 27
       : event.variants.some(variant => /-[cg]1122-/.test(variant.src)) ? 22 : undefined;
     const entry: SoundEntry = {

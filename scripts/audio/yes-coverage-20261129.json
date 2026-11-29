@@ -2249,7 +2249,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "weapon.tail-heavy"
+          ]
+        }
       },
       {
         "core": "GunTail_Light",
@@ -2262,7 +2268,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "weapon.tail-light"
+          ]
+        }
       },
       {
         "core": "GunTail_Medium",
@@ -2273,7 +2285,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "weapon.tail-medium"
+          ]
+        }
       },
       {
         "core": "InfernoCannon_Fire",
@@ -2291,7 +2309,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "weapon.equip-autopistol"
+          ]
+        }
       },
       {
         "core": "Interact_ChargeLance",
@@ -2300,7 +2324,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "manquant",
+          "elsewhere": [],
+          "aperçu": "weapon.equip-lance",
+          "note": "Le Lancer utilise une arme intrinsèque. La lance de charge est absente des armes équipables du jeu."
+        }
       },
       {
         "core": "Interact_ConstructWood",
@@ -2320,7 +2350,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "weapon.equip-revolver"
+          ]
+        }
       },
       {
         "core": "Interact_Rifle",
@@ -2333,7 +2369,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "weapon.equip-rifle"
+          ]
+        }
       },
       {
         "core": "Interact_SMG",
@@ -2342,7 +2384,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "weapon.equip-smg"
+          ]
+        }
       },
       {
         "core": "Interact_Shotgun",
@@ -2351,7 +2399,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "weapon.equip-shotgun"
+          ]
+        }
       },
       {
         "core": "MeleeHit_BionicPunch",
@@ -2517,7 +2571,13 @@
           "verbes de mêlée"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "combat.impact-building"
+          ]
+        }
       },
       {
         "core": "Pawn_Melee_BigBash_HitPawn",
@@ -2567,7 +2627,13 @@
           "verbes de mêlée"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "combat.impact-building"
+          ]
+        }
       },
       {
         "core": "Pawn_Melee_MechanoidBash_HitPawn",
@@ -2595,7 +2661,13 @@
           "verbes de mêlée"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "combat.impact-building"
+          ]
+        }
       },
       {
         "core": "Pawn_Melee_MechanoidSlash_HitPawn",
@@ -2645,7 +2717,13 @@
         "appelsCore": [
           "ImpactSoundUtility"
         ],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "combat.impact-building"
+          ]
+        }
       },
       {
         "core": "Pawn_Melee_Punch_HitBuilding_Metal",
@@ -2656,7 +2734,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "combat.impact-building"
+          ]
+        }
       },
       {
         "core": "Pawn_Melee_Punch_HitBuilding_Stone",
@@ -2670,7 +2754,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "combat.impact-building"
+          ]
+        }
       },
       {
         "core": "Pawn_Melee_Punch_HitBuilding_Wood",
@@ -2680,7 +2770,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "combat.impact-building"
+          ]
+        }
       },
       {
         "core": "Pawn_Melee_Punch_HitPawn",
@@ -2716,7 +2812,13 @@
           "verbes de mêlée"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "combat.impact-building"
+          ]
+        }
       },
       {
         "core": "Pawn_Melee_SmallScratch_HitPawn",
@@ -2933,7 +3035,13 @@
           "fabrication froide et chaude"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.brew-start"
+          ]
+        }
       },
       {
         "core": "Brewing_Stop",
@@ -2941,7 +3049,13 @@
           "fabrication froide et chaude"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.brew-stop"
+          ]
+        }
       },
       {
         "core": "BuildingDestroyed_Metal_Big",
@@ -2954,7 +3068,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "2"
+        "simultanéitéCore": "2",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "building.collapse-metal"
+          ]
+        }
       },
       {
         "core": "BuildingDestroyed_Metal_Medium",
@@ -2966,7 +3086,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "2"
+        "simultanéitéCore": "2",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "building.collapse-metal"
+          ]
+        }
       },
       {
         "core": "BuildingDestroyed_Metal_Small",
@@ -2982,7 +3108,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "2"
+        "simultanéitéCore": "2",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "building.collapse-metal"
+          ]
+        }
       },
       {
         "core": "BuildingDestroyed_Soft_Medium",
@@ -3012,7 +3144,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "2"
+        "simultanéitéCore": "2",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "building.collapse-masonry"
+          ]
+        }
       },
       {
         "core": "BuildingDestroyed_Stone_Medium",
@@ -3021,7 +3159,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "2"
+        "simultanéitéCore": "2",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "building.collapse-masonry"
+          ]
+        }
       },
       {
         "core": "BuildingDestroyed_Stone_Small",
@@ -3030,7 +3174,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "2"
+        "simultanéitéCore": "2",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "building.collapse-masonry"
+          ]
+        }
       },
       {
         "core": "BuildingDestroyed_Wood_Big",
@@ -3039,7 +3189,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "2"
+        "simultanéitéCore": "2",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "building.collapse-wood"
+          ]
+        }
       },
       {
         "core": "BuildingDestroyed_Wood_Medium",
@@ -3048,7 +3204,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "2"
+        "simultanéitéCore": "2",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "building.collapse-wood"
+          ]
+        }
       },
       {
         "core": "BuildingDestroyed_Wood_Small",
@@ -3058,7 +3220,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "2"
+        "simultanéitéCore": "2",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "building.collapse-wood"
+          ]
+        }
       },
       {
         "core": "Building_Complete",
@@ -3208,7 +3376,13 @@
           "fabrication froide et chaude"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.cremate-stop"
+          ]
+        }
       },
       {
         "core": "DispensePaste",
@@ -3522,7 +3696,13 @@
           "fabrication froide et chaude"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.machining-stop"
+          ]
+        }
       },
       {
         "core": "PlayBilliards",
@@ -3608,7 +3788,13 @@
         "appelsCore": [
           "RoofCollapserImmediate"
         ],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "building.roof-collapse"
+          ]
+        }
       },
       {
         "core": "Roof_Finish",
@@ -3621,7 +3807,13 @@
           "JobDriver_AffectRoof"
         ],
         "simultanéitéCore": "1",
-        "boucleCore": false
+        "boucleCore": false,
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.roof-stop"
+          ]
+        }
       },
       {
         "core": "Roof_Start",
@@ -3634,7 +3826,13 @@
           "JobDriver_AffectRoof"
         ],
         "simultanéitéCore": "1",
-        "boucleCore": false
+        "boucleCore": false,
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.roof-start"
+          ]
+        }
       },
       {
         "core": "ScannerGroundPenetrating_Ambience",
@@ -3643,7 +3841,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "boucleCore": true
+        "boucleCore": true,
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "machine.ground-scanner"
+          ]
+        }
       },
       {
         "core": "ScannerLongRangeMineral_Ambience",
@@ -3660,7 +3864,13 @@
           "fabrication froide et chaude"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.sculpt-start"
+          ]
+        }
       },
       {
         "core": "Sculpt_Stop",
@@ -3668,7 +3878,13 @@
           "fabrication froide et chaude"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.sculpt-stop"
+          ]
+        }
       },
       {
         "core": "Smelt_Start",
@@ -3676,7 +3892,13 @@
           "fabrication froide et chaude"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.smelt-start"
+          ]
+        }
       },
       {
         "core": "Smelt_Stop",
@@ -3684,7 +3906,13 @@
           "fabrication froide et chaude"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.smelt-stop"
+          ]
+        }
       },
       {
         "core": "StoneImpact",
@@ -3708,7 +3936,13 @@
           "fabrication froide et chaude"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.tailor-edge"
+          ]
+        }
       },
       {
         "core": "Television_Ambience",
@@ -3719,7 +3953,13 @@
         "état": "manquant",
         "elsewhere": [],
         "simultanéitéCore": "1",
-        "boucleCore": true
+        "boucleCore": true,
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "recreation.television"
+          ]
+        }
       },
       {
         "core": "ThingUninstalled",
@@ -3731,7 +3971,13 @@
         "appelsCore": [
           "MinifyUtility"
         ],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "building.uninstalled"
+          ]
+        }
       },
       {
         "core": "TrapArm",
@@ -3743,7 +3989,13 @@
         "appelsCore": [
           "Building_TrapDamager"
         ],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "building.trap-arm"
+          ]
+        }
       },
       {
         "core": "TrapSpring",
@@ -3755,7 +4007,13 @@
         "appelsCore": [
           "Building_TrapDamager"
         ],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "building.trap-spring"
+          ]
+        }
       }
     ],
     "humains": [
@@ -3816,7 +4074,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "pod.impact"
+          ]
+        }
       },
       {
         "core": "DropPod_Impact_Mechanoid",
@@ -3825,7 +4089,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "pod.impact"
+          ]
+        }
       },
       {
         "core": "DropPod_Open",
@@ -3834,7 +4104,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "pod.open"
+          ]
+        }
       },
       {
         "core": "DropPod_Open_Mechanoid",
@@ -3843,7 +4119,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "pod.open"
+          ]
+        }
       },
       {
         "core": "LetterArrive",
@@ -3929,7 +4211,13 @@
           "Quest",
           "QuestPart_Bestowing_TargetChangedTitle"
         ],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "quest.concluded"
+          ]
+        }
       },
       {
         "core": "Quest_Failed",
@@ -3942,7 +4230,13 @@
           "Quest",
           "QuestPart_Bestowing_TargetChangedTitle"
         ],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "quest.failed"
+          ]
+        }
       },
       {
         "core": "Quest_Succeded",
@@ -3955,7 +4249,13 @@
           "Precept_Role",
           "Quest"
         ],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "quest.succeeded"
+          ]
+        }
       },
       {
         "core": "Thunder_OffMap",
@@ -4013,7 +4313,13 @@
           "Targeter",
           "WorldTargeter"
         ],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "ui.cancel-mode"
+          ]
+        }
       },
       {
         "core": "Checkbox_TurnedOff",
@@ -4970,7 +5276,13 @@
           "FloatMenu",
           "FloatMenuGrid"
         ],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "ui.float-menu-cancel"
+          ]
+        }
       },
       {
         "core": "FloatMenu_Open",
@@ -4985,7 +5297,13 @@
           "FloatMenu",
           "FloatMenuGrid"
         ],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "ui.float-menu-open"
+          ]
+        }
       },
       {
         "core": "GameStartSting",
@@ -5108,7 +5426,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "ui.message-negative"
+          ]
+        }
       },
       {
         "core": "Message_NegativeHealthEvent",
@@ -5128,7 +5452,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "ui.message-neutral"
+          ]
+        }
       },
       {
         "core": "Message_PawnDeath",
@@ -5148,7 +5478,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "ui.message-positive"
+          ]
+        }
       },
       {
         "core": "Message_TaskCompletion",
@@ -5157,7 +5493,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "ui.research-complete"
+          ]
+        }
       },
       {
         "core": "Message_ThreatBig",
@@ -5552,7 +5894,13 @@
           "Mech_CentipedeBurner.race.soundMeleeHitBuilding"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "générique",
+          "elsewhere": [
+            "combat.impact-building"
+          ]
+        }
       },
       {
         "core": "Pawn_Melee_MechanoidBash_HitPawn",
@@ -5586,7 +5934,13 @@
           "ambient.night-insects"
         ],
         "boucleCore": true,
-        "note": "Fenêtre nocturne et température dans ambience.ts."
+        "note": "Fenêtre nocturne et température dans ambience.ts.",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "ambient.night-insects"
+          ]
+        }
       },
       {
         "core": "Ambient_Rain",
@@ -5624,7 +5978,13 @@
           "weather.wind-clear"
         ],
         "boucleCore": true,
-        "note": "Vent clair dans le brouillard."
+        "note": "Vent clair dans le brouillard.",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "weather.wind-fog"
+          ]
+        }
       },
       {
         "core": "Ambient_Wind_Storm",
@@ -5965,7 +6325,13 @@
           "travail aux établis"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.stone-stop"
+          ]
+        }
       },
       {
         "core": "Finish_Wood",
@@ -5976,7 +6342,13 @@
         "elsewhere": [],
         "appelsCore": [
           "JobDriver_ExtractTree"
-        ]
+        ],
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.wood-stop"
+          ]
+        }
       },
       {
         "core": "Harvest_Standard",
@@ -6053,7 +6425,13 @@
           "cleaning.work"
         ],
         "boucleCore": true,
-        "note": "Le type de salissure ne change pas le son."
+        "note": "Le type de salissure ne change pas le son.",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "cleaning.dirt"
+          ]
+        }
       },
       {
         "core": "Interact_CleanFilth_Fluid",
@@ -6067,7 +6445,13 @@
           "cleaning.work"
         ],
         "boucleCore": true,
-        "note": "Le type de salissure ne change pas le son."
+        "note": "Le type de salissure ne change pas le son.",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "cleaning.fluid"
+          ]
+        }
       },
       {
         "core": "Interact_CleanFilth_Scattered",
@@ -6080,7 +6464,13 @@
           "cleaning.work"
         ],
         "boucleCore": true,
-        "note": "Le type de salissure ne change pas le son."
+        "note": "Le type de salissure ne change pas le son.",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "cleaning.scattered"
+          ]
+        }
       },
       {
         "core": "Interact_ConstructDirt",
@@ -6155,7 +6545,13 @@
         ],
         "état": "manquant",
         "elsewhere": [],
-        "simultanéitéCore": "1"
+        "simultanéitéCore": "1",
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "work.repair-start"
+          ]
+        }
       },
       {
         "core": "Interact_Research",
@@ -6312,7 +6708,13 @@
           "réparation et soins"
         ],
         "état": "manquant",
-        "elsewhere": []
+        "elsewhere": [],
+        "aprèsLotAudio3": {
+          "état": "couvert",
+          "elsewhere": [
+            "medical.tend-start"
+          ]
+        }
       }
     ],
     "vêtements": [
@@ -6426,5 +6828,10 @@
     "couvert": 121,
     "générique": 154,
     "manquant": 130
+  },
+  "comptesAprèsLotAudio3": {
+    "couvert": 165,
+    "générique": 171,
+    "manquant": 69
   }
 }

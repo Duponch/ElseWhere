@@ -3415,12 +3415,8 @@
     "ambient.night-insects": {
       "variants": [
         {
-          "src": "/assets/audio/sfx/ambient-night-insects-g1127-take-1-cal.mp3",
-          "gain": 0.010966
-        },
-        {
-          "src": "/assets/audio/sfx/ambient-night-insects-g1127-take-2-cal.mp3",
-          "gain": 0.022579
+          "src": "/assets/audio/sfx/ambient-night-insects-cr1129-take-1-cal.mp3",
+          "gain": 0.2713
         }
       ],
       "gain": 1,
@@ -3564,6 +3560,457 @@
         {
           "src": "/assets/audio/sfx/ui-research-start-yes1129-take-1-cal.mp3",
           "gain": 3.087
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "ambient.cricket-pair": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ambient-cricket-pair-cr1129-take-1-cal.mp3",
+          "gain": 0.3556
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "ambient.cricket-triplet": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ambient-cricket-triplet-cr1129-take-1-cal.mp3",
+          "gain": 0.1517
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "ambient.cricket-trill": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ambient-cricket-trill-cr1129-take-2-cal.mp3",
+          "gain": 0.2521
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "ambient.cricket-ticks": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ambient-cricket-ticks-cr1129-take-1-cal.mp3",
+          "gain": 0.3565
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "ambient.cricket-distant": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ambient-cricket-distant-cr1129-take-1-cal.mp3",
+          "gain": 0.1892
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "ambient.cricket-broken": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ambient-cricket-broken-cr1129-take-2-cal.mp3",
+          "gain": 0.2698
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "ambient.cricket-slow": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ambient-cricket-slow-cr1129-take-2-cal.mp3",
+          "gain": 0.2544
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "ambient.cricket-tremolo": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ambient-cricket-tremolo-cr1129-take-1-cal.mp3",
+          "gain": 0.4651
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "cleaning.dirt": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/cleaning-dirt-cr1129-take-1-cal.mp3",
+          "gain": 0.9162
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "cleaning.fluid": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/cleaning-fluid-cr1129-take-1-cal.mp3",
+          "gain": 4.4926
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "cleaning.scattered": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/cleaning-scattered-cr1129-take-1-cal.mp3",
+          "gain": 0.8166
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "weather.wind-fog": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/weather-wind-fog-cr1129-take-1-cal.mp3",
+          "gain": 0.4446
+        }
+      ],
+      "gain": 1,
+      "loop": true,
+      "spatial": false
+    },
+    "recreation.television": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/recreation-television-cr1129-take-2-cal.mp3",
+          "gain": 0.4881
+        }
+      ],
+      "gain": 1,
+      "loop": true,
+      "maxDistance": 22
+    },
+    "machine.ground-scanner": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/machine-ground-scanner-cr1129-take-1-cal.mp3",
+          "gain": 0.3327
+        }
+      ],
+      "gain": 1,
+      "loop": true,
+      "maxDistance": 22
+    },
+    "work.repair-start": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-repair-start-cr1129-take-2-cal.mp3",
+          "gain": 0.4375
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "medical.tend-start": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/medical-tend-start-cr1129-take-1-cal.mp3",
+          "gain": 1.2303
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.wood-stop": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-wood-stop-cr1129-take-1-cal.mp3",
+          "gain": 0.3573
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.stone-stop": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-stone-stop-cr1129-take-2-cal.mp3",
+          "gain": 1.5346
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.tailor-edge": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-tailor-edge-cr1129-take-1-cal.mp3",
+          "gain": 3.8371
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.machining-stop": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-machining-stop-cr1129-take-2-cal.mp3",
+          "gain": 1.0081
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.brew-start": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-brew-start-cr1129-take-2-cal.mp3",
+          "gain": 1.8387
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.brew-stop": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-brew-stop-cr1129-take-2-cal.mp3",
+          "gain": 0.6159
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.smelt-start": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-smelt-start-cr1129-take-1-cal.mp3",
+          "gain": 0.3895
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.smelt-stop": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-smelt-stop-cr1129-take-1-cal.mp3",
+          "gain": 1.0012
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.sculpt-start": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-sculpt-start-cr1129-take-2-cal.mp3",
+          "gain": 0.3963
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.sculpt-stop": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-sculpt-stop-cr1129-take-2-cal.mp3",
+          "gain": 0.3945
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.cremate-stop": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-cremate-stop-cr1129-take-2-cal.mp3",
+          "gain": 0.3828
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.roof-start": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-roof-start-cr1129-take-1-cal.mp3",
+          "gain": 0.5401
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "work.roof-stop": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/work-roof-stop-cr1129-take-2-cal.mp3",
+          "gain": 0.3819
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "building.uninstalled": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/building-uninstalled-cr1129-take-1-cal.mp3",
+          "gain": 4.503
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "building.trap-arm": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/building-trap-arm-cr1129-take-1-cal.mp3",
+          "gain": 0.8138
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "weapon.equip-revolver": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/weapon-equip-revolver-cr1129-take-1-cal.mp3",
+          "gain": 2.6152
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "weapon.equip-autopistol": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/weapon-equip-autopistol-cr1129-take-1-cal.mp3",
+          "gain": 1.9297
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "weapon.equip-rifle": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/weapon-equip-rifle-cr1129-take-1-cal.mp3",
+          "gain": 0.7055
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "weapon.equip-smg": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/weapon-equip-smg-cr1129-take-2-cal.mp3",
+          "gain": 0.5489
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "weapon.equip-shotgun": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/weapon-equip-shotgun-cr1129-take-2-cal.mp3",
+          "gain": 0.431
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "weapon.equip-lance": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/weapon-equip-lance-cr1129-take-1-cal.mp3",
+          "gain": 1.0703
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 18
+    },
+    "weapon.tail-light": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/weapon-tail-light-cr1129-take-1-cal.mp3",
+          "gain": 0.6039
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 38
+    },
+    "weapon.tail-medium": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/weapon-tail-medium-cr1129-take-1-cal.mp3",
+          "gain": 0.6131
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 38
+    },
+    "weapon.tail-heavy": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/weapon-tail-heavy-cr1129-take-1-cal.mp3",
+          "gain": 1.0802
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "maxDistance": 38
+    },
+    "ui.cancel-mode": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ui-cancel-mode-cr1129-take-1-cal.mp3",
+          "gain": 1.3568
         }
       ],
       "gain": 1,

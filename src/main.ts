@@ -585,7 +585,7 @@ function syncAudioSources(world: World,camera=lastAudioCamera): void {
     if(structure.kind==='campfire'&&structure.fuel?.ticks)
       nearby.add(`campfire:${structure.id}`,structure.x,structure.z,.48);
     if(MACHINE_LOOP_STRUCTURES.has(structure.kind)){
-      const machine=runningMachineAudioSource(structure);
+      const machine=runningMachineAudioSource(structure,world);
       if(machine)machinery.add(machine.id,machine.kind,machine.x,machine.z,machine.gain);
     }
   }
@@ -2105,10 +2105,10 @@ function escapeOneLevel(page:NativePage|null):boolean {
     if(page.layout==='architect'&&currentPanel==='architect'&&currentTool!=='select'){setPanel(null,true);return true;}
     return false;
   }
-  if(shootingControls.active){shootingControls.cancel();renderState();return true;}
+  if(shootingControls.active){shootingControls.cancel();audio.playInterface('ui.cancel-mode');renderState();return true;}
   if(devArmed){devArmed=undefined;devPanelHost.rebuild();return true;}
   if(renderer?.cancelSelection())return true;
-  if(currentTool!=='select'){renderer?.cancelDesignation();applyTool('select');return true;}
+  if(currentTool!=='select'){renderer?.cancelDesignation();applyTool('select');audio.playInterface('ui.cancel-mode');return true;}
   if(renderer?.cancelDesignation())return true;
   if(renderer?.stopFollowingPawn()){renderState();return true;}
   if(selection.ids.size||selectedObjects.length||selectedCell!==undefined){if(page?.onClose)page.onClose();else clearSelection();return true;}
@@ -3494,7 +3494,7 @@ async function prepareWorldView(): Promise<void> {
     renderer.onAllowedAreaPaint=(enabled,from,to)=>{if(allowedAreaEditId!==undefined)paintAllowedArea(allowedAreaEditId,enabled,from,to);};
     // Core DesignatorManager: a right click only deselects the designator; the
     // Architect or palette and the selection stay.
-    renderer.onExitOrder=()=>{if(devArmed){devArmed=undefined;devPanelHost.rebuild();return;}applyTool('select');};
+    renderer.onExitOrder=()=>{if(devArmed){devArmed=undefined;devPanelHost.rebuild();return;}if(currentTool!=='select')audio.playInterface('ui.cancel-mode');applyTool('select');};
     // Core MainTabsRoot.HandleLowPriorityShortcuts: a right click on the map with
     // nothing selected toggles the Architect.
     renderer.onSecondaryClick=()=>{

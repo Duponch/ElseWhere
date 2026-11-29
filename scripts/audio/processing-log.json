@@ -15317,6 +15317,1616 @@
         }
       },
       "listeningValidation": "pending"
+    },
+    {
+      "id": "ambient.night-insects",
+      "sourceFilename": "ambient-night-insects-cr1129-take-1.mp3",
+      "sourceSha256": "bccdf20a4a97ebec13d135e6af8a5fdbdbc8f354002ccf210b7d815e2d4234b3",
+      "filename": "ambient-night-insects-cr1129-take-1-cal.mp3",
+      "sha256": "ae4d5b44e869255e2585ca7c29f51351d1a2405145ffc713bcea14e6e080454f",
+      "processing": {
+        "tool": "FFmpeg + SciPy",
+        "channels": 1,
+        "lowPassHz": 2650,
+        "highPassHz": 120,
+        "pitchFactor": 0.8,
+        "crossfadeMs": 950
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 26.0,
+          "activeSeconds": 26.0,
+          "peakDbfs": -30.0,
+          "rmsDbfs": -47.28,
+          "loudnessLufsUngated": -43.46,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 4162
+        },
+        "output": {
+          "durationSeconds": 26.55,
+          "activeSeconds": 26.55,
+          "peakDbfs": -15.6,
+          "rmsDbfs": -31.67,
+          "loudnessLufsUngated": -30.92,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1123,
+          "seamJumpDbfs": -55.14,
+          "pcmBytesAt48k": 5097600
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "ambient.cricket-pair",
+      "sourceFilename": "ambient-cricket-pair-cr1129-take-1.mp3",
+      "sourceSha256": "442cf785f6b7286f11da754d4ef9cf3af3de9cb2cdb47884a794aa1d5f8d1a5f",
+      "filename": "ambient-cricket-pair-cr1129-take-1-cal.mp3",
+      "sha256": "588b6571bea40f904416e0bdc8d5f0e9310ca47da6d9d79f82d41d9b772be036",
+      "processing": {
+        "tool": "FFmpeg + SciPy",
+        "channels": 1,
+        "lowPassHz": 2520,
+        "highPassHz": 120,
+        "pitchFactor": 0.7,
+        "crossfadeMs": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 1.12,
+          "activeSeconds": 0.972,
+          "peakDbfs": -4.89,
+          "rmsDbfs": -21.7,
+          "loudnessLufsUngated": -15.42,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 5583
+        },
+        "output": {
+          "durationSeconds": 1.392,
+          "activeSeconds": 1.301,
+          "peakDbfs": -9.49,
+          "rmsDbfs": -26.02,
+          "loudnessLufsUngated": -22.91,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3209
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "ambient.cricket-triplet",
+      "sourceFilename": "ambient-cricket-triplet-cr1129-take-1.mp3",
+      "sourceSha256": "08acc89eb55c355db8de2313e2c0eb5ae878e23bf6faa62a2706e30a03b9b9b9",
+      "filename": "ambient-cricket-triplet-cr1129-take-1-cal.mp3",
+      "sha256": "5c0fe415cd40a0ceb3fcd55ab13f874ab151d0d073b3d7736dd2fd8b3614ce52",
+      "processing": {
+        "tool": "FFmpeg + SciPy",
+        "channels": 1,
+        "lowPassHz": 3500,
+        "highPassHz": 120,
+        "pitchFactor": 0.8,
+        "crossfadeMs": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 1.24,
+          "activeSeconds": 1.173,
+          "peakDbfs": -1.74,
+          "rmsDbfs": -13.6,
+          "loudnessLufsUngated": -9.1,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 7393
+        },
+        "output": {
+          "durationSeconds": 1.486,
+          "activeSeconds": 1.427,
+          "peakDbfs": -9.29,
+          "rmsDbfs": -18.62,
+          "loudnessLufsUngated": -19.01,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1872
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "ambient.cricket-trill",
+      "sourceFilename": "ambient-cricket-trill-cr1129-take-2.mp3",
+      "sourceSha256": "b159cdb74391ebcbb285789d61643efe9e1b908a725aaeccb368e706a6507feb",
+      "filename": "ambient-cricket-trill-cr1129-take-2-cal.mp3",
+      "sha256": "825605e853df22ed3be4a9806d755c9369e1667238f6e98d26ba170c45d6ac92",
+      "processing": {
+        "tool": "FFmpeg + SciPy",
+        "channels": 1,
+        "lowPassHz": 3500,
+        "highPassHz": 120,
+        "pitchFactor": 0.8,
+        "crossfadeMs": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 1.76,
+          "activeSeconds": 1.759,
+          "peakDbfs": -26.37,
+          "rmsDbfs": -46.45,
+          "loudnessLufsUngated": -42.06,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 8063
+        },
+        "output": {
+          "durationSeconds": 2.2,
+          "activeSeconds": 2.199,
+          "peakDbfs": -9.43,
+          "rmsDbfs": -23.03,
+          "loudnessLufsUngated": -23.41,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2275
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "ambient.cricket-ticks",
+      "sourceFilename": "ambient-cricket-ticks-cr1129-take-1.mp3",
+      "sourceSha256": "869ee3e8c955b3712ff8817cf368d71c9a3ad4d5ff8123140334d31e53b0a171",
+      "filename": "ambient-cricket-ticks-cr1129-take-1-cal.mp3",
+      "sha256": "28fbd4a285008f00358e184337c82547c326a7eef7d8db18f9af416a30d80f80",
+      "processing": {
+        "tool": "FFmpeg + SciPy",
+        "channels": 1,
+        "lowPassHz": 2520,
+        "highPassHz": 120,
+        "pitchFactor": 0.7,
+        "crossfadeMs": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 1.08,
+          "activeSeconds": 0.767,
+          "peakDbfs": -6.92,
+          "rmsDbfs": -22.55,
+          "loudnessLufsUngated": -16.27,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 5620
+        },
+        "output": {
+          "durationSeconds": 1.142,
+          "activeSeconds": 1.085,
+          "peakDbfs": -9.28,
+          "rmsDbfs": -26.04,
+          "loudnessLufsUngated": -22.93,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3179
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "ambient.cricket-distant",
+      "sourceFilename": "ambient-cricket-distant-cr1129-take-1.mp3",
+      "sourceSha256": "c07192a63e90ae7931933968902388c6ea5089796a235aa31cab6706071e704c",
+      "filename": "ambient-cricket-distant-cr1129-take-1-cal.mp3",
+      "sha256": "8b7784f4d2629a562a16501021c6c5bdc2644b2cebb2ea70863baef141c375e5",
+      "processing": {
+        "tool": "FFmpeg + SciPy",
+        "channels": 1,
+        "lowPassHz": 2650,
+        "highPassHz": 120,
+        "pitchFactor": 0.8,
+        "crossfadeMs": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 1.6,
+          "activeSeconds": 1.589,
+          "peakDbfs": -35.82,
+          "rmsDbfs": -52.04,
+          "loudnessLufsUngated": -46.36,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 8039
+        },
+        "output": {
+          "durationSeconds": 2.0,
+          "activeSeconds": 1.99,
+          "peakDbfs": -9.26,
+          "rmsDbfs": -24.54,
+          "loudnessLufsUngated": -25.39,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1806
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "ambient.cricket-broken",
+      "sourceFilename": "ambient-cricket-broken-cr1129-take-2.mp3",
+      "sourceSha256": "b79624228ca7ed67fd4d7caa4a070dec83af0a69954e86042d7416fc177a25a7",
+      "filename": "ambient-cricket-broken-cr1129-take-2-cal.mp3",
+      "sha256": "fc2ac43fbe0241d2bf9c069759cfaeb74be52a311004b129eb871a61267f9d07",
+      "processing": {
+        "tool": "FFmpeg + SciPy",
+        "channels": 1,
+        "lowPassHz": 2520,
+        "highPassHz": 120,
+        "pitchFactor": 0.7,
+        "crossfadeMs": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 1.64,
+          "activeSeconds": 1.543,
+          "peakDbfs": -9.28,
+          "rmsDbfs": -23.82,
+          "loudnessLufsUngated": -17.58,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 4792
+        },
+        "output": {
+          "durationSeconds": 2.257,
+          "activeSeconds": 2.197,
+          "peakDbfs": -9.29,
+          "rmsDbfs": -23.62,
+          "loudnessLufsUngated": -20.63,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2865
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "ambient.cricket-slow",
+      "sourceFilename": "ambient-cricket-slow-cr1129-take-2.mp3",
+      "sourceSha256": "1004bfecac074011d9964621b25c027c40aba4ea4c17999a9be0a557f5898a73",
+      "filename": "ambient-cricket-slow-cr1129-take-2-cal.mp3",
+      "sha256": "0b94029baa5d28ca192ef4dc33d7f4232df8abd2e8152b1c9243370ea7c588f5",
+      "processing": {
+        "tool": "FFmpeg + SciPy",
+        "channels": 1,
+        "lowPassHz": 2650,
+        "highPassHz": 120,
+        "pitchFactor": 0.7,
+        "crossfadeMs": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 2.04,
+          "activeSeconds": 1.552,
+          "peakDbfs": -6.03,
+          "rmsDbfs": -24.33,
+          "loudnessLufsUngated": -18.05,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 5718
+        },
+        "output": {
+          "durationSeconds": 2.192,
+          "activeSeconds": 2.126,
+          "peakDbfs": -9.37,
+          "rmsDbfs": -27.11,
+          "loudnessLufsUngated": -24.0,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3227
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "ambient.cricket-tremolo",
+      "sourceFilename": "ambient-cricket-tremolo-cr1129-take-1.mp3",
+      "sourceSha256": "ddff099558d69da250b77f74df251d7998848c34fa189e541779df1b27f2cabc",
+      "filename": "ambient-cricket-tremolo-cr1129-take-1-cal.mp3",
+      "sha256": "fb626c325b9a2377cdcd88460f6b5f916baf03f825d508dcf03eff0657f2cd1e",
+      "processing": {
+        "tool": "FFmpeg + SciPy",
+        "channels": 1,
+        "lowPassHz": 2520,
+        "highPassHz": 120,
+        "pitchFactor": 0.7,
+        "crossfadeMs": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 1.52,
+          "activeSeconds": 1.394,
+          "peakDbfs": -6.56,
+          "rmsDbfs": -31.81,
+          "loudnessLufsUngated": -25.5,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 9736
+        },
+        "output": {
+          "durationSeconds": 2.142,
+          "activeSeconds": 2.047,
+          "peakDbfs": -9.35,
+          "rmsDbfs": -33.5,
+          "loudnessLufsUngated": -31.66,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3262
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "cleaning.dirt",
+      "sourceFilename": "cleaning-dirt-cr1129-take-1.mp3",
+      "sourceSha256": "74c401293b0cb418d0de66d6c9c8196eb035220be3f393c2b766ec5a58a5b36a",
+      "filename": "cleaning-dirt-cr1129-take-1-cal.mp3",
+      "sha256": "88cbe818a779871f25c6272f24e6869abb9457dbbdebeffbcb06de52cf6fb414",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.88,
+          "activeSeconds": 0.614,
+          "peakDbfs": -15.89,
+          "rmsDbfs": -30.88,
+          "loudnessLufsUngated": -25.2,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 5903
+        },
+        "output": {
+          "durationSeconds": 0.658,
+          "activeSeconds": 0.614,
+          "peakDbfs": -16.23,
+          "rmsDbfs": -31.24,
+          "loudnessLufsUngated": -25.54,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 5952,
+          "trimStartSeconds": 0.095
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "cleaning.fluid",
+      "sourceFilename": "cleaning-fluid-cr1129-take-1.mp3",
+      "sourceSha256": "9e82ebc5c13e6d941a4b5199e99d2de09b09fd01743189c69eddb4ef2449b48e",
+      "filename": "cleaning-fluid-cr1129-take-1-cal.mp3",
+      "sha256": "026013bbb9402150eefc29f98e7b100f6a3431b3e46c3d1e7845418cf945b1e0",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.88,
+          "activeSeconds": 0.573,
+          "peakDbfs": -27.88,
+          "rmsDbfs": -44.62,
+          "loudnessLufsUngated": -39.76,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 4167
+        },
+        "output": {
+          "durationSeconds": 0.617,
+          "activeSeconds": 0.573,
+          "peakDbfs": -27.98,
+          "rmsDbfs": -45.05,
+          "loudnessLufsUngated": -40.18,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 4244,
+          "trimStartSeconds": 0.119
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "cleaning.scattered",
+      "sourceFilename": "cleaning-scattered-cr1129-take-1.mp3",
+      "sourceSha256": "fb068cca6ca72465c0b904834b62825c329761176422bea0ea66c2f2f5d4bf1a",
+      "filename": "cleaning-scattered-cr1129-take-1-cal.mp3",
+      "sha256": "6b04c662c92680e909498b1b0c5333c38c3ff6bbefcb17f293a90fb0797fb311",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.92,
+          "activeSeconds": 0.645,
+          "peakDbfs": -13.2,
+          "rmsDbfs": -30.11,
+          "loudnessLufsUngated": -24.02,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 7749
+        },
+        "output": {
+          "durationSeconds": 0.689,
+          "activeSeconds": 0.647,
+          "peakDbfs": -13.44,
+          "rmsDbfs": -30.24,
+          "loudnessLufsUngated": -24.14,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 7815,
+          "trimStartSeconds": 0.029
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "weather.wind-fog",
+      "sourceFilename": "weather-wind-fog-cr1129-take-1.mp3",
+      "sourceSha256": "8a93d8dde816c25170585eb80185d8d5d06c3ce5aed3d22624f23d4c54127ff4",
+      "filename": "weather-wind-fog-cr1129-take-1-cal.mp3",
+      "sha256": "9d80d4c9c80185ca8f40b216a04c6111c83a53841360f93afe252bb035bbcd64",
+      "processing": {
+        "tool": "FFmpeg + SciPy",
+        "channels": 1,
+        "lowPassHz": 3500,
+        "highPassHz": 120,
+        "pitchFactor": 1,
+        "crossfadeMs": 450
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 18.0,
+          "activeSeconds": 17.999,
+          "peakDbfs": -35.76,
+          "rmsDbfs": -52.08,
+          "loudnessLufsUngated": -50.3,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2736
+        },
+        "output": {
+          "durationSeconds": 17.55,
+          "activeSeconds": 17.55,
+          "peakDbfs": -22.78,
+          "rmsDbfs": -36.96,
+          "loudnessLufsUngated": -37.7,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 709,
+          "seamJumpDbfs": -54.19,
+          "pcmBytesAt48k": 3369600
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "recreation.television",
+      "sourceFilename": "recreation-television-cr1129-take-2.mp3",
+      "sourceSha256": "d9b512af8b45175ee68470951cab66ca4925f51708875fbda8ed6f3ca731ee36",
+      "filename": "recreation-television-cr1129-take-2-cal.mp3",
+      "sha256": "505b201cdf90fd886d11788127201fd956e4dc22517e11c077b5846789d4540d",
+      "processing": {
+        "tool": "FFmpeg + SciPy",
+        "channels": 1,
+        "lowPassHz": 3500,
+        "highPassHz": 120,
+        "pitchFactor": 1,
+        "crossfadeMs": 450
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 12.0,
+          "activeSeconds": 12.0,
+          "peakDbfs": -35.45,
+          "rmsDbfs": -49.91,
+          "loudnessLufsUngated": -47.04,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 4151
+        },
+        "output": {
+          "durationSeconds": 11.55,
+          "activeSeconds": 11.55,
+          "peakDbfs": -17.43,
+          "rmsDbfs": -31.77,
+          "loudnessLufsUngated": -32.48,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1039,
+          "seamJumpDbfs": -56.8,
+          "pcmBytesAt48k": 2217600
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "machine.ground-scanner",
+      "sourceFilename": "machine-ground-scanner-cr1129-take-1.mp3",
+      "sourceSha256": "c2c61acc6f4f69f5de6436f89cad4bf6d9a54add15dcd3d11be48af5724d5ea6",
+      "filename": "machine-ground-scanner-cr1129-take-1-cal.mp3",
+      "sha256": "a22f427cb005f21784aefc0ffa2486eb4b564ccb90e8e148ac45e0a58829b65a",
+      "processing": {
+        "tool": "FFmpeg + SciPy",
+        "channels": 1,
+        "lowPassHz": 3500,
+        "highPassHz": 120,
+        "pitchFactor": 1,
+        "crossfadeMs": 450
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 9.0,
+          "activeSeconds": 9.0,
+          "peakDbfs": -31.38,
+          "rmsDbfs": -47.13,
+          "loudnessLufsUngated": -44.45,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3735
+        },
+        "output": {
+          "durationSeconds": 8.55,
+          "activeSeconds": 8.55,
+          "peakDbfs": -15.86,
+          "rmsDbfs": -28.44,
+          "loudnessLufsUngated": -29.11,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1103,
+          "seamJumpDbfs": -57.24,
+          "pcmBytesAt48k": 1641600
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.repair-start",
+      "sourceFilename": "work-repair-start-cr1129-take-2.mp3",
+      "sourceSha256": "6ade8e87a785fbea4cfd6bd6fcccc6b62e1db45688bc111a96c961dfd3b2d2bd",
+      "filename": "work-repair-start-cr1129-take-2-cal.mp3",
+      "sha256": "0a053409f05229e363e4be643f71752d6f85f4b358201578788183ae8d9fc23e",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.6,
+          "activeSeconds": 0.399,
+          "peakDbfs": -4.15,
+          "rmsDbfs": -24.42,
+          "loudnessLufsUngated": -21.08,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2846
+        },
+        "output": {
+          "durationSeconds": 0.443,
+          "activeSeconds": 0.399,
+          "peakDbfs": -4.7,
+          "rmsDbfs": -24.82,
+          "loudnessLufsUngated": -21.4,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2899,
+          "trimStartSeconds": 0.021
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "medical.tend-start",
+      "sourceFilename": "medical-tend-start-cr1129-take-1.mp3",
+      "sourceSha256": "6f88b4195ae2a8cb64bdff0ab546b294b2ed5a1606a18e41680fd7c85ee7df53",
+      "filename": "medical-tend-start-cr1129-take-1-cal.mp3",
+      "sha256": "a78b5e9cee00ed057808f093ff5a280a07e8aeb04da09316ad513f3678920770",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.64,
+          "activeSeconds": 0.575,
+          "peakDbfs": -12.58,
+          "rmsDbfs": -33.39,
+          "loudnessLufsUngated": -30.42,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2201
+        },
+        "output": {
+          "durationSeconds": 0.616,
+          "activeSeconds": 0.573,
+          "peakDbfs": -12.77,
+          "rmsDbfs": -33.8,
+          "loudnessLufsUngated": -30.83,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2226,
+          "trimStartSeconds": 0.0
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.wood-stop",
+      "sourceFilename": "work-wood-stop-cr1129-take-1.mp3",
+      "sourceSha256": "7efaf2c81d78fc08db5be322771bd24a338740259a249df0503585c4b8fe00b9",
+      "filename": "work-wood-stop-cr1129-take-1-cal.mp3",
+      "sha256": "4dc0309426e4344668ec184069991877f15f5367593b048038f517ae9b211993",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=0.968465; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.72,
+          "activeSeconds": 0.55,
+          "peakDbfs": -1.22,
+          "rmsDbfs": -22.32,
+          "loudnessLufsUngated": -19.91,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1254
+        },
+        "output": {
+          "durationSeconds": 0.59,
+          "activeSeconds": 0.549,
+          "peakDbfs": -2.05,
+          "rmsDbfs": -23.06,
+          "loudnessLufsUngated": -20.65,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1272,
+          "trimStartSeconds": 0.0
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.stone-stop",
+      "sourceFilename": "work-stone-stop-cr1129-take-2.mp3",
+      "sourceSha256": "ffa030a3845de5d474185155ad15e2f37df7bee2c8acd829ddd7ef0802ad0c02",
+      "filename": "work-stone-stop-cr1129-take-2-cal.mp3",
+      "sha256": "efe1f45b3d3c381a99db23881233faf10637c508c03fcf1edc4cb71380418c5c",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.72,
+          "activeSeconds": 0.376,
+          "peakDbfs": -7.41,
+          "rmsDbfs": -33.76,
+          "loudnessLufsUngated": -30.81,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2345
+        },
+        "output": {
+          "durationSeconds": 0.416,
+          "activeSeconds": 0.376,
+          "peakDbfs": -14.71,
+          "rmsDbfs": -35.72,
+          "loudnessLufsUngated": -33.57,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2388,
+          "trimStartSeconds": 0.0
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.tailor-edge",
+      "sourceFilename": "work-tailor-edge-cr1129-take-1.mp3",
+      "sourceSha256": "6623b27c1c3f3b798b4e37368c80733350046702e3f8a9e0b2299f083337e1aa",
+      "filename": "work-tailor-edge-cr1129-take-1-cal.mp3",
+      "sha256": "dc67700b1adcd7d4c6afa348306afc69569be9d0d778fb1efb277218454a2ee8",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.6,
+          "activeSeconds": 0.395,
+          "peakDbfs": -29.38,
+          "rmsDbfs": -43.1,
+          "loudnessLufsUngated": -40.75,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 4969
+        },
+        "output": {
+          "durationSeconds": 0.439,
+          "activeSeconds": 0.412,
+          "peakDbfs": -30.02,
+          "rmsDbfs": -43.68,
+          "loudnessLufsUngated": -41.18,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 5053,
+          "trimStartSeconds": 0.088
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.machining-stop",
+      "sourceFilename": "work-machining-stop-cr1129-take-2.mp3",
+      "sourceSha256": "c622afdebedd221b406ee38d1d4c1dfbd792f3b39bbd9b7c3b7a6cf96cf270c0",
+      "filename": "work-machining-stop-cr1129-take-2-cal.mp3",
+      "sha256": "9f873b004af18e304e4b0c5e0038a0321fceef0b146710c936577a89dabb50e8",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.84,
+          "activeSeconds": 0.32,
+          "peakDbfs": -9.76,
+          "rmsDbfs": -31.71,
+          "loudnessLufsUngated": -25.45,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 7875
+        },
+        "output": {
+          "durationSeconds": 0.364,
+          "activeSeconds": 0.32,
+          "peakDbfs": -10.2,
+          "rmsDbfs": -32.07,
+          "loudnessLufsUngated": -25.81,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 7837,
+          "trimStartSeconds": 0.101
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.brew-start",
+      "sourceFilename": "work-brew-start-cr1129-take-2.mp3",
+      "sourceSha256": "9eb5b591a592fb7bf2412baa43e64e320ad910ac76104971ddbc81c32b7da161",
+      "filename": "work-brew-start-cr1129-take-2-cal.mp3",
+      "sha256": "85cd8c5ff1e3e0cfd1ae87a0a728b1e09dba01c77d0255396c71270a98a3ac4a",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.72,
+          "activeSeconds": 0.517,
+          "peakDbfs": -15.5,
+          "rmsDbfs": -36.85,
+          "loudnessLufsUngated": -34.27,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1957
+        },
+        "output": {
+          "durationSeconds": 0.561,
+          "activeSeconds": 0.518,
+          "peakDbfs": -16.02,
+          "rmsDbfs": -37.29,
+          "loudnessLufsUngated": -34.71,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1975,
+          "trimStartSeconds": 0.086
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.brew-stop",
+      "sourceFilename": "work-brew-stop-cr1129-take-2.mp3",
+      "sourceSha256": "4b57af315032490b284626cee468d9695ec05747a77ee5a90c8b9545cbd8963f",
+      "filename": "work-brew-stop-cr1129-take-2-cal.mp3",
+      "sha256": "9b8e6b60e448d5285cfa798a7c14cb5fe1f7b5a56f5c29fafe109abf42fd14c5",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.68,
+          "activeSeconds": 0.267,
+          "peakDbfs": -10.31,
+          "rmsDbfs": -27.46,
+          "loudnessLufsUngated": -25.57,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1055
+        },
+        "output": {
+          "durationSeconds": 0.311,
+          "activeSeconds": 0.26,
+          "peakDbfs": -10.73,
+          "rmsDbfs": -27.79,
+          "loudnessLufsUngated": -25.9,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1063,
+          "trimStartSeconds": 0.097
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.smelt-start",
+      "sourceFilename": "work-smelt-start-cr1129-take-1.mp3",
+      "sourceSha256": "6858b023014ef54de538e031ce5c26e6e9a2f34bd91692a6c806c9664957220c",
+      "filename": "work-smelt-start-cr1129-take-1-cal.mp3",
+      "sha256": "a26d8b0aa0f615838e3588db637844ae336df7ed2a28201e5ea2e9a0a474fce8",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.8,
+          "activeSeconds": 0.519,
+          "peakDbfs": -1.68,
+          "rmsDbfs": -27.85,
+          "loudnessLufsUngated": -25.34,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2138
+        },
+        "output": {
+          "durationSeconds": 0.559,
+          "activeSeconds": 0.518,
+          "peakDbfs": -1.81,
+          "rmsDbfs": -28.12,
+          "loudnessLufsUngated": -25.54,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2197,
+          "trimStartSeconds": 0.0
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.smelt-stop",
+      "sourceFilename": "work-smelt-stop-cr1129-take-1.mp3",
+      "sourceSha256": "081506083d3e8d28d75971ec29ba465081e9f7cbc464cc5317bfaafc87b9f69c",
+      "filename": "work-smelt-stop-cr1129-take-1-cal.mp3",
+      "sha256": "7177cbcf820fca5b8bf748d5f17db192bfbae9e68a94a1f8a5ff3ec498964c98",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.8,
+          "activeSeconds": 0.381,
+          "peakDbfs": -11.77,
+          "rmsDbfs": -31.74,
+          "loudnessLufsUngated": -28.95,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 5617
+        },
+        "output": {
+          "durationSeconds": 0.425,
+          "activeSeconds": 0.379,
+          "peakDbfs": -11.67,
+          "rmsDbfs": -32.01,
+          "loudnessLufsUngated": -29.12,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 5664,
+          "trimStartSeconds": 0.048
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.sculpt-start",
+      "sourceFilename": "work-sculpt-start-cr1129-take-2.mp3",
+      "sourceSha256": "bad2c7d781cd06c766642cc16d16cedc36472d7109b82c04cc3c55248df20a5d",
+      "filename": "work-sculpt-start-cr1129-take-2-cal.mp3",
+      "sha256": "f1658e97cf3c30bebeedab977330ae18795efd9809057f5a0fcdc58fd1e9912f",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=0.981499; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.6,
+          "activeSeconds": 0.19,
+          "peakDbfs": -1.34,
+          "rmsDbfs": -26.67,
+          "loudnessLufsUngated": -20.8,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 4756
+        },
+        "output": {
+          "durationSeconds": 0.234,
+          "activeSeconds": 0.192,
+          "peakDbfs": -1.96,
+          "rmsDbfs": -27.28,
+          "loudnessLufsUngated": -21.41,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 4847,
+          "trimStartSeconds": 0.043
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.sculpt-stop",
+      "sourceFilename": "work-sculpt-stop-cr1129-take-2.mp3",
+      "sourceSha256": "03c1eb8f8d36f56ab247aac482e1846e71fd55f21e57619f10f0d1e4429064be",
+      "filename": "work-sculpt-stop-cr1129-take-2-cal.mp3",
+      "sha256": "b267129ffb27180ec07b3a709ec20595e4ec59e2bef9e4822d64cf04a1ad5120",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=0.997417; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.64,
+          "activeSeconds": 0.363,
+          "peakDbfs": -1.48,
+          "rmsDbfs": -23.81,
+          "loudnessLufsUngated": -21.47,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 918
+        },
+        "output": {
+          "durationSeconds": 0.403,
+          "activeSeconds": 0.363,
+          "peakDbfs": -1.92,
+          "rmsDbfs": -24.28,
+          "loudnessLufsUngated": -21.95,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 931,
+          "trimStartSeconds": 0.0
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.cremate-stop",
+      "sourceFilename": "work-cremate-stop-cr1129-take-2.mp3",
+      "sourceSha256": "359d121b17c64b999623e885cfce4db1e06b92bcd0718d9f02354783b4d56957",
+      "filename": "work-cremate-stop-cr1129-take-2-cal.mp3",
+      "sha256": "e245cd85577a4187ebb981df51c416fee2d2a9e2501d5e3f95a9d008da804ddb",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.84,
+          "activeSeconds": 0.55,
+          "peakDbfs": -3.09,
+          "rmsDbfs": -23.42,
+          "loudnessLufsUngated": -20.77,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2584
+        },
+        "output": {
+          "durationSeconds": 0.594,
+          "activeSeconds": 0.531,
+          "peakDbfs": -3.14,
+          "rmsDbfs": -23.66,
+          "loudnessLufsUngated": -20.98,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2712,
+          "trimStartSeconds": 0.032
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.roof-start",
+      "sourceFilename": "work-roof-start-cr1129-take-1.mp3",
+      "sourceSha256": "f6a40d7123396fe408cbd0f2554931384ec79c3f86f6a28cb85604bb00df220a",
+      "filename": "work-roof-start-cr1129-take-1-cal.mp3",
+      "sha256": "a48ebb24294024276ca1146086777f90936f9696bb6af2f90f604acedb3a088b",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.64,
+          "activeSeconds": 0.463,
+          "peakDbfs": -5.86,
+          "rmsDbfs": -26.23,
+          "loudnessLufsUngated": -23.61,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1480
+        },
+        "output": {
+          "durationSeconds": 0.507,
+          "activeSeconds": 0.463,
+          "peakDbfs": -6.28,
+          "rmsDbfs": -26.65,
+          "loudnessLufsUngated": -24.03,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1485,
+          "trimStartSeconds": 0.062
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "work.roof-stop",
+      "sourceFilename": "work-roof-stop-cr1129-take-2.mp3",
+      "sourceSha256": "27aa6da270f7229ff698ae4897e6ab5f9945bbe71d8148375705117493e22d58",
+      "filename": "work-roof-stop-cr1129-take-2-cal.mp3",
+      "sha256": "f9f0cc602b58f9304387253aaaa85d1cd3c006862f4b66c6c26cf9de6e685e17",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=0.949809; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.64,
+          "activeSeconds": 0.231,
+          "peakDbfs": -1.05,
+          "rmsDbfs": -22.68,
+          "loudnessLufsUngated": -19.57,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2320
+        },
+        "output": {
+          "durationSeconds": 0.275,
+          "activeSeconds": 0.231,
+          "peakDbfs": -2.17,
+          "rmsDbfs": -23.64,
+          "loudnessLufsUngated": -20.49,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2370,
+          "trimStartSeconds": 0.129
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "building.uninstalled",
+      "sourceFilename": "building-uninstalled-cr1129-take-1.mp3",
+      "sourceSha256": "9468787100082ccce7480c97861ac32687537149a8844f3025c75a1705685b26",
+      "filename": "building-uninstalled-cr1129-take-1-cal.mp3",
+      "sha256": "420ec08c968b2c3654feb629fe7777a5d70c6662caec0282b8a119ae7917c1d6",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.64,
+          "activeSeconds": 0.367,
+          "peakDbfs": -16.8,
+          "rmsDbfs": -35.63,
+          "loudnessLufsUngated": -33.65,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 815
+        },
+        "output": {
+          "durationSeconds": 0.411,
+          "activeSeconds": 0.367,
+          "peakDbfs": -17.26,
+          "rmsDbfs": -36.07,
+          "loudnessLufsUngated": -34.09,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 815,
+          "trimStartSeconds": 0.129
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "building.trap-arm",
+      "sourceFilename": "building-trap-arm-cr1129-take-1.mp3",
+      "sourceSha256": "aebfd8be4263237223289d96c6ff63386f0499ef84c91d13f4452289f3689af1",
+      "filename": "building-trap-arm-cr1129-take-1-cal.mp3",
+      "sha256": "c9bb300c89d074b94f05ba8cabd11385c40d91ee92dbe78885669932c251b081",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.56,
+          "activeSeconds": 0.361,
+          "peakDbfs": -1.81,
+          "rmsDbfs": -31.63,
+          "loudnessLufsUngated": -25.52,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 6420
+        },
+        "output": {
+          "durationSeconds": 0.401,
+          "activeSeconds": 0.361,
+          "peakDbfs": -2.21,
+          "rmsDbfs": -32.15,
+          "loudnessLufsUngated": -26.04,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 6334,
+          "trimStartSeconds": 0.0
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "weapon.equip-revolver",
+      "sourceFilename": "weapon-equip-revolver-cr1129-take-1.mp3",
+      "sourceSha256": "a66718c3dccfc77d11646c9049ec6c5875b38a1b45a0c5edef9bb1cbf200d00d",
+      "filename": "weapon-equip-revolver-cr1129-take-1-cal.mp3",
+      "sha256": "245f6b78ae139ebf8078da2ab49b43bea7737c0f3556bc241e5d8c9be7807044",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.56,
+          "activeSeconds": 0.266,
+          "peakDbfs": -18.67,
+          "rmsDbfs": -39.92,
+          "loudnessLufsUngated": -36.28,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2338
+        },
+        "output": {
+          "durationSeconds": 0.31,
+          "activeSeconds": 0.266,
+          "peakDbfs": -19.07,
+          "rmsDbfs": -40.35,
+          "loudnessLufsUngated": -36.7,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2323,
+          "trimStartSeconds": 0.108
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "weapon.equip-autopistol",
+      "sourceFilename": "weapon-equip-autopistol-cr1129-take-1.mp3",
+      "sourceSha256": "cd6e03ddcecf15e40a41ba23c0370f82e69447738888f371fb5fe93fb389625d",
+      "filename": "weapon-equip-autopistol-cr1129-take-1-cal.mp3",
+      "sha256": "93b62e9586efe1d0b00c93a9b7429743e2f63551e5c8de8ea7b122eb27e4f61e",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.56,
+          "activeSeconds": 0.236,
+          "peakDbfs": -19.15,
+          "rmsDbfs": -37.34,
+          "loudnessLufsUngated": -34.03,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3456
+        },
+        "output": {
+          "durationSeconds": 0.28,
+          "activeSeconds": 0.236,
+          "peakDbfs": -19.4,
+          "rmsDbfs": -37.71,
+          "loudnessLufsUngated": -34.4,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3497,
+          "trimStartSeconds": 0.098
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "weapon.equip-rifle",
+      "sourceFilename": "weapon-equip-rifle-cr1129-take-1.mp3",
+      "sourceSha256": "a99a6f8f2b6cc63492f19766c9f50cff5c7fc44dc3d300be54a73a0cf86c4463",
+      "filename": "weapon-equip-rifle-cr1129-take-1-cal.mp3",
+      "sha256": "2e4ad33386ecfaceaa605ce8fb6b5b439d8197b9cd20647a250834404e690a5a",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.6,
+          "activeSeconds": 0.192,
+          "peakDbfs": -12.21,
+          "rmsDbfs": -28.59,
+          "loudnessLufsUngated": -27.84,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 575
+        },
+        "output": {
+          "durationSeconds": 0.233,
+          "activeSeconds": 0.19,
+          "peakDbfs": -12.63,
+          "rmsDbfs": -28.97,
+          "loudnessLufsUngated": -28.23,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 564,
+          "trimStartSeconds": 0.0
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "weapon.equip-smg",
+      "sourceFilename": "weapon-equip-smg-cr1129-take-2.mp3",
+      "sourceSha256": "b0c1be6c4175cc2b56829417593a10a1cd928cbfc59dac45689b6332ca1fd124",
+      "filename": "weapon-equip-smg-cr1129-take-2-cal.mp3",
+      "sha256": "7067e767d8d43f093623d19d65c60493af9403be9165e0ef8ee7c692783c149d",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.56,
+          "activeSeconds": 0.453,
+          "peakDbfs": -8.24,
+          "rmsDbfs": -26.38,
+          "loudnessLufsUngated": -22.47,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2732
+        },
+        "output": {
+          "durationSeconds": 0.497,
+          "activeSeconds": 0.452,
+          "peakDbfs": -8.68,
+          "rmsDbfs": -26.79,
+          "loudnessLufsUngated": -22.86,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2758,
+          "trimStartSeconds": 0.009
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "weapon.equip-shotgun",
+      "sourceFilename": "weapon-equip-shotgun-cr1129-take-2.mp3",
+      "sourceSha256": "35b8c3a5f357928529ed88be6405981ab2c44c2cc094e3341b48c29bf599f271",
+      "filename": "weapon-equip-shotgun-cr1129-take-2-cal.mp3",
+      "sha256": "f7af5c2599b4e516091b3fe3df87a1a40d4a7d32100f257d19dfaf6f0bfb6cfc",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.6,
+          "activeSeconds": 0.405,
+          "peakDbfs": -4.8,
+          "rmsDbfs": -24.22,
+          "loudnessLufsUngated": -22.08,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1249
+        },
+        "output": {
+          "durationSeconds": 0.449,
+          "activeSeconds": 0.405,
+          "peakDbfs": -5.46,
+          "rmsDbfs": -24.69,
+          "loudnessLufsUngated": -22.55,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1260,
+          "trimStartSeconds": 0.051
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "weapon.equip-lance",
+      "sourceFilename": "weapon-equip-lance-cr1129-take-1.mp3",
+      "sourceSha256": "016477745b52a07c8439eb7d20bf9b3daf9ceb6f1c12949415d96811c40f8012",
+      "filename": "weapon-equip-lance-cr1129-take-1-cal.mp3",
+      "sha256": "5a5e8883312749027f87e9acd1f52374dc68339b6c526e00353ec2ea8d53b4e6",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.6,
+          "activeSeconds": 0.378,
+          "peakDbfs": -11.61,
+          "rmsDbfs": -32.19,
+          "loudnessLufsUngated": -26.88,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 6131
+        },
+        "output": {
+          "durationSeconds": 0.422,
+          "activeSeconds": 0.378,
+          "peakDbfs": -12.27,
+          "rmsDbfs": -32.59,
+          "loudnessLufsUngated": -27.27,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 6189,
+          "trimStartSeconds": 0.023
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "weapon.tail-light",
+      "sourceFilename": "weapon-tail-light-cr1129-take-1.mp3",
+      "sourceSha256": "d69b5a5472ee8b510f12194a4682aca51ef0f46b606f4f4b59561199994f59c8",
+      "filename": "weapon-tail-light-cr1129-take-1-cal.mp3",
+      "sha256": "2b35b1ce0b776bcf65d44fc558e2f5854ebbf655fffbd6b6cb40f5e255d6d336",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 1.24,
+          "activeSeconds": 0.753,
+          "peakDbfs": -7.21,
+          "rmsDbfs": -36.28,
+          "loudnessLufsUngated": -32.19,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2351
+        },
+        "output": {
+          "durationSeconds": 0.797,
+          "activeSeconds": 0.753,
+          "peakDbfs": -7.62,
+          "rmsDbfs": -36.72,
+          "loudnessLufsUngated": -32.62,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2359,
+          "trimStartSeconds": 0.002
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "weapon.tail-medium",
+      "sourceFilename": "weapon-tail-medium-cr1129-take-1.mp3",
+      "sourceSha256": "2809df9be82a1cab7832d132d1388c77c6b23b0144e05fe2ff7b5c97f4f1a350",
+      "filename": "weapon-tail-medium-cr1129-take-1-cal.mp3",
+      "sha256": "74bdc4d05a32e5e37d5a51c32baefea99fdbba2e8d38fb2903c8d01ae6d60ed3",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 1.56,
+          "activeSeconds": 1.404,
+          "peakDbfs": -16.82,
+          "rmsDbfs": -30.3,
+          "loudnessLufsUngated": -30.05,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 426
+        },
+        "output": {
+          "durationSeconds": 1.448,
+          "activeSeconds": 1.404,
+          "peakDbfs": -17.28,
+          "rmsDbfs": -30.75,
+          "loudnessLufsUngated": -30.5,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 429,
+          "trimStartSeconds": 0.03
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "weapon.tail-heavy",
+      "sourceFilename": "weapon-tail-heavy-cr1129-take-1.mp3",
+      "sourceSha256": "0a8d26ec6cb0e70204b82ebe43d4b77c90b8f91394e1c28f2629a9a84bc867ad",
+      "filename": "weapon-tail-heavy-cr1129-take-1-cal.mp3",
+      "sha256": "d1f5603ba8875f768532caab8fa50c50e2c59e79493f05da953f2673a6a3137c",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 1.88,
+          "activeSeconds": 1.88,
+          "peakDbfs": -20.46,
+          "rmsDbfs": -35.2,
+          "loudnessLufsUngated": -34.7,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 545
+        },
+        "output": {
+          "durationSeconds": 1.88,
+          "activeSeconds": 1.874,
+          "peakDbfs": -20.91,
+          "rmsDbfs": -35.67,
+          "loudnessLufsUngated": -35.18,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 538,
+          "trimStartSeconds": 0.0
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "ui.cancel-mode",
+      "sourceFilename": "ui-cancel-mode-cr1129-take-1.mp3",
+      "sourceSha256": "c6de0e56a91e034634cf169e9e7271d1db771f7f719cdb664f6c965c0a7192cb",
+      "filename": "ui-cancel-mode-cr1129-take-1-cal.mp3",
+      "sha256": "ae4aac3846f90be2db8482f1ecb931d475e02ace862a56a48e0dff83b87c2cb3",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "high shelf -4 dB above 5000 Hz (Q 0.707); trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.48,
+          "activeSeconds": 0.164,
+          "peakDbfs": -15.94,
+          "rmsDbfs": -34.21,
+          "loudnessLufsUngated": -32.06,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2857
+        },
+        "output": {
+          "durationSeconds": 0.208,
+          "activeSeconds": 0.163,
+          "peakDbfs": -16.38,
+          "rmsDbfs": -34.65,
+          "loudnessLufsUngated": -32.58,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2461,
+          "trimStartSeconds": 0.082
+        }
+      },
+      "listeningValidation": "pending"
     }
   ]
 }

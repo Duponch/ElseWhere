@@ -17,11 +17,13 @@ import { equippedWeapon } from '../sim/equipment-rules.ts';
 import { adultAgeTicks, juvenileAgeTicks } from '../sim/animal-life.ts';
 import { trackedAnimalLifeStage256 } from '../sim/animal-growth-runtime-256.ts';
 import { resourceAt } from '../sim/farming.ts';
+import { filthById379 } from '../sim/filth-directory-379.ts';
 import { AdditionalAudioEvents } from './audio-events-20261129';
 import {
-  animalCallInterval, animalEatCue, animalStrikeCallDelay, animalVoiceCue, bigBashAnimal, constructionCue, dropCue,
-  ingestCue, meleeCue, presentationHash, productionCue, RECREATION_CUES, shotCue,
+  animalCallInterval, animalEatCue, animalStrikeCallDelay, animalVoiceCue, bigBashAnimal, cleaningCue, constructionCue, dropCue,
+  ingestCue, meleeCue, presentationHash, productionCue, RECREATION_CUES, ROOF_WORK_CUES, shotCue, shotTailCue, weaponEquipCue, workEdgeCues,
   type AnimalVoiceVerb, type GameSoundCueKind, type AdditionalWorldCueKind,
+  type WorkEdgeCue,
 } from '../audio/game-sounds.ts';
 
 type AnimalVoiceSpecies = Exclude<AnimalSpeciesId, 'snow-hare'>;
@@ -106,6 +108,7 @@ const pokerInterval = (pawnId: number, began: number, count: number): number =>
   75 + presentationHash(pawnId, began, count) % 356; // Core 750–4300 ticks.
 
 type WorkObservation = { key: string; progress: number; nextCueTick: number; cueCount: number };
+type ActiveWorkSound = { key: string; stop?: WorkEdgeCue; x: number; z: number };
 type HaulObservation = { sourcePileId: number; phase: 'pickup' | 'deliver'; carryPileId: number | null;
   x: number; z: number; whole: boolean; drop?: AudioCueKind };
 /** Life, injuries and the presentation-only call clock of one animal. */
@@ -170,11 +173,19 @@ export class AudioCueRecorder {
   private constructionJobs = new Map<number, FinishObservation>();
   private chopJobs = new Map<number, FinishObservation>();
   private researchDone = 0;
+  private activeWorkSounds: Map<number, ActiveWorkSound> | undefined;
+  private equipping: Map<number, number> | undefined;
+  private uninstalling: Map<number, FinishObservation> | undefined;
+  private readonly shotTails: AudioCue[] = [];
   private nextId = 0;
   private additional = new AdditionalAudioEvents();
   private readonly recordAdditional = (cue: AudioCue): void => this.add(cue);
 
   reset(): void {
+    this.activeWorkSounds = undefined;
+    this.equipping = undefined;
+    this.uninstalling = undefined;
+    this.shotTails.length = 0;
     this.additional = new AdditionalAudioEvents();
     this.constructionJobs.clear();
     this.chopJobs.clear();
@@ -224,7 +235,7 @@ export class AudioCueRecorder {
       for(const event of shots){
         if(event.atCore!==core||!Number.isSafeInteger(event.projectileId)||event.projectileId<1||event.projectileId>=world.nextId||!Number.isFinite(event.x)||!Number.isFinite(event.z)||event.pawnId!==undefined&&(!Number.isSafeInteger(event.pawnId)||event.pawnId<1||event.pawnId>=world.nextId))throw Error('Invalid causal shot audio');
         const fresh=!this.projectiles.has(event.projectileId),freshPawn=event.pawnId===undefined||this.shooting.get(event.pawnId)!==event.atCore;
-        if(this.initialized&&fresh&&freshPawn)this.add({id:event.pawnId===undefined?`shot:${event.projectileId}`:`shot:${event.pawnId}:${event.atCore}`,tick:world.tick,...this.shotKind(world,event.projectileId,event.pawnId),x:event.x,z:event.z});
+        if(this.initialized&&fresh&&freshPawn)this.addShot(world,event.pawnId===undefined?`shot:${event.projectileId}`:`shot:${event.pawnId}:${event.atCore}`,event.x,event.z,event.projectileId,event.pawnId);
         this.projectiles.add(event.projectileId);if(event.pawnId!==undefined)this.shooting.set(event.pawnId,event.atCore);
       }
       this.capture(world);
@@ -256,7 +267,7 @@ export class AudioCueRecorder {
   }
   /** Core Verb soundCast of the weapon that fired: the projectile's weapon, or
    * the shooter's equipped weapon when the projectile is already gone. */
-  private shotKind(world: World, projectileId: number | undefined, pawnId: number | undefined): { kind: AudioCueKind; pitch?: number } {
+  private addShot(world: World, id: string, x: number, z: number, projectileId: number | undefined, pawnId: number | undefined): void {
     let item: string | undefined = projectileId === undefined ? undefined
       : world.projectiles?.find(projectile => projectile.id === projectileId)?.weaponItem;
     if (item === undefined && pawnId !== undefined) {
@@ -264,7 +275,10 @@ export class AudioCueRecorder {
       item = pawn ? equippedWeapon(world, pawn)?.item : undefined;
     }
     const cue = shotCue(item);
-    return { kind: cue.kind as AudioCueKind, ...(cue.pitch !== undefined ? { pitch: cue.pitch } : {}) };
+    this.add({ id, tick: world.tick, kind: cue.kind as AudioCueKind, x, z, ...(cue.pitch !== undefined ? { pitch: cue.pitch } : {}) });
+    const tail = shotTailCue(item);
+    if (tail && this.shotTails.length < MAX_CUES_PER_TICK)
+      this.shotTails.push({ id: `tail:${id}`, tick: world.tick, kind: tail, x, z });
   }
   capture(world: World): void {
     if (world.tick !== this.tick) { this.tick = world.tick; this.tickCount = 0; }
@@ -296,10 +310,15 @@ export class AudioCueRecorder {
     const chopJobs = new Map<number, FinishObservation>();
     const harvestJobs = new Map<number, HarvestObservation>();
     const ingestion = new Map<number, { key: string; kind: AudioCueKind }>();
+    let activeWorkSounds: Map<number, ActiveWorkSound> | undefined;
+    let equipping: Map<number, number> | undefined;
+    let uninstalling: Map<number, FinishObservation> | undefined;
     // Read only when a pawn starts carrying or eating a pile (no index built).
     const pileItem = (id: number): string | undefined => pileById(world, id)?.item;
     for (const job of world.jobs) {
       jobs.set(job.id, job);
+      if (job.kind === 'uninstall' && job.furniture && job.reservedBy !== null)
+        (uninstalling ??= new Map()).set(job.furniture.structureId, { x: job.x, z: job.z });
       // A job is followed once it has been worked: completion needs contact
       // work, a designation alone never sounds when it is cancelled.
       if (job.reservedBy !== null && (job.progress > 0 || (job.workRemainder ?? 0) > 0) && !job.furniture) {
@@ -335,21 +354,39 @@ export class AudioCueRecorder {
     // Shared id index: the first structure with this id, as world.structures.find.
     const stationFor = (id: number): World['structures'][number] | undefined => structureById(world, id);
 
-    const recordWork = (pawnId: number, key: string, progress: number, kind: AudioCueKind,
-      x: number, z: number, active: boolean, intervals: readonly number[]): void => {
+    const recordWork = (pawnId: number, key: string, progress: number, kind: AudioCueKind | undefined,
+      x: number, z: number, active: boolean, intervals: readonly number[], edges?: { start?: WorkEdgeCue; stop?: WorkEdgeCue },
+      resolveKind?: () => AudioCueKind): void => {
       const previous = previousWork.get(pawnId);
       const sameTask = previous?.key === key;
       const nextCueTick = sameTask ? previous.nextCueTick : -Infinity;
       const cueCount = sameTask ? previous.cueCount : 0;
-      if (this.initialized && active && sameTask && progress > previous.progress
+      if (edges && active && progress > 0) {
+        const old = this.activeWorkSounds?.get(pawnId);
+        const current = old?.key === key ? old : { key, stop: edges.stop, x, z };
+        (activeWorkSounds ??= new Map()).set(pawnId, current);
+        if (this.initialized && current !== old && edges.start)
+          this.add({ id: `${edges.start}:${world.tick}:${pawnId}:${key}`, tick: world.tick, kind: edges.start, x, z });
+      }
+      if (kind && this.initialized && active && sameTask && progress > previous.progress
         && world.tick >= nextCueTick) {
-        this.add({ id: `${kind}:${world.tick}:${pawnId}:${key}`, tick: world.tick, kind, x, z });
+        this.add({ id: `${kind}:${world.tick}:${pawnId}:${key}`, tick: world.tick, kind: resolveKind?.() ?? kind, x, z });
         work.set(pawnId, { key, progress,
           nextCueTick: world.tick + workCueInterval(pawnId, key, cueCount, intervals), cueCount: cueCount + 1 });
       } else work.set(pawnId, { key, progress, nextCueTick, cueCount });
     };
 
     for (const pawn of world.pawns) {
+      const equip = pawn.equipmentTask?.action === 'equip' ? pawn.equipmentTask.itemId : undefined;
+      if (equip !== undefined) (equipping ??= new Map()).set(pawn.id, equip);
+      const previousEquip = this.equipping?.get(pawn.id);
+      if (this.initialized && previousEquip !== undefined && previousEquip !== equip) {
+        const pile = pileById(world, previousEquip);
+        if (pile?.owner.type === 'equipment' && pile.owner.pawnId === pawn.id) {
+          const kind = weaponEquipCue(pile.item);
+          if (kind) this.add({ id: `${kind}:${previousEquip}:${world.tick}`, kind, tick: world.tick, x: pawn.x, z: pawn.z });
+        }
+      }
       if (pawn.animalHandling?.ropeUntil377 !== undefined)
         this.additional.rope(world, pawn, this.recordAdditional, this.initialized);
       const nextInjuryId = pawn.health?.nextInjuryId ?? 1;
@@ -433,11 +470,16 @@ export class AudioCueRecorder {
                 // Core Frame.ConstructionEffect: wood, metal or dirt by the stuff or the def.
                 : constructionCue(job) as AudioCueKind;
         recordWork(pawn.id, `job:${job.id}`, job.progress * WORK_FRACTIONS + (job.workRemainder ?? 0), kind,
-          job.x, job.z, pawn.state === 'working', WORK_CUE_INTERVAL_TICKS);
+          job.x, job.z, pawn.state === 'working', WORK_CUE_INTERVAL_TICKS, workEdgeCues(kind));
+      } else if (job && (job.kind === 'build-roof' || job.kind === 'remove-roof')) {
+        recordWork(pawn.id, `roof:${job.id}`, job.progress * WORK_FRACTIONS + (job.workRemainder ?? 0), undefined,
+          job.x, job.z, pawn.state === 'working', WORK_CUE_INTERVAL_TICKS, ROOF_WORK_CUES);
       } else if (pawn.cleaning) {
         const task = pawn.cleaning;
+        const target = task.targets[0];
         recordWork(pawn.id, `clean:${task.snowCell===undefined?task.targets[0]??'none':'snow:'+task.snowCell}`, task.progress, 'cleaning.work',
-          pawn.x, pawn.z, task.phase === 'clean' && pawn.state === 'working', STATION_CUE_INTERVAL_TICKS);
+          pawn.x, pawn.z, task.phase === 'clean' && pawn.state === 'working', STATION_CUE_INTERVAL_TICKS, undefined,
+          target === undefined ? undefined : () => cleaningCue(filthById379(world, target)?.kind));
       } else if (pawn.surgery) {
         const task = pawn.surgery;
         // Actual contacted time drives cadence; dynamic surgical speed must
@@ -448,7 +490,7 @@ export class AudioCueRecorder {
       } else if (pawn.tend) {
         const task = pawn.tend;
         recordWork(pawn.id, `tend:${task.patientId}`, task.progress, 'medical.tend',
-          pawn.x, pawn.z, task.phase === 'tend' && pawn.state === 'working', STATION_CUE_INTERVAL_TICKS);
+          pawn.x, pawn.z, task.phase === 'tend' && pawn.state === 'working', STATION_CUE_INTERVAL_TICKS, workEdgeCues('medical.tend'));
       } else if (pawn.need?.kind === 'eat' && pawn.need.phase === 'ingest') {
         // Core ingestible.ingestSound of the food, resolved once per meal.
         const key = `eat:${pawn.need.sourcePileId}:${pawn.need.carryPileId}`, known = this.ingestion.get(pawn.id);
@@ -470,7 +512,7 @@ export class AudioCueRecorder {
                 // Core RecipeDef.soundWorking of the bench (smithing, stonecutting…).
                 : (productionCue(recipe) ?? 'crafting.work') as AudioCueKind;
           recordWork(pawn.id, `production:${station.id}:${task.billId}:${recipe}`, task.progress, kind,
-            station.x, station.z, task.phase === 'work' && pawn.state === 'working', STATION_CUE_INTERVAL_TICKS);
+            station.x, station.z, task.phase === 'work' && pawn.state === 'working', STATION_CUE_INTERVAL_TICKS, workEdgeCues(kind));
         }
       } else if (pawn.research) {
         const task = pawn.research, station = stationFor(task.stationId);
@@ -518,8 +560,7 @@ export class AudioCueRecorder {
         // A burst stopped before its next shot starts a cooldown without firing.
         if (this.initialized && previousShooting.get(pawn.id) !== stance.startedAtCore
           && (pawn.lastAttack === undefined || pawn.lastAttack.atCore === stance.startedAtCore)) {
-          this.add({ id: `shot:${pawn.id}:${stance.startedAtCore}`, tick: world.tick,
-            ...this.shotKind(world, undefined, pawn.id), x: pawn.x + .5, z: pawn.z + .5 });
+          this.addShot(world, `shot:${pawn.id}:${stance.startedAtCore}`, pawn.x + .5, pawn.z + .5, undefined, pawn.id);
         }
       }
     }
@@ -540,8 +581,7 @@ export class AudioCueRecorder {
       const launcher = projectile.flight.launcherKey;
       const shotKey = launcher?.startsWith('pawn:') ? `${launcher.slice(5)}:${projectile.emittedAtCore}` : undefined;
       if (this.initialized && !previousProjectiles.has(projectile.id) && (!shotKey || !emittedShots.has(shotKey)))
-        this.add({ id: `shot:${projectile.id}`, tick: world.tick, ...this.shotKind(world, projectile.id, undefined),
-          x: projectile.flight.origin.x, z: projectile.flight.origin.z });
+        this.addShot(world, `shot:${projectile.id}`, projectile.flight.origin.x, projectile.flight.origin.z, projectile.id, undefined);
     }
     const bombWaves=new Set<number>();
     for(const wave of world.bombWaves??[]){bombWaves.add(wave.id);if(this.initialized&&!this.bombWaves.has(wave.id))
@@ -570,6 +610,8 @@ export class AudioCueRecorder {
           finishedSites.delete(site);
           this.add({ id: `building.complete:${jobId}`, tick: world.tick, kind: 'building.complete',
             x: structure.x, z: structure.z });
+          if (structure.kind === 'spike-trap')
+            this.add({ id: `building.trap-arm:${jobId}`, tick: world.tick, kind: 'building.trap-arm', x: structure.x, z: structure.z });
         }
       }
       if (watchedTargets.size && watchedTargets.has(structure.id)) structures.add(structure.id);
@@ -749,8 +791,21 @@ export class AudioCueRecorder {
     this.harvestJobs = harvestJobs;
     this.ingestion = ingestion;
     this.researchDone = researchDone;
+    if (this.initialized && this.activeWorkSounds) for (const [pawnId, sound] of this.activeWorkSounds) {
+      if (sound.stop && activeWorkSounds?.get(pawnId) !== sound)
+        this.add({ id: `${sound.stop}:${world.tick}:${pawnId}:${sound.key}`, tick: world.tick, kind: sound.stop, x: sound.x, z: sound.z });
+    }
+    if (this.initialized && this.uninstalling) for (const [id, site] of this.uninstalling) {
+      if (!uninstalling?.has(id) && world.packed.some(pack => pack.building.id === id))
+        this.add({ id: `building.uninstalled:${id}:${world.tick}`, tick: world.tick, kind: 'building.uninstalled', x: site.x, z: site.z });
+    }
+    this.activeWorkSounds = activeWorkSounds;
+    this.equipping = equipping;
+    this.uninstalling = uninstalling;
     this.nextId = world.nextId;
     this.additional.capture(world, this.initialized, this.recordAdditional);
+    for (const tail of this.shotTails) this.add(tail);
+    this.shotTails.length = 0;
     this.initialized = true;
   }
 

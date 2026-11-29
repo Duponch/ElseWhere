@@ -25,6 +25,7 @@
  * - shots: Verb soundCast per weapon; melee: Verb_MeleeAttack hit, miss and
  *   dodge sounds (stuff soundMeleeHitSharp/Blunt, race soundMeleeHitPawn). */
 import type { AnimalSpeciesId } from '../sim/animal-species.ts';
+import type { FilthKind } from '../sim/filth-rules.ts';
 
 export type AnimalVoiceFamily = 'canine' | 'feline' | 'big-cat' | 'bear' | 'bovine' | 'cervid' | 'equine'
   | 'pachyderm' | 'boar' | 'rodent' | 'bird' | 'reptile' | 'insect' | 'primate';
@@ -173,6 +174,50 @@ const PRODUCTION: Readonly<Record<string, string>> = {
 };
 export const productionCue = (recipe: string): string | undefined => PRODUCTION[recipe];
 
+export function cleaningCue(filth: FilthKind | undefined): 'cleaning.work' | 'cleaning.dirt' | 'cleaning.fluid' | 'cleaning.scattered' {
+  switch (filth) {
+    case 'dirt': return 'cleaning.dirt';
+    case 'blood': case 'vomit': case 'corpse-bile': case 'slime': case 'firefoam': return 'cleaning.fluid';
+    case 'trash': return 'cleaning.scattered';
+    default: return 'cleaning.work';
+  }
+}
+
+const WEAPON_EQUIP = {
+  revolver: 'weapon.equip-revolver', autopistol: 'weapon.equip-autopistol',
+  'bolt-action-rifle': 'weapon.equip-rifle', 'assault-rifle': 'weapon.equip-rifle', 'sniper-rifle': 'weapon.equip-rifle',
+  'machine-pistol': 'weapon.equip-smg', 'heavy-smg': 'weapon.equip-smg', lmg: 'weapon.equip-rifle', 'emp-launcher': 'weapon.equip-rifle',
+  'pump-shotgun': 'weapon.equip-shotgun', 'chain-shotgun': 'weapon.equip-shotgun',
+} as const;
+export const weaponEquipCue = (item: string): typeof WEAPON_EQUIP[keyof typeof WEAPON_EQUIP] | undefined =>
+  WEAPON_EQUIP[item as keyof typeof WEAPON_EQUIP];
+
+const SHOT_TAILS = {
+  revolver: 'weapon.tail-light', autopistol: 'weapon.tail-light', 'machine-pistol': 'weapon.tail-light',
+  'assault-rifle': 'weapon.tail-medium', lmg: 'weapon.tail-medium',
+  'emp-launcher': 'weapon.tail-medium',
+  'pump-shotgun': 'weapon.tail-heavy', 'chain-shotgun': 'weapon.tail-heavy', 'heavy-smg': 'weapon.tail-heavy',
+  'sniper-rifle': 'weapon.tail-heavy', 'bolt-action-rifle': 'weapon.tail-heavy',
+} as const;
+export const shotTailCue = (item: string | undefined): typeof SHOT_TAILS[keyof typeof SHOT_TAILS] | undefined =>
+  item === undefined ? undefined : SHOT_TAILS[item as keyof typeof SHOT_TAILS];
+
+const WORK_EDGE_CUES = {
+  'maintenance.work': { start: 'work.repair-start' }, 'medical.tend': { start: 'medical.tend-start' },
+  'construction.hit': { stop: 'work.wood-stop' }, 'crafting.stonecut': { stop: 'work.stone-stop' },
+  'tailoring.work': { start: 'work.tailor-edge', stop: 'work.tailor-edge' },
+  'crafting.machining': { stop: 'work.machining-stop' }, 'crafting.cremate': { stop: 'work.cremate-stop' },
+  'crafting.brew': { start: 'work.brew-start', stop: 'work.brew-stop' },
+  'crafting.smelt': { start: 'work.smelt-start', stop: 'work.smelt-stop' },
+  'crafting.sculpt': { start: 'work.sculpt-start', stop: 'work.sculpt-stop' },
+} as const;
+export const ROOF_WORK_CUES = { start: 'work.roof-start', stop: 'work.roof-stop' } as const;
+type WorkEdges = typeof WORK_EDGE_CUES[keyof typeof WORK_EDGE_CUES] | typeof ROOF_WORK_CUES;
+type EdgeValues<Edges> = Edges extends object ? Edges[keyof Edges] : never;
+export type WorkEdgeCue = EdgeValues<WorkEdges>;
+export const workEdgeCues = (kind: string): { start?: WorkEdgeCue; stop?: WorkEdgeCue } | undefined =>
+  WORK_EDGE_CUES[kind as keyof typeof WORK_EDGE_CUES];
+
 /** Core Verb soundCast, grouped: the great bow plays the bow lower. */
 const SHOTS: Readonly<Record<string, { kind: string; pitch?: number }>> = {
   revolver: { kind: 'weapon.shot-pistol' }, autopistol: { kind: 'weapon.shot-pistol' }, 'machine-pistol': { kind: 'weapon.shot-pistol' },
@@ -243,6 +288,10 @@ export const ADDITIONAL_WORLD_CUES = [
   'ui.message-neutral', 'ui.message-positive', 'ui.message-negative',
   ...Object.values(SPECIES_CALL).map(species => `animal.call.${species}` as const),
   ...Object.values(RECREATION_CUES),
+  ...new Set(Object.values(WEAPON_EQUIP)), ...new Set(Object.values(SHOT_TAILS)),
+  ...new Set(Object.values(WORK_EDGE_CUES).flatMap(edge => Object.values(edge) as WorkEdgeCue[])),
+  ...Object.values(ROOF_WORK_CUES),
+  'cleaning.dirt', 'cleaning.fluid', 'cleaning.scattered', 'building.uninstalled', 'building.trap-arm',
 ] as const;
 export type AdditionalWorldCueKind = typeof ADDITIONAL_WORLD_CUES[number];
 

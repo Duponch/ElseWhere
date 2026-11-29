@@ -8,6 +8,7 @@ import { outdoorTemperature } from '../sim/temperature.ts';
 import type { WeatherKind } from '../sim/weather-definitions.ts';
 import { biomeHasNightInsects, nightInsectsGain } from './game-sounds.ts';
 import type { ContinuousSource } from './continuous.ts';
+import { CRICKET_BED } from './night-crickets';
 import {readResidentCollectionChanges379,readResidentCollectionDirectory379,type ResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379.ts';
 
 /** Global weather follows the map camera but softens as the listener rises. */
@@ -156,11 +157,9 @@ export class FoliageAmbience {
   }
 }
 
-/** Core WeatherDef.ambientSounds: Ambient_Wind_Clear for clear, fog (its own
- * fog wind in Core) and gentle snow; Ambient_Wind_Storm for thunderstorms and
- * hard snow. Rain keeps its own loop. */
+/** Core WeatherDef.ambientSounds gives fog and foggy rain their own wind. */
 const STORM_WEATHER: ReadonlySet<WeatherKind> = new Set(['dry-thunderstorm', 'rainy-thunderstorm', 'snow-hard']);
-const CLEAR_WIND_WEATHER: ReadonlySet<WeatherKind> = new Set(['clear', 'fog', 'snow-gentle', 'foggy-rain']);
+const CLEAR_WIND_WEATHER: ReadonlySet<WeatherKind> = new Set(['clear', 'snow-gentle']);
 
 /** The biome and weather beds of the game sounds of 22 November: night insects
  * (Core Ambient_NightInsects_Standard, by hour and outdoor temperature) and the
@@ -171,9 +170,10 @@ export function gameAmbienceSources(world: World, focus: { x: number; z: number 
   if (biomeHasNightInsects(world.site?.biome)) {
     const hour = 24 * (calendarTick(world) % TICKS_PER_DAY) / TICKS_PER_DAY;
     const insects = nightInsectsGain(hour, outdoorTemperature(world)) * cameraGain;
-    if (insects > .02) sources.push({ id: 'ambient:night-insects', kind: 'ambient.night-insects', x: focus.x, z: focus.z, gain: insects });
+    if (insects > .02) sources.push({ id: 'ambient:night-insects', kind: CRICKET_BED, x: focus.x, z: focus.z, gain: insects });
   }
-  const bed = STORM_WEATHER.has(weather) ? 'weather.wind-storm' : CLEAR_WIND_WEATHER.has(weather) ? 'weather.wind-clear' : undefined;
+  const bed = weather === 'fog' || weather === 'foggy-rain' ? 'weather.wind-fog'
+    : STORM_WEATHER.has(weather) ? 'weather.wind-storm' : CLEAR_WIND_WEATHER.has(weather) ? 'weather.wind-clear' : undefined;
   if (bed) sources.push({ id: `ambient:${bed}`, kind: bed, x: focus.x, z: focus.z, gain: cameraGain });
   return sources;
 }

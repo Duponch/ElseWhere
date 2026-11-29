@@ -31,7 +31,7 @@ const plan = JSON.parse(readFileSync(resolve(repo, 'scripts/audio/sfx-plan.json'
 const GAME_PLAN = Object.entries(plan.events).filter(([, item]) => /-g11(?:22|27)-/.test(item.filename));
 const NIGHT_INSECTS = 'ambient.night-insects';
 const HISTORICAL_INSECTS = [1, 2].map(take => `ambient-night-insects-g1122-take-${take}.mp3`);
-const LOOPS = ['ambient.night-insects', 'weather.wind-clear', 'weather.wind-storm', 'machine.chemfuel-generator', 'machine.geothermal'];
+const LOOPS = ['weather.wind-clear', 'weather.wind-storm', 'machine.chemfuel-generator', 'machine.geothermal'];
 
 describe('Core sound tables', () => {
   it('gives every species, stage and verb a game cue, a published species voice, or Core silence', () => {
@@ -113,7 +113,7 @@ describe('published takes', () => {
     expect(manifest.events[NIGHT_INSECTS]!.variants.some(row => row.src.includes('-g1122-'))).toBe(false);
   });
 
-  it('publishes the two imported loops with their original files, calibration and provenance', () => {
+  it('archives the two imported loops with their original files, calibration and provenance', () => {
     const log = JSON.parse(readFileSync(resolve(repo, 'scripts/audio/generation-log.json'), 'utf8'));
     const balance = JSON.parse(readFileSync(resolve(repo, 'scripts/audio/pcm-balance-g1127.json'), 'utf8'));
     const processing = JSON.parse(readFileSync(resolve(repo, 'scripts/audio/processing-log.json'), 'utf8'));
@@ -125,14 +125,15 @@ describe('published takes', () => {
     ];
     expect(log.flowImports).toContainEqual(expect.objectContaining({ generationIds: generations, billedCredits: 106.67, importCredits: 0 }));
     expect(event).toMatchObject({ loop: true, spatial: false, gain: 1 });
-    expect(event.variants).toHaveLength(2);
+    expect(event.variants).toHaveLength(1);
+    expect(event.variants[0]?.src).toContain('-cr1129-');
     expect(balance.files).toHaveLength(2);
-    for (const [i, variant] of event.variants.entries()) {
+    for (const i of [0, 1]) {
       const name = `ambient-night-insects-g1127-take-${i + 1}`;
       const row = balance.files[i]!;
-      expect(variant.src).toBe(`/assets/audio/sfx/${name}-cal.mp3`);
-      expect(row).toMatchObject({ family: 'ambience-soft', sourceFile: `${name}.mp3`, file: `${name}-cal.mp3`, durationSeconds: 16, clippedPercent: 0, variantGain: variant.gain, published: true });
-      expect(row.familyVariantGain).toBeGreaterThan(variant.gain);
+      expect(event.variants.some(variant => variant.src.includes(name))).toBe(false);
+      expect(row).toMatchObject({ family: 'ambience-soft', sourceFile: `${name}.mp3`, file: `${name}-cal.mp3`, durationSeconds: 16, clippedPercent: 0, variantGain: expect.any(Number), published: true });
+      expect(row.familyVariantGain).toBeGreaterThan(row.variantGain);
       expect(row.effectivePeakDbfs).toBeLessThan(row.peakCeilingDbfs);
       expect(row.effectiveLufsUngated + 10 * Math.log10(2)).toBeCloseTo([-75.34, -69.62][i]!, 1);
       expect(log.generations).toContainEqual(expect.objectContaining({
@@ -328,7 +329,7 @@ describe('cues from real events', () => {
       recorder.capture(world); heard.push(...recorder.drain());
     }
     expect(heard.map(cue => [cue.kind, cue.pitch])).toEqual([['weapon.shot-bow', 1.08], ['weapon.shot-sniper', undefined],
-      ['weapon.shot-needle', undefined], ['weapon.gunshot', undefined]]);
+      ['weapon.tail-heavy', undefined], ['weapon.shot-needle', undefined], ['weapon.gunshot', undefined]]);
     world.projectiles = [];
     world.tick++;
     pawn.melee = { order: null, strike: { targetId: 999, atCore: world.tick * 10, untilCore: world.tick * 10 + 80,
@@ -428,33 +429,7 @@ describe('director voice limits', () => {
   const cue = (kind: string, i: number, extra: Partial<AudioCue> = {}): AudioCue =>
     ({ id: `${kind}:${i}`, tick: 1, kind: kind as AudioCue['kind'], x: 16 + (i % 5) * 6, z: 16 + Math.floor(i / 5) * 6, ...extra });
 
-  it('softens only historical night insect loops once, preserves their buffers and releases the continuous filter',async()=>{
-    const {audio,context}=await director(undefined, {
-      ...testManifest.events,
-      [NIGHT_INSECTS]: {
-        ...manifest.events[NIGHT_INSECTS]!,
-        variants: HISTORICAL_INSECTS.map(filename => ({ src: `/assets/audio/sfx/${filename}`, gain: 0.05 })),
-      },
-    });
-    try{
-      await audio.prefetch(['ambient.night-insects','weather.wind-clear']);
-      const before=audio.decodedMemory.bytes;
-      audio.setContinuousSources([{id:'ambient:night-insects',kind:'ambient.night-insects',x:16,z:16,gain:1},{id:'wind',kind:'weather.wind-clear',x:16,z:16,gain:1}]);
-      audio.update({presentedTick:1,paused:false,hidden:false});
-      expect(context.filters).toHaveLength(1);
-      const filter=context.filters[0]!;
-      expect(filter.type).toBe('lowpass');expect(filter.frequency.value).toBe(1500);expect(filter.Q.value).toBe(-6);
-      expect(started(context).filter(s=>s.connections.includes(filter))).toHaveLength(1);
-      const sources=started(context).length;
-      for(let tick=2;tick<20;tick++)audio.update({presentedTick:tick,paused:false,hidden:false});
-      expect(context.filters).toHaveLength(1);expect(started(context)).toHaveLength(sources);
-      expect(audio.decodedMemory.bytes).toBe(before);
-      expect(filter.disconnections).toBe(0);
-      audio.dispose();expect(filter.disconnections).toBe(1);
-    }finally{audio.dispose();}
-  });
-
-  it('loops the active night insect takes directly through their gain, with a stable decoded cache', async () => {
+  it('loops one calibrated night bed through its independent gain gate with stable frame work', async () => {
     const { audio, context } = await director();
     try {
       await audio.prefetch([NIGHT_INSECTS]);
@@ -465,10 +440,13 @@ describe('director voice limits', () => {
       expect(started(context)[0]!.loop).toBe(true);
       expect(started(context)[0]!.connections).toHaveLength(1);
       expect(context.gains).toContain(started(context)[0]!.connections[0]);
+      const gate = started(context)[0]!.connections[0]!;
       expect(context.filters).toHaveLength(0);
       expect(audio.decodedMemory.bytes).toBe(before);
       for (const { src } of manifest.events[NIGHT_INSECTS]!.variants) expect(fetched.get(src)).toBe(1);
       expect([...fetched.keys()].some(src => src.includes('night-insects-g1122-'))).toBe(false);
+      audio.dispose();
+      expect(gate.disconnections).toBe(1);
     } finally { audio.dispose(); }
   });
 

@@ -13,12 +13,28 @@ export interface ContinuousSource {
 
 export interface ContinuousEventInfo { maxDistance: number; spatial: boolean; loop: boolean }
 
-export type MachineLoopKind='machine.wood-generator'|'machine.wind-turbine'|'machine.chemfuel-generator'|'machine.geothermal';
+export type MachineLoopKind='machine.wood-generator'|'machine.wind-turbine'|'machine.chemfuel-generator'|'machine.geothermal'|'machine.ground-scanner'|'recreation.television';
 /** Structures with a running loop: Core WoodFiredGenerator_Ambience and
  * ChemfuelFiredGenerator_Ambience (soundAmbientProducingPower), WindTurbine_Ambience,
  * GeothermalPlant_Ambience (CompProperties_AmbientSound, disabledOnUnpowered). */
-export const MACHINE_LOOP_STRUCTURES:ReadonlySet<string>=new Set(['wood-generator','wind-turbine','chemfuel-generator','geothermal-generator']);
+export const MACHINE_LOOP_STRUCTURES:ReadonlySet<string>=new Set(['wood-generator','wind-turbine','chemfuel-generator','geothermal-generator','ground-scanner','tube-television']);
 const continuousStructure=(s:Structure)=>s.kind==='campfire'||MACHINE_LOOP_STRUCTURES.has(s.kind);
+const watchingBySnapshot = new WeakMap<World, ReadonlySet<number>>();
+
+/** A camera move can reuse the viewers of the last adopted immutable snapshot. */
+function televisionWatched(world: World, id: number): boolean {
+  let watched = watchingBySnapshot.get(world);
+  if (!watched) {
+    const ids = new Set<number>();
+    for (const pawn of world.pawns) {
+      const task = pawn.recreation.task;
+      if (pawn.state === 'recreating' && task?.activity === 'watch-television' && task.phase === 'active' && task.buildingId !== null)
+        ids.add(task.buildingId);
+    }
+    watchingBySnapshot.set(world, watched = ids);
+  }
+  return watched.has(id);
+}
 
 /** Only the accepted immutable MAIN owner may reuse its ordered membership.
  * Camera movement and ordinary Fulls must not look through thousands of walls,
@@ -44,7 +60,7 @@ export class ResidentContinuousStructures379 {
   this.world=world;return this.rows;
  }
 }
-export function runningMachineAudioSource(structure:Structure):
+export function runningMachineAudioSource(structure:Structure, world?:World):
   (ContinuousSource&{kind:MachineLoopKind;gain:number})|undefined {
   if (!isPowerActive(structure)) return;
   if (structure.kind === 'chemfuel-generator')
@@ -56,6 +72,10 @@ export function runningMachineAudioSource(structure:Structure):
   if (structure.kind === 'wind-turbine' && (structure.wind?.cachedWatts??0)>0)
     return {id:`wind-turbine:${structure.id}`,kind:'machine.wind-turbine',x:structure.x,z:structure.z,
       gain:Math.max(.25,Math.min(.75,(structure.wind?.cachedWatts??0)/2500))};
+  if (world && structure.kind === 'ground-scanner' && (structure.deepScanner?.lastScanAt ?? -2) >= world.tick - 1)
+    return {id:`scanner:${structure.id}`,kind:'machine.ground-scanner',x:structure.x,z:structure.z,gain:.68};
+  if (world && structure.kind === 'tube-television' && televisionWatched(world, structure.id))
+    return {id:`television:${structure.id}`,kind:'recreation.television',x:structure.x,z:structure.z,gain:.6};
 }
 
 /** Snapshot-side preselection before the four-voice Web Audio selection. The
