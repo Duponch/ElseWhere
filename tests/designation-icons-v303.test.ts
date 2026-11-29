@@ -29,6 +29,8 @@ function selection(world: World, action: AreaAction, x: number, z: number): numb
   return query.cells;
 }
 const positions = (world: World) => designationIconInstances(world).map(({ x, z }) => [x, z]);
+// Roof area marks exist only while a roof area tool is selected (Core MarkForDraw).
+const roofPositions = (world: World) => designationIconInstances(world, true).map(({ x, z }) => [x, z]);
 
 test('haul-chunks preview becomes the same committed icon without a Job and without mutating the World', () => {
   const world = fixture(); world.piles = [chunk(world, 2, 3), chunk(world, 4, 3)];
@@ -90,22 +92,43 @@ test('instant removal of work spots has no pending icon; floor removal preview m
 test('roof intentions appear before scheduling, do not duplicate Jobs and disappear after completion or ignore', () => {
   const world = fixture(), build = 2 * world.width + 2, finished = build + 1, remove = build + 2;
   world.roofing = { constructed: [finished, remove], build: [build, finished], remove: [remove], cursor: 0 };
-  expect(positions(world)).toEqual([[2, 2], [4, 2]]);
+  expect(roofPositions(world)).toEqual([[2, 2], [4, 2]]);
+  expect(positions(world)).toEqual([]);
   expect(designationPreviewIconInstances(world, 'build-roof', [finished])).toEqual([]);
   expect(designationPreviewIconInstances(world, 'remove-roof', [build])).toEqual([]);
   world.jobs = [job(world, 'build-roof', 2, 2), job(world, 'remove-roof', 4, 2)];
-  expect(positions(world)).toEqual([[2, 2], [4, 2]]);
+  expect(roofPositions(world)).toEqual([[2, 2], [4, 2]]);
+  expect(positions(world)).toEqual([]);
   world.jobs = []; world.roofing.constructed = [build, finished];
-  expect(positions(world)).toEqual([]);
+  expect(roofPositions(world)).toEqual([]);
   expect(applyCommand(world, { type: 'area', action: 'ignore-roof', from: { x: 2, z: 2 }, to: { x: 4, z: 2 } }).ok).toBe(true);
-  expect(positions(world)).toEqual([]);
+  expect(roofPositions(world)).toEqual([]);
+});
+
+test('roof area marks follow the roof tool like Core, an unsupported imported area cell is never drawn permanently', () => {
+  // An Area_BuildRoof cell far from any support (left over in a real save) and a
+  // pending roof Job: Core draws neither unless a roof designator is selected.
+  const world = fixture(), far = 8 * world.width + 8;
+  world.roofing = { constructed: [], build: [far], remove: [], cursor: 0 };
+  world.jobs = [job(world, 'build-roof', 2, 2), job(world, 'mine', 5, 5)];
+  const icons = new DesignationIconLayer(() => undefined), geometry = icons.mesh.geometry;
+  icons.update(world);
+  expect(geometry.instanceCount).toBe(1);
+  // Toggling is a tool event: no World collection is read again.
+  for (const key of ['jobs', 'piles', 'resources', 'roofing', 'structures']) Object.defineProperty(world, key, { get: () => { throw new Error('toggle read ' + key); } });
+  icons.setRoofAreasShown(true); expect(geometry.instanceCount).toBe(3);
+  const shown = Array.from(geometry.getAttribute('designationPosition').array).slice(0, 9);
+  expect([[shown[0], shown[2]], [shown[3], shown[5]], [shown[6], shown[8]]]).toEqual([[5, 5], [2, 2], [8, 8]]);
+  icons.setRoofAreasShown(false); expect(geometry.instanceCount).toBe(1);
+  expect(geometry.getAttribute('designationPosition').getX(0)).toBe(5);
+  icons.dispose();
 });
 
 test('new removal sprites retain the historical JobLayer classification and use distinct Architect cells', () => {
   const world = fixture();
   const kinds = ['deconstruct', 'uninstall', 'remove-floor', 'build-roof', 'remove-roof'] as const;
   world.jobs = kinds.map((kind, index) => job(world, kind, index + 1, 1));
-  const instances = designationIconInstances(world);
+  const instances = designationIconInstances(world, true);
   expect(instances).toHaveLength(kinds.length);
   expect(new Set(instances.map(instance => instance.icon)).size).toBe(kinds.length);
   expect(kinds.every(kind => !isIconDesignationKind(kind))).toBe(true);

@@ -23,6 +23,10 @@ const ICON_INDEX: Readonly<Record<DesignationIconKind, number>> = { mine: 0, cho
 const EXTRA_ICON_KINDS = ['smooth-floor','smooth-wall','haul-chunks', 'deconstruct', 'uninstall', 'remove-floor', 'build-roof', 'remove-roof'] as const;
 type MarkerKind = DesignationIconKind | typeof EXTRA_ICON_KINDS[number] | 'construction-forbidden';
 type MarkerTarget = { kind: MarkerKind; x: number; z: number };
+/** Core draws Area_BuildRoof/Area_NoRoof only from the SelectedUpdate of the
+ * three roof designators (Area.MarkForDraw); there is no permanent mark and a
+ * roof job carries no designation. Roof pictograms follow that same switch. */
+const isRoofMarker = (kind: MarkerKind): boolean => kind === 'build-roof' || kind === 'remove-roof';
 // Includes removal/roof pictograms without changing the historical predicate
 // that selects plant/mining/tree geometry.
 export const hasDesignationPictogram = (kind: string): kind is MarkerKind => isIconDesignationKind(kind)
@@ -120,8 +124,9 @@ function committedTargets(world: World,intents?:ConfirmedIntentFields): MarkerTa
   return targets;
 }
 
-export function designationIconInstances(world: World): DesignationIconInstance[] {
-  return instancesForTargets(world, committedTargets(world));
+/** `roofAreas` is true only while a roof area tool is selected, as in Core. */
+export function designationIconInstances(world: World, roofAreas = false): DesignationIconInstance[] {
+  return instancesForTargets(world, committedTargets(world).filter(target => roofAreas || !isRoofMarker(target.kind)));
 }
 
 /** Cells are the compatible, row-major result of queryArea for this World.
@@ -231,6 +236,9 @@ export class DesignationIconLayer {
   private disposed = false;
   private minCellPixels = DESIGNATION_MIN_CELL_PIXELS;
   private committed: DesignationIconInstance[] = [];
+  /** Roof area pictograms, kept apart and published only while shown. */
+  private roofCommitted: DesignationIconInstance[] = [];
+  private roofAreasShown = false;
   private preview: DesignationIconInstance[] = [];
   private readonly pileChunks=new Map<string,readonly ForbiddenPileIconInstance[]>();
   private pileIcons:readonly ForbiddenPileIconInstance[]=[];
@@ -290,11 +298,23 @@ export class DesignationIconLayer {
 
   update(world: World,intents?:ConfirmedIntentFields): void {
     this.intentions=intents;
-    this.committed = instancesForTargets(world,committedTargets(world,intents));
+    this.adoptCommitted(world,committedTargets(world,intents));
     // Compatibility belongs to the snapshot used by queryArea. A new update
     // must be followed by a fresh query while a drag remains active.
     this.preview = [];
     this.publish();
+  }
+
+  /** Tool selection only (never the RAF loop): no World read, one republish. */
+  setRoofAreasShown(shown: boolean): void {
+    if (this.roofAreasShown === shown) return;
+    this.roofAreasShown = shown;
+    this.publish();
+  }
+
+  private adoptCommitted(world: World, targets: readonly MarkerTarget[]): void {
+    this.committed = instancesForTargets(world,targets.filter(target => !isRoofMarker(target.kind)));
+    this.roofCommitted = instancesForTargets(world,targets.filter(target => isRoofMarker(target.kind)));
   }
 
   /** Called from pile adoption, including same-tick edits and cargo handoffs.
@@ -311,7 +331,7 @@ export class DesignationIconLayer {
 
   updatePreview(world: World, action: AreaAction, cells: readonly number[]): void {
     const targets = committedTargets(world,this.intentions);
-    this.committed = instancesForTargets(world,targets);
+    this.adoptCommitted(world,targets);
     this.preview = instancesForTargets(world,previewTargets(world,action,cells,targets));
     this.publish();
   }
@@ -330,7 +350,8 @@ export class DesignationIconLayer {
 
   private publish(): void {
     this.revision++;
-    const instances = this.visiblePileIcons.length||this.preview.length ? [...this.committed,...this.visiblePileIcons,...this.preview] : this.committed;
+    const roof = this.roofAreasShown ? this.roofCommitted : [];
+    const instances = roof.length||this.visiblePileIcons.length||this.preview.length ? [...this.committed,...roof,...this.visiblePileIcons,...this.preview] : this.committed;
     this.instanceCount = instances.length;
     this.mesh.geometry.instanceCount = this.instanceCount;
     if (this.instanceCount === 0) this.mesh.visible = false;
@@ -381,7 +402,7 @@ export class DesignationIconLayer {
 
   dispose(): void {
     this.disposed = true;
-    this.committed = []; this.preview = [];this.pileChunks.clear();this.pileIcons=[];this.visiblePileIcons=[];
+    this.committed = []; this.roofCommitted = []; this.preview = [];this.pileChunks.clear();this.pileIcons=[];this.visiblePileIcons=[];
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
     this.fallback.dispose();this.treeFallback.dispose();

@@ -1450,6 +1450,8 @@ export class SceneRenderCore {
   }
   setRoofAreasVisible(visible:boolean):void {
     this.roofAreasVisible=visible;if(!this.preparing)this.roofs.areas.visible=visible;
+    // Same Core switch for the roof pictograms (Designator SelectedUpdate).
+    this.designations.setRoofAreasShown(visible);
     this.zonesTintDirty=true;this.refreshZonesTint();
   }
   setDecorOcclusion(enabled:boolean):void {
