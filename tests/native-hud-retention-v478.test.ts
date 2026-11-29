@@ -272,7 +272,9 @@ describe('retained native HUD alerts',()=>{
       expect(all.visible).toBe(true);
       ink(first).length=0;
       const next=[alert('notice-0','Nouveau 0'),...rows.slice(1)];f.alerts(next);g.alerts(next);
-      expect(ink(first)).toEqual(ink(g.piece('hud:alert:notice-0')));
+      const fresh=ink(g.piece('hud:alert:notice-0'));
+      // A fresh canvas installs the text wrappers before its first paint.
+      expect(ink(first)).toEqual(fresh.slice(fresh.findIndex(([op])=>op==='clearRect')));
       const version=all.userData.texture.version;
       f.alerts(next.slice(0,4));expect(all.visible).toBe(false);expect(all.userData.texture.version).toBe(version+1);
       expect(ink(all).some(command=>command[0]==='fillText'&&command[1]==='4 alertes · tout voir')).toBe(true);
@@ -366,6 +368,25 @@ describe('responsive retained HUD reservations · V485',()=>{
         expect(f.art.revision).toBe(revision);
         for(const old of painted){expect(old.piece.userData.canvas).toBe(old.canvas);expect(old.piece.userData.texture).toBe(old.texture);expect(old.texture.version).toBe(old.version);expect(ink(old.piece).filter(command=>['fillText','fillRect','stroke','drawImage'].includes(String(command[0])))).toHaveLength(old.draws);}
       }
+    }finally{f.close();}
+  });
+
+  it('fits common alerts on one line and wraps a longer alert with its original target',()=>{
+    const f=fixture();
+    try{
+      f.hud.setViewport(1440,900,.01,96,60);
+      const pending='94 ordre(s) en attente',hungry='3 colon(s) affamé(s)';
+      const long='Plusieurs lieux de la colonie restent dangereux ou difficiles à atteindre';
+      f.alerts([alert('pending-jobs',pending),alert('hungry',hungry),alert('long',long)]);
+      const lines=(piece:CardboardPiece)=>ink(piece).filter(([operation])=>operation==='fillText').map(([,text])=>text);
+      const card=f.piece('hud:alert:pending-jobs');
+      expect(lines(card)).toEqual([pending]);
+      expect(lines(f.piece('hud:alert:hungry'))).toEqual([hungry]);
+      expect(lines(f.piece('hud:alert:long')).join(' ')).toBe(long);
+      expect(f.piece('hud:alert:long').userData.h).toBeGreaterThan(card.userData.h);
+      expect(card.userData.interactiveMeshes).toContain(card.userData.mesh);
+      expect(card.userData.shadowMesh.visible).toBe(false);
+      expect([card.userData.wPx,card.userData.hPx]).toEqual([431,62]);
     }finally{f.close();}
   });
 });

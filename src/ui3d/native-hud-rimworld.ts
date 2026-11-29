@@ -5,8 +5,9 @@
  *   spaced by 24 horizontally and 32 vertically, scaled down by 0.95 steps
  *   until every group fits in the rows the scale allows, D'Hondt shares of the
  *   slots between groups, last row centred, top margin 21, width screen − 520.
- * - `AlertsReadout`: a 154-wide column flush with the right edge, stacked
- *   upward so that it ends where the letters begin.
+ * - `AlertsReadout`: a right-aligned column stacked upward to the letters.
+ *   Core uses 154 points. Elsewhere reserves room for its heavier lettering
+ *   and the inset of the cardboard card.
  * - `LetterStack`: 38 × 30 letters, 12 apart, 10 above the global controls.
  * - `GlobalControls`/`GlobalControlsUtility`: the right column from the bottom:
  *   display settings (24 × 24, five per row), time speed (32 × 24, started 16
@@ -89,7 +90,7 @@ export const colonistBarVisible=(width:number,height:number):boolean=>width>=BAR
  * right edge to the rectangle's right edge, `bottom` the height of its lower
  * edge above the column's origin (the line RimWorld calls `screenHeight − 35`). */
 export interface ColumnRect{right:number;bottom:number;width:number;height:number}
-export const ALERT_COLUMN_WIDTH=154,ALERT_TEXT_WIDTH=148,LETTER_ICON={width:38,height:30,right:12},LETTER_SPACING=12;
+export const CORE_ALERT_COLUMN_WIDTH=154,ALERT_COLUMN_WIDTH=196,LETTER_ICON={width:38,height:30,right:12},LETTER_SPACING=12;
 export const TIME_BUTTON={width:32,height:24} as const,PLAY_BUTTON=24,PLAY_GAP=2,PLAY_ROW_WIDTH=141,PLAY_PER_ROW=5,DATE_HEIGHT=48,ROW_HEIGHT=26;
 export const NATIVE_VIEW_ACTIONS=['walls','roofs','foliage','zones','home','camera','room-stats','beauty','bed-owners'] as const;
 export interface GlobalColumn{view:ColumnRect[];speed:ColumnRect[];date:ColumnRect;weather:ColumnRect;temperature:ColumnRect;/** Height of the column. */height:number;/** Where the letters' lowest edge sits (column height plus 10). */lettersBase:number}

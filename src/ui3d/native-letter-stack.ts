@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import {NATIVE_TEXT} from './native-ui-scale';
+import {NATIVE_GAP,NATIVE_SPACE,NATIVE_TEXT} from './native-ui-scale';
 import {globalColumn,NATIVE_VIEW_ACTIONS} from './native-hud-rimworld';
 import type {World} from '../sim/types';
 import {BUNDLE_LETTER_COLOR_352, LETTER_CLASSES_352, isSchema352OrLater, letterStackRows352, stackLetters352, type Letter352} from '../sim/letters-352';
@@ -30,7 +30,10 @@ interface LetterCard {key:string;piece:CardboardPiece;letter?:Letter352;bundle?:
 const FONT='"Comic Sans MS", "Chalkboard SE", Georgia, serif';
 /** Core Letter.DrawHeight and LetterStack.LetterSpacing, in logical pixels. */
 export const LETTER_ROW_PX=30,LETTER_SPACING_PX=12;
-const ICON_PX=38,LABEL_MAX_PX=210,FALL_SECONDS=1,FALL_PX=200;
+const LETTER_PAD=NATIVE_SPACE.inset+NATIVE_GAP.tiny,ICON_GAP=NATIVE_GAP.small;
+const ICON_WIDTH=22,ICON_HEIGHT=LETTER_ROW_PX-2*NATIVE_SPACE.inset;
+const LETTER_INSETS=2*LETTER_PAD+ICON_WIDTH+ICON_GAP;
+const LABEL_MIN_PX=26,LABEL_MAX_PX=192,FALL_SECONDS=1,FALL_PX=200;
 /** Bottom of the stack: just above the weather card of the time board. */
 const BASE_Y=globalColumn(NATIVE_VIEW_ACTIONS.length).lettersBase/100;
 
@@ -84,13 +87,13 @@ export class NativeLetterStack {
     for(let i=rows.length-1;i>=0;i--){
       const row=rows[i]!,letter=row.letter,label=letter?letter.title:`${row.bundle!.length} de plus…`;
       const color=letter?LETTER_CLASSES_352[letter.cls].color:BUNDLE_LETTER_COLOR_352;
-      const width=ICON_PX+Math.min(LABEL_MAX_PX,Math.max(44,this.measure(label)+18));
+      const width=LETTER_INSETS+Math.min(LABEL_MAX_PX,Math.max(LABEL_MIN_PX,this.measure(label)));
       const signature=JSON.stringify([label,color,width,letter?.read===true]);
       let card=previous.get(row.key);previous.delete(row.key);
       if(card&&card.signature!==signature){this.art.disposePiece(card.piece);card=undefined;}
       if(!card){
         const live:LetterCard={key:row.key,letter,width,baseY:y,arrivedAt:letter&&arrived.has(letter.id)?this.seconds:this.seconds-1000,flashing:false,signature} as LetterCard;
-        live.piece=this.art.createPiece({w:width/100,h:LETTER_ROW_PX/100,depth:.04,bgColor:color,bevel:.03,seed:7300+(letter?.id??0)%997,interactive:true,
+        live.piece=this.art.createPiece({w:width/100,h:LETTER_ROW_PX/100,depth:.04,bgColor:color,bevel:.03,uvPadding:1,seed:7300+(letter?.id??0)%997,interactive:true,
           drawFn:(ctx,w,h,rng)=>this.drawCard(ctx,w,h,rng,live,label),
           // Read the card's current letter/bundle: a kept card outlives its row.
           onClick:()=>{if(live.bundle)this.actions.openBundle(live.bundle);else if(live.letter)this.actions.open(live.letter);}});
@@ -123,14 +126,13 @@ export class NativeLetterStack {
     if(card.flashing&&card.letter){ctx.fillStyle=LETTER_CLASSES_352[card.letter.cls].flash;ctx.fillRect(0,0,card.width,LETTER_ROW_PX);}
     drawHandRect(ctx,3,3,card.width-6,LETTER_ROW_PX-6,null,ink,1.2,rng);
     // Envelope on the right, like Core's icon at the screen edge.
-    const ex=card.width-ICON_PX+6,ey=7,ew=ICON_PX-12,eh=LETTER_ROW_PX-14;
+    const ex=card.width-LETTER_PAD-ICON_WIDTH,ey=NATIVE_SPACE.inset;
     const originalPaper=PALETTE.creamPaper==='#f3ead6'&&PALETTE.inkDark==='#261e18';
-    ctx.fillStyle=originalPaper?(card.letter?.read?'#e9e2d0':'#fff8e9'):(card.letter?.read?PALETTE.kraftLight:PALETTE.creamPaper);ctx.fillRect(ex,ey,ew,eh);
-    ctx.strokeStyle=PALETTE.inkDark;ctx.lineWidth=1.4;ctx.strokeRect(ex,ey,ew,eh);
-    ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex+ew/2,ey+eh*.6);ctx.lineTo(ex+ew,ey);ctx.stroke();
+    ctx.fillStyle=originalPaper?(card.letter?.read?'#e9e2d0':'#fff8e9'):(card.letter?.read?PALETTE.kraftLight:PALETTE.creamPaper);ctx.fillRect(ex,ey,ICON_WIDTH,ICON_HEIGHT);
+    ctx.strokeStyle=PALETTE.inkDark;ctx.lineWidth=1.4;ctx.strokeRect(ex,ey,ICON_WIDTH,ICON_HEIGHT);
+    ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex+ICON_WIDTH/2,ey+ICON_HEIGHT*.6);ctx.lineTo(ex+ICON_WIDTH,ey);ctx.stroke();
     ctx.fillStyle=ink;ctx.font=`bold ${NATIVE_TEXT.small}px ${FONT}`;ctx.textAlign='left';
-    let text=label;while(text.length>1&&ctx.measureText(text).width>card.width-ICON_PX-12)text=text.slice(0,-2)+'…';
-    ctx.fillText(text,8,20,card.width-ICON_PX-10);
+    ctx.fillText(label,LETTER_PAD,20,card.width-LETTER_INSETS);
     ctx.restore();
   }
   private place(card:LetterCard,offsetX=0,offsetY=0):void {

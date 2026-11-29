@@ -1,4 +1,4 @@
-import {expect,test} from 'vitest';
+import {expect,test,vi} from 'vitest';
 import {applyCardboardUiTheme,PALETTE,seededRandom} from '../src/ui3d/prototype-art';
 import {applyNativeInkTheme,NATIVE_INK} from '../src/ui3d/native-ui-scale';
 import {drawNativeColonistBand379} from '../src/ui3d/native-colonist-card-379';
@@ -39,14 +39,17 @@ test('colonist card surfaces read the current theme while portrait pigments and 
   }finally{Object.assign(PALETTE,previous);NATIVE_INK.gaugeBack=gaugeBack;}
 });
 
-test('letter ink stays readable on its semantic class colour in a dark UI without changing the letter artwork',()=>{
-  const previous={...PALETTE},classes=JSON.stringify(LETTER_CLASSES_352),styles:string[]=[];
-  const ctx=new Proxy({},{get:(_target,key)=>key==='measureText'?()=>({width:20}):()=>undefined,set:(_target,_key,value)=>{if(typeof value==='string')styles.push(value);return true;}}) as CanvasRenderingContext2D;
+test('letters leave paper around the envelope and label and keep readable ink in the dark UI',()=>{
+  const previous={...PALETTE},classes=JSON.stringify(LETTER_CLASSES_352),styles:string[]=[],rects:number[][]=[];
+  const fillText=vi.fn();
+  const ctx=new Proxy({},{get:(_target,key)=>key==='fillText'?fillText:key==='strokeRect'?(...args:number[])=>rects.push(args):()=>undefined,set:(_target,_key,value)=>{if(typeof value==='string')styles.push(value);return true;}}) as CanvasRenderingContext2D;
   try{
     Object.assign(PALETTE,{inkDark:'#fafafa',creamPaper:'#20242a'});
     const stack=Object.create(NativeLetterStack.prototype),background=LETTER_CLASSES_352['threat-big'].color;
     stack.drawCard(ctx,200,32,seededRandom(42),{letter:{cls:'threat-big'},width:200,flashing:false},'Menace');
     const ink=readableUiInk(PALETTE.inkDark,background);expect(uiContrast(ink,background)).toBeGreaterThanOrEqual(4.5);
     expect(styles).toContain(ink);expect(styles).toContain(PALETTE.creamPaper);expect(JSON.stringify(LETTER_CLASSES_352)).toBe(classes);
+    expect(fillText).toHaveBeenCalledWith('Menace',12,20,144);
+    expect(rects).toContainEqual([166,8,22,14]);
   }finally{Object.assign(PALETTE,previous);}
 });

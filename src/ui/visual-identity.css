@@ -242,7 +242,7 @@ input[type=radio]{border-radius:50%}input:checked{background:var(--leaf);border-
 #app .colonist-inspector-tabs{gap:5px}
 #app .colonist-inspector-tabs button{border:2px solid var(--ink);border-radius:10px;background:var(--paper-white);color:var(--ink);font-weight:700;box-shadow:none}
 #app .colonist-inspector-tabs button[aria-selected=true]{background:var(--hud-sky);color:var(--ink)}
-#app .colonist-inspector-summary .appearance-inspection-portrait{border:2px solid var(--ink);border-radius:12px;background:var(--paper-white)}
+#app .colonist-inspector-summary .appearance-inspection-portrait{border:2px solid var(--ink);border-radius:12px}
 #app .colonist-inspector-summary .panel-heading h2{font:700 21px/1.2 var(--font-pop)}
 #app .colonist-inspector-actions button{border:2px solid var(--ink);background:var(--paper-white);color:var(--ink);border-radius:10px;box-shadow:none}
 #app .colonist-inspector-actions #toggle-draft{background:var(--coral-soft)}

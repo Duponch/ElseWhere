@@ -1,6 +1,6 @@
 import {createNativeSpeedButtons,selectNativeSpeed,advanceNativeActivePoses,nativeTimeBottom} from './native-speed-controls';
 import {drawPicto} from '../ui/picto-artwork';
-import {NATIVE_TEXT} from './native-ui-scale';
+import {NATIVE_GAP,NATIVE_LINE,NATIVE_TEXT} from './native-ui-scale';
 import {NativeClockRaster} from './native-clock-raster';
 import {clockLabel,paintClockInk} from './native-clock-ink';
 import {alertsDisabled347} from '../sim/game-profile';
@@ -34,7 +34,7 @@ import type {NativeGesture,NativePage,NativeRow,NativeUiState} from './native-co
 import {colonistOrderKey,moveColonistPortrait,parseColonistOrder} from '../ui/colonist-order-preference';
 import {liveNativePage} from './native-page-refresh';
 import {NATIVE_RIGHT_DOCK_WIDTH} from './native-layout';
-import {ALERT_COLUMN_WIDTH,BAR_BASE,BAR_MARGIN_TOP,NATIVE_VIEW_ACTIONS,colonistBarLayout,colonistBarVisible,globalColumn,type BarLayout,type ColumnRect} from './native-hud-rimworld';
+import {ALERT_COLUMN_WIDTH,CORE_ALERT_COLUMN_WIDTH,BAR_BASE,BAR_MARGIN_TOP,NATIVE_VIEW_ACTIONS,colonistBarLayout,colonistBarVisible,globalColumn,type BarLayout,type ColumnRect} from './native-hud-rimworld';
 import {NotificationFocusCycle,type NotificationTarget} from '../ui/notification-focus';
 import type {NativeDomainAlert} from './native-domain-alerts';
 import {weatherConditionLabel} from '../ui/weather-inspection';
@@ -779,10 +779,11 @@ export class NativeHudCards {
   }
 
   private refreshAlerts():void {
-    // Core: a 154-wide column flush with the right edge, stacked upward so that
-    // it ends where the letters begin (LetterStack.LastTopY), which sit 10 above
-    // the global controls.
+    // Keep the right edge and the lower anchor at LetterStack.LastTopY.
     const maxWidth=Math.min(ALERT_COLUMN_WIDTH,Math.max(80,this.viewportWidth*.4));
+    const textX=NATIVE_GAP.pad+NATIVE_GAP.tiny,textWidth=maxWidth-textX-NATIVE_GAP.pad;
+    const lineStep=NATIVE_GAP.normal,minHeight=NATIVE_LINE.small;
+    const cardHeight=(lines:number)=>minHeight+Math.max(0,lines-1)*lineStep;
     const bottomPx=this.timeGroup.position.y/this.timeGroup.scale.x*100+this.column.lettersBase+this.letterReservePx;
     const availableHeight=Math.max(58,this.viewportHeight-16-bottomPx);
     const previous=new Map(this.alertCards.map(card=>[card.key,card]));
@@ -790,7 +791,7 @@ export class NativeHudCards {
     const ctx=this.allAlertsButton.userData.ctx;ctx.font=`bold ${NATIVE_TEXT.small}px ${FONT}`;
     // Core draws every active alert. Here the column ends above the time board:
     // what does not fit scrolls (wheel or arrows), the footer opens the list.
-    const total=this.alerts.length,wrapped=this.alerts.map(alert=>inkLines(ctx,alert.text,maxWidth-28)),cardHeight=(lines:number)=>Math.max(28,lines*17+12);
+    const total=this.alerts.length,wrapped=this.alerts.map(alert=>inkLines(ctx,alert.text,textWidth));
     const fitsFrom=(start:number):boolean=>{let top=32;for(let i=start;i<total;i++){const h=cardHeight(wrapped[i]!.length);if(h>availableHeight-top-40)return false;top+=h+6;}return true;};
     this.alertScroll=Math.max(0,Math.min(this.alertScroll,total-1));
     while(this.alertScroll>0&&fitsFrom(this.alertScroll-1))this.alertScroll--;
@@ -798,8 +799,8 @@ export class NativeHudCards {
     let y=.32,last=this.alertScroll-1;
     for(let index=this.alertScroll;index<total;index++){
       const alert=this.alerts[index]!,idx=index-this.alertScroll,room=availableHeight-y*100-40;
-      if(room<28)break;
-      const originalLines=wrapped[index]!,maxLines=Math.max(1,Math.floor((room-12)/17));
+      if(room<minHeight)break;
+      const originalLines=wrapped[index]!,maxLines=1+Math.floor((room-minHeight)/lineStep);
       const lines=originalLines.slice(0,maxLines);
       if(lines.length<originalLines.length)lines[lines.length-1]=`${lines.at(-1)??''}…`;
       const width=maxWidth;
@@ -810,12 +811,16 @@ export class NativeHudCards {
       if(entry&&(entry.seed!==seed||entry.width!==width||entry.height!==height)){this.dropPiece(entry.piece);entry=undefined;}
       if(!entry){
         const live={key:alert.key,seed,width,height,lines,color,painted,critical,signature,baseX:0,baseY:0,rotation:0} as AlertCard;
-        live.piece=this.makePiece({w:width/100,h:height/100,depth:.046,bgColor:painted,bevel:.038,surface:'panel',seed,interactive:true,
+        live.piece=this.makePiece({w:width/100,h:height/100,depth:.046,bgColor:painted,bevel:.038,surface:'panel',seed,interactive:true,uvPadding:1,
+          textureWidth:Math.max(128,Math.round(Math.min(width,CORE_ALERT_COLUMN_WIDTH)*2.8)),
+          textureHeight:Math.round(height*2.8),
           drawFn:(ctx,w,h,rng)=>{
             ctx.save();ctx.scale(w/live.width,h/live.height);drawHandRect(ctx,4,5,4,live.height-10,live.color===PALETTE.creamPaper?PALETTE.ochre:PALETTE.creamPaper,null,0,rng);
             ctx.fillStyle=readableUiInk(PALETTE.inkDark,live.painted);ctx.font=`bold ${NATIVE_TEXT.small}px ${FONT}`;ctx.textAlign='left';
-            live.lines.forEach((line,index)=>ctx.fillText(line,14,19+index*17,live.width-24));ctx.restore();
+            live.lines.forEach((line,index)=>ctx.fillText(line,textX,minHeight/2+4+index*lineStep,textWidth));ctx.restore();
           },onClick:()=>this.activateAlert(live.key,1)});
+        // Spend the width on ink while removing the translucent shadow pass.
+        live.piece.userData.shadowMesh.visible=false;
         live.piece.userData.onSecondary=()=>this.activateAlert(live.key,-1);
         live.piece.userData.onWheel=(direction:number)=>this.scrollAlerts(direction);
         entry=live;this.alertsGroup.add(entry.piece);

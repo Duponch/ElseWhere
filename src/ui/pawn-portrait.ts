@@ -20,6 +20,7 @@ import {humanDetailChart,humanChartSvg,humanDetailUv,TSHIRT_PAINT_OUTFIT} from '
 
 type ApparelLook = ReturnType<typeof apparelAppearance>;
 export type PortraitExpression = 'awake' | 'sleep' | 'dead';
+export const PAWN_PORTRAIT_BACKDROP='#536267';
 export function portraitExpressionOf(pawn:Pick<Pawn,'state'|'medicalSleep'|'health'>):PortraitExpression {
   // Reuse the shut-eye geometry for true clinical sedation, without creating
   // a sleeping task or changing the patient's authoritative life state.
@@ -200,7 +201,7 @@ function makeSvg(appearance: PawnAppearance, look: ApparelLook, weaponItem: stri
   }
   polygons.sort((a, b) => a.z - b.z);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" data-source="pawn-geometry" data-head="${appearance.headType}" data-hair="${appearance.hair}" data-beard="${appearance.beard}" data-skin="${hex(appearance.skinColor)}" data-hair-color="${hex(appearance.hairColor)}" data-helmet="${look.helmet}" data-recon-helmet="${look.reconHelmet}"${look.simpleHelmet?` data-simple-helmet="true" data-helmet-color="${hex(look.simpleHelmetColor!)}"`:""}${look.plateArmor?` data-plate-armor="true"`:""} data-tuque="${look.tuque}" data-weapon="${weaponVisual(weaponItem)?.item ?? ''}" data-expression="${expression}"${limbMask?` data-limb-mask="${limbMask}"`:''}>
-  <defs><linearGradient id="paper" x2="0" y2="1"><stop stop-color="#f4eee0"/><stop offset="1" stop-color="#d9d0b9"/></linearGradient><clipPath id="crop"><rect width="96" height="96" rx="6"/></clipPath>${[...painted].map(([name,marks])=>`<g id="paint-${name}">${marks}</g>`).join('')}${clips.join('')}</defs>
+  <defs><linearGradient id="paper" x2="0" y2="1"><stop stop-color="${PAWN_PORTRAIT_BACKDROP}"/><stop offset="1" stop-color="#37434a"/></linearGradient><clipPath id="crop"><rect width="96" height="96" rx="6"/></clipPath>${[...painted].map(([name,marks])=>`<g id="paint-${name}">${marks}</g>`).join('')}${clips.join('')}</defs>
   <rect width="96" height="96" rx="6" fill="url(#paper)"/>
   <g clip-path="url(#crop)">${polygons.map(p => p.art).join('')}</g>
   </svg>`;

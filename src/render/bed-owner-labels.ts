@@ -4,6 +4,7 @@ import {captureActorBeds256} from '../sim/actor-bed-local-256';
 import {registeredCampaign,registeredMapId} from '../sim/world-map-context';
 import {targetBuildingPlayerUse263} from '../sim/world-target-building-263';
 import {knownBuilding256} from '../ui/exploration-readers-256';
+import {pawnShortName} from '../ui/pawn-short-name';
 import type {BedSlot,Pawn,Structure,World} from '../sim/types';
 import type {MapLabelEntry} from './MapLabelBatch';
 import {WORLD_SCALE} from '../world/scale';
@@ -51,7 +52,7 @@ export function bedOwnerLabelEntries(world:World):MapLabelEntry[] {
     for(const owner of assigned){
       if(inOwnBed(owner.pawn,bed))continue;
       const center=bedSlotBodyCenter(bed,owner.slot);if(!center)continue;
-      entries.push({x:center.x,y:height,z:center.z,label:owner.pawn.name,offsetY:isDoubleBedKind(bed.kind)?owner.slot*14:0});
+      entries.push({x:center.x,y:height,z:center.z,label:pawnShortName(owner.pawn.name),offsetY:isDoubleBedKind(bed.kind)?owner.slot*14:0});
     }
   }
   return entries;

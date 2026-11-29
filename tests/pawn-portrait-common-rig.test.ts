@@ -32,6 +32,7 @@ test('portraits project true common-rig triangles with Source nose/jaw/torso, di
  const basic=apparelAppearance(),defaultContext=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'default'}),origamiContext=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'origami',impasto:0,wear:0});
  try{
   const normal=decode(withGraphicsStyle(defaultContext,()=>portraitDataUrl(identity,basic))),normalPoints=points(normal);
+  expect(normal).toContain('<stop stop-color="#536267"/><stop offset="1" stop-color="#37434a"/>');
   expect(withGraphicsStyle(origamiContext,()=>portraitDataUrl(identity,basic))).toBe(withGraphicsStyle(defaultContext,()=>portraitDataUrl(identity,basic)));
   expect(normalPoints.size).toBeGreaterThan(30);for(const polygon of normalPoints)expect(polygon.split(' ')).toHaveLength(3);expect(normal).not.toMatch(/NaN|Infinity/);
   for(const name of ['reference-head','reference-nose','reference-torso','reference-left-eye'])for(const triangle of triangles(name,name==='reference-torso'?0:1))expect(normalPoints.has(triangle),name).toBe(true);

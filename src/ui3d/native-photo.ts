@@ -1,11 +1,12 @@
+import {PAWN_PORTRAIT_BACKDROP} from '../ui/pawn-portrait';
+
 /** A colonist portrait taped on the cardboard of a window: a square print on
  * photo paper, the image contained in its square (never stretched, whatever the
  * frame) with one thin print border, equal on the four sides. The print itself
  * is square (`photoPrintRect`), centred in the frame it is given. The tape
  * that holds it is its own transparent piece across the top edge
  * (`drawPhotoTape`). Pure canvas, painted once when a piece is (re)drawn. */
-export const PHOTO_PAPER='#f6f0e3';
-const PHOTO_BACKDROP='#d9cfb9';
+export const PHOTO_PAPER='#b5a994';
 const PHOTO_EDGE='rgba(58,44,29,.28)';
 const TAPE_FILL='rgba(221,197,138,.9)';
 const TAPE_SHADE='rgba(120,88,38,.16)';
@@ -37,7 +38,7 @@ export function drawTapedPhoto(ctx:CanvasRenderingContext2D,image:CanvasImageSou
   const {x,y,size}=photoImageRect(width,height);
   ctx.save();
   ctx.fillStyle=PHOTO_PAPER;ctx.fillRect(0,0,width,height);
-  ctx.fillStyle=PHOTO_BACKDROP;ctx.fillRect(x,y,size,size);
+  ctx.fillStyle=PAWN_PORTRAIT_BACKDROP;ctx.fillRect(x,y,size,size);
   ctx.drawImage(image,x,y,size,size);
   ctx.strokeStyle=PHOTO_EDGE;ctx.lineWidth=Math.max(1,size/96);ctx.strokeRect(x+.5,y+.5,size-1,size-1);
   ctx.restore();

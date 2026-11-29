@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {ALERT_COLUMN_WIDTH,BAR_BASE,BAR_MARGIN_TOP,barAllowedRows,colonistBarLayout,colonistBarVisible,dHondt,globalColumn} from '../src/ui3d/native-hud-rimworld';
+import {ALERT_COLUMN_WIDTH,CORE_ALERT_COLUMN_WIDTH,BAR_BASE,BAR_MARGIN_TOP,barAllowedRows,colonistBarLayout,colonistBarVisible,dHondt,globalColumn} from '../src/ui3d/native-hud-rimworld';
 
 /** Independent single-group reference of ColonistBarDrawLocsFinder (one map). */
 function reference(count:number,screen:number){
@@ -71,5 +71,7 @@ describe('right column · GlobalControls, AlertsReadout, LetterStack',()=>{
     expect(column.height).toBe(186);expect(column.lettersBase).toBe(196);
     expect(column.speed[0]!.bottom).toBeGreaterThan(column.view.at(-1)!.bottom+24);
   });
-  it('keeps the alert column 154 wide',()=>{expect(ALERT_COLUMN_WIDTH).toBe(154);});
+  it('gives the alert column room for cardboard insets and longer French text',()=>{
+    expect(CORE_ALERT_COLUMN_WIDTH).toBe(154);expect(ALERT_COLUMN_WIDTH).toBe(196);
+  });
 });

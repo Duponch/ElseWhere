@@ -36,13 +36,14 @@ test('all bed models use the four exact Core 1.6 sheet RGBs on their existing au
 
 test.each([0,1,2,3]as const)('owner labels follow durable double slots at orientation %i, omit medical and already lying owners, and label unowned beds',orientation=>{
   const world=fixture(),value=bed(world,'double-bed',orientation),[a,b]=world.pawns;
+  a!.name='Françoise « Frankie » Desmarais';b!.name='Ada \'Ace\' Lovelace';
   a!.bedId=b!.bedId=value.id;a!.bedSlot=0;b!.bedSlot=1;world.pawns=[a!,b!];
   const before=JSON.stringify(world),entries=bedOwnerLabelEntries(world);
-  expect(entries.map(entry=>entry.label)).toEqual([a!.name,b!.name]);
+  expect(entries.map(entry=>entry.label)).toEqual(['Frankie','Ace']);
   for(const slot of [0,1]as const){const center=bedSlotBodyCenter(value,slot)!;expect(entries[slot]).toMatchObject({...center,offsetY:slot*14});}
   expect(JSON.stringify(world)).toBe(before);
   a!.state='sleeping';a!.need={kind:'sleep',phase:'sleep',bedId:value.id,target:{x:value.x,z:value.z}};
-  expect(bedOwnerLabelEntries(world).map(entry=>entry.label)).toEqual([b!.name]);
+  expect(bedOwnerLabelEntries(world).map(entry=>entry.label)).toEqual(['Ace']);
   value.medical=true;expect(bedOwnerLabelEntries(world)).toEqual([]);delete value.medical;
   a!.bedId=b!.bedId=null;expect(bedOwnerLabelEntries(world).map(entry=>entry.label)).toEqual(['Non attribué']);
 });
@@ -72,6 +73,8 @@ test('bed-owner HUD toggle reuses the inventory glyph draw and atlas, while came
 
 test('native inspection reports a prisoner owner without offering civil assignment and separates a medical patient from ownership',()=>{
   const world=fixture(),value=bed(world),pawn=world.pawns[0]!;pawn.bedId=value.id;value.prisoner=true;
+  pawn.name='Jeanne « Tête d’ours » Leblanc';
+  expect(bedOwnerLabelEntries(world).map(entry=>entry.label)).toEqual(['Tête d’ours']);
   const state:NativeUiState={world,epoch:1,panel:null,category:'orders',tool:'select',orientation:0,selectedPawnIds:[],selectedObjects:[{kind:'structure',id:value.id}],constructionMaterial:'wood',creationStorage:{priority:3,filters:{wood:true,food:true}},speed:0,hasGame:true,busy:false,saves:[]};
   const actions={readState:()=>state,command:vi.fn(),showPage:vi.fn(),refresh:vi.fn()}as unknown as NativeUiActions;
   let rows=nativeSpecialRows(state,actions);expect(rows.find(row=>row.id==='special-bed-prison-owner')?.value).toBe(pawn.name);
