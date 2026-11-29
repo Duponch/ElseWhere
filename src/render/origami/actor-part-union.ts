@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
 import {RESIDENT_WEAPON_VISUALS269} from '../weapon-shape';
-import {uncoveredHair} from '../character-apparel';
 import {JACKET_FLAG,TRIBAL_HEM_FLAG} from '../pawn-apparel-bits';
 import {WORK_TOOL} from './work-tools';
 
@@ -26,7 +25,7 @@ function humanVisible(dye:number,stage:number,hair:number,beard:number,weapon:nu
  worn%=TRIBAL_HEM_FLAG;
  const helmet=worn>1.5,recon=worn>3.5&&worn<5.5,tuque=worn>5.5&&worn<9.5;
  if(stage>1.5&&(dye<0||dye>=100))return false;
- if(dye>=100&&dye<=114)return uncoveredHair(dye,worn)&&Math.floor(hair/2**(dye-100))%2>.5;
+ if(dye>=100&&dye<=114)return (hair&(1<<(dye-100)))!==0;
  if(dye>=200&&dye<=204)return !recon&&Math.floor(beard/2**(dye-200))%2>.5;
  const equipment=weaponByDye.get(dye);if(equipment!==undefined)return weapon===equipment;
  switch(dye){

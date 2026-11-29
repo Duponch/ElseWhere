@@ -12,9 +12,10 @@ import {TSHIRT_PAINT_OUTFIT} from './human-tailoring';
 const activeColor383=(p:MaterialPile|undefined)=>p?.apparel?.activeColor383?activeApparelColorHex383(p.apparel.activeColor383):undefined;
 const garmentColor=(p:MaterialPile|undefined)=>p?activeColor383(p)??APPAREL[p.item as ApparelItem].color:undefined;
 
-export function uncoveredHair(dye:number,worn:number):boolean {
-  const headgear=worn-worn%2;
-  return headgear===0||headgear!==4&&(dye===106||dye===108||dye===109);
+export function visibleHairMask(hair:number,headgear:number,hood=false):number {
+  if(hood||headgear===4)return 0;
+  // Every open rim retains the three pieces authored entirely below it.
+  return headgear===0?hair:hair&((1<<6)|(1<<8)|(1<<9));
 }
 
 /** One snapshot projection for map and portraits; no render-owned inventory. */

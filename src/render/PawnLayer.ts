@@ -36,7 +36,7 @@ import { BIOME_CARGO } from './biome-cargo';
 import {itemCargoKind} from './item-presentation';
 import { firePosition } from '../sim/fire-rules';
 import { attachedFireMesh, presentAttachedFire,setFireTexturesEnabled } from './FireLayer';
-import { apparelProjection,apparelAppearance,apparelHeadgearCode,SIMPLE_HELMET_COLORS267 } from './character-apparel';
+import { apparelProjection,apparelAppearance,apparelHeadgearCode,visibleHairMask,SIMPLE_HELMET_COLORS267 } from './character-apparel';
 import {TRIBAL_HEM_FLAG,JACKET_FLAG,DUSTER_FRONT} from './pawn-apparel-bits';
 import { coreTimeSeconds,localTimeSeconds } from '../bridge/clock-rate';
 import { growPawnBuffers } from './pawn-buffers';
@@ -80,6 +80,7 @@ import {targetBuildingPlayerUse263} from '../sim/world-target-building-263';
 import {origamiWorkTool,WORK_TOOL} from './origami/work-tools';
 import {encodeOrigamiEquipment,origamiWeaponVisualSignal,origamiEquipmentPositionNode,origamiEquipmentFlagsNode,ORIGAMI_WEAPON_BIND,ORIGAMI_EQUIPMENT_HAND,ORIGAMI_EQUIPMENT_BELT,ORIGAMI_EQUIPMENT_SLING} from './origami/equipment-pose';
 import {HUMAN_REFERENCE_SCALE,ORIGAMI_HUMAN_BIND,ORIGAMI_DUSTER_DYE,ORIGAMI_PARKA_DYE,ORIGAMI_RECON_ARMOR_DYE,COWBOY_HAT_DYE353,BOWLER_HAT_DYE353,SEATED_THIGH_DEPTH,humanReferencePaintProfiles} from './origami/human-geometry';
+import {HUMAN_HEAD_SCALE,HUMAN_REFERENCE_BIND} from './origami/human-reference';
 import {APPAREL} from '../sim/apparel-rules';
 import { adjacentTable } from '../sim/dining';
 import { CARRY_CAPACITY, footprintCells } from '../sim/definitions';
@@ -154,9 +155,8 @@ function motionX(walking:boolean,transition:CrouchTransition|undefined,origin:nu
   const quarterTick=Math.round(transition.start*CROUCH_QUANTA)-origin*CROUCH_QUANTA+CROUCH_PADDING;
   return -1-quarterTick-Math.min(.999,Math.max(0,transition.from))-(walking?CROUCH_WALK_MARK:0);
 }
-/** Crown of an ordinary head with its hair in the resident human geometry
- * (skin 1.37, hairstyles 1.33 to 1.51 model units). */
-export const LIE_HEAD_TOP=1.42;
+/** Crown of an ordinary head with its hair in the resident human geometry. */
+export const LIE_HEAD_TOP=(HUMAN_REFERENCE_BIND.headY+(1.665-HUMAN_REFERENCE_BIND.headY)*HUMAN_HEAD_SCALE[1])*HUMAN_REFERENCE_SCALE;
 /** Distance from a sleeping slot's body centre to the inner end of its head
  * (headboard, pillow or chalk mark): 0.82 cell on the two-cell beds, bedrolls
  * and sleeping spots; 0.38 on the historical one-cell bed. */
@@ -281,7 +281,7 @@ export class PawnLayer {
   private readonly humanBind=(()=>{
     if(!this.referenceRig)return {hip:.61,foot:.11,kneeSpan:.21,seatedHip:.605,crouchHip:.49,crouchZ:.075,kneelHip:.48,lieCenter:.65,gunY:1.02,gunZ:.45,pistolY:.99,pistolZ:.44,weaponXScale:1};
     const bind=ORIGAMI_HUMAN_BIND,legScale=(bind.hipY-bind.footY)/(.61-.11),armDelta=(bind.shoulderY-bind.handY)-(1.01-.62);
-    return {hip:bind.hipY,foot:bind.footY,kneeSpan:bind.hipY-bind.kneeY,seatedHip:bind.hipY-.11*HUMAN_REFERENCE_SCALE,crouchHip:bind.hipY-.12*legScale,crouchZ:.075*legScale,kneelHip:bind.hipY-.13*legScale,lieCenter:bind.hipY+.04*legScale,gunY:bind.shoulderY+.01,gunZ:.45+armDelta,pistolY:bind.shoulderY-.02,pistolZ:.44+armDelta,weaponXScale:bind.shoulderX/.23};
+    return {hip:bind.hipY,foot:bind.footY,kneeSpan:bind.hipY-bind.kneeY,seatedHip:bind.hipY-SEATED_THIGH_DEPTH.base*HUMAN_REFERENCE_SCALE,crouchHip:bind.hipY-.12*legScale,crouchZ:.075*legScale,kneelHip:bind.hipY-.13*legScale,lieCenter:bind.hipY+.04*legScale,gunY:bind.shoulderY+.01,gunZ:.45+armDelta,pistolY:bind.shoulderY-.02,pistolZ:.44+armDelta,weaponXScale:bind.shoulderX/.23};
   })();
   /** Lying, the hip root is lieCenter from the feet and LIE_HEAD_TOP from the
    * crown: this is the crown's distance from the root along the bed. */
@@ -886,7 +886,7 @@ export class PawnLayer {
       // the common body origin after pose/portage transforms; colour and shadow
       // passes use this same node, without another mesh or actor attribute.
       If(absentPawnLimb(bone),()=>{animated.assign(vec3(0));});
-      If(helmet.and(dye.greaterThanEqual(100)).and(dye.lessThan(200)).and(this.referenceRig?recon.or(dye.notEqual(106).and(dye.notEqual(108)).and(dye.notEqual(109))):helmet),()=>{ animated.assign(vec3(0)); });
+      if(!this.referenceRig)If(helmet.and(dye.greaterThanEqual(100)).and(dye.lessThan(200)),()=>{animated.assign(vec3(0));});
       If(recon.and(dye.greaterThanEqual(200)),()=>{ animated.assign(vec3(0)); });
       const rotStage=attribute('aShape','vec4').x.div(10).floor().mod(10);
       // A dried body loses the garment/hair silhouette and narrows in the
@@ -1247,7 +1247,7 @@ export class PawnLayer {
       If(hiddenAppearancePart(this.referenceRig),()=>{animated.assign(vec3(0));});
       if(this.referenceRig){const tool=dye.lessThanEqual(WORK_TOOL.axe).and(dye.greaterThanEqual(WORK_TOOL.hammer));If(tool.and(dye.notEqual(attribute('aMotion','vec4').y).or(attribute('aCargo','vec4').x.abs().greaterThan(.5))),()=>{animated.assign(vec3(0));});}
       If(absentPawnLimb(bone),()=>{animated.assign(vec3(0));});
-      If(helmet.and(dye.greaterThanEqual(100)).and(dye.lessThan(200)).and(this.referenceRig?recon.or(dye.notEqual(106).and(dye.notEqual(108)).and(dye.notEqual(109))):helmet),()=>{animated.assign(vec3(0));});
+      if(!this.referenceRig)If(helmet.and(dye.greaterThanEqual(100)).and(dye.lessThan(200)),()=>{animated.assign(vec3(0));});
       If(recon.and(dye.greaterThanEqual(200)),()=>{animated.assign(vec3(0));});
       If(attribute('aShape','vec4').x.div(10).floor().mod(10).greaterThan(1.5),()=>{If(dye.lessThan(0).or(dye.greaterThanEqual(100)),()=>{animated.assign(vec3(0));});animated.x.assign(animated.x.mul(.78));});
       const wx=animated.x.toVar();animated.x.assign(wx.mul(gestureRest.x).add(animated.z.mul(gestureRest.y)));animated.z.assign(animated.z.mul(gestureRest.x).sub(wx.mul(gestureRest.y)));
@@ -1543,8 +1543,11 @@ export class PawnLayer {
       blood.setX(index,bodyBloodWord(pawn.health));
       scratchColor.setHex(identity.skinColor);skin.setXYZ(index,scratchColor.r,scratchColor.g,scratchColor.b);
       scratchColor.setHex(identity.hairColor);hair.setXYZ(index,scratchColor.r,scratchColor.g,scratchColor.b);
-      shape.setXYZW(index,packHumanShape(variant[0],humanCorpseVisualStage(world,pawn,body),humanLimbVisualMask(pawn)),variant[1],variant[2],variant[3]);
       const look=apparelAppearance(apparel.get(pawn.id));
+      const headgear=apparelHeadgearCode(look);
+      const hood=headgear===0&&look.silhouette===4&&!look.jacket;
+      const hairMask=this.referenceRig?visibleHairMask(variant[2],headgear,hood):variant[2];
+      shape.setXYZW(index,packHumanShape(variant[0],humanCorpseVisualStage(world,pawn,body),humanLimbVisualMask(pawn)),variant[1],hairMask,variant[3]);
       scratchColor.setHex(look.color??(isColonist(pawn)?pawnBaseColor(pawn.id):pawn.visitor&&!world.visitors?.groups.find(g=>g.id===pawn.visitor!.group)?.hostile?0x77958f:0xb74736));
       if(pawn.state==='dead')scratchColor.setHex(0x73756c);
       tint.setXYZ(index, scratchColor.r, scratchColor.g, scratchColor.b);
@@ -1560,7 +1563,6 @@ export class PawnLayer {
       if(this.referenceRig){
         tint.setXYZ(index,packPawnPigment(scratchColor.setHex(shirtColor)),packPawnPigment(scratchColor.setHex(outerColor)),packPawnPigment(scratchColor.setHex(pantsColor)));
       }
-      const headgear=apparelHeadgearCode(look);
       const front=look.tribal?TRIBAL_HEM_FLAG:look.tshirt?DUSTER_FRONT.tshirt:look.shirt?0:DUSTER_FRONT.bare;
       const layers=this.referenceRig?(look.silhouette===3?front:0)+(look.jacket?JACKET_FLAG:0):0;
       const pigmentOrLegacy=this.referenceRig?packPawnPigment(scratchColor.setHex(hatColor)):look.pants+(look.simpleHelmet?look.simpleHelmetMaterial/16:look.plasteelHelmet?.5:0);

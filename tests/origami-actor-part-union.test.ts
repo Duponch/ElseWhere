@@ -38,7 +38,7 @@ describe('actor family union removes only triangles hidden for every existing ow
  });
  it('evaluates crossed hair/helmet and parka/hood conditions per owner before taking the union',()=>{
   const g=humanTriangles([100,101,200,-6,-7,-8,-40,-41,-2,-12]),controller=new ActorPartUnionIndex(g,'human');
-  const owners=humanOwners([{hair:1,beard:1,body:0,outfit:4,worn:2},{hair:2,beard:32*15,outfit:3,worn:1}]);
+  const owners=humanOwners([{hair:0,beard:1,body:0,outfit:4,worn:2},{hair:2,beard:32*15,outfit:3,worn:1}]);
   try{controller.reconcile(readHumanPartUnion(owners,2));expect(selected(controller)).toEqual([3,4,5,6,7,8,12,13,14,18,19,20,21,22,23,24,25,26]);}finally{controller.dispose();g.dispose();owners.dispose();}
  });
  it('keeps actual weapon/tool tags, vest flags, palette bits and corpse stage independent',()=>{

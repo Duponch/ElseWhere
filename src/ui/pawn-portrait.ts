@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { pawnGeometry,FLAK_HELMET_DYE,PLATE_ARMOR_DYE,SIMPLE_HELMET_DYE,TUQUE_DYE,RECON_HELMET_DYE,PAWN_EYE_OPEN,PAWN_EYE_CLOSED,PAWN_EYE_CROSS } from '../render/pawn-geometry';
-import { BODY_PROPORTIONS, appearanceShape } from '../render/pawn-appearance-shape';
-import { apparelHeadgearCode,uncoveredHair,type apparelAppearance } from '../render/character-apparel';
+import { appearanceShape,humanBindMorph } from '../render/pawn-appearance-shape';
+import { apparelHeadgearCode,visibleHairMask,type apparelAppearance } from '../render/character-apparel';
 import type { PawnAppearance } from '../sim/pawn-appearance';
 import type { Pawn } from '../sim/types';
 import { weaponVisual,RESIDENT_WEAPON_VISUALS269 } from '../render/weapon-shape';
-import {HUMAN_REFERENCE_SCALE,ORIGAMI_DUSTER_DYE,ORIGAMI_PARKA_DYE,ORIGAMI_RECON_ARMOR_DYE,COWBOY_HAT_DYE353,BOWLER_HAT_DYE353} from '../render/origami/human-geometry';
+import {ORIGAMI_DUSTER_DYE,ORIGAMI_PARKA_DYE,ORIGAMI_RECON_ARMOR_DYE,COWBOY_HAT_DYE353,BOWLER_HAT_DYE353} from '../render/origami/human-geometry';
 import {origamiEquipmentPoint,ORIGAMI_EQUIPMENT_HAND,ORIGAMI_EQUIPMENT_BELT,ORIGAMI_EQUIPMENT_SLING,ORIGAMI_WEAPON_BIND} from '../render/origami/equipment-pose';
 import { humanBoneAbsent } from '../render/human-anatomy-presentation';
 import { anestheticStage } from '../sim/anesthetic';
@@ -74,7 +74,7 @@ function visible(face: Face, variant: readonly [number, number, number, number],
   if (dye === PAWN_EYE_CLOSED) return !look.reconHelmet && expression==='sleep';
   if (dye === PAWN_EYE_CROSS) return !look.reconHelmet && expression==='dead';
   if (dye >= 200) return !look.reconHelmet && !!(variant[3] & (1 << (dye - 200)));
-  if (dye >= 100) return uncoveredHair(dye,apparelHeadgearCode(look)) && !!(variant[2] & (1 << (dye - 100)));
+  if (dye >= 100) return !!(variant[2] & (1 << (dye - 100)));
   if (dye === -2) return look.vest;
   if (dye === -3) return look.tribal && (look.silhouette === 2 || look.silhouette === 3);
   if (dye === ORIGAMI_DUSTER_DYE) return look.silhouette === 3;
@@ -115,17 +115,7 @@ function colorOf(face: Face, appearance: PawnAppearance, look: ApparelLook): num
 /** Same common-rig dimensions and jaw/torso regions as pawnMorph(...,true).
  * A still portrait keeps its neutral pose and has no cosmetic clock. */
 function morph(point: Vertex, bone: number, variant: readonly [number, number, number, number]): Vertex {
-  const [x, y, z] = point;
-  if (bone === 1) {
-    const head = variant[1], jaw = head % 3;
-    const width = (head % 6 >= 3 ? .87 : 1) * (head >= 6 ? .97 : 1)
-      * (y < (1.23+(1.18-1.04)/.30*.38)*HUMAN_REFERENCE_SCALE ? jaw === 1 ? .84 : jaw === 2 ? 1.12 : 1 : 1);
-    return [x * width, y, z];
-  }
-  const [shoulder, waist, hip, depth] = BODY_PROPORTIONS[variant[0]]!;
-  const torso = waist + (shoulder - waist) * Math.max(0, Math.min(1, (y - .76*HUMAN_REFERENCE_SCALE) / (.44*HUMAN_REFERENCE_SCALE)));
-  const factor = bone >= 4 ? hip : bone >= 2 ? shoulder : torso;
-  return [x * factor, y, z * depth];
+  return humanBindMorph(point,bone,variant[0],variant[1]);
 }
 
 /** The portrait projects the same weapon parts at the shader's resting pose.
@@ -164,7 +154,8 @@ function portraitUvTransform(uv:Face['uv'],points:readonly (readonly[number,numb
 }
 
 function makeSvg(appearance: PawnAppearance, look: ApparelLook, weaponItem: string | undefined, expression:PortraitExpression,limbMask:number): string {
-  const variant = appearanceShape(appearance);
+  const [body,head,hair,beard]=appearanceShape(appearance),headgear=apparelHeadgearCode(look);
+  const variant=[body,head,visibleHairMask(hair,headgear,headgear===0&&look.silhouette===4&&!look.jacket),beard] as const;
   const weaponDye = weaponVisual(weaponItem)?.dye;
   const polygons: { z: number; art: string }[] = [];
   const shaded = new Map<string, string>();
