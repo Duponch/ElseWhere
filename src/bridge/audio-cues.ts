@@ -20,7 +20,8 @@ import { resourceAt } from '../sim/farming.ts';
 import { AdditionalAudioEvents } from './audio-events-20261129';
 import {
   animalCallInterval, animalEatCue, animalStrikeCallDelay, animalVoiceCue, bigBashAnimal, constructionCue, dropCue,
-  ingestCue, meleeCue, productionCue, shotCue, type AnimalVoiceVerb, type GameSoundCueKind, type AdditionalWorldCueKind,
+  ingestCue, meleeCue, presentationHash, productionCue, RECREATION_CUES, shotCue,
+  type AnimalVoiceVerb, type GameSoundCueKind, type AdditionalWorldCueKind,
 } from '../audio/game-sounds.ts';
 
 type AnimalVoiceSpecies = Exclude<AnimalSpeciesId, 'snow-hare'>;
@@ -96,6 +97,13 @@ const EATING_CUE_INTERVAL_TICKS = [4, 5, 6, 7] as const;
 // Grazing is a sustained chew in Core (Toils_Ingest.ChewIngestible); a whole
 // herd must stay a soft background, so its contacts are sparser.
 const ANIMAL_EATING_CUE_INTERVAL_TICKS = [6, 7, 8, 9, 10] as const;
+// Core checks a 400-tick throw interval. Landing is about one second later
+// at the ordinary five-cell distance (60 Core ticks, six local ticks).
+const THROW_INTERVAL = 40;
+const THROW_FLIGHT = 6;
+const BILLIARDS_CONTACT = 30; // 300 Core ticks into a 600-tick shot.
+const pokerInterval = (pawnId: number, began: number, count: number): number =>
+  75 + presentationHash(pawnId, began, count) % 356; // Core 750–4300 ticks.
 
 type WorkObservation = { key: string; progress: number; nextCueTick: number; cueCount: number };
 type HaulObservation = { sourcePileId: number; phase: 'pickup' | 'deliver'; carryPileId: number | null;
@@ -469,6 +477,32 @@ export class AudioCueRecorder {
         if (station && (station.kind === 'research-bench' || station.kind === 'hi-tech-research-bench'))
           recordWork(pawn.id, `research:${station.id}`, task.worked, 'research.work', station.x, station.z,
             pawn.state === 'working', STATION_CUE_INTERVAL_TICKS);
+      } else if (pawn.state === 'recreating') {
+        const task = pawn.recreation.task;
+        if (task?.phase === 'active' && task.buildingId !== null && task.activity in RECREATION_CUES) {
+          const activity = task.activity as keyof typeof RECREATION_CUES;
+          const key = `leisure:${activity}:${task.buildingId}`;
+          const progress = task.activity === 'billiards' ? task.shot354 ?? 0 : task.elapsed;
+          const prior = previousWork.get(pawn.id);
+          const sameTask = prior?.key === key && progress >= prior.progress;
+          const began = world.tick - task.elapsed;
+          let cueCount = sameTask ? prior.cueCount : 0;
+          let nextCueTick = sameTask ? prior.nextCueTick : activity === 'poker' ? progress + pokerInterval(pawn.id, began, 0) : 0;
+          if (this.initialized && sameTask && progress > prior.progress) {
+            const throwing = activity === 'horseshoes' || activity === 'hoopstone';
+            const contact = throwing ? progress >= THROW_INTERVAL + THROW_FLIGHT &&
+              Math.floor((progress - THROW_FLIGHT) / THROW_INTERVAL) > Math.floor((prior.progress - THROW_FLIGHT) / THROW_INTERVAL)
+              : activity === 'billiards' ? prior.progress < BILLIARDS_CONTACT && progress >= BILLIARDS_CONTACT
+              : progress >= nextCueTick;
+            if (contact) {
+              if (activity === 'poker') nextCueTick = progress + pokerInterval(pawn.id, began, ++cueCount);
+              const source = throwing ? stationFor(task.buildingId) : pawn;
+              if (source) this.add({ id: `leisure:${world.tick}:${pawn.id}:${task.buildingId}`, tick: world.tick,
+                kind: RECREATION_CUES[activity], x: source.x, z: source.z });
+            }
+          }
+          work.set(pawn.id, { key, progress, nextCueTick, cueCount });
+        }
       }
       const strike = pawn.melee?.strike;
       if (strike) {

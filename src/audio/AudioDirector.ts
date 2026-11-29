@@ -4,7 +4,7 @@ import { selectContinuousSources, type ContinuousSource, type ContinuousEventInf
 import { cueHash, cueVariation, selectOneShots } from './selection';
 import { interfaceBurstRule, isWorldInterfaceCue, MAX_INTERFACE_VOICES, type InterfaceCueKind } from './interface-cues';
 import { applyManifestGainOffsets, emptyGainOffsets, type GainOffsets } from './gain-offsets';
-import { fallbackCue } from './game-sounds';
+import { fallbackCue, RECREATION_CUES } from './game-sounds';
 import { DECODED_BUDGET_BYTES, DecodedCache, warmKind } from './decoded-cache';
 
 export type { AudioCue } from './scheduler';
@@ -33,10 +33,15 @@ const CLUSTERED_KINDS = new Set([
   'cleaning.work', 'medical.tend', 'maintenance.work', 'deconstruction.work', 'firefighting.beat',
   'weapon.impact-ground', 'weapon.impact-barrier', 'weapon.impact-flesh',
   'building.complete', 'woodcutting.fell', 'farming.harvest-finish', 'medical.surgery',
+  ...Object.values(RECREATION_CUES),
 ]);
 /** Groups of the game sounds of 22 November: a busy colony layers at most this
  * many of them at once (grazing herds, many calls, several meals). */
-const GROUP_VOICES: Readonly<Record<string, number>> = { 'animal-eat': 2, 'animal-voice': 3, eating: 2, 'haul-drop': 3, construction: 3, crafting: 3 };
+const GROUP_VOICES: Readonly<Record<string, number>> = {
+  'animal-eat': 2, 'animal-voice': 3, eating: 2, 'haul-drop': 3, construction: 3, crafting: 3,
+  [RECREATION_CUES.horseshoes]: 1, [RECREATION_CUES.hoopstone]: 1,
+  [RECREATION_CUES.billiards]: 1, [RECREATION_CUES.poker]: 1,
+};
 function clusterGroup(kind: string): string | null {
   // An opening and closing door share one nearby acoustic patch.
   if (kind === 'door.open' || kind === 'door.close' || kind === 'autodoor.open' || kind === 'autodoor.close'

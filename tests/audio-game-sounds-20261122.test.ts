@@ -55,7 +55,7 @@ describe('Core sound tables', () => {
       expect(animalVoiceCue(bird, 1, 'hurt')).toBeUndefined();
       expect(animalVoiceCue(bird, 0, 'death')).toEqual({ kind: 'animal.call.chick', pitch: 1, volume: 1 });
     }
-    expect(animalVoiceCue('duck', 1, 'call')).toEqual({ kind: 'animal.call.bird', pitch: 1.2, volume: 1 });
+    expect(animalVoiceCue('duck', 1, 'call')).toEqual({ kind: 'animal.call.duck', pitch: 1.2, volume: 1 });
     expect(animalVoiceCue('cougar', 2, 'call')).toBeUndefined();
     expect(animalVoiceCue('cougar', 2, 'angry')?.kind).toBe('animal.angry.big-cat');
     expect(animalVoiceCue('muffalo', 0, 'call')).toEqual({ kind: 'animal.call.bovine', pitch: 1.6, volume: 0.8 });

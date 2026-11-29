@@ -36,17 +36,19 @@ function fixture(deferred = false, tracks: readonly MusicTrack[] = MUSIC_TRACKS)
 afterEach(() => vi.useRealTimers());
 
 describe('playlist V175', () => {
-  it('catalogue les treize titres réellement disponibles', () => {
+  it('catalogue les dix-neuf titres réellement disponibles', () => {
     expect(MUSIC_TRACKS.map(track => track.id)).toEqual([
       'aube', 'clairiere', 'atelier', 'sentier',
       'veille', 'lucioles', 'brume', 'constellations',
       'alerte', 'veilleurs',
       'hiver-des-vergers', 'la-route-des-sources', 'derriere-les-palissades',
+      'les-premieres-pousses', 'les-fenetres-eteintes', 'la-table-de-travail',
+      'par-le-chemin-creux', 'les-vergers-sans-voix', 'la-clairiere-apres-pluie',
     ]);
-    for (const [mood, count] of [['menu', 1], ['day', 1], ['night', 3], ['any', 5], ['tension', 3]] as const) {
+    for (const [mood, count] of [['menu', 1], ['day', 2], ['night', 4], ['any', 9], ['tension', 3]] as const) {
       expect(MUSIC_TRACKS.filter(track => track.mood === mood)).toHaveLength(count);
     }
-    expect(new Set(MUSIC_TRACKS.map(track => track.src)).size).toBe(13);
+    expect(new Set(MUSIC_TRACKS.map(track => track.src)).size).toBe(19);
   });
 
   it('pondère le tirage initial et applique les contraintes Core', () => {
@@ -63,7 +65,7 @@ describe('playlist V175', () => {
       ['night', 'twilight', 'day', 'day', 'twilight', 'night']);
     expect(chooseMusicTrack('twilight', [], MUSIC_TRACKS, false, () => 0)?.mood).toBe('any');
     expect(chooseMusicTrack('day', [], MUSIC_TRACKS, false, () => 0)?.id).toBe('clairiere');
-    expect(chooseMusicTrack('day', [], MUSIC_TRACKS, false, () => 0.99)?.id).toBe('la-route-des-sources');
+    expect(chooseMusicTrack('day', [], MUSIC_TRACKS, false, () => 0.99)?.id).toBe('la-clairiere-apres-pluie');
   });
 
   it('garde les sept dernières lectures entre les contextes', () => {

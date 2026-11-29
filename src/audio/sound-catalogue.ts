@@ -14,7 +14,7 @@ export const SOUND_FAMILIES: readonly { id: SoundFamilyId; label: string }[] = [
   { id: 'work', label: 'Travaux et gestes des colons' },
   { id: 'buildings', label: 'Bâtiments, portes et machines' },
   { id: 'combat', label: 'Combat' },
-  { id: 'creatures', label: 'Douleur et mort des humains et des animaux' },
+  { id: 'creatures', label: 'Voix et repas des animaux, voix humaines' },
   { id: 'environment', label: 'Météo et ambiance' },
   { id: 'other', label: 'Autres sons' },
 ];
@@ -24,7 +24,7 @@ export const MUSIC_MOOD_LABELS: Record<MusicMood, string> = {
 };
 
 const WORK = ['mining', 'woodcutting', 'construction', 'cooking', 'crafting', 'tailoring', 'butchering', 'research',
-  'haul', 'farming', 'eating', 'cleaning', 'medical', 'maintenance', 'deconstruction', 'firefighting'];
+  'haul', 'farming', 'eating', 'cleaning', 'medical', 'maintenance', 'deconstruction', 'firefighting', 'recreation'];
 const BUILDINGS = ['door', 'autodoor', 'fencegate', 'power', 'machine', 'building'];
 const NOTIFICATION_UI = new Set(['ui.threat', 'ui.colonist-death', 'ui.colonist-downed', 'ui.research-complete']);
 
@@ -43,6 +43,11 @@ export function soundFamily(kind: string): SoundFamilyId {
 
 /** Where a sound is heard in a game (French, shown on the page). */
 const HINTS: Record<string, string> = {
+  'ui.research-start': 'Lancement d’une recherche accepté.',
+  'recreation.horseshoes': 'Fer à cheval retombé près du piquet.',
+  'recreation.hoopstone': 'Pierre retombée dans l’anneau de lancer.',
+  'recreation.billiards': 'Coup de queue pendant une partie de billard.',
+  'recreation.poker': 'Jetons pendant une partie de poker.',
   'building.collapse-wood': 'Ouvrage en bois détruit.',
   'building.collapse-masonry': 'Ouvrage maçonné détruit.',
   'building.collapse-metal': 'Ouvrage métallique détruit.',
@@ -185,6 +190,7 @@ const VOICE_FAMILY_LABELS: Record<string, string> = {
   pachyderm: 'éléphants, rhinocéros et mégaparesseux', boar: 'sangliers', rodent: 'lièvres et rongeurs', bird: 'canards',
   chick: 'poussins (petits des oiseaux)', reptile: 'reptiles', insect: 'insectes géants', primate: 'singes',
   herbivore: 'herbivores', 'predator-large': 'grands prédateurs', 'predator-small': 'petits carnivores',
+  duck: 'canards', bison: 'bisons', horse: 'chevaux', donkey: 'ânes',
 };
 const VOICE_VERBS: Record<string, string> = { call: 'Cri spontané', angry: 'Cri agressif', hurt: 'Cri de douleur', death: 'Cri de mort', eat: 'Repas' };
 
@@ -236,15 +242,17 @@ const records = (value: unknown, key: string): Record<string, unknown>[] => {
 
 /** File name → measured level, from the calibration logs (first source wins:
  * the most recent pass measured the published file itself). */
-export function calibrationIndex(sources: { pcm20261129?: unknown; pcmG1127?: unknown; pcm20261122?: unknown; pcmG1122?: unknown; pcmV175?: unknown; pcmV196?: unknown; processing?: unknown }): Map<string, LevelMeasure> {
+export function calibrationIndex(sources: { pcmYes1129?: unknown; pcm20261129?: unknown; pcmG1127?: unknown; pcm20261122?: unknown; pcmG1122?: unknown; pcmV175?: unknown; pcmV196?: unknown; processing?: unknown }): Map<string, LevelMeasure> {
   const index = new Map<string, LevelMeasure>();
   const add = (file: unknown, measure: LevelMeasure): void => {
     if (typeof file === 'string' && !index.has(file) && (measure.rmsDbfs !== undefined || measure.peakDbfs !== undefined)) index.set(file, measure);
   };
-  for (const item of records(sources.pcm20261129, 'files'))
-    add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufsUngated), source: 'calibrage du 29 novembre' });
-  for (const item of records(sources.pcm20261129, 'music'))
-    add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufs), source: 'calibrage du 29 novembre' });
+  for (const measures of [sources.pcmYes1129, sources.pcm20261129]) {
+    for (const item of records(measures, 'files'))
+      add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufsUngated), source: 'calibrage du 29 novembre' });
+    for (const item of records(measures, 'music'))
+      add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufs), source: 'calibrage du 29 novembre' });
+  }
   for (const item of records(sources.pcmG1127, 'files'))
     add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufsUngated), source: 'calibrage des boucles du 27 novembre' });
   for (const item of records(sources.pcm20261122, 'files'))
@@ -268,7 +276,7 @@ export function buildSoundCatalogue(manifest: AudioManifest, tracks: readonly Mu
   let takes = 0, measuredTakes = 0;
   for (const kind of Object.keys(manifest.events).sort()) {
     const event = manifest.events[kind]!;
-    const novemberDay = event.variants.some(variant => variant.src.includes('-g1129-')) ? 29
+    const novemberDay = event.variants.some(variant => /-(?:g1129|yes1129)-/.test(variant.src)) ? 29
       : event.variants.some(variant => variant.src.includes('-g1127-')) ? 27
       : event.variants.some(variant => /-[cg]1122-/.test(variant.src)) ? 22 : undefined;
     const entry: SoundEntry = {

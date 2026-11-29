@@ -3426,6 +3426,149 @@
       "gain": 1,
       "loop": true,
       "spatial": false
+    },
+    "animal.call.duck": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/animal-call-duck-yes1129-take-2-cal.mp3",
+          "gain": 1.265
+        }
+      ],
+      "gain": 0.6667,
+      "maxDistance": 26,
+      "loop": false
+    },
+    "animal.call.bison": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/animal-call-bison-yes1129-take-1-cal.mp3",
+          "gain": 0.34
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 26,
+      "loop": false
+    },
+    "animal.call.horse": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/animal-call-horse-yes1129-take-1-cal.mp3",
+          "gain": 0.591
+        }
+      ],
+      "gain": 0.7167,
+      "maxDistance": 26,
+      "loop": false
+    },
+    "animal.call.donkey": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/animal-call-donkey-yes1129-take-1-cal.mp3",
+          "gain": 0.776
+        }
+      ],
+      "gain": 0.6833,
+      "maxDistance": 26,
+      "loop": false
+    },
+    "animal.hurt.duck": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/animal-hurt-duck-yes1129-take-2-cal.mp3",
+          "gain": 0.35
+        }
+      ],
+      "gain": 0.7313,
+      "maxDistance": 26,
+      "loop": false
+    },
+    "animal.death.duck": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/animal-death-duck-yes1129-take-2-cal.mp3",
+          "gain": 0.494
+        }
+      ],
+      "gain": 0.893,
+      "maxDistance": 26,
+      "loop": false
+    },
+    "animal.hurt.bison": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/animal-hurt-bison-yes1129-take-1-cal.mp3",
+          "gain": 0.956
+        }
+      ],
+      "gain": 0.8383,
+      "maxDistance": 26,
+      "loop": false
+    },
+    "animal.death.bison": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/animal-death-bison-yes1129-take-2-cal.mp3",
+          "gain": 0.362
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 26,
+      "loop": false
+    },
+    "recreation.horseshoes": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/recreation-horseshoes-yes1129-take-2-cal.mp3",
+          "gain": 0.398
+        }
+      ],
+      "gain": 0.6222,
+      "maxDistance": 16,
+      "loop": false
+    },
+    "recreation.billiards": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/recreation-billiards-yes1129-take-1-cal.mp3",
+          "gain": 0.393
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 16,
+      "loop": false
+    },
+    "recreation.poker": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/recreation-poker-yes1129-take-1-cal.mp3",
+          "gain": 0.76
+        }
+      ],
+      "gain": 0.4839,
+      "maxDistance": 16,
+      "loop": false
+    },
+    "recreation.hoopstone": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/recreation-hoopstone-yes1129-take-2-cal.mp3",
+          "gain": 0.484
+        }
+      ],
+      "gain": 0.4148,
+      "maxDistance": 16,
+      "loop": false
+    },
+    "ui.research-start": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ui-research-start-yes1129-take-1-cal.mp3",
+          "gain": 3.087
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
     }
   }
 }

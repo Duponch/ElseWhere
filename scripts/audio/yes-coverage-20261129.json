@@ -1,0 +1,6430 @@
+{
+  "version": 1,
+  "date": "2026-11-29",
+  "référence": {
+    "colonie": "Yes",
+    "versionSauvegarde": "1.6.4633 rev1261",
+    "versionDefs": "1.6.4871 rev590",
+    "biome": "TemperateForest",
+    "météo": "Clear",
+    "météoPrécédente": "Clear",
+    "conteuse": "Phoebe",
+    "difficulté": "Easy",
+    "saison": "Été"
+  },
+  "méthode": [
+    "Relevé avant ce lot. Inventaire agrégé en mémoire depuis le fichier privé original, ouvert en lecture seule. Les stocks, tenues et armes incluses donnent des usages possibles, les travaux en cours donnent des occurrences confirmées.",
+    "Les SoundDef existent dans le Core installé. Références des defs héritées, des effets associés, des projectiles et des sons attachés par code (audit Core du premier lot).",
+    "Croisement du manifeste publié, des cues Worker, des sélecteurs de game-sounds et des ambiances et commandes client. Couvert indique un équivalent joué, générique un échantillon partagé ou une adaptation, manquant l’absence de cue correspondant.",
+    "Les incidents sont une exposition plausible sur une session prolongée avec Phoebe. Les sons répertoriés n’impliquent aucune occurrence forcée. Une même SoundDef peut apparaître dans plusieurs familles.",
+    "Les mécaniques représentées seulement en partie et les sons non câblés, même s’ils ont un équivalent sur disque, restent des lacunes. Les sons de pose, de dégâts et de fonctionnement sont distingués."
+  ],
+  "inventaire": {
+    "bâtiments": {
+      "Table1x2c": 2,
+      "Bed": 12,
+      "Urn": 24,
+      "WallLamp": 32,
+      "Wall": 1007,
+      "Door": 49,
+      "Column": 12,
+      "Sandbags": 69,
+      "DiningChair": 25,
+      "PassiveCooler": 17,
+      "PlantPot": 13,
+      "Cooler": 4,
+      "PowerConduit": 283,
+      "PenMarker": 1,
+      "Fence": 154,
+      "FenceGate": 1,
+      "Marble": 9,
+      "EggBox": 1,
+      "AnimalFlap": 2,
+      "SculptureSmall": 4,
+      "FirefoamPopper": 2,
+      "Heater": 9,
+      "Vent": 13,
+      "AnimalSleepingSpot": 81,
+      "Barricade": 16,
+      "Turret_MiniTurret": 3,
+      "HorseshoesPin": 1,
+      "EndTable": 12,
+      "StandingLamp": 15,
+      "Armchair": 3,
+      "ShelfSmall": 14,
+      "Limestone": 3,
+      "MineableGold": 17,
+      "SculptureLarge": 10,
+      "Turret_FoamTurret": 4,
+      "Autodoor": 3,
+      "BookcaseSmall": 2,
+      "ChessTable": 1,
+      "AnimalSleepingBox": 1,
+      "FloodLight": 1,
+      "OrbitalTradeBeacon": 1,
+      "TubeTelevision": 1,
+      "MineableSteel": 10,
+      "DeepDrill": 2,
+      "CaravanPackingSpot": 1,
+      "TransportPod": 1,
+      "HiddenConduit": 138,
+      "Campfire": 1,
+      "VitalsMonitor": 1,
+      "AncientCryptosleepCasket": 2,
+      "Sarcophagus": 7,
+      "Shelf": 67,
+      "Battery": 3,
+      "Grave": 1,
+      "Couch": 8,
+      "Bookcase": 1,
+      "PodLauncher": 1,
+      "HospitalBed": 1,
+      "ToolCabinet": 2,
+      "Dresser": 1,
+      "MarriageSpot": 1,
+      "SteleLarge": 4,
+      "Table2x2c": 10,
+      "SteamGeyser": 6,
+      "DoubleBed": 2,
+      "Turret_Mortar": 1,
+      "RoyalBed": 1,
+      "Turret_Autocannon": 3,
+      "ShipChunk": 1,
+      "MultiAnalyzer": 1,
+      "PokerTable": 1,
+      "Turret_Sniper": 1,
+      "TableButcher": 1,
+      "ElectricSmithy": 1,
+      "ElectricStove": 1,
+      "TableMachining": 1,
+      "ElectricTailoringBench": 1,
+      "ElectricSmelter": 1,
+      "TableSculpting": 1,
+      "TableStonecutter": 1,
+      "Brewery": 1,
+      "BiofuelRefinery": 1,
+      "BilliardsTable": 1,
+      "HydroponicsBasin": 1,
+      "SteleGrand": 5,
+      "LongRangeMineralScanner": 1,
+      "GroundPenetratingScanner": 1,
+      "HiTechResearchBench": 1,
+      "FabricationBench": 1,
+      "SolarGenerator": 1,
+      "WindTurbine": 1,
+      "GeothermalGenerator": 2,
+      "SculptureGrand": 1
+    },
+    "matériauxConstruits": {
+      "BlocksGranite": 13,
+      "BlocksLimestone": 104,
+      "BlocksSlate": 95,
+      "Steel": 358,
+      "WoodLog": 845,
+      "BlocksSandstone": 59,
+      "BlocksMarble": 5,
+      "Cloth": 60,
+      "Leather_Plain": 4,
+      "WoolBison": 18,
+      "Uranium": 1
+    },
+    "tenues": {
+      "Apparel_Jacket": 13,
+      "Apparel_CollarShirt": 25,
+      "Apparel_Pants": 27,
+      "Apparel_Parka": 19,
+      "Apparel_CowboyHat": 18,
+      "Apparel_BowlerHat": 4,
+      "Apparel_BasicShirt": 13,
+      "Apparel_TribalA": 3,
+      "Apparel_Duster": 26,
+      "Apparel_FlakPants": 2,
+      "Apparel_Tuque": 8,
+      "Apparel_ClothMask": 11,
+      "Apparel_ShieldBelt": 7,
+      "Apparel_WarVeil": 4,
+      "Apparel_FlakVest": 6,
+      "Apparel_AdvancedHelmet": 5,
+      "Apparel_PlateArmor": 1
+    },
+    "armes": {
+      "Bow_Recurve": 3,
+      "Gun_Revolver": 7,
+      "Gun_Autopistol": 3,
+      "Gun_MachinePistol": 4,
+      "MeleeWeapon_Knife": 2,
+      "MeleeWeapon_Spear": 1,
+      "ThrumboHorn": 1,
+      "Gun_BoltActionRifle": 2,
+      "MeleeWeapon_Club": 4,
+      "Gun_IncendiaryLauncher": 1,
+      "Gun_LMG": 1,
+      "WoodLog": 11,
+      "Gun_ChargeLance": 1,
+      "Gun_InfernoCannon": 1,
+      "MeleeWeapon_Ikwa": 1,
+      "Gun_AssaultRifle": 1,
+      "Gun_PumpShotgun": 1,
+      "Gun_SniperRifle": 1,
+      "MeleeWeapon_LongSword": 1,
+      "Gun_MiniTurret": 3,
+      "Gun_TurretFoam": 4,
+      "Artillery_Mortar": 1,
+      "Gun_AutocannonTurret": 3,
+      "Gun_TurretSniper": 1
+    },
+    "travauxActifs": {
+      "GotoWander": 81,
+      "Research": 1,
+      "Wait_MaintainPosture": 8,
+      "Wait_Wander": 55,
+      "Clean": 1,
+      "HaulToCell": 6,
+      "DoBill": 2,
+      "Mate": 2,
+      "Wait": 1,
+      "Harvest": 1,
+      "Play_Horseshoes": 1,
+      "Play_Chess": 1,
+      "LayDown": 2
+    },
+    "factures": {
+      "BurnDrugs": 1,
+      "ButcherCorpseFlesh": 1,
+      "CookMealFineBulk": 1,
+      "Make_PemmicanBulk": 1,
+      "Make_Shell_Firefoam": 1,
+      "Make_Shell_HighExplosive": 1,
+      "Make_Apparel_ShieldBelt": 1,
+      "Make_Apparel_AdvancedHelmet": 1,
+      "Make_Gun_SniperRifle": 1,
+      "Make_Apparel_CollarShirt": 1,
+      "Make_Apparel_Pants": 2,
+      "Make_Apparel_Jacket": 1,
+      "Make_Apparel_CowboyHat": 1,
+      "Make_Apparel_Parka": 1,
+      "Make_Apparel_Duster": 1,
+      "Make_Apparel_WarVeil": 1,
+      "Make_Apparel_ClothMask": 1,
+      "Make_Apparel_BasicShirt": 1,
+      "ExtractMetalFromSlag": 1,
+      "Make_SculptureLarge": 1,
+      "Make_SculptureSmall": 1,
+      "Make_SculptureGrand": 1,
+      "Make_StoneBlocksSandstone": 1,
+      "Make_StoneBlocksGranite": 2,
+      "Make_StoneBlocksLimestone": 1,
+      "Make_StoneBlocksSlate": 1,
+      "Make_StoneBlocksMarble": 1,
+      "Make_StoneBlocksAny": 1,
+      "Make_Wort": 1,
+      "Make_ChemfuelFromWood": 1,
+      "Make_ChemfuelFromOrganics": 1,
+      "Make_BionicLeg": 1,
+      "Make_ComponentIndustrial": 1,
+      "Make_Apparel_ArmorRecon": 1,
+      "Make_Apparel_ArmorHelmetRecon": 1
+    },
+    "sols": {
+      "Soil": 47386,
+      "Gravel": 4901,
+      "Marble_Rough": 3102,
+      "Limestone_Rough": 1822,
+      "SoilRich": 2211,
+      "TileSlate": 199,
+      "FlagstoneGranite": 41,
+      "TileSandstone": 102,
+      "TileLimestone": 139,
+      "Mud": 527,
+      "FlagstoneMarble": 14,
+      "WaterShallow": 432,
+      "WoodPlankFloor": 929,
+      "StrawMatting": 20,
+      "non résolu": 222,
+      "SterileTile": 18,
+      "TileMarble": 246,
+      "FlagstoneSlate": 109,
+      "TileGranite": 26,
+      "FlagstoneSandstone": 34,
+      "AncientTile": 16,
+      "AncientConcrete": 4
+    },
+    "animaux": [
+      {
+        "definition": "Alpaca",
+        "effectif": 9,
+        "elsewhere": "alpaca",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Elk_Call",
+            "angry": "Pawn_Elk_Angry",
+            "hurt": "Pawn_Elk_Wounded",
+            "death": "Pawn_Elk_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Elk_Call",
+            "angry": "Pawn_Elk_Angry",
+            "hurt": "Pawn_Elk_Wounded",
+            "death": "Pawn_Elk_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Elk_Call",
+            "angry": "Pawn_Elk_Angry",
+            "hurt": "Pawn_Elk_Wounded",
+            "death": "Pawn_Elk_Death"
+          }
+        ],
+        "repas": "Herbivore_Eat"
+      },
+      {
+        "definition": "Bear_Grizzly",
+        "effectif": 1,
+        "elsewhere": "grizzly-bear",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Bear_Call",
+            "angry": "Pawn_Bear_Angry",
+            "hurt": "Pawn_Bear_Injured",
+            "death": "Pawn_Bear_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Bear_Call",
+            "angry": "Pawn_Bear_Angry",
+            "hurt": "Pawn_Bear_Injured",
+            "death": "Pawn_Bear_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Bear_Call",
+            "angry": "Pawn_Bear_Angry",
+            "hurt": "Pawn_Bear_Injured",
+            "death": "Pawn_Bear_Death"
+          }
+        ],
+        "repas": "PredatorLarge_Eat"
+      },
+      {
+        "definition": "Bison",
+        "effectif": 28,
+        "elsewhere": "bison",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Bison_Call",
+            "angry": "Pawn_Bison_Angry",
+            "hurt": "Pawn_Bison_Wounded",
+            "death": "Pawn_Bison_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Bison_Call",
+            "angry": "Pawn_Bison_Angry",
+            "hurt": "Pawn_Bison_Wounded",
+            "death": "Pawn_Bison_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Bison_Call",
+            "angry": "Pawn_Bison_Angry",
+            "hurt": "Pawn_Bison_Wounded",
+            "death": "Pawn_Bison_Death"
+          }
+        ],
+        "repas": "Herbivore_Eat"
+      },
+      {
+        "definition": "Boomalope",
+        "effectif": 6,
+        "elsewhere": "boomalope",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Muffalo_Call",
+            "angry": "Pawn_Muffalo_Angry",
+            "hurt": "Pawn_Muffalo_Wounded",
+            "death": "Pawn_Muffalo_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Muffalo_Call",
+            "angry": "Pawn_Muffalo_Angry",
+            "hurt": "Pawn_Muffalo_Wounded",
+            "death": "Pawn_Muffalo_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Muffalo_Call",
+            "angry": "Pawn_Muffalo_Angry",
+            "hurt": "Pawn_Muffalo_Wounded",
+            "death": "Pawn_Muffalo_Death"
+          }
+        ],
+        "repas": "Herbivore_Eat"
+      },
+      {
+        "definition": "Boomrat",
+        "effectif": 2,
+        "elsewhere": "boomrat",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Boomrat_Call",
+            "angry": "Pawn_Boomrat_Angry",
+            "hurt": "Pawn_Boomrat_Wounded",
+            "death": "Pawn_Boomrat_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Boomrat_Call",
+            "angry": "Pawn_Boomrat_Angry",
+            "hurt": "Pawn_Boomrat_Wounded",
+            "death": "Pawn_Boomrat_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Boomrat_Call",
+            "angry": "Pawn_Boomrat_Angry",
+            "hurt": "Pawn_Boomrat_Wounded",
+            "death": "Pawn_Boomrat_Death"
+          }
+        ],
+        "repas": "Rodent_Eat"
+      },
+      {
+        "definition": "Deer",
+        "effectif": 4,
+        "elsewhere": "deer",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Deer_Call",
+            "angry": "Pawn_Deer_Angry",
+            "hurt": "Pawn_Deer_Wounded",
+            "death": "Pawn_Deer_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Deer_Call",
+            "angry": "Pawn_Deer_Angry",
+            "hurt": "Pawn_Deer_Wounded",
+            "death": "Pawn_Deer_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Deer_Call",
+            "angry": "Pawn_Deer_Angry",
+            "hurt": "Pawn_Deer_Wounded",
+            "death": "Pawn_Deer_Death"
+          }
+        ],
+        "repas": "Herbivore_Eat"
+      },
+      {
+        "definition": "Donkey",
+        "effectif": 1,
+        "elsewhere": "donkey",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Donkey_Call",
+            "angry": "Pawn_Donkey_Angry",
+            "hurt": "Pawn_Donkey_Wounded",
+            "death": "Pawn_Donkey_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Donkey_Call",
+            "angry": "Pawn_Donkey_Angry",
+            "hurt": "Pawn_Donkey_Wounded",
+            "death": "Pawn_Donkey_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Donkey_Call",
+            "angry": "Pawn_Donkey_Angry",
+            "hurt": "Pawn_Donkey_Wounded",
+            "death": "Pawn_Donkey_Death"
+          }
+        ],
+        "repas": "Herbivore_Eat"
+      },
+      {
+        "definition": "Duck",
+        "effectif": 40,
+        "elsewhere": "duck",
+        "voix": [
+          {
+            "stade": "AnimalBabyTiny",
+            "call": "Pawn_Chick_Call",
+            "angry": "Pawn_Chick_Call",
+            "hurt": "Pawn_Chick_Call",
+            "death": "Pawn_Chick_Call"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Duck_Call",
+            "angry": "Pawn_Duck_Angry",
+            "hurt": "Pawn_Duck_Wounded",
+            "death": "Pawn_Duck_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Duck_Call",
+            "angry": "Pawn_Duck_Angry",
+            "hurt": "Pawn_Duck_Wounded",
+            "death": "Pawn_Duck_Death"
+          }
+        ],
+        "repas": "Bird_Eat"
+      },
+      {
+        "definition": "Goat",
+        "effectif": 16,
+        "elsewhere": "goat",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Goat_Call",
+            "angry": "Pawn_Goat_Angry",
+            "hurt": "Pawn_Goat_Wounded",
+            "death": "Pawn_Goat_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Goat_Call",
+            "angry": "Pawn_Goat_Angry",
+            "hurt": "Pawn_Goat_Wounded",
+            "death": "Pawn_Goat_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Goat_Call",
+            "angry": "Pawn_Goat_Angry",
+            "hurt": "Pawn_Goat_Wounded",
+            "death": "Pawn_Goat_Death"
+          }
+        ],
+        "repas": "Herbivore_Eat"
+      },
+      {
+        "definition": "GuineaPig",
+        "effectif": 2,
+        "elsewhere": "guinea-pig",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_GuineaPig_Call",
+            "angry": "Pawn_GuineaPig_Angry",
+            "hurt": "Pawn_GuineaPig_Wounded",
+            "death": "Pawn_GuineaPig_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_GuineaPig_Call",
+            "angry": "Pawn_GuineaPig_Angry",
+            "hurt": "Pawn_GuineaPig_Wounded",
+            "death": "Pawn_GuineaPig_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_GuineaPig_Call",
+            "angry": "Pawn_GuineaPig_Angry",
+            "hurt": "Pawn_GuineaPig_Wounded",
+            "death": "Pawn_GuineaPig_Death"
+          }
+        ],
+        "repas": "Rodent_Eat"
+      },
+      {
+        "definition": "Hare",
+        "effectif": 1,
+        "elsewhere": "hare",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Hare_Call",
+            "angry": "Pawn_Hare_Angry",
+            "hurt": "Pawn_Hare_Wounded",
+            "death": "Pawn_Hare_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Hare_Call",
+            "angry": "Pawn_Hare_Angry",
+            "hurt": "Pawn_Hare_Wounded",
+            "death": "Pawn_Hare_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Hare_Call",
+            "angry": "Pawn_Hare_Angry",
+            "hurt": "Pawn_Hare_Wounded",
+            "death": "Pawn_Hare_Death"
+          }
+        ],
+        "repas": "Rodent_Eat"
+      },
+      {
+        "definition": "Horse",
+        "effectif": 2,
+        "elsewhere": "horse",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Horse_Call",
+            "angry": "Pawn_Horse_Angry",
+            "hurt": "Pawn_Horse_Wounded",
+            "death": "Pawn_Horse_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Horse_Call",
+            "angry": "Pawn_Horse_Angry",
+            "hurt": "Pawn_Horse_Wounded",
+            "death": "Pawn_Horse_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Horse_Call",
+            "angry": "Pawn_Horse_Angry",
+            "hurt": "Pawn_Horse_Wounded",
+            "death": "Pawn_Horse_Death"
+          }
+        ],
+        "repas": "Herbivore_Eat"
+      },
+      {
+        "definition": "Husky",
+        "effectif": 1,
+        "elsewhere": "husky",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Dog_Call",
+            "angry": "Pawn_Dog_Angry",
+            "hurt": "Pawn_Dog_Injured",
+            "death": "Pawn_Dog_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Dog_Call",
+            "angry": "Pawn_Dog_Angry",
+            "hurt": "Pawn_Dog_Injured",
+            "death": "Pawn_Dog_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Dog_Call",
+            "angry": "Pawn_Dog_Angry",
+            "hurt": "Pawn_Dog_Injured",
+            "death": "Pawn_Dog_Death"
+          }
+        ],
+        "repas": "PredatorSmall_Eat"
+      },
+      {
+        "definition": "Ibex",
+        "effectif": 6,
+        "elsewhere": "ibex",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Deer_Call",
+            "angry": "Pawn_Deer_Angry",
+            "hurt": "Pawn_Deer_Wounded",
+            "death": "Pawn_Deer_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Deer_Call",
+            "angry": "Pawn_Deer_Angry",
+            "hurt": "Pawn_Deer_Wounded",
+            "death": "Pawn_Deer_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Deer_Call",
+            "angry": "Pawn_Deer_Angry",
+            "hurt": "Pawn_Deer_Wounded",
+            "death": "Pawn_Deer_Death"
+          }
+        ],
+        "repas": "Herbivore_Eat"
+      },
+      {
+        "definition": "LabradorRetriever",
+        "effectif": 1,
+        "elsewhere": "labrador-retriever",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Dog_Call",
+            "angry": "Pawn_Dog_Angry",
+            "hurt": "Pawn_Dog_Injured",
+            "death": "Pawn_Dog_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Dog_Call",
+            "angry": "Pawn_Dog_Angry",
+            "hurt": "Pawn_Dog_Injured",
+            "death": "Pawn_Dog_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Dog_Call",
+            "angry": "Pawn_Dog_Angry",
+            "hurt": "Pawn_Dog_Injured",
+            "death": "Pawn_Dog_Death"
+          }
+        ],
+        "repas": "PredatorSmall_Eat"
+      },
+      {
+        "definition": "Muffalo",
+        "effectif": 1,
+        "elsewhere": "muffalo",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Muffalo_Call",
+            "angry": "Pawn_Muffalo_Angry",
+            "hurt": "Pawn_Muffalo_Wounded",
+            "death": "Pawn_Muffalo_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Muffalo_Call",
+            "angry": "Pawn_Muffalo_Angry",
+            "hurt": "Pawn_Muffalo_Wounded",
+            "death": "Pawn_Muffalo_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Muffalo_Call",
+            "angry": "Pawn_Muffalo_Angry",
+            "hurt": "Pawn_Muffalo_Wounded",
+            "death": "Pawn_Muffalo_Death"
+          }
+        ],
+        "repas": "Herbivore_Eat"
+      },
+      {
+        "definition": "Pig",
+        "effectif": 9,
+        "elsewhere": "pig",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Wildboar_Call",
+            "angry": "Pawn_Wildboar_Angry",
+            "hurt": "Pawn_Wildboar_Wounded",
+            "death": "Pawn_Wildboar_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Wildboar_Call",
+            "angry": "Pawn_Wildboar_Angry",
+            "hurt": "Pawn_Wildboar_Wounded",
+            "death": "Pawn_Wildboar_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Wildboar_Call",
+            "angry": "Pawn_Wildboar_Angry",
+            "hurt": "Pawn_Wildboar_Wounded",
+            "death": "Pawn_Wildboar_Death"
+          }
+        ],
+        "repas": "Herbivore_Eat"
+      },
+      {
+        "definition": "Raccoon",
+        "effectif": 3,
+        "elsewhere": "raccoon",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Boomrat_Call",
+            "angry": "Pawn_Boomrat_Angry",
+            "hurt": "Pawn_Boomrat_Wounded",
+            "death": "Pawn_Boomrat_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Boomrat_Call",
+            "angry": "Pawn_Boomrat_Angry",
+            "hurt": "Pawn_Boomrat_Wounded",
+            "death": "Pawn_Boomrat_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Boomrat_Call",
+            "angry": "Pawn_Boomrat_Angry",
+            "hurt": "Pawn_Boomrat_Wounded",
+            "death": "Pawn_Boomrat_Death"
+          }
+        ],
+        "repas": "Rodent_Eat"
+      },
+      {
+        "definition": "Rat",
+        "effectif": 5,
+        "elsewhere": "rat",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Boomrat_Call",
+            "angry": "Pawn_Boomrat_Angry",
+            "hurt": "Pawn_Boomrat_Wounded",
+            "death": "Pawn_Boomrat_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Boomrat_Call",
+            "angry": "Pawn_Boomrat_Angry",
+            "hurt": "Pawn_Boomrat_Wounded",
+            "death": "Pawn_Boomrat_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Boomrat_Call",
+            "angry": "Pawn_Boomrat_Angry",
+            "hurt": "Pawn_Boomrat_Wounded",
+            "death": "Pawn_Boomrat_Death"
+          }
+        ],
+        "repas": "Rodent_Eat"
+      },
+      {
+        "definition": "Squirrel",
+        "effectif": 4,
+        "elsewhere": "squirrel",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Rodent_Call",
+            "angry": "Pawn_Rodent_Angry",
+            "hurt": "Pawn_Rodent_Wounded",
+            "death": "Pawn_Rodent_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Rodent_Call",
+            "angry": "Pawn_Rodent_Angry",
+            "hurt": "Pawn_Rodent_Wounded",
+            "death": "Pawn_Rodent_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Rodent_Call",
+            "angry": "Pawn_Rodent_Angry",
+            "hurt": "Pawn_Rodent_Wounded",
+            "death": "Pawn_Rodent_Death"
+          }
+        ],
+        "repas": "Rodent_Eat"
+      },
+      {
+        "definition": "Thrumbo",
+        "effectif": 1,
+        "elsewhere": "thrumbo",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Thrumbo_Call",
+            "angry": "Pawn_Thrumbo_Angry",
+            "hurt": "Pawn_Thrumbo_Pain",
+            "death": "Pawn_Thrumbo_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Thrumbo_Call",
+            "angry": "Pawn_Thrumbo_Angry",
+            "hurt": "Pawn_Thrumbo_Pain",
+            "death": "Pawn_Thrumbo_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Thrumbo_Call",
+            "angry": "Pawn_Thrumbo_Angry",
+            "hurt": "Pawn_Thrumbo_Pain",
+            "death": "Pawn_Thrumbo_Death"
+          }
+        ],
+        "repas": "Herbivore_Eat"
+      },
+      {
+        "definition": "Tortoise",
+        "effectif": 1,
+        "elsewhere": "tortoise",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Tortoise_Call",
+            "angry": "Pawn_Tortoise_Angry",
+            "hurt": "Pawn_Tortoise_Wounded",
+            "death": "Pawn_Tortoise_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Tortoise_Call",
+            "angry": "Pawn_Tortoise_Angry",
+            "hurt": "Pawn_Tortoise_Wounded",
+            "death": "Pawn_Tortoise_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Tortoise_Call",
+            "angry": "Pawn_Tortoise_Angry",
+            "hurt": "Pawn_Tortoise_Wounded",
+            "death": "Pawn_Tortoise_Death"
+          }
+        ],
+        "repas": "Reptile_Eat"
+      },
+      {
+        "definition": "Turkey",
+        "effectif": 2,
+        "elsewhere": "turkey",
+        "voix": [
+          {
+            "stade": "AnimalBabyTiny",
+            "call": "Pawn_Chick_Call",
+            "angry": "Pawn_Chick_Call",
+            "hurt": "Pawn_Chick_Call",
+            "death": "Pawn_Chick_Call"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": null,
+            "angry": null,
+            "hurt": null,
+            "death": null
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": null,
+            "angry": null,
+            "hurt": null,
+            "death": null
+          }
+        ],
+        "repas": "Bird_Eat"
+      },
+      {
+        "definition": "WildBoar",
+        "effectif": 4,
+        "elsewhere": "wild-boar",
+        "voix": [
+          {
+            "stade": "AnimalBaby",
+            "call": "Pawn_Wildboar_Call",
+            "angry": "Pawn_Wildboar_Angry",
+            "hurt": "Pawn_Wildboar_Wounded",
+            "death": "Pawn_Wildboar_Death"
+          },
+          {
+            "stade": "AnimalJuvenile",
+            "call": "Pawn_Wildboar_Call",
+            "angry": "Pawn_Wildboar_Angry",
+            "hurt": "Pawn_Wildboar_Wounded",
+            "death": "Pawn_Wildboar_Death"
+          },
+          {
+            "stade": "AnimalAdult",
+            "call": "Pawn_Wildboar_Call",
+            "angry": "Pawn_Wildboar_Angry",
+            "hurt": "Pawn_Wildboar_Wounded",
+            "death": "Pawn_Wildboar_Death"
+          }
+        ],
+        "repas": "Herbivore_Eat"
+      }
+    ]
+  },
+  "sansSoundDefAttitrée": [
+    "Le couchage, les étagères, la plupart des meubles et des consommateurs électriques héritent des sons communs de pose, déplacement, dégâts et alimentation selon leur def.",
+    "Échecs et jeu royal d’Ur : pas de bruit de pièce propre dans Core. Le lissage de la roche n’a pas de SoundDef de travail dans les deux JobDriver relevés. Les sons des TerrainDef présents concernent la pose.",
+    "Une grande partie des vêtements partage les sons de déplacement des objets. Les armures assistées ont en plus Wear_PowerArmor et Remove_PowerArmor.",
+    "Les relations, travaux sans effet sonore et incidents qui n’émettent qu’une lettre partagent les sons d’interface.",
+    "La voix de douleur humaine masculine et féminine est un ajout Elsewhere. Les sons d’ingestion humains relèvent des aliments et les cris de mêlée des verbes."
+  ],
+  "sonsParFamille": {
+    "animaux": [
+      {
+        "core": "Bird_Eat",
+        "contexte": [
+          "Duck, ingestion",
+          "Turkey, ingestion"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "animal.eat.bird"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Herbivore_Eat",
+        "contexte": [
+          "Alpaca, ingestion",
+          "Bison, ingestion",
+          "Boomalope, ingestion",
+          "Deer, ingestion",
+          "Donkey, ingestion",
+          "Goat, ingestion",
+          "Horse, ingestion",
+          "Ibex, ingestion",
+          "Muffalo, ingestion",
+          "Pig, ingestion",
+          "Thrumbo, ingestion",
+          "WildBoar, ingestion"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "animal.eat.herbivore"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Pawn_Bear_Angry",
+        "contexte": [
+          "Bear_Grizzly, AnimalAdult, angry",
+          "Bear_Grizzly, AnimalBaby, angry",
+          "Bear_Grizzly, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.bear"
+        ]
+      },
+      {
+        "core": "Pawn_Bear_Call",
+        "contexte": [
+          "Bear_Grizzly, AnimalAdult, call",
+          "Bear_Grizzly, AnimalBaby, call",
+          "Bear_Grizzly, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.bear"
+        ]
+      },
+      {
+        "core": "Pawn_Bear_Death",
+        "contexte": [
+          "Bear_Grizzly, AnimalAdult, death",
+          "Bear_Grizzly, AnimalBaby, death",
+          "Bear_Grizzly, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.bear"
+        ]
+      },
+      {
+        "core": "Pawn_Bear_Injured",
+        "contexte": [
+          "Bear_Grizzly, AnimalAdult, hurt",
+          "Bear_Grizzly, AnimalBaby, hurt",
+          "Bear_Grizzly, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.bear"
+        ]
+      },
+      {
+        "core": "Pawn_Bison_Angry",
+        "contexte": [
+          "Bison, AnimalAdult, angry",
+          "Bison, AnimalBaby, angry",
+          "Bison, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.bovine"
+        ]
+      },
+      {
+        "core": "Pawn_Bison_Call",
+        "contexte": [
+          "Bison, AnimalAdult, call",
+          "Bison, AnimalBaby, call",
+          "Bison, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.bovine"
+        ],
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "animal.call.bison"
+          ]
+        }
+      },
+      {
+        "core": "Pawn_Bison_Death",
+        "contexte": [
+          "Bison, AnimalAdult, death",
+          "Bison, AnimalBaby, death",
+          "Bison, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.bovine"
+        ],
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "animal.death.bison"
+          ]
+        }
+      },
+      {
+        "core": "Pawn_Bison_Wounded",
+        "contexte": [
+          "Bison, AnimalAdult, hurt",
+          "Bison, AnimalBaby, hurt",
+          "Bison, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.bovine"
+        ],
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "animal.hurt.bison"
+          ]
+        }
+      },
+      {
+        "core": "Pawn_Boomrat_Angry",
+        "contexte": [
+          "Boomrat, AnimalAdult, angry",
+          "Boomrat, AnimalBaby, angry",
+          "Boomrat, AnimalJuvenile, angry",
+          "Raccoon, AnimalAdult, angry",
+          "Raccoon, AnimalBaby, angry",
+          "Raccoon, AnimalJuvenile, angry",
+          "Rat, AnimalAdult, angry",
+          "Rat, AnimalBaby, angry",
+          "Rat, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_Boomrat_Call",
+        "contexte": [
+          "Boomrat, AnimalAdult, call",
+          "Boomrat, AnimalBaby, call",
+          "Boomrat, AnimalJuvenile, call",
+          "Raccoon, AnimalAdult, call",
+          "Raccoon, AnimalBaby, call",
+          "Raccoon, AnimalJuvenile, call",
+          "Rat, AnimalAdult, call",
+          "Rat, AnimalBaby, call",
+          "Rat, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_Boomrat_Death",
+        "contexte": [
+          "Boomrat, AnimalAdult, death",
+          "Boomrat, AnimalBaby, death",
+          "Boomrat, AnimalJuvenile, death",
+          "Raccoon, AnimalAdult, death",
+          "Raccoon, AnimalBaby, death",
+          "Raccoon, AnimalJuvenile, death",
+          "Rat, AnimalAdult, death",
+          "Rat, AnimalBaby, death",
+          "Rat, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_Boomrat_Wounded",
+        "contexte": [
+          "Boomrat, AnimalAdult, hurt",
+          "Boomrat, AnimalBaby, hurt",
+          "Boomrat, AnimalJuvenile, hurt",
+          "Raccoon, AnimalAdult, hurt",
+          "Raccoon, AnimalBaby, hurt",
+          "Raccoon, AnimalJuvenile, hurt",
+          "Rat, AnimalAdult, hurt",
+          "Rat, AnimalBaby, hurt",
+          "Rat, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_Chick_Call",
+        "contexte": [
+          "Duck, AnimalBabyTiny, angry",
+          "Duck, AnimalBabyTiny, call",
+          "Duck, AnimalBabyTiny, death",
+          "Duck, AnimalBabyTiny, hurt",
+          "Turkey, AnimalBabyTiny, angry",
+          "Turkey, AnimalBabyTiny, call",
+          "Turkey, AnimalBabyTiny, death",
+          "Turkey, AnimalBabyTiny, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.chick"
+        ]
+      },
+      {
+        "core": "Pawn_Deer_Angry",
+        "contexte": [
+          "Deer, AnimalAdult, angry",
+          "Deer, AnimalBaby, angry",
+          "Deer, AnimalJuvenile, angry",
+          "Ibex, AnimalAdult, angry",
+          "Ibex, AnimalBaby, angry",
+          "Ibex, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.cervid"
+        ]
+      },
+      {
+        "core": "Pawn_Deer_Call",
+        "contexte": [
+          "Deer, AnimalAdult, call",
+          "Deer, AnimalBaby, call",
+          "Deer, AnimalJuvenile, call",
+          "Ibex, AnimalAdult, call",
+          "Ibex, AnimalBaby, call",
+          "Ibex, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.cervid"
+        ]
+      },
+      {
+        "core": "Pawn_Deer_Death",
+        "contexte": [
+          "Deer, AnimalAdult, death",
+          "Deer, AnimalBaby, death",
+          "Deer, AnimalJuvenile, death",
+          "Ibex, AnimalAdult, death",
+          "Ibex, AnimalBaby, death",
+          "Ibex, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.cervid",
+          "animal.death.deer"
+        ]
+      },
+      {
+        "core": "Pawn_Deer_Wounded",
+        "contexte": [
+          "Deer, AnimalAdult, hurt",
+          "Deer, AnimalBaby, hurt",
+          "Deer, AnimalJuvenile, hurt",
+          "Ibex, AnimalAdult, hurt",
+          "Ibex, AnimalBaby, hurt",
+          "Ibex, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.cervid",
+          "animal.hurt.deer"
+        ]
+      },
+      {
+        "core": "Pawn_Dog_Angry",
+        "contexte": [
+          "Husky, AnimalAdult, angry",
+          "Husky, AnimalBaby, angry",
+          "Husky, AnimalJuvenile, angry",
+          "LabradorRetriever, AnimalAdult, angry",
+          "LabradorRetriever, AnimalBaby, angry",
+          "LabradorRetriever, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.canine"
+        ]
+      },
+      {
+        "core": "Pawn_Dog_Call",
+        "contexte": [
+          "Husky, AnimalAdult, call",
+          "Husky, AnimalBaby, call",
+          "Husky, AnimalJuvenile, call",
+          "LabradorRetriever, AnimalAdult, call",
+          "LabradorRetriever, AnimalBaby, call",
+          "LabradorRetriever, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.canine"
+        ]
+      },
+      {
+        "core": "Pawn_Dog_Death",
+        "contexte": [
+          "Husky, AnimalAdult, death",
+          "Husky, AnimalBaby, death",
+          "Husky, AnimalJuvenile, death",
+          "LabradorRetriever, AnimalAdult, death",
+          "LabradorRetriever, AnimalBaby, death",
+          "LabradorRetriever, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.canine"
+        ]
+      },
+      {
+        "core": "Pawn_Dog_Injured",
+        "contexte": [
+          "Husky, AnimalAdult, hurt",
+          "Husky, AnimalBaby, hurt",
+          "Husky, AnimalJuvenile, hurt",
+          "LabradorRetriever, AnimalAdult, hurt",
+          "LabradorRetriever, AnimalBaby, hurt",
+          "LabradorRetriever, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.canine"
+        ]
+      },
+      {
+        "core": "Pawn_Donkey_Angry",
+        "contexte": [
+          "Donkey, AnimalAdult, angry",
+          "Donkey, AnimalBaby, angry",
+          "Donkey, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.equine"
+        ]
+      },
+      {
+        "core": "Pawn_Donkey_Call",
+        "contexte": [
+          "Donkey, AnimalAdult, call",
+          "Donkey, AnimalBaby, call",
+          "Donkey, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.equine"
+        ],
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "animal.call.donkey"
+          ]
+        }
+      },
+      {
+        "core": "Pawn_Donkey_Death",
+        "contexte": [
+          "Donkey, AnimalAdult, death",
+          "Donkey, AnimalBaby, death",
+          "Donkey, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.equine"
+        ]
+      },
+      {
+        "core": "Pawn_Donkey_Wounded",
+        "contexte": [
+          "Donkey, AnimalAdult, hurt",
+          "Donkey, AnimalBaby, hurt",
+          "Donkey, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.equine"
+        ]
+      },
+      {
+        "core": "Pawn_Duck_Angry",
+        "contexte": [
+          "Duck, AnimalAdult, angry",
+          "Duck, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.bird"
+        ]
+      },
+      {
+        "core": "Pawn_Duck_Call",
+        "contexte": [
+          "Duck, AnimalAdult, call",
+          "Duck, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.bird"
+        ],
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "animal.call.duck"
+          ]
+        }
+      },
+      {
+        "core": "Pawn_Duck_Death",
+        "contexte": [
+          "Duck, AnimalAdult, death",
+          "Duck, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.bird"
+        ],
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "animal.death.duck"
+          ]
+        }
+      },
+      {
+        "core": "Pawn_Duck_Wounded",
+        "contexte": [
+          "Duck, AnimalAdult, hurt",
+          "Duck, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.bird"
+        ],
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "animal.hurt.duck"
+          ]
+        }
+      },
+      {
+        "core": "Pawn_Elk_Angry",
+        "contexte": [
+          "Alpaca, AnimalAdult, angry",
+          "Alpaca, AnimalBaby, angry",
+          "Alpaca, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.cervid"
+        ]
+      },
+      {
+        "core": "Pawn_Elk_Call",
+        "contexte": [
+          "Alpaca, AnimalAdult, call",
+          "Alpaca, AnimalBaby, call",
+          "Alpaca, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.cervid"
+        ]
+      },
+      {
+        "core": "Pawn_Elk_Death",
+        "contexte": [
+          "Alpaca, AnimalAdult, death",
+          "Alpaca, AnimalBaby, death",
+          "Alpaca, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.cervid"
+        ]
+      },
+      {
+        "core": "Pawn_Elk_Wounded",
+        "contexte": [
+          "Alpaca, AnimalAdult, hurt",
+          "Alpaca, AnimalBaby, hurt",
+          "Alpaca, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.cervid"
+        ]
+      },
+      {
+        "core": "Pawn_Goat_Angry",
+        "contexte": [
+          "Goat, AnimalAdult, angry",
+          "Goat, AnimalBaby, angry",
+          "Goat, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.cervid"
+        ]
+      },
+      {
+        "core": "Pawn_Goat_Call",
+        "contexte": [
+          "Goat, AnimalAdult, call",
+          "Goat, AnimalBaby, call",
+          "Goat, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.goat"
+        ]
+      },
+      {
+        "core": "Pawn_Goat_Death",
+        "contexte": [
+          "Goat, AnimalAdult, death",
+          "Goat, AnimalBaby, death",
+          "Goat, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.cervid"
+        ]
+      },
+      {
+        "core": "Pawn_Goat_Wounded",
+        "contexte": [
+          "Goat, AnimalAdult, hurt",
+          "Goat, AnimalBaby, hurt",
+          "Goat, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.cervid"
+        ]
+      },
+      {
+        "core": "Pawn_GuineaPig_Angry",
+        "contexte": [
+          "GuineaPig, AnimalAdult, angry",
+          "GuineaPig, AnimalBaby, angry",
+          "GuineaPig, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_GuineaPig_Call",
+        "contexte": [
+          "GuineaPig, AnimalAdult, call",
+          "GuineaPig, AnimalBaby, call",
+          "GuineaPig, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_GuineaPig_Death",
+        "contexte": [
+          "GuineaPig, AnimalAdult, death",
+          "GuineaPig, AnimalBaby, death",
+          "GuineaPig, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_GuineaPig_Wounded",
+        "contexte": [
+          "GuineaPig, AnimalAdult, hurt",
+          "GuineaPig, AnimalBaby, hurt",
+          "GuineaPig, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_Hare_Angry",
+        "contexte": [
+          "Hare, AnimalAdult, angry",
+          "Hare, AnimalBaby, angry",
+          "Hare, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_Hare_Call",
+        "contexte": [
+          "Hare, AnimalAdult, call",
+          "Hare, AnimalBaby, call",
+          "Hare, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_Hare_Death",
+        "contexte": [
+          "Hare, AnimalAdult, death",
+          "Hare, AnimalBaby, death",
+          "Hare, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.hare"
+        ]
+      },
+      {
+        "core": "Pawn_Hare_Wounded",
+        "contexte": [
+          "Hare, AnimalAdult, hurt",
+          "Hare, AnimalBaby, hurt",
+          "Hare, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.hare"
+        ]
+      },
+      {
+        "core": "Pawn_Horse_Angry",
+        "contexte": [
+          "Horse, AnimalAdult, angry",
+          "Horse, AnimalBaby, angry",
+          "Horse, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.equine"
+        ]
+      },
+      {
+        "core": "Pawn_Horse_Call",
+        "contexte": [
+          "Horse, AnimalAdult, call",
+          "Horse, AnimalBaby, call",
+          "Horse, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.equine"
+        ],
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "animal.call.horse"
+          ]
+        }
+      },
+      {
+        "core": "Pawn_Horse_Death",
+        "contexte": [
+          "Horse, AnimalAdult, death",
+          "Horse, AnimalBaby, death",
+          "Horse, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.equine"
+        ]
+      },
+      {
+        "core": "Pawn_Horse_Wounded",
+        "contexte": [
+          "Horse, AnimalAdult, hurt",
+          "Horse, AnimalBaby, hurt",
+          "Horse, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.equine"
+        ]
+      },
+      {
+        "core": "Pawn_Muffalo_Angry",
+        "contexte": [
+          "Boomalope, AnimalAdult, angry",
+          "Boomalope, AnimalBaby, angry",
+          "Boomalope, AnimalJuvenile, angry",
+          "Muffalo, AnimalAdult, angry",
+          "Muffalo, AnimalBaby, angry",
+          "Muffalo, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.bovine"
+        ]
+      },
+      {
+        "core": "Pawn_Muffalo_Call",
+        "contexte": [
+          "Boomalope, AnimalAdult, call",
+          "Boomalope, AnimalBaby, call",
+          "Boomalope, AnimalJuvenile, call",
+          "Muffalo, AnimalAdult, call",
+          "Muffalo, AnimalBaby, call",
+          "Muffalo, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.bovine"
+        ]
+      },
+      {
+        "core": "Pawn_Muffalo_Death",
+        "contexte": [
+          "Boomalope, AnimalAdult, death",
+          "Boomalope, AnimalBaby, death",
+          "Boomalope, AnimalJuvenile, death",
+          "Muffalo, AnimalAdult, death",
+          "Muffalo, AnimalBaby, death",
+          "Muffalo, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.bovine",
+          "animal.death.muffalo"
+        ]
+      },
+      {
+        "core": "Pawn_Muffalo_Wounded",
+        "contexte": [
+          "Boomalope, AnimalAdult, hurt",
+          "Boomalope, AnimalBaby, hurt",
+          "Boomalope, AnimalJuvenile, hurt",
+          "Muffalo, AnimalAdult, hurt",
+          "Muffalo, AnimalBaby, hurt",
+          "Muffalo, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.bovine",
+          "animal.hurt.muffalo"
+        ]
+      },
+      {
+        "core": "Pawn_Rodent_Angry",
+        "contexte": [
+          "Squirrel, AnimalAdult, angry",
+          "Squirrel, AnimalBaby, angry",
+          "Squirrel, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_Rodent_Call",
+        "contexte": [
+          "Squirrel, AnimalAdult, call",
+          "Squirrel, AnimalBaby, call",
+          "Squirrel, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_Rodent_Death",
+        "contexte": [
+          "Squirrel, AnimalAdult, death",
+          "Squirrel, AnimalBaby, death",
+          "Squirrel, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_Rodent_Wounded",
+        "contexte": [
+          "Squirrel, AnimalAdult, hurt",
+          "Squirrel, AnimalBaby, hurt",
+          "Squirrel, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.rodent"
+        ]
+      },
+      {
+        "core": "Pawn_Thrumbo_Angry",
+        "contexte": [
+          "Thrumbo, AnimalAdult, angry",
+          "Thrumbo, AnimalBaby, angry",
+          "Thrumbo, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.pachyderm"
+        ]
+      },
+      {
+        "core": "Pawn_Thrumbo_Call",
+        "contexte": [
+          "Thrumbo, AnimalAdult, call",
+          "Thrumbo, AnimalBaby, call",
+          "Thrumbo, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.thrumbo"
+        ]
+      },
+      {
+        "core": "Pawn_Thrumbo_Death",
+        "contexte": [
+          "Thrumbo, AnimalAdult, death",
+          "Thrumbo, AnimalBaby, death",
+          "Thrumbo, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.pachyderm"
+        ]
+      },
+      {
+        "core": "Pawn_Thrumbo_Pain",
+        "contexte": [
+          "Thrumbo, AnimalAdult, hurt",
+          "Thrumbo, AnimalBaby, hurt",
+          "Thrumbo, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.pachyderm"
+        ]
+      },
+      {
+        "core": "Pawn_Tortoise_Angry",
+        "contexte": [
+          "Tortoise, AnimalAdult, angry",
+          "Tortoise, AnimalBaby, angry",
+          "Tortoise, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.reptile"
+        ]
+      },
+      {
+        "core": "Pawn_Tortoise_Call",
+        "contexte": [
+          "Tortoise, AnimalAdult, call",
+          "Tortoise, AnimalBaby, call",
+          "Tortoise, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.reptile"
+        ]
+      },
+      {
+        "core": "Pawn_Tortoise_Death",
+        "contexte": [
+          "Tortoise, AnimalAdult, death",
+          "Tortoise, AnimalBaby, death",
+          "Tortoise, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.reptile"
+        ]
+      },
+      {
+        "core": "Pawn_Tortoise_Wounded",
+        "contexte": [
+          "Tortoise, AnimalAdult, hurt",
+          "Tortoise, AnimalBaby, hurt",
+          "Tortoise, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.reptile"
+        ]
+      },
+      {
+        "core": "Pawn_Wildboar_Angry",
+        "contexte": [
+          "Pig, AnimalAdult, angry",
+          "Pig, AnimalBaby, angry",
+          "Pig, AnimalJuvenile, angry",
+          "WildBoar, AnimalAdult, angry",
+          "WildBoar, AnimalBaby, angry",
+          "WildBoar, AnimalJuvenile, angry"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.angry.boar"
+        ]
+      },
+      {
+        "core": "Pawn_Wildboar_Call",
+        "contexte": [
+          "Pig, AnimalAdult, call",
+          "Pig, AnimalBaby, call",
+          "Pig, AnimalJuvenile, call",
+          "WildBoar, AnimalAdult, call",
+          "WildBoar, AnimalBaby, call",
+          "WildBoar, AnimalJuvenile, call"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.call.boar"
+        ]
+      },
+      {
+        "core": "Pawn_Wildboar_Death",
+        "contexte": [
+          "Pig, AnimalAdult, death",
+          "Pig, AnimalBaby, death",
+          "Pig, AnimalJuvenile, death",
+          "WildBoar, AnimalAdult, death",
+          "WildBoar, AnimalBaby, death",
+          "WildBoar, AnimalJuvenile, death"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.death.boar"
+        ]
+      },
+      {
+        "core": "Pawn_Wildboar_Wounded",
+        "contexte": [
+          "Pig, AnimalAdult, hurt",
+          "Pig, AnimalBaby, hurt",
+          "Pig, AnimalJuvenile, hurt",
+          "WildBoar, AnimalAdult, hurt",
+          "WildBoar, AnimalBaby, hurt",
+          "WildBoar, AnimalJuvenile, hurt"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "animal.hurt.boar"
+        ]
+      },
+      {
+        "core": "PredatorLarge_Eat",
+        "contexte": [
+          "Bear_Grizzly, ingestion"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "animal.eat.predator-large"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "PredatorSmall_Eat",
+        "contexte": [
+          "Husky, ingestion",
+          "LabradorRetriever, ingestion"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "animal.eat.predator-small"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Reptile_Eat",
+        "contexte": [
+          "Tortoise, ingestion"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "animal.eat.reptile"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Rodent_Eat",
+        "contexte": [
+          "Boomrat, ingestion",
+          "GuineaPig, ingestion",
+          "Hare, ingestion",
+          "Raccoon, ingestion",
+          "Rat, ingestion",
+          "Squirrel, ingestion"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "animal.eat.rodent"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      }
+    ],
+    "armes": [
+      {
+        "core": "Artillery_HitThickRoof",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Artillery_ShellLoaded",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "JobDriver_ManTurret"
+        ],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "Bow_Recurve",
+        "contexte": [
+          "Bow_Recurve.defName",
+          "Bow_Recurve.soundInteract",
+          "Bow_Recurve.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.shot-bow"
+        ]
+      },
+      {
+        "core": "BulletImpact_Flesh",
+        "contexte": [
+          "projectiles et surfaces"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "weapon.impact-flesh"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "BulletImpact_Ground",
+        "contexte": [
+          "BlocksGranite.stuffProps.soundImpactBullet",
+          "BlocksLimestone.stuffProps.soundImpactBullet",
+          "BlocksMarble.stuffProps.soundImpactBullet",
+          "BlocksSandstone.stuffProps.soundImpactBullet",
+          "BlocksSlate.stuffProps.soundImpactBullet",
+          "projectiles et surfaces"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "weapon.impact-ground"
+        ],
+        "appelsCore": [
+          "Bullet",
+          "ThingDef"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "BulletImpact_Metal",
+        "contexte": [
+          "Steel.stuffProps.soundImpactBullet",
+          "Uranium.stuffProps.soundImpactBullet",
+          "projectiles et surfaces"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.impact-barrier"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "BulletImpact_Wood",
+        "contexte": [
+          "WoodLog.stuffProps.soundImpactBullet",
+          "projectiles et surfaces"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.impact-barrier"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "ChargeLance_Fire",
+        "contexte": [
+          "Gun_ChargeLance.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.shot-charge"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Explosion_Bomb",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "weapon.explosion"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Explosion_EMP",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Explosion_FirefoamPopPack",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Explosion_FirefoamPopper",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "CompAbilityEffect_Firefoampop"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Explosion_Flame",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.explosion"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Explosion_GiantBomb",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Explosion_Rocket",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Explosion_Smoke",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Explosion_Stun",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Explosion_Thump",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Explosion_Vaporize",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "FoamTurret_Activate",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "3"
+      },
+      {
+        "core": "Foam_Impact",
+        "contexte": [
+          "Proj_Foam.projectile.soundImpact"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "3"
+      },
+      {
+        "core": "GunShotA",
+        "contexte": [
+          "Gun_MiniTurret.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.gunshot"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "GunTail_Heavy",
+        "contexte": [
+          "Gun_AutocannonTurret.verbs.li.soundCastTail",
+          "Gun_BoltActionRifle.verbs.li.soundCastTail",
+          "Gun_ChargeLance.verbs.li.soundCastTail",
+          "Gun_PumpShotgun.verbs.li.soundCastTail",
+          "Gun_SniperRifle.verbs.li.soundCastTail",
+          "Gun_TurretSniper.verbs.li.soundCastTail"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "GunTail_Light",
+        "contexte": [
+          "Gun_Autopistol.verbs.li.soundCastTail",
+          "Gun_InfernoCannon.verbs.li.soundCastTail",
+          "Gun_MachinePistol.verbs.li.soundCastTail",
+          "Gun_MiniTurret.verbs.li.soundCastTail",
+          "Gun_Revolver.verbs.li.soundCastTail"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "GunTail_Medium",
+        "contexte": [
+          "Gun_AssaultRifle.verbs.li.soundCastTail",
+          "Gun_IncendiaryLauncher.verbs.li.soundCastTail",
+          "Gun_LMG.verbs.li.soundCastTail"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "InfernoCannon_Fire",
+        "contexte": [
+          "Gun_InfernoCannon.verbs.li.soundCast"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Interact_Autopistol",
+        "contexte": [
+          "Gun_Autopistol.soundInteract"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Interact_ChargeLance",
+        "contexte": [
+          "Gun_ChargeLance.soundInteract"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Interact_ConstructWood",
+        "contexte": [
+          "WoodLog.stuffProps.constructEffect → ConstructWood.children.li.soundDef"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "construction.hit"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_Revolver",
+        "contexte": [
+          "Gun_Revolver.soundInteract"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Interact_Rifle",
+        "contexte": [
+          "Gun_AssaultRifle.soundInteract",
+          "Gun_BoltActionRifle.soundInteract",
+          "Gun_IncendiaryLauncher.soundInteract",
+          "Gun_LMG.soundInteract",
+          "Gun_SniperRifle.soundInteract"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Interact_SMG",
+        "contexte": [
+          "Gun_MachinePistol.soundInteract"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Interact_Shotgun",
+        "contexte": [
+          "Gun_PumpShotgun.soundInteract"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "MeleeHit_BionicPunch",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-blunt"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "MeleeHit_Metal_Blunt",
+        "contexte": [
+          "Steel.stuffProps.soundMeleeHitBlunt",
+          "Uranium.stuffProps.soundMeleeHitBlunt",
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-blunt"
+        ],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "MeleeHit_Metal_Sharp",
+        "contexte": [
+          "Steel.stuffProps.soundMeleeHitSharp",
+          "Uranium.stuffProps.soundMeleeHitSharp",
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-sharp"
+        ],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "MeleeHit_Stone",
+        "contexte": [
+          "BlocksGranite.stuffProps.soundMeleeHitBlunt",
+          "BlocksGranite.stuffProps.soundMeleeHitSharp",
+          "BlocksLimestone.stuffProps.soundMeleeHitBlunt",
+          "BlocksLimestone.stuffProps.soundMeleeHitSharp",
+          "BlocksMarble.stuffProps.soundMeleeHitBlunt",
+          "BlocksMarble.stuffProps.soundMeleeHitSharp",
+          "BlocksSandstone.stuffProps.soundMeleeHitBlunt",
+          "BlocksSandstone.stuffProps.soundMeleeHitSharp",
+          "BlocksSlate.stuffProps.soundMeleeHitBlunt",
+          "BlocksSlate.stuffProps.soundMeleeHitSharp",
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-blunt"
+        ],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "MeleeHit_Unarmed",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee"
+        ],
+        "appelsCore": [
+          "Verb_MeleeAttack"
+        ],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "MeleeHit_Wood",
+        "contexte": [
+          "WoodLog.stuffProps.soundMeleeHitBlunt",
+          "WoodLog.stuffProps.soundMeleeHitSharp",
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-wood"
+        ],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "MeleeMiss_BionicPunch",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-miss"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "MortarBomb_Explode",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.explosion"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "MortarIncendiary_Explode",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.explosion"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "MortarRound_Ambient",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "MortarRound_PreImpact",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Mortar_LaunchA",
+        "contexte": [
+          "Artillery_Mortar.verbs.li.soundCast",
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Pawn_MeleeDodge",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-miss"
+        ],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "Pawn_Melee_BigBash_HitBuilding",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Pawn_Melee_BigBash_HitPawn",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-bash"
+        ]
+      },
+      {
+        "core": "Pawn_Melee_BigBash_Miss",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-miss"
+        ]
+      },
+      {
+        "core": "Pawn_Melee_HumanBite_Hit",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-scratch"
+        ],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "Pawn_Melee_HumanBite_Miss",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-miss"
+        ],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "Pawn_Melee_MechanoidBash_HitBuilding",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Pawn_Melee_MechanoidBash_HitPawn",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-mech"
+        ]
+      },
+      {
+        "core": "Pawn_Melee_MechanoidBash_Miss",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-miss"
+        ]
+      },
+      {
+        "core": "Pawn_Melee_MechanoidSlash_HitBuilding",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Pawn_Melee_MechanoidSlash_HitPawn",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-mech"
+        ]
+      },
+      {
+        "core": "Pawn_Melee_MechanoidSlash_Miss",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-miss"
+        ]
+      },
+      {
+        "core": "Pawn_Melee_PowerClaw_Hit",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "Pawn_Melee_PowerClaw_Miss",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "Pawn_Melee_Punch_HitBuilding_Generic",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "ImpactSoundUtility"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Pawn_Melee_Punch_HitBuilding_Metal",
+        "contexte": [
+          "Steel.stuffProps.soundImpactMelee",
+          "Uranium.stuffProps.soundImpactMelee",
+          "verbes de mêlée"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Pawn_Melee_Punch_HitBuilding_Stone",
+        "contexte": [
+          "BlocksGranite.stuffProps.soundImpactMelee",
+          "BlocksLimestone.stuffProps.soundImpactMelee",
+          "BlocksMarble.stuffProps.soundImpactMelee",
+          "BlocksSandstone.stuffProps.soundImpactMelee",
+          "BlocksSlate.stuffProps.soundImpactMelee",
+          "verbes de mêlée"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Pawn_Melee_Punch_HitBuilding_Wood",
+        "contexte": [
+          "WoodLog.stuffProps.soundImpactMelee",
+          "verbes de mêlée"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Pawn_Melee_Punch_HitPawn",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee"
+        ],
+        "appelsCore": [
+          "Verb_MeleeAttack"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Pawn_Melee_Punch_Miss",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-miss"
+        ],
+        "appelsCore": [
+          "Verb_MeleeAttack"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Pawn_Melee_SmallScratch_HitBuilding",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Pawn_Melee_SmallScratch_HitPawn",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-scratch"
+        ]
+      },
+      {
+        "core": "Pawn_Melee_SmallScratch_Miss",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-miss"
+        ]
+      },
+      {
+        "core": "Recipe_MakeBow",
+        "contexte": [
+          "Bow_Recurve.recipeMaker.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.bow"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_Smith",
+        "contexte": [
+          "Gun_AssaultRifle.recipeMaker.soundWorking",
+          "Gun_Autopistol.recipeMaker.soundWorking",
+          "Gun_BoltActionRifle.recipeMaker.soundWorking",
+          "Gun_ChargeLance.recipeMaker.soundWorking",
+          "Gun_IncendiaryLauncher.recipeMaker.soundWorking",
+          "Gun_LMG.recipeMaker.soundWorking",
+          "Gun_MachinePistol.recipeMaker.soundWorking",
+          "Gun_PumpShotgun.recipeMaker.soundWorking",
+          "Gun_Revolver.recipeMaker.soundWorking",
+          "Gun_SniperRifle.recipeMaker.soundWorking",
+          "MeleeWeapon_Club.recipeMaker.soundWorking",
+          "MeleeWeapon_Ikwa.recipeMaker.soundWorking",
+          "MeleeWeapon_Knife.recipeMaker.soundWorking",
+          "MeleeWeapon_LongSword.recipeMaker.soundWorking",
+          "MeleeWeapon_Spear.recipeMaker.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.smith"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Shot_AssaultRifle",
+        "contexte": [
+          "Gun_AssaultRifle.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.shot-rifle"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Shot_Autocannon",
+        "contexte": [
+          "Gun_AutocannonTurret.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.gunshot"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Shot_Autopistol",
+        "contexte": [
+          "Gun_Autopistol.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.shot-pistol"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Shot_BoltActionRifle",
+        "contexte": [
+          "Gun_BoltActionRifle.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.shot-rifle"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Shot_IncendiaryLauncher",
+        "contexte": [
+          "Gun_IncendiaryLauncher.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.shot-launcher"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Shot_MachinePistol",
+        "contexte": [
+          "Gun_MachinePistol.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.shot-auto"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Shot_Minigun",
+        "contexte": [
+          "Gun_LMG.verbs.li.soundCast"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "4"
+      },
+      {
+        "core": "Shot_Revolver",
+        "contexte": [
+          "Gun_Revolver.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.shot-pistol"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Shot_Shotgun",
+        "contexte": [
+          "Gun_PumpShotgun.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.shot-shotgun"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Shot_SniperRifle",
+        "contexte": [
+          "Gun_SniperRifle.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.shot-sniper"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Shot_TurretSniper",
+        "contexte": [
+          "Gun_TurretSniper.verbs.li.soundCast"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.gunshot"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "ToxicBuildupGained",
+        "contexte": [
+          "verbes de mêlée"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "TurretAcquireTarget",
+        "contexte": [
+          "mortiers, tourelles, obus et explosions"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Building_TurretGun"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Wood_Drop",
+        "contexte": [
+          "WoodLog.soundDrop",
+          "WoodLog.soundInteract"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "haul.drop-wood"
+        ]
+      }
+    ],
+    "bâtiments et mobilier": [
+      {
+        "core": "Brewing_Start",
+        "contexte": [
+          "fabrication froide et chaude"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Brewing_Stop",
+        "contexte": [
+          "fabrication froide et chaude"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "BuildingDestroyed_Metal_Big",
+        "contexte": [
+          "GeothermalGenerator.building.destroySound",
+          "GroundPenetratingScanner.building.destroySound",
+          "LongRangeMineralScanner.building.destroySound",
+          "SolarGenerator.building.destroySound",
+          "destruction par matériau"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "BuildingDestroyed_Metal_Medium",
+        "contexte": [
+          "Battery.building.destroySound",
+          "MultiAnalyzer.building.destroySound",
+          "WindTurbine.building.destroySound",
+          "destruction par matériau"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "BuildingDestroyed_Metal_Small",
+        "contexte": [
+          "AncientCryptosleepCasket.building.destroySound",
+          "DeepDrill.building.destroySound",
+          "Heater.building.destroySound",
+          "OrbitalTradeBeacon.building.destroySound",
+          "PassiveCooler.building.destroySound",
+          "ToolCabinet.building.destroySound",
+          "VitalsMonitor.building.destroySound",
+          "destruction par matériau"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "BuildingDestroyed_Soft_Medium",
+        "contexte": [
+          "destruction par matériau"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "BuildingDestroyed_Soft_Small",
+        "contexte": [
+          "AnimalSleepingBox.building.destroySound",
+          "Armchair.building.destroySound",
+          "Couch.building.destroySound",
+          "destruction par matériau"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "BuildingDestroyed_Stone_Big",
+        "contexte": [
+          "destruction par matériau"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "BuildingDestroyed_Stone_Medium",
+        "contexte": [
+          "destruction par matériau"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "BuildingDestroyed_Stone_Small",
+        "contexte": [
+          "destruction par matériau"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "BuildingDestroyed_Wood_Big",
+        "contexte": [
+          "destruction par matériau"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "BuildingDestroyed_Wood_Medium",
+        "contexte": [
+          "destruction par matériau"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "BuildingDestroyed_Wood_Small",
+        "contexte": [
+          "Campfire.building.destroySound",
+          "destruction par matériau"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "2"
+      },
+      {
+        "core": "Building_Complete",
+        "contexte": [
+          "architecte, construction et dégâts"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "building.complete"
+        ],
+        "appelsCore": [
+          "Blueprint_Install",
+          "Frame"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Building_Deconstructed",
+        "contexte": [
+          "architecte, construction et dégâts"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "building.deconstructed"
+        ],
+        "appelsCore": [
+          "Building",
+          "MinifiedThing"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "BulletImpact_Ground",
+        "contexte": [
+          "Campfire.soundImpactDefault",
+          "PassiveCooler.soundImpactDefault"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "weapon.impact-ground"
+        ],
+        "appelsCore": [
+          "Bullet",
+          "ThingDef"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "BulletImpact_Metal",
+        "contexte": [
+          "AncientCryptosleepCasket.soundImpactDefault",
+          "AnimalFlap.soundImpactDefault",
+          "AnimalSleepingBox.soundImpactDefault",
+          "AnimalSleepingSpot.soundImpactDefault",
+          "Armchair.soundImpactDefault",
+          "Autodoor.soundImpactDefault",
+          "Barricade.soundImpactDefault",
+          "Battery.soundImpactDefault",
+          "Bed.soundImpactDefault",
+          "BilliardsTable.soundImpactDefault",
+          "BiofuelRefinery.soundImpactDefault",
+          "Bookcase.soundImpactDefault",
+          "BookcaseSmall.soundImpactDefault",
+          "Brewery.soundImpactDefault",
+          "CaravanPackingSpot.soundImpactDefault",
+          "ChessTable.soundImpactDefault",
+          "Column.soundImpactDefault",
+          "Cooler.soundImpactDefault",
+          "Couch.soundImpactDefault",
+          "DeepDrill.soundImpactDefault",
+          "DiningChair.soundImpactDefault",
+          "Door.soundImpactDefault",
+          "DoubleBed.soundImpactDefault",
+          "Dresser.soundImpactDefault",
+          "EggBox.soundImpactDefault",
+          "ElectricSmelter.soundImpactDefault",
+          "ElectricSmithy.soundImpactDefault",
+          "ElectricStove.soundImpactDefault",
+          "ElectricTailoringBench.soundImpactDefault",
+          "EndTable.soundImpactDefault",
+          "FabricationBench.soundImpactDefault",
+          "Fence.soundImpactDefault",
+          "FenceGate.soundImpactDefault",
+          "FirefoamPopper.soundImpactDefault",
+          "FloodLight.soundImpactDefault",
+          "GeothermalGenerator.soundImpactDefault",
+          "Grave.soundImpactDefault",
+          "GroundPenetratingScanner.soundImpactDefault",
+          "Heater.soundImpactDefault",
+          "HiTechResearchBench.soundImpactDefault",
+          "HiddenConduit.soundImpactDefault",
+          "HorseshoesPin.soundImpactDefault",
+          "HospitalBed.soundImpactDefault",
+          "HydroponicsBasin.soundImpactDefault",
+          "LongRangeMineralScanner.soundImpactDefault",
+          "MarriageSpot.soundImpactDefault",
+          "MultiAnalyzer.soundImpactDefault",
+          "OrbitalTradeBeacon.soundImpactDefault",
+          "PenMarker.soundImpactDefault",
+          "PlantPot.soundImpactDefault",
+          "PodLauncher.soundImpactDefault",
+          "PokerTable.soundImpactDefault",
+          "PowerConduit.soundImpactDefault",
+          "RoyalBed.soundImpactDefault",
+          "Sandbags.soundImpactDefault",
+          "Sarcophagus.soundImpactDefault",
+          "SculptureGrand.soundImpactDefault",
+          "SculptureLarge.soundImpactDefault",
+          "SculptureSmall.soundImpactDefault",
+          "Shelf.soundImpactDefault",
+          "ShelfSmall.soundImpactDefault",
+          "ShipChunk.soundImpactDefault",
+          "SolarGenerator.soundImpactDefault",
+          "StandingLamp.soundImpactDefault",
+          "SteleGrand.soundImpactDefault",
+          "SteleLarge.soundImpactDefault",
+          "Table1x2c.soundImpactDefault",
+          "Table2x2c.soundImpactDefault",
+          "TableButcher.soundImpactDefault",
+          "TableMachining.soundImpactDefault",
+          "TableSculpting.soundImpactDefault",
+          "TableStonecutter.soundImpactDefault",
+          "ToolCabinet.soundImpactDefault",
+          "TransportPod.soundImpactDefault",
+          "TubeTelevision.soundImpactDefault",
+          "Turret_Autocannon.soundImpactDefault",
+          "Turret_FoamTurret.soundImpactDefault",
+          "Turret_MiniTurret.soundImpactDefault",
+          "Turret_Mortar.soundImpactDefault",
+          "Turret_Sniper.soundImpactDefault",
+          "Urn.soundImpactDefault",
+          "Vent.soundImpactDefault",
+          "VitalsMonitor.soundImpactDefault",
+          "Wall.soundImpactDefault",
+          "WallLamp.soundImpactDefault",
+          "WindTurbine.soundImpactDefault"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.impact-barrier"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Crematorium_Stop",
+        "contexte": [
+          "fabrication froide et chaude"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "DispensePaste",
+        "contexte": [
+          "fabrication froide et chaude"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Door_CloseManual",
+        "contexte": [
+          "AnimalFlap.building.soundDoorCloseManual",
+          "Autodoor.building.soundDoorCloseManual",
+          "Door.building.soundDoorCloseManual",
+          "portes et portails"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "door.close"
+        ],
+        "appelsCore": [
+          "BuildingProperties"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Door_ClosePowered",
+        "contexte": [
+          "AnimalFlap.building.soundDoorClosePowered",
+          "Autodoor.building.soundDoorClosePowered",
+          "Door.building.soundDoorClosePowered",
+          "FenceGate.building.soundDoorClosePowered",
+          "portes et portails"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "autodoor.close"
+        ],
+        "appelsCore": [
+          "BuildingProperties"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Door_FenceGateManual",
+        "contexte": [
+          "FenceGate.building.soundDoorCloseManual",
+          "FenceGate.building.soundDoorOpenManual",
+          "portes et portails"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "fencegate.move"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Door_OpenManual",
+        "contexte": [
+          "AnimalFlap.building.soundDoorOpenManual",
+          "Autodoor.building.soundDoorOpenManual",
+          "Door.building.soundDoorOpenManual",
+          "portes et portails"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "door.open"
+        ],
+        "appelsCore": [
+          "BuildingProperties"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Door_OpenPowered",
+        "contexte": [
+          "AnimalFlap.building.soundDoorOpenPowered",
+          "Autodoor.building.soundDoorOpenPowered",
+          "Door.building.soundDoorOpenPowered",
+          "FenceGate.building.soundDoorOpenPowered",
+          "portes et portails"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "autodoor.open"
+        ],
+        "appelsCore": [
+          "BuildingProperties"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Explosion_FirefoamPopper",
+        "contexte": [
+          "FirefoamPopper.comps.CompProperties_Explosive.explosionSound"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "CompAbilityEffect_Firefoampop"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "FlickSwitch",
+        "contexte": [
+          "interrupteurs et alimentation"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "power.switch-on",
+          "power.switch-off"
+        ],
+        "appelsCore": [
+          "CompFlickable"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "FoamTurret_Activate",
+        "contexte": [
+          "Turret_FoamTurret.comps.CompProperties_Interactable.soundActivate"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "3"
+      },
+      {
+        "core": "GeothermalPlant_Ambience",
+        "contexte": [
+          "GeothermalGenerator.comps.CompProperties_AmbientSound.sound"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "machine.geothermal"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "HorseshoeImpact",
+        "contexte": [
+          "jeux de détente"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1",
+        "note": "Contact du projectile décoratif dans Core.",
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "recreation.horseshoes"
+          ]
+        }
+      },
+      {
+        "core": "Interact_ConstructDirt",
+        "contexte": [
+          "Campfire.constructEffect → ConstructDirt.children.li.soundDef",
+          "Grave.constructEffect → ConstructDirt.children.li.soundDef",
+          "HiddenConduit.constructEffect → ConstructDirt.children.li.soundDef",
+          "PassiveCooler.constructEffect → ConstructDirt.children.li.soundDef",
+          "Sandbags.repairEffect → ConstructDirt.children.li.soundDef"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "construction.dirt"
+        ],
+        "appelsCore": [
+          "JobDriver_ExtractTree",
+          "JobDriver_Replant"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_ConstructMetal",
+        "contexte": [
+          "Battery.constructEffect → ConstructMetal.children.li.soundDef",
+          "ElectricSmelter.constructEffect → ConstructMetal.children.li.soundDef",
+          "ElectricStove.constructEffect → ConstructMetal.children.li.soundDef",
+          "GeothermalGenerator.constructEffect → ConstructMetal.children.li.soundDef",
+          "HydroponicsBasin.constructEffect → ConstructMetal.children.li.soundDef",
+          "PowerConduit.constructEffect → ConstructMetal.children.li.soundDef",
+          "ShipChunk.repairEffect → ConstructMetal.children.li.soundDef",
+          "SolarGenerator.constructEffect → ConstructMetal.children.li.soundDef",
+          "TableMachining.constructEffect → ConstructMetal.children.li.soundDef",
+          "TubeTelevision.constructEffect → ConstructMetal.children.li.soundDef",
+          "WindTurbine.constructEffect → ConstructMetal.children.li.soundDef"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "construction.metal"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_ConstructWood",
+        "contexte": [
+          "Brewery.constructEffect → ConstructWood.children.li.soundDef",
+          "ElectricSmithy.constructEffect → ConstructWood.children.li.soundDef"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "construction.hit"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_Repair",
+        "contexte": [
+          "AncientCryptosleepCasket.repairEffect → Repair.children.li.soundDef",
+          "AnimalFlap.repairEffect → Repair.children.li.soundDef",
+          "AnimalSleepingBox.repairEffect → Repair.children.li.soundDef",
+          "AnimalSleepingSpot.repairEffect → Repair.children.li.soundDef",
+          "Armchair.repairEffect → Repair.children.li.soundDef",
+          "Autodoor.repairEffect → Repair.children.li.soundDef",
+          "Barricade.repairEffect → Repair.children.li.soundDef",
+          "Battery.repairEffect → Repair.children.li.soundDef",
+          "Bed.repairEffect → Repair.children.li.soundDef",
+          "BilliardsTable.repairEffect → Repair.children.li.soundDef",
+          "BiofuelRefinery.repairEffect → Repair.children.li.soundDef",
+          "Bookcase.repairEffect → Repair.children.li.soundDef",
+          "BookcaseSmall.repairEffect → Repair.children.li.soundDef",
+          "Brewery.repairEffect → Repair.children.li.soundDef",
+          "Campfire.repairEffect → Repair.children.li.soundDef",
+          "CaravanPackingSpot.repairEffect → Repair.children.li.soundDef",
+          "ChessTable.repairEffect → Repair.children.li.soundDef",
+          "Column.repairEffect → Repair.children.li.soundDef",
+          "Cooler.repairEffect → Repair.children.li.soundDef",
+          "Couch.repairEffect → Repair.children.li.soundDef",
+          "DeepDrill.repairEffect → Repair.children.li.soundDef",
+          "DiningChair.repairEffect → Repair.children.li.soundDef",
+          "Door.repairEffect → Repair.children.li.soundDef",
+          "DoubleBed.repairEffect → Repair.children.li.soundDef",
+          "Dresser.repairEffect → Repair.children.li.soundDef",
+          "EggBox.repairEffect → Repair.children.li.soundDef",
+          "ElectricSmelter.repairEffect → Repair.children.li.soundDef",
+          "ElectricSmithy.repairEffect → Repair.children.li.soundDef",
+          "ElectricStove.repairEffect → Repair.children.li.soundDef",
+          "ElectricTailoringBench.repairEffect → Repair.children.li.soundDef",
+          "EndTable.repairEffect → Repair.children.li.soundDef",
+          "FabricationBench.repairEffect → Repair.children.li.soundDef",
+          "Fence.repairEffect → Repair.children.li.soundDef",
+          "FenceGate.repairEffect → Repair.children.li.soundDef",
+          "FirefoamPopper.repairEffect → Repair.children.li.soundDef",
+          "FloodLight.repairEffect → Repair.children.li.soundDef",
+          "GeothermalGenerator.repairEffect → Repair.children.li.soundDef",
+          "Grave.repairEffect → Repair.children.li.soundDef",
+          "GroundPenetratingScanner.repairEffect → Repair.children.li.soundDef",
+          "Heater.repairEffect → Repair.children.li.soundDef",
+          "HiTechResearchBench.repairEffect → Repair.children.li.soundDef",
+          "HiddenConduit.repairEffect → Repair.children.li.soundDef",
+          "HorseshoesPin.repairEffect → Repair.children.li.soundDef",
+          "HospitalBed.repairEffect → Repair.children.li.soundDef",
+          "HydroponicsBasin.repairEffect → Repair.children.li.soundDef",
+          "LongRangeMineralScanner.repairEffect → Repair.children.li.soundDef",
+          "MarriageSpot.repairEffect → Repair.children.li.soundDef",
+          "MultiAnalyzer.repairEffect → Repair.children.li.soundDef",
+          "OrbitalTradeBeacon.repairEffect → Repair.children.li.soundDef",
+          "PassiveCooler.repairEffect → Repair.children.li.soundDef",
+          "PenMarker.repairEffect → Repair.children.li.soundDef",
+          "PlantPot.repairEffect → Repair.children.li.soundDef",
+          "PodLauncher.repairEffect → Repair.children.li.soundDef",
+          "PokerTable.repairEffect → Repair.children.li.soundDef",
+          "PowerConduit.repairEffect → Repair.children.li.soundDef",
+          "RoyalBed.repairEffect → Repair.children.li.soundDef",
+          "Sarcophagus.repairEffect → Repair.children.li.soundDef",
+          "SculptureGrand.repairEffect → Repair.children.li.soundDef",
+          "SculptureLarge.repairEffect → Repair.children.li.soundDef",
+          "SculptureSmall.repairEffect → Repair.children.li.soundDef",
+          "Shelf.repairEffect → Repair.children.li.soundDef",
+          "ShelfSmall.repairEffect → Repair.children.li.soundDef",
+          "SolarGenerator.repairEffect → Repair.children.li.soundDef",
+          "StandingLamp.repairEffect → Repair.children.li.soundDef",
+          "SteleGrand.repairEffect → Repair.children.li.soundDef",
+          "SteleLarge.repairEffect → Repair.children.li.soundDef",
+          "Table1x2c.repairEffect → Repair.children.li.soundDef",
+          "Table2x2c.repairEffect → Repair.children.li.soundDef",
+          "TableButcher.repairEffect → Repair.children.li.soundDef",
+          "TableMachining.repairEffect → Repair.children.li.soundDef",
+          "TableSculpting.repairEffect → Repair.children.li.soundDef",
+          "TableStonecutter.repairEffect → Repair.children.li.soundDef",
+          "ToolCabinet.repairEffect → Repair.children.li.soundDef",
+          "TransportPod.repairEffect → Repair.children.li.soundDef",
+          "TubeTelevision.repairEffect → Repair.children.li.soundDef",
+          "Turret_Autocannon.repairEffect → Repair.children.li.soundDef",
+          "Turret_FoamTurret.repairEffect → Repair.children.li.soundDef",
+          "Turret_MiniTurret.repairEffect → Repair.children.li.soundDef",
+          "Turret_Mortar.repairEffect → Repair.children.li.soundDef",
+          "Turret_Sniper.repairEffect → Repair.children.li.soundDef",
+          "Urn.repairEffect → Repair.children.li.soundDef",
+          "Vent.repairEffect → Repair.children.li.soundDef",
+          "VitalsMonitor.repairEffect → Repair.children.li.soundDef",
+          "Wall.repairEffect → Repair.children.li.soundDef",
+          "WallLamp.repairEffect → Repair.children.li.soundDef",
+          "WindTurbine.repairEffect → Repair.children.li.soundDef"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "maintenance.work"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Machining_Stop",
+        "contexte": [
+          "fabrication froide et chaude"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "PlayBilliards",
+        "contexte": [
+          "jeux de détente"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "JobDriver_PlayBilliards"
+        ],
+        "simultanéitéCore": "1",
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "recreation.billiards"
+          ]
+        }
+      },
+      {
+        "core": "PokerChips",
+        "contexte": [
+          "jeux de détente"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1",
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "recreation.poker"
+          ]
+        }
+      },
+      {
+        "core": "Power_OffSmall",
+        "contexte": [
+          "interrupteurs et alimentation"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "power.switch-off"
+        ],
+        "appelsCore": [
+          "CompPowerTrader"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Power_OnSmall",
+        "contexte": [
+          "interrupteurs et alimentation"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "power.switch-on"
+        ],
+        "appelsCore": [
+          "CompPowerTrader"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Recipe_Sculpt",
+        "contexte": [
+          "SculptureGrand.recipeMaker.soundWorking",
+          "SculptureLarge.recipeMaker.soundWorking",
+          "SculptureSmall.recipeMaker.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.sculpt"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Roof_Collapse",
+        "contexte": [
+          "architecte, construction et dégâts"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "RoofCollapserImmediate"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Roof_Finish",
+        "contexte": [
+          "architecte, construction et dégâts"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "JobDriver_AffectRoof"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": false
+      },
+      {
+        "core": "Roof_Start",
+        "contexte": [
+          "architecte, construction et dégâts"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "JobDriver_AffectRoof"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": false
+      },
+      {
+        "core": "ScannerGroundPenetrating_Ambience",
+        "contexte": [
+          "GroundPenetratingScanner.comps.CompProperties_ScannerMineralsDeep.soundWorking"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "boucleCore": true
+      },
+      {
+        "core": "ScannerLongRangeMineral_Ambience",
+        "contexte": [
+          "LongRangeMineralScanner.comps.CompProperties_LongRangeMineralScanner.soundWorking"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "boucleCore": true
+      },
+      {
+        "core": "Sculpt_Start",
+        "contexte": [
+          "fabrication froide et chaude"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Sculpt_Stop",
+        "contexte": [
+          "fabrication froide et chaude"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Smelt_Start",
+        "contexte": [
+          "fabrication froide et chaude"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Smelt_Stop",
+        "contexte": [
+          "fabrication froide et chaude"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "StoneImpact",
+        "contexte": [
+          "jeux de détente"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1",
+        "note": "Anneau de pierres des tribus, disponible en colonie native.",
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "recreation.hoopstone"
+          ]
+        }
+      },
+      {
+        "core": "Tailor_Start",
+        "contexte": [
+          "fabrication froide et chaude"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Television_Ambience",
+        "contexte": [
+          "TubeTelevision.building.effectWatching → WatchingTelevision.children.li.soundDef",
+          "jeux de détente"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "ThingUninstalled",
+        "contexte": [
+          "architecte, construction et dégâts"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "MinifyUtility"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "TrapArm",
+        "contexte": [
+          "pièges, pose et déclenchement"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Building_TrapDamager"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "TrapSpring",
+        "contexte": [
+          "pièges, pose et déclenchement"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Building_TrapDamager"
+        ],
+        "simultanéitéCore": "1"
+      }
+    ],
+    "humains": [
+      {
+        "core": "Interact_BeatFire",
+        "contexte": [
+          "gestes violents"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "firefighting.beat"
+        ],
+        "appelsCore": [
+          "VerbDefsHardcodedNative"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Interact_Ignite",
+        "contexte": [
+          "gestes violents"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "VerbDefsHardcodedNative"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Message_NegativeHealthEvent",
+        "contexte": [
+          "santé et indisponibilité"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.colonist-downed"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Message_PawnDeath",
+        "contexte": [
+          "santé et indisponibilité"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.colonist-death"
+        ],
+        "simultanéitéCore": "1"
+      }
+    ],
+    "incidents et quêtes": [
+      {
+        "core": "DropPod_Impact",
+        "contexte": [
+          "raids et transport de marchandises"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "DropPod_Impact_Mechanoid",
+        "contexte": [
+          "raids et transport de marchandises"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "DropPod_Open",
+        "contexte": [
+          "raids et transport de marchandises"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "DropPod_Open_Mechanoid",
+        "contexte": [
+          "raids et transport de marchandises"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "LetterArrive",
+        "contexte": [
+          "quêtes et lettres de Phoebe"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "letter.neutral"
+        ],
+        "appelsCore": [
+          "LetterDef"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "LetterArrive_BadUrgent",
+        "contexte": [
+          "quêtes et lettres de Phoebe"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "letter.threat-small"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "LetterArrive_BadUrgentBig",
+        "contexte": [
+          "quêtes et lettres de Phoebe"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "letter.threat-big"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "LetterArrive_BadUrgentSmall",
+        "contexte": [
+          "quêtes et lettres de Phoebe"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "letter.negative"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "LetterArrive_Good",
+        "contexte": [
+          "quêtes et lettres de Phoebe"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "letter.positive"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Quest_Accepted",
+        "contexte": [
+          "quêtes et lettres de Phoebe"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "quest.accepted"
+        ],
+        "appelsCore": [
+          "MainTabWindow_Quests",
+          "PermitsCardUtility"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Quest_Concluded",
+        "contexte": [
+          "quêtes et lettres de Phoebe"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Quest",
+          "QuestPart_Bestowing_TargetChangedTitle"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Quest_Failed",
+        "contexte": [
+          "quêtes et lettres de Phoebe"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Quest",
+          "QuestPart_Bestowing_TargetChangedTitle"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Quest_Succeded",
+        "contexte": [
+          "quêtes et lettres de Phoebe"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Precept_Role",
+          "Quest"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Thunder_OffMap",
+        "contexte": [
+          "feu, foudre, geysers et explosion"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weather.thunder"
+        ],
+        "appelsCore": [
+          "WeatherEvent_LightningFlash",
+          "WeatherEvent_LightningStrike"
+        ]
+      },
+      {
+        "core": "Thunder_OnMap",
+        "contexte": [
+          "feu, foudre, geysers et explosion"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weather.thunder"
+        ],
+        "appelsCore": [
+          "WeatherEvent_LightningStrike"
+        ]
+      }
+    ],
+    "interface et alertes": [
+      {
+        "core": "ArchitectCategorySelect",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.tool-select"
+        ],
+        "appelsCore": [
+          "MainTabWindow_Architect"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "CancelMode",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "DesignatorManager",
+          "QuickSearchWidget",
+          "Targeter",
+          "WorldTargeter"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Checkbox_TurnedOff",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.toggle-off"
+        ],
+        "appelsCore": [
+          "Building_Bed",
+          "Command_Toggle",
+          "DebugWindowsOpener",
+          "Designator_Forbid",
+          "Dialog_ChooseMemes",
+          "Dialog_ChooseThingsForNewColony",
+          "Dialog_EditPrecept",
+          "GeneCreationDialogBase",
+          "IdeoUIUtility",
+          "MainTabWindow_History",
+          "PawnColumnWorker_AllowedArea",
+          "PawnColumnWorker_Checkbox"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Checkbox_TurnedOn",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.toggle-on"
+        ],
+        "appelsCore": [
+          "Building_Bed",
+          "Command_Toggle",
+          "DebugWindowsOpener",
+          "Designator_Unforbid",
+          "Dialog_ChooseMemes",
+          "Dialog_ChooseThingsForNewColony",
+          "Dialog_EditPrecept",
+          "GeneCreationDialogBase",
+          "IdeoUIUtility",
+          "MainTabWindow_History",
+          "Page_ChooseIdeoPreset",
+          "PawnColumnWorker_AllowedArea"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Click",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.click"
+        ],
+        "appelsCore": [
+          "Bill",
+          "CaravanFormingUtility",
+          "CompHoldingPlatformTarget",
+          "DebugToolsPawns",
+          "Designator_Plan_CopySelection",
+          "Dialog_AssignBuildingOwner",
+          "Dialog_AutoSlaughter",
+          "Dialog_BillConfig",
+          "Dialog_ChangeDryadCaste",
+          "Dialog_ChooseIdeoSymbols",
+          "Dialog_ConfigureIdeo",
+          "Dialog_DebugSetHediffRemaining"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "ClickReject",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.reject"
+        ],
+        "appelsCore": [
+          "Dialog_Trade",
+          "DragAndDropWidget",
+          "FloatMenuGridOption",
+          "FloatMenuOption",
+          "PawnRoleSelectionWidgetBase",
+          "WidgetsWork"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Clock_Fast",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.clock-run"
+        ],
+        "appelsCore": [
+          "TimeControls"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Clock_Normal",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.clock-run"
+        ],
+        "appelsCore": [
+          "TimeControls"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Clock_Stop",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.clock-pause"
+        ],
+        "appelsCore": [
+          "TimeControls"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Clock_Superfast",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.clock-run"
+        ],
+        "appelsCore": [
+          "TimeControls"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "ColonistOrdered",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.order"
+        ],
+        "appelsCore": [
+          "FloatMenuOption",
+          "MultiPawnGotoController",
+          "WorldSelector"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "ColonistSelected",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.select"
+        ],
+        "appelsCore": [
+          "Selector"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "CommsWindow_Close",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "tutorial.lesson-complete"
+        ],
+        "appelsCore": [
+          "Dialog_NodeTree",
+          "Dialog_Trade",
+          "LearningReadout",
+          "Lesson_Instruction"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "CommsWindow_Open",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.trade-open",
+          "ui.research-complete"
+        ],
+        "appelsCore": [
+          "Dialog_NodeTree",
+          "Dialog_Trade"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Crunch",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "WidgetsWork"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_Cancel",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate-cancel"
+        ],
+        "appelsCore": [
+          "Building_GeneExtractor",
+          "Building_GrowthVat",
+          "Building_SubcoreScanner",
+          "CompBiosculpterPod",
+          "CompTransporter",
+          "Designator_Cancel",
+          "HumanEmbryo",
+          "HumanOvum"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_Claim",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.click"
+        ],
+        "appelsCore": [
+          "Designator_Claim",
+          "Designator_EjectFuel",
+          "Designator_Open",
+          "Designator_Strip"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_CutPlants",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_PlantsCut"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_Deconstruct",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_Deconstruct",
+          "Designator_DeconstructConduit",
+          "Designator_Uninstall"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_DragAreaAdd",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Designator_AreaAllowedExpand",
+          "Designator_AreaBuildRoof",
+          "Designator_AreaHomeExpand",
+          "Designator_AreaIgnoreRoof",
+          "Designator_AreaNoRoof",
+          "Designator_AreaPollutionClearExpand",
+          "Designator_AreaSnowClearExpand",
+          "Designator_ZoneAdd"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Designate_DragAreaAdd_Start",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_DragAreaDelete",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Designator_AreaAllowedClear",
+          "Designator_AreaHomeClear",
+          "Designator_AreaPollutionClearClear",
+          "Designator_AreaSnowClearClear",
+          "Designator_Plan_Remove",
+          "Designator_ZoneDelete"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Designate_DragAreaDelete_Start",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_DragBuilding",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Designator_Place"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Designate_DragBuilding_Start",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_DragStandard",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Designator_AreaAllowed",
+          "Designator_AreaHome",
+          "Designator_AreaPollutionClear",
+          "Designator_AreaSnowClear",
+          "Designator_Cancel",
+          "Designator_Claim",
+          "Designator_Deconstruct",
+          "Designator_DeconstructConduit",
+          "Designator_ExtractSkull",
+          "Designator_ExtractTree",
+          "Designator_Forbid",
+          "Designator_Haul"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Designate_DragStandard_Changed",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Designator_AreaAllowed",
+          "Designator_AreaHome",
+          "Designator_AreaPollutionClear",
+          "Designator_AreaSnowClear",
+          "Designator_Cancel",
+          "Designator_Claim",
+          "Designator_Deconstruct",
+          "Designator_DeconstructConduit",
+          "Designator_ExtractSkull",
+          "Designator_ExtractTree",
+          "Designator_Forbid",
+          "Designator_Haul"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_DragStandard_Changed_NoCam",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "AreaAllowedGUI",
+          "Dialog_EditIdeoStyleItems",
+          "PawnColumnWorker_Timetable"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_DragZone_Changed",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Designator_AreaAllowedExpand",
+          "Designator_AreaBuildRoof",
+          "Designator_AreaHomeExpand",
+          "Designator_AreaPollutionClearExpand",
+          "Designator_AreaSnowClearExpand",
+          "Designator_ZoneAdd"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_ExtractTree",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_ExtractTree",
+          "Designator_Replant"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_Failed",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.reject"
+        ],
+        "appelsCore": [
+          "Designator"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_Harvest",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_HarvestPlants",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_PlantsHarvest"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_HarvestWood",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_PlantsHarvestWood"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_Haul",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_Haul"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_Hunt",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_Hunt"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_Mine",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_Mine",
+          "Designator_MineVein"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_Paint",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Designator_Paint"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_PlaceBuilding",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.place-building"
+        ],
+        "appelsCore": [
+          "Designator_Place"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_PlanAdd",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Designator_Plan_Add"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_PlanRemove",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Designator_Plan_Remove"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_ReleaseToWild",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.click"
+        ],
+        "appelsCore": [
+          "Designator_ReleaseAnimalToWild"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_RemoveBridge",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_RemoveFoundation"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_RemoveFloor",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_RemoveFloor"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_RemovePaint",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Designator_RemoveFloorPaint",
+          "Designator_RemovePaint"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_Slaughter",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_Slaughter"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_SmoothSurface",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_Smooth"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_Tame",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate"
+        ],
+        "appelsCore": [
+          "Designator_Tame"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_ZoneAdd",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate-zone"
+        ],
+        "appelsCore": [
+          "Designator_AreaHomeExpand",
+          "Designator_AreaIgnoreRoof",
+          "Designator_AreaNoRoof",
+          "Designator_ZoneAdd"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_ZoneAdd_AllowedArea",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate-zone"
+        ],
+        "appelsCore": [
+          "Designator_AreaAllowedExpand"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_ZoneAdd_Dumping",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate-zone"
+        ],
+        "appelsCore": [
+          "Designator_ZoneAddStockpile_Dumping"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_ZoneAdd_Growing",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate-zone"
+        ],
+        "appelsCore": [
+          "Designator_ZoneAdd_Growing"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_ZoneAdd_RemoveSnow",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate-zone"
+        ],
+        "appelsCore": [
+          "Designator_AreaSnowClearExpand"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_ZoneAdd_Roof",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate-zone"
+        ],
+        "appelsCore": [
+          "Designator_AreaBuildRoof"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_ZoneAdd_Stockpile",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate-zone"
+        ],
+        "appelsCore": [
+          "Designator_ZoneAddStockpile"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Designate_ZoneDelete",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.designate-cancel"
+        ],
+        "appelsCore": [
+          "Designator_AreaAllowedClear",
+          "Designator_AreaHomeClear",
+          "Designator_AreaPollutionClearClear",
+          "Designator_AreaSnowClearClear",
+          "Designator_ZoneDelete",
+          "Plan",
+          "Zone"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "DialogBoxAppear",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "IdeoUIUtility",
+          "Window"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "DraftOff",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.draft-off"
+        ],
+        "appelsCore": [
+          "Pawn_DraftController"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "DraftOn",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.draft-on"
+        ],
+        "appelsCore": [
+          "Pawn_DraftController"
+        ],
+        "simultanéitéCore": "4"
+      },
+      {
+        "core": "DragElement",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "DragAndDropWidget",
+          "ReorderableWidget"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "DragGoto",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "MultiPawnGotoController"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "DragSlider",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Bill_Production",
+          "CompTempControl",
+          "Designator",
+          "DesignatorUtility",
+          "Designator_Place",
+          "Dialog_BillConfig",
+          "Gizmo_PruningConfig",
+          "Listing_Standard",
+          "PawnColumnWorker_WorkPriority",
+          "PawnRoleSelectionWidgetBase",
+          "Widgets",
+          "WidgetsWork"
+        ],
+        "simultanéitéCore": "4"
+      },
+      {
+        "core": "DropElement",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "PawnRoleSelectionWidgetBase",
+          "ReorderableWidget"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "ExecuteTrade",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.trade-execute"
+        ],
+        "appelsCore": [
+          "Dialog_Trade"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "FloatMenu_Cancel",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "FloatMenu",
+          "FloatMenuGrid"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "FloatMenu_Open",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Dialog_DebugSetHediffRemaining",
+          "Dialog_DebugSetSeverity",
+          "FloatMenu",
+          "FloatMenuGrid"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "GameStartSting",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "ScenPart_GameStartDialog"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "InfoCard_Close",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.panel",
+          "ui.click"
+        ],
+        "appelsCore": [
+          "Dialog_InfoCard"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "InfoCard_Open",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.panel",
+          "ui.click"
+        ],
+        "appelsCore": [
+          "Dialog_InfoCard"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "LetterArrive",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "letter.neutral"
+        ],
+        "appelsCore": [
+          "LetterDef"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "LetterArrive_BadUrgent",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "letter.threat-small"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "LetterArrive_BadUrgentBig",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "letter.threat-big"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "LetterArrive_BadUrgentSmall",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "letter.negative"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "LetterArrive_Good",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "letter.positive"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "MapSelected",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "CameraJumper",
+          "ColonistBarColonistDrawer",
+          "Selector"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Message_NegativeEvent",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Message_NegativeHealthEvent",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.colonist-downed"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Message_NeutralEvent",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Message_PawnDeath",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.colonist-death"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Message_PositiveEvent",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Message_TaskCompletion",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Message_ThreatBig",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "letter.threat-big",
+          "ui.threat"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Message_ThreatSmall",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "letter.threat-small",
+          "ui.threat"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Mouseover_ButtonToggle",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "PlaySettings"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Mouseover_Category",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "MainButtonWorker",
+          "MainTabWindow_Architect"
+        ],
+        "simultanéitéCore": "4"
+      },
+      {
+        "core": "Mouseover_Command",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Command",
+          "MechanitorControlGroupGizmo"
+        ],
+        "simultanéitéCore": "4"
+      },
+      {
+        "core": "Mouseover_Standard",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "MouseoverSounds"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Mouseover_Tab",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "TabDrawer"
+        ]
+      },
+      {
+        "core": "Mouseover_Thump",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "PageChange",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.panel",
+          "ui.click"
+        ],
+        "appelsCore": [
+          "DiaOption",
+          "LearningReadout"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "RadioComms_Ambience",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "Dialog_NodeTree",
+          "Dialog_Trade",
+          "Faction"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "ResearchStart",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.click"
+        ],
+        "appelsCore": [
+          "MainTabWindow_Research"
+        ],
+        "simultanéitéCore": "1",
+        "note": "Le clic du bouton ne représente pas la réussite de la commande.",
+        "aprèsLot": {
+          "état": "couvert",
+          "elsewhere": [
+            "ui.research-start"
+          ]
+        }
+      },
+      {
+        "core": "RowTabSelect",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.panel",
+          "ui.click"
+        ],
+        "appelsCore": [
+          "SocialCardUtility",
+          "TabDrawer"
+        ]
+      },
+      {
+        "core": "TabClose",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.tab-close"
+        ],
+        "appelsCore": [
+          "CameraJumper",
+          "CaravanThingsTabUtility",
+          "Dialog_CreateXenotype",
+          "ITab",
+          "InspectPaneUtility",
+          "Listing_Tree",
+          "MainButtonWorker_ToggleWorld",
+          "MainTabWindow",
+          "MainTabWindow_Inspect",
+          "MainTabsRoot",
+          "MapParent",
+          "WITab_Caravan_Feeding"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "TabOpen",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ui.tab-open"
+        ],
+        "appelsCore": [
+          "CameraJumper",
+          "CaravanThingsTabUtility",
+          "Dialog_CreateXenotype",
+          "InspectPaneUtility",
+          "Listing_Tree",
+          "MainButtonWorker_ToggleWorld",
+          "MainTabsRoot"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "ThingSelected",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.select"
+        ],
+        "appelsCore": [
+          "Selector",
+          "StorageGroupUtility",
+          "WorldSelector"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Tick_High",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "ActivityGizmo",
+          "Bill",
+          "CaravanMergeUtility",
+          "CompGlower",
+          "CompPlantable",
+          "CopyPasteUI",
+          "Dialog_ChooseIdeoSymbols",
+          "Dialog_ChooseMemes",
+          "Dialog_CreateXenogerm",
+          "Dialog_CreateXenotype",
+          "Dialog_EditIdeoDescription",
+          "Dialog_EditIdeoStyleItems"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Tick_Low",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "ActivityGizmo",
+          "Bill",
+          "Building_TurretGun",
+          "CaravanFormingUtility",
+          "CopyPasteUI",
+          "Designator_FillIn",
+          "Dialog_CreateXenogerm",
+          "Dialog_CreateXenotype",
+          "Dialog_EditIdeoStyleItems",
+          "Dialog_EditPrecept",
+          "Dialog_EnterPortal",
+          "Dialog_FormCaravan"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Tick_Tiny",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "ui.tool-select"
+        ],
+        "appelsCore": [
+          "BuildCopyCommandUtility",
+          "Building_BioferriteHarvester",
+          "Building_SubcoreScanner",
+          "Building_VoidMonolith",
+          "CharacterCardUtility",
+          "Command_Ability",
+          "Command_Ritual",
+          "Command_Target",
+          "Command_VerbTarget",
+          "CompBiosculpterPod",
+          "CompInteractable",
+          "CompInteractable_GravshipShieldGenerator"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "TinyBell",
+        "contexte": [
+          "gestes de jeu et fenêtres"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "alert.high",
+          "alert.critical"
+        ],
+        "appelsCore": [
+          "Alert"
+        ],
+        "simultanéitéCore": "1"
+      }
+    ],
+    "mécanoïdes": [
+      {
+        "core": "BulletImpact_Metal",
+        "contexte": [
+          "Mech_CentipedeBurner.soundImpactDefault",
+          "Mech_Lancer.soundImpactDefault"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.impact-barrier"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "MechanoidsWakeUp",
+        "contexte": [
+          "Mech_CentipedeBurner.comps.CompProperties_WakeUpDormant.wakeUpSound",
+          "Mech_Lancer.comps.CompProperties_WakeUpDormant.wakeUpSound"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "CompSendSignalOnCountdown",
+          "CompSendSignalOnMotion",
+          "LordJob_SleepThenAssaultColony",
+          "LordJob_SleepThenMechanoidsDefend",
+          "LordJob_StructureThreatCluster"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Pawn_Mech_Centipede_Call",
+        "contexte": [
+          "Mech_CentipedeBurner.race.lifeStageAges.li.soundCall"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Pawn_Mech_Centipede_Death",
+        "contexte": [
+          "Mech_CentipedeBurner.race.lifeStageAges.li.soundDeath"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Pawn_Mech_Centipede_Wounded",
+        "contexte": [
+          "Mech_CentipedeBurner.race.lifeStageAges.li.soundWounded"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Pawn_Mech_Scyther_Call",
+        "contexte": [
+          "Mech_Lancer.race.lifeStageAges.li.soundCall"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Pawn_Mech_Scyther_Death",
+        "contexte": [
+          "Mech_Lancer.race.lifeStageAges.li.soundDeath"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Pawn_Mech_Scyther_Wounded",
+        "contexte": [
+          "Mech_Lancer.race.lifeStageAges.li.soundWounded"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Pawn_Melee_MechanoidBash_HitBuilding",
+        "contexte": [
+          "Mech_CentipedeBurner.race.soundMeleeHitBuilding"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Pawn_Melee_MechanoidBash_HitPawn",
+        "contexte": [
+          "Mech_CentipedeBurner.race.soundMeleeHitPawn"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-mech"
+        ]
+      },
+      {
+        "core": "Pawn_Melee_MechanoidBash_Miss",
+        "contexte": [
+          "Mech_CentipedeBurner.race.soundMeleeMiss"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weapon.melee-miss"
+        ]
+      }
+    ],
+    "météo et ambiance": [
+      {
+        "core": "Ambient_NightInsects_Standard",
+        "contexte": [
+          "nuits tempérées et saison chaude"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "ambient.night-insects"
+        ],
+        "boucleCore": true,
+        "note": "Fenêtre nocturne et température dans ambience.ts."
+      },
+      {
+        "core": "Ambient_Rain",
+        "contexte": [
+          "FoggyRain.ambientSounds.li",
+          "Rain.ambientSounds.li",
+          "RainyThunderstorm.ambientSounds.li"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "weather.rain"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Ambient_Wind_Clear",
+        "contexte": [
+          "Clear.ambientSounds.li",
+          "SnowGentle.ambientSounds.li"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "weather.wind-clear"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Ambient_Wind_Fog",
+        "contexte": [
+          "Fog.ambientSounds.li",
+          "FoggyRain.ambientSounds.li"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "weather.wind-clear"
+        ],
+        "boucleCore": true,
+        "note": "Vent clair dans le brouillard."
+      },
+      {
+        "core": "Ambient_Wind_Storm",
+        "contexte": [
+          "DryThunderstorm.ambientSounds.li",
+          "RainyThunderstorm.ambientSounds.li",
+          "SnowHard.ambientSounds.li"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "weather.wind-storm"
+        ],
+        "boucleCore": true
+      }
+    ],
+    "objets et ingestion": [
+      {
+        "core": "ChunkRock_Drop",
+        "contexte": [
+          "ChunkLimestone.soundDrop",
+          "ChunkMarble.soundDrop"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "haul.drop-chunk"
+        ]
+      },
+      {
+        "core": "Grain_Drop",
+        "contexte": [
+          "RawRice.soundDrop"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "haul.drop-grain"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Ingest_Pill",
+        "contexte": [
+          "Luciferium.ingestible.ingestSound"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "eating.pill"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Meal_Eat",
+        "contexte": [
+          "MealFine.ingestible.ingestSound",
+          "Pemmican.ingestible.ingestSound"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "eating.work"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Metal_Drop",
+        "contexte": [
+          "Plasteel.soundDrop",
+          "Steel.soundDrop",
+          "Uranium.soundDrop"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "haul.drop-metal"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "RawMeat_Eat",
+        "contexte": [
+          "EggDuckFertilized.ingestible.ingestSound"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "eating.meat"
+        ],
+        "appelsCore": [
+          "JobDriver_EatAtCannibalPlatter",
+          "ThingDefGenerator_Corpses",
+          "ThingDefGenerator_Meat"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "RawVegetable_Eat",
+        "contexte": [
+          "RawBerries.ingestible.ingestSound",
+          "RawPotatoes.ingestible.ingestSound",
+          "RawRice.ingestible.ingestSound"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "eating.vegetable"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Silver_Drop",
+        "contexte": [
+          "Gold.soundDrop",
+          "Silver.soundDrop"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "haul.drop-silver"
+        ]
+      },
+      {
+        "core": "Standard_Drop",
+        "contexte": [
+          "ComponentIndustrial.soundDrop",
+          "ComponentSpacer.soundDrop",
+          "MedicineHerbal.soundDrop",
+          "MedicineIndustrial.soundDrop",
+          "MedicineUltratech.soundDrop",
+          "Shell_Firefoam.soundDrop",
+          "Shell_HighExplosive.soundDrop"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "haul.drop"
+        ],
+        "appelsCore": [
+          "CompBiosculpterPod",
+          "ThingDef"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Stone_Drop",
+        "contexte": [
+          "BlocksGranite.soundDrop",
+          "BlocksLimestone.soundDrop"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "haul.drop-stone"
+        ]
+      },
+      {
+        "core": "Wood_Drop",
+        "contexte": [
+          "WoodLog.soundDrop"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "haul.drop-wood"
+        ]
+      }
+    ],
+    "production": [
+      {
+        "core": "Recipe_Brewing",
+        "contexte": [
+          "Make_Wort.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.brew"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_ButcherCorpseFlesh",
+        "contexte": [
+          "ButcherCorpseFlesh.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "butchering.work"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_ButcherCorpseMechanoid",
+        "contexte": [
+          "ButcherCorpseMechanoid.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.mech"
+        ],
+        "appelsCore": [
+          "JobDriver_DisassembleMech"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_CookMeal",
+        "contexte": [
+          "CookMealFine.soundWorking",
+          "CookMealFineBulk.soundWorking",
+          "CookMealFineBulk_Meat.soundWorking",
+          "CookMealFineBulk_Veg.soundWorking",
+          "CookMealFine_Meat.soundWorking",
+          "CookMealFine_Veg.soundWorking",
+          "CookMealLavish.soundWorking",
+          "CookMealLavishBulk.soundWorking",
+          "CookMealLavishBulk_Meat.soundWorking",
+          "CookMealLavishBulk_Veg.soundWorking",
+          "CookMealLavish_Meat.soundWorking",
+          "CookMealLavish_Veg.soundWorking",
+          "CookMealSimple.soundWorking",
+          "CookMealSimpleBulk.soundWorking",
+          "CookMealSurvival.soundWorking",
+          "CookMealSurvivalBulk.soundWorking",
+          "Make_Kibble.soundWorking",
+          "Make_Pemmican.soundWorking",
+          "Make_PemmicanBulk.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "cooking.work"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_Cremate",
+        "contexte": [
+          "BurnApparel.soundWorking",
+          "BurnDrugs.soundWorking",
+          "BurnWeapon.soundWorking",
+          "Make_ChemfuelFromOrganics.soundWorking",
+          "Make_ChemfuelFromWood.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.cremate"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_Machining",
+        "contexte": [
+          "Make_Apparel_AdvancedHelmet : Apparel_AdvancedHelmet.recipeMaker.soundWorking",
+          "Make_Apparel_ArmorHelmetRecon : Apparel_ArmorHelmetRecon.recipeMaker.soundWorking",
+          "Make_Apparel_ArmorRecon : Apparel_ArmorRecon.recipeMaker.soundWorking",
+          "Make_Apparel_ShieldBelt : Apparel_ShieldBelt.recipeMaker.soundWorking",
+          "Make_ComponentIndustrial.soundWorking",
+          "Make_ComponentSpacer.soundWorking",
+          "Make_Shell_Firefoam : Shell_Firefoam.recipeMaker.soundWorking",
+          "Make_Shell_HighExplosive : Shell_HighExplosive.recipeMaker.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.machining"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_MakeStoneBlocks",
+        "contexte": [
+          "Make_StoneBlocksAny.soundWorking",
+          "Make_StoneBlocksGranite.soundWorking",
+          "Make_StoneBlocksLimestone.soundWorking",
+          "Make_StoneBlocksMarble.soundWorking",
+          "Make_StoneBlocksSandstone.soundWorking",
+          "Make_StoneBlocksSlate.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.stonecut"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_Sculpt",
+        "contexte": [
+          "Make_SculptureGrand : SculptureGrand.recipeMaker.soundWorking",
+          "Make_SculptureLarge : SculptureLarge.recipeMaker.soundWorking",
+          "Make_SculptureSmall : SculptureSmall.recipeMaker.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.sculpt"
+        ]
+      },
+      {
+        "core": "Recipe_Smelt",
+        "contexte": [
+          "DestroyApparel.soundWorking",
+          "DestroyWeapon.soundWorking",
+          "ExtractMetalFromSlag.soundWorking",
+          "SmeltApparel.soundWorking",
+          "SmeltOrDestroyThing.soundWorking",
+          "SmeltWeapon.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.smelt"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_Smith",
+        "contexte": [
+          "Make_BionicLeg : BionicLeg.recipeMaker.soundWorking",
+          "Make_Gun_SniperRifle : Gun_SniperRifle.recipeMaker.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.smith"
+        ]
+      },
+      {
+        "core": "Recipe_Tailor",
+        "contexte": [
+          "Make_Apparel_BasicShirt : Apparel_BasicShirt.recipeMaker.soundWorking",
+          "Make_Apparel_ClothMask : Apparel_ClothMask.recipeMaker.soundWorking",
+          "Make_Apparel_CollarShirt : Apparel_CollarShirt.recipeMaker.soundWorking",
+          "Make_Apparel_CowboyHat : Apparel_CowboyHat.recipeMaker.soundWorking",
+          "Make_Apparel_Duster : Apparel_Duster.recipeMaker.soundWorking",
+          "Make_Apparel_Jacket : Apparel_Jacket.recipeMaker.soundWorking",
+          "Make_Apparel_Pants : Apparel_Pants.recipeMaker.soundWorking",
+          "Make_Apparel_Parka : Apparel_Parka.recipeMaker.soundWorking",
+          "Make_Apparel_WarVeil : Apparel_WarVeil.recipeMaker.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "tailoring.work"
+        ]
+      }
+    ],
+    "travaux": [
+      {
+        "core": "Finish_StoneBlock",
+        "contexte": [
+          "travail aux établis"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      },
+      {
+        "core": "Finish_Wood",
+        "contexte": [
+          "construction (EffecterDef par matériau) et tombes"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "JobDriver_ExtractTree"
+        ]
+      },
+      {
+        "core": "Harvest_Standard",
+        "contexte": [
+          "minage, abattage, récolte, semis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "farming.harvest"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Harvest_Standard_Finish",
+        "contexte": [
+          "minage, abattage, récolte, semis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "farming.harvest-finish"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Harvest_Tree",
+        "contexte": [
+          "minage, abattage, récolte, semis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "woodcutting.hit"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Harvest_Tree_Finish",
+        "contexte": [
+          "minage, abattage, récolte, semis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "woodcutting.fell"
+        ]
+      },
+      {
+        "core": "Interact_CleanFilth",
+        "contexte": [
+          "Filth_AnimalFilth.filth.cleaningSound",
+          "Filth_Ash.filth.cleaningSound",
+          "Filth_RubbleBuilding.filth.cleaningSound",
+          "nettoyage"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "cleaning.work"
+        ],
+        "appelsCore": [
+          "JobDriver_CleanFilth",
+          "JobDriver_ClearPollution",
+          "JobDriver_ClearSnowAndSand"
+        ],
+        "boucleCore": true,
+        "note": "Brossage générique actif."
+      },
+      {
+        "core": "Interact_CleanFilth_Dirt",
+        "contexte": [
+          "Filth_Dirt.filth.cleaningSound",
+          "nettoyage"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "cleaning.work"
+        ],
+        "boucleCore": true,
+        "note": "Le type de salissure ne change pas le son."
+      },
+      {
+        "core": "Interact_CleanFilth_Fluid",
+        "contexte": [
+          "Filth_Blood.filth.cleaningSound",
+          "Filth_CorpseBile.filth.cleaningSound",
+          "nettoyage"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "cleaning.work"
+        ],
+        "boucleCore": true,
+        "note": "Le type de salissure ne change pas le son."
+      },
+      {
+        "core": "Interact_CleanFilth_Scattered",
+        "contexte": [
+          "Filth_Trash.filth.cleaningSound",
+          "nettoyage"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "cleaning.work"
+        ],
+        "boucleCore": true,
+        "note": "Le type de salissure ne change pas le son."
+      },
+      {
+        "core": "Interact_ConstructDirt",
+        "contexte": [
+          "construction (EffecterDef par matériau) et tombes"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "construction.dirt"
+        ],
+        "appelsCore": [
+          "JobDriver_ExtractTree",
+          "JobDriver_Replant"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_ConstructMetal",
+        "contexte": [
+          "Steel.stuffProps.constructEffect → ConstructMetal.children.li.soundDef",
+          "Uranium.stuffProps.constructEffect → ConstructMetal.children.li.soundDef",
+          "construction (EffecterDef par matériau) et tombes"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "construction.metal"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_ConstructWood",
+        "contexte": [
+          "WoodLog.stuffProps.constructEffect → ConstructWood.children.li.soundDef",
+          "construction (EffecterDef par matériau) et tombes"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "construction.hit"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_GraveDig",
+        "contexte": [
+          "construction (EffecterDef par matériau) et tombes"
+        ],
+        "état": "générique",
+        "elsewhere": [
+          "construction.dirt"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_Repair",
+        "contexte": [
+          "réparation et soins"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "maintenance.work"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_Repair_Start",
+        "contexte": [
+          "réparation et soins"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Interact_Research",
+        "contexte": [
+          "travail aux établis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "research.work"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_Sow",
+        "contexte": [
+          "minage, abattage, récolte, semis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "farming.sow"
+        ],
+        "appelsCore": [
+          "JobDriver_PlantSeed",
+          "JobDriver_PlantSow",
+          "JobDriver_ReturnToGauranlenTree"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_Tend",
+        "contexte": [
+          "réparation et soins"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "medical.tend"
+        ],
+        "appelsCore": [
+          "JobDriver_TendEntity",
+          "JobDriver_TendPatient"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "PickHit",
+        "contexte": [
+          "minage, abattage, récolte, semis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "mining.hit"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Recipe_ButcherCorpseFlesh",
+        "contexte": [
+          "travail aux établis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "butchering.work"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_CookMeal",
+        "contexte": [
+          "travail aux établis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "cooking.work"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_Machining",
+        "contexte": [
+          "travail aux établis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.machining"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_MakeStoneBlocks",
+        "contexte": [
+          "travail aux établis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.stonecut"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_Smith",
+        "contexte": [
+          "travail aux établis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.smith"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_Surgery",
+        "contexte": [
+          "réparation et soins"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "medical.surgery"
+        ],
+        "appelsCore": [
+          "JobDriver_ExtractBioferrite",
+          "JobDriver_ExtractSkull",
+          "JobDriver_RemoveMechlink"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_Tailor",
+        "contexte": [
+          "travail aux établis"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "tailoring.work"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "TechMedicineUsed",
+        "contexte": [
+          "réparation et soins"
+        ],
+        "état": "manquant",
+        "elsewhere": [],
+        "appelsCore": [
+          "TendUtility"
+        ],
+        "simultanéitéCore": "1"
+      },
+      {
+        "core": "Tend_Start",
+        "contexte": [
+          "réparation et soins"
+        ],
+        "état": "manquant",
+        "elsewhere": []
+      }
+    ],
+    "vêtements": [
+      {
+        "core": "Recipe_Machining",
+        "contexte": [
+          "Apparel_AdvancedHelmet.recipeMaker.soundWorking",
+          "Apparel_FlakPants.recipeMaker.soundWorking",
+          "Apparel_FlakVest.recipeMaker.soundWorking",
+          "Apparel_ShieldBelt.recipeMaker.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.machining"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_Smith",
+        "contexte": [
+          "Apparel_PlateArmor.recipeMaker.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "crafting.smith"
+        ],
+        "boucleCore": true
+      },
+      {
+        "core": "Recipe_Tailor",
+        "contexte": [
+          "Apparel_BasicShirt.recipeMaker.soundWorking",
+          "Apparel_BowlerHat.recipeMaker.soundWorking",
+          "Apparel_ClothMask.recipeMaker.soundWorking",
+          "Apparel_CollarShirt.recipeMaker.soundWorking",
+          "Apparel_CowboyHat.recipeMaker.soundWorking",
+          "Apparel_Duster.recipeMaker.soundWorking",
+          "Apparel_Jacket.recipeMaker.soundWorking",
+          "Apparel_Pants.recipeMaker.soundWorking",
+          "Apparel_Parka.recipeMaker.soundWorking",
+          "Apparel_TribalA.recipeMaker.soundWorking",
+          "Apparel_Tuque.recipeMaker.soundWorking",
+          "Apparel_WarVeil.recipeMaker.soundWorking"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "tailoring.work"
+        ],
+        "boucleCore": true
+      }
+    ],
+    "sols et revêtements": [
+      {
+        "core": "Interact_ConstructDirt",
+        "contexte": [
+          "AncientConcrete.constructEffect → ConstructDirt.children.li.soundDef",
+          "AncientTile.constructEffect → ConstructDirt.children.li.soundDef",
+          "FlagstoneGranite.constructEffect → ConstructDirt.children.li.soundDef",
+          "FlagstoneMarble.constructEffect → ConstructDirt.children.li.soundDef",
+          "FlagstoneSandstone.constructEffect → ConstructDirt.children.li.soundDef",
+          "FlagstoneSlate.constructEffect → ConstructDirt.children.li.soundDef",
+          "StrawMatting.constructEffect → ConstructDirt.children.li.soundDef",
+          "TileGranite.constructEffect → ConstructDirt.children.li.soundDef",
+          "TileLimestone.constructEffect → ConstructDirt.children.li.soundDef",
+          "TileMarble.constructEffect → ConstructDirt.children.li.soundDef",
+          "TileSandstone.constructEffect → ConstructDirt.children.li.soundDef",
+          "TileSlate.constructEffect → ConstructDirt.children.li.soundDef"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "construction.dirt"
+        ],
+        "appelsCore": [
+          "JobDriver_ExtractTree",
+          "JobDriver_Replant"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_ConstructMetal",
+        "contexte": [
+          "SterileTile.constructEffect → ConstructMetal.children.li.soundDef"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "construction.metal"
+        ],
+        "simultanéitéCore": "1",
+        "boucleCore": true
+      },
+      {
+        "core": "Interact_ConstructWood",
+        "contexte": [
+          "WoodPlankFloor.constructEffect → ConstructWood.children.li.soundDef"
+        ],
+        "état": "couvert",
+        "elsewhere": [
+          "construction.hit"
+        ],
+        "boucleCore": true
+      }
+    ]
+  },
+  "comptes": {
+    "couvert": 108,
+    "générique": 163,
+    "manquant": 134
+  },
+  "comptesAprèsLot": {
+    "couvert": 121,
+    "générique": 154,
+    "manquant": 130
+  }
+}

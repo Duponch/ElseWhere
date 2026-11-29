@@ -2022,7 +2022,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "world",
-      "maxDistance": 29
+      "maxDistance": 29,
+      "gain": 1
     },
     "building.collapse-masonry": {
       "filename": "building-collapse-masonry-g1129-take-3.mp3",
@@ -2032,7 +2033,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "world",
-      "maxDistance": 29
+      "maxDistance": 29,
+      "gain": 1
     },
     "building.collapse-metal": {
       "filename": "building-collapse-metal-g1129-take-2.mp3",
@@ -2042,7 +2044,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "world",
-      "maxDistance": 29
+      "maxDistance": 29,
+      "gain": 1
     },
     "building.roof-collapse": {
       "filename": "building-roof-collapse-g1129-take-1.mp3",
@@ -2052,7 +2055,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "world",
-      "spatial": false
+      "spatial": false,
+      "gain": 1
     },
     "building.trap-spring": {
       "filename": "building-trap-spring-g1129-take-2.mp3",
@@ -2062,7 +2066,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "world",
-      "maxDistance": 29
+      "maxDistance": 29,
+      "gain": 1
     },
     "tool.rope": {
       "filename": "tool-rope-g1129-take-1.mp3",
@@ -2072,7 +2077,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "work",
-      "maxDistance": 16
+      "maxDistance": 16,
+      "gain": 1
     },
     "combat.impact-wood": {
       "filename": "combat-impact-wood-g1129-take-1.mp3",
@@ -2082,7 +2088,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "combat",
-      "maxDistance": 32
+      "maxDistance": 32,
+      "gain": 1
     },
     "combat.impact-metal": {
       "filename": "combat-impact-metal-g1129-take-2.mp3",
@@ -2092,7 +2099,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "combat",
-      "maxDistance": 32
+      "maxDistance": 32,
+      "gain": 1
     },
     "combat.impact-building": {
       "filename": "combat-impact-building-g1129-take-2.mp3",
@@ -2102,7 +2110,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "combat",
-      "maxDistance": 32
+      "maxDistance": 32,
+      "gain": 1
     },
     "pod.fall": {
       "filename": "pod-fall-g1129-take-1.mp3",
@@ -2112,7 +2121,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "world",
-      "maxDistance": 52
+      "maxDistance": 52,
+      "gain": 1
     },
     "pod.impact": {
       "filename": "pod-impact-g1129-take-3.mp3",
@@ -2122,7 +2132,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "world",
-      "maxDistance": 52
+      "maxDistance": 52,
+      "gain": 1
     },
     "pod.open": {
       "filename": "pod-open-g1129-take-1.mp3",
@@ -2132,7 +2143,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "world",
-      "maxDistance": 52
+      "maxDistance": 52,
+      "gain": 1
     },
     "ui.float-menu-open": {
       "filename": "ui-float-menu-open-g1129-take-1.mp3",
@@ -2142,7 +2154,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "ui",
-      "spatial": false
+      "spatial": false,
+      "gain": 1
     },
     "ui.float-menu-cancel": {
       "filename": "ui-float-menu-cancel-g1129-take-1.mp3",
@@ -2152,7 +2165,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "ui",
-      "spatial": false
+      "spatial": false,
+      "gain": 1
     },
     "ui.message-neutral": {
       "filename": "ui-message-neutral-g1129-take-1.mp3",
@@ -2162,7 +2176,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "notify",
-      "spatial": false
+      "spatial": false,
+      "gain": 1
     },
     "ui.message-positive": {
       "filename": "ui-message-positive-g1129-take-2.mp3",
@@ -2172,7 +2187,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "notify",
-      "spatial": false
+      "spatial": false,
+      "gain": 1
     },
     "ui.message-negative": {
       "filename": "ui-message-negative-g1129-take-1.mp3",
@@ -2182,7 +2198,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "notify",
-      "spatial": false
+      "spatial": false,
+      "gain": 1
     },
     "quest.succeeded": {
       "filename": "quest-succeeded-g1129-take-2.mp3",
@@ -2192,7 +2209,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "notify",
-      "spatial": false
+      "spatial": false,
+      "gain": 1
     },
     "quest.failed": {
       "filename": "quest-failed-g1129-take-2.mp3",
@@ -2202,7 +2220,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "notify",
-      "spatial": false
+      "spatial": false,
+      "gain": 1
     },
     "quest.concluded": {
       "filename": "quest-concluded-g1129-take-1.mp3",
@@ -2212,7 +2231,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "notify",
-      "spatial": false
+      "spatial": false,
+      "gain": 1
     },
     "ambience.geyser": {
       "filename": "ambience-geyser-g1129-take-2.mp3",
@@ -2222,7 +2242,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "ambience",
-      "maxDistance": 23
+      "maxDistance": 23,
+      "gain": 1
     },
     "animal.call.warg": {
       "filename": "animal-call-warg-g1129-take-3.mp3",
@@ -2232,7 +2253,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "voice",
-      "maxDistance": 26
+      "maxDistance": 26,
+      "gain": 1
     },
     "animal.call.thrumbo": {
       "filename": "animal-call-thrumbo-g1129-take-2.mp3",
@@ -2242,7 +2264,8 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "voice",
-      "maxDistance": 26
+      "maxDistance": 26,
+      "gain": 1
     },
     "animal.call.goat": {
       "filename": "animal-call-goat-g1129-take-1.mp3",
@@ -2252,7 +2275,151 @@
       "loop": false,
       "takes": 1,
       "calibrationFamily": "voice",
+      "maxDistance": 26,
+      "gain": 1
+    },
+    "animal.call.duck": {
+      "filename": "animal-call-duck-yes1129-take-2.mp3",
+      "prompt": "One soft dry domestic duck quack, natural breath and round nasal body, close field recording for a quiet farm pen, short clean tail. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.72,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "voice",
+      "gain": 0.6667,
       "maxDistance": 26
+    },
+    "animal.call.bison": {
+      "filename": "animal-call-bison-yes1129-take-1.mp3",
+      "prompt": "One low blunt bison grunt, broad chest and a little grain in the breath, restrained naturalistic field foley, short clean tail. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.85,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "voice",
+      "gain": 1,
+      "maxDistance": 26
+    },
+    "animal.call.horse": {
+      "filename": "animal-call-horse-yes1129-take-1.mp3",
+      "prompt": "One quiet short horse nicker, fluttering nostrils and warm throat resonance, relaxed stable foley, no hooves. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 1.05,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "voice",
+      "gain": 0.7167,
+      "maxDistance": 26
+    },
+    "animal.call.donkey": {
+      "filename": "animal-call-donkey-yes1129-take-1.mp3",
+      "prompt": "One short soft donkey bray, gentle nasal hee-haw contour with natural breath, warm dry farm foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 1.05,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "voice",
+      "gain": 0.6833,
+      "maxDistance": 26
+    },
+    "animal.hurt.duck": {
+      "filename": "animal-hurt-duck-yes1129-take-2.mp3",
+      "prompt": "One startled domestic duck squawk, sudden short nasal rise cut cleanly, naturalistic animal foley, no impacts. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.58,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "voice",
+      "gain": 0.7313,
+      "maxDistance": 26
+    },
+    "animal.death.duck": {
+      "filename": "animal-death-duck-yes1129-take-2.mp3",
+      "prompt": "One abruptly fading low duck squawk with a breathy fall, subdued naturalistic game foley, no impacts or graphic sounds. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.61,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "voice",
+      "gain": 0.893,
+      "maxDistance": 26
+    },
+    "animal.hurt.bison": {
+      "filename": "animal-hurt-bison-yes1129-take-1.mp3",
+      "prompt": "One short strained bison grunt, muscular rounded bark of breath with a clipped tail, close dry naturalistic foley, no impact. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.67,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "voice",
+      "gain": 0.8383,
+      "maxDistance": 26
+    },
+    "animal.death.bison": {
+      "filename": "animal-death-bison-yes1129-take-2.mp3",
+      "prompt": "One low bison groan that falls into a brief breath, restrained naturalistic game foley, no impacts or graphic sounds. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.75,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "voice",
+      "gain": 1,
+      "maxDistance": 26
+    },
+    "recreation.horseshoes": {
+      "filename": "recreation-horseshoes-yes1129-take-2.mp3",
+      "prompt": "One small iron horseshoe landing beside a stake on packed earth, rounded metal clink followed by soft dirt contact, dry handcrafted close foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.64,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "work",
+      "gain": 0.6222,
+      "maxDistance": 16
+    },
+    "recreation.billiards": {
+      "filename": "recreation-billiards-yes1129-take-1.mp3",
+      "prompt": "One billiards cue striking a ball, then two tiny dry ivory-like clicks and a brief felt roll, warm close wooden room foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.59,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "work",
+      "gain": 1,
+      "maxDistance": 16
+    },
+    "recreation.poker": {
+      "filename": "recreation-poker-yes1129-take-1.mp3",
+      "prompt": "One small pair of clay poker chips neatly tapped together and set on felt, warm dry close foley with a very short tail. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.55,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "work",
+      "gain": 0.4839,
+      "maxDistance": 16
+    },
+    "recreation.hoopstone": {
+      "filename": "recreation-hoopstone-yes1129-take-2.mp3",
+      "prompt": "One small rounded stone thrown into a ring, dry dull clack against rock then settling on fine packed dirt, handcrafted foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.62,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "work",
+      "gain": 0.4148,
+      "maxDistance": 16
+    },
+    "ui.research-start": {
+      "filename": "ui-research-start-yes1129-take-1.mp3",
+      "prompt": "One quiet paper bookmark sliding into a notebook with a compact wooden tick, warm tactile interface feedback, quick clean ending. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.52,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "ui",
+      "gain": 1,
+      "spatial": false
     }
   }
 }

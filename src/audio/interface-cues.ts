@@ -7,7 +7,7 @@ import type { World } from '../sim/types';
 
 export type InterfaceCueKind =
   | 'ui.click' | 'ui.reject' | 'ui.panel' | 'ui.threat' | 'ui.colonist-death'
-  | 'ui.colonist-downed' | 'ui.research-complete'
+  | 'ui.colonist-downed' | 'ui.research-complete' | 'ui.research-start'
   | 'letter.threat-big' | 'letter.threat-small' | 'letter.negative' | 'letter.neutral' | 'letter.positive'
   | 'alert.high' | 'alert.critical'
   | 'ui.tab-open' | 'ui.tab-close' | 'ui.toggle-on' | 'ui.toggle-off'
@@ -54,9 +54,11 @@ export function questOutcomeCues(world: World, former: World | undefined): Inter
  * Alert.Notify_Started bell (once per 0.5 s) and one LetterArrive per frame. */
 export interface InterfaceBurstRule { spacing: number; voices: number }
 const GESTURE: InterfaceBurstRule = { spacing: 0, voices: 3 };
+const SINGLE_GESTURE: InterfaceBurstRule = { spacing: 0, voices: 1 };
 const EVENT: InterfaceBurstRule = { spacing: 0.5, voices: 1 };
 export const MAX_INTERFACE_VOICES = 6;
 export function interfaceBurstRule(kind: string): InterfaceBurstRule {
+  if (kind === 'ui.research-start') return SINGLE_GESTURE;
   if (kind.startsWith('letter.') || kind.startsWith('alert.') || kind.startsWith('tutorial.')
     || kind.startsWith('ui.message-') || kind.startsWith('quest.')) return EVENT;
   if (kind === 'ui.threat' || kind === 'ui.colonist-death' || kind === 'ui.colonist-downed'
@@ -133,6 +135,7 @@ export function commandCue(command: { type: string } & Record<string, unknown>, 
     case 'draft': return command.enabled ? 'ui.draft-on' : 'ui.draft-off';
     case 'draft-move': case 'job': case 'shoot': case 'melee': return 'ui.order';
     case 'trade-execute': case 'orbital-trade-execute': return 'ui.trade-execute';
+    case 'research-project': return typeof command.project === 'string' ? 'ui.research-start' : undefined;
     case 'answer-quest': return command.accept ? 'quest.accepted' : undefined;
     default: return command.type.startsWith('order-') ? 'ui.order' : undefined;
   }
@@ -142,7 +145,7 @@ export function commandCue(command: { type: string } & Record<string, unknown>, 
  * TabOpen/TabClose of the main tabs and windows). Speed buttons are silent
  * here: the speed change plays its clock cue. `undefined`: silent. */
 export function nativeActivationCue(id: string, state: { panel?: string | null; palette?: string }): InterfaceCueKind | undefined {
-  if (id.startsWith('hud:speed:')) return undefined;
+  if (id.startsWith('hud:speed:') || id === 'research-start') return undefined;
   if (id.startsWith('tab:')) return state.panel === id.slice(4) ? 'ui.tab-close' : 'ui.tab-open';
   if (id.startsWith('map-dock:')) return state.palette === id.slice(9) ? 'ui.tab-close' : 'ui.tab-open';
   if (id === 'page:close' || id === 'page:cancel' || id.includes('back')) return 'ui.tab-close';

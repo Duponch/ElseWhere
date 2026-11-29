@@ -119,8 +119,10 @@ describe('sounds page data', () => {
     // The 32 sounds of the coverage pass, then the published game sounds of the same feedback (point 20).
     const game = entries.filter(entry => entry.takes.some(take => take.src.includes('-g1122-')));
     const november29 = entries.filter(entry => entry.takes.some(take => take.src.includes('-g1129-')));
+    const yes = entries.filter(entry => entry.takes.some(take => take.src.includes('-yes1129-')));
     expect(november29).toHaveLength(24);
-    expect(entries.filter(entry => entry.novemberDay !== undefined)).toHaveLength(32 + game.length + 1 + november29.length);
+    expect(yes).toHaveLength(13);
+    expect(entries.filter(entry => entry.novemberDay !== undefined)).toHaveLength(32 + game.length + 1 + november29.length + yes.length);
     for (const entry of game) for (const take of entry.takes) expect(take.measure?.source, take.file).toBe('calibrage des sons du jeu');
     const insects = entries.find(entry => entry.kind === 'ambient.night-insects')!;
     expect(insects).toMatchObject({ novemberDay: 27, loop: true });

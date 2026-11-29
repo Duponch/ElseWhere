@@ -70,8 +70,9 @@ const SPECIES_VOICE: Readonly<Partial<Record<AnimalSpeciesId, { hurt?: string; d
   hare: { hurt: 'hare', death: 'hare' }, 'snow-hare': { hurt: 'hare', death: 'hare' }, deer: { hurt: 'deer', death: 'deer' },
   muffalo: { hurt: 'muffalo', death: 'muffalo' }, gazelle: { hurt: 'gazelle', death: 'gazelle' },
   dromedary: { hurt: 'dromedary', death: 'dromedary' }, 'red-fox': { hurt: 'red-fox' },
+  duck: { hurt: 'duck', death: 'duck' }, bison: { hurt: 'bison', death: 'bison' },
 };
-const SPECIES_CALL = { warg: 'warg', thrumbo: 'thrumbo', goat: 'goat' } as const;
+const SPECIES_CALL = { warg: 'warg', thrumbo: 'thrumbo', goat: 'goat', duck: 'duck', bison: 'bison', horse: 'horse', donkey: 'donkey' } as const;
 
 export interface AnimalVoiceCue { kind: string; pitch: number; volume: number }
 
@@ -210,6 +211,13 @@ export function fallbackCue(kind: string): string | undefined {
   if (kind === 'animal.call.warg') return 'animal.call.canine';
   if (kind === 'animal.call.thrumbo') return 'animal.call.pachyderm';
   if (kind === 'animal.call.goat') return 'animal.call.cervid';
+  if (kind === 'animal.call.horse' || kind === 'animal.call.donkey') return 'animal.call.equine';
+  if (kind === 'animal.call.duck') return 'animal.call.bird';
+  if (kind === 'animal.call.bison') return 'animal.call.bovine';
+  if (kind === 'animal.hurt.duck') return 'animal.hurt.bird';
+  if (kind === 'animal.death.duck') return 'animal.death.bird';
+  if (kind === 'animal.hurt.bison') return 'animal.hurt.bovine';
+  if (kind === 'animal.death.bison') return 'animal.death.bovine';
   if (kind === 'combat.impact-building') return 'weapon.melee';
   if (kind === 'combat.impact-wood' || kind === 'combat.impact-metal') return 'weapon.impact-barrier';
   if (kind.startsWith('haul.drop-')) return 'haul.drop';
@@ -222,13 +230,19 @@ export function fallbackCue(kind: string): string | undefined {
   return undefined;
 }
 
+export const RECREATION_CUES = {
+  horseshoes: 'recreation.horseshoes', hoopstone: 'recreation.hoopstone',
+  billiards: 'recreation.billiards', poker: 'recreation.poker',
+} as const;
+
 export const ADDITIONAL_WORLD_CUES = [
   'building.collapse-wood', 'building.collapse-masonry', 'building.collapse-metal',
   'building.roof-collapse', 'building.trap-spring', 'tool.rope', 'ambience.geyser',
   'combat.impact-wood', 'combat.impact-metal', 'combat.impact-building',
   'pod.fall', 'pod.impact', 'pod.open',
   'ui.message-neutral', 'ui.message-positive', 'ui.message-negative',
-  'animal.call.warg', 'animal.call.thrumbo', 'animal.call.goat',
+  ...Object.values(SPECIES_CALL).map(species => `animal.call.${species}` as const),
+  ...Object.values(RECREATION_CUES),
 ] as const;
 export type AdditionalWorldCueKind = typeof ADDITIONAL_WORLD_CUES[number];
 

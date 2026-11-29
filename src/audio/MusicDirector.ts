@@ -28,6 +28,12 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
   { id: 'hiver-des-vergers', src: '/assets/audio/music/lisiere-hiver-des-vergers-g1129.mp3', mood: 'any', winterOnly: true, weight: 2, gain: 0.5272 },
   { id: 'la-route-des-sources', src: '/assets/audio/music/lisiere-la-route-des-sources-g1129.mp3', mood: 'any', weight: 1, gain: 0.6592 },
   { id: 'derriere-les-palissades', src: '/assets/audio/music/lisiere-derriere-les-palissades-g1129.mp3', mood: 'tension', weight: 1, gain: 0.9036 },
+  { id: 'les-premieres-pousses', src: '/assets/audio/music/lisiere-les-premieres-pousses-yes1129.mp3', mood: 'any', gain: 0.6216 },
+  { id: 'les-fenetres-eteintes', src: '/assets/audio/music/lisiere-les-fenetres-eteintes-yes1129.mp3', mood: 'night', gain: 1.122 },
+  { id: 'la-table-de-travail', src: '/assets/audio/music/lisiere-la-table-de-travail-yes1129.mp3', mood: 'day', gain: 0.6331 },
+  { id: 'par-le-chemin-creux', src: '/assets/audio/music/lisiere-par-le-chemin-creux-yes1129.mp3', mood: 'any', gain: 0.4493 },
+  { id: 'les-vergers-sans-voix', src: '/assets/audio/music/lisiere-les-vergers-sans-voix-yes1129.mp3', mood: 'any', gain: 0.5761 },
+  { id: 'la-clairiere-apres-pluie', src: '/assets/audio/music/lisiere-la-clairiere-apres-pluie-yes1129.mp3', mood: 'any', gain: 0.6281 },
 ];
 
 const RECENT_SONGS = 7;

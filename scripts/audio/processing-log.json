@@ -14810,6 +14810,513 @@
         }
       },
       "listeningValidation": "pending"
+    },
+    {
+      "id": "animal.call.duck",
+      "sourceFilename": "animal-call-duck-yes1129-take-2.mp3",
+      "sourceSha256": "a359ab45a4a3f1a8b5fb467442a1da40a3db3a2ce2f455b07c80f159b754359a",
+      "filename": "animal-call-duck-yes1129-take-2-cal.mp3",
+      "sha256": "d38d70de6310d83b14a06b3e73edf5cce33b87641de918a42885fa8fdc0f73d8",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.72,
+          "activeSeconds": 0.57,
+          "peakDbfs": -14.47,
+          "rmsDbfs": -30.61,
+          "loudnessLufsUngated": -28.33,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1760
+        },
+        "output": {
+          "durationSeconds": 0.613,
+          "activeSeconds": 0.57,
+          "peakDbfs": -14.82,
+          "rmsDbfs": -31.04,
+          "loudnessLufsUngated": -28.76,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1772,
+          "trimStartSeconds": 0.066
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "animal.call.bison",
+      "sourceFilename": "animal-call-bison-yes1129-take-1.mp3",
+      "sourceSha256": "db1893de24aabdc7ce69c537b0825aea9ff3c1be6249a4840b43f5441cdb7729",
+      "filename": "animal-call-bison-yes1129-take-1-cal.mp3",
+      "sha256": "4c5b78421a900cf70f23fcbaf2f2236ed07f5314d24a8b98735cd823ab30c095",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.84,
+          "activeSeconds": 0.746,
+          "peakDbfs": -5.15,
+          "rmsDbfs": -19.19,
+          "loudnessLufsUngated": -17.3,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1440
+        },
+        "output": {
+          "durationSeconds": 0.79,
+          "activeSeconds": 0.746,
+          "peakDbfs": -5.56,
+          "rmsDbfs": -19.64,
+          "loudnessLufsUngated": -17.74,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1470,
+          "trimStartSeconds": 0.03
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "animal.call.horse",
+      "sourceFilename": "animal-call-horse-yes1129-take-1.mp3",
+      "sourceSha256": "cfe84d96b7d844bd1484e41d4c843cb9a9273142073dba37b77fb0a7c217bc81",
+      "filename": "animal-call-horse-yes1129-take-1-cal.mp3",
+      "sha256": "bfaccb64ae5015f8df657f3979dd78d44aee6ce18ee707352764045e58a161f6",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 1.04,
+          "activeSeconds": 0.904,
+          "peakDbfs": -3.9,
+          "rmsDbfs": -24.01,
+          "loudnessLufsUngated": -21.4,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3044
+        },
+        "output": {
+          "durationSeconds": 0.948,
+          "activeSeconds": 0.902,
+          "peakDbfs": -4.25,
+          "rmsDbfs": -24.43,
+          "loudnessLufsUngated": -21.81,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3091,
+          "trimStartSeconds": 0.082
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "animal.call.donkey",
+      "sourceFilename": "animal-call-donkey-yes1129-take-1.mp3",
+      "sourceSha256": "ddfd9d9997ff81b97b23d244ca2c4f982c1361185ffa2651806bd38afeb9fcac",
+      "filename": "animal-call-donkey-yes1129-take-1-cal.mp3",
+      "sha256": "1b938df1b22a51f2c9516123fbd90fb00ad983a90fef3719072b79f3a299b5f3",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 1.04,
+          "activeSeconds": 0.852,
+          "peakDbfs": -8.61,
+          "rmsDbfs": -26.35,
+          "loudnessLufsUngated": -23.68,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1662
+        },
+        "output": {
+          "durationSeconds": 0.896,
+          "activeSeconds": 0.852,
+          "peakDbfs": -9.13,
+          "rmsDbfs": -26.8,
+          "loudnessLufsUngated": -24.12,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1690,
+          "trimStartSeconds": 0.069
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "animal.hurt.duck",
+      "sourceFilename": "animal-hurt-duck-yes1129-take-2.mp3",
+      "sourceSha256": "d34e7bc833923f5211d9f035b506dc348a18e1ce3361c5a7abdb6514f5253bfb",
+      "filename": "animal-hurt-duck-yes1129-take-2-cal.mp3",
+      "sha256": "ca6c17b2f91a9a2d558a930d3423de54628fd27b2a1d841a27631d217f0b0789",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.56,
+          "activeSeconds": 0.436,
+          "peakDbfs": -3.07,
+          "rmsDbfs": -19.61,
+          "loudnessLufsUngated": -14.52,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 4223
+        },
+        "output": {
+          "durationSeconds": 0.48,
+          "activeSeconds": 0.429,
+          "peakDbfs": -2.96,
+          "rmsDbfs": -19.87,
+          "loudnessLufsUngated": -14.76,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 4240,
+          "trimStartSeconds": 0.046
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "animal.death.duck",
+      "sourceFilename": "animal-death-duck-yes1129-take-2.mp3",
+      "sourceSha256": "f25c4cffeabc9f57db87ae8945291329dfd40d858cf467e2f326c1cae685ded4",
+      "filename": "animal-death-duck-yes1129-take-2-cal.mp3",
+      "sha256": "943f39dee7c59c77dba9d916f503e24de6821791bae401ae9a0eb8b7d76e1bad",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.6,
+          "activeSeconds": 0.472,
+          "peakDbfs": -5.8,
+          "rmsDbfs": -22.49,
+          "loudnessLufsUngated": -17.36,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3459
+        },
+        "output": {
+          "durationSeconds": 0.516,
+          "activeSeconds": 0.472,
+          "peakDbfs": -6.25,
+          "rmsDbfs": -22.87,
+          "loudnessLufsUngated": -17.73,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3529,
+          "trimStartSeconds": 0.046
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "animal.hurt.bison",
+      "sourceFilename": "animal-hurt-bison-yes1129-take-1.mp3",
+      "sourceSha256": "39b15d7134a590ba7fdeacbb9be8a6fd7cfc72379001f1abce27ca04059f52fc",
+      "filename": "animal-hurt-bison-yes1129-take-1-cal.mp3",
+      "sha256": "1cc6df2963b5ead693e70254d3d4c775236226a17cbce0d384fb7f2136a32b5d",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.64,
+          "activeSeconds": 0.529,
+          "peakDbfs": -15.49,
+          "rmsDbfs": -28.16,
+          "loudnessLufsUngated": -26.12,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1078
+        },
+        "output": {
+          "durationSeconds": 0.573,
+          "activeSeconds": 0.529,
+          "peakDbfs": -15.87,
+          "rmsDbfs": -28.61,
+          "loudnessLufsUngated": -26.57,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 1104,
+          "trimStartSeconds": 0.039
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "animal.death.bison",
+      "sourceFilename": "animal-death-bison-yes1129-take-2.mp3",
+      "sourceSha256": "635155b814003dc8ad75212b1f619066ff3d9f59efc18a7d39a57aaed6f205fc",
+      "filename": "animal-death-bison-yes1129-take-2-cal.mp3",
+      "sha256": "56092b0abc0fae324570c52ae32eee9c453d0cb0cc9566eec6edbff77e7be30d",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.72,
+          "activeSeconds": 0.651,
+          "peakDbfs": -9.59,
+          "rmsDbfs": -19.72,
+          "loudnessLufsUngated": -17.91,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 782
+        },
+        "output": {
+          "durationSeconds": 0.695,
+          "activeSeconds": 0.651,
+          "peakDbfs": -10.04,
+          "rmsDbfs": -20.17,
+          "loudnessLufsUngated": -18.35,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 790,
+          "trimStartSeconds": 0.011
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "recreation.horseshoes",
+      "sourceFilename": "recreation-horseshoes-yes1129-take-2.mp3",
+      "sourceSha256": "c2500e805474298e50042adbd68bcee59de9acd95b3ab6739cca880004e09b88",
+      "filename": "recreation-horseshoes-yes1129-take-2-cal.mp3",
+      "sha256": "961bff8f48c1eb1adf403ce839ac122a8bd896bf373a95b4346e25cc85c2c3ca",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=0.989311; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.6,
+          "activeSeconds": 0.403,
+          "peakDbfs": -1.41,
+          "rmsDbfs": -27.22,
+          "loudnessLufsUngated": -24.15,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3585
+        },
+        "output": {
+          "durationSeconds": 0.447,
+          "activeSeconds": 0.381,
+          "peakDbfs": -2.0,
+          "rmsDbfs": -27.51,
+          "loudnessLufsUngated": -24.44,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3557,
+          "trimStartSeconds": 0.044
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "recreation.billiards",
+      "sourceFilename": "recreation-billiards-yes1129-take-1.mp3",
+      "sourceSha256": "8e4ba463903f6ca10e5c6b56a7fe20f60f881523e35a2fe2a17c7ba95ba6c354",
+      "filename": "recreation-billiards-yes1129-take-1-cal.mp3",
+      "sha256": "fa024f8c8f44567a28dc8ae90ed4f68fc2292eb7f96442fbac4f7ca1a31c2896",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=0.944869; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.56,
+          "activeSeconds": 0.426,
+          "peakDbfs": -1.01,
+          "rmsDbfs": -29.65,
+          "loudnessLufsUngated": -24.23,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2329
+        },
+        "output": {
+          "durationSeconds": 0.469,
+          "activeSeconds": 0.426,
+          "peakDbfs": -1.88,
+          "rmsDbfs": -30.69,
+          "loudnessLufsUngated": -25.28,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 2370,
+          "trimStartSeconds": 0.0
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "recreation.poker",
+      "sourceFilename": "recreation-poker-yes1129-take-1.mp3",
+      "sourceSha256": "963b4c052c2b85bea8e788286ac9ab634617e82aa35f3cc7975ee66bb23cf363",
+      "filename": "recreation-poker-yes1129-take-1-cal.mp3",
+      "sha256": "df2c28c967dbf55693215589e47009421b6dce064c387797f91a22f930eb916a",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.52,
+          "activeSeconds": 0.25,
+          "peakDbfs": -9.77,
+          "rmsDbfs": -29.05,
+          "loudnessLufsUngated": -22.78,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 7331
+        },
+        "output": {
+          "durationSeconds": 0.294,
+          "activeSeconds": 0.25,
+          "peakDbfs": -10.03,
+          "rmsDbfs": -29.62,
+          "loudnessLufsUngated": -23.35,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 7327,
+          "trimStartSeconds": 0.109
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "recreation.hoopstone",
+      "sourceFilename": "recreation-hoopstone-yes1129-take-2.mp3",
+      "sourceSha256": "bb3cd22fbf47c51e49e97016f4be94465541536c7347abf2a27bcee951e7b378",
+      "filename": "recreation-hoopstone-yes1129-take-2-cal.mp3",
+      "sha256": "1dd18af98a6a885733c67de41b27988f84ef7a423350dbc9487a1d392a535b3c",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.6,
+          "activeSeconds": 0.413,
+          "peakDbfs": -3.28,
+          "rmsDbfs": -25.76,
+          "loudnessLufsUngated": -21.95,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3863
+        },
+        "output": {
+          "durationSeconds": 0.453,
+          "activeSeconds": 0.412,
+          "peakDbfs": -3.69,
+          "rmsDbfs": -26.22,
+          "loudnessLufsUngated": -22.43,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 3996,
+          "trimStartSeconds": 0.0
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "ui.research-start",
+      "sourceFilename": "ui-research-start-yes1129-take-1.mp3",
+      "sourceSha256": "81dca96030acbe96161627a3a8f4f78d14a90050b4c8cc9d425db7da3884f7ec",
+      "filename": "ui-research-start-yes1129-take-1-cal.mp3",
+      "sha256": "fac489db43666a4224f3a8e99d3b1f55b051741957b49a18919a00ddd213f3f4",
+      "processing": {
+        "tool": "FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "filter": "high shelf -4 dB above 5000 Hz (Q 0.707); trim to samples above -50 dBFS with 4 ms pre-roll and 40 ms tail; volume=1.000000; linear fade-in 3 ms; cosine fade-out 25 ms (NumPy, before encode)",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100,
+        "channels": 2,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 0.48,
+          "activeSeconds": 0.379,
+          "peakDbfs": -23.78,
+          "rmsDbfs": -39.52,
+          "loudnessLufsUngated": -34.0,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 7718
+        },
+        "output": {
+          "durationSeconds": 0.419,
+          "activeSeconds": 0.378,
+          "peakDbfs": -24.46,
+          "rmsDbfs": -41.79,
+          "loudnessLufsUngated": -36.72,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 7050,
+          "trimStartSeconds": 0.0
+        }
+      },
+      "listeningValidation": "pending"
     }
   ]
 }
