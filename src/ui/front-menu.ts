@@ -106,7 +106,7 @@ export interface FrontMenuOptions {
   onLoad: (key: string) => Promise<void>;
   onResume: () => Promise<void>;
   getTexturesEnabled: () => boolean;
-  onTexturesEnabledChange: (enabled: boolean) => boolean;
+  onTexturesEnabledChange: (enabled: boolean) => boolean | Promise<boolean>;
   getGroundGrassEnabled: () => boolean;
   onGroundGrassEnabledChange: (enabled: boolean) => boolean;
   getDioramaEnabled: () => boolean;
@@ -389,11 +389,12 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
       styleSetting.append(style,styleText);card.append(styleSetting);
       const drawingsSetting=element('label','front-relief front-texture-setting'),drawings=element('input'),drawingsText=element('span');
       drawings.type='checkbox';drawings.id='front-personalized-textures';drawings.setAttribute('aria-label','Dessins personnalisés');
-      drawingsText.append(element('strong','','Dessins personnalisés'),element('span','','Pelages, coutures et illustrations propres aux modèles. Le grain de base est conservé.'));
+      drawingsText.append(element('strong','','Dessins personnalisés'),element('span','','Pelages, coutures et illustrations propres aux modèles, par-dessus la peinture de base ou sur des couleurs unies.'));
       drawingsSetting.append(drawings,drawingsText);card.append(drawingsSetting);
       const controls=element('div','front-origami-settings');controls.setAttribute('role','group');controls.setAttribute('aria-label','Réglages Origami');card.append(controls);
       const sliders:{control:OrigamiStyleControl;slider:HTMLInputElement;output:HTMLOutputElement}[]=[];
-      const refresh=()=>{const settings=current();style.value=settings.style;drawings.checked=settings.personalizedTextures;controls.hidden=settings.style!=='origami';for(const {control,slider,output} of sliders){slider.value=String(settings[control.key]*origamiStyleDisplayScale(control));output.textContent=formatOrigamiStyleValue(control,settings[control.key]);}};
+      const treeFill=element('input');treeFill.type='checkbox';treeFill.id='front-origami-tree-fill';treeFill.setAttribute('aria-label','Imperfection du remplissage sur les arbres');
+      const refresh=()=>{const settings=current();style.value=settings.style;drawings.checked=settings.personalizedTextures;treeFill.checked=settings.treeFillImperfection;controls.hidden=settings.style!=='origami';for(const {control,slider,output} of sliders){slider.value=String(settings[control.key]*origamiStyleDisplayScale(control));output.textContent=formatOrigamiStyleValue(control,settings[control.key]);}};
       const apply=(patch:Partial<GraphicsStylePreferences>,origamiOnly=false)=>{
         if(root.hidden||page!=='options'||busy||operationPending||!card.isConnected)return;
         const settings=current();if(origamiOnly&&settings.style!=='origami')return;
@@ -407,6 +408,12 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
         slider.id=`front-origami-${key}`;slider.type='range';slider.min=String(min*scale);slider.max=String(max*scale);slider.step=String(step*scale);slider.setAttribute('aria-label',label);output.setAttribute('for',slider.id);
         text.append(element('strong','',label),output);setting.append(text,slider);controls.append(setting);sliders.push({control,slider,output});
         slider.addEventListener('input',()=>{const value=Number(slider.value);if(Number.isFinite(value))apply({[key]:value/scale},true);else refresh();});
+        if(key==='contourImperfection'){
+          const treeSetting=element('label','front-relief front-texture-setting'),treeText=element('span');
+          treeText.append(element('strong','','Imperfection du remplissage sur les arbres'),element('span','','Désactivée : toutes les essences d’arbres restent entièrement peintes.'));
+          treeSetting.append(treeFill,treeText);controls.append(treeSetting);
+          treeFill.addEventListener('change',()=>apply({treeFillImperfection:treeFill.checked},true));
+        }
       }
       refresh();
     }
@@ -431,12 +438,12 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
     checkbox.setAttribute('aria-describedby', 'front-textures-description');
     checkbox.addEventListener('change', () => {
       clearError();
-      if (!options.onTexturesEnabledChange(checkbox.checked)) showError('Le choix s’applique maintenant, mais ce navigateur ne peut pas le conserver pour la prochaine visite.');
+      void Promise.resolve().then(() => options.onTexturesEnabledChange(checkbox.checked)).then(stored => { if (!stored) showError('Le choix s’applique maintenant, mais ce navigateur ne peut pas le conserver pour la prochaine visite.'); }, error => { checkbox.checked=options.getTexturesEnabled();showError(error instanceof Error ? error.message : String(error)); });
     });
     const text = element('span');
-    const label = element('strong', '', 'Textures 3D stylisées');
+    const label = element('strong', '', 'Peinture de base des modèles');
     label.id = 'front-textures-label';
-    const description = element('span', '', 'Détails peints des volumes 3D. Choix conservé dans ce navigateur.');
+    const description = element('span', '', 'Grain et matière du style choisi, sol, murs et eau. Désactivée : couleurs unies ; les dessins personnalisés restent réglables à part. Choix conservé dans ce navigateur.');
     description.id = 'front-textures-description';
     text.append(label, description);
     setting.append(checkbox, text);

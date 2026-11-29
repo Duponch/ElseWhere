@@ -24,7 +24,7 @@ export function canonicalPreparedSurfaceSource(options:CanonicalPreparedSourceOp
  const c=options.context,faceId=options.faceId??attribute(SURFACE_STROKE_FACE,'float'),strokeUv=options.strokeUv??attribute(SURFACE_STROKE_UV,'vec2');
  return{key:options.key,context:c,stroke:options.stroke,assertCurrent:assert,buildTerms:surfacePosition=>{
   const original=options.bodyOptions();if(original.context!==c||!options.unitBodyProven)throw Error('Actual Source body/tint factorization required');
-  const body=sharedPaintColorNode({...original,base:vec3(1),pastel:vec3(1),gouacheTransform:options.unitGouacheTransform,personalizedGouacheTransform:options.unitPersonalizedGouacheTransform,stroke:undefined,pigmentUv:undefined,surfacePosition});
+  const body=sharedPaintColorNode({...original,base:vec3(1),pastel:vec3(1),gouacheTransform:options.unitGouacheTransform,personalizedGouacheTransform:options.unitPersonalizedGouacheTransform,stroke:undefined,pigmentUv:undefined,faceSize:undefined,surfacePosition});
   const ink=queryFaceStrokeCoverage({table:options.stroke,faceId,faceUv:strokeUv,surfacePosition,enabled:c.surfaceEncoding,opacity:c.lineOpacity,width:c.edgeWidth,irregularity:c.strokeImperfection,brushColor:c.brushColor.rgb,samplePigment:(uv,dx,dy)=>c.sampleStrokePigment(uv,dx,dy),sampleDry:(uv,dx,dy)=>c.sampleStrokeDry(uv,dx,dy)});
   return{body,ink};
  }};

@@ -119,22 +119,24 @@ export interface WallFaces {
   readonly family: number[];
   /** Contour partition: a material or band change draws a line. */
   readonly seam: number[];
-  /** Gouache paper coordinates (three per corner). Side faces: position s
-   * along the COMPLETE real face (cells), height fraction v, face length L;
-   * the paper mask is then shaped per fragment so its painted border only
-   * meets the true ends of the face. Tops and undersides: direct (u, v, -1). */
+  /** Gouache paper coordinates (four per corner, world units): (a, La, b, Lb),
+   * the position along each face axis and the length of the visible surface
+   * on that axis. Side faces: a runs along the run of cells exposed in that
+   * band (it stops at a doorway or appliance opening, not at a cell joint),
+   * b is the height above the face's own bottom edge. Tops: the row and
+   * column runs of the network. The mask keeps one world scale per axis, so
+   * its painted border follows the visible outline, equally thick everywhere. */
   readonly paper: number[];
 }
 export const emptyWallFaces = (): WallFaces => ({ triangles: 0, position: [], normal: [], color: [], faceUv: [], family: [], seam: [], paper: [] });
 
-/** Paper coordinate of a cell edge on a top surface: 0 or 1 on a true edge,
- * alternately .35 and .65 between two network cells (mirrored, continuous),
- * so the painted border never appears at a joint. */
-const edgePaper = (before: boolean, after: boolean, edge: number): number => before && after ? (edge & 1 ? .65 : .35) : after ? 0 : 1;
+/** Reference length (m) of the paper mask on every wall face: the painted
+ * border and the paper grain keep this scale along and across the face. */
+export const WALL_PAPER_REFERENCE = 1.6;
 
 type P = readonly [number, number, number];
 const scratch = new Color();
-type Paper = readonly [number, number, number];
+type Paper = readonly [number, number, number, number];
 function pushQuad(out: WallFaces, a: P, b: P, c: P, d: P, normal: P, color: number, family: number, seam: number, paper: readonly [Paper, Paper, Paper, Paper]): void {
   // Wind counter-clockwise when seen from outside the surface.
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -144,7 +146,7 @@ function pushQuad(out: WallFaces, a: P, b: P, c: P, d: P, normal: P, color: numb
   const { r, g, b: bl } = scratch.setHex(color);
   for (const i of order) {
     const p = corners[i]!, q = paper[i]!;
-    out.position.push(p[0], p[1], p[2]); out.normal.push(normal[0], normal[1], normal[2]); out.color.push(r, g, bl); out.paper.push(q[0], q[1], q[2]);
+    out.position.push(p[0], p[1], p[2]); out.normal.push(normal[0], normal[1], normal[2]); out.color.push(r, g, bl); out.paper.push(q[0], q[1], q[2], q[3]);
     out.faceUv.push(Math.abs(normal[1]) > .5 ? p[0] : Math.abs(normal[0]) > .5 ? p[2] : p[0], Math.abs(normal[1]) > .5 ? p[2] : p[1]);
     out.family.push(family); out.seam.push(seam);
   }
@@ -181,18 +183,35 @@ export function emitWallFaces(grid: WallGrid, include: (x: number, z: number) =>
   let hasAppliance=false;
   if(!cutaway)for(let z=Math.max(0,z0-1);z<Math.min(height,z1+1)&&!hasAppliance;z++)for(let x=Math.max(0,x0-1);x<Math.min(width,x1+1);x++)if(applianceCode(code(x,z))){hasAppliance=true;break;}
   const bands=wallBandHeights(top,cutaway,hasAppliance);
-  // Tops and lintel undersides, one quad per cell.
+  // Tops and lintel undersides, one quad per cell. The top of the network
+  // is one surface: each cell reads its row and column runs, so the paper
+  // border lies on the true outline and never at a joint between cells.
+  const cell: readonly [Paper, Paper, Paper, Paper] = [[0, 1, 0, 1], [1, 1, 0, 1], [1, 1, 1, 1], [0, 1, 1, 1]];
+  const columnSpans: (readonly [number, number] | undefined)[] = [];
+  let rowZ = -1, west = 0, east = -1;
   for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
     const c = code(x, z); if (!c || !include(x, z)) continue;
     const family = wallCodeFamily(c), cap = wallCapColor(c);
-    const u0 = edgePaper(code(x - 1, z) !== 0, true, x), u1 = edgePaper(true, code(x + 1, z) !== 0, x + 1);
-    const v0 = edgePaper(code(x, z - 1) !== 0, true, z), v1 = edgePaper(true, code(x, z + 1) !== 0, z + 1);
-    pushQuad(out, [x - .5, top, z - .5], [x + .5, top, z - .5], [x + .5, top, z + .5], [x - .5, top, z + .5], [0, 1, 0], cap, family + 2, seamOf(c, true), [[u0, v0, -1], [u1, v0, -1], [u1, v1, -1], [u0, v1, -1]]);
+    if (rowZ !== z || x > east) {
+      rowZ = z; west = east = x;
+      while (code(west - 1, z)) west--;
+      while (code(east + 1, z)) east++;
+    }
+    let column = columnSpans[x - x0];
+    if (!column || z > column[1]) {
+      let south = z, north = z;
+      while (code(x, south - 1)) south--;
+      while (code(x, north + 1)) north++;
+      column = columnSpans[x - x0] = [south, north];
+    }
+    const [south, north] = column;
+    const lx = east - west + 1, lz = north - south + 1, ax = x - west, az = z - south;
+    pushQuad(out, [x - .5, top, z - .5], [x + .5, top, z - .5], [x + .5, top, z + .5], [x - .5, top, z + .5], [0, 1, 0], cap, family + 2, seamOf(c, true), [[ax, lx, az, lz], [ax + 1, lx, az, lz], [ax + 1, lx, az + 1, lz], [ax, lx, az + 1, lz]]);
     const bottom = lo(c);
-    if (bottom > 0) pushQuad(out, [x - .5, bottom, z - .5], [x + .5, bottom, z - .5], [x + .5, bottom, z + .5], [x - .5, bottom, z + .5], [0, -1, 0], shade(wallBodyColor(c), .82), family, seamOf(c, false), [[0, 0, -1], [1, 0, -1], [1, 1, -1], [0, 1, -1]]);
+    if (bottom > 0) pushQuad(out, [x - .5, bottom, z - .5], [x + .5, bottom, z - .5], [x + .5, bottom, z + .5], [x - .5, bottom, z + .5], [0, -1, 0], shade(wallBodyColor(c), .82), family, seamOf(c, false), cell);
     if(!cutaway&&applianceCode(c)){
       for(const [y,normal] of [[WALL_APPLIANCE_BOTTOM,1],[WALL_APPLIANCE_TOP,-1]] as const)
-        pushQuad(out,[x-.5,y,z-.5],[x+.5,y,z-.5],[x+.5,y,z+.5],[x-.5,y,z+.5],[0,normal,0],wallBodyColor(c),family,seamOf(c,false),[[0,0,-1],[1,0,-1],[1,1,-1],[0,1,-1]]);
+        pushQuad(out,[x-.5,y,z-.5],[x+.5,y,z-.5],[x+.5,y,z+.5],[x-.5,y,z+.5],[0,normal,0],wallBodyColor(c),family,seamOf(c,false),cell);
     }
   }
   // Side runs: one quad per band per maximal run of equally exposed cells.
@@ -228,7 +247,11 @@ export function emitWallFaces(grid: WallGrid, include: (x: number, z: number) =>
         const n = code(x + side.dx, z + side.dz), hi = n ? lo(n) : top, bottomY = lo(c);
         return hi > bottomY + 1e-9 ? [c, bottomY, hi] : undefined;
       };
-      const same = (f: readonly [number, number, number] | undefined, c: number, l: number, h: number) => !!f && f[0] === c && Math.abs(f[1] - l) < 1e-9 && Math.abs(f[2] - h) < 1e-9;
+      // One painted surface per band: a neighbour of the same material that is
+      // exposed over this whole band continues the paper run, whatever its
+      // own bottom/top (a sill, a lintel, a full wall). The run ends only
+      // where the visible face really ends: a doorway, an opening, a corner.
+      const continues = (f: readonly [number, number, number] | undefined, c: number) => !!f && f[0] >> 3 === c >> 3 && yA >= f[1] - 1e-9 && yB <= f[2] + 1e-9;
       const flush = (end: number) => {
         if (start < 0) return;
         const a = start, b = end; start = -1;
@@ -236,11 +259,11 @@ export function emitWallFaces(grid: WallGrid, include: (x: number, z: number) =>
         const lineX = (t: number) => side.alongX ? t : x0 + o, lineZ = (t: number) => side.alongX ? z0 + o : t;
         const base = side.alongX ? x0 : z0, startCell = base + a, endCell = base + b - 1, c = code(lineX(startCell), lineZ(startCell));
         let first = startCell, last = endCell;
-        while (same(face(lineX(first - 1), lineZ(first - 1)), c, faceLo, faceHi)) first--;
-        while (same(face(lineX(last + 1), lineZ(last + 1)), c, faceLo, faceHi)) last++;
+        while (continues(face(lineX(first - 1), lineZ(first - 1)), c)) first--;
+        while (continues(face(lineX(last + 1), lineZ(last + 1)), c)) last++;
         const length = last - first + 1, sA = startCell - first, sB = endCell + 1 - first;
-        const vA = (yA - faceLo) / (faceHi - faceLo), vB = (yB - faceLo) / (faceHi - faceLo);
-        const paper: readonly [Paper, Paper, Paper, Paper] = [[sA, vA, length], [sB, vA, length], [sB, vB, length], [sA, vB, length]];
+        const height = faceHi - faceLo, vA = yA - faceLo, vB = yB - faceLo;
+        const paper: readonly [Paper, Paper, Paper, Paper] = [[sA, length, vA, height], [sB, length, vA, height], [sB, length, vB, height], [sA, length, vB, height]];
         if (side.alongX) {
           const z = z0 + o, plane = z + side.dz * .5;
           pushQuad(out, [x0 + a - .5, yA, plane], [x0 + b - .5, yA, plane], [x0 + b - .5, yB, plane], [x0 + a - .5, yB, plane], side.normal, color, family, key, paper);
@@ -282,13 +305,34 @@ export function wallChunkFaces(grid: WallGrid, chunkX: number, chunkZ: number, s
   return { drawn, context };
 }
 
-/** Regions whose drawn or context faces can depend on these changed cells. */
-export function wallChunksNear(width: number, height: number, cells: Iterable<number>, into: Set<number>, size = WALL_CHUNK_SIZE): Set<number> {
+/** An edit changes both the old and new paper runs, including a parallel
+ * wall whose side was hidden by the edited cell. Walk occupied runs once per
+ * axis and include the context of each affected region. */
+export function wallChunksForEdits(previous: WallGrid, next: WallGrid, cells: readonly number[], into: Set<number>, size = WALL_CHUNK_SIZE): void {
+  if (!cells.length) return;
+  const {width, height} = next, affected = new Set(cells);
+  const occupied = (cell: number) => previous.codes[cell] || next.codes[cell];
+  for (const alongX of [true, false]) {
+    const visited = new Set<number>(), stride = alongX ? 1 : width, crossing = alongX ? width : 1;
+    const along = (cell: number) => alongX ? cell % width : Math.floor(cell / width);
+    const limit = alongX ? width : height, crossLimit = alongX ? height : width;
+    const visit = (cell: number) => { visited.add(cell); affected.add(cell); };
+    for (const cell of cells) {
+      const cross = alongX ? Math.floor(cell / width) : cell % width;
+      for (let offset = Math.max(-1, -cross); offset <= Math.min(1, crossLimit - 1 - cross); offset++) {
+        const start = cell + offset * crossing;
+        if (visited.has(start) || !occupied(start)) continue;
+        visit(start);
+        const pos = along(start);
+        for (let i = 1; i <= pos && occupied(start - i * stride); i++) visit(start - i * stride);
+        for (let i = 1; pos + i < limit && occupied(start + i * stride); i++) visit(start + i * stride);
+      }
+    }
+  }
   const columns = Math.ceil(width / size), rows = Math.ceil(height / size);
-  for (const cell of cells) {
+  for (const cell of affected) {
     const x = cell % width, z = Math.floor(cell / width);
     for (let cz = Math.max(0, Math.floor((z - 2) / size)); cz <= Math.min(rows - 1, Math.floor((z + 2) / size)); cz++)
       for (let cx = Math.max(0, Math.floor((x - 2) / size)); cx <= Math.min(columns - 1, Math.floor((x + 2) / size)); cx++) into.add(cz * columns + cx);
   }
-  return into;
 }

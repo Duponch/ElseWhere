@@ -54,7 +54,7 @@ export class ResourcePreparedAtlas {
    // The external texture identity is a borrowed-lease dependency, not a
    // model/World cache key. A retired tree-only borrowed bank cannot be reused
    // merely because a newly allocated bank has identical pixels/settings.
-   cacheIdentity:()=>{const catalog=options.catalog();return JSON.stringify(['resources-external-v1',options.hasNamedTrees(),options.hasAnonymousTrees(),catalog?.paintKey??null,catalog?.modelKeys??[],catalog?.texture.uuid??null]);},
+   cacheIdentity:()=>{const catalog=options.catalog();return JSON.stringify(['resources-external-v1',context.treeContourImperfection,options.hasNamedTrees(),options.hasAnonymousTrees(),catalog?.paintKey??null,catalog?.modelKeys??[],catalog?.texture.uuid??null]);},
    hasExternalDemand:options.hasNamedTrees,
    externalGpuBytes:()=>{const catalog=options.catalog();return(catalog?.pageCount??0)*2048*2048*4*(1+1/4+1/16+1/64)+(options.sourceCoverageGpuBytes?.()??0);},
    externalCpuBytes:()=>this.models.stats().cpuBytes+this.resolved.status().originalCpuBytes+(options.sourceCoverageCpuBytes?.()??0),

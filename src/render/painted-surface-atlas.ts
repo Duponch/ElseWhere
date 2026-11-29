@@ -4,6 +4,7 @@ import { furnitureFaceMask, paintFurnitureSurfaceDesign } from './furniture-surf
 import { ITEM_GRAIN_DESIGNS, itemSurfaceDesignIsGrain, paintItemSurfaceDesign } from './item-surface-design';
 import { createStylizedSurfaceTexture } from './stylized-surfaces';
 import {instancedBoxFaceSpan} from './texture-variation';
+import type {PersonalizedPixelMode} from './texture-personalization';
 
 const SIZE=512, TILE=32, GUTTER=3, INSIDE=TILE-GUTTER*2;
 export const SURFACE_DESIGN_BAKE_UV='surfaceDesignBakeUv';
@@ -11,6 +12,7 @@ export const SURFACE_DESIGN_BAKE_UV='surfaceDesignBakeUv';
 const GENERIC=0, NEUTRAL=31;
 let atlasPixels:Uint8Array|undefined;
 let neutralPixels:Uint8Array|undefined;
+let drawingPixels:Uint8Array|undefined;
 export const SURFACE_DESIGN_LAYOUT_SCALE=Math.SQRT1_2;
 export const SURFACE_DESIGN_ASPECTS=Object.freeze([.125,.25,.5,1,2,4,8]);
 export function surfaceDesignAspectBucket(width:number,height:number):number {
@@ -34,8 +36,9 @@ function atlasCell(tile:number,bucket:number):readonly[number,number] {
  * Seven reference aspects share one bounded 512² atlas. The exact live aspect
  * samples a centered crop; the complete semantic layout stays inside the
  * common safe area, so hems, handles and panels are never cut at a bucket edge. */
-function buildPaintedSurfacePixels(personalized=true):Uint8Array {
-  const base=createStylizedSurfaceTexture(),pigment=base.image.data as Uint8Array;
+function buildPaintedSurfacePixels(personalized=true,flat=false):Uint8Array {
+  // Drawings without base paint: the same marks over a flat white pigment.
+  const base=createStylizedSurfaceTexture(),pigment=flat?new Uint8Array(64*64*4).fill(255):base.image.data as Uint8Array;
   const data=new Uint8Array(SIZE*SIZE*4).fill(255);
   try{
     for(let y=0;y<96;y++)for(let x=0;x<96;x++){
@@ -70,7 +73,8 @@ export function createPaintedSurfaceAtlas():THREE.DataTexture {
   map.name='painted-furniture-and-items512';
   return map;
 }
-export function paintedSurfaceAtlasPixels(personalized:boolean):Uint8Array {
+export function paintedSurfaceAtlasPixels(personalized:boolean,mode:PersonalizedPixelMode=personalized?'full':'neutral'):Uint8Array {
+  if(mode==='drawings')return drawingPixels??=buildPaintedSurfacePixels(true,true);
   return personalized?(atlasPixels??=buildPaintedSurfacePixels()):(neutralPixels??=buildPaintedSurfacePixels(false));
 }
 

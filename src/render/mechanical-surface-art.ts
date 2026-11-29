@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import {attribute, float, instanceIndex, uv, varying, vec2} from 'three/tsl';
 import {paintUv} from './texture-aspect';
 import {createStylizedSurfaceTexture} from './stylized-surfaces';
+import type {PersonalizedPixelMode} from './texture-personalization';
 
 const SIZE = 128;
 const TILE = 32;
@@ -37,7 +38,7 @@ export function mechanicalFacePaintUv(chart:MechanicalPaintChart,u:number,v:numb
 /** The same drawing vocabulary serves the authored boxes of capsules and
  * mechanical actors. Drawings are in panel space and keep the original tint.
  * Broken charcoal edges and subdued chalk marks remain legible at tile scale. */
-function paintValue(chart: number, u: number, v: number, noise: number): number {
+function paintValue(chart: number, u: number, v: number, noise: number, flat = false): number {
   const {panel,hatch,vent,rim,glass,sensor,joint,housing,edge,head,limb,cap,cargo,rescue,landing,weathered} = mechanicalPaint;
   const border = Math.min(u, v, 1-u, 1-v);
   const aspect=mechanicalPaintAspect(chart as MechanicalPaintChart);
@@ -47,9 +48,10 @@ function paintValue(chart: number, u: number, v: number, noise: number): number 
   const near = (a: number, b: number, width: number) => Math.abs(a-b) < width;
   const corners = Math.hypot(Math.min(Math.abs(u-.12),Math.abs(u-.88))*metricU,Math.min(Math.abs(v-.12),Math.abs(v-.88))*metricV);
   const wobble = Math.sin(u*23+v*11)*.009 + noise*.005;
-  let shade = .93 + .045*Math.sin(u*7+v*4) + noise*.023;
+  // Flat: the panel marks alone, without the base paint shading and grain.
+  let shade = flat ? 1 : .93 + .045*Math.sin(u*7+v*4) + noise*.023;
   if (chart===glass||chart===sensor) {
-    shade = .66 + .27*v + noise*.025;
+    shade = flat ? 1 : .66 + .27*v + noise*.025;
     if (border<.075) shade *= .48;
     if (near(u+v*.25,.28,.065)) shade = .97;
     if(chart===sensor&&Math.hypot(u-.52,v-.52)<.18) shade = .98;
@@ -101,9 +103,22 @@ function paintValue(chart: number, u: number, v: number, noise: number): number 
  * no Canvas, texture generation or upload is performed during a draw. */
 let pixels: Uint8Array | undefined;
 let neutralPixels:Uint8Array|undefined;
+let drawingPixels:Uint8Array|undefined;
 /** Same neutral material grain as the original capsule map, retained inside
  * the same guarded chart allocation so switching adds no texture or sample. */
-export function mechanicalSurfacePixels(personalized=true):Uint8Array {
+export function mechanicalSurfacePixels(personalized=true,mode:PersonalizedPixelMode=personalized?'full':'neutral'):Uint8Array {
+  if(mode==='drawings'){
+    if(!drawingPixels){
+      drawingPixels=new Uint8Array(SIZE*SIZE*4);
+      for(let y=0;y<SIZE;y++) for(let x=0;x<SIZE;x++){
+        const chart=Math.floor(x/TILE)+4*Math.floor(y/TILE);
+        const u=THREE.MathUtils.clamp((x%TILE-MARGIN)/(TILE-2*MARGIN-1),0,1),v=THREE.MathUtils.clamp((y%TILE-MARGIN)/(TILE-2*MARGIN-1),0,1);
+        const value=Math.round(THREE.MathUtils.clamp(paintValue(chart,u,v,0,true),0,1)*255),at=(x+y*SIZE)*4;
+        drawingPixels[at]=drawingPixels[at+1]=drawingPixels[at+2]=value;drawingPixels[at+3]=255;
+      }
+    }
+    return drawingPixels;
+  }
   if(!personalized){
     if(!neutralPixels){
       neutralPixels=new Uint8Array(SIZE*SIZE*4);

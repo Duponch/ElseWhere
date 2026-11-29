@@ -18,7 +18,7 @@ const empty:State=Object.freeze({cohort:Object.freeze({key:'[]',models:Object.fr
  * alter the protected tree profiles. Atlas preparation still holds its actual
  * Source paint lease/epoch; the active owner handles generation retirement. */
 export function fixedTreePaintKey(context:GraphicsStyleContext):string{
- const p=context.preferences;return JSON.stringify(['fixed-tree-source-bank-v1',p.impasto,p.wear,p.edges,p.blackEdges,p.edgeWidth,p.strokeImperfection,p.contourImperfection]);
+ const p=context.preferences;return JSON.stringify(['fixed-tree-source-bank-v1',p.impasto,p.wear,p.edges,p.blackEdges,p.edgeWidth,p.strokeImperfection,context.treeContourImperfection]);
 }
 function capture(demand:TreeBakeDemand):Cohort{
  if(!demand.isCurrent())throw new SurfacePreparationSuperseded('Tree cohort changed before texture admission');

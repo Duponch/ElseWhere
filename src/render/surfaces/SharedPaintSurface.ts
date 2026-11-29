@@ -6,6 +6,7 @@ import type {GraphicsStyleContext} from '../graphics-style';
 import {GENERIC_REFERENCE_PROFILE} from '../origami/reference-profiles';
 import {physicalPaintMetric,applyPhysicalPaintMetric,referencePaintBumpNormal} from '../origami/paint-metric';
 import {installGlobalReliefLod} from '../origami/relief-lod';
+import {physicalFaceMaskUvNode} from './PhysicalFaceMask';
 
 export interface SharedPaintSurfaceOptions {
  readonly context:GraphicsStyleContext|undefined;
@@ -22,6 +23,17 @@ export interface SharedPaintSurfaceOptions {
  /** An exact caller-supplied vertex mapping may replace the rendered-triangle
   * metric. Non-affine wind/morphs keep the actual fragment metric by default. */
  readonly pigmentUv?:THREE.Node<'vec2'>;
+ /** The face UV spans exactly one planar rectangle per face (unit boxes, door
+  * leaves, capsule panels). Its paper/fill mask is then read in world
+  * proportions instead of being stretched by the face aspect ratio. A node
+  * restricts it to the rectangular faces of a shared vocabulary. */
+ readonly physicalFaceMask?:boolean|THREE.Node<'bool'>;
+ /** Exact world width/height of the face when already known at the vertex
+  * stage; otherwise the fragment metric of the actual triangle is used. */
+ readonly faceSize?:THREE.Node<'vec2'>;
+ /** Explicit per-fragment paper/fill mask coordinate, for producers that
+  * already know the visible surface in world units (linked walls). */
+ readonly faceMaskUv?:(raw:THREE.Node<'vec2'>)=>THREE.Node<'vec2'>;
  /** Preparation-only rasterizers retain the real post-morph 3D surface here
   * while their clip positions address an atlas. Ordinary draws use view space. */
  readonly surfacePosition?:THREE.Node<'vec3'>;
@@ -36,16 +48,22 @@ export interface SharedPaintSurfaceOptions {
  readonly stroke?:(body:THREE.Node<'vec3'>)=>THREE.Node<'vec3'>;
 }
 
+function faceMaskAt(options:SharedPaintSurfaceOptions,raw:THREE.Node<'vec2'>,metric:THREE.Node<'vec3'>):THREE.Node<'vec2'>{
+ if(options.faceMaskUv)return options.faceMaskUv(raw);
+ const flag=options.physicalFaceMask;if(!flag)return raw;
+ const physical=physicalFaceMaskUvNode(raw,options.faceSize?vec3(options.faceSize.x,0,options.faceSize.y):metric);
+ return flag===true?physical:flag.select(physical,raw);
+}
 function paintInputs(options:SharedPaintSurfaceOptions){
  const context=options.context!,suppliedUv=options.faceUv??uv(),raw=Reflect.get(suppliedUv,'isVaryingNode')===true?suppliedUv:varying(suppliedUv),resolved=options.profile?context.resolvedPaintIdsNode(options.profile):undefined,ids=resolved
   ?varying(Fn(()=>{const value=vec2(0).toVar();If(context.surfaceEncoding.greaterThan(0),()=>{value.assign(resolved);});return value;})()).setInterpolation('flat')
   :context.genericPaintIdsNode(true);
  const metric=physicalPaintMetric(raw,options.surfacePosition).toVar(),density=metric.x.mul(metric.z).max(1e-20).sqrt().reciprocal(),pigment=options.pigmentUv??applyPhysicalPaintMetric(raw,metric,density);
- return{raw,ids,metric,density,pigment,genericOnly:options.profile===undefined,gameStaticBank0:options.pigmentDomain==='game-static78'};
+ return{raw,mask:faceMaskAt(options,raw,metric),ids,metric,density,pigment,genericOnly:options.profile===undefined,gameStaticBank0:options.pigmentDomain==='game-static78'};
 }
 
 function surfaceColor(options:SharedPaintSurfaceOptions,inputs:ReturnType<typeof paintInputs>):THREE.Node<'vec3'>{
- const context=options.context!,sample=context.facePaintNode(inputs.pigment,inputs.raw,inputs.ids.x,inputs.ids.y,context.reliefEnabled,true,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(inputs.raw,inputs.ids.y)).toVar();
+ const context=options.context!,sample=context.facePaintNode(inputs.pigment,inputs.mask,inputs.ids.x,inputs.ids.y,context.reliefEnabled,true,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(inputs.mask,inputs.ids.y)).toVar();
  let body:THREE.Node<'vec3'>=options.profile&&options.includeGeneric===false?sample.rgb:sample.rgb.mul(inputs.ids.x.equal(GENERIC_REFERENCE_PROFILE).select(options.base,vec3(1)));
  if(context.personalizedTextures&&options.personalizedGouacheTransform)body=options.personalizedGouacheTransform(body);
  if(options.gouacheTransform)body=options.gouacheTransform(body);
@@ -73,8 +91,9 @@ function configureSharedPaintSurface(material:THREE.NodeMaterial,options:SharedP
   // inputs, but not a lazily initialized fragment variable owned by the other
   // graph's branch. Each positive-relief probe shares this local metric.
   const metric=physicalPaintMetric(inputs.raw,options.surfacePosition).toVar(),density=metric.x.mul(metric.z).max(1e-20).sqrt().reciprocal(),pigment=options.pigmentUv??applyPhysicalPaintMetric(inputs.raw,metric,density);
-  const sample=context.facePaintNode(pigment,inputs.raw,inputs.ids.x,inputs.ids.y,true,true,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(inputs.raw,inputs.ids.y)),dx=applyPhysicalPaintMetric(inputs.raw.dFdx(),metric,density),dy=applyPhysicalPaintMetric(inputs.raw.dFdy(),metric,density),
-   hx=context.faceHeightNode(pigment.add(dx),inputs.raw.add(inputs.raw.dFdx()),inputs.ids.x,inputs.ids.y,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(inputs.raw.add(inputs.raw.dFdx()),inputs.ids.y,'x')),hy=context.faceHeightNode(pigment.add(dy),inputs.raw.add(inputs.raw.dFdy()),inputs.ids.x,inputs.ids.y,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(inputs.raw.add(inputs.raw.dFdy()),inputs.ids.y,'y'));
+  const mask=faceMaskAt(options,inputs.raw,metric),maskX=faceMaskAt(options,inputs.raw.add(inputs.raw.dFdx()),metric),maskY=faceMaskAt(options,inputs.raw.add(inputs.raw.dFdy()),metric);
+  const sample=context.facePaintNode(pigment,mask,inputs.ids.x,inputs.ids.y,true,true,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(mask,inputs.ids.y)),dx=applyPhysicalPaintMetric(inputs.raw.dFdx(),metric,density),dy=applyPhysicalPaintMetric(inputs.raw.dFdy(),metric,density),
+   hx=context.faceHeightNode(pigment.add(dx),maskX,inputs.ids.x,inputs.ids.y,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(maskX,inputs.ids.y,'x')),hy=context.faceHeightNode(pigment.add(dy),maskY,inputs.ids.x,inputs.ids.y,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(maskY,inputs.ids.y,'y'));
   const bumped=referencePaintBumpNormal(sample.a,hx,hy,context.impasto.mul(.035));
   material.normalNode=Fn(()=>{const result=vec3(normalView).toVar();If(context.surfaceEncoding.greaterThan(float(0)),()=>{result.assign(bumped);});return result;})();
   installGlobalReliefLod(material,context.reliefLod!);

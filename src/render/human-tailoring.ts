@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {attribute,float,Fn,If,positionGeometry,texture,vec2,varying} from 'three/tsl';
 import {HUMAN_REFERENCE_SCALE} from './origami/human-geometry';
 import {currentGraphicsStyle,type GraphicsStyleContext} from './graphics-style';
-import {bindPersonalizedTexture} from './texture-personalization';
+import {bindPersonalizedTexture,type PersonalizedPixelMode} from './texture-personalization';
 
 /** This is a small neutral paint chart, not an additional piece of clothing.
  * Both styles share these marks; actual garments still own their color. */
@@ -110,9 +110,11 @@ export function humanChartTone(chart:Chart,x:number,y:number):number{
   }
   return tone;
 }
-const cachedPixels=new Map<boolean,Uint8Array>();
-export function humanTailoringPixels(personalized=true):Uint8Array{
-  const cached=cachedPixels.get(personalized);if(cached)return cached;
+const cachedPixels=new Map<PersonalizedPixelMode,Uint8Array>();
+export function humanTailoringPixels(personalized=true,mode:PersonalizedPixelMode=personalized?'full':'neutral'):Uint8Array{
+  const cached=cachedPixels.get(mode);if(cached)return cached;
+  // Drawings alone: the authored marks over a flat wash (no paint grain).
+  const flat=mode==='drawings';personalized=mode!=='neutral';
   const pixels=new Uint8Array(SIZE*SIZE*4).fill(255);
   for(const [name,chart]of Object.entries(HUMAN_PAINT_CHARTS) as [Chart,number][]){
     for(let y=0;y<TILE;y++)for(let x=0;x<TILE;x++){
@@ -121,7 +123,7 @@ export function humanTailoringPixels(personalized=true):Uint8Array{
       const tone=personalized?humanChartTone(name,u,v):1;
       const salt=Math.imul(x+97*(chart+1),0x1f123bb5)^Math.imul(y+83,0x5f356495);
       const grain=((salt>>>8)&255)/255-.5;
-      const wash=.91+.06*Math.sin(u*7+v*3+chart)+.035*Math.sin(v*17-u*3)+grain*.09;
+      const wash=flat?1:.91+.06*Math.sin(u*7+v*3+chart)+.035*Math.sin(v*17-u*3)+grain*.09;
       const at=((Math.floor(chart/8)*TILE+y)*SIZE+chart%8*TILE+x)*4;
       pixels[at]=Math.round(Math.max(0,Math.min(1,wash*tone))*255);
       // Opaque brush variation competes with small stitching details in
@@ -130,7 +132,7 @@ export function humanTailoringPixels(personalized=true):Uint8Array{
       pixels[at+1]=Math.round(tone*tone*255);
     }
   }
-  cachedPixels.set(personalized,pixels);return pixels;
+  cachedPixels.set(mode,pixels);return pixels;
 }
 export function createHumanTailoringTexture(context:GraphicsStyleContext|undefined=currentGraphicsStyle()):THREE.DataTexture{
   const map=new THREE.DataTexture(humanTailoringPixels(context?.personalizedTextures??true),SIZE,SIZE,THREE.RGBAFormat);

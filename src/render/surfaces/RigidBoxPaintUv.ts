@@ -31,11 +31,20 @@ export function rigidBoxPaintInputs(context:GraphicsStyleContext,name:string){
    result.assign(vec2(uv().x.mul(metric.x).add(uv().y.mul(metric.y)),uv().y.mul(metric.z)).mul(density));
   });return result;
  })(),`v_${name}PigmentUv`);
+ // World width/height of the face, for the paper/fill mask proportions. The
+ // same exact vertex metric: no fragment Jacobian is added to the body.
+ const faceSize=varying(Fn(()=>{
+  const result=vec2(1).toVar();
+  If(context.surfaceEncoding.greaterThan(0),()=>{
+   const tangent=world(normal.x.abs().greaterThan(.5).select(z.mul(normal.x.negate()),x.mul(normal.z.equal(-1).select(-1,1)))),bitangent=world(normal.y.abs().greaterThan(.5).select(z.mul(normal.y.negate()),y)),a=tangent.length(),unit=tangent.div(a.max(1e-10)),d=bitangent.sub(unit.mul(unit.dot(bitangent))).length();
+   result.assign(vec2(a.clamp(1e-6,1e6),d.clamp(1e-6,1e6)));
+  });return result;
+ })(),`v_${name}FaceSize`);
  const pigment=Fn(()=>{
   // Keep Source's actual screen-UV singular-angle fallback, including the
   // relative1e-7 threshold. No 3D tangent/bitangent solve remains per pixel.
   const dx=raw.dFdx(),dy=raw.dFdy(),det=dx.x.mul(dy.y).sub(dx.y.mul(dy.x)),threshold=dx.length().mul(dy.length()).mul(1e-7).max(1e-30);
   return det.abs().greaterThan(threshold).select(mapped,raw);
  })();
- return{faceUv:raw,pigmentUv:pigment};
+ return{faceUv:raw,pigmentUv:pigment,faceSize};
 }

@@ -95,6 +95,9 @@ export class BoxBatches {
   private furnitureRevision: object | undefined;
   furnitureStamp(): object | undefined { return this.furnitureRevision; }
   private texturesEnabled = true;
+  /** Unit-box furniture and posed items carry the custom drawings: they keep
+   * their textured graph while only the base paint is switched off. */
+  private drawingsEnabled = true;
   private roundedRockWarm = false;
 
   constructor(configure?: (material: THREE.NodeMaterial) => void,private readonly ownedProducer435?:OwnedOpaqueProducer435) {
@@ -134,7 +137,7 @@ export class BoxBatches {
     this.texturedSolid.colorNode = attribute('boxColor', 'vec3').mul(texture(this.decorationTexture,boxDesignUv).rgb);
     this.texturedNonBox.colorNode=attribute('boxColor','vec3').mul(texture(this.surfaceTexture,boxPatternUv).rgb);
     assertUnitBoxPaintGeometry(this.geometry);const rigidPaint=graphics?rigidBoxPaintInputs(graphics,'rigidBox'):undefined;
-    applySharedPaintSurface(this.texturedSolid,{context:graphics,base:attribute('boxColor','vec3'),pastel:this.texturedSolid.colorNode as THREE.Node<'vec3'>,faceUv:rigidPaint?.faceUv,get pigmentUv(){return graphics&&!graphics.reliefEnabled&&!graphics.wearEnabled?rigidPaint?.pigmentUv:undefined;},personalizedGouacheTransform:body=>paintedSurfaceDecorator(body,this.decorationTexture,boxDesignUv),stroke:naturalStroke(graphics,this.surfaceModels?.stroke,undefined,undefined,true)});
+    applySharedPaintSurface(this.texturedSolid,{context:graphics,base:attribute('boxColor','vec3'),pastel:this.texturedSolid.colorNode as THREE.Node<'vec3'>,faceUv:rigidPaint?.faceUv,physicalFaceMask:true,faceSize:rigidPaint?.faceSize,get pigmentUv(){return graphics&&!graphics.reliefEnabled&&!graphics.wearEnabled?rigidPaint?.pigmentUv:undefined;},personalizedGouacheTransform:body=>paintedSurfaceDecorator(body,this.decorationTexture,boxDesignUv),stroke:naturalStroke(graphics,this.surfaceModels?.stroke,undefined,undefined,true)});
     const nonBoxSourceOptions={context:graphics,base:attribute('boxColor','vec3'),pastel:this.texturedNonBox.colorNode as THREE.Node<'vec3'>,stroke:naturalStroke(graphics,this.surfaceModels?.stroke,undefined,undefined,true)};applySharedPaintSurface(this.texturedNonBox,nonBoxSourceOptions);
     for (const mat of [this.plainRock, this.texturedRock]) {
       mat.userData.rendererOwned = true;
@@ -143,7 +146,10 @@ export class BoxBatches {
     this.texturedRock.colorNode = attribute('boxColor', 'vec3').mul(texture(this.rockTexture, chunkPaintUv()).rgb);
     applySharedPaintSurface(this.texturedRock,{context:graphics,base:attribute('boxColor','vec3'),pastel:this.texturedRock.colorNode as THREE.Node<'vec3'>,stroke:naturalStroke(graphics,this.surfaceModels?.stroke,undefined,undefined,true)});
     if(graphics&&this.surfaceModels){
-      const models=this.surfaceModels,source=canonicalPreparedSurfaceSource({key:'box-natural-vocabulary-v2',context:graphics,stroke:models.stroke,bodyOptions:()=>({...nonBoxSourceOptions,faceUv:uv()}),unitBodyProven:true,unitPersonalizedGouacheTransform:body=>paintedSurfaceDecorator(body,this.decorationTexture,attribute(SURFACE_DESIGN_BAKE_UV,'vec2')),assertCurrent:()=>models.stroke.assertCurrent()});
+      // The unit box is model 0: its stroke faces come first in the combined
+      // bank. Only these rectangular faces read the paper mask physically.
+      const unitBoxFaces=(()=>{const faces=this.surfaceModels.geometries[0]!.getAttribute(SURFACE_STROKE_FACE);let top=-1;for(let i=0;i<faces.count;i++)top=Math.max(top,faces.getX(i));return top+1;})();
+      const models=this.surfaceModels,source=canonicalPreparedSurfaceSource({key:'box-natural-vocabulary-v2',context:graphics,stroke:models.stroke,bodyOptions:()=>({...nonBoxSourceOptions,faceUv:uv(),physicalFaceMask:attribute(SURFACE_STROKE_FACE,'float').lessThan(unitBoxFaces)}),unitBodyProven:true,unitPersonalizedGouacheTransform:body=>paintedSurfaceDecorator(body,this.decorationTexture,attribute(SURFACE_DESIGN_BAKE_UV,'vec2')),assertCurrent:()=>models.stroke.assertCurrent()});
       this.preparedSurfaces=new PreparedSurfaceOwner({key:'box-natural:'+this.geometry.uuid,context:graphics,source:()=>source,personalized:true,maxCellPixels:64,returnCellPixels:56,externalCpuBytes:()=>surfaceDesignGeometryBytes(this.preparedPaintGeometries),externalGpuBytes:()=>1398100,changed:()=>{}});
       models.geometries.forEach((geometry,i)=>{
         const baked=surfaceDesignedGeometry(geometry,(nx,ny,nz)=>i>=5?itemSurfaceTile(ITEM_SHAPES[i-5],nx,ny,nz):0);
@@ -164,14 +170,14 @@ export class BoxBatches {
 
   /** Select a resident pipeline. The plain one has no texture node or map, so
    * disabled surfaces do no texture sampling and need no per-frame work. */
-  setTexturesEnabled(enabled: boolean): void {
-    if (enabled === this.texturesEnabled) return;
-    this.texturesEnabled = enabled;
+  setTexturesEnabled(enabled: boolean, drawings = enabled): void {
+    if (enabled === this.texturesEnabled && drawings === this.drawingsEnabled) return;
+    this.texturesEnabled = enabled;this.drawingsEnabled = drawings;
     for (const mesh of this.batches.values()) {
       const previous=mesh.material;
-      if (mesh.material === this.texturedSolid || mesh.material===this.texturedNonBox || mesh.material === this.materials.solid) mesh.material = enabled?(this.rigidBoxes.has(mesh)?this.texturedSolid:this.texturedNonBox):this.materials.solid;
+      if (mesh.material === this.texturedSolid || mesh.material===this.texturedNonBox || mesh.material === this.materials.solid) mesh.material = this.rigidBoxes.has(mesh)?(drawings?this.texturedSolid:this.materials.solid):enabled?this.texturedNonBox:this.materials.solid;
       else if (mesh.material === this.texturedRock || mesh.material === this.plainRock) mesh.material = enabled ? this.texturedRock : this.plainRock;
-      else if(mesh.material===this.texturedItem||mesh.material===this.plainItem)mesh.material=enabled?this.texturedItem:this.plainItem;
+      else if(mesh.material===this.texturedItem||mesh.material===this.plainItem)mesh.material=drawings?this.texturedItem:this.plainItem;
       if(mesh.material!==previous)mesh.commitOwnedOpaque435();
     }
   }
@@ -318,9 +324,10 @@ export class BoxBatches {
     let mesh = this.batches.get(key);
     const rock=geometry===this.roundedRockGeometry||geometry===this.smallRockGeometry;
     const atlas=geometry===this.itemAtlas.geometry||geometry===this.itemAtlas.smallGeometry;
-    const chosen = style==='solid'&&atlas?(this.texturesEnabled?this.texturedItem:this.plainItem):style === 'solid' && rock
+    const chosen = style==='solid'&&atlas?(this.drawingsEnabled?this.texturedItem:this.plainItem):style === 'solid' && rock
       ? (this.texturesEnabled ? this.texturedRock : this.plainRock)
-      : style === 'solid' && this.texturesEnabled ? (geometry===this.geometry?this.texturedSolid:this.texturedNonBox) : this.materials[style];
+      : style === 'solid' && geometry===this.geometry && this.drawingsEnabled ? this.texturedSolid
+      : style === 'solid' && geometry!==this.geometry && this.texturesEnabled ? this.texturedNonBox : this.materials[style];
     if (!mesh) {
       mesh = new BoxMesh(geometry, chosen, Math.max(256, 2 ** Math.ceil(Math.log2(items.length || 1))),style==='solid'?this.ownedProducer435:undefined);
       if(style==='solid'&&this.ownedProducer435)retainFixedLocalMatrix(mesh);

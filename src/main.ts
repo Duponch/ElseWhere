@@ -38,7 +38,7 @@ import {LETTER_CLASSES_352,type Letter352} from './sim/letters-352';
 import type {NativeHudViewAction} from './ui3d/native-hud';
 import {NativeEnvironmentStatsReader,type NativeEnvironmentModes} from './ui3d/native-environment-stats';
 import {NATIVE_DOCK_PREFERENCE_KEY,parseNativeDockPreferences,NATIVE_UI_SCALE_PREFERENCE_KEY,parseNativeUiScale,normalizeNativeUiScale,type NativeDockPreferences} from './ui3d/native-preferences';
-import {GRAPHICS_STYLE_PREFERENCE_KEY,normalizeGraphicsStylePreferences,type GraphicsStylePreferences} from './ui3d/native-preferences';
+import {GRAPHICS_STYLE_PREFERENCE_KEY,effectiveGraphicsStylePreferences,normalizeGraphicsStylePreferences,type GraphicsStylePreferences} from './ui3d/native-preferences';
 import {GROUND_GRASS_PREFERENCE_KEY,TEXTURE_PREFERENCE_KEY,readColonyGraphicsPreferences} from './render/colony-graphics-preferences';
 import {graphicsStyleComparisonsShareScene,type GraphicsStyleComparisonResult} from './render/graphics-style-comparison';
 import {installNativeCardboardCursors} from './ui/native-cardboard-cursors';
@@ -890,10 +890,30 @@ function setDesignationMinCellPixels(value:number):boolean {
   try {localStorage.setItem(DESIGNATION_VISIBILITY_KEY,String(designationIconThreshold));return true;}catch{return false;}
 }
 textureToggle.checked = texturesEnabled;
-function setTexturesEnabled(enabled: boolean): boolean {
+/** Base paint layer of the models (Pastel or Gouache). It is independent of
+ * the custom drawings: base off with drawings on keeps the drawings over flat
+ * colours, through the Pastel graph (effectiveGraphicsStylePreferences). */
+async function setTexturesEnabled(enabled: boolean): Promise<boolean> {
+  if (graphicsStyleChanging || graphicsRecovering || replacingWorld || presentationPreparation) throw new Error('La préparation de l’affichage est déjà en cours.');
+  const previous = texturesEnabled, active = renderer;
+  const next = effectiveGraphicsStylePreferences(graphicsStylePreferences, enabled);
+  const styleChanges = next.style !== effectiveGraphicsStylePreferences(graphicsStylePreferences, previous).style;
+  if (active && styleChanges) {
+    graphicsStyleChanging = true; syncStorageButtons();
+    try {
+      // Enable before preparation so Gouache can stage its tree and plant banks.
+      if (enabled) active.setTexturesEnabled(true);
+      await active.setGraphicsStyleParameters(next);
+      if (!enabled) active.setTexturesEnabled(false);
+    } catch (error) {
+      active.setTexturesEnabled(previous);
+      throw error;
+    } finally {
+      graphicsStyleChanging = false; syncStorageButtons(); updateIncident();
+    }
+  } else active?.setTexturesEnabled(enabled);
   texturesEnabled = enabled;
   textureToggle.checked = enabled;
-  renderer?.setTexturesEnabled(enabled);
   try { localStorage.setItem(TEXTURE_PREFERENCE_KEY, String(enabled)); return true; }
   catch { return false; }
 }
@@ -952,7 +972,7 @@ async function setGraphicsStylePreferences(settings:GraphicsStylePreferences):Pr
  if(graphicsStyleChanging||graphicsRecovering||replacingWorld||presentationPreparation)throw new Error('La préparation de l’affichage est déjà en cours.');
  const next=normalizeGraphicsStylePreferences(settings),active=renderer;
  graphicsStyleChanging=true;syncStorageButtons();
- try{if(active)await active.setGraphicsStyleParameters(next);const changed=next.personalizedTextures!==graphicsStylePreferences.personalizedTextures;graphicsStylePreferences=next;if(changed){setPortraitPersonalizedTextures(next.personalizedTextures);nativeHud?.refreshPortraitTexturePreference();if(snapshot)renderState();}}
+ try{if(active)await active.setGraphicsStyleParameters(effectiveGraphicsStylePreferences(next,texturesEnabled));const changed=next.personalizedTextures!==graphicsStylePreferences.personalizedTextures;graphicsStylePreferences=next;if(changed){setPortraitPersonalizedTextures(next.personalizedTextures);nativeHud?.refreshPortraitTexturePreference();if(snapshot)renderState();}}
  finally{graphicsStyleChanging=false;syncStorageButtons();updateIncident();}
  try{localStorage.setItem(GRAPHICS_STYLE_PREFERENCE_KEY,JSON.stringify(graphicsStylePreferences));return true;}catch{return false;}
 }
@@ -1602,13 +1622,13 @@ function beginLaunch(kind:LaunchKind):void {
 function startEarlyRenderer():void {
   if(renderer||earlyRenderer||!nativeUi||graphicsFault||simulationStopped)return;
   shell.hidden=false;
-  const creation=MainColonyRenderer.create(el('viewport'),pickCell,groundGrassEnabled,graphicsStylePreferences);
+  const creation=MainColonyRenderer.create(el('viewport'),pickCell,groundGrassEnabled,effectiveGraphicsStylePreferences(graphicsStylePreferences,texturesEnabled));
   earlyRenderer=creation;creation.catch(()=>{if(earlyRenderer===creation)earlyRenderer=undefined;});
 }
 async function takeRenderer():ReturnType<typeof MainColonyRenderer.create> {
   const early=earlyRenderer;earlyRenderer=undefined;
   if(early)try{return await early;}catch{/* A fresh creation reports its own failure. */}
-  return MainColonyRenderer.create(el('viewport'),pickCell,groundGrassEnabled,graphicsStylePreferences);
+  return MainColonyRenderer.create(el('viewport'),pickCell,groundGrassEnabled,effectiveGraphicsStylePreferences(graphicsStylePreferences,texturesEnabled));
 }
 function endLaunch():void {
   if(!launchProgress)return;
@@ -2956,7 +2976,7 @@ el('world-scenario').onchange=updateScenarioDescription;
 el('new-world-close').onclick = () => el<HTMLDialogElement>('new-world-dialog').close();
 el('new-world-form').onsubmit = event => { event.preventDefault(); void attempt(createWorld); };
 el('show-diagnostics').onclick = () => { const hidden = !el('metrics').hidden; el('metrics').hidden = hidden; el('show-diagnostics').textContent = hidden ? 'Afficher les diagnostics' : 'Masquer les diagnostics'; };
-textureToggle.onchange = () => { if (!setTexturesEnabled(textureToggle.checked)) notify('Le choix s’applique maintenant, mais ce navigateur ne peut pas le conserver pour la prochaine visite.', true); };
+textureToggle.onchange = () => { void setTexturesEnabled(textureToggle.checked).then(stored => { if (!stored) notify('Le choix s’applique maintenant, mais ce navigateur ne peut pas le conserver pour la prochaine visite.', true); }, error => { textureToggle.checked = texturesEnabled; notify(error instanceof Error ? error.message : String(error), true); }); };
 designationSlider.oninput=()=>{if(!setDesignationMinCellPixels(Number(designationSlider.value)))notify('Le choix s’applique maintenant, mais ce navigateur ne peut pas le conserver pour la prochaine visite.',true);};
 itemLabelSlider.oninput=()=>{if(!setItemLabelMinCellPixels(Number(itemLabelSlider.value)))notify('Le choix s’applique maintenant, mais ce navigateur ne peut pas le conserver pour la prochaine visite.',true);};
 fontSelect.onchange=()=>setUiFontPreference(fontSelect.value as UiFontId);

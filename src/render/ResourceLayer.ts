@@ -266,7 +266,7 @@ export class ResourceLayer {
   constructor(readonly group: THREE.Group, private readonly staticMaterial: THREE.NodeMaterial, private readonly texturedMaterial: THREE.NodeMaterial=staticMaterial,private readonly detail?:AnimationDetail,treeSource?:TreeSurfaceSource) {
     const originalMap=(Reflect.get(texturedMaterial,'map') as THREE.DataTexture|undefined)??treeSource?.pastelTexture;
     this.naturalPastel=createNaturalSurfaceArtwork(originalMap);
-    if(this.graphicsStyle)this.releasePersonalizedTexture=bindPersonalizedTexture(this.graphicsStyle,this.naturalPastel,enabled=>naturalSurfaceArtworkPixels(originalMap,enabled));
+    if(this.graphicsStyle)this.releasePersonalizedTexture=bindPersonalizedTexture(this.graphicsStyle,this.naturalPastel,(enabled,mode)=>naturalSurfaceArtworkPixels(originalMap,enabled,mode));
     const pastel=this.naturalPastel,paint=attribute('origamiPaint','vec4'),profile=paint.w.mod(128),surface=attribute('surfaceUv','vec4'),slot=paint.w.div(128).floor().mod(32),face=paint.w.div(4096).floor();
     const options:SharedPaintSurfaceOptions={context:this.graphicsStyle,base:attribute('color','vec3'),pastel:attribute('color','vec3').mul(texture(pastel,uv()).rgb),faceUv:surface.xy,profile,includeGeneric:true,pigmentDomain:'game-static78',
       gouacheTransform:body=>body.mul(profile.greaterThan(0).select(attribute('color','vec3').div(paint.xyz.max(vec3(.00001))),vec3(1))),

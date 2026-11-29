@@ -265,7 +265,7 @@ export class SceneRenderCore {
     if(this.disposed||this.closingPresentation||this.fatalError)throw Error('Cet affichage est fermé ou indisponible.');
     if(this.sharedSurfacePreparation||this.preparing)throw Error('La préparation des textures est déjà en cours.');
     const next=normalizeGraphicsStylePreferences(settings),previous={...this.graphicsStyle.preferences},epoch=++this.sharedSurfaceEpoch;
-    const treePaintChanged=(['impasto','wear','edges','blackEdges','edgeWidth','strokeImperfection','contourImperfection'] as const).some(key=>next[key]!==previous[key]);
+    const treeFill=(p:GraphicsStylePreferences)=>p.treeFillImperfection?p.contourImperfection:0,treePaintChanged=(['impasto','wear','edges','blackEdges','edgeWidth','strokeImperfection'] as const).some(key=>next[key]!==previous[key])||treeFill(next)!==treeFill(previous);
     const compileOnly=graphicsStylePipelineKey(next)===graphicsStylePipelineKey(previous);
     if(this.treeTextureTimer){clearTimeout(this.treeTextureTimer);this.treeTextureTimer=undefined;}
     this.cancelGraphicsMeasurement('texture-change');this.holdSurfaceWorld=true;this.preparing=true;
@@ -273,7 +273,7 @@ export class SceneRenderCore {
     const job=(async()=>{
       let trees:PreparedCoreTreeTextures|undefined,plants:PreparedCoreTreeTextures|undefined,shared:SharedSurfacePreparationBatch|undefined;
       try{
-        this.graphicsStyle.update(next);this.uploadSharedSurfaceAssets();if(next.personalizedTextures!==previous.personalizedTextures)this.ownedOpaqueRevisions435?.invalidateResources();assertCurrent();
+        this.graphicsStyle.update(next);this.uploadSharedSurfaceAssets();if(next.personalizedTextures!==previous.personalizedTextures){this.ownedOpaqueRevisions435?.invalidateResources();this.applyDrawingLayers();}assertCurrent();
         if(this.canBakeTrees){const source=this.graphicsStyle.prepareAtlasPaint();trees=await this.stageBakedTreeResources(source,assertCurrent,treePaintChanged);plants=await this.plants.prepareAtlasResources(this.renderer,source,assertCurrent);}
         // An actual paint change ends the old generation even for an empty
         // cohort. Encoding alone preserves it, including while on Pastel.
@@ -286,7 +286,7 @@ export class SceneRenderCore {
         // Keep the old images alive until every candidate program is ready.
         // A failed candidate cannot retire a texture still bound by Source435.
         if(this.closingPresentation||this.disposed)throw error;
-        try{shared?.rollback();shared?.dispose();shared=undefined;plants?.rollback();trees?.rollback();this.graphicsStyle.update(previous);this.uploadSharedSurfaceAssets();const restore=await this.stageCoordinatedSurfaces('settings',assertCurrent);try{restore?.publish();await this.preparePresentationResources(compileOnly,false);assertCurrent();restore?.commit();}finally{restore?.dispose();}}
+        try{shared?.rollback();shared?.dispose();shared=undefined;plants?.rollback();trees?.rollback();this.graphicsStyle.update(previous);if(next.personalizedTextures!==previous.personalizedTextures)this.applyDrawingLayers();this.uploadSharedSurfaceAssets();const restore=await this.stageCoordinatedSurfaces('settings',assertCurrent);try{restore?.publish();await this.preparePresentationResources(compileOnly,false);assertCurrent();restore?.commit();}finally{restore?.dispose();}}
         catch(rollbackError){const failure=new AggregateError([error,rollbackError],'Le retour aux textures précédentes a échoué.');this.reportFailure(failure.message);throw failure;}
         throw error;
       }finally{
@@ -1345,6 +1345,24 @@ export class SceneRenderCore {
 
   /** Presentation only: hidden wall volume remains blocked in the simulation. */
   setRoofsVisible(visible:boolean):void {if(this.roofs.surface.visible!==visible)this.invalidatePausedShadow();this.roofs.surface.visible=visible;}
+  /** The two paint layers of the models, independently switchable: the base
+   * paint (texturesEnabled) and the custom drawings (style preference). The
+   * families that carry drawings keep their textured graph while the base
+   * paint is off and the drawings on; their personalized textures then hold
+   * the drawings over a flat colour (see texture-personalization). Every
+   * other surface takes its plain graph. Settings boundary only. */
+  private applyDrawingLayers():void {
+    const base=this.texturesEnabled,drawn=base||this.graphicsStyle.personalizedTextures;
+    this.boxes.setTexturesEnabled(base,drawn);
+    this.doors.setTexturesEnabled(drawn);
+    this.resources.setTexturesEnabled(drawn);
+    this.crops.setTexturesEnabled(drawn);
+    this.pawns.setTexturesEnabled(drawn,base);
+    this.wildlife.setTexturesEnabled(drawn,base);
+    this.mechanoids.setTexturesEnabled(drawn);
+    this.podRescue.setTexturesEnabled(drawn);this.orbitalDelivery.setTexturesEnabled(drawn);
+    this.startingArrival.setTexturesEnabled(drawn);this.raidPods.setTexturesEnabled(drawn);
+  }
   /** Switch resident material graphs. The plain variants contain no texture
    * sampling node; no image or per-frame CPU work is involved while disabled. */
   setTexturesEnabled(enabled:boolean):void {
@@ -1372,24 +1390,17 @@ export class SceneRenderCore {
       this.overview.setTerrainMaterial(oldTerrain,nextTerrain,this.world,enabled);
       this.overview.setTerrainMaterial(oldWater,nextWater,this.world,enabled);
     }
-    this.boxes.setTexturesEnabled(enabled);
     this.walls.setTexturesEnabled(enabled);
-    this.doors.setTexturesEnabled(enabled);
     this.roofs.setTexturesEnabled(enabled);
-    this.resources.setTexturesEnabled(enabled);
-    this.crops.setTexturesEnabled(enabled);
     this.plants.setTexturesEnabled(enabled);
     this.rocks.setTexturesEnabled(enabled);
     this.overview.setTexturesEnabled(enabled);
-    this.pawns.setTexturesEnabled(enabled);
-    this.wildlife.setTexturesEnabled(enabled);
-    this.mechanoids.setTexturesEnabled(enabled);
+    this.graphicsStyle.setBasePaint(enabled);
+    this.applyDrawingLayers();
     this.queuePausedTreeTextures();
     this.fires.setTexturesEnabled(enabled);
     this.clouds.setTexturesEnabled(enabled);
     this.grass?.setTexturesEnabled(enabled);
-    this.podRescue.setTexturesEnabled(enabled);this.orbitalDelivery.setTexturesEnabled(enabled);
-    this.startingArrival.setTexturesEnabled(enabled);this.raidPods.setTexturesEnabled(enabled);
     this.environmentLighting.exploration.bind(this.scene);
     this.landscape.needsUpdate=true;
     this.reconcileStaticCompiler435();

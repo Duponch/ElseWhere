@@ -380,7 +380,7 @@ export class CropLayer {
       }
       this.sharedTextured=new THREE.MeshLambertNodeMaterial({flatShading:true});this.sharedTextured.userData.rendererOwned=true;
       const borrowed=pastelSource??Reflect.get(texturedMaterial,'map') as THREE.Texture|undefined,pastel=this.ownedPastel=createNaturalSurfaceArtwork(borrowed),stroke=naturalStroke(this.graphicsStyle,this.surfaceModels.stroke);
-      this.releasePersonalizedTexture=bindPersonalizedTexture(this.graphicsStyle,pastel,enabled=>naturalSurfaceArtworkPixels(borrowed,enabled));
+      this.releasePersonalizedTexture=bindPersonalizedTexture(this.graphicsStyle,pastel,(enabled,mode)=>naturalSurfaceArtworkPixels(borrowed,enabled,mode));
       // The prepared Gouache atlas incorporates these drawn stems and veins
       // before ink. Its rare close-up Source route uses the same artwork.
       const drawnPigment=(body:THREE.Node<'vec3'>)=>body.mul(texture(pastel,uv()).rgb.mul(.62).add(.38));

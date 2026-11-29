@@ -143,7 +143,7 @@ function panelInk(panel: AnimalPastelPanel, u: number, v: number, grain: number)
  * format, mip count and number of textures are unchanged. Gutters repeat the
  * nearest panel pixels so bilinear/trilinear filtering stays inside the paint
  * at normal zoom; very distant mips blend only subpixel detail. */
-export function createAnimalCoatPixels(coat: AnimalCoat, personalized = true): Uint8Array {
+export function createAnimalCoatPixels(coat: AnimalCoat, personalized = true, flat = false): Uint8Array {
   const field = new Float32Array(SIZE * SIZE), salt = coat === 'soft' ? 41 : coat === 'short' ? 89 : 137;
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
     field[y * SIZE + x] = 233 + (wash(x, y, 3, salt) - .5) * 23
@@ -175,7 +175,8 @@ export function createAnimalCoatPixels(coat: AnimalCoat, personalized = true): U
     const ty = Math.max(GUTTER, Math.min(TILE - GUTTER - 1, y % TILE));
     const u = (tx - GUTTER + .5) / INTERIOR, v = (ty - GUTTER + .5) / INTERIOR;
     const pattern = field[(y - y % TILE + ty) * SIZE + (x - x % TILE + tx)]!;
-    const shade = .28 + .8 * clamp(pattern / 255);
+    // Flat: the anatomical panels alone over an even coat (base paint off).
+    const shade = flat ? 1 : .28 + .8 * clamp(pattern / 255);
     const ink = personalized ? panelInk(panel, u, v, hash(tx + ty * TILE, salt + 31) - .5) : {weight:0,pigment:PIGMENTS.dark};
     const weight = clamp(ink.weight), at = (y * SIZE + x) * 4;
     // Linear RGBA8 stores a tinted overlay plus residual base. Adjacent

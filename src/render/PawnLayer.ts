@@ -438,12 +438,16 @@ export class PawnLayer {
     }
     this.shownPoses.set(id,pose);
   }
-  setTexturesEnabled(enabled: boolean): void {
+  /** Body graph: textured while either paint layer shows on bodies (base or
+   * drawings). Fire belongs to the base paint layer only. */
+  setTexturesEnabled(enabled: boolean, effects = enabled): void {
+    this.effectsTextured = effects;
+    if (this.fireMesh) setFireTexturesEnabled(this.fireMesh,effects);
     if (this.texturesEnabled === enabled) return;
     this.texturesEnabled = enabled;
     this.selectBodyMaterial();
-    if (this.fireMesh) setFireTexturesEnabled(this.fireMesh,enabled);
   }
+  private effectsTextured = true;
   private selectBodyMaterial(): void {
     if (!this.pawnMesh) return;
     const source = this.nativeBody
@@ -1078,7 +1082,7 @@ export class PawnLayer {
     this.cargoMesh.castShadow = true;
     this.cargoMesh.receiveShadow = true;
     this.group.add(this.cargoMesh);
-    this.fireMesh=attachedFireMesh(geometry,this,1,this.animationDetail);setFireTexturesEnabled(this.fireMesh,this.texturesEnabled);this.group.add(this.fireMesh);
+    this.fireMesh=attachedFireMesh(geometry,this,1,this.animationDetail);setFireTexturesEnabled(this.fireMesh,this.effectsTextured);this.group.add(this.fireMesh);
     this.selectionMesh=pawnSelectionMesh(geometry,this);this.group.add(this.selectionMesh);
     const partial=this.cargoModel.createGeometry();
     partial.setAttribute('aTransferFrom',new THREE.InstancedBufferAttribute(new Float32Array(count*4),4).setUsage(THREE.StaticDrawUsage));

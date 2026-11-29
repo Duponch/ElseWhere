@@ -60,6 +60,9 @@ export class GraphicsStyleContext {
  // reused by every object of a compiled material; no per-object UBO capture
  // is required for identical physical settings.
  readonly impasto=uniform(1).setGroup(renderGroup);readonly edges=uniform(.65).setGroup(renderGroup);readonly wear=uniform(.75).setGroup(renderGroup);readonly contour=uniform(.60).setGroup(renderGroup);
+ /** Fill imperfection of tree faces only: the general value, or 0 when the
+  * player keeps tree surfaces fully painted (Options → Graphismes). */
+ readonly treeContour=uniform(.60).setGroup(renderGroup);
  /** Image encoding is data shared by every surface. It never selects models,
   * renderer instances or a second family of material/lighting programs. */
  readonly surfaceEncoding=uniform(0).setGroup(renderGroup);
@@ -176,6 +179,19 @@ export class GraphicsStyleContext {
  }
  get origami():boolean{return this.preferences.style==='origami';}
  get personalizedTextures():boolean{return this.preferences.personalizedTextures;}
+ /** Base paint layer (Options → Graphismes): off keeps only the custom
+  * drawings over flat colours. Owned by the renderer's texture switch. */
+ private basePaintEnabled=true;
+ get basePaint():boolean{return this.basePaintEnabled;}
+ /** Settings boundary only: personalized textures swap to their drawings-only
+  * (or full) pixels and prepared Pastel copies follow. Nothing per frame. */
+ setBasePaint(enabled:boolean):void{
+  if(this.basePaintEnabled===enabled)return;
+  this.basePaintEnabled=enabled;
+  for(const refresh of this.personalizedTextureRefreshers)refresh(this.personalizedTextures);
+  for(const refresh of this.sharedPaintSettingsRefreshers)refresh();
+ }
+ get treeContourImperfection():number{return this.preferences.treeFillImperfection?this.preferences.contourImperfection:0;}
  get personalizedPaintCpuBytes():number{let bytes=0;for(const original of this.animalPigmentOriginals.values())bytes+=original.rgb.byteLength+(original.authoredRgb?.byteLength??0);return bytes;}
  get wearEnabled():boolean{return this.preferences.wear>0;}
  /** Feature changes rebuild nodes on the same material; image changes do not.
@@ -198,7 +214,7 @@ export class GraphicsStyleContext {
   this.pipelineKey=key;this.reliefEnabled=next.impasto>0;
   if(reliefChanged){this.reliefLod=createGlobalReliefLod(this.reliefEnabled);this.repaintRequested=true;if(!this.reliefEnabled){this.paperHeightArray?.dispose();this.paperHeightArray=undefined;}}
   if(featuresChanged){this.edgePixelsPrepared=false;if(next.wear===0&&this.edgeMaps){this.edgeMaps.color?.dispose();this.edgeMaps.bump?.dispose();delete this.edgeMaps.color;delete this.edgeMaps.bump;}}
-  this.preferences=next;this.impasto.value=this.preferences.impasto;this.edges.value=this.preferences.edges;this.wear.value=this.preferences.wear;this.contour.value=this.preferences.contourImperfection;
+  this.preferences=next;this.impasto.value=this.preferences.impasto;this.edges.value=this.preferences.edges;this.wear.value=this.preferences.wear;this.contour.value=this.preferences.contourImperfection;this.treeContour.value=this.treeContourImperfection;
   this.surfaceEncoding.value=this.origami?1:0;
   // Prepare all game pigments before play; an arriving species never starts a Canvas bake.
   if(this.origami&&!this.protectedDemandDeclared){this.paintPool.requireProfiles('protected-core43',Array.from({length:PROTECTED_REFERENCE_PAINT_DESCRIPTORS.length},(_,id)=>id));this.protectedDemandDeclared=true;}

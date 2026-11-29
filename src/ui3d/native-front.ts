@@ -260,6 +260,9 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
 
   function renderOptions(): NativePage {
     const rows: NativeRow[] = [];
+    let texturesShown=false;
+    const texturesRow=():NativeRow=>({...toggle('textures', 'Peinture de base des modèles', options.getTexturesEnabled(), value => run(()=>preference(options.onTexturesEnabledChange(value)),'Application de la peinture de base…')),
+      hint:'Grain et matière du style choisi (Pastel ou Gouache), ainsi que le sol, les murs et l’eau. Désactivée : couleurs unies, les dessins personnalisés restent réglables à part.'});
     const renderGeneration=++graphicsPreferenceGeneration;
     if(options.getGraphicsStylePreferences&&options.onGraphicsStylePreferencesChange){
       const settings=normalizeGraphicsStylePreferences(options.getGraphicsStylePreferences()),mine=renderGeneration;
@@ -271,11 +274,16 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
         return run(()=>preference(options.onGraphicsStylePreferencesChange!(normalizeGraphicsStylePreferences({...current,...patch}))),'Application du style graphique…');
       };
       rows.push(choice('graphics-style','Texture des modèles',settings.style,['default','origami'] as const,style=>apply({style}),style=>style==='origami'?'Gouache':'Pastel'));
+      // Two independent paint layers: the base paint of the chosen style and
+      // the custom drawings above it. All four combinations are valid.
+      rows.push(texturesRow());texturesShown=true;
       rows.push({...toggle('graphics-personalized-textures','Dessins personnalisés',settings.personalizedTextures,personalizedTextures=>apply({personalizedTextures})),
-        hint:'Pelages, coutures et illustrations propres aux modèles. Désactivez-les pour retrouver le grain simple sans changer de style ni de partie.'});
+        hint:'Pelages, coutures et illustrations propres aux modèles, par-dessus la peinture de base ou, si elle est désactivée, sur des couleurs unies.'});
       if(settings.style==='origami')for(const control of ORIGAMI_STYLE_CONTROLS){
         const {key,label,min,max,step,unit}=control,scale=origamiStyleDisplayScale(control),value=unit==='%'?Math.round(settings[key]*scale):settings[key];
         rows.push({...range(`origami-${key}`,label,value,min*scale,max*scale,step*scale,next=>apply({[key]:next/scale},true),false,` ${unit}`),value:formatOrigamiStyleValue(control,settings[key]),compact:true,dense:true});
+        if(key==='contourImperfection')rows.push({...toggle('origami-tree-fill','Imperfection du remplissage sur les arbres',settings.treeFillImperfection,treeFillImperfection=>apply({treeFillImperfection},true)),
+          hint:'Désactivée : les arbres de toutes les essences restent entièrement peints, les autres modèles gardent l’imperfection réglée ci-dessus.',compact:true,dense:true});
       }
     }
     if(options.onMeasureGraphicsStyle)rows.push(
@@ -322,8 +330,8 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       controls: [control('learning-helper-reset', 'Réinitialiser l’assistant', () => { confirmation = { title: 'Réinitialiser l’assistant', acceptLabel: 'Réinitialiser',
         message: 'Toutes les notions de l’assistant d’apprentissage seront oubliées dans ce navigateur et pourront être proposées de nouveau. Cette action ne touche ni vos colonies ni le parcours des premiers gestes.',
         accept: () => preference(options.onLearningHelperReset!()) }; })] });
-    rows.push(toggle('textures', 'Textures 3D stylisées', options.getTexturesEnabled(), value => preference(options.onTexturesEnabledChange(value))),
-      toggle('grass', 'Tapis d’herbe', options.getGroundGrassEnabled(), value => preference(options.onGroundGrassEnabledChange(value))),
+    if(!texturesShown)rows.push(texturesRow());
+    rows.push(toggle('grass', 'Tapis d’herbe', options.getGroundGrassEnabled(), value => preference(options.onGroundGrassEnabledChange(value))),
       toggle('diorama', 'Diorama en carton', options.getDioramaEnabled(), value => preference(options.onDioramaEnabledChange(value))),
       toggle('room', 'Chambre autour de la carte', options.getRoomEnabled(), value => preference(options.onRoomEnabledChange(value))));
     if (options.getDecorOcclusion && options.onDecorOcclusionChange) rows.push(toggle('occlusion', 'Masquer le décor devant la carte', options.getDecorOcclusion(), value => preference(options.onDecorOcclusionChange!(value))));

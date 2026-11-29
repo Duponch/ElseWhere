@@ -137,7 +137,11 @@ test('the layer is one resident mesh; a built or removed wall rewrites only its 
   world.structures = [];
   layer.update(world, false);
   expect(layer.mesh.visible).toBe(false);
-  const restore = layer.prepare(); expect(layer.mesh.visible).toBe(true); restore(); expect(layer.mesh.visible).toBe(false);
+  const restore = layer.prepare(); expect(layer.mesh.visible).toBe(true);
+  const paper = layer.mesh.geometry.getAttribute('wallPaper');
+  expect(paper.itemSize).toBe(4);
+  expect(paper.count).toBe(layer.mesh.geometry.getAttribute('position').count);
+  restore(); expect(layer.mesh.visible).toBe(false);
   layer.dispose();
 });
 
@@ -145,12 +149,13 @@ test('walls rebuilt region by region equal a fresh build after many edits', () =
   const structures: Structure[] = [];
   for (let x = 20; x < 45; x++) structures.push(wall(x, 30), wall(x, 36, x % 3 ? 'wood' : 'granite-blocks'));
   for (let z = 31; z < 36; z++) structures.push(wall(20, z), wall(44, z));
-  const world = worldWith(structures, 64), layer = new WallLayer();
+  for (let x = 3; x < 74; x++) structures.push(wall(x, 12));
+  const world = worldWith(structures, 96), layer = new WallLayer();
   layer.update(world, false);
   world.structures = world.structures.filter(s => !(s.x === 31 && s.z === 30)).concat(door(31, 30), wall(32, 31), wall(32, 32));
   layer.update(world, false);
   expect(layer.stats.lastRebuilt).toBeLessThanOrEqual(4);
-  world.structures = world.structures.filter(s => !(s.x === 44 && s.z === 33));
+  world.structures = world.structures.filter(s => !(s.x === 44 && s.z === 33) && !(s.x === 3 && s.z === 12));
   layer.update(world, false);
   const fresh = new WallLayer(); fresh.update(world, false);
   const drawn = (l: WallLayer) => {
@@ -158,7 +163,7 @@ test('walls rebuilt region by region equal a fresh build after many edits', () =
     for (let t = 0; t < g.drawRange.count / 3; t++) {
       const v = [0, 1, 2].map(i => [p.getX(t * 3 + i), p.getY(t * 3 + i), p.getZ(t * 3 + i)]);
       if (v[0]!.join() === v[1]!.join() && v[1]!.join() === v[2]!.join()) continue;
-      out.push(v.map(c => c.map(n => n.toFixed(5)).join(',')).join(' / ') + ['normal', 'color', 'wallFamily'].map(n => Array.from({ length: g.getAttribute(n).itemSize }, (_, c) => g.getAttribute(n).getComponent(t * 3, c).toFixed(5)).join(',')).join('|'));
+      out.push(v.map(c => c.map(n => n.toFixed(5)).join(',')).join(' / ') + ['normal', 'color', 'wallFamily', 'wallPaper'].map(n => Array.from({ length: g.getAttribute(n).itemSize }, (_, c) => g.getAttribute(n).getComponent(t * 3, c).toFixed(5)).join(',')).join('|'));
     }
     return out.sort();
   };

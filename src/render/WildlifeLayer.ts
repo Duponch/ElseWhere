@@ -441,8 +441,8 @@ class SpeciesRig {
   bodySurfaceBakeSource(){if(!this.bodyBakeOptions||!this.pastelFromSample||!this.pastelSourceTexture)return undefined;return{species:this.species,model:this.sharedModel,createGeometry:()=>this.sharedModel.instantiate(1),geometry:this.mesh.geometry as THREE.InstancedBufferGeometry,sourceMaterial:this.texturedMaterial,buildOptions:this.bodyBakeOptions,morphPosition:()=>positionLocal,pastelTexture:this.pastelSourceTexture,pastelUv:attribute('animalSurfaceUv','vec4').zw,pastelFromSample:this.pastelFromSample};}
   get usesSharedSurface():boolean{return !!this.sharedModel;}
   sharedSurfaceStatus(){const model=this.sharedModel;return model?{species:this.species,modelKey:model.key,triangles:model.triangleCount,faces:model.strokes.faceCount,strokeEdges:model.strokes.edgeCount,tableBytes:model.strokes.cpuBytes,geometry:this.mesh.geometry.uuid,material:this.texturedMaterial.uuid,pipeline:'shared-paint',sourceRibbons:false}:undefined;}
-  setTexturesEnabled(enabled:boolean):void {
-    this.texturesEnabled=enabled;this.selectSurfaceMaterial();setFireTexturesEnabled(this.flames,enabled);
+  setTexturesEnabled(enabled:boolean,effects=enabled):void {
+    this.texturesEnabled=enabled;this.selectSurfaceMaterial();setFireTexturesEnabled(this.flames,effects);
     if(this.origamiWear){this.origamiWear.userData.origamiTexturesEnabled=enabled;this.origamiGraphics!.refreshEdgeObject(this.origamiWear,'wear');}
   }
   graphicsComparisonState(active:boolean):AnimalGraphicsComparisonState|undefined {
@@ -808,8 +808,8 @@ export class WildlifeLayer {
     this.mesh=ownedGpuMatrices435?new WorldCoordinateGroup():new THREE.Group();this.flames=ownedGpuMatrices435?new WorldCoordinateGroup():new THREE.Group();
     const graphics=currentGraphicsStyle();this.graphicsContext=graphics??new GraphicsStyleContext();this.ownsGraphicsContext=!graphics;
     for(const coat of Object.keys(this.surfaceTextures) as AnimalCoat[]){
-      const map=this.surfaceTextures[coat],painted=map.image.data as Uint8Array;let neutral:Uint8Array|undefined;
-      this.releasePersonalizedTextures.push(bindPersonalizedTexture(this.graphicsContext,map,enabled=>enabled?painted:(neutral??=createAnimalCoatPixels(coat,false))));
+      const map=this.surfaceTextures[coat],painted=map.image.data as Uint8Array;let neutral:Uint8Array|undefined,drawings:Uint8Array|undefined;
+      this.releasePersonalizedTextures.push(bindPersonalizedTexture(this.graphicsContext,map,(enabled,mode)=>mode==='drawings'?(drawings??=createAnimalCoatPixels(coat,true,true)):enabled?painted:(neutral??=createAnimalCoatPixels(coat,false))));
     }
     this.markerStyle=new AnimalSlaughterMarkerStyle(loadTexture);
     this.bodyPrograms=new WildlifeBodyPrograms(this.travelTime,animationDetail,configure,this.markerStyle);
@@ -837,7 +837,8 @@ export class WildlifeLayer {
   graphicsComparisonMetadata(){const active=new Set(this.activeRigs),rigs:AnimalGraphicsComparisonState[]=[];for(const rig of this.rigs){const state=rig.graphicsComparisonState(active.has(rig));if(state)rigs.push(state);}return{generation:this.surfaceRevision,eligible:false,pending:false,preparing:false,closed:this.surfaceClosed,rigs};}
   setDesignationMinCellPixels(value:number):void {this.markerStyle.setMinCellPixels(value);}
   presentDesignations(camera:THREE.OrthographicCamera|THREE.PerspectiveCamera,height:number,cellPixels:number):void {this.markerStyle.present(camera,height,cellPixels);}
-  setTexturesEnabled(enabled:boolean):void {if(this.texturesEnabled===enabled)return;this.texturesEnabled=enabled;for(const rig of this.rigs)rig.setTexturesEnabled(enabled);}
+  setTexturesEnabled(enabled:boolean,effects=enabled):void {if(this.texturesEnabled===enabled&&this.effectsTextured===effects)return;this.texturesEnabled=enabled;this.effectsTextured=effects;for(const rig of this.rigs)rig.setTexturesEnabled(enabled,effects);}
+  private effectsTextured=true;
   setSelected(ids:ReadonlySet<number>):void {this.selected=ids;for(const rig of this.activeRigs)rig.setSelected(ids);}
   forEachPose(visit:(id:number,species:string,x:number,y:number,z:number,height:number,radius:number)=>void):void {for(const rig of this.activeRigs)rig.forEachPose(visit);}
   cpuPoseForId(id:number){for(const rig of this.activeRigs){const pose=rig.cpuPoseForId(id);if(pose)return pose;}}

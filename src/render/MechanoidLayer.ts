@@ -29,7 +29,8 @@ import { headingAt,turnToward,TURN_TICKS,type TurnHeading } from './turn-present
 import {currentGraphicsStyle,type GraphicsStyleContext} from './graphics-style';
 import {OwnedStrokeModel} from './surfaces/OwnedStrokeModel';
 import {naturalStroke,SURFACE_STROKE_UV} from './surfaces/NaturalSurfaceModels';
-import {createMechanicalSurfaceTexture} from './mechanical-surface-art';
+import {createMechanicalSurfaceTexture,mechanicalSurfacePixels} from './mechanical-surface-art';
+import {bindPersonalizedTexture} from './texture-personalization';
 
 type VisualMech=Mechanoid&{pile?:MaterialPile;carrierId?:number};
 const GAIT_RATE=2*Math.PI/1.12;
@@ -51,6 +52,7 @@ class MechanicalRaceBatch {
   private paintedColor?:THREE.Node<'vec3'>;
   private naturalColor?:THREE.Node<'vec3'>;
   private releasePersonalized?:()=>void;
+  private releasePanelPixels?:()=>void;
   private texturesEnabled=true;
   private selected:ReadonlySet<number>=new Set();private source?:World;
   private records:VisualMech[]=[];private readonly keys=new Map<number,string>();
@@ -125,6 +127,8 @@ class MechanicalRaceBatch {
     // No extra vertex binding or instance stream is needed.
     const surfaceAddress=attribute(SURFACE_STROKE_UV,'vec3');
     this.panelPaint=createMechanicalSurfaceTexture();
+    // Drawings-only pixels while the base paint is off; same texture/sample.
+    this.releasePanelPixels=bindPersonalizedTexture(this.style,this.panelPaint,mechanicalSurfacePixels);
     this.plainColor=mat.colorNode as THREE.Node<'vec3'>;
     const stroke=naturalStroke(this.style,this.surfaceModel.stroke,surfaceAddress.z,surfaceAddress.xy);
     this.naturalColor=stroke(this.plainColor);
@@ -247,7 +251,7 @@ class MechanicalRaceBatch {
   }
   prepare():()=>void {if(!this.body)return()=>{};const g=this.body.geometry as THREE.InstancedBufferGeometry,count=g.instanceCount;g.instanceCount=Math.max(1,count);return()=>{g.instanceCount=count;};}
   reset():void {this.dispose();this.animationCache.reset();this.source=undefined;this.records=[];this.keys.clear();this.headings.clear();this.gait.clear();this.carrierSlots.clear();}
-  dispose():void {this.releasePersonalized?.();this.releasePersonalized=undefined;this.surfaceModel?.dispose();this.surfaceModel=undefined;this.panelPaint?.dispose();this.panelPaint=undefined;this.plainColor=this.paintedColor=this.naturalColor=undefined;this.playback435.clear();this.animationCache.dispose();if(this.body){this.group.remove(this.body);this.body.geometry.dispose();(this.body.material as THREE.Material).dispose();}if(this.selection){this.group.remove(this.selection);this.selection.geometry.dispose();(this.selection.material as THREE.Material).dispose();}this.body=undefined;this.selection=undefined;}
+  dispose():void {this.releasePersonalized?.();this.releasePersonalized=undefined;this.releasePanelPixels?.();this.releasePanelPixels=undefined;this.surfaceModel?.dispose();this.surfaceModel=undefined;this.panelPaint?.dispose();this.panelPaint=undefined;this.plainColor=this.paintedColor=this.naturalColor=undefined;this.playback435.clear();this.animationCache.dispose();if(this.body){this.group.remove(this.body);this.body.geometry.dispose();(this.body.material as THREE.Material).dispose();}if(this.selection){this.group.remove(this.selection);this.selection.geometry.dispose();(this.selection.material as THREE.Material).dispose();}this.body=undefined;this.selection=undefined;}
 }
 
 /** At most three conditional race batches, each one body and one selection

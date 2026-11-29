@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type {PersonalizedPixelMode} from './texture-personalization';
 import type {ForestrySpecies291} from '../sim/forestry-content-291';
 import type {TreePrimitiveKind} from './models/TreeModels';
 import {createStylizedSurfaceTexture} from './stylized-surfaces';
@@ -138,7 +139,9 @@ function art(x: number, y: number, motif: NaturalPaintMotif): number {
 /** Four-by-four texture atlas. Eight texels of duplicated edge provide space
  * for bilinear/mipmap filtering at the ordinary zoom, with similar mean
  * pigment across the distant mip tail. No Canvas or additional draw passes. */
-export function naturalSurfaceArtworkPixels(previous?: THREE.Texture,personalized=true):Uint8Array {
+export function naturalSurfaceArtworkPixels(previous?: THREE.Texture,personalized=true,mode:PersonalizedPixelMode=personalized?'full':'neutral'):Uint8Array {
+  // Drawings alone (base paint off): the motif marks over flat white, no grain.
+  const flat = mode === 'drawings';
   const valid = previous instanceof THREE.DataTexture && previous.image.width === 64
     && previous.image.height === 64 && previous.image.data instanceof Uint8Array;
   const temporary = valid ? undefined : createStylizedSurfaceTexture('vegetation');
@@ -150,7 +153,8 @@ export function naturalSurfaceArtworkPixels(previous?: THREE.Texture,personalize
     const sx = Math.floor(x*63), sy = Math.floor(y*63);
     const oldValue = base[(sy*64+sx)*4]!;
     const grain = (hash(sx,sy,tile)-.5)*14;
-    const variation = !personalized || motif === 'wash' ? oldValue : 201 + (oldValue-204)*.26 + art(x,y,motif) + grain;
+    const variation = flat ? (motif === 'wash' ? 255 : 255 * Math.min(1, (201 + art(x,y,motif)) / 201))
+      : !personalized || motif === 'wash' ? oldValue : 201 + (oldValue-204)*.26 + art(x,y,motif) + grain;
     const at = (((tile >> 2)*TILE+py)*NATURAL_ART_SIZE+(tile%4)*TILE+px)*4;
     pixels[at]=pixels[at+1]=pixels[at+2]=Math.round(clamp(variation,73,255));
     pixels[at+3]=255;

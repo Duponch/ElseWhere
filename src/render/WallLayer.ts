@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import {attribute,float,max,mix,normalWorldGeometry,positionWorld,texture,uniform,varying,vec2,vec3} from 'three/tsl';
+import {attribute,float,mix,normalWorldGeometry,positionWorld,texture,uniform,varying,vec2,vec3} from 'three/tsl';
 import type {World} from '../sim/types';
 import {currentGraphicsStyle} from './graphics-style';
 import {solidExplorationMaterial256} from './ExplorationMask256';
@@ -7,19 +7,20 @@ import {createSurfaceMaterial} from './SurfaceMaterials';
 import {ChunkedSurfaceMesh,emptySurfaceSoup,regionGrid,type SurfaceSoup} from './ChunkedSurfaceMesh';
 import {naturalStroke,SURFACE_STROKE_UV} from './surfaces/NaturalSurfaceModels';
 import {applySharedPaintSurface} from './surfaces/SharedPaintSurface';
-import {readWallGrid,wallChunkFaces,wallChunksNear,WALL_CHUNK_SIZE,type WallFaces,type WallGrid} from './wall-network';
+import {readWallGrid,wallChunkFaces,wallChunksForEdits,WALL_CHUNK_SIZE,WALL_PAPER_REFERENCE,type WallFaces,type WallGrid} from './wall-network';
+import {physicalFaceMaskAxisNode} from './surfaces/PhysicalFaceMask';
 import {wallPaintTexture} from './wall-paint';
 export {wallPaintTexture} from './wall-paint';
 
-const FIELDS={normal:3,color:3,wallFamily:1,wallPaper:3} as const;
+const FIELDS={normal:3,color:3,wallFamily:1,wallPaper:4} as const;
 const tint=new THREE.Color(0x84baff);
 /** The wall soup as a region soup: geometry fields by attribute name. */
 export const wallSoup=(faces:WallFaces):SurfaceSoup=>({triangles:faces.triangles,position:faces.position,faceUv:faces.faceUv,partition:faces.seam,fields:{normal:faces.normal,color:faces.color,wallFamily:faces.family,wallPaper:faces.paper}});
 
 /** Every linked wall and doorway lintel of a map in ONE resident mesh and one
  * draw. Each 32x32 region owns a reserved range of the shared buffers and a
- * region of the contour bank: a built or removed wall rewrites the regions
- * within two cells of it, never the complete map, and nothing runs per frame. */
+ * region of the contour bank. Wall edits rewrite nearby regions and runs
+ * whose paper coordinates depend on the edited cell. */
 export class WallLayer {
   readonly group=new THREE.Group();
   readonly mesh:THREE.Mesh;
@@ -52,22 +53,19 @@ export class WallLayer {
     const tinted=(rgb:THREE.Node<'vec3'>)=>mix(rgb,vec3(tint.r,tint.g,tint.b),targeted.mul(.32));
     const base=tinted(vertex);
     // Gouache paper: the historical face mask (painted fill, unpainted
-    // irregular border) over each REAL face. Along a side face, s runs over
-    // the whole face; its first and last cell reach the mask border, the
-    // cells between sample a mirrored middle band, so no joint shows a border.
-    const paper=attribute('wallPaper','vec3'),s=paper.x,v=paper.y,length=paper.z;
-    const middle=(t:THREE.Node<'float'>)=>float(1).sub(t.mod(2).sub(1).abs()).mul(.3).add(.35);
-    const last=max(length,float(1)).sub(1);
-    const sideU=length.lessThanEqual(1.0001).select(s,s.lessThan(1).select(s.mul(.65),s.greaterThan(last).select(mix(middle(last),float(1),s.sub(last)),middle(s))));
-    const paperUv=vec2(length.lessThan(0).select(s,sideU),v);
-    const paperRaw=varying(vec2(length.lessThan(0).select(s,s.div(max(length,float(1)))),v),'v_wallPaperUv');
+    // irregular border) over each VISIBLE surface, in world units: the same
+    // border thickness along and across every face, the border only on the
+    // true outline (run ends, openings, sill and lintel edges), a mirrored
+    // interior band between them so no joint shows a border.
+    const paper=attribute('wallPaper','vec4'),paperSpan=varying(paper.yw,'v_wallPaperSpan'),reference=float(WALL_PAPER_REFERENCE);
+    const paperUv=(raw:THREE.Node<'vec2'>)=>vec2(physicalFaceMaskAxisNode(raw.x,paperSpan.x,reference),physicalFaceMaskAxisNode(raw.y,paperSpan.y,reference));
     // Pigment continuous across joints, at the historical density: a side
     // face of one cell spanned 1/sqrt(height) per unit, a cell top one unit.
     const pigmentUv=vertical.select(vec2(along,position.y).mul(.6),position.xz);
     const planar=vertical.select(vec2(along,position.y),position.xz);
     const paint=timber.select(texture(this.timberPaint,planar.div(vec2(3.1,1.9))).rgb,texture(this.stonePaint,planar.div(2.2)).rgb);
     const address=attribute(SURFACE_STROKE_UV,'vec3'),bank=this.surface.bank;
-    const publish=()=>applySharedPaintSurface(this.textured,{context,base,pastel:base.mul(paint),faceUv:paperRaw,pigmentUv,coverage:context?(_raw,profile)=>context.faceCoverageNode(paperUv,profile):undefined,stroke:naturalStroke(context,bank,address.z,address.xy)});
+    const publish=()=>applySharedPaintSurface(this.textured,{context,base,pastel:base.mul(paint),faceUv:paper.xz,faceMaskUv:paperUv,pigmentUv,stroke:naturalStroke(context,bank,address.z,address.xy)});
     bank.setPreparedRepresentationPublisher(()=>{publish();this.textured.needsUpdate=true;});publish();
     this.plain.vertexColors=false;this.plain.colorNode=tinted(vertex);
     this.mesh=new THREE.Mesh(this.surface.geometry,this.textured);
@@ -100,7 +98,7 @@ export class WallLayer {
     }else{
       const changed:number[]=[];
       for(let i=0;i<grid.codes.length;i++)if(grid.codes[i]!==previous.codes[i])changed.push(i);
-      wallChunksNear(grid.width,grid.height,changed,dirty);
+      wallChunksForEdits(previous,grid,changed,dirty);
     }
     const idsChanged=full||grid.ids.some((id,i)=>id!==previous!.ids[i]);
     this.grid=grid;
@@ -142,7 +140,7 @@ export class WallLayer {
     if(this.triangles>0||this.warm)return()=>{};
     const grid=readWallGrid({width:1,height:1,structures:[{id:-1,kind:'wall',material:'wood',x:0,z:0,orientation:0,footprint:'standard'}]},false);
     const data=ChunkedSurfaceMesh.data(wallSoup(wallChunkFaces(grid,0,0).drawn),FIELDS,0),warm=new THREE.BufferGeometry();
-    for(const [name,values] of Object.entries(data))warm.setAttribute(name,new THREE.BufferAttribute(values,name==='wallFamily'?1:3));
+    for(const [name,values] of Object.entries(data))warm.setAttribute(name,new THREE.BufferAttribute(values,FIELDS[name as keyof typeof FIELDS]??3));
     warm.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.4,0),3);
     this.warm=warm;this.mesh.geometry=warm;const visible=this.mesh.visible;this.mesh.visible=true;
     return()=>{if(this.warm!==warm)return;this.warm=undefined;this.mesh.geometry=this.surface.geometry;warm.dispose();this.mesh.visible=visible||this.triangles>0;};

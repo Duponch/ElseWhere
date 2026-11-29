@@ -95,7 +95,7 @@ export class PodRescueLayer {
     const context=currentGraphicsStyle();
     bindPersonalizedTexture(context,this.paint,mechanicalSurfacePixels);
     this.painted.roughness=.88;this.painted.metalness=.02;
-    applySharedPaintSurface(this.painted,{context,base:attribute('boxColor','vec3'),pastel:this.painted.colorNode as THREE.Node<'vec3'>,faceUv:uv(),personalizedGouacheTransform:body=>body.mul(paintedPanel),stroke:naturalStroke(context,this.surfaceModel.stroke)});
+    applySharedPaintSurface(this.painted,{context,base:attribute('boxColor','vec3'),pastel:this.painted.colorNode as THREE.Node<'vec3'>,faceUv:uv(),physicalFaceMask:true,personalizedGouacheTransform:body=>body.mul(paintedPanel),stroke:naturalStroke(context,this.surfaceModel.stroke)});
   }
 
   /** Renderer-only preview callers must synchronize after writing instance streams. */
