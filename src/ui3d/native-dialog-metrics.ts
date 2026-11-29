@@ -1,8 +1,8 @@
 /** Window points from Verse.Dialog_MessageBox and RimWorld.Dialog_Options.
  * The paper keeps Elsewhere's own art and the shared native font scale. */
 export const NATIVE_MESSAGE={width:640,height:460,titleHeight:42,buttonHeight:35,buttonGap:10,bodyGap:5} as const;
-export const NATIVE_OPTIONS={width:650,height:600,categoryWidth:160,categoryHeight:48,categoryGap:2,categoryInset:4,
-  categoryIconSize:20,sectionGap:17,listingGap:5,bottomSpace:60,okayWidth:160,okayHeight:40} as const;
+export const NATIVE_OPTIONS={width:650,height:600,categoryWidth:160,categoryHeight:48,categoryGap:8,categoryInset:4,
+  categoryIconSize:20,sectionGap:17,listingGap:8,bottomSpace:60,okayWidth:160,okayHeight:40,controlWidth:180} as const;
 
 /** Dialog_Trade / TradeUI: name on the left, two counts and two prices
  * around a signed quantity editor. Narrower windows reduce the lanes, not

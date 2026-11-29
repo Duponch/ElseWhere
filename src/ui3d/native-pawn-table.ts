@@ -20,6 +20,8 @@ export const PAWN_TABLE={
   workLabelShift:20,
   /** Tiny gap column (`GapTiny`). */
   gapTiny:4,
+  /** Elsewhere: paper on each side of a dropdown or button inside its column. */
+  cellInset:3,
   /** Header text a column keeps (the Small line). */
   headerLine:22,
 } as const;

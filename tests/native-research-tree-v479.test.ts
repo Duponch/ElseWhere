@@ -8,6 +8,7 @@ import {buildNativeResearch,resetNativeResearch} from '../src/ui3d/native-resear
 import {coreResearchLinks,coreResearchNodePosition} from '../src/ui3d/native-research-geometry';
 import {RESEARCH_PREREQUISITES} from '../src/sim/research-prerequisites';
 import {layoutNativePage,NATIVE_UI} from '../src/ui3d/native-layout';
+import {NATIVE_RESEARCH} from '../src/ui3d/native-research-metrics';
 import type {NativeControl,NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-contract';
 
 let seed=479200;
@@ -97,13 +98,15 @@ describe('native research uses the Core tree and keeps the dossier and direct ac
       const box=layoutNativePage(f.page,viewport,false,measure),details=box.regions.details!,graph=box.regions.graph!,nav=box.regions.navigation!;
       expect(box.x+box.width).toBeLessThanOrEqual(viewport.width);expect(box.y+box.height).toBeLessThanOrEqual(viewport.height);
       for(const region of Object.values(box.regions)){expect(region.x+region.width).toBeLessThanOrEqual(box.width);expect(region.y+region.height).toBeLessThanOrEqual(box.height);}
-      expect(graph.x-details.x-details.width).toBe(10);
+      // Elsewhere polish (29 Nov 2026): the gap holds the dossier's scroll lane and paper.
+      expect(graph.x-details.x-details.width).toBe(NATIVE_RESEARCH.gap);
       const search=box.rows.find(row=>row.row.id==='research-search')!,tab=box.rows.find(row=>row.row.id==='research-tabs')!.controls[0]!;
       expect(search.inputRect!.height).toBe(24);expect(search.inputRect!.x+search.inputRect!.width).toBeLessThanOrEqual(nav.x+nav.width);
       expect(search.inputRect!.y+search.inputRect!.height+box.header).toBeLessThanOrEqual(nav.y+nav.contentHeight);
       expect(graph.contentWidth).toBe(f.page.research!.width);expect(box.rows.filter(row=>row.row.graphNode)).toHaveLength(researchProjects.length);
       expect(box.rows.find(row=>row.row.id==='research-selected-title')!.height).toBeGreaterThanOrEqual(50);
-      expect(box.rows.find(row=>row.row.id==='research-selected-action')!.controls[0]!.height).toBe(55);
+      const action=box.rows.find(row=>row.row.id==='research-selected-action')!;
+      expect(action.controls[0]!.height).toBe(NATIVE_RESEARCH.startHeight);expect(action.controls[0]!.width).toBe(action.width);
       if(viewport.width>=960){expect(search.inputRect!.width).toBe(200);expect(tab.width).toBeGreaterThanOrEqual(100);expect(tab.width).toBeLessThanOrEqual(200);
         expect(details.width).toBe(Math.max(270,Math.round((box.width-2*NATIVE_UI.padding)*.22)));
       }
@@ -144,8 +147,13 @@ describe('native research uses the Core tree and keeps the dossier and direct ac
   });
   it('retains active-project navigation, exact progress, pause and both context links',async()=>{
     const f=fixture();f.world.research!.project='smithing';f.world.research!.smithing={points:125.5*RESEARCH_SCALE};f.rebuild();
-    await f.control('research-tree-sowing-select').onActivate();f.rebuild();await f.control('research-active-project').onActivate();f.rebuild();
-    expect(f.page.research!.selected).toBe('smithing');expect(f.page.rows.find(row=>row.id==='research-active-progress')!.meter).toMatchObject({value:125.5,max:700});
+    await f.control('research-tree-sowing-select').onActivate();f.rebuild();
+    expect(f.page.rows.find(row=>row.id==='research-active-progress')!.meter).toMatchObject({value:125.5,max:700});
+    await f.control('research-active-project').onActivate();f.rebuild();
+    // The selected dossier already displays the same progress.
+    expect(f.page.research!.selected).toBe('smithing');
+    expect(f.page.rows.find(row=>row.id==='research-selected-progress')!.meter).toMatchObject({value:125.5,max:700});
+    expect(f.page.rows.some(row=>row.id==='research-active-progress')).toBe(false);
     await f.control('research-pause').onActivate();f.rebuild();expect(f.world.research!.project).toBeNull();expect(f.world.research!.smithing.points).toBe(125.5*RESEARCH_SCALE);expect(f.control('research-pause').disabled).toBe(true);
     await f.control('research-open-work').onActivate();expect(f.actions.panel).toHaveBeenLastCalledWith('work');
     await f.control('research-open-production').onActivate();expect(f.actions.category).toHaveBeenLastCalledWith('production');expect(f.actions.panel).toHaveBeenLastCalledWith('architect');

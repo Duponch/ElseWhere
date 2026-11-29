@@ -47,10 +47,11 @@ describe('Core Options window',()=>{
   it('reserves the fixed category rail and footer, keeps independent scroll extents and retains all actual controls',()=>{
     const box=layoutNativePage(settingsPage,full,true,measure),o=NATIVE_OPTIONS,pad=NATIVE_WINDOW.margin;
     expect([box.width,box.height]).toEqual([o.width,o.height]);
-    expect(box.regions.catalogue).toMatchObject({x:pad,width:o.categoryWidth,contentHeight:7*50-2});
+    const pitch=o.categoryHeight+o.categoryGap;
+    expect(box.regions.catalogue).toMatchObject({x:pad,width:o.categoryWidth,contentHeight:7*pitch-o.categoryGap});
     expect(box.regions.details!.x-pad).toBe(o.categoryWidth+o.sectionGap);
     expect(box.regions.details!.contentHeight).toBeGreaterThan(box.regions.details!.height);
-    expect(box.rows.slice(0,7).map(r=>[r.top,r.height,r.controls[0]!.height,r.controls[0]!.width])).toEqual(Array.from({length:7},(_,i)=>[i*50,48,40,152]));
+    expect(box.rows.slice(0,7).map(r=>[r.top,r.height,r.controls[0]!.height,r.controls[0]!.width])).toEqual(Array.from({length:7},(_,i)=>[i*pitch,48,40,152]));
     expect(box.actions[0]).toMatchObject({x:(o.width-o.okayWidth)/2,width:o.okayWidth,height:o.okayHeight});
     expect(box.header+box.actions[0]!.y).toBe(box.height-pad-o.okayHeight);
     expect(box.rows.flatMap(r=>r.controls.map(c=>c.control))).toEqual(settingsPage.rows.flatMap(r=>r.controls??[]));

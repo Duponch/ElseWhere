@@ -11,6 +11,7 @@ import {buildNativePanel,resetNativePanelSession} from '../src/ui3d/native-panel
 import type {NativeControl,NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-contract';
 import type {JoinerQuest} from '../src/sim/quest-state';
 import {layoutNativePage,NATIVE_UI} from '../src/ui3d/native-layout';
+import {NATIVE_HISTORY,NATIVE_QUESTS} from '../src/ui3d/native-main-tab-metrics';
 
 let nextEpoch=612000;
 function fixture(panel:'quests'|'history'='quests'){
@@ -76,10 +77,11 @@ describe('Quêtes and Historique restore recorded facts without changing rules',
   for(const viewpoint of [{width:1440,height:860},{width:480,height:240}]){
    const box=layoutNativePage(f.page,viewpoint,false,(s,n)=>s.length*n*.52),nav=box.regions.navigation!,details=box.regions.details!;
    expect(box.x+box.width).toBeLessThanOrEqual(viewpoint.width);expect(box.y+box.height).toBeLessThanOrEqual(viewpoint.height);
-   expect(nav.width).toBe(Math.round((box.width-2*NATIVE_UI.padding)*.36));expect(details.x-nav.x-nav.width).toBe(17);
+   expect(nav.width).toBe(Math.round((box.width-2*NATIVE_UI.padding)*.36));expect(details.x-nav.x-nav.width).toBe(NATIVE_QUESTS.gap);
    for(const region of Object.values(box.regions)){expect(region.x+region.width).toBeLessThanOrEqual(box.width);expect(region.y+region.height).toBeLessThanOrEqual(box.height);}
    const entries=box.rows.filter(r=>r.row.id.startsWith('quests-entry-'));expect(entries.filter(r=>r.row.id.startsWith('quests-entry-quest-'))).toHaveLength(45);
-   expect(entries.every(r=>r.height===32&&r.controls[0]?.height===32)).toBe(true);expect(nav.contentHeight).toBeGreaterThan(nav.height);
+   // Elsewhere polish (29 Nov 2026): 32-point entries, the stacked buttons keep 2 points of paper above and below.
+   expect(entries.every(r=>r.height===32&&r.controls[0]?.height===28&&r.controls[0]!.y===r.top+2)).toBe(true);expect(nav.contentHeight).toBeGreaterThan(nav.height);
    const search=box.rows.find(r=>r.row.id==='quests-search')!;expect(search.inputRect!.height).toBe(24);
    if(viewpoint.width>1000){expect(box.regions.toolbar).toBeDefined();expect(search.row.region).toBe('toolbar');expect(search.inputRect!.y+box.header).toBeGreaterThanOrEqual(nav.y+nav.height);}
    else expect(search.row.region).toBe('navigation');
@@ -131,7 +133,7 @@ describe('Quêtes and Historique restore recorded facts without changing rules',
    const box=layoutNativePage(f.page,viewport,false,(s,n)=>s.length*n*.52),nav=box.regions.navigation!,details=box.regions.details!,entries=box.rows.filter(r=>r.row.historyEntry);
    expect(box.x+box.width).toBeLessThanOrEqual(viewport.width);expect(box.y+box.height).toBeLessThanOrEqual(viewport.height);
    for(const region of Object.values(box.regions)){expect(region.x+region.width).toBeLessThanOrEqual(box.width);expect(region.y+region.height).toBeLessThanOrEqual(box.height);}
-   expect(details.x-nav.x-nav.width).toBe(10);expect(entries.every(r=>r.height===30)).toBe(true);
+   expect(details.x-nav.x-nav.width).toBe(NATIVE_HISTORY.detailGap);expect(entries.every(r=>r.height===30)).toBe(true);
    expect(entries.some(r=>r.row.id==='event-20')).toBe(true);
    const field=box.rows.find(r=>r.row.id==='history-search')!.inputRect!;
    expect(field.height).toBe(24);
@@ -139,7 +141,7 @@ describe('Quêtes and Historique restore recorded facts without changing rules',
     expect(field).toMatchObject({x:NATIVE_UI.padding+720,y:8,width:240,height:24});
     const entry=entries.find(r=>r.row.id==='event-20')!;
     expect(entry.labelWidth).toBe(90);expect(entry.controls.find(c=>c.control.id==='event-pin-20')).toMatchObject({width:22,height:22,x:entry.x+4});
-    expect(entry.controls.find(c=>c.control.id==='history-select-event-20')).toMatchObject({x:entry.x+165,height:30});
+    expect(entry.controls.find(c=>c.control.id==='history-select-event-20')).toMatchObject({x:entry.x+165,y:entry.top+2,height:26});
    }
   }
   await control(f.page,'history-filter-messages').onActivate();

@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {fitCanvasText} from '../src/ui3d/native-readable-text';
-import {photoImageRect,photoTilt} from '../src/ui3d/native-photo';
+import {photoImageRect,photoPrintRect,photoTilt} from '../src/ui3d/native-photo';
 
 // One glyph = 10 units: enough to check the policy without a canvas.
 const measure=(text:string)=>Array.from(text).length*10;
@@ -22,12 +22,15 @@ describe('readable text on the cardboard (no unreadable squeeze)',()=>{
 });
 
 describe('portraits taped on the windows are never stretched',()=>{
-  it('keeps the 96 × 96 portrait square in any frame, the extra paper below it',()=>{
+  // Second pass (29 Nov 2026): the print is square and its four borders equal.
+  it('keeps the 96 × 96 portrait square in a square print with four equal borders',()=>{
     for(const [w,h] of [[92,128],[128,92],[100,100],[43,47]]){
-      const r=photoImageRect(w!,h!);
-      expect(r.size).toBeGreaterThan(0);expect(r.x).toBeGreaterThanOrEqual(0);expect(r.x+r.size).toBeLessThanOrEqual(w!+1e-9);
-      expect(r.y).toBeGreaterThanOrEqual(0);expect(r.y+r.size).toBeLessThanOrEqual(h!+1e-9);
-      if(h!>w!)expect(r.y).toBeLessThan(h!-r.size-r.y); // more paper under the image, as an instant photo
+      const print=photoPrintRect(w!,h!);
+      expect(print.size).toBe(Math.min(w!,h!));expect(print.x).toBeCloseTo((w!-print.size)/2,9);expect(print.y).toBeCloseTo((h!-print.size)/2,9);
+      const r=photoImageRect(print.size,print.size);
+      expect(r.size).toBeGreaterThan(0);expect(r.x).toBeGreaterThan(0);
+      const borders=[r.x,r.y,print.size-r.x-r.size,print.size-r.y-r.size];
+      for(const border of borders)expect(border).toBeCloseTo(borders[0]!,9);
     }
   });
   it('tilts each photo slightly and stably',()=>{

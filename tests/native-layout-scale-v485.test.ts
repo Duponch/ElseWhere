@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import type {NativeControl,NativePage,NativeRow} from '../src/ui3d/native-contract';
 import {layoutNativePage,NATIVE_UI,type NativeRect,type TextMeasure} from '../src/ui3d/native-layout';
+import {ARCHITECT_WINDOW} from '../src/ui3d/native-float-menu';
 
 const measure:TextMeasure=(text,size)=>text.length*size*.52;
 const button=(id:string,label=id):NativeControl=>({id,label,onActivate:()=>{}});
@@ -24,7 +25,7 @@ describe('native layout on logical viewports reduced by the chosen scale',()=>{
         expect(detail.top+box.header).toBe(region.y);
         const nav=box.regions.navigation!,grid=box.regions.catalogue!;
         expect(nav.y).toBeGreaterThanOrEqual(region.y+region.height);
-        expect(grid.x-region.x).toBe(210);
+        expect(grid.x-region.x).toBe(ARCHITECT_WINDOW.width+ARCHITECT_WINDOW.gridGap);
         expect(box.rows.find(row=>row.row.id==='catalogue')!.controls.every(c=>c.height===75&&c.width===75)).toBe(true);
         expect(box.rows.find(row=>row.row.id==='categories')!.controls).toHaveLength(8);
       }

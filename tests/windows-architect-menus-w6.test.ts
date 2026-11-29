@@ -16,7 +16,8 @@ describe('Architect window (MainTabWindow_Architect, ArchitectCategoryTab, Gizmo
     expect(architectCategoryRect(1)).toEqual({x:100,y:0,width:100,height:33});
     expect(architectCategoryRect(5)).toEqual({x:100,y:64,width:100,height:33});
     const flow=flowNativeControls(Array.from({length:7},(_,i)=>control('c'+i)),{x:0,y:0,width:200,height:0},measure,'navigation');
-    expect(flow.height).toBe(128);expect(flow.controls.map(box=>[box.x,box.y,box.width,box.height]).slice(0,3)).toEqual([[0,0,101,33],[100,0,100,33],[0,32,101,33]]);
+    // Elsewhere polish (29 Nov 2026): each button sits 2 points inside Core's cell, so two categories never touch.
+    expect(flow.height).toBe(128);expect(flow.controls.map(box=>[box.x,box.y,box.width,box.height]).slice(0,3)).toEqual([[2,2,97,29],[102,2,96,29],[2,34,97,29]]);
   });
   it('lays the designators out as 75 × 75 gizmos 5 apart, 14 between rows',()=>{
     const flow=flowNativeControls(Array.from({length:7},(_,i)=>control('t'+i)),{x:0,y:0,width:80*3-5,height:0},measure,'tile');
@@ -33,9 +34,9 @@ describe('Architect window (MainTabWindow_Architect, ArchitectCategoryTab, Gizmo
     const info=box.regions.details!,nav=box.regions.navigation!,grid=box.regions.catalogue!;
     expect([info.width,info.height]).toEqual([ARCHITECT_WINDOW.width,ARCHITECT_WINDOW.infoHeight]);
     expect(nav.width).toBe(ARCHITECT_WINDOW.width);expect(nav.y).toBeGreaterThanOrEqual(info.y+info.height);
-    expect(grid.x-info.x).toBe(ARCHITECT_WINDOW.width+10);
+    expect(grid.x-info.x).toBe(ARCHITECT_WINDOW.width+ARCHITECT_WINDOW.gridGap);
     const row=box.rows.find(entry=>entry.row.id==='architect-categories')!;
-    expect(row.controls.every(entry=>entry.height===33&&entry.width>=100&&entry.width<=101)).toBe(true);
+    expect(row.controls.every(entry=>entry.height===29&&entry.width>=96&&entry.width<=97)).toBe(true);
     expect(box.rows.find(entry=>entry.row.id==='architect-tools')!.controls.every(entry=>entry.width===75&&entry.height===75)).toBe(true);
   });
   it('preserves a complete construction gizmo and scrollable categories at a reduced logical width',()=>{
@@ -45,7 +46,7 @@ describe('Architect window (MainTabWindow_Architect, ArchitectCategoryTab, Gizmo
       {id:'info',label:'Matériaux et réglages',region:'details',detail:'Description conservée'}]};
     const viewport={width:260,height:240},box=layoutNativePage(page,viewport,false,measure),grid=box.regions.catalogue!,nav=box.regions.navigation!,info=box.regions.details!;
     for(const region of Object.values(box.regions)){expect(region.x+region.width).toBeLessThanOrEqual(box.width);expect(region.y+region.height).toBeLessThanOrEqual(box.height);expect(region.height).toBeGreaterThan(0);}
-    expect(grid.x-info.x).toBe(info.width+10);expect(nav.contentHeight).toBeGreaterThan(nav.height);
+    expect(grid.x-info.x).toBe(info.width+ARCHITECT_WINDOW.gridGap);expect(nav.contentHeight).toBeGreaterThan(nav.height);
     expect(box.rows.find(row=>row.row.id==='tools')!.controls.every(c=>c.width===75&&c.x+c.width<=grid.x+grid.width)).toBe(true);
   });
 });
@@ -57,10 +58,11 @@ describe('FloatMenu and FloatMenuOption',()=>{
     expect(floatMenuOptionSize(100,2)).toEqual({width:120,height:52});
     expect(floatMenuOptionSize(100,1,true,18)).toEqual({width:3+4+100+3+4,height:20});
   });
-  it('makes columns at least 70 and at most 300 wide, rows overlapping by one',()=>{
+  it('makes columns at least 70 and at most 300 wide with a gutter between rows',()=>{
     const small=layoutFloatMenu([size('A'),size('B')],1280,720);
     expect(small.columnWidth).toBe(70);expect(small.columns).toBe(1);expect(small.scrolling).toBe(false);
-    expect(small.placements.map(p=>[p.x,p.y,p.height])).toEqual([[0,0,30],[0,29,30]]);expect(small.height).toBe(29+29+1);
+    const {padding,gap}=FLOAT_MENU;
+    expect(small.placements.map(p=>[p.x,p.y,p.height])).toEqual([[padding,padding,30],[padding,padding+30+gap,30]]);expect(small.height).toBe(60+gap+2*padding);
     const wide=layoutFloatMenu([size('x'.repeat(80),2)],1280,720);expect(wide.columnWidth).toBe(300);
     const mid=layoutFloatMenu([size('x'.repeat(20)),size('y'.repeat(10))],1280,720);expect(mid.columnWidth).toBe(Math.round(20*7+20));
   });
@@ -68,10 +70,10 @@ describe('FloatMenu and FloatMenuOption',()=>{
     const many=Array.from({length:30},()=>size('Option'));
     const cols=layoutFloatMenu(many,1280,400);
     expect(cols.columns).toBeGreaterThan(1);expect(cols.scrolling).toBe(false);
-    expect(cols.placements.find(p=>p.x>0)!.x).toBe(cols.columnWidth-1);
+    expect(cols.placements.find(p=>p.x>FLOAT_MENU.padding)!.x).toBe(FLOAT_MENU.padding+cols.columnWidth+FLOAT_MENU.gap);
     expect(Math.max(...cols.placements.map(p=>p.y+p.height))).toBeLessThanOrEqual(400*FLOAT_MENU.screenFraction+1);
     const narrow=layoutFloatMenu(many,100,400);
-    expect(narrow.scrolling).toBe(true);expect(narrow.width).toBe(narrow.columns*narrow.columnWidth+FLOAT_MENU.scrollbar);
+    expect(narrow.scrolling).toBe(true);expect(narrow.width).toBe(narrow.columns*narrow.columnWidth+(narrow.columns-1)*FLOAT_MENU.gap+2*FLOAT_MENU.padding+FLOAT_MENU.scrollbar);
   });
   it('opens at the mouse plus (4, 0) and stays on the screen',()=>{
     expect(floatMenuOrigin(300,200,120,100,1280,720)).toEqual({x:304,y:200});
@@ -86,10 +88,11 @@ describe('FloatMenu and FloatMenuOption',()=>{
     expect(options.map(option=>option.style)).toEqual(['option','option','option']);
     expect(options.map(option=>option.control.label)).toEqual(['Prioriser : Miner','Aller ici (Pas de chemin)','Rien à faire']);
     expect(options.map(option=>option.control.disabled??false)).toEqual([false,true,true]);
-    expect(options.every(option=>option.width===box.width&&option.height===30)).toBe(true);
-    expect(options.map(option=>option.y)).toEqual([0,29,58]);
-    expect(box.width).toBe(Math.round(measure('Aller ici (Pas de chemin)')+20));
-    expect(box.height).toBe(box.header+3*29+1);
+    const {padding,gap}=FLOAT_MENU;
+    expect(options.every(option=>option.x===padding&&option.width===box.width-2*padding&&option.height===30)).toBe(true);
+    expect(options.map(option=>option.y)).toEqual([padding,padding+30+gap,padding+2*(30+gap)]);
+    expect(box.width).toBe(Math.round(measure('Aller ici (Pas de chemin)')+20)+2*padding);
+    expect(box.height).toBe(box.header+3*30+2*gap+2*padding);
   });
   it('keeps long and Tiny menus in small logical viewports, with every warning and option reachable',()=>{
     for(const viewport of [{width:180,height:190},{width:420,height:240},{width:1280,height:720}]){
@@ -98,18 +101,22 @@ describe('FloatMenu and FloatMenuOption',()=>{
       const box=layoutNativePage({id:'native-orders',title:'Ada',rows,floatMenu:{x:viewport.width-1,y:viewport.height-1}},viewport,false,measure);
       expect(box.x).toBeGreaterThanOrEqual(0);expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.x+box.width).toBeLessThanOrEqual(viewport.width);expect(box.y+box.height).toBeLessThanOrEqual(viewport.height+.01);
-      const options=box.rows.flatMap(row=>row.controls);expect(options.map(option=>option.control.id)).toEqual(rows.map((_,i)=>'go-'+i));
-      expect(options.every(option=>option.x>=0&&option.x+option.width<=box.width&&option.y+option.height<=box.contentHeight+.01)).toBe(true);
-      expect(options[2]!.control.label).toContain('Pas de chemin');expect(options[2]!.control.hint).toContain('Une autre condition');
+      const options=box.rows.flatMap(row=>row.controls);
+      // Preserve Core's ranking: available choices precede the disabled one.
+      expect(options.map(option=>option.control.id)).toEqual([...rows.filter((_,i)=>i!==2).map(row=>row.controls[0]!.id),'go-2']);
+      const right=box.width-FLOAT_MENU.padding-(box.contentHeight>box.body.height?FLOAT_MENU.scrollbar:0);
+      expect(options.every(option=>option.x>=FLOAT_MENU.padding&&option.x+option.width<=right&&option.y+option.height<=box.contentHeight-FLOAT_MENU.padding+.01)).toBe(true);
+      expect(options.at(-1)!.control.label).toContain('Pas de chemin');expect(options.at(-1)!.control.hint).toContain('Une autre condition');
       if(viewport.width<500)expect(box.contentHeight).toBeGreaterThan(box.body.height);
     }
   });
 });
 
 describe('Tooltip (ActiveTip)',()=>{
-  it('is the text plus 4 on every side, at most 260 of text, rounded up',()=>{
-    expect(TOOLTIP_BOX).toEqual({maxTextWidth:260,margin:4});
-    expect(tooltipBoxSize(100.2,22)).toEqual({width:109,height:30});
-    expect(tooltipBoxSize(500,66)).toEqual({width:268,height:74});
+  // Elsewhere polish (29 Nov 2026): 10 points of paper instead of Core's 4.
+  it('is the text plus 10 on every side, at most 260 of text, rounded up',()=>{
+    expect(TOOLTIP_BOX).toEqual({maxTextWidth:260,margin:10});
+    expect(tooltipBoxSize(100.2,22)).toEqual({width:121,height:42});
+    expect(tooltipBoxSize(500,66)).toEqual({width:280,height:86});
   });
 });

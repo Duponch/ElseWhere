@@ -22,11 +22,16 @@ const control = (id: string, extra: Partial<NativeControl> = {}): NativeControl 
 const find = (card: NativeTabCard, id: string) => card.targets.find(target => target.id === id)!;
 const need = (id: string, extra: Partial<NeedBarSpec> = {}): NeedBarSpec => ({ id, label: id, major: true, level: .5, thresholds: [.25], arrow: 0, hint: id, ...extra });
 
-it('paints embedded scroll tracks and thumbs across the full16-point reserved gutter',()=>{
-  const fillRect=vi.fn(),ctx={save:vi.fn(),restore:vi.fn(),beginPath:vi.fn(),rect:vi.fn(),clip:vi.fn(),fillRect} as unknown as CanvasRenderingContext2D;
+// Elsewhere polish (29 Nov 2026): the 16-point lane stays reserved, but the
+// bar is a thin pill against its outer side, leaving 8 points of paper after
+// the content. The track spans the lane's height; the thumb starts at the top.
+it('paints embedded scroll tracks and thumbs in the outer half of the 16-point reserved gutter',()=>{
+  const pills:{x:number;y:number}[]=[],ctx={save:vi.fn(),restore:vi.fn(),beginPath:vi.fn(),rect:vi.fn(),clip:vi.fn(),fillRect:vi.fn(),closePath:vi.fn(),fill:vi.fn(),lineTo:vi.fn(),arc:vi.fn(),
+    moveTo:(x:number,y:number)=>pills.push({x,y})} as unknown as CanvasRenderingContext2D;
   const card:NativeTabCard={width:200,height:100,items:[],targets:[],regions:[{id:'track-width',x:10,y:10,w:180,h:80,contentHeight:240}]};
   paintNativeTabCard(ctx,card,3,4,{} as never);
-  expect(fillRect.mock.calls[0]).toEqual([177,14,16,80]);expect(fillRect.mock.calls[1]).toEqual([177,14,16,28]);
+  // Lane 177..193: pill 185..193 (radius 4), track from y=14, thumb from y=14.
+  expect(pills).toEqual([{x:189,y:14},{x:189,y:14}]);
 });
 
 describe('contrast of the colour roles on the paper (WCAG AA)', () => {
@@ -61,8 +66,10 @@ describe('Needs tab (NeedsCardUtility, Need.DrawOnGUI)', () => {
     expect(needBarGeometry({ x: 0, y: 0, width: 164, height: 46 }).smallLabel).toBe(true);
     // A rect taller than 70 is centred on its own middle.
     expect(needBarGeometry({ x: 0, y: 0, width: 225, height: 90 }).outer).toMatchObject({ y: 10, height: 70 });
+    // Elsewhere polish (29 Nov 2026): every gauge is frameless and 16 thick,
+    // centred in Core's 21-point slot.
     const bar = card.items.find(item => item.k === 'bar')!;
-    expect(bar).toMatchObject({ k: 'bar', border: true, ticks: [.25] });
+    expect(bar).toMatchObject({ k: 'bar', border: false, ticks: [.25], x: 29, y: 35 + (21 - 16) / 2, h: 16 });
   });
   it('puts the mood bar on 80 % of the remaining width and the thoughts in a scrolling list of rows of 20 every 24', () => {
     expect(find(card, 'mood')).toMatchObject({ x: 225, y: 0, w: 355 * .8, h: 70 });

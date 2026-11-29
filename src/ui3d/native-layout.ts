@@ -1,5 +1,5 @@
 import type {NativeControl,NativeControlStyle,NativePage,NativeRow} from './native-contract';
-import {NATIVE_GAP,NATIVE_INSPECT_ACTIVITY,NATIVE_LINE,NATIVE_TEXT,NATIVE_WINDOW} from './native-ui-scale';
+import {NATIVE_GAP,NATIVE_GAUGE,NATIVE_INSPECT_ACTIVITY,NATIVE_LINE,NATIVE_SCROLL,NATIVE_SPACE,NATIVE_TEXT,NATIVE_WINDOW} from './native-ui-scale';
 import {layoutNativeBioCard,NATIVE_BIO_SIZE,type NativeBioLayout} from './native-bio-card';
 import {layoutNativeTab} from './native-tab-layout';
 import {appliedScroll,type NativeTabCard} from './native-tab-card';
@@ -17,7 +17,7 @@ import {NATIVE_MAP_SEARCH} from './native-map-search-metrics';
  * game's Small text (RimWorld writes nearly everything in Small); `bottom` is
  * Elsewhere's own bottom dock of cards, not a RimWorld size. */
 /** Minimal paper around a fixed tab card (its own geometry is Core's). */
-export const NATIVE_TAB_CARD_PAD=10;
+export const NATIVE_TAB_CARD_PAD=16;
 export const NATIVE_UI={body:NATIVE_TEXT.small,small:NATIVE_TEXT.small,title:NATIVE_TEXT.medium,line:NATIVE_LINE.small,padding:NATIVE_WINDOW.margin,gap:NATIVE_GAP.small,button:NATIVE_WINDOW.button,tab:NATIVE_WINDOW.tab,scrollbar:NATIVE_WINDOW.scrollbar,bottom:82} as const;
 export const NATIVE_RIGHT_DOCK_WIDTH=264;
 /** Distance between two wrapped lines of Small text (tooltips, cards, pane). */
@@ -96,7 +96,7 @@ export function nativeMatrixHeadingLines(text:string,width:number,measure:TextMe
   return wrapNativeText(words.join(' '),width,(value,size)=>measure(value,size,true),NATIVE_TEXT.small);
 }
 /** Share the globe/dossier split with its physical scene placement. */
-export function nativeVisualWidth(page:NativePage,width:number):number{return page.visual?Math.min(page.id==='world'?560:360,width*.48):0;}
+export function nativeVisualWidth(page:NativePage,width:number):number{return page.visual?Math.min(page.id==='world'?520:360,width*.48):0;}
 export function wrapNativeText(text:string,width:number,measure:TextMeasure,size:number=NATIVE_TEXT.small):string[]{
   const lines:string[]=[];
   for(const paragraph of text.split('\n')){
@@ -139,7 +139,7 @@ export function nativeCardInk(control:NativeControl,width:number,measure:TextMea
 function naturalWidth(control:NativeControl,measure:TextMeasure,style:NativeControlStyle):number {
   if(style==='icon')return 48;
   if(style==='navigation')return 96;
-  if(style==='tab')return Math.max(68,Math.min(128,measure(control.label,NATIVE_UI.body,true)+22));
+  if(style==='tab')return Math.max(68,Math.min(176,measure(control.label,NATIVE_UI.body,true)+24));
   if(!control.select&&!control.caption&&/^[↶↷×+−-]$/u.test(control.label))return 32;
   return Math.max(68,Math.min(control.maxWidth??240,measure(control.label,NATIVE_UI.body,true)+24+(control.icon?24:0)+(control.select?16:0)));
 }
@@ -164,7 +164,10 @@ export function flowNativeControls(controls:readonly NativeControl[],rect:Native
     const columns=rect.width>=190?ARCHITECT_WINDOW.columns:1,rowHeight=ARCHITECT_WINDOW.rowHeight;
     controls.forEach((control,index)=>{
       const cell=columns===2?architectCategoryRect(index,rect.width):{x:0,y:Math.floor(index/columns)*rowHeight,width:rect.width,height:rowHeight+1};
-      boxes.push({control,style:control.presentation??style,x:rect.x+cell.x,y:rect.y+cell.y,width:cell.width,height:cell.height});
+      // Core's cell keeps its place; the button sits inside it with paper
+      // around, so two categories never touch.
+      const inset=2;
+      boxes.push({control,style:control.presentation??style,x:rect.x+cell.x+inset,y:rect.y+cell.y+inset,width:Math.max(1,cell.width-inset*2),height:Math.max(1,cell.height-inset*2)});
     });
     return {controls:boxes,height:Math.ceil(controls.length/columns)*rowHeight};
   }
@@ -179,9 +182,18 @@ export function flowNativeControls(controls:readonly NativeControl[],rect:Native
   // Buttons that do not fit on one line share one width (the widest), so a
   // wrapped group reads as an aligned stack or grid rather than a staircase.
   const naturals=controls.map(control=>Math.min(rect.width,naturalWidth(control,measure,control.presentation??style)));
+  // A row of tabs stays one row while each tab keeps a readable width: the
+  // tabs share the row's width before any of them wraps (Core's TabDrawer).
+  if(style==='tab'&&controls.length>1){
+    const total=naturals.reduce((sum,width)=>sum+width,0),room=rect.width-gap*(controls.length-1);
+    if(total>room&&room/controls.length>=72){const factor=room/total;for(let index=0;index<naturals.length;index++)naturals[index]=Math.max(72,Math.floor(naturals[index]!*factor));}
+  }
   const plain=controls.every(control=>(control.presentation??style)==='button'&&!control.caption);
   const wraps=naturals.reduce((total,width,index)=>total+width+(index?gap:0),0)>rect.width+.01;
-  const uniform=plain&&wraps&&controls.length>1?Math.max(...naturals):undefined;
+  // Buttons of one group share one width even on a single line (same role,
+  // same size), as long as the widest still lets the group fit on its line.
+  const widest=Math.max(...naturals),fitsUniform=widest*controls.length+gap*(controls.length-1)<=rect.width+.01;
+  const uniform=plain&&controls.length>1&&(wraps||fitsUniform&&style==='button')?widest:undefined;
   let x=rect.x,y=rect.y,lineHeight=0;
   for(const [index,control] of controls.entries()){
     const actualStyle=control.presentation??style,width=uniform??naturals[index]!;
@@ -191,6 +203,8 @@ export function flowNativeControls(controls:readonly NativeControl[],rect:Native
   }
   return {controls:boxes,height:y-rect.y+lineHeight};
 }
+/** Paper between a record's frame and the actions placed inside it. */
+const RECORD_INSET=6;
 function rowBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasure,table:boolean,tileColumnLimit?:number,matrixTail=!!row.value,matrixWeights?:readonly number[]|PawnTableSpec):NativeRowBox {
   if(row.tree)return storageTreeRowBox(row,x,top,width,measure);
   if(row.bio)return bioRowBox(row,x,top,measure);
@@ -200,7 +214,8 @@ function rowBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasu
   const rowControls=row.controls??[],onlyButtons=!row.label&&!row.value&&!row.detail||isTabs;
   const actionWidth=rowControls.reduce((total,control,index)=>total+naturalWidth(control,measure,control.presentation??'button')+(index?NATIVE_UI.gap:0),0);
   const inlineActions=!matrix&&!row.input&&!row.meter&&!onlyButtons&&rowControls.length>0&&rowControls.length<=2&&(!row.controlStyle||row.controlStyle==='button')&&actionWidth<=Math.min(width*.65,width-140);
-  const textWidth=inlineActions?width-actionWidth-14:width;
+  // Actions beside a record stay inside its painted frame (`RECORD_INSET`).
+  const textWidth=inlineActions?width-actionWidth-14-RECORD_INSET:width;
   const selectValue=!matrix&&rowControls.length===1&&!!rowControls[0]?.select&&rowControls[0].label===row.value;
   const labelWidth=row.labelWidth??(matrix?104:selectValue?textWidth:Math.min(180,textWidth*.43));
   let labelLines=wrapNativeText(row.label,row.value||row.input||row.meter?labelWidth:textWidth,measure,NATIVE_UI.body);
@@ -223,7 +238,7 @@ function rowBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasu
     const plainFlow=onlyButtons&&!!row.controlStyle;
     if(inlineActions){
       controlTop=6;
-      const flow=flowNativeControls(row.controls,{x:x+width-actionWidth,y:top+controlTop,width:actionWidth,height:0},measure);
+      const flow=flowNativeControls(row.controls,{x:x+width-actionWidth-RECORD_INSET,y:top+controlTop,width:actionWidth,height:0},measure);
       controls=flow.controls;controlHeight=controls[0]?.height??NATIVE_UI.button;controlColumns=controls.length;
       height=Math.max(height+(detailLines.length?detailLines.length*18+4:0),flow.height+12);
     }else{
@@ -300,10 +315,10 @@ function storageFixedRowBox(row:NativeRow,x:number,top:number,width:number,measu
   }
   return rowBox(row,x,top,width,measure,false);
 }
-const STORAGE_SECTION_GAP=6;
+const STORAGE_SECTION_GAP=NATIVE_SPACE.section;
 /** One measurement for both the standalone editor and the actual ITab. */
 function measureStorageContent(sourceRows:readonly NativeRow[],pad:number,contentWidth:number,measure:TextMeasure) {
-  const gap=STORAGE_SECTION_GAP;
+  const gap=NATIVE_SPACE.button;
   const fixed:Partial<Record<'details'|'navigation',{boxes:NativeRowBox[];height:number}>>={};
   for(const key of ['details','navigation'] as const){
     const fixedRows=sourceRows.filter(row=>(row.region??'details')===key),boxes:NativeRowBox[]=[];
@@ -325,7 +340,7 @@ function measureStorageContent(sourceRows:readonly NativeRow[],pad:number,conten
   const treeBoxes:NativeRowBox[]=[];let treeTop=0;
   for(const row of sourceRows.filter(row=>row.region==='catalogue')){const box=rowBox(row,pad,treeTop,contentWidth,measure,false);treeBoxes.push(box);treeTop+=box.height;}
   const details=fixed.details!,navigation=fixed.navigation!;
-  const sectionGaps=(details.boxes.length?gap:0)+(navigation.boxes.length?gap:0);
+  const sectionGaps=(Number(!!details.boxes.length)+Number(!!navigation.boxes.length))*STORAGE_SECTION_GAP;
   return {fixed,details,navigation,treeBoxes,treeTop,sectionGaps};
 }
 function placeStorageContent(content:ReturnType<typeof measureStorageContent>,pad:number,contentWidth:number,header:number,contentBottom:number,searchRegion:'navigation'|'toolbar') {
@@ -336,12 +351,12 @@ function placeStorageContent(content:ReturnType<typeof measureStorageContent>,pa
   for(const key of ['details','navigation'] as const){
     const section=fixed[key]!,visibleHeight=key==='details'?detailsHeight:section.height;
     const region=key==='navigation'?searchRegion:key;
-    regions[region]={x:pad,y:nextTop,width:contentWidth+12,height:visibleHeight,contentHeight:section.height};
-    for(const box of section.boxes){const delta=nextTop-header;box.row={...box.row,region};box.top+=delta;box.controls=box.controls.map(control=>({...control,y:control.y+delta}));rows.push(box);}
+    regions[region]={x:pad,y:nextTop,width:contentWidth,height:visibleHeight,contentHeight:section.height};
+    for(const box of section.boxes){const delta=nextTop-header;box.row={...box.row,region};box.top+=delta;box.controls=box.controls.map(control=>({...control,y:control.y+delta}));if(box.inputRect)box.inputRect.y+=delta;rows.push(box);}
     nextTop+=visibleHeight+(section.boxes.length?gap:0);
   }
   const catalogueHeight=Math.max(0,contentBottom-nextTop);
-  regions.catalogue={x:pad,y:nextTop,width:contentWidth+12,height:catalogueHeight,contentHeight:treeTop};
+  regions.catalogue={x:pad,y:nextTop,width:contentWidth,height:catalogueHeight,contentHeight:treeTop};
   const treeDelta=nextTop-header;
   for(const box of treeBoxes){box.top+=treeDelta;box.controls=box.controls.map(control=>({...control,y:control.y+treeDelta}));rows.push(box);}
   return {rows,regions,body:{...regions.catalogue},contentHeight:treeTop};
@@ -367,7 +382,8 @@ function storagePage(page:NativePage,viewport:{width:number;height:number},measu
 function historyMessageBox(row:NativeRow,x:number,top:number,width:number):NativeRowBox{
   const h=NATIVE_HISTORY,c=historyColumns(width),controls:NativeControlBox[]=[];
   for(const control of row.controls??[]){
-    if(control.id.startsWith('history-select-'))controls.push({control,style:'history-row',x:x+c.messageX,y:top,width:c.message,height:h.rowHeight});
+    // Stacked message cards keep a thin line of paper between them.
+    if(control.id.startsWith('history-select-'))controls.push({control,style:'history-row',x:x+c.messageX,y:top+2,width:c.message,height:h.rowHeight-4});
     else{
       const isPin=control.icon==='history-pin',left=isPin?0:c.iconX,cell=isPin?c.pin:c.icon,size=Math.min(h.pinSize,cell);
       controls.push({control,style:'icon',x:x+left+(cell-size)/2,y:top+(h.rowHeight-size)/2,width:size,height:size});
@@ -414,20 +430,29 @@ function regionRows(page:NativePage,regions:Partial<Record<NativeRegion,NativeRe
     if(page.layout==='quests'&&(key==='navigation'||key==='toolbar')){
       if(row.id.startsWith('quests-entry-')&&row.controls?.length===1){
         box.height=box.controlHeight=NATIVE_QUESTS.rowHeight;
-        box.controls=[{control:row.controls[0]!,style:'button',x:box.x,y:box.top,width:box.width,height:box.height}];
+        box.controls=[{control:row.controls[0]!,style:'button',x:box.x,y:box.top+2,width:box.width,height:box.height-4}];
       }else if(row.id==='quests-search'&&row.input){
         box.height=NATIVE_QUESTS.searchHeight;box.labelWidth=0;box.inputRect={x:box.x,y:box.top,width:box.width,height:box.height};
       }
     }
     if(page.layout==='research'&&key==='details'){
       if(row.id==='research-selected-title')box.height=Math.max(box.height,NATIVE_RESEARCH.titleHeight);
-      if(row.id==='research-selected-action'&&row.controls?.length===1){
-        box.height=box.controlHeight=NATIVE_RESEARCH.startHeight;
-        box.controls=[{control:row.controls[0]!,style:'button',x:box.x,y:box.top,width:box.width,height:box.height}];
+      // Every action of the column is one full-width button: one width, one
+      // height per role (the launch button is the column's primary action),
+      // the same gap between stacked buttons, never two buttons touching.
+      if(row.controlStyle==='button'&&!row.label&&row.controls?.length){
+        const height=row.id==='research-selected-action'?NATIVE_RESEARCH.startHeight:NATIVE_UI.button,gap=NATIVE_SPACE.button;
+        box.controls=row.controls.map((control,index)=>({control,style:'button',x:box.x,y:box.top+gap/2+index*(height+gap),width:box.width,height}));
+        box.controlTop=gap/2;box.controlHeight=height;box.controlColumns=1;box.height=row.controls.length*(height+gap);
       }
     }
+    // A section heading after other rows starts a new section: paper above it.
+    let shift=0;
+    if(top>0&&row.emphasis==='heading'&&(page.layout==='research'||page.layout==='quests')&&key==='details'){
+      shift=NATIVE_SPACE.section-4;box.top+=shift;for(const control of box.controls)control.y+=shift;if(box.inputRect)box.inputRect.y+=shift;
+    }
     rows.push(box);
-    tops[key]=top+box.height;region.contentHeight=tops[key]!;
+    tops[key]=top+shift+box.height;region.contentHeight=tops[key]!;
   }
   return rows;
 }
@@ -436,8 +461,8 @@ function regionRows(page:NativePage,regions:Partial<Record<NativeRegion,NativeRe
  * screen height, opened at the mouse; the title floats above. */
 function floatMenuPage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox {
   const menu=page.floatMenu!;
-  const options:{id:string;control:NativeControl;lines:number;row:NativeRow}[]=[];
-  const rowOf=(row:NativeRow,control:NativeControl):void=>{options.push({id:row.id,control,lines:0,row});};
+  const options:{id:string;control:NativeControl;row:NativeRow}[]=[];
+  const rowOf=(row:NativeRow,control:NativeControl):void=>{options.push({id:row.id,control,row});};
   for(const row of page.rows){
     const text=row.label+(row.value?` (${row.value})`:'');
     if(row.controls?.length){
@@ -448,9 +473,9 @@ function floatMenuPage(page:NativePage,viewport:{width:number;height:number},mea
   for(const action of page.actions??[])rowOf({id:action.id,label:action.label},action);
   options.sort((a,b)=>compareFloatMenuOptions(a.control,b.control));
   const tiny=options.length>60,role=tiny?'tiny':'small',size=NATIVE_TEXT[role],line=NATIVE_LINE[role];
-  const wrapWidth=Math.max(1,Math.min(floatMenuLabelWidth(tiny),viewport.width-FLOAT_MENU.scrollbar-2*(tiny?3:6)-4)),sizes=options.map(option=>{
-    const lines=wrapNativeText(option.control.label,wrapWidth,measure,size);option.lines=lines.length;
-    return floatMenuOptionSize(measure(option.control.label,size),lines.length,tiny,line);
+  const wrapWidth=Math.max(1,Math.min(floatMenuLabelWidth(tiny)-4,viewport.width-FLOAT_MENU.scrollbar-2*FLOAT_MENU.padding-2*(tiny?3:6)-8)),sizes=options.map(option=>{
+    const lines=wrapNativeCardText(option.control.label,wrapWidth,measure,size);
+    return floatMenuOptionSize(Math.max(...lines.map(text=>measure(text,size))),lines.length,tiny,line);
   });
   const header=page.title?Math.min(FLOAT_MENU.titleOffsetY,Math.max(0,viewport.height-2)):0;
   const laid=layoutFloatMenu(sizes,viewport.width,Math.max(1,Math.min(viewport.height,(viewport.height-header-1)/FLOAT_MENU.screenFraction)));
@@ -461,14 +486,14 @@ function floatMenuPage(page:NativePage,viewport:{width:number;height:number},mea
       detailLines:[],textWidth:place.width,inlineActions:false,labelLines:[],valueLines:[],matrix:false,controls:[control]};
   });
   const body={x:0,y:header,width:laid.width,height:laid.height};
-  return {x:origin.x,y:Math.max(0,Math.min(origin.y-header,viewport.height-header-laid.height)),width:laid.width,height:header+laid.height,header,footer:0,body,contentHeight:laid.viewHeight+1,rows,layout:'dialog',regions:{},actions:[]};
+  return {x:origin.x,y:Math.max(0,Math.min(origin.y-header,viewport.height-header-laid.height)),width:laid.width,height:header+laid.height,header,footer:0,body,contentHeight:laid.viewHeight,rows,layout:'dialog',regions:{},actions:[]};
 }
 function structuredPage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure,layout:'architect'|'research'):NativePageBox {
-  const pad=NATIVE_UI.padding,gap=14;
+  const pad=NATIVE_UI.padding,gap=14,architectGap=ARCHITECT_WINDOW.gridGap;
   // The Core Architect has no paper around its grid: the window is as wide as its columns of gizmos.
   const toolCount=layout==='architect'?page.rows.filter(row=>row.region==='catalogue').reduce((sum,row)=>sum+(row.controls?.length??0),0):0;
   const gridWidth=Math.max(1,Math.min(10,toolCount))*(ARCHITECT_WINDOW.gizmo+ARCHITECT_WINDOW.gizmoGapX)-ARCHITECT_WINDOW.gizmoGapX+12;
-  const requested=layout==='architect'?pad*2+ARCHITECT_WINDOW.gridStart+gridWidth:viewport.width-24,width=Math.min(Math.max(280,Math.min(layout==='architect'?Math.min(requested,1180):requested,viewport.width-(layout==='architect'?32:24))),Math.max(1,viewport.width-24));
+  const requested=layout==='architect'?pad*2+ARCHITECT_WINDOW.width+architectGap+gridWidth:viewport.width-24,width=Math.min(Math.max(280,Math.min(layout==='architect'?Math.min(requested,1180):requested,viewport.width-(layout==='architect'?32:24))),Math.max(1,viewport.width-24));
   const header=48,bottom=NATIVE_UI.bottom+12,availableHeight=Math.max(1,viewport.height-bottom-12);
   const maximumHeight=Math.min(availableHeight,page.height??(layout==='architect'?900:780));
   let height=maximumHeight;
@@ -478,17 +503,18 @@ function structuredPage(page:NativePage,viewport:{width:number;height:number},me
     // Core MainTabWindow_Architect: a 200 wide window of categories with the
     // 200 × 270 information box above it, the designator grid to its right.
     // Give the grid at least one complete gizmo at reduced logical widths.
-    const left=Math.min(ARCHITECT_WINDOW.width,Math.max(1,width-pad*2-10-ARCHITECT_WINDOW.gizmo-12)),infoHeight=ARCHITECT_WINDOW.infoHeight;
+    const left=Math.min(ARCHITECT_WINDOW.width,Math.max(1,width-pad*2-architectGap-ARCHITECT_WINDOW.gizmo-12)),infoHeight=ARCHITECT_WINDOW.infoHeight;
     regions.details={x:pad,y:header,width:left,height:infoHeight,contentHeight:0};
     regions.navigation={x:pad,y:header+infoHeight+gap,width:left,height:Math.max(0,body.height-infoHeight-gap),contentHeight:0};
-    const catalogueX=pad+left+10;
+    const catalogueX=pad+left+architectGap;
     regions.catalogue={x:catalogueX,y:header,width:Math.max(1,width-pad-catalogueX),height:body.height,contentHeight:0};
   }else{
     const r=NATIVE_RESEARCH,sidebar=Math.min(Math.max(r.leftMin,Math.round(body.width*r.leftFraction)),Math.max(88,body.width-r.gap-160));
     const graphX=pad+sidebar+r.gap,graphWidth=Math.max(1,width-pad-graphX);
     regions.details={x:pad,y:header,width:sidebar,height:body.height,contentHeight:0};
     regions.navigation={x:graphX,y:header,width:graphWidth,height:NATIVE_UI.tab,contentHeight:0};
-    regions.graph={x:graphX,y:header+NATIVE_UI.tab+6,width:graphWidth,height:Math.max(1,body.height-NATIVE_UI.tab-6),contentHeight:0,contentWidth:page.research?.width??850};
+    // The graph keeps its two scroll lanes inside the window's padding.
+    regions.graph={x:graphX,y:header+NATIVE_UI.tab+6,width:Math.max(1,graphWidth-NATIVE_SCROLL.lane),height:Math.max(1,body.height-NATIVE_UI.tab-6),contentHeight:0,contentWidth:page.research?.width??850};
   }
   const tileColumnLimit=layout==='architect'?10:4,rows=regionRows(page,regions,header,measure,tileColumnLimit);
   const oldTops:Partial<Record<NativeRegion,number>>={},needed:Partial<Record<NativeRegion,number>>={};
@@ -522,7 +548,7 @@ function structuredPage(page:NativePage,viewport:{width:number;height:number},me
     const navigationBudget=graphNeed>0?Math.max(navigationMinimum,body.height-graphGap-Math.min(graphNeed,Math.max(24,body.height*.5))):Math.max(1,body.height-1);
     const navigationHeight=Math.min(Math.max(1,navNeed),navigationBudget);
     regions.details!.height=body.height;regions.navigation!.height=navigationHeight;
-    regions.graph!.y=header+navigationHeight+graphGap;regions.graph!.height=Math.max(1,body.height-navigationHeight-graphGap);regions.graph!.contentHeight=graphNeed;
+    regions.graph!.y=header+navigationHeight+graphGap;regions.graph!.height=Math.max(1,body.height-navigationHeight-graphGap-NATIVE_SCROLL.lane);regions.graph!.contentHeight=graphNeed;
   }
   // Only origins move. No row is remeasured, scaled, dropped or reassigned.
   for(const row of rows){const key=row.row.region??'details',delta=regions[key]!.y-oldTops[key]!;if(delta){row.top+=delta;for(const control of row.controls)control.y+=delta;if(row.inputRect)row.inputRect.y+=delta;}}
@@ -600,7 +626,7 @@ function historyPage(page:NativePage,viewport:{width:number;height:number},measu
  * left, its 72 × 30 tabs right-aligned on top of it, the open tab's window
  * resting on the tabs from the left edge, and the 75 × 75 gizmos from the pane's
  * right + 14, their bottom 14 above the pane's bottom, 5 apart. */
-export const NATIVE_INSPECT={tabWidth:72,tabHeight:30,paneHeight:165,paneInner:12,paneTop:8,gaugeWidth:93,gaugeHeight:16,gaugeGap:6,gizmo:75,gizmoGap:5,gizmoStart:14,gizmoRowGap:14} as const;
+export const NATIVE_INSPECT={tabWidth:72,tabHeight:30,paneHeight:165,paneInner:12,paneTop:8,gaugeWidth:93,gaugeHeight:NATIVE_GAUGE.row,gaugeGap:6,gizmo:75,gizmoGap:5,gizmoStart:14,gizmoRowGap:14} as const;
 function inspectorPage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox {
   const I=NATIVE_INSPECT,tabsRow=page.rows.find(row=>row.id==='pawn-tabs')!,tabCount=tabsRow.controls?.length??0;
   const paneWidth=I.tabWidth*Math.max(6,tabCount),lower=I.tabHeight+I.paneHeight,bottom=NATIVE_UI.bottom+10;
@@ -744,7 +770,14 @@ function pawnTablePage(page:NativePage,viewport:{width:number;height:number},mea
    box.height=PAWN_TABLE.rowHeight;box.controlTop=2;box.controlHeight=PAWN_TABLE.rowHeight-4;
    for(const control of box.controls){
     if(/^work-\d+-/.test(control.control.id)){const size=PAWN_TABLE.workBox;control.x+=(control.width-size)/2;control.width=size;control.y=top+PAWN_TABLE.workBoxTop;control.height=size;}
-    else{control.y=top+2;control.height=box.controlHeight;}
+    else{
+     control.y=top+2;control.height=box.controlHeight;
+     // Dropdowns and buttons of adjacent columns never touch: the column keeps
+     // Core's width, the control sits inside it with paper on both sides.
+     // A label that already fills its column keeps it (never squeezed for it).
+     const needed=measure(control.control.label,NATIVE_TEXT.small,true)+(control.control.select?24:12),inset=control.width<40?0:Math.max(0,Math.min(PAWN_TABLE.cellInset,(control.width-needed)/2));
+     control.x+=inset;control.width-=inset*2;
+    }
    }
   }
   rows.push(box);contentHeight+=box.height;
@@ -862,21 +895,22 @@ function menuPage(page:NativePage,viewport:{width:number;height:number},measure:
 }
 /** World navigation is independent from the long catalogue and the globe. */
 function worldPage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox {
-  const pad=NATIVE_UI.padding,gap=10,header=page.subtitle?76:48,bottom=NATIVE_UI.bottom+10;
+  // Section gap between the tabs, the globe and the dossier (Elsewhere's paper).
+  const pad=NATIVE_UI.padding,gap=NATIVE_SPACE.section+NATIVE_SPACE.inset,header=page.subtitle?76:48,bottom=NATIVE_UI.bottom+10;
   const width=Math.min(Math.max(220,Math.min(requestedWidth(page,1120),viewport.width-32)),Math.max(1,viewport.width-24));
   const innerWidth=Math.max(1,width-pad*2-12),wide=width>=850,visualWidth=page.visual&&wide?nativeVisualWidth(page,width):0;
   const maximumHeight=Math.min(page.height??740,Math.max(1,viewport.height-bottom-12));
   const rows:NativeRowBox[]=[];let navigationHeight=0,contentHeight=0;
   for(const row of page.rows.filter(row=>row.region==='navigation')){
-    const box=rowBox(row,pad,navigationHeight,innerWidth,measure,false);rows.push(box);navigationHeight+=box.height+3;
+    const box=rowBox(row,pad,navigationHeight,innerWidth,measure,false);rows.push(box);navigationHeight+=box.height+NATIVE_SPACE.row;
   }
-  if(navigationHeight)navigationHeight-=3;
+  if(navigationHeight)navigationHeight-=NATIVE_SPACE.row;
   const contentX=pad+(visualWidth?visualWidth+gap:0),contentWidth=Math.max(1,innerWidth-(visualWidth?visualWidth+gap:0));
   const contentRows:NativeRowBox[]=[];
   for(const row of page.rows.filter(row=>row.region!=='navigation')){
-    const box=rowBox({...row,region:'catalogue'},contentX,contentHeight,Math.max(1,contentWidth-12),measure,false);contentRows.push(box);contentHeight+=box.height+3;
+    const box=rowBox({...row,region:'catalogue'},contentX,contentHeight,Math.max(1,contentWidth-12),measure,false);contentRows.push(box);contentHeight+=box.height+NATIVE_SPACE.row;
   }
-  if(contentHeight)contentHeight-=3;
+  if(contentHeight)contentHeight-=NATIVE_SPACE.row;
   const actionFlow=flowNativeControls(page.actions??[],{x:pad,y:0,width:innerWidth,height:0},measure);
   const footer=page.actions?.length?actionFlow.height+pad*2:pad;
   const navigationContentHeight=navigationHeight;
@@ -893,7 +927,7 @@ function worldPage(page:NativePage,viewport:{width:number;height:number},measure
     }
   }
   const body={x:contentX,y:bodyY,width:contentWidth,height:bodyHeight};
-  for(const box of contentRows){const delta=bodyY-header;box.top+=delta;for(const control of box.controls)control.y+=delta;rows.push(box);}
+  for(const box of contentRows){const delta=bodyY-header;box.top+=delta;for(const control of box.controls)control.y+=delta;if(box.inputRect)box.inputRect.y+=delta;rows.push(box);}
   const regions:Partial<Record<NativeRegion,NativeRegionBox>>={
     navigation:{x:pad,y:header,width:innerWidth,height:navigationHeight,contentHeight:navigationContentHeight},
     catalogue:{...body,contentHeight},
@@ -1451,6 +1485,29 @@ function messagePage(page:NativePage,viewport:{width:number;height:number},measu
 /** Dialog_Options: fixed category rail, independent settings scroll, fixed OK.
  * Below the room needed by the rail and its dossier, both remain scrollable
  * in a vertical arrangement rather than forcing narrow text and inputs. */
+/** Options: the inline controls of a setting take the list's common lane at
+ * the record's right (inset from its frame), centred on the row; the label and
+ * value share the rest, the label taking the width it needs before wrapping. */
+function alignOptionControls(box:NativeRowBox,lane:number,measure:TextMeasure):void{
+  const inset=NATIVE_SPACE.inset,gap=NATIVE_SPACE.button,count=box.controls.length,each=(lane-gap*(count-1))/count,right=box.x+box.width-inset;
+  const row=box.row,textWidth=Math.max(60,box.width-lane-inset-14);
+  const value=row.value?Math.min(measure(row.value,NATIVE_UI.body)+8,textWidth*.45):0;
+  const labelWidth=row.value?Math.max(60,Math.min(measure(row.label,NATIVE_UI.body)+10,textWidth-value-8)):textWidth;
+  box.textWidth=textWidth;box.labelWidth=labelWidth;
+  box.labelLines=wrapNativeText(row.label,labelWidth,measure,NATIVE_UI.body);
+  box.valueLines=row.value?wrapNativeText(row.value,Math.max(40,textWidth-labelWidth-8),measure,NATIVE_UI.body):[];
+  // A label that cannot share its line with the value keeps its whole line;
+  // the value is written under it instead of breaking the label in two.
+  if(row.value&&box.labelLines.length>1&&!box.detailLines.length){
+    box.labelWidth=textWidth;box.labelLines=wrapNativeText(row.label,textWidth,measure,NATIVE_UI.body);
+    box.detailLines=wrapNativeText(row.value,textWidth,measure,NATIVE_UI.small);box.valueLines=[];
+  }
+  const textHeight=Math.max(box.labelLines.length,box.valueLines.length,1)*NATIVE_UI.line+8+(box.detailLines.length?box.detailLines.length*18+4:0);
+  const controlHeight=box.controls[0]!.height;
+  box.height=Math.max(textHeight,controlHeight+12)+(row.presentation==='record'?8:0);
+  box.controlTop=(box.height-controlHeight)/2;box.controlColumns=count;
+  box.controls.forEach((control,index)=>{control.x=right-lane+index*(each+gap);control.width=each;control.y=box.top+box.controlTop;});
+}
 function optionsPage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox {
   const o=NATIVE_OPTIONS,width=Math.max(1,Math.min(o.width,viewport.width-24)),height=Math.max(1,Math.min(o.height,viewport.height-24));
   const pad=Math.min(NATIVE_UI.padding,width/4,height/4),inner=Math.max(1,width-pad*2),okayHeight=Math.min(o.okayHeight,height/4);
@@ -1483,10 +1540,14 @@ function optionsPage(page:NativePage,viewport:{width:number;height:number},measu
       controls:[{control,style:'button',x:catalogue.x+inset,y:top+controlTop,width:railWidth-2*inset,height:controlHeight}]});
   }
   let top=0;
+  // One control lane for the whole list: every setting's dropdown or button has
+  // the same width, right-aligned inside its record, its label keeping the rest.
+  const controlLane=Math.min(o.controlWidth,Math.max(96,details.width*.42));
   for(const source of page.rows.filter(row=>row.region!=='catalogue'&&row.region!=='navigation')){
     // A setting's name keeps one line beside its state where the dossier allows it.
     const row={...source,region:'details' as const,...source.labelWidth===undefined&&(source.value||source.input)&&details.width>=360?{labelWidth:Math.min(230,Math.floor(details.width*.52))}:{}},rowTop=details.y-header+top;
     const box=rowBox(row,details.x,rowTop,details.width,measure,false);
+    if(box.inlineActions&&box.controls.length&&!row.input&&details.width-controlLane>=120)alignOptionControls(box,controlLane,measure);
     if(row.input){
       const count=box.controls.length,tail=count?count*28+6:0,remaining=details.width-box.labelWidth-tail-14;
       if(remaining>=55)box.inputRect={x:details.x+box.labelWidth+8,y:rowTop+3,width:remaining,height:26};

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
-import {NATIVE_TEXT,NATIVE_INK} from './native-ui-scale';
+import {NATIVE_INK,NATIVE_SPACE,NATIVE_TEXT} from './native-ui-scale';
 import {PALETTE,drawHandBlob,drawHandRect,type CardboardPiece,type CardboardPieceOptions,type PrototypeCardboardArt} from './prototype-art';
-import {wrapNativeText} from './native-layout';
+import {NATIVE_LEADING,wrapNativeText} from './native-layout';
 import {GUIDANCE_STATUS_LABELS,guidanceTabLabel,readGuidanceCard,readGuidanceConcepts,readGuidanceGesture,startingArrivalPending,type GuidanceCardConcept,type GuidanceCardMode,type GuidanceCardModel,type GuidanceCardSession} from '../ui/guidance-card';
 import type {FirstDayGuideAction,FirstDayGuideSection,FirstDayGuideStatus} from '../ui/first-day-guide';
 import type {FirstGesturesLearning} from '../ui/first-gestures-learning';
@@ -29,7 +29,12 @@ const FONT='"Comic Sans MS", "Chalkboard SE", Georgia, serif';
 const STATUS_COLORS:Record<FirstDayGuideStatus,string>={ready:PALETTE.sageMountain,started:PALETTE.ochre,missing:PALETTE.terracotta,optional:PALETTE.kraftLight};
 /** Resource rows kept above the card before it shortens itself. */
 const MIN_RESOURCES=140;
-const PAD=10,ROW=18,BUTTON=24,TAB=28,COMPACT_CHECKS=4;
+/** Inner padding of the card, height of a preparation row, button height,
+ * folded tab height, gap between sections and between a button and the text
+ * above it (shared spacing of the windows, `NATIVE_SPACE`). */
+const PAD=NATIVE_SPACE.window-4,ROW=22,BUTTON=26,TAB=28,COMPACT_CHECKS=4,SECTION=NATIVE_SPACE.section-4,BUTTON_GAP=NATIVE_SPACE.button;
+/** Line pitch of wrapped advice text: the windows' leading, not glyph size + 3. */
+const pitch=(size:number)=>size>=NATIVE_TEXT.small?NATIVE_LEADING:size+5;
 
 type Ink={kind:'text';text:string;x:number;y:number;size:number;bold?:boolean;color:string;width:number}
   |{kind:'dot';x:number;y:number;color:string}|{kind:'rule';y:number};
@@ -165,14 +170,16 @@ export class NativeGuidanceCard {
     const compact=level!=='full';
     const ink:Ink[]=[],buttons:ButtonBox[]=[],rows:RowBox[]=[],inner=width-2*PAD,{gesture,checks,ready,concepts}=view.model;
     const lines=(text:string,y:number,size:number,options:{bold?:boolean;color?:string;max?:number}={}):number=>{
-      const step=size+3;
+      const step=pitch(size);
       for(const line of this.wrap(text,inner,size,options.bold,options.max)){ink.push({kind:'text',text:line,x:PAD,y:y+size,size,bold:options.bold,color:options.color??PALETTE.inkDark,width:inner});y+=step;}
       return y;
     };
-    ink.push({kind:'text',text:'Conseils',x:PAD,y:20,size:NATIVE_TEXT.small,bold:true,color:PALETTE.inkDark,width:inner-60});
-    buttons.push({id:'hud:guidance:collapse',label:'–',hint:'Replier la carte de conseils',x:width-56,y:5,width:22,height:20,color:PALETTE.kraftLight,onClick:()=>this.actions.collapse()});
-    buttons.push({id:'hud:guidance:close',label:'×',hint:'Fermer la carte de conseils · Aide la rouvre',x:width-30,y:5,width:22,height:20,color:PALETTE.kraftLight,onClick:()=>this.actions.close()});
-    let y=30;
+    // Header: title on the left, fold and close on the right, then a rule.
+    ink.push({kind:'text',text:'Conseils',x:PAD,y:PAD+NATIVE_TEXT.medium-4,size:NATIVE_TEXT.medium-4,bold:true,color:PALETTE.inkDark,width:inner-64});
+    buttons.push({id:'hud:guidance:collapse',label:'–',hint:'Replier la carte de conseils',x:width-PAD-50,y:PAD-2,width:22,height:22,color:PALETTE.kraftLight,onClick:()=>this.actions.collapse()});
+    buttons.push({id:'hud:guidance:close',label:'×',hint:'Fermer la carte de conseils · Aide la rouvre',x:width-PAD-22,y:PAD-2,width:22,height:22,color:PALETTE.kraftLight,onClick:()=>this.actions.close()});
+    let y=PAD+30;
+    const rule=():void=>{y+=SECTION/2;ink.push({kind:'rule',y});y+=SECTION/2+2;};
     if(concepts.length){
       // Learning helper notions (Core LearningReadout): title, text, Compris.
       y=lines(`Notions à découvrir · ${concepts.length}`,y,NATIVE_TEXT.small,{bold:true});
@@ -183,21 +190,21 @@ export class NativeGuidanceCard {
         const progress=concept.knowledge>0&&concept.knowledge<1?`\nAcquis à ${Math.round(concept.knowledge*100)} %`:'';
         rows.push({id:`hud:guidance:concept:${id}`,hint:`${concept.title}\n${concept.text}${progress}`,y:top,height:Math.max(ROW,y-top),onClick:()=>{}});
         buttons.push({id:`hud:guidance:concept:${id}:learned`,label:'Compris',hint:'Je connais cette notion : elle ne sera plus proposée (Options → Réinitialiser l’assistant la remet).',
-          x:PAD,y:y+2,width:84,height:22,color:PALETTE.creamPaper,onClick:()=>this.actions.markConcept?.(id)});
-        y+=22+8;
+          x:PAD,y:y+4,width:92,height:24,color:PALETTE.creamPaper,onClick:()=>this.actions.markConcept?.(id)});
+        y+=4+24+BUTTON_GAP+2;
       }
-      ink.push({kind:'rule',y});y+=6;
+      rule();
     }
     if(level==='minimal'){
       buttons.push({id:'hud:guidance:help',label:'Carnet de survie (H)',hint:'Ouvrir l’aide : premiers gestes, commandes et conseils détaillés',x:PAD,y:y+2,width:inner,height:BUTTON,color:PALETTE.creamPaper,onClick:()=>this.actions.openHelp()});
-      y+=BUTTON+PAD+2;
+      y+=2+BUTTON+PAD;
       return {variant:'minimal',width,height:Math.ceil(y),ink,buttons,rows};
     }
     y=lines(`Premiers gestes · ${gesture.learned}/${gesture.total}`,y,NATIVE_TEXT.small,{bold:true});
     const buttonRow=(entries:{id:string;label:string;hint:string;onClick:()=>void}[]):void=>{
-      const gap=6,each=(inner-gap*(entries.length-1))/entries.length;
-      entries.forEach((entry,index)=>buttons.push({...entry,x:PAD+index*(each+gap),y:y+3,width:each,height:BUTTON,color:index===0?PALETTE.ochre:PALETTE.creamPaper}));
-      y+=BUTTON+6;
+      const gap=BUTTON_GAP,each=(inner-gap*(entries.length-1))/entries.length;
+      entries.forEach((entry,index)=>buttons.push({...entry,x:PAD+index*(each+gap),y:y+BUTTON_GAP-2,width:each,height:BUTTON,color:index===0?PALETTE.ochre:PALETTE.creamPaper}));
+      y+=BUTTON_GAP-2+BUTTON+4;
     };
     if(gesture.state==='active'&&gesture.current){
       const current=gesture.current,action=current.action;
@@ -212,20 +219,21 @@ export class NativeGuidanceCard {
       buttonRow([{id:'hud:guidance:gesture-start',label:paused?'Reprendre':'Commencer',hint:`${paused?'Reprendre au prochain geste à découvrir':'Commencer le parcours des premiers gestes'} · les commandes habituelles restent disponibles.`,onClick:()=>this.actions.startGestures()}]);
     }
     if(!gesture.saved)y=lines('Repères non enregistrés dans ce navigateur : ils seront perdus au rechargement.',y,NATIVE_TEXT.tiny,{color:PALETTE.terracotta,max:2});
-    ink.push({kind:'rule',y:y+3});y+=8;
+    rule();
     y=lines(`Préparations · ${ready}/${checks.length} disponibles`,y,NATIVE_TEXT.small,{bold:true});
     // Short column: only the first unfinished preparations; the notebook keeps them all.
     const unfinished=checks.filter(check=>check.status!=='ready'),listed=compact?unfinished.slice(0,COMPACT_CHECKS):checks;
     if(!listed.length)y=lines(checks.length?'Toutes les préparations sont disponibles.':'Aucune carte locale active.',y,NATIVE_TEXT.small,{color:NATIVE_INK.good});
+    y+=2;
     for(const check of listed){
       ink.push({kind:'dot',x:PAD+6,y:y+ROW/2,color:STATUS_COLORS[check.status]});
-      ink.push({kind:'text',text:check.title,x:PAD+18,y:y+13,size:NATIVE_TEXT.small,color:PALETTE.inkDark,width:inner-18});
+      ink.push({kind:'text',text:check.title,x:PAD+20,y:y+ROW/2+NATIVE_TEXT.small*.36,size:NATIVE_TEXT.small,color:PALETTE.inkDark,width:inner-20});
       const action=check.action;
       rows.push({id:`hud:guidance:check:${check.id}`,hint:`${check.title} · ${GUIDANCE_STATUS_LABELS[check.status]}\n${check.detail}\nClic : ${check.actionLabel}`,y,onClick:()=>this.actions.guide({...action})});
       y+=ROW;
     }
     if(compact&&unfinished.length>listed.length)y=lines(`Et ${unfinished.length-listed.length} autre(s) dans le carnet.`,y,NATIVE_TEXT.tiny,{color:NATIVE_INK.subtle});
-    y+=4;
+    y+=BUTTON_GAP+2;
     buttons.push({id:'hud:guidance:help',label:'Carnet de survie (H)',hint:'Ouvrir l’aide : premiers gestes, commandes et conseils détaillés',x:PAD,y,width:inner,height:BUTTON,color:PALETTE.creamPaper,onClick:()=>this.actions.openHelp()});
     y+=BUTTON+PAD;
     return {variant:compact?'compact':'full',width,height:Math.ceil(y),ink,buttons,rows};
@@ -288,7 +296,7 @@ export class NativeGuidanceCard {
 
   private drawInk(ctx:CanvasRenderingContext2D,wPx:number,hPx:number,width:number,height:number,ink:readonly Ink[],rng:()=>number):void {
     ctx.save();ctx.scale(wPx/width,hPx/height);
-    drawHandRect(ctx,4,6,4,height-12,PALETTE.ochre,null,0,rng);
+    drawHandRect(ctx,5,PAD,3,height-PAD*2,PALETTE.ochre,null,0,rng);
     for(const op of ink){
       if(op.kind==='text'){ctx.font=`${op.bold?'bold ':''}${op.size}px ${FONT}`;ctx.fillStyle=op.color;ctx.textAlign='left';ctx.fillText(op.text,op.x,op.y,op.width);}
       else if(op.kind==='dot')drawHandBlob(ctx,op.x,op.y,5,op.color,PALETTE.inkDark,1,rng);

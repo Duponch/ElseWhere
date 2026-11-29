@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import type {NativeControl,NativePage,NativeRow} from '../src/ui3d/native-contract';
 import {flowNativeControls,layoutNativePage,NATIVE_UI,type NativeRect,type TextMeasure} from '../src/ui3d/native-layout';
+import {ARCHITECT_WINDOW} from '../src/ui3d/native-float-menu';
 
 const measure:TextMeasure=(text,size)=>Array.from(text).reduce((width,letter)=>width+(/\s/.test(letter)?.3:/[ilI.,:;!]/.test(letter)?.3:.54)*size,0);
 const control=(id:string,label=id):NativeControl=>({id,label,onActivate:()=>{}});
@@ -52,22 +53,23 @@ describe('native UI structure retained with the revised V480 proportions',()=>{
       {id:'options',label:'Matériau choisi',region:'details',detail:'Les réglages de la construction restent dans une colonne distincte.'}];
     const box=layout({id:'architect',title:'Architecte',layout:'architect',width:1420,height:900,rows});
     const nav=box.regions.navigation!,catalogue=box.regions.catalogue!,details=box.regions.details!;
-    expect(box.width).toBe(2*NATIVE_UI.padding+210+10*80-5+12);expect(box.height).toBeLessThanOrEqual(900);
+    expect(box.width).toBe(2*NATIVE_UI.padding+ARCHITECT_WINDOW.width+ARCHITECT_WINDOW.gridGap+10*80-5+12);expect(box.height).toBeLessThanOrEqual(900);
     expect(nav.x+nav.width).toBeLessThan(catalogue.x);expect(details.x).toBe(nav.x);expect(nav.y).toBeGreaterThanOrEqual(details.y+details.height);
     expect([catalogue.y,details.y]).toEqual([box.header,box.header]);
     const buttons=box.rows[0]!.controls,tiles=box.rows[1]!.controls;
-    expect(buttons.every(button=>button.height===33&&button.width<=101)).toBe(true);
+    // Category cells keep their pitch. Their controls leave paper around them.
+    expect(buttons.every(button=>button.height===29&&button.width>=96&&button.width<=97)).toBe(true);
     expect(new Set(tiles.slice(0,10).map(tile=>tile.y)).size).toBe(1);expect(tiles[10]!.y-tiles[0]!.y).toBe(89);
     expect(tiles.every(tile=>tile.height===75&&tile.width===75)).toBe(true);expect(catalogue.contentHeight).toBeGreaterThan(catalogue.height);
     expect(details.contentHeight).toBeLessThan(details.height);expect(box.contentHeight).toBe(catalogue.contentHeight);
     expect(box.body).toEqual({x:catalogue.x,y:catalogue.y,width:catalogue.width,height:catalogue.height});
   });
 
-  it('keeps responsive Architecte regions inside their page with the Core information box above the categories and the grid at 210',()=>{
+  it('keeps responsive Architecte regions inside the page with space for the scroll lane beside the categories',()=>{
     for(const width of[900,700,400]){
       const box=layout({id:'architect',title:'Architecte',layout:'architect',rows:[],width:1420,height:900},{width,height:800});
       for(const region of Object.values(box.regions))inside({x:0,y:0,width:box.width,height:box.height},region);
-      {const cat=box.regions.catalogue!,details=box.regions.details!,nav=box.regions.navigation!;expect(details.x).toBe(nav.x);expect(nav.y).toBeGreaterThanOrEqual(details.y+details.height);expect(cat.x-details.x).toBe(210);}
+      {const cat=box.regions.catalogue!,details=box.regions.details!,nav=box.regions.navigation!;expect(details.x).toBe(nav.x);expect(nav.y).toBeGreaterThanOrEqual(details.y+details.height);expect(cat.x-details.x).toBe(ARCHITECT_WINDOW.width+ARCHITECT_WINDOW.gridGap);}
     }
   });
 

@@ -75,17 +75,18 @@ export function buildNativeResearch(world:World,actions:NativeUiActions,onRefres
     detail('research-selected-title',selected.title,undefined,{emphasis:'heading'}),
     detail('research-selected-status',selectedFacts.status,undefined,{emphasis:selectedFacts.done?'normal':'muted'}),
     detail('research-selected-description',selected.detail),
-    detail('research-equipment','Poste',needsResearchAnalyzer(selected.id)?'Bureau haute technologie + multi-analyseur reliés et alimentés':needsHighTechBench(selected.id)?'Bureau haute technologie alimenté':'Bureau simple ou haute technologie',{labelWidth:76}),
-    detail('research-prerequisite','Prérequis',prerequisite(selected.id),{labelWidth:76,hint:selectedFacts.missing?`Nécessite ${selectedFacts.missing}`:'Prérequis acquis'}),
+    detail('research-equipment','Poste',needsResearchAnalyzer(selected.id)?'Bureau haute technologie + multi-analyseur reliés et alimentés':needsHighTechBench(selected.id)?'Bureau haute technologie alimenté':'Bureau simple ou haute technologie',{labelWidth:88}),
+    detail('research-prerequisite','Prérequis',prerequisite(selected.id),{labelWidth:88,hint:selectedFacts.missing?`Nécessite ${selectedFacts.missing}`:'Prérequis acquis'}),
     detail('research-selected-progress','Progression',undefined,{meter:{value:selectedPoints,max:selected.cost,label:`${Math.round(selectedPoints)} / ${selected.cost}`,color:'#7e9860'},hint:`${Math.round(selectedPoints)} / ${selected.cost} points`}),
     detail('research-selected-action','',undefined,{controlStyle:'button',controls:[button('research-start',selectedFacts.done?'Recherche terminée':selectedFacts.isActive?'Recherche en cours':'Lancer la recherche',()=>start(selected.id),{icon:'recherches',disabled:selectedFacts.disabled,hint:`${selected.title}\n${selectedFacts.hint}`})]}),
     detail('research-active-heading','Projet actif',undefined,{emphasis:'heading'}),
     detail('research-active','',undefined,{controlStyle:'button',controls:[button('research-active-project',active?.title??'Aucun projet',()=>{if(active)select(active.id,true);},{disabled:!active,hint:active?'Revenir au dossier du projet actif.':'Aucun projet de recherche choisi.'})]}),
   ];
-  if(active)rows.push(detail('research-active-progress','Progression',undefined,{meter:{value:points(active),max:active.cost,label:`${Math.round(points(active))} / ${active.cost}`,color:'#7e9860'}}));
+  if(active&&active.id!==selected.id)rows.push(detail('research-active-progress','Progression',undefined,{meter:{value:points(active),max:active.cost,label:`${Math.round(points(active))} / ${active.cost}`,color:'#7e9860'}}));
   rows.push(
     detail('research-pause-row','',undefined,{controlStyle:'button',controls:[button('research-pause','Suspendre la recherche',()=>actions.command({type:'research-project',project:null}),{disabled:!world.research?.project,hint:'Suspendre le projet actif en conservant tous les progrès.'})]}),
-    detail('research-station','Installation',readiness.stationIssue?issueLabels[readiness.stationIssue]:'Installation compatible disponible',{labelWidth:80}),
+    detail('research-station-heading','Installation et chercheurs',undefined,{emphasis:'heading'}),
+    detail('research-station','Installation',readiness.stationIssue?issueLabels[readiness.stationIssue]:'Installation compatible disponible',{labelWidth:88}),
   );
   const assigned=readiness.assignedIds.length,capable=readiness.capableIds.length,medical=readiness.medicallyUnavailableIds.length;
   const readinessText=!readiness.localIds.length?'Aucun colon libre vivant sur cette carte.':!capable?'Aucun colon local ne peut exercer Recherche selon son dossier.':!assigned?`Recherche désactivée dans Travail pour les ${capable} colon(s) capables.`:`${assigned} colon(s) affecté(s) à Recherche${medical?` ; ${medical} physiquement indisponible(s)`:''}.`;

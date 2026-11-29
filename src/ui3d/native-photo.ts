@@ -1,9 +1,9 @@
 /** A colonist portrait taped on the cardboard of a window: a square print on
  * photo paper, the image contained in its square (never stretched, whatever the
- * frame) with a thin print border. A frame taller than wide keeps the extra
- * paper below the image, like an instant photo. The tape that holds it is its
- * own transparent piece across the top edge (`drawPhotoTape`). Pure canvas,
- * painted once when a piece is (re)drawn. */
+ * frame) with one thin print border, equal on the four sides. The print itself
+ * is square (`photoPrintRect`), centred in the frame it is given. The tape
+ * that holds it is its own transparent piece across the top edge
+ * (`drawPhotoTape`). Pure canvas, painted once when a piece is (re)drawn. */
 export const PHOTO_PAPER='#f6f0e3';
 const PHOTO_BACKDROP='#d9cfb9';
 const PHOTO_EDGE='rgba(58,44,29,.28)';
@@ -17,16 +17,23 @@ export function photoSeed(text:string):number{let h=2166136261;for(let i=0;i<tex
 /** The slight tilt of a taped photo, in radians (about ±1.4°). */
 export function photoTilt(seed:number):number{return ((seed%1000)/1000-.5)*.05;}
 
-/** The square image area inside a photo of `width × height`. */
+/** The square print placed in a frame of `width × height`: as large as the
+ * frame allows, centred, so a tall or wide frame never stretches it. */
+export function photoPrintRect(width:number,height:number):{x:number;y:number;size:number}{
+  const size=Math.max(1,Math.min(width,height));
+  return {x:(width-size)/2,y:(height-size)/2,size};
+}
+/** The square image area inside a photo of `width × height`, with the same
+ * border on the four sides. */
 export function photoImageRect(width:number,height:number):{x:number;y:number;size:number}{
   const border=Math.max(2,Math.round(Math.min(width,height)*.075));
   const size=Math.max(1,Math.min(width-border*2,height-border*2));
-  return {x:(width-size)/2,y:height>width?border:(height-size)/2,size};
+  return {x:(width-size)/2,y:(height-size)/2,size};
 }
 
 /** Paints the photo on a canvas of `width × height` pixels (the piece's own
  * canvas). The background must already be the photo paper. */
-export function drawTapedPhoto(ctx:CanvasRenderingContext2D,image:CanvasImageSource,width:number,height:number,seed:number):void{
+export function drawTapedPhoto(ctx:CanvasRenderingContext2D,image:CanvasImageSource,width:number,height:number):void{
   const {x,y,size}=photoImageRect(width,height);
   ctx.save();
   ctx.fillStyle=PHOTO_PAPER;ctx.fillRect(0,0,width,height);

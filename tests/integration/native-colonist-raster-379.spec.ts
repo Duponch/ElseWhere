@@ -13,6 +13,7 @@ for(const software of [true,false])test(`native colonist bar retains exact pixel
    export {NativeColonistBarRaster379} from './src/ui3d/NativeColonistBarRaster379';
    export {seededRandom,drawHandRect,drawHandBlob,PALETTE} from './src/ui3d/prototype-art';
    export {drawColonistBarState346} from './src/ui3d/native-colonist-bar-346';
+   export {paintHandGauge} from './src/ui3d/native-tab-card';
    export {NATIVE_TEXT} from './src/ui3d/native-ui-scale';
    export {colonistBarLayout,BAR_MARGIN_TOP} from './src/ui3d/native-hud-rimworld';`,resolveDir:process.cwd(),loader:'ts'},bundle:true,format:'esm',platform:'browser',target:'es2023',write:false});
   const url='https://native-hud-oracle.invalid';
@@ -20,7 +21,7 @@ for(const software of [true,false])test(`native colonist bar retains exact pixel
   await page.goto(url);
   const result=await page.evaluate(async(software)=>{
    const load=(path:string)=>import(/* @vite-ignore */path);
-   const {NativeColonistBarRaster379,seededRandom,drawHandRect,drawHandBlob,PALETTE,drawColonistBarState346,NATIVE_TEXT,colonistBarLayout,BAR_MARGIN_TOP}=await load('/modules.js');
+   const {NativeColonistBarRaster379,seededRandom,drawHandRect,drawHandBlob,PALETTE,drawColonistBarState346,paintHandGauge,NATIVE_TEXT,colonistBarLayout,BAR_MARGIN_TOP}=await load('/modules.js');
    const portrait=async(color:string)=>{const image=new Image();image.src='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="58" height="54" viewBox="0 0 58 54"><rect width="58" height="54" fill="${color}"/><circle cx="16" cy="19" r="15" fill="rgb(220,50,100)" opacity=".35"/></svg>`);await image.decode();return image;};
    const firstImage=await portrait('#bfc'),secondImage=await portrait('#cc7');
    const cards=Array.from({length:80},(_,i)=>({name:`Pawn ${i}`,mood:55+i%22,selected:false,skin:'#f2cfb1',shirt:'#47684b',loaded:true,image:firstImage,bar:{threshold:'none',tint:false,icons:[] as {kind:string;label:string}[]}}));
@@ -40,7 +41,8 @@ for(const software of [true,false])test(`native colonist bar retains exact pixel
     if(col.loaded&&col.image)ctx.drawImage(col.image,6,6,58,54);else{drawHandBlob(ctx,35,48,15,col.shirt,'#261e18',1,rng);drawHandBlob(ctx,35,26,11,col.skin,'#261e18',1,rng);}
     if(col.bar)drawColonistBarState346(ctx,col.bar);drawHandRect(ctx,5,63,60,15,PALETTE.creamPaper,PALETTE.inkDark,.8,rng);
     ctx.fillStyle=PALETTE.inkDark;ctx.font=`bold ${NATIVE_TEXT.small}px "Comic Sans MS", "Chalkboard SE", Georgia, serif`;ctx.textAlign='center';ctx.fillText(col.name,35,75,57);
-    drawHandRect(ctx,10,81,50,5,'#423328',null,0,rng);if(col.mood>0)drawHandRect(ctx,10,81,50*col.mood/100,5,col.mood>70?'#639452':'#d16b3b',null,0,rng);ctx.restore();
+    // The gauge style changed in November. Keep comparing retained output to a full paint.
+    paintHandGauge(ctx,10,81,50,5,col.mood/100,col.mood>70?'#a9bf86':'#dca58a',rng);ctx.restore();
    };
    const check=(label:string)=>{
     // Reading an accelerated source with getImageData repeatedly makes Chrome

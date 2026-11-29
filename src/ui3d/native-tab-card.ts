@@ -3,6 +3,7 @@ import type {JournalPictogram} from '../ui/journal-events';
 import {drawJournalPictogram} from '../ui/journal-pictograms';
 import {drawPictoInBox} from '../ui/picto-artwork';
 import {NATIVE_INK,NATIVE_LINE,NATIVE_TEXT,NATIVE_WINDOW,type NativeTextRole} from './native-ui-scale';
+import {paintScrollLane} from './native-scrollbar';
 
 /** The inner pages of the inspector tabs (RimWorld `ITab_Pawn_*`,
  * `NeedsCardUtility`, `HealthCardUtility`, `SocialCardUtility`): one fixed card
@@ -133,21 +134,18 @@ function paintText(ctx:CanvasRenderingContext2D,item:CardText,ox:number,oy:numbe
 }
 /** A rectangle traced by hand, as Elsewhere's other gauges (`drawHandRect`),
  * with a jitter bounded by the bar's height so thin bars stay clean. */
-function handRect(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,fill:string|null,stroke:string|null,rng:()=>number):void{
+function handRect(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,fill:string,rng:()=>number):void{
   const amp=Math.min(1.1,h*.08),j=()=>(rng()-.5)*2*amp;
   const pts=[x+j(),y+j(),x+w+j(),y+j(),x+w+j(),y+h+j(),x+j(),y+h+j()];
   ctx.beginPath();ctx.moveTo(pts[0]!,pts[1]!);ctx.lineTo(pts[2]!,pts[3]!);ctx.lineTo(pts[4]!,pts[5]!);ctx.lineTo(pts[6]!,pts[7]!);ctx.closePath();
-  if(fill){ctx.fillStyle=fill;ctx.fill();}
-  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.2;ctx.lineJoin='round';ctx.stroke();}
+  ctx.fillStyle=fill;ctx.fill();
 }
-/** Elsewhere's gauge: a hand-traced paper track and a pastel fill, shared by
- * the needs, the skills and the other progress bars of the windows. */
-export function paintHandGauge(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,fill:number,color:string,rng:()=>number,frame=false):void{
+/** Elsewhere's gauge: a hand-traced paper track with a pastel fill. */
+export function paintHandGauge(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,fill:number,color:string,rng:()=>number):void{
   ctx.save();
-  handRect(ctx,x,y,w,h,NATIVE_INK.gaugeBack,null,rng);
+  handRect(ctx,x,y,w,h,NATIVE_INK.gaugeBack,rng);
   const inset=Math.min(1.5,h*.12),amount=Math.min(1,Math.max(0,fill));
-  if(amount>0)handRect(ctx,x+inset,y+inset,Math.max(.5,(w-inset*2)*amount),h-inset*2,color,null,rng);
-  if(frame)handRect(ctx,x,y,w,h,null,NATIVE_INK.barFrame,rng);
+  if(amount>0)handRect(ctx,x+inset,y+inset,Math.max(.5,(w-inset*2)*amount),h-inset*2,color,rng);
   ctx.restore();
 }
 /** `Widgets.FillableBar` with Need.DrawOnGUI's ticks, divisions, arrows and
@@ -155,11 +153,9 @@ export function paintHandGauge(ctx:CanvasRenderingContext2D,x:number,y:number,w:
  * Elsewhere's style: the hand-traced paper track and pastel fill of the other
  * gauges, not RimWorld's dark three-point frame. */
 function paintBar(ctx:CanvasRenderingContext2D,bar:CardBar,ox:number,oy:number,rng:()=>number):void{
-  const x=ox+bar.x,y=oy+bar.y,w=bar.w,h=bar.h,fill=Math.min(1,Math.max(0,bar.fill));
+  const x=ox+bar.x,y=oy+bar.y,w=bar.w,h=bar.h;
+  paintHandGauge(ctx,x,y,w,h,bar.fill,bar.color,rng);
   ctx.save();
-  handRect(ctx,x,y,w,h,NATIVE_INK.gaugeBack,null,rng);
-  const inset=Math.min(1.5,h*.12);
-  if(fill>0)handRect(ctx,x+inset,y+inset,Math.max(.5,(w-inset*2)*fill),h-inset*2,bar.color,null,rng);
   for(const at of bar.ticks??[]){
     const passed=at<bar.fill;
     ctx.fillStyle=passed?NATIVE_INK.tickPassed:NATIVE_INK.tickAhead;ctx.globalAlpha=passed?.7:.55;
@@ -169,7 +165,6 @@ function paintBar(ctx:CanvasRenderingContext2D,bar:CardBar,ox:number,oy:number,r
     const passed=at<bar.fill;ctx.fillStyle=passed?NATIVE_INK.tickPassed:NATIVE_INK.tickAhead;ctx.globalAlpha=passed?.7:.45;
     ctx.fillRect(x+w*at-1,y+1,2,h-2);ctx.globalAlpha=1;
   }
-  if(bar.border)handRect(ctx,x,y,w,h,null,NATIVE_INK.barFrame,rng);
   ctx.restore();
   if(bar.marker!==undefined&&bar.marker>=0){
     const size=w<150?6:12,cx=x+w*Math.min(1,bar.marker),top=y+h;
@@ -245,11 +240,7 @@ export function paintNativeTabCard(ctx:CanvasRenderingContext2D,card:NativeTabCa
     ctx.save();ctx.beginPath();ctx.rect(ox+region.x,oy+region.y,region.w,region.h);ctx.clip();
     for(const item of card.items)if(item.region===region.id)paintItem(ctx,item,ox+region.x,oy+region.y-offset,paint);
     ctx.restore();
-    if(region.contentHeight>region.h){
-      const track=NATIVE_WINDOW.scrollbar,max=region.contentHeight-region.h,thumb=Math.max(28,region.h*region.h/region.contentHeight),top=oy+region.y+(region.h-thumb)*(offset/max);
-      ctx.fillStyle=NATIVE_INK.scrollTrack;ctx.fillRect(ox+region.x+region.w-track,oy+region.y,track,region.h);
-      ctx.fillStyle=NATIVE_INK.scrollThumb;ctx.fillRect(ox+region.x+region.w-track,top,track,thumb);
-    }
+    if(region.contentHeight>region.h)paintScrollLane(ctx,ox+region.x+region.w-NATIVE_WINDOW.scrollbar,oy+region.y,region.h,offset,region.contentHeight-region.h,region.contentHeight);
   }
   ctx.restore();
 }

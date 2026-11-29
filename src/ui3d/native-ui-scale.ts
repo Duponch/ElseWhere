@@ -27,9 +27,23 @@ export const NATIVE_GAP={tiny:4,small:10,normal:17,wide:26,pad:10,label:22,list:
 /** The activity is the one changing headline in the inspect summary. Keep
  * its size and spacing shared by measurement, painting and the hit rect. */
 export const NATIVE_INSPECT_ACTIVITY={size:NATIVE_TEXT.small+2,line:NATIVE_LINE.small+4,before:6,after:6} as const;
-/** `Window`/`Widgets` frame: standard margin, close button 18 with a margin of
- * 4, scroll bar 16, usual icon 24 (`GenUI.SmallIconSize`), common button 30. */
-export const NATIVE_WINDOW={margin:18,close:18,closeMargin:4,scrollbar:16,icon:24,button:30,tab:30} as const;
+/** Elsewhere's breathing room, in interface points, shared by every window and
+ * HUD card (RimWorld's structure, airier paper): `window` is the paper around
+ * a window's content, `section` the gap between two sections, `row` between
+ * two rows of a list, `button` between two buttons side by side or stacked,
+ * `inset` the text margin inside a framed box or a record. */
+export const NATIVE_SPACE={window:18,section:16,row:4,button:8,inset:8} as const;
+/** Standard window frame, controls and close button in interface points. */
+export const NATIVE_WINDOW={margin:NATIVE_SPACE.window,close:18,closeMargin:4,scrollbar:16,icon:24,button:30,tab:30} as const;
+/** Scroll bars keep Core's 16-point lane beside the content (every layout
+ * reserves `NATIVE_WINDOW.scrollbar`), but the bar painted in it is thinner and
+ * set against the lane's outer side: `gap` points of paper always separate the
+ * content from the bar. */
+export const NATIVE_SCROLL={lane:NATIVE_WINDOW.scrollbar,bar:8,gap:NATIVE_WINDOW.scrollbar-8,edge:8} as const;
+/** Every gauge of the interface (needs, skills, inspect pane, meters, research)
+ * is the same hand-traced track with a pastel fill and no frame; one
+ * thickness per context: `row` in a list row, `card` in a card or a node. */
+export const NATIVE_GAUGE={row:16,card:12,secondary:5} as const;
 /** Text fields: one inner margin for the resting and the editing text, and the
  * size of a field placed freely in a row (laid-out fields keep their rect). */
 export const NATIVE_INPUT={padding:8,freeHeight:28,freeMaxWidth:360} as const;

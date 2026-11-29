@@ -1,6 +1,7 @@
-import {NATIVE_TEXT,NATIVE_INK} from './native-ui-scale';
+import {NATIVE_GAUGE,NATIVE_TEXT} from './native-ui-scale';
 import {PALETTE,drawHandBlob,drawHandRect} from './prototype-art';
 import {drawColonistBarState346} from './native-colonist-bar-346';
+import {paintHandGauge} from './native-tab-card';
 import type {ColonistBarState346} from '../ui/colonist-bar-state-346';
 
 export interface NativeColonistCardInk379 {
@@ -27,8 +28,7 @@ export function drawNativeColonistBand379(col:NativeColonistCardInk379,ctx:Canva
   case 3:drawHandRect(ctx,5,63,60,15,PALETTE.creamPaper,PALETTE.inkDark,.8,rng);break;
   case 4:ctx.fillStyle=PALETTE.inkDark;ctx.font=NAME_FONT;ctx.textAlign='center';ctx.fillText(col.name,35,75,57);break;
   case 5:
-   drawHandRect(ctx,10,81,50,5,originalPaper?'#423328':NATIVE_INK.barBack,null,0,rng);
-   if(col.mood>0)drawHandRect(ctx,10,81,50*col.mood/100,5,col.mood>70?'#639452':'#d16b3b',null,0,rng);
+   paintHandGauge(ctx,10,81,50,NATIVE_GAUGE.secondary,col.mood/100,col.mood>70?'#a9bf86':'#dca58a',rng);
    break;
  }
 }

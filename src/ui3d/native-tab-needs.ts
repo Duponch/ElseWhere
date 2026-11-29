@@ -1,5 +1,5 @@
 import {CardBuilder,type CardMeasure,type NativeTabCard} from './native-tab-card';
-import {NATIVE_INK} from './native-ui-scale';
+import {NATIVE_GAUGE,NATIVE_INK} from './native-ui-scale';
 
 /** The Needs tab (RimWorld `ITab_Pawn_Needs`, `NeedsCardUtility`, `Need.DrawOnGUI`,
  * `Need_Mood`). Core facts: a needs column of 225 (each need `min(70, 520 / n)`
@@ -27,7 +27,12 @@ function drawNeed(builder:CardBuilder,need:NeedBarSpec,rect:{x:number;y:number;w
   const g=needBarGeometry(rect);
   builder.text(g.label.x,g.label.y,g.label.width,g.label.height,need.label,{role:g.smallLabel?'tiny':'small',v:'bottom',ink:NATIVE_INK.sectionTitle});
   if(need.unavailable)builder.text(g.bar.x,g.bar.y,g.bar.width,g.bar.height,'—',{ink:NATIVE_INK.none,align:'center'});
-  else builder.bar({x:g.bar.x,y:g.bar.y,w:g.bar.width,h:g.bar.height,fill:need.level,color:NATIVE_INK.gaugeMood,border:g.bar.height>15&&g.bar.width>20,ticks:need.thresholds,arrow:need.arrow,marker:need.marker});
+  else{
+    // Every gauge of the interface has one thickness per context and no
+    // frame: Core's slot is kept, the bar is centred in it.
+    const thick=Math.min(g.bar.height,NATIVE_GAUGE.row),top=g.bar.y+(g.bar.height-thick)/2;
+    builder.bar({x:g.bar.x,y:top,w:g.bar.width,h:thick,fill:need.level,color:NATIVE_INK.gaugeMood,border:false,ticks:need.thresholds,arrow:need.arrow,marker:need.marker});
+  }
   builder.target({id:ids+need.id,x:g.outer.x,y:g.outer.y,w:g.outer.width,h:g.outer.height,hint:need.hint,highlight:true});
 }
 /** Rounded with Core's « ##0 » format: no decimals, a minus sign, 0 alone. */

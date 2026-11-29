@@ -27,7 +27,12 @@ describe('fixed headings of the two animal catalogues',()=>{
         expect(toolbar.every(row=>row.row.region==='details'&&box.regions.details!.contentHeight===box.regions.details!.height)).toBe(true);
       }
       const columns=nativeMatrixColumns(heading.row,heading.x,heading.width,heading.row.columns!.length,heading.matrixTail,box.matrixSpec??box.matrixColumnWeights);
-      expect(record.controls.map(control=>control.x)).toEqual(columns.map(column=>column.x));
+      // Elsewhere polish (29 Nov 2026): each control is centred inside its Core
+      // column with a little paper on both sides, so adjacent controls never touch.
+      expect(record.controls).toHaveLength(columns.length);
+      for(const [index,control] of record.controls.entries()){const column=columns[index]!;
+        expect(control.x).toBeGreaterThanOrEqual(column.x);expect(control.x+control.width).toBeLessThanOrEqual(column.x+column.width+1e-9);
+        expect(control.x-column.x).toBeCloseTo(column.x+column.width-control.x-control.width,9);}
       expect(box.rows.every(row=>row.row.columns||row.row.region==='details'||box.header+row.top>=box.body.y)).toBe(true);
     }
   });

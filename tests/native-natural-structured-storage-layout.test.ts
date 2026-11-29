@@ -23,7 +23,7 @@ describe('measured natural heights of structured and storage windows',()=>{
   const details=Array.from({length:20},(_,i):NativeRow=>({id:`detail-${i}`,label:`Information ${i}`,detail:'Tous les mots et les réglages restent disponibles dans le dossier, sans réduction des caractères.',region:'details'}));
   const page=architect(0,3,details),box=layoutNativePage(page,{width:480,height:720},false,measure),region=box.regions.details!,last=box.rows.find(r=>r.row.id==='detail-19')!,offset=region.contentHeight-region.height;
   inside({x:0,y:0,width:box.width,height:box.height},region);expect(region.height).toBeGreaterThan(190);expect(region.contentHeight).toBeGreaterThan(region.height);expect(box.regions.catalogue!.height).toBeLessThanOrEqual(2);
-  expect(box.header+last.top+last.height-offset).toBeCloseTo(region.y+region.height,6);expect(last.detailLines.join(' ')).toBe(details.at(-1)!.detail);expect(box.rows.find(r=>r.row.id==='categories')!.controls.every(c=>c.height===33)).toBe(true);
+  expect(box.header+last.top+last.height-offset).toBeCloseTo(region.y+region.height,6);expect(last.detailLines.join(' ')).toBe(details.at(-1)!.detail);expect(box.rows.find(r=>r.row.id==='categories')!.controls.every(c=>c.height===29)).toBe(true);
  });
  it('sizes Research from actual nodes, routes and tabs, including routes without nodes and overflowing tabs',()=>{
   const viewport={width:1280,height:720},zero=layoutNativePage(research(0),viewport,false,measure),three=layoutNativePage(research(3),viewport,false,measure),many=layoutNativePage(research(60),viewport,false,measure);

@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import type {NativeControl,NativePage,NativeRow} from '../src/ui3d/native-contract';
 import {layoutNativePage,NATIVE_UI,type NativeRect,type TextMeasure} from '../src/ui3d/native-layout';
+import {ARCHITECT_WINDOW} from '../src/ui3d/native-float-menu';
 
 const measure:TextMeasure=(text,size)=>Array.from(text).reduce((sum,char)=>sum+(/\s/.test(char)?.3:/[ilI.,:;!]/.test(char)?.3:.54)*size,0);
 const button=(id:string,label=id):NativeControl=>({id,label,onActivate:()=>{}});
@@ -19,9 +20,10 @@ const architect=(count:number):NativePage=>({id:'architect',title:'Architecte',l
 describe('cardboard UI proportions and record flow · V480',()=>{
   it('uses the Core category and gizmo sizes with a natural Architect width',()=>{
     const box=layout(architect(7)),nav=box.rows[0]!.controls,tiles=box.rows[1]!.controls;
-    expect(box.width).toBe(2*NATIVE_UI.padding+210+7*80-5+12);
+    expect(box.width).toBe(2*NATIVE_UI.padding+ARCHITECT_WINDOW.width+ARCHITECT_WINDOW.gridGap+7*80-5+12);
     expect(box.regions.details).toMatchObject({width:200,height:270});
-    expect(nav).toHaveLength(7);expect(nav.every(c=>c.height===33&&c.width>=100&&c.width<=101)).toBe(true);
+    // The controls sit inside the original category cells, with paper between them.
+    expect(nav).toHaveLength(7);expect(nav.every(c=>c.height===29&&c.width>=96&&c.width<=97)).toBe(true);
     expect(nav.filter(c=>c.y===nav[0]!.y)).toHaveLength(2);
     expect(tiles.filter(c=>c.y===tiles[0]!.y)).toHaveLength(7);
     expect(tiles.every(c=>c.height===75&&c.width===75)).toBe(true);
@@ -41,7 +43,7 @@ describe('cardboard UI proportions and record flow · V480',()=>{
       expect(controls.every(c=>c.height===75&&c.width===75)).toBe(true);
       expect(box.contentHeight).toBeGreaterThan(box.body.height);
       const cat=box.regions.catalogue!,details=box.regions.details!,nav=box.regions.navigation!;
-      expect(cat.x-details.x).toBe(210);expect(nav.y).toBeGreaterThanOrEqual(details.y+details.height);
+      expect(cat.x-details.x).toBe(ARCHITECT_WINDOW.width+ARCHITECT_WINDOW.gridGap);expect(nav.y).toBeGreaterThanOrEqual(details.y+details.height);
       const last=controls.at(-1)!;expect(box.header+last.y+last.height-(cat.contentHeight-cat.height)).toBeLessThanOrEqual(cat.y+cat.height);
     }
   });

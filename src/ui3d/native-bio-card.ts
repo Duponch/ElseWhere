@@ -1,5 +1,5 @@
 import type {NativeControl} from './native-contract';
-import {NATIVE_CHIP,NATIVE_INK,NATIVE_LINE,NATIVE_TEXT,type NativeTextRole} from './native-ui-scale';
+import {NATIVE_CHIP,NATIVE_GAUGE,NATIVE_INK,NATIVE_LINE,NATIVE_TEXT,type NativeTextRole} from './native-ui-scale';
 import {drawHandRect} from './prototype-art';
 import {paintHandGauge} from './native-tab-card';
 import {NATIVE_TEXT_STYLES} from './native-rich-text';
@@ -220,7 +220,7 @@ export function paintNativeBioCard(ctx:CanvasRenderingContext2D,layout:NativeBio
     ctx.fillText(skill.item.label,ox+skill.label.x,middle(skill.label),skill.label.width);
     // Core's bar from the icon to the row's end, in Elsewhere's gauge style: a
     // full track (the scale of 20 levels stays readable) and a pastel fill.
-    if(skill.bar)paintHandGauge(ctx,ox+skill.bar.x,oy+skill.bar.y+4,skill.bar.width,skill.bar.height-8,skill.fill,NATIVE_INK.gaugeMood,paint.rng);
+    if(skill.bar)paintHandGauge(ctx,ox+skill.bar.x,oy+skill.bar.y+(skill.bar.height-NATIVE_GAUGE.card)/2,skill.bar.width,NATIVE_GAUGE.card,skill.fill,NATIVE_INK.gaugeMood,paint.rng);
     if(!skill.item.disabled&&skill.item.passion)drawNativePassion(ctx,ox+skill.icon.x,oy+skill.icon.y,skill.item.passion);
     ctx.font=paint.font('small');ctx.fillStyle=skill.item.disabled?NATIVE_INK.disabled:NATIVE_INK.text;
     ctx.fillText(skill.item.disabled?'-':String(skill.item.level),ox+skill.number.x,middle(skill.number));

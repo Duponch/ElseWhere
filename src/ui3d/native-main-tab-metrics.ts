@@ -1,8 +1,8 @@
 /** MainTabWindow_Quests and the shared Core window scale. */
-export const NATIVE_QUESTS={width:1010,height:640,leftFraction:.36,gap:17,rowHeight:32,searchHeight:24} as const;
+export const NATIVE_QUESTS={width:1010,height:640,leftFraction:.36,gap:24,rowHeight:32,searchHeight:24} as const;
 /** MainTabWindow_History: message list and its selected message. */
 export const NATIVE_HISTORY={width:1010,height:640,rowHeight:30,pinColumn:30,iconColumn:30,pinSize:22,dateColumn:90,columnGap:5,
-  detailGap:10,searchWidth:240,searchHeight:24,searchX:720,searchY:8,graphHeight:450} as const;
+  detailGap:24,searchWidth:240,searchHeight:24,searchX:720,searchY:8,graphHeight:450} as const;
 export function historyColumns(width:number){
   const h=NATIVE_HISTORY,gap=Math.min(h.columnGap,Math.max(0,width/12));
   const pin=Math.min(h.pinColumn,Math.max(12,width*.18)),icon=pin;

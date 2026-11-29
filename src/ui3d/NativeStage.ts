@@ -16,14 +16,15 @@ import {NativeRendererStandby} from './NativeRendererStandby';
 import {NativeFrontBackdrop} from './NativeFrontBackdrop';
 import {normalizeNativeUiScale} from './native-preferences';
 import {NativeHitPose} from './NativeHitPose';
-import {PHOTO_PAPER,drawPhotoTape,drawTapedPhoto,photoSeed,photoTilt} from './native-photo';
+import {PHOTO_PAPER,drawPhotoTape,drawTapedPhoto,photoPrintRect,photoSeed,photoTilt} from './native-photo';
+import {paintScrollLane,paintScrollPill,scrollThumb} from './native-scrollbar';
 import {NativeHoverPreview} from './native-hover-preview';
 import {NativeHighlightPass,type NativeHighlightCandidate,type NativeHighlightPiece} from './native-highlight';
 import {setNativeCursor} from '../ui/native-cardboard-cursors';
 import {SHIP_FRAME_MAXIMUM_DELTA_298} from '../bridge/ship-countdown-wire-298';
 import {FLOAT_MENU,TOOLTIP_BOX,tooltipBoxSize,floatMenuOpacity,floatMenuVanishes,pressOutsideFloatMenu,mouseAttachedTipPosition,tipTextAction,TOOLTIP_DELAY_MS} from './native-float-menu';
 import {retainNativeOpacityMaterials,applyNativeOpacity,type NativeOpacityMaterial} from './native-piece-opacity';
-import {NATIVE_LINE,NATIVE_TEXT,NATIVE_INK,NATIVE_INPUT,NATIVE_WINDOW,nativeFontPx,type NativeTextRole} from './native-ui-scale';
+import {NATIVE_LINE,NATIVE_TEXT,NATIVE_INK,NATIVE_GAUGE,NATIVE_INPUT,NATIVE_SCROLL,NATIVE_SPACE,NATIVE_WINDOW,nativeFontPx,type NativeTextRole} from './native-ui-scale';
 import {NATIVE_RESEARCH} from './native-research-metrics';
 import {historyColumns,NATIVE_FACTIONS,NATIVE_HISTORY} from './native-main-tab-metrics';
 import {NATIVE_CREATION,NATIVE_LAUNCH,nativeFileColumns} from './native-front-metrics';
@@ -33,7 +34,7 @@ import {paintNativeEnvironmentStats} from './native-environment-ink';
 import {NATIVE_MAP_SEARCH} from './native-map-search-metrics';
 import {paintNativeBioCard,nativeBioTargets} from './native-bio-card';
 import {paintHandGauge,paintNativeTabCard,nativeTabTargets,setCardScroll,cardScrollKey,cardScroll} from './native-tab-card';
-import {NATIVE_UI,NATIVE_LEADING,NATIVE_RIGHT_DOCK_WIDTH,layoutNativePage,nativeVisualWidth,nativeMatrixColumns,nativeMatrixHeadingLines,nativeTableRowScroll,wrapNativeText,nativeCardInk,type NativePageBox,type NativeRowBox,type NativeRect,type NativeRegion,type NativeRegionBox} from './native-layout';
+import {NATIVE_UI,NATIVE_LEADING,NATIVE_RIGHT_DOCK_WIDTH,layoutNativePage,nativeVisualWidth,nativeMatrixColumns,nativeMatrixHeadingLines,nativeTableRowScroll,wrapNativeCardText,wrapNativeText,nativeCardInk,type NativePageBox,type NativeRowBox,type NativeRect,type NativeRegion,type NativeRegionBox} from './native-layout';
 
 const tradeNumber=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2});
 const PANEL_IDS=['architect','work','schedule','assign','animals','wildlife','research','quests','world','history','factions','menu'] as const;
@@ -990,6 +991,7 @@ export class NativeStage {
     if(floatMenuVanishes(box,this.lastPointer.x,this.lastPointer.y)){this.closeFloatMenu();return;}
     menu.opacity=floatMenuOpacity(box,this.lastPointer.x,this.lastPointer.y);
     const max=Math.max(0,box.contentHeight-box.body.height);menu.scroll=THREE.MathUtils.clamp(menu.scroll,0,max);
+    const scrollHeight=Math.max(0,box.body.height-2*FLOAT_MENU.padding);
     const sharedMaterials=new Set([this.art.cardboardEdgeMat,this.art.shadowMat]);
     const place=(piece:CardboardPiece,x:number,y:number,z:number,control?:NativeControl)=>{
       const materials=retainNativeOpacityMaterials(piece,sharedMaterials);
@@ -1000,10 +1002,8 @@ export class NativeStage {
     };
     const background=this.art.createPiece({w:box.width*.01,h:box.height*.01,depth:.046,bevel:.038,uvPadding:1,surface:'panel',textureWidth:Math.ceil(box.width*2),textureHeight:Math.ceil(box.height*2),seed:938,bgColor:PALETTE.creamPaper,interactive:true,
       drawFn:(ctx,wp,hp)=>{ctx.save();ctx.scale(wp/box.width,hp/box.height);ctx.font=this.font('small',true);ctx.fillStyle=PALETTE.inkDark;ctx.textAlign='left';ctx.textBaseline='middle';
-        if(box.header)ctx.fillText(page.title,Math.min(30,box.width*.1),box.header/2,box.width-Math.min(30,box.width*.1)-4);
-        if(max>0){const thumb=Math.min(box.body.height,Math.max(12,box.body.height*box.body.height/box.contentHeight)),travel=box.body.height-thumb,x=box.width-FLOAT_MENU.scrollbar;
-          ctx.fillStyle=NATIVE_INK.scrollTrack;ctx.fillRect(x,box.header,FLOAT_MENU.scrollbar,box.body.height);
-          ctx.fillStyle=NATIVE_INK.scrollThumb;ctx.fillRect(x+2,box.header+travel*menu.scroll/max,FLOAT_MENU.scrollbar-4,thumb);}
+        if(box.header)ctx.fillText(page.title,FLOAT_MENU.padding,box.header/2,box.width-2*FLOAT_MENU.padding);
+        if(max>0)paintScrollLane(ctx,box.width-FLOAT_MENU.padding-FLOAT_MENU.scrollbar,box.header+FLOAT_MENU.padding,scrollHeight,menu.scroll,max,box.contentHeight,12,box.body.height);
         ctx.restore();}});
     background.userData.nativeId='float-menu-background';background.userData.nativeStatic=true;
     place(background,box.x+box.width/2,box.y+box.height/2,1.5);
@@ -1011,7 +1011,7 @@ export class NativeStage {
     for(const row of box.rows)for(const option of row.controls){
       const top=option.y-menu.scroll,start=Math.max(0,top),end=Math.min(box.body.height,top+option.height),height=end-start;
       if(height<=0)continue;
-      const control=option.control,width=option.width,cut=start-top,lines=wrapNativeText(control.label,Math.max(1,width-2*inset-4),this.measure,NATIVE_TEXT[role]);
+      const control=option.control,width=option.width,cut=start-top,lines=wrapNativeCardText(control.label,Math.max(1,width-2*inset-4),this.measure,NATIVE_TEXT[role]);
       const piece=this.art.createPiece({w:width*.01,h:height*.01,depth:.028,bevel:Math.min(.018,width*.0025,height*.0025),uvPadding:1,textureWidth:Math.max(8,Math.ceil(width*2)),textureHeight:Math.max(8,Math.ceil(height*2)),sharedGeometry:true,seed:this.seed(control.id)%CONTROL_CUT_VARIANTS+1,
         bgColor:control.disabled?PALETTE.kraftLight:control.active?PALETTE.ochre:PALETTE.creamPaper,interactive:true,tooltip:control.hint??control.label,
         drawFn:(ctx,wp,hp)=>{ctx.save();ctx.scale(wp/width,hp/height);ctx.translate(0,-cut);ctx.font=this.font(role);ctx.fillStyle=control.disabled?NATIVE_INK.disabled:PALETTE.inkDark;ctx.textAlign='left';ctx.textBaseline='middle';
@@ -1040,9 +1040,10 @@ export class NativeStage {
       const x=event.clientX/this.displayScale,y=event.clientY/this.displayScale;
       this.setPointerOverUi(true);this.gesture();this.swallow(event);
       const max=menuBox.contentHeight-menuBox.body.height;
-      if(event.button===0&&max>0&&x>=menuBox.x+menuBox.width-FLOAT_MENU.scrollbar&&y>=menuBox.y+menuBox.header){
-        const thumb=Math.min(menuBox.body.height,Math.max(12,menuBox.body.height*menuBox.body.height/menuBox.contentHeight)),travel=menuBox.body.height-thumb;
-        const relative=y-menuBox.y-menuBox.header,position=travel*menu.scroll/max;
+      if(event.button===0&&max>0&&x>=menuBox.x+menuBox.width-FLOAT_MENU.padding-FLOAT_MENU.scrollbar&&y>=menuBox.y+menuBox.header){
+        const scrollHeight=Math.max(0,menuBox.body.height-2*FLOAT_MENU.padding);
+        const thumb=scrollThumb(scrollHeight,menuBox.body.height,menuBox.contentHeight,12),travel=scrollHeight-thumb;
+        const relative=y-menuBox.y-menuBox.header-FLOAT_MENU.padding,position=travel*menu.scroll/max;
         if(relative<position||relative>position+thumb)this.setFloatMenuScroll((relative-thumb/2)*max/Math.max(1,travel));
         this.floatMenuDrag={pointerId:event.pointerId,y,offset:menu.scroll,travel,max};return;
       }
@@ -1267,8 +1268,10 @@ export class NativeStage {
     const select=hit.control?.select;if(!select||!this.page)return;
     this.closeDropdown();const center=hit.piece.getWorldPosition(new THREE.Vector3()).project(this.camera),scale=hit.piece.getWorldScale(new THREE.Vector3());
     const x=(center.x+1)*this.width/2,y=(1-center.y)*this.height/2;
-    const width=Math.min(this.width-24,360,Math.max(100,hit.piece.userData.w*scale.x/this.visW*this.width,...select.options.map(option=>this.measure(option.label,NATIVE_TEXT.small)+34)));
-    const height=Math.min(this.height-24,392,select.options.length*25+10),top=y+hit.piece.userData.h*scale.y/this.visH*this.height/2+4;
+    const pad=NATIVE_SPACE.inset,pitch=NATIVE_WINDOW.button;
+    const height=Math.min(this.height-24,392,select.options.length*pitch+2*pad),top=y+hit.piece.userData.h*scale.y/this.visH*this.height/2+4;
+    const scroll=select.options.length*pitch+2*pad>height?NATIVE_SCROLL.lane:0;
+    const width=Math.min(this.width-24,360,Math.max(100,hit.piece.userData.w*scale.x/this.visW*this.width,...select.options.map(option=>this.measure(option.label,NATIVE_TEXT.small)+2*pad+18+scroll)));
     this.dropdown={controlId:hit.control!.id,pageId:this.page.id,box:{x:THREE.MathUtils.clamp(x-width/2,12,this.width-width-12),y:top+height<=this.height-12?top:Math.max(12,y-height-16),width,height},offset:0,index:Math.max(0,select.options.findIndex(option=>option.value===select.value)),pieces:[]};
     this.rebuildDropdown();
   }
@@ -1277,16 +1280,23 @@ export class NativeStage {
     const control=this.pageControls.find(hit=>hit.control?.id===state.controlId)?.control,select=control?.select;
     if(!select||this.page?.id!==state.pageId||control.disabled){this.closeDropdown();return;}
     for(const piece of state.pieces)this.unregister(piece);state.pieces=[];
-    const {box}=state,count=Math.max(1,Math.floor((box.height-10)/25));state.offset=THREE.MathUtils.clamp(state.offset,0,Math.max(0,select.options.length-count));
+    const {box}=state,pad=NATIVE_SPACE.inset,pitch=NATIVE_WINDOW.button,rowHeight=pitch-NATIVE_SPACE.row;
+    const count=Math.max(1,Math.floor((box.height-2*pad)/pitch)),max=Math.max(0,select.options.length-count);
+    const width=Math.max(1,box.width-2*pad-(max?NATIVE_SCROLL.lane:0));
+    state.offset=THREE.MathUtils.clamp(state.offset,0,max);
     const place=(piece:CardboardPiece,x:number,y:number,z:number)=>{const factor=1-z/HUD_DISTANCE;piece.scale.setScalar(this.uiScale*factor);piece.setBaseTransform((x-this.width/2)*this.visH/this.height*factor,(this.height/2-y)*this.visH/this.height*factor,z);this.hudRoot.add(piece);state.pieces.push(piece);};
-    const background=this.art.createPiece({w:box.width*.01,h:box.height*.01,uvPadding:1,bgColor:PALETTE.creamPaper,depth:.046,bevel:.038,surface:'panel',seed:938,interactive:true,drawFn:()=>{}});
+    const background=this.art.createPiece({w:box.width*.01,h:box.height*.01,uvPadding:1,bgColor:PALETTE.creamPaper,depth:.046,bevel:.038,surface:'panel',seed:938,interactive:true,drawFn:(ctx,w,h)=>{
+      if(!max)return;
+      ctx.save();ctx.scale(w/box.width,h/box.height);
+      paintScrollLane(ctx,pad+width,pad,box.height-2*pad,state.offset,max,select.options.length*pitch);
+      ctx.restore();
+    }});
     background.userData.nativeId='select-popup';background.userData.nativeStatic=true;this.register(background);place(background,box.x+box.width/2,box.y+box.height/2,1.6);
     select.options.slice(state.offset,state.offset+count).forEach((option,index)=>{
-      const actual=index+state.offset,selected=actual===state.index,piece=this.art.createPiece({w:(box.width-10)*.01,h:.235,uvPadding:1,paper:selected,textureWidth:Math.ceil((box.width-10)*2),textureHeight:47,bgColor:PALETTE.ochre,seed:949+actual,interactive:true,tooltip:option.hint??option.label,drawFn:(ctx,wp,hp)=>{ctx.save();ctx.scale(wp/(box.width-10),hp/23.5);ctx.textAlign='left';ctx.fillStyle=option.disabled?'#92816a':PALETTE.inkDark;ctx.font=this.font('small');ctx.fillText((option.value===select.value?'✓ ':'')+option.label,7,16,box.width-28);ctx.restore();}});
+      const actual=index+state.offset,selected=actual===state.index,piece=this.art.createPiece({w:width*.01,h:rowHeight*.01,uvPadding:1,paper:selected,textureWidth:Math.ceil(width*2),textureHeight:rowHeight*2,bgColor:PALETTE.ochre,seed:949+actual,interactive:true,tooltip:option.hint??option.label,drawFn:(ctx,wp,hp)=>{ctx.save();ctx.scale(wp/width,hp/rowHeight);ctx.textAlign='left';ctx.fillStyle=option.disabled?NATIVE_INK.disabled:PALETTE.inkDark;ctx.font=this.font('small');ctx.fillText((option.value===select.value?'✓ ':'')+option.label,pad,rowHeight/2+NATIVE_TEXT.small*.36,width-2*pad);ctx.restore();}});
       const optionControl:NativeControl={id:'select-option:'+state.controlId+':'+option.value,label:option.label,disabled:option.disabled,hint:option.hint??option.label,onActivate:()=>this.selectDropdown(option.value)};
-      piece.userData.nativeId=optionControl.id;this.register(piece,optionControl);place(piece,box.x+box.width/2,box.y+5+index*25+11.75,1.64);
+      piece.userData.nativeId=optionControl.id;this.register(piece,optionControl);place(piece,box.x+pad+width/2,box.y+pad+index*pitch+rowHeight/2,1.64);
     });
-    if(select.options.length>count){const piece=this.art.createPiece({w:.035,h:(box.height-12)*count/select.options.length*.01,paper:false,drawFn:(ctx,w,h)=>{ctx.fillStyle='#5f7651';ctx.fillRect(0,0,w,h);}});place(piece,box.x+box.width-4,box.y+6+(box.height-12-count/select.options.length*(box.height-12))*state.offset/(select.options.length-count)+(box.height-12)*count/select.options.length/2,1.67);}
     this.sceneRevision++;this.invalidate();
   }
   private selectDropdown(value:string):void{
@@ -1298,7 +1308,7 @@ export class NativeStage {
     const state=this.dropdown;if(!state)return;const select=this.pageControls.find(hit=>hit.control?.id===state.controlId)?.control?.select;if(!select){this.closeDropdown();return;}
     if(key==='Enter'||key===' '){const option=select.options[state.index];if(option&&!option.disabled)this.selectDropdown(option.value);return;}
     if(key==='Home')state.index=0;else if(key==='End')state.index=select.options.length-1;else{const step=key==='ArrowUp'?-1:1;for(let i=0;i<select.options.length;i++){state.index=(state.index+step+select.options.length)%select.options.length;if(!select.options[state.index]?.disabled)break;}}
-    const count=Math.floor((state.box.height-10)/25);if(state.index<state.offset)state.offset=state.index;else if(state.index>=state.offset+count)state.offset=state.index-count+1;this.rebuildDropdown();
+    const count=Math.max(1,Math.floor((state.box.height-2*NATIVE_SPACE.inset)/NATIVE_WINDOW.button));if(state.index<state.offset)state.offset=state.index;else if(state.index>=state.offset+count)state.offset=state.index-count+1;this.rebuildDropdown();
   }
   private keyDown(event:KeyboardEvent):void{
     // A held key must not close a parent or menu restored by its first press.
@@ -1432,21 +1442,47 @@ export class NativeStage {
     }
     ctx.restore();
   }
+  /** Centre of a scroll lane across its axis. Core's 16-point lane follows the
+   * region, but the thin bar painted at its outer side keeps
+   * `NATIVE_SCROLL.gap` points of paper after the widest row of the region
+   * (rows narrower than the region pull it in), and never reaches the window
+   * edge or a neighbouring region. */
+  private scrollLaneCross(box:NativePageBox,region:NativeRegion|undefined,rect:NativeRect,axis:'x'|'y'):number{
+    const {lane,bar,edge}=NATIVE_SCROLL;
+    if(axis==='x'){
+      const bottom=rect.y+rect.height;let limit=box.height-edge;
+      if(box.layout==='palette')return bottom+lane/2;
+      for(const other of Object.values(box.regions))if(other&&other!==rect&&other.y>=bottom-1&&other.x<rect.x+rect.width&&other.x+other.width>rect.x)limit=Math.min(limit,other.y-edge);
+      return Math.min(bottom+lane,limit)-lane/2;
+    }
+    const right=rect.x+rect.width;let content=-Infinity;
+    for(const row of box.rows){
+      const key=row.row.region&&box.regions[row.row.region]?row.row.region:undefined;if(key!==region)continue;
+      content=Math.max(content,row.x+row.width);for(const control of row.controls)content=Math.max(content,control.x+control.width);
+    }
+    const windowRight=box.inspectorParts?.sheet.width??box.width;
+    let limit=windowRight-edge;
+    for(const other of Object.values(box.regions))if(other&&other!==rect&&other.x>=right-1&&other.y<rect.y+rect.height&&other.y+other.height>rect.y)limit=Math.min(limit,other.x-edge);
+    const outer=Math.min(Math.min(Number.isFinite(content)?content:right,right)+NATIVE_SCROLL.gap+bar,limit);
+    return Math.max(rect.x+bar,outer)-lane/2;
+  }
   private drawScrollbars(box:NativePageBox):void{
     const primary=this.primaryRegion(),regions:Array<[NativeRegion|undefined,NativeRegionBox]>=Object.entries(box.regions).length?Object.entries(box.regions) as [NativeRegion,NativeRegionBox][]:[[undefined,{...box.body,contentHeight:box.contentHeight}]];
-    if(box.inspectorParts)regions.unshift([undefined,{...box.body,contentHeight:box.contentHeight}]);
+    if(box.inspectorParts&&!box.regions.catalogue)regions.unshift([undefined,{...box.body,contentHeight:box.contentHeight}]);
     for(const [region,rect]of regions){
       if(box.layout==='table'&&region==='navigation'&&box.regions.catalogue)continue;
       const axes:('x'|'y')[]=region==='graph'||region==='catalogue'&&box.layout==='table'||region==='details'&&(this.page?.setupProfile==='pawns'||box.layout==='info')?['y','x']:box.layout==='palette'?['x']:['y'];
       for(const axis of axes){
         const length=axis==='x'?rect.width:rect.height,content=axis==='x'?(rect.contentWidth??length):rect.contentHeight,max=Math.max(0,content-length);if(max<=0||length<=0)continue;
-        const thumb=Math.min(length,Math.max(28,length*length/content)),travel=length-thumb,offset=axis==='x'?this.horizontalOffset(region):this.regionOffset(region),primaryId=axis==='y'&&(!region||region===primary);
+        const thumb=scrollThumb(length,length,content),travel=length-thumb,offset=axis==='x'?this.horizontalOffset(region):this.regionOffset(region),primaryId=axis==='y'&&(!region||region===primary||box.layout==='inspector'&&region==='catalogue');
         const base=primaryId?'native-scroll':'native-scroll:'+region+(axis==='x'?':x':''),trackId=primaryId?'native-scrollbar':base+':track',thumbId=primaryId?'native-scroll-thumb':base+':thumb';
-        const thickness=NATIVE_WINDOW.scrollbar,start=axis==='x'?rect.x:rect.y,cross=(axis==='x'?rect.y+rect.height:rect.x+rect.width)+thickness/2;
+        const thickness=NATIVE_WINDOW.scrollbar,start=axis==='x'?rect.x:rect.y,cross=this.scrollLaneCross(box,region,rect,axis);
         const place=(id:string,isThumb:boolean)=>{
           const size=isThumb?thumb:length,position=start+(isThumb?(max?travel*offset/max:0):0)+size/2;
           const cx=axis==='x'?position:cross,cy=axis==='x'?cross:position;
-          const piece=this.pagePiece(id,{w:(axis==='x'?size:thickness)*.01,h:(axis==='x'?thickness:size)*.01,paper:isThumb,uvPadding:1,textureWidth:axis==='x'?Math.ceil(size*2):thickness*2,textureHeight:axis==='x'?thickness*2:Math.ceil(size*2),depth:.012,bgColor:PALETTE.sageMountain,seed:411,interactive:true,drawFn:isThumb?()=>{}:(ctx,w,h)=>{ctx.fillStyle='rgba(68,50,29,.2)';ctx.fillRect(0,0,w,h);}},String(size),(cx-box.width/2)*.01,(box.height/2-cy)*.01,isThumb?0.12:0.1);
+          // The lane stays the hit target; the thin bar is painted against its
+          // outer side, leaving paper between the content and the bar.
+          const piece=this.pagePiece(id,{w:(axis==='x'?size:thickness)*.01,h:(axis==='x'?thickness:size)*.01,paper:false,uvPadding:1,textureWidth:axis==='x'?Math.ceil(size*2):thickness*2,textureHeight:axis==='x'?thickness*2:Math.ceil(size*2),depth:.012,bgColor:PALETTE.sageMountain,seed:411,interactive:true,drawFn:(ctx,w,h)=>paintScrollPill(ctx,0,0,w,h,axis,isThumb,2)},String(size)+NATIVE_INK.scrollTrack+NATIVE_INK.scrollThumb,(cx-box.width/2)*.01,(box.height/2-cy)*.01,isThumb?0.12:0.1);
           piece.userData.nativeStatic=true;piece.userData.tooltip=axis==='x'?'Faire défiler horizontalement · Maj + molette':'Faire défiler · molette, cliquer ou glisser';
           piece.userData.nativeScroll={region,axis,start:(axis==='x'?box.x:box.y)+start,travel,max,thumb,isThumb};this.pageGroup.add(piece);
         };place(trackId,false);place(thumbId,true);
@@ -1570,7 +1606,11 @@ export class NativeStage {
         if(box.layout==='info'&&box.regions.catalogue&&box.regions.details){const right=box.regions.details;ctx.fillStyle=NATIVE_INK.panelFill;ctx.fillRect(right.x-4,right.y-4,right.width+8,right.height+8);}
         paintRows(ctx,rng);
         this.drawResearchLinks(ctx,box,rng);
-        if(box.layout==='architect'||box.layout==='research'){ctx.strokeStyle='rgba(82,62,39,.25)';ctx.lineWidth=1;for(const rect of Object.values(box.regions)){if(rect.x<=12)continue;ctx.beginPath();ctx.moveTo(rect.x-7,rect.y);ctx.lineTo(rect.x-7,rect.y+rect.height);ctx.stroke();}}
+        const divided=box.layout==='research'?box.regions.graph:box.layout==='architect'?box.regions.catalogue:undefined;
+        if(divided){
+          const x=divided.x-(box.layout==='research'?NATIVE_RESEARCH.gap/2:NATIVE_SPACE.row);
+          ctx.strokeStyle=NATIVE_INK.line;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,divided.y);ctx.lineTo(x,divided.y+divided.height);ctx.stroke();
+        }
         ctx.restore();
       }},signature,(sheet.x+sheet.width/2-box.width/2)*k,(box.height/2-sheet.y-sheet.height/2)*k,0);
     background.userData.nativeStatic=true;this.pageBackdrop=background;this.pageGroup.add(background);
@@ -1645,7 +1685,8 @@ export class NativeStage {
       const globeRect=box.visualRect??{x:12,y:box.header,width:visualWidth,height:box.body.height};
       const globeFrame=this.globe.parent!;globeFrame.updateWorldMatrix(true,false);
       const eye=this.camera.getWorldPosition(new THREE.Vector3()),localEye=globeFrame.worldToLocal(eye.clone());
-      const globeRadius=Math.min(globeRect.width*.44,globeRect.height*.43);
+      // The World window keeps paper around its globe; the setup pages keep theirs.
+      const globeRadius=box.layout==='world'?Math.min(globeRect.width,globeRect.height)*.4:Math.min(globeRect.width*.44,globeRect.height*.43);
       this.globe.position.set((-box.width/2+globeRect.x+globeRect.width/2)*k,(box.height/2-globeRect.y-globeRect.height/2)*k,.35);
       // Lift the off-axis silhouette clear of the page paper along the sight
       // lines. Shrinking by the same factor preserves its screen placement.
@@ -1664,10 +1705,12 @@ export class NativeStage {
         // frame (never stretched), with a thin print border and tape strips.
         const portrait=image,rect=box.portraitRect,seed=photoSeed(source),tilt=photoTilt(seed);
         const x=rect?(rect.x+rect.width/2-box.width/2-this.horizontalOffset('details'))*k:w/2-.7,y=rect?(box.height/2-rect.y+this.regionOffset('details')-rect.height/2)*k:h/2-.32;
-        const piece=this.pagePiece('page:portrait',{w:rect?rect.width*k:.43,h:rect?rect.height*k:.47,depth:.006,bevel:.004,bgColor:PHOTO_PAPER,hasBorder:false,seed:2081,drawFn:(ctx,wp,hp)=>drawTapedPhoto(ctx,portrait,wp,hp,seed)},source,x,y,.07);
+        // The print is square (equal borders), centred in its frame.
+        const side=rect?photoPrintRect(rect.width,rect.height).size:43;
+        const piece=this.pagePiece('page:portrait',{w:side*k,h:side*k,depth:.006,bevel:.004,bgColor:PHOTO_PAPER,hasBorder:false,seed:2081,drawFn:(ctx,wp,hp)=>drawTapedPhoto(ctx,portrait,wp,hp)},source,x,y,.07);
         if(piece.userData.baseRot.z!==tilt)piece.setBaseTransform(x,y,.07,tilt);
         // A strip of tape across the top edge, half on the photo, half on the card.
-        const photoW=rect?rect.width:43,photoH=rect?rect.height:47,tapeW=Math.min(48,photoW*.56),tapeH=Math.max(13,Math.min(18,photoW*.19));
+        const photoW=side,photoH=side,tapeW=Math.min(48,photoW*.56),tapeH=Math.max(13,Math.min(18,photoW*.19));
         const tx=x+Math.sin(tilt)*photoH/2*k,ty=y+(photoH/2-tapeH*.25)*k,tapeTilt=tilt*2+((seed>>>12)%2?.06:-.06);
         const tape=this.pagePiece('page:portrait-tape',{w:tapeW*k,h:tapeH*k,paper:false,textureWidth:Math.ceil(tapeW*3),textureHeight:Math.ceil(tapeH*3),seed:2082,drawFn:(ctx,wp,hp)=>drawPhotoTape(ctx,wp,hp,seed)},source+':tape',tx,ty,.074);
         if(tape.userData.baseRot.z!==tapeTilt)tape.setBaseTransform(tx,ty,.074,tapeTilt);
@@ -1776,7 +1819,7 @@ export class NativeStage {
       for(const {gauge,rect} of parts.gauges??[]){
         const color=customCardboardTheme()?uiTintedSurface(PALETTE.creamPaper,NATIVE_INK.text,gauge.color,.48):gauge.color;
         // The same hand-traced gauge as the needs and skills of the windows.
-        paintHandGauge(ctx,rect.x,rect.y,rect.width,rect.height,THREE.MathUtils.clamp(gauge.fill,0,1),color,rng,true);
+        paintHandGauge(ctx,rect.x,rect.y,rect.width,rect.height,THREE.MathUtils.clamp(gauge.fill,0,1),color,rng);
         ctx.font=this.font('tiny',true);ctx.textAlign='center';ctx.fillStyle=readableUiInk(NATIVE_INK.text,color);ctx.fillText(gauge.label,rect.x+rect.width/2,rect.y+rect.height/2+NATIVE_TEXT.tiny*.36,rect.width-4);ctx.textAlign='left';
       }
       for(const line of parts.lines??[]){const action=line.row.id==='pawn-action';line.lines.forEach((text,index)=>this.semanticText(ctx,text,line.rect.x,line.rect.y+index*line.lineHeight+line.lineHeight/2+line.textSize*.36,line.rect.width,line.textSize,action,line.row.inspectInk?NATIVE_INK[line.row.inspectInk]:line.row.emphasis==='muted'?NATIVE_INK.subtle:NATIVE_INK.text));}
@@ -1980,8 +2023,7 @@ export class NativeStage {
         const y=top+135+i*65;
         ctx.textAlign='left';ctx.font=this.font('small',true);ctx.fillStyle=ink;ctx.fillText(bar.label,x,y,inner*.65);
         ctx.textAlign='right';ctx.font=this.font('small');ctx.fillText(Math.round(bar.value).toLocaleString('fr-FR'),x+inner,y,inner*.35);
-        drawHandRect(ctx,x,y+9,inner,20,'#e5d9bf',ink,1,rng);
-        ctx.fillStyle=bar.color;ctx.fillRect(x,y+10,inner*Math.max(0,Math.min(1,bar.value/Math.max(1,graph.total))),18);
+        paintHandGauge(ctx,x,y+10,inner,NATIVE_GAUGE.row,Math.max(0,Math.min(1,bar.value/Math.max(1,graph.total))),bar.color,rng);
       });
       ctx.textAlign='left';ctx.font=this.font('small');ctx.fillStyle=NATIVE_INK.subtle;ctx.fillText('Dernier relevé uniquement · aucun historique temporel enregistré',x,top+r.height-20,inner);
       return;
@@ -2013,13 +2055,16 @@ export class NativeStage {
       const meter=row.meter,labelWidth=Math.min(r.width*.45,138),barX=r.x+labelWidth,barW=Math.max(40,r.width-labelWidth-8),fraction=THREE.MathUtils.clamp(meter.value/(meter.max??1),0,1);
       this.semanticText(ctx,row.label,r.x,top+18,labelWidth-5,body);
       if(meter.passion){ctx.fillStyle=NATIVE_INK.painSevere;ctx.font=this.font('tiny',true);ctx.fillText('♥'.repeat(meter.passion),r.x+labelWidth-24,top+24);}
-      drawHandRect(ctx,barX,top+6,barW,16,'#e5d4b2','#51402c',1,rng);
-      if(fraction>0)drawHandRect(ctx,barX+.8,top+6.8,Math.max(.5,(barW-1.6)*fraction),14.4,meter.color??'#63885d',null,.5,rng);
-      ctx.fillStyle=ink;ctx.font=this.font('small',true);ctx.textAlign='center';ctx.strokeStyle='#f8edda';ctx.lineWidth=2;ctx.strokeText(meter.label??row.value??'',barX+barW/2,top+19,barW-4);ctx.fillText(meter.label??row.value??'',barX+barW/2,top+19,barW-4);ctx.textAlign='left';
-      if(meter.secondary){const secondary=meter.secondary;ctx.fillStyle='#d2bea0';ctx.fillRect(barX,top+25,barW,4);ctx.fillStyle=secondary.color??'#987743';ctx.fillRect(barX,top+25,barW*THREE.MathUtils.clamp(secondary.value/(secondary.max??1),0,1),4);}
+      // The interface's one gauge: hand-traced track, pastel fill, no frame.
+      const gauge=NATIVE_GAUGE.row,gaugeY=top+(meter.secondary?5:(r.height-gauge)/2);
+      paintHandGauge(ctx,barX,gaugeY,barW,gauge,fraction,meter.color??NATIVE_INK.gaugeMood,rng);
+      ctx.fillStyle=ink;ctx.font=this.font('tiny',true);ctx.textAlign='center';ctx.fillText(meter.label??row.value??'',barX+barW/2,gaugeY+gauge/2+NATIVE_TEXT.tiny*.36,barW-8);ctx.textAlign='left';
+      if(meter.secondary){const secondary=meter.secondary;paintHandGauge(ctx,barX,gaugeY+gauge+NATIVE_SPACE.row,barW,NATIVE_GAUGE.secondary,THREE.MathUtils.clamp(secondary.value/(secondary.max??1),0,1),secondary.color??NATIVE_INK.gaugeHunger,rng);}
       return;
     }
-    const baseline=top+(record?21:18),labelWidth=row.value||row.input?r.labelWidth-5:r.textWidth;
+    // A one-line record beside its actions reads on the actions' centre line.
+    const centred=r.inlineActions&&r.controls.length>0&&r.labelLines.length<=1&&r.valueLines.length<=1&&!r.detailLines.length;
+    const baseline=centred?top+r.controlTop+r.controlHeight/2+NATIVE_TEXT.small*.36:top+(record?21:18),labelWidth=row.value||row.input?r.labelWidth-5:r.textWidth;
     const plainInk=row.emphasis==='heading'?NATIVE_INK.sectionTitle:row.emphasis==='muted'?NATIVE_INK.subtle:NATIVE_INK.text;
     if(row.label)r.labelLines.forEach((text,i)=>this.semanticText(ctx,text,r.x+3,baseline+i*line,labelWidth-3,body,row.emphasis==='heading'||row.presentation==='summary'||record&&!!row.value,plainInk));
     if(row.value)r.valueLines.forEach((text,i)=>this.semanticText(ctx,text,r.x+r.labelWidth+6,baseline+i*line,r.textWidth-r.labelWidth-8,body,false,plainInk));
@@ -2145,18 +2190,18 @@ export class NativeStage {
         ctx.textAlign='center';ctx.font=this.font('small',true);ctx.fillStyle=node.searchMatch===false?NATIVE_INK.subtle:ink;
         const lines=wrapNativeText(control.label,cssW-12,this.measure,NATIVE_TEXT.small).slice(0,2);
         lines.forEach((line,index)=>ctx.fillText(line,cssW/2,17+(index-(lines.length-1)/2)*15,cssW-12));
-        const barWidth=cssW-38,filled=barWidth*THREE.MathUtils.clamp(node.points/Math.max(1,node.cost),0,1);
-        drawHandRect(ctx,8,cssH-16,barWidth,9,'#ae9675',ink,1,rng);if(filled>0){ctx.fillStyle=node.state==='done'?'#8fa66c':node.state==='active'?'#d3a548':'#829baa';ctx.fillRect(9,cssH-15,Math.max(0,filled-2),7);}
-        ctx.fillStyle=ink;ctx.font=this.font('tiny',true);ctx.textAlign='center';ctx.fillText(`${Math.round(node.points)}/${node.cost}`,8+barWidth/2,cssH-8,barWidth-4);
+        // The interface's one gauge style (no frame), at the card thickness,
+        // its points written over it as on the inspect pane's gauges.
+        const barWidth=cssW-38,gauge=NATIVE_GAUGE.card,barY=cssH-gauge-5;
+        paintHandGauge(ctx,8,barY,barWidth,gauge,THREE.MathUtils.clamp(node.points/Math.max(1,node.cost),0,1),node.state==='done'?'#a9bf86':node.state==='active'?'#e0bb6a':'#9fb6c2',rng);
+        ctx.fillStyle=ink;ctx.font=this.font('tiny',true);ctx.textAlign='center';ctx.fillText(`${Math.round(node.points)} / ${node.cost}`,8+barWidth/2,barY+gauge/2+NATIVE_TEXT.tiny*.36,barWidth-6);
         if(inset){drawHandRect(ctx,cssW-24,cssH-22,22,19,inset.disabled?PALETTE.kraftLight:PALETTE.sageMountain,ink,1,rng);drawNativeActionIcon(ctx,'play',cssW-13,cssH-12.5,6.5,inset.disabled?NATIVE_INK.disabled:ink,PALETTE.creamPaper);}
       }else{
         const inlineIcon=!!control.icon&&cssH>=28;if(inlineIcon)icon(17,cssH/2,10);
         const available=workCell?cssW-2:cssW-(control.select?24:12)-(inlineIcon?26:0),font:NativeTextRole=control.id==='page:close'||control.label.length<=1&&cssW<=48?'medium':'small';
-        ctx.font=this.font(font,true);let label=control.label;
+        ctx.font=this.font(font,true);const label=control.label;
         if(cssH>=39&&!control.caption){const lines=wrapNativeText(label,available,this.measure,NATIVE_TEXT[font]).slice(0,2);lines.forEach((line,index)=>ctx.fillText(line,cssW/2+(inlineIcon?12:0)-(control.select?4:0),cssH/2+4+(index-(lines.length-1)/2)*15,available));}
         else{
-        while(label.length>1&&this.measure(label,NATIVE_TEXT[font],true)>available)label=label.slice(0,-1);
-        if(label!==control.label)label=label.trimEnd()+'…';
         if(workCell)ctx.font=this.font('medium',true);
         if(control.mark==='check'){const cx=cssW/2,cy=control.caption&&workCell?cssH*.43-5:cssH/2;ctx.save();ctx.strokeStyle=ink;ctx.lineWidth=2.6;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(cx-6,cy);ctx.lineTo(cx-1.5,cy+5);ctx.lineTo(cx+7,cy-6);ctx.stroke();ctx.restore();}
         else ctx.fillText(label,cssW/2+(inlineIcon?12:0)-(control.select&&!workCell?4:0),control.caption?workCell?cssH*.43:14:cssH/2+4,available);
@@ -2172,7 +2217,9 @@ export class NativeStage {
       JSON.stringify([control.label,control.caption,control.passion,control.description,control.icon,control.glyph,control.color,style,node,inset?.icon,!!inset?.disabled,!!control.active,!!control.disabled,!!control.select,this.textFontRevision,control.mark,control.portraitUrl,portraitReady]),x,y,z,control);
     piece.userData.nativeStyle=style;piece.userData.active=!!control.active;
     piece.userData.nativeMapToolPose=this.page?.layout==='palette'&&style==='icon';piece.userData.nativeMapToolTitle=control.label;
-    piece.userData.nativeToolbarPose=style==='tile'||style==='navigation'||style==='tab';this.setPose(piece,piece.userData.hoverVal);
+    // Window tabs and the Architect's categories stay on their row (the active
+    // one is coloured and underlined, not lifted like a bottom-bar button).
+    piece.userData.nativeToolbarPose=style==='tile';this.setPose(piece,piece.userData.hoverVal);
     this.pageGroup.add(piece);return piece;
   }
   private closeControl():NativeControl{return {id:'page:close',label:'×',hint:'Fermer · Échap',color:'#d7ad91',onActivate:()=>{if(this.page?.onClose)this.page.onClose();else this.options.onEscape();}};}
@@ -2316,13 +2363,26 @@ export class NativeStage {
   private showHint():void{
     if(this.hintPiece){this.unregister(this.hintPiece);this.hintPiece=undefined;}
     const text=this.hintText;
-    // Core ActiveTip: Small text wrapped at 260, 4 of margin, line of 22.
-    const line=NATIVE_LINE.small,margin=TOOLTIP_BOX.margin,limit=Math.min(TOOLTIP_BOX.maxTextWidth,this.width-2*margin-8);
-    const lines=wrapNativeText(text,limit,this.measure,NATIVE_TEXT.small),widest=Math.max(0,...lines.map(entry=>this.measure(entry,NATIVE_TEXT.small)));
-    const natural=tooltipBoxSize(widest,lines.length*line),width=Math.min(natural.width,this.width-8),height=Math.min(this.height-20,natural.height);
-    const count=natural.height>height?Math.max(1,Math.floor((height-2*margin-line)/line)):lines.length;this.hintMaxScroll=Math.max(0,lines.length-count);this.hintScroll=Math.min(this.hintScroll,this.hintMaxScroll);
+    const line=NATIVE_LINE.small,margin=TOOLTIP_BOX.margin,maxWidth=this.width-8,maxHeight=this.height-20;
+    const wrap=(reserve:number)=>wrapNativeCardText(text,Math.max(1,Math.min(TOOLTIP_BOX.maxTextWidth,maxWidth-2*margin-reserve)),this.measure,NATIVE_TEXT.small);
+    let lines=wrap(0);
+    const scrolling=lines.length*line+2*margin>maxHeight,rail=scrolling?NATIVE_SCROLL.lane:0;
+    if(scrolling)lines=wrap(rail);
+    const widest=Math.max(0,...lines.map(entry=>this.measure(entry,NATIVE_TEXT.small)));
+    const natural=tooltipBoxSize(widest,lines.length*line),width=Math.min(natural.width+rail,maxWidth),height=Math.min(maxHeight,natural.height);
+    const count=scrolling?Math.max(1,Math.floor((height-2*margin-line)/line)):lines.length;
+    this.hintMaxScroll=Math.max(0,lines.length-count);this.hintScroll=Math.min(this.hintScroll,this.hintMaxScroll);
     const z=2,factor=1-z/HUD_DISTANCE,piece=this.art.createPiece({w:width*.01,h:height*.01,depth:.046,bevel:.038,surface:'panel',uvPadding:1,textureWidth:Math.ceil(width*2),textureHeight:Math.ceil(height*2),seed:347,bgColor:PALETTE.creamPaper,
-      drawFn:(ctx,wp,hp)=>{ctx.save();ctx.scale(wp/width,hp/height);ctx.fillStyle=PALETTE.inkDark;ctx.textAlign='left';ctx.font=this.font('small');const scrolling=this.hintMaxScroll>0;lines.slice(scrolling?this.hintScroll:0,scrolling?this.hintScroll+count:lines.length).forEach((entry,i)=>ctx.fillText(entry,margin,margin+16+i*line,width-2*margin));if(scrolling){ctx.font=this.font('tiny');ctx.fillStyle=NATIVE_INK.subtle;ctx.fillText('Molette : suite',margin,height-margin-2);ctx.fillStyle='#78975c';ctx.fillRect(width-6,6+(height-12)*this.hintScroll/lines.length,3,Math.max(8,(height-12)*count/lines.length));}ctx.restore();}});
+      drawFn:(ctx,wp,hp)=>{
+        ctx.save();ctx.scale(wp/width,hp/height);ctx.fillStyle=PALETTE.inkDark;ctx.textAlign='left';ctx.font=this.font('small');
+        const textWidth=width-2*margin-rail;
+        lines.slice(this.hintScroll,this.hintScroll+count).forEach((entry,i)=>ctx.fillText(entry,margin,margin+16+i*line,textWidth));
+        if(scrolling){
+          ctx.font=this.font('tiny');ctx.fillStyle=NATIVE_INK.subtle;ctx.fillText('Molette : suite',margin,height-margin-2,textWidth);
+          paintScrollLane(ctx,margin+textWidth,margin,count*line,this.hintScroll,this.hintMaxScroll,lines.length*line);
+        }
+        ctx.restore();
+      }});
     piece.userData.nativeId='native-tooltip';piece.scale.setScalar(this.uiScale*factor);this.hudRoot.add(piece);this.hintPiece=piece;this.hintSize={width,height};
     this.placeHint(true);
   }

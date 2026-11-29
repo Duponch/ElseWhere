@@ -178,7 +178,6 @@ export class NativeHudCards {
   private letterReservePx = 0;
   private readonly fpsGroup = new THREE.Group();
   private readonly ownedPieces = new Set<CardboardPiece>();
-  private readonly rail: THREE.Mesh;
   private readonly tags: ResourceTag[] = [];
   private readonly resourceImages=new Map<ItemId,HTMLImageElement>();
   private readonly resourceExpanded=new Set(['foods','manufactured','raw-resources']);
@@ -259,9 +258,8 @@ export class NativeHudCards {
     anchors.bottomRight.add(this.timeGroup);
     this.timeGroup.add(this.letterLayer);
 
-    this.rail = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.035, 0.025), new THREE.MeshStandardMaterial({color: 0x7c5c3e, roughness: 0.98}));
-    this.rail.position.set(0, -0.08, -0.01);
-    this.colonistsGroup.add(this.rail);
+    // No rail above the colonist bar: Core's ColonistBar draws its cards
+    // straight over the map, and the brown strip read as a stray line.
 
     this.rosterButton=this.smallButton('≡',853,()=>this.showRoster());
     this.rosterButton.userData.tooltip='Liste complète des colons';
@@ -601,10 +599,6 @@ export class NativeHudCards {
         this.barPiece.setBaseTransform((left + width / 2 - this.viewportWidth / 2) / 100, -(top + height / 2) / 100, 0, 0);
         this.colonistsGroup.add(this.barPiece);
       }
-      this.rail.visible = shown.length > 0 && scale > .6;
-      this.rail.scale.x = Math.max(.4, (bar.right - bar.left + 16) / 340);
-      this.rail.position.x = ((bar.left + bar.right) / 2 - this.viewportWidth / 2) / 100;
-      this.rail.position.y = -(BAR_MARGIN_TOP - 3 * scale) / 100;
     }
     // The sheet is read at most once a second (selection and layout changes at once): 80 portraits cost 80 appearance keys per read.
     const selectionKey = [...this.selectedIds].join(), now = this.clock();
@@ -944,8 +938,6 @@ export class NativeHudCards {
     this.ownedPieces.clear();
     this.tags.length=0;this.alertCards=[];this.alertBounces.clear();this.alertActivation.reset();
     this.activePoses.clear();
-    this.rail.geometry.dispose();
-    (this.rail.material as THREE.Material).dispose();
     for (const group of [this.colonistsGroup, this.resourcesGroup, this.alertsGroup, this.timeGroup, this.fpsGroup, this.alertHandleGroup]) { group.removeFromParent(); group.clear(); }
     this.world = undefined; this.colonists = []; this.resources = []; this.alerts = []; this.portraits = [];
   }

@@ -7,16 +7,17 @@ import {LETTER_CLASSES_352} from '../src/sim/letters-352';
 import {readableUiInk,uiContrast} from '../src/ui3d/ui-theme';
 
 test('colonist card surfaces read the current theme while portrait pigments and mood colours keep their meaning',()=>{
-  const previous={...PALETTE},barBack=NATIVE_INK.barBack,styles:string[]=[];
+  const previous={...PALETTE},gaugeBack=NATIVE_INK.gaugeBack,styles:string[]=[];
   const ctx=new Proxy({},{get:()=>()=>undefined,set:(_target,_key,value)=>{if(typeof value==='string')styles.push(value);return true;}}) as CanvasRenderingContext2D;
   const col={name:'Ada',mood:80,selected:false,skin:'#c28e68',shirt:'#6a8f85',loaded:false};
   try{
-    Object.assign(PALETTE,{inkDark:'#fafafa',creamPaper:'#20242a',kraftBase:'#30343a',kraftLight:'#383d43'});NATIVE_INK.barBack='#40464f';
+    Object.assign(PALETTE,{inkDark:'#fafafa',creamPaper:'#20242a',kraftBase:'#30343a',kraftLight:'#383d43'});NATIVE_INK.gaugeBack='#40464f';
     drawNativeColonistBand379(col,ctx,seededRandom(42),0);expect(styles).toContain('#30343a');expect(styles).toContain('#fafafa');styles.length=0;
     drawNativeColonistBand379(col,ctx,seededRandom(42),1);expect(styles).toContain('#383d43');expect(styles).toContain(col.skin);expect(styles).toContain(col.shirt);styles.length=0;
     drawNativeColonistBand379(col,ctx,seededRandom(42),4);expect(styles).toContain('#fafafa');styles.length=0;
-    drawNativeColonistBand379(col,ctx,seededRandom(42),5);expect(styles).toContain('#40464f');expect(styles).toContain('#639452');
-  }finally{Object.assign(PALETTE,previous);NATIVE_INK.barBack=barBack;}
+    // The colonist strip uses the same themed track and pastel fill as the windows.
+    drawNativeColonistBand379(col,ctx,seededRandom(42),5);expect(styles).toContain('#40464f');expect(styles).toContain('#a9bf86');
+  }finally{Object.assign(PALETTE,previous);NATIVE_INK.gaugeBack=gaugeBack;}
 });
 
 test('letter ink stays readable on its semantic class colour in a dark UI without changing the letter artwork',()=>{
