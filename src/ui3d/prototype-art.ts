@@ -2,7 +2,7 @@ import {drawPicto,drawPictoInBox} from '../ui/picto-artwork';
 import {installReadableText} from './native-readable-text';
 import type {NativeGesture} from './native-contract';
 import * as THREE from 'three/webgpu';
-import {isDefaultUiTheme,readableUiInk,uiColorLuminance,uiTintedSurface,type UiTheme} from './ui-theme';
+import {isDarkUiTheme,isDefaultUiTheme,readableUiInk,uiColorLuminance,uiTintedSurface,type UiTheme} from './ui-theme';
 
 /** Literal artwork from the user's diorama_carton_hud_3d_three_js_webgpu(3).html.
  * Canvas is only a procedural paint surface; placement and interaction are meshes.
@@ -113,6 +113,12 @@ export const customCardboardTheme=():boolean=>cardboardThemeCustom;
 /** Change paint roles, not scenery or 3D materials. Called only for UI settings. */
 export function applyCardboardUiTheme(theme:UiTheme):CardboardUiPalette {
  const previous={...PALETTE};cardboardThemeRevision++;Object.assign(PALETTE,DEFAULT_PALETTE);cardboardThemeCustom=!isDefaultUiTheme(theme);if(!cardboardThemeCustom)return previous;
+ if(isDarkUiTheme(theme)){
+  Object.assign(PALETTE,{edgeCream:0x718184,creamPaper:'#2b353b',sheetPaper:theme.background,inputPaper:'#1d272c',labelPaper:'#29333a',
+   inkDark:theme.text,kraftBase:'#20292e',kraftLight:'#2e383d',kraftDark:'#192226',sageMountain:'#34464c',
+   ochre:'#53452f',terracotta:'#513534',slateBlue:'#344a58',berryPurple:'#4c3c53'});
+  return previous;
+ }
  const bg=theme.background,ink=readableUiInk(theme.text,bg),tint=(color:string,amount:number)=>uiTintedSurface(bg,ink,color,amount);
  Object.assign(PALETTE,{creamPaper:bg,sheetPaper:bg,inputPaper:tint(ink,.06),labelPaper:bg,inkDark:ink,kraftBase:tint(ink,.18),kraftLight:tint(ink,.10),kraftDark:tint(ink,.28),sageMountain:tint(DEFAULT_PALETTE.sageMountain,.50),ochre:tint(DEFAULT_PALETTE.ochre,.47),terracotta:tint(DEFAULT_PALETTE.terracotta,.45),slateBlue:tint(DEFAULT_PALETTE.slateBlue,.44),berryPurple:tint(DEFAULT_PALETTE.berryPurple,.40)});return previous;
 }
@@ -647,6 +653,7 @@ export class PrototypeCardboardArt {
   /** Existing pieces retain their geometry, identities and hit targets. A theme
    * boundary is the one time we repaint them, including parked page pieces. */
   refreshTheme(previous:CardboardUiPalette):void{
+    this.cardboardEdgeMat.color.setHex(PALETTE.edgeCream);
     for(const piece of this.pieces){
       if(piece.userData.hitOnly)continue;
       const retained=this.themeRoles.get(piece),role=retained&&previous[retained]===piece.userData.bgColor?retained:uiPaperRole(piece.userData.bgColor,previous);

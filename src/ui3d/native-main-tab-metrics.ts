@@ -21,4 +21,4 @@ export function factionTableColumns(contentWidth:number){
   const enemies=Math.max(135,contentWidth-name-fixed),widths=[f.infoWidth,f.reservedWidth,f.relationWidth,f.naturalWidth,enemies,f.siteWidth,f.statusWidth];
   return {name,tail:0,widths,total:name+fixed+enemies,rowHeight:f.rowHeight,headerHeight:f.headerHeight};
 }
-export const NATIVE_MENU={width:450,height:390,primaryWidth:170,secondaryWidth:145,columnGap:17,optionHeight:45,optionGap:7} as const;
+export const NATIVE_MENU={width:680,height:448,primaryWidth:208,secondaryMin:290,optionHeight:38} as const;

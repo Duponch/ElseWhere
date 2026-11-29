@@ -2,9 +2,11 @@
 export interface UiTheme {background:string;text:string}
 export const UI_THEME_PREFERENCE_KEY='elsewhere.ui-theme.v1';
 export const DEFAULT_UI_THEME:Readonly<UiTheme>=Object.freeze({background:'#f3ead6',text:'#261e18'});
+// Keep the preference pair used by existing Sombre selections.
+const DARK_UI_THEME:Readonly<UiTheme>=Object.freeze({background:'#252b30',text:'#f2ead9'});
 export const UI_THEME_PRESETS:readonly {label:string;theme:UiTheme}[]=Object.freeze([
  {label:'Papier',theme:{...DEFAULT_UI_THEME}},
- {label:'Sombre',theme:{background:'#252b30',text:'#f2ead9'}},
+ {label:'Sombre',theme:{...DARK_UI_THEME}},
  {label:'Clair',theme:{background:'#f8f8f3',text:'#263039'}},
 ]);
 export function uiThemeHex(value:unknown):string|undefined {
@@ -16,6 +18,7 @@ export function normalizeUiTheme(value:unknown):UiTheme {
 }
 export function parseUiTheme(value:string|null):UiTheme{try{return normalizeUiTheme(JSON.parse(value??'null'));}catch{return {...DEFAULT_UI_THEME};}}
 export const isDefaultUiTheme=(theme:UiTheme)=>theme.background===DEFAULT_UI_THEME.background&&theme.text===DEFAULT_UI_THEME.text;
+export const isDarkUiTheme=(theme:UiTheme)=>theme.background===DARK_UI_THEME.background&&theme.text===DARK_UI_THEME.text;
 type RGB=readonly [number,number,number];
 function rgb(hex:string):RGB {const value=parseInt(hex.slice(1),16);return [(value>>16)&255,(value>>8)&255,value&255];}
 function hex(rgb:RGB):string{return '#'+rgb.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');}

@@ -984,9 +984,11 @@ function menuPanel(state:NativeUiState,actions:NativeUiActions):NativePage {
   if(!world.gameProfile&&!world.heatwaves)legacy.push(compact('legacy-heatwaves','Canicules du camp',[menuAction('legacy-heatwaves-adopt','Activer les canicules',fresh=>{if(fresh.world&&!fresh.world.gameProfile&&!fresh.world.heatwaves)return send({type:'enable-heatwaves'});},state.busy)],'Calendrier historique : première canicule dans 6 à 7 jours, sans exposition passée.'));
  }
  rows.push({...compact('menu-game','',[
+  {...menuAction('menu-resume','Reprendre',fresh=>{if(!fresh.fault)return host?.panel(null);},state.busy||!!state.fault),active:true},
   menuAction('menu-save','Sauvegarder',fresh=>{if(fresh.hasGame&&!fresh.fault)return host?.save();},state.busy||!state.hasGame||!!state.fault),
   menuAction('menu-load','Charger',()=>host?.front('load'),state.busy),
- ],state.fault),region:'navigation'});
+ ]),region:'navigation'});
+ if(state.fault)rows.push({...compact('menu-fault',state.fault),region:'navigation'});
  // Schema 347 tutorial: Core's ChooseStoryteller step (Options, storyteller
  // settings) hands the game to a real storyteller and ends the tutorial.
  if(world&&tutorialMode347(world))rows.push(compact('menu-storyteller','Narrateur : Tuteur (tutoriel)',[
@@ -997,25 +999,26 @@ function menuPanel(state:NativeUiState,actions:NativeUiActions):NativePage {
   rows.push(compact('menu-storyteller',`Narrateur : ${narrator}`,[],`${difficulty} · Paramètres actifs de la partie.`));
  }
  const saved=state.saves,named=saved.filter(save=>save.kind==='named').length,automatic=saved.filter(save=>save.kind==='auto').length;
- rows.push(compact('menu-saves','Sauvegardes',[
+ rows.push({...compact('menu-saves','Sauvegardes',[
   ...(actions.openSaveManager?[menuAction('native-manage-saves','Gérer les sauvegardes',()=>host?.openSaveManager?.(),state.busy)]:[]),
   menuAction('menu-copies-toggle',menuView.copies?'Masquer les copies':'Copies disponibles ('+saved.length+')',()=>{menuView.copies=!menuView.copies;back();},state.busy),
- ],String(named)+' nommée'+(named===1?'':'s')+' · '+automatic+' automatique'+(automatic===1?'':'s')+' · '+saved.length+' copies au total.'));
+  menuAction('menu-export','Exporter',fresh=>{if(fresh.hasGame&&!fresh.fault)return host?.exportSave();},state.busy||!state.hasGame||!!state.fault),
+ ],String(named)+' nommée'+(named===1?'':'s')+' · '+automatic+' automatique'+(automatic===1?'':'s')+' · '+saved.length+' au total'),presentation:'summary'});
  if(menuView.copies){
   if(!saved.length)rows.push(compact('menu-copies-empty','Aucune copie disponible.'));
   for(const save of saved)rows.push({...row('menu-save-'+save.key,save.label,({manual:'Manuelle',recovery:'Colonie précédente',named:'Nommée',auto:'Automatique'} as const)[save.kind],save.detail),presentation:'plain',compact:true});
  }
- if(actions.openOptions)rows.push({...compact('native-menu-details','',[menuAction('native-options','Options',()=>host?.openOptions?.(),state.busy)]),region:'navigation'});
- rows.push(compact('menu-extra','Autres commandes',[
-  menuAction('menu-export','Exporter',fresh=>{if(fresh.hasGame&&!fresh.fault)return host?.exportSave();},state.busy||!state.hasGame||!!state.fault),
+ const settings=[
+  ...(actions.openOptions?[menuAction('native-options','Options',()=>host?.openOptions?.(),state.busy)]:[]),
   ...(actions.openHelp?[menuAction('native-help','Aide',()=>host?.openHelp?.(),state.busy)]:[]),
- ]));
+ ];
+ if(settings.length)rows.push({...compact('native-menu-details','',settings),region:'navigation'});
  const exchanges:NativeControl[]=[
   ...(actions.openVisitorTrade?[menuAction('native-visitor-trade','Visiteurs et commerce',()=>host?.openVisitorTrade?.(),state.busy)]:[]),
   ...(actions.openOrbitalTrade?[menuAction('native-orbital-trade','Commerce orbital',()=>host?.openOrbitalTrade?.(),state.busy)]:[]),
   ...(world&&world.schemaVersion>=298&&isCorePhysicalSchema297(world.schemaVersion)&&actions.openFactionComms298?[menuAction('native-faction-comms298','Communications de faction',()=>host?.openFactionComms298?.(),state.busy)]:[]),
  ];
- if(exchanges.length)rows.push(compact('native-menu-trade','Échanges',exchanges));
+ if(exchanges.length)rows.push({...compact('native-menu-trade','Échanges',exchanges),presentation:'record'});
  rows.push({...compact('menu-new','',[
   menuAction('menu-create','Nouvelle colonie',()=>host?.front('create'),state.busy),
   menuAction('menu-home','Accueil',()=>host?.front('home'),state.busy),
@@ -1027,9 +1030,7 @@ function menuPanel(state:NativeUiState,actions:NativeUiActions):NativePage {
   if(menuView.legacy)rows.push(...legacy);
  }
  const close=narrativeGuard(()=>host?.panel(null));
- return {id:'menu',title:'Menu',contentKey:identity,layout:'menu',forcePause:true,width:NATIVE_MENU.width,height:NATIVE_MENU.height,rows,actions:[
-  menuAction('menu-resume','Reprendre',fresh=>{if(!fresh.fault)return host?.panel(null);},state.busy||!!state.fault),
- ],onClose:close};
+ return {id:'menu',title:'Menu',contentKey:identity,layout:'menu',forcePause:true,width:NATIVE_MENU.width,height:NATIVE_MENU.height,rows,onClose:close};
 }
 
 

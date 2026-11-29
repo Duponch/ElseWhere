@@ -42,6 +42,7 @@ export interface NativeRowBox {
   /** Text lane stays clear of actions arranged beside the same record. */
   textWidth:number;inlineActions:boolean;matrixTail?:boolean;
   labelLines:string[];valueLines:string[];matrix:boolean;controls:NativeControlBox[];
+  inset?:{tone:'record'|'summary';padding:number;textTop:number};
   /** Optional explicitly sized input, in the same page coordinates as controls. */
   inputRect?:NativeRect;
   /** Laid out Bio card, card points from (x, top). */
@@ -203,8 +204,53 @@ export function flowNativeControls(controls:readonly NativeControl[],rect:Native
   }
   return {controls:boxes,height:y-rect.y+lineHeight};
 }
-/** Paper between a record's frame and the actions placed inside it. */
-const RECORD_INSET=6;
+/** A framed row measures and paints against the same inner rectangle. */
+function insetRowBox(row:NativeRow,tone:'record'|'summary',x:number,top:number,width:number,measure:TextMeasure):NativeRowBox{
+  const padding=Math.min(NATIVE_SPACE.inset,width/8),left=x+padding,inner=Math.max(1,width-padding*2),gap=NATIVE_SPACE.button;
+  const actions=row.controls??[],fieldHeight=NATIVE_INPUT.freeHeight;
+  const pitchGap=row.input?gap:NATIVE_UI.gap;
+  const actionWidth=actions.reduce((sum,control,index)=>sum+(row.input?fieldHeight:naturalWidth(control,measure,control.presentation??'button'))+(index?pitchGap:0),0);
+  const showValue=!!row.value&&row.input?.value!==row.value&&!(actions.length===1&&actions[0]?.select&&actions[0].label===row.value);
+  const labelNatural=measure(row.label,NATIVE_UI.body,!!row.value);
+  const fieldLabel=Math.min(row.labelWidth??labelNatural+2,inner*.5);
+  const fieldRoom=inner-actionWidth-(actions.length?gap:0);
+  const fieldInline=!!row.input&&fieldRoom>=fieldLabel+72+gap;
+  const inlineActions=!row.input&&actions.length>0&&actions.length<=2&&(!row.controlStyle||row.controlStyle==='button')&&inner-actionWidth-gap>=112;
+  const textWidth=row.input&&fieldInline?fieldLabel:inlineActions?inner-actionWidth-gap:inner;
+  const labelWidth=showValue?Math.min(row.labelWidth??labelNatural+3,textWidth*.62):textWidth;
+  const labelLines=row.label?infoWrap(row.label,Math.max(1,labelWidth),measure):[];
+  const valueLines=showValue?infoWrap(row.value!,Math.max(1,textWidth-labelWidth-gap),measure):[];
+  const detailLines=row.detail?infoWrap(row.detail,textWidth,measure):[];
+  const textHeight=Math.max(labelLines.length,valueLines.length)*NATIVE_UI.line+(detailLines.length?detailLines.length*NATIVE_LEADING+(labelLines.length||valueLines.length?NATIVE_SPACE.row:0):0);
+  let height=textHeight,controlTop=0,controls:NativeControlBox[]=[];
+  let inputRect:NativeRect|undefined,textTop=padding;
+  if(row.input){
+    const fieldTop=fieldInline?Math.max(0,(textHeight-fieldHeight)/2):textHeight+(textHeight?NATIVE_SPACE.row:0);
+    const fieldStart=fieldInline?textWidth+gap:0;
+    const actionsInline=fieldRoom-fieldStart>=52;
+    const fieldWidth=Math.min(NATIVE_INPUT.freeMaxWidth,Math.max(1,(actionsInline?fieldRoom:inner)-fieldStart));
+    inputRect={x:left+fieldStart,y:top+padding+fieldTop,width:fieldWidth,height:fieldHeight};
+    controlTop=padding+fieldTop;
+    if(actionsInline){
+      controls=actions.map((control,index)=>({control,style:'button',x:inputRect!.x+fieldWidth+gap+index*(fieldHeight+gap),y:top+controlTop,width:fieldHeight,height:fieldHeight}));
+    }else if(actions.length){
+      controlTop+=fieldHeight+NATIVE_SPACE.row;
+      controls=flowNativeControls(actions,{x:left,y:top+controlTop,width:inner,height:0},measure).controls;
+    }
+    height=Math.max(textHeight,fieldTop+fieldHeight,...controls.map(control=>control.y+control.height-top-padding));
+    if(fieldInline)textTop+=Math.max(0,(fieldHeight-textHeight)/2);
+  }else if(actions.length){
+    const flow=flowNativeControls(actions,{x:inlineActions?left+textWidth+gap:left,y:0,width:inlineActions?actionWidth:inner,height:0},measure,row.controlStyle??'button');
+    controlTop=padding+(inlineActions?Math.max(0,(textHeight-flow.height)/2):textHeight+(textHeight?gap:0));
+    controls=flow.controls;
+    for(const control of controls)control.y+=top+controlTop;
+    height=inlineActions?Math.max(textHeight,flow.height):controlTop-padding+flow.height;
+    if(inlineActions)textTop+=Math.max(0,(flow.height-textHeight)/2);
+  }
+  return {row,x,top,width,height:height+padding*2,labelWidth,textWidth,inlineActions,matrix:false,
+    labelLines,valueLines,detailLines,controls,controlTop,controlHeight:controls[0]?.height??fieldHeight,
+    controlColumns:controls.filter(control=>control.y===controls[0]?.y).length,inputRect,inset:{tone,padding,textTop}};
+}
 function rowBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasure,table:boolean,tileColumnLimit?:number,matrixTail=!!row.value,matrixWeights?:readonly number[]|PawnTableSpec):NativeRowBox {
   if(row.tree)return storageTreeRowBox(row,x,top,width,measure);
   if(row.bio)return bioRowBox(row,x,top,measure);
@@ -212,11 +258,12 @@ function rowBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasu
   if(row.controls?.length===1&&row.controls[0]!.slider)return sliderRowBox(row,x,top,width,measure);
   const matrix=!!row.compact&&!!row.controls?.length&&table;
   const isTabs=row.controlStyle==='tab'||row.id==='pawn-tabs'||row.id==='health-tabs';
+  const inset=row.presentation==='summary'?'summary':row.presentation==='record'||row.presentation!=='plain'&&!!row.label&&!!row.controls?.length?'record':undefined;
+  if(inset&&!matrix&&!row.columns&&!row.meter&&!isTabs)return insetRowBox(row,inset,x,top,width,measure);
   const rowControls=row.controls??[],onlyButtons=!row.label&&!row.value&&!row.detail||isTabs;
   const actionWidth=rowControls.reduce((total,control,index)=>total+naturalWidth(control,measure,control.presentation??'button')+(index?NATIVE_UI.gap:0),0);
   const inlineActions=!matrix&&!row.input&&!row.meter&&!onlyButtons&&rowControls.length>0&&rowControls.length<=2&&(!row.controlStyle||row.controlStyle==='button')&&actionWidth<=Math.min(width*.65,width-140);
-  // Actions beside a record stay inside its painted frame (`RECORD_INSET`).
-  const textWidth=inlineActions?width-actionWidth-14-RECORD_INSET:width;
+  const textWidth=inlineActions?width-actionWidth-14:width;
   const selectValue=!matrix&&rowControls.length===1&&!!rowControls[0]?.select&&rowControls[0].label===row.value;
   const labelWidth=row.labelWidth??(matrix?104:selectValue?textWidth:Math.min(180,textWidth*.43));
   let labelLines=wrapNativeText(row.label,row.value||row.input||row.meter?labelWidth:textWidth,measure,NATIVE_UI.body);
@@ -239,7 +286,7 @@ function rowBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasu
     const plainFlow=onlyButtons&&!!row.controlStyle;
     if(inlineActions){
       controlTop=6;
-      const flow=flowNativeControls(row.controls,{x:x+width-actionWidth-RECORD_INSET,y:top+controlTop,width:actionWidth,height:0},measure);
+      const flow=flowNativeControls(row.controls,{x:x+width-actionWidth,y:top+controlTop,width:actionWidth,height:0},measure);
       controls=flow.controls;controlHeight=controls[0]?.height??NATIVE_UI.button;controlColumns=controls.length;
       height=Math.max(height+(detailLines.length?detailLines.length*18+4:0),flow.height+12);
     }else{
@@ -252,7 +299,6 @@ function rowBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasu
     }
   }
   if(detailLines.length&&!row.controls?.length)height+=detailLines.length*18+4;
-  if(row.presentation==='record'&&!row.meter&&!isTabs&&!matrix)height+=8;
   return {row,x,top,width,height,labelWidth,controlTop,controlHeight,controlColumns,detailLines,labelLines,valueLines,matrix,controls,textWidth,inlineActions,matrixTail};
 }
 /** The caption and the draggable track have separate lanes, including on
@@ -895,33 +941,37 @@ function factionsPage(page:NativePage,viewport:{width:number;height:number},meas
       navigation:{...body,width:nameWidth,contentHeight},catalogue:{...body,x:pad+nameWidth,width:contentWidth-nameWidth,contentWidth:spec.total-nameWidth,contentHeight}},
     actions:actionFlow.controls.map(control=>({...control,y:height-header-footer+horizontalReserve+pad+control.y}))};
 }
-/** MainTabWindow_Menu: a right-anchored 450 × 390 paper. The 170-point
- * primary game actions stay separate from the 145-point supplementary lane.
- * The latter holds Elsewhere's extra game/help tools, not fake web links. */
+/** Core's in-game command column and Elsewhere's save and exchange dossier.
+ * On a narrow screen both read in order in a single scroll region. */
 function menuPage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox{
- const m=NATIVE_MENU,pad=NATIVE_UI.padding,header=48,bottom=NATIVE_UI.bottom+10;
- const width=Math.max(1,Math.min(m.width,viewport.width-24)),height=Math.max(1,Math.min(m.height,viewport.height-bottom-12)),inner=Math.max(1,width-pad*2);
- const space=Math.max(0,height-header-pad),split=inner>=m.primaryWidth+m.columnGap+m.secondaryWidth+24;
- const actionFlow=flowNativeControls(page.actions??[],{x:pad,y:0,width:inner,height:0},measure);
- const needed=actionFlow.height? actionFlow.height+8:0,overflow=needed>space/3,footer=overflow?0:needed;
- const room=Math.max(0,space-footer),body={x:pad,y:header,width:split?m.primaryWidth+12:inner,height:room};
+ const m=NATIVE_MENU,bottom=NATIVE_UI.bottom+10,gap=NATIVE_SPACE.section+NATIVE_SPACE.inset;
+ const width=Math.max(1,Math.min(m.width,viewport.width-24)),height=Math.max(1,Math.min(m.height,viewport.height-bottom-12));
+ const pad=Math.min(NATIVE_SPACE.window,width/8,height/8),header=Math.min(56,height/3),inner=Math.max(1,width-pad*2-NATIVE_SCROLL.lane);
+ const room=Math.max(1,height-header-pad),split=inner>=m.primaryWidth+gap+m.secondaryMin;
+ const body={x:pad,y:header,width:split?m.primaryWidth:inner,height:room};
  const regions:Partial<Record<NativeRegion,NativeRegionBox>>={navigation:{...body,contentHeight:0}};
- if(split)regions.details={x:pad+m.primaryWidth+m.columnGap,y:header,width:m.secondaryWidth+12,height:room,contentHeight:0};
+ if(split)regions.details={x:pad+m.primaryWidth+gap,y:header,width:inner-m.primaryWidth-gap,height:room,contentHeight:0};
  const rows:NativeRowBox[]=[];
- const items=overflow&&page.actions?.length?[...page.rows,{id:'menu-overflow-actions',label:'',region:'navigation' as const,controls:page.actions}]:page.rows;
- for(const row of [...items.filter(row=>row.region==='navigation'),...items.filter(row=>row.region!=='navigation')]){
-  const key=split&&row.region!=='navigation'?'details':'navigation',region=regions[key]!,display={...row,region:key as NativeRegion},top=region.contentHeight,w=Math.max(1,region.width-12);
-  const box=rowBox({...display,controls:undefined},region.x,top,w,measure,false);
-  box.row=display;
-  if(row.controls?.length){
-   const labelHeight=row.label||row.value||row.detail?box.height+4:0;
-   box.controls=row.controls.map((control,index)=>({control,style:'button',x:region.x,y:top+labelHeight+index*(m.optionHeight+m.optionGap),width:w,height:m.optionHeight}));
-   box.height=labelHeight+row.controls.length*(m.optionHeight+m.optionGap)-m.optionGap;box.controlTop=labelHeight;box.controlHeight=m.optionHeight;box.controlColumns=1;
+ for(const row of [...page.rows.filter(row=>row.region==='navigation'),...page.rows.filter(row=>row.region!=='navigation')]){
+  const primary=row.region==='navigation',key=split&&!primary?'details':'navigation',region=regions[key]!;
+  const top=region.contentHeight,display={...row,region:key as NativeRegion};
+  const box=rowBox(display,region.x,top,region.width,measure,false);
+  if(primary&&row.controls?.length&&!row.label&&!row.detail){
+   const pitch=m.optionHeight+NATIVE_SPACE.button;
+   box.controls=row.controls.map((control,index)=>({control,style:'button',x:region.x,y:top+index*pitch,width:region.width,height:m.optionHeight}));
+   box.height=row.controls.length*pitch-NATIVE_SPACE.button;
+   box.controlTop=0;box.controlHeight=m.optionHeight;box.controlColumns=1;
   }
-  rows.push(box);region.contentHeight=top+box.height+m.optionGap;
+  // The buttons share the menu's retained paint. These boxes own the same
+  // hits, hints, focus and scroll clipping as separately extruded controls.
+  for(const control of box.controls)control.hitOnly=true;
+  rows.push(box);region.contentHeight=top+box.height+(primary?NATIVE_SPACE.section:NATIVE_SPACE.button);
  }
- const actions=overflow?[]:actionFlow.controls.map(control=>({...control,x:Math.floor((width-control.width)/2),y:height-pad-footer-header+4+control.y}));
- return {x:Math.max(0,viewport.width-width-12),y:viewport.height-bottom-height,width,height,header,footer:pad+footer,body,contentHeight:regions.navigation!.contentHeight,rows,regions,actions,layout:'menu'};
+ for(const [key,region] of Object.entries(regions)){
+  const last=rows.findLast(row=>row.row.region===key);
+  region.contentHeight=last?last.top+last.height:0;
+ }
+ return {x:Math.max(0,viewport.width-width-12),y:viewport.height-bottom-height,width,height,header,footer:pad,body,contentHeight:regions.navigation!.contentHeight,rows,regions,actions:[],layout:'menu'};
 }
 /** World navigation is independent from the long catalogue and the globe. */
 function worldPage(page:NativePage,viewport:{width:number;height:number},measure:TextMeasure):NativePageBox {
@@ -1017,11 +1067,13 @@ function filesPage(page:NativePage,viewport:{width:number;height:number},measure
   // the records, independently of selection and list scroll.
   const toolbar:NativeRowBox[]=[];let toolbarNeed=0;
   for(const row of page.rows.filter(row=>row.region==='toolbar')){
-    const box=rowBox(row,pad,toolbarNeed,usable,measure,false);
-    if(row.input&&row.controls?.length===1){
+    const nameControls=row.input&&row.controls?.length===1?row.controls:undefined;
+    const box=rowBox(nameControls?{...row,presentation:'plain'}:row,pad,toolbarNeed,usable,measure,false);
+    box.row=row;
+    if(nameControls){
       const h=Math.max(1,Math.min(m.nameFieldHeight,space*.3)),fieldGap=Math.min(m.nameFieldGap,usable*.08),fieldWidth=Math.max(1,Math.min(m.nameFieldWidth,usable-fieldGap-Math.min(120,usable*.35)));
       box.height=h;box.labelLines=[];box.detailLines=[];box.valueLines=[];box.labelWidth=0;box.controlTop=0;box.controlHeight=h;
-      box.inputRect={x:pad,y:toolbarNeed,width:fieldWidth,height:h};box.controls=[{control:row.controls[0]!,style:'button',x:pad+fieldWidth+fieldGap,y:toolbarNeed,width:Math.max(1,usable-fieldWidth-fieldGap),height:h}];
+      box.inputRect={x:pad,y:toolbarNeed,width:fieldWidth,height:h};box.controls=[{control:nameControls[0]!,style:'button',x:pad+fieldWidth+fieldGap,y:toolbarNeed,width:Math.max(1,usable-fieldWidth-fieldGap),height:h}];
     }
     toolbar.push(box);toolbarNeed+=box.height+4;
   }
@@ -1085,11 +1137,12 @@ function tradeRowBox(row:NativeRow,x:number,top:number,width:number,visibleHeigh
 /** Search and its actual native select controls share the wide toolbar. On
  * a small sheet the input is on its own line, not under a 26-point button. */
 function tradeSearchBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasure):NativeRowBox {
-  const box=rowBox(row,x,top,width,measure,false),count=row.controls?.length??0,stack=width<500,gap=Math.min(8,width*.025),height=32;
-  const actionWidth=Math.max(1,Math.min(164,(width-(stack?0:Math.min(270,width*.46))-gap*(count+(stack?-1:0)))/Math.max(1,count))),actionsWidth=count*actionWidth+Math.max(0,count-1)*gap;
-  const fieldWidth=stack?width:Math.max(1,width-actionsWidth-gap),left=stack?x:x+fieldWidth+gap;
-  box.height=height+(stack?height+gap:0);box.controlHeight=height;box.controlTop=stack?height+gap:0;box.labelLines=[];box.detailLines=[];box.valueLines=[];box.labelWidth=0;
-  box.inputRect={x,y:top,width:fieldWidth,height};box.controls=(row.controls??[]).map((control,index)=>({control,style:'button',x:left+index*(actionWidth+gap),y:top+box.controlTop,width:actionWidth,height}));
+  const box=rowBox(row,x,top,width,measure,false),count=row.controls?.length??0,pad=box.inset?.padding??0,inner=width-2*pad;
+  const stack=inner<500,gap=Math.min(NATIVE_SPACE.button,inner*.025),height=32;
+  const actionWidth=Math.max(1,Math.min(164,(inner-(stack?0:Math.min(270,inner*.46))-gap*(count+(stack?-1:0)))/Math.max(1,count))),actionsWidth=count*actionWidth+Math.max(0,count-1)*gap;
+  const fieldWidth=stack?inner:Math.max(1,inner-actionsWidth-gap),left=x+pad+(stack?0:fieldWidth+gap);
+  box.height=2*pad+height+(stack?height+gap:0);box.controlHeight=height;box.controlTop=pad+(stack?height+gap:0);box.labelLines=[];box.detailLines=[];box.valueLines=[];box.labelWidth=0;
+  box.inputRect={x:x+pad,y:top+pad,width:fieldWidth,height};box.controls=(row.controls??[]).map((control,index)=>({control,style:'button',x:left+index*(actionWidth+gap),y:top+box.controlTop,width:actionWidth,height}));
   return box;
 }
 
@@ -1180,7 +1233,7 @@ function infoPage(page:NativePage,viewport:{width:number;height:number},measure:
   const closeX=search&&width<620?width-pad-closeWidth:(width-closeWidth)/2;
   const actions=(page.actions??[]).map((control):NativeControlBox=>({control,style:'button',x:closeX,y:buttonY-header,width:closeWidth,height:buttonHeight}));
   if(search){
-    const w=Math.max(1,Math.min(m.searchWidth,closeX-pad-8)),h=Math.min(m.searchHeight,buttonHeight),y=buttonY+(buttonHeight-h)/2,box=rowBox(search,pad,y-header,w,measure,false);
+    const w=Math.max(1,Math.min(m.searchWidth,closeX-pad-8)),h=Math.min(m.searchHeight,buttonHeight),y=buttonY+(buttonHeight-h)/2,box=rowBox({...search,presentation:'plain'},pad,y-header,w,measure,false);
     const clear=search.controls?.[0],clearWidth=clear?Math.min(h,w*.24):0,gap=clear?Math.min(4,w*.04):0;
     box.height=h;box.labelLines=[];box.valueLines=[];box.inputRect={x:pad,y:y-header,width:Math.max(1,w-clearWidth-gap),height:h};
     box.controls=clear?[{control:clear,style:'icon',x:pad+w-clearWidth,y:y-header,width:clearWidth,height:h}]:[];
@@ -1390,7 +1443,7 @@ function setupPage(page:NativePage,viewport:{width:number;height:number},measure
         if(profile==='world'&&key==='details'){
           pitchGap=s.dossierGap;
           // An installed faction: one compact band, its action centred in it.
-          if(box.inlineActions&&row.controls?.length===1){const h=28;box.height=h+8;box.controlTop=4;box.controlHeight=h;Object.assign(box.controls[0]!,{y:box.top+4,height:h});pitchGap=4;}
+          if(box.inset)pitchGap=NATIVE_SPACE.row;
         }
         if(core&&key==='catalogue'&&row.controls?.length===1&&!row.label&&!row.value&&!row.input&&(profile==='scenario'||profile==='story'||profile==='pawns'&&row.controls[0]!.portraitUrl)){
           const nominal=profile==='scenario'?m.scenarioHeight:profile==='story'?m.storytellerHeight:m.rosterHeight,controlHeight=Math.max(1,Math.min(nominal-8,region.height)),controlTop=(nominal-controlHeight)/2;
@@ -1521,8 +1574,8 @@ function messagePage(page:NativePage,viewport:{width:number;height:number},measu
  * the record's right (inset from its frame), centred on the row; the label and
  * value share the rest, the label taking the width it needs before wrapping. */
 function alignOptionControls(box:NativeRowBox,lane:number,measure:TextMeasure):void{
-  const inset=NATIVE_SPACE.inset,gap=NATIVE_SPACE.button,count=box.controls.length,each=(lane-gap*(count-1))/count,right=box.x+box.width-inset;
-  const row=box.row,textWidth=Math.max(60,box.width-lane-inset-14);
+  const inset=box.inset?.padding??NATIVE_SPACE.inset,gap=NATIVE_SPACE.button,count=box.controls.length,each=(lane-gap*(count-1))/count,right=box.x+box.width-inset;
+  const row=box.row,textWidth=Math.max(60,box.width-lane-2*inset-gap);
   const value=row.value?Math.min(measure(row.value,NATIVE_UI.body)+8,textWidth*.45):0;
   const labelWidth=row.value?Math.max(60,Math.min(measure(row.label,NATIVE_UI.body)+10,textWidth-value-8)):textWidth;
   box.textWidth=textWidth;box.labelWidth=labelWidth;
@@ -1534,9 +1587,10 @@ function alignOptionControls(box:NativeRowBox,lane:number,measure:TextMeasure):v
     box.labelWidth=textWidth;box.labelLines=wrapNativeText(row.label,textWidth,measure,NATIVE_UI.body);
     box.detailLines=wrapNativeText(row.value,textWidth,measure,NATIVE_UI.small);box.valueLines=[];
   }
-  const textHeight=Math.max(box.labelLines.length,box.valueLines.length,1)*NATIVE_UI.line+8+(box.detailLines.length?box.detailLines.length*18+4:0);
+  const textHeight=Math.max(box.labelLines.length,box.valueLines.length,1)*NATIVE_UI.line+(box.detailLines.length?box.detailLines.length*NATIVE_LEADING+NATIVE_SPACE.row:0);
   const controlHeight=box.controls[0]!.height;
-  box.height=Math.max(textHeight,controlHeight+12)+(row.presentation==='record'?8:0);
+  box.height=Math.max(textHeight,controlHeight)+2*inset;
+  if(box.inset)box.inset.textTop=(box.height-textHeight)/2;
   box.controlTop=(box.height-controlHeight)/2;box.controlColumns=count;
   box.controls.forEach((control,index)=>{control.x=right-lane+index*(each+gap);control.width=each;control.y=box.top+box.controlTop;});
 }
@@ -1580,7 +1634,7 @@ function optionsPage(page:NativePage,viewport:{width:number;height:number},measu
     const row={...source,region:'details' as const,...source.labelWidth===undefined&&(source.value||source.input)&&details.width>=360?{labelWidth:Math.min(230,Math.floor(details.width*.52))}:{}},rowTop=details.y-header+top;
     const box=rowBox(row,details.x,rowTop,details.width,measure,false);
     if(box.inlineActions&&box.controls.length&&!row.input&&details.width-controlLane>=120)alignOptionControls(box,controlLane,measure);
-    if(row.input){
+    if(row.input&&!box.inputRect){
       const count=box.controls.length,tail=count?count*28+6:0,remaining=details.width-box.labelWidth-tail-14;
       if(remaining>=55)box.inputRect={x:details.x+box.labelWidth+8,y:rowTop+3,width:remaining,height:26};
       else{
@@ -1660,7 +1714,7 @@ export function layoutNativePage(page:NativePage,viewport:{width:number;height:n
     return {x,y:viewport.height-NATIVE_UI.bottom-12-height-(page.palette==='orders'?54:0),width,height,header:0,footer:0,body,contentHeight:height,rows,layout,regions:{catalogue:{...body,contentHeight:height,contentWidth}},actions:[]};
   }
   let requested=requestedWidth(page,layout==='inspector'?680:layout==='tools'?350:760);
-  if(page.id==='menu')requested=450;if(page.id==='history')requested=720;if(page.id==='animals')requested=900;
+  if(page.id==='history')requested=720;if(page.id==='animals')requested=900;
   const width=Math.min(Math.max(220,Math.min(requested,viewport.width-32)),Math.max(1,viewport.width-24)),pad=NATIVE_UI.padding;
   const visual=nativeVisualWidth(page,width),contentWidth=width-pad*2-(visual?visual+10:0)-12,bodyX=pad+visual+(visual?10:0);
   const matrixColumns=layout==='table'?Math.max(0,...page.rows.map(row=>row.columns?.length??0)):0;

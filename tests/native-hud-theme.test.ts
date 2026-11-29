@@ -1,10 +1,29 @@
 import {expect,test} from 'vitest';
-import {PALETTE,seededRandom} from '../src/ui3d/prototype-art';
-import {NATIVE_INK} from '../src/ui3d/native-ui-scale';
+import {applyCardboardUiTheme,PALETTE,seededRandom} from '../src/ui3d/prototype-art';
+import {applyNativeInkTheme,NATIVE_INK} from '../src/ui3d/native-ui-scale';
 import {drawNativeColonistBand379} from '../src/ui3d/native-colonist-card-379';
 import {NativeLetterStack} from '../src/ui3d/native-letter-stack';
 import {LETTER_CLASSES_352} from '../src/sim/letters-352';
-import {readableUiInk,uiContrast} from '../src/ui3d/ui-theme';
+import {DEFAULT_UI_THEME,UI_THEME_PRESETS,readableUiInk,uiContrast} from '../src/ui3d/ui-theme';
+
+test('the persisted dark preset supplies readable inks for each reading surface and restores the paper palette',()=>{
+  const paper={...PALETTE},ink={...NATIVE_INK},dark=UI_THEME_PRESETS[1]!.theme;
+  try{
+    applyNativeInkTheme(dark);applyCardboardUiTheme(dark);
+    const surfaces=[PALETTE.sheetPaper,NATIVE_INK.recordFill,NATIVE_INK.summaryFill,NATIVE_INK.menuPaper,NATIVE_INK.tooltipPaper,PALETTE.inputPaper];
+    for(const surface of surfaces){
+      for(const color of [NATIVE_INK.text,NATIVE_INK.subtle,NATIVE_INK.richValue,NATIVE_INK.richItem,NATIVE_INK.richWarning,NATIVE_INK.sectionTitle]){
+        expect(uiContrast(color,surface)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    for(const surface of [NATIVE_INK.buttonFill,NATIVE_INK.buttonActive,NATIVE_INK.researchDone,NATIVE_INK.researchActive,NATIVE_INK.researchLocked,NATIVE_INK.gaugeBack]){
+      expect(uiContrast(NATIVE_INK.text,surface)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(uiContrast(NATIVE_INK.disabled,PALETTE.kraftLight)).toBeGreaterThanOrEqual(4.5);
+    expect(new Set(surfaces).size).toBe(surfaces.length);
+  }finally{applyNativeInkTheme(DEFAULT_UI_THEME);applyCardboardUiTheme(DEFAULT_UI_THEME);}
+  expect(PALETTE).toEqual(paper);expect(NATIVE_INK).toEqual(ink);
+});
 
 test('colonist card surfaces read the current theme while portrait pigments and mood colours keep their meaning',()=>{
   const previous={...PALETTE},gaugeBack=NATIVE_INK.gaugeBack,styles:string[]=[];

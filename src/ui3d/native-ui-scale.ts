@@ -1,4 +1,4 @@
-import {isDefaultUiTheme,mixUiColor,readableUiInk,uiInkWash,uiTintedSurface,type UiTheme} from './ui-theme';
+import {isDarkUiTheme,isDefaultUiTheme,mixUiColor,readableUiInk,uiInkWash,uiTintedSurface,type UiTheme} from './ui-theme';
 /** One scale for the whole native interface, in RimWorld interface points
  * (`Text`, `GenUI`, `Window`, `Widgets`, `CharacterCardUtility`,
  * `InspectPaneUtility`). A point is a logical pixel; the player's interface
@@ -108,15 +108,48 @@ const DEFAULT_NATIVE_INK={
   gaugeHunger:'#b89c5a',
   richPerson:'#795121',richItem:'#456444',richAction:'#86532f',richValue:'#754e76',richWarning:'#9b3e32',
   activity:'#a54500',
+  recordFill:'rgba(255,251,235,.38)',summaryFill:'rgba(217,153,62,.12)',recordEdge:'rgba(122,95,58,.28)',
+  recordMark:'#92a287',summaryMark:'#bd8b45',titleLine:'#b58b4a',rowRule:'rgba(103,76,38,.17)',
+  sectionRule:'rgba(103,76,38,.35)',tableRule:'rgba(58,44,29,.3)',inputSelection:'#d9ae68',
+  researchLink:'#7b7259',researchLinkSelected:'#986b2e',
+  researchDone:'#a9bf86',researchActive:'#e0bb6a',researchLocked:'#9fb6c2',
+  menuPaper:'#f3ead6',tooltipPaper:'#f3ead6',
 } as const;
+/** Charcoal paper, cool slate recesses and warm pastel ink. Solid reading
+ * surfaces keep their contrast over the paper grain and over the map. */
+const DARK_NATIVE_INK:Record<keyof typeof DEFAULT_NATIVE_INK,string>={
+  text:'#f2ead9',subtle:'#cbc4b6',none:'#bfb8ab',disabled:'#b1ac9f',
+  sectionTitle:'#efca8b',royal:'#acd1e1',positive:'#bbd9a7',negative:'#f5aaa2',
+  painMedium:'#edcf86',painSevere:'#f2b985',good:'#bbd9a7',red:'#f5aaa2',enhanced:'#babdf1',
+  relation:'#cbc4b6',separator:'#cbc4b6',line:'#687475',
+  barFrame:'#c3bcae',barBack:'#171e24',barFill:'#8fc4b8',tickPassed:'#172524',tickAhead:'#b8c4c5',
+  marker:'#efca8b',arrow:'#c1d5d1',
+  panelFill:'#20292f',panelEdge:'#596568',buttonFill:'#34464c',buttonActive:'#53452f',buttonEdge:'#718184',
+  scrollTrack:'#344148',scrollThumb:'#839694',rowAlt:'#303b41',
+  chipFill:'#354249',chipEdge:'#627476',highlight:'#465452',highlightPlane:'#8cc9bd',skillFill:'#3b5555',
+  gaugeBack:'#171e24',gaugeHealth:'#bdc0aa',gaugeMood:'#8fc4b8',gaugeHunger:'#d1ab72',
+  richPerson:'#efca8b',richItem:'#bbd9a7',richAction:'#f2bc91',richValue:'#d9c1ea',richWarning:'#f5aaa2',
+  activity:'#f2bc91',
+  recordFill:'#303b41',summaryFill:'#39382e',recordEdge:'#596568',
+  recordMark:'#81ada3',summaryMark:'#c8a770',titleLine:'#c8a770',rowRule:'#455359',
+  sectionRule:'#596568',tableRule:'#58676b',inputSelection:'#526759',
+  researchLink:'#6f8686',researchLinkSelected:'#e1b776',
+  researchDone:'#536747',researchActive:'#755b35',researchLocked:'#475e68',
+  menuPaper:'#222d33',tooltipPaper:'#20292f',
+};
 export const NATIVE_INK:{-readonly [K in keyof typeof DEFAULT_NATIVE_INK]:string}={...DEFAULT_NATIVE_INK};
+let nativeInkDark=false;
+export const nativeDarkInk=():boolean=>nativeInkDark;
 export function applyNativeInkTheme(theme:UiTheme):void{
+ nativeInkDark=isDarkUiTheme(theme);
+ if(nativeInkDark){Object.assign(NATIVE_INK,DARK_NATIVE_INK);return;}
  Object.assign(NATIVE_INK,DEFAULT_NATIVE_INK);if(isDefaultUiTheme(theme))return;
  const bg=theme.background,ink=readableUiInk(theme.text,bg),subtle=readableUiInk(mixUiColor(ink,bg,.22),bg);
  const surface=(tint:string,t:number)=>uiTintedSurface(bg,ink,tint,t),wash=(alpha:number)=>uiInkWash(ink,alpha);
  const roles=['sectionTitle','royal','positive','negative','painMedium','painSevere','good','red','enhanced','richPerson','richItem','richAction','richValue','richWarning','activity'] as const;
  for(const role of roles)NATIVE_INK[role]=readableUiInk(DEFAULT_NATIVE_INK[role],bg);
  Object.assign(NATIVE_INK,{text:ink,subtle,none:subtle,disabled:subtle,relation:subtle,separator:subtle,line:wash(.45),barFrame:ink,barBack:surface(ink,.16),tickPassed:ink,tickAhead:subtle,marker:ink,arrow:ink,panelFill:wash(.06),panelEdge:wash(.5),buttonFill:surface(ink,.1),buttonActive:surface('#d9993e',.28),buttonEdge:wash(.7),scrollTrack:wash(.14),scrollThumb:wash(.5),rowAlt:wash(.07),chipFill:wash(.10),chipEdge:wash(.42),highlight:uiInkWash(readableUiInk('#b07a28',bg),.16),highlightPlane:readableUiInk('#b07a28',bg),skillFill:wash(.16),gaugeBack:surface(ink,.15),gaugeHealth:surface('#bdb39c',.55),gaugeMood:surface('#9fc4bc',.55),gaugeHunger:surface('#b89c5a',.55)});
+ Object.assign(NATIVE_INK,{menuPaper:bg,tooltipPaper:bg});
 }
 /** The canvas font of a role in the current family. */
 export function nativeFontPx(size:number,family:string,bold=false):string{return `${bold?NATIVE_FONT_WEIGHT.bold:NATIVE_FONT_WEIGHT.regular} ${size}px ${family}`;}

@@ -514,7 +514,11 @@ function mapRows():NativeRow[]{
  const planet=input.planet;if(!planet){rows.push(r('world-adopt','Géographie historique',undefined,'Adopter le circuit existant conserve les propriétaires actuels.',[b('world-adopt-action','Ouvrir le globe',()=>send({type:'planet-adopt'}))]));return rows;}
  rows.push(numberRow('world-tile','Numéro de case à inspecter',selectedTile??planet.homeTile,n=>{selectedTile=n;rootPage();},0,planetTileCount(planet)-1));
  const tile=selectedTile??planet.homeTile,value=planetTile(planet,tile);if(value)rows.push(r('world-selected-tile',tileLabel(tile),'meanTemperature'in value?`${value.meanTemperature.toFixed(1)} °C`:'',`Voisines : ${value.neighbours.join(', ')}`,[b('world-plan-generic','Estimer un trajet',()=>itinerary()),...campaignUIFacts(input)?.groups.filter(g=>'members'in g.state).map(g=>b(`world-route-group-${g.id}`,`Destination caravane ${g.id}`,()=>routeEditor(g.id,tile)))??[]]));
- for(const settlement of input.worldFactions?.settlements??[])rows.push(r(`world-settlement-${settlement.id}`,settlement.name,tileLabel(settlement.tile),input.worldFactions?.factions.find(f=>f.id===settlement.factionId)?.name,[b(`world-settlement-${settlement.id}-inspect`,'Inspecter la case',()=>{selectedTile=settlement.tile;rootPage();})]));
+ for(const settlement of input.worldFactions?.settlements??[]){
+  const faction=input.worldFactions?.factions.find(f=>f.id===settlement.factionId)?.name,tile=tileLabel(settlement.tile);
+  rows.push({...r(`world-settlement-${settlement.id}`,settlement.name,faction,tile,[b(`world-settlement-${settlement.id}-inspect`,'Inspecter la case',()=>{selectedTile=settlement.tile;rootPage();})]),
+   hint:[settlement.name,tile,faction].filter(Boolean).join('\n')});
+ }
  for(const site of input.worldSites263?.entries??[])rows.push(r(`world-site-${site.id}`,nativeWorldSiteLabel263(site,effectiveCore297(input)),tileLabel(site.tile),'closed'in site&&site.closed?'Site clos':undefined,[b(`world-site-${site.id}-inspect`,'Inspecter la case',()=>{selectedTile=site.tile;rootPage();})]));
  return rows;
 }
@@ -598,7 +602,7 @@ function buildNativeWorldPage(next:NativeUiState,callbacks:NativeUiActions):Nati
    if(!row||!owned?.group||owned.group.id!==target.id)return;
    tab='groups';groupDetail(target.id);
   },{disabled:next.busy||!!next.fault||!shownAllowed(selected)});
-  rows.push({id:'world-quickjump',label:'Aller à',region:'navigation',presentation:'plain',compact:true,controls:[chooser,go]});
+ rows.push({id:'world-quickjump',label:'Aller à',region:'navigation',presentation:'record',compact:true,controls:[chooser,go]});
  }
  const preparation=state?.campProgress;if(preparation)rows.push(r('camp-preparation','Préparation de la carte locale',preparation.progress.phase,undefined,[b('camp-preparation-cancel','Annuler la préparation',()=>{if(!actions?.cancelCampEntry)throw Error('L’annulation de cette préparation est indisponible.');return actions.cancelCampEntry(preparation.id,preparation.groupId);},{disabled:!actions?.cancelCampEntry})]));
  const section=tab==='maps'?mapRows():tab==='groups'?groupRows():tab==='individual'?individualRows():factionRows();
@@ -664,7 +668,7 @@ function factionDossierPage(next:NativeUiState,callbacks:NativeUiActions,id:numb
    const current=(fresh.world??fresh.campaign)?.worldFactions,owner=current?.factions.find(value=>value.id===id&&!value.hidden),actual=current?.settlements.find(value=>value.id===target.id);
    if(!owner||!actual||actual.factionId!==target.factionId||actual.tile!==target.tile)return;
    selectedTile=actual.tile;changeTab('maps');
-  }))]),presentation:'plain',compact:true});
+  }))]),presentation:'record',compact:true});
  }
  if(!settlements.length)rows.push({id:'faction-detail-no-settlements',label:'Aucun établissement enregistré.',presentation:'plain',compact:true});
  return liveWorldPage({id:'faction-detail-'+id,title:faction.name,layout:'dialog',modal:true,width:820,rows,actions:[b('faction-detail-back','Retour aux factions',back)],onClose:back},next,callbacks,(fresh,host)=>factionDossierPage(fresh,host,id));

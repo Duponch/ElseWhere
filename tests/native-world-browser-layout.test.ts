@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import type {NativePage,NativeRow} from '../src/ui3d/native-contract';
 import {layoutNativePage,NATIVE_UI,type NativeRect} from '../src/ui3d/native-layout';
+import {NATIVE_SPACE} from '../src/ui3d/native-ui-scale';
 const measure=(text:string,size:number)=>text.length*size*.52;
 const control=(id:string,label=id)=>({id,label,onActivate:()=>{throw Error('Layout cannot activate navigation.');}});
 function page(count:number,globe:boolean):NativePage{return{id:'world',title:'Monde',subtitle:'Colonies, caravanes et lieux.',layout:'world',width:1120,height:740,
@@ -12,6 +13,22 @@ function page(count:number,globe:boolean):NativePage{return{id:'world',title:'Mo
   ...(globe?{visual:{kind:'planet'} as NonNullable<NativePage['visual']>}:{})};}
 function inside(outer:NativeRect,inner:NativeRect){expect(inner.x).toBeGreaterThanOrEqual(outer.x-.01);expect(inner.y).toBeGreaterThanOrEqual(outer.y-.01);expect(inner.x+inner.width).toBeLessThanOrEqual(outer.x+outer.width+.01);expect(inner.y+inner.height).toBeLessThanOrEqual(outer.y+outer.height+.01);}
 describe('World browser keeps navigation independently accessible',()=>{
+  it('shares one inset between number fields, flowing actions and painted records on both widths',()=>{
+    const source=page(1,true);
+    source.rows.push({id:'tile',label:'Numéro de case à inspecter',input:{value:'120',onCommit:()=>{}},
+      controls:[control('less','−'),control('more','+')]});
+    for(const width of [1600,480]){
+      const box=layoutNativePage(source,{width,height:900},false,measure);
+      for(const id of ['world-jump','map-0','tile']){
+        const item=box.rows.find(entry=>entry.row.id===id)!,pad=item.inset!.padding;
+        expect(pad).toBe(NATIVE_SPACE.inset);
+        const interior={x:item.x+pad,y:item.top+pad,width:item.width-2*pad,height:item.height-2*pad};
+        for(const target of item.controls)inside(interior,target);
+        if(item.inputRect)inside(interior,item.inputRect);
+        expect(Math.max(...[...item.controls,...(item.inputRect?[item.inputRect]:[])].map(target=>target.y+target.height))).toBeCloseTo(interior.y+interior.height);
+      }
+    }
+  });
   it('fits a short nonvisual list and preserves fixed navigation, every long row and its final scroll access',()=>{
     const view={width:1280,height:900},small=layoutNativePage(page(3,false),view,false,measure),long=layoutNativePage(page(45,false),view,false,measure);
     expect(small.height).toBeLessThan(long.height);expect(small.contentHeight).toBeLessThanOrEqual(small.body.height);expect(long.contentHeight).toBeGreaterThan(long.body.height);
