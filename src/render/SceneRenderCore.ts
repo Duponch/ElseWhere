@@ -1851,8 +1851,6 @@ export class SceneRenderCore {
 
   get followedPawnId():number|undefined {return this.rig.followedPawnId;}
   private readonly followPose={x:0,y:0,z:0,yaw:0};
-  private followDoorTick=0;
-  private readonly followDoorClosed=(id:number):boolean=>this.doors.blocksFollowView(id,this.followDoorTick);
   toggleFollowPawn(id:number):boolean {
     if(this.followedPawnId===id)return this.stopFollowingPawn();
     const world=this.world;
@@ -2308,10 +2306,8 @@ export class SceneRenderCore {
     if(followed!==undefined){
       if(!this.hostPort.selectionActive()&&!this.areaDrag&&this.world){
         this.moveCamera(dt,true);
-        if(this.pawns.sampleFollowPose(followed,this.followPose)){
-          this.followDoorTick=confirmedPresentationTick;
-          this.rig.updateFollow(this.followPose,dt,this.world,this.walls.collisionGrid,this.followDoorClosed,this.followDoorTick);
-        }
+        if(this.pawns.sampleFollowPose(followed,this.followPose))
+          this.rig.updateFollow(this.followPose,dt,this.world,this.walls.collisionGrid);
       }
     }else{
       if (!this.hostPort.selectionActive()) {

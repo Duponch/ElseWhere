@@ -613,7 +613,7 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
   if (owner.toggleFollowPawn && latest.selectedPawnIds.length===1 && canFollowPawn(world,pawn)) {
     const active=latest.followedPawnId===pawn.id,toggle=owner.toggleFollowPawn;
     actions.push({...control('follow-pawn',active?'Arrêter le suivi':'Suivre (caméra)',()=>toggle(pawn.id),false,active,
-      active?'Toits masqués pendant le suivi. Échap ou cette commande : revenir à la carte.':'Vue à la troisième personne. Molette pour zoomer, glissé droit ou flèches pour tourner et incliner.'),icon:'camera'});
+      active?'Toits masqués. Molette ou Page préc./suiv. : zoom. Glissé droit : orienter. Glissé milieu : monter ou descendre. Échap : revenir à la carte.':'Vue à la troisième personne. Molette : zoom. Glissé droit : orienter. Glissé milieu : monter ou descendre.'),icon:'camera'});
   }
   actions.push(control('inspect-info','i',()=>{subpage={kind:'info'};},false,false,'Informations : toutes les caractéristiques de ce personnage'));
   if (pawnTab) actions.push({ ...control('inspect-tab-close', 'Fermer l’onglet', () => { setNativeInspectorTab('none'); }), hint: 'Fermer l’onglet' });

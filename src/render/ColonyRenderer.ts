@@ -48,6 +48,7 @@ export class ColonyRenderer extends SceneRenderCore {
   private eyedropperPress:{pointerId:number;x:number;y:number;floor:CarpetFloor355}|undefined;
   private orderRightPress: {pointerId:number;x:number;y:number;at:number;tool:string;moved:boolean;dismissedArchitect:boolean} | null = null;
   private cameraOnlyPointer:number|undefined;
+  private followLift:{pointerId:number;y:number;pawnId:number}|undefined;
   /** Core Designator_Place.HandleRotationShortcuts: a middle press released within 0.15 s. */
   private middlePress:{pointerId:number;x:number;y:number;at:number}|null=null;
   /** Core MultiPawnGotoController: the right drag of several drafted colonists. */
@@ -77,7 +78,7 @@ export class ColonyRenderer extends SceneRenderCore {
     const point=this.edgePointer,width=innerWidth,height=innerHeight;
     const fullScreen=!!document.fullscreenElement||width>=screen.width&&height>=screen.height;
     // Sample pointer, UI and the bottom dwell on input/layout changes only.
-    if(!this.edgeScrollEnabled||!point||!fullScreen||document.hidden
+    if(!this.edgeScrollEnabled||!point||!fullScreen||document.hidden||this.followedPawnId!==undefined
       ||point.x>=EDGE_SCROLL.band&&point.x<=width-EDGE_SCROLL.band&&point.y>=EDGE_SCROLL.band&&point.y<=height-EDGE_SCROLL.bottomBand
       ||this.edgeScrollBlocked(point.x,point.y)){
       this.resetScreenEdgeScroll();return;
@@ -304,6 +305,18 @@ export class ColonyRenderer extends SceneRenderCore {
     document.removeEventListener('visibilitychange',this.onVisibility);
   }
   private onPointerDown = (event: PointerEvent): void => {
+    const pawnId=event.button===1&&event.isPrimary?this.followedPawnId:undefined;
+    if(pawnId!==undefined&&this.controls.enabled&&this.hostPort.canMoveCamera()
+      &&!this.areaDrag&&!this.eyedropperPress&&!this.gotoDrag&&!this.selectionInput.active){
+      event.stopImmediatePropagation();event.preventDefault();
+      this.keys.clear();
+      const canvas=this.renderer.domElement;
+      canvas.focus({preventScroll:true});
+      canvas.setPointerCapture(event.pointerId);
+      this.followLift={pointerId:event.pointerId,y:event.clientY,pawnId};
+      this.deferredHover.beginCamera(event);
+      return;
+    }
     if(this.beginCameraOnlyInput(event))return;
     this.setDesignationControl(event.ctrlKey);
     this.onInteractionCancel('interaction');
@@ -359,6 +372,7 @@ export class ColonyRenderer extends SceneRenderCore {
   };
   private onPointerUp = (event: PointerEvent): void => {
     this.deferredHover.release(event);
+    if(this.followLift?.pointerId===event.pointerId){this.followLift=undefined;return;}
     if(this.endCameraOnlyInput(event))return;
     const sample=this.eyedropperPress;if(sample&&sample.pointerId===event.pointerId&&event.button===0){
       this.eyedropperPress=undefined;this.pointerDown=null;
@@ -421,6 +435,17 @@ export class ColonyRenderer extends SceneRenderCore {
     if(cell)this.onContext(cell,event.clientX,event.clientY,event.shiftKey,actor);
   }
   private onPointerMove = (event: PointerEvent): void => {
+    const lift=this.followLift;
+    if(lift?.pointerId===event.pointerId){
+      if(!(event.buttons&4)){
+        this.followLift=undefined;
+        this.deferredHover.release(event);
+      }else if(this.followedPawnId===lift.pawnId&&this.controls.enabled){
+        this.rig.liftFollow(event.clientY-lift.y);
+        lift.y=event.clientY;
+      }
+      return;
+    }
     const goto=this.gotoDrag;
     if(goto){
       if(event.pointerId!==goto.pointerId)return;
@@ -469,6 +494,7 @@ export class ColonyRenderer extends SceneRenderCore {
     if (this.areaDrag) this.updateAreaPreview(); else {this.pointerDown = null;this.updateHover();}
   };
   private onPointerCancel = (event: PointerEvent): void => {
+    if(this.followLift?.pointerId===event.pointerId)this.followLift=undefined;
     if(this.eyedropperPress?.pointerId===event.pointerId)this.eyedropperPress=undefined;
     if(this.cameraOnlyPointer===event.pointerId)this.cameraOnlyPointer=undefined;
     if(this.middlePress?.pointerId===event.pointerId)this.middlePress=null;
@@ -496,7 +522,7 @@ export class ColonyRenderer extends SceneRenderCore {
     }
   };
   private onKeyUp = (event: KeyboardEvent): void => { this.keys.delete(event.code);if(event.code==='ShiftLeft')this.cameraBoost=false;if(event.key==='Control')this.setDesignationControl(event.ctrlKey); };
-  private onBlur = (): void => { this.cameraOnlyPointer=undefined;this.middlePress=null;this.onDocumentLeave();this.cameraBoost=false;this.deferredHover.resume();this.keys.clear();this.cancelDesignation();this.setDesignationControl(false); };
+  private onBlur = (): void => { this.followLift=undefined;this.cameraOnlyPointer=undefined;this.middlePress=null;this.onDocumentLeave();this.cameraBoost=false;this.deferredHover.resume();this.keys.clear();this.cancelDesignation();this.setDesignationControl(false); };
 
 
 }

@@ -3,13 +3,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WORLD_SCALE } from '../world/scale';
 import { createRoomLayout, type RoomLayout } from './room-layout';
 import {pageKeyCameraSpan} from '../ui/map-interaction-shortcuts';
-import {followClearance,type FollowPose} from './pawn-camera-follow';
+import {FollowArm,followClearance,type FollowPose} from './pawn-camera-follow';
 
 export type CameraMode = 'orthographic' | 'perspective';
 const halfHeight = WORLD_SCALE.cameraSpan * 0.53;
 const slope = Math.tan(MathUtils.degToRad(45) / 2);
-const followMin = 2.3, followMax = 18;
-const followPolarMin = .24, followPolarMax = Math.PI / 2 - .34;
+const followMin = .95, followMax = 40;
+const followPolarMin = MathUtils.degToRad(2), followPolarMax = MathUtils.degToRad(89);
+const followHeightMin = .18, followHeightMax = 3.5;
 type FollowCollision = Parameters<typeof followClearance>;
 type FollowView = {
   id:number;
@@ -17,13 +18,13 @@ type FollowView = {
   mapDamping:boolean;
   orbit:PerspectiveCamera;
   eye:PerspectiveCamera;
-  limit:number;
-  safeDistance:number;
+  height:number;
+  arm:FollowArm;
+  clearance:number;
   previousEye:Vector3;
   previousTarget:Vector3;
   tiles?:FollowCollision[0]['tiles'];
   walls?:FollowCollision[1];
-  doorTick?:number;
 };
 const rayLimit = (delta: number, origin: number, low: number, high: number): number =>
   delta > 0 ? (high - origin) / delta : delta < 0 ? (low - origin) / delta : Infinity;
@@ -83,13 +84,14 @@ export class CameraRig {
     controls.enablePan = false; controls.zoomToCursor = false;
     controls.minDistance = followMin; controls.maxDistance = followMax;
     controls.minPolarAngle = followPolarMin; controls.maxPolarAngle = followPolarMax;
-    controls.target.set(pose.x,pose.y+WORLD_SCALE.humanHeight*.62,pose.z);
+    const height = WORLD_SCALE.humanHeight*.62;
+    controls.target.set(pose.x,pose.y+height,pose.z);
     const azimuth = pose.yaw + Math.PI, distance = 5;
     this.offset.set(Math.sin(azimuth)*.9,.43,Math.cos(azimuth)*.9).normalize();
     orbit.position.copy(controls.target).addScaledVector(this.offset,distance);
     controls.update(); controls.enableDamping = true;
     eye.position.copy(orbit.position); eye.quaternion.copy(orbit.quaternion); eye.updateMatrixWorld();
-    this.follow = {id,mapTarget,mapDamping,orbit,eye,limit:1,safeDistance:distance,previousEye:new Vector3(),previousTarget:new Vector3()};
+    this.follow = {id,mapTarget,mapDamping,orbit,eye,height,arm:new FollowArm(),clearance:distance,previousEye:new Vector3(),previousTarget:new Vector3()};
   }
 
   stopFollow():boolean {
@@ -116,40 +118,39 @@ export class CameraRig {
     view.orbit.position.copy(this.offset.setFromSpherical(this.angles)).add(this.controls.target);
   }
 
-  updateFollow(pose:FollowPose,dt:number,map:FollowCollision[0],walls:FollowCollision[1],doorClosed:FollowCollision[4],doorTick:number):void {
+  liftFollow(dragPixels:number):void {
+    const view = this.follow;
+    if (!view) return;
+    const height = MathUtils.clamp(view.height-dragPixels*6/this.viewportHeight,followHeightMin,followHeightMax);
+    const rise = height-view.height;
+    view.height = height;
+    this.controls.target.y += rise;
+    view.orbit.position.y += rise;
+  }
+
+  updateFollow(pose:FollowPose,dt:number,map:FollowCollision[0],walls:FollowCollision[1]):void {
     const view = this.follow;
     if (!view) return;
     const target = this.controls.target;
     const easing = 1-Math.exp(-16*dt);
-    this.offset.set(pose.x,pose.y+WORLD_SCALE.humanHeight*.62,pose.z).sub(target);
+    this.offset.set(pose.x,pose.y+view.height,pose.z).sub(target);
     // The actor pose is already interpolated. Limit lag near a wall and
     // snap to large displacements (teleports or a corrected confirmed pose).
     const gap = this.offset.length();
     if (gap>.001&&gap<3) this.offset.multiplyScalar(Math.max(easing,1-.24/gap));
     target.add(this.offset); view.orbit.position.add(this.offset);
     this.controls.update();
-    if (view.tiles!==map.tiles||view.walls!==walls||view.doorTick!==doorTick
-      ||!view.previousEye.equals(view.orbit.position)||!view.previousTarget.equals(target)) {
-      view.limit = followClearance(map,walls,target,view.orbit.position,doorClosed);
-      view.tiles=map.tiles; view.walls=walls; view.doorTick=doorTick;
+    this.offset.copy(view.orbit.position).sub(target);
+    const distance = this.offset.length();
+    if (view.tiles!==map.tiles||view.walls!==walls||!view.previousEye.equals(view.orbit.position)||!view.previousTarget.equals(target)) {
+      view.clearance = followClearance(map,walls,target,view.orbit.position,distance);
+      view.tiles=map.tiles; view.walls=walls;
       view.previousEye.copy(view.orbit.position); view.previousTarget.copy(target);
     }
-    this.offset.copy(view.orbit.position).sub(target);
-    const distance = this.offset.length(), safe = distance*view.limit;
-    // A pull-in is immediate. Removing an obstruction eases back out while
-    // retaining the player's requested wheel distance in OrbitControls.
-    view.safeDistance = safe-view.safeDistance<=.002
-      ? safe : view.safeDistance+(safe-view.safeDistance)*easing;
-    if (view.safeDistance<.9) {
-      // At a wall corner the eye has no room on the requested ray.
-      view.eye.position.set(pose.x,pose.y+3.85,pose.z);
-      view.eye.lookAt(target);
-    } else {
-      view.eye.position.copy(target).addScaledVector(this.offset,view.safeDistance/distance);
-      view.eye.quaternion.copy(view.orbit.quaternion);
-    }
-    view.eye.updateMatrixWorld();
-    this.constrainRoom();
+    const arm = view.arm.update(distance,view.clearance,dt);
+    view.eye.position.copy(target).addScaledVector(this.offset,arm/distance);
+    view.eye.quaternion.copy(view.orbit.quaternion);
+    if (!this.constrainRoom()) view.eye.updateMatrixWorld();
   }
 
   /** Height in world units at the orbit target, shared by zoom, pan and toggle. */

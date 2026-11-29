@@ -15,6 +15,7 @@ export interface SceneCameraPort {
   startFollow:CameraRig['startFollow'];
   stopFollow:CameraRig['stopFollow'];
   rotateFollow:CameraRig['rotateFollow'];
+  liftFollow:CameraRig['liftFollow'];
   updateFollow:CameraRig['updateFollow'];
   setZoomToCursor:CameraRig['setZoomToCursor'];
   pageZoom?(direction:'in'|'out'):void;
