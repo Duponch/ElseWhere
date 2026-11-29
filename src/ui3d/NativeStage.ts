@@ -329,13 +329,14 @@ export class NativeStage {
   private globeDiagnostics(){
     if(!this.globe)return undefined;
     const body=this.globe.getObjectByName('Native globe surface frame')??this.globe;
-    const worldCenter=body.getWorldPosition(new THREE.Vector3()),worldScale=body.getWorldScale(new THREE.Vector3());
+    const zoomFrame=this.globe.getObjectByName('Native globe zoom frame')??this.globe;
+    const worldCenter=zoomFrame.getWorldPosition(new THREE.Vector3()),worldScale=zoomFrame.getWorldScale(new THREE.Vector3());
     const radius=Math.max(Math.abs(worldScale.x),Math.abs(worldScale.y),Math.abs(worldScale.z));
     const right=new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld,0).normalize();
     const edge=worldCenter.clone().addScaledVector(right,radius).project(this.camera),center=worldCenter.project(this.camera);
     let visible=true;for(let object:THREE.Object3D|null=body;object;object=object.parent)if(!object.visible){visible=false;break;}
     return {visible,center:{x:(center.x+1)*this.width/2*this.displayScale,y:(1-center.y)*this.height/2*this.displayScale},radiusPixels:Math.hypot((edge.x-center.x)*this.width/2*this.displayScale,(edge.y-center.y)*this.height/2*this.displayScale),
-      rotation:[body.rotation.x,body.rotation.y,body.rotation.z],scale:worldScale.toArray(),selected:this.page?.visual?.selected??null};
+      rotation:[body.rotation.x,body.rotation.y,body.rotation.z],scale:worldScale.toArray(),selected:this.page?.visual?.selected??null,zoom:this.globe.zoomLevel,zoomRange:this.globe.zoomRange};
   }
   setWorldVisible(visible:boolean):void{
     if(this.worldVisible===visible)return;this.sceneRevision++;
@@ -931,7 +932,7 @@ export class NativeStage {
     if(this.dropdown){const hit=this.hit(event.clientX,event.clientY);this.setPointerOverUi(true);this.updateHint(hit,event.clientX,event.clientY);this.hover(this.dropdown.pieces.includes(hit?.piece!)?hit!.piece:null);this.swallow(event);return;}
     if(this.worldPress?.pointerId===event.pointerId&&event.buttons!==0){this.setPointerOverUi(false);this.clearHint();this.hover(null);return;}
     if(this.globeDrag){const drag=this.globeDrag;if(drag.pointerId!==event.pointerId)return;
-      this.globe?.rotate((event.clientX-drag.x)*.008,(event.clientY-drag.y)*.008);this.sceneRevision++;drag.x=event.clientX;drag.y=event.clientY;this.swallow(event);this.invalidate();return;}
+      this.globe?.drag((event.clientX-drag.x)/this.displayScale,(event.clientY-drag.y)/this.displayScale);this.sceneRevision++;drag.x=event.clientX;drag.y=event.clientY;this.swallow(event);this.invalidate();return;}
     if(this.globeHit(event.clientX,event.clientY)!==null){setNativeCursor(document.documentElement,'grab');this.setPointerOverUi(true);this.clearHint();this.hover(null);this.swallow(event);return;}
     const hit=this.hit(event.clientX,event.clientY);this.setPointerOverUi(!!hit&&hit.piece!==this.worldReadout||this.frontVisible||!!this.page?.modal);this.updateHint(hit,event.clientX,event.clientY);this.hover(hit?.control?.disabled?null:hit?.piece??null);
     this.updatePointerCursor(hit);
@@ -1125,8 +1126,10 @@ export class NativeStage {
       return;
     }
     if(this.globeDrag){const drag=this.globeDrag;this.swallow(event);if(drag.pointerId!==event.pointerId)return;this.globeDrag=undefined;
-      if(drag.pointerId===event.pointerId&&Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<6){
-        this.globeHit(event.clientX,event.clientY);this.globe?.pick(this.raycaster);this.invalidate();}return;
+      if(Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<6){
+        const tile=this.globeHit(event.clientX,event.clientY);
+        if(tile!==null&&tile>=0){this.globe?.pick(this.raycaster);this.invalidate();}
+      }return;
     }
     const down=this.down;if(!down){if(this.frontVisible||this.page?.modal)this.swallow(event);return;}if(down.pointerId!==event.pointerId){this.swallow(event);return;}
     this.down=null;this.swallow(event);let hit=this.hit(event.clientX,event.clientY);
@@ -1215,9 +1218,10 @@ export class NativeStage {
   }
   private globeHit(x:number,y:number):number|null{
     if(!this.globe?.visible||!this.page?.visual)return null;
-    const box=this.pageBox,r=box?.visualRect;if(this.page.setupProfile==='site'&&box&&r){const px=x/this.displayScale-box.x,py=y/this.displayScale-box.y;if(px<r.x||px>r.x+r.width||py<r.y||py>r.y+r.height)return null;}
-    this.pointer.set(x/(this.width*this.displayScale)*2-1,1-y/(this.height*this.displayScale)*2);this.scene.updateMatrixWorld(true);this.raycaster.setFromCamera(this.pointer,this.camera);
-    return this.globe.hitTest(this.raycaster);
+    const box=this.pageBox,r=box?.visualRect,px=x/this.displayScale,py=y/this.displayScale;
+    if(box&&r&&(px<box.x+r.x||px>box.x+r.x+r.width||py<box.y+r.y||py>box.y+r.y+r.height))return null;
+    this.pointer.set(px/this.width*2-1,1-py/this.height*2);this.camera.updateWorldMatrix(true,false);this.raycaster.setFromCamera(this.pointer,this.camera);
+    return this.globe.probe(this.raycaster);
   }
   private secondary(hit:Hit,gesture:NativeGesture):void{
     const action=hit.control?.onSecondary;if(!action)return;
@@ -1344,7 +1348,7 @@ export class NativeStage {
     if(this.hintPiece&&this.hintMaxScroll>0&&this.hit(event.clientX,event.clientY)?.piece===this.hintOwner){this.swallow(event);this.hintScroll=THREE.MathUtils.clamp(this.hintScroll+Math.sign(event.deltaY)*3,0,this.hintMaxScroll);this.hintPiece.redraw();this.invalidate();return;}
     this.clearHint();
     if(this.dropdown){this.swallow(event);this.dropdown.offset=Math.max(0,this.dropdown.offset+Math.sign(event.deltaY)*3);this.rebuildDropdown();return;}
-    if(this.globeHit(event.clientX,event.clientY)!==null){this.swallow(event);this.globe?.zoom(-event.deltaY*.001);this.sceneRevision++;this.invalidate();return;}
+    if(this.globeHit(event.clientX,event.clientY)!==null){this.swallow(event);const lines=event.deltaMode===1?33:event.deltaMode===2?this.height:1;this.globe?.zoom(-event.deltaY*lines*.0018,this.raycaster);this.sceneRevision++;this.invalidate();return;}
     const region=this.regionAt(event.clientX,event.clientY);
     if(region){
       this.swallow(event);const unit=event.deltaMode===1?18:event.deltaMode===2?this.height:1;
@@ -1639,8 +1643,17 @@ export class NativeStage {
       this.globe??=new NativeGlobe(tile=>{try{this.options.onActivate?.('world:select-tile');this.page?.visual?.onSelect(tile);}catch(error){this.options.onError(String(error));}});
       (openSite?this.regionGroups.graph:this.pageGroup).add(this.globe);this.globe.visible=true;const visualWidth=nativeVisualWidth(page,box.width);
       const globeRect=box.visualRect??{x:12,y:box.header,width:visualWidth,height:box.body.height};
+      const globeFrame=this.globe.parent!;globeFrame.updateWorldMatrix(true,false);
+      const eye=this.camera.getWorldPosition(new THREE.Vector3()),localEye=globeFrame.worldToLocal(eye.clone());
+      const globeRadius=Math.min(globeRect.width*.44,globeRect.height*.43);
       this.globe.position.set((-box.width/2+globeRect.x+globeRect.width/2)*k,(box.height/2-globeRect.y-globeRect.height/2)*k,.35);
-      this.globe.scale.setScalar(Math.min(globeRect.width*.44,globeRect.height*.43)*k);
+      // Lift the off-axis silhouette clear of the page paper along the sight
+      // lines. Shrinking by the same factor preserves its screen placement.
+      const lift=globeRadius*k*.22/(localEye.z-this.globe.position.z);
+      this.globe.position.lerp(localEye,lift);this.globe.scale.setScalar(globeRadius*k*(1-lift));
+      // The ball paints only inside its own rectangle, whatever its zoom.
+      const globeCorner=(x:number,y:number)=>new THREE.Vector3((x-box.width/2)*k,(box.height/2-y)*k,0).applyMatrix4(globeFrame.matrixWorld);
+      this.globe.setViewport([globeCorner(globeRect.x,globeRect.y),globeCorner(globeRect.x+globeRect.width,globeRect.y),globeCorner(globeRect.x+globeRect.width,globeRect.y+globeRect.height),globeCorner(globeRect.x,globeRect.y+globeRect.height)],eye,globeRadius);
       this.globe.setSurface(page.visual.surface,page.visual.roads);this.globe.setSelected(page.visual.selected);this.globe.setMarkers((page.visual.markers??[]).map(marker=>({...marker,label:marker.label??('Case '+marker.tile)})));this.sceneRevision++;
     }
     if(box.inspectorParts)this.drawInspectPane(page,box);
