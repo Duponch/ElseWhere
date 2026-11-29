@@ -4,8 +4,9 @@ import * as THREE from 'three/webgpu';
 import type {GraphicsStyleContext} from '../../../graphics-style';
 import type {SharedPaintSurfaceOptions} from '../../../surfaces/SharedPaintSurface';
 import type {FaceStrokeData} from '../../../surfaces/FaceStrokeTable';
-import {BODY_PROPORTIONS,humanBindMorph} from '../../../pawn-appearance-shape';
-import {ORIGAMI_HUMAN_BIND} from '../../human-geometry';
+import {BODY_PROPORTIONS} from '../../../pawn-appearance-shape';
+import {fitHumanBindPoint} from '../../../human-bind-fit';
+import {HUMAN_REFERENCE_SCALE,ORIGAMI_HUMAN_BIND} from '../../human-geometry';
 import {PAWN_MODEL_SCALE} from '../../../../world/scale';
 import {WORK_TOOL} from '../../work-tools';
 import {MACE_DYE269} from '../../../mace-parts269';
@@ -48,11 +49,14 @@ export function actorMorphPoint(source:ActorBakeSource,vertex:number,slot:number
  const p=source.geometry.getAttribute('position'),x=p.getX(vertex),y=p.getY(vertex),z=p.getZ(vertex);
  if(source.kind==='animal'){const scale=source.geometry.getAttribute('aScale')??source.geometry.getAttribute('aBiology');if(!scale)throw new ActorAtlasAdmissionRefusal('Actual animal growth stream absent');const n=scale.getX(slot);if(!(n>0)||n>1)throw new ActorAtlasAdmissionRefusal('Animal growth outside the admitted adult bound');return[x,y,z];}
  const shape=source.geometry.getAttribute('aShape'),traits=source.geometry.getAttribute('pawnRigTraits');if(!shape||!traits)throw new ActorAtlasAdmissionRefusal('Actual human morph fields absent');const body=shape.getX(slot)%10,head=shape.getY(slot),row=BODY_PROPORTIONS[body];if(!row||!Number.isSafeInteger(head)||head<0||head>=12)throw new ActorAtlasAdmissionRefusal('Actual human morph outside Source domain');
- const bone=traits.getX(vertex),dye=traits.getY(vertex),[shoulder]=row;
+ const bone=traits.getX(vertex),dye=traits.getY(vertex),[shoulder,waist,hip,depth]=row,S=HUMAN_REFERENCE_SCALE;
  let value:readonly[number,number,number];
  if([-1,-4,-5,MACE_DYE269,LONGSWORD_DYE270,SPEAR_DYE272].includes(dye))value=[x+(shoulder-1)*.205,y,z];
  else if(dye<=WORK_TOOL.axe&&dye>=WORK_TOOL.hammer)value=[x+(shoulder-1)*ORIGAMI_HUMAN_BIND.shoulderX,y,z];
- else value=humanBindMorph([x,y,z],bone,body,head);
+ else if(bone===1){const lower=y<(1.23+(1.18-1.04)/.30*.38)*S,jaw=head%3,width=(head%6>=3?.87:1)*(head>=6?.97:1)*(lower?(jaw===1?.84:jaw===2?1.12:1):1);value=[x*width,y,z];}
+ else{const t=THREE.MathUtils.clamp((y-.76*S)/(.44*S),0,1),torso=waist+(shoulder-waist)*t;value=[x*(bone>=4?hip:bone>=2&&bone<=3?shoulder:torso),y,z*depth];}
+ const pivot=source.geometry.getAttribute('bindPivot'),worn=source.geometry.getAttribute('aEquipment')?.getZ(slot)??0;
+ value=fitHumanBindPoint(value,pivot?.itemSize===4?pivot.getW(vertex):0,shoulder-waist,head>=6,!!(worn&14),S);
  return[value[0]*PAWN_MODEL_SCALE,value[1]*PAWN_MODEL_SCALE,value[2]*PAWN_MODEL_SCALE];
 }
 /** Snapshot one whole model and only real active appearance cohorts. Any
@@ -71,7 +75,7 @@ export function captureActorModel(source:ActorBakeSource,maxCohorts=4096):ActorM
  const cohorts:ActorCohortCapture[]=[],faceCache=new Map<string,readonly ActorFaceDemand[]>();
  for(const[key,group]of [...groups].sort(([a],[b])=>a-b)){let representative=group.slots[0]!;if(source.kind==='animal'){const scale=g.getAttribute('aScale')??g.getAttribute('aBiology');for(const slot of group.slots)if(scale.getX(slot)>scale.getX(representative))representative=slot;}
   const values=new Map<string,readonly number[]>();for(const[name,a]of attributes)if(instanced(a)){if(a.count<=representative)throw new ActorAtlasAdmissionRefusal('Actual owner attribute capacity invalid');const row=Array.from({length:a.itemSize},(_,c)=>a.getComponent(representative,c));if(!row.every(Number.isFinite))throw new ActorAtlasAdmissionRefusal('Nonfinite real owner attribute');values.set(name,Object.freeze(row));cpuBytes+=row.length*8;}
-  const sh=g.getAttribute('aShape'),sc=g.getAttribute('aScale')??g.getAttribute('aBiology'),morphKey=source.kind==='human'?JSON.stringify([sh.getX(representative)%10,sh.getY(representative)]):String(sc.getX(representative));let faces=faceCache.get(morphKey);
+  const sh=g.getAttribute('aShape'),sc=g.getAttribute('aScale')??g.getAttribute('aBiology'),morphKey=source.kind==='human'?JSON.stringify([sh.getX(representative)%10,sh.getY(representative),!!((g.getAttribute('aEquipment')?.getZ(representative)??0)&14)]):String(sc.getX(representative));let faces=faceCache.get(morphKey);
   if(!faces){const planning=new THREE.BufferGeometry(),morphed=new Float64Array(p.count*3);for(let vertex=0;vertex<p.count;vertex++)morphed.set(actorMorphPoint(source,vertex,representative),vertex*3);planning.setAttribute('position',new THREE.BufferAttribute(morphed,3));planning.setAttribute('uv',uv);planning.setIndex(new THREE.BufferAttribute(complete,1));try{faces=actorFaceDemands(planning,{uvAttribute:'uv',faceId:source.faceId,maxFaces:source.faceCount,maxTriangles:20000});faceCache.set(morphKey,faces);}finally{planning.deleteAttribute('uv');planning.setIndex(null);planning.dispose();}}
   if(faces.length!==source.faceCount||faces.some((f,i)=>f.id!==i))throw new ActorAtlasAdmissionRefusal('Every complete Source face required');cpuBytes+=faces.reduce((n,f)=>n+f.triangles.length*4+128,0);cohorts.push(Object.freeze({key,signature:group.signature,slots:Object.freeze(group.slots),representative,instanceValues:values,faces}));
  }

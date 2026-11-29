@@ -6,10 +6,12 @@ import {createWorld} from '../src/sim/index';
 import {startingPawn} from '../src/sim/starting-pawns';
 import {appearanceOf,HAIR_STYLES} from '../src/sim/pawn-appearance';
 import {appearanceShape} from '../src/render/pawn-appearance-shape';
-import {HAIR_MASKS,humanBindMorph} from '../src/render/pawn-appearance-shape';
+import {HAIR_PARTS,BEARD_PARTS,HAIR_MASKS} from '../src/render/pawn-appearance-shape';
 import {portraitDataUrl,portraitExpressionOf,portraitCacheSize} from '../src/ui/pawn-portrait';
 import {apparelAppearance,visibleHairMask} from '../src/render/character-apparel';
 import {HUMAN_REFERENCE_SCALE,origamiHumanParts} from '../src/render/origami/human-geometry';
+import {HUMAN_CHEST_RISE,HUMAN_HAIR_BACK_FIT,HUMAN_HAIR_SIDE_FIT,fitHumanBindPoint,humanTorsoFraction} from '../src/render/human-bind-fit';
+import {BODY_PROPORTIONS} from '../src/render/pawn-appearance-shape';
 
 test('resident appearance survives actor growth, reordering and restored legacy identity without mutating gameplay',()=>{
   const world=createWorld(42,32,32),layer=new PawnLayer();
@@ -40,57 +42,40 @@ test('resident appearance survives actor growth, reordering and restored legacy 
   expect(buffers.size).toBeLessThanOrEqual(8);expect(names.length).toBeLessThanOrEqual(16);
 });
 
-test('all open headgear leave the long hair entirely below the rim in every facing',()=>{
-  const parts=origamiHumanParts(true,false,false,false,true);
-  const byId=new Map(parts.map(p=>[p.id,p]));
-  const edge=(id:string,bound:'min'|'max',axis:'y'|'z')=>{
-    const p=byId.get(id)!;
-    p.geometry.computeBoundingBox();
-    return p.geometry.boundingBox![bound][axis]+p.at[axis==='y'?1:2];
-  };
-  try{
-    const open=[[2,'apparel-flak-rim'],[6,'apparel-tuque-cuff'],[8,'apparel-tuque-cuff'],
-      [10,'apparel-simple-rim'],[12,'apparel-cowboy-brim'],[14,'apparel-bowler-brim']] as const;
-    for(const {id,shape} of HAIR_STYLES){
-      const raw=HAIR_MASKS[shape],long=shape==='long'||shape==='tails'||shape==='wavy';
-      expect(visibleHairMask(raw,0),id).toBe(raw);
-      expect(visibleHairMask(raw,4),id).toBe(0);
-      expect(visibleHairMask(raw,0,true),id).toBe(0);
-      for(const [code,rim] of open){
-        const hair=visibleHairMask(raw,code);
-        expect(hair,id).toBe(long?832:0);
-        for(const index of [6,8,9])if(hair&(1<<index)){
-          // The head, its hat and its hair pivot together. A vertical gap
-          // between rim and strand is preserved by every quarter turn.
-          expect(edge(`identity-hair-${index}`,'max','y'),id+' / '+rim).toBeLessThan(edge(rim,'min','y'));
-        }
-      }
-    }
-    expect(edge('identity-hair-8','max','z')).toBeLessThan(.07);
-    expect(edge('identity-hair-9','max','z')).toBeLessThan(.07);
-  }finally{for(const part of parts)part.geometry.dispose();}
+test('hairlines and beard cheeks wrap the actual head without coplanar front faces; portraits project the same mesh',()=>{
+  // The face occupies z = .15 and y = 1.04..1.34 before the V109 morph.
+  const crown=HAIR_PARTS[0]!,nape=HAIR_PARTS[1]!;
+  expect(crown.center[2]+crown.size[2]/2).toBeGreaterThan(.15);
+  for(const index of [2,3]){
+    const fringe=HAIR_PARTS[index]!;
+    expect(fringe.center[2]-fringe.size[2]/2).toBeGreaterThan(.15);
+    expect(fringe.center[1]+fringe.size[1]/2).toBeGreaterThan(crown.center[1]-crown.size[1]/2);
+  }
+  const napeBase=nape.center[1]-nape.size[1]/2;
+  for(const index of [4,5]){
+    const side=HAIR_PARTS[index]!;
+    expect(side.center[1]-side.size[1]/2).toBeGreaterThan(napeBase);
+    expect(side.center[1]-side.size[1]/2).toBeLessThan(1.24);
+    expect(side.center[2]+side.size[2]/2).toBeGreaterThan(.15);
+  }
+  for(const style of ['long','wavy','tails'] as const){
+    for(const index of [1,6,8,9])expect(HAIR_MASKS[style] & 2**index).not.toBe(0);
+    for(const index of [4,5])expect(HAIR_MASKS[style] & 2**index).toBe(0);
+  }
+  for(const index of [8,9])expect(HAIR_PARTS[index]!.center[1]-HAIR_PARTS[index]!.size[1]/2).toBeLessThan(napeBase);
+  expect(HAIR_PARTS[6]!.center[1]-HAIR_PARTS[6]!.size[1]/2).toBeLessThan(HAIR_PARTS[8]!.center[1]-HAIR_PARTS[8]!.size[1]/2);
+  expect(HAIR_PARTS).toHaveLength(15);
+  for(const index of [3,4]){
+    const cheek=BEARD_PARTS[index]!;
+    expect(cheek.center[1]-cheek.size[1]/2).toBeLessThanOrEqual(1.04);
+    expect(cheek.center[2]+cheek.size[2]/2).toBeGreaterThan(.18);
+  }
+  for(const style of ['afro','curly'] as const)for(const index of [0,4,5,11,12,13])expect(HAIR_MASKS[style] & 2**index).not.toBe(0);
   const pawn=createWorld(42,32,32).pawns[0]!,appearance=appearanceOf(pawn,42);
   const svg=decodeURIComponent(portraitDataUrl(appearance,apparelAppearance()).split(',')[1]!);
   expect(svg).toContain('data-source="pawn-geometry"');
   expect((svg.match(/<polygon /g)??[]).length).toBeGreaterThan(30);
-  expect(svg).not.toContain('<path');
-});
-
-test('the bust is local to the front of the torso and retains clearance at every garment layer',()=>{
-  const parts=origamiHumanParts(true,false,false,false,true),S=HUMAN_REFERENCE_SCALE;
-  const ids=['reference-torso','apparel-flak-vest','apparel-duster-right','apparel-recon-body','apparel-parka-coat','apparel-plate-breast'];
-  try{
-    const front=ids.map(id=>{
-      const p=parts.find(p=>p.id===id)!,positions=p.geometry.getAttribute('position');
-      return Math.max(...Array.from({length:positions.count},(_,i)=>Math.abs(positions.getY(i)+p.at[1]-1.105)<1e-6?(positions.getZ(i)+p.at[2])*S:-Infinity));
-    });
-    for(const body of [1,2,3,4]){
-      const profiles=front.map(z=>humanBindMorph([0,1.105*S,z],0,body,6)[2]);
-      for(let i=1;i<profiles.length;i++)expect(profiles[i]).toBeGreaterThan(profiles[i-1]!);
-      expect(profiles[0]! - humanBindMorph([0,1.105*S,front[0]!],0,body,0)[2]).toBeGreaterThan(.04);
-      for(const p of [[0,.79*S,.12*S],[0,1.105*S,-.15*S]] as const)expect(humanBindMorph(p,0,body,6)).toEqual(humanBindMorph(p,0,body,0));
-    }
-  }finally{for(const part of parts)part.geometry.dispose();}
+  expect(svg).not.toContain('<path'); // no independent cartoon head/hair shapes
 });
 
 test('all hair identities have mirrored outlines except the intentional side sweep',()=>{
@@ -113,6 +98,85 @@ test('all hair identities have mirrored outlines except the intentional side swe
   }finally{for(const part of parts)part.geometry.dispose();}
 });
 
+test('open headgear retains only the low locks and trims them below the original rims',()=>{
+  const parts=origamiHumanParts(true,false,false,false,true);
+  try{
+    const caps=['apparel-flak-rim','apparel-tuque-cuff','apparel-simple-rim','apparel-cowboy-brim','apparel-bowler-brim'];
+    const part=(id:string)=>parts.find(p=>p.id===id)!;
+    for(const [name,raw] of Object.entries(HAIR_MASKS)){
+      expect(visibleHairMask(raw,0),name).toBe(raw);
+      expect(visibleHairMask(raw,4),name).toBe(0);
+      expect(visibleHairMask(raw,0,true),name).toBe(0);
+      for(const code of [2,6,8,10,12,14])expect(visibleHairMask(raw,code),name).toBe(['long','wavy','tails'].includes(name)?832:0);
+    }
+    for(const index of [6,8,9]){
+      const lock=part(`identity-hair-${index}`),positions=lock.geometry.getAttribute('position'),scale=HUMAN_REFERENCE_SCALE;
+      const points=Array.from({length:positions.count},(_,i)=>[0,1,2].map(k=>(positions.getComponent(i,k)+lock.at[k]!)*scale) as [number,number,number]);
+      const fit=index===6?HUMAN_HAIR_BACK_FIT:HUMAN_HAIR_SIDE_FIT;
+      const covered=points.map(p=>fitHumanBindPoint(p,fit,0,false,true,scale));
+      for(const id of caps){
+        const rim=part(id),y=rim.geometry.getAttribute('position');
+        const bottom=Math.min(...Array.from({length:y.count},(_,i)=>y.getY(i)+rim.at[1]))*scale;
+        expect(Math.max(...covered.map(p=>p[1])),id).toBeLessThan(bottom);
+      }
+      expect(Math.min(...covered.map(p=>p[1]))).toBe(Math.min(...points.map(p=>p[1])));
+      expect(points.map(p=>fitHumanBindPoint(p,fit,0,false,false,scale))).toEqual(points);
+    }
+  }finally{for(const p of parts)p.geometry.dispose();}
+});
+
+test('only the female front advances, with the original bind pivot and paint diagonal',()=>{
+  const geometry=pawnGeometry(true),position=geometry.getAttribute('position'),fit=geometry.getAttribute('bindPivot');
+  const ranges=geometry.userData.origamiHumanParts as {id:string;start:number;count:number;bone:number;dye:number}[];
+  const point=(i:number):[number,number,number]=>[position.getX(i),position.getY(i),position.getZ(i)];
+  try{
+    const fitted=ranges.filter(p=>Array.from({length:p.count},(_,i)=>fit.getW(p.start+i)).some(v=>v>0));
+    expect(fitted.map(p=>p.id).sort()).toEqual([
+      'apparel-duster-left','apparel-duster-right','apparel-flak-vest','apparel-parka-coat',
+      'apparel-plate-breast','apparel-plate-plackart','apparel-recon-body','apparel-recon-breastplate','reference-torso',
+    ]);
+    for(const range of fitted){
+      const indices=Array.from({length:range.count},(_,i)=>range.start+i).filter(i=>fit.getW(i));
+      expect(range.bone).toBe(0);
+      expect(indices).toHaveLength(/duster|breastplate|plackart/.test(range.id)?14:4);
+      for(const [shoulder,waist] of BODY_PROPORTIONS)for(const i of indices){
+        const original=point(i),coefficient=fit.getW(i);
+        const male=fitHumanBindPoint(original,coefficient,shoulder-waist,false,false,HUMAN_REFERENCE_SCALE);
+        const female=fitHumanBindPoint(original,coefficient,shoulder-waist,true,false,HUMAN_REFERENCE_SCALE);
+        expect(male[2]).toBe(original[2]);
+        expect(female.slice(0,2)).toEqual(male.slice(0,2));
+        expect(female[2]-male[2]).toBeCloseTo(HUMAN_CHEST_RISE*HUMAN_REFERENCE_SCALE,7);
+      }
+    }
+    for(const [shoulder,waist,,depth] of BODY_PROPORTIONS){
+      const fronts=new Map(fitted.map(range=>[range.id,Array.from({length:range.count},(_,i)=>range.start+i)
+        .filter(i=>geometry.getAttribute('normal').getZ(i)>.9)
+        .map(i=>{
+          const [x,y,z]=point(i),width=waist+(shoulder-waist)*humanTorsoFraction(y/HUMAN_REFERENCE_SCALE);
+          return new THREE.Vector3(...fitHumanBindPoint([x*width,y,z*depth],fit.getW(i),shoulder-waist,true,false,HUMAN_REFERENCE_SCALE));
+        })]));
+      const frontDepth=(id:string,x:number,y:number)=>{
+        const ray=new THREE.Ray(new THREE.Vector3(x,y,2),new THREE.Vector3(0,0,-1)),points=fronts.get(id)!;
+        for(let i=0;i<points.length;i+=3){
+          const hit=ray.intersectTriangle(points[i]!,points[i+1]!,points[i+2]!,false,new THREE.Vector3());
+          if(hit)return hit.z;
+        }
+      };
+      const layers=[
+        ['apparel-flak-vest','reference-torso'],['apparel-parka-coat','reference-torso'],
+        ['apparel-duster-left','apparel-flak-vest'],['apparel-duster-right','apparel-flak-vest'],
+        ['apparel-plate-breast','reference-torso'],['apparel-recon-body','reference-torso'],
+        ['apparel-plate-plackart','apparel-plate-breast'],['apparel-recon-breastplate','apparel-recon-body'],
+      ];
+      for(const [outer,inner] of layers)for(let x=-.24;x<=.24;x+=.012)for(let y=.90;y<=1.12;y+=.011){
+        const outerZ=frontDepth(outer!,x*HUMAN_REFERENCE_SCALE,y*HUMAN_REFERENCE_SCALE);
+        const innerZ=frontDepth(inner!,x*HUMAN_REFERENCE_SCALE,y*HUMAN_REFERENCE_SCALE);
+        if(outerZ!==undefined&&innerZ!==undefined)expect(outerZ-innerZ,`${outer}/${inner} @ ${x.toFixed(2)},${y.toFixed(2)}`).toBeGreaterThan(.001);
+      }
+    }
+  }finally{geometry.dispose();}
+});
+
 test('one resident head contains open, shut and crossed eye geometry without a new vertex stream',()=>{
   const geometry=pawnGeometry(),dye=geometry.getAttribute('dye'),position=geometry.getAttribute('position');
   expect(geometry.userData.origamiHumanReference).toBe(true);
@@ -123,12 +187,13 @@ test('one resident head contains open, shut and crossed eye geometry without a n
     counts.set(tag,(counts.get(tag)??0)+1);
     front.set(tag,Math.max(front.get(tag)??0,position.getZ(i)));
   }
-  expect(counts.get(PAWN_EYE_OPEN)).toBe(12);
-  expect(counts.get(PAWN_EYE_CLOSED)).toBe(12);
-  expect(counts.get(PAWN_EYE_CROSS)).toBe(24);
-  expect(front.get(PAWN_EYE_OPEN)).toBeCloseTo(.181*.91*HUMAN_REFERENCE_SCALE,6);
-  expect(front.get(PAWN_EYE_CLOSED)).toBeCloseTo(.182*.91*HUMAN_REFERENCE_SCALE,6);
-  expect(front.get(PAWN_EYE_CROSS)).toBeCloseTo(.184*.91*HUMAN_REFERENCE_SCALE,6);
+  expect(counts.get(PAWN_EYE_OPEN)).toBe(60);
+  expect(counts.get(PAWN_EYE_CLOSED)).toBe(60);
+  expect(counts.get(PAWN_EYE_CROSS)).toBe(120);
+  // The opaque batch omits the two buried back triangles per eye box.
+  expect(front.get(PAWN_EYE_OPEN)).toBeCloseTo((.18+.03/2)*HUMAN_REFERENCE_SCALE,6);
+  expect(front.get(PAWN_EYE_CLOSED)).toBeCloseTo((.181+.03/2)*HUMAN_REFERENCE_SCALE,6);
+  expect(front.get(PAWN_EYE_CROSS)).toBeCloseTo((.183+.03/2)*HUMAN_REFERENCE_SCALE,6);
   expect(geometry.getAttribute('dye')).toBeInstanceOf(THREE.InterleavedBufferAttribute);
   geometry.dispose();
 });

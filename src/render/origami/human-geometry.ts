@@ -2,16 +2,19 @@ import * as THREE from 'three/webgpu';
 import {APPAREL} from '../../sim/apparel-rules';
 import {PAWN_MODEL_SCALE} from '../../world/scale';
 import {RESIDENT_WEAPON_VISUALS269,LONG_GUNS_342} from '../weapon-shape';
-import {buildOrigamiHumanReference,humanBox,humanEye,humanPanels,humanSection,humanTorsoSections,humanVerticalPrism,HUMAN_HEAD_SCALE,HUMAN_THIGH_DEPTH,HUMAN_REFERENCE_BIND,HUMAN_REFERENCE_PIGMENTS,HUMAN_PAINT_PROFILES as P,type HumanPoint,type HumanSection,type OrigamiHumanPart,type HumanPaintProfile} from './human-reference';
+import {buildOrigamiHumanReference,humanBox,humanVerticalPrism,HUMAN_REFERENCE_BIND,HUMAN_REFERENCE_PIGMENTS,HUMAN_PAINT_PROFILES as P,type HumanPoint,type OrigamiHumanPart,type HumanPaintProfile} from './human-reference';
 import {registerReferencePaintProfile} from './reference-profiles';
 import {createReferenceEdgeGeometry,createPhysicalEdgeWearGeometry} from './reference-edges';
 import {WORK_TOOL} from './work-tools';
+import {HUMAN_CHEST_Y,HUMAN_HAIR_BACK_FIT,HUMAN_HAIR_SIDE_FIT,humanTorsoFraction} from '../human-bind-fit';
 
-/** Convert the cardboard author's bind units into the game's model units. */
+/** A uniform change of model units, never a remapping of the old anatomy. */
 export const HUMAN_REFERENCE_SCALE=1.04/1.22;
-export const ORIGAMI_HUMAN_BIND=Object.freeze(Object.fromEntries(
-  Object.entries(HUMAN_REFERENCE_BIND).map(([key,value])=>[key,value*HUMAN_REFERENCE_SCALE]),
-) as Record<keyof typeof HUMAN_REFERENCE_BIND,number>);
+export const ORIGAMI_HUMAN_BIND:Readonly<Record<keyof typeof HUMAN_REFERENCE_BIND,number>>=Object.freeze({
+  hipY:.56*HUMAN_REFERENCE_SCALE,headY:1.22*HUMAN_REFERENCE_SCALE,shoulderY:1.12*HUMAN_REFERENCE_SCALE,
+  shoulderX:.32*HUMAN_REFERENCE_SCALE,hipX:.13*HUMAN_REFERENCE_SCALE,handY:.82*HUMAN_REFERENCE_SCALE,
+  handZ:0,kneeY:.35*HUMAN_REFERENCE_SCALE,footY:.08*HUMAN_REFERENCE_SCALE,
+});
 // Disjoint from all current resident weapon and work-prop tags. The original
 // recon tag -9 is also the EMP launcher, so the new rig gives armor its own tag.
 export const ORIGAMI_DUSTER_DYE=-40;
@@ -31,29 +34,25 @@ export function humanReferencePaintProfiles():Readonly<Record<keyof typeof P,num
   })) as Record<keyof typeof P,number>;
 }
 
-/** Hairstyles share a crown and nape. Long pieces below the rim have their
- * own tapered silhouette and can survive an open helmet independently. */
+/** Actual appearance masks still select their original 15 hair and five beard
+ * identities. The crown and bun use the reference's exact hair dimensions;
+ * the other existing identities are cut around that same new reference head. */
 function appearanceParts():OrigamiHumanPart[] {
-  const parts:OrigamiHumanPart[]=[],head:HumanPoint=[0,HUMAN_REFERENCE_BIND.headY,0];
+  const parts:OrigamiHumanPart[]=[],head:HumanPoint=[0,1.22,0];
   const hair:readonly (readonly [HumanPoint,HumanPoint])[]=[
     [[.40,.14,.40],[0,1.60,-.02]],
     [[.40,.20,.11],[0,1.50,-.18]],
     [[.397,.105,.07],[0,1.56,.184]],[[.397,.105,.07],[0,1.56,.184]],
     [[.11,.17,.37],[-.195,1.51,-.015]],[[.11,.17,.37],[.195,1.51,-.015]],
-    [[.33,.36,.12],[0,1.325,-.167]],
+    [[.40,.47,.13],[0,1.32,-.19]],
     [[.20,.20,.18],[0,1.58,-.26]],
-    [[.075,.35,.14],[-.177,1.33,-.073]],[[.075,.35,.14],[.177,1.33,-.073]],
+    [[.10,.45,.37],[-.205,1.40,-.015]],[[.10,.45,.37],[.205,1.40,-.015]],
     [[.10,.23,.34],[0,1.66,-.02]],[[.23,.115,.29],[0,1.70,-.03]],
     [[.124,.115,.105],[-.104,1.65,.205]],[[.124,.115,.105],[.104,1.65,.205]],
     [[.355,.035,.34],[0,1.615,-.01]],
   ];
   hair.forEach(([size,at],index)=>{
-    const [x,y,z]=size,side=Math.sign(at[0]);
-    // Anchor the three long pieces beneath the lowest open rim (1.514).
-    // Side locks grow towards the nape, leaving the cheeks and face clear.
-    const geometry=index===6?humanVerticalPrism(x,z,x*.82,z*.76,y,0,.022):
-      index===8||index===9?humanVerticalPrism(x*.85,z,x,z*.76,y,-side*.021,.025):
-      index===0||index===7||index>=10&&index<=13?humanVerticalPrism(x*.81,z*.83,x,z,y):humanBox(...size);
+    const geometry=humanBox(...size);
     if(index===3){
       // Only the side-swept family uses this sloped hem. The full-width
       // fringe has no adjoining coplanar plates or centre seam.
@@ -77,10 +76,9 @@ function appearanceParts():OrigamiHumanPart[] {
 /** Resident genuine apparel, not the source demo's role/loadout presets. */
 export function origamiHumanParts(includeSmithing=false,includeMace=false,includeLongsword=false,includeSpear=false,includeHats353=false):OrigamiHumanPart[] {
   const parts=[...buildOrigamiHumanReference(),...appearanceParts()];
-  const {hipY,headY,shoulderX,shoulderY,hipX,kneeY,handY}=HUMAN_REFERENCE_BIND;
-  const hip:HumanPoint=[0,hipY,0],head:HumanPoint=[0,headY,0],origin:HumanPoint=[0,0,0];
+  const hip:HumanPoint=[0,.56,0],head:HumanPoint=[0,1.22,0];
   const add=(id:string,geometry:THREE.BufferGeometry,at:HumanPoint,bone:number,pivot:HumanPoint,dye:number,profile:HumanPaintProfile,color=0xffffff,roll?:number)=>{
-    if(id.startsWith('apparel-')&&dye!==-3&&at!==origin){
+    if(id.startsWith('apparel-')&&dye!==-3){
       const clearance=dye===-2?APPAREL_CLEARANCE.middle:bone===1?APPAREL_CLEARANCE.headgear:APPAREL_CLEARANCE.shell;
       geometry.computeBoundingBox();
       const {min,max}=geometry.boundingBox!;
@@ -90,24 +88,18 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
   };
   const box=(id:string,size:HumanPoint,at:HumanPoint,bone:number,pivot:HumanPoint,dye:number,profile:HumanPaintProfile,color=0xffffff,roll?:number)=>add(id,humanBox(...size),at,bone,pivot,dye,profile,color,roll);
   const prism=(id:string,dims:readonly [number,number,number,number,number],at:HumanPoint,bone:number,pivot:HumanPoint,dye:number,profile:HumanPaintProfile,color=0xffffff)=>add(id,humanVerticalPrism(...dims),at,bone,pivot,dye,profile,color);
-  const envelope=(id:string,dye:number,clearance:number,hem:number,profile:HumanPaintProfile,color=0xffffff)=>{
-    add(id,humanPanels(humanTorsoSections(clearance,hem)),origin,0,hip,dye,profile,color);
-  };
-  const duster=humanTorsoSections(.033,.46);
   for(const side of [-1,1]){
     const name=side<0?'left':'right';
-    add(`identity-${name}-closed-eye`,humanEye(.044,.010),[side*.082,1.445,.182],1,head,61,P.charcoal,0x1a1917);
-    for(const [index,roll]of [-Math.PI/4,Math.PI/4].entries())add(`identity-${name}-dead-eye-${index}`,humanEye(.043,.010),[side*.082,1.445,.183+index*.001],1,head,62,P.charcoal,0x1a1917,roll);
-    const front=duster.map(([a,b,c,d],i):HumanSection=>{
-      const opening=[.103,.088,.097,.118][i]!;
-      return side<0?[a,[-opening,a[1],a[2]],c,d]:[[opening,b[1],b[2]],b,c,d];
-    });
-    add(`apparel-duster-${name}`,humanPanels(front,[0,side<0?3:1],false,false),origin,0,hip,ORIGAMI_DUSTER_DYE,P.outerwear);
+    box(`identity-${name}-closed-eye`,[.07,.015,.03],[side*.09,1.44,.181],1,head,61,P.charcoal,0x1a1917);
+    for(const [index,roll]of [-Math.PI/4,Math.PI/4].entries())box(`identity-${name}-dead-eye-${index}`,[.07,.015,.03],[side*.09,1.44,.182+index*.001],1,head,62,P.charcoal,0x1a1917,roll);
+    // Leave the centre and collar open. The shell's faces sit beyond the
+    // middle layer in depth and above the shirt shoulder, including its cap.
+    prism(`apparel-duster-${name}`,[.126,.35,.16,.40,.724],[side*.19,.841,.022],0,hip,ORIGAMI_DUSTER_DYE,P.outerwear);
   }
-  add('apparel-duster-back',humanPanels(duster,[2],false,false),origin,0,hip,ORIGAMI_DUSTER_DYE,P.outerwear);
+  prism('apparel-duster-back',[.492,.068,.535,.086,.724],[0,.839,-.167],0,hip,ORIGAMI_DUSTER_DYE,P.outerwear);
   prism('apparel-tribal-hem',[.52,.35,.57,.385,.28],[0,.618,0],0,hip,-3,P.shirt);
-  envelope('apparel-parka-coat',ORIGAMI_PARKA_DYE,.040,.434,P.outerwear);
-  add('apparel-flak-vest',humanPanels(humanTorsoSections(.015,.61,1.143).slice(1)),origin,0,hip,-2,P.outerwear,APPAREL['flak-vest'].color);
+  prism('apparel-parka-coat',[.56,.43,.60,.45,.80],[0,.819,0],0,hip,ORIGAMI_PARKA_DYE,P.outerwear);
+  prism('apparel-flak-vest',[.49,.363,.50,.379,.482],[0,.901,0],0,hip,-2,P.outerwear,APPAREL['flak-vest'].color);
   // Open helmets and tuque retain the real equipment tags, with silhouettes
   // rebuilt around the larger source head rather than the old jaw rings.
   prism('apparel-flak-helmet',[.36,.38,.44,.44,.24],[0,1.64,-.01],1,head,-7,P.hat,APPAREL['flak-helmet'].color);
@@ -118,30 +110,28 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
   box('apparel-recon-visor',[.38,.08,.06],[0,1.50,.20],1,head,-8,P.charcoal,0x344a57);
   box('apparel-recon-faceguard',[.18,.13,.045],[0,1.36,.205],1,head,-8,P.steel,0x536a74);
   for(const side of [-1,1])box(`apparel-recon-cheek-${side}`,[.06,.21,.27],[side*.20,1.40,.02],1,head,-8,P.steel,0x637c84);
-  envelope('apparel-recon-body',ORIGAMI_RECON_ARMOR_DYE,.038,.61,P.outerwear,APPAREL['recon-armor'].color);
-  const thighHeight=hipY-kneeY,thighCenter=(hipY+kneeY)/2,calfHeight=kneeY-.14,calfCenter=(kneeY+.14)/2;
+  prism('apparel-recon-body',[.55,.39,.55,.40,.546],[0,.925,0],0,hip,ORIGAMI_RECON_ARMOR_DYE,P.outerwear,APPAREL['recon-armor'].color);
+  box('apparel-recon-breastplate',[.20,.26,.045],[0,.99,.21],0,hip,ORIGAMI_RECON_ARMOR_DYE,P.steel,0x536a74);
   for(const side of [-1,1]){
-    const arm=side<0?2:3,leg=side<0?4:5,calf=side<0?6:7,pivot:HumanPoint=[side*shoulderX,shoulderY,0],legPivot:HumanPoint=[side*hipX,hipY,0];
-    box(`apparel-recon-shoulder-${side}`,[.20,.14,.26],[pivot[0],1.137,0],arm,pivot,ORIGAMI_RECON_ARMOR_DYE,P.outerwear,APPAREL['recon-armor'].color,-side*.2);
-    prism(`apparel-recon-sleeve-${side}`,[.18,.19,.13,.14,1.137-handY-.025],[pivot[0],(1.137+handY+.025)/2,0],arm,pivot,ORIGAMI_RECON_ARMOR_DYE,P.steel,0x657c84);
-    prism(`apparel-recon-thigh-${side}`,[.22,.25,.205,.235,thighHeight],[legPivot[0],thighCenter,0],leg,legPivot,ORIGAMI_RECON_ARMOR_DYE,P.outerwear,APPAREL['recon-armor'].color);
-    prism(`apparel-recon-calf-${side}`,[.205,.235,.17,.18,calfHeight],[legPivot[0],calfCenter,0],calf,legPivot,ORIGAMI_RECON_ARMOR_DYE,P.steel,0x657c84);
+    const arm=side<0?2:3,leg=side<0?4:5,calf=side<0?6:7,pivot:HumanPoint=[side*.32,1.12,0],legPivot:HumanPoint=[side*.13,.56,0];
+    box(`apparel-recon-shoulder-${side}`,[.20,.14,.32],[side*.32,1.137,0],arm,pivot,ORIGAMI_RECON_ARMOR_DYE,P.outerwear,APPAREL['recon-armor'].color,-side*.2);
+    prism(`apparel-recon-sleeve-${side}`,[.18,.19,.15,.17,.292],[side*.32,.993,0],arm,pivot,ORIGAMI_RECON_ARMOR_DYE,P.steel,0x657c84);
+    prism(`apparel-recon-thigh-${side}`,[.22,.25,.205,.235,.206],[side*.13,.455,0],leg,legPivot,ORIGAMI_RECON_ARMOR_DYE,P.outerwear,APPAREL['recon-armor'].color);
+    prism(`apparel-recon-calf-${side}`,[.205,.235,.19,.22,.208],[side*.13,.244,0],calf,legPivot,ORIGAMI_RECON_ARMOR_DYE,P.steel,0x657c84);
   }
-  // Closed crown and broad back, open around the face.
-  const hood=[
-    humanSection(1.22,.157,.165,.105,-.201),
-    humanSection(1.575,.204,.218,.181,-.228),
-    humanSection(1.664,.137,.153,.151,-.169),
-  ];
-  add('apparel-parka-hood',humanPanels(hood,[1,2,3],false),origin,1,head,-6,P.outerwear);
+  // Hood wraps the back and sides, leaving the source eyes/nose unobscured.
+  box('apparel-parka-hood-back',[.44,.40,.12],[0,1.46,-.19],1,head,-6,P.outerwear);
+  for(const side of [-1,1])box(`apparel-parka-hood-${side}`,[.07,.40,.28],[side*.225,1.46,-.015],1,head,-6,P.outerwear);
   if(includeSmithing){
-    envelope('apparel-plate-breast',-11,.053,.606,P.steel);
+    prism('apparel-plate-breast',[.56,.41,.55,.40,.559],[0,.923,0],0,hip,-11,P.steel);
+    box('apparel-plate-plackart',[.14,.30,.045],[0,.96,.22],0,hip,-11,P.steel);
+    prism('apparel-plate-collar',[.30,.28,.32,.30,.07],[0,1.22,0],0,hip,-11,P.steel);
     for(const side of [-1,1]){
-      const arm=side<0?2:3,leg=side<0?4:5,calf=side<0?6:7,pivot:HumanPoint=[side*shoulderX,shoulderY,0],legPivot:HumanPoint=[side*hipX,hipY,0];
-      prism(`apparel-plate-pauldron-${side}`,[.20,.24,.24,.27,.20],[pivot[0],1.11,0],arm,pivot,-11,P.steel);
-      prism(`apparel-plate-vambrace-${side}`,[.17,.19,.14,.16,1.038-handY-.025],[pivot[0],(1.038+handY+.025)/2,0],arm,pivot,-11,P.steel);
-      prism(`apparel-plate-thigh-${side}`,[.23,.26,.21,.24,thighHeight],[legPivot[0],thighCenter,0],leg,legPivot,-11,P.steel);
-      prism(`apparel-plate-calf-${side}`,[.21,.24,.18,.19,calfHeight],[legPivot[0],calfCenter,0],calf,legPivot,-11,P.steel);
+      const arm=side<0?2:3,leg=side<0?4:5,calf=side<0?6:7,pivot:HumanPoint=[side*.32,1.12,0],legPivot:HumanPoint=[side*.13,.56,0];
+      prism(`apparel-plate-pauldron-${side}`,[.20,.24,.24,.27,.20],[side*.32,1.11,0],arm,pivot,-11,P.steel);
+      prism(`apparel-plate-vambrace-${side}`,[.17,.19,.15,.17,.253],[side*.32,.95,0],arm,pivot,-11,P.steel);
+      prism(`apparel-plate-thigh-${side}`,[.23,.26,.21,.24,.206],[side*.13,.455,0],leg,legPivot,-11,P.steel);
+      prism(`apparel-plate-calf-${side}`,[.21,.24,.19,.22,.208],[side*.13,.244,0],calf,legPivot,-11,P.steel);
     }
     prism('apparel-simple-helmet',[.08,.14,.44,.44,.26],[0,1.67,0],1,head,-12,P.hat);
     box('apparel-simple-rim',[.47,.035,.45],[0,1.55,.01],1,head,-12,P.hat);
@@ -191,9 +181,63 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
 
 // Top depth of the thigh becomes the support depth at a quarter turn.
 // The two hard shells use the larger toothed edge of the same thigh section.
-export const SEATED_THIGH_DEPTH={base:HUMAN_THIGH_DEPTH,recon:.25/2+APPAREL_CLEARANCE.shell,plate:.26/2+APPAREL_CLEARANCE.shell} as const;
+export const SEATED_THIGH_DEPTH={base:.11,recon:.25/2+APPAREL_CLEARANCE.shell,plate:.26/2+APPAREL_CLEARANCE.shell} as const;
+
+/** Faces entirely inside another part on the same bone stay buried for every
+ * pose and morphology. Omit their triangles from the resident surface. */
+function buriedFace(part:OrigamiHumanPart):((nx:number,ny:number,nz:number)=>boolean)|undefined {
+  if(part.id==='reference-nose'||part.dye>=60&&part.dye<=62)return (_nx,_ny,nz)=>nz<-.9;
+  if(part.id.endsWith('-ear'))return nx=>nx*part.at[0]<-.1;
+  if(part.id.endsWith('-hand'))return (_nx,ny)=>ny>.9;
+}
 
 const apparelDepth=(part:OrigamiHumanPart)=>part.dye===-2?2:part.dye===-3?1:part.id.startsWith('apparel-')?3:0;
+const chestParts=new Set([
+  'reference-torso','apparel-flak-vest','apparel-duster-left','apparel-duster-right','apparel-parka-coat',
+  'apparel-recon-body','apparel-recon-breastplate','apparel-plate-breast','apparel-plate-plackart',
+]);
+const chestEdgeParts=new Set(['apparel-duster-left','apparel-duster-right','apparel-recon-breastplate','apparel-plate-plackart']);
+const HUMAN_VERTEX_STRIDE=18;
+
+/** Split the front diagonal at chest height. Lapels and the raised armour
+ * plates also need their edges to follow the layer underneath. */
+function fitChestFace(data:number[],start:number,fitFrontEdges:boolean):void {
+  const stride=HUMAN_VERTEX_STRIDE,triangles:number[][][]=[],corners:number[][]=[];
+  for(let i=start;i<data.length;i+=stride*3){
+    const triangle=[0,1,2].map(j=>data.slice(i+j*stride,i+(j+1)*stride));
+    triangles.push(triangle);
+    if(triangle[0]![5]!>.9)corners.push(...triangle);
+  }
+  const samePoint=(a:number[],b:number[])=>a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2];
+  const front=(p:number[])=>corners.some(v=>samePoint(p,v));
+  const sourceY=(p:number[])=>p[1]!/HUMAN_REFERENCE_SCALE;
+  const split=(p0:number[],p1:number[])=>{
+    const [a,b]=p0[1]!<p1[1]!?[p0,p1]:[p1,p0];
+    const ay=sourceY(a),by=sourceY(b);
+    const t=(HUMAN_CHEST_Y-ay)/(by-ay);
+    const p=a.map((value,i)=>value+(b[i]!-value)*t);
+    p[15]=1+a[0]!*(1-t)*humanTorsoFraction(ay)+b[0]!*t*humanTorsoFraction(by)-p[0]!*humanTorsoFraction(sourceY(p));
+    return p;
+  };
+  data.length=start;
+  for(const triangle of triangles){
+    const crosses=(a:number[],b:number[])=>front(a)&&front(b)&&(sourceY(a)<HUMAN_CHEST_Y)!==(sourceY(b)<HUMAN_CHEST_Y);
+    const cuts=triangle.map((a,i)=>{
+      const b=triangle[(i+1)%3]!;
+      return crosses(a,b)&&(fitFrontEdges||a[0]!*b[0]!<0)?split(a,b):undefined;
+    });
+    const corner=triangle.findIndex((_,i)=>cuts[i]&&cuts[(i+2)%3]);
+    if(corner>=0){
+      const a=triangle[corner]!,b=triangle[(corner+1)%3]!,c=triangle[(corner+2)%3]!,ab=cuts[corner]!,ac=cuts[(corner+2)%3]!;
+      data.push(...a,...ab,...ac,...ab,...b,...c,...ab,...c,...ac);
+    }else{
+      const edge=cuts.findIndex(Boolean);
+      if(edge<0){data.push(...triangle.flat());continue;}
+      const a=triangle[edge]!,b=triangle[(edge+1)%3]!,c=triangle[(edge+2)%3]!,ab=cuts[edge]!;
+      data.push(...a,...ab,...c,...ab,...b,...c);
+    }
+  }
+}
 
 /** Flatten once into the existing resident pawn batch. Flat face normals and
  * source box UVs survive the transform; all actual identity masks remain GPU
@@ -211,33 +255,35 @@ export function origamiHumanGeometry(includeSmithing=false,includeMace=false,inc
   // keeps its reference order.
   if(!includeContours)parts.sort((a,b)=>apparelDepth(b)-apparelDepth(a));
   const append=(target:number[],source:THREE.BufferGeometry,part:OrigamiHumanPart,base?:number[],expand?:number[])=>{
+    const start=target.length;
     const position=source.getAttribute('position'),normal=source.getAttribute('normal'),uv=source.getAttribute('uv'),tint=new THREE.Color(part.color),c=Math.cos(part.roll??0),s=Math.sin(part.roll??0);
-    const [sx,sy,sz]=part.bone===1?HUMAN_HEAD_SCALE:[1,1,1];
+    const fit=part.dye===106?HUMAN_HAIR_BACK_FIT:part.dye===108||part.dye===109?HUMAN_HAIR_SIDE_FIT:0;
+    const omit=source===part.geometry?buriedFace(part):undefined;
     const authoredBase=source.userData.basePosArray as Float32Array|undefined,authoredExpand=source.userData.expandDirArray as Float32Array|undefined;
     for(let i=0;i<position.count;i++){
       const x=position.getX(i),y=position.getY(i),z=position.getZ(i),nx=normal?.getX(i)??0,ny=normal?.getY(i)??1,nz=normal?.getZ(i)??0;
-      const tx=(nx*c-ny*s)/sx,ty=(nx*s+ny*c)/sy,tz=nz/sz,n=Math.hypot(tx,ty,tz)||1;
-      const py=part.pivot[1];
-      target.push((x*c-y*s+part.at[0])*sx*scale,((x*s+y*c+part.at[1]-py)*sy+py)*scale,(z+part.at[2])*sz*scale,tx/n,ty/n,tz/n,tint.r,tint.g,tint.b,part.bone,part.dye,profileIds[part.profile],part.pivot[0]*scale,py*scale,part.pivot[2]*scale,uv?.getX(i)??0,uv?.getY(i)??0);
+      if(omit?.(nx,ny,nz))continue;
+      target.push((x*c-y*s+part.at[0])*scale,(x*s+y*c+part.at[1])*scale,(z+part.at[2])*scale,nx*c-ny*s,nx*s+ny*c,nz,tint.r,tint.g,tint.b,part.bone,part.dye,profileIds[part.profile],part.pivot[0]*scale,part.pivot[1]*scale,part.pivot[2]*scale,fit,uv?.getX(i)??0,uv?.getY(i)??0);
       if(base&&expand&&authoredBase&&authoredExpand){
         const bx=authoredBase[i*3],by=authoredBase[i*3+1],bz=authoredBase[i*3+2],ex=authoredExpand[i*3],ey=authoredExpand[i*3+1],ez=authoredExpand[i*3+2];
-        base.push((bx*c-by*s+part.at[0])*sx*scale,((bx*s+by*c+part.at[1]-py)*sy+py)*scale,(bz+part.at[2])*sz*scale);
-        expand.push((ex*c-ey*s)*sx*scale,(ex*s+ey*c)*sy*scale,ez*sz*scale);
+        base.push((bx*c-by*s+part.at[0])*scale,(bx*s+by*c+part.at[1])*scale,(bz+part.at[2])*scale);
+        expand.push((ex*c-ey*s)*scale,(ex*s+ey*c)*scale,ez*scale);
       }
     }
+    if(source===part.geometry&&chestParts.has(part.id))fitChestFace(target,start,chestEdgeParts.has(part.id));
   };
   for(const part of parts){
     if(!includeContours){
-      const start=data.length/17;
+      const start=data.length/HUMAN_VERTEX_STRIDE;
       append(data,part.geometry,part);
-      ranges.push({id:part.id,start,count:data.length/17-start,bone:part.bone,dye:part.dye,profile:part.profile});
+      ranges.push({id:part.id,start,count:data.length/HUMAN_VERTEX_STRIDE-start,bone:part.bone,dye:part.dye,profile:part.profile});
       part.geometry.dispose();continue;
     }
-    const geometry=part.geometry,start=data.length/17,reference=createReferenceEdgeGeometry(geometry,22,includeWear);
+    const geometry=part.geometry,start=data.length/HUMAN_VERTEX_STRIDE,reference=createReferenceEdgeGeometry(geometry,22,includeWear);
     if(part.id.includes('-trouser-')){
       // There is no authored seam around the source's single trouser prism.
       // Remove the horizontal boundary introduced solely by the rig split.
-      const atKnee=HUMAN_REFERENCE_BIND.kneeY,points=reference.lines.getAttribute('position'),kept:number[]=[];
+      const atKnee=part.id.endsWith('-upper')?-.105:.105,points=reference.lines.getAttribute('position'),kept:number[]=[];
       for(let i=0;i<points.count;i+=2){
         if(Math.abs(points.getY(i)-atKnee)<1e-6&&Math.abs(points.getY(i+1)-atKnee)<1e-6)continue;
         kept.push(points.getX(i),points.getY(i),points.getZ(i),points.getX(i+1),points.getY(i+1),points.getZ(i+1));
@@ -245,20 +291,20 @@ export function origamiHumanGeometry(includeSmithing=false,includeMace=false,inc
       reference.lines.setAttribute('position',new THREE.BufferAttribute(new Float32Array(kept),3));
       reference.wear?.dispose();reference.wear=includeWear?createPhysicalEdgeWearGeometry(reference.surface,reference.lines):null;
     }
-    const lineStart=lineData.length/17,wearStart=wearData.length/17;
+    const lineStart=lineData.length/HUMAN_VERTEX_STRIDE,wearStart=wearData.length/HUMAN_VERTEX_STRIDE;
     append(data,geometry,part);append(lineData,reference.lines,part);
     if(reference.wear)append(wearData,reference.wear,part,wearBase,wearExpand);
-    lineRanges.push({id:part.id,start:lineStart,count:lineData.length/17-lineStart});if(includeWear)wearRanges.push({id:part.id,start:wearStart,count:wearData.length/17-wearStart});
-    ranges.push({id:part.id,start,count:data.length/17-start,bone:part.bone,dye:part.dye,profile:part.profile});
+    lineRanges.push({id:part.id,start:lineStart,count:lineData.length/HUMAN_VERTEX_STRIDE-lineStart});if(includeWear)wearRanges.push({id:part.id,start:wearStart,count:wearData.length/HUMAN_VERTEX_STRIDE-wearStart});
+    ranges.push({id:part.id,start,count:data.length/HUMAN_VERTEX_STRIDE-start,bone:part.bone,dye:part.dye,profile:part.profile});
     geometry.dispose();reference.surface.dispose();reference.lines.dispose();reference.wear?.dispose();
   }
   const compiled=(packed:number[],indexed:boolean)=>{
-    const vertices=new THREE.InterleavedBuffer(new Float32Array(packed),17),geometry=new THREE.InstancedBufferGeometry();
-    for(const [name,size,offset]of [['position',3,0],['normal',3,3],['color',3,6],['boneId',1,9],['dye',1,10],['origamiMaterialProfile',1,11],['bindPivot',3,12],['pawnRigTraits',3,9]] as const)geometry.setAttribute(name,new THREE.InterleavedBufferAttribute(vertices,size,offset));
-    const uv=new THREE.InterleavedBufferAttribute(vertices,2,15);geometry.setAttribute('uv',uv);geometry.setAttribute('origamiPaintUv',uv);
+    const vertices=new THREE.InterleavedBuffer(new Float32Array(packed),HUMAN_VERTEX_STRIDE),geometry=new THREE.InstancedBufferGeometry();
+    for(const [name,size,offset]of [['position',3,0],['normal',3,3],['color',3,6],['boneId',1,9],['dye',1,10],['origamiMaterialProfile',1,11],['bindPivot',4,12],['pawnRigTraits',3,9]] as const)geometry.setAttribute(name,new THREE.InterleavedBufferAttribute(vertices,size,offset));
+    const uv=new THREE.InterleavedBufferAttribute(vertices,2,16);geometry.setAttribute('uv',uv);geometry.setAttribute('origamiPaintUv',uv);
     // Retain the body's ordinary portrait/index contract; companions use
     // source triangle and line order directly.
-    if(indexed)geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(Array.from({length:packed.length/17},(_,i)=>i)),1));
+    if(indexed)geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(Array.from({length:packed.length/HUMAN_VERTEX_STRIDE},(_,i)=>i)),1));
     geometry.instanceCount=0;geometry.userData.origami=true;geometry.userData.origamiHumanReference=true;return geometry;
   };
   const geometry=compiled(data,true);

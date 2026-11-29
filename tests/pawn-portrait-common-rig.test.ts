@@ -21,20 +21,17 @@ const identity:PawnAppearance={version:1,sex:'male',bodyType:'Hulk',headType:'Ma
 const worn=(item:ApparelItem)=>{const pile:MaterialPile={id:7,kind:'apparel',item,quantity:1,owner:{type:'apparel',pawnId:1},apparel:newApparelState(item)};return apparelAppearance([pile]);};
 
 test('portraits project true common-rig triangles with Source nose/jaw/torso, distinct apparel/eyes and the real stowed EMP attachment in both styles',()=>{
- const source=pawnGeometry(true,true,true,true),position=source.getAttribute('position'),draw=source.index;
+ const source=pawnGeometry(true,true,true,true),position=source.getAttribute('position'),fit=source.getAttribute('bindPivot'),draw=source.index;
  const ranges=source.userData.origamiHumanParts as readonly {id:string;start:number;count:number}[];
  expect(Array.isArray(ranges)).toBe(true);
  // Independent scalar oracle for this explicit Hulk / average-wide identity.
- // Bound Hulk and Wide values are pinned independently of the render morph.
- const S=HUMAN_REFERENCE_SCALE;
- const shape=(p:V,bone:number):V=>{
-  if(bone===1)return[p[0]*(p[1]<1.402*S?1.12:1),p[1],p[2]];
-  const t=Math.max(0,Math.min(1,(p[1]-.79*S)/(.315*S)));
-  const width=bone>=4||bone===0&&p[1]<.67*S?1.09:bone>=2?1.24:1.06+(1.24-1.06)*t;
-  return[p[0]*width,p[1],p[2]*1.15];
- };
+ // Jaw affects only Source lower-head region; each eye remains a rigid block.
+ const shape=(p:V,bone:number):V=>{if(bone===1)return[p[0]*(p[1]<(1.23+(1.18-1.04)/.30*.38)*HUMAN_REFERENCE_SCALE?1.12:1),p[1],p[2]];const t=Math.max(0,Math.min(1,(p[1]-.76*HUMAN_REFERENCE_SCALE)/(.44*HUMAN_REFERENCE_SCALE))),width=bone>=4?1.12:bone>=2?1.38:1.15+(1.38-1.15)*t;return[p[0]*width,p[1],p[2]*1.22];};
  const yaw=.24,pitch=.18,eye=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)),project=(p:V)=>[48+(p[0]*Math.cos(yaw)-p[2]*Math.sin(yaw))*91,9+(1.52-(p[1]*Math.cos(pitch)-(p[0]*Math.sin(yaw)+p[2]*Math.cos(yaw))*Math.sin(pitch)))*89].map(n=>Number(n.toFixed(2))).join(',');
- const triangles=(name:string,bone:number,place:(p:V)=>V=p=>shape(p,bone))=>{const part=ranges.find(p=>p.id===name);if(!part)throw Error('Actual part missing: '+name);const result:string[]=[];for(let at=part.start;at<part.start+part.count;at+=3){const p=[0,1,2].map(c=>{const v=draw?.getX(at+c)??at+c;return place([position.getX(v),position.getY(v),position.getZ(v)]);});if(p.every(v=>v[1]<.54))continue;const a=new THREE.Vector3(...p[0]!),b=new THREE.Vector3(...p[1]!),c=new THREE.Vector3(...p[2]!);if(new THREE.Triangle(a,b,c).getNormal(new THREE.Vector3()).dot(eye)>0)result.push(p.map(project).join(' '));}expect(result.length,'No visible actual triangles for '+name).toBeGreaterThan(0);return result;};
+ const triangles=(name:string,bone:number,place:(p:V,v:number)=>V=(p,v)=>{
+   const [x,y,z]=shape(p,bone),fitWeight=fit.getW(v);
+   return [x+(fitWeight>0?(fitWeight-1)*.23:0),y,z];
+ })=>{const part=ranges.find(p=>p.id===name);if(!part)throw Error('Actual part missing: '+name);const result:string[]=[];for(let at=part.start;at<part.start+part.count;at+=3){const p=[0,1,2].map(c=>{const v=draw?.getX(at+c)??at+c;return place([position.getX(v),position.getY(v),position.getZ(v)],v);});if(p.every(v=>v[1]<.54))continue;const a=new THREE.Vector3(...p[0]!),b=new THREE.Vector3(...p[1]!),c=new THREE.Vector3(...p[2]!);if(new THREE.Triangle(a,b,c).getNormal(new THREE.Vector3()).dot(eye)>0)result.push(p.map(project).join(' '));}expect(result.length,'No visible actual triangles for '+name).toBeGreaterThan(0);return result;};
  const basic=apparelAppearance(),defaultContext=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'default'}),origamiContext=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'origami',impasto:0,wear:0});
  try{
   const normal=decode(withGraphicsStyle(defaultContext,()=>portraitDataUrl(identity,basic))),normalPoints=points(normal);

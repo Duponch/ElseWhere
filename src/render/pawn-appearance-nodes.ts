@@ -1,13 +1,12 @@
 import type Node from 'three/src/nodes/core/Node.js';
 import { Fn, If, attribute, bool, float, mix, uint, vec3, vec4 } from 'three/tsl';
-import { BODY_PROPORTIONS,HUMAN_WAIST_Y,HUMAN_CHEST_SPAN,HUMAN_PELVIS_END,HUMAN_JAW_END,HUMAN_BUST_DEPTH } from './pawn-appearance-shape';
-import {LONGSWORD_DYE270} from './longsword-parts270';
-import {SPEAR_DYE272} from './spear-parts272';
+import { BODY_PROPORTIONS } from './pawn-appearance-shape';
 import {MACE_DYE269} from './mace-parts269';
-import {RECURVE_BOW_DYE326,GREATBOW_DYE326,AUTOPISTOL_DYE340,MACHINE_PISTOL_DYE340,CHAIN_SHOTGUN_DYE342,HEAVY_SMG_DYE342,LMG_DYE342,ASSAULT_RIFLE_DYE342,SNIPER_RIFLE_DYE342} from './weapon-shape';
+import {SNIPER_RIFLE_DYE342} from './weapon-shape';
 import {WORK_TOOL} from './origami/work-tools';
 import {HUMAN_LIMB_VISUALS} from './human-anatomy-presentation';
-import {ORIGAMI_HUMAN_BIND} from './origami/human-geometry';
+import {ORIGAMI_HUMAN_BIND,HUMAN_REFERENCE_SCALE} from './origami/human-geometry';
+import {HUMAN_CHEST_RISE,HUMAN_HAIR_RIM,HUMAN_HAIR_SIDE_FIT,HUMAN_HAIR_SIDE_SETBACK} from './human-bind-fit';
 
 /** Original CPU aliases remain inspectable; the Origami shader spends one
  * vertex location on both traits, keeping real UVs within the device limit. */
@@ -26,28 +25,43 @@ export function pawnMorphProfile(){
 }
 
 /** Applied equally to vertices and rigid-bone pivots, before pose animation. */
-export function pawnMorph(point:Node<'vec3'>,origami=false,traits?:{bone:Node<'float'>;dye:Node<'float'>},profile=pawnMorphProfile()) {
+export function pawnMorph(point:Node<'vec3'>,origami=false,traits?:{bone:Node<'float'>;dye:Node<'float'>},profile=pawnMorphProfile(),fitGeometry=false) {
   const bone=traits?.bone??pawnBoneNode(origami),dye=traits?.dye??pawnDyeNode(origami),{shape,dimensions}=profile;
   const {x:shoulder,y:waist,z:hip,w:depth}=dimensions;
-  const chest=point.y.sub(origami?HUMAN_WAIST_Y:.76).div(origami?HUMAN_CHEST_SPAN:.20).clamp(0,1).toVar();
-  const torso=mix(waist,shoulder,chest);
+  const torso=mix(waist,shoulder,point.y.sub(origami ? .76*HUMAN_REFERENCE_SCALE : .76).div(origami ? .44*HUMAN_REFERENCE_SCALE : .20).clamp(0,1));
   const legs=bone.greaterThanEqual(4),arms=bone.greaterThanEqual(2).and(bone.lessThanEqual(3));
-  const head=bone.equal(1),female=shape.y.greaterThanEqual(6),narrow=shape.y.mod(6).greaterThanEqual(3),jaw=shape.y.mod(3);
-  const lower=point.y.lessThan(origami?HUMAN_JAW_END:1.18);
-  const headWidth=narrow.select(float(.87),float(1)).mul(female.select(float(.97),float(1)))
+  const head=bone.equal(1),narrow=shape.y.mod(6).greaterThanEqual(3),jaw=shape.y.mod(3);
+  // Preserve the original jaw region's fractional head height. This stays
+  // below the source eyes (bottom 1.415), keeping each 3D eye block rigid.
+  const sourceJawCut=1.23+(1.18-1.04)/.30*.38;
+  const lower=point.y.lessThan(origami?sourceJawCut*HUMAN_REFERENCE_SCALE:1.18);
+  const headWidth=narrow.select(float(.87),float(1)).mul(shape.y.greaterThanEqual(6).select(float(.97),float(1)))
     .mul(lower.select(jaw.equal(1).select(float(.84),jaw.equal(2).select(float(1.12),float(1))),float(1)));
-  const pelvis=origami?legs.or(bone.equal(0).and(point.y.lessThan(HUMAN_PELVIS_END))):legs;
-  const ordinaryDepth=point.z.mul(depth);
-  const shapedDepth=origami?ordinaryDepth.add(female.and(bone.equal(0)).select(point.z.max(0).mul(chest).mul(HUMAN_BUST_DEPTH),float(0))):ordinaryDepth;
-  const body=vec3(point.x.mul(pelvis.select(hip,arms.select(shoulder,torso))),point.y,shapedDepth);
+  const body=vec3(point.x.mul(legs.select(hip,arms.select(shoulder,torso))),point.y,point.z.mul(depth));
   const shaped=head.select(vec3(point.x.mul(headWidth),point.y,point.z),body);
-  // Weapons preserve their dimensions, with only their holster shifted outwards.
-  const weapon=dye.equal(-1).or(dye.equal(-4)).or(dye.equal(-5)).or(dye.equal(-16)).or(dye.equal(-17)).or(dye.equal(RECURVE_BOW_DYE326)).or(dye.equal(GREATBOW_DYE326)).or(dye.equal(AUTOPISTOL_DYE340)).or(dye.equal(MACHINE_PISTOL_DYE340)).or(dye.equal(CHAIN_SHOTGUN_DYE342)).or(dye.equal(HEAVY_SMG_DYE342)).or(dye.equal(LMG_DYE342)).or(dye.equal(ASSAULT_RIFLE_DYE342)).or(dye.equal(SNIPER_RIFLE_DYE342)).or(dye.equal(MACE_DYE269)).or(dye.equal(LONGSWORD_DYE270)).or(dye.equal(SPEAR_DYE272));
+  // Weapons preserve their dimensions. The tags from mace (-13) through
+  // sniper rifle (-26) are contiguous and share the holster offset.
+  const weapon=dye.equal(-1).or(dye.equal(-4)).or(dye.equal(-5))
+    .or(dye.lessThanEqual(MACE_DYE269).and(dye.greaterThanEqual(SNIPER_RIFLE_DYE342)));
   const equipped=weapon.select(vec3(point.x.add(shoulder.sub(1).mul(.205)),point.y,point.z),shaped);
   if(!origami)return equipped;
   // Keep each tool rigid; the hand and its grip have bind Z = 0.
   const workTool=dye.lessThanEqual(WORK_TOOL.axe).and(dye.greaterThanEqual(WORK_TOOL.hammer));
-  return workTool.select(vec3(point.x.add(shoulder.sub(1).mul(ORIGAMI_HUMAN_BIND.shoulderX)),point.yz),equipped);
+  const result=workTool.select(vec3(point.x.add(shoulder.sub(1).mul(ORIGAMI_HUMAN_BIND.shoulderX)),point.yz),equipped);
+  if(!fitGeometry)return result;
+  return Fn(()=>{
+    const fitted=result.toVar(),fit=attribute('bindPivot','vec4').w;
+    If(fit.notEqual(0),()=>{
+      If(fit.greaterThan(0),()=>{
+        fitted.x.addAssign(fit.sub(1).mul(shoulder.sub(waist)));
+        If(shape.y.greaterThanEqual(6),()=>{fitted.z.addAssign(HUMAN_CHEST_RISE*HUMAN_REFERENCE_SCALE);});
+      }).ElseIf(attribute('aEquipment','vec4').z.toUint().bitAnd(uint(14)).notEqual(uint(0)),()=>{
+        fitted.y.assign(fitted.y.min(HUMAN_HAIR_RIM*HUMAN_REFERENCE_SCALE));
+        If(fit.equal(HUMAN_HAIR_SIDE_FIT),()=>{fitted.z.subAssign(HUMAN_HAIR_SIDE_SETBACK*HUMAN_REFERENCE_SCALE);});
+      });
+    });
+    return fitted;
+  })();
 }
 
 export function hiddenAppearancePart(origami=false) {

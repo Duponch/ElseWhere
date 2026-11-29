@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { pawnGeometry,FLAK_HELMET_DYE,PLATE_ARMOR_DYE,SIMPLE_HELMET_DYE,TUQUE_DYE,RECON_HELMET_DYE,PAWN_EYE_OPEN,PAWN_EYE_CLOSED,PAWN_EYE_CROSS } from '../render/pawn-geometry';
-import { appearanceShape,humanBindMorph } from '../render/pawn-appearance-shape';
+import { BODY_PROPORTIONS, appearanceShape } from '../render/pawn-appearance-shape';
 import { apparelHeadgearCode,visibleHairMask,type apparelAppearance } from '../render/character-apparel';
+import {fitHumanBindPoint} from '../render/human-bind-fit';
 import type { PawnAppearance } from '../sim/pawn-appearance';
 import type { Pawn } from '../sim/types';
 import { weaponVisual,RESIDENT_WEAPON_VISUALS269 } from '../render/weapon-shape';
-import {ORIGAMI_DUSTER_DYE,ORIGAMI_PARKA_DYE,ORIGAMI_RECON_ARMOR_DYE,COWBOY_HAT_DYE353,BOWLER_HAT_DYE353} from '../render/origami/human-geometry';
+import {HUMAN_REFERENCE_SCALE,ORIGAMI_DUSTER_DYE,ORIGAMI_PARKA_DYE,ORIGAMI_RECON_ARMOR_DYE,COWBOY_HAT_DYE353,BOWLER_HAT_DYE353} from '../render/origami/human-geometry';
 import {origamiEquipmentPoint,ORIGAMI_EQUIPMENT_HAND,ORIGAMI_EQUIPMENT_BELT,ORIGAMI_EQUIPMENT_SLING,ORIGAMI_WEAPON_BIND} from '../render/origami/equipment-pose';
 import { humanBoneAbsent } from '../render/human-anatomy-presentation';
 import { anestheticStage } from '../sim/anesthetic';
@@ -28,7 +29,7 @@ export function portraitExpressionOf(pawn:Pick<Pawn,'state'|'medicalSleep'|'heal
 }
 type Vertex = readonly [number, number, number];
 type Uv=readonly [number,number];
-type Face = { points: readonly [Vertex, Vertex, Vertex]; uv:readonly [Uv,Uv,Uv]; normal:Vertex; color: number; bone: number; dye: number };
+type Face = { points: readonly [Vertex, Vertex, Vertex]; uv:readonly [Uv,Uv,Uv]; normal:Vertex; fit:readonly number[]; color: number; bone: number; dye: number };
 const CACHE_LIMIT = 256;
 const cache = new Map<string, string>();
 let personalizedTextures=true;
@@ -42,7 +43,7 @@ let sourceFaces: Face[] | undefined;
 function faces(): readonly Face[] {
   if (sourceFaces) return sourceFaces;
   const geometry = pawnGeometry(true,true,true,true,true);
-  const pos = geometry.getAttribute('position');
+  const pos = geometry.getAttribute('position'),pivot=geometry.getAttribute('bindPivot');
   const color = geometry.getAttribute('color'), bone = geometry.getAttribute('boneId'), dye = geometry.getAttribute('dye'),uv=geometry.getAttribute('uv'),normal=geometry.getAttribute('normal');
   const result: Face[] = [];
   // The common reference rig includes independent triangles and tapered
@@ -57,7 +58,7 @@ function faces(): readonly Face[] {
     const linear = new THREE.Color().setRGB(color.getX(first), color.getY(first), color.getZ(first));
     const uvs=[0,1,2].map(j=>{const vertex=at(i+j);return[uv.getX(vertex),uv.getY(vertex)] as Uv;});
     result.push({ points: points as [Vertex, Vertex, Vertex],uv:uvs as [Uv,Uv,Uv],normal:[normal.getX(first),normal.getY(first),normal.getZ(first)],
-      color: linear.getHex(), bone: bone.getX(first), dye: dye.getX(first) });
+      fit:[0,1,2].map(j=>pivot.getW(at(i+j))),color: linear.getHex(), bone: bone.getX(first), dye: dye.getX(first) });
   }
   // A portrait requested inside an Origami construction scope may have caused
   // the shared factory to make optional companions; none is adopted here.
@@ -115,7 +116,17 @@ function colorOf(face: Face, appearance: PawnAppearance, look: ApparelLook): num
 /** Same common-rig dimensions and jaw/torso regions as pawnMorph(...,true).
  * A still portrait keeps its neutral pose and has no cosmetic clock. */
 function morph(point: Vertex, bone: number, variant: readonly [number, number, number, number]): Vertex {
-  return humanBindMorph(point,bone,variant[0],variant[1]);
+  const [x, y, z] = point;
+  if (bone === 1) {
+    const head = variant[1], jaw = head % 3;
+    const width = (head % 6 >= 3 ? .87 : 1) * (head >= 6 ? .97 : 1)
+      * (y < (1.23+(1.18-1.04)/.30*.38)*HUMAN_REFERENCE_SCALE ? jaw === 1 ? .84 : jaw === 2 ? 1.12 : 1 : 1);
+    return [x * width, y, z];
+  }
+  const [shoulder, waist, hip, depth] = BODY_PROPORTIONS[variant[0]]!;
+  const torso = waist + (shoulder - waist) * Math.max(0, Math.min(1, (y - .76*HUMAN_REFERENCE_SCALE) / (.44*HUMAN_REFERENCE_SCALE)));
+  const factor = bone >= 4 ? hip : bone >= 2 ? shoulder : torso;
+  return [x * factor, y, z * depth];
 }
 
 /** The portrait projects the same weapon parts at the shader's resting pose.
@@ -156,6 +167,7 @@ function portraitUvTransform(uv:Face['uv'],points:readonly (readonly[number,numb
 function makeSvg(appearance: PawnAppearance, look: ApparelLook, weaponItem: string | undefined, expression:PortraitExpression,limbMask:number): string {
   const [body,head,hair,beard]=appearanceShape(appearance),headgear=apparelHeadgearCode(look);
   const variant=[body,head,visibleHairMask(hair,headgear,headgear===0&&look.silhouette===4&&!look.jacket),beard] as const;
+  const [shoulder,waist]=BODY_PROPORTIONS[body]!;
   const weaponDye = weaponVisual(weaponItem)?.dye;
   const polygons: { z: number; art: string }[] = [];
   const shaded = new Map<string, string>();
@@ -163,7 +175,8 @@ function makeSvg(appearance: PawnAppearance, look: ApparelLook, weaponItem: stri
   const front=look.tribal?2:look.tshirt?TSHIRT_PAINT_OUTFIT:look.shirt?1:0;
   for (const face of faces()) {
     if (!visible(face, variant, look, weaponDye, expression,limbMask)) continue;
-    const placed = face.points.map(p => posedPoint(p, face.bone, variant, face.dye));
+    const placed = face.points.map((p,i) => fitHumanBindPoint(posedPoint(p, face.bone, variant, face.dye),
+      face.fit[i]!,shoulder-waist,appearance.sex==='female',headgear!==0,HUMAN_REFERENCE_SCALE));
     if (placed.every(p => p[1] < .54)) continue;
     const normal = triangleNormal(placed);
     const dot = normal[0] * eye[0] + normal[1] * eye[1] + normal[2] * eye[2];

@@ -5,7 +5,7 @@ import {WildlifeLayer} from '../render/WildlifeLayer';
 import {AnimationDetail} from '../render/AnimationDetail';
 import {withGraphicsStyle,type GraphicsStyleContext} from '../render/graphics-style';
 import {BODY_TYPES,HEAD_TYPES,HAIR_STYLES,BEARD_STYLES} from '../sim/pawn-appearance';
-import {HAIR_MASKS,BEARD_MASKS,HAIR_PART_COUNT,BEARD_PART_COUNT} from '../render/pawn-appearance-shape';
+import {HAIR_MASKS,BEARD_MASKS,HAIR_PARTS,BEARD_PARTS} from '../render/pawn-appearance-shape';
 import {APPAREL,type ApparelItem} from '../sim/apparel-rules';
 import {SIMPLE_HELMET_ITEMS267,SIMPLE_HELMET_COLORS267,visibleHairMask} from '../render/character-apparel';
 import {JACKET_FLAG} from '../render/pawn-apparel-bits';
@@ -84,8 +84,8 @@ function humanPreviews():HumanPreview[] {
   HEAD_TYPES.forEach((head,index)=>rows.push({...baseHuman(`head:${head.id}`,`Tête ${head.sex==='female'?'féminine':'masculine'} · ${head.width==='narrow'?'étroite':'moyenne'} · mâchoire ${{normal:'normale',pointy:'pointue',wide:'large'}[head.jaw]}`,index),body:head.sex==='female'?1:0,head:index}));
   HAIR_STYLES.forEach((hair,index)=>rows.push({...baseHuman(`hair:${hair.id}`,`Cheveux · ${hair.id}`,index),hairMask:HAIR_MASKS[hair.shape],note:'Coupe existante ; certains noms du catalogue partagent la même forme.'}));
   BEARD_STYLES.forEach((beard,index)=>rows.push({...baseHuman(`beard:${beard.id}`,`Barbe · ${beard.id}`,index),beardMask:BEARD_MASKS[beard.shape]}));
-  for(let index=0;index<HAIR_PART_COUNT;index++)rows.push({...baseHuman(`hair-part:${index}`,`Pièce de cheveux · ${index+1}`),hairMask:2**index,note:'Élément de coiffure isolé pour en vérifier la forme.'});
-  for(let index=0;index<BEARD_PART_COUNT;index++)rows.push({...baseHuman(`beard-part:${index}`,`Pièce de barbe · ${index+1}`),hairMask:0,beardMask:2**index,note:'Élément de barbe isolé pour en vérifier la forme.'});
+  HAIR_PARTS.forEach((_,index)=>rows.push({...baseHuman(`hair-part:${index}`,`Pièce de cheveux · ${index+1}`),hairMask:2**index,note:'Élément de coiffure isolé pour en vérifier la forme.'}));
+  BEARD_PARTS.forEach((_,index)=>rows.push({...baseHuman(`beard-part:${index}`,`Pièce de barbe · ${index+1}`),hairMask:0,beardMask:2**index,note:'Élément de barbe isolé pour en vérifier la forme.'}));
   (Object.keys(APPAREL) as ApparelItem[]).forEach((id,index)=>rows.push(clothingPreview(id,index)));
   for(const [index,id]of [...WEAPON_VISUALS.map(visual=>visual.item),...MACE_ITEMS_269,...LONGSWORD_ITEMS_270,...SPEAR_ITEMS_272].entries())rows.push({...baseHuman(`weapon:${id}`,`Arme · ${WEAPON_LABELS[id]}`,index),weapon:weaponVisual(id)!.equipment,note:'Version et matière existantes de cette arme, montrée sur un colon.'});
   {

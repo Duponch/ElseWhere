@@ -1,9 +1,10 @@
 import {expect,test} from 'vitest';
 import * as THREE from 'three/webgpu';
-import {HumanModels} from '../src/render/models/HumanModels';
+import {createHumanWearGeometry,HumanModels} from '../src/render/models/HumanModels';
 import {HumanCargoModel} from '../src/render/models/HumanCargoModel';
 import {origamiHumanGeometry} from '../src/render/origami/human-geometry';
 import {cargoGeometry,selectCargoGeometryKinds,prepareCargoGeometryForCompile} from '../src/render/pawn-geometry';
+import {assertHalfUvFaceStrokeHeaders} from '../src/render/surfaces/FaceStrokeTable';
 
 test('complete common human model retains each canonical triangle, clinical alias, authored paint UV and resident equipment',()=>{
  const features={smithing:true,mace:true,longsword:true,spear:true},models=new HumanModels(),canonical=origamiHumanGeometry(true,true,true,true,false,false),model=models.get(features),body=model.createGeometry(),other=model.createGeometry();let bodyRetired=false;
@@ -12,11 +13,30 @@ test('complete common human model retains each canonical triangle, clinical alia
   const sourceIndex=canonical.index!,targetIndex=body.index!,fields=['position','normal','color','boneId','dye','origamiMaterialProfile','bindPivot','uv'] as const;
   let exact=true;for(let corner=0;corner<sourceIndex.count&&exact;corner++){const old=sourceIndex.getX(corner),next=targetIndex.getX(corner);for(const name of fields){const a=canonical.getAttribute(name),b=body.getAttribute(name);for(let component=0;component<a.itemSize;component++)if(a.getComponent(old,component)!==b.getComponent(next,component))exact=false;}}
   expect(exact,'all actual canonical triangle corners and aliases').toBe(true);
+  expect(assertHalfUvFaceStrokeHeaders(model.strokes).faces).toBe(model.strokes.faceCount);
   const traits=body.getAttribute('pawnRigTraits');for(let vertex=0;vertex<traits.count;vertex++){expect(traits.getW(vertex)).toBe(model.strokes.faceIds[vertex]);expect(traits.getW(vertex)).toBeGreaterThanOrEqual(0);expect(traits.getW(vertex)).toBeLessThan(model.strokes.faceCount);}
   const staticBuffers=new Set(Object.values(body.attributes).map(a=>a instanceof THREE.InterleavedBufferAttribute?a.data:a));expect(staticBuffers.size).toBe(1);expect(body.userData.origamiLines).toBeUndefined();expect(body.userData.origamiWear).toBeUndefined();expect(body.userData.origamiHumanParts).toEqual(canonical.userData.origamiHumanParts);
   body.dispose();bodyRetired=true;expect(()=>model.assertCurrent()).not.toThrow();expect(other.getAttribute('position').count).toBeGreaterThan(0);
  }finally{if(!bodyRetired)body.dispose();other.dispose();canonical.dispose();models.dispose();}
 },60000);
+
+test('physical human wear shares strip diagonals with identical expansion, pigment and pose data',()=>{
+ const wear=createHumanWearGeometry({smithing:true,mace:true,longsword:true,spear:true,hats353:true});
+ try{
+  const position=wear.getAttribute('position') as THREE.InterleavedBufferAttribute;
+  const base=wear.userData.referenceWearBasePositions as Float32Array,expand=wear.userData.referenceWearExpandDirections as Float32Array;
+  const indices=wear.index!.array,packed=position.data;
+  let exact=true;
+  for(let i=0;i<indices.length&&exact;i++){
+   const vertex=indices[i]!;
+   for(let c=0;c<packed.stride;c++)if(packed.array[i*packed.stride+c]!==packed.array[vertex*packed.stride+c])exact=false;
+   for(let c=0;c<3;c++)if(base[i*3+c]!==base[vertex*3+c]||expand[i*3+c]!==expand[vertex*3+c])exact=false;
+  }
+  expect(exact).toBe(true);
+  expect(indices.length).toBe(position.count);
+  expect(new Set(indices).size).toBe(position.count*2/3);
+ }finally{wear.dispose();}
+});
 
 test('carried and released items borrow one complete model and preserve real cargo ranges and preparation',()=>{
  const source=cargoGeometry(),model=new HumanCargoModel(),carried=model.createGeometry(),released=model.createGeometry();let carriedRetired=false;

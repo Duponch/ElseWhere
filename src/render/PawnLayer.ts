@@ -80,7 +80,6 @@ import {targetBuildingPlayerUse263} from '../sim/world-target-building-263';
 import {origamiWorkTool,WORK_TOOL} from './origami/work-tools';
 import {encodeOrigamiEquipment,origamiWeaponVisualSignal,origamiEquipmentPositionNode,origamiEquipmentFlagsNode,ORIGAMI_WEAPON_BIND,ORIGAMI_EQUIPMENT_HAND,ORIGAMI_EQUIPMENT_BELT,ORIGAMI_EQUIPMENT_SLING} from './origami/equipment-pose';
 import {HUMAN_REFERENCE_SCALE,ORIGAMI_HUMAN_BIND,ORIGAMI_DUSTER_DYE,ORIGAMI_PARKA_DYE,ORIGAMI_RECON_ARMOR_DYE,COWBOY_HAT_DYE353,BOWLER_HAT_DYE353,SEATED_THIGH_DEPTH,humanReferencePaintProfiles} from './origami/human-geometry';
-import {HUMAN_HEAD_SCALE,HUMAN_REFERENCE_BIND} from './origami/human-reference';
 import {APPAREL} from '../sim/apparel-rules';
 import { adjacentTable } from '../sim/dining';
 import { CARRY_CAPACITY, footprintCells } from '../sim/definitions';
@@ -155,8 +154,9 @@ function motionX(walking:boolean,transition:CrouchTransition|undefined,origin:nu
   const quarterTick=Math.round(transition.start*CROUCH_QUANTA)-origin*CROUCH_QUANTA+CROUCH_PADDING;
   return -1-quarterTick-Math.min(.999,Math.max(0,transition.from))-(walking?CROUCH_WALK_MARK:0);
 }
-/** Crown of an ordinary head with its hair in the resident human geometry. */
-export const LIE_HEAD_TOP=(HUMAN_REFERENCE_BIND.headY+(1.665-HUMAN_REFERENCE_BIND.headY)*HUMAN_HEAD_SCALE[1])*HUMAN_REFERENCE_SCALE;
+/** Crown of an ordinary head with its hair in the resident human geometry
+ * (skin 1.37, hairstyles 1.33 to 1.51 model units). */
+export const LIE_HEAD_TOP=1.42;
 /** Distance from a sleeping slot's body centre to the inner end of its head
  * (headboard, pillow or chalk mark): 0.82 cell on the two-cell beds, bedrolls
  * and sleeping spots; 0.38 on the historical one-cell bed. */
@@ -281,7 +281,7 @@ export class PawnLayer {
   private readonly humanBind=(()=>{
     if(!this.referenceRig)return {hip:.61,foot:.11,kneeSpan:.21,seatedHip:.605,crouchHip:.49,crouchZ:.075,kneelHip:.48,lieCenter:.65,gunY:1.02,gunZ:.45,pistolY:.99,pistolZ:.44,weaponXScale:1};
     const bind=ORIGAMI_HUMAN_BIND,legScale=(bind.hipY-bind.footY)/(.61-.11),armDelta=(bind.shoulderY-bind.handY)-(1.01-.62);
-    return {hip:bind.hipY,foot:bind.footY,kneeSpan:bind.hipY-bind.kneeY,seatedHip:bind.hipY-SEATED_THIGH_DEPTH.base*HUMAN_REFERENCE_SCALE,crouchHip:bind.hipY-.12*legScale,crouchZ:.075*legScale,kneelHip:bind.hipY-.13*legScale,lieCenter:bind.hipY+.04*legScale,gunY:bind.shoulderY+.01,gunZ:.45+armDelta,pistolY:bind.shoulderY-.02,pistolZ:.44+armDelta,weaponXScale:bind.shoulderX/.23};
+    return {hip:bind.hipY,foot:bind.footY,kneeSpan:bind.hipY-bind.kneeY,seatedHip:bind.hipY-.11*HUMAN_REFERENCE_SCALE,crouchHip:bind.hipY-.12*legScale,crouchZ:.075*legScale,kneelHip:bind.hipY-.13*legScale,lieCenter:bind.hipY+.04*legScale,gunY:bind.shoulderY+.01,gunZ:.45+armDelta,pistolY:bind.shoulderY-.02,pistolZ:.44+armDelta,weaponXScale:bind.shoulderX/.23};
   })();
   /** Lying, the hip root is lieCenter from the feet and LIE_HEAD_TOP from the
    * crown: this is the crown's distance from the root along the bed. */
@@ -531,7 +531,7 @@ export class PawnLayer {
   actorAtlasStatus(){return this.bodyAtlas?.status();}
   bodySurfaceBakeSource(){
     if(!this.humanModel||!this.pawnMesh||!this.texturedMaterial||!this.humanBodyBakeOptions||!this.humanPastelFromSample)return undefined;
-    const model=this.humanModel;return{model,createGeometry:()=>model.createGeometry(),geometry:this.pawnMesh.geometry as THREE.InstancedBufferGeometry,sourceMaterial:this.texturedMaterial,nativeMaterial:this.nativeTexturedMaterial,buildOptions:this.humanBodyBakeOptions,morphPosition:()=>pawnMorph(positionLocal,true).mul(PAWN_MODEL_SCALE),pastelTexture:this.surfaceTexture,pastelUv:humanTailoringUvNode(),pastelFromSample:this.humanPastelFromSample};
+    const model=this.humanModel;return{model,createGeometry:()=>model.createGeometry(),geometry:this.pawnMesh.geometry as THREE.InstancedBufferGeometry,sourceMaterial:this.texturedMaterial,nativeMaterial:this.nativeTexturedMaterial,buildOptions:this.humanBodyBakeOptions,morphPosition:()=>pawnMorph(positionLocal,true,undefined,undefined,true).mul(PAWN_MODEL_SCALE),pastelTexture:this.surfaceTexture,pastelUv:humanTailoringUvNode(),pastelFromSample:this.humanPastelFromSample};
   }
   /** Call only while the owner suspends frames and prepares scene visibility.
    * compileAsync skips shadows; prepareShadow must request a real shadow pass.
@@ -619,12 +619,13 @@ export class PawnLayer {
     // One factory for both graphs. The original clock deliberately has no
     // animationCache, so the native body has no retained flag/root read at all.
     const originalClock = { travelTime: this.travelTime, blend: this.blend };
+    const originalPose=Fn(()=>pawnPresentationPose(originalClock))();
     const makeOriginalPosition = (probe?:{bone:0|3;point:THREE.Node<'vec3'>}):THREE.Node<'vec3'> => Fn(() => {
       const bone = probe?float(probe.bone):pawnBoneNode(this.referenceRig),probeTraits=probe?{bone,dye:float(2)}:undefined;
-      const bindPivot=probe?probe.bone===3?vec3(ORIGAMI_HUMAN_BIND.shoulderX,ORIGAMI_HUMAN_BIND.shoulderY,0):vec3(0,ORIGAMI_HUMAN_BIND.hipY,0):attribute('bindPivot','vec3');
+      const bindPivot=probe?probe.bone===3?vec3(ORIGAMI_HUMAN_BIND.shoulderX,ORIGAMI_HUMAN_BIND.shoulderY,0):vec3(0,ORIGAMI_HUMAN_BIND.hipY,0):attribute('bindPivot','vec4').xyz;
       const morphology=pawnMorphProfile(),pivot=pawnMorph(bindPivot,this.referenceRig,probeTraits,morphology);
       const motion = attribute('aMotion', 'vec4');
-      const pose = pawnPresentationPose(originalClock);
+      const pose=originalPose;
       // This branch is the complete original rig. Intermediate and distant
       // actors use retained CPU coefficients in the other branch.
       const time=this.time,decorativeSin=(phase:THREE.Node<'float'>)=>sin(phase);
@@ -764,7 +765,7 @@ export class PawnLayer {
       If(upperGesture.and(crouch.lessThanEqual(0)).and(bone.lessThan(1.5)),()=>{angle.assign(bone.equal(0).select(tslNode(gesture.torso),tslNode(gesture.head)));});
       If(tslBool(gesture.arms).and(crouch.lessThanEqual(0)).and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{angle.assign(bone.equal(2).select(tslNode(gesture.arm2),tslNode(gesture.arm3)));});
       If(bone.equal(0),()=>{angle.addAssign(lean);});
-      const local = pawnMorph(probe?.point??positionLocal,this.referenceRig,probeTraits,morphology).sub(pivot).toVar();
+      const local = pawnMorph(probe?.point??positionLocal,this.referenceRig,probeTraits,morphology,!probe).sub(pivot).toVar();
       If(bone.equal(1).and(upperGesture.or(lyingAwake)),()=>{const headYaw=tslNode(gesture.yaw),cy=cos(headYaw),sy=sin(headYaw),x=local.x.toVar();local.x.assign(x.mul(cy).add(local.z.mul(sy)));local.z.assign(local.z.mul(cy).sub(x.mul(sy)));});
       const c = cos(angle), s = sin(angle);
       const animated = turnPawnJoint(local,c,s,chopping.and(right)).add(pivot).toVar();
@@ -871,16 +872,7 @@ export class PawnLayer {
       If(pawnDyeNode(this.referenceRig).equal(COWBOY_HAT_DYE353).and(wornFlags.lessThan(11.5).or(wornFlags.greaterThan(13.5))),()=>{animated.assign(vec3(0));});
       If(pawnDyeNode(this.referenceRig).equal(BOWLER_HAT_DYE353).and(wornFlags.lessThan(13.5).or(wornFlags.greaterThan(15.5))),()=>{animated.assign(vec3(0));});
       If(pawnDyeNode(this.referenceRig).equal(PARKA_HOOD_DYE).and(outfit.notEqual(4).or(this.referenceRig?helmet.or(apparelFlags.bitAnd(uint(JACKET_FLAG)).notEqual(0)):helmet)),()=>{animated.assign(vec3(0));});
-      // One face variant is visible at a time. The pause-controlled scene
-      // clock also freezes blinks and sleep poses when the game is paused.
-      const dye=pawnDyeNode(this.referenceRig),asleep=motion.z.equal(POSE_SLEEP),dead=motion.z.equal(POSE_DEAD);
-      // The presentation clock wraps at 2π during tracked play, so the
-      // frequency is integral and cannot jump at that wrap boundary.
-      const blink=decorativeSin(time.add(motion.w.mul(1.97))).greaterThan(.994);
-      const face=dead.select(float(PAWN_EYE_CROSS),asleep.or(blink).select(float(PAWN_EYE_CLOSED),float(PAWN_EYE_OPEN)));
-      If(dye.greaterThanEqual(PAWN_EYE_OPEN).and(dye.lessThanEqual(PAWN_EYE_CROSS)).and(dye.notEqual(face)),()=>{ animated.assign(vec3(0)); });
-      If(recon.and(dye.greaterThanEqual(PAWN_EYE_OPEN)).and(dye.lessThanEqual(PAWN_EYE_CROSS)),()=>{ animated.assign(vec3(0)); });
-      If(hiddenAppearancePart(this.referenceRig),()=>{ animated.assign(vec3(0)); });
+      const dye=pawnDyeNode(this.referenceRig);
       if(this.referenceRig){const tool=dye.lessThanEqual(WORK_TOOL.axe).and(dye.greaterThanEqual(WORK_TOOL.hammer));If(tool.and(dye.notEqual(attribute('aMotion','vec4').y).or(attribute('aCargo','vec4').x.abs().greaterThan(.5))),()=>{animated.assign(vec3(0));});}
       // Four anatomical bits share aShape.x. Degenerate each absent limb at
       // the common body origin after pose/portage transforms; colour and shadow
@@ -903,7 +895,10 @@ export class PawnLayer {
       const cy = cos(pose.w), sy = sin(pose.w);
       return vec3(animated.x.mul(cy).add(animated.z.mul(sy)), animated.y, animated.z.mul(cy).sub(animated.x.mul(sy))).mul(PAWN_MODEL_SCALE).add(pose.xyz);
     })();
-    const originalPosition = makeOriginalPosition();
+    const originalMotion=attribute('aMotion','vec4');
+    // The presentation clock wraps at 2π, preserving the blink frequency.
+    const originalPosition=this.faceMaskedPosition(makeOriginalPosition(),originalPose,originalMotion.z,
+      sin(this.time.add(originalMotion.w.mul(1.97))).greaterThan(.994));
     mat.positionNode=Fn(()=>{const result=vec3(0).toVar();If(this.animationCache.cached(),()=>{result.assign(this.cachedPawnPosition());}).Else(()=>{result.assign(originalPosition);});return result;})();
     const origamiProfiles=humanReferencePaintProfiles();
     // Resolve the metadata lookup once in the vertex stage. Passing its one
@@ -1041,7 +1036,7 @@ export class PawnLayer {
     this.configure?.(actorExplorationMaterial256(nativeTextured));
     // Instantiate separately from the LOD Else node: lazy TSL Fn state must
     // not reuse a branch-built root in the independent native pipeline.
-    nativePlain.positionNode = makeOriginalPosition();
+    nativePlain.positionNode = originalPosition;
     nativeTextured.positionNode = nativePlain.positionNode;
     nativePlain.colorNode = baseColor;
     nativeTextured.colorNode = textured.colorNode;
@@ -1183,14 +1178,29 @@ export class PawnLayer {
     });
   }
 
+  /** Degenerate unused alternate eyes and hair at the same world origin as
+   * before, without running the joint graph for their vertices. */
+  private faceMaskedPosition(position:THREE.Node<'vec3'>,pose:THREE.Node<'vec4'>,motion:THREE.Node<'float'>,blink:THREE.Node<'bool'>):THREE.Node<'vec3'> {
+    return Fn(()=>{
+      const dye=pawnDyeNode(this.referenceRig),result=pose.xyz.toVar(),hidden=hiddenAppearancePart(this.referenceRig).toVar();
+      If(dye.greaterThanEqual(PAWN_EYE_OPEN).and(dye.lessThanEqual(PAWN_EYE_CROSS)),()=>{
+        const headgear=attribute('aEquipment','vec4').z.toUint().bitAnd(uint(14));
+        const face=motion.equal(POSE_DEAD).select(float(PAWN_EYE_CROSS),motion.equal(POSE_SLEEP).or(blink).select(float(PAWN_EYE_CLOSED),float(PAWN_EYE_OPEN)));
+        hidden.assign(headgear.equal(uint(4)).or(dye.notEqual(face)));
+      });
+      If(hidden.not(),()=>{result.assign(position);});
+      return result;
+    })();
+  }
+
   /** Cached rig coefficients replace every animated trig/clock expression;
    * static morphology and visibility still use the live encoded streams. */
   private cachedPawnPosition(probe?:{bone:0|3;point:THREE.Node<'vec3'>}):THREE.Node<'vec3'> {
-    return Fn(()=>{
+    const pose=Fn(()=>pawnPresentationPose({travelTime:this.travelTime,blend:this.blend}))();
+    const position=Fn(()=>{
       const bone=probe?float(probe.bone):pawnBoneNode(this.referenceRig),dye=pawnDyeNode(this.referenceRig),motion=vec4(0,this.animationCache.cell(4).z,this.animationCache.cell(4).y,0),probeTraits=probe?{bone,dye:float(2)}:undefined;
-      const pose=pawnPresentationPose({travelTime:this.travelTime,blend:this.blend});
-      const bindPivot=probe?probe.bone===3?vec3(ORIGAMI_HUMAN_BIND.shoulderX,ORIGAMI_HUMAN_BIND.shoulderY,0):vec3(0,ORIGAMI_HUMAN_BIND.hipY,0):attribute('bindPivot','vec3');
-      const morphology=pawnMorphProfile(),pivot=pawnMorph(bindPivot,this.referenceRig,probeTraits,morphology),local=pawnMorph(probe?.point??positionLocal,this.referenceRig,probeTraits,morphology).sub(pivot).toVar();
+      const bindPivot=probe?probe.bone===3?vec3(ORIGAMI_HUMAN_BIND.shoulderX,ORIGAMI_HUMAN_BIND.shoulderY,0):vec3(0,ORIGAMI_HUMAN_BIND.hipY,0):attribute('bindPivot','vec4').xyz;
+      const morphology=pawnMorphProfile(),pivot=pawnMorph(bindPivot,this.referenceRig,probeTraits,morphology),local=pawnMorph(probe?.point??positionLocal,this.referenceRig,probeTraits,morphology,!probe).sub(pivot).toVar();
       // Gesture cells (actor-idle-gestures.ts): 5 = lean cos/sin, head turn cos/sin; 6 = wiggle cos/sin, chest.
       const gestureBody=this.animationCache.cell(5),gestureRest=this.animationCache.cell(6);
       If(bone.equal(1),()=>{const x=local.x.toVar();local.x.assign(x.mul(gestureBody.z).add(local.z.mul(gestureBody.w)));local.z.assign(local.z.mul(gestureBody.z).sub(x.mul(gestureBody.w)));});
@@ -1241,10 +1251,6 @@ export class PawnLayer {
       If(dye.equal(COWBOY_HAT_DYE353).and(worn.lessThan(11.5).or(worn.greaterThan(13.5))),()=>{animated.assign(vec3(0));});
       If(dye.equal(BOWLER_HAT_DYE353).and(worn.lessThan(13.5).or(worn.greaterThan(15.5))),()=>{animated.assign(vec3(0));});
       If(dye.equal(PARKA_HOOD_DYE).and(equipment.y.notEqual(4).or(this.referenceRig?helmet.or(apparelFlags.bitAnd(uint(JACKET_FLAG)).notEqual(0)):helmet)),()=>{animated.assign(vec3(0));});
-      const face=motion.z.equal(POSE_DEAD).select(float(PAWN_EYE_CROSS),motion.z.equal(POSE_SLEEP).or(this.animationCache.cell(3).y.greaterThan(.5)).select(float(PAWN_EYE_CLOSED),float(PAWN_EYE_OPEN)));
-      If(dye.greaterThanEqual(PAWN_EYE_OPEN).and(dye.lessThanEqual(PAWN_EYE_CROSS)).and(dye.notEqual(face)),()=>{animated.assign(vec3(0));});
-      If(recon.and(dye.greaterThanEqual(PAWN_EYE_OPEN)).and(dye.lessThanEqual(PAWN_EYE_CROSS)),()=>{animated.assign(vec3(0));});
-      If(hiddenAppearancePart(this.referenceRig),()=>{animated.assign(vec3(0));});
       if(this.referenceRig){const tool=dye.lessThanEqual(WORK_TOOL.axe).and(dye.greaterThanEqual(WORK_TOOL.hammer));If(tool.and(dye.notEqual(attribute('aMotion','vec4').y).or(attribute('aCargo','vec4').x.abs().greaterThan(.5))),()=>{animated.assign(vec3(0));});}
       If(absentPawnLimb(bone),()=>{animated.assign(vec3(0));});
       if(!this.referenceRig)If(helmet.and(dye.greaterThanEqual(100)).and(dye.lessThan(200)),()=>{animated.assign(vec3(0));});
@@ -1253,6 +1259,7 @@ export class PawnLayer {
       const wx=animated.x.toVar();animated.x.assign(wx.mul(gestureRest.x).add(animated.z.mul(gestureRest.y)));animated.z.assign(animated.z.mul(gestureRest.x).sub(wx.mul(gestureRest.y)));
       const yaw=this.animationCache.cell(1);return vec3(animated.x.mul(yaw.x).add(animated.z.mul(yaw.y)),animated.y,animated.z.mul(yaw.x).sub(animated.x.mul(yaw.y))).mul(PAWN_MODEL_SCALE).add(pose.xyz);
     })();
+    return probe?position:this.faceMaskedPosition(position,pose,this.animationCache.cell(4).y,this.animationCache.cell(3).y.greaterThan(.5));
   }
 
   private syncPartialCargo():void {
