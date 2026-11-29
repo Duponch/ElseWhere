@@ -1953,15 +1953,22 @@
       "calibrationFamily": "world"
     },
     "ambient.night-insects": {
-      "filename": "ambient-night-insects-g1122-take-1.mp3",
+      "filename": "ambient-night-insects-g1127-take-1.mp3",
       "takes": 2,
-      "prompt": "Night ambience of crickets and soft insect chirps in a temperate meadow, gentle and steady. Seamless loop with stable level and texture across the loop boundary, soft and natural, no voice, music or sudden events.",
-      "durationSeconds": 10,
+      "prompt": "Soft nocturnal insect ambience. Distant, irregular low- and mid-register trills with pauses, no piercing high notes. Seamless loop.",
+      "durationSeconds": 16,
       "promptInfluence": 0.6,
       "loop": true,
       "spatial": false,
       "gain": 1,
-      "calibrationFamily": "ambience-soft"
+      "calibrationFamily": "ambience-soft",
+      "loopHighShelves": [
+        { "frequencyHz": 3500, "gainDb": -26 },
+        { "frequencyHz": 6000, "gainDb": -20 }
+      ],
+      "loopEncodingGainDb": 28,
+      "loopMono": true,
+      "loopGainOffsetsDb": { "1": -29.7, "2": -24.1 }
     },
     "weather.wind-clear": {
       "filename": "weather-wind-clear-g1122-take-1.mp3",

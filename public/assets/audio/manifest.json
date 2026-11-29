@@ -3088,21 +3088,6 @@
       "maxDistance": 30,
       "loop": false
     },
-    "ambient.night-insects": {
-      "variants": [
-        {
-          "src": "/assets/audio/sfx/ambient-night-insects-g1122-take-1.mp3",
-          "gain": 0.056234
-        },
-        {
-          "src": "/assets/audio/sfx/ambient-night-insects-g1122-take-2.mp3",
-          "gain": 0.024351
-        }
-      ],
-      "gain": 1,
-      "loop": true,
-      "spatial": false
-    },
     "weather.wind-clear": {
       "variants": [
         {
@@ -3425,6 +3410,21 @@
       ],
       "gain": 1,
       "loop": false,
+      "spatial": false
+    },
+    "ambient.night-insects": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ambient-night-insects-g1127-take-1-cal.mp3",
+          "gain": 0.010966
+        },
+        {
+          "src": "/assets/audio/sfx/ambient-night-insects-g1127-take-2-cal.mp3",
+          "gain": 0.022579
+        }
+      ],
+      "gain": 1,
+      "loop": true,
       "spatial": false
     }
   }

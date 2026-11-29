@@ -15,6 +15,7 @@ import {
 } from '../audio/gain-offsets';
 import pcm20261122 from '../../scripts/audio/pcm-balance-20261122.json';
 import pcm20261129 from '../../scripts/audio/pcm-balance-20261129.json';
+import pcmG1127 from '../../scripts/audio/pcm-balance-g1127.json';
 import pcmG1122 from '../../scripts/audio/pcm-balance-g1122.json';
 import pcmV175 from '../../scripts/audio/pcm-balance-v175.json';
 import pcmV196 from '../../scripts/audio/pcm-balance-v196.json';
@@ -49,7 +50,7 @@ try {
   statusLine.textContent = `Le manifeste audio n’a pas pu être lu : ${error instanceof Error ? error.message : String(error)}`;
   throw error;
 }
-const measures = calibrationIndex({ pcm20261129, pcm20261122, pcmG1122, pcmV175, pcmV196, processing });
+const measures = calibrationIndex({ pcm20261129, pcmG1127, pcm20261122, pcmG1122, pcmV175, pcmV196, processing });
 const catalogue = buildSoundCatalogue(manifest, MUSIC_TRACKS, measures);
 
 /** Working offsets (what the sliders show) and the last saved text. */
@@ -139,7 +140,7 @@ function stopSound(): void {
   try { current.source.stop(); } catch { /* Ended already. */ }
   current = null;
 }
-async function playTake(kind: string, src: string): Promise<void> {
+async function playTake(kind: string, src: string, loop = false): Promise<void> {
   const { context, mix } = audio();
   await context.resume();
   const mine = ++sequence;
@@ -148,6 +149,7 @@ async function playTake(kind: string, src: string): Promise<void> {
   stopSound();
   const source = context.createBufferSource(), gain = context.createGain();
   source.buffer = buffer;
+  source.loop = loop;
   gain.gain.value = voiceGain(kind, src);
   source.connect(gain).connect(mix);
   const voice = { kind, src, source, gain };
@@ -197,10 +199,11 @@ function slider(label: string, value: number, onInput: (db: number) => void, onR
 }
 
 function renderSound(entry: SoundEntry): HTMLElement {
-  const row = element('div', 'cue' + (entry.fresh ? ' new' : ''));
+  const fresh = entry.novemberDay !== undefined;
+  const row = element('div', 'cue' + (fresh ? ' new' : ''));
   const name = element('div', 'name');
   name.append(element('code', '', entry.kind));
-  if (entry.fresh) name.append(element('span', 'badge', entry.takes.some(take => take.src.includes('-g1129-')) ? '29 nov.' : '22 nov.'));
+  if (fresh) name.append(element('span', 'badge', `${entry.novemberDay} nov.`));
   if (entry.hint) name.append(element('small', '', entry.hint));
   const meta = element('small', 'meta');
   name.append(meta);
@@ -239,7 +242,7 @@ function renderSound(entry: SoundEntry): HTMLElement {
   }
   refreshers.set(entry.kind, refresh);
   refresh();
-  rows.push({ row, family: entry.family, fresh: entry.fresh, kind: entry.kind, takes: entry.takes.map(take => take.src),
+  rows.push({ row, family: entry.family, fresh, kind: entry.kind, takes: entry.takes.map(take => take.src),
     adjusted: () => !!offsets.events[entry.kind] || entry.takes.some(take => !!offsets.variants[take.src]),
     text: [entry.kind, entry.hint, ...entry.takes.map(take => take.file)].join(' ').toLowerCase() });
   return row;
@@ -251,7 +254,7 @@ function renderTake(entry: SoundEntry, take: SoundTake, index: number, chosen: (
   play.title = take.src;
   play.setAttribute('aria-label', `${entry.kind}, prise ${index + 1}`);
   play.dataset.kind = entry.kind; play.dataset.src = take.src;
-  play.addEventListener('click', () => { chosen(); void playTake(entry.kind, take.src); });
+  play.addEventListener('click', () => { listening++; chosen(); void playTake(entry.kind, take.src, entry.loop); });
   const level = element('small', 'level');
   const takeSlider = slider(`Réglage de ${entry.kind}, prise ${index + 1}`, offsets.variants[take.src] ?? 0, db => {
     setOffset('variants', take.src, db); refresh(); refreshers.get(entry.kind)?.();

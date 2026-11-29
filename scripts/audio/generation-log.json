@@ -11959,6 +11959,53 @@
       "bytes": 8820,
       "billedCredits": 3,
       "estimatedCredits": 20
+    },
+    {
+      "id": "ambient.night-insects",
+      "filename": "ambient-night-insects-g1127-take-1.mp3",
+      "take": 1,
+      "generatedOn": "2026-11-27",
+      "provider": "ElevenLabs",
+      "providerRoute": "Flows",
+      "modelId": "eleven_text_to_sound_v2",
+      "flowId": "nVR1zK22S1RbrTBAmTDv",
+      "flowNodeId": "Yd1F6Beis5Y9pYPOIcUU",
+      "generationId": "lQQYL8jZ19wrBYkiK8jU",
+      "durationSeconds": 16,
+      "loop": true,
+      "sha256": "f81ff4f386ce1f5003440f40e52f0177b6ce13b8aa947372e335525337f4297d",
+      "bytes": 274213
+    },
+    {
+      "id": "ambient.night-insects",
+      "filename": "ambient-night-insects-g1127-take-2.mp3",
+      "take": 2,
+      "generatedOn": "2026-11-27",
+      "provider": "ElevenLabs",
+      "providerRoute": "Flows",
+      "modelId": "eleven_text_to_sound_v2",
+      "flowId": "nVR1zK22S1RbrTBAmTDv",
+      "flowNodeId": "Yd1F6Beis5Y9pYPOIcUU",
+      "generationId": "UJetOm1jkzjiOBmHuqdh",
+      "durationSeconds": 16,
+      "loop": true,
+      "sha256": "143fb685b547daee805c5509413457765bff2d6e0262ba01e9855b9a875b2163",
+      "bytes": 274213
+    }
+  ],
+  "flowImports": [
+    {
+      "flowId": "nVR1zK22S1RbrTBAmTDv",
+      "flowNodeId": "Yd1F6Beis5Y9pYPOIcUU",
+      "modelId": "eleven_text_to_sound_v2",
+      "generatedOn": "2026-11-27",
+      "generationIds": [
+        "lQQYL8jZ19wrBYkiK8jU",
+        "UJetOm1jkzjiOBmHuqdh"
+      ],
+      "billedCredits": 106.67,
+      "billedCreditsScope": "both takes",
+      "importCredits": 0
     }
   ],
   "phase20261129Calls": [

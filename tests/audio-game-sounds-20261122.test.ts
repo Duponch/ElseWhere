@@ -28,7 +28,9 @@ type ManifestEvent = { variants: { src: string; gain: number }[]; gain: number; 
 const manifest = JSON.parse(readFileSync(resolve(repo, 'public/assets/audio/manifest.json'), 'utf8')) as { version: 1; events: Record<string, ManifestEvent> };
 const plan = JSON.parse(readFileSync(resolve(repo, 'scripts/audio/sfx-plan.json'), 'utf8')) as {
   events: Record<string, { filename: string; takes?: number; loop: boolean; spatial?: boolean; maxDistance?: number; calibrationFamily?: string }> };
-const GAME_PLAN = Object.entries(plan.events).filter(([, item]) => item.filename.includes('-g1122-'));
+const GAME_PLAN = Object.entries(plan.events).filter(([, item]) => /-g11(?:22|27)-/.test(item.filename));
+const NIGHT_INSECTS = 'ambient.night-insects';
+const HISTORICAL_INSECTS = [1, 2].map(take => `ambient-night-insects-g1122-take-${take}.mp3`);
 const LOOPS = ['ambient.night-insects', 'weather.wind-clear', 'weather.wind-storm', 'machine.chemfuel-generator', 'machine.geothermal'];
 
 describe('Core sound tables', () => {
@@ -101,14 +103,51 @@ describe('Core sound tables', () => {
 });
 
 describe('published takes', () => {
-  it('documents temporary softening as local playback treatment of unchanged historical files',()=>{
+  it('keeps the original historical takes and their former playback treatment out of the active manifest',()=>{
     const log=JSON.parse(readFileSync(resolve(repo,'scripts/audio/processing-log.json'),'utf8')) as {runtimeTreatments:{id:string;sources:{filename:string;sha256:string}[];processing:{decodedCacheExtraBytes:number;targetSourceRmsDbfsBeforeFilter:number}}[]};
     const treatment=log.runtimeTreatments.find(row=>row.id==='ambient.night-insects')!;
     expect(treatment.sources).toHaveLength(2);expect(treatment.processing.decodedCacheExtraBytes).toBe(0);
     expect(treatment.processing.targetSourceRmsDbfsBeforeFilter).toBe(-48);
     for(const row of treatment.sources){const bytes=readFileSync(resolve(repo,'public/assets/audio/sfx',row.filename));expect(createHash('sha256').update(bytes).digest('hex')).toBe(row.sha256);}
-    expect(plan.events['ambient.night-insects']!.filename).toBe('ambient-night-insects-g1122-take-1.mp3');
-    expect(manifest.events['ambient.night-insects']!.variants.every(row=>row.src.includes('-g1122-'))).toBe(true);
+    expect(treatment.sources.map(row => row.filename)).toEqual(HISTORICAL_INSECTS);
+    expect(manifest.events[NIGHT_INSECTS]!.variants.some(row => row.src.includes('-g1122-'))).toBe(false);
+  });
+
+  it('publishes the two imported loops with their original files, calibration and provenance', () => {
+    const log = JSON.parse(readFileSync(resolve(repo, 'scripts/audio/generation-log.json'), 'utf8'));
+    const balance = JSON.parse(readFileSync(resolve(repo, 'scripts/audio/pcm-balance-g1127.json'), 'utf8'));
+    const processing = JSON.parse(readFileSync(resolve(repo, 'scripts/audio/processing-log.json'), 'utf8'));
+    const event = manifest.events[NIGHT_INSECTS]!;
+    const generations = ['lQQYL8jZ19wrBYkiK8jU', 'UJetOm1jkzjiOBmHuqdh'];
+    const hashes = [
+      'f81ff4f386ce1f5003440f40e52f0177b6ce13b8aa947372e335525337f4297d',
+      '143fb685b547daee805c5509413457765bff2d6e0262ba01e9855b9a875b2163',
+    ];
+    expect(log.flowImports).toContainEqual(expect.objectContaining({ generationIds: generations, billedCredits: 106.67, importCredits: 0 }));
+    expect(event).toMatchObject({ loop: true, spatial: false, gain: 1 });
+    expect(event.variants).toHaveLength(2);
+    expect(balance.files).toHaveLength(2);
+    for (const [i, variant] of event.variants.entries()) {
+      const name = `ambient-night-insects-g1127-take-${i + 1}`;
+      const row = balance.files[i]!;
+      expect(variant.src).toBe(`/assets/audio/sfx/${name}-cal.mp3`);
+      expect(row).toMatchObject({ family: 'ambience-soft', sourceFile: `${name}.mp3`, file: `${name}-cal.mp3`, durationSeconds: 16, clippedPercent: 0, variantGain: variant.gain, published: true });
+      expect(row.familyVariantGain).toBeGreaterThan(variant.gain);
+      expect(row.effectivePeakDbfs).toBeLessThan(row.peakCeilingDbfs);
+      expect(row.effectiveLufsUngated + 10 * Math.log10(2)).toBeCloseTo([-75.34, -69.62][i]!, 1);
+      expect(log.generations).toContainEqual(expect.objectContaining({
+        filename: row.sourceFile, sha256: hashes[i], generationId: generations[i], modelId: 'eleven_text_to_sound_v2',
+        flowId: 'nVR1zK22S1RbrTBAmTDv', flowNodeId: 'Yd1F6Beis5Y9pYPOIcUU',
+      }));
+      expect(processing.derivations).toContainEqual(expect.objectContaining({
+        filename: row.file, sha256: row.sha256, sourceFilename: row.sourceFile, sourceSha256: hashes[i],
+        processing: expect.objectContaining({ channels: 1, bitrateKbps: 64 }),
+      }));
+      for (const [file, hash] of [[row.file, row.sha256], [row.sourceFile, hashes[i]]]) {
+        const bytes = readFileSync(resolve(repo, 'public/assets/audio/sfx', file));
+        expect(createHash('sha256').update(bytes).digest('hex'), file).toBe(hash);
+      }
+    }
   });
   it('plans every game cue and loop, and publishes every take that passed its measurement', () => {
     const planned = new Map(GAME_PLAN);
@@ -123,7 +162,7 @@ describe('published takes', () => {
       expect(event!.variants, kind).toHaveLength(item!.takes! - rejected.filter(row => row.id === kind).length);
       expect(event!.loop, kind).toBe(LOOPS.includes(kind));
       for (const variant of event!.variants) {
-        expect(variant.src, kind).toContain('-g1122-');
+        expect(variant.src, kind).toContain(item!.filename.replace(/-take-\d+\.mp3$/, '-take-'));
         expect(existsSync(resolve(repo, 'public', variant.src.slice(1))), variant.src).toBe(true);
       }
       if (item!.spatial === false) expect(event!.spatial, kind).toBe(false);
@@ -145,7 +184,7 @@ describe('published takes', () => {
         variantGain: number; effectiveRmsDbfs: number; effectivePeakDbfs: number }[] };
     const published = new Map(Object.entries(manifest.events).flatMap(([kind, event]) =>
       event.variants.map(variant => [variant.src.split('/').pop()!, { kind, gain: variant.gain * event.gain }] as const)));
-    const rows = balance.files.filter(row => row.published);
+    const rows = balance.files.filter(row => row.published && row.id !== NIGHT_INSECTS);
     expect(rows.length).toBe([...published.keys()].filter(file => file.includes('-g1122-')).length);
     for (const row of rows) {
       const family = balance.families[row.family]!;
@@ -340,7 +379,7 @@ describe('director voice limits', () => {
   class Param { value = 0; setValueAtTime(v: number): void { this.value = v; } setTargetAtTime(v: number): void { this.value = v; } cancelScheduledValues(): void {} }
   class Node { connections:Node[]=[];disconnections=0;connect(target?:Node): void {if(target)this.connections.push(target);} disconnect(): void {this.disconnections++;} }
   class Source extends Node {
-    buffer: unknown; playbackRate = { value: 1 }; onended: (() => void) | null = null; starts = 0; gainNode?: { gain: Param };
+    buffer: unknown; playbackRate = { value: 1 }; loop = false; onended: (() => void) | null = null; starts = 0; gainNode?: { gain: Param };
     start(): void { this.starts++; } stop(): void {}
   }
   class FakeContext {
@@ -369,11 +408,11 @@ describe('director voice limits', () => {
   const fetched = new Map<string, number>();
   const warmPaths = new Set(Object.entries(testManifest.events).filter(([kind, event]) => warmKind(kind, event) || kind === 'mining.hit')
     .flatMap(([, event]) => event.variants.map(variant => variant.src)));
-  async function director(budget?: number): Promise<{ audio: AudioDirector; context: FakeContext }> {
+  async function director(budget?: number, events = testManifest.events): Promise<{ audio: AudioDirector; context: FakeContext }> {
     fetched.clear();
     vi.stubGlobal('AudioContext', FakeContext);
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.endsWith('manifest.json')) return new Response(JSON.stringify(testManifest));
+      if (url.endsWith('manifest.json')) return new Response(JSON.stringify({ ...testManifest, events }));
       fetched.set(url, (fetched.get(url) ?? 0) + 1);
       return new Response(new Uint8Array([1]));
     }));
@@ -390,7 +429,13 @@ describe('director voice limits', () => {
     ({ id: `${kind}:${i}`, tick: 1, kind: kind as AudioCue['kind'], x: 16 + (i % 5) * 6, z: 16 + Math.floor(i / 5) * 6, ...extra });
 
   it('softens only historical night insect loops once, preserves their buffers and releases the continuous filter',async()=>{
-    const {audio,context}=await director();
+    const {audio,context}=await director(undefined, {
+      ...testManifest.events,
+      [NIGHT_INSECTS]: {
+        ...manifest.events[NIGHT_INSECTS]!,
+        variants: HISTORICAL_INSECTS.map(filename => ({ src: `/assets/audio/sfx/${filename}`, gain: 0.05 })),
+      },
+    });
     try{
       await audio.prefetch(['ambient.night-insects','weather.wind-clear']);
       const before=audio.decodedMemory.bytes;
@@ -407,6 +452,24 @@ describe('director voice limits', () => {
       expect(filter.disconnections).toBe(0);
       audio.dispose();expect(filter.disconnections).toBe(1);
     }finally{audio.dispose();}
+  });
+
+  it('loops the active night insect takes directly through their gain, with a stable decoded cache', async () => {
+    const { audio, context } = await director();
+    try {
+      await audio.prefetch([NIGHT_INSECTS]);
+      const before = audio.decodedMemory.bytes;
+      audio.setContinuousSources([{ id: 'ambient:night-insects', kind: NIGHT_INSECTS, x: 16, z: 16, gain: 1 }]);
+      for (let tick = 1; tick < 20; tick++) audio.update({ presentedTick: tick, paused: false, hidden: false });
+      expect(started(context)).toHaveLength(1);
+      expect(started(context)[0]!.loop).toBe(true);
+      expect(started(context)[0]!.connections).toHaveLength(1);
+      expect(context.gains).toContain(started(context)[0]!.connections[0]);
+      expect(context.filters).toHaveLength(0);
+      expect(audio.decodedMemory.bytes).toBe(before);
+      for (const { src } of manifest.events[NIGHT_INSECTS]!.variants) expect(fetched.get(src)).toBe(1);
+      expect([...fetched.keys()].some(src => src.includes('night-insects-g1122-'))).toBe(false);
+    } finally { audio.dispose(); }
   });
 
   it('plays nothing muted, and caps a grazing herd, a chorus of calls and many meals', async () => {

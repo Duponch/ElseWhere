@@ -4,7 +4,8 @@
     {
       "id": "ambient.night-insects",
       "key": "night-insects-g1122-softening-20261127",
-      "status": "temporary-runtime-treatment",
+      "status": "superseded",
+      "replacedByTag": "g1127",
       "sources": [
         {
           "filename": "ambient-night-insects-g1122-take-1.mp3",
@@ -30,9 +31,15 @@
         ],
         "decodedCacheExtraBytes": 0
       },
-      "provenance": "Local playback treatment of the unchanged historical ElevenLabs g1122 takes. No replacement MP3 was generated, downloaded, decoded or encoded by this treatment. New g1127 candidates are not published here.",
+      "provenance": "Former playback treatment of the unchanged historical ElevenLabs g1122 takes. The g1127 derivations below link to their flow provenance in generation-log.json through the original filenames and SHA-256 hashes.",
       "listeningValidation": "pending",
-      "filteredOutputPcmMeasurement": "unavailable in this local session"
+      "filteredOutputPcmMeasurement": {
+        "method": "44.1 kHz PCM, variant gain followed by 1500 Hz lowpass at Q -6 dB, filter warmed from the tail. Ungated K-weighted loudness before the common game mix.",
+        "lufsUngated": [
+          -74.31,
+          -68.61
+        ]
+      }
     }
   ],
   "derivations": [
@@ -14700,6 +14707,106 @@
           "clippedPercent": 0.0,
           "spectralCentroidHz": 5911,
           "trimStartSeconds": 0.09
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "ambient.night-insects",
+      "sourceFilename": "ambient-night-insects-g1127-take-1.mp3",
+      "sourceSha256": "f81ff4f386ce1f5003440f40e52f0177b6ce13b8aa947372e335525337f4297d",
+      "filename": "ambient-night-insects-g1127-take-1-cal.mp3",
+      "sha256": "8d45d7d1909c43759d782c3b256ba894ad0c09d409875cbf7db588baaa4ea4ab",
+      "processing": {
+        "tool": "SciPy + FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "highShelves": [
+          {
+            "frequencyHz": 3500,
+            "gainDb": -26
+          },
+          {
+            "frequencyHz": 6000,
+            "gainDb": -20
+          }
+        ],
+        "filterQ": 0.7071,
+        "encodingGainDb": 28.0,
+        "loopBoundary": "Filter state primed with one period. Full-length encode without trim or endpoint fades.",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 64,
+        "sampleRateHz": 44100,
+        "channels": 1,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 16.0,
+          "activeSeconds": 16.0,
+          "peakDbfs": -16.49,
+          "rmsDbfs": -36.83,
+          "loudnessLufsUngated": -30.52,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 10373
+        },
+        "output": {
+          "durationSeconds": 16.0,
+          "activeSeconds": 16.0,
+          "peakDbfs": -21.33,
+          "rmsDbfs": -38.51,
+          "loudnessLufsUngated": -39.15,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 4186
+        }
+      },
+      "listeningValidation": "pending"
+    },
+    {
+      "id": "ambient.night-insects",
+      "sourceFilename": "ambient-night-insects-g1127-take-2.mp3",
+      "sourceSha256": "143fb685b547daee805c5509413457765bff2d6e0262ba01e9855b9a875b2163",
+      "filename": "ambient-night-insects-g1127-take-2-cal.mp3",
+      "sha256": "8e245bd3e7e5d304e60c0aba1a68a2d085ee91b4150cb78fb93c56d8673d1581",
+      "processing": {
+        "tool": "SciPy + FFmpeg",
+        "version": "7.1 imageio-ffmpeg",
+        "highShelves": [
+          {
+            "frequencyHz": 3500,
+            "gainDb": -26
+          },
+          {
+            "frequencyHz": 6000,
+            "gainDb": -20
+          }
+        ],
+        "filterQ": 0.7071,
+        "encodingGainDb": 28.0,
+        "loopBoundary": "Filter state primed with one period. Full-length encode without trim or endpoint fades.",
+        "encoder": "libmp3lame",
+        "bitrateKbps": 64,
+        "sampleRateHz": 44100,
+        "channels": 1,
+        "id3v2Version": 0
+      },
+      "decodedMeasurements": {
+        "source": {
+          "durationSeconds": 16.0,
+          "activeSeconds": 16.0,
+          "peakDbfs": -11.42,
+          "rmsDbfs": -36.79,
+          "loudnessLufsUngated": -30.48,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 10505
+        },
+        "output": {
+          "durationSeconds": 16.0,
+          "activeSeconds": 15.999,
+          "peakDbfs": -17.56,
+          "rmsDbfs": -39.17,
+          "loudnessLufsUngated": -39.7,
+          "clippedPercent": 0.0,
+          "spectralCentroidHz": 4315
         }
       },
       "listeningValidation": "pending"

@@ -218,8 +218,7 @@ export interface SoundEntry {
   spatial: boolean;
   maxDistance: number;
   takes: SoundTake[];
-  /** A take of either late-November coverage pass. */
-  fresh: boolean;
+  novemberDay?: 22 | 27 | 29;
 }
 export interface MusicEntry { id: string; src: string; file: string; mood: MusicMood; gain: number; measure?: LevelMeasure }
 export interface SoundCatalogue {
@@ -237,7 +236,7 @@ const records = (value: unknown, key: string): Record<string, unknown>[] => {
 
 /** File name → measured level, from the calibration logs (first source wins:
  * the most recent pass measured the published file itself). */
-export function calibrationIndex(sources: { pcm20261129?: unknown; pcm20261122?: unknown; pcmG1122?: unknown; pcmV175?: unknown; pcmV196?: unknown; processing?: unknown }): Map<string, LevelMeasure> {
+export function calibrationIndex(sources: { pcm20261129?: unknown; pcmG1127?: unknown; pcm20261122?: unknown; pcmG1122?: unknown; pcmV175?: unknown; pcmV196?: unknown; processing?: unknown }): Map<string, LevelMeasure> {
   const index = new Map<string, LevelMeasure>();
   const add = (file: unknown, measure: LevelMeasure): void => {
     if (typeof file === 'string' && !index.has(file) && (measure.rmsDbfs !== undefined || measure.peakDbfs !== undefined)) index.set(file, measure);
@@ -246,6 +245,8 @@ export function calibrationIndex(sources: { pcm20261129?: unknown; pcm20261122?:
     add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufsUngated), source: 'calibrage du 29 novembre' });
   for (const item of records(sources.pcm20261129, 'music'))
     add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufs), source: 'calibrage du 29 novembre' });
+  for (const item of records(sources.pcmG1127, 'files'))
+    add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufsUngated), source: 'calibrage des boucles du 27 novembre' });
   for (const item of records(sources.pcm20261122, 'files'))
     add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufsUngated), source: 'calibrage du 22 novembre' });
   for (const item of records(sources.pcmG1122, 'files'))
@@ -267,11 +268,14 @@ export function buildSoundCatalogue(manifest: AudioManifest, tracks: readonly Mu
   let takes = 0, measuredTakes = 0;
   for (const kind of Object.keys(manifest.events).sort()) {
     const event = manifest.events[kind]!;
+    const novemberDay = event.variants.some(variant => variant.src.includes('-g1129-')) ? 29
+      : event.variants.some(variant => variant.src.includes('-g1127-')) ? 27
+      : event.variants.some(variant => /-[cg]1122-/.test(variant.src)) ? 22 : undefined;
     const entry: SoundEntry = {
       kind, family: soundFamily(kind), hint: soundHint(kind), gain: event.gain, loop: event.loop, spatial: event.spatial,
       maxDistance: event.maxDistance,
       takes: event.variants.map(variant => ({ src: variant.src, file: fileOf(variant.src), gain: variant.gain, measure: measures.get(fileOf(variant.src)) })),
-      fresh: event.variants.some(variant => variant.src.includes('-c1122-') || variant.src.includes('-g1122-') || variant.src.includes('-g1129-')),
+      novemberDay,
     };
     takes += entry.takes.length;
     measuredTakes += entry.takes.filter(take => take.measure).length;
