@@ -2006,6 +2006,246 @@
       "gain": 1,
       "maxDistance": 26,
       "calibrationFamily": "machine"
+    },
+    "building.collapse-wood": {
+      "filename": "building-collapse-wood-g1129-take-1.mp3",
+      "prompt": "Small timber wall giving way, two dry splinter snaps and a soft scatter of light wood, close warm handcrafted foley, brief soft tail. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 1.25,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "world",
+      "maxDistance": 29
+    },
+    "building.collapse-masonry": {
+      "filename": "building-collapse-masonry-g1129-take-3.mp3",
+      "prompt": "Short tumble of rough slate and mortar, dusty rounded stone knocks with a few pebbles settling, dry miniature set Foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 1.5,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "world",
+      "maxDistance": 29
+    },
+    "building.collapse-metal": {
+      "filename": "building-collapse-metal-g1129-take-2.mp3",
+      "prompt": "Small sheet-metal partition buckles, one low rounded clank and a short muted rattle, dry close tactile foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 1.35,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "world",
+      "maxDistance": 29
+    },
+    "building.roof-collapse": {
+      "filename": "building-roof-collapse-g1129-take-1.mp3",
+      "prompt": "Cardboard-scale roof gives way overhead, brief airy crack then a blunt dusty tumble with tiny grit, compact and distant enough to sit under the scene. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 1.55,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "world",
+      "spatial": false
+    },
+    "building.trap-spring": {
+      "filename": "building-trap-spring-g1129-take-2.mp3",
+      "prompt": "Small wooden spring trap clicks and snaps shut once, light wood knock and restrained metal spring ping, close dry foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.75,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "world",
+      "maxDistance": 29
+    },
+    "tool.rope": {
+      "filename": "tool-rope-g1129-take-1.mp3",
+      "prompt": "Short soft hemp rope slip and cinch against a wooden hitch, textured fibres with one quiet tension creak, close dry foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.85,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "work",
+      "maxDistance": 16
+    },
+    "combat.impact-wood": {
+      "filename": "combat-impact-wood-g1129-take-1.mp3",
+      "prompt": "One small projectile snaps into a dry plank, warm wooden pop with a tiny splinter fall, close, quick and restrained. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.65,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "combat",
+      "maxDistance": 32
+    },
+    "combat.impact-metal": {
+      "filename": "combat-impact-metal-g1129-take-2.mp3",
+      "prompt": "One compact strike on a thin sheet of weathered steel, round dull tick and a short textured metallic resonance, close dry foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.65,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "combat",
+      "maxDistance": 32
+    },
+    "combat.impact-building": {
+      "filename": "combat-impact-building-g1129-take-2.mp3",
+      "prompt": "One short blunt hand-tool strike on a painted wooden barricade over stone, rounded body with a tiny gritty knock, no swing lead-in, close dry foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.75,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "combat",
+      "maxDistance": 32
+    },
+    "pod.fall": {
+      "filename": "pod-fall-g1129-take-1.mp3",
+      "prompt": "One small distant descent whoosh through open air, smooth rise to a short cutoff, warm weighty air with soft mechanical texture. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 2.6,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "world",
+      "maxDistance": 52
+    },
+    "pod.impact": {
+      "filename": "pod-impact-g1129-take-3.mp3",
+      "prompt": "One compact cargo pod lands on packed earth, firm low thud, a little grit and one rounded hull rattle, dry miniature foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 1.2,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "world",
+      "maxDistance": 52
+    },
+    "pod.open": {
+      "filename": "pod-open-g1129-take-1.mp3",
+      "prompt": "Small cargo capsule lid releases, short soft pressure sigh, one hinge lift and rounded latch click, tactile and close. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 1,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "world",
+      "maxDistance": 52
+    },
+    "ui.float-menu-open": {
+      "filename": "ui-float-menu-open-g1129-take-1.mp3",
+      "prompt": "A tiny paper list flicks open with a dry thumb tap and a soft card-edge brush, close warm tactile UI foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.5,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "ui",
+      "spatial": false
+    },
+    "ui.float-menu-cancel": {
+      "filename": "ui-float-menu-cancel-g1129-take-1.mp3",
+      "prompt": "A small paper list folds away on one quiet downward brush and muted cardboard click, close tactile UI foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.5,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "ui",
+      "spatial": false
+    },
+    "ui.message-neutral": {
+      "filename": "ui-message-neutral-g1129-take-1.mp3",
+      "prompt": "One dry soft wood bead tick on thick paper, gently rounded and plain for a routine colony notice. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.55,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "notify",
+      "spatial": false
+    },
+    "ui.message-positive": {
+      "filename": "ui-message-positive-g1129-take-2.mp3",
+      "prompt": "A warm small ceramic bead and paper tap, two very light upward notes with close dry texture, a restrained encouraging colony notice. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.7,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "notify",
+      "spatial": false
+    },
+    "ui.message-negative": {
+      "filename": "ui-message-negative-g1129-take-1.mp3",
+      "prompt": "A small low muted wooden tap and a slight paper flick, gentle but clear, restrained warning UI foley. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.7,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "notify",
+      "spatial": false
+    },
+    "quest.succeeded": {
+      "filename": "quest-succeeded-g1129-take-2.mp3",
+      "prompt": "Two warm dry plucked wooden notes rise over a soft paper stamp, quiet accomplishment for a tactile colony game. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.85,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "notify",
+      "spatial": false
+    },
+    "quest.failed": {
+      "filename": "quest-failed-g1129-take-2.mp3",
+      "prompt": "A short low felted wood note and a muted paper stamp, restrained disappointment, small and tactile. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.85,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "notify",
+      "spatial": false
+    },
+    "quest.concluded": {
+      "filename": "quest-concluded-g1129-take-1.mp3",
+      "prompt": "Close small cardboard folder settles shut, a single light wooden acknowledgment with a quick dry end. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.85,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "notify",
+      "spatial": false
+    },
+    "ambience.geyser": {
+      "filename": "ambience-geyser-g1129-take-2.mp3",
+      "prompt": "Brief soft natural steam rising in uneven puffs from a small rocky vent with faint water burble, warm air, varied soft attack, no harsh hiss. No voice, spoken words, added music, harsh distortion, or background bed.",
+      "durationSeconds": 3,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "ambience",
+      "maxDistance": 23
+    },
+    "animal.call.warg": {
+      "filename": "animal-call-warg-g1129-take-3.mp3",
+      "prompt": "One low breathy throaty call of a large wild pack animal, rounded and organic, a quiet daytime vocalization with a short tail. No human voice, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.95,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "voice",
+      "maxDistance": 26
+    },
+    "animal.call.thrumbo": {
+      "filename": "animal-call-thrumbo-g1129-take-2.mp3",
+      "prompt": "One gentle resonant call from a huge gentle long-necked imaginary herbivore, soft woody airy harmonics and a low breath, short natural fade. No human voice, added music, harsh distortion, or background bed.",
+      "durationSeconds": 1.15,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "voice",
+      "maxDistance": 26
+    },
+    "animal.call.goat": {
+      "filename": "animal-call-goat-g1129-take-1.mp3",
+      "prompt": "One small natural goat bleat, soft nose and throat detail, short rounded end with gentle distance, dry quiet outdoors. No human voice, added music, harsh distortion, or background bed.",
+      "durationSeconds": 0.9,
+      "promptInfluence": 0.68,
+      "loop": false,
+      "takes": 1,
+      "calibrationFamily": "voice",
+      "maxDistance": 26
     }
   }
 }

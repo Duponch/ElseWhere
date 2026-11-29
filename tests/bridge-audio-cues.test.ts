@@ -3,7 +3,7 @@ import { AudioCueRecorder } from '../src/bridge/audio-cues.ts';
 import { SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import { newDoorState } from '../src/sim/door-rules.ts';
 import { applyDoorCommand, readyDoorEntry, updateDoors } from '../src/sim/doors.ts';
-import { createWorld } from '../src/sim/index.ts';
+import { createWorld, stepWorld } from '../src/sim/index.ts';
 import { advanceCorpses, animalCorpseItem } from '../src/sim/corpses.ts';
 import { groundCapacity } from '../src/sim/ground-placement.ts';
 import { newWeatherState } from '../src/sim/weather.ts';
@@ -327,7 +327,7 @@ test('delivers cues only after accepted snapshot adoption', async () => {
   packet.urgentThreats = { generation: 1, serial: 0, pauseRevision: 0, urgentHeld: false, rows: [] };
   worker.onmessage!({ data: packet } as MessageEvent<unknown>);
   worker.onmessage!({ data: packet } as MessageEvent<unknown>); // stale revision
-  world.tick++;
+  stepWorld(world);
   const next = encoder.encode(world, 0, 1);
   next.urgentThreats = { generation: 1, serial: 0, pauseRevision: 0, urgentHeld: false, rows: [] };
   next.audioCues = [{ id: 'test:1', tick: world.tick, kind: 'mining.hit', x: 1, z: 2 }];

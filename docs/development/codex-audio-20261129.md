@@ -1,6 +1,6 @@
 # Audit audio et sélection musicale du 29 novembre 2026
 
-## Couverture sonore
+## Couverture sonore avant génération
 
 Le [relevé Core 1.6.4871 rev590](../../scripts/audio/core-coverage-20261129.json) indexe les 591 `SoundDef`, leurs références dans les XML et les classes d’appel retrouvées. Il donne les identifiants Elsewhere et le nombre de prises déclarées pour chaque équivalent. Le catalogue local compte 197 événements, 488 prises actives et 843 MP3 sur disque, dont les versions historiques et de calibration.
 
@@ -40,4 +40,53 @@ Le [plan JSON](../../scripts/audio/generation-plan-20261129.json) contient les p
 | **Total** | | **7 286** |
 | **Solde projeté** | | **2 714** |
 
-Phase 2 après accord sur le devis. Confirmer les déclencheurs de la vague retenue, générer, écouter, calibrer et raccorder. Récupérer les deux [boucles nocturnes déjà payées](insectes-nuit-20261127.md) sans les régénérer. Dépense de cette phase **0 crédit**.
+Ce devis a été accepté. La phase 1 n’a consommé aucun crédit.
+
+## Phase 2
+
+Les **24 bruitages** et **3 musiques** sont disponibles dans `/sounds-review.html`. Le filtre « Nouveautés de novembre » inclut ce lot et les lignes des nouveaux bruitages portent la date « 29 nov. ». Sur les 53 prises SFX livrées, une prise par événement a été retenue après comparaison du spectre, de la saturation et de la durée active. Le pipeline existant applique les trims, fondus et niveaux par famille. Les trois masters de 106 à 109 s sont réglés entre −27 et −25 dBFS RMS avant le mix global, avec une crête après gain limitée à −6 dBFS. [Mesures PCM](../../scripts/audio/pcm-balance-20261129.json)
+
+Les deux sons de menu étaient les seuls à manquer à la reprise. Le fournisseur avait refusé les 0,45 s sans les facturer. Un seul nouvel essai de 0,5 s par son a livré les deux prises pour **6 crédits**. Les autres prises ont été reprises du disque.
+
+Les sons suivent les transitions observées par le Worker et l’interface. Le journal confirme les effondrements et certains messages. Les capsules de fret et de raid utilisent leurs échéances et reçus. Les capsules initiales sonnent au sol et à l’ouverture. La corde, les geysers et les trois cris propres partent des états effectivement observés. La mêlée contre un bâtiment et l’impact d’un projectile sont distingués, avec lecture du matériau pour le projectile. Les fins de quête jouent sur changement confirmé de statut. La musique compte maintenant **13 titres**. « Aube » reste à l’accueil, « Hiver des vergers » est réservé à l’hiver avec le poids 2, « La route des sources » rejoint les titres calmes libres et « Derrière les palissades » rejoint les titres de tension.
+
+Les nouveaux branchements travaillent pendant les observations confirmées. La recherche de structures disparues est conditionnée par le registre de destruction. Les geysers sont relus après mise à jour de leur état et les capsules de raid à la cadence du tick local. Le calendrier musical est mis en cache pour la journée civile de la carte. Les 24 SFX totalisent **0,33 Mo** de MP3 et **6,39 Mio** si tous sont décodés en même temps. Le cache de 32 Mio reste commun et le chargement à la demande est conservé. Les morceaux ajoutent **5,17 Mo** sur disque et sont lus en flux avec le plafond existant de deux lecteurs. Aucun nouveau parcours par image ni changement GPU.
+
+Les deux [boucles nocturnes déjà payées](insectes-nuit-20261127.md) attendent toujours la permission ElevenLabs `speech_history_read`. L’historique a répondu 401 aux deux téléchargements. Les prises provisoires filtrées restent actives. Les effondrements utilisent le signal du journal quand il manque la position. Les disparitions ambiguës ne sont pas sonorisées comme des destructions. Le début de chute des capsules initiales déjà présentes à la première publication reste silencieux. Parmi les autres lacunes de l’audit figurent les phases de mortier, les gestes de jeu, les scanners, le vent de brouillard et d’autres voix d’espèces. La comparaison de prises est technique et l’écoute de Saf reste à faire.
+
+Les 104 tests audio ciblés et le typage TypeScript passent. Les 27 MP3 publiés sont décodables et les mesures n’indiquent aucune saturation sur les prises SFX retenues. Dans Chrome/WebGPU muet, le build privé à tirage contrôlé a joué « Aube » à l’accueil et « La route des sources » sur Les Éclaircies. La page d’écoute a affiché les 24 prises du lot, décodé le son d’ouverture de menu au clic et joué chacun des trois titres.
+
+### Dépense constatée
+
+Les soldes intermédiaires ci-dessous sont reconstitués dans l’ordre des appels à partir des coûts facturés. Les lectures brutes avant et après chaque appel figurent dans les journaux. Le compteur d’abonnement est mis à jour par lots. Les trois lignes musicales ont été rapprochées des trois entrées d’analytique ElevenLabs à la seconde. Les lectures de solde d’ouverture et de clôture donnent 10 000 et 7 418. [Journal SFX](../../scripts/audio/generation-log.json), [journal musique](../../scripts/audio/music-generation-log.json), [analytique ElevenLabs](https://elevenlabs.io/docs/api-reference/analytics/workspace/usage).
+
+| ID | Crédits | Solde avant → après |
+| --- | ---: | ---: |
+| building.collapse-wood | 21 | 10 000 → 9 979 |
+| building.collapse-masonry | 24 | 9 979 → 9 955 |
+| building.collapse-metal | 14 | 9 955 → 9 941 |
+| building.roof-collapse | 18 | 9 941 → 9 923 |
+| building.trap-spring | 8 | 9 923 → 9 915 |
+| tool.rope | 10 | 9 915 → 9 905 |
+| combat.impact-wood | 12 | 9 905 → 9 893 |
+| combat.impact-metal | 12 | 9 893 → 9 881 |
+| combat.impact-building | 12 | 9 881 → 9 869 |
+| pod.fall | 28 | 9 869 → 9 841 |
+| pod.impact | 21 | 9 841 → 9 820 |
+| pod.open | 10 | 9 820 → 9 810 |
+| ui.message-neutral | 6 | 9 810 → 9 804 |
+| ui.message-positive | 8 | 9 804 → 9 796 |
+| ui.message-negative | 8 | 9 796 → 9 788 |
+| quest.succeeded | 10 | 9 788 → 9 778 |
+| quest.failed | 10 | 9 778 → 9 768 |
+| quest.concluded | 10 | 9 768 → 9 758 |
+| ambience.geyser | 32 | 9 758 → 9 726 |
+| animal.call.warg | 15 | 9 726 → 9 711 |
+| animal.call.thrumbo | 12 | 9 711 → 9 699 |
+| animal.call.goat | 10 | 9 699 → 9 689 |
+| hiver-des-vergers | 755 | 9 689 → 8 934 |
+| la-route-des-sources | 755 | 8 934 → 8 179 |
+| derriere-les-palissades | 755 | 8 179 → 7 424 |
+| ui.float-menu-open | 3 | 7 424 → 7 421 |
+| ui.float-menu-cancel | 3 | 7 421 → 7 418 |
+| **Total phase 2** | **2 582** | **10 000 → 7 418** |

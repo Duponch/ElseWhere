@@ -21,8 +21,8 @@ describe('musique V165', () => {
     expect(chooseMusicTrack('menu', [])?.id).toBe('aube');
     expect(chooseMusicTrack('day', [], MUSIC_TRACKS, false, () => 0)?.id).toBe('clairiere');
     expect(chooseMusicTrack('night', [], MUSIC_TRACKS, false, () => 0)?.id).toBe('atelier');
-    expect(chooseMusicTrack('tension', ['alerte'])?.id).toBe('veilleurs');
-    expect(MUSIC_TRACKS).toHaveLength(10);
+    expect(chooseMusicTrack('tension', ['alerte'], MUSIC_TRACKS, false, () => 0)?.id).toBe('veilleurs');
+    expect(MUSIC_TRACKS).toHaveLength(13);
     expect(MUSIC_TRACKS.every(track => track.src.startsWith('/assets/audio/music/'))).toBe(true);
   });
 

@@ -36,16 +36,17 @@ function fixture(deferred = false, tracks: readonly MusicTrack[] = MUSIC_TRACKS)
 afterEach(() => vi.useRealTimers());
 
 describe('playlist V175', () => {
-  it('catalogue les dix titres réellement disponibles', () => {
+  it('catalogue les treize titres réellement disponibles', () => {
     expect(MUSIC_TRACKS.map(track => track.id)).toEqual([
       'aube', 'clairiere', 'atelier', 'sentier',
       'veille', 'lucioles', 'brume', 'constellations',
       'alerte', 'veilleurs',
+      'hiver-des-vergers', 'la-route-des-sources', 'derriere-les-palissades',
     ]);
-    for (const [mood, count] of [['menu', 1], ['day', 1], ['night', 3], ['any', 3], ['tension', 2]] as const) {
+    for (const [mood, count] of [['menu', 1], ['day', 1], ['night', 3], ['any', 5], ['tension', 3]] as const) {
       expect(MUSIC_TRACKS.filter(track => track.mood === mood)).toHaveLength(count);
     }
-    expect(new Set(MUSIC_TRACKS.map(track => track.src)).size).toBe(10);
+    expect(new Set(MUSIC_TRACKS.map(track => track.src)).size).toBe(13);
   });
 
   it('pondère le tirage initial et applique les contraintes Core', () => {
@@ -62,7 +63,7 @@ describe('playlist V175', () => {
       ['night', 'twilight', 'day', 'day', 'twilight', 'night']);
     expect(chooseMusicTrack('twilight', [], MUSIC_TRACKS, false, () => 0)?.mood).toBe('any');
     expect(chooseMusicTrack('day', [], MUSIC_TRACKS, false, () => 0)?.id).toBe('clairiere');
-    expect(chooseMusicTrack('day', [], MUSIC_TRACKS, false, () => 0.99)?.id).toBe('brume');
+    expect(chooseMusicTrack('day', [], MUSIC_TRACKS, false, () => 0.99)?.id).toBe('la-route-des-sources');
   });
 
   it('garde les sept dernières lectures entre les contextes', () => {
@@ -70,14 +71,15 @@ describe('playlist V175', () => {
       ({ id: String(i), src: `/${i}.mp3`, mood: 'any', gain: 1 }));
     const recent = tracks.map(track => track.id);
     expect(chooseMusicTrack('night', recent, tracks)?.id).toBe('0');
-    expect(chooseMusicTrack('day', ['veille', 'atelier'], MUSIC_TRACKS, false, () => 0.30)?.id).toBe('clairiere');
+    expect(chooseMusicTrack('day', ['veille', 'atelier'], MUSIC_TRACKS, false, () => 0.10)?.id).toBe('clairiere');
     expect(chooseMusicTrack('night', ['clairiere', 'atelier'], MUSIC_TRACKS, false, () => 0)?.id).toBe('sentier');
   });
 
-  it('alterne les deux titres de tension sans répétition consécutive', () => {
+  it('épuise les titres de tension avant une répétition', () => {
     expect(chooseMusicTrack('tension', [], MUSIC_TRACKS, false, () => 0)?.id).toBe('alerte');
-    expect(chooseMusicTrack('tension', ['alerte'])?.id).toBe('veilleurs');
-    expect(chooseMusicTrack('tension', ['alerte', 'veilleurs'])?.id).toBe('alerte');
+    expect(chooseMusicTrack('tension', ['alerte'], MUSIC_TRACKS, false, () => 0)?.id).toBe('veilleurs');
+    expect(chooseMusicTrack('tension', ['alerte', 'veilleurs'])?.id).toBe('derriere-les-palissades');
+    expect(chooseMusicTrack('tension', ['alerte', 'veilleurs', 'derriere-les-palissades'])?.id).toBe('alerte');
   });
 
   it('boucle le thème d’accueil et le remplace quand la colonie arrive', async () => {
@@ -97,19 +99,19 @@ describe('playlist V175', () => {
     music.dispose();
   });
 
-  it('parcourt les quatre titres du jour avant de les répéter', async () => {
+  it('parcourt les cinq titres du jour hors hiver avant de les répéter', async () => {
     vi.useFakeTimers();
     const { music, players } = fixture();
     music.unlock();
     await Promise.resolve();
     const heard = [music.diagnostics.track];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       players.at(-1)?.onended?.();
       vi.advanceTimersByTime(85000);
       await Promise.resolve();
       heard.push(music.diagnostics.track);
     }
-    expect(new Set(heard).size).toBe(4);
+    expect(new Set(heard).size).toBe(5);
     expect(heard.every(id => ['day', 'any'].includes(MUSIC_TRACKS.find(track => track.id === id)!.mood))).toBe(true);
     music.dispose();
   });
@@ -291,16 +293,16 @@ describe('playlist V175', () => {
     const { music, players } = fixture(true, tracks);
     music.setMood('tension');
     music.unlock();
-    players[0]?.deferred?.reject();
-    await Promise.resolve();
-    players[1]?.deferred?.reject();
-    await Promise.resolve();
-    expect(players).toHaveLength(2);
+    for (let i = 0; i < tracks.length; i++) {
+      players[i]?.deferred?.reject();
+      await Promise.resolve();
+    }
+    expect(players).toHaveLength(tracks.length);
     music.unlock();
-    expect(players).toHaveLength(3);
-    expect(players[2]?.src).toContain('alerte');
+    expect(players).toHaveLength(tracks.length + 1);
+    expect(players.at(-1)?.src).toContain('alerte');
     vi.advanceTimersByTime(14999);
-    expect(players).toHaveLength(3);
+    expect(players).toHaveLength(tracks.length + 1);
     music.dispose();
   });
 

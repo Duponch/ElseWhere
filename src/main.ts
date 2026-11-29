@@ -287,7 +287,7 @@ import {MainFrameAdmissionFIFO} from './bridge/main-frame-admission-fifo';
 import {readResidentWorkerMessage} from './bridge/resident-protocol';
 import type { AudioCue } from './bridge/audio-cues';
 import { AudioDirector } from './audio/AudioDirector';
-import { alertCue, clockCue, commandCue, letterCue, nativeActivationCue, tutorialLessonCue } from './audio/interface-cues';
+import { alertCue, clockCue, commandCue, letterCue, nativeActivationCue, questOutcomeCues, tutorialLessonCue } from './audio/interface-cues';
 import { MUSIC_TRACKS, MusicDirector, musicTimeOfDay } from './audio/MusicDirector';
 import { climateDate } from './sim/site-climate';
 import { loadGainOffsets } from './audio/gain-offsets';
@@ -529,6 +529,8 @@ const client = (() => {
 const audio = new AudioDirector();
 const music = new MusicDirector();
 const musicHasWinterTracks = MUSIC_TRACKS.some(track => track.winterOnly);
+let musicSeasonDay: number | undefined;
+let musicWinter = false;
 music.setMood('menu');
 // Gain offsets of the sounds page (public/assets/audio/gain-offsets.json), applied once at load.
 void loadGainOffsets().then(offsets => { audio.setGainOffsets(offsets); music.setGainOffsets(offsets); });
@@ -862,14 +864,20 @@ function setMusicVolume(volume: number): boolean {
   try { localStorage.setItem(MUSIC_VOLUME_PREFERENCE_KEY, String(musicVolume)); return true; }
   catch { return false; }
 }
-function syncMapMusic(world: World): void {
+function syncMapMusic(world: World, replaced: boolean): void {
+  if (replaced) musicSeasonDay = undefined;
   if (world.pawns.some(pawn => (pawn.faction === 'outlaws' && !pawn.prisoner || prisonBreakActive(pawn)) && activeThreat(pawn))
     || world.wildlife?.animals.some(animal=>animal.manhunter&&animal.state!=='dead'&&animal.state!=='downed')) {
     music.setMood('tension');
     return;
   }
-  const dayFraction = (calendarTick(world) % TICKS_PER_DAY) / TICKS_PER_DAY;
-  music.setMood(musicTimeOfDay(dayFraction), musicHasWinterTracks && climateDate(world).season === 'Hiver');
+  const civil = calendarTick(world);
+  const day = Math.floor(civil / TICKS_PER_DAY);
+  if (musicHasWinterTracks && day !== musicSeasonDay) {
+    musicSeasonDay = day;
+    musicWinter = climateDate(world).season === 'Hiver';
+  }
+  music.setMood(musicTimeOfDay((civil % TICKS_PER_DAY) / TICKS_PER_DAY), musicWinter);
 }
 const textureToggle = el<HTMLInputElement>('textures-enabled');
 const fontSelect = el<HTMLSelectElement>('ui-font');
@@ -3247,6 +3255,8 @@ client.onFault = () => {
   updateIncident(); syncStorageButtons();
 };
 function receiveMainSnapshot(world: World, cost: number, speed: number, replaced: boolean, motion?: PawnTrack[], coreInput297?:object): void {
+  if (!replaced && soundEnabled && (world.quests || world.tradeRequests284))
+    for (const cue of questOutcomeCues(world, snapshot)) audio.playInterface(cue);
   latestCoreFullInput297=coreInput297;latestCorePhaseInput297=undefined;
   nativePublicationRevision++;if(replaced)clearNativeEnvironmentStats(true);
   if(replaced)firstGesturesLearning?.cancelPending();
@@ -3277,7 +3287,7 @@ function receiveMainSnapshot(world: World, cost: number, speed: number, replaced
     if(remaining.length!==selectedObjects.length){const first=remaining[0]?selectedObjects.indexOf(remaining[0]):-1;selectedObjects=remaining;selectedObject=remaining[0];selectedCell=first>=0?cells[first]?.[0]:undefined;renderer?.setSelectedObjects(remaining);objectGroupChanged=true;}
   }
   if(soundEnabled)foliageAmbience.adopt(world,true);
-  syncMapMusic(world);
+  syncMapMusic(world, replaced);
   const changed=replaced||[...selection.ids].some(id=>!world.pawns.some(p=>p.id===id)&&!world.wildlife?.animals.some(a=>a.id===id)&&!world.mechanoids?.some(m=>m.id===id))||!!selectedObject&&!mapObjectExists(world,selectedObject);
   if(changed){selection.clear();selectedPawn=undefined;selectedCell=undefined;selectedObject=undefined;selectedObjects=[];renderer?.setSelectedObject(undefined);orderMenu.close();rebuildInspector();}
   else if(roleChanged||zoneAnchorChanged||objectGroupChanged){orderMenu.close();rebuildInspector();}
@@ -3460,7 +3470,13 @@ async function prepareWorldView(): Promise<void> {
               if(page&&nativeCustomPage===page){nativeCustomPage=undefined;refreshNativeUi();}
             }},
           page=>{
-            const previous=ownedPage;ownedPage=page;
+            const previous=ownedPage;
+            if(page.floatMenu){
+              if(!previous?.floatMenu)audio.playInterface('ui.float-menu-open');
+              const close=page.onClose;
+              page={...page,onClose:()=>{audio.playInterface('ui.float-menu-cancel');close?.();}};
+            }
+            ownedPage=page;
             if(page.floatMenu){
               if(previous&&!previous.floatMenu&&nativeCustomPage===previous){nativeCustomPage=undefined;refreshNativeUi();}
               nativeUi!.showFloatMenu(page);

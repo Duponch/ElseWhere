@@ -30,18 +30,43 @@ const NOTIFICATION_UI = new Set(['ui.threat', 'ui.colonist-death', 'ui.colonist-
 
 export function soundFamily(kind: string): SoundFamilyId {
   const prefix = kind.split('.')[0]!;
-  if (prefix === 'letter' || prefix === 'alert' || prefix === 'tutorial' || prefix === 'quest' || NOTIFICATION_UI.has(kind)) return 'notifications';
+  if (prefix === 'letter' || prefix === 'alert' || prefix === 'tutorial' || prefix === 'quest'
+    || kind.startsWith('ui.message-') || NOTIFICATION_UI.has(kind)) return 'notifications';
   if (prefix === 'ui') return 'interface';
-  if (WORK.includes(prefix)) return 'work';
-  if (BUILDINGS.includes(prefix)) return 'buildings';
-  if (prefix === 'weapon') return 'combat';
+  if (prefix === 'tool' || WORK.includes(prefix)) return 'work';
+  if (prefix === 'pod' || BUILDINGS.includes(prefix)) return 'buildings';
+  if (prefix === 'weapon' || prefix === 'combat') return 'combat';
   if (prefix === 'animal' || prefix === 'human') return 'creatures';
-  if (prefix === 'weather' || prefix === 'ambient') return 'environment';
+  if (prefix === 'weather' || prefix === 'ambient' || prefix === 'ambience') return 'environment';
   return 'other';
 }
 
 /** Where a sound is heard in a game (French, shown on the page). */
 const HINTS: Record<string, string> = {
+  'building.collapse-wood': 'Ouvrage en bois détruit.',
+  'building.collapse-masonry': 'Ouvrage maçonné détruit.',
+  'building.collapse-metal': 'Ouvrage métallique détruit.',
+  'building.roof-collapse': 'Effondrement du toit signalé dans le journal.',
+  'building.trap-spring': 'Piège à pointes ou EEI déclenché.',
+  'tool.rope': 'L’animal vient d’être attaché à la corde de son meneur.',
+  'combat.impact-wood': 'Projectile reçu par une structure en bois.',
+  'combat.impact-metal': 'Projectile reçu par une structure métallique.',
+  'combat.impact-building': 'Coup de mêlée porté à un bâtiment.',
+  'pod.fall': 'Une capsule de raid ou de fret tombe.',
+  'pod.impact': 'La capsule touche le sol.',
+  'pod.open': 'Le contenu de la capsule sort.',
+  'ui.float-menu-open': 'Le menu des ordres apparaît.',
+  'ui.float-menu-cancel': 'Le menu des ordres est refermé sans ordre.',
+  'ui.message-neutral': 'Une inspiration prend fin.',
+  'ui.message-positive': 'Une personne ayant demandé asile rejoint la colonie.',
+  'ui.message-negative': 'Le poursuivant annoncé entre sur la carte.',
+  'quest.succeeded': 'Livraison demandée par une colonie étrangère réussie.',
+  'quest.failed': 'Demande de livraison acceptée, échouée ou expirée.',
+  'quest.concluded': 'Le dossier de demande d’asile se termine.',
+  'ambience.geyser': 'Le geyser commence à souffler.',
+  'animal.call.warg': 'Cri spontané du warg.',
+  'animal.call.thrumbo': 'Cri spontané du thrumbo.',
+  'animal.call.goat': 'Cri spontané de la chèvre.',
   'letter.threat-big': 'Lettre de grande menace : raid, camp repéré, danger ancien.',
   'letter.threat-small': 'Lettre de petite menace : rage meurtrière ou berserk d’un colon.',
   'letter.negative': 'Lettre négative : crise mentale, piège déclenché par un colon.',
@@ -193,7 +218,7 @@ export interface SoundEntry {
   spatial: boolean;
   maxDistance: number;
   takes: SoundTake[];
-  /** A take of the coverage pass of 22 November 2026. */
+  /** A take of either late-November coverage pass. */
   fresh: boolean;
 }
 export interface MusicEntry { id: string; src: string; file: string; mood: MusicMood; gain: number; measure?: LevelMeasure }
@@ -212,11 +237,15 @@ const records = (value: unknown, key: string): Record<string, unknown>[] => {
 
 /** File name → measured level, from the calibration logs (first source wins:
  * the most recent pass measured the published file itself). */
-export function calibrationIndex(sources: { pcm20261122?: unknown; pcmG1122?: unknown; pcmV175?: unknown; pcmV196?: unknown; processing?: unknown }): Map<string, LevelMeasure> {
+export function calibrationIndex(sources: { pcm20261129?: unknown; pcm20261122?: unknown; pcmG1122?: unknown; pcmV175?: unknown; pcmV196?: unknown; processing?: unknown }): Map<string, LevelMeasure> {
   const index = new Map<string, LevelMeasure>();
   const add = (file: unknown, measure: LevelMeasure): void => {
     if (typeof file === 'string' && !index.has(file) && (measure.rmsDbfs !== undefined || measure.peakDbfs !== undefined)) index.set(file, measure);
   };
+  for (const item of records(sources.pcm20261129, 'files'))
+    add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufsUngated), source: 'calibrage du 29 novembre' });
+  for (const item of records(sources.pcm20261129, 'music'))
+    add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufs), source: 'calibrage du 29 novembre' });
   for (const item of records(sources.pcm20261122, 'files'))
     add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufsUngated), source: 'calibrage du 22 novembre' });
   for (const item of records(sources.pcmG1122, 'files'))
@@ -242,7 +271,7 @@ export function buildSoundCatalogue(manifest: AudioManifest, tracks: readonly Mu
       kind, family: soundFamily(kind), hint: soundHint(kind), gain: event.gain, loop: event.loop, spatial: event.spatial,
       maxDistance: event.maxDistance,
       takes: event.variants.map(variant => ({ src: variant.src, file: fileOf(variant.src), gain: variant.gain, measure: measures.get(fileOf(variant.src)) })),
-      fresh: event.variants.some(variant => variant.src.includes('-c1122-') || variant.src.includes('-g1122-')),
+      fresh: event.variants.some(variant => variant.src.includes('-c1122-') || variant.src.includes('-g1122-') || variant.src.includes('-g1129-')),
     };
     takes += entry.takes.length;
     measuredTakes += entry.takes.filter(take => take.measure).length;

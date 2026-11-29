@@ -71,6 +71,7 @@ const SPECIES_VOICE: Readonly<Partial<Record<AnimalSpeciesId, { hurt?: string; d
   muffalo: { hurt: 'muffalo', death: 'muffalo' }, gazelle: { hurt: 'gazelle', death: 'gazelle' },
   dromedary: { hurt: 'dromedary', death: 'dromedary' }, 'red-fox': { hurt: 'red-fox' },
 };
+const SPECIES_CALL = { warg: 'warg', thrumbo: 'thrumbo', goat: 'goat' } as const;
 
 export interface AnimalVoiceCue { kind: string; pitch: number; volume: number }
 
@@ -80,7 +81,8 @@ export interface AnimalVoiceCue { kind: string; pitch: number; volume: number }
 export function animalVoiceCue(species: AnimalSpeciesId, stage: 0 | 1 | 2, verb: AnimalVoiceVerb): AnimalVoiceCue | undefined {
   if (CHICK_BIRDS.has(species) && stage === 0) return { kind: 'animal.call.chick', pitch: 1, volume: 1 };
   const family = VOICE[species];
-  const own = verb === 'hurt' || verb === 'death' ? SPECIES_VOICE[species]?.[verb] : undefined;
+  const own = verb === 'call' ? SPECIES_CALL[species as keyof typeof SPECIES_CALL]
+    : verb === 'hurt' || verb === 'death' ? SPECIES_VOICE[species]?.[verb] : undefined;
   if (!family && !own) return undefined;
   if (verb === 'call' && family === 'big-cat') return undefined;
   const pitch = stage === 0 ? 1.6 : stage === 1 ? 1.2 : 1;
@@ -205,6 +207,11 @@ export const bigBashAnimal = (species: string): boolean => BIG_BASH.has(species)
 /** A missing specific take falls back on the cue it refines, so a manifest
  * without it keeps the sound this lot replaced. */
 export function fallbackCue(kind: string): string | undefined {
+  if (kind === 'animal.call.warg') return 'animal.call.canine';
+  if (kind === 'animal.call.thrumbo') return 'animal.call.pachyderm';
+  if (kind === 'animal.call.goat') return 'animal.call.cervid';
+  if (kind === 'combat.impact-building') return 'weapon.melee';
+  if (kind === 'combat.impact-wood' || kind === 'combat.impact-metal') return 'weapon.impact-barrier';
   if (kind.startsWith('haul.drop-')) return 'haul.drop';
   if (kind === 'construction.metal' || kind === 'construction.dirt') return 'construction.hit';
   if (kind.startsWith('crafting.')) return kind === 'crafting.work' ? undefined : 'crafting.work';
@@ -214,6 +221,16 @@ export function fallbackCue(kind: string): string | undefined {
   if (kind.startsWith('weapon.melee-')) return 'weapon.melee';
   return undefined;
 }
+
+export const ADDITIONAL_WORLD_CUES = [
+  'building.collapse-wood', 'building.collapse-masonry', 'building.collapse-metal',
+  'building.roof-collapse', 'building.trap-spring', 'tool.rope', 'ambience.geyser',
+  'combat.impact-wood', 'combat.impact-metal', 'combat.impact-building',
+  'pod.fall', 'pod.impact', 'pod.open',
+  'ui.message-neutral', 'ui.message-positive', 'ui.message-negative',
+  'animal.call.warg', 'animal.call.thrumbo', 'animal.call.goat',
+] as const;
+export type AdditionalWorldCueKind = typeof ADDITIONAL_WORLD_CUES[number];
 
 /** Every cue this lot can emit from the Worker (the shared phase validator accepts them). */
 export const GAME_SOUND_CUE_KINDS: ReadonlySet<string> = new Set([

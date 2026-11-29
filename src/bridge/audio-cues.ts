@@ -17,9 +17,10 @@ import { equippedWeapon } from '../sim/equipment-rules.ts';
 import { adultAgeTicks, juvenileAgeTicks } from '../sim/animal-life.ts';
 import { trackedAnimalLifeStage256 } from '../sim/animal-growth-runtime-256.ts';
 import { resourceAt } from '../sim/farming.ts';
+import { AdditionalAudioEvents } from './audio-events-20261129';
 import {
   animalCallInterval, animalEatCue, animalStrikeCallDelay, animalVoiceCue, bigBashAnimal, constructionCue, dropCue,
-  ingestCue, meleeCue, productionCue, shotCue, type AnimalVoiceVerb, type GameSoundCueKind,
+  ingestCue, meleeCue, productionCue, shotCue, type AnimalVoiceVerb, type GameSoundCueKind, type AdditionalWorldCueKind,
 } from '../audio/game-sounds.ts';
 
 type AnimalVoiceSpecies = Exclude<AnimalSpeciesId, 'snow-hare'>;
@@ -54,7 +55,7 @@ export type AudioCueKind = 'mining.hit' | 'woodcutting.hit' | 'construction.hit'
   | `human.hurt.${'male'|'female'}`
   | `animal.hurt.${AnimalVoiceSpecies}` | `animal.death.${AnimalDeathVoiceSpecies}`
   | 'ui.threat' | 'ui.colonist-death' | 'ui.colonist-downed' | 'ui.research-complete'
-  | 'ui.click' | 'ui.reject' | 'ui.panel' | GameSoundCueKind;
+  | 'ui.click' | 'ui.reject' | 'ui.panel' | GameSoundCueKind | AdditionalWorldCueKind;
 /** Interface alerts kept through a full queue (they are rare and severe). */
 const SEVERE_CUES: ReadonlySet<string> = new Set(['ui.threat', 'ui.colonist-death', 'ui.colonist-downed']);
 
@@ -162,8 +163,11 @@ export class AudioCueRecorder {
   private chopJobs = new Map<number, FinishObservation>();
   private researchDone = 0;
   private nextId = 0;
+  private additional = new AdditionalAudioEvents();
+  private readonly recordAdditional = (cue: AudioCue): void => this.add(cue);
 
   reset(): void {
+    this.additional = new AdditionalAudioEvents();
     this.constructionJobs.clear();
     this.chopJobs.clear();
     this.harvestJobs.clear();
@@ -226,6 +230,7 @@ export class AudioCueRecorder {
       const pawn = world.pawns.find(candidate => candidate.id === actorId);
       const strike = pawn?.melee?.strike;
       if (!pawn || !strike || strike.atCore !== atCore) return 'weapon.melee';
+      if (strike.structure && strike.outcome === 'hit') return 'combat.impact-building';
       const weapon = equippedWeapon(world, pawn);
       return meleeCue('human', strike.outcome, strike.tool, weapon && { item: weapon.item, kind: itemKind(weapon.item) }, false) as AudioCueKind;
     }
@@ -233,10 +238,12 @@ export class AudioCueRecorder {
       const animal = world.wildlife?.animals.find(candidate => candidate.id === actorId);
       const strike = animal?.strike;
       if (!animal) return 'weapon.melee';
+      if (strike?.atCore === atCore && strike.structure && strike.outcome === 'hit') return 'combat.impact-building';
       return meleeCue('animal', strike?.atCore === atCore ? strike.outcome : undefined, undefined, undefined, bigBashAnimal(animal.species)) as AudioCueKind;
     }
     const mechanoid = world.mechanoids?.find(candidate => candidate.id === actorId);
     const strike = mechanoid?.melee?.strike;
+    if (strike?.atCore === atCore && strike.structure && strike.outcome === 'hit') return 'combat.impact-building';
     return meleeCue('mechanical', strike?.atCore === atCore ? strike.outcome : undefined, undefined, undefined, false) as AudioCueKind;
   }
   /** Core Verb soundCast of the weapon that fired: the projectile's weapon, or
@@ -335,6 +342,8 @@ export class AudioCueRecorder {
     };
 
     for (const pawn of world.pawns) {
+      if (pawn.animalHandling?.ropeUntil377 !== undefined)
+        this.additional.rope(world, pawn, this.recordAdditional, this.initialized);
       const nextInjuryId = pawn.health?.nextInjuryId ?? 1;
       const previousPawnState = this.pawnStates.get(pawn.id);
       pawnStates.set(pawn.id, previousPawnState && previousPawnState.state === pawn.state && previousPawnState.nextInjuryId === nextInjuryId
@@ -487,7 +496,8 @@ export class AudioCueRecorder {
         projectileArrivals.add(projectile.id);
         const kind: AudioCueKind | undefined = arrival.kind !== 'impact'||projectile.weaponItem==='emp-launcher' ? undefined
           : arrival.effect === 'ground' ? 'weapon.impact-ground'
-            : ['barrier','structure','pile','resource','packed','mech'].includes(arrival.effect) ? 'weapon.impact-barrier'
+            : ['barrier','structure','pile','resource','packed','mech'].includes(arrival.effect)
+              ? this.additional.projectileSurface(world, arrival.targetKey)
               : arrival.effect === 'pawn' || arrival.effect === 'animal' ? 'weapon.impact-flesh' : undefined;
         if (this.initialized && kind && !previousProjectileArrivals.has(projectile.id))
           this.add({ id: `${kind}:${projectile.id}`, tick: world.tick, kind,
@@ -706,6 +716,7 @@ export class AudioCueRecorder {
     this.ingestion = ingestion;
     this.researchDone = researchDone;
     this.nextId = world.nextId;
+    this.additional.capture(world, this.initialized, this.recordAdditional);
     this.initialized = true;
   }
 

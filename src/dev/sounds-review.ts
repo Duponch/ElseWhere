@@ -14,6 +14,7 @@ import {
   parseGainOffsets, serializeGainOffsets, type GainOffsets,
 } from '../audio/gain-offsets';
 import pcm20261122 from '../../scripts/audio/pcm-balance-20261122.json';
+import pcm20261129 from '../../scripts/audio/pcm-balance-20261129.json';
 import pcmG1122 from '../../scripts/audio/pcm-balance-g1122.json';
 import pcmV175 from '../../scripts/audio/pcm-balance-v175.json';
 import pcmV196 from '../../scripts/audio/pcm-balance-v196.json';
@@ -48,7 +49,7 @@ try {
   statusLine.textContent = `Le manifeste audio n’a pas pu être lu : ${error instanceof Error ? error.message : String(error)}`;
   throw error;
 }
-const measures = calibrationIndex({ pcm20261122, pcmG1122, pcmV175, pcmV196, processing });
+const measures = calibrationIndex({ pcm20261129, pcm20261122, pcmG1122, pcmV175, pcmV196, processing });
 const catalogue = buildSoundCatalogue(manifest, MUSIC_TRACKS, measures);
 
 /** Working offsets (what the sliders show) and the last saved text. */
@@ -199,7 +200,7 @@ function renderSound(entry: SoundEntry): HTMLElement {
   const row = element('div', 'cue' + (entry.fresh ? ' new' : ''));
   const name = element('div', 'name');
   name.append(element('code', '', entry.kind));
-  if (entry.fresh) name.append(element('span', 'badge', '22 nov.'));
+  if (entry.fresh) name.append(element('span', 'badge', entry.takes.some(take => take.src.includes('-g1129-')) ? '29 nov.' : '22 nov.'));
   if (entry.hint) name.append(element('small', '', entry.hint));
   const meta = element('small', 'meta');
   name.append(meta);
@@ -297,7 +298,7 @@ function renderMusic(track: MusicEntry): HTMLElement {
   }
   refreshers.set(`music:${track.id}`, refresh);
   refresh();
-  rows.push({ row, family: 'music', fresh: false, takes: [], adjusted: () => !!offsets.music[track.id], text: `${track.id} ${track.file} ${MUSIC_MOOD_LABELS[track.mood]}`.toLowerCase() });
+  rows.push({ row, family: 'music', fresh: track.file.includes('-g1129.'), takes: [], adjusted: () => !!offsets.music[track.id], text: `${track.id} ${track.file} ${MUSIC_MOOD_LABELS[track.mood]}`.toLowerCase() });
   return row;
 }
 

@@ -25,6 +25,9 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
   { id: 'constellations', src: '/assets/audio/music/lisiere-constellations-v175.mp3', mood: 'night', gain: 0.405 },
   { id: 'alerte', src: '/assets/audio/music/lisiere-alerte-v1.mp3', mood: 'tension', gain: 0.32 },
   { id: 'veilleurs', src: '/assets/audio/music/lisiere-veilleurs-v175.mp3', mood: 'tension', gain: 1.102 },
+  { id: 'hiver-des-vergers', src: '/assets/audio/music/lisiere-hiver-des-vergers-g1129.mp3', mood: 'any', winterOnly: true, weight: 2, gain: 0.5272 },
+  { id: 'la-route-des-sources', src: '/assets/audio/music/lisiere-la-route-des-sources-g1129.mp3', mood: 'any', weight: 1, gain: 0.6592 },
+  { id: 'derriere-les-palissades', src: '/assets/audio/music/lisiere-derriere-les-palissades-g1129.mp3', mood: 'tension', weight: 1, gain: 0.9036 },
 ];
 
 const RECENT_SONGS = 7;

@@ -1,6 +1,6 @@
 import {isCapturedCoreData297} from './native-message-capture';
 import {ANIMAL_SPECIES_IDS} from '../sim/animal-species';
-import {GAME_SOUND_CUE_KINDS} from '../audio/game-sounds';
+import {ADDITIONAL_WORLD_CUES,GAME_SOUND_CUE_KINDS} from '../audio/game-sounds';
 import type {World,Pawn} from '../sim/types';
 import {registeredMapId,selectedRegisteredMap} from '../sim/world-map-context';
 import {campaignAuthority,secondaryContext,selectedMap} from '../sim/secondary-site-context';
@@ -149,6 +149,7 @@ export function validCoreTrace297(v:unknown,a:CorePhaseAnchor297,toCore:number):
 }
 const coreAudioKinds297=new Set(['mining.hit','woodcutting.hit','construction.hit','cooking.work','crafting.work','tailoring.work','butchering.work','research.work','weapon.gunshot','weapon.melee','weapon.impact-ground','weapon.impact-barrier','weapon.impact-flesh','weapon.explosion','door.open','door.close','haul.pickup','haul.drop','farming.sow','farming.harvest','eating.work','cleaning.work','medical.tend','maintenance.work','firefighting.beat','power.switch-on','power.switch-off','deconstruction.work','building.deconstructed','autodoor.open','autodoor.close','weather.thunder','ui.threat','ui.colonist-death','ui.colonist-downed','ui.research-complete','fencegate.move','building.complete','woodcutting.fell','ui.click','ui.reject','ui.panel']);
 const audioAnimalSpecies297=new Set<string>(ANIMAL_SPECIES_IDS.filter(s=>s!=='snow-hare'));
+for (const kind of ADDITIONAL_WORLD_CUES) coreAudioKinds297.add(kind);
 function audioKind297(value:string):boolean {if(coreAudioKinds297.has(value)||GAME_SOUND_CUE_KINDS.has(value)||/^human\.hurt\.(male|female)$/.test(value))return true;const match=/^animal\.(hurt|death)\.([a-z][a-z-]{0,63})$/.exec(value);return !!match&&audioAnimalSpecies297.has(match[2]!)&&!(match[1]==='death'&&match[2]==='red-fox');}
 /** Eligibility only; it neither consumes cues nor grants Native admission. */
 export function validCoreAudioCues297(cues:unknown,fromCore:number,toCore:number):boolean {

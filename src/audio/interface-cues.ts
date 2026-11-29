@@ -3,6 +3,7 @@
  * on the main thread; nothing here is saved or enters the simulation. The Core
  * names in comments are the SoundDefs Core plays for the same moment (UI_*,
  * LetterDefs, MessageTypeDefs); Elsewhere's takes are its own recordings. */
+import type { World } from '../sim/types';
 
 export type InterfaceCueKind =
   | 'ui.click' | 'ui.reject' | 'ui.panel' | 'ui.threat' | 'ui.colonist-death'
@@ -14,14 +15,37 @@ export type InterfaceCueKind =
   | 'ui.designate' | 'ui.designate-zone' | 'ui.designate-cancel' | 'ui.place-building'
   | 'ui.draft-on' | 'ui.draft-off' | 'ui.order' | 'ui.select'
   | 'ui.trade-open' | 'ui.trade-execute'
-  | 'tutorial.lesson-appear' | 'tutorial.lesson-complete' | 'quest.accepted';
+  | 'tutorial.lesson-appear' | 'tutorial.lesson-complete' | 'quest.accepted'
+  | 'ui.float-menu-open' | 'ui.float-menu-cancel'
+  | 'ui.message-neutral' | 'ui.message-positive' | 'ui.message-negative'
+  | 'quest.succeeded' | 'quest.failed' | 'quest.concluded' | 'building.roof-collapse';
 
 /** Interface cues the Worker's recorder emits from confirmed World changes.
  * They play on the interface output, paused or not, under the SFX setting. */
 export const WORLD_INTERFACE_CUES: ReadonlySet<string> = new Set([
   'ui.threat', 'ui.colonist-death', 'ui.colonist-downed', 'ui.research-complete',
+  'ui.message-neutral', 'ui.message-positive', 'ui.message-negative', 'building.roof-collapse',
+  'quest.succeeded', 'quest.failed', 'quest.concluded',
 ]);
 export const isWorldInterfaceCue = (kind: string): boolean => WORLD_INTERFACE_CUES.has(kind);
+
+/** Only newly terminal, accepted missions sound. Expiry of an offer and
+ * reloading a completed dossier are silent. */
+export function questOutcomeCues(world: World, former: World | undefined): InterfaceCueKind[] {
+  const result: InterfaceCueKind[] = [];
+  if (!former) return result;
+  for (const q of world.quests?.entries ?? []) {
+    if (q.status === 'concluded' && former.quests?.entries.find(old => old.id === q.id)?.status !== 'concluded')
+      result.push('quest.concluded');
+  }
+  for (const q of world.tradeRequests284?.entries ?? []) {
+    if (!q.closed || q.acceptedAtCore === undefined || q.closed.reason === 'offer-expired') continue;
+    const old = former.tradeRequests284?.entries.find(old => old.id === q.id);
+    if (old?.closed || q.closed.atCore < former.tick * 10 - 10) continue;
+    result.push(q.status === 'succeeded' ? 'quest.succeeded' : 'quest.failed');
+  }
+  return result;
+}
 
 /** Burst control per cue: minimum spacing between two starts (seconds of
  * audio-clock time) and at most `voices` sounding at once. Gesture feedback
@@ -33,7 +57,8 @@ const GESTURE: InterfaceBurstRule = { spacing: 0, voices: 3 };
 const EVENT: InterfaceBurstRule = { spacing: 0.5, voices: 1 };
 export const MAX_INTERFACE_VOICES = 6;
 export function interfaceBurstRule(kind: string): InterfaceBurstRule {
-  if (kind.startsWith('letter.') || kind.startsWith('alert.') || kind.startsWith('tutorial.')) return EVENT;
+  if (kind.startsWith('letter.') || kind.startsWith('alert.') || kind.startsWith('tutorial.')
+    || kind.startsWith('ui.message-') || kind.startsWith('quest.')) return EVENT;
   if (kind === 'ui.threat' || kind === 'ui.colonist-death' || kind === 'ui.colonist-downed'
     || kind === 'ui.research-complete') return { spacing: 0.35, voices: 2 };
   return GESTURE;

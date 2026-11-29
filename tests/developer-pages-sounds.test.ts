@@ -96,6 +96,7 @@ describe('developer pages hub', () => {
 
 describe('sounds page data', () => {
   const measures = calibrationIndex({
+    pcm20261129: json('scripts/audio/pcm-balance-20261129.json'),
     pcm20261122: json('scripts/audio/pcm-balance-20261122.json'), pcmG1122: json('scripts/audio/pcm-balance-g1122.json'), pcmV175: json('scripts/audio/pcm-balance-v175.json'),
     pcmV196: json('scripts/audio/pcm-balance-v196.json'), processing: json('scripts/audio/processing-log.json'),
   });
@@ -116,7 +117,9 @@ describe('sounds page data', () => {
     for (const entry of entries) for (const take of entry.takes) expect(existsSync(resolve(repo, 'public', take.src.slice(1))), take.src).toBe(true);
     // The 32 sounds of the coverage pass, then the published game sounds of the same feedback (point 20).
     const game = entries.filter(entry => entry.takes.some(take => take.src.includes('-g1122-')));
-    expect(entries.filter(entry => entry.fresh)).toHaveLength(32 + game.length);
+    const november29 = entries.filter(entry => entry.takes.some(take => take.src.includes('-g1129-')));
+    expect(november29).toHaveLength(24);
+    expect(entries.filter(entry => entry.fresh)).toHaveLength(32 + game.length + november29.length);
     for (const entry of game) for (const take of entry.takes) expect(take.measure?.source, take.file).toBe('calibrage des sons du jeu');
   });
 
@@ -125,7 +128,7 @@ describe('sounds page data', () => {
     expect(catalogue.music.map(track => track.file).sort()).toEqual(readdirSync(resolve(repo, 'public/assets/audio/music')).filter(file => file.endsWith('.mp3')).sort());
     for (const track of catalogue.music) expect(track.gain).toBe(MUSIC_TRACKS.find(value => value.id === track.id)!.gain);
     expect(catalogue.counts.measuredTakes).toBeGreaterThanOrEqual(142);
-    expect(catalogue.music.filter(track => track.measure?.rmsDbfs !== undefined)).toHaveLength(7);
+    expect(catalogue.music.filter(track => track.measure?.rmsDbfs !== undefined)).toHaveLength(10);
     const take = catalogue.families.flatMap(family => family.entries).find(entry => entry.kind === 'ui.tab-open')!.takes[0]!;
     expect(take.measure).toMatchObject({ source: 'calibrage du 22 novembre' });
     expect(take.measure!.lufs).toBeTypeOf('number');

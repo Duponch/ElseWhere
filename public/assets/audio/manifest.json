@@ -3162,6 +3162,270 @@
       "gain": 1,
       "maxDistance": 26,
       "loop": true
+    },
+    "building.collapse-wood": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/building-collapse-wood-g1129-take-1-cal.mp3",
+          "gain": 1.006
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 29,
+      "loop": false
+    },
+    "building.collapse-masonry": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/building-collapse-masonry-g1129-take-3-cal.mp3",
+          "gain": 0.787
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 29,
+      "loop": false
+    },
+    "building.collapse-metal": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/building-collapse-metal-g1129-take-2-cal.mp3",
+          "gain": 1.147
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 29,
+      "loop": false
+    },
+    "building.roof-collapse": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/building-roof-collapse-g1129-take-1-cal.mp3",
+          "gain": 2.226
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "building.trap-spring": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/building-trap-spring-g1129-take-2-cal.mp3",
+          "gain": 0.872
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 29,
+      "loop": false
+    },
+    "tool.rope": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/tool-rope-g1129-take-1-cal.mp3",
+          "gain": 3.967
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 16,
+      "loop": false
+    },
+    "combat.impact-wood": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/combat-impact-wood-g1129-take-1-cal.mp3",
+          "gain": 0.695
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 32,
+      "loop": false
+    },
+    "combat.impact-metal": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/combat-impact-metal-g1129-take-2-cal.mp3",
+          "gain": 0.467
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 32,
+      "loop": false
+    },
+    "combat.impact-building": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/combat-impact-building-g1129-take-2-cal.mp3",
+          "gain": 0.643
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 32,
+      "loop": false
+    },
+    "pod.fall": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/pod-fall-g1129-take-1-cal.mp3",
+          "gain": 4.77
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 52,
+      "loop": false
+    },
+    "pod.impact": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/pod-impact-g1129-take-3-cal.mp3",
+          "gain": 0.677
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 52,
+      "loop": false
+    },
+    "pod.open": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/pod-open-g1129-take-1-cal.mp3",
+          "gain": 1.416
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 52,
+      "loop": false
+    },
+    "ui.message-neutral": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ui-message-neutral-g1129-take-1-cal.mp3",
+          "gain": 4.503
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "ui.message-positive": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ui-message-positive-g1129-take-2-cal.mp3",
+          "gain": 1.284
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "ui.message-negative": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ui-message-negative-g1129-take-1-cal.mp3",
+          "gain": 0.519
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "quest.succeeded": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/quest-succeeded-g1129-take-2-cal.mp3",
+          "gain": 0.729
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "quest.failed": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/quest-failed-g1129-take-2-cal.mp3",
+          "gain": 0.757
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "quest.concluded": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/quest-concluded-g1129-take-1-cal.mp3",
+          "gain": 1.247
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "ambience.geyser": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ambience-geyser-g1129-take-2-cal.mp3",
+          "gain": 0.774
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 23,
+      "loop": false
+    },
+    "animal.call.warg": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/animal-call-warg-g1129-take-3-cal.mp3",
+          "gain": 0.302
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 26,
+      "loop": false
+    },
+    "animal.call.thrumbo": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/animal-call-thrumbo-g1129-take-2-cal.mp3",
+          "gain": 0.328
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 26,
+      "loop": false
+    },
+    "animal.call.goat": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/animal-call-goat-g1129-take-1-cal.mp3",
+          "gain": 1.032
+        }
+      ],
+      "gain": 1,
+      "maxDistance": 26,
+      "loop": false
+    },
+    "ui.float-menu-open": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ui-float-menu-open-g1129-take-1-cal.mp3",
+          "gain": 3.048
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
+    },
+    "ui.float-menu-cancel": {
+      "variants": [
+        {
+          "src": "/assets/audio/sfx/ui-float-menu-cancel-g1129-take-1-cal.mp3",
+          "gain": 2.489
+        }
+      ],
+      "gain": 1,
+      "loop": false,
+      "spatial": false
     }
   }
 }

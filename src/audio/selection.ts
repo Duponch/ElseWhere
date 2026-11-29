@@ -31,7 +31,7 @@ export function cueVariation(id: string, kind?: string): { playbackRate: number;
 function priority(kind: string): number {
   if (kind === 'ui.threat' || kind === 'ui.colonist-death') return -1;
   if (kind === 'weapon.gunshot' || kind.startsWith('weapon.shot-') || kind === 'weapon.explosion') return 0;
-  if (kind === 'weapon.melee' || kind.startsWith('weapon.melee-') || kind.startsWith('weapon.impact-')
+  if (kind === 'weapon.melee' || kind.startsWith('weapon.melee-') || kind.includes('.impact-')
     || kind.startsWith('human.hurt.') || kind.startsWith('animal.hurt.')
     || kind === 'weather.thunder' || kind.startsWith('animal.death.')) return 1;
   return 2;

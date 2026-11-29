@@ -8,8 +8,8 @@ const expectedFamilies = {
   menu: ['aube'],
   day: ['clairiere'],
   night: ['veille', 'lucioles', 'constellations'],
-  any: ['atelier', 'sentier', 'brume'],
-  tension: ['alerte', 'veilleurs'],
+  any: ['atelier', 'sentier', 'brume', 'hiver-des-vergers', 'la-route-des-sources'],
+  tension: ['alerte', 'veilleurs', 'derriere-les-palissades'],
 } as const;
 const originalIds = new Set(['aube', 'veille', 'alerte']);
 
@@ -22,16 +22,17 @@ async function openMusicHarness(page: import('@playwright/test').Page): Promise<
   await page.goto('/__music-v175-harness');
 }
 
-test('V175 : dix MP3 publiés et durées de pistes longues', async ({ page }) => {
+test('Treize MP3 publiés et durées de pistes longues', async ({ page }) => {
   test.setTimeout(120_000);
-  expect(MUSIC_TRACKS).toHaveLength(10);
-  expect(new Set(MUSIC_TRACKS.map(track => track.id)).size).toBe(10);
-  expect(new Set(MUSIC_TRACKS.map(track => track.src)).size).toBe(10);
+  expect(MUSIC_TRACKS).toHaveLength(13);
+  expect(new Set(MUSIC_TRACKS.map(track => track.id)).size).toBe(13);
+  expect(new Set(MUSIC_TRACKS.map(track => track.src)).size).toBe(13);
   for (const [mood, ids] of Object.entries(expectedFamilies)) {
     expect(MUSIC_TRACKS.filter(track => track.mood === mood).map(track => track.id)).toEqual(ids);
   }
   for (const track of MUSIC_TRACKS) {
-    expect(track.src).toBe(`/assets/audio/music/lisiere-${track.id}-${originalIds.has(track.id) ? 'v1' : 'v175'}.mp3`);
+    const tag = originalIds.has(track.id) ? 'v1' : track.weight !== undefined ? 'g1129' : 'v175';
+    expect(track.src).toBe(`/assets/audio/music/lisiere-${track.id}-${tag}.mp3`);
     const path = resolve('public', track.src.slice(1));
     expect(statSync(path).size, `${track.id} doit être un vrai fichier audio long`).toBeGreaterThan(1_000_000);
     const header = Buffer.alloc(3);
@@ -66,7 +67,8 @@ test('V175 : dix MP3 publiés et durées de pistes longues', async ({ page }) =>
   }, MUSIC_TRACKS.map(({ id, src }) => ({ id, src })));
   for (const track of MUSIC_TRACKS) {
     expect(Number.isFinite(durations[track.id])).toBe(true);
-    expect(durations[track.id], `${track.id} doit être une piste longue`).toBeGreaterThan(originalIds.has(track.id) ? 180 : 240);
+    expect(durations[track.id], `${track.id} doit être une piste longue`).toBeGreaterThan(
+      originalIds.has(track.id) ? 180 : track.weight !== undefined ? 100 : 240);
   }
 });
 
