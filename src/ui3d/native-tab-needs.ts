@@ -27,7 +27,7 @@ function drawNeed(builder:CardBuilder,need:NeedBarSpec,rect:{x:number;y:number;w
   const g=needBarGeometry(rect);
   builder.text(g.label.x,g.label.y,g.label.width,g.label.height,need.label,{role:g.smallLabel?'tiny':'small',v:'bottom',ink:NATIVE_INK.sectionTitle});
   if(need.unavailable)builder.text(g.bar.x,g.bar.y,g.bar.width,g.bar.height,'—',{ink:NATIVE_INK.none,align:'center'});
-  else builder.bar({x:g.bar.x,y:g.bar.y,w:g.bar.width,h:g.bar.height,fill:need.level,color:NATIVE_INK.barFill,border:g.bar.height>15&&g.bar.width>20,ticks:need.thresholds,arrow:need.arrow,marker:need.marker});
+  else builder.bar({x:g.bar.x,y:g.bar.y,w:g.bar.width,h:g.bar.height,fill:need.level,color:NATIVE_INK.gaugeMood,border:g.bar.height>15&&g.bar.width>20,ticks:need.thresholds,arrow:need.arrow,marker:need.marker});
   builder.target({id:ids+need.id,x:g.outer.x,y:g.outer.y,w:g.outer.width,h:g.outer.height,hint:need.hint,highlight:true});
 }
 /** Rounded with Core's « ##0 » format: no decimals, a minus sign, 0 alone. */

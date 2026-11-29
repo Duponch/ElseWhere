@@ -3,7 +3,7 @@ import { applyCommand, createWorld } from '../src/sim/index';
 import type { World } from '../src/sim/types';
 import type { NativeControl, NativePage, NativeUiActions, NativeUiState } from '../src/ui3d/native-contract';
 import { buildNativeInspector, setNativeInspectorTab } from '../src/ui3d/native-inspector';
-import { layoutNativePage } from '../src/ui3d/native-layout';
+import { NATIVE_TAB_CARD_PAD, layoutNativePage } from '../src/ui3d/native-layout';
 import { NATIVE_INK } from '../src/ui3d/native-ui-scale';
 import { appliedScroll, cardScroll, nativeTabTargets, paintNativeTabCard, resetCardScroll, setCardScroll, type NativeTabCard } from '../src/ui3d/native-tab-card';
 import { NEEDS_FULL, layoutNeedsTab, needBarGeometry, thoughtOffsetLabel, type NeedsSpec, type NeedBarSpec } from '../src/ui3d/native-tab-needs';
@@ -228,7 +228,9 @@ describe('Social and Log tabs (SocialCardUtility, InteractionCardUtility, ITab_P
     const card = layoutLogTab({ type: 'log', copy: control('copy'), emptyText: 'vide', toggles: [{ id: 'all', label: 'Tout', x: 60, width: 100, on: false, control: control('t1') }, { id: 'social', label: 'Social', x: 330, width: 105, on: true, control: control('t2') }, { id: 'combat', label: 'Combat', x: 445, width: 115, on: true, control: control('t3') }],
       lines: [{ kind: 'header', text: 'Combat' }, { kind: 'entry', id: 'e1', text: 'Tir', hint: 'h' }, { kind: 'entry', id: 'e2', text: 'Tir 2', hint: 'h' }, { kind: 'gap', height: 20 }, { kind: 'entry', id: 'e3', text: 'Fin', hint: 'h' }] }, measure);
     expect([card.width, card.height]).toEqual([LOG_SIZE.width, LOG_SIZE.height]);
-    expect(find(card, 'log-toggle:all')).toMatchObject({ x: 60, y: 2, w: 100, h: 24 }); expect(find(card, 'log-toggle:combat')).toMatchObject({ x: 445, w: 115 });
+    // Core's x; each box follows its own label instead of the far end of Core's rect.
+    expect(find(card, 'log-toggle:all')).toMatchObject({ x: 60, y: 2, h: 24 }); expect(find(card, 'log-toggle:combat')).toMatchObject({ x: 445 });
+    for (const id of ['all', 'social', 'combat']) { const target = find(card, 'log-toggle:' + id)!; expect(target.w).toBeLessThanOrEqual(id === 'combat' ? 115 : 100); expect(card.items.some(item => item.k === 'glyph' && item.glyph === 'check' && item.x === target.x + target.w - 24)).toBe(true); }
     expect(find(card, 'log-copy')).toMatchObject({ x: 570, y: 0, w: 18, h: 24 });
     expect(card.regions[0]).toMatchObject({ id: 'log', x: 10, y: 34, w: 610, h: 466 });
     expect(find(card, 'log:e1').y).toBe(30); expect(find(card, 'log:e2').y).toBe(30 + 26); expect(find(card, 'log:e3').y).toBe(30 + 26 + 26 + 20);
@@ -265,13 +267,13 @@ const boxOf = (page: NativePage) => layoutNativePage(page, viewport, false, page
 
 describe('the inspector builds each tab as one card at its RimWorld size', () => {
   const world = createWorld(489, 16, 16);
-  it('opens Needs, Health, Gear, Social and Log as a single card row with no margin', () => {
+  it('opens Needs, Health, Gear, Social and Log as a single card row at Core size inside a paper margin', () => {
     for (const [tab, size] of [['needs', [580, 520]], ['health', [630, 430]], ['social', [540, 510]], ['journal', [630, 510]]] as const) {
       const page = inspector(world, tab).page;
       expect(page.rows.filter(row => row.id !== 'pawn-tabs' && !row.inspectPane).map(row => row.id)).toEqual(['tab-card']);
       const box = boxOf(page), row = box.rows.find(entry => entry.row.id === 'tab-card')!;
-      expect([row.x, row.width]).toEqual([0,size[0]]);expect(row.height).toBeLessThanOrEqual(size[1]);expect(row.height).toBeGreaterThan(0);
-      expect(box.inspectorParts!.sheet).toMatchObject({ width: size[0], height: row.height });
+      expect([row.x, row.width]).toEqual([NATIVE_TAB_CARD_PAD,size[0]]);expect(row.height).toBeLessThanOrEqual(size[1]);expect(row.height).toBeGreaterThan(0);
+      expect(box.inspectorParts!.sheet).toMatchObject({ width: size[0]+NATIVE_TAB_CARD_PAD*2, height: row.height+NATIVE_TAB_CARD_PAD*2 });
       expect(box.contentHeight).toBeLessThanOrEqual(box.body.height + 0.01);
     }
   });
@@ -314,7 +316,7 @@ describe('the inspector builds each tab as one card at its RimWorld size', () =>
     const page=inspector(world,'gear').page,spec=cardOf(page) as GearSpec;
     spec.sections=[{id:'inventory',label:'Inventaire',rows:Array.from({length:40},(_,i)=>({id:String(i),label:'Objet '+i,hint:'h',info:control('info-'+i)}))}];
     const box=layoutNativePage(page,{width:1440,height:650},false,pageMeasure),card=box.rows.find(row=>row.card)!.card!,region=card.regions[0]!;
-    expect(card.height).toBe(box.inspectorParts!.sheet.height);expect(region.contentHeight).toBeGreaterThan(region.h);
+    expect(card.height+NATIVE_TAB_CARD_PAD*2).toBe(box.inspectorParts!.sheet.height);expect(region.contentHeight).toBeGreaterThan(region.h);
     expect(box.contentHeight).toBeLessThanOrEqual(box.body.height);
   });
   it('keeps Social: relations with their situation, opinions and the sorted interaction log', () => {
@@ -338,6 +340,6 @@ describe('the inspector builds each tab as one card at its RimWorld size', () =>
     expect(spec.modes.map(mode => mode.id)).toEqual(expect.arrayContaining(['maintain', 'reduce', 'recruit', 'release']));
     expect(spec.modes.filter(mode => mode.selected).map(mode => mode.id)).toEqual(['maintain']);
     const box = boxOf(page), row = box.rows.find(entry => entry.row.id === 'tab-card')!;
-    expect(row.width).toBe(280); expect(box.inspectorParts!.sheet.height).toBe(row.height);
+    expect(row.width).toBe(280); expect(box.inspectorParts!.sheet.height).toBe(row.height+NATIVE_TAB_CARD_PAD*2);
   });
 });

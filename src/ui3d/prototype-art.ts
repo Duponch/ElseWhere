@@ -1,4 +1,5 @@
 import {drawPicto,drawPictoInBox} from '../ui/picto-artwork';
+import {installReadableText} from './native-readable-text';
 import * as THREE from 'three/webgpu';
 import {isDefaultUiTheme,readableUiInk,uiColorLuminance,uiTintedSurface,type UiTheme} from './ui-theme';
 
@@ -463,6 +464,7 @@ export function createCardboardPiece({
   // which made hundreds of cells cost hundreds of milliseconds to show.
   const ctx = canvas.getContext('2d', wPx * hPx <= SOFTWARE_CANVAS_MAX_PIXELS ? { willReadFrequently: true } : undefined);
   if (!ctx) throw new Error('Canvas 2D is required for the original cardboard paint.');
+  installReadableText(ctx);
 
   let background:HTMLCanvasElement|undefined,backgroundKey='',backgroundFill:Paint=PALETTE.kraftBase;
   let inkRandom:RandomStream|undefined;

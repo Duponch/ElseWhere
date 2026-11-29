@@ -16,6 +16,8 @@ import {NATIVE_MAP_SEARCH} from './native-map-search-metrics';
  * browser layout nor DPR changes the model. `body` and `small` are both the
  * game's Small text (RimWorld writes nearly everything in Small); `bottom` is
  * Elsewhere's own bottom dock of cards, not a RimWorld size. */
+/** Minimal paper around a fixed tab card (its own geometry is Core's). */
+export const NATIVE_TAB_CARD_PAD=10;
 export const NATIVE_UI={body:NATIVE_TEXT.small,small:NATIVE_TEXT.small,title:NATIVE_TEXT.medium,line:NATIVE_LINE.small,padding:NATIVE_WINDOW.margin,gap:NATIVE_GAP.small,button:NATIVE_WINDOW.button,tab:NATIVE_WINDOW.tab,scrollbar:NATIVE_WINDOW.scrollbar,bottom:82} as const;
 export const NATIVE_RIGHT_DOCK_WIDTH=264;
 /** Distance between two wrapped lines of Small text (tooltips, cards, pane). */
@@ -167,9 +169,15 @@ export function flowNativeControls(controls:readonly NativeControl[],rect:Native
     controls.forEach((control,index)=>boxes.push({control,style:control.presentation??style,x:rect.x+(index%columns)*(size+gapX),y:rect.y+Math.floor(index/columns)*(size+gapY),width:size,height:size}));
     return {controls:boxes,height:Math.ceil(controls.length/columns)*(size+gapY)-gapY};
   }
+  // Buttons that do not fit on one line share one width (the widest), so a
+  // wrapped group reads as an aligned stack or grid rather than a staircase.
+  const naturals=controls.map(control=>Math.min(rect.width,naturalWidth(control,measure,control.presentation??style)));
+  const plain=controls.every(control=>(control.presentation??style)==='button'&&!control.caption);
+  const wraps=naturals.reduce((total,width,index)=>total+width+(index?gap:0),0)>rect.width+.01;
+  const uniform=plain&&wraps&&controls.length>1?Math.max(...naturals):undefined;
   let x=rect.x,y=rect.y,lineHeight=0;
-  for(const control of controls){
-    const actualStyle=control.presentation??style,width=Math.min(rect.width,naturalWidth(control,measure,actualStyle));
+  for(const [index,control] of controls.entries()){
+    const actualStyle=control.presentation??style,width=uniform??naturals[index]!;
     const height=actualStyle==='icon'?46:actualStyle==='tab'?NATIVE_UI.tab:control.caption?40:NATIVE_UI.button;
     if(x>rect.x&&x+width>rect.x+rect.width+.01){x=rect.x;y+=lineHeight+gap;lineHeight=0;}
     boxes.push({control,style:actualStyle,x,y,width,height});x+=width+gap;lineHeight=Math.max(lineHeight,height);
@@ -594,19 +602,23 @@ function inspectorPage(page:NativePage,viewport:{width:number;height:number},mea
   const gizmoLeft=paneWidth+I.gizmoStart,gizmoRoom=Math.max(I.gizmo,viewport.width-12-gizmoLeft-NATIVE_RIGHT_DOCK_WIDTH);
   const available=Math.max(1,viewport.height-bottom-12),tab=page.inspectTab;
   cardMemo=new Map();
-  const cardRow=tab?page.rows.find(row=>row.card&&!row.inspectPane):undefined,cardHeight=cardRow?cardLayoutOf(cardRow,measure,Math.max(40,available-lower)).height:undefined;
+  // A tab drawn as a fixed card (needs, health, social...) keeps Core's inner
+  // geometry but never touches the cardboard's painted edge: at least
+  // `NATIVE_TAB_CARD_PAD` of paper around it, the window grown accordingly.
+  const cardRow=tab?page.rows.find(row=>row.card&&!row.inspectPane):undefined,cardPad=cardRow&&tab?Math.max(0,NATIVE_TAB_CARD_PAD-tab.margin):0;
+  const cardHeight=cardRow?cardLayoutOf(cardRow,measure,Math.max(40,available-lower-cardPad*2)).height:undefined;
   // Rows of gizmos upwards; on a short screen, longer rows rather than off-screen ones.
   const maxRows=Math.max(1,Math.floor(Math.max(available,lower)/(I.gizmo+I.gizmoRowGap)));
   const perRow=Math.max(1,Math.floor((gizmoRoom+I.gizmoGap)/(I.gizmo+I.gizmoGap)),Math.ceil(gizmos.length/maxRows)),gizmoRows=Math.ceil(gizmos.length/perRow);
   const gizmoHeight=gizmoRows?gizmoRows*(I.gizmo+I.gizmoRowGap):0;
   if(available<lower+40||viewport.width<paneWidth+24)return layoutNativePage({...page,layout:'dialog',inspectTab:undefined,rows:page.rows.map(row=>({...row,region:undefined,inspectPane:undefined}))},viewport,false,measure);
-  const sheetWidth=tab?Math.min(tab.width,viewport.width-24):0,sheetHeight=tab?Math.max(40,Math.min(cardHeight??tab.height,available-lower)):0;
+  const sheetWidth=tab?Math.min(tab.width+cardPad*2,viewport.width-24):0,sheetHeight=tab?Math.max(40,Math.min((cardHeight??tab.height)+cardPad*2,available-lower)):0;
   const height=Math.max(sheetHeight+lower,gizmoHeight),width=Math.max(sheetWidth,paneWidth,gizmos.length?gizmoLeft+Math.min(gizmos.length,perRow)*(I.gizmo+I.gizmoGap)-I.gizmoGap:0);
   const sheet:NativeRect={x:0,y:height-lower-sheetHeight,width:sheetWidth,height:sheetHeight};
   const tabs:NativeRect={x:0,y:height-lower,width:paneWidth,height:I.tabHeight};
   const summary:NativeRect={x:0,y:height-I.paneHeight,width:paneWidth,height:I.paneHeight};
   const actionRect:NativeRect={x:gizmoLeft,y:height-gizmoHeight,width:Math.max(0,width-gizmoLeft),height:gizmoHeight};
-  const storageTab=tab?.id==='storage',margin=tab?.margin??NATIVE_UI.padding,header=sheet.y+(storageTab?Math.max(margin,NATIVE_WINDOW.close+2*NATIVE_WINDOW.closeMargin):margin);
+  const storageTab=tab?.id==='storage',margin=(tab?.margin??NATIVE_UI.padding)+cardPad,header=sheet.y+(storageTab?Math.max(margin,NATIVE_WINDOW.close+2*NATIVE_WINDOW.closeMargin):margin);
   const bio=page.rows.some(row=>(row.bio||row.card)&&!row.inspectPane),contentWidth=Math.max(1,sheetWidth-margin*2-(bio?0:12));
   // The open tab's rows: the two-column flow of the generic tabs, or the card.
   const rows:NativeRowBox[]=[];let top=0,left=0,right=0,columns=false;
@@ -653,7 +665,7 @@ function inspectorPage(page:NativePage,viewport:{width:number;height:number},mea
     lines.push({row,rect:{x:inner.x+inset,y:lineTop,width:textWidth,height:shown.length*lineHeight},lines:shown,textSize,lineHeight});lineTop+=shown.length*lineHeight+(activity?NATIVE_INSPECT_ACTIVITY.after:0);
   }
   const gearCard=cardRow&&tab?.id==='gear'?cardLayoutOf(cardRow,measure):undefined,gearRegion=gearCard?.regions[0];
-  const portraitRect=gearCard&&gearRegion&&page.portrait?(appliedScroll(gearRegion)>0?undefined:(rect=>({x:sheet.x+rect.x,y:sheet.y+rect.y,width:rect.width,height:rect.height}))(gearPortraitRect(gearCard))):tab?.id==='gear'&&page.portrait?{x:sheetWidth-margin-92,y:sheet.y+margin,width:92,height:128}:undefined;
+  const portraitRect=gearCard&&gearRegion&&page.portrait?(appliedScroll(gearRegion)>0?undefined:(rect=>({x:sheet.x+margin+rect.x,y:sheet.y+margin+rect.y,width:rect.width,height:rect.height}))(gearPortraitRect(gearCard))):tab?.id==='gear'&&page.portrait?{x:sheetWidth-margin-92,y:sheet.y+margin,width:92,height:128}:undefined;
   return {x:12,y:viewport.height-bottom-height,width,height,header,footer:height-body.y-body.height,body,contentHeight,rows:[tabsBox,...rows],layout:'inspector',
     regions:{...storage?.regions,navigation:{...tabs,contentHeight:tabs.height}},actions,portraitRect,inspectorParts:{sheet,tabs,summary,actions:actionRect,name,gauges,lines}};
 }

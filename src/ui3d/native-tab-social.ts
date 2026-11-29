@@ -93,10 +93,13 @@ export interface LogSpec {
 export const LOG_SIZE={width:630,height:510,toolbarY:2,toolbarHeight:24,pad:10,textX:29,imageHeight:26,battleGap:20,alternate:.03} as const;
 export function layoutLogTab(spec:LogSpec,measure:CardMeasure):NativeTabCard{
   const L=LOG_SIZE,builder=new CardBuilder(L.width,L.height,measure);
+  // Core's toggles start at its x; the box follows its label at a fixed gap
+  // instead of the far end of Core's wide rect (labels floated far from boxes).
   for(const toggle of spec.toggles){
-    builder.label(toggle.x,L.toolbarY,toggle.width-24,toggle.label,{h:L.toolbarHeight,truncate:true});
-    builder.glyph('check',toggle.x+toggle.width-24,L.toolbarY,24,24,{on:toggle.on});
-    builder.target({id:'log-toggle:'+toggle.id,x:toggle.x,y:L.toolbarY,w:toggle.width,h:L.toolbarHeight,hint:toggle.control.hint,control:toggle.control,highlight:true});
+    const labelWidth=Math.min(toggle.width-24,Math.ceil(measure(toggle.label,'small'))+8),width=labelWidth+24;
+    builder.label(toggle.x,L.toolbarY,labelWidth,toggle.label,{h:L.toolbarHeight,truncate:true});
+    builder.glyph('check',toggle.x+labelWidth,L.toolbarY,24,24,{on:toggle.on});
+    builder.target({id:'log-toggle:'+toggle.id,x:toggle.x,y:L.toolbarY,w:width,h:L.toolbarHeight,hint:toggle.control.hint,control:toggle.control,highlight:true});
   }
   builder.glyph('copy',L.width-60,0,18,24,{disabled:spec.copy.disabled});
   builder.target({id:'log-copy',x:L.width-60,y:0,w:18,h:24,hint:spec.copy.hint,control:spec.copy,highlight:!spec.copy.disabled});

@@ -5,7 +5,7 @@ import { newCookingBill } from '../src/sim/cooking-bills';
 import { newShelfStorage } from '../src/sim/shelf-storage';
 import type { NativeControl, NativePage, NativeUiActions, NativeUiState } from '../src/ui3d/native-contract';
 import { buildNativeInspector, setNativeInspectorTab } from '../src/ui3d/native-inspector';
-import { layoutNativePage } from '../src/ui3d/native-layout';
+import { NATIVE_TAB_CARD_PAD, layoutNativePage } from '../src/ui3d/native-layout';
 import { TRAINING_SIZE, layoutTrainingTab, type TrainingSpec } from '../src/ui3d/native-tab-training';
 import { composeThingPane, gizmosFromRow, hitPointGauge, isGizmoRow, objectPaneParts } from '../src/ui3d/native-thing-pane';
 import { animalRescueCamp } from './helpers/animal-rescue-v310';
@@ -182,10 +182,11 @@ describe('an animal: the tabs of Races_Animal_Base and the gizmos', () => {
       setNativeInspectorTab(id); const page = ui.rebuild();
       expect(page.inspectTab!.id).toBe(id);
       const layout=box(page),sheet=layout.inspectorParts!.sheet,card=layout.rows.find(row=>row.card)?.card;
-      expect(sheet.width,id).toBe(width);expect(card,id).toBeDefined();
-      expect(sheet.height,id).toBe(Math.max(40,card!.height));
-      if(height!==undefined){expect(page.inspectTab!.height,id).toBe(height);expect(sheet.height,id).toBeLessThanOrEqual(height);}
-      if(id==='health')expect(sheet.height,id).toBeLessThan(430);
+      // Core's card size; the window adds its paper margin around the card.
+      expect(card!.width,id).toBe(width);expect(sheet.width,id).toBe(width+NATIVE_TAB_CARD_PAD*2);expect(card,id).toBeDefined();
+      expect(sheet.height,id).toBe(Math.max(40,card!.height+NATIVE_TAB_CARD_PAD*2));
+      if(height!==undefined){expect(page.inspectTab!.height,id).toBe(height);expect(card!.height,id).toBeLessThanOrEqual(height);}
+      if(id==='health')expect(card!.height,id).toBeLessThan(430);
       for(const region of card!.regions){expect(region.y,id+':'+region.id).toBeGreaterThanOrEqual(0);expect(region.y+region.h,id+':'+region.id).toBeLessThanOrEqual(card!.height+1e-6);}
     }
     setNativeInspectorTab('none');

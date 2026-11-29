@@ -16,13 +16,14 @@ import {NativeRendererStandby} from './NativeRendererStandby';
 import {NativeFrontBackdrop} from './NativeFrontBackdrop';
 import {normalizeNativeUiScale} from './native-preferences';
 import {NativeHitPose} from './NativeHitPose';
+import {PHOTO_PAPER,drawPhotoTape,drawTapedPhoto,photoSeed,photoTilt} from './native-photo';
 import {NativeHoverPreview} from './native-hover-preview';
 import {NativeHighlightPass,type NativeHighlightCandidate,type NativeHighlightPiece} from './native-highlight';
 import {setNativeCursor} from '../ui/native-cardboard-cursors';
 import {SHIP_FRAME_MAXIMUM_DELTA_298} from '../bridge/ship-countdown-wire-298';
 import {FLOAT_MENU,TOOLTIP_BOX,tooltipBoxSize,floatMenuOpacity,floatMenuVanishes,pressOutsideFloatMenu,mouseAttachedTipPosition,tipTextAction,TOOLTIP_DELAY_MS} from './native-float-menu';
 import {retainNativeOpacityMaterials,applyNativeOpacity,type NativeOpacityMaterial} from './native-piece-opacity';
-import {NATIVE_LINE,NATIVE_TEXT,NATIVE_INK,NATIVE_WINDOW,nativeFontPx,type NativeTextRole} from './native-ui-scale';
+import {NATIVE_LINE,NATIVE_TEXT,NATIVE_INK,NATIVE_INPUT,NATIVE_WINDOW,nativeFontPx,type NativeTextRole} from './native-ui-scale';
 import {NATIVE_RESEARCH} from './native-research-metrics';
 import {historyColumns,NATIVE_FACTIONS,NATIVE_HISTORY} from './native-main-tab-metrics';
 import {NATIVE_CREATION,nativeFileColumns} from './native-front-metrics';
@@ -31,7 +32,7 @@ import {layoutNativeEnvironmentStats,type NativeEnvironmentStats,type NativeEnvi
 import {paintNativeEnvironmentStats} from './native-environment-ink';
 import {NATIVE_MAP_SEARCH} from './native-map-search-metrics';
 import {paintNativeBioCard,nativeBioTargets} from './native-bio-card';
-import {paintNativeTabCard,nativeTabTargets,setCardScroll,cardScrollKey,cardScroll} from './native-tab-card';
+import {paintHandGauge,paintNativeTabCard,nativeTabTargets,setCardScroll,cardScrollKey,cardScroll} from './native-tab-card';
 import {NATIVE_UI,NATIVE_LEADING,NATIVE_RIGHT_DOCK_WIDTH,layoutNativePage,nativeVisualWidth,nativeMatrixColumns,nativeMatrixHeadingLines,nativeTableRowScroll,wrapNativeText,nativeCardInk,type NativePageBox,type NativeRowBox,type NativeRect,type NativeRegion,type NativeRegionBox} from './native-layout';
 
 const tradeNumber=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2});
@@ -793,6 +794,9 @@ export class NativeStage {
     }
   }
   private setPose(piece:CardboardPiece,hover:number):void{
+    // Text fields stay flat and still: a field that tilts under the caret is
+    // hard to read and to click precisely. The cursor and the hint still apply.
+    if(piece.userData.nativeSteady){hover=0;piece.userData.pressVal=0;}
     if(piece.userData.nativeMapToolPose){if(applyNativeMapToolHover(piece,hover))this.sceneRevision++;if(this.mapToolLabelOwner===piece)this.updateMapToolLabel();return;}
     if(piece.userData.nativeToolbarPose){if(applyNativeHudButtonPose(piece))this.sceneRevision++;return;}
     const ud=piece.userData,toolbar=String(ud.nativeId??'').startsWith('tab:'),activeLift=ud.active?(toolbar?.065:.02):0,hoverLift=hover*(toolbar?.085:.025),pressPush=ud.pressVal*(toolbar?.05:Math.min(.02,ud.depth*.5));
@@ -1537,11 +1541,15 @@ export class NativeStage {
       }
       if(row.input){
         // In a Bio card the field fills the name zone, left of its buttons (x 395).
-        const rightControls=controls.length?controls.length*28+6:0,inputW=r.inputRect?.width??(r.bio?(r.bio.buttons[0]?.rect.x??r.width)-16:Math.max(70,r.width-r.labelWidth-rightControls-8)),inputH=r.inputRect?.height??25;
+        // A free row field is capped (a name or a note does not need the whole
+        // width) and is 28 high; laid-out fields keep their own rectangles.
+        const rightControls=controls.length?controls.length*28+6:0,inputW=r.inputRect?.width??(r.bio?(r.bio.buttons[0]?.rect.x??r.width)-16:Math.min(NATIVE_INPUT.freeMaxWidth,Math.max(70,r.width-r.labelWidth-rightControls-8))),inputH=r.inputRect?.height??NATIVE_INPUT.freeHeight;
         const inputX=r.inputRect?r.inputRect.x-this.horizontalOffset(row.region):r.x+r.labelWidth+8,inputY=r.inputRect?box.header+r.inputRect.y-offset:top+15-inputH/2;
-        const piece=this.pagePiece(row.id,{w:inputW*k,h:inputH*k,uvPadding:1,textureWidth:Math.ceil(inputW*2),textureHeight:Math.ceil(inputH*2),bgColor:PALETTE.inputPaper,seed:3007,depth:.018,interactive:true,
-          drawFn:(ctx,wp,hp)=>{ctx.save();ctx.scale(wp/inputW,hp/inputH);ctx.fillStyle=PALETTE.inkDark;ctx.textAlign='left';ctx.font=this.font('small');ctx.fillText(row.input!.value||row.input!.placeholder||'',7,inputH/2+4.5,inputW-14);ctx.restore();}},JSON.stringify([row.input.value,row.input.placeholder,this.textFontRevision]),(inputX+inputW/2-box.width/2)*k,(box.height/2-inputY-inputH/2)*k,.08,undefined,row.input);
-        piece.userData.nativeRegion=row.region;group.add(piece);
+        const value=row.input.value,placeholder=!value&&!!row.input.placeholder;
+        const piece=this.pagePiece(row.id,{w:inputW*k,h:inputH*k,uvPadding:1,textureWidth:Math.ceil(inputW*2),textureHeight:Math.ceil(inputH*2),bgColor:PALETTE.inputPaper,seed:3007,depth:.012,bevel:.008,interactive:true,
+          drawFn:(ctx,wp,hp)=>{ctx.save();ctx.scale(wp/inputW,hp/inputH);ctx.textAlign='left';ctx.font=this.font('small');ctx.fillStyle=placeholder?NATIVE_INK.subtle:PALETTE.inkDark;
+            ctx.fillText(value||row.input!.placeholder||'',NATIVE_INPUT.padding,inputH/2+NATIVE_TEXT.small*.36,inputW-NATIVE_INPUT.padding*2);ctx.restore();}},JSON.stringify([value,row.input.placeholder,this.textFontRevision,NATIVE_INK.subtle]),(inputX+inputW/2-box.width/2)*k,(box.height/2-inputY-inputH/2)*k,.08,undefined,row.input);
+        piece.userData.nativeSteady=true;piece.userData.nativeRegion=row.region;group.add(piece);
       }
     }
     this.drawScrollbars(box);
@@ -1557,7 +1565,20 @@ export class NativeStage {
     if(box.inspectorParts)this.drawInspectPane(page,box);
     if(page.portrait&&(!box.inspectorParts||box.portraitRect)){
       const source=page.portrait.url,image=this.portraitImage(source);
-      if(image.complete&&image.naturalWidth){const portrait=image,rect=box.portraitRect;const piece=this.pagePiece('page:portrait',{w:rect?rect.width*k:.43,h:rect?rect.height*k:.47,depth:.018,bgColor:PALETTE.kraftBase,seed:2081,drawFn:(ctx,wp,hp)=>ctx.drawImage(portrait,0,0,wp,hp)},source,rect?(rect.x+rect.width/2-box.width/2-this.horizontalOffset('details'))*k:w/2-.7,rect?(box.height/2-rect.y+this.regionOffset('details')-rect.height/2)*k:h/2-.32,.07);if(rect)this.regionGroup('details').add(piece);}
+      if(image.complete&&image.naturalWidth){
+        // A photo taped on the card: the square portrait is contained in its
+        // frame (never stretched), with a thin print border and tape strips.
+        const portrait=image,rect=box.portraitRect,seed=photoSeed(source),tilt=photoTilt(seed);
+        const x=rect?(rect.x+rect.width/2-box.width/2-this.horizontalOffset('details'))*k:w/2-.7,y=rect?(box.height/2-rect.y+this.regionOffset('details')-rect.height/2)*k:h/2-.32;
+        const piece=this.pagePiece('page:portrait',{w:rect?rect.width*k:.43,h:rect?rect.height*k:.47,depth:.006,bevel:.004,bgColor:PHOTO_PAPER,hasBorder:false,seed:2081,drawFn:(ctx,wp,hp)=>drawTapedPhoto(ctx,portrait,wp,hp,seed)},source,x,y,.07);
+        if(piece.userData.baseRot.z!==tilt)piece.setBaseTransform(x,y,.07,tilt);
+        // A strip of tape across the top edge, half on the photo, half on the card.
+        const photoW=rect?rect.width:43,photoH=rect?rect.height:47,tapeW=Math.min(48,photoW*.56),tapeH=Math.max(13,Math.min(18,photoW*.19));
+        const tx=x+Math.sin(tilt)*photoH/2*k,ty=y+(photoH/2-tapeH*.25)*k,tapeTilt=tilt*2+((seed>>>12)%2?.06:-.06);
+        const tape=this.pagePiece('page:portrait-tape',{w:tapeW*k,h:tapeH*k,paper:false,textureWidth:Math.ceil(tapeW*3),textureHeight:Math.ceil(tapeH*3),seed:2082,drawFn:(ctx,wp,hp)=>drawPhotoTape(ctx,wp,hp,seed)},source+':tape',tx,ty,.074);
+        if(tape.userData.baseRot.z!==tapeTilt)tape.setBaseTransform(tx,ty,.074,tapeTilt);
+        if(rect){this.regionGroup('details').add(piece);this.regionGroup('details').add(tape);}
+      }
     }
     if(this.portraitImages.size>24){const active=new Set([page.portrait?.url,...page.rows.flatMap(row=>row.controls?.map(control=>control.portraitUrl)??[])]);for(const [url,old]of this.portraitImages){if(active.has(url))continue;old.onload=null;old.onerror=null;this.portraitImages.delete(url);if(this.portraitImages.size<=16)break;}}
     this.retirePagePieces();this.focusIndex=focusedId===undefined?-1:this.pageControls.filter(hit=>!hit.control?.disabled).findIndex(hit=>(hit.control?.id??String(hit.piece.userData.nativeId))===focusedId);
@@ -1585,9 +1606,8 @@ export class NativeStage {
       if(parts.name)this.semanticText(ctx,page.title,parts.name.x,parts.name.y+NATIVE_TEXT.medium,parts.name.width,NATIVE_TEXT.medium);
       for(const {gauge,rect} of parts.gauges??[]){
         const color=customCardboardTheme()?uiTintedSurface(PALETTE.creamPaper,NATIVE_INK.text,gauge.color,.48):gauge.color;
-        ctx.fillStyle=NATIVE_INK.gaugeBack;ctx.fillRect(rect.x,rect.y,rect.width,rect.height);
-        ctx.fillStyle=color;ctx.fillRect(rect.x,rect.y,rect.width*THREE.MathUtils.clamp(gauge.fill,0,1),rect.height);
-        drawHandRect(ctx,rect.x,rect.y,rect.width,rect.height,null,PALETTE.inkDark,.8,rng);
+        // The same hand-traced gauge as the needs and skills of the windows.
+        paintHandGauge(ctx,rect.x,rect.y,rect.width,rect.height,THREE.MathUtils.clamp(gauge.fill,0,1),color,rng,true);
         ctx.font=this.font('tiny',true);ctx.textAlign='center';ctx.fillStyle=readableUiInk(NATIVE_INK.text,color);ctx.fillText(gauge.label,rect.x+rect.width/2,rect.y+rect.height/2+NATIVE_TEXT.tiny*.36,rect.width-4);ctx.textAlign='left';
       }
       for(const line of parts.lines??[]){const action=line.row.id==='pawn-action';line.lines.forEach((text,index)=>this.semanticText(ctx,text,line.rect.x,line.rect.y+index*line.lineHeight+line.lineHeight/2+line.textSize*.36,line.rect.width,line.textSize,action,line.row.inspectInk?NATIVE_INK[line.row.inspectInk]:line.row.emphasis==='muted'?NATIVE_INK.subtle:NATIVE_INK.text));}
@@ -1658,8 +1678,12 @@ export class NativeStage {
    * 2 (every other label lowered by 20), the other headings wrap by words only. */
   private drawPawnTableHeading(ctx:CanvasRenderingContext2D,r:NativeRowBox,top:number,labels:readonly string[],columns:readonly NativeRect[],work:boolean):void{
     ctx.textAlign='center';ctx.font=this.font('small',true);
+    // The copy/paste column has no heading in Core (its buttons say what they
+    // do); its labels also collided with the first staggered work heading.
+    const clipboard=labels[0]==='Copier'&&labels[1]==='Coller';
     labels.forEach((label,index)=>{
       const cell=columns[index]!,cx=cell.x+cell.width/2;
+      if(clipboard&&index<2)return;
       if(work&&index>=2){
         const y=top+(workLabelDown(index-2)?PAWN_TABLE.workLabelShift:0);ctx.fillStyle=PALETTE.inkDark;ctx.fillText(label,cx,y+16);
         ctx.fillStyle='rgba(58,44,29,.3)';const from=y+PAWN_TABLE.headerLine-3;ctx.fillRect(cx-1,from,2,top+r.height-from);return;
@@ -1835,8 +1859,23 @@ export class NativeStage {
   private semanticText(ctx:CanvasRenderingContext2D,text:string,x:number,y:number,width:number,size:number,bold=false,plainInk?:string,center=false):void{
     if(!text||width<=0)return;let spans=this.semanticInk.get(text);
     if(!spans){spans=tokenizeNativeText(text,this.textLexicon);if(this.semanticInk.size>=1024)this.semanticInk.delete(this.semanticInk.keys().next().value!);this.semanticInk.set(text,spans);}
-    const measured=spans.reduce((sum,span)=>sum+this.measure(span.text,size,bold||NATIVE_TEXT_STYLES[span.kind].bold),0);
-    ctx.save();ctx.textAlign='left';ctx.translate(x+(center?Math.max(0,(width-measured)/2):0),y);ctx.scale(Math.min(1,width/Math.max(1,measured)),1);let offset=0;
+    const spanWidth=(span:{text:string;kind:keyof typeof NATIVE_TEXT_STYLES})=>this.measure(span.text,size,bold||NATIVE_TEXT_STYLES[span.kind].bold);
+    let measured=spans.reduce((sum,span)=>sum+spanWidth(span),0),uniform=1;
+    // Never an unreadable smear: a light squeeze (88 %) at most, a short label
+    // uniformly reduced (72 %), otherwise the runs cut with an ellipsis.
+    const ratio=width/Math.max(1,measured);
+    if(ratio<.88){
+      if(text.length<=16&&ratio>=.72)uniform=ratio;
+      else{
+        const limit=width/.88-this.measure('…',size,bold),cut:NonNullable<typeof spans>=[];let used=0;
+        for(const span of spans){const w=spanWidth(span);if(used+w<=limit){cut.push(span);used+=w;continue;}
+          const chars=Array.from(span.text);let n=chars.length;while(n>0&&used+this.measure(chars.slice(0,n).join(''),size,bold||NATIVE_TEXT_STYLES[span.kind].bold)>limit)n--;
+          if(n>0)cut.push({...span,text:chars.slice(0,n).join('').trimEnd()});break;}
+        cut.push({kind:'plain',text:'…'} as NonNullable<typeof spans>[number]);
+        spans=cut;measured=spans.reduce((sum,span)=>sum+spanWidth(span),0);
+      }
+    }
+    ctx.save();ctx.textAlign='left';ctx.translate(x+(center?Math.max(0,(width-measured*uniform)/2):0),y);ctx.scale(uniform<1?uniform:Math.min(1,width/Math.max(1,measured)),uniform<1?uniform:1);let offset=0;
     for(const span of spans){const style=NATIVE_TEXT_STYLES[span.kind];ctx.font=this.fontPx(size,bold||style.bold);ctx.fillStyle=span.kind==='plain'&&plainInk?plainInk:style.color;ctx.fillText(span.text,offset,0);offset+=this.measure(span.text,size,bold||style.bold);}
     ctx.restore();
   }
@@ -2148,11 +2187,14 @@ export class NativeStage {
     document.body.append(input);input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);
     const repaint=()=>{if(this.editor!==input)return;this.editingValue=input.value;const target=this.editing?.piece;if(!target)return;
       target.redraw((ctx,wp,hp)=>{const q=wp/(target.userData.w*100);ctx.font=this.font('small',false,q);ctx.textAlign='left';ctx.fillStyle=PALETTE.inkDark;
-        const start=input.selectionStart,end=input.selectionEnd,offset=wp*.07,text=this.editingValue;
+        // Same inner margin and baseline as the resting field: the text must
+        // not jump when the caret appears.
+        const start=input.selectionStart,end=input.selectionEnd,pad=NATIVE_INPUT.padding*q,offset=pad,text=this.editingValue;
         const before=ctx.measureText(text.slice(0,start)).width,selected=ctx.measureText(text.slice(start,end)).width;
-        const shift=Math.max(0,before-wp*.86);ctx.save();ctx.beginPath();ctx.rect(wp*.06,hp*.06,wp*.88,hp*.88);ctx.clip();
-        if(end>start){ctx.fillStyle='#d9ae68';ctx.fillRect(offset+before-shift,hp/2-8*q,selected,17*q);ctx.fillStyle=PALETTE.inkDark;}
-        ctx.fillText(text,offset-shift,hp/2+4*q);ctx.fillRect(offset+before-shift,hp/2-8*q,Math.max(1,q),17*q);ctx.restore();});this.invalidate();};
+        const shift=Math.max(0,before-(wp-pad*2));ctx.save();ctx.beginPath();ctx.rect(pad*.5,0,wp-pad,hp);ctx.clip();
+        const caretH=NATIVE_TEXT.small*1.25*q,caretTop=hp/2-caretH/2;
+        if(end>start){ctx.fillStyle='#d9ae68';ctx.fillRect(offset+before-shift,caretTop,selected,caretH);ctx.fillStyle=PALETTE.inkDark;}
+        ctx.fillText(text,offset-shift,hp/2+NATIVE_TEXT.small*.36*q);ctx.fillRect(offset+before-shift,caretTop,Math.max(1,q*1.2),caretH);ctx.restore();});this.invalidate();};
     this.editRepaint=repaint;input.addEventListener('input',()=>{
       const current=this.editing?.input;if(current?.onChange&&current.value!==input.value)try{current.onChange(input.value);}catch(error){this.options.onError(String(error));}
       repaint();

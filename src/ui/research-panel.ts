@@ -34,7 +34,7 @@ function paintSelected(root:HTMLElement,world:World,send:(command:Command)=>void
   root.querySelector('[data-research-selection-prerequisites]')!.textContent=(prerequisites.get(selected.id)??[]).join(' + ')||'Aucun';
   const progress=root.querySelector<HTMLProgressElement>('[data-research-selection-progress]')!;
   progress.max=selected.cost;progress.value=(selected.progress(world)?.points??0)/RESEARCH_SCALE;
-  root.querySelector('[data-research-selection-points]')!.textContent=`${progress.value.toFixed(1)} / ${selected.cost} points`;
+  root.querySelector('[data-research-selection-points]')!.textContent=`${Math.round(progress.value)} / ${selected.cost} points`;
   const start=root.querySelector<HTMLButtonElement>('[data-research-selected-start]')!;
   start.disabled=done||active||!!missing||admissionBlocked;
   start.textContent=done?'Recherche terminée':active?'Recherche en cours':'Lancer la recherche';
@@ -111,7 +111,7 @@ export function updateResearchPanel(root: HTMLElement, world: World, send: (comm
     start.onclick=()=>{root.dataset.selectedResearch=project.id;send({type:'research-project',project:project.id});};
     const select=root.querySelector<HTMLButtonElement>(`[data-research-select="${project.id}"]`)!;
     select.onclick=()=>{root.dataset.selectedResearch=project.id;paintSelected(root,world,send,stations);};
-    setTooltip(select,{title:project.title,body:project.detail,rows:[{label:'Progression',value:`${points.toFixed(1)} / ${project.cost}`},{label:'Prérequis',value:(prerequisites.get(project.id)??[]).join(' + ')||'Aucun'},{label:'État',value:done?'Acquise':missing?`Nécessite ${missing}`:active?'En cours':issue??'Disponible'}]});
+    setTooltip(select,{title:project.title,body:project.detail,rows:[{label:'Progression',value:`${Math.round(points)} / ${project.cost}`},{label:'Prérequis',value:(prerequisites.get(project.id)??[]).join(' + ')||'Aucun'},{label:'État',value:done?'Acquise':missing?`Nécessite ${missing}`:active?'En cours':issue??'Disponible'}]});
     root.querySelector<HTMLElement>(`[data-research-node="${project.id}"]`)!.dataset.state=done?'done':active?'active':missing?'locked':'available';
   }
   if(!projectById.has(root.dataset.selectedResearch as ResearchProject))root.dataset.selectedResearch=world.research?.project??'complex-clothing';
@@ -122,7 +122,7 @@ export function updateResearchPanel(root: HTMLElement, world: World, send: (comm
   activeButton.onclick=()=>{if(active){root.dataset.selectedResearch=active.id;paintSelected(root,world,send,stations);}};
   const activeProgress=root.querySelector<HTMLProgressElement>('[data-research-active-progress]')!;
   activeProgress.hidden=!active;activeProgress.max=active?.cost??1;activeProgress.value=active?(active.progress(world)?.points??0)/RESEARCH_SCALE:0;
-  root.querySelector('[data-research-active-points]')!.textContent=active?`${activeProgress.value.toFixed(1)} / ${active.cost}`:'';
+  root.querySelector('[data-research-active-points]')!.textContent=active?`${Math.round(activeProgress.value)} / ${active.cost}`:'';
   root.querySelector<HTMLButtonElement>('[data-research-pause]')!.disabled=!world.research?.project;
   root.querySelector('[data-research-help]')!.textContent=researchProjects.every(p=>researchUnlocked(world,p.id))
     ? `Les ${researchProjects.length} projets disponibles sont acquis.`

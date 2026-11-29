@@ -77,12 +77,12 @@ export function buildNativeResearch(world:World,actions:NativeUiActions,onRefres
     detail('research-selected-description',selected.detail),
     detail('research-equipment','Poste',needsResearchAnalyzer(selected.id)?'Bureau haute technologie + multi-analyseur reliés et alimentés':needsHighTechBench(selected.id)?'Bureau haute technologie alimenté':'Bureau simple ou haute technologie',{labelWidth:76}),
     detail('research-prerequisite','Prérequis',prerequisite(selected.id),{labelWidth:76,hint:selectedFacts.missing?`Nécessite ${selectedFacts.missing}`:'Prérequis acquis'}),
-    detail('research-selected-progress','Progression',undefined,{meter:{value:selectedPoints,max:selected.cost,label:`${selectedPoints.toFixed(1)} / ${selected.cost}`,color:'#7e9860'},hint:`${selectedPoints.toFixed(1)} / ${selected.cost} points`}),
+    detail('research-selected-progress','Progression',undefined,{meter:{value:selectedPoints,max:selected.cost,label:`${Math.round(selectedPoints)} / ${selected.cost}`,color:'#7e9860'},hint:`${Math.round(selectedPoints)} / ${selected.cost} points`}),
     detail('research-selected-action','',undefined,{controlStyle:'button',controls:[button('research-start',selectedFacts.done?'Recherche terminée':selectedFacts.isActive?'Recherche en cours':'Lancer la recherche',()=>start(selected.id),{icon:'recherches',disabled:selectedFacts.disabled,hint:`${selected.title}\n${selectedFacts.hint}`})]}),
     detail('research-active-heading','Projet actif',undefined,{emphasis:'heading'}),
     detail('research-active','',undefined,{controlStyle:'button',controls:[button('research-active-project',active?.title??'Aucun projet',()=>{if(active)select(active.id,true);},{disabled:!active,hint:active?'Revenir au dossier du projet actif.':'Aucun projet de recherche choisi.'})]}),
   ];
-  if(active)rows.push(detail('research-active-progress','Progression',undefined,{meter:{value:points(active),max:active.cost,label:`${points(active).toFixed(1)} / ${active.cost}`,color:'#7e9860'}}));
+  if(active)rows.push(detail('research-active-progress','Progression',undefined,{meter:{value:points(active),max:active.cost,label:`${Math.round(points(active))} / ${active.cost}`,color:'#7e9860'}}));
   rows.push(
     detail('research-pause-row','',undefined,{controlStyle:'button',controls:[button('research-pause','Suspendre la recherche',()=>actions.command({type:'research-project',project:null}),{disabled:!world.research?.project,hint:'Suspendre le projet actif en conservant tous les progrès.'})]}),
     detail('research-station','Installation',readiness.stationIssue?issueLabels[readiness.stationIssue]:'Installation compatible disponible',{labelWidth:80}),
@@ -105,7 +105,7 @@ export function buildNativeResearch(world:World,actions:NativeUiActions,onRefres
     const searchMatch=matchingIds?.has(project.id)??true;
     rows.push({id:`research-node-${project.id}`,label:project.title,region:'graph',controlStyle:'research',
       graphNode:{...position,width:NATIVE_RESEARCH.nodeWidth,height:NATIVE_RESEARCH.nodeHeight,points:progress,cost:project.cost,state,searchMatch},
-      controls:[button(`research-${project.id}-select`,project.title,()=>select(project.id),{active:selected.id===project.id,color:searchMatch?nodeColors[state]:'#e4dbc9',icon:project.id,hint:`${project.title}\n${project.detail}\nProgression : ${progress.toFixed(1)} / ${project.cost}\nPrérequis : ${prerequisite(project.id)}\nÉtat : ${status}`}),
+      controls:[button(`research-${project.id}-select`,project.title,()=>select(project.id),{active:selected.id===project.id,color:searchMatch?nodeColors[state]:'#e4dbc9',icon:project.id,hint:`${project.title}\n${project.detail}\nProgression : ${Math.round(progress)} / ${project.cost}\nPrérequis : ${prerequisite(project.id)}\nÉtat : ${status}`}),
         button(`research-${project.id}-start`,'▶',()=>start(project.id),{disabled:current.disabled,active:current.isActive,hint:`Lancer ${project.title}\n${current.hint}`})]});
   }
   return {id:'research',title:'Recherche',layout:'research',height:900,rows,

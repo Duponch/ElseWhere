@@ -30,6 +30,9 @@ export const NATIVE_INSPECT_ACTIVITY={size:NATIVE_TEXT.small+2,line:NATIVE_LINE.
 /** `Window`/`Widgets` frame: standard margin, close button 18 with a margin of
  * 4, scroll bar 16, usual icon 24 (`GenUI.SmallIconSize`), common button 30. */
 export const NATIVE_WINDOW={margin:18,close:18,closeMargin:4,scrollbar:16,icon:24,button:30,tab:30} as const;
+/** Text fields: one inner margin for the resting and the editing text, and the
+ * size of a field placed freely in a row (laid-out fields keep their rect). */
+export const NATIVE_INPUT={padding:8,freeHeight:28,freeMaxWidth:360} as const;
 /** `GenUI.DrawElementStack` chips: row height passed by the caller (22 for
  * text), 4 between rows, 5 between elements; label width + 10, text inset 5. */
 export const NATIVE_CHIP={height:22,rowMargin:4,itemMargin:5,textPad:10,textInset:5} as const;
