@@ -6,6 +6,7 @@
  * a test can check that every entry is reachable from a real state. */
 import {HUMAN_GESTURE,ANIMAL_POSTURE_DOWNED} from './actor-idle-gestures';
 import {POSE_SLEEP,POSE_DEAD,POSE_FIGHT_READY,READING_ACTIVITY295} from '../bridge/actor-phase-dependencies-297';
+import {WORK_TOOL} from './origami/work-tools';
 import {WORK_POSE} from './work-presentation';
 import type {ItemId} from '../sim/items';
 
@@ -61,13 +62,13 @@ export const HUMAN_ANIMATIONS:readonly HumanAnimation[]=Object.freeze([
     description:'Debout à l’établi, les mains travaillent en alternance.'},
   {id:'cook',label:'Cuisiner debout',group:'travail',pose:WORK_POSE.craft,activity:2,state:'facture à un fourneau sans siège',
     description:'Debout au fourneau, remue la préparation.'},
-  {id:'mine',label:'Miner',group:'travail',pose:WORK_POSE.mine,activity:-31,state:'minage d’une roche',
+  {id:'mine',label:'Miner',group:'travail',pose:WORK_POSE.mine,activity:WORK_TOOL.pickaxe,state:'minage d’une roche',
     description:'La pioche frappe la roche au rythme du travail, le torse accompagne.'},
-  {id:'chop',label:'Abattre un arbre',group:'travail',pose:WORK_POSE.chop,activity:-30,state:'abattage',
-    description:'La hache frappe le tronc, l’autre main tient le manche.'},
-  {id:'build',label:'Construire',group:'travail',pose:WORK_POSE.build,activity:1,state:'construction ou réparation',
+  {id:'chop',label:'Abattre un arbre',group:'travail',pose:WORK_POSE.chop,activity:WORK_TOOL.axe,state:'abattage',
+    description:'La hache frappe le tronc, le bras libre accompagne le mouvement avec retard.'},
+  {id:'build',label:'Construire',group:'travail',pose:WORK_POSE.build,activity:WORK_TOOL.hammer,state:'construction ou réparation',
     description:'Un bras frappe, l’autre tient la pièce.'},
-  {id:'ground',label:'Travail au sol',group:'travail',pose:WORK_POSE.ground,activity:-32,state:'semis, récolte ou coupe d’une plante',
+  {id:'ground',label:'Travail au sol',group:'travail',pose:WORK_POSE.ground,activity:WORK_TOOL.sickle,state:'semis, récolte ou coupe d’une plante',
     description:'Accroupi, les mains travaillent au sol à la faucille.'},
   {id:'sleep',label:'Dormir',group:'allonge',pose:POSE_SLEEP,activity:0,state:'sommeil dans un lit ou par terre',
     description:'Allongé, les yeux fermés ; la poitrine se soulève lentement.'},
@@ -84,7 +85,7 @@ export const HUMAN_ANIMATIONS:readonly HumanAnimation[]=Object.freeze([
   {id:'melee-strike',label:'Frappe au corps à corps',group:'combat',pose:8,activity:0,repeat:1.2,state:'coup de corps à corps',
     description:'Le bras frappe et tout le corps se projette vers la cible, comme dans le jeu de base.'},
   {id:'aim',label:'Viser',group:'combat',pose:7,activity:0,state:'tir en préparation',
-    description:'Les deux bras tendus vers la cible.'},
+    description:'La main de tir tient la poignée et le buste se penche vers la cible.'},
   {id:'shoot',label:'Tirer',group:'combat',pose:15,activity:0,repeat:1,state:'tir',
     description:'Le recul du tir relève les bras puis ils reviennent en joue.'},
   {id:'vomit',label:'Vomir',group:'combat',pose:10,activity:0,state:'intoxication alimentaire, grippe ou paludisme',

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Job, Pawn } from '../src/sim/types';
-import { origamiWorkTool } from '../src/render/origami/work-tools';
+import { origamiWorkTool, WORK_TOOL } from '../src/render/origami/work-tools';
 import {createWorld} from '../src/sim/index';
 
 // One isolated fresh 32-cell QA fixture supplies a complete Pawn record. These
@@ -16,7 +16,7 @@ function fixture(kind: Job['kind'] = 'mine'): { pawn: Pawn; job: Job } {
   return { pawn, job };
 }
 
-test.each(['mine', 'chop', 'cut', 'harvest'] as const)('owned %s work has its cosmetic attachment while approaching and working', kind => {
+test.each(['mine', 'chop', 'cut', 'harvest', 'wall', 'repair', 'build-roof'] as const)('owned %s work has its cosmetic attachment while approaching and working', kind => {
   const { pawn, job } = fixture(kind), before = structuredClone({ pawn, job });
   const working = origamiWorkTool(pawn, job);
   expect(working).toBeLessThan(0);
@@ -26,12 +26,12 @@ test.each(['mine', 'chop', 'cut', 'harvest'] as const)('owned %s work has its co
   expect(Object.keys(pawn)).toEqual(Object.keys(before.pawn));
 });
 
-test('mining, woodcutting and harvesting remain visually distinguishable, unsupported jobs have no invented tool', () => {
-  const visible = ['mine', 'chop', 'harvest'].map(kind => {
+test('mining, woodcutting, harvesting and construction use distinct attachments', () => {
+  const visible = ['mine', 'chop', 'harvest', 'wall'].map(kind => {
     const { pawn, job } = fixture(kind as Job['kind']); return origamiWorkTool(pawn, job);
   });
-  expect(new Set(visible).size).toBe(3);
-  for (const kind of ['wall', 'lay-floor', 'build-roof'] as const) {
+  expect(visible).toEqual([WORK_TOOL.pickaxe,WORK_TOOL.axe,WORK_TOOL.sickle,WORK_TOOL.hammer]);
+  for (const kind of ['lay-floor', 'build-bridge', 'smooth-floor', 'flick'] as const) {
     const { pawn, job } = fixture(kind); expect(origamiWorkTool(pawn, job)).toBe(0);
   }
 });

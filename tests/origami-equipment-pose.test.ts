@@ -1,13 +1,15 @@
 import {expect,test} from 'vitest';
 import * as THREE from 'three/webgpu';
-import {origamiHumanGeometry,ORIGAMI_HUMAN_BIND,HUMAN_REFERENCE_SCALE} from '../src/render/origami/human-geometry';
+import {origamiHumanGeometry,origamiHumanParts,ORIGAMI_HUMAN_BIND,HUMAN_REFERENCE_SCALE,SEATED_THIGH_DEPTH} from '../src/render/origami/human-geometry';
 import {ORIGAMI_WEAPON_BIND,ORIGAMI_EQUIPMENT_HAND,ORIGAMI_EQUIPMENT_BELT,ORIGAMI_EQUIPMENT_SLING,encodeOrigamiEquipment,origamiEquipmentPoint,origamiEquipmentFlags,origamiWeaponVisualSignal,type OrigamiWeaponKind,type OrigamiEquipmentState} from '../src/render/origami/equipment-pose';
 import {RESIDENT_WEAPON_VISUALS269} from '../src/render/weapon-shape';
 import {BODY_PROPORTIONS} from '../src/render/pawn-appearance-shape';
 import {ActorAnimationCache} from '../src/render/ActorAnimationCache';
 import {AnimationDetail} from '../src/render/AnimationDetail';
 import {samplePawnRig} from '../src/render/actor-animation-sampling';
-import {PAWN_MODEL_SCALE} from '../src/world/scale';
+import {PAWN_MODEL_SCALE,WORLD_SCALE} from '../src/world/scale';
+import {WORK_POSE,WORK_SWING} from '../src/render/work-presentation';
+import {WORK_TOOL} from '../src/render/origami/work-tools';
 
 type Point=readonly [number,number,number];
 const point=(p:Point)=>new THREE.Vector3(...p);
@@ -77,4 +79,48 @@ test('cargo, reserved tools, work, missing main arm and reclining retain stowed 
  expectPoint(origamiEquipmentPoint(kind,gripBind(kind),hand,belt,{...base,equipment:encodeOrigamiEquipment(6,true,false),pose:8,reach:1}),hand);
  expect(origamiEquipmentFlags({...base,equipment:encodeOrigamiEquipment(6,true,false),pose:8,reach:1}).attack).toBe(0);
  expect(ORIGAMI_EQUIPMENT_SLING[2]).toBeLessThan(0);expect(HUMAN_REFERENCE_SCALE).toBeGreaterThan(0);
+});
+
+test('the work head points down and towards contact in every facing, with a smaller and delayed free arm',()=>{
+ const parts=origamiHumanParts(),cache=new ActorAnimationCache(new AnimationDetail()),geometry=new THREE.BufferGeometry();
+ cache.ensureCapacity(1);
+ for(const name of ['aMotion','aFrom','aCargo','aShape','aHairBlood'])geometry.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(4),4));
+ const motion=geometry.getAttribute('aMotion');
+ const cases=[
+  [WORK_POSE.mine,WORK_TOOL.pickaxe,'work-pickaxe-point'],
+  [WORK_POSE.chop,WORK_TOOL.axe,'work-axe-blade'],
+  [WORK_POSE.build,WORK_TOOL.hammer,'work-hammer-head'],
+ ] as const;
+ try{for(const [pose,dye,id]of cases){
+  const head=new THREE.Vector3(...parts.find(p=>p.id===id)!.at).multiplyScalar(HUMAN_REFERENCE_SCALE).sub(point(ORIGAMI_EQUIPMENT_HAND));
+  motion.setXYZW(0,0,dye,pose,Math.PI/2);
+  const root={x:0,y:0,z:0,yaw:0};
+  samplePawnRig(cache,0,geometry,root,0,0);
+  const angle=(arm:number)=>Math.atan2(cache.get(0,8+arm,1),cache.get(0,8+arm,0));
+  const contact=angle(3);
+  const reach=head.clone().applyAxisAngle(new THREE.Vector3(1,0,0),contact);
+  for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+    const direction=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
+    const world=reach.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+    expect(world.dot(direction)).toBeGreaterThan(.10);
+    expect(world.y).toBeLessThan(-.10);
+  }
+  const freeContact=angle(2);
+  samplePawnRig(cache,0,geometry,root,Math.PI/WORK_SWING.rate,0);
+  expect(contact-angle(3)).toBeGreaterThan(1);
+  expect(Math.abs(freeContact-angle(2))).toBeLessThan(.24);
+  expect(freeContact).not.toBeCloseTo(angle(2),2);
+ }}finally{cache.dispose();geometry.dispose();for(const p of parts)p.geometry.dispose();}
+});
+
+test('seated thigh depth follows the actual trousers and armor envelopes for every body depth',()=>{
+ const parts=origamiHumanParts(true);
+ try{for(const [id,depth]of [['reference-left-trouser-upper',SEATED_THIGH_DEPTH.base],['apparel-recon-thigh--1',SEATED_THIGH_DEPTH.recon],['apparel-plate-thigh--1',SEATED_THIGH_DEPTH.plate]] as const){
+  const thigh=parts.find(p=>p.id===id)!;thigh.geometry.computeBoundingBox();
+  const bottom=thigh.geometry.boundingBox!.min.z;
+  for(const proportions of BODY_PROPORTIONS){
+   const bodyDepth=proportions[3],seat=WORLD_SCALE.stoolHeight;
+   expect(seat+(bottom+depth)*bodyDepth*HUMAN_REFERENCE_SCALE*PAWN_MODEL_SCALE).toBeCloseTo(seat,7);
+  }
+ }}finally{for(const p of parts)p.geometry.dispose();}
 });

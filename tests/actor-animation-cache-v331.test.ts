@@ -127,7 +127,8 @@ test('work gestures and weighted animal neck coefficients are evaluated at the c
   const detail=new AnimationDetail(),cache=new ActorAnimationCache(detail),g=new THREE.BufferGeometry();
   for(const [name,data] of Object.entries({aMotion:[0,1,WORK_POSE.mine,0],aFrom:[0,0,0,0],aCargo:[0,0,0,0],aShape:[0,0,0,0],aHairBlood:[0,0,0,0]}))g.setAttribute(name,stream(data));
   const root={x:0,y:0,z:0,yaw:0};cache.ensureCapacity(1);samplePawnRig(cache,0,g,root,.7,.7);
-  expect(cache.get(0,11,0)).toBeCloseTo(Math.cos(Math.sin(.7*11)*.78-1.44),6);
+  expect(cache.get(0,11,0)).toBeCloseTo(Math.cos(Math.sin(.7*11)*.68-.97),6);
+  expect(cache.get(0,10,1)).toBeCloseTo(Math.sin(-Math.sin(.7*11-1.05)*.20-.48),6);
   g.setAttribute('aAnimal',stream([0,1,0,0]));g.setAttribute('aCarrier',stream([0,0,0,0]));sampleAnimalRig(cache,0,g,root,.7,.7,1,[0,1,2,3,4.35]);
   expect(cache.get(0,12,0)).toBeCloseTo(Math.cos((Math.sin(.7*5)*.12+.48)*.35),6);g.dispose();cache.dispose();
 });

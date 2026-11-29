@@ -1,19 +1,42 @@
 import {isHatItem353} from '../src/sim/apparel-definitions';
 import {isDevilstrandApparel358} from '../src/sim/devilstrand-358.ts';
 import {expect,test} from 'vitest';
+import {Color} from 'three/webgpu';
 import {createWorld} from '../src/sim/engine';
 import {APPAREL,newApparelState} from '../src/sim/apparel-rules';
 import {SMITHING_APPAREL_ITEMS267,ARMOR_STUFFS267} from '../src/sim/smithing-apparel-267';
 import {appearanceOf} from '../src/sim/pawn-appearance';
 import {apparelAppearance,APPAREL_CARGO,SIMPLE_HELMET_ITEMS267} from '../src/render/character-apparel';
 import {pawnGeometry,PLATE_ARMOR_DYE,SIMPLE_HELMET_DYE,FLAK_HELMET_DYE,RECON_ARMOR_DYE,TUQUE_DYE} from '../src/render/pawn-geometry';
-import {PawnLayer} from '../src/render/PawnLayer';
+import {PawnLayer,packPawnPigment} from '../src/render/PawnLayer';
 import {itemCargoKind} from '../src/render/item-presentation';
+import {readHumanPartUnion} from '../src/render/origami/actor-part-union';
 import {portraitDataUrl} from '../src/ui/pawn-portrait';
 import type {MaterialPile} from '../src/sim/types';
 import type {ApparelItem} from '../src/sim/apparel-rules';
 
 const piece=(id:number,pawnId:number,item:ApparelItem):MaterialPile=>({id,item,kind:'apparel',quantity:1,owner:{type:'apparel',pawnId},apparel:newApparelState(item)});
+
+test('an open shell retains a genuine Middle vest and independent shirt, shell and trouser pigments',()=>{
+ const w=createWorld(443,32,32),pawn=w.pawns[0]!;w.pawns=[pawn];
+ const items=['plainleather-shirt','flak-vest','foxfur-duster','bluefur-pants'] as const;
+ w.piles=items.map(item=>piece(w.nextId++,pawn.id,item));
+ const layer=new PawnLayer();
+ try{
+  layer.update(w,1,true);
+  const g=layer.feedbackSource!,equipped=g.getAttribute('aEquipment'),tint=g.getAttribute('aTint');
+  expect(equipped.getY(0)).toBe(3);
+  expect(Math.floor(equipped.getZ(0))%2).toBe(1);
+  expect([tint.getX(0),tint.getY(0),tint.getZ(0)]).toEqual([items[0],items[2],items[3]].map(item=>packPawnPigment(new Color(APPAREL[item].color))));
+  const union=readHumanPartUnion(g,1);
+  expect(union.reliable).toBe(true);
+  const traits=g.getAttribute('pawnRigTraits');
+  const selected=Array.from(g.index!.array.slice(0,g.drawRange.count));
+  expect(selected.some(vertex=>traits.getY(vertex)===-2)).toBe(true);
+  expect(apparelAppearance([piece(100,1,'cloth-parka'),piece(101,1,'flak-vest')]).vest).toBe(false);
+  expect(apparelAppearance([piece(100,1,'cloth-jacket')])).toMatchObject({silhouette:4,jacket:true});
+ }finally{layer.dispose();}
+});
 
 test('all eleven worn armor variants keep material pigment and distinct original silhouettes',()=>{
  for(const item of SMITHING_APPAREL_ITEMS267){const look=apparelAppearance([piece(10,1,item)]);
@@ -39,16 +62,16 @@ test('plate limbs and open simple helmet share the existing rigid bones, finite 
  }finally{g.dispose();}
 });
 
-test('confirmed actor projection packs new garments in existing attributes while keeping old codes exact',()=>{
+test('confirmed actor projection keeps silhouette and headgear codes with the real helmet pigment',()=>{
  // Prepared publication fixture, no claim of a played manufacture/equip job.
  const w=createWorld(443,32,32),pawn=w.pawns[0]!;w.pawns=[pawn];w.piles=[];const layer=new PawnLayer();
  try{
-  for(const [index,item]of SIMPLE_HELMET_ITEMS267.entries()){
+  for(const item of SIMPLE_HELMET_ITEMS267){
    const plate=item.replace('-simple-helmet','-plate-armor') as ApparelItem;w.piles=[piece(w.nextId++,pawn.id,plate),piece(w.nextId++,pawn.id,item)];const before=structuredClone(w);
-   layer.update(w,1,true);const g=layer.feedbackSource!,a=g.getAttribute('aEquipment');expect(a.itemSize).toBe(4);expect(a.getY(0)).toBe(6);expect(a.getZ(0)).toBe(10);expect(a.getW(0)).toBe((index+1)/16);expect(w).toEqual(before);
+   layer.update(w,1,true);const g=layer.feedbackSource!,a=g.getAttribute('aEquipment');expect(a.itemSize).toBe(4);expect(a.getY(0)).toBe(6);expect(a.getZ(0)).toBe(10);expect(a.getW(0)).toBe(packPawnPigment(new Color(APPAREL[item].color)));expect(w).toEqual(before);
   }
   for(const [item,code]of [['flak-helmet',2],['recon-helmet',4],['cloth-tuque',6],['muffalo-wool-tuque',8]] as const){w.piles=[piece(w.nextId++,pawn.id,item)];layer.update(w,1,true);expect(layer.feedbackSource!.getAttribute('aEquipment').getZ(0)).toBe(code);}
-  w.piles=[piece(w.nextId++,pawn.id,'flak-vest'),piece(w.nextId++,pawn.id,'plasteel-flak-helmet')];layer.update(w,1,true);const old=layer.feedbackSource!.getAttribute('aEquipment');expect(old.getZ(0)).toBe(3);expect(old.getW(0)).toBe(.5);
+  w.piles=[piece(w.nextId++,pawn.id,'flak-vest'),piece(w.nextId++,pawn.id,'plasteel-flak-helmet')];layer.update(w,1,true);const old=layer.feedbackSource!.getAttribute('aEquipment');expect(old.getZ(0)).toBe(3);expect(old.getW(0)).toBe(packPawnPigment(new Color(APPAREL['plasteel-flak-helmet'].color)));
  }finally{layer.dispose();}
 });
 

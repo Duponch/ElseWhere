@@ -27,21 +27,22 @@ import {structureById} from '../sim/structure-navigation';
 import { corpseStage,CORPSE_ROT_TICKS,CORPSE_DESSICATION_TICKS } from '../sim/corpses';
 import { corpseVisualMask } from './corpse-presentation';
 import { humanCorpseAge } from '../sim/human-corpses';
-import { HUMAN_LIMB_VISUALS,humanLimbVisualMask,packHumanShape } from './human-anatomy-presentation';
+import { humanLimbVisualMask,packHumanShape } from './human-anatomy-presentation';
 import { anestheticStage } from '../sim/anesthetic';
 import { appearanceShape,pawnBaseColor } from './pawn-appearance-shape';
-import { pawnMorph,hiddenAppearancePart,pawnBoneNode,pawnDyeNode } from './pawn-appearance-nodes';
+import { pawnMorph,hiddenAppearancePart,pawnBoneNode,pawnDyeNode,pawnMorphProfile,absentPawnLimb } from './pawn-appearance-nodes';
 import { BIOME_CARGO } from './biome-cargo';
 import {itemCargoKind} from './item-presentation';
 import { firePosition } from '../sim/fire-rules';
 import { attachedFireMesh, presentAttachedFire,setFireTexturesEnabled } from './FireLayer';
-import { apparelProjection,apparelAppearance,SIMPLE_HELMET_COLORS267 } from './character-apparel';
+import { apparelProjection,apparelAppearance,apparelHeadgearCode,SIMPLE_HELMET_COLORS267 } from './character-apparel';
+import {TRIBAL_HEM_FLAG,JACKET_FLAG,DUSTER_FRONT} from './pawn-apparel-bits';
 import { coreTimeSeconds,localTimeSeconds } from '../bridge/clock-rate';
 import { growPawnBuffers } from './pawn-buffers';
 import { isColonist } from '../sim/affiliation';
 import { selectCargoGeometryKinds,prepareCargoGeometryForCompile,PARKA_HOOD_DYE,FLAK_HELMET_DYE,PLATE_ARMOR_DYE,SIMPLE_HELMET_DYE,TUQUE_DYE,RECON_HELMET_DYE,RECON_ARMOR_DYE,PAWN_EYE_OPEN,PAWN_EYE_CLOSED,PAWN_EYE_CROSS } from './pawn-geometry';
 import { equipmentProjection } from './character-equipment';
-import { RESIDENT_WEAPON_VISUALS269,weaponVisual,RECURVE_BOW_DYE326,GREATBOW_DYE326,CHAIN_SHOTGUN_DYE342,SNIPER_RIFLE_DYE342,LONG_GUNS_342 } from './weapon-shape';
+import { RESIDENT_WEAPON_VISUALS269,weaponVisual,LONG_GUNS_342 } from './weapon-shape';
 import {LONGSWORD_DYE270,LONGSWORD_EQUIPMENT270,longswordStrikeActivity270} from './longsword-parts270';
 import {SPEAR_DYE272,SPEAR_EQUIPMENT272,spearStrikeActivity272} from './spear-parts272';
 import {spearPositionNode272} from './spear-pose272';
@@ -55,7 +56,7 @@ import { doorAt } from '../sim/door-rules';
 import { furnitureSurfaces } from './furniture-motion';
 import { pawnPresentationPose } from './pawn-presentation';
 import { headingAt,turnToward,TURN_TICKS,TURN_SECONDS,type TurnHeading } from './turn-presentation';
-import { pawnWorkPose,pasteCollectionSource,workApproach,meleeApproach,WORK_POSE } from './work-presentation';
+import { pawnWorkPose,pasteCollectionSource,workApproach,meleeApproach,WORK_POSE,WORK_SWING } from './work-presentation';
 import { GaitPhaseTracker,HUMAN_GAIT_RADIANS_PER_UNIT } from './gait-presentation';
 import { ARRIVAL_TAIL_END,ARRIVAL_TAIL_REPLAN,MeleeRecoilTracker,type ConfirmedStrikeRosters,addMeleeLunge,arrivalTailPhase,arrivalTailTarget,capJolt } from './actor-motion-accents';
 import { constructionWorkTarget } from '../sim/construction-rules';
@@ -71,13 +72,13 @@ import {faceStrokeHalfUvVertexHeaders,createFaceStrokeNode,attachFaceStrokeGpuRe
 import {createPreparedAffineStrokeNode} from './surfaces/AffineStrokeKernel';
 import {ActorAtlasOwner,actorPoseIsRigid} from './origami/baked/actors/ActorAtlasOwner';
 import {applySharedPaintSurface,type SharedPaintSurfaceOptions} from './surfaces/SharedPaintSurface';
-import { Fn, If, attribute, cos, float, instanceIndex, mix, positionLocal, sin, uniform, renderGroup,uv,vec2,vec3,vec4, varying } from 'three/tsl';
+import { Fn, If, attribute, cos, float, instanceIndex, mix, positionLocal, sin, uint, uniform, renderGroup,uv,vec2,vec3,vec4, varying } from 'three/tsl';
 import { TICKS_PER_SECOND,type MaterialPile,type Pawn,type World,type Job,type Structure } from '../sim/types';
 import { isDiningSeat,seatAt,seatCells,isDiningTable } from '../sim/dining';
 import {targetBuildingPlayerUse263} from '../sim/world-target-building-263';
-import {origamiWorkTool} from './origami/work-tools';
-import {encodeOrigamiEquipment,origamiWeaponVisualSignal,origamiEquipmentPositionNode,ORIGAMI_EQUIPMENT_HAND,ORIGAMI_EQUIPMENT_BELT,ORIGAMI_EQUIPMENT_SLING} from './origami/equipment-pose';
-import {HUMAN_REFERENCE_SCALE,ORIGAMI_HUMAN_BIND,ORIGAMI_DUSTER_DYE,ORIGAMI_PARKA_DYE,ORIGAMI_RECON_ARMOR_DYE,COWBOY_HAT_DYE353,BOWLER_HAT_DYE353,humanReferencePaintProfiles} from './origami/human-geometry';
+import {origamiWorkTool,WORK_TOOL} from './origami/work-tools';
+import {encodeOrigamiEquipment,origamiWeaponVisualSignal,origamiEquipmentPositionNode,origamiEquipmentFlagsNode,ORIGAMI_WEAPON_BIND,ORIGAMI_EQUIPMENT_HAND,ORIGAMI_EQUIPMENT_BELT,ORIGAMI_EQUIPMENT_SLING} from './origami/equipment-pose';
+import {HUMAN_REFERENCE_SCALE,ORIGAMI_HUMAN_BIND,ORIGAMI_DUSTER_DYE,ORIGAMI_PARKA_DYE,ORIGAMI_RECON_ARMOR_DYE,COWBOY_HAT_DYE353,BOWLER_HAT_DYE353,SEATED_THIGH_DEPTH,humanReferencePaintProfiles} from './origami/human-geometry';
 import {APPAREL} from '../sim/apparel-rules';
 import { adjacentTable } from '../sim/dining';
 import { CARRY_CAPACITY, footprintCells } from '../sim/definitions';
@@ -217,7 +218,12 @@ function approachAt(transition:ApproachTransition,tick:number):{x:number;z:numbe
   return {x:THREE.MathUtils.lerp(transition.fromX,transition.toX,alpha),z:THREE.MathUtils.lerp(transition.fromZ,transition.toZ,alpha)};
 }
 const scratchColor = new THREE.Color();
-const scratchVestColor = new THREE.Color();
+// Three exact 24-bit words in the existing RGB stream of the Origami rig.
+export const packPawnPigment=(color:THREE.Color):number=>Math.round(color.r*255)*65536+Math.round(color.g*255)*256+Math.round(color.b*255);
+function unpackPigment(word:THREE.Node<'float'>):THREE.Node<'vec3'> {
+  const bits=word.toUint();
+  return vec3(bits.shiftRight(uint(16)),bits.shiftRight(uint(8)).bitAnd(uint(255)),bits.bitAnd(uint(255))).div(255);
+}
 const ORIGAMI_PANTS_COLORS=[0x3c424a,0xd8c8a2,0xad8a61,0xa88b63,0x839ac5,0xc3a375,0xb3c0ba,0xb26422,0x707070,0xcecece,0xb1b1b1] as const;
 function cargoAppearance(load:MaterialPile|undefined):readonly [number,number] {
   if(!load)return [0,0];
@@ -264,6 +270,12 @@ export class PawnLayer {
   /** Lying, the hip root is lieCenter from the feet and LIE_HEAD_TOP from the
    * crown: this is the crown's distance from the root along the bed. */
   readonly lieHeadExtent=(LIE_HEAD_TOP-this.humanBind.lieCenter)*PAWN_MODEL_SCALE;
+  private seatedHipLift(depth:THREE.Node<'float'>):THREE.Node<'float'> {
+    if(!this.referenceRig)return float(WORLD_SCALE.stoolHeight/PAWN_MODEL_SCALE-this.humanBind.seatedHip);
+    const outfit=attribute('aEquipment','vec4').y;
+    const thickness=outfit.equal(6).select(float(SEATED_THIGH_DEPTH.plate),outfit.equal(5).select(float(SEATED_THIGH_DEPTH.recon),float(SEATED_THIGH_DEPTH.base)));
+    return depth.mul(thickness.mul(HUMAN_REFERENCE_SCALE)).add(WORLD_SCALE.stoolHeight/PAWN_MODEL_SCALE-this.humanBind.hip);
+  }
   private workToolJobs=new Map<number,Job>();
   private fullPreparation297:PhasePreparation297|undefined;
   private phaseReuse297:PhasePreparation297|undefined;
@@ -585,7 +597,7 @@ export class PawnLayer {
     const makeOriginalPosition = (probe?:{bone:0|3;point:THREE.Node<'vec3'>}):THREE.Node<'vec3'> => Fn(() => {
       const bone = probe?float(probe.bone):pawnBoneNode(this.referenceRig),probeTraits=probe?{bone,dye:float(2)}:undefined;
       const bindPivot=probe?probe.bone===3?vec3(ORIGAMI_HUMAN_BIND.shoulderX,ORIGAMI_HUMAN_BIND.shoulderY,0):vec3(0,ORIGAMI_HUMAN_BIND.hipY,0):attribute('bindPivot','vec3');
-      const pivot = pawnMorph(bindPivot,this.referenceRig,probeTraits);
+      const morphology=pawnMorphProfile(),pivot=pawnMorph(bindPivot,this.referenceRig,probeTraits,morphology);
       const motion = attribute('aMotion', 'vec4');
       const pose = pawnPresentationPose(originalClock);
       // This branch is the complete original rig. Intermediate and distant
@@ -598,9 +610,9 @@ export class PawnLayer {
       // Motion.w carries the phase at the beginning of an active edge. The
       // distance is computed from the same interpolated XZ pose as the body,
       // so a slowed/stunned edge cannot keep cycling the limbs in place.
-      const gaitPhase=float(0).toVar();
-      If(bone.greaterThan(1.5).or(bone.equal(1).and(walking.greaterThan(.5))),()=>{
-        gaitPhase.assign(motion.w.add(pose.xz.sub(attribute('aFrom','vec4').xz).length().mul(HUMAN_GAIT_RADIANS_PER_UNIT)));
+      const stride=float(0).toVar();
+      If(walking.greaterThan(0),()=>{
+        stride.assign(decorativeSin(motion.w.add(pose.xz.sub(attribute('aFrom','vec4').xz).length().mul(HUMAN_GAIT_RADIANS_PER_UNIT))).mul(walking));
       });
       const ground=motion.z.equal(WORK_POSE.ground),low=ground.or(motion.z.equal(WORK_POSE.groundMelee));
       const crouch=low.select(float(1),float(0)).toVar();
@@ -620,48 +632,47 @@ export class PawnLayer {
       If(idle.and(bone.lessThan(3.5)),()=>{breath.assign(decorativeSin(time.add(motion.w)));});
       If(bone.equal(3).or(bone.equal(4)).or(bone.equal(6)), () => { sign.assign(-1); });
       If(bone.greaterThan(1.5), () => {
-        angle.assign(decorativeSin(gaitPhase).mul(walking).mul(sign).mul(0.65));
+        angle.assign(stride.mul(sign).mul(.65));
         If(bone.lessThan(3.5), () => {
           If(motion.y.greaterThan(0).and(motion.z.lessThan(10.5)),()=>{
             angle.addAssign(decorativeSin(time.mul(12).add(motion.w)).mul(0.35).sub(0.8));
           });
+          if(this.referenceRig)If(bone.equal(3).and(walking.greaterThan(0)).and(motion.y.lessThanEqual(WORK_TOOL.axe)).and(motion.y.greaterThanEqual(WORK_TOOL.hammer)),()=>{
+            angle.assign(stride.mul(.16).sub(.36));
+          });
           If(attribute('aCargo', 'vec4').x.abs().greaterThan(0.5), () => {
-            angle.assign(float(-0.9).add(decorativeSin(gaitPhase).mul(walking).mul(0.06)));
+            angle.assign(float(-0.9).add(stride.mul(.06)));
             If(motion.z.greaterThan(1.5), () => { angle.assign(float(-1.3).add(decorativeSin(time.mul(4).add(motion.w)).mul(0.22))); });
           });
         });
       });
-      // Every working silhouette has a small continuous gesture in the
-      // resident rig. Cooking stirs; research taps; fabrication alternates
-      // hands. The torso and head participate without CPU bone updates.
+      const mining=motion.z.equal(WORK_POSE.mine),chopping=motion.z.equal(WORK_POSE.chop),building=motion.z.equal(WORK_POSE.build);
+      const striking=mining.or(chopping).or(building),arm=bone.greaterThan(1.5).and(bone.lessThan(3.5));
       const stroke=float(0).toVar();
-      const busy=motion.z.equal(WORK_POSE.mine).or(motion.z.equal(WORK_POSE.chop)).or(motion.z.equal(WORK_POSE.build))
-        .or(motion.z.equal(WORK_POSE.craft)).or(motion.z.equal(WORK_POSE.ground));
-      If(busy.and(bone.lessThan(3.5)),()=>{stroke.assign(decorativeSin(time.mul(11).add(motion.w)));});
-      const swing=stroke;
+      const busy=striking.or(motion.z.equal(WORK_POSE.craft)).or(ground);
+      If(busy.and(bone.lessThan(3.5)),()=>{
+        const delay=bone.equal(2).or(bone.equal(1)).and(striking).select(float(WORK_SWING.lag),float(0));
+        stroke.assign(decorativeSin(time.mul(WORK_SWING.rate).add(motion.w).sub(delay)));
+      });
       If(busy.and(bone.equal(0)),()=>{
-        angle.assign(swing.mul(motion.z.equal(WORK_POSE.mine).or(motion.z.equal(WORK_POSE.chop)).select(float(.13),float(.065))));
+        angle.assign(stroke.mul(mining.or(chopping).select(float(.13),float(.065))));
       });
       If(busy.and(bone.equal(1)),()=>{
-        angle.assign(decorativeSin(time.mul(7).add(motion.w).add(.7)).mul(.075));
+        angle.assign(stroke.mul(-WORK_SWING.head[0]).add(WORK_SWING.head[1]));
       });
-      If(motion.z.equal(WORK_POSE.mine).and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{
-        angle.assign(stroke.mul(.78).sub(1.44));
-      });
-      If(motion.z.equal(WORK_POSE.chop).and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{
-        angle.assign(bone.equal(3).select(stroke.mul(.95).sub(1.25),float(-.64)));
-      });
-      If(motion.z.equal(WORK_POSE.build).and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{
-        angle.assign(bone.equal(3).select(stroke.mul(.53).sub(.92),float(-.45)));
+      If(striking.and(arm),()=>{
+        const amplitude=mining.select(float(WORK_SWING.mine[0]),chopping.select(float(WORK_SWING.chop[0]),float(WORK_SWING.build[0])));
+        const centre=mining.select(float(WORK_SWING.mine[1]),chopping.select(float(WORK_SWING.chop[1]),float(WORK_SWING.build[1])));
+        angle.assign(bone.equal(3).select(stroke.mul(amplitude).sub(centre),stroke.mul(-WORK_SWING.free[0]).sub(WORK_SWING.free[1])));
       });
       If(motion.z.equal(WORK_POSE.craft).and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{
         const cadence=motion.y.equal(2).select(float(8),motion.y.equal(3).select(float(5),float(11)));
         const breadth=motion.y.equal(2).select(float(.62),motion.y.equal(3).select(float(.33),float(.54)));
         angle.assign(decorativeSin(time.mul(cadence).add(motion.w).add(bone.equal(3).select(float(1.25),float(0))))
-          .mul(breadth).sub(motion.y.equal(3).select(float(.99),float(.87))));
+          .mul(breadth).mul(bone.equal(3).select(float(1),float(.42))).sub(motion.y.equal(3).select(float(.99),float(.87))));
       });
-      If(bone.equal(1).and(walking.greaterThan(.5)),()=>{
-        angle.assign(decorativeSin(gaitPhase).mul(.045));
+      If(walking.greaterThan(.5).and(bone.lessThan(1.5)),()=>{
+        angle.assign(bone.equal(0).select(stride.mul(.035).add(.055),stride.mul(-.045)));
       });
       If(idle.and(bone.equal(0)),()=>{ angle.assign(breath.mul(.018)); });
       If(idle.and(bone.equal(1)),()=>{ angle.assign(breath.mul(.026)); });
@@ -672,13 +683,13 @@ export class PawnLayer {
         angle.assign(bone.lessThan(5.5).select(float(-Math.PI / 2), float(0)));
       });
       If(motion.z.equal(WORK_POSE.groundMelee).and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{
-        angle.assign(sin(this.travelTime.sub(motion.w).mul(4).clamp(0,1).mul(Math.PI)).mul(-.9).sub(.2));
+        angle.assign(bone.equal(3).select(sin(this.travelTime.sub(motion.w).mul(4).clamp(0,1).mul(Math.PI)).mul(-.9).sub(.2),float(-.43)));
       });
       // A stable appearance-based phase survives the ready -> strike clock
       // switch in aMotion.w. Confirmed strikes add a short accent to the same
       // continuous arm/torso/leg rhythm instead of replacing the whole pose.
       const brawl=motion.z.equal(POSE_FIGHT_READY).or(motion.z.equal(8));
-      const fightPhase=time.mul(8).add(attribute('aShape','vec4').x.mod(10).mul(3.7)).add(attribute('aHairBlood','vec4').x.mul(7)).toVar();
+      const fightPhase=time.mul(8).add(attribute('aShape','vec4').x.mod(10).mul(3.7)).add(attribute('aHairBlood','vec4').x.mul(7));
       const strike=motion.z.equal(8).select(
         sin(this.travelTime.sub(motion.w).mul(4).clamp(0,1).mul(Math.PI)),float(0));
       If(brawl.and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{
@@ -693,10 +704,15 @@ export class PawnLayer {
           .mul(bone.lessThan(5.5).select(float(.12),float(.055))));
       });
       const shooting=motion.z.equal(7).or(motion.z.equal(15));
+      const recoil=motion.z.equal(15).select(float(1).sub(this.travelTime.sub(motion.w).div(.30)).clamp(0,1),float(0));
       If(shooting.and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{
-        angle.assign(bone.equal(3).select(float(-1.54),float(-1.12)));
+        angle.assign(bone.equal(3).select(recoil.mul(-.16).sub(1.54),recoil.mul(-.05).sub(1.12)));
       });
-      If(motion.z.equal(4).and(bone.equal(3)), () => { angle.assign(decorativeSin(time.mul(2).add(motion.w)).mul(1.1).sub(.35)); });
+      If(shooting.and(bone.lessThan(1.5)),()=>{angle.assign(bone.equal(0).select(recoil.mul(-.075).add(.07),recoil.mul(-.04)));});
+      If(motion.z.equal(4).and(bone.lessThan(3.5)),()=>{
+        const release=decorativeSin(time.mul(2).add(motion.w));
+        angle.assign(bone.equal(3).select(release.mul(1.1).sub(.35),release.mul(bone.equal(0).select(float(.085),float(-.045))).add(.07)));
+      });
       If(crouch.greaterThan(0).and(brawl.not()).and(bone.lessThan(3.5)),()=>{
         const lowAngle=bone.equal(0)
           .select(decorativeSin(time.mul(8).add(motion.w)).mul(.085).sub(.09),
@@ -715,15 +731,17 @@ export class PawnLayer {
       // whole upper-body angles, a lean about the hip, a head turn about the neck.
       const gesture=humanGesture(TSL_GESTURE_OPS,{code:gestureNode(motion.y),pose:gestureNode(motion.z),walking:gestureNode(walking),cargo:gestureNode(attribute('aCargo','vec4').x.abs()),
         t:gestureNode(time),phase:gestureNode(motion.w),travelTime:gestureNode(this.travelTime)});
-      const lean=tslNode(gesture.lean),headYaw=tslNode(gesture.yaw);
-      If(tslBool(gesture.upper).and(crouch.lessThanEqual(0)).and(bone.lessThan(1.5)),()=>{angle.assign(bone.equal(0).select(tslNode(gesture.torso),tslNode(gesture.head)));});
+      const upperGesture=tslBool(gesture.upper),lean=float(0).toVar();
+      const lyingAwake=motion.z.equal(1).or(motion.z.equal(5));
+      If(upperGesture.and(bone.lessThan(3.5)),()=>{lean.assign(tslNode(gesture.lean));});
+      If(upperGesture.and(crouch.lessThanEqual(0)).and(bone.lessThan(1.5)),()=>{angle.assign(bone.equal(0).select(tslNode(gesture.torso),tslNode(gesture.head)));});
       If(tslBool(gesture.arms).and(crouch.lessThanEqual(0)).and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{angle.assign(bone.equal(2).select(tslNode(gesture.arm2),tslNode(gesture.arm3)));});
       If(bone.equal(0),()=>{angle.addAssign(lean);});
-      const local = pawnMorph(probe?.point??positionLocal,this.referenceRig,probeTraits).sub(pivot).toVar();
-      If(bone.equal(1),()=>{const cy=cos(headYaw),sy=sin(headYaw),x=local.x.toVar();local.x.assign(x.mul(cy).add(local.z.mul(sy)));local.z.assign(local.z.mul(cy).sub(x.mul(sy)));});
+      const local = pawnMorph(probe?.point??positionLocal,this.referenceRig,probeTraits,morphology).sub(pivot).toVar();
+      If(bone.equal(1).and(upperGesture.or(lyingAwake)),()=>{const headYaw=tslNode(gesture.yaw),cy=cos(headYaw),sy=sin(headYaw),x=local.x.toVar();local.x.assign(x.mul(cy).add(local.z.mul(sy)));local.z.assign(local.z.mul(cy).sub(x.mul(sy)));});
       const c = cos(angle), s = sin(angle);
       const animated = vec3(local.x, local.y.mul(c).sub(local.z.mul(s)), local.y.mul(s).add(local.z.mul(c))).add(pivot).toVar();
-      If(bone.greaterThan(.5).and(bone.lessThan(3.5)),()=>{
+      If(upperGesture.and(bone.greaterThan(.5)).and(bone.lessThan(3.5)),()=>{
         const cl=cos(lean),sl=sin(lean),y=animated.y.sub(this.humanBind.hip).toVar(),z=animated.z.toVar();
         animated.y.assign(y.mul(cl).sub(z.mul(sl)).add(this.humanBind.hip));animated.z.assign(y.mul(sl).add(z.mul(cl)));
       });
@@ -754,7 +772,7 @@ export class PawnLayer {
         // Thigh rotates around the hip; the lower leg keeps its vertical pose
         // at the translated knee. Two extra rigid bones, no CPU skeleton update.
         If(bone.greaterThan(5.5), () => { animated.y.addAssign(this.humanBind.kneeSpan); animated.z.addAssign(this.humanBind.kneeSpan); });
-        animated.y.addAssign(WORLD_SCALE.stoolHeight / PAWN_MODEL_SCALE - this.humanBind.seatedHip);
+        animated.y.addAssign(this.seatedHipLift(morphology.dimensions.w));
       });
       If(motion.z.equal(10).and(bone.lessThan(3.5)),()=>{
         const y=animated.y.sub(this.humanBind.kneelHip).toVar(),z=animated.z.toVar();
@@ -763,20 +781,9 @@ export class PawnLayer {
       // The equipped object asks this exact rig for its grip anchor. No
       // duplicate arm animation, alternate anatomy or world trajectory exists.
       if(probe)return animated;
-      // The first confirmed cooldown image can arrive one local tick after
-      // the shot (0.134 s in the native pilot). Keep the cosmetic kick short
-      // but long enough to survive that presentation boundary.
-      const recoil=motion.z.equal(15).select(float(1).sub(this.travelTime.sub(motion.w).div(.30)).clamp(0,1),float(0));
       if(this.referenceRig){
-        const dye=pawnDyeNode(true),equipmentVertex=RESIDENT_WEAPON_VISUALS269.reduce((matches,weapon)=>matches.or(dye.equal(weapon.dye)),dye.equal(-999));
-        If(equipmentVertex,()=>{
-          const hand=makeOriginalPosition({bone:3,point:vec3(...ORIGAMI_EQUIPMENT_HAND)}).toVar();
-          const sling=dye.equal(-4).or(dye.equal(-9)).or(dye.equal(SPEAR_DYE272)).or(dye.equal(-16)).or(dye.equal(-17)).or(dye.equal(RECURVE_BOW_DYE326)).or(dye.equal(GREATBOW_DYE326)).or(dye.lessThanEqual(CHAIN_SHOTGUN_DYE342).and(dye.greaterThanEqual(SNIPER_RIFLE_DYE342)));
-          const stowed=makeOriginalPosition({bone:0,point:sling.select(vec3(...ORIGAMI_EQUIPMENT_SLING),vec3(...ORIGAMI_EQUIPMENT_BELT))}).toVar();
-          const reach=sin(this.travelTime.sub(motion.w).mul(4).clamp(0,1).mul(Math.PI));
-          for(const weapon of RESIDENT_WEAPON_VISUALS269)If(dye.equal(weapon.dye),()=>{animated.assign(origamiEquipmentPositionNode(weapon.item,positionLocal,hand,stowed,motion.z,motion.y,reach,recoil));});
-        });
-        for(const weapon of RESIDENT_WEAPON_VISUALS269)If(dye.equal(weapon.dye).and(attribute('aEquipment','vec4').x.floor().notEqual(weapon.equipment)),()=>{animated.assign(vec3(0));});
+        const reach=sin(this.travelTime.sub(motion.w).mul(4).clamp(0,1).mul(Math.PI));
+        this.placeOrigamiWeapon(animated,motion,reach,recoil,makeOriginalPosition);
       }else for(const weapon of RESIDENT_WEAPON_VISUALS269) {
         const isWeapon=pawnDyeNode(this.referenceRig).equal(weapon.dye);
         const along=positionLocal.y.sub(.68),across=positionLocal.x.sub(.205),depth=positionLocal.z;
@@ -807,7 +814,7 @@ export class PawnLayer {
         If(isWeapon.and(attribute('aEquipment','vec4').x.floor().notEqual(weapon.equipment)),()=>{animated.assign(vec3(0));});
       }
       // Lying chest breathing: forward in bind space, upward once lying.
-      If(bone.lessThan(3.5),()=>{animated.z.addAssign(tslNode(gesture.chest).mul(bone.equal(0).select(float(1),bone.equal(1).select(float(.3),float(.6)))));});
+      If(lyingAwake.or(motion.z.equal(POSE_SLEEP)).and(bone.lessThan(3.5)),()=>{animated.z.addAssign(tslNode(gesture.chest).mul(bone.equal(0).select(float(1),bone.equal(1).select(float(.3),float(.6)))));});
       // Holstered equipment follows the same full-body transformation as the
       // torso when reclining, dying or being carried. Previously it was reset
       // to the standing hip after these poses and floated above the sleeper.
@@ -821,11 +828,12 @@ export class PawnLayer {
         const x=animated.x.toVar(),y=animated.y.toVar(),z=animated.z.toVar();
         animated.assign(vec3(float(this.humanBind.lieCenter).sub(y),z.add(.19+.95/PAWN_MODEL_SCALE),x.add(.3)));
       });
-      If(pawnDyeNode(this.referenceRig).equal(-3).and(this.referenceRig?attribute('aEquipment','vec4').y.notEqual(2):attribute('aEquipment','vec4').y.notEqual(2).and(attribute('aEquipment','vec4').y.notEqual(3))),()=>{animated.assign(vec3(0));});
       if(this.referenceRig){If(pawnDyeNode(true).equal(ORIGAMI_DUSTER_DYE).and(attribute('aEquipment','vec4').y.notEqual(3)).or(pawnDyeNode(true).equal(ORIGAMI_PARKA_DYE).and(attribute('aEquipment','vec4').y.notEqual(4))),()=>{animated.assign(vec3(0));});}
       // Vest is bit0. Mutually exclusive headgear occupies even codes:
       // flak2, recon4, cloth tuque6, wool tuque8, simple10. No new buffer.
-      const wornFlags=attribute('aEquipment','vec4').z.floor(),helmet=wornFlags.greaterThan(1.5),recon=wornFlags.greaterThan(3.5).and(wornFlags.lessThan(5.5)),tuque=wornFlags.greaterThan(5.5).and(wornFlags.lessThan(9.5));
+      const apparelFlags=attribute('aEquipment','vec4').z.toUint(),wornFlags=this.referenceRig?apparelFlags.bitAnd(uint(15)).toFloat():apparelFlags.toFloat(),helmet=wornFlags.greaterThan(1.5),recon=wornFlags.greaterThan(3.5).and(wornFlags.lessThan(5.5)),tuque=wornFlags.greaterThan(5.5).and(wornFlags.lessThan(9.5));
+      const outfit=attribute('aEquipment','vec4').y;
+      If(pawnDyeNode(this.referenceRig).equal(-3).and(this.referenceRig?outfit.notEqual(2).and(apparelFlags.bitAnd(uint(TRIBAL_HEM_FLAG)).equal(0)):outfit.notEqual(2).and(outfit.notEqual(3))),()=>{animated.assign(vec3(0));});
       If(pawnDyeNode(this.referenceRig).equal(-2).and(wornFlags.mod(2).lessThan(.5)),()=>{animated.assign(vec3(0));});
       If(pawnDyeNode(this.referenceRig).equal(FLAK_HELMET_DYE).and(helmet.not().or(wornFlags.greaterThan(3.5))),()=>{animated.assign(vec3(0));});
       If(pawnDyeNode(this.referenceRig).equal(PLATE_ARMOR_DYE).and(attribute('aEquipment','vec4').y.notEqual(6)),()=>{animated.assign(vec3(0));});
@@ -836,7 +844,7 @@ export class PawnLayer {
       // Schema 353: cowboy hat worn code 12, bowler hat 14 (vest bit kept).
       If(pawnDyeNode(this.referenceRig).equal(COWBOY_HAT_DYE353).and(wornFlags.lessThan(11.5).or(wornFlags.greaterThan(13.5))),()=>{animated.assign(vec3(0));});
       If(pawnDyeNode(this.referenceRig).equal(BOWLER_HAT_DYE353).and(wornFlags.lessThan(13.5).or(wornFlags.greaterThan(15.5))),()=>{animated.assign(vec3(0));});
-      If(pawnDyeNode(this.referenceRig).equal(PARKA_HOOD_DYE).and(attribute('aEquipment','vec4').y.notEqual(4).or(helmet)),()=>{animated.assign(vec3(0));});
+      If(pawnDyeNode(this.referenceRig).equal(PARKA_HOOD_DYE).and(outfit.notEqual(4).or(this.referenceRig?helmet.or(apparelFlags.bitAnd(uint(JACKET_FLAG)).notEqual(0)):helmet)),()=>{animated.assign(vec3(0));});
       // One face variant is visible at a time. The pause-controlled scene
       // clock also freezes blinks and sleep poses when the game is paused.
       const dye=pawnDyeNode(this.referenceRig),asleep=motion.z.equal(POSE_SLEEP),dead=motion.z.equal(POSE_DEAD);
@@ -847,16 +855,12 @@ export class PawnLayer {
       If(dye.greaterThanEqual(PAWN_EYE_OPEN).and(dye.lessThanEqual(PAWN_EYE_CROSS)).and(dye.notEqual(face)),()=>{ animated.assign(vec3(0)); });
       If(recon.and(dye.greaterThanEqual(PAWN_EYE_OPEN)).and(dye.lessThanEqual(PAWN_EYE_CROSS)),()=>{ animated.assign(vec3(0)); });
       If(hiddenAppearancePart(this.referenceRig),()=>{ animated.assign(vec3(0)); });
-      if(this.referenceRig){const tool=dye.lessThanEqual(-30).and(dye.greaterThanEqual(-32));If(tool.and(dye.notEqual(attribute('aMotion','vec4').y).or(attribute('aCargo','vec4').x.abs().greaterThan(.5))),()=>{animated.assign(vec3(0));});}
+      if(this.referenceRig){const tool=dye.lessThanEqual(WORK_TOOL.axe).and(dye.greaterThanEqual(WORK_TOOL.hammer));If(tool.and(dye.notEqual(attribute('aMotion','vec4').y).or(attribute('aCargo','vec4').x.abs().greaterThan(.5))),()=>{animated.assign(vec3(0));});}
       // Four anatomical bits share aShape.x. Degenerate each absent limb at
       // the common body origin after pose/portage transforms; colour and shadow
       // passes use this same node, without another mesh or actor attribute.
-      const limbMask=attribute('aShape','vec4').x.div(100).floor();
-      for(const limb of HUMAN_LIMB_VISUALS){
-        const limbBone=limb.bones.reduce((matches,id)=>matches.or(bone.equal(id)),bone.equal(-1));
-        If(limbBone.and(limbMask.div(limb.bit).floor().mod(2).greaterThan(.5)),()=>{ animated.assign(vec3(0)); });
-      }
-      If(helmet.and(dye.greaterThanEqual(100)).and(dye.lessThan(200)),()=>{ animated.assign(vec3(0)); });
+      If(absentPawnLimb(bone),()=>{animated.assign(vec3(0));});
+      If(helmet.and(dye.greaterThanEqual(100)).and(dye.lessThan(200)).and(this.referenceRig?recon.or(dye.notEqual(106).and(dye.notEqual(108)).and(dye.notEqual(109))):helmet),()=>{ animated.assign(vec3(0)); });
       If(recon.and(dye.greaterThanEqual(200)),()=>{ animated.assign(vec3(0)); });
       const rotStage=attribute('aShape','vec4').x.div(10).floor().mod(10);
       // A dried body loses the garment/hair silhouette and narrows in the
@@ -866,8 +870,10 @@ export class PawnLayer {
         animated.x.assign(animated.x.mul(.78));
       });
       // Core PawnDownedWiggler: a downed body turns on the ground about its root.
-      const cw=cos(tslNode(gesture.wiggle)),sw=sin(tslNode(gesture.wiggle)),wx=animated.x.toVar();
-      animated.x.assign(wx.mul(cw).add(animated.z.mul(sw)));animated.z.assign(animated.z.mul(cw).sub(wx.mul(sw)));
+      If(motion.z.equal(1).and(motion.y.equal(HUMAN_GESTURE.downed)),()=>{
+        const cw=cos(tslNode(gesture.wiggle)),sw=sin(tslNode(gesture.wiggle)),wx=animated.x.toVar();
+        animated.x.assign(wx.mul(cw).add(animated.z.mul(sw)));animated.z.assign(animated.z.mul(cw).sub(wx.mul(sw)));
+      });
       const cy = cos(pose.w), sy = sin(pose.w);
       return vec3(animated.x.mul(cy).add(animated.z.mul(sy)), animated.y, animated.z.mul(cy).sub(animated.x.mul(sy))).mul(PAWN_MODEL_SCALE).add(pose.xyz);
     })();
@@ -878,9 +884,9 @@ export class PawnLayer {
     // constant-per-part ID with the existing traits keeps bumpMap's three
     // isolated UV contexts from re-expanding instance attributes as varyings.
     const origamiVertexTraits=this.graphics?Fn(()=>{
-      const raw=attribute('pawnRigTraits','vec4'),outfit=attribute('aEquipment','vec4').y,selected=raw.z.toVar();
+      const raw=attribute('pawnRigTraits','vec4'),equipment=attribute('aEquipment','vec4'),outfit=equipment.y,selected=raw.z.toVar();
       const sleeve=raw.x.greaterThanEqual(2).and(raw.x.lessThanEqual(3)).and(raw.y.equal(1));
-      If(sleeve.and(outfit.equal(2)),()=>{selected.assign(origamiProfiles!.skin);});
+      If(raw.y.equal(1).and(outfit.equal(0).or(sleeve.and(outfit.equal(2))).or(raw.x.equal(0).and(equipment.z.greaterThanEqual(DUSTER_FRONT.bare)).and(equipment.z.lessThan(DUSTER_FRONT.tshirt)))),()=>{selected.assign(origamiProfiles.skin);});
       If(sleeve.and(outfit.equal(3).or(outfit.equal(4))),()=>{selected.assign(origamiProfiles!.outerwear);});
       const resolved=float(0).toVar();If(this.graphics!.surfaceEncoding.greaterThan(0),()=>{resolved.assign(this.graphics!.humanProfileNode(selected,attribute('aShape','vec4').w.div(32).floor(),raw.y));});
       return vec4(raw.xyz,resolved);
@@ -893,7 +899,28 @@ export class PawnLayer {
       // anonymous position/region varyings; its interpolation is unchanged.
       return varying(vec4(attribute('position','vec3'),region),'v_pawnBloodBind');
     })():undefined;
-    const baseColor = Fn(()=>{const traits=origamiTraits??pawnFragmentTraits;const fragmentBone=traits.x,fragmentDye=traits.y;const tint=mix(attribute('color','vec3'),attribute('aTint','vec3'),fragmentDye.equal(1).select(float(1),float(0))).toVar();
+    // Palette and garment choice are uniform across each authored face. Resolve
+    // them before interpolation, leaving fragment-dependent blood and grain
+    // in the existing colour pass.
+    const origamiPigment=this.referenceRig?varying(Fn(()=>{
+      const traits=attribute('pawnRigTraits','vec4'),tint=attribute('color','vec3').toVar();
+      const equipment=attribute('aEquipment','vec4'),pigments=attribute('aTint','vec3'),dye=traits.y;
+      const sleeve=traits.x.equal(2).or(traits.x.equal(3));
+      const outerSleeve=sleeve.and(dye.equal(1)).and(equipment.y.equal(3).or(equipment.y.equal(4)));
+      If(outerSleeve.or(dye.equal(ORIGAMI_DUSTER_DYE)).or(dye.equal(ORIGAMI_PARKA_DYE)).or(dye.equal(PARKA_HOOD_DYE)).or(dye.equal(PLATE_ARMOR_DYE)).or(dye.equal(ORIGAMI_RECON_ARMOR_DYE)),()=>{
+        tint.assign(unpackPigment(pigments.y));
+      }).ElseIf(dye.equal(1).or(dye.equal(-3)),()=>{tint.assign(unpackPigment(pigments.x));});
+      If(traits.x.greaterThanEqual(4).and(dye.equal(0)),()=>{tint.assign(unpackPigment(pigments.z));});
+      If(traits.z.equal(origamiProfiles.hat),()=>{tint.assign(unpackPigment(equipment.w));});
+      If(dye.equal(2).or(equipment.y.equal(2).and(sleeve)),()=>{tint.assign(attribute('aSkin','vec3'));});
+      If(dye.equal(-2),()=>{
+        const word=equipment.z.fract().mul(65536).round(),code=word.sub(1).toUint();
+        If(word.greaterThan(0),()=>{tint.assign(vec3(code.shiftRight(uint(10)),code.shiftRight(uint(5)).bitAnd(uint(31)),code.bitAnd(uint(31))).div(31));});
+      });
+      If(dye.greaterThanEqual(100),()=>{tint.assign(attribute('aHairBlood','vec4').xyz);});
+      return tint;
+    })(),'v_pawnBasePigment').setInterpolation('flat'):undefined;
+    const baseColor = Fn(()=>{const traits=origamiTraits??pawnFragmentTraits;const fragmentBone=traits.x,fragmentDye=traits.y;const tint=(origamiPigment??mix(attribute('color','vec3'),attribute('aTint','vec3'),fragmentDye.equal(1).select(float(1),float(0)))).toVar();
       If(fragmentDye.equal(SPEAR_DYE272),()=>{
         const material=attribute('aEquipment','vec4').x.fract().mul(8).round();
         for(const [index,item]of SPEAR_ITEMS_272.entries()){const c=new THREE.Color(spearColor272(item));If(material.equal(index+1),()=>{tint.mulAssign(vec3(c.r,c.g,c.b));});}
@@ -906,28 +933,29 @@ export class PawnLayer {
         const material=attribute('aEquipment','vec4').x.fract().mul(8).round();
         for(const [index,item]of MACE_ITEMS_269.entries()){const c=new THREE.Color(maceColor269(item));If(material.equal(index+1),()=>{tint.mulAssign(vec3(c.r,c.g,c.b));});}
       });
-      {const wool=new THREE.Color(0xb3c0ba);If(fragmentDye.equal(TUQUE_DYE).and(attribute('aEquipment','vec4').z.greaterThan(7.5)),()=>{tint.assign(vec3(wool.r,wool.g,wool.b));});}
-      If(fragmentDye.equal(PLATE_ARMOR_DYE),()=>{tint.assign(attribute('aTint','vec3'));});
-      for(const [index,hex] of SIMPLE_HELMET_COLORS267.entries()){const color=new THREE.Color(hex);If(fragmentDye.equal(SIMPLE_HELMET_DYE).and(attribute('aEquipment','vec4').w.fract().mul(16).round().equal(index+1)),()=>{tint.assign(vec3(color.r,color.g,color.b));});}
-      If(fragmentDye.equal(-3).or(fragmentDye.equal(PARKA_HOOD_DYE)),()=>{ tint.assign(attribute('aTint','vec3')); });
-      if(this.referenceRig)If(fragmentDye.equal(ORIGAMI_DUSTER_DYE).or(fragmentDye.equal(ORIGAMI_PARKA_DYE)),()=>{tint.assign(attribute('aTint','vec3'));});
-      If(attribute('aEquipment','vec4').y.equal(2).and(fragmentBone.greaterThanEqual(2)).and(fragmentBone.lessThanEqual(3)),()=>{ tint.assign(attribute('aSkin','vec3')); });
-      If(fragmentDye.equal(2),()=>{ tint.assign(attribute('aSkin','vec3')); });
-      If(fragmentDye.greaterThanEqual(100),()=>{ tint.assign(attribute('aHairBlood','vec4').xyz); });
-      const legs=fragmentBone.greaterThanEqual(4).and(fragmentDye.equal(0)),pants=attribute('aEquipment','vec4').w.floor();
-      {const color=new THREE.Color(0xa0b2b5);If(fragmentDye.equal(FLAK_HELMET_DYE).and(attribute('aEquipment','vec4').w.fract().greaterThan(.25)),()=>{tint.assign(vec3(color.r,color.g,color.b));});}
-      const cloth=new THREE.Color(0xd8c8a2),leather=new THREE.Color(0xad8a61);
-      If(legs.and(pants.equal(1)),()=>{ tint.assign(vec3(cloth.r,cloth.g,cloth.b)); });
-      If(legs.and(pants.equal(2)),()=>{ tint.assign(vec3(leather.r,leather.g,leather.b)); });
-      {const color=new THREE.Color(0xa88b63);If(legs.and(pants.equal(3)),()=>{ tint.assign(vec3(color.r,color.g,color.b)); });}
-      {const color=new THREE.Color(0x839ac5);If(legs.and(pants.equal(4)),()=>{ tint.assign(vec3(color.r,color.g,color.b)); });}
-      {const color=new THREE.Color(0xc3a375);If(legs.and(pants.equal(5)),()=>{ tint.assign(vec3(color.r,color.g,color.b)); });}
-      {const color=new THREE.Color(0xb3c0ba);If(legs.and(pants.equal(6)),()=>{ tint.assign(vec3(color.r,color.g,color.b)); });}
-      {const color=new THREE.Color(0xb26422);If(legs.and(pants.equal(7)),()=>{ tint.assign(vec3(color.r,color.g,color.b)); });}
-      {const color=new THREE.Color(0x707070);If(legs.and(pants.equal(8)),()=>{ tint.assign(vec3(color.r,color.g,color.b)); });}
-      {const color=new THREE.Color(0xcecece);If(legs.and(pants.equal(9)),()=>{tint.assign(vec3(color.r,color.g,color.b));});}
-      {const color=new THREE.Color(0xb1b1b1);If(legs.and(pants.equal(10)),()=>{tint.assign(vec3(color.r,color.g,color.b));});}
-      {const word=attribute('aEquipment','vec4').z.fract().mul(65536).round(),code=word.sub(1);If(fragmentDye.equal(-2).and(word.greaterThan(0)),()=>{tint.assign(vec3(code.div(1024).floor().div(31),code.div(32).floor().mod(32).div(31),code.mod(32).div(31)));});}
+      if(!this.referenceRig){
+        {const wool=new THREE.Color(0xb3c0ba);If(fragmentDye.equal(TUQUE_DYE).and(attribute('aEquipment','vec4').z.greaterThan(7.5)),()=>{tint.assign(vec3(wool.r,wool.g,wool.b));});}
+        If(fragmentDye.equal(PLATE_ARMOR_DYE),()=>{tint.assign(attribute('aTint','vec3'));});
+        for(const [index,hex] of SIMPLE_HELMET_COLORS267.entries()){const color=new THREE.Color(hex);If(fragmentDye.equal(SIMPLE_HELMET_DYE).and(attribute('aEquipment','vec4').w.fract().mul(16).round().equal(index+1)),()=>{tint.assign(vec3(color.r,color.g,color.b));});}
+        If(fragmentDye.equal(-3).or(fragmentDye.equal(PARKA_HOOD_DYE)),()=>{ tint.assign(attribute('aTint','vec3')); });
+        If(attribute('aEquipment','vec4').y.equal(2).and(fragmentBone.greaterThanEqual(2)).and(fragmentBone.lessThanEqual(3)),()=>{ tint.assign(attribute('aSkin','vec3')); });
+        If(fragmentDye.equal(2),()=>{ tint.assign(attribute('aSkin','vec3')); });
+        const legs=fragmentBone.greaterThanEqual(4).and(fragmentDye.equal(0)),pants=attribute('aEquipment','vec4').w.floor();
+        {const color=new THREE.Color(0xa0b2b5);If(fragmentDye.equal(FLAK_HELMET_DYE).and(attribute('aEquipment','vec4').w.fract().greaterThan(.25)),()=>{tint.assign(vec3(color.r,color.g,color.b));});}
+        const cloth=new THREE.Color(0xd8c8a2),leather=new THREE.Color(0xad8a61);
+        If(legs.and(pants.equal(1)),()=>{ tint.assign(vec3(cloth.r,cloth.g,cloth.b)); });
+        If(legs.and(pants.equal(2)),()=>{ tint.assign(vec3(leather.r,leather.g,leather.b)); });
+        {const color=new THREE.Color(0xa88b63);If(legs.and(pants.equal(3)),()=>{ tint.assign(vec3(color.r,color.g,color.b)); });}
+        {const color=new THREE.Color(0x839ac5);If(legs.and(pants.equal(4)),()=>{ tint.assign(vec3(color.r,color.g,color.b)); });}
+        {const color=new THREE.Color(0xc3a375);If(legs.and(pants.equal(5)),()=>{ tint.assign(vec3(color.r,color.g,color.b)); });}
+        {const color=new THREE.Color(0xb3c0ba);If(legs.and(pants.equal(6)),()=>{ tint.assign(vec3(color.r,color.g,color.b)); });}
+        {const color=new THREE.Color(0xb26422);If(legs.and(pants.equal(7)),()=>{ tint.assign(vec3(color.r,color.g,color.b)); });}
+        {const color=new THREE.Color(0x707070);If(legs.and(pants.equal(8)),()=>{ tint.assign(vec3(color.r,color.g,color.b)); });}
+        {const color=new THREE.Color(0xcecece);If(legs.and(pants.equal(9)),()=>{tint.assign(vec3(color.r,color.g,color.b));});}
+        {const color=new THREE.Color(0xb1b1b1);If(legs.and(pants.equal(10)),()=>{tint.assign(vec3(color.r,color.g,color.b));});}
+        {const word=attribute('aEquipment','vec4').z.fract().mul(65536).round(),code=word.sub(1);If(fragmentDye.equal(-2).and(word.greaterThan(0)),()=>{tint.assign(vec3(code.div(1024).floor().div(31),code.div(32).floor().mod(32).div(31),code.mod(32).div(31)));});}
+      }
+      if(!this.referenceRig)If(fragmentDye.greaterThanEqual(100),()=>{ tint.assign(attribute('aHairBlood','vec4').xyz); });
       const stage=attribute('aShape','vec4').x.div(10).floor().mod(10);
       {const red=new THREE.Color(0x965f58);If(stage.equal(1),()=>{ tint.assign(mix(tint,vec3(red.r,red.g,red.b),.7)); });}
       {const bone=new THREE.Color(0xc9bd9b),dark=new THREE.Color(0x554e43);
@@ -961,7 +989,7 @@ export class PawnLayer {
         // its genuine material/trim pigments as ratios to the steel recipe;
         // reference skin, hair, garments and face receive no RGB multiplier.
         If(weapon,()=>{pigment.mulAssign(baseColor.div(vec3(steel.r,steel.g,steel.b)));});
-        const tool=dye.lessThanEqual(-30).and(dye.greaterThanEqual(-32)),trim=dye.equal(ORIGAMI_RECON_ARMOR_DYE).or(dye.equal(RECON_HELMET_DYE)).or(tool);
+        const tool=dye.lessThanEqual(WORK_TOOL.axe).and(dye.greaterThanEqual(WORK_TOOL.hammer)),trim=dye.equal(ORIGAMI_RECON_ARMOR_DYE).or(dye.equal(RECON_HELMET_DYE)).or(tool);
         If(trim.and(origamiTraits.z.equal(profiles.steel)),()=>{pigment.mulAssign(attribute('color','vec3').div(vec3(steel.r,steel.g,steel.b)));});
         If(stage.equal(1).and(weapon.not()),()=>{pigment.assign(mix(pigment,vec3(red.r,red.g,red.b),.7));});
         If(stage.greaterThan(1.5),()=>{
@@ -1110,6 +1138,25 @@ export class PawnLayer {
     this.group.add(this.partialCargoMesh);
   }
 
+  private placeOrigamiWeapon(animated:THREE.Node<'vec3'>,motion:THREE.Node<'vec4'>,reach:THREE.Node<'float'>,recoil:THREE.Node<'float'>,
+    pose:(probe:{bone:0|3;point:THREE.Node<'vec3'>})=>THREE.Node<'vec3'>):void {
+    const dye=pawnDyeNode(true),code=attribute('aEquipment','vec4').x.floor();
+    const matches=(predicate:(weapon:typeof RESIDENT_WEAPON_VISUALS269[number])=>THREE.Node<'bool'>)=>
+      RESIDENT_WEAPON_VISUALS269.reduce((mask,weapon)=>mask.or(predicate(weapon)),dye.equal(-999));
+    If(matches(weapon=>dye.equal(weapon.dye)),()=>{
+      If(matches(weapon=>dye.equal(weapon.dye).and(code.equal(weapon.equipment))),()=>{
+        const flags=origamiEquipmentFlagsNode(motion.z,motion.y,reach,recoil),anchor=vec3(0).toVar();
+        If(flags.held.greaterThan(.5),()=>{anchor.assign(pose({bone:3,point:vec3(...ORIGAMI_EQUIPMENT_HAND)}));}).Else(()=>{
+          const slung=matches(weapon=>ORIGAMI_WEAPON_BIND[weapon.item].sling?dye.equal(weapon.dye):dye.equal(-999));
+          anchor.assign(pose({bone:0,point:slung.select(vec3(...ORIGAMI_EQUIPMENT_SLING),vec3(...ORIGAMI_EQUIPMENT_BELT))}));
+        });
+        for(const weapon of RESIDENT_WEAPON_VISUALS269)If(dye.equal(weapon.dye),()=>{
+          animated.assign(origamiEquipmentPositionNode(weapon.item,positionLocal,anchor,flags));
+        });
+      }).Else(()=>{animated.assign(vec3(0));});
+    });
+  }
+
   /** Cached rig coefficients replace every animated trig/clock expression;
    * static morphology and visibility still use the live encoded streams. */
   private cachedPawnPosition(probe?:{bone:0|3;point:THREE.Node<'vec3'>}):THREE.Node<'vec3'> {
@@ -1117,7 +1164,7 @@ export class PawnLayer {
       const bone=probe?float(probe.bone):pawnBoneNode(this.referenceRig),dye=pawnDyeNode(this.referenceRig),motion=vec4(0,this.animationCache.cell(4).z,this.animationCache.cell(4).y,0),probeTraits=probe?{bone,dye:float(2)}:undefined;
       const pose=pawnPresentationPose({travelTime:this.travelTime,blend:this.blend});
       const bindPivot=probe?probe.bone===3?vec3(ORIGAMI_HUMAN_BIND.shoulderX,ORIGAMI_HUMAN_BIND.shoulderY,0):vec3(0,ORIGAMI_HUMAN_BIND.hipY,0):attribute('bindPivot','vec3');
-      const pivot=pawnMorph(bindPivot,this.referenceRig,probeTraits),local=pawnMorph(probe?.point??positionLocal,this.referenceRig,probeTraits).sub(pivot).toVar();
+      const morphology=pawnMorphProfile(),pivot=pawnMorph(bindPivot,this.referenceRig,probeTraits,morphology),local=pawnMorph(probe?.point??positionLocal,this.referenceRig,probeTraits,morphology).sub(pivot).toVar();
       // Gesture cells (actor-idle-gestures.ts): 5 = lean cos/sin, head turn cos/sin; 6 = wiggle cos/sin, chest.
       const gestureBody=this.animationCache.cell(5),gestureRest=this.animationCache.cell(6);
       If(bone.equal(1),()=>{const x=local.x.toVar();local.x.assign(x.mul(gestureBody.z).add(local.z.mul(gestureBody.w)));local.z.assign(local.z.mul(gestureBody.z).sub(x.mul(gestureBody.w)));});
@@ -1131,18 +1178,12 @@ export class PawnLayer {
         If(bone.lessThan(3.5),()=>{const y=animated.y.sub(this.humanBind.hip).toVar(),z=animated.z.toVar();animated.y.assign(y.mul(.91).sub(z.mul(.42)).add(this.humanBind.crouchHip));animated.z.assign(y.mul(.42).add(z.mul(.91)).add(this.humanBind.crouchZ));});
         animated.assign(mix(upright,animated,crouch));});
       const post=this.animationCache.cellAt(float(16).add(bone));animated.y.addAssign(post.x);animated.z.addAssign(post.y);
-      If(motion.z.greaterThan(2.5).and(motion.z.lessThan(3.5)),()=>{If(bone.greaterThan(5.5),()=>{animated.y.addAssign(this.humanBind.kneeSpan);animated.z.addAssign(this.humanBind.kneeSpan);});animated.y.addAssign(WORLD_SCALE.stoolHeight/PAWN_MODEL_SCALE-this.humanBind.seatedHip);});
+      If(motion.z.greaterThan(2.5).and(motion.z.lessThan(3.5)),()=>{If(bone.greaterThan(5.5),()=>{animated.y.addAssign(this.humanBind.kneeSpan);animated.z.addAssign(this.humanBind.kneeSpan);});animated.y.addAssign(this.seatedHipLift(morphology.dimensions.w));});
       If(motion.z.equal(10).and(bone.lessThan(3.5)),()=>{const y=animated.y.sub(this.humanBind.kneelHip).toVar(),z=animated.z.toVar();animated.y.assign(y.mul(.82).sub(z.mul(.57)).add(this.humanBind.kneelHip));animated.z.assign(y.mul(.57).add(z.mul(.82)));});
       if(probe)return animated;
       const shooting=motion.z.equal(7).or(motion.z.equal(15)),recoil=this.animationCache.cell(3).z;
       if(this.referenceRig){
-        const equipmentVertex=RESIDENT_WEAPON_VISUALS269.reduce((matches,weapon)=>matches.or(dye.equal(weapon.dye)),dye.equal(-999));
-        If(equipmentVertex,()=>{
-          const hand=this.cachedPawnPosition({bone:3,point:vec3(...ORIGAMI_EQUIPMENT_HAND)}).toVar(),sling=dye.equal(-4).or(dye.equal(-9)).or(dye.equal(SPEAR_DYE272)).or(dye.equal(-16)).or(dye.equal(-17)).or(dye.equal(RECURVE_BOW_DYE326)).or(dye.equal(GREATBOW_DYE326)).or(dye.lessThanEqual(CHAIN_SHOTGUN_DYE342).and(dye.greaterThanEqual(SNIPER_RIFLE_DYE342)));
-          const stowed=this.cachedPawnPosition({bone:0,point:sling.select(vec3(...ORIGAMI_EQUIPMENT_SLING),vec3(...ORIGAMI_EQUIPMENT_BELT))}).toVar();
-          for(const weapon of RESIDENT_WEAPON_VISUALS269)If(dye.equal(weapon.dye),()=>{animated.assign(origamiEquipmentPositionNode(weapon.item,positionLocal,hand,stowed,motion.z,motion.y,this.animationCache.cell(3).w,recoil));});
-        });
-        for(const weapon of RESIDENT_WEAPON_VISUALS269)If(dye.equal(weapon.dye).and(attribute('aEquipment','vec4').x.floor().notEqual(weapon.equipment)),()=>{animated.assign(vec3(0));});
+        this.placeOrigamiWeapon(animated,motion,this.animationCache.cell(3).w,recoil,probe=>this.cachedPawnPosition(probe));
       }else for(const weapon of RESIDENT_WEAPON_VISUALS269){const isWeapon=dye.equal(weapon.dye),along=positionLocal.y.sub(.68),across=positionLocal.x.sub(.205),depth=positionLocal.z;
         if(weapon.item==='short-bow'||weapon.item==='recurve-bow'||weapon.item==='greatbow'){
           If(isWeapon,()=>{animated.assign(vec3(depth.mul(.30).add(across).add(.13),depth.mul(.78).add(along.mul(.12)).add(.84),along.mul(.8).add(.25)));});
@@ -1161,8 +1202,8 @@ export class PawnLayer {
       If(motion.z.equal(1).or(motion.z.equal(5)).or(motion.z.equal(POSE_SLEEP)).or(motion.z.equal(POSE_DEAD)),()=>{const y=animated.y.toVar();animated.y.assign(animated.z.add(.19));animated.z.assign(float(this.humanBind.lieCenter).sub(y));});
       If(motion.z.equal(POSE_DEAD),()=>{animated.z.assign(animated.z.mul(.78));});
       If(motion.z.equal(6),()=>{const x=animated.x.toVar(),y=animated.y.toVar(),z=animated.z.toVar();animated.assign(vec3(float(this.humanBind.lieCenter).sub(y),z.add(.19+.95/PAWN_MODEL_SCALE),x.add(.3)));});
-      const equipment=attribute('aEquipment','vec4'),worn=equipment.z.floor(),helmet=worn.greaterThan(1.5),recon=worn.greaterThan(3.5).and(worn.lessThan(5.5)),tuque=worn.greaterThan(5.5).and(worn.lessThan(9.5));
-      If(dye.equal(-3).and(this.referenceRig?equipment.y.notEqual(2):equipment.y.notEqual(2).and(equipment.y.notEqual(3))),()=>{animated.assign(vec3(0));});
+      const equipment=attribute('aEquipment','vec4'),apparelFlags=equipment.z.toUint(),worn=this.referenceRig?apparelFlags.bitAnd(uint(15)).toFloat():apparelFlags.toFloat(),helmet=worn.greaterThan(1.5),recon=worn.greaterThan(3.5).and(worn.lessThan(5.5)),tuque=worn.greaterThan(5.5).and(worn.lessThan(9.5));
+      If(dye.equal(-3).and(this.referenceRig?equipment.y.notEqual(2).and(apparelFlags.bitAnd(uint(TRIBAL_HEM_FLAG)).equal(0)):equipment.y.notEqual(2).and(equipment.y.notEqual(3))),()=>{animated.assign(vec3(0));});
       if(this.referenceRig){If(dye.equal(ORIGAMI_DUSTER_DYE).and(equipment.y.notEqual(3)).or(dye.equal(ORIGAMI_PARKA_DYE).and(equipment.y.notEqual(4))),()=>{animated.assign(vec3(0));});}
       If(dye.equal(-2).and(worn.mod(2).lessThan(.5)),()=>{animated.assign(vec3(0));});
       If(dye.equal(FLAK_HELMET_DYE).and(helmet.not().or(worn.greaterThan(3.5))),()=>{animated.assign(vec3(0));});
@@ -1173,15 +1214,14 @@ export class PawnLayer {
       If(dye.equal(TUQUE_DYE).and(tuque.not()),()=>{animated.assign(vec3(0));});
       If(dye.equal(COWBOY_HAT_DYE353).and(worn.lessThan(11.5).or(worn.greaterThan(13.5))),()=>{animated.assign(vec3(0));});
       If(dye.equal(BOWLER_HAT_DYE353).and(worn.lessThan(13.5).or(worn.greaterThan(15.5))),()=>{animated.assign(vec3(0));});
-      If(dye.equal(PARKA_HOOD_DYE).and(equipment.y.notEqual(4).or(helmet)),()=>{animated.assign(vec3(0));});
+      If(dye.equal(PARKA_HOOD_DYE).and(equipment.y.notEqual(4).or(this.referenceRig?helmet.or(apparelFlags.bitAnd(uint(JACKET_FLAG)).notEqual(0)):helmet)),()=>{animated.assign(vec3(0));});
       const face=motion.z.equal(POSE_DEAD).select(float(PAWN_EYE_CROSS),motion.z.equal(POSE_SLEEP).or(this.animationCache.cell(3).y.greaterThan(.5)).select(float(PAWN_EYE_CLOSED),float(PAWN_EYE_OPEN)));
       If(dye.greaterThanEqual(PAWN_EYE_OPEN).and(dye.lessThanEqual(PAWN_EYE_CROSS)).and(dye.notEqual(face)),()=>{animated.assign(vec3(0));});
       If(recon.and(dye.greaterThanEqual(PAWN_EYE_OPEN)).and(dye.lessThanEqual(PAWN_EYE_CROSS)),()=>{animated.assign(vec3(0));});
       If(hiddenAppearancePart(this.referenceRig),()=>{animated.assign(vec3(0));});
-      if(this.referenceRig){const tool=dye.lessThanEqual(-30).and(dye.greaterThanEqual(-32));If(tool.and(dye.notEqual(attribute('aMotion','vec4').y).or(attribute('aCargo','vec4').x.abs().greaterThan(.5))),()=>{animated.assign(vec3(0));});}
-      const mask=attribute('aShape','vec4').x.div(100).floor();
-      for(const limb of HUMAN_LIMB_VISUALS){const member=limb.bones.reduce((matches,id)=>matches.or(bone.equal(id)),bone.equal(-1));If(member.and(mask.div(limb.bit).floor().mod(2).greaterThan(.5)),()=>{animated.assign(vec3(0));});}
-      If(helmet.and(dye.greaterThanEqual(100)).and(dye.lessThan(200)),()=>{animated.assign(vec3(0));});
+      if(this.referenceRig){const tool=dye.lessThanEqual(WORK_TOOL.axe).and(dye.greaterThanEqual(WORK_TOOL.hammer));If(tool.and(dye.notEqual(attribute('aMotion','vec4').y).or(attribute('aCargo','vec4').x.abs().greaterThan(.5))),()=>{animated.assign(vec3(0));});}
+      If(absentPawnLimb(bone),()=>{animated.assign(vec3(0));});
+      If(helmet.and(dye.greaterThanEqual(100)).and(dye.lessThan(200)).and(this.referenceRig?recon.or(dye.notEqual(106).and(dye.notEqual(108)).and(dye.notEqual(109))):helmet),()=>{animated.assign(vec3(0));});
       If(recon.and(dye.greaterThanEqual(200)),()=>{animated.assign(vec3(0));});
       If(attribute('aShape','vec4').x.div(10).floor().mod(10).greaterThan(1.5),()=>{If(dye.lessThan(0).or(dye.greaterThanEqual(100)),()=>{animated.assign(vec3(0));});animated.x.assign(animated.x.mul(.78));});
       const wx=animated.x.toVar();animated.x.assign(wx.mul(gestureRest.x).add(animated.z.mul(gestureRest.y)));animated.z.assign(animated.z.mul(gestureRest.x).sub(wx.mul(gestureRest.y)));
@@ -1472,13 +1512,23 @@ export class PawnLayer {
       scratchColor.setHex(look.color??(isColonist(pawn)?pawnBaseColor(pawn.id):pawn.visitor&&!world.visitors?.groups.find(g=>g.id===pawn.visitor!.group)?.hostile?0x77958f:0xb74736));
       if(pawn.state==='dead')scratchColor.setHex(0x73756c);
       tint.setXYZ(index, scratchColor.r, scratchColor.g, scratchColor.b);
+      const baseColor=scratchColor.getHex(),shirtColor=look.shirtColor383??identity.skinColor;
+      const outerColor=look.outerColor383??look.reconColor383??baseColor;
+      const hatColor=look.hatColor383??0x8c5832,pantsColor=look.pantsColor383??ORIGAMI_PANTS_COLORS[0];
       if(this.graphics){
-        const hat=look.simpleHelmet?(SIMPLE_HELMET_COLORS267[look.simpleHelmetMaterial-1]??0x8c5832):look.reconHelmet?APPAREL['recon-helmet'].color:look.helmet?(look.plasteelHelmet?0xa0b2b5:APPAREL['flak-helmet'].color):look.tuque===2?0xb3c0ba:look.tuque===1?APPAREL['cloth-tuque'].color:look.hatColor353??0x8c5832;
-        const vestCode=(look.vestTintCode??0)-1,vest=vestCode<0?APPAREL['flak-vest'].color:scratchVestColor.setRGB(Math.floor(vestCode/1024)/31,Math.floor(vestCode/32)%32/31,vestCode%32/31).getHex();
-        const row=this.graphics.registerHumanAppearance({skin:identity.skinColor,hair:identity.hairColor,shirt:look.shirtColor383??scratchColor.getHex(),outerwear:look.outerColor383??scratchColor.getHex(),pants:look.pantsColor383??ORIGAMI_PANTS_COLORS[look.pants]??ORIGAMI_PANTS_COLORS[0],hat:look.hatColor383??hat,vest:look.vestTintColor??vest,reconArmor:look.reconColor383??APPAREL['recon-armor'].color,plate:scratchColor.getHex()});
+        const pigments={skin:identity.skinColor,hair:identity.hairColor,shirt:shirtColor,outerwear:outerColor,pants:pantsColor,hat:hatColor,
+          vest:look.vestTintColor??APPAREL['flak-vest'].color,reconArmor:look.reconColor383??APPAREL['recon-armor'].color,plate:baseColor};
+        const row=this.graphics.registerHumanAppearance(pigments);
         shape.setW(index,variant[3]+row*32);
       }
-      equipment.setXYZW(index,equipmentCode,look.silhouette,(look.vest?1:0)+(look.simpleHelmet?10:look.reconHelmet?4:look.helmet?2:look.tuque===2?8:look.tuque===1?6:look.hat353===1?12:look.hat353===2?14:0)+(look.vestTintCode??0)/65536,look.pants+(look.simpleHelmet?look.simpleHelmetMaterial/16:look.plasteelHelmet?.5:0));
+      if(this.referenceRig){
+        tint.setXYZ(index,packPawnPigment(scratchColor.setHex(shirtColor)),packPawnPigment(scratchColor.setHex(outerColor)),packPawnPigment(scratchColor.setHex(pantsColor)));
+      }
+      const headgear=apparelHeadgearCode(look);
+      const front=look.tribal?TRIBAL_HEM_FLAG:look.tshirt?DUSTER_FRONT.tshirt:look.shirt?0:DUSTER_FRONT.bare;
+      const layers=this.referenceRig?(look.silhouette===3?front:0)+(look.jacket?JACKET_FLAG:0):0;
+      const pigmentOrLegacy=this.referenceRig?packPawnPigment(scratchColor.setHex(hatColor)):look.pants+(look.simpleHelmet?look.simpleHelmetMaterial/16:look.plasteelHelmet?.5:0);
+      equipment.setXYZW(index,equipmentCode,look.silhouette,headgear+layers+(look.vest?1:0)+(look.vestTintCode??0)/65536,pigmentOrLegacy);
       }
       this.refreshOrigamiEquipmentSignal(pawn,index);
       // Full owns every appearance scalar; frontier equipment only changes

@@ -69,11 +69,26 @@ describe('Origami humans use the actual supplied colonist artwork',()=>{
     actual.forEach(part=>part.geometry.dispose());
   });
 
-  it('uses source coat and hair pieces only as real duster and existing hair identities',()=>{
-    const sheriff=buildOriginal({role:'sheriff'}),sheriffMeshes=meshes(sheriff),medic=buildOriginal({role:'medic'}),medicMeshes=meshes(medic),actual=origamiHumanParts(true,true,true,true);
-    comparePart(actual.find(part=>part.id==='apparel-duster-left')!,sheriffMeshes[1]);
-    comparePart(actual.find(part=>part.id==='apparel-duster-right')!,sheriffMeshes[2]);
-    comparePart(actual.find(part=>part.id==='apparel-duster-back')!,sheriffMeshes[3]);
+  it('preserves the reference hair identities and opens a separated duster over the vest',()=>{
+    const medic=buildOriginal({role:'medic'}),medicMeshes=meshes(medic),actual=origamiHumanParts(true,true,true,true);
+    const bounds=(id:string)=>{
+      const part=actual.find(p=>p.id===id)!;part.geometry.computeBoundingBox();
+      return part.geometry.boundingBox!.clone().translate(new THREE.Vector3(...part.at));
+    };
+    const shirt=bounds('reference-torso'),vest=bounds('apparel-flak-vest'),left=bounds('apparel-duster-left'),right=bounds('apparel-duster-right'),back=bounds('apparel-duster-back');
+    expect(right.min.x-left.max.x).toBeGreaterThan(.18);
+    expect(vest.max.z).toBeGreaterThan(shirt.max.z);
+    expect(right.max.z).toBeGreaterThan(vest.max.z);
+    expect(back.min.z).toBeLessThan(vest.min.z);
+    const topEdge=(id:string)=>{
+      const part=actual.find(p=>p.id===id)!,vertices=part.geometry.getAttribute('position');
+      return Math.max(...Array.from({length:vertices.count},(_,i)=>vertices.getY(i)>0?vertices.getX(i)+part.at[0]:-Infinity));
+    };
+    expect(vest.max.x).toBeLessThan(topEdge('apparel-duster-right'));
+    expect(vest.max.x).toBeLessThan(topEdge('apparel-duster-back'));
+    expect(vest.max.y).toBeLessThan(shirt.max.y);
+    expect(shirt.max.y).toBeLessThan(right.max.y);
+    expect(right.max.y).not.toBeCloseTo(back.max.y,3);
     // Find the source medic's crown and bun by their source local dimensions
     // and world center, independent of the production hair array.
     const at=(mesh:RefMesh,y:number,z:number)=>Math.abs(mesh.matrixWorld.elements[13]-y)<1e-9&&Math.abs(mesh.matrixWorld.elements[14]-z)<1e-9;
@@ -85,7 +100,7 @@ describe('Origami humans use the actual supplied colonist artwork',()=>{
     expect(actual.filter(part=>part.id.startsWith('apparel-duster-')&&part.dye===ORIGAMI_DUSTER_DYE)).toHaveLength(3);
     expect(actual.filter(part=>part.id.startsWith('weapon-')).some(part=>part.dye===ORIGAMI_DUSTER_DYE||part.dye===ORIGAMI_PARKA_DYE)).toBe(false);
     expect(actual.some(part=>part.dye===ORIGAMI_PARKA_DYE)).toBe(true);
-    actual.forEach(part=>part.geometry.dispose());disposeOriginal(sheriff);disposeOriginal(medic);
+    actual.forEach(part=>part.geometry.dispose());disposeOriginal(medic);
   });
 
   it('packs real source geometry, source UV and paint profile into the existing eight-bone batch',()=>{

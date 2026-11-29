@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { pawnGeometry,FLAK_HELMET_DYE,PLATE_ARMOR_DYE,SIMPLE_HELMET_DYE,TUQUE_DYE,RECON_HELMET_DYE,PAWN_EYE_OPEN,PAWN_EYE_CLOSED,PAWN_EYE_CROSS } from '../render/pawn-geometry';
 import { BODY_PROPORTIONS, appearanceShape } from '../render/pawn-appearance-shape';
-import type { apparelAppearance } from '../render/character-apparel';
+import { apparelHeadgearCode,uncoveredHair,type apparelAppearance } from '../render/character-apparel';
 import type { PawnAppearance } from '../sim/pawn-appearance';
 import type { Pawn } from '../sim/types';
 import { weaponVisual,RESIDENT_WEAPON_VISUALS269 } from '../render/weapon-shape';
@@ -15,7 +15,8 @@ import {isSpearItem272,spearColor272} from '../sim/spear-content-272';
 import {isLongswordItem270,longswordColor270} from '../sim/longsword-content-270';
 import {MACE_DYE269} from '../render/mace-parts269';
 import {isMaceItem269,maceColor269} from '../sim/mace-content-269';
-import {humanDetailChart,humanChartSvg,humanDetailUv} from '../render/human-tailoring';
+import {WORK_TOOL} from '../render/origami/work-tools';
+import {humanDetailChart,humanChartSvg,humanDetailUv,TSHIRT_PAINT_OUTFIT} from '../render/human-tailoring';
 
 type ApparelLook = ReturnType<typeof apparelAppearance>;
 export type PortraitExpression = 'awake' | 'sleep' | 'dead';
@@ -72,12 +73,12 @@ function visible(face: Face, variant: readonly [number, number, number, number],
   if (dye === PAWN_EYE_CLOSED) return !look.reconHelmet && expression==='sleep';
   if (dye === PAWN_EYE_CROSS) return !look.reconHelmet && expression==='dead';
   if (dye >= 200) return !look.reconHelmet && !!(variant[3] & (1 << (dye - 200)));
-  if (dye >= 100) return !look.helmet && !look.tuque && !look.hat353 && !!(variant[2] & (1 << (dye - 100)));
+  if (dye >= 100) return uncoveredHair(dye,apparelHeadgearCode(look)) && !!(variant[2] & (1 << (dye - 100)));
   if (dye === -2) return look.vest;
-  if (dye === -3) return look.silhouette === 2;
+  if (dye === -3) return look.tribal && (look.silhouette === 2 || look.silhouette === 3);
   if (dye === ORIGAMI_DUSTER_DYE) return look.silhouette === 3;
   if (dye === ORIGAMI_PARKA_DYE) return look.silhouette === 4;
-  if (dye === -6) return look.silhouette === 4 && !look.helmet && !look.tuque && !look.hat353;
+  if (dye === -6) return look.silhouette === 4 && !look.jacket && apparelHeadgearCode(look)===0;
   if (dye === TUQUE_DYE) return !!look.tuque;
   if (dye === COWBOY_HAT_DYE353) return look.hat353 === 1;
   if (dye === BOWLER_HAT_DYE353) return look.hat353 === 2;
@@ -87,7 +88,7 @@ function visible(face: Face, variant: readonly [number, number, number, number],
   if (dye === ORIGAMI_RECON_ARMOR_DYE) return look.silhouette === 5;
   if (dye === RECON_HELMET_DYE) return look.reconHelmet;
   if (RESIDENT_WEAPON_VISUALS269.some(weapon=>weapon.dye===dye)) return dye === weaponDye;
-  if (dye <= -30 && dye >= -32) return false; // No work activity in a still portrait.
+  if (dye <= WORK_TOOL.axe && dye >= WORK_TOOL.hammer) return false; // No work activity in a still portrait.
   return dye >= 0;
 }
 
@@ -98,12 +99,14 @@ function colorOf(face: Face, appearance: PawnAppearance, look: ApparelLook): num
   if(face.dye===FLAK_HELMET_DYE)return look.hatColor383??(look.plasteelHelmet?0xa0b2b5:face.color);
   if (face.dye === TUQUE_DYE) return look.hatColor383??(look.tuque===2?0xb3c0ba:0xd8c8a2);
   if ((face.dye === COWBOY_HAT_DYE353 || face.dye === BOWLER_HAT_DYE353) && face.color !== 0x2f2a26) return look.hatColor353 ?? face.color;
-  if (face.dye === RECON_HELMET_DYE) return look.hatColor383??face.color;
+  if (face.dye === RECON_HELMET_DYE) return face.color===0x879da4?look.hatColor383??face.color:face.color;
   if (face.dye === ORIGAMI_RECON_ARMOR_DYE) return look.reconColor383??face.color;
   if (face.dye >= 100) return appearance.hairColor;
   if (face.dye === 2 || look.silhouette === 2 && (face.bone === 2 || face.bone === 3)) return appearance.skinColor;
-  if (face.dye === 1) return look.shirtColor383??look.color??0x789082;
-  if (face.dye === -3 || face.dye === -6 || face.dye===ORIGAMI_DUSTER_DYE || face.dye===ORIGAMI_PARKA_DYE) return look.outerColor383??look.color??0x789082;
+  if (face.dye === 1 && face.bone===0 && look.silhouette===3 && !look.shirt && !look.tribal) return appearance.skinColor;
+  if (face.dye === 1) return (face.bone===2||face.bone===3?look.outerColor383:undefined)??look.shirtColor383??look.color??appearance.skinColor;
+  if (face.dye === -3) return look.shirtColor383??appearance.skinColor;
+  if (face.dye === -6 || face.dye===ORIGAMI_DUSTER_DYE || face.dye===ORIGAMI_PARKA_DYE) return look.outerColor383??face.color;
   if (face.bone >= 4 && face.dye===0 && look.pants) return look.pantsColor383??([0, 0xd8c8a2, 0xad8a61, 0xa88b63, 0x839ac5, 0xc3a375,0xb3c0ba,0xb26422,0x707070,0xcecece,0xb1b1b1][look.pants] ?? face.color);
   return face.color;
 }
@@ -165,6 +168,7 @@ function makeSvg(appearance: PawnAppearance, look: ApparelLook, weaponItem: stri
   const polygons: { z: number; art: string }[] = [];
   const shaded = new Map<string, string>();
   const painted=new Map<string,string>(),clips:string[]=[];
+  const front=look.tribal?2:look.tshirt?TSHIRT_PAINT_OUTFIT:look.shirt?1:0;
   for (const face of faces()) {
     if (!visible(face, variant, look, weaponDye, expression,limbMask)) continue;
     const placed = face.points.map(p => posedPoint(p, face.bone, variant, face.dye));
@@ -180,7 +184,8 @@ function makeSvg(appearance: PawnAppearance, look: ApparelLook, weaponItem: stri
     if (!fill) { fill = '#' + new THREE.Color(base).multiplyScalar(light).getHexString(); shaded.set(key, fill); }
     const coordinates=points.map(p=>`${round(p[0])},${round(p[1])}`).join(' ');
     let art=`<polygon points="${coordinates}" fill="${fill}" stroke="${fill}" stroke-width=".2"/>`;
-    const chart=humanDetailChart(face.dye,face.bone,look.silhouette,...face.points[0],...face.normal);
+    const outfit=look.silhouette===3&&face.bone===0?front:look.silhouette;
+    const chart=humanDetailChart(face.dye,face.bone,outfit,...face.points[0],...face.normal);
     // Details below a few portrait pixels disappear naturally. Avoid separate
     // clipped SVG paths for tiny eye/nose/trim triangles.
     const projectedArea=Math.abs((points[1]![0]-points[0]![0])*(points[2]![1]-points[0]![1])-(points[2]![0]-points[0]![0])*(points[1]![1]-points[0]![1]))/2;

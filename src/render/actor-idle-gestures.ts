@@ -148,7 +148,7 @@ const sel=(o:GestureOps,c:GestureExpr,a:GestureExpr|number,b:GestureExpr|number)
 export const GESTURE_SLOW_RATE=2*Math.PI*6/102.4;
 
 /** Activity codes (aMotion.y) of the presentation gestures. Negative values
- * never show a work tool (tools are -30..-32) and never trigger the generic
+ * never show a work tool (tools are -30..-33) and never trigger the generic
  * positive-activity arm gesture. Reading keeps its published code 14, which
  * also opens the held novel. */
 export const HUMAN_GESTURE=Object.freeze({tableGame:-41,television:-42,chat:-43,viewArt:-44,downed:-45,eat:-46,reading:14});
@@ -245,14 +245,14 @@ export function humanGesture(o:GestureOps,i:HumanGestureInput):HumanGesture {
   const viewArt={torso:b.mul(.02),head:s(1).mul(.05).add(-.10),arm2:b.mul(.01).add(.38),arm3:b.mul(-.01).add(.38),lean:o.lit(.03),yaw:o.sin(t.add(p.mul(1.4))).mul(.16)};
   // Eating: a bite every cycle, the head meets the hand.
   const bite=s(4).max(0);
-  const meal={torso:o.lit(0),head:bite.mul(.10).add(.14),arm2:sel(o,loaded,cargoArm,-1.0),arm3:sel(o,loaded,cargoArm,bite.mul(-.5).add(-1.25)),lean:sel(o,seated,.10,.05),yaw:o.lit(0)};
+  const meal={torso:o.lit(0),head:bite.mul(.16).add(.14),arm2:sel(o,loaded,-1.26,-.8),arm3:bite.mul(-.46).add(-1.23),lean:sel(o,seated,.10,.05),yaw:o.lit(0)};
   // Reading: the book held still, eyes down, a page turned now and then.
   const page=smooth(o,.86,1,s(1,.4));
   const read={torso:o.lit(0),head:b.mul(.01).add(.34),arm2:sel(o,loaded,cargoArm,b.mul(.015).add(-1.18)),
     arm3:sel(o,loaded,cargoArm,o.lit(-1.18)).sub(page.mul(.28)),lean:sel(o,seated,.08,.04),yaw:o.sin(t.add(p)).mul(.05)};
   // Seated at a bench: the craft cadence of the activity, leaning in.
   const cadence=sel(o,code.equal(2),8,sel(o,code.equal(3),5,11)),breadth=sel(o,code.equal(2),.62,sel(o,code.equal(3),.33,.54)),offset=sel(o,code.equal(3),.99,.87);
-  const benchWork={torso:o.lit(0),head:s(7).mul(.02).add(.22),arm2:o.sin(t.mul(cadence).add(p)).mul(breadth).sub(offset),
+  const benchWork={torso:o.lit(0),head:s(7).mul(.02).add(.22),arm2:o.sin(t.mul(cadence).add(p)).mul(breadth).mul(.42).sub(offset),
     arm3:o.sin(t.mul(cadence).add(p).add(1.25)).mul(breadth).sub(offset),lean:o.lit(.12),yaw:o.lit(0)};
   // Choose the branch.
   const useIdle=standing.and(code.equal(0)),useRest=seated.and(code.equal(0));

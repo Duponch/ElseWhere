@@ -52,25 +52,25 @@ export function habitatParts(world: World): Placement[] {
         add(0, seat, 0, 0.62, 0.10, 0.62);
         for (const dx of [-0.23, 0.23]) for (const dz of [-0.23, 0.23]) add(dx, seat / 2, dz, 0.08, seat, 0.08, trim);
         // Orientation zero faces +z; the backrest belongs behind that face.
-        add(0, 0.51, -0.25, 0.58, 0.42, 0.08, trim);
+        add(0, 0.66, -0.25, 0.58, 0.42, 0.08, trim);
         break;
       }
       case 'armchair': {
-        const seat = WORLD_SCALE.stoolHeight - 0.07;
+        const seat = 0.38;
         add(0, seat, 0.03, 0.78, 0.14, 0.78, trim);
-        for (const dx of [-0.31, 0.31]) add(dx, 0.38, 0.04, 0.15, 0.36, 0.72);
+        for (const dx of [-0.31, 0.31]) add(dx, 0.53, 0.04, 0.15, 0.36, 0.72);
         for (const dx of [-0.29, 0.29]) for (const dz of [-0.28, 0.28]) add(dx, seat / 2, dz, 0.10, seat, 0.10, trim);
-        add(0, 0.54, -0.31, 0.76, 0.50, 0.12, trim);
+        add(0, 0.69, -0.31, 0.76, 0.50, 0.12, trim);
         break;
       }
       case 'couch': {
         // Schema 365: the two-seat couch, two cushions on one frame (local X is its long side).
-        const seat = WORLD_SCALE.stoolHeight - 0.12;
+        const seat = 0.33;
         add(0, seat, 0.03, 1.78, 0.14, 0.78, trim);
-        for (const dx of [-0.45, 0.45]) add(dx, WORLD_SCALE.stoolHeight - 0.04, 0.06, 0.84, 0.08, 0.66);
-        for (const dx of [-0.91, 0.91]) add(dx, 0.38, 0.04, 0.15, 0.36, 0.72);
+        for (const dx of [-0.45, 0.45]) add(dx, 0.41, 0.06, 0.84, 0.08, 0.66);
+        for (const dx of [-0.91, 0.91]) add(dx, 0.53, 0.04, 0.15, 0.36, 0.72);
         for (const dx of [-0.82, 0.82]) for (const dz of [-0.28, 0.28]) add(dx, seat / 2, dz, 0.10, seat, 0.10, trim);
-        add(0, 0.54, -0.31, 1.76, 0.50, 0.12, trim);
+        add(0, 0.69, -0.31, 1.76, 0.50, 0.12, trim);
         break;
       }
       case 'end-table': {
@@ -189,24 +189,24 @@ export function habitatPartsForStructure(structure: Structure): Placement[] {
       add(0, seat, 0, 0.62, 0.10, 0.62);
       for (const dx of [-0.23, 0.23]) for (const dz of [-0.23, 0.23]) add(dx, seat / 2, dz, 0.08, seat, 0.08, trim);
       // Orientation zero faces +z; the backrest belongs behind that face.
-      add(0, 0.51, -0.25, 0.58, 0.42, 0.08, trim);
+      add(0, 0.66, -0.25, 0.58, 0.42, 0.08, trim);
       break;
     }
     case 'armchair': {
-      const seat = WORLD_SCALE.stoolHeight - 0.07;
+      const seat = 0.38;
       add(0, seat, 0.03, 0.78, 0.14, 0.78, trim);
-      for (const dx of [-0.31, 0.31]) add(dx, 0.38, 0.04, 0.15, 0.36, 0.72);
+      for (const dx of [-0.31, 0.31]) add(dx, 0.53, 0.04, 0.15, 0.36, 0.72);
       for (const dx of [-0.29, 0.29]) for (const dz of [-0.28, 0.28]) add(dx, seat / 2, dz, 0.10, seat, 0.10, trim);
-      add(0, 0.54, -0.31, 0.76, 0.50, 0.12, trim);
+      add(0, 0.69, -0.31, 0.76, 0.50, 0.12, trim);
       break;
     }
     case 'couch': {
-      const seat = WORLD_SCALE.stoolHeight - 0.12;
+      const seat = 0.33;
       add(0, seat, 0.03, 1.78, 0.14, 0.78, trim);
-      for (const dx of [-0.45, 0.45]) add(dx, WORLD_SCALE.stoolHeight - 0.04, 0.06, 0.84, 0.08, 0.66);
-      for (const dx of [-0.91, 0.91]) add(dx, 0.38, 0.04, 0.15, 0.36, 0.72);
+      for (const dx of [-0.45, 0.45]) add(dx, 0.41, 0.06, 0.84, 0.08, 0.66);
+      for (const dx of [-0.91, 0.91]) add(dx, 0.53, 0.04, 0.15, 0.36, 0.72);
       for (const dx of [-0.82, 0.82]) for (const dz of [-0.28, 0.28]) add(dx, seat / 2, dz, 0.10, seat, 0.10, trim);
-      add(0, 0.54, -0.31, 1.76, 0.50, 0.12, trim);
+      add(0, 0.69, -0.31, 1.76, 0.50, 0.12, trim);
       break;
     }
     case 'end-table': {

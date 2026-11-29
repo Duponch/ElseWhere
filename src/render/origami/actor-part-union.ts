@@ -1,12 +1,15 @@
 import * as THREE from 'three/webgpu';
 import {RESIDENT_WEAPON_VISUALS269} from '../weapon-shape';
+import {uncoveredHair} from '../character-apparel';
+import {JACKET_FLAG,TRIBAL_HEM_FLAG} from '../pawn-apparel-bits';
+import {WORK_TOOL} from './work-tools';
 
 type Attribute=THREE.BufferAttribute|THREE.InterleavedBufferAttribute;
 export type ActorUnionKind='human'|'animal';
 const weaponByDye=new Map<number,number>(RESIDENT_WEAPON_VISUALS269.map(weapon=>[weapon.dye,weapon.equipment]));
 const humanDyes=Object.freeze([...new Set([
  ...Array.from({length:15},(_,i)=>100+i),...Array.from({length:5},(_,i)=>200+i),
- -3,-40,-41,-2,-7,-11,-12,-42,-8,-10,-6,...weaponByDye.keys(),-30,-31,-32,
+ -3,-40,-41,-2,-7,-11,-12,-42,-8,-10,-6,...weaponByDye.keys(),...Object.values(WORK_TOOL),
  // Schema 353 hats, appended: earlier gate bits keep their index.
  -43,-44,
 ])]);
@@ -19,13 +22,15 @@ export interface ActorPartRun {readonly first:number;readonly count:number;reado
 function required(geometry:THREE.BufferGeometry,name:string):Attribute {const value=geometry.getAttribute(name);if(!value)throw new Error(`Actor union requires existing ${name}`);return value;}
 function ownerCount(count:number,...attributes:Attribute[]):void {if(!Number.isInteger(count)||count<0||attributes.some(a=>count>a.count))throw new Error('Actor union owner count exceeds the actual encoded streams');}
 function humanVisible(dye:number,stage:number,hair:number,beard:number,weapon:number,outfit:number,worn:number,activity:number,cargo:number):boolean {
+ const flags=worn;
+ worn%=TRIBAL_HEM_FLAG;
  const helmet=worn>1.5,recon=worn>3.5&&worn<5.5,tuque=worn>5.5&&worn<9.5;
  if(stage>1.5&&(dye<0||dye>=100))return false;
- if(dye>=100&&dye<=114)return !helmet&&Math.floor(hair/2**(dye-100))%2>.5;
+ if(dye>=100&&dye<=114)return uncoveredHair(dye,worn)&&Math.floor(hair/2**(dye-100))%2>.5;
  if(dye>=200&&dye<=204)return !recon&&Math.floor(beard/2**(dye-200))%2>.5;
  const equipment=weaponByDye.get(dye);if(equipment!==undefined)return weapon===equipment;
  switch(dye){
-  case -3:return outfit===2;
+  case -3:return outfit===2||(Math.floor(flags/TRIBAL_HEM_FLAG)%2===1&&outfit===3);
   case -40:return outfit===3;
   case -41:return outfit===4;
   case -2:return worn%2>=.5;
@@ -37,8 +42,8 @@ function humanVisible(dye:number,stage:number,hair:number,beard:number,weapon:nu
   case -10:return tuque;
   case -43:return worn>11.5&&worn<13.5;
   case -44:return worn>13.5&&worn<15.5;
-  case -6:return outfit===4&&!helmet;
-  case -30:case -31:case -32:return dye===activity&&Math.abs(cargo)<=.5;
+  case -6:return outfit===4&&!helmet&&flags%(JACKET_FLAG*2)<JACKET_FLAG;
+  case WORK_TOOL.axe:case WORK_TOOL.pickaxe:case WORK_TOOL.sickle:case WORK_TOOL.hammer:return dye===activity&&Math.abs(cargo)<=.5;
   default:return true;
  }
 }

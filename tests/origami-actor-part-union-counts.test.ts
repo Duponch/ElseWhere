@@ -8,6 +8,7 @@ import {origamiAnimalPresentationGeometry} from '../src/render/origami/animal-ge
 import {createRigBrushGeometry} from '../src/render/origami/rig-brush';
 import {HAIR_MASKS,BEARD_MASKS} from '../src/render/pawn-appearance-shape';
 import {RESIDENT_WEAPON_VISUALS269} from '../src/render/weapon-shape';
+import {WORK_TOOL} from '../src/render/origami/work-tools';
 
 type Row={hair:number;beard:number;weapon:number;outfit:number;worn:number;activity:number};
 const empty:Row={hair:0,beard:0,weapon:0,outfit:0,worn:0,activity:0};
@@ -17,8 +18,8 @@ function owners(rows:readonly Row[]):THREE.InstancedBufferGeometry {
  for(const [name,array]of [['aShape',shape],['aEquipment',equipment],['aMotion',motion],['aCargo',new Float32Array(rows.length*4)]] as const)g.setAttribute(name,new THREE.InstancedBufferAttribute(array,4));g.instanceCount=rows.length;return g;
 }
 function common(count:number):Row[]{const hair=[HAIR_MASKS.short,HAIR_MASKS.swept,HAIR_MASKS.bun],beard=[BEARD_MASKS.none,BEARD_MASKS.moustache,BEARD_MASKS.goatee];return Array.from({length:count},(_,i)=>({...empty,hair:hair[i%3]!,beard:beard[i%3]!,weapon:[1,2,0][i%3]!,outfit:[1,3,4][i%3]!,worn:[0,1,6][i%3]!}));}
-function diverse(count:number):Row[]{const hair=Object.values(HAIR_MASKS),beard=Object.values(BEARD_MASKS);return Array.from({length:count},(_,i)=>({...empty,hair:hair[i%hair.length]!,beard:beard[i%beard.length]!,weapon:i%8,outfit:i%7,worn:i%12,activity:[0,-30,-31,-32][i%4]!}));}
-function allGates(count:number):Row[]{const required=[{...empty,hair:32767,beard:31},...RESIDENT_WEAPON_VISUALS269.map(w=>({...empty,weapon:w.equipment})),...[2,3,4,5,6].map(outfit=>({...empty,outfit})),...[1,2,4,6,10].map(worn=>({...empty,worn})),...[-30,-31,-32].map(activity=>({...empty,activity}))];return Array.from({length:count},(_,i)=>required[i%required.length]!);}
+function diverse(count:number):Row[]{const hair=Object.values(HAIR_MASKS),beard=Object.values(BEARD_MASKS),tools=[0,...Object.values(WORK_TOOL)];return Array.from({length:count},(_,i)=>({...empty,hair:hair[i%hair.length]!,beard:beard[i%beard.length]!,weapon:i%8,outfit:i%7,worn:i%12,activity:tools[i%tools.length]!}));}
+function allGates(count:number):Row[]{const required=[{...empty,hair:32767,beard:31},...RESIDENT_WEAPON_VISUALS269.map(w=>({...empty,weapon:w.equipment})),...[2,3,4,5,6].map(outfit=>({...empty,outfit})),...[1,2,4,6,10].map(worn=>({...empty,worn})),...Object.values(WORK_TOOL).map(activity=>({...empty,activity}))];return Array.from({length:count},(_,i)=>required[i%required.length]!);}
 function facts(union:ActorPartUnionIndex,count:number){return {residentVertices:union.sourceVertexCount,sourceIndexEntries:union.stats.sourceIndexEntries,selectedIndexEntries:union.stats.selectedIndexEntries,sourceReferencedVertices:union.stats.sourceReferencedVertices,selectedReferencedVertices:union.stats.selectedReferencedVertices,sourceElementInputs:union.stats.sourceIndexEntries*count,selectedElementInputs:union.stats.selectedIndexEntries*count,indexPatches:union.stats.indexPatches};}
 
 test('records bounded real-factory submission counts without claiming GPU invocations or elapsed performance',()=>{

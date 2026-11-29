@@ -55,9 +55,10 @@ export function origamiEquipmentFlags(state:OrigamiEquipmentState):Flags<number>
  const held=[0,7,8,15,17].includes(state.pose)&&Math.abs(state.cargo)<=.5&&state.activity>=0&&state.activity!==14&&Math.floor((state.limbMask??0)/2)%2===0&&(bits>=2||shooting);
  return {held:Number(held),attack:Number(held&&(state.pose===8||state.pose===17)&&bits%2===1),shooting:Number(shooting),handle:Number([7,8,12].includes(state.activity)),sweep:Number([10,11].includes(state.activity)),reach:state.reach,recoil:state.recoil};
 }
-function nodeFlags(pose:Node<'float'>,activity:Node<'float'>,equipment:Node<'float'>,cargo:Node<'float'>,reach:Node<'float'>,recoil:Node<'float'>):Flags<Node<'float'>> {
+export function origamiEquipmentFlagsNode(pose:Node<'float'>,activity:Node<'float'>,reach:Node<'float'>,recoil:Node<'float'>):Flags<Node<'float'>> {
+ const equipment=attribute('aEquipment','vec4').x,cargo=attribute('aCargo','vec4').x;
  const bits=equipment.fract().mul(64).floor().mod(8),shooting=pose.equal(7).or(pose.equal(15));
- const allowed=[0,7,8,15,17].reduce((yes,id)=>yes.or(pose.equal(id)),pose.equal(-999));
+ const allowed=shooting.or(pose.equal(0)).or(pose.equal(8)).or(pose.equal(17));
  const rightPresent=attribute('aShape','vec4').x.div(100).floor().div(2).floor().mod(2).lessThan(.5);
  const held=allowed.and(cargo.abs().lessThanEqual(.5)).and(activity.greaterThanEqual(0)).and(activity.notEqual(14)).and(rightPresent).and(bits.greaterThanEqual(2).or(shooting));
  const asFloat=(value:Node<'bool'>)=>value.select(float(1),float(0));
@@ -68,7 +69,7 @@ interface Arithmetic<T>{n(value:number):T;add(a:T,b:T):T;sub(a:T,b:T):T;mul(a:T,
 /** One rigid placement kernel serves actual TSL and numerical geometry
  * contracts. The grip subtraction is authored once; no separate strike path
  * can move it away from the supplied real hand anchor. */
-function place<T>(m:Arithmetic<T>,kind:OrigamiWeaponKind,point:Triple<T>,hand:Triple<T>,stowed:Triple<T>,f:Flags<T>):Triple<T> {
+function place<T>(m:Arithmetic<T>,kind:OrigamiWeaponKind,point:Triple<T>,anchor:Triple<T>,f:Flags<T>):Triple<T> {
  const {n,add,sub,mul,div,sin,cos,sqrt}=m,config=ORIGAMI_WEAPON_BIND[kind];
  const mix=(a:T,b:T,t:T)=>add(a,mul(sub(b,a),t));
  const cross=(a:Triple<T>,b:Triple<T>):Triple<T>=>[sub(mul(a[1],b[2]),mul(a[2],b[1])),sub(mul(a[2],b[0]),mul(a[0],b[2])),sub(mul(a[0],b[1]),mul(a[1],b[0]))];
@@ -87,12 +88,15 @@ function place<T>(m:Arithmetic<T>,kind:OrigamiWeaponKind,point:Triple<T>,hand:Tr
  // Concrete pistols/knives have a reversed bind Y. Reverse the transverse
  // coordinate too, retaining handedness and outward triangle winding.
  const local:Triple<T>=[sub(mul(sub(point[1],n(.68)),n(config.sign)),n(config.grip[0]/PAWN_MODEL_SCALE)),sub(point[2],n(config.grip[1]/PAWN_MODEL_SCALE)),sub(mul(sub(point[0],n(.205)),n(config.sign)),n(config.grip[2]/PAWN_MODEL_SCALE))];
- return [0,1,2].map(i=>add(mix(stowed[i]!,hand[i]!,f.held),add(add(mul(axis[i]!,local[0]),mul(up[i]!,local[1])),mul(side[i]!,local[2])))) as unknown as Triple<T>;
+ return [0,1,2].map(i=>add(anchor[i]!,add(add(mul(axis[i]!,local[0]),mul(up[i]!,local[1])),mul(side[i]!,local[2])))) as unknown as Triple<T>;
 }
 const numbers:Arithmetic<number>={n:x=>x,add:(a,b)=>a+b,sub:(a,b)=>a-b,mul:(a,b)=>a*b,div:(a,b)=>a/b,sin:Math.sin,cos:Math.cos,sqrt:Math.sqrt,abs:Math.abs,gt:(a,b)=>Number(a>b)};
 const nodes:Arithmetic<Node<'float'>>={n:value=>float(value),add:(a,b)=>a.add(b),sub:(a,b)=>a.sub(b),mul:(a,b)=>a.mul(b),div:(a,b)=>a.div(b),sin:a=>a.sin(),cos:a=>a.cos(),sqrt:a=>a.sqrt(),abs:a=>a.abs(),gt:(a,b)=>a.greaterThan(b).select(float(1),float(0))};
-export function origamiEquipmentPoint(kind:OrigamiWeaponKind,point:Point,hand:Point,stowed:Point,state:OrigamiEquipmentState):Point{return place(numbers,kind,point,hand,stowed,origamiEquipmentFlags(state));}
-export function origamiEquipmentPositionNode(kind:OrigamiWeaponKind,point:Node<'vec3'>,hand:Node<'vec3'>,stowed:Node<'vec3'>,pose:Node<'float'>,activity:Node<'float'>,reach:Node<'float'>,recoil:Node<'float'>):Node<'vec3'> {
+export function origamiEquipmentPoint(kind:OrigamiWeaponKind,point:Point,hand:Point,stowed:Point,state:OrigamiEquipmentState):Point{
+ const flags=origamiEquipmentFlags(state);
+ return place(numbers,kind,point,flags.held?hand:stowed,flags);
+}
+export function origamiEquipmentPositionNode(kind:OrigamiWeaponKind,point:Node<'vec3'>,anchor:Node<'vec3'>,flags:Flags<Node<'float'>>):Node<'vec3'> {
  const tuple=(value:Node<'vec3'>):Triple<Node<'float'>>=>[value.x,value.y,value.z];
- return vec3(...place(nodes,kind,tuple(point),tuple(hand),tuple(stowed),nodeFlags(pose,activity,attribute('aEquipment','vec4').x,attribute('aCargo','vec4').x,reach,recoil)));
+ return vec3(...place(nodes,kind,tuple(point),tuple(anchor),flags));
 }

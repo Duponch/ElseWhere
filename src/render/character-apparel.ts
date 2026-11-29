@@ -10,6 +10,12 @@ import type { World,MaterialPile } from '../sim/types';
 import {TSHIRT_PAINT_OUTFIT} from './human-tailoring';
 
 const activeColor383=(p:MaterialPile|undefined)=>p?.apparel?.activeColor383?activeApparelColorHex383(p.apparel.activeColor383):undefined;
+const garmentColor=(p:MaterialPile|undefined)=>p?activeColor383(p)??APPAREL[p.item as ApparelItem].color:undefined;
+
+export function uncoveredHair(dye:number,worn:number):boolean {
+  const headgear=worn-worn%2;
+  return headgear===0||headgear!==4&&(dye===106||dye===108||dye===109);
+}
 
 /** One snapshot projection for map and portraits; no render-owned inventory. */
 export function apparelProjection(world:World):ReadonlyMap<number,readonly MaterialPile[]> {
@@ -27,10 +33,14 @@ export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
   const plate=pieces.find(p=>isSmithingApparel267(p.item)&&p.item.endsWith('-plate-armor'));
   const simple=pieces.find(p=>isSmithingApparel267(p.item)&&p.item.endsWith('-simple-helmet'));
   const recon=pieces.find(p=>p.item==='recon-armor'),top=plate??recon??outer??tribal??shirt,definition=top?APPAREL[top.item as ApparelItem]:undefined;
-  const topColor=activeColor383(top),shirtColor=activeColor383(shirt??tribal),outerColor=activeColor383(outer),pantsColor=activeColor383(pants),hatColor=activeColor383(simple??hat??tuque??pieces.find(p=>p.item==='recon-helmet'||p.item==='flak-helmet'||p.item==='plasteel-flak-helmet'));
+  const topColor=garmentColor(top),shirtColor=garmentColor(shirt??tribal),outerColor=garmentColor(outer),hatColor=garmentColor(simple??hat??tuque??pieces.find(p=>p.item==='recon-helmet'||p.item==='flak-helmet'||p.item==='plasteel-flak-helmet'));
   const vestActive=vest?.apparel?.activeColor383,vestTint=vestActive??vest?.apparel?.birthColor;
   const pantsTint=pants?.apparel?.activeColor383??pants?.apparel?.birthColor;
-  return {shirt:!!shirt,tribal:!!tribal,vest:pieces.some(p=>p.item==='flak-vest')&&!outer&&!plate,
+  const pantsColor=pantsTint?activeColor383(pants)??startingApparelTintHex256(pantsTint):garmentColor(pants);
+  const jacket=!!outer&&APPAREL[outer.item as ApparelItem].family==='jacket';
+  const vestVisible=!!vest&&(!outer||APPAREL[outer.item as ApparelItem].family==='duster')&&!plate&&!recon;
+  return {shirt:!!shirt,tribal:!!tribal,jacket,tshirt:!!shirt&&APPAREL[shirt.item as ApparelItem].family==='tshirt',
+    vest:vestVisible,
     helmet:!!simple||pieces.some(p=>p.item==='flak-helmet'||p.item==='plasteel-flak-helmet'||p.item==='recon-helmet'),
     plateArmor:!!plate,simpleHelmet:!!simple,simpleHelmetColor:simple?hatColor??APPAREL[simple.item as ApparelItem].color:undefined,
     simpleHelmetMaterial:simple?SIMPLE_HELMET_ITEMS267.indexOf(simple.item as typeof SIMPLE_HELMET_ITEMS267[number])+1:0,
@@ -40,12 +50,14 @@ export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
     hat353:hat?(APPAREL[hat.item as ApparelItem].family==='cowboy-hat'?1:2):0,hatColor353:hat?hatColor??APPAREL[hat.item as ApparelItem].color:undefined,
     silhouette:plate?6:recon?5:outer?(definition!.family==='parka'||definition!.family==='jacket'?4:3):tribal?2:shirt?(definition?.family==='tshirt'?TSHIRT_PAINT_OUTFIT:1):0,
     pants:pants?(pants.item==='flak-pants'?(pantsTint?(pantsTint.r===Math.fround(.62)?9:10):8):(['cloth','light-leather','plainleather','bluefur','camelhide','muffalo-wool','foxfur'].indexOf(legacyPantsMaterial308(APPAREL[pants.item as ApparelItem].material??'cloth'))+1)):0,
-    ...(vestTint&&!outer?{vestTintCode:packStartingApparelTint256(vestTint),vestTintColor:vestActive?activeApparelColorHex383(vestActive):startingApparelTintHex256(vestTint)}:{}),
+    ...(vestVisible&&vestTint?{vestTintCode:packStartingApparelTint256(vestTint),vestTintColor:vestActive?activeApparelColorHex383(vestActive):startingApparelTintHex256(vestTint)}:{}),
     ...(shirtColor===undefined?{}:{shirtColor383:shirtColor}),...(outerColor===undefined?{}:{outerColor383:outerColor}),...(pantsColor===undefined?{}:{pantsColor383:pantsColor}),...(hatColor===undefined?{}:{hatColor383:hatColor}),...(recon?.apparel?.activeColor383?{reconColor383:activeApparelColorHex383(recon.apparel.activeColor383)}:{}),
     color:topColor??definition?.color,signature:pieces.map(p=>p.item+(p.apparel?.birthColor?':'+Object.values(p.apparel.birthColor).join(','):'')+(p.apparel?.activeColor383?':active:'+Object.values(p.apparel.activeColor383).join(','):'')).sort().join(' '),description:pieces.map(apparelLabel).join(', ')||'Aucun vêtement équipé'};
 }
-/** Mutually exclusive codes preserve every historical equipment integer.
- * Simple helmet pigment occupies exact sixteenths in the existing pants word. */
+export function apparelHeadgearCode(look:ReturnType<typeof apparelAppearance>):number {
+  return look.simpleHelmet?10:look.reconHelmet?4:look.helmet?2:look.tuque===2?8:look.tuque===1?6:look.hat353===1?12:look.hat353===2?14:0;
+}
+/** Stable material order used by the legacy equipment codes and the catalogue. */
 export const SIMPLE_HELMET_ITEMS267=['steel-simple-helmet','plasteel-simple-helmet','uranium-simple-helmet','silver-simple-helmet','gold-simple-helmet'] as const;
 export const SIMPLE_HELMET_COLORS267=Object.freeze(SIMPLE_HELMET_ITEMS267.map(item=>APPAREL[item].color));
 export const APPAREL_CARGO:Readonly<Record<ApparelItem,number>>=Object.freeze({

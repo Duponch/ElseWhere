@@ -2,6 +2,12 @@ import type { Cell,Job,Pawn,StructureKind } from '../sim/types';
 
 /** Values 0–10 are the existing locomotion, rest and combat poses. */
 export const WORK_POSE = { mine:11, chop:12, build:13, craft:14, ground:16, groundMelee:17 } as const;
+/** Arm pitch is in the same actor-local frame as the tool grip. Positive
+ * stroke is contact, negative stroke is the wind-up. */
+export const WORK_SWING = {
+  rate:11, lag:1.05, mine:[.68,.97], chop:[.79,1.10], build:[.53,.94],
+  free:[.20,.48], head:[.075,.04],
+} as const;
 
 /** The already produced meal is in the ordinary cargo rig during recovery.
  * Only the persisted collect phase authorizes facing the service port. */

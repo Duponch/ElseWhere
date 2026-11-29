@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {attribute,texture} from 'three/tsl';
-import {PawnLayer} from '../render/PawnLayer';
+import {PawnLayer,packPawnPigment} from '../render/PawnLayer';
 import {WildlifeLayer} from '../render/WildlifeLayer';
 import {AnimationDetail} from '../render/AnimationDetail';
 import {withGraphicsStyle,type GraphicsStyleContext} from '../render/graphics-style';
@@ -8,6 +8,7 @@ import {BODY_TYPES,HEAD_TYPES,HAIR_STYLES,BEARD_STYLES} from '../sim/pawn-appear
 import {HAIR_MASKS,BEARD_MASKS,HAIR_PARTS,BEARD_PARTS} from '../render/pawn-appearance-shape';
 import {APPAREL,type ApparelItem} from '../sim/apparel-rules';
 import {SIMPLE_HELMET_ITEMS267,SIMPLE_HELMET_COLORS267} from '../render/character-apparel';
+import {JACKET_FLAG} from '../render/pawn-apparel-bits';
 import {WEAPON_VISUALS,weaponVisual} from '../render/weapon-shape';
 import {MACE_ITEMS_269} from '../sim/mace-content-269';
 import {LONGSWORD_ITEMS_270} from '../sim/longsword-content-270';
@@ -21,6 +22,7 @@ import {scytherGeometry} from '../render/scyther-geometry';
 import {OwnedStrokeModel} from '../render/surfaces/OwnedStrokeModel';
 import {naturalStroke} from '../render/surfaces/NaturalSurfaceModels';
 import {createMechanicalSurfaceTexture} from '../render/mechanical-surface-art';
+import {WORK_TOOL} from '../render/origami/work-tools';
 import {encodeOrigamiEquipment} from '../render/origami/equipment-pose';
 import {rangedMechGeometry} from '../render/ranged-mech-geometry';
 import {material} from '../render/primitives';
@@ -63,7 +65,7 @@ function clothingPreview(id:ApparelItem,index:number):HumanPreview {
   if(family==='tribalwear')result.silhouette=2;
   else if(family==='tshirt')result.silhouette=TSHIRT_PAINT_OUTFIT;
   else if(family==='duster')result.silhouette=3;
-  else if(family==='parka'||family==='jacket')result.silhouette=4;
+  else if(family==='parka'||family==='jacket'){result.silhouette=4;if(family==='jacket')result.flags=JACKET_FLAG;}
   else if(family==='pants')result.pants=Math.max(1,['cloth','light-leather','plainleather','bluefur','camelhide','muffalo-wool','foxfur'].indexOf(definition.material??'cloth')+1);
   else if(family==='tuque'){result.flags=id==='muffalo-wool-tuque'?8:6;result.hat=id==='muffalo-wool-tuque'?0xb3c0ba:definition.color;}
   else if(family==='cowboy-hat'||family==='bowler-hat'){result.flags=family==='cowboy-hat'?12:14;result.hat=definition.color;}
@@ -90,7 +92,7 @@ function humanPreviews():HumanPreview[] {
     for(const id of [...WEAPON_VISUALS.map(visual=>visual.item),MACE_ITEMS_269[0]!,LONGSWORD_ITEMS_270[0]!,SPEAR_ITEMS_272[0]!])rows.push({...baseHuman(`weapon-ready:${id}`,`Arme tenue · ${WEAPON_LABELS[id]}`),weapon:encodeOrigamiEquipment(weaponVisual(id)!.equipment,true),pose:['revolver','bolt-action-rifle','emp-launcher'].includes(id)?7:0,note:'Arme existante tenue à sa poignée ; pose fixe de présentation.'});
     for(const [id,activity]of [[MACE_ITEMS_269[0]!,6],[LONGSWORD_ITEMS_270[0]!,10],[SPEAR_ITEMS_272[0]!,13]] as const)rows.push({...baseHuman(`weapon-strike:${id}`,`Geste d’arme · ${WEAPON_LABELS[id]}`),weapon:encodeOrigamiEquipment(weaponVisual(id)!.equipment,true,true),pose:8,activity,phase:-.125,note:'Geste fixe de présentation : la poignée suit la main, sans ordre de combat créé.'});
   }
-  for(const [index,name]of ['Hache','Pioche','Faucille'].entries())rows.push({...baseHuman(`work-tool:${index}`,`Outil visuel · ${name}`),activity:[-30,-31,-32][index]!,note:'Outil de travail du modèle humain commun, présenté au repos.'});
+  for(const [index,name]of ['Hache','Pioche','Faucille','Marteau'].entries())rows.push({...baseHuman(`work-tool:${index}`,`Outil visuel · ${name}`),activity:Object.values(WORK_TOOL)[index]!,note:'Outil de travail du modèle humain commun, présenté au repos.'});
   return rows;
 }
 function palette(context:GraphicsStyleContext,row:HumanPreview):void {
@@ -114,10 +116,10 @@ function pawnSection(context:GraphicsStyleContext,id:string,label:string,rows:Hu
     const x=index%columns*4.2,z=Math.floor(index/columns)*4.8;
     write(geometry,'aFrom',index,[x,0,z,.12*Math.PI]);write(geometry,'aTo',index,[x,0,z,.12*Math.PI]);write(geometry,'aTravel',index,[0,0,0,0]);
     write(geometry,'aMotion',index,[0,row.activity,row.pose,row.phase??0]);write(geometry,'aCargo',index,[0,0,0,0]);
-    const tint=new THREE.Color(row.tint),skin=new THREE.Color(row.skin),hair=new THREE.Color(row.hair);
-    write(geometry,'aTint',index,tint.toArray());write(geometry,'aSkin',index,skin.toArray());write(geometry,'aHairBlood',index,[hair.r,hair.g,hair.b,0]);
+    const tint=packPawnPigment(new THREE.Color(row.tint)),skin=new THREE.Color(row.skin),hair=new THREE.Color(row.hair);
+    write(geometry,'aTint',index,[tint,tint,packPawnPigment(new THREE.Color(PANTS[Math.floor(row.pants)]??PANTS[0]))]);write(geometry,'aSkin',index,skin.toArray());write(geometry,'aHairBlood',index,[hair.r,hair.g,hair.b,0]);
     write(geometry,'aShape',index,[row.body+row.stage*10,row.head,row.hairMask,row.beardMask+(row.palette??0)*32]);
-    write(geometry,'aEquipment',index,[row.weapon,row.silhouette,row.flags,row.pants]);
+    write(geometry,'aEquipment',index,[row.weapon,row.silhouette,row.flags,packPawnPigment(new THREE.Color(row.hat??APPAREL['flak-helmet'].color))]);
     const bounds=new THREE.Box3(new THREE.Vector3(x-1.6,-.05,z-1.8),new THREE.Vector3(x+1.6,2.9,z+1.8));
     items.push(item(row.id,row.label,humanStatus(),bounds,[row.note,'Modèle partagé par les textures Pastel et Gouache ; cadrage large pour voir aussi les accessoires.'].filter(Boolean).join(' ')));
   });

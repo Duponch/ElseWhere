@@ -3,13 +3,15 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {ReentrantRenderer} from '../render/ReentrantRenderer';
 import {GraphicsStyleContext,withGraphicsStyle} from '../render/graphics-style';
 import {DEFAULT_GRAPHICS_STYLE_PREFERENCES,type GraphicsStyle} from '../ui3d/native-preferences';
-import {PawnLayer} from '../render/PawnLayer';
+import {PawnLayer,packPawnPigment} from '../render/PawnLayer';
 import {WildlifeLayer} from '../render/WildlifeLayer';
 import {AnimationDetail} from '../render/AnimationDetail';
 import {stageCatalogSharedSurfaces} from './asset-catalog-surface';
 import {HUMAN_ANIMATIONS,ANIMAL_ANIMATIONS,ANIMATION_GROUP_LABELS,type HumanAnimation,type AnimalAnimation} from '../render/animation-catalogue';
 import {ACTION_PARTICLES,familyInfo} from '../render/action-particle-catalogue';
 import {ANIMAL_SPECIES_IDS,ANIMAL_SPECIES} from '../sim/animal-species';
+import {encodeOrigamiEquipment} from '../render/origami/equipment-pose';
+import {weaponVisual} from '../render/weapon-shape';
 import {itemCargoKind} from '../render/item-presentation';
 import {downedWigglePhase,animalIdleProfile,HUMAN_GESTURE} from '../render/actor-idle-gestures';
 import {WORLD_SCALE} from '../world/scale';
@@ -89,8 +91,8 @@ for(const child of pawns.group.children)if(child!==pawnBody&&child!==cargoMesh&&
 person.instanceCount=1;cargoMesh.geometry.instanceCount=1;pawns.animationCache.ensureCapacity(1);
 {
   const palette=context.registerHumanAppearance({skin:0xe0b18d,hair:0x4a3222,shirt:0x3b6e8c,outerwear:0x3b6e8c,pants:0x3c424a,hat:0x8c5832,vest:0x8c5832,reconArmor:0x8c5832,plate:0x3b6e8c});
-  const tint=new THREE.Color(0x3b6e8c),skin=new THREE.Color(0xe0b18d),hair=new THREE.Color(0x4a3222);
-  write(person,'aTint',0,tint.toArray());write(person,'aSkin',0,skin.toArray());write(person,'aHairBlood',0,[hair.r,hair.g,hair.b,0]);
+  const tint=packPawnPigment(new THREE.Color(0x3b6e8c)),pants=packPawnPigment(new THREE.Color(0x3c424a)),skin=new THREE.Color(0xe0b18d),hair=new THREE.Color(0x4a3222);
+  write(person,'aTint',0,[tint,tint,pants]);write(person,'aSkin',0,skin.toArray());write(person,'aHairBlood',0,[hair.r,hair.g,hair.b,0]);
   write(person,'aShape',0,[0,0,HAIR_MASKS.short,palette*32]);write(person,'aEquipment',0,[0,1,0,0]);write(person,'aCargo',0,[0,0,0,0]);
 }
 invoke(pawns,'syncBodyInstances',person);scene.add(pawns.group);
@@ -134,7 +136,11 @@ function frame(focusY:number,distance:number):void {controls.target.set(0,focusY
 function select():void {
   const human=bodySelect.value==='human';edge={from:-2.5,to:2.5,start:(tick-origin)/TICKS_PER_SECOND,end:(tick-origin)/TICKS_PER_SECOND,phase:0};nextRepeat=0;
   pawns.group.visible=human;props.visible=human;for(const rig of rigs){const on=!human&&rig.species===bodySelect.value;rig.mesh.visible=on;rig.mesh.geometry.instanceCount=on?1:0;for(const c of rig.mesh.children)c.visible=on;}
-  if(human){const a=humanAction();write(person,'aCargo',0,[a.cargo?itemCargoKind(a.cargo):0,a.cargo?1:0,0,0]);invoke(pawns,'syncMainCargoKinds');invoke(pawns,'refreshBodyPartUnion',pawnBody.geometry);frame(a.pose===1||a.pose===5||a.pose===18||a.pose===19?.5:.95,4.6);}
+  if(human){const a=humanAction();
+    const weapon=a.id==='aim'||a.id==='shoot'?'bolt-action-rifle':a.id==='melee-strike'?'plasteel-knife':undefined;
+    write(person,'aEquipment',0,[encodeOrigamiEquipment(weaponVisual(weapon)?.equipment??0,!!weapon,a.id==='melee-strike'),1,0,0]);
+    write(person,'aMotion',0,[0,a.activity,a.pose,0]);
+    write(person,'aCargo',0,[a.cargo?itemCargoKind(a.cargo):0,a.cargo?1:0,0,0]);invoke(pawns,'syncMainCargoKinds');invoke(pawns,'refreshBodyPartUnion',pawnBody.geometry);frame(a.pose===1||a.pose===5||a.pose===18||a.pose===19?.5:.95,4.6);}
   else{const rig=selectedRig();if(rig){invoke(rig,'syncOrigamiInstances');invoke(rig,'setOrigamiCount',1);rig.mesh.geometry.computeBoundingBox();const box=rig.mesh.geometry.boundingBox!;const size=box.getSize(new THREE.Vector3());frame(Math.max(.3,size.y*.45),Math.max(2.4,Math.max(size.x,size.y,size.z)*2.6));}}
   const url=new URL(location.href);url.searchParams.set('body',bodySelect.value);url.searchParams.set('action',actionSelect.value);url.searchParams.set('style',style);history.replaceState(null,'',url);
   describe();

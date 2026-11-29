@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {attribute,float,Fn,If,positionGeometry,texture,vec2,varying} from 'three/tsl';
+import {DUSTER_FRONT,TRIBAL_HEM_FLAG} from './pawn-apparel-bits';
 import {HUMAN_REFERENCE_SCALE} from './origami/human-geometry';
 import {currentGraphicsStyle,type GraphicsStyleContext} from './graphics-style';
 import {bindPersonalizedTexture,type PersonalizedPixelMode} from './texture-personalization';
@@ -188,7 +189,7 @@ export function humanTailoringUvNode(){
   const c=HUMAN_PAINT_CHARTS;
   return Fn(()=>{
     const p=positionGeometry,n=attribute('normal','vec3'),traits=attribute('pawnRigTraits','vec4'),dye=traits.y,bone=traits.x;
-    const outfit=attribute('aEquipment','vec4').y,front=n.z.greaterThan(.8),back=n.z.lessThan(-.8);
+    const equipment=attribute('aEquipment','vec4'),outfit=equipment.y,front=n.z.greaterThan(.8),back=n.z.lessThan(-.8);
     const chart=float(c.plain).toVar(),pick=(name:Chart)=>float(c[name]);
     If(n.y.abs().lessThanEqual(.8),()=>{
       If(dye.equal(2),()=>{
@@ -199,7 +200,13 @@ export function humanTailoringUvNode(){
         If(bone.greaterThanEqual(2).and(bone.lessThanEqual(3)),()=>{
           chart.assign(outfit.equal(2).select(pick('skin'),outfit.equal(3).or(outfit.equal(4)).select(pick('coatSleeve'),outfit.equal(TSHIRT_PAINT_OUTFIT).select(pick('tshirtSleeve'),pick('sleeve')))));
         }).Else(()=>{
-          chart.assign(front.select(outfit.equal(2).select(pick('tunicFront'),outfit.equal(TSHIRT_PAINT_OUTFIT).select(pick('tshirtFront'),pick('shirtFront'))),outfit.equal(2).select(pick('tunicBack'),back.select(pick('shirtBack'),pick('shirtSide')))));
+          const layers=equipment.z.floor(),under=layers.div(DUSTER_FRONT.bare).floor();
+          const tunic=outfit.equal(2).or(layers.div(TRIBAL_HEM_FLAG).floor().mod(2).greaterThan(.5));
+          const tshirt=outfit.equal(TSHIRT_PAINT_OUTFIT).or(under.equal(2));
+          chart.assign(under.equal(1).select(pick('skin'),
+            front.select(tunic.select(pick('tunicFront'),tshirt.select(pick('tshirtFront'),pick('shirtFront'))),
+              tunic.select(pick('tunicBack'),back.select(pick('shirtBack'),pick('shirtSide'))))));
+
         });
       }).ElseIf(dye.equal(-3),()=>{chart.assign(pick('tunicHem'));})
         .ElseIf(dye.equal(-40),()=>{chart.assign(front.and(p.z.greaterThan(0)).select(p.x.lessThan(0).select(pick('dusterLeft'),pick('dusterRight')),back.select(pick('dusterBack'),pick('dusterSide'))));})
