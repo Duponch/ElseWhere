@@ -8,7 +8,7 @@ import {ActorAnimationCache} from '../src/render/ActorAnimationCache';
 import {AnimationDetail} from '../src/render/AnimationDetail';
 import {samplePawnRig} from '../src/render/actor-animation-sampling';
 import {PAWN_MODEL_SCALE,WORLD_SCALE} from '../src/world/scale';
-import {WORK_POSE,WORK_SWING} from '../src/render/work-presentation';
+import {CROUCH_PLANE,MELEE_SWING_SECONDS,WORK_POSE,WORK_SWING} from '../src/render/work-presentation';
 import {WORK_TOOL} from '../src/render/origami/work-tools';
 
 type Point=readonly [number,number,number];
@@ -49,20 +49,20 @@ test('all seven real resident geometries keep the authored grip at the belt/slin
 test('actual cached arm coefficients across four morphologies put grips on the same source hand and crouch frame as the native rig',()=>{
  const geometry=origamiHumanGeometry(),cache=new ActorAnimationCache(new AnimationDetail());cache.ensureCapacity(1);
  for(const [name,size]of [['aMotion',4],['aFrom',4],['aCargo',4],['aShape',4],['aHairBlood',4]] as const)geometry.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(size),size));
- const motion=geometry.getAttribute('aMotion'),shape=geometry.getAttribute('aShape'),hair=geometry.getAttribute('aHairBlood'),root={x:.4,y:.1,z:-.3,yaw:.47},time=.71,travel=.37,phase=.23;
+ const motion=geometry.getAttribute('aMotion'),shape=geometry.getAttribute('aShape'),hair=geometry.getAttribute('aHairBlood'),root={x:.4,y:.1,z:-.3,yaw:.47},time=.71,travel=.29,phase=.23;
  hair.setXYZW(0,.31,.22,.13,0);
  try{for(const body of [0,1,2,4])for(const pose of [0,7,8,17]){
   shape.setXYZW(0,body,0,0,0);motion.setXYZW(0,0,10,pose,phase);samplePawnRig(cache,0,geometry,root,time,travel);
   const shoulder=BODY_PROPORTIONS[body]![0],pivot=new THREE.Vector3(ORIGAMI_HUMAN_BIND.shoulderX*shoulder,ORIGAMI_HUMAN_BIND.shoulderY,0),hand=point(ORIGAMI_EQUIPMENT_HAND);hand.x*=shoulder;hand.sub(pivot);
-  const reach=Math.sin(Math.min(1,Math.max(0,(travel-phase)*4))*Math.PI),fight=time*8+body*3.7+.31*7;
-  const nativeAngle=pose===7?-1.54:pose===8?Math.sin(fight+Math.PI)*.29-.95-reach*.85:pose===17?reach*-.9-.2:Math.sin(phase)*0; // activity10 gives the ordinary working-arm contribution below.
+  const reach=Math.sin(Math.min(1,Math.max(0,(travel-phase)/MELEE_SWING_SECONDS+.5))*Math.PI),fight=time*8+body*3.7+.31*7;
+  const nativeAngle=pose===7?-1.54:pose===8?Math.sin(fight+Math.PI)*.29*(1-reach)-.95-reach*.59:pose===17?reach*-.9-.2:0;
   const ordinary=Math.sin(time*12+phase)*.35-.8;
   const angle=pose===0?ordinary:nativeAngle;
   expect(cache.get(0,11,0)).toBeCloseTo(Math.cos(angle),6);expect(cache.get(0,11,1)).toBeCloseTo(Math.sin(angle),6);
   hand.applyAxisAngle(new THREE.Vector3(1,0,0),angle).add(pivot);
   const cached=point(ORIGAMI_EQUIPMENT_HAND);cached.x*=shoulder;cached.sub(pivot);const y=cached.y,z=cached.z,c=cache.get(0,11,0),s=cache.get(0,11,1);cached.y=y*c-z*s;cached.z=y*s+z*c;cached.add(pivot);cached.y+=cache.get(0,11,2);cached.z+=cache.get(0,11,3);
   if(pose===8){const yOffset=Math.sin(fight*2)*.014,zOffset=Math.sin(fight)*.025;hand.y+=yOffset;hand.z+=zOffset;cached.y+=cache.get(0,19,0);cached.z+=cache.get(0,19,1);}
-  if(pose===17){const convert=(p:THREE.Vector3)=>{const yy=p.y-ORIGAMI_HUMAN_BIND.hipY,zz=p.z;p.y=yy*.91-zz*.42+ORIGAMI_HUMAN_BIND.hipY-.12*(ORIGAMI_HUMAN_BIND.hipY-ORIGAMI_HUMAN_BIND.footY)/.5;p.z=yy*.42+zz*.91+.075*(ORIGAMI_HUMAN_BIND.hipY-ORIGAMI_HUMAN_BIND.footY)/.5;};convert(hand);convert(cached);}
+  if(pose===17){const convert=(p:THREE.Vector3)=>{const yy=p.y-ORIGAMI_HUMAN_BIND.hipY,zz=p.z;p.y=yy*CROUCH_PLANE.cos-zz*CROUCH_PLANE.sin+ORIGAMI_HUMAN_BIND.hipY-.12*(ORIGAMI_HUMAN_BIND.hipY-ORIGAMI_HUMAN_BIND.footY)/.5;p.z=yy*CROUCH_PLANE.sin+zz*CROUCH_PLANE.cos+.075*(ORIGAMI_HUMAN_BIND.hipY-ORIGAMI_HUMAN_BIND.footY)/.5;};convert(hand);convert(cached);}
   expect(hand.distanceTo(cached)).toBeLessThan(1e-6);
   const kind='longsword-family',sword={...state(kind,true,true),pose,activity:10,reach,recoil:0};
   expectPoint(origamiEquipmentPoint(kind,gripBind(kind),hand.toArray() as [number,number,number],ORIGAMI_EQUIPMENT_BELT,sword),hand.toArray() as [number,number,number]);
@@ -81,7 +81,7 @@ test('cargo, reserved tools, work, missing main arm and reclining retain stowed 
  expect(ORIGAMI_EQUIPMENT_SLING[2]).toBeLessThan(0);expect(HUMAN_REFERENCE_SCALE).toBeGreaterThan(0);
 });
 
-test('the work head points down and towards contact in every facing, with a smaller and delayed free arm',()=>{
+test('the pickaxe lifts overhead, the axe crosses the centreline, and tool contact follows all four facings',()=>{
  const parts=origamiHumanParts(),cache=new ActorAnimationCache(new AnimationDetail()),geometry=new THREE.BufferGeometry();
  cache.ensureCapacity(1);
  for(const name of ['aMotion','aFrom','aCargo','aShape','aHairBlood'])geometry.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(4),4));
@@ -92,22 +92,37 @@ test('the work head points down and towards contact in every facing, with a smal
   [WORK_POSE.build,WORK_TOOL.hammer,'work-hammer-head'],
  ] as const;
  try{for(const [pose,dye,id]of cases){
-  const head=new THREE.Vector3(...parts.find(p=>p.id===id)!.at).multiplyScalar(HUMAN_REFERENCE_SCALE).sub(point(ORIGAMI_EQUIPMENT_HAND));
-  motion.setXYZW(0,0,dye,pose,Math.PI/2);
+  const part=parts.find(p=>p.id===id)!;
+  const head=point(part.at).sub(point(part.pivot)).multiplyScalar(HUMAN_REFERENCE_SCALE);
+  motion.setXYZW(0,0,dye,pose,WORK_SWING.contact);
   const root={x:0,y:0,z:0,yaw:0};
   samplePawnRig(cache,0,geometry,root,0,0);
   const angle=(arm:number)=>Math.atan2(cache.get(0,8+arm,1),cache.get(0,8+arm,0));
   const contact=angle(3);
-  const reach=head.clone().applyAxisAngle(new THREE.Vector3(1,0,0),contact);
+  const inSwingPlane=(angle:number)=>{
+    const posed=pose===WORK_POSE.chop
+      ?new THREE.Vector3(head.x,head.z,-head.y).applyAxisAngle(new THREE.Vector3(0,1,0),angle)
+      :head.clone().applyAxisAngle(new THREE.Vector3(1,0,0),angle);
+    posed.y+=cache.get(0,11,2);
+    return posed;
+  };
+  const reach=inSwingPlane(contact);
   for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]){
     const direction=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
     const world=reach.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
-    expect(world.dot(direction)).toBeGreaterThan(.10);
-    expect(world.y).toBeLessThan(-.10);
+    expect(world.dot(direction)).toBeGreaterThan(.40);
   }
   const freeContact=angle(2);
   samplePawnRig(cache,0,geometry,root,Math.PI/WORK_SWING.rate,0);
-  expect(contact-angle(3)).toBeGreaterThan(1);
+  const windup=inSwingPlane(angle(3));
+  expect(Math.abs(contact-angle(3))).toBeGreaterThan(1);
+  if(pose===WORK_POSE.mine)expect(windup.y).toBeGreaterThan(.60);
+  if(pose===WORK_POSE.chop){
+    expect(windup.x-reach.x).toBeGreaterThan(.80);
+    expect(windup.y-reach.y).toBeGreaterThan(.08);
+    expect(windup.y-reach.y).toBeLessThan(.20);
+    expect(reach.x).toBeLessThan(-.20);
+  }
   expect(Math.abs(freeContact-angle(2))).toBeLessThan(.24);
   expect(freeContact).not.toBeCloseTo(angle(2),2);
  }}finally{cache.dispose();geometry.dispose();for(const p of parts)p.geometry.dispose();}

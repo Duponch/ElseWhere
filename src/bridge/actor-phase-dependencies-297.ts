@@ -10,7 +10,8 @@ import {corpseVisualMask} from '../render/corpse-presentation';
 import {WildlifeBodyScale} from '../render/wildlife-frame-state';
 import {wildlifePresentationGroups} from '../render/wildlife-presentation-groups';
 import {treeCargoKind} from '../render/tree-presentation';
-import {pasteCollectionSource,pawnWorkPose,workApproach,meleeApproach,WORK_POSE} from '../render/work-presentation';
+import {pasteCollectionSource,pawnWorkPose,workApproach,meleeApproach,WORK_ACTIVITY,WORK_POSE} from '../render/work-presentation';
+import {isSmithingRecipe267} from '../sim/smithing-content-267';
 import {constructionWorkTarget} from '../sim/construction-rules';
 import {footprintCells} from '../sim/definitions';
 import {firePosition} from '../sim/fire-rules';
@@ -39,8 +40,12 @@ export function seatedOnFurniture(pawn:Pawn):boolean {
 
 export function workActivity(pawn:Pawn):number {
   if(pawn.state!=='working'||pawn.stun)return 0;
-  if(pawn.cooking?.recipe==='make-plate-armor'||pawn.cooking?.recipe==='make-simple-helmet')return 1;
-  return pawn.cooking?2:pawn.research||pawn.deepWork||pawn.cryptosleepTask?3:1;
+  if(pawn.cooking){
+    const recipe=pawn.cooking.recipe;
+    if(recipe==='butcher-creature')return WORK_ACTIVITY.butcher;
+    return isSmithingRecipe267(recipe)&&!recipe.endsWith('bow')?WORK_ACTIVITY.heavy:WORK_ACTIVITY.bench;
+  }
+  return pawn.research||pawn.deepWork||pawn.cryptosleepTask?WORK_ACTIVITY.careful:WORK_ACTIVITY.work;
 }
 
 export function animationPose(pawn:Pawn,workPose:number,smallMelee:boolean,seated:boolean,lyingAwake=false):number {
@@ -103,7 +108,7 @@ export function humanWorkContact297(world:World,pawn:Pawn,pawnsById:ReadonlyMap<
         :pawn.animalCare?.phase==='treat'?world.wildlife?.animals.find(a=>a.id===pawn.animalCare!.animalId)
         :pawn.animalHandling?.phase==='interact'?world.wildlife?.animals.find(a=>a.id===pawn.animalHandling!.animalId):undefined;
       const work = pawn.state==='working'||arriving ? fireTarget ?? (job?constructionWorkTarget(world,job):dressing) ?? (pawn.hunting?.phase==='finish' ? world.wildlife?.animals.find(a=>a.id===pawn.hunting!.animalId) : patient ?? handledAnimal ?? stationCell ?? pawn.cooking?.actionCell ?? pawn.haul?.pickupCell) : undefined;
-      if(work&&pawn.state==='working') yaw=Math.atan2(work.x-pawn.x,work.z-pawn.z);
+      if(work&&pawn.state==='working'&&(work.x!==pawn.x||work.z!==pawn.z))yaw=Math.atan2(work.x-pawn.x,work.z-pawn.z);
       if(orbitalReady&&stationCell)yaw=Math.atan2(stationCell.x-pawn.x,stationCell.z-pawn.z);
       if(pasteCollect&&stationCell)yaw=Math.atan2(stationCell.x-pawn.x,stationCell.z-pawn.z);
       const contactPose=arriving?pawnWorkPose({...pawn,state:'working'},job,station?.kind):workPose;

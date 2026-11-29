@@ -160,7 +160,11 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
   const tool=(id:string,size:HumanPoint,along:number,edge:number,dye:number,profile:HumanPaintProfile,color:number,bevel=0)=>{
     const geometry=humanBox(...size);
     geometry.rotateZ(bevel).rotateY(Math.PI/2).rotateX(Math.PI);
-    add(id,geometry,[hand[0],hand[1]-along,hand[2]+edge],3,shoulder,dye,profile,color);
+    // The axe's leading edge crosses the trunk sideways. Its handle still
+    // shares the same palm and longitudinal axis as the vertical tools.
+    const sideCut=dye===WORK_TOOL.axe;
+    if(sideCut)geometry.rotateY(-Math.PI/2);
+    add(id,geometry,[hand[0]-(sideCut?edge:0),hand[1]-along,hand[2]+(sideCut?0:edge)],3,shoulder,dye,profile,color);
   };
   for(const [name,length]of [['axe',.55],['pickaxe',.55],['sickle',.37],['hammer',.31]] as const)
     tool(`work-${name}-handle`,[.045,length,.047],length*.40,0,WORK_TOOL[name],P.wood,0x7d4e2d);

@@ -8,12 +8,28 @@ import type { Job, Pawn, Structure, StructureKind, World } from '../src/sim/type
 import type { CookingTask } from '../src/sim/cooking-types';
 import {
   ACTION_PARTICLES, ACTIONS_WITHOUT_PARTICLES, ONCE, PARTICLE_FAMILIES, PARTICLE_SLOTS, PLACEMENT_RULES, TIME_WRAP,
-  actionParticleEvents, actionParticleForAnimal, actionParticleForPawn, actorParticleSeed, particleClock, placeActionParticles, sampleActionParticle,
+  actionParticleEvents, actionParticleForAnimal, actionParticleForPawn, actorParticleSeed, actorStrokeOffset, particleClock, placeActionParticles, sampleActionParticle,
   type ActionParticleLookup, type ActionParticleEvent, type ParticleAnchor,
 } from '../src/render/action-particle-catalogue';
 import { ATLAS_CELL, ATLAS_COLUMNS, ATLAS_HEIGHT, ATLAS_WIDTH, paintActionParticleAtlas } from '../src/render/action-particle-atlas';
 import { ActionParticleLayer, MAX_PARTICLE_EMITTERS, actionParticleTable } from '../src/render/ActionParticleLayer';
 import { FAMILY_FIRST_CELL, PARTICLE_CELL_COUNT } from '../src/render/action-particle-catalogue';
+import { WORK_SWING, workStrokeSeed } from '../src/render/work-presentation';
+
+test('work impact channels use the rig contact and published seed through a clock wrap',()=>{
+  const id=70123,seed=workStrokeSeed(id);
+  const time=(Math.ceil((WORK_SWING.rate*TIME_WRAP+seed-WORK_SWING.contact)/TIME_WRAP)*TIME_WRAP+WORK_SWING.contact-seed)/WORK_SWING.rate;
+  expect(Math.sin(WORK_SWING.rate*(time%TIME_WRAP)+seed)).toBeCloseTo(-1,7);
+  for(const id of ['mine','chop-tree','smooth-wall','smooth-floor','build-wood','repair','deconstruct','harvest','sow','butcher','cook','smith','tailor']){
+    const action=ACTION_PARTICLES.find(action=>action.id===id)!;
+    const contacts=action.channels.filter(channel=>channel.rhythm.omega===WORK_SWING.rate);
+    expect(contacts.length).toBeGreaterThan(0);
+    for(const channel of contacts){
+      const turns=(channel.rhythm.omega*(time%TIME_WRAP)+actorStrokeOffset(70123)-channel.rhythm.phase)/TIME_WRAP;
+      expect(turns).toBeCloseTo(Math.round(turns),7);
+    }
+  }
+});
 
 /** Presentation-only contracts of the action particles (22 November 2026).
  * Worlds below are prepared renderer inputs, never saved or simulated. */
@@ -126,7 +142,7 @@ test('pick-up, drop and confirmed hits are events, never invented for the first 
   a!.melee = { order: null, strike: { targetId: b!.id, atCore: 150, untilCore: 190, tool: 'fist' as never, outcome: 'hit' } };
   memory = actionParticleEvents(memory, a!, 15, look, out);
   expect(out.map(e => e.action)).toEqual(['melee-hit']);
-  expect(out[0]!.tx).toBe(b!.x); out.length = 0;
+  expect(out[0]).toMatchObject({tick:15,tx:b!.x}); out.length = 0;
   // The same strike is not repeated; a miss shows nothing.
   actionParticleEvents(memory, a!, 16, look, out); expect(out).toEqual([]);
   a!.melee.strike = { ...a!.melee.strike!, atCore: 200, outcome: 'miss' };

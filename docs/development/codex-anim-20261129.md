@@ -1,0 +1,16 @@
+# Assise et gestes de travail — 29 novembre 2026
+
+- **Assise.** Le bassin partait du centre de la case. Il avance de 0,12 case après le choix de l’orientation. L’assise garde son appui vertical. À table et à l’établi, le colon regarde la surface. En lecture et pour les repas sans table, un siège à dossier fournit la direction. Le placement s’applique au tabouret, à la chaise, au fauteuil et aux deux places du canapé.
+- **Pioche et hache.** L’ancien balancier faisait partir les deux outils du bas. La pioche remonte au-dessus de la tête. La hache traverse le tronc en oblique, dans un plan proche de l’horizontale, avec le tranchant du côté du coup. Le buste avance et le bras libre suit avec retard.
+- **Autres contacts.** Le marteau prend de l’élan et le lissage reste court. Au sol, le buste descend vers la plante ou la terre. À l’établi, la cuisine, la boucherie, la forge et les gestes précis ont des amplitudes distinctes. En mêlée, le bras finit son extension au moment où la victime du coup humain recule.
+- **Synchronisation.** Le rig, les gerbes de travail et le recul du tronc lisent la même phase. Quand la progression confirmée arrive après le coup visible, le tronc attend le prochain contact. Une interruption annule ce départ. Les impulsions de mêlée restent rattachées au coup confirmé.
+
+Les séquences avant/après utilisent Chrome WebGPU et Les Éclaircies, avec des tâches préparées pour isoler chaque geste. Les captures et les plans restent dans `tmp/ui-polish/`. Le typage passe, ainsi que 76 tests ciblés. Ils contrôlent notamment les quatre orientations, la réutilisation des poses confirmées, la pause, les changements de phase et les confirmations tardives.
+
+Le parcours de présentation à ×1, ×3 et ×6 détecte des discontinuités de position au minage. Le témoin `0427da61` en relève 18 et le lot en relève 24. Le contrôle s’arrête au minage. L’abattage, lancé séparément, passe les contrôles de position sur le lot. Le témoin passe le parcours d’abattage et le lot signale deux changements de vitesse tardifs sur 22.
+
+L’assise est calculée à la publication. La hache utilise les mêmes calculs de rotation que le bras dans le plan vertical, sur d’autres axes. Les gestes au sol et à l’établi partagent davantage de calculs entre membres. Le recul réemploie la même boucle, le même tampon et les mêmes plages d’écriture, avec un choix d’âge lorsque deux contacts se succèdent. Il évite un envoi du tampon à l’adoption d’un nouveau contact. Les gerbes changent de phase dans la table résidente.
+
+Les sept scènes comparées ont les mêmes nombres d’appels et de triangles dans les relevés appariés. Les premiers passages donnent des temps GPU plus élevés sur la scène entière après modification. Sur le build final, masquer puis réafficher le lot des colons donne des écarts de −0,73 à +0,42 ms, y compris des écarts négatifs sur le témoin. Ce contrôle ne tranche pas la parité GPU stricte.
+
+Les bras gardent une articulation rigide et les points de contact restent approximatifs selon la morphologie et le mobilier. Une confirmation très espacée produit au plus un recul visible pour son intervalle. Le catalogue propose quatre familles d’assises. Le lot porte sur le rendu et la projection de ses entrées confirmées.

@@ -5,11 +5,12 @@ import { plantLeafless } from '../sim/plant-life';
 import { stoneColor } from './stone-palette';
 import { harvestable } from '../sim/plants';
 import { workProgress } from '../sim/work-progress';
+import { WORK_SWING,workStrokeSeed } from './work-presentation';
 import * as THREE from 'three/webgpu';
 import { Fn, If, attribute, positionLocal, renderGroup, sin, texture, uniform, uv, vec3 } from 'three/tsl';
 import type { AnimationDetail, AnimationSampleHandle } from './AnimationDetail';
 import { NaturalAnimationCache } from './natural-animation-cache';
-import { TICKS_PER_SECOND, type World } from '../sim/types';
+import { TICKS_PER_SECOND, type Job, type Pawn, type World } from '../sim/types';
 import { WORLD_SCALE } from '../world/scale';
 import { clearGroup } from './primitives';
 import type { Placement } from './primitives';
@@ -57,7 +58,7 @@ type ResourceRead={resource:Resource;identity:string;size:number;ripe:boolean;le
 type ResourceLookup=Pick<ReadonlyMap<number,Resource>,'get'>;
 type TreePart = { mesh:ResourceObject; range:ResourceRange; positions:Float32Array; normals:Float32Array; expansions?:Float32Array; brush?:ResourceBrushData;upload:{start:number;count:number} };
 type MutableTreeBase={positions:Float32Array;expansions?:Float32Array;brush?:ResourceBrushData};
-type TreeHit = { at:number; x:number; z:number; axisX:number; axisZ:number; angle:number; sample?:AnimationSampleHandle; pendingPose?:boolean };
+type TreeHit = { at:number; previousAt?:number; workerId:number; jobId:number; x:number; z:number; axisX:number; axisZ:number; angle:number; sample?:AnimationSampleHandle; pendingPose?:boolean };
 export interface TreeSurfaceSource {readonly pastelTexture:THREE.DataTexture;readonly configure:(material:THREE.NodeMaterial)=>void}
 function disposeTreeResources(resources:readonly{dispose():void}[],message:string):void{const errors:unknown[]=[];for(const resource of resources)try{resource.dispose();}catch(error){errors.push(error);}if(errors.length)throw new AggregateError(errors,message);}
 export interface TreeAssetPublication {commit():void;rollback():void}
@@ -505,8 +506,9 @@ export class ResourceLayer {
   dispose():void {if(this.disposed)return;this.releaseSurfaceRefresh();this.releasePersonalizedTexture();this.releasePersonalizedTreeCopy();this.attachPreparedResourceGpuRetirement([]);const resources:{dispose():void}[]=[...[this.wearPlain,this.wearWind,this.referenceFlora,this.wearFlora,...(this.wearTemplates?.values()??[])].filter((r):r is NonNullable<typeof r>=>r!==undefined),...(this.fixedTreeSurface?[this.fixedTreeSurface]:[this.treeSurface]),this.bodyTextured,this.pastelTreeAssets.texture,this.naturalPastel,this.surfaceModels,this.treeCohorts,this.treeModels];const errors:unknown[]=[];try{this.preparedResources?.dispose();}catch(error){errors.push(error);}if(errors.length)throw new AggregateError(errors,'Prepared resource owner close quarantined');try{this.clear();}catch(error){errors.push(error);}try{disposeTreeResources(resources,'Resource material cleanup failed');}catch(error){errors.push(error);}this.treeCatalog=undefined;if(errors.length)throw new AggregateError(errors,'Resource layer cleanup failed');this.disposed=true;}
 
   /** Only a confirmed increase in a reserved chopping job can produce a hit.
-   * The contact phase is the forward reach of the existing 11 rad/s arm pose. */
-  adoptChopWork(previous:World|undefined,world:World,reset=false,frame?:SceneResourceFrame):void {
+   * A late Full spends that one strike at the next displayed arm contact;
+   * it never starts a recoil halfway through an already elapsed stroke. */
+  adoptChopWork(previous:World|undefined,world:World,reset=false,frame?:SceneResourceFrame,presentedSeconds=(previous?.tick??world.tick)/TICKS_PER_SECOND):void {
     if(reset||!previous||world.tick<previous.tick){this.clearChopRecoil();return;}
     if(!world.jobs.some(job=>job.kind==='chop'&&job.status==='active')){if(this.treeHits.size)this.clearChopRecoil();return;}
     const indexed=readSceneResourceFrame(frame,world);
@@ -518,6 +520,8 @@ export class ResourceLayer {
     }
     const previousJobs=new Map(previous.jobs.map(job=>[job.id,job]));
     const previousPawns=new Map(previous.pawns.map(pawn=>[pawn.id,pawn]));
+    const previousSeconds=(previous.tick+(previous.phaseCore297??0)/10)/TICKS_PER_SECOND;
+    const confirmedSeconds=(world.tick+(world.phaseCore297??0)/10)/TICKS_PER_SECOND;
     const workingTrees=new Set<number>();
     for(const job of world.jobs){
       if(job.kind!=='chop'||job.reservedBy===null||job.status!=='active')continue;
@@ -526,21 +530,36 @@ export class ResourceLayer {
       const cell=job.z*world.width+job.x,treeId=indexed?indexed.treeAt(cell):this.treeCells.get(cell);
       if(treeId===undefined||!pawn||pawn.jobId!==job.id||pawn.state!=='working'||pawn.stun)continue;
       workingTrees.add(treeId);
+      let priorHit=this.treeHits.get(treeId);
+      if(priorHit&&(priorHit.workerId!==pawn.id||priorHit.jobId!==job.id)){
+        this.poseTree(treeId,priorHit,0);this.treeHits.delete(treeId);priorHit=undefined;
+      }
       if(!oldJob||oldJob.kind!=='chop'||oldJob.reservedBy!==pawn.id||!oldPawn||oldPawn.jobId!==job.id||oldPawn.state!=='working'||workProgress(job)<=workProgress(oldJob))continue;
-      const phase=pawn.id*1.7-1.5*Math.PI;
-      const priorCycle=Math.floor((11*previous.tick/TICKS_PER_SECOND+phase)/(2*Math.PI));
-      const cycle=Math.floor((11*world.tick/TICKS_PER_SECOND+phase)/(2*Math.PI));
+      const phase=workStrokeSeed(pawn.id)-WORK_SWING.contact;
+      const priorCycle=Math.floor((WORK_SWING.rate*previousSeconds+phase)/(2*Math.PI));
+      const cycle=Math.floor((WORK_SWING.rate*confirmedSeconds+phase)/(2*Math.PI));
       if(cycle<=priorCycle)continue;
-      const at=(cycle*2*Math.PI-phase)/11;
+      const contactCycle=Math.max(priorCycle+1,Math.ceil((WORK_SWING.rate*presentedSeconds+phase)/(2*Math.PI)-1e-10));
+      const at=(contactCycle*2*Math.PI-phase)/WORK_SWING.rate;
       const dx=job.x-pawn.x,dz=job.z-pawn.z,length=Math.hypot(dx,dz)||1;
-      const priorHit=this.treeHits.get(treeId);
-      const held=!!priorHit&&!!this.detail&&this.detail.classify(job.x,0,job.z)===2;
-      if(priorHit&&!held)this.poseTree(treeId,priorHit,0);
+      // Coalesce confirmations received before an already scheduled contact.
+      // Retain the preceding recoil until then; adoption itself uploads nothing.
+      if(priorHit&&priorHit.at>=presentedSeconds)continue;
       // The first positive lobe leans away from the worker, as if struck.
-      this.treeHits.set(treeId,{at,x:job.x,z:job.z,axisX:dz/length,axisZ:-dx/length,
-        angle:held?priorHit!.angle:0,sample:held?priorHit!.sample:undefined,pendingPose:held});
+      this.treeHits.set(treeId,{at,previousAt:priorHit?.at,workerId:pawn.id,jobId:job.id,x:job.x,z:job.z,axisX:dz/length,axisZ:-dx/length,
+        angle:priorHit?.angle??0,sample:priorHit?.sample,pendingPose:priorHit?.pendingPose});
     }
     for(const [id,hit] of this.treeHits)if(!workingTrees.has(id)){
+      this.poseTree(id,hit,0);this.treeHits.delete(id);
+    }
+  }
+
+  /** A frontier pose owns a complete current actor/job pair. It can cancel a
+   * confirmed strike, but pose liveness alone never authorizes another hit. */
+  adoptChopPose(pawn:Readonly<Pawn>,job:Readonly<Job>|null):void {
+    if(!this.treeHits.size)return;
+    for(const [id,hit] of this.treeHits)if(hit.workerId===pawn.id&&
+      (pawn.state!=='working'||pawn.stun||!job||job.kind!=='chop'||job.id!==hit.jobId||pawn.jobId!==job.id||job.reservedBy!==pawn.id||job.status!=='active')){
       this.poseTree(id,hit,0);this.treeHits.delete(id);
     }
   }
@@ -548,16 +567,16 @@ export class ResourceLayer {
   /** The same confirmed presentation clock as the pawn arm controls recoil. */
   presentChop(timeSeconds:number):void {
     for(const [id,hit] of this.treeHits){
-      let sampleSeconds=timeSeconds;
+      const age=timeSeconds-hit.at;
       if(this.detail){
         hit.sample??=this.detail.createHandle();
         const due=this.detail.shouldSample(hit.sample,hit.x,0,hit.z);
-        if(hit.sample.level===2){if(hit.angle!==0)this.poseTree(id,hit,0);if(timeSeconds-hit.at>=CHOP_RECOIL_SECONDS)this.treeHits.delete(id);continue;}
+        if(hit.sample.level===2){if(hit.angle!==0)this.poseTree(id,hit,0);if(age>=CHOP_RECOIL_SECONDS)this.treeHits.delete(id);continue;}
         if(!due&&hit.sample.level!==1)continue;
       }
-      const angle=chopRecoilAngle(sampleSeconds-hit.at);
+      const angle=chopRecoilAngle(age<0&&hit.previousAt!==undefined?timeSeconds-hit.previousAt:age);
       if(angle!==hit.angle||hit.pendingPose){this.poseTree(id,hit,angle);hit.pendingPose=false;}
-      if(sampleSeconds-hit.at>=CHOP_RECOIL_SECONDS)this.treeHits.delete(id);
+      if(age>=CHOP_RECOIL_SECONDS)this.treeHits.delete(id);
     }
   }
 

@@ -56,7 +56,7 @@ import { doorAt } from '../sim/door-rules';
 import { furnitureSurfaces } from './furniture-motion';
 import { pawnPresentationPose } from './pawn-presentation';
 import { headingAt,turnToward,TURN_TICKS,TURN_SECONDS,type TurnHeading } from './turn-presentation';
-import { pawnWorkPose,pasteCollectionSource,workApproach,meleeApproach,WORK_POSE,WORK_SWING } from './work-presentation';
+import { pawnWorkPose,pasteCollectionSource,workApproach,meleeApproach,WORK_ACTIVITY,WORK_POSE,WORK_SWING,CROUCH_PLANE,MELEE_SWING_SECONDS } from './work-presentation';
 import { GaitPhaseTracker,HUMAN_GAIT_RADIANS_PER_UNIT } from './gait-presentation';
 import { ARRIVAL_TAIL_END,ARRIVAL_TAIL_REPLAN,MeleeRecoilTracker,type ConfirmedStrikeRosters,addMeleeLunge,arrivalTailPhase,arrivalTailTarget,capJolt } from './actor-motion-accents';
 import { constructionWorkTarget } from '../sim/construction-rules';
@@ -167,6 +167,10 @@ export function bedLyingOffset(bed:{orientation:number;footprint?:string},headEx
   return {x:Math.sin(yaw)*along,z:Math.cos(yaw)*along};
 }
 const seatLists=new WeakMap<readonly Structure[],readonly Structure[]>();
+// The torso root needs clearance from the backed seats; the seated thigh
+// extends in front of this point. Apply once at the confirmed publication,
+// through the existing contact offset shared by bodies, cargo and selection.
+const SEATED_ROOT_FORWARD=.12;
 /** Core Toils_Recipe.DoRecipeWork and JobDriver_Research work from the
  * bench's interaction cell; a sittable building there seats the pawn
  * (PawnTweener sitting offset) and gives the comfort Elsewhere already
@@ -212,7 +216,18 @@ function presentationActivity(pawn:Pawn,equipmentCode:number):number {
 }
 /** aMotion.w of a still person: its fixed gesture phase, or for a downed
  * person the Core wiggle phase relative to the travel clock origin. */
-function idlePhase(pawn:Pawn,origin:number):number {return humanGestureCode(pawn)===HUMAN_GESTURE.downed?downedWigglePhase(pawn.id,origin):pawn.id*1.7;}
+function idlePhase(pawn:Pawn,origin:number):number {return humanGestureCode(pawn)===HUMAN_GESTURE.downed?downedWigglePhase(pawn.id,origin):pawn.id*WORK_SWING.seedRate;}
+/** Use the same single rotation for the chopping sweep and the other joints.
+ * The small vertical stroke then gives the axe a diagonal path. */
+function turnPawnJoint(local:THREE.Node<'vec3'>,c:THREE.Node<'float'>,s:THREE.Node<'float'>,sweeping:THREE.Node<'bool'>):THREE.Node<'vec3'> {
+  const rotated=vec3(0).toVar();
+  If(sweeping,()=>{
+    rotated.assign(vec3(local.x.mul(c).sub(local.y.mul(s)),local.z,local.y.mul(c).add(local.x.mul(s)).negate()));
+  }).Else(()=>{
+    rotated.assign(vec3(local.x,local.y.mul(c).sub(local.z.mul(s)),local.y.mul(s).add(local.z.mul(c))));
+  });
+  return rotated;
+}
 function approachAt(transition:ApproachTransition,tick:number):{x:number;z:number} {
   const alpha=THREE.MathUtils.clamp((tick-transition.start)/APPROACH_TICKS,0,1);
   return {x:THREE.MathUtils.lerp(transition.fromX,transition.toX,alpha),z:THREE.MathUtils.lerp(transition.fromZ,transition.toZ,alpha)};
@@ -656,29 +671,30 @@ export class PawnLayer {
         });
       });
       const mining=motion.z.equal(WORK_POSE.mine),chopping=motion.z.equal(WORK_POSE.chop),building=motion.z.equal(WORK_POSE.build);
-      const striking=mining.or(chopping).or(building),arm=bone.greaterThan(1.5).and(bone.lessThan(3.5));
+      const striking=mining.or(chopping).or(building),arm=bone.greaterThan(1.5).and(bone.lessThan(3.5)),right=bone.equal(3);
       const stroke=float(0).toVar();
-      const busy=striking.or(motion.z.equal(WORK_POSE.craft)).or(ground);
+      const craft=motion.z.equal(WORK_POSE.craft),busy=striking.or(craft).or(ground);
       If(busy.and(bone.lessThan(3.5)),()=>{
-        const delay=bone.equal(2).or(bone.equal(1)).and(striking).select(float(WORK_SWING.lag),float(0));
+        const delay=bone.equal(2).or(bone.equal(1)).select(float(WORK_SWING.lag),float(0));
         stroke.assign(decorativeSin(time.mul(WORK_SWING.rate).add(motion.w).sub(delay)));
       });
       If(busy.and(bone.equal(0)),()=>{
-        angle.assign(stroke.mul(mining.or(chopping).select(float(.13),float(.065))));
+        angle.assign(stroke.mul(mining.or(chopping).select(float(-.13),float(-.065))));
       });
       If(busy.and(bone.equal(1)),()=>{
         angle.assign(stroke.mul(-WORK_SWING.head[0]).add(WORK_SWING.head[1]));
       });
       If(striking.and(arm),()=>{
-        const amplitude=mining.select(float(WORK_SWING.mine[0]),chopping.select(float(WORK_SWING.chop[0]),float(WORK_SWING.build[0])));
-        const centre=mining.select(float(WORK_SWING.mine[1]),chopping.select(float(WORK_SWING.chop[1]),float(WORK_SWING.build[1])));
-        angle.assign(bone.equal(3).select(stroke.mul(amplitude).sub(centre),stroke.mul(-WORK_SWING.free[0]).sub(WORK_SWING.free[1])));
+        const hammer=motion.y.equal(WORK_TOOL.hammer);
+        const amplitude=mining.select(float(WORK_SWING.mine[0]),chopping.select(float(WORK_SWING.chop[0]),hammer.select(float(WORK_SWING.build[0]),float(WORK_SWING.smooth[0]))));
+        const centre=mining.select(float(WORK_SWING.mine[1]),chopping.select(float(WORK_SWING.chop[1]),hammer.select(float(WORK_SWING.build[1]),float(WORK_SWING.smooth[1]))));
+        angle.assign(right.select(stroke.mul(amplitude).add(centre),stroke.mul(-WORK_SWING.free[0]).sub(WORK_SWING.free[1])));
       });
-      If(motion.z.equal(WORK_POSE.craft).and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{
-        const cadence=motion.y.equal(2).select(float(8),motion.y.equal(3).select(float(5),float(11)));
-        const breadth=motion.y.equal(2).select(float(.62),motion.y.equal(3).select(float(.33),float(.54)));
-        angle.assign(decorativeSin(time.mul(cadence).add(motion.w).add(bone.equal(3).select(float(1.25),float(0))))
-          .mul(breadth).mul(bone.equal(3).select(float(1),float(.42))).sub(motion.y.equal(3).select(float(.99),float(.87))));
+      If(craft.and(arm),()=>{
+        const precise=motion.y.equal(WORK_ACTIVITY.careful),heavy=motion.y.equal(WORK_ACTIVITY.heavy),butcher=motion.y.equal(WORK_ACTIVITY.butcher);
+        const breadth=precise.select(float(WORK_SWING.careful[0]),heavy.select(float(WORK_SWING.heavy[0]),butcher.select(float(WORK_SWING.butcher[0]),float(WORK_SWING.bench[0]))));
+        const neutral=precise.select(float(WORK_SWING.careful[1]),heavy.select(float(WORK_SWING.heavy[1]),butcher.select(float(WORK_SWING.butcher[1]),float(WORK_SWING.bench[1]))));
+        angle.assign(stroke.mul(right.select(breadth,float(-.12))).add(right.select(neutral,float(-1.13))));
       });
       If(walking.greaterThan(.5).and(bone.lessThan(1.5)),()=>{
         angle.assign(bone.equal(0).select(stride.mul(.035).add(.055),stride.mul(-.045)));
@@ -691,19 +707,19 @@ export class PawnLayer {
       If(motion.z.greaterThan(2.5).and(motion.z.lessThan(3.5)).and(bone.greaterThan(3.5)), () => {
         angle.assign(bone.lessThan(5.5).select(float(-Math.PI / 2), float(0)));
       });
+      const strikeReach=sin(this.travelTime.sub(motion.w).div(MELEE_SWING_SECONDS).add(.5).clamp(0,1).mul(Math.PI));
       If(motion.z.equal(WORK_POSE.groundMelee).and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{
-        angle.assign(bone.equal(3).select(sin(this.travelTime.sub(motion.w).mul(4).clamp(0,1).mul(Math.PI)).mul(-.9).sub(.2),float(-.43)));
+        angle.assign(right.select(strikeReach.mul(-.9).sub(.2),float(-.43)));
       });
       // A stable appearance-based phase survives the ready -> strike clock
       // switch in aMotion.w. Confirmed strikes add a short accent to the same
       // continuous arm/torso/leg rhythm instead of replacing the whole pose.
       const brawl=motion.z.equal(POSE_FIGHT_READY).or(motion.z.equal(8));
       const fightPhase=time.mul(8).add(attribute('aShape','vec4').x.mod(10).mul(3.7)).add(attribute('aHairBlood','vec4').x.mul(7));
-      const strike=motion.z.equal(8).select(
-        sin(this.travelTime.sub(motion.w).mul(4).clamp(0,1).mul(Math.PI)),float(0));
+      const strike=motion.z.equal(8).select(strikeReach,float(0));
       If(brawl.and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{
-        angle.assign(decorativeSin(fightPhase.add(bone.equal(3).select(float(Math.PI),float(0))))
-          .mul(.29).sub(.95).sub(strike.mul(bone.equal(3).select(float(.85),float(.3)))));
+        angle.assign(decorativeSin(fightPhase).mul(sign).mul(.29).mul(float(1).sub(strike))
+          .sub(.95).sub(strike.mul(right.select(float(.59),float(.3)))));
       });
       If(brawl.and(bone.equal(0).or(bone.equal(1))),()=>{
         angle.assign(decorativeSin(fightPhase).mul(bone.equal(0).select(float(.105),float(.06))).sub(strike.mul(.11)));
@@ -724,15 +740,16 @@ export class PawnLayer {
       });
       If(crouch.greaterThan(0).and(brawl.not()).and(bone.lessThan(3.5)),()=>{
         const lowAngle=bone.equal(0)
-          .select(decorativeSin(time.mul(8).add(motion.w)).mul(.085).sub(.09),
-            bone.equal(1).select(decorativeSin(time.mul(8).add(motion.w).add(.7)).mul(.055).add(.055),
-              decorativeSin(time.mul(8).add(motion.w).add(bone.equal(3).select(float(2.1),float(0)))).mul(.39).sub(.65)));
+          .select(stroke.mul(-.085).sub(.09),
+            bone.equal(1).select(stroke.mul(-.055).add(.055),
+              right.select(stroke.mul(WORK_SWING.ground[0]).add(WORK_SWING.ground[1]),stroke.mul(.14).sub(.70))));
         // Keep the active strike of a low melee target, but transition ordinary
         // ground-work hands with the same bend as the body.
         If(motion.z.notEqual(WORK_POSE.groundMelee),()=>{angle.assign(mix(angle,lowAngle,crouch));});
       });
       If(crouch.greaterThan(0).and(bone.greaterThan(3.5)),()=>{
-        const lowLeg=decorativeSin(time.mul(8).add(motion.w).add(bone.equal(4).or(bone.equal(6)).select(float(0),float(Math.PI))))
+        const lowLeg=decorativeSin(time.mul(WORK_SWING.rate).add(motion.w))
+          .mul(sign.negate())
           .mul(bone.lessThan(5.5).select(float(.045),float(.025)));
         angle.assign(mix(angle,lowLeg,crouch));
       });
@@ -749,13 +766,13 @@ export class PawnLayer {
       const local = pawnMorph(probe?.point??positionLocal,this.referenceRig,probeTraits,morphology).sub(pivot).toVar();
       If(bone.equal(1).and(upperGesture.or(lyingAwake)),()=>{const headYaw=tslNode(gesture.yaw),cy=cos(headYaw),sy=sin(headYaw),x=local.x.toVar();local.x.assign(x.mul(cy).add(local.z.mul(sy)));local.z.assign(local.z.mul(cy).sub(x.mul(sy)));});
       const c = cos(angle), s = sin(angle);
-      const animated = vec3(local.x, local.y.mul(c).sub(local.z.mul(s)), local.y.mul(s).add(local.z.mul(c))).add(pivot).toVar();
+      const animated = turnPawnJoint(local,c,s,chopping.and(right)).add(pivot).toVar();
       If(upperGesture.and(bone.greaterThan(.5)).and(bone.lessThan(3.5)),()=>{
         const cl=cos(lean),sl=sin(lean),y=animated.y.sub(this.humanBind.hip).toVar(),z=animated.z.toVar();
         animated.y.assign(y.mul(cl).sub(z.mul(sl)).add(this.humanBind.hip));animated.z.assign(y.mul(sl).add(z.mul(cl)));
       });
       If(busy.and(bone.lessThan(3.5)),()=>{
-        animated.y.addAssign(stroke.mul(.012));
+        animated.y.addAssign(stroke.mul(WORK_SWING.rise));
       });
       If(idle.and(bone.lessThan(3.5)),()=>{
         animated.y.addAssign(breath.mul(.007));
@@ -768,8 +785,8 @@ export class PawnLayer {
         If(bone.greaterThan(3.5),()=>{animated.y.assign(animated.y.sub(this.humanBind.foot).mul(.72).add(this.humanBind.foot));});
         If(bone.lessThan(3.5),()=>{
           const y=animated.y.sub(this.humanBind.hip).toVar(),z=animated.z.toVar();
-          animated.y.assign(y.mul(.91).sub(z.mul(.42)).add(this.humanBind.crouchHip));
-          animated.z.assign(y.mul(.42).add(z.mul(.91)).add(this.humanBind.crouchZ));
+          animated.y.assign(y.mul(CROUCH_PLANE.cos).sub(z.mul(CROUCH_PLANE.sin)).add(this.humanBind.crouchHip));
+          animated.z.assign(y.mul(CROUCH_PLANE.sin).add(z.mul(CROUCH_PLANE.cos)).add(this.humanBind.crouchZ));
         });
         animated.assign(mix(upright,animated,crouch));
       });
@@ -791,8 +808,7 @@ export class PawnLayer {
       // duplicate arm animation, alternate anatomy or world trajectory exists.
       if(probe)return animated;
       if(this.referenceRig){
-        const reach=sin(this.travelTime.sub(motion.w).mul(4).clamp(0,1).mul(Math.PI));
-        this.placeOrigamiWeapon(animated,motion,reach,recoil,makeOriginalPosition);
+        this.placeOrigamiWeapon(animated,motion,strikeReach,recoil,makeOriginalPosition);
       }else for(const weapon of RESIDENT_WEAPON_VISUALS269) {
         const isWeapon=pawnDyeNode(this.referenceRig).equal(weapon.dye);
         const along=positionLocal.y.sub(.68),across=positionLocal.x.sub(.205),depth=positionLocal.z;
@@ -807,16 +823,16 @@ export class PawnLayer {
           If(isWeapon,()=>{ animated.assign(vec3(along.mul(.30).add(across).add(.13),along.mul(.78).add(depth.mul(.12)).add(.84),depth.mul(.8).add(.25))); });
           If(shooting.and(isWeapon),()=>{ animated.assign(vec3(across.add(.10*this.humanBind.weaponXScale),depth.add(this.humanBind.gunY).add(recoil.mul(.035)),along.add(this.humanBind.gunZ).sub(recoil.mul(.12)))); });
         } else if(weapon.item==='spear-family') {
-          If(isWeapon,()=>{animated.assign(spearPositionNode272(along,across,depth,sin(this.travelTime.sub(motion.w).mul(4).clamp(0,1).mul(Math.PI)),motion.y,motion.z.equal(8).or(motion.z.equal(WORK_POSE.groundMelee))));});
+          If(isWeapon,()=>{animated.assign(spearPositionNode272(along,across,depth,strikeReach,motion.y,motion.z.equal(8).or(motion.z.equal(WORK_POSE.groundMelee))));});
         } else if(weapon.item==='longsword-family') {
-          If(isWeapon,()=>{animated.assign(longswordPositionNode270(along,across,depth,sin(this.travelTime.sub(motion.w).mul(4).clamp(0,1).mul(Math.PI)),motion.y,motion.z.equal(8).or(motion.z.equal(WORK_POSE.groundMelee))));});
+          If(isWeapon,()=>{animated.assign(longswordPositionNode270(along,across,depth,strikeReach,motion.y,motion.z.equal(8).or(motion.z.equal(WORK_POSE.groundMelee))));});
         } else if(weapon.item==='mace-family') {
-          If(isWeapon,()=>{animated.assign(macePositionNode269(along,across,depth,sin(this.travelTime.sub(motion.w).mul(4).clamp(0,1).mul(Math.PI)),motion.y,motion.z.equal(8).or(motion.z.equal(WORK_POSE.groundMelee))));});
+          If(isWeapon,()=>{animated.assign(macePositionNode269(along,across,depth,strikeReach,motion.y,motion.z.equal(8).or(motion.z.equal(WORK_POSE.groundMelee))));});
         } else {
           If(isWeapon,()=>{ animated.assign(vec3(across.add(.27),along.mul(.82).add(.65),depth.add(.13))); });
           If(shooting.and(isWeapon),()=>{ animated.assign(vec3(across.add(.19*this.humanBind.weaponXScale),depth.add(this.humanBind.pistolY).add(recoil.mul(.035)),along.add(this.humanBind.pistolZ).sub(recoil.mul(.09)))); });
           if(weapon.item==='plasteel-knife')If(motion.z.equal(8).or(motion.z.equal(WORK_POSE.groundMelee)).and(isWeapon),()=>{
-            const reach=sin(this.travelTime.sub(motion.w).mul(4).clamp(0,1).mul(Math.PI));
+            const reach=strikeReach;
             animated.assign(vec3(across.add(.23),depth.add(.83),along.add(.38).add(reach.mul(.2))));
           });
         }
@@ -1178,13 +1194,13 @@ export class PawnLayer {
       const gestureBody=this.animationCache.cell(5),gestureRest=this.animationCache.cell(6);
       If(bone.equal(1),()=>{const x=local.x.toVar();local.x.assign(x.mul(gestureBody.z).add(local.z.mul(gestureBody.w)));local.z.assign(local.z.mul(gestureBody.z).sub(x.mul(gestureBody.w)));});
       const data=this.animationCache.cellAt(float(8).add(bone));
-      const animated=vec3(local.x,local.y.mul(data.x).sub(local.z.mul(data.y)),local.y.mul(data.y).add(local.z.mul(data.x))).add(pivot).toVar();
+      const animated=turnPawnJoint(local,data.x,data.y,motion.z.equal(WORK_POSE.chop).and(bone.equal(3))).add(pivot).toVar();
       If(bone.greaterThan(.5).and(bone.lessThan(3.5)),()=>{const y=animated.y.sub(this.humanBind.hip).toVar(),z=animated.z.toVar();animated.y.assign(y.mul(gestureBody.x).sub(z.mul(gestureBody.y)).add(this.humanBind.hip));animated.z.assign(y.mul(gestureBody.y).add(z.mul(gestureBody.x)));});
       animated.y.addAssign(data.z);animated.z.addAssign(data.w);
       const crouch=this.animationCache.cell(3).x;
       If(crouch.greaterThan(0),()=>{const upright=animated.toVar();
         If(bone.greaterThan(3.5),()=>{animated.y.assign(animated.y.sub(this.humanBind.foot).mul(.72).add(this.humanBind.foot));});
-        If(bone.lessThan(3.5),()=>{const y=animated.y.sub(this.humanBind.hip).toVar(),z=animated.z.toVar();animated.y.assign(y.mul(.91).sub(z.mul(.42)).add(this.humanBind.crouchHip));animated.z.assign(y.mul(.42).add(z.mul(.91)).add(this.humanBind.crouchZ));});
+        If(bone.lessThan(3.5),()=>{const y=animated.y.sub(this.humanBind.hip).toVar(),z=animated.z.toVar();animated.y.assign(y.mul(CROUCH_PLANE.cos).sub(z.mul(CROUCH_PLANE.sin)).add(this.humanBind.crouchHip));animated.z.assign(y.mul(CROUCH_PLANE.sin).add(z.mul(CROUCH_PLANE.cos)).add(this.humanBind.crouchZ));});
         animated.assign(mix(upright,animated,crouch));});
       const post=this.animationCache.cellAt(float(16).add(bone));animated.y.addAssign(post.x);animated.z.addAssign(post.y);
       If(motion.z.greaterThan(2.5).and(motion.z.lessThan(3.5)),()=>{If(bone.greaterThan(5.5),()=>{animated.y.addAssign(this.humanBind.kneeSpan);animated.z.addAssign(this.humanBind.kneeSpan);});animated.y.addAssign(this.seatedHipLift(morphology.dimensions.w));});
@@ -1485,12 +1501,9 @@ export class PawnLayer {
       const neutral=native&&!patch297&&neutralWorkContact297(pawn);
       const contact297=patch297||neutral?undefined:humanWorkContact297(world,pawn,pawnsById,jobsById,yaw,pileById);
       const humanOpponent=patch297?humanContactOpponent297(pawn,pawnsById):contact297?.humanOpponent,pasteCollect=patch297?pasteCollectionSource(pawn):contact297?.pasteCollect;
-      // Seated at a bench, the body stays on its seat; the arms reach the work.
-      const workPose=patch297?patch297.workPose:contact297?.workPose??0,reach=benchSeat?{x:0,z:0}:patch297?{x:patch297.reach.x,z:patch297.reach.z}:contact297?.reach??neutralReach297;
+      // A bench's standing work approach must not pull the body off its seat.
+      const workPose=patch297?patch297.workPose:contact297?.workPose??0,reach=benchSeat?neutralReach297:patch297?{x:patch297.reach.x,z:patch297.reach.z}:contact297?.reach??neutralReach297;
       if(contact297)jobsById=contact297.jobsById;yaw=patch297?patch297.yaw??yaw:contact297?.yaw??yaw;
-      this.workOffsets.set(pawn.id,reach);
-      if(newMap)this.approachTransitions.set(pawn.id,{fromX:reach.x,fromZ:reach.z,toX:reach.x,toZ:reach.z,start:world.tick,baseX:pawn.x,baseZ:pawn.z});
-      px+=reach.x;pz+=reach.z;
       const recreation=pawn.state==='recreating'?pawn.recreation.task:null;
       const leisureSite=recreation&&recreation.buildingId!==null&&recreation.activity!=='skygaze'?findStructure(recreation.buildingId):undefined;
       const leisureTarget=recreation?.activity==='visit-sick'?pawnsById.get(recreation.patientId!):leisureSite
@@ -1501,6 +1514,20 @@ export class PawnLayer {
       const shotTarget=pawn.shooting?.stance?pawn.shooting.order?.targetId??(pawn.shooting.stance.phase==='cooldown'?pawn.lastAttack?.targetId:undefined):undefined;
       const aim=melee?(melee.structure??(melee.targetId===null?undefined:pawnsById.get(melee.targetId)??animalById(melee.targetId))??world.raids?.departed.find(d=>d.pawnId===melee.targetId)?.cell):humanOpponent??(shotTarget?(pawnsById.get(shotTarget)??animalById(shotTarget)):undefined);
       if(aim)yaw=Math.atan2(aim.x-pawn.x,aim.z-pawn.z);
+      const smallMelee=!!pawn.melee?.strike&&(native?pawn.melee.strike.targetId!==null&&animalById(pawn.melee.strike.targetId)?.species==='hare':(world.wildlife?.animals.some(animal=>animal.id===pawn.melee!.strike!.targetId&&animal.species==='hare')??false));
+      const pose=seatedWorkPose(animationPose(pawn,workPose,smallMelee,seated,!!coupleBed),workPose,benchSeat);
+      if(pose===3&&!surface&&(!leisureTarget||recreation?.activity==='read')){
+        const seatId=dining?.seatId??recreation?.seatId;
+        const seat=typeof seatId==='number'?findStructure(seatId):undefined;
+        if(seat&&isDiningSeat(seat.kind)&&seat.kind!=='stool'&&seatAt(seat,pawn)){
+          const facing=seat.orientation*Math.PI/2;
+          yaw=from.w+Math.atan2(Math.sin(facing-from.w),Math.cos(facing-from.w));
+        }
+      }
+      const rootReach=pose===3?{x:Math.sin(yaw)*SEATED_ROOT_FORWARD,z:Math.cos(yaw)*SEATED_ROOT_FORWARD}:reach;
+      this.workOffsets.set(pawn.id,rootReach);
+      if(newMap)this.approachTransitions.set(pawn.id,{fromX:rootReach.x,fromZ:rootReach.z,toX:rootReach.x,toZ:rootReach.z,start:world.tick,baseX:pawn.x,baseZ:pawn.z});
+      px+=rootReach.x;pz+=rootReach.z;
       const to = new THREE.Vector4(px, py, pz, yaw);
       if (!previous||hiddenBody||previous.to.y< -100) from.copy(to);
       this.targetPoses.set(pawn.id,to.clone());
@@ -1509,9 +1536,8 @@ export class PawnLayer {
       fromAttribute.setXYZW(index, from.x, from.y, from.z, from.w);
       toAttribute.setXYZW(index, to.x, to.y, to.z, to.w);
       this.workPoses.set(pawn.id,workPose);
-      const smallMelee=!!pawn.melee?.strike&&(native?pawn.melee.strike.targetId!==null&&animalById(pawn.melee.strike.targetId)?.species==='hare':(world.wildlife?.animals.some(animal=>animal.id===pawn.melee!.strike!.targetId&&animal.species==='hare')??false));
       const equipmentCode=weaponVisual(gears.get(pawn.id)?.item)?.equipment??0;
-      motion.setXYZW(index, pawn.state === 'moving'&&!pawn.stun&&!pasteCollect ? 1 : 0,this.activity(pawn,equipmentCode),seatedWorkPose(animationPose(pawn,workPose,smallMelee,seated,!!coupleBed),workPose,benchSeat),pawn.melee?.strike ? coreTimeSeconds(pawn.melee.strike.atCore,Math.floor(world.tick/1024)*1024) : pawn.shooting?.stance?.phase==='cooldown'?coreTimeSeconds(pawn.shooting.stance.startedAtCore,Math.floor(world.tick/1024)*1024):idlePhase(pawn,this.travelOrigin));
+      motion.setXYZW(index, pawn.state === 'moving'&&!pawn.stun&&!pasteCollect ? 1 : 0,this.activity(pawn,equipmentCode),pose,pawn.melee?.strike ? coreTimeSeconds(pawn.melee.strike.atCore,Math.floor(world.tick/1024)*1024) : pawn.shooting?.stance?.phase==='cooldown'?coreTimeSeconds(pawn.shooting.stance.startedAtCore,Math.floor(world.tick/1024)*1024):idlePhase(pawn,this.travelOrigin));
       if(!prepared){const identity=appearanceOf(pawn,world.seed),variant=appearanceShape(identity);
       blood.setX(index,bodyBloodWord(pawn.health));
       scratchColor.setHex(identity.skinColor);skin.setXYZ(index,scratchColor.r,scratchColor.g,scratchColor.b);

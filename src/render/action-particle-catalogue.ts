@@ -7,6 +7,7 @@ import { ITEM_DEFINITIONS } from '../sim/items';
 import { isAnimalMeat } from '../sim/biome-items';
 import { stoneColor } from './stone-palette';
 import { buildingMaterialColor } from './building-material-color';
+import { WORK_SWING,workStrokeSeed } from './work-presentation';
 
 /** Catalogue of the action particles (presentation only, 22 November 2026).
  *
@@ -78,13 +79,10 @@ export const familyInfo = (id: ParticleFamily) => PARTICLE_FAMILIES[FAMILY_INDEX
  * offset (`id × 1.7`, as the work swing of the human rig). The clock wraps
  * every 2π s; an integer omega makes the burst schedule wrap seamlessly. */
 export interface ParticleRhythm { readonly omega: number; readonly phase: number }
-/** Work strokes of the current human rig (PawnLayer: `sin(time × 11 + w)` for
- * mining, chopping and building, `sin(time × 8 + w)` crouched; the hand
- * reaches the target on the downswing). Keep in step if those change. */
+/** Work impacts use the same phase as the right hand of the human rig. */
+const workImpact = Object.freeze({ omega: WORK_SWING.rate, phase: WORK_SWING.contact });
 export const WORK_RHYTHMS = Object.freeze({
-  mine: { omega: 11, phase: -.25 }, chop: { omega: 11, phase: -.35 },
-  hammer: { omega: 11, phase: 1.37 }, bench: { omega: 11, phase: .32 },
-  ground: { omega: 8, phase: -.53 },
+  mine: workImpact, chop: workImpact, hammer: workImpact, bench: workImpact, ground: workImpact,
 } as const satisfies Record<string, ParticleRhythm>);
 const steady = (omega: number, phase = 0): ParticleRhythm => ({ omega, phase });
 /** One-shot channels emit every slot once, at the event time. */
@@ -619,8 +617,7 @@ export function actionParticleEvents(memory: ActionParticleMemory | undefined, p
       && (speech.kind === 'chitchat' || speech.kind === 'deep-talk' || speech.kind === 'kind-words' || speech.kind === 'insult'))
       out.push({ action: 'chitchat', tick: speech.tick });
     if (strike && strike.outcome === 'hit' && strike.atCore !== memory.strikeAt) {
-      // The lunge peaks 0.125 s after the strike (PawnLayer: sin(4π·Δt)).
-      const at = strike.atCore / 10 + .125 * TICKS_PER_SECOND;
+      const at = strike.atCore / 10;
       if (strike.structure) out.push({ action: 'melee-hit-structure', tick: at, tx: strike.structure.x, tz: strike.structure.z, ty: .9 });
       else if (strike.targetId !== null) {
         const human = lookup.pawn(strike.targetId), animal = human ? undefined : lookup.animal(strike.targetId);
@@ -749,7 +746,7 @@ export function sampleActionParticle(action: ActionParticleSpec, slot: number, a
 /** Stable emitter seed of an actor (0..1023). */
 export const actorParticleSeed = (id: number): number => (Math.imul(id >>> 0, 2654435761) >>> 22);
 /** Stroke offset of the human rig (PawnLayer: motion.w = id × 1.7). */
-export const actorStrokeOffset = (id: number): number => positiveMod(id * 1.7, TIME_WRAP);
+export const actorStrokeOffset = (id: number): number => positiveMod(workStrokeSeed(id), TIME_WRAP);
 /** Confirmed presentation clock of the particles (and of the human rig with tracks). */
 export const particleClock = (tick: number): number => positiveMod(tick / TICKS_PER_SECOND, TIME_WRAP);
 export type { World };

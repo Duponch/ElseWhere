@@ -221,7 +221,7 @@ test('a cook working a bill sits on the stool of the interaction cell, and stand
     const {w}=kitchen(stool),layer=new PawnLayer();
     try{
       layer.update(w,1,true);const g=layer.feedbackSource!,to=g.getAttribute('aTo'),motion=g.getAttribute('aMotion');
-      if(stool){expect(motion.getZ(0)).toBe(3);expect(to.getX(0)).toBe(10);expect(to.getZ(0)).toBe(15);expect(to.getY(0)).toBe(0);}
+      if(stool){expect(motion.getZ(0)).toBe(3);expect(to.getX(0)).toBe(10);expect(to.getZ(0)).toBeCloseTo(15.12);expect(to.getY(0)).toBe(0);}
       else{expect(motion.getZ(0)).not.toBe(3);expect([WORK_POSE.craft,WORK_POSE.build,0]).toContain(motion.getZ(0));}
       // The same choice holds in the per-frame path.
       const timeline=new MotionTimeline();timeline.tick=w.tick;layer.updateTravel(w,timeline,1/60,1);

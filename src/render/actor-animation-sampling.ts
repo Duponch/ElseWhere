@@ -2,7 +2,7 @@ import type {BufferGeometry} from 'three/webgpu';
 import {ActorAnimationCache,type CachedActorPose} from './ActorAnimationCache';
 import {HUMAN_GAIT_RADIANS_PER_UNIT} from './gait-presentation';
 import {WORK_TOOL} from './origami/work-tools';
-import {WORK_POSE,WORK_SWING} from './work-presentation';
+import {MELEE_SWING_SECONDS,WORK_ACTIVITY,WORK_POSE,WORK_SWING} from './work-presentation';
 import {animalIdleProfile,evaluateAnimalGesture,evaluateHumanGesture,restingAnimalGesture,restingHumanChest,type AnimalIdleProfile,type ScalarAnimalGesture} from './actor-idle-gestures';
 
 const STILL_ANIMAL:Readonly<ScalarAnimalGesture>=Object.freeze({headPitch:0,headYaw:0,tail:0,wing:0,roll:0,breath:0,wiggle:0});
@@ -11,7 +11,6 @@ import {PAWN_MODEL_SCALE,WORLD_SCALE} from '../world/scale';
 
 const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
-const WORK_LAG_COS=Math.cos(WORK_SWING.lag),WORK_LAG_SIN=Math.sin(WORK_SWING.lag);
 
 /** Dynamic coefficients only. Morphology, masks and authored bind geometry
  * stay in the resident graph. This function is never called for near actors. */
@@ -26,13 +25,15 @@ export function samplePawnRig(cache:ActorAnimationCache,slot:number,g:BufferGeom
   const stride=walking>0?Math.sin(phase+Math.hypot(root.x-from.getX(slot),root.z-from.getZ(slot))*HUMAN_GAIT_RADIANS_PER_UNIT)*walking:0;
   const idle=pose===0&&walking<.5&&activity===0;
   const load=Math.abs(cargo.getX(slot));
-  const swing=pose===WORK_POSE.mine?WORK_SWING.mine:pose===WORK_POSE.chop?WORK_SWING.chop:pose===WORK_POSE.build?WORK_SWING.build:undefined;
-  const busy=!!swing||pose===WORK_POSE.craft||pose===WORK_POSE.ground;
+  const swing=pose===WORK_POSE.mine?WORK_SWING.mine:pose===WORK_POSE.chop?WORK_SWING.chop:pose===WORK_POSE.build?(activity===WORK_TOOL.hammer?WORK_SWING.build:WORK_SWING.smooth):undefined;
+  const craft=pose===WORK_POSE.craft?(activity===WORK_ACTIVITY.careful?WORK_SWING.careful:activity===WORK_ACTIVITY.heavy?WORK_SWING.heavy:activity===WORK_ACTIVITY.butcher?WORK_SWING.butcher:WORK_SWING.bench):undefined;
+  const busy=!!swing||!!craft||pose===WORK_POSE.ground;
   const brawl=pose===22||pose===8,fight=time*8+(shape.getX(slot)%10)*3.7+hair.getX(slot)*7;
-  const reach=Math.sin(clamp((travelTime-phase)*4)*Math.PI),strike=pose===8?reach:0;
+  const reach=Math.sin(clamp((travelTime-phase)/MELEE_SWING_SECONDS+.5)*Math.PI),strike=pose===8?reach:0;
   const shooting=pose===7||pose===15,breath=Math.sin(time+phase);
   const strokePhase=time*WORK_SWING.rate+phase,stroke=busy?Math.sin(strokePhase):0;
-  const following=swing?stroke*WORK_LAG_COS-Math.cos(strokePhase)*WORK_LAG_SIN:stroke;
+  const following=busy?Math.sin(strokePhase-WORK_SWING.lag):0;
+  const kneeStroke=crouch>0?(busy?stroke:Math.sin(strokePhase)):0;
   const recoil=pose===15?clamp(1-(travelTime-phase)/.30):0;
   cache.set(slot,3,crouch,Math.sin(time+phase*1.97)>.994?1:0,recoil,reach);
   let height=pose===1||pose===18||pose===19?.28:pose===6?1.3:WORLD_SCALE.carriedHeight;
@@ -59,29 +60,28 @@ export function samplePawnRig(cache:ActorAnimationCache,slot:number,g:BufferGeom
         if(load>.5){angle=-.9+stride*.06;if(pose>1.5)angle=-1.3+Math.sin(time*4+phase)*.22;}
       }
     }
-    if(busy&&bone===0)angle=stroke*(pose===WORK_POSE.mine||pose===WORK_POSE.chop?.13:.065);
+    if(busy&&bone===0)angle=stroke*(pose===WORK_POSE.mine||pose===WORK_POSE.chop?-.13:-.065);
     if(busy&&bone===1)angle=work*-WORK_SWING.head[0]+WORK_SWING.head[1];
-    if(swing&&bone>1.5&&bone<3.5)angle=bone===3?stroke*swing[0]-swing[1]:work*-WORK_SWING.free[0]-WORK_SWING.free[1];
-    if(pose===WORK_POSE.craft&&bone>1.5&&bone<3.5){const cadence=activity===2?8:activity===3?5:11,breadth=activity===2?.62:activity===3?.33:.54;
-      angle=Math.sin(time*cadence+phase+(bone===3?1.25:0))*breadth*(bone===3?1:.42)-(activity===3?.99:.87);}
+    if(swing&&bone>1.5&&bone<3.5)angle=bone===3?stroke*swing[0]+swing[1]:work*-WORK_SWING.free[0]-WORK_SWING.free[1];
+    if(craft&&bone>1.5&&bone<3.5)angle=bone===3?stroke*craft[0]+craft[1]:work*-.12-1.13;
     if(walking>.5&&bone<1.5)angle=bone===0?stride*.035+.055:stride*-.045;
     if(idle){if(bone===0)angle=breath*.018;else if(bone===1)angle=breath*.026;else if(bone>1.5&&bone<3.5)angle=breath*(bone===3?-.025:.025)+.035;}
     if(pose>2.5&&pose<3.5&&bone>3.5)angle=bone<5.5?-Math.PI/2:0;
     if(pose===WORK_POSE.groundMelee&&bone>1.5&&bone<3.5)angle=bone===3?reach*-.9-.2:-.43;
-    if(brawl&&bone>1.5&&bone<3.5)angle=Math.sin(fight+(bone===3?Math.PI:0))*.29-.95-strike*(bone===3?.85:.3);
+    if(brawl&&bone>1.5&&bone<3.5)angle=Math.sin(fight)*sign*.29*(1-strike)-.95-strike*(bone===3?.59:.3);
     if(brawl&&(bone===0||bone===1))angle=Math.sin(fight)*(bone===0?.105:.06)-strike*.11;
     if(brawl&&bone>3.5)angle=Math.sin(fight+(bone===4||bone===6?0:Math.PI))*(bone<5.5?.12:.055);
     if(shooting&&bone<3.5)angle=bone===3?-1.54-recoil*.16:bone===2?-1.12-recoil*.05:bone===0?.07-recoil*.075:-recoil*.04;
     if(pose===4&&bone<3.5)angle=bone===3?release*1.1-.35:release*(bone===0?.085:-.045)+.07;
     if(crouch>0&&!brawl&&bone<3.5&&pose!==WORK_POSE.groundMelee){
-      const low=bone===0?Math.sin(time*8+phase)*.085-.09:bone===1?Math.sin(time*8+phase+.7)*.055+.055:Math.sin(time*8+phase+(bone===3?2.1:0))*.39-.65;
+      const low=bone===0?stroke*-.085-.09:bone===1?work*-.055+.055:bone===3?stroke*WORK_SWING.ground[0]+WORK_SWING.ground[1]:work*.14-.70;
       angle=lerp(angle,low,crouch);
     }
-    if(crouch>0&&bone>3.5)angle=lerp(angle,Math.sin(time*8+phase+(bone===4||bone===6?0:Math.PI))*(bone<5.5?.045:.025),crouch);
+    if(crouch>0&&bone>3.5)angle=lerp(angle,kneeStroke*-sign*(bone<5.5?.045:.025),crouch);
     if(upper&&bone<1.5)angle=bone===0?gesture!.torso:gesture!.head;
     if(arms&&bone>1.5&&bone<3.5)angle=bone===2?gesture!.arm2:gesture!.arm3;
     if(bone===0)angle+=lean;
-    let y=0,z=0;if(busy&&bone<3.5)y+=work*.012;if(idle&&bone<3.5){y+=breath*.007;z+=breath*.004;}
+    let y=0,z=0;if(busy&&bone<3.5)y=work*WORK_SWING.rise;if(idle&&bone<3.5){y+=breath*.007;z+=breath*.004;}
     // Pre-crouch offsets and post-crouch brawl offsets occupy separate cells.
     cache.set(slot,8+bone,Math.cos(angle),Math.sin(angle),y,z);
     cache.set(slot,16+bone,brawl&&bone<3.5?Math.sin(fight*2)*.014:0,brawl&&bone<3.5?Math.sin(fight)*.025:0);

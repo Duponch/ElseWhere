@@ -613,7 +613,7 @@ export class SceneRenderCore {
     const poseChanges=new Map<number,CoreHumanPose297>(),doorChanges=new Map<number,CoreDoorPatch297['door']>(),pileChanges=new Map<number,CorePilePatch297['pile']>();
     // Patches accumulate until the next Full: a later packet about other doors
     // or humans must not revert the ones already presented.
-    for(const p of applicable){for(const row of p.poses297??[]){this.posePatches297.set(row.id,row);poseChanges.set(row.id,row);human.add(row.index);posed=true;}for(const row of p.doors297??[]){this.doorPatches297.set(row.id,row.door);doorChanges.set(row.id,row.door);doored=true;}for(const row of p.piles297??[]){this.pilePatches297.set(row.id,row.pile);pileChanges.set(row.id,row.pile);piled=true;}}
+    for(const p of applicable){for(const row of p.poses297??[]){this.resources.adoptChopPose(row.actor,row.job);this.posePatches297.set(row.id,row);poseChanges.set(row.id,row);human.add(row.index);posed=true;}for(const row of p.doors297??[]){this.doorPatches297.set(row.id,row.door);doorChanges.set(row.id,row.door);doored=true;}for(const row of p.piles297??[]){this.pilePatches297.set(row.id,row.pile);pileChanges.set(row.id,row.pile);piled=true;}}
     const poses=this.posePatches297;
     // Frontier door patch: animate the doors that opened or closed, as a Full
     // would, with the presented Full's door list and axes.
@@ -1287,7 +1287,7 @@ export class SceneRenderCore {
     this.podRescue.adopt(world);this.orbitalDelivery.adopt(world);
     if(this.startingArrival.adopt(world,resetPoses))this.invalidatePausedShadow();
     if(this.raidPods.adopt(world))this.invalidatePausedShadow();
-    this.resources.adoptChopWork(previousWorld??undefined,world,resetPoses,resourceFrame);
+    this.resources.adoptChopWork(previousWorld??undefined,world,resetPoses,resourceFrame,this.hasTracks?this.timeline.tick/TICKS_PER_SECOND:paused?this.timeTo:this.timeFrom);
     this.actionFeedback.update(world,this.selectedPawns,this.pawns.feedbackSource!,!!this.confirmedIntents);
     this.journalBubbles.adopt(world,newMap||resetPoses,this.immutableWorlds.has(world));
     this.wildlife.update(world,this.hasTracks?this.timeline:undefined,resetPoses,this.pawns);

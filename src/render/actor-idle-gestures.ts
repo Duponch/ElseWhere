@@ -15,6 +15,7 @@
  * rebase never jumps either. Core's downed wiggle uses its own offset (see
  * downedWigglePhase). */
 import type {Pawn} from '../sim/types';
+import {WORK_ACTIVITY,WORK_SWING} from './work-presentation';
 
 /** Arithmetic shared by TSL nodes and the CPU mirror below. Booleans are only
  * combined with and/or/not and consumed by select. */
@@ -215,7 +216,7 @@ export function humanGesture(o:GestureOps,i:HumanGestureInput):HumanGesture {
   const loaded=i.cargo.greaterThan(.5);
   const is=(value:number)=>code.equal(value);
   const reading=is(HUMAN_GESTURE.reading),eat=is(HUMAN_GESTURE.eat),game=is(HUMAN_GESTURE.tableGame),tv=is(HUMAN_GESTURE.television),chat=is(HUMAN_GESTURE.chat),art=is(HUMAN_GESTURE.viewArt),downed=is(HUMAN_GESTURE.downed);
-  const bench=code.greaterThan(.5).and(code.lessThan(3.5));
+  const bench=code.greaterThan(.5).and(code.lessThan(WORK_ACTIVITY.heavy+.5));
   // The existing cargo hold (PawnLayer cargo rule): reading keeps the book still.
   const cargoArm=sel(o,pose.greaterThan(1.5),sel(o,reading,-1.3,o.sin(t.mul(4).add(p)).mul(.22).add(-1.3)),-.9);
   // Idle standing: breathing (as before), a look around held left/right, a
@@ -250,10 +251,10 @@ export function humanGesture(o:GestureOps,i:HumanGestureInput):HumanGesture {
   const page=smooth(o,.86,1,s(1,.4));
   const read={torso:o.lit(0),head:b.mul(.01).add(.34),arm2:sel(o,loaded,cargoArm,b.mul(.015).add(-1.18)),
     arm3:sel(o,loaded,cargoArm,o.lit(-1.18)).sub(page.mul(.28)),lean:sel(o,seated,.08,.04),yaw:o.sin(t.add(p)).mul(.05)};
-  // Seated at a bench: the craft cadence of the activity, leaning in.
-  const cadence=sel(o,code.equal(2),8,sel(o,code.equal(3),5,11)),breadth=sel(o,code.equal(2),.62,sel(o,code.equal(3),.33,.54)),offset=sel(o,code.equal(3),.99,.87);
-  const benchWork={torso:o.lit(0),head:s(7).mul(.02).add(.22),arm2:o.sin(t.mul(cadence).add(p)).mul(breadth).mul(.42).sub(offset),
-    arm3:o.sin(t.mul(cadence).add(p).add(1.25)).mul(breadth).sub(offset),lean:o.lit(.12),yaw:o.lit(0)};
+  // Seated hands meet the bench at the same phase as standing work.
+  const benchPhase=t.mul(WORK_SWING.rate).add(p);
+  const benchWork={torso:o.lit(0),head:s(7).mul(.02).add(.22),arm2:o.sin(benchPhase.sub(WORK_SWING.lag)).mul(-.12).sub(1.12),
+    arm3:o.sin(benchPhase).mul(-.24).sub(1.26),lean:o.lit(.12),yaw:o.lit(0)};
   // Choose the branch.
   const useIdle=standing.and(code.equal(0)),useRest=seated.and(code.equal(0));
   const useGame=game.and(seated.or(standing)),useTv=tv.and(seated.or(standing)),useChat=chat.and(seated.or(standing)),useArt=art.and(standing);
