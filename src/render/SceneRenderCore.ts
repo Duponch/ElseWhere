@@ -1,5 +1,7 @@
 import {cameraDollyDirection} from '../ui/physical-keys';
 import {EDGE_SCROLL} from './camera-edge-scroll';
+import {canFollowPawn} from './pawn-camera-follow';
+import {registeredMapId} from '../sim/world-map-context';
 import {MapLabelBatch} from './MapLabelBatch';
 import {dragMeasures,dragShowsSideLengths} from './drag-measurements';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
@@ -301,7 +303,7 @@ export class SceneRenderCore {
     try{await job;}finally{if(this.sharedSurfacePreparation===job)this.sharedSurfacePreparation=undefined;this.queuePausedTreeTextures();}
   }
   private sharedSurfaceSnapshot(reason:SharedSurfacePreparationSnapshot['reason'],reset=false):SharedSurfacePreparationSnapshot{
-    return Object.freeze({preferences:Object.freeze({...this.graphicsStyle.preferences}),world:this.world??undefined,reset,reason,epoch:this.sharedSurfaceEpoch,renderer:this.renderer,paintRevision:this.graphicsStyle.preparedPaintRevision,density:this.canBakeTrees?Object.freeze({mode:this.rig.mode,physicalCellPixels:this.rig.pixelsPerCell(this.viewportHeight)*this.renderer.getPixelRatio()}):undefined});
+    return Object.freeze({preferences:Object.freeze({...this.graphicsStyle.preferences}),world:this.world??undefined,reset,reason,epoch:this.sharedSurfaceEpoch,renderer:this.renderer,paintRevision:this.graphicsStyle.preparedPaintRevision,density:this.canBakeTrees?Object.freeze({mode:this.cameraMode,physicalCellPixels:this.rig.pixelsPerCell(this.viewportHeight)*this.renderer.getPixelRatio()}):undefined});
   }
   private async stageCoordinatedSurfaces(reason:SharedSurfacePreparationSnapshot['reason'],assertCurrent:()=>void,reset=false):Promise<SharedSurfacePreparationBatch|undefined>{
     const registry=this.graphicsStyle.surfacePreparation;if(!registry)return;
@@ -315,7 +317,7 @@ export class SceneRenderCore {
     const snapshot=Object.freeze({...this.sharedSurfaceSnapshot(reason,reset),paintSource});
     // Staged surfaces depend on the density (projection mode, physical pixels
     // per cell), checked below; panning the camera does not obsolete them.
-    return registry.stage(snapshot,()=>{assertCurrent();paintSource?.assertCurrent();if(snapshot.density&&(snapshot.density.mode!==this.rig.mode||snapshot.density.physicalCellPixels!==this.rig.pixelsPerCell(this.viewportHeight)*this.renderer.getPixelRatio()))throw new SharedSurfacePreparationCancelled('Shared actor density changed before publication');if(snapshot.epoch!==this.sharedSurfaceEpoch||snapshot.world!==(this.world??undefined)||snapshot.paintRevision!==this.graphicsStyle.preparedPaintRevision||JSON.stringify(snapshot.preferences)!==JSON.stringify(this.graphicsStyle.preferences))throw new SharedSurfacePreparationCancelled('Shared World/settings/paint changed before publication');});
+    return registry.stage(snapshot,()=>{assertCurrent();paintSource?.assertCurrent();if(snapshot.density&&(snapshot.density.mode!==this.cameraMode||snapshot.density.physicalCellPixels!==this.rig.pixelsPerCell(this.viewportHeight)*this.renderer.getPixelRatio()))throw new SharedSurfacePreparationCancelled('Shared actor density changed before publication');if(snapshot.epoch!==this.sharedSurfaceEpoch||snapshot.world!==(this.world??undefined)||snapshot.paintRevision!==this.graphicsStyle.preparedPaintRevision||JSON.stringify(snapshot.preferences)!==JSON.stringify(this.graphicsStyle.preferences))throw new SharedSurfacePreparationCancelled('Shared World/settings/paint changed before publication');});
   }
   /** O(1) dirty latch, including registrations made by real LOD/adoption writers.
    * Start the hold in THIS callback, before any renderer or shadow submission. */
@@ -474,12 +476,13 @@ export class SceneRenderCore {
       void job.catch(error=>{if(!this.closingPresentation&&!this.fatalError)this.reportFailure('Reprise des textures interrompue : '+(error instanceof Error?error.message:String(error)));});
     },100);
   }
-  captureGraphicsView(){return{mode:this.rig.mode,position:this.camera.position.toArray(),target:this.controls.target.toArray(),zoom:this.camera.zoom};}
+  captureGraphicsView(){return{mode:this.cameraMode,position:this.camera.position.toArray(),target:this.controls.target.toArray(),zoom:this.camera.zoom};}
   captureGraphicsInteraction(){return{tool:this.tool,floor:this.selectedFloor,material:this.constructionMaterial,rotation:this.placementRotation,zone:this.zoneTarget,allowedArea:this.allowedAreaTarget,tree:this.treePlacementId,furniture:this.furniturePlacement,roofAreas:this.roofAreasVisible};}
   restoreGraphicsInteraction(state:ReturnType<SceneRenderCore['captureGraphicsInteraction']>):void{
     this.setFloorSelection(state.floor);this.setConstructionMaterial(state.material);this.setPlacementRotation(state.rotation);this.setTool(state.tool);this.setZoneTarget(state.zone);this.setAllowedAreaTarget(state.allowedArea);this.setTreePlacement(state.tree);this.setFurniturePlacement(state.furniture);this.setRoofAreasVisible(state.roofAreas);
   }
   restoreGraphicsView(view:ReturnType<SceneRenderCore['captureGraphicsView']>):void{
+    this.stopFollowingPawn();
     this.rig.setMode(view.mode);this.controls.target.fromArray(view.target);this.camera.position.fromArray(view.position);this.camera.zoom=view.zoom;this.camera.updateProjectionMatrix();this.controls.update();this.invalidatePausedShadow();
   }
   /** Manual fixed window over actual scene submissions. CPU renderScene time
@@ -1156,7 +1159,7 @@ export class SceneRenderCore {
     const immutableTileChanges=this.immutableSnapshot?changedTiles??undefined:undefined;
     const groundChanged=terrainChanges===null||terrainChanges.length>0;
     if(this.confirmedIntents&&(groundChanged||newMap||!!previousWorld?.snow!==!!world.snow||changedTiles===null||changedTiles.length>0))this.confirmedSurfaceDirty=true;
-    if (newMap) {this.cancelDesignation();this.shadowRefresh.invalidate();}
+    if (newMap) {this.stopFollowingPawn();this.cancelDesignation();this.shadowRefresh.invalidate();}
     // The worker epoch distinguishes a checkpoint from an ordinary delta even
     // if terrain content and simulation tick match a previous session.
     const resetPoses = resetPresentation || newMap || world.tick < (previousWorld?.tick ?? 0);
@@ -1363,7 +1366,16 @@ export class SceneRenderCore {
   }
 
   /** Presentation only: hidden wall volume remains blocked in the simulation. */
-  setRoofsVisible(visible:boolean):void {if(this.roofs.surface.visible!==visible)this.invalidatePausedShadow();this.roofs.surface.visible=visible;}
+  private roofsVisible=false;
+  setRoofsVisible(visible:boolean):void {
+    this.roofsVisible=visible;
+    this.applyRoofVisibility();
+  }
+  private applyRoofVisibility():void {
+    const visible=this.roofsVisible&&this.followedPawnId===undefined;
+    if(this.roofs.surface.visible!==visible)this.invalidatePausedShadow();
+    this.roofs.surface.visible=visible;
+  }
   /** The two paint layers of the models, independently switchable: the base
    * paint (texturesEnabled) and the custom drawings (style preference). The
    * families that carry drawings keep their textured graph while the base
@@ -1513,6 +1525,7 @@ export class SceneRenderCore {
       if (!this.dioramaEnabled) { this.diorama?.dispose(); this.diorama = null; }
     } else { this.configureDiorama(); this.configureRoom(); }
     this.rig.setRoomEnabled?.(enabled);
+    this.applyFollowBackdrop();
     this.invalidatePausedShadow();
   }
 
@@ -1628,7 +1641,7 @@ export class SceneRenderCore {
     this.reconcileStaticCompiler435();
   }
 
-  get cameraMode(): CameraMode { return this.rig.mode; }
+  get cameraMode(): CameraMode { return this.followedPawnId===undefined?this.rig.mode:'perspective'; }
   get audioFocus(): { x: number; z: number } { return { x: this.controls.target.x, z: this.controls.target.z }; }
 
   /** Warm both projections and resident LOD variants under the loading screen.
@@ -1799,6 +1812,7 @@ export class SceneRenderCore {
   }
 
   toggleCameraMode(): CameraMode {
+    this.stopFollowingPawn();
     this.cancelDesignation();
     this.invalidatePausedShadow();
     this.rig.setMode(this.rig.mode === 'orthographic' ? 'perspective' : 'orthographic');
@@ -1806,10 +1820,13 @@ export class SceneRenderCore {
   }
 
   focusCell(cell:Cell):void {
+    this.stopFollowingPawn();
     this.invalidatePausedShadow();
     const offset=this.camera.position.clone().sub(this.controls.target);this.controls.target.set(cell.x,0,cell.z);this.camera.position.copy(this.controls.target).add(offset);this.controls.update();
   }
   focusPawn(id: number): void {
+    if(this.followedPawnId===id)return;
+    this.stopFollowingPawn();
     const pawn = this.actorScene297?.byId[id]?.actor??this.world?.pawns.find((item) => item.id === id)??this.world?.wildlife?.animals.find(a=>a.id===id)??this.world?.mechanoids?.find(m=>m.id===id);
     if (!pawn) return;
     this.invalidatePausedShadow();
@@ -1821,7 +1838,41 @@ export class SceneRenderCore {
     this.controls.update();
   }
 
-  setSelectedPawns(ids:ReadonlySet<number>):void {this.selectedPawns=new Set(ids);this.pawns.setSelected(ids);this.wildlife.setSelected(ids);this.mechanoids.setSelected(ids);if(this.world&&this.pawns.feedbackSource)this.actionFeedback.update(this.world,this.selectedPawns,this.pawns.feedbackSource,!!this.confirmedIntents);this.confirmedPathDirty=!!this.confirmedIntents;}
+  get followedPawnId():number|undefined {return this.rig.followedPawnId;}
+  private readonly followPose={x:0,y:0,z:0,yaw:0};
+  private followDoorTick=0;
+  private readonly followDoorClosed=(id:number):boolean=>this.doors.blocksFollowView(id,this.followDoorTick);
+  toggleFollowPawn(id:number):boolean {
+    if(this.followedPawnId===id)return this.stopFollowingPawn();
+    const world=this.world;
+    if(!world||this.selectedPawns.size!==1||!this.selectedPawns.has(id)
+      ||!canFollowPawn(world,world.pawns.find(pawn=>pawn.id===id))||!this.pawns.sampleFollowPose(id,this.followPose))return false;
+    this.keys.clear();
+    this.rig.startFollow(id,this.followPose);
+    this.applyRoofVisibility();this.applyFollowBackdrop();this.invalidatePausedShadow();
+    return true;
+  }
+  stopFollowingPawn():boolean {
+    if(!this.rig.stopFollow())return false;
+    this.keys.clear();this.applyRoofVisibility();this.applyFollowBackdrop();this.invalidatePausedShadow();
+    return true;
+  }
+  private applyFollowBackdrop():void {
+    // A low map camera can see beyond its local draw distance. Reuse the
+    // daylight horizon as the clear colour and leave the room lighting active.
+    this.scene.background=this.room&&this.followedPawnId!==undefined?this.daylight.refreshHorizonColor():null;
+  }
+  reconcileFollowPawn(world:World,replaced:boolean):boolean {
+    const id=this.followedPawnId;
+    return id!==undefined&&(replaced||!this.world||registeredMapId(this.world)!==registeredMapId(world)
+      ||!canFollowPawn(world,world.pawns.find(pawn=>pawn.id===id)))&&this.stopFollowingPawn();
+  }
+
+  setSelectedPawns(ids:ReadonlySet<number>):void {
+    const followed=this.followedPawnId;
+    if(followed!==undefined&&(ids.size!==1||!ids.has(followed)))this.stopFollowingPawn();
+    this.selectedPawns=new Set(ids);this.pawns.setSelected(ids);this.wildlife.setSelected(ids);this.mechanoids.setSelected(ids);if(this.world&&this.pawns.feedbackSource)this.actionFeedback.update(this.world,this.selectedPawns,this.pawns.feedbackSource,!!this.confirmedIntents);this.confirmedPathDirty=!!this.confirmedIntents;
+  }
   setSelectedObject(selected:MapObjectSelection|undefined):void {this.setSelectedObjects(selected?[selected]:[]);}
   setSelectedObjects(selected:readonly MapObjectSelection[]):void {this.selectedObjects=selected.map(s=>({...s}));this.selectedObject=this.selectedObjects[0];this.updateSelectedObject();if(this.updateGrowingZones(false)){this.zonesTintDirty=true;this.refreshZonesTint();}this.updateTurretPreview();this.updateFacilityLinks();this.updateDeepResources();}
   protected updateDeepResources():void {
@@ -1979,7 +2030,7 @@ export class SceneRenderCore {
     const world=this.world;if(!world)return null;
     const ground=this.pickAt(clientX,clientY),ray=this.raycaster.ray;
     return modelPickTarget(ground,pickMapModel(world,{ox:ray.origin.x,oy:ray.origin.y,oz:ray.origin.z,dx:ray.direction.x,dy:ray.direction.y,dz:ray.direction.z},
-      {cutaway:this.wallCutaway,jobs:this.confirmedIntents?.jobs??world.jobs}));
+      {cutaway:this.wallCutaway,jobs:this.confirmedIntents?.jobs??world.jobs,maxDistance:this.followedPawnId===undefined?undefined:this.raycaster.far}));
   }
 
   /** Project lightweight actor proxies only for pointer gestures, using the
@@ -2240,19 +2291,31 @@ export class SceneRenderCore {
     this.pawns.blend.value = this.snapshotDuration > 0 ? Math.min(1, Math.max(0, (this.hostPort.now() - this.snapshotAt) / this.snapshotDuration)) : 1;
     this.pawns.time.value = THREE.MathUtils.lerp(this.timeFrom, this.timeTo, this.pawns.blend.value);
     if(this.hasTracks && this.world) {this.pawns.time.value=(this.timeline.tick/TICKS_PER_SECOND)%(2*Math.PI);this.pawns.updateTravel(this.world,this.timeline,dtTweener297,this.received?.speed??0,this.actorScene297,this.strikeRosters);}
-    if (!this.hostPort.selectionActive()) {
-      if (!this.areaDrag) this.moveCamera(dt);
-      this.controls.update();
-    }
-    if (this.world) {
-      const x = THREE.MathUtils.clamp(this.controls.target.x, 0, this.world.width - 1);
-      const z = THREE.MathUtils.clamp(this.controls.target.z, 0, this.world.height - 1);
-      this.camera.position.x += x - this.controls.target.x;
-      this.camera.position.z += z - this.controls.target.z;
-      this.controls.target.x = x; this.controls.target.z = z;
-    }
-    this.rig.constrainRoom?.();
     const confirmedPresentationTick = this.hasTracks ? this.timeline.tick : THREE.MathUtils.lerp(this.timeFrom, this.timeTo, this.pawns.blend.value) * TICKS_PER_SECOND;
+    const followed=this.followedPawnId;
+    const cameraMode=followed===undefined?this.rig.mode:'perspective';
+    if(followed!==undefined){
+      if(!this.hostPort.selectionActive()&&!this.areaDrag&&this.world){
+        this.moveCamera(dt,true);
+        if(this.pawns.sampleFollowPose(followed,this.followPose)){
+          this.followDoorTick=confirmedPresentationTick;
+          this.rig.updateFollow(this.followPose,dt,this.world,this.walls.collisionGrid,this.followDoorClosed,this.followDoorTick);
+        }
+      }
+    }else{
+      if (!this.hostPort.selectionActive()) {
+        if (!this.areaDrag) this.moveCamera(dt);
+        this.controls.update();
+      }
+      if (this.world) {
+        const x = THREE.MathUtils.clamp(this.controls.target.x, 0, this.world.width - 1);
+        const z = THREE.MathUtils.clamp(this.controls.target.z, 0, this.world.height - 1);
+        this.camera.position.x += x - this.controls.target.x;
+        this.camera.position.z += z - this.controls.target.z;
+        this.controls.target.x = x; this.controls.target.z = z;
+      }
+      this.rig.constrainRoom?.();
+    }
     // Cosmetic clocks may follow confirmed Core; environment DATA remains the authentic Full.
     // This parameter never rewrites World.tick or grants a new simulation/UI state.
     const skyTick=confirmedPresentationTick;
@@ -2284,7 +2347,7 @@ export class SceneRenderCore {
       tick: skyTick,
       paused: this.received?.speed === 0,
       camera: { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z,
-        targetX: this.controls.target.x, targetZ: this.controls.target.z, span: this.rig.span, mode: this.rig.mode },
+        targetX: this.controls.target.x, targetZ: this.controls.target.z, span: this.rig.span, mode: cameraMode },
     });
     const visualWind=this.world?visualWindDirection(this.world.wind?.seed??this.world.seed,skyTick):{x:1,z:0};
     const visualWindStrength=this.world?windIntensity(this.world):0;
@@ -2317,10 +2380,10 @@ export class SceneRenderCore {
       snowRate:weatherSnowRate(this.world),camera:this.camera,target:this.controls.target,
       strength:visualWindStrength,directionX:visualWind.x,directionZ:visualWind.z,daylight:this.daylight.sample.daylight});
     const cellPixels=this.rig.pixelsPerCell(this.viewportHeight);
-    if(this.graphicsStyle.reliefLod?.update(this.rig.mode,cellPixels*this.renderer.getPixelRatio()))this.invalidatePausedShadow();
+    if(this.graphicsStyle.reliefLod?.update(cameraMode,cellPixels*this.renderer.getPixelRatio()))this.invalidatePausedShadow();
     // Operation snapshots seed the real camera density before initial atlas
     // admission. Only later admitted transitions use this O1 frame gate.
-    if(this.canBakeTrees&&this.graphicsStyle.surfacePreparation.hasDensityConsumers&&this.graphicsStyle.surfacePreparation.observeDensity(this.rig.mode,cellPixels*this.renderer.getPixelRatio()))this.invalidatePausedShadow();
+    if(this.canBakeTrees&&this.graphicsStyle.surfacePreparation.hasDensityConsumers&&this.graphicsStyle.surfacePreparation.observeDensity(cameraMode,cellPixels*this.renderer.getPixelRatio()))this.invalidatePausedShadow();
     this.actionFeedback.setBarsDetailVisible(cellPixels>=18);
     this.actionParticles.setPresentation(this.graphicsStyle.origami,this.daylight.sample.daylight,cellPixels);
     this.ropes.setDetailVisible(true);
@@ -2333,7 +2396,7 @@ export class SceneRenderCore {
     if(!distant)this.structureVfx.setView(this.camera,this.controls.target);
     this.rocks.setDistant(distant);
     if(this.grass){
-      if(this.grassVisible&&!distant)this.grass.present(this.camera,this.controls.target,this.rig.span,cellPixels);
+      if(this.grassVisible&&!distant)this.grass.present(this.camera,this.controls.target,this.rig.span,cellPixels,followed!==undefined);
       else{this.grass.mesh.visible=false;this.grass.mesh.geometry.instanceCount=0;}
     }
     this.landscape.setRetained(this.backend==='WebGPU'&&distant);
@@ -2394,7 +2457,7 @@ export class SceneRenderCore {
     this.staticSceneCompiler435?.syncVisibility();
     withPreparedSceneMatrices(this.scene,()=>{
     const room = this.room;
-    if (!room) { this.renderer.render(this.scene, this.camera); return; }
+    if (!room||this.followedPawnId!==undefined) { this.renderer.render(this.scene, this.camera); return; }
     room.renderBackground(this.renderer, this.camera, this.controls.target, false);
     const autoClear = this.renderer.autoClear, target = this.renderer.getRenderTarget();
     this.armedRoom = room;
@@ -2412,10 +2475,10 @@ export class SceneRenderCore {
   protected cameraBoost=false;
   /** Screen-edge dolly direction (x right, y up), or null; the DOM owner reads the pointer. */
   protected edgeDolly():{x:number;y:number}|null{return null;}
-  protected moveCamera(dt: number): void {
+  protected moveCamera(dt: number,follow=false): void {
     // The hidden management tables can contain hundreds of people. Avoid a
     // host-wide modal query every frame when there is no keyboard motion.
-    const edge=this.edgeDolly();
+    const edge=follow?null:this.edgeDolly();
     if (!this.keys.size&&!edge) return;
     if (!this.hostPort.canMoveCamera()) { this.keys.clear(); return; }
     // Core MapDolly_* keys W A S D and the arrows, read by physical position
@@ -2426,6 +2489,11 @@ export class SceneRenderCore {
     // The edge dolly is Core's 35 against 50 for the keys; both add before the boost.
     const horizontal=keyX+(edge?.x??0)*EDGE_SCROLL.rateRatio,vertical=-(keyY+(edge?.y??0)*EDGE_SCROLL.rateRatio);
     if (!horizontal && !vertical) return;
+    if(follow){
+      const step=1.9*dt*(this.cameraBoost?EDGE_SCROLL.shiftFactor:1);
+      this.rig.rotateFollow(horizontal*step,vertical*step);
+      return;
+    }
     const speed=Math.max(Math.abs(horizontal),Math.abs(vertical))*(this.cameraBoost?EDGE_SCROLL.shiftFactor:1);
     const forward = this.controls.target.clone().sub(this.camera.position).setY(0).normalize();
     const side = new THREE.Vector3(-forward.z, 0, forward.x);
@@ -2438,7 +2506,13 @@ export class SceneRenderCore {
     const rect = this.hostPort.surfaceRect();
     this.pointer.set((clientX - rect.left) / rect.width * 2 - 1, -(clientY - rect.top) / rect.height * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
+    const follow=this.followedPawnId!==undefined;
+    if(follow){
+      const direction=this.raycaster.ray.direction,view=this.camera.matrixWorldInverse.elements;
+      this.raycaster.far=-this.camera.far/(view[2]!*direction.x+view[6]!*direction.y+view[10]!*direction.z);
+    }
     if (!this.raycaster.ray.intersectPlane(this.ground, this.hit)) return null;
+    if(follow&&this.raycaster.ray.origin.distanceToSquared(this.hit)>this.raycaster.far**2)return null;
     let x = Math.floor(this.hit.x + 0.5), z = Math.floor(this.hit.z + 0.5);
     if (clampToMap) { x = THREE.MathUtils.clamp(x, 0, this.world.width - 1); z = THREE.MathUtils.clamp(z, 0, this.world.height - 1); }
     if (x < 0 || z < 0 || x >= this.world.width || z >= this.world.height) return null;

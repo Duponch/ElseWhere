@@ -218,6 +218,7 @@ export interface NativeUiState {
   tool:Tool;
   orientation:Orientation;
   selectedPawnIds:readonly number[];
+  followedPawnId?:number;
   selectedCell?:Cell;
   selectedObjects:readonly MapObjectSelection[];
   constructionMaterial:ConstructionMaterial;
@@ -244,6 +245,7 @@ export interface NativeUiActions {
   category:(category:ArchitectCategory)=>void;
   tool:(tool:Tool)=>void;
   selectPawn:(id:number)=>void;
+  toggleFollowPawn?:(id:number)=>void;
   /** Core equipment/melee target gizmos, distinct from a contextual attack. */
   targetAttack?:(mode:'shoot'|'melee')=>void;
   speed:(speed:number)=>void|Promise<unknown>;

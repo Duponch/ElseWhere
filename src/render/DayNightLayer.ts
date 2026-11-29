@@ -75,6 +75,10 @@ export class DayNightLayer {
     .add(uniform(new Color(0xd1deed)).mul(this.moonStrength)
       .mul(smoothstep(0.99955, 0.9997, dot(this.ray, this.sunDirection.negate()))));
 
+  refreshHorizonColor():Color {
+    return this.horizon.value.copy(nightHorizon).lerp(dayHorizon,this.sample.daylight).lerp(duskHorizon,this.sample.warmth*.7);
+  }
+
   constructor(private readonly scene: Scene) {
     scene.backgroundNode = this.sky;
     this.light.castShadow = true;
@@ -173,10 +177,13 @@ export class DayNightLayer {
     const s = world?.climate?sampleSeasonalDaylight(tick,this.sample):sampleDaylight(tick, this.sample);
     const moonStrength = 1 - s.daylight;
     const eclipse = applyEclipseDaylight(tick, world, s);
-    if (this.externalLighting) return;
+    if (this.externalLighting) {
+      if(this.scene.background===this.horizon.value)this.refreshHorizonColor();
+      return;
+    }
     this.sunDirection.value.set(s.x, s.y, s.z);
     this.zenith.value.copy(nightTop).lerp(dayTop, s.daylight);
-    this.horizon.value.copy(nightHorizon).lerp(dayHorizon, s.daylight).lerp(duskHorizon, s.warmth * 0.7);
+    this.refreshHorizonColor();
     this.discColor.value.copy(sunColor).lerp(sunsetColor, s.warmth).multiplyScalar(3 * Math.max(0, Math.min(1, (s.y + 0.025) / 0.025)) * eclipse);
     this.moonStrength.value = moonStrength;
     this.ambient.color.copy(nightAmbient).lerp(dayAmbient, s.daylight).lerp(duskAmbient, s.warmth * 0.25);

@@ -220,6 +220,22 @@ export class DoorLayer {
       owner.values[0]=Math.max(0,Math.min(1,segment.getY(slot)+(tick-segment.getX(slot))*segment.getZ(slot)));
     });
   }
+
+  /** Conservative cell obstruction until the door has opened. Read only by
+   * the follow camera when its sight line crosses a doorway. */
+  blocksFollowView(id:number,tick:number):boolean {
+    const display=this.phaseSlots297.get(id);
+    if(display){
+      const geometry=this.mesh.geometry,slot=display.slot;
+      const current=geometry.getAttribute('doorCurrent');
+      const segment=tick<current.getX(slot)?geometry.getAttribute('doorPrevious'):current;
+      return segment.getY(slot)+(tick-segment.getX(slot))*segment.getZ(slot)<.9;
+    }
+    const pair=this.history.get(id);
+    if(!pair)return true;
+    const state=tick<pair.current.changedAt?pair.previous:pair.current;
+    return !state.open||state.from+(tick-state.changedAt)/(state.duration??60)<.9;
+  }
   prepareForCompile():()=>void {
     if(this.mesh.activeCount)return ()=>{};
     const version=this.mesh.instanceMatrix.version;this.mesh.activeCount=1;

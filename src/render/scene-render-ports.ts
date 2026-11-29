@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import type {CameraMode} from './CameraRig';
+import type {CameraMode,CameraRig} from './CameraRig';
 import type {World} from '../sim/types';
 
 /** Local adapter returns the existing CameraRig itself: no second camera state
@@ -8,9 +8,15 @@ export interface SceneCameraPort {
   readonly orthographic:THREE.OrthographicCamera;
   readonly perspective:THREE.PerspectiveCamera;
   readonly camera:THREE.OrthographicCamera|THREE.PerspectiveCamera;
-  readonly controls:{target:THREE.Vector3;enabled:boolean;update():unknown;/** OrbitControls: zoom towards the pointer (Core Prefs.ZoomToMouse). */zoomToCursor?:boolean};
+  readonly controls:{target:THREE.Vector3;enabled:boolean;update():unknown};
   readonly span:number;
   readonly mode:CameraMode;
+  readonly followedPawnId:CameraRig['followedPawnId'];
+  startFollow:CameraRig['startFollow'];
+  stopFollow:CameraRig['stopFollow'];
+  rotateFollow:CameraRig['rotateFollow'];
+  updateFollow:CameraRig['updateFollow'];
+  setZoomToCursor:CameraRig['setZoomToCursor'];
   pageZoom?(direction:'in'|'out'):void;
   setMode(mode:CameraMode):void;
   setRoomEnabled?(enabled:boolean):void;

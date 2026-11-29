@@ -69,7 +69,7 @@ export class ColonyRenderer extends SceneRenderCore {
   /** Options « Défilement par les bords » and « Zoom vers la souris » (Core Prefs.EdgeScreenScroll, Prefs.ZoomToMouse). */
   setCameraControls(options:{edgeScroll:boolean;zoomToMouse:boolean}):void{
     this.edgeScrollEnabled=options.edgeScroll;
-    this.controls.zoomToCursor=options.zoomToMouse;
+    this.rig.setZoomToCursor(options.zoomToMouse);
     this.refreshScreenEdgeScroll();
   }
   protected override edgeDolly():{x:number;y:number}|null{return this.edgeDirection;}

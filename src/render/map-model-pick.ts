@@ -63,11 +63,12 @@ const treeHeight = (world: World, r: World['resources'][number]): number => r.sp
  * their model, trees and plants by their drawn size, piles, packed furniture
  * and natural rock. Run on a click only; wall lamps (drawn on the wall face)
  * and actors (screen proxies) have their own picks. Fogged things are skipped. */
-export function pickMapModel(world: World, ray: MapPickRay, options: { cutaway?: boolean; jobs?: readonly Job[] } = {}): MapModelHit | undefined {
+export function pickMapModel(world: World, ray: MapPickRay, options: { cutaway?: boolean; jobs?: readonly Job[]; maxDistance?:number } = {}): MapModelHit | undefined {
   if (ray.dy >= 0) return undefined;
   const cutaway = !!options.cutaway;
-  const tTop = Math.max(0, (MODEL_CEILING - ray.oy) / ray.dy), tGround = -ray.oy / ray.dy;
-  if (!(tGround > 0)) return undefined;
+  const maxDistance=options.maxDistance??Infinity;
+  const tTop = Math.max(0, (MODEL_CEILING - ray.oy) / ray.dy), tGround = Math.min(-ray.oy / ray.dy,maxDistance);
+  if (!(tGround > 0) || tTop > tGround) return undefined;
   const ax = ray.ox + ray.dx * tTop, az = ray.oz + ray.dz * tTop, bx = ray.ox + ray.dx * tGround, bz = ray.oz + ray.dz * tGround;
   const minX = Math.min(ax, bx), maxX = Math.max(ax, bx), minZ = Math.min(az, bz), maxZ = Math.max(az, bz);
   const near = (x: number, z: number, reach: number) => x >= minX - reach && x <= maxX + reach && z >= minZ - reach && z <= maxZ + reach;
@@ -84,7 +85,7 @@ export function pickMapModel(world: World, ray: MapPickRay, options: { cutaway?:
     }
     if (!cells.some(c => knownPosition256(world, c))) return;
     const t = rayBox(ray, x0 - half + inset, 0, z0 - half + inset, x1 + half - inset, top, z1 + half - inset);
-    if (!(t < (best?.distance ?? Infinity))) return;
+    if (t > maxDistance || !(t < (best?.distance ?? Infinity))) return;
     const hx = ray.ox + ray.dx * t, hz = ray.oz + ray.dz * t;
     const cell = { x: Math.min(x1, Math.max(x0, Math.round(hx))), z: Math.min(z1, Math.max(z0, Math.round(hz))) };
     best = { selection, cell: cells.some(c => c.x === cell.x && c.z === cell.z) ? cell : cells[0]!, distance: t, cells };

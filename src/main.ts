@@ -1443,7 +1443,7 @@ function readNativeState():NativeUiState {
   if(nativeUi){const material=selectedConstructionMaterial(currentTool);if(material&&material!==nativeConstructionMaterial){nativeConstructionMaterial=material;renderer?.setConstructionMaterial(material);}}
   if(shootingControls.active&&(!snapshot||!selectedAttackPawns(snapshot,shootingControls.mode!).length))shootingControls.cancel();
   return {world:snapshot,epoch:session.generation,publicationRevision:nativePublicationRevision,campaign:campaignOnly,panel:currentPanel,category:currentCategory,tool:currentTool,
-    orientation:placementOrientation,constructionMaterial:nativeConstructionMaterial,creationStorage:nativeCreationStorage,selectedPawnIds:[...selection.ids],selectedCell,
+    orientation:placementOrientation,constructionMaterial:nativeConstructionMaterial,creationStorage:nativeCreationStorage,selectedPawnIds:[...selection.ids],selectedCell,followedPawnId:renderer?.followedPawnId,
     selectedObjects,campProgress:nativeCampProgress,caravanProgress:nativeCaravanProgress,
     selectedAnimalId:selectedPawn!==undefined&&snapshot?.wildlife?.animals.some(animal=>animal.id===selectedPawn)?selectedPawn:undefined,
     selectedMechanoidId:selectedPawn!==undefined&&snapshot?.mechanoids?.some(actor=>actor.id===selectedPawn)?selectedPawn:undefined,
@@ -1462,6 +1462,7 @@ function nativeActions():NativeUiActions {
       renderState();return result;
     },
     panel:panel=>switchPanel(panel),category:setCategory,tool:setTool,selectPawn,
+    toggleFollowPawn:renderer?id=>{if(renderer?.toggleFollowPawn(id))refreshNativeUi();}:undefined,
     targetAttack:mode=>{
       const active=shootingControls.mode===mode?null:mode;
       nativeCustomPage=undefined;nativeToolPalette=undefined;setPanel(null,true);applyTool('select');
@@ -2078,7 +2079,7 @@ function selectObjects(objects:MapObjectSelection[],additive=false):void {
 /** Core Escape, one level per press: the top window (WindowStack.Notify_PressedCancel;
  * the Architect or a tool palette closes and its armed designator stays), then
  * the armed designator (DesignatorManager: Deselect and EndDrag), then the
- * attack targeter, then the selection (Selector.SelectorOnGUI), and with
+ * attack targeter, the follow camera, then the selection (Selector.SelectorOnGUI), and with
  * nothing left the Menu (UIRoot_Play.OpenMainMenuShortcut). The inspect pane
  * is not such a window: Core's MainTabWindow_Inspect.closeOnCancel is false.
  * False lets the page close itself (other windows, the Menu, front pages). */
@@ -2094,6 +2095,7 @@ function escapeOneLevel(page:NativePage|null):boolean {
   if(renderer?.cancelSelection())return true;
   if(currentTool!=='select'){renderer?.cancelDesignation();applyTool('select');return true;}
   if(renderer?.cancelDesignation())return true;
+  if(renderer?.stopFollowingPawn()){renderState();return true;}
   if(selection.ids.size||selectedObjects.length||selectedCell!==undefined){if(page?.onClose)page.onClose();else clearSelection();return true;}
   void attempt(()=>switchPanel('menu'));return true;
 }
@@ -3273,11 +3275,12 @@ function receiveMainSnapshot(world: World, cost: number, speed: number, replaced
   if(changed){selection.clear();selectedPawn=undefined;selectedCell=undefined;selectedObject=undefined;selectedObjects=[];renderer?.setSelectedObject(undefined);orderMenu.close();rebuildInspector();}
   else if(roleChanged||zoneAnchorChanged||objectGroupChanged){orderMenu.close();rebuildInspector();}
   const deferCalmFull297=isCorePhysicalSchema297(Number(world.schemaVersion))&&!replaced&&!speedChanged&&speed>0&&!client.hasPendingPresentationRequests;
+  const followEnded=renderer?.reconcileFollowPawn(world,replaced);
   renderer?.setWorld(world,replaced,speed,motion,true,coreInput297,deferCalmFull297);
   syncAudioSources(world);
   if(changed)renderer?.setSelectedPawns(selection.ids);
   updateMapHover();
-  snapshotHud.request(changed||roleChanged||speedChanged);
+  snapshotHud.request(changed||roleChanged||speedChanged||!!followEnded);
 }
 function renderCampaignOnly():void {
  if(nativeUi){refreshNativeUi();return;}

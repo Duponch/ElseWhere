@@ -80,6 +80,7 @@ export class WallLayer {
 
   /** Drawn triangles, and triangles reserved in the shared buffers. */
   get triangles():number {return this.surface.triangles;}
+  get collisionGrid():WallGrid|undefined {return this.grid;}
   get reservedTriangles():number {return this.surface.reservedTriangles;}
   /** Contour bank bytes (tests/diagnostics). */
   get strokeBytes():number {return this.surface.bank.cpuBytes;}

@@ -535,7 +535,7 @@ export class GpuGroundGrassLayer {
   /** Constant CPU work per image; no map walk, position buffer or simulation
    * mutation. A one-cell margin covers projected blade tips near the screen;
    * fixed world cells keep the roots stable under camera rotation and zoom. */
-  present(camera: THREE.Camera, _target: THREE.Vector3, _span: number, pixelsPerCell: number): void {
+  present(camera: THREE.Camera, target: THREE.Vector3, _span: number, pixelsPerCell: number, localView=false): void {
     if (!this.supported) { this.mesh.visible = false; this.mesh.geometry.instanceCount = 0; return; }
     // Thin subpixel blades become aliasing and vertex work, not useful detail.
     // Fade their size and density between 20 and 30 pixels/cell, then submit
@@ -578,6 +578,15 @@ export class GpuGroundGrassLayer {
       minZ = -.5; maxZ = this.map.image.height - .5;
       budgetCells = this.map.image.width * this.map.image.height;
     }
+    // The low follow camera watches one person. Keep decorative blades near
+    // them instead of allocating the map-wide horizon/foreground bands.
+    const bladeBudget=localView?10_000:GROUND_GRASS_MAX_BLADES;
+    if(localView){
+      const radius=10;
+      minX=Math.max(minX,target.x-radius);maxX=Math.min(maxX,target.x+radius);
+      minZ=Math.max(minZ,target.z-radius);maxZ=Math.min(maxZ,target.z+radius);
+      budgetCells=Math.min(budgetCells,(2*radius+3)**2);
+    }
     minX = Math.max(-.5, minX); maxX = Math.min(this.map.image.width - .5, maxX);
     minZ = Math.max(-.5, minZ); maxZ = Math.min(this.map.image.height - .5, maxZ);
     if (minX >= maxX || minZ >= maxZ) {
@@ -601,7 +610,7 @@ export class GpuGroundGrassLayer {
     // of its ground parallelogram. Reserve against its yaw-invariant maximum
     // AABB so slots per cell do not pulse as the player rotates the camera.
     budgetCells = Math.min(this.map.image.width * this.map.image.height, Math.max(cells, budgetCells));
-    const uniformSlots = Math.min(desiredSlots, Math.floor(GROUND_GRASS_MAX_BLADES / budgetCells));
+    const uniformSlots = Math.min(desiredSlots, Math.floor(bladeBudget / budgetCells));
     let slots = uniformSlots;
     let nearColumns = 0, nearRows = 0, nearFirstX = 0, nearFirstZ = 0, nearSlots = 0;
     let foregroundColumns = 0, foregroundRows = 0, foregroundFirstX = 0, foregroundFirstZ = 0;
@@ -614,7 +623,7 @@ export class GpuGroundGrassLayer {
     // would leave only one blade in every cell, including the foreground.
     // Keep one sparse, stable base field and spend the remaining instances on
     // the lower half of the screen, where individual blades are resolvable.
-    if (camera instanceof THREE.PerspectiveCamera && uniformSlots < desiredSlots * .65) {
+    if (!localView && camera instanceof THREE.PerspectiveCamera && uniformSlots < desiredSlots * .65) {
       let nearValid = true;
       let nearMinX = Infinity, nearMaxX = -Infinity, nearMinZ = Infinity, nearMaxZ = -Infinity;
       let nearIndex = 0;

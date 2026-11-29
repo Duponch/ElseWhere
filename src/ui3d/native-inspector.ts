@@ -1,5 +1,6 @@
 import {adjustedCount} from './native-quantity';
 import {withCoreGizmoHotKeys} from './native-gizmo-hotkeys';
+import {canFollowPawn} from '../render/pawn-camera-follow';
 import {personalJournalEvents} from '../ui/journal-events';
 import {composeThingPane, objectPaneParts, lineOfRow, type PaneGauge, type PaneSpec, type PaneTab} from './native-thing-pane';
 import { stripInspectorAction351 } from '../sim/strip-351';
@@ -609,6 +610,11 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
   }
   // Core's hostility response gizmo (also a column of Assignations).
   if (colonist && alive) { const hostility = choices('pawn-hostility', 'Réaction hostile', pawn.hostilityResponse ?? 'flee', ['flee', 'ignore', 'attack'] as const, response => send({ type: 'hostility-response', pawnId: pawn.id, response }), response => ({ flee: 'Fuir', ignore: 'Ignorer', attack: 'Attaquer' })[response]).controls![0]!; actions.push({ ...hostility, icon: 'target-melee', hint: `Réaction hostile : ${hostility.label}` }); }
+  if (owner.toggleFollowPawn && latest.selectedPawnIds.length===1 && canFollowPawn(world,pawn)) {
+    const active=latest.followedPawnId===pawn.id,toggle=owner.toggleFollowPawn;
+    actions.push({...control('follow-pawn',active?'Arrêter le suivi':'Suivre (caméra)',()=>toggle(pawn.id),false,active,
+      active?'Toits masqués pendant le suivi. Échap ou cette commande : revenir à la carte.':'Vue à la troisième personne. Molette pour zoomer, glissé droit ou flèches pour tourner et incliner.'),icon:'camera'});
+  }
   actions.push(control('inspect-info','i',()=>{subpage={kind:'info'};},false,false,'Informations : toutes les caractéristiques de ce personnage'));
   if (pawnTab) actions.push({ ...control('inspect-tab-close', 'Fermer l’onglet', () => { setNativeInspectorTab('none'); }), hint: 'Fermer l’onglet' });
   const result: NativePage & { portrait?: { url: string; label: string } } = { id: `inspect-pawn-${pawn.id}-${pawnTab ?? 'pane'}`, title: pawn.name, rows, actions, layout: 'inspector' };

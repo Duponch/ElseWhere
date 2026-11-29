@@ -408,6 +408,15 @@ export class PawnLayer {
   constructor(private readonly configure?: (material: THREE.NodeMaterial) => void,private readonly animationDetail=new AnimationDetail(),ownedGpuMatrices435=false) {this.group=ownedGpuMatrices435?new WorldCoordinateGroup():new THREE.Group();this.animationCache=new ActorAnimationCache(animationDetail);this.partialAnimationCache=new ActorAnimationCache(animationDetail);this.releaseFeatureRefresh=this.graphics?.trackSharedSurfaceRefresh(()=>this.refreshWearEffect());}
   cpuPoseForId(id:number){const slot=this.pawnIndices.get(id),g=this.pawnMesh?.geometry;return slot===undefined||!g?undefined:this.animationCache.presentedRoot(slot,g.getAttribute('aFrom'),g.getAttribute('aTo'),g.getAttribute('aTravel'),this.travelTime.value,this.blend.value);}
   presentedPose(id:number){return this.cpuPoseForId(id);}
+  /** Sample the same displayed root as the GPU, including unsampled near rigs. */
+  sampleFollowPose(id:number,result:Parameters<typeof sampleActorRoot>[6]):boolean {
+    const slot=this.pawnIndices.get(id),g=this.pawnMesh?.geometry;
+    if(slot===undefined||!g)return false;
+    const from=g.getAttribute('aFrom'),to=g.getAttribute('aTo'),travel=g.getAttribute('aTravel');
+    const pose=this.animationCache.presentedRoot(slot,from,to,travel,this.travelTime.value,this.blend.value,result)
+      ??sampleActorRoot(from,to,travel,slot,this.travelTime.value,this.blend.value,result);
+    return pose.y> -100;
+  }
   /** Warm the resident fire graph before the first burning actor appears. */
   prepareFiresForCompile():()=>void {
     if(!this.fireMesh)return ()=>{};
