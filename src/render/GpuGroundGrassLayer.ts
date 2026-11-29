@@ -6,8 +6,9 @@ import {
 } from 'three/tsl';
 import type { Terrain, World } from '../sim/types';
 import { footprintCells } from '../sim/definitions';
-import { noise } from './StaticGeometry';
-import { ARID_GRASS_COLOR, TERRAIN_COLORS } from './TerrainLayer';
+import { groundPigment } from './TerrainLayer';
+import { createSurfaceMaterial } from './SurfaceMaterials';
+import {SNOW_SURFACE_BASE,SNOW_SURFACE_COLOR,SNOW_SURFACE_STEP,snowSurfaceLevel} from './surface-height';
 import { GRASS_BLOOD_COLOR } from './ground-blood';
 import { GrassBloodMask, GRASS_BLOOD_SLOTS, GRASS_BLOOD_WORDS } from './grass-blood-mask';
 import { readSceneResourceFrame, type SceneResourceFrame } from './scene-resource-index';
@@ -26,10 +27,14 @@ export const GROUND_GRASS_MAX_BLADES = 120_000;
 const SOIL_TERRAINS = new Set<Terrain>([
   'grass', 'soil', 'rich-soil', 'soil-natural', 'mossy-soil', 'marshy-soil',
 ]);
-const scratchColor = new THREE.Color();
 const bloodColor = new THREE.Color(GRASS_BLOOD_COLOR);
 
 type GroundWorld = Pick<World, 'width' | 'height' | 'tiles' | 'structures' | 'resources' | 'piles' | 'packed' | 'seed' | 'site' | 'filth'>;
+const ROOT_CLEARANCE=.032;
+
+const coveredBySurface=(tile:World['tiles'][number]):boolean=>!!(tile.floor||tile.bridge)||!SOIL_TERRAINS.has(tile.terrain);
+// Zero is covered, 1–8 are the visible snow levels, 254/255 are wet blood/dry.
+const grassSnow=(depth:number):number=>depth>=.5?255:snowSurfaceLevel(depth);
 
 // Each source contributes one occupant. Counts preserve cover when two things
 // overlap and one moves or is removed.
@@ -49,7 +54,7 @@ function coverState(world: GroundWorld): { counts: Uint32Array<ArrayBuffer>; blo
   const blocked = new Uint8Array(counts.length);
   for (let i = 0; i < blocked.length; i++) {
     const tile = world.tiles[i]!;
-    if (!SOIL_TERRAINS.has(tile.terrain) || tile.floor || counts[i]) blocked[i] = 1;
+    if (coveredBySurface(tile) || counts[i]) blocked[i] = 1;
   }
   return { counts, blocked };
 }
@@ -141,16 +146,12 @@ function writeGroundCell(data: Uint8Array, world: GroundWorld, i: number, blocke
   const tile = world.tiles[i]!;
   const p = i * 4;
   let hex = 0, alpha = 0;
-  if (!blocked[i]&&(tile.snowDepth??0)<.5) {
-    // The same palette and per-cell noise as TerrainLayer, encoded in sRGB for
-    // DataTexture sampling. A root in a tile thus follows its actual colour.
-    const x = i % world.width, z = Math.floor(i / world.width);
-    scratchColor.setHex(tile.terrain === 'grass' && world.site?.biome === 'arid-shrubland'
-      ? ARID_GRASS_COLOR : TERRAIN_COLORS[tile.terrain]).multiplyScalar(0.94 + noise(x, z, world.seed) * 0.12);
-    hex = scratchColor.getHex();
-    // Coverage stays binary. The spare value marks cells with individual
-    // stained roots so clean cells never read the pigment field on GPU.
-    alpha = blood?.has(i) ? 254 : 255;
+  if (!blocked[i]) {
+    const snow=grassSnow(tile.snowDepth??0);
+    if(snow!==255){
+      hex=snow?SNOW_SURFACE_COLOR:groundPigment(world,tile.terrain);
+      alpha=snow||(blood?.has(i)?254:255);
+    }
   }
   const r = hex >>> 16, g = hex >>> 8 & 255, b = hex & 255;
   if (data[p] === r && data[p + 1] === g && data[p + 2] === b && data[p + 3] === alpha) return false;
@@ -213,7 +214,7 @@ function nearCellBudget(corners: Float64Array): number {
 export class GpuGroundGrassLayer {
   private supported = true;
   private unsupportedWarning?: string;
-  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshStandardNodeMaterial>;
+  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshLambertNodeMaterial>;
   readonly map = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
   readonly bloodMap = new THREE.DataTexture(new Uint32Array(1), 1, 1, THREE.RedIntegerFormat, THREE.UnsignedIntType);
   private readonly bloodPresent = uniform(0);
@@ -265,9 +266,9 @@ export class GpuGroundGrassLayer {
   private readonly foregroundFootprint = new Float64Array(8);
   private readonly coverDraw:GrassCoverDraw379;
 
-  constructor(configure?: (material: THREE.MeshStandardNodeMaterial) => void,
+  constructor(configure?: (material: THREE.MeshLambertNodeMaterial) => void,
     private readonly maxTextureDimension = Infinity, private readonly onUnsupported: (message: string) => void = () => {},surfaceTint?:GroundSurfaceTint,
-    groundedConfigure?:(material:THREE.MeshStandardNodeMaterial,root:THREE.Node)=>void,private readonly detail?:AnimationDetail) {
+    groundedConfigure?:(material:THREE.MeshLambertNodeMaterial,root:THREE.Node)=>void,private readonly detail?:AnimationDetail) {
     if(detail)this.middlePalette=new NaturalPhasePalette();
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.magFilter = this.map.minFilter = THREE.NearestFilter;
@@ -276,9 +277,7 @@ export class GpuGroundGrassLayer {
     this.bloodMap.magFilter = this.bloodMap.minFilter = THREE.NearestFilter;
     this.bloodMap.generateMipmaps = false;
     this.bloodMap.needsUpdate = true;
-    const material = new THREE.MeshStandardNodeMaterial({
-      color: 0xffffff, roughness: .93, metalness: 0, flatShading: true, side: THREE.DoubleSide,
-    });
+    const material = createSurfaceMaterial('diffuse',0xffffff,{side:THREE.DoubleSide});
     const groundColour = varyingProperty('vec3', 'groundGrassColour');
     const groundRoot=varyingProperty('vec2','groundGrassRoot');
     material.positionNode = Fn(() => {
@@ -312,15 +311,17 @@ export class GpuGroundGrassLayer {
       const bz = cellZ.add(hash(key.add(uint(11))).mul(.96).sub(.48));
       const root = vec2(bx, bz);
       groundRoot.assign(root);
-      const sampled = texture(this.map, root.add(.5).div(this.dimensions)).level(float(0));
+      const at=root.add(.5).div(this.dimensions);
+      const sampled = texture(this.map, at).level(float(0)).toVar();
+      const alive=sampled.a.greaterThan(0),exposed=sampled.a.greaterThan(.5);
       groundColour.assign(sampled.rgb);
       // Share the renderer's painted ground at the existing root coordinates.
       // Vertex LOD0 keeps the visible grain without another fragment lookup;
       // its shore/foam alpha never changes grass coverage or blade geometry.
-      If(this.texturesEnabled.greaterThan(0).and(this.terrainPaintPresent.greaterThan(0)).and(sampled.a.greaterThan(0)), () => {
-        groundColour.assign(this.terrainPaint.sample(root.add(.5).div(this.dimensions)).level(float(0)).rgb);
+      If(this.texturesEnabled.greaterThan(0).and(this.terrainPaintPresent.greaterThan(0)).and(exposed), () => {
+        groundColour.assign(this.terrainPaint.sample(at).level(float(0)).rgb);
       });
-      If(this.texturesEnabled.greaterThan(0).and(this.bloodPresent.greaterThan(0)).and(sampled.a.greaterThan(0)).and(sampled.a.lessThan(1)), () => {
+      If(this.texturesEnabled.greaterThan(0).and(this.bloodPresent.greaterThan(0)).and(exposed).and(sampled.a.lessThan(1)), () => {
         const rootSlot = uint(slot);
         const word = uint(textureLoad(this.bloodMap, vec2(cellX.mul(GRASS_BLOOD_WORDS).add(float(rootSlot.div(uint(16)))), cellZ)).r);
         const pigment = word.shiftRight(rootSlot.mod(uint(16)).mul(uint(2))).bitAnd(uint(3));
@@ -332,7 +333,7 @@ export class GpuGroundGrassLayer {
       const nearFade = float(1).sub(smoothstep(this.bandLimits.x.sub(this.bandLimits.y), this.bandLimits.x, depth));
       const foregroundFade = float(1).sub(smoothstep(this.bandLimits.z.sub(this.bandLimits.w), this.bandLimits.z, depth));
       const bandFade = foreground.select(foregroundFade, near.select(nearFade, float(1)));
-      const coverage = sampled.a.greaterThan(0).select(float(1), float(0)).mul(this.zoomVisibility).mul(bandFade);
+      const coverage = alive.select(float(1), float(0)).mul(this.zoomVisibility).mul(bandFade);
       const yaw = hash(key.add(uint(29))).mul(Math.PI * 2);
       const c = yaw.cos(), s = yaw.sin();
       const height = hash(key.add(uint(43))).mul(.17).add(.21).mul(coverage);
@@ -341,9 +342,12 @@ export class GpuGroundGrassLayer {
       const animate=(tick:THREE.Node<'float'>)=>sin(tick.mul(2*Math.PI/18).add(bx.mul(.31)).add(bz.mul(.23)).add(yaw))
         .mul(.07).add(.04).mul(this.windStrength).mul(bladeT.mul(bladeT));
       const side = positionLocal.x.mul(width), lean = positionLocal.z.mul(width);
+      // The zone fill sits below the grass root. Its tint is already applied
+      // by GroundSurfaceTint, so the transparent plane need not blend twice.
+      const elevation=exposed.select(ROOT_CLEARANCE,sampled.a.mul(255*SNOW_SURFACE_STEP).add(SNOW_SURFACE_BASE+ROOT_CLEARANCE)).toVar();
       const shape=(sway:THREE.Node<'float'>,direction:THREE.Node<'vec2'>)=>vec3(
         bx.add(side.mul(c)).add(lean.mul(s)).add(direction.x.mul(sway)),
-        positionLocal.y.mul(height).add(.021),
+        positionLocal.y.mul(height).add(elevation),
         bz.add(lean.mul(c)).sub(side.mul(s)).add(direction.y.mul(sway)),
       );
       if(!detail)return shape(animate(this.windTick),this.windDirection);
@@ -458,7 +462,8 @@ export class GpuGroundGrassLayer {
           const i = inspect ? inspect[n]! : n;
           if (oldTiles?.[i]?.terrain !== world.tiles[i]!.terrain ||
             oldTiles[i]?.floor !== world.tiles[i]!.floor ||
-            ((oldTiles[i]?.snowDepth??0)>=.5)!==((world.tiles[i]!.snowDepth??0)>=.5)) touch(i);
+            oldTiles[i]?.bridge !== world.tiles[i]!.bridge ||
+            grassSnow(oldTiles[i]?.snowDepth??0)!==grassSnow(world.tiles[i]!.snowDepth??0)) touch(i);
         }
       }
       const previous=this.previousWorld,confirmed=resourceEdits!==undefined&&previous!==undefined;
@@ -513,13 +518,13 @@ export class GpuGroundGrassLayer {
     } else if (seedChanged) {
       for (let i = 0; i < world.tiles.length; i++) {
         const tile = world.tiles[i]!;
-        this.previousBlocked[i] = !SOIL_TERRAINS.has(tile.terrain) || tile.floor || this.coverCounts[i] ? 1 : 0;
+        this.previousBlocked[i] = coveredBySurface(tile) || this.coverCounts[i] ? 1 : 0;
         changed = writeGroundCell(this.previousPixels, world, i, this.previousBlocked, this.blood.cells) || changed;
       }
     } else {
       for (const i of this.dirtyCells) {
         const tile = world.tiles[i]!;
-        this.previousBlocked[i] = !SOIL_TERRAINS.has(tile.terrain) || tile.floor || this.coverCounts[i] ? 1 : 0;
+        this.previousBlocked[i] = coveredBySurface(tile) || this.coverCounts[i] ? 1 : 0;
         changed = writeGroundCell(this.previousPixels, world, i, this.previousBlocked, this.blood.cells) || changed;
       }
     }

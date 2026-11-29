@@ -20,7 +20,11 @@ export function terrainPresentationType(world:World,index:number):Terrain {
 function terrainPresentationColor(world:World,index:number,terrain:Terrain):number {
   if(foggedCell256(world,index))return GROUND_FOG_PIGMENT;
   if(isSmoothedStone281(terrain))return scratchColor.setHex(stoneColor(world.tiles[index]!.stone)).lerp(smoothedStoneWash281,.16).getHex();
-  return terrain==='rough-stone'?stoneColor(world.tiles[index]!.stone):terrain==='grass'&&world.site?.biome==='arid-shrubland'?ARID_GRASS_COLOR:TERRAIN_COLORS[terrain];
+  return terrain==='rough-stone'?stoneColor(world.tiles[index]!.stone):groundPigment(world,terrain);
+}
+/** Flat-mode pigment is shared with grass and with the continuous paint bake. */
+export function groundPigment(world:Pick<World,'site'>,terrain:Terrain):number {
+  return terrain==='grass'&&world.site?.biome==='arid-shrubland'?ARID_GRASS_COLOR:TERRAIN_COLORS[terrain];
 }
 /** Original chalk pigments, distinct from the authoritative terrain rules. */
 export const TERRAIN_COLORS: Record<Terrain, number> = { 'smoothed-stone':0xa5acaa,'packed-dirt':0x9b8c74,'rich-soil':0x665642,gravel:0x999783,'rough-stone':0x899182, grass: 0x81946c, soil: 0xa39b75, marsh: 0x738675, rock: 0x899182, water: 0x78a7a4, 'water-shallow': 0x9ac0b4,
@@ -56,12 +60,7 @@ export function terrainPaintEdge(axis:0|1,boundary:number,along:number,seed:numb
 }
 
 function paintTileColor(world:World,palette:Uint8Array,index:number):void {
-  const x=index%world.width,z=Math.floor(index/world.width);
-  const terrain=terrainPresentationType(world,index),color=terrainPresentationColor(world,index,terrain);
-  // Keep per-cell tint subtle. A hard tint step on every identical tile would
-  // reveal the square grid even after its painted edge was displaced.
-  scratchColor.setHex(color).multiplyScalar(.98+noise(x,z,world.seed)*.04);
-  const hex=scratchColor.getHex(),offset=index*3;
+  const terrain=terrainPresentationType(world,index),hex=terrainPresentationColor(world,index,terrain),offset=index*3;
   palette[offset]=(hex>>>16)&255;palette[offset+1]=(hex>>>8)&255;palette[offset+2]=hex&255;
 }
 
@@ -79,10 +78,14 @@ function paintPixels(world:World,scale:number,pixels:Uint8Array,palette:Uint8Arr
   // texels across a cell. The vertical boundary varies with each column but
   // is shared by the ~8 rows. Cache those exact samples within this bake (or
   // local patch) instead of repeating four hash evaluations per texel.
-  const zEdges=new Float32Array(x1-x0);
+  const zEdges=new Float32Array(x1-x0),washAcross=new Float32Array(x1-x0);
+  // Large brush variation in absolute texels, softened between strokes.
+  const wash=(at:number,size:number,salt:number)=>{const q=at/size,start=Math.floor(q),t=smooth(q-start);
+    return noise(start,0,world.seed+salt)*(1-t)+noise(start+1,0,world.seed+salt)*t-.5;};
+  for(let px=x0;px<x1;px++)washAcross[px-x0]=wash(px,37,113);
   let cachedZBoundary=Number.NaN;
   for(let py=z0;py<z1;py++){
-    const gz=(py+.5)/scale,bz=Math.round(gz);
+    const gz=(py+.5)/scale,bz=Math.round(gz),washDown=wash(py,29,213)*19;
     if(bz!==cachedZBoundary){
       cachedZBoundary=bz;
       for(let px=x0;px<x1;px++)zEdges[px-x0]=terrainPaintEdge(1,bz,(px+.5)/scale,world.seed);
@@ -103,7 +106,7 @@ function paintPixels(world:World,scale:number,pixels:Uint8Array,palette:Uint8Arr
     const blendX=crossingX?smooth((dx+brush)/(2*brush)):0,blendZ=crossingZ?smooth((dz+brush)/(2*brush)):0;
     const dust=(noise(px,py,world.seed+701)-.5)*24;
     const stroke=noise(Math.floor((px+py*.24)/3),Math.floor(py/2),world.seed+907)>.77?13:0;
-    const broad=(noise(Math.floor(px/17),Math.floor(py/19),world.seed+113)-.5)*20;
+    const broad=washAcross[px-x0]!*11+washDown;
     const i=(py*width+px)*4;
     const paletteLeft=Math.max(0,Math.min(world.width-1,left)),paletteRight=Math.max(0,Math.min(world.width-1,right));
     const paletteTop=Math.max(0,Math.min(world.height-1,top))*world.width,paletteBottom=Math.max(0,Math.min(world.height-1,bottom))*world.width;
@@ -226,10 +229,8 @@ export function buildTerrain(world: World, group: THREE.Group, surface: THREE.Ma
       for (let z = cz; z < Math.min(cz + chunkSize, world.height); z++) for (let x = cx; x < Math.min(cx + chunkSize, world.width); x++) {
         // The typed rough floor is already rendered beneath a massif; excavation changes no ground buffers.
         const index=z*world.width+x,terrain=terrainPresentationType(world,index);
-        const n = noise(x, z, world.seed);
-        scratchColor.setHex(terrainPresentationColor(world,index,terrain)).multiplyScalar(0.94 + n * 0.12);
         // Marsh stays on the existing land quad at0; it is walkable wet ground.
-        const color = scratchColor.getHex(), level = isWaterTerrain(terrain) ? WORLD_SCALE.waterSurface : 0;
+        const color = terrainPresentationColor(world,index,terrain), level = isWaterTerrain(terrain) ? WORLD_SCALE.waterSurface : 0;
         tileGroups.get(terrain)!.push({ x, z, y: level, color });
         // Top quads replace six-sided ground cubes; exposed bank and perimeter
         // faces retain the original water drop and the slab join without holes.

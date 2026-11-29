@@ -34,7 +34,7 @@ import { DecorOcclusion } from './decor-occlusion';
 import { DeepResourceLayer } from './DeepResourceLayer';
 import {HiddenConduitOverlay382} from './HiddenConduitOverlay382';
 import {isElectrical} from '../sim/power-rules';
-import { AreaPreviewLayer } from './AreaPreviewLayer';
+import { AreaPreviewLayer,AREA_PREVIEW_OFFSET } from './AreaPreviewLayer';
 import {OrderTargetIndex} from './order-target-index';
 import {OrderTargetPreviewLayer} from './OrderTargetPreviewLayer';
 import { ConstructionPreviewLayer } from './ConstructionPreviewLayer';
@@ -698,7 +698,7 @@ export class SceneRenderCore {
   /** Core MultiPawnGotoController.Draw: the destinations along a dragged goto line. */
   protected showGotoLine(cells:readonly Cell[]|null):void{
     const world=this.world;if(!world||!cells?.length){this.areaPreview.hide();return;}
-    this.areaPreview.update(world.width,world.width*world.height,cells.filter(cell=>cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height).map(cell=>cell.z*world.width+cell.x),0x99cf87,world.snow?SNOW_OVERLAY_LIFT:0);
+    this.areaPreview.update(world.width,world.width*world.height,cells.filter(cell=>cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height).map(cell=>cell.z*world.width+cell.x),0x99cf87,world);
   }
   private clearDragMeasures():void{if(!this.dragMeasureKey)return;this.dragMeasureKey='';this.dragMeasureLabels.update([]);}
   private readonly journalBubbles=new PawnJournalBubbles(id=>this.journalBubbleAnchor(id),()=>this.hostPort.now());
@@ -1260,7 +1260,7 @@ export class SceneRenderCore {
       const residentStorage = this.immutableWorlds.has(world);
       const homeKey = residentStorage ? this.homeSignature.readResident(world) : this.homeSignature.read(world.home);
       const stockpileKey = residentStorage ? this.storageSignature.readResident(world,resetPoses) : this.storageSignature.read(world.stockpiles,resetPoses);
-      const storageKey = `${homeKey};${stockpileKey};snow:${world.snowClearArea?.join(',')??''};surface:${!!world.snow}`;
+      const storageKey = `${homeKey};${stockpileKey};snow:${world.snowClearArea?.join(',')??''};surface:${world.snow?this.snowSurface.surfaceRevision:0}`;
       if (storageKey !== this.storageKey || newMap || groundChanged) { this.storageKey = storageKey; this.buildStorage(world); }
       const planKey369=planOverlaySignature369(world);
       if(planKey369!==this.planKey369||newMap){this.planKey369=planKey369;this.planTintPlacements369=planOverlayPlacements369(world);this.zonesTintDirty=true;}
@@ -2191,8 +2191,8 @@ export class SceneRenderCore {
     }
     if(updateArea){
       const home: Placement[] = [];
-      if(this.tool==='home'||this.tool==='remove-home')for(const i of (intents?intents.home:world.home)??[])if(!intents||knownCell256(world,i))home.push({x:i%world.width,z:Math.floor(i/world.width),y:(surfaceHeightAtCell(world,i%world.width,Math.floor(i/world.width))??0)+.04,sx:1,sy:.014,sz:1,color:0x779ee6});
-      if(this.tool==='snow-clear'||this.tool==='remove-snow-clear')for(const i of (intents?intents.snowClearArea:world.snowClearArea)??[])if(!intents||knownCell256(world,i))home.push({x:i%world.width,z:Math.floor(i/world.width),y:(surfaceHeightAtCell(world,i%world.width,Math.floor(i/world.width))??0)+.04,sx:1,sy:.014,sz:1,color:0x86b8d7});
+      if(this.tool==='home'||this.tool==='remove-home')for(const i of (intents?intents.home:world.home)??[])if(!intents||knownCell256(world,i))home.push({x:i%world.width,z:Math.floor(i/world.width),y:(surfaceHeightAtCell(world,i%world.width,Math.floor(i/world.width))??0)+.024,sx:1,sy:.014,sz:1,color:0x779ee6});
+      if(this.tool==='snow-clear'||this.tool==='remove-snow-clear')for(const i of (intents?intents.snowClearArea:world.snowClearArea)??[])if(!intents||knownCell256(world,i))home.push({x:i%world.width,z:Math.floor(i/world.width),y:(surfaceHeightAtCell(world,i%world.width,Math.floor(i/world.width))??0)+.024,sx:1,sy:.014,sz:1,color:0x86b8d7});
       this.homeTintPlacements=home;this.zonesTintDirty=true;
       this.boxes.set(this.storageGroup, 'storage-home', home, 'storage-home', false);
       setGroundOverlayRenderOrder(this.storageGroup,'storage-home',GROUND_OVERLAY_RENDER_ORDER.home);
@@ -2644,7 +2644,7 @@ export class SceneRenderCore {
     hoverMat.opacity = 0.12; hoverMat.color.setHex(color);
     this.surfaceTint.setHover(this.hover.position.x,this.hover.position.z,width,height,color,.12);
     this.surfaceTint.setArea(world.width,bounds,cells,color);
-    this.areaPreview.update(world.width,world.width*world.height,cells,color,world.snow?SNOW_OVERLAY_LIFT:0);
+    this.areaPreview.update(world.width,world.width*world.height,cells,color,world);
     if('allowed' in drag){this.designations.clearPreview();this.clearOrderTargets();}
     else {this.designations.updatePreview(world,action as AreaAction,cells);this.updateOrderTargets(world,action as AreaAction,cells);}
     this.onAreaPreview({ width, height, eligible: cells.length, skipped, line:'kind' in drag });
@@ -2693,14 +2693,17 @@ export class SceneRenderCore {
     const kind=this.tool==='install'&&this.furniturePlacement?this.furniturePlacement.kind:this.tool in STRUCTURE_DEFINITIONS?this.tool as JobKind:'wall';
     const cells = footprintCells({ ...cell, kind, orientation: this.placementRotation });
     const minX=Math.min(...cells.map(c=>c.x)),maxX=Math.max(...cells.map(c=>c.x)),minZ=Math.min(...cells.map(c=>c.z)),maxZ=Math.max(...cells.map(c=>c.z));
+    const surfaceY=surfaceHeightAtCell(this.world,cell.x,cell.z)??0;
     this.hover.scale.set(maxX-minX+1, maxZ-minZ+1, 1);
-    this.hover.position.set((minX+maxX)/2, (surfaceHeightAtCell(this.world,cell.x,cell.z)??0)+.055, (minZ+maxZ)/2);
+    this.hover.position.set((minX+maxX)/2, surfaceY+.055, (minZ+maxZ)/2);
     if(this.tool==='allowed-expand'||this.tool==='allowed-shrink'){
+      this.hover.position.y=surfaceY+AREA_PREVIEW_OFFSET;
       const color=this.tool==='allowed-shrink'?0xe6876a:this.world.allowedAreas?.find(a=>a.id===this.allowedAreaTarget)?.color??0x8bcef0;
       const material=this.hover.material as THREE.MeshBasicNodeMaterial;material.color.setHex(color);material.opacity=.55;
       this.surfaceTint.setHover(cell.x,cell.z,1,1,color,material.opacity);this.constructionPreview.hide();return;
     }
     if (isAreaAction(this.tool) && this.tool!=='lay-floor' && this.tool!=='build-roof' && this.tool!=='build-bridge' && this.tool!=='remove-bridge') {
+      this.hover.position.y=surfaceY+AREA_PREVIEW_OFFSET;
       let color=0x8bcef0;
       if(ZONE_TOOLS.has(this.tool)||this.tool==='allow'||this.tool==='forbid'){
         const queryWorld=this.areaQueryWorld(this.tool)??this.world,index=this.tool==='allow'||this.tool==='forbid'?undefined:this.readAreaIndex(queryWorld);

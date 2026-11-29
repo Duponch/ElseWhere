@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { BoxMesh,configureBoxMaterial } from './BoxMesh';
+import {overlaySurfaceHeightAtCell,type GroundOverlaySurface} from './surface-height';
 
 const transform=new THREE.Matrix4();
+export const AREA_PREVIEW_OFFSET=.026;
 
 /** One resident overlay. Buffer growth preserves the material's attribute nodes. */
 export class AreaPreviewLayer {
@@ -19,7 +21,7 @@ export class AreaPreviewLayer {
     this.mesh.renderOrder=6;this.mesh.activeCount=0;
   }
 
-  update(width:number,area:number,cells:readonly number[],color:number,surfaceLift=0):void {
+  update(width:number,area:number,cells:readonly number[],color:number,surface?:GroundOverlaySurface):void {
     this.revision++;
     if(cells.length>this.mesh.instanceMatrix.count){
       const capacity=Math.min(area,2**Math.ceil(Math.log2(Math.max(16,cells.length))));
@@ -27,7 +29,9 @@ export class AreaPreviewLayer {
     }
     this.material.color.setHex(color);this.mesh.activeCount=cells.length;
     for(let i=0;i<cells.length;i++){
-      transform.makeTranslation(cells[i]!%width,.065+surfaceLift,Math.floor(cells[i]!/width));
+      const x=cells[i]!%width,z=Math.floor(cells[i]!/width);
+      const y=surface?(overlaySurfaceHeightAtCell(surface,x,z)??0)+AREA_PREVIEW_OFFSET:.065;
+      transform.makeTranslation(x,y,z);
       this.mesh.setMatrixAt(i,transform);
     }
     this.mesh.instanceMatrix.needsUpdate=true;this.mesh.computeBoundingSphere();

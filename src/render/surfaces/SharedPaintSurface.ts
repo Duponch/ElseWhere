@@ -74,8 +74,12 @@ function surfaceColor(options:SharedPaintSurfaceOptions,inputs:ReturnType<typeof
  * The uniform branch selects data encoding, not a renderer or model factory. */
 export function sharedPaintColorNode(options:SharedPaintSurfaceOptions):THREE.Node<'vec3'>{
  if(!options.context)return options.pastel;
- const inputs=paintInputs(options),painted=surfaceColor(options,inputs);
- return Fn(()=>{const result=vec3(0).toVar();If(options.context!.surfaceEncoding.equal(0),()=>{result.assign(options.pastel);}).Else(()=>{result.assign(painted);});return result;})();
+ return paintColorForEncoding(options.context,options.pastel,surfaceColor(options,paintInputs(options)));
+}
+
+/** One live style selector, also used by opaque surfaces without a paper face. */
+export function paintColorForEncoding(context:GraphicsStyleContext,pastel:THREE.Node<'vec3'>,painted:THREE.Node<'vec3'>):THREE.Node<'vec3'>{
+ return Fn(()=>{const result=vec3(0).toVar();If(context.surfaceEncoding.equal(0),()=>{result.assign(pastel);}).Else(()=>{result.assign(painted);});return result;})();
 }
 
 /** Keep the caller's position, exploration, shadow and lighting nodes intact.
@@ -85,7 +89,7 @@ function configureSharedPaintSurface(material:THREE.NodeMaterial,options:SharedP
  material.vertexColors=false;
  if(!options.context){material.colorNode=options.pastel;return;}
  const context=options.context,inputs=paintInputs(options),painted=surfaceColor(options,inputs);
- material.colorNode=Fn(()=>{const result=vec3(0).toVar();If(context.surfaceEncoding.equal(0),()=>{result.assign(options.pastel);}).Else(()=>{result.assign(painted);});return result;})();
+ material.colorNode=paintColorForEncoding(context,options.pastel,painted);
  if(context.reliefEnabled){
   // Color and normal are independently built/gated graphs. Share their vertex
   // inputs, but not a lazily initialized fragment variable owned by the other

@@ -4,7 +4,6 @@ import { createWorld } from '../src/sim/engine';
 import { resolveSite } from '../src/sim/site';
 import type { World } from '../src/sim/types';
 import { GpuGroundGrassLayer, GROUND_GRASS_MAX_BLADES, groundGrassPixels } from '../src/render/GpuGroundGrassLayer';
-import { noise } from '../src/render/StaticGeometry';
 import { TERRAIN_COLORS } from '../src/render/TerrainLayer';
 
 function cell(world: ReturnType<typeof createWorld>, x: number, z: number): number {
@@ -33,7 +32,7 @@ describe('decorative GPU soil grass', () => {
     expect([0, 1, 2, 3, 4, 5, 6, 7].map(alpha)).toEqual([255, 255, 255, 0, 0, 0, 0, 0]);
     for (const x of [3, 4, 5, 6]) expect(data[cell(world, x, 2) + 3]).toBe(0);
     expect(data[cell(world, 7, 4) + 3]).toBe(255); // an upright tree does not bald the soil
-    const color = new THREE.Color(TERRAIN_COLORS.soil).multiplyScalar(.94 + noise(1, 1, world.seed) * .12).getHex();
+    const color = TERRAIN_COLORS.soil;
     expect(Array.from(data.slice(cell(world, 1, 1), cell(world, 1, 1) + 3)))
       .toEqual([color >>> 16, color >>> 8 & 255, color & 255]);
     expect(Array.from(data.slice(cell(world, 0, 1), cell(world, 0, 1) + 3)))
@@ -427,10 +426,17 @@ describe('decorative GPU soil grass', () => {
 });
 
 
-test('snow-only sparse snapshots hide resident decorative grass at medium depth and restore it after clearing',()=>{
+test('snow repaints the grass texture at the surface depth, and floors and bridges cover roots',()=>{
  const w=createWorld(116,8,8);w.tiles=w.tiles.map(()=>({terrain:'soil'}));w.structures=[];w.resources=[];w.piles=[];w.packed=[];
  const layer=new GpuGroundGrassLayer();layer.update(w);const alpha=()=> (layer.map.image.data as Uint8Array)[3];expect(alpha()).toBe(255);const allocation=layer.map;
+ w.tiles=w.tiles.slice();w.tiles[0]={terrain:'soil',snowDepth:.16};layer.update(w,false,[0]);expect([...(layer.map.image.data as Uint8Array).slice(0,4)]).toEqual([231,237,241,3]);
+ w.tiles=w.tiles.slice();w.tiles[0]={terrain:'soil',snowDepth:.17};const snowVersion=layer.map.version;layer.update(w,false,[0]);expect(layer.map.version).toBe(snowVersion);
  w.tiles=w.tiles.slice();w.tiles[0]={terrain:'soil',snowDepth:.5};layer.update(w,false,[0]);expect(alpha()).toBe(0);const version=layer.map.version;
  w.tiles=w.tiles.slice();w.tiles[0]={terrain:'soil',snowDepth:.9};layer.update(w,false,[0]);expect(layer.map).toBe(allocation);expect(layer.map.version).toBe(version);
- w.tiles=w.tiles.slice();w.tiles[0]={terrain:'soil'};layer.update(w,false,[0]);expect(alpha()).toBe(255);expect(layer.map.version).toBe(version+1);layer.dispose();
+ w.tiles=w.tiles.slice();w.tiles[0]={terrain:'soil'};layer.update(w,false,[0]);expect(alpha()).toBe(255);expect(layer.map.version).toBe(version+1);
+ for(const covering of [{floor:'carpet-red' as const},{bridge:true as const}]){
+  w.tiles=w.tiles.slice();w.tiles[0]={terrain:'soil',...covering};layer.update(w,false,[0]);expect(alpha()).toBe(0);
+  w.tiles=w.tiles.slice();w.tiles[0]={terrain:'soil'};layer.update(w,false,[0]);expect(alpha()).toBe(255);
+ }
+ layer.dispose();
 });

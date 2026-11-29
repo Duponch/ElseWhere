@@ -12,6 +12,14 @@
 import type * as THREE from 'three/webgpu';
 import {float,vec2} from 'three/tsl';
 
+/** Floors use the interior of the paper, following a continuous diagonal
+ * field across both cell and chunk boundaries. The ink owns the perimeter
+ * and joints, so there is no paper border to restart on individual panels. */
+export function continuousPaintMaskUvNode(planar:THREE.Node<'vec2'>):THREE.Node<'vec2'> {
+  const phase=vec2(planar.x.add(planar.y.mul(.37)).mul(.173),planar.y.sub(planar.x.mul(.21)).mul(.137));
+  return phase.fract().mul(2).sub(1).abs().mul(.44).add(.28);
+}
+
 /** Half range of the mirrored middle band, around the mask centre. */
 export const FACE_MASK_MIDDLE_AMPLITUDE=.2;
 

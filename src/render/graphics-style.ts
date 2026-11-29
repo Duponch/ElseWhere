@@ -19,6 +19,7 @@ import {referenceCoverageKey} from './origami/reference-coverage';
 import {bakeCheckpointPaintToSink,replayCheckpointMaskR8} from './origami/checkpoint-paint-baker';
 import {decorateAnimalGouachePigment,ANIMAL_GOUACHE_PANELS} from './animal-surface-paint';
 import {createGlobalReliefLod,installGlobalReliefLod,type GlobalReliefLod} from './origami/relief-lod';
+import {createStylizedSurfaceTexture} from './stylized-surfaces';
 
 interface CoverageCheckpoint {readonly coverageSeed:number;readonly kraft:boolean;readonly signature:string}
 
@@ -49,6 +50,8 @@ export interface GraphicsStyleContextOptions {staticDescriptors?:readonly Virtua
 /** Independent source 512² color/height layers preserve the authored brushwork,
  * UVs, seeds and mips while sharing one material across a batch. */
 export class GraphicsStyleContext {
+ private stone?:THREE.DataTexture;
+ get pastelStone():THREE.DataTexture{return this.stone??=createStylizedSurfaceTexture('stone');}
  readonly surfacePreparation=new SharedSurfacePreparationRegistry();
  readonly preparedStrokes:PreparedFaceStrokes;
  preferences:GraphicsStylePreferences;
@@ -381,6 +384,11 @@ export class GraphicsStyleContext {
  }
  sampleStrokeDry(coordinates:THREE.Node<'vec2'>,dx:THREE.Node<'vec2'>,dy:THREE.Node<'vec2'>):THREE.Node<'float'>{this.ensureEdgeMaps();return texture(this.edgeMaps!.alpha,coordinates).grad(dx,dy).g;}
  get paint():THREE.DataArrayTexture{this.flushPaint();this.ensurePaintBindings();return this.colorArray!;}
+ /** Generic pigment is pinned to layer zero of the same bank already used
+  * by the ink shader. No additional binding is needed to paint a rock body. */
+ get genericPigment():THREE.DataArrayTexture{
+  this.requirePaint('generic-surfaces',[GENERIC_REFERENCE_PROFILE]);this.flushPaint();this.ensurePaintBindings();return this.banks[0]!;
+ }
  /** Read-only diagnostics use original Canvas2D row order. */
  paintLayerData(profileId:number):Uint8Array{this.paintPool.assertResident([profileId]);const local=this.paintPool.resolve(profileId)![0],bank=this.banks[Math.floor(local/LAYERS_PER_BANK)]!,layer=local%LAYERS_PER_BANK,data=bank.image.data as Uint8Array;return flipRows(data.subarray(layer*PIXELS_PER_LAYER,(layer+1)*PIXELS_PER_LAYER),512,512);}
  paintNode(coordinates:THREE.Node<'vec2'>,profile:THREE.Node<'float'>):THREE.Node<'vec4'>{
@@ -512,7 +520,7 @@ export class GraphicsStyleContext {
  }
  debugPaintStorage(){if(!this.colorArray)throw Error('Paint is not prepared');return{banks:this.banks.map(texture=>({texture,data:texture.image.data as Uint8Array})),paper:{texture:this.paperArray!,data:this.paperArray!.image.data as Uint8Array},coverage:{texture:this.coverageArray!,data:this.coverageArray!.image.data as Uint8Array},lookup:{texture:this.faceProfilesTexture!,data:this.faceProfilesTexture!.image.data as Float32Array},rows:this.rowsData};}
  paintReplayState(){return{mode:this.lastReplayMode,refreshed:this.bakedRefreshed,checkpointCount:this.coverageCheckpoints.size,bakedFill:this.bakedFill};}
-dispose():void{this.surfacePreparation.dispose();this.preparedStrokes.dispose();this.sharedSurfaceRefreshers.clear();this.sharedPaintSettingsRefreshers.clear();this.personalizedTextureRefreshers.clear();this.animalPigmentOriginals.clear();this.paperHeightArray?.dispose();this.paperHeightArray=undefined;this.coverageCheckpoints.clear();if(this.fillTimer)clearTimeout(this.fillTimer);for(const release of [...this.brushOwners.values()])release();this.brushGeometries.clear();for(const bank of this.banks)bank.dispose();this.banks.length=0;for(const map of Object.values(this.edgeMaps??{}))map?.dispose();this.paperArray?.dispose();this.coverageArray?.dispose();this.faceProfilesTexture?.dispose();this.rowsTexture?.dispose();this.paintPool.dispose();this.appearanceRows.clear();this.wearGeometries.clear();this.edgeObjects.clear();this.colorArray=undefined;this.edgeMaps=undefined;this.rowsTexture=undefined;this.rowsData=undefined;this.paperArray=undefined;this.coverageArray=undefined;this.faceProfilesTexture=undefined;}
+dispose():void{this.stone?.dispose();this.stone=undefined;this.surfacePreparation.dispose();this.preparedStrokes.dispose();this.sharedSurfaceRefreshers.clear();this.sharedPaintSettingsRefreshers.clear();this.personalizedTextureRefreshers.clear();this.animalPigmentOriginals.clear();this.paperHeightArray?.dispose();this.paperHeightArray=undefined;this.coverageCheckpoints.clear();if(this.fillTimer)clearTimeout(this.fillTimer);for(const release of [...this.brushOwners.values()])release();this.brushGeometries.clear();for(const bank of this.banks)bank.dispose();this.banks.length=0;for(const map of Object.values(this.edgeMaps??{}))map?.dispose();this.paperArray?.dispose();this.coverageArray?.dispose();this.faceProfilesTexture?.dispose();this.rowsTexture?.dispose();this.paintPool.dispose();this.appearanceRows.clear();this.wearGeometries.clear();this.edgeObjects.clear();this.colorArray=undefined;this.edgeMaps=undefined;this.rowsTexture=undefined;this.rowsData=undefined;this.paperArray=undefined;this.coverageArray=undefined;this.faceProfilesTexture=undefined;}
 }
 
 /** Only textured pipelines call this. Exact profiles contain authored color;

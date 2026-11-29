@@ -1,10 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import * as THREE from 'three/webgpu';
 import { createWorld } from '../src/sim/engine';
 import type { Terrain } from '../src/sim/types';
 import { GpuGroundGrassLayer, groundGrassPixels } from '../src/render/GpuGroundGrassLayer';
 import { TERRAIN_COLORS } from '../src/render/TerrainLayer';
-import { noise } from '../src/render/StaticGeometry';
 
 // Explicit visual policy, independent of fertility: gravel is fertile but bare,
 // and packed dirt is a road even though its player label contains "Terre".
@@ -37,8 +35,7 @@ describe('geographic soils retain the decorative grass carpet V436', () => {
     for (const [index, terrain] of terrains.entries()) {
       expect(pixels[index * 4 + 3], terrain).toBe(coverage[terrain] ? 255 : 0);
       if (!coverage[terrain]) continue;
-      const hex = new THREE.Color(TERRAIN_COLORS[terrain])
-        .multiplyScalar(.94 + noise(index % world.width, Math.floor(index / world.width), world.seed) * .12).getHex();
+      const hex = TERRAIN_COLORS[terrain];
       expect(Array.from(pixels.slice(index * 4, index * 4 + 3)), terrain)
         .toEqual([hex >>> 16, hex >>> 8 & 255, hex & 255]);
     }
@@ -59,7 +56,7 @@ describe('geographic soils retain the decorative grass carpet V436', () => {
         layer.update(world);
         const alpha = () => Array.from(layer.map.image.data as Uint8Array)
           .filter((_, i) => i < 20 && i % 4 === 3);
-        expect(alpha()).toEqual([255, 0, 0, 255, 0]);
+        expect(alpha()).toEqual([255, 0, 0, 8, 0]);
         const version = layer.map.version;
         layer.update(world);
         expect(layer.map.version).toBe(version);
@@ -68,11 +65,11 @@ describe('geographic soils retain the decorative grass carpet V436', () => {
         expect(layer.map.version).toBe(version);
         world.tiles = world.tiles.map((tile, index) => index === 0 ? { terrain: 'mud' } : tile);
         layer.update(world, false, [0]);
-        expect(alpha()).toEqual([0, 0, 0, 255, 0]);
+        expect(alpha()).toEqual([0, 0, 0, 8, 0]);
         expect(layer.map.version).toBe(version + 1);
         world.tiles = world.tiles.map((tile, index) => index === 0 ? { terrain } : tile);
         layer.update(world, false, [0]);
-        expect(alpha()).toEqual([255, 0, 0, 255, 0]);
+        expect(alpha()).toEqual([255, 0, 0, 8, 0]);
         expect(layer.map.version).toBe(version + 2);
         expect(layer.map.image.data).toEqual(groundGrassPixels(world));
       } finally {

@@ -4,11 +4,11 @@ import { FILTH_KINDS, type FilthKind, type FilthRecord } from '../sim/filth-rule
 export const FILTH_ATLAS = { tileSize: 128, columns: 11, rows: 4, variants: 4 } as const;
 const colors: Record<FilthKind, readonly [number, number, number, number]> = {
   firefoam:[211,225,215,225],
-  slime:[130,142,120,170],
-  dirt: [91, 75, 65, 97], trash: [157, 139, 105, 255], blood: [131, 34, 34, 180],
-  'animal-filth': [97, 65, 48, 97],
+  slime:[118,134,107,218],
+  dirt: [101, 79, 60, 212], trash: [157, 139, 105, 255], blood: [131, 34, 34, 224],
+  'animal-filth': [111, 76, 49, 225],
   'rock-rubble':[117,128,130,255],'building-rubble':[169,151,127,255],
-  ash: [111, 108, 103, 220], vomit: [179, 185, 73, 180], 'corpse-bile': [87, 101, 48, 255],
+  ash: [106, 103, 108, 230], vomit: [179, 185, 73, 228], 'corpse-bile': [87, 101, 48, 255],
 };
 
 /** Presentation hash only. Never advances either simulation random stream. */
@@ -20,7 +20,7 @@ function sample(seed: number, index: number): number {
 const smooth = (v: number): number => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
 
 /** One stable layer per physical thickness; thinning removes the last layer.
- * Core's scatter/size ranges are retained, with our own hash and silhouettes. */
+ * The atlas supplies the spread inside the existing decal bounds. */
 export function filthDecal(f: FilthRecord, layer: number) {
   const kind = FILTH_KINDS.indexOf(f.kind), seed = Math.imul(f.x, 73856093) ^ Math.imul(f.z, 19349663) ^ Math.imul(kind + 1, 83492791);
   const r = (i: number) => sample(seed, layer * 8 + i), size = f.kind === 'ash' ? 3 : 1;
@@ -41,7 +41,7 @@ export function createFilthAtlas(): { data: Uint8Array; width: number; height: n
     const powder = kind === 'dirt' || kind === 'animal-filth' || kind === 'ash', debris = kind === 'trash'||rubble;
     const lobes = Array.from({ length: debris ? 15 : powder ? 13 : 9 }, (_, i) => {
       const angle = r(i * 6) * Math.PI * 2, distance = i === 0 ? 0 : !powder && !debris && i >= 5 ? .25 + r(i * 6 + 1) * .15 : r(i * 6 + 1) * .30;
-      const radius = debris ? .025 + r(i * 6 + 2) * .045 : i < 5 ? .10 + r(i * 6 + 2) * .13 : .025 + r(i * 6 + 2) * .06;
+      const radius = 1.13*(debris ? .025 + r(i * 6 + 2) * .045 : i < 5 ? .10 + r(i * 6 + 2) * .13 : .025 + r(i * 6 + 2) * .06);
       return { x: .5 + Math.cos(angle) * distance, y: .5 + Math.sin(angle) * distance,
         rx: radius, ry: radius * (.6 + r(i * 6 + 3) * .6), strength: .65 + r(i * 6 + 4) * .35 };
     });
@@ -57,12 +57,18 @@ export function createFilthAtlas(): { data: Uint8Array; width: number; height: n
         coverage = 1 - (1 - coverage) * (1 - edge * lobe.strength);
       }
       const grain = sample(seed, 1000 + y * tileSize + x);
-      coverage *= powder ? .24 + grain * .76 : debris ? .75 + grain * .25 : .94 + grain * .06;
+      // A soot edge and a dry chalk shoulder give each silhouette two
+      // luminance values against dark and light backgrounds in one texel.
+      const body=smooth((coverage-.06)*3.6);
+      const chalk=smooth((coverage-.13)*7)*(1-smooth((coverage-.36)*3.2))*(.25+grain*.42);
+      const shade=.52+.48*body;
+      coverage=smooth(coverage*1.4)*(powder ? .59 + grain * .41 : .8 + grain * .2);
       // Generous padding also prevents atlas neighbours leaking under minification.
       coverage *= smooth(Math.min(u, v, 1 - u, 1 - v) * 16 - 1);
       const i = (((Math.floor(tile / columns) * tileSize + y) * width) + (tile % columns * tileSize + x)) * 4;
-      const shade = debris ? .76 + grain * .24 : 1;
-      data[i] = Math.round(red * shade); data[i + 1] = Math.round(green * shade); data[i + 2] = Math.round(blue * shade);
+      data[i] = Math.round(red * shade*(1-chalk)+213*chalk);
+      data[i + 1] = Math.round(green * shade*(1-chalk)+203*chalk);
+      data[i + 2] = Math.round(blue * shade*(1-chalk)+181*chalk);
       data[i + 3] = Math.round(opacity * coverage);
     }
   }

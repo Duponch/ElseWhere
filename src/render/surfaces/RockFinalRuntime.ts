@@ -12,7 +12,7 @@ export interface RockFinalRuntimeConfiguration {
  readonly declarations:(input:RockFinalInput,oldAtlasGpuBytes:number,oldAtlasCpuBytes:number)=>RockFinalBudgetDeclarations;
  readonly size:1024|2048;readonly density:number;readonly maxCellPixels:number;readonly returnCellPixels:number;
 }
-interface RuntimeOptions extends RockFinalRuntimeConfiguration {readonly stonePaint:THREE.Texture;readonly lookupStageUpperBytes:(faceSpan:number)=>{readonly retainedGpuBytes:number;readonly newCpuBytes:number;readonly lookupBytes:number}}
+interface RuntimeOptions extends RockFinalRuntimeConfiguration {readonly lookupStageUpperBytes:(faceSpan:number)=>{readonly retainedGpuBytes:number;readonly newCpuBytes:number;readonly lookupBytes:number}}
 type Flat=RockFinalPlanInput&RockFinalBakeInput;
 type Record={readonly flat:Flat;readonly layout:RockFinalLayout;readonly original:RockFinalPlan;readonly permit:RockFinalGpuBudget;readonly oldCpu:number};
 const flatten=(input:RockFinalInput):Flat=>({...input.arrays,panels:input.panels,faceSpan:input.faceSpan,width:input.width,height:input.height,cpuBytes:input.cpuBytes,revision:input.revision,assertCurrent:input.assertCurrent});
@@ -51,7 +51,7 @@ export function createRockFinalRuntimeOptions(options:RuntimeOptions):Omit<RockF
    copyPages:(snapshot,from,to,pages,check)=>copyRockFinalGpuPages(snapshot.renderer,actual(from),actual(to),pages,check),
    bakePages:async(snapshot,input,plan,bank,pages,check)=>{
     const r=record(plan),lease=snapshot.paintSource;if(!lease)throw Error('Held Rock bake requires the actual current paint lease');
-    const b=declarations(input,ownedGpu(),r.oldCpu);try{await bakeRockFinalGpuPages(snapshot.renderer,r.flat,r.layout,{width:snapshot.preferences.edgeWidth,irregularity:snapshot.preferences.strokeImperfection},options.stonePaint,lease,b,actual(bank),{pageIds:pages},check);}catch(error){if(error instanceof RockFinalGpuAdmissionRefusal)throw new RockFinalAdmissionRefusal(error.message,{cause:error});throw error;}
+    const b=declarations(input,ownedGpu(),r.oldCpu);try{await bakeRockFinalGpuPages(snapshot.renderer,r.flat,r.layout,{width:snapshot.preferences.edgeWidth,irregularity:snapshot.preferences.strokeImperfection},lease,b,actual(bank),{pageIds:pages},check);}catch(error){if(error instanceof RockFinalGpuAdmissionRefusal)throw new RockFinalAdmissionRefusal(error.message,{cause:error});throw error;}
    },
    fence:async(snapshot:SharedSurfacePreparationSnapshot)=>{await drainRockFinalGpuQuarantine(snapshot.renderer,()=>{});const device=scalarInkCompactionDevice(snapshot.renderer);if(!device)throw Error('Actual configured Rock renderer queue required for retirement');await device.queue.onSubmittedWorkDone();},
   },

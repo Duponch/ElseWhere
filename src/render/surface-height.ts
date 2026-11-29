@@ -3,6 +3,10 @@ import { WORLD_SCALE } from '../world/scale';
 
 /** Shared with the constructed floor placements, whose bottom is .024. */
 export const FLOOR_SURFACE_Y = .062;
+export const SNOW_SURFACE_COLOR = 0xe7edf1;
+export const SNOW_SURFACE_BASE = .014;
+export const SNOW_SURFACE_STEP = .005;
+export const snowSurfaceLevel=(depth:number):number=>depth<.03?0:Math.min(16,Math.ceil(depth*16));
 /** Fluid surface shares resident geometry; marsh keeps its historical ground
  * quad. Water depth affects rules and pigment, not a fabricated raised river. */
 export const isWaterTerrain=(terrain:Terrain):boolean=>terrain==='water'||terrain==='water-shallow'||terrain==='water-deep'||terrain==='ocean-shallow'||terrain==='ocean-deep'||terrain==='river-shallow'||terrain==='river-chest-deep';
@@ -20,10 +24,15 @@ export function surfaceHeightAtCell(surface: FilthSurface, x: number, z: number)
 }
 
 export type GroundOverlaySurface=FilthSurface&Partial<Pick<World,'snow'>>;
-/** Snow volumes top out at .094 above terrain/floor. A fixed confirmed-map
- * clearance keeps management overlays legible without per-depth uploads. */
+/** Multi-cell outlines use the maximum lift when they span several
+ * snow heights. Cell-sized fills can follow the actual confirmed surface. */
 export const SNOW_OVERLAY_LIFT=.1;
-export function overlaySurfaceHeightAtCell(surface:GroundOverlaySurface,x:number,z:number):number|undefined {const base=surfaceHeightAtCell(surface,x,z);return base===undefined?undefined:base+(surface.snow?SNOW_OVERLAY_LIFT:0);}
+export function overlaySurfaceHeightAtCell(surface:GroundOverlaySurface,x:number,z:number):number|undefined {
+  const base=surfaceHeightAtCell(surface,x,z);
+  if(base===undefined||!surface.snow)return base;
+  const level=snowSurfaceLevel(surface.tiles[z*surface.width+x]!.snowDepth??0);
+  return level?base+SNOW_SURFACE_BASE+level*SNOW_SURFACE_STEP:base;
+}
 
 /** Use the same Float32 pose and shape that the resident GPU attributes use.
  * A small conservative margin includes rounding at a neighbouring cell edge;

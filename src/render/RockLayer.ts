@@ -5,7 +5,7 @@ import {RockSurfaceModel,ROCK_SURFACE_UV,ROCK_SURFACE_VERTICES} from './models/R
 import {RockStrokeTable,type RockStrokePatch} from './surfaces/RockStrokeTable';
 import {faceStrokeVertexHeaders,createFaceStrokeNode} from './surfaces/FaceStrokeTable';
 import {preparedAffineInteriorCircleVertex} from './surfaces/AffineStrokeKernel';
-import {rockBodyColorNode,rockFinalAffineAlbedoNode,rockStonePaintUvNode} from './surfaces/RockFinalSource';
+import {rockBodyColorNode,rockFinalAffineAlbedoNode,rockGouacheColorNode,rockPaintUvNode} from './surfaces/RockFinalSource';
 import { WORLD_SCALE } from '../world/scale';
 import { STONE_KINDS } from '../sim/geology';
 import { material } from './primitives';
@@ -20,6 +20,7 @@ import {createRockFinalRuntimeOptions,type RockFinalRuntimeConfiguration} from '
 import {collectRockFinalInput} from './surfaces/RockFinalInput';
 import type {RockFinalPublication} from './surfaces/RockFinalRuntimeTypes';
 import type {SharedSurfacePreparationStage} from './surfaces/SharedSurfacePreparation';
+import {paintColorForEncoding} from './surfaces/SharedPaintSurface';
 
 /** One resident surface shared by close/distant views, including the map slab.
  * Cell slots survive excavation/restoration. Only affected vertices are uploaded;
@@ -54,7 +55,7 @@ export class RockLayer {
   compiledMaterialsChanged435?:()=>void;
   private distant=false;
   private texturesEnabled=true;
-  private readonly stonePaint=createStylizedSurfaceTexture('stone');
+  private readonly stonePaint=this.graphicsStyle?.pastelStone??createStylizedSurfaceTexture('stone');
   // Clean dedicated materials: shared props already have exploration masks.
   private readonly plainMaterial=opaqueRockExplorationMaterial256(material(0xffffff,{vertexColors:true}));
   private readonly texturedMaterial=opaqueRockExplorationMaterial256(material(0xffffff,{vertexColors:true}));
@@ -69,7 +70,7 @@ export class RockLayer {
     configure?.(this.plainMaterial);configure?.(this.texturedMaterial);
     // Both final materials exist before the first Pastel draw. Their Standard
     // properties, light/mask fields and shared Source attributes stay identical.
-    this.finalSurface=new RockFinalSurface(this.texturedMaterial,this.stonePaint,configure);
+    this.finalSurface=new RockFinalSurface(this.texturedMaterial,this.stonePaint,configure,this.graphicsStyle&&(()=>this.graphicsStyle!.genericPigment));
     this.mesh=new THREE.Mesh(new THREE.BufferGeometry(),this.texturedMaterial);
     this.mesh.name='Continuous rock surface';this.mesh.castShadow=true;this.mesh.receiveShadow=true;
     this.mesh.matrixAutoUpdate=false;
@@ -80,7 +81,7 @@ export class RockLayer {
   configureRockFinalRuntime(options:RockFinalRuntimeConfiguration):void {
     if(this.finalOwner||this.closed||!this.graphicsStyle)throw Error('One live renderer-local Rock final configuration required');
     const self=this;
-    this.finalOwner=new RockFinalOwner({...createRockFinalRuntimeOptions({...options,stonePaint:this.stonePaint,lookupStageUpperBytes:span=>this.finalSurface.lookupStageUpperBytes(span)}),host:{context:this.graphicsStyle,texturesEnabled:()=>this.texturesEnabled,collect:assertCurrent=>collectRockFinalInput({get geometry(){return self.mesh.geometry;},stroke:this.stroke,slots:this.slots,get width(){return self.width;},get height(){return self.height;},revision:()=>`${self.strokeWorldRevision}:${self.finalWorldRevision}:${self.stroke.stats.patches}`},assertCurrent),stage:binding=>this.stageRockFinalPublication(binding)}});
+    this.finalOwner=new RockFinalOwner({...createRockFinalRuntimeOptions({...options,lookupStageUpperBytes:span=>this.finalSurface.lookupStageUpperBytes(span)}),host:{context:this.graphicsStyle,texturesEnabled:()=>this.texturesEnabled,collect:assertCurrent=>collectRockFinalInput({get geometry(){return self.mesh.geometry;},stroke:this.stroke,slots:this.slots,get width(){return self.width;},get height(){return self.height;},revision:()=>`${self.strokeWorldRevision}:${self.finalWorldRevision}:${self.stroke.stats.patches}`},assertCurrent),stage:binding=>this.stageRockFinalPublication(binding)}});
   }
   rockFinalStatus(){return this.finalOwner?.status()??{ready:false,representation:'source',refusal:'Runtime ledger/adapter not installed'};}
   requestRockFinalQualityRoute(route:'source'|'prepared'|undefined):void{if(!this.finalOwner)throw Error('Rock final runtime not installed');this.finalOwner.requestQualityRoute(route);}
@@ -110,11 +111,6 @@ export class RockLayer {
     return{publish:()=>{if(disposed||published)throw Error('Rock publication unavailable');published=true;surface.publish();for(const row of next)write(row.mesh,row.data);materials(binding);this.finalPublication=binding;if(binding.input)this.finalPartitionRevision=binding.input.revision();this.setDistant(this.distant);this.compiledMaterialsChanged435?.();},commit:()=>{if(!published)throw Error('Publish Rock routes before commit');surface.commit();committed=true;},rollback,dispose:()=>{if(disposed)return;if(!committed)rollback();surface.dispose();disposed=true;},stats:{partitionChanged:!!partition,commonAttributes:true,rawUvUnchanged:true,slabSource:true,distantPreparedViews:true}};
   }
   private bindSurface():void {
-    const paintedUv=rockStonePaintUvNode(positionLocal);
-    // Source rocks use this same stone pigment in both texture styles. Only
-    // their ink changes: a face-fill painting here would replace the original
-    // broad stone map with a new kraft frame on every small cliff facet.
-    // Include vertex pigment before the ink, so it cannot tint the ink twice.
     const context=this.graphicsStyle,base=attribute('color','vec3'),surface=attribute(ROCK_SURFACE_UV,'vec3');
     const prepared=context?.preparedStrokes.acquire(this.stroke,{faceIds:()=>[...this.strokeFaces],revision:()=>`${this.strokeWorldRevision}:${this.stroke.stats.patches}`,isLinear:()=>this.stroke.representationKey==='single',interiorCircle:true,onRepresentationChange:()=>this.rebindSurfaceOnChange()}),headerTable=prepared?.headerTable()??this.stroke,read=prepared?.readRow??this.stroke.readRow;
     const headers=context?faceStrokeVertexHeaders({table:headerTable,faceId:surface.z,enabled:context.surfaceEncoding,opacity:context.lineOpacity,readRow:read},'v_rockStrokeHeader'):undefined;
@@ -122,7 +118,10 @@ export class RockLayer {
     const interiorCircle=context&&prepared?preparedAffineInteriorCircleVertex({owner:prepared,faceId:surface.z,enabled:context.surfaceEncoding,opacity:context.lineOpacity}):undefined;
     const ink=(body:THREE.Node<'vec3'>)=>!context?body:prepared?rockFinalAffineAlbedoNode(body,{...common!,owner:prepared,interiorCircle}):createFaceStrokeNode(body,{...common!,table:this.stroke,width:context.edgeWidth,irregularity:context.strokeImperfection,readRow:this.stroke.readRow});
     this.texturedMaterial.vertexColors=this.plainMaterial.vertexColors=false;
-    this.texturedMaterial.colorNode=ink(rockBodyColorNode(base,this.stonePaint,paintedUv));
+    const coordinates=rockPaintUvNode(positionLocal,context?.surfaceEncoding.greaterThan(0));
+    const pastel=rockBodyColorNode(base,this.stonePaint,coordinates);
+    const painted=context?paintColorForEncoding(context,pastel,rockGouacheColorNode(base,context.genericPigment,coordinates)):pastel;
+    this.texturedMaterial.colorNode=ink(painted);
     // Source contours also remain visible when surface textures are disabled.
     // Neither rock body ever had an optional relief or physical-wear graph;
     // all ink settings are shared uniforms and need no feature refresh owner.
@@ -256,5 +255,5 @@ export class RockLayer {
   sharedSurfaceStatus(){return{pipeline:'shared-paint',sourceRibbons:false,modelVertices:this.mesh.geometry.getAttribute('position')?.count??0,stroke:this.stroke.snapshot()};}
   /** The435 owner supplies its actual compiled geometries at terminal close. */
   attachSurfaceGpuRetirement(geometries:Iterable<THREE.BufferGeometry>):void{const actual=[...geometries];this.stroke.attachGpuRetirement(actual);this.graphicsStyle?.preparedStrokes.attachGpuRetirement(this.stroke,actual);this.finalSurface.attachGpuRetirement(actual);}
-  dispose():void {if(this.closed)return;if(this.rockFinalRequiresAsyncClose())throw Error('Await closeRockFinalTextures before Rock model/material and renderer disposal');this.finalOwner?.closeEmpty();const actual=[this.mesh.geometry,...this.local.children.filter((o):o is THREE.Mesh=>o instanceof THREE.Mesh).map(o=>o.geometry),...[this.distantPrepared,this.distantBody,this.distantSlab].flatMap(m=>m?[m.geometry]:[])];this.finalSurface.attachGpuRetirement(actual);this.graphicsStyle?.preparedStrokes.release(this.stroke,actual);this.closed=true;this.stroke.attachGpuRetirement(actual);this.clearLocal();this.clearDistantViews();if(this.model)this.model.dispose();else this.mesh.geometry.dispose();this.previousModel?.dispose();this.previousModel=undefined;this.finalSurface.dispose();this.plainMaterial.dispose();this.texturedMaterial.dispose();this.stonePaint.dispose();this.stroke.dispose();}
+  dispose():void {if(this.closed)return;if(this.rockFinalRequiresAsyncClose())throw Error('Await closeRockFinalTextures before Rock model/material and renderer disposal');this.finalOwner?.closeEmpty();const actual=[this.mesh.geometry,...this.local.children.filter((o):o is THREE.Mesh=>o instanceof THREE.Mesh).map(o=>o.geometry),...[this.distantPrepared,this.distantBody,this.distantSlab].flatMap(m=>m?[m.geometry]:[])];this.finalSurface.attachGpuRetirement(actual);this.graphicsStyle?.preparedStrokes.release(this.stroke,actual);this.closed=true;this.stroke.attachGpuRetirement(actual);this.clearLocal();this.clearDistantViews();if(this.model)this.model.dispose();else this.mesh.geometry.dispose();this.previousModel?.dispose();this.previousModel=undefined;this.finalSurface.dispose();this.plainMaterial.dispose();this.texturedMaterial.dispose();if(!this.graphicsStyle)this.stonePaint.dispose();this.stroke.dispose();}
 }

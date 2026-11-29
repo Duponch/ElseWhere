@@ -1,19 +1,26 @@
 /** Shared Rock Source algebra and an isolated, freshly prepared bake stencil.
  * No atlas, renderer, paint generation, lighting or frame observer lives here. */
 import * as THREE from 'three/webgpu';
-import {positionLocal,texture,varying,vec2} from 'three/tsl';
+import {float,positionLocal,texture,varying,vec2} from 'three/tsl';
 import {AffineStrokeOwner,linearCanonicalStencil,normalizedStrokeSettings,type StrokeSettings} from './AffineStrokeOwner';
 import {createPreparedAffineStrokeNode,type AffineStrokeNodeOptions} from './AffineStrokeKernel';
 import {FACE_STROKE_EDGE_FLOATS,FACE_STROKE_EDGE_ROWS,FACE_STROKE_HEADER_ROWS,type FaceStrokeData} from './FaceStrokeTable';
 import {storage} from 'three/tsl';
 
-/** Keep the original arithmetic, unnamed varying and texture decode. In a bake,
- * positionForStone is the REAL interpolated Source position, never chart clip. */
-export function rockStonePaintUvNode(positionForStone:THREE.Node<'vec3'>=positionLocal):THREE.Node<'vec2'>{
- return varying(positionForStone.xz.mul(.026).add(positionForStone.y.mul(vec2(.009,.007))));
+/** In a bake use the real Source position, never the chart clip position. */
+export function rockPaintUvNode(positionForStone:THREE.Node<'vec3'>=positionLocal,gouache?:true|THREE.Node<'bool'>):THREE.Node<'vec2'>{
+ const pastel=positionForStone.xz.mul(.072).add(positionForStone.y.mul(vec2(.026,.019)));
+ if(!gouache)return varying(pastel);
+ const painted=positionForStone.xz.mul(.31).add(positionForStone.y.mul(vec2(.15,.12)));
+ return varying(gouache===true?painted:gouache.select(painted,pastel));
 }
 export function rockBodyColorNode(vertexColor:THREE.Node<'vec3'>,stonePaint:THREE.Texture,stoneUv:THREE.Node<'vec2'>):THREE.Node<'vec3'>{
  return vertexColor.mul(texture(stonePaint,stoneUv).rgb);
+}
+/** One pigment sample, at the same physical scale on the top and mined sides.
+ * The Generic profile already supplies the massif's Gouache brush strokes. */
+export function rockGouacheColorNode(base:THREE.Node<'vec3'>,pigment:THREE.DataArrayTexture,coordinates=rockPaintUvNode(positionLocal,true)):THREE.Node<'vec3'>{
+ return base.mul(texture(pigment,coordinates).depth(float(0)).rgb);
 }
 /** The current affine kernel owns Source coverage/order/dry/alpha/algebra.
  * A future chart baker MUST supply its real3D surfacePosition explicitly. */
@@ -22,8 +29,8 @@ export function rockFinalAffineAlbedoNode(body:THREE.Node<'vec3'>,options:Affine
 }
 /** Explicit bake port: real3D metric and real Source stone position cannot be
  * silently replaced by the geometry's atlas-clip position. No lighting baked. */
-export function rockFinalBakeAlbedoNode(options:{readonly positionForStone:THREE.Node<'vec3'>;readonly vertexColor:THREE.Node<'vec3'>;readonly stonePaint:THREE.Texture;readonly physicalSurfacePosition:THREE.Node<'vec3'>;readonly stroke:Omit<AffineStrokeNodeOptions,'surfacePosition'>}):THREE.Node<'vec3'>{
- const body=rockBodyColorNode(options.vertexColor,options.stonePaint,rockStonePaintUvNode(options.positionForStone));
+export function rockFinalBakeAlbedoNode(options:{readonly positionForStone:THREE.Node<'vec3'>;readonly vertexColor:THREE.Node<'vec3'>;readonly pigment:THREE.DataArrayTexture;readonly physicalSurfacePosition:THREE.Node<'vec3'>;readonly stroke:Omit<AffineStrokeNodeOptions,'surfacePosition'>}):THREE.Node<'vec3'>{
+ const body=rockGouacheColorNode(options.vertexColor,options.pigment,rockPaintUvNode(options.positionForStone,true));
  return rockFinalAffineAlbedoNode(body,{...options.stroke,surfacePosition:options.physicalSurfacePosition});
 }
 

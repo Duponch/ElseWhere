@@ -8,6 +8,7 @@ import {ConstructionPreviewLayer} from '../src/render/ConstructionPreviewLayer';
 import {GroundSurfaceTint} from '../src/render/GroundSurfaceTint';
 import {SceneRenderCore} from '../src/render/SceneRenderCore';
 import {GrowingZoneLayer} from '../src/render/GrowingZoneLayer';
+import {AllowedAreaLayer} from '../src/render/AllowedAreaLayer';
 import {RoofLayer} from '../src/render/RoofLayer';
 import {AreaPreviewLayer} from '../src/render/AreaPreviewLayer';
 import {EMPTY_GROUND_OVERLAYS,GROUND_OVERLAY_RENDER_ORDER,groundOverlayAtlas,groundOverlayPlacements,groundOverlayRect,type GroundOverlayAtlas,type GroundOverlayRect} from '../src/render/ground-overlay-surfaces';
@@ -144,8 +145,11 @@ test('actual overlay leaves keep a deterministic shared order without changing u
   const world=createWorld(306,32,32),boxes=new BoxBatches(),growing=new GrowingZoneLayer(boxes),roof=new RoofLayer(),hints=new RecreationHints(boxes),ghost=new ConstructionPreviewLayer(),deep=new DeepResourceLayer(),area=new AreaPreviewLayer();
   const group=new THREE.Group(),unrelated=new THREE.Group();
   world.roofing={build:[16*32+16],remove:[],constructed:[],cursor:0};
-  world.growingZones=[];
-  const core=Object.assign(Object.create(SceneRenderCore.prototype) as Record<string,unknown>,{world,boxes,storageGroup:group,tool:'home'}) as unknown as {buildStorage(value:typeof world):void};
+  world.growingZones=[{id:800,cells:[15*32+16],plant:'rice',allowSow:true,allowCut:true}];
+  world.stockpiles=[{id:801,x:14,z:16,priority:1,capacity:75,filters:{wood:true,food:true}}];
+  world.home=[16*32+16];
+  const allowedAreaLayer=new AllowedAreaLayer(boxes);
+  const core=Object.assign(Object.create(SceneRenderCore.prototype) as Record<string,unknown>,{world,boxes,storageGroup:group,growing,roofs:roof,allowedAreaLayer,zonesVisible:true,tool:'home'}) as unknown as {buildStorage(value:typeof world):void};
   try{
     core.buildStorage(world);growing.update(world,true);roof.update(world,boxes,false,true);hints.television(world,{x:16,z:16,orientation:0});
     boxes.set(unrelated,'unrelated-ground-overlay',[{x:2,z:2,y:0}],'overlay',false);
@@ -159,6 +163,11 @@ test('actual overlay leaves keep a deterministic shared order without changing u
     expect(ghost.group.children.every(mesh=>mesh.renderOrder===GROUND_OVERLAY_RENDER_ORDER.ghost)).toBe(true);
     expect([group,growing.group,roof.areas,hints.group].every(owner=>owner.renderOrder===0)).toBe(true);
     expect(leaf(unrelated,'unrelated-ground-overlay').renderOrder).toBe(0);
+    world.tiles[15*32+16]={terrain:'soil',floor:'ancient-concrete'};
+    world.tiles[16*32+16]={terrain:'soil'};
+    area.update(32,32*32,[15*32+16,16*32+16],0xffffff,world);
+    const pose=new THREE.Matrix4();area.mesh.getMatrixAt(0,pose);expect(pose.elements[13]).toBeCloseTo(.088);
+    area.mesh.getMatrixAt(1,pose);expect(pose.elements[13]).toBeCloseTo(.026);
     const surface=roof.areaSurfaces[0]!,atlas=groundOverlayAtlas(32,32,roof.areaSurfaces,[]);
     expect(surface.maxX-surface.minX).toBeCloseTo(.98);expect(recordsAt(atlas,16.48,16,0)).toHaveLength(1);expect(recordsAt(atlas,16.495,16,0)).toEqual([]);
   }finally{ghost.dispose();deep.dispose();area.dispose();roof.dispose();boxes.dispose();}

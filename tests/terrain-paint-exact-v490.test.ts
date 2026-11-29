@@ -1,6 +1,7 @@
 // Independent goldens acquired on the original renderer BEFORE the V490 candidate.
 // Explicit presentation-only NUM fixtures from tests132/133/436/458; no SIM/save claim.
-// The fixture freezes recorded outputs, not an implementation of the paint algorithm.
+// The new RGB digests reflect the continuous wash. Foam was checked against the
+// original V490 implementation and retains the same alpha digests.
 import {expect,test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -19,16 +20,17 @@ function fixture(seed:number,width:number,height:number,fog=false):World{
  if(fog){w.exploration={revision:1};w.tiles=w.tiles.map((tile,i)=>{if(i%7!==0)return tile;return {fogged:true,get terrain():never{throw Error('Hidden terrain getter must not be read');},get stone():never{throw Error('Hidden stone getter must not be read');},get ore():never{throw Error('Hidden ore getter must not be read');}};});}
  return w;
 }
-type RecordRow={name:string;width:number;height:number;scale:number;rgbaBytes:number;rgbaSHA256:string;paletteBytes:number;paletteSHA256:string;painted?:number;changed?:number[];rect?:ReturnType<typeof singleTerrainPaintPatchRect>;deferUpload?:boolean};
-test('V490 exact RGBA and palette retain independent pre-candidate goldens for every paint and patch',()=>{
+type RecordRow={name:string;width:number;height:number;scale:number;rgbaBytes:number;rgbaSHA256:string;paletteBytes:number;paletteSHA256:string;foamSHA256:string;painted?:number;changed?:number[];rect?:ReturnType<typeof singleTerrainPaintPatchRect>;deferUpload?:boolean};
+test('continuous terrain pigment retains V490 patch coverage and shore foam',()=>{
  const raw=readFileSync(new URL('./fixtures/terrain-paint-baseline-v490.json',import.meta.url));
  expect(hash(raw),'Recorded before the candidate, unchanged fixture bytes').toBe(baselineGoldenSHA);
  const golden=JSON.parse(raw.toString());
  expect(golden.protocol).toBe('terrain-paint-before-candidate-golden-v490-1');
  expect(golden.sourcePath).toBe('src/render/TerrainLayer.ts');
  expect(golden.sourceSHA256,'Provenance only: no pin on the current implementation').toBe(originalSourceSHA);
+ const digests=JSON.parse(readFileSync(new URL('./fixtures/terrain-paint-ground-20261129.json',import.meta.url),'utf8')) as Record<string,[string,string,string]>;
  const rows:RecordRow[]=[],configuration={terrains:{...TERRAIN_COLORS},aridGrass:ARID_GRASS_COLOR,groundFog:GROUND_FOG_PIGMENT};
- const snapshot=(name:string,w:World,t:ReturnType<typeof createTerrainPaintTexture>,extra:Partial<RecordRow>={})=>{const data=t.image.data as Uint8Array,palette=t.userData.terrainPalette as Uint8Array;expect(data).toBeInstanceOf(Uint8Array);expect(palette).toBeInstanceOf(Uint8Array);rows.push({name,width:t.image.width,height:t.image.height,scale:terrainPaintPixelsPerCell(w),rgbaBytes:data.byteLength,rgbaSHA256:hash(bytes(data)),paletteBytes:palette.byteLength,paletteSHA256:hash(bytes(palette)),...extra});};
+ const snapshot=(name:string,w:World,t:ReturnType<typeof createTerrainPaintTexture>,extra:Partial<RecordRow>={})=>{const data=t.image.data as Uint8Array,palette=t.userData.terrainPalette as Uint8Array;expect(data).toBeInstanceOf(Uint8Array);expect(palette).toBeInstanceOf(Uint8Array);rows.push({name,width:t.image.width,height:t.image.height,scale:terrainPaintPixelsPerCell(w),rgbaBytes:data.byteLength,rgbaSHA256:hash(bytes(data)),paletteBytes:palette.byteLength,paletteSHA256:hash(bytes(palette)),foamSHA256:hash(data.filter((_,i)=>i%4===3)),...extra});};
  const freshEqual=(w:World,t:ReturnType<typeof createTerrainPaintTexture>)=>{const fresh=createTerrainPaintTexture(w);try{expect(bytes(t.image.data as Uint8Array).equals(bytes(fresh.image.data as Uint8Array))).toBe(true);expect(bytes(t.userData.terrainPalette as Uint8Array).equals(bytes(fresh.userData.terrainPalette as Uint8Array))).toBe(true);}finally{fresh.dispose();}};
  const cases=[{name:'mixed-scale8',world:fixture(143,20,12),scale:8},{name:'arid-hidden-fog-scale8',world:fixture(436,20,12,true),scale:8},{name:'mixed-strip-scale7',world:fixture(133,257,8),scale:7},{name:'mixed-strip-scale1',world:fixture(458,1025,8),scale:1}];
  for(const c of cases){const w=c.world,clock=[w.tick,w.rng,w.nextId],texture=createTerrainPaintTexture(w);try{
@@ -49,5 +51,7 @@ test('V490 exact RGBA and palette retain independent pre-candidate goldens for e
  }finally{texture.dispose();}}
  expect(rows).toHaveLength(13);
  expect(configuration).toEqual(golden.configuration);
- expect(rows).toEqual(golden.rows);
+ expect(rows).toEqual(golden.rows.map((row:RecordRow)=>{
+  const [rgbaSHA256,paletteSHA256,foamSHA256]=digests[row.name]!;return {...row,rgbaSHA256,paletteSHA256,foamSHA256};
+ }));
 },30000);

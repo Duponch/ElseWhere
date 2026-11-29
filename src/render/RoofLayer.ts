@@ -314,7 +314,7 @@ export class RoofLayer {
       const parts=[
         ...build.map(i => ({ i, color: 0x7abca0 })),
         ...remove.map(i => ({ i, color: 0xd49d79 })),
-      ].map(({ i, color }) => ({ x: i % world.width, z: Math.floor(i / world.width), y: (overlaySurfaceHeightAtCell(world,i%world.width,Math.floor(i/world.width))??0)+.054, sx: .98, sz: .98, sy: .012, color }));
+      ].map(({ i, color }) => ({ x: i % world.width, z: Math.floor(i / world.width), y: (overlaySurfaceHeightAtCell(world,i%world.width,Math.floor(i/world.width))??0)+.024, sx: .98, sz: .98, sy: .012, color }));
       this.areaSurfaces=parts.length?groundOverlayPlacements(parts,.48):EMPTY_GROUND_OVERLAYS;
       batches.set(this.areas,'roof-areas',parts,'overlay',false);
       setGroundOverlayRenderOrder(this.areas,'roof-areas',GROUND_OVERLAY_RENDER_ORDER.roof);
