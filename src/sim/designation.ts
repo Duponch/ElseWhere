@@ -22,6 +22,7 @@ import { canDesignateFloor,isBuildableFloor } from './flooring.ts';
 import { soilFertility } from './soil.ts';
 import { queryStripArea351 } from './strip-351.ts';
 import { queryPlanArea369 } from './plans-369.ts';
+import {strokeBounds,validStrokeCells} from './designation-stroke.ts';
 import {isIedSchema357} from './ied-traps-357.ts';
 import { SCHEMA_VERSION,type AreaAction,type AreaCommand,type Cell,type CommandResult,type StorageSettings,type World } from './types.ts';
 
@@ -82,12 +83,20 @@ export function buildAreaIndex(world: World): AreaIndex {
  */
 export function queryArea(world: World, command: AreaCommand, index?: AreaIndex): AreaQuery {
   if (!command || !isAreaAction(command.action)) return { ok: false, code: 'invalid-command', reason: 'Outil de rectangle inconnu.' };
+  if(command.cells!==undefined&&(command.action==='allow'||command.action==='forbid'||command.action==='strip'))
+    return {ok:false,code:'invalid-command',reason:'Cet ordre exige un rectangle plein.'};
   if(command.action==='allow'||command.action==='forbid')return queryAreaMaterialPermission256(world,command);
   if(command.action==='strip')return queryStripArea351(world,command);
   if(command.action==='plan'||command.action==='remove-plan')return queryPlanArea369(world,command);
   if((command.action==='snow-clear'||command.action==='remove-snow-clear')&&!world.snow)return {ok:false,code:'invalid-command',reason:'Cette partie historique ne simule pas de neige au sol.'};
-  if(command.targetZoneId===undefined&&command.from&&command.to&&(command.action==='stockpile'||command.action==='growing')){
-    const within=(x:number,z:number)=>x>=Math.min(command.from.x,command.to.x)&&x<=Math.max(command.from.x,command.to.x)&&z>=Math.min(command.from.z,command.to.z)&&z<=Math.max(command.from.z,command.to.z);
+  if (!command.from || !command.to || !inBounds(world, command.from.x, command.from.z) || !inBounds(world, command.to.x, command.to.z)) {
+    return { ok: false, code: 'out-of-bounds', reason: 'Rectangle hors de la carte.' };
+  }
+  if(!validStrokeCells(world,command))return {ok:false,code:'invalid-command',reason:'Cases du tracé invalides.'};
+  const bounds=strokeBounds(command),shape=command.cells;
+  if(command.targetZoneId===undefined&&(command.action==='stockpile'||command.action==='growing')){
+    const members=shape?new Set(shape):undefined;
+    const within=(x:number,z:number)=>members?members.has(z*world.width+x):x>=bounds.minX&&x<=bounds.maxX&&z>=bounds.minZ&&z<=bounds.maxZ;
     const targets=command.action==='stockpile'?new Set(world.stockpiles.filter(cell=>within(cell.x,cell.z)).map(stockpileZoneId))
       :new Set(world.growingZones.filter(zone=>zone.basinId===undefined&&zone.cells.some(cell=>within(cell%world.width,Math.floor(cell/world.width)))).map(zone=>zone.id));
     if(targets.size===1)command={...command,targetZoneId:targets.values().next().value!};
@@ -99,12 +108,8 @@ export function queryArea(world: World, command: AreaCommand, index?: AreaIndex)
     ||(command.action==='stockpile'||command.action==='remove-stockpile'? !targetStorage?.length:!targetGrowing||targetGrowing.basinId!==undefined)))
     return {ok:false,code:'missing-target',reason:'Zone cible absente ou incompatible.'};
   if(command.action==='lay-floor'&&!isBuildableFloor(command.floor)||command.action!=='lay-floor'&&command.floor!==undefined)return {ok:false,code:'invalid-command',reason:'Revêtement de sol invalide.'};
-  if (!command.from || !command.to || !inBounds(world, command.from.x, command.from.z) || !inBounds(world, command.to.x, command.to.z)) {
-    return { ok: false, code: 'out-of-bounds', reason: 'Rectangle hors de la carte.' };
-  }
   if (command.action === 'stockpile' && !validStorageSettings(command,world.schemaVersion)) return { ok: false, code: 'invalid-storage', reason: `Filtres, plages de qualité/PV, priorité (1–5) ou capacité (1–${ITEM_DEFINITIONS.silver.stackLimit}) invalides.` };
-  const bounds = { minX: Math.min(command.from.x, command.to.x), maxX: Math.max(command.from.x, command.to.x), minZ: Math.min(command.from.z, command.to.z), maxZ: Math.max(command.from.z, command.to.z) };
-  const selected = (bounds.maxX - bounds.minX + 1) * (bounds.maxZ - bounds.minZ + 1);
+  const selected = shape?.length??(bounds.maxX - bounds.minX + 1) * (bounds.maxZ - bounds.minZ + 1);
   const flags = (index ?? buildAreaIndex(world)).flags;
   // Schema 367: the wall smoothing tools, absent from older games.
   const wallSmoothing=command.action==='smooth-wall'||command.action==='smooth-surface';
@@ -115,8 +120,11 @@ export function queryArea(world: World, command: AreaCommand, index?: AreaIndex)
   const smoothWallCells=wallSmoothing||command.action==='mine'&&isSmoothWallSchema367(world.schemaVersion)?new Set(world.jobs.filter(j=>j.kind==='smooth-wall').map(j=>j.z*world.width+j.x)):undefined;
   const cells: number[] = [],home=new Set(world.home);
   const manualWallCells=command.action==='deconstruct'?new Set(world.jobs.filter(j=>j.wallDoor296?.manual===false).flatMap(j=>footprintCells(j).map(c=>c.z*world.width+c.x))):undefined;
-  for (let z = bounds.minZ; z <= bounds.maxZ; z++) for (let x = bounds.minX; x <= bounds.maxX; x++) {
-    const i = z * world.width + x, value = flags[i]!;
+  for(let n=0,x=bounds.minX,z=bounds.minZ;n<selected;n++,x++){
+    let i:number;
+    if(shape){i=shape[n]!;x=i%world.width;z=Math.floor(i/world.width);}
+    else {if(x>bounds.maxX){x=bounds.minX;z++;}i=z*world.width+x;}
+    const value = flags[i]!;
     const hidden=foggedCell256(world,i);
     if(hidden&&command.action!=='mine'&&!['cancel','remove-stockpile','remove-growing','remove-home','remove-roof','ignore-roof','remove-snow-clear'].includes(command.action))continue;
     if(hidden&&command.action==='mine'){

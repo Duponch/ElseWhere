@@ -4,6 +4,8 @@ export const LINE_BUILD_KINDS = ['wall', 'fence', 'power-conduit', 'hidden-condu
 export type LineBuildKind = typeof LINE_BUILD_KINDS[number];
 export const isLineBuildKind = (kind: unknown): kind is LineBuildKind =>
   LINE_BUILD_KINDS.includes(kind as LineBuildKind);
+export type StrokeBuildKind = LineBuildKind|'sandbags'|'barricade';
+export const isStrokeBuildKind=(kind:unknown):kind is StrokeBuildKind=>isLineBuildKind(kind)||kind==='sandbags'||kind==='barricade';
 
 /** Core-style straight stroke: the longer pointer axis decides the line. */
 export function constructionLineCells(from: Cell, to: Cell): Cell[] {

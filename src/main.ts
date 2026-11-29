@@ -257,6 +257,8 @@ import { DEFAULT_PLAN_COLOR_369,planById369,planLabel369,type PlanColor369 } fro
 import {mapObjectGroupCells,mergeMapObjectGroups} from './ui/map-object-group-selection';
 import {mapObjectActions,mapObjectGroupActions,mapSelectionShortcut} from './ui/map-object-actions';
 import {carpetEyedropper,stepGameSpeed} from './ui/map-interaction-shortcuts';
+import {DRAW_STYLE_CATEGORIES,DRAW_STYLE_PREFERENCE,cycleDrawStyle,drawStyleCategory,readDrawStyleMemory,type DrawStyle} from './ui/designator-draw-styles';
+import {uninstallStrokeTargets} from './ui/designator-uninstall';
 import {createNativeMapSearch,type NativeMapSearchTarget} from './ui3d/native-map-search';
 import { MapHoverLightCache,mapHoverLines } from './ui/map-hover-readout';
 import {installHoverReadoutLayout} from './ui/hover-readout-layout';
@@ -606,6 +608,29 @@ let lastColonyHistorySignature='';
 let installationId:number|undefined;
 let replantPileId:number|undefined;
 let currentTool: Tool = 'select';
+const drawStyleMemory=readDrawStyleMemory(window.localStorage.getItem(DRAW_STYLE_PREFERENCE));
+const toolDrawStyleCategory=(tool:Tool)=>drawStyleCategory(isBuildableFloor(tool)?'lay-floor':tool);
+
+function selectedDrawStyle(tool:Tool):DrawStyle|undefined {
+  const category=toolDrawStyleCategory(tool);
+  return category===undefined?undefined:drawStyleMemory[category]??DRAW_STYLE_CATEGORIES[category][0];
+}
+function syncDrawStylePanel():void {
+  if(!nativeUi)return;
+  const category=toolDrawStyleCategory(currentTool);
+  nativeUi.setDrawStylePanel(category?DRAW_STYLE_CATEGORIES[category]:[],selectedDrawStyle(currentTool),chooseDrawStyle,advanceDrawStyle);
+}
+function chooseDrawStyle(style:DrawStyle):void {
+  const category=toolDrawStyleCategory(currentTool);
+  if(!category||!(DRAW_STYLE_CATEGORIES[category] as readonly DrawStyle[]).includes(style)||selectedDrawStyle(currentTool)===style)return;
+  drawStyleMemory[category]=style;
+  try{window.localStorage.setItem(DRAW_STYLE_PREFERENCE,JSON.stringify(drawStyleMemory));}catch{/* Keep the choice for this session. */}
+  renderer?.setDrawStyle(style);syncDrawStylePanel();audio.playInterface('ui.click');
+}
+function advanceDrawStyle(delta:-1|1):void {
+  const category=toolDrawStyleCategory(currentTool),current=selectedDrawStyle(currentTool);
+  if(category&&current)chooseDrawStyle(cycleDrawStyle(category,current,delta));
+}
 let currentPanel: Panel = null;
 const scoutUI=createScoutUI(el('scout-content'),c=>void attempt(()=>client.command(c)));
 async function commercialCommand(command:Parameters<typeof client.command>[0]):Promise<unknown>{
@@ -1863,7 +1888,7 @@ function applyTool(tool: Tool) {
     currentTool=tool;syncToolCursor(el('viewport'),tool);
     if(tool!=='install'){installationId=undefined;renderer?.setFurniturePlacement(undefined);}
     if(tool!=='replant-tree'){replantPileId=undefined;renderer?.setTreePlacement(undefined);}
-    renderer?.setFloorSelection(isBuildableFloor(tool)?tool:undefined);renderer?.setTool(isBuildableFloor(tool)?'lay-floor':tool);
+    renderer?.setFloorSelection(isBuildableFloor(tool)?tool:undefined);renderer?.setTool(isBuildableFloor(tool)?'lay-floor':tool,selectedDrawStyle(tool));syncDrawStylePanel();
     renderer?.setRoofAreasVisible(isRoofArea(tool));const material=isShipComputerSensorsKind298(tool)?'steel':selectedConstructionMaterial(tool);
     if(material)nativeConstructionMaterial=material;renderer?.setConstructionMaterial(material);
     refreshNativeUi();return;
@@ -1879,7 +1904,7 @@ function applyTool(tool: Tool) {
   if(isShipComputerSensorsKind298(tool)){placementOrientation=0;renderer?.setPlacementRotation(0);}
   currentTool = tool;
   syncToolCursor(el('viewport'), tool);
-  renderer?.setFloorSelection(isBuildableFloor(tool)?tool:undefined);renderer?.setTool(isBuildableFloor(tool)?'lay-floor':tool);
+  renderer?.setFloorSelection(isBuildableFloor(tool)?tool:undefined);renderer?.setTool(isBuildableFloor(tool)?'lay-floor':tool,selectedDrawStyle(tool));
   renderer?.setRoofAreasVisible(isRoofArea(tool));
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tool]')) {
     const active = button.dataset.tool === tool;
@@ -2036,18 +2061,18 @@ function pickCell(x: number, z: number, preferred?: MapObjectSelection) {
   selectedPawn = undefined; selectedCell = cell;selectedObject=object;selectedObjects=[object];renderer?.setSelectedObject(object);
   if(!nativeMapSearch?.isOpen)setPanel(null); if(!nativeUi)rebuildInspector(); renderState();
 }
-function paintAllowedArea(id:number,enabled:boolean,from:Cell,to:Cell):void {
+function paintAllowedArea(id:number,enabled:boolean,from:Cell,to:Cell,cells?:readonly number[]):void {
   if(!snapshot||replacingWorld||frontMenu.isOpen())return;
-  void attempt(async()=>{await client.command({type:'allowed-area-paint',areaId:id,enabled,from,to});renderState();});
+  void attempt(async()=>{await client.command({type:'allowed-area-paint',areaId:id,enabled,from,to,...cells?{cells}:{}});renderState();});
 }
 /** Schema 369: Planifier adds to the plan it holds (or to the one plan of its
  * colour met), then holds the plan the Worker reports, as Core selects it; a
  * click on a plan of its colour only picks that plan. */
-function designatePlans369(action:'plan'|'remove-plan',from:Cell,to:Cell):void {
+function designatePlans369(action:'plan'|'remove-plan',from:Cell,to:Cell,cells?:readonly number[]):void {
   if(!snapshot||replacingWorld||frontMenu.isOpen())return;
   void attempt(async()=>{
     let response:string|undefined;
-    try{response=await client.command(action==='plan'?{type:'area',action,from,to,planColor369:nativePlanColor369,...(planTarget369===undefined?{}:{targetPlanId369:planTarget369})}:{type:'area',action,from,to});}
+    try{response=await client.command({type:'area',action,from,to,...cells?{cells}:{},...action==='plan'?{planColor369:nativePlanColor369,...(planTarget369===undefined?{}:{targetPlanId369:planTarget369})}:{}});}
     catch(error){if(error instanceof Error&&error.message==='Aucune case compatible dans ce rectangle.')return;throw error;}
     const result=JSON.parse(response!) as {affected:number;skipped:number;planId369?:number};
     if(action==='plan'&&result.planId369!==undefined)planTarget369=result.planId369;
@@ -2056,12 +2081,12 @@ function designatePlans369(action:'plan'|'remove-plan',from:Cell,to:Cell):void {
     notify(`${result.affected} case(s) ${action==='plan'?'planifiée(s)':'retirée(s) des plans'}.`);
   });
 }
-function designateArea(action: AreaAction, from: Cell, to: Cell) {
+function designateArea(action: AreaAction, from: Cell, to: Cell, cells?:readonly number[]) {
   if (!snapshot || replacingWorld || frontMenu.isOpen()) return;
-  if(action==='plan'||action==='remove-plan'){designatePlans369(action,from,to);return;}
+  if(action==='plan'||action==='remove-plan'){designatePlans369(action,from,to,cells);return;}
   void attempt(async () => {
     let response:string|undefined;
-    try {response = await client.command(action==='allow'||action==='forbid'||action==='strip'?{type:'area',action,from,to}:{ type: 'area', action, from, to, ...(action==='lay-floor'&&isBuildableFloor(currentTool)?{floor:currentTool}:{}), ...(action === 'stockpile' ? readStorageSettings('stockpile') : {}),...(zoneEditTarget===undefined?{}:{targetZoneId:zoneEditTarget}) });}
+    try {response = await client.command(action==='allow'||action==='forbid'||action==='strip'?{type:'area',action,from,to}:{ type: 'area', action, from, to, ...cells?{cells}:{}, ...(action==='lay-floor'&&isBuildableFloor(currentTool)?{floor:currentTool}:{}), ...(action === 'stockpile' ? readStorageSettings('stockpile') : {}),...(zoneEditTarget===undefined?{}:{targetZoneId:zoneEditTarget}) });}
     catch(error) {
       // Core Designator.Finalize: Designate_Failed when nothing was designated.
       if(error instanceof Error && error.message==='Aucune case compatible dans ce rectangle.'){audio.playInterface('ui.reject');return;}
@@ -3229,7 +3254,11 @@ document.addEventListener('keydown', event => {
   }
   if(!nativeUi&&letter==='r'&&selection.ids.size){event.preventDefault();if(!event.repeat)toggleDraft(snapshot?.pawns.filter(p=>selection.ids.has(p.id)&&isColonist(p)&&!p.prisoner)??[],c=>void attempt(async()=>{await client.command(c);renderState();}));return;}
   if(!snapshot)return;
-  if (rotatableTools.has(currentTool) && (letter === 'q' || letter === 'e')) { event.preventDefault(); rotatePlacement(letter === 'q' ? -1 : 1); return; }
+  if(letter==='q'||letter==='e'){
+    const direction=letter==='q'?-1:1;
+    if(rotatableTools.has(currentTool)){event.preventDefault();rotatePlacement(direction);return;}
+    if(toolDrawStyleCategory(currentTool)){event.preventDefault();if(!event.repeat)advanceDrawStyle(direction);return;}
+  }
   if(!letter||currentPanel!==null||currentTool!=='select'||event.repeat)return;
   // A gizmo shortcut follows the same control as its click, including groups.
   if(nativeUi?nativeUi.activateGizmoHotKey(event.code):activateMapGizmoShortcut(letter))event.preventDefault();
@@ -3490,8 +3519,19 @@ async function prepareWorldView(): Promise<void> {
       }
       const selected=snapshot.pawns.filter(p=>selection.ids.has(p.id)&&isColonist(p)&&!p.prisoner);if(selected.some(p=>p.draft))void orderMenu.openTactical(snapshot,new Set(selected.map(p=>p.id)),cell,x,y,queue,targetId);else void orderMenu.open(snapshot,selection.ids,cell,x,y,queue);
     };
-    renderer.onArea = designateArea;
-    renderer.onAllowedAreaPaint=(enabled,from,to)=>{if(allowedAreaEditId!==undefined)paintAllowedArea(allowedAreaEditId,enabled,from,to);};
+    renderer.onArea = (action,from,to,cells)=>{
+      if(action!=='uninstall'){designateArea(action,from,to,cells);return;}
+      if(!snapshot||replacingWorld||frontMenu.isOpen())return;
+      const commands=uninstallStrokeTargets(snapshot,{from,to}).commands,generation=session.generation,epoch=campaignPresentationEpoch;
+      if(!commands.length){audio.playInterface('ui.reject');return;}
+      void attempt(async()=>{
+        for(const command of commands){
+          if(session.generation!==generation||campaignPresentationEpoch!==epoch||replacingWorld)return;
+          await client.command(command);
+        }
+      });
+    };
+    renderer.onAllowedAreaPaint=(enabled,from,to,cells)=>{if(allowedAreaEditId!==undefined)paintAllowedArea(allowedAreaEditId,enabled,from,to,cells);};
     // Core DesignatorManager: a right click only deselects the designator; the
     // Architect or palette and the selection stay.
     renderer.onExitOrder=()=>{if(devArmed){devArmed=undefined;devPanelHost.rebuild();return;}if(currentTool!=='select')audio.playInterface('ui.cancel-mode');applyTool('select');};
@@ -3524,12 +3564,12 @@ async function prepareWorldView(): Promise<void> {
     renderer.edgeScrollBlocked=(x,y)=>nativeUi?.pointerOverWindow(x,y)??!!document.elementFromPoint(x,y)?.closest('.management-panel,dialog,#inspector');
     renderer.setCameraControls(cameraControls);
     renderer.onPortraitsInBox=(left,top,right,bottom)=>nativeUi?.portraitsInBox(left,top,right,bottom)??[];
-    renderer.onBuildLine = (kind, from, to, material) => {
+    renderer.onBuildLine = (kind, from, to, material, cells) => {
       if (!snapshot || replacingWorld || frontMenu.isOpen()) return;
       void attempt(async () => {
-        const response = await client.command({ type:'build-line', kind, from, to, ...(material ? { material } : {}) });
+        const response = await client.command({ type:'build-line', kind, from, to, ...cells?{cells}:{}, ...(material ? { material } : {}) });
         const result = JSON.parse(response!) as { affected:number; skipped:number };
-        notify(`${result.affected} plan(s) ${(kind==='power-conduit'||kind==='hidden-conduit')?'de câble':kind==='fence'?'de clôture':'de mur'} créé(s)${result.skipped ? ` · ${result.skipped} case(s) ignorée(s)` : ''}.`,false,cellNotificationTarget('construction',from));
+        notify(`${result.affected} plan(s) ${(kind==='power-conduit'||kind==='hidden-conduit')?'de câble':kind==='fence'?'de clôture':kind==='wall'?'de mur':'de défense'} créé(s)${result.skipped ? ` · ${result.skipped} case(s) ignorée(s)` : ''}.`,false,cellNotificationTarget('construction',from));
       });
     };
     renderer.onAreaPreview = () => {

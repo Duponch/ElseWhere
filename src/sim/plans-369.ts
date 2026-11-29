@@ -1,4 +1,5 @@
 import type {AreaCommand,Cell,CommandResult,World} from './types.ts';
+import {strokeBounds,validStrokeCells} from './designation-stroke.ts';
 
 /** Schema 369: Core RimWorld 1.6 plans (Designator_Plan_Add, Designator_Plan_Remove).
  * Facts only, nothing copied:
@@ -195,7 +196,6 @@ export function removePlanCells369(w:World,cells:readonly number[]):number {
 
 // ---------------------------------------------------------------- commands
 const refusedOld={ok:false as const,code:'invalid-command' as const,reason:'Les plans n’existent pas dans cette partie historique.'};
-const rect=(c:AreaCommand)=>({minX:Math.min(c.from.x,c.to.x),maxX:Math.max(c.from.x,c.to.x),minZ:Math.min(c.from.z,c.to.z),maxZ:Math.max(c.from.z,c.to.z)});
 /** The rectangle of the plan tools: every cell for Planifier, the planned
  * cells for Retirer le plan (CanDesignateCell of each designator). */
 export function queryPlanArea369(w:World,command:AreaCommand):{ok:false;reason:string;code:CommandResult['code']}|{ok:true;bounds:{minX:number;maxX:number;minZ:number;maxZ:number};cells:number[];selected:number;skipped:number} {
@@ -205,9 +205,11 @@ export function queryPlanArea369(w:World,command:AreaCommand):{ok:false;reason:s
   :command.planColor369!==undefined||command.targetPlanId369!==undefined)return {ok:false,code:'invalid-command',reason:'Couleur ou plan invalide.'};
  const inside=(c:unknown):c is Cell=>!!c&&typeof c==='object'&&int((c as Cell).x,0,w.width-1)&&int((c as Cell).z,0,w.height-1);
  if(!inside(command.from)||!inside(command.to))return {ok:false,code:'out-of-bounds',reason:'Rectangle hors de la carte.'};
- const bounds=rect(command),cells:number[]=[],planned=add?undefined:new Set((w.plans369?.plans??[]).flatMap(p=>p.cells));
- for(let z=bounds.minZ;z<=bounds.maxZ;z++)for(let x=bounds.minX;x<=bounds.maxX;x++){const i=z*w.width+x;if(add||planned!.has(i))cells.push(i);}
- const selected=(bounds.maxX-bounds.minX+1)*(bounds.maxZ-bounds.minZ+1);
+ if(!validStrokeCells(w,command))return {ok:false,code:'invalid-command',reason:'Cases du tracé invalides.'};
+ const bounds=strokeBounds(command),cells:number[]=[],planned=add?undefined:new Set((w.plans369?.plans??[]).flatMap(p=>p.cells));
+ if(command.cells){for(const i of command.cells)if(add||planned!.has(i))cells.push(i);}
+ else for(let z=bounds.minZ;z<=bounds.maxZ;z++)for(let x=bounds.minX;x<=bounds.maxX;x++){const i=z*w.width+x;if(add||planned!.has(i))cells.push(i);}
+ const selected=command.cells?.length??(bounds.maxX-bounds.minX+1)*(bounds.maxZ-bounds.minZ+1);
  return {ok:true,bounds,cells,selected,skipped:selected-cells.length};
 }
 export function applyPlanArea369(w:World,command:AreaCommand):CommandResult&{planId369?:number} {

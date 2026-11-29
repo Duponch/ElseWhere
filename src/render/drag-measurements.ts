@@ -6,7 +6,7 @@ import type {AreaAction,Cell} from '../sim/types';
  * plans and every drawn construction line. Thing orders (cut, harvest,
  * chop, haul, cancel, deconstruct, forbid, strip) show the area only. */
 const MEASURED:ReadonlySet<string>=new Set<AreaAction|'allowed'>(['stockpile','remove-stockpile','growing','remove-growing','home','remove-home','build-roof','remove-roof','ignore-roof',
-  'snow-clear','remove-snow-clear','mine','smooth-floor','smooth-wall','smooth-surface','lay-floor','remove-floor','build-bridge','plan','remove-plan','allowed']);
+  'snow-clear','remove-snow-clear','mine','smooth-floor','smooth-wall','smooth-surface','lay-floor','remove-floor','build-bridge','remove-bridge','plan','allowed']);
 export const dragShowsSideLengths=(action:string,line:boolean):boolean=>line||MEASURED.has(action);
 
 export interface DragMeasure {x:number;z:number;label:string}
@@ -15,10 +15,11 @@ export interface DragMeasure {x:number;z:number;label:string}
  * (`DrawStyle` Line: no short side, no area) names only its long side; a
  * rectangle of at least 3 × 3 also shows its number of cells at its centre.
  * Cells are map coordinates (cell centres at integers). */
-export function dragMeasures(from:Cell,to:Cell,line:boolean,sideLengths=true):DragMeasure[] {
+export function dragMeasures(from:Cell,to:Cell,line:boolean,sideLengths=true,count?:number):DragMeasure[] {
   const width=Math.abs(to.x-from.x)+1,depth=Math.abs(to.z-from.z)+1,wide=width>=depth,result:DragMeasure[]=[];
   if(sideLengths&&width>=5&&(!line||wide))result.push({x:(from.x+to.x)/2,z:from.z,label:String(width)});
   if(sideLengths&&depth>=5&&(!line||!wide))result.push({x:from.x,z:(from.z+to.z)/2,label:String(depth)});
-  if(!line&&width>=3&&depth>=3)result.push({x:(from.x+to.x)/2,z:(from.z+to.z)/2,label:String(width*depth)});
+  const area=count??width*depth;
+  if(!line&&width>=3&&depth>=3&&area>0)result.push({x:(from.x+to.x)/2,z:(from.z+to.z)/2,label:String(area)});
   return result;
 }

@@ -84,16 +84,19 @@ export function tutorialCommandActions349(command:Command,world:World|undefined)
   const both=(a:TutorialAction349)=>({gate:a,event:a});
   switch(command.type){
     case 'area':{
-      const rect=rectOf(command.from,command.to),name=tutorialDesignatorName349(command.action);
-      if(command.action==='stockpile'||command.action==='growing')return both({tag:`Designate-${name}`,rect});
-      return both(designation(name,world,undefined,rect));
+      const name=tutorialDesignatorName349(command.action);
+      const cells=world&&command.cells?.map(cell=>({x:cell%world.width,z:Math.floor(cell/world.width)}));
+      const rect=cells?undefined:rectOf(command.from,command.to);
+      if(command.action==='stockpile'||command.action==='growing')return both({tag:`Designate-${name}`,rect,cells});
+      return both(designation(name,world,cells,rect));
     }
     case 'designate':return both(designation(tutorialDesignatorName349(command.kind),world,[{x:command.x,z:command.z}]));
     case 'cancel':return both({tag:'Designate-Cancel'});
     case 'build-line':{
       const name=tutorialDesignatorName349(command.kind);
       // Designator.DesignateMultiCell: cells that already hold this building are skipped.
-      const cells=constructionLineCells(command.from,command.to).filter(c=>!world||!(world.structures.some(s=>s.kind===command.kind&&s.x===c.x&&s.z===c.z)||world.jobs.some(j=>j.kind===command.kind&&j.x===c.x&&j.z===c.z)));
+      const drawn=world&&command.cells?command.cells.map(cell=>({x:cell%world.width,z:Math.floor(cell/world.width)})):constructionLineCells(command.from,command.to);
+      const cells=drawn.filter(c=>!world||!(world.structures.some(s=>s.kind===command.kind&&s.x===c.x&&s.z===c.z)||world.jobs.some(j=>j.kind===command.kind&&j.x===c.x&&j.z===c.z)));
       return both({tag:`Designate-${name}`,cells});
     }
     case 'draft':return both({tag:command.enabled?'Draft':'Undraft'});

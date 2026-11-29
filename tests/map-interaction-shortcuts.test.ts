@@ -68,9 +68,15 @@ describe('camera and designation Core keyboard gestures',()=>{
  it('snaps the dominant extent in every quadrant and clips at the world edge',()=>{
   const from={x:8,z:8};expect(squareDesignationEnd(from,{x:11,z:9},32,32)).toEqual({x:11,z:11});expect(squareDesignationEnd(from,{x:7,z:13},32,32)).toEqual({x:3,z:13});expect(squareDesignationEnd(from,{x:4,z:6},32,32)).toEqual({x:4,z:4});expect(squareDesignationEnd(from,{x:8,z:4},32,32)).toEqual({x:12,z:4});
   expect(squareDesignationEnd({x:1,z:1},{x:0,z:9},10,10)).toEqual({x:0,z:9});expect(squareDesignationEnd(from,from,32,32)).toEqual(from);
-  const raw={x:10,z:9},port={world:{width:32,height:32},designationControlHeld:true};
-  const core=SceneRenderCore.prototype as unknown as {areaDragEndpoint(drag:{from:Cell;action?:string;kind?:string},cell:Cell,held?:boolean):Cell};
-  expect(core.areaDragEndpoint.call(port,{from,action:'home'},raw)).toEqual({x:10,z:10});expect(core.areaDragEndpoint.call(port,{from,action:'home'},raw,false)).toBe(raw);expect(core.areaDragEndpoint.call(port,{from,kind:'wall'},raw)).toBe(raw);
+  const raw={x:10,z:9},port={world:{width:32,height:32},designationControlHeld:true,drawStyle:'rectangle'};
+  const core=SceneRenderCore.prototype as unknown as {areaStroke(drag:{from:Cell;action?:string;kind?:string},cell:Cell,held?:boolean):{end:Cell;stroke:{to:Cell}}};
+  const drag={from,action:'home'};
+  const snapped=core.areaStroke.call(port,drag,raw);
+  expect(snapped.stroke.to).toEqual({x:10,z:10});
+  expect(core.areaStroke.call(port,drag,raw)).toBe(snapped);
+  expect(core.areaStroke.call(port,drag,raw,false).end).toBe(raw);
+  port.drawStyle='line';
+  expect(core.areaStroke.call(port,{from,kind:'wall'},raw)).toMatchObject({end:raw,stroke:{to:{x:10,z:8}}});
  });
  it('samples only an available, known carpet colour without placing or mutating anything',()=>{
   const w=deconstructionCamp();w.research={...w.research!,carpetMaking:{points:CARPET_RESEARCH_355.scaledCost,completedAt:w.tick}};w.tiles[5*w.width+5]!.floor='carpet-red';

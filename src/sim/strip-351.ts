@@ -144,11 +144,12 @@ export function applyStripArea351(w:World,command:AreaCommand):CommandResult {
  return {ok:true,affected:r.targets.length,skipped:r.skipped};
 }
 /** Designator_Cancel removes the designations of the things in its cells. */
-export function cancelStripDesignationsIn351(w:World,from:Cell,to:Cell):number {
+export function cancelStripDesignationsIn351(w:World,from:Cell,to:Cell,cells?:readonly number[]):number {
  if(!w.strip351)return 0;
  const minX=Math.min(from.x,to.x),maxX=Math.max(from.x,to.x),minZ=Math.min(from.z,to.z),maxZ=Math.max(from.z,to.z);
  const before=w.strip351.length;
- w.strip351=w.strip351.filter(d=>{const t=stripTarget351(w,d.targetId);return !t||t.cell.x<minX||t.cell.x>maxX||t.cell.z<minZ||t.cell.z>maxZ;});
+ const mask=cells?new Set(cells):undefined;
+ w.strip351=w.strip351.filter(d=>{const t=stripTarget351(w,d.targetId);return !t||(mask?!mask.has(t.cell.z*w.width+t.cell.x):t.cell.x<minX||t.cell.x>maxX||t.cell.z<minZ||t.cell.z>maxZ);});
  const removed=before-w.strip351.length;if(!w.strip351.length)delete w.strip351;
  return removed;
 }
@@ -158,7 +159,7 @@ export function stripCancel351(w:World,command:Command,result:CommandResult):Com
  if(!isStrip351(w.schemaVersion)||!w.strip351)return result;
  const rect=command.type==='area'&&command.action==='cancel'?{from:command.from,to:command.to}:command.type==='cancel'?{from:{x:command.x,z:command.z},to:{x:command.x,z:command.z}}:undefined;
  if(!rect||!result.ok&&result.code!=='missing-target')return result;
- const removed=cancelStripDesignationsIn351(w,rect.from,rect.to);
+ const removed=cancelStripDesignationsIn351(w,rect.from,rect.to,command.type==='area'?command.cells:undefined);
  if(!removed)return result;
  if(result.ok)return typeof result.affected==='number'?{...result,affected:result.affected+removed}:result;
  return {ok:true,affected:removed,skipped:0};

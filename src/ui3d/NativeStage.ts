@@ -35,6 +35,8 @@ import {nativeTradeColumns} from './native-dialog-metrics';
 import {layoutNativeEnvironmentStats,type NativeEnvironmentStats,type NativeEnvironmentLayout} from './native-environment-stats';
 import {paintNativeEnvironmentStats} from './native-environment-ink';
 import {NATIVE_MAP_SEARCH} from './native-map-search-metrics';
+import {DRAW_STYLE_LABELS,type DrawStyle} from '../ui/designator-draw-styles';
+import {paintDrawStylePanel} from './native-draw-style-ink';
 import {paintNativeBioCard,nativeBioTargets} from './native-bio-card';
 import {paintHandGauge,paintNativeTabCard,nativeTabTargets,setCardScroll,cardScrollKey,cardScroll} from './native-tab-card';
 import {NATIVE_UI,NATIVE_LEADING,NATIVE_RIGHT_DOCK_WIDTH,layoutNativePage,nativeVisualWidth,nativeMatrixColumns,nativeMatrixHeadingLines,nativeTableRowScroll,wrapNativeCardText,wrapNativeText,nativeCardInk,type NativePageBox,type NativeRowBox,type NativeRect,type NativeRegion,type NativeRegionBox} from './native-layout';
@@ -229,6 +231,8 @@ export class NativeStage {
   private textFontRevision=0;
   private fontRequest=0;
   private devBarGroup?:THREE.Group;
+  private drawStyleGroup?:THREE.Group;
+  private drawStylePieces:CardboardPiece[]=[];
   private devBarPieces:CardboardPiece[]=[];
   private readonly notices:Notice[]=[];
   private noticeSerial=0;
@@ -375,14 +379,14 @@ export class NativeStage {
     this.worldVisible=visible;this.standalone=!visible;
     this.updateFrontBackground();
     this.updateOwnSurface();
-    this.anchors.bottomCenter.visible=!this.frontVisible;this.toolsDock.visible=visible&&!this.frontVisible;this.updateDevBarVisibility();this.updateWorldReadoutVisibility();this.syncEnvironmentHover();this.invalidate();
+    this.anchors.bottomCenter.visible=!this.frontVisible;this.toolsDock.visible=visible&&!this.frontVisible;this.layoutDrawStyles();this.updateDevBarVisibility();this.updateWorldReadoutVisibility();this.syncEnvironmentHover();this.invalidate();
   }
   setFrontVisible(visible:boolean,overGame=false):void{
     overGame=visible&&overGame;
     if(this.frontVisible===visible&&this.frontOverGame===overGame)return;this.sceneRevision++;
     if(visible)this.closeFloatMenu();
     this.frontVisible=visible;this.frontOverGame=overGame;this.updateFrontBackground();if(visible)this.resetShipCurtain298(false);this.updateOwnSurface();
-    this.anchors.bottomCenter.visible=!visible;this.toolsDock.visible=this.worldVisible&&!visible;this.updateDevBarVisibility();this.resize();this.rebuildPage(true);this.updateWorldReadoutVisibility();this.syncEnvironmentHover();this.invalidate();
+    this.anchors.bottomCenter.visible=!visible;this.toolsDock.visible=this.worldVisible&&!visible;this.updateDevBarVisibility();this.resize();this.rebuildPage(true);this.layoutDrawStyles();this.updateWorldReadoutVisibility();this.syncEnvironmentHover();this.invalidate();
   }
   private updateFrontBackground():void{
     const transparent=this.frontVisible&&this.frontOverGame&&this.worldVisible;
@@ -495,7 +499,44 @@ export class NativeStage {
     const box=this.pageBox,inspector=box?.layout==='inspector',side=inspector?box.x+box.width+12:8;
     this.toolsDock.visible=this.worldVisible&&!this.frontVisible&&(!this.page||box?.layout==='palette'||!!inspector&&this.width-side>=420);
     for(const [index,object]of this.toolsDock.children.entries()){const piece=object as CardboardPiece,x=(side-8)*.01+.54,y=(this.readoutBottom+this.readoutReserveHeight+12+23+(index===0?54:0))*.01;if(piece.userData.basePos.x!==x||piece.userData.basePos.y!==y)piece.setBaseTransform(x,y,.08);}
+    this.layoutDrawStyles();
     this.notifyViewport();
+  }
+
+  setDrawStylePanel(styles:readonly DrawStyle[],current:DrawStyle|undefined,choose:(style:DrawStyle)=>void,cycle:(delta:-1|1)=>void):void{
+    if(!this.drawStyleGroup&&(!current||styles.length<2))return;
+    if(this.floatMenu?.page.id==='draw-style-menu')this.hideFloatMenu();
+    for(const piece of this.drawStylePieces)this.unregister(piece);
+    this.drawStylePieces=[];
+    if(current&&styles.length>1){
+      if(!this.drawStyleGroup){this.drawStyleGroup=new THREE.Group();this.drawStyleGroup.matrixAutoUpdate=false;this.anchors.bottomLeft.add(this.drawStyleGroup);}
+      const face=this.art.createPiece({w:1.8,h:.54,seed:9471,uvPadding:1,textureWidth:360,textureHeight:108,bgColor:PALETTE.creamPaper,depth:.026,bevel:.025,
+        drawFn:(ctx,w,h)=>{ctx.save();ctx.scale(w/180,h/54);paintDrawStylePanel(ctx,current,PALETTE.inkDark,this.font('small',true));ctx.restore();}});
+      this.drawStyleGroup.add(face);this.drawStylePieces.push(face);
+      const open=(gesture?:NativeGesture)=>this.showFloatMenu({id:'draw-style-menu',title:'Style de tracé',floatMenu:{x:gesture?.x??this.lastPointer.x*this.displayScale,y:gesture?.y??this.lastPointer.y*this.displayScale},
+        rows:styles.map(style=>({id:`draw-style-row:${style}`,label:DRAW_STYLE_LABELS[style],controls:[{id:`draw-style:${style}`,label:DRAW_STYLE_LABELS[style],active:style===current,onActivate:()=>choose(style)}]}))});
+      const controls:NativeControl[]=[
+        {id:'draw-style-previous',label:'Style précédent',hint:'Style de tracé précédent (Q)',onActivate:()=>cycle(-1)},
+        {id:'draw-style-current',label:DRAW_STYLE_LABELS[current],hint:`Style de tracé · ${DRAW_STYLE_LABELS[current]}`,onActivate:open},
+        {id:'draw-style-next',label:'Style suivant',hint:'Style de tracé suivant (E)',onActivate:()=>cycle(1)},
+      ];
+      for(const [index,control] of controls.entries()){
+        const hit=this.art.createPiece({w:.6,h:.54,seed:9472+index,paper:false,hitOnly:true,interactive:true,tooltip:control.hint,drawFn:()=>{}});
+        hit.userData.nativeId=control.id;hit.userData.nativeNoPose=true;hit.setBaseTransform((index-1)*.6,0,.05);this.drawStyleGroup.add(hit);this.drawStylePieces.push(hit);this.register(hit,control);
+      }
+    }
+    this.layoutDrawStyles();this.sceneRevision++;this.invalidate();
+  }
+
+  private layoutDrawStyles():void {
+    const group=this.drawStyleGroup;if(!group)return;
+    const page=this.pageBox,docked=page?.layout==='architect'||page?.layout==='palette'||page?.layout==='inspector';
+    group.visible=this.drawStylePieces.length>0&&this.worldVisible&&!this.frontVisible&&(!this.page||!!docked);
+    if(!group.visible)return;
+    const left=Math.max(8,Math.min(this.width-188,page?page.x:128));
+    const bottom=page?Math.max(this.bottomDockHeight+8,this.height-page.y+8):this.bottomDockHeight+8;
+    const x=(left+90-8)*.01,y=(Math.min(bottom,this.height-70)+27-8)*.01;
+    if(group.position.x!==x||group.position.y!==y){group.position.set(x,y,.35);group.updateMatrix();}
   }
   /** The font service supplies glyphs only; mesh sizes and input remain native. */
   setTextFont(family:string):void{
@@ -987,7 +1028,7 @@ export class NativeStage {
 
   private hover(piece:CardboardPiece|null):void{
     this.showRowHighlight(piece?.userData.nativeHighlight?piece:null);
-    if(piece?.userData.nativeStatic||piece?.userData.nativeDisabled)piece=null;
+    if(piece?.userData.nativeStatic||piece?.userData.nativeDisabled||piece?.userData.nativeNoPose)piece=null;
     if(piece===this.hovered)return;
     const mesh=piece?.userData.interactiveMeshes?.[0];
     // A HUD card without a page control may carry its own view-only preview
@@ -1240,7 +1281,7 @@ export class NativeStage {
     }
     const id=hit.control?.id??String(hit.piece.userData.nativeId),switchesPage=!!hit.piece.userData.nativePortrait||id.startsWith('tab:')||id.startsWith('map-dock:')||id.startsWith('dev-bar-')||id.startsWith('hud:speed:');
     this.down={piece:hit.piece,controlId:hit.control?.id,outsidePage:switchesPage?undefined:outside,pageId:this.page?.id,layout:this.pageBox,pose:new NativeHitPose(hit.piece.userData.interactiveMeshes??[]),pointerId:event.pointerId,x:event.clientX,y:event.clientY};
-    hit.piece.userData.pressVal=1;this.moving.add(hit.piece);this.invalidate();
+    if(!hit.piece.userData.nativeNoPose){hit.piece.userData.pressVal=1;this.moving.add(hit.piece);this.invalidate();}
   }
   private pointerUp(event:PointerEvent):void{
     if(this.hudRoot?.visible===false&&!this.frontVisible)return;

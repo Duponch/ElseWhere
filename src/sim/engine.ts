@@ -395,7 +395,8 @@ import { constructionSkillRequired,constructionSupplied, validConstructionMateri
 import { refreshStock } from './materials.ts';
 import { queryArea, validStorageSettings } from './designation.ts';
 import { patchStockpilePolicy,stockpileZoneId,stockpileZoneCells,stockpileCellsByZoneId,zoneCellComponents } from './stockpile-zones.ts';
-import { constructionLineCells, isLineBuildKind, type LineBuildKind } from './construction-line.ts';
+import { constructionLineCells, isLineBuildKind, isStrokeBuildKind, type StrokeBuildKind } from './construction-line.ts';
+import {validStrokeCells} from './designation-stroke.ts';
 import { processNeeds,processNeedsDecision300, updateNeeds } from './needs.ts';
 export { HUNGER_PER_TICK, REST_PER_TICK } from './needs.ts';
 import type { AreaCommand, BuildLineCommand, Cell, Command, CommandResult, DesignateCommand, Job, JobKind, Pawn, RefusalCode, StorageSettings, WorkType, World } from './types.ts';
@@ -582,11 +583,12 @@ function applyArea(world: World, command: AreaCommand, drops:DropPlan): CommandR
  * rechecked against the world left by preceding cells, just like separate clicks.
  */
 function applyBuildLine(world: World, command: BuildLineCommand): CommandResult {
-  if (!isLineBuildKind(command.kind) || !command.from || !command.to
+  if (!(command.cells===undefined?isLineBuildKind(command.kind):isStrokeBuildKind(command.kind)) || !command.from || !command.to
     || !inBounds(world, command.from.x, command.from.z) || !inBounds(world, command.to.x, command.to.z)
+    || !validStrokeCells(world,command)
     || !validConstructionMaterial(command.kind, command.material, world.schemaVersion))
     return refusal('invalid-command', 'Tracé ou matériau de construction invalide.');
-  const cells = constructionLineCells(command.from, command.to);
+  const cells = command.cells?.map(i=>({x:i%world.width,z:Math.floor(i/world.width)}))??constructionLineCells(command.from, command.to);
   if (!Number.isSafeInteger(world.nextId + cells.length)) return refusal('invalid-command', 'Limite des identités atteinte.');
   let affected = 0;
   for (const cell of cells) {
@@ -606,8 +608,8 @@ function constructionRetiresSowingIntent(job:Job,kind:JobKind|import('./types.ts
 
 /** Snapshot-local spatial index for repeated line previews. It is never saved or
  * reused after a World mutation; canDesignate remains the common authority. */
-export interface ConstructionCellIndex { kind: LineBuildKind; flags: Uint8Array }
-export function buildConstructionCellIndex(world: World, kind: LineBuildKind): ConstructionCellIndex {
+export interface ConstructionCellIndex { kind: StrokeBuildKind; flags: Uint8Array }
+export function buildConstructionCellIndex(world: World, kind: StrokeBuildKind): ConstructionCellIndex {
   const flags=new Uint8Array(world.width*world.height);
   const mark=(cell:Cell,bit:number)=>{if(inBounds(world,cell.x,cell.z))flags[cellIndex(world,cell.x,cell.z)]!|=bit;};
   for(const job of world.jobs)if(!isRoofJob(job)&&!isPlantDesignationJob(job)&&!constructionRetiresSowingIntent(job,kind)&&sharesConstructionLayer(job.furniture?.kind??job.deconstruction?.kind??job.flick?.kind??job.fixBreakdown?.kind??(world.schemaVersion>=382&&job.repair?structureById(world,job.repair.structureId)?.kind:undefined)??job.kind,kind,world.schemaVersion,job.orientation,0))
@@ -801,7 +803,7 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(command&&typeof command==='object'&&hiddenExplorationCommandTarget256(world,command))return refusal('missing-target','Cette cible n’est pas connue sur la carte actuelle.');
   if(command.type==='material-forbid'){const result=applyMaterialPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);reconcileOrders(world);wakePlanners(world);}return result;}
   if(command.type==='area'&&(command.action==='allow'||command.action==='forbid')){const result=applyAreaMaterialPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);reconcileOrders(world);wakePlanners(world);}return result;}
-  if(command.type==='area'&&command.action==='strip')return applyStripArea351(world,command);
+  if(command.type==='area'&&command.action==='strip')return command.cells===undefined?applyStripArea351(world,command):refusal('invalid-command','Cet ordre exige un rectangle plein.');
   if(command.type==='egg-forbid'){const result=applyEggPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileHaulOpportunities379(world);reconcileOrders(world);wakePlanners(world);}return result;}
   if(command.type==='map-view'||command.type==='map-settle'||command.type==='map-abandon'||command.type==='group-select'||command.type==='group-enter')return refusal('invalid-command','Une commande de campagne valide est requise.');
   // Filter editing changes campaign metadata only. Ordinary due checks own

@@ -1,4 +1,5 @@
 import {interruptIdleForArea300} from './idle-wander-300.ts';
+import {validStrokeCells} from './designation-stroke.ts';
 import {isSchema287OrLater} from './schema-compatibility-257.ts';
 import {planCurrentMapArea,rememberCurrentMapArea,forgetMapArea} from './pawn-map-areas.ts';
 import { captureHumanOwners } from './human-owners.ts';
@@ -61,9 +62,10 @@ export function applyAllowedAreaCommand(world:World,input:unknown,hooks:AllowedA
     return {ok:true,affected:1};
   }
   if(command.type==='allowed-area-paint'){
-    if(!keys(c,['type','areaId','enabled','from','to'])||typeof c.enabled!=='boolean'||!validAllowedAreaCell(c.from,world)||!validAllowedAreaCell(c.to,world))return refusal('Rectangle de zone invalide.');
+    if(!keys(c,['type','areaId','enabled','from','to'],['cells'])||typeof c.enabled!=='boolean'||!validAllowedAreaCell(c.from,world)||!validAllowedAreaCell(c.to,world)||!validStrokeCells(world,command))return refusal('Rectangle de zone invalide.');
     const cells=new Set(area.cells),from=command.from,to=command.to;
-    for(let z=Math.min(from.z,to.z);z<=Math.max(from.z,to.z);z++)for(let x=Math.min(from.x,to.x);x<=Math.max(from.x,to.x);x++){
+    if(command.cells){for(const n of command.cells){if(command.enabled)cells.add(n);else cells.delete(n);}}
+    else for(let z=Math.min(from.z,to.z);z<=Math.max(from.z,to.z);z++)for(let x=Math.min(from.x,to.x);x<=Math.max(from.x,to.x);x++){
       const n=z*world.width+x;if(command.enabled)cells.add(n);else cells.delete(n);
     }
     const replacement={...area,cells:[...cells].sort((a,b)=>a-b)},nextAreas=areas.map(a=>a===area?replacement:a);

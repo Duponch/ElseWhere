@@ -13,7 +13,7 @@ import {EnvironmentStatsOverlay} from './EnvironmentStatsOverlay';
 import type {NativeEnvironmentStats} from '../ui3d/native-environment-stats';
 import {PawnSelectionInput,hitActors} from './PawnSelectionInput';
 import {isAreaAction} from '../sim/designation';
-import {isLineBuildKind} from '../sim/construction-line';
+import {isStrokeBuildKind} from '../sim/construction-line';
 import {isCarpetFloor355,type CarpetFloor355} from '../sim/carpet-355';
 import {mapObjectsAt,sameMapObject,type MapObjectSelection} from '../ui/map-object-selection';
 import {matchingMapObjects,mapObjectGroupTarget} from '../ui/map-object-group-selection';
@@ -356,11 +356,11 @@ export class ColonyRenderer extends SceneRenderCore {
       this.eyedropperPress={pointerId:event.pointerId,x:event.clientX,y:event.clientY,floor:this.selectedFloor};
       this.renderer.domElement.setPointerCapture(event.pointerId);this.hoverCell=from;this.updateHover();return;
     }
-    if (event.button === 0 && event.isPrimary && from && (isAreaAction(this.tool) || isLineBuildKind(this.tool)||this.tool==='allowed-expand'||this.tool==='allowed-shrink')) {
+    if (event.button === 0 && event.isPrimary && from && (isAreaAction(this.tool) || isStrokeBuildKind(this.tool)||this.tool==='uninstall'||this.tool==='allowed-expand'||this.tool==='allowed-shrink')) {
       event.stopImmediatePropagation(); event.preventDefault();
-      this.areaDrag = this.tool==='allowed-expand'||this.tool==='allowed-shrink'?{pointerId:event.pointerId,allowed:this.tool==='allowed-expand',from}:isLineBuildKind(this.tool)
+      this.areaDrag = this.tool==='allowed-expand'||this.tool==='allowed-shrink'?{pointerId:event.pointerId,allowed:this.tool==='allowed-expand',from}:isStrokeBuildKind(this.tool)
         ? { pointerId: event.pointerId, kind: this.tool, from, material: this.constructionMaterial }
-        : { pointerId: event.pointerId, action: this.tool as AreaAction, from };
+        : { pointerId: event.pointerId, action: this.tool as AreaAction|'uninstall', from };
       // The initial press never reaches OrbitControls. Keep its wheel handler
       // available; subsequent pointer presses are consumed by the drag branch.
       this.controls.enabled = true; this.keys.clear();
@@ -409,12 +409,14 @@ export class ColonyRenderer extends SceneRenderCore {
     const drag = this.areaDrag;
     if (drag) {
       if (event.pointerId !== drag.pointerId || event.button !== 0) return;
-      const raw = this.pointerOnCanvas(event) ? this.pick(event, true) : null,to=raw?this.areaDragEndpoint(drag,raw,event.ctrlKey):null;
+      const raw = this.pointerOnCanvas(event) ? this.pick(event, true) : null;
+      const stroke=raw?this.areaStroke(drag,raw,event.ctrlKey).stroke:null;
       this.cancelDesignation();
-      if (to) {
-        if('allowed' in drag)this.onAllowedAreaPaint(drag.allowed,drag.from,to);
-        else if ('action' in drag) this.onArea(drag.action, drag.from, to);
-        else this.onBuildLine(drag.kind, drag.from, to, drag.material);
+      if (stroke&&stroke.cells?.length!==0) {
+        const {from,to,cells}=stroke;
+        if('allowed' in drag)this.onAllowedAreaPaint(drag.allowed,from,to,cells);
+        else if ('action' in drag) this.onArea(drag.action,from,to,cells);
+        else this.onBuildLine(drag.kind,from,to,drag.material,cells);
       }
       return;
     }

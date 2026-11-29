@@ -126,7 +126,10 @@ import { calendarTick } from '../sim/calendar';
 import { footprintCells,STRUCTURE_DEFINITIONS } from '../sim/definitions';
 import { buildConstructionCellIndex, canDesignate, type ConstructionCellIndex } from '../sim/engine';
 import { buildAreaIndex, isAreaAction, queryArea } from '../sim/designation';
-import { constructionLineCells, isLineBuildKind, type LineBuildKind } from '../sim/construction-line';
+import { isLineBuildKind, type StrokeBuildKind } from '../sim/construction-line';
+import {strokeBounds,type DesignationStroke} from '../sim/designation-stroke';
+import {DRAW_STYLE_CATEGORIES,drawStyleCategory,drawStyleCells,drawStyleEnd,type DrawStyle} from '../ui/designator-draw-styles';
+import {uninstallStrokeTargets} from '../ui/designator-uninstall';
 import type { AreaIndex } from '../sim/designation';
 import { WORLD_SCALE } from '../world/scale';
 import type { CameraMode } from './CameraRig';
@@ -154,7 +157,7 @@ import {overlaySurfaceHeightAtCell as surfaceHeightAtCell,SNOW_OVERLAY_LIFT,isWa
 import { HomePresentationSignature, StoragePresentationSignature, StructurePresentationSignature } from './presentation-signatures';
 import { mapObjectCells,mapObjectsAt,sameMapObject,type MapObjectSelection } from '../ui/map-object-selection';
 import {mapObjectGroupCells} from '../ui/map-object-group-selection';
-import {carpetEyedropper,squareDesignationEnd} from '../ui/map-interaction-shortcuts';
+import {carpetEyedropper} from '../ui/map-interaction-shortcuts';
 import {isCarpetFloor355} from '../sim/carpet-355';
 
 import type {SceneRenderHostPort,SceneCameraPort,RendererLifetime} from './scene-render-ports';
@@ -480,9 +483,9 @@ export class SceneRenderCore {
     },100);
   }
   captureGraphicsView(){return{mode:this.cameraMode,position:this.camera.position.toArray(),target:this.controls.target.toArray(),zoom:this.camera.zoom};}
-  captureGraphicsInteraction(){return{tool:this.tool,floor:this.selectedFloor,material:this.constructionMaterial,rotation:this.placementRotation,zone:this.zoneTarget,allowedArea:this.allowedAreaTarget,tree:this.treePlacementId,furniture:this.furniturePlacement,roofAreas:this.roofAreasVisible};}
+  captureGraphicsInteraction(){return{tool:this.tool,drawStyle:this.drawStyle,floor:this.selectedFloor,material:this.constructionMaterial,rotation:this.placementRotation,zone:this.zoneTarget,allowedArea:this.allowedAreaTarget,tree:this.treePlacementId,furniture:this.furniturePlacement,roofAreas:this.roofAreasVisible};}
   restoreGraphicsInteraction(state:ReturnType<SceneRenderCore['captureGraphicsInteraction']>):void{
-    this.setFloorSelection(state.floor);this.setConstructionMaterial(state.material);this.setPlacementRotation(state.rotation);this.setTool(state.tool);this.setZoneTarget(state.zone);this.setAllowedAreaTarget(state.allowedArea);this.setTreePlacement(state.tree);this.setFurniturePlacement(state.furniture);this.setRoofAreasVisible(state.roofAreas);
+    this.setFloorSelection(state.floor);this.setConstructionMaterial(state.material);this.setPlacementRotation(state.rotation);this.setTool(state.tool,state.drawStyle);this.setZoneTarget(state.zone);this.setAllowedAreaTarget(state.allowedArea);this.setTreePlacement(state.tree);this.setFurniturePlacement(state.furniture);this.setRoofAreasVisible(state.roofAreas);
   }
   restoreGraphicsView(view:ReturnType<SceneRenderCore['captureGraphicsView']>):void{
     this.stopFollowingPawn();
@@ -691,8 +694,8 @@ export class SceneRenderCore {
   private readonly dragMeasureLabels=new MapLabelBatch({aboveWorld:true});
   private dragMeasureKey='';
   private dragMeasureView={camera:0,height:0,verticalScale:0};
-  private showDragMeasures(action:string,line:boolean,from:Cell,to:Cell):void{
-    const entries=dragMeasures(from,to,line,dragShowsSideLengths(action,line)).map(measure=>({x:measure.x,y:.35,z:measure.z,label:measure.label}));
+  private showDragMeasures(action:string,style:DrawStyle,building:boolean,from:Cell,to:Cell,count:number):void{
+    const entries=dragMeasures(from,to,style==='line',dragShowsSideLengths(action,building),count).map(measure=>({x:measure.x,y:.35,z:measure.z,label:measure.label}));
     const key=entries.map(entry=>`${entry.x},${entry.z},${entry.label}`).join('|');if(key===this.dragMeasureKey)return;
     this.dragMeasureKey=key;this.dragMeasureLabels.update(entries);
   }
@@ -807,16 +810,18 @@ export class SceneRenderCore {
   protected readonly orderRockPreview=new OrderTargetPreviewLayer();
   protected constructionIndex: ConstructionCellIndex | undefined;
   protected areaSignature = '';
+  private drawStyle:DrawStyle='rectangle';
+  private strokeGeometry?:{from:Cell;end:Cell;style:DrawStyle;stroke:DesignationStroke;count:number};
   protected designationControlHeld=false;
-  protected areaDrag: ({ pointerId: number; action: AreaAction; from: Cell }
+  protected areaDrag: ({ pointerId: number; action: AreaAction|'uninstall'; from: Cell }
     | { pointerId:number; allowed:boolean; from:Cell }
-    | { pointerId: number; kind: LineBuildKind; from: Cell; material?: ConstructionMaterial }) | null = null;
-  onArea: (action: AreaAction, from: Cell, to: Cell) => void = () => {};
+    | { pointerId: number; kind: StrokeBuildKind; from: Cell; material?: ConstructionMaterial }) | null = null;
+  onArea: (action: AreaAction|'uninstall', from: Cell, to: Cell, cells?:readonly number[]) => void = () => {};
   onCarpetEyedropper:(cell:Cell)=>void=()=>{};
-  onAllowedAreaPaint:(enabled:boolean,from:Cell,to:Cell)=>void=()=>{};
+  onAllowedAreaPaint:(enabled:boolean,from:Cell,to:Cell,cells?:readonly number[])=>void=()=>{};
   protected allowedAreaTarget:number|undefined;
   onExitOrder: () => void = () => {};
-  onBuildLine: (kind: LineBuildKind, from: Cell, to: Cell, material?: ConstructionMaterial) => void = () => {};
+  onBuildLine: (kind: StrokeBuildKind, from: Cell, to: Cell, material?: ConstructionMaterial, cells?:readonly number[]) => void = () => {};
   onAreaPreview: (info: { width: number; height: number; eligible: number; skipped: number; line?: boolean } | null) => void = () => {};
   protected readonly raycaster = new THREE.Raycaster();
   protected readonly ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -1316,11 +1321,13 @@ export class SceneRenderCore {
     this.constructionMaterial=value;this.updateHover();
   }
 
-  setTool(tool: string): void {
+  setTool(tool: string,style?:DrawStyle): void {
     if (tool !== this.tool) this.cancelDesignation();
     const areaOverlay=(value:string)=>value==='home'||value==='remove-home'?'home':value==='snow-clear'||value==='remove-snow-clear'?'snow':undefined;
     const areaBefore=areaOverlay(this.tool),zonesBefore=this.ordinaryZonesVisible();
     this.tool = tool;
+    const category=drawStyleCategory(tool);
+    this.drawStyle=style??(category?DRAW_STYLE_CATEGORIES[category][0]:'rectangle');
     if(tool!=='replant-tree')this.treePlacementId=undefined;
     this.updateDeepResources();
     if(this.updateGrowingZones(false))this.zonesTintDirty=true;
@@ -1340,13 +1347,19 @@ export class SceneRenderCore {
     this.updateHover();
   }
 
+  setDrawStyle(style:DrawStyle):void {
+    if(this.drawStyle===style)return;
+    this.drawStyle=style;
+    if(this.areaDrag)this.updateAreaPreview();
+  }
+
   /** A gesture is an uncommitted intention. Losing focus, changing tools/maps or
    * pressing Escape must never submit it later through a stray pointerup.
    */
   cancelDesignation(reason: 'interaction' | 'presentation' = 'interaction'): boolean {
     const selecting=this.hostPort.cancelSelection();this.onInteractionCancel(reason);
     const drag = this.areaDrag;
-    this.areaDrag = null; this.pointerDown = null; this.areaSignature = ''; this.hoverCell = null;
+    this.areaDrag = null; this.strokeGeometry=undefined;this.pointerDown = null; this.areaSignature = ''; this.hoverCell = null;
     this.constructionIndex = undefined;this.clearDragMeasures();
     this.onHover(null);
     this.controls.enabled = true;
@@ -2557,8 +2570,16 @@ export class SceneRenderCore {
     this.orderRockPreview.updateRock(world,[...targets.rocks]);
   }
   setDesignationMinCellPixels(value:number):void { this.designations.setMinCellPixels(value);this.wildlife.setDesignationMinCellPixels(value); }
-  protected areaDragEndpoint(drag:NonNullable<SceneRenderCore['areaDrag']>,cell:Cell,held=this.designationControlHeld):Cell {
-    return held&&this.world&&!('kind'in drag)?squareDesignationEnd(drag.from,cell,this.world.width,this.world.height):cell;
+  protected areaStroke(drag:NonNullable<SceneRenderCore['areaDrag']>,cell:Cell,held=this.designationControlHeld) {
+    const world=this.world!,style=this.drawStyle,from=drag.from,end=drawStyleEnd(style,from,cell,held);
+    const previous=this.strokeGeometry;
+    if(previous?.from===from&&previous.style===style&&previous.end.x===end.x&&previous.end.z===end.z)return previous;
+    const width=Math.abs(end.x-from.x)+1,height=Math.abs(end.z-from.z)+1;
+    const straight=style==='line',to={x:Math.max(0,Math.min(world.width-1,end.x)),z:Math.max(0,Math.min(world.height-1,end.z))};
+    if(straight){if(width>=height)to.z=from.z;else to.x=from.x;}
+    const needsMask=style!=='rectangle'&&(!straight||'kind'in drag&&!isLineBuildKind(drag.kind));
+    const raster=needsMask?drawStyleCells(style,from,end,world.width,world.height):undefined;
+    return this.strokeGeometry={from,end,style,stroke:{from,to,...raster?{cells:raster.cells}:{}},count:raster?.count??(straight?Math.max(width,height):width*height)};
   }
   protected setDesignationControl(held:boolean):void {
     if(held===this.designationControlHeld)return;this.designationControlHeld=held;
@@ -2589,73 +2610,69 @@ export class SceneRenderCore {
     return this.areaIndex;
   }
   protected updateAreaPreview(): void {
-    const drag = this.areaDrag, world = this.world, rawCell = this.hoverCell,cell=drag&&rawCell?this.areaDragEndpoint(drag,rawCell):rawCell;
+    const drag = this.areaDrag, world = this.world, rawCell = this.hoverCell;
     if (!drag || !world) return;
+    const geometry=rawCell?this.areaStroke(drag,rawCell):undefined;
+    const signature=geometry?`${geometry.style}:${geometry.end.x}:${geometry.end.z}`:'outside';
+    if(signature===this.areaSignature)return;
+    this.areaSignature=signature;
     this.recreationHints.hide();this.turretRange.hide();this.turretPreviewVisible=false;this.turretPreviewSignature='';this.turretTintSurfaces=EMPTY_GROUND_OVERLAYS;
     try {
-    if (!cell) {
+    if (!geometry||geometry.stroke.cells?.length===0) {
       this.hover.visible = false; this.areaPreview.hide();this.constructionPreview.hide();
       this.surfaceTint.clearPreview();
       this.designations.clearPreview();
       this.clearOrderTargets();
-      this.areaSignature = ''; this.clearDragMeasures(); this.onAreaPreview(null); return;
+      this.clearDragMeasures(); this.onAreaPreview(null); return;
     }
+    const {stroke,end,style,count}=geometry;
     const action = 'allowed' in drag?drag.allowed?'allowed-expand':'allowed-shrink':'action' in drag ? drag.action : drag.kind;
-    const signature = `${action}:${drag.from.x}:${drag.from.z}:${cell.x}:${cell.z}`;
-    if (signature === this.areaSignature) return;
-    this.areaSignature = signature;
-    let bounds: { minX:number; maxX:number; minZ:number; maxZ:number }, cells: number[], skipped: number;
+    const bounds=strokeBounds(stroke),width=bounds.maxX-bounds.minX+1,height=bounds.maxZ-bounds.minZ+1;
+    this.showDragMeasures('allowed' in drag?'allowed':action,style,'kind' in drag,drag.from,end,count);
+    let cells:readonly number[]=[],skipped=0;
     if('allowed' in drag){
-      bounds={minX:Math.min(drag.from.x,cell.x),maxX:Math.max(drag.from.x,cell.x),minZ:Math.min(drag.from.z,cell.z),maxZ:Math.max(drag.from.z,cell.z)};
-      cells=[];for(let z=bounds.minZ;z<=bounds.maxZ;z++)for(let x=bounds.minX;x<=bounds.maxX;x++)cells.push(z*world.width+x);skipped=0;
+      cells=stroke.cells??Array.from({length:width*height},(_,i)=>(bounds.minZ+Math.floor(i/width))*world.width+bounds.minX+i%width);
     }else if ('action' in drag) {
-      const queryWorld=this.areaQueryWorld(drag.action)??world,index=drag.action==='allow'||drag.action==='forbid'?undefined:this.readAreaIndex(queryWorld);
-      const result = queryArea(queryWorld, { type: 'area', action: drag.action, from: drag.from, to: cell, ...this.zoneTargetCommand(drag.action), ...(drag.action==='lay-floor'?{floor:this.selectedFloor}:{}) }, index);
-      if (!result.ok) {this.hover.visible=false;this.areaPreview.hide();this.constructionPreview.hide();this.surfaceTint.clearPreview();this.designations.clearPreview();this.clearOrderTargets();this.clearDragMeasures();this.onAreaPreview(null);return;}
-      ({ bounds, cells, skipped } = result);
+      if(drag.action==='uninstall')cells=uninstallStrokeTargets(world,stroke).cells;
+      else {
+        const queryWorld=this.areaQueryWorld(drag.action)??world,index=drag.action==='allow'||drag.action==='forbid'?undefined:this.readAreaIndex(queryWorld);
+        const result=queryArea(queryWorld,{type:'area',action:drag.action,...stroke,...this.zoneTargetCommand(drag.action),...(drag.action==='lay-floor'?{floor:this.selectedFloor}:{})},index);
+        if(!result.ok){this.hover.visible=false;this.areaPreview.hide();this.constructionPreview.hide();this.surfaceTint.clearPreview();this.designations.clearPreview();this.clearOrderTargets();this.onAreaPreview(null);return;}
+        ({cells,skipped}=result);
+      }
     } else {
-      const line = constructionLineCells(drag.from, cell);
-      const end = line[line.length-1]!;
-      bounds = { minX:Math.min(drag.from.x,end.x), maxX:Math.max(drag.from.x,end.x), minZ:Math.min(drag.from.z,end.z), maxZ:Math.max(drag.from.z,end.z) };
       if (this.constructionIndex?.kind !== drag.kind) this.constructionIndex=buildConstructionCellIndex(world,drag.kind);
-      const index=this.constructionIndex;
-      cells = line.filter(position => canDesignate(world,{type:'designate',kind:drag.kind,...position,orientation:0,...(drag.material?{material:drag.material}:{})},false,index).ok)
-        .map(position => position.z*world.width+position.x);
-      skipped = line.length-cells.length;
     }
-    const width = bounds.maxX - bounds.minX + 1, height = bounds.maxZ - bounds.minZ + 1;
-    // The drag's own corners: a line ends where its cells end, a rectangle at the pointer.
-    const measureEnd='kind' in drag?{x:drag.from.x===bounds.minX?bounds.maxX:bounds.minX,z:drag.from.z===bounds.minZ?bounds.maxZ:bounds.minZ}:cell;
-    this.showDragMeasures('allowed' in drag?'allowed':action,'kind' in drag,drag.from,measureEnd);
     if ('kind' in drag || action === 'lay-floor' || action === 'build-roof' || action === 'build-bridge' || action === 'remove-bridge') {
       this.surfaceTint.clearPreview();
       this.designations.clearPreview();
       this.clearOrderTargets();
-      const validCells = new Set(cells), valid: ConstructionPreviewSpec[] = [], invalid: ConstructionPreviewSpec[] = [];
-      const positions = 'kind' in drag ? constructionLineCells(drag.from, cell)
-        : Array.from({length:width*height},(_,i)=>({x:bounds.minX+i%width,z:bounds.minZ+Math.floor(i/width)}));
-      for (const position of positions) {
-        const spec:ConstructionPreviewSpec = { ...position, kind:action as ConstructionPreviewSpec['kind'], orientation:0,
-          ...('kind' in drag && drag.material ? {material:drag.material} : {}),
-          ...(action==='lay-floor'?{floor:this.selectedFloor??'wood-planks'}:{}) };
-        (validCells.has(position.z*world.width+position.x)?valid:invalid).push(spec);
+      const validCells = 'kind' in drag?undefined:new Set(cells), valid: ConstructionPreviewSpec[] = [], invalid: ConstructionPreviewSpec[] = [];
+      const flags={orientation:0 as const,...('kind' in drag&&drag.material?{material:drag.material}:{}),...(action==='lay-floor'?{floor:this.selectedFloor??'wood-planks' as const}:{})};
+      const mask=stroke.cells,length=mask?.length??width*height;
+      for(let i=0;i<length;i++){
+        const x=mask?mask[i]!%world.width:bounds.minX+i%width,z=mask?Math.floor(mask[i]!/world.width):bounds.minZ+Math.floor(i/width);
+        const spec:ConstructionPreviewSpec = {x,z,kind:action as ConstructionPreviewSpec['kind'],...flags};
+        const ok='kind' in drag?canDesignate(world,{...spec,type:'designate',kind:drag.kind},false,this.constructionIndex).ok:validCells!.has(z*world.width+x);
+        (ok?valid:invalid).push(spec);
       }
       this.hover.visible=false;this.areaPreview.hide();
       this.constructionPreview.update(world,valid,invalid,this.wallCutaway);
-      this.onAreaPreview({width,height,eligible:cells.length,skipped,line:'kind' in drag});return;
+      this.onAreaPreview({width,height,eligible:valid.length,skipped:invalid.length,line:style==='line'});return;
     }
     this.constructionPreview.hide();
     const color = 'allowed' in drag?(drag.allowed?world.allowedAreas?.find(a=>a.id===this.allowedAreaTarget)?.color??0x8bcef0:0xe6876a):areaPreviewColor(action as AreaAction,cells.length,skipped);
-    this.hover.visible = true; this.hover.scale.set(width, height, 1);
+    this.hover.visible = !stroke.cells; this.hover.scale.set(width, height, 1);
     this.hover.position.set((bounds.minX + bounds.maxX) / 2, 0.075, (bounds.minZ + bounds.maxZ) / 2);
     const hoverMat = this.hover.material as THREE.MeshBasicNodeMaterial;
     hoverMat.opacity = 0.12; hoverMat.color.setHex(color);
-    this.surfaceTint.setHover(this.hover.position.x,this.hover.position.z,width,height,color,.12);
+    if(this.hover.visible)this.surfaceTint.setHover(this.hover.position.x,this.hover.position.z,width,height,color,.12);
+    else this.surfaceTint.clearPreview();
     this.surfaceTint.setArea(world.width,bounds,cells,color);
     this.areaPreview.update(world.width,world.width*world.height,cells,color,world);
-    if('allowed' in drag){this.designations.clearPreview();this.clearOrderTargets();}
+    if('allowed' in drag||action==='uninstall'){this.designations.clearPreview();this.clearOrderTargets();}
     else {this.designations.updatePreview(world,action as AreaAction,cells);this.updateOrderTargets(world,action as AreaAction,cells);}
-    this.onAreaPreview({ width, height, eligible: cells.length, skipped, line:'kind' in drag });
+    this.onAreaPreview({ width, height, eligible: cells.length, skipped, line:style==='line' });
     } finally {this.refreshGroundOverlays();}
   }
   protected updateHover(): void {
