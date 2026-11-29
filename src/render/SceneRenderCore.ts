@@ -160,7 +160,8 @@ import {isCarpetFloor355} from '../sim/carpet-355';
 import type {SceneRenderHostPort,SceneCameraPort,RendererLifetime} from './scene-render-ports';
 import { AnimationDetail } from './AnimationDetail';
 import { parseAnimationSettings, type AnimationSettings } from './animation-settings';
-import { DEFAULT_SHADOW_SETTINGS, parseShadowSettings, type ShadowSettings } from './shadow-settings';
+import { castsFamily, DEFAULT_SHADOW_SETTINGS, parseShadowSettings, type ShadowSettings } from './shadow-settings';
+import { shadowCasterMask } from './shadow-casters';
 import { ShadowRefreshScheduler } from './ShadowRefreshScheduler';
 type VisualChunk = { signature: string; group: THREE.Group };
 interface PreparedCoreTreeTextures {commit():void;rollback():void;dispose():void;readonly representation?:'atlas'|'direct';covers?(demand:import('./origami/TreeBakeOwner').TreeBakeDemand):boolean;retarget?(demand:import('./models/FixedTreeCohort').FixedTreeCohortPlan):void}
@@ -740,7 +741,7 @@ export class SceneRenderCore {
     if(!this.world||!this.immutableWorlds.has(this.world)){owner.clear();return;}
     // Rock local views share their global attribute owner; exclude distant
     // aggregate and let the compiler deduplicate only referenced vertices.
-    owner.reconcile([this.terrainGroup,this.resourceGroup,...this.rocks.group.children.filter(child=>child instanceof THREE.Group)],[this.terrainPlainMaterial,this.terrainPaintMaterial,...this.resources.compiledMaterials435(),...this.rocks.compiledMaterials435()]);
+    owner.reconcile([this.terrainGroup,this.resourceGroup,...this.rocks.group.children.filter(child=>child instanceof THREE.Group)],[this.terrainPlainMaterial,this.terrainPaintMaterial,...this.resources.compiledMaterials435(),...this.rocks.compiledMaterials435()],shadowCasterMask(this.shadowSettings));
   }
   protected readonly actorPlayback435={snapshot:()=>{
     const pawns=this.pawns.actorPlaybackMetrics435(),wildlife=this.wildlife.actorPlaybackMetrics435(),mechanoids=this.mechanoids.actorPlaybackMetrics435(),rows=[pawns,...wildlife,...mechanoids];
@@ -1551,8 +1552,11 @@ export class SceneRenderCore {
     // The native backend owns the allocation and resizing of the one atlas.
     const supported=[4096,2048,1024,512].find(size=>size<=this.textureDimensionLimit)??512;
     next.resolution=Math.min(next.resolution,supported) as ShadowSettings['resolution'];
+    const regroup = (['trees','crops','plants','rock'] as const).some(family=>castsFamily(next,family)!==castsFamily(this.shadowSettings,family));
     this.shadowSettings=next;this.shadowRefresh.setSettings(next);
     this.daylight.setShadowSettings(next);this.room?.setShadowSettings(next);
+    if (regroup) this.reconcileStaticCompiler435();
+    this.landscape.needsUpdate = true;
     this.invalidatePausedShadow();
   }
 
@@ -1754,9 +1758,11 @@ export class SceneRenderCore {
     const restoreOrderRock=this.orderRockPreview.prepareForCompile();
     const restoreConstruction=this.constructionPreview.prepareForCompile(),restoreGhosts=this.constructionGhosts.prepareForCompile();
     const restoreDeep=this.deepResources.prepareForCompile();
+    const warmShadow=(this.room?.lighting.shadowLight??this.daylight.light).shadow;
     let restorePawnCargo=()=>{};
     const preparePawnCargo=()=>{restorePawnCargo();restorePawnCargo=this.pawns.prepareCargoForCompile();};
     try {
+      warmShadow.camera.layers.mask=shadowCasterMask(this.shadowSettings,true);
       // The double-sided cursor otherwise compiles both face variants on the
       // first map interaction. Include it behind the loading overlay.
       this.hover.visible = true;
@@ -1793,6 +1799,7 @@ export class SceneRenderCore {
       await prepareShadowPipelines(this.renderer,this.scene,this.rig.orthographic,this.boxes);
       if (this.fatalError) throw new Error(this.fatalError);
     } finally {
+      warmShadow.camera.layers.mask=shadowCasterMask(this.shadowSettings);
       // Restore the broad compile override first. Layers prepared above had
       // already disabled culling when that override was captured; their own
       // restorers must therefore run last to recover their real runtime flag.

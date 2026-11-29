@@ -9,6 +9,8 @@ import { OverviewLayer } from '../src/render/OverviewLayer';
 import type { OverviewBatch } from '../src/render/OverviewBatch';
 import { appendFlora,floraSize,floraColor,type FloraParts } from '../src/render/flora-presentation';
 import type { ResourceRangeData } from '../src/render/StaticGeometry';
+import { shadowCasterMask } from '../src/render/shadow-casters';
+import { DEFAULT_SHADOW_SETTINGS } from '../src/render/shadow-settings';
 
 function camp(growth=.1) {
   const w=createWorld(195,32,32); w.tiles=w.tiles.map(()=>({terrain:'grass'}));
@@ -43,6 +45,26 @@ test('cultivated healroot uses the same anchored medicinal rosette and shrub par
   expect(parts.bushes.some(p=>p.key===-plant.id*2)).toBe(true);
   expect(parts.trunks.length+parts.crowns.length+parts.cones.length+parts.blades.length+parts.cacti.length+parts.fruit.length).toBe(0);
   expect(JSON.stringify(w)).toBe(before);
+});
+
+test('cultivated and wild healroot use independent shadow families', () => {
+  const {w,plant}=camp(1), group=new THREE.Group(), m=materials();
+  const wild:Resource={...plant,id:w.nextId++,x:plant.x+1,kind:'wild-plant',species:'healroot-wild'};
+  w.resources.push(wild);
+  const layer=new ResourceLayer(group,m.plain,m.painted);
+  try {
+    layer.update(w,true);
+    const owner=(id:number)=>meshes(group).find(mesh =>
+      (mesh.userData.resourceRanges as ResourceRangeData | undefined)?.ranges.some(range=>range.id===id));
+    const cultivated=owner(plant.id)!, natural=owner(wild.id)!;
+    const defaults=shadowCasterMask(DEFAULT_SHADOW_SETTINGS);
+    const cropsOnly=shadowCasterMask({ ...DEFAULT_SHADOW_SETTINGS, casters:{ crops:true, plants:false } });
+    expect(cultivated).not.toBe(natural);
+    expect(cultivated.layers.mask & defaults).toBe(0);
+    expect(natural.layers.mask & defaults).not.toBe(0);
+    expect(cultivated.layers.mask & cropsOnly).not.toBe(0);
+    expect(natural.layers.mask & cropsOnly).toBe(0);
+  } finally { layer.dispose(); m.dispose(); }
 });
 
 test('same-tick growth and leaf loss preserve chunk geometry/buffers, ground bounds and the living base',()=>{

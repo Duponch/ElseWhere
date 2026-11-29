@@ -5,6 +5,7 @@ import {StaticGeometryArena435,staticArenaBlockReserve435} from './StaticGeometr
 import type {StaticArenaAllocation435} from './StaticGeometryArena435';
 import {markResidentAttributeRange} from './resident-attribute-range';
 import {SpatialInstanceRanges379,type SpatialInstanceRange379} from './SpatialInstanceRanges379';
+import { SHADOW_FAMILY_BITS } from './shadow-casters';
 
 type SourceTag={key:string;quadrant:0|1|2|3;partitions:2|4};
 const sourceTags=new WeakMap<THREE.Mesh,SourceTag>();
@@ -44,7 +45,7 @@ export class StaticSceneCompiler435 {
  constructor(private readonly scene:THREE.Scene,private readonly maxPages=8,private readonly ownedProducer435?:OwnedOpaqueProducer435){if(!Number.isInteger(maxPages)||maxPages<1||maxPages>8)throw new RangeError('Static compiler page budget must be1..8.');}
  private id(value:object):number{let id=this.ids.get(value);if(id===undefined){id=this.nextId++;this.ids.set(value,id);}return id;}
  private reject(reason:string):null{this.stats.rejected[reason]=(this.stats.rejected[reason]??0)+1;return null;}
- private choice(source:THREE.Mesh,root:THREE.Object3D,knownMaterials:ReadonlySet<THREE.NodeMaterial>):Choice|null{
+ private choice(source:THREE.Mesh,root:THREE.Object3D,knownMaterials:ReadonlySet<THREE.NodeMaterial>,shadowMask?:number):Choice|null{
   const geometry=source.geometry,material=source.material;
   if(Array.isArray(material)||!(material instanceof THREE.NodeMaterial)||material.transparent||material.opacity!==1||!material.visible||Reflect.get(material,'wireframe')||Reflect.get(material,'transmission')||material.backdropNode)return this.reject('non-opaque-or-foreign-material');
   if(!knownMaterials.has(material))return this.reject('unowned-material-program');
@@ -64,7 +65,12 @@ export class StaticSceneCompiler435 {
   // They remain resident and can be admitted again when their index restores.
   if(count===0)return null;
   const tag=sourceTags.get(source),layout=names.map((name,i)=>`${name}:${attributes[i]!.itemSize}`).join(','),layers=source.layers.mask;
-  const key=[this.id(root),material.uuid,source.castShadow,source.receiveShadow,source.renderOrder,source.frustumCulled,layers,layout].join('|');
+  // Compatible families share the original pages while their shadow choice
+  // agrees. Retain the full source mask for native fallback and shadow warmup.
+  const familyBits=layers & SHADOW_FAMILY_BITS;
+  const pageLayers=familyBits && shadowMask!==undefined
+    ? `${layers & ~SHADOW_FAMILY_BITS}:${(familyBits & shadowMask)!==0}` : layers;
+  const key=[this.id(root),material.uuid,source.castShadow,source.receiveShadow,source.renderOrder,source.frustumCulled,pageLayers,layout].join('|');
   const signature=[this.id(geometry),this.id(index),...attributes.map(a=>this.id(a)),position.count].join(':');
   return{source,root,material,key,sourceKey:tag?`owned:${tag.key}`:`object:${this.id(source)}`,signature,names,attributes,index,start,count,layers,quadrant:tag?.quadrant,partitions:tag?.partitions};
  }
@@ -99,7 +105,7 @@ export class StaticSceneCompiler435 {
   const first=choices[0]!,grouped=this.groups(choices),planned=new Map<string,Mapping>();let capacity=0;
   for(const[blockKey,rows]of grouped){const mapping=this.newMapping(rows);planned.set(blockKey,mapping);capacity+=staticArenaBlockReserve435(mapping.vertexCount);}
   const arena=new StaticGeometryArena435(first.names.map((name,i)=>({name,itemSize:first.attributes[i]!.itemSize})),capacity,choices.reduce((n,c)=>n+c.count,0));
-  const mesh=new THREE.Mesh(arena.geometry,first.material);mesh.name=`compiled-static-page435:${key}`;mesh.matrixAutoUpdate=false;mesh.castShadow=first.source.castShadow;mesh.receiveShadow=first.source.receiveShadow;mesh.renderOrder=first.source.renderOrder;mesh.frustumCulled=first.source.frustumCulled;mesh.layers.mask=first.layers;
+  const mesh=new THREE.Mesh(arena.geometry,first.material);mesh.name=`compiled-static-page435:${key}`;mesh.matrixAutoUpdate=false;mesh.castShadow=first.source.castShadow;mesh.receiveShadow=first.source.receiveShadow;mesh.renderOrder=first.source.renderOrder;mesh.frustumCulled=first.source.frustumCulled;mesh.layers.mask=choices.reduce((mask,choice)=>mask|choice.layers,0);
   const page:Page={key,root:first.root,mesh,arena,choices,blocks:new Map(),sources:new Map(),indices:0,indexOrder:'',quadrant};
   for(const[blockKey,rows]of grouped){const source=rows[0]!,mapping=planned.get(blockKey)!,block:Block={key:blockKey,attributes:source.attributes,names:source.names,...mapping,versions:source.attributes.map(a=>this.retainedVersion(a)),allocation:arena.allocate(mapping.vertexCount)};page.blocks.set(blockKey,block);for(let a=0;a<block.attributes.length;a++)this.copyVertices(page,block,a,0,block.vertexCount);}
   mesh.onBeforeRender=createSourceOwnedRenderHook435<THREE.Mesh,Parameters<THREE.Mesh['onBeforeRender']>,void>((_renderer,_scene,camera)=>{const previous=this.offered.get(camera)??{entries:0,triangles:0};previous.entries++;previous.triangles+=page.indices/3;this.offered.set(camera,previous);});
@@ -157,6 +163,7 @@ export class StaticSceneCompiler435 {
  }
  private update(page:Page,choices:Choice[]):void{
   const grouped=this.groups(choices),oldGeometry=page.arena.geometry,growthBytes=page.arena.stats.growthCopiedBytes;page.choices=choices;
+  page.mesh.layers.mask=choices.reduce((mask,choice)=>mask|choice.layers,0);
   for(const[key,block]of page.blocks)if(!grouped.has(key)){page.arena.release(block.allocation);page.blocks.delete(key);}
   for(const[key,rows]of grouped){const first=rows[0]!,old=page.blocks.get(key),same=old&&old.attributes.length===first.attributes.length&&old.attributes.every((attribute,i)=>attribute===first.attributes[i]);
    if(!old||!same){const mapping=this.newMapping(rows),allocation=page.arena.allocate(mapping.vertexCount,old?.allocation),block:Block={key,attributes:first.attributes,names:first.names,...mapping,versions:first.attributes.map(a=>this.retainedVersion(a)),allocation};page.blocks.set(key,block);for(let a=0;a<block.attributes.length;a++)this.copyVertices(page,block,a,0,block.vertexCount);this.stats.blockReplacements++;if(old&&old.allocation.offset!==allocation.offset)this.stats.blockRelocations++;continue;}
@@ -197,9 +204,9 @@ export class StaticSceneCompiler435 {
    }selected.push({key,choices,quadrant:undefined});remaining--;
   }return selected;
  }
- reconcile(roots:readonly THREE.Object3D[],materials:readonly THREE.NodeMaterial[]):void{
+ reconcile(roots:readonly THREE.Object3D[],materials:readonly THREE.NodeMaterial[],shadowMask?:number):void{
   if(this.disposed)return;this.restoreSources();this.stats.reconciles++;this.stats.rejected={};const grouped=new Map<string,Choice[]>(),knownMaterials=new Set(materials);
-  for(const root of roots)root.traverse(object=>{if(!(object instanceof THREE.Mesh)||!visibleBelow(object,root))return;const choice=this.choice(object,root,knownMaterials);if(choice){const rows=grouped.get(choice.key)??[];rows.push(choice);grouped.set(choice.key,rows);}});
+  for(const root of roots)root.traverse(object=>{if(!(object instanceof THREE.Mesh)||!visibleBelow(object,root))return;const choice=this.choice(object,root,knownMaterials,shadowMask);if(choice){const rows=grouped.get(choice.key)??[];rows.push(choice);grouped.set(choice.key,rows);}});
   const selected=this.selected(grouped),active=new Set<string>();this.stats.eligibleObjects=[...grouped.values()].reduce((n,c)=>n+c.length,0);this.stats.candidateFamilies=grouped.size;
   try{
    for(const item of selected){active.add(item.key);const old=this.pages.get(item.key);if(old)this.update(old,item.choices);else this.pages.set(item.key,this.create(item.key,item.choices,item.quadrant));}

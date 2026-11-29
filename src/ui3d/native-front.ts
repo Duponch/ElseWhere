@@ -23,7 +23,7 @@ import { biologicalYears, chronologicalYears } from '../sim/human-age';
 import { captureRelationshipIndex, relationshipKinds } from '../sim/relationship-state';
 import type { WorkType } from '../sim/types';
 import { DEFAULT_LIGHTING_SETTINGS, LIGHTING_CONTROLS, parseLightingSettings } from '../render/lighting-settings';
-import { DEFAULT_SHADOW_SETTINGS, SHADOW_FREQUENCY_OPTIONS, SHADOW_RESOLUTION_OPTIONS, parseShadowSettings } from '../render/shadow-settings';
+import { castsFamily, DEFAULT_SHADOW_SETTINGS, SHADOW_FAMILIES, SHADOW_FREQUENCY_OPTIONS, SHADOW_RESOLUTION_OPTIONS, parseShadowSettings } from '../render/shadow-settings';
 import { DEFAULT_ANIMATION_SETTINGS, parseAnimationSettings, ANIMATION_SETTING_LIMITS } from '../render/animation-settings';
 import { AUTOSAVE_MINUTES } from '../ui/autosave';
 import { THREAT_PAUSE_CHOICES } from '../ui/threat-pause-settings';
@@ -81,7 +81,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   let selectedTile: number | null = null, eligible: number[] = [], siteOffset = 0;
   let tests: TestColony[] | undefined;
   const testCatalogue={search:'',selected:undefined as string|undefined};
-  const optionSections=[{id:'game',label:'Jeu',icon:'people'},{id:'interface',label:'Interface',icon:'information'},{id:'graphics',label:'Graphismes',icon:'paint'},{id:'lighting',label:'Éclairage',icon:'lamp'},{id:'audio',label:'Audio',icon:'speaker'},{id:'rimworld-texts',label:'Textes de RimWorld',icon:'history'},{id:'developer',label:'Développeur',icon:'settings'}] as const;
+  const optionSections=[{id:'game',label:'Jeu',icon:'people'},{id:'interface',label:'Interface',icon:'information'},{id:'graphics',label:'Graphismes',icon:'paint'},{id:'lighting',label:'Éclairage',icon:'lamp'},{id:'shadows',label:'Ombres',icon:'lamp'},{id:'audio',label:'Audio',icon:'speaker'},{id:'rimworld-texts',label:'Textes de RimWorld',icon:'history'},{id:'developer',label:'Développeur',icon:'settings'}] as const;
   let optionSection:typeof optionSections[number]['id']='game';
   let graphicsPreferenceGeneration=0;
   let loadSearch='',selectedLoadKey:string|undefined;
@@ -355,6 +355,11 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     if (options.onShadowSettingsChange) rows.push(
       choice('shadow-frequency', 'Fréquence des ombres', shadows.frequency, SHADOW_FREQUENCY_OPTIONS.map(c => c.value), value => preference(options.onShadowSettingsChange!({ ...shadows, frequency: value })), value => SHADOW_FREQUENCY_OPTIONS.find(c => c.value === value)!.label),
       choice('shadow-resolution', 'Résolution des ombres', shadows.resolution, SHADOW_RESOLUTION_OPTIONS.map(c => c.value), value => preference(options.onShadowSettingsChange!({ ...shadows, resolution: value }))));
+    if (options.onShadowSettingsChange) for (const { id, label } of SHADOW_FAMILIES) rows.push(
+      toggle(`shadow-family-${id}`, label, castsFamily(shadows, id), enabled => {
+        const current = parseShadowSettings(options.getShadowSettings?.());
+        return preference(options.onShadowSettingsChange!({ ...current, casters: { ...current.casters, [id]: enabled } }));
+      }));
     const animations = parseAnimationSettings(options.getAnimationSettings?.() ?? DEFAULT_ANIMATION_SETTINGS);
     if (options.onAnimationSettingsChange) {
       rows.push(toggle('animation', 'Adapter les animations à la distance', animations.enabled, enabled => preference(options.onAnimationSettingsChange!({ ...animations, enabled }))));
@@ -379,12 +384,13 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       if(['autosave','threat','settlements','learning-helper','learning-helper-reset'].includes(id))return 'game';
       if(id.startsWith('ui-theme-')||['ui-scale','auto-hide-bottom','auto-hide-notifications','designation','item-label','font','journal-bubbles','camera-edge-scroll','camera-zoom-to-mouse'].includes(id))return 'interface';
       if(id.startsWith('light-'))return 'lighting';
+      if(id.startsWith('shadow-family-'))return 'shadows';
       if(['sound','sound-volume','test-sound','music','music-volume'].includes(id))return 'audio';
       return 'graphics';
     };
     const category=optionSections.find(section=>section.id===optionSection)!;
     // « Textes de RimWorld » only where the page has its controller, « Développeur » where pages are listed.
-    const catalogue:NativeRow[]=optionSections.filter(section=>(section.id!=='rimworld-texts'||options.rimWorldTexts)&&(section.id!=='developer'||options.developerPages?.length||options.developerMode)).map(section=>({id:`option-section-${section.id}`,label:'',region:'catalogue',controls:[{...control(`option-section-${section.id}`,section.label,()=>{optionSection=section.id;},false,optionSection===section.id),icon:section.icon}]}));
+    const catalogue:NativeRow[]=optionSections.filter(section=>(section.id!=='shadows'||options.onShadowSettingsChange)&&(section.id!=='rimworld-texts'||options.rimWorldTexts)&&(section.id!=='developer'||options.developerPages?.length||options.developerMode)).map(section=>({id:`option-section-${section.id}`,label:'',region:'catalogue',controls:[{...control(`option-section-${section.id}`,section.label,()=>{optionSection=section.id;},false,optionSection===section.id),icon:section.icon}]}));
     const details:NativeRow[]=[{id:'option-section-title',label:category.label,emphasis:'heading',region:'details'},
       ...rows.filter(row=>sectionOf(row.id)===optionSection).map(row=>({...row,region:'details' as const,column:undefined}))];
     return { id:'',title:'Options',rows:[...catalogue,...details],width:NATIVE_OPTIONS.width,height:NATIVE_OPTIONS.height,layout:'options',contentKey:`options-${optionSection}`,actions:[control('front-back','OK',back)] };

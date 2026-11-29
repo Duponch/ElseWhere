@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import * as THREE from 'three/webgpu';
 import { Fn,attribute,mat4,normalLocal,positionLocal,transformNormal,uniform,select,vec3,vec4,cos,sin,instanceIndex,uint } from 'three/tsl';
 import { BoxMesh } from './BoxMesh';
@@ -47,7 +48,7 @@ export class WindLayer {
     })();
     this.material.colorNode=attribute('boxColor','vec3');this.material.userData.rendererOwned=true;
     this.mesh=new BoxMesh(this.base,this.material,256);this.allocateAttributes(256);
-    this.mesh.name='wind-turbine-blades';this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.group.add(this.mesh);
+    this.mesh.name='wind-turbine-blades';this.mesh.castShadow=true; markShadowFamily(this.mesh, 'furniture');this.mesh.receiveShadow=true;this.group.add(this.mesh);
     const context=currentGraphicsStyle();
     this.material.colorNode=naturalStroke(context,this.surfaceModel.stroke)(attribute('boxColor','vec3'));
   }

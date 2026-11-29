@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import * as THREE from 'three/webgpu';
 import { Fn,attribute,float,mat4,normalLocal,positionLocal,smoothstep,texture,transformNormal,uniform,uv,vec3,vec4,instanceIndex,uint } from 'three/tsl';
 import { ORBITAL_DELIVERY_LIMIT } from '../sim/orbital-state';
@@ -58,7 +59,7 @@ export class OrbitalDeliveryLayer {
     const paintedPanel=texture(this.paint,capsulePaintUv(ORBITAL_CAPSULE_PARTS,mechanicalPaint.cargo)).rgb;
     this.painted.colorNode=attribute('boxColor','vec3').mul(paintedPanel);
     this.mesh=new BoxMesh(this.base,this.painted,ORBITAL_DELIVERY_LIMIT*ORBITAL_CAPSULE_PARTS);
-    this.mesh.name='orbital-trade-capsules';this.mesh.castShadow=true;this.mesh.receiveShadow=true;
+    this.mesh.name='orbital-trade-capsules';this.mesh.castShadow=true; markShadowFamily(this.mesh, 'buildings');this.mesh.receiveShadow=true;
     const timingBuffer=new THREE.InstancedBufferAttribute(new Float32Array(ORBITAL_DELIVERY_LIMIT*ORBITAL_CAPSULE_PARTS*3),3);
     for(let i=0;i<timingBuffer.count;i++)timingBuffer.setXYZ(i,0,6,10);
     this.mesh.geometry.setAttribute('orbitalTimes',timingBuffer);

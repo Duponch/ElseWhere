@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import {CORE_STARTING_ARRIVAL_PROFILE_256} from '../sim/starting-pod-state-256';
 import * as THREE from 'three/webgpu';
 import { Fn,attribute,cos,float,mat4,normalLocal,positionLocal,sin,smoothstep,texture,transformNormal,uniform,uv,vec3,vec4 } from 'three/tsl';
@@ -87,7 +88,7 @@ export class StartingArrivalLayer {
     this.painted.colorNode=attribute('boxColor','vec3').mul(paintedPanel);
     const capacity=STARTING_ARRIVAL_CAPSULES*STARTING_ARRIVAL_PARTS;
     this.mesh=new BoxMesh(this.base,this.painted,capacity);this.mesh.name='starting-arrival-capsules';
-    this.mesh.castShadow=true;this.mesh.receiveShadow=true;
+    this.mesh.castShadow=true; markShadowFamily(this.mesh, 'buildings');this.mesh.receiveShadow=true;
     const centers=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3),3);
     const sides=new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
     this.mesh.geometry.setAttribute('arrivalCenter',centers);this.mesh.geometry.setAttribute('arrivalLidSide',sides);

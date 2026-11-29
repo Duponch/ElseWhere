@@ -6,6 +6,7 @@ import { WORLD_SCALE } from '../world/scale';
 import { DEFAULT_LIGHTING_SETTINGS, parseLightingSettings } from './lighting-settings';
 import type { LightingSettings } from './lighting-settings';
 import { parseShadowSettings, type ShadowSettings } from './shadow-settings';
+import { shadowCasterMask } from './shadow-casters';
 
 const SUN = new Color(0xffedd3), DUSK = new Color(0xffc79b), MOON = new Color(0xc5d5f5);
 const DAY_SKY = new Color(0xfff2dd), NIGHT_SKY = new Color(0xbdcfe7);
@@ -107,6 +108,7 @@ export class RoomLighting {
     if (this.disposed) return;
     const resolution = parseShadowSettings(settings).resolution;
     const projection = this.shadowLight.shadow;
+    projection.camera.layers.mask = shadowCasterMask(settings);
     if (projection.mapSize.x === resolution && projection.mapSize.y === resolution) return;
     projection.mapSize.set(resolution, resolution);
     this.fitValid = false; projection.needsUpdate = true;

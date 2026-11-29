@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import * as THREE from 'three/webgpu';
 import type { World } from '../sim/types';
 import { ROCK_INDICES, ROCK_VERTICES } from './RockSurface';
@@ -72,7 +73,7 @@ export class RockLayer {
     // properties, light/mask fields and shared Source attributes stay identical.
     this.finalSurface=new RockFinalSurface(this.texturedMaterial,this.stonePaint,configure,this.graphicsStyle&&(()=>this.graphicsStyle!.genericPigment));
     this.mesh=new THREE.Mesh(new THREE.BufferGeometry(),this.texturedMaterial);
-    this.mesh.name='Continuous rock surface';this.mesh.castShadow=true;this.mesh.receiveShadow=true;
+    this.mesh.name='Continuous rock surface';this.mesh.castShadow=true;markShadowFamily(this.mesh, 'rock');this.mesh.receiveShadow=true;
     this.mesh.matrixAutoUpdate=false;
     this.group.add(this.mesh,this.local);this.setDistant(false);
   }
@@ -173,8 +174,8 @@ export class RockLayer {
       let chunk=this.chunks.get(key);
       if(!chunk) {
         const bounds=new THREE.Box3(new THREE.Vector3(cx*size-.8,-.01,cz*size-.8),new THREE.Vector3((cx+1)*size+.3,4,(cz+1)*size+.3));
-        const mesh=new THREE.Mesh(this.viewGeometry(new Uint32Array(0),bounds),this.mesh.material);mesh.castShadow=true;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;
-        const bodyMesh=new THREE.Mesh(this.viewGeometry(new Uint32Array(0),bounds.clone()),this.mesh.material);bodyMesh.castShadow=true;bodyMesh.receiveShadow=true;bodyMesh.matrixAutoUpdate=false;
+        const mesh=new THREE.Mesh(this.viewGeometry(new Uint32Array(0),bounds),this.mesh.material);mesh.castShadow=true;markShadowFamily(mesh, 'rock');mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;
+        const bodyMesh=new THREE.Mesh(this.viewGeometry(new Uint32Array(0),bounds.clone()),this.mesh.material);bodyMesh.castShadow=true;markShadowFamily(bodyMesh, 'rock');bodyMesh.receiveShadow=true;bodyMesh.matrixAutoUpdate=false;
         chunk={cells:new Set(),mesh,bodyMesh,capacity:0};this.chunks.set(key,chunk);this.local.add(mesh,bodyMesh);
       }
       chunk.cells.add(i);

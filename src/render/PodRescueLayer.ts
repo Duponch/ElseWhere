@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, cos, float, mat4, normalLocal, positionLocal, sin, smoothstep, texture, transformNormal, uniform, uv, vec3, vec4, instanceIndex } from 'three/tsl';
 import type { World } from '../sim/types';
@@ -82,7 +83,7 @@ export class PodRescueLayer {
     const paintedPanel=texture(this.paint,capsulePaintUv(POD_RESCUE_PARTS,mechanicalPaint.rescue)).rgb;
     this.painted.colorNode=attribute('boxColor','vec3').mul(paintedPanel);
     this.mesh=new BoxMesh(this.base,this.painted,POD_RESCUE_PARTS);
-    this.mesh.name='civilian-rescue-pod';this.mesh.castShadow=true;this.mesh.receiveShadow=true;
+    this.mesh.name='civilian-rescue-pod';this.mesh.castShadow=true; markShadowFamily(this.mesh, 'buildings');this.mesh.receiveShadow=true;
     const sides=new THREE.InstancedBufferAttribute(new Float32Array(POD_RESCUE_PARTS),1);
     this.mesh.geometry.setAttribute('podLidSide',sides);
     const object=new THREE.Object3D(),color=new THREE.Color();

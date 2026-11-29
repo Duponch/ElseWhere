@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import * as THREE from 'three/webgpu';
 import {solidExplorationMaterial256} from './ExplorationMask256';
 import type {OwnedOpaqueProducer435} from './OwnedOpaqueRevisionRegistry435';
@@ -298,7 +299,7 @@ export class TimberCladdingLayer {
     const mesh=new OverviewBatch(shape,this.texturesEnabled?this.material:this.plainMaterial,capacity);
     mesh.geometry.setAttribute('timberOrdinal',new THREE.InstancedBufferAttribute(new Float32Array(capacity),1).setUsage(THREE.StaticDrawUsage));
     this.allocatePreparedVariant(mesh,capacity);
-    mesh.name=name;mesh.activeCount=0;mesh.castShadow=true;mesh.receiveShadow=true;
+    mesh.name=name;mesh.activeCount=0;mesh.castShadow=true;markShadowFamily(mesh, 'buildings');mesh.receiveShadow=true;
     this.ownedProducer435?.register(mesh,[this.material,this.plainMaterial],[this.grain,...(this.surfaceModels?[this.surfaceModels.stroke.buffer]:[])]);
     return mesh;
   }

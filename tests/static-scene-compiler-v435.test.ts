@@ -2,6 +2,8 @@ import{describe,expect,it}from'vitest';
 import * as THREE from'three/webgpu';
 import{StaticSceneCompiler435}from'../src/render/StaticSceneCompiler435';
 import{isSourceOwnedRenderHook435}from'../src/render/SourceOwnedRenderHooks435';
+import{markShadowFamily,shadowCasterMask}from'../src/render/shadow-casters';
+import{DEFAULT_SHADOW_SETTINGS}from'../src/render/shadow-settings';
 
 function mesh(x=0,material=new THREE.MeshLambertNodeMaterial()):THREE.Mesh<THREE.BufferGeometry,THREE.MeshLambertNodeMaterial>{
  const geometry=new THREE.BoxGeometry();geometry.translate(x,0,0);geometry.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(geometry.getAttribute('position').count*3).fill(.625),3));geometry.computeBoundingSphere();
@@ -16,6 +18,24 @@ function triangles(mesh:THREE.Mesh):number[][]{
 function dispose(f:ReturnType<typeof fixture>){f.owner.dispose();for(const object of[f.a,f.b])object.geometry.dispose();f.material.dispose();}
 
 describe('private435 genuine static world geometry pages',()=>{
+ it('merges different shadow families while they agree, and restores native layers when they are separated',()=>{
+  const f=fixture();try{
+   markShadowFamily(f.a,'trees');markShadowFamily(f.b,'plants');
+   const defaults=shadowCasterMask(DEFAULT_SHADOW_SETTINGS);
+   const treesOnly=shadowCasterMask({...DEFAULT_SHADOW_SETTINGS,casters:{plants:false}});
+   f.owner.reconcile([f.root],[f.material],defaults);
+   const page=f.owner.meshes()[0]!;
+   expect(page.layers.mask & (defaults ^ treesOnly)).not.toBe(0);
+   expect(f.owner.meshes()).toHaveLength(1);
+   f.owner.reconcile([f.root],[f.material],treesOnly);
+   expect(f.owner.meshes()).toHaveLength(0);
+   expect(f.a.layers.mask & treesOnly).not.toBe(0);
+   expect(f.b.layers.mask & treesOnly).toBe(0);
+   expect(f.a.layers.mask & f.b.layers.mask).toBe(1);
+   f.owner.reconcile([f.root],[f.material],defaults);
+   expect(f.owner.meshes()).toHaveLength(1);
+  }finally{dispose(f);}
+ });
  it('one real indexed Mesh replaces two draws, retaining material, every corner bit, bounds and source arrays',()=>{
   const f=fixture();try{
    const expected=[...triangles(f.a),...triangles(f.b)],positions=f.a.geometry.getAttribute('position').array.slice(),material=f.material;

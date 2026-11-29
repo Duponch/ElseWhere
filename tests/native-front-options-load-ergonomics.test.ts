@@ -2,6 +2,7 @@ import {afterEach,expect,test,vi} from 'vitest';
 import {createNativeFrontMenu} from '../src/ui3d/native-front';
 import type {FrontMenuOptions,FrontMenuOrigin,FrontMenuSave} from '../src/ui/front-menu';
 import type {NativeControl,NativePage} from '../src/ui3d/native-contract';
+import {DEFAULT_SHADOW_SETTINGS, type ShadowSettings} from '../src/render/shadow-settings';
 
 afterEach(()=>vi.unstubAllGlobals());
 function fixture(initial:FrontMenuSave[]=[]){
@@ -46,6 +47,18 @@ test('Options and Load keep their opening context, while a suspended colony does
   await f.click('options');expect(f.page.id).toBe('front-options');expect(f.origin).toBe('home');
   await f.click('front-back');expect(f.page.id).toBe('front-home');expect(returnToMenu).toHaveBeenCalledTimes(2);
   await f.click('load-game');expect(f.page.id).toBe('front-load');expect(f.origin).toBe('home');
+});
+
+test('the Shadows section updates two families independently and keeps the existing quality settings',async()=>{
+  const f=fixture();
+  let settings:ShadowSettings={...DEFAULT_SHADOW_SETTINGS,resolution:1024};
+  f.options.getShadowSettings=()=>settings;
+  f.options.onShadowSettingsChange=next=>{settings=next;return true;};
+  f.menu.showOptions!();
+  await f.click('option-section-shadows');
+  await f.click('shadow-family-crops');
+  await f.click('shadow-family-pawns');
+  expect(settings).toEqual({...DEFAULT_SHADOW_SETTINGS,resolution:1024,casters:{crops:true,pawns:false}});
 });
 
 test('Options uses real local categories without changing preferences, then preserves actual controls and busy refusal',async()=>{

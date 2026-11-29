@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import * as THREE from 'three/webgpu';
 import type {ItemId} from '../sim/items';
 import type {MaterialPile,World} from '../sim/types';
@@ -91,7 +92,7 @@ export class AnimalCargoLayer282 {
   try{region=this.strokeBank.publish(model.stroke);geometry=model.geometry.clone();const faces=geometry.getAttribute(SURFACE_STROKE_FACE);
    for(let vertex=0;vertex<faces.count;vertex++)faces.setX(vertex,faces.getX(vertex)+region.faceOffset);
    geometry.setAttribute('aTo',new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(THREE.DynamicDrawUsage));
-   mesh=new THREE.InstancedMesh(geometry,this.material,capacity);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;
+   mesh=new THREE.InstancedMesh(geometry,this.material,capacity);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true; markShadowFamily(mesh, 'items');
    this.group.add(mesh);const b=geometry.boundingBox;return {mesh,model,region,capacity,members:[],width:b?Math.max(.001,b.max.x-b.min.x):1,depth:b?Math.max(.001,b.max.z-b.min.z):1,backs:new Map()};
   }catch(error){mesh?.removeFromParent();mesh?.dispose();geometry?.dispose();region?.release();model.dispose();throw error;}
  }
@@ -127,7 +128,7 @@ export class AnimalCargoLayer282 {
    if(batch.members.length>batch.capacity){
     const previous=batch.mesh,geometry=previous.geometry.clone(),capacity=2**Math.ceil(Math.log2(batch.members.length));
     geometry.setAttribute('aTo',new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(THREE.DynamicDrawUsage));
-    const mesh=new THREE.InstancedMesh(geometry,this.material,capacity);mesh.name=previous.name;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;
+    const mesh=new THREE.InstancedMesh(geometry,this.material,capacity);mesh.name=previous.name;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true; mesh.layers.mask=previous.layers.mask;
     this.group.add(mesh);previous.removeFromParent();previous.dispose();previous.geometry.dispose();batch.mesh=mesh;batch.capacity=capacity;
    }
    batch.mesh.count=batch.members.length;

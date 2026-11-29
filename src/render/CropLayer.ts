@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import { plantLeafless } from '../sim/plant-life';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -188,7 +189,11 @@ class CropBatch {
     mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage); mesh.count = 0;
     // Allocate colors before pipeline warmup, including maps with no crops yet.
     mesh.setColorAt(0, this.green); mesh.instanceColor!.setUsage(THREE.StaticDrawUsage); mesh.receiveShadow = true;
-    this.views?.attach(mesh);
+    // Rice and haygrass are ribbons. Thick leaves, cobs and caps retain
+    // enough silhouette to cast when the player enables crop shadows.
+    mesh.castShadow = this.kind !== 'rice' && this.kind !== 'haygrass';
+    const drawn = this.views?.attach(mesh) ?? mesh;
+    if (drawn.castShadow) markShadowFamily(drawn, 'crops');
     return mesh;
   }
   prepareForCompile(): () => void {

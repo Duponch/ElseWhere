@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import * as THREE from 'three/webgpu';
 import {attribute,float,mix,normalWorldGeometry,positionWorld,texture,uniform,varying,vec2,vec3} from 'three/tsl';
 import type {World} from '../sim/types';
@@ -69,7 +70,7 @@ export class WallLayer {
     bank.setPreparedRepresentationPublisher(()=>{publish();this.textured.needsUpdate=true;});publish();
     this.plain.vertexColors=false;this.plain.colorNode=tinted(vertex);
     this.mesh=new THREE.Mesh(this.surface.geometry,this.textured);
-    this.mesh.name='linked-walls';this.mesh.castShadow=this.mesh.receiveShadow=true;this.mesh.visible=false;
+    this.mesh.name='linked-walls';this.mesh.castShadow=this.mesh.receiveShadow=true; markShadowFamily(this.mesh, 'buildings');this.mesh.visible=false;
     this.group.add(this.mesh);
   }
 

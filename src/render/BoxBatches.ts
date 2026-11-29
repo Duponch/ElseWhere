@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import{createSurfaceMaterial}from'./SurfaceMaterials';
 import {currentGraphicsStyle} from './graphics-style';
 import {solidExplorationMaterial256} from './ExplorationMask256';
@@ -245,7 +246,7 @@ export class BoxBatches {
         if(this.ownedProducer435)retainFixedLocalMatrix(warm);
         this.allocateRockContour(warm);
         warm.name = `pile-${suffix}-warm`;
-        warm.castShadow = shadows; warm.receiveShadow = true; warm.activeCount = 0;
+        warm.castShadow = shadows; markShadowFamily(warm, 'chunks'); warm.receiveShadow = true; warm.activeCount = 0;
         this.ownedProducer435?.register(warm,[this.plainRock,this.texturedRock],[this.rockTexture,...(this.surfaceModels?[this.surfaceModels.stroke.buffer]:[])]);
         group.add(warm); this.batches.set(warm.name, warm);
       }
@@ -337,6 +338,9 @@ export class BoxBatches {
       mesh.name = key;
       if(style==='marker')mesh.renderOrder=GROUND_OVERLAY_RENDER_ORDER.frame;
       mesh.castShadow = style === 'solid' && shadows; mesh.receiveShadow = true;
+      if (mesh.castShadow) markShadowFamily(mesh, key.startsWith('pile:')
+        ? (rock ? 'chunks' : 'items')
+        : key === 'natural-geysers' ? 'rock' : key === 'sandbags' ? 'buildings' : 'furniture');
       if(style==='solid')this.ownedProducer435?.register(mesh,
         atlas?[this.plainItem,this.texturedItem]:rock?[this.plainRock,this.texturedRock]:[this.materials.solid,geometry===this.geometry?this.texturedSolid:this.texturedNonBox],
         atlas?[this.itemAtlas.data,this.decorationTexture,...(this.surfaceModels?[this.surfaceModels.stroke.buffer]:[])]:rock?[this.rockTexture,...(this.surfaceModels?[this.surfaceModels.stroke.buffer]:[])]:[geometry===this.geometry?this.decorationTexture:this.surfaceTexture,...(this.surfaceModels?[this.surfaceModels.stroke.buffer]:[])]);

@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import * as THREE from 'three/webgpu';
 import {currentGraphicsStyle} from './graphics-style';
 import {attribute,float,vec2,uv,texture} from 'three/tsl';
@@ -224,7 +225,7 @@ export class RoofLayer {
     for (const mat of [this.textured, this.plain]) { configure?.(mat); mat.userData.rendererOwned = true; }
     this.mesh = new THREE.Mesh(this.regions.geometry, this.textured);
     this.mesh.name = 'continuous-roof-coverage';
-    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.castShadow = this.mesh.receiveShadow = true; markShadowFamily(this.mesh, 'buildings');
     this.mesh.visible = false; this.surface.add(this.mesh);
     const context=currentGraphicsStyle(),bank=this.regions.bank;
     // Exact old roof UVs remain the Pastel source. The original Gouache

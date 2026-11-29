@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import * as THREE from 'three/webgpu';
 import { Fn,attribute,cos,float,mat4,normalLocal,positionLocal,sin,smoothstep,texture,transformNormal,uniform,uv,vec3 } from 'three/tsl';
 import type { World } from '../sim/types';
@@ -73,7 +74,7 @@ export class RaidPodLayer {
     this.painted.colorNode=attribute('boxColor','vec3').mul(paintedPanel);
     const capacity=RAID_POD_CAPACITY*RAID_POD_PARTS;
     this.mesh=new BoxMesh(this.surfaceModel.geometry,this.painted,capacity);this.mesh.name='raid-drop-pods';
-    this.mesh.castShadow=true;this.mesh.receiveShadow=true;
+    this.mesh.castShadow=true; markShadowFamily(this.mesh, 'buildings');this.mesh.receiveShadow=true;
     this.place=new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4);
     this.clock=new THREE.InstancedBufferAttribute(new Float32Array(capacity*2),2);
     const sides=new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);

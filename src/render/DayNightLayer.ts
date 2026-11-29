@@ -7,6 +7,7 @@ import type { World } from '../sim/types';
 import { WORLD_SCALE } from '../world/scale';
 import { parseLightingSettings, type LightingSettings } from './lighting-settings';
 import { parseShadowSettings, type ShadowSettings } from './shadow-settings';
+import { shadowCasterMask } from './shadow-casters';
 
 const nightTop = new Color(0x111e3a), dayTop = new Color(0x7cb6d3);
 const nightHorizon = new Color(0x465674), dayHorizon = new Color(0xd4dfd2), duskHorizon = new Color(0xeaa377);
@@ -95,7 +96,9 @@ export class DayNightLayer {
   }
 
   setShadowSettings(settings: ShadowSettings): void {
-    const resolution = parseShadowSettings(settings).resolution;
+    const next = parseShadowSettings(settings);
+    const resolution = next.resolution;
+    this.light.shadow.camera.layers.mask = shadowCasterMask(next);
     if (this.light.shadow.mapSize.x === resolution && this.light.shadow.mapSize.y === resolution) return;
     this.light.shadow.mapSize.set(resolution, resolution);
     this.shadowFitValid = false;

@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import {WorldCoordinateGroup} from './WorldCoordinateGroup';
 import {isDoubleBedKind} from '../sim/bed-kinds.ts';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
@@ -1058,7 +1059,7 @@ export class PawnLayer {
     const mesh = new THREE.Mesh(geometry, this.texturesEnabled ? textured : mat);
     // CPU bounds cannot follow the shader positions. Individual culling/LOD is a later measured optimization.
     mesh.frustumCulled = false;
-    mesh.castShadow = true;
+    mesh.castShadow = true; markShadowFamily(mesh, 'pawns');
     mesh.receiveShadow = true;
     mesh.name = 'Colonists — procedural eight-bone GPU rig';
     // Three r186 reuses the same override-material RenderObject for this mesh.
@@ -1132,7 +1133,7 @@ export class PawnLayer {
     this.cargoMesh = new THREE.Mesh(cargo, [cargoMat]);
     this.cargoMesh.name = 'Carried materials — shared GPU pawn poses';
     this.cargoMesh.frustumCulled = false;
-    this.cargoMesh.castShadow = true;
+    this.cargoMesh.castShadow = true; markShadowFamily(this.cargoMesh, 'items');
     this.cargoMesh.receiveShadow = true;
     this.group.add(this.cargoMesh);
     this.fireMesh=attachedFireMesh(geometry,this,1,this.animationDetail);setFireTexturesEnabled(this.fireMesh,this.effectsTextured);this.group.add(this.fireMesh);
@@ -1159,7 +1160,7 @@ export class PawnLayer {
     })();
     this.partialCargoMesh=new THREE.Mesh(partial,[partialMat]);
     this.partialCargoMesh.name='Partial material releases — resident transfer batch';
-    this.partialCargoMesh.frustumCulled=false;this.partialCargoMesh.castShadow=true;this.partialCargoMesh.receiveShadow=true;
+    this.partialCargoMesh.frustumCulled=false;this.partialCargoMesh.castShadow=true; markShadowFamily(this.partialCargoMesh, 'items');this.partialCargoMesh.receiveShadow=true;
     this.group.add(this.partialCargoMesh);
   }
 

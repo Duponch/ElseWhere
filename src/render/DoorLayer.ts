@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, mat4, normalLocal, positionLocal, transformNormal, uniform, clamp, select, texture, uv, instanceIndex, uint } from 'three/tsl';
 import { BoxMesh } from './BoxMesh';
@@ -82,7 +83,7 @@ export class DoorLayer {
     this.material.userData.rendererOwned=true;
     this.textured.userData.rendererOwned=true;
     this.mesh=new BoxMesh(this.base,this.textured,256);this.allocateAttributes(256);
-    this.mesh.name='door-leaves';this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.group.add(this.mesh);
+    this.mesh.name='door-leaves';this.mesh.castShadow=true; markShadowFamily(this.mesh, 'buildings');this.mesh.receiveShadow=true;this.group.add(this.mesh);
     const context=this.graphics;
     if(context)bindPersonalizedTexture(context,this.paint,paintedSurfaceAtlasPixels);
     this.textured.roughness=.88;this.textured.metalness=.02;

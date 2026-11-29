@@ -1,3 +1,4 @@
+import { markShadowFamily } from './shadow-casters';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import type {CoreActorScene297} from '../bridge/core-phase-projection-297';
 import {ActorPlayback435} from './ActorPlayback435';
@@ -282,7 +283,7 @@ class SpeciesRig {
       if(from.index)stand.setIndex(from.index);
       stand.userData=from.userData;stand.instanceCount=1;
       // Both stand-ins draw shared programs with this rig's resources.
-      const mesh=new THREE.Mesh(stand,source.material);this.bodyProgram.binder.attach(mesh,this);mesh.frustumCulled=false;mesh.castShadow=source.castShadow;mesh.receiveShadow=source.receiveShadow;mesh.renderOrder=source.renderOrder;
+      const mesh=new THREE.Mesh(stand,source.material);this.bodyProgram.binder.attach(mesh,this);mesh.frustumCulled=false;mesh.castShadow=source.castShadow;mesh.layers.mask=source.layers.mask;mesh.receiveShadow=source.receiveShadow;mesh.renderOrder=source.renderOrder;
       group.add(mesh);
     }
     return group;
@@ -392,7 +393,7 @@ class SpeciesRig {
     const pastelFromSample=(sample:THREE.Node<'vec4'>)=>withBlood(baseColor.mul(sample.a.mul(1.08)).add(sample.rgb));
     this.pastelSourceTexture=surfaceTexture;this.pastelFromSample=pastelFromSample;
     this.bodyBakeOptions=surfacePosition=>({context:graphics,base:baseColor,pastel:pastelFromSample(texture(surfaceTexture,surfaceUv.zw)),faceUv:surfaceUv.xy,profile,pigmentDomain:'game-static78',includeGeneric:true,gouacheTransform:withBlood,surfacePosition,stroke:canonicalStroke(surfacePosition)});
-    this.mesh=new THREE.Mesh(geometry,this.texturedMaterial);program.binder.attach(this.mesh,this);this.bodyAtlas=new ActorAtlasOwner({key:'animal-full-body:'+this.species+':'+this.mesh.uuid,kind:'animal',context:graphics,readPort:()=>this.bodySurfaceBakeSource(),ownerCount:()=>(this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount,changed:()=>this.selectSurfaceMaterial(),configure:material=>{configure?.(actorExplorationMaterial256(material));}});this.selectSurfaceMaterial();this.mesh.name=`Wild ${this.species} — GPU rig`;this.mesh.frustumCulled=false;this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.flames=attachedFireMesh(this.mesh.geometry,this,.6,this.animationDetail,program.fire);program.binder.attach(this.flames,this);
+    this.mesh=new THREE.Mesh(geometry,this.texturedMaterial);program.binder.attach(this.mesh,this);this.bodyAtlas=new ActorAtlasOwner({key:'animal-full-body:'+this.species+':'+this.mesh.uuid,kind:'animal',context:graphics,readPort:()=>this.bodySurfaceBakeSource(),ownerCount:()=>(this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount,changed:()=>this.selectSurfaceMaterial(),configure:material=>{configure?.(actorExplorationMaterial256(material));}});this.selectSurfaceMaterial();this.mesh.name=`Wild ${this.species} — GPU rig`;this.mesh.frustumCulled=false;this.mesh.castShadow=true; markShadowFamily(this.mesh, 'animals');this.mesh.receiveShadow=true;this.flames=attachedFireMesh(this.mesh.geometry,this,.6,this.animationDetail,program.fire);program.binder.attach(this.flames,this);
     this.selection=pawnSelectionMesh(this.mesh.geometry as THREE.InstancedBufferGeometry,this);this.selection.visible=false;
     (this.selection.geometry as THREE.InstancedBufferGeometry).instanceCount=0;
     this.slaughter=animalSlaughterMarker(this.mesh.geometry as THREE.InstancedBufferGeometry,this,style,this.slaughterHeight,this.bodyProgram.slaughter);this.bodyProgram.binder.attach(this.slaughter,this);
