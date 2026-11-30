@@ -8,9 +8,10 @@ function installPaint():Surface[] {
   const surfaces:Surface[]=[],methods=new Set(['clearRect','fillRect','save','restore','beginPath','moveTo','lineTo','closePath','fill','stroke','arc','translate','rotate','scale','fillText','strokeText','drawImage','resetTransform']);
   vi.stubGlobal('document',{createElement:(tag:string)=>{
     if(tag!=='canvas')throw new Error(`Unexpected element ${tag}`);
-    const commands:Command[]=[],state=new Map<PropertyKey,unknown>(),stack:Array<Map<PropertyKey,unknown>>=[],options:unknown[]=[];
+    const commands:Command[]=[],state=new Map<PropertyKey,unknown>(),overrides=new Map<PropertyKey,unknown>(),stack:Array<Map<PropertyKey,unknown>>=[],options:unknown[]=[];
     const ctx=new Proxy({}, {
       get(_target,key){
+        if(overrides.has(key))return overrides.get(key);
         if(typeof key==='string'&&methods.has(key))return (...args:unknown[])=>{
           commands.push([key,...args]);
           if(key==='save')stack.push(new Map(state));
@@ -18,7 +19,10 @@ function installPaint():Surface[] {
         };
         return state.get(key);
       },
-      set(_target,key,value:unknown){state.set(key,value);commands.push(['set',key,value]);return true;}
+      set(_target,key,value:unknown){
+        if(typeof key==='string'&&methods.has(key)){overrides.set(key,value);return true;}
+        state.set(key,value);commands.push(['set',key,value]);return true;
+      }
     });
     const canvas={width:0,height:0,getContext:(_kind:string,config:unknown)=>{options.push(config);return ctx;}} as unknown as HTMLCanvasElement;
     surfaces.push({canvas,commands,options});return canvas;
