@@ -130,7 +130,10 @@ test('a converted colony shows the summary and per-family report, then plays thr
  const buildings=converted.families.find(c=>c.family==='buildings')!;
  expect(f.row('rimworld-family-buildings')?.value).toMatch(new RegExp(`^${buildings.exact} repris · ${buildings.adapted} adaptés? · ${buildings.dropped+buildings.unknown} perdus?$`));
  expect(f.row('rimworld-losses-heading')?.label).toBe('Principales pertes');
- expect(f.page.rows.some(r=>r.id.startsWith('rimworld-loss-')&&r.label==='1'&&r.value?.includes('Thrumbo'))).toBe(true);
+ expect(f.page.rows.filter(r=>r.id.startsWith('rimworld-loss-')).map(({label,value})=>({label,value})))
+  .toEqual(converted.losses.map(loss=>({label:String(loss.count),value:loss.note??loss.def})));
+ expect(f.page.rows.some(r=>r.id.startsWith('rimworld-loss-')&&r.label==='1'&&r.hint?.includes('Difficulté : Medium'))).toBe(true);
+ expect(f.page.rows.some(r=>r.id.startsWith('rimworld-loss-')&&r.hint?.includes('Thrumbo'))).toBe(false);
  expect(f.page.actions?.map(c=>c.id)).toEqual(['rimworld-cancel','rimworld-report','rimworld-play']);
  expect(f.control('rimworld-play').label).toBe('Jouer cette colonie');expect(f.control('rimworld-cancel').label).toBe('Annuler');
  // The family rail opens the full report of a family, scrollable in the dossier.
@@ -139,6 +142,7 @@ test('a converted colony shows the summary and per-family report, then plays thr
  await f.click('rimworld-view-animals');
  expect(f.row('rimworld-detail-heading')?.label).toBe('Animaux');
  expect(f.page.rows.some(r=>r.id.startsWith('rimworld-def-')&&r.label==='Husky (colonie)'&&r.value?.endsWith('repris'))).toBe(true);
+ expect(f.page.rows.some(r=>r.id.startsWith('rimworld-def-')&&r.label==='Thrumbo (sauvage)'&&r.value==='1 · repris')).toBe(true);
  await f.click('rimworld-view-summary');expect(f.row('rimworld-colony')).toBeDefined();
  // « Jouer cette colonie » hands exactly the converted save to the load path once.
  await f.click('rimworld-play');
