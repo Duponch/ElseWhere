@@ -34,7 +34,7 @@ test('hospital bed box model stays inside its real footprint and keeps the physi
   }
 });
 
-test('specialist frame remains distinct from an ordinary medical bed and is independent of its current role',()=>{
+test('specialist frame keeps its geometry while the sheet shows the current medical role',()=>{
   const world=createWorld(42,20,20);
   const bed:Structure={id:101,kind:'hospital-bed',x:8,z:8,orientation:0,footprint:'standard',material:'steel',medical:true};
   world.structures=[bed,{...bed,id:102,kind:'bed',x:12}];
@@ -43,7 +43,11 @@ test('specialist frame remains distinct from an ordinary medical bed and is inde
   expect(parts.some(part=>part.color===0x89999e)).toBe(true);
   expect(parts.some(part=>part.color===0x6d9f99)).toBe(true);
   delete bed.medical;
-  expect(hospitalBedParts(world)).toEqual(parts);
+  const ordinaryRole=hospitalBedParts(world);
+  expect(ordinaryRole.map(({color,...part})=>part)).toEqual(parts.map(({color,...part})=>part));
+  expect(ordinaryRole.flatMap((part,index)=>part.color===parts[index]!.color?[]:[
+    {before:parts[index]!.color,after:part.color},
+  ])).toEqual([{before:0x639fe2,after:0xa1d5b4}]);
   world.structures=[world.structures[1]!];
   expect(hospitalBedParts(world)).toEqual([]);
 });
