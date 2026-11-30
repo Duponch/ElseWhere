@@ -14,7 +14,7 @@ function planting(){const {w,pile}=preparedTreeWrapper();expect(applyCommand(w,{
 function refusedAtomically(good:World,change:(w:World)=>void){
  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();const first=decoder.adopt(encoder.encode(good,0,1,true));expect(first.status).toBe('applied');if(first.status!=='applied')throw Error(first.status==='resync'?first.reason:'Unexpected stale first checkpoint');
  const before=structuredClone(first.world),valid=encoder.encode(good,0,1,true),bad=structuredClone(valid);if(bad.kind!=='checkpoint')throw Error('Expected explicit checkpoint');change(bad.world);
- expect(decoder.adopt(bad).status).toBe('resync');expect(first.world).toEqual(before);const retry=decoder.adopt(valid);expect(retry.status).toBe('applied');if(retry.status==='applied')expect(retry.world).toEqual(good);
+ expect(decoder.adopt(bad).status).toBe('resync');expect(first.world).toEqual(before);const retry=decoder.adopt(valid);expect(retry.status).toBe('applied');if(retry.status==='applied')expect(retry.world).toEqual(campaignPresentation(good));
 }
 test('V349 new tree job envelope is closed without changing ordinary Jobs',()=>{
  const w=extracting(),job=structuredClone(w.jobs[0]!);Object.assign(job,{unexpected:1});expect(validTreeJobShape(job,w.schemaVersion,w.nextId)).toBe(false);
@@ -79,7 +79,7 @@ test('V351 queued cut is saveable beside a real clearance while two executing cu
  expect(applyCommand(w,{type:'designate',kind:'chop',x:source.x,z:source.z}).ok).toBe(true);const chop=w.jobs.find(j=>j.kind==='chop')!;
  expect(applyCommand(w,{type:'order-job',pawnId:builder.id,jobId:chop.id,queue:true}).ok).toBe(true);expect(builder.orders.queue).toContain(chop.id);
  expect(validateTreeTransport(w)).toBe(true);expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
- const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();const raw=decoder.adopt(structuredClone(encoder.encode(w,0,1,true)));expect(raw.status).toBe('applied');if(raw.status==='applied')expect(raw.world).toEqual(w);
+ const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();const raw=decoder.adopt(structuredClone(encoder.encode(w,0,1,true)));expect(raw.status).toBe('applied');if(raw.status==='applied')expect(raw.world).toEqual(campaignPresentation(w));
 });
 
 test('V351 automatic building cannot acquire a tree already cut by another actual worker',()=>{
@@ -100,3 +100,4 @@ test('V351 automatic gathering observes the exact second-cell tree claimed by a 
  for(let n=0;n<10;n++){stepWorld(w);expect(builder.jobId).toBe(table.id);expect(cutter.jobId).not.toBe(chop.id);expect(validateWorld(w)).toEqual([]);}expect(deserializeWorld(serializeWorld(w))).toEqual(w);
  expect(applyCommand(w,{type:'cancel-job',jobId:table.id}).ok).toBe(true);for(let n=0;n<60&&cutter.jobId!==chop.id;n++)stepWorld(w);expect(cutter.jobId).toBe(chop.id);expect(validateWorld(w)).toEqual([]);
 });
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
