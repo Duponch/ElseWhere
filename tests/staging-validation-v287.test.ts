@@ -18,8 +18,13 @@ function preparedTask(){
   expect(applyCommand(w,{type:'bill-add',structureId:refineryId,recipe:'chemfuel-from-wood'}).ok).toBe(true);
   const station=w.structures.find(s=>s.id===refineryId)!;station.bills![0]!.destination='drop';
   const proposal=planCookingOrder(w,p,refineryId),order=proposal.order as CookingOrder;
-  expect(order?.cooking.ingredients).toHaveLength(7);
+  expect(order?.cooking.ingredients).toHaveLength(1);
+  const [reservation]=order.cooking.ingredients;
+  expect(reservation).toMatchObject({item:'wood',quantity:70,stage:'source'});
   p.cooking=structuredClone(order.cooking);p.orders.active='cook';
+  // The former ten-unit portions were all reserved from the same pile.
+  // Rebuild that validator input from a real reservation of the same quantity.
+  p.cooking.ingredients=Array.from({length:7},()=>({...structuredClone(reservation!),quantity:10}));
   return {w,p,c:p.cooking,station};
 }
 function equalValidation(w:World){
