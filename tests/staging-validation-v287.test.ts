@@ -1,32 +1,12 @@
 import {expect,test} from 'vitest';
-import {applyCommand} from '../src/sim/index.ts';
 import {componentWorkpiecePlaceFree,cookingSpot,ingredientPlaceFree,newCookingBill} from '../src/sim/cooking-bills.ts';
 import {validateCooking,validBiofuelProductionTransport} from '../src/sim/cooking-save.ts';
 import {groundOccupancyAllows} from '../src/sim/occupancy.ts';
 import {createStagingValidation} from '../src/sim/staging-validation.ts';
-import {addGroundMaterial} from '../src/sim/materials.ts';
-import {planCookingOrder} from '../src/sim/player-cooking.ts';
-import type {CookingOrder} from '../src/sim/order-types.ts';
 import type {Cell,MaterialPile,Resource,Structure,World} from '../src/sim/types.ts';
-import {biofuelCamp} from './helpers/biofuel-v283.ts';
+import {preparedStagingTask} from './helpers/staging-validation-task.ts';
 import {deconstructionCamp,fixtureBuilding} from './scenarios/deconstruction.ts';
 
-function preparedTask(){
-  const {world:w,refineryId}=biofuelCamp(),p=w.pawns[0]!;
-  for(const pawn of w.pawns)pawn.priorities.haul=0;
-  p.priorities.craft=1;addGroundMaterial(w,'wood',70,{x:8,z:11},'wood');
-  expect(applyCommand(w,{type:'bill-add',structureId:refineryId,recipe:'chemfuel-from-wood'}).ok).toBe(true);
-  const station=w.structures.find(s=>s.id===refineryId)!;station.bills![0]!.destination='drop';
-  const proposal=planCookingOrder(w,p,refineryId),order=proposal.order as CookingOrder;
-  expect(order?.cooking.ingredients).toHaveLength(1);
-  const [reservation]=order.cooking.ingredients;
-  expect(reservation).toMatchObject({item:'wood',quantity:70,stage:'source'});
-  p.cooking=structuredClone(order.cooking);p.orders.active='cook';
-  // The former ten-unit portions were all reserved from the same pile.
-  // Rebuild that validator input from a real reservation of the same quantity.
-  p.cooking.ingredients=Array.from({length:7},()=>({...structuredClone(reservation!),quantity:10}));
-  return {w,p,c:p.cooking,station};
-}
 function equalValidation(w:World){
   const before=JSON.stringify(w),historical=validateCooking(w,218,new Set());
   expect(validateCooking(w,218,new Set(),true)).toEqual(historical);
@@ -77,7 +57,7 @@ test('occupation uses original point queries for rotations, fractions, malformed
 });
 
 test('task validation keeps per-portion errors and sees later worlds through fresh readers',()=>{
-  const {w,c,station}=preparedTask(),first=c.ingredients[0]!.cell;
+  const {w,c,station}=preparedStagingTask(),first=c.ingredients[0]!.cell;
   expect(equalValidation(w)).toEqual([]);
   const second=[{x:c.spot.x-1,z:c.spot.z},{x:c.spot.x+1,z:c.spot.z},{x:c.spot.x,z:c.spot.z-1},{x:c.spot.x,z:c.spot.z+1}]
     .find(cell=>(cell.x!==first.x||cell.z!==first.z)&&ingredientPlaceFree(w,cell,c.spot,'chemfuel-from-wood',station));
@@ -92,7 +72,7 @@ test('task validation keeps per-portion errors and sees later worlds through fre
 });
 
 test('advanced workpiece geometry remains valid at distance two, including carried interruption',()=>{
-  const {w,p}=preparedTask(),station:Structure={id:w.nextId++,kind:'fabrication-bench',x:16,z:8,orientation:0,footprint:'standard',material:'steel',bills:[]};
+  const {w,p}=preparedStagingTask(),station:Structure={id:w.nextId++,kind:'fabrication-bench',x:16,z:8,orientation:0,footprint:'standard',material:'steel',bills:[]};
   const bill=newCookingBill(w.nextId++,'make-advanced-component');station.bills!.push(bill);w.structures.push(station);
   const spot=cookingSpot(station),cell={x:station.x+1,z:station.z};
   const piece:MaterialPile={id:w.nextId++,item:'unfinished-component',kind:'unfinished',quantity:1,owner:{type:'ground',...cell},
