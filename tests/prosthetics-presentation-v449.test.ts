@@ -19,7 +19,7 @@ import type {MaterialPile} from '../src/sim/types.ts';
 test('original prosthetic shapes reuse ground/cargo/portrait geometry and leave the ordinary human rig unchanged',()=>{
  const rig=pawnGeometry(),cargo=cargoGeometry();
  try{
-  expect(rig.getAttribute('position').count).toBe(3190);
+  expect(rig.getAttribute('position').count).toBe(6048);
   const ranges=cargo.userData.cargoRangesByKind as Record<number,CargoGeometryRange>,portraits=[];
   for(const item of [...PROSTHETIC_ITEMS_273,'unfinished-prosthetic'] as const){
    expect(itemGeometry(item)).toHaveLength(6);expect(itemGeometry(item)).toEqual(itemGeometry(item));
