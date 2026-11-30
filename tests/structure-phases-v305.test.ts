@@ -1,4 +1,6 @@
 import {afterEach,expect,test,vi} from 'vitest';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots';
 import {readSnapshotStructureChanges} from '../src/bridge/snapshot-changes';
 import {PresentationChanges as HistoricalChanges} from './helpers/presentation-changes-v304';
@@ -21,7 +23,7 @@ function harness(){
   const send=(checkpoint=false)=>{
     const packet=structuredClone(encoder.encode(world,0,6,checkpoint)),result=decoder.adopt(packet);
     if(result.status!=='applied')throw Error(JSON.stringify(result));
-    expect(result.world).toStrictEqual(world);return result.world;
+    expect(result.world).toStrictEqual(campaignPresentation(world));return result.world;
   };
   return {world,encoder,decoder,send};
 }
@@ -51,7 +53,8 @@ test('A to C is composed from C after D without changing retained graphs or expo
 
 test('no changed ordinal pays no tuple JSON; full, order, membership, copy, same World and clear re-read',()=>{
   const h=harness(),reader=new ConfirmedStructurePhaseReader(),a=h.send();reader.read(a);
-  h.world.tick++;const b=h.send(),stringify=vi.spyOn(JSON,'stringify');
+  h.world.tick++;h.world.corePathBudget297=newCorePathBudget297(h.world.tick);
+  const b=h.send(),stringify=vi.spyOn(JSON,'stringify');
   expect(reader.read(b)).toBe(literal(b)); // oracle stringify is the only call
   expect(stringify.mock.calls).toHaveLength(1);stringify.mockRestore();
   const full=(world:World)=>{
