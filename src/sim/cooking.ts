@@ -1,4 +1,4 @@
-import {isDrugRecipe395,validDrugIngredients395} from './core-drugs-395.ts';
+import {isDrugRecipe395,drugRecipeInVersion395,validDrugIngredients395} from './core-drugs-395.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {pileById,appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import {isCookingAnimalProduct353} from './cooking-ingredients-353.ts';
@@ -92,7 +92,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   const brewing=task.recipe==='brew-wort';
   if(brewing&&(world.schemaVersion<265||task.phase!=='output'&&task.phase!=='interrupted'&&!validWortIngredients265(task.ingredients))){context.release();return;}
   const medicine=task.recipe==='make-medicine',coreDrug=isDrugRecipe395(task.recipe);
-  if(coreDrug&&(world.schemaVersion<395||task.phase!=='output'&&task.phase!=='interrupted'&&!validDrugIngredients395(task.recipe,task.ingredients))){context.release();return;}
+  if(coreDrug&&(!drugRecipeInVersion395(task.recipe,world.schemaVersion)||task.phase!=='output'&&task.phase!=='interrupted'&&!validDrugIngredients395(task.recipe,task.ingredients))){context.release();return;}
   const kibble=isKibbleRecipe(task.recipe),pemmican=isPemmicanRecipe(task.recipe);
   if(pemmican&&world.schemaVersion<248){context.release();return;}
   if(kibble&&world.schemaVersion<227){context.release();return;}
@@ -104,7 +104,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   if((smelting||cremation||burningApparel)&&(pawn.stun||pawn.draft||pawn.state==='downed'||pawn.state==='dead'||pawnBody(pawn).capacities.manipulation<=0||(cremation||burningApparel)&&(medicalWorkRefusal(pawn)||(pawn.faction??'colony')!=='colony'||pawn.prisoner||pawn.visitor||pawn.raid||pawn.podRescue||pawn.burning||pawn.mental?.crisis||pawn.collapsePending||workPriority(pawn,'haul')===0))){context.release();return;}
   if(task.phase==='interrupted'){context.release();return;}
   const station=structureById(world,task.stationId),bill=station?.bills?.find(b=>b.id===task.billId);
-  if((smithing||brewing||pemmican||kibble||medicine||biofuel||smelting||cremation||burningApparel)&&(!station||!bill||bill.recipe!==task.recipe||!stationAccepts(station,task.recipe!))){context.release();return;}
+  if((smithing||brewing||pemmican||kibble||medicine||coreDrug||biofuel||smelting||cremation||burningApparel)&&(!station||!bill||bill.recipe!==task.recipe||!stationAccepts(station,task.recipe!))){context.release();return;}
   if(backgroundWorkRefusal(pawn,taskWork(task))||!station||!bill||bill.suspended||task.recipe==='cook-survival-meal'&&!stationAccepts(station,task.recipe)||!existingProductionAllowed(world,taskRecipe(task))||task.phase!=='output'&&!productionWorkerQualified(pawn,taskRecipe(task))||workPriority(pawn,taskWork(task))===0&&pawn.orders.active!=='cook'||(task.phase!=='output'&&(!foodStationUsable(station)||!productionStationUsable(station)))) {context.release();return;}
   if(task.phase==='output'){if(!recipeHasProducts(taskRecipe(task))){context.release();return;}processProductionOutput(world,pawn,context,bill.destination);return;}
   const recipe=PRODUCTION_RECIPES[taskRecipe(task)];
@@ -227,7 +227,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   const activeColor=isGarment&&world.schemaVersion>=383?drawManufacturedApparelColor383(item,()=>healthRandom(random)):undefined;
   const apparel=isGarment?{...newApparelState(item as ApparelItem,material,world.schemaVersion),...(activeColor?{activeColor383:activeColor}:{}),quality:craftingQuality(craftingSkill(pawn).level,()=>healthRandom(random),useInspiration360(world,pawn,'creativity'))}:undefined;
   const weapon=isGunRecipe(task.recipe)||isSmithingWeaponRecipe267(task.recipe)?{...newWeaponState(item as WeaponItem),quality:craftingQuality(craftingSkill(pawn).level,()=>healthRandom(random),useInspiration360(world,pawn,'creativity'))}:undefined;
-  const foodPoison=world.schemaVersion>=89&&culinary&&!kibble&&!brewing?foodPoisonFromRecipe(roomCleanliness(world,pawn),(pawn.skills.cooking?.level??0),()=>healthRandom(random)):undefined;
+  const foodPoison=world.schemaVersion>=89&&culinary&&!kibble&&!brewing&&!coreDrug?foodPoisonFromRecipe(roomCleanliness(world,pawn),(pawn.skills.cooking?.level??0),()=>healthRandom(random)):undefined;
   const medicineSkill=medicine||coreDrug?completedMedicineSkill(pawn,task.workTicks??0):undefined;
   // All preconditions succeeded. Consume once, create once, then store physically.
   for(const [id,quantity] of used)markPileContentWrite379(pileById(world,id)!).quantity-=quantity;

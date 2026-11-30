@@ -229,6 +229,7 @@ export function generateCaravanStock332(seed:number,pawnId:number,nextId:number,
     }
   }
   if(version>=383&&kind==='outlander-exotic')add('hyperweave',exoticHyperweaveStock383(()=>random(state),false));
+  if(version>=397&&kind==='outlander-exotic')add('luciferium',integer(state,7,25));
   return {piles,nextId,rng:state.rng};
 }
 /** Items the kind's represented generators sell, hence also buy back (Core
@@ -245,6 +246,7 @@ export function caravanDealsIn332(kind:CaravanTraderKind332,version=Number.MAX_S
   // Bulk's Textiles category has a zero stock quantity, but buys these defs.
   if(version>=383&&kind==='outlander-bulk')for(const item of Object.keys(APPAREL_TRADE_MATERIAL_VALUES_279) as ItemId[])items.add(item);
   if(version>=383&&kind==='outlander-exotic')items.add('hyperweave');
+  if(version>=397&&kind==='outlander-exotic')items.add('luciferium');
   set=Object.freeze(items) as ReadonlySet<ItemId>;DEALS.set(key,set);return set;
 }
 /** Private stream of one caravan opportunity: the visitor business RNG and

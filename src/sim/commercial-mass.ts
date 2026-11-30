@@ -51,6 +51,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   // Schema 337: Core Penoxycyline weighs 0.005 kg.
   if(item==='ambrosia'||item==='dye')return version>=382?(item==='ambrosia'?100:300):undefined;
   if(isCoreDrug395(item))return version>=395?CORE_DRUGS_395[item].grams:undefined;
+  if(item==='smokeleaf-leaves')return version>=397?30:undefined;
   if(item==='psychoid-leaves')return version>=395?30:undefined;
   if(item==='penoxycyline')return isPenoxycyline337(version)?5:undefined;
   if(item==='hops'||item==='wort'||item==='beer')return version>=265?(item==='hops'?30:item==='wort'?800:300):undefined;

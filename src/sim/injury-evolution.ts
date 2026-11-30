@@ -78,7 +78,7 @@ export function advanceMedical(record:MedicalRecord,ticks:number,context:Medical
       if(!advanceCryptosleepSickness256(sickness,10))delete record.cryptosleepSickness;
     }
     animalConditions?.step(record);if(record.death)return;
-    if(activeDrugs&&record.drugs395)advanceCoreDrugs395(record,(record.tick-1)*10,record.tick*10,context.alcoholOwner!.id,!!context.alcoholOwner!.chemicalNeedFrozen);
+    if(activeDrugs&&record.drugs395)advanceCoreDrugs395(record,(record.tick-1)*10,record.tick*10,context.alcoholOwner!.id,!!context.alcoholOwner!.chemicalNeedFrozen,random);if(record.death)return;
     if(record.alcohol){for(let core=(record.tick-1)*10+1;core<=record.tick*10&&!record.death;core++){advanceAlcoholCore265(record,core,context.alcoholOwner!,random);reconcileMedicalDeath(record);}if(record.death)return;}
     if(record.toxicBuildup||fallout){const actual=context.toxicOwner!,draw=animalClinicalRandom256(random);for(let core=(record.tick-1)*10+1;core<=record.tick*10&&!record.death;core++){
       const civilCore=medicalCivilCore271(record,core);

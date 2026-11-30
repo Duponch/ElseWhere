@@ -10,7 +10,7 @@ import type {InitialAnimalRandom256} from './initial-animal-age-256.ts';
  * Core's fresh flag is false for this direct MakeHediff/AddHediff path. */
 export function destroyAnimalConditionPart256(record:AnimalAgeMedical256,part:BodyPartId,atCore:number,random:InitialAnimalRandom256):boolean {
  if(record.death)return false;
- if(!record.animalAgeConditions||!Number.isSafeInteger(atCore)||atCore<0||atCore>record.tick*10||atCore<=(record.tick-1)*10)throw Error('Condition part loss requires the actual clinical frontier');
+ if((!record.animalAgeConditions&&!record.drugs395?.addictions?.luciferium)||!Number.isSafeInteger(atCore)||atCore<0||atCore>record.tick*10||atCore<=(record.tick-1)*10)throw Error('Condition part loss requires the actual clinical frontier');
  const model=medicalModel(record),target=model.byId[part];if(!target)throw Error('Unknown actual animal part');
  // Hediff.TickInterval explicitly excludes the actual core part. Its disease
  // can still kill physiologically through efficiency; it does not amputate it.

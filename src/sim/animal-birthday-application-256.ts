@@ -35,7 +35,8 @@ function rollPart256(record:AnimalAgeMedical256,kind:AnimalAgeConditionKind256,r
 export function tryApplyAnimalAgeCondition256(record:AnimalAgeMedical256,kind:AnimalAgeConditionKind256,random:InitialAnimalRandom256,afterInitialHumanAdd?:()=>boolean,onlyParts?:readonly BodyPartId[]):AnimalBirthdayApplication256 {
  if(!Object.hasOwn(definitions,kind))throw Error('Unknown animal condition');
  const nativeHuman=record.body===undefined&&Object.hasOwn(record,'humanHealthScale')&&validHumanHealthScaleHeader256(record,256);
- if(record.body!==undefined&&!isAnimalSpecies(record.body)||kind!=='Dementia'&&kind!=='Carcinoma'&&!nativeHuman&&(!isAnimalSpecies(record.body)||!isAnimalSpecies256(record.body)&&record.animalGrowth===undefined))return {status:'blocked',reason:'legacy-anatomy'};
+ const clinicalHuman=record.body===undefined&&(kind==='Dementia'||kind==='Carcinoma'||kind==='HeartAttack');
+ if(record.body!==undefined&&!isAnimalSpecies(record.body)||!clinicalHuman&&!nativeHuman&&(!isAnimalSpecies(record.body)||!isAnimalSpecies256(record.body)&&record.animalGrowth===undefined))return {status:'blocked',reason:'legacy-anatomy'};
  if(afterInitialHumanAdd&&!nativeHuman)throw Error('Initial human health continuation requires its actual native projection');
  if(record.death)throw Error('A dead original cannot gain a birthday condition');
  if(onlyParts&&(kind!=='Carcinoma'||onlyParts.length!==1||onlyParts[0]!=='liver'))throw Error('Only the actual alcohol liver giver supplies a restricted target');

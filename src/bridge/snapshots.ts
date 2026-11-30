@@ -189,13 +189,13 @@ import { sterileMaterialsUnlocked } from '../sim/research.ts';
 import { validPlantLife } from '../sim/plant-life-save.ts';
 import { validCropBlight } from '../sim/plant-blight-save.ts';
 import { validDeepResearchTransport,validHospitalSupportTransport,validateResearch,validMedicineResearchTransport,validPenoxycylineResearchDomain337 } from '../sim/research-save.ts';
-import {DRUG_RECIPES_395,isDrugRecipe395,validDrugIngredients395} from '../sim/core-drugs-395.ts';
+import {DRUG_RECIPES_395,isDrugRecipe395,drugRecipeInVersion395,validDrugIngredients395} from '../sim/core-drugs-395.ts';
 import {isPenoxycyline337,isPenoxycylineRecipe337} from '../sim/penoxycyline-337.ts';
 import { validEmpStructureTransport,validEmpProductionTransport } from '../sim/emp-save.ts';
 import { validFluIncidents } from '../sim/flu-incidents-save.ts';
 import { validateMedicalRecord } from '../sim/injury-validation.ts';
 import { medicalStatus } from '../sim/injury-state.ts';
-import { PRODUCTION_RECIPES,productionWorkTotal,validMedicineIngredients } from '../sim/production-recipes.ts';
+import { PRODUCTION_RECIPES,productionWorkTotal,validMedicineIngredients,stationAccepts } from '../sim/production-recipes.ts';
 import { productionWorkerQualified } from '../sim/machining.ts';
 import { cookingSpot,validBillSettings } from '../sim/cooking-bills.ts';
 import { validCookingOrder } from '../sim/player-cooking-save.ts';
@@ -937,7 +937,7 @@ function validMedicineTransport(world:World):boolean {
   const cell=(v:unknown)=>record(v)&&Object.keys(v).every(k=>k==='x'||k==='z')&&int(v.x,0,world.width-1)&&int(v.z,0,world.height-1);
   for(const station of [...world.structures,...world.packed.map(p=>p.building)])for(const bill of station.bills??[]){
     if(isDrugRecipe395(bill.recipe)){
-      if(world.schemaVersion<395||station.kind!=='drug-lab'||!int(bill.id,1,world.nextId-1)||!validBillSettings(bill,bill.recipe,world.schemaVersion))return false;
+      if(!drugRecipeInVersion395(bill.recipe,world.schemaVersion)||!stationAccepts(station,bill.recipe)||!int(bill.id,1,world.nextId-1)||!validBillSettings(bill,bill.recipe,world.schemaVersion))return false;
       continue;
     }
     if(station.kind==='drug-lab'&&bill.recipe!=='make-medicine'&&!(isPenoxycyline337(world.schemaVersion)&&isPenoxycylineRecipe337(bill.recipe)))return false;
@@ -949,14 +949,14 @@ function validMedicineTransport(world:World):boolean {
     if(!record(value)||value.recipe!=='make-medicine'&&!isDrugRecipe395(value.recipe))return true;
     const recipe=value.recipe,drug=isDrugRecipe395(recipe),units=PRODUCTION_RECIPES[recipe].units;
     const product=drug?DRUG_RECIPES_395[recipe].product:'medicine';
-    if(world.schemaVersion<(drug?395:206)||Object.keys(value).some(k=>!['recipe','stationId','billId','spot','actionCell','phase','ingredients','progress','workTicks','productId','storageId','storageQuantity'].includes(k))
+    if((drug?!drugRecipeInVersion395(recipe,world.schemaVersion):world.schemaVersion<206)||Object.keys(value).some(k=>!['recipe','stationId','billId','spot','actionCell','phase','ingredients','progress','workTicks','productId','storageId','storageQuantity'].includes(k))
       ||!int(value.stationId,1,world.nextId-1)||!int(value.billId,1,world.nextId-1)||!cell(value.spot)||!cell(value.actionCell)
       ||typeof value.phase!=='string'||!['gather','work','output'].includes(value.phase)||queued&&value.phase!=='gather'
       ||!int(value.progress,0,productionWorkTotal(recipe))||!Array.isArray(value.ingredients)||value.ingredients.length>(drug?units:5)
       ||value.workTicks!==undefined&&(value.phase!=='work'||!int(value.workTicks,1,Math.floor(Number.MAX_SAFE_INTEGER/1000)))
       ||!drug&&value.phase==='work'&&value.workTicks===undefined
       ||value.storageQuantity!==undefined||!productionWorkerQualified(pawn,recipe))return false;
-    const station=world.structures.find(s=>s.id===value.stationId&&s.kind==='drug-lab'),bill=station?.bills?.find(b=>b.id===value.billId&&b.recipe===recipe);
+    const station=world.structures.find(s=>s.id===value.stationId&&(drug?stationAccepts(s,recipe):s.kind==='drug-lab')),bill=station?.bills?.find(b=>b.id===value.billId&&b.recipe===recipe);
     if(!station||!bill||bill.suspended)return false;
     const spot=cookingSpot(station);
     if((value.spot as {x:number;z:number}).x!==spot.x||(value.spot as {x:number;z:number}).z!==spot.z)return false;

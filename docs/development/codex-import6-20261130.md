@@ -142,3 +142,23 @@ Les tests vérifient l’achat et le reçu, l’installation réelle, le jeu de 
 La tenue connaissait le masque mais la projection du personnage ignorait ses pièces. Le masque élargit les faces du nez en un panneau de tissu peint et garde les yeux visibles. Le pigment actif fournit la teinte, codée sur neuf bits libres de l’attribut des cheveux. Le maillage, le nombre de sommets, les attributs transmis et les appels de dessin restent identiques. Le shader ajoute le test de la face et la déformation du panneau porté. La projection est recalculée lors d’une publication. Les captures Chrome/WebGPU avant et après montrent le même colon de face dans Les Éclaircies, audio coupé. Les tests vérifient la projection de teinte, la conservation des bits de cheveux et les dimensions de la géométrie de référence.
 
 Les pertes de la tranche drogues restent à traiter. Les témoins contiennent cinq joints, quatre feuilles, la dépendance et la tolérance à la fumefeuille, cinq unités de luciférium, trois thés et trois factures de thé, trois wake-up et deux factures de wake-up. La fumefeuille demande une culture et le roulage. Le thé partage la dépendance à la psychite et demande le brassage aux postes de cuisine. Le luciférium et le wake-up demandent leurs chemins cliniques et de sevrage propres. Les atteintes organiques prolongées restent ouvertes.
+
+## Reprise 397 — drogues Core
+
+Le catalogue omettait quatre produits, la fumefeuille, leurs recettes et deux recherches. Les parcours natifs suivent les définitions 1.6.4871 et `CompDrug`. La fumefeuille se sème à partir de 4 en Plantes et fournit des feuilles pour le roulage, au sol ou en hydroponie. Le joint se fabrique au coin d’artisanat ou au laboratoire. Son risque de dépendance ne commence qu’à 15 % de tolérance. Le brassage donne accès au thé aux trois postes de cuisson Core, et le thé partage la tolérance à la psychite. Le wake-up se fabrique en une dose ou par quatre, après recherche, et applique le gain de vitesse de travail, la surdose et le risque cardiaque. Les caravanes exotiques proposent du luciférium. Sa première prise donne un besoin permanent et le sevrage peut détruire le cerveau. `HediffComp_HealPermanentWounds` donne l’échéance de guérison des cicatrices et affections chroniques. La validation de 396 précède la migration par le seul numéro.
+
+| Témoin | Famille | Repris / adaptés / perdus avant → après |
+|---|---|---|
+| Yes | Objets | 3452 / 12 / 5 → 3453 / 12 / 4 |
+| Yes | Santé | 270 / 13 / 8 → 271 / 13 / 10 |
+| Yes | Politiques | 29 / 18 / 0 → 33 / 14 / 0 |
+| Yes | Monde | 339 / 25 / 29 → 340 / 25 / 28 |
+| Test | Politiques | 7 / 18 / 0 → 11 / 14 / 0 |
+| GeneratedSave | Objets | 5246 / 38 / 167 → 5263 / 38 / 150 |
+| GeneratedSave | Production | 83 / 71 / 65 → 90 / 71 / 58 |
+| GeneratedSave | Politiques | 59 / 18 / 0 → 63 / 14 / 0 |
+| GeneratedSave | Monde | 226 / 31 / 19 → 229 / 31 / 15 |
+
+L’augmentation des écarts de santé dans Yes vient de deux lignes nouvellement déclarées. La dépendance au luciférium manque de niveau de besoin et la dépendance au wake-up a une sévérité source de 11, pour un maximum de 1 dans Core. Cinq des sept nouvelles factures du témoin test restent verrouillées par la recherche. Dix tests ciblés et TypeScript passent. Semis, récolte, fabrication, ingestion, tolérance, intervalle cardiaque, cicatrice guérie, sevrage mortel et relecture sont couverts avec des scènes synthétiques.
+
+La simulation réemploie l’index des drogues et les échéances cliniques des seuls dossiers concernés. Le wake-up ajoute une lecture du dossier clinique au calcul de vitesse de travail. Les modèles au sol réemploient les emplacements graphiques existants. Les autres stocks du luciférium, le bonus distinct de métabolisme et les crises mentales propres à certains sevrages restent à raccorder.

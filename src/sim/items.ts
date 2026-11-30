@@ -136,6 +136,7 @@ export const ITEM_DEFINITIONS = Object.freeze({
   neutroamine:Object.freeze({label:'Neutroamine',kind:'neutroamine',stackLimit:150,nutrition:0,maxIngest:0,color:0xcbd5d3}),
   /** Schema 337: Core Penoxycyline, a medical drug pill (Drugs category). */
   ...Object.fromEntries(CORE_DRUG_ITEMS_395.map(item=>{const {label,color}=CORE_DRUGS_395[item];return [item,Object.freeze({label,color,kind:'drug' as const,stackLimit:150,nutrition:0,maxIngest:1})];})) as Record<CoreDrug395,{readonly label:string;readonly color:number;readonly kind:'drug';readonly stackLimit:150;readonly nutrition:0;readonly maxIngest:1}>,
+  'smokeleaf-leaves':Object.freeze({label:'Feuilles de fumefeuille',kind:'food',stackLimit:75,nutrition:5,maxIngest:20,color:0x8d9c74}),
   'psychoid-leaves':Object.freeze({label:'Feuilles de psychoïde',kind:'food',stackLimit:75,nutrition:5,maxIngest:20,color:0x879454}),
   penoxycyline:Object.freeze({label:'Pénoxycyline',kind:'drug',stackLimit:150,nutrition:0,maxIngest:1,color:0xd77fae}),
   'glitterworld-medicine':Object.freeze({label:'Médicaments avancés',kind:'medicine',stackLimit:25,nutrition:0,maxIngest:0,color:0xbcdce6}),

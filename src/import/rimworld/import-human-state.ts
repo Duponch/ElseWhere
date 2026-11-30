@@ -141,7 +141,7 @@ export function importHumanNeeds(ctx:ImportContext,p:Pawn,node:XmlNode,detached=
    if(chemicalDesireDegree392(p))p.chemicalDesire392=Math.fround(level);
    if(p.chemicalDesire392!==undefined||Math.fround(level)===.5)notes.def('pawn-state','Besoin : DrugDesire','exact','besoin chimique général');
    else notes.def('pawn-state','Besoin : DrugDesire','adapted','besoin chimique général','Le trait ne montre pas ce besoin. Core le ramène à 50 % au prochain intervalle.');
-  }else if(w.schemaVersion>=395&&(def==='Chemical_GoJuice'||def==='Chemical_Psychite')&&items(node,'healthTracker/hediffSet/hediffs').some(row=>text(row,'def')===(def==='Chemical_GoJuice'?'GoJuiceAddiction':'PsychiteAddiction'))){
+  }else if(w.schemaVersion>=395&&(def==='Chemical_GoJuice'||def==='Chemical_Psychite'||w.schemaVersion>=397&&(def==='Chemical_Smokeleaf'||def==='Chemical_Luciferium'||def==='Chemical_WakeUp'))&&items(node,'healthTracker/hediffSet/hediffs').some(row=>text(row,'def')===(def.slice('Chemical_'.length)+'Addiction'))){
    // The corresponding imported addiction owns the actual chemical need.
   }else if(def==='Chemical_Ambrosia'&&w.schemaVersion>=383&&items(node,'healthTracker/hediffSet/hediffs').some(row=>text(row,'def')==='AmbrosiaAddiction')){
    // Its true owner is the imported addiction hediff; the medical importer

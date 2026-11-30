@@ -1,4 +1,4 @@
-import {isDrugRecipe395} from './core-drugs-395.ts';
+import {isDrugRecipe395,drugRecipeInVersion395} from './core-drugs-395.ts';
 import {isGun342,isGunRecipe342} from './guns-342.ts';
 import {isBlowbackGun340} from './blowback-340.ts';
 import {isFlakPantsSchema375} from './flak-pants-375.ts';
@@ -66,7 +66,7 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   if(recipe==='make-medicine'&&version<206)return false;
   if(isPenoxycylineRecipe337(recipe)&&!isPenoxycyline337(version))return false;
   if(recipe==='make-recon-armor'&&version<241)return false;
-  if(isDrugRecipe395(recipe)&&version<395)return false;
+  if(isDrugRecipe395(recipe)&&!drugRecipeInVersion395(recipe,version))return false;
   if(recipe==='make-shield-belt'&&version<396)return false;
   if(recipe==='cloth-mask'&&version<394)return false;
   if(recipe==='tuque'&&version<245)return false;

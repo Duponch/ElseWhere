@@ -1,4 +1,4 @@
-import {isCoreDrug395} from './core-drugs-395.ts';
+import {isCoreDrug395,coreDrugInVersion395} from './core-drugs-395.ts';
 import {isEggBoxSchema374} from './egg-box-state-374.ts';
 import {isGun342} from './guns-342.ts';
 import {isFlakPantsSchema375} from './flak-pants-375.ts';
@@ -55,7 +55,7 @@ export function validatePileRecordShape(item:Record<string,unknown>,world:Pick<W
  const coord=(v:Record<string,unknown>)=>integer(v.x,0,world.width-1)&&integer(v.z,0,world.height-1);
  const errors:string[]=[];
  if(!validAiCorePile298(item,version))return ['Invalid or future physical AI core.'];
- if(version<395&&(isCoreDrug395(item.item)||item.item==='psychoid-leaves'))return ['Future Core drug or ingredient.'];
+ if(isCoreDrug395(item.item)&&!coreDrugInVersion395(item.item,version)||item.item==='psychoid-leaves'&&version<395||item.item==='smokeleaf-leaves'&&version<397)return ['Future Core drug or ingredient.'];
  if(version<382&&(item.item==='ambrosia'||item.item==='dye'||item.kind==='dye'))return ['Future special plant product.'];
  if(!validNovelPile295(item,version))return ['Invalid or future Novel exemplar.'];
  if(!validToxicFalloutRotCredit294(item.rot,version,item.kind==='corpse'))return ['Invalid or future corpse fallout rot credit.'];

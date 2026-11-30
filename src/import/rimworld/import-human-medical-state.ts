@@ -39,7 +39,7 @@ const immune:Readonly<Record<string,ImmuneDiseaseKind>>={Malaria:'malaria',Plagu
 const mechanites:Readonly<Record<string,MechaniteKind307>>={FibrousMechanites:'fibrous-mechanites',SensoryMechanites:'sensory-mechanites'};
 const parasites:Readonly<Record<string,ParasiteKind306>>={GutWorms:'gut-worms',MuscleParasites:'muscle-parasites'};
 const ageConditions=ANIMAL_AGE_CONDITION_DEFINITIONS_256;
-const coreDrugDefs=new Set(['GoJuiceHigh','YayoHigh','FlakeHigh','GoJuiceTolerance','PsychiteTolerance','GoJuiceAddiction','PsychiteAddiction','DrugOverdose']);
+const coreDrugDefs=new Set(['GoJuiceHigh','YayoHigh','FlakeHigh','GoJuiceTolerance','PsychiteTolerance','GoJuiceAddiction','PsychiteAddiction','DrugOverdose','SmokeleafHigh','SmokeleafTolerance','SmokeleafAddiction','PsychiteTeaHigh','LuciferiumHigh','LuciferiumAddiction','WakeUpHigh','WakeUpTolerance','WakeUpAddiction']);
 const alcoholDefs=new Set(['AlcoholHigh','AlcoholTolerance','AlcoholAddiction','Hangover','AlcoholHangover','Cirrhosis','AlcoholBrainDamage']);
 const systemic=new Set(['BloodLoss','Heatstroke','Hypothermia','Malnutrition','CryptosleepSickness','Flu','WoundInfection','ToxicBuildup','Anesthetic','FoodPoisoning','PenoxycylineHigh','AmbrosiaHigh','AmbrosiaTolerance','AmbrosiaAddiction',...alcoholDefs,...Object.keys(immune),...Object.keys(mechanites),...Object.keys(parasites),...Object.keys(ageConditions)]);
 export const isStoredHumanMedicalDef=(def:string)=>systemic.has(def)||coreDrugDefs.has(def);
@@ -143,15 +143,16 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
    }else why='Affection sans date, sévérité ou identité de dose clinique admissible.';
   }else if(w.schemaVersion>=395&&coreDrugDefs.has(def)){
    if(severity!==undefined&&severity>0&&severity<=1){
-    const chemical:Chemical395=def.startsWith('GoJuice')?'go-juice':'psychite';
-    if(def.endsWith('High')){const item:CoreDrug395=def==='GoJuiceHigh'?'go-juice':def==='YayoHigh'?'yayo':'flake';((h.drugs395??={}).highs??={})[item]=f(severity);represented=true;}
+    const chemical:Chemical395=def.startsWith('GoJuice')?'go-juice':def.startsWith('Smokeleaf')?'smokeleaf':def.startsWith('Luciferium')?'luciferium':def.startsWith('WakeUp')?'wake-up':'psychite';
+    if(def.endsWith('High')){const item:CoreDrug395=def==='GoJuiceHigh'?'go-juice':def==='YayoHigh'?'yayo':def==='SmokeleafHigh'?'smokeleaf-joint':def==='PsychiteTeaHigh'?'psychite-tea':def==='LuciferiumHigh'?'luciferium':def==='WakeUpHigh'?'wake-up':'flake';((h.drugs395??={}).highs??={})[item]=f(severity);if(item==='luciferium'){const left=num(row,'ticksToHeal');if(left!==undefined&&Number.isSafeInteger(left)&&left>0&&left<=29*60000)(h.drugs395??={}).luciferiumHealLeft397=left;else exact=false;}represented=true;}
     else if(def.endsWith('Tolerance')){((h.drugs395??={}).tolerance??={})[chemical]=f(severity);represented=true;}
     else if(def==='DrugOverdose'){(h.drugs395??={}).overdose=f(severity);represented=true;}
     else {
-     const need=savedCoreNeedLevel392(items(node,'needs/needs').find(n=>text(n,'def')===(chemical==='go-juice'?'Chemical_GoJuice':'Chemical_Psychite')),w.schemaVersion);
+     const need=savedCoreNeedLevel392(items(node,'needs/needs').find(n=>text(n,'def')===(chemical==='go-juice'?'Chemical_GoJuice':chemical==='smokeleaf'?'Chemical_Smokeleaf':chemical==='luciferium'?'Chemical_Luciferium':chemical==='wake-up'?'Chemical_WakeUp':'Chemical_Psychite')),w.schemaVersion);
      if(need!==undefined){((h.drugs395??={}).addictions??={})[chemical]={severity:f(severity),need:f(need)};represented=true;}
+     else why='Le niveau du besoin chimique est absent du dossier source.';
     }
-   }
+   }else why='La sévérité source est absente ou dépasse la plage Core pour cette affection.';
   }else if(alcoholDefs.has(def)){
    if(alcoholResult){notes.def('health',def,alcoholResult.represented?'adapted':'dropped',alcoholResult.represented?def:undefined,alcoholResult.why);continue;}
    represented=alcoholState(h,node,rows.filter(r=>alcoholDefs.has(text(r,'def')??'')),w.schemaVersion);exact=false;

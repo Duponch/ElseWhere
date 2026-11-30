@@ -19,7 +19,7 @@ const MARINE_CARGO:Readonly<Partial<Record<ItemId,ItemId>>>=Object.freeze({
  'unfinished-marine-armor':'recon-armor','unfinished-marine-helmet':'recon-helmet',
  chocolate:'pemmican',
 });
-const sharedHatCargo353=(id:ItemId):ItemId|undefined=>isCoreDrug395(id)?'penoxycyline':id==='psychoid-leaves'?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id));
+const sharedHatCargo353=(id:ItemId):ItemId|undefined=>isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id));
 /** Schema 358: carried devilstrand and its garments show the cloth bolt and the
  * cloth garment of the same family (hats above: the cloth tuque). The resident
  * cargo geometry has 72 vertices of headroom, too few for new models, and every
@@ -161,7 +161,7 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
   }else if(item==='wort'){
     add('item-disc',0,.16,0,.43,.28,.43,0xa1aa8b);add('item-disc',0,.32,0,.45,.045,.45,0x6e8477);
     box(0,.355,0,.18,.05,.07,0xd1c6a0);box(0,.16,.215,.20,.12,.015,0xc4aa6c);
-  }else if(item==='hops'||item==='psychoid-leaves'){
+  }else if(item==='hops'||item==='psychoid-leaves'||item==='smokeleaf-leaves'){
     for(let i=0;i<5;i++){const a=i*2.4;add('item-nugget',Math.cos(a)*.16,.09+(i%2)*.09,Math.sin(a)*.14,.20,.17,.18,i%2?0x9fae6b:0xb7bf7d,a);}
     box(0,.055,0,.30,.025,.04,0x6c8d5b);
   }else if(item==='wood'){

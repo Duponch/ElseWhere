@@ -1,4 +1,4 @@
-import {isCoreDrug395,type DrugIntake395} from './core-drugs-395.ts';
+import {CORE_DRUGS_395,isCoreDrug395,type DrugIntake395} from './core-drugs-395.ts';
 import {coreDrugPolicyOf395} from './alcohol-policy-265.ts';
 import {coreDrugPiles395} from './pile-index.ts';
 import {allowedAreaAllows} from './allowed-area-state.ts';
@@ -51,7 +51,7 @@ export function chemicalJoySources394(world:World,pawn:Pawn):readonly MaterialPi
  const drugs=world.schemaVersion>=395?coreDrugPiles395(world):[];
  if(!beers.length&&!fruit.length&&!drugs.length||!isColonist(pawn)||pawn.prisoner||pawn.visitor||pawn.raid||pawn.podRescue||pawn.draft||pawn.mental?.crisis||!chemicalJoyWeight394(pawn))return;
  const policy=drugPolicyFor265(world,pawn),trait=chemicalDesireDegree392(pawn)>0;
- const eligible=[...trait||policy.beer.allowedForJoy?beers:[],...trait||ambrosiaPolicyOf383(policy).allowedForJoy?fruit:[],...drugs.filter(p=>isCoreDrug395(p.item)&&(trait||coreDrugPolicyOf395(policy,p.item).allowedForJoy))];
+ const eligible=[...trait||policy.beer.allowedForJoy?beers:[],...trait||ambrosiaPolicyOf383(policy).allowedForJoy?fruit:[],...drugs.filter(p=>isCoreDrug395(p.item)&&CORE_DRUGS_395[p.item].joy>0&&(trait||coreDrugPolicyOf395(policy,p.item).allowedForJoy))];
  if(!eligible.length)return;
  const {manipulation,eating}=pawnBody(pawn).capacities;
  if(manipulation<=0||eating<=0)return;

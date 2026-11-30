@@ -224,7 +224,7 @@ export function breakThresholds(pawn:TraitBearer):readonly [number,number,number
 }
 /** Core WorkSpeedGlobal from traits: base 1 plus offsets (min 0.3). Exactly 1
  * without such a trait, so a multiplication by it is skipped. */
-export const workSpeedGlobal361=(pawn:TraitBearer):number=>{const s=traitSum(pawn,'workSpeed');return s?Math.max(.3,1+s):1;};
+export const workSpeedGlobal361=(pawn:TraitBearer&{health?:import('./injury-types.ts').MedicalRecord}):number=>{const s=traitSum(pawn,'workSpeed')+(pawn.health?.drugs395?.highs?.['wake-up']?.5:0);return s?Math.max(.3,1+s):1;};
 /** Core MoveSpeed base 4.6 plus the SpeedOffset degree, as a factor of 4.6. */
 export const moveSpeedFactor361=(pawn:TraitBearer):number=>{const s=traitSum(pawn,'moveSpeed');return s?(4.6+s)/4.6:1;};
 export const meleeHitOffset361=(pawn:TraitBearer):number=>traitSum(pawn,'meleeHit');

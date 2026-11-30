@@ -49,7 +49,7 @@ export function finishCoreDrug395(world:World,pawn:Pawn,item:CoreDrug395):void {
   const record=pawn.health??=createMedicalRecord(world.tick);
   if(record.death)return;
   const rest=ingestCoreDrug395(record,item,effectiveCore297(world),alcoholBodySize265(pawn),()=>healthRandom(world));
-  pawn.rest=Math.min(100,pawn.rest+rest*100);
+  pawn.rest=Math.max(0,Math.min(100,pawn.rest+rest*100));
   gainRecreation(pawn.recreation,'chemical',CORE_DRUGS_395[item].joy);
   reconcileMedicalDeath(record);
   reconcilePawnHealth(world,pawn);

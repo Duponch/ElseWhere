@@ -1,4 +1,4 @@
-import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,type CoreDrug395} from '../sim/core-drugs-395';
+import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,coreDrugInVersion395,type CoreDrug395} from '../sim/core-drugs-395';
 import {coreDrugPolicyOf395} from '../sim/alcohol-policy-265';
 import {journalPictogram} from '../ui/journal-events';
 import { storedPriority } from '../sim/work-types.ts';
@@ -732,8 +732,9 @@ function drugEditor(id:number):void {
  const policy=effectiveDrugPolicies265(currentWorld()).find(p=>p.id===id);if(!policy)throw Error('Cette politique n’existe plus.');
  let name=policy.name,beer:BeerPolicy265={...policy.beer};
  const withCoreDrugs=currentWorld().schemaVersion>=395;
+ const availableDrugs=CORE_DRUG_ITEMS_395.filter(item=>coreDrugInVersion395(item,currentWorld().schemaVersion));
  let selectedCoreDrug:CoreDrug395='go-juice';
- const coreDrugs395=Object.fromEntries(CORE_DRUG_ITEMS_395.map(item=>[item,{...coreDrugPolicyOf395(policy,item)}])) as Record<CoreDrug395,BeerPolicy265>;
+ const coreDrugs395=Object.fromEntries(availableDrugs.map(item=>[item,{...coreDrugPolicyOf395(policy,item)}])) as Record<CoreDrug395,BeerPolicy265>;
  const withAmbrosia=currentWorld().schemaVersion>=383;let ambrosia:BeerPolicy265={...ambrosiaPolicyOf383(policy)};
  const withPenoxycyline=isPenoxycyline337(currentWorld().schemaVersion);let penoxycyline:PenoxycylinePolicy337={...penoxycylinePolicyOf337(policy)};
  const penoxycylineNumbers:readonly [keyof Pick<PenoxycylinePolicy337,'daysFrequency'|'onlyIfMoodBelow'|'onlyIfJoyBelow'>,string,number,number,number][]=[['daysFrequency','Pénoxycyline : fréquence en jours',1,.1,25],['onlyIfMoodBelow','Pénoxycyline : seulement si humeur inférieure (%)',100,1,100],['onlyIfJoyBelow','Pénoxycyline : seulement si loisir inférieur (%)',100,1,100]];
@@ -750,7 +751,7 @@ function drugEditor(id:number):void {
    ...numbers.map(([key,label,scale,min,max]):NativeRow=>({id:`drug-ambrosia-${key}`,label:`Ambroisie : ${label}`,input:{value:String(ambrosia[key]*scale),kind:'number',onCommit:value=>{const n=Number(value);if(!Number.isFinite(n)||n<min||n>max||key==='takeToInventory'&&!Number.isInteger(n))throw Error(`Valeur attendue entre ${min} et ${max}.`);ambrosia={...ambrosia,[key]:n/scale};}}})),
   ]:[]),
   ...(withCoreDrugs?[
-   row('drug-core','Drogues',undefined,undefined,CORE_DRUG_ITEMS_395.map(item=>button('drug-select-'+item,CORE_DRUGS_395[item].label,()=>{selectedCoreDrug=item;open(make());},{active:selectedCoreDrug===item}))),
+   row('drug-core','Drogues',undefined,undefined,availableDrugs.map(item=>button('drug-select-'+item,CORE_DRUGS_395[item].label,()=>{selectedCoreDrug=item;open(make());},{active:selectedCoreDrug===item}))),
    ...booleans.map(([key,label])=>row('drug-core-'+key,label,undefined,undefined,[button('drug-core-'+key+'-toggle',coreDrugs395[selectedCoreDrug][key]?'Oui':'Non',()=>{const entry=coreDrugs395[selectedCoreDrug];entry[key]=!entry[key];open(make());},{active:coreDrugs395[selectedCoreDrug][key]})])),
    ...numbers.filter(([key])=>key!=='takeToInventory').map(([key,label,scale,min,max]):NativeRow=>({id:'drug-core-'+key,label,input:{value:String(coreDrugs395[selectedCoreDrug][key]*scale),kind:'number',onCommit:value=>{const n=Number(value);if(!Number.isFinite(n)||n<min||n>max)throw Error('Valeur hors limites.');coreDrugs395[selectedCoreDrug][key]=n/scale;}}})),
   ]:[]),

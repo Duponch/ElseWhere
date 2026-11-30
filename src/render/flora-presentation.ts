@@ -10,10 +10,10 @@ import {isDeadStump382} from '../sim/native-special-plants-382';
 
 const FLORA_COLORS={cocoa:0x63824d,'burned-stump':0x302b26,'chopped-stump':0x8b6d47,'smashed-stump':0x6a4f36,ambrosia:0x77934d,glowstool:0xa79583,agarilux:0xb6a1bc,bryolux:0x7b8eaa,pine:0x47684c,birch:0x8fa467,oak:0x57754d,poplar:0x849752,drago:0x728966,saguaro:0x698661,agave:0x839c89,moss:0x718356,grass:0x929357,'tall-grass':0x7d8a4f,brambles:0x556648,'berry-bush':0x677b55,'healroot-wild':0x829b74,'alocasia':0x789c80,'astragalus':0xb2a6bd,'bush':0x687c58,'chokevine':0x69745a,'clivia':0x9c9a72,'dandelion':0xc6b567,'pincushion-cactus':0x88a381,'rafflesia':0xb67874,'low-shrub':0x879573,'bamboo':0x899c66,'cecropia':0x729977,'cypress':0x678c76,'maple':0xaa986b,'palm':0x8da170,'teak':0x65816b,'willow':0x8fa58a};
 export const BLIGHT_COLOR=0xa26b32;
-export const floraColor=(r:Resource):number=>r.blight?BLIGHT_COLOR:r.kind==='psychoid'?0x809256:r.kind==='tinctoria'?0xb885be:FLORA_COLORS[isMedicinalPlant(r)?'healroot-wild':r.species??'berry-bush'];
+export const floraColor=(r:Resource):number=>r.blight?BLIGHT_COLOR:(r.kind==='psychoid'||r.kind==='smokeleaf')?0x809256:r.kind==='tinctoria'?0xb885be:FLORA_COLORS[isMedicinalPlant(r)?'healroot-wild':r.species??'berry-bush'];
 export const isClusterPlantSpecies=(species:Resource['species']):boolean=>species==='grass'||species==='tall-grass';
 export const floraTreeHeight=(r:Resource):number=>r.species==='saguaro'?2.2:r.species==='drago'?3.25:r.species==='pine'?4.6:r.species==='poplar'?4.3:r.species==='bamboo'?3.4:r.species==='palm'?4.5:r.species==='cypress'?4.8:r.species==='willow'?3.6:3.8;
-export const hydroponicFloraHeight=(world:World,r:Resource):number=>(r.kind==='healroot'||r.kind==='tinctoria'||r.kind==='psychoid')&&hydroponicBasinAt(world,r)?HYDROPONIC_SUPPORT_HEIGHT:0;
+export const hydroponicFloraHeight=(world:World,r:Resource):number=>(r.kind==='healroot'||r.kind==='tinctoria'||(r.kind==='psychoid'||r.kind==='smokeleaf'))&&hydroponicBasinAt(world,r)?HYDROPONIC_SUPPORT_HEIGHT:0;
 export const floraIdentity=(world:World,r:Resource,appearance?:NaturalObservation):string=>{
   const support=hydroponicFloraHeight(world,r);
   return `${r.kind}:${r.x}:${r.z}:${r.stone??''}:${r.species??''}:${appearance?.size??floraSize(world,r)}:${isMedicinalPlant(r)&&(appearance?.leafless??plantLeafless(world,r))}${r.blight?':blight':''}${support?`:support=${support}`:''}`;
@@ -69,7 +69,7 @@ export function appendFlora(parts:FloraParts,world:World,r:Resource,turn:number,
         sx:.12,sy:.20,sz:.23,ry:angle,color:r.blight?BLIGHT_COLOR:0xa6b896});
     }
     add(parts.bushes,{y:.37,sx:.10,sy:.10,sz:.10,color:r.blight?0x68513a:0xb7a5b9});
-  } else if(r.kind==='tinctoria'||r.kind==='psychoid') {
+  } else if(r.kind==='tinctoria'||(r.kind==='psychoid'||r.kind==='smokeleaf')) {
     for(let i=0;i<3;i++){const a=turn+i*2.4,dx=.18*Math.sin(a),dz=.18*Math.cos(a);
       add(parts.blades,{dx,dz,y:.20,sx:.08,sy:.38,sz:.17,color:0x62915b,ry:a});
       add(parts.fruit,{dx,dz,y:.39,sx:1.3,sy:1.1,sz:1.3,color:0xb885be,key:fruit});}

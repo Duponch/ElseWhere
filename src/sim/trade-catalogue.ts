@@ -56,7 +56,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   hops:value(1.3,false),wort:value(2.5,false,{playerCanBuy:false,playerCanSell:false}),beer:value(12,false,{maxHitPoints:50}),
   pemmican:value(1.4),
   ...Object.fromEntries(CORE_DRUG_ITEMS_395.map(item=>[item,value(CORE_DRUGS_395[item].market,false,{maxHitPoints:50})])),
-  'psychoid-leaves':value(1.9),
+  'psychoid-leaves':value(1.9),'smokeleaf-leaves':value(1.6),
   chocolate:value(3,true),
   jade:value(5,false,{playerCanBuy:false,playerCanSell:false}),
   silver:value(1,true),wood:value(1.2),steel:value(1.9),gold:value(10),uranium:value(6),plasteel:value(9),cloth:value(1.5,true),'light-leather':value(1.9),'muffalo-wool':value(2.7),component:value(32,true),'advanced-component':value(200),

@@ -21,6 +21,8 @@ const recipeSkills:Readonly<Record<ProductionRecipe,ProductionRecipeSkill283|nul
  'smelt-slag':null,
  'make-spear':'crafting',
  'make-short-bow':'crafting',
+ 'make-wake-up':'intellectual','make-wake-up-bulk':'intellectual',
+ 'make-smokeleaf-joint':'cooking','make-psychite-tea':'cooking',
  'make-go-juice':'intellectual','make-yayo':'intellectual','make-flake':'intellectual',
  'make-go-juice-bulk':'intellectual','make-yayo-bulk':'intellectual','make-flake-bulk':'intellectual',
  'make-penoxycyline':'intellectual',
