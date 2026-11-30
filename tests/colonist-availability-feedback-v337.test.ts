@@ -46,9 +46,11 @@ function alertsUI(){
 }
 afterEach(()=>vi.unstubAllGlobals());
 
-test('an available team keeps the normal seven guide sections and existing idle targets',()=>{
+const guideSections=['work','storage','beds','food','cultivation','cooking','equipment','research'];
+
+test('an available team keeps the normal guide sections and existing idle targets',()=>{
   const w=camp();expect(readAvailabilityStatusAlerts(w)).toEqual([]);
-  expect(readFirstDayGuide(w)).toHaveLength(7);expect(work(w).action).toEqual({panel:'work'});
+  expect(readFirstDayGuide(w).map(section=>section.id)).toEqual(guideSections);expect(work(w).action).toEqual({panel:'work'});
   // Alerts lot A: Core Alert_ColonistsIdle waits for the first whole day.
   const later=structuredClone(w);later.tick=6000;
   expect(readStatusAlerts(later).find(row=>row.key==='idle')?.targets).toEqual(w.pawns.map(p=>actorNotificationTarget(p.id)));
@@ -145,7 +147,7 @@ test('away alert keyboard activation opens the real view and never focuses a sta
 });
 test('guide action updates on the same keyed row and reset releases its callback',()=>{
   const host=new NodeFixture(),actions:FirstDayGuideAction[]=[],guide=createFirstDayGuide(host as unknown as HTMLElement,{onAction:a=>actions.push(a)}),w=away();
-  guide.setActive(true);guide.update(w);expect(actions).toEqual([]);expect(host.children).toHaveLength(7);
+  guide.setActive(true);guide.update(w);expect(actions).toEqual([]);expect(host.children).toHaveLength(guideSections.length);
   const row=host.children[0]!,button=row.children[3]!;row.open=true;button.onclick!();expect(actions[0]).toEqual({panel:'world',worldTab:'individual'});
   guide.update(camp());expect(host.children[0]).toBe(row);expect(row.open).toBe(true);expect(row.children[3]).toBe(button);
   button.onclick!();expect(actions[1]).toEqual({panel:'work'});guide.reset();expect(button.onclick).toBeNull();guide.dispose();
