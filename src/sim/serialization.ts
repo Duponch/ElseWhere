@@ -135,6 +135,7 @@ import {validDeveloperBills381} from './developer-bills-381.ts';
 import {validTuqueCatalogueTransport,validTuqueCatalogueDomains} from './tuque-catalogue-save.ts';
 import {validDevilstrandTransport358} from './devilstrand-358.ts';
 import {validSpecialTextileTransport383} from './special-textiles-383.ts';
+import {validShieldImpact397} from './shield-impact-397.ts';
 import {validReconCatalogueTransport} from './recon-catalogue-save.ts';
 import {isConstructionLightPlant,constructionFinalWipesPlants} from './construction-plants.ts';
 import {validateTreeTransport,registerTreeThingIds,validTreeJobShape,validPlantTargetShape} from './tree-transfer-save.ts';
@@ -665,7 +666,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   }
   if(!errors.length&&!validStockpileZones(input as unknown as World,version))errors.push('Invalid or future stockpile zone identity/policy.');
   const events = input.events as unknown[];
-  if (events.length > 80 || events.some(item => !record(item) || !integer(item.tick, 0, input.tick as number) || !oneOf(item.type, ['job', 'need', 'command']) || typeof item.message !== 'string' || item.message.length > 240)) errors.push('Invalid event log.');
+  if (events.length > 80 || events.some(item => !record(item) || !integer(item.tick, 0, input.tick as number) || !oneOf(item.type, ['job', 'need', 'command']) || typeof item.message !== 'string' || item.message.length > 240||Object.hasOwn(item,'shieldImpact397')&&!validShieldImpact397(item.shieldImpact397,version,Number(item.tick),Number(input.width),Number(input.height),Number(input.nextId)))) errors.push('Invalid event log.');
   if (version >= 8 && !errors.length) errors.push(...validateFarming(input, size, ids));
   if(!errors.length)errors.push(...validateSnowTransport(input as unknown as World,version),...validateTemperature(input as unknown as World,version));
   if(!errors.length)errors.push(...validateWorkProgress(input as unknown as World,version));

@@ -5,17 +5,17 @@ import { resolveUnarmoredBullet,validateUnarmoredBullet,type UnarmoredBullet,typ
 import { createMedicalRecord } from './injury-state.ts';
 import { healthRandom,reconcilePawnHealth,updatePawnHealth } from './health.ts';
 import { notifyVisitorImpact389 } from './visitor-hostility-384.ts';
-import type { Pawn,World } from './types.ts';
+import type { Cell,Pawn,World } from './types.ts';
 
 /** Damage producer only. No command, projectile emission or target acquisition.
  * Call on the impact tick. Apparel protection is transactional; implants and incoming
  * damage modifiers remain outside the implemented scope. */
-export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:UnarmoredBullet,penetration=0,source?:{launcherKey:string;intendedKey:string|null;core:number}):BulletImpactResult|null {
+export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:UnarmoredBullet,penetration=0,source?:{launcherKey:string;intendedKey:string|null;core:number},from?:Cell):BulletImpactResult|null {
   validateUnarmoredBullet(hit);
   if(world.schemaVersion<54)throw new Error('Bullet impact requires schema 54');
   if(!world.pawns.includes(pawn))throw new Error('Impact target is not in this world');
   if(pawn.state==='dead'||!hit.damage)return null;
-  if(world.schemaVersion>=396&&receiveShieldHit396(world,pawn,hit.damage,'ranged',source?.core)==='absorbed')return null;
+  if(world.schemaVersion>=396&&receiveShieldHit396(world,pawn,hit.damage,'ranged',source?.core,from)==='absorbed')return null;
   if(!pawn.health||pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
   if(pawn.health?.death)return null;
   const randomState={rng:world.rng};

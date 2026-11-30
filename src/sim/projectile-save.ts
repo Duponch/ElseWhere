@@ -40,7 +40,7 @@ export function validWorldProjectile(value:unknown,world:Pick<World,'width'|'hei
     const a=value.arrival;if(!record(a)||!keys(a,['kind','targetKey','point','coreTick','effect'])||!integer(a.coreTick,1,total)||a.coreTick!==elapsed||!identity(a.targetKey,version)||!samePoint(bulletPosition(p.flight),a.point)||p.advancedAtCore<=(isCorePhysicalSchema297(version)?Math.floor((end-1)/10)*10:(world.tick-1)*CORE_TICKS_PER_LOCAL))return false;
     if(a.kind==='exit')return a.effect==='exit'&&a.targetKey===null&&p.flight.remainingCoreTicks===total-elapsed+1;
     if(a.kind!=='impact'||p.flight.remainingCoreTicks!==total-elapsed)return false;
-    return a.targetKey===null?a.effect==='ground':String(a.targetKey).startsWith('pawn:')?a.effect==='pawn':String(a.targetKey).startsWith('animal:')?version>=77&&a.effect==='animal':String(a.targetKey).startsWith('mech:')?version>=194&&a.effect==='mech':a.effect==='unsupported-object'
+    return a.targetKey===null?a.effect==='ground':String(a.targetKey).startsWith('pawn:')?(a.effect==='pawn'||version>=397&&a.effect==='shield'):String(a.targetKey).startsWith('animal:')?version>=77&&a.effect==='animal':String(a.targetKey).startsWith('mech:')?version>=194&&a.effect==='mech':a.effect==='unsupported-object'
       ||version>=67&&String(a.targetKey).startsWith('structure:')&&a.effect==='barrier'
       ||isSchema256Or257(version)&&String(a.targetKey).startsWith('starting-pod:')&&a.effect==='starting-pod'
       ||version>=193&&(['structure','pile','resource','packed'] as const).some(kind=>String(a.targetKey).startsWith(`${kind}:`)&&a.effect===kind);

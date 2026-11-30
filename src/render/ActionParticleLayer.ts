@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { attribute, exp, float, hash, int, ivec2, sin, cos, sqrt, texture, uint, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
-import type { Job, MaterialPile, Pawn, World } from '../sim/types';
+import type { Job, MaterialPile, Pawn, World, WorldEvent } from '../sim/types';
 import { TICKS_PER_SECOND } from '../sim/types';
 import type { WildAnimal } from '../sim/wildlife-state';
 import type { FireRecord } from '../sim/fire-rules';
@@ -142,6 +142,9 @@ export class ActionParticleLayer {
   private filthIndex: { source?: NonNullable<World['filth']>['items']; map: Map<number, NonNullable<World['filth']>['items'][number]> } = { map: new Map() };
   private resourceIndex: { source?: readonly World['resources'][number][]; map: Map<number, World['resources'][number]> } = { map: new Map() };
   private phaseSubjects297:{base:World;rows:ParticleSubject297[]}|undefined;
+  private shieldEventTail397:WorldEvent|undefined;
+  private shieldEventCore397=-1;
+  private shieldEventReady397=false;
   readonly phaseMetrics297={rows:0,skipped:0};
 
   constructor(private readonly clock: { readonly travelTime: { value: number } }) {
@@ -217,6 +220,7 @@ export class ActionParticleLayer {
   update(world: World, source: THREE.InstancedBufferGeometry | undefined, animals?: ActionParticleAnimals, phase?:ParticlePhase297): void {
     this.source = source;
     const lookup = this.lookup(world,phase), tick = world.tick;
+    this.adoptShieldEvents397(world.events);
     const previous = this.emitters;this.emitters = [];
     const base=phase?.base,held=this.phaseSubjects297;
     const sparse=!!(base&&held?.base===base&&readSnapshotChanges(base,base)!==undefined&&isActorPlaybackWorld435(base)&&isActorPlaybackWorld435(world)&&Object.isFrozen(world.pawns)&&world.pawns.length===held.rows.length&&world.pawns.every((p,i)=>p.id===held.rows[i]!.pawn.id)&&world.structures===base.structures&&world.wildlife===base.wildlife&&world.fires===base.fires&&world.tiles===base.tiles&&world.width===base.width&&world.height===base.height&&phase?.piles&&phase.jobs);
@@ -234,7 +238,7 @@ export class ActionParticleLayer {
       const memory = this.memories.get(pawn.id);
       const next = actionParticleEvents(memory, pawn, tick, lookup, this.found);
       if (!memory) this.memories.set(pawn.id, next);
-      for (const event of this.found) this.addEvent(event, pawn, row);
+      for (const event of this.found) this.addEvent(event, pawn.id, row);
       this.found.length = 0;
       const choice = actionParticleForPawn(pawn, lookup);
       const emitter=choice?{action:actionParticleIndex(choice.action),choice,row,seed:actorParticleSeed(pawn.id),stroke:actorStrokeOffset(pawn.id),startTick:-1,endTick:0}:undefined;
@@ -287,6 +291,7 @@ export class ActionParticleLayer {
     this.memories.clear();
     this.events.length = 0;
     this.phaseSubjects297 = undefined;
+    this.shieldEventTail397=undefined;this.shieldEventCore397=-1;this.shieldEventReady397=false;
     this.dirty = true;
   }
   prepareForCompile(): () => void {
@@ -296,11 +301,29 @@ export class ActionParticleLayer {
   }
   dispose(): void { this.atlas.dispose(); this.table.dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.source = undefined; }
 
-  private addEvent(event: ActionParticleEvent, pawn: Pawn, row: number): void {
+  private adoptShieldEvents397(rows:readonly WorldEvent[]):void {
+    const tail=rows.at(-1);
+    if(this.shieldEventReady397&&tail===this.shieldEventTail397)return;
+    const anchor=this.shieldEventTail397?rows.lastIndexOf(this.shieldEventTail397):-1,previous=this.shieldEventCore397;
+    for(let i=anchor+1;i<rows.length;i++){
+      const event=rows[i]!.shieldImpact397;
+      if(!event||anchor<0&&event.core<=previous)continue;
+      this.shieldEventCore397=Math.max(this.shieldEventCore397,event.core);
+      if(!this.shieldEventReady397)continue;
+      const radius=event.kind==='absorb'?.57:0;
+      this.addEvent({action:event.kind==='absorb'?'shield-absorb':'shield-break',tick:event.core/10,
+        tx:event.x+event.dx*radius,tz:event.z+event.dz*radius,tint:event.kind==='absorb'?0xbce8e5:0x8ed8cd},event.pawnId,-1,
+        {x:event.x,y:0,z:event.z,yaw:Math.atan2(event.dx,event.dz)});
+    }
+    this.shieldEventTail397=tail;this.shieldEventReady397=true;
+  }
+
+  private addEvent(event: ActionParticleEvent, pawnId:number, row: number, pose?:CachedActorPose): void {
     const index = actionParticleIndex(event.action), spec = ACTION_PARTICLES[index - 1]!;
     const life = Math.max(...spec.channels.map(c => c.life));
     this.events.push({ action: index, choice: { action: event.action, tx: event.tx, tz: event.tz, ty: event.ty, tint: event.tint }, row,
-      seed: actorParticleSeed(pawn.id * 31 + Math.round(event.tick)), stroke: 0, startTick: event.tick, endTick: event.tick + (life + .25) * TICKS_PER_SECOND });
+      seed: actorParticleSeed(pawnId * 31 + Math.round(event.tick)), stroke: 0, startTick: event.tick, endTick: event.tick + (life + .25) * TICKS_PER_SECOND,
+      ...(pose?{pose}:{}) });
     // A burst of events (many pick-ups at once) cannot grow the pool.
     if (this.events.length > 64) this.events.shift();
     this.dirty = true;

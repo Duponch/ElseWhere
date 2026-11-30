@@ -75,6 +75,11 @@ export class AdditionalAudioEvents {
       for (let i = Math.max(0, start); i < world.events.length; i++) {
         const row = world.events[i]!;
         if (row.tick < this.tick) continue;
+        const shield=row.shieldImpact397;
+        if(shield){
+          emit(shield.kind==='absorb'?'combat.impact-metal':'building.collapse-metal',`shield:${shield.pawnId}:${shield.core}`,{x:shield.x+.5,z:shield.z+.5});
+          continue;
+        }
         const message = row.message;
         if (message.startsWith('Effondrement : ') || message.startsWith('Toit traversé : '))
           emit('building.roof-collapse', this.eventSerial++);

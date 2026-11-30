@@ -237,7 +237,7 @@ export interface Pawn extends Cell { /** Schema 351: the Strip job (strip-state-
   motion?: import('./movement.ts').TravelSegment | null;
   planCooldown: number;
 }
-export interface WorldEvent { tick: number; type: 'job' | 'need' | 'command'; message: string }
+export interface WorldEvent { tick: number; type: 'job' | 'need' | 'command'; message: string; shieldImpact397?:import('./shield-impact-397.ts').ShieldImpact397 }
 export interface World {
   /** Campaign test provenance, independent of the current developer preference. */
   developerTest381?:true;

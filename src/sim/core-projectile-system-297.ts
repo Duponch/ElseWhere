@@ -126,9 +126,11 @@ export function createCoreProjectileStepper297(world:World) {
     if(resource){if(!damageResource(world,resource,profile.damage,'bullet'))throw new RangeError('Cannot commit Bullet plant impact');impact();}
     if(pawn) {
       const source=world.schemaVersion>=389&&pawn.visitor?{launcherKey:p.flight.launcherKey,intendedKey:p.flight.intendedKey,core}:undefined;
-      const result=damageUnarmoredPawnWithBullet(world,pawn,{damage:profile.damage,...arrowHit326(p.weaponItem)},profile.armorPenetration,source);
+      const result=damageUnarmoredPawnWithBullet(world,pawn,{damage:profile.damage,...arrowHit326(p.weaponItem)},profile.armorPenetration,source,p.flight.origin);
       if(world.schemaVersion>=384&&world.schemaVersion<389&&pawn.visitor&&result&&p.flight.launcherKey.startsWith('pawn:'))notifyVisitorHarm384(world,pawn,world.pawns.find(actor=>actor.id===Number(p.flight.launcherKey.slice(5))),result.layers.reduce((sum,layer)=>sum+layer.severity/HP_UNIT,0));
-      applyBulletStagger(world,pawn,core,profile.stoppingPower);
+      const shield=result===null&&world.schemaVersion>=397?world.events.at(-1)?.shieldImpact397:undefined;
+      if(shield?.core===core&&shield.pawnId===pawn.id)p.arrival.effect='shield';
+      else applyBulletStagger(world,pawn,core,profile.stoppingPower);
       if(result?.layers.some(l=>l.severity>0))disturbance.damage(pawn,core,wasLying);
       // A fall can change posture, release a carried patient and drop objects.
       // Do not reuse a capture across the medical reconciliation.

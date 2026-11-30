@@ -186,6 +186,7 @@ export const PLACEMENT_RULES = {
   feet: 'Au sol devant l’acteur',
   'hit-target': 'Sur la cible touchée',
   'above-head': 'Au-dessus de l’acteur',
+  'shield-contact': 'Sur la bulle au point d’impact',
 } as const;
 export type PlacementRule = keyof typeof PLACEMENT_RULES;
 
@@ -369,6 +370,10 @@ export const ACTION_PARTICLES = Object.freeze([
     channels: [ch('speech', 1, 1, steady(2))] }),
   spec({ id: 'chitchat', label: 'Bavarder', group: 'Loisirs', placement: 'above-head', once: true, source: 'prise de parole confirmée par la simulation',
     channels: [ch('speech', 1, 1, ONCE)] }),
+  spec({id:'shield-absorb',label:'Absorber un projectile',group:'Combat',placement:'shield-contact',once:true,source:'impact absorbé par une ceinture',
+    channels:[ch('glint',1,1,ONCE,{size:[.50,.60],speed:[0,0],life:.40,fadeIn:.01}),ch('spark',5,5,ONCE,{speed:[.8,1.6],life:.42})]}),
+  spec({id:'shield-break',label:'Rupture du bouclier',group:'Combat',placement:'shield-contact',once:true,source:'décharge complète ou EMP',
+    channels:[ch('glint',1,1,ONCE,{size:[.92,1.06],speed:[0,0],life:.55,fadeIn:.01}),ch('spark',7,7,ONCE,{speed:[1.1,2],life:.55}),ch('dust',3,3,ONCE,{size:[.20,.32],life:.62,fadeOut:.40})]}),
 ] as const satisfies readonly ActionParticleSpec[]);
 export type ActionParticleId = typeof ACTION_PARTICLES[number]['id'];
 const ACTION_INDEX = new Map<string, number>(ACTION_PARTICLES.map((action, index) => [action.id, index + 1]));
@@ -669,6 +674,7 @@ export function placeActionParticles(rule: PlacementRule, pose: ParticlePose, ch
     case 'sleeper-head': return set(pose.x - fx * .7, pose.y + .58, pose.z - fz * .7, 0, 0);
     case 'animal-rest': return set(pose.x + fx * .35, pose.y + .5, pose.z + fz * .35, 0, 0);
     case 'patient': return set(tx, .66, tz, wx, wz, .5);
+    case 'shield-contact': return set(tx,pose.y+.75,tz,fx,fz,pose.y);
     case 'animal-body': return set(tx + wx * .2, .5, tz + wz * .2, wx, wz, 0);
     // Offset from the line between the two bodies, into the space beside
     // the hands. The rig would otherwise occlude both contact sprites.

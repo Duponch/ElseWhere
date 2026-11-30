@@ -2,7 +2,8 @@ import {effectiveCore297} from './core-phase-297.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {indexedWornShield396} from './pile-index.ts';
 import {projectedShield396,SHIELD_BELT_396} from './shield-belt-content-396.ts';
-import type {MaterialPile,Pawn,World} from './types.ts';
+import {reportShieldImpact397} from './shield-impact-397.ts';
+import type {Cell,MaterialPile,Pawn,World} from './types.ts';
 
 export function wornShield396(world:World,pawn:Pawn):MaterialPile|undefined {
   if(world.schemaVersion<396)return;
@@ -27,7 +28,7 @@ export function stopWearingShield396(world:World,pile:MaterialPile):void {
 
 /** Call before armor and anatomical damage. A shot that breaks a shield
  * is itself absorbed. EMP breaks the shield without absorbing the EMP. */
-export function receiveShieldHit396(world:World,pawn:Pawn,amount:number,kind:'ranged'|'blast'|'emp',atCore=effectiveCore297(world)):'absorbed'|'emp-break'|undefined {
+export function receiveShieldHit396(world:World,pawn:Pawn,amount:number,kind:'ranged'|'blast'|'emp',atCore=effectiveCore297(world),from?:Cell):'absorbed'|'emp-break'|undefined {
   if(pawn.state==='dead')return;
   const apparel=wornShield396(world,pawn)?.apparel,state=apparel?.shield396;
   if(!apparel||!state)return;
@@ -37,6 +38,7 @@ export function receiveShieldHit396(world:World,pawn:Pawn,amount:number,kind:'ra
   markPileContentWrite379(apparel).shield396=next<0
     ?{energy:0,resetTicks:SHIELD_BELT_396.resetTicks,atCore}
     :{energy:next,resetTicks:0,atCore,displayUntilCore:atCore+SHIELD_BELT_396.displayTicks};
+  if(world.schemaVersion>=397)reportShieldImpact397(world,pawn,atCore,next<0?'break':'absorb',from);
   return kind==='emp'?'emp-break':'absorbed';
 }
 

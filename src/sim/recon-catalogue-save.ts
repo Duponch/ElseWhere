@@ -12,7 +12,7 @@ export function validReconCatalogueTransport(value:unknown,version:number):boole
     if(!v||typeof v!=='object')return true;
     for(const [key,child] of Object.entries(v)){
       if(version<396&&(key==='shield396'||key==='shieldBelts'||key==='project'&&child==='shield-belts'))return false;
-      if(key==='psychoidBrewing'||key==='wakeUpProduction'||key==='project'&&(child==='psychoid-brewing'||child==='wake-up-production'))return false;
+      if(key==='shieldImpact397'||key==='psychoidBrewing'||key==='wakeUpProduction'||key==='project'&&(child==='psychoid-brewing'||child==='wake-up-production'))return false;
       if(version<395&&(key==='coreDrug395'||key==='coreDrugs395'||key==='drugs395'||key==='psychiteRefining'||key==='goJuiceProduction'))return false;
       if(['item','kind','ore','family','plant'].includes(key)&&typeof child==='string'&&futureItem(child))return false;
       if(key==='recipe'&&(version<396&&child==='make-shield-belt'||isDrugRecipe395(child)&&!drugRecipeInVersion395(child,version)||version<394&&child==='cloth-mask'||version<393&&(child==='make-marine-armor'||child==='make-marine-helmet')||version<241&&child==='make-recon-armor'))return false;
