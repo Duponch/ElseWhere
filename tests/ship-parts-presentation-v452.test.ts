@@ -6,6 +6,7 @@ import {shipHullParts276,SHIP_HULL_MODEL_BOUNDS_276} from '../src/render/ship-hu
 import {electricalParts} from '../src/render/electrical-parts';
 import {constructionPreviewParts} from '../src/render/construction-preview-parts';
 import {buildFurniture} from '../src/render/FurnitureLayer';
+import {decorateFurniturePlacements} from '../src/render/furniture-surface-design';
 import {buildJobMarkers} from '../src/render/JobLayer';
 import {ConstructionGhosts} from '../src/render/construction-ghosts';
 import {StructurePresentationSignature} from '../src/render/presentation-signatures';
@@ -45,10 +46,12 @@ test.each([0,1,2,3] as const)('original hull models in rotation%i use the same n
   models.push(...parts);
  }
  expect(electricalParts(w)).toEqual(models);
+ const decorated=decorateFurniturePlacements(w,models.map(p=>({...p})));
+ expect(decorated.some(p=>p.surfaceDesign!==undefined)).toBe(true);
  const preview=constructionPreviewParts(w,[{kind:'ship-beam',x:beam.x,z:beam.z,orientation,material:'steel'},{kind:'ship-engine',x:engine.x,z:engine.z,orientation,material:'steel'}]);
- expect(preview.boxes.map(shape)).toEqual(models.map(shape));expect(preview.rotatedBoxes).toEqual([]);
+ expect(preview.boxes.map(shape)).toEqual(decorated.map(shape));expect(preview.rotatedBoxes).toEqual([]);
  const group=new THREE.Group(),calls=new Map<string,Placement[]>();buildFurniture(w,group,false,{set:(_g:THREE.Group,name:string,value:Placement[])=>calls.set(name,value)} as unknown as BoxBatches);
- expect(calls.get('furniture')).toEqual(models);expect(group.children).toHaveLength(0);expect(w).toEqual(before);
+ expect(calls.get('furniture')).toEqual(decorated);expect(group.children).toHaveLength(0);expect(w).toEqual(before);
 });
 test('hull rendering and signatures depend on pose, not the clock, inventory or reactor lifecycle',()=>{
  const {w,beam}=fixture(),raw=new StructurePresentationSignature(),confirmed=new ConfirmedStructurePresentationSignature();

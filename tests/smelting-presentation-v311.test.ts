@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { createWorld } from '../src/sim/index';
 import { smeltingParts } from '../src/render/smelting-parts';
 import { buildFurniture } from '../src/render/FurnitureLayer';
+import { decorateFurniturePlacements } from '../src/render/furniture-surface-design';
 import { constructionPreviewParts } from '../src/render/construction-preview-parts';
 import { PawnLayer } from '../src/render/PawnLayer';
 import { itemCargoKind } from '../src/render/item-presentation';
@@ -47,11 +48,13 @@ test('completed machine and ghost use the same authored geometry in the existing
   buildFurniture(world,new THREE.Group(),false,{set:(_g:THREE.Group,name:string,parts:Placement[])=>batches.push({name,parts})} as unknown as BoxBatches);
   expect(batches.filter(b=>b.parts.some(p=>p.key===station.id))).toHaveLength(1);
   expect(batches.find(b=>b.parts.some(p=>p.key===station.id))!.name).toBe('furniture');
-  expect(batches.flatMap(b=>b.parts).filter(p=>p.key===station.id).map(({targetId,...p})=>p)).toEqual(parts.map(({targetId,...p})=>p));
+  const decorated=decorateFurniturePlacements(world,parts.map(p=>({...p,targetId:station.id})));
+  expect(decorated.some(p=>p.surfaceDesign!==undefined)).toBe(true);
+  expect(batches.flatMap(b=>b.parts).filter(p=>p.key===station.id)).toEqual(decorated);
   const preview=constructionPreviewParts({...world,structures:[]},[{kind:station.kind,x:station.x,z:station.z,orientation:0,material:'steel'}]);
   const strip=({key,targetId,...p}:Placement)=>p;
   const sorted=(p:Placement[])=>p.map(strip).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  expect(sorted([...preview.boxes,...preview.rotatedBoxes])).toEqual(sorted(parts));
+  expect(sorted([...preview.boxes,...preview.rotatedBoxes])).toEqual(sorted(decorated));
 });
 
 test('source weapon and recovered metal reuse resident cargo; work counter and TSL construction do not mutate the world',()=>{
