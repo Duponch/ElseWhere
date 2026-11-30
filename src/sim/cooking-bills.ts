@@ -67,6 +67,7 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   if(isPenoxycylineRecipe337(recipe)&&!isPenoxycyline337(version))return false;
   if(recipe==='make-recon-armor'&&version<241)return false;
   if(isDrugRecipe395(recipe)&&version<395)return false;
+  if(recipe==='make-shield-belt'&&version<396)return false;
   if(recipe==='cloth-mask'&&version<394)return false;
   if(recipe==='tuque'&&version<245)return false;
   if((recipe==='tshirt'||recipe==='jacket')&&version<312)return false;

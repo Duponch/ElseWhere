@@ -1,4 +1,5 @@
 import {planAnimalDeathExplosion256,isExplosiveAnimal256} from './animal-death-explosion-v256.ts';
+import {wornShield396} from './shield-belt-396.ts';
 import {animalExecutionPart256} from './animal-execution-v256.ts';
 import { storageCells,storageAt,storageCellAccepts } from './shelf-storage.ts';
 import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
@@ -41,7 +42,7 @@ export function designateHunt(w:World,c:HuntingCommand):CommandResult {
 }
 export function huntingWanted(w:World,p:Pawn,animalId?:number):boolean {
   return isColonist(p)&&workPriority(p,'hunt')>0&&!p.draft&&!medicallyStopped(p)&&pawnBody(p).capacities.manipulation>0
-    &&equippedWeapon(w,p)?.item!=='emp-launcher'&&isRangedWeaponItem(equippedWeapon(w,p)?.item)&&!!w.hunting?.targets.some(id=>(animalId===undefined||id===animalId)&&w.wildlife?.animals.some(a=>a.id===id&&allowedAreaAllows(w,p,a)&&!a.domestic&&a.state!=='dead')&&!w.pawns.some(o=>o.id!==p.id&&o.hunting?.animalId===id)&&(Number(w.schemaVersion)<378||!animalClaimed(w,id,p.id)));
+    &&equippedWeapon(w,p)?.item!=='emp-launcher'&&isRangedWeaponItem(equippedWeapon(w,p)?.item)&&!!w.hunting?.targets.some(id=>(animalId===undefined||id===animalId)&&w.wildlife?.animals.some(a=>a.id===id&&allowedAreaAllows(w,p,a)&&!a.domestic&&a.state!=='dead')&&!w.pawns.some(o=>o.id!==p.id&&o.hunting?.animalId===id)&&(Number(w.schemaVersion)<378||!animalClaimed(w,id,p.id)))&&!wornShield396(w,p);
 }
 /** Hunting seeks an unobstructed shot within 95% of weapon range, without
  * tactical cover scoring. All candidates share one bounded decision capture. */

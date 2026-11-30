@@ -63,6 +63,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(item==='minified-tree')return version>=235?150000:undefined;if(item==='wood')return version>=235?400:undefined;
   if(item.endsWith('-cloth-mask')&&version<394)return undefined;
   if(item.endsWith('-tuque')&&version<245)return undefined;
+  if(item==='shield-belt')return version>=396?3000:undefined;
   const fixed=FIXED[item];if(fixed!==undefined)return fixed;
   if(!isApparelItem(item))return undefined;
   const family=apparelFamily(item);return family?TEXTILE[family]:undefined;

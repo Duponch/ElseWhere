@@ -20,7 +20,7 @@ export const RESEARCH_MAP:Readonly<Record<string,DefMapping<ResearchProject>>>={
  ShipEngine:r('ship-engine'),ShipComputerCore:r('ship-computer'),ShipSensorCluster:r('ship-sensors'),
  Electricity:r('electricity'),PassiveCooler:r('passive-cooler'),
  Cocoa:r('cocoa'),ColoredLights:none('Lumières colorées : absentes.'),Mortars:none('Mortiers : absents.'),FoamTurret:none('Tourelle à mousse : absente.'),
- TransportPod:none('Capsules de transport : absentes.'),ShieldBelt:none('Ceinture bouclier : absente.'),HeavyTurrets:none('Tourelles lourdes : absentes.'),
+ TransportPod:none('Capsules de transport : absentes.'),ShieldBelt:r('shield-belts'),HeavyTurrets:none('Tourelles lourdes : absentes.'),
  Bionics:r('bionics'),SniperTurret:none('Tourelle de précision : absente.'),PsychoidBrewing:none('Psychoïde : absent.'),PsychiteRefining:r('psychite-refining'),
  WakeUpProduction:none('Wake-up : absent.'),GoJuiceProduction:r('go-juice-production'),WatermillGenerator:none('Moulin à eau : absent.'),SmokepopBelt:none('Ceinture fumigène : absente.'),
  FlatscreenTelevision:none('Télévision à écran plat : absente.'),MoisturePump:none('Pompe à humidité : absente.'),MultibarrelWeapons:none('Armes multicanons : absentes.'),

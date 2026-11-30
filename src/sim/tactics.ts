@@ -1,4 +1,5 @@
 import {shiftActorPath297} from './actor-path-source-297.ts';
+import {wornShield396} from './shield-belt-396.ts';
 import { assaultTarget,distanceSquared,hostileTo } from './affiliation.ts';
 import { automaticShotScore,chooseAutomaticTarget } from './automatic-targets.ts';
 import { candidateAccess } from './candidate-access.ts';
@@ -58,7 +59,7 @@ export function processTactics(world:World,p:Pawn,getBlocked:NavigationGrid,budg
   // Re-evaluation may cancel intention, never a recovery or committed edge.
   if(p.shooting?.stance?.phase==='cooldown'||p.melee?.strike){p.state='idle';return;}
   const weapon=equippedWeapon(world,p),queries=shootingQueries(world);
-  const range=weapon?.weapon&&!p.equipmentDropPending&&queries.body(p).capacities.manipulation>0?rangedWeaponProfile(weapon.item,weapon.weapon.quality)?.range??0:0;
+  const range=weapon?.weapon&&!p.equipmentDropPending&&queries.body(p).capacities.manipulation>0&&!wornShield396(world,p)?rangedWeaponProfile(weapon.item,weapon.weapon.quality)?.range??0:0;
   const expired=world.tick*10>=t.reviewAtCore;
   if(expired&&t.targetId!==null&&budget.remaining&&!p.planCooldown) {
     // Review is a new query, not an order to stop a still-valid pursuit.

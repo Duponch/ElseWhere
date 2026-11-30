@@ -70,6 +70,7 @@ function strip(value:unknown,version:number):void {
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
   if(version<394&&Array.isArray(o.allowed))o.allowed=o.allowed.filter(item=>item!=='chocolate');
+  if(version<396&&Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>item!=='shield-belt');
   if(version<395&&'beer' in o&&typeof o.name==='string')delete o.coreDrugs395;
   if(version<394&&Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>typeof item!=='string'||!item.endsWith('-cloth-mask'));
   if(version<393&&Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>item!=='marine-armor'&&item!=='marine-helmet');
@@ -180,7 +181,7 @@ export function stripFutureContent(value:unknown,version:number):void {
   if(version<352&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).letters352;
   // Schema 349: the lessons' record of a tutorial game.
   if(version<349&&value&&typeof value==='object'&&!Array.isArray(value)){const tutorial=((value as Record<string,{tutorial347?:Record<string,unknown>}>).gameProfile)?.tutorial347;if(tutorial)delete tutorial.lessons349;}
-  if(version<395)strip(value,version);
+  if(version<396)strip(value,version);
 }
 
 /** The reference for a number-only migration step from `version`: the same

@@ -70,6 +70,7 @@ export interface PileIndex {
   /** Chemical source identity only. Quantity and accessibility stay live. */
   readonly beerPiles:readonly MaterialPile[];
   readonly ambrosiaPiles:readonly MaterialPile[];
+  readonly shieldBelts396?:ReadonlyMap<number,MaterialPile>;
   readonly coreDrugPiles395?:readonly MaterialPile[];
   readonly joyFoodPiles394:readonly MaterialPile[];
 }
@@ -78,6 +79,7 @@ interface Entry extends PileIndex {
   generation:number;epoch:number;length:number;first:MaterialPile|undefined;last:MaterialPile|undefined;groundOutside:number;
   readonly groundAt:Map<number,MaterialPile[]>;readonly groundChunks:MaterialPile[];readonly groundMaterialFloors:MaterialPile[];readonly groundSlag:MaterialPile[];
   readonly wornOffsets:Map<number,number>;readonly undefinedWorn:Set<number>;readonly worn:Map<number,MaterialPile[]>;readonly equipment:Map<number,MaterialPile>;
+  shieldBelts396?:Map<number,MaterialPile>;
   coreDrugPiles395?:MaterialPile[];
   readonly beerPiles:MaterialPile[];readonly ambrosiaPiles:MaterialPile[];
   readonly joyFoodPiles394:MaterialPile[];
@@ -132,6 +134,7 @@ function add(e:Entry,piles:readonly MaterialPile[],from:number):void {
       }else e.groundOutside++;
     }else if(owner.type==='apparel'){
       if(Number.isInteger(owner.pawnId)){
+        if(p.item==='shield-belt')(e.shieldBelts396??=new Map()).set(owner.pawnId,p);
         const list=worn.get(owner.pawnId);if(list)list.push(p);else worn.set(owner.pawnId,[p]);
         const definition=Object.hasOwn(APPAREL,p.item)?APPAREL[p.item as ApparelItem]:undefined;
         if(definition)wornOffsets.set(owner.pawnId,(wornOffsets.get(owner.pawnId)??0)+definition.moveOffset);else undefinedWorn.add(owner.pawnId);
@@ -210,6 +213,13 @@ export function chemicalPiles383(world:World,item:'beer'|'ambrosia'):readonly Ma
 }
 /** `world.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===pawnId)`,
  * from the index inside a step (do not modify the returned list). */
+export function indexedWornShield396(world:World,pawnId:number):MaterialPile|undefined {
+ const index=pileIndex(world),belt=index?.shieldBelts396?.get(pawnId);
+ if(index&&!verifyPileIndex)return belt;
+ const scanned=world.piles.find(p=>p.item==='shield-belt'&&p.owner.type==='apparel'&&p.owner.pawnId===pawnId);
+ if(index&&belt!==scanned)pileIndexMismatch('shield belt');
+ return scanned;
+}
 export function wornPiles(world:World,pawnId:number):readonly MaterialPile[] {
   const index=Number.isInteger(pawnId)?pileIndex(world):undefined;
   const indexed=index?index.worn.get(pawnId)??NO_PILES:undefined;

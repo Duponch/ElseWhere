@@ -1,3 +1,4 @@
+import {maxShieldEnergy396,SHIELD_BELT_396} from '../../sim/shield-belt-content-396.ts';
 import {isConduitKind} from '../../sim/conduit-kinds-382.ts';
 /** Converts a read RimWorld save into an Elsewhere World at the current
  * schema, with no new field: what Elsewhere cannot hold is adapted or left
@@ -467,6 +468,12 @@ export function placeGear(ctx:ImportContext,t:RwsThing,owner:MaterialPile['owner
  const state=pile.apparel??pile.weapon;
  if(state){if(quality)state.quality=quality;if(t.hp!==undefined){const max=state.hitPoints;state.hitPoints=Math.max(1,Math.min(max,Math.round(t.hp)));}}
  if(quantity>1)for(const horn of w.piles.slice(before)){if(horn.item!=='thrumbo-horn'||!horn.weapon)continue;horn.weapon.hitPoints=pile.weapon!.hitPoints;if(t.forbidden&&horn.owner.type==='ground')setMaterialForbidden256(horn,true);}
+ if(pile.item==='shield-belt'&&pile.apparel&&w.schemaVersion>=396){
+  const atCore=ctx.save.ticksGame,resetTicks=Math.max(0,Math.min(SHIELD_BELT_396.resetTicks,Math.trunc(num(t.node,'ticksToReset')??0)));
+  const energy=resetTicks?0:Math.fround(Math.max(0,Math.min(maxShieldEnergy396(pile.apparel.quality),num(t.node,'energy')??0)));
+  const flash=num(t.node,'lastKeepDisplayTick'),displayUntilCore=flash===undefined?0:Math.trunc(flash)+SHIELD_BELT_396.displayTicks;
+  pile.apparel.shield396={energy,resetTicks,...owner.type==='apparel'?{atCore}: {},...owner.type==='apparel'&&displayUntilCore>atCore?{displayUntilCore}: {}};
+ }
  if(pile.apparel&&text(t.node,'wornByCorpse')==='True'&&'corpseWear284' in pile.apparel)pile.apparel.corpseWear284=true;
  importRwsGearExtras(ctx,t,pile);
  if(t.forbidden&&owner.type==='ground')setMaterialForbidden256(pile,true);

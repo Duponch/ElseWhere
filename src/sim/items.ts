@@ -106,6 +106,8 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'flak-pants':Object.freeze({label:'Pantalon pare-balles',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x707070}),
   'plasteel-flak-helmet':Object.freeze({label:'Casque pare-balles en plastacier',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0xa0b2b5}),
   'flak-helmet':Object.freeze({label:'Casque pare-balles',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x626d65}),
+  'shield-belt':Object.freeze({label:'Ceinture bouclier',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x757b70}),
+  'unfinished-shield-belt':Object.freeze({label:'Ceinture bouclier inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x757b70}),
   'marine-armor':Object.freeze({label:'Armure marine',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x7e8d79}),
   'marine-helmet':Object.freeze({label:'Casque marine',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x7e8d79}),
   'recon-armor':Object.freeze({label:'Combinaison de reconnaissance',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x879da4}),

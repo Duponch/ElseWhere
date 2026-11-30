@@ -1,3 +1,4 @@
+import {wornShield396} from './shield-belt-396.ts';
 import { activeThreat,distanceSquared,hostileTo,isColonist } from './affiliation.ts';
 import { violentWorkRefusal } from './colonist-backgrounds.ts';
 import { automaticShotScore,chooseAutomaticTarget } from './automatic-targets.ts';
@@ -32,7 +33,7 @@ export function considerAutomaticCombat(world:World,p:Pawn,budget:SearchBudget,a
   if(kind==='draft') {
     if(p.moveCooldown||p.path.length||p.draft!.queue.length||p.draft!.target&&distanceSquared(p,p.draft!.target)>0)return;
   } else if(p.hostilityResponse!=='attack'||p.flee||p.orders.active!==null||p.orders.queue.length||p.priorityWork||p.equipmentTask)return;
-  const weapon=equippedWeapon(world,p),profile=weapon?.weapon?rangedWeaponProfile(weapon.item,weapon.weapon.quality):undefined,range=profile?.range??8;
+  const weapon=equippedWeapon(world,p),profile=weapon?.weapon&&!wornShield396(world,p)?rangedWeaponProfile(weapon.item,weapon.weapon.quality):undefined,range=profile?.range??8;
   const radius=kind==='draft'?range:profile?Math.min(20,Math.max(2,range*.66)):8;
   const candidates=hostileCandidates(world,p,animalThreats).filter(t=>distanceSquared(p,t)<=radius*radius&&(isAnimalTarget(t)||!carrierOf(world,t.id))).sort((a,b)=>distanceSquared(p,a)-distanceSquared(p,b)||a.id-b.id);
   if(!candidates.length)return;

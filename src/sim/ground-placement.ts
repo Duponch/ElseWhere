@@ -1,3 +1,4 @@
+import {stopWearingShield396} from './shield-belt-396.ts';
 import { pileIndex,pileIndexMismatch,verifyPileIndex } from './pile-index.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {canMergeEggPile256,EMPTY_EGG_CONDITION_256} from './animal-egg-permission-v256.ts';
@@ -164,11 +165,12 @@ export function planGroundPlacement(world: World, quantity: number, origin: Cell
   return quantity===0?result:null;
 }
 /** Retains identity, including an interrupted meal that will be reserved again. */
-export function dropRetainingIdentity(world: World, pile: MaterialPile, origin: Cell): boolean {
+export function dropRetainingIdentity(world: World, pile: MaterialPile, origin: Cell,deferShieldDetach=false): boolean {
   const carrier=pile.owner.type==='pawn'?pile.owner.pawnId:undefined;
   const occupied=groundPileCells(world);
   const facts=world.structures.some(s=>s.shelf)?createGroundCapacityReader(world):undefined;
   const cell=nearbyGround(world,origin).find(c=>!occupied.has(c.z*world.width+c.x)&&groundCapacity(world,c,pile,carrier,undefined,facts)>=pile.quantity);
   if(!cell) return false;
+  if(!deferShieldDetach&&pile.item==='shield-belt'&&pile.owner.type==='apparel')stopWearingShield396(world,pile);
   assignPileOwner(pile,{type:'ground',...cell}); return true;
 }

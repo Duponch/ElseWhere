@@ -1,3 +1,4 @@
+import {receiveShieldHit396} from './shield-belt-396.ts';
 import { isIedTrapKind357 } from './ied-traps-357.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -107,7 +108,13 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,read
       const amount=projectileProfile('emp-launcher',wave.emp.quality)!.damage;
       for(const t of snapshot){
         if(affected.has(t.key)||altitude(t.key)<full)continue;
-        const id=idOf(t.key),target=t.key.startsWith('mech:')?w.mechanoids?.find(m=>m.id===id)
+        const id=idOf(t.key);
+        if(w.schemaVersion>=396&&t.key.startsWith('pawn:')){
+          const pawn=w.pawns.find(p=>p.id===id);
+          if(pawn&&receiveShieldHit396(w,pawn,amount,'emp',core)){affected.add(t.key);invalidate();}
+          continue;
+        }
+        const target=t.key.startsWith('mech:')?w.mechanoids?.find(m=>m.id===id)
           :t.key.startsWith('structure:')?structureById(w,id):undefined;
         if(target&&applyEmpEffect(w,target,amount,core)){affected.add(t.key);invalidate();}
       }

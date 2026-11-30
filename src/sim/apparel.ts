@@ -1,3 +1,4 @@
+import {startWearingShield396} from './shield-belt-396.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {orderedTargetClaimed378} from './order-types.ts';
@@ -40,7 +41,7 @@ export function processApparel(world:World,pawn:Pawn,pile:MaterialPile,context:N
     if(dropRetainingIdentity(world,pile,pawn)){delete pile.apparel!.forced;markPileContentWrite379(pile.apparel!).forbidden=true;report(world,`${pawn.name} retire ${apparelLabel(pile)}.`);}
     else report(world,`${pawn.name} conserve ${apparelLabel(pile)} : aucun dépôt disponible.`);
   } else if(!wornApparel(world,pawn).some(p=>conflictsWith(p,pile))) {
-    assignPileOwner(pile,{type:'apparel',pawnId:pawn.id});delete markPileContentWrite379(pile.apparel!).forbidden;if(task.automatic)delete pile.apparel!.forced;else pile.apparel!.forced=true;report(world,`${pawn.name} porte ${apparelLabel(pile)}.`);
+    assignPileOwner(pile,{type:'apparel',pawnId:pawn.id});if(pile.item==='shield-belt')startWearingShield396(world,pile);delete markPileContentWrite379(pile.apparel!).forbidden;if(task.automatic)delete pile.apparel!.forced;else pile.apparel!.forced=true;report(world,`${pawn.name} porte ${apparelLabel(pile)}.`);
   }
   releaseWork(world,pawn);
 }

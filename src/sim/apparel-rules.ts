@@ -11,6 +11,7 @@ import type {ItemId} from './items.ts';
 import {SCHEMA_VERSION,type MaterialPile,type Pawn,type World} from './types.ts';
 
 export interface ApparelState {
+  shield396?:import('./shield-belt-content-396.ts').ShieldBeltState396;
   /** False is a documented new birth; true is corpse wear; absence stays unknown. */
   corpseWear284?:boolean;
   /** Actual prospective MakeThing ColorGenerator outcome, not a texture sample. */
@@ -56,8 +57,8 @@ export const apparelMaterial=(pile:Pick<MaterialPile,'item'|'apparel'>):ApparelM
 export const apparelFamily=(item:ApparelItem):ApparelFamily|undefined=>APPAREL[item].family;
 export const wornApparel=(world:World,pawn:Pawn):MaterialPile[]=>world.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===pawn.id);
 export const apparelLabel=(pile:MaterialPile):string=>`${apparelDefinition(pile).label} (${QUALITY_LABELS[pile.apparel!.quality]})`;
-export const newApparelState=(item:ApparelItem,material:ApparelMaterial|undefined=APPAREL[item].material,version:number=SCHEMA_VERSION):ApparelState=>({
-  quality:'normal',hitPoints:APPAREL[item].hitPoints,...material===undefined?{}:{material},...isSchema284OrLater(version)?{corpseWear284:false}:{},
+export const newApparelState=(item:ApparelItem,material:ApparelMaterial|undefined=APPAREL[item].material,version:number=SCHEMA_VERSION,atCore?:number):ApparelState=>({
+  quality:'normal',hitPoints:APPAREL[item].hitPoints,...item==='shield-belt'&&version>=396?{shield396:{energy:0,resetTicks:0,...atCore===undefined?{}:{atCore}}}:{},...material===undefined?{}:{material},...isSchema284OrLater(version)?{corpseWear284:false}:{},
 });
 export const hasApparelParts=(pawn:Pawn,pile:MaterialPile):boolean=>apparelDefinition(pile).coverage.parts.some(p=>!pawn.health||!partMissing(pawn.health,p));
 export const conflictsWith=(a:MaterialPile,b:MaterialPile):boolean=>!apparelCompatible(apparelDefinition(a).coverage,apparelDefinition(b).coverage);

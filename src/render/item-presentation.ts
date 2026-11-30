@@ -14,6 +14,7 @@ import type {Placement} from './primitives';
  * The resident cargo geometry gains no vertex and every older item keeps its
  * cargo kind (new kinds would also reach the tree cargo kinds at 600). */
 const MARINE_CARGO:Readonly<Partial<Record<ItemId,ItemId>>>=Object.freeze({
+ 'shield-belt':'flak-vest','unfinished-shield-belt':'flak-vest',
  'marine-armor':'recon-armor','marine-helmet':'recon-helmet',
  'unfinished-marine-armor':'recon-armor','unfinished-marine-helmet':'recon-helmet',
  chocolate:'pemmican',
@@ -200,7 +201,8 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
     add('item-vest',0,.13,0,.65,.24,.68,color);for(const side of [-1,1]){box(side*.28,.20,-.16,.21,.14,.24);box(side*.18,.08,.36,.24,.11,.28);}box(0,.27,.04,.22,.035,.29,0xb6bba7);
   }else if(item.endsWith('-simple-helmet')||item==='unfinished-simple-helmet'){
     add('item-helmet',0,.15,0,.39,.30,.37,color);add('item-disc',0,.04,.01,.46,.025,.40,color);box(0,.18,.13,.025,.18,.10,0xb6bba7);
-  }else if(definition.kind==='apparel'||/^unfinished-(shirt|pants|tribalwear|duster|parka|tuque|flak|recon|marine|cowboy-hat|bowler-hat|cloth-mask)/.test(item)){
+  }else if(definition.kind==='apparel'||/^unfinished-(shirt|pants|tribalwear|duster|parka|tuque|flak|recon|marine|shield-belt|cowboy-hat|bowler-hat|cloth-mask)/.test(item)){
+    if(item.endsWith('shield-belt')){box(0,.047,0,.35,.07,.29,color);box(0,.099,.04,.15,.045,.15,0x82ab99);return centreItemParts(parts);}
     if(item.endsWith('cloth-mask')){box(0,.05,0,.33,.075,.23,color);box(0,.075,0,.24,.04,.22,color);return centreItemParts(parts);}
     if(item.endsWith('tuque')){add('item-helmet',0,.15,0,.36,.27,.34);add('item-disc',0,.045,0,.41,.07,.38);return centreItemParts(parts);}
     // Schema 353: a low crown on a wide brim; a tall round crown on a narrow one.

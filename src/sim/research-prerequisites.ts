@@ -65,6 +65,7 @@ export const RESEARCH_PREREQUISITES:Readonly<Record<ResearchProject,ResearchPrer
   'advanced-fabrication':of(['fabrication']),
   cryptosleep:of(['multi-analyzer']),
   'recon-armor':of(['fabrication'],['complex-clothing']),
+  'shield-belts':of(['microelectronics'],['complex-clothing']),
   'marine-armor':of(['recon-armor'],['complex-clothing']),
   'ship-basics':of(['advanced-fabrication']),
   'ship-cryptosleep':of(['ship-basics'],['cryptosleep']),
@@ -104,6 +105,7 @@ export const RESEARCH_PARENT_LABELS:Readonly<Record<ResearchParent,string>>=Obje
   'deep-drilling':'Forage profond','ground-scanner':'Scanner de sol','medicine-production':'Production de médicaments',
   'long-range-mineral-scanner':'Scanner minéral longue portée','precision-rifling':'Rayures de précision','multi-analyzer':'Multi-analyseur',
   'vitals-monitor':'Moniteur vital',fabrication:'Fabrication','advanced-fabrication':'Fabrication avancée',cryptosleep:'Cryptosommeil',
+  'shield-belts':'Boucliers',
   'recon-armor':'Armure de reconnaissance','marine-armor':'Armure marine','ship-basics':'Construction de vaisseau','ship-cryptosleep':'Caisson spatial',
   'ship-reactor':'Réacteur stellaire','ship-engine':'Moteur Johnson–Tanaka','ship-computer':'Ordinateur de vaisseau','ship-sensors':'Ensemble de capteurs',
 });

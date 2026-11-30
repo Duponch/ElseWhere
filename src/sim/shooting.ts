@@ -1,3 +1,4 @@
+import {wornShield396} from './shield-belt-396.ts';
 import {aimedWarmup361} from './shooting-traits-361.ts';
 import {aimingDelayFactor361,shootingAccuracyOffset361} from './traits.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -44,6 +45,7 @@ export function shotPlan(world:World,pawn:Pawn,targetId:number,queries:Queries,a
   const refusal=violentWorkRefusal(pawn);if(refusal)return {reason:refusal} as const;
   if(!pawn.draft&&isColonist(pawn)&&automatic!=='response'&&!huntingPermission(world,pawn,targetId)||automatic&&!automaticPermission(pawn,automatic)||medicallyStopped(pawn)||pawn.state==='sleeping'||pawn.need&&automatic!=='response'||pawn.collapsePending||queries.carried(pawn.id))return {reason:'Le tireur doit être mobilisé, éveillé et capable de tirer.'} as const;
   if(!queries.stands()(pawn))return {reason:'Le colon doit terminer le franchissement avant de viser.'} as const;
+  if(world.schemaVersion>=396&&wornShield396(world,pawn))return {reason:'La ceinture bouclier empêche le tir.'} as const;
   const weapon=equippedWeapon(world,pawn);
   if(!weapon?.weapon||!isRangedWeaponItem(weapon.item)||pawn.equipmentDropPending||queries.body(pawn).capacities.manipulation<=0)return {reason:'Aucune arme à distance utilisable en main.'} as const;
   if(pawn.shooting?.order?.hunt&&weapon.item==='emp-launcher')return {reason:'Le lanceur EMP ne blesse pas les animaux : une arme de chasse est nécessaire.'} as const;
@@ -193,6 +195,7 @@ function continueBurst340(world:World,pawn:Pawn,core:number,queries:Queries):voi
     const burst=profile?.burst;
     if(!weapon||!profile||!burst){stance.burst.shotsLeft=0;return;}
     if(core<burstNextShotCore340(stance,burst))return;
+    if(wornShield396(world,pawn)){delete pawn.shooting;return;}
     const target=combatTarget(world,stance.burst.targetId);
     const line=target&&target.state!=='dead'&&target.id!==pawn.id&&!queries.carried(target.id)
       ?findShotLine(queries.grid(),pawn,{cell:target,leans:!isAnimalTarget(target)&&!['downed','resting','sleeping'].includes(target.state)},profile.range):undefined;

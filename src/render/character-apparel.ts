@@ -18,12 +18,19 @@ export function visibleHairMask(hair:number,headgear:number,hood=false):number {
   return headgear===0?hair:hair&((1<<6)|(1<<8)|(1<<9));
 }
 
+const shieldProjections396=new WeakMap<ReadonlyMap<number,readonly MaterialPile[]>,MaterialPile[]>();
+const noShields396:readonly MaterialPile[]=Object.freeze([]);
+export const projectedShieldPieces396=(apparel:ReadonlyMap<number,readonly MaterialPile[]>):readonly MaterialPile[]=>shieldProjections396.get(apparel)??noShields396;
+
 /** One snapshot projection for map and portraits; no render-owned inventory. */
 export function apparelProjection(world:World):ReadonlyMap<number,readonly MaterialPile[]> {
   const result=new Map<number,MaterialPile[]>();
+  let shields:MaterialPile[]|undefined;
   for(const pile of world.piles)if(pile.owner.type==='apparel'){
+    if(pile.item==='shield-belt')(shields??=[]).push(pile);
     const list=result.get(pile.owner.pawnId)??[];list.push(pile);result.set(pile.owner.pawnId,list);
   }
+  if(shields)shieldProjections396.set(result,shields);
   return result;
 }
 export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
@@ -96,6 +103,7 @@ export const APPAREL_CARGO:Readonly<Record<ApparelItem,number>>=Object.freeze({
   'muffalo-wool-parka':58,
   'flak-helmet':59,
   'flak-pants':84,'plasteel-flak-helmet':85,
+  'shield-belt':itemCargoKind('shield-belt'),
   'marine-armor':itemCargoKind('marine-armor'),'marine-helmet':itemCargoKind('marine-helmet'),
   'recon-helmet':72,'recon-armor':81,'cloth-tuque':82,'muffalo-wool-tuque':83,
   'cloth-shirt':22,'flak-vest':23,'cloth-tribalwear':26,'light-leather-shirt':31,'light-leather-tribalwear':32,

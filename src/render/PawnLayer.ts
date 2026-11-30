@@ -55,6 +55,9 @@ import {macePositionNode269} from './mace-pose269';
 import {MACE_ITEMS_269,isMaceItem269,maceColor269} from '../sim/mace-content-269';
 import { doorAt } from '../sim/door-rules';
 import { furnitureSurfaces } from './furniture-motion';
+import {ShieldBeltLayer396} from './ShieldBeltLayer396';
+import {shieldBubbleEnergy396} from '../sim/shield-belt-396';
+import {projectedShieldPieces396} from './character-apparel';
 import { pawnPresentationPose } from './pawn-presentation';
 import { headingAt,turnToward,TURN_TICKS,TURN_SECONDS,type TurnHeading } from './turn-presentation';
 import { pawnWorkPose,pasteCollectionSource,workApproach,meleeApproach,WORK_ACTIVITY,WORK_POSE,WORK_SWING,CROUCH_PLANE,MELEE_SWING_SECONDS } from './work-presentation';
@@ -275,6 +278,7 @@ export function retainedHumanCorpseOffsets(world:World):ReadonlyMap<number,{x:nu
 }
 
 export class PawnLayer {
+  private shieldBelts396?:ShieldBeltLayer396;
   private readonly graphics=currentGraphicsStyle();
   /** Shared anatomy/rig; the graphics context selects surface treatment only. */
   private readonly referenceRig=true;
@@ -295,6 +299,7 @@ export class PawnLayer {
   private workToolJobs=new Map<number,Job>();
   private fullPreparation297:PhasePreparation297|undefined;
   private phaseReuse297:PhasePreparation297|undefined;
+  private phaseShieldPiles396:ReadonlyMap<number,Readonly<MaterialPile>|null>|undefined;
   private phaseNative297=false;
   private phaseJobLookup297:ReadonlyMap<number,Job>|undefined;
   private phasePileSource297:((id:number)=>number|undefined)|undefined;
@@ -1611,6 +1616,7 @@ export class PawnLayer {
       this.animationCache.reconcile(i,p.id,[posture,shape.getX(i),shape.getY(i),shape.getZ(i),shape.getW(i),equipment.getX(i),equipment.getY(i),equipment.getZ(i),equipment.getW(i),owner?.type,owner?.type==='pawn'?owner.pawnId:undefined,patientOwners.get(i),...melee].join(':'));});
     for (const attr of [fromAttribute, toAttribute, motion]) attr.needsUpdate = true;
     if(!prepared)tint.needsUpdate=true;if(cargoChanged)cargo.needsUpdate=true;if(handoffFromChanged)handoffFrom.needsUpdate=true;if(handoffToChanged)handoffTo.needsUpdate=true;
+    this.updateShieldBelts396(world,apparel,indices,pawnsById,geometry);
     geometry.instanceCount = world.pawns.length;
     this.syncBodyInstances(geometry);
     (this.cargoMesh!.geometry as THREE.InstancedBufferGeometry).instanceCount = world.pawns.length;
@@ -1620,6 +1626,25 @@ export class PawnLayer {
     if(!prepared){this.pawnIds=world.pawns.map(p=>p.id);this.setSelected(this.selected);}
     this.playback435.prepare(world,world.pawns,true);this.bodyAtlasPublishedCount=world.pawns.length;this.bodyAtlasModelKey=this.humanModel?.key??'';if(this.observeBodyAtlasPoseAggregate(allRigid)||atlasChanged)this.bodyAtlas?.invalidate();
     if(!prepared)this.fullPreparation297={world,indices,pawnsById,bodies,retainedOffsets,apparel,gears,burning,carried,pileOwners,carriedBuckets,packedOwners,geometry,modelKey,animationKeys};
+  }
+
+  private updateShieldBelts396(world:World,apparel:ReadonlyMap<number,readonly MaterialPile[]>,indices:ReadonlyMap<number,number>,pawns:ReadonlyMap<number,Pawn>,geometry:THREE.BufferGeometry):void {
+    const shields=projectedShieldPieces396(apparel);
+    if(!shields.length){this.shieldBelts396?.clear();return;}
+    const layer=this.shieldBelts396??=new ShieldBeltLayer396(this.group,this,this.configure);
+    const core=world.tick*10+(world.phaseCore297??0);
+    layer.begin(shields.length);
+    for(const fullPiece of shields){
+      const delta=this.phaseShieldPiles396?.get(fullPiece.id);
+      const piece=delta===undefined?fullPiece:delta;
+      if(piece?.owner.type!=='apparel')continue;
+      const pawn=pawns.get(piece.owner.pawnId),index=indices.get(piece.owner.pawnId);
+      if(!pawn||index===undefined)continue;
+      const hostile=!!pawn.raid||!!pawn.visitor&&!!world.visitors?.groups.find(g=>g.id===pawn.visitor!.group)?.hostile;
+      const energy=shieldBubbleEnergy396(pawn,piece,core,hostile);
+      if(energy!==undefined)layer.add(geometry,index,energy);
+    }
+    layer.end();
   }
 
   /** A native frontier changes contact/pose/cargo only; its dependency fence
@@ -1642,9 +1667,9 @@ export class PawnLayer {
       else for(const pile of view.piles)if(pile.owner.type==='pawn'&&pile.owner.pawnId===owner)winner=pile;
       if(winner)prepared.carried.set(owner,winner);else prepared.carried.delete(owner);
     }
-    this.phaseReuse297=prepared;this.phaseNative297=nativePhasePose297(base,view,prepared.indices);this.phaseJobLookup297=jobs;this.phasePileSource297=source;
+    this.phaseReuse297=prepared;this.phaseNative297=nativePhasePose297(base,view,prepared.indices);this.phaseJobLookup297=jobs;this.phasePileSource297=source;this.phaseShieldPiles396=piles;
     try{this.update(view,this.blend.value,false,poses);this.fullPreparation297=prepared;}
-    finally{this.phaseReuse297=undefined;this.phaseNative297=false;this.phaseJobLookup297=undefined;this.phasePileSource297=undefined;}
+    finally{this.phaseReuse297=undefined;this.phaseNative297=false;this.phaseJobLookup297=undefined;this.phasePileSource297=undefined;this.phaseShieldPiles396=undefined;}
   }
 
   /** No appearance, surface, ownership or job reconstruction on an actor-only
@@ -1994,6 +2019,8 @@ export class PawnLayer {
   }
 
   dispose(): void {
+    this.shieldBelts396?.dispose();
+    this.shieldBelts396=undefined;
     this.playback435.clear();
     this.releaseFeatureRefresh?.();this.releaseFeatureRefresh=undefined;this.retireWearEffect();
     this.clearBodyPartUnions();

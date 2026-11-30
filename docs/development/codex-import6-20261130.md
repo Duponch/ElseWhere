@@ -113,4 +113,20 @@ Le test vérifie le choix du profil et les proportions de tête communes. Les ca
 
 ## Suite
 
-Restent le loisir physique du télescope, le joint de fumefeuille, le luciférium, le thé de psychite, le wake-up et les compléments cliniques et commerciaux des drogues. Les prochains équipements Core comprennent les ceintures boucliers, les tourelles à mousse et les autocanons. L’adaptation des lits royaux est conservée selon la limite demandée pour les extensions. Le masque appartient à la tenue et au catalogue au sol. Sa représentation sur le visage reste à faire. La phase de vapeur absente de la source et le biocodage gardent les limites déjà signalées.
+Restent le loisir physique du télescope, le joint de fumefeuille, le luciférium, le thé de psychite, le wake-up et les compléments cliniques et commerciaux des drogues. Les prochains équipements Core comprennent les tourelles à mousse et les autocanons. L’adaptation des lits royaux est conservée. Le masque appartient à la tenue et au catalogue au sol. Sa représentation sur le visage reste à faire. La phase de vapeur absente de la source et le biocodage gardent les limites déjà signalées.
+
+## Reprise 396 — ceintures boucliers
+
+`Apparel_ShieldBelt`, sa recherche et sa facture sortaient du catalogue à l’import. Les règles viennent de `Apparel_Belts`, `Stats_Apparel`, `CompShield` et `CompProperties_Shield` dans Core 1.6.4871. En partie native, Boucliers suit Microélectronique et Vêtements complexes. L’établi d’usinage utilise 50 aciers, 20 plastaciers et 2 composants. La valeur marchande normale est de 389,4. La charge maximale et la recharge varient avec la qualité. Les projectiles et les explosions physiques sont absorbés, y compris l’impact qui casse la bulle. L’EMP la casse sans être absorbé. Le porteur peut combattre en mêlée et le blocage du tir persiste pendant les 3 200 ticks Core de remise en service. La validation 395 précède la migration par le seul numéro.
+
+| Témoin | Famille | Repris / adaptés / perdus avant → après |
+|---|---|---|
+| Yes | Vêtements | 298 / 5 / 11 → 312 / 5 / 4 |
+| Yes | Recherches | 48 / 0 / 7 → 49 / 0 / 6 |
+| Yes | Production | 22 / 12 / 6 → 23 / 12 / 5 |
+| GeneratedSave | Vêtements | 108 / 7 / 22 → 112 / 7 / 20 |
+| GeneratedSave | Production | 82 / 71 / 66 → 83 / 71 / 65 |
+
+Test reste à 11 / 0 / 0 vêtements, 8 / 0 / 0 recherches et 0 / 0 / 0 productions. Les lignes supplémentaires de vêtements comprennent le pigment RGBA des neuf ceintures. La facture de GeneratedSave reste verrouillée en mode test explicite. Les trois témoins passent 600 ticks, 12 publications au total et leurs relectures, avec des empreintes sources identiques. Les tests synthétiques couvrent fabrication, équipement, tirs, EMP propagé par un vrai projectile, recharge, transfert, sauvegarde et migration 395.
+
+La recharge est dérivée de l’horloge quand elle est lue, avec moins de 840 additions flottantes dans le pire cas et un retour direct à saturation. L’index réutilise le passage qui recense les vêtements. Les décisions de combat et les impacts consultent une entrée par porteur. Le rendu lit les ceintures présentes lors des publications, transmet 56 octets d’attributs par bulle visible à capacité utile et interpole leur position sur le GPU. Le coût visible est de 80 triangles par bulle et d’un appel de dessin pour tout le lot. Le traitement CPU par image est inchangé. Les captures WebGPU de la scène publique Les Éclaircies, audio coupé, montrent le même colon sans ceinture, puis avec la bulle et après EMP. Le flash directionnel et les sons de Core restent à faire.

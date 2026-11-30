@@ -1,3 +1,5 @@
+import {effectiveCore297} from './core-phase-297.ts';
+import {startWearingShield396,stopWearingShield396} from './shield-belt-396.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {sourceReservationCandidates379} from './source-reservation-candidates-379.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -149,7 +151,7 @@ export function addMaterial(world: World, kind: MaterialKind, quantity: number, 
   }
   while (quantity > 0) {
     const moved = Math.min(limit, quantity);
-    appendPileEntries(world.piles,{ id: world.nextId++, kind, item, quantity: moved, owner: { ...owner },...copyPileCondition(condition), ...freshRot(item, world.tick),...kind==='weapon'&&isWeaponItem(item)?{weapon:newWeaponState(item)}:kind==='apparel'&&isApparelItem(item)?{apparel:newApparelState(item,undefined,world.schemaVersion)}:{}});
+    appendPileEntries(world.piles,{ id: world.nextId++, kind, item, quantity: moved, owner: { ...owner },...copyPileCondition(condition), ...freshRot(item, world.tick),...kind==='weapon'&&isWeaponItem(item)?{weapon:newWeaponState(item)}:kind==='apparel'&&isApparelItem(item)?{apparel:newApparelState(item,undefined,world.schemaVersion,item==='shield-belt'&&owner.type==='apparel'?effectiveCore297(world):undefined)}:{}});
     quantity -= moved;
   }
   refreshStock(world);
@@ -181,6 +183,12 @@ export function transferPile(world:World,pile:MaterialPile,owner:MaterialOwner):
   if((pile.kind==='corpse'||pile.kind==='mech-corpse')&&owner.type!=='ground'&&owner.type!=='pawn')return false;
   const carrier=pile.owner.type==='pawn'||animalHaulContents282(world,pile)&&pile.owner.type==='inventory'?pile.owner.pawnId:undefined;
   if(owner.type==='ground'&&groundCapacity(world,owner,pile,carrier)<pile.quantity)return false;
+  if(pile.item==='shield-belt'){
+    if(pile.owner.type==='apparel')stopWearingShield396(world,pile);
+    assignPileOwner(pile,{...owner});
+    if(owner.type==='apparel')startWearingShield396(world,pile);
+    refreshStock(world);return true;
+  }
   if(owner.type==='ground'&&shelfAt(world,owner)){
     let remaining=pile.quantity;
     for(const target of world.piles)if(target!==pile&&target.item===pile.item&&sameOwner(target.owner,owner)&&canMergeEggPile256(target,pile)){

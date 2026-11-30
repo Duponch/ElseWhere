@@ -1,3 +1,4 @@
+import {stopWearingShield396} from './shield-belt-396.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {isColonist} from './affiliation.ts';
 import {isAggressiveCrisis} from './aggressive-crisis.ts';
@@ -210,11 +211,11 @@ export function commitStrip351(w:World,t:StripTarget351):{ok:true;dropped:number
  const packs=(w.packed??[]).filter(p=>p.owner.type==='inventory'&&p.owner.pawnId===id);
  const moved:{target:{owner:MaterialPile['owner']};owner:MaterialPile['owner']}[]=[];
  const rollback=()=>{for(const m of moved.reverse())assignPileOwner(m.target,m.owner);};
- for(const pile of piles){const owner=pile.owner;if(!dropRetainingIdentity(w,pile,origin)){rollback();return {ok:false};}moved.push({target:pile,owner});}
+ for(const pile of piles){const owner=pile.owner;if(!dropRetainingIdentity(w,pile,origin,true)){rollback();return {ok:false};}moved.push({target:pile,owner});}
  for(const pack of packs){const owner=pack.owner,cell=furnitureDropCell(w,origin,id);if(!cell){rollback();return {ok:false};}assignPileOwner(pack,{type:'ground',...cell});moved.push({target:pack,owner});}
  for(const pile of piles){if(pile.owner.type!=='ground')continue;const was=moved.find(m=>m.target===pile)!.owner.type;
   if(was==='equipment'&&pile.weapon)delete markPileContentWrite379(pile.weapon).forbidden;
-  if(was==='apparel'&&pile.apparel){delete markPileContentWrite379(pile.apparel).forbidden;delete pile.apparel.forced;}}
+  if(was==='apparel'&&pile.apparel){if(pile.item==='shield-belt')stopWearingShield396(w,pile);delete markPileContentWrite379(pile.apparel).forbidden;delete pile.apparel.forced;}}
  return {ok:true,dropped:piles.length+packs.length};
 }
 /** The goodwill consequence, after a committed strip of a living member. */
