@@ -9,7 +9,7 @@ import {queryCookingBillStatus} from '../src/sim/cooking-diagnostics.ts';
 import {planCookingOrder} from '../src/sim/player-cooking.ts';
 import {addGroundMaterial,refreshStock} from '../src/sim/materials.ts';
 import {writeTestFileSync,testOutputPath} from './test-output.ts';
-import type {World,Command} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type World,type Command} from '../src/sim/types.ts';
 
 const accept=(w:World,c:Command)=>{const result=applyCommand(w,c);expect(result,JSON.stringify({command:c,result})).toMatchObject({ok:true});};
 const exact=(w:World)=>{expect(validateWorld(w)).toEqual([]);const raw=serializeWorld(w);expect(serializeWorld(deserializeWorld(raw))).toBe(raw);return raw;};
@@ -22,7 +22,7 @@ test('real gather, author work and output keep admission through policy changes,
  const save=(name:string)=>{writeTestFileSync(`${folder}/${name}-diagnostic.json`,JSON.stringify(w));const raw=exact(w);writeTestFileSync(`${folder}/${name}.json`,raw);checkpoints[name]={path:testOutputPath(`${folder}/${name}.json`),tick:w.tick,sha256:createHash('sha256').update(raw).digest('hex')};return raw;};
  const policy=(pawnId:number|null,skillMin=0,skillMax=20)=>accept(w,{type:'bill-worker-policy',structureId:station.id,billId:bill.id,policy:{pawnId,skillMin,skillMax}});
  try{
-  expect(w.schemaVersion).toBe(283);save('before');policy(null,8,8);
+  expect(w.schemaVersion).toBe(SCHEMA_VERSION);save('before');policy(null,8,8);
   const otherBefore=JSON.stringify(other),rng=w.rng;expect(planCookingOrder(w,other,station.id).reason).toContain('minimum choisi');expect(JSON.stringify(other)).toBe(otherBefore);expect(w.rng).toBe(rng);
   stage='gather';until(w,()=>author.cooking?.phase==='gather'&&author.cooking.ingredients.some(i=>i.stage==='held'));
   const gathering=JSON.stringify({task:author.cooking,cargo:w.piles.filter(p=>p.owner.type==='pawn'),orders:author.orders});
