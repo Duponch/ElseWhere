@@ -30,10 +30,16 @@ import { coolingDecisions } from './cooling-player.ts';
 
 export const crashlandedThreatActive=(w:World):boolean=>!!w.raids?.active||!!w.raids?.mechActive||!!w.wildlife?.animals.some(a=>a.manhunter&&a.state!=='dead'&&a.state!=='downed');
 
+function canInterruptForOrders(p:World['pawns'][number]):boolean {
+  const health=p.health;
+  return !(health?.foodPoisoning?.vomit||health?.cryptosleepSickness?.vomit||health?.toxicBuildup?.vomit
+    ||health?.toxicBuildup?.vomitRequestedAt!==undefined||health?.flu?.vomit||health?.immuneDiseases?.malaria?.vomit);
+}
+
 /** Same ordinary camp policy, with preparation using actual weapon and vest.
  * Visible raids and animal-rage letters both suspend ordinary work and care. */
 export function crashlandedDecisions(w:World):Decision[] {
-  const people=w.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&p.state!=='downed'&&!p.mental?.crisis);
+  const people=w.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&p.state!=='downed'&&!p.mental?.crisis&&canInterruptForOrders(p));
   const defender=people.find(p=>!violentWorkRefusal(p)&&!!equippedWeapon(w,p));
   const angry=w.wildlife?.animals.filter(a=>a.manhunter&&a.state!=='dead'&&a.state!=='downed')??[];
   if(angry.length){
@@ -78,8 +84,10 @@ export function crashlandedDecisions(w:World):Decision[] {
     const raiders=w.raids?.mechActive?undefined:w.pawns.filter(p=>!!p.raid&&!p.raid.exiting&&p.state!=='dead'&&p.state!=='downed');
     return shelterDecisions(w,people,undefined,raiders,'Le défenseur est à terre : interrompre les travaux et rejoindre l’abri.',false).out;
   }
-  const drafted=people.filter(p=>p.draft).map(p=>p.id);
+  const finishingCare=(p:World['pawns'][number])=>!!p.tend?.drafted||!!p.rescue;
+  const drafted=people.filter(p=>p.draft&&!finishingCare(p)).map(p=>p.id);
   if(drafted.length)return [{reason:'L’assaut est terminé : reprendre les activités civiles et les soins.',command:{type:'draft',pawnIds:drafted,enabled:false}}];
+  if(people.some(p=>p.draft&&finishingCare(p)))return [];
   const beds=accessibleBedDecisions(w);if(beds!==undefined)return beds;
   const medical=medicalDecisions(w);if(medical.length)return medical;
   const out=[...coolingDecisions(w),...survivorDecisions(w,true),...foodInfrastructureDecisions(w)],candidate=defender??[...people].sort((a,b)=>b.skills.shooting.level-a.skills.shooting.level||a.id-b.id)[0];
@@ -215,7 +223,7 @@ function medicalDecisions(w:World):Decision[] {
   // patient who bleeds more than the one being tended.
   const top=patients[0]!,tendingLess=(p:typeof colonists[number])=>!!p.tend&&urgentTreatment(top)&&p.tend.patientId!==top.id
     &&bleeding(top)>bleeding(colonists.find(c=>c.id===p.tend!.patientId)??top);
-  const doctors=colonists.filter(p=>!p.draft&&!p.mental?.crisis&&!medicalWorkRefusal(p)&&!p.interruptedCargo&&!p.collapsePending
+  const doctors=colonists.filter(p=>!p.draft&&!p.mental?.crisis&&!medicalWorkRefusal(p)&&!p.interruptedCargo&&!p.collapsePending&&canInterruptForOrders(p)
     &&(!p.tend||tendingLess(p))&&!p.feed&&!p.rescue&&p.need?.kind!=='eat'&&!urgentTreatment(p)
     // A bleeding patient is cared for by a doctor who is hungry or tired but
     // not yet starving or exhausted.
