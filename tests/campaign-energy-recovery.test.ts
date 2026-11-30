@@ -24,7 +24,10 @@ import type {Command,World} from '../src/sim/types.ts';
 
 const notebook=(w:World):EnergyPlayerState=>({startTick:w.tick,origin:{x:5,z:5},stage:'construct',stageTick:w.tick,
   initialSteel:0,initialComponents:0,milestones:{},nightDrainTicks:0,previousBattery:0,electricMeals:0});
-const valid=(w:World)=>expect(validateWorld(w),JSON.stringify({tick:w.tick,errors:validateWorld(w)})).toEqual([]);
+const valid=(w:World)=>{
+  const errors=validateWorld(w);
+  expect(errors,JSON.stringify({tick:w.tick,errors,actors:errors.length?w.pawns.map(p=>({name:p.name,state:p.state,motion:p.motion,shooting:p.shooting,stun:p.stun})):undefined})).toEqual([]);
+};
 const apply=(w:World,command:Command)=>{expect(applyCommand(w,command),JSON.stringify(command)).toMatchObject({ok:true});valid(w);};
 const medicine=(w:World)=>w.piles.reduce((n,p)=>n+(p.item==='herbal-medicine'?p.quantity:0),0);
 
@@ -177,8 +180,11 @@ function energyRaidCamp(armedEnemy=false,cornerEntry=false,illDefender=false) {
   }
   apply(w,{type:'draft',pawnIds:[ada!.id,noe!.id,mina!.id],enabled:true});
   apply(w,{type:'fire-at-will',pawnIds:[ada!.id,noe!.id,mina!.id],enabled:false});
-  const raid=createRaidGroup(w,{count:1,sites:[{x:w.width-1,z:cornerEntry?camp.anchor.z+4:0}],random:{rng:w.raids!.rng}});
+  // The corner witness needs an active assault. This seed draws an immediate
+  // raid through the normal strategy selection, with no change to its clock.
+  const raid=createRaidGroup(w,{count:1,sites:[{x:w.width-1,z:cornerEntry?camp.anchor.z+4:0}],random:{rng:cornerEntry?81733:w.raids!.rng}});
   expect(raid).not.toBeNull();const enemy=w.pawns.find(p=>p.id===raid!.members[0])!;
+  if(cornerEntry)expect(raid!.stage330).toBeUndefined();
   if(armedEnemy)addMaterial(w,'weapon',1,{type:'equipment',pawnId:enemy.id},'revolver');refreshStock(w);
   const s={...notebook(w),origin:{x:18,z:18}};valid(w);
   return {w,ada:ada!,noe:noe!,mina:mina!,enemy,camp,s};
@@ -265,7 +271,9 @@ test('Énergie ne replie pas une petite plaie mais interrompt un vrai tir bless�
   expect(noe.shooting!.order).toBeNull();expect(noe.shooting!.stance).toEqual(recovery);
   expect(w.projectiles!.some(p=>p.id===bullet)).toBe(true);
   const copy=deserializeWorld(serializeWorld(w));
+  const hold={x:noe.x,z:noe.z,motion:structuredClone(noe.motion)};
   while(w.tick*10<recovery!.endsAtCore){
+    expect({x:noe.x,z:noe.z,motion:noe.motion}).toEqual(hold);
     const confirmed=serializeWorld(w);expect(moveFor(w,s,noe.id)).toBeUndefined();expect(serializeWorld(w)).toBe(confirmed);
     expect(noe.shooting!.stance!.endsAtCore).toBe(recovery!.endsAtCore);
     stepWorld(w);stepWorld(copy);valid(w);expect(serializeWorld(copy)).toBe(serializeWorld(w));
@@ -301,7 +309,10 @@ test('Énergie refuse la porte et son ancien endpoint puis conserve le trajet ad
   expect(serializeWorld(w)).toBe(before);expect(retreat).toBeDefined();expect(interior(retreat!.target,s.origin)).toBe(true);
   // The actual raid driver leaves the border door along a physical edge. Its
   // destination is already outside, but its old endpoint still owns the door.
-  stepWorld(w);valid(w);const edge=enemy.motion!;
+  for(let n=0;n<40&&!enemy.motion;n++){stepWorld(w);valid(w);}
+  const edge=enemy.motion;
+  expect(edge,JSON.stringify({tick:w.tick,state:enemy.state,path:enemy.path,raid:enemy.raid,tactics:enemy.tactics})).toBeDefined();
+  if(!edge)throw Error('The authored raider did not leave its border cell');
   expect(edge.from).toEqual(door);expect(edge.end).toBeGreaterThan(w.tick);
   expect(enemy.x<camp.anchor.x||enemy.x>camp.anchor.x+4||enemy.z<camp.anchor.z||enemy.z>camp.anchor.z+4).toBe(true);
   before=serializeWorld(w);retreat=moveFor(w,s,noe.id);
