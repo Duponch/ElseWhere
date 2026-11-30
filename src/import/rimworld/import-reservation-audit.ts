@@ -53,7 +53,7 @@ function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
   if(ingredient)return {kind:'ingrédient de facture',detail:`Quantité native : ${ingredient.quantity}. ${ingredient.stage==='source'?'Pile et dépôt d’ingrédient réservés par la tâche.':ingredient.stage==='held'?'Ingrédient porté et dépôt réservé par la tâche.':'Ingrédient déjà déposé, conservé par la tâche sans réservation autonome.'}`};
   if(cellIs(target,c.spot)||workSeat(w,target,c.spot))return {kind:'place de facture',detail:'Case de service du poste, sans réservation séparée du siège.'};
  }
- if(def==='LayDown'&&p.need?.kind==='sleep'&&p.need.bedId!==null&&(idIs(target,p.need.bedId)||cellIs(target,p.need.target)))return {kind:'place de lit',detail:'Le lit et sa place sont portés par la tâche de repos.'};
+ if(def==='LayDown'&&p.need?.kind==='sleep'&&(idIs(target,p.need.bedId)||cellIs(target,p.need.target)))return {kind:'place de repos',detail:'La place réellement occupée ou visée est portée par la tâche de repos.'};
  if((def==='Play_Chess'||def==='Play_Horseshoes')&&p.recreation.task?.activity===(def==='Play_Chess'?'chess':'horseshoes')){
   const r=p.recreation.task;
   if(idIs(target,r.buildingId)||idIs(target,r.seatId)||cellIs(target,r.target))return {kind:'loisir'};

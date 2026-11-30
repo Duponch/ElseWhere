@@ -23,6 +23,13 @@ function context(count=1):ImportContext{
  return {save,map,w,notes:new ImportNotes(),geographic:false,thingIds:new Map(),coordinates:coords,blocked:new Set(),pendingChunks:[],index:c=>c.z*w.width+c.x,inside:c=>c.x>=0&&c.z>=0&&c.x<w.width&&c.z<w.height} as ImportContext;
 }
 const raw=(ctx:ImportContext,c:Cell)=>`(${c.x},0,${ctx.w.height-1-c.z})`;
+
+it('migrates a 399 colony by changing only the schema number',()=>{
+ const save=serializeWorld(context().w);
+ const old=save.replace('"schemaVersion":400','"schemaVersion":399');
+ expect(old).not.toBe(save);
+ expect(serializeWorld(deserializeWorld(old))).toBe(save);
+});
 function sourceJob(ctx:ImportContext,p:Pawn,job:string,driver:string,pather='',mind=''){
  const id=`Human${p.id}`;ctx.thingIds.set(id,p.id);
  ctx.map.things.push(readThing(parseXml(`<thing Class="Pawn"><def>Human</def><id>${id}</id><pos>${raw(ctx,p)}</pos><jobs><curJob>${job}</curJob><curDriver>${driver}</curDriver></jobs><pather>${pather}</pather><mindState>${mind}</mindState></thing>`)));
@@ -102,11 +109,57 @@ it('retains actual paid work during a meal bill when the source ingredients are 
  importActiveJobs(ctx);expect(p.cooking).toMatchObject({phase:'work',progress:productionWorkTotal('simple-meal')-100000,workTicks:8,ingredients:[{pileId:rice.id,quantity:10,item:'rice',stage:'placed',cell}]});expect(p.state).toBe('working');check(ctx);
 });
 
+it('returns to the local station with the paid recipe work intact and moves the actual loose ingredients',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,station=fixtureBuilding(w,'campfire',17,16);
+ p.priorities.cook=1;
+ const bill=newCookingBill(w.nextId++,'simple-meal');bill.destination='drop';station.bills=[bill];
+ ctx.thingIds.set('Bill_CookMealSimple_1',bill.id);ctx.thingIds.set('Fire1',station.id);
+ const cell={x:13,z:17},rice=pile(ctx,'Rice1',10,{type:'ground',...cell},'rice');
+ Object.assign(p,cell);refreshStock(w);
+ sourceJob(ctx,p,'<def>DoBill</def><targetA>Thing_Fire1</targetA><bill>Bill_CookMealSimple_1</bill><placedThings><li><thing>Thing_Rice1</thing><count>10</count></li></placedThings>','<curToilIndex>14</curToilIndex><workLeft>100</workLeft><ticksSpentDoingRecipeWork>80</ticksSpentDoingRecipeWork>');
+ importActiveJobs(ctx);
+ const progress=productionWorkTotal('simple-meal')-100000;
+ expect(p.cooking).toMatchObject({phase:'gather',progress,workTicks:8,ingredients:[{pileId:rice.id,quantity:10,stage:'source'}]});
+ expect(rice.owner).toEqual({type:'ground',...cell});check(ctx);
+ const save=serializeWorld(w),reloaded=deserializeWorld(save),actor=reloaded.pawns[0]!;
+ expect(()=>deserializeWorld(save.replace('"schemaVersion":400','"schemaVersion":399'))).toThrow(/version399/);
+ for(let i=0;i<100&&actor.cooking?.phase==='gather';i++)stepWorld(reloaded,1);
+ expect(actor.cooking).toMatchObject({phase:'work',workTicks:9});
+ expect(actor.cooking!.progress).toBeGreaterThan(progress);
+ expect(validateWorld(reloaded)).toEqual([]);
+});
+
+it('uses the stack actually carried in a bill, including when Core retains a larger count',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,station=fixtureBuilding(w,'campfire',17,16);
+ p.priorities.cook=1;p.interruptedCargo=true;
+ const bill=newCookingBill(w.nextId++,'simple-meal');station.bills=[bill];
+ ctx.thingIds.set('Bill_CookMealSimple_1',bill.id);ctx.thingIds.set('Fire1',station.id);
+ const rice=pile(ctx,'Rice1',10,{type:'pawn',pawnId:p.id},'rice');refreshStock(w);
+ sourceJob(ctx,p,'<def>DoBill</def><targetA>Thing_Fire1</targetA><targetB>Thing_Rice1</targetB><bill>Bill_CookMealSimple_1</bill><count>12</count>','<curToilIndex>7</curToilIndex>');
+ importActiveJobs(ctx);
+ expect(p.cooking?.ingredients).toMatchObject([{pileId:rice.id,quantity:10,stage:'held'}]);
+ expect(p.interruptedCargo).toBeUndefined();check(ctx);
+});
+
 it('restores a real awake medical rest in its original bed without creating a fictional sleep need',()=>{
  const ctx=context(),w=ctx.w,p=w.pawns[0]!,bed:Structure=fixtureBuilding(w,'bed',17,16);bed.material='wood';bed.medical=true;
  ctx.thingIds.set('Bed1',bed.id);Object.assign(p,{x:bed.x,z:bed.z});p.priorities.patient=1;p.priorities.bedrest=1;controlledInjury(w,p,'torso',10,'bruise');
  sourceJob(ctx,p,'<def>LayDown</def><targetA>Thing_Bed1</targetA>','<curToilIndex>2</curToilIndex>','','<lastJobTag>RestingForMedicalReasons</lastJobTag>');
  importActiveJobs(ctx);expect(p.need).toMatchObject({kind:'sleep',phase:'sleep',bedId:bed.id,medical:'patient'});expect(p.state).toBe('resting');check(ctx);
+});
+
+it('resumes both a sleeping medical patient in bed and a ground sleeper on the shorter driver',()=>{
+ const ctx=context(2),w=ctx.w,[patient,sleeper]=w.pawns;
+ const bed=fixtureBuilding(w,'hospital-bed',17,16);bed.material='steel';bed.medical=true;
+ ctx.thingIds.set('Bed1',bed.id);Object.assign(patient!,{x:bed.x,z:bed.z});
+ patient!.priorities.patient=1;patient!.priorities.bedrest=1;
+ controlledInjury(w,patient!,'torso',10,'bruise');
+ sourceJob(ctx,patient!,'<def>LayDown</def><targetA>Thing_Bed1</targetA>','<curToilIndex>2</curToilIndex><asleep>True</asleep>','','<lastJobTag>RestingForMedicalReasons</lastJobTag>');
+ sourceJob(ctx,sleeper!,`<def>LayDown</def><targetA>${raw(ctx,sleeper!)}</targetA>`,'<curToilIndex>1</curToilIndex><asleep>True</asleep>');
+ importActiveJobs(ctx);
+ expect(patient).toMatchObject({state:'resting',medicalSleep:true,need:{bedId:bed.id,phase:'sleep',medical:'patient'}});
+ expect(sleeper).toMatchObject({state:'sleeping',need:{bedId:null,phase:'sleep'}});
+ check(ctx);
 });
 
 it('retains the real animal-filth owner, thickness and two-target Clean job with paid work',()=>{

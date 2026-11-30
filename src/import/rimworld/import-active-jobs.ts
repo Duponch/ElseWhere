@@ -34,6 +34,7 @@ import {patientWork} from '../../sim/patient-rest.ts';
 import {validateCare} from '../../sim/care-save.ts';
 import {isDoubleBedKind} from '../../sim/bed-kinds.ts';
 import {deepWorkReason,deepWorkSpot} from '../../sim/deep-drilling-rules.ts';
+import {isDrugRecipe395} from '../../sim/core-drugs-395.ts';
 
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 const parseCell=(ctx:ImportContext,raw:string|undefined):Cell|undefined=>{
@@ -143,20 +144,21 @@ function sleeping(j:JobContext):Outcome {
  const {ctx,p,job,driver,toil}=j,w=ctx.w,bed=stationAt(ctx,text(job,'targetA'));
  if(p.interruptedCargo)return reject('Un objet est encore porté.');
  const medicalTag=text(j.node,'mindState/lastJobTag')==='RestingForMedicalReasons';
- const medical=medicalTag?patientWork(p,w.schemaVersion):undefined;
- if(medicalTag&&(!medical||!bed))return reject('Repos médical Core sans condition ou lit médical représenté.');
- const target=bed?(()=>{const slot=pawnBedSlot(p,bed);return slot===undefined?medical&&bed.medical&&!isDoubleBedKind(bed.kind)?bedSlotCell(bed,0):undefined:bedSlotCell(bed,slot);})():parseCell(ctx,text(job,'targetA'));
+ const medical=medicalTag&&bed&&p.state!=='downed'?patientWork(p,w.schemaVersion):undefined;
+ const asleep=text(driver,'asleep')==='True';
+ const target=bed?(()=>{const slot=pawnBedSlot(p,bed);return slot===undefined?bed.medical&&!isDoubleBedKind(bed.kind)&&(medical||p.state==='downed')?bedSlotCell(bed,0):undefined:bedSlotCell(bed,slot);})():parseCell(ctx,text(job,'targetA'));
  if(!target)return reject('Attribution du lit ou case de repos exacte absente.');
  if(w.pawns.some(o=>o.id!==p.id&&o.need?.kind==='sleep'&&same(o.need.target,target)))return reject('Place de sommeil déjà réservée.');
- if(toil!==1&&toil!==2)return reject('Stade de sommeil inconnu.');
- const asleep=text(driver,'asleep')==='True';
- if(toil===2&&!asleep&&!medical)return reject('Acteur étendu mais pas endormi; horloge/état de repos Core distinct.');
- if(toil===2&&!same(p,target))return reject('Dormeur hors de sa vraie place dans le modèle Elsewhere.');
+ const downed=p.state==='downed',layToil=bed?2:downed&&text(driver,'canMoveOrCrawl')!=='True'?0:1;
+ const lying=toil===layToil;
+ if(!lying&&toil!==layToil-1)return reject('Stade de sommeil inconnu.');
+ if(medicalTag&&!medical&&!downed&&!lying)return reject('Déplacement vers un soin dont la condition est absente du modèle.');
+ if(lying&&!asleep&&!medical&&!downed)return reject('Acteur étendu et éveillé sans raison de repos médical représentée.');
+ if(lying&&!same(p,target))return reject('Dormeur hors de sa vraie place dans le modèle Elsewhere.');
  if(!bed&&!canStandAt(w,target))return reject('Case de sommeil libre inaccessible.');
- if(p.state==='downed'&&toil!==2)return reject('Patient au sol incapable de poursuivre le déplacement.');
- const downed=p.state==='downed';
- return guarded(p,()=>{p.need={kind:'sleep',phase:toil===2?'sleep':'travel',bedId:bed?.id??null,target,...medical?{medical}:{}};
-  if(toil===2){working(p);p.state=downed?'downed':asleep?'sleeping':'resting';}else moving(p);},()=>validateCare(w));
+ if(downed&&!lying)return reject('Patient au sol incapable de poursuivre le déplacement.');
+ return guarded(p,()=>{p.need={kind:'sleep',phase:lying?'sleep':'travel',bedId:bed?.id??null,target,...medical?{medical}:{}};
+  if(lying){working(p);p.state=downed?'downed':medical?'resting':'sleeping';if(asleep&&(downed||medical))p.medicalSleep=true;}else moving(p);},()=>validateCare(w));
 }
 
 function cleaning(j:JobContext):Outcome {
@@ -185,34 +187,36 @@ function deepWork(j:JobContext):Outcome {
 }
 
 function production(j:JobContext):Outcome {
- const {ctx,p,job,toil,node}=j,w=ctx.w,s=stationAt(ctx,text(job,'targetA')),billId=ctx.thingIds.get(text(job,'bill')??''),bill=s?.bills?.find(b=>b.id===billId);
+ const {ctx,p,job,toil}=j,w=ctx.w,s=stationAt(ctx,text(job,'targetA')),billId=ctx.thingIds.get(text(job,'bill')??''),bill=s?.bills?.find(b=>b.id===billId);
  if(!s||!bill)return reject('Établi/facture exacts absents.');
  const recipe=bill.recipe;
  if(bill.suspended||!productionWorkerQualified(p,recipe)||!j.forced&&!workPriority(p,billWork(bill)))return reject('Facture suspendue, qualification ou priorité incompatible.');
  if(toil!==4&&toil!==7&&toil!==14)return reject('Stade de facture autre que collecte ou travail.');
- const targetB=pileAt(ctx,text(job,'targetB'));
+ const targetB=pileAt(ctx,text(job,'targetB')),resumingWork=toil===14;
  const workpiece=targetB&&(targetB.unfinished??targetB.artWork??targetB.smithingWork??targetB.gunWork??targetB.flakWork??targetB.prostheticWork273??targetB.componentWork);
  const boundPiece=workpiece&&workpiece.recipe===recipe&&workpiece.authorId===p.id&&(workpiece.billId===undefined||workpiece.billId===bill.id);
  const placed=items(job,'placedThings').map(n=>({ref:text(n,'thing'),quantity:num(n,'count'),placed:true}));
  const gatheredRefs=[text(job,'targetB'),...items(job,'targetQueueB').map(n=>text(n))];
  const gatheredQuantities=[num(job,'count'),...items(job,'countQueue').map(n=>Number(text(n)))];
  if(gatheredRefs.length!==gatheredQuantities.length)return reject('Compte d’ingrédients non identifiable.');
- const entries=boundPiece?[{ref:text(job,'targetB'),quantity:1,placed:toil===14}]:[...placed,...toil===14?[]:gatheredRefs.map((ref,i)=>({ref,quantity:gatheredQuantities[i],placed:false}))];
+ const entries=boundPiece?[{ref:text(job,'targetB'),quantity:1,placed:resumingWork}]:[...placed,...resumingWork?[]:gatheredRefs.map((ref,i)=>({ref,quantity:gatheredQuantities[i],placed:false}))];
  if(!entries.length)return reject('Ni ouvrage existant ni ingrédients placés identifiables.');
  const spot=cookingSpot(s);if(!canStandAt(w,spot))return reject('Place de travail inaccessible.');
  const ingredients:CookingIngredient[]=[],incoming=new Map<number,{item:string;quantity:number}>();
  let actionCell:Cell|undefined;
  for(const entry of entries){
-  const pile=pileAt(ctx,entry.ref),quantity=entry.quantity;if(!pile||quantity===undefined||!Number.isSafeInteger(quantity)||quantity<=0)return reject('Ingrédient ou quantité exacte absent.');
+  const pile=pileAt(ctx,entry.ref);if(!pile)return reject('Ingrédient exact absent.');
   const held=pile.owner.type==='pawn'&&pile.owner.pawnId===p.id;
-  if(held?pile.quantity!==quantity:pile.owner.type!=='ground'||pile.forbidden||pile.quantity-reservedSource(w,pile.id)<quantity)return reject('Quantité ou possession de l’ingrédient non conforme.');
+  const quantity=held&&!entry.placed?pile.quantity:entry.quantity;
+  if(quantity===undefined||!Number.isSafeInteger(quantity)||quantity<=0)return reject('Quantité exacte absente.');
+  if(!held&&(pile.owner.type!=='ground'||pile.forbidden||pile.quantity-reservedSource(w,pile.id)<quantity))return reject('Quantité ou possession de l’ingrédient non conforme.');
   if(!boundPiece&&!PRODUCTION_RECIPES[recipe].inputs.includes(pile.item as ProductionIngredient))return reject('Ingrédient Core non accepté par cette recette Elsewhere.');
   const legalPlace=(c:Cell)=>ctx.inside(c)&&(pile.item==='unfinished-component'?componentWorkpiecePlaceFree(w,c,spot,recipe,s):ingredientWithinReach(c,spot,s)&&ingredientPlaceFree(w,c,spot,recipe,s));
-  if(entry.placed){
-   if(pile.owner.type!=='ground'||!legalPlace(pile.owner))return reject('Ingrédient déjà placé dans Core, mais hors de la géométrie Elsewhere.');
+  if(entry.placed&&pile.owner.type==='ground'&&legalPlace(pile.owner)){
    ingredients.push({pileId:pile.id,item:pile.item as ProductionIngredient,quantity,stage:'placed',cell:{x:pile.owner.x,z:pile.owner.z}});continue;
   }
-  const sourceDestination=held?parseCell(ctx,text(node,'pather/destination')):undefined;
+  if(entry.placed&&pile.owner.type!=='ground')return reject('Le dépôt Core ne correspond pas à une pile au sol.');
+  const sourceDestination=held?parseCell(ctx,text(job,'targetC')):undefined;
   const candidates=[...sourceDestination?[sourceDestination]:[],{x:s.x,z:s.z},spot,...footprintCells(s),{x:spot.x+1,z:spot.z},{x:spot.x-1,z:spot.z},{x:spot.x,z:spot.z+1},{x:spot.x,z:spot.z-1}];
   const cell=candidates.find(c=>{if(!legalPlace(c))return false;const old=incoming.get(ctx.index(c));return (!old||old.item===pile.item)&&groundCapacity(w,c,pile,p.id)>=quantity+(old?.quantity??0);});
   if(!cell)return reject('Réservation réelle impossible dans la géométrie de dépôt de l’établi.');
@@ -222,20 +226,18 @@ function production(j:JobContext):Outcome {
  }
  if(new Set(ingredients.map(i=>i.pileId)).size!==ingredients.length||p.interruptedCargo&&!ingredients.some(i=>i.stage==='held'))return reject('Une autre possession ou réservation empêche la reprise.');
  let phase:'gather'|'work'='gather',progress=0,workTicks:number|undefined;
- if(toil===14){
-  if(!same(p,spot)&&!boundPiece)return reject('Facture en travail sans ouvrage persistent et place Core différente du poste local.');
-  if(same(p,spot)){
-   const remaining=num(j.driver,'workLeft');if(remaining===undefined||remaining<0)return reject('Travail restant absent.');
-   const done=boundPiece?workpiece.progress:Math.round(productionWorkTotal(recipe)-remaining*1000);
-   if(done<0||done>productionWorkTotal(recipe))return reject('Progression source au-delà du total local.');
-   phase='work';progress=done;
-   const work=num(j.driver,'ticksSpentDoingRecipeWork');
-   if(billWork(bill)==='cook'||recipe==='make-medicine'||recipe==='smash-mechanoid'||recipe==='shred-mechanoid')workTicks=work!==undefined&&work>=10?Math.floor(work/10):undefined;
-  }
+ if(resumingWork){
+  const remaining=num(j.driver,'workLeft')??0;
+  const done=boundPiece?workpiece.progress:Math.round(productionWorkTotal(recipe)-remaining*1000);
+  if(done<0||!boundPiece&&done>productionWorkTotal(recipe))return reject('Progression source au-delà du total local.');
+  if(same(p,spot)&&ingredients.every(i=>i.stage==='placed'))phase='work';
+  progress=phase==='work'||!boundPiece?done:0;
+  const work=num(j.driver,'ticksSpentDoingRecipeWork');
+  if((phase==='work'||progress>0)&&(billWork(bill)==='cook'||recipe==='make-medicine'||recipe==='smash-mechanoid'||recipe==='shred-mechanoid'||isDrugRecipe395(recipe)))workTicks=work!==undefined&&work>=10?Math.floor(work/10):undefined;
  }
  const task:CookingTask={...recipe==='simple-meal'?{}:{recipe},stationId:s.id,billId:bill.id,spot,actionCell:actionCell??spot,phase,ingredients,progress,productId:null,storageId:null,...workTicks!==undefined?{workTicks}:{}};
  const result=guarded(p,()=>{p.cooking=task;if(ingredients.some(i=>i.stage==='held'))delete p.interruptedCargo;if(j.forced)p.orders.active='cook';if(phase==='work')working(p);else moving(p);},()=>validateCooking(w,w.schemaVersion,new Set()));
- return result.ok?accept(phase==='work'?'Progression et ingrédients déjà déposés conservés.':'Quantités et propriétaires conservés; cases de dépôt compatibles réservées par le moteur, pas de trajectoire Core inventée.'):result;
+ return result.ok?accept(phase==='work'?'Progression et ingrédients déjà déposés conservés.':resumingWork?'Progression conservée pendant le trajet vers la place locale ou le déplacement physique des ingrédients.':'Quantités et propriétaires conservés; cases de dépôt compatibles réservées par le moteur, trajet recalculé.'):result;
 }
 
 /** Public hook, called after owners/absolute clock/final geometry. */
