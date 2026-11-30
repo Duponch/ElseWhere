@@ -765,7 +765,9 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!validNutrientPasteTransport(commercialWorld,version))errors.push('Invalid nutrient paste content, source or transport.');
   if(!validFactionCommsTransportForSnapshot298(commercialWorld,version,readHumanOwners298))errors.push('Invalid faction communication task/contact.');
   if(!validOrbitalTransport(commercialWorld,version))errors.push('Invalid orbital state, ownership or task.');
-  if(!validAlcoholWorld265(world,version))errors.push('Invalid or future alcohol, drug policy or actual owner.');
+  // Alcohol admission captures physical owners itself. The projected pawn
+  // list also contains the scout or trader that still belongs to its trip.
+  if(!validAlcoholWorld265(commercialWorld,version))errors.push('Invalid or future alcohol, drug policy or actual owner.');
   if(!validCraftingFuelTransport269(world,version))errors.push('Invalid or future crafting refuel transport.');
   errors.push(...validateSmithingWorks267(world,version),...validateProstheticWorks273(world,version));
   if(!validFermentationWorld265(world,version))errors.push('Invalid or future fermentation, content or owner.');

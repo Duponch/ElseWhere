@@ -1,6 +1,7 @@
 import { expect,test } from 'vitest';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import { validSpikeTrapBuildingShape,validSpikeTrapCommand,validSpikeTrapStateShape,validSpikeTrapTransport } from '../src/sim/spike-trap-save.ts';
 import { startTravel } from '../src/sim/movement.ts';
 import { validCapturedTravelDelay } from '../src/sim/captured-travel-delay.ts';
@@ -9,13 +10,15 @@ import { travelEnd } from '../src/sim/travel-timing.ts';
 import { validatePawnRecordShape } from '../src/sim/pawn-record-save.ts';
 import { refreshStock,addMaterial } from '../src/sim/materials.ts';
 import { enableWildlife } from '../src/sim/wildlife.ts';
-import { applyCommand } from '../src/sim/engine.ts';
+import { applyCommand,stepWorld } from '../src/sim/engine.ts';
 import { exitVisitor } from '../src/sim/visitors.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { fixtureMechanoid } from './scenarios/mechanoid-combat-v213.ts';
 import { visitorTradeFixture } from './scenarios/visitors.ts';
 import { medicalCamp } from './scenarios/health.ts';
-import { SCHEMA_VERSION,type Structure,type World } from '../src/sim/types.ts';
+import { asPreparedTeachingCamp,numberOnlyWorld } from './scenarios/old-schema';
+import { commercialCamp } from './helpers/commercial-v193';
+import type {Structure,World} from '../src/sim/types.ts';
 
 function prepared(material:Structure['material']='wood'){
   const w=medicalCamp(2),p=w.pawns[0]!;
@@ -29,7 +32,7 @@ function prepareWildlife(w:World){
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
 function exact(w:World){
   const before=structuredClone(w);expect(validSpikeTrapTransport(w,w.schemaVersion)).toBe(true);expect(validateWorld(w)).toEqual([]);
-  expect(deserializeWorld(serializeWorld(w))).toEqual(w);const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+  expect(deserializeWorld(serializeWorld(w))).toEqual(w);const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
   expect(w).toEqual(before);
 }
 function refused(w:World,file=true){
@@ -100,7 +103,7 @@ test('same-tick contact and switch updates are deep exact in ordinary and sparse
     const initial=decoder.adopt(structuredClone(encoder.encode(f.w,0,1)));expect(initial.status).toBe('applied');if(initial.status!=='applied')throw Error('Missing initial world');
     const retained=structuredClone(initial.world),rng=f.w.rng;
     f.trap.spikeTrap!.autoRebuild=true;f.trap.spikeTrap!.touching=[`pawn:${f.p.id}`];
-    const update=decoder.adopt(structuredClone(encoder.encode(f.w,0,1)));expect(update.status).toBe('applied');if(update.status==='applied')expect(update.world).toEqual(f.w);
+    const update=decoder.adopt(structuredClone(encoder.encode(f.w,0,1)));expect(update.status).toBe('applied');if(update.status==='applied')expect(update.world).toEqual(campaignPresentation(f.w));
     expect(initial.world).toEqual(retained);expect(f.w.rng).toBe(rng);exact(f.w);
     f.trap.spikeTrap!.touching.push(`pawn:${f.p.id}`);expect(decoder.adopt(structuredClone(encoder.encode(f.w,0,1))).status).toBe('resync');
   }
@@ -150,8 +153,10 @@ test('construction and plain furniture never own trap state, including undefined
 });
 
 test('225 migration changes only the schema and rejects prospective installed, packed and referenced traps',()=>{
-  const w=medicalCamp(2);fixtureBuilding(w,'bed',17,16);w.schemaVersion=225 as World['schemaVersion'];const before=structuredClone(w);
-  expect(deserializeWorld(JSON.stringify(w))).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(w).toEqual(before);
+  const w=medicalCamp(2);fixtureBuilding(w,'bed',17,16);const before=structuredClone(w);
+  const legacy=asPreparedTeachingCamp(serializeWorld(w),225);
+  expect(deserializeWorld(legacy)).toEqual(numberOnlyWorld(JSON.parse(legacy)));expect(w).toEqual(before);
+  w.schemaVersion=225 as World['schemaVersion'];
   for(const packed of [false,true]){const f=prepared();f.w.schemaVersion=225 as World['schemaVersion'];if(packed){f.w.structures=[];f.w.packed=[{building:f.trap,owner:{type:'ground',x:24,z:24}}];}refused(f.w);}
   for(const field of [undefined,{autoRebuild:false,touching:[]}]){Object.assign(w.structures[0]!,{spikeTrap:field});refused(w,field!==undefined);}
   for(const descriptor of ['furniture','deconstruction'] as const){
@@ -165,8 +170,29 @@ test('historical genuine scout remains exact and cannot become a hidden building
   const w=medicalCamp(2),p=w.pawns[0]!;Object.assign(p,{x:0,z:3,state:'idle',path:[],moveCooldown:0});delete p.motion;
   addMaterial(w,'food',2,{type:'inventory',pawnId:p.id},'survival-meal');const food=w.piles.pop()!;w.pawns=w.pawns.filter(q=>q!==p);refreshStock(w);
   w.scout={phase:'travelling',pawn:p,items:[food],foodPileId:food.id,quantity:2,startedAt:w.tick,departedAt:w.tick,returnAt:w.tick+1500,consumed:0,entry:{x:0,z:3}};exact(w);
+  rejectInvalidTripDrugPolicy(w,'scout');
   const trap=prepared().trap;Object.assign(w.scout,{packed:[{building:trap,owner:{type:'inventory',pawnId:p.id}}]});
   expect(checkpoint(w).status).toBe('resync');expect(()=>deserializeWorld(JSON.stringify(w))).toThrow();
+});
+
+function rejectInvalidTripDrugPolicy(w:World,key:'scout'|'commercialTrip'):void {
+  const invalid=structuredClone(w),trip=invalid[key];
+  if(!trip||!('pawn' in trip))throw Error('Expected an actual off-map pawn');
+  trip.pawn.drugPolicyId=0;
+  const before=structuredClone(invalid);
+  expect(validateWorld(invalid)).toContain('Invalid or future alcohol, drug policy or actual owner.');
+  expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow(/Invalid or future alcohol, drug policy or actual owner/);
+  expect(invalid).toEqual(before);
+}
+
+test('a traveller keeps the checked drug-policy owner when a commercial trip leaves the map',()=>{
+  const {world:w,pawnId,foodId}=commercialCamp();
+  expect(applyCommand(w,{type:'commercial-start',pawnId,foodPileId:foodId,quantity:2,silver:600}).ok).toBe(true);
+  for(let n=0;n<1200&&w.commercialTrip?.phase!=='outbound';n++)stepWorld(w);
+  expect(w.commercialTrip?.phase).toBe('outbound');
+  expect(w.pawns.some(p=>p.id===pawnId)).toBe(false);
+  expect(deserializeWorld(serializeWorld(w))).toEqual(w);
+  rejectInvalidTripDrugPolicy(w,'commercialTrip');
 });
 
 test('frozen genuine visitor sculpture rejects prospective state without creating a second building domain',()=>{
