@@ -49,11 +49,8 @@ tests/consolidation-fidelity-pod-archive.test.ts
 tests/consolidation-sim-drafting.test.ts
 tests/consolidation-sim-tactics.test.ts
 tests/construction-output-v351.test.ts
-tests/cooking-service-reservations-v151.test.ts
-tests/core-public-eclaircies-v492.test.ts
 tests/corpse-anatomy-v190.test.ts
 tests/cut-clearance-v352.test.ts
-tests/diplomatic-gift-provenance-v450.test.ts
 tests/duck-flyer-runtime-v256.test.ts
 tests/duck-owner-completion-v256.test.ts
 tests/environment-loop.test.ts
@@ -125,7 +122,6 @@ tests/packaged-survival-research-v206.test.ts
 tests/packaged-survival-world-v206.test.ts
 tests/plant-cycle.test.ts
 tests/player-cooking.test.ts
-tests/pod-rescue-save-v264.test.ts
 tests/power-flick.test.ts
 tests/power.test.ts
 tests/presentation-decoder-v425.test.ts
@@ -133,8 +129,6 @@ tests/priority-work.test.ts
 tests/prisoner-surgery-loop-v457.test.ts
 tests/production.test.ts
 tests/prosthetics-production-v449.test.ts
-tests/quest-bridge-v183.test.ts
-tests/quest-scout-v183.test.ts
 tests/quests-v183.test.ts
 tests/ranged-mech-archive-boundaries-v219.test.ts
 tests/ranged-mechanoid-gameplay-v219.test.ts
@@ -155,7 +149,6 @@ tests/simple-bulk-output-v160.test.ts
 tests/simple-bulk-persistence-v160.test.ts
 tests/simple-bulk-production-v160.test.ts
 tests/skills.test.ts
-tests/sleep-frontier-anchor297.test.ts
 tests/smelt-apparel-v443.test.ts
 tests/snapshot-resource-structure-v233.test.ts
 tests/solar-flare-flow-v202.test.ts
@@ -181,8 +174,6 @@ tests/visitor-meal-reservation.test.ts
 tests/weather-test-colonies-v166.test.ts
 tests/wildlife-exit-demo-v186.test.ts
 tests/wildlife-fence-save-v432.test.ts
-tests/wildlife-root-tweener297.test.ts
-tests/wildlife-root-tweener298-port.test.ts
 tests/worker-publication-v146.test.ts
 # Retired on 23 November 2026: its helper pins the exact SHA-256 of src/main.ts from
 # 31 October (MainUI14), so the file has loaded no test since main.ts last changed.
