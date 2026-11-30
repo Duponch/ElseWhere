@@ -16,8 +16,17 @@ import { completedStoneOpenings, emptyStoneAmounts, pendingStoneOpenings, stoneM
 import { STONE_KINDS } from '../src/sim/geology.ts';
 import { storageAccepts } from '../src/sim/storage-filters.ts';
 import { queryCookingBillStatus } from '../src/sim/cooking-diagnostics.ts';
+import { requiredMaterial } from '../src/sim/construction-materials.ts';
+import type { World } from '../src/sim/types.ts';
 
 const SOCIAL_MELEE_INJURIES=new Set(['bruise','crack','crush','bite','cut','stab']);
+
+function steelMatter(world:World):number {
+  return world.piles.reduce((n,p)=>n+(p.item==='steel'?p.quantity:0),0)
+    +world.structures.reduce((n,s)=>n+requiredMaterial(s,'steel'),0)
+    +world.packed.reduce((n,p)=>n+requiredMaterial(p.building,'steel'),0)
+    +(world.deconstructed.lostSteel??0)+(world.destroyed?.items?.steel??0);
+}
 
 test.each([42,93,2048])('joueur ordinaire : cinq à huit jours, graine %i, camp construit, stocks entretenus et reprise exacte', (seed) => {
   const version=process.env.VALIDATION_VERSION??'v74';
@@ -32,6 +41,7 @@ test.each([42,93,2048])('joueur ordinaire : cinq à huit jours, graine %i, camp 
     expect(applyCommand(world,{type:'draft',pawnIds:[world.pawns[0]!.id],enabled:false})).toMatchObject({ok:true});
     const initialWeapon=structuredClone(world.piles.find(p=>p.kind==='weapon')!);
     const woodLedger=createWoodLedger();const initialWood = conservedWood(world,woodLedger), initialFood = foodAccount(world);
+    const initialSteel=steelMatter(world),steelOpenings=new Set<number>();let minedSteel=0;
     const initialMedicine=world.piles.filter(p=>p.kind==='medicine').reduce((n,p)=>n+p.quantity,0);
     let stoneAtLastCheck=stoneMatter(world);
     const openingsSinceCheck=emptyStoneAmounts(),inferredYields=emptyStoneAmounts();
@@ -77,7 +87,20 @@ test.each([42,93,2048])('joueur ordinaire : cinq à huit jours, graine %i, camp 
 
       const moods=world.pawns.map(p=>p.mood);
       const possibleStoneOpenings=pendingStoneOpenings(world);
+      const possibleSteelOpenings=world.jobs.flatMap(job=>{
+        const cell=job.z*world.width+job.x;
+        return job.kind==='mine'&&world.tiles[cell]?.ore==='steel'?[cell]:[];
+      });
+      const steelBefore=possibleSteelOpenings.length?steelMatter(world):0;
       trackWoodStep(world,woodLedger,()=>stepWorld(world));
+      const openedSteel=possibleSteelOpenings.filter(cell=>world.tiles[cell]?.terrain==='rough-stone');
+      if(openedSteel.length){
+        const yielded=steelMatter(world)-steelBefore;
+        expect(yielded).toBeGreaterThanOrEqual(openedSteel.length);
+        expect(yielded).toBeLessThanOrEqual(50*openedSteel.length);
+        for(const cell of openedSteel){expect(steelOpenings.has(cell)).toBe(false);steelOpenings.add(cell);}
+        minedSteel+=yielded;
+      }
       for(const stone of completedStoneOpenings(world,possibleStoneOpenings)){
         openingsSinceCheck[stone]++;
         stoneOpenings.push({tick:world.tick,stone});
@@ -152,7 +175,7 @@ test.each([42,93,2048])('joueur ordinaire : cinq à huit jours, graine %i, camp 
     }
     checkStoneMatter();
     writeTestFileSync(`tmp/colony-final-${version}-${seed}.json`,serializeWorld(world));
-    writeTestFileSync(`artifacts/colony-${version}-${seed}.json`,JSON.stringify({seed,report,woodLedger,cooking:{...cookingLedger.totals},stone:{openings:stoneOpenings,inferredYields,matter:stoneAtLastCheck},final:colonySummary(world)},null,2));
+    writeTestFileSync(`artifacts/colony-${version}-${seed}.json`,JSON.stringify({seed,report,woodLedger,cooking:{...cookingLedger.totals},stone:{openings:stoneOpenings,inferredYields,matter:stoneAtLastCheck},steel:{initial:initialSteel,openings:[...steelOpenings],mined:minedSteel},final:colonySummary(world)},null,2));
     const context=JSON.stringify({seed,report,meals:[...meals],sleep:[...sleep],medicalBedRest:[...medicalBedRest],medicineUsed});
     expect([...temporarilyDowned].every(([id,episodes])=>{const p=world.pawns.find(p=>p.id===id);return !!p&&p.state!=='dead'&&p.state!=='downed'&&!!p.health&&!p.health.death&&!p.health.missing.length&&medicalStatus(p.health)==='mobile'&&!episodes.has(p.health.foodPoisoning?.bornAt??-1);}),context).toBe(true);
     expect(report[0]!.structures,context).toMatchObject({bed:3,table:1,stool:3});
@@ -170,7 +193,15 @@ test.each([42,93,2048])('joueur ordinaire : cinq à huit jours, graine %i, camp 
     expect(world.tiles.filter(t=>t.terrain==='rough-stone').length,context).toBeGreaterThanOrEqual(6);
     expect(colonySummary(world).mining.blocks,context).toBe(35);expect(colonySummary(world).mining.blocksStored,context).toBe(35);
     expect(colonySummary(world).mining.components,context).toBe(4);expect(colonySummary(world).mining.componentsStored,context).toBe(4);
-    expect(colonySummary(world).mining.steel,context).toBe(50);expect(colonySummary(world).mining.steelStored,context).toBe(50);expect(colonySummary(world).mining.steelInBuildings,context).toBe(150);expect(colonySummary(world).structures.stonecutter,context).toBe(1);
+    const mining=colonySummary(world).mining;
+    expect(steelMatter(world),context).toBe(initialSteel+minedSteel);
+    expect(mining.steelInBuildings,context).toBe(150);
+    expect(mining.steel,context).toBe(initialSteel+minedSteel-150);
+    expect(mining.steelStored,context).toBe(mining.steel);
+    // The scripted reserve stops after it reaches 200. The last ore produces
+    // a whole yield, so its physically accounted surplus can remain in stock.
+    expect(mining.steelStored,context).toBeGreaterThanOrEqual(50);
+    expect(mining.steelStored,context).toBeLessThan(100);expect(colonySummary(world).structures.stonecutter,context).toBe(1);
     expect(colonySummary(world).mining.componentsInBuildings,context).toBe(2);
     expect(colonySummary(world).power.filter(s=>s.on),context).toHaveLength(2);
     const medicines=colonySummary(world).medicines;
