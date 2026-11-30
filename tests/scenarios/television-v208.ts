@@ -4,8 +4,10 @@ import { newBuildingFuel } from '../../src/sim/fuel.ts';
 import { COMPLEX_FURNITURE_RESEARCH_COST,TUBE_TELEVISION_RESEARCH_COST } from '../../src/sim/research.ts';
 import { RECREATION_KINDS } from '../../src/sim/recreation-rules.ts';
 import { televisionWatchCells } from '../../src/sim/television-recreation.ts';
+import { createDeteriorationState } from '../../src/sim/deterioration-content.ts';
 import type { Orientation,Structure,World } from '../../src/sim/types.ts';
 import { deconstructionCamp,fixtureBuilding } from './deconstruction.ts';
+import { initializeDeclaredFixtureTick297 } from './initial-core-clock-v492.ts';
 
 export function unlockedTelevisionResearch(w:World):void {
   w.research={project:null,points:0,complexFurniture:{points:COMPLEX_FURNITURE_RESEARCH_COST,completedAt:0},tubeTelevision:{points:TUBE_TELEVISION_RESEARCH_COST,completedAt:0}};
@@ -21,7 +23,8 @@ export function addTelevisionSeat(w:World,x:number,z:number,orientation:Orientat
 /** Prepared engineering setup, not evidence of physical construction. The
  * power engine establishes supply before callers authorize any recreation. */
 export function prepareTelevisionWorld(count=3,seatCount=count,powered=true,size=32):World {
-  const w=deconstructionCamp(count,size);w.tick=3000;unlockedTelevisionResearch(w);
+  const w=deconstructionCamp(count,size);initializeDeclaredFixtureTick297(w,3000);
+  w.deterioration=createDeteriorationState(w.seed,w.tick);unlockedTelevisionResearch(w);
   w.stockpiles=[];w.growingZones=[];delete w.wildlife;delete w.arrivals;delete w.raids;
   delete w.heatwaves;delete w.roofing;delete w.thermal;
   for(const [i,p] of w.pawns.entries()){
