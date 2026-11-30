@@ -4,7 +4,8 @@ import { createWorld } from '../src/sim';
 import { footprintCells } from '../src/sim/definitions';
 import { sowDaylily } from '../src/sim/flower-pot';
 import { apparelAppearance,APPAREL_CARGO,foldedApparel } from '../src/render/character-apparel';
-import { newApparelState,type ApparelItem } from '../src/sim/apparel-rules';
+import {itemCargoKind} from '../src/render/item-presentation';
+import { APPAREL,newApparelState,type ApparelItem } from '../src/sim/apparel-rules';
 import type { MaterialPile } from '../src/sim/types';
 
 test('habitat furniture produces distinct, oriented, material-coloured placements without a DOM', () => {
@@ -73,10 +74,21 @@ test('worn, portrait and carried presentation distinguish all textile families a
   const piece=(item:ApparelItem):MaterialPile=>({id:1,kind:'apparel',item,quantity:1,owner:{type:'apparel',pawnId:1},apparel:newApparelState(item)});
   expect(apparelAppearance([piece('light-leather-shirt'),piece('cloth-pants')])).toMatchObject({shirt:true,silhouette:1,color:0xad8a61,pants:1});
   expect(apparelAppearance([piece('light-leather-tribalwear')])).toMatchObject({tribal:true,silhouette:2,color:0xad8a61});
-  expect(apparelAppearance([piece('cloth-shirt'),piece('light-leather-duster'),piece('flak-vest')])).toMatchObject({silhouette:3,color:0xad8a61,vest:false});
-  expect(apparelAppearance([piece('cloth-parka')])).toMatchObject({silhouette:4,color:0xd8c8a2});
-  expect(Object.keys(APPAREL_CARGO)).toHaveLength(41); // Seven textiles × five historical families, vest, two helmets, recon suit and two fabric tuques.
-  expect(Object.keys(APPAREL_CARGO).filter(item=>item.startsWith('foxfur-')).sort()).toEqual(['foxfur-duster','foxfur-pants','foxfur-parka','foxfur-shirt','foxfur-tribalwear']);
-  expect(new Set(Object.values(APPAREL_CARGO)).size).toBe(Object.keys(APPAREL_CARGO).length);
+  expect(apparelAppearance([piece('cloth-shirt'),piece('light-leather-duster'),piece('flak-vest')])).toMatchObject({silhouette:3,color:0xad8a61,vest:true});
+  expect(apparelAppearance([piece('cloth-parka'),piece('flak-vest')])).toMatchObject({silhouette:4,color:0xd8c8a2,vest:false});
+  expect(Object.keys(APPAREL_CARGO).sort()).toEqual(Object.keys(APPAREL).sort());
+  expect(Object.keys(APPAREL_CARGO).filter(item=>item.startsWith('foxfur-')).sort()).toEqual([
+    'foxfur-bowler-hat','foxfur-cowboy-hat','foxfur-duster','foxfur-jacket','foxfur-pants',
+    'foxfur-parka','foxfur-shirt','foxfur-tribalwear','foxfur-tshirt',
+  ]);
+  const legacyMaterials=['cloth','light-leather','plainleather','bluefur','camelhide','muffalo-wool','foxfur'];
+  const legacyClothes=legacyMaterials.flatMap(material=>['tribalwear','shirt','pants','duster','parka']
+    .map(family=>`${material}-${family}` as ApparelItem));
+  legacyClothes.push('flak-vest','flak-helmet','recon-armor','recon-helmet','cloth-tuque','muffalo-wool-tuque');
+  expect(new Set(legacyClothes.map(item=>APPAREL_CARGO[item])).size).toBe(41);
+  expect(Object.values(APPAREL_CARGO).every(code=>Number.isSafeInteger(code)&&code>0)).toBe(true);
+  expect(itemCargoKind('foxfur-cowboy-hat')).toBe(itemCargoKind('cloth-tuque'));
+  expect(itemCargoKind('devilstrand-duster')).toBe(itemCargoKind('cloth-duster'));
+  expect(foldedApparel('devilstrand-duster')[0]?.color).not.toBe(foldedApparel('cloth-duster')[0]?.color);
   expect(foldedApparel('light-leather-parka')[0]?.color).toBe(0xad8a61);
 });
