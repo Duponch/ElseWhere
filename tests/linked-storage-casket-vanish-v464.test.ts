@@ -26,8 +26,9 @@ beforeAll(()=>{
  const raw=readFileSync(source,'utf8');expect(createHash('sha256').update(raw).digest('hex')).toBe('5ff387667bb3933d4b3957c65dd9516c4c3470e13d3c888b2a917878f9778525');
  // Acquire the old campaign once through its real strict migration, then use
  // exact current reloads for fixtures. structuredClone loses geography brands.
+ // The fixed, two-map campaign must traverse the historical validators once.
  baseline=serializeCampaign(deserializeCampaign(raw));
-},120_000);
+},480_000);
 type Kind='player'|'ship';
 type Held={kind:Kind;map:World;pawn:Pawn;casket:PlayerCasket271|ShipCasket277;packed:PackedFurniture[];shelf:Structure};
 
