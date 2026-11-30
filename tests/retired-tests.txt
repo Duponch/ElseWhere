@@ -179,7 +179,6 @@ tests/power.test.ts
 tests/predation-chain-v190.test.ts
 tests/predation-reservations-v190.test.ts
 tests/predation-save-v190.test.ts
-tests/prepared-natural-presentation-v430.test.ts
 tests/presentation-decoder-v425.test.ts
 tests/presentation-natural-reuse-297.test.ts
 tests/presentation-natural-reuse-v486.test.ts
