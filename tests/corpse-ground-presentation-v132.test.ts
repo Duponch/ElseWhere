@@ -1,4 +1,4 @@
-import { expect,test } from 'vitest';
+import { expect,test,vi } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { createWorld } from '../src/sim/engine';
 import { CORPSE_DESSICATION_TICKS,CORPSE_ROT_TICKS } from '../src/sim/corpses';
@@ -43,13 +43,22 @@ test('selected object corners are thick geometry rebuilt only on selection chang
   const world:World=createWorld(),pile:MaterialPile={id:world.nextId++,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'ground',x:4,z:5}};
   world.piles.push(pile);
   const mesh=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial());
-  const facade={world,selectedObject:{kind:'pile' as const,id:pile.id},objectSelection:mesh,objectSelectionSignature:''};
+  const selected={kind:'pile' as const,id:pile.id},setOverlays=vi.fn();
+  const facade=Object.assign(Object.create(ColonyRenderer.prototype),{
+    world,selectedObject:selected,selectedObjects:[selected],objectSelection:mesh,objectSelectionSignature:'',
+    recreationHints:{group:{visible:false}},deepResources:{mesh:{visible:false}},
+    constructionPreview:{surfaces:[]},groundOverlayInputs:[],surfaceTint:{setSelection:vi.fn(),setOverlays},
+  });
   const update=(ColonyRenderer.prototype as unknown as {updateSelectedObject:()=>void}).updateSelectedObject;
   update.call(facade);
   const geometry=mesh.geometry,position=geometry.getAttribute('position');
   expect(position.count).toBe(48); // eight two-triangle strokes for four corners
   expect(Math.abs(position.getZ(0)-position.getZ(2))).toBeCloseTo(.048);
+  expect(setOverlays).toHaveBeenCalledOnce();
+  expect(setOverlays).toHaveBeenCalledWith(world.width,world.height,[],expect.arrayContaining([expect.any(Object)]));
+  expect(setOverlays.mock.calls[0]![3]).toHaveLength(8);
   update.call(facade);expect(mesh.geometry).toBe(geometry);
+  expect(setOverlays).toHaveBeenCalledOnce();
   geometry.dispose();(mesh.material as THREE.Material).dispose();
 });
 
