@@ -2,6 +2,7 @@ import {expect,test} from 'vitest';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization';
 import {addMaterial,refreshStock} from '../src/sim/materials';
+import {ITEM_DEFINITIONS} from '../src/sim/items';
 import {constructFreshInitialWildAnimal256} from '../src/sim/initial-animal-constructor-256';
 import {INITIAL_ANIMAL_FACTS_256} from '../src/sim/initial-animal-data-256';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random';
@@ -89,19 +90,26 @@ test('a full box is skipped: she lays on the ground; a box full on arrival makes
  expect(eggBoxContent374(second.w,b2.id)!.quantity).toBe(25);
 });
 
-test('a hauler empties a box of 20 eggs: touch, 120 Core ticks, drop near, then carries to storage; eggs are conserved',()=>{
+test.each([20,10])('a hauler empties a box of 20 eggs after 120 Core ticks and reserves %i eggs for the first store cell',firstCarry=>{
  const {w,pawn}=camp(),b=box(w,10,8),pile=fill(w,b,20);
- expect(totalEggs(w)).toBe(20);
+ const destination=w.stockpiles.find(s=>s.x===6&&s.z===26)!;
+ const storedBefore=firstCarry===20?0:ITEM_DEFINITIONS[pile.item].stackLimit-firstCarry;
+ if(storedBefore>0){addMaterial(w,'food',storedBefore,{type:'ground',x:destination.x,z:destination.z},pile.item);refreshStock(w);}
+ expect(totalEggs(w)).toBe(storedBefore+20);
  until(w,()=>pawn.haul?.eggBox374!==undefined);
- expect(pawn.haul).toMatchObject({sourcePileId:pile.id,quantity:10,phase:'pickup',destination:{type:'stockpile'}});
- const at=w.tick;let dropped=-1;
- until(w,()=>{if(dropped<0&&pile.owner.type==='ground')dropped=w.tick;return eggsOf(w).some(p=>inStorage(w,p));});
- expect(dropped-at).toBeGreaterThanOrEqual(EGG_BOX_EXTRACT_TICKS_374);
+ expect(pawn.haul).toMatchObject({sourcePileId:pile.id,quantity:firstCarry,phase:'pickup',destination:{type:'stockpile',stockpileId:destination.id}});
+ const at=w.tick;
+ until(w,()=>pile.owner.type==='ground');
+ expect(w.tick-at).toBeGreaterThanOrEqual(EGG_BOX_EXTRACT_TICKS_374);
+ expect(pile.owner).toMatchObject({type:'ground',x:pawn.x,z:pawn.z});
+ expect(Math.max(Math.abs(pawn.x-b.x),Math.abs(pawn.z-b.z))).toBeLessThanOrEqual(1);
+ expect(pile.quantity).toBe(20);
  expect(eggBoxContent374(w,b.id)).toBeUndefined();
- expect(totalEggs(w)).toBe(20);
- // Beyond the carry of ten, the rest lies near the box and is hauled like any item.
+ expect(totalEggs(w)).toBe(storedBefore+20);
  until(w,()=>eggsOf(w).every(p=>inStorage(w,p)),3000);
- expect(totalEggs(w)).toBe(20);
+ expect(eggsOf(w)).toHaveLength(firstCarry===20?1:2);
+ expect(eggsOf(w).find(p=>p.owner.type==='ground'&&p.owner.x===destination.x&&p.owner.z===destination.z)?.quantity).toBe(storedBefore+firstCarry);
+ expect(totalEggs(w)).toBe(storedBefore+20);
 });
 
 test('below the threshold the box is not emptied; a deconstructed box drops its eggs near its cell, same identity',()=>{
@@ -160,9 +168,11 @@ test('the tainted apparel filter of a policy: Core default allowed, refused on d
  valid(w);
  expect(deserializeWorld(serializeWorld(w)).apparelPolicies!.find(p=>p.id===policy.id)!.taintedAllowed374).toBe(false);
  // Strict below 374: the field and the command field are refused.
- expect(deserializeWorld(asOldSchema(serializeWorld(w),373)).apparelPolicies!.every(p=>!Object.hasOwn(p,'taintedAllowed374'))).toBe(true);
- const raw=JSON.parse(serializeWorld(w)) as {schemaVersion:number};raw.schemaVersion=373;
- expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow(/373/);
+ const legacy=asOldSchema(serializeWorld(w),373);
+ expect(deserializeWorld(legacy).apparelPolicies!.every(p=>!Object.hasOwn(p,'taintedAllowed374'))).toBe(true);
+ const raw=JSON.parse(legacy) as World;
+ Object.defineProperty(raw.apparelPolicies!.find(p=>p.id===policy.id)!,'taintedAllowed374',{value:false,enumerable:true});
+ expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow(/373|apparel policy/);
  // The colonist takes the tainted shirt off by itself.
  pawn.apparelAutomation=true;pawn.nextApparelCheckAt=w.tick;
  until(w,()=>!(worn.owner.type==='apparel'&&worn.owner.pawnId===pawn.id),600);
@@ -230,8 +240,12 @@ test('strict saves: egg box content, laying target and extraction are refused be
  expect(bad(raw=>{raw.pawns[0]!.haul={sourcePileId:pile.id,quantity:3,phase:'pickup',destination:{type:'stockpile',stockpileId:raw.stockpiles[0]!.id},carryPileId:null,eggBox374:12};})).toContain('Invalid egg box extraction.');
  expect(bad(raw=>{raw.pawns[0]!.haul={sourcePileId:pile.id,quantity:3,phase:'pickup',destination:{type:'stockpile',stockpileId:raw.stockpiles[0]!.id},carryPileId:null};})).toContain('Egg box eggs hauled without extraction.');
  // Before 374 the box itself is refused: the migration validates the 373 save first.
- const raw=JSON.parse(serializeWorld(w)) as {schemaVersion:number};raw.schemaVersion=373;
- expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow(/373/);
+ const raw=JSON.parse(asOldSchema(serializeWorld(w),373)) as World;
+ const futureBox=raw.structures.find(s=>s.id===b.id)!,futureEggs=raw.piles.find(p=>p.id===pile.id)!;
+ raw.structures=raw.structures.filter(s=>s.id!==b.id);raw.piles=raw.piles.filter(p=>p.id!==pile.id);
+ expect(deserializeWorld(JSON.stringify(raw)).structures.some(s=>s.id===b.id)).toBe(false);
+ raw.structures.push(futureBox);raw.piles.push(futureEggs);
+ expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow(/373|egg box/i);
 });
 
 test('checkpoint and delta transport admit a real egg-box pile and reject malformed custody',()=>{
