@@ -3,12 +3,13 @@ import { apparelProtection } from './apparel-protection.ts';
 import { resolveUnarmoredBullet,validateUnarmoredBullet,type UnarmoredBullet,type BulletImpactResult } from './bullet-impact.ts';
 import { createMedicalRecord } from './injury-state.ts';
 import { healthRandom,reconcilePawnHealth,updatePawnHealth } from './health.ts';
+import { notifyVisitorImpact389 } from './visitor-hostility-384.ts';
 import type { Pawn,World } from './types.ts';
 
 /** Damage producer only. No command, projectile emission or target acquisition.
  * Call on the impact tick. Apparel protection is transactional; implants and incoming
  * damage modifiers remain outside the implemented scope. */
-export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:UnarmoredBullet,penetration=0):BulletImpactResult|null {
+export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:UnarmoredBullet,penetration=0,source?:{launcherKey:string;intendedKey:string|null;core:number}):BulletImpactResult|null {
   validateUnarmoredBullet(hit);
   if(world.schemaVersion<54)throw new Error('Bullet impact requires schema 54');
   if(!world.pawns.includes(pawn))throw new Error('Impact target is not in this world');
@@ -23,6 +24,8 @@ export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:Unarmore
   const tough=toughDamage361(pawn,hit.damage);
   const impact=resolveUnarmoredBullet(pawn.health??createMedicalRecord(world.tick),tough===hit.damage?hit:{...hit,damage:tough},()=>healthRandom(randomState),protection.protect);
   if(!impact.selected)return impact;
-  protection.commit();world.rng=randomState.rng;pawn.health=impact.record;reconcilePawnHealth(world,pawn,undefined,true);
+  protection.commit();world.rng=randomState.rng;pawn.health=impact.record;
+  const deathSource=source&&notifyVisitorImpact389(world,pawn,tough,source.core,source.launcherKey,source.intendedKey);
+  reconcilePawnHealth(world,pawn,undefined,true,false,deathSource);
   return impact;
 }

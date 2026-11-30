@@ -10,6 +10,7 @@ import { patientClaimed } from './care-access.ts';
 import { canStandAt } from './furniture-travel.ts';
 import { capturePrisonTopology,prisonRoom } from './prison-space.ts';
 import { carrierOf } from './rescue-state.ts';
+import { visitorCarryPatient389 } from './visitor-carry-389.ts';
 import { workPriority } from './work-types.ts';
 import type { Cell,World } from './types.ts';
 import type { TravelSegment } from './movement.ts';
@@ -25,6 +26,7 @@ const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 export function validRescueShape(value:unknown,version:number):boolean {
   if(version<46||!value||typeof value!=='object'||Array.isArray(value))return false;
   const t=value as Record<string,unknown>,id=(v:unknown)=>Number.isSafeInteger(v)&&Number(v)>0;
+  if(Object.hasOwn(t,'visitorExit389'))return version>=389&&t.visitorExit389===true&&Object.keys(t).length===4&&id(t.patientId)&&t.bedId===0&&(t.phase==='approach'||t.phase==='carry');
   return Object.keys(t).every(k=>['patientId','bedId','phase',...(version>=86?['capture']:[]),...(version>=202?['release']:[]),...(version>=213?['arrest']:[]),...(version>=224?['bedSlot']:[])].includes(k))&&id(t.patientId)
     &&(!Object.hasOwn(t,'bedSlot')||version>=224&&(t.bedSlot===0||t.bedSlot===1)&&!Object.hasOwn(t,'capture')&&!Object.hasOwn(t,'arrest')&&!Object.hasOwn(t,'release'))
     &&(!Object.hasOwn(t,'arrest')||version>=213&&t.arrest===true&&!Object.hasOwn(t,'capture')&&!Object.hasOwn(t,'release'))
@@ -40,10 +42,15 @@ export function validateRescues(world:World,onlyArrestDomain=false,onlyBedIds?:R
     if(onlyPatientIds&&!onlyPatientIds.has(t.patientId))continue;
     if(onlyBedIds&&!onlyBedIds.has(t.bedId))continue;
     const bedKey=isDoubleBedKind(bed?.kind)?`${t.bedId}:${t.bedSlot}`:String(t.bedId);
-    const prospective=Object.hasOwn(t,'arrest')||!!(t.release&&patient&&isColonist(patient));
+    const prospective=Object.hasOwn(t,'arrest')||Object.hasOwn(t,'visitorExit389')||!!(t.release&&patient&&isColonist(patient));
     if(onlyArrestDomain&&!prospective)continue;
     if(prospective&&!validRescueShape(t,world.schemaVersion)){errors.push('Invalid rescue shape.');continue;}
-    if(t.release){
+    if(t.visitorExit389){
+      const group=world.visitors?.groups.find(g=>g.id===actor.visitor?.group);
+      if(group?.lord389?.duty!=='take-wounded'||!patient||visitorCarryPatient389(world,actor)!==patient
+        ||patients.has(t.patientId)||patient.rescue||patientClaimed(world,t.patientId,actor)||actor.orders.active!==null)
+        errors.push('Invalid visitor evacuation task.');
+    }else if(t.release){
       const carrier=patient&&carrierOf(world,patient.id);
       if(world.schemaVersion<202||t.bedId!==0||t.capture!==undefined||!patient||patient===actor||!patient.prisoner||patient.prisoner.mode!=='release'||patient.prisoner.releasedAt!==undefined
         ||patient.prisoner.escape||patient.state==='dead'||patient.state==='downed'||patient.health?.death||patient.mental?.crisis||patient.rescue||patients.has(t.patientId)||patientClaimed(world,t.patientId,actor)

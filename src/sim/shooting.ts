@@ -50,7 +50,7 @@ export function shotPlan(world:World,pawn:Pawn,targetId:number,queries:Queries,a
   const target=combatTarget(world,targetId);
   if(!target||target.id===pawn.id||target.state==='dead'||queries.carried(targetId))return {reason:'Cible absente ou invalide.'} as const;
   if(isAnimalTarget(target)&&target.domestic)return {reason:'Cet animal appartient à la colonie.'} as const;
-  if(hostileTarget(pawn,target)&&target.state!=='downed'&&distanceSquared(pawn,target)<1.421**2)return {reason:'Un adversaire adjacent empêche le tir : utilisez la mêlée.'} as const;
+  if(hostileTarget(pawn,target,world)&&target.state!=='downed'&&distanceSquared(pawn,target)<1.421**2)return {reason:'Un adversaire adjacent empêche le tir : utilisez la mêlée.'} as const;
   const profile=rangedWeaponProfile(weapon.item,weapon.weapon.quality)!,line=findShotLine(queries.grid(),pawn,{cell:target,leans:!isAnimalTarget(target)&&!['downed','resting','sleeping'].includes(target.state)},profile.range);
   if(!line.ok)return {reason:line.reason==='range'?'La cible est hors de portée.':'La ligne de tir est bloquée.'} as const;
   return {weapon,target,profile,line} as const;
@@ -117,7 +117,7 @@ export function advanceShooter(world:World,pawn:Pawn,core:number,queries:Queries
   if(!pawn.shooting)return;
   if(shot.order) {
     const target=combatTarget(world,shot.order!.targetId);
-    if(!target||target.state==='dead'||!shot.order.startedDowned&&target.state==='downed'||!isColonist(pawn)&&(!hostileTarget(pawn,target)||isAnimalTarget(target)||isPawnTarget(target)&&!assaultTarget(pawn,target)))cancelShooting(pawn);
+    if(!target||target.state==='dead'||!shot.order.startedDowned&&target.state==='downed'||!isColonist(pawn)&&(!hostileTarget(pawn,target,world)||isAnimalTarget(target)||isPawnTarget(target)&&!assaultTarget(pawn,target)))cancelShooting(pawn);
     if(!pawn.shooting)return;
   }
   if(pawn.draft)pawn.draft.lastActiveTick=world.tick;
@@ -145,7 +145,7 @@ export function advanceShooter(world:World,pawn:Pawn,core:number,queries:Queries
   emitShot(world,pawn,core,queries,plan,world.schemaVersion>=238?shot.stance.lean:undefined);
   // Same projectile rules; only the documented hostile learning rate differs.
   // Core Verb_Shoot.WarmupComplete: one learning per burst, over its full cycle.
-  if(target.state!=='downed')learnSkill(pawn.skills.shooting,(hostileTarget(pawn,target)?170:20)*rangedTimings(profile).learningCycleSeconds*XP_SCALE,pawn);
+  if(target.state!=='downed')learnSkill(pawn.skills.shooting,(hostileTarget(pawn,target,world)?170:20)*rangedTimings(profile).learningCycleSeconds*XP_SCALE,pawn);
   pawn.lastAttack={targetId:target.id,atCore:core};
   if(shot.order.auto?.kind==='response')shot.order.auto.remaining--;
   if(shot.order.auto?.kind==='draft')shot.order=null;
@@ -167,7 +167,7 @@ function emitShot(world:World,pawn:Pawn,core:number,queries:Queries,plan:Pick<Sh
   const emissionInput:BulletEmissionInput={grid:queries.grid(),line,origin,launcherKey:`pawn:${pawn.id}`,equipmentKey:`pile:${weapon.id}`,target:{key:combatTargetKey(target),cell:target,full:false,canBenefitFromCover:true},aim,cover,profile,canHitOtherPawns:true,preventFriendlyFire:false,coverAnchor:key=>queries.targets().anchor(key)};
   // Forced-radius distance uses the logical pawn cell, independently of DrawPos.
   const emission=weapon.item==='emp-launcher'?emitEmpProjectile(emissionInput,()=>healthRandom(random),pawn):emitRevolverBullet(emissionInput,()=>healthRandom(random));
-  registerWorldProjectile(world,emission.flight,profile.quality,{friendlyPawnIds:world.pawns.filter(p=>!hostileTo(pawn,p)).map(p=>p.id),friendlyFireFactor:friendlyFireFactor(world)},random.rng,core,weapon.item as ProjectileProfileId);
+  registerWorldProjectile(world,emission.flight,profile.quality,{friendlyPawnIds:world.pawns.filter(p=>!hostileTo(pawn,p,world)).map(p=>p.id),friendlyFireFactor:friendlyFireFactor(world)},random.rng,core,weapon.item as ProjectileProfileId);
 }
 
 /** Schema 340: the busy stance between two burst shots (Core
@@ -209,7 +209,7 @@ function continueBurst340(world:World,pawn:Pawn,core:number,queries:Queries):voi
 }
 
 export function startAutonomousShot(world:World,pawn:Pawn,target:LivingTarget,queries:Queries):boolean {
-  if(isColonist(pawn)||!hostileTarget(pawn,target)||isAnimalTarget(target)||isPawnTarget(target)&&!assaultTarget(pawn,target)||pawn.shooting)return false;
+  if(isColonist(pawn)||!hostileTarget(pawn,target,world)||isAnimalTarget(target)||isPawnTarget(target)&&!assaultTarget(pawn,target)||pawn.shooting)return false;
   const plan=shotPlan(world,pawn,target.id,queries);if('reason' in plan)return false;
   pawn.path=[];pawn.shooting={order:{targetId:target.id,weaponId:plan.weapon.id,startedDowned:false},stance:null};
   startAim(world,pawn,isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveCore297(world):world.tick*CORE_TICKS_PER_LOCAL,queries);return !!pawn.shooting;

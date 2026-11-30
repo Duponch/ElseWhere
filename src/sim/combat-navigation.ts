@@ -22,7 +22,7 @@ const obstacleCandidates=(world:World,pawn:Pawn|Mechanoid):readonly Pawn[]=>isMe
 export function hostileCells(world:World,pawn:Pawn|Mechanoid):Set<number> {
   const local=isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveLocal297(world):world.tick;
   const cells=new Set<number>();
-  for(const p of obstacleCandidates(world,pawn))if(p!==pawn&&(isMechanoidTarget(pawn)?!p.prisoner:hostileTo(pawn,p)||!!pawn.melee?.order&&!!p.melee?.order&&!(pawn.prisoner&&p.prisoner&&(prisonBreakActive(pawn)||prisonBreakActive(p))))&&p.state!=='dead'&&p.state!=='downed') {
+  for(const p of obstacleCandidates(world,pawn))if(p!==pawn&&(isMechanoidTarget(pawn)?!p.prisoner:hostileTo(pawn,p,world)||!!pawn.melee?.order&&!!p.melee?.order&&!(pawn.prisoner&&p.prisoner&&(prisonBreakActive(pawn)||prisonBreakActive(p))))&&p.state!=='dead'&&p.state!=='downed') {
     cells.add(p.z*world.width+p.x);
     if(p.motion&&p.motion.end>local)cells.add(p.motion.from.z*world.width+p.motion.from.x);
   }
@@ -43,7 +43,7 @@ function hostileProbeCells(world:World,pawn:Pawn|Mechanoid,probes:readonly numbe
     const at=p.z*width+p.x,leaving=!!p.motion&&p.motion.end>local,from=leaving?p.motion!.from.z*width+p.motion!.from.x:0;
     const atHit=probes.includes(at),fromHit=leaving&&probes.includes(from);
     if(!atHit&&!fromHit)continue;
-    if((isMechanoidTarget(pawn)?!p.prisoner:hostileTo(pawn,p)||!!pawn.melee?.order&&!!p.melee?.order&&!(pawn.prisoner&&p.prisoner&&(prisonBreakActive(pawn)||prisonBreakActive(p))))&&p.state!=='dead'&&p.state!=='downed'){
+    if((isMechanoidTarget(pawn)?!p.prisoner:hostileTo(pawn,p,world)||!!pawn.melee?.order&&!!p.melee?.order&&!(pawn.prisoner&&p.prisoner&&(prisonBreakActive(pawn)||prisonBreakActive(p))))&&p.state!=='dead'&&p.state!=='downed'){
       if(atHit)hit.add(at);if(fromHit)hit.add(from);
     }
   }

@@ -43,13 +43,13 @@ export function mechanoidEnemy(w:World,m:Mechanoid,t:LivingTarget):boolean {
   return !sleepingTempleMech256(m)&&t.id!==m.id&&!isMechanoidTarget(t)&&!['dead','downed'].includes(t.state)&&!t.health?.death
     &&(isAnimalTarget(t)?!!t.domestic||!!t.manhunter||activeHiveInsect256(t):!t.prisoner&&!carrierOf(w,t.id));
 }
-export const hostileTarget=(p:Pawn,t:LivingTarget)=>isAnimalTarget(t)?p.mental?.crisis?.kind==='berserk'||!!t.manhunter||activeHiveInsect256(t):isMechanoidTarget(t)?!p.prisoner||p.mental?.crisis?.kind==='berserk':hostileTo(p,t);
+export const hostileTarget=(p:Pawn,t:LivingTarget,w?:World)=>isAnimalTarget(t)?p.mental?.crisis?.kind==='berserk'||!!t.manhunter||activeHiveInsect256(t):isMechanoidTarget(t)?!p.prisoner||p.mental?.crisis?.kind==='berserk':hostileTo(p,t,w);
 /** The same predicate owns civilian fleeing, defense and auto-order validity. */
 export const activeCombatThreat=(t:LivingTarget)=>isAnimalTarget(t)?activeHiveInsect256(t)||!!t.manhunter&&!['dead','downed','sleeping'].includes(t.state):isMechanoidTarget(t)?!sleepingTempleMech256(t)&&t.state!=='dead'&&t.state!=='downed'&&!t.health?.death:activeThreat(t);
 export const hostileCandidates=(w:World,p:Pawn,animals:readonly WildAnimal[]=w.wildlife?.animals??[]):LivingTarget[]=>[
-  ...humanThreatCandidates379(w,p).filter(t=>hostileTarget(p,t)&&activeCombatThreat(t)),
-  ...animals.filter(t=>hostileTarget(p,t)&&activeCombatThreat(t)),
-  ...(w.mechanoids??[]).filter(t=>hostileTarget(p,t)&&activeCombatThreat(t)),
+  ...humanThreatCandidates379(w,p).filter(t=>hostileTarget(p,t,w)&&activeCombatThreat(t)),
+  ...animals.filter(t=>hostileTarget(p,t,w)&&activeCombatThreat(t)),
+  ...(w.mechanoids??[]).filter(t=>hostileTarget(p,t,w)&&activeCombatThreat(t)),
 ];
 
 export const retaliationPermission=(p:Pawn):boolean=>isColonist(p)&&!p.prisoner&&!p.draft&&!p.mental?.crisis&&!violentWorkRefusal(p)

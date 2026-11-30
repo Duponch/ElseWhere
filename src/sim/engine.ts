@@ -269,7 +269,7 @@ import { isAggressiveCrisis,processAggressiveCrisis } from './aggressive-crisis.
 import { expireMealMemories } from './mood.ts';
 import { considerAutomaticCombat } from './automatic-combat.ts';
 import { cancelAutomaticCombat } from './automatic-combat-state.ts';
-import { isColonist,isAdmittedGuest } from './affiliation.ts';
+import { activeThreat,hostileTo,isColonist,isAdmittedGuest,playerCombatFaction } from './affiliation.ts';
 import { applyMeleeCommand,processMelee } from './melee.ts';
 import { isStunned } from './stun.ts';
 import { processTactics } from './tactics.ts';
@@ -1450,7 +1450,8 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     const getThreats=()=>threatQueries(world,animalThreats);
     advanceBeautyNeeds(world,getLight().topology);
     advanceFlowerPots(world,getLight(),new TemperatureView(world,thermal));
-    const hasAdversary=world.pawns.some(p=>p.faction==='outlaws'&&!p.prisoner||prisonBreakActive(p)||p.mental?.crisis?.kind==='berserk')||animalThreats.length>0||(world.mechanoids??[]).some(m=>!['dead','downed'].includes(m.state));
+    const hasHumanAdversary=world.pawns.some(p=>p.faction==='outlaws'&&!p.prisoner||prisonBreakActive(p)||p.mental?.crisis?.kind==='berserk'||world.schemaVersion>=389&&p.faction==='outlanders'&&p.worldAffiliation259&&!p.prisoner&&activeThreat(p)&&hostileTo(playerCombatFaction,p,world));
+    const hasAdversary=hasHumanAdversary||animalThreats.length>0||(world.mechanoids??[]).some(m=>!['dead','downed'].includes(m.state));
     let thermalDirty=structuresBeforeCombat!==world.structures;
     const invalidateEnvironment=()=>{if(isCorePhysicalSchema297(Number(world.schemaVersion)))invalidateHumanMoveSpeed297(world);environment=undefined;light=undefined;furnitureSight=undefined;thermalDirty=true;structureNavigation.invalidate();};
     const getRoofs = () => roofs ??= new RoofContext(world);
@@ -1462,6 +1463,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     const budget: SearchBudget = isCorePhysicalSchema297(Number(world.schemaVersion))?coreState297(world).movement.budget():{ remaining: PATH_SEARCHES_PER_TICK, pairs: 32768,stats:diagnostics,structureGeometry:structureNavigation.read };
     if(isCorePhysicalSchema297(Number(world.schemaVersion))){budget.stats=diagnostics;budget.structureGeometry=structureNavigation.read;}
     budget.regions=getRegions;budget.environment=getEnvironment;
+    const visitorCombat=world.schemaVersion>=389&&world.visitors?.groups.length?{getBlocked,budget,getLight,hasAdversary:hasHumanAdversary}:undefined;
     const processMechanicalDecisions=()=>{
       const actors=world.mechanoids;if(!actors?.length)return;
       const batch=mechanoidCombatBatch(world,getBlocked);
@@ -1588,7 +1590,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
         else processMentalBreak(world,pawn,needsContext,()=>searchCandidates(world,pawn,getBlocked(),occupied,budget));
         continue;
       }
-      if(pawn.visitor){processVisitor(world,pawn,needsContext);continue;}
+      if(pawn.visitor){processVisitor(world,pawn,needsContext,visitorCombat);continue;}
       if(isSiteAmbushHuman263(world,pawn)){if(!processDraftSleep(world,pawn,needsContext))processSiteAmbushHuman263(world,pawn,getBlocked,budget,getLight);continue;}
       if(isWorldTargetDefender263(world,pawn)){if(!processDraftSleep(world,pawn,needsContext))processWorldTargetDefender263(world,pawn,getBlocked,budget,getLight);continue;}
       if(pawn.raid){if(!processDraftSleep(world,pawn,needsContext))processRaider(world,pawn,getBlocked,budget,getLight);continue;}

@@ -80,14 +80,14 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
       if(isManhunterRevengeSchema348(w.schemaVersion))rollManhunterOnHarm348(w,target,combatTargetKey(attacker),randomState,core);
     }
     else if(isMechanoidTarget(target)){if(!commitMechanoidImpact(w,target,impact.record,randomState,core))throw new Error('Mechanical melee transaction refused');}
-    else {target.health=impact.record;if(target.visitor&&w.schemaVersion>=384)notifyVisitorHarm384(w,target,isPawnTarget(attacker)?attacker:undefined,impact.totalDamageDealt);}
+    else {target.health=impact.record;if(target.visitor&&w.schemaVersion>=384)notifyVisitorHarm384(w,target,isPawnTarget(attacker)?attacker:undefined,w.schemaVersion>=389?toughDamage361(target,damage):impact.totalDamageDealt,undefined,false,core);}
   }
   w.rng=randomState.rng;
   if(isAnimalTarget(target))delayAnimalImpact(target,core,stun||!!(options.surprise&&options.surpriseStun),
     options.surprise&&options.surpriseStun?Math.max(45,Math.round(options.surpriseStun*30)):meleeStunCore318(w.schemaVersion));
   else if(isMechanoidTarget(target))delayMechanoidImpact(w,target,core,stun);
   else {
-    if(outcome==='hit'){reconcilePawnHealth(w,target,undefined,true);if(injured)disturbance.damage(target,core,immobile);}
+    if(outcome==='hit'){reconcilePawnHealth(w,target,undefined,true,false, target.visitor&&isAnimalTarget(attacker)&&!attacker.domestic&&!attacker.manhunter&&!attacker.hive?'unaffiliated':undefined);if(injured)disturbance.damage(target,core,immobile);}
     applyBulletStagger(w,target,core,1);if(stun)applyMeleeStun(w,target,core);
     if(target.shooting?.stance?.phase==='aim'&&(w.schemaVersion<198||!isStunned(target,core)))cancelShooting(target);
   }

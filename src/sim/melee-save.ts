@@ -44,12 +44,12 @@ export function validateMelee(world:World):string[] {
       const order=m.order,target=world.pawns.find(t=>t.id===order.targetId);
       const social=order.auto==='social';
       const mental=world.schemaVersion>=192&&order.auto==='mental'&&mentalMeleeOwnership(world,p,order);
-      const breakout=world.schemaVersion>=204&&order.auto==='prison-break'&&prisonBreakMeleeOwned(world,p,order)&&!!target&&!target.prisoner&&target.state!=='dead'&&target.state!=='downed'&&hostileTo(p,target);
+      const breakout=world.schemaVersion>=204&&order.auto==='prison-break'&&prisonBreakMeleeOwned(world,p,order)&&!!target&&!target.prisoner&&target.state!=='dead'&&target.state!=='downed'&&hostileTo(p,target,world);
       const retaliation=world.schemaVersion>=192&&order.auto==='retaliation'&&retaliationPermission(p)&&!p.draft&&p.meleeThreat?.attackerId===order.targetId;
       const owned=social?world.schemaVersion>=125&&isColonist(p)&&!p.prisoner&&!p.draft&&!!target&&isColonist(target)&&!target.prisoner
         &&p.social?.fight?.opponentId===target.id&&target.social?.fight?.opponentId===p.id
         :order.auto==='prison-break'?breakout:order.auto==='mental'?mental:order.auto==='retaliation'?retaliation:order.auto==='draft'||order.auto==='response'?automaticOwnership(world,p,order.targetId,order.auto):!isColonist(p)||!!p.draft;
-      if((!target||target.id===p.id||!social&&!isColonist(p)&&!hostileTo(p,target))
+      if((!target||target.id===p.id||!social&&!isColonist(p)&&!hostileTo(p,target,world))
         &&!(world.schemaVersion>=78&&isColonist(p)&&(!order.auto||mental||retaliation||world.schemaVersion>=183&&(order.auto==='draft'||order.auto==='response')&&automaticOwnership(world,p,order.targetId,order.auto))&&world.wildlife?.animals.some(a=>a.id===order.targetId))
         &&!(world.schemaVersion>=194&&world.mechanoids?.some(t=>t.id===order.targetId)&&(!isColonist(p)||!order.auto||mental||retaliation||automaticOwnership(world,p,order.targetId,order.auto as 'draft'|'response')))
         ||!owned||p.shooting?.order||(!order.auto&&p.draft?.target)||order.auto==='draft'&&!automaticPost(p)||p.draft?.queue.length)

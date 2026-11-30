@@ -14,7 +14,7 @@ export function validateTactics(world:World):string[] {
   for(const p of world.pawns)if(p.draft?.target)claims.add(p.draft.target.z*world.width+p.draft.target.x);
   for(const p of world.pawns) {
     const t=p.tactics;if(!t)continue;
-    if(isColonist(p)||t.targetId!==null&&!world.pawns.some(q=>q.id===t.targetId&&hostileTo(p,q)))errors.push('Invalid tactical mandate or target.');
+    if(isColonist(p)||t.targetId!==null&&!world.pawns.some(q=>q.id===t.targetId&&hostileTo(p,q,world)))errors.push('Invalid tactical mandate or target.');
     if(t.targetId===null&&(t.reviewAtCore!==0||t.post||p.path.length&&!(world.schemaVersion>=193&&p.bombRefuge)||p.shooting?.order||p.melee?.order)||['dead','downed','sleeping'].includes(p.state)&&(t.targetId!==null||t.post))errors.push('Inactive tactical actor retains engagement.');
     if(t.post){const key=t.post.z*world.width+t.post.x;if(claims.has(key))errors.push('Duplicate tactical post.');claims.add(key);}
     const post=bombRefugeRouteTarget(p,t.post,world.schemaVersion);

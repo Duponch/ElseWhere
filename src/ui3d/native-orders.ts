@@ -271,7 +271,7 @@ export async function nativeOrderPage(
     }, `Soins sans médicament demandés pour ${policy.target}.`));
     if (!policy.reason) {
       if (policy.drafted < policy.selected) rows.push({id: 'tactical-excluded', label: `${policy.selected - policy.drafted} membre(s) non mobilisé(s) ou indisponible(s) exclus.`});
-      const target=combatTarget(world,targetId),attackPriority=target&&selected.some(p=>hostileTarget(p,target))?Priority.AttackEnemy:Priority.VeryLow;
+      const target=combatTarget(world,targetId),attackPriority=target&&selected.some(p=>hostileTarget(p,target,world))?Priority.AttackEnemy:Priority.VeryLow;
       for (const option of policy.options) rows.push(commandRow(`attack-${option.kind}`, option.label, option.enabled, option.reason, live => {
         const fresh = tacticalAttackPolicy(live, tacticalIds, targetId, shift()), accepted = fresh.options.find(candidate => candidate.kind === option.kind);
         if (!accepted?.enabled) throw new Error(fresh.reason ?? accepted?.reason ?? 'Cette attaque n’est plus disponible.');

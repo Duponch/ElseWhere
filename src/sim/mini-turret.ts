@@ -1,7 +1,7 @@
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
-import { distanceSquared,factionOf,factionRelation } from './affiliation.ts';
+import { distanceSquared,factionOf,factionsHostile,playerCombatFaction } from './affiliation.ts';
 import { prisonBreakActive } from './prison-break-state.ts';
 import { isAnimalTarget,isPawnTarget,isMechanoidTarget,combatTargetKey,type LivingTarget } from './combat-target.ts';
 import { animalBodySize } from './animal-life.ts';
@@ -51,7 +51,7 @@ export function captureTurretTargets(w:World):TurretTargetIndex {
   for(const list of [w.pawns,w.wildlife?.animals??[],w.mechanoids??[]])for(const t of list) {
     if(t.state==='dead'||t.health?.death||isPawnTarget(t)&&carried.has(t.id))continue;
     owners.set(keyOf(t),t);
-    if(!foreign&&!turretTargetAllowed(t))continue;
+    if(!foreign&&!turretTargetAllowed(t,w))continue;
     const key=foreign?keyOf(t):`${t.x}:${t.z}:${leans(t)?1:0}`,prior=cells.get(key);
     if(!prior||t.id<prior.id)cells.set(key,t);
   }
@@ -74,16 +74,16 @@ function presentTarget(key:TurretLivingKey,queries:TurretQueries):LivingTarget|u
 }
 /** Admission is intentionally narrower than mental hostility. Sleeping human
  * targets are not excluded by the machine/faction rule. */
-export function turretTargetAllowed(t:LivingTarget):boolean {
+export function turretTargetAllowed(t:LivingTarget,w?:World):boolean {
   if(t.state==='dead'||t.state==='downed'||t.health?.death)return false;
-  return isAnimalTarget(t)?!t.domestic&&!!t.manhunter:isMechanoidTarget(t)?true:prisonBreakActive(t)||!t.prisoner&&factionRelation('colony',factionOf(t))==='hostile';
+  return isAnimalTarget(t)?!t.domestic&&!!t.manhunter:isMechanoidTarget(t)?true:prisonBreakActive(t)||!t.prisoner&&factionsHostile(playerCombatFaction,t,w);
 }
 /** Actual faction relation for a genuine foreign263 original. Player guns and
  * historical saves retain the old rule. Factionless wildlife isn't a colony
  * target; manhunters remain mentally hostile to any defended faction. */
 export function turretOwnerTargetAllowed263(w:World,s:Structure,t:LivingTarget):boolean {
   const f=w.worldFactions,id=s.factionId;
-  if(!isSchema263OrLater(Number(w.schemaVersion))||id===undefined||id===f?.playerFactionId)return turretTargetAllowed(t);
+  if(!isSchema263OrLater(Number(w.schemaVersion))||id===undefined||id===f?.playerFactionId)return turretTargetAllowed(t,w);
   if(id===null||!f||t.state==='dead'||t.state==='downed'||t.health?.death)return false;
   let targetId:number|null;
   if(isPawnTarget(t)){
@@ -96,7 +96,7 @@ export function turretOwnerTargetAllowed263(w:World,s:Structure,t:LivingTarget):
   return targetId!==null&&targetId!==id&&f.relations.some(r=>r.aId===Math.min(id,targetId!)&&r.bId===Math.max(id,targetId!)&&r.kind==='hostile');
 }
 function turretFriendlyHuman263(w:World,s:Structure,p:World['pawns'][number]):boolean {
-  const f=w.worldFactions,id=s.factionId;if(!isSchema263OrLater(Number(w.schemaVersion))||id===undefined||id===f?.playerFactionId)return factionRelation('colony',factionOf(p))!=='hostile';
+  const f=w.worldFactions,id=s.factionId;if(!isSchema263OrLater(Number(w.schemaVersion))||id===undefined||id===f?.playerFactionId)return !factionsHostile(playerCombatFaction,p,w);
   const targetId=p.worldAffiliation259?.factionId??(factionOf(p)==='colony'?f?.playerFactionId:null);
   return !f||id===null||targetId===null||targetId===undefined||targetId===id||!f.relations.some(r=>r.aId===Math.min(id,targetId)&&r.bId===Math.max(id,targetId)&&r.kind==='hostile');
 }

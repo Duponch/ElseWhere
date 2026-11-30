@@ -41,7 +41,7 @@ export function humanThreatCandidates379(world:World,observer:Pawn):readonly Paw
  if(verifyTerrainWriteCaches){
   // Movement also needs hostile sleeping occupants. Certify the entire
   // hostility relation, not merely the awake tactical threat subset.
-  const expected=world.pawns.filter(p=>hostileTo(observer,p)),actual=capture.rows.filter(p=>hostileTo(observer,p));
+  const expected=world.pawns.filter(p=>hostileTo(observer,p,world)),actual=capture.rows.filter(p=>hostileTo(observer,p,world));
   if(actual.length!==expected.length||actual.some((p,i)=>p!==expected[i]))throw Error('Human hostility changed outside its closed decision producers');
  }
  return capture.rows;

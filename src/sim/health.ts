@@ -23,6 +23,7 @@ import { dropIncapacitatedEquipment } from './equipment-state.ts';
 import type { BodyAssessment } from './body-capacities.ts';
 import { advanceMedical } from './injury-evolution.ts';
 import { addResolvedInjury,createMedicalRecord,medicalStatus } from './injury-state.ts';
+import { notifyVisitorDeath389 } from './visitor-hostility-384.ts';
 import { pawnBody,medicallyStopped } from './health-rules.ts';
 import { interruptWork,retryInterruptedCargo } from './interrupted-cargo.ts';
 import type { BodyPartId } from './body-definition.ts';
@@ -41,7 +42,7 @@ function announce(world:World,message:string):void {world.events.push({tick:worl
 
 /** Actions stop at this tick. A captured edge finishes as the fall's translation:
  * no new edge, work or ingestion is performed during it (documented 3D choice). */
-export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),externalViolence=false,retainTravellingCargo=false):void {
+export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),externalViolence=false,retainTravellingCargo=false,visitorDeathSource?:'collapse'|'unaffiliated'):void {
   if(!pawn.health)return;
   if(externalViolence)notifyKidnapLordHarm261(world,pawn);
   // Core CheckForStateChange (schema 320): a non-colony humanlike downed by
@@ -73,6 +74,7 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
           if(world.schemaVersion>=256){delete pawn.mapBed;pawn.bedId=null;delete pawn.bedSlot;}
         if(world.structures.some(b=>b.id===pawn.bedId&&(isDoubleBedKind(b.kind)||b.kind==='sleeping-spot'))||(world.packed??[]).some(pack=>pack.building.id===pawn.bedId&&isDoubleBedKind(pack.building.kind))){pawn.bedId=null;delete pawn.bedSlot;}
         markCorpseWornApparel284(world.piles,pawn,world.schemaVersion);
+        if(pawn.visitor&&visitorDeathSource)notifyVisitorDeath389(world,pawn,visitorDeathSource);
         delete pawn.surgeryRequest;notifyPawnDeath(world,pawn);notifyBillWorkerUnavailable283(world,pawn.id);
       }
       announce(world,status==='dead'?`${pawn.name} est décédé.`:`${pawn.name} est à terre.`);

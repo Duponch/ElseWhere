@@ -124,7 +124,7 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,read
       const key=t.key.startsWith('packed:')?`structure:${idOf(t.key)}`:t.key;
       if(affected.has(key)||altitude(t.key)<full)continue;
       const id=idOf(t.key);let attempted=false;
-      if(t.key.startsWith('pawn:')){const p=w.pawns.find(p=>p.id===id);if(p&&p.state!=='dead'){damagePawnWithBomb(w,p,core);attempted=true;}}
+      if(t.key.startsWith('pawn:')){const p=w.pawns.find(p=>p.id===id);if(p&&p.state!=='dead'){damagePawnWithBomb(w,p,core,undefined,wave.instigatorKey);attempted=true;}}
       else if(t.key.startsWith('animal:')){const a=w.wildlife?.animals.find(a=>a.id===id);if(a&&a.state!=='dead'){damageAnimalWithBomb(w,a,core,wave.center,undefined,wave.instigatorKey);attempted=true;}}
       else if(t.key.startsWith('mech:')){const m=w.mechanoids?.find(m=>m.id===id);if(m&&m.state!=='dead'){damageMechanoidWithBomb(w,m,core);attempted=true;}}
       else if(t.key.startsWith('structure:')||t.key.startsWith('packed:')){

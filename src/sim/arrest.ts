@@ -38,7 +38,7 @@ const settled=(world:World,p:Pawn)=>p.moveCooldown===0&&(p.motion?.end??0)<=worl
 export function arrestTarget384(world:World,actor:Pawn,patient:Pawn):boolean {
  return world.schemaVersion>=384&&actor!==patient&&!!actor.draft&&!patient.prisoner&&patient.state!=='dead'&&!patient.health?.death
    &&(isColonist(patient)||isRescuableVisitor(patient))&&biologicalYears(patient.age??legacyHumanAge())>=3
-   &&!hostileTo(patient,actor)&&!hostileTo(patient,{faction:'colony'})&&!visitorHostile384(world,patient);
+   &&!hostileTo(patient,actor,world)&&!hostileTo(patient,{faction:'colony'},world)&&!visitorHostile384(world,patient);
 }
 
 /** A forced local service, separate from the historical outlaw Capture. The
@@ -64,7 +64,7 @@ export function arrestReason(world:World,actor:Pawn,patient:Pawn|undefined,accep
   if(modern&&!actor.draft&&!(accepted&&isColonist(patient)&&(carrying||!!patient.mental?.crisis)))return 'Mobilisez ce colon avant d’arrêter cette personne.';
   if(carrying){if(!patient.prisoner&&!outsider||patient.mental?.crisis)return 'Le transport ne possède plus son détenu.';}
   else if(patient.prisoner||!modern&&!patient.mental?.crisis)return modern?'Cette personne est déjà détenue.':'Choisissez un colon libre en crise mentale.';
-  if(!carrying&&(hostileTo(patient,actor)||hostileTo(patient,{faction:'colony'})||visitorHostile384(world,patient)))return 'Une personne hostile ne peut pas être arrêtée de cette façon.';
+  if(!carrying&&(hostileTo(patient,actor,world)||hostileTo(patient,{faction:'colony'},world)||visitorHostile384(world,patient)))return 'Une personne hostile ne peut pas être arrêtée de cette façon.';
   const areaReason=!carrying?allowedAreaReason(world,actor,patient):undefined;if(areaReason)return areaReason;
   const carrier=carrierOf(world,patient.id);
   if(carrier&&carrier!==actor||rescueClaim(world,patient.id,actor.id)||patientClaimed(world,patient.id,actor))return 'Une autre personne a réservé ce patient.';

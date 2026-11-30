@@ -60,7 +60,7 @@ export function animalRescueOrderReason378(w:World,p:Pawn,animalId:number):strin
 }
 function enemyNear(w:World,p:Pawn,a:WildAnimal):boolean {
   const near=(c:Cell)=>(c.x-a.x)**2+(c.z-a.z)**2<625;
-  return w.pawns.some(other=>other!==p&&activeThreat(other)&&hostileTo(p,other)&&near(other))
+  return w.pawns.some(other=>other!==p&&activeThreat(other)&&hostileTo(p,other,w)&&near(other))
     ||!!w.wildlife?.animals.some(other=>other.manhunter&&!['dead','downed'].includes(other.state)&&near(other))
     ||!!w.mechanoids?.some(m=>!['dead','downed'].includes(m.state)&&near(m));
 }

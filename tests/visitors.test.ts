@@ -106,7 +106,10 @@ test('blocked incidence is atomic; aggression closes trading and a sealed exit r
   const blocked=deconstructionCamp();for(let i=0;i<blocked.tiles.length;i++)if(i<blocked.width||i>=blocked.tiles.length-blocked.width||i%blocked.width===0||i%blocked.width===blocked.width-1)blocked.tiles[i]={terrain:'rock'};
   enableVisitors(blocked,true);blocked.tick=15000;const rng=blocked.visitors!.rng,nextId=blocked.nextId,pawns=blocked.pawns.length;advanceVisitors(blocked);
   expect(blocked.visitors!.introAt).toBeNull();expect(blocked.visitors!.rng).toBe(rng);expect(blocked.nextId).toBe(nextId);expect(blocked.pawns).toHaveLength(pawns);expect(blocked.piles).toHaveLength(0);
-  const {world:w,traderId}=visitorTradeFixture(),p=w.pawns.find(p=>p.id===traderId)!;until(w,()=>p.visitor!.phase==='staying');
+  const {world:w,traderId}=visitorTradeFixture(),p=w.pawns.find(p=>p.id===traderId)!;
+  // TravelArrived can switch the lord while a captured edge is finishing.
+  // Seal a settled visitor instead of writing a wall through that edge.
+  until(w,()=>p.visitor!.phase==='staying'&&p.moveCooldown===0&&(p.motion?.end??0)<=w.tick);
   for(let z=p.z-1;z<=p.z+1;z++)for(let x=p.x-1;x<=p.x+1;x++)if(x!==p.x||z!==p.z)fixtureBuilding(w,'wall',x,z);
   const ids=w.piles.filter(i=>'pawnId' in i.owner&&i.owner.pawnId===p.id).map(i=>i.id);visitorGroupDanger(w,p,'hostile');expect(visitorMayTrade(w,p)).toBe(false);
   replay(w,80);expect(w.pawns).toContain(p);expect(p.visitor!.phase).toBe('leaving');expect(p.visitor!.goal).toBeNull();expect(w.piles.filter(i=>'pawnId' in i.owner&&i.owner.pawnId===p.id).map(i=>i.id)).toEqual(ids);

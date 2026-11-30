@@ -3,12 +3,20 @@ import { TICKS_PER_DAY,type Cell,type MaterialPile,type Pawn } from './types.ts'
 export type VisitorPhase='arriving'|'staying'|'leaving';
 export type VisitorKind='traveler'|'visitor';
 export type VisitorAgendaKind=VisitorKind|'exotic'|'caravan';
-export interface VisitorState {group:number;role:'traveler'|'visitor'|'trader';merchantKind?:'exotic';phase:VisitorPhase;goal:Cell|null;personalFoodIds:number[];medicalGuestAt?:number}
+export interface VisitorState {group:number;role:'traveler'|'visitor'|'trader';merchantKind?:'exotic';phase:VisitorPhase;goal:Cell|null;personalFoodIds:number[];medicalGuestAt?:number;wanderUntilCore389?:number;defenseRetryCore389?:number}
+export interface VisitorLord389 {
+  exit?:Cell;
+  duty?:'defend-arrival'|'take-wounded'|'exit-fighting';
+  lastHarmAtCore?:number;
+  escortStartedAtCore?:number;
+  lostMembers?:number[];
+}
 export interface VisitorGroup {id:number;kind:VisitorKind;members:number[];entry:Cell;spot:Cell;phase:VisitorPhase;startedAt:number;arrivedAt:number|null;durationCore:number;hostile:boolean;reason?:'timeout'|'danger'|'hostile'|'blocked';
+  lord389?:VisitorLord389;
   /** Schema 332: a Core trader caravan (kind visitor), never added to an older group. */
   caravan332?:import('./trader-caravans-332.ts').TraderCaravan332}
 /** Frozen departure evidence, not a simulated world population. */
-export interface VisitorDeparture {group:number;tick:number;pawn:Pawn;items:MaterialPile[];packed?:import('./furniture-rules.ts').PackedFurniture[]}
+export interface VisitorDeparture {group:number;tick:number;pawn:Pawn;items:MaterialPile[];packed?:import('./furniture-rules.ts').PackedFurniture[];carriedBy389?:number}
 export interface VisitorAgenda {rng:number;cycle:number;last:number;pending:number[]}
 interface VisitorOwner {adoptedAt:number;rng:number;serial:number;groups:VisitorGroup[];departed:VisitorDeparture[]}
 export interface HomeVisitorCalendar extends VisitorOwner {profile:'cassandra-visitors-v1';introAt:number|null;traveler:VisitorAgenda;visitor:VisitorAgenda;exotic?:VisitorAgenda;

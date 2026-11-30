@@ -1,3 +1,4 @@
+import type {VisitorGroup} from './visitor-state.ts';
 import {isTraitsSchema361,validTraits} from './traits.ts';
 import {validPawnIdentity378} from './pawn-identity-state-378.ts';
 import {validNovelPile295} from './book-save-295.ts';
@@ -95,8 +96,11 @@ export function validVisitorShape(p:Record<string,unknown>,version:number,w:Worl
       ||Reflect.ownKeys(v).some(k=>typeof k!=='string'||!Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)!,'value'))
       ||p.faction!=='outlanders'||p.prisoner!==undefined||p.podRescue!==undefined)return false;
   }
-  return Object.keys(v).length===5+(v.merchantKind!==undefined?1:0)+(medical?1:0)&&keys(v,['group','role','phase','goal','personalFoodIds',...(version>=123?['merchantKind']:[]),...(version>=237?['medicalGuestAt']:[])])&&integer(v.group,1)
+  const wander=Object.hasOwn(v,'wanderUntilCore389'),defense=Object.hasOwn(v,'defenseRetryCore389');
+  return Object.keys(v).length===5+(v.merchantKind!==undefined?1:0)+(medical?1:0)+Number(wander)+Number(defense)&&keys(v,['group','role','phase','goal','personalFoodIds',...(version>=123?['merchantKind']:[]),...(version>=237?['medicalGuestAt']:[]),...(version>=389?['wanderUntilCore389','defenseRetryCore389']:[])])&&integer(v.group,1)
+    &&(!wander||version>=389&&v.phase==='staying'&&v.role!=='traveler'&&v.goal===null&&integer(v.wanderUntilCore389,0,w.tick*10+200))
     &&['traveler','visitor','trader'].includes(String(v.role))&&phases.includes(String(v.phase))&&(v.goal===null||cell(v.goal,w))
+    &&(!defense||version>=389&&v.role!=='traveler'&&integer(v.defenseRetryCore389,0,w.tick*10+200))
     &&(v.merchantKind===undefined||version>=123&&v.role==='trader'&&v.merchantKind==='exotic')
     &&Array.isArray(v.personalFoodIds)&&v.personalFoodIds.length<=8&&new Set(v.personalFoodIds).size===v.personalFoodIds.length&&v.personalFoodIds.every(id=>integer(id,1,w.nextId-1));
 }
@@ -106,7 +110,7 @@ function validAgenda(value:unknown,kind:VisitorAgendaKind,w:Pick<World,'tick'>):
   return Number.isSafeInteger(end)&&start<=w.tick+VISITOR_YEAR+rule.minimum&&value.pending.length>=1&&value.pending.length<=rule.count&&integer(value.last,start,end)&&value.last===value.pending.at(-1)
     &&value.pending.every((t,i,array)=>integer(t,Math.max(start,w.tick+1),end)&&t%VISITOR_INTERVAL===0&&(!i||t-Number(array[i-1])>=rule.spacing));
 }
-function validArchivedPawn(value:unknown,w:World,tick:number):boolean {
+function validArchivedPawn(value:unknown,w:World,tick:number,carried=false):boolean {
   if(!validPawnIdentity378(value,Number(w.schemaVersion),tick)||!value||typeof value!=='object'||'orderedQueue378' in value)return false;
   if(object(value)&&value.filthFeet!==undefined){if(w.schemaVersion<89||!validFilthFeet(value.filthFeet,w.schemaVersion))return false;const copy={...value};delete copy.filthFeet;value=copy;}
   if(object(value)&&value.appearance!==undefined&&(w.schemaVersion<109||validatePawnAppearance(value.appearance).length))return false;
@@ -118,7 +122,7 @@ function validArchivedPawn(value:unknown,w:World,tick:number):boolean {
   const careValid=medicalGuest?(value.medicalCare===undefined?(value.careDisabled===undefined||value.careDisabled===true):typeof value.medicalCare==='string'&&Object.hasOwn(MEDICAL_CARE,value.medicalCare)&&value.careDisabled===undefined):value.medicalCare==='industrial';
   if(!validDeathThoughtsPawnShape(value,w.schemaVersion,tick)||!validFamilyBereavementShape(value.familyBereavement,w.schemaVersion,tick)||!validRomanceMemoryShape(value.romanceMemories,w.schemaVersion,tick))return false;
   if(!integer(value.id,1,w.nextId-1)||typeof value.name!=='string'||!value.name.trim()||value.name.length>48||!integer(value.x,0,w.width-1)||!integer(value.z,0,w.height-1)||!edge(value as unknown as Cell,w)
-    ||value.faction!=='outlanders'||!careValid||value.state!=='idle'||!validVisitorShape(value,w.schemaVersion,{...w,tick})||!object(value.visitor)||value.visitor.phase!=='leaving'||value.visitor.goal!==null
+    ||value.faction!=='outlanders'||!careValid||value.state!==(carried?'downed':'idle')||!validVisitorShape(value,w.schemaVersion,{...w,tick})||!object(value.visitor)||value.visitor.phase!=='leaving'||value.visitor.goal!==null
     ||!['hunger','rest','mood','comfort',...(w.schemaVersion>=90?['beauty']:[])].every(k=>range(value[k],0,100))||value.collapsePending!==false||!integer(value.restZeroTicks,0)||!validSkills(value.skills,tick,w.schemaVersion)||!integer(value.foodPolicyId,1)
     ||w.schemaVersion>=90&&value.apparelPolicyId!==undefined&&(!integer(value.apparelPolicyId,1)||!w.apparelPolicies?.some(policy=>policy.id===value.apparelPolicyId)||typeof value.apparelAutomation!=='boolean'||!integer(value.nextApparelCheckAt,0,w.tick+APPAREL_POLICY_INTERVAL.max))
     ||!Array.isArray(value.schedule)||value.schedule.length!==24||!value.schedule.every(v=>['anything','work','sleep','recreation'].includes(String(v)))
@@ -133,19 +137,34 @@ function validArchivedPawn(value:unknown,w:World,tick:number):boolean {
   const television=Object.hasOwn(tolerance,'television')||Object.hasOwn(bored,'television');
   if(Object.keys(tolerance).length!==2+(cerebral?1:0)+(social?1:0)+(television?1:0)||Object.keys(bored).length!==2+(cerebral?1:0)+(social?1:0)+(television?1:0)||cerebral&&(w.schemaVersion<122||!range(tolerance.cerebral,0,100)||typeof bored.cerebral!=='boolean')||social&&(w.schemaVersion<124||!range(tolerance.social,0,100)||typeof bored.social!=='boolean')||television&&(w.schemaVersion<190||!range(tolerance.television,0,100)||typeof bored.television!=='boolean'||Number(tolerance.television)>50&&!bored.television||Number(tolerance.television)<30&&bored.television)||!['solitary','dexterity'].every(k=>range(tolerance[k],0,100)&&typeof bored[k]==='boolean'))return false;
   if(!Array.isArray(value.memories)||value.memories.length>(w.schemaVersion>=227?5:w.schemaVersion>=152?3:2)||new Set(value.memories.map(m=>object(m)?m.kind:null)).size!==value.memories.length||value.memories.some(m=>object(m)&&m.kind==='ate-fine-meal')&&value.memories.some(m=>object(m)&&m.kind==='ate-lavish-meal')||!value.memories.every(m=>object(m)&&Object.keys(m).length===(Object.hasOwn(m,'suspendedTicks')?3:2)+Number(Object.hasOwn(m,'sourceMemoryOrdinal383'))&&validSourceMemoryOrdinal383(m,w.schemaVersion)&&validSuspendedMemory271(m,w.schemaVersion,tick,Number(m.expiresAt)-TICKS_PER_DAY)&&['ate-without-table','ate-raw-food',...(w.schemaVersion>=152?['ate-fine-meal']:[]),...(w.schemaVersion>=154?['ate-lavish-meal']:[]),...(w.schemaVersion>=227?['ate-nutrient-paste','ate-kibble']:[])].includes(String(m.kind))&&integer(memoryExpiry271(m,Number(m.expiresAt)),tick+1,tick+TICKS_PER_DAY)))return false;
-  if(value.health!==undefined&&(validateMedicalRecord(value.health,true,true,true,true,false,false,true,true,true,true,w.schemaVersion>=89,w.schemaVersion,w.schemaVersion>=127)!==null||!object(value.health)||!integer(value.health.civilTick271??value.health.tick,0,tick)||medicalStatus(value.health as unknown as NonNullable<World['pawns'][number]['health']>)!=='mobile'))return false;
+  if(value.health!==undefined&&(validateMedicalRecord(value.health,true,true,true,true,false,false,true,true,true,true,w.schemaVersion>=89,w.schemaVersion,w.schemaVersion>=127)!==null||!object(value.health)||!integer(value.health.civilTick271??value.health.tick,0,tick)||medicalStatus(value.health as unknown as NonNullable<World['pawns'][number]['health']>)!==(carried?'downed':'mobile')))return false;
+  if(carried&&value.health===undefined)return false;
   if(!validDisturbance(value.disturbance,88,tick))return false;
   const a=value.lastAttack;if(a!==undefined&&(!validAttackMemory(a,w.schemaVersion,tick,isCorePhysicalSchema297(Number(w.schemaVersion))?tick*10:undefined)||!object(a)||!integer(a.targetId,1,w.nextId-1)||a.targetId===value.id))return false;
   return true;
+}
+
+function validVisitorLord389(g:VisitorGroup,w:World):boolean {
+  const lord=g.lord389;
+  if(g.kind!=='visitor'||!object(lord)||!keys(lord,['exit','duty','lastHarmAtCore','escortStartedAtCore','lostMembers']))return false;
+  if(Object.hasOwn(lord,'exit')&&(g.phase!=='leaving'||!cell(lord.exit,w)||!edge(lord.exit,w)))return false;
+  if(Object.hasOwn(lord,'escortStartedAtCore')&&(!g.caravan332||g.phase!=='leaving'||!integer(lord.escortStartedAtCore,(g.arrivedAt??g.startedAt)*10,w.tick*10)))return false;
+  if(Object.hasOwn(lord,'lostMembers')&&(!Array.isArray(lord.lostMembers)||!lord.lostMembers.length
+    ||new Set(lord.lostMembers).size!==lord.lostMembers.length||!lord.lostMembers.every(id=>g.members.includes(id))))return false;
+  if(lord.duty==='defend-arrival')return !!g.caravan332&&g.phase==='arriving'&&integer(lord.lastHarmAtCore,g.startedAt*10,w.tick*10);
+  if(Object.hasOwn(lord,'lastHarmAtCore'))return false;
+  if(lord.duty==='take-wounded')return !g.caravan332&&g.phase==='leaving'&&g.reason==='danger';
+  if(lord.duty==='exit-fighting')return !!g.caravan332&&g.phase==='leaving';
+  return !Object.hasOwn(lord,'duty');
 }
 
 /** New medical guests retain the same archived person and owned possessions.
  * The archive is validated at departure, never at a later live clock. */
 export function validVisitorMedicalDeparture(d:import('./visitor-state.ts').VisitorDeparture,w:World):boolean {
   if(!hasVisitorMedicalGuestMarker(d.pawn))return true;
-  if(!object(d)||!keys(d,['group','tick','pawn','items','packed'])||!integer(d.group,1,w.visitors?.serial??0)
+  if(!object(d)||!keys(d,['group','tick','pawn','items','packed',...(w.schemaVersion>=389?['carriedBy389']:[])])||!integer(d.group,1,w.visitors?.serial??0)
     ||d.packed!==undefined&&(!Array.isArray(d.packed)||!d.packed.length||d.packed.length>32768)
-    ||!integer(d.tick,w.visitors?.adoptedAt??0,w.tick)||!validArchivedPawn(d.pawn,w,d.tick)
+    ||!integer(d.tick,w.visitors?.adoptedAt??0,w.tick)||!validArchivedPawn(d.pawn,w,d.tick,Object.hasOwn(d,'carriedBy389'))
     ||d.pawn.visitor?.group!==d.group||!integer(d.pawn.visitor.medicalGuestAt,w.visitors?.adoptedAt??0,d.tick)
     ||!Array.isArray(d.items)||d.items.length>32768||d.items.some(p=>!validExportedPile(p,d.pawn.id,d.tick,w)))return false;
   const ids=new Set<number>([d.pawn.id]),worn:MaterialPile[]=[];let equipped=0;
@@ -192,7 +211,12 @@ export function validateVisitors(w:World,version:number,ids:Set<number>):string[
   const errors:string[]=[],s=w.visitors!,groups=new Set<number>(),members=new Set<number>(),departed=new Set<number>();
   if(temp&&(s.groups.some(g=>!object(g)||g.kind!=='traveler')||s.departed.some(d=>!object(d)||!object(d.pawn)||!object(d.pawn.visitor)||d.pawn.visitor.role!=='traveler')))errors.push('TempMap owner contains a non-traveler.');
   for(const d of s.departed){
-    if(!object(d)||!keys(d,['group','tick','pawn','items',...(version>=105?['packed']:[])])||d.packed!==undefined&&(version<105||!Array.isArray(d.packed)||d.packed.length===0||d.packed.length>32768)||!integer(d.group,1,s.serial)||!integer(d.tick,s.adoptedAt,w.tick)||!validArchivedPawn(d.pawn,w,d.tick)||!Array.isArray(d.items)||d.items.length>32768){errors.push('Invalid frozen visitor departure.');continue;}
+    if(!object(d)||!keys(d,['group','tick','pawn','items',...(version>=105?['packed']:[]),...(version>=389?['carriedBy389']:[])])||d.packed!==undefined&&(version<105||!Array.isArray(d.packed)||d.packed.length===0||d.packed.length>32768)||!integer(d.group,1,s.serial)||!integer(d.tick,s.adoptedAt,w.tick)||!validArchivedPawn(d.pawn,w,d.tick,Object.hasOwn(d,'carriedBy389'))||!Array.isArray(d.items)||d.items.length>32768){errors.push('Invalid frozen visitor departure.');continue;}
+    if(Object.hasOwn(d,'carriedBy389')){
+      const carrier=s.departed.find(other=>object(other)&&object(other.pawn)&&other.pawn.id===d.carriedBy389);
+      if(!carrier||carrier.carriedBy389!==undefined||carrier.pawn.id===d.pawn.id||carrier.group!==d.group||carrier.tick!==d.tick
+        ||carrier.pawn.x!==d.pawn.x||carrier.pawn.z!==d.pawn.z||s.departed.some(other=>other!==d&&other?.carriedBy389===d.carriedBy389))errors.push('Invalid visitor evacuation departure.');
+    }
     const p=d.pawn;if(ids.has(p.id)||p.visitor!.group!==d.group||departed.has(p.id)){errors.push('Duplicate visitor departure identity.');continue;}ids.add(p.id);departed.add(p.id);
     const worn:MaterialPile[]=[];let equipped=0;
     for(const pile of d.items){
@@ -214,7 +238,8 @@ export function validateVisitors(w:World,version:number,ids:Set<number>):string[
     // up to 24 members and Core's 27000-45000 tick halt.
     const caravan=object(g)&&Object.hasOwn(g,'caravan332');
     if(caravan&&(version<332||!object(g)||g.kind!=='visitor'||!validTraderCaravan332(g.caravan332,w))){errors.push('Invalid trader caravan.');continue;}
-    if(!object(g)||!keys(g,['id','kind','members','entry','spot','phase','startedAt','arrivedAt','durationCore','hostile','reason',...(version>=332?['caravan332']:[])])||!integer(g.id,1,s.serial)||groups.has(g.id)||!['traveler','visitor'].includes(String(g.kind))||!Array.isArray(g.members)||!g.members.length||g.members.length>(caravan?CARAVAN_MAX_MEMBERS_332:12)||new Set(g.members).size!==g.members.length||!g.members.every(id=>integer(id,1,w.nextId-1))||!cell(g.entry,w)||!edge(g.entry,w)||!cell(g.spot,w)||!phases.includes(String(g.phase))||!integer(g.startedAt,s.adoptedAt,w.tick)||g.arrivedAt!==null&&!integer(g.arrivedAt,g.startedAt,w.tick)||typeof g.hostile!=='boolean'||(g.kind==='traveler'?g.durationCore!==0:caravan?g.durationCore<CARAVAN_STAY_MIN_CORE_332||g.durationCore>=CARAVAN_STAY_MAX_CORE_332:g.durationCore<8000||g.durationCore>=22000)||!integer(g.durationCore,0)||g.phase==='staying'&&(g.arrivedAt===null||g.kind!=='visitor')||g.phase==='arriving'&&g.arrivedAt!==null||(g.phase==='leaving'?!['timeout','danger','hostile','blocked'].includes(String(g.reason)):g.reason!==undefined)){errors.push('Invalid visitor group.');continue;}
+    if(!object(g)||!keys(g,['id','kind','members','entry','spot','phase','startedAt','arrivedAt','durationCore','hostile','reason',...(version>=332?['caravan332']:[]),...(version>=389?['lord389']:[])])||!integer(g.id,1,s.serial)||groups.has(g.id)||!['traveler','visitor'].includes(String(g.kind))||!Array.isArray(g.members)||!g.members.length||g.members.length>(caravan?CARAVAN_MAX_MEMBERS_332:12)||new Set(g.members).size!==g.members.length||!g.members.every(id=>integer(id,1,w.nextId-1))||!cell(g.entry,w)||!edge(g.entry,w)||!cell(g.spot,w)||!phases.includes(String(g.phase))||!integer(g.startedAt,s.adoptedAt,w.tick)||g.arrivedAt!==null&&!integer(g.arrivedAt,g.startedAt,w.tick)||typeof g.hostile!=='boolean'||(g.kind==='traveler'?g.durationCore!==0:caravan?g.durationCore<CARAVAN_STAY_MIN_CORE_332||g.durationCore>=CARAVAN_STAY_MAX_CORE_332:g.durationCore<8000||g.durationCore>=22000)||!integer(g.durationCore,0)||g.phase==='staying'&&(g.arrivedAt===null||g.kind!=='visitor')||g.phase==='arriving'&&g.arrivedAt!==null||(g.phase==='leaving'?!['timeout','danger','hostile','blocked'].includes(String(g.reason)):g.reason!==undefined)){errors.push('Invalid visitor group.');continue;}
+    if(Object.hasOwn(g,'lord389')&&!validVisitorLord389(g,w))errors.push('Invalid visitor lord duty.');
     groups.add(g.id);
     if(g.hostile&&g.reason!=='hostile')errors.push('Hostile visitor group without hostile departure.');
     for(const id of g.members){if(members.has(id)||!cohort277.some(p=>p.id===id&&p.visitor?.group===g.id)&&!s.departed.some(d=>d.pawn.id===id&&d.group===g.id)&&!shipCasketTerminalParticipant277(w,id,'human',g.id,'visitor'))errors.push('Invalid visitor group membership.');members.add(id);}

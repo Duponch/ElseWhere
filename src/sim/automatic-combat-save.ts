@@ -19,5 +19,5 @@ export function automaticPost(p:Pawn):boolean {
   return !!p.draft&&!p.draft.queue.length&&(!p.draft.target||p.draft.target.x===p.x&&p.draft.target.z===p.z)&&!p.path.length;
 }
 export function automaticOwnership(w:World,p:Pawn,targetId:number,kind:'draft'|'response'):boolean {
-  const target=combatTarget(w,targetId);return isColonist(p)&&automaticPermission(p,kind)&&!!target&&hostileTarget(p,target);
+  const target=combatTarget(w,targetId);return isColonist(p)&&automaticPermission(p,kind)&&!!target&&hostileTarget(p,target,w);
 }

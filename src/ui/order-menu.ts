@@ -55,7 +55,7 @@ export function tacticalAttackPolicy(world: World, ids: ReadonlySet<number>, tar
   if (!target || target.state === 'dead') return { ...base, reason: 'Cible vivante indisponible.', options: [] };
   // The ordinary context action must not turn a selected friend or neutral human
   // into a target. Explicit attack targeting elsewhere has its own controls.
-  if (!isAnimalTarget(target) && !pawns.some(pawn => hostileTarget(pawn, target))&&!(isPawnTarget(target)&&visitorHostile384(world,target))) return { ...base, reason: 'Pour attaquer une personne neutre ou alliée, utilisez la commande de tir ou de mêlée du colon mobilisé.', options: [] };
+  if (!isAnimalTarget(target) && !pawns.some(pawn => hostileTarget(pawn, target,world))&&!(isPawnTarget(target)&&visitorHostile384(world,target))) return { ...base, reason: 'Pour attaquer une personne neutre ou alliée, utilisez la commande de tir ou de mêlée du colon mobilisé.', options: [] };
   if (queue&&Number(world.schemaVersion)<378) return { ...base, options: (['shoot', 'melee'] as const).map(kind => ({
     kind, label: `${kind === 'shoot' ? 'Tirer sur' : 'Attaquer au contact'} ${base.target}`,
     pawnIds: [], enabled: false, reason: 'La file d’attaques n’est pas disponible ; relâchez Maj.',

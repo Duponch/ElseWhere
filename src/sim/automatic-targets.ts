@@ -24,7 +24,7 @@ export function automaticShotScore(world:World,p:Pawn,target:LivingTarget,grid:S
   const cone=coneCells(grid,from,to);
   for(const other of world.pawns)if(other!==target&&other.state!=='dead'&&cone.has(other.z*grid.width+other.x)&&!carried(other.id)) {
     const factor=interceptionDistanceFactor(distanceSquared(from,other));
-    score+=(other===p?40:18)*factor*(hostileTo(p,other)?.6:-1);
+    score+=(other===p?40:18)*factor*(hostileTo(p,other,world)?.6:-1);
   }
   return score;
 }

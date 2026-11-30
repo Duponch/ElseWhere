@@ -70,6 +70,6 @@ export function partyDepartureIds292(world:World):ReadonlySet<number> {
 /** Deliberately small local projection of DangerWatcher, not a new danger owner. */
 export function partyDanger292(world:World):'None'|'Low'|'High' {
  const civil=world.pawns.find(p=>partyCivil292(p));
- if(civil&&([...world.pawns,...world.wildlife?.animals??[],...world.mechanoids??[]]).some(t=>t!==civil&&activeCombatThreat(t)&&hostileTarget(civil,t)))return 'High';
+ if(civil&&([...world.pawns,...world.wildlife?.animals??[],...world.mechanoids??[]]).some(t=>t!==civil&&activeCombatThreat(t)&&hostileTarget(civil,t,world)))return 'High';
  return world.fires?.items.some(f=>f.attachedPawnId===undefined&&f.attachedAnimalId===undefined)?'Low':'None';
 }

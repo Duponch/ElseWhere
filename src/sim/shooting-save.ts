@@ -97,7 +97,7 @@ export function validateShooting(world:World,version:number=world.schemaVersion,
     if(order){
       const target=combatTarget(world,order.targetId);
       const legacyOwnership=order.hunt?huntingPermission(world,p,order.targetId):order.auto?automaticOwnership(world,p,order.targetId,order.auto.kind)
-        :isColonist(p)?!!p.draft:world.pawns.some(t=>t.id===order.targetId&&hostileTo(p,t))||version>=194&&!p.prisoner&&!!world.mechanoids?.some(m=>m.id===order.targetId);
+        :isColonist(p)?!!p.draft:world.pawns.some(t=>t.id===order.targetId&&hostileTo(p,t,world))||version>=194&&!p.prisoner&&!!world.mechanoids?.some(m=>m.id===order.targetId);
       if((version>=198&&!shootingOrderAuthority(world,p,order))||(!suspended&&!legacyOwnership)||(!order.auto&&p.draft?.target)||order.auto?.kind==='draft'&&!automaticPost(p)
         ||p.draft?.queue.length||p.path.length||(!suspended&&!target)||order.targetId===p.id||equippedWeapon(world,p)?.id!==order.weaponId)errors.push('Invalid shooting order ownership.');
       if(version>=198){

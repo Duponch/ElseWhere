@@ -1,5 +1,5 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
-import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
+import {appendPileEntries,filterPileEntries,pileById} from './pile-identity-directory.ts';
 import {giveBornTraits361} from './trait-generation-361.ts';
 import {recordHomeIncident341} from './recent-incidents-341.ts';
 import {journalLetter352,actors352} from './letter-producers-352.ts';
@@ -15,7 +15,7 @@ import {allyIncidentFraction332,caravanApparel332,caravanGuardPoints332,caravanL
   CARAVAN_GUARDS_332,CARAVAN_MAX_MEMBERS_332,CARAVAN_TRADER_KINDS_332,CARAVAN_TRADERS_332} from './trader-caravans-332.ts';
 import {newWeaponState} from './equipment-rules.ts';
 import { releaseAllowedAreaReturn } from './allowed-area-state.ts';
-import { activeThreat,hostileTo,isColonist,isAdmittedVisitorGuest } from './affiliation.ts';
+import { activeThreat,distanceSquared,factionsHostile,hostileTo,isColonist,isAdmittedVisitorGuest,playerCombatFaction } from './affiliation.ts';
 import { treatmentTarget,medicalRestNeeded } from './care-rules.ts';
 import { processMedicalGuestNeeds } from './medical-guest-needs.ts';
 import { newApparelState } from './apparel-rules.ts';
@@ -28,12 +28,23 @@ import { mealQuantity } from './items.ts';
 import { processDraftSleep,type NeedContext } from './needs.ts';
 import { copyPileCondition } from './pile-condition.ts';
 import { freshRot } from './food-preservation.ts';
-import { carrierOf } from './rescue-state.ts';
+import { carrierOf,releaseRescue,syncPatient } from './rescue-state.ts';
 import { reservedServiceCells } from './service-reservations.ts';
 import { startingPawn } from './starting-pawns.ts';
 import { generateBornBackground } from './background-generation.ts';
 import { generateExoticStock,generateVisitorStock } from './trade-stock.ts';
 import { visitorArrival,visitorAtEdge,visitorExit } from './visitor-navigation.ts';
+import { humanById379 } from './human-roster-379.ts';
+import { cancelShooting } from './shooting-state.ts';
+import { cancelMelee } from './melee-state.ts';
+import { newTactics } from './tactics-state.ts';
+import { processTactics } from './tactics.ts';
+import { violentWorkRefusal } from './colonist-backgrounds.ts';
+import { giveVisitorGift389 } from './visitor-gifts-389.ts';
+import { visitorCarryPatient389,processVisitorPickup389 } from './visitor-carry-389.ts';
+import { patientClaimed } from './care-access.ts';
+import type { LightReader } from './light-environment.ts';
+import type { NavigationGrid,SearchBudget } from './work-planner.ts';
 import { PLAN_INTERVAL } from './work-planner.ts';
 import { consumeVisitorOpportunity,INTRO_VISITOR_TICK,newVisitorAgenda,visitorPoints,visitorRandom,type HomeVisitorCalendar,type VisitorGroup,type VisitorKind } from './visitor-state.ts';
 import type { MaterialPile,Pawn,World } from './types.ts';
@@ -62,16 +73,27 @@ export function resumeProspectiveVisitorSchedule261(w:World):void {
     traveler:newVisitorAgenda(w.seed,'traveler',w.tick,true),visitor:newVisitorAgenda(w.seed,'visitor',w.tick,true),exotic:newVisitorAgenda(w.seed,'exotic',w.tick,true),
     ...Number(w.schemaVersion)>=332?{caravan332:newVisitorAgenda(w.seed,'caravan',w.tick,true)}:{}};
 }
-const groupOf=(w:World,p:Pawn)=>w.visitors?.groups.find(g=>g.id===p.visitor?.group);
+export const groupOf=(w:World,p:Pawn)=>w.visitors?.groups.find(g=>g.id===p.visitor?.group);
 export function visitorMayTrade(w:World,p:Pawn):boolean {
   const v=p.visitor,g=groupOf(w,p);
-  return !!v&&v.role==='trader'&&v.phase!=='leaving'&&!!g&&!g.hostile&&g.phase!=='leaving'&&p.faction==='outlanders'
+  return !!v&&v.role==='trader'&&v.phase!=='leaving'&&!!g&&!g.hostile&&g.phase!=='leaving'&&!g.lord389?.duty&&p.faction==='outlanders'
     &&p.state!=='dead'&&p.state!=='downed'&&p.state!=='sleeping'&&!p.need&&!p.burning&&!p.mental?.crisis&&!p.flee&&(p.stun?.untilCore??0)<=w.tick*10;
 }
 /** An actor aggression closes the entire visit immediately. It does not invent
  * global diplomacy, a raid mandate, or a neutral automatic counterattack. */
 export function visitorGroupDanger(w:World,p:Pawn,reason:'danger'|'hostile'|'blocked'='danger'):void {
-  const g=groupOf(w,p);if(!g)return;if(reason==='hostile')g.hostile=true;
+  const g=groupOf(w,p);if(!g)return;
+  if(reason==='hostile'){
+    g.hostile=true;
+    if(w.schemaVersion>=389&&g.lord389){
+      delete g.lord389.lastHarmAtCore;
+      if(g.lord389.duty!=='exit-fighting')delete g.lord389.duty;
+      for(const id of g.members){
+        const member=humanById379(w.pawns,id);
+        if(member?.rescue?.visitorExit389)releaseRescue(w,member);
+      }
+    }
+  }
   leaveGroup(w,g,reason);
 }
 /** A person made prisoner leaves the visiting lord, not the map. Keep other
@@ -82,6 +104,10 @@ export function detachCapturedVisitor384(w:World,p:Pawn):void {
  const group=groupOf(w,p);delete p.visitor;
  if(group&&w.visitors){
    group.members=group.members.filter(id=>id!==p.id);
+   if(group.lord389?.lostMembers?.includes(p.id)){
+     group.lord389.lostMembers=group.lord389.lostMembers.filter(id=>id!==p.id);
+     if(!group.lord389.lostMembers.length)delete group.lord389.lostMembers;
+   }
    if(!group.members.length||![...w.pawns,...shipCasketHumanReferences277(w)].some(q=>q.visitor?.group===group.id))w.visitors.groups=w.visitors.groups.filter(g=>g!==group);
  }
  for(const q of w.pawns)if(q.trade?.traderId===p.id){delete q.trade;q.path=[];if(q.state==='moving'&&q.moveCooldown===0)q.state='idle';}
@@ -89,8 +115,10 @@ export function detachCapturedVisitor384(w:World,p:Pawn):void {
 function leaveGroup(w:World,g:VisitorGroup,reason:VisitorGroup['reason']):void {
   if(g.phase==='leaving'){if(reason==='hostile'){g.reason=reason;g.hostile=true;}return;}
   g.phase='leaving';g.reason=reason;
+  if(w.schemaVersion>=389&&g.caravan332)(g.lord389??={}).escortStartedAtCore=w.tick*10;
   for(const p of [...w.pawns,...shipCasketHumanReferences277(w)])if(p.visitor?.group===g.id){
-    p.visitor.phase='leaving';p.visitor.goal=null;
+    if(w.schemaVersion>=389)clearVisitorDefense(p);
+    p.visitor.phase='leaving';p.visitor.goal=null;delete p.visitor.wanderUntilCore389;delete p.visitor.defenseRetryCore389;
     // A visit deadline changes its agenda, not an accepted medical service or
     // the captured movement of a carried guest. Departure resumes after care.
     if(isAdmittedVisitorGuest(p)&&(carrierOf(w,p.id)||p.need||treatmentTarget(p)||medicalRestNeeded(p)))continue;
@@ -103,7 +131,7 @@ function leaveGroup(w:World,g:VisitorGroup,reason:VisitorGroup['reason']):void {
     log(w,reason==='timeout'?`La caravane commerciale (${label}) repart avec ses marchandises restantes.`:reason==='hostile'?`La caravane commerciale (${label}) interrompt les échanges après une agression et se retire.`:`La caravane commerciale (${label}) interrompt sa halte face au danger.`);
     return;
   }
-  log(w,reason==='timeout'?'Les visiteurs terminent leur halte et cherchent la sortie.':reason==='hostile'?'Les visiteurs interrompent les échanges après une agression et se retirent.':'Les visiteurs interrompent leur halte face au danger.');
+  log(w,reason==='timeout'?'Les visiteurs terminent leur halte et cherchent la sortie.':reason==='hostile'?'Les visiteurs interrompent les échanges après une agression et se retirent.':g.lord389?.duty==='take-wounded'?'Les visiteurs emportent leurs blessés.':'Les visiteurs interrompent leur halte face au danger.');
 }
 
 /** Adult Peaceful options, Core weights20/10/10 and costs45/60/40. Their
@@ -124,6 +152,10 @@ function arrive(w:World,kind:VisitorKind,intro=false,exotic=false):boolean {
   const arrival=visitorArrival(w,Math.floor(visitorRandom(random)*4294967296),profiles.length,kind);
   if(!profiles.length||!arrival||!civilianAdmissionFits(w,profiles.length))return false;
   const id=s.serial+1,merchant=exotic?0:kind==='visitor'&&visitorRandom(random)<.75?Math.floor(visitorRandom(random)*profiles.length):-1;
+  if(w.schemaVersion>=389&&w.worldFactions){
+    const factionId=bornFactionForDef259(w,'OutlanderCivil');
+    if(factionId!==undefined&&w.worldFactions.relations.some(r=>r.kind==='hostile'&&r.aId===Math.min(factionId,w.worldFactions!.playerFactionId)&&r.bId===Math.max(factionId,w.worldFactions!.playerFactionId)))return false;
+  }
   const pawns:Pawn[]=[],piles:MaterialPile[]=[];let nextId=w.nextId;
   for(let i=0;i<profiles.length;i++){
     const factionId=(Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.worldFactions?bornFactionForDef259(w,'OutlanderCivil'):undefined;if((Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.worldFactions&&factionId===undefined)return false;
@@ -152,25 +184,120 @@ function arrive(w:World,kind:VisitorKind,intro=false,exotic=false):boolean {
   journalLetter352(w,exotic?'positive':'neutral',kind==='traveler'?'Voyageurs':exotic?'Négociant exotique':'Visiteurs',actors352(pawns.map(p=>p.id)));
   return true;
 }
+function clearVisitorDefense(p:Pawn):void {
+  if(!p.tactics)return;
+  delete p.tactics;cancelShooting(p);cancelMelee(p);p.path=[];p.planCooldown=0;
+}
+
+export function signalVisitorHarm389(w:World,p:Pawn,atCore=w.tick*10):void {
+  const g=groupOf(w,p);
+  if(!g?.caravan332||g.phase!=='arriving')return;
+  const lord=g.lord389??={};
+  if(lord.duty!=='defend-arrival'){
+    lord.duty='defend-arrival';
+    for(const id of g.members){
+      const member=humanById379(w.pawns,id);
+      if(member){member.path=[];member.planCooldown=0;}
+    }
+  }
+  lord.lastHarmAtCore=atCore;
+}
+
+function advanceVisitorLord389(w:World,g:VisitorGroup,members:Pawn[],held:Pawn[]):void {
+  const factionMember=members.find(p=>p.worldAffiliation259?.factionId!=null);
+  if(factionMember&&factionsHostile(playerCombatFaction,factionMember,w)&&!g.hostile)visitorGroupDanger(w,factionMember,'hostile');
+  const fightingExit=g.lord389?.duty==='exit-fighting';
+  const moving:Pawn[]=[];
+  if(g.phase!=='leaving'||g.caravan332&&!fightingExit){
+    for(const p of members){
+      if(p.state!=='downed'&&p.state!=='dead'){moving.push(p);continue;}
+      const losses=(g.lord389??={}).lostMembers??=[];
+      if(!losses.includes(p.id))losses.push(p.id);
+    }
+  }
+  if(g.caravan332&&!fightingExit){
+    const losses=g.lord389?.lostMembers;
+    if(losses?.length){
+      const lord=g.lord389!;
+      const fractionLost=losses.length>=Math.fround(g.members.length*Math.fround(.2));
+      const lostTrader=members.some(p=>p.visitor?.role==='trader'&&losses.includes(p.id));
+      if(fractionLost||lostTrader&&g.phase!=='leaving'){
+        delete lord.duty;delete lord.lastHarmAtCore;
+        if(fractionLost)lord.duty='exit-fighting';
+        leaveGroup(w,g,'danger');
+      }
+    }
+  }
+  if(g.phase==='leaving')return;
+  const core=w.tick*10;
+  if(Math.floor(core/197)!==Math.floor((core-10)/197)&&moving.some(p=>(p.health?.heatstroke??0)>.15*HEAT_UNIT||(p.health?.hypothermia??0)>.15*HEAT_UNIT)){
+    if(g.lord389?.duty==='defend-arrival'){delete g.lord389.duty;delete g.lord389.lastHarmAtCore;}
+    leaveGroup(w,g,'danger');return;
+  }
+  if(g.lord389?.duty==='defend-arrival'){
+    if(core-g.lord389.lastHarmAtCore!<=1200)return;
+    delete g.lord389.duty;delete g.lord389.lastHarmAtCore;
+    for(const p of moving)clearVisitorDefense(p);
+  }
+  if(g.phase==='arriving'&&Math.floor(core/205)!==Math.floor((core-10)/205)&&moving.length
+    &&moving.every(p=>distanceSquared(p,g.spot)<=100&&p.visitor!.goal&&(p.path.length||distanceSquared(p,p.visitor!.goal)===0))){
+    g.phase='staying';g.arrivedAt=w.tick;
+    for(const p of members){p.visitor!.phase='staying';p.visitor!.goal=null;p.path=[];p.planCooldown=0;}
+    for(const p of held)if(p.visitor?.group===g.id){p.visitor.phase='staying';p.visitor.goal=null;}
+    log(w,g.caravan332?'La caravane commerciale fait halte près de la colonie.':'Les visiteurs font halte près de la colonie.');
+  }
+  if(g.phase!=='staying')return;
+  if(!g.caravan332&&core%800===0&&moving.length&&members.some(p=>p.state==='downed'&&!p.burning&&!carrierOf(w,p.id)&&!patientClaimed(w,p.id,moving[0]!))){
+    (g.lord389??={}).duty='take-wounded';
+    leaveGroup(w,g,'danger');
+    return;
+  }
+  if((w.tick-g.arrivedAt!)*10>g.durationCore){
+    giveVisitorGift389(w,g,moving);
+    leaveGroup(w,g,'timeout');
+  }
+}
+
 /** Tick controller: calendar opportunities are consumed even if blocked;
  * duration, danger and physical presence are independent from notifications. */
 export function advanceVisitors(w:World):void {
   const s=w.visitors;if(!s)return;
+  const modern=w.schemaVersion>=389;
+  const held=modern&&s.groups.length?shipCasketHumanReferences277(w):[];
   for(const g of s.groups){
+    if(modern&&g.kind==='visitor'){
+      const members:Pawn[]=[];
+      for(const id of g.members){
+        const p=humanById379(w.pawns,id);
+        if(p?.visitor?.group===g.id){
+          const food=p.visitor.personalFoodIds;
+          for(let i=food.length-1;i>=0;i--){
+            const item=pileById(w,food[i]);
+            if(!item||(item.owner.type!=='inventory'&&item.owner.type!=='pawn')||item.owner.pawnId!==p.id)food.splice(i,1);
+          }
+          members.push(p);
+        }
+      }
+      if(members.length||held.some(p=>p.visitor?.group===g.id))advanceVisitorLord389(w,g,members,held);
+      continue;
+    }
     const members=[...w.pawns,...shipCasketHumanReferences277(w)].filter(p=>p.visitor?.group===g.id);
     for(const p of members)if(w.pawns.includes(p))p.visitor!.personalFoodIds=p.visitor!.personalFoodIds.filter(id=>w.piles.some(i=>i.id===id&&(i.owner.type==='inventory'||i.owner.type==='pawn')&&i.owner.pawnId===p.id));
     if(g.phase==='leaving')continue;
     const moving=members.filter(p=>p.state!=='dead'&&p.state!=='downed');
     const thermalCheck=Math.floor(w.tick*10/197)!==Math.floor((w.tick-1)*10/197);
     if(members.some(p=>!!p.burning||p.state==='dead'||p.state==='downed')||thermalCheck&&moving.some(p=>(p.health?.heatstroke??0)>.15*HEAT_UNIT||(p.health?.hypothermia??0)>.15*HEAT_UNIT)
-      ||moving.some(p=>w.pawns.some(q=>activeThreat(q)&&hostileTo(p,q)&&(p.x-q.x)**2+(p.z-q.z)**2<=25**2))){leaveGroup(w,g,'danger');continue;}
+      ||moving.some(p=>w.pawns.some(q=>activeThreat(q)&&hostileTo(p,q,w)&&(p.x-q.x)**2+(p.z-q.z)**2<=25**2))){leaveGroup(w,g,'danger');continue;}
     if(g.phase==='arriving'&&moving.length&&moving.every(p=>p.visitor!.goal&&p.x===p.visitor!.goal.x&&p.z===p.visitor!.goal.z&&p.moveCooldown===0)){
       if(g.kind==='traveler'){leaveGroup(w,g,'timeout');for(const p of moving)p.visitor!.goal={...g.spot};}
       else {g.phase='staying';g.arrivedAt=w.tick;for(const p of members)p.visitor!.phase='staying';log(w,g.caravan332?'La caravane commerciale fait halte près de la colonie ; son marchand attend les échanges.':'Les visiteurs font halte près de la colonie.');}
     }
     if(g.phase==='staying'&&(w.tick-g.arrivedAt!)*10>g.durationCore)leaveGroup(w,g,'timeout');
   }
-  s.groups=s.groups.filter(g=>[...w.pawns,...shipCasketHumanReferences277(w)].some(p=>p.visitor?.group===g.id));
+  if(s.groups.length){
+    const frozen=modern?held:shipCasketHumanReferences277(w);
+    s.groups=s.groups.filter(g=>g.members.some(id=>humanById379(w.pawns,id)?.visitor?.group===g.id)||frozen.some(p=>p.visitor?.group===g.id));
+  }
   // Maintain the same real groups above, but leave historical home tickets
   // literally dormant. TempMap MTB admissions own their separate shared RNG.
   if(s.profile==='temp-travelers261-v1'||tempMapModern261(w))return;
@@ -267,25 +394,74 @@ function personalMeal(w:World,p:Pawn):void {
   p.path=[];p.state='eating';
 }
 /** Called after shared physiology, burning and physical edge recovery. */
-export function processVisitor(w:World,p:Pawn,ctx:NeedContext):boolean {
+export function processVisitor(w:World,p:Pawn,ctx:NeedContext,combat?:{getBlocked:NavigationGrid;budget:SearchBudget;getLight:LightReader;hasAdversary:boolean}):boolean {
   if(!p.visitor)return false;
   if(p.state==='dead'||p.state==='downed'||p.moveCooldown>0||(p.motion?.end??0)>w.tick)return true;
   if(isAdmittedVisitorGuest(p)&&processMedicalGuestNeeds(w,p,ctx,true))return true;
   if(processDraftSleep(w,p,ctx))return true;
   if(p.interruptedCargo){retryInterruptedCargo(w,p);if(p.interruptedCargo){p.state='idle';return true;}}
-  personalMeal(w,p);if(p.need?.kind==='eat'){processEating(w,p,ctx);return true;}
   const g=groupOf(w,p);if(!g)return true;
+  const lord=w.schemaVersion>=389&&g.kind==='visitor';
+  const duty=g.lord389?.duty;
+  if(lord){
+    if(duty==='take-wounded'&&g.phase==='leaving'&&processVisitorPickup389(w,p,g,ctx))return true;
+    const defend=duty!=='take-wounded'&&(g.phase==='staying'||duty==='defend-arrival'||g.phase==='leaving'&&(!!g.caravan332||g.hostile));
+    if(defend&&combat&&(combat.hasAdversary||p.tactics)&&!p.need&&!p.rescue&&!violentWorkRefusal(p)){
+      const center=g.phase==='staying'?g.spot:p;
+      const routeCooldown=p.planCooldown;
+      const fresh=!p.tactics;
+      if(fresh&&w.tick*10>=(p.visitor.defenseRetryCore389??0)){
+        p.tactics=newTactics();
+        p.planCooldown=0;
+      }
+      if(p.tactics){
+        processTactics(w,p,combat.getBlocked,combat.budget,combat.getLight,{center,radius:g.phase==='leaving'?18:65},true);
+        if(p.tactics.targetId!==null)return true;
+        delete p.tactics;
+        p.visitor.defenseRetryCore389=w.tick*10+200;
+        if(fresh)p.planCooldown=routeCooldown;
+      }
+    }
+    if(duty==='defend-arrival'){p.state='idle';return true;}
+  }
+  if(!p.rescue)personalMeal(w,p);if(p.need?.kind==='eat'){processEating(w,p,ctx);return true;}
+  if(lord&&g.phase==='staying'&&(p.visitor.role!=='trader'||!w.pawns.some(q=>q.trade?.traderId===p.id))){
+    if(!p.visitor.goal&&p.planCooldown===0&&w.tick*10>=(p.visitor.wanderUntilCore389??0)){
+      delete p.visitor.wanderUntilCore389;
+      const random={rng:((p.id^Math.imul(w.tick+1,0x9e3779b1))>>>0)||1};
+      const stands=captureStandability(w);
+      for(let i=0;i<8;i++){
+        const cell={x:g.spot.x+Math.floor(visitorRandom(random)*17)-8,z:g.spot.z+Math.floor(visitorRandom(random)*17)-8};
+        if(distanceSquared(cell,g.spot)<=64&&stands(cell)){p.visitor.goal=cell;break;}
+      }
+      if(!p.visitor.goal)p.visitor.wanderUntilCore389=w.tick*10+125+Math.floor(visitorRandom(random)*76);
+    }
+    const wander=p.visitor.goal;
+    if(wander&&(p.x!==wander.x||p.z!==wander.z)){ctx.move(wander,true);if(!p.path.length&&p.moveCooldown===0)p.visitor.goal=null;}
+    else {
+      if(wander)p.visitor.wanderUntilCore389=w.tick*10+125+((Math.imul(p.id,31)^w.tick)>>>0)%76;
+      p.visitor.goal=null;p.state='idle';
+    }
+    return true;
+  }
   if(p.visitor.phase==='staying'||visitorMayTrade(w,p)&&w.pawns.some(q=>q.trade?.traderId===p.id&&q.trade.phase==='ready')){p.path=[];p.state='idle';return true;}
   if(p.visitor.phase==='leaving'&&!p.visitor.goal){
     if(p.planCooldown>0)return true;
-    p.visitor.goal=visitorExit(w,p);p.planCooldown=p.visitor.goal?0:PLAN_INTERVAL;
+    const common=lord?g.lord389?.exit:undefined;
+    p.visitor.goal=common?{...common}:visitorExit(w,p);
+    if(lord&&p.visitor.goal&&!common)(g.lord389??={}).exit={...p.visitor.goal};
+    p.planCooldown=p.visitor.goal?0:PLAN_INTERVAL;
     if(!p.visitor.goal){p.state='idle';return true;}
   }
   const goal=p.visitor.goal;if(!goal)return true;
   if(p.x===goal.x&&p.z===goal.z){p.state='idle';return true;}
   ctx.move(goal,true);
+  if(p.rescue?.visitorExit389&&p.rescue.phase==='carry')syncPatient(w,p);
   // A blocked saved destination must be reconsidered after normal back-off.
-  if(p.visitor.phase==='leaving'&&!p.path.length&&p.moveCooldown===0&&p.planCooldown===0)p.visitor.goal=null;
+  if(p.visitor.phase==='leaving'&&!p.path.length&&p.moveCooldown===0&&(lord?p.state!=='moving':p.planCooldown===0)){
+    if(g.lord389?.exit&&distanceSquared(g.lord389.exit,goal)===0)delete g.lord389.exit;
+    p.visitor.goal=null;
+  }
   return true;
 }
 export function exitVisitor(w:World,p:Pawn):boolean {
@@ -296,11 +472,34 @@ export function exitVisitor(w:World,p:Pawn):boolean {
   // The shared ingestion/spoilage pass may remove food after calendar upkeep.
   if(v)v.personalFoodIds=v.personalFoodIds.filter(id=>w.piles.some(i=>i.id===id&&'pawnId' in i.owner&&i.owner.pawnId===p.id));
   if(!v||v.phase!=='leaving'||!visitorAtEdge(w,p)||p.need||p.moveCooldown>0||(p.motion?.end??0)>w.tick||p.state==='dead'||p.state==='downed'||p.state==='sleeping'||p.burning||carrierOf(w,p.id)||(p.stun?.untilCore??0)>w.tick*10||p.bombRefuge||p.interruptedCargo||p.equipmentDropPending||p.shooting?.stance||p.melee?.strike||isAdmittedVisitorGuest(p)&&(treatmentTarget(p)||medicalRestNeeded(p)))return false;
+  const g=groupOf(w,p);
+  if(g?.lord389?.escortStartedAtCore!==undefined&&g.lord389.duty!=='exit-fighting'&&v.role!=='trader'&&w.tick*10-g.lord389.escortStartedAtCore<=60000
+    &&g.members.some(id=>{
+      const merchant=humanById379(w.pawns,id);
+      return merchant?.visitor?.role==='trader'&&merchant.state!=='dead'&&merchant.state!=='downed';
+    }))return false;
+  if(g?.lord389?.duty==='take-wounded'&&g.members.some(id=>{
+    const other=humanById379(w.pawns,id);
+    return other?.state==='downed'&&!other.burning&&!carrierOf(w,id)&&!patientClaimed(w,id,p);
+  }))return false;
+  if(p.rescue?.visitorExit389){
+    const patient=visitorCarryPatient389(w,p);
+    if(!patient||p.rescue.phase!=='carry'||patient.interruptedCargo||patient.equipmentDropPending
+      ||w.piles.some(i=>i.owner.type==='pawn'&&(i.owner.pawnId===p.id||i.owner.pawnId===patient.id))
+      ||w.packed.some(i=>i.owner.type==='pawn'&&(i.owner.pawnId===p.id||i.owner.pawnId===patient.id)))return false;
+    releaseRescue(w,p,true);
+    if(!archiveVisitor(w,patient,p.id))return false;
+  }
+  return archiveVisitor(w,p);
+}
+function archiveVisitor(w:World,p:Pawn,carriedBy389?:number):boolean {
+  const v=p.visitor!;
   const items=w.piles.filter(i=>('pawnId' in i.owner)&&i.owner.pawnId===p.id);
   if(items.some(i=>i.owner.type==='pawn')||w.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id))return false;
   const packed=w.packed.filter(i=>i.owner.type==='inventory'&&i.owner.pawnId===p.id);
-  releaseAllowedAreaReturn(p);p.path=[];p.state='idle';p.visitor!.goal=null;p.bedId=null;delete p.bedSlot;delete p.medicalSleep;delete p.flee;delete p.tactics;delete p.shooting;delete p.melee;delete p.motion;delete p.stagger;delete p.stun;
-  w.visitors!.departed.push({group:v.group,tick:w.tick,pawn:structuredClone(p),items:structuredClone(items),...packed.length?{packed:structuredClone(packed)}:{}});
+  delete v.defenseRetryCore389;
+  releaseAllowedAreaReturn(p);p.path=[];p.state=carriedBy389?'downed':'idle';p.visitor!.goal=null;p.bedId=null;delete p.bedSlot;delete p.medicalSleep;delete p.flee;delete p.tactics;delete p.shooting;delete p.melee;delete p.motion;delete p.stagger;delete p.stun;
+  w.visitors!.departed.push({group:v.group,tick:w.tick,pawn:structuredClone(p),items:structuredClone(items),...carriedBy389?{carriedBy389}:{},...packed.length?{packed:structuredClone(packed)}:{}});
   w.piles=filterPileEntries(w.piles,i=>!items.includes(i));w.packed=w.packed.filter(i=>!packed.includes(i));w.pawns=w.pawns.filter(q=>q!==p);
   if(![...w.pawns,...shipCasketHumanReferences277(w)].some(q=>q.visitor?.group===v.group))w.visitors!.groups=w.visitors!.groups.filter(g=>g.id!==v.group);
   for(const q of w.pawns)if(q.trade?.traderId===p.id){delete q.trade;q.path=[];if(q.state==='moving'&&q.moveCooldown===0)q.state='idle';}

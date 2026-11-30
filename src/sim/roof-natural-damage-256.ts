@@ -66,7 +66,7 @@ function hitHuman(world:World,pawn:Pawn,amount:number,thick:boolean):boolean {
   if(!pawn.health||pawn.health.tick<world.tick)updatePawnHealth(world,pawn,true);
   if(!pawn.health?.death){const record=structuredClone(pawn.health??createMedicalRecord(world.tick)),random={rng:world.rng},draw=()=>healthRandom(random),wasLying=isLying(pawn);
    const armor=thick?undefined:seriesApparelProtection(world,pawn,0,draw,'blunt'),changed=hitRecord(record,amount,draw,thick,armor?.protect,incomingDamageFactor361(pawn));
-   armor?.commit();world.rng=random.rng;pawn.health=record;reconcilePawnHealth(world,pawn,undefined,true,true);
+   armor?.commit();world.rng=random.rng;pawn.health=record;reconcilePawnHealth(world,pawn,undefined,true,true,'collapse');
    if(changed)disturbanceEvents(world).damage(pawn,world.tick*10,wasLying);
   }
  }

@@ -8,6 +8,7 @@ import { resolveBombImpact,type BombImpactResult } from './bomb-impact.ts';
 import { BOMB_AMOUNT,BOMB_AP } from './bomb-state.ts';
 import { createMedicalRecord } from './injury-state.ts';
 import { healthRandom,reconcilePawnHealth,updatePawnHealth } from './health.ts';
+import { notifyVisitorImpact389 } from './visitor-hostility-384.ts';
 import { advanceAnimalHealth,commitAnimalImpact,delayAnimalImpact,scareAnimal } from './wildlife-health.ts';
 import { isManhunterRevengeSchema348,rollManhunterOnHarm348 } from './animal-manhunter-revenge-348.ts';
 import { applyBulletStagger } from './stagger.ts';
@@ -17,7 +18,7 @@ import type { WildAnimal } from './wildlife-state.ts';
 const validAmount=(amount:number)=>Number.isFinite(amount)&&amount>=0&&amount<=1000000&&Number.isSafeInteger(amount*1000);
 export { damageMechanoidWithBomb } from './mechanoid-impact.ts';
 
-export function damagePawnWithBomb(w:World,p:Pawn,core:number,amount=BOMB_AMOUNT):BombImpactResult|null {
+export function damagePawnWithBomb(w:World,p:Pawn,core:number,amount=BOMB_AMOUNT,instigator?:string):BombImpactResult|null {
   if(!validAmount(amount))throw new RangeError('Invalid Bomb damage amount');
   if(!Number.isSafeInteger(core)||(isCorePhysicalSchema297(Number(w.schemaVersion))?core!==effectiveCore297(w):core<Math.max(0,(w.tick-1)*10)||core>w.tick*10))throw new RangeError('Invalid Bomb impact clock');
   if(w.schemaVersion<193||!w.pawns.includes(p))throw new Error('Invalid Bomb person owner');
@@ -25,7 +26,9 @@ export function damagePawnWithBomb(w:World,p:Pawn,core:number,amount=BOMB_AMOUNT
   const lying=isLying(p);updatePawnHealth(w,p);if(p.health?.death)return null;
   const random={rng:w.rng},guard=fragmentedApparelProtection(w,p,BOMB_AP,()=>healthRandom(random));
   const impact=resolveBombImpact(p.health??createMedicalRecord(w.tick),{damage:toughDamage361(p,amount)},()=>healthRandom(random),guard.protect);
-  guard.commit();w.rng=random.rng;p.health=impact.record;reconcilePawnHealth(w,p,undefined,true);
+  guard.commit();w.rng=random.rng;p.health=impact.record;
+  const deathSource=p.visitor?notifyVisitorImpact389(w,p,toughDamage361(p,amount),core,instigator):undefined;
+  reconcilePawnHealth(w,p,undefined,true,false,deathSource);
   if(impact.layers.some(l=>l.severity>0)){if(!impact.record.death)applyBulletStagger(w,p,core,1);disturbanceEvents(w).damage(p,core,lying);}
   return impact;
 }

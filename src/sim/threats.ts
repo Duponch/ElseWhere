@@ -39,7 +39,7 @@ export function threatQueries(world:World,animalThreats?:readonly WildAnimal[]) 
      * the distance is tested first, then the same pure hostility and shot
      * predicates, then the melee threat. */
     anyNearby:(p:Pawn):boolean=>{
-      const near=(t:LivingTarget)=>distanceSquared(p,t)<64&&hostileTarget(p,t)&&activeCombatThreat(t)&&clearShotSegment(queries.grid(),p,t);
+      const near=(t:LivingTarget)=>distanceSquared(p,t)<64&&hostileTarget(p,t,world)&&activeCombatThreat(t)&&clearShotSegment(queries.grid(),p,t);
       for(const t of humanThreatCandidates379(world,p))if(near(t))return true;
       for(const t of animalThreats??world.wildlife?.animals??[])if(near(t))return true;
       for(const t of world.mechanoids??[])if(near(t))return true;

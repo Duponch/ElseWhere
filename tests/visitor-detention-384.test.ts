@@ -23,6 +23,7 @@ import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settin
 import {WorldGenerationRandom} from '../src/sim/world-generation-random';
 import {bindBornHumanFaction259} from '../src/sim/world-affiliation-259';
 import {visitorCareScene,untilVisitorCare} from './scenarios/visitor-care-v360';
+import {hostileTo} from '../src/sim/affiliation';
 
 /** Real Core visitor producer and personal stock; a prepared safe halt and
  * a real closed prison room. No detention or capture outcome is injected. */
@@ -102,12 +103,18 @@ test('the native explicit attack gizmos are reachable and the neutral visitor re
 });
 
 test('Core goodwill is changed on harm and attempted arrest in the actual foreign faction',()=>{
- const {w,a,p}=camp();const tiles=Array.from({length:128},(_,i)=>({biome:'temperate-forest' as const,hilliness:'flat' as const,neighbours:[(i+127)%128,(i+1)%128]}));
+ const {w,a,p,g}=camp();const tiles=Array.from({length:128},(_,i)=>({biome:'temperate-forest' as const,hilliness:'flat' as const,neighbours:[(i+127)%128,(i+1)%128]}));
  const foreign=generateForeignWorldFactions256({version:w.schemaVersion,tick:w.tick,tiles,selection:defaultWorldGenerationSettings().factions,population:2,nextFactionId:1,nextSettlementId:1,nextThingId:w.nextId,random:new WorldGenerationRandom(718)});expect(foreign.ok).toBe(true);if(!foreign.ok)throw Error(foreign.reason);
  const root=completeWorldFactionRegistry256({version:w.schemaVersion,draft:foreign.draft,playerDef:'PlayerColony',name:'Témoin',postWorldRandom:new WorldGenerationRandom(991)});if(!root.ok)throw Error(root.reason);w.worldFactions=root.registry;
  const faction=root.registry.factions.find(f=>f.def==='OutlanderCivil')!,player=root.registry.playerFactionId;expect(bindBornHumanFaction259(w,p,faction.id)).toBe(true);
  const rel=root.registry.relations.find(r=>r.aId===Math.min(player,faction.id)&&r.bId===Math.max(player,faction.id))!;
+ const tribe=root.registry.factions.find(f=>f.def==='TribeCivil')!,other=structuredClone(p);
+ delete other.worldAffiliation259;
+ expect(bindBornHumanFaction259(w,other,tribe.id)).toBe(true);
  rel.goodwill=0;rel.kind='neutral';notifyVisitorHarm384(w,p,a,10);expect(rel.goodwill).toBe(-13);expect(rel.kind).toBe('neutral');
+ expect(g.phase).toBe('staying');expect(hostileTo(a,p,w)).toBe(false);
  notifyVisitorDetention384(w,p);expect(rel.goodwill).toBe(-75);expect(rel.kind).toBe('hostile');expect(visitorHostile384(w,p)).toBe(true);
+ expect(g.phase).toBe('leaving');expect(hostileTo(a,p,w)).toBe(true);expect(hostileTo(p,a,w)).toBe(true);
+ expect(hostileTo(a,other,w)).toBe(false);
  const before=structuredClone(rel);notifyVisitorDetention384(w,p);expect(rel).toEqual(before);expect(arrestReason(w,a,p)).toBeDefined();
 });

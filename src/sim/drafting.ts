@@ -143,8 +143,8 @@ export function processDraft(world:World,pawn:Pawn,getBlocked:NavigationGrid,bud
   }
   if(leaveTransitCell(world,pawn,getBlocked,budget,getLight)){draft.lastActiveTick=world.tick;return;}
   pawn.state='idle';pawn.path=[];
-  if(world.pawns.some(p=>hostileTarget(pawn,p)&&activeCombatThreat(p))
-    ||world.wildlife?.animals.some(a=>hostileTarget(pawn,a)&&activeCombatThreat(a))){draft.lastActiveTick=world.tick;return;}
+  if(world.pawns.some(p=>hostileTarget(pawn,p,world)&&activeCombatThreat(p))
+    ||world.wildlife?.animals.some(a=>hostileTarget(pawn,a,world)&&activeCombatThreat(a))){draft.lastActiveTick=world.tick;return;}
   // Any active hostile on the map prevents automatic demobilization, including
   // a manhunter beyond firing range. Peaceful fauna never claims this activity.
   if(world.tick-draft.lastActiveTick>=AUTO_UNDRAFT_TICKS){endDraft(world,pawn);announce(world,pawn,'démobilisation après une longue attente sans menace.');}

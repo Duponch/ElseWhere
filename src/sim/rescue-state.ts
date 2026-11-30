@@ -12,6 +12,7 @@ export interface RescueTask {
   patientId:number;bedId:number;bedSlot?:import('./types.ts').BedSlot;phase:'approach'|'carry';capture?:true;arrest?:true;
   /** A release uses no bed (bedId=0), and cannot also capture the person. */
   release?:{drop:Cell;exit:Cell};
+  visitorExit389?:true;
 }
 export const cryptosleepCarrying271=(p:Pawn):boolean=>p.cryptosleepTask?.action==='carry'&&(p.cryptosleepTask.phase==='carry'||p.cryptosleepTask.phase==='closing');
 export const cryptosleepCarrierOf271=(w:World,id:number):Pawn|undefined=>w.pawns.find(p=>cryptosleepCarrying271(p)&&p.cryptosleepTask!.patientId===id);

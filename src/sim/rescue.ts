@@ -23,6 +23,7 @@ import { clearQueuedOrders } from './player-orders.ts';
 import { processPrisonerRelease,reconcileRelease } from './prisoner-release.ts';
 import { processArrest,reconcileArrest } from './arrest.ts';
 import { planCommandDrops,releaseWork } from './work-release.ts';
+import { reconcileVisitorCarry389 } from './visitor-carry-389.ts';
 import type { NeedContext } from './needs.ts';
 import type { BedSlot,Cell,CommandResult,Pawn,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
@@ -119,6 +120,7 @@ export function applyRescue(world:World,command:{pawnId:number;patientId:number;
 /** Cheap relationship checks; navigation is revalidated by the ordinary mover. */
 export function reconcileRescues(world:World):void {
   for(const actor of world.pawns)if(actor.rescue){
+    if(actor.rescue.visitorExit389){reconcileVisitorCarry389(world,actor);continue;}
     if(!allowedAreaServicesAllowed(world,actor)){if(!releaseWork(world,actor))interruptWork(world,actor);continue;}
     if(actor.rescue.release){reconcileRelease(world,actor);continue;}
     if(actor.rescue.arrest){reconcileArrest(world,actor);continue;}

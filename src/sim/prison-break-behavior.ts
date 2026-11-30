@@ -33,7 +33,7 @@ export function processPrisonBreak(world:World,p:Pawn,getBlocked:NavigationGrid,
   if(p.melee?.strike||p.shooting?.stance?.phase==='cooldown'){p.state='idle';return true;}
   if(p.melee?.order){processMelee(world,p,getBlocked,budget,getLight);return true;}
   const blocked=getBlocked();
-  const adjacent=world.pawns.filter(t=>t!==p&&!t.prisoner&&hostileTo(p,t)&&t.state!=='dead'&&t.state!=='downed'&&!carrierOf(world,t.id)&&meleeContact(world,p,t,blocked)).sort((a,b)=>a.id-b.id)[0];
+  const adjacent=world.pawns.filter(t=>t!==p&&!t.prisoner&&hostileTo(p,t,world)&&t.state!=='dead'&&t.state!=='downed'&&!carrierOf(world,t.id)&&meleeContact(world,p,t,blocked)).sort((a,b)=>a.id-b.id)[0];
   if(adjacent){
     cancelShooting(p);p.path=[];
     p.melee={order:{auto:'prison-break',targetId:adjacent.id,startedDowned:false},strike:null};

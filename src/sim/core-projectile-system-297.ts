@@ -125,8 +125,9 @@ export function createCoreProjectileStepper297(world:World) {
     if(pile){if(!damagePile(world,pile,profile.damage,'bullet'))throw new RangeError('Cannot commit Bullet pile impact');impact();}
     if(resource){if(!damageResource(world,resource,profile.damage,'bullet'))throw new RangeError('Cannot commit Bullet plant impact');impact();}
     if(pawn) {
-      const result=damageUnarmoredPawnWithBullet(world,pawn,{damage:profile.damage,...arrowHit326(p.weaponItem)},profile.armorPenetration);
-      if(world.schemaVersion>=384&&pawn.visitor&&result&&p.flight.launcherKey.startsWith('pawn:'))notifyVisitorHarm384(world,pawn,world.pawns.find(actor=>actor.id===Number(p.flight.launcherKey.slice(5))),result.layers.reduce((sum,layer)=>sum+layer.severity/HP_UNIT,0));
+      const source=world.schemaVersion>=389&&pawn.visitor?{launcherKey:p.flight.launcherKey,intendedKey:p.flight.intendedKey,core}:undefined;
+      const result=damageUnarmoredPawnWithBullet(world,pawn,{damage:profile.damage,...arrowHit326(p.weaponItem)},profile.armorPenetration,source);
+      if(world.schemaVersion>=384&&world.schemaVersion<389&&pawn.visitor&&result&&p.flight.launcherKey.startsWith('pawn:'))notifyVisitorHarm384(world,pawn,world.pawns.find(actor=>actor.id===Number(p.flight.launcherKey.slice(5))),result.layers.reduce((sum,layer)=>sum+layer.severity/HP_UNIT,0));
       applyBulletStagger(world,pawn,core,profile.stoppingPower);
       if(result?.layers.some(l=>l.severity>0))disturbance.damage(pawn,core,wasLying);
       // A fall can change posture, release a carried patient and drop objects.

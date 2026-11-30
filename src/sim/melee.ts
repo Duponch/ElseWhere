@@ -34,7 +34,7 @@ const EMPTY:ReadonlySet<number>=new Set();
 function targetFor(world:World,pawn:Pawn,carried=(id:number)=>!!carrierOf(world,id),readThreat=()=>meleeThreatTarget(world,pawn)):LivingTarget|undefined {
   const order=pawn.melee?.order;
   const p=order?combatTarget(world,order.targetId):undefined;
-  if(order?.auto==='prison-break'&&(!prisonBreakMeleeOwned(world,pawn,order)||!p||!world.pawns.includes(p as Pawn)||!hostileTo(pawn,p as Pawn)||!!(p as Pawn).prisoner))return;
+  if(order?.auto==='prison-break'&&(!prisonBreakMeleeOwned(world,pawn,order)||!p||!world.pawns.includes(p as Pawn)||!hostileTo(pawn,p as Pawn,world)||!!(p as Pawn).prisoner))return;
   const mental=order?.auto==='mental'&&mentalMeleeOwnership(world,pawn,order);
   const domesticRefusal=p&&isAnimalTarget(p)&&p.domestic&&!(mental&&pawn.mental?.crisis?.kind==='berserk')
     &&!(order?.auto==='retaliation'&&retaliationPermission(pawn)&&readThreat()?.id===p.id);
@@ -82,10 +82,10 @@ export function applyMeleeCommand(world:World,command:MeleeCommand,preview=false
 export function startSentryMelee(world:World,pawn:Pawn):boolean {
   if(isColonist(pawn)||!canFight(world,pawn))return false;
   const core=isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveCore297(world):0,source=combatCell297(Number(world.schemaVersion),pawn,core);
-  const nearby=world.pawns.filter(p=>{if(!hostileTo(pawn,p)||!assaultTarget(pawn,p))return false;const cell=combatCell297(Number(world.schemaVersion),p,core);return Math.abs(cell.x-source.x)<=1&&Math.abs(cell.z-source.z)<=1;});
+  const nearby=world.pawns.filter(p=>{if(!hostileTo(pawn,p,world)||!assaultTarget(pawn,p))return false;const cell=combatCell297(Number(world.schemaVersion),p,core);return Math.abs(cell.x-source.x)<=1&&Math.abs(cell.z-source.z)<=1;});
   if(!nearby.length)return false;
   const blocked=blockedCells(world,true);
-  const target=nearby.filter(p=>hostileTo(pawn,p)&&assaultTarget(pawn,p)&&meleeContact(world,pawn,p,blocked)).sort((a,b)=>a.id-b.id)[0];
+  const target=nearby.filter(p=>hostileTo(pawn,p,world)&&assaultTarget(pawn,p)&&meleeContact(world,pawn,p,blocked)).sort((a,b)=>a.id-b.id)[0];
   if(!target)return false;
   cancelShooting(pawn);pawn.path=[];
   pawn.melee={order:{targetId:target.id,startedDowned:false},strike:pawn.melee?.strike??null};return true;
