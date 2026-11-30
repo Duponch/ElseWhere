@@ -144,7 +144,8 @@ test('real classic retirement retains the same thermal patient, dossier and fini
  preparedMap(w);command(w,{type:'map-abandon',mapId:0,confirm:true});
  const archive=w.worldGroups!.abandonedContents.find(row=>row.mapId===0)!,row=archive.animals.find(row=>row.animal.id===a.id)!;
  expect(row.animal).toBe(a);expect(a.health).toBe(h);expect(row.items![0]).toBe(item);expect([h.heatstroke,h.hypothermia]).toEqual([10_000_000,10_000_000]);
- expect(validLostArchiveShape(archive,w.tick,w.nextId,287,w)).toBe(true);for(const version of [286,SCHEMA_VERSION+1])expect(validLostArchiveShape(archive,w.tick,w.nextId,version,w)).toBe(false);
+ expect(validLostArchiveShape(archive,w.tick,w.nextId,w.schemaVersion,w)).toBe(true);
+ expect(validLostArchiveShape(archive,w.tick,w.nextId,SCHEMA_VERSION+1,w)).toBe(false);
  exact(w);
 });
 
@@ -181,8 +182,8 @@ test('removing an actual thermal Duck holder preserves its personal frontier rat
  const {w,map,a,h,holder}=leavingDuck(),personal=holder.personalTick;stepWorld(w);expect(w.tick).toBeGreaterThan(personal);
  const archive=detachMapOwners(map,0,w.planet!.homeTile),row=archive.animals.find(row=>row.animal===a)!;
  expect(row.clock).toBe(personal);expect(a.health).toBe(h);expect(medicalCivilTick271(h)).toBe(personal);expect(archive.removedAt).toBe(w.tick);
- expect(validLostArchiveShape(archive,w.tick,w.nextId,287,w)).toBe(true);
- const bad=structuredClone(archive);bad.animals.find(row=>row.animal.id===a.id)!.clock=archive.removedAt;expect(validLostArchiveShape(bad,w.tick,w.nextId,287,w)).toBe(false);
+ expect(validLostArchiveShape(archive,w.tick,w.nextId,w.schemaVersion,w)).toBe(true);
+ const bad=structuredClone(archive);bad.animals.find(row=>row.animal.id===a.id)!.clock=archive.removedAt;expect(validLostArchiveShape(bad,w.tick,w.nextId,w.schemaVersion,w)).toBe(false);
 });
 
 test('the same thermal animal resumes from its real casket and enters a classic archive with its true civil/active offset',()=>{
@@ -201,19 +202,24 @@ test('the same thermal animal resumes from its real casket and enters a classic 
  expect(row.animal.health).toBe(h);expect(h.tick).toBe(active);expect(medicalCivilTick271(h)).toBe(archive.removedAt);
  const withoutOnlyFilth=structuredClone(archive);delete withoutOnlyFilth.animals.find(r=>r.animal.id===a.id)!.animal.filthFeet;
  const withoutOnlyThermal=structuredClone(archive),copyHealth=withoutOnlyThermal.animals.find(r=>r.animal.id===a.id)!.animal.health!;delete copyHealth.heatstroke;delete copyHealth.hypothermia;
- const admitted=validLostArchiveShape(archive,w.tick,w.nextId,287,w);
+ const admitted=validLostArchiveShape(archive,w.tick,w.nextId,w.schemaVersion,w);
  writeTestFileSync('artifacts/animal-thermal-v466/after-real-casket-archive-diagnostic.json',JSON.stringify({version:w.schemaVersion,animalId:a.id,worldTick:w.tick,removedAt:archive.removedAt,rowClock:row.clock??null,clinical:h.tick,civil:medicalCivilTick271(h),animalKeys:Object.keys(a),healthKeys:Object.keys(h),filth:a.filthFeet??null,
   independent:{medical:validateMedicalRecord(h,true,true,true,true,true,true,true,true,true,true,true,287),clinicalOwner:validAnimalClinicalOwner256(h,a.species,a.ageTicks,archive.removedAt),filth:validFilthFeet(a.filthFeet,287)},
-  archiveGuards:{original:admitted,withoutOnlyFilth:validLostArchiveShape(withoutOnlyFilth,w.tick,w.nextId,287,w),withoutOnlyThermal:validLostArchiveShape(withoutOnlyThermal,w.tick,w.nextId,287,w)},archive},null,2)+'\n');
+  archiveGuards:{original:admitted,withoutOnlyFilth:validLostArchiveShape(withoutOnlyFilth,w.tick,w.nextId,w.schemaVersion,w),withoutOnlyThermal:validLostArchiveShape(withoutOnlyThermal,w.tick,w.nextId,w.schemaVersion,w)},archive},null,2)+'\n');
  writeTestFileSync('artifacts/animal-thermal-v466/after-real-casket-archive-world.json',JSON.stringify(w)+'\n');
  expect(admitted).toBe(true);exact(w);
  expect(a.filthFeet).toEqual({carried:[{kind:'slime',thickness:1}]});
  const badFilth=structuredClone(archive);badFilth.animals.find(r=>r.animal.id===a.id)!.animal.filthFeet!.carried[0]!.thickness=6;
- expect(validLostArchiveShape(badFilth,w.tick,w.nextId,287,w)).toBe(false);
+ expect(validLostArchiveShape(badFilth,w.tick,w.nextId,w.schemaVersion,w)).toBe(false);
  const withoutThermalOrOffset=structuredClone(archive),literal=withoutThermalOrOffset.animals.find(r=>r.animal.id===a.id)!.animal;
  delete literal.health;literal.state='idle';
  // Removing clinical state on this independent negative candidate isolates
  // the newly admitted physical filth field from the thermal/civil guards.
- expect(validLostArchiveShape(withoutThermalOrOffset,w.tick,w.nextId,287,w)).toBe(true);
- for(const version of [286,SCHEMA_VERSION+1])expect(validLostArchiveShape(withoutThermalOrOffset,w.tick,w.nextId,version,w)).toBe(false);
+ expect(validLostArchiveShape(withoutThermalOrOffset,w.tick,w.nextId,w.schemaVersion,w)).toBe(true);
+ const legacyAnimalArchive={...withoutThermalOrOffset,humans:[],pods:[],animals:withoutThermalOrOffset.animals.filter(r=>r.animal.id===a.id)};
+ expect(validLostArchiveShape(legacyAnimalArchive,w.tick,w.nextId,287,w)).toBe(true);
+ expect(validLostArchiveShape(legacyAnimalArchive,w.tick,w.nextId,286,w)).toBe(false);
+ delete literal.filthFeet;
+ expect(validLostArchiveShape(legacyAnimalArchive,w.tick,w.nextId,286,w)).toBe(true);
+ expect(validLostArchiveShape(withoutThermalOrOffset,w.tick,w.nextId,SCHEMA_VERSION+1,w)).toBe(false);
 },30_000);
