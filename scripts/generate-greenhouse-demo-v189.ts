@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { applyCommand, createWorld } from '../src/sim/engine.ts';
 import { newDoorState } from '../src/sim/door-rules.ts';
+import { newCorePathBudget297 } from '../src/sim/core-path-budget-297.ts';
+import { createDeteriorationState } from '../src/sim/deterioration-content.ts';
 import { newBuildingFuel, WOOD_BURN_TICKS } from '../src/sim/fuel.ts';
 import { addGroundMaterial, refreshStock } from '../src/sim/materials.ts';
 import { createMedicalRecord } from '../src/sim/injury-state.ts';
@@ -20,6 +22,8 @@ export const GREENHOUSE_INITIAL_GROWTH = .985;
 export function prepareGreenhouseDemo(): World {
   const world = createWorld(189, 32, 32);
   world.tick = 2000;
+  world.corePathBudget297 = newCorePathBudget297(world.tick);
+  world.deterioration = createDeteriorationState(world.seed, world.tick);
   world.tiles = world.tiles.map(() => ({ terrain: 'grass' }));
   world.resources = []; world.piles = []; world.structures = []; world.jobs = [];
   world.packed = []; world.stockpiles = []; world.growingZones = []; world.growingCursor = 0;
