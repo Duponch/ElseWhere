@@ -30,7 +30,11 @@ export function validAnimalAgeConditions256(value:unknown,version:number,animal:
  const nativeRows=clinicalConditionPartFacts256(model,value),restricted=model.kind==='human'?!nativeHuman:!isAnimalSpecies256(model.kind)&&!Object.hasOwn(value,'animalGrowth');
  const ids=new Set<number>(),parts=new Set<string>();
  const lost=(part:BodyPartId)=>{for(let p:BodyPartId|null=part;p!==null;p=model.byId[p]!.parent)if(missing.some(m=>m.part===p))return true;return false;};
- for(const raw of state.cases){if(!plain(raw))return false;const kd=Object.getOwnPropertyDescriptor(raw,'kind');if(!kd||!Object.hasOwn(kd,'value')||typeof kd.value!=='string'||!Object.hasOwn(definitions,kd.value))return false;const kind=kd.value as AnimalAgeConditionKind256;if(restricted&&kind!=='Dementia'&&kind!=='Carcinoma')return false;
+ for(const raw of state.cases){if(!plain(raw))return false;const kd=Object.getOwnPropertyDescriptor(raw,'kind');if(!kd||!Object.hasOwn(kd,'value')||typeof kd.value!=='string'||!Object.hasOwn(definitions,kd.value))return false;const kind=kd.value as AnimalAgeConditionKind256;
+  // These local disorders have a fixed part-efficiency offset. Their stored
+  // state does not rely on the native age scale that governs new episodes.
+  const staticHuman=version>=406&&model.kind==='human'&&(kind==='HearingLoss'||kind==='Cataract');
+  if(restricted&&!staticHuman&&kind!=='Dementia'&&kind!=='Carcinoma')return false;
   const keys=['id','kind','part','bornAt','ageCore','severity','noPain',...(model.kind==='human'&&kind==='Dementia'?['skillDecayRemainders']:[]),...(kind==='Carcinoma'?['growth','tend']:kind==='Asthma'?['tend']:kind==='HeartArteryBlockage'?['severityFactor']:kind==='HeartAttack'?['intervalFactor']:[])];
   if(!fields(raw,keys)||!integer(raw.id,1)||raw.id>=state.nextId||ids.has(raw.id)||typeof raw.part!=='string'||!Object.hasOwn(model.byId,raw.part)||!integer(raw.bornAt)||raw.bornAt>tick||!integer(raw.ageCore)||raw.ageCore>(tick-raw.bornAt)*10+10||typeof raw.noPain!=='boolean')return false;
   const part=raw.part as BodyPartId,def=definitions[kind],nativeRow=nativeRows.find(row=>row.part===part);

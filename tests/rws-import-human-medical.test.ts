@@ -10,10 +10,22 @@ import {syncNativeHumanClinicalScale256} from '../src/sim/native-human-clinical-
 import {nativeHumanBiologicalCore256} from '../src/sim/native-human-identity-256.ts';
 import {forgetHumanMemory382,alzheimerMoodThoughts382} from '../src/sim/human-alzheimer-382.ts';
 import {animalClinicalRandom256} from '../src/sim/animal-condition-medical-frontier-256.ts';
+import {assessMedical,createMedicalRecord} from '../src/sim/injury-state.ts';
+import {validAnimalAgeConditions256} from '../src/sim/animal-age-condition-state-256.ts';
+import {HUMAN_MODEL} from '../src/sim/body-model.ts';
 
 const fixture=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
 const part=(index:number)=>`<part><body>Human</body><index>${index}</index></part>`;
 const condition=(def:string,extra:string)=>`<li Class="HediffWithComps"><def>${def}</def>${extra}</li>`;
+it('validates an actual bilateral fixed loss on a historical human anatomy independently of the age-scale owner',()=>{
+ const h=createMedicalRecord(1000);
+ h.animalAgeConditions={revision:1,nextId:3,cases:['left-ear','right-ear'].map((part,i)=>({
+  id:i+1,kind:'HearingLoss',part:part as 'left-ear'|'right-ear',bornAt:800,ageCore:1374,severity:Math.fround(.001),noPain:false,
+ }))};
+ expect(validAnimalAgeConditions256(h,405,false,h.tick,HUMAN_MODEL,h.missing)).toBe(false);
+ expect(validAnimalAgeConditions256(h,406,false,h.tick,HUMAN_MODEL,h.missing)).toBe(true);
+ expect(assessMedical(h).capacities.hearing).toBe(.5);
+});
 it('preserves actual native human hediffs, Core comp random factors and anatomical parts',()=>{
  const save=readRwsSave(fixture),node=save.maps[0]!.things.find(t=>t.id==='Human1')!.node,list=at(node,'healthTracker/hediffSet/hediffs')!;
  for(const r of [condition('HeartArteryBlockage',`${part(6)}<severity>0.0200146399</severity><tickAdded>300000</tickAdded><ageTicks>60000</ageTicks><severityPerDayNotImmuneRandomFactor>2.67916346</severityPerDayNotImmuneRandomFactor>`),condition('Asthma',`${part(8)}<severity>0.0132674491</severity><tickAdded>326000</tickAdded><ageTicks>33995</ageTicks><tendTicksLeft>393499</tendTicksLeft><tendQuality>0.285439491</tendQuality><totalTendQuality>0.285439491</totalTendQuality>`),condition('HearingLoss',`${part(19)}<severity>0.00100000005</severity>`),condition('BadBack',`${part(4)}<severity>0.00100000005</severity>`),condition('Carcinoma',`${part(47)}<severity>0.431401163</severity><ageTicks>1364</ageTicks><severityPerDayGrowingRandomFactor>0.943916321</severityPerDayGrowingRandomFactor><severityPerDayRemissionRandomFactor>1.49086118</severityPerDayRemissionRandomFactor>`)])list.children.push(parseXml(r));

@@ -557,3 +557,56 @@ Les sérums de guérison et de résurrection, le noyau de savoir, la défense d�
 L’oie porte `AnimalFarm`. `IncidentWorker_FarmAnimalsWanderIn` exige une sauvagerie strictement inférieure à 0,35 alors que l’oie vaut 0,60. L’incident l’exclut déjà correctement. `StockGenerator_Animals` peut la vendre comme bétail et constituer un couple. Ce canal demande encore des offres et un transfert de propriété d’animaux vivants dans le commerce d’Elsewhere.
 
 Les pertes de bâtiments se concentrent sur la tourelle à mousse (Yes 4, GeneratedSave 1), l’autocanon (3 + 1) et la chatière (2 + 1). Suivent à deux exemplaires les emplacements de chargement et de mariage, le scanner longue portée, le lanceur et la capsule de transport, la tourelle de précision et le lit ancien. GeneratedSave a aussi quatre variantes d’EEI à un exemplaire chacune. Les tourelles demandent encore l’arrosage directionnel, le cycle d’activation et de ravitaillement pour la mousse, et le tir, le ciblage et les munitions propres à l’autocanon. L’import laisse ces bâtiments en perte déclarée.
+
+## Reprise import19 · schéma 406
+
+La tourelle à mousse, la tourelle autocanon et la chatière viennent de `Data/Core` 1.6.4871, dans `Buildings_Security_Turrets.xml` et `Buildings_Structure.xml`. La première demande un colon au contact, 80 W, un feu visible à 19,9 cases, une unité de mousse par salve et 3 600 ticks Core de repressurisation alimentée. Le carburant apporte 0,14 unité de mousse par objet. La salve de 41 destinations, inspirée de `Verb_ArcSpray` et `Projectile_Liquid`, survit à une sauvegarde. L’autocanon couvre 8,9 à 32,9 cases en trois coups espacés de 17 ticks Core. Il demande 150 W et 350 acier, 40 plasteel et 6 composants à la construction. Un canon restauré accepte 90 tirs, à deux unités d’acier par tir utilisé. La mèche de 240 ticks et le rayon de 5,9 cases suivent ses définitions. Les deux recherches conservent les prérequis visibles et cachés de Core. La chatière demande 25 pièces de tissu ou de cuir. Elle laisse un animal domestique autorisé ouvrir la porte et attendre son ouverture. Le bétail peut traverser la chatière d’un abri à l’intérieur d’un même enclos. Références comportementales locales `Building_TurretGun`, `Building_TurretFoam`, `CompInteractableFoamTurret` et `Building_Door.PawnCanOpen`.
+
+`WorldPawns.ExposeData` enregistre les personnes mortes hors carte en profondeur. `Corpse.ExposeData` enregistre l’heure du décès sur le cadavre. Sans ce propriétaire, la famille Monde perdait des anatomies pourtant observées. Les lésions effectivement observées sont conservées avec leur chronologie disponible. La cause et l’heure du décès restent inconnues, même si la simulation aurait conclu à une cause à partir de ces lésions. Un corps daté garde son traitement chronologique strict.
+
+Les pertes d’audition de Test et de GeneratedSave concernent de vraies oreilles humaines, avec une sévérité source de 0,001. Les stades fixes de `HearingLoss` et `Cataract` peuvent être conservés sur l’anatomie humaine historique, dont les pièces couvrent déjà les yeux et les oreilles. L’échelle d’âge native reste utilisée pour les nouvelles affections. Dans `PawnCapacityUtility.CalculatePartEfficiency`, Core applique un décalage d’efficacité de −0,5 à la pièce atteinte. Une perte auditive bilatérale donne 50 % d’audition dans le test.
+
+### Relevé des écarts 405 → 406
+
+Chaque triplet indique **repris / adaptés / perdus**.
+
+| Famille | Yes | Test | GeneratedSave |
+| --- | --- | --- | --- |
+| Monde | 344/25/24 → 356/26/11 | 171/19/5 → 173/19/3 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 52/0/0 → 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21440/388/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2168/15/15 → 2177/15/6 | 436/6/0 | 3292/27/22 → 3295/27/19 |
+| État des bâtiments | 32/0/0 | 6/0/0 | 11/0/0 |
+| Objets et piles | 3456/12/1 | 3914/1/0 | 5381/33/37 |
+| Vêtements | 321/4/0 | 11/0/0 | 124/5/10 |
+| Armes | 33/1/0 | 3/0/0 | 64/5/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 23/6/11 → 25/6/9 |
+| Animaux | 676/25/14 | 159/3/0 | 1/0/2 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/0/1 |
+| Recherche | 50/0/5 → 52/0/3 | 8/0/0 | 7/0/0 |
+| Production | 26/13/1 | 0/0/0 | 143/71/5 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/22/7 |
+| Réservations | 0/28/4 | 0/2/0 | 0/36/15 |
+| Social | 432/3/3 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 0/202/28 | 0/1/0 | 0/13/1 |
+
+Les trois sources ont été lues sur place. La qualification contrôle 600 ticks par témoin, la relecture et le transport. GeneratedSave conserve son mode test explicite. Le 405 est validé avant le changement de numéro seul. Les captures WebGPU muettes du même terrain des Éclaircies montrent les trois bâtiments dans une scène synthétique. La validation électrique reprend le choix de métaux de la tourelle à mousse. L’encodeur d’exploration utilise la règle commune de passage pour les références de chatière. Les tests contrôlent notamment la portée minimale de l’autocanon, le vrai contact du colon à la tourelle à mousse, la reprise des salves, la transition de porte et les diagnostics médicaux. Le typage et les suites ciblées passent. Le test historique de cadence de reprise de la mini-tourelle figure au relevé d’échecs connu et reste en échec dans son passage exploratoire.
+
+Coût estimé. Les tourelles rejoignent les lots existants de mobilier, de têtes et de projectiles et les deux feuilles de la chatière rejoignent le lot de portes. Aucun appel de dessin dédié. Les modèles ajoutent six boîtes pour la mousse, deux boîtes et la tête du lot existant pour l’autocanon, et deux vantaux pour la chatière. Les salves allouent les trajectoires en cours et parcourent les cibles locales aux seuls impacts. L’index des tourelles se met à jour avec les structures, et la voie d’ouverture de la chatière ne construit son cache que sur une carte qui en possède. Les changements cliniques réutilisent le dossier déjà lu lors du calcul de capacités et ne déclenchent aucun calcul par image.
+
+Le choix des feux à distance égale suit l’ordre local des cases. La buse de la tourelle à mousse reste fixe dans le modèle carton. Le raccord des pannes aléatoires de ces deux nouvelles tourelles reste à faire. Les phases de salve créées en jeu se sauvegardent, tandis que les salves déjà en vol dans Core restent hors du raccord d’import. Restent parmi les bâtiments les sites de chargement et de mariage, le scanner longue portée, le lanceur et la capsule de transport, la tourelle de précision et le lit ancien. Monde conserve des limites sur le vaisseau de fuite, le camp de bandits et les propriétaires de capsule imbriqués. Santé conserve les causes de décès sans preuve et les affections globales du témoin de développement dépourvues de la partie attendue. Le commerce d’animaux vivants reste ouvert.
