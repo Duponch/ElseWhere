@@ -4,9 +4,7 @@ import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {bedSlotCell} from '../src/sim/bed-slots.ts';
 import {claimLocalActorBed256} from '../src/sim/actor-bed-local-256.ts';
 import {HUMAN_YEAR_TICKS} from '../src/sim/human-age.ts';
-import {coupleHourlyChance285,coupleMtbHours285} from '../src/sim/couple-rules-285.ts';
-import {coupleOpportunityRoll285} from '../src/sim/couple-random-285.ts';
-import {opinionOf} from '../src/sim/social-state.ts';
+import {prepareCoupleFixtureCheck,setCoupleFixtureTick} from './scenarios/couple-opportunity.ts';
 import {tryCoupleOpportunity285} from '../src/sim/couple-runtime-285.ts';
 import {prepareCoupleRelease285} from '../src/sim/couple-release-285.ts';
 import {advanceRoomRest} from '../src/sim/room-experience.ts';
@@ -27,15 +25,12 @@ function room(applied:boolean){
  w.relationships={links:[{kind:'lover',aId:Math.min(a.id,b.id),bId:Math.max(a.id,b.id),recordedAt:w.tick-1}]};
  for(const [p,slot]of [[a,0],[b,1]]as const){
   delete p.nativeHuman;delete p.health;delete p.social;delete p.mental;delete p.medicalSleep;
+  p.traits=['bisexual'];
   p.age={biologicalTicks:30*HUMAN_YEAR_TICKS,chronologicalTicks:30*HUMAN_YEAR_TICKS};claimLocalActorBed256(w,p,bed,slot);
   Object.assign(p,bedSlotCell(bed,slot),{state:'sleeping',jobId:null,haul:null,cooking:null,path:[],motion:null,moveCooldown:0,hunger:100});
   p.orders.active=null;p.orders.queue=[];p.recreation.task=null;delete p.roomMemories;
  }
- const first={ageYears:30,pain:0,consciousness:1,opinion:opinionOf(a,b.id,w.tick,w),attraction:1};
- const second={...first,opinion:opinionOf(b,a.id,w.tick,w)},mtb=coupleMtbHours285(first,second);
- if(mtb===undefined)throw Error('Actual prepared pair has no MTB');const chance=coupleHourlyChance285(mtb),initial=w.tick;
- let found=false;for(let n=0;n<2000;n++){const tick=initial+n*250;if(coupleOpportunityRoll285(w.seed,a.id,tick*10)<chance){w.tick=tick;found=true;break;}}
- if(!found)throw Error('No positive check in declared preparation bound');
+ prepareCoupleFixtureCheck(w,a,b);
  const stage=captureRoomQuality(w).room(a)?.stage;
  if(stage===undefined||ROOM_MEMORY_OFFSETS.bedroom[stage]===null)throw Error('Prepared true bedroom must support an observable memory');
  const rng=w.rng;
@@ -45,7 +40,7 @@ function room(applied:boolean){
  }
  // The next local tick is in the same deterministic opportunity hour. This
  // makes the real transition's refreshed memory date distinguishable.
- if(applied)w.tick++;
+ if(applied)setCoupleFixtureTick(w,w.tick+1);
  expect(w.rng).toBe(rng);return {w,a,b,bed,art};
 }
 const bedroom=(p:Pawn)=>p.roomMemories?.find(m=>m.kind==='bedroom');
