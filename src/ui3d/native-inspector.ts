@@ -1021,11 +1021,10 @@ function animalPage(world: World, animalId: number): NativePage | null {
     rows.push({ id: 'animal-rescue', label: 'Secourir cet animal', detail: workers.length ? 'Un médecin disponible rejoint cet animal puis le porte vers un couchage libre et accessible.' : 'Aucun colon présent.',
       controls: [selectOf('animal-rescue-select', 'Secourir cet animal', '', workers.map(worker => {
         const reason = animalRescueReason(world, worker, animal);
-        return control(`animal-rescue-${worker.id}`, `Secourir · ${worker.name}`, () => {
+        return control(`animal-rescue-${worker.id}`, `Secourir · ${worker.name}`, async gesture => {
           const fresh = latest.world, person = fresh?.pawns.find(person => person.id === worker.id), patient = fresh?.wildlife?.animals.find(patient => patient.id === animalId);
           if (!fresh || !person || !patient) throw Error('Le colon ou l’animal n’est plus présent.');
-          const refusal = animalRescueReason(fresh, person, patient); if (refusal) throw Error(refusal);
-          return send({ type: 'order-animal-rescue', pawnId: person.id, animalId: patient.id });
+          for(const order of personalOrderCommands378(fresh,{type:'order-animal-rescue',pawnId:person.id,animalId:patient.id},!!gesture?.shift))await send(order);
         }, !!reason, false, reason ?? 'Rejoindre l’animal puis le porter jusqu’à un couchage accessible.');
       }), !workers.length)] });
   }
@@ -1038,7 +1037,7 @@ function animalPage(world: World, animalId: number): NativePage | null {
 /** One chooser for several commands (a `FloatMenu` of a gizmo). */
 function selectOf(id: string, label: string, current: string, entries: readonly NativeControl[], disabled = false): NativeControl {
   const chooser = control(id, label, () => undefined, disabled);
-  chooser.select = { value: current, options: entries.map(entry => ({ value: entry.id, label: entry.label, hint: entry.hint, disabled: entry.disabled })), onChange: async value => { await entries.find(entry => entry.id === value)?.onActivate(); } };
+  chooser.select = { value: current, options: entries.map(entry => ({ value: entry.id, label: entry.label, hint: entry.hint, disabled: entry.disabled })), onChange: async (value,gesture) => { await entries.find(entry => entry.id === value)?.onActivate(gesture); } };
   return chooser;
 }
 type WildAnimalView = NonNullable<World['wildlife']>['animals'][number];

@@ -34,7 +34,7 @@ export function appendShipCasketOptions277(parent:HTMLElement,w:World,pawnId:num
   const b=parent.ownerDocument.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.dataset.shipCasketOrder=option.command.type;b.dataset.shipCasket=String(option.command.casketId);
   if(option.command.type==='order-carry-ship-casket')b.dataset.shipCasketPatient=`${option.command.patient.kind}:${option.command.patient.id}`;
   b.textContent=option.label+(option.reason?` — ${option.reason}`:'');b.disabled=!option.enabled;
-  b.onclick=event=>{if(!option.enabled)return;if(event.shiftKey&&Number(w.schemaVersion)<378){actions.report('Le caisson spatial utilise un ordre direct ; relâchez Maj.',true);return;}actions.close();void actions.send(personalOrderCommands378(w,option.command,queue||event.shiftKey)[0]!).then(()=>actions.report('Ordre de caisson spatial accepté.')).catch(error=>actions.report(error instanceof Error?error.message:String(error),true));};parent.append(b);
+  b.onclick=event=>{if(!option.enabled)return;if(event.shiftKey&&Number(w.schemaVersion)<378){actions.report('Le caisson spatial utilise un ordre direct ; relâchez Maj.',true);return;}actions.close();void actions.send(personalOrderCommands378(w,option.command,event.shiftKey||Number(w.schemaVersion)<386&&queue)[0]!).then(()=>actions.report('Ordre de caisson spatial accepté.')).catch(error=>actions.report(error instanceof Error?error.message:String(error),true));};parent.append(b);
  }
  return options.length;
 }

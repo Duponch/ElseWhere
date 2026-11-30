@@ -1,3 +1,4 @@
+import {personalOrderCommands378} from './order-queue-378';
 import { isColonist } from '../sim/affiliation';
 import { ITEM_DEFINITIONS } from '../sim/items';
 import { weaponLabel } from '../sim/equipment-rules';
@@ -39,7 +40,7 @@ export function createTradeUI(send:(c:Command)=>Promise<unknown>,pause:()=>Promi
   close.onclick=()=>dialog.close();dialog.onclose=()=>{const p=current?.pawns.find(p=>p.id===Number(colonist.value));if(p?.trade)void run(()=>send({type:'cancel-trade',pawnId:p.id}));};
   dialog.oncancel=e=>{if(busy)e.preventDefault();};
   const reset=()=>{quantities.clear();stockKey='';readyKey='';accept.checked=false;render();};trader.onchange=reset;colonist.onchange=reset;accept.onchange=balance;
-  contact.onclick=()=>void run(async()=>{if(!current)return;if(!current.visitors){await send({type:'enable-visitors'});return;}const id=Number(trader.value);focus(id);await send({type:'order-trade',pawnId:Number(colonist.value),traderId:id});await resume();});
+  contact.onclick=event=>void run(async()=>{if(!current)return;if(!current.visitors){await send({type:'enable-visitors'});return;}const id=Number(trader.value);focus(id);await send(personalOrderCommands378(current,{type:'order-trade',pawnId:Number(colonist.value),traderId:id},event.shiftKey)[0]!);await resume();});
   confirm.onclick=()=>void run(async()=>{if(!current)return;const pawnId=Number(colonist.value),traderId=Number(trader.value),basket=lines(),q=quoteTrade(current,pawnId,traderId,basket);if(!q.ok)throw new Error(q.reason);if(q.signature!==shownQuote){render();throw new Error('Le panier a changé : vérifiez les nouveaux prix avant de confirmer.');}await send({type:'trade-execute',pawnId,traderId,lines:basket,quote:q.signature,acceptShortfall:accept.checked});quantities.clear();stockKey='';readyKey='';dialog.close();});
   function options(select:HTMLSelectElement,entries:{id:number;label:string}[]){const key=entries.map(e=>e.id+':'+e.label).join('|');if(select.dataset.key===key)return;const prior=select.value;select.replaceChildren(...entries.map(e=>new Option(e.label,String(e.id))));if(entries.some(e=>String(e.id)===prior))select.value=prior;select.dataset.key=key;}
   function render(){

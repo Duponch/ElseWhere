@@ -1,3 +1,4 @@
+import {personalOrderCommands378} from './order-queue-378';
 import { isColonist } from '../sim/affiliation';
 import { FILTH_DEFINITIONS } from '../sim/filth';
 import type { Cell,Command,Pawn,World } from '../sim/types';
@@ -18,5 +19,5 @@ export function updateHygieneControls(panel:HTMLElement,world:World,cell:Cell|Pa
   if(choice.dataset.key!==key){const old=choice.value;choice.dataset.key=key;choice.replaceChildren(...workers.map(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=p.name;return o;}));if(workers.some(p=>String(p.id)===old))choice.value=old;}
   if('id' in cell&&workers.some(p=>p.id===cell.id))choice.value=String(cell.id);
   const button=root.querySelector<HTMLButtonElement>('#clean-room')!;button.disabled=!choice.value;button.title='Ordre direct de Nettoyage ; les traces restent physiques jusqu’au travail. Le nettoyage automatique suit la zone de foyer.';
-  button.onclick=()=>send({type:'clean-room',pawnId:Number(choice.value),x:cell.x,z:cell.z});
+  button.onclick=event=>send(personalOrderCommands378(world,{type:'clean-room',pawnId:Number(choice.value),x:cell.x,z:cell.z},event.shiftKey)[0]!);
 }

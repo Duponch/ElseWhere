@@ -1,3 +1,4 @@
+import {personalOrderCommands378} from './order-queue-378';
 import {isBurialContainer256} from '../sim/ancient-monument-runtime-256';
 import { isColonist } from '../sim/affiliation';
 import { corpseStage } from '../sim/corpses';
@@ -69,7 +70,7 @@ export function updateBurialControls(panel:HTMLElement,world:World,selection:Cel
     const choice=root.querySelector<HTMLSelectElement>('#burial-carrier')!,button=root.querySelector<HTMLButtonElement>('#bury-body')!;
     const actual=world.piles.find(p=>p.id===body.body?.pileId);
     button.disabled=!choice.value||body.body?.lostAt!==undefined||actual?.owner.type==='grave'||actual?.owner.type==='pawn';
-    button.onclick=()=>{const target=root!.querySelector<HTMLSelectElement>('#burial-target')!.value;send({type:'order-bury',pawnId:Number(choice.value),bodyPawnId:body.id,...target?{graveId:Number(target)}:{}});};
+    button.onclick=event=>{const target=root!.querySelector<HTMLSelectElement>('#burial-target')!.value;send(personalOrderCommands378(world,{type:'order-bury',pawnId:Number(choice.value),bodyPawnId:body.id,...target?{graveId:Number(target)}:{}},event.shiftKey)[0]!);};
   }
   const guidance=root.querySelector<HTMLElement>('[data-burial-mood]')!;
   guidance.textContent=burialMoodGuidance(world);guidance.hidden=!guidance.textContent;

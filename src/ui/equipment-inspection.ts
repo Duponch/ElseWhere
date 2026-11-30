@@ -1,3 +1,4 @@
+import {personalOrderCommands378} from './order-queue-378';
 import { comfortableTemperature,apparelInsulation } from '../sim/heat-rules';
 import { wornApparel,apparelLabel,apparelDefinition,armorPiece } from '../sim/apparel-rules';
 import { isColonist } from '../sim/affiliation';
@@ -50,14 +51,14 @@ export function createEquipmentInspection(parent:HTMLElement,current:()=>{world:
   const details=document.createElement('details');details.id='equipment-details';
   details.innerHTML='<summary>Matériel</summary><div class="equipment-dossier"><p id="equipment-comfort" tabindex="0"></p><section class="equipment-group"><h4>Équipement</h4><div class="equipment-primary-line"><p id="equipment-primary" tabindex="0"></p><button id="primary-information" class="information-button" type="button" aria-label="Informations sur l’arme">i</button><button id="drop-equipment" class="secondary-action" type="button">Déposer</button></div><p id="equipment-memory"></p><button id="forget-equipment" class="secondary-action" type="button">Ne pas récupérer l’arme perdue</button></section><section class="equipment-group"><h4>Vêtements</h4><div id="equipment-apparel"></div></section><section class="equipment-group"><h4>Inventaire</h4><div id="equipment-inventory"></div></section><section class="equipment-group"><h4>Cargaison transportée</h4><div id="equipment-cargo"></div></section></div>';
   details.querySelector<HTMLButtonElement>('#primary-information')!.onclick=()=>{const state=current();if(!state)return;const pile=equipmentProjection(state.world).get(state.pawn.id);if(pile)openObjectInformation(itemInformation(pile));};
-  details.querySelector<HTMLButtonElement>('#drop-equipment')!.onclick=()=>{const state=current();if(!state)return;const pile=equipmentProjection(state.world).get(state.pawn.id);if(pile)send({type:'order-equipment',pawnId:state.pawn.id,itemId:pile.id,action:'drop',queue:false});};
+  details.querySelector<HTMLButtonElement>('#drop-equipment')!.onclick=event=>{const state=current();if(!state)return;const pile=equipmentProjection(state.world).get(state.pawn.id);if(pile)send(personalOrderCommands378(state.world,{type:'order-equipment',pawnId:state.pawn.id,itemId:pile.id,action:'drop',queue:false},event.shiftKey)[0]!);};
   details.querySelector<HTMLButtonElement>('#forget-equipment')!.onclick=()=>{const state=current();if(state)send({type:'forget-weapon',pawnId:state.pawn.id});};
-  details.querySelector('#equipment-apparel')!.addEventListener('click',event=>{
+  details.querySelector<HTMLElement>('#equipment-apparel')!.addEventListener('click',event=>{
     const target=event.target as HTMLElement,state=current();
     const informationId=Number(target.closest<HTMLButtonElement>('[data-apparel-information]')?.dataset.apparelInformation);
     if(informationId&&state){const piece=state.world.piles.find(p=>p.id===informationId);if(piece)openObjectInformation(itemInformation(piece));return;}
     const id=Number(target.closest<HTMLButtonElement>('[data-remove-apparel]')?.dataset.removeApparel);
-    if(id&&state)send({type:'order-equipment',pawnId:state.pawn.id,itemId:id,action:'remove',queue:false});
+    if(id&&state)send(personalOrderCommands378(state.world,{type:'order-equipment',pawnId:state.pawn.id,itemId:id,action:'remove',queue:false},event.shiftKey)[0]!);
   });
   parent.append(details);
 }

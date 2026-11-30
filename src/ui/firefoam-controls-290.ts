@@ -55,7 +55,7 @@ export function appendFirefoamOptions290(parent:HTMLElement,world:World,pawnId:n
   const reason=queue?Number(world.schemaVersion)>=378?orderedIntentReason378(world,command):'Déclenchement direct ; relâchez Maj.':queryFirefoamUseReason290(world,pawnId,structure.id);
   const button=parent.ownerDocument.createElement('button');button.type='button';button.setAttribute('role','menuitem');button.dataset.orderFirefoam=String(structure.id);
   button.textContent='Déclencher sur place : mousse anti-incendie'+(reason?` — ${reason}`:'');button.disabled=!!reason;
-  button.onclick=event=>{if(reason)return;if(event.shiftKey&&Number(world.schemaVersion)<378){actions.report('Déclenchement direct ; relâchez Maj.',true);return;}actions.close();void actions.send(personalOrderCommands378(world,command,queue||event.shiftKey)[0]!).then(()=>actions.report('Déclenchement demandé : trajet et travail au contact.')).catch(error=>actions.report(error instanceof Error?error.message:String(error),true));};
+  button.onclick=event=>{if(reason)return;if(event.shiftKey&&Number(world.schemaVersion)<378){actions.report('Déclenchement direct ; relâchez Maj.',true);return;}actions.close();void actions.send(personalOrderCommands378(world,command,event.shiftKey||Number(world.schemaVersion)<386&&queue)[0]!).then(()=>actions.report('Déclenchement demandé : trajet et travail au contact.')).catch(error=>actions.report(error instanceof Error?error.message:String(error),true));};
   parent.append(button);
  }
  return structures.length;

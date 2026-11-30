@@ -89,7 +89,8 @@ export function validateOrderedQueues378(w:World,version:number):string[] {
 export function orderedQueueBusy378(w:World,p:Pawn):boolean {
  return p.jobId!==null||p.orders.active!==null||p.orders.queue.length>0||p.moveCooldown>0||(p.motion?.end??0)>w.tick
  ||!!(p.shipCasketTask277||p.cryptosleepTask||p.openCasket||p.strip351||p.firefoamTask290||p.hunting||p.heatRefuge||p.bombRefuge||p.research||p.equipmentTask||p.ward||p.feed||p.tend||p.surgery||p.rescue||p.haul||p.cooking||p.need||p.recreation.task||p.animalHandling||p.animalCare||p.animalFeed||p.animalRescue||p.burial||p.cleaning||p.firefighting||p.orbitalTrade||p.deepWork||p.trade||p.allowedAreaReturn||p.flee||p.tactics||factionCommsTask298(p)||p.shooting?.order&&!p.shooting.order.auto||p.shooting?.stance?.phase==='cooldown'||p.melee?.order&&!p.melee.order.auto||p.melee?.strike)
- ||!!p.draft&&(p.draft.queue.length>0||!!p.draft.target&&(p.x!==p.draft.target.x||p.z!==p.draft.target.z));
+ ||!!p.draft&&(p.draft.queue.length>0||!!p.draft.target&&(p.x!==p.draft.target.x||p.z!==p.draft.target.z))
+ ||w.schemaVersion>=386&&!!(p.brewing||p.coupleTask285||p.postureUntilCore301!==undefined||p.interruptedCargo);
 }
 function actorReason(w:World,p:Pawn|undefined,c:OrderedCommand378):string|undefined {
  if(!p||!isColonist(p)||p.prisoner||!w.pawns.includes(p))return 'Seul un colon libre présent sur cette carte peut recevoir un ordre.';
@@ -126,7 +127,8 @@ export const orderedIntentReason378=orderedCommandReason378;
 type Direct=(command:Command)=>CommandResult;
 /** Ordinary tactical travel owns its established reserved-prefix queue.
  * A real personal task or attack requires the generalized FIFO tail. */
-function generalDraftOwner378(p:Pawn):boolean {
+function generalDraftOwner378(w:World,p:Pawn):boolean {
+ if(w.schemaVersion>=386&&!!(p.brewing||p.coupleTask285||p.postureUntilCore301!==undefined||p.interruptedCargo||p.shooting?.stance?.phase==='cooldown'||p.melee?.strike))return true;
  return !!p.orderedQueue378?.length||p.jobId!==null||p.orders.active!==null||p.orders.queue.length>0
   ||!!(p.equipmentTask||p.tend||p.rescue||p.need||p.haul||p.cooking||p.strip351||p.shipCasketTask277||p.cryptosleepTask||p.openCasket||p.firefoamTask290||p.hunting||p.research||p.ward||p.feed||p.surgery||p.recreation.task||p.animalHandling||p.animalCare||p.animalFeed||p.animalRescue||p.burial||p.cleaning||p.firefighting||p.orbitalTrade||p.deepWork||p.trade||factionCommsTask298(p)||p.shooting?.order&&!p.shooting.order.auto||p.melee?.order&&!p.melee.order.auto);
 }
@@ -138,7 +140,21 @@ export function applyGeneralQueue378(w:World,command:Command,applyDirect:Direct)
   const pawns=command.pawnIds.map(id=>w.pawns.find(p=>p.id===id));
   // Preserve the established group formation allocator for an ordinary draft
   // queue. A personal task or generalized tail must never be jumped over.
-  if(!pawns.some(p=>p&&generalDraftOwner378(p)))return undefined;
+  if(!pawns.some(p=>p&&generalDraftOwner378(w,p)))return undefined;
+  if(w.schemaVersion>=386){
+    const entries: {pawn:Pawn;order:OrderedCommand378}[]=[];
+    const preview=applyDraftCommand(w,command,(pawn,target)=>{
+      entries.push({pawn,order:{type:'draft-move',pawnIds:[pawn.id],target,queue:false}});
+    });
+    if(!preview.ok)return preview;
+    for(const {pawn,order} of entries){
+      const reason=actorReason(w,pawn,order);
+      if(reason)return fail(reason);
+      if(queuedOrderCount378(pawn)>=MAX_QUEUED_ORDERS)return fail(`File limitée à ${MAX_QUEUED_ORDERS} ordres.`);
+    }
+    for(const {pawn,order} of entries)appendOrder(w,pawn,order);
+    return {ok:true};
+  }
   if(command.pawnIds.length>1){
   const preflight=applyDraftCommand(w,command,true);if(!preflight.ok)return preflight;
   const entries=pawns.map(p=>({p:p!,c:{type:'draft-move' as const,pawnIds:[p!.id],target:{...command.target},queue:false as const}}));
@@ -150,6 +166,7 @@ export function applyGeneralQueue378(w:World,command:Command,applyDirect:Direct)
  let c:unknown;
  if(wrapper){if(!plain(command)||!keys(command,['type','order']))return fail('Ordre en file invalide.');c=command.order;}
  else if(command&&typeof command==='object'&&'queue' in command&&command.queue===true){
+  if(w.schemaVersion>=386&&['order-consume','order-drafted-tend'].includes(command.type))return fail('Cet ordre doit passer par la file générale.');
   if(command.type==='draft-move'&&(!Array.isArray(command.pawnIds)||command.pawnIds.length!==1))return undefined;
   c={...command,queue:false};
  }else return undefined;
@@ -162,10 +179,13 @@ export function applyGeneralQueue378(w:World,command:Command,applyDirect:Direct)
  if(!p.orderedQueue378?.length&&!wrapper&&legacyOwner&&['order-job','order-haul','order-cook'].includes(c.type))return undefined;
  if(!orderedQueueBusy378(w,p)&&!p.orderedQueue378?.length)return applyDirect(c);
  if(queuedOrderCount378(p)>=MAX_QUEUED_ORDERS)return fail(`File limitée à ${MAX_QUEUED_ORDERS} travaux.`);
- (p.orderedQueue378??=[]).push(structuredClone(c));
- markOrderedHuman379(w.pawns,p);
- p.planCooldown=0;
+ appendOrder(w,p,structuredClone(c));
  return {ok:true};
+}
+function appendOrder(w:World,pawn:Pawn,order:OrderedCommand378):void {
+ (pawn.orderedQueue378??=[]).push(order);
+ markOrderedHuman379(w.pawns,pawn);
+ pawn.planCooldown=0;
 }
 /** One intent per tick. Its actual command rechecks all physical ownership. */
 export function advanceGeneralQueue378(w:World,p:Pawn,applyDirect:Direct):boolean {

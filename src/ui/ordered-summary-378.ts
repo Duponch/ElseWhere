@@ -1,4 +1,5 @@
 import type {Pawn,World} from '../sim/types';
+import {isCookingOrder} from '../sim/order-types';
 /** Player-facing descriptions of accepted jobs, independent from the command
  * discriminants used by the Worker. No target becomes a new work order. */
 const labels:Readonly<Record<string,string>>={
@@ -12,9 +13,12 @@ const labels:Readonly<Record<string,string>>={
  'order-enter-cryptosleep':'Entrer dans le caisson','order-carry-cryptosleep':'Porter au caisson',
  'order-enter-ship-casket':'Entrer dans le caisson du vaisseau','order-carry-ship-casket':'Porter au vaisseau',
  'firefoam-trigger':'Déclencher la mousse','draft-move':'Se déplacer','shoot':'Tirer','melee':'Attaquer au contact',
+ 'order-trade':'Commercer','order-orbital-trade':'Commercer avec le vaisseau','order-faction-comms':'Contacter la faction',
 };
 export function queuedOrderLabels378(w:World,p:Pawn):string[] {
- const legacy=p.orders.queue.map(id=>w.jobs.some(job=>job.id===id)?'Travail prioritaire':'Travail planifié');
+ const legacy=p.orders.queue.map(order=>typeof order==='number'
+  ?w.jobs.some(job=>job.id===order)?'Travail prioritaire':'Travail planifié'
+  :isCookingOrder(order)?'Production':'Transport');
  const personal=(p.orderedQueue378??[]).map(c=>c.type==='order-animal-378'?({hunt:'Chasser',tame:'Apprivoiser',slaughter:'Abattre'})[c.action]:labels[c.type]??'Travail imposé');
- return [...legacy,...personal,...(p.draft?.queue??[]).map(()=> 'Se déplacer')];
+ return [...legacy,...(p.draft?.queue??[]).map(()=> 'Se déplacer'),...personal];
 }

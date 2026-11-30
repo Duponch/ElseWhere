@@ -12,12 +12,23 @@ import {hasOwnedResidentResourceShape379} from '../bridge/resident-resource-sect
 import {readSnapshotChanges} from '../bridge/snapshot-changes';
 import {ActionBarResourceCells} from './ActionBarResourceCells';
 import { HAND_GAUGE } from '../ui3d/hand-gauge-style';
+import { activeOrderWaypoint, queuedOrderWaypoints } from './queued-order-waypoints';
 
 const BAR_WIDTH = .76;
 const BAR_HEIGHT = .105;
 
 type Clock=Pick<PawnLayer,'blend'|'travelTime'>;
 type Path491={index:number;id:number;route:readonly Readonly<Cell>[];anchor?:Readonly<Cell>};
+type OrderRoute = { origin: Cell; cells: Cell[]; active?: Cell };
+function orderPath(index: number, id: number, path: readonly Readonly<Cell>[], orders: OrderRoute, compatible: boolean): Path491 {
+  // Core starts the chain at the pathfinder's destination while travelling.
+  const destination = path.at(-1);
+  if (destination) return {index, id, anchor: destination, route: orders.cells};
+  const {origin, active, cells} = orders;
+  const first = cells[0];
+  const showActive = active && (active.x !== origin.x || active.z !== origin.z) && (active.x !== first?.x || active.z !== first.z);
+  return {index, id, route: showActive ? [active, ...cells] : cells, anchor: compatible ? undefined : origin};
+}
 /** A confirmed active edge may already end at the future logical origin.
  * Skip that zero segment; the remaining suffix still starts at that origin. */
 const firstRouteStep491=(item:Path491)=>item.anchor&&item.route[0]?.x===item.anchor.x&&item.route[0]?.z===item.anchor.z?1:0;
@@ -54,6 +65,7 @@ function quad():THREE.InstancedBufferGeometry {
 /** Anchors and measured fractions upload on confirmed snapshots. Actor-only
  * bars and midpoints share the resident pose; no target lookup runs in RAF. */
 export class ActionFeedbackLayer {
+  private orderRoutes: Map<number, OrderRoute> | undefined;
   readonly group=new THREE.Group();
   readonly bars:THREE.Mesh<THREE.InstancedBufferGeometry,THREE.SpriteNodeMaterial>;
   readonly path:THREE.Mesh<THREE.InstancedBufferGeometry,THREE.MeshBasicNodeMaterial>;
@@ -282,9 +294,27 @@ export class ActionFeedbackLayer {
   }
 
   private updatePath(world:World,selected:ReadonlySet<number>,source:THREE.InstancedBufferGeometry):void {
-    const paths=world.pawns.flatMap((pawn,index)=>selected.has(pawn.id)
-      ?[{index,id:pawn.id,route:selectedConfirmedPath(world,pawn)}]:[]).filter(item=>item.route.length);
+    const paths=world.pawns.flatMap((pawn,index)=>{
+      if(!selected.has(pawn.id))return [];
+      const route=selectedConfirmedPath(world,pawn),cells=world.schemaVersion>=386?queuedOrderWaypoints(world,pawn):undefined;
+      if(cells)return [orderPath(index,pawn.id,route,{origin:pawn,cells,active:activeOrderWaypoint(world,pawn)},true)];
+      return route.length?[{index,id:pawn.id,route}]:[];
+    });
     this.writePath(paths,source);
+  }
+
+  /** Full adoption and selection are the only times queued targets are read. */
+  adoptOrderRoutes(world: World, selected: ReadonlySet<number>): boolean {
+    const previous = this.orderRoutes;
+    this.orderRoutes = undefined;
+    if (world.schemaVersion >= 386 && selected.size) {
+      for (const pawn of world.pawns) {
+        if (!selected.has(pawn.id)) continue;
+        const cells = queuedOrderWaypoints(world, pawn);
+        if (cells) (this.orderRoutes ??= new Map()).set(pawn.id, {origin: {x: pawn.x, z: pawn.z}, cells,active:activeOrderWaypoint(world,pawn)});
+      }
+    }
+    return !!(previous || this.orderRoutes);
   }
 
   /** Only an exactly compatible edge follows the executed GPU origin. A newer
@@ -294,11 +324,15 @@ export class ActionFeedbackLayer {
     this.bindSource(source);
     const byId=new Map(routes.map(route=>[route.pawnId,route]));
     const paths=actors.flatMap((pawn,index)=>{
-      const intent=byId.get(pawn.id);if(!selected.has(pawn.id)||!intent)return [];
-      const compatible=pawn.x===intent.origin.x&&pawn.z===intent.origin.z
-        &&confirmedRouteEdgeSignature(pawn.motion)===intent.edgeSignature;
-      const route=intent.cells;
-      return route.length?[{index,id:pawn.id,route,...compatible?{}:{anchor:intent.origin}}]:[];
+      if(!selected.has(pawn.id))return [];
+      const intent=byId.get(pawn.id), orders=this.orderRoutes?.get(pawn.id);
+      if(!intent&&!orders)return [];
+      const origin=intent?.origin??orders!.origin;
+      const compatible=pawn.x===origin.x&&pawn.z===origin.z
+        &&(!intent||confirmedRouteEdgeSignature(pawn.motion)===intent.edgeSignature);
+      if(orders)return [orderPath(index,pawn.id,intent?.cells??[],orders,compatible)];
+      const route=intent!.cells;
+      return route.length?[{index,id:pawn.id,route,...compatible?{}:{anchor:origin}}]:[];
     });
     this.writePath(paths,source);
   }

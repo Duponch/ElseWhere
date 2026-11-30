@@ -56,7 +56,7 @@ export interface NativeControl {
    * notion or lesson names it. Existing controls also get one from their id
    * (src/ui/native-highlight-tags.ts). Presentation only. */
   highlight?:string;
-  select?:{value:string;options:readonly {value:string;label:string;hint?:string;disabled?:boolean}[];onChange:(value:string)=>void|Promise<unknown>};
+  select?:{value:string;options:readonly {value:string;label:string;hint?:string;disabled?:boolean}[];onChange:(value:string,gesture?:NativeGesture)=>void|Promise<unknown>};
   paint?:{group:string;target?:string|number;value:NativePaintValue;apply:(value:NativePaintValue)=>void|Promise<unknown>};
   kind?:'slider'|'range';
   slider?:{min:number;max:number;step:number;value:number|readonly [number,number];format?:(value:number)=>string;update:(value:number,high?:number)=>void|Promise<unknown>};

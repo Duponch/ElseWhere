@@ -27,6 +27,7 @@ import {cameraDollyDirection} from '../ui/physical-keys';
 import {EDGE_SCROLL,edgeScrollDirection,newEdgeScrollState} from './camera-edge-scroll';
 import {gotoLineRoots,multiGotoGesture} from '../ui/multi-goto';
 export class ColonyRenderer extends SceneRenderCore {
+  protected onInspectWithShift():boolean {return false;}
   onPortraitsInBox?:(left:number,top:number,right:number,bottom:number)=>readonly number[];
   private actualViewSample301?:{mapKey:string;at:number;view:ActualView301|null};
   /** Sample the real camera after controls updated, at most ten times/second
@@ -129,7 +130,7 @@ export class ColonyRenderer extends SceneRenderCore {
     if(this.cameraOnlyPointer!==event.pointerId)return false;
     this.cameraOnlyPointer=undefined;this.pointerDown=null;return true;
   }
-  static async create(host: HTMLElement, onPick: (x: number, z: number, preferred?: MapObjectSelection) => void, groundGrassEnabled = true,graphics?:GraphicsStylePreferences): Promise<ColonyRenderer> {
+  static async create(host: HTMLElement, onPick: (x: number, z: number, preferred?: MapObjectSelection, shift?: boolean) => void, groundGrassEnabled = true,graphics?:GraphicsStylePreferences): Promise<ColonyRenderer> {
     const graphicsContext=new GraphicsStyleContext(graphics);
     const options = { antialias: true, alpha: false, powerPreference: 'high-performance' as const };
     // Ask for the adapter's own inter-stage ceiling (default device: 16), so no
@@ -163,7 +164,7 @@ export class ColonyRenderer extends SceneRenderCore {
     }
   }
 
-  protected constructor(private readonly host:HTMLElement,private readonly onPick:(x:number,z:number,preferred?:MapObjectSelection)=>void,
+  protected constructor(private readonly host:HTMLElement,private readonly onPick:(x:number,z:number,preferred?:MapObjectSelection,shift?:boolean)=>void,
     renderer:THREE.WebGPURenderer,grassEnabled:boolean,lifetime:RendererLifetime){
     const dom=createDomPort(host,renderer);
     super(renderer,grassEnabled,lifetime,dom.port);
@@ -183,7 +184,8 @@ export class ColonyRenderer extends SceneRenderCore {
         const objects=mapObjectsAt(world,cell),index=objects.findIndex(object=>sameMapObject(object,selected));
         return index>=0&&(index<objects.length-1||hitActors(this.screenPawns(),event.clientX,event.clientY).length===0);
       },
-      inspect:event=>{const target=this.objectTarget(event);if(target)this.onPick(target.cell.x,target.cell.z,target.preferred);else this.onSelection({ids:[],additive:false,toggle:false});},
+      inspect:event=>{const target=this.objectTarget(event);if(target)this.onPick(target.cell.x,target.cell.z,target.preferred,event.shiftKey);else this.onSelection({ids:[],additive:false,toggle:false});},
+      inspectWithShift:()=>this.onInspectWithShift(),
       inspectGroup:event=>{
         const world=this.world,hit=this.objectPickAt(event.clientX,event.clientY);if(!world||!hit)return false;
         // The two ordinary clicks may have cycled the inspector. Resolve the

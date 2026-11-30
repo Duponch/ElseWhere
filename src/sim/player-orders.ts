@@ -271,9 +271,12 @@ function orderView(world:World,pawn:Pawn,queue:boolean):World {
   return {...world,pawns:world.pawns.map(p=>p!==pawn?p:{...p,allowedAreaReturn:undefined,haul:null,need:null,cooking:null,orders:{active:null,queue:[]}})};
 }
 export function clearQueuedOrders(world:World,pawn:Pawn):void {
-  const ids=new Set(pawn.orders.queue);
-  for(const job of world.jobs)if(ids.has(job.id)&&job.reservedBy===pawn.id){delete job.clearance;delete job.installationWork;job.reservedBy=null;job.status='pending';}
-  pawn.orders.queue=[];
+  if(pawn.orders.queue.length){
+    const ids=new Set(pawn.orders.queue.filter(id=>typeof id==='number'));
+    if(ids.size)for(const job of world.jobs)if(ids.has(job.id)&&job.reservedBy===pawn.id){delete job.clearance;delete job.installationWork;job.reservedBy=null;job.status='pending';}
+    pawn.orders.queue=[];
+  }
+  if(world.schemaVersion>=386&&pawn.draft?.queue.length)pawn.draft.queue=[];
   delete pawn.orderedQueue378;
 }
 export function startJobOrder(pawn:Pawn,job:Job,path:Cell[]):void {

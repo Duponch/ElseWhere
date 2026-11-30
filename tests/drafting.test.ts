@@ -45,7 +45,9 @@ test('group destinations are distinct and atomic, transit stays shared and queue
   const saved=serializeWorld(w);
   expect(applyCommand(w,{type:'draft-move',pawnIds:[w.pawns[0]!.id,999999],target:{x:8,z:8},queue:false}).ok).toBe(false);expect(serializeWorld(w)).toBe(saved);
   expect(applyCommand(w,{type:'draft-move',pawnIds:w.pawns.map(p=>p.id),target:{x:-1,z:2},queue:false}).ok).toBe(false);expect(serializeWorld(w)).toBe(saved);
-  for(let i=0;i<32;i++)move(w,{x:10,z:10},true,[w.pawns[0]!.id]);const full=serializeWorld(w);
+  // The first Shift click starts immediately once the earlier move has ended.
+  for(let i=0;i<33;i++)move(w,{x:10,z:10},true,[w.pawns[0]!.id]);
+  expect(w.pawns[0]!.draft!.queue).toHaveLength(32);const full=serializeWorld(w);
   expect(applyCommand(w,{type:'draft-move',pawnIds:[w.pawns[0]!.id],target:{x:10,z:10},queue:true}).ok).toBe(false);expect(serializeWorld(w)).toBe(full);
   command(w,{type:'draft-stop',pawnIds:w.pawns.map(p=>p.id)});replay(w);
 });

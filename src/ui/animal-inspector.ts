@@ -38,7 +38,7 @@ export interface AnimalInspectorOptions {
   onHunt: (animalId: number, enabled: boolean) => void;
   onTame?: (animalId: number, enabled: boolean) => void;
   onSlaughter?: (animalId: number, enabled: boolean) => void;
-  onRescue?: (pawnId:number,animalId:number) => void;
+  onRescue?: (pawnId:number,animalId:number,shift:boolean) => void;
   onCarePolicy?: (animalId: number, care: MedicalCare) => void;
   onTraining?: (animalId:number,skill:TrainingChoice282,wanted:boolean) => void;
   animalAreas?:AnimalAreaActions287;

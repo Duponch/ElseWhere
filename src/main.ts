@@ -757,6 +757,7 @@ class MainPresentationChanges extends PresentationChanges {
   protected override readStructures(world:World):unknown { return this.#structures.read(world); }
 }
 class MainColonyRenderer extends ColonyRenderer {
+  protected override onInspectWithShift():boolean{return shootingControls.mode==='melee';}
   protected override cameraOnlyInput():boolean{return nativeUi?.hasOpenGamePage(true)??false;}
   protected override createSelectionRectanglePort(){return nativeUi?(bounds:{left:number;top:number;width:number;height:number}|null)=>nativeUi!.setSelectionRectangle(bounds):undefined;}
   get admissionFrameReady():boolean {return !this.disposed&&!this.preparing&&!this.fatalError&&!this.presentationStopped;}
@@ -1828,7 +1829,17 @@ function selectedColonyIds():number[]{return snapshot?.pawns.filter(p=>selection
 function selectedAttackPawns(world:World,type:'shoot'|'melee',targetId?:number):Pawn[]{
   return draftedPawns(world.pawns.filter(p=>selection.ids.has(p.id)&&p.id!==targetId)).filter(p=>type==='melee'||isRangedWeaponItem(equippedWeapon(world,p)?.item));
 }
-function renderWildlife(world:World){updateWildlifePanel(el('wildlife-content'),world,id=>selectPawn(id),()=>void attempt(async()=>{await client.command({type:'enable-wildlife'});renderState();}),[...selection.ids],id=>void attempt(async()=>{await client.command({type:'shoot',pawnIds:selectedColonyIds(),targetId:id});renderState();}),id=>void attempt(async()=>{await client.command({type:'melee',pawnIds:selectedColonyIds(),targetId:id});renderState();}),(id,enabled)=>void attempt(async()=>{await client.command({type:'hunt',animalId:id,enabled});renderState();}),(id,enabled)=>void attempt(async()=>{await client.command({type:'tame',animalId:id,enabled});renderState();}));}
+function renderWildlife(world:World){
+  const attack=(type:'shoot'|'melee',targetId:number,shift:boolean)=>void attempt(async()=>{
+    for(const order of personalOrderCommands378(world,{type,pawnIds:selectedColonyIds(),targetId},shift))await client.command(order);
+    renderState();
+  });
+  updateWildlifePanel(el('wildlife-content'),world,id=>selectPawn(id),
+    ()=>void attempt(async()=>{await client.command({type:'enable-wildlife'});renderState();}),
+    [...selection.ids],(id,shift)=>attack('shoot',id,shift),(id,shift)=>attack('melee',id,shift),
+    (id,enabled)=>void attempt(async()=>{await client.command({type:'hunt',animalId:id,enabled});renderState();}),
+    (id,enabled)=>void attempt(async()=>{await client.command({type:'tame',animalId:id,enabled});renderState();}));
+}
 function setPanel(panel: Panel, preserveTool = false) {
   if(nativeUi){
     cancelNativeOrderPage();
@@ -2024,14 +2035,19 @@ function selectPawns(gesture:SelectionGesture,focus=false,focusId?:number) {
   if(focus){const target=focusId??selectedPawn;if(target!==undefined&&selection.ids.has(target))renderer?.focusPawn(target);}
   if(!nativeUi)rebuildInspector(); renderState();
 }
-function pickCell(x: number, z: number, preferred?: MapObjectSelection) {
+function pickCell(x: number, z: number, preferred?: MapObjectSelection, shift=false) {
   if (!snapshot || replacingWorld || frontMenu.isOpen()) return;
   if(applyArmedDevAction(x,z))return;
   if(shootingControls.active){
     if(!knownPosition256(snapshot,{x,z})){shootingControls.cancel();renderState();return;}
     const target=shootingControls.mode==='melee'?snapshot.structures.find(s=>isBarrier(s)&&(preferred?.kind==='structure'?s.id===preferred.id:s.x===x&&s.z===z)):undefined;
     const pawnIds=selectedAttackPawns(snapshot,'melee').map(p=>p.id);
-    shootingControls.cancel();if(target&&pawnIds.length)void attempt(async()=>{await client.command({type:'melee',pawnIds,targetId:target.id,structure:true});renderState();});else renderState();return;
+    const world=snapshot;
+    shootingControls.cancel();
+    if(target&&pawnIds.length)void attempt(async()=>{
+      for(const command of personalOrderCommands378(world,{type:'melee',pawnIds,targetId:target.id,structure:true},shift))await client.command(command);
+      renderState();
+    });else renderState();return;
   }
   if (currentTool !== 'select') {
     const tool = currentTool;
@@ -2237,7 +2253,7 @@ function rebuildInspector() {
       const button=document.createElement('button');button.dataset.groupPawn=String(id);button.onclick=()=>selectPawn(id);el('group-members').append(button);
     }
   } else if(selectedPawn!==undefined&&snapshot?.wildlife?.animals.some(a=>a.id===selectedPawn)) {
-    createAnimalInspector(panel,{animalAreas:animalAreaActions287,onRescue:(pawnId,animalId)=>void attempt(async()=>{await client.command({type:'order-animal-rescue',pawnId,animalId});renderState();}),onSlaughter:designateAnimalSlaughter,onTraining:designateAnimalTraining,onTame:(animalId,enabled)=>void attempt(async()=>{await client.command({type:'tame',animalId,enabled});renderState();}),onCarePolicy:(animalId,care)=>void attempt(async()=>{await client.command({type:'animal-care-policy',animalId,care});renderState();}),onHunt:(animalId,enabled)=>void attempt(async()=>{await client.command({type:'hunt',animalId,enabled});renderState();}),onClose:clearSelection});
+    createAnimalInspector(panel,{animalAreas:animalAreaActions287,onRescue:(pawnId,animalId,shift)=>void attempt(async()=>{if(!snapshot)return;await client.command(personalOrderCommands378(snapshot,{type:'order-animal-rescue',pawnId,animalId},shift)[0]!);renderState();}),onSlaughter:designateAnimalSlaughter,onTraining:designateAnimalTraining,onTame:(animalId,enabled)=>void attempt(async()=>{await client.command({type:'tame',animalId,enabled});renderState();}),onCarePolicy:(animalId,care)=>void attempt(async()=>{await client.command({type:'animal-care-policy',animalId,care});renderState();}),onHunt:(animalId,enabled)=>void attempt(async()=>{await client.command({type:'hunt',animalId,enabled});renderState();}),onClose:clearSelection});
   } else if(selectedPawn!==undefined&&snapshot?.mechanoids?.some(m=>m.id===selectedPawn)) {
     const current=()=>{const actor=snapshot?.mechanoids?.find(m=>m.id===selectedPawn);return snapshot&&actor?{world:snapshot,actor}:undefined;};
     createMechanoidInspector(panel,current,clearSelection);

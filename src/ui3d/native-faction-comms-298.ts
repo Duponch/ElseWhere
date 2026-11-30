@@ -1,8 +1,9 @@
-import type {NativeControl,NativePage,NativeRow,NativeUiState} from './native-contract';
+import type {NativeControl,NativeGesture,NativePage,NativeRow,NativeUiState} from './native-contract';
 import type {Cell,Command,Pawn,World} from '../sim/types';
 import {registeredMapId} from '../sim/world-map-context';
 import {isColonist} from '../sim/affiliation';
-import {factionCommsTask298,type FactionCommsCommand298} from '../sim/faction-comms-state-298';
+import {factionCommsTask298} from '../sim/faction-comms-state-298';
+import {personalOrderCommands378} from '../ui/order-queue-378';
 import {readAiCoreInformation298} from '../sim/ai-core-information-298';
 import {settledConsoleContact298} from '../sim/console-service-298';
 
@@ -39,7 +40,7 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
  }
  function contact(world:World,pawn:Pawn|undefined):boolean {const task=pawn&&factionCommsTask298(pawn);return !!pawn&&!!task&&task.mapId===mapScope(world)&&task.factionId===factionId&&task.consoleId===consoleId&&settledConsoleContact298(world,pawn,task);}
  function taskKey(world:World):string {const p=selectedPawn(world),task=p&&factionCommsTask298(p);return p&&task?`${p.id}:${task.mapId}:${task.startedAtCore}:${task.factionId}:${task.consoleId}`:'';}
- async function send(command:FactionCommsCommand298):Promise<void>{const result=await options.command(command);if(result&&typeof result==='object'&&'ok'in result&&result.ok===false)throw Error('reason'in result?String(result.reason):'La communication a été refusée.');}
+ async function send(command:Command):Promise<void>{const result=await options.command(command);if(result&&typeof result==='object'&&'ok'in result&&result.ok===false)throw Error('reason'in result?String(result.reason):'La communication a été refusée.');}
  async function run(action:(world:World,state:NativeUiState)=>unknown|Promise<unknown>,token=generation,providedState?:NativeUiState):Promise<boolean>{
   const state=providedState??options.readState();
   if(disposed||!active||pending||token!==generation||!options.isCurrent()||state.busy||state.fault)return false;
@@ -49,18 +50,19 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
   finally{if(token===generation){pending=false;if(active&&options.isCurrent()){paint();pauseAtContact();}}}
   return success;
  }
- function button(id:string,label:string,action:(world:World,state:NativeUiState)=>unknown|Promise<unknown>,blocked:boolean,disabled=false,hint?:string):NativeControl {
-  const token=generation;return {id:prefix+id,label,hint,disabled:blocked||disabled,onActivate:()=>run(action,token)};
+ function button(id:string,label:string,action:(world:World,state:NativeUiState,gesture?:NativeGesture)=>unknown|Promise<unknown>,blocked:boolean,disabled=false,hint?:string):NativeControl {
+  const token=generation;return {id:prefix+id,label,hint,disabled:blocked||disabled,onActivate:gesture=>run((world,state)=>action(world,state,gesture),token)};
  }
  function choose(id:string,label:string,value:number|undefined,entries:{id:number;label:string}[],set:(id:number)=>void,blocked:boolean):NativeRow {
   const token=generation;return {id:prefix+id,label,controls:[{id:prefix+id+'-choice',label:entries.find(e=>e.id===value)?.label??'Aucun choix disponible',disabled:blocked||!entries.length,
    select:{value:String(value??''),options:entries.map(e=>({value:String(e.id),label:e.label})),onChange:value=>run(()=>{const id=Number(value);if(!entries.some(e=>e.id===id))throw Error('Ce choix n’est plus disponible.');set(id);resetConsent();},token)},onActivate:()=>{}}]};
  }
- async function approach(world:World):Promise<void>{const token=generation;
+ async function approach(world:World,_state:NativeUiState,gesture?:NativeGesture):Promise<void>{const token=generation;
   const pawn=selectedPawn(world),console=world.structures.find(s=>s.id===consoleId&&s.kind==='comms-console');
   if(!pawn||factionId===undefined||!console)throw Error('Choisissez un négociateur, une faction et une console.');
   if(factionCommsTask298(pawn))throw Error('Une communication est déjà engagée.');
-  options.focusCell?.(console);await send({type:'order-faction-comms',pawnId:pawn.id,factionId,consoleId:console.id});
+  options.focusCell?.(console);
+  for(const order of personalOrderCommands378(world,{type:'order-faction-comms',pawnId:pawn.id,factionId,consoleId:console.id},!!gesture?.shift))await send(order);
   // Resume is the existing Main guard, so a newer explicit pause/load/fault wins.
   if(token===generation&&active&&options.isCurrent())await options.resume();
  }

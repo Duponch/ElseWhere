@@ -1551,19 +1551,19 @@ export class NativeStage {
     background.userData.nativeId='select-popup';background.userData.nativeStatic=true;this.register(background);place(background,box.x+box.width/2,box.y+box.height/2,1.6);
     select.options.slice(state.offset,state.offset+count).forEach((option,index)=>{
       const actual=index+state.offset,selected=actual===state.index,piece=this.art.createPiece({w:width*.01,h:rowHeight*.01,uvPadding:1,paper:selected,textureWidth:Math.ceil(width*2),textureHeight:rowHeight*2,bgColor:PALETTE.ochre,surface:nativeDarkInk()?'panel':undefined,seed:949+actual,interactive:true,tooltip:option.hint??option.label,drawFn:(ctx,wp,hp)=>{ctx.save();ctx.scale(wp/width,hp/rowHeight);ctx.textAlign='left';ctx.fillStyle=option.disabled?NATIVE_INK.disabled:PALETTE.inkDark;ctx.font=this.font('small');ctx.fillText((option.value===select.value?'✓ ':'')+option.label,pad,rowHeight/2+NATIVE_TEXT.small*.36,width-2*pad);ctx.restore();}});
-      const optionControl:NativeControl={id:'select-option:'+state.controlId+':'+option.value,label:option.label,disabled:option.disabled,hint:option.hint??option.label,onActivate:()=>this.selectDropdown(option.value)};
+      const optionControl:NativeControl={id:'select-option:'+state.controlId+':'+option.value,label:option.label,disabled:option.disabled,hint:option.hint??option.label,onActivate:gesture=>this.selectDropdown(option.value,gesture)};
       piece.userData.nativeId=optionControl.id;this.register(piece,optionControl);place(piece,box.x+pad+width/2,box.y+pad+index*pitch+rowHeight/2,1.64);
     });
     this.sceneRevision++;this.invalidate();
   }
-  private selectDropdown(value:string):void{
+  private selectDropdown(value:string,gesture?:NativeGesture):void{
     const state=this.dropdown;if(!state)return;const control=this.pageControls.find(hit=>hit.control?.id===state.controlId)?.control;
     if(this.page?.id!==state.pageId||control?.disabled||!control?.select?.options.some(option=>option.value===value&&!option.disabled)){this.closeDropdown();return;}
-    const change=control.select.onChange;this.closeDropdown();void Promise.resolve(change(value)).catch(error=>this.options.onError(String(error)));
+    const change=control.select.onChange;this.closeDropdown();void Promise.resolve(change(value,gesture)).catch(error=>this.options.onError(String(error)));
   }
-  private dropdownKey(key:string):void{
+  private dropdownKey(key:string,gesture:NativeGesture):void{
     const state=this.dropdown;if(!state)return;const select=this.pageControls.find(hit=>hit.control?.id===state.controlId)?.control?.select;if(!select){this.closeDropdown();return;}
-    if(key==='Enter'||key===' '){const option=select.options[state.index];if(option&&!option.disabled)this.selectDropdown(option.value);return;}
+    if(key==='Enter'||key===' '){const option=select.options[state.index];if(option&&!option.disabled)this.selectDropdown(option.value,gesture);return;}
     if(key==='Home')state.index=0;else if(key==='End')state.index=select.options.length-1;else{const step=key==='ArrowUp'?-1:1;for(let i=0;i<select.options.length;i++){state.index=(state.index+step+select.options.length)%select.options.length;if(!select.options[state.index]?.disabled)break;}}
     const count=Math.max(1,Math.floor((state.box.height-2*NATIVE_SPACE.inset)/NATIVE_WINDOW.button));if(state.index<state.offset)state.offset=state.index;else if(state.index>=state.offset+count)state.offset=state.index-count+1;this.rebuildDropdown();
   }
@@ -1590,7 +1590,7 @@ export class NativeStage {
     if(this.dropdown){
       if(event.key==='Tab'&&!this.frontVisible&&!this.page?.modal)this.closeDropdown();
       else if(event.key==='Escape'||event.key==='Tab'){this.swallow(event);this.closeDropdown();return;}
-      else if(['ArrowDown','ArrowUp','Home','End','Enter',' '].includes(event.key)){this.swallow(event);this.dropdownKey(event.key);return;}
+      else if(['ArrowDown','ArrowUp','Home','End','Enter',' '].includes(event.key)){this.swallow(event);this.dropdownKey(event.key,{shift:event.shiftKey,ctrl:event.ctrlKey});return;}
     }
     if(event.key==='Escape'){
       this.activationSerial++;if(this.paintDrag||this.sliderDrag||this.portraitDrag||this.scrollbarDrag||this.regionDrag||this.reorderDrag?.began){this.cancelPress();this.swallow(event);return;}

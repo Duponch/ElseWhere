@@ -21,7 +21,7 @@ import { search,type NavigationGrid,type SearchBudget } from './work-planner.ts'
 import { canStandAt } from './furniture-travel.ts';
 import { leaveTransitCell } from './transit-exit.ts';
 import type { LightReader } from './light-environment.ts';
-import type { CommandResult,Pawn,World } from './types.ts';
+import type { Cell,CommandResult,Pawn,World } from './types.ts';
 
 const refuse=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
 function announce(world:World,pawn:Pawn,reason:string):void {
@@ -41,7 +41,7 @@ export function interruptDraftWork(world:World,pawn:Pawn):void {
 export function endDraft(world:World,pawn:Pawn):void {
   cancelShooting(pawn);cancelMelee(pawn);delete pawn.draft;interruptDraftWork(world,pawn);pawn.planCooldown=0;pawn.needCooldown=0;
 }
-export function applyDraftCommand(world:World,command:DraftCommand,preview=false):CommandResult {
+export function applyDraftCommand(world:World,command:DraftCommand,preview: boolean | ((pawn: Pawn, target: Cell) => void) = false):CommandResult {
   if(!Array.isArray(command.pawnIds)||!command.pawnIds.length||command.pawnIds.some(id=>!Number.isSafeInteger(id))||new Set(command.pawnIds).size!==command.pawnIds.length)return refuse('Sélection tactique invalide.');
   const pawns=command.pawnIds.map(id=>world.pawns.find(p=>p.id===id));
   if(pawns.some(p=>!p))return refuse('Colon introuvable.');
@@ -89,17 +89,23 @@ export function applyDraftCommand(world:World,command:DraftCommand,preview=false
   for(const pawn of selected) {
     const now=isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveLocal297(world):world.tick,m=pawn.motion;
     const reset297=isCorePhysicalSchema297(Number(world.schemaVersion))&&!command.queue&&!!m&&m.end>now&&(noPaidTravel297(m,now)||!canStep(world,{...pawn,x:m.from.x,z:m.from.z},m.to,blocked,CIVIL_TRANSIT_BLOCKERS));
-    const origin=command.queue?(pawn.draft!.queue.at(-1)??pawn.draft!.target??pawn):reset297?{...pawn,x:m!.from.x,z:m!.from.z}:pawn;
-    const queued=command.queue&&!!(pawn.draft!.target||pawn.draft!.queue.length);
-    const plan=draftDestination(world,pawn,command.target,blocked,context,origin,!queued);
+    const tail = world.schemaVersion >= 386 ? pawn.orderedQueue378?.at(-1) : undefined;
+    const draft=pawn.draft!,target=draft.target;
+    const travelling=target&&(world.schemaVersion<386||!sameCell(pawn,target)||pawn.moveCooldown>0||(m?.end??0)>now);
+    const queued=command.queue&&!!(tail||travelling||draft.queue.length);
+    const origin=queued?(tail?.type==='draft-move'?tail.target:draft.queue.at(-1)??target??pawn):reset297?{...pawn,x:m!.from.x,z:m!.from.z}:pawn;
+    const plan=draftDestination(world,pawn,command.target,blocked,context,origin,!queued&&typeof preview!=='function');
     if(!plan)return refuse('Aucune destination accessible et libre près du clic.');
-    context.claimed.add(plan.target.z*world.width+plan.target.x);plans.push({pawn,reset297,...plan});
+    context.claimed.add(plan.target.z*world.width+plan.target.x);plans.push({pawn,reset297,queued,...plan});
   }
   // Validate the whole group before releasing any ownership or reservation.
-  if(preview)return {ok:true};
-  for(const {pawn,target,path,reset297} of plans) {
+  if(preview){
+    if(typeof preview==='function')for(const {pawn,target} of plans)preview(pawn,target);
+    return {ok:true};
+  }
+  for(const {pawn,target,path,reset297,queued} of plans) {
     const draft=pawn.draft!;
-    if(command.queue&&(draft.target||draft.queue.length)){draft.queue.push(target);continue;}
+    if(queued){draft.queue.push(target);continue;}
     if(reset297)stopCapturedTravel297(world,pawn);
     cancelShooting(pawn);cancelMelee(pawn);interruptDraftWork(world,pawn);draft.target=target;draft.queue=[];draft.lastActiveTick=world.tick;
     pawn.path=path;pawn.planCooldown=0;pawn.state=path.length||pawn.moveCooldown>0?'moving':'idle';

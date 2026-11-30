@@ -1,3 +1,4 @@
+import {personalOrderCommands378} from './order-queue-378';
 import { isColonist } from '../sim/affiliation';
 import { turretReloadPawnReason,turretReloadReserved } from '../sim/mini-turret-reload';
 import { miniTurretView,turretSeconds } from '../sim/mini-turret-presentation';
@@ -43,6 +44,6 @@ export function updateMiniTurretControls(root:HTMLElement,world:World,structure:
   const rearm=card.querySelector<HTMLButtonElement>('[data-turret-rearm]')!;
   const refreshOrder=()=>{const pawn=workers.find(p=>p.id===Number(select.value));const reason=removing?'Déconstruction demandée.':view.full?'Le canon est déjà plein.':turretReloadReserved(world,view.id)?'La mini-tourelle est déjà réservée.':!pawn?'Aucun colon présent.':turretReloadPawnReason(pawn)??(pawn.mental?.crisis?'Ce colon refuse les ordres pendant sa crise.':!workPriority(pawn,'haul')?'Le transport est désactivé dans le tableau Travail.':undefined);
     rearm.setAttribute('aria-disabled',String(!!reason));setTooltip(rearm,{title:'Réarmement personnel',body:reason??'Demander à ce colon de prendre l’acier disponible et de servir le canon au contact. Les accès et réservations sont vérifiés à la demande.'});
-    rearm.onclick=()=>{if(!reason&&pawn)send({type:'order-haul',pawnId:pawn.id,queue:false,target:{type:'turret',structureId:view.id}});};};
+    rearm.onclick=event=>{if(!reason&&pawn)send(personalOrderCommands378(world,{type:'order-haul',pawnId:pawn.id,queue:false,target:{type:'turret',structureId:view.id}},event.shiftKey)[0]!);};};
   select.onchange=refreshOrder;refreshOrder();
 }

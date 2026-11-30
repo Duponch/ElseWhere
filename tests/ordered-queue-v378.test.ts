@@ -11,6 +11,10 @@ import {designateSlaughter} from '../src/sim/animal-slaughter';
 import {visitorTradeFixture} from './scenarios/visitors';
 import {orbitalCamp} from './helpers/orbital-v281';
 import {hiddenExplorationCommandTarget256} from '../src/sim/exploration-command-targets-256';
+import {startSadWander} from '../src/sim/mental-break';
+import {reconcilePawnHealth} from '../src/sim/health';
+import {createMedicalRecord} from '../src/sim/injury-state';
+import {queuedOrderWaypoints} from '../src/render/queued-order-waypoints';
 import type {Command,World} from '../src/sim/types';
 
 function camp(count=2){
@@ -136,10 +140,62 @@ test('group draft movement cannot bypass a personal order and failed group admis
  ok(w,{type:'draft-move',pawnIds:[p.id,other.id],target:{x:17,z:8},queue:true});
  expect(p.equipmentTask?.itemId).toBe(gun.id);expect(p.draft?.target).toBeNull();
  expect(p.orderedQueue378?.[0]?.type).toBe('draft-move');expect(other.orderedQueue378?.[0]?.type).toBe('draft-move');
+ expect(queuedOrderWaypoints(w,p)).toEqual([{x:17,z:8}]);
+ expect(queuedOrderWaypoints(w,other)).toHaveLength(1);
+ expect(queuedOrderWaypoints(w,other)).not.toEqual(queuedOrderWaypoints(w,p));
  expect(validateWorld(w)).toEqual([]);
  for(let i=0;i<100&&p.equipmentTask;i++)stepWorld(w);
  for(let i=0;i<100&&p.orderedQueue378;i++)stepWorld(w);
  expect(p.orderedQueue378).toBeUndefined();expect(p.draft?.target).not.toBeNull();
+});
+
+test.each(['draft','crisis','downed'] as const)('%s clears both work and personal reservations',cause=>{
+ const {w,p,jobs,gun}=camp();
+ ok(w,{type:'order-job',pawnId:p.id,jobId:jobs[0]!.id,queue:false});
+ ok(w,{type:'order-job',pawnId:p.id,jobId:jobs[1]!.id,queue:true});
+ ok(w,{type:'order-equipment',pawnId:p.id,itemId:gun.id,action:'equip',queue:true});
+ expect(jobs[1]!.reservedBy).toBe(p.id);
+ expect(orderedTargetClaimant378(w,'pile',gun.id)).toBe(p);
+ if(cause==='draft')ok(w,{type:'draft',pawnIds:[p.id],enabled:true});
+ else if(cause==='crisis')expect(startSadWander(w,p)).toBe(true);
+ else {
+  p.health=createMedicalRecord(w.tick);
+  p.health.anesthetic={bornAt:w.tick,expiresAtCore:w.tick*10+2000,severity:1_000_000_000,remainder:0};
+  reconcilePawnHealth(w,p);
+  expect(p.state).toBe('downed');
+ }
+ expect(jobs[1]).toMatchObject({reservedBy:null,status:'pending'});
+ expect(orderedTargetClaimant378(w,'pile',gun.id)).toBeUndefined();
+ expect(queuedOrderWaypoints(w,p)).toBeUndefined();
+});
+
+test('draft prefix, item target and later move draw in FIFO order and load intact',()=>{
+ const {w,p,gun}=camp(1);
+ ok(w,{type:'draft',pawnIds:[p.id],enabled:true});
+ ok(w,{type:'draft-move',pawnIds:[p.id],target:{x:8,z:8},queue:false});
+ ok(w,{type:'draft-move',pawnIds:[p.id],target:{x:9,z:9},queue:true});
+ ok(w,{type:'order-equipment',pawnId:p.id,itemId:gun.id,action:'equip',queue:true});
+ ok(w,{type:'draft-move',pawnIds:[p.id],target:{x:17,z:8},queue:true});
+ const points=[{x:9,z:9},{x:12,z:5},{x:17,z:8}];
+ const copy=deserializeWorld(serializeWorld(w));
+ expect(queuedOrderWaypoints(copy,copy.pawns[0]!)).toEqual(points);
+ expect(queuedOrderWaypoints(w,p)).toEqual(points);
+ ok(w,{type:'draft',pawnIds:[p.id],enabled:false});
+ expect(p.draft).toBeUndefined();
+ expect(queuedOrderWaypoints(w,p)).toBeUndefined();
+ expect(orderedTargetClaimant378(w,'pile',gun.id)).toBeUndefined();
+});
+
+test('a Shift move starts immediately when the drafted pawn has reached its previous destination',()=>{
+ const {w,p}=camp(1);
+ ok(w,{type:'draft',pawnIds:[p.id],enabled:true});
+ ok(w,{type:'draft-move',pawnIds:[p.id],target:{x:6,z:5},queue:false});
+ for(let i=0;i<50&&(p.x!==6||p.moveCooldown>0);i++)stepWorld(w);
+ expect(p.draft?.target).toEqual({x:6,z:5});
+ expect(p.moveCooldown).toBe(0);
+ ok(w,{type:'draft-move',pawnIds:[p.id],target:{x:8,z:5},queue:true});
+ expect(p.draft?.target).toEqual({x:8,z:5});
+ expect(p.draft?.queue).toEqual([]);
 });
 
 test('ordinary single draft moves keep their physical prefix and share its capacity with later personal intents',()=>{

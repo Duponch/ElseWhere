@@ -2,7 +2,7 @@ import { isColonist } from '../sim/affiliation';
 import { animalRescueReason } from '../sim/animal-rescue';
 import type { World } from '../sim/types';
 
-type Rescue=(pawnId:number,animalId:number)=>void;
+type Rescue=(pawnId:number,animalId:number,shift:boolean)=>void;
 const callbacks=new WeakMap<HTMLElement,Rescue>();
 export function mountAnimalRescueControls(root:HTMLElement,send?:Rescue):void {
   if(send)callbacks.set(root,send);
@@ -26,7 +26,7 @@ export function updateAnimalRescueControls(root:HTMLElement,world:World,animalId
   for(const worker of workers){
     const button=document.createElement('button');button.type='button';button.className='secondary-action';button.dataset.animalRescue=String(worker.id);
     button.textContent=`Secourir · ${worker.name}`;button.disabled=!send||!!worker.reason;button.title=worker.reason??'Rejoindre l’animal puis le porter jusqu’à un couchage accessible.';
-    button.onclick=()=>send?.(worker.id,animalId);container.append(button);
+    button.onclick=event=>send?.(worker.id,animalId,event.shiftKey);container.append(button);
   }
   if(!workers.length){const empty=document.createElement('p');empty.textContent='Aucun colon présent.';container.append(empty);}
 }

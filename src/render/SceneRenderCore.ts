@@ -1082,6 +1082,7 @@ export class SceneRenderCore {
     }
     if(this.confirmedIntentReader?.admit){
       const intents=this.confirmedIntentReader.admit(world);
+      if(this.actionFeedback.adoptOrderRoutes(world,this.selectedPawns))this.confirmedPathDirty=true;
       if(intents!==this.confirmedIntents||reset){
         const prior=this.confirmedIntents;
         if(reset||!prior||prior.stockpiles!==intents.stockpiles||prior.growingZones!==intents.growingZones||prior.home!==intents.home||prior.snowClearArea!==intents.snowClearArea||prior.allowedAreas!==intents.allowedAreas||prior.plans369!==intents.plans369||prior.roofBuild!==intents.roofBuild||prior.roofRemove!==intents.roofRemove)this.zoneQueryFrontier=world;
@@ -1901,6 +1902,7 @@ export class SceneRenderCore {
     const followed=this.followedPawnId;
     if(followed!==undefined&&(ids.size!==1||!ids.has(followed)))this.stopFollowingPawn();
     this.selectedPawns=new Set(ids);this.pawns.setSelected(ids);this.wildlife.setSelected(ids);this.mechanoids.setSelected(ids);if(this.world&&this.pawns.feedbackSource)this.actionFeedback.update(this.world,this.selectedPawns,this.pawns.feedbackSource,!!this.confirmedIntents);this.confirmedPathDirty=!!this.confirmedIntents;
+    if(this.confirmedIntents&&this.received)this.actionFeedback.adoptOrderRoutes(this.received.world,ids);
   }
   setSelectedObject(selected:MapObjectSelection|undefined):void {this.setSelectedObjects(selected?[selected]:[]);}
   setSelectedObjects(selected:readonly MapObjectSelection[]):void {this.selectedObjects=selected.map(s=>({...s}));this.selectedObject=this.selectedObjects[0];this.updateSelectedObject();if(this.updateGrowingZones(false)){this.zonesTintDirty=true;this.refreshZonesTint();}this.updateTurretPreview();this.updateFacilityLinks();this.updateDeepResources();}

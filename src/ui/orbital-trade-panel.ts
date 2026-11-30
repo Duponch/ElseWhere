@@ -1,3 +1,4 @@
+import {personalOrderCommands378} from './order-queue-378';
 import { isColonist } from '../sim/affiliation';
 import { ITEM_DEFINITIONS } from '../sim/items';
 import { orbitalAtContact,orbitalTradeGoods,orbitalTradeReason,quoteOrbitalTrade } from '../sim/orbital-rules';
@@ -46,9 +47,10 @@ export function createOrbitalTradeUI(send:(c:Command)=>Promise<unknown>,pause:()
     if(p?.orbitalTrade)void run(async()=>{await send({type:'cancel-orbital-trade',pawnId:p.id});await resume();});
   };
   const reset=()=>{quantities.clear();stockKey='';readyKey='';accept.checked=false;render();};ship.onchange=pawn.onchange=console.onchange=reset;accept.onchange=balance;
-  contact.onclick=()=>void run(async()=>{
+  contact.onclick=event=>void run(async()=>{
+    if(!current)return;
     const consoleId=Number(console.value);focus(consoleId);
-    await send({type:'order-orbital-trade',pawnId:Number(pawn.value),shipId:Number(ship.value),consoleId});await resume();
+    await send(personalOrderCommands378(current,{type:'order-orbital-trade',pawnId:Number(pawn.value),shipId:Number(ship.value),consoleId},event.shiftKey)[0]!);await resume();
   });
   cancel.onclick=()=>void run(async()=>{await send({type:'cancel-orbital-trade',pawnId:Number(pawn.value)});quantities.clear();readyKey='';await resume();});
   confirm.onclick=()=>{const confirmedQuote=shownQuote;void run(async()=>{

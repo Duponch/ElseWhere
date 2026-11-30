@@ -19,7 +19,7 @@ export function wildlifePanelScaffold():string {
     <div class="fauna-list fauna-table-wrap" data-fauna-list></div>`;
 }
 
-export function updateWildlifePanel(root:HTMLElement,world:World,focus:(id:number)=>void,enable:()=>void,selected:readonly number[]=[],shoot?:(id:number)=>void,melee?:(id:number)=>void,hunt?:(id:number,enabled:boolean)=>void,tame?:(id:number,enabled:boolean)=>void):void {
+export function updateWildlifePanel(root:HTMLElement,world:World,focus:(id:number)=>void,enable:()=>void,selected:readonly number[]=[],shoot?:(id:number,shift:boolean)=>void,melee?:(id:number,shift:boolean)=>void,hunt?:(id:number,enabled:boolean)=>void,tame?:(id:number,enabled:boolean)=>void):void {
   if(!root.querySelector('[data-fauna-list]')){
     root.innerHTML=wildlifePanelScaffold();
     root.querySelector<HTMLButtonElement>('[data-fauna-enable]')!.onclick=enable;
@@ -72,6 +72,6 @@ export function updateWildlifePanel(root:HTMLElement,world:World,focus:(id:numbe
   const ready=!!target&&selected.length>0&&selected.every(id=>world.pawns.some(p=>p.id===id&&p.draft&&p.state!=='downed'&&p.state!=='dead'));
   const shootButton=root.querySelector<HTMLButtonElement>('[data-fauna-shoot]')!,meleeButton=root.querySelector<HTMLButtonElement>('[data-fauna-melee]')!;
   shootButton.disabled=!ready||!shoot;meleeButton.disabled=!ready||!melee;
-  shootButton.onclick=()=>{if(target)shoot?.(target.id);};meleeButton.onclick=()=>{if(target)melee?.(target.id);};
+  shootButton.onclick=event=>{if(target)shoot?.(target.id,event.shiftKey);};meleeButton.onclick=event=>{if(target)melee?.(target.id,event.shiftKey);};
   root.querySelector('[data-fauna-combat-hint]')!.textContent=!target?'Aucun animal sauvage vivant.':ready?'Ordre direct pour le colon mobilisé sélectionné.':'Sélectionnez un colon mobilisé pour donner un ordre de combat.';
 }

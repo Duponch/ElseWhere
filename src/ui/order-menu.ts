@@ -157,7 +157,7 @@ export class OrderMenu {
     }
     this.close();
     if(targetId===undefined) {
-      const pawns=tacticalPawns(world,ids);
+      const pawns=tacticalPawns(world,ids,queue);
       if(!pawns.length) {this.tacticalMessage('Ordre tactique', 'Mobilisez un colon libre et capable de se déplacer.', x, y);return;}
       try {
         await this.client.command({type:'draft-move',pawnIds:pawns.map(p=>p.id),target:cell,queue});
@@ -178,7 +178,7 @@ export class OrderMenu {
       button.textContent=rescue.enabled?rescue.label:`${rescue.label} — ${rescue.reason}`;button.disabled=!rescue.enabled;
       button.onclick=event=>{
         if(!rescue.enabled||rescue.pawnId===undefined)return;
-        this.close();void this.client.command({type:'order-rescue',pawnId:rescue.pawnId,patientId:rescue.patientId,queue:Number(world.schemaVersion)>=378&&(queue||event.shiftKey)})
+        this.close();void this.client.command({type:'order-rescue',pawnId:rescue.pawnId,patientId:rescue.patientId,queue:Number(world.schemaVersion)>=378&&(event.shiftKey||Number(world.schemaVersion)<386&&queue)})
           .then(()=>this.report(`Secours demandé pour ${policy.target}.`)).catch(error=>this.report(String(error instanceof Error?error.message:error),true));
       };
       content.append(button);
@@ -188,7 +188,7 @@ export class OrderMenu {
       button.textContent=tending.enabled?tending.label:`${tending.label} — ${tending.reason}`;button.disabled=!tending.enabled;
       button.onclick=event=>{
         if(!tending.enabled||tending.pawnId===undefined)return;
-        this.close();void this.client.command(personalOrderCommands378(world,{type:'order-drafted-tend',pawnId:tending.pawnId,patientId:tending.patientId,queue:false},queue||event.shiftKey)[0]!)
+        this.close();void this.client.command(personalOrderCommands378(world,{type:'order-drafted-tend',pawnId:tending.pawnId,patientId:tending.patientId,queue:false},event.shiftKey||Number(world.schemaVersion)<386&&queue)[0]!)
           .then(()=>this.report(`Soins sans médicament demandés pour ${policy.target}.`)).catch(error=>this.report(String(error instanceof Error?error.message:error),true));
       };
       content.append(button);
@@ -204,7 +204,7 @@ export class OrderMenu {
           const command=option.kind==='shoot'
             ? {type:'shoot' as const,pawnIds:option.pawnIds,targetId}
             : {type:'melee' as const,pawnIds:option.pawnIds,targetId};
-          void (async()=>{for(const order of personalOrderCommands378(world,command,queue||event.shiftKey))await this.client.command(order);this.report(`${option.kind==='shoot'?'Tir':'Mêlée'} demandé sur ${policy.target}.`);})().catch(error=>this.report(String(error instanceof Error?error.message:error),true));
+          void (async()=>{for(const order of personalOrderCommands378(world,command,event.shiftKey||Number(world.schemaVersion)<386&&queue))await this.client.command(order);this.report(`${option.kind==='shoot'?'Tir':'Mêlée'} demandé sur ${policy.target}.`);})().catch(error=>this.report(String(error instanceof Error?error.message:error),true));
         };
         content.append(button);
       }
@@ -254,7 +254,7 @@ export class OrderMenu {
         if(option.animalId!==undefined&&option.animalAction)button.dataset.orderAnimal=`${option.animalId}:${option.animalAction}`;
         if(option.animalRescueId!==undefined)button.dataset.orderAnimalRescue=String(option.animalRescueId);
         button.onclick=event=>{
-          const queued=queue||event.shiftKey;
+          const queued=event.shiftKey||Number(world.schemaVersion)<386&&queue;
           if(Number(world.schemaVersion)<378&&option.openCasketId!==undefined&&queued){this.report('Ouvrir est un ordre direct ; relâchez Maj.',true);return;}
           if(Number(world.schemaVersion)<378&&option.consumePileId!==undefined&&queued){this.report('Consommer est un ordre direct ; relâchez Maj.',true);return;}
           this.close();void this.client.command(personalOrderCommands378(world,option.animalId!==undefined&&option.animalAction
@@ -270,20 +270,20 @@ export class OrderMenu {
             : option.arrestPatientId!==undefined
             ? {type:'order-arrest',pawnId:pawn.id,patientId:option.arrestPatientId,queue:false}
             : option.capturePatientId!==undefined
-            ? {type:'order-capture',pawnId:pawn.id,patientId:option.capturePatientId,queue:queue||event.shiftKey}
+            ? {type:'order-capture',pawnId:pawn.id,patientId:option.capturePatientId,queue:queued}
             : option.equipmentItemId!==undefined
-            ? {type:'order-equipment',pawnId:pawn.id,itemId:option.equipmentItemId,action:option.equipmentAction!,queue:queue||event.shiftKey}
+            ? {type:'order-equipment',pawnId:pawn.id,itemId:option.equipmentItemId,action:option.equipmentAction!,queue:queued}
             : option.feedPatientId!==undefined
-            ? {type:'order-feed',pawnId:pawn.id,patientId:option.feedPatientId,queue:queue||event.shiftKey}
+            ? {type:'order-feed',pawnId:pawn.id,patientId:option.feedPatientId,queue:queued}
             : option.tendPatientId!==undefined
-            ? {type:'order-tend',pawnId:pawn.id,patientId:option.tendPatientId,queue:queue||event.shiftKey}
+            ? {type:'order-tend',pawnId:pawn.id,patientId:option.tendPatientId,queue:queued}
             : option.rescuePatientId!==undefined
-            ? {type:'order-rescue',pawnId:pawn.id,patientId:option.rescuePatientId,queue:queue||event.shiftKey}
+            ? {type:'order-rescue',pawnId:pawn.id,patientId:option.rescuePatientId,queue:queued}
             : option.cookStationId!==undefined
-            ? {type:'order-cook',pawnId:pawn.id,structureId:option.cookStationId,queue:queue||event.shiftKey}
+            ? {type:'order-cook',pawnId:pawn.id,structureId:option.cookStationId,queue:queued}
             : option.haulTarget
-            ? {type:'order-haul',pawnId:pawn.id,target:option.haulTarget,queue:queue||event.shiftKey}
-            : {type:'order-job',pawnId:pawn.id,jobId:option.jobId,queue:queue||event.shiftKey},queued)[0]!)
+            ? {type:'order-haul',pawnId:pawn.id,target:option.haulTarget,queue:queued}
+            : {type:'order-job',pawnId:pawn.id,jobId:option.jobId,queue:queued},queued)[0]!)
             .then(()=>this.report(option.arrestPatientId!==undefined?'Tentative d’arrestation demandée ; l’acceptation sera vérifiée au contact.':'Ordre accepté.')).catch(error=>this.report(String(error instanceof Error?error.message:error),true));
         };
         content.append(button);

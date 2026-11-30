@@ -8,6 +8,7 @@ import {storytellerIncidents347,tutorialMode347} from '../sim/game-profile';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {READING_POLICIES_295,effectiveReadingPolicy295} from '../sim/reading-state-295';
 import type {NativeUiState,NativeUiActions,NativePage,NativeRow,NativeControl,NativeGesture} from './native-contract';
+import {personalOrderCommands378} from '../ui/order-queue-378';
 import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaidAiSiteFacts298,focusNativePaidAiSite298,focusNativeTradeRequestDestination,nativeTradeRequestVisitors} from './native-world';
 import {groupDisplayLabel} from '../ui/map-registry-adapter';
 import {effectiveCore297} from '../sim/core-phase-297';
@@ -521,13 +522,17 @@ function wildlifePanel(state:NativeUiState,world:World):NativePage {
  rows.push({id:'wildlife-headings',label:animalHeading('wildlife','name','Animal').label,labelControl:animalHeading('wildlife','name','Animal').control,value:animalHeading('wildlife','activity','Activité').label,valueControl:animalHeading('wildlife','activity','Activité').control,region:'catalogue',compact:true,columns:['Sexe','Âge','Position','Chasse',...(revenge?['Rage si blessé']:[]),'Apprivoiser',...(revenge?['Rage si raté']:[]),'Repérer','Tirer','Mêlée'].map(label=>{const key:Record<string,string>={'Sexe':'sex','Âge':'age','Position':'position','Chasse':'hunt','Rage si blessé':'harm-rage','Apprivoiser':'tame','Rage si raté':'tame-rage'};return key[label]?animalHeading('wildlife',key[label]!,label):{label};})});
  for(const animal of animals){
   const id=animal.id,hunted=world.hunting?.targets.includes(id)??false,drafted=state.selectedPawnIds.length>0&&state.selectedPawnIds.every(id=>world.pawns.some(pawn=>pawn.id===id&&isColonist(pawn)&&!pawn.prisoner&&pawn.draft&&pawn.state!=='dead'&&pawn.state!=='downed'));
-  const combat=(type:'shoot'|'melee')=>{const current=host?.readState?.()??latest!,fresh=current.world!;tableAnimal('wildlife',id);if(!current.selectedPawnIds.length||!current.selectedPawnIds.every(id=>fresh.pawns.some(pawn=>pawn.id===id&&isColonist(pawn)&&!pawn.prisoner&&pawn.draft&&pawn.state!=='dead'&&pawn.state!=='downed')))return;return send({type,pawnIds:[...current.selectedPawnIds],targetId:id});};
+  const combat=async(type:'shoot'|'melee',gesture?:NativeGesture)=>{
+   const current=host?.readState?.()??latest!,fresh=current.world!;tableAnimal('wildlife',id);
+   if(!current.selectedPawnIds.length||!current.selectedPawnIds.every(id=>fresh.pawns.some(pawn=>pawn.id===id&&isColonist(pawn)&&!pawn.prisoner&&pawn.draft&&pawn.state!=='dead'&&pawn.state!=='downed')))return;
+   for(const order of personalOrderCommands378(fresh,{type,pawnIds:[...current.selectedPawnIds],targetId:id},!!gesture?.shift))await send(order);
+  };
   const controls=[animalFact(`wildlife-${id}-sex`,animal.sex==='female'?'Femelle':'Mâle'),animalFact(`wildlife-${id}-age`,`${animalTableAgeFormat.format(animal.ageTicks/(TICKS_PER_DAY*60))} an`),animalFact(`wildlife-${id}-position`,`${animal.x}, ${animal.z}`),
    animalTableButton(`wildlife-${id}-hunt`,hunted?'Annuler la chasse':'Désigner pour chasse',()=>{tableAnimal('wildlife',id);return send({type:'hunt',animalId:id,enabled:!currentWorld().hunting?.targets.includes(id)});},{glyph:hunted?'allow':'forbid',active:hunted,disabled:animal.state==='dead'}),
    ...(revenge?[revengeFact(`wildlife-${id}-harm-rage`,manhunterOnDamageChance348(world,animal),'blessé')]:[]),
    canTameSpecies(animal.species)?animalTableButton(`wildlife-${id}-tame`,animal.taming?.designated?'Annuler l’apprivoisement':'Demander l’apprivoisement',()=>{const current=tableAnimal('wildlife',id);return send({type:'tame',animalId:id,enabled:!current.taming?.designated});},{glyph:animal.taming?.designated?'allow':'forbid',active:!!animal.taming?.designated,disabled:animal.state==='dead'}):animalFact(`wildlife-${id}-tame-unavailable`,'—'),
    ...(revenge?[revengeFact(`wildlife-${id}-tame-rage`,manhunterOnTameFailChance348(animal),'raté')]:[]),
-   animalTableButton(`wildlife-${id}-focus`,'Repérer',()=>{tableAnimal('wildlife',id);host?.selectPawn(id);}),animalTableButton(`wildlife-${id}-shoot`,'Tirer',()=>combat('shoot'),{disabled:!drafted||animal.state==='dead'}),animalTableButton(`wildlife-${id}-melee`,'Mêlée',()=>combat('melee'),{disabled:!drafted||animal.state==='dead'})];
+   animalTableButton(`wildlife-${id}-focus`,'Repérer',()=>{tableAnimal('wildlife',id);host?.selectPawn(id);}),animalTableButton(`wildlife-${id}-shoot`,'Tirer',gesture=>combat('shoot',gesture),{disabled:!drafted||animal.state==='dead'}),animalTableButton(`wildlife-${id}-melee`,'Mêlée',gesture=>combat('melee',gesture),{disabled:!drafted||animal.state==='dead'})];
   rows.push({id:`wildlife-${id}`,label:actualAnimalName256(animal)??`${animalSpecies(animal.species).label} ${id}`,labelControl:animalName('wildlife',animal,actualAnimalName256(animal)??`${animalSpecies(animal.species).label} ${id}`),value:animalActivity(world,animal),region:'catalogue',compact:true,presentation:'plain',controls});
  }
  if(world.wildlife&&!animals.length)rows.push({id:'wildlife-empty',label:all.length?'Aucun animal ne correspond à la recherche et au filtre.':'Aucun animal sauvage connu.',region:'catalogue',presentation:'plain'});

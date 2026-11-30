@@ -53,7 +53,7 @@ export function appendCryptosleepOptions271(parent:HTMLElement,w:World,pawnId:nu
   button.textContent=option.label+(option.reason?` — ${option.reason}`:'');button.disabled=!option.enabled;
   button.onclick=event=>{
    if(!option.enabled)return;if(event.shiftKey&&Number(w.schemaVersion)<378){actions.report('Le cryptosommeil est un ordre direct ; relâchez Maj.',true);return;}
-   actions.close();const send=(command:CryptosleepCommand271)=>void actions.send(personalOrderCommands378(w,command,queue||event.shiftKey)[0]!).then(()=>actions.report('Ordre de cryptosommeil accepté.')).catch(error=>actions.report(error instanceof Error?error.message:String(error),true));
+   actions.close();const send=(command:CryptosleepCommand271)=>void actions.send(personalOrderCommands378(w,command,event.shiftKey||Number(w.schemaVersion)<386&&queue)[0]!).then(()=>actions.report('Ordre de cryptosommeil accepté.')).catch(error=>actions.report(error instanceof Error?error.message:String(error),true));
    if(option.confirmLast&&option.command.type==='order-enter-cryptosleep'){
     const command=option.command;confirmLastCryptosleep271(parent.ownerDocument,w.pawns.find(p=>p.id===pawnId)?.name??'Ce colon',()=>send({...command,confirmLastColonist:true}));
    }else send(option.command);

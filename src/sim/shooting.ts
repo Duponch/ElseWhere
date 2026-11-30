@@ -10,6 +10,7 @@ import { friendlyFireFactor } from './game-profile.ts';
 import { combatTarget,combatTargetKey,combatTargetSize,hostileTarget,isAnimalTarget,isPawnTarget,type LivingTarget } from './combat-target.ts';
 import { automaticPermission,automaticTarget } from './automatic-combat-state.ts';
 import { cancelMelee } from './melee-state.ts';
+import { interruptDraftWork } from './drafting.ts';
 import { isStunned } from './stun.ts';
 import { assaultTarget,hostileTo,isColonist,distanceSquared } from './affiliation.ts';
 import type { Cell,CommandResult,Pawn,World } from './types.ts';
@@ -76,6 +77,7 @@ export function applyShootingCommand(world:World,command:ShootingCommand,preview
   // Atomic group acceptance. Preserve the captured edge and every cooldown.
   if(preview)return {ok:true};
   for(const {pawn,plan} of plans) {
+    if(world.schemaVersion>=386)interruptDraftWork(world,pawn);
     cancelMelee(pawn);const stance=pawn.shooting?.stance;
     pawn.shooting={order:{targetId:command.targetId,weaponId:plan.weapon.id,startedDowned:plan.target.state==='downed'},stance:stance?.phase==='cooldown'?stance:null};
     pawn.draft!.target=null;pawn.draft!.queue=[];pawn.draft!.lastActiveTick=world.tick;pawn.path=[];

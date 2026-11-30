@@ -19,6 +19,7 @@ interface Callbacks {
   preferObjectCycle(event:PointerEvent):boolean;
   select(gesture:SelectionGesture):void;
   inspect(event:PointerEvent):void;
+  inspectWithShift?():boolean;
   inspectGroup?(event:MouseEvent):boolean;
   /** Core Selector.SelectInsideDragBox; false when the box selected nothing,
    * which falls back to the click under the mouse (SelectUnderMouse). */
@@ -69,7 +70,7 @@ export class PawnSelectionInput {
       const next=current+1,inspect=next===hits.length&&this.callbacks.canInspect(event);
       const pawn=inspect?undefined:hits[next%hits.length];
       if(pawn)this.callbacks.select({ids:[pawn.id],additive:drag.shift,toggle:drag.shift});
-      else if(!drag.shift)this.callbacks.inspect(event);
+      else if(!drag.shift||this.callbacks.inspectWithShift?.())this.callbacks.inspect(event);
     }
     return true;
   }
