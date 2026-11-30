@@ -10,8 +10,8 @@ import {SCHEMA_VERSION,type Structure} from '../src/sim/types.ts';
 
 const building=(kind:string,material='wood',extra:Partial<Structure>={})=>({id:9,kind,x:3,z:3,orientation:0,footprint:'standard',material,...extra}) as unknown as Structure;
 
-test('eight buildings take their Core hit points from schema 311; older schemas keep validating with theirs',()=>{
-  const core:Record<string,number>={fence:40,'fence-gate':20,'pen-marker':100,'table-long':150,'dining-chair':100,'end-table':75,dresser:120,'flower-pot':75};
+test('the corrected Core building catalogue keeps its hit points across later furniture additions',()=>{
+  const core:Record<string,number>={fence:40,'fence-gate':20,'pen-marker':100,'table-long':150,'dining-chair':100,'end-table':75,dresser:120,'flower-pot':75,'table-large':175,'double-bedroll':100,'wall-lamp':35};
   expect([...HP_CHANGED_KINDS311].sort()).toEqual(Object.keys(core).sort());
   // Steel keeps the base value (stuff HP factor 1).
   for(const [kind,hp] of Object.entries(core))expect(structureMaxHp(building(kind,'steel'))).toBe(hp);
