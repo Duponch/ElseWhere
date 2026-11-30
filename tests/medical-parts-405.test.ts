@@ -17,7 +17,7 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import {surgeryCamp} from './helpers/surgery-v192.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
-import type {Command,Structure,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Command,type Structure,type World} from '../src/sim/types.ts';
 
 const roundTrip=(w:World)=>{
   const raw=serializeWorld(w),copy=deserializeWorld(raw);
@@ -40,7 +40,7 @@ function operatingCamp(){
 
 it('migrates 404 by number, rejects future parts there, and fills only existing orbital draw slots',()=>{
   const w=medicalCamp(),old=asOldSchema(serializeWorld(w),404);
-  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":404','"schemaVersion":408'));
+  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":404',`"schemaVersion":${SCHEMA_VERSION}`));
   addMaterial(w,'prosthesis',1,{type:'ground',x:5,z:5},'kidney');
   expect(()=>deserializeWorld(asOldSchema(serializeWorld(w),404))).toThrow(/historical save|404/);
   expect(stationAccepts({kind:'machining-table'},'make-simple-prosthetic-heart')).toBe(true);
