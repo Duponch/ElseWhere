@@ -13,25 +13,32 @@ import { validatePodRescues } from '../src/sim/pod-rescue-save.ts';
 import { createPrisonerState } from '../src/sim/prisoner-state.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { enableAndInitializeWork } from '../src/sim/work-initialization.ts';
-import { SCHEMA_VERSION,TICKS_PER_DAY,type Pawn,type World } from '../src/sim/types.ts';
+import { SCHEMA_VERSION,TICKS_PER_DAY,type World } from '../src/sim/types.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { medicalCamp } from './scenarios/health.ts';
-import { withoutFodderDefaults } from './scenarios/legacy-skills.ts';
+import { historicalPodRescues198 } from './helpers/pod-rescue-v264-fixtures.ts';
 
 type Origin='independent'|'outlander';
-function opened(origin:Origin|'historical'='independent') {
+type Outcome='joined'|'left';
+function opened(outcome:Outcome='joined',origin:Origin|'historical'='independent') {
   const w=medicalCamp();
   expect(resolveSelectedPodRescue(w,187)).toBe(true);
   if(origin==='historical')delete w.podRescues!.pending!.origin;
   else w.podRescues!.pending!.origin=origin;
-  w.tick=w.podRescues!.pending!.openAt;advancePodRescues(w);
+  const at=w.podRescues!.pending!.openAt;
+  stepWorld(w,at-w.tick-1);
+  // Choose a declared next Thing ID before birth so the capsule creates its
+  // actual human and possessions under that identity on the natural tick.
+  const id=Array.from({length:128},(_,i)=>w.nextId+i).find(id=>(podRescueIdentityRoll(id)<.5)===(outcome==='joined'));
+  expect(id).toBeDefined();w.nextId=id!;
+  stepWorld(w);
   const p=w.pawns.find(p=>p.podRescue)!;
-  expect(p).toBeDefined();return {w,p,incident:w.podRescues!.incidents[0]!};
+  expect(p?.id).toBe(id);expect(w.tick).toBe(at);return {w,p,incident:w.podRescues!.incidents[0]!};
 }
 /** Explicit post-treatment checkpoint. Existing pod-rescue-care tests exercise
  * the actual pickup, deposit and treatment; these cases isolate affiliation. */
-function mobile(origin:Origin|'historical'='independent') {
-  const fixture=opened(origin),{w,p}=fixture;
+function mobile(outcome:Outcome='joined',origin:Origin|'historical'='independent') {
+  const fixture=opened(outcome,origin),{w,p}=fixture;
   p.podRescue!.admittedAt=w.tick;
   p.health=createMedicalRecord(w.tick);
   p.health.injuries.push({id:1,part:'torso',kind:'bruise',severity:HP_UNIT,bornAt:w.tick,tended:500});
@@ -40,14 +47,6 @@ function mobile(origin:Origin|'historical'='independent') {
   expect(medicalRestNeeded(p)).toBe(true);
   expect(podRescueOutdoorDanger(w,p)).toBe(false);
   return fixture;
-}
-/** Select an identity for a branch, without reproducing the hash algorithm. */
-function identity(w:World,p:Pawn,outcome:'joined'|'left'):void {
-  const previous=p.id;
-  const id=Array.from({length:128},(_,i)=>w.nextId+i).find(id=>(podRescueIdentityRoll(id)<.5)===(outcome==='joined'));
-  expect(id).toBeDefined();p.id=id!;w.nextId=Math.max(w.nextId,p.id+1);
-  w.podRescues!.incidents[0]!.pawnId=p.id;
-  for(const item of w.piles)if('pawnId' in item.owner&&item.owner.pawnId===previous)item.owner.pawnId=p.id;
 }
 function hot(w:World):void {
   w.heatwaves={profile:'camp-heat-v1',rng:1,nextAt:w.tick+10000,serial:1,
@@ -74,7 +73,7 @@ test('new capsule origin is local, deterministic and preserved through staging a
 });
 
 test('admission and a real physiological relèvement are required before automatic affiliation',()=>{
-  const {w,p,incident}=opened();identity(w,p,'joined');
+  const {w,p,incident}=opened();
   reconcilePodRescueResults(w);expect(incident.decision).toBeUndefined();
   p.podRescue!.admittedAt=w.tick;reconcilePodRescueResults(w);
   expect(incident.decision).toBeUndefined();expect(p.state).toBe('downed');
@@ -85,13 +84,13 @@ test('admission and a real physiological relèvement are required before automat
 });
 
 test('a mobile independent person without a completed rescue remains foreign',()=>{
-  const {w,p,incident}=mobile();identity(w,p,'joined');delete p.podRescue!.admittedAt;
+  const {w,p,incident}=mobile();delete p.podRescue!.admittedAt;
   const rng=w.rng;reconcilePodRescueResults(w);
   expect(incident.decision).toBeUndefined();expect(p.faction).toBe('outlanders');expect(w.rng).toBe(rng);
 });
 
 test('joining preserves the actual person, possessions, personality and unfinished medical recovery',()=>{
-  const {w,p,incident}=mobile();identity(w,p,'joined');
+  const {w,p,incident}=mobile();
   const bed=fixtureBuilding(w,'bed',p.x,p.z);Object.assign(bed,{medical:true});
   p.need={kind:'sleep',phase:'sleep',bedId:bed.id,target:{x:p.x,z:p.z},medical:'bedrest'};p.state='resting';
   const need=p.need;
@@ -116,7 +115,7 @@ test('joining preserves the actual person, possessions, personality and unfinish
 });
 
 test('a refusal is final while existing care and physical departure remain available',()=>{
-  const {w,p,incident}=mobile();identity(w,p,'left');
+  const {w,p,incident}=mobile('left');
   reconcilePodRescueResults(w);
   expect(incident.decision).toEqual({at:w.tick,outcome:'left',admittedAt:w.tick});expect(incident.result).toBeUndefined();
   expect(p.faction).toBe('outlanders');expect(isCarePatient(p)).toBe(true);expect(medicalRestNeeded(p)).toBe(true);
@@ -130,7 +129,7 @@ test('a refusal is final while existing care and physical departure remain avail
 });
 
 test('identity determines the safe-temperature outcome independently of world RNG and replay',()=>{
-  const {w,p,incident}=mobile();identity(w,p,'left');
+  const {w,p,incident}=mobile('left');
   const copy=structuredClone(w),rng=w.rng;copy.rng=(rng^0x13579bdf)>>>0||1;
   const copyRng=copy.rng;reconcilePodRescueResults(w);reconcilePodRescueResults(copy);
   expect(copy.podRescues!.incidents[0]!.decision).toEqual(incident.decision);
@@ -139,7 +138,7 @@ test('identity determines the safe-temperature outcome independently of world RN
 
 test('dangerous exterior heat or cold lets an eligible identity join without a world RNG draw',()=>{
   for(const weather of [hot,cold]) {
-    const {w,p,incident}=mobile();identity(w,p,'left');weather(w);
+    const {w,p,incident}=mobile('left');weather(w);
     expect(podRescueOutdoorDanger(w,p)).toBe(true);
     const rng=w.rng;reconcilePodRescueResults(w);
     expect(incident.decision!.outcome).toBe('joined');expect(p.faction).toBe('colony');expect(w.rng).toBe(rng);
@@ -148,21 +147,19 @@ test('dangerous exterior heat or cold lets an eligible identity join without a w
 
 test('old capsules and foreign-faction capsules never acquire the new joining decision',()=>{
   for(const origin of ['historical','outlander'] as const) {
-    const {w,p,incident}=mobile(origin);identity(w,p,'joined');hot(w);reconcilePodRescueResults(w);
+    const {w,p,incident}=mobile('joined',origin);hot(w);reconcilePodRescueResults(w);
     expect(incident.decision).toBeUndefined();expect(incident.result).toBeUndefined();
     expect(p.faction).toBe('outlanders');expect(p.podRescue).toBeDefined();
   }
-  const old=withoutFodderDefaults(medicalCamp());
-  for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='nutrient-paste-meal');
-  old.schemaVersion=198 as World['schemaVersion'];
-  expect(resolveSelectedPodRescue(old,187)).toBe(true);expect(old.podRescues!.pending!.origin).toBeUndefined();
+  const [old]=historicalPodRescues198();
+  expect(old.schemaVersion).toBe(198);expect(old.podRescues!.pending!.origin).toBeUndefined();
   const migrated=deserializeWorld(JSON.stringify(old));expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
   expect(migrated.podRescues).toEqual(old.podRescues);
 });
 
 test('death and captivity resolve their existing outcomes before any joining decision',()=>{
   for(const terminal of ['dead','captured'] as const) {
-    const {w,p,incident}=mobile();identity(w,p,'joined');
+    const {w,p,incident}=mobile();
     if(terminal==='dead'){p.state='dead';p.health!.death={tick:w.tick,cause:'trauma'};}
     else p.prisoner=createPrisonerState(w,p);
     reconcilePodRescueResults(w);
@@ -171,7 +168,7 @@ test('death and captivity resolve their existing outcomes before any joining dec
 });
 
 test('carried people and unfinished captured movement cannot change affiliation mid-transport',()=>{
-  const {w,p,incident}=mobile();identity(w,p,'joined');
+  const {w,p,incident}=mobile();
   expect(startTravel(w,p,{x:p.x+1,z:p.z})).toBe(true);
   const carrier=w.pawns[0]!;carrier.rescue={patientId:p.id,bedId:1,phase:'carry'};
   reconcilePodRescueResults(w);expect(incident.decision).toBeUndefined();
@@ -182,7 +179,7 @@ test('carried people and unfinished captured movement cannot change affiliation 
 
 test('save and load before and after the decision preserve a single identity and issue',()=>{
   for(const outcome of ['joined','left'] as const) {
-    const {w,p,incident}=mobile();identity(w,p,outcome);
+    const {w,p,incident}=mobile(outcome);
     const restored=deserializeWorld(serializeWorld(w));
     reconcilePodRescueResults(w);reconcilePodRescueResults(restored);expect(restored).toEqual(w);
     const after=deserializeWorld(serializeWorld(w)),committed=structuredClone(after);
@@ -193,7 +190,7 @@ test('save and load before and after the decision preserve a single identity and
 });
 
 test('the existing snapshot decoder applies the affiliation delta with the same actor and possessions',()=>{
-  const {w,p,incident}=mobile();identity(w,p,'joined');
+  const {w,p,incident}=mobile();
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   expect(decoder.adopt(structuredClone(encoder.encode(w,0,1))).status).toBe('applied');
   const items=structuredClone(w.piles);reconcilePodRescueResults(w);
@@ -207,7 +204,7 @@ test('the existing snapshot decoder applies the affiliation delta with the same 
 });
 
 test('a joined incident is history and does not require its person to stay on this map',()=>{
-  const {w,p,incident}=mobile();identity(w,p,'joined');reconcilePodRescueResults(w);
+  const {w,p,incident}=mobile();reconcilePodRescueResults(w);
   const committed=structuredClone(incident);
   w.pawns=w.pawns.filter(q=>q!==p);w.piles=w.piles.filter(item=>!('pawnId' in item.owner&&item.owner.pawnId===p.id));
   expect(validatePodRescues(w,SCHEMA_VERSION,ids(w))).toEqual([]);
@@ -215,7 +212,7 @@ test('a joined incident is history and does not require its person to stay on th
 });
 
 test('the joined person accepts colonial orders and continues through ordinary ticks after save/reload',()=>{
-  const {w,p,incident}=mobile();identity(w,p,'joined');reconcilePodRescueResults(w);
+  const {w,p,incident}=mobile();reconcilePodRescueResults(w);
   expect(applyCommand(w,{type:'priority',pawnId:p.id,work:'haul',value:1}).ok).toBe(true);
   expect(applyCommand(w,{type:'draft',pawnIds:[p.id],enabled:true}).ok).toBe(true);
   const restored=deserializeWorld(serializeWorld(w));
