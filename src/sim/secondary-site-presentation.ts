@@ -5,6 +5,7 @@ import {MAX_WILDLIFE} from './wildlife-state.ts';
 import { captureHumanOwners } from './human-owners.ts';
 import { campaignAuthority,otherCampaignMap,selectedMap } from './secondary-site-context.ts';
 import { validExpeditionOrigin } from './secondary-site-save.ts';
+import { CAMPAIGN_FIELDS } from './secondary-site-state.ts';
 import type { World } from './types.ts';
 import type { RelationshipPerson } from './relationship-state.ts';
 import {activeThreat} from './affiliation.ts';
@@ -35,6 +36,7 @@ export function otherMapIncidents(world:World):CampaignIncident[] {
 }
 
 const projections=new WeakMap<World,{source:World;view:World}>();
+const sharedCampaignFields=new Set<string>(CAMPAIGN_FIELDS);
 /** Publish the selected genuine map, plus cross-map KNOWLEDGE only. Inactive
  * terrain/resources/jobs/piles never enter its snapshots or per-frame render.
  * Switching source creates a new stable projection, using the existing epoch
@@ -45,7 +47,9 @@ export function campaignPresentation(world:World):World {
   const source=selectedMap(root);let cached=projections.get(root);
   if(!cached||cached.source!==source){cached={source,view:{} as World};projections.set(root,cached);}
   const target=cached.view as unknown as Record<string,unknown>;
-  const keys=new Set(Object.keys(source).filter(k=>!['secondarySite','campaignPeople','campaignMap'].includes(k)));
+  // A forwarding accessor on the legacy secondary view does not establish ownership.
+  const keys=new Set(Object.keys(source).filter(k=>k!=='secondarySite'&&k!=='campaignPeople'&&k!=='campaignMap'
+    &&(source===root||!sharedCampaignFields.has(k)||Object.hasOwn(root,k))));
   for(const key of Object.keys(target))if(!keys.has(key))delete target[key];
   for(const key of keys)target[key]=(source as unknown as Record<string,unknown>)[key];
   const other=otherCampaignMap(source)!;

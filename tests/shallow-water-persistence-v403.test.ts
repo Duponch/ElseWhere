@@ -30,6 +30,17 @@ test('current full/delta retains literal shallow water and old full/delta cannot
  expect(serializeWorld(deserializeWorld(JSON.stringify(w)))).toBe(serializeWorld(w));
 });
 
+test('the actual secondary view of a 253 campaign publishes the same terrain without future shared ownership',()=>{
+ const history=historicalSmallMaps253();history.secondarySite!.selected=true;
+ const published=campaignPresentation(history);
+ expect(published.campaignMap).toMatchObject({active:'secondary'});
+ expect(published.tiles).toBe(history.secondarySite!.map.tiles);
+ expect(Object.hasOwn(published,'escapedShips298')).toBe(false);
+ const packet=structuredClone(new SnapshotEncoder().encode(published,0,0)),adopted=new SnapshotDecoder().adopt(packet);
+ expect(adopted.status,'reason' in adopted?adopted.reason:undefined).toBe('applied');
+ if(adopted.status==='applied')expect(adopted.world.tiles).toEqual(history.secondarySite!.map.tiles);
+});
+
 test('unchanged shallow tile still rejects a newly unsupported building or plant owner; malformed floor/snow and deep-water bridge are refused',()=>{
  const w=bridgeWorkshopV387(32).world,i=16*w.width+16;w.tiles[i]={terrain:'water-shallow'};const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();expect(decoder.adopt(structuredClone(encoder.encode(w,0,0))).status).toBe('applied');
  w.structures.push({id:w.nextId++,kind:'power-conduit',x:16,z:16,orientation:0,footprint:'standard',material:'steel'});expect(decoder.adopt(structuredClone(encoder.encode(w,0,0))).status).toBe('resync');
