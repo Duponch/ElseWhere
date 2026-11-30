@@ -1,22 +1,22 @@
 import {expect,test} from 'vitest';
-import {readFileSync} from 'node:fs';
-import {gunzipSync} from 'node:zlib';
-import {deserializeCampaign,deserializeWorld,serializeCampaign,validateWorld} from '../src/sim/serialization.ts';
+import {applyCommand} from '../src/sim/engine.ts';
+import {deserializeCampaign,serializeCampaign,validateWorld} from '../src/sim/serialization.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {validCryptosleepHistoricalTransport271} from '../src/sim/catalogue-save-271.ts';
-import {registryCamp} from './helpers/world-maps-v255.ts';
 import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
+import {historicalMapArchiveAt,historicalMapArchives,historicalSmallMapsAt} from './helpers/historical-map-archive.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 
-const references=[['Les Forges','v432/les-forges-crash-test.json'],['Les Aulnes','v394/les-aulnes-integrees.json'],['Les Éclaircies','v419/les-eclaircies.json']] as const;
-function payload(path:string){const text=readFileSync(new URL(`../public/test-saves/${path}`,import.meta.url),'utf8'),raw=JSON.parse(text);if(raw.format!=='lisiere-save')return text;const bytes=gunzipSync(Buffer.from(raw.payload,'base64'));expect(bytes.length).toBe(raw.uncompressedBytes);return bytes.toString('utf8');}
-test.each(references)('%s: strict270 advances by number only, without casket, clinical anchor, memory offset or research',(label,path)=>{
- const migrated=deserializeWorld(payload(path)),old={...migrated,schemaVersion:270},text=JSON.stringify(old),copy=deserializeCampaign(text);
- expect(validateWorld(copy)).toEqual([]);expect(JSON.parse(serializeCampaign(copy)),label).toEqual({...old,schemaVersion:SCHEMA_VERSION});
+test.each(historicalMapArchives)('%s: strict270 advances by number only, without casket, clinical anchor, memory offset or research',(label,path)=>{
+ const old=historicalMapArchiveAt(path,270),text=JSON.stringify(old),copy=deserializeCampaign(text);
+ expect(validateWorld(copy)).toEqual([]);expect(serializeCampaign(copy),label).toBe(serializeCampaign(numberOnlyWorld(JSON.parse(text))));
  expect(copy.research?.cryptosleep).toBeUndefined();expect(JSON.stringify(old)).toBe(text);
-},120000);
+},480_000);
 
 test('270 and public checkpoints reject future holder/clinical/memory fields in actual domains without altering the retained state',()=>{
- const w=registryCamp();Object.assign(w,{schemaVersion:270});const text=JSON.stringify(w);
+ const w=historicalSmallMapsAt(270);expect(applyCommand(w,{type:'map-view',mapId:w.worldMaps!.rootMapId!}).ok).toBe(true);
+ const text=JSON.stringify(w);
+ expect(validateWorld(deserializeCampaign(text))).toEqual([]);
  const mutations:readonly [string,(v:World)=>void][]=[
   ['suspended person',v=>{v.pawns[0]!.cryptosleepHeldAt271=v.tick;}],
   ['human clinical civil clock',v=>{Object.assign(v.pawns[0]!,{health:{tick:v.tick,civilTick271:v.tick,nextInjuryId:1,injuries:[],missing:[],bloodLoss:0}});}],

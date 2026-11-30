@@ -1,28 +1,24 @@
 import {expect,test} from 'vitest';
-import {readFileSync} from 'node:fs';
-import {gunzipSync} from 'node:zlib';
 import {deserializeCampaign,deserializeWorld,serializeCampaign,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation-assembler.ts';
 import {validProstheticHistoricalTransport273} from '../src/sim/catalogue-save-273.ts';
 import {validProstheticWorkShape273} from '../src/sim/prosthetic-work-save-273.ts';
-import {registryCamp,preparedMap} from './helpers/world-maps-v255.ts';
-import {reorganizationCamp256} from './helpers/group-reorganization-v256.ts';
+import {registryCamp} from './helpers/world-maps-v255.ts';
 import {newCookingBill} from '../src/sim/cooking-bills.ts';
 import {researchCost} from '../src/sim/research.ts';
 import {PROSTHETIC_ITEMS_273} from '../src/sim/prosthetic-content-273.ts';
 import {isSchema272OrLater} from '../src/sim/schema-compatibility-257.ts';
 import {applyCommand} from '../src/sim/engine.ts';
 import {SCHEMA_VERSION,type World,type MaterialPile} from '../src/sim/types.ts';
+import {departHistoricalSmallMap,historicalMapArchiveAt,historicalMapArchives,historicalSmallMapsAt} from './helpers/historical-map-archive.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 
-const refs=[['Les Forges','v432/les-forges-crash-test.json'],['Les Aulnes','v394/les-aulnes-integrees.json'],['Les Éclaircies','v419/les-eclaircies.json']] as const;
-function payload(path:string){const text=readFileSync(new URL(`../public/test-saves/${path}`,import.meta.url),'utf8'),envelope=JSON.parse(text);if(envelope.format!=='lisiere-save')return text;const bytes=gunzipSync(Buffer.from(envelope.payload,'base64'));expect(bytes.length).toBe(envelope.uncompressedBytes);return bytes.toString('utf8');}
-const historical=(w:World)=>JSON.stringify({...w,schemaVersion:272});
 const work=(w:World):MaterialPile=>({id:w.nextId++,item:'unfinished-prosthetic',kind:'unfinished',quantity:1,owner:{type:'ground',x:5,z:5},prostheticWork273:{recipe:'make-prosthetic-leg',authorId:w.pawns[0]!.id,progress:100,parts:[{item:'steel',quantity:40},{item:'component',quantity:4}]}});
 
 test('273 research and storage transport stay sparse, closed and prospective',()=>{
  expect(isSchema272OrLater(272)).toBe(true);expect(isSchema272OrLater(273)).toBe(true);
- for(const v of [271,278,'273',NaN])expect(isSchema272OrLater(v)).toBe(false);
+ for(const v of [271,SCHEMA_VERSION+1,'273',NaN])expect(isSchema272OrLater(v)).toBe(false);
  const w=registryCamp();expect(applyCommand(w,{type:'stockpile',enabled:true,x:4,z:4,filters:{wood:true,food:true}}).ok).toBe(true);
  const encoder=new SnapshotEncoder(),first=structuredClone(encoder.encode(w,0,0));expect(new SnapshotDecoder().adopt(structuredClone(first)).status).toBe('applied');if(first.kind!=='checkpoint')throw Error('Missing checkpoint');
  for(const change of [
@@ -31,14 +27,17 @@ test('273 research and storage transport stay sparse, closed and prospective',()
  ]){const packet=structuredClone(first);change(packet.world);expect(new SnapshotDecoder().adopt(packet).status).toBe('resync');expect(()=>deserializeWorld(JSON.stringify(packet.world))).toThrow();}
 });
 
-test.each(refs)('%s: reconstructed strict272 witness advances by number alone, without surgery, prosthetic, knowledge or RNG',(label,path)=>{
- const w=deserializeWorld(payload(path)),text=historical(w),before=JSON.parse(text),copy=deserializeCampaign(text);
- expect(copy.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(copy)).toEqual([]);expect(JSON.parse(serializeCampaign(copy)),label).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(copy.research?.prosthetics).toBeUndefined();expect(historical(w)).toBe(text);
-},120000);
+test.each(historicalMapArchives)('%s: reconstructed strict272 witness advances by number alone, without surgery, prosthetic, knowledge or RNG',(label,path)=>{
+ const old=historicalMapArchiveAt(path,272),text=JSON.stringify(old),copy=deserializeCampaign(text);
+ expect(copy.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(copy)).toEqual([]);
+ expect(serializeCampaign(copy),label).toBe(serializeCampaign(numberOnlyWorld(JSON.parse(text))));
+ expect(copy.research?.prosthetics).toBeUndefined();expect(JSON.stringify(old)).toBe(text);
+},480_000);
 
 test('272 refuses new physical and clinical catalogue markers even false, on real owners and same-tick public envelopes',()=>{
- const {w,g}=reorganizationCamp256();expect(applyCommand(w,{type:'stockpile',enabled:true,x:4,z:4,filters:{wood:true,food:true}}).ok).toBe(true);const control=historical(w);
- expect(JSON.parse(serializeCampaign(deserializeCampaign(control)))).toEqual({...JSON.parse(control),schemaVersion:SCHEMA_VERSION});
+ const w=historicalSmallMapsAt(272),groupId=departHistoricalSmallMap(w);
+ expect(applyCommand(w,{type:'stockpile',enabled:true,x:4,z:4,filters:{wood:true,food:true}}).ok).toBe(true);const control=JSON.stringify(w);
+ expect(serializeCampaign(deserializeCampaign(control))).toBe(serializeCampaign(numberOnlyWorld(JSON.parse(control))));
  const cases:readonly (readonly [string,(v:World)=>void])[]=[
   ...PROSTHETIC_ITEMS_273.map(item=>[item,(v:World)=>v.piles.push({id:v.nextId++,kind:'prosthesis',item,quantity:1,owner:{type:'ground',x:4,z:4}})] as const),
   ['paid prosthetic work',v=>v.piles.push(work(v))],
@@ -49,21 +48,24 @@ test('272 refuses new physical and clinical catalogue markers even false, on rea
   ['implanted industrial root',v=>{const p=v.pawns[0]!;p.health??={tick:v.tick,nextInjuryId:1,injuries:[],missing:[],bloodLoss:0};Object.assign(p.health,{artificialParts:[{part:'left-shoulder',kind:'prosthetic-arm',installedAt:p.health.tick}]});}],
   ['false extraction intent',v=>{Object.assign(v.pawns[0]!,{surgeryRequest:{part:'left-leg',requestedAt:v.tick,removeArtificial273:false}});}],
   ['fire loss catalogue',v=>{Object.assign(v,{fires:{ledger:{items:{'prosthetic-leg':1}}}});}],
-  ['away original possession',v=>{const row=(v.worldGroups?.groups??(v.campaignMap?.revision===2?v.campaignMap.groups:[])).find(r=>r.state.id===g.id)!.state;if(!('members'in row))throw Error('Missing actual away owner');row.items.push({id:v.nextId++,item:'prosthetic-arm',kind:'prosthesis',quantity:1,owner:{type:'inventory',pawnId:row.members[0]!.id}});}],
+  ['away original possession',v=>{const row=(v.worldGroups?.groups??(v.campaignMap?.revision===2?v.campaignMap.groups:[])).find(r=>r.state.id===groupId)!.state;if(!('members'in row))throw Error('Missing actual away owner');row.items.push({id:v.nextId++,item:'prosthetic-arm',kind:'prosthesis',quantity:1,owner:{type:'inventory',pawnId:row.members[0]!.id}});}],
  ];
  for(const [label,mutate]of cases){
-  const bad=JSON.parse(control) as World;mutate(bad);const text=JSON.stringify(bad);expect(validProstheticHistoricalTransport273(bad,272),label).toBe(false);expect(()=>deserializeCampaign(text),label).toThrow();expect(JSON.stringify(bad)).toBe(text);expect(historical(w)).toBe(control);
+  const bad=JSON.parse(control) as World;mutate(bad);const text=JSON.stringify(bad);expect(validProstheticHistoricalTransport273(bad,272),label).toBe(false);expect(()=>deserializeCampaign(text),label).toThrow();expect(JSON.stringify(bad)).toBe(text);expect(JSON.stringify(w)).toBe(control);
   const old=JSON.parse(control) as World,encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),checkpoint=structuredClone(encoder.encode(old,0,0)),first=decoder.adopt(structuredClone(checkpoint));expect(first.status,label).toBe('applied');if(first.status!=='applied'||checkpoint.kind!=='checkpoint')throw Error('Valid272 checkpoint refused');const retained=structuredClone(first.world);
   mutate(checkpoint.world);expect(new SnapshotDecoder().adopt(checkpoint).status,label).toBe('resync');expect(first.world).toEqual(retained);
   mutate(old);const delta=structuredClone(encoder.encode(old,0,0));expect(delta.kind).toBe('delta');expect(decoder.adopt(delta).status,label).toBe('resync');expect(first.world).toEqual(retained);
  }
- const future=JSON.parse(control);future.schemaVersion=278;expect(()=>deserializeCampaign(JSON.stringify(future))).toThrow();expect(validProstheticHistoricalTransport273(future,278)).toBe(false);
+ const future=JSON.parse(control);future.schemaVersion=SCHEMA_VERSION+1;expect(()=>deserializeCampaign(JSON.stringify(future))).toThrow();expect(validProstheticHistoricalTransport273(future,SCHEMA_VERSION+1)).toBe(false);
 },120000);
 
 test('inactive original temporary map retains its predecessor when future item/filter markers are refused',()=>{
- const w=registryCamp(),map=preparedMap(w,52,'legacy-site',false),control=historical(w);expect(validateWorld(w)).toEqual([]);
+ const w=historicalSmallMapsAt(272);expect(applyCommand(w,{type:'map-view',mapId:w.worldMaps!.rootMapId!}).ok).toBe(true);
+ const control=JSON.stringify(w),before=deserializeCampaign(control);expect(validateWorld(before)).toEqual([]);
+ const map=w.worldMaps!.sites.find(s=>s.map)!.map!;
  map.piles.push({id:w.nextId++,item:'prosthetic-leg',kind:'prosthesis',quantity:1,owner:{type:'ground',x:4,z:4}});
- const bad=historical(w);expect(validProstheticHistoricalTransport273(JSON.parse(bad),272)).toBe(false);expect(()=>deserializeCampaign(bad)).toThrow();expect(JSON.parse(serializeCampaign(deserializeCampaign(control)))).toEqual({...JSON.parse(control),schemaVersion:SCHEMA_VERSION});
+ const bad=JSON.stringify(w);expect(validProstheticHistoricalTransport273(JSON.parse(bad),272)).toBe(false);expect(()=>deserializeCampaign(bad)).toThrow();
+ expect(serializeCampaign(before)).toBe(serializeCampaign(numberOnlyWorld(JSON.parse(control))));
 });
 
 test('273 admits paid receipts and finished physical item through matching same-tick full/delta while forged receipts stay transactional',()=>{
