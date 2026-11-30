@@ -4,12 +4,14 @@ import { generateWorld } from '../src/sim/generation.ts';
 import { generatePlanet,tileCoordinates } from '../src/sim/planet-generation.ts';
 import { resolveSite } from '../src/sim/site.ts';
 import { deserializeWorld,serializeWorld } from '../src/sim/serialization.ts';
-import { adoptSiteClimate,adoptStartingSiteClimate,automaticStartDay,climateDate,climateOriginAtAdoption,climateTick,
+import { adoptStartingSiteClimate,automaticStartDay,climateDate,climateOriginAtAdoption,climateTick,
   planetTileClimateDefinition,seasonalAmplitude,seasonalOutdoorTemperature,siteClimateDefinition,startingSiteClimateOrigin,
   TEMPERATE_CLIMATE,TICKS_PER_YEAR,validClimateDefinition,type ClimateDefinition } from '../src/sim/site-climate.ts';
 import { validSiteClimate } from '../src/sim/site-climate-save.ts';
 import type { World } from '../src/sim/types.ts';
-import {SCHEMA_VERSION} from '../src/sim/types.ts';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {numberOnlyWorld} from './scenarios/old-schema';
 
 function fixture(latitude=22.21,meanTemperature=16.2):World {
   const world=generateWorld(42,16,16);
@@ -115,10 +117,14 @@ describe('climat prospectif de la vraie tuile de départ',()=>{
 });
 
 describe('conservation des climats historiques',()=>{
+  function historicalClimate():{adopted:string;bare:string}{
+    return JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/legacy-site-climate-229.json.gz',import.meta.url))).toString('utf8'));
+  }
   it('conserve exactement rev1 et le monde 229 pendant migration et continuation',()=>{
-    const world=generateWorld(72,16,16);world.tick=17234;expect(adoptSiteClimate(world)).toBe(true);
-    const historical={...world,schemaVersion:229},resumed=deserializeWorld(JSON.stringify(historical));
-    expect(resumed).toEqual({...historical,schemaVersion:SCHEMA_VERSION});
+    const raw=historicalClimate().adopted,world=JSON.parse(raw) as World,resumed=deserializeWorld(raw);
+    expect(world.schemaVersion).toBe(229);expect(world.tick).toBe(17234);
+    expect(resumed).toEqual(numberOnlyWorld(JSON.parse(raw)));
+    expect(resumed.climate).toEqual(world.climate);
     expect(validSiteClimate(world.climate,229,world)).toBe(true);expect(validSiteClimate(resumed.climate,230,resumed)).toBe(true);
     expect(siteClimateDefinition(resumed)).toBe(TEMPERATE_CLIMATE);
     expect(resumed.climate!.calendarOrigin).toBe(climateOriginAtAdoption(world,17234));
@@ -130,8 +136,9 @@ describe('conservation des climats historiques',()=>{
   });
 
   it('ne crée aucun climat ni globe pendant migration d’un monde 229 non adopté',()=>{
-    const world=generateWorld(73,16,16),historical={...world,schemaVersion:229};
-    const resumed=deserializeWorld(JSON.stringify(historical));expect(resumed).toEqual({...historical,schemaVersion:SCHEMA_VERSION});
+    const raw=historicalClimate().bare,world=JSON.parse(raw),resumed=deserializeWorld(raw);
+    expect(world.schemaVersion).toBe(229);expect(resumed).toEqual(numberOnlyWorld(world));
+    expect(resumed.rng).toBe(world.rng);
     expect(resumed.climate).toBeUndefined();expect(resumed.planet).toBeUndefined();
   });
 });
