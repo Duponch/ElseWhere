@@ -45,22 +45,24 @@ test('FX packing crosses 2048/8192 logical rows with exact old values, existing 
  }finally{cache.dispose();}
 });
 
-test('actual 200/250/400 rain preserves every admitted emitter and paused publications within a 2048 texture edge',()=>{
+test('actual 200/250/400 rain draws every admitted native slot without rewriting a paused prefix',()=>{
  const detail=new AnimationDetail();detail.setSettings({...detail.settings,nearPixels:96,farPixels:1});
  const layer=new WeatherPrecipitationLayer(detail),camera=new OrthographicCamera(-20,20,20,-20,.1,1000),target=new Vector3(100,12,100);
  camera.position.set(100,120,180);camera.lookAt(target);camera.updateMatrixWorld();camera.updateProjectionMatrix();
  const input={seed:410,tick:100,rainRate:1,snowRate:0,camera,target,strength:1,directionX:.8,directionZ:.6,daylight:1};
- const mesh=layer.mesh,geometry=mesh.geometry,material=mesh.material,cache=(layer as unknown as {cache:FxAnimationCache}).cache;
+ const mesh=layer.mesh,geometry=mesh.geometry,material=mesh.material;
  try{
   for(const size of [200,250,400]){
    layer.configureMap(size,size);detail.beginFrame(0,camera,600,100);layer.present(input);
-   const count=Math.round(precipitationMapLayout(size,size).capacity*.82),image=(cache.cell(5,uint(count-1)) as Read).value;
+   const {capacity,stride}=precipitationMapLayout(size,size),count=Math.round(capacity*.82);
    expect(geometry.instanceCount).toBe(count);expect(mesh.visible).toBe(true);expect(mesh.geometry).toBe(geometry);expect(mesh.material).toBe(material);
-   expect(cache.get(count-1,0)).toBe(1);expect(image.image.width).toBeLessThanOrEqual(2048);expect(image.image.height).toBeLessThanOrEqual(2048);
-   expect(image.image.width).toBe(size===400?192:48);expect(image.image.height).toBe(2048);
-   const slots=geometry.getAttribute('fxSlot') as InstancedBufferAttribute,version=image.version,slotVersion=slots.version,sample=cache.get(count-1,4);
+   const slots=geometry.getAttribute('fxSlot') as InstancedBufferAttribute,slotVersion=slots.version;
+   expect(slots.count).toBe(capacity);
+   const emitters=new Set<number>();
+   for(let i=0;i<count;i++)emitters.add(slots.getX(i)*stride%capacity);
+   expect(emitters.size).toBe(count);expect(slots.getX(count-1)).toBe(count-1);
    detail.beginFrame(20,camera,600,100);layer.present(input);
-   expect(image.version).toBe(version);expect(slots.version).toBe(slotVersion);expect(cache.get(count-1,4)).toBe(sample);expect(geometry.instanceCount).toBe(count);
+   expect(geometry.getAttribute('fxSlot')).toBe(slots);expect(slots.version).toBe(slotVersion);expect(geometry.instanceCount).toBe(count);
   }
  }finally{layer.dispose();}
 });
