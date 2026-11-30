@@ -1,3 +1,4 @@
+import {followMaster407} from './animal-master-follow-407.ts';
 import { finishCarrierDepartures390, processCarrier390 } from './visitor-carriers-390.ts';
 import {advanceRopes377,isLeadSchema377} from './animal-leading-377.ts';
 import {markActorRecordSource297} from './actor-record-source-297.ts';
@@ -457,6 +458,8 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     if(processHiveWander256(world,a,n,()=>{if(searches>=1)return false;searches++;return true;}))continue;
     // Schema 350: a tame animal may go and nuzzle a colonist (before hauling, as in Core).
     if(!medicalRest&&!a.haul&&!a.confusion&&processNuzzle350(world,a,{policy:readArea(a),takeSearch:takeHaulSearch,route:goals=>n.route(a,goals),random:()=>wildlifeRandom(s)}))continue;
+    if(!medicalRest&&!a.confusion&&(a.training?.followDrafted407||a.training?.followFieldwork407)
+      &&followMaster407(world,a,insideArea,takeHaulSearch,goals=>n.route(a,goals)))continue;
     if(!medicalRest&&animalHaulAvailable282(world,a,night)&&hauling.start(a,n,takeHaulSearch))continue;
     const falloutWander=toxicFalloutActive294(world)?processAnimalFalloutShelter294(world,a,{nav:n,canSearch:()=>searches<1,takeSearch:takeHaulSearch,startJob:()=>notifyDuckFlightJob256(world,a,'GotoWander',()=>wildlifeRandom(s)),move:()=>{moveAnimal(world,a,n.step,body.capacities.moving,n.geometry);}}):0;
     if(falloutWander===1)continue;

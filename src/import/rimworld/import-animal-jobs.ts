@@ -141,7 +141,7 @@ export function importAnimalJobs(ctx:ImportContext):void {
   if(job==='Mate'){
    const target=ref(n,'jobs/curJob/targetA'),female=target!==undefined?byId.get(target):undefined;
    if(a.sex!=='male'||!a.domestic||a.ageTicks<adultAgeTicks(a.species)||!female||female.sex!=='female'||!female.domestic||female.species!==a.species||
-    female.state==='dead'||female.state==='downed'||female.state==='sleeping'||female.pregnancy||female.ageTicks<adultAgeTicks(female.species)||claimedMates.has(female.id)){
+    female.state==='dead'||female.state==='downed'||female.state==='sleeping'||female.pregnancy||female.ageTicks<adultAgeTicks(female.species)||w.schemaVersion<407&&claimedMates.has(female.id)){
     failure(job,'Partenaire vivant, disponible ou de même espèce non représentable.');continue;
    }
    const index=num(n,'jobs/curDriver/curToilIndex'),left=num(n,'jobs/curDriver/ticksLeftThisToil');
@@ -151,10 +151,14 @@ export function importAnimalJobs(ctx:ImportContext):void {
    // The real animal-life kernel owns the approach, and it will compute the
    // precise route on the first actual simulation boundary. No path guessed.
    a.path=[];a.state='idle';a.nextDecision=w.tick;
-   if(female.wander?.job?.kind==='goto'||female.wander?.job?.kind==='wait')delete female.wander.job;
-   female.path=[];
-   if(female.state==='moving')female.state='idle';
-   claimedMates.add(female.id);
+   // JobDriver_Mate reserves no target before the approach. WaitWith starts
+   // in the second toil; two males can be on their way to the same female.
+   if(w.schemaVersion<407||index===1){
+    if(female.wander?.job?.kind==='goto'||female.wander?.job?.kind==='wait')delete female.wander.job;
+    female.path=[];
+    if(female.state==='moving')female.state='idle';
+    claimedMates.add(female.id);
+   }
    success(job,'Partenaire et progression locale conservés ; reste Core inférieur au tick local non représentable.');
    continue;
   }

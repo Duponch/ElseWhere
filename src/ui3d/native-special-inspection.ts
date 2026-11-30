@@ -406,7 +406,15 @@ export function nativeSpecialRows(state: NativeUiState, nativeActions: NativeUiA
   if (structure.kind === 'comms-console' && actions.openOrbitalTrade) rows.push({id:'special-orbital-trade',label:'Communications orbitales',controls:[button('special-orbital-trade','Appeler un vaisseau',()=>actions.openOrbitalTrade?.(structure.id))]});
   if (structure.kind === 'pen-marker') {
     const region=penRegion(world,structure.id);
-    rows.push(row('pen-region','Enclos',!region?'Région indisponible':!region.closed?'Périmètre ouvert':!region.accessible?`Fermé · ${region.cells.size} cases · portillon accessible requis`:`Fermé et accessible · ${region.cells.size} cases`));
+    rows.push(row('pen-region',structure.pen?.name407??'Enclos',!region?'Région indisponible':!region.closed?'Périmètre ouvert':!region.accessible?`Fermé · ${region.cells.size} cases · portillon accessible requis`:`Fermé et accessible · ${region.cells.size} cases`));
+    if(world.schemaVersion>=407&&structure.pen){
+      rows.push({id:'pen-name407',label:'Nom de l’enclos',input:{value:structure.pen.name407??'Enclos',maxLength:80,onCommit:async name=>{
+        assertScope(scope);await send({type:'pen-rename',markerId:structure.id,name:name.trim()});
+      }}});
+      rows.push(toggle('pen-auto-cut407','Coupe automatique',!!structure.pen.cut407?.enabled,async enabled=>{
+        assertScope(scope);await send({type:'pen-auto-cut',markerId:structure.id,enabled});
+      }));
+    }
     for(const species of ['deer','gazelle','muffalo','dromedary'] as const) rows.push(toggle(`pen-species-${species}`,animalSpecies(species).label,!!structure.pen?.accepted.includes(species),async accepted=>{assertScope(scope);await send({type:'pen-species',markerId:structure.id,species,accepted});}));
   }
   if (isIedTrapKind357(structure.kind)) {

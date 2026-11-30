@@ -53,6 +53,8 @@ function commitNewborns(w:World,g:Group,o:GroupAnimalOrigin256,babies:WildAnimal
 }
 /** One real local clock frontier, not a fake World or catch-up loop. The
  * shared Core runtime owns all interval callbacks and rest marks. */
+import {checkAnimalMiscarriage407} from './animal-miscarriage-407.ts';
+
 export function advanceCaravanAnimalBiology256(w:World,g:Group,c:AnimalBiologicalContext256):void {
  const owners=g.animalOwners;if(w.schemaVersion<256||w.group!==g||g.lastPersonalTick!==w.tick)throw Error('Invalid caravan animal frontier');
  const residents=[...owners?.members??[]];
@@ -67,6 +69,7 @@ export function advanceCaravanAnimalBiology256(w:World,g:Group,c:AnimalBiologica
   }
   const product=animalProductDefinition(a);if(product&&a.domestic)a.domestic.productFullness=Math.min(1,(a.domestic.productFullness??0)+animalGrowthFactor(a)/(product.days*6000));
   const pregnancy=a.pregnancy;if(pregnancy){
+   if(checkAnimalMiscarriage407(w,a,w))continue;
    if(advanceAnimalGestation(a,w.tick,w.schemaVersion)){const randomState={rng:w.rng},random=()=>healthRandom(randomState);const count=isAnimalSpecies256(a.species)?drawAnimalLitter256(a.species,random):a.species==='hare'||a.species==='snow-hare'?1+(random()<.5?1:0):1;
     const babies=prepareNewborns(w,g,a.species,o,count,randomState,a,{motherId:a.id,fatherId:pregnancy.fatherId},a.domestic);commitNewborns(w,g,o,babies,randomState);delete a.pregnancy;
    }

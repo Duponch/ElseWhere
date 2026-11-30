@@ -1,3 +1,4 @@
+import {checkAnimalMiscarriage407} from './animal-miscarriage-407.ts';
 import {keepCoreGestation399} from './animal-gestation-399.ts';
 import {addFilth} from './filth.ts';
 import {animalDietFlags256} from './animal-diet-v256.ts';
@@ -62,7 +63,7 @@ export function advanceAnimalLife(world:World):void {
     if(pawn.animalFeed)handled.add(pawn.animalFeed.animalId);
     if(pawn.animalRescue)handled.add(pawn.animalRescue.animalId);
   }
-  for(const male of residents)if(male.mating)claimed.add(male.mating.femaleId);
+  if(world.schemaVersion<407)for(const male of residents)if(male.mating)claimed.add(male.mating.femaleId);
   let routeBudget=1;
   for(const a of residents){
     if(a.state==='dead')continue;
@@ -70,7 +71,7 @@ export function advanceAnimalLife(world:World):void {
     if(a.ageTicks===adultAgeTicks(a.species)&&a.domestic&&(a.species==='muffalo'||a.species==='dromedary'&&a.sex==='female'))
       a.domestic.productFullness??=0;
     if(a.pregnancy){
-      if(advanceAnimalGestation(a,world.tick,world.schemaVersion))birth(world,a);
+      if(!checkAnimalMiscarriage407(world,a,s)&&advanceAnimalGestation(a,world.tick,world.schemaVersion))birth(world,a);
     }
   }
   for(const male of residents){
@@ -108,12 +109,12 @@ export function advanceAnimalLife(world:World):void {
     if(hash(world.seed,male.id,Math.floor(world.tick/250))>=1-Math.exp(-1/mtb))continue;
     let female:WildAnimal|undefined,nearest=Infinity;
     for(const candidate of residents){
-      if(!femaleAvailable(candidate)||handled.has(candidate.id)||candidate.species!==male.species||claimed.has(candidate.id))continue;
+      if(!femaleAvailable(candidate)||handled.has(candidate.id)||candidate.species!==male.species||world.schemaVersion<407&&claimed.has(candidate.id))continue;
       const distance=(male.x-candidate.x)**2+(male.z-candidate.z)**2;
       if(distance<=900&&(distance<nearest||distance===nearest&&candidate.id<(female?.id??Infinity))){female=candidate;nearest=distance;}
     }
     if(!female)continue;
-    male.mating={femaleId:female.id,progress:0};claimed.add(female.id);
+    male.mating={femaleId:female.id,progress:0};if(world.schemaVersion<407)claimed.add(female.id);
   }
 }
 

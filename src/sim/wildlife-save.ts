@@ -231,8 +231,8 @@ export function validateWildlife(w:World,version:number,ids:Set<number>):string[
           ||a.sex!=='male'||!a.domestic||a.state==='dead'||!int(a.ageTicks,adultAgeTicks(a.species))
           ||!female||female.species!==a.species||female.sex!=='female'||!female.domestic
           ||female.state==='dead'||female.pregnancy!==undefined||!int(female.ageTicks,adultAgeTicks(a.species))
-          ||matingFemales.has(Number(mating.femaleId)))errors.push('Invalid animal mating.');
-        else matingFemales.add(Number(mating.femaleId));
+          ||version<407&&matingFemales.has(Number(mating.femaleId)))errors.push('Invalid animal mating.');
+        else if(version<407)matingFemales.add(Number(mating.femaleId));
       }
     }
     const hunt:unknown=a.predation;

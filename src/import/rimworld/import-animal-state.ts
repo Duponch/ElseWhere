@@ -240,6 +240,8 @@ export function importAnimalState(ctx:ImportContext,t:RwsThing,a:WildAnimal):voi
  importAnimalHealth(ctx,t,a);
 }
 
+import {isPenCutDef407,validPenName407} from '../../sim/pen-settings-407.ts';
+
 type ImportedAnimal={thing:RwsThing;animal:WildAnimal};
 /** TrainableDef.index follows the five Core 1.6 definitions in
  * TrainableDefs/Trainables.xml: Obedience, Release, Rescue, Haul, Tameness. */
@@ -261,8 +263,11 @@ function importTraining(ctx:ImportContext,t:RwsThing,a:WildAnimal,masterId:numbe
  const period=animalTrainingDecayPeriodCore282(a),countDecay=num(training,'countDecayFrom'),now=ctx.w.tick*10;
  if(period!==undefined&&(d||tameness.wanted||obedience.steps||obedience.wanted||haul.steps||haul.wanted||masterId!==undefined)){
   const elapsed=countDecay===undefined?0:Math.max(0,ctx.save.ticksGame-countDecay),core=effectiveCore297(ctx.w);
+  const drafted=ctx.w.schemaVersion>=407&&bool(text(t.node,'playerSettings/followDrafted')),
+        fieldwork=ctx.w.schemaVersion>=407&&bool(text(t.node,'playerSettings/followFieldwork'));
   a.training={revision:1,sinceCore:(d?.since??pastLocal(ctx,countDecay))*10,lastLocalCore:now,nextDecayCore:Math.max(0,Math.min(now+period,core+period-elapsed)),
-    tamenessWanted:tameness.wanted||(!wants.length&&!!d),obedience,haul,...masterId!==undefined?{masterId}:{}};
+    tamenessWanted:tameness.wanted||(!wants.length&&!!d),obedience,haul,...masterId!==undefined?{masterId}:{},
+    ...drafted?{followDrafted407:true}:{},...fieldwork?{followFieldwork407:true}:{}};
   if(!validAnimalTrainingField282(a,ctx.w.schemaVersion,ctx.w.tick,ctx.w.nextId,{actualHuman:id=>ctx.w.pawns.find(p=>p.id===id)})){
    delete a.training;ctx.notes.def('animals',t.def+': dressage','dropped',undefined,'Progression refusée pour ce profil animal.');
   } else ctx.notes.def('animals',t.def+': dressage',steps.length===5&&wants.length===5?'exact':'adapted','apprivoisement, obéissance, transport');
@@ -272,7 +277,11 @@ function importTraining(ctx:ImportContext,t:RwsThing,a:WildAnimal,masterId:numbe
  }else if(bondedId!==undefined)ctx.notes.def('animals',t.def+': lien','dropped',undefined,'Lien sans nom ou obéissance complète non représentable.');
  if(masterId!==undefined&&!a.training?.masterId&&!a.startingPet?.masterId)ctx.notes.def('animals',t.def+': maître','dropped',undefined,'Maître non représentable pour ce profil.');
  for(const [idx,label] of [[1,'libération'],[2,'sauvetage']] as const)if(learned[idx]||wants[idx]||steps[idx]>0)ctx.notes.def('animals',t.def+': '+label,'dropped',undefined,'Aptitude non prise en charge dans Elsewhere.',1,'model');
- if(bool(text(t.node,'playerSettings/followDrafted'))||bool(text(t.node,'playerSettings/followFieldwork')))ctx.notes.def('animals',t.def+': suivi du maître','dropped',undefined,'Le modèle de dressage ne porte pas les deux politiques de suivi.',1,'model');
+ if(bool(text(t.node,'playerSettings/followDrafted'))||bool(text(t.node,'playerSettings/followFieldwork'))){
+  const retained=a.training?.followDrafted407||a.training?.followFieldwork407;
+  ctx.notes.def('animals',t.def+': suivi du maître',retained?(masterId===undefined?'adapted':'exact'):'dropped',retained?'suivi en mobilisation / travail de terrain':undefined,
+   retained&&masterId===undefined?'Réglages conservés ; maître absent de la carte.':undefined);
+ }
 }
 
 export function finalizeImportedAnimals(ctx:ImportContext,animals:readonly ImportedAnimal[]):void {
@@ -342,7 +351,19 @@ export function finalizeImportedAnimals(ctx:ImportContext,animals:readonly Impor
  for(const t of ctx.map.things){
   if(t.def!=='PenMarker')continue;
   const marker=w.structures.find(s=>s.id===ctx.thingIds.get(t.id)&&s.kind==='pen-marker');
-  if(!marker?.pen||!at(t.node,'animalFilter/allowedDefs'))continue;
+  if(!marker?.pen)continue;
+  const label=text(t.node,'label');
+  if(label&&w.schemaVersion>=407&&validPenName407(label)){
+   marker.pen.name407=label;ctx.notes.def('animals','Nom d’enclos','exact','nom de marqueur');
+  }else if(label)ctx.notes.def('animals','Nom d’enclos','dropped',undefined,'Libellé non représentable.');
+  const cutNode=at(t.node,'autoCutFilter'),cut=cutNode?.attrs?.IsNull==='True'?undefined:cutNode;
+  if(w.schemaVersion>=407&&(cut||bool(text(t.node,'autoCut')))){
+   const defs=listItems(cut,'allowedDefs').map(v=>v.text.trim()),allowed=[...new Set(defs.filter(isPenCutDef407))];
+   marker.pen.cut407={enabled:bool(text(t.node,'autoCut')),...cut?{allowed}:{}};
+   const incomplete=allowed.length!==new Set(defs).size||allowed.includes('Plant_Timbershroom');
+   ctx.notes.def('animals','Filtre de coupe d’enclos',incomplete?'adapted':'exact','coupe des plantes de l’enclos',incomplete?'Certaines plantes autorisées ne poussent pas dans le catalogue local.':undefined);
+  }else if(cut)ctx.notes.def('animals','Filtre de coupe d’enclos','dropped',undefined,'Politique de coupe non représentable.');
+  if(!at(t.node,'animalFilter/allowedDefs'))continue;
   const accepted=new Set<WildAnimal['species']>();
   const omitted:string[]=[];
   for(const value of listItems(t.node,'animalFilter/allowedDefs')){
@@ -351,7 +372,6 @@ export function finalizeImportedAnimals(ctx:ImportContext,animals:readonly Impor
   }
   marker.pen.accepted=admissible.filter(species=>accepted.has(species));
   ctx.notes.def('animals','Filtre d’enclos',omitted.length?'adapted':'exact','espèces acceptées',omitted.length?'Certaines espèces ou catégories de filtre n’ont pas d’équivalent.':undefined);
-  if(text(t.node,'label'))ctx.notes.def('animals','Nom d’enclos','dropped',undefined,'Le modèle de marqueur ne stocke pas son libellé.',1,'model');
-  if(listItems(t.node,'autoCutFilter/allowedDefs').length)ctx.notes.def('animals','Filtre de coupe d’enclos','dropped',undefined,'Le modèle de marqueur ne stocke pas la politique de débroussaillage.',1,'model');
+
  }
 }

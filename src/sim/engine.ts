@@ -168,6 +168,8 @@ import { removeIdentity } from './collection-remove.ts';
 import { applyCommercialBuy,applyCommercialSell } from './commercial-post.ts';
 import { applyCommercialPreparation,processCommercialOnMap,reconcileCommercialOnMap } from './commercial-loading.ts';
 import { applyCommercialReturn,advanceCommercialTrip,departCommercial,commercialOnMapId,commercialPawn } from './commercial-trip.ts';
+import {changeAnimalFollow407} from './animal-master-follow-407.ts';
+import {advancePenCut407,changePen407} from './pen-settings-407.ts';
 import { reconcileDomesticWork } from './domestic-reconcile.ts';
 import { advanceAnimalProducts } from './animal-products.ts';
 import { PEN_ANIMALS,penAnimalsForVersion, invalidateAnimalPens } from './animal-pens.ts';
@@ -1007,6 +1009,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='order-equipment'||command.type==='weapon-permission'||command.type==='apparel-permission'||command.type==='forget-weapon')return applyEquipment(world,command);
   if(command.type==='order-feed')return applyFeeding(world,command);
   if(command.type==='tame')return applyTaming(world,command);
+  if(command.type==='animal-master-follow')return changeAnimalFollow407(world,command);
   if(command.type==='animal-training')return setAnimalTrainingWanted282(world,command.animalId,command.skill,command.wanted);
   if(command.type==='slaughter')return designateSlaughter(world,command);
   if(command.type==='release-wild')return designateReleaseWild364(world,command);
@@ -1015,6 +1018,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     if(result.ok)reconcileDomesticWork(world);
     return result;
   }
+  if(command.type==='pen-rename'||command.type==='pen-auto-cut')return changePen407(world,command);
   if(command.type==='pen-species'){
     if(!Number.isSafeInteger(command.markerId)||typeof command.accepted!=='boolean'||!penAnimalsForVersion(world.schemaVersion).includes(command.species))return refusal('invalid-command','Réglage d’enclos invalide.');
     const marker=world.structures.find(s=>s.id===command.markerId&&s.kind==='pen-marker');
@@ -1413,6 +1417,9 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     advanceToxicFalloutEnvironment294(world);
     const beforeWeather=world.structures;
     advanceSurfaceWeather(world,cell=>{const c={type:'designate' as const,kind:'chop' as const,...cell};if(canDesignate(world,c).ok)applyLocalCommand(world,c);});
+    if(world.schemaVersion>=407&&world.tick%250===0)advancePenCut407(world,(cell,kind)=>{
+      const c={type:'designate' as const,kind,x:cell.x,z:cell.z};if(canDesignate(world,c).ok)applyLocalCommand(world,c);
+    });
     if(beforeWeather!==world.structures)thermal=reconcileTemperature(world);
     advancePower(world);advanceHydroponics(world);advanceOrbital(world);
     advanceCropBlight(world);

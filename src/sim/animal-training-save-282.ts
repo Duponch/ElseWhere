@@ -48,7 +48,7 @@ export function validAnimalTrainingField282(value:unknown,version:number,tick:nu
   if(absent(value,'training'))return true;
   if(!isSchema282OrLater(version)||!data(value,'training')||!plain(own(value,'training'))||!integer(tick)||!integer(nextId,1))return false;
   const raw=own(value,'training') as Record<string,unknown>;
-  if(!exact(raw,['revision','sinceCore','lastLocalCore','nextDecayCore','tamenessWanted'],['obedience','haul','lastAttemptCore','masterId','lastHaulCheckCore'])||raw.revision!==1||typeof raw.tamenessWanted!=='boolean')return false;
+  if(!exact(raw,['revision','sinceCore','lastLocalCore','nextDecayCore','tamenessWanted'],['obedience','haul','lastAttemptCore','masterId','lastHaulCheckCore',...(version>=407?['followDrafted407','followFieldwork407']:[])])||raw.revision!==1||typeof raw.tamenessWanted!=='boolean')return false;
   const held=options.heldAt;if(held!==undefined&&!integer(held,0,tick))return false;
   const ceiling=(held??tick)*10;if(!integer(ceiling))return false;
   if(!core(raw.sinceCore,0,ceiling)||!core(raw.lastLocalCore,raw.sinceCore,ceiling)||!integer(raw.nextDecayCore))return false;
@@ -58,6 +58,7 @@ export function validAnimalTrainingField282(value:unknown,version:number,tick:nu
   if(Object.hasOwn(raw,'lastAttemptCore')&&!core(raw.lastAttemptCore,0,raw.lastLocalCore))return false;
   if(Object.hasOwn(raw,'lastHaulCheckCore')&&!core(raw.lastHaulCheckCore,raw.sinceCore,raw.lastLocalCore))return false;
   if(Object.hasOwn(raw,'masterId')&&(!integer(raw.masterId,1,nextId-1)||raw.masterId===own(value,'id')||options.actualHuman&&!options.actualHuman(raw.masterId)))return false;
+  for(const key of ['followDrafted407','followFieldwork407'])if(Object.hasOwn(raw,key)&&raw[key]!==true)return false;
   if(Object.hasOwn(raw,'obedience')&&!progress(raw.obedience,ANIMAL_TRAINING_STEPS_282.obedience)||Object.hasOwn(raw,'haul')&&!progress(raw.haul,ANIMAL_TRAINING_STEPS_282.haul))return false;
   const state=raw as unknown as AnimalTrainingState282,obedience=state.obedience??birthObedience(value),haul=state.haul??ZERO;
   const intelligence=isAnimalSpecies256(species)?animalCore256(species).race.trainability:'None';

@@ -1049,6 +1049,10 @@ function animalPage(world: World, animalId: number): NativePage | null {
     if (supportsAnimalAreas287(animal.species) && world.schemaVersion >= 287) { const choice = currentAnimalAreaChoice287(world, animal); rows.push({ id: 'animal-area', label: 'Zone autorisée', value: choice === null ? 'Sans restriction' : choice.kind === 'home' ? 'Foyer' : world.allowedAreas?.find(area => area.id === choice.areaId)?.label ?? 'Zone absente', controls: [command('animal-unrestricted', 'Sans restriction', { type: 'animal-area-assign', animalId, choice: null }, dead), command('animal-home', 'Foyer', { type: 'animal-area-assign', animalId, choice: { kind: 'home' } }, dead), ...(world.allowedAreas ?? []).map(area => command(`animal-area-${area.id}`, area.label, { type: 'animal-area-assign', animalId, choice: { kind: 'allowed', areaId: area.id } }, dead))] }); }
     const masterId = animal.training?.masterId ?? animal.startingPet?.masterId;
     if (masterId !== undefined) rows.push(row('animal-master', 'Maître', world.pawns.find(pawn => pawn.id === masterId)?.name ?? world.campaignPeople?.find(person => person.id === masterId)?.name ?? 'Personne hors carte'));
+    if(world.schemaVersion>=407&&masterId!==undefined&&readAnimalTraining282(animal,'obedience').learned)for(const [setting,label,key] of [
+      ['drafted','Suivre en mobilisation','followDrafted407'],['fieldwork','Suivre sur le terrain','followFieldwork407'],
+    ] as const)rows.push(booleanRow('animal-follow-'+setting,label,!!animal.training?.[key],
+      enabled=>send({type:'animal-master-follow',animalId:animal.id,setting,enabled})));
     if (animal.domestic.bedId !== undefined) rows.push(row('animal-bed', 'Couchage attribué', String(animal.domestic.bedId)));
     if (animal.domestic.penMarkerId !== undefined) rows.push(row('animal-pen', 'Marqueur d’enclos', String(animal.domestic.penMarkerId)));
     const product = productKind(animal); if (product) rows.push(meterRow('animal-product', product === 'milk' ? 'Maturité du lait' : 'Maturité de la laine', productFullness(animal), 1, productFullness(animal) >= 1 ? 'Prêt à récolter par un éleveur' : undefined));

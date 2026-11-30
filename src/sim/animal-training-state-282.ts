@@ -17,6 +17,8 @@ export interface AnimalTrainingState282 {
  /** Factual start of the last final attempt, including a failed attempt. */
  lastAttemptCore?:number;
  masterId?:number;
+ followDrafted407?:true;
+ followFieldwork407?:true;
  lastHaulCheckCore?:number;
 }
 export interface AnimalTrainingRead282 extends Readonly<AnimalTrainingProgress282> {readonly maxSteps:number}
