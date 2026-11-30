@@ -1,5 +1,5 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutPawnSkills } from './scenarios/legacy-skills';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { expect,test } from 'vitest';
 import { WorkEnvironmentCache,lightWorkFactor } from '../src/sim/work-environment';
 import { createWorld,applyCommand,serializeWorld,deserializeWorld,stepWorld,validateWorld } from '../src/sim/index';
@@ -7,6 +7,7 @@ import { addGroundMaterial } from '../src/sim/materials';
 import { productionWorkTotal } from '../src/sim/production-recipes';
 import { newCookingBill } from '../src/sim/cooking-bills';
 import { workplaceCamp,fixtureFire } from './scenarios/work-environment';
+import { markTerrainCellChanged } from '../src/sim/terrain-mutation-journal';
 import type { World } from '../src/sim/types';
 
 test('lumière : oracle indépendant de distance, coins opaques, portes ouvertes, sources cumulées et mutations',()=>{
@@ -16,7 +17,7 @@ test('lumière : oracle indépendant de distance, coins opaques, portes ouvertes
   for(let sample=0;sample<8;sample++) {
     fire.x=sample===7?31:sample%2?0:16;fire.z=sample===7?31:sample%2?0:16;
     const root=fire.z*32+fire.x;
-    w.tiles.forEach((t,i)=>{t.terrain=((i*31+sample*17)%29<4&&i!==root)?'rock':'grass';});
+    w.tiles=w.tiles.map((_,i)=>({terrain:((i*31+sample*17)%29<4&&i!==root)?'rock':'grass'}));
     const costs=new Float64Array(1024).fill(Infinity);costs[root]=100;
     const blocked=(x:number,z:number)=>x<0||z<0||x>=32||z>=32||w.tiles[z*32+x]!.terrain==='rock';
     for(let iteration=0;iteration<20;iteration++){let changed=false;
@@ -41,19 +42,19 @@ test('lumière : oracle indépendant de distance, coins opaques, portes ouvertes
   room.structures=room.structures.filter(s=>s!==door);expect(cache.read(room).lightAt({x:4,z:0})).toBeGreaterThan(0);
   room.structures.push(door);fire2.fuel.ticks=0;expect(cache.read(room).lightAt({x:3,z:3})).toBe(0);expect(view.lightAt({x:3,z:3})).toBe(.5);
   room.roofing!.constructed=[];room.tick=3000;expect(cache.read(room).lightAt({x:3,z:3})).toBe(1);
-  fire.x=16;fire.z=16;w.tiles.forEach(t=>t.terrain='grass');w.structures=[fire];const one=cache.read(w).lightAt({x:24,z:16});fixtureFire(w,24,24);
+  fire.x=16;fire.z=16;w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.structures=[fire];const one=cache.read(w).lightAt({x:24,z:16});fixtureFire(w,24,24);
   expect(cache.read(w).lightAt({x:24,z:16})).toBeGreaterThan(one);expect(cache.read(w).lightAt(fire)).toBe(.5);
   expect([0,.15,.3,1].map(lightWorkFactor)).toEqual([.8,.9,1,1]);
   // A distant excavation can change room IDs without changing any possible
   // finite light path. Compare retained output to a fresh independent owner.
-  w.structures=[fire];fire.x=2;fire.z=2;w.tiles.forEach(t=>t.terrain='grass');
+  w.structures=[fire];fire.x=2;fire.z=2;
   const stable=cache.read(w),builds=cache.localLight.rebuilds;
   for(const i of [30*32+30,28*32+27,20*32+20]) {
-    w.tiles[i]!.terrain='rock';const next=cache.read(w),fresh=new WorkEnvironmentCache().read(w);
+    w.tiles[i]={terrain:'rock'};markTerrainCellChanged(w.tiles,i);const next=cache.read(w),fresh=new WorkEnvironmentCache().read(w);
     expect(cache.localLight.rebuilds).toBe(builds);
     for(let cell=0;cell<1024;cell++)expect(next.lightAt({x:cell%32,z:Math.floor(cell/32)})).toBe(fresh.lightAt({x:cell%32,z:Math.floor(cell/32)}));
   }
-  w.tiles[2*32+3]!.terrain='rock';const blocked=cache.read(w);expect(cache.localLight.rebuilds).toBe(builds+1);
+  w.tiles[2*32+3]={terrain:'rock'};markTerrainCellChanged(w.tiles,2*32+3);const blocked=cache.read(w);expect(cache.localLight.rebuilds).toBe(builds+1);
   expect(blocked.lightAt({x:3,z:2})).toBe(0);expect(stable.lightAt({x:3,z:2})).toBe(.5);
 });
 
@@ -70,7 +71,8 @@ test('ateliers : toit distinct de pièce, rôle et lumière au colon ; progressi
   addGroundMaterial(w,'chunk',1,{x:3,z:4},'granite-chunk');s.bills=[newCookingBill(w.nextId++,'stone-blocks')];
   for(let i=0;i<100&&!p.cooking?.progress;i++)stepWorld(w);
   expect(p.cooking?.phase).toBe('work');expect(p.cooking!.progress).toBe(10000);expect(validateWorld(w)).toEqual([]);
-  const raw=JSON.parse(serializeWorld(w));((raw.schemaVersion=35,withoutResearch(raw)),withoutPawnSkills(raw));delete raw.thermal;raw.pawns[0].cooking.progress=100;
+  const raw=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/legacy-stonecutting-progress-35.json.gz',import.meta.url))).toString());
+  expect(raw.schemaVersion).toBe(35);expect(raw.pawns[0].cooking).toMatchObject({phase:'work',progress:100});
   const migrated=deserializeWorld(JSON.stringify(raw));expect(migrated.pawns[0]!.cooking!.progress).toBe(productionWorkTotal('stone-blocks')/2);
   raw.pawns[0].cooking.progress=200.5;expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow(/version 35/);
   const bad=JSON.parse(serializeWorld(w));bad.pawns[0].cooking.progress=1.1;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
@@ -88,7 +90,7 @@ test('ateliers : toit distinct de pièce, rôle et lumière au colon ; progressi
   courtyard.roofing={constructed:[33],build:[],remove:[],cursor:0};
   expect(cache.read(courtyard).room({x:2,z:2})?.psychologicallyOutdoors).toBe(false);
   courtyard.roofing.constructed=[];expect(cache.read(courtyard).room({x:2,z:2})?.psychologicallyOutdoors).toBe(true);
-  courtyard.tiles[32]={terrain:'grass'};
+  courtyard.tiles[32]={terrain:'grass'};markTerrainCellChanged(courtyard.tiles,32);
   courtyard.roofing.constructed=[];for(let z=1;z<=15;z++)for(let x=1;x<=20;x++)if(courtyard.roofing.constructed.length<151)courtyard.roofing.constructed.push(z*32+x);
   expect(cache.read(courtyard).room({x:2,z:2})?.psychologicallyOutdoors).toBe(false);
   courtyard.roofing.constructed.pop();expect(cache.read(courtyard).room({x:2,z:2})?.psychologicallyOutdoors).toBe(true);

@@ -1,9 +1,12 @@
 import { newDoorState } from '../../src/sim/door-rules.ts';
+import { createDeteriorationState } from '../../src/sim/deterioration-content.ts';
 import { deconstructionCamp, fixtureBuilding } from './deconstruction.ts';
+import { initializeDeclaredFixtureTick297 } from './initial-core-clock-v492.ts';
 
 /** Synthetic two-room camp: 36 cells on either side of a dividing door. */
 export function roomCamp() {
-  const w = deconstructionCamp(); w.tick = 2000;
+  const w = deconstructionCamp(); initializeDeclaredFixtureTick297(w,2000);
+  w.deterioration=createDeteriorationState(w.seed,w.tick);
   for (let x = 11; x < 20; x++) {
     fixtureBuilding(w, 'wall', x, 10); fixtureBuilding(w, 'wall', x, 20);
   }

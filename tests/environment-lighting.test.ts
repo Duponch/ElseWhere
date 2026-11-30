@@ -3,12 +3,10 @@ import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { EnvironmentLighting } from '../src/render/EnvironmentLighting';
 import { workplaceCamp, fixtureFire } from './scenarios/work-environment';
 import { createWorld, serializeWorld } from '../src/sim/index';
+import { markTerrainCellChanged } from '../src/sim/terrain-mutation-journal';
 
 test('lighting presentation preserves the world and GPU resources through fuel, roofs, barriers and checkpoint sizes', () => {
   const w = workplaceCamp(), fire = fixtureFire(w), layer = new EnvironmentLighting();
-  // This prepared legacy workshop jumps to tick 3000 without simulating time.
-  // Start its prospective deterioration calendar there, without backfilling.
-  if(w.deterioration)w.deterioration.lastTick=w.tick;
   const first = serializeWorld(w), mat = new MeshStandardNodeMaterial();
   layer.configure(mat); const node = mat.outputNode, map = layer.map;
   layer.update(w); expect(serializeWorld(w)).toBe(first);
@@ -27,9 +25,10 @@ test('lighting presentation preserves the world and GPU resources through fuel, 
   expect(map.version).toBe(version); expect(layer.field.revision).toBe(revision);
   const door = w.structures.find(s => s.kind === 'door')!;
   door.door!.open = true; layer.update(w); expect(layer.field.revision).toBe(revision);
-  w.tiles[30*w.width+30]!.terrain='rock';layer.update(w);
+  const distant = 30*w.width+30;
+  w.tiles[distant]={terrain:'rock'};markTerrainCellChanged(w.tiles,distant);layer.update(w);
   expect(at(30,30,2)).toBe(255);expect(at(6,4)).toBe(255);
-  w.tiles[30*w.width+30]!.terrain='grass';layer.update(w);expect(at(30,30,2)).toBe(0);
+  w.tiles[distant]={terrain:'grass'};markTerrainCellChanged(w.tiles,distant);layer.update(w);expect(at(30,30,2)).toBe(0);
   fire.fuel!.ticks = 0; layer.update(w); expect(at(6, 4)).toBe(0);
   expect(layer.field.data).toBe(data); expect(layer.map).toBe(map);
   fire.fuel!.ticks = 100; w.structures = w.structures.filter(s => !(s.x === 7 && s.z === 4));
