@@ -1,4 +1,7 @@
 import {expect,test} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {registryCamp,preparedMap} from './helpers/world-maps-v255.ts';
 import {reorganizationCamp256} from './helpers/group-reorganization-v256.ts';
@@ -107,9 +110,15 @@ test('same-tick policy and sparse structure delta adopt together or retain the p
 });
 
 test('strict285 migration changes only the version and first registry birth reaches an already cached real map presentation',()=>{
- const w=deconstructionCamp(2);initialWorldRegistry(w);w.schemaVersion=285 as World['schemaVersion'];const before=JSON.parse(JSON.stringify(w));
- expect(validateCampaignSchema285(w)).toEqual([]);expect(deserializeCampaign(JSON.stringify(w))).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(JSON.parse(JSON.stringify(w))).toEqual(before);
- w.schemaVersion=SCHEMA_VERSION;const opening=registeredMapPresentation(w)!;expect(Object.hasOwn(opening,'linkedStorage286')).toBe(false);
+ // Ten ticks played with the actual V285 registry from cb0e7b79.
+ const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-linked-storage-285.json.gz',import.meta.url))).toString('utf8');
+ const before=JSON.parse(raw);
+ expect(before.schemaVersion).toBe(285);expect(before.linkedStorage286).toBeUndefined();
+ expect(validateCampaignSchema285(before)).toEqual([]);
+ expect(deserializeCampaign(raw)).toEqual(numberOnlyWorld(before));expect(JSON.stringify(before)).toBe(raw);
+ const w=deconstructionCamp(2);initialWorldRegistry(w);
+ expect(w.schemaVersion).toBe(SCHEMA_VERSION);
+ const opening=registeredMapPresentation(w)!;expect(Object.hasOwn(opening,'linkedStorage286')).toBe(false);
  const a=shelf(w,17,18),b=shelf(w,17,21,true);linked(w,[a,b]);const next=registeredMapPresentation(w)!;
  expect(next).toBe(opening);expect(next.linkedStorage286).toBe(w.linkedStorage286);expect(validLinkedStorageProjection286(next)).toBe(true);
 });
