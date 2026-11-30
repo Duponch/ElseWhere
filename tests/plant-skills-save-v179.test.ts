@@ -1,19 +1,21 @@
 import { expect, test } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { SnapshotDecoder, SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import { createWorld } from '../src/sim/index.ts';
 import { deserializeWorld, serializeWorld, validateWorld } from '../src/sim/serialization.ts';
 import { plantWorkRate } from '../src/sim/plant-skills.ts';
-import { withoutMiningSkill, withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
 import { SCHEMA_VERSION } from '../src/sim/types.ts';
-import { withoutPredatorFoodPolicies, withoutPredatorApparelPolicies } from './scenarios/legacy-save.ts';
+import { numberOnlyWorld } from './scenarios/old-schema.ts';
+
+// Twelve ticks played in the V167 engine from b1186a2e.
+const legacy167=()=>gunzipSync(readFileSync(new URL('./fixtures/legacy-plant-skills-167.json.gz',import.meta.url))).toString('utf8');
 
 test('V167 validates strictly before neutral V168 migration with no past Plants practice or RNG draw', () => {
-  const current=createWorld(42),legacy=withoutPredatorApparelPolicies(withoutPredatorFoodPolicies(JSON.parse(serializeWorld(current))));
-  withoutTelevisionRecreation(withoutMiningSkill(legacy));
-  for(const pawn of legacy.pawns)delete pawn.skills.plants;
-  legacy.schemaVersion=(withoutTelevisionRecreation(legacy),167);
-  const before=JSON.stringify(legacy),migrated=deserializeWorld(before);
-  expect(migrated).toEqual(withMigratedTelevisionRecreation({...legacy,schemaVersion:SCHEMA_VERSION}));
+  const before=legacy167(),legacy=JSON.parse(before),migrated=deserializeWorld(before);
+  expect(legacy.schemaVersion).toBe(167);expect(legacy.tick).toBe(12);
+  expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(migrated).toEqual(numberOnlyWorld(legacy));
   expect(JSON.stringify(legacy)).toBe(before);
   expect(migrated.pawns.every(pawn=>pawn.skills.plants===undefined)).toBe(true);
   expect(migrated.rng).toBe(legacy.rng);
@@ -52,10 +54,7 @@ test('V168 rejects corrupt Plants records and resumes the first learning tick ex
 });
 
 test('bridge refuses a future Plants profile in V167 and can accept a corrected packet at the same revision', () => {
-  const world=createWorld(42),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
-  withoutTelevisionRecreation(withoutMiningSkill(world));
-  for(const pawn of world.pawns)delete pawn.skills.plants;
-  const oldWorld={...world,schemaVersion:167} as unknown as typeof world;
+  const oldWorld=JSON.parse(legacy167()) as ReturnType<typeof createWorld>,encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   expect(decoder.adopt(structuredClone(encoder.encode(oldWorld,0,1))).status).toBe('applied');
   oldWorld.pawns[0]!.skills.plants={level:8,xp:0,dailyXp:0,passion:0};
   const future=structuredClone(encoder.encode(oldWorld,0,1));
