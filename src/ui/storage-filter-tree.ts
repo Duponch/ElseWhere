@@ -1,8 +1,6 @@
 import { ITEM_DEFINITIONS, type ItemId } from '../sim/items';
 import { isAnimalMeat } from '../sim/biome-items';
-import {isLongswordItem270} from '../sim/longsword-content-270';
-import {isSpearItem272} from '../sim/spear-content-272';
-import {isMaceItem269} from '../sim/mace-content-269';
+import { isRangedWeaponItem } from '../sim/equipment-rules';
 import type { StorageFilters } from '../sim/types';
 
 /** Furniture is a real storage permission, but has no mechanical ItemId. */
@@ -47,8 +45,8 @@ export const STORAGE_FILTER_TREE:readonly StorageFilterNode[]=[
   branch('plants','Plantes déracinées',kind('plant')),
   branch('objects','Objets',[branch('unfinished','Inachevé',kind('unfinished')),branch('books','Livres',kind('book'))]),
   branch('weapons','Armes',[
-    branch('ranged','Armes à distance',leaves((id,k)=>k==='weapon'&&id!=='plasteel-knife'&&!isMaceItem269(id)&&!isLongswordItem270(id)&&!isSpearItem272(id))),
-    branch('melee','Armes de mêlée',leaves(id=>id==='plasteel-knife'||isMaceItem269(id)||isLongswordItem270(id)||isSpearItem272(id))),
+    branch('ranged','Armes à distance',leaves((id,k)=>k==='weapon'&&isRangedWeaponItem(id))),
+    branch('melee','Armes de mêlée',leaves((id,k)=>k==='weapon'&&!isRangedWeaponItem(id))),
   ]),
   branch('apparel','Vêtements',[
     branch('armor','Armures',[

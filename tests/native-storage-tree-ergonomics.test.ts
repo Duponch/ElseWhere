@@ -1,5 +1,6 @@
 import {describe,expect,it,vi} from 'vitest';
 import {applyCommand,createWorld} from '../src/sim/index';
+import {ITEM_DEFINITIONS} from '../src/sim/items';
 import {newShelfStorage,groundMaxStacks} from '../src/sim/shelf-storage';
 import type {Structure,World} from '../src/sim/types';
 import type {StorageControlSettings} from '../src/ui/storage-item-controls';
@@ -46,6 +47,15 @@ async function storageFixture(kind:'stockpile'|'shelf'='stockpile',prepare?:(wor
 }
 
 describe('compact native storage preserves permissions and local navigation',()=>{
+  it('classifies the Thrumbo horn as melee and accounts for every weapon exactly once',()=>{
+    const weapons=STORAGE_FILTER_TREE.find(node=>node.id==='weapons')!;
+    const melee=storageNodeLeaves(weapons.children!.find(node=>node.id==='melee')!);
+    const ranged=storageNodeLeaves(weapons.children!.find(node=>node.id==='ranged')!);
+    expect(melee).toContain('thrumbo-horn');expect(ranged).not.toContain('thrumbo-horn');
+    expect(ranged).toContain('revolver');expect(melee).not.toContain('revolver');
+    const allWeapons=Object.entries(ITEM_DEFINITIONS).flatMap(([item,definition])=>definition.kind==='weapon'?[item]:[]);
+    expect([...melee,...ranged].sort()).toEqual(allWeapons.sort());
+  });
   it('projects mixed physical groups without editing caller sets and disables physically empty branches',async()=>{
     const corpses=STORAGE_FILTER_TREE.find(node=>node.id==='corpses')!;
     const admissible=storageNodeLeaves(corpses).filter(shelfControlOptions.fixedAllows!);
