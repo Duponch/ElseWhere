@@ -1,4 +1,6 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {numberOnlyWorld} from './scenarios/old-schema';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
 import { barrierHp,barrierMaxHp,damageBarrier } from '../src/sim/barriers';
@@ -71,13 +73,16 @@ test('home membership and object ownership enforce refusal, queued repair releas
 });
 
 test('V66 migration remains neutral; new fields are strict and live/malformed continuations rejected',()=>{
-  const w=deconstructionCamp(),old=JSON.parse(serializeWorld(w));(old.schemaVersion=66,withoutResearch(old));
-  expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedResearch(w));
+  const w=deconstructionCamp();
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-walls-66.json.gz',import.meta.url))).toString('utf8');
+  const old=JSON.parse(raw);
+  expect(old.schemaVersion).toBe(66);expect(old.structures[0].kind).toBe('wall');
+  expect(deserializeWorld(raw)).toEqual(numberOnlyWorld(old));
   const futureFood=structuredClone(old);futureFood.foodPolicies[0].allowed.push('red-fox-meat');expect(()=>deserializeWorld(JSON.stringify(futureFood))).toThrow('version 66');
   for(const field of [{home:[1]},{destroyed:{count:1,lost:{wood:5}}}])expect(()=>deserializeWorld(JSON.stringify({...old,...field}))).toThrow();
   const s:Structure=fixtureBuilding(w,'wall',20,16);s.damage=4;home(w,s);
   for(const mutate of [(v:World)=>v.home=[1,1],(v:World)=>v.home=[-1],(v:World)=>v.structures[0]!.damage=195,(v:World)=>v.structures[0]!.damage=.5,(v:World)=>v.jobs[0]!.repair!.structureId=9999,(v:World)=>v.destroyed={count:1,lost:{wood:-5}}]){const v=structuredClone(w);mutate(v);expect(()=>deserializeWorld(JSON.stringify(v))).toThrow();}
-  const legacy=structuredClone(w);Object.assign(legacy,{schemaVersion:66});delete legacy.home;legacy.jobs=[];expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow();
+  const legacy=structuredClone(old);legacy.structures[0].damage=4;expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow(/version 66/);
 });
 
 test('destructive projectile invalidates fixed targets before the next shot; lost support causes real roof injuries',()=>{
