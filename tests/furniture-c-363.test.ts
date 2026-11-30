@@ -17,7 +17,7 @@ import { architectToolAvailable } from '../src/ui/architect-availability';
 import { tableLargeCells363, wallLampWallCell363 } from '../src/sim/furniture-c-363';
 import { medicalCamp } from './scenarios/health';
 import { fixtureBuilding } from './scenarios/deconstruction';
-import { asOldSchema } from './scenarios/old-schema';
+import { asOldSchema,numberOnlyWorld } from './scenarios/old-schema';
 import { enclosedRoom } from './scenarios/cleanliness';
 import { initializeDeclaredFixtureTick297 } from './scenarios/initial-core-clock-v492';
 import { SCHEMA_VERSION, TICKS_PER_DAY, type Pawn, type Structure, type World } from '../src/sim/types';
@@ -211,8 +211,10 @@ describe('schema 363: Core table (3×3), double sleeping spot, double bedroll an
   const withSpot=open();withSpot.structures.push({id:withSpot.nextId++,kind:'double-sleeping-spot',x:20,z:20,orientation:0,footprint:'standard'});
   expect(validateWorld(withSpot)).toEqual([]);
   expect(()=>deserializeWorld(asOldSchema(serializeWorld(withSpot),362))).toThrow();
-  // A colony without the new kinds plays the same ticks at 362 and 363.
-  const a=open(9),c=deserializeWorld(asOldSchema(serializeWorld(a),362));
+  // Same precursor content on each side of the number-only migration.
+  const raw=asOldSchema(serializeWorld(open(9)),362);
+  const a=numberOnlyWorld(JSON.parse(raw)),c=deserializeWorld(raw);
+  expect(c).toEqual(a);
   stepWorld(a,200);stepWorld(c,200);expect(c).toEqual(a);
  }, SLOW);
 });
