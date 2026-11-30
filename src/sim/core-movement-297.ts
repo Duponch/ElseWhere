@@ -105,7 +105,8 @@ export function createCoreMovement297(world:World){
     // Clinical/task invalidation stays authoritative. A stale path is never
     // extended after an impact, command, retirement or ownership transfer.
     if(pawn.state!=='moving'&&!pawn.draft)continue;
-    const tactical=!!pawn.draft&&!isForcedConsuming(pawn)&&!isDraftedTending(pawn)&&!isDraftedRescue(world,pawn)&&!isDraftedEquipment346(world,pawn);
+    // A melee order owns its approach independently of queued drafted movement.
+    const tactical=!!pawn.draft&&!pawn.melee&&!isForcedConsuming(pawn)&&!isDraftedTending(pawn)&&!isDraftedRescue(world,pawn)&&!isDraftedEquipment346(world,pawn);
     const target=pawn.draft?.target,tacticalActive=tactical&&(pawn.draft!.queue.length>0||!!target&&(target.x!==pawn.x||target.z!==pawn.z)||before>0);
     if(!pawn.path.length&&!tacticalActive)continue;
     if(medicallyStopped(pawn)||isStunned(pawn,core)||readCarrier(pawn.id))continue;

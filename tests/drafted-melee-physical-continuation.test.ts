@@ -1,0 +1,31 @@
+import {expect,test} from 'vitest';
+import {applyCommand,advanceWorldCore297} from '../src/sim/engine.ts';
+import {effectiveCore297} from '../src/sim/core-phase-297.ts';
+import {processMelee} from '../src/sim/melee.ts';
+import {blockedCells} from '../src/sim/pathfinding.ts';
+import {LightEnvironmentCache} from '../src/sim/light-environment.ts';
+import {validateWorld} from '../src/sim/serialization.ts';
+import {medicalCamp} from './scenarios/health.ts';
+
+test('an ordered melee approach starts its next edge before the next military decision',()=>{
+  const world=medicalCamp(2);
+  const attacker=world.pawns[0]!,target=world.pawns[1]!;
+  Object.assign(attacker,{x:12,z:16});
+  Object.assign(target,{x:20,z:16});
+  expect(applyCommand(world,{type:'draft',pawnIds:[attacker.id],enabled:true}).ok).toBe(true);
+  expect(applyCommand(world,{type:'melee',pawnIds:[attacker.id],targetId:target.id}).ok).toBe(true);
+  const budget={remaining:1,pairs:32768},light=new LightEnvironmentCache();
+  processMelee(world,attacker,()=>blockedCells(world),budget,()=>light.read(world));
+  const first=attacker.motion,next=attacker.path[0];
+  expect(first).toBeDefined();expect(next).toBeDefined();
+  expect(attacker.draft?.target).toBeNull();
+  const arrived=Math.ceil(first!.end*10);
+  expect(arrived%10).not.toBe(0);
+  for(let core=effectiveCore297(world);core<arrived;core++)advanceWorldCore297(world);
+  expect(effectiveCore297(world)).toBe(arrived);
+  expect(attacker.motion?.from).toEqual(first!.to);
+  expect(attacker.motion?.to).toEqual(next);
+  expect(attacker.motion!.start-first!.end).toBeLessThanOrEqual(.1);
+  expect(attacker.melee?.order?.targetId).toBe(target.id);
+  expect(validateWorld(world)).toEqual([]);
+});
