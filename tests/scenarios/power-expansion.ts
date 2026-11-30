@@ -5,8 +5,8 @@ import type { World } from '../../src/sim/types';
 
 /** Controlled construction checkpoint. Stock and near-complete research are
  * explicit preparations; the long colony pilot supplies its own economy. */
-export function powerExpansionFixture(): World {
-  const world=foodWorkstationCamp(); world.tick=1000;
+export function powerExpansionFixture(tick=1000): World {
+  const world=foodWorkstationCamp(tick);
   const researcher=world.pawns[0]!; Object.assign(researcher,{x:13,z:18,name:'Électricienne'});
   researcher.priorities.basic=1; researcher.priorities.build=2; researcher.priorities.haul=3; researcher.priorities.research=1;
   researcher.skills.intellectual={level:10,xp:0,dailyXp:0,passion:1};
