@@ -34,7 +34,9 @@ function materialized(world:World) {
       const i=p.owner.z*world.width+p.owner.x;costs.set(i,Math.max(costs.get(i)??0,1400));repeaters.add(i);stops.add(i);
     }
     world.tiles.forEach((tile,i)=>{
-      if(['rough-stone','rich-soil','gravel'].includes(tile.terrain)||world.site&&tile.terrain==='grass'){floors.set(i,67);costs.set(i,Math.max(costs.get(i)??0,67));}
+      const natural=['rough-stone','rich-soil','gravel'].includes(tile.terrain)||world.site&&tile.terrain==='grass';
+      const coreGround=world.schemaVersion>=297&&(tile.terrain==='grass'||tile.terrain==='soil');
+      if(natural||coreGround){floors.set(i,67);costs.set(i,Math.max(costs.get(i)??0,67));}
     });
   }
   if(world.schemaVersion>=29)for(const p of world.piles)if((p.kind==='steel'||world.schemaVersion>=32&&p.kind==='blocks'||world.schemaVersion>=41&&p.kind==='component')&&p.owner.type==='ground') {
@@ -98,12 +100,16 @@ test('compact captures retain exact sparse/dense costs, floor maxima, doors, his
     expect(navigationCosts(world).costs).toBeUndefined();
   }
   const world=fixture(false),openDoor=6*16+11;
-  expect(navigationCosts(world).costs!.has(openDoor)).toBe(true);expect(navigationCosts(world).costs!.get(openDoor)).toBe(0);
+  expect(navigationCosts(world).costs!.has(openDoor)).toBe(true);expect(navigationCosts(world).costs!.get(openDoor)).toBe(67);
+  const historical=fixture(false);Object.assign(historical,{schemaVersion:83});
+  expect(navigationCosts(historical).costs!.has(openDoor)).toBe(true);expect(navigationCosts(historical).costs!.get(openDoor)).toBe(0);
   const siteCosts=navigationCosts(fixture(true));
   expect(siteCosts.costs!.get(6*16+9)).toBe(67+1267);expect(siteCosts.costs!.get(6*16+7)).toBe(467+1267);expect(siteCosts.costs!.get(openDoor)).toBe(67);
   expect(siteCosts.floors.get(4+6*16)).toBe(67);expect(siteCosts.floors.get(5+7*16)).toBe(467);
   expect(scaleNavigationCosts(siteCosts.floors,3)!.get(0)).toBe(201);
   const clean=createWorld(0,16,16);clean.tiles=clean.tiles.map(()=>({terrain:'grass'}));clean.structures=[];clean.jobs=[];clean.piles=[];
+  expect(navigationCosts(clean).costs?.get(0)).toBe(67);
+  Object.assign(clean,{schemaVersion:83});
   expect(navigationCosts(clean).costs).toBeUndefined();expect(scaleNavigationCosts(undefined,3)).toBeUndefined();
 });
 
