@@ -6,6 +6,7 @@ import {readSnapshotChanges} from '../src/bridge/snapshot-changes';
 import {NaturalResourcePresentation} from '../src/render/NaturalResourcePresentation';
 import {NaturalResourcePresentationV225 as Reference} from './scenarios/natural-presentation-baseline-v225';
 import {createWorld,stepWorld,validateWorld} from '../src/sim/index';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 import {adoptSiteClimate,TICKS_PER_YEAR,type ClimateProfile} from '../src/sim/site-climate';
 import {createPlantLife,PLANT_LIFE_INTERVAL} from '../src/sim/plant-life';
 import {crashlandedProfile} from '../src/sim/game-profile';
@@ -33,6 +34,7 @@ function camp():World {
 }
 function clock(world:World,tick:number):void {
   world.tick=tick;
+  world.corePathBudget297=newCorePathBudget297(tick);
   // These query fixtures skip the simulation scheduler. Keep its unrelated
   // post-tick clock admissible without claiming any deterioration was played.
   if(world.deterioration)world.deterioration.lastTick=tick-tick%DETERIORATION_INTERVAL;
@@ -324,6 +326,7 @@ test('a decoder-confirmed clock above the agenda bound retains the complete hist
   world.resources[0]!.growth=.5;read(send());clock(world,world.tick+1);read(send());
 });
 
+// The complete replay and retained-view comparisons took 184 s with one worker.
 test('authentic Aulnes publication and actual lifecycle patches match V225 without mutating any World',async()=>{
   const world=deserializeWorld(await decodeStoredSave(readFileSync('public/test-saves/v224/les-aulnes-sieges.json','utf8')));
   const {send,read,verifyHistory}=harness(world,false);expect(validateWorld(world)).toEqual([]);read(send(),true);
@@ -341,4 +344,4 @@ test('authentic Aulnes publication and actual lifecycle patches match V225 witho
   // Verify all retained Worlds/views once after all later adoptions. Rechecking
   // the entire 250² history after each read added quadratic assertion work.
   verifyHistory();
-},90_000);
+},240_000);
