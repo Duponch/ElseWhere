@@ -33,7 +33,9 @@ export function importTerminalHumanMedical(ctx:ImportContext,p:Pawn,node:XmlNode
   // Scribe omits the default tickAdded=0.
   return tick===undefined?0:Math.max(0,Math.floor(tick/10));
  };
- const eligible=dateUnrecorded?[]:rows.filter(h=>born(h)!==undefined);
+ // For a detached deceased pawn Core has a saved health snapshot but no corpse clock.
+ const observedUndated=dateUnrecorded&&w.schemaVersion>=406;
+ const eligible=dateUnrecorded&&!observedUndated?[]:rows.filter(h=>born(h)!==undefined);
  if(!hasPhysicalCorpseOwner&&eligible.length!==rows.length)notes.def('health','Anatomie après décès','dropped',undefined,
   dateUnrecorded?'Date du décès absente : les lésions observées ne peuvent pas être datées comme antérieures au décès.':'Blessures corporelles postérieures à l’heure réelle de la mort non admises dans le dossier clinique terminal.',rows.length-eligible.length);
  let current=record;
@@ -85,11 +87,11 @@ export function importTerminalHumanMedical(ctx:ImportContext,p:Pawn,node:XmlNode
  }
  p.health=current;
  {const state=medicalStatus(current);p.state=state==='mobile'?'idle':state;}
- if(!dateUnrecorded)importStoredHumanMedicalState(ctx,p,node,{allowTerminal:!downed,sourceLimitCore:deathCore});
+ if(!dateUnrecorded||observedUndated)importStoredHumanMedicalState(ctx,p,node,{allowTerminal:!downed,sourceLimitCore:deathCore});
  current=p.health!;
  // A serialized clinical death is independent of whether the saved lesions
  // explain it. Keep the date only when an actual corpse provided it.
- if(!downed&&!current.death&&w.schemaVersion>=391)
+ if(!downed&&(!current.death||observedUndated)&&w.schemaVersion>=391)
   current.death={tick:deathTick,cause:'unrecorded',...dateUnrecorded?{dateUnrecorded391:true}:{}};
  if(downed?!!current.death:!current.death)return false;
  p.health=current;p.state=downed?(medicalStatus(current)==='downed'?'downed':'idle'):'dead';p.path=[];p.moveCooldown=0;p.orders={active:null,queue:[]};p.jobId=null;p.need=null;p.haul=null;p.cooking=null;p.recreation.task=null;p.bedId=null;delete p.bedSlot;delete p.medicalSleep;

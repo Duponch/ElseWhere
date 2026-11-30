@@ -117,7 +117,7 @@ export function validateMedicalRecord(value:unknown,allowGunshot=true,allowBite=
     return animal&&allowExecution&&(medicalStatus(living)==='downed'||slaughter)?null:fail;
   }
   if(record.death?.cause==='scaria')return (version===261||(Number(version)===262||isSchema263OrLater(Number(version))))&&animal&&!!record.scaria261&&record.scaria261.manhunterCore>0&&record.tick*10-record.scaria261.manhunterCore>300000&&!living.death?null:fail;
-  if(record.death?.cause==='unrecorded')return !living.death?null:fail;
+  if(record.death?.cause==='unrecorded')return !living.death||version>=406&&record.death.dateUnrecorded391?null:fail;
   if(record.death?.cause==='downed')return !living.death&&medicalStatus(living)==='downed'?null:fail;
   if(!!living.death!==!!record.death||living.death?.cause!==record.death?.cause)return fail;
   return null;

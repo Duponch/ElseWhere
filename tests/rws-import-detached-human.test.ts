@@ -7,6 +7,7 @@ import {ImportNotes} from '../src/import/rimworld/notes.ts';
 import {prepareRwsHumanCorpseOwner,importWorldPeople} from '../src/import/rimworld/import-world-people.ts';
 import {validateAncientCasketRecord256} from '../src/sim/ancient-casket-save-256.ts';
 import {isAncientCasket256} from '../src/sim/ancient-casket-state-256.ts';
+import {importTerminalHumanMedical} from '../src/import/rimworld/import-terminal-human.ts';
 
 const fixture=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
 const human=(id:number,health:string,goods='')=>`<li Class="Pawn"><def>Human</def><id>Human${id}</id><faction>Faction_1</faction>
@@ -48,4 +49,15 @@ it('does not invent an empty casket when its actual original occupant cannot be 
  ctx.map.things.push(source);ctx.thingIds.set(source.id,id);ctx.notes.countBefore('buildings');ctx.notes.countAfter('buildings');ctx.notes.def('buildings',source.def,'exact','ancient-cryptosleep-casket');
  w.structures.push({id,kind:'ancient-cryptosleep-casket',x:6,z:13,orientation:0,footprint:'standard',factionId:null,casket:{revision:1,groupId:-1,contentsKnown:false,heldAt:w.tick,humans:[],animals:[],items:[]}});
  importWorldPeople(ctx);expect(w.structures.some(s=>s.id===id)).toBe(false);expect(ctx.thingIds.has(source.id)).toBe(false);expect(ctx.thingIds.has('Human903')).toBe(false);expect(ctx.notes.after.get('buildings')).toBe(0);expect(ctx.notes.summary('buildings')).toEqual({exact:0,adapted:0,dropped:1,unknown:0});
+});
+
+it('keeps the observed anatomy and blood loss of an undated dead world pawn without deriving a cause',()=>{
+ const ctx=context(),w=ctx.w,p=structuredClone(w.pawns[0]!);
+ const source=parseXml(human(904,`<healthState>Dead</healthState><hediffSet><hediffs>
+ <li Class="Hediff_Injury"><def>Cut</def><part><body>Human</body><index>0</index></part><severity>3</severity></li>
+ <li><def>BloodLoss</def><severity>1</severity></li></hediffs></hediffSet>`));
+ expect(importTerminalHumanMedical(ctx,p,source,w.tick,false,w.tick*10+9,false,true)).toBe(true);
+ expect(p.health?.injuries).toContainEqual(expect.objectContaining({kind:'cut',part:'torso',severity:3000}));
+ expect(p.health?.bloodLoss).toBeGreaterThan(0);
+ expect(p.health?.death).toEqual({tick:w.tick,cause:'unrecorded',dateUnrecorded391:true});
 });
