@@ -1,3 +1,4 @@
+import {removeChemicalDamageWithin397} from './drug-complications-397.ts';
 import { HUMAN_MODEL } from './body-model.ts';
 import { isWithinPart } from './injury-rules.ts';
 import { partMissing,reconcileMedicalDeath } from './injury-state.ts';
@@ -20,7 +21,7 @@ export function amputateSurgicalLimb(record:MedicalRecord,part:unknown):boolean 
   const injuries=record.injuries.filter(injury=>!isWithinPart(injury.part,part,HUMAN_MODEL));
   const missing=record.missing.filter(root=>!isWithinPart(root.part,part,HUMAN_MODEL));
   missing.push({part,bornAt:record.tick});
-  record.injuries=injuries;record.missing=missing;removeInfectionsWithin(record,part);
+  record.injuries=injuries;record.missing=missing;removeInfectionsWithin(record,part);removeChemicalDamageWithin397(record,part);
   if(record.artificialParts){record.artificialParts=record.artificialParts.filter(p=>!isWithinPart(p.part,part,HUMAN_MODEL));if(!record.artificialParts.length)delete record.artificialParts;}
   return true;
 }

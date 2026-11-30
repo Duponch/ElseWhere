@@ -1,3 +1,4 @@
+import {removeChemicalDamageWithin397} from './drug-complications-397.ts';
 import {clinicalConditionPartFacts256} from './clinical-condition-parts-256.ts';
 import {medicalModel} from './body-model.ts';
 import {partMissing,reconcileMedicalDeath} from './injury-state.ts';
@@ -23,7 +24,7 @@ export function destroyAnimalConditionPart256(record:AnimalAgeMedical256,part:Bo
  // including children previously missing: RestorePartRecursive precedes them.
  for(const _row of removed)random.value();
  record.injuries=record.injuries.filter(i=>!under(i.part));record.missing=record.missing.filter(m=>!under(m.part));
- removeInfectionsWithin(record,part);removeAnimalConditionsWithin256(record,part,model);
+ removeInfectionsWithin(record,part);removeChemicalDamageWithin397(record,part);removeAnimalConditionsWithin256(record,part,model);
  if(record.artificialParts){record.artificialParts=record.artificialParts.filter(p=>!under(p.part));if(!record.artificialParts.length)delete record.artificialParts;}
  record.missing.push({part,bornAt:record.tick,nonFresh:true});
  reconcileMedicalDeath(record);return true;

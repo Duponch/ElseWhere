@@ -127,6 +127,10 @@ export function nativeClinicalConditionRows(health: MedicalRecord | undefined, s
     rows.push(row(`${kind}-severity`, kind === 'fibrous-mechanites' ? 'Mécanites fibreuses' : 'Mécanites sensorielles', `Gravité ${percent(state.severity / 24_000_000)}`, `${kind === 'fibrous-mechanites' ? 'Manipulation, déplacement et circulation +50 points' : 'Vue, ouïe et parole +50 points, manipulation +30 points'} · douleur +${two ? 60 : 20} % · fatigue ×${two ? 2 : 1.7} · ${left > 0 ? `soin de qualité ${percent(state.tend!.quality / 1000)}, ${(left / 2500).toFixed(1)} h restantes` : 'aucun soin actif'} · disparition dans ${((state.disappearsAtCore - clock) / 60000).toFixed(1)} jours${suspended ? ' · Horloge suspendue' : ''}`));
   }
   if (health.drugs395) {
+    const damage=health.drugs395.chemicalDamage397??0;
+    if(damage&1)rows.push(row('chemical-brain','Cerveau','Lésion chimique modérée'));
+    if(damage&2)rows.push(row('chemical-left-kidney','Rein gauche','Lésion chimique sévère'));
+    if(damage&4)rows.push(row('chemical-right-kidney','Rein droit','Lésion chimique sévère'));
     for (const [item, severity] of Object.entries(health.drugs395.highs ?? {})) {
       if (isCoreDrug395(item)) rows.push(row('high-'+item, 'Sous '+CORE_DRUGS_395[item].label, percent(severity)));
     }

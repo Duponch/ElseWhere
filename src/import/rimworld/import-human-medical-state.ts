@@ -5,6 +5,7 @@ import type {Pawn} from '../../sim/types.ts';
 import type {MedicalRecord} from '../../sim/injury-types.ts';
 import type {ImportContext} from './convert.ts';
 import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,type CoreDrug395} from '../../sim/core-drugs-395.ts';
+import {recordChemicalDamage397} from '../../sim/drug-complications-397.ts';
 import type {Chemical395} from '../../sim/drug-clinical-395.ts';
 import {savedCoreNeedLevel392} from './import-human-state.ts';
 import type {XmlNode} from './xml.ts';
@@ -42,7 +43,7 @@ const ageConditions=ANIMAL_AGE_CONDITION_DEFINITIONS_256;
 const coreDrugDefs=new Set(['GoJuiceHigh','YayoHigh','FlakeHigh','GoJuiceTolerance','PsychiteTolerance','GoJuiceAddiction','PsychiteAddiction','DrugOverdose','SmokeleafHigh','SmokeleafTolerance','SmokeleafAddiction','PsychiteTeaHigh','LuciferiumHigh','LuciferiumAddiction','WakeUpHigh','WakeUpTolerance','WakeUpAddiction']);
 const alcoholDefs=new Set(['AlcoholHigh','AlcoholTolerance','AlcoholAddiction','Hangover','AlcoholHangover','Cirrhosis','AlcoholBrainDamage']);
 const systemic=new Set(['BloodLoss','Heatstroke','Hypothermia','Malnutrition','CryptosleepSickness','Flu','WoundInfection','ToxicBuildup','Anesthetic','FoodPoisoning','PenoxycylineHigh','AmbrosiaHigh','AmbrosiaTolerance','AmbrosiaAddiction',...alcoholDefs,...Object.keys(immune),...Object.keys(mechanites),...Object.keys(parasites),...Object.keys(ageConditions)]);
-export const isStoredHumanMedicalDef=(def:string)=>systemic.has(def)||coreDrugDefs.has(def);
+export const isStoredHumanMedicalDef=(def:string)=>systemic.has(def)||coreDrugDefs.has(def)||def==='ChemicalDamageModerate'||def==='ChemicalDamageSevere';
 const scaled=(raw:number,unit:number)=>Math.max(0,Math.min(unit,Math.round(raw*unit)));
 const f=Math.fround;
 const medicalValid=(h:MedicalRecord,version:number)=>validateMedicalRecord(h,true,true,true,true,false,false,true,true,true,true,true,version,true)===null;
@@ -141,6 +142,9 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
     represented=true;exact=w.schemaVersion>=383;
     why=exact?undefined:'Sévérité, âge et progression Core repris ; consommation d’ambroisie, dépendance et politique de prise non raccordées.';
    }else why='Affection sans date, sévérité ou identité de dose clinique admissible.';
+  }else if(w.schemaVersion>=397&&(def==='ChemicalDamageModerate'||def==='ChemicalDamageSevere')){
+   represented=recordChemicalDamage397(h,def,partOf(row));
+   if(!represented)why='Organe source absent ou incompatible avec cette lésion chimique.';
   }else if(w.schemaVersion>=395&&coreDrugDefs.has(def)){
    if(severity!==undefined&&severity>0&&severity<=1){
     const chemical:Chemical395=def.startsWith('GoJuice')?'go-juice':def.startsWith('Smokeleaf')?'smokeleaf':def.startsWith('Luciferium')?'luciferium':def.startsWith('WakeUp')?'wake-up':'psychite';

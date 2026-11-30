@@ -39,7 +39,7 @@ export function advanceAlcoholCore265(record:MedicalRecord,atCore:number,owner:A
    if(animalConditionMtbEvent256(curve(a.tolerance,60,45),60,random)&&!partMissing(record,'liver')&&!a.cirrhosis){random.value();a.cirrhosis=true;}
    if(animalConditionMtbEvent256(curve(a.tolerance,180,150),60,random))tryApplyAnimalAgeCondition256(record,'Carcinoma',random,undefined,['liver']);
   }
-  if(stage===4&&animalConditionMtbEvent256(10,60,random)&&!partMissing(record,'brain')&&!a.brainDamage){random.value();a.brainDamage=true;}
+  if(stage===4&&animalConditionMtbEvent256(10,60,random)&&!partMissing(record,'brain')&&!a.brainDamage&&!((record.drugs395?.chemicalDamage397??0)&1)){random.value();a.brainDamage=true;}
   // Off-map owners consume their actual trial but cannot own a map crisis job.
   if(alcoholWithdrawal265(a)&&!owner.inMentalState&&animalConditionMtbEvent256(40,60,random)&&owner.spawned&&owner.awake)a.bingeRequestedAt=medicalCivilCore271(record,atCore);
  }

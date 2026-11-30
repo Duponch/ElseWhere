@@ -5,6 +5,7 @@ import {animalConditionMtbEvent256} from './animal-age-condition-runtime-256.ts'
 import {animalClinicalRandom256} from './animal-condition-medical-frontier-256.ts';
 import {tryApplyAnimalAgeCondition256} from './animal-birthday-application-256.ts';
 import {destroyAnimalConditionPart256} from './animal-condition-missing-part-256.ts';
+import {advanceChronicDrugRisk397,hasChronicDrugRisk397} from './drug-complications-397.ts';
 import type {MedicalRandom,MedicalRecord} from './injury-types.ts';
 import type {MoodThought} from './mood.ts';
 
@@ -17,6 +18,7 @@ export interface DrugClinical395 {
   addictions?:Partial<Record<Chemical395,Addiction395>>;
   overdose?:number;
   luciferiumHealLeft397?:number;
+  chemicalDamage397?:number;
   taken?:Partial<Record<CoreDrug395,{lastTakenCore:number;timesTaken:number;day:number}>>;
 }
 const f=Math.fround;
@@ -76,6 +78,7 @@ export function hasActiveCoreDrugs395(state:DrugClinical395|undefined):boolean {
 export function advanceCoreDrugs395(record:MedicalRecord,fromCore:number,toCore:number,pawnId:number,needFrozen:boolean,random?:MedicalRandom):void {
   const state=record.drugs395;
   if(!state||!hasActiveCoreDrugs395(state))return;
+  const chronic=!!random&&hasChronicDrugRisk397(state);
   for(let core=fromCore+1;core<=toCore;core++){
     const civil=medicalCivilCore271(record,core);
     if(groupPawnInterval256(pawnId,civil,200,1)){
@@ -101,16 +104,19 @@ export function advanceCoreDrugs395(record:MedicalRecord,fromCore:number,toCore:
         if(active)active.need=unit(active.need-f(f((chemical==='luciferium'?.15:chemical==='go-juice'||chemical==='wake-up'?.333:.5)/60000)*150));
       }
     }
-    if(random&&state.highs?.['wake-up']&&groupPawnInterval256(pawnId,civil,60,1)){
-      const rng=animalClinicalRandom256(random);
-      if(animalConditionMtbEvent256(120,60,rng))tryApplyAnimalAgeCondition256(record,'HeartAttack',rng);
+    if(random&&(chronic||state.highs?.['wake-up'])&&groupPawnInterval256(pawnId,civil,60,1)){
+      if(state.highs?.['wake-up']){
+        const rng=animalClinicalRandom256(random);
+        if(animalConditionMtbEvent256(120,60,rng))tryApplyAnimalAgeCondition256(record,'HeartAttack',rng);
+      }
+      if(chronic)advanceChronicDrugRisk397(record,state,random);
     }
     if(random&&state.highs?.luciferium){
       state.luciferiumHealLeft397??=luciferiumInterval397(random);
       if(--state.luciferiumHealLeft397===0){healLuciferium397(record,random);state.luciferiumHealLeft397=luciferiumInterval397(random);}
     }
   }
-  if(!state.taken&&!hasActiveCoreDrugs395(state))delete record.drugs395;
+  if(!state.taken&&!state.chemicalDamage397&&!hasActiveCoreDrugs395(state))delete record.drugs395;
 }
 
 const base={pain:1,painOffset:0,consciousness:0,consciousnessMax:Infinity,moving:0,sight:0,manipulation:0,bloodPumping:0,bloodFiltration:0,breathing:0,rest:1,hunger:1,mood:0} as const;
@@ -169,6 +175,7 @@ export function validDrugClinical395(value:unknown,version:number,civilTick:numb
       case 'addictions':return validTable(v,(item,a)=>chemical(item,version)&&data(a)&&Object.keys(a).length===2&&finite(a.severity,0,1)&&a.severity>0&&finite(a.need,0,1));
       case 'overdose':return finite(v,0,2)&&v>0;
       case 'luciferiumHealLeft397':return version>=397&&data(value.highs)&&value.highs.luciferium===1&&int(v,1,29*60000);
+      case 'chemicalDamage397':return version>=397&&int(v,1,7);
       case 'taken':return validTable(v,(item,t)=>coreDrugInVersion395(item,version)&&data(t)&&Object.keys(t).length===3&&int(t.lastTakenCore,0,civilTick*10+9)&&int(t.timesTaken,1,Number.MAX_SAFE_INTEGER)&&t.day===Math.floor(t.lastTakenCore/60000));
       default:return false;
     }

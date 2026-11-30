@@ -1,3 +1,4 @@
+import {removeChemicalDamageWithin397} from './drug-complications-397.ts';
 import { BODY_INDEX,BODY_PARTS,HUMAN_BODY } from './body-definition.ts';
 import {HUMAN_MODEL} from './body-model.ts';
 import {removeAnimalConditionsWithin256} from './animal-age-condition-state-256.ts';
@@ -53,6 +54,7 @@ function commitArtificialPart(record:MedicalRecord,part:import('./artificial-par
   record.injuries=record.injuries.filter(i=>!isWithinPart(i.part,part));
   record.missing=record.missing.filter(m=>!isWithinPart(m.part,part));
   removeInfectionsWithin(record,part);
+  removeChemicalDamageWithin397(record,part);
   if(isBionicItem383(kind))removeAnimalConditionsWithin256(record,part,HUMAN_MODEL);
   if(kind==='bionic-stomach'&&record.parasites306?.['gut-worms']){delete record.parasites306['gut-worms'];if(!Object.keys(record.parasites306).length)delete record.parasites306;}
   if(kind==='bionic-spine'&&record.ageAilments?.includes('bad-back')){record.ageAilments=record.ageAilments.filter(a=>a!=='bad-back');if(!record.ageAilments.length)delete record.ageAilments;}
@@ -75,6 +77,7 @@ export function removeArtificialPart273(record:MedicalRecord,part:unknown,kind?:
   record.injuries=record.injuries.filter(i=>!isWithinPart(i.part,part));
   record.missing=record.missing.filter(m=>!isWithinPart(m.part,part));
   removeInfectionsWithin(record,part);
+  removeChemicalDamageWithin397(record,part);
   record.artificialParts=record.artificialParts!.filter(p=>!isWithinPart(p.part,part));if(!record.artificialParts.length)delete record.artificialParts;
   record.missing.push({part,bornAt:record.tick,nonFresh:true});return true;
 }
