@@ -1,4 +1,6 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {numberOnlyWorld} from './scenarios/old-schema';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
 import { enableRaids,advanceRaids,exitRaider } from '../src/sim/raids';
@@ -55,9 +57,11 @@ test('accessible colony route is preferred to destruction; retreat exits physica
 });
 
 test('strict V67 migration enables no attack, rejects new mandates and calendar contradictions',()=>{
-  const w=deconstructionCamp(),old=withoutResearch({...structuredClone(w),schemaVersion:67});expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedResearch(w));expect(w.raids).toBeUndefined();
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-no-raids-67.json.gz',import.meta.url))).toString('utf8');
+  const old=JSON.parse(raw),w=deserializeWorld(raw);
+  expect(old.schemaVersion).toBe(67);expect(w).toEqual(numberOnlyWorld(old));expect(w.raids).toBeUndefined();
   const futureFood=structuredClone(old);futureFood.foodPolicies[0]!.allowed.push('red-fox-meat');expect(()=>deserializeWorld(JSON.stringify(futureFood))).toThrow('version 67');
-  const raid=attackCamp();expect(()=>deserializeWorld(JSON.stringify({...raid,schemaVersion:67}))).toThrow();
+  const raid=attackCamp();expect(()=>deserializeWorld(JSON.stringify({...old,raids:raid.raids}))).toThrow(/version 67/);
   for(const mutate of [(v:World)=>v.raids!.completed=1,(v:World)=>v.raids!.active!.members=[v.pawns[0]!.id],(v:World)=>v.raids!.active!.lost=[999999],(v:World)=>v.raids!.active!.deadline=5,(v:World)=>{v.raids!.active!.phase='withdraw';v.raids!.active!.reason='timeout';v.pawns.find(p=>p.raid)!.raid!.exiting=true;},(v:World)=>v.pawns.find(p=>p.raid)!.raid!.exiting=true,(v:World)=>Object.assign(v.raids!,{unknown:1})]){const bad=structuredClone(raid);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
   const original=serializeWorld(w);expect(applyCommand(w,{type:'enable-raids'}).ok).toBe(true);expect(serializeWorld(w)).not.toBe(original);expect(validateWorld(w)).toEqual([]);
 });
