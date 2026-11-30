@@ -7,7 +7,9 @@ import { BIOFUEL_RESEARCH_COST } from '../src/sim/research.ts';
 import { biofuelCamp } from './helpers/biofuel-v283.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import type { MaterialPile,World } from '../src/sim/types.ts';
-import { SCHEMA_VERSION } from '../src/sim/types.ts';
+import {applyCommand} from '../src/sim/engine.ts';
+import {numberOnlyWorld} from './scenarios/old-schema';
+import {legacyIndustrySave} from './helpers/legacy-industry-saves';
 
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
 function refused(w:World){expect(validBiofuelTransport(w,w.schemaVersion)).toBe(false);expect(checkpoint(w).status).toBe('resync');expect(()=>deserializeWorld(JSON.stringify(w))).toThrow();}
@@ -17,13 +19,12 @@ function carried(){const camp=stacked(),{world:w,pile,generatorId}=camp,p=w.pawn
   p.jobId=null;p.need=null;p.cooking=null;p.state='working';p.path=[];p.moveCooldown=0;delete p.motion;refreshStock(w);return {...camp,p};}
 
 test('217 migration changes only the schema and does not add research, stock category or reserves',()=>{
-  const w=medicalCamp();
-  // Declare pre-217 defaults before taking the literal migration witness.
-  for(const policy of w.foodPolicies)policy.allowed=policy.allowed.filter(id=>id!=='pemmican'&&id!=='kibble');
-  w.apparelPolicies=(w.apparelPolicies??[]).map(policy=>({...policy,allowedItems:policy.allowedItems.filter(id=>id!=='recon-armor'&&!id.endsWith('-tuque'))}));
-  const before=structuredClone(w);w.schemaVersion=217 as World['schemaVersion'];before.schemaVersion=SCHEMA_VERSION;
-  const original=structuredClone(w);expect(deserializeWorld(JSON.stringify(w))).toEqual(before);expect(w).toEqual(original);
-  expect(Object.hasOwn(w.research??{},'biofuelRefining')).toBe(false);expect(w.stockpiles.every(z=>!Object.hasOwn(z.filters,'chemfuel'))).toBe(true);
+  const raw=legacyIndustrySave(217),old=JSON.parse(raw),w=deserializeWorld(raw);
+  expect(old.schemaVersion).toBe(217);expect(w).toEqual(numberOnlyWorld(old));
+  expect(w.rng).toBe(old.rng);
+  expect(Object.hasOwn(w.research??{},'biofuelRefining')).toBe(false);
+  expect(w.stockpiles.every(z=>!Object.hasOwn(z.filters,'chemfuel'))).toBe(true);
+  expect(w.piles.some(p=>p.item==='chemfuel')).toBe(false);
 });
 test('full stack and partially consumed reserve retain exact save and Decoder checkpoints',()=>{
   const {world:w,generatorId}=stacked(),g=w.structures.find(s=>s.id===generatorId)!;
@@ -40,10 +41,16 @@ test('future material, machine, category and research discriminants are refused 
   for(const change of changes){const w=medicalCamp();w.schemaVersion=217 as World['schemaVersion'];change(w);refused(w);}
 });
 test('research progress is exact and cannot unlock a refinery through an absent completion',()=>{
-  for(const state of [{points:BIOFUEL_RESEARCH_COST},{points:BIOFUEL_RESEARCH_COST-1,completedAt:3000},{points:BIOFUEL_RESEARCH_COST,completedAt:3001},{points:BIOFUEL_RESEARCH_COST,completedAt:3000,extra:true},undefined]){
+  for(const state of [{points:BIOFUEL_RESEARCH_COST},{points:BIOFUEL_RESEARCH_COST-1,completedAt:3000},{points:BIOFUEL_RESEARCH_COST,completedAt:3001},{points:BIOFUEL_RESEARCH_COST,completedAt:3000,extra:true}]){
     const {world:w}=biofuelCamp();w.research!.biofuelRefining=state as never;refused(w);
   }
-  const {world:w}=biofuelCamp();w.research!.project='biofuel-refining';refused(w);
+  const {world:w,refineryId}=biofuelCamp();
+  w.research!.project='biofuel-refining';refused(w);
+  w.research!.project=null;delete w.research!.biofuelRefining;
+  expect(deserializeWorld(serializeWorld(w))).toEqual(w);
+  const before=structuredClone(w);
+  expect(applyCommand(w,{type:'bill-add',structureId:refineryId,recipe:'chemfuel-from-wood'}).ok).toBe(false);
+  expect(w).toEqual(before);
 });
 test('new generator fractional accounting has a strict twentieth remainder and original burn horizon',()=>{
   const f={ticks:600,burned:0,autoRefuel:true,burnRemainder:0};
