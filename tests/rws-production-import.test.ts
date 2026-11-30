@@ -55,7 +55,8 @@ describe('RimWorld imported production orders',()=>{
   expect(b.target).toBe(8);
   configureImportedBill(b,parseXml('<li><repeatMode>TargetCount</repeatMode><targetCount>250</targetCount></li>'),'Make_PemmicanBulk',new Map());
   expect(b.target).toBe(250);
-  expect(coreRecipe('Make_BionicLeg')).toBeUndefined();
+  expect(coreRecipe('Make_BionicLeg')).toBe('make-bionic-leg');
+  expect(coreRecipe('BurnDrugs')).toBeUndefined();
  });
  it('retains bill order, distinct references and omitted recipe count on a real station',()=>{
   const ctx=context(),w=ctx.w,id=w.nextId++;
