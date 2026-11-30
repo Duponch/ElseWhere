@@ -55,6 +55,8 @@ describe('native cardboard action pictograms · V479',()=>{
     expect(nativeActionIconKind('research-bench')).toBe('recherches');
     expect(nativeActionIconKind('category-temperature')).toBe('thermometer');
     expect(nativeActionIconKind('research-node-complex-furniture')).toBe('chair');
+    expect(nativeActionIconKind('research-node-electricity')).toBe('power');
+    expect(commandSignature('research-node-electricity')).toBe(commandSignature('power'));
     expect(nativeActionIconKind('research-medicine-production-select')).toBe('cross');
     expect(nativeActionIconKind('research-start')).toBe('play');
     expect(nativeActionIconKind('map-dock:orders')).toBe('ordres');
