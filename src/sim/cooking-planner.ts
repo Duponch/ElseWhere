@@ -102,7 +102,7 @@ export function planCooking(world:World,pawn:Pawn,reachable:Reachability,budget:
           if(budget.pairs--<=0){budget.pairs=0;return null;}
           const path=routeToJob(world,pile.owner as Cell,reachable,true);
           if(!path)continue;
-          return {station,priority,target:pile.owner as Cell,path,refuel:{sourcePileId:pile.id,quantity:Math.min(carryStackLimit379(world,pawn,pile.item),capacity,pile.quantity-reserved(pile.id)),phase:'pickup',carryPileId:null,destination:{type:'fuel',structureId:station.id,...(isSchema269OrLater(world.schemaVersion)&&station.kind==='fueled-smithy'&&billWork(bill)==='craft'?{forCrafting:true as const}:isBurnApparelRecipe(bill.recipe)?{}:{forCooking:true as const}),...(options?.forced?{forced:true}:{})}}};
+          return {station,priority,target:pile.owner as Cell,path,refuel:{sourcePileId:pile.id,quantity:Math.min(carryStackLimit379(world,pawn,pile.item),capacity,pile.quantity-reserved(pile.id)),phase:'pickup',carryPileId:null,destination:{type:'fuel',structureId:station.id,...(isSchema269OrLater(world.schemaVersion)&&station.kind==='fueled-smithy'?{forCrafting:true as const}:isBurnApparelRecipe(bill.recipe)?{}:{forCooking:true as const}),...(options?.forced?{forced:true}:{})}}};
         }
         break;
       }

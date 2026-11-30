@@ -55,7 +55,7 @@ function priorityZeroReleases(world:World,pawnId:number,work:WorkType,pawns:Set<
   const pawn=world.pawns.find(p=>p.id===pawnId),job=world.jobs.find(j=>j.id===pawn?.jobId);
   if(pawn?.ward&&work==='warden'||pawn?.animalHandling&&work==='handle'&&!(Number(world.schemaVersion)>=378&&pawn.animalHandling.forced378===true)||(pawn?.animalCare||pawn?.animalFeed||pawn?.animalRescue)&&work==='doctor')pawns.add(pawn.id);
   if(pawn?.burial&&work==='haul'&&pawn.orders.active!=='bury'||pawn?.cleaning&&!pawn.cleaning.forced&&work==='clean')pawns.add(pawn!.id);
-  if(pawn&&((pawn.surgery&&work==='doctor')||(pawn.tend&&work==='doctor'&&pawn.orders.active!=='tend')||(pawn.feed&&work===feedingWork(world.pawns.find(p=>p.id===pawn.feed!.patientId))&&pawn.orders.active!=='feed')||(pawn.brewing&&work==='haul')||(pawn.haul&&pawn.orders.active!=='haul'&&work===haulingWork(pawn.haul.destination))||(job&&workType(job)===work&&pawn.orders.active===null)||(pawn.cooking&&pawn.orders.active!=='cook'&&disablesWork(world,pawn,work,taskWork(pawn.cooking,structureById(world,pawn.cooking.stationId))))))pawns.add(pawn.id);
+  if(pawn&&((pawn.surgery&&work==='doctor')||(pawn.tend&&work==='doctor'&&pawn.orders.active!=='tend')||(pawn.feed&&work===feedingWork(world.pawns.find(p=>p.id===pawn.feed!.patientId))&&pawn.orders.active!=='feed')||(pawn.brewing&&work==='haul')||(pawn.haul&&pawn.orders.active!=='haul'&&disablesWork(world,pawn,work,haulingWork(pawn.haul.destination)))||(job&&workType(job)===work&&pawn.orders.active===null)||(pawn.cooking&&pawn.orders.active!=='cook'&&disablesWork(world,pawn,work,taskWork(pawn.cooking,structureById(world,pawn.cooking.stationId))))))pawns.add(pawn.id);
 }
 
 /** Plan only ownership released by this command, before any command mutation.
