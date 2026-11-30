@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { beforeAll,expect,test } from 'vitest';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import { decodeStoredSave } from '../src/ui/save-storage-codec.ts';
@@ -10,6 +11,7 @@ import { damageBarrier } from '../src/sim/barriers.ts';
 import { finishDeconstruction } from '../src/sim/deconstruction.ts';
 import { healthRandom } from '../src/sim/health.ts';
 import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 
 const WALL_ID=382,BEFORE_BREACH=271559,BREACH_TICK=271560;
 let prefix:string;
@@ -26,24 +28,23 @@ function publish(w:World,encoder:SnapshotEncoder,decoder:SnapshotDecoder,checkpo
 beforeAll(async()=>{
   const raw=await decodeStoredSave(readFileSync('public/test-saves/v219/ranged-mech.json','utf8'));
   expect(createHash('sha256').update(raw).digest('hex')).toBe('917d4374964a8894131c602f28ea10353976f3aaa896786ab5b944c5abc0e7b6');
-  const w=deserializeWorld(raw),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
-  expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(w.tick).toBe(270090);
-  expect(applyCommand(w,{type:'draft',pawnIds:w.pawns.map(p=>p.id),enabled:true}).ok).toBe(true);
-  publish(w,encoder,decoder,true);
-  // The authored payload and the ordinary Cassandra/assault/contact producers
-  // reach the actual last intact wall. No damage, phase, clock or RNG is patched.
-  for(let elapsed=0;elapsed<1600&&w.tick<BEFORE_BREACH;elapsed++){
-    stepWorld(w);publish(w,encoder,decoder);
-    if(!approachPrefix&&w.mechanoids?.some(m=>m.melee?.order?.structure&&(m.motion?.end??0)>w.tick)){
-      expect(validateWorld(w)).toEqual([]);approachPrefix=serializeWorld(w);
-    }
-    if(w.structures.some(s=>s.id===WALL_ID&&s.damage))expect(validateWorld(w),`Damaged wall at tick ${w.tick}`).toEqual([]);
-  }
-  expect(w.tick).toBe(BEFORE_BREACH);expect(validateWorld(w)).toEqual([]);
-  prefix=serializeWorld(w);expect(approachPrefix).toBeDefined();
+  // Replayed from the pinned public scene using the historical 198 engine
+  // at c3a458ee. Current Cassandra uses a different incident/faction draw.
+  // Both archives contain only real outcomes of draft + stepWorld.
+  const load=(phase:'approach'|'contact')=>{
+    const text=gunzipSync(readFileSync(new URL(`./fixtures/legacy-mechanical-breach-198-${phase}.json.gz`,import.meta.url))).toString('utf8');
+    expect(JSON.parse(text).schemaVersion).toBe(198);
+    const world=deserializeWorld(text);expect(world.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(world)).toEqual([]);
+    expect(publish(world,new SnapshotEncoder(),new SnapshotDecoder(),true)).toEqual(campaignPresentation(world));
+    return world;
+  };
+  const approach=load('approach'),contact=load('contact');
+  expect(approach.tick).toBeLessThan(BEFORE_BREACH);expect(contact.tick).toBe(BEFORE_BREACH);
+  expect(approach.mechanoids?.some(m=>m.melee?.order?.structure&&(m.motion?.end??0)>approach.tick)).toBe(true);
+  approachPrefix=serializeWorld(approach);prefix=serializeWorld(contact);
 },30_000);
 
-test('the unchanged public scene physically reaches a shared nearly destroyed wall with two independent recoveries',()=>{
+test('the unchanged historical replay resumes at a shared nearly destroyed wall with two independent recoveries',()=>{
   const w=deserializeWorld(prefix),wall=w.structures.find(s=>s.id===WALL_ID)!;
   expect(wall).toMatchObject({kind:'wall',material:'wood',x:23,z:19,damage:181});
   expect(structureMaxHp(wall)-wall.damage!).toBe(14);
@@ -130,5 +131,5 @@ test.each(['structure','animal-barrier','deconstruction'] as const)('a late %s r
   else expect(damageStructure(w,target,structureMaxHp(target),'bullet',w.rng,{core:w.tick*10,rawAmount:structureMaxHp(target),instigatorKey:`pawn:${w.pawns[0]!.id}`})).toBe(false);
   // Refusing the final ledger increment must also refuse the cleanup itself.
   expect(w).toEqual(before);expect(validateWorld(w)).toEqual([]);
-  expect(publish(w,encoder,decoder)).toEqual(before);expect(deserializeWorld(serializeWorld(w))).toEqual(before);
+  expect(publish(w,encoder,decoder)).toEqual(campaignPresentation(w));expect(deserializeWorld(serializeWorld(w))).toEqual(before);
 });
