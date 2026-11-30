@@ -5,22 +5,26 @@ import { advanceCorpses,corpseYield } from '../src/sim/corpses.ts';
 import { reconcileDomesticWork } from '../src/sim/domestic-reconcile.ts';
 import { applyCommand,stepWorld } from '../src/sim/engine.ts';
 import { createMedicalRecord } from '../src/sim/injury-state.ts';
+import { createAnimalMedicalRecord256 } from '../src/sim/animal-clinical-age-v256.ts';
 import { blockedCells,reachableCells } from '../src/sim/pathfinding.ts';
 import { planWork } from '../src/sim/work-planner.ts';
 import { releaseWork } from '../src/sim/work-release.ts';
 import { applyMeleeStun } from '../src/sim/stun.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import { refreshStock } from '../src/sim/materials.ts';
 import type { World } from '../src/sim/types.ts';
 import { huntingCamp } from './scenarios/hunting.ts';
 
 function camp(){
   const world=huntingCamp(),pawn=world.pawns[0]!,animal=world.wildlife!.animals[0]!;
+  world.deterioration!.lastTick=world.tick;
   world.pawns=[pawn];world.resources=[];world.piles=[];world.stockpiles=[];world.structures=[];
   delete pawn.background;pawn.priorities.hunt=0;pawn.priorities.handle=1;
   pawn.skills.animals={level:0,xp:0,dailyXp:0,passion:0};
-  Object.assign(animal,{x:pawn.x+1,z:pawn.z,food:.2,rest:1,nextDecision:world.tick+80,path:[],motion:undefined});
+  Object.assign(animal,{x:pawn.x+1,z:pawn.z,food:.2,rest:1,nextDecision:world.tick+80,path:[]});
+  delete animal.motion;
   animal.domestic={since:world.tick,care:'herbal',tameness:5,nextDecay:world.tick+45000,lastTraining:world.tick};
   refreshStock(world);expect(validateWorld(world)).toEqual([]);
   return {world,pawn,animal};
@@ -96,7 +100,7 @@ test.each(['draft','danger','designation','ownership','natural-death'] as const)
   if(reason==='danger')animal.burning={phase:'panic',remainingCore:100};
   if(reason==='designation')delete animal.domestic!.slaughter;
   if(reason==='ownership')delete animal.domestic;
-  if(reason==='natural-death'){animal.health={...createMedicalRecord(world.tick),body:animal.species,death:{tick:world.tick,cause:'blood-loss'}};animal.state='dead';}
+  if(reason==='natural-death'){animal.health={...createAnimalMedicalRecord256(world,animal),death:{tick:world.tick,cause:'blood-loss'}};animal.state='dead';}
   gesture(world);expect(pawn.animalHandling).toBeUndefined();expect(world.rng).toBe(rng);
   expect(animal.health?.injuries.some(i=>i.kind==='execution-cut')??false).toBe(false);
   expect(animal.health?.death?.cause).toBe(reason==='natural-death'?'blood-loss':undefined);
@@ -160,7 +164,7 @@ for(const phase of ['approach','interact'] as const){
     expect(world.filth?.items.filter(f=>f.kind==='blood')??[]).toEqual([]);
     expect(validateWorld(world)).toEqual([]);expect(deserializeWorld(serializeWorld(world))).toEqual(world);
     const decoded=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(world,0,1)));
-    expect(decoded.status).toBe('applied');if(decoded.status==='applied')expect(decoded.world).toEqual(world);
+    expect(decoded.status).toBe('applied');if(decoded.status==='applied')expect(decoded.world).toEqual(campaignPresentation(world));
     const other=structuredClone(pawn);other.id=world.nextId++;other.name='Remplaçant';
     delete other.stun;delete other.health;other.motion=null;other.moveCooldown=0;other.path=[];other.state='idle';
     world.pawns.push(other);expect(slaughterWanted(world,other)).toBe(true);
