@@ -44,7 +44,8 @@ test('a moving human cannot introduce a twenty-five tick pause after a short cap
   for(let i=0;i<30&&!a.strike;i++){
     advanceAnimalMelee(w,a,w.tick*10,()=>blockedCells(w,true),()=>captureWorldShotGrid(w),disturbanceEvents(w));
     if(a.strike)break;
-    if((p.motion?.end??0)<=w.tick){p.moveCooldown=0;expect(startTravel(w,p,{x:p.x+1,z:p.z})).toBe(true);}
+    // Several consecutive captured human edges, followed by a real stop.
+    if(p.x<17&&(p.motion?.end??0)<=w.tick){p.moveCooldown=0;expect(startTravel(w,p,{x:p.x+1,z:p.z})).toBe(true);}
     if((a.motion?.end??0)<=w.tick){
       const old=a.motion?.start;processAnimalManhunter(w,a,animalNavigation(w),blockedCells(w,true),()=>true);
       if(a.motion?.start!==old){
@@ -54,7 +55,7 @@ test('a moving human cannot introduce a twenty-five tick pause after a short cap
     }
     w.tick++;
   }
-  expect(edges).toBeGreaterThan(1);expect(spentShort).toBe(true);expect(a.strike).toBeDefined();
+  expect(p.x).toBe(17);expect(edges).toBeGreaterThan(1);expect(spentShort).toBe(true);expect(a.strike).toBeDefined();
 });
 test('a closed initial enclosure protects; closing a door on an engaged route permits only nearby bounded bash',()=>{
   const {w,a,p}=camp();p.x=15;p.z=12;w.pawns=w.pawns.slice(0,1);
@@ -84,7 +85,7 @@ test('sleep does not recover before minimum; hash recovery and exhaustion spend 
 });
 test('an exhaustion success persists through an active edge, stops targeting and sleeps only at its real end',()=>{
   const {w,a,p}=camp();while((w.tick+a.id)%15)w.tick++;
-  startAnimalManhunter(w,a,w.tick*10-900);a.manhunter!.targetId=p.id;a.rest=0;a.manhunter!.zeroRestTicks=900;a.manhunter!.rng=1;
+  expect(startAnimalManhunter(w,a)).toBe(true);a.manhunter!.targetId=p.id;a.rest=0;a.manhunter!.zeroRestTicks=900;a.manhunter!.rng=1;
   a.path=[{x:a.x+1,z:a.z},{x:a.x+2,z:a.z}];moveAnimal(w,a,animalNavigation(w).step);const edge=structuredClone(a.motion);
   advanceAnimalManhunter(w,a);expect(a.manhunter!.exhausted).toBe(true);expect(a.manhunter!.targetId).toBeUndefined();expect(a.path).toEqual([]);expect(a.motion).toEqual(edge);
   expect(a.state).toBe('moving');const privateRng=a.manhunter!.rng;

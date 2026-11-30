@@ -1,8 +1,9 @@
-import { withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import { numberOnlyWorld } from './scenarios/old-schema.ts';
 import { readFileSync } from 'node:fs';
 import { expect,test } from 'vitest';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
-import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
+import type { World } from '../src/sim/types.ts';
+import { registeredMapPresentation } from '../src/sim/world-map-presentation.ts';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots.ts';
 import { PresentationChanges } from '../src/bridge/presentation-changes.ts';
 import { startAnimalManhunter } from '../src/sim/animal-manhunter.ts';
@@ -16,17 +17,20 @@ import { captureWorldShotGrid } from '../src/sim/combat-world.ts';
 import { disturbanceEvents } from '../src/sim/disturbance.ts';
 import { finishDeconstruction } from '../src/sim/deconstruction.ts';
 import { designateDeconstruction } from '../src/sim/deconstruction-rules.ts';
-import { predationCamp,animal } from './helpers/predation-v190-fixture.ts';
+import { predationCamp,animal,historicalPredationWorld } from './helpers/predation-v190-fixture.ts';
 
 const legacy=()=>JSON.parse(readFileSync('public/test-saves/v195/champ-medicinal.json','utf8')) as World;
 test('182 is strictly validated before a neutral183 migration, without rage, calendar or draws',()=>{
   const old=legacy(),before=structuredClone(old);
   expect(old.schemaVersion).toBe(182);
-  expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedTelevisionRecreation({...before,schemaVersion:SCHEMA_VERSION}));
+  expect(deserializeWorld(JSON.stringify(old))).toEqual(numberOnlyWorld(JSON.parse(JSON.stringify(before))));
   expect(old).toEqual(before);
   const bad=legacy();bad.smallIncidents={} as NonNullable<World['smallIncidents']>;
   expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/182/);
-  const future=predationCamp().w;future.schemaVersion=(withoutTelevisionRecreation(future),182) as World['schemaVersion'];const a=future.wildlife!.animals[0]!;
+  const future=historicalPredationWorld();expect(future.schemaVersion).toBe(178);
+  // The original steps from 178 through 182 change only the number.
+  Object.assign(future,{schemaVersion:182});expect(deserializeWorld(JSON.stringify(future)).wildlife!.animals[0]!.manhunter).toBeUndefined();
+  const a=future.wildlife!.animals[0]!;
   a.manhunter={startedAtCore:future.tick*10,rng:1,zeroRestTicks:0};
   expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/182/);
 });
@@ -41,10 +45,10 @@ test('same-tick hostility and target changes publish immutably; corrupt checkpoi
   expect(phases.capture(w)).toBe(true);expect(phases.capture(w)).toBe(false);
   const delta=structuredClone(encoder.encode(w,0,6)),accepted=decoder.adopt(delta);
   expect(accepted.status).toBe('applied');if(accepted.status!=='applied')throw Error('rage delta');
-  expect(accepted.world).toEqual(w);expect(prior).toEqual(before);
+  expect(accepted.world).toEqual(registeredMapPresentation(w));expect(prior).toEqual(before);
   const bad=structuredClone(encoder.encode(w,0,6,true));
   bad.world.wildlife!.animals[0]!.manhunter!.rng=0;
-  expect(decoder.adopt(bad).status).toBe('resync');expect(accepted.world).toEqual(w);
+  expect(decoder.adopt(bad).status).toBe('resync');expect(accepted.world).toEqual(registeredMapPresentation(w));
   const resumed=deserializeWorld(serializeWorld(w));
   for(let n=0;n<70;n++){stepWorld(w);stepWorld(resumed);expect(validateWorld(w),String(w.tick)).toEqual([]);}
   expect(resumed).toEqual(w);
