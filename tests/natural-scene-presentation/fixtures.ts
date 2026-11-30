@@ -5,6 +5,8 @@ import {NaturalResourcePresentation as Reference} from './NaturalResourcePresent
 import {NaturalResourcePresentation as Candidate} from '../../src/render/NaturalResourcePresentation';
 import {createWorld} from '../../src/sim/index';
 import {PLANT_LIFE_INTERVAL} from '../../src/sim/plant-life';
+import {newCorePathBudget297} from '../../src/sim/core-path-budget-297';
+import {campaignPresentation} from '../../src/sim/secondary-site-presentation';
 import {isResidentCrop} from '../../src/render/flora-presentation';
 import type {World,Resource} from '../../src/sim/types';
 
@@ -27,7 +29,7 @@ export function camp():World {
   return w;
 }
 export function clock(w:World,tick:number):void {
-  w.tick=tick;
+  w.tick=tick;w.corePathBudget297=newCorePathBudget297(tick);w.deterioration!.lastTick=tick;
   for(const r of w.resources)if(r.plantLife){
     r.plantLife.nextCheck=tick+(r.id-tick%PLANT_LIFE_INTERVAL+PLANT_LIFE_INTERVAL)%PLANT_LIFE_INTERVAL+1;
     r.plantLife.age=Math.max(0,r.plantLife.nextCheck-PLANT_LIFE_INTERVAL-r.plantLife.since);
@@ -41,7 +43,7 @@ export function transport(w:World){
   const encoder=new SnapshotEncoder({structureDelta:true}),decoder=new SnapshotDecoder();
   const expected=new WeakMap<object,World>();
   const packet=(checkpoint=false):SnapshotMessage<true>=>{
-    const p=structuredClone(encoder.encode(w,0,6,checkpoint));expected.set(p,structuredClone(w));return p;
+    const p=structuredClone(encoder.encode(w,0,6,checkpoint));expected.set(p,structuredClone(campaignPresentation(w)));return p;
   };
   const accept=(p:SnapshotMessage<true>):World=>{
     const before=structuredClone(p),result=decoder.adopt(p);expect(p).toStrictEqual(before);
