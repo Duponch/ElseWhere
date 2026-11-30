@@ -4,13 +4,14 @@ import {COMPLEX_FURNITURE_RESEARCH_COST} from '../../src/sim/research.ts';
 import {addGroundMaterial,refreshStock} from '../../src/sim/materials.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../../src/sim/serialization.ts';
 import {deconstructionCamp} from './deconstruction.ts';
+import {initializeDeclaredFixtureTick297} from './initial-core-clock-v492';
 import type {Cell,Command,Pawn,World} from '../../src/sim/types.ts';
 
 /** Declared empty physical camp, completed prerequisite and capable workers.
  * Construction, hauling, furniture packing and cooking are played by callers;
  * no finished shelf, escrow, cargo or saved output is fabricated here. */
 export function shelfZoneCamp(count=1,size=32):World {
- const w=deconstructionCamp(count,size);w.tick=3000;w.deterioration!.lastTick=w.tick;w.stockpiles=[];w.growingZones=[];
+ const w=deconstructionCamp(count,size);initializeDeclaredFixtureTick297(w,3000);w.deterioration!.lastTick=w.tick;w.stockpiles=[];w.growingZones=[];
  w.research={project:null,points:0,complexFurniture:{points:COMPLEX_FURNITURE_RESEARCH_COST,completedAt:0}};
  for(const [i,p]of w.pawns.entries()){
   Object.assign(p,{x:Math.min(8+i,size-3),z:Math.min(10,size-3),hunger:100,rest:100,background:{childhood:'workshop-child',adulthood:'artisan'}});
