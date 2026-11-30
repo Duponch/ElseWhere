@@ -6,8 +6,8 @@ import { createMedicalRecord,addResolvedInjury } from '../../src/sim/injury-stat
 import { reconcilePawnHealth } from '../../src/sim/health.ts';
 import type { Pawn,World } from '../../src/sim/types.ts';
 
-export function medicalCamp(count=1,size=32):World {
-  const w=deconstructionCamp(count,size);initializeDeclaredFixtureTick297(w,3000);w.deterioration=createDeteriorationState(w.seed,w.tick);w.stockpiles=[];w.growingZones=[];
+export function medicalCamp(count=1,size=32,tick=3000):World {
+  const w=deconstructionCamp(count,size);initializeDeclaredFixtureTick297(w,tick);w.deterioration=createDeteriorationState(w.seed,w.tick);w.stockpiles=[];w.growingZones=[];
   for(const p of w.pawns){p.recreation.level=100;p.schedule.fill('work');p.bedId=null;for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;}
   return w;
 }

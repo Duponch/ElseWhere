@@ -11,7 +11,7 @@ import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
 import {registeredMapPresentation} from '../src/sim/world-map-presentation';
 import type {Command,DesignateCommand,World} from '../src/sim/types';
 
-function camp(){const w=medicalCamp();w.tick=2000;w.deterioration!.lastTick=w.tick;Object.assign(w.pawns[0]!,{x:8,z:10});w.pawns[0]!.priorities.build=1;addMaterial(w,'wood',30,{type:'ground',x:7,z:10},'wood');refreshStock(w);valid(w);return w;}
+function camp(){const w=medicalCamp(1,32,2000);Object.assign(w.pawns[0]!,{x:8,z:10});w.pawns[0]!.priorities.build=1;addMaterial(w,'wood',30,{type:'ground',x:7,z:10},'wood');refreshStock(w);valid(w);return w;}
 function valid(w:World){expect(validateWorld(w)).toEqual([]);}
 function accept(w:World,c:Command){const result=applyCommand(w,c);expect(result.ok,JSON.stringify({command:c,result})).toBe(true);valid(w);}
 function until(w:World,done:()=>boolean,max=1100){for(let i=0;i<max&&!done();i++)stepWorld(w);expect(done(),JSON.stringify({jobs:w.jobs,pawns:w.pawns})).toBe(true);valid(w);}

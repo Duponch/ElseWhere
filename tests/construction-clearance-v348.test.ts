@@ -13,7 +13,7 @@ import type {Command,World,Resource} from '../src/sim/types';
 
 // Declared 32-cell regression fixtures, not a reconstruction of the player's save.
 function camp(species:PlantSpecies='oak',growth=.1,count=1){
-  const w=medicalCamp(count);w.tick=2000;Object.assign(w.pawns[0]!,{x:8,z:10,name:'Salomé'});w.pawns[0]!.priorities.build=1;
+  const w=medicalCamp(count,32,2000);Object.assign(w.pawns[0]!,{x:8,z:10,name:'Salomé'});w.pawns[0]!.priorities.build=1;
   const def=FLORA_DEFINITIONS[species];w.resources.push({id:w.nextId++,kind:def.kind,species,x:12,z:10,amount:def.yield,growth,growthTick:w.tick});
   addMaterial(w,'wood',8,{type:'ground',x:7,z:10},'wood');refreshStock(w);prepareConstructionFlora(w);valid(w);return w;
 }
