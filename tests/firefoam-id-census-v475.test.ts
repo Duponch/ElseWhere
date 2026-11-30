@@ -10,7 +10,7 @@ const factory=createFirefoamLaneValidatorsInternal290(Object.getOwnPropertyDescr
 const validFirefoamWorld290=(input:unknown)=>factory.world(input);
 
 function local():World {
- return {schemaVersion:SCHEMA_VERSION,tick:2000,nextId:100,width:8,height:8,pawns:[],structures:[],jobs:[],packed:[],resources:[],piles:[],stockpiles:[],growingZones:[]} as unknown as World;
+ return {schemaVersion:SCHEMA_VERSION,tick:2000,phaseCore297:0,nextId:100,width:8,height:8,pawns:[],structures:[],jobs:[],packed:[],resources:[],piles:[],stockpiles:[],growingZones:[]} as unknown as World;
 }
 function emission(){
  const w=local(),i=2*w.width+2;
