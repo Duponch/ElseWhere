@@ -23,8 +23,10 @@ import {TICKS_PER_DAY} from './types.ts';
 
 /** since starts observation. bornAt exists only when actual sowing is known. */
 export interface PlantLife {
-  /** Actual initial Core age on newly generated256 plants; never migration. */
+  /** Core age already accrued before this observation clock. */
   initialAgeCore?:number;
+  /** Previous continuous darkness and its Core-tick remainder, until lit. */
+  unlitCarryCore398?:number;
   pausedTicks?:number;ageTick?:number;leaflessPausedTicks?:number;
   since:number;
   bornAt?:number;
@@ -144,10 +146,14 @@ export function advancePlantLife(world:World,layout:ThermalLayout,providedLight?
     const glow=environment?environment.lightAt(plant):isRoofed(world,cell)?0:light;
     const cave=isCavePlant256(plant.species,world.schemaVersion);
     const sufficientlyLit=(plant.kind==='tinctoria'?Math.max(0,(glow-.3)/.7):Math.max(0,(glow-.51)/.49))>.001;
-    life.darkTicks=cave||sufficientlyLit?0:life.darkTicks+elapsed;
+    if(cave||sufficientlyLit){
+      life.darkTicks=0;
+      if(life.unlitCarryCore398!==undefined)delete life.unlitCarryCore398;
+    }else life.darkTicks+=elapsed;
     const definition=plant.species?FLORA_DEFINITIONS[plant.species]:PLANT_DEFINITIONS[plant.kind as keyof typeof PLANT_DEFINITIONS];
     const aged=effectivePlantAgeCore256(life)>definition.growDays*(plant.species?FLORA_DEFINITIONS[plant.species].lifespanMultiplier:plant.kind==='tinctoria'?6:8)*60000;
     const caveDamage=cave?caveLightDamage256(environment?environment.lightAtIgnoringCavePlants(plant):isRoofed(world,cell)?0:light):0;
-    if(aged||life.darkTicks>45000||caveDamage)damageResource(world,plant,Math.max(aged||life.darkTicks>45000?10:0,caveDamage),aged?'age':cave?'rotting':'darkness');
+    const darkDying=life.darkTicks*10+(life.unlitCarryCore398??0)>450000;
+    if(aged||darkDying||caveDamage)damageResource(world,plant,Math.max(aged||darkDying?10:0,caveDamage),aged?'age':cave?'rotting':'darkness');
   }
 }

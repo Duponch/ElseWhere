@@ -11,6 +11,8 @@ import type { Resource,World } from './types.ts';
 
 const record=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null&&!Array.isArray(v);
 const integer=(v:unknown,min:number,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
+export const validPlantUnlitCarry398=(life:Record<string,unknown>,version:number):boolean=>
+  !Object.hasOwn(life,'unlitCarryCore398')||version>=398&&integer(life.unlitCarryCore398,1,2147483647);
 
 export function validOrdinaryPlantLife(plant:Partial<Resource>,version:number,world:Pick<World,'tick'|'climate'>):boolean {
   if(!validSownResource291(plant,version))return false;
@@ -21,7 +23,7 @@ export function validOrdinaryPlantLife(plant:Partial<Resource>,version:number,wo
   const life:unknown=plant.plantLife;
   if(!validInitialPlantAge256(plant,version))return false;
   if(life===undefined)return plant.sown291===true?false:!world.climate||!isPlant(plant as Resource);
-  if(version<87||!world.climate&&!((version===291||(version===292||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))))&&plant.sown291===true)||!isPlant(plant as Resource)||!record(life)||!Object.keys(life).every(k=>['initialAgeCore','since','bornAt','age','darkTicks','leaflessAt','nextCheck'].includes(k)))return false;
+  if(version<87||!world.climate&&!((version===291||(version===292||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))))&&plant.sown291===true)||!isPlant(plant as Resource)||!record(life)||!validPlantUnlitCarry398(life,version)||!Object.keys(life).every(k=>['initialAgeCore','unlitCarryCore398','since','bornAt','age','darkTicks','leaflessAt','nextCheck'].includes(k)))return false;
   if(!integer(life.since,version>=256&&Object.hasOwn(life,'initialAgeCore')?0:(world.climate?.adoptedAt??0),world.tick)||!integer(life.age,0,world.tick-life.since)||!integer(life.darkTicks,0,life.age)||
     !integer(life.nextCheck,world.tick+1,world.tick+PLANT_LIFE_INTERVAL)||life.nextCheck%PLANT_LIFE_INTERVAL!==(plant.id!+1)%PLANT_LIFE_INTERVAL)return false;
   if(life.age!==Math.max(0,life.nextCheck-PLANT_LIFE_INTERVAL-life.since))return false;

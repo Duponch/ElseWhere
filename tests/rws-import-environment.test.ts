@@ -13,7 +13,7 @@ import {initialPlantLifespanCore256} from '../src/sim/initial-plant-age-256.ts';
 import {createPlantLife} from '../src/sim/plant-life.ts';
 import {validPlantLife} from '../src/sim/plant-life-save.ts';
 import {rockMaxHP} from '../src/sim/mining-rules.ts';
-import type {Tile} from '../src/sim/types.ts';
+import type {Resource,Tile} from '../src/sim/types.ts';
 import {createFlowerPotState} from '../src/sim/flower-pot.ts';
 import {terrainRetainsSnow,snowFullCells} from '../src/sim/snow-surface.ts';
 
@@ -73,6 +73,16 @@ describe('RWS environmental and historical state',()=>{
   expect(target.plantLife.age).toBe(2505);expect(target.plantLife.darkTicks).toBe(200);
   expect(validPlantLife(target,w.schemaVersion,w)).toBe(true);
   expect(ctx.notes.summary('plant-state').exact).toBeGreaterThanOrEqual(2);
+ });
+ it('preserves a crop’s pre-observation age and continuous darkness in Core ticks',()=>{
+  const ctx=context(),{w}=ctx;w.climate={...w.climate,revision:1,adoptedAt:w.tick} as never;
+  const target:Resource={id:w.nextId++,kind:'rice',x:4,z:5,amount:6,growth:.7,growthTick:w.tick};
+  target.plantLife=createPlantLife(w,target);
+  importPlantCondition(ctx,target,thing('<def>Plant_Rice</def><age>704253</age><unlitTicks>450001</unlitTicks>'));
+  expect(target.plantLife).toMatchObject({age:0,darkTicks:0,initialAgeCore:704253,unlitCarryCore398:450001});
+  expect(validPlantLife(target,398,w)).toBe(true);
+  expect(validPlantLife(target,397,w)).toBe(false);
+  expect(ctx.notes.summary('plant-state')).toMatchObject({exact:2,adapted:0,dropped:0});
  });
  it('reads the actual wild spawner cycle rather than restarting the aggregation',()=>{
   const ctx=context(),{w}=ctx;w.site={revision:3} as never;

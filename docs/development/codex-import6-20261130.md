@@ -176,3 +176,49 @@ Une atteinte chimique persiste après la disparition de la tolérance et suit la
 Le client vérifie la fin du journal à la publication. Au repos, le chemin d’image reste identique. Un impact ajoute une entrée au journal borné et un émetteur de 12 emplacements au lot de particules existant, soit au plus 24 triangles soumis pendant son affichage. Six particules sont utilisées pour l’absorption et onze pour la rupture. Les tests vérifient le contact, l’absence de recul, les deux sons distincts et la relecture des événements du schéma 397.
 
 La qualification finale reproduit les compteurs du tableau. Yes, Test et GeneratedSave passent chacun 600 ticks, quatre publications et les deux relectures. Les trois empreintes sources sont identiques à l’entrée et à la sortie. TypeScript passe, ainsi que 71 tests ciblés distincts répartis en petits groupes.
+
+## Reprise import11 · schéma 398
+
+Dans Yes, les deux `Hediff_Addiction` appartiennent à des personnes mortes hors carte. Le luciférium a une sévérité de 1 et le wake-up de 0,676809907. Le 11 vient du `Gunshot` suivant. `Hediff.ExposeData` lit la sévérité du nœud courant et `Hediff_Addiction.Need` renvoie `null` pour un mort. Le stade 0 s’applique alors. Une entrée `Need` présente dont `curLevel` est omis conserve le défaut sérialisé 0. Les deux dossiers terminaux gardent désormais leur sévérité et l’absence de besoin. Le schéma 397 est validé strictement avant une migration par numéro seul.
+
+Les dosages de luciférium suivent les stocks Core de chaque canal raccordé. Les visiteurs ordinaires, les caravanes pirates et les deux profils orbitaux utilisent le tirage de catégories, avec un budget par définition distincte. Le comptoir civil tire la catégorie de la base industrielle et en propose le luciférium sur la pile réelle, avec paiement, stock et reçu persistants. L’ancien sanctuaire admet le lot Core de 5 à 20 à 35 %. La caravane exotique conserve les 7 à 25 déjà en place. Les profils de stock d’Elsewhere gardent leurs autres marchandises. Leur flux aléatoire et le reste du butin des sanctuaires ne sont pas calés sur RimWorld.
+
+Le luciférium ajoute 20 points au métabolisme mesuré sur le foie et l’estomac. Les trois facteurs Core de récupération du sommeil, pompage du sang, respiration et métabolisme, s’appliquent aux patients qui ont pris la dose. Les crises déclarées dans les stades de sevrage des cinq dépendances modélisées utilisent la cadence Core de 60 ticks et les MTB des définitions. Les frénésies choisissent parmi les substances accessibles en donnant la priorité aux dépendances existantes. La crise garde son motif médical et n’attribue pas de catharsis. Restent les acteurs hors carte et les non-colons pour les crises actuellement réservées aux colons par le modèle.
+
+Le premier groupe d’écarts Core abordable était l’état des plantes de Test. `Plant.ExposeData` sérialise deux compteurs entiers distincts, l’âge et la durée continue sans lumière. L’import garde leurs valeurs antérieures à l’observation locale, y compris les restes de tick Core. La durée sombre contribue au seuil strict de 450 000 ticks de Core et revient à zéro quand la plante reçoit assez de lumière. Le calendrier existant des contrôles reste en place. La phase du premier contrôle de chaque plante peut donc différer de Core. Les souches restent comptées dans la famille Plantes.
+
+| Famille touchée | Yes repris/adaptés/perdus | Test repris/adaptés/perdus | GeneratedSave repris/adaptés/perdus |
+|---|---:|---:|---:|
+| Santé | 271/13/10 → 273/13/8 | 7/1/0 | 23/6/11 |
+| État des plantes | 43 631/0/0 | 55 655/1 184/505 → 57 344/0/0 | 49/0/0 |
+
+### Écarts restants par famille
+
+Chaque case donne les nombres adaptés/perdus après ce lot. La qualification de GeneratedSave est celle du mode test explicite.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 25/28 | 19/9 | 31/15 |
+| Terrain | 0/0 | 0/0 | 3 072/0 |
+| Plantes | 388/0 | 0/0 | 0/0 |
+| Bâtiments | 15/16 | 6/0 | 27/24 |
+| Objets et piles | 12/4 | 1/2 | 38/150 |
+| Vêtements | 5/4 | 0/0 | 7/20 |
+| Armes | 6/1 | 0/0 | 11/24 |
+| Personnes | 0/1 | 0/0 | 0/0 |
+| État individuel | 29/0 | 4/0 | 30/20 |
+| Histoires personnelles | 9/1 | 0/0 | 9/3 |
+| Santé | 13/8 | 1/0 | 6/11 |
+| Animaux | 97/97 | 24/0 | 0/2 |
+| Zones | 0/0 | 0/0 | 0/1 |
+| Recherche | 0/6 | 0/0 | 0/0 |
+| Production | 12/5 | 0/0 | 71/58 |
+| Tâches actives | 10/2 | 3/0 | 16/13 |
+| Réservations | 25/7 | 2/0 | 24/27 |
+| Social | 3/3 | 0/0 | 9/0 |
+| Politiques | 14/0 | 14/0 | 14/0 |
+| Historique | 202/28 | 1/0 | 13/1 |
+
+Le rendu emploie les jauges existantes et ne soumet aucun dessin supplémentaire. Les tirages de commerce et de butin se font à la création des stocks. Les crises échantillonnent les seuls dossiers de dépendance actifs à leurs échéances. Un effet de luciférium actif peut relire la projection médicale pendant le sommeil. La reprise botanique ne crée ni minuterie ni boucle. Elle ajoute une comparaison du compteur Core à l’échéance déjà indexée, soit environ 109 contrôles végétaux par tick local pour 21 828 plantes réparties sur 200 échéances. Le compteur initial sombre est stocké uniquement pour les plantes qui en ont besoin.
+
+Les trois témoins passent les contrats, 600 ticks, quatre publications et les deux relectures. Les empreintes des fichiers privés restent identiques. TypeScript et 91 tests ciblés passent. Les captures de la fiche Santé des Éclaircies dans `tmp/import11/sante` montrent 100 % puis 120 % de métabolisme dans Chrome/WebGPU, son et musique coupés. Trois échecs des suites anciennes `commercial-save-v193` et `mental-crises-presentation-v211` se reproduisent sur le commit de départ `44fa13ae`.

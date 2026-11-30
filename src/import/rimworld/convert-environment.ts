@@ -57,18 +57,22 @@ export function importPlantCondition(ctx:ImportContext,plant:Resource,thing:RwsT
         climateAt=w.climate?.adoptedAt??0,oldest=Math.max(0,last-climateAt),desired=Math.floor(age/10);
   const observed=Math.min(oldest,desired),since=observed>0?last-observed:w.tick;
   const sown=text(thing.node,'sown')==='True',sownTree=sown&&plant.kind==='tree'&&isForestrySpecies291(plant.species);
-  const common={...template,since,age:observed,darkTicks:Math.min(observed,Math.max(0,Math.floor(unlit/10)))};
+  const darkTicks=Math.min(observed,Math.max(0,Math.floor(unlit/10)));
+  const previousDark=unlit-darkTicks*10;
+  const darkCarry=w.schemaVersion>=398&&safeInteger(previousDark,1)&&unlit<=2147483647?{unlitCarryCore398:previousDark}:{};
+  const common={...template,since,age:observed,darkTicks,...darkCarry,...sownTree?{bornAt:since}:{}};
   const remainder=age-observed*10;
   const exactCandidate={...plant,plantLife:{...common,...remainder>0?{initialAgeCore:remainder}:{}},...sownTree?{sown291:true as const}:{}};
-  const ordinary={...plant,...sownTree?{sown291:true as const}:{},plantLife:{...common,...sownTree?{bornAt:since}:{}}};
-  if(!sownTree&&validInitialPlantAge256(exactCandidate,w.schemaVersion)&&validPlantLife(exactCandidate,w.schemaVersion,w)){
-   plant.plantLife=exactCandidate.plantLife;notes.def('plant-state','Âge','exact');
+  const ordinary={...plant,...sownTree?{sown291:true as const}:{},plantLife:common};
+  if((!sownTree||w.schemaVersion>=398)&&validInitialPlantAge256(exactCandidate,w.schemaVersion)&&validPlantLife(exactCandidate,w.schemaVersion,w)){
+   plant.plantLife=exactCandidate.plantLife;if(sownTree)plant.sown291=true;
+   notes.def('plant-state','Âge','exact');
   }else if(validPlantLife(ordinary,w.schemaVersion,w)){
    plant.plantLife=ordinary.plantLife;if(sownTree)plant.sown291=true;
    notes.def('plant-state','Âge',remainder===0?'exact':observed>0?'adapted':'dropped',undefined,remainder>0?'Partie de l’âge antérieure à la carte ou reste Core non représentable pour cette plante.':undefined);
   }else notes.def('plant-state','Âge','dropped',undefined,'Décalage d’âge non représentable par cette horloge de plante.');
   if(unlit>0){
-   const preserved=(plant.plantLife?.darkTicks??0)*10;
+   const preserved=(plant.plantLife?.darkTicks??0)*10+(plant.plantLife?.unlitCarryCore398??0);
    notes.def('plant-state','Temps sans lumière',preserved===unlit?'exact':preserved>0?'adapted':'dropped',undefined,preserved!==unlit?'Historique sombre antérieur à la carte ou précision Core non représentable.':undefined);
   }
  }else if(safeInteger(age,1))notes.def('plant-state','Âge','dropped',undefined,'Horloge de végétation absente de cette carte.');

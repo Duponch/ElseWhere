@@ -26,6 +26,21 @@ function advanceTo(w:World,tick:number):void {
   while(w.tick<tick){w.tick++;advancePlantLife(w,layout);}
 }
 
+test('continuous darkness crosses the Core threshold and actual light clears its imported remainder',()=>{
+  const w=fixture(['rice','rice']),[dark,lit]=w.resources as [Resource,Resource];
+  w.tick=30*6000+3000-w.climate!.calendarOrigin;
+  w.roofing={constructed:[dark.z*w.width+dark.x],build:[],remove:[],cursor:0};
+  for(const plant of [dark,lit]){
+    plant.plantLife=createPlantLife(w,plant);
+    plant.plantLife.unlitCarryCore398=450001;
+  }
+  advanceTo(w,Math.max(dark.plantLife!.nextCheck,lit.plantLife!.nextCheck));
+  expect(dark.damage).toBe(10);
+  expect(dark.plantLife!.unlitCarryCore398).toBe(450001);
+  expect(lit.damage).toBeUndefined();
+  expect(lit.plantLife!.unlitCarryCore398).toBeUndefined();
+});
+
 test('calendrier : profil témoin, Auto conditionnel, adoption sans âge inventé et ancien climat inchangé',()=>{
   const w=generateWorld(72,16,16);w.tick=17234;
   const old=JSON.stringify(w),r=w.resources.find(p=>p.kind==='berries')!;

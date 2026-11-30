@@ -5,7 +5,7 @@ import {validInitialPlantAge256} from './initial-plant-age-256.ts';
 /** Versioned clock extension only for physically replanted species trees. */
 import type {Resource,World} from './types.ts';
 import {PLANT_LIFE_INTERVAL} from './plant-life.ts';
-import {validOrdinaryPlantLife} from './plant-life-save.ts';
+import {validOrdinaryPlantLife,validPlantUnlitCarry398} from './plant-life-save.ts';
 import {extractTreeDefinition} from './tree-transfer-rules.ts';
 import type {PausedTreeLife} from './tree-transfer-atomic.ts';
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -20,7 +20,7 @@ export function validPausedTreeLife(plant:Partial<Resource>,version:number,world
   const life:unknown=plant.plantLife;
   if(!validInitialPlantAge256(plant,version))return false;
   if(version<235||plant.kind!=='tree'||plant.species===undefined||!extractTreeDefinition(plant as Resource)||!world.climate&&!((version===291||(version===292||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))))&&plant.sown291===true)||!record(life)||
-    !Object.keys(life).every(k=>['initialAgeCore','since','bornAt','age','darkTicks','leaflessAt','nextCheck','pausedTicks','ageTick','leaflessPausedTicks'].includes(k))||
+    !validPlantUnlitCarry398(life,version)||!Object.keys(life).every(k=>['initialAgeCore','unlitCarryCore398','since','bornAt','age','darkTicks','leaflessAt','nextCheck','pausedTicks','ageTick','leaflessPausedTicks'].includes(k))||
     !integer(life.since,version>=256&&Object.hasOwn(life,'initialAgeCore')?0:(world.climate?.adoptedAt??0),world.tick)||!integer(life.pausedTicks,0,world.tick-life.since)||
     !integer(life.ageTick,life.since+life.pausedTicks,world.tick)||!integer(life.age,0,world.tick-life.since-life.pausedTicks)||
     life.age!==life.ageTick-life.since-life.pausedTicks||!integer(life.darkTicks,0,life.age)||

@@ -21,7 +21,9 @@ export function initialPlantLifespanCore256(species:unknown):number|undefined {
 }
 export function validInitialPlantAge256(plant:Partial<Resource>,version:number):boolean {
  const life=plant.plantLife;if(!life||typeof life!=='object'||!own(life,'initialAgeCore'))return true;
- if(version<256||!Number.isSafeInteger(life.initialAgeCore)||life.initialAgeCore!<0||own(life,'bornAt'))return false;
+ if(version<256||!Number.isSafeInteger(life.initialAgeCore)||life.initialAgeCore!<0)return false;
+ if(version>=398&&life.initialAgeCore!<=2147483647)return true;
+ if(own(life,'bornAt'))return false;
  if(version>=382&&plant.kind==='tinctoria'&&plant.species===undefined)return life.initialAgeCore!<12*60000;
  if(version>=382&&plant.kind==='wild-plant'&&isDeadStump382(plant.species))return life.initialAgeCore!+life.age*10<=Number.MAX_SAFE_INTEGER;
  const lifespan=initialPlantLifespanCore256(plant.species);
