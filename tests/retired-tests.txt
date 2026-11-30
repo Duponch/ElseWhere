@@ -5,7 +5,6 @@
 # They are not deleted: RETIRED_TESTS=1 runs them again. A file whose tests are
 # repaired comes back by removing its line.
 # daylight-speed-engine-v492.test.ts stays in its own project (vitest.config.ts).
-tests/actor-phase-dependencies-v492.test.ts
 tests/animal-captured-codec297.test.ts
 tests/animal-captured-codec298-port.test.ts
 tests/animal-common-model-styles.test.ts
@@ -23,7 +22,6 @@ tests/art-save.test.ts
 tests/art-trade.test.ts
 tests/attached-fx-live-root297.test.ts
 tests/aulnes-v381.test.ts
-tests/auto-slaughter-core-v318.test.ts
 tests/backgrounds-persistence-v210.test.ts
 tests/blueprint-door-v348.test.ts
 tests/brewing-crop-v441.test.ts
@@ -58,13 +56,11 @@ tests/consolidation-sim-tactics.test.ts
 tests/construction-clearance-v348.test.ts
 tests/construction-output-v351.test.ts
 tests/cooking-service-reservations-v151.test.ts
-tests/core-physical-spatial-readers-297.test.ts
 tests/core-public-eclaircies-v492.test.ts
 tests/corpse-anatomy-v190.test.ts
 tests/cryptosleep-caravan-v447.test.ts
 tests/cryptosleep-migration-v447.test.ts
 tests/cut-clearance-v352.test.ts
-tests/cut-yield-v352.test.ts
 tests/diplomatic-gift-provenance-v450.test.ts
 tests/direct-construction-v101.test.ts
 tests/domestic-lifecycle.test.ts
@@ -204,7 +200,6 @@ tests/ranged-mechanoid-gameplay-v219.test.ts
 tests/ranged-mechanoid-save-v219.test.ts
 tests/reading-clear-orders-native-v482.test.ts
 tests/remote-alerts-v398.test.ts
-tests/responsive-controls-runtime-v492.test.ts
 tests/retired-camp-marker-ui-v256.test.ts
 tests/roof-projection-extras298.test.ts
 tests/scene-graphics-measurement.test.ts
@@ -218,7 +213,6 @@ tests/scyther-transport-v213.test.ts
 tests/secondary-incidents-v379.test.ts
 tests/secondary-site-cassandra-v377.test.ts
 tests/secondary-validation-context-v396.test.ts
-tests/shelf-zone-retirement-v361.test.ts
 tests/shelf-zone-save-v361.test.ts
 tests/ship-casket-engine-v453.test.ts
 tests/ship-countdown-coordinator298.test.ts
@@ -234,13 +228,11 @@ tests/simple-bulk-output-v160.test.ts
 tests/simple-bulk-persistence-v160.test.ts
 tests/simple-bulk-production-v160.test.ts
 tests/skills.test.ts
-tests/slaughter-core-v309.test.ts
 tests/sleep-frontier-anchor297.test.ts
 tests/smelt-apparel-v443.test.ts
 tests/snapshot-resource-structure-v233.test.ts
 tests/solar-flare-flow-v202.test.ts
 tests/spear-production-v448.test.ts
-tests/starting-arrival-bridge.test.ts
 tests/stockpile-zones-save-v301.test.ts
 tests/stone-balance-v176.test.ts
 tests/storage-condition-flow-v188.test.ts
@@ -266,7 +258,6 @@ tests/vegetarian-fine-production-v155.test.ts
 tests/vegetarian-lavish-persistence-v157.test.ts
 tests/vegetarian-lavish-production-v157.test.ts
 tests/visitor-care-menu-v360.test.ts
-tests/visitor-care-save-v360.test.ts
 tests/visitor-meal-reservation.test.ts
 tests/weather-test-colonies-v166.test.ts
 tests/wildlife-exit-demo-v186.test.ts
