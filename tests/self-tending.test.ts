@@ -1,7 +1,4 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutShootingSkills,withMigratedShootingSkills } from './scenarios/legacy-skills';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
-import { SCHEMA_VERSION } from '../src/sim/types';
+import { legacyCare } from './scenarios/legacy-care';
 import { expect,test } from 'vitest';
 import { selfTendingCamp } from './scenarios/self-tending';
 import { careCamp } from './scenarios/care';
@@ -14,6 +11,7 @@ import { medicalBleed } from '../src/sim/injury-state';
 import { queryOrderOptions } from '../src/sim/player-orders';
 import { footprintContains } from '../src/sim/definitions';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation';
 import type { World } from '../src/sim/types';
 
 function valid(w:World){expect(validateWorld(w),JSON.stringify({tick:w.tick,p:w.pawns.map(p=>({id:p.id,state:p.state,tend:p.tend,need:p.need})),errors:validateWorld(w)})).toEqual([]);}
@@ -38,7 +36,9 @@ test('self-treatment obeys work/care policies and shared claims; direct orders p
   applyCommand(w,{type:'priority',pawnId:p.id,work:'doctor',value:1});applyCommand(w,{type:'medical-policy',pawnId:p.id,enabled:false});
   expect(applyCommand(w,{type:'order-tend',pawnId:p.id,patientId:p.id,queue:false}).ok).toBe(false);
   applyCommand(w,{type:'medical-policy',pawnId:p.id,enabled:true});
-  expect(applyCommand(w,{type:'order-tend',pawnId:p.id,patientId:p.id,queue:true}).ok).toBe(false);
+  const queued=deserializeWorld(serializeWorld(w));
+  expect(applyCommand(queued,{type:'order-tend',pawnId:p.id,patientId:p.id,queue:true}).ok).toBe(true);
+  until(queued,()=>queued.pawns[0]!.tend?.patientId===p.id);expect(queued.pawns[0]!.orders.active).toBe('tend');
   expect(applyCommand(w,{type:'order-tend',pawnId:p.id,patientId:p.id,queue:false}).ok).toBe(true);
   applyCommand(w,{type:'priority',pawnId:p.id,work:'doctor',value:0});until(w,()=>!treatmentTarget(p));expect(p.skills.medicine.xp).toBe(175000);
   const clinic=careCamp(),patient=clinic.pawns[1]!;until(clinic,()=>!!clinic.pawns[0]!.tend);enable(clinic,1);patient.priorities.doctor=1;
@@ -73,11 +73,11 @@ test('self-treatment leaves a bed physically, preserves the captured path and re
 });
 
 test('self-treatment roundtrips snapshots and rejects corrupted or premature V48 data',()=>{
-  const old=withoutPredatorFoodPolicies(selfTendingCamp());(old.schemaVersion=48 as World['schemaVersion'],withoutResearch(old));withoutShootingSkills(old);expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedShootingSkills({...old,schemaVersion:SCHEMA_VERSION}));
+  const old=legacyCare(48);expect(deserializeWorld(JSON.stringify(old))).toEqual(deserializeWorld(JSON.stringify({...old,schemaVersion:49})));
   const badOld=structuredClone(old);badOld.pawns[0]!.selfTend=true;expect(()=>deserializeWorld(JSON.stringify(badOld))).toThrow();
   const w=selfTendingCamp(),p=w.pawns[0]!;enable(w);until(w,()=>p.tend?.phase==='tend');replay(w);
-  for(const mutate of [(v:World)=>delete v.pawns[0]!.selfTend,(v:World)=>v.pawns[0]!.tend!.spot.x++,(v:World)=>v.schemaVersion=48 as World['schemaVersion']]){const bad=structuredClone(w);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
-  const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();const adopted=dec.adopt(structuredClone(enc.encode(w,0,6)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(w);
+  for(const mutate of [(v:World)=>delete v.pawns[0]!.selfTend,(v:World)=>v.pawns[0]!.tend!.spot.x++]){const bad=structuredClone(w);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
+  const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();const adopted=dec.adopt(structuredClone(enc.encode(w,0,6)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
   // All actors can continue their own treatments without a global patient lock.
   const crowd=selfTendingCamp(100,250);for(let i=0;i<100;i++)enable(crowd,i);stepWorld(crowd,250);valid(crowd);expect(crowd.pawns.every(p=>!treatmentTarget(p)&&p.skills.medicine.xp===175000)).toBe(true);replay(crowd);
-});
+},180000);

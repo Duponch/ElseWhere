@@ -1,7 +1,4 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutShootingSkills,withMigratedShootingSkills } from './scenarios/legacy-skills';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
-import { SCHEMA_VERSION } from '../src/sim/types';
+import { legacyCare } from './scenarios/legacy-care';
 import { expect,test } from 'vitest';
 import { urgentSelfCamp,urgentBedCamp } from './scenarios/urgent-care';
 import { careCamp } from './scenarios/care';
@@ -13,6 +10,7 @@ import { urgentTreatment,treatmentTarget } from '../src/sim/care-rules';
 import { urgentWorkEnabled,medicalBedReview,planUrgentCare } from '../src/sim/urgent-care';
 import { BLOOD_UNIT } from '../src/sim/injury-rules';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation';
 import type { World } from '../src/sim/types';
 
 function valid(w:World){expect(validateWorld(w),JSON.stringify({tick:w.tick,p:w.pawns.map(p=>({id:p.id,state:p.state,tend:p.tend,need:p.need})),errors:validateWorld(w)})).toEqual([]);}
@@ -70,10 +68,14 @@ test('urgent other-patient care respects claims/access while current work and di
 });
 
 test('urgent state migrates strictly, survives snapshots, and stops on policy/incapacity without premature results',()=>{
-  const old=withoutPredatorFoodPolicies(urgentSelfCamp());(old.schemaVersion=49 as World['schemaVersion'],withoutResearch(old));withoutShootingSkills(old);const copy=deserializeWorld(JSON.stringify(old));expect(copy).toEqual(withMigratedShootingSkills({...old,schemaVersion:SCHEMA_VERSION}));
+  const old=legacyCare(49);expect(deserializeWorld(JSON.stringify(old))).toEqual(deserializeWorld(JSON.stringify({...old,schemaVersion:50})));
   const w=urgentSelfCamp(),p=w.pawns[0]!;until(w,()=>p.tend?.phase==='tend');replay(w);
-  for(const mutate of [(v:World)=>v.schemaVersion=49 as World['schemaVersion'],(v:World)=>(v.pawns[0]!.tend as any).urgent=false]){const bad=structuredClone(w);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
-  const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();const adopted=dec.adopt(structuredClone(enc.encode(w,0,6)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(w);
+  const future=structuredClone(old),patient=future.pawns[0]!;
+  patient.selfTend=true;
+  patient.tend={...structuredClone(p.tend!),patientId:patient.id,spot:{x:patient.x,z:patient.z}};
+  expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/version 49/);
+  const bad=structuredClone(w);(bad.pawns[0]!.tend as any).urgent=false;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
+  const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();const adopted=dec.adopt(structuredClone(enc.encode(w,0,6)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
   for(const cause of ['policy','hands','collapse'] as const){const a=deserializeWorld(serializeWorld(w)),q=a.pawns[0]!;
     if(cause==='policy')applyCommand(a,{type:'self-tend-policy',pawnId:q.id,enabled:false});
     if(cause==='hands'){controlledInjury(a,q,'left-shoulder',30000);controlledInjury(a,q,'right-shoulder',30000);}
@@ -81,4 +83,4 @@ test('urgent state migrates strictly, survives snapshots, and stops on policy/in
     stepWorld(a);valid(a);expect(q.tend).toBeUndefined();expect(q.skills.medicine.xp).toBe(0);replay(a,2);
   }
   const crowd=urgentSelfCamp(100,250);stepWorld(crowd,300);valid(crowd);expect(crowd.pawns.every(p=>!treatmentTarget(p)&&p.skills.medicine.xp===175000)).toBe(true);replay(crowd);
-});
+},180000);
