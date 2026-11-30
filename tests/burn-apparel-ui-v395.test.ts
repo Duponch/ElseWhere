@@ -65,7 +65,9 @@ test('V395 existing resident work pose/progress reads the real counter without a
   const f=burnApparelWorkshopV395(),w=f.world,p=w.pawns[0]!,station=w.structures.find(s=>s.id===f.stationId)!;
   const spot={x:station.x,z:station.z-1};p.state='working';p.cooking={recipe:'burn-apparel',stationId:station.id,billId:1,
     spot,actionCell:spot,phase:'work',ingredients:[],progress:productionWorkTotal('burn-apparel')/2,productId:null,storageId:null};
-  const before=JSON.stringify(w);expect(pawnWorkPose(p,undefined,station.kind)).toBe(WORK_POSE.craft);
+  const before=JSON.stringify(w);expect(station.kind).toBe('campfire');
+  expect(pawnWorkPose(p,undefined,station.kind)).toBe(WORK_POSE.ground);
   expect(actionProgress(w,p)).toMatchObject({kind:'production',total:60000,completed:30000,fraction:.5});expect(JSON.stringify(w)).toBe(before);
+  expect(pawnWorkPose(p,undefined,'electric-crematorium')).toBe(WORK_POSE.craft);
   p.cooking.phase='gather';expect(pawnWorkPose(p,undefined,station.kind)).toBe(WORK_POSE.ground);expect(actionProgress(w,p)).toBeUndefined();
 });
