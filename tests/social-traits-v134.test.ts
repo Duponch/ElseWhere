@@ -1,14 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { expect,test } from 'vitest';
 import { medicalCamp } from './scenarios/health.ts';
-import { advanceArrivals,enableArrivals } from '../src/sim/arrivals.ts';
 import { moodThoughts } from '../src/sim/mood.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { exchangeSocial,negativeInteractionFactor,passiveSocialWeights,socialFightChance } from '../src/sim/social.ts';
 import { addSocialMemory,kindWordsMoodMemories,opinionCauses,opinionOf,socialImpact } from '../src/sim/social-state.ts';
 import { validateSocial } from '../src/sim/social-save.ts';
 import { arrivalTraits,validTraits } from '../src/sim/traits.ts';
-import { SCHEMA_VERSION,TICKS_PER_DAY } from '../src/sim/types.ts';
-import { withoutFutureHelmetPolicy } from './scenarios/legacy-skills.ts';
+import { SCHEMA_VERSION,TICKS_PER_DAY,type World } from '../src/sim/types.ts';
 import {socialCoreExpiry383} from '../src/sim/social-memory-core-383.ts';
 
 test('Core social dispositions change only the eligible content and victim fight roll',()=>{
@@ -64,31 +64,35 @@ test('kind words keep ten memories per speaker, decay, and reject forged old-sch
   expect(opinionCauses(victim!,speaker!.id,world.tick).find(c=>c.kind==='kind-words')?.count).toBe(10);
   expect(kindWordsMoodMemories(victim!,world.tick)[0]?.offset).toBeCloseTo(5*(1-.9**10)/.1);
   expect(validateSocial(world,134)).toEqual([]);
-  const forged=structuredClone(world) as any;forged.schemaVersion=127;
-  delete forged.breakdown;
-  withoutFutureHelmetPolicy(forged);
-  for(const policy of forged.apparelPolicies??[])policy.allowedItems=policy.allowedItems.filter((item:string)=>item!=='recon-helmet');
-  for(const pawn of forged.pawns)delete pawn.age;
-  for(const departure of forged.visitors?.departed??[])delete departure.pawn.age;
+  const raw=readFileSync(new URL('../public/test-saves/v127/grippe.json',import.meta.url),'utf8');
+  const forged=JSON.parse(raw) as World;
+  expect(forged.schemaVersion).toBe(127);
+  const [oldSpeaker,oldVictim]=forged.pawns;
+  delete oldSpeaker!.traits;
+  oldVictim!.social={rng:1,memories:[]};
+  addSocialMemory(oldVictim!.social,oldSpeaker!.id,'kind-words',forged.tick,1);
   expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow(/Invalid version 127 save/);
-  forged.pawns[1].social.memories=[];forged.pawns[0].traits=['kind'];
+  oldVictim!.social.memories=[];oldSpeaker!.traits=['kind'];
   expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow(/Invalid version 127 save/);
-  delete forged.pawns[0].traits;
+  delete oldSpeaker!.traits;
   const migrated=deserializeWorld(JSON.stringify(forged));
   expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
-  expect(migrated.pawns.every(p=>p.traits===undefined)).toBe(true);
+  expect(migrated.pawns.map(p=>p.traits)).toEqual(forged.pawns.map(p=>p.traits));
   expect(migrated.pawns.every(p=>!p.social?.memories.some(m=>m.kind==='kind-words'))).toBe(true);
 });
 
 test('future arrival offers expose one authored social trait without changing existing offers or the world RNG',()=>{
-  const world=medicalCamp(2),before=world.rng;enableArrivals(world);
-  // The authored calendar is the rule below schema 361 (Core traits from 361).
-  world.tick=world.arrivals!.nextCheck;Object.assign(world,{schemaVersion:360});advanceArrivals(world);Object.assign(world,{schemaVersion:SCHEMA_VERSION});
-  const offer=world.arrivals!.pending!;
+  // The authored offer was acquired by playing d620b4de up to its real due tick.
+  const fixture=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/legacy-arrival-360.json.gz',import.meta.url))).toString());
+  const parent=JSON.parse(fixture.world) as World,offer=parent.arrivals!.pending!;
+  expect(parent.schemaVersion).toBe(360);
   expect(offer.traits).toEqual(arrivalTraits(offer.profile,offer.id));
   expect(offer.traits).toHaveLength(3);
   expect(['kind','abrasive','bloodlust']).toContain(offer.traits![2]);
-  expect(world.rng).toBe(before);
+  expect(parent.rng).toBe(fixture.rngBeforeOffer);
+  const world=deserializeWorld(fixture.world);
+  expect(world.rng).toBe(fixture.rngBeforeOffer);
+  expect(world.arrivals?.pending).toMatchObject({name:offer.name,id:offer.id,traits:offer.traits});
   expect(validateWorld(world)).toEqual([]);
   expect(deserializeWorld(serializeWorld(world))).toEqual(world);
 });
