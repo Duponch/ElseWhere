@@ -1,6 +1,6 @@
 import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {isFlakPantsSchema375} from './flak-pants-375.ts';
-import {TRADE_REQUEST_CONTENT_284,tradeRequestFamilyForItem284,type TradeRequestFamily284} from './trade-request-content-284.ts';
+import {TRADE_REQUEST_CONTENT_284,tradeRequestFamilyAvailable393,tradeRequestFamilyForItem284,type TradeRequestFamily284} from './trade-request-content-284.ts';
 import {registeredMapForValidation,registeredMapId,hasLoadedRoot} from './world-map-context.ts';
 import {planetTile,planetTiles} from './planet-geography-256.ts';
 import {geographicAverageTileSize256} from './planet-route-256.ts';
@@ -51,12 +51,13 @@ const freeCraft=(root:CampaignState,p:Pawn):boolean=>isColonist(p)&&!p.prisoner&
  * instead of native stochastic rounding. No mining/shearing/fermentation. */
 export function captureTradeRequestAvailability284(root:CampaignState,home:World):ReadonlyMap<TradeRequestFamily284,TradeRequestAvailability284> {
  const totals=new Map<TradeRequestFamily284,{actual:number;potential:number;makeable:boolean}>(
-  TRADE_REQUEST_CONTENT_284.map(e=>[e.family,{actual:0,potential:0,makeable:false}]));
+  TRADE_REQUEST_CONTENT_284.filter(e=>tradeRequestFamilyAvailable393(e.family,root.schemaVersion)).map(e=>[e.family,{actual:0,potential:0,makeable:false}]));
  if(!isSchema284OrLater(root.schemaVersion))return totals;
  const add=(item:ItemId,quantity:number,actual=false)=>{
   if(!(quantity>0))return;const family=tradeRequestFamilyForItem284(item);if(!family)return;
   if(!Number.isSafeInteger(quantity))throw Error('Invalid trade request availability quantity');
-  const row=totals.get(family)!;if(!Number.isSafeInteger(row.potential+quantity)||actual&&!Number.isSafeInteger(row.actual+quantity))throw Error('Trade request availability overflow');
+  const row=totals.get(family);if(!row)return;
+  if(!Number.isSafeInteger(row.potential+quantity)||actual&&!Number.isSafeInteger(row.actual+quantity))throw Error('Trade request availability overflow');
   row.potential+=quantity;if(actual)row.actual+=quantity;else row.makeable=true;
  };
  const homeId=registeredMapId(home),homeRecord=root.worldMaps?.sites.find(s=>s.id===homeId),homeTile=homeRecord?.tile??(home.site?.revision===3?home.site.tileId:home.planet?.homeTile);
@@ -138,7 +139,7 @@ export function captureTradeRequestAvailability284(root:CampaignState,home:World
   const present=new Set(map.piles.filter(p=>p.owner.type==='ground'&&!foggedCell256(map,p.owner.z*map.width+p.owner.x)).map(p=>p.item));
   for(const e of TRADE_REQUEST_CONTENT_284)for(const r of e.recipes){
    // The flak pants recipe exists from schema 375: older maps never count it.
-   if(r.recipe==='make-flak-pants'&&!isFlakPantsSchema375(Number(map.schemaVersion)))continue;
+   if(!totals.has(e.family)||r.recipe==='make-flak-pants'&&!isFlakPantsSchema375(Number(map.schemaVersion)))continue;
    if(!stationAccepts(s,r.recipe)||!r.research.every(key=>key==='completedAt'?map.research?.completedAt!==undefined:map.research?.[key]?.completedAt!==undefined)
     ||!r.ingredientGroups.every(g=>g.some(item=>present.has(item))))continue;
    const quantity=Math.floor(crafters*27000/r.workCore)*r.outputUnits;

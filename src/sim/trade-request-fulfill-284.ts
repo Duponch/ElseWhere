@@ -1,5 +1,6 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {assignPileOwner} from './pile-index.ts';
+import {effectiveCore297} from './core-phase-297.ts';
 import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {registeredCampaign,boundWorldGroup} from './world-map-context.ts';
 import {worldSettlementAccess256} from './world-faction-access.ts';
@@ -39,7 +40,7 @@ function capture(w:World,requestId:number,groupId:number){
  if(!g||!('members'in g)||g.id!==groupId||!plainWorldPawnData256(g)||!request||!plainWorldPawnData256(request))return no('Choisissez la vraie caravane et une demande existante.');
  if(record&&(record.localMapId!==null||record.pending261||record.pendingEntry263))return no('La caravane doit avoir terminé son arrivée hors carte.');
  if(g.phase!=='at-site'||g.segment!==null||g.lastPersonalTick!==w.tick||g.tile!==request.tile)return no('La caravane doit être immobile et confirmée à l’établissement demandé.');
- const core=w.tick*10;
+ const core=request.coreAccepted393?effectiveCore297(root):w.tick*10;
  if(request.status!=='accepted'||request.closed||request.fulfillment||request.expiresAtCore===undefined||request.expiresAtCore<=core)return no('Cette demande n’est plus acceptée et active.');
  const settlement=factions.settlements.find(s=>s.id===request.settlementId),access=worldSettlementAccess256(factions,request.settlementId);
  if(request.destinationLost||!settlement||!plainWorldPawnData256(settlement)||settlement.factionId!==request.factionId||settlement.tile!==request.tile||!access.ok||!access.canTrade)return no('L’établissement destinataire réel n’est plus visitable.');
@@ -115,7 +116,7 @@ export function prepareTradeRequestFulfill284(w:World,requestId:number,groupId:n
    &&[...d.changes].every(([p,n])=>n===p.quantity||writable(p,'quantity'))&&d.placements.every(p=>writable(p.pile,'owner')&&(!p.rot||writable(p.pile,'rot')));
   const current=():boolean=>{
    try{if(used||root.tick!==tick||w.tick!==tick||root.nextId!==nextId||root.rng!==rng||root.worldGroups!==registry||root.tradeRequests284!==requests||root.worldFactions!==factions||requests.entries!==entries||!entries.includes(request)||registry.groups!==records||!records.includes(record)||record.state!==g||g.items!==items||chosen.items!==rewardItems||g.reorganization!==oldHistory||!edges()||!recipients()||JSON.stringify([g,request,c.settlement,c.faction,relation])!==before)return false;
-    const now=draft(w,requestId,groupId);return now.ok&&now.c.g===g&&now.c.request===request&&now.c.relation===relation&&now.c.settlement===c.settlement&&now.c.faction===c.faction&&now.q.quote===quote;
+    const now=draft(w,requestId,groupId);return now.ok&&now.c.core===c.core&&now.c.g===g&&now.c.request===request&&now.c.relation===relation&&now.c.settlement===c.settlement&&now.c.faction===c.faction&&now.q.quote===quote;
    }catch{return false;}
   };
   if(!current())return no('Un véritable destinataire de la remise n’est pas modifiable.');

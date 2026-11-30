@@ -69,12 +69,15 @@ function activeApparelCensus(w:World,c:RwsConversion,save:RwsSave){
 }
 function census(w:World,conversion:RwsConversion,save:RwsSave){
  const animals=w.wildlife?.animals??[];
+ const acceptedCoreRequests=(w.tradeRequests284?.entries??[]).filter(q=>q.status==='accepted'&&q.coreAccepted393);
  const alive=w.pawns.filter(p=>p.state!=='dead'&&!p.health?.death),resources=new Map(w.resources.map(p=>[p.id,p]));
  const plantAge=save.maps[0]!.things.filter(t=>t.cls==='Plant'&&num(t.node,'age')!==undefined&&(()=>{const p=resources.get(conversion.thingIds.get(t.id)??-1);return !!p?.plantLife&&effectivePlantAgeCore256(p.plantLife)===num(t.node,'age');})()).length;
  return {
   schema:w.schemaVersion,tick:w.tick,core:effectiveCore297(w),site:w.site?.revision===3?w.site.tileId:null,
   pawns:alive.length,deadPeople:w.pawns.length-alive.length,corpses:w.piles.filter(p=>p.kind==='corpse').length,
   casketHumans:sum(w.structures,s=>s.casket?.humans.length??0),worldSites:w.worldSites263?.entries.length??0,
+  acceptedCoreRequests:acceptedCoreRequests.length,acceptedBionicArms:sum(acceptedCoreRequests,q=>q.family==='bionic-arm'?q.quantity:0),
+  heldMarineRewards:sum(acceptedCoreRequests,q=>sum(q.options,o=>sum(o.items,p=>p.item==='marine-armor'||p.item==='marine-helmet'?p.quantity:0))),
   animals:animals.length,domestic:animals.filter(a=>a.domestic).length,
   goats:animals.filter(a=>a.species==='goat').length,pigs:animals.filter(a=>a.species==='pig').length,thrumbos:animals.filter(a=>a.species==='thrumbo').length,
   mechs:w.mechanoids?.length??0,structures:w.structures.length,wallLamps:w.structures.filter(s=>s.kind==='wall-lamp').length,barricades:w.structures.filter(s=>s.kind==='barricade').length,plants:w.resources.length,daylilies:w.structures.filter(s=>s.flower?.plant).length,
@@ -123,7 +126,7 @@ type Census=ReturnType<typeof census>;
  * contracts, and these real file invariants prevent silently dropping owners. */
 const contracts:Record<string,{developerTest?:boolean;exact:Partial<Census>;minimum:Partial<Record<keyof Census,number>>}>={
  'bd9af6c8d0da9c9f29ff98ae2193f0ebb64f95614ec51021f6f5ae5fa2e952b3':{
-  developerTest:false,exact:{site:86845,core:12305756,domestic:101,animals:150,goats:16,pigs:9,thrumbos:1,pawns:12,daylilies:13,wallLamps:31,barricades:16,plants:21815,completedResearch:46,geothermal:2,batteries:[600,600,600],coolers:[-3,-3,-3,21],snow:35,pregnancy:14,fertilizedEggUnits:51,nativeHumans:12,sourceHumanIds:12,ambrosiaTolerance:1,ambrosiaPlants:20,tinctoriaPlants:4,smashedStumps:234,choppedStumps:35,burnedStumps:119,titles:10,bestMedical:12,stockCells:690,fieldCells:2060,casketHumans:1,worldSites:1,
+  developerTest:false,exact:{site:86845,core:12305756,domestic:101,animals:150,goats:16,pigs:9,thrumbos:1,pawns:12,daylilies:13,wallLamps:31,barricades:16,plants:21815,completedResearch:46,geothermal:2,batteries:[600,600,600],coolers:[-3,-3,-3,21],snow:35,pregnancy:14,fertilizedEggUnits:51,nativeHumans:12,sourceHumanIds:12,ambrosiaTolerance:1,ambrosiaPlants:20,tinctoriaPlants:4,smashedStumps:234,choppedStumps:35,burnedStumps:119,titles:10,bestMedical:12,stockCells:690,fieldCells:2060,casketHumans:1,worldSites:1,acceptedCoreRequests:1,acceptedBionicArms:2,heldMarineRewards:2,
    weather:{current:'clear',age:63152,duration:92110},deepCells:68,deepUnits:20265,deepSteelCells:58,deepSteelUnits:17265,deepUraniumCells:10,deepUraniumUnits:3000,hiddenConduits:138,ordinaryConduits:283,animalFilth:78,animalFilthThickness:112,bookcases:1,smallBookcases:2,bionicLegUnits:3,bionicEyeUnits:1,bionicHeartUnits:1},
   minimum:{animals:149,mechs:1,structures:2152,filth:1331,bills:29,packed:7,rockDamage:13,plantAge:21364,deadPeople:6,corpses:7,memories:394,relations:9,rotNonzero:257,archives:200,foodPolicies:6,apparelPolicies:5,drugPolicies:4}
  },

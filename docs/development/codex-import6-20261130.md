@@ -18,8 +18,27 @@ TypeScript passe. Les suites de l’armure marine, de l’arbre de recherche et 
 | GeneratedSave | Habillement | 99/6/28 → 107/6/24 |
 | GeneratedSave | Production | 72/71/76 → 74/71/74 |
 
-Le comptage comprend les pigments conservés. Les totaux des recherches et des politiques sont stables. Les trois parties passent 600 macro-ticks en mode normal, deux relectures et quatre publications chacune. Les empreintes des sources sont intactes. GeneratedSave restaure deux factures marines supplémentaires verrouillées, qui portent le total de 63 à 65. Le contrat actualisé a été rejoué sur GeneratedSave et vérifie séparément les deux nouvelles factures.
+Le comptage comprend les pigments conservés. Les totaux des recherches et des politiques sont stables. GeneratedSave restaure deux factures marines supplémentaires verrouillées, qui portent le total de 63 à 65. Le contrat du témoin vérifie séparément les deux nouvelles factures.
+
+## Commandes commerciales
+
+L’import laissait la commande active dans le rapport faute de famille bionique et de propriétaire pour ses récompenses. Dans Core, le dossier de quête, le contrat du village et le donneur de récompense se recoupent. L’import vérifie le village, la marchandise, la quantité, les échéances et les références des objets du choix retenu. Yes conserve la commande acceptée de deux bras bioniques, son échéance au tick Core et ses deux pièces marines avec leurs identités, état, qualité et pigment. Les colonies natives peuvent recevoir des commandes d’implants bioniques et de pièces marines.
+
+La livraison réutilise la transaction de caravane. Le reçu associe les biens réellement consommés et les originaux transférés à leurs porteurs. Une livraison incomplète conserve le contrat et ses récompenses. Une livraison complète ferme la commande et le reçu se relit avec la partie. La génération de demandes et la préparation d’une livraison restent événementielles. Une commande importée active ajoute un contrôle d’échéance à la passe existante. L’écran Quêtes réutilise ses cartes et ses lots graphiques, avec aucun calcul CPU par image ajouté.
+
+Les cinq tests des deux suites ciblées passent. Le témoin prépare l’arrivée au village d’un colon des Éclaircies. Le devis échoue avec un bras, puis la vraie transaction remet les deux bras disponibles et émet le reçu. Le contrôle vérifie les identités et la relecture du reçu. Les trois RWS ont été requalifiés en mode normal au schéma 393 final, 600 macro-ticks chacun, avec deux relectures exactes et quatre publications adoptées par partie. Les empreintes des sources sont intactes.
+
+| Témoin | Famille | 392 → 393, repris / adapté / perdu |
+| --- | --- | --- |
+| Yes | Historique | 0/201/29 → 0/202/28 |
+| Yes | Objets | 3450/12/5 → 3452/12/5 |
+
+Les totaux des familles ci-dessus sont stables pour Test et GeneratedSave. Le contrat de Yes vérifie une commande acceptée, deux bras demandés et deux récompenses marines détenues.
+
+La capture Chrome/WebGPU montre la commande et ses deux récompenses dans Quêtes → Actives. Le contrôle utilise la même conversion avec le registre de commandes retiré de la fixture. Les deux parcours passent sans erreur navigateur. TypeScript est vert. La suite historique de génération des demandes dépend d’un relevé de campagne absent de ce worktree.
+
+L’import traite les commandes déjà acceptées dont Core a gardé un seul choix d’objets et la garde physique correspondante. Les offres encore ouvertes, les choix multiples et les récompenses composées ou de bonne volonté restent à raccorder côté import. Les quêtes historiques nettoyées gardent les informations encore disponibles dans la source.
 
 ## Suite
 
-Commandes commerciales et reçus, loisirs et drogues, puis couchages, mobilier, équipements, recherches et bâtiments encore adaptés ou perdus. Le rendu porté partage la silhouette de reconnaissance. Le biocodage spécifique de Core reste à représenter.
+Loisirs et drogues, puis couchages, mobilier, équipements, recherches et bâtiments encore adaptés ou perdus. Le rendu porté partage la silhouette de reconnaissance. Le biocodage spécifique de Core reste à représenter.

@@ -10,8 +10,12 @@ import {lookup,isDropped} from './mapping.ts';
 import {ITEM_MAP,APPAREL_MAP,WEAPON_MAP,QUALITY_MAP} from './map-items.ts';
 import {rwsItemCondition} from './convert-items.ts';
 import {ITEM_DEFINITIONS,type ItemId} from '../../sim/items.ts';
-import {tradeRequestFamilyForItem284} from '../../sim/trade-request-content-284.ts';
-import type {MaterialPile} from '../../sim/types.ts';
+import {tradeRequestContent284,tradeRequestFamilyForItem284} from '../../sim/trade-request-content-284.ts';
+import {tradeRewardManifest284} from '../../sim/trade-request-holder-284.ts';
+import {validateTradeRequests284} from '../../sim/trade-request-save-284.ts';
+import type {TradeRequest284,TradeRequests284} from '../../sim/trade-request-state-284.ts';
+import {parseActiveApparelColor383} from '../../sim/apparel-active-color-383.ts';
+import type {MaterialOwner,MaterialPile} from '../../sim/types.ts';
 import {validatePileRecordShape} from '../../sim/material-record-save.ts';
 import {planetTileCount} from '../../sim/planet-geography-256.ts';
 import {validWorldRelationKind274} from '../../sim/world-diplomacy-274.ts';
@@ -70,7 +74,8 @@ export function importFactionSnapshot(ctx:ImportContext):void {
 
 /** One frozen original reward stack, no local stock owner/budget or reward
  * generator. Generic source piles can be divided only at catalogue limits. */
-function draftGoods(ctx:ImportContext,siteId:number,t:RwsThing):{piles:MaterialPile[];note?:string}|undefined {
+type QuestGoodsOwner=Extract<MaterialOwner,{type:'world-site263'|'trade-request284'}>;
+function draftGoods(ctx:ImportContext,owner:QuestGoodsOwner,t:RwsThing,firstId=ctx.w.nextId,heldAt=ctx.w.tick):{piles:MaterialPile[];note?:string}|undefined {
  if(!integer(t.stack)||t.stack<1)return undefined;
  const m=lookup(ITEM_MAP,t.def),apparel=Object.hasOwn(APPAREL_MAP,t.def),weapon=Object.hasOwn(WEAPON_MAP,t.def);
  const gear=apparel?resolveApparel(t):weapon?resolveWeapon(t):undefined;
@@ -79,7 +84,7 @@ function draftGoods(ctx:ImportContext,siteId:number,t:RwsThing):{piles:MaterialP
  if(!def||['corpse','mech-corpse','unfinished','plant','book'].includes(def.kind))return undefined;
  const {condition}=rwsItemCondition(ctx,t,item);
  if(condition.egg)return undefined; // frozen eggs use a distinct owner clock
- const frozen=condition.rot?{...condition.rot,atTick:ctx.w.tick,rate:0}:undefined;
+ const frozen=condition.rot?{...condition.rot,atTick:heldAt,rate:0}:undefined;
  if(frozen)condition.rot=frozen;
  if(gear){
   if(apparel)condition.apparel=newApparelState(item as Parameters<typeof newApparelState>[0],undefined,ctx.w.schemaVersion);
@@ -87,15 +92,19 @@ function draftGoods(ctx:ImportContext,siteId:number,t:RwsThing):{piles:MaterialP
   const state=condition.apparel??condition.weapon;if(!state)return undefined;
   if(t.quality)state.quality=QUALITY_MAP[t.quality]??'normal';
   if(t.hp!==undefined)state.hitPoints=clamp(Math.round(t.hp),1,state.hitPoints);
+  if(owner.type==='trade-request284'&&condition.apparel&&text(t.node,'colorActive')==='True'){
+   const color=parseActiveApparelColor383(text(t.node,'color'));if(!color)return undefined;
+   condition.apparel.activeColor383=color;
+  }
   delete condition.damage;
  }
  const out:MaterialPile[]=[];let remaining=t.stack;
  while(remaining>0&&out.length<64){const quantity=Math.min(remaining,def.stackLimit);remaining-=quantity;
-  out.push({id:ctx.w.nextId+out.length,kind:def.kind,item,quantity,owner:{type:'world-site263',siteId},...structuredClone(condition)});
+  out.push({id:firstId+out.length,kind:def.kind,item,quantity,owner:{...owner},...structuredClone(condition)});
  }
  if(remaining>0)return undefined;
- const nextId=ctx.w.nextId+out.length,meta={width:1,height:1,tick:ctx.w.tick,nextId};
- if(out.some(p=>validatePileRecordShape(p as unknown as Record<string,unknown>,meta,ctx.w.schemaVersion,ctx.w.tick,undefined,siteId).length))return undefined;
+ const nextId=firstId+out.length,meta={width:1,height:1,tick:heldAt,nextId};
+ if(out.some(p=>validatePileRecordShape(p as unknown as Record<string,unknown>,meta,ctx.w.schemaVersion,heldAt,undefined,owner.type==='world-site263'?owner.siteId:undefined,owner.type==='trade-request284'?owner:undefined).length))return undefined;
  const note=gear&&'item'in gear?gear.note:m&&!isDropped(m)&&'adapt'in m?m.adapt:undefined;
  return {piles:out,...note?{note}:{}};
 }
@@ -142,7 +151,7 @@ function importSite(ctx:ImportContext,node:XmlNode,q:XmlNode|undefined):{site?:W
  const startId=w.nextId,piles:MaterialPile[]=[],links:{original:RwsThing;item:MaterialPile;note?:string}[]=[];
  for(const t of originals){
   if(ctx.thingIds.has(t.id)||links.some(x=>x.original.id===t.id)){w.nextId=startId;return {reason:'Un objet de récompense appartient déjà à un autre propriétaire.'};}
-  const goods=draftGoods(ctx,id,t);if(!goods||piles.length+goods.piles.length>64){w.nextId=startId;return {reason:`Contenu de cache ${t.def} (${t.stack}) non représentable, pas de récompense de substitution.`};}
+  const goods=draftGoods(ctx,{type:'world-site263',siteId:id},t);if(!goods||piles.length+goods.piles.length>64){w.nextId=startId;return {reason:`Contenu de cache ${t.def} (${t.stack}) non représentable, pas de récompense de substitution.`};}
   w.nextId+=goods.piles.length;piles.push(...goods.piles);links.push({original:t,item:goods.piles[0]!,...goods.note?{note:goods.note}:{}});
  }
  const site:ItemStash263={kind:'item-stash',id,tile,...threat,createdAtCore,mapId:null,expiresAtCore,heldAtCore:w.tick*10,items:piles};
@@ -151,6 +160,56 @@ function importSite(ctx:ImportContext,node:XmlNode,q:XmlNode|undefined):{site?:W
  if(errors.length){w.nextId=startId;return {reason:`Validation du propriétaire du site : ${errors[0]}`};}
  for(const {original,item,note} of links){ctx.thingIds.set(original.id,item.id);ctx.notes.countBefore('items');ctx.notes.countAfter('items');ctx.notes.def('items',`${original.def} (site)`,note?'adapted':'exact',item.item,note);}
  return {site};
+}
+
+/** The settlement component is the live contract. The accepted Quest and
+ * the selected reward parts must independently describe those same goods. */
+function importAcceptedTradeRequest(ctx:ImportContext,q:XmlNode):string|undefined {
+ const {w,notes}=ctx,quest=questId(q),registry=w.worldFactions,homeMapId=w.worldMaps?.rootMapId;
+ if(!ctx.geographic||!registry||homeMapId==null)return 'La commande requiert sa planète et sa colonie d’origine.';
+ const offered=num(q,'appearanceTick'),accepted=num(q,'acceptanceTick'),offerExpires=num(q,'acceptanceExpireTick');
+ if(!integer(offered)||!integer(accepted)||accepted<offered||!integer(offerExpires))return 'Offre ou acceptation absente du dossier Core.';
+ const request=partOfClass(q,'QuestPart_InitiateTradeRequest'),source=text(request,'settlement'),requested=text(request,'requestedThingDef');
+ const settlementNode=sourceWorldObjects(ctx).find(n=>text(n,'def')==='Settlement'&&`WorldObject_${num(n,'ID')}`===source);
+ const quantity=num(request,'requestedCount'),duration=num(request,'requestDuration'),expiry=num(settlementNode,'expiration');
+ if(!settlementNode||!integer(quantity)||!integer(duration)||expiry!==accepted+duration||text(settlementNode,'requestThingDef')!==requested||num(settlementNode,'requestCount')!==quantity)
+  return 'La commande du dossier diffère du contrat actif du village.';
+ const tile=parseTile(text(settlementNode,'tile')),factionId=ctx.factionIds?.get(text(settlementNode,'faction')??'');
+ const settlement=registry.settlements.find(s=>s.tile===tile&&s.factionId===factionId);
+ if(!settlement)return 'Le village destinataire du contrat est absent.';
+ const mapping=lookup(ITEM_MAP,requested),apparel=lookup(APPAREL_MAP,requested),weapon=lookup(WEAPON_MAP,requested);
+ const gear=apparel&&!isDropped(apparel)?apparel.to:weapon&&!isDropped(weapon)?weapon.to:undefined;
+ const family=mapping&&!isDropped(mapping)?tradeRequestFamilyForItem284(mapping.to):gear?'item'in gear?tradeRequestFamilyForItem284(gear.item):'armor'in gear?gear.armor:gear.family:undefined;
+ const content=tradeRequestContent284(family);
+ if(!content)return 'La marchandise demandée est hors catalogue de commandes.';
+ const fulfill=`Quest${quest}.settlement.TradeRequestFulfilled`,choicePart=partOfClass(q,'QuestPart_Choice');
+ const [choice,...otherChoices]=items(choicePart,'choices'),rewards=items(choice,'rewards');
+ if(!choice||otherChoices.length||text(choicePart,'inSignalChoiceUsed')!==fulfill||rewards.length!==1||rewards[0]?.attrs?.Class!=='Reward_Items')
+  return 'Le choix de récompense actif ne peut pas être établi à partir des pièces Core.';
+ const giveParts=items(q,'parts').filter(p=>p.attrs?.Class==='QuestPart_GiveToCaravan'&&text(p,'inSignal')===fulfill);
+ const originals=giveParts.flatMap(p=>items(p,'items').map(n=>readThing(n))),refs=items(rewards[0],'items').map(n=>text(n));
+ if(giveParts.some(p=>{const caravan=text(p,'caravan');return caravan!==undefined&&caravan!=='null';})
+  ||!originals.length||refs.length!==originals.length||new Set(refs).size!==refs.length||originals.some(t=>!t.id||!refs.includes(`Thing_${t.id}`)||ctx.thingIds.has(t.id)))
+  return 'Les objets du choix et ceux du donneur ne concordent pas.';
+ const startAt=sourceCore(ctx,offered),prior=w.tradeRequests284;
+ const id=prior?.nextId??1,optionId=1,owner={type:'trade-request284' as const,requestId:id,optionId};
+ const piles:MaterialPile[]=[],links=new Map<string,MaterialPile>();
+ for(const t of originals){
+  const goods=draftGoods(ctx,owner,t,w.nextId+piles.length,Math.floor(startAt/10));
+  if(!goods||goods.note||links.has(t.id)||piles.length+goods.piles.length>64)return `Récompense ${t.def} hors du contrat représentable.`;
+  piles.push(...goods.piles);links.set(t.id,goods.piles[0]!);
+ }
+ const entry:TradeRequest284={id,homeMapId,settlementId:settlement.id,factionId:settlement.factionId,tile:settlement.tile,settlementName:settlement.name,
+  coreAccepted393:{questId:quest},offeredAtCore:startAt,offerExpiresAtCore:sourceCore(ctx,offerExpires),durationCore:duration,
+  family:content.family,quantity,baseMarketValue:content.baseMarketValue,options:[{id:optionId,goodwill:0,original:piles.map(tradeRewardManifest284),items:piles}],
+  dismissed:text(q,'dismissed')==='True',status:'accepted',acceptedAtCore:sourceCore(ctx,accepted),expiresAtCore:sourceCore(ctx,expiry),selectedOptionId:optionId,cleanup:[]};
+ const draft:TradeRequests284={revision:1,adoptedAtCore:Math.min(Math.floor(startAt/10)*10,prior?.adoptedAtCore??Infinity),nextId:id+1,entries:[...prior?.entries??[],entry]};
+ const nextId=w.nextId+piles.length,validation={...w,nextId,tradeRequests284:draft};
+ const errors=validateTradeRequests284(draft,validation,new Set());
+ if(errors.length)return `Contrat Core absent du registre. ${errors[0]}`;
+ w.nextId=nextId;w.tradeRequests284=draft;
+ for(const [key,pile] of links){ctx.thingIds.set(key,pile.id);notes.countBefore('items');notes.countAfter('items');notes.def('items',`${pile.item} (commande)`,'exact',pile.item,'Original conservé chez le donneur jusqu’à la livraison.');}
+ return undefined;
 }
 
 /** Count source roots as historical occurrences without creating a fake
@@ -194,15 +253,15 @@ export function importRwsWorldQuests(ctx:ImportContext):void {
   const id=questId(q),root=text(q,'root')??'?',name=text(q,'name')??root,ended=text(q,'ended')==='True',outcome=text(q,'endOutcome')??'Indéterminé';
   notes.countBefore('history');
   if(restored.has(id)){notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Mission active et contenu physique repris ; le modèle ne porte pas les titres et textes de quête originaux.');continue;}
+  const tradeError=!ended&&root==='TradeRequest'?importAcceptedTradeRequest(ctx,q):undefined;
+  if(!ended&&root==='TradeRequest'&&!tradeError){
+   notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Acceptation, échéance et récompense physique reprises. La carte est formulée par Elsewhere.');continue;
+  }
   const destination=text(partOfClass(q,'QuestPart_SpawnWorldObject'),'worldObject');
   const request=partOfClass(q,'QuestPart_InitiateTradeRequest'),requested=text(request,'requestedThingDef'),quantity=num(request,'requestedCount');
   const requestedMapping=requested?lookup(ITEM_MAP,requested):undefined;
   const requestFamily=requestedMapping&&!isDropped(requestedMapping)?tradeRequestFamilyForItem284(requestedMapping.to):undefined;
-  const reason=ended?`Quête historique (${outcome}) : reçu complet (propriétaires, récompenses ou site d’origine) non conservé par Core après nettoyage ; aucun faux historique produit.`:root==='TradeRequest'?`Commande active${requested?` (${quantity??'?'} × ${requested})`:''} : ${requestFamily?'famille admise':'famille de commande non représentée dans le modèle'} ; composition des options, récompenses et preuves de génération/valeur non raccordée à l'import. Aucune transaction de remplacement.`:destination&&objectReasons.get(destination)||'Type ou état de quête sans propriétaire complet dans Elsewhere.';
-  // The active Core request cannot be admitted merely because the requested
-  // item now exists as a real pile. Its authority still needs the matching
-  // request family and the original offer/option/reward receipts; neither a
-  // fresh generated offer nor a fictitious reward budget is a replacement.
+  const reason=ended?`Quête historique (${outcome}) : reçu complet (propriétaires, récompenses ou site d’origine) non conservé par Core après nettoyage ; aucun faux historique produit.`:tradeError??(destination&&objectReasons.get(destination)||'Type ou état de quête sans propriétaire complet dans Elsewhere.');
   notes.def('history',`Quête ${id} : ${name}`,'dropped',root,reason,1,!ended&&root==='TradeRequest'?(!requested||quantity===undefined?'source':requestFamily?'importer':'both'):undefined);
  }
 }

@@ -3,7 +3,7 @@ import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {plainWorldPawnData256} from './world-pawn-save-256.ts';
 import {validatePileRecordShape} from './material-record-save.ts';
 import {planetTileCount} from './planet-geography-256.ts';
-import {tradeRequestContent284} from './trade-request-content-284.ts';
+import {tradeRequestContent284,tradeRequestFamilyAvailable393} from './trade-request-content-284.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import {WEAPON_QUALITIES} from './equipment-rules.ts';
 import {isPerishable,ROT_DAYS} from './food-preservation.ts';
@@ -23,7 +23,7 @@ const keys=(v:Record<string,unknown>,required:readonly string[],optional:readonl
 const dense=(v:unknown,max:number):v is unknown[]=>Array.isArray(v)&&v.length<=max&&Reflect.ownKeys(v).length===v.length+1;
 
 export interface TradeRequestsValidationContext284 {
- schemaVersion:number;tick:number;nextId:number;planet?:World['planet'];worldFactions?:World['worldFactions'];worldSites263?:WorldSitesState263;
+ schemaVersion:number;tick:number;phaseCore297?:number;nextId:number;planet?:World['planet'];worldFactions?:World['worldFactions'];worldSites263?:WorldSitesState263;
  worldMaps?:{sites:readonly Pick<WorldMapRecord,'id'|'tile'>[];retired?:readonly Pick<RetiredWorldMap,'id'|'tile'>[]};
  /** Campaign-only/public summaries have no complete retired-map registry. */
  maps?:readonly {id:number;tile:number|null}[];tradeRequests284?:unknown;
@@ -41,12 +41,19 @@ function wealth(value:unknown):boolean {
 }
 
 function entry(value:unknown,root:TradeRequestsValidationContext284,nextRequestId:number,adopted:number,manifests:Set<number>,held:Map<number,MaterialPile>,activeSettlements:Set<number>):string|undefined {
- if(!record(value)||!keys(value,['id','homeMapId','settlementId','factionId','giverId','tile','settlementName','offeredAtCore','offerExpiresAtCore','durationCore','family','quantity','baseMarketValue','wealth','rewardBudget','options','dismissed','status','cleanup'],['acceptedAtCore','expiresAtCore','selectedOptionId','closed','fulfillment','destinationLost']))return 'Invalid trade request fields.';
- const r=value as unknown as TradeRequest284,core=root.tick*10,content=tradeRequestContent284(r.family),factions=root.worldFactions!,planet=root.planet!;
+ if(!record(value)||!keys(value,['id','homeMapId','settlementId','factionId','tile','settlementName','offeredAtCore','offerExpiresAtCore','durationCore','family','quantity','baseMarketValue','options','dismissed','status','cleanup'],['giverId','wealth','rewardBudget','acceptedAtCore','expiresAtCore','selectedOptionId','closed','fulfillment','destinationLost','coreAccepted393']))return 'Invalid trade request fields.';
+ const r=value as unknown as TradeRequest284,content=tradeRequestContent284(r.family),factions=root.worldFactions!,planet=root.planet!;
+ const imported=own(value,'coreAccepted393');
+ if(imported){
+  if(root.schemaVersion<393||!record(r.coreAccepted393)||!keys(r.coreAccepted393,['questId'])||!int(r.coreAccepted393.questId,1)
+   ||r.status==='offered'||!own(value,'acceptedAtCore')||['giverId','wealth','rewardBudget'].some(k=>own(value,k)))return 'Invalid Core trade request provenance.';
+ }else if(!int(r.giverId,1,root.nextId-1)||!wealth(r.wealth)||!finite(r.rewardBudget,Number.MIN_VALUE))return 'Missing native trade request generation inputs.';
+ const core=root.tick*10+(imported&&int(root.phaseCore297,0,9)?root.phaseCore297:0);
+ const savedClock=imported?int:clock;
  if(!int(r.id,1,nextRequestId-1)||!int(r.homeMapId)||!int(r.settlementId,1,factions.nextSettlementId-1)||!int(r.factionId,1,factions.nextFactionId-1)||r.factionId===factions.playerFactionId
-  ||!factions.factions.some(f=>f.id===r.factionId)||!int(r.giverId,1,root.nextId-1)||!int(r.tile,0,planetTileCount(planet)-1)||typeof r.settlementName!=='string'||!r.settlementName.trim()||r.settlementName.length>160
-  ||!clock(r.offeredAtCore,adopted,core)||!int(r.offerExpiresAtCore,r.offeredAtCore+240000,r.offeredAtCore+480000)||!int(r.durationCore,720000,1680000)||r.durationCore%60000
-  ||!content||r.baseMarketValue!==content.baseMarketValue||!int(r.quantity,1)||!finite(r.quantity*r.baseMarketValue,Number.MIN_VALUE)||!wealth(r.wealth)||!finite(r.rewardBudget,Number.MIN_VALUE)
+  ||!factions.factions.some(f=>f.id===r.factionId)||!int(r.tile,0,planetTileCount(planet)-1)||typeof r.settlementName!=='string'||!r.settlementName.trim()||r.settlementName.length>160
+  ||!savedClock(r.offeredAtCore,adopted,core)||!int(r.offerExpiresAtCore,r.offeredAtCore+240000,r.offeredAtCore+480000)||!int(r.durationCore,720000,1680000)||r.durationCore%60000
+  ||!content||!tradeRequestFamilyAvailable393(r.family,root.schemaVersion)||r.baseMarketValue!==content.baseMarketValue||!int(r.quantity,1)||!finite(r.quantity*r.baseMarketValue,Number.MIN_VALUE)
   ||typeof r.dismissed!=='boolean'||!['offered','accepted','succeeded','expired','failed'].includes(r.status)||!dense(r.options,3)||!r.options.length||!dense(r.cleanup,TRADE_REQUEST_MAX_CLEANUP_284))return 'Invalid trade request header or captured values.';
  if(root.worldMaps?.retired&&!root.worldMaps.sites.some(m=>m.id===r.homeMapId)&&!root.worldMaps.retired.some(m=>m.id===r.homeMapId))return 'Trade request lost its original home map proof.';
  const settlement=factions.settlements.find(s=>s.id===r.settlementId);
@@ -59,10 +66,10 @@ function entry(value:unknown,root:TradeRequestsValidationContext284,nextRequestI
  if(settlement?settlement.factionId!==r.factionId||settlement.tile!==r.tile:!lostPresent&&!root.worldSites263?.entries.some(s=>s.kind==='destroyed-settlement'&&s.sourceSettlementId===r.settlementId&&s.factionId===r.factionId&&s.tile===r.tile))return 'Trade request destination has no actual settlement or destroyed-source proof.';
  if(r.status==='offered'||r.status==='accepted'){if(activeSettlements.has(r.settlementId))return 'Two live trade requests refer to the same settlement.';activeSettlements.add(r.settlementId);}
  const accepted=own(value,'acceptedAtCore'),choice=own(value,'selectedOptionId'),expires=own(value,'expiresAtCore'),closed=own(value,'closed'),fulfilled=own(value,'fulfillment');
- if(accepted!==choice||accepted!==expires||accepted&&(!clock(r.acceptedAtCore,r.offeredAtCore,Math.min(core,r.offerExpiresAtCore-1))||!int(r.selectedOptionId,1,3)||!int(r.expiresAtCore)||r.expiresAtCore!==r.acceptedAtCore!+r.durationCore))return 'Invalid trade request acceptance or mission deadline.';
+ if(accepted!==choice||accepted!==expires||accepted&&(!savedClock(r.acceptedAtCore,r.offeredAtCore,Math.min(core,r.offerExpiresAtCore-1))||!int(r.selectedOptionId,1,3)||!int(r.expiresAtCore)||r.expiresAtCore!==r.acceptedAtCore!+r.durationCore))return 'Invalid trade request acceptance or mission deadline.';
  if(r.status==='offered'?(accepted||closed||fulfilled||r.offerExpiresAtCore<=core):r.status==='accepted'?(!accepted||closed||fulfilled||r.expiresAtCore!<=core):!closed)return 'Trade request status differs from its clocks.';
  if(closed){
-  if(!record(r.closed)||!keys(r.closed,['atCore','reason'])||!clock(r.closed.atCore,accepted?r.acceptedAtCore!:r.offeredAtCore,core))return 'Invalid trade request close receipt.';
+  if(!record(r.closed)||!keys(r.closed,['atCore','reason'])||!savedClock(r.closed.atCore,accepted?r.acceptedAtCore!:r.offeredAtCore,core))return 'Invalid trade request close receipt.';
   if(r.status==='succeeded'?(!accepted||r.closed.reason!=='fulfilled'||!fulfilled||r.closed.atCore>=r.expiresAtCore!):r.status==='failed'?(!accepted||r.closed.reason!=='hostile'||fulfilled||r.closed.atCore>=r.expiresAtCore!):r.status==='expired'?((accepted?r.closed.reason!=='mission-expired'||r.closed.atCore<r.expiresAtCore!:r.closed.reason!=='offer-expired'||r.closed.atCore<r.offerExpiresAtCore)||fulfilled):true)return 'Trade request close cause differs from its state.';
  }
  const optionIds=new Set<number>(),original=new Map<number,{optionId:number;thing:TradeRewardThing284}>();
@@ -74,7 +81,7 @@ function entry(value:unknown,root:TradeRequestsValidationContext284,nextRequestI
   if(shouldHold?option.items.length!==option.original.length:option.items.length!==0)return 'Trade reward holder differs from the selected lifecycle.';
   for(const raw of option.items){
    if(!record(raw)||!int(raw.id,1,root.nextId-1)||held.has(raw.id)||!record(raw.owner)||!keys(raw.owner,['type','requestId','optionId'])||raw.owner.type!=='trade-request284'||raw.owner.requestId!==r.id||raw.owner.optionId!==option.id)return 'Invalid exclusive trade reward holder.';
-   const p=raw as unknown as MaterialPile,o=original.get(p.id),tick=r.offeredAtCore/10;
+   const p=raw as unknown as MaterialPile,o=original.get(p.id),tick=Math.floor(r.offeredAtCore/10);
    if(!o||o.optionId!==option.id||!sameTradeRewardManifest284(tradeRewardManifest284(p),o.thing)||validatePileRecordShape(raw,{width:1,height:1,tick,nextId:root.nextId,climate:undefined},root.schemaVersion,tick,undefined,undefined,{requestId:r.id,optionId:option.id}).length)return 'Invalid actual trade reward payload or original manifest.';
    if(isPerishable(p.item)&&(!p.rot||p.rot.atTick!==tick||p.rot.rate!==0||p.rot.progress<0||p.rot.progress>=ROT_DAYS[p.item]*6000))return 'Trade rewards must retain their original frozen clock.';
    held.set(p.id,p);
@@ -83,7 +90,7 @@ function entry(value:unknown,root:TradeRequestsValidationContext284,nextRequestI
  if(accepted&&!optionIds.has(r.selectedOptionId!))return 'Selected trade reward option is absent.';
  const cleaned=new Set<number>();
  for(const c of r.cleanup){
-  if(!record(c)||!keys(c,['id','item','quantity','optionId','atCore','reason'],['quality'])||!manifest({id:c.id,item:c.item,quantity:c.quantity,...own(c,'quality')?{quality:c.quality}:{}},root.nextId)||!int(c.optionId,1,3)||!clock(c.atCore,r.offeredAtCore,core)||cleaned.has(c.id))return 'Invalid trade reward cleanup receipt.';
+  if(!record(c)||!keys(c,['id','item','quantity','optionId','atCore','reason'],['quality'])||!manifest({id:c.id,item:c.item,quantity:c.quantity,...own(c,'quality')?{quality:c.quality}:{}},root.nextId)||!int(c.optionId,1,3)||!savedClock(c.atCore,r.offeredAtCore,core)||cleaned.has(c.id))return 'Invalid trade reward cleanup receipt.';
   const source=original.get(c.id);if(!source||source.optionId!==c.optionId||!sameTradeRewardManifest284(c,source.thing))return 'Cleanup differs from the actual reward manifest.';
   const notChosen=accepted&&c.optionId!==r.selectedOptionId;
   if(notChosen?c.reason!=='not-chosen'||c.atCore!==r.acceptedAtCore:!closed||r.status==='succeeded'||c.reason!==r.closed!.reason||c.atCore!==r.closed!.atCore)return 'Trade reward cleanup cause or time differs from its transition.';
@@ -116,7 +123,17 @@ export function validateTradeRequests284(value:unknown,root:TradeRequestsValidat
   if(value===undefined)return field||'tradeRequests284'in root?['Undefined284 trade request authority.']:[];
   if(!plainWorldPawnData256(value)||!record(value)||!keys(value,['revision','adoptedAtCore','nextId','entries'])||value.revision!==1||!clock(value.adoptedAtCore,0,root.tick*10)||!int(value.nextId,1)||!dense(value.entries,TRADE_REQUEST_MAX_ENTRIES_284)||!clock(root.tick*10)||!int(root.nextId,1)||!root.planet||!root.worldFactions)return ['Invalid trade request authority or actual world context.'];
   const requests=value as unknown as TradeRequests284,requestIds=new Set<number>(),manifests=new Set<number>(),held=new Map<number,MaterialPile>(),active=new Set<number>();
-  for(const r of requests.entries){if(requestIds.has(r.id))return ['Duplicate trade request ID.'];requestIds.add(r.id);const error=entry(r,root,requests.nextId,requests.adoptedAtCore,manifests,held,active);if(error)return [error];}
+  let coreQuestIds:Set<number>|undefined;
+  for(const r of requests.entries){
+   if(requestIds.has(r.id))return ['Duplicate trade request ID.'];requestIds.add(r.id);
+   const error=entry(r,root,requests.nextId,requests.adoptedAtCore,manifests,held,active);if(error)return [error];
+   if(r.coreAccepted393){
+    coreQuestIds??=new Set();
+    const id=r.coreAccepted393.questId;
+    if(coreQuestIds.has(id))return ['Duplicate Core trade request ID.'];
+    coreQuestIds.add(id);
+   }
+  }
   if([...held.keys()].some(id=>ids.has(id)))return ['A trade reward Thing already has another physical owner.'];
   for(const id of held.keys())ids.add(id);
   return [];

@@ -25,9 +25,11 @@ export interface TradeRequestFulfillment284 {
  goodwill:{before:number;afterBonus:number;afterReward:number;bonusRequested:12;rewardRequested:number};
 }
 export interface TradeRequest284 {
- id:number;homeMapId:number;settlementId:number;factionId:number;giverId:number;tile:number;settlementName:string;
+ id:number;homeMapId:number;settlementId:number;factionId:number;giverId?:number;tile:number;settlementName:string;
  offeredAtCore:number;offerExpiresAtCore:number;durationCore:number;
- family:TradeRequestFamily284;quantity:number;baseMarketValue:number;wealth:TradeRequestWealth284;rewardBudget:number;
+ family:TradeRequestFamily284;quantity:number;baseMarketValue:number;wealth?:TradeRequestWealth284;rewardBudget?:number;
+ /** RWS has the accepted offer and the awarded choice, without generation inputs. */
+ coreAccepted393?:{questId:number};
  options:TradeRewardOption284[];dismissed:boolean;status:'offered'|'accepted'|'succeeded'|'expired'|'failed';
  acceptedAtCore?:number;expiresAtCore?:number;selectedOptionId?:number;
  /** Actual destruction event, retained after its temporary map/Site is gone. */

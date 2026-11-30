@@ -41,7 +41,7 @@ export function prepareTradeRequestBirth284(root:CampaignState):{ok:false;reason
  if(!eligible.length)return no('Aucun produit demandable dont le potentiel actuel suffise.');
  const chosen=eligible[Math.floor(draw()*eligible.length)]!,access=worldSettlementAccess256(factions,settlement.id);if(!access.ok)return no(access.reason);
  const budget=tradeRequestRewardBudget284(chosen.def.baseMarketValue,chosen.quantity,wealth.value,draw()),id=registry.nextId;
- const rewards=draftTradeRequestRewards284({requestId:id,family:chosen.def.family,budget,goodwill:access.goodwill,allowGoodwill:true,nextId,tick,rng:random.rng});if(!rewards)return no('Aucune récompense originale représentable.');
+ const rewards=draftTradeRequestRewards284({requestId:id,family:chosen.def.family,budget,goodwill:access.goodwill,allowGoodwill:true,nextId,tick,rng:random.rng,schemaVersion:root.schemaVersion});if(!rewards)return no('Aucune récompense originale représentable.');
  random.rng=rewards.rng;
  const request:TradeRequest284={id,homeMapId:homeRow.id,settlementId:settlement.id,factionId:settlement.factionId,giverId:leader.pawn.id,tile:settlement.tile,settlementName:settlement.name,
   offeredAtCore:tick*10,offerExpiresAtCore:tick*10+roundTradeSilver((4+4*draw())*60000),durationCore,

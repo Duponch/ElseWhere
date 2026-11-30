@@ -23,7 +23,7 @@ const writable=(o:object,key:string)=>{const d=Object.getOwnPropertyDescriptor(o
  * the caller owns status, choice and deadline transitions in its transaction. */
 export function prepareTradeRewardCleanup284(request:TradeRequest284,optionIds:readonly number[],atCore:number,reason:TradeRewardCleanup284['reason']):PreparedTradeRewardCleanup284|null {
  try{
-  if(!plainWorldPawnData256(request)||!Number.isSafeInteger(atCore)||atCore<request.offeredAtCore||atCore%10||!['not-chosen','offer-expired','mission-expired','hostile'].includes(reason)
+  if(!plainWorldPawnData256(request)||!Number.isSafeInteger(atCore)||atCore<request.offeredAtCore||!request.coreAccepted393&&atCore%10||!['not-chosen','offer-expired','mission-expired','hostile'].includes(reason)
    ||!Array.isArray(optionIds)||!optionIds.length||optionIds.length>3||new Set(optionIds).size!==optionIds.length||optionIds.some(id=>!Number.isInteger(id)||id<1||id>3)
    ||!Array.isArray(request.options)||!Array.isArray(request.cleanup))return null;
   const options=request.options,cleanup=request.cleanup,chosen=options.filter(o=>optionIds.includes(o.id));

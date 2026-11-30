@@ -5,6 +5,8 @@ import {SPACER_FABRICS_383} from './special-textiles-383.ts';
 import {smithingMaterials267,smithingProduct267} from './smithing-content-267.ts';
 import {BIOFUEL_ORGANIC_INPUTS,type ProductionRecipe} from './production-recipes.ts';
 import type {ResearchState} from './research.ts';
+import {BIONIC_ITEMS_383,BIONIC_PRODUCTION_WORK_TICKS_383,PROSTHETIC_DEFINITIONS_273,isBionicItem383,type BionicItem383} from './prosthetic-content-273.ts';
+import {tradeCatalogueEntry} from './trade-catalogue.ts';
 
 /** Core1.6.4871 rev590, assembly SHA256 5cf1b5be399d5b1c9c56ca72c9d35b4ecf307feacf5859d04ac5a1aa5926356a.
  * Numeric facts/bindings only. XML inheritance and StatWorker_MarketValue were
@@ -23,7 +25,10 @@ const RAW_FAMILIES_284=[
 type RawFamily284=typeof RAW_FAMILIES_284[number];
 export type TradeRequestFamily284=RawFamily284|'shirt'|'tribalwear'|'pants'|'duster'|'parka'|'tuque'
  |'knife'|'mace'|'longsword'|'spear'|'plate-armor'|'simple-helmet'
- |'revolver'|'bolt-action-rifle'|'emp-launcher'|'flak-vest'|'flak-helmet'|'flak-pants'|'recon-helmet'|'recon-armor'|'prosthetic-arm'|'prosthetic-leg';
+ |'revolver'|'bolt-action-rifle'|'emp-launcher'|'flak-vest'|'flak-helmet'|'flak-pants'|'recon-helmet'|'recon-armor'|'prosthetic-arm'|'prosthetic-leg'
+ |'marine-armor'|'marine-helmet'|BionicItem383;
+export const tradeRequestFamilyAvailable393=(family:TradeRequestFamily284,version:number):boolean=>
+ version>=393||family!=='marine-armor'&&family!=='marine-helmet'&&!isBionicItem383(family);
 export interface TradeRequestRecipe284 {
  readonly recipe:ProductionRecipe;
  readonly workCore:number;
@@ -95,6 +100,10 @@ export const TRADE_REQUEST_CONTENT_284:readonly TradeRequestContent284[]=Object.
  entry('recon-armor',['recon-armor'],1542,9,[recipe('make-recon-armor',45000,[['plasteel'],['advanced-component'],['uranium']],['reconArmor'])]),
  entry('prosthetic-arm',['prosthetic-arm'],258,5,[recipe('make-prosthetic-arm',15000,[['steel'],['component']],['prosthetics'])]),
  entry('prosthetic-leg',['prosthetic-leg'],258,8,[recipe('make-prosthetic-leg',15000,[['steel'],['component']],['prosthetics'])]),
+ entry('marine-armor',['marine-armor'],2036,12,[recipe('make-marine-armor',60000,[['plasteel'],['advanced-component'],['uranium']],['marineArmor'])]),
+ entry('marine-helmet',['marine-helmet'],635.6,1.5,[recipe('make-marine-helmet',21000,[['plasteel'],['advanced-component']],['marineArmor'])]),
+ ...BIONIC_ITEMS_383.map(item=>entry(item,[item],tradeCatalogueEntry(item)!.baseMarketValue,PROSTHETIC_DEFINITIONS_273[item].massGrams/1000,
+  [recipe(`make-${item}`,BIONIC_PRODUCTION_WORK_TICKS_383*10,[['plasteel'],['advanced-component']],['bionics'])])),
 ]);
 const byFamily284=new Map(TRADE_REQUEST_CONTENT_284.map(e=>[e.family,e]));
 const byItem284=new Map(TRADE_REQUEST_CONTENT_284.flatMap(e=>e.items.map(item=>[item,e.family] as const)));

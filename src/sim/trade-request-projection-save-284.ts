@@ -7,7 +7,7 @@ import type {World} from './types.ts';
  * Public Decoder supplies its complete operation-local physical ID census. */
 export function registerProjectedTradeRequests284(w:World,ids:NumericMembershipSink,summary?:CampaignSummary):string[] {
  const metadata=summary??(w.campaignMap?.revision===2?w.campaignMap:undefined);
- const context:TradeRequestsValidationContext284={schemaVersion:w.schemaVersion,tick:w.tick,nextId:w.nextId,planet:w.planet,worldFactions:w.worldFactions,worldSites263:w.worldSites263,
+ const context:TradeRequestsValidationContext284={schemaVersion:w.schemaVersion,tick:w.tick,phaseCore297:w.phaseCore297,nextId:w.nextId,planet:w.planet,worldFactions:w.worldFactions,worldSites263:w.worldSites263,
   ...metadata?{maps:metadata.maps}:w.worldMaps?{worldMaps:w.worldMaps}:{},
   ...Object.hasOwn(w,'tradeRequests284')?{tradeRequests284:w.tradeRequests284}:{}};
  return validateTradeRequests284(w.tradeRequests284,context,ids);

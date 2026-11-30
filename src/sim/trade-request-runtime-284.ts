@@ -1,6 +1,7 @@
 import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {worldSettlementAccess256} from './world-faction-access.ts';
 import {prepareTradeRewardCleanup284} from './trade-request-holder-284.ts';
+import {effectiveCore297} from './core-phase-297.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {TradeRequest284,TradeRequestCommand284} from './trade-request-state-284.ts';
 import type {CommandResult} from './types.ts';
@@ -28,9 +29,10 @@ export function noteTradeRequestDestinationLost284(root:CampaignState,settlement
  * The new optional family adopts now, never replays a former selected ticket. */
 export function advanceTradeRequests284(root:CampaignState):void {
  if(!isSchema284OrLater(root.schemaVersion)||root.planet?.revision!==3||!root.worldMaps||!root.worldFactions)return;
- const core=root.tick*10;root.tradeRequests284??={revision:1,adoptedAtCore:core,nextId:1,entries:[]};
+ const macroCore=root.tick*10;root.tradeRequests284??={revision:1,adoptedAtCore:macroCore,nextId:1,entries:[]};
  for(const request of root.tradeRequests284.entries){
   if(request.status!=='offered'&&request.status!=='accepted')continue;
+  const core=request.coreAccepted393?effectiveCore297(root):macroCore;
   const expiry=request.status==='offered'?request.offerExpiresAtCore:request.expiresAtCore!;
   let reason:'offer-expired'|'mission-expired'|'hostile'|undefined;
   if(core>=expiry)reason=request.status==='offered'?'offer-expired':'mission-expired';
@@ -73,5 +75,5 @@ export function answerTradeRequest284(root:CampaignState,command:Exclude<TradeRe
 }
 export function activeTradeRequest284(root:CampaignState,id:number):TradeRequest284|undefined {
  const request=root.tradeRequests284?.entries.find(q=>q.id===id);
- return request?.status==='accepted'&&root.tick*10<request.expiresAtCore!?request:undefined;
+ return request?.status==='accepted'&&(request.coreAccepted393?effectiveCore297(root):root.tick*10)<request.expiresAtCore!?request:undefined;
 }

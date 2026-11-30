@@ -18,6 +18,7 @@ export const TRADE_REQUEST_REWARD_ITEMS_284:readonly ItemId[]=Object.freeze([
  'flak-vest','flak-helmet','recon-helmet','recon-armor','cloth-shirt','cloth-pants','cloth-duster','cloth-parka',
 ]);
 const FILLERS:readonly ItemId[]=['silver','gold','uranium','jade','plasteel'];
+const REWARD_ITEMS_393:readonly ItemId[]=Object.freeze([...TRADE_REQUEST_REWARD_ITEMS_284,'marine-armor','marine-helmet']);
 const familyOf=(item:ItemId)=>TRADE_REQUEST_CONTENT_284.find(d=>d.items.includes(item))?.family??item;
 export const tradeRewardThingSummary284=(p:MaterialPile):TradeRewardThing284=>({id:p.id,item:p.item,quantity:p.quantity,
  ...p.weapon||p.apparel?{quality:(p.weapon??p.apparel)!.quality}:{}});
@@ -28,14 +29,15 @@ function make(item:ItemId,quantity:number,id:number,requestId:number,optionId:nu
 }
 /** Rejected alternatives never allocate a physical identity. All accepted
  * originals are created here once and retained through acceptance/load. */
-export function draftTradeRequestRewards284(input:{requestId:number;family:TradeRequestFamily284;budget:number;goodwill:number;allowGoodwill:boolean;nextId:number;tick:number;rng:number}):
+export function draftTradeRequestRewards284(input:{requestId:number;family:TradeRequestFamily284;budget:number;goodwill:number;allowGoodwill:boolean;nextId:number;tick:number;rng:number;schemaVersion?:number}):
  {options:TradeRewardOption284[];nextId:number;rng:number}|undefined {
  const budget=Math.max(250,input.budget),random={rng:input.rng},draw=()=>healthRandom(random),options:TradeRewardOption284[]=[],used=new Set<string>();let nextId=input.nextId;
  if(!Number.isFinite(budget)||budget>1000000||!Number.isSafeInteger(nextId)||nextId<1)return;
  if(input.allowGoodwill&&input.goodwill<=92){options.push({id:1,goodwill:tradeRequestGoodwill284(budget,input.goodwill,draw()),original:[],items:[]});used.add('goodwill');}
  const banned=tradeRequestContent284(input.family)!.items;
+ const rewardItems=(input.schemaVersion??284)>=393?REWARD_ITEMS_393:TRADE_REQUEST_REWARD_ITEMS_284;
  for(let attempt=0;options.length<3&&attempt<30;attempt++){
-  const optionId=options.length+1,candidates=TRADE_REQUEST_REWARD_ITEMS_284.filter(item=>!banned.includes(item)&&
+  const optionId=options.length+1,candidates=rewardItems.filter(item=>!banned.includes(item)&&
    (pileMarketValue(make(item,1,nextId,input.requestId,optionId,input.tick))??Infinity)<=budget*1.3);
   if(!candidates.length)break;
   const item=candidates[Math.floor(draw()*candidates.length)]!,probe=make(item,1,nextId,input.requestId,optionId,input.tick),unit=pileMarketValue(probe)!;
