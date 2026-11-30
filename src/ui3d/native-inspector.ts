@@ -150,6 +150,7 @@ import { eggSpeciesForItem256 } from '../sim/animal-egg-content-v256';
 import { eggAllowedForPlayer256 } from '../sim/animal-egg-permission-v256';
 import { LightEnvironmentCache } from '../sim/light-environment';
 import { isMoodBasics345, roomSizeAdmitted345, roomSizeLevel345 } from '../sim/room-size-need-345';
+import { chemicalDesireApplies392, chemicalDesireDegree392, chemicalDesireLevel392 } from '../sim/chemical-desire-392';
 import { isOutdoors359, outdoorsLevel359, outdoorsNeedApplies359 } from '../sim/outdoors-need-359';import { indoorsLevel362, indoorsNeedApplies362 } from '../sim/indoors-need-362';import { isTraitLinks362, painShockThreshold362 } from '../sim/trait-links-362';import { inspirationInspectLine360 } from '../sim/inspirations-360';
 
 type Tab = 'journal' | 'gear' | 'social' | 'bio' | 'needs' | 'health' | 'prisoner';
@@ -438,6 +439,10 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
     if (isTraitLinks362(world.schemaVersion) && indoorsNeedApplies362(pawn)) {
       const inside = indoorsLevel362(pawn) * 100;
       tab.push(alive ? meterRow('need-indoors', 'Intérieur', inside, 100, `Le besoin d’un souterrain de se sentir à l’abri des murs et d’un toit. À l’intérieur, il se remplit en une demi-journée sous la roche épaisse et en une journée sous un toit construit ou de roche mince ; il ne bouge pas dans une pièce sans toit ni dehors sous la roche épaisse. Dehors, sans toit ou sous un toit mince, il baisse de 25 points par jour, comme en caravane. Pendant le sommeil, il reste figé. À 80 % ou moins : un peu trop dehors (−1) ; 60 % : trop longtemps dehors (−3) ; 40 % : dehors bien trop longtemps (−5) ; 20 % : perdu dans les grands espaces (−7) ; 5 % ou moins : écrasé par le ciel (−8). Les prisonniers ont ce besoin, sans ces pensées. Repères de la jauge : 5 · 20 · 40 · 60 · 80 %.`, `${Math.round(inside)} %`) : row('need-indoors', 'Intérieur', '—', 'Décédé · Dossier arrêté au décès.'));
+    }
+    if (world.schemaVersion >= 392 && chemicalDesireApplies392(pawn) && chemicalDesireDegree392(pawn)) {
+      const desire = chemicalDesireLevel392(pawn) * 100;
+      tab.push(alive ? meterRow('need-chemical-desire', 'Besoin chimique', desire, 100, 'L’envie générale de consommer des drogues agit sur l’humeur. La bière et l’ambroisie la satisfont. Ce besoin s’arrête de baisser pendant le sommeil.', `${Math.round(desire)} %`) : row('need-chemical-desire', 'Besoin chimique', '—'));
     }
     // Schema 345: Core's room size need (colonists and prisoners), sampled at each need interval.
     if (isMoodBasics345(world.schemaVersion) && roomSizeAdmitted345(pawn)) {

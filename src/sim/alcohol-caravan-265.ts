@@ -3,7 +3,8 @@ import {groupIngestionCore299,commitHumanIngestion299} from './human-ingestion-c
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
 import {ambrosiaPolicyOf383,drugPolicyFor265,type DrugPolicy265} from './alcohol-policy-265.ts';
-import {alcoholBodySize265,scheduledAlcoholDue265} from './alcohol-ingestion-265.ts';
+import {alcoholBodySize265,beerAllowedForAddiction392,scheduledAlcoholDue265} from './alcohol-ingestion-265.ts';
+import {notifySocialDrugDesire392} from './chemical-desire-392.ts';
 import {ingestAlcoholDose265} from './alcohol-clinical-265.ts';
 import {createMedicalRecord,medicalStatus} from './injury-state.ts';
 import {groupPawnInterval256} from './group-core-cadence-256.ts';
@@ -43,7 +44,7 @@ export function advanceGroupAlcohol265(group:Group,c:GroupAlcoholContext265):Con
  for(const p of c.onlyPerson256?[c.onlyPerson256]:group.members){
   if(p.state==='dead'||p.state==='downed'||p.state==='sleeping'||p.health?.death||p.health?.body!==undefined)continue;
   const regimen=drugPolicyFor265(c,p),policy=regimen.beer,chemical=p.health?.alcohol?.addiction;
-  const addictionDue=!!chemical&&chemical.need<=Math.fround(.1)&&policy.allowedForAddiction&&groupPawnInterval256(p.id,core.tick,150,core.delta);
+  const addictionDue=!!chemical&&chemical.need<=Math.fround(.1)&&beerAllowedForAddiction392(p,policy,c.schemaVersion)&&groupPawnInterval256(p.id,core.tick,150,core.delta);
   if(addictionDue||scheduledPulse&&scheduledAlcoholDue265(c.tick,p,policy)){
   const pile=group.items.find(q=>q.kind==='beer'&&q.item==='beer'&&q.quantity>0&&q.owner.type==='inventory'&&carriers.has(q.owner.pawnId));if(pile&&pile.owner.type==='inventory'){
   const originalCarrier=pile.owner.pawnId;
@@ -52,7 +53,7 @@ export function advanceGroupAlcohol265(group:Group,c:GroupAlcoholContext265):Con
   const ingestedAt299=groupIngestionCore299(group,p,c.schemaVersion,c.tick,core.tick);
   const bodySize=alcoholBodySize265(p);recordCaravanAnimalConsumption256(group,'beer',1);
   if(pile.quantity===1)group.items.splice(group.items.indexOf(pile),1);else markPileContentWrite379(pile).quantity--;
-  p.health??=createMedicalRecord(c.tick);ingestAlcoholDose265(p.health,bodySize,c.tick,c.random);p.hunger=Math.min(100,p.hunger+8);gainRecreation(p.recreation,'chemical',17);commitHumanIngestion299(p,ingestedAt299);
+  p.health??=createMedicalRecord(c.tick);ingestAlcoholDose265(p.health,bodySize,c.tick,c.random);notifySocialDrugDesire392(p,c.schemaVersion);p.hunger=Math.min(100,p.hunger+8);gainRecreation(p.recreation,'chemical',17);commitHumanIngestion299(p,ingestedAt299);
   const status=medicalStatus(p.health);if(status!=='mobile')p.state=status;
   removed.push({pawnId:originalCarrier,grams:300});c.notice(p,`${p.name} a bu une bière des provisions de la caravane.`);
   }}
@@ -70,6 +71,7 @@ export function advanceGroupAlcohol265(group:Group,c:GroupAlcoholContext265):Con
    if(fruit.quantity===1)group.items.splice(group.items.indexOf(fruit),1);else markPileContentWrite379(fruit).quantity--;
    p.health??=createMedicalRecord(c.tick);
    const acquired=ingestAmbrosiaDose383(p.health,alcoholBodySize265(p),core.tick,c.random);
+   notifySocialDrugDesire392(p,c.schemaVersion);
    p.hunger=Math.min(100,p.hunger+20);gainRecreation(p.recreation,'chemical',50);commitHumanIngestion299(p,ingestedAt);
    removed.push({pawnId:originalCarrier,grams:100});c.notice(p,`${p.name} a mangé une ambroisie des provisions de la caravane.`);
    if(acquired){const message=`${p.name} est devenu dépendant à l’ambroisie.`;c.notice(p,message);if(clock)sendLetter352(clock,{cls:'negative',title:'Dépendance à l’ambroisie',text:message,targets:[{kind:'actor',id:p.id}]});}

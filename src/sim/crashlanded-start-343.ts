@@ -1,4 +1,5 @@
 import {isFirstDays343} from './first-days-memories-343.ts';
+import {renewColonyOptimism392} from './colony-optimism-392.ts';
 import {NEW_COLONY_START_343} from './world-map-lost.ts';
 import {CRASHED_TOGETHER_OPINION,socialSeed} from './social-state.ts';
 import {NUTRIENT_PASTE_RESEARCH_COST} from './research.ts';
@@ -17,6 +18,7 @@ export function giveCrashlandedStartThoughts343(world:World,colonists:readonly P
   for(const other of colonists)if(other!==p&&!social.memories.some(m=>m.kind==='crashed-together'&&m.otherId===other.id))
    social.memories.push({otherId:other.id,kind:'crashed-together',at:0,offset:CRASHED_TOGETHER_OPINION});
  }
+ if(world.schemaVersion>=392){for(const p of colonists)renewColonyOptimism392(p);return;}
  const mapId=world.worldMaps.rootMapId??0,memories=world.worldGroups.lostMemories;
  for(const p of colonists)if(!memories.some(m=>m.receiverId===p.id&&m.kind===NEW_COLONY_START_343))memories.push({receiverId:p.id,mapId,otherId:null,kind:NEW_COLONY_START_343,at:0});
 }

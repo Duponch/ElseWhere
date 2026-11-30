@@ -11,6 +11,7 @@ import {items,num,text} from './xml.ts';
 import type {XmlNode} from './xml.ts';
 import {socialSeed,socialMemoryDuration,memoryOffset,INSULT_MOOD_DURATION,type SocialKind,type SocialMemory,type SocialMoodKind383} from '../../sim/social-state.ts';
 import {socialStamp383} from '../../sim/social-memory-core-383.ts';
+import {COLONY_OPTIMISM_DURATION_CORE} from '../../sim/colony-optimism-392.ts';
 import {validateHumanSocial} from '../../sim/social-save.ts';
 import {relationshipLinkCompare,type RelationshipKind,type RelationshipLink} from '../../sim/relationship-state.ts';
 import {validateRelationships} from '../../sim/relationship-save.ts';
@@ -79,6 +80,15 @@ function importMemories(ctx:ImportContext,h:Human,humanIds:ReadonlySet<number>):
   const order=w.schemaVersion>=383?{sourceMemoryOrdinal383:ordinal}:{};
   const def=text(row,'def')??'?',age=ageLocal(row),meal=mealKinds[def],room=roomKinds[def];
   const exactTime=ageCore(row)%10===0,plainMood=(num(row,'moodPowerFactor')??1)===1;
+  if(w.schemaVersion>=392&&(def==='NewColonyOptimism'||def==='NewColonyHope')){
+   const coreAge=ageCore(row);
+   if(p.colonyOptimism392||!Number.isInteger(coreAge)||coreAge<0||coreAge>COLONY_OPTIMISM_DURATION_CORE||!plainMood||
+      (num(row,'stageIndex')??0)!==0||(num(row,'durationTicksOverride')??-1)!==-1||text(row,'permanent')==='True'){
+    notes.def('social',def,'dropped',undefined,'Souvenir expiré, doublon ou paramètres spéciaux non représentés.');continue;
+   }
+   p.colonyOptimism392={stage:def==='NewColonyHope'?'hope':'optimism',ageCore:coreAge};
+   notes.def('social',def,'exact','souvenir de nouvelle colonie','Âge Core repris, avec succession de l’optimisme puis de l’espoir.');continue;
+  }
   if(meal){
    if(age>=TICKS_PER_DAY||p.memories.some(m=>m.kind===meal)){notes.def('social',def,'dropped',meal,'Souvenir expiré ou doublon non admis.');continue;}
    p.memories.push({kind:meal,expiresAt:w.tick+TICKS_PER_DAY-age,...order});

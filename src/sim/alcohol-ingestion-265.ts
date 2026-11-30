@@ -18,6 +18,7 @@ import {captureGroupMass} from './group-capture.ts';
 import {planInventoryPickup,commitInventoryPickup} from './inventory-pickup.ts';
 import {copyPileCondition} from './pile-condition.ts';
 import {createMedicalRecord} from './injury-state.ts';
+import {chemicalDesireDegree392,notifySocialDrugDesire392} from './chemical-desire-392.ts';
 import {ingestAlcoholDose265} from './alcohol-clinical-265.ts';
 import {healthRandom,reconcilePawnHealth,updatePawnHealth} from './health.ts';
 import {gainRecreation} from './recreation-rules.ts';
@@ -56,15 +57,18 @@ export function scheduledAlcoholDue265(tick:number,pawn:Pawn,e:BeerPolicy265):bo
  let bits=(Math.imul(pawn.id,0x9e3779b1)^Math.imul(day+1,0x85ebca6b))>>>0;bits^=bits<<13;bits^=bits>>>17;bits^=bits<<5;
  const dayFraction=(tick%6000)/6000;return dayFraction>=.1+(bits>>>0)/0x100000000*.25;
 }
+export const beerAllowedForAddiction392=(pawn:Pawn,entry:Readonly<BeerPolicy265>,version:number):boolean=>
+ entry.allowedForAddiction||version>=392&&chemicalDesireDegree392(pawn)>0;
 export function alcoholChoice265(world:World,pawn:Pawn):AlcoholReason265|undefined {
  const e=drugPolicyFor265(world,pawn).beer;
  if(pawn.mental?.crisis?.kind==='drug-binge')return 'binge';
- if(e.allowedForAddiction&&pawn.health?.alcohol?.addiction&&(pawn.health.alcohol.addiction.need<=Math.fround(.1)))return 'addiction';
+ if(beerAllowedForAddiction392(pawn,e,world.schemaVersion)&&pawn.health?.alcohol?.addiction&&(pawn.health.alcohol.addiction.need<=Math.fround(.1)))return 'addiction';
  // Schema 361: a teetotaler never takes a drug by policy, for joy or to carry (Core CanTakeDrug).
  if(pawn.traits?.includes('teetotaler'))return;
  if(scheduledAlcoholDue265(world.tick,pawn,e))return 'scheduled';
  const assignment=assignmentAt(world,pawn);
- if(e.allowedForJoy&&!pawn.recreation.bored.chemical&&idleForJoy(pawn)&&world.tick>=500&&pawn.hunger>20&&assignment!=='work'&&assignment!=='sleep'&&pawn.recreation.level<(assignment==='anything'?35:95))return 'joy';
+ if(!pawn.recreation.bored.chemical&&idleForJoy(pawn)&&world.tick>=500&&pawn.hunger>20&&assignment!=='work'&&assignment!=='sleep'&&pawn.recreation.level<(assignment==='anything'?35:95)&&
+    (e.allowedForJoy||world.schemaVersion>=392&&(chemicalDesireDegree392(pawn)>0||beers(world).some(p=>p.owner.type==='inventory'&&p.owner.pawnId===pawn.id&&materialAllowedForPlayer256(p)))))return 'joy';
  if(e.takeToInventory>0&&idleForJoy(pawn))return 'inventory';
 }
 function inventoryCount(world:World,pawn:Pawn):number{return beers(world).reduce((n,p)=>n+(p.owner.type==='inventory'&&p.owner.pawnId===pawn.id?p.quantity:0),0);}
@@ -84,6 +88,7 @@ export function planAlcoholNeed265(world:World,pawn:Pawn,context:NeedContext,rea
   const owned=all.find(p=>p.owner.type==='inventory'&&p.owner.pawnId===pawn.id&&materialAllowedForPlayer256(p));
   if(owned)return {source:owned,path:[],task:{kind:'eat',alcoholReason:reason,phase:'pickup',sourcePileId:owned.id,carryPileId:null,quantity:1,progress:0,dining:null}};
  }
+ if(reason==='joy'&&world.schemaVersion>=392&&!drugPolicyFor265(world,pawn).beer.allowedForJoy&&!chemicalDesireDegree392(pawn))return;
  const candidates=all.filter(p=>p.owner.type==='ground'&&(reason==='binge'||materialAllowedForPlayer256(p)&&allowedAreaAllows(world,pawn,p.owner))&&!world.tiles[p.owner.z*world.width+p.owner.x]?.fogged&&p.quantity>reservedSource(world,p.id,pawn.id));
  if(!candidates.length)return;
  const goals=new Set(candidates.map(p=>{const o=p.owner as {x:number;z:number};return o.z*world.width+o.x;})),reach=context.search(goals);if(!reach)return null;
@@ -137,6 +142,7 @@ export function ingestBeer265(world:World,pawn:Pawn):void {
  if(pawn.health&&pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
  pawn.health??=createMedicalRecord(world.tick);
  ingestAlcoholDose265(pawn.health,alcoholBodySize265(pawn),world.tick,()=>healthRandom(world));
+ notifySocialDrugDesire392(pawn,world.schemaVersion);
  gainRecreation(pawn.recreation,'chemical',17);reconcilePawnHealth(world,pawn);
 }
 export const alcoholBodySize265=(pawn:Pawn):number=>pawn.nativeHuman&&nativeHumanBiologicalCore256(pawn)<18*3600000?Math.fround(.8):1;

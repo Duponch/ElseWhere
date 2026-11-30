@@ -37,6 +37,8 @@ import { expireRomanceMemories,romanceMoodThoughtsAt } from './romance-memories.
 import {coupleMoodThoughts285,expireCoupleMemories285} from './couple-memories-285.ts';
 import { relationshipHousingThought,type RelationshipTopology } from './relationship-housing.ts';
 import { captureRelationshipPeople } from './relationship-namespace.ts';
+import {colonyOptimismThought392} from './colony-optimism-392.ts';
+import {chemicalDesireThought392} from './chemical-desire-392.ts';
 import { wornPiles } from './pile-index.ts';
 import type { BodyAssessment } from './body-capacities.ts';
 import { TICKS_PER_DAY,type Pawn,type World,type MaterialPile } from './types.ts';
@@ -153,10 +155,12 @@ export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly M
   if(pawn.state==='dead')return [];
   const expectation=c.expectation;
   const thoughts:MoodThought[]=[expectation?expectationThoughts.get(expectation.id)!:camp,...roomMoodThoughtsAt(pawn,c.tick),...hiveDefeatThoughts256(pawn,c.tick),...alcoholThoughts265(pawn)];
+  if((c.schemaVersion??0)>=392&&!c.despawned313){const desire=chemicalDesireThought392(pawn);if(desire)thoughts.push(desire);}
   if(pawn.health?.ambrosia382){const t=ambrosiaThought382(pawn);if(t)thoughts.push(t);const withdrawal=ambrosiaWithdrawalThought383(pawn);if(withdrawal)thoughts.push(withdrawal);}
   if(pawn.bereavement)thoughts.push(...bereavementThoughtsAt(pawn,c.tick,c.people));
   if(pawn.deathThoughts)thoughts.push(...deathThoughtsAt(pawn,c.tick,c.people));
   if(c.lost)thoughts.push(...c.lost);
+  if(pawn.colonyOptimism392)thoughts.push(colonyOptimismThought392(pawn.colonyOptimism392));
   if(c.deathSituation)thoughts.push(c.deathSituation);
   if(c.toxicFallout294)thoughts.push(c.toxicFallout294);
   if(c.aurora305)thoughts.push(c.aurora305);

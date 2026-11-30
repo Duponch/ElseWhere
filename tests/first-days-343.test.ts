@@ -4,7 +4,7 @@ import {deserializeCampaign,deserializeWorld,serializeCampaign,serializeWorld,va
 import {createScenarioWorld} from '../src/sim/new-game.ts';
 import {moodThoughts} from '../src/sim/mood.ts';
 import {opinionCauses,opinionOf} from '../src/sim/social-state.ts';
-import {lostThoughtsAt} from '../src/sim/world-map-lost.ts';
+import {advanceColonyOptimism392,COLONY_OPTIMISM_DURATION_CORE} from '../src/sim/colony-optimism-392.ts';
 import {nutrientPasteUnlocked} from '../src/sim/research.ts';
 import {materialAllowedForPlayer256} from '../src/sim/material-permission-256.ts';
 import {placeHumanSleepingSpot} from '../src/sim/human-sleeping-spot.ts';
@@ -45,7 +45,7 @@ beforeAll(()=>{
  geographic=drain(createGeographicNewGame256({draft,geography,tile:27029,size:200,scenario:'crashlanded',startingParty:startingOriginalRequestFromRoster256(343017,roster)},{shrines750:ACTUAL_SHRINES_750_256})) as World;
 },180000);
 
-test('a new geographic Crashlanded game at 343: opinions, optimism, research, bonded pet and forbidden supplies',()=>{
+test('a new geographic Crashlanded game: opinions, optimism, research, bonded pet and forbidden supplies',()=>{
  const w=geographic;expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(w)).toEqual([]);
  const arrival=w.startingArrival as CoreStartingArrivalPending256,colonists=arrival.pods.map(p=>p.pawn);
  expect(colonists).toHaveLength(3);
@@ -60,12 +60,14 @@ test('a new geographic Crashlanded game at 343: opinions, optimism, research, bo
  expect(opinionCauses(a,b.id,17*TICKS_PER_DAY,w).find(c=>c.kind==='crashed-together')!.value).toBe(12);
  expect(opinionCauses(a,b.id,20*TICKS_PER_DAY,w).some(c=>c.kind==='crashed-together')).toBe(false);
  // NewColonyOptimism (+10, 8 days) then NewColonyHope (+5, 8 days).
- const memories=w.worldGroups!.lostMemories;
- expect(memories).toEqual(colonists.map(p=>({receiverId:p.id,mapId:0,otherId:null,kind:'new-colony-start343',at:0})));
- expect(moodThoughts(w,a).find(t=>t.id==='lost-new-colony-null')).toMatchObject({label:'Optimisme de nouvelle colonie',offset:10});
- const people={get:()=>undefined};
- expect(lostThoughtsAt(a,8*TICKS_PER_DAY,memories,people)).toMatchObject([{label:'Espoir de nouvelle colonie',offset:5}]);
- expect(lostThoughtsAt(a,16*TICKS_PER_DAY,memories,people)).toEqual([]);
+ expect(w.worldGroups!.lostMemories).toEqual([]);
+ for(const p of colonists)expect(p.colonyOptimism392).toEqual({stage:'optimism',ageCore:0});
+ expect(moodThoughts(w,a).find(t=>t.id==='colony-optimism')).toMatchObject({label:'Optimisme de nouvelle colonie',offset:10});
+ const observer=structuredClone(a);
+ observer.colonyOptimism392!.ageCore=COLONY_OPTIMISM_DURATION_CORE;advanceColonyOptimism392(observer);
+ expect(moodThoughts(w,observer).find(t=>t.id==='colony-hope')).toMatchObject({label:'Espoir de nouvelle colonie',offset:5});
+ observer.colonyOptimism392!.ageCore=COLONY_OPTIMISM_DURATION_CORE;advanceColonyOptimism392(observer);
+ expect(moodThoughts(w,observer).some(t=>t.id==='colony-hope')).toBe(false);
  // ClassicStart research: NutrientPaste with the four already delivered.
  expect(nutrientPasteUnlocked(w)).toBe(true);
  expect(w.research).toMatchObject({completedAt:0,airConditioning:{completedAt:0},stonecutting:{completedAt:0},complexFurniture:{completedAt:0},nutrientPaste:{completedAt:0}});
@@ -101,10 +103,10 @@ test('bonded animal master thought once the capsules open, and its loss when the
  pet.state='dead';expect(ids(w,master).some(id=>id.includes('bonded-animal'))).toBe(false);
 });
 
-test('Atterrissage simple start at 343 also gives the start thoughts and NutrientPaste, once',()=>{
+test('Atterrissage simple start also gives the start thoughts and NutrientPaste, once',()=>{
  const w=createScenarioWorld(42,64,'crashlanded');expect(validateWorld(w)).toEqual([]);
  for(const p of w.pawns){
-  expect(moodThoughts(w,p).find(t=>t.id==='lost-new-colony-null')?.offset).toBe(10);
+  expect(moodThoughts(w,p).find(t=>t.id==='colony-optimism')?.offset).toBe(10);
   for(const q of w.pawns)if(p!==q)expect(opinionCauses(p,q.id,0,w).find(c=>c.kind==='crashed-together')?.value).toBe(25);
  }
  expect(nutrientPasteUnlocked(w)).toBe(true);
@@ -243,7 +245,7 @@ test('migration 342 → 343 by number only, and strict refusal of 343 content in
  const migrated=deserializeWorld(old);expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
  // Nothing is granted retroactively.
  expect(migrated.worldGroups!.lostMemories).toEqual([]);
- for(const p of migrated.pawns){expect(p.social).toBeUndefined();expect(p.roomMemories).toBeUndefined();expect(ids(migrated,p)).not.toContain('lost-new-colony-null');}
+ for(const p of migrated.pawns){expect(p.social).toBeUndefined();expect(p.roomMemories).toBeUndefined();expect(p.colonyOptimism392).toBeUndefined();expect(ids(migrated,p)).not.toContain('lost-new-colony-null');}
  expect(migrated.research!.nutrientPaste).toEqual(current.research!.nutrientPaste);
  const mutate=(f:(r:Record<string,any>)=>void)=>{const r=JSON.parse(old);f(r);return JSON.stringify(r);};
  for(const invalid of [
@@ -258,6 +260,7 @@ test('migration 342 → 343 by number only, and strict refusal of 343 content in
   [0,(m:Record<string,any>)=>{m.pawns[0].roomMemories=[{kind:'soaking-wet',stage:0,expiresAt:m.tick+601}];}],
   [0,(m:Record<string,any>)=>{m.pawns[0].roomMemories=[{kind:'darkness',stage:1,expiresAt:m.tick+10}];}],
   [0,(m:Record<string,any>)=>{m.pawns[0].social.memories[0].offset=24;}],
-  [0,(m:Record<string,any>)=>{m.worldGroups.lostMemories[0].at=1;}],
+  [0,(m:Record<string,any>)=>{m.worldGroups.lostMemories=[{receiverId:m.pawns[0].id,mapId:0,otherId:null,kind:'new-colony-start343',at:1}];}],
+  [0,(m:Record<string,any>)=>{m.pawns[0].colonyOptimism392.ageCore=COLONY_OPTIMISM_DURATION_CORE+1;}],
  ] as const){void p;const r=structuredClone(now);f(r);expect(()=>deserializeWorld(JSON.stringify(r))).toThrow();}
 });

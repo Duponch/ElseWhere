@@ -29,6 +29,7 @@ export function clearActualGuest259(p:Pawn):void {
  if(!p.worldAffiliation259)throw Error('Actual guest instance authority absent');
  if(p.prisoner){p.prisonerHistory259=p.prisoner;delete p.prisoner;}
  p.worldAffiliation259={...p.worldAffiliation259,hostFactionId:null,guestStatus:'Guest'};
+ if(p.chemicalDesire392!==undefined&&p.faction!==undefined&&p.faction!=='colony')delete p.chemicalDesire392;
 }
 /** Structural gate shared by map, away, lost and WorldPawn record admission. */
 export function validWorldAffiliationFields259(raw:Record<string,unknown>,version:number):boolean {

@@ -76,7 +76,7 @@ export function applyPawnIdentityCommand378(w:World,c:PawnIdentityCommand378):Co
  forgetLocalActorBed256(w,p!);delete p!.draft;if(p!.mapAreas)rememberCurrentMapArea(w,p!,null);delete p!.allowedAreaId;delete p!.allowedAreaReturn;
  resetMentalBreakForArrest(p!);if(p!.mental?.wander)p!.mental.wander.nextMoveOrderIsWait=true;cancelMelee(p!);cancelShooting(p!);delete p!.tactics;delete p!.flee;delete p!.bombRefuge;delete p!.hostilityResponse;delete p!.surgeryRequest;delete p!.meleeThreat;
  if(p!.worldAffiliation259){clearActualGuest259(p!);p!.worldAffiliation259={...p!.worldAffiliation259!,factionId:null};}
- p!.faction='outlanders';p!.identity378={...(p!.identity378??{revision:1}),banishedAt:w.tick};p!.path=[];p!.planCooldown=0;
+ p!.faction='outlanders';delete p!.chemicalDesire392;p!.identity378={...(p!.identity378??{revision:1}),banishedAt:w.tick};p!.path=[];p!.planCooldown=0;
  w.events.push({tick:w.tick,type:'command',message:`${p!.name} a été banni de la colonie${dying?' malgré un risque mortel':''}.`});
  if(w.events.length>80)w.events.splice(0,w.events.length-80);
  return {ok:true};

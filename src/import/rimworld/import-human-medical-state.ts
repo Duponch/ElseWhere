@@ -4,6 +4,7 @@
 import type {Pawn} from '../../sim/types.ts';
 import type {MedicalRecord} from '../../sim/injury-types.ts';
 import type {ImportContext} from './convert.ts';
+import {savedCoreNeedLevel392} from './import-human-state.ts';
 import type {XmlNode} from './xml.ts';
 import {num,text,items} from './xml.ts';
 import {BLOOD_UNIT} from '../../sim/injury-rules.ts';
@@ -80,12 +81,12 @@ function ageCondition(h:MedicalRecord,row:XmlNode,kind:AnimalAgeConditionKind256
 }
 
 const drugRecord=(node:XmlNode,drug:string)=>items(node,'drugs/drugTakeRecords').find(row=>text(row,'drug')===drug);
-function alcoholState(h:MedicalRecord,node:XmlNode,rows:readonly XmlNode[]):boolean {
+function alcoholState(h:MedicalRecord,node:XmlNode,rows:readonly XmlNode[],version:number):boolean {
  const dose=drugRecord(node,'Beer'),last=num(dose,'lastTakenTicks'),count=num(dose,'timesTakenThisDay');
  if(last===undefined||!Number.isSafeInteger(last)||last<0||Math.floor(last/10)>h.tick||count===undefined||!Number.isSafeInteger(count)||count<1)return false;
  const lookup=(...defs:string[])=>rows.find(r=>defs.includes(text(r,'def')??''));
  const value=(...defs:string[])=>num(lookup(...defs),'severity')??0;
- const addiction=lookup('AlcoholAddiction'),need=num(items(node,'needs/needs').find(n=>text(n,'def')==='Chemical_Alcohol'),'curLevel');
+ const addiction=lookup('AlcoholAddiction'),need=savedCoreNeedLevel392(items(node,'needs/needs').find(n=>text(n,'def')==='Chemical_Alcohol'),version);
  if(addiction&&(need===undefined||num(addiction,'severity')===undefined))return false;
  h.alcohol={bornAt:Math.min(Math.floor(last/10),...rows.map(r=>sourceBorn(r,h.tick))),lastDoseTick:Math.floor(last/10),dosesToday:count,high:f(value('AlcoholHigh')),tolerance:f(value('AlcoholTolerance')),hangover:f(value('Hangover','AlcoholHangover')),
   ...addiction?{addiction:{severity:f(num(addiction,'severity')!),need:f(need!)}}:{},...lookup('Cirrhosis')?{cirrhosis:true}:{},...lookup('AlcoholBrainDamage')?{brainDamage:true}:{}};
@@ -124,7 +125,7 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
   }else if(Object.hasOwn(ageConditions,def)){
    const result=ageCondition(h,row,def as AnimalAgeConditionKind256,bornAt,age);({represented,exact,why}=result);
   }else if(def==='AmbrosiaTolerance'||def==='AmbrosiaHigh'||def==='AmbrosiaAddiction'){
-   const sourceBirth=num(row,'tickAdded'),key=def==='AmbrosiaHigh'?'high':def==='AmbrosiaTolerance'?'tolerance':'addiction',need=key==='addiction'?num(items(node,'needs/needs').find(n=>text(n,'def')==='Chemical_Ambrosia'),'curLevel'):undefined;
+   const sourceBirth=num(row,'tickAdded'),key=def==='AmbrosiaHigh'?'high':def==='AmbrosiaTolerance'?'tolerance':'addiction',need=key==='addiction'?savedCoreNeedLevel392(items(node,'needs/needs').find(n=>text(n,'def')==='Chemical_Ambrosia'),w.schemaVersion):undefined;
    if(w.schemaVersion>=(key==='addiction'?383:382)&&sourceBirth!==undefined&&Number.isSafeInteger(sourceBirth)&&sourceBirth>=0&&sourceBirth<=observed&&Number.isSafeInteger(age)&&age>=0&&severity!==undefined&&severity>0&&severity<=1&&!h.ambrosia382?.[key]&&(key!=='addiction'||need!==undefined&&need>=0&&need<=1)){
     const receipt={bornAtCore:sourceBirth,ageCore:age,severity:f(severity)};
     if(key==='addiction')(h.ambrosia382??={}).addiction={...receipt,need:f(need!)};else(h.ambrosia382??={})[key]=receipt;
@@ -133,7 +134,7 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
    }else why='Affection sans date, sévérité ou identité de dose clinique admissible.';
   }else if(alcoholDefs.has(def)){
    if(alcoholResult){notes.def('health',def,alcoholResult.represented?'adapted':'dropped',alcoholResult.represented?def:undefined,alcoholResult.why);continue;}
-   represented=alcoholState(h,node,rows.filter(r=>alcoholDefs.has(text(r,'def')??'')));exact=false;
+   represented=alcoholState(h,node,rows.filter(r=>alcoholDefs.has(text(r,'def')??'')),w.schemaVersion);exact=false;
    why=represented?'Doses source réelles et conditions alcooliques reprises ; date arrondie au pas local.':'Le modèle alcoolique exige un véritable DrugTakeRecord Beer et, en cas d’addiction, le niveau du besoin chimique.';
   }else if(severity!==undefined){
    if(def==='BloodLoss'){h.bloodLoss=scaled(severity,BLOOD_UNIT);represented=true;}

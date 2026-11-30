@@ -1,6 +1,6 @@
-import { withoutFoodCrops,withMigratedBasic } from './scenarios/legacy-skills';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld } from '../src/sim/engine';
+import { withoutFoodCrops,withMigratedBasic } from './scenarios/legacy-skills';
 import { createScenarioWorld } from '../src/sim/new-game';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization';
 import { moodTarget,moodThoughts } from '../src/sim/mood';
@@ -46,8 +46,8 @@ test('explicit Crashlanded adaptation has physical supplies, mature wild food an
 test('adventure difficulty changes colonist mood target and delayed infection acquisition, not exposure rolls, enemies or physiology',()=>{
   const legacy=createScenarioWorld(42,32,'survivors'),world=createScenarioWorld(42,32,'crashlanded');
   const p=world.pawns[0]!,old=legacy.pawns[0]!;
-  // Schema 343: the Crashlanded colony also starts with NewColonyOptimism (+10).
-  expect(moodTarget(moodThoughts(world,p).filter(t=>t.id!=='lost-new-colony-null'))-moodTarget(moodThoughts(legacy,old))).toBe(5);
+  // Isolate the profile's mood contribution from the starting memory.
+  expect(moodTarget(moodThoughts(world,p).filter(t=>t.id!=='colony-optimism'))-moodTarget(moodThoughts(legacy,old))).toBe(5);
   const enemy={...p,faction:'outlaws' as const};
   expect(moodThoughts(world,enemy).some(t=>t.id==='difficulty-mood')).toBe(false);
   expect(playerInfectionFactor(world,enemy)).toBe(1);

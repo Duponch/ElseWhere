@@ -14,6 +14,7 @@ import type {MedicalCare} from '../../sim/medicine-rules.ts';
 import {validSchedule,type ScheduleAssignment} from '../../sim/schedule.ts';
 import {outdoorsNeedApplies359} from '../../sim/outdoors-need-359.ts';
 import {indoorsNeedApplies362} from '../../sim/indoors-need-362.ts';
+import {chemicalDesireDegree392} from '../../sim/chemical-desire-392.ts';
 import {spacePerceptibleNow345} from '../../sim/room-size-need-345.ts';
 import {RoomTopologyCache,type RoomTopology} from '../../sim/room-topology.ts';
 
@@ -89,6 +90,13 @@ export function importHumanAppearance(ctx:ImportContext,p:Pawn,node:XmlNode):voi
  else notes.def('pawn-state','Couleur de peau','adapted',undefined,'Aucune couleur explicite ni gène mélanine unique lisible dans le dossier source : repli visuel.');
 }
 
+/** Need.ExposeData omits its zero curLevel. A missing need is still absent. */
+export function savedCoreNeedLevel392(need:XmlNode|undefined,version:number):number|undefined {
+ if(!need)return;
+ const saved=at(need,'curLevel');
+ return !saved&&version>=392?0:num(saved);
+}
+
 export function importHumanNeeds(ctx:ImportContext,p:Pawn,node:XmlNode,detached=false):void {
  const {notes,w}=ctx;
  const care=text(node,'playerSettings/medCare');
@@ -101,7 +109,8 @@ export function importHumanNeeds(ctx:ImportContext,p:Pawn,node:XmlNode,detached=
  if(validSchedule(schedule)){p.schedule=schedule;notes.def('policies','Emploi du temps','exact','24 heures');}
  else if(schedule.length)notes.def('policies','Emploi du temps','dropped',undefined,'Une plage horaire n’a pas d’équivalent ou les 24 heures ne sont pas lisibles.');
  for(const n of items(node,'needs/needs')){
-  const def=text(n,'def'),level=num(n,'curLevel');if(level===undefined)continue;const pct=meter(level)*100;
+  const def=text(n,'def'),level=savedCoreNeedLevel392(n,w.schemaVersion);
+  if(level===undefined)continue;const pct=meter(level)*100;
   if(def==='Food')p.hunger=pct;else if(def==='Rest')p.rest=pct;else if(def==='Mood')p.mood=pct;else if(def==='Comfort')p.comfort=pct;else if(def==='Beauty')p.beauty=pct;
   else if(def==='Outdoors'&&outdoorsNeedApplies359(p)){p.outdoors359=Math.fround(meter(level));notes.def('pawn-state','Plein air','exact','besoin');}
   else if(def==='Indoors'&&indoorsNeedApplies362(p)){p.indoors362=Math.fround(meter(level));notes.def('pawn-state','Intérieur','exact','besoin');}
@@ -125,6 +134,10 @@ export function importHumanNeeds(ctx:ImportContext,p:Pawn,node:XmlNode,detached=
     }
     notes.def('pawn-state','Tolérance aux loisirs','adapted','sept catégories','Sept catégories reprises ; télescope, musique et gloutonnerie ne sont pas représentés.');
    }
+  }else if(def==='DrugDesire'&&w.schemaVersion>=392&&level>=0&&level<=1){
+   if(chemicalDesireDegree392(p))p.chemicalDesire392=Math.fround(level);
+   if(p.chemicalDesire392!==undefined||Math.fround(level)===.5)notes.def('pawn-state','Besoin : DrugDesire','exact','besoin chimique général');
+   else notes.def('pawn-state','Besoin : DrugDesire','adapted','besoin chimique général','Le trait ne montre pas ce besoin. Core le ramène à 50 % au prochain intervalle.');
   }else if(def==='Chemical_Ambrosia'&&w.schemaVersion>=383&&items(node,'healthTracker/hediffSet/hediffs').some(row=>text(row,'def')==='AmbrosiaAddiction')){
    // Its true owner is the imported addiction hediff; the medical importer
    // validates this need with that condition and emits the joint receipt.

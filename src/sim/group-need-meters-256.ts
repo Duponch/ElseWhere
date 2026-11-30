@@ -7,6 +7,8 @@ import {parasiteRestFactor306} from './parasites-306.ts';
 import {pawnBody} from './health-rules.ts';
 import {updateRecreation} from './recreation-rules.ts';
 import {advanceCaravanOutdoors359} from './outdoors-need-359.ts';
+import {advanceColonyOptimism392} from './colony-optimism-392.ts';
+import {advanceChemicalDesire392} from './chemical-desire-392.ts';
 import {advanceCaravanIndoors362} from './indoors-need-362.ts';
 /** Historical schemas keep their original runtime marks. From266 the actual
  * actor retains the last real service so load cannot change its next needs150.
@@ -45,6 +47,7 @@ export interface GroupNeedMetersContext256 {
  outdoors359?:boolean;
  /** Schema 362: Need_Indoors (an undergrounder's), after Outdoors (NeedDef order). */
  indoors362?:boolean;
+ coreMoodNeeds392?:boolean;
 }
 /** WorldPawns-side meter phase, BEFORE MotionRuntime.stepCore at this same
  * Core tick. Needs150 is not delta gain from the caravan interval callback.
@@ -56,8 +59,13 @@ export function advanceGroupNeedMeters256(group:AwayGroup,c:GroupNeedMetersConte
   p.hunger=Math.max(0,p.hunger-(p.hunger-nextHunger)*15);
   const effectiveness=c.restMarks.effectiveness(p.id,c.coreTick,p);
   p.rest=effectiveness===undefined?Math.max(0,p.rest-(p.rest-depletedHumanRest(p.rest,c.legacyRest,parasiteRestFactor306(p.health)))*15):Math.min(100,p.rest+BED_REST_PER_TICK*effectiveness*15*restRateFactor361(p));
-  updateRecreation(p,pawnBody(p),c.joyToleranceFall*15,15);
+  const body=pawnBody(p);
+  updateRecreation(p,body,c.joyToleranceFall*15,15);
   if(c.outdoors359)advanceCaravanOutdoors359(p);
   if(c.indoors362)advanceCaravanIndoors362(p);
+  if(c.coreMoodNeeds392){
+    if(p.colonyOptimism392)advanceColonyOptimism392(p);
+    advanceChemicalDesire392(p,body);
+  }
  }
 }

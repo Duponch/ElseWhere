@@ -3,6 +3,7 @@ import {appendPileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner,chemicalPiles383} from './pile-index.ts';
 import {ambrosiaPolicyOf383,drugPolicyFor265,type BeerPolicy265} from './alcohol-policy-265.ts';
 import {alcoholBodySize265,idleForChemicalJoy383} from './alcohol-ingestion-265.ts';
+import {notifySocialDrugDesire392} from './chemical-desire-392.ts';
 import {ingestAmbrosiaDose383} from './ambrosia-clinical-382.ts';
 import {isColonist} from './affiliation.ts';
 import {allowedAreaAllows} from './allowed-area-state.ts';
@@ -128,5 +129,6 @@ export function ingestAmbrosia383(world:World,p:Pawn):boolean {
  if(p.health&&p.health.tick<world.tick)updatePawnHealth(world,p);
  p.health??=createMedicalRecord(world.tick);
  const acquired=ingestAmbrosiaDose383(p.health,alcoholBodySize265(p),effectiveCore297(world),()=>healthRandom(world));
+ notifySocialDrugDesire392(p,world.schemaVersion);
  gainRecreation(p.recreation,'chemical',50);reconcilePawnHealth(world,p);return acquired;
 }

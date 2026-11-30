@@ -5,6 +5,7 @@ import type { Pawn, World } from '../sim/types';
 import { NATIVE_INK } from './native-ui-scale';
 import type { NeedBarSpec, NeedThoughtSpec, NeedsSpec } from './native-tab-needs';
 import type { HealthCapacitySpec, HealthEntryItem, HealthEntrySpec } from './native-tab-health';
+import { chemicalDesireDegree392, chemicalDesireThresholds392 } from '../sim/chemical-desire-392';
 
 /** Conversions from the inspector's data to the inspector tabs' cards (see
  * `native-tab-card.ts`). Pure: no command, no control is created here. */
@@ -32,6 +33,7 @@ const needDefinitions: readonly { id: string; label: string; major: boolean; mar
   { id: 'recreation-level', label: 'Loisirs', major: true, marks: [15, 30, 70, 85] },
   { id: 'need-beauty', label: 'Beauté', major: false, marks: [15, 35, 65, 85] },
   { id: 'need-comfort', label: 'Confort', major: false, marks: [10, 60, 70, 80, 90] },
+  { id: 'need-chemical-desire', label: 'Besoin chimique', major: false, marks: [] },
   { id: 'need-outdoors', label: 'Plein air', major: false, marks: [5, 20, 40, 60, 80] },
   { id: 'need-indoors', label: 'Intérieur', major: false, marks: [5, 20, 40, 60, 80] },
 ];
@@ -48,7 +50,8 @@ export function needsSpec(world: World, pawn: Pawn, alive: boolean, tab: readonl
     const entry = find(definition.id); if (!entry) continue;
     const level = entry.meter ? clamp01(entry.meter.value / (entry.meter.max ?? 1)) : 0;
     const extras = definition.id === 'recreation-level' ? tab.filter(other => /^(recreation-task|party-participation)$/.test(other.id)).map(other => `${other.label} : ${other.value ?? ''}${other.hint ? ` (${other.hint})` : ''}`) : [];
-    needs.push({ id: definition.id, label: definition.label, major: definition.major, level, thresholds: definition.marks.map(value => value / 100), arrow: arrows[definition.id] ?? 0, unavailable: !alive,
+    const degree = definition.id === 'need-chemical-desire' ? chemicalDesireDegree392(pawn) : 0;
+    needs.push({ id: definition.id, label: definition.label, major: definition.major, level, thresholds: degree ? chemicalDesireThresholds392(degree) : definition.marks.map(value => value / 100), arrow: arrows[definition.id] ?? 0, unavailable: !alive,
       hint: [`${definition.label} : ${alive ? pct(level) : '—'}`, entry.hint ?? '', ...extras].filter(Boolean).join('\n\n') });
   }
   const moodEntry = find('need-mood');

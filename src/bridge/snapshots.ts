@@ -72,6 +72,8 @@ import {hasCoupleFields285,validCoupleHistoricalTransport285} from '../sim/coupl
 import {validTradeRequestHistorical284} from '../sim/trade-request-save-284.ts';
 import {validApparelProvenanceHistoricalTransport284} from '../sim/apparel-provenance-284.ts';
 import {registerProjectedWorldSites263} from '../sim/world-sites-projection-save-263.ts';
+import {validColonyOptimism392} from '../sim/colony-optimism-392.ts';
+import {validChemicalDesire392} from '../sim/chemical-desire-392.ts';
 import {validWorldAffiliationFields259,validWorldAffiliationForeignKeys259} from '../sim/world-affiliation-259.ts';
 import {validPrisonerStateRecord259} from '../sim/prisoner-save.ts';
 import {isAncientGeneratedFloor256} from '../sim/ancient-generated-floor-state-256.ts';
@@ -1478,6 +1480,7 @@ export class SnapshotDecoder {
         if(!validForcedConsumePawnShape(pawn,message.world.schemaVersion,message.world))return resync('Forme de consommation forcée invalide ou future.');
         forcedConsumers.push(pawn);
       }
+      if(!validChemicalDesire392(pawn as unknown as Record<string,unknown>,message.world.schemaVersion)||!validColonyOptimism392(pawn as unknown as Record<string,unknown>,message.world.schemaVersion))return resync('Invalid or future Core need or memory.');
       if(!validWorldAffiliationFields259(pawn as unknown as Record<string,unknown>,message.world.schemaVersion))return resync('Affiliation ou dossier captif futur/invalide.');
       if(Object.hasOwn(pawn,'emp'))return resync('Un effet EMP mécanique ne peut pas appartenir à une personne.');
       if(!validDeathThoughtsPawnShape(pawn as unknown as Record<string,unknown>,message.world.schemaVersion,message.world.tick))return resync('Souvenir de décès perçu invalide ou futur.');
@@ -1969,7 +1972,7 @@ export class SnapshotDecoder {
       if(next.banishedDepartures378&&validateBanishedDepartures378(next,Number(next.schemaVersion),new Set(ids)).length)return resync('Invalid or duplicate banishment departure identity.');
       if(registerProjectedWorldSites263(next,ids).length||registerProjectedTradeRequests284(next,ids).length)return resync('Invalid projected263 Site holder or map parent.');
     }
-    if(!everyHumanPawnOwner(next,p=>validWorldAffiliationFields259(p as unknown as Record<string,unknown>,next.schemaVersion)&&validWorldAffiliationForeignKeys259(p,next.worldFactions)))return resync('Faction/hôte d’un original invalide.');
+    if(!everyHumanPawnOwner(next,p=>validWorldAffiliationFields259(p as unknown as Record<string,unknown>,next.schemaVersion)&&validWorldAffiliationForeignKeys259(p,next.worldFactions)&&validChemicalDesire392(p as unknown as Record<string,unknown>,next.schemaVersion)&&validColonyOptimism392(p as unknown as Record<string,unknown>,next.schemaVersion)))return resync('Faction/hôte d’un original invalide.');
     // An absent planet also belongs to the accepted epoch. A replacement
     // without planetary owners must clear the previous witness atomically.
     planetCheck??=this.planetValidation.prepareAbsence(message.epoch);

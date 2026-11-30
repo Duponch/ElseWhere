@@ -20,6 +20,8 @@ const indexBySituation:Readonly<Record<string,number>>=Object.freeze({
  'room-size-confined':209,'room-size-cramped':209,'room-size-spacious':209,
  'outdoors-entombed':210,'outdoors-trapped':210,'outdoors-cabin-fever':210,'outdoors-trapped-indoors':210,'outdoors-stuck-indoors':210,
  'indoors-just-outdoors':211,'indoors-outdoors':211,'indoors-long-outdoors':211,'indoors-very-long-outdoors':211,'indoors-brutal-outdoors':211,
+ 'chemical-desire-fascination-unsatisfied':212,'chemical-desire-fascination-satisfied':213,
+ 'chemical-desire-interest-unsatisfied':214,'chemical-desire-interest-satisfied':215,
  'hospital-patient-room':218,
  'bonded-animal-master':242,'not-bonded-animal-master':243,'want-shared-room':244,
  'death-colonist-unburied':246,

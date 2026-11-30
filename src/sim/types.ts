@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 391 as const;
+export const SCHEMA_VERSION = 392 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -120,6 +120,8 @@ export interface Pawn extends Cell { /** Schema 351: the Strip job (strip-state-
   inspiration360?:import('./inspirations-360.ts').Inspiration360;
   /** Schema 362: Core Need_Indoors level (0 to 1, single precision) of an undergrounder colonist or prisoner; absent is the initial level 1. */
   indoors362?:number;
+  chemicalDesire392?:number;
+  colonyOptimism392?:import('./colony-optimism-392.ts').ColonyOptimism392;
   body?:import('./human-corpses.ts').HumanBodyState;
   burial?:import('./burial.ts').BurialTask;
   cleaning?:import('./cleaning.ts').CleaningTask;
