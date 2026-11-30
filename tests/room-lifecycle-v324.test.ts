@@ -19,15 +19,18 @@ describe('optional room presentation ownership', () => {
     const dispose = vi.fn(), loadTexture = vi.fn();
     const core = Object.assign(Object.create(SceneRenderCore.prototype), {
       disposed: false, roomEnabled: true, dioramaEnabled: false, room: { dispose }, diorama: null,
+      scene: new Scene(),
       daylight: { setExternalLighting: vi.fn() }, rig: { setRoomEnabled: vi.fn() },
       hostPort: { loadTexture }, invalidatePausedShadow: vi.fn(),
       landscape: new LandscapeBatch(),
       ...skySampling(),
     });
+    core.scene.background = new Color(0x879aac);
     Object.defineProperty(core, 'world', { get() { throw Error('Disabled room read World'); } });
     core.setRoomEnabled(false);
     core.configureRoom(); core.configureDiorama(); core.setRoomEnabled(false);
     expect(core.room).toBeNull(); expect(core.diorama).toBeNull();
+    expect(core.scene.background).toBeNull();
     expect(dispose).toHaveBeenCalledOnce(); expect(loadTexture).not.toHaveBeenCalled();
     expect(core.daylight.setExternalLighting).toHaveBeenCalledExactlyOnceWith(false);
     expect(core.rig.setRoomEnabled).toHaveBeenCalledExactlyOnceWith(false);
@@ -38,6 +41,7 @@ describe('optional room presentation ownership', () => {
     const dispose = vi.fn(() => expect(landscape.version).toBe(initialVersion + 1));
     const core = Object.assign(Object.create(SceneRenderCore.prototype), {
       disposed: false, roomEnabled: true, dioramaEnabled: true, room: { dispose }, landscape,
+      scene: new Scene(),
       daylight: { setExternalLighting: vi.fn() }, rig: { setRoomEnabled: vi.fn() },
       configureDiorama: vi.fn(), configureRoom: vi.fn(), invalidatePausedShadow: vi.fn(),
       ...skySampling(),
