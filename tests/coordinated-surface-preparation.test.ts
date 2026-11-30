@@ -55,11 +55,16 @@ test('the real World coordinator discards an awaited old demand and prepares onl
  expect(captured.map(s=>[s.world,s.reset])).toEqual([[first,false],[latest,true]]);expect(stages[0]!.publish).not.toHaveBeenCalled();expect(stages[0]!.dispose).toHaveBeenCalledOnce();expect(stages[1]!.publish).toHaveBeenCalledOnce();expect(stages[1]!.commit).toHaveBeenCalledOnce();expect(Reflect.get(core,'applyAdmittedWorld')).toHaveBeenCalledExactlyOnceWith(latest,true,undefined);expect(Reflect.get(core,'renderer').compileAsync).toHaveBeenCalledTimes(2);expect(registry.dirty).toBe(false);expect(Reflect.get(core,'preparing')).toBe(false);registry.dispose();
 });
 test('actual Context close settles a globally published batch before closing the canonical coefficient manager',async()=>{
- const registry=new SharedSurfacePreparationRegistry(),events:string[]=[],p=port('rgba',events);registry.register(p.owner);const batch=await registry.stage(snapshot(),()=>{});batch.publish();
- const context:object={surfacePreparation:registry,preparedStrokes:{dispose:vi.fn(()=>{expect(batch.state).toBe('disposed');expect(p.published()).toBe(false);events.push('canonical-manager-close');})},sharedSurfaceRefreshers:new Set(),sharedPaintSettingsRefreshers:new Set(),coverageCheckpoints:new Map(),brushOwners:new Map(),brushGeometries:new Map(),banks:[],paintPool:{dispose:vi.fn()},appearanceRows:new Map(),wearGeometries:new Set(),edgeObjects:new Map()};
- function invokeActual(){Reflect.apply(GraphicsStyleContext.prototype.dispose,context,[]);}
- // Invoke the real public method, not a replacement disposal path.
- expect(invokeActual).not.toThrow();expect(events.indexOf('rgba:rollback')).toBeLessThan(events.indexOf('canonical-manager-close'));expect(registry.snapshot().stagedReferences).toBe(0);expect(Reflect.get(context,'preparedStrokes').dispose).toHaveBeenCalledOnce();
+ const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'default',impasto:0,wear:0});
+ const registry=context.surfacePreparation,events:string[]=[],p=port('rgba',events);
+ registry.register(p.owner);const batch=await registry.stage(snapshot(),()=>{});batch.publish();
+ const disposeStrokes=context.preparedStrokes.dispose.bind(context.preparedStrokes);
+ const closeStrokes=vi.spyOn(context.preparedStrokes,'dispose').mockImplementation(()=>{
+  expect(batch.state).toBe('disposed');expect(p.published()).toBe(false);events.push('canonical-manager-close');disposeStrokes();
+ });
+ expect(()=>context.dispose()).not.toThrow();
+ expect(events.indexOf('rgba:rollback')).toBeLessThan(events.indexOf('canonical-manager-close'));
+ expect(registry.snapshot().stagedReferences).toBe(0);expect(closeStrokes).toHaveBeenCalledOnce();
 });
 
 test('the real operation snapshot captures current physical camera density before the initial atlas stage, with no Pastel or positive-effect density work',()=>{
