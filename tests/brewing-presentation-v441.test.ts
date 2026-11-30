@@ -7,6 +7,7 @@ import {brewingParts265,fermentationStatusKey265,fermentationStatusParts265} fro
 import {cropGeometry} from '../src/render/CropLayer';
 import {RESIDENT_CROP_KINDS} from '../src/render/flora-presentation';
 import {constructionPreviewParts} from '../src/render/construction-preview-parts';
+import {decorateFurniturePlacements} from '../src/render/furniture-surface-design';
 import {itemGeometry} from '../src/render/item-presentation';
 import {researchProjects} from '../src/ui/research-projects';
 import {architectToolAvailable} from '../src/ui/architect-availability';
@@ -70,10 +71,11 @@ test('original closed models share construction previews through all four rotati
  const {world,brewery,barrel}=fixture();
  for(const orientation of [0,1,2,3] as const){
   brewery.orientation=barrel.orientation=orientation;
-  const before=JSON.stringify(world),parts=brewingParts265(world);
+  const before=JSON.stringify(world),parts=decorateFurniturePlacements(world,brewingParts265(world));
   expect(parts.length).toBeGreaterThan(40);expect(parts.every(p=>!p.shape)).toBe(true);
   for(const s of [brewery,barrel]){
    const model=parts.filter(p=>p.targetId===s.id),preview=constructionPreviewParts(world,[{kind:s.kind,x:s.x,z:s.z,orientation,material:'wood'}]);
+   expect(model.some(part=>part.surfaceDesign!==undefined)).toBe(true);
    expect(preview.boxes.map(({key,targetId,...part})=>part)).toEqual(model.map(({key,targetId,...part})=>part));
    const limitX=s.kind==='brewery'&&(orientation===0||orientation===2)?1.5:.5,limitZ=s.kind==='brewery'&&(orientation===1||orientation===3)?1.5:.5;
    for(const p of model){const angle=p.ry??0,hx=Math.abs(Math.cos(angle))*p.sx!/2+Math.abs(Math.sin(angle))*p.sz!/2,hz=Math.abs(Math.sin(angle))*p.sx!/2+Math.abs(Math.cos(angle))*p.sz!/2;expect(Math.abs(p.x-s.x)+hx).toBeLessThanOrEqual(limitX+.001);expect(Math.abs(p.z-s.z)+hz).toBeLessThanOrEqual(limitZ+.001);}
