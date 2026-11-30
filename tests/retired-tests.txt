@@ -147,7 +147,6 @@ tests/mining.test.ts
 tests/movement-continuity-v198.test.ts
 tests/movement-latency.test.ts
 tests/native-formation-public-filter298.test.ts
-tests/native-hud-speed-selection-v486.test.ts
 tests/native-panel-presentation-v480.test.ts
 tests/native-ship-terminal-ui298.test.ts
 tests/native-world-live-state-v489.test.ts
@@ -252,7 +251,6 @@ tests/torch-v390.test.ts
 tests/toxic-fallout-runtime-v481.test.ts
 tests/trade-presentation.test.ts
 tests/trade-transactions.test.ts
-tests/tree-expiry-pending-v353.test.ts
 tests/urgent-threat-worker-v402.test.ts
 tests/vegetarian-fine-production-v155.test.ts
 tests/vegetarian-lavish-persistence-v157.test.ts
