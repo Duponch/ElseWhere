@@ -8,7 +8,7 @@ import { temperatureAt } from '../sim/temperature';
 import { ROOM_ROLE_LABEL, WorkEnvironmentCache } from '../sim/work-environment';
 import type { Cell, World } from '../sim/types';
 import {terrainSurfaceLabel,terrainSurfaceSpeed} from './terrain-inspection';
-import { mapHoverLines } from './map-hover-readout';
+import { mapHoverThings } from './map-hover-readout';
 
 const environmentCache = new WorkEnvironmentCache();
 const beautyViews = new WeakMap<World, RoomBeautyCapture>();
@@ -31,7 +31,7 @@ export function mapCellDetails(world: World, cell: Cell, lightLevel: number): Ma
   if (!beautyView) { beautyView = captureWorldBeauty(world, qualityCapture.topology); beautyViews.set(world, beautyView); }
   const speed = terrainSurfaceSpeed(world,index);
   const terrain = terrainSurfaceLabel(tile);
-  const objects = mapHoverLines(world, cell, lightLevel).slice(tile.bridge?3:2).filter(line => !line.startsWith('Toit'));
+  const objects = mapHoverThings(world, cell);
   const temperature = temperatureAt(world, cell);
   const rows: MapCellDetails['rows'] = [];
   if (room && !room.psychologicallyOutdoors && room.role !== 'none') rows.push({ label: 'Pièce', value: ROOM_ROLE_LABEL[room.role] });

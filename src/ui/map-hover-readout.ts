@@ -85,15 +85,17 @@ const ROOF_LABELS={constructed:'Toit construit','natural-thin':'Toit de roche mi
  * items with their count, filth with its thickness, blueprints and frames,
  * people and animals), and the roof. The returned list is top line first, as
  * drawn. Designations, path costs and building supports are not part of it. */
-export function mapHoverLines(world:World,cell:Cell,lightLevel?:number):string[] {
+export function mapHoverLines(world:World,cell:Cell,lightLevel?:number,scope:'complete'|'things'='complete'):string[] {
   const index=cell.z*world.width+cell.x,tile=world.tiles[index];
   if(!tile)return [];
-  if(!knownPosition256(world,cell))return [UNDISCOVERED_CELL_LABEL_256];
+  if(!knownPosition256(world,cell))return scope==='complete'?[UNDISCOVERED_CELL_LABEL_256]:[];
   const same=(other:Cell)=>other.x===cell.x&&other.z===cell.z;
-  const lines:string[]=[glowLabel(lightLevel??lightCache.read(world).lightAt(cell)),terrainLine(world,index)];
-  if(world.growingZones.some(z=>z.cells.includes(index)))lines.push('Zone de culture');
-  else if(world.stockpiles.some(same))lines.push('Zone de stockage');
-  const snow=snowLine(snowDepthAt(world,index));if(snow)lines.push(snow);
+  const lines:string[]=scope==='complete'?[glowLabel(lightLevel??lightCache.read(world).lightAt(cell)),terrainLine(world,index)]:[];
+  if(scope==='complete'){
+    if(world.growingZones.some(z=>z.cells.includes(index)))lines.push('Zone de culture');
+    else if(world.stockpiles.some(same))lines.push('Zone de stockage');
+    const snow=snowLine(snowDepthAt(world,index));if(snow)lines.push(snow);
+  }
   if(tile.terrain==='rock')lines.push(rockThingLabel(tile));
   const geyser=geyserAt256(world,cell);if(geyser){const info=geyserInspection256(world,geyser.id);if(info)lines.push(info.title);}
   for(const structure of world.structures)if(footprintContains(structure,cell))lines.push(constructionThingLabel(buildingLabels[structure.kind],structure));
@@ -119,6 +121,11 @@ export function mapHoverLines(world:World,cell:Cell,lightLevel?:number):string[]
     lines.push(pawn.state==='dead'?`Cadavre de ${pawn.name}`:isColonist(pawn)&&!pawn.prisoner?pawnShortName(pawn.name):pawn.name);
   for(const animal of world.wildlife?.animals??[])if(same(animal)){const label=animalSpecies(animal.species).label;lines.push(animal.state==='dead'?`Cadavre de ${label}`:cap(label));}
   for(const mech of world.mechanoids??[])if(same(mech))lines.push(cap(mechanoidDefinition(mech.mechKind).label));
-  const roof=roofKindAt(world,index);if(roof)lines.push(ROOF_LABELS[roof]);
+  if(scope==='complete'){
+    const roof=roofKindAt(world,index);if(roof)lines.push(ROOF_LABELS[roof]);
+  }
   return lines.reverse();
 }
+
+/** Alt already has its own environment rows. Reuse the physical labels. */
+export const mapHoverThings=(world:World,cell:Cell):string[]=>mapHoverLines(world,cell,undefined,'things');
