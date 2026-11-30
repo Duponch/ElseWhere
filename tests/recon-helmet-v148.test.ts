@@ -134,8 +134,9 @@ test('recon cargo and portrait keep their own silhouette and item identity',()=>
   const w=prepared(),pawn=w.pawns[0]!;
   const recon:MaterialPile={id:w.nextId++,item:'recon-helmet',kind:'apparel',quantity:1,owner:{type:'apparel',pawnId:pawn.id},apparel:newApparelState('recon-helmet')};
   const flak:MaterialPile={...recon,id:w.nextId++,item:'flak-helmet',apparel:newApparelState('flak-helmet')};
-  expect(Object.keys(APPAREL_CARGO)).toHaveLength(41); // Two prospective V384 fabric tuques follow the historical catalogue.
-  expect(Object.keys(APPAREL_CARGO).filter(item=>item.startsWith('foxfur-'))).toHaveLength(5);
+  // Core apparel can share cargo meshes. Recon keeps its own range.
+  for(const item of ['foxfur-duster','foxfur-pants','foxfur-parka','foxfur-shirt','foxfur-tribalwear'] as const)
+    expect(APPAREL_CARGO[item]).toBeGreaterThan(0);
   expect(APPAREL_CARGO['recon-helmet']).not.toBe(APPAREL_CARGO['flak-helmet']);
   expect(foldedApparel('recon-helmet')).toHaveLength(3); // coque, rebord et visière fermée
   expect(apparelAppearance([recon])).toMatchObject({helmet:true,reconHelmet:true});

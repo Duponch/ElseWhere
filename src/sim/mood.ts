@@ -137,18 +137,19 @@ export function moodThoughts(world:World,pawn:Pawn,topology?:RelationshipTopolog
   // This lookup lives only for this read. A present partner needs no owner
   // capture; an away/held/terminal partner is resolved only if a label asks.
   let coupleNamespace285=relationPeople;
+  const worn=wornPiles(world,pawn.id);
   return personalMoodThoughts(pawn,{lost:lostThoughts(world,pawn,()=>captureRelationshipPeople(world)),tick:world.tick,people:{get:id=>world.pawns.find(p=>p.id===id)},
     ...relationPeople?{relationPeople}:{},
     ...pawn.coupleMemories285?{resolveCoupleNames285,couplePeople285:{get:(id:number)=>world.pawns.find(p=>p.id===id)??(coupleNamespace285??=captureRelationshipPeople(world)).get(id)}}:{},
     // Only the pawn's own apparel piles are read from `items` (in array order).
-    items:wornPiles(world,pawn.id),expectation:colonyExpectation(world,pawn),difficultyMood:colonistMoodOffset(world,pawn),schemaVersion:Number(world.schemaVersion),
+    items:worn,expectation:colonyExpectation(world,pawn),difficultyMood:colonistMoodOffset(world,pawn),schemaVersion:Number(world.schemaVersion),
     ...(isSchema282OrLater(world.schemaVersion)&&pawn.cryptosleepHeldAt271===undefined&&pawn.shipCryptosleepHeldAt277===undefined
       ?{ambientTemperature460:readTemperature?readTemperature():temperatureAt(world,pawn)}:{}),
     environment:{comfort:pawn.comfort,beauty:pawn.beauty},housing:relationshipHousingThought(world,pawn,topology),deathSituation:colonistUnburiedThought(world,pawn),toxicFallout294:localToxicFalloutThought294(world,pawn),aurora305:localAuroraThought305(world,pawn),
     ...isFirstDays343(world.schemaVersion)?{bondedAnimals343:bondedAnimalThoughts343(world,pawn)}:{},
     ...isMoodBasics345(world.schemaVersion)?{passionateWork345:passionateWorkThought345(world,pawn)}:{},
     ...isOutdoors359(world.schemaVersion)?{outdoors359:outdoorsThought359(world,pawn)}:{},
-    ...isMoodPool350(world.schemaVersion)?{moodPool350:[psychicDroneThought350(world,pawn),hospitalPatientThought350(world,pawn),opinionOfLoverThought350(world,pawn)].filter((t):t is MoodThought=>!!t)}:{},
+    ...isMoodPool350(world.schemaVersion)?{moodPool350:[psychicDroneThought350(world,pawn,worn),hospitalPatientThought350(world,pawn),opinionOfLoverThought350(world,pawn)].filter((t):t is MoodThought=>!!t)}:{},
     ...isTraitsSchema361(world.schemaVersion)&&holdsCoreTrait361(pawn)?{traits361:traitMapThoughts361(world,pawn)}:{}});
 }
 export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly MoodThought[] {
@@ -156,7 +157,7 @@ export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly M
   if(pawn.mental?.crisis?.kind==='confused-wander')return [];
   if(pawn.state==='dead')return [];
   const expectation=c.expectation;
-  const thoughts:MoodThought[]=[expectation?expectationThoughts.get(expectation.id)!:camp,...roomMoodThoughtsAt(pawn,c.tick),...hiveDefeatThoughts256(pawn,c.tick),...alcoholThoughts265(pawn),...coreDrugThoughts395(pawn.health?.drugs395)];
+  const thoughts:MoodThought[]=[expectation?expectationThoughts.get(expectation.id)!:camp,...roomMoodThoughtsAt(pawn,c.tick,c.schemaVersion,c.items),...hiveDefeatThoughts256(pawn,c.tick),...alcoholThoughts265(pawn),...coreDrugThoughts395(pawn.health?.drugs395)];
   if(hasMedicalImplant405(pawn.health,'joywire'))thoughts.push({id:'joywire',label:'Fil de joie',offset:30,kind:'situation',description:'L’implant stimule le plaisir en permanence.'});
   if((c.schemaVersion??0)>=392&&!c.despawned313){const desire=chemicalDesireThought392(pawn);if(desire)thoughts.push(desire);}
   if(pawn.health?.ambrosia382){const t=ambrosiaThought382(pawn);if(t)thoughts.push(t);const withdrawal=ambrosiaWithdrawalThought383(pawn);if(withdrawal)thoughts.push(withdrawal);}

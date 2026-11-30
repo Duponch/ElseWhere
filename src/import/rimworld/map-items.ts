@@ -135,8 +135,9 @@ export const APPAREL_MAP:Readonly<Record<string,DefMapping<ApparelSpec>>>={
  Apparel_FirefoampopPack:drop('Sac de mousse anti-incendie : absent.'),Apparel_PsychicInsanityLance:drop('Artefact psychique : absent.'),Apparel_PsychicShockLance:drop('Artefact psychique : absent.'),
  Apparel_ShieldBelt:exact({item:'shield-belt'}),Apparel_SmokepopBelt:drop('Ceinture fumigène : absente.'),
  Apparel_WarVeil:ap('war-veil'),Apparel_WarMask:exact({item:'wood-war-mask'}),Apparel_Gunlink:drop('Gunlink : absent.'),
+ Apparel_PsychicFoilHelmet:exact({item:'psychic-foil-helmet'}),
  Apparel_PowerArmor:exact({item:'marine-armor'}),Apparel_PowerArmorHelmet:exact({item:'marine-helmet'}),Apparel_HatHood:exact({family:'hood'}),
- Apparel_PsychicFoilHelmet:drop('Casque anti-psychique : absent.'),Apparel_ArmorMarineGrenadier:drop('Armure de grenadier : absente.'),
+ Apparel_ArmorMarineGrenadier:drop('Armure de grenadier : absente.'),
 };
 /** Weapons: a fixed item or a metal family. */
 export type WeaponSpec={readonly item:WeaponItem}|{readonly family:'mace'|'longsword'|'spear'|'breach-axe'|'club'|'gladius'|'ikwa'};

@@ -49,7 +49,9 @@ test('Core wool stats flow through five craftable garments, insulation and share
   const parka:MaterialPile={id:3,kind:'apparel',item:'muffalo-wool-parka',quantity:1,owner:{type:'apparel',pawnId:1},apparel:newApparelState('muffalo-wool-parka')};
   expect(apparelAppearance([pants,parka])).toMatchObject({silhouette:4,pants:6,color:0xb3c0ba});
   expect(BIOME_CARGO['muffalo-wool']).toBe(69);
-  expect(new Set([...Object.values(BIOME_CARGO),...Object.values(APPAREL_CARGO)]).size).toBe(Object.keys(BIOME_CARGO).length+Object.keys(APPAREL_CARGO).length);
+  // Core apparel can share a cargo mesh (foil helmet and flak helmet since 408).
+  const woolKinds=(['tribalwear','shirt','pants','duster','parka'] as const).map(family=>APPAREL_CARGO[apparelItemFor(family,'muffalo-wool')]);
+  expect(new Set([...Object.values(BIOME_CARGO),...woolKinds]).size).toBe(Object.keys(BIOME_CARGO).length+woolKinds.length);
 });
 
 test('physical wool keeps its identity through unfinished work, reload, completion and wear',()=>{

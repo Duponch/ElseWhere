@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { itemCargoKind } from '../src/render/item-presentation';
 import { habitatParts } from '../src/render/habitat-parts';
 import { createWorld } from '../src/sim';
 import { footprintCells } from '../src/sim/definitions';
@@ -75,8 +76,15 @@ test('worn, portrait and carried presentation distinguish all textile families a
   expect(apparelAppearance([piece('light-leather-tribalwear')])).toMatchObject({tribal:true,silhouette:2,color:0xad8a61});
   expect(apparelAppearance([piece('cloth-shirt'),piece('light-leather-duster'),piece('flak-vest')])).toMatchObject({silhouette:3,color:0xad8a61,vest:false});
   expect(apparelAppearance([piece('cloth-parka')])).toMatchObject({silhouette:4,color:0xd8c8a2});
-  expect(Object.keys(APPAREL_CARGO)).toHaveLength(41); // Seven textiles × five historical families, vest, two helmets, recon suit and two fabric tuques.
-  expect(Object.keys(APPAREL_CARGO).filter(item=>item.startsWith('foxfur-')).sort()).toEqual(['foxfur-duster','foxfur-pants','foxfur-parka','foxfur-shirt','foxfur-tribalwear']);
-  expect(new Set(Object.values(APPAREL_CARGO)).size).toBe(Object.keys(APPAREL_CARGO).length);
   expect(foldedApparel('light-leather-parka')[0]?.color).toBe(0xad8a61);
+});
+
+test('legacy cargo codes remain distinct and the foil helmet reuses the current flak mesh',()=>{
+  // The Core foil helmet is a separate item with a shared carried model.
+  const legacyApparel=Object.entries(APPAREL_CARGO).filter(([item])=>/^(cloth|light-leather|plainleather|bluefur|camelhide|muffalo-wool|foxfur)-(tribalwear|shirt|pants|duster|parka)$/.test(item)
+    ||['flak-vest','flak-helmet','recon-helmet','recon-armor','cloth-tuque','muffalo-wool-tuque'].includes(item));
+  expect(legacyApparel).toHaveLength(41);
+  expect(APPAREL_CARGO['psychic-foil-helmet']).toBe(itemCargoKind('flak-helmet'));
+  expect(legacyApparel.map(([item])=>item).filter(item=>item.startsWith('foxfur-')).sort()).toEqual(['foxfur-duster','foxfur-pants','foxfur-parka','foxfur-shirt','foxfur-tribalwear']);
+  expect(new Set(legacyApparel.map(([,kind])=>kind)).size).toBe(legacyApparel.length);
 });

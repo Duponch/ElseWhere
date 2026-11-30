@@ -21,7 +21,7 @@ import { startingPossessions370 } from '../sim/starting-possessions-370';
 import { ITEM_DEFINITIONS } from '../sim/items';
 import { biologicalYears, chronologicalYears } from '../sim/human-age';
 import { captureRelationshipIndex, relationshipKinds } from '../sim/relationship-state';
-import type { WorkType } from '../sim/types';
+import { SCHEMA_VERSION,type WorkType } from '../sim/types';
 import { DEFAULT_LIGHTING_SETTINGS, LIGHTING_CONTROLS, parseLightingSettings } from '../render/lighting-settings';
 import { castsFamily, DEFAULT_SHADOW_SETTINGS, SHADOW_FAMILIES, SHADOW_FREQUENCY_OPTIONS, SHADOW_RESOLUTION_OPTIONS, parseShadowSettings } from '../render/shadow-settings';
 import { DEFAULT_ANIMATION_SETTINGS, parseAnimationSettings, ANIMATION_SETTING_LIMITS } from '../render/animation-settings';
@@ -643,7 +643,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
       rows.push({id:'candidate-name',label:'',region:'details',input:identity.input,controls:renew,bio:{creation:true,name:'',buttons:renew,faction,description:{label:`${sex==='female'?'Femme':'Homme'}${bio!==undefined?`, ${bio} ans${chrono!==bio?` (${chrono})`:''}`:''}`,hint:bio!==undefined?`Âge biologique : ${bio} ans. Âge chronologique : ${chrono} ans.`:'Âge non renseigné.'},
         stories,traits:(pawn.traits??[]).map(id=>({id:`candidate-trait-${id}`,label:traitLabel(id,sex),hint:traitTooltip(id,{name:pawn.name,sex})})),incapable,skills}});
       // Schema 370: Core's starting possessions of this person (adulthood story, 25 %).
-      const possessions=startingPossessions370(teamSeed,descriptor,pawn);
+      const possessions=startingPossessions370(teamSeed,descriptor,pawn,SCHEMA_VERSION);
       if(possessions.length){rows.push(heading('candidate-possessions','Possessions'));for(const own of possessions)rows.push(details({id:`candidate-possession-${own.item}`,label:itemTitle(own.item,ITEM_DEFINITIONS[own.item].label),value:`× ${own.quantity}`,hint:'Apportée par cette personne : déposée près du point d’arrivée avec les réserves.'}));}
       const health=pawn.health;
       const conditions:NativeRow[]=[...(health?.injuries??[]).map(injury=>({id:`candidate-injury-${injury.id}`,label:BODY_PARTS[injury.part].label,value:`${injury.scar?.pain!==undefined?'Cicatrice':INJURY_RULES[injury.kind].label} · −${(injury.severity/HP_UNIT).toFixed(1)} PV`})),

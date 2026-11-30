@@ -71,6 +71,7 @@ function strip(value:unknown,version:number):void {
   const o=value as Record<string,unknown>;
   if(version<394&&Array.isArray(o.allowed))o.allowed=o.allowed.filter(item=>item!=='chocolate');
   if(version<403&&Array.isArray(o.allowed))o.allowed=o.allowed.filter(item=>typeof item!=='string'||item!=='chicken-meat'&&!item.startsWith('chicken-egg-')&&!item.startsWith('goose-egg-'));
+  if(version<408&&Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>item!=='psychic-foil-helmet');
   if(version<403&&Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>item!=='wood-war-mask'&&(typeof item!=='string'||!item.startsWith('patchleather-')));
   if(version<403&&Array.isArray(o.allowedMaterials))o.allowedMaterials=o.allowedMaterials.filter(m=>m!=='patchleather');
   if(version<402&&Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>typeof item!=='string'||!item.endsWith('-war-veil')&&!item.endsWith('-robe'));

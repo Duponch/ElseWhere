@@ -26,6 +26,7 @@ export function groupCaravanUnitMass256(item:MaterialPile['item'],freight:boolea
  if(item==='textbook'||item==='schematic')return version>=391?500:undefined;
  if(item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)))?500:undefined;
  if(isProstheticItem273(item))return isSchema273OrLater(version)?commercialItemMassGrams(item,version):undefined;
+ if(item==='psychic-foil-helmet')return commercialItemMassGrams(item,version);
  if(isSmithingApparel267(item))return version>=267?commercialItemMassGrams(item,version):undefined;
  if(item==='hops'||item==='wort'||item==='beer')return version>=265?commercialItemMassGrams(item,version):undefined;
  if(item==='ambrosia')return version>=383?100:undefined;

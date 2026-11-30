@@ -42,7 +42,7 @@ export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
   const plate=pieces.find(p=>isSmithingApparel267(p.item)&&p.item.endsWith('-plate-armor'));
   const simple=pieces.find(p=>isSmithingApparel267(p.item)&&p.item.endsWith('-simple-helmet'));
   const recon=pieces.find(p=>p.item==='recon-armor'||p.item==='marine-armor'),top=plate??recon??outer??tribal??shirt,definition=top?APPAREL[top.item as ApparelItem]:undefined;
-  const topColor=garmentColor(top),shirtColor=garmentColor(shirt??tribal),outerColor=garmentColor(outer),hatColor=garmentColor(simple??hat??tuque??pieces.find(p=>p.item==='marine-helmet'||p.item==='recon-helmet'||p.item==='flak-helmet'||p.item==='plasteel-flak-helmet'));
+  const topColor=garmentColor(top),shirtColor=garmentColor(shirt??tribal),outerColor=garmentColor(outer),hatColor=garmentColor(simple??hat??tuque??pieces.find(p=>p.item==='psychic-foil-helmet'||p.item==='marine-helmet'||p.item==='recon-helmet'||p.item==='flak-helmet'||p.item==='plasteel-flak-helmet'));
   const vestActive=vest?.apparel?.activeColor383,vestTint=vestActive??vest?.apparel?.birthColor;
   const pantsTint=pants?.apparel?.activeColor383??pants?.apparel?.birthColor;
   const pantsColor=pantsTint?activeColor383(pants)??startingApparelTintHex256(pantsTint):garmentColor(pants);
@@ -50,7 +50,7 @@ export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
   const vestVisible=!!vest&&(!outer||APPAREL[outer.item as ApparelItem].family==='duster')&&!plate&&!recon;
   return {marine:top?.item==='marine-armor',...(mask?{maskColor:garmentColor(mask)}:{}),shirt:!!shirt,tribal:!!tribal,jacket,tshirt:!!shirt&&APPAREL[shirt.item as ApparelItem].family==='tshirt',
     vest:vestVisible,
-    helmet:!!simple||pieces.some(p=>p.item==='flak-helmet'||p.item==='plasteel-flak-helmet'||p.item==='recon-helmet'||p.item==='marine-helmet'),
+    helmet:!!simple||pieces.some(p=>p.item==='psychic-foil-helmet'||p.item==='flak-helmet'||p.item==='plasteel-flak-helmet'||p.item==='recon-helmet'||p.item==='marine-helmet'),
     plateArmor:!!plate,simpleHelmet:!!simple,simpleHelmetColor:simple?hatColor??APPAREL[simple.item as ApparelItem].color:undefined,
     simpleHelmetMaterial:simple?SIMPLE_HELMET_ITEMS267.indexOf(simple.item as typeof SIMPLE_HELMET_ITEMS267[number])+1:0,
     plasteelHelmet:pieces.some(p=>p.item==='plasteel-flak-helmet'),
@@ -71,6 +71,7 @@ export const SIMPLE_HELMET_ITEMS267=['steel-simple-helmet','plasteel-simple-helm
 export const SIMPLE_HELMET_COLORS267=Object.freeze(SIMPLE_HELMET_ITEMS267.map(item=>APPAREL[item].color));
 export const APPAREL_CARGO:Readonly<Record<ApparelItem,number>>=Object.freeze({
   'wood-war-mask':itemCargoKind('wood-war-mask'),
+  'psychic-foil-helmet':itemCargoKind('psychic-foil-helmet'),
   ...Object.fromEntries((Object.keys(GARMENT_ITEMS_402) as (WarVeil402|Robe402)[]).map(item=>[item,itemCargoKind(item)])) as Record<WarVeil402|Robe402,number>,
   ...Object.fromEntries(SPECIAL_APPAREL_ITEMS_383.map(item=>[item,itemCargoKind(item)])) as Record<SpecialApparelItem383,number>,
   ...Object.fromEntries(TEXTILE_APPAREL_ITEMS308.map(item=>[item,itemCargoKind(item)])) as Record<TextileApparelItem308,number>,

@@ -125,7 +125,7 @@ export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=isPsychicPu
   return p.item==='wood'?150:p.item==='cloth'?80:p.item==='light-leather'?60:p.item==='component'?70:0;
 }
 export function pileFlammability(p:Pick<MaterialPile,'kind'|'item'>):number {
-  if(p.item==='shield-belt')return .4;
+  if(p.item==='shield-belt'||p.item==='psychic-foil-helmet')return .4;
   if(isSpecialTextileMaterial383(p.item))return SPECIAL_TEXTILE_FACTS_383[p.item].flammability;
   if(isSpecialApparel383(p.item))return SPECIAL_TEXTILE_FACTS_383[APPAREL[p.item].material as keyof typeof SPECIAL_TEXTILE_FACTS_383].flammability;
   if(p.item==='dye'||p.item==='ambrosia')return 1;

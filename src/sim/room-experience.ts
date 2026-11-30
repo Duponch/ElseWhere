@@ -11,7 +11,8 @@ import {FIRST_DAYS_MEMORIES_343,SLEEP_MEMORY_KINDS_343,isFirstDays343,isFirstDay
 import {sleepMemoryKinds343} from './first-days-sleep-343.ts';
 import {MOOD_POOL_MEMORIES_350,isMoodPool350,isMoodPoolMemory350,moodPoolKindInVersion,moodPoolMemoryThoughts350,type MoodPoolMemoryKind350} from './mood-pool-memories-350.ts';
 import type { MoodThought } from './mood.ts';
-import type { Pawn,World } from './types.ts';
+import {wornPiles} from './pile-index.ts';
+import type { MaterialPile,Pawn,World } from './types.ts';
 import {validSourceMemoryOrdinal383} from './social-memory-core-383.ts';
 
 /** Schema 343 adds the sleep, soaking-wet and darkness entries, each with its
@@ -84,15 +85,15 @@ export function expireRoomMemoriesAt(p:Pawn,tick:number):void {
     p.roomMemories=p.roomMemories.filter(m=>memoryExpiry271(m,m.expiresAt)>tick);if(!p.roomMemories.length)delete p.roomMemories;
   }
 }
-export function roomMoodThoughts(w:World,p:Pawn):MoodThought[]{return roomMoodThoughtsAt(p,w.tick);}
-export function roomMoodThoughtsAt(p:Pawn,tick:number):MoodThought[]{
+export function roomMoodThoughts(w:World,p:Pawn):MoodThought[]{return roomMoodThoughtsAt(p,w.tick,w.schemaVersion,w.schemaVersion>=408?wornPiles(w,p.id):[]);}
+export function roomMoodThoughtsAt(p:Pawn,tick:number,version=0,worn:readonly MaterialPile[]=[]):MoodThought[]{
   tick=memoryReadTick271(p,tick);
   // The darkness entry is a light sample, read by mood as a situation.
   const memories=p.roomMemories??[],pool=memories.some(m=>isMoodPoolMemory350(m.kind));
   const thoughts=memories.filter(m=>memoryExpiry271(m,m.expiresAt)>tick&&m.kind!=='darkness'&&!isMoodPoolMemory350(m.kind)).map(m=>isFirstDaysMemory343(m.kind)
     ?{id:m.kind,label:FIRST_DAYS_MEMORIES_343[m.kind].label,offset:FIRST_DAYS_MEMORIES_343[m.kind].offset,kind:'memory' as const,expiresAt:memoryExpiry271(m,m.expiresAt),description:FIRST_DAYS_MEMORIES_343[m.kind].description}
     :{id:`room-${m.kind}`,label:`${labels[m.kind as keyof typeof ROOM_MEMORY_OFFSETS]} · ${IMPRESSION_LABELS[m.stage]}`,offset:ROOM_MEMORY_OFFSETS[m.kind as keyof typeof ROOM_MEMORY_OFFSETS][m.stage]!,kind:'memory' as const,expiresAt:memoryExpiry271(m,m.expiresAt),description:'Souvenir d’un usage réel de cette pièce, durant un jour. La pièce actuelle ne remplace pas le lieu de ce souvenir.'});
-  return pool?[...thoughts,...moodPoolMemoryThoughts350(memories,tick,p)]:thoughts;
+  return pool?[...thoughts,...moodPoolMemoryThoughts350(memories,tick,p,version,worn)]:thoughts;
 }
 
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);

@@ -657,3 +657,52 @@ Les 32 familles ci-dessous sont exprimées en repris/adaptés/perdus. Les flèch
 | Social | 432/3/3 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 0/202/28 → 220/724/28 | 0/1/0 → 87/5/0 | 0/13/1 → 55/65/0 |
+
+## Reprise import21 · schéma 408
+
+**Flore.** Le catalogue contenait déjà les 234 souches brisées, 119 brûlées et 35 coupées de Yes. L’import les marquait adaptées faute de dégradation active. Les trois formes reprennent les taux Core 4/20/4 et la beauté −8/−8/0, d’après `Plants_Stumps`, `DeadPlant` et `SteadyEnvironmentEffects`. La dégradation utilise l’ordre déterministe des cases et les visites de Core dans le calendrier végétal, avec application au prochain passage du lot. Le champignon de bois est une plante sauvage des grottes, avec croissance de 20 jours, fertilité minimale 1 %, sensibilité à la fertilité 50 %, mort à la lumière et récolte de 25 bois. L’agarilux et le bryolux figuraient déjà au catalogue. Le champignon et le cacaoyer utilisent les lots végétaux génériques.
+
+**Historique.** Les 26 dossiers de quête clôturés de Yes avaient été écartés au nettoyage. `Quest.ExposeData` permet de reprendre leur identité, leur issue, leurs dates, leur texte et les types de parties encore présents. Les dossiers restent consultables après relecture. Les deux pertes restantes concernent les propriétaires des sites Core BanditCamp et EscapeShip. Le détail des anciennes livraisons et récompenses n’existe plus pour les parties supprimées par Core. Les compteurs temporels pris en charge avancent toutes les 80 unités Core dans le cycle humain de la carte. Les séries se prolongent à la demi-journée ou à la journée selon `HistoryAutoRecorder`, à partir de mesures réelles. Restent la collecte hors carte, les compteurs d’événements restants et les points de menace natifs. La grammaire des sculptures utilise la graine du `TaleReference` et des règles françaises originales. Les nouvelles sculptures tirent d’authentiques sujets locaux avec intérêt, âge, réutilisation et possibilité de rester sans récit selon `TaleManager.GetRandomTaleReferenceForArt`. Les textes et les détails de sélection demeurent propres à Elsewhere.
+
+**Vêtements et tâches.** Core `Apparel_PsychicFoilHelmet` est une coiffe de tête supérieure, de 80 PV et d’une valeur marchande de 250. Sa protection et son effet psychique de −0,90 s’appliquent en étant porté. Les deux traits sensibles peuvent fournir le casque parmi les possessions initiales, à la probabilité Core de 25 %. Les quatre autres équipements apparaissent chacun deux fois dans GeneratedSave : paquet de mousse, ceinture de fumée et deux lances psychiques. Leurs charges et activations restent ouvertes, ainsi que les autres sources du casque. Tâches encore perdues dans GeneratedSave : trois `LayDown` (posture éveillée ou place de lit), deux `DoBill` (facture/priorité), un `HaulToCell` (destination incompatible), un `Refuel` (lanceur de capsules). Les réservations perdues de Yes visent deux suites de récolte et deux cibles de transport. Les entraînements de sauvetage et de libération, ainsi que la projection des promenades, restent à traiter.
+
+**Coût.** Côté GPU, les lots végétaux et les passes d’habillement restent les mêmes. Le casque réutilise la silhouette de tête et le maillage de cargaison existants. La flore utilise un index inverse construit à froid et un calcul constant par souche dans la visite existante. Les dossiers s’écrivent à l’import, la description d’art à la création ou à l’inspection. Les compteurs utilisent un index par acteur et une lecture de la tâche active au contrôle haché. Les courbes utilisent le relevé économique existant et conservent un nombre borné de points. Le filtre du casque porte sur le petit ensemble des vêtements équipés, à la lecture d’un effet psychique. Aucun travail CPU par image ajouté. Coûts estimés par chemin.
+
+**Vérification.** Typage complet et tests ciblés. Deux oracles voisins restent en écart sur le rendu hérité du 407, la veste pare-balles visible sous le manteau et le nombre de sommets du casque de reconnaissance. Les cas du casque anti-psychique et des codes de cargaison ciblés sont verts. Migration par le numéro seul après validation stricte du 407. Captures muettes dans Chrome/WebGPU sur Les Éclaircies pour la flore, l’historique et le casque. Les trois témoins ont passé 600 ticks, la relecture avant et après et les 12 publications ont été adoptées. L’admission du casque en inventaire, finalisée ensuite, est vérifiée par un aller-retour synthétique. Sources privées intactes. GeneratedSave requiert toujours le mode test explicite, sa grille étant refusée en mode normal.
+
+Les familles sont exprimées en repris/adaptés/perdus. Les flèches indiquent 407 → 408.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 356/26/11 | 173/19/3 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21440/388/0 → 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2177/15/6 | 436/6/0 | 3295/27/19 |
+| État des bâtiments | 32/0/0 | 6/0/0 | 11/0/0 |
+| Objets et piles | 3456/12/1 | 3914/1/0 | 5381/33/37 |
+| Vêtements | 321/4/0 | 11/0/0 | 124/5/10 → 128/5/8 |
+| Armes | 33/1/0 | 3/0/0 | 64/5/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 25/6/9 |
+| Animaux | 680/27/8 → 681/26/8 | 159/3/0 | 2/1/0 → 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/0/1 → 12/1/0 |
+| Recherche | 52/0/3 | 8/0/0 | 7/0/0 |
+| Production | 26/13/1 | 0/0/0 | 143/71/5 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/22/7 |
+| Réservations | 0/28/4 | 0/2/0 | 0/36/15 |
+| Social | 432/3/3 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/724/28 → 220/750/2 | 87/5/0 | 55/65/0 |

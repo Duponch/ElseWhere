@@ -1,8 +1,8 @@
-import {psychicSensitivity361} from './traits.ts';
+import {psychicSensitivityWithFoil408} from './psychic-foil-408.ts';
 import {memoryExpiry271} from './suspended-memory-271.ts';
 import type {MoodThought} from './mood.ts';
 import type {RoomMemory} from './room-experience.ts';
-import type {Pawn,World} from './types.ts';
+import type {MaterialPile,Pawn,World} from './types.ts';
 
 /* Schema 350 mood pool (mood-pool-350): the gate and the memories, in a leaf
  * module that the save readers and the memory owners can import. */
@@ -66,7 +66,7 @@ export function gainMoodPoolMemory350(p:Pawn,kind:MoodPoolMemoryKind350,tick:num
 }
 /** ThoughtHandler.MoodOffsetOfGroup: average offset × Σ multiplier^i; per-other
  * memories are separate groups, each at full value. */
-export function moodPoolMemoryThoughts350(memories:readonly RoomMemory[],tick:number,pawn?:Pawn):MoodThought[] {
+export function moodPoolMemoryThoughts350(memories:readonly RoomMemory[],tick:number,pawn?:Pawn,version=0,worn:readonly MaterialPile[]=[]):MoodThought[] {
  const thoughts:MoodThought[]=[],groups=new Map<MoodPoolMemoryKind350,RoomMemory[]>();
  for(const memory of memories){
   if(!isMoodPoolMemory350(memory.kind)||memoryExpiry271(memory,memory.expiresAt)<=tick)continue;
@@ -78,7 +78,7 @@ export function moodPoolMemoryThoughts350(memories:readonly RoomMemory[],tick:nu
   const active=groups.get(kind);if(!active)continue;
   const def=MOOD_POOL_MEMORIES_350[kind];let sum=0,factor=1;
   for(let i=0;i<active.length;i++){sum+=factor;factor*=def.perOther?1:def.multiplier;}
-  thoughts.push({id:`mood350-${kind}`,label:active.length>1?`${def.label} ×${active.length}`:def.label,offset:def.offset*sum*(kind==='psychic-artifact-soothe'&&pawn?psychicSensitivity361(pawn):1),kind:'memory',
+  thoughts.push({id:`mood350-${kind}`,label:active.length>1?`${def.label} ×${active.length}`:def.label,offset:def.offset*sum*(kind==='psychic-artifact-soothe'&&pawn?psychicSensitivityWithFoil408(pawn,version,worn):1),kind:'memory',
    description:def.description,expiresAt:Math.min(...active.map(m=>memoryExpiry271(m,m.expiresAt)))});
  }
  return thoughts;

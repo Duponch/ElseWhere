@@ -92,7 +92,7 @@ function survivalStart(world:World,commerce=false,party?:StartingParty):{landing
   // Schema 370: the chosen colonists' Core possessions (starting-possessions-370.ts).
   // Core puts them in the drop pods; here they lie with the stock left near the
   // landing (like the wood and steel), so the capsule dotation is unchanged.
-  const possessions=party&&isBackstories370(world.schemaVersion)?party.selected.flatMap(d=>startingPossessions370(party.seed,d,previewStartingCandidate(party.seed,d,world.schemaVersion))):[];
+  const possessions=party&&isBackstories370(world.schemaVersion)?party.selected.flatMap(d=>startingPossessions370(party.seed,d,previewStartingCandidate(party.seed,d,world.schemaVersion),world.schemaVersion)):[];
   const stacks=supplies.reduce((n,[item,q])=>n+Math.ceil(q/ITEM_DEFINITIONS[item].stackLimit),0)+possessions.reduce((n,p)=>n+Math.ceil(p.quantity/ITEM_DEFINITIONS[p.item].stackLimit),0);
   const {landing,cells}=landingSite(world,stacks);
   for(const [index,name] of ['Ada','Noé','Mina'].entries()) {

@@ -133,7 +133,7 @@ const HAT_SET353=new Set<unknown>(HAT_ITEMS353);
 export const isHatItem353=(value:unknown):value is HatItem353=>HAT_SET353.has(value);
 /** Core SocialImpact offsets while worn: cowboy +0.10, bowler +0.15. */
 export const HAT_SOCIAL_IMPACT353:Readonly<Record<HatFamily353,number>>=Object.freeze({'cowboy-hat':.1,'bowler-hat':.15,hood:.2});
-export type ApparelItem=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'|'war-veil'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|DevilstrandBaseApparel358|SpecialApparelItem383|'flak-vest'|'flak-helmet'|'recon-helmet'|'shield-belt'|'marine-armor'|'marine-helmet'|'recon-armor'|'flak-pants'|'plasteel-flak-helmet'|SmithingApparel267|ClothMaskItem|TribalHeaddressItem400|WarVeil402;
+export type ApparelItem=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'|'war-veil'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|DevilstrandBaseApparel358|SpecialApparelItem383|'flak-vest'|'flak-helmet'|'recon-helmet'|'shield-belt'|'marine-armor'|'marine-helmet'|'psychic-foil-helmet'|'recon-armor'|'flak-pants'|'plasteel-flak-helmet'|SmithingApparel267|ClothMaskItem|TribalHeaddressItem400|WarVeil402;
 /** Existing cloth ids stay canonical so old saves and reservations retain identity. */
 export const APPAREL:Readonly<Record<ApparelItem,ApparelDefinition>> = Object.freeze({
   ...SMITHING_APPAREL_DEFINITIONS267,
@@ -186,6 +186,8 @@ export const APPAREL:Readonly<Record<ApparelItem,ApparelDefinition>> = Object.fr
   // Core 1.6 Apparel_ArmorHelmetRecon: FullHead, Overhead, fixed ratings.
   'shield-belt':Object.freeze({label:'Ceinture bouclier',hitPoints:100,equipTicks:12,color:0x757b70,coverage:apparelCoverage(['belt'],['waist']),ratings:Object.freeze({sharp:0,blunt:0,heat:0}),moveOffset:0,coldInsulation:0,heatInsulation:0}),
   'marine-armor':Object.freeze({label:'Armure marine',hitPoints:340,equipTicks:84,color:0x7e8d79,coverage:apparelCoverage(['middle','shell'],['torso','neck','shoulders','arms','legs']),ratings:Object.freeze({sharp:1.06,blunt:.45,heat:.54}),moveOffset:-.25,coldInsulation:68,heatInsulation:10}),
+  // Core Apparel_Headgear, Apparel_PsychicFoilHelmet (HatBase).
+  'psychic-foil-helmet':Object.freeze({label:'Casque à feuille psychique',hitPoints:80,equipTicks:9,color:0x9ca5a8,coverage:apparelCoverage(['headgear'],['upper-head']),ratings:Object.freeze({sharp:.09,blunt:.09,heat:.27}),moveOffset:0,coldInsulation:2,heatInsulation:1}),
   'marine-helmet':Object.freeze({label:'Casque marine',hitPoints:150,equipTicks:24,color:0x7e8d79,coverage:apparelCoverage(['headgear'],['full-head']),ratings:Object.freeze({sharp:1.06,blunt:.45,heat:.54}),moveOffset:0,coldInsulation:4,heatInsulation:2}),
   'recon-armor':Object.freeze({label:'Combinaison de reconnaissance',hitPoints:280,equipTicks:66,color:0x879da4,coverage:apparelCoverage(['middle','shell'],['torso','neck','shoulders','arms','legs']),ratings:Object.freeze({sharp:.92,blunt:.4,heat:.46}),moveOffset:0,coldInsulation:64,heatInsulation:9}),
   'recon-helmet': Object.freeze({label:'Casque de reconnaissance',hitPoints:120,equipTicks:12,color:0x879da4,coverage:apparelCoverage(['headgear'],['full-head']),ratings:Object.freeze({sharp:.92,blunt:.4,heat:.46}),moveOffset:0,coldInsulation:4,heatInsulation:2}),
