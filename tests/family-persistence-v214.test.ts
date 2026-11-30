@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { medicalCamp } from './scenarios/health.ts';
 import { familyOfferWorld } from './helpers/family-v214.ts';
+import { numberOnlyWorld } from './scenarios/old-schema.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { addMaterial } from '../src/sim/materials.ts';
 import { applyCommand, stepWorld } from '../src/sim/engine.ts';
@@ -27,7 +28,8 @@ test('authentic public194 save migrates by version alone, without relations, mem
   const raw = JSON.parse(readFileSync(new URL('../public/test-saves/v213/scyther.json', import.meta.url), 'utf8'));
   expect(raw.schemaVersion).toBe(194);
   const before = structuredClone(raw), migrated = deserializeWorld(JSON.stringify(raw));
-  expect(migrated).toEqual({ ...before, schemaVersion: SCHEMA_VERSION });
+  expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(migrated).toEqual(numberOnlyWorld(before));
   expect(migrated.relationships).toBeUndefined();
   expect(migrated.pawns.every(p => p.familyBereavement === undefined && p.romanceMemories === undefined)).toBe(true);
   for (const corrupt of [
