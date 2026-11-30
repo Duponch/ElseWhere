@@ -9,11 +9,11 @@ import {pictoArtwork,pictoSvg} from '../src/ui/picto-artwork';
 describe('Adult hand pictogram catalogue',()=>{
  it('has authored artwork for every delivered object, tool and UI pictogram',()=>{
   const missing=[...toolDefinitions.map(x=>x.id),...researchProjects.map(x=>x.id),...Object.keys(ITEM_DEFINITIONS).map(x=>'item-'+x),...PICTOGRAM_IDS].filter(id=>!pictoArtwork(id));
-  expect(missing).toEqual([]);
+  expect(missing, missing.join(', ')).toEqual([]);
  });
  it('keeps useful variants distinguishable in monochrome',()=>{
   const ink=(id:string)=>pictoArtwork(id)!.strokes.map(s=>s.points);
-  for(const pair of [['bed','double-bed'],['door','autodoor'],['heater','cooler'],['table','table-long'],['table','table-square'],['shelf','small-shelf'],['wind-turbine','wood-generator'],['faune','animaux'],['recherches','drug-lab'],['ground-scanner','orbital-beacon'],['item-steel-longsword','item-steel-spear'],['item-plasteel-knife','item-steel-longsword'],['item-survival-meal','item-simple-meal'],['item-nutrient-paste-meal','item-simple-meal']])expect(ink(pair[0]!)).not.toEqual(ink(pair[1]!));
+  for(const pair of [['bed','double-bed'],['door','autodoor'],['heater','cooler'],['table','table-long'],['table','table-square'],['shelf','small-shelf'],['wind-turbine','wood-generator'],['faune','animaux'],['recherches','drug-lab'],['ground-scanner','orbital-beacon'],['item-steel-longsword','item-steel-spear'],['item-plasteel-knife','item-steel-longsword'],['item-survival-meal','item-simple-meal'],['item-nutrient-paste-meal','item-simple-meal'],['item-ambrosia','item-berries'],['item-novel','item-textbook'],['item-textbook','item-schematic']])expect(ink(pair[0]!)).not.toEqual(ink(pair[1]!));
  });
  it('uses each weapon material pigment instead of painting wooden blades as metal',()=>{
   for(const family of ['longsword','spear','mace'])for(const material of ['wood','steel','gold']){
@@ -22,14 +22,17 @@ describe('Adult hand pictogram catalogue',()=>{
    expect(pictoArtwork('item-'+id)!.strokes.some(s=>s.fill===pigment),id).toBe(true);
   }
  });
- it('delivers every item and tool URL as a standalone authored SVG',()=>{
-  for(const id of [...toolDefinitions.map(x=>x.id),...Object.keys(ITEM_DEFINITIONS).map(x=>'item-'+x)]){
-   const svg=readFileSync(new URL('../public'+modelIconUrl(id),import.meta.url),'utf8');
+ it('delivers every item, tool and research URL as authored SVG',()=>{
+  for(const id of [...toolDefinitions.map(x=>x.id),...researchProjects.map(x=>x.id),...Object.keys(ITEM_DEFINITIONS).map(x=>'item-'+x)]){
+   const url=modelIconUrl(id),inline='data:image/svg+xml;charset=utf-8,';
+   const svg=url.startsWith(inline)
+     ? decodeURIComponent(url.slice(inline.length))
+     : readFileSync(new URL('../public'+url,import.meta.url),'utf8');
    expect(svg,id).toContain(`data-pictogram="${id}"`);expect(svg,id).toContain('data-art="adult-hand-20261107"');expect(svg,id).toContain('<path');
   }
  });
  it('exports transparent deterministic vector ink with finite, bounded coordinates',()=>{
-  for(const id of ['mine','architecte','bed','remove-growing','item-rice']){
+  for(const id of ['mine','architecte','bed','remove-growing','item-rice','item-ambrosia','item-dye','item-textbook','item-schematic','item-thrumbo-horn','electricity']){
    expect(pictoSvg(id)).toBe(pictoSvg(id));expect(pictoSvg(id)).toContain('data-art="adult-hand-20261107"');
    for(const s of pictoArtwork(id)!.strokes)for(const [x,y]of s.points){expect(Number.isFinite(x+y)).toBe(true);expect(x).toBeGreaterThanOrEqual(0);expect(x).toBeLessThanOrEqual(64);expect(y).toBeGreaterThanOrEqual(0);expect(y).toBeLessThanOrEqual(64);}
   }

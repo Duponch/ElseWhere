@@ -13,7 +13,7 @@ const cache=new Map<string,PictoArtwork|null>();
 const urls=new Map<string,string>();
 const aliases:Readonly<Record<string,string>>={
  architect:'architecte',work:'travail',schedule:'planning',assign:'assignations',animals:'animaux',wildlife:'faune',research:'recherches',quests:'quetes',world:'monde',history:'historique',orders:'ordres',
- structure:'wall',floors:'floor',furniture:'chair',temperature:'thermometer',recreation:'horseshoes',production:'workbench',ship:'rocket',
+ electricity:'power',structure:'wall',floors:'floor',furniture:'chair',temperature:'thermometer',recreation:'horseshoes',production:'workbench',ship:'rocket',
  pointer:'select',clock:'planning',people:'assignations',leaf:'growing',layers:'zones',eye:'eye',chop:'axe',cut:'scissors','haul-chunks':'haul','build-roof':'roof','ignore-roof':'roof-ignore','snow-clear':'snow',
  'remove-growing':'growing-remove','remove-stockpile':'stockpile-remove','remove-home':'home-remove','remove-roof':'roof-remove','remove-snow-clear':'snow-remove','remove-floor':'floor-remove','build-bridge':'bridge','remove-bridge':'bridge-remove',
  'extract-tree':'extract','replant-tree':'replant',allow:'check',forbid:'forbid',strip:'shirt',close:'cancel',delete:'cancel',remove:'cancel',settings:'settings',options:'settings',resume:'play',start:'play',info:'information',
@@ -310,6 +310,33 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
  case 'medicine':case 'herbal-medicine':case 'glitterworld-medicine':d.rect(10,19,44,34,id==='herbal-medicine'?P.sage:id==='glitterworld-medicine'?P.plum:P.blue);d.rect(24,11,16,8,P.paper);d.line([[23,36],[41,36]],5,P.paper);d.line([[32,27],[32,45]],5,P.paper);break;
  case 'rice':case 'corn':case 'hay':case 'haygrass':wheat(d);if(id==='hay')d.line([[15,42],[46,42]],3,P.wood);break;
  case 'potato':case 'agave-fruit':d.ellipse(25,36,17,12,P.wood);d.ellipse(43,28,13,11,P.ochre);for(const[x,y]of[[16,34],[28,40],[44,24]])d.line([[x!,y!],[x!+2,y!]],1.5);break;
+ case 'ambrosia':
+  d.path('M 28 27 Q 26 15 38 7 M 40 22 Q 42 17 51 15',null,2.1,P.green);
+  d.path('M 32 19 Q 20 17 15 11 Q 27 9 32 19 Z',P.sage);
+  d.ellipse(26,38,12,15,color);d.ellipse(43,34,10,12,color);
+  d.line([[20,33],[24,28],[28,28]],1.5,P.paper);
+  d.line([[41,28],[44,26],[47,28]],1.3,P.paper);break;
+ case 'dye':
+  d.path('M 18 23 L 22 17 L 42 17 L 46 23 L 47 49 Q 47 55 42 56 L 22 56 Q 17 55 17 50 Z',color);
+  d.rect(21,10,23,10,P.wood);
+  d.path('M 20 33 Q 31 37 44 31 L 44 45 Q 31 48 20 44 Z',P.paper,1.3);
+  d.path('M 32 33 Q 40 42 33 44 Q 26 43 32 33 Z',color,1.25);break;
+ case 'textbook':
+  d.path('M 7 15 Q 19 10 32 19 Q 44 10 57 15 L 57 49 Q 44 46 32 54 Q 20 46 7 49 Z',color);
+  d.path('M 10 16 Q 21 14 32 21 Q 42 14 54 16 L 54 45 Q 42 44 32 50 Q 21 43 10 45 Z',P.paper,1.4);
+  d.line([[32,21],[32,50]],1.3);
+  d.shape([[15,33],[21,23],[27,33]],P.sage,true,1.3);
+  d.line([[14,39],[25,39]],1.2);
+  for(const y of[25,31,37,43])d.line([[37,y],[48,y-2]],1.25);break;
+ case 'schematic':
+  d.path('M 13 14 L 50 11 Q 59 12 55 22 L 51 25 L 50 48 Q 47 54 39 52 L 13 54 Q 20 47 13 41 Z',P.blue);
+  d.path('M 50 11 Q 44 16 49 23 L 54 22 M 13 41 Q 4 41 6 49 Q 7 55 14 54',null,1.8);
+  d.line([[21,33],[21,24],[39,24],[39,40],[29,40],[29,33],[21,33]],1.6,P.paper);
+  d.line([[21,20],[39,20]],1.2,P.paper);d.line([[44,25],[44,41]],1.2,P.paper);break;
+ case 'thrumbo-horn':
+  d.path('M 10 48 Q 26 50 38 38 Q 50 26 56 7 Q 60 26 48 44 Q 36 57 15 57 Q 9 54 10 48 Z',color);
+  d.path('M 14 51 Q 35 50 47 34',null,1.4,P.wood);
+  d.line([[17,49],[18,55]],1.7,P.stone);d.line([[23,48],[25,54]],1.4,P.stone);break;
  case 'berries':case 'hops':for(const[x,y]of[[23,25],[38,20],[19,39],[33,36],[45,32],[34,49]])d.ellipse(x!,y!,7,7,id==='hops'?P.sage:P.plum);d.path('M 31 19 Q 32 5 46 7 Q 47 17 31 19 Z',P.green);break;
  case 'meal':case 'legacy-portion':
   if(original.includes('survival')){d.path('M 13 9 L 51 9 L 48 17 L 51 55 L 13 55 L 16 17 Z',P.ochre);d.line([[17,14],[47,14]],1.4);d.line([[17,50],[47,50]],1.4);d.ellipse(32,33,12,9,P.paper);d.line([[25,33],[39,33]],1.3);break;}
