@@ -205,6 +205,14 @@ export interface NativePage {
     kind:'planet';surface:WorldPhysicalSurface;roads?:readonly (readonly WorldRoadLink[])[];
     selected:number|null;markers?:readonly {tile:number;label?:string;color?:number}[];
     onSelect:(tile:number)=>void;
+    world?:{
+      markers:readonly import('./native-world-selection').NativeWorldMarker[];
+      selection:readonly string[];
+      orderKey?:string;
+      preview:(tile:number)=>import('./native-world-selection').NativeWorldRoutePreview;
+      onSelection:(keys:readonly string[],tile:number|null)=>void;
+      onOrder:(tile:number,key:string|undefined,at:{x:number;y:number},preview:import('./native-world-selection').NativeWorldRoutePreview|undefined)=>NativePage|null;
+    };
   };
   portrait?:{url:string;label:string};
   /** The open inspector tab's window (Core `ITab.size` and its inner margin);

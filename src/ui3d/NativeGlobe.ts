@@ -6,6 +6,7 @@ import {prepareGlobeRoads} from '../ui/planet-road-geometry';
 import {surfaceVisibilityAxis} from '../sim/world-surface-mesh';
 import type {WorldPhysicalSurface} from '../sim/world-surface-geography';
 import type {WorldRoadLink} from '../sim/world-roads';
+import type {NativeWorldMarker} from './native-world-selection';
 
 export interface NativeGlobeMarker {
   tile:number;
@@ -246,6 +247,9 @@ export class NativeGlobe extends THREE.Group {
   private pins:THREE.InstancedMesh|undefined;
   private pinCapacity=0;
   private pinTiles:number[]=[];
+  private route:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>|undefined;
+  private routePaths:readonly (readonly number[])[]|undefined;
+  private readonly routeAcross=new THREE.Vector3();
   private pinScaleApplied=NaN;
   private requestedMarkers:readonly NativeGlobeMarker[]=[];
   private markerSignature='';
@@ -312,7 +316,7 @@ export class NativeGlobe extends THREE.Group {
   get zoomLevel():number{return this.zoomFactor;}
   get zoomRange():readonly [number,number]{return [MIN_ZOOM,this.maxZoom];}
 
-  setSurface(surface:WorldPhysicalSurface,roads:NativeGlobeRoads=NO_ROADS):void {
+  setSurface(surface:WorldPhysicalSurface,roads:NativeGlobeRoads=NO_ROADS,focus?:number):void {
     if(this.disposed)throw Error('Le globe a été fermé.');
     if(surface===this.surface&&roads===this.roads)return;
     // Validate/prepare before evicting the accepted resident surface.
@@ -333,6 +337,10 @@ export class NativeGlobe extends THREE.Group {
       const axis=surfaceVisibilityAxis(surface.settings.coverage),norm=Math.hypot(...axis);
       this.yaw=Math.atan2(axis[0],axis[2]);this.pitch=Math.asin(axis[1]/norm);
       this.zoomFactor=1;
+      if(focus!==undefined&&this.tileDirection(focus,this.direction)){
+        this.yaw=Math.atan2(this.direction.x,this.direction.z);
+        this.pitch=Math.asin(this.direction.y);
+      }
     }
     this.cellZoom=NaN;this.updatePose();
     this.markerSignature='new-surface';this.updateMarkers();
@@ -406,6 +414,70 @@ export class NativeGlobe extends THREE.Group {
     this.updateMarkers();
   }
 
+  /** Project the actual pin centres only during a selection gesture. */
+  projectMarkers(markers:readonly NativeWorldMarker[],camera:THREE.Camera):{marker:NativeWorldMarker;x:number;y:number}[]{
+    if(!this.admitted())return [];
+    this.body.updateWorldMatrix(true,false);
+    camera.updateWorldMatrix(true,false);
+    this.inverse.copy(this.body.matrixWorld).invert();
+    this.anchor.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(this.inverse);
+    const result:{marker:NativeWorldMarker;x:number;y:number}[]=[];
+    for(const marker of markers){
+      if(!this.tileDirection(marker.tile,this.direction)||this.direction.dot(this.anchor)<=1)continue;
+      this.worldPoint.copy(this.direction).multiplyScalar(1+.018*this.pinScaleApplied).applyMatrix4(this.body.matrixWorld);
+      if(this.clip.clippingPlanes.some(plane=>plane.distanceToPoint(this.worldPoint)<0))continue;
+      this.worldPoint.project(camera);
+      result.push({marker,x:this.worldPoint.x,y:this.worldPoint.y});
+    }
+    return result;
+  }
+
+  /** A single clipped stroke replaces the tile highlight while previewing. */
+  setRoutePreview(paths:readonly (readonly number[])[]|undefined):boolean {
+    if(this.disposed||paths===this.routePaths)return false;
+    this.routePaths=paths;
+    const segments=paths?.reduce((total,path)=>total+Math.max(0,path.length-1),0)??0;
+    if(!segments&&!this.route?.visible)return false;
+    if(segments){
+      if(!this.route){
+        this.route=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color:0xf1ad45,side:THREE.DoubleSide,
+          polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,fog:false}));
+        this.route.name='Caravan route preview';
+        this.route.frustumCulled=false;
+        this.body.add(this.route);
+      }
+      let geometry=this.route.geometry;
+      let positions=geometry.getAttribute('position') as THREE.BufferAttribute|undefined;
+      if(!positions||positions.count<6*segments){
+        geometry.dispose();
+        geometry=this.route.geometry=new THREE.BufferGeometry();
+        positions=new THREE.BufferAttribute(new Float32Array(18*2**Math.ceil(Math.log2(segments))),3).setUsage(THREE.DynamicDrawUsage);
+        geometry.setAttribute('position',positions);
+      }
+      this.layoutRoute(positions);
+    }else if(this.route)this.route.visible=false;
+    this.updateSelection();
+    return true;
+  }
+
+  private layoutRoute(positions:THREE.BufferAttribute):void {
+    const halfWidth=1.3/(this.shownPixels()*this.zoomFactor);
+    let vertex=0;
+    const write=(point:THREE.Vector3,side:number)=>positions.setXYZ(vertex++,
+      point.x+this.routeAcross.x*side,point.y+this.routeAcross.y*side,point.z+this.routeAcross.z*side);
+    for(const path of this.routePaths!){
+      for(let index=1;index<path.length;index++){
+        if(!this.tileDirection(path[index-1]!,this.anchor)||!this.tileDirection(path[index]!,this.direction))continue;
+        this.routeAcross.crossVectors(this.anchor,this.direction).setLength(halfWidth);
+        this.anchor.multiplyScalar(1.006);this.direction.multiplyScalar(1.006);
+        write(this.anchor,1);write(this.anchor,-1);write(this.direction,1);
+        write(this.direction,1);write(this.anchor,-1);write(this.direction,-1);
+      }
+    }
+    positions.addUpdateRange(0,vertex*3);positions.needsUpdate=true;
+    this.route!.geometry.setDrawRange(0,vertex);this.route!.visible=vertex>0;
+  }
+
   /** Angular deltas in radians. */
   rotate(dx:number,dy:number):void {
     if(this.disposed)return;
@@ -461,6 +533,7 @@ export class NativeGlobe extends THREE.Group {
     this.outlineGeometry.dispose();this.outlineMaterial.dispose();
     this.selectionGeometry.dispose();this.selectionMaterial.dispose();
     this.cellGeometry.dispose();this.frameGeometry.dispose();this.frameMaterial.dispose();
+    this.route?.geometry.dispose();this.route?.material.dispose();
     if(this.pins){this.body.remove(this.pins);this.pins.dispose();this.pins=undefined;}
     this.pinGeometry.dispose();this.pinMaterial.dispose();
     this.surface=undefined;this.prepared=undefined;this.requestedMarkers=[];this.pinTiles=[];
@@ -553,7 +626,7 @@ export class NativeGlobe extends THREE.Group {
     const geometry=this.prepared?.source,row=this.selected===null?-1:this.tileRow(this.selected);
     const visible=!!geometry&&row>=0&&this.tileDirection(this.selected!,this.direction);
     this.cellZoom=this.zoomFactor;
-    if(!visible){this.selectionMarker.visible=false;this.selectionCell.visible=false;return;}
+    if(!visible||this.route?.visible){this.selectionMarker.visible=false;this.selectionCell.visible=false;return;}
     // The selected cell's polygon, at a readable band width whatever the zoom.
     const first=geometry.starts[row]!,count=Math.min(MAX_CORNERS,geometry.counts[row]!),p=geometry.positions;
     let corner=0;for(let index=0;index<count;index++){const at=(first+index+1)*3;corner+=Math.hypot(p[at]!-this.direction.x,p[at+1]!-this.direction.y,p[at+2]!-this.direction.z);}

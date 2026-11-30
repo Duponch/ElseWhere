@@ -28,6 +28,27 @@ function scene(){
 }
 
 describe('native globe viewport',()=>{
+  it('uses one resident route stroke in place of the cell highlight and restores it on cancel',()=>{
+    const {globe,ray}=scene(),tile=globe.hitTest(ray(0,0))!;
+    globe.setSelected(tile);
+    const highlight=globe.getObjectByName('Selected geographic cell')!;
+    expect(highlight.visible).toBe(true);
+    const path=[[tile,tile+1,tile+2]];
+    expect(globe.setRoutePreview(path)).toBe(true);
+    const stroke=globe.getObjectByName('Caravan route preview') as THREE.Mesh;
+    expect(stroke.visible).toBe(true);
+    expect(stroke.geometry.drawRange.count).toBe(12);
+    expect(highlight.visible).toBe(false);
+    expect(globe.setRoutePreview(path)).toBe(false);
+    const buffer=stroke.geometry;
+    globe.setRoutePreview([[tile+1,tile+2]]);
+    expect(stroke.geometry).toBe(buffer);
+    expect(stroke.geometry.drawRange.count).toBe(6);
+    globe.setRoutePreview(undefined);
+    expect(stroke.visible).toBe(false);
+    expect(highlight.visible).toBe(true);
+    globe.dispose();
+  });
   it('clips the ball to its rectangle at every zoom and never lets it grow toward the camera',()=>{
     const {globe,root,ray}=scene();
     expect(globe.probe(ray(0,0))).not.toBeNull();

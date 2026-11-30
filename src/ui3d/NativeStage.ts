@@ -1,5 +1,7 @@
 import {HUD_DISTANCE,nativeHudCamera,lightNativeHud,nativeManagementDock,placeBottomRight} from './native-hud-viewport';
 import * as THREE from 'three/webgpu';
+import {cameraDollyDirection} from '../ui/physical-keys';
+import {selectNativeWorldObjects,worldMarkersInRectangle,worldSelectionRectangle,type NativeWorldRoutePreview} from './native-world-selection';
 import {PAWN_TABLE,workLabelDown} from './native-pawn-table';
 import {PrototypeCardboardArt,MANAGEMENT_BUTTONS,PALETTE,drawHandRect,drawMarkerLine,customCardboardTheme,type CardboardPiece,type CardboardDraw,type CardboardPieceOptions} from './prototype-art';
 import {drawNativeActionIcon,drawNativeActionIconInBox} from './native-action-icons';
@@ -64,8 +66,10 @@ type FloatMenuView={page:NativePage;box?:NativePageBox;pieces:CardboardPiece[];c
 const CONTROL_CUT_VARIANTS=16;
 const PARKED_PAGE_PIECES=6000,PARKED_PAGE_PIXELS=16_000_000,PARKED_PIECE_MAX_PIXELS=250_000;
 const pagePiecePixels=(piece:CardboardPiece):number=>(piece.userData.wPx??0)*(piece.userData.hPx??0);
+const NATIVE_GLOBE_DEPTH=3.2;
 export interface NativeStageOptions {
   onPanel:(panel:NativePanelId)=>void;
+  globeEdgeScroll?:()=>boolean;
   onWindowFocus?:(page:NativePage)=>void;
   onMapPressOutsideTab?:()=>void;
   onForcePause?:(active:boolean)=>void;
@@ -258,7 +262,12 @@ export class NativeStage {
   private readonly notices:Notice[]=[];
   private noticeSerial=0;
   private activePanel:string|null=null;
-  private globeDrag:{pointerId:number;x:number;y:number;startX:number;startY:number}|undefined;
+  private globeDrag:{pointerId:number;x:number;y:number;startX:number;startY:number;kind:'setup'|'pan'|'select';began:boolean}|undefined;
+  private globeClick:{key:string;x:number;y:number;at:number}|undefined;
+  private globeRoute:{globe:NativeGlobe;key:string;preview:NativeWorldRoutePreview}|undefined;
+  private globeHover:{key:string;tile:number;timer:ReturnType<typeof setTimeout>}|undefined;
+  private globeEdgeTimer:ReturnType<typeof setTimeout>|undefined;
+  private globeEdge:{x:number;y:number;delay:number;boost:boolean}|undefined;
   private readonly selectionBox=new THREE.Group();
   /** Core `Widgets.DrawHighlight` under the mouse over a Bio chip or skill row:
    * one shared plane moved to the hovered rectangle, never a repaint. */
@@ -349,7 +358,7 @@ export class NativeStage {
     this.listen(window,'blur',()=>{this.cancelPress();this.setPointerOverUi(true);this.hover(null);setNativeCursor(document.documentElement,undefined);});
     this.listen(document,'keydown',event=>this.keyDown(event as KeyboardEvent),true);
     this.listen(document,'wheel',event=>this.wheel(event as WheelEvent),{capture:true,passive:false});
-    this.listen(document,'contextmenu',event=>{const mouse=event as MouseEvent;if(this.frontVisible||this.inputFloor||this.hit(mouse.clientX,mouse.clientY))this.swallow(event);},true);
+    this.listen(document,'contextmenu',event=>{const mouse=event as MouseEvent;if(this.frontVisible||this.inputFloor||this.globeViewport(mouse.clientX,mouse.clientY)||this.hit(mouse.clientX,mouse.clientY))this.swallow(event);},true);
     this.listen(document,'visibilitychange',()=>{this.resetCountdownFrame298();if(document.hidden){this.cancelPress();this.hover(null);}else this.invalidate();});
     this.resize();this.ready=this.ownRenderer.init().then(()=>{
       if(this.closed)return;this.initialized=true;this.standby.setActive(this.frontVisible||this.standalone);this.stats.backend=this.ownRenderer.getContext() instanceof WebGL2RenderingContext?'WebGL 2':'WebGPU';this.invalidate();
@@ -538,7 +547,7 @@ export class NativeStage {
       this.surface=surface;
       const moved=z!==surface.z;surface.z=z;
       // The globe extends farther from its board than an ordinary control.
-      z+=page.visual?3.2:.24;
+      z+=page.visual?NATIVE_GLOBE_DEPTH:.24;
       if(page.modal)this.inputFloor=surface;
       this.cameraProtected ||= page.preventCameraMotion??!!page.modal;
       forcePaused ||= !!page.forcePause;
@@ -576,6 +585,7 @@ export class NativeStage {
     return !this.inputFloor||!!surface&&surface.z>=this.inputFloor.z;
   }
   private paintPage(page:NativePage,moved:boolean):void{
+    if(this.globeRoute&&this.globeRoute.globe===this.surface.globe&&this.globeRoute.key!==page.visual?.world?.orderKey)this.clearGlobeRoute();
     const contentChanged=page?.contentKey!==this.surface.page?.contentKey,navigationChanged=page?.navigationKey!==this.surface.page?.navigationKey,detailsChanged=page?.detailsKey!==this.surface.page?.detailsKey;
     const same=page?.id===this.surface.page?.id,ownerChanged=page?.visual?.surface!==this.surface.page?.visual?.surface||page?.visual?.roads!==this.surface.page?.visual?.roads;
     this.surface.page=page;if(!same){this.surface.focusIndex=-1;this.surface.scroll=0;this.surface.regionOffsets.navigation=this.surface.regionOffsets.details=this.surface.regionOffsets.graph=this.surface.regionOffsets.toolbar=this.surface.graphX=this.surface.paletteX=this.surface.setupDetailsX=0;this.surface.researchFocusKey=this.surface.infoFocusKey=undefined;}else if(contentChanged){if(!this.composingStack||this.surface===this.topSurface)this.cancelPress();this.surface.scroll=0;this.surface.infoFocusKey=undefined;}
@@ -801,7 +811,8 @@ export class NativeStage {
     if(bounds){const factor=1-this.selectionBox.position.z/HUD_DISTANCE;
       this.selectionBox.position.x=((bounds.left+bounds.width/2)/this.width/this.displayScale-.5)*this.visW*factor;
       this.selectionBox.position.y=(.5-(bounds.top+bounds.height/2)/this.height/this.displayScale)*this.visH*factor;
-      this.selectionBox.scale.set(bounds.width/this.width/this.displayScale*this.visW*factor,bounds.height/this.height/this.displayScale*this.visH*factor,1);}
+      this.selectionBox.scale.set(bounds.width/this.width/this.displayScale*this.visW*factor,bounds.height/this.height/this.displayScale*this.visH*factor,1);
+    }else this.selectionBox.position.z=.5;
     this.invalidate();
   }
   private resize():void{
@@ -1173,9 +1184,18 @@ export class NativeStage {
     if(this.worldPress?.pointerId===event.pointerId&&this.worldPress.button!==0&&event.buttons!==0){this.setPointerOverUi(false);this.clearHint();this.hover(null);return;}
     if(this.dropdown){const hit=this.hit(event.clientX,event.clientY);this.setPointerOverUi(true);this.updateHint(hit,event.clientX,event.clientY);this.hover(this.dropdown.pieces.includes(hit?.piece!)?hit!.piece:null);this.swallow(event);return;}
     if(this.worldPress?.pointerId===event.pointerId&&event.buttons!==0){this.setPointerOverUi(false);this.clearHint();this.hover(null);return;}
-    if(this.globeDrag){const drag=this.globeDrag;if(drag.pointerId!==event.pointerId)return;
-      this.surface.globe?.drag((event.clientX-drag.x)/this.displayScale,(event.clientY-drag.y)/this.displayScale);this.sceneRevision++;drag.x=event.clientX;drag.y=event.clientY;this.swallow(event);this.invalidate();return;}
-    if(this.globeHit(event.clientX,event.clientY)!==null){setNativeCursor(document.documentElement,'grab');this.setPointerOverUi(true);this.clearHint();this.hover(null);this.swallow(event);return;}
+    if(this.globeDrag){this.moveGlobeGesture(event);return;}
+    const worldGlobe=this.globeViewport(event.clientX,event.clientY);
+    if(worldGlobe&&!this.floatMenu){
+      if(this.hintPiece||this.hintTimer)this.clearHint();
+      this.updateGlobeEdge(worldGlobe,event);
+      const tile=this.globeHit(event.clientX,event.clientY);
+      this.queueGlobeRoute(tile);
+      setNativeCursor(document.documentElement,'pointer');this.setPointerOverUi(true);this.hover(null);this.swallow(event);return;
+    }
+    this.stopGlobeEdge();
+    if(!this.floatMenu&&(this.globeRoute||this.globeHover))this.clearGlobeRoute();
+    if(!this.floatMenu&&this.globeHit(event.clientX,event.clientY)!==null){setNativeCursor(document.documentElement,'grab');this.setPointerOverUi(true);this.clearHint();this.hover(null);this.swallow(event);return;}
     const hit=this.hit(event.clientX,event.clientY);this.setPointerOverUi(!!hit&&hit.piece!==this.worldReadout||this.frontVisible||!!this.inputFloor);this.updateHint(hit,event.clientX,event.clientY);this.hover(hit?.control?.disabled?null:hit?.piece??null);
     this.updatePointerCursor(hit);
     if(hit||this.frontVisible||this.inputFloor)this.swallow(event);
@@ -1200,6 +1220,7 @@ export class NativeStage {
   hideFloatMenu(page?:NativePage):void{
     const menu=this.floatMenu;if(!menu||page&&menu.page!==page)return;
     this.floatMenu=undefined;this.floatMenuDrag=undefined;this.activationSerial++;
+    if(menu.page.id==='world-globe-orders')this.clearGlobeRoute();
     if(this.down&&menu.pieces.includes(this.down.piece))this.down=null;
     for(const piece of menu.pieces)this.unregister(piece);
     this.hoverPose=undefined;this.clearHint();this.highlight?.invalidate();this.syncEnvironmentHover();this.sceneRevision++;this.invalidate();
@@ -1237,7 +1258,7 @@ export class NativeStage {
     const place=(piece:CardboardPiece,x:number,y:number,z:number,control?:NativeControl)=>{
       const materials=retainNativeOpacityMaterials(piece,sharedMaterials);
       applyNativeOpacity(materials,menu.opacity);menu.materials.push(...materials);
-      z+=Math.max(0,this.topSurface.z+.24-1.5);
+      z+=Math.max(0,this.topSurface.z+(this.topSurface.page?.visual?NATIVE_GLOBE_DEPTH:.24)-1.5);
       const factor=1-z/HUD_DISTANCE;piece.scale.setScalar(this.uiScale*factor);
       piece.setBaseTransform((x-this.width/2)*this.visH/this.height*factor,(this.height/2-y)*this.visH/this.height*factor,z);
       this.hudRoot.add(piece);menu.pieces.push(piece);const hit=this.register(piece,control);if(control)menu.controls.push(hit);
@@ -1299,10 +1320,7 @@ export class NativeStage {
       }
       return;
     }
-    if(event.button===0&&this.globeHit(event.clientX,event.clientY)!==null){
-      this.clearHint();
-      this.gesture();setNativeCursor(document.documentElement,'grabbing');this.setPointerOverUi(true);this.globeDrag={pointerId:event.pointerId,x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY};this.swallow(event);return;
-    }
+    if(!this.dropdown&&this.beginGlobeGesture(event))return;
     let hit=this.hit(event.clientX,event.clientY);
     if(this.topSurface.page?.closeOnOutside&&this.topSurface.page.modal&&
        !this.pointInSurface(this.topSurface,event.clientX,event.clientY)){
@@ -1419,12 +1437,7 @@ export class NativeStage {
       }
       return;
     }
-    if(this.globeDrag){const drag=this.globeDrag;this.swallow(event);if(drag.pointerId!==event.pointerId)return;this.globeDrag=undefined;
-      if(Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<6){
-        const tile=this.globeHit(event.clientX,event.clientY);
-        if(tile!==null&&tile>=0){this.surface.globe?.pick(this.raycaster);this.invalidate();}
-      }return;
-    }
+    if(this.globeDrag){this.endGlobeGesture(event);return;}
     const down=this.down;if(!down){if(this.frontVisible||this.inputFloor)this.swallow(event);return;}if(down.pointerId!==event.pointerId){this.swallow(event);return;}
     this.down=null;this.swallow(event);let hit=this.hit(event.clientX,event.clientY);
     if(down.pointerId!==event.pointerId||Math.hypot(event.clientX-down.x,event.clientY-down.y)>12)return;
@@ -1506,7 +1519,7 @@ export class NativeStage {
     try{if(page.onClose)page.onClose();else this.options.onEscape();}
     catch(error){this.options.onError(String(error));}
   }
-  private cancelPress():void{this.cancelReorder();this.finishSlider(false);this.portraitDrag=undefined;this.down=null;this.dismissedPointer=undefined;this.globeDrag=undefined;this.scrollbarDrag=undefined;this.regionDrag=undefined;this.floatMenuDrag=undefined;this.paintDrag=undefined;if(this.worldPress)this.options.onCancelWorldInteraction?.();this.worldPress=undefined;}
+  private cancelPress():void{this.cancelReorder();this.finishSlider(false);this.portraitDrag=undefined;this.down=null;this.dismissedPointer=undefined;if(this.globeDrag?.kind==='select'&&this.globeDrag.began)this.setSelectionRectangle(null);this.globeDrag=undefined;this.stopGlobeEdge();this.clearGlobeRoute();this.scrollbarDrag=undefined;this.regionDrag=undefined;this.floatMenuDrag=undefined;this.paintDrag=undefined;if(this.worldPress)this.options.onCancelWorldInteraction?.();this.worldPress=undefined;}
   private cancelPointer(pointerId:number):void{const active=this.down??this.regionDrag??this.scrollbarDrag??this.paintDrag??this.sliderDrag??this.portraitDrag??this.floatMenuDrag??this.globeDrag??this.worldPress;if(!active||active.pointerId===pointerId)this.cancelPress();}
   /** Entries of a reorderable group, in page points and list order. */
   private reorderEntries(group:string):{index:number;x:number;top:number;width:number;height:number}[]{
@@ -1585,6 +1598,154 @@ export class NativeStage {
     if(box&&r&&(px<box.x+r.x||px>box.x+r.x+r.width||py<box.y+r.y||py>box.y+r.y+r.height))return null;
     this.pointer.set(px/this.width*2-1,1-py/this.height*2);this.camera.updateWorldMatrix(true,false);this.raycaster.setFromCamera(this.pointer,this.camera);
     return this.surface.globe.probe(this.raycaster);
+  }
+  private globeViewport(x:number,y:number):NativeRect|undefined{
+    const box=this.surface.pageBox,rect=box?.visualRect;
+    if(!box||!rect||this.surface!==this.topSurface||!this.surface.page?.visual?.world||!this.surface.globe?.visible)return;
+    const scale=this.displayScale;
+    const bounds={x:(box.x+rect.x)*scale,y:(box.y+rect.y)*scale,width:rect.width*scale,height:rect.height*scale};
+    return x>=bounds.x&&y>=bounds.y&&x<=bounds.x+bounds.width&&y<=bounds.y+bounds.height?bounds:undefined;
+  }
+  private projectedWorldMarkers(){
+    const visual=this.surface.page?.visual?.world,globe=this.surface.globe;
+    if(!visual||!globe)return [];
+    return globe.projectMarkers(visual.markers,this.camera).map(({marker,x,y})=>({
+      marker,x:(x+1)*.5*this.width*this.displayScale,y:(1-y)*.5*this.height*this.displayScale,
+    }));
+  }
+  private globeMarkerHits(projected:ReturnType<NativeStage['projectedWorldMarkers']>,x:number,y:number){
+    const candidates=projected.map(point=>({marker:point.marker,distance:(point.x-x)**2+(point.y-y)**2}))
+      .filter(point=>point.distance<=(8*this.displayScale)**2).sort((a,b)=>a.distance-b.distance);
+    const tile=candidates[0]?.marker.tile;
+    return candidates.filter(point=>point.marker.tile===tile).map(point=>point.marker);
+  }
+  private previewGlobeRoute(tile:number|null):NativeWorldRoutePreview|undefined{
+    const world=this.surface.page?.visual?.world,key=world?.orderKey,globe=this.surface.globe;
+    if(!world||!key||!globe||tile===null||tile<0){this.clearGlobeRoute();return;}
+    if(this.globeRoute?.globe!==globe||this.globeRoute.key!==key||this.globeRoute.preview.tile!==tile){
+      this.clearGlobeRoute();
+      this.globeRoute={globe,key,preview:world.preview(tile)};
+    }
+    const preview=this.globeRoute.preview;
+    if(globe.setRoutePreview(preview.paths)){this.sceneRevision++;this.invalidate();}
+    return preview;
+  }
+  private queueGlobeRoute(tile:number|null):void{
+    const key=this.surface.page?.visual?.world?.orderKey;
+    if(!key||tile===null||tile<0){this.clearGlobeRoute();return;}
+    if(this.globeRoute?.key===key&&this.globeRoute.preview.tile===tile||this.globeHover?.key===key&&this.globeHover.tile===tile)return;
+    this.clearGlobeRoute();
+    this.globeHover={key,tile,timer:setTimeout(()=>{
+      this.globeHover=undefined;
+      if(this.closed||this.surface!==this.topSurface||this.surface.page?.visual?.world?.orderKey!==key)return;
+      try{this.previewGlobeRoute(tile);}catch(error){this.options.onError(String(error));}
+    },60)};
+  }
+  private clearGlobeRoute():void{
+    if(this.globeHover){clearTimeout(this.globeHover.timer);this.globeHover=undefined;}
+    const route=this.globeRoute;if(!route)return;
+    this.globeRoute=undefined;
+    if(route.globe.setRoutePreview(undefined)){this.sceneRevision++;this.invalidate();}
+  }
+  private beginGlobeGesture(event:PointerEvent):boolean{
+    const x=event.clientX,y=event.clientY,visual=this.surface.page?.visual,world=visual?.world;
+    if(world?!this.globeViewport(x,y):event.button!==0||this.globeHit(x,y)===null)return false;
+    if(event.button>2)return false;
+    this.finishEdit(true);this.clearHint();this.stopGlobeEdge();this.gesture();this.setPointerOverUi(true);this.swallow(event);
+    if(world&&event.button===2){
+      if(this.globeHover){clearTimeout(this.globeHover.timer);this.globeHover=undefined;}
+      const key=this.globeMarkerHits(this.projectedWorldMarkers(),x,y)[0];
+      const tile=key?.tile??this.globeHit(x,y);
+      if(tile!==null&&tile>=0){
+        try{
+          const menu=world.onOrder(tile,key?.key,{x,y},this.previewGlobeRoute(tile));
+          if(menu){
+            for(const row of menu.rows)for(const control of row.controls??[]){
+              const activate=control.onActivate;
+              control.onActivate=gesture=>{this.hideFloatMenu(menu);return activate(gesture);};
+            }
+            this.lastPointer={x:x/this.displayScale,y:y/this.displayScale};this.showFloatMenu(menu);
+          }
+        }catch(error){this.options.onError(String(error));}
+      }
+      return true;
+    }
+    this.clearGlobeRoute();
+    const kind=world?(event.button===1?'pan':'select'):'setup';
+    setNativeCursor(document.documentElement,kind==='select'?'pointer':'grabbing');
+    this.globeDrag={pointerId:event.pointerId,x,y,startX:x,startY:y,kind,began:false};
+    return true;
+  }
+  private moveGlobeGesture(event:PointerEvent):void{
+    const drag=this.globeDrag!;
+    if(drag.pointerId!==event.pointerId)return;
+    const x=event.clientX,y=event.clientY;
+    drag.began||=Math.hypot(x-drag.startX,y-drag.startY)>=6*this.displayScale;
+    if(drag.kind==='select'){
+      if(drag.began){
+        this.selectionBox.position.z=this.topSurface.z+.45;
+        this.setSelectionRectangle(worldSelectionRectangle({x:drag.startX,y:drag.startY},{x,y}));
+      }
+    }else this.panGlobe(x-drag.x,y-drag.y);
+    drag.x=x;drag.y=y;this.swallow(event);
+  }
+  private endGlobeGesture(event:PointerEvent):void{
+    const drag=this.globeDrag!;this.swallow(event);
+    if(drag.pointerId!==event.pointerId||event.button!==(drag.kind==='pan'?1:0))return;
+    this.globeDrag=undefined;
+    const x=event.clientX,y=event.clientY,world=this.surface.page?.visual?.world;
+    const distance=Math.hypot(x-drag.startX,y-drag.startY);
+    if(drag.kind==='pan'){setNativeCursor(document.documentElement,'pointer');return;}
+    if(drag.kind==='setup'){
+      if(!drag.began&&distance<6&&this.globeHit(x,y)!==null){this.surface.globe?.pick(this.raycaster);this.invalidate();}
+      return;
+    }
+    if(drag.began)this.setSelectionRectangle(null);
+    if(!world)return;
+    const visible=this.projectedWorldMarkers();
+    const tile=this.globeHit(x,y),point={x,y};
+    let hits=this.globeMarkerHits(visible,x,y),mode:'click'|'double'|'rectangle'='click';
+    if(drag.began||distance>=6*this.displayScale){
+      mode='rectangle';this.globeClick=undefined;
+      hits=worldMarkersInRectangle(visible,worldSelectionRectangle({x:drag.startX,y:drag.startY},point));
+    }else if(hits[0]){
+      const last=this.globeClick,key=hits[0].key;
+      if(last&&last.key===key&&event.timeStamp-last.at<350&&Math.hypot(last.x-x,last.y-y)<6*this.displayScale){
+        mode='double';this.globeClick=undefined;
+      }else this.globeClick={key,x,y,at:event.timeStamp};
+    }else this.globeClick=undefined;
+    const keys=selectNativeWorldObjects(world.selection,hits,visible.map(point=>point.marker),mode,event.shiftKey);
+    this.options.onActivate?.('world:select-tile');
+    this.runInteraction(()=>world.onSelection(keys,!keys.length&&!event.shiftKey&&tile!==null&&tile>=0&&(mode!=='rectangle'||distance<30*this.displayScale)?tile:null));
+  }
+  private panGlobe(dx:number,dy:number):void{
+    if(!dx&&!dy)return;
+    this.surface.globe?.drag(dx/this.displayScale,dy/this.displayScale);
+    this.sceneRevision++;this.invalidate();
+  }
+  private stopGlobeEdge():void{
+    if(this.globeEdgeTimer!==undefined)clearTimeout(this.globeEdgeTimer);
+    this.globeEdgeTimer=undefined;this.globeEdge=undefined;
+  }
+  private updateGlobeEdge(bounds:NativeRect,event:PointerEvent):void{
+    if(!this.options.globeEdgeScroll?.()){this.stopGlobeEdge();return;}
+    const x=(event.clientX-bounds.x)/this.displayScale,y=(event.clientY-bounds.y)/this.displayScale;
+    const right=bounds.width/this.displayScale-x,bottom=bounds.height/this.displayScale-y;
+    const dx=x<20?1:right<20?-1:0,dy=y<20?1:bottom<6?-1:0;
+    if(!dx&&!dy){this.stopGlobeEdge();return;}
+    const previous=this.globeEdge;
+    this.globeEdge={x:dx,y:dy,delay:dy<0&&!dx?280:33,boost:event.shiftKey};
+    if(previous?.x!==dx||previous?.y!==dy){clearTimeout(this.globeEdgeTimer);this.globeEdgeTimer=undefined;}
+    if(this.globeEdgeTimer!==undefined)return;
+    const step=()=>{
+      const edge=this.globeEdge;
+      if(!edge||!this.options.globeEdgeScroll?.()||this.floatMenu||this.dropdown||this.editor||
+        !this.globeViewport(this.lastPointer.x*this.displayScale,this.lastPointer.y*this.displayScale)){this.stopGlobeEdge();return;}
+      this.clearGlobeRoute();
+      const speed=(edge.boost?2.4:1)*8*this.displayScale;
+      this.panGlobe(edge.x*speed,edge.y*speed);this.globeEdgeTimer=setTimeout(step,33);
+    };
+    this.globeEdgeTimer=setTimeout(step,this.globeEdge.delay);
   }
   private secondary(hit:Hit,gesture:NativeGesture):void{
     const action=hit.control?.onSecondary;if(!action)return;
@@ -1701,8 +1862,10 @@ export class NativeStage {
       else if(['ArrowDown','ArrowUp','Home','End','Enter',' '].includes(event.key)){this.swallow(event);this.dropdownKey(event.key,{shift:event.shiftKey,ctrl:event.ctrlKey});return;}
     }
     if(event.key==='Escape'){
-      this.activationSerial++;if(this.paintDrag||this.sliderDrag||this.portraitDrag||this.scrollbarDrag||this.regionDrag||this.reorderDrag?.began){this.cancelPress();this.swallow(event);return;}
+      this.activationSerial++;if(this.paintDrag||this.sliderDrag||this.portraitDrag||this.scrollbarDrag||this.regionDrag||this.globeDrag||this.reorderDrag?.began){this.cancelPress();this.swallow(event);return;}
       this.swallow(event);this.surface=this.topSurface;
+      const world=this.surface.page?.visual?.world;
+      if(world?.selection.length){this.clearGlobeRoute();this.runInteraction(()=>world.onSelection([],null));return;}
       if(this.surface.page?.closeOnCancel===false)return;
       const cancel=this.surface.page?.onCancel;
       if(cancel){if(!event.repeat){this.gesture();this.options.onActivate?.('page:cancel');cancel();}return;}
@@ -1710,6 +1873,19 @@ export class NativeStage {
       if(!event.repeat){this.gesture();this.options.onActivate?.('page:close');}
       if(this.options.onEscapeKey?.(this.surface.page??null))return;
       if(this.surface.page?.onClose)this.surface.page.onClose();else this.options.onEscape();return;
+    }
+    if(!this.frontVisible&&!this.floatMenu&&!this.dropdown&&!this.editor&&this.surface===this.topSurface&&this.surface.page?.visual?.world&&
+      !event.ctrlKey&&!event.metaKey&&!event.altKey){
+      const direction=cameraDollyDirection(event.code),zoom=event.key==='PageUp'?-1:event.key==='PageDown'?1:0;
+      if(direction||zoom){
+        this.swallow(event);this.clearGlobeRoute();this.stopGlobeEdge();
+        if(zoom){this.surface.globe?.zoom(zoom*.23);this.sceneRevision++;this.invalidate();}
+        else{
+          const step=(event.shiftKey?2.4:1)*14*this.displayScale;
+          this.panGlobe(direction==='left'?step:direction==='right'?-step:0,direction==='up'?step:direction==='down'?-step:0);
+        }
+        return;
+      }
     }
     if(event.key==='Tab'&&(this.inputFloor||this.surface.page?.layout==='setup'||this.frontVisible)){
       if(!event.repeat)this.gesture();
@@ -1742,7 +1918,14 @@ export class NativeStage {
     if(this.hintPiece&&this.hintMaxScroll>0&&this.hit(event.clientX,event.clientY)?.piece===this.hintOwner){this.swallow(event);this.hintScroll=THREE.MathUtils.clamp(this.hintScroll+Math.sign(event.deltaY)*3,0,this.hintMaxScroll);this.hintPiece.redraw();this.invalidate();return;}
     this.clearHint();
     if(this.dropdown){this.swallow(event);this.dropdown.offset=Math.max(0,this.dropdown.offset+Math.sign(event.deltaY)*3);this.rebuildDropdown();return;}
-    if(this.globeHit(event.clientX,event.clientY)!==null){this.swallow(event);const lines=event.deltaMode===1?33:event.deltaMode===2?this.height:1;this.surface.globe?.zoom(-event.deltaY*lines*.0018,this.raycaster);this.sceneRevision++;this.invalidate();return;}
+    if(!this.floatMenu){
+      const tile=this.globeHit(event.clientX,event.clientY);
+      if(tile!==null||this.globeViewport(event.clientX,event.clientY)){
+        this.swallow(event);this.clearGlobeRoute();
+        const lines=event.deltaMode===1?33:event.deltaMode===2?this.height:1;
+        this.surface.globe?.zoom(-event.deltaY*lines*.0018,tile!==null?this.raycaster:undefined);this.sceneRevision++;this.invalidate();return;
+      }
+    }
     const region=this.regionAt(event.clientX,event.clientY);
     if(region){
       this.swallow(event);const unit=event.deltaMode===1?18:event.deltaMode===2?this.height:1;
@@ -2099,7 +2282,7 @@ export class NativeStage {
       // The ball paints only inside its own rectangle, whatever its zoom.
       const globeCorner=(x:number,y:number)=>new THREE.Vector3((x-box.width/2)*k,(box.height/2-y)*k,0).applyMatrix4(globeFrame.matrixWorld);
       this.surface.globe.setViewport([globeCorner(globeRect.x,globeRect.y),globeCorner(globeRect.x+globeRect.width,globeRect.y),globeCorner(globeRect.x+globeRect.width,globeRect.y+globeRect.height),globeCorner(globeRect.x,globeRect.y+globeRect.height)],eye,globeRadius);
-      this.surface.globe.setSurface(page.visual.surface,page.visual.roads);this.surface.globe.setSelected(page.visual.selected);this.surface.globe.setMarkers((page.visual.markers??[]).map(marker=>({...marker,label:marker.label??('Case '+marker.tile)})));this.sceneRevision++;
+      this.surface.globe.setSurface(page.visual.surface,page.visual.roads,page.visual.world?page.visual.selected??undefined:undefined);this.surface.globe.setSelected(page.visual.selected);this.surface.globe.setMarkers((page.visual.markers??[]).map(marker=>({...marker,label:marker.label??('Case '+marker.tile)})));this.sceneRevision++;
     }
     if(box.inspectorParts)this.drawInspectPane(page,box);
     if(page.portrait&&(!box.inspectorParts||box.portraitRect)){
@@ -2833,7 +3016,7 @@ export class NativeStage {
     const natural=tooltipBoxSize(widest,lines.length*line),width=Math.min(natural.width+rail,maxWidth),height=Math.min(maxHeight,natural.height);
     const count=scrolling?Math.max(1,Math.floor((height-2*margin-line)/line)):lines.length;
     this.hintMaxScroll=Math.max(0,lines.length-count);this.hintScroll=Math.min(this.hintScroll,this.hintMaxScroll);
-    const z=2,factor=1-z/HUD_DISTANCE,piece=this.art.createPiece({w:width*.01,h:height*.01,depth:.046,bevel:.038,surface:'panel',uvPadding:1,textureWidth:Math.ceil(width*2),textureHeight:Math.ceil(height*2),seed:347,bgColor:NATIVE_INK.tooltipPaper,
+    const z=this.hintDepth(),factor=1-z/HUD_DISTANCE,piece=this.art.createPiece({w:width*.01,h:height*.01,depth:.046,bevel:.038,surface:'panel',uvPadding:1,textureWidth:Math.ceil(width*2),textureHeight:Math.ceil(height*2),seed:347,bgColor:NATIVE_INK.tooltipPaper,
       drawFn:(ctx,wp,hp)=>{
         ctx.save();ctx.scale(wp/width,hp/height);ctx.fillStyle=PALETTE.inkDark;ctx.textAlign='left';ctx.font=this.font('small');
         const textWidth=width-2*margin-rail;
@@ -2847,13 +3030,14 @@ export class NativeStage {
     piece.userData.nativeId='native-tooltip';piece.scale.setScalar(this.uiScale*factor);this.hudRoot.add(piece);this.hintPiece=piece;this.hintSize={width,height};
     this.placeHint(true);
   }
+  private hintDepth():number{return this.floatMenu?.page.id==='world-globe-orders'?this.topSurface.z+NATIVE_GLOBE_DEPTH+.45:2;}
   /** Core GenUI.GetMouseAttachedWindowPos: 16 px right of the mouse (or 4 px
    * left of it when it would leave the screen), 14 px below (or 5 px above). */
   private placeHint(force=false):void{
     const piece=this.hintPiece;if(!piece)return;
     const {x,y}=this.hintAt,{width,height}=this.hintSize,at=mouseAttachedTipPosition(x,y,width,height,this.width,this.height);
     const left=THREE.MathUtils.clamp(at.left,8,Math.max(8,this.width-width-8)),top=THREE.MathUtils.clamp(at.top,8,Math.max(8,this.height-height-8));
-    const z=2,factor=1-z/HUD_DISTANCE,px=(left+width/2-this.width/2)*this.visH/this.height*factor,py=(this.height/2-top-height/2)*this.visH/this.height*factor;
+    const z=this.hintDepth(),factor=1-z/HUD_DISTANCE,px=(left+width/2-this.width/2)*this.visH/this.height*factor,py=(this.height/2-top-height/2)*this.visH/this.height*factor;
     if(!force&&piece.userData.basePos.x===px&&piece.userData.basePos.y===py)return;
     piece.setBaseTransform(px,py,z);this.setPose(piece,0);this.invalidate();
   }
@@ -2954,6 +3138,7 @@ export class NativeStage {
     return task;
   }
   dispose():void{
+    this.stopGlobeEdge();this.clearGlobeRoute();
     this.frontBackdrop.dispose();
     if(this.closed)return;this.hover(null);this.clearMapToolLabel();this.clearNotices();this.closed=true;this.resetShipCurtain298(false);this.countdownFrameAt298=undefined;this.countdownFrameDriver298=undefined;this.countdownFrameEligible298=false;this.countdownFeedEligible298=false;this.fontRequest++;this.clearHint();this.finishEdit(false,false);cancelAnimationFrame(this.frameId);
     setNativeCursor(document.documentElement,undefined);

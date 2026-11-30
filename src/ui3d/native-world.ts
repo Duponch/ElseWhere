@@ -50,6 +50,7 @@ import {reservedSourcesByPile} from '../sim/materials';
 import {createNativeWorldTradeDraft,worldTradeAmount,type NativeWorldTradeDraft,type WorldTradeGood,type WorldTradeView} from './native-world-trade-draft';
 import {createNativeTradeRequestDelivery,type NativeTradeDeliveryView} from './native-trade-request-delivery';
 import type {CaravanEncounterProgressMessage261,CampEntryProgressMessage256} from '../bridge/protocol';
+import type {NativeWorldMarker,NativeWorldRoutePreview} from './native-world-selection';
 
 /** Every draft below contains choices/quantities only, never cloned owners. */
 type NativeWorldState=NativeUiState&{caravanProgress?:CaravanEncounterProgressMessage261;campProgress?:CampEntryProgressMessage256};
@@ -57,6 +58,7 @@ type NativeWorldActions=NativeUiActions&{cancelCampEntry?:(id:number,groupId:num
 let state:NativeWorldState|undefined,actions:NativeWorldActions|undefined;
 let tab:'maps'|'groups'|'individual'|'factions'='maps';
 let selectedTile:number|undefined;
+let selectedObjects:readonly string[]=[];
 let scope='',campaignIdentity='',scopeRevision=0,lastTick=-1,pending=false;
 let worldJumpIdentity='',worldJumpKey='';
 let activeWorldTrade:NativeWorldTradeDraft|undefined,shownWorldPage:NativePage|undefined,tradeOpenRevision=0;
@@ -103,7 +105,7 @@ function tileLabel(id:number):string {const planet=source().planet,tile=planet&&
 function changeTab(next:typeof tab):void {tab=next;rootPage();}
 export function setNativeWorldTab(next:'maps'|'groups'|'individual'|'factions'):void {tab=next;}
 export function resetNativeWorldSession():void{
- tab='maps';selectedTile=undefined;worldJumpKey='';formation=undefined;tradeOpenRevision++;
+ tab='maps';selectedTile=undefined;selectedObjects=[];worldJumpKey='';formation=undefined;tradeOpenRevision++;
  activeWorldTrade?.dispose();activeWorldTrade=undefined;activeDelivery?.dispose();activeDelivery=undefined;shownWorldPage=undefined;
  factionBrowser.search='';factionBrowser.sort='name';scope=`${campaignIdentity}:${++scopeRevision}`;
 }
@@ -245,7 +247,7 @@ export function focusNativeTradeRequestDestination(next:NativeUiState,callbacks:
  if(!input||!request||next.busy||next.fault||!liveTradeRequestDestination(input,request))return false;
  if(groupId!==undefined){if(!nativeTradeRequestVisitors(input,request).some(entry=>entry.id===groupId))return false;tab='groups';groupDetail(groupId);return true;}
  if(!input.planet||!planetTile(input.planet,request.tile))return false;
- tab='maps';selectedTile=request.tile;rootPage();return true;
+ tab='maps';nativeWorldChooseTile(request.tile);return true;
 }
 /** A request belongs to the visited settlement, independently of an ordinary
  * merchant, its stock or a suitable negotiator. There is no remote handover. */
@@ -302,13 +304,113 @@ function arrivalChoices(s:GroupPanelSnapshot,tile:number):{id:string;label:strin
  for(const settlement of s.world.worldFactions?.settlements??[])if(settlement.tile===tile){const access=worldSettlementAccess256(s.world.worldFactions!,settlement.id);if(access.ok&&access.canTrade)result.push({id:`trade-${settlement.id}`,label:`Commerce · ${settlement.name}`,action:{kind:'trade',settlementId:settlement.id,factionId:settlement.factionId,postId:settlement.postId}});}
  for(const choice of worldTargetChoices263(s.world,tile))result.push({id:choice.key,label:choice.label,action:choice.target,disabled:!choice.ok,reason:choice.reason,confirmAttack:choice.confirmAttack});return result;
 }
+function routeCommand(version:number,id:number,destination:number,action:RetainedArrival261):Command {
+ return version>=261?{type:'caravan-order',groupId:id,destination,action}:{type:'group-route',groupId:id,destination};
+}
+
+function availableGlobeCaravans(keys:readonly string[]):CampaignGroupSummary[]{
+ if(!keys.length)return [];
+ return (campaignUIFacts(source())?.groups??[]).filter(group=>keys.includes(`caravan:${group.id}`)&&
+  group.localMapId===null&&'members'in group.state&&!group.pending261&&!group.pendingEntry263);
+}
+
+function globeRoutePreview(tile:number,keys:readonly string[]):NativeWorldRoutePreview {
+ const paths:(readonly number[])[]=[],reachable:number[]=[],lines:string[]=[];
+ let durationCore=0;
+ const input=source();
+ for(const group of availableGlobeCaravans(keys)){
+  const world=groupWorld(input,group.id);
+  if(!world)continue;
+  const preview=groupRoutePreview(world,tile);
+  if(preview.ok){
+   paths.push(preview.route[0]===group.tile||group.tile===null?preview.route:[group.tile,...preview.route]);
+   reachable.push(group.id);
+   durationCore=Math.max(durationCore,preview.durationCore);
+  }
+  lines.push(`${groupDisplayLabel(group)} · ${preview.ok?`Arrivée dans ${days(preview.durationCore)}`:preview.reason}`);
+ }
+ return {tile,paths,reachable,hint:lines.join('\n'),durationCore};
+}
+
+function globeOrderMenu(tile:number,marker:NativeWorldMarker|undefined,at:{x:number;y:number},preview:NativeWorldRoutePreview|undefined):NativePage|null {
+ const input=source(),keys=selectedObjects,identity=worldJumpIdentity;
+ const groups=availableGlobeCaravans(keys),group=groups.length===1?groups[0]:undefined;
+ const eta=preview?.hint,controls:NativeControl[]=[];
+ // Menus can survive a publication. Resolve the campaign and permissions again at activation.
+ const live=()=>{
+  const fresh=actions?.readState?.();
+  if(fresh&&actions)update(fresh,actions);
+  if(identity!==worldJumpIdentity||keys!==selectedObjects)throw Error('La sélection a changé.');
+  return source();
+ };
+ const sendRoute=async(id:number,action:RetainedArrival261)=>{
+  const latest=live();
+  if(!availableGlobeCaravans(keys).some(group=>group.id===id))throw Error('Cette caravane n’est plus disponible.');
+  await send(routeCommand(latest.schemaVersion,id,tile,action));
+ };
+ const reachable=preview?.reachable??[];
+ if(groups.length){
+  const label=groups.length===1?'Aller ici':`Envoyer ${reachable.length} / ${groups.length} caravanes`;
+  controls.push(b('world-order-travel',preview&&reachable.length?`${label} · ${days(preview.durationCore)}`:label,async()=>{
+   for(const id of reachable)await sendRoute(id,null);
+  },{disabled:!reachable.length,hint:eta}));
+ }
+ if(group){
+  const id=group.id,current=snapshot(id),there=group.tile===tile;
+  const immediate=there&&'members'in group.state&&!group.state.segment;
+  if(marker&&current.world.schemaVersion>=261){
+   for(const choice of arrivalChoices(current,tile).filter(choice=>choice.action&&!(immediate&&current.entryActions?.visit.ok&&choice.action.kind==='enter'))){
+    const captured=JSON.stringify(choice.action);
+    const check=()=>{
+     live();
+     const now=arrivalChoices(snapshot(id),tile).find(entry=>entry.id===choice.id);
+     if(!now||now.disabled||JSON.stringify(now.action)!==captured||now.confirmAttack&&!choice.confirmAttack)
+      throw Error('La cible ou son accès a changé. Vérifiez à nouveau.');
+     return now.action;
+    };
+    controls.push(b(`world-order-${choice.id}`,choice.label,()=>{
+     check();
+     const execute=async()=>{await sendRoute(id,check());};
+     if(choice.confirmAttack)confirm('world-globe-attack',choice.label,[r('world-order-diplomacy','Conséquences diplomatiques','Cette faction est neutre ou amie. Confirmer l’attaque et les conséquences ordinaires ?')],execute);
+     else return execute();
+    },{disabled:choice.disabled||!reachable.includes(id),hint:choice.reason??eta}));
+   }
+  }
+  if(immediate){
+   if(current.entryActions?.visit.ok&&current.campaign?.maps.some(map=>map.tile===tile))
+    controls.push(b('world-order-enter-now','Entrer sur la carte',()=>{live();if(groupRow(id).tile!==tile)throw Error('La caravane a quitté cette case.');return enterGroup(id,'visit');}));
+   for(const mode of ['camp','settle'] as const)if(current.entryActions?.[mode].ok)
+    controls.push(b(`world-order-${mode}`,mode==='camp'?'Former un camp temporaire':'S’installer ici',()=>{
+     live();if(groupRow(id).tile!==tile)throw Error('La caravane a quitté cette case.');return enterGroup(id,mode);
+    }));
+   const permissions=facts(current);
+   if(permissions.trade)for(const direction of ['buy','sell'] as const)
+    controls.push(b(`world-order-${direction}`,direction==='buy'?'Acheter au comptoir':'Vendre au comptoir',()=>{
+     live();if(groupRow(id).tile!==tile||!facts(snapshot(id)).trade)throw Error('Le comptoir n’est plus accessible.');return tradeEditor(id,direction);
+    },{disabled:!permissions.actions[direction].ok,hint:permissions.actions[direction].reason}));
+  }
+ }
+ if(marker?.kind==='map'){
+  const id=marker.id,map=readMapRegistryState(input)?.maps.find(map=>map.id===id);
+  if(map?.view.ok){
+   const check=()=>{if(!readMapRegistryState(live())?.maps.find(map=>map.id===id)?.view.ok)throw Error('Cette carte n’est plus disponible.');};
+   controls.push(b('world-order-view','Afficher la carte',async()=>{check();await send({type:'map-view',mapId:id});await actions?.panel(null);}));
+   if(!groups.length)controls.push(b('world-order-form','Préparer une caravane',async()=>{
+    check();if(!map.active)await send({type:'map-view',mapId:id});await send({type:'group-select',groupId:null});openFormation();
+   }));
+  }
+ }
+ if(marker?.kind==='caravan')controls.push(b('world-order-dossier','Dossier et actions',()=>{live();groupDetail(marker.id);}));
+ return controls.length?{id:'world-globe-orders',title:marker?.label??`Case ${tile}`,floatMenu:at,
+  rows:controls.map(control=>r(control.id,control.label,undefined,undefined,[control])),onClose:()=>{}}:null;
+}
 function routeEditor(id:number,initialDestination=selectedTile):void {
  const s=snapshot(id),g=s.group;if(!g||!('members'in g))throw Error('La caravane doit être hors carte.');let destination=initialDestination??g.destination,arrival='none';
  const make=():NativePage=>{const current=snapshot(id),choices=arrivalChoices(current,destination);return page(`route-${id}`,'Destination et action à l’arrivée',[
   numberRow('route-tile','Destination',destination,n=>{destination=n;arrival='none';show(make());},0,current.planet?planetTileCount(current.planet)-1:0),
   ...choices.map(choice=>r(`arrival-${choice.id}`,choice.label,undefined,choice.reason,[b(`arrival-${choice.id}-choose`,arrival===choice.id?'Choisie':'Choisir',()=>{arrival=choice.id;show(make());},{active:arrival===choice.id,disabled:choice.disabled})])),
  ],[b('route-check','Calculer la route',()=>{const fresh=snapshot(id),preview=groupRoutePreview(fresh.world,destination),choice=arrivalChoices(fresh,destination).find(c=>c.id===arrival);if(!preview.ok)throw Error(preview.reason);if(!choice||choice.disabled)throw Error(choice?.reason??'L’action d’arrivée n’est plus disponible.');const target=JSON.stringify(choice.action),warning=choice.confirmAttack?'Cet établissement appartient à une faction neutre ou amie. L’attaque aura les conséquences diplomatiques ordinaires.':undefined;
-  show(page('route-confirm','Confirmer le nouvel ordre',[r('route-result',tileLabel(destination),`${preview.route.length} cases · ${days(preview.durationCore)}`,choice.label),...provisionsRows(preview.provisions),...warning?[r('route-attack-warning','Confirmer l’attaque',warning)]:[]],[b('route-commit','Confirmer l’ordre',async()=>{const checked=snapshot(id),permission=facts(checked).actions.route,route=groupRoutePreview(checked.world,destination),now=arrivalChoices(checked,destination).find(c=>c.id===arrival);if(!permission.ok||!route.ok||!now||now.disabled||JSON.stringify(now.action)!==target||now.confirmAttack&&!choice.confirmAttack)throw Error('La route, la permission ou la cible a changé. Vérifiez à nouveau.');await send(checked.world.schemaVersion>=261?{type:'caravan-order',groupId:id,destination,action:now.action}:{type:'group-route',groupId:id,destination});groupDetail(id);})],()=>show(make())));
+  show(page('route-confirm','Confirmer le nouvel ordre',[r('route-result',tileLabel(destination),`${preview.route.length} cases · ${days(preview.durationCore)}`,choice.label),...provisionsRows(preview.provisions),...warning?[r('route-attack-warning','Confirmer l’attaque',warning)]:[]],[b('route-commit','Confirmer l’ordre',async()=>{const checked=snapshot(id),permission=facts(checked).actions.route,route=groupRoutePreview(checked.world,destination),now=arrivalChoices(checked,destination).find(c=>c.id===arrival);if(!permission.ok||!route.ok||!now||now.disabled||JSON.stringify(now.action)!==target||now.confirmAttack&&!choice.confirmAttack)throw Error('La route, la permission ou la cible a changé. Vérifiez à nouveau.');await send(routeCommand(checked.world.schemaVersion,id,destination,now.action));groupDetail(id);})],()=>show(make())));
  })],()=>groupDetail(id));};show(make());
 }
 function targetOrder(id:number,tile:number,key:string):void {
@@ -501,9 +603,9 @@ export function focusNativePaidAiSite298(siteId:number):void {
  const input=source(),site=input.worldSites263?.entries.find(s=>s.id===siteId);
  if(!site||!nativePaidAiSiteFacts298(site,effectiveCore297(input)))throw Error('La cache de cœur d’IA n’est plus dans ce dossier.');
  if(!input.planet||!planetTile(input.planet,site.tile))throw Error('La case réelle de cette cache est indisponible.');
- tab='maps';selectedTile=site.tile;rootPage();
+ tab='maps';nativeWorldChooseTile(site.tile);
 }
-function mapRows():NativeRow[]{
+function mapRows(inspected=selectedTile):NativeRow[]{
  const input=source(),registry=readMapRegistryState(input),rows:NativeRow[]=[];
  if(registry){rows.push(r('world-map-count','Cartes',`${registry.settlements} colonie(s) · plafond ${registry.maxSettlements}`,`${registry.maps.length} cartes conservées. Afficher une carte ne déplace personne.`));for(const map of registry.maps)rows.push(r(`map-${map.id}`,map.name,`${map.people} personne${map.people===1?'':'s'} · ${mapDisplayName({id:map.id,kind:map.kind,tile:null})}`,map.campPressure?`Prochain raid du camp dans ${days(map.campPressure.raidAtCore-input.tick*10)} · ${map.campPressure.raidsSent} raids déjà envoyés${map.campPressure.alert?' · alerte active':''}`:undefined,[
   b(`map-${map.id}-view`,map.active?'Carte active':'Afficher',()=>send({type:'map-view',mapId:map.id}),{active:map.active,disabled:!map.view.ok,hint:map.view.reason}),
@@ -512,14 +614,14 @@ function mapRows():NativeRow[]{
   b(`map-${map.id}-abandon`,'Abandonner',()=>{const fingerprint=JSON.stringify([map.abandonedPeople,map.groundItems,map.structures]);confirm(`abandon-${map.id}`,'Abandonner cette carte ?',[r('abandon-map',map.name),r('abandon-people','Personnes',map.abandonedPeople.map(p=>p.name).join(', ')||'Aucune'),r('abandon-goods','Biens laissés',`${map.groundItems} objets au sol · ${map.structures} structures`)],async()=>{const current=readMapRegistryState(source())?.maps.find(m=>m.id===map.id);if(!current?.abandon.ok||JSON.stringify([current.abandonedPeople,current.groundItems,current.structures])!==fingerprint)throw Error('Les propriétaires ou conséquences ont changé. Vérifiez à nouveau l’abandon.');await send({type:'map-abandon',mapId:map.id,confirm:true});});},{disabled:!map.abandon.ok,hint:map.abandon.reason}),
  ]));}
  const planet=input.planet;if(!planet){rows.push(r('world-adopt','Géographie historique',undefined,'Adopter le circuit existant conserve les propriétaires actuels.',[b('world-adopt-action','Ouvrir le globe',()=>send({type:'planet-adopt'}))]));return rows;}
- rows.push(numberRow('world-tile','Numéro de case à inspecter',selectedTile??planet.homeTile,n=>{selectedTile=n;rootPage();},0,planetTileCount(planet)-1));
- const tile=selectedTile??planet.homeTile,value=planetTile(planet,tile);if(value)rows.push(r('world-selected-tile',tileLabel(tile),'meanTemperature'in value?`${value.meanTemperature.toFixed(1)} °C`:'',`Voisines : ${value.neighbours.join(', ')}`,[b('world-plan-generic','Estimer un trajet',()=>itinerary()),...campaignUIFacts(input)?.groups.filter(g=>'members'in g.state).map(g=>b(`world-route-group-${g.id}`,`Destination caravane ${g.id}`,()=>routeEditor(g.id,tile)))??[]]));
+ rows.push(numberRow('world-tile','Numéro de case à inspecter',inspected??planet.homeTile,nativeWorldChooseTile,0,planetTileCount(planet)-1));
+ const tile=inspected??planet.homeTile,value=planetTile(planet,tile);if(value)rows.push(r('world-selected-tile',tileLabel(tile),'meanTemperature'in value?`${value.meanTemperature.toFixed(1)} °C`:'',`Voisines : ${value.neighbours.join(', ')}`,[b('world-plan-generic','Estimer un trajet',()=>itinerary()),...campaignUIFacts(input)?.groups.filter(g=>'members'in g.state).map(g=>b(`world-route-group-${g.id}`,`Destination caravane ${g.id}`,()=>routeEditor(g.id,tile)))??[]]));
  for(const settlement of input.worldFactions?.settlements??[]){
   const faction=input.worldFactions?.factions.find(f=>f.id===settlement.factionId)?.name,tile=tileLabel(settlement.tile);
-  rows.push({...r(`world-settlement-${settlement.id}`,settlement.name,faction,tile,[b(`world-settlement-${settlement.id}-inspect`,'Inspecter la case',()=>{selectedTile=settlement.tile;rootPage();})]),
+  rows.push({...r(`world-settlement-${settlement.id}`,settlement.name,faction,tile,[b(`world-settlement-${settlement.id}-inspect`,'Inspecter la case',()=>nativeWorldChooseTile(settlement.tile))]),
    hint:[settlement.name,tile,faction].filter(Boolean).join('\n')});
  }
- for(const site of input.worldSites263?.entries??[])rows.push(r(`world-site-${site.id}`,nativeWorldSiteLabel263(site,effectiveCore297(input)),tileLabel(site.tile),'closed'in site&&site.closed?'Site clos':undefined,[b(`world-site-${site.id}-inspect`,'Inspecter la case',()=>{selectedTile=site.tile;rootPage();})]));
+ for(const site of input.worldSites263?.entries??[])rows.push(r(`world-site-${site.id}`,nativeWorldSiteLabel263(site,effectiveCore297(input)),tileLabel(site.tile),'closed'in site&&site.closed?'Site clos':undefined,[b(`world-site-${site.id}-inspect`,'Inspecter la case',()=>nativeWorldChooseTile(site.tile))]));
  return rows;
 }
 function groupRows():NativeRow[]{
@@ -534,13 +636,13 @@ function groupRows():NativeRow[]{
 function factionRows():NativeRow[]{
  const registry=source().worldFactions;if(!registry)return [r('factions-empty','Cette partie ne possède pas de registre de factions.')];
  const rows:NativeRow[]=[];
- for(const faction of registry.factions.filter(f=>!f.hidden)){const relation=registry.relations.find(r=>r.aId===Math.min(faction.id,registry.playerFactionId)&&r.bId===Math.max(faction.id,registry.playerFactionId)),leader=registry.leaders.find(l=>l.factionId===faction.id);rows.push(r(`faction-${faction.id}`,faction.name,faction.id===registry.playerFactionId?'Votre faction':relation?`${relation.kind} · ${relation.goodwill>0?'+':''}${relation.goodwill}`:'Relation inconnue',`${faction.def}${leader?` · dirigeant ${leader.pawn.name}`:''}${faction.lifecycle259?.defeated?' · vaincue':''}`));for(const settlement of registry.settlements.filter(s=>s.factionId===faction.id))rows.push(r(`faction-settlement-${settlement.id}`,settlement.name,tileLabel(settlement.tile),undefined,[b(`faction-settlement-${settlement.id}-view`,'Inspecter la case',()=>{selectedTile=settlement.tile;changeTab('maps');})]));}
+ for(const faction of registry.factions.filter(f=>!f.hidden)){const relation=registry.relations.find(r=>r.aId===Math.min(faction.id,registry.playerFactionId)&&r.bId===Math.max(faction.id,registry.playerFactionId)),leader=registry.leaders.find(l=>l.factionId===faction.id);rows.push(r(`faction-${faction.id}`,faction.name,faction.id===registry.playerFactionId?'Votre faction':relation?`${relation.kind} · ${relation.goodwill>0?'+':''}${relation.goodwill}`:'Relation inconnue',`${faction.def}${leader?` · dirigeant ${leader.pawn.name}`:''}${faction.lifecycle259?.defeated?' · vaincue':''}`));for(const settlement of registry.settlements.filter(s=>s.factionId===faction.id))rows.push(r(`faction-settlement-${settlement.id}`,settlement.name,tileLabel(settlement.tile),undefined,[b(`faction-settlement-${settlement.id}-view`,'Inspecter la case',()=>{tab='maps';nativeWorldChooseTile(settlement.tile);})]));}
  return rows;
 }
 function update(next:NativeUiState,callbacks:NativeUiActions):void {
  state=next;actions=callbacks;const input=next.world??next.campaign,key=input?String(campaignUIFacts(input)?.campaignSeed??('seed'in input?input.seed:input.campaignSeed)):'none';
  if(campaignIdentity!==key||input&&input.tick<lastTick){campaignIdentity=key;scope=`${key}:${++scopeRevision}`;formation=undefined;selectedTile=undefined;}lastTick=input?.tick??-1;
- const jumpIdentity=[next.epoch,scope].join(':');if(worldJumpIdentity!==jumpIdentity){worldJumpIdentity=jumpIdentity;worldJumpKey='';}
+ const jumpIdentity=[next.epoch,scope].join(':');if(worldJumpIdentity!==jumpIdentity){worldJumpIdentity=jumpIdentity;worldJumpKey='';selectedObjects=[];}
 }
 export function syncNativeWorldState(next:NativeUiState,callbacks:NativeUiActions):void {
  const tick=(next.world??next.campaign)?.tick;
@@ -559,7 +661,7 @@ export function focusNativeCaravanTrade(next:NativeUiState,callbacks:NativeUiAct
  tab='groups';groupDetail(groupId);return true;
 }
 /** Globe selection and tile-list selection share the same native draft value. */
-export function nativeWorldChooseTile(tile:number):void {const planet=source().planet;if(!planet||!planetTile(planet,tile))throw Error('Cette case géographique n’existe pas.');selectedTile=tile;rootPage();}
+export function nativeWorldChooseTile(tile:number):void {const planet=source().planet;if(!planet||!planetTile(planet,tile))throw Error('Cette case géographique n’existe pas.');selectedObjects=[];selectedTile=tile;rootPage();}
 export function buildNativeWorld(next:NativeUiState,callbacks:NativeUiActions):NativePage {
  return liveWorldPage(buildNativeWorldPage(next,callbacks),next,callbacks,buildNativeWorld);
 }
@@ -605,22 +707,40 @@ function buildNativeWorldPage(next:NativeUiState,callbacks:NativeUiActions):Nati
  rows.push({id:'world-quickjump',label:'Aller à',region:'navigation',presentation:'record',compact:true,controls:[chooser,go]});
  }
  const preparation=state?.campProgress;if(preparation)rows.push(r('camp-preparation','Préparation de la carte locale',preparation.progress.phase,undefined,[b('camp-preparation-cancel','Annuler la préparation',()=>{if(!actions?.cancelCampEntry)throw Error('L’annulation de cette préparation est indisponible.');return actions.cancelCampEntry(preparation.id,preparation.groupId);},{disabled:!actions?.cancelCampEntry})]));
- const section=tab==='maps'?mapRows():tab==='groups'?groupRows():tab==='individual'?individualRows():factionRows();
  const inspection=(row:NativeRow)=>row.id==='world-tile'||row.id==='world-selected-tile';
- rows.push(...section.filter(inspection),...section.filter(row=>!inspection(row)));
  const input=source(),planet=input.planet,geography=tab==='maps'&&planet?.revision===3?planetGeography256(planet):undefined;
  let visual:NativePage['visual'];
  if(geography&&planet){
   const campaign=campaignUIFacts(input),factions=input.worldFactions;
-  const markers:NonNullable<NativePage['visual']>['markers']=[
-   ...(campaign?.maps??[]).flatMap(map=>map.tile===null?[]:[{tile:map.tile,label:mapDisplayName(map),color:map.selected?0xe5cc94:0x71958b}]),
-   ...(campaign?.groups??[]).flatMap(group=>group.tile===null?[]:[{tile:group.tile,label:groupDisplayLabel(group),color:campaign?.selectedGroupId===group.id?0xe5bc72:0xa66f5d}]),
-   ...(factions?.settlements??[]).filter(settlement=>factions?.factions.some(faction=>faction.id===settlement.factionId&&!faction.hidden)).map(settlement=>({tile:settlement.tile,label:settlement.name,color:0x8d7e9c})),
-   ...(input.worldSites263?.entries??[]).filter(site=>!('closed'in site)||!site.closed).map(site=>({tile:site.tile,label:nativeWorldSiteLabel263(site,effectiveCore297(input)),color:0xbb8792})),
+  const markers:NativeWorldMarker[]=[
+   ...(campaign?.groups??[]).flatMap(group=>group.tile===null?[]:[{key:`caravan:${group.id}`,kind:'caravan' as const,type:'caravan',id:group.id,tile:group.tile,label:groupDisplayLabel(group),color:0xa66f5d}]),
+   ...(campaign?.maps??[]).flatMap(map=>map.tile===null?[]:[{key:`map:${map.id}`,kind:'map' as const,type:`map:${map.kind}`,id:map.id,tile:map.tile,label:mapDisplayName(map),color:0x71958b}]),
+   ...(factions?.settlements??[]).filter(settlement=>factions?.factions.some(faction=>faction.id===settlement.factionId&&!faction.hidden)).map(settlement=>({key:`settlement:${settlement.id}`,kind:'settlement' as const,type:'settlement',id:settlement.id,tile:settlement.tile,label:settlement.name,color:0x8d7e9c})),
+   ...(input.worldSites263?.entries??[]).filter(site=>!('closed'in site)||!site.closed).map(site=>({key:`site:${site.id}`,kind:'site' as const,type:`site:${site.kind}`,id:site.id,tile:site.tile,label:nativeWorldSiteLabel263(site,effectiveCore297(input)),color:0xbb8792})),
   ];
-  visual={kind:'planet',surface:geography.surface,roads:geography.roads,selected:selectedTile??planet.homeTile,markers,onSelect:nativeWorldChooseTile};
+  const selection=selectedObjects.filter(key=>markers.some(marker=>marker.key===key));
+  if(selection.length!==selectedObjects.length)selectedObjects=selection;
+  const picked=markers.filter(marker=>selection.includes(marker.key));
+  for(const marker of picked){
+   const dossier=marker.kind==='caravan'?[b(`world-picked-${marker.key}-open`,'Dossier et actions',()=>groupDetail(marker.id))]:undefined;
+   rows.push(r(`world-picked-${marker.key}`,marker.label,tileLabel(marker.tile),undefined,dossier));
+   marker.color=0xe5bc72;
+  }
+  const selectedCaravans=availableGlobeCaravans(selection);
+  visual={kind:'planet',surface:geography.surface,roads:geography.roads,selected:picked.length===1?picked[0]!.tile:picked.length?null:selectedTile??planet.homeTile,
+   markers:picked.length?[...markers.filter(marker=>!selection.includes(marker.key)),...picked]:markers,onSelect:nativeWorldChooseTile,world:{markers,selection,
+    orderKey:selectedCaravans.length?`${worldJumpIdentity}:${selectedCaravans.map(group=>group.id).join(',')}`:undefined,
+    preview:tile=>globeRoutePreview(tile,selection),
+    onSelection:(keys,tile)=>{
+     if(keys.length===selectedObjects.length&&keys.every((key,index)=>key===selectedObjects[index])&&(tile===null||tile===selectedTile))return;
+     selectedObjects=keys;if(tile!==null)selectedTile=tile;rootPage();
+    },
+    onOrder:(tile,key,at,preview)=>globeOrderMenu(tile,markers.find(marker=>marker.key===key),at,preview),
+   }};
  }
- return {id:'world',title:'Monde',subtitle:'Les mêmes personnes et biens conservent leurs propriétaires pendant chaque voyage.',layout:'world',contentKey:JSON.stringify([scope,tab,selectedTile??planet?.homeTile??null]),rows,width:1120,height:740,visual,onClose:()=>void callbacks.panel(null)};
+ const section=tab==='maps'?mapRows(visual?.selected??selectedTile):tab==='groups'?groupRows():tab==='individual'?individualRows():factionRows();
+ rows.push(...section.filter(inspection),...section.filter(row=>!inspection(row)));
+ return {id:'world',title:'Monde',subtitle:'Glisser pour sélectionner · Clic droit pour les ordres · Bouton du milieu pour tourner',layout:'world',contentKey:JSON.stringify([scope,tab,selectedTile??planet?.homeTile??null,selectedObjects]),rows,width:1120,height:740,visual,onClose:()=>void callbacks.panel(null)};
 }
 type NativeFactionRegistry=NonNullable<CampaignUIState['worldFactions']>;
 type NativeFaction=NativeFactionRegistry['factions'][number];
@@ -667,7 +787,7 @@ function factionDossierPage(next:NativeUiState,callbacks:NativeUiActions,id:numb
   rows.push({...r('faction-settlement-'+target.id,settlement.name,tileLabel(target.tile),access.ok?(access.canTrade?'Commerce admissible à destination.':'Commerce indisponible à destination.'):access.reason,[b('faction-settlement-'+target.id+'-view','Inspecter la case',factionBrowserGuard(next,callbacks,fresh=>{
    const current=(fresh.world??fresh.campaign)?.worldFactions,owner=current?.factions.find(value=>value.id===id&&!value.hidden),actual=current?.settlements.find(value=>value.id===target.id);
    if(!owner||!actual||actual.factionId!==target.factionId||actual.tile!==target.tile)return;
-   selectedTile=actual.tile;changeTab('maps');
+   tab='maps';nativeWorldChooseTile(actual.tile);
   }))]),presentation:'record',compact:true});
  }
  if(!settlements.length)rows.push({id:'faction-detail-no-settlements',label:'Aucun établissement enregistré.',presentation:'plain',compact:true});
