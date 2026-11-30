@@ -26,7 +26,7 @@ export function initializeTelevisionRecreation(w:World):void {
 /** Shared with the snapshot reader. Checks the durable content only, leaving
  * power topology, mutable visibility and runtime eligibility to their owners. */
 export function validTelevisionState(w:World,version:number):boolean {
-  const research=w.research,entry=research?.tubeTelevision,active=research?.project==='tube-television',unlocked=entry?.completedAt!==undefined;
+  const research=w.research,entry=research?.tubeTelevision,active=research?.project==='tube-television',unlocked=version>=388||entry?.completedAt!==undefined;
   if((entry!==undefined||active)&&(version<190||!progress(entry,TUBE_TELEVISION_RESEARCH_COST,w.tick,active)
     ||!progress(research?.complexFurniture,COMPLEX_FURNITURE_RESEARCH_COST,w.tick)||research?.complexFurniture?.completedAt===undefined))return false;
   const building=(s:Structure,packed=false):boolean=>s.kind!=='tube-television'||version>=190&&(unlocked||!packed&&developerResearchPlacement381(w,s))&&s.material==='steel'&&s.footprint==='standard'

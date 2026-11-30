@@ -25,7 +25,6 @@ import {importRwsWorldQuests} from './import-world-quests.ts';
 import {importActiveJobs} from './import-active-jobs.ts';
 import {importRwsDesignations} from './import-designations.ts';
 import {auditImportedReservations} from './import-reservation-audit.ts';
-import {captureDeveloperImport381} from './developer-test-import.ts';
 import {importAnimalJobs} from './import-animal-jobs.ts';
 import {importAnimalDesignations} from './import-animal-jobs.ts';
 import {importRwsCorpses} from './import-corpses.ts';
@@ -82,8 +81,6 @@ import {createGeographicSiteClimate256,climateDate} from '../../sim/site-climate
 import type {CoreFactionNames} from '../../sim/world-faction-core-names.ts';
 
 export interface ConvertOptions {
- /** Only the separate, explicitly enabled developer-test import path. */
- developerTest?:boolean;
  /** Rebuild the save's planet and place the colony on its tile (default true). */
  planet?:boolean;
  /** Called at the start of each conversion stage (progress display); the long
@@ -150,7 +147,7 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  stage('zones');importZones(ctx);
  importAllowedAreas(ctx);
  stage('research');importResearch(ctx);
- importProductionBills(ctx,options.developerTest===true);
+ importProductionBills(ctx);
  importHaulDesignations(ctx);
  importUnfinishedWorks(ctx);
  importConstructionPlans(ctx);
@@ -163,10 +160,6 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  finalizeRwsClock(ctx);
  importRwsWorldQuests(ctx);
  const conversion:RwsConversion={world:w,notes,planetMode:base.planetMode,thingIds:ctx.thingIds};
- // Strict task-domain validation must see genuine evidence for the other
- // already installed test bills; they must not invalidate an unrelated
- // UNLOCKED task. This never grants research or an active locked task.
- if(options.developerTest===true)captureDeveloperImport381(conversion,false);
  importAnimalDesignations(ctx);
  importActiveJobs(ctx);
  importAnimalJobs(ctx);
@@ -175,9 +168,6 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  // These normal command APIs restore the source intent, not new player
  // actions. Their temporary command log must not masquerade as history.
  w.events=[];
- // The explicit outer entry point separately admits & labels the final
- // candidate, after checking its ordinary validation would still refuse it.
- if(options.developerTest===true){delete w.developerTest381;delete w.developerPlacements381;}
  return conversion;
 }
 

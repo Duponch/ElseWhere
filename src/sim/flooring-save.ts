@@ -8,7 +8,7 @@ import type { World } from './types.ts';
 export function validateFlooring(w:World,version:number):string[] {
   const errors:string[]=[],plans=new Set<number>(),terrainMeta={schemaVersion:version,site:w.site};
   for(let i=0;i<w.tiles.length;i++){
-    const actual=w.tiles[i]!,tile=actual.collapsedRock?excavatedCollapsedRock256(actual):actual;if(tile.floor!==undefined&&(version<89||!floorAvailable(tile.floor,version)||tile.floor==='sterile-tile'&&(version<211||!sterileMaterialsUnlocked(w))||!terrainRetainsFloor(tile,terrainMeta)&&!developerFloorException381(w,i,tile)))errors.push('Invalid constructed floor.');
+    const actual=w.tiles[i]!,tile=actual.collapsedRock?excavatedCollapsedRock256(actual):actual;if(tile.floor!==undefined&&(version<89||!floorAvailable(tile.floor,version)||tile.floor==='sterile-tile'&&(version<211||version<388&&!sterileMaterialsUnlocked(w))||!terrainRetainsFloor(tile,terrainMeta)&&!developerFloorException381(w,i,tile)))errors.push('Invalid constructed floor.');
   }
   for(const job of w.jobs){
     if(job.kind!=='lay-floor'&&job.kind!=='remove-floor'){if(job.floor!==undefined)errors.push('Unexpected floor target.');continue;}

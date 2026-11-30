@@ -1,5 +1,6 @@
 import {describe,expect,it,vi} from 'vitest';
 import {applyCommand,deserializeWorld,serializeWorld} from '../src/sim/index';
+import {SCHEMA_VERSION} from '../src/sim/types';
 import {crashlandedProfile} from '../src/sim/game-profile';
 import {enableCassandraRaids} from '../src/sim/cassandra-raids';
 import {adoptFluIncidents} from '../src/sim/flu-incidents';
@@ -44,8 +45,8 @@ it('validates schema 386 before the number-only migration and grants no letter c
  delete oldLetter.offer;
  delete oldLetter.mapId;
  const migrated=deserializeWorld(JSON.stringify(future));
- expect(migrated.schemaVersion).toBe(387);
- expect(JSON.parse(serializeWorld(migrated))).toEqual({...future,schemaVersion:387});
+ expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+ expect(JSON.parse(serializeWorld(migrated))).toEqual({...future,schemaVersion:SCHEMA_VERSION});
 });
 
 describe('letters with an actual decision',()=>{

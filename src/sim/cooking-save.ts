@@ -18,7 +18,6 @@ import { isCremationRecipe,cremationIngredientAllowed,validCremationIngredients 
 import { isMechSalvageRecipe } from './mechanoid-salvage.ts';
 import { isKibbleRecipe,validKibbleIngredients,kibbleOutputUnits } from './fodder-recipes.ts';
 import { isSmeltingRecipe,smeltingIngredientAllowed,validSmeltingProduct } from './smelting-rules.ts';
-import { packagedSurvivalMealsUnlocked } from './research.ts';
 import {isArtRecipe,artWorkTotal,isArtMaterial} from './art-rules.ts';
 import {furnitureSlot} from './furniture-haul-rules.ts';
 import { storageConditionAccepts } from './storage-condition.ts';
@@ -26,7 +25,7 @@ import { V91_ITEM_IDS,V190_ITEM_IDS } from './biome-items.ts';
 import { V120_ANIMAL_PRODUCT_ITEMS } from './animal-product-items.ts';
 import { V219_ITEM_IDS } from './items.ts';
 import { isComponentRecipe,isFlakRecipe,flakWorkpiece,isGunRecipe, isTailoring, unfinishedItem, stationAccepts, PRODUCTION_RECIPES, productionWorkTotal, legacyProductionTicks, stationRecipe, taskRecipe, taskWork, isRecipeProduct, blockFor, validSurvivalMealIngredients, validFineMealIngredients, validFineMealBulkIngredients, validLavishMealIngredients, validLavishMealBulkIngredients, validVegetarianFineMealIngredients, validVegetarianFineMealBulkIngredients, validCarnivoreFineMealIngredients, validCarnivoreFineMealBulkIngredients, validVegetarianLavishMealIngredients, validVegetarianLavishMealBulkIngredients, validCarnivoreLavishMealIngredients, validCarnivoreLavishMealBulkIngredients, type ProductionIngredient, type StoneIngredient } from './production-recipes.ts';
-import { productionResearchUnlocked,productionWorkerQualified,validAdvancedComponentIngredients,validFlakIngredients,validGunIngredients } from './machining.ts';
+import { existingProductionAllowed,productionWorkerQualified,validAdvancedComponentIngredients,validFlakIngredients,validGunIngredients } from './machining.ts';
 import { isBiofuelRecipe,validBiofuelIngredients,validMedicineIngredients } from './production-recipes.ts';
 import { fuelStationReserved } from './fuel.ts';
 import { ticksUntilRot } from './food-preservation.ts';
@@ -55,16 +54,16 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
     if(!int(p.priorities.cook,0,4))errors.push('Invalid cooking priority.');
     if(p.cooking===null)continue;
     const c=p.cooking;
-    if(isSmithingRecipe267(c?.recipe)&&(!smithingRecipeAvailable267(c.recipe,version)||!productionResearchUnlocked(w,c.recipe)||c.phase!=='output'&&!productionWorkerQualified(p,c.recipe))){errors.push('Unavailable smithing production.');continue;}
+    if(isSmithingRecipe267(c?.recipe)&&(!smithingRecipeAvailable267(c.recipe,version)||!existingProductionAllowed(w,c.recipe)||c.phase!=='output'&&!productionWorkerQualified(p,c.recipe))){errors.push('Unavailable smithing production.');continue;}
     if(c?.recipe==='smelt-apparel'&&!isSchema267OrLater(version)){errors.push('Future apparel smelting production.');continue;}
     if(c?.recipe==='brew-wort'&&version<265){errors.push('Future wort production.');continue;}
     if(isBurnApparelRecipe(c?.recipe)&&(version<251||!['gather','work'].includes(c.phase)||c.productId!==null||c.storageId!==null||Object.hasOwn(c,'storageQuantity')||Object.hasOwn(c,'workTicks'))){errors.push('Invalid or future apparel-burning production.');continue;}
-    if(isPemmicanRecipe(c?.recipe)&&(version<248||c.phase==='interrupted'||!productionResearchUnlocked(w,c.recipe))){errors.push('Invalid or future pemmican production.');continue;}
+    if(isPemmicanRecipe(c?.recipe)&&(version<248||c.phase==='interrupted'||!existingProductionAllowed(w,c.recipe))){errors.push('Invalid or future pemmican production.');continue;}
     if(isKibbleRecipe(c?.recipe)&&(version<227||c.phase==='interrupted')){errors.push('Invalid or future kibble production.');continue;}
-    if(isCremationRecipe(c?.recipe)&&(version<225||c.phase==='output'||c.productId!==null||c.storageId!==null||Object.hasOwn(c,'storageQuantity')||Object.hasOwn(c,'workTicks')||!productionResearchUnlocked(w,c.recipe))){errors.push('Invalid or future cremation production.');continue;}
-    if(isSmeltingRecipe(c?.recipe)&&(version<222||c.phase==='interrupted'||!productionResearchUnlocked(w,c.recipe))){errors.push('Invalid or future smelting production.');continue;}
-    if(isBiofuelRecipe(c?.recipe)&&(version<218||!productionResearchUnlocked(w,c.recipe)||c.phase==='interrupted')){errors.push('Invalid or future biofuel production.');continue;}
-    if(c?.recipe==='make-emp-launcher'&&(version<208||!productionResearchUnlocked(w,c.recipe))){errors.push('Invalid or future EMP production.');continue;}
+    if(isCremationRecipe(c?.recipe)&&(version<225||c.phase==='output'||c.productId!==null||c.storageId!==null||Object.hasOwn(c,'storageQuantity')||Object.hasOwn(c,'workTicks')||!existingProductionAllowed(w,c.recipe))){errors.push('Invalid or future cremation production.');continue;}
+    if(isSmeltingRecipe(c?.recipe)&&(version<222||c.phase==='interrupted'||!existingProductionAllowed(w,c.recipe))){errors.push('Invalid or future smelting production.');continue;}
+    if(isBiofuelRecipe(c?.recipe)&&(version<218||!existingProductionAllowed(w,c.recipe)||c.phase==='interrupted')){errors.push('Invalid or future biofuel production.');continue;}
+    if(c?.recipe==='make-emp-launcher'&&(version<208||!existingProductionAllowed(w,c.recipe))){errors.push('Invalid or future EMP production.');continue;}
     const medicine=c?.recipe==='make-medicine';
     if(medicine&&(version<206||!record(c)||Object.keys(c).some(key=>!taskKeys.has(key))||c.phase==='interrupted')){errors.push('Invalid or future medicine production.');continue;}
     if((isMechSalvageRecipe(c?.recipe)||c?.recipe==='cook-survival-meal'||c?.recipe==='fine-meal'||c?.recipe==='lavish-meal'||c?.recipe==='vegetarian-fine-meal'||c?.recipe==='carnivore-fine-meal'||c?.recipe==='vegetarian-lavish-meal'||c?.recipe==='cook-carnivore-lavish-meal'||c?.recipe==='cook-simple-meal-bulk'||c?.recipe==='cook-fine-meal-bulk'||c?.recipe==='cook-vegetarian-fine-meal-bulk'||c?.recipe==='cook-carnivore-fine-meal-bulk'||c?.recipe==='cook-lavish-meal-bulk'||c?.recipe==='cook-vegetarian-lavish-meal-bulk'||c?.recipe==='cook-carnivore-lavish-meal-bulk')&&c.phase==='interrupted'){errors.push('Meal has no resumable interrupted work.');continue;}
@@ -86,9 +85,9 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
   for(const p of w.pawns)if(p.cooking) {
     const c=p.cooking,station=w.structures.find(s=>s.id===c.stationId&&stationAccepts(s,taskRecipe(c))),bill=station?.bills?.find(b=>b.id===c.billId);
     if(!station||!bill||bill.recipe!==taskRecipe(c)||bill.suspended||storedPriority(p,taskWork(c))===0&&!(version>=20&&p.orders.active==='cook')||p.jobId!==null||p.haul!==null||p.need!==null){errors.push('Invalid cooking task ownership.');continue;}
-    if(c.recipe==='make-medicine'&&(!productionResearchUnlocked(w,c.recipe)||c.phase!=='output'&&!productionWorkerQualified(p,c.recipe)))errors.push('Unqualified medicine production.');
-    if(isBiofuelRecipe(c.recipe)&&!productionResearchUnlocked(w,c.recipe))errors.push('Unavailable biofuel production.');
-    if(isSmeltingRecipe(c.recipe)&&(!productionResearchUnlocked(w,c.recipe)||c.phase!=='output'&&!productionWorkerQualified(p,c.recipe)))errors.push('Unqualified smelting production.');
+    if(c.recipe==='make-medicine'&&(!existingProductionAllowed(w,c.recipe)||c.phase!=='output'&&!productionWorkerQualified(p,c.recipe)))errors.push('Unqualified medicine production.');
+    if(isBiofuelRecipe(c.recipe)&&!existingProductionAllowed(w,c.recipe))errors.push('Unavailable biofuel production.');
+    if(isSmeltingRecipe(c.recipe)&&(!existingProductionAllowed(w,c.recipe)||c.phase!=='output'&&!productionWorkerQualified(p,c.recipe)))errors.push('Unqualified smelting production.');
     const recipe=PRODUCTION_RECIPES[taskRecipe(c)],spot=cookingSpot(station),key=c.spot.z*w.width+c.spot.x;
     if(spot.x!==c.spot.x||spot.z!==c.spot.z||stations.has(station.id)||spots.has(key))errors.push('Invalid or duplicate cooking work spot.');
     stations.add(station.id);spots.add(key);
@@ -287,19 +286,19 @@ export function validateCookingBuildingRecords258(w:Pick<World,'schemaVersion'|'
     if(!recipe||version<32&&recipe==='stone-blocks'||version<72&&recipe==='tribalwear'||version<79&&recipe==='butcher-creature'||version<101&&s.kind==='machining-table'||version<104&&s.kind==='art-bench'||version<123&&s.kind==='fabrication-bench') {if(s.bills!==undefined)errors.push('Bills attached to a non-workstation.');continue;}
     if(!Array.isArray(s.bills)||s.bills.length>64){errors.push('Invalid workstation bills.');continue;}
     for(const b of s.bills) {
-      const originalTestBill=w.developerTest381===true&&developerBillPlacement381(w,s,b);
-      if(isSmithingRecipe267(b?.recipe)&&(!smithingRecipeAvailable267(b.recipe,version)||!productionResearchUnlocked(w,b.recipe)&&!originalTestBill)){errors.push('Unavailable smithing bill.');continue;}
+      const originalTestBill=version<388&&w.developerTest381===true&&developerBillPlacement381(w,s,b);
+      if(isSmithingRecipe267(b?.recipe)&&(!smithingRecipeAvailable267(b.recipe,version)||!existingProductionAllowed(w,b.recipe)&&!originalTestBill)){errors.push('Unavailable smithing bill.');continue;}
       if(b?.recipe==='smelt-apparel'&&!isSchema267OrLater(version)){errors.push('Future apparel smelting bill.');continue;}
       if(b?.recipe==='brew-wort'&&version<265){errors.push('Future wort bill.');continue;}
       if(isBurnApparelRecipe(b?.recipe)&&version<251){errors.push('Future apparel-burning bill.');continue;}
-      if(isPemmicanRecipe(b?.recipe)&&(version<248||!productionResearchUnlocked(w,b.recipe)&&!originalTestBill)){errors.push('Unavailable pemmican bill.');continue;}
+      if(isPemmicanRecipe(b?.recipe)&&(version<248||!existingProductionAllowed(w,b.recipe)&&!originalTestBill)){errors.push('Unavailable pemmican bill.');continue;}
       if(isKibbleRecipe(b?.recipe)&&version<227){errors.push('Future kibble bill.');continue;}
-      if(isCremationRecipe(b?.recipe)&&(version<225||!productionResearchUnlocked(w,b.recipe)&&!originalTestBill)){errors.push('Unavailable cremation bill.');continue;}
-      if(isSmeltingRecipe(b?.recipe)&&(version<222||!productionResearchUnlocked(w,b.recipe)&&!originalTestBill)){errors.push('Unavailable smelting bill.');continue;}
-      if(isBiofuelRecipe(b?.recipe)&&(version<218||!productionResearchUnlocked(w,b.recipe)&&!originalTestBill)){errors.push('Unavailable biofuel bill.');continue;}
-      if(b?.recipe==='make-medicine'&&(version<206||!productionResearchUnlocked(w,b.recipe)&&!originalTestBill)){errors.push('Unavailable medicine bill.');continue;}
+      if(isCremationRecipe(b?.recipe)&&(version<225||!existingProductionAllowed(w,b.recipe)&&!originalTestBill)){errors.push('Unavailable cremation bill.');continue;}
+      if(isSmeltingRecipe(b?.recipe)&&(version<222||!existingProductionAllowed(w,b.recipe)&&!originalTestBill)){errors.push('Unavailable smelting bill.');continue;}
+      if(isBiofuelRecipe(b?.recipe)&&(version<218||!existingProductionAllowed(w,b.recipe)&&!originalTestBill)){errors.push('Unavailable biofuel bill.');continue;}
+      if(b?.recipe==='make-medicine'&&(version<206||!existingProductionAllowed(w,b.recipe)&&!originalTestBill)){errors.push('Unavailable medicine bill.');continue;}
       if(version<197&&record(b)&&record(b.filters)&&Object.keys(b.filters).some(key=>V219_ITEM_IDS.some(item=>item===key))){errors.push('Future mechanical carcass bill filter.');continue;}
-      if(!record(b)||!int(b.id,1,w.nextId-1)||!stationAccepts(s,b.recipe)||version<194&&(isMechSalvageRecipe(b.recipe)||Object.hasOwn(b.filters??{},'scyther-corpse'))||b.recipe==='cook-survival-meal'&&(version<188||!packagedSurvivalMealsUnlocked(w)&&!originalTestBill)||version<152&&b.recipe==='fine-meal'||version<154&&b.recipe==='lavish-meal'||version<155&&b.recipe==='vegetarian-fine-meal'||version<156&&b.recipe==='carnivore-fine-meal'||version<157&&b.recipe==='vegetarian-lavish-meal'||version<159&&b.recipe==='cook-carnivore-lavish-meal'||version<160&&b.recipe==='cook-simple-meal-bulk'||version<161&&b.recipe==='cook-fine-meal-bulk'||version<162&&b.recipe==='cook-vegetarian-fine-meal-bulk'||version<163&&b.recipe==='cook-carnivore-fine-meal-bulk'||version<164&&b.recipe==='cook-lavish-meal-bulk'||version<165&&b.recipe==='cook-vegetarian-lavish-meal-bulk'||version<166&&b.recipe==='cook-carnivore-lavish-meal-bulk'||version<101&&isGunRecipe(b.recipe)||version<104&&isArtRecipe(b.recipe)||version<109&&isFlakRecipe(b.recipe)||version<141&&b.recipe==='make-flak-helmet'||version<148&&b.recipe==='make-recon-helmet'||version<241&&b.recipe==='make-recon-armor'||version<245&&b.recipe==='tuque'||version<123&&b.recipe==='make-component'||version<139&&b.recipe==='make-advanced-component'||!validBillSettings(b,b.recipe,version)||Object.hasOwn(b.filters??{},'fine-meal')||Object.hasOwn(b.filters??{},'lavish-meal')||Object.hasOwn(b.filters??{},'vegetarian-fine-meal')||Object.hasOwn(b.filters??{},'carnivore-fine-meal')||Object.hasOwn(b.filters??{},'vegetarian-lavish-meal')||Object.hasOwn(b.filters??{},'carnivore-lavish-meal')||version<148&&Object.keys(b.filters??{}).some(i=>i==='recon-helmet'||i==='unfinished-recon-helmet')||version<178&&Object.keys(b.filters??{}).some(i=>V190_ITEM_IDS.includes(i))||version<120&&Object.keys(b.filters??{}).some(i=>V120_ANIMAL_PRODUCT_ITEMS.includes(i))||version<91&&Object.keys(b.filters??{}).some(i=>V91_ITEM_IDS.includes(i))||version<79&&b.filters&&Object.hasOwn(b.filters,'hare-meat')||version<84&&b.filters&&['potato','corn'].some(i=>Object.hasOwn(b.filters,i)))errors.push('Invalid cooking bill.');
+      if(!record(b)||!int(b.id,1,w.nextId-1)||!stationAccepts(s,b.recipe)||version<194&&(isMechSalvageRecipe(b.recipe)||Object.hasOwn(b.filters??{},'scyther-corpse'))||b.recipe==='cook-survival-meal'&&(version<188||!existingProductionAllowed(w,b.recipe)&&!originalTestBill)||version<152&&b.recipe==='fine-meal'||version<154&&b.recipe==='lavish-meal'||version<155&&b.recipe==='vegetarian-fine-meal'||version<156&&b.recipe==='carnivore-fine-meal'||version<157&&b.recipe==='vegetarian-lavish-meal'||version<159&&b.recipe==='cook-carnivore-lavish-meal'||version<160&&b.recipe==='cook-simple-meal-bulk'||version<161&&b.recipe==='cook-fine-meal-bulk'||version<162&&b.recipe==='cook-vegetarian-fine-meal-bulk'||version<163&&b.recipe==='cook-carnivore-fine-meal-bulk'||version<164&&b.recipe==='cook-lavish-meal-bulk'||version<165&&b.recipe==='cook-vegetarian-lavish-meal-bulk'||version<166&&b.recipe==='cook-carnivore-lavish-meal-bulk'||version<101&&isGunRecipe(b.recipe)||version<104&&isArtRecipe(b.recipe)||version<109&&isFlakRecipe(b.recipe)||version<141&&b.recipe==='make-flak-helmet'||version<148&&b.recipe==='make-recon-helmet'||version<241&&b.recipe==='make-recon-armor'||version<245&&b.recipe==='tuque'||version<123&&b.recipe==='make-component'||version<139&&b.recipe==='make-advanced-component'||!validBillSettings(b,b.recipe,version)||Object.hasOwn(b.filters??{},'fine-meal')||Object.hasOwn(b.filters??{},'lavish-meal')||Object.hasOwn(b.filters??{},'vegetarian-fine-meal')||Object.hasOwn(b.filters??{},'carnivore-fine-meal')||Object.hasOwn(b.filters??{},'vegetarian-lavish-meal')||Object.hasOwn(b.filters??{},'carnivore-lavish-meal')||version<148&&Object.keys(b.filters??{}).some(i=>i==='recon-helmet'||i==='unfinished-recon-helmet')||version<178&&Object.keys(b.filters??{}).some(i=>V190_ITEM_IDS.includes(i))||version<120&&Object.keys(b.filters??{}).some(i=>V120_ANIMAL_PRODUCT_ITEMS.includes(i))||version<91&&Object.keys(b.filters??{}).some(i=>V91_ITEM_IDS.includes(i))||version<79&&b.filters&&Object.hasOwn(b.filters,'hare-meat')||version<84&&b.filters&&['potato','corn'].some(i=>Object.hasOwn(b.filters,i)))errors.push('Invalid cooking bill.');
       else {if(ids.has(b.id))errors.push('Duplicate bill identity.');ids.add(b.id);}
     }
   }

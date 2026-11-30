@@ -75,7 +75,7 @@ export function validEmpProductionTransport(w:World,version?:number,packedRecord
 export function validEmpProductionTransport(w:Pick<World,'schemaVersion'|'research'|'tick'>&Partial<Pick<World,'phaseCore297'>>,version:number,packedRecords:readonly PackedFurniture[]):boolean;
 export function validEmpProductionTransport(w:World|Pick<World,'schemaVersion'|'research'|'tick'>&Partial<Pick<World,'phaseCore297'>>,version:number=w.schemaVersion,packedRecords?:readonly PackedFurniture[]):boolean {
   const local='structures'in w?w:undefined;if(!packedRecords&&!local)return false;
-  const allowed=version>=208&&microelectronicsUnlocked(w);
+  const allowed=version>=388||version>=208&&microelectronicsUnlocked(w);
   for(const station of packedRecords?packedRecords.map(p=>p.building):[...local!.structures,...(local!.packed??[]).map(p=>p.building)])for(const bill of station.bills??[])
     if(bill.recipe==='make-emp-launcher'&&(!allowed&&!(local?.developerTest381===true&&developerBillPlacement381(local,station,bill))||station.kind!=='machining-table'||!validBillSettings(bill,bill.recipe,version)))return false;
   if(packedRecords)return true;

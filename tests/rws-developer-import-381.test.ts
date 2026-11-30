@@ -3,16 +3,17 @@ import {afterEach,expect,test,vi} from 'vitest';
 import {captureDeveloperImport381} from '../src/import/rimworld/developer-test-import.ts';
 import {runRwsImport,handleRwsImportRequest,type RwsImportWorkerMessage} from '../src/import/rimworld/import-job.ts';
 import {ImportNotes} from '../src/import/rimworld/notes.ts';
-import {developerResearchPlacement381,developerBillPlacement381,validDeveloperPlacements381} from '../src/sim/developer-import-381.ts';
-import {deconstructionCamp} from './scenarios/deconstruction.ts';
+import {developerResearchPlacement381,validDeveloperPlacements381} from '../src/sim/developer-import-381.ts';
+import {deconstructionCamp,fixtureBuilding} from './scenarios/deconstruction.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 import {validateWorld,serializeWorld,deserializeWorld,serializeCampaignUnchecked,validateCampaignSchema380} from '../src/sim/serialization.ts';
 import {newBatteryState} from '../src/sim/power-battery.ts';
 import {newPowerState} from '../src/sim/power-rules.ts';
 import {reconcilePower} from '../src/sim/power.ts';
+import {initializeHydroponicBasin} from '../src/sim/hydroponics.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {researchUnlocked,researchCost} from '../src/sim/research.ts';
-import {newBuildingFuel} from '../src/sim/fuel.ts';
+import {pemmicanWorkshopV389} from './scenarios/pemmican-v389.ts';
 import {newCookingBill} from '../src/sim/cooking-bills.ts';
 import {productionResearchUnlocked} from '../src/sim/machining.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
@@ -32,12 +33,9 @@ function prepared(){
  return {w,index,conversion,battery,conduit};
 }
 
-test('only the exact original Core-placed records are admitted, without changing tiles or research, and both save and Full preserve them',()=>{
- const {w,conversion,battery}=prepared(),originalResearch=structuredClone(w.research),originalTiles=JSON.stringify(w.tiles);
- expect(validateWorld(w)).not.toEqual([]);
- const p=captureDeveloperImport381(conversion);
- expect(p.floors).toEqual([]);
- expect(p.buildings.find(row=>row.id===battery.id)?.research).toBe('batteries');
+test('an installed battery has ordinary owners and saves before research, while issuing a new design is refused',()=>{
+ const {w}=prepared(),originalResearch=structuredClone(w.research),originalTiles=JSON.stringify(w.tiles);
+ expect(w.developerPlacements381).toBeUndefined();
  expect(w.research).toEqual(originalResearch);
  expect(JSON.stringify(w.tiles)).toBe(originalTiles);
  expect(researchUnlocked(w,'batteries')).toBe(false);
@@ -49,13 +47,7 @@ test('only the exact original Core-placed records are admitted, without changing
  expect(decoder.adopt(structuredClone(encoder.encode(copy,0,0,true))).status).toBe('applied');
  expect(decoder.adopt(structuredClone(encoder.encode(copy,0,0,false))).status).toBe('applied');
  expect(applyCommand(copy,{type:'designate',kind:'battery',x:20,z:20,orientation:0,material:'steel'}).ok).toBe(false);
- const installed=copy.structures.find(s=>s.id===battery.id)!;
- expect(developerResearchPlacement381(copy,installed)).toBe(true);
- expect(developerResearchPlacement381(copy,{...installed})).toBe(false);
- const replaced={...installed,id:copy.nextId++};
- copy.structures=copy.structures.map(s=>s===installed?replaced:s);
- expect(developerResearchPlacement381(copy,replaced)).toBe(false);
- expect(validateWorld(copy)).not.toEqual([]);
+
 });
 
 test('normal schemas and missing or falsified exception records are refused; 380 normal migration creates no marker',()=>{
@@ -65,10 +57,12 @@ test('normal schemas and missing or falsified exception records are refused; 380
  expect(oldTest.developerPlacements381!.floors).toEqual([{index,terrain:'soft-sand',floor:'ancient-concrete'}]);
  const misindexed=structuredClone(oldTest);misindexed.developerPlacements381!.floors[0]!.index=index+1;
  expect(()=>deserializeWorld(serializeCampaignUnchecked(misindexed))).toThrow('Invalid version384 save');
+ const provedBattery=oldTest.structures.find(b=>b.kind==='battery')!;
+ expect(developerResearchPlacement381(oldTest,provedBattery)).toBe(true);
+ expect(developerResearchPlacement381(oldTest,{...provedBattery})).toBe(false);
  const oldRaw=serializeCampaignUnchecked(oldTest);
  expect(JSON.parse(serializeWorld(deserializeWorld(oldRaw)))).toEqual({...JSON.parse(oldRaw),schemaVersion:w.schemaVersion});
- captureDeveloperImport381(conversion);
- const original=deserializeWorld(serializeWorld(w));
+ const original=deserializeWorld(oldRaw);
  const missing=structuredClone(original);delete missing.developerTest381;
  expect(validDeveloperPlacements381(missing,381)).toBe(false);
  expect(validateWorld(missing)).not.toEqual([]);
@@ -86,79 +80,73 @@ test('normal schemas and missing or falsified exception records are refused; 380
  expect(migrated.developerPlacements381).toBeUndefined();
 });
 
-test('existing locked production bills keep their exact owner/settings, are not executed or duplicated, and become available only after real research',()=>{
- const w=deconstructionCamp();
- const makeStation=(x:number):Structure=>({id:w.nextId++,kind:'fueled-stove',x,z:5,orientation:0,footprint:'standard',material:'steel',fuel:newBuildingFuel('fueled-stove'),bills:[]});
- const first=makeStation(4),second=makeStation(12);
- const bill=newCookingBill(w.nextId++,'cook-survival-meal',w.schemaVersion);
- const pemmican=newCookingBill(w.nextId++,'make-pemmican',w.schemaVersion);
- first.bills!.push(bill,pemmican);w.structures.push(first,second);
- const p=w.pawns[0]!;p.priorities.cook=1;
- const conversion={world:w,notes:new ImportNotes(),planetMode:'none' as const,thingIds:new Map([['Stove_A',first.id],['Stove_B',second.id],['Bill_Core_1',bill.id],['Bill_Core_2',pemmican.id]])};
- expect(validateWorld(w)).not.toEqual([]);
- const provenance=captureDeveloperImport381(conversion);
- expect(provenance.bills?.map(b=>[b.id,b.recipe,b.station.id])).toEqual([[bill.id,bill.recipe,first.id],[pemmican.id,pemmican.recipe,first.id]]);
+test('an existing powered hydroponics basin is sown while its research is unfinished',()=>{
+ const w=deconstructionCamp(2);
+ for(const p of w.pawns){
+  p.priorities.grow=2;p.priorities.gather=2;
+  p.skills.plants={level:12,xp:0,dailyXp:0,passion:0};
+  p.schedule.fill('work');
+ }
+ const generator=fixtureBuilding(w,'wood-generator',12,13);
+ Object.assign(generator,{material:'steel',power:{on:true,parentId:null},fuel:{ticks:45000,burned:0,burnRemainder:0,autoRefuel:false}});
+ const basin=fixtureBuilding(w,'hydroponics-basin',16,16);
+ Object.assign(basin,{material:'steel',power:{on:false,parentId:null}});
+ initializeHydroponicBasin(w,basin);reconcilePower(w);
  expect(validateWorld(w)).toEqual([]);
- const original=serializeWorld(w),copy=deserializeWorld(original),station=copy.structures.find(s=>s.id===first.id)!;
- expect(serializeWorld(copy)).toBe(original);
- expect(developerBillPlacement381(copy,station,station.bills![0])).toBe(true);
- expect(productionResearchUnlocked(copy,bill.recipe)).toBe(false);
- expect(applyCommand(copy,{type:'bill-add',structureId:first.id,recipe:'cook-survival-meal'}).ok).toBe(false);
- expect(applyCommand(copy,{type:'bill-add',structureId:second.id,recipe:'make-pemmican'}).ok).toBe(false);
- expect(applyCommand(copy,{type:'designate',kind:'uninstall',x:first.x,z:first.z,orientation:0}).ok).toBe(false);
- expect(applyCommand(copy,{type:'install',structureId:first.id,x:20,z:20,orientation:0}).ok).toBe(false);
- const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();
- expect(dec.adopt(structuredClone(enc.encode(copy,0,0,true))).status).toBe('applied');
- for(let i=0;i<120;i++)stepWorld(copy);
- expect(copy.pawns.some(p=>p.cooking?.recipe==='cook-survival-meal'||p.cooking?.recipe==='make-pemmican')).toBe(false);
- expect(productionResearchUnlocked(copy,bill.recipe)).toBe(false);
- expect(validateWorld(copy)).toEqual([]);
- expect(dec.adopt(structuredClone(enc.encode(copy,0,1,false))).status).toBe('applied');
- // Same recipe on a copied bill with a fresh id, or same original bill on
- // a different station, has no provenance. Shape and global ID guards stay.
- const duplicated=deserializeWorld(original),dupStation=duplicated.structures.find(s=>s.id===first.id)!;
- dupStation.bills!.push({...dupStation.bills![0]!,id:duplicated.nextId++});
- expect(validateWorld(duplicated)).not.toEqual([]);
- expect(new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(duplicated,0,0,true))).status).toBe('resync');
- const moved=deserializeWorld(original),from=moved.structures.find(s=>s.id===first.id)!,to=moved.structures.find(s=>s.id===second.id)!;
- to.bills!.push(from.bills!.shift()!);
- expect(validateWorld(moved)).not.toEqual([]);
- const badRecipe=deserializeWorld(original),witness=badRecipe.developerPlacements381!.bills![0]!;
- witness.recipe='make-pemmican';
- expect(validateWorld(badRecipe)).not.toEqual([]);
- const noMarker=deserializeWorld(original);delete noMarker.developerTest381;delete noMarker.developerPlacements381;
- expect(validateWorld(noMarker)).not.toEqual([]);
- copy.research??={points:0,project:null};
- copy.research.packagedSurvivalMeals={points:researchCost('packaged-survival-meals'),completedAt:copy.tick};
- expect(productionResearchUnlocked(copy,bill.recipe)).toBe(true);
- expect(applyCommand(copy,{type:'bill-add',structureId:second.id,recipe:'cook-survival-meal'}).ok).toBe(true);
- expect(validateWorld(copy)).toEqual([]);
+ for(let i=0;i<1500&&w.resources.filter(r=>r.kind==='rice').length<4;i++)stepWorld(w);
+ expect(w.resources.filter(r=>r.kind==='rice')).toHaveLength(4);
+ expect(researchUnlocked(w,'hydroponics')).toBe(false);
+ expect(validateWorld(w)).toEqual([]);
 },30000);
 
-test('the dedicated workstation verifier also preserves a locked existing EMP-launcher bill, not new recipes or workpieces',()=>{
+test('a native existing bill runs before research, reloads mid-work, and cannot be added by command',()=>{
+ const fixture=pemmicanWorkshopV389(),w=fixture.world,p=w.pawns[0]!;
+ const station=w.structures.find(s=>s.id===fixture.stationId)!;
+ const bill=newCookingBill(w.nextId++,'make-pemmican',w.schemaVersion);
+ bill.mode='times';bill.target=1;
+ station.bills!.push(bill);
+ expect(w.developerTest381).toBeUndefined();
+ expect(productionResearchUnlocked(w,bill.recipe)).toBe(false);
+ expect(applyCommand(w,{type:'bill-add',structureId:station.id,recipe:bill.recipe}).ok).toBe(false);
+ const old={...w,schemaVersion:387} as unknown as World;
+ expect(()=>deserializeWorld(serializeCampaignUnchecked(old))).toThrow('Invalid version387 save');
+ captureDeveloperImport381({world:old,thingIds:new Map([['Station',station.id],['Bill',bill.id]]),notes:new ImportNotes(),planetMode:'none'});
+ const oldRaw=serializeCampaignUnchecked(old);
+ expect(JSON.parse(serializeWorld(deserializeWorld(oldRaw)))).toEqual({...JSON.parse(oldRaw),schemaVersion:w.schemaVersion});
+ const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();
+ expect(dec.adopt(structuredClone(enc.encode(w,0,0,true))).status).toBe('applied');
+ for(let i=0;i<1000&&!(p.cooking?.phase==='work'&&p.cooking.progress>0);i++)stepWorld(w);
+ expect(p.cooking?.phase).toBe('work');
+ const raw=serializeWorld(w),reloaded=deserializeWorld(raw);
+ expect(serializeWorld(reloaded)).toBe(raw);
+ for(let i=0;i<1000&&!w.piles.some(p=>p.item==='pemmican'&&p.owner.type==='ground');i++)stepWorld(w);
+ expect(w.piles.find(p=>p.item==='pemmican'&&p.owner.type==='ground')?.quantity).toBe(16);
+ stepWorld(reloaded,w.tick-reloaded.tick);
+ expect(serializeWorld(reloaded)).toBe(serializeWorld(w));
+ expect(productionResearchUnlocked(w,bill.recipe)).toBe(false);
+ expect(dec.adopt(structuredClone(enc.encode(w,0,1,false))).status).toBe('applied');
+},30000);
+
+test('the dedicated workstation verifier admits an existing EMP-launcher bill and guards original identities',()=>{
  const w=deconstructionCamp(),station:Structure={id:w.nextId++,kind:'machining-table',x:5,z:5,orientation:0,footprint:'standard',material:'steel',power:newPowerState('machining-table'),bills:[]};
  const b=newCookingBill(w.nextId++,'make-emp-launcher',w.schemaVersion);station.bills!.push(b);w.structures.push(station);reconcilePower(w);
- expect(validateWorld(w)).not.toEqual([]);
- captureDeveloperImport381({world:w,planetMode:'none',notes:new ImportNotes(),thingIds:new Map([['TableMachining1',station.id],['Bill_Core_EMP',b.id]])});
- expect(w.developerPlacements381?.bills?.map(b=>b.recipe)).toEqual(['make-emp-launcher']);
  expect(validateWorld(w)).toEqual([]);
  const copy=deserializeWorld(serializeWorld(w));
  expect(productionResearchUnlocked(copy,b.recipe)).toBe(false);
  expect(applyCommand(copy,{type:'bill-add',structureId:station.id,recipe:b.recipe}).ok).toBe(false);
  expect(new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(copy,0,0,true))).status).toBe('applied');
  const imported=copy.structures.find(s=>s.id===station.id)!;
- imported.bills!.push(newCookingBill(copy.nextId++,b.recipe,copy.schemaVersion));
+ imported.bills!.push(structuredClone(imported.bills![0]!));
  expect(validateWorld(copy)).not.toEqual([]);
 });
 
-test('the drug lab checkpoint recognizes both Core penoxycyline recipes only with unlocked research or original test-bill evidence',()=>{
+test('the drug lab checkpoint recognizes existing penoxycyline bills before research',()=>{
  const w=deconstructionCamp(),station:Structure={id:w.nextId++,kind:'drug-lab',x:5,z:5,orientation:0,footprint:'standard',material:'steel',bills:[]};
  const b=newCookingBill(w.nextId++,'make-penoxycyline',w.schemaVersion),bulk=newCookingBill(w.nextId++,'make-penoxycyline-bulk',w.schemaVersion);
  station.bills!.push(b,bulk);w.structures.push(station);reconcilePower(w);
- const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),admission=()=>decoder.adopt(structuredClone(encoder.encode(w,0,0,true)));
- expect(admission().status).toBe('resync');
- captureDeveloperImport381({world:w,planetMode:'none',notes:new ImportNotes(),thingIds:new Map([['DrugLab1',station.id],['Bill_Core1',b.id],['Bill_Core2',bulk.id]])});
  expect(validateWorld(w)).toEqual([]);
+ const admission=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,0,true)));
+ expect(admission.status,admission.status==='resync'?admission.reason:undefined).toBe('applied');
  const copy=deserializeWorld(serializeWorld(w));
  expect(new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(copy,0,0,true))).status).toBe('applied');
  expect(productionResearchUnlocked(copy,b.recipe)).toBe(false);
@@ -177,7 +165,7 @@ test('the explicit import Worker request marks test campaigns; the actual simula
  expect(normal.status).toBe('converted');
  if(normal.status!=='converted')return;
  expect(JSON.parse(normal.save).developerTest381).toBeUndefined();
- expect(deserializeWorld(normal.save).structures.find(s=>s.kind==='campfire')?.bills).toEqual([]);
+ expect(deserializeWorld(normal.save).structures.find(s=>s.kind==='campfire')?.bills?.map(b=>[b.recipe,b.target])).toEqual([['make-pemmican',9]]);
  const messages:RwsImportWorkerMessage[]=[];
  await handleRwsImportRequest({type:'import',file:new Blob([source]),developerTest:true},m=>messages.push(m));
  const result=messages.find(m=>m.type==='done');
@@ -188,8 +176,8 @@ test('the explicit import Worker request marks test campaigns; the actual simula
  expect(imported.developerTest381).toBe(true);
  const station=imported.structures.find(s=>s.kind==='campfire')!;
  expect(station.bills?.map(b=>[b.recipe,b.target])).toEqual([['make-pemmican',9]]);
- expect(imported.developerPlacements381?.bills).toHaveLength(1);
- expect(developerBillPlacement381(imported,station,station.bills![0])).toBe(true);
+ expect(imported.developerPlacements381).toBeUndefined();
+ expect(productionResearchUnlocked(imported,station.bills![0]!.recipe)).toBe(false);
  setDevSession(false,false);vi.stubGlobal('setInterval',()=>1);
  const packets:Response[]=[],scope={onmessage:undefined as unknown as (event:MessageEvent<Request>)=>void};
  startSimulationWorker(scope as unknown as DedicatedWorkerGlobalScope,message=>packets.push(structuredClone(message) as Response));

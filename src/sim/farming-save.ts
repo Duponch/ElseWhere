@@ -49,7 +49,7 @@ export function validateHydroponics(world:World,version:number,powerTopology?:Po
   if(raw.packed!==undefined&&!Array.isArray(raw.packed)||packed.some(p=>!record(p)||!record(p.building)||!record(p.owner)))errors.push('Invalid hydroponics ownership collections.');
   if(hasPacked||jobs.some(j=>{if(!record(j)||(j.kind!=='install'&&j.kind!=='uninstall'))return false;const target=j.furniture;
     return record(target)&&(target.kind==='hydroponics-basin'||basins.some(b=>b.id===target.structureId));}))errors.push('Hydroponics basins cannot be packed or installed.');
-  if((!record(progress)||progress.points!==HYDROPONICS_RESEARCH_COST||!integer(progress.completedAt,0,world.tick))&&
+  if(version<388&&(!record(progress)||progress.points!==HYDROPONICS_RESEARCH_COST||!integer(progress.completedAt,0,world.tick))&&
     (plans.length||referenced||(world.developerTest381===true?basins.some(b=>!developerResearchPlacement381(world,b)):basins.length)))errors.push('Locked hydroponics basin.');
   const basinById=new Map<number,Record<string,unknown>>(),geometry=new Map<number,number[]>();
   for(const b of [...basins,...plans]){

@@ -43,7 +43,7 @@ export function validNutrientPasteTransport(w:World,version:number,powerTopology
     }
     if(Object.hasOwn(w.research??{},'nutrientPaste')&&(!obj(research)||!keys(research,['points'],['completedAt'])||!int(research.points,0,NUTRIENT_PASTE_RESEARCH_COST)
       ||(Object.hasOwn(research,'completedAt')? !int(research.completedAt,0,w.tick)||research.points!==NUTRIENT_PASTE_RESEARCH_COST||w.research?.project==='nutrient-paste':research.points===NUTRIENT_PASTE_RESEARCH_COST)))return false;
-    if(w.research?.project==='nutrient-paste'&&!research||content.some(s=>s&&newKinds.includes(s.kind))&&!nutrientPasteUnlocked(w)||packs.some(p=>newKinds.includes(p.building.kind)))return false;
+    if(w.research?.project==='nutrient-paste'&&!research||version<388&&content.some(s=>s&&newKinds.includes(s.kind))&&!nutrientPasteUnlocked(w)||packs.some(p=>newKinds.includes(p.building.kind)))return false;
     if(validatePower(w,version,'nutrient-paste-dispenser',powerTopology).length)return false;
     for(const s of [...w.structures,...w.jobs])if(newKinds.includes(s.kind)){
       if(s.material!=='steel'||s.footprint!=='standard'||!int(s.orientation,0,3))return false;

@@ -10,6 +10,7 @@ import {createHash} from 'node:crypto';
 import {readRwsSave,type RwsSave} from '../src/import/rimworld/rws-save.ts';
 import {convertRwsSave,type RwsConversion} from '../src/import/rimworld/convert.ts';
 import {captureDeveloperImport381} from '../src/import/rimworld/developer-test-import.ts';
+import {productionResearchUnlocked} from '../src/sim/machining.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {stepWorld} from '../src/sim/engine.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
@@ -88,7 +89,8 @@ function census(w:World,conversion:RwsConversion,save:RwsSave){
   completedResearch:w.research?Number(w.research.completedAt!==undefined)+Object.values(w.research).filter(v=>v&&typeof v==='object'&&'completedAt'in v&&v.completedAt!==undefined).length:0,
   concreteOnSoftSand:w.tiles.filter(t=>t.terrain==='soft-sand'&&t.floor==='ancient-concrete').length,
   developerFloors:w.developerPlacements381?.floors.length??0,developerBills:w.developerPlacements381?.bills?.length??0,
-  developerBionicBills:w.developerPlacements381?.bills?.filter(b=>b.recipe.startsWith('make-bionic-')).length??0,
+  billsBeforeResearch:sum(w.structures,s=>s.bills?.filter(b=>!productionResearchUnlocked(w,b.recipe)).length??0),
+  bionicBillsBeforeResearch:sum(w.structures,s=>s.bills?.filter(b=>b.recipe.startsWith('make-bionic-')&&!productionResearchUnlocked(w,b.recipe)).length??0),
   stockCells:w.stockpiles.length,fieldCells:sum(w.growingZones.filter(z=>z.basinId===undefined),z=>z.cells.length),
   bills:sum(w.structures,s=>s.bills?.length??0),jobs:w.jobs.length,
   batteries:w.structures.filter(s=>s.battery).map(s=>batteryWattDays(s.battery!)),
@@ -118,7 +120,7 @@ type Census=ReturnType<typeof census>;
  * source file digest selects a contract; a changed save is another witness.
  * Stable source state (date/positions etc.) is exercised by dedicated unit
  * contracts, and these real file invariants prevent silently dropping owners. */
-const contracts:Record<string,{developerTest:boolean;exact:Partial<Census>;minimum:Partial<Record<keyof Census,number>>}>={
+const contracts:Record<string,{developerTest?:boolean;exact:Partial<Census>;minimum:Partial<Record<keyof Census,number>>}>={
  'bd9af6c8d0da9c9f29ff98ae2193f0ebb64f95614ec51021f6f5ae5fa2e952b3':{
   developerTest:false,exact:{site:86845,core:12305756,domestic:101,animals:150,goats:16,pigs:9,thrumbos:1,pawns:12,daylilies:13,wallLamps:31,barricades:16,plants:21815,completedResearch:46,geothermal:2,batteries:[600,600,600],coolers:[-3,-3,-3,21],snow:35,pregnancy:14,fertilizedEggUnits:51,nativeHumans:12,sourceHumanIds:12,ambrosiaTolerance:1,ambrosiaPlants:20,tinctoriaPlants:4,smashedStumps:234,choppedStumps:35,burnedStumps:119,titles:10,bestMedical:12,stockCells:690,fieldCells:2060,casketHumans:1,worldSites:1,
    weather:{current:'clear',age:63152,duration:92110},deepCells:68,deepUnits:20265,deepSteelCells:58,deepSteelUnits:17265,deepUraniumCells:10,deepUraniumUnits:3000,hiddenConduits:138,ordinaryConduits:283,animalFilth:78,animalFilthThickness:112,bookcases:1,smallBookcases:2,bionicLegUnits:3,bionicEyeUnits:1,bionicHeartUnits:1},
@@ -131,15 +133,14 @@ const contracts:Record<string,{developerTest:boolean;exact:Partial<Census>;minim
  '6ea7c4dd0b78eabe97629909344b82f918b3ae10c9b0bba54c3b123a743c992a':{
   // The source contains exactly one of each of the nine Make_Bionic* bills;
   // they become additional locked test receipts, not research unlocks.
-  developerTest:true,exact:{site:55885,core:12068,pawns:29,daylilies:1,penoxyStacks:[150,150,150],completedResearch:7,concreteOnSoftSand:206,developerFloors:0,developerBills:63,developerBionicBills:9,mechs:1,casketHumans:6},
+  exact:{site:55885,core:12068,pawns:29,daylilies:1,penoxyStacks:[150,150,150],completedResearch:7,concreteOnSoftSand:206,developerFloors:0,developerBills:0,billsBeforeResearch:63,bionicBillsBeforeResearch:9,mechs:1,casketHumans:6},
   minimum:{structures:3295,plants:11,piles:1564,filth:3812,bills:131,workpieces:3,archives:13}
  }
 };
-function contractErrors(digest:string,val:Census,developerTest:boolean,normalErrors:unknown):string[]{
+function contractErrors(digest:string,val:Census,developerTest:boolean):string[]{
  const c=contracts[digest];if(!c)return ['Empreinte du témoin non reconnue ; enregistrer explicitement le nouveau contrat.'];
  const errors:string[]=[];
- if(c.developerTest!==developerTest)errors.push('Mode attendu différent.');
- if(c.developerTest&&(!Array.isArray(normalErrors)||!normalErrors.length))errors.push('La sauvegarde de test ne doit pas être admise en mode normal.');
+ if(c.developerTest!==undefined&&c.developerTest!==developerTest)errors.push('Mode attendu différent.');
  for(const [k,v] of Object.entries(c.exact))if(JSON.stringify(val[k as keyof Census])!==JSON.stringify(v))errors.push(`${k} : attendu ${JSON.stringify(v)}, reçu ${JSON.stringify(val[k as keyof Census])}.`);
  for(const [k,v] of Object.entries(c.minimum)){const actual=val[k as keyof Census];if(typeof actual!=='number'||actual<v)errors.push(`${k} : minimum ${v}, reçu ${JSON.stringify(actual)}.`);}
  return errors;
@@ -166,15 +167,15 @@ for(const {file,developerTest} of inputs){
   const save=readRwsSave(bytes.toString('utf8')),map=save.maps[0]!;
   result.source={version:save.meta.gameVersion,ticks:save.ticksGame,worldSeed:save.world?.seed,dimensions:[map.width,map.height],things:map.things.length,
    bills:sum(map.things,t=>items(t.node,'billStack/bills').length),archive:items(save.game,'history/archive/archivables').length};
-  const c=convertRwsSave(save,{developerTest,onStage:(stage,part)=>{if(part===undefined)console.error(`${name}: ${stage}`);}}),w=c.world;
-  if(developerTest){result.normalErrors=validateWorld(w);captureDeveloperImport381(c);}
+  const c=convertRwsSave(save,{onStage:(stage,part)=>{if(part===undefined)console.error(`${name}: ${stage}`);}}),w=c.world;
+  if(developerTest)captureDeveloperImport381(c);
   const errors=validateWorld(w),facts=census(w,c,save);result.errors=errors;result.census=facts;
   const worldOwners=new Set((w.worldPawns?.owners??[]).filter(o=>o.kind==='human').map(o=>o.actor.id));
   const leaders=new Set((w.worldFactions?.leaders??[]).map(l=>l.pawn.id));
   const sourceIds=[...items(save.game,'world/worldPawns/pawnsAlive'),...items(save.game,'world/worldPawns/pawnsMothballed'),...items(save.game,'world/worldPawns/pawnsDead')].map(n=>n.children.find(c=>c.name==='id')?.text.trim()).filter((id):id is string=>!!id);
   const people={sourceIds:sourceIds.length,mappedOwners:sourceIds.filter(id=>worldOwners.has(c.thingIds.get(id)??-1)).length,mappedLeaders:sourceIds.filter(id=>leaders.has(c.thingIds.get(id)??-1)).length};
   result.worldPeople=people;
-  if(contract){const e=contractErrors(sourceHash,facts,developerTest,result.normalErrors);
+  if(contract){const e=contractErrors(sourceHash,facts,developerTest);
    if(facts.activeApparel.exact!==facts.activeApparel.mapped)e.push('Une couleur active de vêtement effectivement importé diffère de la source.');
    if(sourceHash==='bd9af6c8d0da9c9f29ff98ae2193f0ebb64f95614ec51021f6f5ae5fa2e952b3'&&(facts.activeApparel.source!==183||facts.activeApparel.mapped<114))e.push('Régression du corpus de couleurs actives de Yes (183 sources, au moins 114 propriétaires admis).');
    if(contracts[sourceHash]&&(people.mappedOwners<5||people.mappedLeaders<6))e.push('Régression des identités hors carte / chefs de faction.');

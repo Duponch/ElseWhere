@@ -22,7 +22,7 @@ import { canStandAt } from './furniture-travel.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
 import {planArtWork} from './art-work-plan.ts';
 import {isArtRecipe} from './art-rules.ts';
-import { productionResearchUnlocked,productionWorkerQualified,validAdvancedComponentIngredients,validFlakIngredients } from './machining.ts';
+import { existingProductionAllowed,productionWorkerQualified,validAdvancedComponentIngredients,validFlakIngredients } from './machining.ts';
 import { planGunWork } from './gun-work-plan.ts';
 import { planFlakWork } from './flak-work-plan.ts';
 import { planComponentWork } from './component-work-plan.ts';
@@ -91,7 +91,7 @@ export function planCooking(world:World,pawn:Pawn,reachable:Reachability,budget:
     if(!toSpot)continue;
     for(const bill of station.bills!) {
       if(isBurnApparelRecipe(bill.recipe)&&((pawn.faction??'colony')!=='colony'||pawn.prisoner||pawn.visitor||pawn.raid||pawn.podRescue||medicalWorkRefusal(pawn)||pawn.stun||pawn.draft||pawn.burning||pawn.mental?.crisis||pawn.collapsePending))continue;
-      if(!workPriority(pawn,billWork(bill))||backgroundWorkRefusal(pawn,billWork(bill))||billWorkerRefusal283(world,pawn,bill)||!billWanted(world,bill)||!productionResearchUnlocked(world,bill.recipe)||!productionWorkerQualified(pawn,bill.recipe))continue;
+      if(!workPriority(pawn,billWork(bill))||backgroundWorkRefusal(pawn,billWork(bill))||billWorkerRefusal283(world,pawn,bill)||!billWanted(world,bill)||!existingProductionAllowed(world,bill.recipe)||!productionWorkerQualified(pawn,bill.recipe))continue;
       // The reference bill worker refuels an empty usable station before cooking.
       if(usesCookingFuel(station.kind)&&!station.fuel?.ticks) {
         const capacity=fuelCapacity(world,station.id,undefined,options?.forced);if(!capacity)break;

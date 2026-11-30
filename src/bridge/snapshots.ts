@@ -928,7 +928,7 @@ function validPile(pile:MaterialPile,world:World|DynamicWorld,deferAnimalHolder=
  * Ingredient quotas and bill settings share the simulation's pure validators. */
 function validMedicineTransport(world:World):boolean {
   if(!validPenoxycylineResearchDomain337(world,world.schemaVersion))return false;
-  const penoxyUnlocked=isPenoxycyline337(world.schemaVersion)&&world.research?.penoxycylineProduction?.completedAt!==undefined;
+  const penoxyUnlocked=world.schemaVersion>=388||isPenoxycyline337(world.schemaVersion)&&world.research?.penoxycylineProduction?.completedAt!==undefined;
   const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
   const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
   const cell=(v:unknown)=>record(v)&&Object.keys(v).every(k=>k==='x'||k==='z')&&int(v.x,0,world.width-1)&&int(v.z,0,world.height-1);
@@ -1515,7 +1515,7 @@ export class SnapshotDecoder {
     if(!validPodRescueTransportBindings(message.world))return resync('Secours civil invalide pour ce snapshot.');
     if(!validDeveloperPlacements381(message.world,Number(message.world.schemaVersion)))return resync('Provenance développeur invalide.');
     if(this.current&&message.epoch===this.epoch&&(this.current.developerTest381!==message.world.developerTest381||message.world.developerTest381&&JSON.stringify(this.current.developerPlacements381)!==JSON.stringify(message.world.developerPlacements381)))return resync('Provenance développeur modifiée sur la même carte.');
-    if(message.kind==='checkpoint'&&(!Array.isArray(message.world.tiles)||message.world.tiles.some((tile,index)=>!tile||!validCollapsedRock256(tile,message.world.schemaVersion,message.world.nextId,v=>admittedRoofTerrain256(v,message.world.schemaVersion))||!validMarshTile(tile,message.world.schemaVersion,message.world,index)||!validBridgeTile(tile,message.world.schemaVersion)||!validOre(tile,message.world.schemaVersion)||!validMiningDamage(tile,message.world.schemaVersion)||tile.floor!==undefined&&!floorAvailable(tile.floor,message.world.schemaVersion)||tile.floor==='sterile-tile'&&!sterileMaterialsUnlocked(message.world))))return resync('Rendement ou dégâts miniers invalides pour ce snapshot.');
+    if(message.kind==='checkpoint'&&(!Array.isArray(message.world.tiles)||message.world.tiles.some((tile,index)=>!tile||!validCollapsedRock256(tile,message.world.schemaVersion,message.world.nextId,v=>admittedRoofTerrain256(v,message.world.schemaVersion))||!validMarshTile(tile,message.world.schemaVersion,message.world,index)||!validBridgeTile(tile,message.world.schemaVersion)||!validOre(tile,message.world.schemaVersion)||!validMiningDamage(tile,message.world.schemaVersion)||tile.floor!==undefined&&!floorAvailable(tile.floor,message.world.schemaVersion)||tile.floor==='sterile-tile'&&message.world.schemaVersion<388&&!sterileMaterialsUnlocked(message.world))))return resync('Rendement ou dégâts miniers invalides pour ce snapshot.');
     let next: World;
     let planetCheck: PlanetPreparation | undefined;
     let reindexResources = message.kind === 'checkpoint';
@@ -1558,7 +1558,7 @@ export class SnapshotDecoder {
           if(!validExplorationTile256(candidate,message.world.schemaVersion,Object.hasOwn(message.world,'exploration')))return resync('Invalid or future fog cell.');
           if(!validCollapsedRock256(candidate,message.world.schemaVersion,message.world.nextId,v=>admittedRoofTerrain256(v,message.world.schemaVersion)))return resync('Invalid or future collapsed rock.');
           if (!validBridgeTile(candidate,message.world.schemaVersion)||!validMarshTile(candidate,message.world.schemaVersion,message.world,index)||snowDepth!==undefined&&(message.world.schemaVersion<239||typeof snowDepth!=='number'||!Number.isFinite(snowDepth)||snowDepth<=0||snowDepth>1) || !Number.isInteger(index) || index < 0 || index >= tiles.length || touched.has(index)
-            || floor!==undefined&&(message.world.schemaVersion<89||!floorAvailable(floor,message.world.schemaVersion)||floor==='sterile-tile'&&!sterileMaterialsUnlocked(message.world)) ||!validSmoothFloorTile281(candidate,message.world.schemaVersion)|| !validOre({terrain,ore},message.world.schemaVersion) || !validMiningDamage(candidate,message.world.schemaVersion) || !validStoneIdentity(stone,collapsedRock?.terrain??terrain,message.world.schemaVersion)) return resync('Delta de terrain invalide.');
+            || floor!==undefined&&(message.world.schemaVersion<89||!floorAvailable(floor,message.world.schemaVersion)||floor==='sterile-tile'&&message.world.schemaVersion<388&&!sterileMaterialsUnlocked(message.world)) ||!validSmoothFloorTile281(candidate,message.world.schemaVersion)|| !validOre({terrain,ore},message.world.schemaVersion) || !validMiningDamage(candidate,message.world.schemaVersion) || !validStoneIdentity(stone,collapsedRock?.terrain??terrain,message.world.schemaVersion)) return resync('Delta de terrain invalide.');
           touched.add(index);
         }
         tiles = tiles.slice();
@@ -1799,7 +1799,7 @@ export class SnapshotDecoder {
     if(!validMechSalvageLedger(next,next.schemaVersion)||validateMechanoidRaids(next,next.schemaVersion).length)return resync('Récupération ou mandat mécanique invalide.');
     const mechanicalCorpseIds=new Set<number>();
     if(!validHospitalSupportTransport(next,next.schemaVersion,powerTopology)||next.research?.project==='vitals-monitor'&&validateResearch(next,next.schemaVersion).length)return resync('Soutien hospitalier, recherche ou ingrédients invalides.');
-    if(message.kind==='delta'&&this.current&&sterileMaterialsUnlocked(this.current)&&!sterileMaterialsUnlocked(next)&&next.tiles.some(t=>t.floor==='sterile-tile'))return resync('Sol stérile privé de sa recherche acquise.');
+    if(message.kind==='delta'&&next.schemaVersion<388&&this.current&&sterileMaterialsUnlocked(this.current)&&!sterileMaterialsUnlocked(next)&&next.tiles.some(t=>t.floor==='sterile-tile'))return resync('Sol stérile privé de sa recherche acquise.');
     if(!validMedicineResearchTransport(next,next.schemaVersion))return resync('Recherche ou laboratoire pharmaceutique invalide.');
     if(!validDeveloperBills381(next))return resync('Facture de test sans propriétaire original ou production verrouillée.');
     if(!validMedicineTransport(next))return resync('Production pharmaceutique invalide.');

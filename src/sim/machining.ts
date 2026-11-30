@@ -66,3 +66,9 @@ export function validProstheticIngredients273(recipe:unknown,parts:readonly {ite
  if(!isProstheticRecipe273(recipe))return true;
  const required=prostheticRequirements383(recipe);return parts.length>0&&parts.every(p=>PROSTHETIC_MATERIALS_383.some(item=>item===p.item&&required[item]>0)&&Number.isSafeInteger(p.quantity)&&p.quantity>0)&&PROSTHETIC_MATERIALS_383.every(item=>parts.reduce((n,p)=>n+(p.item===item?p.quantity:0),0)===required[item]);
 }
+
+/** Core gates registering a recipe when adding/copying a bill. Starting and
+ * resuming work on an existing bill use the ordinary owner and recipe rules. */
+export function existingProductionAllowed(world:Parameters<typeof productionResearchUnlocked>[0],recipe:ProductionRecipe):boolean {
+ return world.schemaVersion>=388||productionResearchUnlocked(world,recipe);
+}

@@ -13,7 +13,7 @@ import {groundCapacity,storageCapacity} from '../../sim/ground-placement.ts';
 import {reservedSource} from '../../sim/materials.ts';
 import {fuelCapacity,fuelItem} from '../../sim/fuel.ts';
 import {cookingSpot,ingredientPlaceFree,ingredientWithinReach,componentWorkpiecePlaceFree} from '../../sim/cooking-bills.ts';
-import {productionResearchUnlocked,productionWorkerQualified} from '../../sim/machining.ts';
+import {productionWorkerQualified} from '../../sim/machining.ts';
 import {billWork,PRODUCTION_RECIPES,productionWorkTotal} from '../../sim/production-recipes.ts';
 import {validateCooking} from '../../sim/cooking-save.ts';
 import {validateResearch} from '../../sim/research-save.ts';
@@ -188,7 +188,7 @@ function production(j:JobContext):Outcome {
  const {ctx,p,job,toil,node}=j,w=ctx.w,s=stationAt(ctx,text(job,'targetA')),billId=ctx.thingIds.get(text(job,'bill')??''),bill=s?.bills?.find(b=>b.id===billId);
  if(!s||!bill)return reject('Établi/facture exacts absents.');
  const recipe=bill.recipe;
- if(bill.suspended||!productionResearchUnlocked(w,recipe)||!productionWorkerQualified(p,recipe)||!j.forced&&!workPriority(p,billWork(bill)))return reject('Facture suspendue, recherche, qualification ou priorité incompatible.');
+ if(bill.suspended||!productionWorkerQualified(p,recipe)||!j.forced&&!workPriority(p,billWork(bill)))return reject('Facture suspendue, qualification ou priorité incompatible.');
  if(toil!==4&&toil!==7&&toil!==14)return reject('Stade de facture autre que collecte ou travail.');
  const targetB=pileAt(ctx,text(job,'targetB'));
  const workpiece=targetB&&(targetB.unfinished??targetB.artWork??targetB.smithingWork??targetB.gunWork??targetB.flakWork??targetB.prostheticWork273??targetB.componentWork);

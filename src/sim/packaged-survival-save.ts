@@ -52,7 +52,7 @@ export function validPackagedSurvivalState(w:World,version:number):boolean {
     if(entry.completedAt===undefined?entry.points>=PACKAGED_SURVIVAL_MEALS_RESEARCH_COST:active||entry.points!==PACKAGED_SURVIVAL_MEALS_RESEARCH_COST||!integer(entry.completedAt,0,w.tick))return false;
   }
   if(active&&(version<188||!entry))return false;
-  const unlocked=version>=188&&entry?.completedAt!==undefined;
+  const unlocked=version>=388||version>=188&&entry?.completedAt!==undefined;
   const bills=(s:Structure):boolean=>!s.bills?.some(b=>b.recipe==='cook-survival-meal'&&(!(s.kind==='fueled-stove'||s.kind==='electric-stove')||
     !unlocked&&!(w.developerTest381===true&&developerBillPlacement381(w,s,b))));
   for(const s of w.structures)if(!bills(s))return false;

@@ -12,8 +12,14 @@ import {productionResearchUnlocked} from '../../sim/machining.ts';
  * content still fails the ordinary validators just as before.
  */
 export function captureDeveloperImport381(conversion:RwsConversion,announce=true):DevPlacements381 {
- const w=conversion.world,ids=new Set(conversion.thingIds.values());
+ const w=conversion.world;
  const p:DevPlacements381={revision:1,floors:[],buildings:[],crops:[]};
+ if(w.schemaVersion>=388){
+  w.developerTest381=true;
+  if(announce)conversion.notes.mapped('world','Colonie importée dans le parcours de test. Les règles de production et de placement chargé sont celles du parcours normal.');
+  return p;
+ }
+ const ids=new Set(conversion.thingIds.values());
  for(let index=0;index<w.tiles.length;index++){
   const tile=w.tiles[index]!;
   if(tile.terrain==='soft-sand'&&tile.floor==='ancient-concrete'&&!terrainRetainsFloor(tile,w)){

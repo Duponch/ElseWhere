@@ -7,7 +7,6 @@ import type {ItemId} from '../../sim/items.ts';
 import type {ProductionRecipe} from '../../sim/production-recipes.ts';
 import {PRODUCTION_RECIPES,stationAccepts,isTailoring,tailoringMaterialAllowed,unfinishedItem,productionWorkTotal,isGunRecipe,isFlakRecipe,flakWorkpiece,isComponentRecipe} from '../../sim/production-recipes.ts';
 import {newCookingBill,validBillSettings} from '../../sim/cooking-bills.ts';
-import {productionResearchUnlocked} from '../../sim/machining.ts';
 import {supportsBillReservePause289} from '../../sim/bill-pause-rules-289.ts';
 import {items as listItems,at,text,num,type XmlNode} from './xml.ts';
 import {filterItemIds,qualityRange,numberRange} from './colony-filters.ts';
@@ -24,7 +23,6 @@ import {validProstheticWorkShape273} from '../../sim/prosthetic-work-save-273.ts
 import {validGunWorkShape} from '../../sim/gun-work.ts';
 import {validFlakWorkShape} from '../../sim/flak-work.ts';
 import {validComponentWorkShape} from '../../sim/component-work.ts';
-import {validateResearch} from '../../sim/research-save.ts';
 import {ITEM_DEFINITIONS} from '../../sim/items.ts';
 import {groundCapacity,planGroundPlacement} from '../../sim/ground-placement.ts';
 import {appendPileEntries} from '../../sim/pile-identity-directory.ts';
@@ -152,7 +150,7 @@ export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:s
  }
  return changes;
 }
-export function importProductionBills(ctx:ImportContext,allowLockedResearch=false):void {
+export function importProductionBills(ctx:ImportContext):void {
  const {map,w,notes}=ctx;
  const stations=new Map(w.structures.map(s=>[s.id,s]));
  let total=0,kept=0;
@@ -164,11 +162,8 @@ export function importProductionBills(ctx:ImportContext,allowLockedResearch=fals
    total++;notes.countBefore('production');
    if(!station?.bills){notes.def('production',name,'dropped',recipe,'Poste de production non repris.');continue;}
    if(!recipe||!stationAccepts(station,recipe)){notes.def('production',name,'dropped',recipe,'Recette ou poste correspondant absent.');continue;}
-   const unlocked=productionResearchUnlocked(w,recipe);
-   if(!allowLockedResearch&&!unlocked){notes.def('production',name,'dropped',recipe,'Prérequis de recherche non terminés.');continue;}
    if(station.bills.length>=64){notes.def('production',name,'dropped',recipe,'Limite de 64 factures du poste atteinte.');continue;}
    const bill=newCookingBill(w.nextId,recipe,w.schemaVersion),changes=configureImportedBill(bill,node,name,ctx.thingIds);
-   if(!unlocked)changes.push('Facture originale de test conservée sans débloquer sa recherche ; Elsewhere attend la recherche avant de l’exécuter.');
    if(!validBillSettings(bill,recipe,w.schemaVersion)){notes.def('production',name,'dropped',recipe,'Réglages hors du domaine valide.');continue;}
    w.nextId++;station.bills.push(bill);
    const loadId=num(node,'loadID')??0;
@@ -251,15 +246,6 @@ export function importUnfinishedWorks(ctx:ImportContext):void{
    }
   }
   if(!pile){lost('Coûts ou état de l’ouvrage incompatibles.');continue;}
-  // The existing static workpiece may be legal despite a locked recipe
-  // (e.g. a paid helmet). Never bypass a specific research transport gate.
-  if(!productionResearchUnlocked(w,recipe)){
-   // Isolate this prospective owner: an unrelated locked bill cannot hide
-   // an identical aggregate error emitted by the workpiece guard.
-   const isolated={...w,structures:[],jobs:[],packed:[],piles:[],pawns:[]};
-   const before=validateResearch(isolated,w.schemaVersion),after=validateResearch({...isolated,piles:[pile],nextId:w.nextId+1},w.schemaVersion);
-   if(after.some(s=>after.filter(a=>a===s).length>before.filter(a=>a===s).length)){lost('Ouvrage existant, mais verrou de recherche de transport incompatible.');continue;}
-  }
   // Source cells can be occupied by a different pile already imported; use
   // the actual occupancy planner rather than forge a second owner there.
   let moved=false;

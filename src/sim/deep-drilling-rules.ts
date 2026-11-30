@@ -34,7 +34,7 @@ export function deepWorkReason(world:World,pawn:Pawn,s:Structure,accepted=false)
     ||pawn.rescue||pawn.tend||pawn.surgery||pawn.feed||pawn.ward||pawn.equipmentTask||pawn.burial||pawn.cleaning||pawn.firefighting||pawn.recreation.task
     ||world.piles.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id))return 'Cet opérateur a une autre activité.';
   if(workPriority(pawn,s.kind==='deep-drill'?'mine':'research')<=0)return 'Travail désactivé.';
-  if(s.kind==='deep-drill'?!deepDrillingUnlocked(world):!groundScannerUnlocked(world))return 'Recherche nécessaire.';
+  if(world.schemaVersion<388&&(s.kind==='deep-drill'?!deepDrillingUnlocked(world):!groundScannerUnlocked(world)))return 'Recherche nécessaire.';
   if(!deepBedrock(world)&&(s.kind==='ground-scanner'||!nextDeepResource(world,s)))return 'Absence de socle rocheux.';
   if(!isPowerActive(s)||empStructureActive(s,world.tick*10))return 'Installation non alimentée.';
   if(world.fires?.items.some(f=>footprintCells(s).some(c=>c.x===f.x&&c.z===f.z)))return 'Installation en feu.';

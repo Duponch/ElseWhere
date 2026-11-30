@@ -42,7 +42,7 @@ export function validateSmelting(w:World,version:number,powerTopology?:PowerPare
   for(const b of bills)if(prospectiveBill(b)&&(!obj(b)||!(isSmeltingRecipe(b.recipe)&&validBillSettings(b,b.recipe,version)||version>=251&&isBurnApparelRecipe(b.recipe)&&validBillSettings(b,'burn-apparel',version))))errors.push('Invalid smelting bill or filter attached to another recipe.');
   if(foreign.some(s=>s.pawn&&(isSmeltingRecipe(s.pawn.cooking?.recipe)
     ||(s.pawn.orders?.queue??[]).some(o=>isCookingOrder(o)&&isSmeltingRecipe(o.cooking.recipe)))))errors.push('Off-map owner retains a local smelting task.');
-  if(machines.length&&!productionResearchUnlocked(w,'smelt-weapon'))errors.push('Unavailable electric smelter.');
+  if(version<388&&machines.length&&!productionResearchUnlocked(w,'smelt-weapon'))errors.push('Unavailable electric smelter.');
   for(const s of machines)if(!s||Object.hasOwn(s,'fuel')||s.material!=='steel'||s.footprint!=='standard'||!int(s.orientation,0,3)
     ||footprintCells(s).some(c=>!int(c.x,0,w.width-1)||!int(c.z,0,w.height-1)))errors.push('Invalid electric smelter footprint or material.');
   // Archived packs have their own inactive state; do not project their owners.

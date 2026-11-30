@@ -6,7 +6,7 @@ import {PRODUCTION_RECIPES,stationAccepts,type ProductionRecipe} from './product
 /** Moving/minifying would put the bill under a different physical pose or
  * packed owner, which has no placement evidence. The player may remove it
  * or finish its actual research before relocating this station. */
-export const developerLockedBillsAt381=(w:World,s:Structure):boolean=>w.developerTest381===true&&
+export const developerLockedBillsAt381=(w:World,s:Structure):boolean=>w.schemaVersion<388&&w.developerTest381===true&&
  !!s.bills?.some(b=>!productionResearchUnlocked(w,b.recipe)&&developerBillPlacement381(w,s,b));
 
 /** Only imported bills are retained while locked. This shared physical guard
@@ -14,7 +14,7 @@ export const developerLockedBillsAt381=(w:World,s:Structure):boolean=>w.develope
  * a new copied bill, a packed original or an executing/queued job. Runtime
  * eligibility and construction are deliberately NOT granted by evidence. */
 export function validDeveloperBills381(world:World):boolean {
- if(world.developerTest381!==true)return true;
+ if(world.schemaVersion>=388||world.developerTest381!==true)return true;
  try{
   const locked=(recipe:ProductionRecipe)=>!Object.hasOwn(PRODUCTION_RECIPES,recipe)||!productionResearchUnlocked(world,recipe);
   for(const s of world.structures)for(const b of s.bills??[]){

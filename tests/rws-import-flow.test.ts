@@ -12,6 +12,9 @@ import {rawShortHash} from '../src/import/rimworld/short-hash.ts';
 import {applyCommand} from '../src/sim/engine.ts';
 import {removeFloor} from '../src/sim/flooring.ts';
 import {terrainSupportsAffordance256} from '../src/sim/natural-terrain-runtime-256.ts';
+import {researchUnlocked} from '../src/sim/research.ts';
+import {footprintCells} from '../src/sim/definitions.ts';
+import {marshSupportsFootprint} from '../src/sim/marsh.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import type {SessionStorage} from '../src/ui/save-repository.ts';
 
@@ -64,10 +67,23 @@ it('loads both existing Core floor layers in normal import while keeping new pla
  expect(validateWorld(world)).toEqual([]);
 });
 
-it('keeps normal import refusal and the underlying report when the remaining obstacle is hydroponics research',()=>{
- const source=existingFloors().replace('</things>',`<thing Class="Building_PlantGrower"><def>HydroponicsBasin</def><id>Hydroponics_Basin</id><map>0</map><pos>(11,0,15)</pos><health>180</health></thing></things>`);
- const outcome=runRwsImport(source,'hydroponie.rws');
- expect(outcome).toMatchObject({status:'failed',message:expect.stringContaining('la recherche Hydroponie est inachevée'),report:expect.stringContaining('Locked hydroponics basin.')});
+it('keeps an installed basin before research and a grave under a retained Core overlay in normal import',()=>{
+ const source=existingFloors().replace('</things>',`<thing Class="Building_PlantGrower"><def>HydroponicsBasin</def><id>Hydroponics_Basin</id><map>0</map><pos>(11,0,15)</pos><health>180</health></thing>
+ <thing Class="Building_Grave"><def>Grave</def><id>Grave_1</id><map>0</map><pos>(12,0,10)</pos><health>100</health></thing></things>`);
+ const world=deserializeWorld(converted(runRwsImport(source,'ouvrages.rws')).save);
+ expect(world.structures.some(s=>s.kind==='hydroponics-basin')).toBe(true);
+ expect(researchUnlocked(world,'hydroponics')).toBe(false);
+ expect(applyCommand(world,{type:'designate',kind:'hydroponics-basin',x:12,z:3,orientation:0,material:'steel'}).ok).toBe(false);
+ const grave=world.structures.find(s=>s.kind==='grave')!;
+ const cells=footprintCells(grave);
+ const covered=cells.find(c=>world.tiles[c.z*world.width+c.x]?.floor==='ancient-concrete');
+ expect(covered).toBeDefined();
+ expect(marshSupportsFootprint(world,cells,grave)).toBe(false);
+ expect(world.developerPlacements381).toBeUndefined();
+ expect(validateWorld(world)).toEqual([]);
+ expect(new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(world,0,0,true))).status).toBe('applied');
+ world.tiles[covered!.z*world.width+covered!.x]!.terrain='mud';
+ expect(validateWorld(world)).toContain('Building lacks actual terrain support.');
 });
 
 describe('Import job (what the import Worker runs)',()=>{
@@ -95,12 +111,15 @@ describe('Import job (what the import Worker runs)',()=>{
   expect(outcome.families.every(c=>c.exact+c.adapted+c.dropped+c.unknown>0||c.before!==undefined)).toBe(true);
   expect(outcome.losses.length).toBeGreaterThan(0);expect(outcome.losses.length).toBeLessThanOrEqual(12);
   for(let i=1;i<outcome.losses.length;i++)expect(outcome.losses[i]!.count).toBeLessThanOrEqual(outcome.losses[i-1]!.count);
-  expect(outcome.losses.some(l=>l.def.startsWith('Thrumbo')&&l.note?.includes('Thrumbo'))).toBe(true);
-  expect(outcome.details.find(d=>d.family==='animals')?.rows.some(r=>r.def==='Husky (colonie)'&&r.status==='exact')).toBe(true);
+  expect(outcome.losses).toContainEqual(expect.objectContaining({family:'world',def:'Difficulté : Medium',count:1,origin:'model'}));
+  expect(outcome.losses.some(l=>l.family==='animals'&&l.def.startsWith('Thrumbo'))).toBe(false);
+  const animals=outcome.details.find(d=>d.family==='animals')?.rows;
+  expect(animals?.some(r=>r.def==='Husky (colonie)'&&r.status==='exact')).toBe(true);
+  expect(animals).toContainEqual(expect.objectContaining({def:'Thrumbo (sauvage)',status:'exact',to:'thrumbo',count:1}));
  });
  it('keeps the full French report, without claiming ticks it did not run',()=>{
   expect(outcome.report).toContain('## Bilan par famille (conversion)');expect(outcome.report).toContain('Rechargement exact (sérialiser, relire, resérialiser) : identique');
-  expect(outcome.report).toContain('Thrumbo : espèce absente');expect(outcome.report).not.toContain('Simulation après import');
+  expect(outcome.report).toContain('| Thrumbo (sauvage) | 1 | repris | Thrumbo |');expect(outcome.report).not.toContain('Simulation après import');
  });
  it('refuses an expansion save with its French reason and a report, converting nothing',()=>{
   const steps:string[]=[],refused=runRwsImport(dlc,'biotech.rws',p=>steps.push(p.stage));

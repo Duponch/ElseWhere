@@ -15,7 +15,7 @@ import { canStandAt } from './furniture-travel.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
 import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
 import { validBiofuelIngredients,validMedicineIngredients,productionStationUsable,stationAccepts } from './production-recipes.ts';
-import { productionResearchUnlocked,productionWorkerQualified } from './machining.ts';
+import { existingProductionAllowed,productionWorkerQualified } from './machining.ts';
 import { isAnimalCorpseItem } from './biome-items.ts';
 import { foodStationUsable, usesCookingFuel, isButcherStation } from './food-workstations.ts';
 import { corpseFresh } from './corpses.ts';
@@ -51,8 +51,8 @@ export function planCookingOrder(world:World,pawn:Pawn,stationId:number,access?:
   if(!enabled.length)return no('Métier désactivé dans le tableau Travail.');
   const admitted=enabled.filter(b=>!billWorkerRefusal283(world,pawn,b));
   if(!admitted.length)return no(billWorkerRefusal283(world,pawn,enabled[0]!)!);
-  if(station.kind==='drug-lab'&&!productionResearchUnlocked(world,'make-medicine'))return no('La recherche Production de médicaments est nécessaire.');
-  if(station.kind==='biofuel-refinery'&&!productionResearchUnlocked(world,'chemfuel-from-wood'))return no('La recherche Raffinage du biocarburant est nécessaire.');
+  if(world.schemaVersion<388&&station.kind==='drug-lab'&&!existingProductionAllowed(world,'make-medicine'))return no('La recherche Production de médicaments est nécessaire.');
+  if(world.schemaVersion<388&&station.kind==='biofuel-refinery'&&!existingProductionAllowed(world,'chemfuel-from-wood'))return no('La recherche Raffinage du biocarburant est nécessaire.');
   if(station.kind==='drug-lab'&&!productionWorkerQualified(pawn,'make-medicine'))return no('Artisanat 4 et Intellectuel 4 nécessaires.');
   if(fuelStationReserved(world,station.id))return no('Poste réservé pour une cuisine ou un ravitaillement.');
   if(station.kind==='electric-stove'&&!foodStationUsable(station))return no('La cuisinière n’est pas alimentée :350 W nécessaires.');
@@ -88,7 +88,7 @@ export function queuedCookingReason(world:World,order:CookingOrder,pawn?:Pawn):s
   if(isKibbleRecipe(bill.recipe)&&(world.schemaVersion<227||!stationAccepts(station,bill.recipe)||!validKibbleIngredients(c.ingredients)||world.schemaVersion<379&&c.ingredients.some(i=>i.stage==='source'&&i.quantity>10)))return 'Les croquettes exigent vingt protéines et vingt végétaux frais au poste de boucherie.';
   if(isBurnApparelRecipe(bill.recipe)&&(world.schemaVersion<251||!stationAccepts(station,bill.recipe)||!validBurnApparelIngredients(c.ingredients)||c.phase==='output'||c.phase==='interrupted'||bill.mode==='until'||bill.destination!=='drop'))return 'La combustion exige un vêtement entier autorisé et aucune sortie.';
   if(isCremationRecipe(bill.recipe)&&(!validCremationIngredients(c.ingredients)||c.phase==='output'||bill.mode==='until'||bill.destination!=='drop'))return 'La crémation exige une seule dépouille entière et aucune sortie.';
-  if(!productionStationUsable(station)||!productionResearchUnlocked(world,bill.recipe))return 'Atelier sans courant ou recherche manquante.';
+  if(!productionStationUsable(station)||!existingProductionAllowed(world,bill.recipe))return 'Atelier indisponible ou sans courant.';
   if(!foodStationUsable(station))return station.kind==='electric-stove'?'La cuisinière n’est pas alimentée.':'Le poste est sans combustible.';
   const spot=cookingSpot(station);
   if(spot.x!==c.spot.x||spot.z!==c.spot.z||!cookingPlaceFree(view,spot)||fuelStationReserved(view,station.id)||reservedServiceCells(view).has(cellIndex(view,spot.x,spot.z)))return 'Poste ou place de cuisine indisponible.';

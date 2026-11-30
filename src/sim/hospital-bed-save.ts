@@ -12,7 +12,7 @@ const progress=(v:unknown,cost:number,tick:number,active=false):boolean=>object(
  * repair, material lookup, spatial search or temporary combined collection. */
 export function validHospitalBedState(w:World,version:number):boolean {
   const research=w.research,entry=research?.hospitalBed,active=research?.project==='hospital-bed';
-  const unlocked=entry?.completedAt!==undefined;
+  const unlocked=version>=388||entry?.completedAt!==undefined;
   if((entry!==undefined||active)&&(version<187||!progress(entry,HOSPITAL_BED_RESEARCH_COST,w.tick,active)
     ||!progress(research?.microelectronics,MICROELECTRONICS_RESEARCH_COST,w.tick)||research?.microelectronics?.completedAt===undefined
     ||!progress(research?.complexFurniture,COMPLEX_FURNITURE_RESEARCH_COST,w.tick)||research?.complexFurniture?.completedAt===undefined))return false;

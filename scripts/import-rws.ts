@@ -33,7 +33,7 @@ if(!analysis.compatible){
  mkdirSync(dirname(resolve(reportPath)),{recursive:true});writeFileSync(reportPath,frenchReport({title:`Import de ${basename(input)} : refusé`,analysis}));
  console.error(analysis.refusals.join('\n'));process.exit(1);
 }
-const conversion=convertRwsSave(save,{planet:!flag('--no-planet'),developerTest:flag('--developer-test'),...names?{names}:{}}),w=conversion.world;
+const conversion=convertRwsSave(save,{planet:!flag('--no-planet'),...names?{names}:{}}),w=conversion.world;
 if(flag('--developer-test'))captureDeveloperImport381(conversion);
 const errors=validateWorld(w);
 let raw='',roundTrip=false,validAfter=false,ran=0;

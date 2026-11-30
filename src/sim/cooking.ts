@@ -35,7 +35,7 @@ import { completeArtProduction } from './art-production.ts';
 import { beginGunWork } from './gun-work.ts';
 import { beginFlakWork } from './flak-work.ts';
 import { beginComponentWork } from './component-work.ts';
-import { biofuelProductionSpeed,completedMedicineSkill,medicineProductionSpeed,productionResearchUnlocked,productionWorkerQualified } from './machining.ts';
+import { biofuelProductionSpeed,completedMedicineSkill,medicineProductionSpeed,existingProductionAllowed,productionWorkerQualified } from './machining.ts';
 import { isBiofuelRecipe,validBiofuelIngredients,validMedicineIngredients,isFlakRecipe,isGunRecipe,stationAccepts } from './production-recipes.ts';
 import { newWeaponState,type WeaponItem } from './equipment-rules.ts';
 import { isAnimalCorpseItem, isAnimalMeat } from './biome-items.ts';
@@ -103,7 +103,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   if(task.phase==='interrupted'){context.release();return;}
   const station=structureById(world,task.stationId),bill=station?.bills?.find(b=>b.id===task.billId);
   if((smithing||brewing||pemmican||kibble||medicine||biofuel||smelting||cremation||burningApparel)&&(!station||!bill||bill.recipe!==task.recipe||!stationAccepts(station,task.recipe!))){context.release();return;}
-  if(backgroundWorkRefusal(pawn,taskWork(task))||!station||!bill||bill.suspended||task.recipe==='cook-survival-meal'&&!stationAccepts(station,task.recipe)||!productionResearchUnlocked(world,taskRecipe(task))||task.phase!=='output'&&!productionWorkerQualified(pawn,taskRecipe(task))||workPriority(pawn,taskWork(task))===0&&pawn.orders.active!=='cook'||(task.phase!=='output'&&(!foodStationUsable(station)||!productionStationUsable(station)))) {context.release();return;}
+  if(backgroundWorkRefusal(pawn,taskWork(task))||!station||!bill||bill.suspended||task.recipe==='cook-survival-meal'&&!stationAccepts(station,task.recipe)||!existingProductionAllowed(world,taskRecipe(task))||task.phase!=='output'&&!productionWorkerQualified(pawn,taskRecipe(task))||workPriority(pawn,taskWork(task))===0&&pawn.orders.active!=='cook'||(task.phase!=='output'&&(!foodStationUsable(station)||!productionStationUsable(station)))) {context.release();return;}
   if(task.phase==='output'){if(!recipeHasProducts(taskRecipe(task))){context.release();return;}processProductionOutput(world,pawn,context,bill.destination);return;}
   const recipe=PRODUCTION_RECIPES[taskRecipe(task)];
   if(isProstheticRecipe273(task.recipe)&&bill.recipe!==task.recipe){context.release();return;}

@@ -6,7 +6,7 @@ import {buildingSupportNeed256} from './bridge-rules.ts';
 import {terrainAvailable256,terrainHoldsSnow256,terrainSupportsAffordance256,terrainSupportsFloor256,terrainRetainsFloor,terrainGroundFertility256,terrainHasProspectiveRules256,naturalPlantSubstrate256,readNaturalPlantSubstrate256,type TerrainRuntimeMetadata256} from './natural-terrain-runtime-256.ts';
 import {plantSubstrateAllowed256} from './plant-substrate-256.ts';
 import {footprintCells,footprintContains,STRUCTURE_DEFINITIONS} from './definitions.ts';
-import type {Cell,Job,Resource,Tile,World} from './types.ts';
+import type {Cell,Job,Resource,Structure,Tile,World} from './types.ts';
 import type {OwnedResourceReuseWitness,OwnedResourceBaseReuseWitness} from './owned-validation-resources.ts';
 import { structureById } from './structure-navigation.ts';
 import {developerFloorException381,developerSupportPlacement381} from './developer-import-381.ts';
@@ -25,6 +25,16 @@ function supportsTerrain(tile:Tile,world:TerrainRuntimeMetadata256,kind:string|u
 export function marshSupportsFootprint(world:Pick<World,'tiles'|'width'>&TerrainRuntimeMetadata256,cells:readonly Cell[],building?:{kind:string;material?:unknown}):boolean {
  const need=building&&buildingSupportNeed256(building),kind=building?.kind;
  return cells.every(c=>{const tile=world.tiles[c.z*world.width+c.x];return !!tile&&supportsTerrain(tile,world,kind,need);});
+}
+/** Core terrain changes cancel incompatible blueprints, while built objects
+ * remain. An existing land overlay can cover the substrate of a building. */
+function supportedUnderOverlay(world:Pick<World,'tiles'|'width'>&TerrainRuntimeMetadata256,cells:readonly Cell[],building:Structure):boolean {
+ const need=buildingSupportNeed256(building);
+ return cells.every(({x,z})=>{
+  const tile=world.tiles[z*world.width+x];
+  return !!tile&&(supportsTerrain(tile,world,building.kind,need)||
+   tile.floor!==undefined&&terrainRetainsFloor(tile,world)&&supportsTerrain({...tile,floor:undefined},world,building.kind,need));
+ });
 }
 export function validMarshTile(tile:Pick<Tile,'terrain'|'floor'|'snowDepth'|'bridge'|'collapsedRock'>,version:number,metadata:TerrainRuntimeMetadata256={},index?:number):boolean {
  if(!validCollapsedRock256(tile,version,Number.MAX_SAFE_INTEGER,v=>admittedRoofTerrain256(v,version)))return false;
@@ -55,8 +65,12 @@ function validateMarshTransportResources(world:World,version:number,changedTiles
  const meta=world.developerTest381?{schemaVersion:version,site:world.site,developerTest381:world.developerTest381,developerPlacements381:world.developerPlacements381}:{schemaVersion:version,site:world.site},check=(i:number)=>!!world.tiles[i]&&validMarshTile(world.tiles[i]!,version,meta,i),bad=(s:string)=>[s];
  if(changedTiles?changedTiles.some(i=>!check(i)):world.tiles.some((_,i)=>!check(i)))return bad('Invalid or future natural terrain.');
  const support={tiles:world.tiles,width:world.width,...meta};
- if(world.structures.some(s=>!marshSupportsFootprint(support,footprintCells(s),s)&&
-  !(world.developerTest381&&footprintCells(s).every(c=>marshSupportsFootprint(support,[c],s)||!!world.tiles[c.z*world.width+c.x]&&developerSupportPlacement381(world,s,c.z*world.width+c.x,world.tiles[c.z*world.width+c.x]!)))))return bad('Building lacks actual terrain support.');
+ if(world.structures.some(s=>{
+  const cells=footprintCells(s);
+  if(marshSupportsFootprint(support,cells,s))return false;
+  if(version>=388)return !supportedUnderOverlay(support,cells,s);
+  return !(world.developerTest381&&cells.every(c=>marshSupportsFootprint(support,[c],s)||!!world.tiles[c.z*world.width+c.x]&&developerSupportPlacement381(world,s,c.z*world.width+c.x,world.tiles[c.z*world.width+c.x]!)));
+ }))return bad('Building lacks actual terrain support.');
  for(const j of world.jobs){if(version<256&&isRoadFloor256(j.floor))return bad('Future road floor work.');if(marshConstructionJob(j)&&!marshSupportsFootprint(support,footprintCells(j),constructionSupportTarget(world,j)))return bad('Construction lacks actual terrain support.');if(j.kind==='sow'&&j.flowerPotId===undefined&&world.growingZones?.find(z=>z.id===j.growingZoneId)?.basinId===undefined){const t=world.tiles[j.z*world.width+j.x];if(!t||terrainGroundFertility256(t)<=0)return bad('Sowing lacks fertile unlayered terrain.');}}
  const substrate={fertility:0,terrainDefId:'',tags:[] as string[]};
  for(const r of selectResources?selectResources():world.resources){if(r.kind==='rock')continue;const tile=world.tiles[r.z*world.width+r.x];if(!tile)return bad('Plant outside terrain.');const prospective=version>=256&&plantSubstrateAllowed256(r.species,version,readNaturalPlantSubstrate256(tile));if(prospective!==undefined&&prospective!==false){if(tile.bridge||tile.floor)return bad('Plant beneath a built surface.');continue;}if(prospective===false&&version>=256&&r.species!==undefined&&terrainHasProspectiveRules256(tile.terrain,meta))return bad('Plant violates its actual substrate profile.');if(isWetTerrain(tile.terrain))return bad('Plant rooted in incompatible water.');}
