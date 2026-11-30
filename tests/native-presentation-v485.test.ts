@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import type {NativeControl,NativePage} from '../src/ui3d/native-contract';
-import {layoutNativePage,type TextMeasure} from '../src/ui3d/native-layout';
+import {layoutNativePage,NATIVE_UI,type TextMeasure} from '../src/ui3d/native-layout';
 const measure:TextMeasure=(text,size)=>text.length*size*.52;
 const button=(id:string):NativeControl=>({id,label:id,onActivate:()=>{}});
 const architect=(count:number,selected=false):NativePage=>({id:'architect',title:'Architecte',layout:'architect',width:1420,height:900,rows:[
@@ -11,13 +11,24 @@ const architect=(count:number,selected=false):NativePage=>({id:'architect',title
 const rects=(box:ReturnType<typeof layoutNativePage>)=>({x:box.x,y:box.y,width:box.width,height:box.height,regions:Object.fromEntries(Object.entries(box.regions).map(([name,region])=>[name,{x:region!.x,y:region!.y,width:region!.width,height:region!.height}]))});
 
 describe('native V485 presentation spacing',()=>{
- it('keeps Architect cardboard and panes identical for short and long categories and selected options',()=>{
-  for(const viewport of[{width:1440,height:1000},{width:960,height:800},{width:480,height:322}]){
-   const boxes=[architect(5),architect(15,true),architect(45)].map(page=>layoutNativePage(page,viewport,false,measure));
-   expect(rects(boxes[1]!)).toEqual(rects(boxes[0]!));expect(rects(boxes[2]!)).toEqual(rects(boxes[0]!));
-   for(const box of boxes)expect(box.height).toBe(viewport.height>=800?476:216);
-   expect(boxes[2]!.regions.catalogue!.contentHeight).toBeGreaterThan(boxes[2]!.regions.catalogue!.height);
-   for(const box of boxes){expect(box.y).toBeGreaterThanOrEqual(0);expect(box.y+box.height).toBeLessThanOrEqual(viewport.height);}
+ it('sizes the Architect for each category, with the same panes when selecting a designator',()=>{
+  const sizes=[{width:1440,height:1000,widths:[667,1067,1067]},{width:960,height:800,widths:[667,928,928]},{width:480,height:322,widths:[448,448,448]}];
+  for(const viewport of sizes){
+   const counts=[5,15,45];
+   const boxes=counts.map(count=>layoutNativePage(architect(count),viewport,false,measure));
+   expect(boxes.map(box=>box.width)).toEqual(viewport.widths);
+   for(const [index,box] of boxes.entries()){
+    const selected=layoutNativePage(architect(counts[index]!,true),viewport,false,measure);
+    expect(rects(selected)).toEqual(rects(box));
+    expect(box.rows.find(row=>row.row.id==='catalogue')!.controls).toHaveLength(counts[index]!);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y+box.height).toBe(viewport.height-NATIVE_UI.bottom-12);
+    expect(box.regions.details!.width).toBe(box.regions.navigation!.width);
+    expect(box.regions.details!.height).toBeLessThanOrEqual(270);
+    expect(box.regions.navigation!.height).toBeGreaterThanOrEqual(32);
+   }
+   expect(boxes[0]!.regions.catalogue!.width).toBeLessThanOrEqual(boxes[2]!.regions.catalogue!.width);
+   if(viewport.height===322)expect(boxes[2]!.regions.catalogue!.contentHeight).toBeGreaterThan(boxes[2]!.regions.catalogue!.height);
   }
  });
  it('keeps every front-menu row while adding12 logical pixels between its groups',()=>{
