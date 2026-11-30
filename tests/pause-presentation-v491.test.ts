@@ -43,7 +43,10 @@ test('an older nonreset pause cannot rewind a timeline that already owns a later
 
 test('explicit load/reset retains its own frontier and clears tracks of the replaced owner',()=>{
  const timeline=new MotionTimeline(),input=tracks();timeline.adopt(100,1,input,1000,true,true);timeline.adopt(106,0,input,1100,false,true);assert.equal(timeline.tick,106);const generation=timeline.playbackGeneration435;
- const loaded:PawnTrack[]=[{id:23,segments:[edge(40,43)]}];timeline.adopt(42,0,loaded,5000,true,true);assert.equal(timeline.tick,42);assert.equal(timeline.advance(10000),42);assert.equal(timeline.tracks.has(17),false);assert.equal(timeline.tracks.get(23),loaded[0]!.segments);assert.equal(timeline.playbackGeneration435,generation+1);
+ const loaded:PawnTrack[]=[{id:23,segments:[edge(40,43)]}];timeline.adopt(42,0,loaded,5000,true,true);assert.equal(timeline.tick,42);assert.equal(timeline.advance(10000),42);
+ // Public tracks hand out the mutable store and release the closed cursor.
+ // Observe the reset generation before requesting the public store.
+ assert.equal(timeline.playbackGeneration435,generation+1);assert.equal(timeline.tracks.has(17),false);assert.equal(timeline.tracks.get(23),loaded[0]!.segments);
 });
 
 test('closed and public cursor selection remain identical across a pause rebase and smooth running resume',()=>{
@@ -74,7 +77,7 @@ function sceneHarness(closed=false){
   // These empty fields grant no Native input or World authority.
   coreFullInputs297:new WeakMap(),pendingCore297:[],latestCoreInput297:undefined,appliedCoreAnchor297:undefined,appliedCore297:-Infinity,
   timeline,presentation:queue,applicationContext:closed?{}:undefined,confirmedIntentReader:undefined,confirmedIntents:undefined,
-  confirmedJobMarkers:{clear(){}},hostPort:{now:()=>now,hidden:()=>hidden},projectiles:{adopt(world:World){projectileReads.push(world);}},
+  confirmedJobMarkers:new Map(),constructionGhosts:new Map(),hostPort:{now:()=>now,hidden:()=>hidden},projectiles:{adopt(world:World){projectileReads.push(world);}},
   invalidatePausedShadow(){},applyWorld(world:World,reset=false){applied.push({world,reset});this.world=world;},reportFailure(message:string){failures.push(message);},
   frames:{reset(){frameResets++;}},animationDetail:{reset(){animationResets++;}},lastFrame:0,
  });
