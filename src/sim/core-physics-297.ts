@@ -10,6 +10,7 @@ import { isAnimalTarget,isMechanoidTarget,isPawnTarget } from './combat-target.t
 import { disturbanceEvents } from './disturbance.ts';
 import { advanceMelee } from './melee.ts';
 import { blockedCells } from './pathfinding.ts';
+import {advanceMortar404} from './mortar-404.ts';
 import {createCoreProjectileStepper297,type CoreProjectileEvents297,type CoreShotAudio297} from './core-projectile-system-297.ts';
 import { advanceShooter,shootingQueries } from './shooting.ts';
 import { combatShotBatch } from './combat-shot-batch.ts';
@@ -52,7 +53,10 @@ export function createCorePhysics297(world:World) {
     const caskets=filteredStructures(world,'core-wick-caskets',isWickCasket).filter(s=>s.casketWick);
     // Schema 357: an IED trap owns a Core slot only while its wick burns.
     const ieds=isIedSchema357(world.schemaVersion)?[...structuresOfKind(world,'ied-high-explosive'),...structuresOfKind(world,'ied-incendiary')].filter(s=>s.iedWick357):[];
-    return {turrets,owners:[...shooters.map(pawn=>({id:pawn.id,pawn})),...[...turrets,...caskets,...poppers,...ieds].map(structure=>({id:structure.id,structure}))].sort((a,b)=>a.id-b.id)};
+    const owners=[...shooters.map(pawn=>({id:pawn.id,pawn})),...[...turrets,...caskets,...poppers,...ieds].map(structure=>({id:structure.id,structure}))];
+    if(world.schemaVersion>=404)for(const structure of structuresOfKind(world,'mortar'))
+      if(structure.mortar404?.order)owners.push({id:structure.id,structure});
+    return {turrets,owners:owners.sort((a,b)=>a.id-b.id)};
   };
   let captured:ReturnType<typeof captureOwners>|undefined;
   let batch:ReturnType<typeof combatShotBatch>|undefined,physical:Uint8Array|undefined;
@@ -114,6 +118,7 @@ export function createCorePhysics297(world:World) {
         if('structure' in owner){const s=owner.structure;
           if(!world.structures.includes(s))continue;
           if(advanceFirefoamWick290(world,s,core)||advanceBombWick(world,s,core)){impact();continue;}
+          if(s.kind==='mortar'&&advanceMortar404(world,s,core))requiresFull=true;
           if(s.kind==='mini-turret'){
             const result=advanceTurretOwner(world,s,core,queries!,admitted.has(s.id)?budget:{remaining:0,pairs:0});
             if(result.changed)requiresFull=true;

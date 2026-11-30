@@ -1,3 +1,4 @@
+import {isMortarShell404,MORTAR_BARREL_404} from '../sim/mortar-shells-404';
 import {isNeolithicWeapon403,neolithicWeapon403} from '../sim/neolithic-weapons-403';
 import {isBreachAxe402,breachAxeMaterial402} from '../sim/breach-axe-402';
 import {isCoreDrug395} from '../sim/core-drugs-395';
@@ -29,7 +30,7 @@ const plainLeatherCargo403=(item:ItemId):ItemId=>{
   const plain=item.replace('patchleather-','plainleather-') as ItemId;
   return sharedHatCargo353(plain)??plain;
 };
-const sharedHatCargo353=(id:ItemId):ItemId|undefined=>FIREARM_CARGO_401[id]??(id==='patchleather'?'plainleather':id.startsWith('patchleather-')?plainLeatherCargo403(id):id==='wood-war-mask'||id==='unfinished-war-mask'?'cloth-tuque':id==='unfinished-neolithic-weapon'?'unfinished-mace':isNeolithicWeapon403(id)?neolithicWeapon403(id).family==='club'?'wood-mace':neolithicWeapon403(id).family==='gladius'?'steel-longsword':'steel-spear':isBreachAxe402(id)?`${breachAxeMaterial402(id)}-mace`:id==='unfinished-breach-axe'?'unfinished-mace':id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-war-veil')||id==='unfinished-war-veil')?'cloth-tuque':(id.endsWith('-robe')||id==='unfinished-robe')?'cloth-duster':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id)));
+const sharedHatCargo353=(id:ItemId):ItemId|undefined=>FIREARM_CARGO_401[id]??(id==='patchleather'?'plainleather':id.startsWith('patchleather-')?plainLeatherCargo403(id):id==='wood-war-mask'||id==='unfinished-war-mask'?'cloth-tuque':id==='unfinished-neolithic-weapon'?'unfinished-mace':isNeolithicWeapon403(id)?neolithicWeapon403(id).family==='club'?'wood-mace':neolithicWeapon403(id).family==='gladius'?'steel-longsword':'steel-spear':isBreachAxe402(id)?`${breachAxeMaterial402(id)}-mace`:id==='unfinished-breach-axe'?'unfinished-mace':id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-war-veil')||id==='unfinished-war-veil')?'cloth-tuque':(id.endsWith('-robe')||id==='unfinished-robe')?'cloth-duster':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':isMortarShell404(id)&&id!=='shell-high-explosive'?'shell-high-explosive':id===MORTAR_BARREL_404?'steel':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id)));
 /** Schema 358: carried devilstrand and its garments show the cloth bolt and the
  * cloth garment of the same family (hats above: the cloth tuque). The resident
  * cargo geometry has 72 vertices of headroom, too few for new models, and every
@@ -76,12 +77,12 @@ function itemArt(item:ItemId):ItemArt|undefined {
     case 'corn':return 'corn';case 'hay':return 'hay';
     case 'recon-armor':case 'unfinished-recon-armor':case 'marine-armor':case 'unfinished-marine-armor':return 'armor';
     case 'survival-meal':return 'meal';
-    case 'shell-high-explosive':case 'shell-incendiary':return 'crate';
     case 'chemfuel':return 'fuel';case 'wort':return 'wort';
     case 'advanced-component':return 'component';
     case 'glitterworld-medicine':case 'penoxycyline':return 'medicine';
   }
   const kind=ITEM_DEFINITIONS[item].kind;
+  if(isMortarShell404(item))return 'crate';
   if(kind==='neurotrainer')return 'component';
   if(kind==='textile')return item.includes('wool')?'wool':'hide';
   if(kind==='weapon')return 'rigid-material';
@@ -160,7 +161,12 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
       add('item-disc',x,.16,z,.16,.30,.16,0x7c6847);add('item-disc',x,.35,z,.075,.13,.075,0x8c8055);
       add('item-disc',x,.43,z,.09,.025,.09,0xc6c8a9);box(x,.17,z+.082,.11,.12,.012,0xe4d6a6);
     }
-  }else if(item==='shell-high-explosive'||item==='shell-incendiary'){
+  }else if(item===MORTAR_BARREL_404){
+    box(0,.12,0,.65,.24,.31,color);
+    box(-.28,.13,0,.09,.27,.34,0x89918b);
+    box(.28,.13,0,.09,.27,.34,0x89918b);
+    box(.334,.13,0,.018,.15,.18,0x303a34);
+  }else if(isMortarShell404(item)){
     // Schema 357: up to four loose upright shells (body and fuze); a larger
     // stack is one closed ammunition crate, also the carried model. The
     // incendiary borrows the explosive cargo model (as the hats do), so the

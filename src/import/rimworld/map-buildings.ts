@@ -45,7 +45,7 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  StandingLamp_Blue:a('standing-lamp','Lampe colorée : devient une lampe ordinaire.'),
  Heater:b('heater'),Cooler:b('cooler'),PassiveCooler:b('passive-cooler'),Vent:b('vent'),FirefoamPopper:b('firefoam-popper'),
  Turret_MiniTurret:b('mini-turret'),Turret_Autocannon:x('Tourelle autocanon : absente.'),Turret_Sniper:x('Tourelle de précision : absente.'),
- Turret_Mortar:x('Mortier : absent.'),Turret_FoamTurret:x('Tourelle à mousse : absente.'),TrapSpike:b('spike-trap'),
+ Turret_Mortar:b('mortar',2,2),Turret_FoamTurret:x('Tourelle à mousse : absente.'),TrapSpike:b('spike-trap'),
  TrapIED_HighExplosive:b('ied-high-explosive'),TrapIED_Incendiary:b('ied-incendiary'),TrapIED_EMP:x('Piège EEI à IEM : absent.'),
  TrapIED_Smoke:x('Piège EEI fumigène : absent.'),TrapIED_Firefoam:x('Piège EEI à mousse : absent.'),TrapIED_AntigrainWarhead:x('Piège à ogive antigrain : absent.'),
  VitalsMonitor:b('vitals-monitor'),Grave:b('grave',1,2),Sarcophagus:b('sarcophagus',1,2),CryptosleepCasket:b('cryptosleep-casket',1,2),

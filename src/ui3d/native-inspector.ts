@@ -1,4 +1,6 @@
 import {adjustedCount} from './native-quantity';
+import {mortarOperator404} from '../sim/mortar-404';
+import {MORTAR_SHELLS_404,isMortarShell404} from '../sim/mortar-shells-404';
 import {withCoreGizmoHotKeys} from './native-gizmo-hotkeys';
 import {canFollowPawn} from '../render/pawn-camera-follow';
 import {personalJournalEvents} from '../ui/journal-events';
@@ -916,6 +918,21 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     if (structure.fuel) rows.push(meterRow('fuel-reserve', 'Combustible', structure.fuel.ticks, fuelLimit(structure.kind), 'Réserve réelle ; le remplissage exige les objets, l’accès et le travail disponibles.'));
     if (structure.breakdown) rows.push(row('breakdown', 'En panne', `Depuis ${((world.tick - structure.breakdown.brokenAt) / 250).toFixed(1)} h`, 'Remplacement réel d’un composant et travail de construction requis.'));
     if (structure.wind && use) rows.push(row('wind-output', 'Production éolienne actuelle', `${structure.wind.cachedWatts} W`), booleanRow('wind-auto-cut', 'Couper les arbres dans le couloir éolien', structure.wind.autoCut, enabled => send({ type: 'wind-auto-cut', structureId: structure.id, enabled })));
+    if(structure.mortar404){
+      const m=structure.mortar404,p=mortarOperator404(world,structure);
+      const side=['sud','ouest','nord','est'][structure.orientation??0];
+      rows.push(row('mortar-operator','Service',p?.name??'Colon mobilisé requis',`Case de service côté ${side}.`),
+        row('mortar-barrel','Canon renforcé',`${m.barrelShots} / 20 tirs`),
+        row('mortar-shell','Chambre',m.shell?MORTAR_SHELLS_404[m.shell].label:'Vide'));
+      if(use&&p){
+        const available=new Set(world.piles.flatMap(q=>q.owner.type==='ground'&&Math.abs(q.owner.x-p.x)+Math.abs(q.owner.z-p.z)<=1&&(isMortarShell404(q.item)||q.item==='reinforced-barrel')?[q.item]:[]));
+        const choices=[...available].filter(item=>item==='reinforced-barrel'?m.barrelShots===0:m.shell===null)
+          .map(item=>command(`load-${item}`,ITEM_DEFINITIONS[item].label,{type:'mortar-load',structureId:structure.id,item}));
+        if(choices.length&&!m.order)rows.push({id:'mortar-load',label:'Charger',controls:[selectOf('mortar-load','Choisir un objet','',choices,false)]});
+        if(m.order)rows.push({id:'mortar-fire',label:'Préparation du tir',controls:[command('mortar-cancel','Annuler',{type:'mortar-cancel',structureId:structure.id})]});
+        else if(m.shell&&m.barrelShots)rows.push({id:'mortar-fire',label:'Cible',controls:[control('mortar-target','Fixer la cible',()=>owner.targetMortar?.(structure.id))]});
+      }
+    }
     if (structure.turret) {
       rows.push(row('turret-ammo', 'Réserve de tir', `${(structure.turret.ammoQ / 4).toFixed(2)} tirs`), row('turret-target', 'Cible actuelle', structure.turret.targetKey ?? 'Aucune'), row('turret-phase', 'Canon', structure.turret.warmup ? `Préparation · ${(structure.turret.warmup.remainingCore / 60).toFixed(2)} s` : structure.turret.burst ? 'Rafale engagée' : structure.turret.cooldownCore > 0 ? `Récupération · ${(structure.turret.cooldownCore / 60).toFixed(2)} s` : 'Disponible'));
       if (use) rows.push(booleanRow('turret-hold-fire', 'Cesser le feu', structure.turret.holdFire, enabled => send({ type: 'turret-hold-fire', structureId: structure.id, enabled })), booleanRow('turret-auto-reload', 'Rechargement automatique', structure.turret.autoReload, enabled => send({ type: 'turret-auto-reload', structureId: structure.id, enabled })));

@@ -9,6 +9,7 @@ import {tradeCatalogueEntry} from './trade-catalogue.ts';
 import {drawDrugStock398,drugStockCategory398} from './drug-stock-398.ts';
 import {curve320} from './population-intent-320.ts';
 import {isIedSchema357,mortarShellStock357,SHELL_ITEMS_357} from './ied-traps-357.ts';
+import {MORTAR_BARREL_404} from './mortar-shells-404.ts';
 import {WORLD_FACTION_DEFINITIONS_256,type WorldFactionDef256} from './world-faction-catalog.ts';
 import {integer,random,select,traderQuality,visitorClothingStuff314,visitorClothingFamily,VISITOR_CLOTHING_POOL,
   VISITOR_RANGED_ITEMS322,VISITOR_RANGED_ITEMS326,VISITOR_RANGED_ITEMS340,VISITOR_RANGED_ITEMS342,VISITOR_RANGED_POOL,VISITOR_SHORT_BOW_INDEX316,type VisitorStockPlan} from './trade-stock.ts';
@@ -210,13 +211,17 @@ export function generateCaravanStock332(seed:number,pawnId:number,nextId:number,
       piles.push(pile);quantity-=part;
     }
   };
+  if(version>=404&&kind==='outlander-bulk'){
+    const barrelStock={rng:((state.rng^0xba22e104)>>>0)||1};
+    add(MORTAR_BARREL_404,integer(barrelStock,1,4));
+  }
   for(const g of CARAVAN_TRADER_KINDS_332[kind].stock){
     if(g.kind==='single'){const n=integer(state,g.min,g.max);if(n>0)add(g.item,n);continue;}
     if(g.kind==='price'){const n=roundToInt((g.min+(g.max-g.min)*random(state))/tradeCatalogueEntry(g.item)!.baseMarketValue);if(n>0)add(g.item,n);continue;}
     // Schema 357: the shells draw on a sub-stream forked from this point, so
     // the caravan's later wares, guards and RNG continue exactly as before.
     if(g.kind==='mortar-shells'){if(isIedSchema357(version)){const fork={rng:((state.rng^0x5e115357)>>>0)||1};
-      for(const s of mortarShellStock357({integer:(min,max)=>integer(fork,min,max),random:()=>random(fork)},g.defs,g.count))add(s.item,s.quantity);}continue;}
+      for(const s of mortarShellStock357({integer:(min,max)=>integer(fork,min,max),random:()=>random(fork)},g.defs,g.count,version>=404?[...SHELL_ITEMS_357,'shell-emp','shell-smoke','shell-firefoam']:undefined))add(s.item,s.quantity);}continue;}
     const pool=(g.kind==='ranged'?g.pool.map(i=>VISITOR_RANGED_POOL[i]!):g.pool.map(i=>VISITOR_CLOTHING_POOL[i]!));
     for(let i=0;i<g.count;i++){
       const candidate=select(state,pool);
@@ -249,6 +254,10 @@ export function caravanDealsIn332(kind:CaravanTraderKind332,version=Number.MAX_S
     if(g.kind==='single'||g.kind==='price')items.add(g.item);
     else if(g.kind==='ranged')for(const i of g.pool){const item=rangedItem(i);if(item)items.add(item);}
     else if(g.kind==='mortar-shells')for(const item of SHELL_ITEMS_357)items.add(item);
+  }
+  if(version>=404){
+    if(kind==='outlander-bulk')items.add(MORTAR_BARREL_404);
+    if(kind==='outlander-combat'||kind==='outlander-slaver')for(const item of ['shell-emp','shell-smoke','shell-firefoam','shell-antigrain'] as const)items.add(item);
   }
   // Bulk's Textiles category has a zero stock quantity, but buys these defs.
   if(version>=383&&kind==='outlander-bulk')for(const item of Object.keys(APPAREL_TRADE_MATERIAL_VALUES_279) as ItemId[])items.add(item);

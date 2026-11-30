@@ -67,6 +67,7 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id:'autodoor',title:'Porte automatique',hint:'Construction 6 · recherche Portes automatiques · 50 W · passage rapide sous courant, porte ordinaire sans courant',key:'',category:'structure' },
   { id: 'wall', title: 'Mur', hint: 'cliquer ou tracer une ligne droite · mur de 2,80 m · Échap annule le tracé', key: '', category: 'structure' },
   {id:'smooth-wall',title:'Lisser les murs',hint:'Construction · mur de roche naturelle découvert, ni filon ni mur construit · 6 500 de travail · beauté 1 (marbre 2), valeur 7 · sans matériau ni recherche',key:'',category:'structure'},
+  {id:'mortar',title:'Mortier',hint:'2 × 2 · tir indirect · poste à servir',key:'',category:'structure'},
   {id:'mini-turret',title:'Mini-tourelle automatique',hint:'1 × 1 fixe · 100 acier + 3 composants · Construction 5 · recherche Tourelles automatiques · 180 ticks neutres · 100 PV · 80 W · canon 60 coups · acier livré pour réarmer · portée géométrique 28,9 · danger explosif 3,9 · désinstallation indisponible',key:'',category:'structure'},
   { id:'sandbags',title:'Sacs de sable',hint:'1 × 1 · 5 tissu · 18 ticks de construction neutres · couvert bas 55 % selon la direction du tir · 300 PV · ininflammable · traversée lente, sans arrêt sur la case · sans rotation',key:'',category:'structure' },
   { id:'barricade',title:'Barricade',hint:'1 × 1 · 5 matériaux · couvert 55 % · freine le passage et bloque certains animaux',key:'',category:'structure' },

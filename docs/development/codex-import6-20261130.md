@@ -421,3 +421,60 @@ Qualification des trois témoins à 600 ticks avec le contrat et le transport. L
 Coût estimé par chemin. Le mélange et la destruction ajoutent du travail lors d’une facture active. La ponte et l’éclosion réutilisent le passage existant et traitent les nouveaux œufs présents. Les armes portées et le masque réemploient les lots de pose et de cargo existants. Les poules et les oies partagent les lots résidents de la dinde et du canard avec leur propre identité et leur échelle de croissance. L’affectation se fait à la publication. Aucun lot, balayage par image ni appel de dessin par oiseau supplémentaire.
 
 Restent en priorité les obus spécialisés avec le mortier, les organes et implants avec leurs opérations, les sérums et les autres objets signalés. Le mobilier et les dernières factures, dont les grands ouvrages et les recettes liées à ces objets, restent à traiter. Le détour de ramassage en tête de tâche et les quatre réservations de Yes restent ouverts.
+
+## Reprise import17 · schéma 404
+
+Le mortier, le canon renforcé et les quatre obus spécialisés manquaient au catalogue. Le mortier consomme physiquement le stock déposé au poste de service, use son canon sur 20 tirs et garde en sauvegarde l’obus, la préparation du tir, le vol et le refroidissement. Le service est manuel par un colon mobilisé. La trajectoire passe au-dessus des obstacles. Le tir IEM étourdit les cibles compatibles, le fumigène remplit les cellules de fumée, la mousse éteint le feu et laisse son dépôt, l’antigrain diffuse des dégâts décroissants et peut allumer des feux.
+
+Le mortier demande 50 acier, 6 composants, un canon renforcé, Construction 5 et la recherche Mortiers. Les obus IEM, fumigène et mousse se fabriquent à la table d’usinage, avec Artisanat 4 et les recherches Microélectronique, Mortiers et Mousse anti-incendie. L’ogive antigrain n’a pas de recette Core. Les fournisseurs militaires et les marchands d’esclaves proposent les obus ordinaires. Le marchand en gros extérieur vend 1 à 4 canons. Les listes nouvelles sont lues en 404.
+
+Référence locale Core 1.6.4871 rev590. Définitions des obus et du mortier, logiques décompilées `Building_TurretGun`, `CompChangeableProjectile`, `JobDriver_ManTurret`, `Verb_LaunchProjectile` et `Projectile_Explosive`. Le lecteur contrôle strictement le 403 avant de changer le numéro seul.
+
+Le premier passage de Yes bloquait à 480 ticks. Le plan de consommation récréative visait la case de la pile, y compris sur une étagère où le colon ne peut pas s’arrêter. La recherche vise maintenant les cases d’interaction et le trajet finit au contact. Le test compare un ramassage au sol et sur étagère.
+
+### Relevé des écarts 403 → 404
+
+Chaque triplet indique **repris / adaptés / perdus**. Les cellules identiques apparaissent une seule fois. Les trois sources ont été lues sur place.
+
+| Famille | Yes | Test | GeneratedSave |
+| --- | --- | --- | --- |
+| Monde | 344/25/24 | 171/19/5 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 52/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21440/388/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2167/15/16 → 2168/15/15 | 436/6/0 | 3290/27/24 → 3291/27/23 |
+| État des bâtiments | 32/0/0 | 6/0/0 | 11/0/0 |
+| Objets et piles | 3453/12/4 → 3455/12/2 | 3913/1/1 | 5340/33/78 → 5355/33/63 |
+| Vêtements | 321/4/0 | 11/0/0 | 124/5/10 |
+| Armes | 33/1/0 | 3/0/0 | 64/5/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 23/6/11 |
+| Animaux | 676/25/14 | 159/3/0 | 1/0/2 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/0/1 |
+| Recherche | 50/0/5 | 8/0/0 | 7/0/0 |
+| Production | 25/13/2 → 26/13/1 | 0/0/0 | 138/71/10 → 141/71/7 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/22/7 |
+| Réservations | 0/28/4 | 0/2/0 | 0/36/15 |
+| Vie sociale | 432/3/3 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique et quêtes | 0/202/28 | 0/1/0 | 0/13/1 |
+
+Les trois témoins passent 600 ticks avec relecture stricte et transport. GeneratedSave reste réservé au mode test. Il conserve 105 factures bloquées par recherche, dont trois factures d’obus de plus. Les tests synthétiques exercent les quatre impacts, la fabrication IEM, les verrous, la relecture en préparation et en vol et les quatre rotations importées. Quarante tests ciblés et le typecheck passent. Sur Les Éclaircies dans Chrome/WebGPU, les captures montrent la carte avant la pose, le mortier chargé avec sa commande de visée et la fumée à l’impact. Le son et la musique étaient coupés.
+
+Coût estimé par chemin. Aucun travail de rendu par image ni appel de dessin dédié au mortier. Ses sept boîtes, soit 84 triangles, rejoignent le lot mobilier. L’index des mortiers est lu lors de la capture existante des propriétaires physiques. Seuls les tirs actifs entrent dans cette file, les projectiles à trajectoire haute évitent la capture des cibles et les impacts réutilisent les lots existants. Les cellules d’explosion, les gaz et la mousse coûtent uniquement à l’impact et pendant leur durée de vie. La décision de prise récréative met en concurrence la case de pile et ses quatre voisines dans la recherche existante.
+
+Restent pour la parité du mortier le travail autonome de service et de rechargement, le calcul précis de dispersion, les effets de toit fin, le cratère antigrain et les autres canaux Core d’acquisition. La mousse s’applique aux cellules couvertes par l’onde.
+
+GeneratedSave possède deux piles de chacun des neuf organes et implants demandés. Ses autres stocks perdus les plus fréquents comprennent cinq pulsateurs animaliers et trois exemplaires de chacun des deux sérums, du noyau de savoir, de la défense d’éléphant et du crâne. Les opérations, ces stocks, les dernières factures et l’arrivée commerciale des oies restent ouverts.

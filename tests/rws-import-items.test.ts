@@ -79,7 +79,7 @@ describe('RimWorld physical item adoption',()=>{
  });
  it('migrates a valid 402 colony by changing only the schema number',()=>{
   const {w}=context(),old=asOldSchema(serializeWorld(w),402);
-  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":402','"schemaVersion":403'));
+  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":402','"schemaVersion":404'));
  });
  it('admits only the bounded Core rare-update excess on a corpse',()=>{
   const rot={progress:114.4,atTick:200,rareCredit391:14.4};

@@ -1,4 +1,5 @@
 import {isNewGarment402} from './apparel-definitions.ts';
+import {futureMortarItem404} from './mortar-shells-404.ts';
 import {isNeolithicWeapon403,neolithicWeapon403} from './neolithic-weapons-403.ts';
 import {isBreachAxe402} from './breach-axe-402.ts';
 import {ordnance402} from './ordnance-402.ts';
@@ -32,7 +33,7 @@ export interface CommercialMass {grams:number;capacityGrams:number}
 const FIXED:Readonly<Partial<Record<ItemId,number>>>=Object.freeze({
   chocolate:75,pemmican:18,hay:14,kibble:15,chemfuel:50,'nutrient-paste-meal':440,silver:8,'survival-meal':300,medicine:500,neutroamine:20,component:600,cloth:26,'muffalo-wool':28,devilstrand:32,
   'thrumbo-horn':3000,revolver:1400,'bolt-action-rifle':3500,'plasteel-knife':500,'emp-launcher':3400,'short-bow':800,'pump-shotgun':3400,'recurve-bow':BOW_FACTS_326['recurve-bow'].massGrams,greatbow:BOW_FACTS_326.greatbow.massGrams,pila:BOW_FACTS_326.pila.massGrams,autopistol:BLOWBACK_FACTS_340.autopistol.massGrams,'machine-pistol':BLOWBACK_FACTS_340['machine-pistol'].massGrams,'chain-shotgun':GUNS_FACTS_342['chain-shotgun'].massGrams,'heavy-smg':GUNS_FACTS_342['heavy-smg'].massGrams,lmg:GUNS_FACTS_342.lmg.massGrams,'assault-rifle':GUNS_FACTS_342['assault-rifle'].massGrams,'sniper-rifle':GUNS_FACTS_342['sniper-rifle'].massGrams,
-  'shell-high-explosive':1250,'shell-incendiary':1250,
+  'shell-high-explosive':1250,'shell-incendiary':1250,'shell-emp':1250,'shell-smoke':1250,'shell-firefoam':1250,'shell-antigrain':1250,'reinforced-barrel':10000,
   'marine-armor':12000,'marine-helmet':1500,
   'flak-vest':4000,'flak-helmet':1200,'flak-pants':4000,'plasteel-flak-helmet':1200,'recon-helmet':1000,'recon-armor':9000,uranium:1000,
 });
@@ -43,6 +44,7 @@ const TEXTILE=Object.freeze({tribalwear:500,shirt:300,pants:500,duster:2000,park
 /** The delivered shirt is Core's CollarShirt, not the lighter BasicShirt.
  * Quality, HP and the seven represented stuffs do not alter these masses. */
 export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSION):number|undefined {
+  if(futureMortarItem404(item,version))return undefined;
   if(isSpecialTextileMaterial383(item))return version>=(item==='patchleather'?403:item==='thrumbofur'?382:383)?SPECIAL_TEXTILE_FACTS_383[item].massGrams:undefined;
   if(version<383&&isSpecialApparel383(item))return undefined;
   if(version>=402){const ordnance=ordnance402(item);if(ordnance)return ordnance.massGrams;}

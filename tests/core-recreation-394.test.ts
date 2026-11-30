@@ -4,6 +4,7 @@ import {ImportNotes} from '../src/import/rimworld/notes';
 import {parseXml} from '../src/import/rimworld/xml';
 import type {ImportContext} from '../src/import/rimworld/convert';
 import {chemicalJoyWeight394} from '../src/sim/recreation-ingestion-394';
+import {newShelfStorage} from '../src/sim/shelf-storage';
 import {addMaterial} from '../src/sim/materials';
 import {RECREATION_KINDS} from '../src/sim/recreation-rules';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization';
@@ -53,14 +54,21 @@ test.each(['ground','inventory'] as const)('takes real jelly for recreation from
  expect(validateWorld(w)).toEqual([]);
 });
 
-test('uses the Core chemical giver weights and consumes an allowed actual dose',()=>{
+test.each(['floor','shelf'] as const)('uses the Core chemical giver weights and consumes an actual dose from %s',location=>{
  const {w,pawn}=joyCamp();
  for(const [trait,weight] of [[undefined,4],['teetotaler',0],['chemical-interest',8],['chemical-fascination',20]] as const){
   pawn.traits=trait?[trait]:[];
   expect(chemicalJoyWeight394(pawn)).toBe(weight);
  }
- addMaterial(w,'beer',1,{type:'ground',x:pawn.x,z:pawn.z},'beer');
+ const x=pawn.x+4,z=pawn.z;
+ if(location==='shelf'){
+  const id=w.nextId++;
+  w.structures.push({id,kind:'small-shelf',x,z,orientation:0,footprint:'standard',material:'wood',
+    shelf:newShelfStorage([w.nextId++],w.schemaVersion,'small-shelf')});
+ }
+ addMaterial(w,'beer',1,{type:'ground',x,z},'beer');
  stepWorld(w);expect(pawn.need).toMatchObject({kind:'eat',alcoholReason:'joy'});
+ expect(validateWorld(w)).toEqual([]);
  expect(pawn.health?.alcohol).toBeUndefined();
  for(let i=0;i<170&&!pawn.health?.alcohol;i++)stepWorld(w);
  expect(pawn.health?.alcohol?.high).toBeGreaterThan(0);

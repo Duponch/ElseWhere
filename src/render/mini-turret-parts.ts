@@ -43,8 +43,24 @@ export function miniTurretTopPartsForStructure(s:Structure,view:TurretTopView={a
   }
   return parts;
 }
+/** Static installed mortar, in the existing furniture box batch. */
+export function mortarParts404(s:Structure):Placement[]{
+  const x=s.x+.5,z=s.z+.5,ry=(s.orientation??0)*Math.PI/2;
+  const base=(dx:number,dz:number,y:number,sx:number,sy:number,sz:number,color:number):Placement=>
+    ({targetId:s.id,x:x+Math.cos(ry)*dx+Math.sin(ry)*dz,z:z-Math.sin(ry)*dx+Math.cos(ry)*dz,y,sx,sy,sz,ry,color});
+  return [
+    base(0,0,.10,1.32,.20,1.27,0x62756b),
+    base(-.44,0,.28,.18,.30,.92,0x889185),
+    base(.44,0,.28,.18,.30,.92,0x889185),
+    base(0,0,.35,.48,.48,.54,0x717e74),
+    base(0,.18,.82,.35,1.22,.35,0x495851),
+    base(0,.18,1.43,.43,.15,.43,0x819085),
+    base(0,.18,1.51,.28,.035,.28,0x2e3831),
+  ];
+}
+
 export function miniTurretBaseParts(world:World):Placement[] {
-  return world.structures.filter(s=>s.kind==='mini-turret').flatMap(s=>[
+  return world.structures.filter(s=>s.kind==='mini-turret'||s.kind==='mortar').flatMap(s=>s.kind==='mortar'?mortarParts404(s):[
     {targetId:s.id,x:s.x,z:s.z,y:.09,sx:.87,sy:.18,sz:.87,color:0x6e837a},
     {targetId:s.id,x:s.x,z:s.z,y:.40,sx:.58,sy:.50,sz:.58,color:0x91ada1},
     {targetId:s.id,x:s.x,z:s.z,y:.78,sx:.24,sy:.28,sz:.24,color:0x62796e},

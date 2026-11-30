@@ -45,13 +45,14 @@ interface BuildingValueDef {
   readonly cloth?:number;
   /** Mortar shells of a fixed costList (schema 357 IED traps). */
   readonly shells?:number;
+  readonly barrel?:number;
   /** Neutral Core WorkToBuild, or WorkToMake for a sculpture, before stuff. */
   readonly work: number;
   readonly quality: boolean;
   readonly passability: Passability;
 }
 const def = (stuff: number, work: number, passability: Passability,
-  fixed: Readonly<{uranium?:number; wood?: number; steel?: number; plasteel?: number; gold?: number; component?: number; 'advanced-component'?: number;'ai-core'?:number;cloth?:number;shells?:number}> = {},
+  fixed: Readonly<{uranium?:number; wood?: number; steel?: number; plasteel?: number; gold?: number; component?: number; 'advanced-component'?: number;'ai-core'?:number;cloth?:number;shells?:number;barrel?:number}> = {},
   quality = false): BuildingValueDef => Object.freeze({
     stuff, work, passability, quality,
     wood: fixed.wood ?? 0, steel: fixed.steel ?? 0, plasteel: fixed.plasteel ?? 0, gold: fixed.gold ?? 0,
@@ -103,6 +104,7 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'ground-scanner': def(0, 12000, 'pass-through', {steel:150,component:4,'advanced-component':1}),
   'vitals-monitor': def(0, 6000, 'pass-through', {steel:50,component:3}),
   'hydroponics-basin': def(0, 2800, 'pass-through', {steel:100,component:1}),
+  mortar: def(-20,2000,'pass-through',{steel:50,component:6,barrel:1}),
   'mini-turret': def(0, 1800, 'pass-through', {steel:100,component:3}),
   'tube-television': def(0, 10000, 'pass-through', {steel:80,component:4}),
   telescope: def(0, 0, 'pass-through', {steel:50,component:1}),
@@ -200,7 +202,7 @@ export function structureRoomMarketValue(structure: Structure): number {
   const factors = barricade?{workFactor:barricade.work,workOffset:barricade.offset}:material ? FURNITURE_MATERIALS[material as keyof typeof FURNITURE_MATERIALS] : undefined;
   if (material && !factors) throw new RangeError(`Unmapped building material: ${material}`);
   const stuffValue = d.stuff * (material ? MATERIAL_VALUE[material] : UNKNOWN_STUFF_VALUE);
-  let fixedValue = d.wood * MATERIAL_VALUE.wood + d.steel * MATERIAL_VALUE.steel + d.plasteel * 9 + d.uranium * 6 + d.gold * 10 + d.component * 32 + d.advancedComponent * 200;
+  let fixedValue = d.wood * MATERIAL_VALUE.wood + d.steel * MATERIAL_VALUE.steel + d.plasteel * 9 + d.uranium * 6 + d.gold * 10 + d.component * 32 + d.advancedComponent * 200 + (d.barrel ?? 0) * 600;
   if(d.aiCore)fixedValue+=d.aiCore*AI_CORE_CONTENT_298.baseMarketValue;
   if(d.cloth)fixedValue+=d.cloth*MATERIAL_VALUE.cloth;
   if(d.shells)fixedValue+=d.shells*SHELL_FACTS_357.marketValue;

@@ -4,6 +4,7 @@ import {ORDNANCE_402,ORDNANCE_ITEMS_402,type Ordnance402} from './ordnance-402.t
 import {FIREARM_ITEMS_401,FIREARMS_401,type Firearm401} from './firearms-401.ts';
 import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,type CoreDrug395} from './core-drugs-395.ts';
 import {PROSTHETIC_ITEM_DEFINITIONS_273} from './prosthetic-content-273.ts';
+import {MORTAR_BARREL_ITEM_404,SPECIALIZED_SHELL_ITEMS_404} from './mortar-shells-404.ts';
 import {SHELL_ITEM_DEFINITIONS_357} from './ied-traps-357.ts';
 import {NEUROTRAINER_DEFINITIONS_400} from './neurotrainers-400.ts';
 import { GARMENT_ITEMS_402,CLOTH_MASK_ITEM_DEFINITIONS,GARMENT_ITEM_DEFINITIONS312,HAT_ITEM_DEFINITIONS353,HOOD_ITEM_DEFINITIONS_399,TRIBAL_HEADDRESS_ITEM_DEFINITIONS_400,DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358,SPECIAL_APPAREL_ITEM_DEFINITIONS_383 } from './apparel-definitions.ts';
@@ -42,6 +43,8 @@ export const ITEM_DEFINITIONS = Object.freeze({
   textbook:Object.freeze({label:'Manuel',kind:'book',stackLimit:1,nutrition:0,maxIngest:0,color:0x7e9f8b}),
   schematic:Object.freeze({label:'Schéma de recherche',kind:'book',stackLimit:1,nutrition:0,maxIngest:0,color:0x7e9f8b}),
   ...SHELL_ITEM_DEFINITIONS_357,
+  ...SPECIALIZED_SHELL_ITEMS_404,
+  'reinforced-barrel':MORTAR_BARREL_ITEM_404,
   ...PROSTHETIC_ITEM_DEFINITIONS_273,
   'unfinished-prosthetic':Object.freeze({label:'Prothèse inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x9da9a1}),
   ...SMITHING_APPAREL_ITEM_DEFINITIONS267,

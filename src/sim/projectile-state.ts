@@ -1,3 +1,4 @@
+import type {MortarShell404} from './mortar-shells-404.ts';
 import type {Ordnance402} from './ordnance-402.ts';
 import {type Firearm401} from './firearms-401.ts';
 import type { BulletArrival,BulletFlight } from './bullet-flight.ts';
@@ -10,6 +11,7 @@ export interface ProjectileRelations { friendlyPawnIds:number[]; friendlyFireFac
 export interface WorldProjectile {
   /** Absent is the historical revolver. Independent of the current equipment. */
   weaponItem?:'bolt-action-rifle'|'emp-launcher'|'short-bow'|'pump-shotgun'|'recurve-bow'|'greatbow'|'autopistol'|'machine-pistol'|'chain-shotgun'|'heavy-smg'|'lmg'|'assault-rifle'|'sniper-rifle'|'mini-turret-gun'|'lancer-gun'|'pikeman-gun'|Firearm401|Ordnance402;
+  mortarShell404?:MortarShell404;
   id:number;
   quality:WeaponQuality;
   emittedAtCore:number;

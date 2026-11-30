@@ -54,6 +54,7 @@ export const START_STRUCTURE_PHYSICS_256={
  "vitals-monitor":{"defId":"VitalsMonitor","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "drug-lab":{"defId":"DrugLab","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "hydroponics-basin":{"defId":"HydroponicsBasin","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
+ mortar:{defId:'Turret_Mortar',passability:1,edifice:true,door:false,fence:false,fullFill:false},
  "mini-turret":{"defId":"Turret_MiniTurret","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "telescope":{"defId":"Telescope","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},"tube-television":{"defId":"TubeTelevision","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "ancient-road-barrier":{"defId":"AncientConcreteBarrier","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},

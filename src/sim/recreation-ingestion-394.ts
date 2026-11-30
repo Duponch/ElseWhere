@@ -7,7 +7,7 @@ import type {FoodItemId} from './food-policy.ts';
 import {pawnBody} from './health-rules.ts';
 import {selfFoodPermission299} from './human-ingestion-clock299.ts';
 import {reservedSource} from './materials.ts';
-import {routeToCell,cellIndex} from './pathfinding.ts';
+import {interactionGoals,routeToJob,cellIndex} from './pathfinding.ts';
 import {assignPileOwner,chemicalPiles383,recreationFoodPiles394} from './pile-index.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {copyPileCondition} from './pile-condition.ts';
@@ -73,14 +73,13 @@ export function accessibleSources394(world:World,pawn:Pawn,piles:readonly Materi
 export function offerJoyIngestion394(world:World,pawn:Pawn,context:NeedContext,sources:readonly MaterialPile[],reason:Exclude<DrugIntake395['reason'],'ordered'>='joy'):'admitted'|'pending'|'unavailable' {
  let source=sources.find(pile=>pile.owner.type==='inventory'),path:Cell[]=[];
  if(!source){
-  const goals=new Set<number>();
-  for(const {owner} of sources)if(owner.type==='ground')goals.add(cellIndex(world,owner.x,owner.z));
-  const reach=context.search(goals);if(!reach)return 'pending';
+  const cells=sources.flatMap(({owner})=>owner.type==='ground'?[owner]:[]);
+  const reach=context.search(interactionGoals(world,cells));if(!reach)return 'pending';
   let distance=Infinity;
   for(const candidate of sources){
    const {owner}=candidate;if(owner.type!=='ground')continue;
    const d=(owner.x-pawn.x)**2+(owner.z-pawn.z)**2;if(d>=distance)continue;
-   const route=routeToCell(world,owner,reach);
+   const route=routeToJob(world,owner,reach,true);
    if(route){distance=d;source=candidate;path=route;}
   }
  }

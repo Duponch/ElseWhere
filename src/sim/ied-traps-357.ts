@@ -1,4 +1,5 @@
 import type { BombInstigatorKey,TurretWick } from './mini-turret-state.ts';
+import type {ItemId} from './items.ts';
 import type { Structure,World } from './types.ts';
 
 /** Schema 357: Core RimWorld 1.6 IED traps and the IEDs research.
@@ -117,10 +118,10 @@ export function validIedWickField357(owner:Record<string,unknown>,version:number
 export const MORTAR_SHELL_TAG_357:readonly (ShellItem357|null)[]=Object.freeze(['shell-high-explosive','shell-incendiary',null,null,null]);
 /** StockGenerator_Tag.GenerateThings: thingDefCountRange distinct defs, equal
  * weight, then RandomCountOf (countRange) for each chosen def. */
-export function mortarShellStock357(draw:{integer:(min:number,max:number)=>number;random:()=>number},defs:readonly [number,number],count:readonly [number,number]):{item:ShellItem357;quantity:number}[] {
-  const remaining=MORTAR_SHELL_TAG_357.map((_,i)=>i),out:{item:ShellItem357;quantity:number}[]=[];
+export function mortarShellStock357(draw:{integer:(min:number,max:number)=>number;random:()=>number},defs:readonly [number,number],count:readonly [number,number],pool:readonly (ItemId|null)[]=MORTAR_SHELL_TAG_357):{item:ItemId;quantity:number}[] {
+  const remaining=[...pool],out:{item:ItemId;quantity:number}[]=[];
   for(let k=draw.integer(defs[0],defs[1]);k>0&&remaining.length;k--){
-    const index=remaining.splice(Math.min(remaining.length-1,Math.floor(draw.random()*remaining.length)),1)[0]!,quantity=draw.integer(count[0],count[1]),item=MORTAR_SHELL_TAG_357[index];
+    const item=remaining.splice(Math.min(remaining.length-1,Math.floor(draw.random()*remaining.length)),1)[0],quantity=draw.integer(count[0],count[1]);
     if(item&&quantity>0)out.push({item,quantity});
   }
   return out;

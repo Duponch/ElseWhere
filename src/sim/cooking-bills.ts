@@ -1,4 +1,4 @@
-import {isShellRecipe401} from './shell-production-401.ts';
+import {isShellRecipe401,shellRecipeAvailable401} from './shell-production-401.ts';
 import {isNeolithicWeapon403} from './neolithic-weapons-403.ts';
 import {isNewGarment402} from './apparel-definitions.ts';
 import {isOrdnanceRecipe402} from './ordnance-402.ts';
@@ -84,7 +84,7 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   if((recipe==='make-autopistol'||recipe==='make-machine-pistol')&&version<340)return false;
   if(version<403&&recipe==='make-patchleather')return false;
   if(version<402&&(isOrdnanceRecipe402(recipe)||recipe==='war-veil'||recipe==='robe'))return false;
-  if((isShellRecipe401(recipe)||isFirearmRecipe401(recipe))&&version<401)return false;
+  if(isShellRecipe401(recipe)&&!shellRecipeAvailable401(recipe,version)||isFirearmRecipe401(recipe)&&version<401)return false;
   if(isGunRecipe342(recipe)&&version<342)return false;
   if(recipe==='make-flak-pants'&&!isFlakPantsSchema375(version))return false;
   if(!value||typeof value!=='object'||Array.isArray(value))return false;

@@ -69,7 +69,7 @@ function interceptBetween(f:BulletFlight,from:Cell,to:Cell,scene:ProjectileScene
  * Ten Core steps correspond to a local tick; NEVER skip crossed intermediate
  * Core steps at accelerated game speeds. Stop at first impact, idempotent after.
  * World persistence/clock live in projectile-system, not in this kernel. */
-export function advanceBulletFlight(input:BulletFlight,scene:ProjectileScene,random:ProjectileRandom,coreSteps=10):BulletAdvance {
+export function advanceBulletFlight(input:BulletFlight,scene:ProjectileScene,random:ProjectileRandom,coreSteps=10,overhead=false):BulletAdvance {
   validateBulletFlight(input);
   if(!Number.isInteger(coreSteps)||coreSteps<0||coreSteps>1000||!Number.isSafeInteger(scene.width)||!Number.isSafeInteger(scene.height)||scene.width<=0||scene.height<=0||!Number.isFinite(scene.friendlyFireFactor)||scene.friendlyFireFactor<0||scene.friendlyFireFactor>1)throw new RangeError('Invalid bullet advance');
   const f={...input,origin:{...input.origin},destination:{...input.destination}};
@@ -78,11 +78,11 @@ export function advanceBulletFlight(input:BulletFlight,scene:ProjectileScene,ran
   for(let step=0;step<coreSteps;step++) {
     const from=bulletPosition(f);f.remainingCoreTicks--;const to=bulletPosition(f),coreTick=total-f.remainingCoreTicks;
     if(!inside(to)){f.remainingCoreTicks++;f.completed=true;return {flight:f,arrival:{kind:'exit',targetKey:null,point:from,coreTick}};}
-    const targetKey=inside(from)?interceptBetween(f,from,to,scene,random):null;
+    const targetKey=!overhead&&inside(from)?interceptBetween(f,from,to,scene,random):null;
     if(targetKey!==null){f.completed=true;return {flight:f,arrival:{kind:'impact',targetKey,point:to,coreTick}};}
     if(f.remainingCoreTicks===0) {
       f.completed=true;
-      return {flight:f,arrival:{kind:'impact',targetKey:resolveProjectileArrival(f,f.origin,f.destination,scene,random),point:to,coreTick}};
+      return {flight:f,arrival:{kind:'impact',targetKey:overhead?null:resolveProjectileArrival(f,f.origin,f.destination,scene,random),point:to,coreTick}};
     }
   }
   return {flight:f,arrival:null};

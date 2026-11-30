@@ -13,6 +13,9 @@ import {ImportNotes} from './notes.ts';
 import {isDropped,lookup,mappingStatus} from './mapping.ts';
 import {TERRAIN_MAP,ROOF_MAP,ROCK_MAP,COMPRESSED_CHUNKS,type TerrainSpec,type RockSpec} from './map-terrain.ts';
 import {PLANT_MAP,DEAD_PLANT_MAP,zonePlant} from './map-plants.ts';
+import {effectiveCore297} from '../../sim/core-phase-297.ts';
+import {isMortarShell404,MORTAR_BARREL_SHOTS_404} from '../../sim/mortar-shells-404.ts';
+import {newMortar404} from '../../sim/mortar-404.ts';
 import {BUILDING_MAP,CONSTRUCTION_NOTE,type BuildingSpec} from './map-buildings.ts';
 import {ITEM_MAP,STUFF_MAP,APPAREL_MAP,WEAPON_MAP,QUALITY_MAP} from './map-items.ts';
 import {RESEARCH_MAP,STORAGE_PRIORITY,ZONE_MAP,AREA_MAP} from './map-colony.ts';
@@ -342,6 +345,14 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  if(kind==='vent')s.vent=newVentState();
  if(kind==='wind-turbine')s.wind=newWindTurbineState();
  if(kind==='mini-turret')s.turret=newMiniTurretState();
+ if(kind==='mortar'){
+  const state=s.mortar404=newMortar404();
+  const fuel=num(t.node,'fuel'),cooldown=num(t.node,'burstCooldownTicksLeft');
+  if(fuel!==undefined)state.barrelShots=Math.max(0,Math.min(MORTAR_BARREL_SHOTS_404,Math.trunc(fuel)));
+  if(cooldown!==undefined&&cooldown>0)state.cooldownUntilCore=effectiveCore297(w)+Math.trunc(cooldown);
+  const def=text(t.node,'loadedShell'),loaded=def&&lookup(ITEM_MAP,def);
+  if(loaded&&!isDropped(loaded)&&isMortarShell404(loaded.to)&&(num(t.node,'loadedCount')??0)>0)state.shell=loaded.to;
+ }
  if(kind==='grave')s.grave=initialGrave();
  if(kind==='sarcophagus')s.grave={colonists:true,strangers:false};
  if(kind==='pen-marker')s.pen={accepted:[...penAnimalsForVersion(w.schemaVersion)]};

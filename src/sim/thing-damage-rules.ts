@@ -26,6 +26,7 @@ import {isSmithingApparel267,smithingApparelStuff267,ARMOR_STUFF_DEFINITIONS267}
 import { weaponMaxHitPoints } from './equipment-rules.ts';
 import type { ItemId } from './items.ts';
 import type { MaterialPile,Resource,Structure } from './types.ts';
+import {isSpecializedShell404} from './mortar-shells-404.ts';
 import {isIedSchema357,isShellItem357,SHELL_FACTS_357} from './ied-traps-357.ts';
 import { floraDefinition } from './biome-flora.ts';
 
@@ -66,7 +67,7 @@ const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
   'vitals-monitor':[100,.7,true],
   'drug-lab':[120,1,true],
   'hydroponics-basin':[180,.5,true],
-  'mini-turret':[100,.7,true],
+  'mini-turret':[100,.7,true],mortar:[180,.7,true],
   'ancient-road-barrier':[500,0,true],'ancient-road-lamp':[300,0,true],
   'tube-television':[100,1,true],telescope:[75,1,true],sandbags:[300,0,true],barricade:[300,1,true],fence:[100,1,false],'fence-gate':[120,1,false],'pen-marker':[80,1,false],wall:[300,1,false],door:[160,1,false],autodoor:[160,1,false],bed:[140,1,true],'hospital-bed':[150,1,true],table:[75,1,true],stool:[75,1,true],horseshoes:[75,1,true],'chess-table':[100,1,true],'hoopstone-ring':[100,1,true],'billiards-table':[250,1,true],'game-of-ur-board':[90,1,true],'poker-table':[250,1,true],
   'torch-lamp':[75,0,false],campfire:[80,0,false],'passive-cooler':[80,1,false],stonecutter:[180,1,true],'butcher-table':[180,1,true],
@@ -91,7 +92,7 @@ export const structureFlammability=(s:Pick<Structure,'kind'|'material'>)=>isBook
 export const structureLeavesResources=(s:Pick<Structure,'kind'>)=>isAncientMonumentKind256(s.kind)|| (BUILDINGS[s.kind]?.[2]??false);
 export const resourceMaxHp=(r:Pick<Resource,'kind'|'species'>)=>floraDefinition(r)?.hitPoints??(r.kind==='healroot'?60:r.kind==='tree'?200:r.kind==='berries'?120:r.kind==='corn'?150:r.kind==='tinctoria'?100:r.kind==='rock'?0:85);
 export const resourceFlammability=(r:Pick<Resource,'kind'|'species'>)=>floraDefinition(r)?.flammability??(r.kind==='rock'?0:r.kind==='tree'?.8:r.kind==='haygrass'?1.3:1);
-export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=p.kind==='neurotrainer'?400:p.item==='chocolate'?394:p.item==='thrumbofur'?382:isSpecialTextileMaterial383(p.item)||isSpecialApparel383(p.item)?383:isShellItem357(p.item)?357:p.item==='devilstrand'?358:p.item==='ai-core'?298:p.item==='novel'?295:p.item==='textbook'||p.item==='schematic'?391:isBionicItem383(p.item)?383:isProstheticItem273(p.item)?273:isSmithingApparel267(p.item)?267:193):number {
+export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=isSpecializedShell404(p.item)||p.item==='reinforced-barrel'?404:p.kind==='neurotrainer'?400:p.item==='chocolate'?394:p.item==='thrumbofur'?382:isSpecialTextileMaterial383(p.item)||isSpecialApparel383(p.item)?383:isShellItem357(p.item)?357:p.item==='devilstrand'?358:p.item==='ai-core'?298:p.item==='novel'?295:p.item==='textbook'||p.item==='schematic'?391:isBionicItem383(p.item)?383:isProstheticItem273(p.item)?273:isSmithingApparel267(p.item)?267:193):number {
   if(p.item==='chocolate')return version>=394&&p.kind==='food'?60:0;
   if(isSpecialTextileMaterial383(p.item))return (version>=(p.item==='thrumbofur'?382:383))&&p.kind==='textile'?SPECIAL_TEXTILE_FACTS_383[p.item].maxHitPoints:0;
   if(isSpecialApparel383(p.item))return (version>=383)&&p.kind==='apparel'?APPAREL[p.item].hitPoints:0;
@@ -105,6 +106,8 @@ export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=p.kind==='n
   if(p.item==='slag-steel-chunk')return version>=256?300:0;
   if(p.item==='hops'||p.item==='wort'||p.item==='beer')return version>=265?(p.item==='beer'?50:60):0;
   if(p.item==='dye'||p.item==='ambrosia')return version>=382?50:0;
+  if(p.item==='reinforced-barrel')return version>=404&&p.kind==='component'?75:0;
+  if(isSpecializedShell404(p.item))return version>=404&&p.kind==='shell'?60:0;
   if(isShellItem357(p.item))return isIedSchema357(version)&&p.kind==='shell'?SHELL_FACTS_357.maxHitPoints:0;  // Schema 358: Core DevilstrandCloth MaxHitPoints 100.
   if(p.item==='devilstrand')return version>=358&&p.kind==='textile'?100:0;
   if(p.item==='raw-fungus')return version>=256?60:0;
@@ -135,7 +138,8 @@ export function pileFlammability(p:Pick<MaterialPile,'kind'|'item'>):number {
   if(isSmithingApparel267(p.item))return ARMOR_STUFF_DEFINITIONS267[smithingApparelStuff267(p.item)].flammability;
   if(isAnimalItem256(p.item))return (ANIMAL_ITEM_FLAMMABILITY_256 as Readonly<Record<string,number>>)[p.item]??(p.kind==='corpse'?.7:0);
   if(p.item==='hops')return 1;if(p.item==='wort')return .2;if(p.item==='beer')return .5;
-  if(isShellItem357(p.item))return SHELL_FACTS_357.flammability;  // Schema 358: DevilstrandCloth 0.4; a devilstrand garment is apparel 1.0 x stuff factor 0.4.
+  if(p.item==='reinforced-barrel')return .1;
+  if(isSpecializedShell404(p.item)||isShellItem357(p.item))return SHELL_FACTS_357.flammability;  // Schema 358: DevilstrandCloth 0.4; a devilstrand garment is apparel 1.0 x stuff factor 0.4.
   if(p.item==='devilstrand'||isDevilstrandApparel358(p.item))return .4;
   if(p.kind==='plant')return .8;
   if(p.item==='recon-armor'||p.item==='marine-armor'||p.item==='marine-helmet')return .4;
