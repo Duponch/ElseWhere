@@ -194,7 +194,8 @@ export function stripFutureContent(value:unknown,version:number):void {
   if(version<352&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).letters352;
   // Schema 349: the lessons' record of a tutorial game.
   if(version<349&&value&&typeof value==='object'&&!Array.isArray(value)){const tutorial=((value as Record<string,{tutorial347?:Record<string,unknown>}>).gameProfile)?.tutorial347;if(tutorial)delete tutorial.lessons349;}
-  if(version<403)strip(value,version);
+  // strip() also removes later catalogue entries, up to the schema 408 psychic foil helmet.
+  if(version<408)strip(value,version);
 }
 
 /** The reference for a number-only migration step from `version`: the same
