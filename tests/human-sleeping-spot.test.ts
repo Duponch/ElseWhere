@@ -35,7 +35,18 @@ function spot(w:World,x=14,z=14,orientation:Orientation=0){expect(placeHumanSlee
 function context(w:World,p:Pawn):NeedContext{return {search:()=>reachableCells(w,p,blockedCells(w),new Set()),move:()=>{},release:()=>releaseWork(w,p),event:()=>{}};}
 function installed(w:World,p:Pawn,b:Structure,medical=false){Object.assign(p,bedSlotCell(b,0),{bedId:medical?null:b.id,path:[],moveCooldown:0,motion:null,state:medical?'downed':'sleeping'});p.need={kind:'sleep',phase:'sleep',bedId:b.id,target:bedSlotCell(b,0)!,...medical?{medical:'patient' as const}:{}};}
 function until(w:World,predicate:()=>boolean,max=400){for(let n=0;n<max&&!predicate();n++)stepWorld(w,1);expect(predicate(),`Expected physical transition at ${w.tick}`).toBe(true);}
-function roundTrip(w:World){expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);const adoption=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));expect(adoption.status).toBe('applied');if(adoption.status==='applied')expect(adoption.world).toEqual(w);}
+function roundTrip(w:World){
+  expect(validateWorld(w)).toEqual([]);
+  expect(deserializeWorld(serializeWorld(w))).toStrictEqual(w);
+  const adoption=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
+  if(adoption.status!=='applied')throw Error(JSON.stringify(adoption));
+  // The selected-map projection leaves the two campaign authorities private.
+  const {worldMaps:_maps,worldGroups:_groups,...expected}=w;
+  expect(adoption.world.worldMaps).toBeUndefined();
+  expect(adoption.world.worldGroups).toBeUndefined();
+  const sourceFields=Object.fromEntries(Object.entries(adoption.world).filter(([key])=>Object.hasOwn(expected,key)));
+  expect(sourceFields).toStrictEqual(expected);
+}
 
 test.each([0,1,2,3] as const)('free floor spot rotation %i keeps both actual cells and no construction payload',orientation=>{
   const w=camp(),before={rng:w.rng,id:w.nextId,piles:structuredClone(w.piles),jobs:structuredClone(w.jobs)},b=spot(w,14,14,orientation);
