@@ -33,13 +33,19 @@ import { retireWallDoorWork296 } from './wall-door-runtime-296.ts';
 
 /** Preview the random rounding without changing authoritative RNG. Only a
  * successful, fully placeable removal consumes a draw or retires material. */
+import {podLauncherPort409} from './transport-pod-content-409.ts';
+
 export function finishDeconstruction(world: World, pawn: Pawn, job: Job): boolean {
   const structure = deconstructionTarget(world, job);
-  if (!structure || !deconstructionAvailable(world, job, pawn.id)) return false;
+  if (!structure || structure.podContents409 || !deconstructionAvailable(world, job, pawn.id)) return false;
   const shipPart=isShipComputerSensorsKind298(structure.kind)||isShipPartKind276(structure.kind);if(shipPart&&!(isShipComputerSensorsKind298(structure.kind)?isSchema298OrLater(Number(world.schemaVersion)):isShipAddedKind276(structure.kind)?isSchema276OrLater(world.schemaVersion):isSchema275OrLater(world.schemaVersion)))return false;
   if(isPlayerCasket271(structure)){const plan=planCryptosleepRemoval271(world,structure,'deconstruct');return plan.ok&&plan.commit();}
   if(isShipCasket277(structure)){const plan=planShipCasketRemoval277(world,structure,'deconstruct');return plan.ok&&plan.commit();}
   if(isAncientCasket256(structure)){const plan=planEmptyAncientCasketRemoval256(world,structure,'deconstruct');return plan.ok&&plan.commit();}
+  if(structure.kind==='pod-launcher'){
+    const port=podLauncherPort409(structure);
+    if(world.structures.some(s=>s.kind==='transport-pod'&&s.x===port.x&&s.z===port.z&&s.podContents409))return false;
+  }
   const bedOwnership=prepareBedOwnershipTransition256(world,structure,'destroy');
   const fogRemoval=prepareRemovedFogStructure256(world,structure);
   if(world.jobs.some(j=>j.fixBreakdown?.structureId===structure.id))return false;

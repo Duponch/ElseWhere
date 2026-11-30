@@ -72,6 +72,8 @@ export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:numb
   'ground-scanner':{delay:5,stand:false,repeat:true},
   'vitals-monitor':{delay:.5,stand:false,repeat:true},
   'hydroponics-basin':{delay:3,stand:false,repeat:true},
+  'pod-launcher':{delay:0,stand:false,repeat:false},
+  'transport-pod':{delay:50,stand:false,repeat:true},
   'mini-turret':{delay:5,stand:false,repeat:true},mortar:{delay:5,stand:false,repeat:true},'animal-flap':{delay:0,stand:false,repeat:false},'autocannon-turret':{delay:50,stand:false,repeat:true},'foam-turret':{delay:50,stand:false,repeat:true},
   'tube-television':{delay:4.2,stand:false,repeat:true},
   'ancient-road-barrier':{delay:4.2,stand:false,repeat:true},

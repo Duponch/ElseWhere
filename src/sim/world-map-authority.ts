@@ -154,7 +154,10 @@ export function abandonRegisteredMap(root:CampaignState,id:number,confirm:boolea
  return commitRegisteredMapRemoval260(root,map,record,pass,automatic);
 }
 function commitRegisteredMapRemoval260(root:CampaignState,map:World,record:import('./world-map-state.ts').WorldMapRecord,pass:Extract<import('./world-pawn-map-removed-256.ts').CampMapRemoved256,{ok:true}>,automatic:boolean,admittedPhase?:ReturnType<typeof beginHeldCasketRemoval259>,admittedTarget?:ReturnType<typeof prepareWorldTargetMapRemoval263>):CommandResult {
- const id=record.id;const targetRemoval=admittedTarget??(record.target263?prepareWorldTargetMapRemoval263(root,record):null);if(targetRemoval&&!targetRemoval.current())return fail('Le parent mondial263 a changé.');
+ const id=record.id;
+ if(root.podFlights409?.some(f=>f.originMapId===id||f.arrival.kind==='land'&&f.arrival.tile===record.tile)
+  ||map.structures.some(s=>s.podContents409))return fail('Une capsule chargée ou en vol doit terminer son transfert avant le retrait de cette carte.');
+ const targetRemoval=admittedTarget??(record.target263?prepareWorldTargetMapRemoval263(root,record):null);if(targetRemoval&&!targetRemoval.current())return fail('Le parent mondial263 a changé.');
  const casketRemoval=admittedPhase?undefined:ancientCasketMapRemovalBoundary256(map);if(casketRemoval&&!admittedPhase&&!heldCasketRemovalPrepared259(map,pass))return fail(casketRemoval);
  const lastSettlement=record.kind==='settlement'&&!root.worldMaps!.sites.some(s=>s.id!==id&&s.kind==='settlement'),newColonyReceivers=(Number(root.schemaVersion)===259||Number(root.schemaVersion)===260||(Number(root.schemaVersion)===261||(Number(root.schemaVersion)===262||isSchema263OrLater(Number(root.schemaVersion)))))&&lastSettlement?captureNewColonyReceivers259(root):undefined;
  let removalPhase=admittedPhase;try{removalPhase??=beginHeldCasketRemoval259(map,pass);}catch(e){return fail(e instanceof Error?e.message:String(e));}

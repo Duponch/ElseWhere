@@ -107,6 +107,8 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'hydroponics-basin': def(0, 2800, 'pass-through', {steel:100,component:1}),
   'animal-flap':def(25,850,'pass-through'),
   'autocannon-turret':def(0,15000,'pass-through',{steel:350,plasteel:40,component:6}),
+  'pod-launcher':def(0,3000,'impassable',{steel:50,component:1}),
+  'transport-pod':def(0,1600,'pass-through',{steel:60,component:1}),
   'foam-turret': def(30,1800,'pass-through',{steel:70,component:3,chemfuel:140}),
   mortar: def(-20,2000,'pass-through',{steel:50,component:6,barrel:1}),
   'mini-turret': def(0, 1800, 'pass-through', {steel:100,component:3}),

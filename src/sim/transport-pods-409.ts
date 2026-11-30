@@ -1,0 +1,287 @@
+import {isColonist} from './affiliation.ts';
+import {trackedAnimalBodySize256} from './animal-growth-runtime-256.ts';
+import {ANIMAL_SPECIES} from './animal-species.ts';
+import {captureStandability} from './furniture-travel.ts';
+import {FUEL_UNIT_TICKS,fuelStationReserved} from './fuel.ts';
+import {footprintCells} from './definitions.ts';
+import {groupCaravanUnitMass256} from './group-caravan-mass-256.ts';
+import {commercialItemMassGrams} from './commercial-mass.ts';
+import {materialCanFit,refreshStock,reservedSource} from './materials.ts';
+import {appendPileEntries,filterPileEntries,pileById} from './pile-identity-directory.ts';
+import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
+import {isRoofed} from './roof-rules.ts';
+import {groupDestinationValid} from './group-capture.ts';
+import {planetTile} from './planet-geography-256.ts';
+import {registeredCampaign,registeredMap,registeredMapId,flushRegisteredMap,pawnWorldGroup} from './world-map-context.ts';
+import type {CampaignState} from './world-map-state.ts';
+import {targetBuildingPlayerUse263} from './world-target-building-263.ts';
+import {launcherAtPod409,podLauncherPort409,POD_FUEL_CAPACITY_409,POD_MASS_GRAMS_409} from './transport-pod-content-409.ts';
+import {emptyPodContents409,podDistance409,podFuelCost409,podPayloadCount409,podTravelMacroTicks409} from './transport-flight-409.ts';
+import type {PodArrival409,PodContents409,PodFlight409,TransportCommand409} from './transport-flight-409.ts';
+import type {Cell,CommandResult,MaterialPile,Pawn,Structure,World} from './types.ts';
+import {validPodArrival409} from './transport-save-409.ts';
+import {completePodWorldArrival409,validPodWorldArrival409} from './transport-arrival-409.ts';
+import {MAX_WILDLIFE,type WildAnimal} from './wildlife-state.ts';
+
+const fail=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
+const ok:CommandResult={ok:true};
+const touch=(a:Cell,b:Cell)=>Math.abs(a.x-b.x)<=1&&Math.abs(a.z-b.z)<=1;
+const inBounds=(w:World,c:Cell)=>Number.isInteger(c.x)&&Number.isInteger(c.z)&&c.x>=0&&c.z>=0&&c.x<w.width&&c.z<w.height;
+const bodyGrams=(animal:WildAnimal)=>Math.round(70_000*(animal.growthTracker?
+  trackedAnimalBodySize256(animal.species,animal.growthTracker):ANIMAL_SPECIES[animal.species].bodySize));
+const itemGrams=(item:MaterialPile['item'],version:number)=>commercialItemMassGrams(item,version)??groupCaravanUnitMass256(item,true,version);
+
+export function podMass409(contents:PodContents409,version:number):number|undefined {
+  let grams=contents.people.length*70_000;
+  for(const animal of contents.animals)grams+=bodyGrams(animal);
+  for(const pile of contents.piles){
+    const unit=itemGrams(pile.item,version);
+    if(unit===undefined)return;
+    grams+=unit*pile.quantity;
+  }
+  return grams;
+}
+
+function freeHandler409(pawn:Pawn):boolean {
+  return isColonist(pawn)&&!pawn.prisoner&&!pawn.visitor&&!pawn.draft&&!pawn.moveCooldown
+    &&(pawn.state==='idle'||pawn.state==='moving')&&!pawn.path.length&&pawn.jobId===null&&!pawn.haul&&!pawn.need
+    &&!pawn.cooking&&!pawn.research&&!pawn.deepWork&&!pawn.equipmentTask&&!pawn.animalHandling&&!pawn.rescue
+    &&!pawn.surgery&&!pawn.cleaning&&!pawn.recreation.task&&!pawn.interruptedCargo&&!pawn.mental?.crisis
+    &&pawn.orders.active===null&&pawn.orders.queue.length===0;
+}
+
+function podAlreadyOwned409(world:World,id:number):MaterialPile[] {
+  return world.piles.filter(p=>(p.owner.type==='apparel'||p.owner.type==='equipment'||p.owner.type==='inventory')&&p.owner.pawnId===id);
+}
+
+/** Issue only at the door's real touch site. A load is a single owner
+ * transfer and a partial stack allocates exactly one new Thing identity. */
+function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load409'}>):CommandResult {
+  const pod=world.structures.find(s=>s.id===command.podId&&s.kind==='transport-pod');
+  const actor=world.pawns.find(p=>p.id===command.pawnId);
+  if(!pod||!targetBuildingPlayerUse263(world,pod)||!launcherAtPod409(world,pod)||!actor||!freeHandler409(actor)||!touch(actor,pod))
+    return fail('Un colon disponible doit être au contact de la capsule reliée.');
+  const payload=pod.podContents409??emptyPodContents409();
+  const {kind,id}=command.target??{};
+  let carried=emptyPodContents409(),source:MaterialPile|undefined,whole=true;
+  if(kind==='human'&&id===actor.id){
+    if(actor.burning||actor.cryptosleepHeldAt271!==undefined||actor.shipCryptosleepHeldAt277!==undefined)
+      return fail('Ce colon ne peut pas embarquer dans son état actuel.');
+    if(pawnWorldGroup(world,actor.id)||world.pawns.some(p=>p.tend?.patientId===actor.id||p.rescue?.patientId===actor.id||p.surgery?.patientId===actor.id))
+      return fail('Ce colon est attendu par un service ou par un groupe.');
+    carried={people:[actor],animals:[],piles:podAlreadyOwned409(world,actor.id)};
+  }else if(kind==='animal'){
+    const animal=world.wildlife?.animals.find(a=>a.id===id);
+    if(!animal?.domestic||animal.traderCarrier390||animal.state==='dead'||animal.state==='downed'||animal.state==='sleeping'
+      ||animal.flight||animal.exitFlight||animal.burning||animal.motion||animal.haul||animal.mating||animal.eggLay
+      ||!touch(animal,actor)||!touch(animal,pod)||world.wildlife?.animals.some(a=>a.mating?.femaleId===id))
+      return fail('L’animal apprivoisé doit être disponible au contact.');
+    carried={people:[],animals:[animal],piles:podAlreadyOwned409(world,id)};
+  }else if(kind==='item'){
+    source=pileById(world,id);
+    if(!source||source.owner.type!=='ground'||source.forbidden||source.apparel?.forbidden||!touch(actor,source.owner)
+      ||!touch(pod,source.owner)||source.kind==='corpse'||source.kind==='unfinished'||source.kind==='plant'
+      ||source.kind==='mech-corpse'||reservedSource(world,source.id)>0)return fail('La pile libre doit être au contact du colon et de la capsule.');
+    const quantity=command.quantity??source.quantity;
+    if(!Number.isSafeInteger(quantity)||quantity<1||quantity>source.quantity)return fail('Quantité à charger invalide.');
+    whole=quantity===source.quantity;
+    if(!whole&&!Number.isSafeInteger(world.nextId+1))return fail('Identifiants épuisés.');
+    carried.piles=[whole?source:{...structuredClone(source),id:world.nextId,quantity}];
+  }else return fail('Cible de chargement invalide.');
+
+  if(kind!=='item'&&world.packed.some(p=>p.owner.type==='inventory'&&p.owner.pawnId===id))
+    return fail('Déposez le mobilier emballé avant d’embarquer son porteur.');
+  const before=podMass409(payload,world.schemaVersion),added=podMass409(carried,world.schemaVersion);
+  if(before===undefined||added===undefined||before+added>POD_MASS_GRAMS_409)return fail('La charge de la capsule dépasse 150 kg, ou sa masse reste inconnue.');
+  if(carried.people.length){
+    actor.state='idle';actor.path=[];delete actor.motion;
+    world.pawns=world.pawns.filter(p=>p!==actor);
+  }
+  const animal=carried.animals[0];
+  if(animal){
+    animal.state='idle';animal.path=[];delete animal.meal;delete animal.animalRest;delete animal.wander;
+    world.wildlife!.animals=world.wildlife!.animals.filter(a=>a!==animal);
+  }
+  if(!whole&&source){markPileContentWrite379(source).quantity-=carried.piles[0]!.quantity;world.nextId++;}
+  else if(carried.piles.length){
+    const remove=new Set(carried.piles);
+    world.piles=filterPileEntries(world.piles,p=>!remove.has(p));
+  }
+  pod.podContents409={people:[...payload.people,...carried.people],animals:[...payload.animals,...carried.animals],piles:[...payload.piles,...carried.piles]};
+  refreshStock(world);
+  return ok;
+}
+
+function landingMap409(root:CampaignState,tile:number):World|undefined {
+  if(!root.worldMaps)return 'pawns' in root&&root.planet?.homeTile===tile?root:undefined;
+  const site=root.worldMaps.sites.find(m=>m.tile===tile);
+  return site?registeredMap(root,site.id):undefined;
+}
+
+function visibleLandingCell409(world:World,cell:Cell):boolean {
+  if(!inBounds(world,cell))return false;
+  const index=cell.x+cell.z*world.width;
+  return !world.tiles[index]!.fogged&&!isRoofed(world,index);
+}
+
+/** Plan every position before moving any owner. A blocked bed, animal cap
+ * or packed floor leaves the entire landing manifest in the same holder. */
+function prepareDrop409(world:World,contents:PodContents409,anchor:Cell,fromOtherMap:boolean):{commit():void}|undefined {
+  if(contents.animals.length&&(!world.wildlife||world.wildlife.animals.length+contents.animals.length>MAX_WILDLIFE))return;
+  if(world.pawns.length+contents.people.length>256)return;
+  const canStand=captureStandability(world),occupied=new Set<string>(),wholePiles=[...world.piles];
+  const cellKey=(c:Cell)=>`${c.x},${c.z}`;
+  for(const pawn of world.pawns)if(pawn.state!=='dead')occupied.add(cellKey(pawn));
+  for(const animal of world.wildlife?.animals??[])if(animal.state!=='dead')occupied.add(cellKey(animal));
+  const cells:Cell[]=[];
+  for(let distance=0;distance<=12;distance++)for(let dz=-distance;dz<=distance;dz++){
+    const dx=distance-Math.abs(dz);
+    for(const side of dx===0?[0]:[-dx,dx]){
+      const cell={x:anchor.x+side,z:anchor.z+dz};
+      if(inBounds(world,cell)&&canStand(cell)&&!world.tiles[cell.x+cell.z*world.width]!.fogged)cells.push(cell);
+    }
+  }
+  const positions=new Map<number,Cell>();
+  for(const actor of [...contents.people,...contents.animals]){
+    const target=cells.find(c=>!occupied.has(cellKey(c)));
+    if(!target)return;
+    occupied.add(cellKey(target));positions.set(actor.id,target);
+  }
+  const ground=new Set(wholePiles.flatMap(p=>p.owner.type==='ground'?[cellKey(p.owner)]:[]));
+  for(const pile of contents.piles){
+    if(pile.owner.type!=='ground')continue;
+    const target=cells.find(c=>!ground.has(cellKey(c)));
+    if(!target||!materialCanFit({...world,piles:wholePiles},pile.kind,pile.quantity,{type:'ground',...target},pile.item,pile))return;
+    positions.set(pile.id,target);ground.add(cellKey(target));wholePiles.push({...pile,owner:{type:'ground',...target}});
+  }
+  return {commit(){
+    for(const p of contents.people){
+      Object.assign(p,positions.get(p.id));
+      if(fromOtherMap){p.bedId=null;delete p.mapBed;delete p.allowedAreaId;}
+    }
+    for(const a of contents.animals){
+      Object.assign(a,positions.get(a.id));
+      if(fromOtherMap){
+        delete a.mapBed;delete a.animalMapAreas287;delete a.animalAreaReturn287;
+        if(a.domestic){delete a.domestic.bedId;delete a.domestic.penMarkerId;}
+      }
+    }
+    world.pawns.push(...contents.people);
+    if(contents.animals.length)world.wildlife!.animals.push(...contents.animals);
+    for(const pile of contents.piles){
+      const cell=positions.get(pile.id);
+      if(pile.owner.type==='ground'&&cell)pile.owner={type:'ground',...cell};
+      appendPileEntries(world.piles,pile);
+    }
+    refreshStock(world);
+    if(registeredMapId(world)!==undefined)flushRegisteredMap(world);
+  }};
+}
+
+function unload409(world:World,pod:Structure):CommandResult {
+  if(!pod.podContents409||!targetBuildingPlayerUse263(world,pod))return fail('Cette capsule est vide.');
+  const plan=prepareDrop409(world,pod.podContents409,pod,false);
+  if(!plan)return fail('Il manque de la place pour décharger toute la capsule.');
+  plan.commit();delete pod.podContents409;
+  return ok;
+}
+
+export function preparePodRetirement409(world:World,structure:Structure):false|{commit():void}|undefined {
+  const port=structure.kind==='pod-launcher'?podLauncherPort409(structure):undefined;
+  const pod=port?world.structures.find(s=>s.kind==='transport-pod'&&s.x===port.x&&s.z===port.z):structure;
+  if(!pod?.podContents409)return;
+  const plan=prepareDrop409(world,pod.podContents409,pod,false);
+  if(!plan)return false;
+  return {commit(){plan.commit();delete pod.podContents409;}};
+}
+
+function tileAtMap409(root:CampaignState,world:World):number|undefined {
+  const mapId=registeredMapId(world)??root.worldMaps?.rootMapId;
+  return root.worldMaps?.sites.find(s=>s.id===mapId)?.tile??root.planet?.homeTile;
+}
+
+function validArrivalChoice409(root:CampaignState,arrival:PodArrival409,contents:PodContents409):boolean {
+  if(!root.planet||!groupDestinationValid(root.planet,arrival.tile))return false;
+  if(arrival.kind!=='land')return validPodWorldArrival409(root,arrival,contents);
+  const world=landingMap409(root,arrival.tile);
+  return !!world&&(!arrival.cell||visibleLandingCell409(world,arrival.cell))&&podPayloadCount409(contents)>0;
+}
+
+function launch409(world:World,podIds:readonly number[],arrival:PodArrival409):CommandResult {
+  const root=registeredCampaign(world),planet=root.planet;
+  if(!planet||!validPodArrival409(arrival,root)||!Array.isArray(podIds)
+    ||!podIds.length||podIds.length>64||new Set(podIds).size!==podIds.length||!Number.isSafeInteger(world.nextId+1))
+    return fail('Choisissez les capsules et une case du monde.');
+  const pods:Structure[]=[],launchers:Structure[]=[];
+  for(const id of podIds){
+    const pod=world.structures.find(s=>s.id===id&&s.kind==='transport-pod');
+    const launcher=pod&&launcherAtPod409(world,pod);
+    if(!pod||!targetBuildingPlayerUse263(world,pod)||!launcher?.fuel||!targetBuildingPlayerUse263(world,launcher)
+      ||!visibleLandingCell409(world,pod)||footprintCells(launcher).some(c=>!visibleLandingCell409(world,c)))
+      return fail('Chaque capsule doit être reliée à son lanceur et à ciel ouvert.');
+    pods.push(pod);launchers.push(launcher);
+  }
+  if(new Set(launchers).size!==launchers.length)return fail('Chaque capsule doit disposer de son propre lanceur.');
+  const connected=new Set([launchers[0]!]);
+  for(const reachable of connected){
+    const cells=footprintCells(reachable);
+    for(const other of launchers)if(!connected.has(other)&&footprintCells(other).some(c=>
+      cells.some(x=>Math.abs(x.x-c.x)+Math.abs(x.z-c.z)===1)))connected.add(other);
+  }
+  if(connected.size!==launchers.length)return fail('Les lanceurs du départ groupé doivent se toucher.');
+  const tile=tileAtMap409(root,world);
+  if(tile===undefined)return fail('La carte de départ ne possède pas de case du monde.');
+  const distance=podDistance409(planet,tile,arrival.tile);
+  if(distance===undefined)return fail('La destination est hors de portée.');
+  const fuel=podFuelCost409(distance)*FUEL_UNIT_TICKS;
+  if(launchers.some(s=>s.fuel!.ticks<fuel))return fail('Le lanceur le moins rempli limite la portée du groupe.');
+  const contents:PodContents409={people:pods.flatMap(s=>s.podContents409?.people??[]),
+    animals:pods.flatMap(s=>s.podContents409?.animals??[]),piles:pods.flatMap(s=>s.podContents409?.piles??[])};
+  if(!validArrivalChoice409(root,arrival,contents))return fail('Cette destination ne permet pas de recevoir ce chargement.');
+  const flights=root.podFlights409??[];
+  if(flights.length>=64)return fail('Trop de vols simultanés.');
+  const arrivesAt=world.tick+podTravelMacroTicks409(planet,tile,arrival.tile)+11;
+  const flight:PodFlight409={id:world.nextId++,launchedAt:world.tick,arrivesAt,retryAt:arrivesAt,originTile:tile,
+    originMapId:registeredMapId(world)??root.worldMaps?.rootMapId??0,arrival:structuredClone(arrival),contents};
+  for(const launcher of launchers){launcher.fuel!.ticks-=fuel;launcher.fuel!.burned+=fuel;}
+  const launched=new Set(pods);
+  world.structures=world.structures.filter(s=>!launched.has(s));
+  (root.podFlights409??=[]).push(flight);
+  return ok;
+}
+
+export function applyTransportCommand409(world:World,command:TransportCommand409):CommandResult {
+  if(world.schemaVersion<409)return fail('Les capsules de transport exigent le schéma 409.');
+  if(command.type==='pod-load409')return load409(world,command);
+  if(command.type==='pod-launch409')return launch409(world,command.podIds,command.arrival);
+  if(command.type==='pod-unload409'){
+    const pod=world.structures.find(s=>s.id===command.podId&&s.kind==='transport-pod');
+    return pod?unload409(world,pod):fail('Capsule introuvable.');
+  }
+  const launcher=world.structures.find(s=>s.id===command.launcherId&&s.kind==='pod-launcher');
+  if(!launcher?.fuel||!targetBuildingPlayerUse263(world,launcher)||!Number.isSafeInteger(command.quantity)
+    ||command.quantity<0||command.quantity>POD_FUEL_CAPACITY_409||fuelStationReserved(world,launcher.id))
+    return fail('Quantité cible invalide ou ravitaillement déjà engagé.');
+  launcher.fuel.targetTicks409=command.quantity*FUEL_UNIT_TICKS;
+  return ok;
+}
+
+export function advancePodFlights409(root:CampaignState):void {
+  const flights=root.podFlights409;
+  if(!flights?.length)return;
+  for(let i=flights.length-1;i>=0;i--){
+    const flight=flights[i]!;
+    if(root.tick<flight.retryAt)continue;
+    const arrival=flight.arrival,map=landingMap409(root,arrival.tile);
+    if(arrival.kind!=='land'&&completePodWorldArrival409(root,flight)){
+      flights.splice(i,1);continue;
+    }
+    if(arrival.kind==='land'&&map){
+      const cell=arrival.cell??{x:Math.floor(map.width/2),z:Math.floor(map.height/2)};
+      const drop=prepareDrop409(map,flight.contents,cell,flight.originTile!==arrival.tile);
+      if(drop){drop.commit();flights.splice(i,1);continue;}
+    }
+    flight.retryAt=root.tick+30;
+  }
+  if(!flights.length)delete root.podFlights409;
+}

@@ -738,6 +738,26 @@ function buildNativeWorldPage(next:NativeUiState,callbacks:NativeUiActions):Nati
     onOrder:(tile,key,at,preview)=>globeOrderMenu(tile,markers.find(marker=>marker.key===key),at,preview),
    }};
  }
+ const destination=visual?.selected??selectedTile??planet?.homeTile;
+ if(tab==='maps'){
+  const world=next.world,flights=(world??next.campaign)?.podFlights409??[];
+  for(const flight of flights)rows.push({...r(`pod-flight-${flight.id}`,'Capsule en vol',tileLabel(flight.arrival.tile),
+    flight.retryAt>flight.arrivesAt?'Arrivée différée':undefined),region:'navigation'});
+  const pods=world?.structures.filter(s=>s.kind==='transport-pod'&&s.podContents409)??[];
+  if(pods.length&&destination!==undefined){
+    const land=readMapRegistryState(source())?.maps.some(map=>map.tile===destination)??destination===planet?.homeTile;
+    const settlement=world?.worldFactions?.settlements.find(s=>s.tile===destination);
+    for(const pod of pods){
+      const podIds=[pod.id],contents=pod.podContents409!;
+      const controls:NativeControl[]=[];
+      if(land)controls.push(b(`pod-land-${pod.id}`,'Déposer sur la carte',()=>send({type:'pod-launch409',podIds,arrival:{kind:'land',tile:destination}})));
+      if(contents.people.length)controls.push(b(`pod-caravan-${pod.id}`,'Former une caravane',()=>send({type:'pod-launch409',podIds,arrival:{kind:'caravan',tile:destination}})));
+      if(settlement&&!land&&!contents.people.length&&!contents.animals.length)
+        controls.push(b(`pod-gift-${pod.id}`,'Envoyer en cadeau',()=>send({type:'pod-launch409',podIds,arrival:{kind:'gift',tile:destination,settlementId:settlement.id}})));
+      if(controls.length)rows.push({...r(`pod-launch-${pod.id}`,'Capsule chargée',tileLabel(destination),undefined,controls),region:'navigation'});
+    }
+  }
+ }
  const section=tab==='maps'?mapRows(visual?.selected??selectedTile):tab==='groups'?groupRows():tab==='individual'?individualRows():factionRows();
  rows.push(...section.filter(inspection),...section.filter(row=>!inspection(row)));
  return {id:'world',title:'Monde',subtitle:'Glisser pour sélectionner · Clic droit pour les ordres · Bouton du milieu pour tourner',layout:'world',contentKey:JSON.stringify([scope,tab,selectedTile??planet?.homeTile??null,selectedObjects]),rows,width:1120,height:740,visual,onClose:()=>void callbacks.panel(null)};

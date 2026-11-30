@@ -1,3 +1,6 @@
+import {structureFamily379} from './structure-family-379.ts';
+import {registeredMapId} from './world-map-context.ts';
+import type {PodContents409} from './transport-flight-409.ts';
 import {captureShipCasketHumans277} from './ship-casket-state-277.ts';
 import {ancientCasketHumanOwnersForWorld256} from './ancient-casket-state-256.ts';
 import {cryptosleepHumanOwnersForWorld271} from './cryptosleep-state-271.ts';
@@ -12,10 +15,10 @@ import type {PackedFurniture} from './furniture-rules.ts';
 import type {RelationshipPeople,RelationshipPerson} from './relationship-state.ts';
 import type {GroupDepartureBaseline,GroupLoss,GroupState} from './group-state.ts';
 
-export type HumanOwnerKind='map'|'world-lost'|'ancient-casket'|'player-casket'|'ship-casket'|'starting-pod'|'scout-away'|'commercial-away'|'group-away'|'group-loss'
+export type HumanOwnerKind='map'|'world-lost'|'ancient-casket'|'player-casket'|'ship-casket'|'starting-pod'|'transport-pod'|'scout-away'|'commercial-away'|'group-away'|'group-loss'
   |'visitor-departure'|'pod-departure'|'banished-departure'|'raid-departure'|'prison-departure'|'world-pawn'|'caravan-encounter';
 export type HumanSimulation='local'|'world'|'frozen'|'identity-only';
-export type HumanPlace={kind:'map'}|{kind:'ancient-casket';casketId:number}|{kind:'player-casket';casketId:number}|{kind:'ship-casket';casketId:number}|{kind:'starting-pod';podId:number}|{kind:'planet';tile:number}|{kind:'legacy-trip'}|{kind:'archive'}|{kind:'world-pawn'};
+export type HumanPlace={kind:'map'}|{kind:'ancient-casket';casketId:number}|{kind:'player-casket';casketId:number}|{kind:'ship-casket';casketId:number}|{kind:'starting-pod';podId:number}|{kind:'transport-pod';podId:number}|{kind:'planet';tile:number}|{kind:'legacy-trip'}|{kind:'archive'}|{kind:'world-pawn'};
 export interface HumanOwnerSlot {
   readonly id:number;readonly name:string;readonly kind:HumanOwnerKind;
   readonly simulation:HumanSimulation;readonly place:HumanPlace;
@@ -74,6 +77,17 @@ function indexHumanPossessions(items:readonly MaterialPile[]):ReadonlyMap<number
 /** Domain-only inspection of original full Pawn owners. Preconditions and
  * identity/clock validation remain with the existing owner guards/capture.
  * References and identity-only departures are excluded; no possessions are read. */
+function* transportHumanHolders409(world:World):Generator<{id:number;contents:PodContents409;tile?:number}> {
+  const mapId=registeredMapId(world);
+  if(world.schemaVersion<409||mapId===undefined)return;
+  for(const pod of structureFamily379(world,'transport-pods-409',kind=>kind==='transport-pod'))
+    if(pod.podContents409?.people.length)yield {id:pod.id,contents:pod.podContents409};
+  if(world.podFlights409){
+    for(const flight of world.podFlights409)if(flight.originMapId===mapId&&flight.contents.people.length)
+      yield {id:flight.id,contents:flight.contents,tile:flight.arrival.tile};
+  }
+}
+
 export function everyHumanPawnOwner(realWorld:World,predicate:(pawn:Pawn,kind:HumanOwnerKind)=>boolean,explicit:ExplicitWorldHumanOwners={}):boolean {
   for(const pawn of realWorld.pawns)if(!predicate(pawn,'map'))return false;
   for(const held of ancientCasketHumanOwnersForWorld256(realWorld))if(!predicate(held.pawn,'ancient-casket'))return false;
@@ -81,6 +95,7 @@ export function everyHumanPawnOwner(realWorld:World,predicate:(pawn:Pawn,kind:Hu
   for(const held of captureShipCasketHumans277(realWorld))if(!predicate(held.pawn,'ship-casket'))return false;
   if(realWorld.startingArrival&&realWorld.startingArrival.phase!=='opened')for(const pod of realWorld.startingArrival.pods)
     if(!predicate(pod.pawn,'starting-pod'))return false;
+  for(const holder of transportHumanHolders409(realWorld))for(const p of holder.contents.people)if(!predicate(p,'transport-pod'))return false;
   const scout=realWorld.scout,commercial=realWorld.commercialTrip;
   if(scout&&'pawn' in scout&&!predicate(scout.pawn,'scout-away'))return false;
   if(commercial&&'pawn' in commercial&&!predicate(commercial.pawn,'commercial-away'))return false;
@@ -126,7 +141,7 @@ export function captureHumanOwners(realWorld:World,explicit:ExplicitWorldHumanOw
     if(kind==='group-away'&&dead)fail('group-owns-dead','Group living roster still owns a dead human; complete the terminal transfer before capture.');
     if(kind==='group-loss'&&(pawn.state!=='dead'||deathAt===undefined))
       fail('missing-terminal-death','New terminal requires the real dead Pawn and clinical death clock; do not invent either.');
-    const status=dead?'dead':kind==='map'?'present':kind==='starting-pod'||kind==='ancient-casket'||kind==='player-casket'||kind==='ship-casket'||simulation==='world'?'away':'departed';
+    const status=dead?'dead':kind==='map'?'present':kind==='starting-pod'||kind==='ancient-casket'||kind==='player-casket'||kind==='ship-casket'||kind==='transport-pod'||simulation==='world'?'away':'departed';
     add({id:pawn.id,name:pawn.name,kind,simulation,place,validationTick:tick,pawn,status,
       ...deathAt!==undefined?{deathAt}:{},items:Object.freeze([...items]),packed:Object.freeze([...packed]),...extra});
   };
@@ -143,6 +158,10 @@ export function captureHumanOwners(realWorld:World,explicit:ExplicitWorldHumanOw
     if(arrival.personalTick!==0)fail('starting-personal-clock','Initial capsule requires its explicit personal tick zero.');
     addPawn(pod.pawn,'starting-pod','frozen',{kind:'starting-pod',podId:pod.id},arrival.personalTick,
       indexHumanPossessions(pod.items).get(pod.pawn.id)??[]);
+  }
+  for(const holder of transportHumanHolders409(realWorld)){
+    const items=indexHumanPossessions(holder.contents.piles);
+    for(const p of holder.contents.people)addPawn(p,'transport-pod','frozen',holder.tile===undefined?{kind:'transport-pod',podId:holder.id}:{kind:'planet',tile:holder.tile},realWorld.tick,items.get(p.id)??[]);
   }
   const scout=realWorld.scout;
   if(scout&&'pawn' in scout)addPawn(scout.pawn,'scout-away','world',{kind:'legacy-trip'},realWorld.tick,scout.items);
@@ -183,7 +202,7 @@ export function captureHumanOwners(realWorld:World,explicit:ExplicitWorldHumanOw
   // complete guards retain the actual owning context for jobs and possessions.
   if(includeCampaignKnowledge)appendCampaignPeople(realWorld,people);
   const select=(predicate:(slot:HumanOwnerSlot)=>boolean)=>Object.freeze(slots.filter(predicate));
-  const isContained=(s:HumanOwnerSlot)=>s.kind==='starting-pod'||s.kind==='ancient-casket'||s.kind==='player-casket'||s.kind==='ship-casket';
+  const isContained=(s:HumanOwnerSlot)=>s.kind==='starting-pod'||s.kind==='ancient-casket'||s.kind==='player-casket'||s.kind==='ship-casket'||s.kind==='transport-pod';
   const local=select(s=>s.kind==='map'),away=select(s=>s.simulation==='world'),contained=select(isContained),terminals=select(s=>s.kind==='group-loss'),
     frozen=select(s=>s.kind!=='group-loss'&&!isContained(s)&&(s.simulation==='frozen'||s.simulation==='identity-only'));
   const legacy=away.filter(s=>s.kind!=='group-away'),groupAway=away.filter(s=>s.kind==='group-away'),archives=frozen;

@@ -156,6 +156,8 @@ export function damagePile(world:World,pile:MaterialPile,amount:number,cause:'fi
 }
 /** Damage installed or packed furniture. Salvage is preflighted before a fatal hit.
  * Quarter raw-material restitution follows the existing cooler adaptation. */
+import {preparePodRetirement409} from './transport-pods-409.ts';
+
 export type StructureDamageCause='fire'|'melee'|'bullet'|'bomb'|'roof'|'roof-thick';
 export interface StructureDamageContext {core:number;rawAmount:number;instigatorKey?:BombInstigatorKey;detonate?:true;firefoamDetonate290?:true}
 export function damageStructure(world:World,s:Structure,amount:number,cause:StructureDamageCause='fire',rng=world.rng,external?:StructureDamageContext):boolean {
@@ -185,6 +187,8 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
     // IED: startWickOnDamageTaken Bullet/Arrow, then the 20 % hit-point threshold.
     if(ied){if(cause==='bullet'||max-damage<=IED_COMMON_357.startWickHitPoints)startIedWick357(s,core,external?.instigatorKey);}
     else if(explosive&&max-damage<=Math.round(max*.2))startTurretWick(world,s,core,external?.instigatorKey);if(foam&&cause==='fire')startFirefoamWick290(world,s,core);return true;}
+  const podRelease=s.kind==='pod-launcher'||s.kind==='transport-pod'?preparePodRetirement409(world,s):undefined;
+  if(podRelease===false)return false;
   const bedOwnership=prepareBedOwnershipTransition256(world,s,'destroy');
   const fogRemoval=prepareRemovedFogStructure256(world,s);
   const owner=packed?.owner,origin=owner?.type==='ground'?owner:owner?.type==='pawn'||owner?.type==='inventory'?world.pawns.find(p=>p.id===owner.pawnId)??s:s;
@@ -223,6 +227,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   const waveId=emits?world.nextId++:undefined;
   if(plan.rubble){world.filth=plan.rubble.filth;world.nextId=plan.rubble.nextId;}
   commitShelfRemoval(world,plan.shelfRemoval);
+  podRelease?.commit();
   world.structures=world.structures.filter(b=>b!==s);world.packed=world.packed.filter(p=>p!==packed);
   bedOwnership?.commit();
   for(const p of world.pawns)if(p.bombRefuge?.sourceId===s.id){

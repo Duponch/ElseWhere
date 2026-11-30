@@ -29,6 +29,8 @@ export const isConstruction = (job: Pick<Job,'kind'>): boolean => job.kind==='bu
 export const containsCell = (job: Job, cell: Cell): boolean => footprintCells(job).some(c=>c.x===cell.x&&c.z===cell.z);
 /** Old saves are validated with the old solid-plan contract before migration. */
 export const jobBlocksTransit = (world: World, job: Job): boolean => world.schemaVersion<16&&(job.kind==='wall'||job.kind==='table');
+import {isTransportBuilding409,launcherAtPod409} from './transport-pod-content-409.ts';
+
 export const constructionWorkTarget = (world: World, job: Job): Cell => job.clearance ? world.resources.find(r=>r.id===job.clearance!.resourceId)??job : furnitureWorkTarget(world,job);
 export const constructionHaulId = (destination: HaulDestination): number|undefined => destination.type==='job'?destination.jobId:destination.type==='aside'?destination.constructionId:undefined;
 export const constructionHaulPriority = (pawn: Pawn): number => Math.min(workPriority(pawn,'build')||Infinity,workPriority(pawn,'haul')||Infinity);
@@ -276,7 +278,8 @@ export function constructionSiteFree(world: World, job: Job, workerId?: number, 
     [...(p.cooking&&p.cooking.phase!=='interrupted'?p.cooking.ingredients:[]),...(p.surgery?.ingredients??[])]
       .some(i=>cells.some(c=>c.x===i.cell.x&&c.z===i.cell.z))))return false;
   if(isTrapKind357(job.furniture?.kind??job.kind)&&world.mechanoids?.some(a=>a.state!=='dead'&&cells.some(c=>{const m=a.motion;return a.x===c.x&&a.z===c.z||!!m&&m.end>world.tick&&c.x>=Math.min(m.from.x,m.to.x)&&c.x<=Math.max(m.from.x,m.to.x)&&c.z>=Math.min(m.from.z,m.to.z)&&c.z<=Math.max(m.from.z,m.to.z);})))return false;
-  if(job.kind==='ground-scanner'&&cells.some(c=>isRoofed(world,c.z*world.width+c.x)))return false;
+  if((job.kind==='ground-scanner'||isTransportBuilding409(job.kind))&&cells.some(c=>isRoofed(world,c.z*world.width+c.x)))return false;
+  if(job.kind==='transport-pod'&&!launcherAtPod409(world,job))return false;
   if(occupancy)return !occupancy.animalOn(cells)&&!occupancy.pawnOn(cells,workerId);
   if(world.wildlife?.animals.some(a=>cells.some(c=>{
     const m=a.motion;return a.x===c.x&&a.z===c.z||!!m&&m.end>world.tick&&c.x>=Math.min(m.from.x,m.to.x)&&c.x<=Math.max(m.from.x,m.to.x)&&c.z>=Math.min(m.from.z,m.to.z)&&c.z<=Math.max(m.from.z,m.to.z);

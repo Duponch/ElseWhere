@@ -1,3 +1,8 @@
+import {ANIMAL_SPECIES} from '../sim/animal-species';
+import {itemTitle} from '../lore/lore-text';
+import {FUEL_UNIT_TICKS} from '../sim/fuel';
+import {podLauncherPort409} from '../sim/transport-pod-content-409';
+import {podMass409} from '../sim/transport-pods-409';
 import {CORE_DRUGS_395,isCoreDrug395} from '../sim/core-drugs-395';
 import {captureBedOwners} from '../render/bed-owner-labels';
 import {isBookcaseKind383} from '../sim/bookcase-383';
@@ -364,10 +369,59 @@ export function nativeBlueprintStoragePage380(state:NativeUiState,nativeActions:
 
 /** Extra native controls for genuinely present owners. Opening a chooser never
  * issues a command, advances a clock, changes a World or creates an occupant. */
+function podLoadPage409(scope:Scope,podId:number):void {
+  const world=assertScope(scope),pod=world.structures.find(s=>s.id===podId&&s.kind==='transport-pod');
+  if(!pod)throw Error('La capsule a disparu.');
+  const near=(a:{x:number;z:number},b:{x:number;z:number})=>Math.abs(a.x-b.x)<=1&&Math.abs(a.z-b.z)<=1;
+  const people=workers(world).filter(p=>near(p,pod));
+  const rows:NativeRow[]=people.map(p=>({id:`pod-board-${p.id}`,label:p.name,
+    controls:[button(`pod-board-${p.id}`,'Embarquer',async()=>{
+      assertScope(scope);
+      await send({type:'pod-load409',podId,pawnId:p.id,target:{kind:'human',id:p.id}});
+      podLoadPage409(scope,podId);
+    })]}));
+  for(const pile of world.piles){
+    if(pile.owner.type!=='ground'||!near(pile.owner,pod))continue;
+    const cell=pile.owner,p=people.find(p=>near(p,cell));
+    if(!p)continue;
+    rows.push({id:`pod-item-${pile.id}`,label:itemTitle(pile.item,ITEM_DEFINITIONS[pile.item].label),value:`× ${pile.quantity}`,
+      controls:[button(`pod-item-${pile.id}`,'Charger la pile',async()=>{
+        assertScope(scope);await send({type:'pod-load409',podId,pawnId:p.id,target:{kind:'item',id:pile.id}});
+        podLoadPage409(scope,podId);
+      })]});
+  }
+  for(const a of world.wildlife?.animals??[]){
+    const p=a.domestic&&near(a,pod)?people.find(p=>near(p,a)):undefined;
+    if(!p)continue;
+    rows.push({id:`pod-animal-${a.id}`,label:ANIMAL_SPECIES[a.species].label,
+      controls:[button(`pod-animal-${a.id}`,'Embarquer l’animal',async()=>{
+        assertScope(scope);await send({type:'pod-load409',podId,pawnId:p.id,target:{kind:'animal',id:a.id}});
+        podLoadPage409(scope,podId);
+      })]});
+  }
+  if(!rows.length)rows.push(row('pod-contacts-empty','Amenez un colon et le chargement près de la capsule.'));
+  show('Charger la capsule',rows);
+}
+
 export function nativeSpecialRows(state: NativeUiState, nativeActions: NativeUiActions): NativeRow[] {
   lastState = state; actions = nativeActions; const world = state.world; if (!world) return [];
   const scope = scopeOf(state), selected = state.selectedObjects[0], pawn = world.pawns.find(pawn => pawn.id === state.selectedPawnIds[0]), structure = selected?.kind === 'structure' ? world.structures.find(structure => structure.id === selected.id) : undefined;
   const cell = pawn ?? state.selectedCell ?? structure, rows: NativeRow[] = [];
+  if(structure?.kind==='pod-launcher'&&structure.fuel){
+    const port=podLauncherPort409(structure),fuel=structure.fuel.ticks/FUEL_UNIT_TICKS;
+    rows.push(row('pod-launcher-fuel','Chimiocarburant',`${Math.round(fuel*100)/100} / 150`));
+    if(!world.structures.some(s=>s.kind==='transport-pod'&&s.x===port.x&&s.z===port.z)){
+      rows.push({id:'pod-build',label:'Port du lanceur',controls:[button('pod-build','Construire une capsule',()=>send({
+        type:'designate',kind:'transport-pod',x:port.x,z:port.z}))]});
+    }
+  }
+  if(structure?.kind==='transport-pod'){
+    const contents=structure.podContents409,grams=contents?podMass409(contents,world.schemaVersion):0;
+    rows.push({id:'pod-contents',label:'Chargement',value:`${(grams??0)/1000} / 150 kg`,
+      controls:[button('pod-load','Charger…',()=>podLoadPage409(scope,structure.id)),
+        button('pod-unload','Décharger',()=>send({type:'pod-unload409',podId:structure.id}),!contents),
+        button('pod-world','Choisir la destination…',()=>nativeActions.panel('world'),!contents)]});
+  }
   if(selected?.kind==='job'&&blueprintStorageJob380(world,selected.id))rows.push({id:'special-blueprint-storage',label:'Stockage du plan',controls:[button('special-blueprint-storage','Régler le stockage…',()=>{const page=nativeBlueprintStoragePage380(now(),actions,selected.id);if(page)actions.showPage(page);})]});
   if(structure?.kind==='comms-console'&&isSchema298OrLater(Number(world.schemaVersion))&&actions.openFactionComms298)rows.push({id:'special-faction-comms298',label:'Communications de faction',controls:[button('special-faction-comms298','Appeler une faction…',()=>actions.openFactionComms298?.(structure.id))]});
   if(pawn?.visitor&&actions.openVisitorTrade) rows.push({id:'special-visitor-trade',label:'Échanges avec les visiteurs',controls:[button('special-visitor-trade','Ouvrir le commerce',()=>actions.openVisitorTrade?.())]});

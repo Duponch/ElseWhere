@@ -32,10 +32,18 @@ export const SHIP_SENSORS_RESEARCH_298=Object.freeze({
  requiresHighTechBench:true,requiresAnalyzer:true,techLevel:'Spacer' as const,
 });
 
+export const TRANSPORT_PODS_RESEARCH_409=Object.freeze({
+ project:'transport-pods' as const,recordKey:'transportPods' as const,label:'Capsules de transport',nativeDef:'TransportPod',
+ points:1000,scale:VICTORY_RESEARCH_SCALE_298,scaledCost:1000*VICTORY_RESEARCH_SCALE_298,
+ prerequisites:Object.freeze(['microelectronics'] as const),hiddenPrerequisites:Object.freeze(['biofuel-refining','machining'] as const),
+ requiresHighTechBench:true,requiresAnalyzer:false,techLevel:'Industrial' as const,
+});
+
 export const VICTORY_RESEARCH_CONTENT_298=Object.freeze({
+ 'transport-pods':TRANSPORT_PODS_RESEARCH_409,
  'long-range-mineral-scanner':LONG_RANGE_MINERAL_SCANNER_RESEARCH_298,
  'ship-computer':SHIP_COMPUTER_RESEARCH_298,'ship-sensors':SHIP_SENSORS_RESEARCH_298,
 });
 export type VictoryResearchProject298=keyof typeof VICTORY_RESEARCH_CONTENT_298;
 export type VictoryResearchRecordKey298=typeof VICTORY_RESEARCH_CONTENT_298[VictoryResearchProject298]['recordKey'];
-export const isVictoryResearchProject298=(value:unknown):value is VictoryResearchProject298=>value==='long-range-mineral-scanner'||value==='ship-computer'||value==='ship-sensors';
+export const isVictoryResearchProject298=(value:unknown):value is VictoryResearchProject298=>value==='transport-pods'||value==='long-range-mineral-scanner'||value==='ship-computer'||value==='ship-sensors';

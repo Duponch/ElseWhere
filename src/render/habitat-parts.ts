@@ -45,6 +45,20 @@ export function habitatParts(world: World): Placement[] {
       });
     };
     switch (kind) {
+      case 'pod-launcher':
+        add(0,.14,0,.79,.28,1.77,0x697984);
+        add(0,.46,.38,.62,.40,.68,0x849498);
+        add(-.37,.21,-.49,.18,.18,.74,0xcfac68);
+        add(.24,.31,-.42,.12,.12,.69,0xb7bbb4);
+        break;
+      case 'transport-pod':
+        add(0,.10,0,.85,.20,.78,0x59696e);
+        add(0,.44,0,.69,.66,.68,0xb9c0b3);
+        add(0,.84,0,.53,.15,.55,0xd7d8c6);
+        add(0,.49,.35,.33,.32,.07,0x7d979d);
+        add(-.37,.43,0,.09,.41,.53,0xa88e6a);
+        add(.37,.43,0,.09,.41,.53,0xa88e6a);
+        break;
       case 'shelf':case 'small-shelf': parts.push(...shelfParts(structure,body,trim));break;
       case 'bookcase':case 'small-bookcase': bookcaseParts(add,kind==='bookcase'?1.9:.9,body,trim);break;
       case 'dining-chair': {
@@ -120,7 +134,7 @@ export function habitatParts(world: World): Placement[] {
   return parts;
 }
 
-const HABITAT_KINDS = new Set([
+const HABITAT_KINDS = new Set(['pod-launcher','transport-pod',
   'shelf','small-shelf','bookcase','small-bookcase',
   'dining-chair', 'armchair', 'couch', 'end-table', 'dresser', 'table-square', 'table-long', 'table-large', 'flower-pot',
 ]);

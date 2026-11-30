@@ -3,7 +3,7 @@ import {carryQuantityBound379} from './carry-quantity-379.ts';
 import type { StagingGeometryReader } from './staging-validation.ts';
 import { captureHumanOwners } from './human-owners.ts';
 import { footprintCells } from './definitions.ts';
-import { fuelItem,fuelLimit,fuelFillPerItem,REFUEL_WORK_TICKS } from './fuel.ts';
+import { fuelItem,fuelLimit,refuelUnitsRemaining409,REFUEL_WORK_TICKS } from './fuel.ts';
 import { reservedSource } from './materials.ts';
 import { validatePileRecordShape } from './material-record-save.ts';
 import { validatePower } from './power-save.ts';
@@ -26,6 +26,8 @@ const maximumTorchBurned=(tick:number)=>Math.floor(tick/5)*19+Math.floor((tick%5
  * a strict four-field contract and its own saved twentieths of a reserve unit. */
 export function validBuildingFuelShape(value:unknown,kind:unknown,version:number,tick:number):boolean {
   if(!obj(value)||version<10||!int(value.ticks,0,fuelLimit(kind))||typeof value.autoRefuel!=='boolean')return false;
+  if(kind==='pod-launcher')return version>=409&&keys(value,['ticks','burned','autoRefuel'],['targetTicks409'])&&int(value.burned)
+    &&(value.targetTicks409===undefined||int(value.targetTicks409,0,fuelLimit(kind)));
   if(kind==='foam-turret')return version>=406&&keys(value,['ticks','burned','autoRefuel'])&&int(value.burned)&&value.burned%100===0;
   if(kind==='fueled-smithy')return version>=267&&keys(value,['ticks','burned','autoRefuel'])
     &&int(tick)&&int(value.burned,0,tick*8);
@@ -96,9 +98,10 @@ export function validBiofuelTransport(w:World,version:number,powerTopology?:Powe
         if(!task||task.destination?.type!=='fuel')continue;
         const targetId=task.destination.structureId,target=w.structures.find(s=>s.id===targetId);
         const pile=slot.kind==='map'?w.piles.find(p=>p.id===(task.phase==='pickup'?task.sourcePileId:task.carryPileId)):slot.items.find(p=>p.id===task.carryPileId);
-        if(target?.kind!=='chemfuel-generator'&&!chem(pile))continue;
+        const chemfuelTarget=target&&fuelItem(target.kind)==='chemfuel';
+        if(!chemfuelTarget&&!chem(pile))continue;
         const queued=pawn.haul!==task;
-        if(slot.kind!=='map'||target?.kind!=='chemfuel-generator'||!pile||pile.item!==fuelItem(target.kind)||task.whole!==undefined
+        if(slot.kind!=='map'||!chemfuelTarget||!target||!pile||pile.item!==fuelItem(target.kind)||task.whole!==undefined
           ||!obj(task)||!keys(task as unknown as Record<string,unknown>,['sourcePileId','quantity','phase','destination','carryPileId'],queued?[]:['pickupCell','serviceProgress'])
           ||!obj(task.destination)||!keys(task.destination as unknown as Record<string,unknown>,['type','structureId'],['forced'])
           ||!int(task.sourcePileId,1,w.nextId-1)||!int(task.quantity,1,carryQuantityBound379(w,pile.item))||!['pickup','deliver'].includes(task.phase)
@@ -110,7 +113,7 @@ export function validBiofuelTransport(w:World,version:number,powerTopology?:Powe
           :(!int(task.carryPileId,1,w.nextId-1)||pile.owner.type!=='pawn'||pile.owner.pawnId!==pawn.id||pile.quantity!==task.quantity))return false;
         if(task.serviceProgress!==undefined&&(pawn.state!=='working'||pawn.path.length||!footprintCells(target).some(c=>Math.abs(c.x-pawn.x)+Math.abs(c.z-pawn.z)<=1)))return false;
         const sum=(reservations.get(target.id)??0)+task.quantity;
-        if(!target.fuel||sum>Math.floor((fuelLimit(target.kind)-target.fuel.ticks)/fuelFillPerItem(target.kind)))return false;
+        if(!target.fuel||sum>refuelUnitsRemaining409(target.kind,target.fuel))return false;
         reservations.set(target.id,sum);
       }
     }

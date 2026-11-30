@@ -27,6 +27,7 @@ export const buildingLabels: Readonly<Record<StructureKind, string>> = {
   'deep-drill':'Foreuse profonde','ground-scanner':'Scanner de sol',
   'vitals-monitor':'Moniteur vital',
   'drug-lab':'Laboratoire de chimie', 'hydroponics-basin':'Bac hydroponique',
+  'pod-launcher':'Lanceur de capsules','transport-pod':'Capsule de transport',
   'mini-turret':'Mini-tourelle automatique',mortar:'Mortier','foam-turret':'Tourelle à mousse','autocannon-turret':'Tourelle autocanon','animal-flap':'Chatière',
   'tube-television':'Télévision cathodique',
   sandbags:'Sacs de sable',barricade:'Barricade',

@@ -135,11 +135,21 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
  if(s.fuel){
   // Core omits a zero float. Do not turn an empty or partly used fuel tank
   // into a fresh full object just because the construction initializer did.
-  const capacity=s.kind==='foam-turret'?10:s.kind==='wood-generator'?75:s.kind==='chemfuel-generator'?30:s.kind==='campfire'||s.kind==='torch-lamp'?20:50;
+  const capacity=s.kind==='pod-launcher'?150:s.kind==='foam-turret'?10:s.kind==='wood-generator'?75:s.kind==='chemfuel-generator'?30:s.kind==='campfire'||s.kind==='torch-lamp'?20:50;
   s.fuel.ticks=clamp(Math.round((saved('fuel')??0)*fuelLimit(s.kind)/capacity),0,fuelLimit(s.kind));
-  s.fuel.autoRefuel=bool(t,'allowAutoRefuel',true);
+  s.fuel.autoRefuel=bool(t,'allowAutoRefuel',s.kind!=='pod-launcher');
+  const configured=s.kind==='pod-launcher'?saved('configuredTargetFuelLevel'):undefined;
+  if(configured!==undefined&&configured>=0&&configured<=150)s.fuel.targetTicks409=Math.round(configured*600);
+  if(s.kind==='pod-launcher'){
+   const exact=(saved('fuel')??0)*600===s.fuel.ticks&&(configured===undefined||configured===-1||configured*600===s.fuel.targetTicks409);
+   notes.def('building-state','PodLauncher',exact?'exact':'adapted','pod-launcher',exact?'':'Réserve convertie au pas entier du réservoir local.');
+  }
  }
  if(s.foamTurret406)s.foamTurret406.cooldown=clamp(Math.trunc(saved('cooldownTicks')??0),0,3600);
+ if(s.kind==='transport-pod'){
+  const loaded=items(t.node,'innerContainer/innerList').length>0||items(t.node,'leftToLoad').length>0||(saved('groupID')??-1)>=0;
+  notes.def('building-state','TransportPod',loaded?'dropped':'exact','transport-pod',loaded?'Chargement ou groupe Core embarqué à transférer.':'');
+ }
  if(s.turret){
   s.turret.ammoQ=clamp(Math.round((saved('fuel')??0)*4),0,s.kind==='autocannon-turret'?360:240);
   s.turret.autoReload=bool(t,'allowAutoRefuel',true);s.turret.holdFire=bool(t,'holdFire');
