@@ -4,12 +4,14 @@
  */
 import {expect,test} from 'vitest';
 import {treeTransferScene} from './scenarios/tree-transfer-v349';
+import {asPreparedCamp234} from './scenarios/old-schema';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {gatherResource} from '../src/sim/gathering';
 import {plantCanYieldNow} from '../src/sim/plants';
 import {refreshStock} from '../src/sim/materials';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import type {PlantSpecies} from '../src/sim/biome-flora';
 import {SCHEMA_VERSION,type Resource,type World} from '../src/sim/types';
 
@@ -31,7 +33,7 @@ function independentYield(seed:number,raw:number,efficiency:number,tree:boolean)
 function exact(w:World){
  expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
  const raw=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1,true)));
- expect(raw.status).toBe('applied');if(raw.status==='applied')expect(raw.world).toEqual(w);
+ expect(raw.status).toBe('applied');if(raw.status==='applied')expect(raw.world).toEqual(campaignPresentation(w));
 }
 function scene(species:PlantSpecies|null='berry-bush',kind?:Resource['kind'],amount?:number,level=8){
  const w=treeTransferScene(species,1),p=w.pawns[0]!,r=w.resources[0]!;delete r.damage;
@@ -49,8 +51,17 @@ const PRODUCTIVE=[
 test.each(PRODUCTIVE)('V352 mature typed CUT $species resolves its common human yield then destroys the original',row=>{
  const {w,p,r}=scene(row.species),id=r.id,seed=w.rng,nextId=w.nextId,expected=independentYield(seed,row.raw,1,r.kind==='tree');
  expect(plantCanYieldNow(w,r)).toBe(true);expect(gatherResource(w,r,'cut',undefined,p)).toBe(expected.quantity);
- expect(w.rng).toBe(expected.rng);expect(w.resources.some(x=>x.id===id)).toBe(false);
- expect(w.piles.map(x=>[x.item,x.quantity])).toEqual([[row.item,expected.quantity]]);expect(w.nextId).toBe(nextId+1);exact(w);
+ const oak=row.species==='oak';
+ const stumpRoll=independentDraws(expected.rng,1);
+ // V382 draws the initial HP of the new stump after the common yield roll.
+ expect(w.rng).toBe(oak?stumpRoll.rng:expected.rng);expect(w.resources.some(x=>x.id===id)).toBe(false);
+ if(oak)expect(w.resources).toMatchObject([{
+  id:nextId+1,kind:'wild-plant',species:'chopped-stump',x:r.x,z:r.z,growth:1,amount:4,
+  damage:100-Math.round(50+50*stumpRoll.values[0]!),
+ }]);
+ else expect(w.resources).toEqual([]);
+ expect(w.piles.map(x=>[x.id,x.item,x.quantity])).toEqual([[nextId,row.item,expected.quantity]]);
+ expect(w.nextId).toBe(nextId+(oak?2:1));exact(w);
 });
 
 test.each([
@@ -95,7 +106,7 @@ test('V352 saturated typed CUT output refuses before source, RNG, IDs, stocks or
 });
 
 test('V352 schema234 typed CUT stays literal and neutral migration does not create retrospective products or draws',()=>{
- const {w}=scene(),legacy=structuredClone(w);Object.assign(legacy,{schemaVersion:234});
+ const {w}=scene(),legacy=JSON.parse(asPreparedCamp234(serializeWorld(w))) as World;
  const migrated=deserializeWorld(JSON.stringify(legacy));expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.rng).toBe(legacy.rng);expect(migrated.piles).toEqual([]);
  const rng=legacy.rng,nextId=legacy.nextId;expect(gatherResource(legacy,legacy.resources[0]!,'cut',undefined,legacy.pawns[0])).toBe(0);
  expect(legacy.piles).toEqual([]);expect(legacy.rng).toBe(rng);expect(legacy.nextId).toBe(nextId);
