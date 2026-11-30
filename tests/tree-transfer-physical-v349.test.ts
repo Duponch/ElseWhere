@@ -7,6 +7,7 @@ import {damagePile,damageResource} from '../src/sim/thing-damage';
 import {applyBulletStagger} from '../src/sim/stagger';
 import {newBreakdownCalendar} from '../src/sim/breakdowns';
 import {createApparelWearCalendar} from '../src/sim/apparel-renewal';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 import {refreshStock} from '../src/sim/materials';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization';
 import type {World} from '../src/sim/types';
@@ -19,6 +20,7 @@ function exact(w:World){valid(w);expect(deserializeWorld(serializeWorld(w))).toE
 function until(w:World,done:()=>boolean,max=180){for(let i=0;i<max&&!done();i++)stepWorld(w);expect(done(),JSON.stringify({tick:w.tick,pawns:w.pawns,jobs:w.jobs,piles:w.piles})).toBe(true);valid(w);}
 function lateWrapper(){
   const {w,pile,source}=preparedTreeWrapper(null);w.tick=42000;
+  w.corePathBudget297=newCorePathBudget297(w.tick);w.deterioration!.lastTick=w.tick;
   w.breakdown=newBreakdownCalendar(w.seed,w.tick);w.apparelWear=createApparelWearCalendar(w.tick,(w.seed^w.tick^0x0a77e1)>>>0);
   source.amount=200;delete source.damage;pile.plantPack={packedAt:w.tick,expiresAt:w.tick+42000};refreshStock(w);exact(w);return {w,pile,source};
 }
@@ -36,9 +38,15 @@ const units=(w:World)=>products(w).reduce((n,p)=>n+p.quantity,0);
 // This bypasses no actors: the held wrapper below came from a real tree Job.
 test('V349 ground seven-day boundary uses real World output placement and splits a legacy yield above 75',()=>{
   const {w,pile,source}=lateWrapper();nearDeadline(w,pile);const id=pile.id,originalId=source.id,roll=treeExpiryYield(pile,w.rng,1)!,nextId=w.nextId;
-  expect(roll.quantity).toBe(100);const copy=deserializeWorld(serializeWorld(w));stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);
+  const control=deserializeWorld(serializeWorld(w));
+  const unexpired=control.piles.find(p=>p.id===id);
+  if(!unexpired||!isMinifiedTree(unexpired))throw Error('Missing wrapper in RNG control');
+  unexpired.plantPack.packedAt++;unexpired.plantPack.expiresAt++;
+  expect(roll.quantity).toBe(100);const copy=deserializeWorld(serializeWorld(w));stepWorld(w);stepWorld(copy);stepWorld(control);expect(copy).toEqual(w);
   expect(w.piles.some(p=>p.id===id||isMinifiedTree(p))).toBe(false);expect(w.resources.some(r=>r.id===originalId)).toBe(false);
-  expect(products(w).map(p=>p.quantity)).toEqual([75,25]);expect(products(w)[0]!.owner).toEqual({type:'ground',x:12,z:10});expect(units(w)).toBe(100);expect(new Set(products(w).map(p=>p.id)).size).toBe(2);expect(w.nextId).toBe(nextId+2);expect(w.rng).toBe(roll.rng);exact(w);
+  expect(products(w).map(p=>p.quantity)).toEqual([75,25]);expect(products(w)[0]!.owner).toEqual({type:'ground',x:12,z:10});expect(units(w)).toBe(100);expect(new Set(products(w).map(p=>p.id)).size).toBe(2);expect(w.nextId).toBe(nextId+2);
+  expect(control.piles.some(p=>p.id===id&&isMinifiedTree(p))).toBe(true);
+  expect(w.rng).toBe(treeExpiryYield(pile,control.rng,1)!.rng);exact(w);
 });
 
 test.each([false,true])('V349 expiry at a real held segment=%s keeps the captured edge and drops split remains at the physical carrier',segment=>{
