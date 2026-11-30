@@ -15,7 +15,7 @@ import {deconstructionCamp} from './scenarios/deconstruction';
 test.each(['shelf','small-shelf'] as const)('%s uses ordinary stuff factors without quality and rejects historical construction',kind=>{
   const def=FURNITURE_DEFINITIONS[kind],amount=kind==='shelf'?20:10,work=kind==='shelf'?500:250,hp=kind==='shelf'?100:50;
   expect(def).toMatchObject({stuff:amount,coreWork:work,maxHitPoints:hp,quality:false,research:'complex-furniture',constructionSkill:0});
-  expect(constructionMaterials(kind)).toEqual(['wood','steel','granite-blocks','limestone-blocks','marble-blocks','sandstone-blocks','slate-blocks']);
+  expect(constructionMaterials(kind)).toEqual(['wood','steel','jade','granite-blocks','limestone-blocks','marble-blocks','sandstone-blocks','slate-blocks']);
   for(const material of constructionMaterials(kind)){
     if(!isFurnitureMaterial(material))throw Error('Shelf admitted a material outside its native furniture catalogue');
     const factors=FURNITURE_MATERIALS[material],recipe=constructionRecipe({kind,material});
@@ -23,7 +23,10 @@ test.each(['shelf','small-shelf'] as const)('%s uses ordinary stuff factors with
     expect(recipe.coreWork).toBe(Math.round(work*factors.workFactor+factors.workOffset));
     expect(recipe.work).toBe(Math.ceil(recipe.coreWork/10));
     expect(structureMaxHp({kind,material})).toBe(Math.round(hp*factors.hitPointsFactor));
-    expect(validConstructionMaterial(kind,material,228)).toBe(false);expect(validConstructionMaterial(kind,material,229)).toBe(true);
+    expect(validConstructionMaterial(kind,material,228)).toBe(false);
+    const firstSchema=material==='jade'?256:229;
+    expect(validConstructionMaterial(kind,material,firstSchema-1)).toBe(false);
+    expect(validConstructionMaterial(kind,material,firstSchema)).toBe(true);
   }
   expect(validConstructionMaterial(kind,undefined)).toBe(false);expect(validConstructionMaterial(kind,'cloth')).toBe(false);
   const s:Structure={id:100,kind,x:5,z:5,orientation:0,footprint:'standard',material:'steel'};
