@@ -1,8 +1,10 @@
 import {expect,test} from 'vitest';
 import {validWildlifeProfileVersion256 as valid,GEOGRAPHIC_FAUNA_PROFILE_256 as profile} from '../src/sim/geographic-fauna-profile-256';
+import {SCHEMA_VERSION} from '../src/sim/types';
 test('only the new256 Site3 owner admits the geographic family; version or site migration alone never promotes it',()=>{
  const s={profile};expect(valid({site:{revision:3}},256,s)).toBe(true);
- for(const version of [76,178,255,257])expect(valid({site:{revision:3}},version,s)).toBe(false);
+ for(const version of [76,178,255,SCHEMA_VERSION+1])expect(valid({site:{revision:3}},version,s)).toBe(false);
+ for(const version of [257,SCHEMA_VERSION])expect(valid({site:{revision:3}},version,s)).toBe(true);
  for(const site of [undefined,{revision:1},{revision:2}])expect(valid({site},256,s)).toBe(false);
  expect(valid({site:{revision:3}},256,{profile,population:undefined})).toBe(false);
  expect(valid({site:{revision:3}},256,{profile,population:{targetWeight:0,arrivals:0}})).toBe(false);
