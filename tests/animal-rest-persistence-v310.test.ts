@@ -1,6 +1,8 @@
 import { expect,test } from 'vitest';
 import { herdCareCamp } from './helpers/veterinary-v277.ts';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
+import { asPreparedTeachingCamp,numberOnlyWorld } from './scenarios/old-schema.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { validAnimalRestTransport,validAnimalCarrierMotion } from '../src/sim/animal-rest-save.ts';
 import { releaseAnimalRescue,syncCarriedAnimals } from '../src/sim/animal-rest-state.ts';
@@ -15,7 +17,7 @@ import { travelEnd } from '../src/sim/travel-timing.ts';
 import { addMaterial,refreshStock } from '../src/sim/materials.ts';
 import { validateScoutRegistry } from '../src/sim/caravan-save.ts';
 import type { AnimalSpeciesId } from '../src/sim/animal-species.ts';
-import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
+import type { World } from '../src/sim/types.ts';
 
 function prepared(species:AnimalSpeciesId='muffalo',phase:'approach'|'carry'='approach',medical=false){
   const f=herdCareCamp(species),w=f.world,a=w.wildlife!.animals[0]!,p=w.pawns[0]!;
@@ -28,15 +30,13 @@ function prepared(species:AnimalSpeciesId='muffalo',phase:'approach'|'carry'='ap
 }
 type Fixture=ReturnType<typeof prepared>;
 function historical220(w:World):World {
-  // Modern fixture defaults include V316 kibble; old diets did not gain it.
-  for(const policy of w.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='kibble');
-  w.schemaVersion=220 as World['schemaVersion'];return w;
+  return JSON.parse(asPreparedTeachingCamp(JSON.stringify(w),220)) as World;
 }
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
 function exact(w:World){
   expect(validateWorld(w)).toEqual([]);expect(validAnimalRestTransport(w,w.schemaVersion)).toBe(true);
   expect(deserializeWorld(serializeWorld(w))).toEqual(w);
-  const r=checkpoint(w);expect(r.status).toBe('applied');if(r.status==='applied')expect(r.world).toEqual(w);
+  const r=checkpoint(w);expect(r.status).toBe('applied');if(r.status==='applied')expect(r.world).toEqual(campaignPresentation(w));
 }
 function refused(f:Fixture){
   expect(validAnimalRestTransport(f.w,f.w.schemaVersion)).toBe(false);
@@ -54,20 +54,21 @@ test.each(['hare','deer','gazelle','muffalo','dromedary'] as const)('%s rescue a
 
 test('strict 220 migration changes only schema, without assigning places, moving patients or reseeding streams',()=>{
   const {w,a,p}=prepared();delete a.domestic!.bedId;delete p.animalRescue;w.structures=[];p.state='idle';
-  historical220(w);const before=structuredClone(w);
-  expect(deserializeWorld(JSON.stringify(w))).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(w).toEqual(before);
+  const before=structuredClone(w),old=historical220(w),text=JSON.stringify(old);
+  expect(deserializeWorld(text)).toEqual(numberOnlyWorld(JSON.parse(text)));expect(w).toEqual(before);
 });
 
 test('220 refuses all future animal-rest fields and spot kind before migration',()=>{
   for(const kind of ['bed','rest','rescue','spot','undefined-rest'] as const){
-    const f=prepared();delete f.a.domestic!.bedId;delete f.p.animalRescue;f.w.structures=[];f.p.state='idle';historical220(f.w);
+    const f=prepared();delete f.a.domestic!.bedId;delete f.p.animalRescue;f.w.structures=[];f.p.state='idle';
     if(kind==='bed')f.a.domestic!.bedId=f.w.nextId-1;
     if(kind==='rest')f.a.animalRest={spotId:f.w.nextId-1,phase:'sleep'};
     if(kind==='rescue')f.p.animalRescue={animalId:f.a.id,spotId:f.w.nextId-1,phase:'approach'};
     if(kind==='spot')f.w.structures.push(f.spot);
-    if(kind==='undefined-rest')Object.assign(f.a,{animalRest:undefined});
-    expect(validAnimalRestTransport(f.w,220)).toBe(false);expect(checkpoint(f.w).status).toBe('resync');
-    if(kind!=='undefined-rest')expect(()=>deserializeWorld(JSON.stringify(f.w))).toThrow(/220/);
+    const old=historical220(f.w);
+    if(kind==='undefined-rest')Object.assign(old.wildlife!.animals[0]!,{animalRest:undefined});
+    expect(validAnimalRestTransport(old,220)).toBe(false);expect(checkpoint(old).status).toBe('resync');
+    if(kind!=='undefined-rest')expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/220/);
   }
 });
 
@@ -111,7 +112,7 @@ test('same-tick carrier edge and interruption preserve captured stagger/stuns, b
   const middle=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(middle.status).toBe('applied');expect(initial.world).toEqual(old);
   const edge=structuredClone(a.motion);p.priorities.doctor=0;reconcileAnimalRescues(w);
   expect(p.animalRescue).toBeUndefined();expect(a.motion).toEqual(edge);expect(a.health!.bloodLoss).toBe(blood);expect(a.domestic!.bedId).toBe(spot.id);expect(w.rng).toBe(rng);exact(w);
-  const last=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(last.status).toBe('applied');if(last.status==='applied')expect(last.world).toEqual(w);
+  const last=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(last.status).toBe('applied');if(last.status==='applied')expect(last.world).toEqual(campaignPresentation(w));
 });
 
 test('divergent copied edge and concurrent cargo reject, while recovery after release retains the admitted human edge',()=>{
@@ -121,7 +122,7 @@ test('divergent copied edge and concurrent cargo reject, while recovery after re
   f.w.piles=f.w.piles.filter(i=>i.owner.type!=='pawn');refreshStock(f.w);releaseAnimalRescue(f.w,f.p);
   f.a.health!.bloodLoss=0;reconcileAnimalHealth(f.w,f.a);expect(f.a.state).toBe('idle');
   // The runtime waits for this inherited edge before its next decision.
-  expect(validAnimalCarrierMotion(f.w,f.a,221)).toBe(true);exact(f.w);
+  expect(validAnimalCarrierMotion(f.w,f.a,f.w.schemaVersion)).toBe(true);exact(f.w);
 });
 
 test('same-tick normal/medical switch and marker removal clear bindings without health or PRNG mutation',()=>{

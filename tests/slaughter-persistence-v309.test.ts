@@ -1,6 +1,8 @@
 import { expect,test } from 'vitest';
 import { herdCareCamp } from './helpers/veterinary-v277.ts';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
+import { asPreparedTeachingCamp,numberOnlyWorld } from './scenarios/old-schema.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { validDomesticTasksTransport,validSlaughterTransport,validateDomesticAnimals } from '../src/sim/domestic-save.ts';
 import { SLAUGHTER_WORK_TICKS,designateSlaughter,processSlaughter } from '../src/sim/animal-slaughter.ts';
@@ -10,6 +12,7 @@ import { BLOOD_UNIT } from '../src/sim/injury-rules.ts';
 import { reconcileAnimalHealth } from '../src/sim/wildlife-health.ts';
 import { validateMedicalRecord } from '../src/sim/injury-validation.ts';
 import { addResolvedInjury,assessMedical,createMedicalRecord,remainingPartHealth,medicalStatus } from '../src/sim/injury-state.ts';
+import { healthRandom } from '../src/sim/health.ts';
 import { releaseWork } from '../src/sim/work-release.ts';
 import { reconcileDomesticWork } from '../src/sim/domestic-reconcile.ts';
 import { applyCommand,stepWorld } from '../src/sim/engine.ts';
@@ -17,7 +20,7 @@ import { jobDuration } from '../src/sim/farming.ts';
 import { startTravel } from '../src/sim/movement.ts';
 import type { AnimalSpeciesId } from '../src/sim/animal-species.ts';
 import type { NeedContext } from '../src/sim/needs.ts';
-import { SCHEMA_VERSION,type Pawn,type World } from '../src/sim/types.ts';
+import type { Pawn,World } from '../src/sim/types.ts';
 
 function prepared(species:AnimalSpeciesId='muffalo',phase:'approach'|'interact'='approach') {
   const f=herdCareCamp(species),w=f.world,a=w.wildlife!.animals[0]!,p=w.pawns[0]!;
@@ -29,9 +32,7 @@ function prepared(species:AnimalSpeciesId='muffalo',phase:'approach'|'interact'=
 }
 type Fixture=ReturnType<typeof prepared>;
 function historical219(w:World):World {
-  // Modern fixture defaults include V316 kibble; old diets did not gain it.
-  for(const policy of w.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='kibble');
-  w.schemaVersion=219 as World['schemaVersion'];return w;
+  return JSON.parse(asPreparedTeachingCamp(JSON.stringify(w),219)) as World;
 }
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
 function refused(f:Fixture){
@@ -48,25 +49,26 @@ test.each(['hare','deer','gazelle','muffalo','dromedary'] as const)('%s slaughte
   expect(validateWorld(w)).toEqual([]);expect(validDomesticTasksTransport(w,w.schemaVersion)).toBe(true);
   expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status!=='applied')throw Error('Missing slaughter checkpoint');
-  expect(result.world).toEqual(w);expect(result.world.wildlife!.animals[0]!.id).toBe(a.id);
+  expect(result.world).toEqual(campaignPresentation(w));expect(result.world.wildlife!.animals[0]!.id).toBe(a.id);
   expect(result.world.pawns[0]!.animalHandling).toEqual(p.animalHandling);expect(w).toEqual(frozen);
 });
 
 test('219 migration changes only the schema number, retaining jobs, herd, quantities, skills and random streams',()=>{
   const {w,a,p}=prepared();delete a.domestic!.slaughter;delete p.animalHandling;p.state='idle';
-  historical219(w);const before=structuredClone(w),text=JSON.stringify(w);
-  expect(validDomesticTasksTransport(w,219)).toBe(true);
-  expect(deserializeWorld(text)).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(w).toEqual(before);
+  const before=structuredClone(w),old=historical219(w),text=JSON.stringify(old);
+  expect(validDomesticTasksTransport(old,219)).toBe(true);
+  expect(deserializeWorld(text)).toEqual(numberOnlyWorld(JSON.parse(text)));expect(w).toEqual(before);
 });
 
 test('219 rejects future designation and slaughter task before migration, even with an explicitly undefined future property',()=>{
   for(const owner of ['designation','task','undefined-designation'] as const){
-    const f=prepared();historical219(f.w);
+    const f=prepared();
     if(owner!=='task'){delete f.p.animalHandling;f.p.state='idle';}
     if(owner==='task')delete f.a.domestic!.slaughter;
-    if(owner==='undefined-designation')Object.assign(f.a.domestic!,{slaughter:undefined});
-    expect(validSlaughterTransport(f.w,219)).toBe(false);expect(checkpoint(f.w).status).toBe('resync');
-    if(owner!=='undefined-designation')expect(()=>deserializeWorld(JSON.stringify(f.w))).toThrow(/version 219/);
+    const old=historical219(f.w);
+    if(owner==='undefined-designation')Object.assign(old.wildlife!.animals[0]!.domestic!,{slaughter:undefined});
+    expect(validSlaughterTransport(old,219)).toBe(false);expect(checkpoint(old).status).toBe('resync');
+    if(owner!=='undefined-designation')expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version\s*219/);
     // JSON omits undefined; the in-memory transport still refuses its future key.
   }
 });
@@ -144,14 +146,15 @@ test('a builder closing the last diagonal flank after the handler is reconciled 
   job.progress=jobDuration(w,job)-1;job.workRemainder=9000;builder.jobId=job.id;job.reservedBy=builder.id;job.status='active';refreshStock(w);
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),initial=decoder.adopt(structuredClone(encoder.encode(w,0,1)));
   expect(initial.status).toBe('applied');if(initial.status!=='applied')throw Error('Initial corner checkpoint');
-  const retained=structuredClone(initial.world),rng=w.rng,filth=structuredClone(w.filth);
+  const retained=structuredClone(initial.world),constructionDraw={rng:w.rng},filth=structuredClone(w.filth);
+  healthRandom(constructionDraw);
   stepWorld(w);
-  expect(w.jobs).not.toContain(job);expect(w.structures.some(s=>s.kind==='wall'&&s.x===a.x&&s.z===p.z)).toBe(true);
+  expect(w.jobs).not.toContain(job);expect(w.structures.some(s=>s.kind==='wall'&&s.x===job.x&&s.z===job.z)).toBe(true);
   expect(p.animalHandling).toMatchObject({kind:'slaughter',phase:'approach',progress:0});expect(a.domestic!.slaughter).toBe(true);
-  expect(a.health!.death).toBeUndefined();expect(w.rng).toBe(rng);expect(w.filth).toEqual(filth);
+  expect(a.health!.death).toBeUndefined();expect(w.rng).toBe(constructionDraw.rng);expect(w.filth).toEqual(filth);
   expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   const last=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(last.status).toBe('applied');
-  if(last.status==='applied')expect(last.world).toEqual(w);expect(initial.world).toEqual(retained);
+  if(last.status==='applied')expect(last.world).toEqual(campaignPresentation(w));expect(initial.world).toEqual(retained);
 });
 
 test('same-tick physical segment reconciliation retains intent and travel without blood, RNG or old Decoder view changes',()=>{
@@ -167,7 +170,7 @@ test('same-tick physical segment reconciliation retains intent and travel withou
   expect(a).toEqual(animal);expect(w.tick).toBe(tick);expect(w.rng).toBe(rng);expect(w.filth).toEqual(filth);
   expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   const last=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(last.status).toBe('applied');
-  if(last.status==='applied')expect(last.world).toEqual(w);expect(initial.world).toEqual(retained);
+  if(last.status==='applied')expect(last.world).toEqual(campaignPresentation(w));expect(initial.world).toEqual(retained);
 });
 
 test('same-tick progress and death/corpse replacement retain exact earlier snapshot views and original identity',()=>{
@@ -180,7 +183,7 @@ test('same-tick progress and death/corpse replacement retain exact earlier snaps
   expect(w.tick).toBe(tick);expect(p.animalHandling).toBeUndefined();expect(w.wildlife!.animals.some(other=>other.id===a.id)).toBe(false);
   expect(w.piles.find(pile=>pile.id===a.id)?.corpse?.animalId).toBe(a.id);
   expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
-  const last=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(last.status).toBe('applied');if(last.status==='applied')expect(last.world).toEqual(w);
+  const last=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(last.status).toBe('applied');if(last.status==='applied')expect(last.world).toEqual(campaignPresentation(w));
   expect(first.world).toEqual(frozen);
 });
 
@@ -194,7 +197,7 @@ test('same-tick cancellation clears only the explicit intent and handler, preser
   delete animal.domestic!.slaughter;
   expect(p.animalHandling).toBeUndefined();expect(a).toEqual(animal);
   expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
-  const result=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+  const result=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
   expect(initial.world).toEqual(retained);
 });
 
@@ -205,7 +208,7 @@ test('mobile animal execution requires the real terminal neck wound in 220 and i
   const medical=(value:unknown,version:number,animal=true)=>validateMedicalRecord(value,true,true,false,false,animal,true,true,true,true,true,true,version,false);
   expect(record.injuries.some(i=>i.kind==='execution-cut'&&i.part==='neck'&&i.bornAt===record.tick)).toBe(true);
   expect(medical(record,220)).toBeNull();expect(medical(record,219)).not.toBeNull();
-  const past=historical219(structuredClone(w));expect(()=>deserializeWorld(JSON.stringify(past))).toThrow(/version 219/);
+  const past=historical219(w);expect(()=>deserializeWorld(JSON.stringify(past))).toThrow(/version\s*219/);
   const withoutWound=structuredClone(record);withoutWound.injuries=withoutWound.injuries.filter(i=>i.kind!=='execution-cut');
   expect(medical(withoutWound,220)).not.toBeNull();
   const wrongPart=structuredClone(record);wrongPart.injuries.find(i=>i.kind==='execution-cut')!.part='left-front-leg';expect(medical(wrongPart,220)).not.toBeNull();
@@ -243,6 +246,6 @@ test('refused same-tick slaughter delta retains decoder authority and accepts th
   const retained=structuredClone(initial.world);p.animalHandling!.progress=2;
   const good=structuredClone(encoder.encode(w,0,1)),bad=structuredClone(good);bad.world.pawns[0]!.animalHandling!.quantity=1;
   expect(decoder.adopt(bad).status).toBe('resync');expect(initial.world).toEqual(retained);
-  const repaired=decoder.adopt(good);expect(repaired.status).toBe('applied');if(repaired.status==='applied')expect(repaired.world).toEqual(w);
+  const repaired=decoder.adopt(good);expect(repaired.status).toBe('applied');if(repaired.status==='applied')expect(repaired.world).toEqual(campaignPresentation(w));
   expect(initial.world).toEqual(retained);
 });

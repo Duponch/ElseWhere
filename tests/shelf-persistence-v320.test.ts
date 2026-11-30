@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import {newShelfStorage,storageCellById} from '../src/sim/shelf-storage.ts';
 import {validShelfTransport} from '../src/sim/shelf-save.ts';
 import {addGroundMaterial} from '../src/sim/materials.ts';
@@ -8,6 +9,7 @@ import {SCHEMA_VERSION,type Structure,type World} from '../src/sim/types.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {COMPLEX_FURNITURE_RESEARCH_COST} from '../src/sim/research.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
+import {asPreparedTeachingCamp,numberOnlyWorld} from './scenarios/old-schema';
 import {packagedSurvivalCamp} from './scenarios/packaged-survival-v206.ts';
 import {validPackagedSurvivalState} from '../src/sim/packaged-survival-save.ts';
 
@@ -19,7 +21,7 @@ function prepared(kind:'shelf'|'small-shelf'='shelf'){
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
 function exact(w:World){
   expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
-  const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+  const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
 }
 test('a physically produced survival meal reserves a shelf through file and bridge, then deposits the original ration',()=>{
   const w=packagedSurvivalCamp(),p=w.pawns[0]!,station=w.structures[0]!;
@@ -42,8 +44,8 @@ test.each(['shelf','small-shelf'] as const)('%s persists independent physical sl
   const original=structuredClone(w);exact(w);expect(w).toEqual(original);expect(storageCellById(w,s.shelf!.cells[0]!)).toMatchObject({shelfId:s.id,priority:5});
 });
 test('228 migration is neutral and does not create any building, cell, item, policy or RNG draw',()=>{
-  const w=deconstructionCamp();w.schemaVersion=228 as World['schemaVersion'];const original=structuredClone(w);
-  expect(deserializeWorld(JSON.stringify(w))).toEqual({...original,schemaVersion:SCHEMA_VERSION});expect(w).toEqual(original);
+  const w=deconstructionCamp(),original=structuredClone(w),old=asPreparedTeachingCamp(serializeWorld(w),228);
+  expect(deserializeWorld(old)).toEqual(numberOnlyWorld(JSON.parse(old)));expect(w).toEqual(original);
 });
 
 test.each(['shelf','small-shelf'] as const)('%s completes a paid physical construction with independent durable cell IDs',kind=>{
@@ -61,11 +63,15 @@ test.each(['shelf','small-shelf'] as const)('%s completes a paid physical constr
 });
 test.each(['building','job','descriptor','packed','foreign-state'] as const)('historical 228 refuses future shelf content in %s before migration',mode=>{
   const {w,s}=prepared();w.schemaVersion=228 as World['schemaVersion'];
+  s.shelf!.settings.filters={wood:true,food:false};
   if(mode==='job'){w.structures=[];w.jobs.push({id:s.id,kind:'shelf',x:s.x,z:s.z,orientation:0,footprint:'standard',material:'wood',status:'pending',reservedBy:null,progress:0,escrow:{wood:0,food:0},construction:'blueprint'});}
   if(mode==='descriptor'){w.structures=[];w.jobs.push({id:s.id,kind:'uninstall',x:s.x,z:s.z,orientation:0,footprint:'standard',status:'pending',reservedBy:null,progress:0,escrow:{wood:0,food:0},furniture:{structureId:s.id,kind:'shelf'}});}
   if(mode==='packed'){w.structures=[];w.packed.push({building:s,owner:{type:'ground',x:15,z:18}});}
   if(mode==='foreign-state')Object.assign(s,{kind:'wall'});
-  expect(validShelfTransport(w,228)).toBe(false);expect(checkpoint(w).status).toBe('resync');expect(()=>deserializeWorld(JSON.stringify(w))).toThrow(/shelf/i);
+  expect(validShelfTransport(w,228)).toBe(false);
+  const literal=asPreparedTeachingCamp(JSON.stringify(w),228);
+  expect(checkpoint(JSON.parse(literal) as World).status).toBe('resync');
+  expect(()=>deserializeWorld(literal)).toThrow(/Future shelf storage state/);
 });
 test.each([
  ['missing state',(s:Structure)=>{delete s.shelf;}],
