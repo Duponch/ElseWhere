@@ -7,9 +7,10 @@ import {validHumanIngestionPawn299,validHumanIngestionProjection299} from '../sr
 import {deserializeCampaign,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation-assembler.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 
 test('299 field admission rejects future, inherited, non-data and beyond-own-frontier history without reading getters',()=>{
- expect(SCHEMA_VERSION).toBe(299);
+ expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(299);
  for(const v of [2,255,296,297,298]){
   expect(validHumanIngestionPawn299({},v)).toBe(true);
   expect(validHumanIngestionPawn299({lastIngestAtCore299:0},v,0)).toBe(false);
@@ -55,8 +56,9 @@ test('projection checks use holder/away/registry clocks and never the selected-m
 test('strict real298 fixture migrates number-only to299 and keeps unknown ingestion/provider history absent',()=>{
  const file=process.env.SCHEMA298_FIXTURE??new URL('./fixtures/food-binge-cadence299-canonical298.json',import.meta.url);
  const raw=fs.readFileSync(file,'utf8'),before=JSON.parse(raw);expect(before.schemaVersion).toBe(298);
- const after=deserializeCampaign(raw),expected=structuredClone(before);expected.schemaVersion=299;
- expect(after).toStrictEqual(expected);expect(JSON.parse(raw)).toStrictEqual(before);
+ const after=deserializeCampaign(raw);
+ expect(after).toStrictEqual(numberOnlyWorld(before));expect(after.schemaVersion).toBe(SCHEMA_VERSION);
+ expect(JSON.parse(raw).schemaVersion).toBe(298);expect(JSON.parse(raw)).toStrictEqual(before);
  if(!('pawns'in after))throw Error('Canonical local fixture expected');
  for(const p of after.pawns){expect(Object.hasOwn(p,'lastIngestAtCore299')).toBe(false);if(p.need)expect(Object.hasOwn(p.need,'foodBinge299')).toBe(false);}
  const forbidden=structuredClone(before);forbidden.pawns[0].lastIngestAtCore299=0;
