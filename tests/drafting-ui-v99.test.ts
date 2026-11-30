@@ -31,14 +31,20 @@ test('context attack excludes a friend and cannot silently turn into movement', 
   expect(applyCommand(world, { type: 'shoot', pawnIds: shot.pawnIds, targetId: enemy.id }).ok).toBe(true);
 });
 
-test('wild prey has an explicit attack choice, while Maj never queues an attack', () => {
+test('wild prey has explicit attack choices and Maj keeps that target behind an active move', () => {
   const world = animalCombatCamp(), shooter = world.pawns[0]!, animal = world.wildlife!.animals[0]!;
-  const ids = new Set([shooter.id]);
+  const ids = new Set([shooter.id]),before=structuredClone(world);
   const policy = tacticalAttackPolicy(world, ids, animal.id, false);
   expect(policy.target).toContain('lièvre');
   expect(policy.options.find(option => option.kind === 'shoot')).toMatchObject({ enabled: true, pawnIds: [shooter.id] });
   expect(policy.options.find(option => option.kind === 'melee')?.label).toContain('Attaquer au contact');
   const queued = tacticalAttackPolicy(world, ids, animal.id, true);
-  expect(queued.options.every(option => !option.enabled)).toBe(true);
-  expect(queued.options[0]?.reason).toMatch(/file d’attaques/);
+  expect(queued.options.find(option=>option.kind==='shoot')).toMatchObject({enabled:true,pawnIds:[shooter.id]});
+  expect(queued.options.find(option=>option.kind==='melee')).toMatchObject({enabled:true,pawnIds:[shooter.id]});
+  expect(world).toEqual(before);
+  const target={x:shooter.x+2,z:shooter.z};
+  expect(applyCommand(world,{type:'draft-move',pawnIds:[shooter.id],target,queue:false}).ok).toBe(true);
+  const order={type:'shoot' as const,pawnIds:[shooter.id],targetId:animal.id};
+  expect(applyCommand(world,{type:'queue-order-378',order}).ok).toBe(true);
+  expect(shooter.orderedQueue378).toEqual([order]);expect(shooter.draft?.target).toEqual(target);
 });

@@ -24,11 +24,16 @@ test('pacifist clinical option is usable even though context attacks on the frie
   expect(doctor.tend).toMatchObject({drafted:true,patientId:patient.id});expect(doctor.draft).toBeTruthy();
 });
 
-test('medical selection and shift limits stay explicit and do not mutate the confirmed world',()=>{
+test('medical selection stays explicit and shift can queue the same patient behind movement',()=>{
   const {w,doctor,patient,ids}=prepared(),before=structuredClone(w);
   expect(tacticalTendingPolicy(w,new Set([doctor.id,w.pawns[2]!.id]),patient.id,false)).toMatchObject({enabled:false,reason:expect.stringMatching(/seul colon/)});
-  expect(tacticalTendingPolicy(w,ids,patient.id,true)).toMatchObject({enabled:false,reason:expect.stringMatching(/file/)});
+  expect(tacticalTendingPolicy(w,ids,patient.id,true)).toMatchObject({enabled:true,pawnId:doctor.id,patientId:patient.id});
   expect(tacticalTendingPolicy(w,new Set(),patient.id,false)).toMatchObject({enabled:false});expect(w).toEqual(before);
+  const target={x:11,z:10};
+  expect(applyCommand(w,{type:'draft-move',pawnIds:[doctor.id],target,queue:false}).ok).toBe(true);
+  const order={type:'order-drafted-tend' as const,pawnId:doctor.id,patientId:patient.id,queue:false as const};
+  expect(applyCommand(w,{type:'queue-order-378',order}).ok).toBe(true);
+  expect(doctor.orderedQueue378).toEqual([order]);expect(doctor.draft?.target).toEqual(target);
 });
 
 test('standing patients and forbidden care report clinical limits instead of context attacks',()=>{
