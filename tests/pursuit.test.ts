@@ -1,4 +1,6 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { numberOnlyWorld } from './scenarios/old-schema.ts';
 import { SCHEMA_VERSION } from '../src/sim/types';
 import { HP_UNIT } from '../src/sim/injury-rules';
 import { newDoorState } from '../src/sim/door-rules';
@@ -15,6 +17,8 @@ import { newTactics } from '../src/sim/tactics-state';
 import { healthRandom,injurePawn } from '../src/sim/health';
 import { startingPawn } from '../src/sim/starting-pawns';
 import { addMaterial } from '../src/sim/materials';
+import { equippedWeapon } from '../src/sim/equipment-rules.ts';
+import { dropRetainingIdentity } from '../src/sim/ground-placement.ts';
 const run=(w:ReturnType<typeof pursuitCamp>,n:number)=>{for(let i=0;i<n;i++){stepWorld(w);expect(validateWorld(w),`tick ${w.tick}`).toEqual([]);}};
 function continuation(w:ReturnType<typeof pursuitCamp>,n:number){const loaded=deserializeWorld(serializeWorld(w));for(let i=0;i<n;i++){stepWorld(w);stepWorld(loaded);expect(validateWorld(w),`tick ${w.tick}`).toEqual([]);expect(loaded).toEqual(w);}}
 
@@ -59,7 +63,12 @@ test('cover ranking excludes inaccessible winners, occupied posts and services; 
 test('unarmed pursuit reaches contact; target fall clears intent, weapon loss switches to melee and old sentries stay fixed',()=>{
   const w=pursuitCamp(false),enemy=w.pawns[3];enemy.x=22;
   run(w,1);expect(enemy.melee?.order?.targetId).toBe(w.pawns[0].id);continuation(w,20);run(w,45);expect(enemy.lastAttack).toBeDefined();
-  const armed=pursuitCamp(),fighter=armed.pawns[3];run(armed,5);armed.piles=[];run(armed,10);expect(fighter.melee?.order).toBeDefined();continuation(armed,8);
+  const armed=pursuitCamp(),fighter=armed.pawns[3];
+  for(let i=0;i<100&&fighter.shooting?.stance?.phase!=='aim';i++)run(armed,1);
+  expect(fighter.shooting?.stance?.phase).toBe('aim');expect(fighter.moveCooldown).toBe(0);
+  const weapon=equippedWeapon(armed,fighter)!;expect(dropRetainingIdentity(armed,weapon,fighter)).toBe(true);
+  expect(weapon.owner.type).toBe('ground');expect(equippedWeapon(armed,fighter)).toBeUndefined();
+  run(armed,1);expect(fighter.melee?.order?.targetId).toBe(armed.pawns[0].id);continuation(armed,8);
   injurePawn(armed,armed.pawns[0],'torso','crush',100*HP_UNIT);run(armed,5);expect(fighter.tactics?.targetId).not.toBe(armed.pawns[0].id);
   const disabled=pursuitCamp();run(disabled,5);const npc=disabled.pawns[3];injurePawn(disabled,npc,'torso','crush',100*HP_UNIT);
   expect(npc.tactics).toEqual(newTactics());expect(npc.path).toEqual([]);continuation(disabled,10);
@@ -79,8 +88,10 @@ test('mobile opponents reserve different posts and obey a closed colonial doorwa
 });
 
 test('strict V60 migration, invalid mandates/references/routes/deadlines and same-state randomized continuation',()=>{
-  const old=encounterCamp();const saved=JSON.parse(serializeWorld(old));(saved.schemaVersion=60,withoutResearch(saved));
-  const migrated=deserializeWorld(JSON.stringify(saved));expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.pawns[3].tactics).toBeUndefined();
+  const bytes=readFileSync(new URL('./fixtures/legacy-pursuit-60.json.gz',import.meta.url));
+  const original=gunzipSync(bytes).toString('utf8'),saved=JSON.parse(original),migrated=deserializeWorld(original);
+  expect(saved.schemaVersion).toBe(60);expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(migrated).toEqual(numberOnlyWorld(JSON.parse(original)));expect(migrated.pawns[3].tactics).toBeUndefined();
   const futureFood=structuredClone(saved);futureFood.foodPolicies[0].allowed.push('red-fox-meat');expect(()=>deserializeWorld(JSON.stringify(futureFood))).toThrow('version 60');
   saved.pawns[3].tactics=newTactics();expect(()=>deserializeWorld(JSON.stringify(saved))).toThrow('version 60');
   const w=pursuitCamp();run(w,2);
