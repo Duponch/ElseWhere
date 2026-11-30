@@ -10,6 +10,7 @@ import {prisonBedValid} from '../src/sim/prison-space.ts';
 import {isRoofed} from '../src/sim/roof-rules.ts';
 import {RoomTopologyCache} from '../src/sim/room-topology.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import {stepWorld} from '../src/sim/engine.ts';
 import {storageAccepts} from '../src/sim/storage-filters.ts';
 import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
@@ -25,6 +26,7 @@ test('the established preparation is deterministic, separately owned and strictl
   const world=prepareEstablishedColonyScenario(),twin=prepareEstablishedColonyScenario();
   expect(ESTABLISHED_COLONY_SCENARIO_ID.length).toBeGreaterThan(0);
   expect(world.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(world.worldMaps).toMatchObject({campaignSeed:world.planet!.generationSeed,rootMapId:0,sites:[{id:0,tile:world.planet!.homeTile,kind:'settlement'}]});
   expect(validateWorld(world)).toEqual([]);
   expect(twin).toEqual(world);
   expect(deserializeWorld(serializeWorld(world))).toEqual(world);
@@ -113,7 +115,7 @@ test('ordinary startup powers defensive guns, preserves transport authority and 
     witnessedWork ||= world.pawns.some(p=>p.jobId!==null||!!p.haul||!!p.cooking||!!p.research||!!p.animalHandling);
     if((i+1)%20===0){
       expect(validateWorld(world)).toEqual([]);
-      expect(adopt(decoder,encoder.encode(world,0,1))).toEqual(world);
+      expect(adopt(decoder,encoder.encode(world,0,1))).toEqual(campaignPresentation(world));
     }
   }
   expect(world.tick).toBe(initialTick+120);
@@ -147,5 +149,5 @@ test('ordinary startup powers defensive guns, preserves transport authority and 
   expect(()=>deserializeWorld(JSON.stringify(forged.world))).toThrow();
   expect(decoder.adopt(forged).status).toBe('resync');
   expect(lastConfirmed).toEqual(lastFrozen);
-  expect(adopt(decoder,next)).toEqual(world);
+  expect(adopt(decoder,next)).toEqual(campaignPresentation(world));
 });

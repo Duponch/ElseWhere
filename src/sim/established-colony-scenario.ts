@@ -1,6 +1,7 @@
 import {filterPileEntries} from './pile-identity-directory.ts';
 import { invalidateTerrainJournal } from './terrain-mutation-journal.ts';
 import { createScenarioWorld } from './new-game.ts';
+import { finalizeInitialWorldRegistry } from './world-map-context.ts';
 import { startingPawn } from './starting-pawns.ts';
 import { startingSkills } from './skills.ts';
 import { assignBackground } from './background-generation.ts';
@@ -316,6 +317,7 @@ export function prepareEstablishedColonyScenario(): World {
   world.roofing = { constructed: [...roofs].sort((a, b) => a - b), build: [], remove: [], cursor: 0 };
   world.home = [...home].sort((a, b) => a - b);
   world.planet = generatePlanet(world.seed, planetHomeInput(world), 0);
+  finalizeInitialWorldRegistry(world);
   delete world.economy; refreshStock(world); adoptColonyEconomy(world); reconcilePower(world);
   // Preserve the ordinary weather, clinical, ecology and Cassandra agendas.
   // No quest acceptance, visitor, raid, trade, crisis or clinical result exists.
