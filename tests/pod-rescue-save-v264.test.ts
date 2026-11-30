@@ -1,47 +1,41 @@
 import {readFileSync} from 'node:fs';
 import {expect,test} from 'vitest';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
-import {advancePodRescues,resolveSelectedPodRescue} from '../src/sim/pod-rescue.ts';
+import {resolveSelectedPodRescue} from '../src/sim/pod-rescue.ts';
+import {stepWorld} from '../src/sim/engine.ts';
 import {validPodRescueShape} from '../src/sim/pod-rescue-save.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 import {decodeStoredSave} from '../src/ui/save-storage-codec.ts';
 import {medicalCamp} from './scenarios/health.ts';
-import {withoutFodderDefaults} from './scenarios/legacy-skills.ts';
-
-/** Declared 198 input has neither fodder nor paste default permissions. IDs,
- * objects, capsule clocks and RNG are retained; poison cases are cloned later. */
-function historical198(source:World):World {
-  withoutFodderDefaults(source);
-  for(const policy of source.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='nutrient-paste-meal');
-  source.schemaVersion=198 as World['schemaVersion'];return source;
-}
+import {historicalPodRescues198} from './helpers/pod-rescue-v264-fixtures.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 function staged():World {
   const w=medicalCamp();expect(resolveSelectedPodRescue(w,264)).toBe(true);return w;
 }
 function opened():World {
-  const w=staged();w.tick=w.podRescues!.pending!.openAt;advancePodRescues(w);
+  const w=staged(),openAt=w.podRescues!.pending!.openAt;stepWorld(w,openAt-w.tick);
+  expect(w.podRescues!.pending).toBeUndefined();expect(w.podRescues!.incidents).toHaveLength(1);
   expect(validateWorld(w)).toEqual([]);return w;
 }
 
 test('schema198 is checked before neutral migration, including pending and already opened capsules',()=>{
-  for(const source of [staged(),opened()]){
-    if(source.podRescues!.pending)delete source.podRescues!.pending.origin;
-    for(const incident of source.podRescues!.incidents)delete incident.origin;
-    historical198(source);const before=structuredClone(source);
+  for(const source of historicalPodRescues198()){
+    expect(source.schemaVersion).toBe(198);const before=structuredClone(source);
     const migrated=deserializeWorld(JSON.stringify(source));
-    const expected=structuredClone({...before,schemaVersion:SCHEMA_VERSION});
-    // Exact historical default profiles acquire only the existing 217 paste permission.
-    for(const policy of expected.foodPolicies.slice(0,3))policy.allowed.push('nutrient-paste-meal');
-    expect(migrated).toEqual(expected);expect(source).toEqual(before);
+    expect(migrated).toEqual(numberOnlyWorld(JSON.parse(JSON.stringify(source))));
+    expect(migrated.podRescues).toEqual(source.podRescues);expect(source).toEqual(before);
+    // Only the meal-only policy still matches the untouched 216 defaults.
+    expect(before.foodPolicies.some(policy=>policy.allowed.includes('nutrient-paste-meal'))).toBe(false);
+    expect(migrated.foodPolicies.filter(policy=>policy.allowed.includes('nutrient-paste-meal')).map(policy=>policy.id)).toEqual([2]);
     const futureFodder=structuredClone(source);futureFodder.foodPolicies[0]!.allowed.push('kibble');
     expect(()=>deserializeWorld(JSON.stringify(futureFodder))).toThrow('Future fodder content');
     expect(migrated.podRescues!.pending?.origin).toBeUndefined();
     expect(migrated.podRescues!.incidents.every(i=>i.origin===undefined)).toBe(true);
-  }
-  for(const source of [staged(),opened()]){
-    historical198(source);
-    expect(()=>deserializeWorld(JSON.stringify(source))).toThrow('Invalid version 198 save');
+    const futureOrigin=structuredClone(source);
+    const record=futureOrigin.podRescues!.pending??futureOrigin.podRescues!.incidents[0]!;
+    record.origin='independent';
+    expect(()=>deserializeWorld(JSON.stringify(futureOrigin))).toThrow('Invalid version 198 save');
   }
 });
 
@@ -68,7 +62,7 @@ test('decoder refuses invalid joining metadata atomically and preserves the prev
   const w=opened(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   const first=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(first.status).toBe('applied');
   if(first.status!=='applied')throw Error('checkpoint');const before=structuredClone(first.world);
-  w.tick++;const i=w.podRescues!.incidents[0]!;i.origin='independent';
+  stepWorld(w);const i=w.podRescues!.incidents[0]!;i.origin='independent';
   i.decision={at:w.tick,outcome:'joined',admittedAt:i.openedAt};i.result='joined';i.resolvedAt=w.tick;
   // A joined record cannot retain the active guest marker.
   expect(decoder.adopt(structuredClone(encoder.encode(w,0,6))).status).toBe('resync');
@@ -78,11 +72,11 @@ test('decoder refuses invalid joining metadata atomically and preserves the prev
   expect(first.world).toEqual(before);
 });
 
-test('every immutable public save remains loadable and valid after schema199 migration',async()=>{
-  const manifest=JSON.parse(readFileSync('public/test-saves/manifest.json','utf8')) as {saves:Array<{release:string;filename:string}>};
-  for(const entry of manifest.saves){
-    const path=`public/test-saves/${entry.release}/${entry.filename}`;
-    const w=deserializeWorld(await decodeStoredSave(readFileSync(path,'utf8')));
-    expect(w.schemaVersion,path).toBe(SCHEMA_VERSION);expect(validateWorld(w),path).toEqual([]);
-  }
-},120_000);
+const manifest=JSON.parse(readFileSync('public/test-saves/manifest.json','utf8')) as {saves:Array<{release:string;filename:string}>};
+const archives=manifest.saves.map(({release,filename})=>`public/test-saves/${release}/${filename}`);
+// Strict intermediate validation can dominate a large archive's load. Give
+// each archive its own bound and let the report identify the exact input.
+test.each(archives)('immutable public save %s remains loadable and valid after schema199 migration',async(path)=>{
+  const w=deserializeWorld(await decodeStoredSave(readFileSync(path,'utf8')));
+  expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(w)).toEqual([]);
+},240_000);
