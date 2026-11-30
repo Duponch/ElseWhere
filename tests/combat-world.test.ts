@@ -220,8 +220,9 @@ test('actual mining, chopping and construction refresh cover without changing sa
   addGroundMaterial(w,'wood',5,{x:10,z:13},'wood');
   for(const command of [{type:'designate',kind:'mine',x:11,z:11},{type:'designate',kind:'chop',x:13,z:11},{type:'designate',kind:'wall',material:'wood',x:14,z:12}] as const)expect(applyCommand(w,command).ok).toBe(true);
   const initial=captureWorldShotGrid(w);expect(initial.blocksSight(11,11)).toBe(true);expect(initial.coverAt(13,11)?.fill).toBe(.25);expect(initial.coverAt(14,12)).toBeUndefined();
+  const completed=()=>w.jobs.length===0&&w.structures.some(s=>s.x===14&&s.z===12);
   let resumed:World|undefined,sawFrame=false;
-  for(let i=0;i<1200&&!w.structures.some(s=>s.x===14&&s.z===12);i++) {
+  for(let i=0;i<1200&&!completed();i++) {
     stepWorld(w);if(resumed)stepWorld(resumed);
     const rng=w.rng,grid=captureWorldShotGrid(w);
     if(w.jobs.some(j=>j.x===14&&j.z===12&&j.construction==='frame')) {
@@ -231,7 +232,7 @@ test('actual mining, chopping and construction refresh cover without changing sa
     expect(w.rng).toBe(rng);
     if(i%50===0)expect(validateWorld(w)).toEqual([]);
   }
-  expect(sawFrame).toBe(true);expect(resumed).toEqual(w);expect(validateWorld(w)).toEqual([]);
+  expect(completed()).toBe(true);expect(sawFrame).toBe(true);expect(resumed).toEqual(w);expect(validateWorld(w)).toEqual([]);
   const final=captureWorldShotGrid(w);
   expect(final.blocksSight(11,11)).toBe(false);expect(final.coverAt(11,11)).toBeUndefined();
   expect(final.coverAt(13,11)).toBeUndefined();expect(final.blocksSight(14,12)).toBe(true);
