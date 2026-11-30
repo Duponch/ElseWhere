@@ -478,3 +478,9 @@ Coût estimé par chemin. Aucun travail de rendu par image ni appel de dessin d�
 Restent pour la parité du mortier le travail autonome de service et de rechargement, le calcul précis de dispersion, les effets de toit fin, le cratère antigrain et les autres canaux Core d’acquisition. La mousse s’applique aux cellules couvertes par l’onde.
 
 GeneratedSave possède deux piles de chacun des neuf organes et implants demandés. Ses autres stocks perdus les plus fréquents comprennent cinq pulsateurs animaliers et trois exemplaires de chacun des deux sérums, du noyau de savoir, de la défense d’éléphant et du crâne. Les opérations, ces stocks, les dernières factures et l’arrivée commerciale des oies restent ouverts.
+
+### Rechargement WebGPU
+
+Sur le client de production sans HMR, équiper une masse pendant la partie fonctionnait. Charger dans le même onglet la sauvegarde où elle était déjà portée reproduisait l’erreur « used in submit while destroyed ». Le traçage des tampons a montré que la géométrie de la couche d’usure détruisait des attributs d’instance empruntés au corps. Le retrait de cette couche détache désormais les attributs empruntés avant de libérer sa propre géométrie.
+
+Les deux parcours passent ensuite dans Chrome/WebGPU, avec les sons et la musique coupés. Le changement intervient à la libération de la couche et ajoute une passe bornée sur ses attributs. Aucune allocation, mise à jour ni soumission par image supplémentaire.

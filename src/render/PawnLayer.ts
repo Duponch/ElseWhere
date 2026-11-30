@@ -507,7 +507,18 @@ export class PawnLayer {
   private adoptBodyGeometry(body:THREE.InstancedBufferGeometry):void{this.refreshWearEffect();this.installBodyPartUnions(body);this.syncBodyInstances(body);}
   private retireWearEffect():void{
     const effect=this.wearEffect,release=this.releaseWearEffect;this.wearEffect=undefined;this.releaseWearEffect=undefined;this.wearModelKey=undefined;if(!effect)return;
-    this.clearBodyPartUnions();const errors:unknown[]=[];for(const close of [()=>release?.(),()=>effect.removeFromParent(),()=>effect.geometry.dispose(),()=>effect.material.dispose()])try{close();}catch(error){errors.push(error);}if(errors.length)throw new AggregateError(errors,'Human physical-wear retirement failed');
+    this.clearBodyPartUnions();
+    // syncBodyInstances borrows the body's instance streams. Three frees the
+    // attributes still attached to a geometry when that geometry is disposed.
+    const geometry=effect.geometry;
+    for(const [name,value] of Object.entries(geometry.attributes)){
+      if(value instanceof THREE.InstancedBufferAttribute||
+        value instanceof THREE.InterleavedBufferAttribute&&value.data instanceof THREE.InstancedInterleavedBuffer)geometry.deleteAttribute(name);
+    }
+    const errors:unknown[]=[];
+    for(const close of [()=>release?.(),()=>effect.removeFromParent(),()=>geometry.dispose(),()=>effect.material.dispose()])
+      try{close();}catch(error){errors.push(error);}
+    if(errors.length)throw new AggregateError(errors,'Human physical-wear retirement failed');
   }
   /** A true optional effect, independent of Pastel/Gouache. Texture encoding
    * only gates its visibility. Zero owns no wear geometry, material or cache. */
