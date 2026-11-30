@@ -161,11 +161,13 @@ describe('effects through real ticks',()=>{
     for(let i=0;i<20;i++)stepWorld(w);
     expect(opinionOf(b,a.id,w.tick,w)).toBeLessThanOrEqual(-5);
   });
-  test('a psychopath keeps no chitchat opinion; the other person does',()=>{
-    const w=camp(2),[a,b]=w.pawns as [Pawn,Pawn];a.traits=['psychopath'];w.tick=100;
-    expect(exchangeSocial(w,a,b,'chitchat')).toBe(true);
-    expect(a.social?.memories.some(m=>m.kind==='chitchat')??false).toBe(false);
-    expect(b.social!.memories.some(m=>m.kind==='chitchat'&&m.otherId===a.id)).toBe(true);
+  test.each(['chitchat','deep-talk'] as const)('a psychopath retains the %s but its opinion is nullified',kind=>{
+    const w=camp(2),[a,b]=w.pawns as [Pawn,Pawn];a.traits=['psychopath'];
+    expect(exchangeSocial(w,a,b,kind)).toBe(true);
+    expect(a.social!.memories).toContainEqual(expect.objectContaining({kind,otherId:b.id,at:w.tick}));
+    expect(b.social!.memories).toContainEqual(expect.objectContaining({kind,otherId:a.id,at:w.tick}));
+    expect(opinionCauses(a,b.id,w.tick,w).some(c=>c.kind===kind)).toBe(false);
+    expect(opinionCauses(b,a.id,w.tick,w).find(c=>c.kind===kind)?.value).toBeGreaterThan(0);
   });
   test('mental pool rules: gourmand minor breaks, teetotaler and chemical interest',()=>{
     const p={traits:['gourmand']} as unknown as Pawn,opts=[{kind:'food-binge',weight:.8},{kind:'sad-wander',weight:.5}];
