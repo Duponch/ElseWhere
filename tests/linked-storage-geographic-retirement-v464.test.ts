@@ -1,4 +1,4 @@
-import {beforeAll,expect,test} from 'vitest';
+import {expect,test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {deserializeCampaign,serializeCampaign,validateWorld} from '../src/sim/serialization.ts';
@@ -15,25 +15,19 @@ import {registeredMapPresentation} from '../src/sim/world-map-presentation.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation-assembler.ts';
 import {SCHEMA_VERSION,type Structure} from '../src/sim/types.ts';
+import {effectiveCore297} from '../src/sim/core-phase-297.ts';
+import {validLinkedStorageProjection286} from '../src/sim/linked-storage-save-286.ts';
 
 const source='tmp/test-runs/reform-v415-complete11-2026-10-17T22-21-45.321Z-20704/artifacts/reform-v415/07-existing-camp736-before-real-work-order-RAW-BEFORE-ADMISSION.json';
 const sourceSHA='70dea3811dab70e7225cced4c715c8438b1d7aecec6aa173ac72eaa52115e699';
-let baseline:string;
-beforeAll(()=>{
- const raw=readFileSync(source,'utf8');expect(createHash('sha256').update(raw).digest('hex')).toBe(sourceSHA);
- // Strict migration preserves the acquired globe, calendar, actors and true
- // WorldPawn registry. Each fixture then reloads this exact current campaign;
- // structuredClone cannot replace its private geography witnesses.
- baseline=serializeCampaign(deserializeCampaign(raw));
-},120_000);
-
 /** Acquired Camp736, original people7/8 and all existing physical owners.
  * Only two shelves, their preferences, packing B under Milo7 and the selected
  * presentation map are declared preparation. No construction, uninstall work,
  * travel, new person/faction, clinical correction or played link is claimed;
  * the real link plan and actual MapRemoved authority below are executed. */
 function prepared(){
- const root=deserializeCampaign(baseline);if(!('pawns'in root))throw Error('Acquired loaded settlement required');
+ const raw=readFileSync(source,'utf8');expect(createHash('sha256').update(raw).digest('hex')).toBe(sourceSHA);
+ const root=deserializeCampaign(raw);if(!('pawns'in root))throw Error('Acquired loaded settlement required');
  const map=registeredMap(root,1)!;expect(root.tick).toBe(736);expect(root.schemaVersion).toBe(SCHEMA_VERSION);
  expect(root.planet?.revision).toBe(3);expect(map.climate?.revision).toBe(4);expect(map.site?.revision).toBe(3);
  expect(root.worldMaps!.sites.find(s=>s.id===1)?.kind).toBe('camp');
@@ -57,6 +51,7 @@ function prepared(){
 
 test('geographic259 removal composes nonempty shelf writes with the same WorldPawn packed original and exact retired-origin transport',()=>{
  const {root,map,pawn,a,b,pack}=prepared(),state=root.worldPawns!,oldOwners=[...state.owners],before=JSON.stringify(root),nextId=root.nextId;
+ const removedAtCore297=effectiveCore297(root);
  const expectedPack=structuredClone(pack);delete expectedPack.building.shelf!.linked286;
  // This must exercise real final writes, not a no-op registry or archive-only
  // path. The unused preview is pure and does not admit or mutate either owner.
@@ -74,13 +69,20 @@ test('geographic259 removal composes nonempty shelf writes with the same WorldPa
  expect(row.actor).toBe(pawn);expect(row.originMapId).toBe(1);expect(row.packed.find(p=>p.building.id===b.id)).toBe(pack);expect(pack.building).toBe(b);
  expect(JSON.stringify(pack)).toBe(JSON.stringify(expectedPack));expect(b.shelf!.settings.priority).toBe(5);expect(b.shelf!.linked286).toBeUndefined();
  expect(root.linkedStorage286).toEqual({revision:1,nextId:2,groups:[]});expect(root.nextId).toBe(nextId);
- expect(registeredMap(root,1)).toBeUndefined();const retired=root.worldMaps!.retired.find(s=>s.id===1)!;expect(retired).toMatchObject({id:1,kind:'camp',removedAt:736});
+ expect(registeredMap(root,1)).toBeUndefined();const retired=root.worldMaps!.retired.find(s=>s.id===1)!;expect(retired).toMatchObject({id:1,kind:'camp',removedAt:736,removedAtCore297});
  expect(root.worldGroups!.abandonedContents.find(c=>c.mapId===1)!.humans.some(h=>h.id===pawn.id)).toBe(false);
  expect(validateWorld(root)).toEqual([]);const raw=serializeCampaign(root),copy=deserializeCampaign(raw);expect(serializeCampaign(copy)).toBe(raw);expect(validateWorld(copy)).toEqual([]);
  expect(copy.worldPawns!.owners.find(r=>r.actor.id===pawn.id)!.packed.find(p=>p.building.id===b.id)).toEqual(pack);
- const expected=structuredClone(registeredMapPresentation(root)!);
+ const projected=registeredMapPresentation(root)!,expected=structuredClone(projected);
  if(expected.campaignMap?.revision!==2)throw Error('Actual registered presentation required');
- expect(expected.campaignMap.worldPawnOrigins).toContainEqual({mapId:1,tile:retired.tile,removedAt:736});expect(expected.campaignMap.maps.some(m=>m.id===1)).toBe(false);
+ expect(expected.campaignMap.worldPawnOrigins).toContainEqual({mapId:1,tile:retired.tile,removedAt:736,removedAtCore297});expect(expected.campaignMap.maps.some(m=>m.id===1)).toBe(false);
+ expect(validLinkedStorageProjection286(projected)).toBe(true);
+ const invalid=structuredClone(expected);
+ if(invalid.campaignMap?.revision!==2)throw Error('Expected a real retired origin');
+ // Keep the real geographic owner. Only the scalar retirement proof is forged.
+ invalid.planet=projected.planet;
+ invalid.campaignMap.worldPawnOrigins!.find(origin=>origin.mapId===1)!.removedAtCore297=removedAtCore297+1;
+ expect(validLinkedStorageProjection286(invalid)).toBe(false);
  expect(registeredMapPresentation(copy)).toEqual(expected);
  const packet=structuredClone(encoder.encode(root,0,0));expect(packet.kind).toBe('delta');
  const publicResult=decoder.adopt(structuredClone(packet)),residentResult=resident.adopt(structuredClone(packet));
@@ -89,4 +91,4 @@ test('geographic259 removal composes nonempty shelf writes with the same WorldPa
  expect(publicResult.world).toEqual(expected);expect(residentResult.world).toEqual(expected);
  // A rejected repeat cannot credit or finish an already transferred original.
  expect(abandonRegisteredMap(root,1,true).ok).toBe(false);expect(serializeCampaign(root)).toBe(raw);
-},120_000);
+},600_000);

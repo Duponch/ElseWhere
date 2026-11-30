@@ -1,7 +1,7 @@
 import {BLOOD_UNIT} from '../src/sim/injury-rules.ts';
 import {reconcileMedicalDeath} from '../src/sim/injury-state.ts';
 import {validCorpseShape} from '../src/sim/corpse-save.ts';
-import {beforeAll,expect,test} from 'vitest';
+import {expect,test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {animalHaulingCamp459} from './scenarios/animal-hauling-v459.ts';
@@ -82,9 +82,6 @@ test('actual classic legacy-site retirement removes the acquired reference on th
 
 const source='tmp/test-runs/reform-v415-complete11-2026-10-17T22-21-45.321Z-20704/artifacts/reform-v415/07-existing-camp736-before-real-work-order-RAW-BEFORE-ADMISSION.json';
 const sourceSHA='70dea3811dab70e7225cced4c715c8438b1d7aecec6aa173ac72eaa52115e699';
-let geographicBaseline:string;
-beforeAll(()=>{const raw=readFileSync(source,'utf8');expect(createHash('sha256').update(raw).digest('hex')).toBe(sourceSHA);geographicBaseline=serializeCampaign(deserializeCampaign(raw));},120_000);
-
 test('geographic MapRemoved removes a ground corpse preference while transferring the actual humans to their real WorldPawns',()=>{
  // Same acquired Camp736/hash as V464. All original geography, people,
  // animals and real WorldPawns remain. Hare59485 is a factual healthy source;
@@ -94,7 +91,8 @@ test('geographic MapRemoved removes a ground corpse preference while transferrin
  // inventory is not currently represented; no such holder is manufactured.
  // Actual abandonment removes its reference before the body is truly lost,
  // while the acquired humans independently enter their real WorldPawns.
- const campaign=deserializeCampaign(geographicBaseline);if(!('pawns'in campaign))throw Error('The acquired loaded settlement is required');const root=campaign,map=registeredMap(root,1)!;
+ const input=readFileSync(source,'utf8');expect(createHash('sha256').update(input).digest('hex')).toBe(sourceSHA);
+ const campaign=deserializeCampaign(input);if(!('pawns'in campaign))throw Error('The acquired loaded settlement is required');const root=campaign,map=registeredMap(root,1)!;
  expect(root.tick).toBe(736);expect(root.planet?.revision).toBe(3);expect(map.climate?.revision).toBe(4);expect(map.site?.revision).toBe(3);expect(root.worldMaps!.sites.find(s=>s.id===1)?.kind).toBe('camp');
  const animal=map.wildlife!.animals.find(a=>a.id===59485)!;expect(animal).toMatchObject({species:'hare',state:'idle'});expect(animal.health).toBeUndefined();
  const pawn=map.pawns.find(p=>p.id===7)!;expect(pawn.name).toBe('Milo');animal.domestic={since:map.tick,care:'herbal',tameness:5,nextDecay:map.tick+6000};const areaId=named(map,animal);
@@ -111,4 +109,4 @@ test('geographic MapRemoved removes a ground corpse preference while transferrin
  const archive=root.worldGroups!.abandonedContents.find(c=>c.mapId===1)!;expect(archive.lost.items[body.item]).toBe(1);expect(archive.animals.some(r=>r.animal.id===animal.id)).toBe(false);
  const copy=exact(root);expect(copy.worldPawns!.owners.find(r=>r.actor.id===pawn.id)!.items.some(p=>p.id===body.id)).toBe(false);expect(copy.worldGroups!.abandonedContents.find(c=>c.mapId===1)!.lost.items[body.item]).toBe(1);checkpoint(root);
  const raw=serializeCampaign(root);expect(abandonRegisteredMap(root,1,true).ok).toBe(false);expect(serializeCampaign(root)).toBe(raw);
-},120_000);
+},600_000);
