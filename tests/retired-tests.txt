@@ -15,7 +15,6 @@ tests/animal-life-v121.test.ts
 tests/animal-products-v120.test.ts
 tests/animal-rest-core-v310.test.ts
 tests/animal-wool-v120.test.ts
-tests/apparel-reserves-loop-v455.test.ts
 tests/apparel-trade-loop-v456.test.ts
 tests/art-production.test.ts
 tests/art-trade.test.ts
@@ -57,9 +56,7 @@ tests/cut-clearance-v352.test.ts
 tests/diplomatic-gift-provenance-v450.test.ts
 tests/duck-flyer-runtime-v256.test.ts
 tests/duck-owner-completion-v256.test.ts
-tests/environment-lighting.test.ts
 tests/environment-loop.test.ts
-tests/exotic-trade-v123.test.ts
 tests/fauna-explosion-v256.test.ts
 tests/fauna-products-v256.test.ts
 tests/fine-bulk-output-v161.test.ts
@@ -68,10 +65,8 @@ tests/fine-bulk-production-v161.test.ts
 tests/fine-meal-production-v152.test.ts
 tests/fine-vegetarian-bulk-output-v162.test.ts
 tests/fine-vegetarian-bulk-persistence-v162.test.ts
-tests/flak-helmet-migration-v141.test.ts
 tests/flashstorm-weather-v184.test.ts
 tests/fodder-farming-v316.test.ts
-tests/foundations300-food-pending-engine300.test.ts
 tests/graphics-style-common-plants.test.ts
 tests/grass-full-capture-v228.test.ts
 tests/grass-resource-journal-v228.test.ts
@@ -95,7 +90,6 @@ tests/hunting-interruptions.test.ts
 tests/hunting.test.ts
 tests/husbandry-handling-v119.test.ts
 tests/hydroponics-loop-v268.test.ts
-tests/infection-save.test.ts
 tests/lavish-bulk-output-v171.test.ts
 tests/lavish-bulk-persistence-v171.test.ts
 tests/lavish-bulk-production-v171.test.ts
@@ -106,18 +100,15 @@ tests/lavish-meal-production-v154.test.ts
 tests/lavish-vegetarian-bulk-output-v172.test.ts
 tests/lavish-vegetarian-bulk-persistence-v172.test.ts
 tests/lavish-vegetarian-bulk-production-v172.test.ts
-tests/light-work.test.ts
 tests/long-blades-research-v446.test.ts
 tests/mech-group-namespace-v218.test.ts
 tests/mechanoid-persistence-v213.test.ts
 tests/mini-turret-crisis-danger-v212.test.ts
 tests/mini-turret-demo-v212.test.ts
 tests/mini-turret-transport-v212.test.ts
-tests/mining-industry-v204.test.ts
 tests/mining-skills-v204.test.ts
 tests/movement-continuity-v198.test.ts
 tests/movement-latency.test.ts
-tests/native-panel-presentation-v480.test.ts
 tests/native-world-live-state-v489.test.ts
 tests/natural-dense-edge-v429.test.ts
 tests/natural-eclipse-v265.test.ts
@@ -132,7 +123,6 @@ tests/packaged-survival-persistence-v206.test.ts
 tests/packaged-survival-production-v206.test.ts
 tests/packaged-survival-research-v206.test.ts
 tests/packaged-survival-world-v206.test.ts
-tests/passive-cooling.test.ts
 tests/plant-cycle.test.ts
 tests/player-cooking.test.ts
 tests/pod-rescue-save-v264.test.ts
@@ -151,15 +141,12 @@ tests/ranged-mechanoid-gameplay-v219.test.ts
 tests/remote-alerts-v398.test.ts
 tests/roof-projection-extras298.test.ts
 tests/scene-graphics-measurement.test.ts
-tests/scene-light-topology-v433.test.ts
 tests/scyther-demo-v213.test.ts
 tests/scyther-transport-v213.test.ts
 tests/secondary-incidents-v379.test.ts
 tests/secondary-validation-context-v396.test.ts
 tests/shelf-zone-save-v361.test.ts
-tests/ship-casket-engine-v453.test.ts
 tests/ship-escape-removal298.test.ts
-tests/ship-reactor-engine-v451.test.ts
 tests/ship-reactor-transport-v451.test.ts
 tests/shooting-stun-v220.test.ts
 tests/short-circuit-save-v266.test.ts
@@ -178,9 +165,6 @@ tests/storage-condition-save-v188.test.ts
 tests/structure-delta-adversarial-v224.test.ts
 tests/structure-delta-v224.test.ts
 tests/television-demo-v208.test.ts
-tests/television-environment-v208.test.ts
-tests/television-persistence-v208.test.ts
-tests/television-production-v208.test.ts
 tests/television-research-v208.test.ts
 tests/temperature.test.ts
 tests/thermal-mood-loop-v460.test.ts
@@ -199,7 +183,6 @@ tests/wildlife-exit-demo-v186.test.ts
 tests/wildlife-fence-save-v432.test.ts
 tests/wildlife-root-tweener297.test.ts
 tests/wildlife-root-tweener298-port.test.ts
-tests/work-environment.test.ts
 tests/worker-publication-v146.test.ts
 # Retired on 23 November 2026: its helper pins the exact SHA-256 of src/main.ts from
 # 31 October (MainUI14), so the file has loaded no test since main.ts last changed.
