@@ -75,6 +75,7 @@ export const LOCAL_FIELDS=new Set([
   'strip351',
   'plans369',
   'party292',
+  'blindSmoke402',
   'firefoam290',
   'shipReactorThreats275',
   'worldSiteThreat263','worldDefence263','expeditionSite','autoSlaughter','allowedAreas','orbital','deepResources','group','groupLosses','mechSalvage','mechanoids','rainElectrical',

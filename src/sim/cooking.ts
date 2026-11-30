@@ -1,3 +1,4 @@
+import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
 import {isShellRecipe401,validShellIngredients401} from './shell-production-401.ts';
 import {isDrugRecipe395,drugRecipeInVersion395,validDrugIngredients395} from './core-drugs-395.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -229,7 +230,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   const random={rng:world.rng},isGarment=smithing&&!isSmithingWeaponRecipe267(task.recipe)||isTailoring(task.recipe)||isFlakRecipe(task.recipe);
   const activeColor=isGarment&&world.schemaVersion>=383?drawManufacturedApparelColor383(item,()=>healthRandom(random)):undefined;
   const apparel=isGarment?{...newApparelState(item as ApparelItem,material,world.schemaVersion),...(activeColor?{activeColor383:activeColor}:{}),quality:craftingQuality(craftingSkill(pawn).level,()=>healthRandom(random),useInspiration360(world,pawn,'creativity'))}:undefined;
-  const weapon=isGunRecipe(task.recipe)||isSmithingWeaponRecipe267(task.recipe)?{...newWeaponState(item as WeaponItem),quality:craftingQuality(craftingSkill(pawn).level,()=>healthRandom(random),useInspiration360(world,pawn,'creativity'))}:undefined;
+  const weapon=isGunRecipe(task.recipe)||isSmithingWeaponRecipe267(task.recipe)?{...newWeaponState(item as WeaponItem),quality:isOrdnance402(item)&&!ordnanceHasQuality402(item)?'normal':craftingQuality(craftingSkill(pawn).level,()=>healthRandom(random),useInspiration360(world,pawn,'creativity'))}:undefined;
   const foodPoison=world.schemaVersion>=89&&culinary&&!kibble&&!brewing&&!coreDrug?foodPoisonFromRecipe(roomCleanliness(world,pawn),(pawn.skills.cooking?.level??0),()=>healthRandom(random)):undefined;
   const medicineSkill=medicine||coreDrug?completedMedicineSkill(pawn,task.workTicks??0):undefined;
   // All preconditions succeeded. Consume once, create once, then store physically.

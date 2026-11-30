@@ -159,7 +159,7 @@ describe('RimWorld storage filters and production owners',()=>{
   expect(pile).toMatchObject({item:'unfinished-duster',quantity:1,owner:{type:'ground',...local},unfinished:{recipe:'duster',authorId:owner,material:'bison-wool',units:80,parts:[75,5],progress:6426780}});
   expect(validateWorld(w)).toEqual([]);
  });
- it('retains an inactive Core helmet with exact paid steel and creator without unlocking a recipe; classifies unsupported works',()=>{
+ it('retains a Core helmet and breach axe with their paid materials, progress and creator',()=>{
   const ctx=context(),w=ctx.w;
   const i=w.tiles.findIndex((_,i)=>groundCapacity(w,{x:i%w.width,z:Math.floor(i/w.width)},'unfinished-simple-helmet')>=1);
   const local={x:i%w.width,z:Math.floor(i/w.width)},p=ctx.coordinates.cell(local),authorId=w.pawns[0]!.id;
@@ -170,7 +170,10 @@ describe('RimWorld storage filters and production owners',()=>{
   importUnfinishedWorks(ctx);
   const pile=w.piles.find(v=>v.id===ctx.thingIds.get('Helmet1'));
   expect(pile).toMatchObject({item:'unfinished-simple-helmet',quantity:1,owner:{type:'ground',...local},smithingWork:{recipe:'make-simple-helmet',authorId,material:'steel',parts:[{item:'steel',quantity:40}],progress:Math.round(smithingWorkTotal267('make-simple-helmet','steel')-7230.86071)}});
-  expect(ctx.thingIds.has('Axe1')).toBe(false);expect(ctx.notes.before.get('production')).toBe(2);expect(ctx.notes.after.get('production')).toBe(1);
+  const axe=w.piles.find(v=>v.id===ctx.thingIds.get('Axe1'));
+  expect(axe).toMatchObject({item:'unfinished-breach-axe',quantity:1,smithingWork:{recipe:'make-breach-axe',authorId,
+   material:'uranium',parts:[{item:'uranium',quantity:50}],progress:Math.round(smithingWorkTotal267('make-breach-axe','uranium')-7230.86071)}});
+  expect(ctx.notes.before.get('production')).toBe(2);expect(ctx.notes.after.get('production')).toBe(2);
   expect(validateWorld(w)).toEqual([]);
  });
  it('marks a designated actual chunk and does not guess an unresolved reference',()=>{

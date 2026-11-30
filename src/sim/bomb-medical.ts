@@ -19,14 +19,14 @@ import type { WildAnimal } from './wildlife-state.ts';
 const validAmount=(amount:number)=>Number.isFinite(amount)&&amount>=0&&amount<=1000000&&Number.isSafeInteger(amount*1000);
 export { damageMechanoidWithBomb } from './mechanoid-impact.ts';
 
-export function damagePawnWithBomb(w:World,p:Pawn,core:number,amount=BOMB_AMOUNT,instigator?:string):BombImpactResult|null {
+export function damagePawnWithBomb(w:World,p:Pawn,core:number,amount=BOMB_AMOUNT,instigator?:string,penetration=BOMB_AP):BombImpactResult|null {
   if(!validAmount(amount))throw new RangeError('Invalid Bomb damage amount');
   if(!Number.isSafeInteger(core)||(isCorePhysicalSchema297(Number(w.schemaVersion))?core!==effectiveCore297(w):core<Math.max(0,(w.tick-1)*10)||core>w.tick*10))throw new RangeError('Invalid Bomb impact clock');
   if(w.schemaVersion<193||!w.pawns.includes(p))throw new Error('Invalid Bomb person owner');
   if(p.state==='dead')return null;
   if(w.schemaVersion>=396&&receiveShieldHit396(w,p,amount,'blast',core)==='absorbed')return null;
   const lying=isLying(p);updatePawnHealth(w,p);if(p.health?.death)return null;
-  const random={rng:w.rng},guard=fragmentedApparelProtection(w,p,BOMB_AP,()=>healthRandom(random));
+  const random={rng:w.rng},guard=fragmentedApparelProtection(w,p,penetration,()=>healthRandom(random));
   const impact=resolveBombImpact(p.health??createMedicalRecord(w.tick),{damage:toughDamage361(p,amount)},()=>healthRandom(random),guard.protect);
   guard.commit();w.rng=random.rng;p.health=impact.record;
   const deathSource=p.visitor?notifyVisitorImpact389(w,p,toughDamage361(p,amount),core,instigator):undefined;

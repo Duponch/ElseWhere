@@ -1,3 +1,4 @@
+import {blindSmokeOnLine402} from './blind-smoke-402.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
@@ -104,6 +105,7 @@ export interface TurretShotPlan { target:LivingTarget;line:Extract<ShotLine,{ok:
 export function turretShotPlan(w:World,s:Structure,key:TurretLivingKey,queries:TurretQueries):TurretShotPlan|{reason:'target'|'bounds'|'range'|'blocked'} {
   const target=presentTarget(key,queries);if(!target||isSchema263OrLater(Number(w.schemaVersion))&&s.factionId!==undefined&&s.factionId!==w.worldFactions?.playerFactionId&&!turretOwnerTargetAllowed263(w,s,target))return {reason:'target'} as const;
   const line=findShotLine(queries.grid(),s,{cell:target,leans:leans(target)},MINI_TURRET_PROFILE.range,0,false);
+  if(line.ok&&blindSmokeOnLine402(w,line.from,line.to))return {reason:'blocked'} as const;
   return line.ok?{target,line,key}:{reason:line.reason} as const;
 }
 

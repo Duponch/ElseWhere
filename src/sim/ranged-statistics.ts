@@ -1,3 +1,4 @@
+import {ORDNANCE_402,ORDNANCE_ITEMS_402,isOrdnance402,type Ordnance402} from './ordnance-402.ts';
 import {FIREARM_ITEMS_401,FIREARMS_401,isFirearm401,type Firearm401} from './firearms-401.ts';
 import type { AccuracyCurve } from './combat-report.ts';
 import { WEAPON_QUALITIES,isRangedWeaponItem,type WeaponQuality } from './equipment-rules.ts';
@@ -10,7 +11,7 @@ import { MINI_TURRET_PROFILE } from './mini-turret-profile.ts';
 import { LANCER_GUN_PROFILE,PIKEMAN_GUN_PROFILE } from './mechanoid-ranged-profile.ts';
 
 /** Projectile identity is broader than inventory/equipment ItemId. */
-export type ProjectileProfileId='revolver'|'bolt-action-rifle'|'emp-launcher'|'short-bow'|'pump-shotgun'|'recurve-bow'|'greatbow'|'autopistol'|'machine-pistol'|'chain-shotgun'|'heavy-smg'|'lmg'|'assault-rifle'|'sniper-rifle'|'mini-turret-gun'|'lancer-gun'|'pikeman-gun';
+export type ProjectileProfileId='revolver'|'bolt-action-rifle'|'emp-launcher'|'short-bow'|'pump-shotgun'|'recurve-bow'|'greatbow'|'autopistol'|'machine-pistol'|'chain-shotgun'|'heavy-smg'|'lmg'|'assault-rifle'|'sniper-rifle'|'mini-turret-gun'|'lancer-gun'|'pikeman-gun'|Ordnance402;
 
 /** Data/units shared by the persistent shooting skill and attack producer. See the explicit
  * current/historical source decisions in research/ranged-statistics-reference. */
@@ -102,11 +103,12 @@ const autopistolProfiles=qualityProfiles340(BLOWBACK_FACTS_340.autopistol.ranged
 /** Schema 342 GasOperation and PrecisionRifling guns: same quality factors,
  * their Core bursts (the sniper rifle fires single shots). */
 const gunProfiles342=Object.freeze(Object.fromEntries(GUNS_ITEMS_342.map(item=>[item,qualityProfiles340(GUNS_FACTS_342[item].ranged)]))) as Readonly<Record<Gun342,Record<WeaponQuality,RevolverProfile>>>;
+const ordnanceProfiles402=Object.fromEntries(ORDNANCE_ITEMS_402.map(item=>[item,qualityProfiles340(ORDNANCE_402[item].ranged)])) as Record<Ordnance402,Record<WeaponQuality,RevolverProfile>>;
 const firearmProfiles401=Object.fromEntries(FIREARM_ITEMS_401.map(item=>[item,qualityProfiles340(FIREARMS_401[item].ranged)])) as Record<Firearm401,Record<WeaponQuality,RevolverProfile>>;
 export function rangedWeaponProfile(item:unknown,quality:WeaponQuality):RevolverProfile|undefined {
   if(!isRangedWeaponItem(item))return undefined;
   if(!WEAPON_QUALITIES.includes(quality))throw new RangeError('Invalid weapon quality');
-  return item==='revolver'?profiles[quality]:item==='emp-launcher'?empProfiles[quality]:item==='short-bow'?bowProfiles[quality]:item==='pump-shotgun'?shotgunProfiles[quality]:item==='recurve-bow'?recurveBowProfiles[quality]:item==='greatbow'?greatbowProfiles[quality]:item==='pila'?pilaProfiles[quality]:item==='autopistol'?autopistolProfiles[quality]:item==='machine-pistol'?machinePistolProfiles[quality]:isGun342(item)?gunProfiles342[item][quality]:isFirearm401(item)?firearmProfiles401[item][quality]:rifleProfiles[quality];
+  return item==='revolver'?profiles[quality]:item==='emp-launcher'?empProfiles[quality]:item==='short-bow'?bowProfiles[quality]:item==='pump-shotgun'?shotgunProfiles[quality]:item==='recurve-bow'?recurveBowProfiles[quality]:item==='greatbow'?greatbowProfiles[quality]:item==='pila'?pilaProfiles[quality]:item==='autopistol'?autopistolProfiles[quality]:item==='machine-pistol'?machinePistolProfiles[quality]:isGun342(item)?gunProfiles342[item][quality]:isFirearm401(item)?firearmProfiles401[item][quality]:isOrdnance402(item)?ordnanceProfiles402[item][quality]:rifleProfiles[quality];
 }
 export function projectileProfile(item:unknown,quality:WeaponQuality):RevolverProfile|undefined {
   if(item==='mini-turret-gun'||item==='lancer-gun'||item==='pikeman-gun')return quality==='normal'?

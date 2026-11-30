@@ -1,3 +1,4 @@
+import {bombDetonationCore} from '../sim/bomb-state';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {effectiveCore297} from '../sim/core-phase-297';
 import type { World } from '../sim/types.ts';
@@ -584,7 +585,9 @@ export class AudioCueRecorder {
         this.addShot(world, `shot:${projectile.id}`, projectile.flight.origin.x, projectile.flight.origin.z, projectile.id, undefined);
     }
     const bombWaves=new Set<number>();
-    for(const wave of world.bombWaves??[]){bombWaves.add(wave.id);if(this.initialized&&!this.bombWaves.has(wave.id))
+    for(const wave of world.bombWaves??[]){
+      if(bombDetonationCore(wave)>world.tick*10)continue;
+      bombWaves.add(wave.id);if(this.initialized&&!this.bombWaves.has(wave.id))
       this.add({id:`bomb:${wave.id}`,tick:world.tick,kind:'weapon.explosion',x:wave.center.x,z:wave.center.z});}
     this.bombWaves=bombWaves;
     for(const actor of world.mechanoids??[]){

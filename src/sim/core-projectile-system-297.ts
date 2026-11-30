@@ -14,7 +14,9 @@ import type { ProjectileScene } from './projectile-rules.ts';
 import type { WorldProjectile } from './projectile-state.ts';
 import type { World } from './types.ts';
 import { applyBulletStagger } from './stagger.ts';
-import { advanceBombWave,applyStructureExternalDamage,startEmpExplosion } from './bomb-system.ts';
+import {isOrdnance402,ordnance402} from './ordnance-402.ts';
+import {advanceBlindSmoke402} from './blind-smoke-402.ts';
+import { startOrdnanceExplosion402,advanceBombWave,applyStructureExternalDamage,startEmpExplosion } from './bomb-system.ts';
 import { damageResource,damagePile } from './thing-damage.ts';
 import { pileMaxHp,resourceMaxHp,structureMaxHp } from './thing-damage-rules.ts';
 import type {LivingTargetKey} from './combat-target.ts';
@@ -39,9 +41,9 @@ export interface CoreProjectileEvents297 {
 }
 export function coreProjectileTrace297(p:WorldProjectile):CoreProjectileTrace297 {
   const durationCore=Math.max(.001,Math.hypot(p.flight.destination.x-p.flight.origin.x,p.flight.destination.z-p.flight.origin.z)/p.flight.speedPerCoreTick);
-  const total=Math.ceil(durationCore);
+  const total=Math.ceil(durationCore),arc=ordnance402(p.weaponItem)?.arc;
   return {id:p.id,emittedAtCore:p.emittedAtCore,endCore:p.arrival?p.advancedAtCore:p.emittedAtCore+total,
-    durationCore,delayCore:total-durationCore,from:{...p.flight.origin},to:{...p.flight.destination},emp:p.weaponItem==='emp-launcher'};
+    durationCore,delayCore:total-durationCore,from:{...p.flight.origin},to:{...p.flight.destination},emp:p.weaponItem==='emp-launcher'||p.weaponItem==='emp-grenades',...arc?{arc}:{}};
 }
 /** Private synchronous owner. Caller invalidates after every actual movement,
  * macro/command mutation and impact. No per-Core wire copy of flight/relations. */
@@ -64,6 +66,7 @@ export function createCoreProjectileStepper297(world:World) {
   return {invalidate,advance(core:number,beforeCore?:(core:number)=>boolean|void,afterImpact?:()=>void,disturbance=disturbanceEvents(world)) {
     if(!Number.isSafeInteger(core)||core!==lastCore+1||core!==effectiveCore297(world)||!isCorePhysicalSchema297(Number(world.schemaVersion)))throw new RangeError('Invalid next physical projectile Core');
     const removed:number[]=[],upserted:CoreProjectileTrace297[]=[],shotAudio297:CoreShotAudio297[]=[];let requiresFull=false;
+    if(world.blindSmoke402&&core%64===0){advanceBlindSmoke402(world);requiresFull=true;}
     const windowStart=Math.floor((core-1)/10)*10;
     if(windowStart!==lastPruneStart&&world.projectiles){const kept=world.projectiles.filter(p=>{const keep=!p.arrival||p.advancedAtCore>windowStart;if(!keep){removed.push(p.id);scenes.delete(p);}return keep;});
       if(kept.length!==world.projectiles.length){if(kept.length)world.projectiles=kept;else delete world.projectiles;}}
@@ -106,6 +109,10 @@ export function createCoreProjectileStepper297(world:World) {
     const wasLying=!!pawn&&isLying(pawn);
     if(a.kind!=='exit'&&disturbance.impact({x:Math.floor(a.point.x),z:Math.floor(a.point.z)},core))impact();
     if(a.kind!=='exit'&&animalImpactNoise(world,{x:Math.floor(a.point.x),z:Math.floor(a.point.z)},p.flight.launcherKey,core))impact();
+    if(isOrdnance402(p.weaponItem)){
+      if(a.kind!=='exit'){startOrdnanceExplosion402(world,p,core);impact();}
+      continue;
+    }
     if(p.weaponItem==='emp-launcher'){
       if(a.kind!=='exit'){if(!startEmpExplosion(world,p,core))throw new RangeError('Cannot commit EMP impact');impact();}
       continue;

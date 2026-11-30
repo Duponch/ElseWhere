@@ -1,3 +1,4 @@
+import {blindSmokeOnLine402} from './blind-smoke-402.ts';
 import {wornShield396} from './shield-belt-396.ts';
 import {aimedWarmup361} from './shooting-traits-361.ts';
 import {aimingDelayFactor361,shootingAccuracyOffset361} from './traits.ts';
@@ -25,7 +26,9 @@ import { captureWorldProjectileTargets } from './projectile-world.ts';
 import { findShotLine } from './combat-space.ts';
 import { shotAim,shotCover } from './combat-report.ts';
 import { emitRevolverBullet,type BulletEmissionInput } from './bullet-emission.ts';
-import { emitEmpProjectile } from './emp-emission.ts';
+import { emitEmpProjectile,emitOrdnance402 } from './emp-emission.ts';
+import { ordnance402 } from './ordnance-402.ts';
+import { damagePile } from './thing-damage.ts';
 import { registerWorldProjectile } from './projectile-system.ts';
 import { CORE_TICKS_PER_LOCAL,rangedWeaponProfile,shootingAccuracy,rangedTimings,type ProjectileProfileId } from './ranged-statistics.ts';
 import { learnSkill,XP_SCALE } from './skills.ts';
@@ -48,6 +51,9 @@ export function shotPlan(world:World,pawn:Pawn,targetId:number,queries:Queries,a
   if(world.schemaVersion>=396&&wornShield396(world,pawn))return {reason:'La ceinture bouclier empêche le tir.'} as const;
   const weapon=equippedWeapon(world,pawn);
   if(!weapon?.weapon||!isRangedWeaponItem(weapon.item)||pawn.equipmentDropPending||queries.body(pawn).capacities.manipulation<=0)return {reason:'Aucune arme à distance utilisable en main.'} as const;
+  const ordnance=ordnance402(weapon.item);
+  if(ordnance?.singleUse&&(automatic||!isColonist(pawn)))return {reason:'Ce lance-roquettes demande un tir commandé.'} as const;
+  if(ordnance&&pawn.shooting?.order?.hunt)return {reason:'Une arme de chasse est nécessaire.'} as const;
   if(pawn.shooting?.order?.hunt&&weapon.item==='emp-launcher')return {reason:'Le lanceur EMP ne blesse pas les animaux : une arme de chasse est nécessaire.'} as const;
   const target=combatTarget(world,targetId);
   if(!target||target.id===pawn.id||target.state==='dead'||queries.carried(targetId))return {reason:'Cible absente ou invalide.'} as const;
@@ -110,7 +116,10 @@ export function advanceShooter(world:World,pawn:Pawn,core:number,queries:Queries
       shot.stance.clock??={lastAdvancedAtCore:core-1,pausedCore:0};
       if(advanceShootingClock(shot.stance,core,stunned)==='duplicate')return;
       // Schema 340: Core VerbTick resets a burst on a stunned tick; its gap stance stays.
-      if(stunned&&shot.stance.phase==='cooldown'&&shot.stance.burst&&shot.stance.burst.shotsLeft>0)shot.stance.burst.shotsLeft=0;
+      if(stunned&&shot.stance.phase==='cooldown'&&shot.stance.burst&&shot.stance.burst.shotsLeft>0){
+        if(ordnance402(shot.stance.weaponItem)?.singleUse)consumeRocket402(world,equippedWeapon(world,pawn));
+        shot.stance.burst.shotsLeft=0;
+      }
     }
     if(stunned&&shot.stance?.phase==='aim')return;
     if(shot.order&&(shot.order.hunt?!huntingPermission(world,pawn,shot.order.targetId)
@@ -151,8 +160,11 @@ export function advanceShooter(world:World,pawn:Pawn,core:number,queries:Queries
   pawn.lastAttack={targetId:target.id,atCore:core};
   if(shot.order.auto?.kind==='response')shot.order.auto.remaining--;
   if(shot.order.auto?.kind==='draft')shot.order=null;
+  const singleUse=ordnance402(weapon.item)?.singleUse;
+  if(singleUse)shot.order=null;
   const burst=profile.burst&&profile.burst.shots>1?profile.burst:undefined;
   if(burst){shot.stance=burstGapStance340(core,weapon.item as ShootingWeaponItem,burst,{targetId:target.id,shotsLeft:burst.shots-1});continueBurst340(world,pawn,core,queries);return;}
+  if(singleUse)consumeRocket402(world,weapon);
   shot.stance={phase:'cooldown',startedAtCore:core,endsAtCore:core+profile.cooldownCoreTicks,...weapon.item!=='revolver'?{weaponItem:weapon.item as ShootingWeaponItem}:{},
     ...suspendedClock?{clock:{lastAdvancedAtCore:core,pausedCore:0}}:{}};
 }
@@ -163,13 +175,20 @@ type ShotPlan=Extract<ReturnType<typeof shotPlan>,{weapon:unknown}>;
 function emitShot(world:World,pawn:Pawn,core:number,queries:Queries,plan:Pick<ShotPlan,'target'|'weapon'|'profile'|'line'>,lean:Cell|undefined):void {
   const {target,weapon,profile,line}=plan,standing=!['sleeping','resting','downed'].includes(target.state),body=queries.body(pawn).capacities;
   const cover=shotCover(queries.grid(),pawn,target,combatTargetKey(target));
-  const aim=shotAim({distance:line.distance,pawnAccuracy:shootingAccuracy(pawn.skills.shooting.level,body.sight,body.manipulation,shootingAccuracyInspirationOffset360(pawn)+shootingAccuracyOffset361(pawn)).perCell,weaponAccuracy:profile.accuracy,targetSize:combatTargetSize(target,world.schemaVersion),standing,weather:weatherShotFactor(world,pawn,target),blindSmoke:false},cover.passChance);
+  const aim=shotAim({distance:line.distance,pawnAccuracy:shootingAccuracy(pawn.skills.shooting.level,body.sight,body.manipulation,shootingAccuracyInspirationOffset360(pawn)+shootingAccuracyOffset361(pawn)).perCell,weaponAccuracy:profile.accuracy,targetSize:combatTargetSize(target,world.schemaVersion),standing,weather:weatherShotFactor(world,pawn,target),blindSmoke:blindSmokeOnLine402(world,line.from,line.to)},cover.passChance);
   const random={rng:world.rng};
   const origin={x:pawn.x+.5+(lean?.x??0)*.5,z:pawn.z+.5+(lean?.z??0)*.5};
   const emissionInput:BulletEmissionInput={grid:queries.grid(),line,origin,launcherKey:`pawn:${pawn.id}`,equipmentKey:`pile:${weapon.id}`,target:{key:combatTargetKey(target),cell:target,full:false,canBenefitFromCover:true},aim,cover,profile,canHitOtherPawns:true,preventFriendlyFire:false,coverAnchor:key=>queries.targets().anchor(key)};
   // Forced-radius distance uses the logical pawn cell, independently of DrawPos.
-  const emission=weapon.item==='emp-launcher'?emitEmpProjectile(emissionInput,()=>healthRandom(random),pawn):emitRevolverBullet(emissionInput,()=>healthRandom(random));
+  const spread=ordnance402(weapon.item)?.scatter,draw=()=>healthRandom(random);
+  const emission=spread?emitOrdnance402(emissionInput,draw,pawn,spread):
+    weapon.item==='emp-launcher'?emitEmpProjectile(emissionInput,draw,pawn):emitRevolverBullet(emissionInput,draw);
   registerWorldProjectile(world,emission.flight,profile.quality,{friendlyPawnIds:world.pawns.filter(p=>!hostileTo(pawn,p,world)).map(p=>p.id),friendlyFireFactor:friendlyFireFactor(world)},random.rng,core,weapon.item as ProjectileProfileId);
+}
+
+function consumeRocket402(world:World,weapon:ReturnType<typeof equippedWeapon>):void {
+  if(weapon?.weapon&&ordnance402(weapon.item)?.singleUse&&!damagePile(world,weapon,weapon.weapon.hitPoints,'bullet'))
+    throw new RangeError('Cannot consume the spent launcher');
 }
 
 /** Schema 340: the busy stance between two burst shots (Core
@@ -195,17 +214,20 @@ function continueBurst340(world:World,pawn:Pawn,core:number,queries:Queries):voi
     const burst=profile?.burst;
     if(!weapon||!profile||!burst){stance.burst.shotsLeft=0;return;}
     if(core<burstNextShotCore340(stance,burst))return;
-    if(wornShield396(world,pawn)){delete pawn.shooting;return;}
+    const singleUse=ordnance402(weapon.item)?.singleUse;
+    if(wornShield396(world,pawn)){if(singleUse)consumeRocket402(world,weapon);delete pawn.shooting;return;}
     const target=combatTarget(world,stance.burst.targetId);
     const line=target&&target.state!=='dead'&&target.id!==pawn.id&&!queries.carried(target.id)
       ?findShotLine(queries.grid(),pawn,{cell:target,leans:!isAnimalTarget(target)&&!['downed','resting','sleeping'].includes(target.state)},profile.range):undefined;
     if(!target||!line?.ok){
+      if(singleUse)consumeRocket402(world,weapon);
       shot.stance={phase:'cooldown',startedAtCore:core,endsAtCore:core+profile.cooldownCoreTicks,weaponItem:stance.weaponItem!,clock:{lastAdvancedAtCore:core,pausedCore:0}};return;
     }
     // A fresh shoot line per shot (Core TryFindShootLineFromTo), lean included.
     emitShot(world,pawn,core,queries,{target,weapon,profile,line},line.from.x!==pawn.x||line.from.z!==pawn.z?{x:line.from.x-pawn.x,z:line.from.z-pawn.z}:undefined);
     pawn.lastAttack={targetId:target.id,atCore:core};
     const left=stance.burst.shotsLeft-1;
+    if(!left&&singleUse)consumeRocket402(world,weapon);
     shot.stance=left>0?burstGapStance340(core,stance.weaponItem!,burst,{targetId:target.id,shotsLeft:left})
       :{phase:'cooldown',startedAtCore:core,endsAtCore:core+profile.cooldownCoreTicks,weaponItem:stance.weaponItem!,clock:{lastAdvancedAtCore:core,pausedCore:0}};
   }

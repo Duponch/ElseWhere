@@ -6,7 +6,7 @@ export const FIREARM_ITEMS_401=['charge-rifle','charge-lance','minigun'] as cons
 export type Firearm401=typeof FIREARM_ITEMS_401[number];
 export type FirearmRecipe401=`make-${Firearm401}`;
 export type FirearmResearch401='charged-shot'|'multibarrel-weapons';
-export type GunMaterial='steel'|'component'|'plasteel'|'advanced-component';
+export type GunMaterial='steel'|'component'|'plasteel'|'advanced-component'|'cloth'|'chemfuel';
 export interface GunRequirement {readonly parts:Readonly<Partial<Record<GunMaterial,number>>>;readonly skill:number}
 export interface FirearmFacts401 extends GunRequirement {
  readonly label:string;

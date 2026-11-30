@@ -10,6 +10,7 @@ import type { NumericMembershipSink } from './numeric-membership.ts';
 import { miniTurretExplosive } from './bomb-eligibility.ts';
 import { WEAPON_QUALITIES,type WeaponQuality } from './equipment-rules.ts';
 import { validWorldProjectile } from './projectile-save.ts';
+import { ORDNANCE_402,isOrdnance402,ordnanceHasQuality402,type Ordnance402 } from './ordnance-402.ts';
 
 export const BOMB_RADIUS=3.9;
 export const BOMB_AMOUNT=50;
@@ -24,17 +25,30 @@ export interface MiniTurretBombWave {
   casketExplosion?:AncientCasketExplosion256;
   /** Schema 357: an IED trap detonation, Bomb or Flame over radius 3.9. */
   ied357?:{damage:'bomb'|'flame'};
+  ordnance402?:{weapon:Ordnance402;quality:WeaponQuality;fireBurst?:1|2|3};
 }
-export const bombWaveRadius=(wave:MiniTurretBombWave):number=>wave.casketExplosion?ANCIENT_CASKET_FLAME_RADIUS_256:wave.animalDeath?animalDeathExplosionRadius256(wave.animalDeath):wave.emp?1.1:wave.shortCircuit?.radius??BOMB_RADIUS;
+export const bombWaveRadius=(wave:MiniTurretBombWave):number=>wave.ordnance402?
+  wave.ordnance402.fireBurst?3.9:ORDNANCE_402[wave.ordnance402.weapon].radius:
+  wave.casketExplosion?ANCIENT_CASKET_FLAME_RADIUS_256:wave.animalDeath?animalDeathExplosionRadius256(wave.animalDeath):wave.emp?1.1:wave.shortCircuit?.radius??BOMB_RADIUS;
+export const bombDetonationCore=(wave:MiniTurretBombWave):number=>wave.startedAtCore+(wave.ordnance402?ORDNANCE_402[wave.ordnance402.weapon].fuse:0);
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).every(k=>allowed.includes(k));
 const dense=(v:unknown[])=>Object.keys(v).length===v.length&&Object.keys(v).every((key,index)=>key===String(index));
 export const bombThingKey=(v:unknown,version=194):v is string=>typeof v==='string'&&(version>=194||!v.startsWith('mech:'))&&(isSchema256Or257(version)||!v.startsWith('starting-pod:'))&&/^(pawn|animal|mech|structure|resource|pile|fire|starting-pod):[1-9]\d*$/.test(v)&&integer(Number(v.slice(v.indexOf(':')+1)),1);
 export const bombInstigatorKey=(v:unknown,version=194):v is BombInstigatorKey=>bombThingKey(v,version)&&/^(pawn|animal|mech|structure):/.test(v);
-export const bombCellCore=(w:Pick<World,'width'>,wave:MiniTurretBombWave,index:number)=>wave.startedAtCore+Math.floor(Math.hypot(index%w.width-wave.center.x,Math.floor(index/w.width)-wave.center.z)*1.5);
+export const bombCellCore=(w:Pick<World,'width'>,wave:MiniTurretBombWave,index:number)=>bombDetonationCore(wave)+Math.floor(Math.hypot(index%w.width-wave.center.x,Math.floor(index/w.width)-wave.center.z)*1.5);
 export function validBombWaveShape(value:unknown,version=193,coreNow297?:number):value is MiniTurretBombWave {
-  if(version<193||!object(value)||!keys(value,['id','sourceId','instigatorKey','center','startedAtCore','advancedAtCore','cells','nextCell','damagedThingKeys',...version>=201?['shortCircuit']:[],...version>=208?['emp']:[],...version>=256?['animalDeath','casketExplosion']:[],...version>=357?['ied357']:[]]))return false;
+  if(version<193||!object(value)||!keys(value,['id','sourceId','instigatorKey','center','startedAtCore','advancedAtCore','cells','nextCell','damagedThingKeys',...version>=201?['shortCircuit']:[],...version>=208?['emp']:[],...version>=256?['animalDeath','casketExplosion']:[],...version>=357?['ied357']:[],...version>=402?['ordnance402']:[]]))return false;
+  const ordnance=value.ordnance402;
+  if(Object.hasOwn(value,'ordnance402')){
+    if(!object(ordnance)||!keys(ordnance,['weapon','quality','fireBurst'])||!isOrdnance402(ordnance.weapon)
+      ||!WEAPON_QUALITIES.includes(ordnance.quality as WeaponQuality)||!ordnanceHasQuality402(ordnance.weapon)&&ordnance.quality!=='normal'
+      ||Object.hasOwn(ordnance,'fireBurst')&&(ordnance.weapon!=='doomsday-rocket-launcher'||!integer(ordnance.fireBurst,1,3))
+      ||typeof value.instigatorKey!=='string'||!/^pawn:[1-9]\d*$/.test(value.instigatorKey)
+      ||Number(value.instigatorKey.slice(5))>=Number(value.sourceId)
+      ||['shortCircuit','emp','animalDeath','casketExplosion','ied357'].some(k=>Object.hasOwn(value,k)))return false;
+  }
   if(Object.hasOwn(value,'ied357')){
     const d=Object.getOwnPropertyDescriptor(value,'ied357'),v=d?.value as Record<string,unknown>|undefined;
     if(version<357||!d?.enumerable||!Object.hasOwn(d,'value')||!object(v)||Object.getPrototypeOf(v)!==Object.prototype||Reflect.ownKeys(v).length!==1||v.damage!=='bomb'&&v.damage!=='flame'
@@ -66,10 +80,10 @@ export function validBombWaveShape(value:unknown,version=193,coreNow297?:number)
   const c=value.center;
   return integer(value.id,1)&&integer(value.sourceId,1,Number(value.id)-1)&&(!Object.hasOwn(value,'instigatorKey')||bombInstigatorKey(value.instigatorKey,version)&&Number(value.instigatorKey.slice(value.instigatorKey.indexOf(':')+1))<Number(value.id))
     &&object(c)&&keys(c,['x','z'])&&integer(c.x)&&integer(c.z)&&integer(value.startedAtCore)&&integer(value.advancedAtCore,Number(value.startedAtCore))
-    &&Array.isArray(value.cells)&&value.cells.length>0&&value.cells.length<=(value.emp?9:variant?961:81)&&value.cells.every(i=>integer(i))&&new Set(value.cells).size===value.cells.length
+    &&Array.isArray(value.cells)&&value.cells.length>0&&value.cells.length<=(value.emp?9:variant||ordnance?961:81)&&value.cells.every(i=>integer(i))&&new Set(value.cells).size===value.cells.length
     &&integer(value.nextCell,0,value.cells.length)&&Array.isArray(value.damagedThingKeys)&&value.damagedThingKeys.length<=131072
     &&value.damagedThingKeys.every(k=>bombThingKey(k,version))&&new Set(value.damagedThingKeys).size===value.damagedThingKeys.length
-    &&(!value.emp&&!value.animalDeath&&!value.casketExplosion&&!value.ied357||dense(value.cells)&&dense(value.damagedThingKeys));
+    &&(!value.emp&&!value.animalDeath&&!value.casketExplosion&&!value.ied357&&!ordnance||dense(value.cells)&&dense(value.damagedThingKeys));
 }
 /** Captured LOS is historical. Validate geometry/cursor, never recompute it from
  * today's opened walls. Completed waves stay inert through their arrival tick. */
@@ -82,6 +96,7 @@ export function validateBombWaves(w:World,errors:string[],ids?:NumericMembership
   // rejected entries without dereferencing a null or incomplete neighbor.
   const shaped=waves.filter(other=>object(other)&&Object.hasOwn(other,'shortCircuit')&&validBombWaveShape(other,w.schemaVersion,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):undefined));
   let prior=0;const seen=ids??new Set([...w.pawns,...w.structures,...w.jobs,...w.resources,...w.piles].map(t=>t.id));
+  let ordnanceSources:Set<string>|undefined;
   for(const wave of waves){
     if(!validBombWaveShape(wave,w.schemaVersion,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):undefined)){errors.push('Invalid bomb wave shape.');continue;}
     if(wave.shortCircuit){
@@ -105,9 +120,23 @@ export function validateBombWaves(w:World,errors:string[],ids?:NumericMembership
         ||Math.floor(source.arrival.point.x)!==wave.center.x||Math.floor(source.arrival.point.z)!==wave.center.z):seen.has(wave.sourceId))
         errors.push('Invalid EMP projectile provenance.');
     }
+    if(wave.ordnance402){
+      const {weapon,quality,fireBurst}=wave.ordnance402,source=w.projectiles?.find(p=>p&&p.id===wave.sourceId);
+      const key=`${wave.sourceId}:${fireBurst??0}`;
+      ordnanceSources??=new Set();
+      if(ordnanceSources.has(key)||(source?(!validWorldProjectile(source,w,w.schemaVersion,end)||source.weaponItem!==weapon
+        ||source.quality!==quality||source.flight.launcherKey!==wave.instigatorKey||source.arrival?.kind!=='impact'
+        ||source.advancedAtCore!==wave.startedAtCore
+        ||Math.abs(Math.floor(source.arrival.point.x)-wave.center.x)>(fireBurst?5:0)
+        ||Math.abs(Math.floor(source.arrival.point.z)-wave.center.z)>(fireBurst?5:0)):seen.has(wave.sourceId)))
+        errors.push('Invalid ordnance projectile provenance.');
+      ordnanceSources.add(key);
+      if(wave.advancedAtCore<bombDetonationCore(wave)&&(wave.cells.length!==1||wave.cells[0]!==wave.center.z*w.width+wave.center.x||wave.nextCell!==0||wave.damagedThingKeys.length))
+        errors.push('Invalid undetonated ordnance.');
+    }
     if(wave.id<=prior||wave.id>=w.nextId||seen.has(wave.id)||wave.center.x>=w.width||wave.center.z>=w.height||wave.startedAtCore>end||wave.advancedAtCore>end
       ||(wave.shortCircuit?seen.has(wave.sourceId)&&!w.structures.some(s=>s.id===wave.sourceId&&s.kind==='power-conduit'&&s.x===wave.center.x&&s.z===wave.center.z)
-        :wave.emp||wave.animalDeath?false:wave.ied357||wave.casketExplosion?seen.has(wave.sourceId):seen.has(wave.sourceId)||!miniTurretExplosive(wave.sourceId))||wave.cells.length>w.width*w.height||wave.nextCell<wave.cells.length&&wave.advancedAtCore!==end
+        :wave.emp||wave.animalDeath||wave.ordnance402?false:wave.ied357||wave.casketExplosion?seen.has(wave.sourceId):seen.has(wave.sourceId)||!miniTurretExplosive(wave.sourceId))||wave.cells.length>w.width*w.height||wave.nextCell<wave.cells.length&&wave.advancedAtCore!==end
       ||wave.nextCell===wave.cells.length&&wave.advancedAtCore<=end-10)errors.push('Invalid bomb wave ownership/clock.');
     seen.add(wave.id);prior=wave.id;
     let last=-1,lastCore=-1;

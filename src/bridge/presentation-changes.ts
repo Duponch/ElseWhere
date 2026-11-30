@@ -41,6 +41,7 @@ export class PresentationChanges {
       world.civilianPost?[world.civilianPost.generation,world.civilianPost.transactions,world.civilianPost.stock.map(p=>[p.id,p.item,p.quantity,p.damage])]:undefined,
       world.projectiles?.map(p=>[p.id,p.emittedAtCore,p.arrival]),
       world.bombWaves?.map(w=>w.emp?[w.id,w.sourceId,w.startedAtCore,w.emp]:w.shortCircuit?[w.id,w.sourceId,w.startedAtCore,w.shortCircuit]:[w.id,w.sourceId,w.startedAtCore]),
+      world.blindSmoke402,
       world.firefoam290?.waves.map(w=>[w.id,w.sourceId,w.startedAtCore,w.nextCell]),
       world.raids?.mechActive,world.raids?.extraMechActive261,
       world.mechanoids?.map(m=>[m.id,m.mechKind,m.state,m.melee,m.stun,m.emp,m.raid?.goal,m.temple,m.health?.nextInjuryId,m.health?.missing,

@@ -1,3 +1,5 @@
+import {isBreachAxeTool402} from './breach-axe-402.ts';
+import {STRUCTURE_DEFINITIONS} from './definitions.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -119,8 +121,10 @@ export function advanceMelee(world:World,pawn:Pawn,core:number,contactGrid:()=>U
     const state={rng:world.rng},random=()=>healthRandom(state),tool=chooseMeleeTool(meleeTools(world,pawn,()=>queries.body(pawn)),random);
     if(!tool){cancelMelee(pawn);return false;}
     const raw=Math.max(1,tool.damage*(.8+random()*.4)),floor=Math.floor(raw),damage=floor+(random()<raw-floor?1:0);
+    const demolish=isBreachAxeTool402(tool.id)&&tool.id.endsWith('-demolish');
+    const applied=demolish?Math.round(damage*10*(STRUCTURE_DEFINITIONS[target.kind].blocksMovement?.75:1)):damage;
     const order=m.order;
-    if(!(world.schemaVersion<193&&isBarrier(target)?damageBarrier(world,target,damage,state.rng):damageStructure(world,target,damage,'melee',state.rng,{core,rawAmount:damage,instigatorKey:`pawn:${pawn.id}`})))return false;
+    if(!(world.schemaVersion<193&&isBarrier(target)?damageBarrier(world,target,damage,state.rng):damageStructure(world,target,applied,'melee',state.rng,{core,rawAmount:damage,instigatorKey:`pawn:${pawn.id}`})))return false;
     if(medicallyStopped(pawn))return true;
     pawn.melee={order:world.structures.includes(target)?order:null,strike:{targetId:target.id,structure:{...cell},atCore:core,untilCore:core+tool.cooldownCore,tool:tool.id,outcome:'hit'}};
     // Destruction may already have cancelled the order; notify from its real

@@ -1,3 +1,4 @@
+import {isBreachAxe402,breachAxeStuff402} from './breach-axe-402.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {isDevilstrandApparel358} from './devilstrand-358.ts';
@@ -127,6 +128,7 @@ export function pileFlammability(p:Pick<MaterialPile,'kind'|'item'>):number {
   if(isProstheticItem273(p.item))return .7;
   if(isSpearItem272(p.item))return SPEAR_DEFINITIONS_272[spearMaterial272(p.item)].flammability;
   if(isLongswordItem270(p.item))return LONGSWORD_DEFINITIONS_270[longswordMaterial270(p.item)].flammability;
+  if(isBreachAxe402(p.item))return breachAxeStuff402(p.item).flammability;
   if(isMaceItem269(p.item))return MACE_DEFINITIONS_269[maceMaterial269(p.item)].flammability;
   if(isSmithingApparel267(p.item))return ARMOR_STUFF_DEFINITIONS267[smithingApparelStuff267(p.item)].flammability;
   if(isAnimalItem256(p.item))return (ANIMAL_ITEM_FLAMMABILITY_256 as Readonly<Record<string,number>>)[p.item]??(p.kind==='corpse'?.7:0);

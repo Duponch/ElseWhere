@@ -1,3 +1,4 @@
+import type {WeaponItem} from '../../sim/equipment-rules.ts';
 import {maxShieldEnergy396,SHIELD_BELT_396} from '../../sim/shield-belt-content-396.ts';
 import {isConduitKind} from '../../sim/conduit-kinds-382.ts';
 /** Converts a read RimWorld save into an Elsewhere World at the current
@@ -506,8 +507,9 @@ export function resolveWeapon(t:RwsThing):Resolved {
  const m=lookup(WEAPON_MAP,t.def);if(!m)return {drop:'Arme inconnue.',status:'unknown'};if(isDropped(m))return {drop:m.drop,status:'dropped'};
  const notes:string[]=m.adapt?[m.adapt]:[];if('item' in m.to)return {item:m.to.item,...notes.length?{note:notes.join(' ')}:{}};
  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined;let metal=stuff&&!isDropped(stuff)?stuff.to.metal:undefined;
+ if(m.to.family==='breach-axe'&&metal==='wood')metal=undefined;
  if(!metal){notes.push(`Matière ${t.stuff??'inconnue'} absente pour cette arme : acier.`);metal='steel';}
- return {item:`${metal}-${m.to.family}`,...notes.length?{note:notes.join(' ')}:{}};
+ return {item:`${metal}-${m.to.family}` as WeaponItem,...notes.length?{note:notes.join(' ')}:{}};
 }
 
 // ---- Zones and areas ------------------------------------------------------------------------

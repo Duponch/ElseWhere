@@ -1,3 +1,5 @@
+import {BREACH_AXES_402,breachAxeValue402,breachAxeStuff402} from './breach-axe-402.ts';
+import {ORDNANCE_402,ORDNANCE_ITEMS_402} from './ordnance-402.ts';
 import {FIREARM_ITEMS_401,FIREARMS_401} from './firearms-401.ts';
 import {NEUROTRAINER_FACTS_400,NEUROTRAINER_ITEMS_400} from './neurotrainers-400.ts';
 import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395} from './core-drugs-395.ts';
@@ -31,6 +33,7 @@ function gear(baseMarketValue:number,maxHitPoints:number,visitorHandles:boolean,
 }
 export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>>>=Object.freeze({
   ...Object.fromEntries(Object.entries(APPAREL_TRADE_MATERIAL_VALUES_279).map(([material,price])=>[material,value(price,false)])),
+  ...Object.fromEntries(ORDNANCE_ITEMS_402.map(item=>[item,gear(ORDNANCE_402[item].baseValue,100,true,true)])),
   ...Object.fromEntries(FIREARM_ITEMS_401.map(item=>[item,gear(FIREARMS_401[item].baseValue,100,true,true)])),
   ...Object.fromEntries(NEUROTRAINER_ITEMS_400.map(item=>[item,value(NEUROTRAINER_FACTS_400.marketValue,false,{healthAffectsPrice:true,maxHitPoints:NEUROTRAINER_FACTS_400.maxHitPoints})])),
   'ai-core':value(4000,false,{healthAffectsPrice:true,maxHitPoints:100,playerCanBuy:false,playerCanSell:true}),
@@ -43,6 +46,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   'bionic-arm':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-spine':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-stomach':value(783.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-ear':value(783.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-jaw':value(783.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-tongue':value(565.6,false,{healthAffectsPrice:true,maxHitPoints:50}),
   ...Object.fromEntries(SPEAR_ITEMS_272.map(item=>[item,gear(spearBaseValue272(item),spearMaxHitPoints272(item),false,true)])),
   ...Object.fromEntries(LONGSWORD_ITEMS_270.map(item=>[item,gear(longswordBaseValue270(item),longswordMaxHitPoints270(item),false,true)])),
+  ...Object.fromEntries(BREACH_AXES_402.map(item=>[item,gear(breachAxeValue402(item),breachAxeStuff402(item).hitPoints,false,true)])),
   ...Object.fromEntries(MACE_ITEMS_269.map(item=>[item,gear(maceBaseValue269(item),maceMaxHitPoints269(item),false,true)])),
   // Both Core products carry Clothing and Armor trade tags. Preserve actual
   // quality/HP pricing; no merchant stock or generated material is invented.

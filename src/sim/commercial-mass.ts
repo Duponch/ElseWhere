@@ -1,3 +1,5 @@
+import {isBreachAxe402} from './breach-axe-402.ts';
+import {ordnance402} from './ordnance-402.ts';
 import {FIREARMS_401,isFirearm401} from './firearms-401.ts';
 import {isNeurotrainer400,NEUROTRAINER_FACTS_400} from './neurotrainers-400.ts';
 import {CORE_DRUGS_395,isCoreDrug395} from './core-drugs-395.ts';
@@ -40,6 +42,7 @@ const TEXTILE=Object.freeze({tribalwear:500,shirt:300,pants:500,duster:2000,park
 export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSION):number|undefined {
   if(isSpecialTextileMaterial383(item))return version>=(item==='thrumbofur'?382:383)?SPECIAL_TEXTILE_FACTS_383[item].massGrams:undefined;
   if(version<383&&isSpecialApparel383(item))return undefined;
+  if(version>=402){const ordnance=ordnance402(item);if(ordnance)return ordnance.massGrams;}
   if(isFirearm401(item))return version>=401?FIREARMS_401[item].massGrams:undefined;
   if(isNeurotrainer400(item))return version>=400?NEUROTRAINER_FACTS_400.massGrams:undefined;
   if(item==='ai-core')return isSchema298OrLater(version)?2000:undefined;
@@ -49,6 +52,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(isProstheticItem273(item))return isSchema273OrLater(version)&&(!isBionicItem383(item)||version>=383)?PROSTHETIC_DEFINITIONS_273[item].massGrams:undefined;
   if(isSpearItem272(item))return version>=272?2000:undefined;
   if(isLongswordItem270(item))return version>=270?2000:undefined;
+  if(isBreachAxe402(item))return version>=402?1100:undefined;
   if(isMaceItem269(item))return version>=269?1250:undefined;
   if(isSmithingApparel267(item))return version>=267?smithingApparelMass267(item):undefined;
   if(version<256&&isCoreStartingApparel256(item))return undefined;

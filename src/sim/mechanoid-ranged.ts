@@ -1,3 +1,4 @@
+import {blindSmokeOnLine402} from './blind-smoke-402.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297,effectiveLocal297} from './core-phase-297.ts';
 import {mechanicalDuty256,mechanicalOrder256} from './temple-mech-duty-256.ts';
@@ -169,7 +170,7 @@ export function advanceMechanoidRanged(w:World,m:Mechanoid,core:number,q:Mechano
     const {target,line}=plan,c=q.body(m).capacities,cover=shotCover(q.grid(),m,target,combatTargetKey(target));
     const report=shotAim({distance:line.distance,pawnAccuracy:shootingAccuracy(8,c.sight,c.manipulation).perCell,
       weaponAccuracy:profile.accuracy,targetSize:combatTargetSize(target,w.schemaVersion),standing:!['sleeping','resting','downed'].includes(target.state),
-      weather:weatherShotFactor(w,m,target),blindSmoke:false},cover.passChance);
+      weather:weatherShotFactor(w,m,target),blindSmoke:blindSmokeOnLine402(w,line.from,line.to)},cover.passChance);
     const random={rng:w.rng},emission=emitRevolverBullet({grid:q.grid(),line,origin:{x:m.x+.5,z:m.z+.5},launcherKey:`mech:${m.id}`,equipmentKey:null,
       target:{key:combatTargetKey(target),cell:target,full:false,canBenefitFromCover:true},aim:report,cover,profile,canHitOtherPawns:true,
       preventFriendlyFire:false,coverAnchor:key=>q.targets().anchor(key)},()=>healthRandom(random));

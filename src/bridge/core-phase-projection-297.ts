@@ -48,6 +48,7 @@ export interface CoreProjectileTrace297 {
  readonly from:Readonly<Cell>;
  readonly to:Readonly<Cell>;
  readonly emp:boolean;
+ readonly arc?:number;
 }
 export interface CoreProjectileEvents297 {
  readonly upserted:readonly CoreProjectileTrace297[];

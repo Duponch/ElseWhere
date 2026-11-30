@@ -138,7 +138,7 @@ export const APPAREL_MAP:Readonly<Record<string,DefMapping<ApparelSpec>>>={
  Apparel_PsychicFoilHelmet:drop('Casque anti-psychique : absent.'),Apparel_ArmorMarineGrenadier:drop('Armure de grenadier : absente.'),
 };
 /** Weapons: a fixed item or a metal family. */
-export type WeaponSpec={readonly item:WeaponItem}|{readonly family:'mace'|'longsword'|'spear'};
+export type WeaponSpec={readonly item:WeaponItem}|{readonly family:'mace'|'longsword'|'spear'|'breach-axe'};
 export const WEAPON_MAP:Readonly<Record<string,DefMapping<WeaponSpec>>>={
  Gun_Revolver:exact({item:'revolver'}),Gun_BoltActionRifle:exact({item:'bolt-action-rifle'}),Gun_PumpShotgun:exact({item:'pump-shotgun'}),
  Gun_Autopistol:exact({item:'autopistol'}),Gun_MachinePistol:exact({item:'machine-pistol'}),Gun_ChainShotgun:exact({item:'chain-shotgun'}),
@@ -149,16 +149,16 @@ export const WEAPON_MAP:Readonly<Record<string,DefMapping<WeaponSpec>>>={
  MeleeWeapon_Knife:adapt({item:'plasteel-knife'},'Couteau : devient le couteau en plastacier (seul couteau d’Elsewhere).'),
  MeleeWeapon_Club:adapt({family:'mace'},'Massue : devient une masse.'),MeleeWeapon_Ikwa:adapt({family:'spear'},'Ikwa : devient une lance.'),
  MeleeWeapon_Gladius:adapt({family:'longsword'},'Glaive : devient une épée longue.'),MeleeWeapon_Axe:adapt({family:'mace'},'Hache : devient une masse.'),
- MeleeWeapon_BreachAxe:drop('Hache de brèche spécifique : absente.'),Pila:exact({item:'pila'}),
+ MeleeWeapon_BreachAxe:exact({family:'breach-axe'}),Pila:exact({item:'pila'}),
  MeleeWeapon_Warhammer:adapt({family:'mace'},'Marteau de guerre : devient une masse.'),MeleeWeapon_Breadsword:adapt({family:'longsword'},'Épée : devient une épée longue.'),
  Gun_ChargeLance:exact({item:'charge-lance'}),Gun_ChargeRifle:exact({item:'charge-rifle'}),Gun_InfernoCannon:drop('Canon inferno : arme absente.'),
- Gun_Minigun:exact({item:'minigun'}),Gun_IncendiaryLauncher:drop('Lance-flammes incendiaire : arme absente.'),Gun_SmokeLauncher:drop('Lance-fumigènes : absent.'),
+ Gun_Minigun:exact({item:'minigun'}),Gun_IncendiaryLauncher:exact({item:'incendiary-launcher'}),Gun_SmokeLauncher:exact({item:'smoke-launcher'}),
  Gun_ChargeBlasterHeavy:drop('Arme mécanique lourde à charge : absente du catalogue portable.'),Gun_Needle:drop('Arme mécanique à aiguilles : absente du catalogue portable.'),
  Gun_RocketswarmLauncher:drop('Arme de tourelle lance-roquettes multiples : absente du catalogue portable.'),
  Gun_AutocannonTurret:drop('Arme de tourelle : propriétaire spécialisé absent.'),Gun_ChargeBlasterHeavyTurret:drop('Arme de tourelle : propriétaire spécialisé absent.'),
  Gun_InfernoCannonTurret:drop('Arme de tourelle : propriétaire spécialisé absent.'),Gun_MiniTurret:drop('Arme interne de mini-tourelle : propriétaire spécialisé, pas d’arme portable.'),Gun_MiniTurretMech:drop('Arme interne de mécanoïde : propriétaire spécialisé, pas d’arme portable.'),Gun_TurretFoam:drop('Arme interne de tourelle : propriétaire spécialisé absent.'),Gun_TurretSniper:drop('Arme interne de tourelle : propriétaire spécialisé absent.'),
- Gun_DoomsdayRocket:drop('Lance-roquettes : absent.'),Gun_TripleRocket:drop('Lance-roquettes : absent.'),Weapon_GrenadeFrag:drop('Grenades : absentes.'),
- Weapon_GrenadeMolotov:drop('Cocktails Molotov : absents.'),Weapon_GrenadeEMP:drop('Grenades IEM : absentes.'),Gun_ThumpCannon:drop('Canon : absent.'),
+ Gun_DoomsdayRocket:exact({item:'doomsday-rocket-launcher'}),Gun_TripleRocket:exact({item:'triple-rocket-launcher'}),Weapon_GrenadeFrag:exact({item:'frag-grenades'}),
+ Weapon_GrenadeMolotov:exact({item:'molotovs'}),Weapon_GrenadeEMP:exact({item:'emp-grenades'}),Gun_ThumpCannon:drop('Canon : absent.'),
  MeleeWeapon_PlasmaSword:drop('Épée à plasma : absente.'),MeleeWeapon_MonoSword:drop('Monosabre : absent.'),MeleeWeapon_Zeushammer:drop('Marteau de Zeus : absent.'),
  MeleeWeapon_PsyfocusStaff:drop('Bâton : absent.'),Gun_Mortar:drop('Absent.'),
 };

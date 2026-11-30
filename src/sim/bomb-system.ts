@@ -6,14 +6,17 @@ import {notifySiteAmbushExplosion263} from './world-site-ambush-state-263.ts';
 import {landedStartingPods256,damageStartingPod256} from './starting-pod-damage-256.ts';
 import {destroyBridge} from './bridge.ts';
 import {actualBombWick256} from './ancient-casket-explosive-state-256.ts';
-import { BOMB_AMOUNT,BOMB_RADIUS,bombCellCore,validBombWaveShape,type MiniTurretBombWave } from './bomb-state.ts';
+import { BOMB_AMOUNT,BOMB_RADIUS,bombCellCore,bombDetonationCore,bombWaveRadius,validBombWaveShape,type MiniTurretBombWave } from './bomb-state.ts';
+import { ORDNANCE_402,isOrdnance402 } from './ordnance-402.ts';
+import { healthRandom } from './health.ts';
+import { saturateBlindSmoke402 } from './blind-smoke-402.ts';
 import { SHOT_LAYER,structureShotLayer } from './combat-content.ts';
 import { STRUCTURE_DEFINITIONS } from './definitions.ts';
 import { isRoomDoor } from './door-rules.ts';
 import { damageStructure,damageResource,damagePile,type StructureDamageCause } from './thing-damage.ts';
 import { structureMaxHp,resourceMaxHp,pileMaxHp } from './thing-damage-rules.ts';
 import { damagePawnWithBomb,damageAnimalWithBomb,damageMechanoidWithBomb } from './bomb-medical.ts';
-import { destroyFireFromBomb,applyFlameWaveCell } from './fire.ts';
+import { destroyFireFromBomb,applyFlameWaveCell,startFire } from './fire.ts';
 import { captureBombCells } from './bomb-cells.ts';
 import { reconcileTemperature } from './temperature.ts';
 import { firePosition } from './fire-rules.ts';
@@ -39,6 +42,34 @@ export function startEmpExplosion(w:World,p:WorldProjectile,core:number):boolean
     startedAtCore:core,advancedAtCore:core,cells:captureBombCells(w,center,1.1,true),nextCell:0,damagedThingKeys:[],emp:{quality:p.quality}};
   if(!validBombWaveShape(wave,w.schemaVersion))return false;
   w.nextId++;(w.bombWaves??=[]).push(wave);return true;
+}
+
+export function startOrdnanceExplosion402(w:World,p:WorldProjectile,core:number):void {
+  if(w.schemaVersion<402||!isOrdnance402(p.weaponItem)||p.arrival?.kind!=='impact'||p.advancedAtCore!==core)
+    throw new RangeError('Invalid ordnance impact');
+  const weapon=p.weaponItem,facts=ORDNANCE_402[weapon],center={x:Math.floor(p.arrival.point.x),z:Math.floor(p.arrival.point.z)};
+  const count=weapon==='doomsday-rocket-launcher'?4:1;
+  if(!Number.isSafeInteger(w.nextId+count)||(w.bombWaves?.length??0)+count>w.width*w.height)
+    throw new RangeError('Ordnance wave capacity exceeded');
+  const create=(at:typeof center,fireBurst?:1|2|3):MiniTurretBombWave=>({
+    id:w.nextId+(fireBurst??0),sourceId:p.id,instigatorKey:p.flight.launcherKey as BombInstigatorKey,
+    center:at,startedAtCore:core,advancedAtCore:core,
+    cells:facts.fuse?[at.z*w.width+at.x]:captureBombCells(w,at,fireBurst?3.9:facts.radius,true),
+    nextCell:0,damagedThingKeys:[],ordnance402:{weapon,quality:p.quality,...fireBurst?{fireBurst}:{}},
+  });
+  const waves=[create(center)],random={rng:w.rng};
+  if(count===4){
+    const minX=Math.max(0,center.x-5),minZ=Math.max(0,center.z-5);
+    const width=Math.min(w.width,center.x+6)-minX,height=Math.min(w.height,center.z+6)-minZ;
+    for(const burst of [1,2,3] as const){
+      const cell=Math.floor(healthRandom(random)*width*height);
+      waves.push(create({x:minX+cell%width,z:minZ+Math.floor(cell/width)},burst));
+    }
+  }
+  if(waves.some(wave=>!validBombWaveShape(wave,w.schemaVersion)))throw new RangeError('Invalid ordnance wave');
+  w.rng=random.rng;
+  w.nextId+=count;
+  (w.bombWaves??=[]).push(...waves);
 }
 
 /** Prepare both geometries and the thermal result before reserving any ID.
@@ -96,34 +127,49 @@ export const bombBuildingFactor=(s:Structure)=>isRoomDoor(s.kind)||STRUCTURE_DEF
 export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,readScene?:()=>ProjectileScene,afterImpact?:()=>void):boolean {
   if(wave.nextCell===wave.cells.length||wave.advancedAtCore>=core)return false;
   if(wave.advancedAtCore!==core-1)throw new Error('Stale Bomb wave clock');
+  const ordnance=wave.ordnance402;
+  const facts=ordnance&&ORDNANCE_402[ordnance.weapon];
+  const detonation=bombDetonationCore(wave);
+  if(facts?.fuse){
+    if(core<detonation){wave.advancedAtCore=core;return false;}
+    if(core===detonation)wave.cells=captureBombCells(w,wave.center,bombWaveRadius(wave),true);
+  }
+  const damage=ordnance?.fireBurst?'flame':facts?.damage;
+  const profile=ordnance&&projectileProfile(ordnance.weapon,ordnance.quality);
+  const amount=profile?.damage??BOMB_AMOUNT;
   let local:ProjectileScene|undefined;const scene=()=>readScene?.()??(local??=captureWorldProjectileTargets(w).scene(new Set(),1));
   const affected=new Set(wave.damagedThingKeys);let changed=false;
   const invalidate=()=>{changed=true;local=undefined;afterImpact?.();};
   while(wave.nextCell<wave.cells.length&&bombCellCore(w,wave,wave.cells[wave.nextCell]!)<=core){
-    const index=wave.cells[wave.nextCell]!,cell={x:index%w.width,z:Math.floor(index/w.width)},snapshot=[...scene().at(cell)];
+    const index=wave.cells[wave.nextCell]!,cell={x:index%w.width,z:Math.floor(index/w.width)};
+    if(damage==='smoke'){
+      if(!scene().at(cell).some(target=>target.fill>=1)&&saturateBlindSmoke402(w,index))changed=true;
+      wave.nextCell++;continue;
+    }
+    const snapshot=[...scene().at(cell)];
     notifySiteAmbushExplosion263(w,cell,core);
     const altitude=(key:string)=>layer(w,key,!!wave.shortCircuit||!!wave.animalDeath||!!wave.casketExplosion);
     const full=snapshot.reduce((max,t)=>t.fill>.99?Math.max(max,altitude(t.key)):max,-Infinity);
-    if(wave.emp){
-      const amount=projectileProfile('emp-launcher',wave.emp.quality)!.damage;
+    if(wave.emp||damage==='emp'){
+      const empAmount=wave.emp?projectileProfile('emp-launcher',wave.emp.quality)!.damage:amount;
       for(const t of snapshot){
         if(affected.has(t.key)||altitude(t.key)<full)continue;
         const id=idOf(t.key);
         if(w.schemaVersion>=396&&t.key.startsWith('pawn:')){
           const pawn=w.pawns.find(p=>p.id===id);
-          if(pawn&&receiveShieldHit396(w,pawn,amount,'emp',core)){affected.add(t.key);invalidate();}
+          if(pawn&&receiveShieldHit396(w,pawn,empAmount,'emp',core)){affected.add(t.key);invalidate();}
           continue;
         }
         const target=t.key.startsWith('mech:')?w.mechanoids?.find(m=>m.id===id)
           :t.key.startsWith('structure:')?structureById(w,id):undefined;
-        if(target&&applyEmpEffect(w,target,amount,core)){affected.add(t.key);invalidate();}
+        if(target&&applyEmpEffect(w,target,empAmount,core)){affected.add(t.key);invalidate();}
       }
       wave.nextCell++;continue;
     }
-    if(wave.shortCircuit?.damage==='flame'||wave.animalDeath||wave.casketExplosion||wave.ied357?.damage==='flame') {
+    if(wave.shortCircuit?.damage==='flame'||wave.animalDeath||wave.casketExplosion||wave.ied357?.damage==='flame'||damage==='flame') {
       const ignored=new Set(wave.casketExplosion?.ignoredThingKeys??[]);
       const allowed=new Set(snapshot.filter(t=>altitude(t.key)>=full&&!ignored.has(t.key)).map(t=>t.key.startsWith('packed:')?`structure:${idOf(t.key)}`:t.key));
-      if(applyFlameWaveCell(w,cell,core,affected,allowed,wave.casketExplosion||wave.ied357?wave.instigatorKey:undefined))invalidate();
+      if(applyFlameWaveCell(w,cell,core,affected,allowed,wave.casketExplosion||wave.ied357||ordnance?wave.instigatorKey:undefined,ordnance?amount:undefined))invalidate();
       wave.nextCell++;continue;
     }
     const fireIds=(w.fires?.items??[]).filter(f=>{const p=firePosition(w,f);return p?.x===cell.x&&p.z===cell.z;}).map(f=>f.id);
@@ -131,24 +177,29 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,read
       const key=t.key.startsWith('packed:')?`structure:${idOf(t.key)}`:t.key;
       if(affected.has(key)||altitude(t.key)<full)continue;
       const id=idOf(t.key);let attempted=false;
-      if(t.key.startsWith('pawn:')){const p=w.pawns.find(p=>p.id===id);if(p&&p.state!=='dead'){damagePawnWithBomb(w,p,core,undefined,wave.instigatorKey);attempted=true;}}
-      else if(t.key.startsWith('animal:')){const a=w.wildlife?.animals.find(a=>a.id===id);if(a&&a.state!=='dead'){damageAnimalWithBomb(w,a,core,wave.center,undefined,wave.instigatorKey);attempted=true;}}
-      else if(t.key.startsWith('mech:')){const m=w.mechanoids?.find(m=>m.id===id);if(m&&m.state!=='dead'){damageMechanoidWithBomb(w,m,core);attempted=true;}}
+      if(t.key.startsWith('pawn:')){const p=w.pawns.find(p=>p.id===id);if(p&&p.state!=='dead'){damagePawnWithBomb(w,p,core,amount,wave.instigatorKey,profile?.armorPenetration);attempted=true;}}
+      else if(t.key.startsWith('animal:')){const a=w.wildlife?.animals.find(a=>a.id===id);if(a&&a.state!=='dead'){damageAnimalWithBomb(w,a,core,wave.center,amount,wave.instigatorKey);attempted=true;}}
+      else if(t.key.startsWith('mech:')){const m=w.mechanoids?.find(m=>m.id===id);if(m&&m.state!=='dead'){damageMechanoidWithBomb(w,m,core,amount,profile?.armorPenetration);attempted=true;}}
       else if(t.key.startsWith('structure:')||t.key.startsWith('packed:')){
         const packed=t.key.startsWith('packed:')?w.packed.find(p=>p.building.id===id&&p.owner.type==='ground'):undefined;
         const s=packed?.building??(t.key.startsWith('structure:')?structureById(w,id):undefined);
-        if(s&&structureMaxHp(s)>0){if(!applyStructureExternalDamage(w,s,BOMB_AMOUNT,BOMB_AMOUNT*(packed?1:bombBuildingFactor(s)),'bomb',w.rng,core,wave.instigatorKey))throw new RangeError('Cannot commit Bomb structure impact');attempted=true;}
+        if(s&&structureMaxHp(s)>0){if(!applyStructureExternalDamage(w,s,amount,amount*(packed?1:bombBuildingFactor(s)),'bomb',w.rng,core,wave.instigatorKey))throw new RangeError('Cannot commit Bomb structure impact');attempted=true;}
       }else if(t.key.startsWith('starting-pod:')){
-        const p=landedStartingPods256(w).find(p=>p.id===id);if(p){if(!damageStartingPod256(w,p,BOMB_AMOUNT,core))throw new RangeError('Cannot commit Bomb active transporter impact');attempted=true;}
+        const p=landedStartingPods256(w).find(p=>p.id===id);if(p){if(!damageStartingPod256(w,p,amount,core))throw new RangeError('Cannot commit Bomb active transporter impact');attempted=true;}
       }else if(t.key.startsWith('resource:')){
-        const r=w.resources.find(r=>r.id===id);if(r&&r.kind!=='rock'&&resourceMaxHp(r)>0){if(!damageResource(w,r,BOMB_AMOUNT*4,'bomb'))throw new RangeError('Cannot commit Bomb plant impact');attempted=true;}
+        const r=w.resources.find(r=>r.id===id);if(r&&r.kind!=='rock'&&resourceMaxHp(r)>0){if(!damageResource(w,r,amount*4,'bomb'))throw new RangeError('Cannot commit Bomb plant impact');attempted=true;}
       }else if(t.key.startsWith('pile:')){
-        const p=w.piles.find(p=>p.id===id&&p.owner.type==='ground');if(p&&pileMaxHp(p,w.schemaVersion)>0){if(!damagePile(w,p,BOMB_AMOUNT*(p.kind==='corpse'||p.kind==='mech-corpse'?.5:1),'bomb'))throw new RangeError('Cannot commit Bomb pile impact');attempted=true;}
+        const p=w.piles.find(p=>p.id===id&&p.owner.type==='ground');if(p&&pileMaxHp(p,w.schemaVersion)>0){if(!damagePile(w,p,amount*(p.kind==='corpse'||p.kind==='mech-corpse'?.5:1),'bomb'))throw new RangeError('Cannot commit Bomb pile impact');attempted=true;}
       }
       if(attempted){affected.add(key);invalidate();}
     }
-    if(w.tiles[index]?.bridge&&BOMB_AMOUNT>=35){if(!destroyBridge(w,cell,'bomb',BOMB_AMOUNT))throw new RangeError('Cannot retire Bomb-hit bridge support');invalidate();}
+    if(w.tiles[index]?.bridge&&amount>=35){if(!destroyBridge(w,cell,'bomb',amount))throw new RangeError('Cannot retire Bomb-hit bridge support');invalidate();}
     for(const id of fireIds)if(!affected.has(`fire:${id}`)&&destroyFireFromBomb(w,id)){affected.add(`fire:${id}`);invalidate();}
+    if(ordnance?.weapon==='doomsday-rocket-launcher'){
+      const random={rng:w.rng},ignites=healthRandom(random)<.4;
+      w.rng=random.rng;
+      if(ignites&&startFire(w,cell,.1,core))invalidate();
+    }
     wave.nextCell++;
   }
   wave.advancedAtCore=core;wave.damagedThingKeys=[...affected].sort();return changed;

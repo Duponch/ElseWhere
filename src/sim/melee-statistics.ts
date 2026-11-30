@@ -1,3 +1,4 @@
+import {AXE_ACTIONS_402,isBreachAxe402,isBreachAxeTool402,breachAxeTool402,type BreachAxeTool402} from './breach-axe-402.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import {isLongswordItem270} from './longsword-content-270.ts';
 import {isSpearItem272} from './spear-content-272.ts';
@@ -15,9 +16,9 @@ import {isMaceToolId269,maceTool269,type MaceToolId269} from './mace-combat-269.
 import type { Pawn,World } from './types.ts';
 
 export type MeleeDamage='toxic-bite'|'blunt'|'poke'|'bite'|'scratch'|'cut'|'stab';
-export type MeleeToolId='thrumbo-point-scratch'|'thrumbo-point-stab'|'thrumbo-base'|SpearToolId272|LongswordToolId270|MaceToolId269|`animal256-tool-${number}-${number}`|'left-bionic-fist'|'right-bionic-fist'|'left-fist'|'right-fist'|'left-claw'|'right-claw'|'head'|'teeth'|'grip'|'pila-shaft'|'pila-point'|'barrel'|'barrel-poke'|'minigun-barrel'|'knife-handle'|'knife-blade'|'knife-point'|'left-blade-cut'|'left-blade-stab'|'right-blade-cut'|'right-blade-stab';
+export type MeleeToolId='thrumbo-point-scratch'|'thrumbo-point-stab'|'thrumbo-base'|SpearToolId272|LongswordToolId270|MaceToolId269|BreachAxeTool402|`animal256-tool-${number}-${number}`|'left-bionic-fist'|'right-bionic-fist'|'left-fist'|'right-fist'|'left-claw'|'right-claw'|'head'|'teeth'|'grip'|'pila-shaft'|'pila-point'|'barrel'|'barrel-poke'|'minigun-barrel'|'knife-handle'|'knife-blade'|'knife-point'|'left-blade-cut'|'left-blade-stab'|'right-blade-cut'|'right-blade-stab';
 export interface MeleeTool { id:MeleeToolId; damage:number; penetration:number; kind:MeleeDamage; cooldownCore:number; weight:number }
-export const meleeRecoveryCore=(id:MeleeToolId):number=>id==='minigun-barrel'?156:id==='thrumbo-point-scratch'||id==='thrumbo-point-stab'?156:isSpearToolId272(id)?spearTool272(id).cooldownCore:isLongswordToolId270(id)?longswordTool270(id).cooldownCore:isMaceToolId269(id)?maceTool269(id).cooldownCore:id==='knife-blade'?72:id==='knife-point'||id==='knife-handle'?96:120;
+export const meleeRecoveryCore=(id:MeleeToolId):number=>id==='minigun-barrel'?156:id==='thrumbo-point-scratch'||id==='thrumbo-point-stab'?156:isSpearToolId272(id)?spearTool272(id).cooldownCore:isLongswordToolId270(id)?longswordTool270(id).cooldownCore:isBreachAxeTool402(id)?breachAxeTool402(id).cooldownCore:isMaceToolId269(id)?maceTool269(id).cooldownCore:id==='knife-blade'?72:id==='knife-point'||id==='knife-handle'?96:120;
 export function curve(x:number,points:readonly (readonly [number,number])[]):number {
   if(x<=points[0]![0])return points[0]![1];
   for(let i=1;i<points.length;i++){const a=points[i-1]!,b=points[i]!;if(x<=b[0])return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);}
@@ -60,6 +61,11 @@ export function meleeTools(world:World,pawn:Pawn,body=()=>pawnBody(pawn)):MeleeT
       if(world.schemaVersion>=270)for(const part of ['handle','tip','edge'] as const){const tool=longswordTool270(`${weapon.item}-${part}`);add(tool.id,tool.damage*factor,tool.kind);}
     } else if(isMaceItem269(weapon.item)){
       if(world.schemaVersion>=269)for(const part of ['handle','head'] as const){const tool=maceTool269(`${weapon.item}-${part}`);add(tool.id,tool.damage*factor,tool.kind);}
+    } else if(isBreachAxe402(weapon.item)){
+      for(const action of AXE_ACTIONS_402){
+        const id=`${weapon.item}-${action}` as const,tool=breachAxeTool402(id);
+        add(id,tool.damage*factor,tool.kind);
+      }
     } else if(weapon.item==='pila'){
       add('pila-shaft',9*factor,'blunt');add('pila-point',9*factor,'stab');
     } else if(weapon.item==='minigun'){

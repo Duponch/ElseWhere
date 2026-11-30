@@ -172,6 +172,7 @@ import { validOrbitalTransport,registerOrbitalThingIds } from '../sim/orbital-sa
 import { validDeepDrillingTransport } from '../sim/deep-drilling-save.ts';
 import { validTelevisionState } from '../sim/television-save.ts';
 import { validMiniTurretShape,validateMiniTurrets } from '../sim/mini-turret-save.ts';
+import {validBlindSmoke402} from '../sim/blind-smoke-402.ts';
 import { validBombWaveShape,validateBombWaves } from '../sim/bomb-state.ts';
 import { validBombRefugeShape,validateBombRefuges } from '../sim/bomb-danger.ts';
 import { validateProjectiles } from '../sim/projectile-save.ts';
@@ -1469,6 +1470,7 @@ export class SnapshotDecoder {
     if(message.world.schemaVersion<193&&(Object.hasOwn(message.world,'bombWaves')||Object.hasOwn(message.world.research??{},'gunTurrets')
       ||[...message.world.structures,...message.world.jobs,...message.world.packed.map(p=>p.building)].some(s=>s.kind==='mini-turret'||Object.hasOwn(s,'turret'))))return resync('Tourelle, recherche ou vague future.');
     for(const s of message.world.structures)if(Object.hasOwn(s,'turret')&&!validMiniTurretShape(s.turret,message.world.schemaVersion,effectiveCore297(message.world),message.world.nextId))return resync('Canon intrinsèque invalide.');
+    if(!validBlindSmoke402(message.world,message.world.schemaVersion))return resync('Grille de fumée invalide.');
     if(Object.hasOwn(message.world,'bombWaves')&&(!Array.isArray(message.world.bombWaves)||message.world.bombWaves.some(w=>!validBombWaveShape(w,message.world.schemaVersion,isCorePhysicalSchema297(Number(message.world.schemaVersion))?effectiveCore297(message.world):undefined))))return resync('Forme de vague Bomb invalide.');
     let hasDraftedTend=false;const forcedConsumers:Pawn[]=[];
     for(const pawn of message.world.pawns){

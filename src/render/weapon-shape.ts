@@ -4,6 +4,8 @@ import {SPEAR_DYE272,SPEAR_EQUIPMENT272,SPEAR_PARTS272,spearParts272,spearEquipm
 import {LONGSWORD_DYE270,LONGSWORD_EQUIPMENT270,LONGSWORD_PARTS270,longswordParts270,longswordEquipment270} from './longsword-parts270';
 import {isMaceItem269,MACE_ITEMS_269} from '../sim/mace-content-269';
 import {MACE_DYE269,MACE_EQUIPMENT269,MACE_PARTS269,maceParts269,maceEquipment269} from './mace-parts269';
+import {ORDNANCE_402,ORDNANCE_ITEMS_402,type Ordnance402} from '../sim/ordnance-402';
+import {BREACH_AXES_402,breachAxeMaterial402,breachAxeStuff402,type BreachAxe402} from '../sim/breach-axe-402';
 /** One authored rigid shape, reused on the ground, in cargo and at the hip.
  * Dimensions are metres before the pawn's model conversion. */
 export const REVOLVER_PARTS = [
@@ -220,6 +222,39 @@ const firearmVisuals401={
   {size:[.17,.12,.13],center:[-.15,-.074,0],color:0x3c4c46},
  ]},
 } as const;
-const weaponVisualByItem=new Map<string,typeof WEAPON_VISUALS[number]|typeof firearmVisuals401[keyof typeof firearmVisuals401]>(
- [...WEAPON_VISUALS,...Object.values(firearmVisuals401)].map(visual=>[visual.item,visual]));
+function ordnanceVisual402(item:Ordnance402){
+  const color=ORDNANCE_402[item].color;
+  if(item==='molotovs')return {item,equipment:1,cargo:21,dye:-1,parts:[
+    {size:[.245,.13,.15],center:[0,0,0],color},
+    {size:[.08,.075,.075],center:[.155,0,0],color:0xb28b60},
+    {size:[.064,.074,.064],center:[.209,.013,0],color:0xe0d3b3},
+  ]} as const;
+  if(item==='frag-grenades'||item==='emp-grenades')return {item,equipment:1,cargo:21,dye:-1,parts:[
+    {size:[.16,.14,.135],center:[-.04,0,-.085],color},
+    {size:[.16,.14,.135],center:[.05,0,.08],color},
+    {size:[.067,.055,.09],center:[.033,.03,-.085],color:0xa5a79a},
+    {size:[.067,.055,.09],center:[.123,.03,.08],color:0xa5a79a},
+  ]} as const;
+  const length=item==='doomsday-rocket-launcher'?.86:item==='triple-rocket-launcher'?.73:.56;
+  const radius=item==='doomsday-rocket-launcher'?.19:.135;
+  return {item,equipment:4,cargo:73,dye:-9,parts:[
+    {size:[length,radius,radius],center:[0,.025,0],color},
+    {size:[.11,radius*1.13,radius*1.13],center:[length*.45,.025,0],color:0x555850},
+    {size:[.12,radius*1.1,radius*1.1],center:[-length*.42,.025,0],color:0x474941},
+    {size:[.14,.09,.07],center:[-.09,-.062,0],color:0x554638},
+    ...item==='triple-rocket-launcher'?[{size:[.55,.062,.24],center:[0,-.012,0],color:0x586858} as const]:[],
+  ]} as const;
+}
+function breachAxeVisual402(item:BreachAxe402){
+  const mace=maceVisuals269.get(`${breachAxeMaterial402(item)}-mace`)!;
+  const color=breachAxeStuff402(item).color;
+  return {item,equipment:mace.equipment,cargo:0,dye:mace.dye,parts:[
+    {size:[.68,.066,.063],center:[-.08,0,0],color:0x7f674d},
+    {size:[.145,.17,.092],center:[.223,.021,0],color},
+    {size:[.236,.075,.107],center:[.242,.13,0],color},
+    {size:[.028,.075,.107],center:[.353,.13,0],color:0xb0b6a8},
+  ]} as const;
+}
+const weaponVisualByItem=new Map<string,typeof WEAPON_VISUALS[number]|typeof firearmVisuals401[keyof typeof firearmVisuals401]|ReturnType<typeof ordnanceVisual402>|ReturnType<typeof breachAxeVisual402>>(
+ [...WEAPON_VISUALS,...Object.values(firearmVisuals401),...ORDNANCE_ITEMS_402.map(ordnanceVisual402),...BREACH_AXES_402.map(breachAxeVisual402)].map(visual=>[visual.item,visual]));
 export const weaponVisual=(item:string|undefined)=>item==='thrumbo-horn'?hornVisual382:item==='pila'?spearVisuals272.get('wood-spear'):isSpearItem272(item)?spearVisuals272.get(item):isLongswordItem270(item)?longswordVisuals270.get(item):isMaceItem269(item)?maceVisuals269.get(item):item===undefined?undefined:weaponVisualByItem.get(item);

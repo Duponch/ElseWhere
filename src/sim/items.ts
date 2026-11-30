@@ -1,3 +1,5 @@
+import {BREACH_AXE_ITEMS_402} from './breach-axe-402.ts';
+import {ORDNANCE_402,ORDNANCE_ITEMS_402,type Ordnance402} from './ordnance-402.ts';
 import {FIREARM_ITEMS_401,FIREARMS_401,type Firearm401} from './firearms-401.ts';
 import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,type CoreDrug395} from './core-drugs-395.ts';
 import {PROSTHETIC_ITEM_DEFINITIONS_273} from './prosthetic-content-273.ts';
@@ -43,11 +45,13 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'unfinished-prosthetic':Object.freeze({label:'Prothèse inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x9da9a1}),
   ...SMITHING_APPAREL_ITEM_DEFINITIONS267,
   ...MACE_ITEM_DEFINITIONS_269,
+  ...BREACH_AXE_ITEMS_402,
   ...LONGSWORD_ITEM_DEFINITIONS_270,
   ...SPEAR_ITEM_DEFINITIONS_272,
   'unfinished-spear':Object.freeze({label:'Lance inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x87958f}),
   'unfinished-longsword':Object.freeze({label:'Épée longue inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x87958f}),
   'unfinished-mace':Object.freeze({label:'Masse inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x87958f}),
+  'unfinished-breach-axe':Object.freeze({label:'Hache de brèche inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x87958f}),
   'unfinished-bow':Object.freeze({label:'Arc inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:SHORT_BOW_COLOR_316}),
   'unfinished-knife':Object.freeze({label:'Couteau inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xa0b2b5}),
   'unfinished-plate-armor':Object.freeze({label:'Armure de plaques inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x87958f}),
@@ -126,6 +130,7 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'heavy-smg':Object.freeze({label:GUNS_FACTS_342['heavy-smg'].label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:GUNS_FACTS_342['heavy-smg'].color}),
   lmg:Object.freeze({label:GUNS_FACTS_342.lmg.label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:GUNS_FACTS_342.lmg.color}),
   'assault-rifle':Object.freeze({label:GUNS_FACTS_342['assault-rifle'].label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:GUNS_FACTS_342['assault-rifle'].color}),
+  ...Object.fromEntries(ORDNANCE_ITEMS_402.map(item=>[item,Object.freeze({label:ORDNANCE_402[item].label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:ORDNANCE_402[item].color})])) as Record<Ordnance402,Readonly<{label:string;kind:'weapon';stackLimit:1;nutrition:0;maxIngest:0;color:number}>>,
   ...Object.fromEntries(FIREARM_ITEMS_401.map(item=>[item,Object.freeze({label:FIREARMS_401[item].label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:FIREARMS_401[item].color})])) as Record<Firearm401,Readonly<{label:string;kind:'weapon';stackLimit:1;nutrition:0;maxIngest:0;color:number}>>,
   'sniper-rifle':Object.freeze({label:GUNS_FACTS_342['sniper-rifle'].label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:GUNS_FACTS_342['sniper-rifle'].color}),
   'short-bow':Object.freeze({label:'Arc court',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:SHORT_BOW_COLOR_316}),

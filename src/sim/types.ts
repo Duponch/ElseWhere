@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 401 as const;
+export const SCHEMA_VERSION = 402 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -326,6 +326,7 @@ export interface World {
   arrivals?:import('./arrival-state.ts').ArrivalState;
   projectiles?:import('./projectile-state.ts').WorldProjectile[];
   bombWaves?:import('./bomb-state.ts').MiniTurretBombWave[];
+  blindSmoke402?:Record<number,number>;
   roofing?: import('./roof-rules.ts').RoofingState;
   thermal?: import('./temperature.ts').ThermalState;
   packed: import('./furniture-rules.ts').PackedFurniture[];

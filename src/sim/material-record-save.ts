@@ -1,3 +1,5 @@
+import {isBreachAxe402} from './breach-axe-402.ts';
+import {isOrdnance402} from './ordnance-402.ts';
 import {isFirearm401} from './firearms-401.ts';
 import {isTribalHeaddress400} from './apparel-definitions.ts';
 import {isCoreDrug395,coreDrugInVersion395} from './core-drugs-395.ts';
@@ -69,6 +71,7 @@ export function validatePileRecordShape(item:Record<string,unknown>,world:Pick<W
  if(!isIedSchema357(version)&&(isShellItem357(item.item)||item.kind==='shell'))return ['Future mortar shell.'];
  if(version<316&&(item.item==='short-bow'||item.item==='unfinished-bow'))return ['Future short bow catalogue.'];
  if(version<326&&(item.item==='recurve-bow'||item.item==='greatbow'))return ['Future recurve or great bow catalogue.'];
+  if(version<402&&(isOrdnance402(item.item)||isBreachAxe402(item.item)||item.item==='unfinished-breach-axe'))return ['Future ordnance catalogue.'];
   if(version<401&&isFirearm401(item.item))return ['Future firearm catalogue.'];
  if(version<400&&(isNeurotrainer400(item.item)||item.kind==='neurotrainer'||isTribalHeaddress400(item.item)||item.item==='unfinished-tribal-headdress'))return ['Future schema400 catalogue.'];
  if(version<399&&(item.item==='pila'||item.item==='unfinished-hood'||String(item.item).endsWith('-hood')))return ['Future pila catalogue.'];

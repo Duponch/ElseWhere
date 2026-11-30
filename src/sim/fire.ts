@@ -45,9 +45,9 @@ function createFire(w:World,c:Cell,size:number,core:number,attached?:{pawnId?:nu
   state.items.push(fire);state.ledger.ignitions++;return fire;
 }
 /** Producer owns the probability draw. Returns false for a nonflammable target. */
-export function startFire(w:World,c:Cell,size=.1):boolean {
+export function startFire(w:World,c:Cell,size=.1,core=w.tick*10):boolean {
   if(!new FireContent(w).chance(c))return false;
-  const fire=createFire(w,c,size,w.tick*10);if(fire&&w.home?.includes(c.z*w.width+c.x))announce(w,'Incendie dans le foyer.');return !!fire;
+  const fire=createFire(w,c,size,core);if(fire&&w.home?.includes(c.z*w.width+c.x))announce(w,'Incendie dans le foyer.');return !!fire;
 }
 export function attachPawnFire(w:World,pawnId:number,size=.1,core=w.tick*10):boolean {
   const p=w.pawns.find(p=>p.id===pawnId);if(!p||p.state==='dead'||firefoamIgnitionFactor290(p.health)===0||w.fires?.items.some(f=>f.attachedPawnId===pawnId))return false;
@@ -139,7 +139,7 @@ export const igniteLightning=(w:World,c:Cell,coreTick=w.tick*10):boolean=>flameB
 /** One already-captured cell of the V201 persisted Flame wave. The caller's
  * shielded snapshot fixes targets before damage; generated salvage is absent.
  * Unlike flameBurst, this has no radius cap or independent LOS recapture. */
-export function applyFlameWaveCell(w:World,c:Cell,core:number,affected:Set<string>,allowed:ReadonlySet<string>,instigatorKey?:BombInstigatorKey):boolean {
+export function applyFlameWaveCell(w:World,c:Cell,core:number,affected:Set<string>,allowed:ReadonlySet<string>,instigatorKey?:BombInstigatorKey,amount=10):boolean {
   const state=ensureFireState(w),content=new FireContent(w);let changed=false;
   const alive=(entity:{state:string})=>entity.state!=='dead';
   for(const target of content.allTargets(c)) {
@@ -147,24 +147,24 @@ export function applyFlameWaveCell(w:World,c:Cell,core:number,affected:Set<strin
     if(!allowed.has(key)||affected.has(key))continue;
     if((target.kind==='structure'?structureMaxHp(target.value):target.kind==='resource'?resourceMaxHp(target.value):pileMaxHp(target.value,w.schemaVersion))<=0)continue;
     affected.add(key);const corpse=target.kind==='pile'&&(target.value.kind==='corpse'||target.value.kind==='mech-corpse');
-    applyDamage(w,target,corpse?5:10,core,instigatorKey);changed=true;
+    applyDamage(w,target,corpse?amount*.5:amount,core,instigatorKey);changed=true;
   }
   for(const pawn of [...w.pawns])if(same(pawn,c)&&pawn.state!=='dead'&&allowed.has(`pawn:${pawn.id}`)&&!affected.has(`pawn:${pawn.id}`)) {
-    affected.add(`pawn:${pawn.id}`);const penetrated=burnPawn(w,pawn,10);changed=true;
+    affected.add(`pawn:${pawn.id}`);const penetrated=burnPawn(w,pawn,amount);changed=true;
     const chance=attachFireChance(.7,60)*((Number(w.schemaVersion)===290||(Number(w.schemaVersion)===291||(Number(w.schemaVersion)===292||(Number(w.schemaVersion)===293||(Number(w.schemaVersion)===294||(Number(w.schemaVersion)===295||(Number(w.schemaVersion)===296||isCorePhysicalSchema297(Number(w.schemaVersion)))))))))?firefoamIgnitionFactor290(pawn.health):1);
     if(penetrated&&alive(pawn)&&(chance>=1||chance>0&&fireRandom(state)<chance))attachPawnFire(w,pawn.id,.15+fireRandom(state)*.1,core);
   }
   for(const animal of [...w.wildlife?.animals??[]])if(same(animal,c)&&animal.state!=='dead'&&allowed.has(`animal:${animal.id}`)&&!affected.has(`animal:${animal.id}`)) {
-    affected.add(`animal:${animal.id}`);burnAnimal(w,animal,10);changed=true;
+    affected.add(`animal:${animal.id}`);burnAnimal(w,animal,amount);changed=true;
     const chance=attachFireChance(.7,60)*((Number(w.schemaVersion)===290||(Number(w.schemaVersion)===291||(Number(w.schemaVersion)===292||(Number(w.schemaVersion)===293||(Number(w.schemaVersion)===294||(Number(w.schemaVersion)===295||(Number(w.schemaVersion)===296||isCorePhysicalSchema297(Number(w.schemaVersion)))))))))?firefoamIgnitionFactor290(animal.health):1);
     if(alive(animal)&&(chance>=1||chance>0&&fireRandom(state)<chance))attachAnimalFire(w,animal.id,.15+fireRandom(state)*.1,core);
   }
   for(const mech of [...w.mechanoids??[]])if(same(mech,c)&&mech.state!=='dead'&&allowed.has(`mech:${mech.id}`)&&!affected.has(`mech:${mech.id}`)) {
-    affected.add(`mech:${mech.id}`);burnMechanoid(w,mech,10,core);changed=true;
+    affected.add(`mech:${mech.id}`);burnMechanoid(w,mech,amount,core);changed=true;
   }
   // Item flammability0 prevents maintained ignition, not direct Flame damage.
   for(const pod of landedStartingPods256(w))if(same(pod.cell,c)&&allowed.has(`starting-pod:${pod.id}`)&&!affected.has(`starting-pod:${pod.id}`)){
-    if(!damageStartingPod256(w,pod,10,core))throw Error('Cannot commit Flame active transporter impact');affected.add(`starting-pod:${pod.id}`);changed=true;
+    if(!damageStartingPod256(w,pod,amount,core))throw Error('Cannot commit Flame active transporter impact');affected.add(`starting-pod:${pod.id}`);changed=true;
   }
   const after=new FireContent(w);
   const chance=after.chance(c);

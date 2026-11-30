@@ -30,3 +30,26 @@ export function emitEmpProjectile(input:BulletEmissionInput,random:ProjectileRan
     intendedKey:input.target.key,usedKey:null,flags,preventFriendlyFire:input.preventFriendlyFire,
     origin:input.origin,destination,speedPerCoreTick:input.profile.projectileTilesPerCoreTick})};
 }
+
+const ordnanceOffsets=Array.from({length:49},(_,i)=>({x:Math.floor(i/7)-3,z:i%7-3}))
+  .map(cell=>({...cell,distance:cell.x*cell.x+cell.z*cell.z}))
+  .sort((a,b)=>a.distance-b.distance||a.x-b.x||a.z-b.z);
+
+/** Core Verb_LaunchProjectile tries radial dispersion before the hit report.
+ * A displaced tile uses its center, while the center draw continues normally. */
+export function emitOrdnance402(input:BulletEmissionInput,random:ProjectileRandom,source:Cell,scatter:number):BulletEmission|{branch:'forced';coverKey:null;flight:BulletEmission['flight']} {
+  const dx=source.x-input.target.cell.x,dz=source.z-input.target.cell.z,distance=dx*dx+dz*dz;
+  const radius=scatter*(distance<9?0:distance<25?.5:distance<49?.8:1);
+  if(radius<=.5)return emitRevolverBullet(input,random);
+  const firstOutside=ordnanceOffsets.findIndex(cell=>cell.distance>radius*radius);
+  const offset=ordnanceOffsets[Math.floor(projectileDraw(random)*(firstOutside<0?ordnanceOffsets.length:firstOutside))]!;
+  if(offset.distance===0)return emitRevolverBullet(input,random);
+  let flags=projectileChance(.5,random)?7:4;
+  if(!input.canHitOtherPawns)flags&=~2;
+  return {branch:'forced',coverKey:null,flight:createBulletFlight({
+    launcherKey:input.launcherKey,equipmentKey:input.equipmentKey,intendedKey:input.target.key,usedKey:null,
+    flags,preventFriendlyFire:input.preventFriendlyFire,origin:input.origin,
+    destination:{x:input.target.cell.x+offset.x+.5,z:input.target.cell.z+offset.z+.5},
+    speedPerCoreTick:input.profile.projectileTilesPerCoreTick,
+  })};
+}

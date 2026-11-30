@@ -1,3 +1,4 @@
+import {isOrdnanceRecipe402} from './ordnance-402.ts';
 import {isFirearmRecipe401,type GunMaterial} from './firearms-401.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import {isGunRecipe342} from './guns-342.ts';
@@ -20,7 +21,7 @@ export interface GunWork {
 }
 
 const materials=GUN_MATERIALS;
-const emptyParts=():Record<GunMaterial,number>=>({steel:0,component:0,plasteel:0,'advanced-component':0});
+const emptyParts=():Record<GunMaterial,number>=>({steel:0,component:0,plasteel:0,'advanced-component':0,cloth:0,chemfuel:0});
 const record=(value:unknown):value is Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const integer=(value:unknown,min=0,max=Number.MAX_SAFE_INTEGER):boolean=>Number.isSafeInteger(value)&&Number(value)>=min&&Number(value)<=max;
 
@@ -77,14 +78,14 @@ export function cancelGunWork(world:World,itemId:number):CommandResult {
     if(!placements||shadow.piles.length+placements.length>32768||!Number.isSafeInteger(world.nextId+plans.reduce((n,p)=>n+p.placements.length,0)+placements.length))return {ok:false,code:'occupied',reason:'Aucune place pour conserver tous les matériaux récupérés.'};
     plans.push({item,placements});
     // Reserve each planned cell for the next type in the same shadow world.
-    appendPileEntries(shadow.piles,...placements.map((p,i):MaterialPile=>({id:-(plans.length*1000+i+1),kind:item,item,quantity:p.quantity,owner:{type:'ground',...p.cell}})));
+    appendPileEntries(shadow.piles,...placements.map((p,i):MaterialPile=>({id:-(plans.length*1000+i+1),kind:item==='cloth'?'textile':item,item,quantity:p.quantity,owner:{type:'ground',...p.cell}})));
   }
   for(const pawn of world.pawns){
     if(pawn.cooking?.ingredients.some(i=>i.pileId===itemId)||pawn.haul?.sourcePileId===itemId)releaseAssignments(world,pawn);
     pawn.orders.queue=pawn.orders.queue.filter(o=>typeof o==='number'||(isCookingOrder(o)?!o.cooking.ingredients.some(i=>i.pileId===itemId):o.sourcePileId!==itemId));
   }
   world.piles=filterPileEntries(world.piles,p=>p!==pile);
-  for(const {item,placements} of plans)for(const placement of placements)addMaterial(world,item,placement.quantity,{type:'ground',...placement.cell},item);
+  for(const {item,placements} of plans)for(const placement of placements)addMaterial(world,item==='cloth'?'textile':item,placement.quantity,{type:'ground',...placement.cell},item);
   world.rng=random.rng;
   return {ok:true};
 }
@@ -98,12 +99,12 @@ export function detachMissingGunBills(world:World):void {
 export function validGunWorkShape(p:Record<string,unknown>,version:number):boolean {
   if(p.item!=='unfinished-gun')return p.gunWork===undefined;
   const work=p.gunWork,owner=p.owner;
-  if(version<101||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!['ground','pawn'].includes(String(owner.type))||!record(work)||!isGunRecipe(work.recipe)||version<208&&work.recipe==='make-emp-launcher'||version<322&&work.recipe==='make-pump-shotgun'||version<340&&(work.recipe==='make-autopistol'||work.recipe==='make-machine-pistol')||version<342&&isGunRecipe342(work.recipe)||version<401&&isFirearmRecipe401(work.recipe))return false;
+  if(version<101||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!['ground','pawn'].includes(String(owner.type))||!record(work)||!isGunRecipe(work.recipe)||version<208&&work.recipe==='make-emp-launcher'||version<322&&work.recipe==='make-pump-shotgun'||version<340&&(work.recipe==='make-autopistol'||work.recipe==='make-machine-pistol')||version<342&&isGunRecipe342(work.recipe)||version<401&&isFirearmRecipe401(work.recipe)||version<402&&isOrdnanceRecipe402(work.recipe))return false;
   const recipe=work.recipe;
   if(Object.keys(work).some(k=>!['recipe','authorId','progress','parts','billId'].includes(k))||!integer(work.authorId,1)||!integer(work.progress,0,productionWorkTotal(recipe))||work.billId!==undefined&&!integer(work.billId,1)||!Array.isArray(work.parts)||work.parts.length<2||work.parts.length>63)return false;
   const totals=emptyParts();
   for(const part of work.parts){
-    if(!record(part)||Object.keys(part).some(k=>!['item','quantity'].includes(k))||!materials.includes(part.item as GunMaterial)||!integer(part.quantity,1,75))return false;
+    if(!record(part)||Object.keys(part).some(k=>!['item','quantity'].includes(k))||!materials.includes(part.item as GunMaterial)||!integer(part.quantity,1,isOrdnanceRecipe402(recipe)&&part.item==='chemfuel'?80:75))return false;
     totals[part.item as GunMaterial]+=part.quantity as number;
   }
   return materials.every(item=>totals[item]===gunQuota(recipe,item));

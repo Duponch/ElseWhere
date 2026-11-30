@@ -1,3 +1,4 @@
+import {isBreachAxe402,breachAxeMaterial402} from '../sim/breach-axe-402';
 import {isCoreDrug395} from '../sim/core-drugs-395';
 import {eggSpeciesForItem256} from '../sim/animal-egg-content-v256';
 import {ANIMAL_MEAT_ITEMS_256} from '../sim/animal-items-v256';
@@ -19,8 +20,11 @@ const MARINE_CARGO:Readonly<Partial<Record<ItemId,ItemId>>>=Object.freeze({
  'unfinished-marine-armor':'recon-armor','unfinished-marine-helmet':'recon-helmet',
  chocolate:'pemmican',
 });
-const FIREARM_CARGO_401:Partial<Record<ItemId,ItemId>>={'charge-rifle':'assault-rifle','charge-lance':'sniper-rifle',minigun:'lmg'};
-const sharedHatCargo353=(id:ItemId):ItemId|undefined=>FIREARM_CARGO_401[id]??(id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id)));
+const FIREARM_CARGO_401:Partial<Record<ItemId,ItemId>>={'charge-rifle':'assault-rifle','charge-lance':'sniper-rifle',minigun:'lmg',
+ 'frag-grenades':'revolver','emp-grenades':'revolver',molotovs:'revolver',
+ 'incendiary-launcher':'emp-launcher','smoke-launcher':'emp-launcher','triple-rocket-launcher':'emp-launcher','doomsday-rocket-launcher':'emp-launcher',
+};
+const sharedHatCargo353=(id:ItemId):ItemId|undefined=>FIREARM_CARGO_401[id]??(isBreachAxe402(id)?`${breachAxeMaterial402(id)}-mace`:id==='unfinished-breach-axe'?'unfinished-mace':id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id)));
 /** Schema 358: carried devilstrand and its garments show the cloth bolt and the
  * cloth garment of the same family (hats above: the cloth tuque). The resident
  * cargo geometry has 72 vertices of headroom, too few for new models, and every
@@ -187,7 +191,7 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
   }else if(item==='silver'){
     for(const [x,z,h] of [[-.18,-.06,.06],[.06,-.1,.1],[.15,.13,.045],[-.10,.16,.035]])add('item-disc',x!,h!/2,z!, .20,h!, .20,color);
   }else if(definition.kind==='weapon'||item==='unfinished-bow'||item==='unfinished-gun'||item==='unfinished-knife'||item==='unfinished-mace'||item==='unfinished-longsword'||item==='unfinished-spear'){
-    const weapon=weaponVisual(item==='unfinished-bow'?'short-bow':item==='unfinished-gun'?'bolt-action-rifle':item==='unfinished-knife'?'plasteel-knife':item==='unfinished-mace'?'steel-mace':item==='unfinished-longsword'?'steel-longsword':item==='unfinished-spear'?'steel-spear':item);
+    const weapon=weaponVisual(item==='unfinished-bow'?'short-bow':item==='unfinished-gun'?'bolt-action-rifle':item==='unfinished-knife'?'plasteel-knife':item==='unfinished-mace'?'steel-mace':item==='unfinished-breach-axe'?'steel-breach-axe':item==='unfinished-longsword'?'steel-longsword':item==='unfinished-spear'?'steel-spear':item);
     for(const [index,p] of (weapon?.parts??[]).entries()){
       // The knife blank has no sharpened point or fitted guard yet. Its broad
       // blade and bare tang reuse the original authored knife dimensions.

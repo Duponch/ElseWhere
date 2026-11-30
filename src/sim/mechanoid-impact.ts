@@ -40,11 +40,11 @@ export function damageMechanoidWithBullet(w:World,m:Mechanoid,hit:UnarmoredBulle
   if(impact.selected&&!commitMechanoidImpact(w,m,impact.record,random,core))throw new Error('Mechanical Bullet transaction refused');
   return impact;
 }
-export function damageMechanoidWithBomb(w:World,m:Mechanoid,core:number,amount=BOMB_AMOUNT):BombImpactResult|null {
+export function damageMechanoidWithBomb(w:World,m:Mechanoid,core:number,amount=BOMB_AMOUNT,penetration=BOMB_AP):BombImpactResult|null {
   owner(w,m,core);const record=impactRecord(w,m),hit={damage:amount};validateUnarmoredBullet(hit,medicalModel(record));
   if(m.state==='dead'||record.death||!amount)return null;
   const random={rng:w.rng},draw=()=>healthRandom(random);
-  const impact=resolveBombImpact(record,hit,draw,mechanoidProtection('sharp',BOMB_AP,draw,m.mechKind));
+  const impact=resolveBombImpact(record,hit,draw,mechanoidProtection('sharp',penetration,draw,m.mechKind));
   if(!commitMechanoidImpact(w,m,impact.record,random,core))throw new Error('Mechanical Bomb transaction refused');
   if(impact.layers.some(l=>l.severity>0))delayMechanoidImpact(w,m,core);
   return impact;

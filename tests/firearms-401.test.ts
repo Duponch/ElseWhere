@@ -70,7 +70,7 @@ it('crafts the charge rifle with plasteel and advanced components after Charged 
 it('retains a minigun burst on save and rejects it in schema 400',()=>{
  const w=firingCamp(),shooter=w.pawns[0]!,target=w.pawns[2]!;
  const legacy=serializeWorld(w);
- expect(serializeWorld(deserializeWorld(legacy.replace('"schemaVersion":401','"schemaVersion":400')))).toBe(legacy);
+ expect(serializeWorld(deserializeWorld(legacy.replace('"schemaVersion":402','"schemaVersion":400')))).toBe(legacy);
  w.piles=[];addMaterial(w,'weapon',1,{type:'equipment',pawnId:shooter.id},'minigun');
  expect(apparelMoveFactor(w,shooter)).toBeCloseTo((4.6-.25)/4.6);
  expect(applyCommand(w,{type:'shoot',pawnIds:[shooter.id],targetId:target.id})).toMatchObject({ok:true});
@@ -80,7 +80,7 @@ it('retains a minigun burst on save and rejects it in schema 400',()=>{
  expect(validShootingShape(shooter.shooting,401,w.tick,effectiveCore297(w))).toBe(true);
  expect(validShootingShape(shooter.shooting,400,w.tick,effectiveCore297(w))).toBe(false);
  const saved=serializeWorld(w),copy=deserializeWorld(saved);
- expect(()=>deserializeWorld(saved.replace('"schemaVersion":401','"schemaVersion":400'))).toThrow(/version400/);
+ expect(()=>deserializeWorld(saved.replace('"schemaVersion":402','"schemaVersion":400'))).toThrow(/version400/);
  stepWorld(w,6);stepWorld(copy,6);
  expect(serializeWorld(copy)).toBe(serializeWorld(w));
 });

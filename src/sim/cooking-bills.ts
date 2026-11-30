@@ -1,4 +1,5 @@
 import {isShellRecipe401} from './shell-production-401.ts';
+import {isOrdnanceRecipe402} from './ordnance-402.ts';
 import {isFirearmRecipe401} from './firearms-401.ts';
 import {isDrugRecipe395,drugRecipeInVersion395} from './core-drugs-395.ts';
 import {isGun342,isGunRecipe342} from './guns-342.ts';
@@ -79,6 +80,7 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   if(recipe==='make-emp-launcher'&&version<208)return false;
   if(recipe==='make-pump-shotgun'&&version<322)return false;
   if((recipe==='make-autopistol'||recipe==='make-machine-pistol')&&version<340)return false;
+  if(version<402&&isOrdnanceRecipe402(recipe))return false;
   if((isShellRecipe401(recipe)||isFirearmRecipe401(recipe))&&version<401)return false;
   if(isGunRecipe342(recipe)&&version<342)return false;
   if(recipe==='make-flak-pants'&&!isFlakPantsSchema375(version))return false;
