@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types';
 import {expect,test} from 'vitest';
 import {emptyGeographicLandscape256} from '../src/sim/generation.ts';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random.ts';
@@ -23,7 +24,7 @@ function fixture(){
  w.gameProfile={revision:1,storyteller:'cassandra-partial',difficulty:'adventure-story',saveMode:'reloadable'};
  spawnFunctionalTempleThreat256(w,{minX:20,minZ:15,maxX:22,maxZ:17},{kind:'mechs',count:3},new WorldGenerationRandom(5),{lordIds:{nextId:0},working:{adjacentPermutation:[0,1,2,3,4,5,6,7],adjacentUses:0}});
  w.exploration={revision:1};for(const t of w.tiles)t.fogged=true;
- expect(w.schemaVersion).toBe(297);expect(w.phaseCore297).toBe(0);return w;
+ expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(w.phaseCore297).toBe(0);return w;
 }
 function advance(w:World,n:number){for(let i=0;i<n;i++){const core=effectiveCore297(w);expect(advanceWorldCore297(w).core).toBe(core+1);}expect(effectiveCore297(w)).toBe(n);}
 

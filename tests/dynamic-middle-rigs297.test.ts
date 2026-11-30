@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types';
 import {expect,test,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {PawnLayer} from '../src/render/PawnLayer';
@@ -23,7 +24,7 @@ function camera(pixels:number){const c=new THREE.OrthographicCamera(-360/pixels,
 function whole(w:World){expect(validateWorld(w)).toStrictEqual([]);const raw=serializeWorld(w),loaded=deserializeWorld(raw);expect(validateWorld(loaded)).toStrictEqual([]);expect(serializeWorld(loaded)).toBe(raw);return raw;}
 function working(){
  const w=deconstructionCamp(1,32),p=w.pawns[0]!,wall=fixtureBuilding(w,'wall',p.x+1,p.z);
- expect(Number(w.schemaVersion)).toBe(297);
+ expect(Number(w.schemaVersion)).toBe(SCHEMA_VERSION);
  expect(applyCommand(w,{type:'designate',kind:'deconstruct',x:wall.x,z:wall.z}).ok).toBe(true);
  const job=w.jobs.find(j=>j.kind==='deconstruct');if(!job)throw Error('Actual deconstruction command created no job');
  expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:job.id,queue:false}).ok).toBe(true);
