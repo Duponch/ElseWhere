@@ -20,7 +20,8 @@ export interface GunWork {
   billId?:number;
 }
 
-const materials=GUN_MATERIALS;
+// Read at call time: production-recipes is reached through an import cycle and is not yet evaluated here.
+const materialList=():readonly GunMaterial[]=>GUN_MATERIALS;
 const emptyParts=():Record<GunMaterial,number>=>({steel:0,component:0,plasteel:0,'advanced-component':0,cloth:0,chemfuel:0});
 const record=(value:unknown):value is Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const integer=(value:unknown,min=0,max=Number.MAX_SAFE_INTEGER):boolean=>Number.isSafeInteger(value)&&Number(value)>=min&&Number(value)<=max;
@@ -39,13 +40,13 @@ export function beginGunWork(world:World,pawn:Pawn):MaterialPile|null {
   const totals=emptyParts(),used=new Map<number,{item:GunMaterial;quantity:number}>();
   if(!task.ingredients.length)return null;
   for(const ingredient of task.ingredients){
-    if(ingredient.stage!=='placed'||!materials.includes(ingredient.item as GunMaterial)||!integer(ingredient.quantity,1))return null;
+    if(ingredient.stage!=='placed'||!materialList().includes(ingredient.item as GunMaterial)||!integer(ingredient.quantity,1))return null;
     const item=ingredient.item as GunMaterial,pile=world.piles.find(p=>p.id===ingredient.pileId);
     if(!pile||pile.item!==item||pile.owner.type!=='ground'||pile.owner.x!==ingredient.cell.x||pile.owner.z!==ingredient.cell.z)return null;
     totals[item]+=ingredient.quantity;
     const previous=used.get(pile.id);used.set(pile.id,{item,quantity:(previous?.quantity??0)+ingredient.quantity});
   }
-  if(materials.some(item=>totals[item]!==gunQuota(recipe,item))||[...used].some(([id,part])=>world.piles.find(p=>p.id===id)!.quantity<part.quantity))return null;
+  if(materialList().some(item=>totals[item]!==gunQuota(recipe,item))||[...used].some(([id,part])=>world.piles.find(p=>p.id===id)!.quantity<part.quantity))return null;
   const parts:GunWork['parts']=[...used.values()].map(part=>({...part}));
   const piles=world.piles.map(p=>used.has(p.id)?{...p,quantity:p.quantity-used.get(p.id)!.quantity}:p).filter(p=>p.quantity>0);
   if(piles.length>=32768||!Number.isSafeInteger(world.nextId+1))return null;
@@ -72,7 +73,7 @@ export function cancelGunWork(world:World,itemId:number):CommandResult {
   }
   const shadow={...world,piles:world.piles.filter(p=>p!==pile)};
   const plans:{item:GunMaterial;placements:{cell:Cell;quantity:number}[]}[]=[];
-  for(const item of materials){
+  for(const item of materialList()){
     if(!refund[item])continue;
     const placements=planGroundPlacement(shadow,refund[item],pile.owner,item);
     if(!placements||shadow.piles.length+placements.length>32768||!Number.isSafeInteger(world.nextId+plans.reduce((n,p)=>n+p.placements.length,0)+placements.length))return {ok:false,code:'occupied',reason:'Aucune place pour conserver tous les matériaux récupérés.'};
@@ -104,10 +105,10 @@ export function validGunWorkShape(p:Record<string,unknown>,version:number):boole
   if(Object.keys(work).some(k=>!['recipe','authorId','progress','parts','billId'].includes(k))||!integer(work.authorId,1)||!integer(work.progress,0,productionWorkTotal(recipe))||work.billId!==undefined&&!integer(work.billId,1)||!Array.isArray(work.parts)||work.parts.length<2||work.parts.length>63)return false;
   const totals=emptyParts();
   for(const part of work.parts){
-    if(!record(part)||Object.keys(part).some(k=>!['item','quantity'].includes(k))||!materials.includes(part.item as GunMaterial)||!integer(part.quantity,1,isOrdnanceRecipe402(recipe)&&part.item==='chemfuel'?80:75))return false;
+    if(!record(part)||Object.keys(part).some(k=>!['item','quantity'].includes(k))||!materialList().includes(part.item as GunMaterial)||!integer(part.quantity,1,isOrdnanceRecipe402(recipe)&&part.item==='chemfuel'?80:75))return false;
     totals[part.item as GunMaterial]+=part.quantity as number;
   }
-  return materials.every(item=>totals[item]===gunQuota(recipe,item));
+  return materialList().every(item=>totals[item]===gunQuota(recipe,item));
 }
 
 export function validateGunWorks(world:World,version:number):string[] {

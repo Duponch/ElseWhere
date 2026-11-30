@@ -64,7 +64,7 @@ const EAT: Readonly<Record<AnimalSpeciesId, AnimalEatClass>> = {
   warg: 'predator-large', 'wild-boar': 'herbivore', 'arctic-wolf': 'predator-large', 'timber-wolf': 'predator-large', yak: 'herbivore',
 };
 /** Core AnimalBabyTiny birds: Pawn_Chick_Call on the first stage for every verb. */
-const CHICK_BIRDS: ReadonlySet<string> = new Set(['duck', 'cassowary', 'emu', 'ostrich', 'turkey']);
+const CHICK_BIRDS: ReadonlySet<string> = new Set(['duck', 'chicken', 'goose', 'cassowary', 'emu', 'ostrich', 'turkey']);
 const INSECTS: ReadonlySet<string> = new Set(['megascarab', 'spelopede', 'megaspider']);
 /** Elsewhere's earlier species voices (V166, V196): kept in front of the family. */
 const SPECIES_VOICE: Readonly<Partial<Record<AnimalSpeciesId, { hurt?: string; death?: string }>>> = {
