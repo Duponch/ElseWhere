@@ -5,7 +5,7 @@ import {claimLocalActorBed256,captureActorBeds256,actualBedOwners256,localBedCla
 import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
 import { captureAllowedArea } from './allowed-area-state.ts';
 import { isBedKind } from './bed-kinds.ts';
-import { bedAssignmentReason,bedSlotCell,bedSlotClaimed,civilBedShareAllowed,pawnBedSlot,type BedSlot } from './bed-slots.ts';
+import { bedAssignmentReason,bedSlotCell,bedSlotClaimed,civilBedShareAllowed,pawnBedSlot,occupiedMedicalBed401,type BedSlot } from './bed-slots.ts';
 import { patientWork,patientProposal,startPatientRest,processPatientRest } from './patient-rest.ts';
 import { advanceRoomRest,finishRoomRest } from './room-experience.ts';
 import { capturePrisonTopology,prisonBedValid,prisonerAllowedCell } from './prison-space.ts';
@@ -117,9 +117,10 @@ function continueSleepingAfterServices300(world:World,pawn:Pawn,context:NeedCont
       return false;
     }
     const bed = task.bedId === null ? null : world.structures.find(item => item.id === task.bedId && isBedKind(item.kind));
+    const retained=bed&&pawn.bedId!==bed.id&&pawn.state==='sleeping'&&task.phase==='sleep'&&occupiedMedicalBed401(world.schemaVersion,pawn,bed);
     const slot=bed?pawnBedSlot(pawn,bed):undefined;
-    const head=bed&&slot!==undefined?bedSlotCell(bed,slot):undefined;
-    if (task.bedId !== null && (!bed || !targetBuildingPlayerUse263(world,bed)|| pawn.bedId !== bed.id || !head || !same(head, task.target)||isDoubleBedKind(bed.kind)&&(bedAssignmentReason(world,bed,pawn,slot!)!==undefined||bedSlotClaimed(world,bed,slot!,pawn.id)))) { if (!context.release()) return true; return true; }
+    const head=bed&&(retained||slot!==undefined)?bedSlotCell(bed,slot??0):undefined;
+    if (task.bedId !== null && (!bed || !targetBuildingPlayerUse263(world,bed)|| pawn.bedId !== bed.id&&!retained || !head || !same(head, task.target)||isDoubleBedKind(bed.kind)&&(bedAssignmentReason(world,bed,pawn,slot!)!==undefined||bedSlotClaimed(world,bed,slot!,pawn.id)))) { if (!context.release()) return true; return true; }
     if (!same(pawn, task.target)) { context.move(task.target, true); return true; }
     if((bed?.kind==='bedroll'||isDoubleBedKind(bed?.kind)||bed?.kind==='sleeping-spot')&&(pawn.moveCooldown>0||pawn.motion&&pawn.motion.end>world.tick))return true;
     if (task.phase === 'travel') context.event(`${pawn.name} s’allonge ${bed ? 'dans son lit' : 'au sol'}.`);

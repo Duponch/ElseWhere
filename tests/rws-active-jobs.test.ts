@@ -29,7 +29,7 @@ it('migrates a 399 colony by changing only the schema number',()=>{
  const w=context().w;
  w.apparelPolicies=w.apparelPolicies?.map(policy=>({...policy,allowedItems:policy.allowedItems.filter(item=>!item.endsWith('-tribal-headdress'))}));
  const save=serializeWorld(w);
- const old=save.replace('"schemaVersion":400','"schemaVersion":399');
+ const old=save.replace('"schemaVersion":401','"schemaVersion":399');
  expect(old).not.toBe(save);
  expect(serializeWorld(deserializeWorld(old))).toBe(save);
 });
@@ -70,6 +70,30 @@ it('keeps actual research station and elapsed work interval without fabricating 
  Object.assign(p,cookingSpot(station));
  sourceJob(ctx,p,'<def>Research</def><targetA>Thing_Bench1</targetA>','<curToilIndex>1</curToilIndex><ticksLeftThisToil>1504</ticksLeftThisToil>');
  importActiveJobs(ctx);expect(p.research).toMatchObject({stationId:station.id,spot:cookingSpot(station),worked:249});expect(p.state).toBe('working');expect(w.research).toEqual(previous);check(ctx);
+});
+
+it('resumes an opportunistic second pickup with the real stack already in hand',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,destination={x:15,z:17};
+ p.priorities.haul=1;p.interruptedCargo=true;
+ expect(applyCommand(w,{type:'area',action:'stockpile',from:destination,to:destination}).ok).toBe(true);
+ w.stockpiles[0]!.filters.food=true;w.stockpiles[0]!.items=undefined;
+ const carried=pile(ctx,'HayOwned',10,{type:'pawn',pawnId:p.id}),next=pile(ctx,'HayNext',9,{type:'ground',x:13,z:17});
+ sourceJob(ctx,p,`<def>HaulToCell</def><targetA>Thing_HayNext</targetA><targetB>${raw(ctx,destination)}</targetB><count>7</count><haulOpportunisticDuplicates>True</haulOpportunisticDuplicates>`,'<curToilIndex>4</curToilIndex>');
+ refreshStock(w);importActiveJobs(ctx);
+ expect(p.haul).toMatchObject({phase:'pickup',sourcePileId:next.id,carryPileId:carried.id,quantity:17,haulOpportunity379:{quantity:7}});
+ expect(p.interruptedCargo).toBeUndefined();check(ctx);
+});
+
+it('resumes a carried stack toward a reachable fallback cell when its Core slot is full',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,full={x:13,z:17},free={x:15,z:17};
+ p.priorities.haul=1;p.interruptedCargo=true;
+ for(const destination of [full,free])expect(applyCommand(w,{type:'area',action:'stockpile',from:destination,to:destination}).ok).toBe(true);
+ for(const zone of w.stockpiles){zone.filters.food=true;zone.items=undefined;if(zone.x===full.x&&zone.z===full.z)zone.capacity=75;}
+ pile(ctx,'HayThere',75,{type:'ground',...full});const held=pile(ctx,'HayHeld',20,{type:'pawn',pawnId:p.id});
+ sourceJob(ctx,p,`<def>HaulToCell</def><targetA>Thing_HayHeld</targetA><targetB>${raw(ctx,full)}</targetB><count>11</count>`,'<curToilIndex>9</curToilIndex>');
+ refreshStock(w);importActiveJobs(ctx);
+ expect(p.haul).toMatchObject({phase:'deliver',quantity:20,carryPileId:held.id,destination:{type:'stockpile',stockpileId:w.stockpiles.find(s=>s.x===free.x&&s.z===free.z)!.id}});
+ expect(p.interruptedCargo).toBeUndefined();check(ctx);
 });
 
 it('restores the real Core wander-wait clock and alternation, rather than drawing another idle timer',()=>{
@@ -125,7 +149,7 @@ it('returns to the local station with the paid recipe work intact and moves the 
  expect(p.cooking).toMatchObject({phase:'gather',progress,workTicks:8,ingredients:[{pileId:rice.id,quantity:10,stage:'source'}]});
  expect(rice.owner).toEqual({type:'ground',...cell});check(ctx);
  const save=serializeWorld(w),reloaded=deserializeWorld(save),actor=reloaded.pawns[0]!;
- expect(()=>deserializeWorld(save.replace('"schemaVersion":400','"schemaVersion":399'))).toThrow(/version399/);
+ expect(()=>deserializeWorld(save.replace('"schemaVersion":401','"schemaVersion":399'))).toThrow(/version399/);
  for(let i=0;i<100&&actor.cooking?.phase==='gather';i++)stepWorld(reloaded,1);
  expect(actor.cooking).toMatchObject({phase:'work',workTicks:9});
  expect(actor.cooking!.progress).toBeGreaterThan(progress);
@@ -177,6 +201,17 @@ it('resumes both a sleeping medical patient in bed and a ground sleeper on the s
  expect(patient).toMatchObject({state:'resting',medicalSleep:true,need:{bedId:bed.id,phase:'sleep',medical:'patient'}});
  expect(sleeper).toMatchObject({state:'sleeping',need:{bedId:null,phase:'sleep'}});
  check(ctx);
+});
+
+it('keeps actual hospital-bed sleep after the medical intent has stopped',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,bed:Structure=fixtureBuilding(w,'hospital-bed',17,16);
+ bed.material='steel';bed.medical=true;p.bedId=null;p.rest=10;
+ ctx.thingIds.set('Bed1',bed.id);Object.assign(p,{x:bed.x,z:bed.z});
+ sourceJob(ctx,p,'<def>LayDown</def><targetA>Thing_Bed1</targetA>','<curToilIndex>2</curToilIndex><asleep>True</asleep>','','<lastJobTag>RestingForMedicalReasons</lastJobTag>');
+ importActiveJobs(ctx);
+ expect(p).toMatchObject({state:'sleeping',bedId:null,need:{bedId:bed.id,phase:'sleep'}});
+ expect(p.need?.kind==='sleep'&&p.need.medical).toBeUndefined();check(ctx);
+ stepWorld(w,1);expect(p.need).toMatchObject({bedId:bed.id,phase:'sleep'});
 });
 
 it('retains the real animal-filth owner, thickness and two-target Clean job with paid work',()=>{

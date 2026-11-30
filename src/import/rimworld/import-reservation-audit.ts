@@ -32,6 +32,7 @@ function haulClaim(w:World,h:HaulTask,def:string,target:Target):Bound|undefined 
   const slot=storageCellById(w,d.stockpileId);
   if(cellIs(target,slot)||idIs(target,slot?.shelfId))return {kind:'stockage',detail:'Case de stockage réelle réservée par le transport.'};
  }
+ if(d.type==='aside'&&cellIs(target,d))return {kind:'dégagement',detail:'La case de dépôt hors stockage reste réservée par le transport.'};
  if('structureId'in d&&idIs(target,d.structureId))return {kind:'transport',detail:'Installation de destination du transport.'};
 }
 

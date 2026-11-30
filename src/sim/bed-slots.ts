@@ -29,6 +29,12 @@ export function pawnBedSlot(pawn:Pick<Pawn,'bedId'|'bedSlot'>,bed:Structure):Bed
   if(!isDoubleBedKind(bed.kind))return pawn.bedSlot===undefined?0:undefined;
   return pawn.bedSlot===0||pawn.bedSlot===1?pawn.bedSlot:undefined;
 }
+/** Actual occupancy of a single medical bed can survive the end of the
+ * treatment intent. It grants neither a durable owner nor a travel claim. */
+export function occupiedMedicalBed401(version:number,pawn:Pick<Pawn,'x'|'z'|'prisoner'>,bed:Structure):boolean {
+  return version>=401&&bed.medical===true&&bedKind(bed)&&!isDoubleBedKind(bed.kind)&&
+    !!pawn.prisoner===!!bed.prisoner&&same(pawn,bed);
+}
 /** The beneficiary, not the carrier, owns a rescue reservation. A person's
  * durable assignment, sleeping need and rescue are the same logical claim. */
 /** `actorBeds`, when given, returns captureActorBeds256(registeredCampaign(world))

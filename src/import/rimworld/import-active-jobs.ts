@@ -25,7 +25,7 @@ import {footprintCells} from '../../sim/definitions.ts';
 import {growingJobValid,jobDuration} from '../../sim/farming.ts';
 import {setWorkUnits} from '../../sim/work-progress.ts';
 import {canStandAt} from '../../sim/furniture-travel.ts';
-import {pawnBedSlot,bedSlotCell} from '../../sim/bed-slots.ts';
+import {pawnBedSlot,bedSlotCell,occupiedMedicalBed401} from '../../sim/bed-slots.ts';
 import {isColonist} from '../../sim/affiliation.ts';
 import {medicalWorkRefusal} from '../../sim/health-rules.ts';
 import {validateFilth} from '../../sim/filth-save.ts';
@@ -35,6 +35,12 @@ import {validateCare} from '../../sim/care-save.ts';
 import {isDoubleBedKind} from '../../sim/bed-kinds.ts';
 import {deepWorkReason,deepWorkSpot} from '../../sim/deep-drilling-rules.ts';
 import {isDrugRecipe395} from '../../sim/core-drugs-395.ts';
+import {asideCapacity,findAsideDestination} from '../../sim/haul-aside.ts';
+import {blockedCells,reachableCells,routeToJob} from '../../sim/pathfinding.ts';
+import {allowedAreaAllows} from '../../sim/allowed-area-state.ts';
+import {carryStackLimit379} from '../../sim/carry-quantity-379.ts';
+import {validHaulOpportunity379} from '../../sim/haul-opportunity-379.ts';
+import type {MaterialPile} from '../../sim/types.ts';
 
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 const parseCell=(ctx:ImportContext,raw:string|undefined):Cell|undefined=>{
@@ -60,13 +66,29 @@ function guarded(p:Pawn,apply:()=>void,check:()=>string[]):Outcome {
  Object.assign(p,old);return reject(errors.join(' '));
 }
 
+/** A carried stack may no longer fit after conversion of its slot group.
+ * Core retries a better store cell, then tries a haul-aside destination. */
+function replacementHaulDestination(ctx:ImportContext,p:Pawn,pile:MaterialPile):HaulDestination|undefined {
+ const w=ctx.w,blocked=blockedCells(w),reach=reachableCells(w,p,blocked,new Set());
+ const distance=(cell:Cell)=>(cell.x-p.x)**2+(cell.z-p.z)**2;
+ const alternatives=storageCells(w).filter(cell=>allowedAreaAllows(w,p,cell)&&storageCellAccepts(w,cell,pile))
+  .sort((a,b)=>b.priority-a.priority||distance(a)-distance(b)||a.id-b.id);
+ for(const cell of alternatives){
+  if(storageCapacity(w,cell,pile,p.id)<pile.quantity||!routeToJob(w,cell,reach,true))continue;
+  return {type:'stockpile',stockpileId:cell.id};
+ }
+ return findAsideDestination(w,p,pile,pile.quantity,blocked,{pairs:128},p)??undefined;
+}
+
 function haul(j:JobContext):Outcome {
  const {ctx,p,job,def,forced}=j,w=ctx.w,pile=pileAt(ctx,text(job,'targetA'));
  if(!pile)return reject('Pile exacte absente.');
  const held=pile.owner.type==='pawn'&&pile.owner.pawnId===p.id;
  if(!held&&pile.owner.type!=='ground')return reject('La pile n’est ni au sol ni portée par son acteur.');
- if(!held&&p.interruptedCargo)return reject('Un autre objet est réellement porté.');
- let destination:HaulDestination,capacity:number;
+ const duplicate=!held&&p.interruptedCargo&&def==='HaulToCell'&&text(job,'haulOpportunisticDuplicates')==='True'?
+  w.piles.find(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id&&i.item===pile.item):undefined;
+ if(!held&&p.interruptedCargo&&!duplicate)return reject('Un autre objet est réellement porté.');
+ let destination:HaulDestination|undefined,capacity=0,replacement=false;
  if(def==='Refuel'){
   // Core Refuel has the building in A and the fuel in B; its dispatch below
   // normalizes them to the same real references used by this function.
@@ -75,20 +97,41 @@ function haul(j:JobContext):Outcome {
   destination={type:'fuel',structureId:s.id,...forced?{forced:true}:{}};capacity=fuelCapacity(w,s.id,p.id,forced);
  }else{
   const target=parseCell(ctx,text(job,'targetB'));
-  const zone=target&&storageCells(w).find(s=>same(target,s));
-  if(!zone||!storageCellAccepts(w,zone,pile))return reject('La case de stockage exacte n’accepte pas cette pile dans le modèle actuel.');
-  if(pile.owner.type==='ground'&&same(pile.owner,zone))return reject('La source correspond déjà à la destination.');
-  destination={type:'stockpile',stockpileId:zone.id};capacity=storageCapacity(w,zone,pile,p.id);
+  if(!target)return reject('Case de destination absente.');
+  if(pile.owner.type==='ground'&&same(pile.owner,target))return reject('La source correspond déjà à la destination.');
+  if(text(job,'haulMode')==='ToCellNonStorage'){
+   destination={type:'aside',...target};capacity=asideCapacity(w,target,pile,p.id);
+  }else{
+   const zone=storageCells(w).find(s=>same(target,s));
+   if(zone&&storageCellAccepts(w,zone,pile)){
+    destination={type:'stockpile',stockpileId:zone.id};capacity=storageCapacity(w,zone,pile,p.id);
+   }
+  }
+  if(held&&(!destination||capacity<pile.quantity)){
+   destination=replacementHaulDestination(ctx,p,pile);
+   if(!destination)return reject('Aucun dépôt accessible ne peut recevoir la cargaison réelle.');
+   capacity=pile.quantity;replacement=true;
+  }
  }
+ if(!destination)return reject('La case de stockage exacte n’accepte pas cette pile dans le modèle actuel.');
  if(!forced&&!workPriority(p,haulingWork(destination)))return reject('Priorité de transport interdite à cet acteur.');
  if(!held&&pile.forbidden)return reject('Pile source interdite.');
  const requested=num(job,'count');if(!held&&(!Number.isSafeInteger(requested)||requested!<=0))return reject('Quantité source absente.');
  const available=held?pile.quantity:pile.quantity-reservedSource(w,pile.id);
+ if(duplicate){
+  const added=Math.min(available,requested!,capacity-duplicate.quantity,carryStackLimit379(w,p,pile.item)-duplicate.quantity);
+  if(!Number.isSafeInteger(added)||added<=0)return reject('Le complément opportuniste ne tient plus avec la pile portée.');
+  const task={sourcePileId:pile.id,quantity:duplicate.quantity+added,phase:'pickup' as const,destination,carryPileId:duplicate.id,haulOpportunity379:{quantity:added}};
+  const result=guarded(p,()=>{p.haul=task;delete p.interruptedCargo;if(forced)p.orders.active='haul';moving(p);},()=>
+   validHaulOpportunity379(w,p,task,w.schemaVersion)?[]:['La pile complémentaire ou son dépôt ne peut pas être réservé.']);
+  return result.ok?accept('Reprise de la seconde collecte avec sa pile déjà portée, sa réservation et son dépôt.'):result;
+ }
  const quantity=held?available:Math.min(available,capacity,requested!);
  if(!Number.isSafeInteger(quantity)||quantity<=0||capacity<quantity)return reject('La réservation exacte excède la capacité disponible.');
  p.haul={sourcePileId:pile.id,quantity,phase:held?'deliver':'pickup',destination,carryPileId:held?pile.id:null};
  if(held)delete p.interruptedCargo;
  if(forced)p.orders.active='haul';moving(p);
+ if(replacement)return accept('Cargaison réelle conservée. Dépôt de remplacement choisi parmi les stockages accessibles ou les cases de dégagement.');
  return accept(requested!==quantity?`Quantité réelle ${quantity}; quota Core ${requested??'absent'} (la suite opportuniste est recalculée).`:undefined);
 }
 
@@ -146,7 +189,7 @@ function sleeping(j:JobContext):Outcome {
  const medicalTag=text(j.node,'mindState/lastJobTag')==='RestingForMedicalReasons';
  const medical=medicalTag&&bed&&p.state!=='downed'?patientWork(p,w.schemaVersion):undefined;
  const asleep=text(driver,'asleep')==='True';
- const target=bed?(()=>{const slot=pawnBedSlot(p,bed);return slot===undefined?bed.medical&&!isDoubleBedKind(bed.kind)&&(medical||p.state==='downed')?bedSlotCell(bed,0):undefined:bedSlotCell(bed,slot);})():parseCell(ctx,text(job,'targetA'));
+ const target=bed?(()=>{const slot=pawnBedSlot(p,bed);return slot===undefined?bed.medical&&!isDoubleBedKind(bed.kind)&&(medical||p.state==='downed'||asleep&&toil===2&&occupiedMedicalBed401(w.schemaVersion,p,bed))?bedSlotCell(bed,0):undefined:bedSlotCell(bed,slot);})():parseCell(ctx,text(job,'targetA'));
  if(!target)return reject('Attribution du lit ou case de repos exacte absente.');
  if(w.pawns.some(o=>o.id!==p.id&&o.need?.kind==='sleep'&&same(o.need.target,target)))return reject('Place de sommeil déjà réservée.');
  const downed=p.state==='downed',layToil=bed?2:downed&&text(driver,'canMoveOrCrawl')!=='True'?0:1;

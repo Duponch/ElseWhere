@@ -5,7 +5,7 @@ import { allowedAreaAllows } from './allowed-area-state.ts';
 import { workPriority } from './work-types.ts';
 import {isTherapeuticCaptiveSurgery280} from './prisoner-surgery-rules-280.ts';
 import { isBedKind } from './bed-kinds.ts';
-import { bedSlotCell,pawnBedSlot } from './bed-slots.ts';
+import { bedSlotCell,pawnBedSlot,occupiedMedicalBed401 } from './bed-slots.ts';
 import { lyingBlocked } from './disturbance-state.ts';
 import { isAdmittedGuest } from './affiliation.ts';
 import { advanceRoomRest } from './room-experience.ts';
@@ -94,6 +94,10 @@ export function reconcilePatientRest(world:World):void {
     continueRecuperation(p);
     const work=p.need.medical;
     const bed=world.structures.find(b=>b.id===(p.need?.kind==='sleep'?p.need.bedId:null));
-    if(!p.prisoner&&!isAdmittedGuest(p)&&workPriority(p,work)===0||!bed||isDoubleBedKind(bed.kind)&&!!p.surgeryRequest||(!p.surgeryRequest&&!treatmentTarget(p)&&!(work==='bedrest'&&medicalRestNeeded(p))))releaseWork(world,p);
+    if(!p.prisoner&&!isAdmittedGuest(p)&&workPriority(p,work)===0||!bed||isDoubleBedKind(bed.kind)&&!!p.surgeryRequest||(!p.surgeryRequest&&!treatmentTarget(p)&&!(work==='bedrest'&&medicalRestNeeded(p)))){
+      if(bed&&p.state==='resting'&&p.medicalSleep&&p.need?.kind==='sleep'&&p.need.phase==='sleep'&&occupiedMedicalBed401(world.schemaVersion,p,bed)){
+        delete p.need.medical;delete p.medicalSleep;p.state='sleeping';
+      }else releaseWork(world,p);
+    }
   }
 }

@@ -233,7 +233,7 @@ import {validIedWickField357} from './ied-traps-357.ts';
 import { validSmeltingTransport } from './smelting-save.ts';
 import { validAllowedAreaTransport } from './allowed-area-save.ts';
 import { validDoubleBedTransport } from './double-bed-save.ts';
-import { bedSlotCell } from './bed-slots.ts';
+import { bedSlotCell,occupiedMedicalBed401 } from './bed-slots.ts';
 import { validNutrientPasteTransport } from './nutrient-paste-save.ts';
 import { hopperCapacity } from './nutrient-paste.ts';
 import { adoptPasteFoodPolicies } from './food-policy-save.ts';
@@ -917,7 +917,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
         if (need.bedId !== null) {
           const bed = world.structures.find(item => item.id === need.bedId && isBedKind(item.kind));
           const target=isDoubleBedKind(bed?.kind)&&version>=224&&pawn.bedSlot!==undefined?bedSlotCell(bed,pawn.bedSlot):bed;
-          if (!bed || (pawn.bedId !== bed.id && !(version>=46&&bed.medical&&(pawn.state==='downed'||version>=47&&!!need.medical))) || !target || cellKey(target) !== cellKey(need.target) || !isDoubleBedKind(bed.kind)&&sleepingBeds.has(need.bedId)) errors.push('Invalid sleep reservation.');
+          if (!bed || (pawn.bedId !== bed.id && !(version>=46&&bed.medical&&(pawn.state==='downed'||version>=47&&!!need.medical||need.phase==='sleep'&&pawn.state==='sleeping'&&occupiedMedicalBed401(version,pawn,bed)))) || !target || cellKey(target) !== cellKey(need.target) || !isDoubleBedKind(bed.kind)&&sleepingBeds.has(need.bedId)) errors.push('Invalid sleep reservation.');
           if(!isDoubleBedKind(bed?.kind))sleepingBeds.add(need.bedId);
         }
         if(version>=22&&need.bedId===null&&!canStandAt(world,need.target)) errors.push('Ground sleep requires a standable cell.');
