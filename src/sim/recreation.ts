@@ -37,12 +37,14 @@ import { urgentMedicalTask, urgentWorkEnabled } from './urgent-care.ts';
 import { urgentTreatment } from './care-rules.ts';
 import { lyingPatient } from './tending.ts';
 import { learnSkill } from './skills.ts';
+import {structuresOfKind} from './structure-navigation.ts';
+import {TELESCOPE_396,telescopeSpot396,telescopeUnroofed396} from './telescope-396.ts';
 import { pawnBody } from './health-rules.ts';
 import { cellIndex, routeToCell } from './pathfinding.ts';
 import type { NeedContext } from './needs.ts';
 import type { Pawn, World } from './types.ts';
 
-const labels: Record<RecreationActivity,string> = {horseshoes: 'jouer aux fers à cheval', skygaze: 'observer le ciel', chess:'jouer aux échecs','social-relax':'se détendre ensemble','visit-sick':'rendre visite à un malade','watch-television':'regarder la télévision',party:'participer à la fête',read:'lire un roman',hoopstone:JOY_TABLE_BY_ACTIVITY_354.hoopstone.activityLabel,billiards:JOY_TABLE_BY_ACTIVITY_354.billiards.activityLabel,'game-of-ur':JOY_TABLE_BY_ACTIVITY_354['game-of-ur'].activityLabel,poker:JOY_TABLE_BY_ACTIVITY_354.poker.activityLabel,'view-art':'admirer une œuvre d’art'};
+const labels: Record<RecreationActivity,string> = {'use-telescope':'observer au télescope',horseshoes: 'jouer aux fers à cheval', skygaze: 'observer le ciel', chess:'jouer aux échecs','social-relax':'se détendre ensemble','visit-sick':'rendre visite à un malade','watch-television':'regarder la télévision',party:'participer à la fête',read:'lire un roman',hoopstone:JOY_TABLE_BY_ACTIVITY_354.hoopstone.activityLabel,billiards:JOY_TABLE_BY_ACTIVITY_354.billiards.activityLabel,'game-of-ur':JOY_TABLE_BY_ACTIVITY_354['game-of-ur'].activityLabel,poker:JOY_TABLE_BY_ACTIVITY_354.poker.activityLabel,'view-art':'admirer une œuvre d’art'};
 const urgentDoctorCall=(world:World,pawn:Pawn):boolean=>urgentWorkEnabled(pawn,'doctor',world)&&world.pawns.some(p=>p!==pawn&&allowedAreaAllows(world,pawn,p)&&lyingPatient(p)&&urgentTreatment(p));
 /** Search shares the existing bounded navigation budget. No gain in transit,
  * no worker/cargo preemption just because the timetable recommends recreation. */
@@ -61,6 +63,7 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
       || joy.task.activity==='visit-sick'&&world.pawns.some(p=>p.id===joy.task!.patientId&&urgentTreatment(p))
       || joy.task.activity==='chess'&&pawnBody(pawn).capacities.manipulation<=0
       || isJoyTableActivity354(joy.task.activity)&&!joyTableCapable354(pawn,joy.task.activity)
+      || joy.task.activity==='use-telescope'&&pawnBody(pawn).capacities.sight<=0
       || joy.task.activity==='watch-television'&&(world.schemaVersion<190||!isColonist(pawn)||!!pawn.prisoner||!!pawn.visitor||pawnBody(pawn).capacities.sight<=0)
       || (joy.task.activity==='social-relax'||joy.task.activity==='visit-sick')&&!canSocialize(world,pawn,true)
       || !allowedAreaRecreationAllowed(world,pawn,joy.task)||!recreationSiteValid(world,joy.task,undefined,context.recreationTopology)) { context.release(); return false; }
@@ -76,7 +79,7 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
       if(task.activity==='billiards')task.since354??=world.tick;
     }
     const joyTable=isJoyTableActivity354(task.activity);
-    pawn.state='recreating';gainRecreation(joy,recreationKind(task.activity),RECREATION_GAIN*(task.activity==='watch-television'?TELEVISION_GAIN_FACTOR:joyTable?joyTableActiveTick354(world,pawn,task as OrdinaryRecreationTask):task.activity==='view-art'?viewArtGainFactor366(world,structureById(world,task.buildingId)):1));
+    pawn.state='recreating';gainRecreation(joy,recreationKind(task.activity),RECREATION_GAIN*(task.activity==='watch-television'?TELEVISION_GAIN_FACTOR:task.activity==='use-telescope'?TELESCOPE_396.gainFactor:joyTable?joyTableActiveTick354(world,pawn,task as OrdinaryRecreationTask):task.activity==='view-art'?viewArtGainFactor366(world,structureById(world,task.buildingId)):1));
     if(task.activity==='visit-sick') {
       const patient=visitPatient(world,task.patientId!,false);
       if(!patient){context.release();return false;}
@@ -89,9 +92,9 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
       pawn.skills.shooting??={level:0,xp:0,dailyXp:0,passion:0};
       learnSkill(pawn.skills.shooting,30,pawn); // Core Play_Horseshoes joyXpPerTick 0.003.
     }
-    if(task.activity==='chess') {
+    if(task.activity==='chess'||task.activity==='use-telescope') {
       pawn.skills.intellectual??={level:0,xp:0,dailyXp:0,passion:0};
-      learnSkill(pawn.skills.intellectual,20,pawn); // Core 0.002 XP per tick, ten Core ticks per local tick.
+      learnSkill(pawn.skills.intellectual,task.activity==='use-telescope'?TELESCOPE_396.intellectualXp:20,pawn); // Core 0.002 XP per tick, ten Core ticks per local tick.
     }
     task.elapsed++;
     if(task.activity==='billiards'){
@@ -159,6 +162,9 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
       &&(activity!=='social-relax'||gathers.length)&&(activity!=='visit-sick'||patients.length))
       choices.push({activity,weight:(activity==='horseshoes'?2.5:activity==='chess'?2:activity==='social-relax'?4:activity==='visit-sick'?3:activity==='watch-television'?TELEVISION_WEIGHT:1)*Math.max(.001,(1-(joy.tolerance[kind]??0)/100)**5)});
   }
+  const scopes=world.schemaVersion>=396&&!joy.bored.telescope?structuresOfKind(world,'telescope'):undefined;
+  if(scopes?.some(s=>telescopeUnroofed396(world,s))&&pawnBody(pawn).capacities.sight>0)
+    choices.push({activity:'use-telescope',weight:TELESCOPE_396.weight*Math.max(.001,(1-(joy.tolerance.telescope??0)/100)**5)});
   const drugs=chemicalJoySources394(world,pawn);
   if(drugs?.length)choices.push({activity:'chemical-joy',weight:chemicalJoyWeight394(pawn)*Math.max(.001,(1-(joy.tolerance.chemical??0)/100)**5)});
   const sweets=joyFoodSources394(world,pawn);
@@ -201,6 +207,8 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
     } else if(isJoyTableActivity354(activity)) {
       const decision=readSpace();
       candidates.push(...joyTableCandidates354(world,activity,joyTables354?.get(activity)??[],{tables:decision.joyTables354??new Map(),seats:decision.seats,objects:decision.objects,standable:cell=>standableRecreationCell(world,cell,decision)},reserved,horseshoeCells));
+    } else if(activity==='use-telescope') {
+      for(const scope of scopes??[])candidates.push({activity,buildingId:scope.id,target:telescopeSpot396(scope),phase:'travel',elapsed:0});
     } else if(activity==='watch-television') {
       const seats=readSpace().seats;
       for(const tv of televisions)for(const target of televisionWatchCells(tv)) {

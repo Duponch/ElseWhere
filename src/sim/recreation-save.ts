@@ -11,6 +11,7 @@ import { inJoyTableRing354,isJoyTableActivity354,JOY_TABLE_ACTIVITIES_354,JOY_TA
 import { validTelevisionTasks } from './television-save.ts';
 import { isViewArtSchema366 } from './view-art-366.ts';
 import { isSculptureKind } from './furniture-stats.ts';
+import {telescopeSpot396} from './telescope-396.ts';
 import type { World } from './types.ts';
 
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -74,7 +75,7 @@ export function validateRecreation(world: World, version: number): string[] {
       continue;
     }
     if(!record(task)||Object.keys(task).some(k=>!['activity','target','buildingId','seatId','patientId','phase','elapsed','partyStartedAtCore',...(version>=354&&task.activity==='billiards'?['shot354','since354']:[])].includes(k))
-      ||!['skygaze','horseshoes',...(version>=122?['chess']:[]),...(version>=124?['social-relax','visit-sick']:[]),...(version>=190?['watch-television']:[]),...(version>=354?JOY_TABLE_ACTIVITIES_354:[]),...(isViewArtSchema366(version)?['view-art']:[]),...((version===292||(version===293||version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))?['party']:[])].includes(task.activity as string)||!['travel','active'].includes(task.phase as string)
+      ||!['skygaze','horseshoes',...(version>=122?['chess']:[]),...(version>=124?['social-relax','visit-sick']:[]),...(version>=190?['watch-television']:[]),...(version>=396?['use-telescope']:[]),...(version>=354?JOY_TABLE_ACTIVITIES_354:[]),...(isViewArtSchema366(version)?['view-art']:[]),...((version===292||(version===293||version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))?['party']:[])].includes(task.activity as string)||!['travel','active'].includes(task.phase as string)
       ||!Number.isInteger(task.elapsed)||(task.elapsed as number)<0||(task.elapsed as number)>=(task.activity==='party'?1502:task.activity==='visit-sick'?VISIT_SICK_DURATION:RECREATION_DURATION)
       ||!record(task.target)||!Number.isInteger(task.target.x)||!Number.isInteger(task.target.z)
       ||(task.target.x as number)<0||(task.target.z as number)<0||(task.target.x as number)>=world.width||(task.target.z as number)>=world.height) {errors.push('Invalid recreation activity.');continue;}
@@ -113,6 +114,12 @@ export function validateRecreation(world: World, version: number): string[] {
       else {const count=(users.get(art.id)??0)+1;users.set(art.id,count);if(count>1)errors.push('Too many art viewers.');}
     } else if(task.activity==='watch-television') {
       // Durable TV identities and shared places are checked once below.
+    } else if(task.activity==='use-telescope') {
+      const scope=world.structures.find(s=>s.id===task.buildingId&&s.kind==='telescope');
+      const spot=scope&&telescopeSpot396(scope);
+      if(!scope||!spot||spot.x!==task.target.x||spot.z!==task.target.z||task.seatId!==undefined||task.patientId!==undefined)
+        errors.push('Invalid telescope interaction spot.');
+      else {const count=(users.get(scope.id)??0)+1;users.set(scope.id,count);if(count>1)errors.push('Too many telescope users.');}
     } else if(task.activity==='social-relax') {
       if(task.patientId!==undefined)errors.push('Gathering cannot claim a patient.');
       const spot=world.structures.find(s=>s.id===task.buildingId&&isGatherSpot(s));

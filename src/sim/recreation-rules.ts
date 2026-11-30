@@ -9,7 +9,7 @@ type OptionalRecreationKind = 'chemical' | 'reading' | typeof EXTRA_RECREATION_K
 export type RecreationKind = typeof RECREATION_KINDS[number] | OptionalRecreationKind;
 export type RecreationActivity = 'skygaze' | 'horseshoes' | 'chess' | 'social-relax' | 'visit-sick' | 'watch-television' | 'party' | 'read' | import('./joy-tables-354.ts').JoyTableActivity354
   /** Schema 366: JoyGiver_ViewArt, Meditative (the solitary kind). */
-  | 'view-art';
+  | 'view-art' | 'use-telescope';
 export interface OrdinaryRecreationTask { activity: Exclude<RecreationActivity,'read'>; target: Cell; buildingId: number | null; seatId?: number; patientId?: number; partyStartedAtCore?:number; phase: 'travel' | 'active'; elapsed: number;
   /** Schema 354 billiards only: local ticks of the current shot (JobDriver_PlayBilliards ShotDuration)
    * and the tick the game began, its clock running through the walks between shots. */
@@ -21,7 +21,7 @@ export const VISIT_SICK_DURATION = 150;
 export const RECREATION_GAIN = 36 * 24 / TICKS_PER_DAY;
 // Extremely low expectations. Wealth-derived expectations await the economy.
 export const TOLERANCE_FALL = 18 / TICKS_PER_DAY;
-export const recreationKind = (activity: RecreationActivity): Exclude<RecreationKind,'chemical'> => activity==='read'?'reading':activity === 'horseshoes'||activity==='hoopstone'||activity==='billiards' ? 'dexterity' : activity === 'chess'||activity==='game-of-ur'||activity==='poker' ? 'cerebral' : activity === 'watch-television' ? 'television' : activity === 'social-relax'||activity === 'visit-sick'||activity==='party' ? 'social' : 'solitary';
+export const recreationKind = (activity: RecreationActivity): Exclude<RecreationKind,'chemical'> => activity==='read'?'reading':activity==='use-telescope'?'telescope':activity === 'horseshoes'||activity==='hoopstone'||activity==='billiards' ? 'dexterity' : activity === 'chess'||activity==='game-of-ur'||activity==='poker' ? 'cerebral' : activity === 'watch-television' ? 'television' : activity === 'social-relax'||activity === 'visit-sick'||activity==='party' ? 'social' : 'solitary';
 export const initialRecreation = (level = 55): RecreationNeed => ({level, tolerance: {solitary: 0, dexterity: 0, cerebral: 0, social: 0, television:0}, bored: {solitary: false, dexterity: false, cerebral: false, social: false, television:false}, task: null});
 
 export function updateRecreation(pawn: Pawn,body?:import('./body-capacities.ts').BodyAssessment,toleranceFall=TOLERANCE_FALL,elapsedLocal=1): void {

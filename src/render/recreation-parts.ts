@@ -1,4 +1,4 @@
-import type { World } from '../sim/types';
+import type { Structure,World } from '../sim/types';
 import { buildingMaterialColor } from './building-material-color';
 import type { Placement } from './primitives';
 import { WORLD_SCALE } from '../world/scale';
@@ -12,11 +12,12 @@ const DARK_SQUARES=Array.from({length:8},(_,row)=>Array.from({length:8},(_,colum
 const CHESS_PIECES=Array.from({length:8},(_,column)=>({column,row:column%3===0?1:0,light:true}))
   .concat(Array.from({length:8},(_,column)=>({column,row:column%3===0?6:7,light:false})));
 
-/** Fixed coloured boxes share the prepared furniture material and geometry.
- * Orientation zero shows the screen towards +z. No image, light or video feed. */
+/** Fixed coloured boxes share the prepared furniture material and geometry. */
 export function televisionParts(world:World):Placement[] {
   const parts:Placement[]=[];
-  for(const tv of world.structures)if(tv.kind==='tube-television'){
+  for(const tv of world.structures){
+    if(tv.kind==='telescope'){telescopeParts(tv,parts);continue;}
+    if(tv.kind!=='tube-television')continue;
     const ry=tv.orientation*Math.PI/2,c=Math.cos(ry),s=Math.sin(ry);
     const part=(x:number,z:number,y:number,sx:number,sy:number,sz:number,color:number)=>
       parts.push({targetId:tv.id,key:tv.id,x:tv.x+x*c+z*s,z:tv.z+z*c-x*s,y,sx,sy,sz,ry,color});
@@ -29,6 +30,20 @@ export function televisionParts(world:World):Placement[] {
     for(const x of [-.23,.23])part(x,0,.025,.07,.05,.34,0x635e53);
   }
   return parts;
+}
+
+function telescopeParts(scope:Structure,parts:Placement[]):void {
+  const ry=scope.orientation*Math.PI*.5,c=Math.cos(ry),s=Math.sin(ry);
+  const part=(x:number,z:number,y:number,sx:number,sy:number,sz:number,color:number)=>
+    parts.push({targetId:scope.id,key:scope.id,x:scope.x+x*c+z*s,z:scope.z+z*c-x*s,y,sx,sy,sz,ry,color});
+  part(-.23,.15,.25,.08,.50,.09,0x766a54);
+  part(.23,.15,.25,.08,.50,.09,0x766a54);
+  part(0,-.22,.25,.08,.50,.09,0x766a54);
+  part(0,0,.49,.46,.10,.38,0x8e8773);
+  part(0,0,.72,.20,.40,.28,0x8b9b97);
+  part(0,-.17,.90,.23,.22,.46,0xbab3a1);
+  part(0,-.42,.90,.25,.24,.035,0x576f6e);
+  part(0,.10,.82,.10,.10,.19,0x6f6553);
 }
 
 /** All details join the resident furniture batch when structure content changes. */

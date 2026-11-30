@@ -105,6 +105,7 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'hydroponics-basin': def(0, 2800, 'pass-through', {steel:100,component:1}),
   'mini-turret': def(0, 1800, 'pass-through', {steel:100,component:3}),
   'tube-television': def(0, 10000, 'pass-through', {steel:80,component:4}),
+  telescope: def(0, 0, 'pass-through', {steel:50,component:1}),
   sandbags: def(5, 180, 'pass-through'),
   barricade: def(5, 320, 'pass-through'),
   'drug-lab': def(50, 3500, 'pass-through', {steel:75,component:6}),
@@ -192,6 +193,7 @@ export function structureRoomStandable(kind: StructureKind): boolean {
 }
 
 export function structureRoomMarketValue(structure: Structure): number {
+  if(structure.kind==='telescope')return 350;
   const d = coreDef(structure.kind);
   const material = d.stuff && structure.material ? structure.material : undefined;
   const barricade=structure.kind==='barricade'||isBookcaseKind383(structure.kind)?barricadeStuff382(material):undefined;

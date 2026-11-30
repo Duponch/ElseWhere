@@ -398,12 +398,15 @@ export function arriveTraderCaravan332(w:World):boolean {
     pawns.push(p);
   }
   const durationCore=caravanStayCore332(draw);
+  const telescope=w.schemaVersion>=396&&kind==='outlander-exotic'&&draw()<.5&&w.packed.length<32768
+    ?{building:{id:nextId++,kind:'telescope' as const,x:pawns[0]!.x,z:pawns[0]!.z,orientation:0 as const,footprint:'standard' as const},owner:{type:'inventory' as const,pawnId:pawns[0]!.id}}:undefined;
   const species=carrierCount?carrierSpecies390(w,source.family,draw):undefined;
   if(!Number.isSafeInteger(nextId+carrierCount)||!civilianAdmissionFits(w,count,piles.length)||carrierCount&&!species)return false;
   const carriers=species?planCarriers390(w,species,id,nextId,arrival.sites.slice(count),arrival.parking.slice(count),newStock!.piles,draw):[];
   if(!carriers)return false;
   if(carriers.length)admitCarriers390(w,carriers);
   w.nextId=nextId+carriers.length;w.pawns.push(...pawns);appendPileEntries(w.piles,...piles);s.serial=id;
+  if(telescope)w.packed.push(telescope);
   const caravan={traderKind:kind,factionId:source.factionId};
   s.groups.push({id,kind:'visitor',members:pawns.map(p=>p.id),entry:arrival.entry,spot:arrival.spot,phase:'arriving',startedAt:w.tick,arrivedAt:null,durationCore,hostile:false,caravan332:caravan,...carriers.length?{carrierIds390:carriers.map(a=>a.id)}:{}});
   log(w,`Caravane commerciale : ${caravanLabel332(w,caravan)} approche avec ${count} personne(s). Elle vend ses marchandises et achète aussi.`);

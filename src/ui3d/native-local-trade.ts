@@ -130,6 +130,11 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     const result: Good[] = stock.goods.map(good => ({ key: `pile:${good.pile.id}`, id: good.pile.id, packed: false, side: good.side, available: good.available, unitPrice: good.unitPrice, refusal: good.refusal, label: pileLabel(good.pile),icon:`item-${good.pile.item}` }));
     for (const good of localStock?.artGoods??[]) {
       const building = good.packed.building, kind = building.kind;
+      if(kind==='telescope'){
+        result.push({key:`packed:${building.id}`,id:building.id,packed:true,side:good.side,available:1,unitPrice:good.unitPrice,
+          label:'Télescope',detail:`${75-(building.damage??0)}/75 PV`});
+        continue;
+      }
       if (kind !== 'small-sculpture' && kind !== 'large-sculpture') continue;
       const max = isSculptureMaterial(building.material) ? sculptureMaxHitPoints(kind, building.material) : 0;
       result.push({ key: `packed:${building.id}`, id: building.id, packed: true, side: good.side, available: 1, unitPrice: good.unitPrice,icon:kind,

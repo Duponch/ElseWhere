@@ -57,6 +57,7 @@ export const OCCUPANCY = Object.freeze({
   'hydroponics-basin':Object.freeze({clearItems:true,items:false,zones:false,store:false}),
   'mini-turret':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'tube-television':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
+  'telescope':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   sandbags:Object.freeze({clearItems:true,items:false,zones:false,store:false}),
   barricade:Object.freeze({clearItems:true,items:false,zones:false,store:false}),
   fence:Object.freeze({clearItems:false,items:true,zones:true,store:true}),

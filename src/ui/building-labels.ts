@@ -1,6 +1,7 @@
 import type { StructureKind } from '../sim/types';
 
 export const buildingLabels: Readonly<Record<StructureKind, string>> = {
+  telescope:'Télescope',
   'firefoam-popper':'Diffuseur de mousse anti-incendie',
   'tool-cabinet':'Armoire à outils',
   'egg-box':'Boîte à œufs',

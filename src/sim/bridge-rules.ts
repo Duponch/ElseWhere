@@ -68,7 +68,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   'chess-table':'Light',
   'hoopstone-ring':'Light','game-of-ur-board':'Light','poker-table':'Light',
   'billiards-table':'Medium',
-  'tube-television':'Light',
+  'tube-television':'Light',telescope:'Light',
   'spike-trap':'Light',
   'ied-high-explosive':'Light','ied-incendiary':'Light',
   'sandbags':'Light','barricade':'Stuff',

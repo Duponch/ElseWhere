@@ -38,6 +38,7 @@ export function terrainTravelDelay(world:World,index:number):number {
  * Repeat suppression is shared by all qualifying furniture, not by instance. */
 export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:number;stand:boolean;repeat:boolean}>>>=Object.freeze({
   // Schema 354, Buildings_Joy pathCost: hoopstone 14 (Standable), Game of Ur 14, billiards and poker 42.
+  telescope:{delay:3,stand:false,repeat:true},
   'hoopstone-ring':{delay:1.4,stand:true,repeat:false},'game-of-ur-board':{delay:1.4,stand:false,repeat:true},
   'billiards-table':{delay:4.2,stand:false,repeat:true},'poker-table':{delay:4.2,stand:false,repeat:true},
   'ship-cryptosleep-casket':{delay:4.2,stand:false,repeat:true},

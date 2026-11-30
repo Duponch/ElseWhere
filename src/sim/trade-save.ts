@@ -55,7 +55,7 @@ export function validateTrade(w:World,version:number):string[] {
   for(const totals of [ledger.bought,ledger.sold])for(const [item,n] of Object.entries(totals))if(version<256&&isCoreStartingApparel256(item)||!Object.hasOwn(ITEM_DEFINITIONS,item)||!isIedSchema357(version)&&isShellItem357(item)||version<227&&['hay','kibble'].includes(item)||version<217&&item==='nutrient-paste-meal'||version<206&&item==='neutroamine'||item==='silver'||version<152&&item==='fine-meal'||version<154&&item==='lavish-meal'||version<155&&item==='vegetarian-fine-meal'||version<156&&item==='carnivore-fine-meal'||version<157&&item==='vegetarian-lavish-meal'||version<159&&item==='carnivore-lavish-meal'||version<123&&['gold','plasteel','advanced-component'].includes(item)||version<141&&item==='flak-helmet'||version<148&&['recon-helmet','unfinished-recon-helmet'].includes(item)||!int(n,1))errors.push('Invalid trade item totals.');
   for(const totals of [ledger.artBought,ledger.artSold])if(totals!==undefined){
     if(version<105||!object(totals))errors.push('Invalid art trade totals.');
-    else for(const [kind,n] of Object.entries(totals))if(!isArtRecipe(kind)||!int(n,1))errors.push('Invalid art trade totals.');
+    else for(const [kind,n] of Object.entries(totals))if(!(isArtRecipe(kind)||version>=396&&kind==='telescope')||!int(n,1))errors.push('Invalid art trade totals.');
   }
   let last=-1,paid=0,received=0,forgone=0;
   const bought:Record<string,number>={},sold:Record<string,number>={},artBought:Record<string,number>={},artSold:Record<string,number>={};
@@ -65,6 +65,11 @@ export function validateTrade(w:World,version:number):string[] {
     for(const l of r.lines){
       if(!object(l)){errors.push('Invalid traded line.');continue;}
       if('packedId' in l){
+        if(l.kind==='telescope'){
+          if(version<396||!keys(l,['packedId','kind','damage','quantity','unitPrice'])||!int(l.packedId,1,w.nextId-1)||!int(l.damage,0,74)||l.quantity!==1&&l.quantity!==-1||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<0){errors.push('Invalid telescope trade receipt.');continue;}
+          balance+=l.quantity*l.unitPrice;const total=l.quantity>0?artBought:artSold;total.telescope=(total.telescope??0)+1;
+          continue;
+        }
         if(version<105||!keys(l,['packedId','kind','material','quality','damage','art','quantity','unitPrice'])||!int(l.packedId,1,w.nextId-1)||!isArtRecipe(l.kind)||!isArtMaterial(l.material,version)||!isFurnitureQuality(l.quality)||!int(l.damage,0)||!(l.damage<sculptureMaxHitPoints(l.kind,l.material))||!validArtProvenance(l.art,version,r.tick,w.nextId)||![-1,1].includes(Number(l.quantity))||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<=0){errors.push('Invalid traded sculpture line.');continue;}
         balance+=Number(l.quantity)*l.unitPrice;const total=Number(l.quantity)>0?artBought:artSold;total[l.kind]=(total[l.kind]??0)+1;
       }else{

@@ -42,7 +42,9 @@ export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:Pa
   }
   for(const packed of w.packed) {
     const b=packed.building,o=packed.owner;
-    if(!isSculptureKind(b.kind)||!b.art)continue;
+    if(b.kind==='telescope'){
+      if(w.schemaVersion<396||w.visitors?.groups.find(g=>g.id===t.visitor?.group)?.caravan332?.traderKind!=='outlander-exotic')continue;
+    }else if(!isSculptureKind(b.kind)||!b.art)continue;
     const held=o.type==='inventory'&&(o.pawnId===t.id||holders?.has(o.pawnId)===true);
     if(held&&o.pawnId!==t.id)carriers?.add(o.pawnId);
     const colonial=o.type==='ground'&&(home.has(o.z*w.width+o.x)||zones.has(o.z*w.width+o.x));

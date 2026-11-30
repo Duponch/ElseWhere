@@ -83,6 +83,11 @@ export function applyTrade(w:World,c:TradeCommand):CommandResult {
   for(const {good,quantity} of q.selected){const target=quantity>0?ledger.bought:ledger.sold,item=good.pile.item;target[item]=(target[item]??0)+Math.abs(quantity);receipt.lines.push({item,quantity,unitPrice:good.unitPrice});}
   for(const {good,quantity} of q.selectedArt){
     const b=good.packed.building,kind=b.kind;
+    if(kind==='telescope'){
+      const target=quantity>0?(ledger.artBought??={}):(ledger.artSold??={});target[kind]=(target[kind]??0)+1;
+      receipt.lines.push({packedId:b.id,kind,damage:b.damage??0,quantity,unitPrice:good.unitPrice});
+      continue;
+    }
     if(kind!=='small-sculpture'&&kind!=='large-sculpture'||!b.material||!b.quality||!b.art)return fail('Sculpture invalide.');
     const target=quantity>0?(ledger.artBought??={}):(ledger.artSold??={});target[kind]=(target[kind]??0)+1;
     receipt.lines.push({packedId:b.id,kind,material:b.material as import('./art-rules.ts').ArtMaterial,quality:b.quality,damage:b.damage??0,art:{...b.art},quantity,unitPrice:good.unitPrice});
