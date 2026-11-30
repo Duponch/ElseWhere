@@ -129,3 +129,21 @@ it('consumes a physical natural lung and returns the missing site to normal anat
   expect(patient.health!.artificialParts).toBeUndefined();
   expect(w.piles.some(p=>p.item==='lung')).toBe(false);
 },20000);
+
+it('installs an acquired archotech eye with 150% part efficiency and removes it as the original item',()=>{
+  const {w,patient,doctor}=operatingCamp();
+  w.rng=13;
+  addMaterial(w,'prosthesis',1,{type:'ground',x:13,z:5},'archotech-eye');refreshStock(w);
+  expect(prostheticRecipeAvailable273('make-archotech-eye',SCHEMA_VERSION)).toBe(false);
+  command(w,{type:'surgery-install',pawnId:patient.id,part:'left-eye',implant:'archotech-eye'});
+  until(w,()=>lyingPatient(patient));command(w,{type:'priority',pawnId:doctor.id,work:'doctor',value:1});
+  until(w,()=>doctor.surgery?.phase==='work');
+  until(w,()=>!doctor.surgery);
+  expect(patient.health!.artificialParts).toMatchObject([{part:'left-eye',kind:'archotech-eye'}]);
+  expect(assessMedical(patient.health!).capacities.sight).toBeGreaterThan(1);
+  expect(w.piles.some(p=>p.item==='archotech-eye')).toBe(false);
+  const raw=serializeWorld(w);
+  expect(serializeWorld(deserializeWorld(raw))).toBe(raw);
+  expect(()=>deserializeWorld(raw.replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":410'))).toThrow(/historical|410/);
+  expect(removeArtificialPart273(patient.health!,'left-eye','archotech-eye')).toBe(true);
+},20000);

@@ -69,6 +69,22 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<411){
+    const future=(v:unknown)=>v==='techprof-subpersona-core'||v==='healer-mech-serum'||v==='archotech-arm'||v==='archotech-eye'||v==='archotech-leg';
+    if(Array.isArray(o.artificialParts)){
+      o.artificialParts=o.artificialParts.filter(p=>!future((p as {kind?:unknown}).kind));
+      if(!(o.artificialParts as unknown[]).length)delete o.artificialParts;
+    }
+    if(Array.isArray(o.piles))o.piles=o.piles.filter(p=>!future((p as {item?:unknown}).item));
+    if(Array.isArray(o.orderedQueue378))o.orderedQueue378=o.orderedQueue378.filter(c=>(c as {action?:unknown}).action!=='use-artifact411');
+    if((o.equipmentTask as {action?:unknown}|undefined)?.action==='use-artifact411'){
+      delete o.equipmentTask;
+      if(o.orders&&typeof o.orders==='object')(o.orders as {active:unknown}).active=null;
+      o.path=[];o.state='idle';
+    }
+    delete o['techprof-subpersona-core'];delete o['healer-mech-serum'];
+    delete o['archotech-arm'];delete o['archotech-eye'];delete o['archotech-leg'];
+  }
   if(version<410){
     delete o.podLoadOrders410;delete o.sniperTurret;
     if(o.project==='uranium-slug-turret')o.project=null;
@@ -211,7 +227,7 @@ export function stripFutureContent(value:unknown,version:number):void {
   // Schema 349: the lessons' record of a tutorial game.
   if(version<349&&value&&typeof value==='object'&&!Array.isArray(value)){const tutorial=((value as Record<string,{tutorial347?:Record<string,unknown>}>).gameProfile)?.tutorial347;if(tutorial)delete tutorial.lessons349;}
   // The same domain walk includes future local services and catalogue defaults.
-  if(version<410)strip(value,version);
+  if(version<411)strip(value,version);
 }
 
 /** The reference for a number-only migration step from `version`: the same

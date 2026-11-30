@@ -1,3 +1,4 @@
+import {isUltratechArtifact411} from './ultratech-artifacts-411.ts';
 import {isCoreDrug395} from './core-drugs-395.ts';
 import {pileById} from './pile-identity-directory.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -166,7 +167,7 @@ export function queryOrderOptions(world:World,pawnId:number,cell:Cell,queue=fals
     options.push({jobId:0,equipmentItemId:apparel.id,equipmentAction:'wear',label:`Porter ${apparelLabel(apparel)}`,enabled:!reason,...reason?{reason}:{}});
   }
   if(world.schemaVersion>=400)for(const target of piles)if(target.kind==='neurotrainer'||world.schemaVersion>=405&&target.kind==='artifact'){
-    const action=target.kind==='artifact'?'use-pulser':'use-neurotrainer';
+    const action=target.kind==='artifact'?(isUltratechArtifact411(target.item)?'use-artifact411':'use-pulser'):'use-neurotrainer';
     const reason=equipmentOrderReason(world,pawn,target,action)
       ??(routeToJob(world,cell,reachableCells(world,pawn,blockedCells(world),new Set()),true)===null?'Aucun accès praticable à cet objet.':undefined);
     options.push({jobId:0,equipmentItemId:target.id,equipmentAction:action,label:`Utiliser ${ITEM_DEFINITIONS[target.item].label}`,enabled:!reason,...reason?{reason}:{}});

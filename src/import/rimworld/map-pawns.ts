@@ -130,7 +130,7 @@ export const INJURY_MAP:Readonly<Record<string,DefMapping<InjuryKind>>>={
 export const ADDED_PART_MAP:Readonly<Record<string,DefMapping<ArtificialPartKind>>>={
  PegLeg:exact('peg-leg'),WoodenFoot:exact('wooden-foot'),WoodenHand:exact('wooden-hand'),SimpleProstheticLeg:exact('prosthetic-leg'),SimpleProstheticArm:exact('prosthetic-arm'),
  BionicLeg:exact('bionic-leg'),BionicArm:exact('bionic-arm'),
- ArchotechLeg:adapt('prosthetic-leg','Jambe archotech : devient une prothèse simple.'),ArchotechArm:adapt('prosthetic-arm','Bras archotech : devient une prothèse simple.'),
+ ArchotechLeg:exact('archotech-leg'),ArchotechArm:exact('archotech-arm'),ArchotechEye:exact('archotech-eye'),
  BionicEye:exact('bionic-eye'),BionicEar:exact('bionic-ear'),BionicSpine:exact('bionic-spine'),
  BionicHeart:exact('bionic-heart'),BionicStomach:exact('bionic-stomach'),BionicJaw:exact('bionic-jaw'),BionicTongue:exact('bionic-tongue'),CochlearImplant:exact('cochlear-implant'),SimpleProstheticHeart:exact('simple-prosthetic-heart'),
  DenturesSimple:drop('Dentier : absent.'),PowerClaw:exact('power-claw'),Joywire:exact('joywire'),Painstopper:exact('painstopper'),

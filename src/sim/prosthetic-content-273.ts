@@ -1,11 +1,12 @@
 /** Core1.6.4871 rev590 Prosthetics: independent clinical and production facts.
  * No item/runtime import, so physiology and manufacturing share no cycle. */
+import {ARCHOTECH_PARTS_411,ARCHOTECH_ITEM_DEFS_411,type ArchotechPart411} from './archotech-parts-411.ts';
 import {isMedicalRecipe405,MEDICAL_ITEMS_405,MEDICAL_PARTS_405,MEDICAL_RECIPES_405,type MedicalPart405} from './medical-parts-405.ts';
 
 export const PROSTHETIC_ITEMS_273=['prosthetic-arm','prosthetic-leg'] as const;
 export const BIONIC_ITEMS_383=['bionic-leg','bionic-eye','bionic-heart','bionic-arm','bionic-spine','bionic-stomach','bionic-ear','bionic-tongue','bionic-jaw'] as const;
 export type BionicItem383=typeof BIONIC_ITEMS_383[number];
-export type ProstheticItem273=typeof PROSTHETIC_ITEMS_273[number]|BionicItem383|MedicalPart405;
+export type ProstheticItem273=typeof PROSTHETIC_ITEMS_273[number]|BionicItem383|MedicalPart405|ArchotechPart411;
 export const PROSTHETIC_RECIPES_273=['make-prosthetic-arm','make-prosthetic-leg'] as const;
 export const BIONIC_RECIPES_383=['make-bionic-leg','make-bionic-eye','make-bionic-heart','make-bionic-arm','make-bionic-spine','make-bionic-stomach','make-bionic-ear','make-bionic-tongue','make-bionic-jaw'] as const;
 export type BionicRecipe383=typeof BIONIC_RECIPES_383[number];
@@ -33,6 +34,7 @@ export const prostheticRecipeAvailable273=(recipe:unknown,version:number):recipe
  isProstheticRecipe273(recipe)&&version>=(isMedicalRecipe405(recipe)?405:isBionicRecipe383(recipe)?383:273);
 export const PROSTHETIC_DEFINITIONS_273=Object.freeze({
  ...MEDICAL_PARTS_405,
+ ...ARCHOTECH_PARTS_411,
  'prosthetic-arm':Object.freeze({label:'Bras prothétique',sites:['left-shoulder','right-shoulder'] as const,efficiency:.5,work:2500,medicineSkill:4,ingredient:'prosthetic-arm' as const,massGrams:5000,hitPoints:50,flammability:.7}),
  'prosthetic-leg':Object.freeze({label:'Jambe prothétique',sites:['left-leg','right-leg'] as const,efficiency:.85,work:2500,medicineSkill:4,ingredient:'prosthetic-leg' as const,massGrams:8000,hitPoints:50,flammability:.7}),
  'bionic-leg':Object.freeze({label:'Jambe bionique',sites:['left-leg','right-leg'] as const,efficiency:1.25,work:2500,medicineSkill:5,ingredient:'bionic-leg' as const,massGrams:8000,hitPoints:50,flammability:.7}),
@@ -53,6 +55,7 @@ const MEDICAL_ITEM_DEFS_405=Object.fromEntries(MEDICAL_ITEMS_405.map(id=>[id,{
 }])) as Record<MedicalPart405,{label:string;kind:'prosthesis';stackLimit:number;nutrition:number;maxIngest:number;color:number}>;
 export const PROSTHETIC_ITEM_DEFINITIONS_273=Object.freeze({
  ...MEDICAL_ITEM_DEFS_405,
+ ...ARCHOTECH_ITEM_DEFS_411,
  'prosthetic-arm':Object.freeze({label:'Bras prothétique',kind:'prosthesis' as const,stackLimit:1,nutrition:0,maxIngest:0,color:0xbfc5bc}),
  'prosthetic-leg':Object.freeze({label:'Jambe prothétique',kind:'prosthesis' as const,stackLimit:1,nutrition:0,maxIngest:0,color:0xb1bcb4}),
  'bionic-leg':Object.freeze({label:'Jambe bionique',kind:'prosthesis' as const,stackLimit:1,nutrition:0,maxIngest:0,color:0xbda976}),

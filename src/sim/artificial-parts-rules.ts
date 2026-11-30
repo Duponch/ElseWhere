@@ -1,3 +1,4 @@
+import {isArchotechPart411} from './archotech-parts-411.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import { BODY_PARTS,type BodyPartId } from './body-definition.ts';
 import type { MedicalRecord } from './injury-types.ts';
@@ -18,7 +19,7 @@ export const ARTIFICIAL_PARTS:Readonly<Record<ArtificialPartKind,{label:string;s
 export const isArtificialPartKind=(value:unknown):value is ArtificialPartKind=>isWoodenPartKind(value)||isProstheticItem273(value);
 const addedSites=new Set<unknown>(['left-shoulder','right-shoulder','left-eye','right-eye','left-ear','right-ear','heart','brain','left-lung','right-lung','left-kidney','right-kidney','liver','spine','stomach','jaw','tongue']);
 export const isArtificialPartSite=(value:unknown):value is ArtificialPartSite=>isWoodenPartSite(value)||addedSites.has(value);
-export const artificialPartAvailable273=(kind:unknown,version:number):kind is ArtificialPartKind=>isWoodenPartKind(kind)?version>=210:isMedicalPart405(kind)?version>=405:isBionicItem383(kind)?version>=383:isProstheticItem273(kind)&&isSchema273OrLater(version);
+export const artificialPartAvailable273=(kind:unknown,version:number):kind is ArtificialPartKind=>isWoodenPartKind(kind)?version>=210:isArchotechPart411(kind)?version>=411:isMedicalPart405(kind)?version>=405:isBionicItem383(kind)?version>=383:isProstheticItem273(kind)&&isSchema273OrLater(version);
 export const artificialPartIngredient273=(kind:ArtificialPartKind):'wood'|import('./prosthetic-content-273.ts').ProstheticItem273=>isProstheticItem273(kind)?kind:'wood';
 /** Used only at actual disease/ingestion decisions and replacement events. */
 export const hasBionicPart383=(record:Pick<MedicalRecord,'artificialParts'>|undefined,kind:import('./prosthetic-content-273.ts').BionicItem383):boolean=>record?.artificialParts?.some(p=>p.kind===kind)===true;

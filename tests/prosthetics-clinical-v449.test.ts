@@ -34,16 +34,19 @@ test('industrial replacement removes only the displaced subtree and leaves the w
  expect(assessMedical(h).capacities.manipulation).toBe(.75);expect(assessMedical(h).capacities.moving).toBe(.9);
  expect(isWoodenPartKind('prosthetic-arm')).toBe(false);expect(Object.keys(WOODEN_PARTS)).toHaveLength(3);
  // Schema 405 adds the Core simple prosthetic heart, cochlear implant, power claw, joywire, painstopper and the four transplantable natural organs.
- expect(Object.keys(ARTIFICIAL_PARTS).filter(kind=>!kind.startsWith('bionic-'))).toEqual(['peg-leg','wooden-hand','wooden-foot','simple-prosthetic-heart','cochlear-implant','power-claw','joywire','painstopper','heart','lung','kidney','liver','prosthetic-arm','prosthetic-leg']);expect(Object.keys(ARTIFICIAL_PARTS)).toHaveLength(23);
+ // Core Hediffs_BodyParts_Archotech adds separate eye, arm and leg replacements.
+ expect(Object.keys(ARTIFICIAL_PARTS).filter(kind=>!kind.startsWith('bionic-'))).toEqual(['peg-leg','wooden-hand','wooden-foot','simple-prosthetic-heart','cochlear-implant','power-claw','joywire','painstopper','heart','lung','kidney','liver','archotech-arm','archotech-eye','archotech-leg','prosthetic-arm','prosthetic-leg']);expect(Object.keys(ARTIFICIAL_PARTS)).toHaveLength(26);
  expect(installWoodenPart(h,'left-hand','wooden-hand')).toBe(false);expect(validArtificialParts(h,273)).toBe(true);
 });
 
-test('only273 admits a synthetic clavicle linked to its matching installed shoulder; legacy shoulder removal leaves one valid nonfresh root',()=>{
+test('from273 an implant retains the matching nonfresh clavicle; removal leaves one valid nonfresh root',()=>{
  const medical=(h:unknown,version:number)=>validateMedicalRecord(h,true,true,true,true,false,false,true,true,true,true,true,version,true);
  for(const side of ['left','right'] as const){
   const part=`${side}-shoulder` as const,h=createMedicalRecord(100);expect(h.humanHealthScale).toBeUndefined();
   expect(installArtificialPart(h,part,'prosthetic-arm')).toBe(true);expect(medical(h,273)).toBeNull();
-  for(const version of [210,272,278])expect(medical(h,version)).not.toBeNull();
+  // Core Hediff_AddedPart.PostAdd hides natural children while the arm is installed.
+  for(const version of [210,272])expect(medical(h,version)).not.toBeNull();
+  expect(medical(h,278)).toBeNull();
   const orphan=structuredClone(h);delete orphan.artificialParts;expect(medical(orphan,273)).not.toBeNull();
   const wrongParent=structuredClone(h);wrongParent.artificialParts![0]!.part=side==='left'?'right-shoulder':'left-shoulder';expect(medical(wrongParent,273)).not.toBeNull();
   const falseDate=structuredClone(h);falseDate.missing.find(m=>m.part===`${side}-clavicle`)!.bornAt--;expect(medical(falseDate,273)).not.toBeNull();

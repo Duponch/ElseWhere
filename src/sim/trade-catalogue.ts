@@ -1,4 +1,6 @@
+import {ULTRATECH_ARTIFACT_ITEMS_411,ULTRATECH_ARTIFACTS_411} from './ultratech-artifacts-411.ts';
 import {PULSER_ITEMS_405,PSYCHIC_PULSERS_405} from './psychic-pulser-content-405.ts';
+import {ARCHOTECH_ITEMS_411,ARCHOTECH_PARTS_411} from './archotech-parts-411.ts';
 import {MEDICAL_ITEMS_405,MEDICAL_PARTS_405} from './medical-parts-405.ts';
 import {MORTAR_SHELLS_404,SPECIALIZED_SHELLS_404} from './mortar-shells-404.ts';
 import {NEOLITHIC_WEAPONS_403,neolithicWeapon403} from './neolithic-weapons-403.ts';
@@ -49,8 +51,10 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   novel:gear(160,60,false),
   textbook:gear(160,60,false),
   schematic:gear(150,60,false),
+  ...Object.fromEntries(ULTRATECH_ARTIFACT_ITEMS_411.map(item=>[item,value(ULTRATECH_ARTIFACTS_411[item].market,false,{healthAffectsPrice:true,maxHitPoints:ULTRATECH_ARTIFACTS_411[item].hitPoints})])),
   ...Object.fromEntries(PULSER_ITEMS_405.map(item=>[item,value(PSYCHIC_PULSERS_405[item].market,false,{healthAffectsPrice:true,maxHitPoints:80})])),
   ...Object.fromEntries(MEDICAL_ITEMS_405.map(item=>[item,value(MEDICAL_PARTS_405[item].market,false,{healthAffectsPrice:true,maxHitPoints:50})])),
+  ...Object.fromEntries(ARCHOTECH_ITEMS_411.map(item=>[item,value(ARCHOTECH_PARTS_411[item].market,false,{healthAffectsPrice:true,maxHitPoints:50})])),
   'prosthetic-arm':value(258,false,{healthAffectsPrice:true,maxHitPoints:50}),
   'prosthetic-leg':value(258,false,{healthAffectsPrice:true,maxHitPoints:50}),
   'bionic-leg':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-eye':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-heart':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),

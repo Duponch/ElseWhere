@@ -2,6 +2,7 @@ import {isNeolithicWeapon403,neolithicWeapon403} from './neolithic-weapons-403.t
 import {isBreachAxe402} from './breach-axe-402.ts';
 import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
 import {isFirearm401} from './firearms-401.ts';
+import {isUltratechArtifact411,ULTRATECH_ARTIFACTS_411} from './ultratech-artifacts-411.ts';
 import {PULSER_USE_CORE_405} from './psychic-pulser-content-405.ts';
 import {NEUROTRAINER_FACTS_400} from './neurotrainers-400.ts';
 import {isGun342} from './guns-342.ts';
@@ -24,6 +25,7 @@ export function validEquipmentShape(p:Record<string,unknown>,version:number):boo
   // V267 can exchange two90-tick plates; a vest+duster replacement takes138.
   // Older envelopes retain their132/60 bounds. validateApparel still checks
   // the exact captured duration against the versioned compatible wardrobe.
+  if(record(t)&&t.action==='use-artifact411')return version>=411&&Object.keys(t).length===3&&Object.keys(t).every(k=>['itemId','action','progress'].includes(k))&&id(t.itemId)&&typeof t.progress==='number'&&t.progress>=0&&t.progress<600&&t.progress%10===0;
   if(record(t)&&t.action==='use-pulser')return version>=405&&Object.keys(t).length===3&&Object.keys(t).every(k=>['itemId','action','progress'].includes(k))&&id(t.itemId)&&typeof t.progress==='number'&&t.progress>=0&&t.progress<PULSER_USE_CORE_405&&t.progress%10===0;
   if(record(t)&&t.action==='use-neurotrainer')return version>=400&&Object.keys(t).every(k=>['itemId','action','progress'].includes(k))&&id(t.itemId)&&typeof t.progress==='number'&&Number.isInteger(t.progress)&&t.progress>=0&&t.progress<NEUROTRAINER_FACTS_400.useTicks;
   if(record(t)&&(t.action==='wear'||t.action==='remove'))return version>=63&&Object.keys(t).every(k=>['itemId','action','progress','duration',...(version>=90?['automatic']:[])].includes(k))&&id(t.itemId)&&id(t.duration)&&Number(t.duration)<=(version>=267?180:version>=241?132:60)&&typeof t.progress==='number'&&Number.isInteger(t.progress)&&t.progress>=0&&t.progress<Number(t.duration)
@@ -51,6 +53,7 @@ export function validateEquipment(world:World):string[] {
     if(p.droppedWeaponId!==undefined&&(weapon||!world.piles.some(i=>i.id===p.droppedWeaponId&&i.kind==='weapon'&&i.owner.type==='ground')))errors.push('Invalid remembered weapon.');
     if(!t)continue;
     const pile=world.piles.find(i=>i.id===t.itemId);
+    if(t.action==='use-artifact411'&&isUltratechArtifact411(pile?.item)&&t.progress>=ULTRATECH_ARTIFACTS_411[pile.item].useCore)errors.push('Invalid artifact use progress.');
     if(equipmentReason(world,p,pile,t.action,true)||(t.action!=='drop'&&t.action!=='remove')&&reservedSource(world,t.itemId)>1)errors.push('Invalid equipment target or reservation.');
     if(p.need||p.haul||p.cooking||p.rescue||p.tend||p.ward||p.feed||p.recreation.task||p.jobId!==null)errors.push('Equipment conflicts with another activity.');
     if(t.automatic?p.orders.active!==null:p.orders.active!=='equipment')errors.push('Equipment order intent mismatch.');
