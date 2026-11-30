@@ -5,6 +5,7 @@ import { addMaterial,refreshStock } from '../src/sim/materials';
 import { blockedCells,reachableCells } from '../src/sim/pathfinding';
 import { initialSkills,startingSkills } from '../src/sim/skills';
 import { releaseWork } from '../src/sim/work-release';
+import { newCorePathBudget297 } from '../src/sim/core-path-budget-297.ts';
 import { applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index';
 import { huntingCamp } from './scenarios/hunting';
 import { domesticColony } from './scenarios/domestic-colony';
@@ -32,6 +33,8 @@ function act(w:World){
     move:()=>{throw Error('unnecessary movement in adjacent test');},release:()=>releaseWork(w,p),event:()=>{}});
   refreshStock(w);
   w.tick++;
+  w.corePathBudget297=newCorePathBudget297(w.tick);
+  w.deterioration!.lastTick=w.tick;if(w.fires)w.fires.clockCore=w.tick*10;
 }
 
 test('old skills remain absent; new scenario handlers have explicit levels',()=>{
@@ -132,7 +135,8 @@ test('five tame steps decay at 7.5-day boundaries and the last restores wilderne
     else expect(a.domestic).toBeUndefined();
   }
   expect(w.wildlife!.animals.find(v=>v.id===id)).toBe(a);
-  expect(tameChance(p)).toBeCloseTo(.14);
+  expect(tameChance(p,314)).toBeCloseTo(.14);
+  expect(tameChance(p)).toBeCloseTo(.28);
 });
 
 test('engine work, midway save and resume retain one lièvre and the physical food balance',()=>{
