@@ -9,6 +9,8 @@ import { reconcileAnimalRest } from '../src/sim/animal-rest.ts';
 import { advanceCorpses } from '../src/sim/corpses.ts';
 import { reconcileDomesticWork } from '../src/sim/domestic-reconcile.ts';
 import { createMedicalRecord } from '../src/sim/injury-state.ts';
+import { createAnimalMedicalRecord256 } from '../src/sim/animal-clinical-age-v256.ts';
+import { attachGeneratedAnimalGrowth256 } from '../src/sim/animal-growth-runtime-256.ts';
 import { BLOOD_UNIT } from '../src/sim/injury-rules.ts';
 import { reconcileAnimalHealth } from '../src/sim/wildlife-health.ts';
 import { applyCommand,stepWorld } from '../src/sim/engine.ts';
@@ -17,24 +19,34 @@ import { refreshStock } from '../src/sim/materials.ts';
 import { releaseWork } from '../src/sim/work-release.ts';
 import { validateWorld,serializeWorld,deserializeWorld } from '../src/sim/serialization.ts';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import type { World } from '../src/sim/types.ts';
 import type { WildAnimal } from '../src/sim/wildlife-state.ts';
 import { huntingCamp } from './scenarios/hunting.ts';
 
+function declareAge(world:World,animal:WildAnimal,ageTicks:number):void {
+  animal.ageTicks=ageTicks;
+  if(ageTicks<adultAgeTicks(animal.species))animal.food=0;
+  delete animal.ageCoreRemainder;delete animal.growthTracker;delete animal.wander;
+  attachGeneratedAnimalGrowth256(animal,world.tick*10,world.schemaVersion);
+}
 function camp(species:AutoSlaughterSpecies='hare'){
   const world=huntingCamp(),pawn=world.pawns[0]!,animal=world.wildlife!.animals[0]!;
+  world.deterioration!.lastTick=world.tick;
   world.pawns=[pawn];world.resources=[];world.piles=[];world.stockpiles=[];world.structures=[];
   delete pawn.background;pawn.priorities.hunt=0;pawn.priorities.handle=1;
-  Object.assign(animal,{species,sex:'male',ageTicks:adultAgeTicks(species)+100,x:pawn.x+1,z:pawn.z,food:.2,rest:1,nextDecision:world.tick+80,path:[]});
+  Object.assign(animal,{species,sex:'male',x:pawn.x+1,z:pawn.z,food:.2,rest:1,nextDecision:world.tick+80,path:[]});
+  declareAge(world,animal,adultAgeTicks(species)+100);
   delete animal.motion;
   animal.domestic={since:world.tick,care:'herbal',tameness:5,nextDecay:world.tick+45000,lastTraining:world.tick,...species==='muffalo'?{productFullness:0}:{}};
   refreshStock(world);
   return {world,pawn,animal};
 }
 function add(world:World,sex:'female'|'male',ageTicks:number):WildAnimal {
-  const animal=structuredClone(world.wildlife!.animals[0]!);animal.id=world.nextId++;animal.sex=sex;animal.ageTicks=ageTicks;
+  const animal=structuredClone(world.wildlife!.animals[0]!);animal.id=world.nextId++;animal.sex=sex;
   animal.x=8+world.wildlife!.animals.length;animal.z=12;
   delete animal.health;delete animal.pregnancy;delete animal.domestic!.slaughter;
+  declareAge(world,animal,ageTicks);
   if(animal.species==='muffalo'||animal.species==='dromedary'&&sex==='female')animal.domestic!.productFullness=0;
   else delete animal.domestic!.productFullness;
   world.wildlife!.animals.push(animal);return animal;
@@ -113,7 +125,7 @@ test('selection sees birth, death, ownership, maturation and pregnancy changes w
   const {world,animal}=camp(),adult=adultAgeTicks('hare'),tick=world.tick;
   policy(world,{maxTotal:1,maxMalesYoung:0});expect(targets(world)).toEqual([]);
   const baby=add(world,'male',0);expect(targets(world)).toEqual([baby.id]);
-  baby.ageTicks=adult;expect(targets(world)).toEqual([animal.id]);
+  declareAge(world,baby,adult);expect(targets(world)).toEqual([animal.id]);
   animal.health={...createMedicalRecord(world.tick),body:'hare',death:{tick:world.tick,cause:'execution'}};
   expect(targets(world)).toEqual([]);delete animal.health;
   delete animal.domestic;expect(targets(world)).toEqual([]);
@@ -208,7 +220,7 @@ test('policy command clones inputs and rejects malformed values atomically witho
 test.each(['approach','carry'] as const)('quota added during real rescue %s allows one deposit without reacquiring the patient',phase=>{
   const {world,pawn,animal}=camp();pawn.priorities.handle=0;pawn.priorities.doctor=1;
   animal.x=12;animal.z=pawn.z;animal.food=.15;
-  animal.health={...createMedicalRecord(world.tick),body:'hare',bloodLoss:Math.round(BLOOD_UNIT*.65)};
+  animal.health={...createAnimalMedicalRecord256(world,animal),bloodLoss:Math.round(BLOOD_UNIT*.65)};
   reconcileAnimalHealth(world,animal);expect(animal.state).toBe('downed');
   const spot={id:world.nextId++,kind:'animal-sleeping-spot' as const,x:6,z:12,orientation:0 as const,footprint:'standard' as const,medical:true as const};
   world.structures.push(spot);
@@ -217,7 +229,7 @@ test.each(['approach','carry'] as const)('quota added during real rescue %s allo
   const check=()=>{
     expect(validateWorld(world)).toEqual([]);expect(deserializeWorld(serializeWorld(world))).toEqual(world);
     const decoded=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(world,0,1)));
-    expect(decoded.status).toBe('applied');if(decoded.status==='applied')expect(decoded.world).toEqual(world);
+    expect(decoded.status).toBe('applied');if(decoded.status==='applied')expect(decoded.world).toEqual(campaignPresentation(world));
   };
   until(()=>pawn.animalRescue?.phase===phase&&!!pawn.motion&&pawn.motion.end>world.tick);
   expect(applyCommand(world,{type:'auto-slaughter-policy',config:{...defaultAutoSlaughterConfig('hare'),maxTotal:0}})).toEqual({ok:true});
