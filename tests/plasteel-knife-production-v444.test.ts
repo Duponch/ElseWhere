@@ -1,4 +1,5 @@
 import {expect,test} from 'vitest';
+import {carryStackLimit379} from '../src/sim/carry-quantity-379.ts';
 import {writeTestFileSync} from './test-output.ts';
 import {foodWorkstationCamp} from './scenarios/food-workstations.ts';
 import {fixturePower} from './scenarios/power.ts';
@@ -31,7 +32,8 @@ function roundTrip(w:World):World {const text=serializeWorld(w),copy=deserialize
 function prepared(kind:'crafting-spot'|'fueled-smithy'|'electric-smithy'='crafting-spot',units=30){
  const w=foodWorkstationCamp(),p=w.pawns[0]!;
  w.deterioration!.lastTick=w.tick;if(w.fires)w.fires.clockCore=w.tick*10;
- delete p.background;delete p.traits;p.recreation.level=100;p.priorities.craft=1;
+ delete p.background;delete p.traits;p.recreation.level=100;
+ p.priorities.craft=kind==='crafting-spot'?1:0;p.priorities.smith=kind==='crafting-spot'?0:1;
  p.skills.crafting={level:0,xp:0,dailyXp:0,passion:0};w.research={project:null,points:0};
  let s:Structure;
  if(kind==='crafting-spot'){
@@ -56,10 +58,18 @@ test('a novice hauls finite plaststeel to a real crafting spot, earns an author-
  expect(productionWorkerQualified(p,b.recipe)).toBe(true);expect(b.filters).toEqual({plasteel:true});
  until(w,()=>!!p.cooking?.ingredients.some(i=>i.stage==='held'));
  const carried=w.piles.find(q=>q.owner.type==='pawn'&&q.owner.pawnId===p.id)!;
- expect(carried).toMatchObject({item:'plasteel',quantity:10});
+ expect(carried).toMatchObject({item:'plasteel',quantity:Math.min(30,carryStackLimit379(w,p,'plasteel'))});
  expect(Math.abs(p.x-p.cooking!.actionCell.x)+Math.abs(p.z-p.cooking!.actionCell.z)).toBeLessThanOrEqual(1);
  expect(p.moveCooldown).toBe(0);expect(p.motion?.end??0).toBeLessThanOrEqual(w.tick);
  const hauling=roundTrip(w);
+ // Before the correction a spot task could have been offered as Smithing.
+ // Admit that physical carry exactly, then release it under the real priority.
+ const legacy=structuredClone(w),legacyPawn=legacy.pawns.find(a=>a.id===p.id)!;
+ Object.assign(legacyPawn.priorities,{craft:0,smith:1});
+ const resumedLegacy=roundTrip(legacy),resumedWorker=resumedLegacy.pawns.find(a=>a.id===p.id)!;
+ expect(resumedLegacy.piles.find(q=>q.id===carried.id)).toEqual(carried);
+ until(resumedLegacy,()=>resumedWorker.cooking===null,20);
+ expect(quantity(resumedLegacy,'plasteel')).toBe(30);
  until(w,()=>w.piles.some(q=>q.item==='unfinished-knife'&&q.smithingWork!.progress>0));
  stepWorld(hauling,w.tick-hauling.tick);expect(serializeWorld(hauling)).toBe(serializeWorld(w));
  const work=w.piles.find(q=>q.smithingWork)!,id=work.id,u=work.smithingWork!;

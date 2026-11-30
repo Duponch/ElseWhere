@@ -15,7 +15,7 @@ import { haulingWork } from './haul-aside.ts';
 import type { Reachability } from './pathfinding.ts';
 import { inHome } from './repairs.ts';
 import { isRoomDoor } from './door-rules.ts';
-import { structureAnchors } from './structure-navigation.ts';
+import { structureAnchors,structureById } from './structure-navigation.ts';
 import { extinguishFire } from './fire.ts';
 import { firePosition,ensureFireState,fireRandom,FIREFIGHT_COOLDOWN_CORE,type FireRecord } from './fire-rules.ts';
 import type { NeedContext } from './needs.ts';
@@ -81,7 +81,7 @@ export function startFirefighting(p:Pawn,proposal:FirefightingProposal):void {
 }
 function currentPriority(w:World,p:Pawn):number|null {
   const job=w.jobs.find(j=>j.id===p.jobId);
-  const work=job?workType(job):p.deepWork?(p.deepWork.kind==='drill'?'mine':'research'):p.research?'research':p.cooking?taskWork(p.cooking):p.haul?haulingWork(p.haul.destination):p.ward?'warden':p.tend||p.feed||p.rescue?'doctor':p.hunting?'hunt':p.need?.kind==='sleep'&&p.need.medical==='patient'?'patient':null;
+  const work=job?workType(job):p.deepWork?(p.deepWork.kind==='drill'?'mine':'research'):p.research?'research':p.cooking?taskWork(p.cooking,structureById(w,p.cooking.stationId)):p.haul?haulingWork(p.haul.destination):p.ward?'warden':p.tend||p.feed||p.rescue?'doctor':p.hunting?'hunt':p.need?.kind==='sleep'&&p.need.medical==='patient'?'patient':null;
   return work?workPriority(p,work):null;
 }
 /** Emergency interruption compares actual running work; idle work uses the common planner.
@@ -92,13 +92,14 @@ export function processFirefighting(w:World,p:Pawn,context:NeedContext):boolean 
   let task=p.firefighting;
   if(!task){
     if(p.orders.active!==null||p.orders.queue.length||p.flee||p.melee||p.shooting||p.hunger<=0||p.rest<=0)return false;
-    const current=currentPriority(w,p),priority=workPriority(p,'firefight');
+    const priority=workPriority(p,'firefight');if(!priority)return false;
+    const current=p.draft?null:currentPriority(w,p);
     // Ordinary idle work is ranked by planWork. This is only a running-task
     // interruption or the separate drafted contact reflex. In the schema 301
     // family an idle colonist whose firefighting is on Core's emergency list
     // fights fires before eating (short of starvation), sleeping or relaxing,
     // as JobGiver_Work(emergency) comes before those needs in Humanlike.
-    if(!priority||!p.draft&&(current===null?!urgentWorkEnabled(p,'firefight',w)||!rimWorkGiverOrder301(Number(w.schemaVersion)):current<priority))return false;
+    if(!p.draft&&(current===null?!urgentWorkEnabled(p,'firefight',w)||!rimWorkGiverOrder301(Number(w.schemaVersion)):current<priority))return false;
     const fires=firefightingTargets(w,p).filter(f=>!p.draft||fireTouch(w,p,firePosition(w,f)!));if(!fires.length)return false;
     const reach=context.search(new Set(fires.flatMap(f=>{const c=firePosition(w,f)!;return [c,...workNeighbours(c,'mine')].filter(v=>inside(w,v)&&fireTouch(w,v,c)).map(c=>c.z*w.width+c.x);})));if(!reach)return false;
     const proposal=firefightingProposal(w,p,reach);if(!proposal||p.draft&&!fireTouch(w,p,proposal.target))return false;

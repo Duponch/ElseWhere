@@ -46,8 +46,8 @@ export function planCookingOrder(world:World,pawn:Pawn,stationId:number,access?:
   }
   const areaReason=allowedAreaReason(world,pawn,station);if(areaReason)return no(areaReason);
   if(!station.bills?.some(b=>billWanted(world,b)))return no('Aucune facture active à produire : vérifiez suspension et quantité demandée.');
-  const enabled=(station.bills??[]).filter(b=>billWanted(world,b)&&workPriority(pawn,billWork(b))>0);
-  const refusal=enabled.length&&enabled.every(b=>backgroundWorkRefusal(pawn,billWork(b)))?backgroundWorkRefusal(pawn,billWork(enabled[0]!)):undefined;if(refusal)return no(refusal);
+  const enabled=(station.bills??[]).filter(b=>billWanted(world,b)&&workPriority(pawn,billWork(b,station))>0);
+  const refusal=enabled.length&&enabled.every(b=>backgroundWorkRefusal(pawn,billWork(b,station)))?backgroundWorkRefusal(pawn,billWork(enabled[0]!,station)):undefined;if(refusal)return no(refusal);
   if(!enabled.length)return no('Métier désactivé dans le tableau Travail.');
   const admitted=enabled.filter(b=>!billWorkerRefusal283(world,pawn,b));
   if(!admitted.length)return no(billWorkerRefusal283(world,pawn,enabled[0]!)!);
@@ -164,7 +164,7 @@ export function queuedCookingAreaReason(world:World,pawn:Pawn,order:CookingOrder
 }
 export function advanceCookingOrder(world:World,pawn:Pawn,order:CookingOrder,getBlocked:NavigationGrid,budget:SearchBudget):boolean {
   const station=structureById(world,order.cooking.stationId);
-  let reason=queuedCookingAreaReason(world,pawn,order)??(station?backgroundWorkRefusal(pawn,taskWork(order.cooking)):undefined)??queuedCookingReason(world,order),path:Cell[]|null=null;
+  let reason=queuedCookingAreaReason(world,pawn,order)??(station?backgroundWorkRefusal(pawn,taskWork(order.cooking,station)):undefined)??queuedCookingReason(world,order),path:Cell[]|null=null;
   if(!reason) {
     const c=order.cooking,sources=c.ingredients.filter(i=>i.stage==='source').map(i=>pileById(world,i.pileId)!.owner as Cell);
     const groups=[new Set([cellIndex(world,c.spot.x,c.spot.z)]),...sources.map(s=>interactionGoals(world,[s]))];

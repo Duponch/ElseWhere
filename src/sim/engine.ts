@@ -863,7 +863,7 @@ function setWorkPriority(world:World,pawn:Pawn,work:WorkType,value:number,drops:
     (work==='basic'||work==='warden')&&!workPriority(pawn,'basic')&&!workPriority(pawn,'warden'):
     work===(world.pawns.find(p=>p.id===pawn.rescue!.patientId)?.prisoner?'warden':'doctor')))releaseWork(world,pawn,drops);
   const job = world.jobs.find(candidate => candidate.id === pawn.jobId);
-  if (value === 0 && ((job && workType(job) === work && pawn.orders.active===null) || (pawn.haul && pawn.orders.active!=='haul' && work === haulingWork(pawn.haul.destination)) || (pawn.cooking && pawn.orders.active!=='cook' && disablesWork(world,pawn,work,taskWork(pawn.cooking))))) releaseWork(world, pawn,drops);
+  if (value === 0 && ((job && workType(job) === work && pawn.orders.active===null) || (pawn.haul && pawn.orders.active!=='haul' && work === haulingWork(pawn.haul.destination)) || (pawn.cooking && pawn.orders.active!=='cook' && disablesWork(world,pawn,work,taskWork(pawn.cooking,structureById(world,pawn.cooking.stationId)))))) releaseWork(world, pawn,drops);
   pawn.planCooldown = 0;
 }
 function applyCommandInternal(world: World, command: Exclude<LocalCommand,import('./world-map-state.ts').WorldMapCommand|{type:'blueprint-storage-policy'|'apparel-policy-update'|'apparel-policy-copy'|'apparel-policy-rename'|'egg-forbid'|'material-forbid'|'read-book-295'|'reading-policy-295'|'work-tab-mode'}|import('./letters-352.ts').LetterCommand352>): CommandResult {

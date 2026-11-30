@@ -54,7 +54,7 @@ const productionStations=(world:World)=>filteredStructures(world,'production-sta
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 const distance=(a:Cell,b:Cell)=>(a.x-b.x)**2+(a.z-b.z)**2;
 function stationPriority(world:World,pawn:Pawn,s:Structure):number {
-  let best=5;for(const bill of s.bills??[]){const priority=workPriority(pawn,billWork(bill));if(priority>0&&priority<best&&!billWorkerRefusal283(world,pawn,bill)&&billWanted(world,bill)&&!backgroundWorkRefusal(pawn,billWork(bill)))best=priority;}return best;
+  let best=5;for(const bill of s.bills??[]){const work=billWork(bill,s),priority=workPriority(pawn,work);if(priority>0&&priority<best&&!billWorkerRefusal283(world,pawn,bill)&&billWanted(world,bill)&&!backgroundWorkRefusal(pawn,work))best=priority;}return best;
 }
 export function hasCookingWork(world:World,pawn:Pawn):boolean {
   return productionPriority(world,pawn)<5;
@@ -91,7 +91,8 @@ export function planCooking(world:World,pawn:Pawn,reachable:Reachability,budget:
     if(!toSpot)continue;
     for(const bill of station.bills!) {
       if(isBurnApparelRecipe(bill.recipe)&&((pawn.faction??'colony')!=='colony'||pawn.prisoner||pawn.visitor||pawn.raid||pawn.podRescue||medicalWorkRefusal(pawn)||pawn.stun||pawn.draft||pawn.burning||pawn.mental?.crisis||pawn.collapsePending))continue;
-      if(!workPriority(pawn,billWork(bill))||backgroundWorkRefusal(pawn,billWork(bill))||billWorkerRefusal283(world,pawn,bill)||!billWanted(world,bill)||!existingProductionAllowed(world,bill.recipe)||!productionWorkerQualified(pawn,bill.recipe))continue;
+      const work=billWork(bill,station),priority=workPriority(pawn,work);
+      if(!priority||backgroundWorkRefusal(pawn,work)||billWorkerRefusal283(world,pawn,bill)||!billWanted(world,bill)||!existingProductionAllowed(world,bill.recipe)||!productionWorkerQualified(pawn,bill.recipe))continue;
       // The reference bill worker refuels an empty usable station before cooking.
       if(usesCookingFuel(station.kind)&&!station.fuel?.ticks) {
         const capacity=fuelCapacity(world,station.id,undefined,options?.forced);if(!capacity)break;
@@ -101,7 +102,7 @@ export function planCooking(world:World,pawn:Pawn,reachable:Reachability,budget:
           if(budget.pairs--<=0){budget.pairs=0;return null;}
           const path=routeToJob(world,pile.owner as Cell,reachable,true);
           if(!path)continue;
-          return {station,priority:workPriority(pawn,billWork(bill)),target:pile.owner as Cell,path,refuel:{sourcePileId:pile.id,quantity:Math.min(carryStackLimit379(world,pawn,pile.item),capacity,pile.quantity-reserved(pile.id)),phase:'pickup',carryPileId:null,destination:{type:'fuel',structureId:station.id,...(isSchema269OrLater(world.schemaVersion)&&station.kind==='fueled-smithy'&&billWork(bill)==='craft'?{forCrafting:true as const}:isBurnApparelRecipe(bill.recipe)?{}:{forCooking:true as const}),...(options?.forced?{forced:true}:{})}}};
+          return {station,priority,target:pile.owner as Cell,path,refuel:{sourcePileId:pile.id,quantity:Math.min(carryStackLimit379(world,pawn,pile.item),capacity,pile.quantity-reserved(pile.id)),phase:'pickup',carryPileId:null,destination:{type:'fuel',structureId:station.id,...(isSchema269OrLater(world.schemaVersion)&&station.kind==='fueled-smithy'&&billWork(bill)==='craft'?{forCrafting:true as const}:isBurnApparelRecipe(bill.recipe)?{}:{forCooking:true as const}),...(options?.forced?{forced:true}:{})}}};
         }
         break;
       }
@@ -153,7 +154,7 @@ export function planCooking(world:World,pawn:Pawn,reachable:Reachability,budget:
       }
       if(missing||!validProstheticIngredients273(bill.recipe,ingredients)||isPemmicanRecipe(bill.recipe)&&!validPemmicanIngredients(ingredients)||kibble&&!validKibbleIngredients(ingredients)||!validBiofuelIngredients(bill.recipe,ingredients)||!validMedicineIngredients(bill.recipe,ingredients)||bill.recipe==='cook-survival-meal'&&!validSurvivalMealIngredients(ingredients)||bill.recipe==='fine-meal'&&!validFineMealIngredients(ingredients)||bill.recipe==='cook-fine-meal-bulk'&&!validFineMealBulkIngredients(ingredients)||bill.recipe==='vegetarian-fine-meal'&&!validVegetarianFineMealIngredients(ingredients)||bill.recipe==='cook-vegetarian-fine-meal-bulk'&&!validVegetarianFineMealBulkIngredients(ingredients)||bill.recipe==='carnivore-fine-meal'&&!validCarnivoreFineMealIngredients(ingredients)||bill.recipe==='cook-carnivore-fine-meal-bulk'&&!validCarnivoreFineMealBulkIngredients(ingredients)||bill.recipe==='lavish-meal'&&!validLavishMealIngredients(ingredients)||bill.recipe==='cook-lavish-meal-bulk'&&!validLavishMealBulkIngredients(ingredients)||bill.recipe==='vegetarian-lavish-meal'&&!validVegetarianLavishMealIngredients(ingredients)||bill.recipe==='cook-vegetarian-lavish-meal-bulk'&&!validVegetarianLavishMealBulkIngredients(ingredients)||bill.recipe==='cook-carnivore-lavish-meal'&&!validCarnivoreLavishMealIngredients(ingredients)||bill.recipe==='cook-carnivore-lavish-meal-bulk'&&!validCarnivoreLavishMealBulkIngredients(ingredients)||!validFlakIngredients(bill.recipe,ingredients)||!validAdvancedComponentIngredients(bill.recipe,ingredients))continue; // Try the next bill if its filters admit other ingredients.
       const source=ingredients.find(i=>i.stage==='source'),target=source?world.piles.find(p=>p.id===source.pileId)!.owner as Cell:spot;
-      return {station,priority:workPriority(pawn,billWork(bill)),target,path:source?routeToJob(world,target,reachable,true)!:toSpot,task:{...(bill.recipe!=='simple-meal'?{recipe:bill.recipe}:{}),stationId:station.id,billId:bill.id,spot,actionCell:{x:target.x,z:target.z},phase:'gather',ingredients,progress:0,productId:null,storageId:null}};
+      return {station,priority,target,path:source?routeToJob(world,target,reachable,true)!:toSpot,task:{...(bill.recipe!=='simple-meal'?{recipe:bill.recipe}:{}),stationId:station.id,billId:bill.id,spot,actionCell:{x:target.x,z:target.z},phase:'gather',ingredients,progress:0,productId:null,storageId:null}};
       }
     }
   }
