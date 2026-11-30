@@ -20,6 +20,11 @@ import type {NeedContext} from './needs.ts';
 
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 const settled=(w:World,p:Pawn)=>p.moveCooldown===0&&(p.motion?.end??0)<=w.tick;
+/** Formation takes the civil route at the next safe handoff. Keep the current
+ * edge and work owner until they can be released together. */
+export function stopGroupAdmissionRoute257(pawn:Pawn):void {
+ if(!pawn.draft&&pawn.path.length)pawn.path=[];
+}
 export const groupFreeHuman257=(p:Pawn):boolean=>isColonist(p)&&!p.prisoner&&!p.visitor&&(!p.worldAffiliation259||p.worldAffiliation259.hostFactionId===null&&p.worldAffiliation259.guestStatus==='Guest')&&p.state!=='dead'&&!p.health?.death;
 export const groupHumanMobile257=(p:Pawn):boolean=>p.state!=='dead'&&p.state!=='downed'&&!p.health?.death&&(!p.health||medicalStatus(p.health)==='mobile')&&pawnBody(p).capacities.moving>0;
 export const groupHumanHandler257=(p:Pawn):boolean=>groupFreeHuman257(p)&&groupHumanMobile257(p)&&pawnBody(p).capacities.manipulation>0;
@@ -85,7 +90,10 @@ export function releaseGroupHumanWork257(w:World,g:PreparingGroup,preflight:()=>
 
  const members=prep.releaseIds.map(id=>w.pawns.find(p=>p.id===id));
  if(members.some(p=>!p))return 'refused';
- if(members.some(p=>!settled(w,p!)))return 'waiting';
+ if(members.some(p=>!settled(w,p!))){
+  if(isCorePhysicalSchema297(w.schemaVersion))for(const p of members as Pawn[])stopGroupAdmissionRoute257(p);
+  return 'waiting';
+ }
  if(members.some(p=>groupHumanAdmissionReason257(w,p!)))return 'refused';
  const drops=planPawnDrops(w,new Set(prep.releaseIds));if(!drops)return 'refused';
  let party:ReturnType<typeof preparePartyRelease292>;try{party=preparePartyRelease292(w,new Set(g.memberIds),{finish:w.party292?.active!==undefined&&g.memberIds.includes(w.party292.active.organizerId)});}catch{return 'refused';}

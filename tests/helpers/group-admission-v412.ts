@@ -8,6 +8,7 @@ import {GroupCaravanPhysical256} from '../../src/sim/group-caravan-physical-256.
 import {createGroupCampaignGeometry256} from '../../src/sim/group-campaign-geometry-256.ts';
 import {createMedicalRecord,addResolvedInjury,medicalStatus} from '../../src/sim/injury-state.ts';
 import {addMaterial,refreshStock} from '../../src/sim/materials.ts';
+import {inHome} from '../../src/sim/repairs.ts';
 import {writeTestFileSync} from '../test-output.ts';
 import type {Command,World,Pawn,Cell} from '../../src/sim/types.ts';
 
@@ -18,7 +19,14 @@ export function harness(w=registryCamp()){
  const command=(c:Command)=>{const result=applyCommand(w,c,runtime);expect(result.ok,result.reason??JSON.stringify(c)).toBe(true);};
  const step=()=>stepWorld(w,1,undefined,runtime);
  const until=(predicate:()=>boolean,limit=1600)=>{for(let i=0;i<limit&&!predicate();i++)step();expect(predicate(),JSON.stringify({tick:w.tick,groups:w.worldGroups!.groups.map(r=>({id:r.state.id,phase:r.state.phase})),events:w.worldGroups!.events.slice(-3)})).toBe(true);};
- const start=(members:readonly Pawn[],quantity=4)=>{const food=map.piles.find(p=>p.item==='survival-meal'&&p.owner.type==='ground'&&p.quantity>=quantity);if(!food)throw Error('Declared finite rations absent');command({type:'group-start',originMapId:w.worldMaps!.rootMapId!,memberIds:members.map(p=>p.id),sources:[{pileId:food.id,quantity}],destination:52});return w.worldGroups!.selectedGroupId!;};
+ const start=(members:readonly Pawn[],quantity=4)=>{
+  const food=map.piles.find(p=>p.item==='survival-meal'&&p.owner.type==='ground'&&p.quantity>=quantity);
+  if(food?.owner.type!=='ground')throw Error('Declared finite rations absent');
+  const cell={x:food.owner.x,z:food.owner.z};
+  if(!inHome(map,cell.z*map.width+cell.x))command({type:'area',action:'home',from:cell,to:cell});
+  command({type:'group-start',originMapId:w.worldMaps!.rootMapId!,memberIds:members.map(p=>p.id),sources:[{pileId:food.id,quantity}],destination:52});
+  return w.worldGroups!.selectedGroupId!;
+ };
  return {w,map,runtime,command,step,until,start};
 }
 export type Harness=ReturnType<typeof harness>;

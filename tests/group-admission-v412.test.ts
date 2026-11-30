@@ -1,4 +1,6 @@
 import {expect,test} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {harness,carryingWork,downed,preparing,away,exact,resumed,contact,reachCarry} from './helpers/group-admission-v412.ts';
 import {preparedMap} from './helpers/world-maps-v255.ts';
@@ -17,13 +19,18 @@ import {damagePile} from '../src/sim/thing-damage.ts';
 
 test('real work cargo is acquired at contact; new formation waits for the captured edge before releasing all work and depositing locally',()=>{
  const f=carryingWork(),edge=structuredClone(f.p.motion),task=f.p.haul,orders=structuredClone(f.p.orders),cargoId=f.cargo.id,total=f.map.piles.filter(p=>p.item==='wood').reduce((n,p)=>n+p.quantity,0);
+ expect(f.p.path.length).toBeGreaterThan(0);
  exact(f.w,'01-work-held-before-command');const id=f.start([f.p]);
  expect(preparing(f,id).humanPreparation?.releaseIds).toContain(f.p.id);expect(f.p.haul).toBe(task);expect(f.p.motion).toEqual(edge);expect(f.p.orders).toEqual(orders);expect(f.cargo.owner.type).toBe('pawn');
+ expect(f.p.path).toEqual([]);
  exact(f.w,'01-intent-before-edge-end');
+ const replay=resumed(f.w);
  while(f.w.tick+1<edge!.end){f.step();expect(f.p.haul).toBe(task);expect(f.cargo.owner).toEqual({type:'pawn',pawnId:f.p.id});}
  f.until(()=>preparing(f,id).humanPreparation?.releaseIds.length===0,30);
  expect(f.p.haul).toBeNull();expect(f.p.orders).toEqual({active:null,queue:[]});expect(f.cargo.id).toBe(cargoId);expect(f.map.piles).toContain(f.cargo);expect(f.cargo.owner.type).toBe('ground');
  if(f.cargo.owner.type!=='ground')throw Error('Real work cargo was not deposited');expect(contact(f.cargo.owner,edge!.to)).toBe(true);
+ while(replay.w.tick<f.w.tick)replay.step();
+ expect(serializeCampaign(replay.w)).toBe(serializeCampaign(f.w));
  expect(f.map.piles.filter(p=>p.item==='wood').reduce((n,p)=>n+p.quantity,0)).toBe(total);exact(f.w,'01-work-released');
 });
 
@@ -83,13 +90,15 @@ test('fire, stun and a declared vomiting episode may consume the actor pass but 
 });
 
 test('strict old256 validates two maps and both historical groups before the scalar257 migration; no admission history is grafted',()=>{
- const f=harness(),other=preparedMap(f.w,52,'legacy-site',true),p=f.map.pawns[0]!,q=other.pawns[0]!;
- f.start([p]);f.command({type:'map-view',mapId:1});f.command({type:'group-start',originMapId:1,memberIds:[q.id],sources:[],destination:f.w.planet!.homeTile});
- // Declared historical shape at this unplayed gathering boundary only. This
- // is not a migration helper and never edits an archived/public fixture.
- const old=JSON.parse(serializeCampaign(f.w));old.schemaVersion=256;for(const r of old.worldGroups.groups){delete r.state.admission;delete r.state.humanPreparation;}
- const literal=JSON.stringify(old),groupBefore=structuredClone(old.worldGroups.groups),otherBefore=structuredClone(old.worldMaps.sites[1].map),loaded=deserializeCampaign(literal);
- expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);expect(loaded.worldGroups!.groups).toEqual(groupBefore);expect(loaded.worldMaps!.sites[1]!.map).toEqual(otherBefore);expect(JSON.parse(serializeCampaign(loaded))).toEqual({...old,schemaVersion:SCHEMA_VERSION});
+ // Real V256 formation commands after declaring two finite maps (f7ffb521).
+ const literal=gunzipSync(readFileSync(new URL('./fixtures/legacy-two-formations-256.json.gz',import.meta.url))).toString('utf8');
+ const old=JSON.parse(literal),loaded=deserializeCampaign(literal),next=deserializeCampaign(JSON.stringify({...old,schemaVersion:257}));
+ expect(old.schemaVersion).toBe(256);expect(old.worldGroups.groups).toHaveLength(2);expect(old.worldMaps.sites).toHaveLength(2);
+ expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
+ expect(serializeCampaign(loaded)).toBe(serializeCampaign(next));
+ expect(loaded.worldMaps!.sites.map(s=>[s.id,s.tile])).toEqual(old.worldMaps.sites.map((s:{id:number;tile:number})=>[s.id,s.tile]));
+ expect(loaded.worldGroups!.groups.map(g=>[g.originMapId,g.state.id,g.state.phase])).toEqual(old.worldGroups.groups.map((g:{originMapId:number;state:{id:number;phase:string}})=>[g.originMapId,g.state.id,g.state.phase]));
+ for(const {state} of loaded.worldGroups!.groups){expect('admission'in state).toBe(false);expect('humanPreparation'in state).toBe(false);}
  for(const mutate of [(r:typeof old)=>r.worldGroups.groups[0].state.admission={revision:1},(r:typeof old)=>r.worldGroups.groups[1].state.humanPreparation={revision:1,releaseIds:[],passengers:[]},(r:typeof old)=>r.worldMaps.sites[1].map.pawns[0].jobId=r.nextId+100,(r:typeof old)=>r.schemaVersion=SCHEMA_VERSION+1]){const bad=structuredClone(old);mutate(bad);expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();expect(serializeCampaign(loaded)).toBe(serializeCampaign(deserializeCampaign(literal)));}
  exact(loaded,'06-migrated-two-map-literal-groups');
 });

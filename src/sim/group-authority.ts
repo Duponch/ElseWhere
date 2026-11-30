@@ -8,7 +8,7 @@ import {estimateGroupTravel} from './group-travel-estimate.ts';
 import {regularGroupFreight258} from './group-freight-contract-258.ts';
 import {materialAllowedForPlayer256} from './material-permission-256.ts';
 import {captureCaravanSourceAccess298} from './caravan-source-access-298.ts';
-import {groupHumanAdmissionReason257,groupHasAdmission257,groupHumanHandler257,previewGroupHumanPreparation257,releaseGroupHumanPassengers257} from './group-human-admission-257.ts';
+import {groupHumanAdmissionReason257,groupHasAdmission257,groupHumanHandler257,previewGroupHumanPreparation257,releaseGroupHumanPassengers257,stopGroupAdmissionRoute257} from './group-human-admission-257.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import {groupCaravanUnitMass256} from './group-caravan-mass-256.ts';
@@ -244,6 +244,10 @@ export function applyGroupCommand(w:World,c:GroupCommand):CommandResult {
     // Formation has passed every preview. Its real position authority now
     // supersedes only this local job; the captured edge and goods stay owned.
     for(const a of p.loading.capture.animals??[])delete a.animalThermalRefuge288;
+    const releasing=p.humanPreparation?.releaseIds;
+    if(releasing?.length&&isCorePhysicalSchema297(w.schemaVersion))for(const member of p.loading.capture.members){
+      if(releasing.includes(member.id))stopGroupAdmissionRoute257(member);
+    }
     w.planet!.nextGroupId++;groupLog(w,'Le groupe se rassemble avant le chargement des provisions.');return {ok:true};
   }
   if(c.type==='group-cancel'){if(!w.group||away(w.group))return fail('Aucune préparation ou décharge à annuler.');cancelGroupPreparation(w);return {ok:true};}
