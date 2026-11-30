@@ -122,9 +122,14 @@ function birthdayAt(pawn:Pawn,years:number,c:HumanAgeContext):void {
 
 /** One biological tick per living actor and world tick. Chronological age also
  * follows the world clock after death, just as Core derives it from birth time. */
+import {advancePawnRecords408} from './native-history-408.ts';
+
 export function advanceHumanAges(world:World):void {
   if(world.schemaVersion<138)return;
-  for(const pawn of world.pawns)advanceHumanAge(world,pawn);
+  for(const pawn of world.pawns){
+    advanceHumanAge(world,pawn);
+    if(world.schemaVersion>=408)advancePawnRecords408(world,pawn);
+  }
 }
 /** The same confirmed-clock rule also serves a retained off-map person. */
 export function advanceHumanAge(world:World,pawn:Pawn):void {

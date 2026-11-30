@@ -21,15 +21,15 @@ function savedIdentity(n:XmlNode):TaleActor407 {
   for(const key of ['age','chronologicalAge'] as const){const age=num(n,key);if(number(age))result[key]=age;}
   return result;
 }
-function tale(n:XmlNode):Omit<Tale407,'id'>|undefined {
+function tale(n:XmlNode,version:number):Omit<Tale407,'id'>|undefined {
   const def=text(n,'def'),date=num(n,'date');if(!isCoreTale407(def)||!number(date))return undefined;
-  const source=num(n,'id'),headline=scalar(n,'customLabel',1200);
+  const source=num(n,'id')??(version>=408?0:undefined),artUses=num(n,'uses'),headline=scalar(n,'customLabel',1200);
   const actors=['pawnData','firstPawnData','secondPawnData'].flatMap(k=>{const p=child(n,k);return p?[savedIdentity(p)]:[];}).slice(0,2);
   const subjectNode=child(n,'defData'),d=subjectNode&&scalar(subjectNode,'defName'),type=subjectNode&&scalar(subjectNode,'defType');
   const thingNode=child(n,'thingData'),thingDef=thingNode&&scalar(thingNode,'thingDef');
   const uses=items(n,'uses').map(row=>label(row.text)).filter((v):v is string=>!!v).slice(0,256);
   const result:Omit<Tale407,'id'>={def,date,actors,...number(source)?{sourceId:source}:{},...headline?{label:headline}:{},
-    ...d?{subject:{def:d,...type?{type}:{}}}:{},...uses.length?{uses}:{}};
+    ...d?{subject:{def:d,...type?{type}:{}}}:{},...uses.length?{uses}:{},...version>=408&&number(artUses)&&artUses>0?{artUses408:artUses}:{}};
   if(thingNode&&thingDef){
     result.thing={def:thingDef};
     for(const [key,source] of [['reference','thingID'],['title','title'],['quality','quality'],['material','stuff']] as const){
@@ -66,7 +66,7 @@ export function importCoreHistory407(ctx:ImportContext):void {
     }
     return accepted.sort((a,b)=>a.date-b.date).map((v,i)=>({...v,id:i+1}));
   };
-  history.tales=gather(items(save.game,'taleManager/tales'),tale,HISTORIC_TALE_LIMIT_407,'Récit');
+  history.tales=gather(items(save.game,'taleManager/tales'),row=>tale(row,w.schemaVersion),HISTORIC_TALE_LIMIT_407,'Récit');
   for(const t of history.tales)notes.def('history',`Récit : ${t.def}`,'adapted','récit typé','Participants, événement et date disponibles conservés. Le moteur de grammaire de récit reste distinct.');
   const interaction=(n:XmlNode):Omit<PlayLog407,'id'>|undefined=>{
     const def=text(n,'intDef'),date=num(n,'ticksAbs'),source=num(n,'logID'),initiator=scalar(n,'initiator'),recipient=scalar(n,'recipient');

@@ -262,6 +262,7 @@ import { advanceSocial } from './social.ts';
 import { advanceHumanAges } from './human-age.ts';
 import { reconcileRepairs,advanceRepair } from './repairs.ts';
 import { advanceBreakdowns,reconcileBreakdownJobs,advanceBreakdownFix,retireBreakdownJob } from './breakdowns.ts';
+import {advanceHistoryGraphs408} from './native-history-408.ts';
 import { adoptColonyEconomy,sampleColonyEconomy,flushColonyLosses,advanceColonyAdaptation } from './colony-economy.ts';
 import {reconcileKidnapParticipant261} from './caravan-kidnap-261.ts';
 import { advanceRaids,enableRaids,exitRaider } from './raids.ts';
@@ -1413,6 +1414,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     const rawGlow=(p:Pawn)=>glowIgnoredByBlindPawn(world,p)?1:getLight().speedAt(p),workGlow=(p:Pawn)=>rawGlow(p)*workSpeedInspirationFactor360(p)*workSpeedGlobal361(p);
     advanceHumanAges(world);
     sampleColonyEconomy(world);
+    if(world.schemaVersion>=408)advanceHistoryGraphs408(world);
     advanceArrivals(world);advanceHeatwaves(world);advanceMiscIncidents(world);advanceSmallIncidents(world);advanceVisitors(world);advancePodRescues(world);advanceFluIncidents(world);
     advanceToxicFalloutEnvironment294(world);
     const beforeWeather=world.structures;

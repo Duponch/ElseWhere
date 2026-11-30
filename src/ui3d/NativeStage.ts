@@ -2606,14 +2606,14 @@ export class NativeStage {
       ctx.font=this.font('medium',true);ctx.fillStyle=ink;ctx.fillText(row.label,x,top+32,inner);
       ctx.font=this.font('small');ctx.fillStyle=NATIVE_INK.subtle;ctx.fillText(graph.sample,x,top+58,inner);
       if(graph.plot){
-        const {points,low,high,lastDay}=graph.plot;
+        const {points,low,high,firstDay,lastDay}=graph.plot;
         const left=x+52,right=x+inner-10,upper=top+98,lower=top+r.height-63,span=high-low||1;
         ctx.strokeStyle=NATIVE_INK.recordEdge;ctx.lineWidth=1;ctx.beginPath();
         ctx.moveTo(left,upper);ctx.lineTo(left,lower);ctx.lineTo(right,lower);ctx.stroke();
         const fmt=(v:number)=>v.toLocaleString('fr-FR',{maximumFractionDigits:2});
         ctx.fillStyle=NATIVE_INK.subtle;ctx.font=this.font('small');ctx.textAlign='right';
         ctx.fillText(fmt(high),left-7,upper+4,44);ctx.fillText(fmt(low),left-7,lower,44);
-        ctx.textAlign='left';ctx.fillText('Jour 1',left,lower+27);
+        ctx.textAlign='left';ctx.fillText('Jour '+fmt(firstDay),left,lower+27);
         ctx.textAlign='right';ctx.fillText('Jour '+fmt(lastDay),right,lower+27);
         ctx.textAlign='left';ctx.fillText('Dernier relevé · '+fmt(graph.total),x,top+r.height-14,inner);
         ctx.strokeStyle=nativeDarkInk()?'#a2cbb9':'#537768';ctx.lineWidth=2;ctx.beginPath();

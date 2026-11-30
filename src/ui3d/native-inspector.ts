@@ -1,3 +1,4 @@
+import {artDescription408} from '../sim/art-tales-408.ts';
 import {adjustedCount} from './native-quantity';
 import {MEDICAL_PARTS_405,isOrgan405,type OrganSite405} from '../sim/medical-parts-405';
 import {mortarOperator404} from '../sim/mortar-404';
@@ -886,12 +887,16 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     if (structure.material) rows.push(row('structure-material', 'Matériau', constructionMaterialLabel(structure.material)));
     if (structure.quality) rows.push(row('structure-quality', 'Qualité', structure.quality));
     const inscription=structure.art?.inscription391;
-    if(inscription?.title||inscription?.author){
+    if(inscription?.title||inscription?.author||world.schemaVersion>=408&&inscription?.taleRef){
       paneTabs.push({id:'art-inscription',label:'Art',hint:'Titre et signature de l’œuvre.',width:300,height:340,margin:10,
-        rows:()=>[
-          ...inscription.title?[row('art-title','Titre',inscription.title)]:[],
-          ...inscription.author?[row('art-author','Auteur',inscription.author)]:[],
-        ]});
+        rows:()=>{
+          const description=world.schemaVersion>=408?artDescription408(world.history407,inscription):undefined;
+          return [
+            ...inscription.title?[row('art-title','Titre',inscription.title)]:[],
+            ...inscription.author?[row('art-author','Auteur',inscription.author)]:[],
+            ...description?[row('art-description',description)]:[],
+          ];
+        }});
     }
     const definition = STRUCTURE_DEFINITIONS[structure.kind]; rows.push(row('structure-size', 'Encombrement', `${definition.width} × ${definition.depth} cases`), row('structure-movement', 'Passage', definition.blocksMovement ? 'Bloque le déplacement' : 'Ne bloque pas le déplacement'));
     if (use && stationRecipes(structure).length) paneTabs.push({ id: 'bills', label: 'Factures', hint: 'Les factures de ce poste de travail (ITab_Bills).', width: 420, height: 480, margin: 10, rows: () => billRows(world,structure) });

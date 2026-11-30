@@ -1,3 +1,4 @@
+import {QUEST_RECEIPT_LIMIT_408,validQuestReceipt408,type QuestReceipt408} from './quest-receipts-408.ts';
 import {campaignAuthority} from './secondary-site-context.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {CORE_RECORD_DEFS_407,isCoreInteraction407,isCoreTale407,isHistorySeriesKind407,type CoreInteraction407,type CoreTale407,type HistorySeriesKind407} from './history-core-defs-407.ts';
@@ -27,6 +28,7 @@ export interface Tale407 {
   subject?:{def:string;type?:string};
   thing?:{def:string;reference?:string;title?:string;quality?:string;material?:string};
   uses?:string[];
+  artUses408?:number;
 }
 export interface PlayLog407 {
   id:number;
@@ -40,7 +42,7 @@ export interface PlayLog407 {
   extras:string[];
   faction?:string;
 }
-export interface HistorySeries407 {def:HistorySeriesKind407;values:number[]}
+export interface HistorySeries407 {def:HistorySeriesKind407;values:number[];firstCore408?:number}
 export interface History407 {
   startAbsCore:number;
   tales:Tale407[];
@@ -48,13 +50,14 @@ export interface History407 {
   series:HistorySeries407[];
   /** Raw counters from the imported Core dossier, indexed by native actor id. */
   pawnRecords?:{actorId:number;values:number[]}[];
+  quests408?:QuestReceipt408[];
 }
-const empty=(startAbsCore:number):History407=>({startAbsCore,tales:[],playLog:[],series:[]});
+export const emptyHistory407=(startAbsCore:number):History407=>({startAbsCore,tales:[],playLog:[],series:[]});
 
 /** Use the campaign even when the event takes place on a different map. */
 export function appendResearchTale407(world:World,pawn:Pawn,project:string):void {
   if(world.schemaVersion<407)return;
-  const root=campaignAuthority(world),history=root.history407??empty(0),last=history.tales.at(-1);
+  const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
   const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
   if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;
   const tale:Tale407={id,date,def:'FinishedResearchProject',actors:[{name:pawn.name,reference:`Pawn_${pawn.id}`,kind:'Human'}],
@@ -64,7 +67,7 @@ export function appendResearchTale407(world:World,pawn:Pawn,project:string):void
 
 export function appendInteraction407(world:World,def:CoreInteraction407,a:Pawn,b:Pawn):void {
   if(world.schemaVersion<407)return;
-  const root=campaignAuthority(world),history=root.history407??empty(0),last=history.playLog.at(-1);
+  const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.playLog.at(-1);
   const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
   if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;
   const entry:PlayLog407={id,date,def,initiator:`Pawn_${a.id}`,recipient:`Pawn_${b.id}`,initiatorName:a.name,
@@ -100,8 +103,9 @@ function thing(v:unknown):boolean {
 }
 const identity=(v:Record<string,unknown>)=>integer(v.id,1)&&integer(v.date)
   &&(!Object.hasOwn(v,'sourceId')||integer(v.sourceId));
-function validTale(v:unknown):v is Tale407 {
-  return plain(v)&&fields(v,['id','date','def','sourceId','label','actors','subject','thing','uses'])&&identity(v)
+function validTale(v:unknown,version:number):v is Tale407 {
+  return plain(v)&&fields(v,['id','date','def','sourceId','label','actors','subject','thing','uses',...(version>=408?['artUses408']:[])])
+    &&(!Object.hasOwn(v,'artUses408')||integer(v.artUses408))&&identity(v)
     &&isCoreTale407(v.def)&&optionalText(v,'label',1200)&&dense(v.actors,2)&&v.actors.every(actor)
     &&(!Object.hasOwn(v,'subject')||subject(v.subject))&&(!Object.hasOwn(v,'thing')||thing(v.thing))
     &&(!Object.hasOwn(v,'uses')||dense(v.uses,256)&&v.uses.every(x=>txt(x)));
@@ -112,8 +116,9 @@ function validLog(v:unknown):v is PlayLog407 {
     &&['initiatorName','recipientName','faction'].every(k=>optionalText(v,k))
     &&dense(v.extras,32)&&v.extras.every(x=>txt(x));
 }
-function validSeries(v:unknown):v is HistorySeries407 {
-  return plain(v)&&fields(v,['def','values'])&&isHistorySeriesKind407(v.def)&&dense(v.values,HISTORY_SAMPLE_LIMIT_407)
+function validSeries(v:unknown,version:number):v is HistorySeries407 {
+  return plain(v)&&fields(v,version>=408?['def','values','firstCore408']:['def','values'])
+    &&(!Object.hasOwn(v,'firstCore408')||integer(v.firstCore408))&&isHistorySeriesKind407(v.def)&&dense(v.values,HISTORY_SAMPLE_LIMIT_407)
     &&v.values.length>0&&v.values.every(n=>typeof n==='number'&&Number.isFinite(n)&&Math.fround(n)===n);
 }
 export function validHistory407(input:object,version:number):boolean {
@@ -121,14 +126,16 @@ export function validHistory407(input:object,version:number):boolean {
   if(!d)return !('history407'in input);
   if(version<407||!d.enumerable||!Object.hasOwn(d,'value'))return false;
   const h=d.value as unknown;
-  if(!plain(h)||!fields(h,['startAbsCore','tales','playLog','series','pawnRecords'])||!integer(h.startAbsCore)
+  if(!plain(h)||!fields(h,['startAbsCore','tales','playLog','series','pawnRecords',...(version>=408?['quests408']:[])])||!integer(h.startAbsCore)
     ||!dense(h.tales,HISTORIC_TALE_LIMIT_407)||!dense(h.playLog,PLAY_LOG_LIMIT_407)||!dense(h.series,11))return false;
   const ordered=(values:readonly {id:number;date:number}[])=>values.every((v,i)=>i===0||v.id>values[i-1]!.id&&v.date>=values[i-1]!.date);
+  if(Object.hasOwn(h,'quests408')&&(!dense(h.quests408,QUEST_RECEIPT_LIMIT_408)||!h.quests408.every(validQuestReceipt408)
+    ||new Set(h.quests408.map(q=>q.id)).size!==h.quests408.length))return false;
   const records=h.pawnRecords;
   if(Object.hasOwn(h,'pawnRecords')&&(!dense(records,4096)||!records.every((r,i)=>plain(r)&&fields(r,['actorId','values'])
     &&integer(r.actorId,1)&&(i===0||r.actorId>(records[i-1] as {actorId:number}).actorId)
     &&dense(r.values,CORE_RECORD_DEFS_407.length)&&r.values.length===CORE_RECORD_DEFS_407.length
     &&r.values.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&Math.fround(n)===n))))return false;
-  return h.tales.every(validTale)&&ordered(h.tales)&&h.playLog.every(validLog)&&ordered(h.playLog)&&h.series.every(validSeries)
+  return h.tales.every(tale=>validTale(tale,version))&&ordered(h.tales)&&h.playLog.every(validLog)&&ordered(h.playLog)&&h.series.every(series=>validSeries(series,version))
     &&new Set(h.series.map(s=>s.def)).size===h.series.length;
 }

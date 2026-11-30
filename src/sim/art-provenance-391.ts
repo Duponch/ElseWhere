@@ -1,7 +1,7 @@
 export interface ArtInscription391 {
   title?:string;
   author?:string;
-  taleRef?:{seed:number;tale?:string};
+  taleRef?:{seed:number;tale?:string;nativeTale408?:number};
 }
 
 /** A native creation has an author identity and date. An inscription may
@@ -32,6 +32,7 @@ export function validArtProvenance(art:unknown,version:number,tick:number,nextId
   if(!plain(ink,['title','author','taleRef'])||Object.hasOwn(ink,'title')&&!validText(ink.title)||Object.hasOwn(ink,'author')&&!validText(ink.author))return false;
   if(!Object.hasOwn(ink,'taleRef'))return true;
   const reference=ink.taleRef;
-  return plain(reference,['seed','tale'])&&integer(reference.seed,0,2147483647)
+  return plain(reference,version>=408?['seed','tale','nativeTale408']:['seed','tale'])&&integer(reference.seed,0,2147483647)
+    &&(!Object.hasOwn(reference,'nativeTale408')||!Object.hasOwn(reference,'tale')&&integer(reference.nativeTale408,1,Number.MAX_SAFE_INTEGER))
     &&(!Object.hasOwn(reference,'tale')||typeof reference.tale==='string'&&/^Tale_\d{1,10}$/.test(reference.tale));
 }

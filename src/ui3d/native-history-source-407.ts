@@ -1,5 +1,6 @@
 import type {History407,HistorySeries407,PlayLog407,Tale407} from '../sim/history-407.ts';
-import {HISTORY_SERIES_407,type CoreInteraction407,type CoreTale407} from '../sim/history-core-defs-407.ts';
+import type {CoreInteraction407,CoreTale407} from '../sim/history-core-defs-407.ts';
+import {seriesTick408} from '../sim/native-history-408.ts';
 import type {NativeRow} from './native-contract.ts';
 
 type Plot407=NonNullable<NonNullable<NativeRow['historyGraph']>['plot']>;
@@ -8,9 +9,10 @@ export function recordedPlot407(series:HistorySeries407):Plot407 {
   const cached=plots407.get(series);
   if(cached)return cached;
   const values=series.values,last=values.length-1,points:Plot407['points'][number][]=[];
-  const span=Math.max(1,last),bucketSize=Math.max(1,Math.ceil(values.length/240));
+  const start=seriesTick408(series,0),end=seriesTick408(series,last);
+  const span=Math.max(1,end-start),bucketSize=Math.max(1,Math.ceil(values.length/240));
   let low=0,high=0;
-  const push=(i:number)=>points.push({t:i/span,value:values[i]!});
+  const push=(i:number)=>points.push({t:(seriesTick408(series,i)-start)/span,value:values[i]!});
   push(0);
   for(let first=0;first<=last;first+=bucketSize){
     let min=first,max=first;
@@ -22,7 +24,7 @@ export function recordedPlot407(series:HistorySeries407):Plot407 {
     for(const i of min===max?[min]:min<max?[min,max]:[max,min])if(i>0&&i<last)push(i);
   }
   if(last>0)push(last);
-  const plot={low,high,points,lastDay:1+last*HISTORY_SERIES_407[series.def].interval/60000};
+  const plot={low,high,points,firstDay:1+start/60000,lastDay:1+end/60000};
   plots407.set(series,plot);
   return plot;
 }

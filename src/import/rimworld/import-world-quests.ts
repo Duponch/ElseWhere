@@ -231,6 +231,27 @@ function importQuestCalendar(ctx:ImportContext,quests:readonly XmlNode[]):void {
 
 /** Cold conversion hook after the real source clock and faction/actor
  * namespaces are ready. Never reroll an actual reward or call a producer. */
+import {emptyHistory407} from '../../sim/history-407.ts';
+import {QUEST_RECEIPT_LIMIT_408,isQuestOutcome408,validQuestReceipt408,type QuestReceipt408} from '../../sim/quest-receipts-408.ts';
+
+function retainClosedQuest408(ctx:ImportContext,q:XmlNode,id:number,root:string,title:string):boolean {
+ if(ctx.w.schemaVersion<408||root==='?')return false;
+ const rawOutcome=text(q,'endOutcome'),body=text(q,'description')?.trim(),acceptedBy=text(q,'acceptedBy');
+ const receipt:QuestReceipt408={id,root:root.slice(0,200),title:title.trim().slice(0,300),
+  outcome:isQuestOutcome408(rawOutcome)?rawOutcome:'Unknown',
+  parts:items(q,'parts').flatMap(p=>p.attrs?.Class?[p.attrs.Class.slice(0,200)]:[]).slice(0,128),
+  ...body?{body:body.slice(0,8192)}:{},...acceptedBy&&acceptedBy!=='null'?{acceptedBy:acceptedBy.slice(0,200)}:{},
+  ...text(q,'hidden')==='True'?{hidden:true}:{}};
+ for(const [xml,key] of [['appearanceTick','appearanceCore'],['acceptanceTick','acceptanceCore'],['cleanupTick','cleanupCore']] as const){
+  const v=num(q,xml);if(v!==undefined&&Number.isSafeInteger(v)&&v>=0)receipt[key]=v;
+ }
+ const list=ctx.w.history407?.quests408;
+ if(!validQuestReceipt408(receipt)||list&&(list.length>=QUEST_RECEIPT_LIMIT_408||list.some(q=>q.id===id)))return false;
+ const history=ctx.w.history407??=emptyHistory407(Math.max(0,ctx.save.gameStartAbsTick));
+ (history.quests408??=[]).push(receipt);
+ return true;
+}
+
 export function importRwsWorldQuests(ctx:ImportContext):void {
  importFactionSnapshot(ctx);
  const {w,notes}=ctx,quests=sourceQuests(ctx),nodes=sourceWorldObjects(ctx).filter(n=>text(n,'def')!=='Settlement');
@@ -256,6 +277,10 @@ export function importRwsWorldQuests(ctx:ImportContext):void {
   const tradeError=!ended&&root==='TradeRequest'?importAcceptedTradeRequest(ctx,q):undefined;
   if(!ended&&root==='TradeRequest'&&!tradeError){
    notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Acceptation, échéance et récompense physique reprises. La carte est formulée par Elsewhere.');continue;
+  }
+  if(ended&&retainClosedQuest408(ctx,q,id,root,name)){
+   notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Dossier clôturé et dates disponibles conservés ; la clôture ne recrée aucune récompense consommée.');
+   continue;
   }
   const destination=text(partOfClass(q,'QuestPart_SpawnWorldObject'),'worldObject');
   const request=partOfClass(q,'QuestPart_InitiateTradeRequest'),requested=text(request,'requestedThingDef'),quantity=num(request,'requestedCount');

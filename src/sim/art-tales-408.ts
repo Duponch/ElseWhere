@@ -1,0 +1,76 @@
+import {ART_TALE_FACTS_408} from './art-tale-facts-408.ts';
+import type {ArtInscription391} from './art-provenance-391.ts';
+import type {History407,Tale407} from './history-407.ts';
+import {campaignAuthority} from './secondary-site-context.ts';
+import {effectiveCore297} from './core-phase-297.ts';
+import {GrammarDatabase,grammarResolve,grammarStringRule} from './verse-grammar.ts';
+import {VerseRand} from './verse-rand.ts';
+import type {Pawn,World} from './types.ts';
+
+const subjects:Partial<Record<Tale407['def'],string>>={
+  PlayedGame:'une partie',ReadBook:'une lecture',GaveBirth:'une naissance',TrainedAnimal:'un dressage',
+  CompletedLongCraftingProject:'la fin d’un long ouvrage',FinishedResearchProject:'une découverte',
+  Wounded:'une blessure',Downed:'une chute',AttendedParty:'une fête',
+  LandedInPod:'un atterrissage en capsule',TileSettled:'la fondation de la colonie',
+  CaravanRemoteMining:'une expédition minière',CaravanFormed:'le départ d’une caravane',
+};
+const literal=(s:string)=>s.replace(/[\[\]{}]/g,'').trim();
+const subject=(t:Tale407)=>literal(t.label??subjects[t.def]??t.def.replace(/([a-z])([A-Z])/g,'$1 $2'));
+const grammar=new GrammarDatabase([{defName:'GlobalUtility',include:[],rulePack:null}],
+  {worker:'LanguageWorker_French',isDefault:true});
+
+export function resolveArtTale408(history:History407,reference:NonNullable<ArtInscription391['taleRef']>):Tale407|undefined {
+  if(reference.nativeTale408!==undefined)return history.tales.find(t=>t.id===reference.nativeTale408);
+  const source=reference.tale===undefined?undefined:Number(reference.tale.slice(5));
+  return source===undefined?undefined:history.tales.find(t=>t.sourceId===source);
+}
+
+/** Reuse the RimWorld-style seeded rule resolver with original French text.
+ * The reference supplies the event and participants, never a new simulated event. */
+export function artDescription408(history:History407|undefined,ink:ArtInscription391|undefined):string|undefined {
+  const reference=ink?.taleRef;
+  if(!reference)return;
+  const tale=history&&resolveArtTale408(history,reference);
+  if(!tale&&(reference.tale!==undefined||reference.nativeTale408!==undefined))return;
+  const names=tale?.actors.map(a=>a.name??a.kind).filter((v):v is string=>!!v).map(literal)??[];
+  const rules=tale?[
+    grammarStringRule('description','[ouverture] [sujet][acteurs]. [composition]'),
+    grammarStringRule('ouverture','Cette œuvre évoque'),
+    grammarStringRule('ouverture','La composition prend pour sujet'),
+    grammarStringRule('sujet',subject(tale)),
+    grammarStringRule('acteurs',names.length?', avec '+names.join(' et '):''),
+    grammarStringRule('composition','Des plans superposés donnent du relief à la scène.'),
+    grammarStringRule('composition','La scène se détache d’un fond aux contours irréguliers.'),
+    grammarStringRule('composition','Des formes simples ramènent le regard vers le centre.'),
+  ]:[
+    grammarStringRule('description','Des formes serrées s’ouvrent autour d’un espace laissé libre.'),
+    grammarStringRule('description','Des volumes dissemblables trouvent leur équilibre sur un socle étroit.'),
+  ];
+  return grammarResolve(grammar,'description',{rules},new VerseRand(reference.seed));
+}
+
+/** TaleManager's colony-art draw uses a taleless branch, then the live tales
+ * weighted by age, base interest and reuse. Keep its stream with this artefact. */
+export function createArtInscription408(world:World,pawn:Pawn,objectId:number):ArtInscription391 {
+  const history=campaignAuthority(world).history407;
+  const random=new VerseRand((world.seed^Math.imul(objectId,0x9e3779b1)^Math.imul(pawn.id,0x85ebca6b))|0);
+  const now=(history?.startAbsCore??0)+effectiveCore297(world);
+  const eligible=history?.tales.flatMap(t=>{
+    const facts=ART_TALE_FACTS_408[t.def];
+    if(!facts)return [];
+    const life=Math.max(0,Math.floor((now-t.date)/60000)),expiry=facts[1];
+    const weight=Math.max(.01,facts[0]/(1+(t.artUses408??0)*3)*Math.max(0,1-life/expiry));
+    return [{t,weight}];
+  })??[];
+  let chosen:Tale407|undefined;
+  if(eligible.length&&random.value>=.25){
+    let remaining=random.value*eligible.reduce((n,e)=>n+e.weight,0);
+    chosen=eligible.find(e=>(remaining-=e.weight)<0)?.t;
+  }
+  const seed=random.range(0,2147483647);
+  if(chosen)chosen.artUses408=(chosen.artUses408??0)+1;
+  const name=pawn.name.trim().slice(0,256);
+  const title=chosen?subject(chosen):'Étude de formes';
+  return {title:(title[0]?.toLocaleUpperCase('fr-FR')??'')+title.slice(1,256),...name?{author:name}:{},
+    taleRef:{seed,...chosen?{nativeTale408:chosen.id}:{}}};
+}

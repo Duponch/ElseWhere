@@ -1,3 +1,4 @@
+import {createArtInscription408} from './art-tales-408.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import { artisticSkill, artWorkTotal, isArtRecipe } from './art-rules.ts';
 import { craftingQuality } from './crafting-quality.ts';
@@ -25,8 +26,9 @@ export function completeArtProduction(world: World,pawn: Pawn,task: CookingTask,
   if (!station || !bill || bill.suspended) return false;
   const random = {rng:world.rng};
   const quality = craftingQuality(artisticSkill(pawn).level,() => healthRandom(random),useInspiration360(world,pawn,'creativity'));
+  const inscription=world.schemaVersion>=408?createArtInscription408(world,pawn,world.nextId):undefined;
   const building: Structure = {id:world.nextId,kind:work.recipe,x:task.spot.x,z:task.spot.z,
-    orientation:0,footprint:'standard',material:work.material,quality,art:{authorId:pawn.id,createdAt:world.tick}};
+    orientation:0,footprint:'standard',material:work.material,quality,art:{authorId:pawn.id,createdAt:world.tick,...inscription?{inscription391:inscription}:{}}};
   world.piles = filterPileEntries(world.piles,p => p !== workpiece);
   world.packed.push({building,owner:{type:'pawn',pawnId:pawn.id}});
   world.nextId++;

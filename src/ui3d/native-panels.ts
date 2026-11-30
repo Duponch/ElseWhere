@@ -972,6 +972,16 @@ function questsPanel(state:NativeUiState):NativePage {
   if(site.kind==='peace-talks'){const facts=peaceTalksFacts293(source,site);add('peace-'+site.id,facts.active?'active':'history','Pourparlers diplomatiques',[{...row('peace-'+site.id,facts.title,facts.status,facts.destination+' '+facts.body,[narrativeButton('peace-'+site.id+'-world','Monde',()=>host?.panel('world'))]),presentation:'plain',compact:true}]);}
   const paid=nativePaidAiSiteFacts298(site,effectiveCore297(source));if(paid&&site.kind==='item-stash')add('paid-ai-site-'+site.id,site.closed?'history':'active','Informations de sites acquises',[{...row('paid-ai-site-'+site.id,paid.title,'Case '+site.tile+' · '+paid.status,paid.deadline+'. '+paid.detail,[narrativeButton('paid-ai-site-'+site.id+'-world','Inspecter sur le globe',async()=>{await host?.panel('world');focusNativePaidAiSite298(site.id);})]),presentation:'plain',compact:true},narrativeFact('paid-ai-site-'+site.id+'-risk','Risque',paid.risk)]);
  }
+ const questOutcome={Success:'Réussie',Fail:'Échouée',InvalidPreAcceptance:'Invalidée avant acceptation',Unknown:'Clôturée'} as const;
+ for(const q of source.history407?.quests408??[]){
+  if(q.hidden)continue;
+  const id='rws-quest-'+q.id,receiptRows=[narrativeFact(id,q.title,questOutcome[q.outcome])];
+  if(q.body)receiptRows.push(narrativeFact(id+'-description',q.body));
+  const day=(ticks:number)=>'Jour '+(1+Math.floor(ticks/60000));
+  if(q.appearanceCore!==undefined)receiptRows.push(narrativeFact(id+'-offer','Offre',day(q.appearanceCore)));
+  if(q.acceptanceCore!==undefined)receiptRows.push(narrativeFact(id+'-accepted','Acceptation',day(q.acceptanceCore)));
+  add(id,'history','Anciennes quêtes',receiptRows);
+ }
  add('arrivals','available','Arrivées et départs',nativeArrivalRows(state,host!),!state.world?.arrivals?.pending);
  const counts:Record<QuestTab,number>={available:0,active:0,history:0};
  for(const entry of entries)counts[entry.tab]++;
