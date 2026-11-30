@@ -48,7 +48,7 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_StoneBlocksMarble:'stone-blocks',Make_StoneBlocksSandstone:'stone-blocks',Make_StoneBlocksSlate:'stone-blocks',
  Make_Apparel_TribalA:'tribalwear',Make_Apparel_BasicShirt:'tshirt',Make_Apparel_CollarShirt:'shirt',Make_Apparel_Pants:'pants',
  Make_Apparel_Duster:'duster',Make_Apparel_Parka:'parka',Make_Apparel_Jacket:'jacket',Make_Apparel_Tuque:'tuque',
- Make_Apparel_CowboyHat:'cowboy-hat',Make_Apparel_BowlerHat:'bowler-hat',Make_Apparel_HatHood:'hood',Make_Apparel_TribalHeaddress:'tribal-headdress',Make_Apparel_ClothMask:'cloth-mask',
+ Make_Apparel_CowboyHat:'cowboy-hat',Make_Apparel_BowlerHat:'bowler-hat',Make_Apparel_HatHood:'hood',Make_Apparel_TribalHeaddress:'tribal-headdress',Make_Apparel_ClothMask:'cloth-mask',Make_Apparel_WarVeil:'war-veil',Make_Apparel_Robe:'robe',
  Make_Apparel_PlateArmor:'make-plate-armor',Make_Apparel_SimpleHelmet:'make-simple-helmet',
  Make_Apparel_AdvancedHelmet:'make-flak-helmet',Make_Apparel_FlakVest:'make-flak-vest',Make_Apparel_FlakPants:'make-flak-pants',
  Make_Apparel_ShieldBelt:'make-shield-belt',

@@ -80,7 +80,7 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   if(recipe==='make-emp-launcher'&&version<208)return false;
   if(recipe==='make-pump-shotgun'&&version<322)return false;
   if((recipe==='make-autopistol'||recipe==='make-machine-pistol')&&version<340)return false;
-  if(version<402&&isOrdnanceRecipe402(recipe))return false;
+  if(version<402&&(isOrdnanceRecipe402(recipe)||recipe==='war-veil'||recipe==='robe'))return false;
   if((isShellRecipe401(recipe)||isFirearmRecipe401(recipe))&&version<401)return false;
   if(isGunRecipe342(recipe)&&version<342)return false;
   if(recipe==='make-flak-pants'&&!isFlakPantsSchema375(version))return false;

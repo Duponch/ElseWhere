@@ -12,7 +12,7 @@ export const APPAREL_TRADE_MATERIAL_VALUES_279:Readonly<Record<ApparelMaterial,n
  devilstrand:DEVILSTRAND_FABRIC_358.marketValue,
  synthread:SPECIAL_TEXTILE_FACTS_383.synthread.marketValue,hyperweave:SPECIAL_TEXTILE_FACTS_383.hyperweave.marketValue,thrumbofur:SPECIAL_TEXTILE_FACTS_383.thrumbofur.marketValue,
 });
-export type OrdinaryApparelItem279=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|'devilstrand-tuque'|SpecialApparelItem383|ClothMaskItem|TribalHeaddressItem400;
+export type OrdinaryApparelItem279=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'|'war-veil'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|'devilstrand-tuque'|SpecialApparelItem383|ClothMaskItem|TribalHeaddressItem400|import('./apparel-definitions.ts').WarVeil402;
 export interface ApparelTradeProfile279 {
  readonly family:ApparelFamily;
  readonly material:ApparelMaterial;
@@ -31,6 +31,7 @@ const recipes:Readonly<Record<ApparelFamily,Readonly<{units:number;workCore:numb
  // Schema 353: Core CowboyHat 25 stuff and BowlerHat 20, both WorkToMake 1800.
  'cloth-mask':Object.freeze({units:10,workCore:800}),
   'tribal-headdress':Object.freeze({units:50,workCore:6000}),
+  'war-veil':Object.freeze({units:20,workCore:1400}),robe:Object.freeze({units:80,workCore:5000}),
   hood:Object.freeze({units:50,workCore:6000}),
  'cowboy-hat':Object.freeze({units:25,workCore:1800}),'bowler-hat':Object.freeze({units:20,workCore:1800}),
 });

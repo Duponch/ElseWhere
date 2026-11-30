@@ -499,7 +499,7 @@ export function resolveApparel(t:RwsThing):Resolved {
  let material=stuff&&!isDropped(stuff)?stuff.to.apparel:undefined;if(stuff&&!isDropped(stuff)&&stuff.adapt)notes.push(stuff.adapt);
  if(!material){notes.push(`Matière ${t.stuff??'inconnue'} absente pour ce vêtement : tissu.`);material='cloth';}
  const family=m.to.family;
- if((family==='tuque'||family==='cloth-mask')&&!['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand','synthread','hyperweave'].includes(material)){notes.push('Matière non textile pour ce couvre-chef : devient en tissu.');material='cloth';}
+ if((family==='tuque'||family==='cloth-mask'||family==='war-veil')&&!['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand','synthread','hyperweave'].includes(material)){notes.push('Matière non textile pour ce couvre-chef : devient en tissu.');material='cloth';}
  return {item:`${material}-${family}`,...notes.length?{note:notes.join(' ')}:{}};
 }
 export function resolveWeapon(t:RwsThing):Resolved {

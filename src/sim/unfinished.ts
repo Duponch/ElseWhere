@@ -87,7 +87,7 @@ export function validUnfinishedShape(p:Record<string,unknown>,version:number):bo
   const u=p.unfinished;
   if(version<72||!record(p.owner)||!['ground','pawn'].includes(String(p.owner.type))||p.quantity!==1||!record(u)||!isTailoring(u.recipe)||u.recipe==='cloth-mask'&&version<394||u.recipe==='tuque'&&version<245||(u.recipe==='tshirt'||u.recipe==='jacket')&&version<312||(u.recipe==='cowboy-hat'||u.recipe==='bowler-hat')&&version<353)return false;
   const recipe=u.recipe,legacy=version<90,units=PRODUCTION_RECIPES[recipe].units;
-  if(recipe==='tribal-headdress'&&version<400||recipe==='hood'&&version<399)return false;
+  if((recipe==='war-veil'||recipe==='robe')&&version<402||recipe==='tribal-headdress'&&version<400||recipe==='hood'&&version<399)return false;
   if(legacy)return (p.item==='unfinished-tribalwear'||version>=73&&p.item==='unfinished-shirt')
     &&Object.keys(u).every(k=>['recipe','authorId','progress','cloth','parts','billId'].includes(k))&&(version>=73||recipe==='tribalwear')&&p.item===unfinishedItem(recipe)
     &&u.cloth===units&&int(u.authorId,1)&&Array.isArray(u.parts)&&u.parts.length>0&&u.parts.length<=60&&u.parts.every(n=>int(n,1,60))&&u.parts.reduce((a:number,b:number)=>a+b,0)===u.cloth

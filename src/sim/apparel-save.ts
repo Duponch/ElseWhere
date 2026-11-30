@@ -1,3 +1,4 @@
+import {isNewGarment402} from './apparel-definitions.ts';
 import {validShieldState396} from './shield-belt-content-396.ts';
 import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {isGarmentItem312,isHatItem353} from './apparel-definitions.ts';
@@ -35,6 +36,7 @@ const capturedApparelCandidates=(version:number):MaterialPile[]=>{
   return out;
 };
 export function validApparelShape(p:Record<string,unknown>,version:number):boolean {
+  if(version<402&&isNewGarment402(p.item))return false;
   if(version<400&&typeof p.item==='string'&&p.item.endsWith('-tribal-headdress'))return false;
   if(version<399&&typeof p.item==='string'&&p.item.endsWith('-hood'))return false;
   if(p.kind!=='apparel')return p.apparel===undefined;

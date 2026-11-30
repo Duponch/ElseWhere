@@ -681,10 +681,10 @@ function validDomesticHealroot(resource:Resource,world:World|DynamicWorld):boole
 /** Sparse clinical transport guard. Full anatomy, permissions and possession
  * relations remain save-validator responsibilities. A dead dossier uses its
  * frozen medical tick; live anesthesia must follow the confirmed World tick. */
-function validSurgeryTransport(pawn:Pawn,world:Pick<World,'schemaVersion'|'tick'|'width'|'height'|'nextId'>):boolean {
+function validSurgeryTransport(pawn:Pawn,world:Pick<World,'schemaVersion'|'tick'|'width'|'height'|'nextId'>&Partial<Pick<World,'piles'>>):boolean {
   if(world.schemaVersion<179&&(Object.hasOwn(pawn,'surgery')||Object.hasOwn(pawn,'surgeryRequest')||pawn.health&&Object.hasOwn(pawn.health,'anesthetic')))return false;
   if(!validPawnSurgeryShape(pawn,world.schemaVersion,world))return false;
-  if(!validArtificialPartTransport(pawn,world.schemaVersion,world.tick))return false;
+  if(!validArtificialPartTransport(pawn,world.schemaVersion,world.tick,world))return false;
   const record=pawn.health;
   if(isMechanoidKind(record?.body))return false;
   if(record?.anesthetic===undefined)return true;

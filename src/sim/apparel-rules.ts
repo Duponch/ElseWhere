@@ -29,9 +29,9 @@ export interface ApparelState {
 }
 
 /** Every textile garment id is `${material}-${family}`. */
-const familyItems=(family:Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'>)=>Object.freeze(Object.fromEntries(APPAREL_MATERIALS.map(material=>[material,`${material}-${family}`]))) as Readonly<Record<ApparelMaterial,ApparelItem>>;
-const ITEM_BY_FAMILY: Readonly<Record<Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'>, Readonly<Record<ApparelMaterial, ApparelItem>>>> = Object.freeze({
-  tribalwear:familyItems('tribalwear'),shirt:familyItems('shirt'),pants:familyItems('pants'),duster:familyItems('duster'),parka:familyItems('parka'),tshirt:familyItems('tshirt'),jacket:familyItems('jacket'),
+const familyItems=(family:Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'|'war-veil'>)=>Object.freeze(Object.fromEntries(APPAREL_MATERIALS.map(material=>[material,`${material}-${family}`]))) as Readonly<Record<ApparelMaterial,ApparelItem>>;
+const ITEM_BY_FAMILY: Readonly<Record<Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'|'war-veil'>, Readonly<Record<ApparelMaterial, ApparelItem>>>> = Object.freeze({
+  robe:familyItems('robe'),tribalwear:familyItems('tribalwear'),shirt:familyItems('shirt'),pants:familyItems('pants'),duster:familyItems('duster'),parka:familyItems('parka'),tshirt:familyItems('tshirt'),jacket:familyItems('jacket'),
   'cowboy-hat':familyItems('cowboy-hat'),'bowler-hat':familyItems('bowler-hat'),hood:familyItems('hood'),
 });
 export function apparelItemFor(family:ApparelFamily,material:ApparelMaterial):ApparelItem {
@@ -48,6 +48,10 @@ export function apparelItemFor(family:ApparelFamily,material:ApparelMaterial):Ap
     if(!(CLOTH_MASK_MATERIALS as readonly string[]).includes(material))throw new RangeError('Tribal headdress requires fabric');
     return `${material}-tribal-headdress` as import('./apparel-definitions.ts').TribalHeaddressItem400;
   }
+  if(family==='war-veil'){
+    if(!(CLOTH_MASK_MATERIALS as readonly string[]).includes(material))throw new RangeError('War veil requires fabric');
+    return `${material}-war-veil` as import('./apparel-definitions.ts').WarVeil402;
+  }
   if(family==='cloth-mask'){
     if(!(CLOTH_MASK_MATERIALS as readonly string[]).includes(material))throw new RangeError('Face mask requires a fabric');
     return `${material}-cloth-mask` as ClothMaskItem;
@@ -55,7 +59,7 @@ export function apparelItemFor(family:ApparelFamily,material:ApparelMaterial):Ap
   return ITEM_BY_FAMILY[family][material];
 }
 export const isApparelMaterial=(value:unknown):value is ApparelMaterial=>typeof value==='string'&&APPAREL_MATERIALS.includes(value as ApparelMaterial);
-export const isApparelFamily=(value:unknown):value is ApparelFamily=>value==='tribal-headdress'||value==='cloth-mask'||value==='tuque'||APPAREL_FAMILIES.some(family=>family===value)||HAT_FAMILIES353.some(family=>family===value);
+export const isApparelFamily=(value:unknown):value is ApparelFamily=>value==='robe'||value==='war-veil'||value==='tribal-headdress'||value==='cloth-mask'||value==='tuque'||APPAREL_FAMILIES.some(family=>family===value)||HAT_FAMILIES353.some(family=>family===value);
 export const isApparelItem=(item:ItemId):item is ApparelItem=>Object.hasOwn(APPAREL,item);
 export const apparelDefinition=(pile:MaterialPile):ApparelDefinition=>APPAREL[pile.item as ApparelItem];
 export const apparelMaterial=(pile:Pick<MaterialPile,'item'|'apparel'>):ApparelMaterial|undefined=>pile.apparel?.material??APPAREL[pile.item as ApparelItem]?.material;

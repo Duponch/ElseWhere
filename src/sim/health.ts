@@ -25,9 +25,9 @@ import { carrierOf } from './rescue-state.ts';
 import { dropIncapacitatedEquipment } from './equipment-state.ts';
 import type { BodyAssessment } from './body-capacities.ts';
 import { advanceMedical } from './injury-evolution.ts';
-import { addResolvedInjury,createMedicalRecord,medicalStatus } from './injury-state.ts';
+import { addResolvedInjury,createMedicalRecord } from './injury-state.ts';
 import { notifyVisitorDeath389 } from './visitor-hostility-384.ts';
-import { pawnBody,medicallyStopped } from './health-rules.ts';
+import { equippedMedicalStatus402,pawnBody,medicallyStopped } from './health-rules.ts';
 import { interruptWork,retryInterruptedCargo } from './interrupted-cargo.ts';
 import type { BodyPartId } from './body-definition.ts';
 import type { InjuryKind } from './injury-rules.ts';
@@ -48,12 +48,15 @@ function announce(world:World,message:string):void {world.events.push({tick:worl
 export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),externalViolence=false,retainTravellingCargo=false,visitorDeathSource?:'collapse'|'unaffiliated'):void {
   if(!pawn.health)return;
   if(externalViolence)notifyKidnapLordHarm261(world,pawn);
+  let status=equippedMedicalStatus402(world,pawn,body);
   // Core CheckForStateChange (schema 320): a non-colony humanlike downed by
   // external violence dies with the population-intent chance.
   if(externalViolence&&pawn.state!=='downed'&&pawn.state!=='dead'&&!pawn.health.death&&deathOnDownedEligible320(world,pawn)
-    &&medicalStatus(pawn.health,body)==='downed'&&healthRandom(world)<deathOnDownedChance320(world))
+    &&status==='downed'&&healthRandom(world)<deathOnDownedChance320(world)){
     pawn.health.death={tick:medicalCivilTick271(pawn.health),cause:'downed'};
-  const status=medicalStatus(pawn.health,body);if(status==='dead')commitToxicDeath256(pawn.health,()=>healthRandom(world));
+    status='dead';
+  }
+  if(status==='dead')commitToxicDeath256(pawn.health,()=>healthRandom(world));
   if(status!=='mobile') {
     if(isCorePhysicalSchema297(Number(world.schemaVersion))&&pawn.state!==status)stopCapturedTravel297(world,pawn);
     if(pawn.state!==status||status==='dead'||!body.canBeAwake)cancelAlcoholSpatial265(pawn.health);
@@ -137,7 +140,7 @@ export function updatePawnHealth(world:World,pawn:Pawn,retainTravellingCargo=fal
       Object.assign(actualPawn,pawn);world.rng=privateRandom!.rng;pawn=actualPawn;
     }
     conditionFrontier?.commit();
-    if(withdrawal&&!record.death&&medicalStatus(record)==='mobile')commitWithdrawalMental398(world,pawn,withdrawal.crisis,withdrawal.chemical);
+    if(withdrawal&&!record.death&&equippedMedicalStatus402(world,pawn)==='mobile')commitWithdrawalMental398(world,pawn,withdrawal.crisis,withdrawal.chemical);
     for(const infection of record.infections?.cases??[])if(infection.id>=nextInfection)announce(world,`${pawn.name} souffre d’une infection : consultez Santé et organisez des soins réguliers.`);
   }
   const body=pawnBody(pawn);reconcilePawnHealth(world,pawn,body,false,retainTravellingCargo);

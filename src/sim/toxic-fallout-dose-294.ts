@@ -68,7 +68,8 @@ export function toxicFalloutExposure294(world:World,actor:Pawn|WildAnimal,spawne
  if(isRoofed(world,roofIndex(world,physical)))return;
  const environmentResistance='species'in actor
   ?isAnimalSpecies256(actor.species)?CORE_ANIMAL_DATA_256[actor.species].stats.ToxicEnvironmentResistance:0
-  :world.schemaVersion>=394&&wornPiles(world,actor.id).some(pile=>pile.item.endsWith('-cloth-mask')) ? .5 : 0;
+  :world.schemaVersion>=394?wornPiles(world,actor.id).reduce((total,pile)=>total+
+      (pile.item.endsWith('-cloth-mask')?.5:world.schemaVersion>=402&&pile.item.endsWith('-war-veil')?.35:0),0):0;
  const dose=toxicFalloutDose294(actor.id,toxicResistance256(actor),environmentResistance);
  if(dose===0)return;
  return {firstCore,lastCore,dose};

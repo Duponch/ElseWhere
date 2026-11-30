@@ -1,3 +1,4 @@
+import {isNewGarment402} from './apparel-definitions.ts';
 import {isBreachAxe402} from './breach-axe-402.ts';
 import {ordnance402} from './ordnance-402.ts';
 import {FIREARMS_401,isFirearm401} from './firearms-401.ts';
@@ -35,7 +36,7 @@ const FIXED:Readonly<Partial<Record<ItemId,number>>>=Object.freeze({
 });
 // Core Mass: BasicShirt 0.25 kg, Jacket 1.7 kg (schema 312).
 // Core Mass: CowboyHat and BowlerHat 0.14 kg (schema 353).
-const TEXTILE=Object.freeze({tribalwear:500,shirt:300,pants:500,duster:2000,parka:2000,tuque:70,tshirt:250,jacket:1700,'cowboy-hat':140,'bowler-hat':140,hood:100,'tribal-headdress':110,'cloth-mask':40});
+const TEXTILE=Object.freeze({tribalwear:500,shirt:300,pants:500,duster:2000,parka:2000,tuque:70,tshirt:250,jacket:1700,'cowboy-hat':140,'bowler-hat':140,hood:100,'tribal-headdress':110,'cloth-mask':40,'war-veil':80,robe:750});
 
 /** The delivered shirt is Core's CollarShirt, not the lighter BasicShirt.
  * Quality, HP and the seven represented stuffs do not alter these masses. */
@@ -71,6 +72,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(item==='pemmican'&&version<248)return undefined;
   if(item==='minified-tree')return version>=235?150000:undefined;if(item==='wood')return version>=235?400:undefined;
   if(version<400&&item.endsWith('-tribal-headdress'))return undefined;
+  if(version<402&&isNewGarment402(item))return undefined;
   if(item.endsWith('-cloth-mask')&&version<394)return undefined;
   if(item.endsWith('-tuque')&&version<245)return undefined;
   if(item==='shield-belt')return version>=396?3000:undefined;

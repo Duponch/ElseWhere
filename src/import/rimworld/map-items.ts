@@ -130,10 +130,10 @@ export const APPAREL_MAP:Readonly<Record<string,DefMapping<ApparelSpec>>>={
  Apparel_FlakVest:exact({item:'flak-vest'}),Apparel_FlakPants:exact({item:'flak-pants'}),Apparel_AdvancedHelmet:exact({item:'flak-helmet'}),
  Apparel_ArmorRecon:exact({item:'recon-armor'}),Apparel_ArmorHelmetRecon:exact({item:'recon-helmet'}),
  Apparel_FlakJacket:adapt({item:'flak-vest'},'Veste pare-éclats : devient un gilet pare-éclats.'),
- Apparel_Robe:drop('Robe : absente.'),Apparel_Cape:drop('Cape : absente.'),Apparel_TribalHeaddress:exact({family:'tribal-headdress'}),
+ Apparel_Robe:ap('robe'),Apparel_Cape:drop('Cape : absente.'),Apparel_TribalHeaddress:exact({family:'tribal-headdress'}),
  Apparel_FirefoampopPack:drop('Sac de mousse anti-incendie : absent.'),Apparel_PsychicInsanityLance:drop('Artefact psychique : absent.'),Apparel_PsychicShockLance:drop('Artefact psychique : absent.'),
  Apparel_ShieldBelt:exact({item:'shield-belt'}),Apparel_SmokepopBelt:drop('Ceinture fumigène : absente.'),
- Apparel_WarVeil:drop('Voile de guerre : absent.'),Apparel_WarMask:drop('Masque de guerre : absent.'),Apparel_Gunlink:drop('Gunlink : absent.'),
+ Apparel_WarVeil:ap('war-veil'),Apparel_WarMask:drop('Masque de guerre : absent.'),Apparel_Gunlink:drop('Gunlink : absent.'),
  Apparel_PowerArmor:exact({item:'marine-armor'}),Apparel_PowerArmorHelmet:exact({item:'marine-helmet'}),Apparel_HatHood:exact({family:'hood'}),
  Apparel_PsychicFoilHelmet:drop('Casque anti-psychique : absent.'),Apparel_ArmorMarineGrenadier:drop('Armure de grenadier : absente.'),
 };
