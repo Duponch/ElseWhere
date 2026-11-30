@@ -28,13 +28,13 @@ function fixture(){const w=deconstructionCamp();w.piles=[];w.packed=[];return {w
 test('six spear pigments reuse one authored pole on ground/cargo and preserve the ordinary rig cost',()=>{
  const plain=pawnGeometry(),old=pawnGeometry(true,true,true),spear=pawnGeometry(false,false,false,true),all=pawnGeometry(true,true,true,true),cargo=cargoGeometry();
  try{
-  expect(WEAPON_VISUALS).toHaveLength(4);expect(RESIDENT_WEAPON_VISUALS269.filter(v=>v.dye===SPEAR_DYE272)).toHaveLength(1);expect(SPEAR_PARTS272).toHaveLength(7);
-  expect(plain.getAttribute('position').count).toBe(3190);expect(old.getAttribute('position').count).toBe(4152);expect(spear.getAttribute('position').count).toBe(3442);expect(all.getAttribute('position').count).toBe(4404);
+  expect(WEAPON_VISUALS).toHaveLength(15);expect(RESIDENT_WEAPON_VISUALS269.filter(v=>v.dye===SPEAR_DYE272)).toHaveLength(1);expect(SPEAR_PARTS272).toHaveLength(7);
+  expect(plain.getAttribute('position').count).toBe(6048);expect(old.getAttribute('position').count).toBe(6972);expect(spear.getAttribute('position').count).toBe(6300);expect(all.getAttribute('position').count).toBe(7224);
   const dye=all.getAttribute('dye'),normals=all.getAttribute('normal');let count=0;for(let i=0;i<dye.count;i++)if(dye.getX(i)===SPEAR_DYE272){count++;expect(Math.hypot(normals.getX(i),normals.getY(i),normals.getZ(i))).toBeCloseTo(1,5);}expect(count).toBe(252);expect(Math.max(...all.index!.array)).toBeLessThan(dye.count);
   const ranges=cargo.userData.cargoRangesByKind as Record<number,CargoGeometryRange>,shapes=[];
   for(const item of SPEAR_ITEMS_272){
    expect(weaponVisual(item)?.dye).toBe(SPEAR_DYE272);expect(weaponVisual(item)?.parts[0]?.color).toBe(spearColor272(item));expect(itemGeometry(item)).toHaveLength(7);expect(ranges[itemCargoKind(item)]?.count).toBe(252);
-   expect(modelIconUrl(`item-${item}`)).toBe(`/assets/ui/elsewhere/pictograms-20261107/item-${item}.svg`);shapes.push(itemGeometry(item).map(({color,...part})=>part));
+   expect(modelIconUrl(`item-${item}`)).toBe(`/assets/ui/elsewhere/pictograms-20261107/item-${item}.svg`);shapes.push(itemGeometry(item).map(({color,surfaceDesign,...part})=>part));
   }
   for(const shape of shapes)expect(shape).toEqual(shapes[0]);expect(new Set(SPEAR_ITEMS_272.map(i=>weaponVisual(i)!.parts[0]!.color)).size).toBe(6);
   expect(itemGeometry('unfinished-spear')).toHaveLength(2);expect(ranges[itemCargoKind('unfinished-spear')]?.count).toBe(72);expect(modelIconUrl('item-unfinished-spear')).toBe('/assets/ui/elsewhere/pictograms-20261107/item-unfinished-spear.svg');
@@ -55,7 +55,7 @@ test.each([['spear','sword','armor','mace'],['mace','armor','sword','spear']] as
    layer.update(w,1,false);const current=layer.feedbackSource!;expect(current).not.toBe(geometries.at(-1));remember(current);for(const [name,attribute]of shared)expect(current.getAttribute(name),name).toBe(attribute);
    expect(mesh.material).toBe(material);expect(layer.group.children).toHaveLength(children);expect(current.instanceCount).toBe(1);
   }
-  const complete=layer.feedbackSource!;expect(complete.getAttribute('position').count).toBe(4404);
+  const complete=layer.feedbackSource!;expect(complete.getAttribute('position').count).toBe(4922);
   for(const item of SPEAR_ITEMS_272){w.piles=w.piles.filter(p=>p.owner.type!=='equipment');w.piles.push(weapon(w,item));layer.update(w,1,false);expect(layer.feedbackSource).toBe(complete);}
   expect([...disposals.values()]).toEqual(geometries.map(()=>0));
  }finally{layer.dispose();}
@@ -66,11 +66,11 @@ test('three confirmed spear gestures use direct/cached timelines while the body 
  const {w,p}=fixture(),detail=new AnimationDetail(),layer=new PawnLayer(undefined,detail),timeline=new MotionTimeline(),cache=new ActorAnimationCache(new AnimationDetail());cache.ensureCapacity(1);
  const camera=new OrthographicCamera(-22.5,22.5,22.5,-22.5,.1,1000);camera.position.set(0,20,20);camera.lookAt(0,0,0);camera.updateProjectionMatrix();let now=0;
  try{
-  for(const item of ['steel-spear','gold-spear'] as const)for(const enabled of [false,true])for(const [suffix,activity]of [['shaft-blunt',11],['shaft-poke',12],['point',13],['natural',0]] as const){
-   w.piles=[weapon(w,item)];detail.setSettings({enabled,nearPixels:96,farPixels:0,middleHz:12});const tool=(suffix==='natural'?'left-fist':`${item}-${suffix}`) as NonNullable<NonNullable<typeof p.melee>['strike']>['tool'];
+  for(const item of ['steel-spear','gold-spear'] as const)for(const [enabled,farPixels] of [[false,0],[true,0],[true,24]] as const)for(const [suffix,activity]of [['shaft-blunt',11],['shaft-poke',12],['point',13],['natural',0]] as const){
+   w.piles=[weapon(w,item)];detail.setSettings({enabled,nearPixels:96,farPixels,middleHz:12});const tool=(suffix==='natural'?'left-fist':`${item}-${suffix}`) as NonNullable<NonNullable<typeof p.melee>['strike']>['tool'];
    p.melee={order:null,strike:{atCore:w.tick*10,untilCore:w.tick*10+156,targetId:null,tool,outcome:'miss'}};const before=structuredClone(w);layer.update(w,1,now===0);const geometry=layer.feedbackSource!;
-   expect(geometry.getAttribute('aEquipment').getX(0)).toBe(7+(SPEAR_ITEMS_272.indexOf(item)+1)/8);expect(geometry.getAttribute('aMotion').getY(0)).toBe(activity);
-   timeline.adopt(w.tick,0,[],now,true);timeline.advance(now);layer.updateTravel(w,timeline);detail.beginFrame(now,camera,720,timeline.tick);layer.presentAnimations();expect(layer.animationCache.get(0,1,3)).toBe(enabled?1:0);if(enabled)expect(layer.animationCache.get(0,4,2)).toBe(activity);
+   expect(geometry.getAttribute('aEquipment').getX(0)).toBe(7+(SPEAR_ITEMS_272.indexOf(item)+1)/8+(activity?3/64:0));expect(geometry.getAttribute('aMotion').getY(0)).toBe(activity);
+   timeline.adopt(w.tick,0,[],now,true);timeline.advance(now);layer.updateTravel(w,timeline);detail.beginFrame(now,camera,720,timeline.tick);layer.presentAnimations();expect(layer.animationCache.get(0,1,3)).toBe(farPixels?1:0);if(farPixels)expect(layer.animationCache.get(0,4,2)).toBe(activity);
    const root={x:0,y:0,z:0,yaw:0},clock=w.tick/6+.125;samplePawnRig(cache,0,geometry,root,clock,clock);const body=Array.from({length:16},(_,j)=>Array.from({length:4},(_,k)=>cache.get(0,j+8,k)));
    geometry.getAttribute('aMotion').setY(0,0);samplePawnRig(cache,0,geometry,root,clock,clock);expect(Array.from({length:16},(_,j)=>Array.from({length:4},(_,k)=>cache.get(0,j+8,k)))).toEqual(body);
    expect(w).toEqual(before);now+=100;
