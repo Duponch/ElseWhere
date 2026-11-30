@@ -189,12 +189,13 @@ import { sterileMaterialsUnlocked } from '../sim/research.ts';
 import { validPlantLife } from '../sim/plant-life-save.ts';
 import { validCropBlight } from '../sim/plant-blight-save.ts';
 import { validDeepResearchTransport,validHospitalSupportTransport,validateResearch,validMedicineResearchTransport,validPenoxycylineResearchDomain337 } from '../sim/research-save.ts';
+import {DRUG_RECIPES_395,isDrugRecipe395,validDrugIngredients395} from '../sim/core-drugs-395.ts';
 import {isPenoxycyline337,isPenoxycylineRecipe337} from '../sim/penoxycyline-337.ts';
 import { validEmpStructureTransport,validEmpProductionTransport } from '../sim/emp-save.ts';
 import { validFluIncidents } from '../sim/flu-incidents-save.ts';
 import { validateMedicalRecord } from '../sim/injury-validation.ts';
 import { medicalStatus } from '../sim/injury-state.ts';
-import { productionWorkTotal,validMedicineIngredients } from '../sim/production-recipes.ts';
+import { PRODUCTION_RECIPES,productionWorkTotal,validMedicineIngredients } from '../sim/production-recipes.ts';
 import { productionWorkerQualified } from '../sim/machining.ts';
 import { cookingSpot,validBillSettings } from '../sim/cooking-bills.ts';
 import { validCookingOrder } from '../sim/player-cooking-save.ts';
@@ -935,21 +936,27 @@ function validMedicineTransport(world:World):boolean {
   const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
   const cell=(v:unknown)=>record(v)&&Object.keys(v).every(k=>k==='x'||k==='z')&&int(v.x,0,world.width-1)&&int(v.z,0,world.height-1);
   for(const station of [...world.structures,...world.packed.map(p=>p.building)])for(const bill of station.bills??[]){
+    if(isDrugRecipe395(bill.recipe)){
+      if(world.schemaVersion<395||station.kind!=='drug-lab'||!int(bill.id,1,world.nextId-1)||!validBillSettings(bill,bill.recipe,world.schemaVersion))return false;
+      continue;
+    }
     if(station.kind==='drug-lab'&&bill.recipe!=='make-medicine'&&!(isPenoxycyline337(world.schemaVersion)&&isPenoxycylineRecipe337(bill.recipe)))return false;
     if(bill.recipe==='make-medicine'&&(world.schemaVersion<206||station.kind!=='drug-lab'||!int(bill.id,1,world.nextId-1)||!validBillSettings(bill,'make-medicine',world.schemaVersion)))return false;
     if(isPenoxycylineRecipe337(bill.recipe)&&(!isPenoxycyline337(world.schemaVersion)||station.kind!=='drug-lab'||!int(bill.id,1,world.nextId-1)||!validBillSettings(bill,bill.recipe,world.schemaVersion)||
       !penoxyUnlocked&&!(world.developerTest381===true&&developerBillPlacement381(world,station,bill))))return false;
   }
   const taskValid=(value:unknown,pawn:Pawn,queued:boolean):boolean=>{
-    if(!record(value)||value.recipe!=='make-medicine')return true;
-    if(world.schemaVersion<206||Object.keys(value).some(k=>!['recipe','stationId','billId','spot','actionCell','phase','ingredients','progress','workTicks','productId','storageId','storageQuantity'].includes(k))
+    if(!record(value)||value.recipe!=='make-medicine'&&!isDrugRecipe395(value.recipe))return true;
+    const recipe=value.recipe,drug=isDrugRecipe395(recipe),units=PRODUCTION_RECIPES[recipe].units;
+    const product=drug?DRUG_RECIPES_395[recipe].product:'medicine';
+    if(world.schemaVersion<(drug?395:206)||Object.keys(value).some(k=>!['recipe','stationId','billId','spot','actionCell','phase','ingredients','progress','workTicks','productId','storageId','storageQuantity'].includes(k))
       ||!int(value.stationId,1,world.nextId-1)||!int(value.billId,1,world.nextId-1)||!cell(value.spot)||!cell(value.actionCell)
       ||typeof value.phase!=='string'||!['gather','work','output'].includes(value.phase)||queued&&value.phase!=='gather'
-      ||!int(value.progress,0,productionWorkTotal('make-medicine'))||!Array.isArray(value.ingredients)||value.ingredients.length>5
+      ||!int(value.progress,0,productionWorkTotal(recipe))||!Array.isArray(value.ingredients)||value.ingredients.length>(drug?units:5)
       ||value.workTicks!==undefined&&(value.phase!=='work'||!int(value.workTicks,1,Math.floor(Number.MAX_SAFE_INTEGER/1000)))
-      ||value.phase==='work'&&value.workTicks===undefined
-      ||value.storageQuantity!==undefined||!productionWorkerQualified(pawn,'make-medicine'))return false;
-    const station=world.structures.find(s=>s.id===value.stationId&&s.kind==='drug-lab'),bill=station?.bills?.find(b=>b.id===value.billId&&b.recipe==='make-medicine');
+      ||!drug&&value.phase==='work'&&value.workTicks===undefined
+      ||value.storageQuantity!==undefined||!productionWorkerQualified(pawn,recipe))return false;
+    const station=world.structures.find(s=>s.id===value.stationId&&s.kind==='drug-lab'),bill=station?.bills?.find(b=>b.id===value.billId&&b.recipe===recipe);
     if(!station||!bill||bill.suspended)return false;
     const spot=cookingSpot(station);
     if((value.spot as {x:number;z:number}).x!==spot.x||(value.spot as {x:number;z:number}).z!==spot.z)return false;
@@ -958,12 +965,12 @@ function validMedicineTransport(world:World):boolean {
     if(value.phase==='output'){
       const held=world.piles.filter(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id);
       return value.ingredients.length===0&&value.progress===0&&int(value.productId,1,world.nextId-1)
-        &&held.length===1&&held[0]!.id===value.productId&&held[0]!.item==='medicine'&&held[0]!.quantity===1
+        &&held.length===1&&held[0]!.id===value.productId&&held[0]!.item===product&&held[0]!.quantity===PRODUCTION_RECIPES[recipe].outputUnits
         &&(value.storageId===null||int(value.storageId,1,world.nextId-1)&&!!storageCellById(world,value.storageId));
     }
     if(value.productId!==null||value.storageId!==null||value.phase==='gather'&&value.progress!==0)return false;
     for(const part of value.ingredients)if(!record(part)||Object.keys(part).some(k=>!['pileId','item','quantity','stage','cell'].includes(k))
-      ||!int(part.pileId,1,world.nextId-1)||typeof part.item!=='string'||!int(part.quantity,1,3)||!cell(part.cell)
+      ||!int(part.pileId,1,world.nextId-1)||typeof part.item!=='string'||!int(part.quantity,1,units)||!cell(part.cell)
       ||typeof part.stage!=='string'||!['source','held','placed'].includes(part.stage)||queued&&part.stage==='held')return false;
     for(const part of value.ingredients){
       const pile=world.piles.find(p=>p.id===part.pileId);
@@ -975,7 +982,8 @@ function validMedicineTransport(world:World):boolean {
     }
     if(value.ingredients.filter(part=>part.stage==='held').length>1)return false;
     if(value.phase==='work'&&value.ingredients.some(part=>part.stage!=='placed'))return false;
-    return validMedicineIngredients('make-medicine',value.ingredients as {item:string;quantity:number}[]);
+    const parts=value.ingredients as {item:string;quantity:number}[];
+    return drug?validDrugIngredients395(recipe,parts):validMedicineIngredients(recipe,parts);
   };
   for(const pawn of world.pawns){
     if(!penoxyUnlocked&&isPenoxycylineRecipe337(pawn.cooking?.recipe))return false;

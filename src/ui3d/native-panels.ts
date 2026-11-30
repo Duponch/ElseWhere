@@ -1,3 +1,5 @@
+import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,type CoreDrug395} from '../sim/core-drugs-395';
+import {coreDrugPolicyOf395} from '../sim/alcohol-policy-265';
 import {journalPictogram} from '../ui/journal-events';
 import { storedPriority } from '../sim/work-types.ts';
 import {liveNativePage} from './native-page-refresh';
@@ -729,6 +731,9 @@ function foodEditor(id:number):void {
 function drugEditor(id:number):void {
  const policy=effectiveDrugPolicies265(currentWorld()).find(p=>p.id===id);if(!policy)throw Error('Cette politique n’existe plus.');
  let name=policy.name,beer:BeerPolicy265={...policy.beer};
+ const withCoreDrugs=currentWorld().schemaVersion>=395;
+ let selectedCoreDrug:CoreDrug395='go-juice';
+ const coreDrugs395=Object.fromEntries(CORE_DRUG_ITEMS_395.map(item=>[item,{...coreDrugPolicyOf395(policy,item)}])) as Record<CoreDrug395,BeerPolicy265>;
  const withAmbrosia=currentWorld().schemaVersion>=383;let ambrosia:BeerPolicy265={...ambrosiaPolicyOf383(policy)};
  const withPenoxycyline=isPenoxycyline337(currentWorld().schemaVersion);let penoxycyline:PenoxycylinePolicy337={...penoxycylinePolicyOf337(policy)};
  const penoxycylineNumbers:readonly [keyof Pick<PenoxycylinePolicy337,'daysFrequency'|'onlyIfMoodBelow'|'onlyIfJoyBelow'>,string,number,number,number][]=[['daysFrequency','Pénoxycyline : fréquence en jours',1,.1,25],['onlyIfMoodBelow','Pénoxycyline : seulement si humeur inférieure (%)',100,1,100],['onlyIfJoyBelow','Pénoxycyline : seulement si loisir inférieur (%)',100,1,100]];
@@ -744,12 +749,17 @@ function drugEditor(id:number):void {
    ...booleans.map(([key,label])=>row(`drug-ambrosia-${key}`,`Ambroisie : ${label}`,undefined,undefined,[button(`drug-ambrosia-${key}-toggle`,ambrosia[key]?'Oui':'Non',()=>{ambrosia={...ambrosia,[key]:!ambrosia[key]};open(make());},{active:ambrosia[key]})])),
    ...numbers.map(([key,label,scale,min,max]):NativeRow=>({id:`drug-ambrosia-${key}`,label:`Ambroisie : ${label}`,input:{value:String(ambrosia[key]*scale),kind:'number',onCommit:value=>{const n=Number(value);if(!Number.isFinite(n)||n<min||n>max||key==='takeToInventory'&&!Number.isInteger(n))throw Error(`Valeur attendue entre ${min} et ${max}.`);ambrosia={...ambrosia,[key]:n/scale};}}})),
   ]:[]),
+  ...(withCoreDrugs?[
+   row('drug-core','Drogues',undefined,undefined,CORE_DRUG_ITEMS_395.map(item=>button('drug-select-'+item,CORE_DRUGS_395[item].label,()=>{selectedCoreDrug=item;open(make());},{active:selectedCoreDrug===item}))),
+   ...booleans.map(([key,label])=>row('drug-core-'+key,label,undefined,undefined,[button('drug-core-'+key+'-toggle',coreDrugs395[selectedCoreDrug][key]?'Oui':'Non',()=>{const entry=coreDrugs395[selectedCoreDrug];entry[key]=!entry[key];open(make());},{active:coreDrugs395[selectedCoreDrug][key]})])),
+   ...numbers.filter(([key])=>key!=='takeToInventory').map(([key,label,scale,min,max]):NativeRow=>({id:'drug-core-'+key,label,input:{value:String(coreDrugs395[selectedCoreDrug][key]*scale),kind:'number',onCommit:value=>{const n=Number(value);if(!Number.isFinite(n)||n<min||n>max)throw Error('Valeur hors limites.');coreDrugs395[selectedCoreDrug][key]=n/scale;}}})),
+  ]:[]),
   ...(withPenoxycyline?[
    row('drug-penoxycyline','Substance','Pénoxycyline','Médicament préventif : une dose protège environ 5,5 jours du paludisme, de la maladie du sommeil et de la peste. Le jeu de base conseille une prise tous les cinq jours ; la politique par défaut ne la programme pas.'),
    row('drug-penoxycyline-scheduled','Pénoxycyline : prise programmée',undefined,undefined,[button('drug-penoxycyline-scheduled-toggle',penoxycyline.allowScheduled?'Oui':'Non',()=>{penoxycyline={...penoxycyline,allowScheduled:!penoxycyline.allowScheduled};open(make());},{active:penoxycyline.allowScheduled})]),
    ...penoxycylineNumbers.map(([key,label,scale,min,max]):NativeRow=>({id:`drug-penoxycyline-${key}`,label,input:{value:String(penoxycyline[key]*scale),kind:'number',onCommit:value=>{const n=Number(value);if(!Number.isFinite(n)||n<min||n>max)throw Error(`Valeur attendue entre ${min} et ${max}.`);penoxycyline={...penoxycyline,[key]:n/scale};}}})),
   ]:[]),
- ],[button('drug-apply','Appliquer',async()=>{await send({type:'drug-policy-update',policyId:id,name,beer:{...beer},...(withAmbrosia?{ambrosia383:{...ambrosia}}:{}),...(withPenoxycyline?{penoxycyline337:{...penoxycyline}}:{})});back();}),button('drug-copy','Dupliquer',()=>inputPage(`drug-copy-${id}`,'Dupliquer',`${name} copie`,value=>send({type:'drug-policy-create',name:value,copyFromId:id}))),button('drug-default','Choisir par défaut',async()=>{await send({type:'drug-policy-default',policyId:id});back();}),button('drug-delete','Supprimer',()=>confirm(`drug-delete-${id}`,'Supprimer cette politique ?',policy.name,()=>send({type:'drug-policy-delete',policyId:id})))]),'drug-apply');
+ ],[button('drug-apply','Appliquer',async()=>{await send({type:'drug-policy-update',policyId:id,name,beer:{...beer},...(withCoreDrugs?{coreDrugs395}:{}),...(withAmbrosia?{ambrosia383:{...ambrosia}}:{}),...(withPenoxycyline?{penoxycyline337:{...penoxycyline}}:{})});back();}),button('drug-copy','Dupliquer',()=>inputPage(`drug-copy-${id}`,'Dupliquer',`${name} copie`,value=>send({type:'drug-policy-create',name:value,copyFromId:id}))),button('drug-default','Choisir par défaut',async()=>{await send({type:'drug-policy-default',policyId:id});back();}),button('drug-delete','Supprimer',()=>confirm(`drug-delete-${id}`,'Supprimer cette politique ?',policy.name,()=>send({type:'drug-policy-delete',policyId:id})))]),'drug-apply');
  open(make());
 }
 function apparelEditor(id:number):void {

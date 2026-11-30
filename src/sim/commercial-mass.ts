@@ -1,3 +1,4 @@
+import {CORE_DRUGS_395,isCoreDrug395} from './core-drugs-395.ts';
 import {isPenoxycyline337} from './penoxycyline-337.ts';
 import {BOW_FACTS_326} from './bows-326.ts';
 import {BLOWBACK_FACTS_340} from './blowback-340.ts';
@@ -49,6 +50,8 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(version<256&&isCoreStartingApparel256(item))return undefined;
   // Schema 337: Core Penoxycyline weighs 0.005 kg.
   if(item==='ambrosia'||item==='dye')return version>=382?(item==='ambrosia'?100:300):undefined;
+  if(isCoreDrug395(item))return version>=395?CORE_DRUGS_395[item].grams:undefined;
+  if(item==='psychoid-leaves')return version>=395?30:undefined;
   if(item==='penoxycyline')return isPenoxycyline337(version)?5:undefined;
   if(item==='hops'||item==='wort'||item==='beer')return version>=265?(item==='hops'?30:item==='wort'?800:300):undefined;
   if(item==='jade')return version>=256?500:undefined;

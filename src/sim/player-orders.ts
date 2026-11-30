@@ -1,3 +1,4 @@
+import {isCoreDrug395} from './core-drugs-395.ts';
 import {pileById} from './pile-identity-directory.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {factionCommsTask298} from './faction-comms-state-298.ts';
@@ -142,7 +143,7 @@ export function queryOrderOptions(world:World,pawnId:number,cell:Cell,queue=fals
     if(!reason&&!planAncientCasketRelease256(world,casket).ok)reason='Le contenu de cette capsule ne peut pas encore être libéré.';
     options.push({jobId:0,openCasketId:casket.id,label:'Ouvrir la capsule ancienne',enabled:!reason,...reason?{reason}:{}});
   }
-  for(const food of piles)if(food.kind==='food'||isSchema265OrLater(world.schemaVersion)&&food.kind==='beer'&&food.item==='beer'||world.schemaVersion>=383&&food.kind==='drug'&&food.item==='ambrosia'){
+  for(const food of piles)if(food.kind==='food'||isSchema265OrLater(world.schemaVersion)&&food.kind==='beer'&&food.item==='beer'||world.schemaVersion>=383&&food.kind==='drug'&&(food.item==='ambrosia'||world.schemaVersion>=395&&isCoreDrug395(food.item))){
     const reason=queue&&world.schemaVersion<378?'La consommation directe ne peut pas être mise en file.':consumeReason(world,pawn,food)??(!consumeProposal(world,pawn,food)?'Aucun accès libre au contact de cette nourriture.':undefined);
     options.push({jobId:0,consumePileId:food.id,label:(food.kind==='beer'?'Boire ':'Consommer ')+ITEM_DEFINITIONS[food.item].label,enabled:!reason,warnings:consumeWarnings(world,pawn,food),...reason?{reason}:{}});
   }

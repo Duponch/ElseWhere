@@ -16,6 +16,7 @@ import { DEVILSTRAND_PLANT_358 } from './devilstrand-358.ts';
 import {isDeadStump382} from './native-special-plants-382.ts';
 
 export const PLANT_DEFINITIONS = Object.freeze({
+  psychoid:{label:'Psychoïde',growDays:9,minFertility:.5,sensitivity:.4,afterHarvest:0,yield:8},
   tinctoria:{label:'Tinctoria',growDays:2,minFertility:.7,sensitivity:1,afterHarvest:0,yield:1},
   hops:{label:'Houblon',growDays:5,minFertility:.7,sensitivity:.7,afterHarvest:0,yield:8},
   // Schema 358: Core Plant_Devilstrand (growDays 22.5, fertilityMin 0.5, sensitivity 1, yield 6).
@@ -30,7 +31,7 @@ export const PLANT_DEFINITIONS = Object.freeze({
 });
 export const isPlant = (plant: Resource): boolean => plant.species!==undefined || plant.kind === 'berries' || isCropKind(plant.kind);
 export const isCrop = (plant: Pick<Resource,'kind'>): plant is Pick<Resource,'kind'>&{kind:CropKind} => isCropKind(plant.kind);
-export const harvestProductLabel = (plant:Resource):string => plant.kind==='tinctoria'?'teinture':plant.species?FLORA_DEFINITIONS[plant.species].product==='wood'?'bois':FLORA_DEFINITIONS[plant.species].product==='agave-fruit'?'agave':FLORA_DEFINITIONS[plant.species].product==='berries'?'baies':FLORA_DEFINITIONS[plant.species].product==='herbal-medicine'?'dose de médicament à base de plantes':FLORA_DEFINITIONS[plant.species].label:
+export const harvestProductLabel = (plant:Resource):string => plant.kind==='psychoid'?'feuilles de psychoïde':plant.kind==='tinctoria'?'teinture':plant.species?FLORA_DEFINITIONS[plant.species].product==='wood'?'bois':FLORA_DEFINITIONS[plant.species].product==='agave-fruit'?'agave':FLORA_DEFINITIONS[plant.species].product==='berries'?'baies':FLORA_DEFINITIONS[plant.species].product==='herbal-medicine'?'dose de médicament à base de plantes':FLORA_DEFINITIONS[plant.species].label:
   plant.kind==='tree'?'bois':plant.kind==='hops'?'houblon':plant.kind==='devilstrand'?'soie du diable':plant.kind==='haygrass'?'foin':plant.kind==='healroot'?'dose de médicament à base de plantes':plant.kind==='cotton'?'tissu':plant.kind==='rice'?'riz':plant.kind==='potato'?'pommes de terre':plant.kind==='corn'?'maïs':'baies';
 
 export const BERRY_GROW_DAYS = 6;

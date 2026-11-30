@@ -25,6 +25,7 @@ export interface MedicalRecord {
    * clinical active time. Absent retains the historical identity clock. */
   civilTick271?:number;
   /** Prospective only, created by an actually ingested beer in schema265. */
+  drugs395?:import('./drug-clinical-395.ts').DrugClinical395;
   alcohol?:import('./alcohol-state-265.ts').AlcoholState265;
   /** Native AmbrosiaHigh / AmbrosiaTolerance, independent of alcohol. */
   ambrosia382?:import('./ambrosia-clinical-382.ts').AmbrosiaClinical382;
@@ -69,7 +70,7 @@ export interface MedicalRecord {
   malnutrition?:number;
   infections?:InfectionState;
   /** An unrecorded date uses the observation tick for the frozen clinical record. */
-  death?:{tick:number;cause:'execution'|'blood-loss'|'vital-failure'|'trauma'|'heatstroke'|'hypothermia'|'downed'|'infection'|'malnutrition'|'flu'|'malaria'|'plague'|'sleeping-sickness'|'heart-artery-blockage'|'heart-attack'|'toxic-buildup'|'scaria'|'unrecorded';dateUnrecorded391?:true};
+  death?:{tick:number;cause:'execution'|'blood-loss'|'vital-failure'|'trauma'|'heatstroke'|'hypothermia'|'downed'|'infection'|'malnutrition'|'flu'|'malaria'|'plague'|'sleeping-sickness'|'heart-artery-blockage'|'heart-attack'|'toxic-buildup'|'drug-overdose'|'scaria'|'unrecorded';dateUnrecorded391?:true};
 }
 export interface MedicalContext {
   /** Civil endpoint of this unsuspended interval; never includes a held gap. */

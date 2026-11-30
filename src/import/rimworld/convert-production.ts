@@ -59,6 +59,8 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_Gun_BoltActionRifle:'make-bolt-action-rifle',Make_Gun_PumpShotgun:'make-pump-shotgun',Make_Gun_ChainShotgun:'make-chain-shotgun',
  Make_Gun_HeavySMG:'make-heavy-smg',Make_Gun_LMG:'make-lmg',Make_Gun_AssaultRifle:'make-assault-rifle',Make_Gun_SniperRifle:'make-sniper-rifle',Make_Gun_EmpLauncher:'make-emp-launcher',
  Make_SimpleProstheticArm:'make-prosthetic-arm',Make_SimpleProstheticLeg:'make-prosthetic-leg',Make_BionicLeg:'make-bionic-leg',Make_BionicEye:'make-bionic-eye',Make_BionicHeart:'make-bionic-heart',Make_BionicArm:'make-bionic-arm',Make_BionicSpine:'make-bionic-spine',Make_BionicStomach:'make-bionic-stomach',Make_BionicEar:'make-bionic-ear',Make_BionicJaw:'make-bionic-jaw',Make_BionicTongue:'make-bionic-tongue',
+ Make_GoJuice:'make-go-juice',Make_Yayo:'make-yayo',Make_Flake:'make-flake',
+ Make_GoJuiceBulk:'make-go-juice-bulk',Make_YayoBulk:'make-yayo-bulk',Make_FlakeBulk:'make-flake-bulk',
  Make_Penoxycyline:'make-penoxycyline',Make_PenoxycylineBulk:'make-penoxycyline-bulk',
  Make_ComponentIndustrial:'make-component',Make_ComponentSpacer:'make-advanced-component',
  Make_MedicineIndustrial:'make-medicine',Make_MedicineIndustrialBulk:'make-medicine',

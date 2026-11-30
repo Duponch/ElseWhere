@@ -1,3 +1,4 @@
+import {isCoreDrug395} from './core-drugs-395.ts';
 import {APPAREL} from './apparel-definitions.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import type {ApparelItem} from './apparel-definitions.ts';
@@ -69,6 +70,7 @@ export interface PileIndex {
   /** Chemical source identity only. Quantity and accessibility stay live. */
   readonly beerPiles:readonly MaterialPile[];
   readonly ambrosiaPiles:readonly MaterialPile[];
+  readonly coreDrugPiles395?:readonly MaterialPile[];
   readonly joyFoodPiles394:readonly MaterialPile[];
 }
 interface Entry extends PileIndex {
@@ -76,6 +78,7 @@ interface Entry extends PileIndex {
   generation:number;epoch:number;length:number;first:MaterialPile|undefined;last:MaterialPile|undefined;groundOutside:number;
   readonly groundAt:Map<number,MaterialPile[]>;readonly groundChunks:MaterialPile[];readonly groundMaterialFloors:MaterialPile[];readonly groundSlag:MaterialPile[];
   readonly wornOffsets:Map<number,number>;readonly undefinedWorn:Set<number>;readonly worn:Map<number,MaterialPile[]>;readonly equipment:Map<number,MaterialPile>;
+  coreDrugPiles395?:MaterialPile[];
   readonly beerPiles:MaterialPile[];readonly ambrosiaPiles:MaterialPile[];
   readonly joyFoodPiles394:MaterialPile[];
   /** pile, owner, kind, item of each indexed pile, in array order. */
@@ -115,7 +118,7 @@ function add(e:Entry,piles:readonly MaterialPile[],from:number):void {
   const joyFoodAvailable=version>=394;
   for(let n=piles.length,k=from;k<n;k++){
     const p=piles[k]!,owner=p.owner;seen.push(p,owner,p.kind,p.item);
-    if(version>=383){if(p.kind==='beer'&&p.item==='beer')beerPiles.push(p);else if(p.kind==='drug'&&p.item==='ambrosia')ambrosiaPiles.push(p);}
+    if(version>=383){if(p.kind==='beer'&&p.item==='beer')beerPiles.push(p);else if(p.kind==='drug'){if(p.item==='ambrosia')ambrosiaPiles.push(p);else if(version>=395&&isCoreDrug395(p.item))(e.coreDrugPiles395??=[]).push(p);}}
     if(joyFoodAvailable&&p.kind==='food'&&(p.item==='insect-jelly'||p.item==='chocolate'))joyFoodPiles394.push(p);
     if(owner.type==='ground'){
       const chunk=version>=28&&p.kind==='chunk',floor=materialFloorPile(version,p.kind);
@@ -187,6 +190,15 @@ export function recreationFoodPiles394(world:World):readonly MaterialPile[]{
  if(indexed&&(indexed.length!==scanned.length||indexed.some((p,i)=>p!==scanned[i])))pileIndexMismatch('joy food source');
  return scanned;
 }
+const EMPTY_DRUG_PILES_395:readonly MaterialPile[]=Object.freeze([]);
+export function coreDrugPiles395(world:World):readonly MaterialPile[]{
+  const index=pileIndex(world),indexed=index?.coreDrugPiles395??EMPTY_DRUG_PILES_395;
+  if(index&&!verifyPileIndex)return indexed;
+  const scanned=world.piles.filter(p=>p.kind==='drug'&&isCoreDrug395(p.item));
+  if(index&&(indexed.length!==scanned.length||indexed.some((p,i)=>p!==scanned[i])))pileIndexMismatch('Core drug sources');
+  return scanned;
+}
+
 /** Shared exact index for the chemical decision owners. Outside a scope, an
  * arbitrary caller remains free to replace pile identities without a mark. */
 export function chemicalPiles383(world:World,item:'beer'|'ambrosia'):readonly MaterialPile[]{

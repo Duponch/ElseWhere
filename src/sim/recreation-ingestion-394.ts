@@ -1,3 +1,6 @@
+import {isCoreDrug395,type DrugIntake395} from './core-drugs-395.ts';
+import {coreDrugPolicyOf395} from './alcohol-policy-265.ts';
+import {coreDrugPiles395} from './pile-index.ts';
 import {allowedAreaAllows} from './allowed-area-state.ts';
 import {createSelfFoodAccessibilityQuery379,selfAllowedFood} from './prison-food.ts';
 import type {FoodItemId} from './food-policy.ts';
@@ -45,16 +48,17 @@ export function joyFoodSources394(world:World,pawn:Pawn):readonly MaterialPile[]
 export function chemicalJoySources394(world:World,pawn:Pawn):readonly MaterialPile[]|undefined {
  if(world.schemaVersion<394||pawn.recreation.bored.chemical)return;
  const beers=chemicalPiles383(world,'beer'),fruit=chemicalPiles383(world,'ambrosia');
- if(!beers.length&&!fruit.length||!isColonist(pawn)||pawn.prisoner||pawn.visitor||pawn.raid||pawn.podRescue||pawn.draft||pawn.mental?.crisis||!chemicalJoyWeight394(pawn))return;
+ const drugs=world.schemaVersion>=395?coreDrugPiles395(world):[];
+ if(!beers.length&&!fruit.length&&!drugs.length||!isColonist(pawn)||pawn.prisoner||pawn.visitor||pawn.raid||pawn.podRescue||pawn.draft||pawn.mental?.crisis||!chemicalJoyWeight394(pawn))return;
  const policy=drugPolicyFor265(world,pawn),trait=chemicalDesireDegree392(pawn)>0;
- const eligible=[...trait||policy.beer.allowedForJoy?beers:[],...trait||ambrosiaPolicyOf383(policy).allowedForJoy?fruit:[]];
+ const eligible=[...trait||policy.beer.allowedForJoy?beers:[],...trait||ambrosiaPolicyOf383(policy).allowedForJoy?fruit:[],...drugs.filter(p=>isCoreDrug395(p.item)&&(trait||coreDrugPolicyOf395(policy,p.item).allowedForJoy))];
  if(!eligible.length)return;
  const {manipulation,eating}=pawnBody(pawn).capacities;
  if(manipulation<=0||eating<=0)return;
  return accessibleSources394(world,pawn,eligible);
 }
 
-function accessibleSources394(world:World,pawn:Pawn,piles:readonly MaterialPile[]):MaterialPile[] {
+export function accessibleSources394(world:World,pawn:Pawn,piles:readonly MaterialPile[]):MaterialPile[] {
  return piles.filter(pile=>{
   if(pile.quantity<=0||!selfFoodPermission299(pile,false))return false;
   if(pile.item==='ambrosia'&&ticksUntilRot(pile,world.tick)<=0)return false;
@@ -66,7 +70,7 @@ function accessibleSources394(world:World,pawn:Pawn,piles:readonly MaterialPile[
 }
 
 /** The same ingestion task owns the food during pickup, travel and eating. */
-export function offerJoyIngestion394(world:World,pawn:Pawn,context:NeedContext,sources:readonly MaterialPile[]):'admitted'|'pending'|'unavailable' {
+export function offerJoyIngestion394(world:World,pawn:Pawn,context:NeedContext,sources:readonly MaterialPile[],reason:Exclude<DrugIntake395['reason'],'ordered'>='joy'):'admitted'|'pending'|'unavailable' {
  let source=sources.find(pile=>pile.owner.type==='inventory'),path:Cell[]=[];
  if(!source){
   const goals=new Set<number>();
@@ -97,7 +101,7 @@ export function offerJoyIngestion394(world:World,pawn:Pawn,context:NeedContext,s
   }else{assignPileOwner(source,owner);carriedId=source.id;}
  }
  pawn.need={kind:'eat',phase:held?'choose-spot':'pickup',sourcePileId:source.id,carryPileId:carriedId,quantity,progress:0,dining:null,
-  ...source.item==='beer'?{alcoholReason:'joy'}:source.item==='ambrosia'?{ambrosiaReason383:'joy'}:{}};
+  ...source.item==='beer'?{alcoholReason:'joy'}:source.item==='ambrosia'?{ambrosiaReason383:'joy'}:isCoreDrug395(source.item)?{coreDrug395:{item:source.item,reason}}:{}};
  pawn.path=path;pawn.state='moving';pawn.planCooldown=0;pawn.needCooldown=0;
  return 'admitted';
 }

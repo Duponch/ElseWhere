@@ -1,11 +1,11 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 394 as const;
+export const SCHEMA_VERSION = 395 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
 export type Terrain = import('./local-terrain-definitions-256.ts').NaturalTerrainId256 | 'smoothed-stone' | 'packed-dirt' | 'water-shallow' | 'marsh' | 'grass' | 'soil' | 'water' | 'rock' | 'rough-stone' | 'rich-soil' | 'gravel';
-export type ResourceKind = 'tinctoria' | 'devilstrand' | 'hops' | 'wild-plant' | 'potato' | 'corn' | 'tree' | 'berries' | 'rock' | 'rice' | 'cotton' | 'healroot' | 'haygrass';
+export type ResourceKind = 'psychoid' | 'tinctoria' | 'devilstrand' | 'hops' | 'wild-plant' | 'potato' | 'corn' | 'tree' | 'berries' | 'rock' | 'rice' | 'cotton' | 'healroot' | 'haygrass';
 export type MaterialKind = 'dye' | 'shell' | 'drug' | 'ai-core' | 'book' | 'prosthesis' | 'wort' | 'beer' | 'jade' | 'plant' | 'chemfuel' | 'neutroamine' | 'mech-corpse' | 'silver' | 'corpse' | 'wood' | 'food' | 'chunk' | 'steel' | 'gold' | 'uranium' | 'plasteel' | 'advanced-component' | 'blocks' | 'component' | 'medicine' | 'weapon' | 'apparel' | 'textile' | 'unfinished';
 export type BedSlot = 0 | 1;
 export type LocalRoadProp256 = import('./local-road-data-256.ts').LocalRoadProp256;
@@ -55,7 +55,7 @@ export interface HaulTask {
 export interface DiningPlace { target: Cell; seatId: number | null; tableId: number | null }
 export interface Memory { suspendedTicks?:number; sourceMemoryOrdinal383?:number; kind: 'ate-without-table' | 'ate-raw-food' | 'ate-fine-meal' | 'ate-lavish-meal' | 'ate-nutrient-paste' | 'ate-kibble'; expiresAt: number }
 export type NeedTask =
-  | { kind: 'eat'; foodBinge299?:true; drugReason337?:'scheduled'; alcoholReason?:'joy'|'scheduled'|'addiction'|'ordered'|'binge'|'inventory'; ambrosiaReason383?:import('./ambrosia-ingestion-383.ts').AmbrosiaReason383; forced?:true; phase: 'pickup' | 'collect' | 'choose-spot' | 'travel' | 'ingest'; sourcePileId: number | null; paste?:import('./nutrient-paste.ts').PasteRequest; carryPileId: number | null; quantity: number; progress: number; workRemainder?:number; dining: DiningPlace | null }
+  | { kind: 'eat'; coreDrug395?:import('./core-drugs-395.ts').DrugIntake395; foodBinge299?:true; drugReason337?:'scheduled'; alcoholReason?:'joy'|'scheduled'|'addiction'|'ordered'|'binge'|'inventory'; ambrosiaReason383?:import('./ambrosia-ingestion-383.ts').AmbrosiaReason383; forced?:true; phase: 'pickup' | 'collect' | 'choose-spot' | 'travel' | 'ingest'; sourcePileId: number | null; paste?:import('./nutrient-paste.ts').PasteRequest; carryPileId: number | null; quantity: number; progress: number; workRemainder?:number; dining: DiningPlace | null }
   | { kind: 'sleep'; roomRest?:import('./room-experience.ts').RoomRest; medical?:'patient'|'bedrest'; phase: 'travel' | 'sleep'; bedId: number | null; target: Cell };
 export interface Job extends Cell { forbidden379?:true; tailorSteel379?:true; wallDoor296?:import('./wall-door-state-296.ts').WallDoorState296; frameDamage?:number;
   /** Storage blueprint/Frame policy, copied to the completed real shelf. */

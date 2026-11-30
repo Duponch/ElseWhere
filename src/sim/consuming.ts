@@ -1,3 +1,4 @@
+import {coreDrugPile395} from './drug-intake-395.ts';
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
 import { isColonist } from './affiliation.ts';
 import {alcoholDrinkReason265,beerPile265} from './alcohol-ingestion-265.ts';
@@ -47,6 +48,7 @@ export function consumeActivityValid(world:Pick<World,'schemaVersion'|'tick'>,pa
   return isForcedConsuming(pawn)&&!actorReason(world,pawn)&&task?.kind==='eat'&&task.paste===undefined&&task.phase!=='collect'
     &&(task.alcoholReason===undefined||isSchema265OrLater(world.schemaVersion)&&task.alcoholReason==='ordered'&&task.quantity===1)
     &&(task.ambrosiaReason383===undefined||world.schemaVersion>=383&&task.ambrosiaReason383==='ordered'&&task.quantity===1&&task.alcoholReason===undefined&&task.drugReason337===undefined)
+    &&(task.coreDrug395===undefined||world.schemaVersion>=395&&task.coreDrug395.reason==='ordered'&&task.quantity===1)
     &&pawn.orders.active==='consume'&&!pawn.orders.queue.length&&!pawn.priorityWork&&!pawn.interruptedCargo
     &&pawn.jobId===null&&!pawn.haul&&!pawn.cooking&&!pawn.rescue&&!pawn.tend&&!pawn.feed&&!pawn.ward&&!pawn.surgery
     &&!pawn.research&&!pawn.orbitalTrade&&!pawn.deepWork&&!pawn.animalHandling&&!pawn.animalCare&&!pawn.animalFeed&&!pawn.animalRescue
@@ -71,12 +73,12 @@ export function consumeReason(world:World,pawn:Pawn,pile:MaterialPile|undefined)
   if(pawn.surgery?.phase==='work')return 'Terminez ou annulez l’intervention en cours avant de consommer.';
   const carrying=world.piles.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id)||world.packed.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id);
   if(carrying&&(pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick))return 'Attendez la fin du déplacement avant de déposer la cargaison.';
-  if(!pile||!world.piles.includes(pile)||!(pile.kind==='food'&&FOOD_ITEMS.includes(pile.item as FoodItemId)||isSchema265OrLater(world.schemaVersion)&&beerPile265(pile)||world.schemaVersion>=383&&ambrosiaPile383(pile))||pile.owner.type!=='ground')return 'Choisissez une pile de nourriture ou de drogue consommable présente au sol.';
+  if(!pile||!world.piles.includes(pile)||!(pile.kind==='food'&&FOOD_ITEMS.includes(pile.item as FoodItemId)||isSchema265OrLater(world.schemaVersion)&&beerPile265(pile)||world.schemaVersion>=383&&ambrosiaPile383(pile)||world.schemaVersion>=395&&coreDrugPile395(pile))||pile.owner.type!=='ground')return 'Choisissez une pile de nourriture ou de drogue consommable présente au sol.';
   if(beerPile265(pile)){const beerReason=alcoholDrinkReason265(world,pawn,pile);if(beerReason)return beerReason;}
-  if(world.schemaVersion>=383&&ambrosiaPile383(pile)&&!materialAllowedForPlayer256(pile))return 'Cette ambroisie est interdite.';
+  if((world.schemaVersion>=383&&ambrosiaPile383(pile)||world.schemaVersion>=395&&coreDrugPile395(pile))&&!materialAllowedForPlayer256(pile))return 'Cette drogue est interdite.';
   if(ticksUntilRot(pile,world.tick)<=0)return 'Cette nourriture a expiré.';
   const area=allowedAreaReason(world,pawn,pile.owner);if(area)return area;
-  const quantity=beerPile265(pile)||ambrosiaPile383(pile)?Math.min(1,available(world,pawn,pile)):mealQuantity(pawn,pile,available(world,pawn,pile));
+  const quantity=beerPile265(pile)||ambrosiaPile383(pile)||coreDrugPile395(pile)?Math.min(1,available(world,pawn,pile)):mealQuantity(pawn,pile,available(world,pawn,pile));
   if(quantity<=0)return 'Cette portion est déjà réservée.';
   if(quantity<pile.quantity&&(world.piles.length>=32768||!Number.isSafeInteger(world.nextId+1)))return 'Pas de place pour identifier la portion séparée.';
   if(!planCommandDrops(world,{type:'order-consume',pawnId:pawn.id,pileId:pile.id,queue:false}))return 'Pas de place pour déposer la cargaison avant de consommer.';
@@ -98,10 +100,11 @@ export function consumeProposal(world:World,pawn:Pawn,pile:MaterialPile|undefine
   // whose occupied cell is traversable but cannot be an eating destination.
   reach.stops=new Set([...(reach.stops??[]),...reservedContacts(world,pawn)]);
   const path=routeToJob(world,pile.owner,reach,true);if(!path)return;
-  return {task:{kind:'eat',forced:true,...beerPile265(pile)?{alcoholReason:'ordered' as const}:{},...ambrosiaPile383(pile)?{ambrosiaReason383:'ordered' as const}:{},phase:'pickup',sourcePileId:pile.id,carryPileId:null,quantity:beerPile265(pile)||ambrosiaPile383(pile)?1:mealQuantity(pawn,pile,available(world,pawn,pile)),progress:0,dining:null},path};
+  return {task:{kind:'eat',forced:true,...beerPile265(pile)?{alcoholReason:'ordered' as const}:{},...ambrosiaPile383(pile)?{ambrosiaReason383:'ordered' as const}:{},...coreDrugPile395(pile)?{coreDrug395:{item:pile.item,reason:'ordered' as const}}:{},phase:'pickup',sourcePileId:pile.id,carryPileId:null,quantity:beerPile265(pile)||ambrosiaPile383(pile)||coreDrugPile395(pile)?1:mealQuantity(pawn,pile,available(world,pawn,pile)),progress:0,dining:null},path};
 }
 export function consumeWarnings(world:World,pawn:Pawn,pile:MaterialPile):string[] {
   if(beerPile265(pile))return ['Cet ordre boit une bière réelle indépendamment de la politique de drogues.','L’alcool réduit les capacités et peut provoquer vomissements, gueule de bois, tolérance, dépendance et dommages durables.'];
+  if(coreDrugPile395(pile))return ['Une dose sera prise immédiatement après le trajet.','La prise peut entraîner une dépendance et contribue à une surdose.'];
   if(ambrosiaPile383(pile))return ['Cet ordre consomme un fruit d’ambroisie réel indépendamment de la politique de drogues.','Il procure un effet agréable et peut entraîner une tolérance et une dépendance.'];
   const warnings:string[]=[];
   if(!foodAllowed(world,pawn,pile.item))warnings.push('Cet aliment est exclu du régime ; cet ordre direct le consommera.');

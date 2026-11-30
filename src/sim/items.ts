@@ -1,3 +1,4 @@
+import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,type CoreDrug395} from './core-drugs-395.ts';
 import {PROSTHETIC_ITEM_DEFINITIONS_273} from './prosthetic-content-273.ts';
 import {SHELL_ITEM_DEFINITIONS_357} from './ied-traps-357.ts';
 import { CLOTH_MASK_ITEM_DEFINITIONS,GARMENT_ITEM_DEFINITIONS312,HAT_ITEM_DEFINITIONS353,DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358,SPECIAL_APPAREL_ITEM_DEFINITIONS_383 } from './apparel-definitions.ts';
@@ -132,6 +133,8 @@ export const ITEM_DEFINITIONS = Object.freeze({
   chemfuel:Object.freeze({label:'Biocarburant',kind:'chemfuel',stackLimit:150,nutrition:0,maxIngest:0,color:0xd49e4a}),
   neutroamine:Object.freeze({label:'Neutroamine',kind:'neutroamine',stackLimit:150,nutrition:0,maxIngest:0,color:0xcbd5d3}),
   /** Schema 337: Core Penoxycyline, a medical drug pill (Drugs category). */
+  ...Object.fromEntries(CORE_DRUG_ITEMS_395.map(item=>{const {label,color}=CORE_DRUGS_395[item];return [item,Object.freeze({label,color,kind:'drug' as const,stackLimit:150,nutrition:0,maxIngest:1})];})) as Record<CoreDrug395,{readonly label:string;readonly color:number;readonly kind:'drug';readonly stackLimit:150;readonly nutrition:0;readonly maxIngest:1}>,
+  'psychoid-leaves':Object.freeze({label:'Feuilles de psychoïde',kind:'food',stackLimit:75,nutrition:5,maxIngest:20,color:0x879454}),
   penoxycyline:Object.freeze({label:'Pénoxycyline',kind:'drug',stackLimit:150,nutrition:0,maxIngest:1,color:0xd77fae}),
   'glitterworld-medicine':Object.freeze({label:'Médicaments avancés',kind:'medicine',stackLimit:25,nutrition:0,maxIngest:0,color:0xbcdce6}),
   'granite-blocks': Object.freeze({label:'Blocs de granite',kind:'blocks',stackLimit:75,nutrition:0,maxIngest:0,color:0x99958d}),

@@ -3,6 +3,7 @@
  * not a reliable reference key by themselves. */
 import type {Pawn} from '../../sim/types.ts';
 import type {ImportContext} from './convert.ts';
+import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395} from '../../sim/core-drugs-395.ts';
 import {referencedThingId,type RwsThing} from './rws-save.ts';
 import {at,items,text,num,type XmlNode} from './xml.ts';
 import {ITEM_MAP,APPAREL_MAP,QUALITY_MAP} from './map-items.ts';
@@ -96,8 +97,15 @@ function sourceDrug(ctx:ImportContext):DrugPolicy265[] {
   if(!validBeerPolicy265(beer)||!validPenoxycylinePolicy337(penoxycyline337)||useAmbrosia&&!validBeerPolicy265(ambrosia383)){
    ctx.notes.def('policies',`Drogues : ${name}`,'dropped',undefined,'Paramètres hors des domaines admis pour bière, ambroisie et pénoxycycline.');continue;
   }
-  rows.push({id,name,beer,penoxycyline337,...useAmbrosia?{ambrosia383}:{}});
-  const missing=entries.filter(n=>!['Beer','Penoxycyline',...(useAmbrosia?['Ambrosia']:[])].includes(text(n,'drug')??'')).length;
+  const coreDrugs395:NonNullable<DrugPolicy265['coreDrugs395']>={};
+  let invalidCore=0;
+  if(ctx.w.schemaVersion>=395)for(const item of CORE_DRUG_ITEMS_395){
+   const n=entries.find(d=>text(d,'drug')===CORE_DRUGS_395[item].source);if(!n)continue;
+   const entry:BeerPolicy265={allowedForAddiction:text(n,'allowedForAddiction')==='True',allowedForJoy:text(n,'allowedForJoy')==='True',allowScheduled:text(n,'allowScheduled')==='True',daysFrequency:numeric(n,'daysFrequency'),onlyIfMoodBelow:scaled(n,'onlyIfMoodBelow'),onlyIfJoyBelow:scaled(n,'onlyIfJoyBelow'),takeToInventory:numeric(n,'takeToInventory',0)};
+   if(validBeerPolicy265(entry))coreDrugs395[item]=entry;else invalidCore++;
+  }
+  rows.push({id,name,beer,penoxycyline337,...Object.keys(coreDrugs395).length?{coreDrugs395}:{},...useAmbrosia?{ambrosia383}:{}});
+  const missing=invalidCore+entries.filter(n=>!['Beer','Penoxycyline',...(useAmbrosia?['Ambrosia']:[]),...ctx.w.schemaVersion>=395?CORE_DRUG_ITEMS_395.map(item=>CORE_DRUGS_395[item].source):[]].includes(text(n,'drug')??'')).length;
   ctx.notes.def('policies',`Drogues : ${name}`,missing?'adapted':'exact',useAmbrosia?'bière, ambroisie et pénoxycycline':'bière et pénoxycycline',missing?`${missing} autres drogues sans règle correspondante.`:undefined);
  }
  return rows;

@@ -1,3 +1,4 @@
+import {psychiteWithdrawal395} from './drug-clinical-395.ts';
 import {HUMAN_YEAR_TICKS} from './human-age.ts';
 import {isSchema285OrLater} from './schema-compatibility-257.ts';
 import { isColonist,distanceSquared,factionOf } from './affiliation.ts';
@@ -102,7 +103,7 @@ export function socialFightChance(world:World,recipient:Pawn,initiator:Pawn,kind
   const capacities=pawnBody(recipient).capacities;
   const usable=(value:number)=>Math.max(0,Math.min(1,(value-.3)/.7));
   return Math.min(1,(kind==='slight' ? .005 : .04)*usable(capacities.manipulation)*usable(capacities.moving)
-    *curve(opinionOf(recipient,initiator.id,world.tick,world),fightOpinionWeight)*(recipient.traits?.includes('bloodlust')?4:1)*(recipient.health?alcoholModifiers265(recipient.health).socialFightFactor:1)*malnutrition319*ageFightFactor323(world,recipient,initiator));
+    *curve(opinionOf(recipient,initiator.id,world.tick,world),fightOpinionWeight)*(recipient.traits?.includes('bloodlust')?4:1)*(psychiteWithdrawal395(recipient.health?.drugs395)?3:1)*(recipient.health?alcoholModifiers265(recipient.health).socialFightFactor:1)*malnutrition319*ageFightFactor323(world,recipient,initiator));
 }
 /** Passive exchanges do not acquire reservations, cancel work or retime an edge. */
 export function exchangeSocial(world:World,a:Pawn,b:Pawn,kind:SocialInteractionKind,grid?:ShotGrid):boolean {

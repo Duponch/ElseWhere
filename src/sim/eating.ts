@@ -1,3 +1,5 @@
+import {CORE_DRUGS_395,validDrugIntake395} from './core-drugs-395.ts';
+import {coreDrugPile395,finishCoreDrug395} from './drug-intake-395.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {pileById,appendPileEntries,splicePileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -38,10 +40,12 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
   const release=()=>{if(task.forced)interruptDraftWork(world,pawn);else context.release();};
   const alcohol=isSchema265OrLater(world.schemaVersion)&&task.alcoholReason!==undefined;
   // Schema 337 scheduled pill: same physical eat job, a drug pile, eaten standing.
+  const coreDrug=task.coreDrug395;
+  if(coreDrug&&(!validDrugIntake395(coreDrug,world.schemaVersion,!!task.forced)||task.quantity!==1||task.paste||task.phase==='collect')){release();return;}
   const drug=isPenoxycyline337(world.schemaVersion)&&task.drugReason337!==undefined;
   const ambrosia=world.schemaVersion>=383&&task.ambrosiaReason383!==undefined;
   const ignoreFoodForbidden299=isSchema299OrLater(Number(world.schemaVersion))&&task.foodBinge299===true;
-  if(alcohol||drug||ambrosia){
+  if(alcohol||drug||ambrosia||coreDrug){
     const body=pawnBody(pawn);
     // Recheck after every health transition, before pickup, inventory transfer
     // or ingestion work. Hard interruption retains any in-flight cargo and
@@ -64,7 +68,7 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
     task.carryPileId=meal.id;task.phase='collect';pawn.path=[];pawn.state='moving';return;
   }
   const pile = pileById(world,task.phase === 'pickup' ? task.sourcePileId : task.carryPileId);
-  if (!pile || !(alcohol?beerPile265(pile):drug?penoxycylinePile337(pile):ambrosia?ambrosiaPile383(pile):pile.kind==='food')||task.alcoholReason!=='binge'&&!selfFoodPermission299(pile,ignoreFoodForbidden299)) { release(); return; }
+  if (!pile || !(alcohol?beerPile265(pile):drug?penoxycylinePile337(pile):ambrosia?ambrosiaPile383(pile):coreDrug?coreDrugPile395(pile)&&pile.item===coreDrug.item:pile.kind==='food')||task.alcoholReason!=='binge'&&!selfFoodPermission299(pile,ignoreFoodForbidden299)) { release(); return; }
   if(alcohol&&(task.paste||task.phase==='collect'||(task.alcoholReason==='inventory'?(task.phase!=='pickup'||task.quantity<1||task.quantity>3):task.quantity!==1))){release();return;}
   if(drug&&(task.paste||task.phase==='collect'||task.quantity!==1)){release();return;}
   if(ambrosia&&(task.paste||task.phase==='collect'||(task.ambrosiaReason383==='inventory'?(task.phase!=='pickup'||task.quantity<1||task.quantity>3):task.quantity!==1))){release();return;}
@@ -108,7 +112,7 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
   if (task.phase === 'choose-spot') {
     const choice=task.forced&&pawn.draft
       ?consumeContactValid(world,pawn)?{place:{target:{x:pawn.x,z:pawn.z},seatId:null,tableId:adjacentTable(world,pawn)?.id??null},path:[]}:null
-      :chooseDiningPlace(world, pawn, context,alcohol||ambrosia,drug,ambrosia?4:undefined);
+      :chooseDiningPlace(world, pawn, context,alcohol||ambrosia||!!coreDrug,drug||!!coreDrug&&CORE_DRUGS_395[coreDrug.item].seatRadius===0,coreDrug?CORE_DRUGS_395[coreDrug.item].seatRadius:ambrosia?4:undefined);
     if (!choice) {if(task.forced&&pawn.draft)release();return;}
     if(task.forced&&!consumeContactValid(world,pawn,choice.place.target)){release();return;}
     task.dining = choice.place; task.phase = 'travel'; pawn.path = choice.path;
@@ -124,12 +128,16 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
     return;
   }
   pawn.state = 'eating';
-  advanceWork(task,physicalEatingFactor(pawn));
-  if (task.progress >= (drug?PENOXYCYLINE_FACTS_337.ingestTicks:ambrosia?AMBROSIA_INGEST_TICKS_383:INGEST_TICKS)) {
+  advanceWork(task,coreDrug?1:physicalEatingFactor(pawn));
+  if (task.progress >= (coreDrug?CORE_DRUGS_395[coreDrug.item].ingestTicks:drug?PENOXYCYLINE_FACTS_337.ingestTicks:ambrosia?AMBROSIA_INGEST_TICKS_383:INGEST_TICKS)) {
     const ingestedAt299=localIngestionCore299(world,pawn);
     splicePileEntries(world.piles,world.piles.indexOf(pile), 1);
     pawn.hunger = Math.min(100, pawn.hunger + nutritionOf(pile));
     commitHumanIngestion299(pawn,ingestedAt299);
+    if(coreDrug){
+      pawn.need=null;pawn.state='idle';pawn.planCooldown=0;pawn.needCooldown=0;if(task.forced)pawn.orders.active=null;
+      finishCoreDrug395(world,pawn,coreDrug.item);context.event(pawn.name+' a pris '+CORE_DRUGS_395[coreDrug.item].label+'.');return;
+    }
     if(alcohol){
       pawn.need=null;pawn.state='idle';pawn.planCooldown=0;pawn.needCooldown=0;if(task.forced)pawn.orders.active=null;
       ingestBeer265(world,pawn);context.event(`${pawn.name} a bu une bière.`);return;

@@ -1,3 +1,4 @@
+import {humanRestFall395} from './human-need-rates.ts';
 import {isDoubleBedKind,isGroundSleepingSpotKind} from './bed-kinds.ts';
 import {restRateFactor361} from './traits.ts';
 import {isSchema285OrLater} from './schema-compatibility-257.ts';
@@ -27,7 +28,7 @@ export function updateRest(world: World, pawn: Pawn): void {
   if(pawn.state==='dead')return;
   if(carrierOf(world,pawn.id)){
     delete pawn.medicalSleep;
-    pawn.rest=depletedHumanRest(pawn.rest,world.restRules==='legacy',parasiteRestFactor306(pawn.health));
+    pawn.rest=depletedHumanRest(pawn.rest,world.restRules==='legacy',humanRestFall395(pawn));
     return;
   }
   const coupleAwake285=isSchema285OrLater(world.schemaVersion)&&pawn.coupleTask285!==undefined;
@@ -47,10 +48,10 @@ export function updateRest(world: World, pawn: Pawn): void {
       return s.kind!=='hospital-bed'||s.x===pawn.x&&s.z===pawn.z&&need.target.x===s.x&&need.target.z===s.z;
     }):undefined;
     if(pawn.medicalSleep)pawn.rest=Math.min(100,pawn.rest+(bed&&!isGroundSleepingSpotKind(bed.kind)?BED_REST_PER_TICK*(bed.kind==='bedroll'||bed.kind==='hospital-bed'||isDoubleBedKind(bed.kind)?bedRestEffectiveness(bed):(bed.material?BUILDING_MATERIALS[bed.material].restFactor:1)):GROUND_REST_PER_TICK)*restRateFactor361(pawn));
-    else pawn.rest=depletedHumanRest(pawn.rest,world.restRules==='legacy',parasiteRestFactor306(pawn.health));
+    else pawn.rest=depletedHumanRest(pawn.rest,world.restRules==='legacy',humanRestFall395(pawn));
     return;
   }
-  if (coupleAwake285||pawn.state !== 'sleeping') pawn.rest = depletedHumanRest(pawn.rest,world.restRules==='legacy',parasiteRestFactor306(pawn.health));
+  if (coupleAwake285||pawn.state !== 'sleeping') pawn.rest = depletedHumanRest(pawn.rest,world.restRules==='legacy',humanRestFall395(pawn));
   if (world.restRules === 'legacy') { pawn.restZeroTicks = 0; pawn.collapsePending = false; return; }
   pawn.restZeroTicks = pawn.rest < 0.01 && pawn.state !== 'sleeping' ? Math.min(4500, pawn.restZeroTicks + 1) : 0;
   if (pawn.rest >= 0.01 || pawn.hunger <= 0 || pawn.need?.kind === 'sleep') { pawn.collapsePending = false; return; }

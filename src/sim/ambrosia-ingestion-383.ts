@@ -35,9 +35,9 @@ export const ambrosiaPile383=(p:MaterialPile|undefined):p is MaterialPile&{kind:
 /** Core's daily arrangement uses the actor's original ID when imported, a
  * separate seeded Rand and the local non-sleep timetable. It never consumes
  * the simulation's RNG. The shared world calendar is the local time owner. */
-export function scheduledAmbrosiaDue383(p:Pawn,e:Readonly<BeerPolicy265>,civilCore:number,localHour:number,travelling=false):boolean {
+export function scheduledAmbrosiaDue383(p:Pawn,e:Readonly<BeerPolicy265>,civilCore:number,localHour:number,travelling=false,take:{lastTakenCore:number;timesTaken:number;day:number}|null=p.health?.ambrosia382?.take383??null):boolean {
  if(!e.allowScheduled||p.traits?.includes('teetotaler')||e.onlyIfMoodBelow<1&&p.mood>=e.onlyIfMoodBelow*100||e.onlyIfJoyBelow<1&&p.recreation.level>=e.onlyIfJoyBelow*100)return false;
- const take=p.health?.ambrosia382?.take383;if(!take)return true;
+ if(!take)return true;
  const day=Math.floor(civilCore/60000),today=take.day===day?take.timesTaken:0;
  let hours=0,before=0;
  const hour=Math.floor(localHour);

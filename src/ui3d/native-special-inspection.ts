@@ -1,3 +1,4 @@
+import {CORE_DRUGS_395,isCoreDrug395} from '../sim/core-drugs-395';
 import {captureBedOwners} from '../render/bed-owner-labels';
 import {isBookcaseKind383} from '../sim/bookcase-383';
 import {isDoubleBedKind} from '../sim/bed-kinds';
@@ -124,6 +125,16 @@ export function nativeClinicalConditionRows(health: MedicalRecord | undefined, s
   for (const [kind, state] of Object.entries(health.mechanites307 ?? {})) if (state) {
     const left = state.tend ? Math.max(0, state.tend.expiresAtCore - clock) : 0, two = state.severity >= 12_000_000;
     rows.push(row(`${kind}-severity`, kind === 'fibrous-mechanites' ? 'Mécanites fibreuses' : 'Mécanites sensorielles', `Gravité ${percent(state.severity / 24_000_000)}`, `${kind === 'fibrous-mechanites' ? 'Manipulation, déplacement et circulation +50 points' : 'Vue, ouïe et parole +50 points, manipulation +30 points'} · douleur +${two ? 60 : 20} % · fatigue ×${two ? 2 : 1.7} · ${left > 0 ? `soin de qualité ${percent(state.tend!.quality / 1000)}, ${(left / 2500).toFixed(1)} h restantes` : 'aucun soin actif'} · disparition dans ${((state.disappearsAtCore - clock) / 60000).toFixed(1)} jours${suspended ? ' · Horloge suspendue' : ''}`));
+  }
+  if (health.drugs395) {
+    for (const [item, severity] of Object.entries(health.drugs395.highs ?? {})) {
+      if (isCoreDrug395(item)) rows.push(row('high-'+item, 'Sous '+CORE_DRUGS_395[item].label, percent(severity)));
+    }
+    for (const [chemical, severity] of Object.entries(health.drugs395.tolerance ?? {}))
+      rows.push(row('tolerance-'+chemical, 'Tolérance · '+chemical, percent(severity)));
+    for (const [chemical, state] of Object.entries(health.drugs395.addictions ?? {}))
+      rows.push(row('addiction-'+chemical, (state.need<=Math.fround(.01)?'Sevrage':'Dépendance')+' · '+chemical, percent(state.severity)+' · besoin '+percent(state.need)));
+    if ((health.drugs395.overdose??0)>=.5) rows.push(row('drug-overdose','Surdose',percent(health.drugs395.overdose!)));
   }
   if (health.penoxycyline337 && !health.death && health.penoxycyline337.untilCore > clock) rows.push(row('penoxycyline', 'Pénoxycyline', `${Math.round((health.penoxycyline337.untilCore - clock) / 2500)} h`, 'Immunité contre le paludisme, la maladie du sommeil et la peste : bloque les nouvelles infections, ne soigne pas une infection déjà présente.'));
   if (health.foodPoisoning) rows.push(row('food-poisoning', 'Intoxication alimentaire', `Gravité ${percent(health.foodPoisoning.severity / FOOD_POISON_UNIT)}`, health.foodPoisoning.vomit ? 'Vomit' : undefined));

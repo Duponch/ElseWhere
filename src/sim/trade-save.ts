@@ -1,3 +1,4 @@
+import {isCoreDrug395} from './core-drugs-395.ts';
 import {isIedSchema357,isShellItem357} from './ied-traps-357.ts';
 import {isCoreStartingApparel256} from './starting-gear-256.ts';
 import {animalContentsOwner256} from './animal-local-contents-256.ts';
@@ -29,7 +30,7 @@ export function validTradeInventoryCustody(w:World,pile:MaterialPile,version:num
     // A cancelled or returned group keeps its real possessions on the local
     // human owner, even after death or a later change of affiliation.
     const groupInventory=version>=196&&!!p&&!Object.hasOwn(p,'mechKind')&&p.health?.body===undefined
-      &&(['survival-meal','silver','medicine','component','cloth','muffalo-wool'].includes(pile.item)||version>=250&&pile.item==='pemmican'||version>=253&&(pile.item==='wood'||pile.item==='steel')||version>=256&&(pile.item==='berries'||pile.item==='agave-fruit'));
+      &&(['survival-meal','silver','medicine','component','cloth','muffalo-wool'].includes(pile.item)||version>=395&&isCoreDrug395(pile.item)||version>=250&&pile.item==='pemmican'||version>=253&&(pile.item==='wood'||pile.item==='steel')||version>=256&&(pile.item==='berries'||pile.item==='agave-fruit'));
     const animal=version>=256?animalContentsOwner256(w,('pawnId'in pile.owner?pile.owner.pawnId:-1)):undefined;
     const prospectiveInventory=version>=256&&(animal!==undefined||!!p&&!Object.hasOwn(p,'mechKind')&&p.health?.body===undefined)&&groupCaravanPileMass256(pile,true,version)!==undefined;
     // Local merchant inventories can contain wares outside the player's

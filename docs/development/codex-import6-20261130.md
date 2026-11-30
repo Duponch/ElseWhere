@@ -71,6 +71,16 @@ Douze des treize masques reprennent leur matière. Le dernier reste en laine de 
 
 Chrome/WebGPU, son et musique coupés, montre le même colon de la partie publique Les Éclaircies avant et après l’ingestion de chocolat, puis avant et après l’ordre de porter le masque. La jauge de loisirs progresse et le masque figure parmi les vêtements avec la tuque. Les fichiers de capture et les états synthétiques restent dans le dossier temporaire ignoré.
 
+## Reprise 395 — go-juice, yayo et flake
+
+Core 1.6.4871, définitions de drogues et de recherche, puis classes décompilées de prise, de dépendance, de besoin et de variation de sévérité. Le même laboratoire fabrique le yayo et le flake à partir de feuilles de psychoïde, puis le go-juice à partir de yayo et de neutroamine. Les six factures reprennent aussi la production par quatre. Le psychoïde se sème à partir de 6 en plantes en plein sol ou en hydroponie. L’import raccorde les cultures, les ressources, les produits et leur garde en inventaire, les recherches, les factures, les entrées de politique et les états cliniques reconnus.
+
+Le produit quitte sa pile avant de donner du loisir chimique et de modifier le dossier médical. Le yayo et le flake partagent la tolérance et la dépendance au psychite, avec des effets et des durées distincts. Le go-juice n’ajoute pas de tolérance à la prise dans Core. La surdose cumulée baisse à l’intervalle clinique, plafonne la conscience à 50 % puis 10 % et tue à sévérité 1. Les politiques règlent la prise programmée, récréative et liée à une dépendance. La pénoxycyline existait déjà. Le décompilé de `CompDrug` réserve la surdose de ce composant aux substances addictives.
+
+Le schéma 395 lit strictement le 394 avant la migration par le seul numéro. Le catalogue garde le prix de base Core du go-juice (53), du yayo (21) et du flake (14). Les modèles de cargaison réutilisent ceux de la pénoxycyline et du houblon. Le coût d’image reste estimé plat à contenu égal. L’index existant mémorise les nouvelles piles quand il rencontre la catégorie drogue. La décision de prise ne demande une route que si une pile est admissible. Les intervalles cliniques supplémentaires concernent les dossiers actifs.
+
+Restent pour ce circuit le réapprovisionnement automatique des poches, les complications aléatoires prolongées des surdoses et des sevrages, et les canaux commerciaux propres à chaque marchand. Les feuilles suivent le modèle de croissance et de récolte d’Elsewhere. Leur usage alimentaire de dernier recours reste à raccorder.
+
 ## Suite
 
 Loisirs physiques du télescope, culture du cacao et drogues supplémentaires avec leurs effets, tolérances et sevrages. Les occurrences hors catalogue se concentrent sur le go-juice (7), le yayo (6), les joints de fumefeuille et le luciférium (5 chacun). Restent notamment les ceintures boucliers, les voiles de guerre, les lits royaux et les usages des lits doubles, les tourelles à mousse et autocanons, le mobilier, les équipements, les recherches et les bâtiments encore signalés. La phase de vapeur absente de la source reste adaptée. Le rendu porté de l’armure marine partage la silhouette de reconnaissance. Le biocodage spécifique de Core reste à représenter.

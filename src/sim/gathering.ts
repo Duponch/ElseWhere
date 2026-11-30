@@ -20,7 +20,7 @@ export function gatherResource(world: World, resource: Resource, kind:'chop'|'ha
   // CUT235 attempts the common worker yield only for a currently yieldable
   // source. All pre235 paths remain literal, including legacy no-worker draws.
   const roll=currentCut?(plantCanYieldNow(world,resource)?harvestRoll(world,resource,worker):{quantity:0,rng:world.rng}):
-    kind==='chop'&&!resource.species&&!worker?{quantity:resource.amount,rng:world.rng}:kind==='cut'&&(world.schemaVersion>=235&&resource.kind==='tree'||resource.blight||resource.species||resource.kind==='healroot'||resource.kind==='haygrass'||resource.kind==='hops')?{quantity:0,rng:world.rng}:harvestRoll(world,resource,kind==='cut'?undefined:worker);
+    kind==='chop'&&!resource.species&&!worker?{quantity:resource.amount,rng:world.rng}:kind==='cut'&&(world.schemaVersion>=235&&resource.kind==='tree'||resource.blight||resource.species||resource.kind==='healroot'||resource.kind==='haygrass'||resource.kind==='hops'||resource.kind==='psychoid')?{quantity:0,rng:world.rng}:harvestRoll(world,resource,kind==='cut'?undefined:worker);
   const originalGrowth=world.schemaVersion>=382&&resource.kind==='tree'&&resource.species!==undefined?plantGrowth(world,resource):0;
   const leavesStump=treeLeavesStump382(world,resource,originalGrowth),manualCut=leavesStump&&kind==='cut'&&world.jobs.some(j=>j.id===producerJobId&&j.kind==='cut');
   if(leavesStump&&!Number.isSafeInteger(world.nextId+roll.quantity+(manualCut?2:1)))return null;

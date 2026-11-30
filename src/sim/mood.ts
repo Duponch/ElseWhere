@@ -1,3 +1,4 @@
+import {coreDrugThoughts395} from './drug-clinical-395.ts';
 import {localAuroraThought305} from './misc-incidents-305.ts';
 import {partyMoodThoughts292,expirePartyMemories292} from './party-memories-292.ts';
 import {readingActive295} from './reading-state-295.ts';
@@ -154,7 +155,7 @@ export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly M
   if(pawn.mental?.crisis?.kind==='confused-wander')return [];
   if(pawn.state==='dead')return [];
   const expectation=c.expectation;
-  const thoughts:MoodThought[]=[expectation?expectationThoughts.get(expectation.id)!:camp,...roomMoodThoughtsAt(pawn,c.tick),...hiveDefeatThoughts256(pawn,c.tick),...alcoholThoughts265(pawn)];
+  const thoughts:MoodThought[]=[expectation?expectationThoughts.get(expectation.id)!:camp,...roomMoodThoughtsAt(pawn,c.tick),...hiveDefeatThoughts256(pawn,c.tick),...alcoholThoughts265(pawn),...coreDrugThoughts395(pawn.health?.drugs395)];
   if((c.schemaVersion??0)>=392&&!c.despawned313){const desire=chemicalDesireThought392(pawn);if(desire)thoughts.push(desire);}
   if(pawn.health?.ambrosia382){const t=ambrosiaThought382(pawn);if(t)thoughts.push(t);const withdrawal=ambrosiaWithdrawalThought383(pawn);if(withdrawal)thoughts.push(withdrawal);}
   if(pawn.bereavement)thoughts.push(...bereavementThoughtsAt(pawn,c.tick,c.people));

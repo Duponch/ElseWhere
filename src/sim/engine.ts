@@ -1,3 +1,4 @@
+import {processPolicyDrug395} from './drug-intake-395.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendStructureEntries} from './structure-navigation.ts';
 import {isEggBoxSchema374} from './egg-box-state-374.ts';
@@ -1680,6 +1681,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(!pendingCurrent300){
       if(!isForcedPersonalAnimalOrder378(pawn)&&processAutomaticAlcohol265(world,pawn,needsContext))continue;
       if(world.schemaVersion>=383&&!isForcedPersonalAnimalOrder378(pawn)&&processAutomaticAmbrosia383(world,pawn,needsContext))continue;
+        if(world.schemaVersion>=395&&!isForcedPersonalAnimalOrder378(pawn)&&processPolicyDrug395(world,pawn,needsContext))continue;
         if(!isForcedPersonalAnimalOrder378(pawn)&&processScheduledPenoxycyline337(world,pawn,needsContext))continue;
       if(!isForcedPersonalAnimalOrder378(pawn)&&processParty292(world,pawn,needsContext))continue;
       if (!isForcedPersonalAnimalOrder378(pawn)&&!pawn.animalHandling&&!pawn.animalCare&&!pawn.animalFeed&&!pawn.animalRescue&&!pawn.ward&&!pawn.feed&&!pawn.tend&&!pawn.surgery&&!pawn.rescue&&pawn.orders.active===null&&processRecreation(world, pawn, needsContext)) continue;

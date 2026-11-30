@@ -5,7 +5,7 @@ import {hasPausedTreeClock} from './tree-transfer-clock.ts';
 const MAX_DENSE_CELLS=1048576,MAX_ANCHOR=Number.MAX_SAFE_INTEGER-3,ID_CAPACITY=65536;
 const integerAnchor=(value:unknown):value is number=>Number.isSafeInteger(value)&&Math.abs(Number(value))<=MAX_ANCHOR;
 const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
-const hydroCrop=(kind:string,version:number):boolean=>kind==='rice'||kind==='potato'||kind==='cotton'||kind==='healroot'||kind==='hops'&&version>=265||kind==='tinctoria'&&version>=382;
+const hydroCrop=(kind:string,version:number):boolean=>kind==='rice'||kind==='potato'||kind==='cotton'||kind==='healroot'||kind==='hops'&&version>=265||kind==='tinctoria'&&version>=382||kind==='psychoid'&&version>=395;
 type Presence=Map<number,Set<number>>;
 type ResourceIndex={width:number;height:number;presence?:Uint8Array;outside:Presence;hydro?:Uint32Array;hydroOutside:Map<number,number>;ids:ValidationIdentityMembership;namespace?:OwnedResourceNamespaceFacts;candidates:number[]};
 

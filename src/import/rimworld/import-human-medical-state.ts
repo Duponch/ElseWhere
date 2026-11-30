@@ -4,6 +4,8 @@
 import type {Pawn} from '../../sim/types.ts';
 import type {MedicalRecord} from '../../sim/injury-types.ts';
 import type {ImportContext} from './convert.ts';
+import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,type CoreDrug395} from '../../sim/core-drugs-395.ts';
+import type {Chemical395} from '../../sim/drug-clinical-395.ts';
 import {savedCoreNeedLevel392} from './import-human-state.ts';
 import type {XmlNode} from './xml.ts';
 import {num,text,items} from './xml.ts';
@@ -37,9 +39,10 @@ const immune:Readonly<Record<string,ImmuneDiseaseKind>>={Malaria:'malaria',Plagu
 const mechanites:Readonly<Record<string,MechaniteKind307>>={FibrousMechanites:'fibrous-mechanites',SensoryMechanites:'sensory-mechanites'};
 const parasites:Readonly<Record<string,ParasiteKind306>>={GutWorms:'gut-worms',MuscleParasites:'muscle-parasites'};
 const ageConditions=ANIMAL_AGE_CONDITION_DEFINITIONS_256;
+const coreDrugDefs=new Set(['GoJuiceHigh','YayoHigh','FlakeHigh','GoJuiceTolerance','PsychiteTolerance','GoJuiceAddiction','PsychiteAddiction','DrugOverdose']);
 const alcoholDefs=new Set(['AlcoholHigh','AlcoholTolerance','AlcoholAddiction','Hangover','AlcoholHangover','Cirrhosis','AlcoholBrainDamage']);
 const systemic=new Set(['BloodLoss','Heatstroke','Hypothermia','Malnutrition','CryptosleepSickness','Flu','WoundInfection','ToxicBuildup','Anesthetic','FoodPoisoning','PenoxycylineHigh','AmbrosiaHigh','AmbrosiaTolerance','AmbrosiaAddiction',...alcoholDefs,...Object.keys(immune),...Object.keys(mechanites),...Object.keys(parasites),...Object.keys(ageConditions)]);
-export const isStoredHumanMedicalDef=(def:string)=>systemic.has(def);
+export const isStoredHumanMedicalDef=(def:string)=>systemic.has(def)||coreDrugDefs.has(def);
 const scaled=(raw:number,unit:number)=>Math.max(0,Math.min(unit,Math.round(raw*unit)));
 const f=Math.fround;
 const medicalValid=(h:MedicalRecord,version:number)=>validateMedicalRecord(h,true,true,true,true,false,false,true,true,true,true,true,version,true)===null;
@@ -108,6 +111,12 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
    }else notes.def('health','Historique de prise : Ambrosia','dropped',undefined,'Le reçu de consommation source est hors de la chronologie réelle admissible.');
   }
  }
+ if(w.schemaVersion>=395)for(const item of CORE_DRUG_ITEMS_395){
+   const take=drugRecord(node,CORE_DRUGS_395[item].source),last=num(take,'lastTakenTicks'),count=num(take,'timesTakenThisDay');
+   if(last!==undefined&&count!==undefined&&Number.isSafeInteger(last)&&Number.isSafeInteger(count)&&last>=0&&last<=p.health.tick*10+9&&count>0){
+    ((p.health.drugs395??={}).taken??={})[item]={lastTakenCore:last,timesTaken:count,day:Math.floor(last/60000)};
+   }
+  }
  let alcoholResult:{represented:boolean;why?:string}|undefined;
  for(const row of rows){
   const def=text(row,'def')??'';if(!isStoredHumanMedicalDef(def))continue;
@@ -132,6 +141,17 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
     represented=true;exact=w.schemaVersion>=383;
     why=exact?undefined:'Sévérité, âge et progression Core repris ; consommation d’ambroisie, dépendance et politique de prise non raccordées.';
    }else why='Affection sans date, sévérité ou identité de dose clinique admissible.';
+  }else if(w.schemaVersion>=395&&coreDrugDefs.has(def)){
+   if(severity!==undefined&&severity>0&&severity<=1){
+    const chemical:Chemical395=def.startsWith('GoJuice')?'go-juice':'psychite';
+    if(def.endsWith('High')){const item:CoreDrug395=def==='GoJuiceHigh'?'go-juice':def==='YayoHigh'?'yayo':'flake';((h.drugs395??={}).highs??={})[item]=f(severity);represented=true;}
+    else if(def.endsWith('Tolerance')){((h.drugs395??={}).tolerance??={})[chemical]=f(severity);represented=true;}
+    else if(def==='DrugOverdose'){(h.drugs395??={}).overdose=f(severity);represented=true;}
+    else {
+     const need=savedCoreNeedLevel392(items(node,'needs/needs').find(n=>text(n,'def')===(chemical==='go-juice'?'Chemical_GoJuice':'Chemical_Psychite')),w.schemaVersion);
+     if(need!==undefined){((h.drugs395??={}).addictions??={})[chemical]={severity:f(severity),need:f(need)};represented=true;}
+    }
+   }
   }else if(alcoholDefs.has(def)){
    if(alcoholResult){notes.def('health',def,alcoholResult.represented?'adapted':'dropped',alcoholResult.represented?def:undefined,alcoholResult.why);continue;}
    represented=alcoholState(h,node,rows.filter(r=>alcoholDefs.has(text(r,'def')??'')),w.schemaVersion);exact=false;
