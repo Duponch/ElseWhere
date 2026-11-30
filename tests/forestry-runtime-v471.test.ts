@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld} from '../src/sim/index';
 import {FORESTRY_SPECIES_291,forestNativeSpecies291,forestSowingChoices291,growingPlantSowTicks291,isGrowingPlantInVersion291,TREE_SOWING_COST_291} from '../src/sim/forestry-content-291';
@@ -28,9 +29,9 @@ test('forest choices use positive indigenous biome flora and acquired research, 
  delete w.site;expect(forestNativeSpecies291(w)).toEqual([]);expect(forestSowingChoices291(w)).toEqual([]);
 });
 
-test('all thirteen existing species use400 local sowing work without becoming CropKind and future291 additions stay closed',()=>{
+test('all thirteen existing species use400 local sowing work without becoming CropKind and the 291 additions stay closed to future schemas',()=>{
  expect(FORESTRY_SPECIES_291).toHaveLength(13);for(const species of FORESTRY_SPECIES_291){expect(growingPlantSowTicks291(species)).toBe(400);expect(isGrowingPlantInVersion291(species,291)).toBe(true);expect(isGrowingPlantInVersion291(species,290)).toBe(false);}
- expect(isGrowingPlantInVersion291('rice',290)).toBe(true);for(const version of [291,292,293]){expect(isGrowingPlantInVersion291('rice',version)).toBe(true);expect(isGrowingPlantInVersion291('oak',version)).toBe(true);}expect(isGrowingPlantInVersion291('rice',294)).toBe(false);expect(isGrowingPlantInVersion291('oak',294)).toBe(false);
+ expect(isGrowingPlantInVersion291('rice',290)).toBe(true);for(const version of [291,292,293,294,SCHEMA_VERSION]){expect(isGrowingPlantInVersion291('rice',version)).toBe(true);expect(isGrowingPlantInVersion291('oak',version)).toBe(true);}expect(isGrowingPlantInVersion291('rice',SCHEMA_VERSION+1)).toBe(false);expect(isGrowingPlantInVersion291('oak',SCHEMA_VERSION+1)).toBe(false);
 });
 
 test('a foreign essence, absent research and a roof admit no new forest sowing work',()=>{

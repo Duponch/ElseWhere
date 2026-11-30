@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {generateWorld} from '../src/sim/generation.ts';
 import {startingPawn} from '../src/sim/starting-pawns.ts';
@@ -44,8 +45,8 @@ test('actual capture/guest-null moves the SAME dossier and retains its RNG/resis
 test('real recruitment preserves history and grants only actual player faction, no new dossier draw',()=>{
  const {w,p}=fixture();p.prisoner=createPrisonerState(w,p);commitCapturedGuest259(w,p);const record=p.prisoner,rng=w.rng;commitJoinedPlayer259(w,p);p.faction='colony';expect(p.prisonerHistory259).toBe(record);expect(p.prisoner).toBeUndefined();expect(p.worldAffiliation259).toMatchObject({factionId:1,hostFactionId:null,guestStatus:'Guest'});expect(validWorldAffiliationForeignKeys259(p,w.worldFactions)).toBe(true);expect(w.rng).toBe(rng);
 });
-test('old admission1 and old origin remain literal; only259 accepts revision2 and true receipt shape',()=>{
- expect(validGroupAdmission257({revision:1},258)).toBe(true);expect(validGroupAdmission257({revision:2},258)).toBe(false);expect(validGroupAdmission257({revision:2},259)).toBe(true);expect(validGroupAdmission257({revision:2},260)).toBe(false);
+test('old admission1 and origin remain literal; revision2 starts in 259 and is closed to future schemas',()=>{
+ expect(validGroupAdmission257({revision:1},258)).toBe(true);expect(validGroupAdmission257({revision:2},258)).toBe(false);expect(validGroupAdmission257({revision:2},259)).toBe(true);expect(validGroupAdmission257({revision:2},260)).toBe(true);expect(validGroupAdmission257({revision:2},SCHEMA_VERSION)).toBe(true);expect(validGroupAdmission257({revision:2},SCHEMA_VERSION+1)).toBe(false);
  const o={pawnId:17,originMapId:0,context:{seed:1,width:32,height:32},enteredAtAbsCore:3600000};expect(validGroupMemberOrigin(o,17,100,()=>true,258)).toBe(false);expect(validGroupMemberOrigin(o,17,100,()=>true,259)).toBe(true);expect(validGroupMemberOrigin({...o,enteredAtAbsCore:undefined},17,100,()=>true,259)).toBe(false);
 });
 test('per-original CaravanMember entry prepares no fake registry owner, treatment or faction draw',()=>{

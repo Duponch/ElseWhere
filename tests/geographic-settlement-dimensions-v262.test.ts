@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {validGeographicSettlementDimensions262} from '../src/sim/geographic-creation-options-262.ts';
 import {assembleSettlementMap257,type SettlementMapInputs257} from '../src/sim/camp-map-assembly-256.ts';
@@ -5,12 +6,12 @@ import {assembleSettlementMap257,type SettlementMapInputs257} from '../src/sim/c
 test('262 reads the captured square normal configuration200 through325, without a250 fallback or future opening',()=>{
  for(const size of [200,225,250,275,300,325]){
   const expected=Object.freeze({width:size,height:size}),before=JSON.stringify(expected);
-  expect(validGeographicSettlementDimensions262(262,size,size,expected)).toBe(true);
+  for(const version of [262,263,SCHEMA_VERSION])expect(validGeographicSettlementDimensions262(version,size,size,expected)).toBe(true);
   expect(validGeographicSettlementDimensions262(262,size===200?225:200,size,expected)).toBe(false);
   expect(validGeographicSettlementDimensions262(262,size,size)).toBe(false);expect(JSON.stringify(expected)).toBe(before);
  }
  for(const [w,h]of [[200,225],[350,350],[375,375],[400,400]])expect(validGeographicSettlementDimensions262(262,w,h,{width:w,height:h})).toBe(false);
- for(const version of [258,263])expect(validGeographicSettlementDimensions262(version,250,250,{width:250,height:250})).toBe(false);
+ for(const version of [258,SCHEMA_VERSION+1])expect(validGeographicSettlementDimensions262(version,250,250,{width:250,height:250})).toBe(false);
  for(const version of [259,260,261]){expect(validGeographicSettlementDimensions262(version,250,250)).toBe(true);for(const size of [200,225])expect(validGeographicSettlementDimensions262(version,size,size,{width:size,height:size})).toBe(false);}
 });
 
