@@ -2,14 +2,14 @@ import {describe,expect,test} from 'vitest';
 import {asNumberOnly,stripFutureContent} from './scenarios/old-schema.ts';
 import {createWorld,serializeWorld,deserializeWorld} from '../src/sim/index.ts';
 import {validFramePawn301,validFrameProjection301,validFrameWorkJob301} from '../src/sim/finish-frame-save-301.ts';
-import type {Job} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Job} from '../src/sim/types.ts';
 
 // Unplayed canonical32 factory plus DECLARED guard inputs. These two phase
 // cases do not claim an Engine transition, valid Whole, Native receipt or save
 // produced by gameplay. Only the final case exercises real neutral migration.
 function setup(){
  const w=createWorld(42,32,32),p=w.pawns[0]!;
- expect(Number(w.schemaVersion)).toBe(377);
+ expect(w.schemaVersion).toBe(SCHEMA_VERSION);
  p.jobId=null;p.haul=null;p.need=null;p.cooking=null;p.recreation.task=null;
  p.orders.active=null;p.orders.queue=[];p.path=[];p.moveCooldown=0;delete p.motion;
  return {w,p};
