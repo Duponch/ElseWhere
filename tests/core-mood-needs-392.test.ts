@@ -13,12 +13,13 @@ import {chemicalDesireLevel392,chemicalDesireThought392,advanceChemicalDesire392
 import {COLONY_OPTIMISM_DURATION_CORE,renewColonyOptimism392} from '../src/sim/colony-optimism-392';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization';
 import {medicalCamp} from './scenarios/health';
+import {asOldSchema} from './scenarios/old-schema';
 
 test('validates the source schema before a number-only migration and rejects malformed Core need and memory',()=>{
   const w=medicalCamp(),pawn=w.pawns[0]!;
   pawn.traits=['chemical-interest'];
-  const old=JSON.parse(serializeWorld(w));old.schemaVersion=391;
-  expect(serializeWorld(deserializeWorld(JSON.stringify(old)))).toBe(serializeWorld(w));
+  const neutral=serializeWorld(w),old=JSON.parse(asOldSchema(neutral,391));
+  expect(serializeWorld(deserializeWorld(JSON.stringify(old)))).toBe(neutral);
   old.pawns[0].chemicalDesire392=.25;
   expect(()=>deserializeWorld(JSON.stringify(old))).toThrow('Invalid version391 save');
   delete old.pawns[0].chemicalDesire392;
@@ -28,6 +29,7 @@ test('validates the source schema before a number-only migration and rejects mal
   expect(validateWorld(w)).toEqual([]);
   const text=serializeWorld(w);
   expect(serializeWorld(deserializeWorld(text))).toBe(text);
+  expect(serializeWorld(deserializeWorld(asOldSchema(text,391)))).toBe(neutral);
   pawn.chemicalDesire392=.1;
   expect(validateWorld(w)).toContain('Invalid or future chemical desire need.');
   pawn.chemicalDesire392=.25;pawn.colonyOptimism392.ageCore=COLONY_OPTIMISM_DURATION_CORE+1;
