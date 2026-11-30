@@ -8,6 +8,9 @@ import { newPowerState } from '../src/sim/power-rules.ts';
 import { refreshStock } from '../src/sim/materials.ts';
 import { validateWorld } from '../src/sim/serialization.ts';
 import { deconstructionCamp } from './scenarios/deconstruction.ts';
+import { ANCIENT_MONUMENT_DEFS_256,isAncientMonumentKind256 } from '../src/sim/ancient-monument-props-256.ts';
+import { initializeDeclaredFixtureTick297 } from './scenarios/initial-core-clock-v492.ts';
+import { createDeteriorationState } from '../src/sim/deterioration-content.ts';
 import type { StructureKind } from '../src/sim/types.ts';
 
 test('recreation capture matches scalar stopping for every current furniture family and orientation', () => {
@@ -16,6 +19,10 @@ test('recreation capture matches scalar stopping for every current furniture fam
   // electrical/research state for each catalog item.
   for (const kind of Object.keys(FURNITURE_TRAVEL) as StructureKind[]) for (const orientation of [0,1,2,3] as const) {
     const s = {id:w.nextId++,kind,x:16,z:16,orientation,footprint:'standard' as const,...(kind==='door'||kind==='autodoor'||kind==='fence-gate'?{door:newDoorState(w.tick)}:{})};
+    if(isAncientMonumentKind256(kind)&&!ANCIENT_MONUMENT_DEFS_256[kind].rotatable&&orientation!==0){
+      expect(()=>footprintCells(s),kind+'/'+orientation).toThrow('Invalid ancient orientation');
+      continue;
+    }
     w.structures = [s]; w.jobs = []; const space = recreationSpace(w);
     for (const c of [...footprintCells(s),{x:15,z:15},{x:30,z:30}]) {
       expect(standableRecreationCell(w,c,space),`${kind}/${orientation}/${c.x},${c.z}`).toBe(standableRecreationCell(w,c));
@@ -38,14 +45,15 @@ test('recreation capture preserves blueprint/frame and chunk rules, with fresh s
 });
 
 test('a standing lamp at the only horseshoe place prevents futile recreation admission', () => {
-  const w = deconstructionCamp(); w.tick = 2000; const p = w.pawns[0]!;
+  const w = deconstructionCamp(); initializeDeclaredFixtureTick297(w,2000); w.deterioration=createDeteriorationState(w.seed,w.tick); const p = w.pawns[0]!;
   Object.assign(p,{x:20,z:16}); for (const key of Object.keys(p.priorities) as (keyof typeof p.priorities)[]) p.priorities[key]=0;
   p.recreation.level=10;p.recreation.bored.solitary=true;p.recreation.tolerance.solitary=60;
   const pin = {id:w.nextId++,kind:'horseshoes' as const,x:16,z:16,orientation:0 as const,footprint:'standard' as const};
   const target={x:21,z:16};
   w.structures.push(pin,{id:w.nextId++,kind:'standing-lamp',...target,orientation:0,footprint:'standard',material:'steel',power:newPowerState('standing-lamp')});
   for (const c of horseshoeCells(pin)) if (c.x!==target.x||c.z!==target.z) w.tiles[c.z*w.width+c.x]={terrain:'water'};
-  refreshStock(w); expect(validateWorld(w)).toEqual([]);
+  refreshStock(w);
+  const problems=validateWorld(w);expect(problems,problems.join('\n')).toEqual([]);
   const task={activity:'horseshoes' as const,buildingId:pin.id,target,phase:'travel' as const,elapsed:0};
   expect(recreationSiteValid(w,task)).toBe(false);expect(recreationSiteValid(w,task,recreationSpace(w))).toBe(false);
   stepWorld(w); expect(p.recreation.task).toBeNull();expect(p.motion).toBeUndefined();expect(validateWorld(w)).toEqual([]);
