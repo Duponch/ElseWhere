@@ -7,6 +7,7 @@ import {createStartingCandidateRoster,startingPartyFromRoster} from '../src/sim/
 import {generateStartingWorld,resolveStartingSite,startingSiteChoices} from '../src/sim/starting-world.ts';
 import {stepWorld} from '../src/sim/engine.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import type {StartingArrivalPending} from '../src/sim/starting-arrival-state.ts';
 import type {World} from '../src/sim/types.ts';
 
@@ -24,6 +25,22 @@ const prepared=()=>createScenarioWorld(site.seed,32,'crashlanded',site.site,part
 const pending=(w:World)=>w.startingArrival as StartingArrivalPending;
 const podId=(w:World,id:number)=>{const pod=pending(w).pods[0]!;pod.id=id;for(const pile of pod.items)if(pile.owner.type==='starting-pod')pile.owner.podId=id;};
 
+test('initial optimism travels with the exact colonists still held inside starting capsules',()=>{
+  const w=prepared(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
+  const correct=structuredClone(encoder.encode(w,0,0,true)),bad=structuredClone(correct);
+  const heldIds=pending(w).pods.map(p=>p.pawn.id);
+  const memories=bad.world.campaignMap;
+  if(memories?.revision!==2)throw Error('Missing campaign map projection');
+  expect(memories.lostMemories.map(m=>[m.kind,m.receiverId])).toEqual(heldIds.map(id=>['new-colony-start343',id]));
+  memories.lostMemories[0]!.receiverId=pending(w).pods[0]!.items[0]!.id;
+  expect(decoder.adopt(bad)).toEqual({status:'resync',reason:'Registre de campagne ou carte affichée invalide.'});
+  const accepted=decoder.adopt(correct);
+  expect(accepted.status==='resync'?accepted.reason:accepted.status).toBe('applied');
+  if(accepted.status!=='applied')throw Error('Missing confirmed capsule snapshot');
+  expect(accepted.world.pawns).toEqual([]);
+  expect(accepted.world).toEqual(campaignPresentation(w));
+});
+
 for(const Decoder of [SnapshotDecoder,QueryDecoder]){
   test(`${Decoder.name}: exact pending checkpoint/delta, skipped opening and new epoch reload preserve original owners`,()=>{
     const w=prepared(),encoder=new SnapshotEncoder(),decoder=new Decoder(),held=pending(w).pods.map(p=>p.pawn.id);
@@ -33,12 +50,12 @@ for(const Decoder of [SnapshotDecoder,QueryDecoder]){
     const before=structuredClone(first.world);
     stepWorld(w,15);const landed=decoder.adopt(send());expect(landed.status).toBe('applied');
     if(landed.status!=='applied')throw Error('landed rejected');
-    expect(landed.world).toEqual(w);expect(landed.world.pawns).toEqual([]);
+    expect(landed.world).toEqual(campaignPresentation(w));expect(landed.world.pawns).toEqual([]);
     expect(pending(landed.world).pods[0]!.pawn.health!.tick).toBe(0);
     const closed=structuredClone(landed.world);stepWorld(w,13);
     const opened=decoder.adopt(send());expect(opened.status).toBe('applied');
     if(opened.status!=='applied')throw Error('opened rejected');
-    expect(opened.world).toEqual(w);expect(opened.world.pawns.map(p=>p.id)).toEqual(held);
+    expect(opened.world).toEqual(campaignPresentation(w));expect(opened.world.pawns.map(p=>p.id)).toEqual(held);
     expect(first.world).toEqual(before);expect(landed.world).toEqual(closed);
     const restarted=prepared(),newEpoch=structuredClone(encoder.encode(restarted,0,0));
     expect(newEpoch.epoch).toBeGreaterThan(1);expect(decoder.adopt(newEpoch).status).toBe('applied');
@@ -65,7 +82,7 @@ for(const Decoder of [SnapshotDecoder,QueryDecoder]){
     expect(first.world).toEqual(old);
     const repaired=decoder.adopt(correct);expect(repaired.status).toBe('applied');
     if(repaired.status!=='applied')throw Error('refusal advanced decoder revision');
-    expect(repaired.world).toEqual(w);expect(first.world).toEqual(old);
+    expect(repaired.world).toEqual(campaignPresentation(w));expect(first.world).toEqual(old);
   });
 }
 
@@ -74,7 +91,7 @@ test('initial pending may skip both boundaries in one accepted snapshot',()=>{
   expect(decoder.adopt(structuredClone(encoder.encode(w,0,1))).status).toBe('applied');
   stepWorld(w,30);const accepted=decoder.adopt(structuredClone(encoder.encode(w,0,1)));
   expect(accepted.status).toBe('applied');if(accepted.status!=='applied')throw Error('skipped opening rejected');
-  expect(accepted.world).toEqual(w);expect(accepted.world.startingArrival).toMatchObject({phase:'opened',openedAt:27});
+  expect(accepted.world).toEqual(campaignPresentation(w));expect(accepted.world.startingArrival).toMatchObject({phase:'opened',openedAt:27});
 });
 
 for(const checkpoint of [false,true]){
@@ -84,6 +101,9 @@ for(const checkpoint of [false,true]){
     expect(first.status).toBe('applied');if(first.status!=='applied')throw Error('pending rejected');
     const before=structuredClone(first.world);stepWorld(w,27);
     const correct=structuredClone(encoder.encode(w,0,1,checkpoint)),bad=structuredClone(correct);
+    // Keep the projected memory receivers known so this reaches the physical
+    // capsule transfer check. A knowledge row cannot replace a spawned pawn.
+    bad.world.campaignPeople=bad.world.pawns.map(p=>({id:p.id,name:p.name,status:'away'}));
     bad.world.pawns=[];bad.world.stock.food=0;
     if(bad.kind==='checkpoint')bad.world.piles=structuredClone(before.piles);
     else delete bad.piles; // Well-formed delta retains exactly the old ground supplies.
@@ -93,7 +113,7 @@ for(const checkpoint of [false,true]){
     expect(first.world).toEqual(before);
     const accepted=decoder.adopt(correct);expect(accepted.status).toBe('applied');
     if(accepted.status!=='applied')throw Error('exact transfer rejected after refusal');
-    expect(accepted.world).toEqual(w);expect(accepted.world.tick).toBe(27);
+    expect(accepted.world).toEqual(campaignPresentation(w));expect(accepted.world.tick).toBe(27);
     expect(accepted.world.pawns).toHaveLength(3);expect(first.world).toEqual(before);
   });
 
@@ -112,7 +132,7 @@ for(const checkpoint of [false,true]){
     expect(decoder.adopt(changedMaterial).status).toBe('resync');expect(first.world).toEqual(before);
     const accepted=decoder.adopt(correct);expect(accepted.status).toBe('applied');
     if(accepted.status!=='applied')throw Error('exact transfer rejected');
-    expect(accepted.world).toEqual(w);
+    expect(accepted.world).toEqual(campaignPresentation(w));
     for(const pod of initial.pods){
       const expected={...pod.pawn,...pod.pawn.health?{health:{...pod.pawn.health,tick:27}}:{}};
       expect(accepted.world.pawns.find(p=>p.id===pod.pawn.id)).toEqual(expected);
@@ -132,7 +152,7 @@ test('a refused custody mutation does not block the next authoritative checkpoin
   expect(decoder.adopt(bad).status).toBe('resync');expect(first.world).toEqual(old);
   stepWorld(w,12);const checkpoint=structuredClone(encoder.encode(w,0,1,true)),repaired=decoder.adopt(checkpoint);
   expect(repaired.status).toBe('applied');if(repaired.status!=='applied')throw Error('checkpoint recovery rejected');
-  expect(repaired.world).toEqual(w);expect(first.world).toEqual(old);
+  expect(repaired.world).toEqual(campaignPresentation(w));expect(first.world).toEqual(old);
 });
 
 test('opened receipt cannot resurrect pending owners in the same epoch',()=>{
