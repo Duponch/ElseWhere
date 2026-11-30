@@ -1,6 +1,6 @@
-import { SCHEMA_VERSION } from '../src/sim/types';
-import {asOldSchema} from './scenarios/old-schema';
-import { withoutPawnSkills, withMigratedSkills } from './scenarios/legacy-skills';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema';
 import {validateCampaignSchema378} from '../src/sim/serialization';
 import { expect, test } from 'vitest';
 import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, refreshStock, serializeWorld, stepWorld, validateWorld } from '../src/sim/index';
@@ -63,8 +63,12 @@ test('forced construction deliveries are physical subjobs, builders need no haul
   expect(applyCommand(w,{type:'order-haul',pawnId:p.id,target:{type:'job',jobId:a!.id},queue:false}).ok).toBe(true);
   rejected(w,{type:'order-haul',pawnId:p.id,target:{type:'job',jobId:b!.id},queue:true});
   expect(reservedSource(w,w.piles[0]!.id)).toBe(10);
-  applyCommand(w,{type:'priority',pawnId:p.id,work:'build',value:0});tick(w,160);
+  applyCommand(w,{type:'priority',pawnId:p.id,work:'build',value:0});
+  for(let n=0;n<160&&w.jobs.some(j=>j.construction!=='frame');n++)tick(w);
   expect(w.structures).toEqual([]);expect(w.jobs.map(j=>[j.construction,j.escrow.wood])).toEqual([['frame',5],['frame',5]]);expect(w.stock.wood).toBe(2);
+  // Stop the remembered priority after physical delivery, before automatic
+  // continuation. The two actual frames keep their escrow.
+  expect(applyCommand(w,{type:'clear-orders',pawnId:p.id}).ok).toBe(true);
   const canceled=deserializeWorld(serializeWorld(w));expect(applyCommand(canceled,{type:'cancel',x:a!.x,z:a!.z}).ok).toBe(true);expect(canceled.stock.wood).toBe(7);expect(validateWorld(canceled)).toEqual([]);
   applyCommand(w,{type:'priority',pawnId:p.id,work:'build',value:1});expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:a!.id,queue:false}).ok).toBe(true);
   applyCommand(w,{type:'priority',pawnId:p.id,work:'build',value:0});tick(w,150);expect(w.structures.map(s=>s.kind)).toEqual(['wall']);expect(w.stock.wood).toBe(2);expect(validateWorld(w)).toEqual([]);
@@ -88,7 +92,12 @@ test('waiting hauling survives migration/replay, releases vanished sources, reje
     const invalid=structuredClone(raw);mutate(invalid);expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow();expect(w).toEqual(raw);
   }
   rice.rot={progress:ROT_DAYS.rice*TICKS_PER_DAY-1,atTick:w.tick};tick(w);expect(w.spoiled.rice).toBe(30);expect(p.orders).toEqual({active:null,queue:[]});expect(w.stock.food).toBe(0);
-  const old=JSON.parse(serializeWorld(camp()));(old.schemaVersion=17,withoutPawnSkills(old));for(const a of old.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete old.deconstructed;delete old.packed;const migrated=deserializeWorld(JSON.stringify(old));expect(migrated).toEqual(withMigratedSkills({...old,pawns:old.pawns.map((p:any)=>({...p,priorities: {handle:0,clean:0,firefight:0,warden:0,basic:3,hunt:0,research:0, patient:0,bedrest:0,doctor:0,craft:2,...p.priorities,mine:2}})),schemaVersion:SCHEMA_VERSION,packed:[],deconstructed:{count:0,lostWood:0,fuelTicks:0}}));
+  // The active and queued numeric orders were admitted by the V17 engine (a4e3dd38).
+  const legacy=gunzipSync(readFileSync(new URL('./fixtures/legacy-player-orders-17.json.gz',import.meta.url))).toString('utf8');
+  const old=JSON.parse(legacy),migrated=deserializeWorld(legacy);
+  expect(old.schemaVersion).toBe(17);
+  expect(migrated).toEqual(numberOnlyWorld(old));
+  expect(migrated.pawns[0]!.orders).toEqual({active:old.jobs[0].id,queue:[old.jobs[1].id]});
 
   const blocked=camp(),actor=blocked.pawns[0]!;blocked.pawns=blocked.pawns.slice(0,1);storage(blocked,20,30);addGroundMaterial(blocked,'wood',20,{x:8,z:8},'wood');const wood=blocked.piles[0]!;
   applyCommand(blocked,{type:'order-haul',pawnId:actor.id,target:{type:'pile',pileId:wood.id},queue:false});applyCommand(blocked,{type:'order-haul',pawnId:actor.id,target:{type:'pile',pileId:wood.id},queue:true});
@@ -96,10 +105,15 @@ test('waiting hauling survives migration/replay, releases vanished sources, reje
   tick(blocked,2);expect(applyCommand(blocked,{type:'clear-orders',pawnId:actor.id}).ok).toBe(true);expect(reservedSource(blocked,wood.id)).toBe(0);expect(validateWorld(blocked)).toEqual([]);
 
   // A once reachable queued source becomes enclosed while the first trip runs.
-  addGroundMaterial(blocked,'wood',10,{x:25,z:20},'wood');const distant=blocked.piles.at(-1)!;
-  expect(applyCommand(blocked,{type:'order-haul',pawnId:actor.id,target:{type:'pile',pileId:wood.id},queue:false}).ok).toBe(true);
-  expect(applyCommand(blocked,{type:'order-haul',pawnId:actor.id,target:{type:'pile',pileId:distant.id},queue:true}).ok).toBe(true);
-  applyCommand(blocked,{type:'priority',pawnId:actor.id,work:'haul',value:0});
-  for(const [x,z] of [[25,19],[25,21],[24,20],[26,20]])blocked.tiles[z!*blocked.width+x!]={terrain:'water'};
-  tick(blocked,160);expect(actor.orders).toEqual({active:null,queue:[]});expect(blocked.events.some(e=>e.message.includes('Accès perdu'))).toBe(true);expect(distant.quantity).toBe(10);expect(reservedSource(blocked,distant.id)).toBe(0);
+  const enclosed=camp(),traveller=enclosed.pawns[0]!;enclosed.pawns=[traveller];
+  storage(enclosed,20,20);storage(enclosed,22,10,false,2);
+  addGroundMaterial(enclosed,'wood',20,{x:8,z:8},'wood');const first=enclosed.piles[0]!;
+  addGroundMaterial(enclosed,'wood',10,{x:25,z:20},'wood');const distant=enclosed.piles.at(-1)!;
+  expect(applyCommand(enclosed,{type:'order-haul',pawnId:traveller.id,target:{type:'pile',pileId:first.id},queue:false}).ok).toBe(true);
+  const delayed=applyCommand(enclosed,{type:'order-haul',pawnId:traveller.id,target:{type:'pile',pileId:distant.id},queue:true});
+  expect(delayed.ok,delayed.reason).toBe(true);
+  applyCommand(enclosed,{type:'priority',pawnId:traveller.id,work:'haul',value:0});
+  for(const [x,z] of [[25,19],[25,21],[24,20],[26,20]])enclosed.tiles[z!*enclosed.width+x!]={terrain:'water'};
+  for(let n=0;n<160&&(traveller.orders.active!==null||traveller.orders.queue.length);n++)tick(enclosed);
+  expect(traveller.orders).toEqual({active:null,queue:[]});expect(enclosed.events.some(e=>e.message.includes('Accès perdu')),JSON.stringify(enclosed.events.slice(-8))).toBe(true);expect(distant.quantity).toBe(10);expect(reservedSource(enclosed,distant.id)).toBe(0);
 });
