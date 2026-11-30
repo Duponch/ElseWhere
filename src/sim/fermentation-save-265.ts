@@ -30,7 +30,7 @@ export function validFermentationWorld265(w:World,version:number=w.schemaVersion
     if(!isSchema265OrLater(version)&&(brewingKind(j.kind)||targets.some(v=>v&&'kind' in v&&brewingKind(v.kind))))return false;
     if(brewingKind(j.kind)&&(j.material!=='wood'||j.footprint!=='standard'||!integer(j.orientation,0,3)||own(j,'quality')||own(j,'fuel')||own(j,'power')))return false;
   }
-  for(const key of ['lostWort','lostBeer'] as const)if(own(w.deconstructed,key)&&(!isSchema265OrLater(version)||!integer(w.deconstructed[key],1)))return false;
+  if(w.deconstructed)for(const key of ['lostWort','lostBeer'] as const)if(own(w.deconstructed,key)&&(!isSchema265OrLater(version)||!integer(w.deconstructed[key],1)))return false;
   const barrelClaims=new Set<number>();
   const pawn=(p:Pawn,local:boolean):boolean=>{
     if(own(p,'brewing')){
@@ -40,7 +40,7 @@ export function validFermentationWorld265(w:World,version:number=w.schemaVersion
       if(!s||!s.fermentation||s.fermentation.wort<=0||s.fermentation.progress<1||Math.abs(s.x-t.spot.x)+Math.abs(s.z-t.spot.z)!==1)return false;
       barrelClaims.add(t.barrelId);
     }
-    const tasks=[...(p.haul?[p.haul]:[]),...p.orders.queue.filter(isHaulOrder)];
+    const tasks=[...(p.haul?[p.haul]:[]),...(p.orders?.queue.filter(isHaulOrder)??[])];
     for(const h of tasks)if(h.destination.type==='fermenting-barrel'){
       const d=h.destination;
       if(!isSchema265OrLater(version)||!local||!exact(d,['type','structureId'])||!integer(d.structureId,1,w.nextId-1)||!integer(h.quantity,1,carryQuantityBound379({schemaVersion:version},'wort'))||barrelClaims.has(d.structureId)||h.serviceProgress!==undefined&&!integer(h.serviceProgress,0,FERMENTING_SERVICE_TICKS_265))return false;

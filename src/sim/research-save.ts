@@ -450,7 +450,7 @@ export function validBowResearchTransport326(world:World,version:number):boolean
   const blocked=(recipe:unknown)=>isBowRecipe326(recipe)&&!(isBowSchema326(version)&&bowRecipeUnlocked326(world,recipe));
   const bill=(value:{bills?:readonly {recipe:string}[]})=>unadmittedRecipeBill381(world,value,b=>blocked(b.recipe));
   return !(world.structures.some(bill)||(world.packed??[]).some(q=>bill(q.building))||world.piles.some(q=>blocked(q.smithingWork?.recipe))
-   ||world.pawns.some(q=>blocked(q.cooking?.recipe)||q.orders.queue.some(o=>typeof o==='object'&&o!==null&&'cooking'in o&&blocked(o.cooking.recipe))));
+   ||world.pawns.some(q=>blocked(q.cooking?.recipe)||q.orders?.queue.some(o=>typeof o==='object'&&o!==null&&'cooking'in o&&blocked(o.cooking.recipe))));
  }catch{return false;}
 }
 /** Schema 337 PenoxycylineProduction record and selection, learned after
@@ -481,7 +481,7 @@ export function validPenoxycylineResearchTransport337(world:World,version:number
   const blocked=(recipe:unknown)=>isPenoxycylineRecipe337(recipe)&&!unlocked;
   const bill=(value:{bills?:readonly {recipe:string}[]})=>unadmittedRecipeBill381(world,value,b=>blocked(b.recipe));
   return !(world.structures.some(bill)||(world.packed??[]).some(q=>bill(q.building))
-   ||world.pawns.some(q=>blocked(q.cooking?.recipe)||q.orders.queue.some(o=>typeof o==='object'&&o!==null&&'cooking'in o&&blocked(o.cooking.recipe))));
+   ||world.pawns.some(q=>blocked(q.cooking?.recipe)||q.orders?.queue.some(o=>typeof o==='object'&&o!==null&&'cooking'in o&&blocked(o.cooking.recipe))));
  }catch{return false;}
 }
 /** Schema 340 BlowbackOperation record and selection, then the autopistol and
@@ -552,7 +552,7 @@ export function validBlowbackResearchTransport340(world:World,version:number):bo
   const blocked=(recipe:unknown)=>isBlowbackRecipe340(recipe)&&!(isBlowbackSchema340(version)&&blowbackUnlocked340(world));
   const bill=(value:{bills?:readonly {recipe:string}[]})=>unadmittedRecipeBill381(world,value,b=>blocked(b.recipe));
   return !(world.structures.some(bill)||(world.packed??[]).some(q=>bill(q.building))||world.piles.some(q=>blocked(q.gunWork?.recipe))
-   ||world.pawns.some(q=>blocked(q.cooking?.recipe)||q.orders.queue.some(o=>typeof o==='object'&&o!==null&&'cooking'in o&&blocked(o.cooking.recipe))));
+   ||world.pawns.some(q=>blocked(q.cooking?.recipe)||q.orders?.queue.some(o=>typeof o==='object'&&o!==null&&'cooking'in o&&blocked(o.cooking.recipe))));
  }catch{return false;}
 }
 /** Schema 342 GasOperation and PrecisionRifling records and selection, then
@@ -578,7 +578,7 @@ export function validGunsResearchTransport342(world:World,version:number):boolea
   const blocked=(recipe:unknown)=>isGunRecipe342(recipe)&&!(isGunsSchema342(version)&&gunRecipeUnlocked342(world,recipe));
   const bill=(value:{bills?:readonly {recipe:string}[]})=>unadmittedRecipeBill381(world,value,b=>blocked(b.recipe));
   return !(world.structures.some(bill)||(world.packed??[]).some(q=>bill(q.building))||world.piles.some(q=>blocked(q.gunWork?.recipe))
-   ||world.pawns.some(q=>blocked(q.cooking?.recipe)||q.orders.queue.some(o=>typeof o==='object'&&o!==null&&'cooking'in o&&blocked(o.cooking.recipe))));
+   ||world.pawns.some(q=>blocked(q.cooking?.recipe)||q.orders?.queue.some(o=>typeof o==='object'&&o!==null&&'cooking'in o&&blocked(o.cooking.recipe))));
  }catch{return false;}
 }
 /** Sparse prospective research/content guard shared with public snapshots. */
@@ -596,7 +596,7 @@ export function validLongBladesResearchTransport270(world:World,version:number):
    const bill=(value:{bills?:readonly {recipe:string}[]})=>unadmittedRecipeBill381(world,value,b=>accept(b.recipe));
    return world.structures.some(bill)||(world.packed??[]).some(q=>bill(q.building))
     ||world.piles.some(q=>accept(q.smithingWork?.recipe))
-    ||world.pawns.some(q=>accept(q.cooking?.recipe)||q.orders.queue.some(o=>typeof o==='object'&&o!==null&&'cooking'in o&&accept(o.cooking.recipe)));
+    ||world.pawns.some(q=>accept(q.cooking?.recipe)||q.orders?.queue.some(o=>typeof o==='object'&&o!==null&&'cooking'in o&&accept(o.cooking.recipe)));
   };
   if(!isSchema272OrLater(version)&&usesRecipe(recipe=>recipe==='make-spear'))return false;
   if(version>=388||isSchema270OrLater(version)&&longBladesUnlocked270(world))return true;

@@ -65,6 +65,9 @@ export function validateConstructionForbid379(w:World,version:number):string[] {
 }
 function constructionWorld379(w:World,version:number,transport:TransportCheck,storageGeometry?:StorageGeometry):string[] {
  if(!transport(w,version))return ['Invalid or future construction permission/material provenance.'];
+ // Older worlds have no construction-batch ownership. In particular, a
+ // pre-20 pawn has no manual order queue for the semantic readers to inspect.
+ if(version<379)return [];
  const errors:string[]=[...validateConstructionBatches379(w,version),...validateHaulOpportunities379(w,version,storageGeometry)];
  for(const job of w.jobs){
   if(job.forbidden379&&!isConstruction(job))errors.push('Non-construction job has a construction permission.');

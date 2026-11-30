@@ -47,17 +47,18 @@ export function validPartyHistoricalTransport292(raw:unknown,version:unknown):bo
 
 function validLocalParty292(w:World):boolean {
  if(!validPartyField292(w,w.schemaVersion,w.tick,w.width,w.height,w.nextId))return false;
- const a=w.party292?.active,byId=new Map(w.pawns.map(p=>[p.id,p])),carried=new Set<number>();
- if(a){for(const p of w.pawns){if(p.rescue?.phase==='carry')carried.add(p.rescue.patientId);const c=p.cryptosleepTask;if(c?.action==='carry'&&(c.phase==='carry'||c.phase==='closing')&&c.patientId!==undefined)carried.add(c.patientId);const s=p.shipCasketTask277;if(s?.action==='carry'&&(s.phase==='carry'||s.phase==='closing')&&s.patient?.kind==='human')carried.add(s.patient.id);}
+ const a=w.party292?.active,members=new Map(a?.members.map(m=>[m.pawnId,m])??[]);
+ if(a){
+  const byId=new Map(w.pawns.map(p=>[p.id,p])),carried=new Set<number>();
+  for(const p of w.pawns){if(p.rescue?.phase==='carry')carried.add(p.rescue.patientId);const c=p.cryptosleepTask;if(c?.action==='carry'&&(c.phase==='carry'||c.phase==='closing')&&c.patientId!==undefined)carried.add(c.patientId);const s=p.shipCasketTask277;if(s?.action==='carry'&&(s.phase==='carry'||s.phase==='closing')&&s.patient?.kind==='human')carried.add(s.patient.id);}
   for(const row of kidnapCarryPairs261(w))carried.add(row.patientId);
   const groups=[...localWorldGroups(w).map(r=>r.state),...w.group?[w.group]:[]];for(const g of groups)if('humanPreparation'in g)for(const row of g.humanPreparation?.passengers??[])if(row.phase==='carry')carried.add(row.pawnId);
+  const organizer=byId.get(a.organizerId);
+  if(!organizer||organizer.state==='dead'||organizer.health?.death||organizer.prisoner||carried.has(a.organizerId)||organizer.visitor||organizer.raid||organizer.podRescue||organizer.faction&&organizer.faction!=='colony'||organizer.cryptosleepHeldAt271!==undefined||organizer.shipCryptosleepHeldAt277!==undefined)return false;
+  if(a.organizerJoined&&!members.has(a.organizerId))return false;
+  for(const m of a.members){const p=byId.get(m.pawnId),t=p?.recreation?.task;if(!p||p.state==='dead'||p.health?.death||p.prisoner||carried.has(p.id)||p.visitor||p.raid||p.podRescue||p.faction&&p.faction!=='colony'||p.cryptosleepHeldAt271!==undefined||p.shipCryptosleepHeldAt277!==undefined||t?.activity!=='party'||t.partyStartedAtCore!==a.startedAtCore)return false;}
  }
-
- if(a){const organizer=byId.get(a.organizerId);if(!organizer||organizer.state==='dead'||organizer.health?.death||organizer.prisoner||carried.has(a.organizerId)||organizer.visitor||organizer.raid||organizer.podRescue||organizer.faction&&organizer.faction!=='colony'||organizer.cryptosleepHeldAt271!==undefined||organizer.shipCryptosleepHeldAt277!==undefined)return false;}
- const members=new Map(a?.members.map(m=>[m.pawnId,m])??[]);
- if(a?.organizerJoined&&!members.has(a.organizerId))return false;
- for(const m of a?.members??[]){const p=byId.get(m.pawnId),t=p?.recreation.task;if(!p||p.state==='dead'||p.health?.death||p.prisoner||carried.has(p.id)||p.visitor||p.raid||p.podRescue||p.faction&&p.faction!=='colony'||p.cryptosleepHeldAt271!==undefined||p.shipCryptosleepHeldAt277!==undefined||t?.activity!=='party'||t.partyStartedAtCore!==a!.startedAtCore)return false;}
- for(const p of w.pawns){if(!validPartyMemoryField292(p,w.schemaVersion,p.health?.death?.tick??w.tick,w.tick))return false;const t=p.recreation.task;if(t&&(!validPartyTask292(t,w.schemaVersion,w.tick,w.width,w.height)||t.activity==='party'&&(!a||!members.has(p.id)||t.partyStartedAtCore!==a.startedAtCore)))return false;}
+ for(const p of w.pawns){if(!validPartyMemoryField292(p,w.schemaVersion,p.health?.death?.tick??w.tick,w.tick))return false;const t=p.recreation?.task;if(t&&(!validPartyTask292(t,w.schemaVersion,w.tick,w.width,w.height)||t.activity==='party'&&(!a||!members.has(p.id)||t.partyStartedAtCore!==a.startedAtCore)))return false;}
  return true;
 }
 /** Candidate graph after the enclosing ordinary owner/identity admission. */

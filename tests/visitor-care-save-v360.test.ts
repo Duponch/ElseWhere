@@ -11,7 +11,7 @@ import {applyMeleeStun} from '../src/sim/stun';
 import {travelPieces} from '../src/sim/travel-timing';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import {visitorCareScene,untilVisitorCare,validVisitorCare,personalVisitorPiles} from './scenarios/visitor-care-v360';
-import {asPreparedCamp234,numberOnlyWorld} from './scenarios/old-schema';
+import {asPreparedTeachingCamp,numberOnlyWorld} from './scenarios/old-schema';
 
 // Prepared clinical boundaries, never a claim about the V359 natural campaign.
 const raw=(value:unknown)=>value as Record<string,unknown>;
@@ -30,7 +30,7 @@ function adopted(decoder:SnapshotDecoder,packet:SnapshotMessage){
 }
 const visitor=(packet:SnapshotMessage,id:number)=>packet.world.pawns.find(p=>p.id===id)!;
 function legacyCare(w:World):World & Record<string,unknown>{
-  const old=JSON.parse(asPreparedCamp234(serializeWorld(w),236)) as World & Record<string,unknown>;
+  const old=JSON.parse(asPreparedTeachingCamp(serializeWorld(w),236)) as World & Record<string,unknown>;
   for(const pile of old.piles)if(pile.apparel?.corpseWear284===false)delete pile.apparel.corpseWear284;
   return old;
 }

@@ -4,7 +4,7 @@ import {HYDROPONICS_RESEARCH_COST} from '../src/sim/research';
 import {fixtureBuilding} from './scenarios/deconstruction';
 import {medicalCamp} from './scenarios/health';
 import {prepareConstructionFlora} from './scenarios/construction-flora-v348';
-import {asPreparedCamp234} from './scenarios/old-schema';
+import {asPreparedTeachingCamp} from './scenarios/old-schema';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {FLORA_DEFINITIONS,type PlantSpecies} from '../src/sim/biome-flora';
 import {addMaterial,refreshStock} from '../src/sim/materials';
@@ -157,7 +157,7 @@ test.each(['crafting-spot','butcher-spot','flower-pot'] as const)('V351 %s/light
   const {w,source}=camp(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();const first=decoder.adopt(structuredClone(encoder.encode(w,0,1,true)));expect(first.status).toBe('applied');
   if(kind==='flower-pot'){const object=fixtureBuilding(w,kind,12,10);Object.assign(object,{material:'wood',flower:{allowSow:true}});}else expect(applyCommand(w,{type:'designate',kind,x:12,z:10}).ok).toBe(true);
   expect(w.resources.includes(source)).toBe(true);exact(w);const packet=structuredClone(encoder.encode(w,0,1,false));expect(packet.kind).toBe('delta');const adopted=decoder.adopt(packet);expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
-  const old=asPreparedCamp234(serializeWorld(w));
+  const old=asPreparedTeachingCamp(serializeWorld(w));
   const clearSite=JSON.parse(old) as World;
   clearSite.resources=clearSite.resources.filter(r=>r.id!==source.id);
   expect(deserializeWorld(JSON.stringify(clearSite)).structures).toEqual(w.structures);

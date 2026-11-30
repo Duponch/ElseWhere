@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest';
 import {preparedTreeWrapper,treeTransferScene} from './scenarios/tree-transfer-v349';
-import {asPreparedCamp234,numberOnlyWorld} from './scenarios/old-schema';
+import {asPreparedTeachingCamp,numberOnlyWorld} from './scenarios/old-schema';
 import {SnapshotEncoder,SnapshotDecoder,type SnapshotMessage} from '../src/bridge/snapshots';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation';
@@ -20,7 +20,7 @@ const record=(value:object)=>value as unknown as Record<string,unknown>;
 test.each(['oak','poplar','pine','birch','drago',null] as const)('V349 boxed %s has one owner, two exact IDs and neutral file / checkpoint transport',species=>{const {w,pile,source}=preparedTreeWrapper(species),before=structuredClone(w);exact(w);expect(w).toEqual(before);expect(w.resources.some(r=>r.id===source.id)).toBe(false);expect(pile.id).not.toBe(source.id);expect(pile.innerResource).toBe(source);});
 
 test('V349 migration validates the literal 234 source first and only changes its header',()=>{
-  const old=asPreparedCamp234(serializeWorld(treeTransferScene())),literal=JSON.parse(old) as World & Record<string,unknown>;
+  const old=asPreparedTeachingCamp(serializeWorld(treeTransferScene())),literal=JSON.parse(old) as World & Record<string,unknown>;
   expect(deserializeWorld(old)).toEqual(numberOnlyWorld(literal));
   expect(literal.resources).toHaveLength(1);expect(literal.piles).toEqual([]);
 });
@@ -30,7 +30,7 @@ test.each(['boxed-item','tree-job','plant-target','paused-life'] as const)('V349
   if(mode==='tree-job')expect(applyCommand(w,{type:'extract-tree',resourceId:w.resources[0]!.id}).ok).toBe(true);
   if(mode==='plant-target'){expect(applyCommand(w,{type:'designate',kind:'cut',x:12,z:10}).ok).toBe(true);w.jobs[0]!.plantTarget={resourceId:w.resources[0]!.id};}
   if(mode==='paused-life')Object.assign(w.resources[0]!.plantLife!,{pausedTicks:0,ageTick:w.tick});
-  const before=structuredClone(w),old=asPreparedCamp234(serializeWorld(w));
+  const before=structuredClone(w),old=asPreparedTeachingCamp(serializeWorld(w));
   expect(()=>deserializeWorld(old)).toThrow(/Invalid version234 save:/);expect(w).toEqual(before);
 });
 
@@ -80,5 +80,5 @@ test('V349 actual source → contained original → source delta preserves older
 // Declared sparse counters, never a claimed natural minified-tree destruction.
 test.each(['fire','neutral'] as const)('V349 old234 cannot import a future minified-tree %s ledger key',kind=>{
  const w=treeTransferScene();if(kind==='fire')ensureFireState(w).ledger.items['minified-tree']=1;else w.destroyed={count:0,lost:{},items:{'minified-tree':1}};
- expect(validateWorld(w)).toEqual([]);const literal=asPreparedCamp234(serializeWorld(w));expect(()=>deserializeWorld(literal)).toThrow(/Invalid version234 save:/);
+ expect(validateWorld(w)).toEqual([]);const literal=asPreparedTeachingCamp(serializeWorld(w));expect(()=>deserializeWorld(literal)).toThrow(/Invalid version234 save:/);
 });

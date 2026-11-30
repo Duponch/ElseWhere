@@ -53,15 +53,16 @@ export function asOldSchema(json:string,version:number):string {
 
 /** The pre-237 defaults of a prepared, single-map teaching camp. Keep its
  * plants, buildings, jobs and physical ownership, including test forgeries. */
-export function asPreparedCamp234(json:string,version:234|236=234):string {
+export function asPreparedTeachingCamp(json:string,version:9|221|222|225|234|235|236=234):string {
   const raw=JSON.parse(asOldSchema(json,version)) as Record<string,unknown>;
   for(const key of ['phaseCore297','corePathBudget297','drugPolicies','nextDrugPolicyId','deterioration','worldMaps','worldGroups'])delete raw[key];
   for(const pawn of raw.pawns as Record<string,unknown>[])delete pawn.mental;
+  if(version===9)return JSON.stringify(raw);
   const {apparelPolicies}=createDefaultApparelPolicyRegistry(true,true,true,false,false,false,false);
   raw.apparelPolicies=apparelPolicies.map(policy=>({
     ...policy,allowedItems:policy.allowedItems.filter(item=>item!=='recon-armor'),
   }));
-  raw.foodPolicies=initialFoodPolicies(true,true,true,true,true,true,true,false,false,false,version);
+  raw.foodPolicies=initialFoodPolicies(true,true,true,true,true,true,version>=227,false,false,false,version);
   return JSON.stringify(raw);
 }
 function strip(value:unknown,version:number):void {

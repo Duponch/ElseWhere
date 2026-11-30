@@ -4,7 +4,7 @@
  */
 import {expect,test} from 'vitest';
 import {treeTransferScene} from './scenarios/tree-transfer-v349';
-import {asPreparedCamp234} from './scenarios/old-schema';
+import {asPreparedTeachingCamp} from './scenarios/old-schema';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {gatherResource} from '../src/sim/gathering';
 import {plantCanYieldNow} from '../src/sim/plants';
@@ -106,7 +106,7 @@ test('V352 saturated typed CUT output refuses before source, RNG, IDs, stocks or
 });
 
 test('V352 schema234 typed CUT stays literal and neutral migration does not create retrospective products or draws',()=>{
- const {w}=scene(),legacy=JSON.parse(asPreparedCamp234(serializeWorld(w))) as World;
+ const {w}=scene(),legacy=JSON.parse(asPreparedTeachingCamp(serializeWorld(w))) as World;
  const migrated=deserializeWorld(JSON.stringify(legacy));expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.rng).toBe(legacy.rng);expect(migrated.piles).toEqual([]);
  const rng=legacy.rng,nextId=legacy.nextId;expect(gatherResource(legacy,legacy.resources[0]!,'cut',undefined,legacy.pawns[0])).toBe(0);
  expect(legacy.piles).toEqual([]);expect(legacy.rng).toBe(rng);expect(legacy.nextId).toBe(nextId);

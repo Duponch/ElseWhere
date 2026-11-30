@@ -127,7 +127,7 @@ export function validateCryptosleepOwners271(w:World,version:number=w.schemaVers
  const errors:string[]=[],heldIds=new Set<number>();let humanIds:ReadonlySet<number>|undefined;
  try {
   const candidates=w.structures.filter(s=>isPlayerCasket271(s)||Object.hasOwn(s,'cryptosleep'));
-  for(const pack of w.packed)if(isPlayerCasket271(pack.building)||Object.hasOwn(pack.building,'cryptosleep'))errors.push('A player cryptosleep casket is not minifiable.');
+  for(const pack of w.packed??[])if(isPlayerCasket271(pack.building)||Object.hasOwn(pack.building,'cryptosleep'))errors.push('A player cryptosleep casket is not minifiable.');
   if(!candidates.length)return errors;
   // RAW/MAIN registrars already captured every ordinary Thing identity. Use
   // that real membership instead of walking the entire geographic flora a

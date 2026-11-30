@@ -112,7 +112,7 @@ export function validateShipCasketOwners277(w:World,version:number=w.schemaVersi
  const errors:string[]=[];
  try{
   const candidates=w.structures.filter(s=>isShipCasket277(s)||Object.hasOwn(s,'shipCryptosleep277'));
-  if(w.packed.some(p=>isShipCasket277(p.building)||Object.hasOwn(p.building,'shipCryptosleep277')))errors.push('Spatial casket is not minifiable.');
+  if(w.packed?.some(p=>isShipCasket277(p.building)||Object.hasOwn(p.building,'shipCryptosleep277')))errors.push('Spatial casket is not minifiable.');
   if(!candidates.length)return errors;
   let humans:ReadonlySet<number>|undefined,local=membership;const heldIds=new Set<number>();
   for(const s of candidates){
