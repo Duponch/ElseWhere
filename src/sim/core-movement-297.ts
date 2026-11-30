@@ -117,7 +117,11 @@ export function createCoreMovement297(world:World){
     // startTravel is admitted: the stun/medical/carrier tests above and canStep's
     // actorStepAllowed(world, pawn, next) were just answered, nothing changed since.
     else if(roperHeld377(world,pawn,core))continue;
-    else {const next=pawn.path[0];if(next&&canStep(world,pawn,next,grid(),CIVIL_TRANSIT_BLOCKERS,captureStructureNavigation(world))&&startTravel(world,pawn,next,readLight,undefined,false,true))shiftActorPath297(pawn.path);}
+    else {const next=pawn.path[0];if(next&&canStep(world,pawn,next,grid(),CIVIL_TRANSIT_BLOCKERS,captureStructureNavigation(world))&&startTravel(world,pawn,next,readLight,undefined,false,true)){
+     shiftActorPath297(pawn.path);
+     // Spending the last edge of a successful pursuit frees its next search.
+     if(!pawn.path.length&&pawn.melee)pawn.planCooldown=0;
+    }}
     if(m!==pawn.motion||x!==pawn.x||z!==pawn.z){if(!changed.includes(pawn.id))changed.push(pawn.id);keepMotion(pawn.id);touchPassengers(pawn);changedCells=true;}
    }}finally{closeThreatCandidates();}
    const animal=animals.advance();for(const id of animal.actorsChanged){if(!changed.includes(id))changed.push(id);keepMotion(id);}
