@@ -1,7 +1,10 @@
 import {expect,test} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import {createScenarioWorld} from '../src/sim/new-game';
 import {SCHEMA_VERSION} from '../src/sim/types';
 import {createPlantLife} from '../src/sim/plant-life';
@@ -36,7 +39,7 @@ test('single-cell storage admits plant cells, keeps plants, and resumes through 
     const loaded=deserializeWorld(serializeWorld(w));expect(loaded).toEqual(w);
     const packet=structuredClone(new SnapshotEncoder().encode(w,0,6));
     const adopted=new SnapshotDecoder().adopt(packet);expect(adopted.status).toBe('applied');
-    if(adopted.status==='applied')expect(adopted.world).toEqual(w);
+    if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
     stepWorld(w);stepWorld(loaded);expect(loaded).toEqual(w);
   }
 });
@@ -66,17 +69,22 @@ test('terrain rock, rock resources, walls and wall blueprints still refuse stora
 });
 
 test('schema218 raw files keep the original resource and nonconstruction-job overlap rejection',()=>{
+  // Four unmodified positive controls produced by the V218 engine (38dd5de7).
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-storage-overlap-218.json.gz',import.meta.url))).toString('utf8');
+  const scenes=JSON.parse(raw) as World[];
+  expect(scenes).toHaveLength(4);
+  expect(scenes.map(w=>w.schemaVersion)).toEqual([218,218,218,218]);
   for(const kind of ['tree','berries','wild-plant'] as const){
-    const w=camp();plant(w,kind);(w as unknown as {schemaVersion:number}).schemaVersion=218;
+    const w=scenes.find(w=>w.resources[0]?.kind===kind&&w.jobs.length===0)!;
     const before=JSON.stringify(w);
     expect(deserializeWorld(before).schemaVersion).toBe(SCHEMA_VERSION);
     expect(applyCommand(w,reserve)).toMatchObject({ok:false,code:'occupied'});expect(JSON.stringify(w)).toBe(before);
     injectReserve(w);delete w.stockpiles[0]!.zoneId;
     expect(()=>deserializeWorld(JSON.stringify(w))).toThrow('Storage overlaps fixed content.');
   }
-  const valid=camp();plant(valid,'tree');
-  expect(applyCommand(valid,{type:'designate',kind:'chop',...at}).ok).toBe(true);
-  (valid as unknown as {schemaVersion:number}).schemaVersion=218;
+  const valid=scenes.find(w=>w.jobs.length===1)!;
+  expect(valid.jobs[0]).toMatchObject({kind:'chop',...at});
+  expect(deserializeWorld(JSON.stringify(valid)).jobs[0]).toMatchObject({kind:'chop',...at});
   injectReserve(valid);delete valid.stockpiles[0]!.zoneId;
   expect(()=>deserializeWorld(JSON.stringify(valid))).toThrow('Storage overlaps fixed content.');
 });
