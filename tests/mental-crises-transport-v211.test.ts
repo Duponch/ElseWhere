@@ -1,19 +1,25 @@
 import { expect, test } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { SnapshotDecoder, SnapshotEncoder, type SnapshotMessage } from '../src/bridge/snapshots.ts';
 import { applyCommand, stepWorld } from '../src/sim/engine.ts';
 import { addGroundMaterial } from '../src/sim/materials.ts';
 import { startBerserk, startMurderousRage, startTantrum } from '../src/sim/mental-break.ts';
 import { serializeWorld, deserializeWorld } from '../src/sim/serialization.ts';
+import { initializeTelevisionRecreation } from '../src/sim/television-save.ts';
 import { validArchivedMeleeThreat } from '../src/sim/visitor-save.ts';
 import { exitVisitor, visitorGroupDanger } from '../src/sim/visitors.ts';
 import type { Pawn, World } from '../src/sim/types.ts';
 import { AGGRESSIVE_CRISIS_KINDS, crisisBuildings, mentalCrisesCamp, type AggressiveCrisisKind } from './helpers/mental-crises-v211.ts';
+import { asOldSchema } from './scenarios/old-schema.ts';
 import { visitorTradeFixture } from './scenarios/visitors.ts';
 
 const starters:Record<AggressiveCrisisKind,(world:World,pawn:Pawn)=>boolean>={tantrum:startTantrum,berserk:startBerserk,'murderous-rage':startMurderousRage};
 function camp(){const world=mentalCrisesCamp();crisisBuildings(world);return world;}
 function adopt(decoder:SnapshotDecoder,packet:SnapshotMessage):World {
   const result=decoder.adopt(packet);if(result.status!=='applied')throw Error(JSON.stringify(result));return result.world;
+}
+function fullProjection(world:World):World {
+  return adopt(new SnapshotDecoder(),structuredClone(new SnapshotEncoder().encode(world,0,0)));
 }
 
 test.each(AGGRESSIVE_CRISIS_KINDS)('%s checkpoint and delta corruption preserve both the prior frame and the accepted revision',kind=>{
@@ -40,13 +46,22 @@ test.each(AGGRESSIVE_CRISIS_KINDS)('%s checkpoint and delta corruption preserve 
       const bad=structuredClone(good);corrupt(bad);expect(decoder.adopt(bad).status).toBe('resync');
       expect(JSON.stringify(before)).toBe(json);
     }
-    const after=adopt(decoder,good);expect(after).toEqual(world);expect(after.tick).toBe(before.tick);expect(JSON.stringify(before)).toBe(json);
+    const after=adopt(decoder,good);expect(after).toEqual(fullProjection(world));
+    expect(after.pawns.find(p=>p.id===pawn.id)?.mental?.crisis).toEqual(pawn.mental!.crisis);
+    expect(after.tick).toBe(before.tick);expect(JSON.stringify(before)).toBe(json);
   }
 });
 
 test('191 refuses future crisis/ownership/threat keys, including an explicitly present undefined threat',()=>{
-  const world=camp(),base=structuredClone(new SnapshotEncoder().encode(world,0,0));
-  (base.world as {schemaVersion:number}).schemaVersion=191;
+  const archived=readFileSync(new URL('../public/test-saves/v190/predation.json',import.meta.url),'utf8');
+  // Rebuild the only non-numeric admission step between this witness and 191.
+  const predecessor:World=JSON.parse(archived);
+  initializeTelevisionRecreation(predecessor);
+  const raw=asOldSchema(JSON.stringify(predecessor),191),world:World=JSON.parse(raw);
+  expect(()=>deserializeWorld(raw)).not.toThrow();
+  const base=structuredClone(new SnapshotEncoder().encode(world,0,0));
+  const accepted=new SnapshotDecoder().adopt(base);
+  expect(accepted.status,accepted.status==='resync'?accepted.reason:undefined).toBe('applied');
   const cases:Array<(packet:SnapshotMessage)=>void>=[
     p=>{p.world.pawns[0]!.meleeThreat=undefined;},
     p=>{p.world.pawns[0]!.meleeThreat={attackerId:p.world.pawns[1]!.id,atCore:p.world.tick*10};},
@@ -56,7 +71,8 @@ test('191 refuses future crisis/ownership/threat keys, including an explicitly p
   for(const corrupt of cases){const bad=structuredClone(base);corrupt(bad);expect(new SnapshotDecoder().adopt(bad).status).toBe('resync');}
   for(const kind of AGGRESSIVE_CRISIS_KINDS){
     const future=camp();expect(starters[kind](future,future.pawns[0]!)).toBe(true);
-    const bad=structuredClone(new SnapshotEncoder().encode(future,0,0));(bad.world as {schemaVersion:number}).schemaVersion=191;
+    const bad=structuredClone(base);
+    bad.world.pawns[0]!.mental=structuredClone(future.pawns[0]!.mental);
     expect(new SnapshotDecoder().adopt(bad).status).toBe('resync');
   }
   expect(new SnapshotDecoder().adopt(base).status).toBe('applied');
@@ -75,7 +91,10 @@ test('a real off-map departure retains its expired threat but refuses new privat
   const good=structuredClone(encoder.encode(world,0,0)),bad=structuredClone(good),retained=bad.world.scout;
   if(!retained||!('pawn' in retained))throw Error('Off-map transport missing');
   retained.pawn.melee={order:{targetId:world.pawns[0]!.id,startedDowned:false,auto:'retaliation',untilCore:world.tick*10+200},strike:null};
-  expect(decoder.adopt(bad).status).toBe('resync');expect(adopt(decoder,good)).toEqual(world);expect(JSON.stringify(before)).toBe(json);
+  expect(decoder.adopt(bad).status).toBe('resync');
+  const after=adopt(decoder,good);
+  expect(after).toEqual(fullProjection(world));expect(after.scout).toEqual(owner);
+  expect(JSON.stringify(before)).toBe(json);
 });
 
 test('visitor departure freezes the real threat at its own clock; saves and transport reject future dates and self identities',()=>{
