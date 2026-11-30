@@ -13,12 +13,13 @@ import {chemicalDesireLevel392,chemicalDesireThought392,advanceChemicalDesire392
 import {COLONY_OPTIMISM_DURATION_CORE,renewColonyOptimism392} from '../src/sim/colony-optimism-392';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization';
 import {medicalCamp} from './scenarios/health';
+import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema';
 
 test('validates the source schema before a number-only migration and rejects malformed Core need and memory',()=>{
   const w=medicalCamp(),pawn=w.pawns[0]!;
   pawn.traits=['chemical-interest'];
-  const old=JSON.parse(serializeWorld(w));old.schemaVersion=391;
-  expect(serializeWorld(deserializeWorld(JSON.stringify(old)))).toBe(serializeWorld(w));
+  const old=JSON.parse(asOldSchema(serializeWorld(w),391));
+  expect(serializeWorld(deserializeWorld(JSON.stringify(old)))).toBe(serializeWorld(numberOnlyWorld(old)));
   old.pawns[0].chemicalDesire392=.25;
   expect(()=>deserializeWorld(JSON.stringify(old))).toThrow('Invalid version391 save');
   delete old.pawns[0].chemicalDesire392;

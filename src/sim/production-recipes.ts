@@ -26,17 +26,33 @@ export const TAILORING_RECIPES = ['tribalwear','shirt','pants','duster','parka',
 export type TailoringRecipe = typeof TAILORING_RECIPES[number];
 export type TailoringMaterial = ApparelMaterial;
 export type UnfinishedApparelItem = 'unfinished-tribalwear'|'unfinished-shirt'|'unfinished-pants'|'unfinished-duster'|'unfinished-parka'|'unfinished-tuque'|'unfinished-tshirt'|'unfinished-jacket'|'unfinished-cowboy-hat'|'unfinished-bowler-hat';
-export type ProductionIngredient = 'unfinished-prosthetic'|SmithingMaterial267|SmithingWorkpiece267|'hops'|'slag-steel-chunk'|ApparelItem|'hay'|'human-corpse'|WeaponItem|'herbal-medicine'|'neutroamine'|MechCorpseItem| ArtMaterial|'unfinished-sculpture'|'steel'|'component'|'advanced-component'|'plasteel'|'uranium'|'gold'|'unfinished-gun'|'unfinished-flak-vest'|'unfinished-flak-pants'|'unfinished-flak-helmet'|'unfinished-recon-helmet'|'unfinished-recon-armor'|'unfinished-component'|CookingAnimalProduct353|'raw-fungus'|'rice'|'berries'|'milk'|'agave-fruit'|'potato'|'corn'|typeof ANIMAL_MEAT_ITEMS[number]|typeof ANIMAL_CORPSE_ITEMS[number]|TailoringMaterial|UnfinishedApparelItem|StoneIngredient;
-export type FlakRecipe='make-flak-vest'|'make-flak-pants'|'make-flak-helmet'|'make-recon-helmet'|'make-recon-armor';
-export const isFlakRecipe=(v:unknown):v is FlakRecipe=>v==='make-flak-vest'||v==='make-flak-pants'||v==='make-flak-helmet'||v==='make-recon-helmet'||v==='make-recon-armor';
+export type ProductionIngredient = 'unfinished-prosthetic'|SmithingMaterial267|SmithingWorkpiece267|'hops'|'slag-steel-chunk'|ApparelItem|'hay'|'human-corpse'|WeaponItem|'herbal-medicine'|'neutroamine'|MechCorpseItem| ArtMaterial|'unfinished-sculpture'|'steel'|'component'|'advanced-component'|'plasteel'|'uranium'|'gold'|'unfinished-gun'|'unfinished-flak-vest'|'unfinished-flak-pants'|'unfinished-flak-helmet'|'unfinished-recon-helmet'|'unfinished-recon-armor'|'unfinished-marine-armor'|'unfinished-marine-helmet'|'unfinished-component'|CookingAnimalProduct353|'raw-fungus'|'rice'|'berries'|'milk'|'agave-fruit'|'potato'|'corn'|typeof ANIMAL_MEAT_ITEMS[number]|typeof ANIMAL_CORPSE_ITEMS[number]|TailoringMaterial|UnfinishedApparelItem|StoneIngredient;
 export const FLAK_REQUIREMENTS={cloth:30,steel:60,component:1,skill:4} as const;
 /** Schema 375: Core Apparel_FlakPants costList and Crafting 4 (flak-pants-375.ts). */
 export const FLAK_PANTS_REQUIREMENTS={cloth:30,steel:60,component:1,skill:4} as const;
 export const FLAK_HELMET_REQUIREMENTS={steel:40,component:2,plasteel:10,skill:5} as const;
 export const RECON_HELMET_REQUIREMENTS={plasteel:30,'advanced-component':1,skill:6} as const;
 export const RECON_ARMOR_REQUIREMENTS={plasteel:80,'advanced-component':3,uranium:10,skill:6} as const;
-export const flakRequirements=(recipe:FlakRecipe)=>recipe==='make-flak-vest'?FLAK_REQUIREMENTS:recipe==='make-flak-pants'?FLAK_PANTS_REQUIREMENTS:recipe==='make-flak-helmet'?FLAK_HELMET_REQUIREMENTS:recipe==='make-recon-armor'?RECON_ARMOR_REQUIREMENTS:RECON_HELMET_REQUIREMENTS;
-export const flakWorkpiece=(recipe:FlakRecipe)=>recipe==='make-flak-vest'?'unfinished-flak-vest':recipe==='make-flak-pants'?'unfinished-flak-pants':recipe==='make-flak-helmet'?'unfinished-flak-helmet':recipe==='make-recon-armor'?'unfinished-recon-armor':'unfinished-recon-helmet';
+export const MARINE_ARMOR_REQUIREMENTS={plasteel:100,'advanced-component':4,uranium:20,skill:7} as const;
+export const MARINE_HELMET_REQUIREMENTS={plasteel:40,'advanced-component':1,skill:7} as const;
+const ARMOR_CRAFT = {
+  'make-flak-vest':{product:'flak-vest',workpiece:'unfinished-flak-vest',requirements:FLAK_REQUIREMENTS,materials:['cloth','steel','component']},
+  'make-flak-pants':{product:'flak-pants',workpiece:'unfinished-flak-pants',requirements:FLAK_PANTS_REQUIREMENTS,materials:['cloth','steel','component']},
+  'make-flak-helmet':{product:'flak-helmet',workpiece:'unfinished-flak-helmet',requirements:FLAK_HELMET_REQUIREMENTS,materials:['steel','component','plasteel']},
+  'make-recon-helmet':{product:'recon-helmet',workpiece:'unfinished-recon-helmet',requirements:RECON_HELMET_REQUIREMENTS,materials:['plasteel','advanced-component']},
+  'make-recon-armor':{product:'recon-armor',workpiece:'unfinished-recon-armor',requirements:RECON_ARMOR_REQUIREMENTS,materials:['plasteel','advanced-component','uranium']},
+  'make-marine-helmet':{product:'marine-helmet',workpiece:'unfinished-marine-helmet',requirements:MARINE_HELMET_REQUIREMENTS,materials:['plasteel','advanced-component']},
+  'make-marine-armor':{product:'marine-armor',workpiece:'unfinished-marine-armor',requirements:MARINE_ARMOR_REQUIREMENTS,materials:['plasteel','advanced-component','uranium']},
+} as const;
+export type FlakRecipe=keyof typeof ARMOR_CRAFT;
+export type ArmorCraftMaterial=typeof ARMOR_CRAFT[FlakRecipe]['materials'][number];
+const ARMOR_WORKPIECES=new Set<unknown>(Object.values(ARMOR_CRAFT).map(entry=>entry.workpiece));
+export const isFlakRecipe=(v:unknown):v is FlakRecipe=>typeof v==='string'&&Object.hasOwn(ARMOR_CRAFT,v);
+export const isMarineRecipe=(v:unknown)=>v==='make-marine-armor'||v==='make-marine-helmet';
+export const isArmorWorkpiece=(v:unknown)=>ARMOR_WORKPIECES.has(v);
+export const flakMaterials=(recipe:FlakRecipe):readonly ArmorCraftMaterial[]=>ARMOR_CRAFT[recipe].materials;
+export const flakRequirements=(recipe:FlakRecipe)=>ARMOR_CRAFT[recipe].requirements;
+export const flakWorkpiece=(recipe:FlakRecipe)=>ARMOR_CRAFT[recipe].workpiece;
 export type ComponentRecipe='make-component'|'make-advanced-component';
 export const isComponentRecipe=(v:unknown):v is ComponentRecipe=>v==='make-component'||v==='make-advanced-component';
 export const ADVANCED_COMPONENT_REQUIREMENTS={component:1,steel:20,plasteel:10,gold:3,skill:8} as const;
@@ -212,6 +228,8 @@ export const PRODUCTION_RECIPES = Object.freeze({
   // Schema 375: Core Apparel_FlakPants, WorkToMake 9000.
   'make-flak-pants':Object.freeze({label:'Pantalon pare-balles',station:'machining-table',work:'craft',inputs:['cloth','steel','component'] as readonly ProductionIngredient[],units:91,workTicks:900,outputUnits:1}),
   'make-flak-helmet':Object.freeze({label:'Casque pare-balles',station:'machining-table',work:'craft',inputs:['steel','component','plasteel'] as readonly ProductionIngredient[],units:52,workTicks:800,outputUnits:1}),
+  'make-marine-armor':Object.freeze({label:'Armure marine',station:'fabrication-bench',work:'craft',inputs:flakMaterials('make-marine-armor') as readonly ProductionIngredient[],units:124,workTicks:6000,outputUnits:1}),
+  'make-marine-helmet':Object.freeze({label:'Casque marine',station:'fabrication-bench',work:'craft',inputs:flakMaterials('make-marine-helmet') as readonly ProductionIngredient[],units:41,workTicks:2100,outputUnits:1}),
   'make-recon-armor':Object.freeze({label:'Combinaison de reconnaissance',station:'fabrication-bench',work:'craft',inputs:['plasteel','advanced-component','uranium'] as readonly ProductionIngredient[],units:93,workTicks:4500,outputUnits:1}),
   'make-recon-helmet':Object.freeze({label:'Casque de reconnaissance',station:'fabrication-bench',work:'craft',inputs:['plasteel','advanced-component'] as readonly ProductionIngredient[],units:31,workTicks:1575,outputUnits:1}),
   'make-component':Object.freeze({label:'Composant',station:'fabrication-bench',work:'craft',inputs:['steel'] as readonly ProductionIngredient[],units:12,workTicks:500,outputUnits:1}),
@@ -299,7 +317,7 @@ export function recipeProduct(recipe:ProductionRecipe,ingredients:readonly {item
   if(isPenoxycylineRecipe337(recipe))return 'penoxycyline';
   if(isArtRecipe(recipe))throw new RangeError('Sculptures are whole furniture products');
   if(isGunRecipe(recipe))return gunItem322(recipe);
-  if(isFlakRecipe(recipe))return recipe==='make-flak-vest'?'flak-vest':recipe==='make-flak-pants'?'flak-pants':recipe==='make-flak-helmet'?'flak-helmet':recipe==='make-recon-armor'?'recon-armor':'recon-helmet';
+  if(isFlakRecipe(recipe))return ARMOR_CRAFT[recipe].product;
   if(recipe==='smash-mechanoid'||recipe==='shred-mechanoid')return 'steel';
   if(recipe==='make-component')return 'component';
   if(recipe==='make-advanced-component')return 'advanced-component';
@@ -320,7 +338,7 @@ export function isRecipeProduct(recipe:ProductionRecipe,item:ItemId):boolean {
   if(isPenoxycylineRecipe337(recipe))return item==='penoxycyline';
   if(isArtRecipe(recipe))return false;
   if(isGunRecipe(recipe))return item===gunItem322(recipe);
-  if(isFlakRecipe(recipe))return item===(recipe==='make-flak-vest'?'flak-vest':recipe==='make-flak-pants'?'flak-pants':recipe==='make-flak-helmet'?'flak-helmet':recipe==='make-recon-armor'?'recon-armor':'recon-helmet');
+  if(isFlakRecipe(recipe))return item===(ARMOR_CRAFT[recipe].product);
   if(recipe==='smash-mechanoid'||recipe==='shred-mechanoid')return item==='steel';
   if(recipe==='make-component')return item==='component';
   if(recipe==='make-advanced-component')return item==='advanced-component';
@@ -329,7 +347,7 @@ export function isRecipeProduct(recipe:ProductionRecipe,item:ItemId):boolean {
 }
 export function tailoringProduct(recipe:TailoringRecipe,material:TailoringMaterial):ApparelItem { return apparelItemFor(recipe,material); }
 
-export const stationRecipes=(station:Pick<Structure,'kind'>):readonly ProductionRecipe[]=>station.kind==='fueled-smithy'||station.kind==='electric-smithy'?['make-plate-armor','make-simple-helmet','make-plasteel-knife','make-mace','make-longsword','make-spear','make-short-bow','make-recurve-bow','make-greatbow']:station.kind==='brewery'?['brew-wort']:station.kind==='electric-crematorium'?['cremate-corpse','burn-apparel']:station.kind==='electric-smelter'?['smelt-weapon','smelt-slag','smelt-apparel']:station.kind==='biofuel-refinery'?['chemfuel-from-wood','chemfuel-from-organics']:station.kind==='art-bench'?['small-sculpture','large-sculpture']:station.kind==='drug-lab'?['make-medicine','make-penoxycyline','make-penoxycyline-bulk']:station.kind==='machining-table'?['make-prosthetic-arm','make-prosthetic-leg','make-revolver','make-autopistol','make-machine-pistol','make-bolt-action-rifle','make-pump-shotgun','make-chain-shotgun','make-heavy-smg','make-lmg','make-assault-rifle','make-sniper-rifle','make-emp-launcher','make-flak-vest','make-flak-pants','make-flak-helmet','shred-mechanoid','make-simple-helmet']:station.kind==='fabrication-bench'?['make-component','make-advanced-component','make-recon-helmet','make-recon-armor','make-bionic-leg','make-bionic-eye','make-bionic-heart','make-bionic-arm','make-bionic-spine','make-bionic-stomach','make-bionic-ear','make-bionic-tongue','make-bionic-jaw']:(station.kind==='tailor-bench'||station.kind==='electric-tailor-bench')?['shirt','pants','duster','parka','tribalwear','tuque','tshirt','jacket','cowboy-hat','bowler-hat']:station.kind==='crafting-spot'?['tribalwear','smash-mechanoid','make-plasteel-knife','make-short-bow','make-recurve-bow','make-greatbow']:isStove(station.kind)?['make-pemmican','simple-meal','cook-simple-meal-bulk','fine-meal','cook-fine-meal-bulk','vegetarian-fine-meal','cook-vegetarian-fine-meal-bulk','carnivore-fine-meal','cook-carnivore-fine-meal-bulk','lavish-meal','cook-lavish-meal-bulk','vegetarian-lavish-meal','cook-vegetarian-lavish-meal-bulk','cook-carnivore-lavish-meal','cook-carnivore-lavish-meal-bulk','cook-survival-meal']:station.kind==='campfire'?['burn-apparel','make-pemmican','simple-meal','cook-simple-meal-bulk']:isButcherStation(station.kind)?['butcher-creature','make-kibble']:stationRecipe(station)?[stationRecipe(station)!]:[];
+export const stationRecipes=(station:Pick<Structure,'kind'>):readonly ProductionRecipe[]=>station.kind==='fueled-smithy'||station.kind==='electric-smithy'?['make-plate-armor','make-simple-helmet','make-plasteel-knife','make-mace','make-longsword','make-spear','make-short-bow','make-recurve-bow','make-greatbow']:station.kind==='brewery'?['brew-wort']:station.kind==='electric-crematorium'?['cremate-corpse','burn-apparel']:station.kind==='electric-smelter'?['smelt-weapon','smelt-slag','smelt-apparel']:station.kind==='biofuel-refinery'?['chemfuel-from-wood','chemfuel-from-organics']:station.kind==='art-bench'?['small-sculpture','large-sculpture']:station.kind==='drug-lab'?['make-medicine','make-penoxycyline','make-penoxycyline-bulk']:station.kind==='machining-table'?['make-prosthetic-arm','make-prosthetic-leg','make-revolver','make-autopistol','make-machine-pistol','make-bolt-action-rifle','make-pump-shotgun','make-chain-shotgun','make-heavy-smg','make-lmg','make-assault-rifle','make-sniper-rifle','make-emp-launcher','make-flak-vest','make-flak-pants','make-flak-helmet','shred-mechanoid','make-simple-helmet']:station.kind==='fabrication-bench'?['make-component','make-advanced-component','make-recon-helmet','make-recon-armor','make-marine-helmet','make-marine-armor','make-bionic-leg','make-bionic-eye','make-bionic-heart','make-bionic-arm','make-bionic-spine','make-bionic-stomach','make-bionic-ear','make-bionic-tongue','make-bionic-jaw']:(station.kind==='tailor-bench'||station.kind==='electric-tailor-bench')?['shirt','pants','duster','parka','tribalwear','tuque','tshirt','jacket','cowboy-hat','bowler-hat']:station.kind==='crafting-spot'?['tribalwear','smash-mechanoid','make-plasteel-knife','make-short-bow','make-recurve-bow','make-greatbow']:isStove(station.kind)?['make-pemmican','simple-meal','cook-simple-meal-bulk','fine-meal','cook-fine-meal-bulk','vegetarian-fine-meal','cook-vegetarian-fine-meal-bulk','carnivore-fine-meal','cook-carnivore-fine-meal-bulk','lavish-meal','cook-lavish-meal-bulk','vegetarian-lavish-meal','cook-vegetarian-lavish-meal-bulk','cook-carnivore-lavish-meal','cook-carnivore-lavish-meal-bulk','cook-survival-meal']:station.kind==='campfire'?['burn-apparel','make-pemmican','simple-meal','cook-simple-meal-bulk']:isButcherStation(station.kind)?['butcher-creature','make-kibble']:stationRecipe(station)?[stationRecipe(station)!]:[];
 export const stationAccepts=(station:Pick<Structure,'kind'>,recipe:ProductionRecipe):boolean=>stationRecipes(station).includes(recipe);
 
 /** Snapshot-only display total; the authoritative workpiece owns its material. */

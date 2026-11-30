@@ -1,7 +1,7 @@
 import {PROSTHETIC_MATERIALS_383} from '../sim/prosthetic-content-273';
 import {smithingWorkTotal267} from '../sim/smithing-content-267';
 import {artWorkTotal} from '../sim/art-rules';
-import { productionWorkTotal } from '../sim/production-recipes';
+import { flakMaterials,productionWorkTotal } from '../sim/production-recipes';
 import { unfinishedMaterial,unfinishedUnits } from '../sim/unfinished';
 import { ITEM_DEFINITIONS } from '../sim/items';
 import type { Command,MaterialPile,World } from '../sim/types';
@@ -14,8 +14,7 @@ function componentMaterials(work:NonNullable<MaterialPile['componentWork']>):str
 }
 
 function armorMaterials(work:NonNullable<MaterialPile['flakWork']>):string {
-  const items=work.recipe==='make-recon-armor'?['plasteel','advanced-component','uranium'] as const:work.recipe==='make-recon-helmet'?['plasteel','advanced-component'] as const:
-    work.recipe==='make-flak-helmet'?['steel','component','plasteel'] as const:['cloth','steel','component'] as const;
+  const items=flakMaterials(work.recipe);
   return items.map(item=>`${work.parts.filter(part=>part.item===item).reduce((sum,part)=>sum+part.quantity,0)} ${ITEM_DEFINITIONS[item].label.toLowerCase()}`).join(' · ');
 }
 

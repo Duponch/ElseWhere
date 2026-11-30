@@ -12,7 +12,11 @@ import type {Placement} from './primitives';
  * cloth tuque's cargo model; on the ground it keeps its own shape and colour.
  * The resident cargo geometry gains no vertex and every older item keeps its
  * cargo kind (new kinds would also reach the tree cargo kinds at 600). */
-const sharedHatCargo353=(id:string):ItemId|undefined=>id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id);
+const MARINE_CARGO:Readonly<Partial<Record<ItemId,ItemId>>>=Object.freeze({
+ 'marine-armor':'recon-armor','marine-helmet':'recon-helmet',
+ 'unfinished-marine-armor':'recon-armor','unfinished-marine-helmet':'recon-helmet',
+});
+const sharedHatCargo353=(id:ItemId):ItemId|undefined=>MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id));
 /** Schema 358: carried devilstrand and its garments show the cloth bolt and the
  * cloth garment of the same family (hats above: the cloth tuque). The resident
  * cargo geometry has 72 vertices of headroom, too few for new models, and every
@@ -57,7 +61,7 @@ function itemArt(item:ItemId):ItemArt|undefined {
     case 'cloth':case 'devilstrand':case 'synthread':case 'hyperweave':return 'cloth';
     case 'berries':case 'agave-fruit':return 'leaf';
     case 'corn':return 'corn';case 'hay':return 'hay';
-    case 'recon-armor':case 'unfinished-recon-armor':return 'armor';
+    case 'recon-armor':case 'unfinished-recon-armor':case 'marine-armor':case 'unfinished-marine-armor':return 'armor';
     case 'survival-meal':return 'meal';
     case 'shell-high-explosive':case 'shell-incendiary':return 'crate';
     case 'chemfuel':return 'fuel';case 'wort':return 'wort';
@@ -194,18 +198,18 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
     add('item-vest',0,.13,0,.65,.24,.68,color);for(const side of [-1,1]){box(side*.28,.20,-.16,.21,.14,.24);box(side*.18,.08,.36,.24,.11,.28);}box(0,.27,.04,.22,.035,.29,0xb6bba7);
   }else if(item.endsWith('-simple-helmet')||item==='unfinished-simple-helmet'){
     add('item-helmet',0,.15,0,.39,.30,.37,color);add('item-disc',0,.04,.01,.46,.025,.40,color);box(0,.18,.13,.025,.18,.10,0xb6bba7);
-  }else if(definition.kind==='apparel'||/^unfinished-(shirt|pants|tribalwear|duster|parka|tuque|flak|recon|cowboy-hat|bowler-hat)/.test(item)){
+  }else if(definition.kind==='apparel'||/^unfinished-(shirt|pants|tribalwear|duster|parka|tuque|flak|recon|marine|cowboy-hat|bowler-hat)/.test(item)){
     if(item.endsWith('tuque')){add('item-helmet',0,.15,0,.36,.27,.34);add('item-disc',0,.045,0,.41,.07,.38);return centreItemParts(parts);}
     // Schema 353: a low crown on a wide brim; a tall round crown on a narrow one.
     if(item.endsWith('cowboy-hat')){add('item-helmet',0,.15,0,.30,.20,.27);add('item-disc',0,.035,0,.66,.035,.56);return centreItemParts(parts);}
     if(item.endsWith('bowler-hat')){add('item-helmet',0,.17,0,.33,.29,.33);add('item-disc',0,.035,0,.47,.03,.45);return centreItemParts(parts);}
-    const recon=item.endsWith('recon-armor'),pants=item.endsWith('pants'),helmet=item.endsWith('helmet'),coat=item.endsWith('duster')||item.endsWith('parka'),vest=item.endsWith('vest')||item.endsWith('tribalwear');
+    const marine=item.endsWith('marine-armor'),recon=marine||item.endsWith('recon-armor'),pants=item.endsWith('pants'),helmet=item.endsWith('helmet'),coat=item.endsWith('duster')||item.endsWith('parka'),vest=item.endsWith('vest')||item.endsWith('tribalwear');
     add(helmet?'item-helmet':pants?'item-pants':coat?'item-coat':vest?'item-vest':'item-shirt',0,helmet?.15:.055,0,helmet?.38:.65,helmet?.30:.085,helmet?.38:coat?.78:.66,color);
-    if(recon){for(const side of [-1,1]){box(side*.18,.15,.06,.20,.09,.35,0x536a74);box(side*.29,.10,-.20,.16,.12,.19);}box(0,.15,-.16,.18,.07,.18,0xc0d0ce);}
+    if(recon){for(const side of [-1,1]){box(side*.18,.15,.06,.20,.09,.35,marine?0x4b5951:0x536a74);box(side*.29,.10,-.20,.16,.12,.19);}box(0,.15,-.16,.18,.07,.18,0xc0d0ce);}
     if(item.endsWith('parka'))add('item-helmet',0,.12,-.28,.22,.17,.20,0xc7ba9d);
     if(item.endsWith('duster'))for(const side of [-1,1])add('item-leaf',side*.08,.11,-.24,.13,.025,.20,0x9b825f,side*.35);
     if(item.endsWith('vest')&&!item.endsWith('tribalwear'))for(const side of [-1,1])add('item-ingot',side*.09,.12,0,.16,.04,.34,0x48594f);
-    if(item.endsWith('recon-helmet')){box(0,.16,.18,.30,.065,.05,0x344a57);for(const side of [-1,1])box(side*.17,.08,.10,.06,.15,.16,0x657d84);}
+    if(item.endsWith('recon-helmet')||item.endsWith('marine-helmet')){box(0,.16,.18,.30,.065,.05,item.endsWith('marine-helmet')?0x34433b:0x344a57);for(const side of [-1,1])box(side*.17,.08,.10,.06,.15,.16,0x657d84);}
     else if(helmet)add('item-disc',0,.04,.01,.45,.025,.39,0x424e51);
   }else if(definition.kind==='textile'){
     if(item==='cloth'||item==='devilstrand'||isSpacerFabric383(item)){box(0,.045,.04,.48,.065,.36);add('item-log',0,.13,-.12,.49,.19,.19);}

@@ -6,12 +6,11 @@ import { groundCapacity, planGroundPlacement } from './ground-placement.ts';
 import { healthRandom } from './health.ts';
 import { addMaterial, refreshStock } from './materials.ts';
 import { isCookingOrder } from './order-types.ts';
-import { flakRequirements, flakWorkpiece, isFlakRecipe, productionWorkTotal, type FlakRecipe } from './production-recipes.ts';
+import { flakMaterials, flakRequirements, flakWorkpiece, isArmorWorkpiece, isFlakRecipe, PRODUCTION_RECIPES, productionWorkTotal, type FlakRecipe, type ArmorCraftMaterial } from './production-recipes.ts';
 import { releaseAssignments } from './work-release.ts';
 import type { Cell, CommandResult, MaterialPile, Pawn, World } from './types.ts';
 
-type FlakMaterial='cloth'|'steel'|'component'|'plasteel'|'advanced-component'|'uranium';
-const recipeMaterials=(recipe:FlakRecipe):readonly FlakMaterial[]=>recipe==='make-flak-vest'||recipe==='make-flak-pants'?['cloth','steel','component']:recipe==='make-flak-helmet'?['steel','component','plasteel']:recipe==='make-recon-armor'?['plasteel','advanced-component','uranium']:['plasteel','advanced-component'];
+type FlakMaterial=ArmorCraftMaterial;
 const requirement=(recipe:FlakRecipe,item:FlakMaterial):number=>(flakRequirements(recipe) as unknown as Record<string,number>)[item]??0;
 export interface FlakWork {
   recipe:FlakRecipe;
@@ -28,7 +27,7 @@ export function beginFlakWork(world:World,pawn:Pawn):MaterialPile|null {
   if(!allowedAreaWorkAllowed(world,pawn))return null;
   const task=pawn.cooking,recipe=task?.recipe;
   if(!task||!isFlakRecipe(recipe))return null;
-  const workpiece=flakWorkpiece(recipe),needed=recipeMaterials(recipe);
+  const workpiece=flakWorkpiece(recipe),needed=flakMaterials(recipe);
   if(task.ingredients.length===1&&task.ingredients[0]?.item===workpiece){
     const ingredient=task.ingredients[0]!,existing=world.piles.find(p=>p.id===ingredient.pileId);
     if(ingredient.quantity!==1||ingredient.stage!=='placed'||existing?.item!==workpiece||existing.owner.type!=='ground'||!existing.flakWork||existing.flakWork.recipe!==recipe||existing.flakWork.authorId!==pawn.id||existing.flakWork.billId!==undefined&&existing.flakWork.billId!==task.billId)return null;
@@ -68,7 +67,7 @@ export function cancelFlakWork(world:World,itemId:number):CommandResult {
   }
   const shadow={...world,piles:world.piles.filter(p=>p!==pile)};
   const plans:{item:FlakMaterial;placements:{cell:Cell;quantity:number}[]}[]=[];
-  for(const item of recipeMaterials(pile.flakWork.recipe)){
+  for(const item of flakMaterials(pile.flakWork.recipe)){
     if(!refund[item])continue;
     const placements=planGroundPlacement(shadow,refund[item],pile.owner,item);
     if(!placements||shadow.piles.length+placements.length>32768||!Number.isSafeInteger(world.nextId+plans.reduce((n,p)=>n+p.placements.length,0)+placements.length))return {ok:false,code:'occupied',reason:'Aucune place pour conserver tous les matériaux récupérés.'};
@@ -91,12 +90,12 @@ export function detachMissingFlakBills(world:World):void {
 }
 
 export function validFlakWorkShape(p:Record<string,unknown>,version:number):boolean {
-  if(p.item!=='unfinished-flak-vest'&&p.item!=='unfinished-flak-pants'&&p.item!=='unfinished-flak-helmet'&&p.item!=='unfinished-recon-helmet'&&p.item!=='unfinished-recon-armor')return p.flakWork===undefined;
+  if(!isArmorWorkpiece(p.item))return p.flakWork===undefined;
   const work=p.flakWork,owner=p.owner;
   if(version<109||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!['ground','pawn'].includes(String(owner.type))||!record(work)||!isFlakRecipe(work.recipe)||version<141&&work.recipe==='make-flak-helmet'||version<148&&work.recipe==='make-recon-helmet'||version<241&&work.recipe==='make-recon-armor'||!isFlakPantsSchema375(version)&&work.recipe==='make-flak-pants'||p.item!==flakWorkpiece(work.recipe))return false;
-  if(Object.keys(work).some(k=>!['recipe','authorId','progress','parts','billId'].includes(k))||!integer(work.authorId,1)||!integer(work.progress,0,productionWorkTotal(work.recipe))||work.billId!==undefined&&!integer(work.billId,1)||!Array.isArray(work.parts)||work.parts.length<(work.recipe==='make-recon-helmet'?2:3)||work.parts.length>93)return false;
+  if(Object.keys(work).some(k=>!['recipe','authorId','progress','parts','billId'].includes(k))||!integer(work.authorId,1)||!integer(work.progress,0,productionWorkTotal(work.recipe))||work.billId!==undefined&&!integer(work.billId,1)||!Array.isArray(work.parts)||work.parts.length<flakMaterials(work.recipe).length||work.parts.length>PRODUCTION_RECIPES[work.recipe].units)return false;
   const recipe=work.recipe as FlakRecipe;
-  const totals:Record<FlakMaterial,number>={cloth:0,steel:0,component:0,plasteel:0,'advanced-component':0,uranium:0},needed=recipeMaterials(recipe);
+  const totals:Record<FlakMaterial,number>={cloth:0,steel:0,component:0,plasteel:0,'advanced-component':0,uranium:0},needed=flakMaterials(recipe);
   for(const part of work.parts){
     if(!record(part)||Object.keys(part).some(k=>!['item','quantity'].includes(k))||!needed.includes(part.item as FlakMaterial)||!integer(part.quantity,1,75))return false;
     totals[part.item as FlakMaterial]+=part.quantity as number;
@@ -107,7 +106,7 @@ export function validFlakWorkShape(p:Record<string,unknown>,version:number):bool
 export function validateFlakWorks(world:World,version:number):string[] {
   const errors:string[]=[],bound=new Set<number>();
   for(const pile of world.piles){
-    if(pile.item!=='unfinished-flak-vest'&&pile.item!=='unfinished-flak-pants'&&pile.item!=='unfinished-flak-helmet'&&pile.item!=='unfinished-recon-helmet'&&pile.item!=='unfinished-recon-armor'&&pile.flakWork===undefined)continue;
+    if(!isArmorWorkpiece(pile.item)&&pile.flakWork===undefined)continue;
     if(!validFlakWorkShape(pile as unknown as Record<string,unknown>,version)){errors.push('Invalid unfinished flak armor.');continue;}
     const work=pile.flakWork!;
     if(!world.pawns.some(p=>p.id===work.authorId))errors.push('Missing unfinished flak vest author.');

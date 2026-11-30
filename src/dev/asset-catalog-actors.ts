@@ -71,10 +71,10 @@ function clothingPreview(id:ApparelItem,index:number):HumanPreview {
   else if(family==='cowboy-hat'||family==='bowler-hat'){result.flags=family==='cowboy-hat'?12:14;result.hat=definition.color;}
   else if(id==='flak-vest')result.flags=1;
   else if(id==='flak-pants')result.pants=8;
-  else if(id==='recon-armor')result.silhouette=5;
+  else if(id==='recon-armor'||id==='marine-armor')result.silhouette=5;
   else if(id.endsWith('-plate-armor'))result.silhouette=6;
   if(id==='flak-helmet'||id==='plasteel-flak-helmet'){result.flags=2;result.hat=definition.color;if(id==='plasteel-flak-helmet')result.pants+=.5;}
-  else if(id==='recon-helmet'){result.flags=4;result.hat=definition.color;}
+  else if(id==='recon-helmet'||id==='marine-helmet'){result.flags=4;result.hat=definition.color;}
   else if(id.endsWith('-simple-helmet')){result.flags=10;const materialIndex=SIMPLE_HELMET_ITEMS267.indexOf(id as typeof SIMPLE_HELMET_ITEMS267[number]);result.pants+=(materialIndex+1)/16;result.hat=SIMPLE_HELMET_COLORS267[materialIndex]??definition.color;}
   result.note='Vêtement existant, avec sa forme et sa couleur actuelles.';return result;
 }
@@ -96,7 +96,7 @@ function humanPreviews():HumanPreview[] {
   return rows;
 }
 function palette(context:GraphicsStyleContext,row:HumanPreview):void {
-  row.palette=context.registerHumanAppearance({skin:row.skin,hair:row.hair,shirt:row.tint,outerwear:row.tint,pants:PANTS[Math.floor(row.pants)]??PANTS[0],hat:row.hat??APPAREL['flak-helmet'].color,vest:APPAREL['flak-vest'].color,reconArmor:APPAREL['recon-armor'].color,plate:row.tint});
+  row.palette=context.registerHumanAppearance({skin:row.skin,hair:row.hair,shirt:row.tint,outerwear:row.tint,pants:PANTS[Math.floor(row.pants)]??PANTS[0],hat:row.hat??APPAREL['flak-helmet'].color,vest:APPAREL['flak-vest'].color,reconArmor:row.silhouette===5?row.tint:APPAREL['recon-armor'].color,plate:row.tint});
 }
 
 /** Documented development-only bridge to the existing resident render kernel.

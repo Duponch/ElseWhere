@@ -52,6 +52,8 @@ const recipeSkills:Readonly<Record<ProductionRecipe,ProductionRecipeSkill283|nul
  'make-flak-pants':'crafting',
  'make-flak-helmet':'crafting',
  'make-recon-armor':'crafting',
+ 'make-marine-armor':'crafting',
+ 'make-marine-helmet':'crafting',
  'make-recon-helmet':'crafting',
  'make-component':'crafting',
  'make-advanced-component':'crafting',

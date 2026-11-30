@@ -51,6 +51,7 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_Apparel_CowboyHat:'cowboy-hat',Make_Apparel_BowlerHat:'bowler-hat',
  Make_Apparel_PlateArmor:'make-plate-armor',Make_Apparel_SimpleHelmet:'make-simple-helmet',
  Make_Apparel_AdvancedHelmet:'make-flak-helmet',Make_Apparel_FlakVest:'make-flak-vest',Make_Apparel_FlakPants:'make-flak-pants',
+ Make_Apparel_PowerArmor:'make-marine-armor',Make_Apparel_PowerArmorHelmet:'make-marine-helmet',
  Make_Apparel_ArmorRecon:'make-recon-armor',Make_Apparel_ArmorHelmetRecon:'make-recon-helmet',
  Make_MeleeWeapon_Knife:'make-plasteel-knife',Make_MeleeWeapon_Mace:'make-mace',Make_MeleeWeapon_LongSword:'make-longsword',Make_MeleeWeapon_Spear:'make-spear',
  Make_Bow_Short:'make-short-bow',Make_Bow_Recurve:'make-recurve-bow',Make_Bow_Great:'make-greatbow',

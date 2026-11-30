@@ -90,6 +90,7 @@ function census(w:World,conversion:RwsConversion,save:RwsSave){
   concreteOnSoftSand:w.tiles.filter(t=>t.terrain==='soft-sand'&&t.floor==='ancient-concrete').length,
   developerFloors:w.developerPlacements381?.floors.length??0,developerBills:w.developerPlacements381?.bills?.length??0,
   billsBeforeResearch:sum(w.structures,s=>s.bills?.filter(b=>!productionResearchUnlocked(w,b.recipe)).length??0),
+  marineBillsBeforeResearch:sum(w.structures,s=>s.bills?.filter(b=>(b.recipe==='make-marine-armor'||b.recipe==='make-marine-helmet')&&!productionResearchUnlocked(w,b.recipe)).length??0),
   bionicBillsBeforeResearch:sum(w.structures,s=>s.bills?.filter(b=>b.recipe.startsWith('make-bionic-')&&!productionResearchUnlocked(w,b.recipe)).length??0),
   stockCells:w.stockpiles.length,fieldCells:sum(w.growingZones.filter(z=>z.basinId===undefined),z=>z.cells.length),
   bills:sum(w.structures,s=>s.bills?.length??0),jobs:w.jobs.length,
@@ -133,7 +134,7 @@ const contracts:Record<string,{developerTest?:boolean;exact:Partial<Census>;mini
  '6ea7c4dd0b78eabe97629909344b82f918b3ae10c9b0bba54c3b123a743c992a':{
   // The source contains exactly one of each of the nine Make_Bionic* bills;
   // they become additional locked test receipts, not research unlocks.
-  exact:{site:55885,core:12068,pawns:29,daylilies:1,penoxyStacks:[150,150,150],completedResearch:7,concreteOnSoftSand:206,developerFloors:0,developerBills:0,billsBeforeResearch:63,bionicBillsBeforeResearch:9,mechs:1,casketHumans:6},
+  exact:{site:55885,core:12068,pawns:29,daylilies:1,penoxyStacks:[150,150,150],completedResearch:7,concreteOnSoftSand:206,developerFloors:0,developerBills:0,billsBeforeResearch:65,bionicBillsBeforeResearch:9,marineBillsBeforeResearch:2,mechs:1,casketHumans:6},
   minimum:{structures:3295,plants:11,piles:1564,filth:3812,bills:131,workpieces:3,archives:13}
  }
 };

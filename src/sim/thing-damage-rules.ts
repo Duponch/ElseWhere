@@ -129,7 +129,7 @@ export function pileFlammability(p:Pick<MaterialPile,'kind'|'item'>):number {
   if(isShellItem357(p.item))return SHELL_FACTS_357.flammability;  // Schema 358: DevilstrandCloth 0.4; a devilstrand garment is apparel 1.0 x stuff factor 0.4.
   if(p.item==='devilstrand'||isDevilstrandApparel358(p.item))return .4;
   if(p.kind==='plant')return .8;
-  if(p.item==='recon-armor')return .4;
+  if(p.item==='recon-armor'||p.item==='marine-armor'||p.item==='marine-helmet')return .4;
   if(p.item==='plasteel-flak-helmet')return 0;
   if(p.item==='flak-pants')return .6;
   if(p.kind==='apparel')return (p.item==='flak-vest'||p.item==='flak-helmet')?.6:1.2;
