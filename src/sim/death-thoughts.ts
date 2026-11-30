@@ -6,6 +6,7 @@ import { captureWorldShotGrid } from './combat-world.ts';
 import { clearShotSegment,type ShotGrid } from './combat-space.ts';
 import { pawnBody } from './health-rules.ts';
 import { relationshipIndex } from './relationship-runtime.ts';
+import { campaignOwnerKey } from './world-map-owners.ts';
 import { DEATH_THOUGHT_RULES,deathThoughtDuration } from './death-thoughts-rules.ts';
 import type { DeathThoughtKind } from './death-thoughts-state.ts';
 import type { MoodThought } from './mood.ts';
@@ -43,27 +44,32 @@ export function notifyDeathThoughts(world:World,deceased:Pawn,capture?:HumanOwne
   if(world.schemaVersion<209||deceased.state!=='dead'||deceased.health?.death?.tick!==world.tick||deceased.health.death.cause==='execution')return;
   const owners=capture??captureHumanOwners(world),victim=owners.byId.get(deceased.id);
   if(victim?.pawn!==deceased)return;
+  const ownerKey=campaignOwnerKey(world);
   let grid:ShotGrid|undefined;
-  const witnessed=(slot:HumanOwnerSlot,p:Pawn,observerWorld:World):boolean=>{
+  const witnessed=(slot:HumanOwnerSlot,p:Pawn):boolean=>{
     if(!deathObserverAwake(p))return false;
-    if(observerWorld!==world)return false;
     if(victim.groupId!==undefined)return slot.groupId===victim.groupId;
     if(victim.kind!=='map'||slot.kind!=='map'||distanceSquared(p,deceased)>=12**2)return false;
     grid??=captureWorldShotGrid(world,{minX:deceased.x-12,minZ:deceased.z-12,maxX:deceased.x+12,maxZ:deceased.z+12});
     return clearShotSegment(grid,deceased,p);
   };
   const family=relationshipIndex(world);
-  for(const {world:observerWorld,owners:physical} of campaignPhysicalCaptures(world))for(const slot of [...physical.local,...physical.away]){
-    if(!observerWorld)continue;const p=slot.pawn!;if(p===deceased||!deathThoughtObserver(p)||p.social?.fight?.opponentId===deceased.id)continue;
-    const bloodlust=p.traits?.includes('bloodlust');
-    if(witnessed(slot,p,observerWorld)){
-      if(bloodlust)rememberDeathThought(p,'witnessed-bloodlust-death',deceased.id,world.tick);
-      else {
-        if(factionOf(p)===factionOf(deceased)&&!deceased.visitor)rememberDeathThought(p,'witnessed-ally-death',deceased.id,world.tick);
-        else if(factionRelation(factionOf(p),factionOf(deceased))!=='hostile'||deceased.visitor)rememberDeathThought(p,'witnessed-outsider-death',deceased.id,world.tick);
-        if(family.knownBloodRelated(p.id,deceased.id))rememberDeathThought(p,'witnessed-family-death',deceased.id,world.tick);
-      }
-    }else if(!bloodlust&&isColonist(deceased)&&!deceased.prisoner&&!deceased.visitor)rememberDeathThought(p,'colonist-died',deceased.id,world.tick);
+  for(const {world:observerWorld,owners:physical} of campaignPhysicalCaptures(world)){
+    if(!observerWorld)continue;
+    // Captures can wrap the same registered map or caravan in a different view.
+    const sameOwner=observerWorld===world||ownerKey!==undefined&&campaignOwnerKey(observerWorld)===ownerKey;
+    for(const slot of [...physical.local,...physical.away]){
+      const p=slot.pawn!;if(p===deceased||!deathThoughtObserver(p)||p.social?.fight?.opponentId===deceased.id)continue;
+      const bloodlust=p.traits?.includes('bloodlust');
+      if(sameOwner&&witnessed(slot,p)){
+        if(bloodlust)rememberDeathThought(p,'witnessed-bloodlust-death',deceased.id,world.tick);
+        else {
+          if(factionOf(p)===factionOf(deceased)&&!deceased.visitor)rememberDeathThought(p,'witnessed-ally-death',deceased.id,world.tick);
+          else if(factionRelation(factionOf(p),factionOf(deceased))!=='hostile'||deceased.visitor)rememberDeathThought(p,'witnessed-outsider-death',deceased.id,world.tick);
+          if(family.knownBloodRelated(p.id,deceased.id))rememberDeathThought(p,'witnessed-family-death',deceased.id,world.tick);
+        }
+      }else if(!bloodlust&&isColonist(deceased)&&!deceased.prisoner&&!deceased.visitor)rememberDeathThought(p,'colonist-died',deceased.id,world.tick);
+    }
   }
 }
 

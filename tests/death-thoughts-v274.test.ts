@@ -8,8 +8,10 @@ import { deathThoughtsAt,expireDeathThoughts,notifyDeathThoughts } from '../src/
 import { advanceDeathThoughts,colonistUnburiedThought } from '../src/sim/death-thoughts-perception.ts';
 import { DEATH_OBSERVATION_INTERVAL,DEATH_THOUGHT_RULES } from '../src/sim/death-thoughts-rules.ts';
 import { moodThoughts } from '../src/sim/mood.ts';
+import { registeredMap } from '../src/sim/world-map-context.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { medicalCamp } from './scenarios/health.ts';
+import { preparedMap,registryCamp } from './helpers/world-maps-v255.ts';
 import type { Pawn,World } from '../src/sim/types.ts';
 
 function camp(count=2):World {
@@ -30,6 +32,17 @@ test('a witnessed ally death is recorded once, while an absent colon learns the 
   const rng=w.rng;notifyPawnDeath(w,victim);notifyDeathThoughts(w,victim);
   expect(w.rng).toBe(rng);expect(near.deathThoughts).toHaveLength(1);expect(far.deathThoughts).toHaveLength(1);
   expect(deathThoughtsAt(near,w.tick)[0]).toMatchObject({id:'death-witnessed-ally-death',offset:-5,expiresAt:w.tick+12000});
+});
+
+test('only the witness on the actual registered map sees the local death',()=>{
+  const root=registryCamp(),remote=preparedMap(root),home=registeredMap(root,root.worldMaps!.rootMapId!)!;
+  const [near,victim]=home.pawns as [Pawn,Pawn], distant=remote.pawns[0]!;
+  for(const pawn of [near,victim,distant])delete pawn.traits;
+  Object.assign(near,{x:12,z:12});Object.assign(victim,{x:13,z:12});
+  expect(validateWorld(root)).toEqual([]);
+  kill(home,victim);
+  expect(near.deathThoughts).toEqual([{kind:'witnessed-ally-death',otherId:victim.id,at:home.tick}]);
+  expect(distant.deathThoughts).toEqual([{kind:'colonist-died',otherId:victim.id,at:home.tick}]);
 });
 
 test('non-hostile outsiders upset witnesses; enemies do not; bloodlust enjoys either',()=>{
