@@ -10,6 +10,7 @@ import { newApparelState,type ApparelItem } from './apparel-rules.ts';
 import { newWeaponState,type WeaponItem } from './equipment-rules.ts';
 import { validSchedule } from './schedule.ts';
 import { RECREATION_KINDS } from './recreation-rules.ts';
+import type { ColonyOptimism392 } from './colony-optimism-392.ts';
 import type { NumericMembershipSink } from './numeric-membership.ts';
 import type { World } from './types.ts';
 
@@ -84,7 +85,7 @@ const INITIAL_PAWN_KEYS=['id','name','x','z','appearance','age','health','medica
  * constructHumanConditionMind256 (its first move is a wait from schema 300),
  * whatever the site generator; older or later fields are refused. */
 function freshPawn(p:Record<string,unknown>,world:World,version:number):boolean {
-  if(Object.keys(p).some(k=>!INITIAL_PAWN_KEYS.includes(k)&&!(k==='mental'&&isSchema256Or257(version))&&!(k==='social'&&version>=343&&crashedTogetherOnly343(p.social)))||!integer(p.id,1,world.nextId-1)||p.state!=='idle'
+  if(Object.keys(p).some(k=>!INITIAL_PAWN_KEYS.includes(k)&&k!=='colonyOptimism392'&&!(k==='mental'&&isSchema256Or257(version))&&!(k==='social'&&version>=343&&crashedTogetherOnly343(p.social)))||!integer(p.id,1,world.nextId-1)||p.state!=='idle'
     ||p.faction!==undefined&&p.faction!=='colony'||p.jobId!==null||p.haul!==null||p.cooking!==null||p.need!==null||p.bedId!==null
     ||p.moveCooldown!==0||p.planCooldown!==0||p.needCooldown!==0||p.restZeroTicks!==0||p.collapsePending!==false
     ||!empty(p.path)||!empty(p.memories)||!object(p.orders)||!keys(p.orders,['active','queue'])||p.orders.active!==null||!empty(p.orders.queue)
@@ -107,7 +108,9 @@ function freshPawn(p:Record<string,unknown>,world:World,version:number):boolean 
   }
   // The personal tick, not world.tick, validates skills, initial ailments and
   // memory clocks. No temporary Pawn is inserted in a map population.
-  return validatePawnRecordShape(p,world,version,0).length===0;
+  if(validatePawnRecordShape(p,world,version,0).length!==0)return false;
+  const optimism=p.colonyOptimism392 as ColonyOptimism392|undefined;
+  return !optimism||optimism.stage==='optimism'&&optimism.ageCore===0;
 }
 const CARGO:Readonly<Record<string,number>>=Object.freeze({component:30,'survival-meal':50,medicine:30,silver:800,
   'bolt-action-rifle':1,revolver:1,'plasteel-knife':1,'flak-vest':1,'cloth-shirt':3});

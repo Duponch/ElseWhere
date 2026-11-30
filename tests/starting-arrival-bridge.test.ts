@@ -8,6 +8,7 @@ import {generateStartingWorld,resolveStartingSite,startingSiteChoices} from '../
 import {stepWorld} from '../src/sim/engine.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
+import {deserializeWorld,serializeWorld} from '../src/sim/serialization.ts';
 import type {StartingArrivalPending} from '../src/sim/starting-arrival-state.ts';
 import type {World} from '../src/sim/types.ts';
 
@@ -22,23 +23,44 @@ class QueryDecoder extends SnapshotDecoder {
 const choice={version:1 as const,seed:333,tile:startingSiteChoices(generateStartingWorld(333))[0]!};
 const site=resolveStartingSite(choice),party=startingPartyFromRoster(335,createStartingCandidateRoster(335));
 const prepared=()=>createScenarioWorld(site.seed,32,'crashlanded',site.site,party,choice);
-const pending=(w:World)=>w.startingArrival as StartingArrivalPending;
+const pending=(w:Pick<World,'startingArrival'>)=>w.startingArrival as StartingArrivalPending;
 const podId=(w:World,id:number)=>{const pod=pending(w).pods[0]!;pod.id=id;for(const pile of pod.items)if(pile.owner.type==='starting-pod')pile.owner.podId=id;};
 
 test('initial optimism travels with the exact colonists still held inside starting capsules',()=>{
   const w=prepared(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   const correct=structuredClone(encoder.encode(w,0,0,true)),bad=structuredClone(correct);
-  const heldIds=pending(w).pods.map(p=>p.pawn.id);
-  const memories=bad.world.campaignMap;
-  if(memories?.revision!==2)throw Error('Missing campaign map projection');
-  expect(memories.lostMemories.map(m=>[m.kind,m.receiverId])).toEqual(heldIds.map(id=>['new-colony-start343',id]));
-  memories.lostMemories[0]!.receiverId=pending(w).pods[0]!.items[0]!.id;
-  expect(decoder.adopt(bad)).toEqual({status:'resync',reason:'Registre de campagne ou carte affichée invalide.'});
+  const heldIds=pending(w).pods.map(p=>p.pawn.id),memories=correct.world.campaignMap;
+  expect(memories?.revision===2&&memories.lostMemories).toEqual([]);
+  expect(pending(correct.world).pods.map(p=>[p.pawn.id,p.pawn.colonyOptimism392])).toEqual(
+    heldIds.map(id=>[id,{stage:'optimism',ageCore:0}]),
+  );
+  pending(bad.world).pods[0]!.pawn.colonyOptimism392!.ageCore=150;
+  expect(decoder.adopt(bad)).toEqual({status:'resync',reason:'Personne, possession ou propriétaire de capsule initiale invalide.'});
+  const badFile=structuredClone(w);pending(badFile).pods[0]!.pawn.colonyOptimism392={stage:'hope',ageCore:0};
+  expect(()=>deserializeWorld(JSON.stringify(badFile))).toThrow(/initial contained person/);
+  expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   const accepted=decoder.adopt(correct);
   expect(accepted.status==='resync'?accepted.reason:accepted.status).toBe('applied');
   if(accepted.status!=='applied')throw Error('Missing confirmed capsule snapshot');
   expect(accepted.world.pawns).toEqual([]);
   expect(accepted.world).toEqual(campaignPresentation(w));
+});
+
+test('historical colony-start memories still resolve to a contained person and reject a contained pile',()=>{
+  const w=prepared(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
+  const correct=structuredClone(encoder.encode(w,0,0,true)),projection=correct.world.campaignMap;
+  if(projection?.revision!==2||w.worldMaps?.rootMapId==null)throw Error('Missing campaign map projection');
+  for(const pod of pending(correct.world).pods){
+    delete pod.pawn.colonyOptimism392;
+    projection.lostMemories.push({receiverId:pod.pawn.id,mapId:w.worldMaps.rootMapId,otherId:null,kind:'new-colony-start343',at:0});
+  }
+  const bad=structuredClone(correct),memory=bad.world.campaignMap;
+  if(memory?.revision!==2)throw Error('Missing forged campaign map projection');
+  memory.lostMemories[0]!.receiverId=pending(w).pods[0]!.items[0]!.id;
+  expect(decoder.adopt(bad)).toEqual({status:'resync',reason:'Registre de campagne ou carte affichée invalide.'});
+  const accepted=decoder.adopt(correct);
+  expect(accepted.status==='resync'?accepted.reason:accepted.status).toBe('applied');
+  if(accepted.status==='applied')expect(accepted.world).toEqual(correct.world);
 });
 
 for(const Decoder of [SnapshotDecoder,QueryDecoder]){
