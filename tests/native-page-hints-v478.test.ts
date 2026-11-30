@@ -1,7 +1,7 @@
 import {nativeStageDouble} from './native-stage-double';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
-import type {NativeControl,NativePage,NativeRow} from '../src/ui3d/native-contract';
+import type {NativeControl,NativeGesture,NativePage,NativeRow} from '../src/ui3d/native-contract';
 import type {CardboardPiece,CardboardPieceData} from '../src/ui3d/prototype-art';
 
 interface Hit {piece:CardboardPiece;control?:NativeControl;input?:NonNullable<NativeRow['input']>}
@@ -18,7 +18,7 @@ interface StageAccess {
   pageInkSignature(page:NativePage|null):string;
   rebuildPage(force?:boolean):void;
   rebindPage(page:NativePage|null):void;
-  selectDropdown(value:string):void;
+  selectDropdown(value:string,gesture?:NativeGesture):void;
 }
 const page=(rows:NativeRow[]):NativePage=>({id:'hints',title:'Informations',rows});
 const control=(hint='Avant'):NativeControl=>({id:'action',label:'Action',hint,onActivate:vi.fn()});
@@ -127,7 +127,7 @@ describe('native page hint rebinding',()=>{
   it('refreshes an already open dropdown in both tooltip sources and resolves the current onChange callback',()=>{
     const f=fixture();
     try{
-      const onChange=vi.fn(),owner=f.add('action','',control()),option=f.add('select-option:action:a','Ancien choix',{id:'select-option:action:a',label:'Choix',hint:'Ancien choix',onActivate:()=>f.stage.selectDropdown('a')});
+      const onChange=vi.fn(),owner=f.add('action','',control()),option=f.add('select-option:action:a','Ancien choix',{id:'select-option:action:a',label:'Choix',hint:'Ancien choix',onActivate:gesture=>f.stage.selectDropdown('a',gesture)});
       // Popup options are deliberately outside retained page records.
       f.stage.retainedPagePieces.delete('select-option:action:a');f.stage.pageControls=f.stage.pageControls.filter(hit=>hit!==option);
       const next=page([{id:'row',label:'Ligne',controls:[{...control(),select:{value:'a',options:[{value:'a',label:'Choix',hint:'Choix actuel'}],onChange}}]}]);
@@ -135,7 +135,8 @@ describe('native page hint rebinding',()=>{
       f.stage.rebindPage(next);
       expect(owner.control).toBe(next.rows[0]!.controls![0]);expect(option.piece.userData.tooltip).toBe('Choix actuel');expect(option.control?.hint).toBe('Choix actuel');
       expect(f.clearHint).not.toHaveBeenCalled();expect(f.stage.hintOwner).toBe(option.piece);expect(option.piece.redraw).not.toHaveBeenCalled();
-      option.control?.onActivate();expect(onChange).toHaveBeenCalledWith('a');expect(f.closeDropdown).toHaveBeenCalledTimes(1);
+      const gesture={shift:true};
+      option.control?.onActivate(gesture);expect(onChange).toHaveBeenCalledExactlyOnceWith('a',gesture);expect(f.closeDropdown).toHaveBeenCalledTimes(1);
     }finally{f.close();}
   });
 });
