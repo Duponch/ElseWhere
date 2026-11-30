@@ -23,7 +23,6 @@ tests/art-trade.test.ts
 tests/attached-fx-live-root297.test.ts
 tests/aulnes-v381.test.ts
 tests/backgrounds-persistence-v210.test.ts
-tests/blueprint-door-v348.test.ts
 tests/brewing-crop-v441.test.ts
 tests/bridge-persistence-v387.test.ts
 tests/bridge-piles-v95.test.ts
@@ -53,7 +52,6 @@ tests/consolidation-bridge-worker.test.ts
 tests/consolidation-fidelity-pod-archive.test.ts
 tests/consolidation-sim-drafting.test.ts
 tests/consolidation-sim-tactics.test.ts
-tests/construction-clearance-v348.test.ts
 tests/construction-output-v351.test.ts
 tests/cooking-service-reservations-v151.test.ts
 tests/core-public-eclaircies-v492.test.ts
@@ -84,7 +82,6 @@ tests/flee-continuity-v198.test.ts
 tests/fodder-farming-v316.test.ts
 tests/food-workstations.test.ts
 tests/foundations300-food-pending-engine300.test.ts
-tests/foundations300-idle-wander300.test.ts
 tests/graphics-style-common-plants.test.ts
 tests/grass-full-capture-v228.test.ts
 tests/grass-resource-journal-v228.test.ts
