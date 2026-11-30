@@ -118,15 +118,18 @@ describe('zero wear omits actor work at construction, not only visibility',()=>{
   const compiler={compileAsync:async(object:THREE.Object3D)=>{compiled.push(object);}};
   try{
    invoke(layer,'createPawnMesh',2);
-   expect(Reflect.get(layer,'origamiWearMesh')).toBeNull();
+   expect(Reflect.get(layer,'wearEffect')).toBeUndefined();
    const first=Reflect.get(layer,'pawnMesh') as THREE.Mesh;
    expect(Object.hasOwn(first.geometry.userData,'origamiWear')).toBe(false);
    invoke(layer,'extendResidentGeometry',true,true,true,true);
    const body=Reflect.get(layer,'pawnMesh') as THREE.Mesh;
-   expect(Object.hasOwn(body.geometry.userData,'origamiWear')).toBe(false);expect(Reflect.get(layer,'origamiWearMesh')).toBeNull();
-   expect(Reflect.get(layer,'origamiLineMesh')).toBeInstanceOf(THREE.Mesh);
+   expect(Object.hasOwn(body.geometry.userData,'origamiWear')).toBe(false);expect(Reflect.get(layer,'wearEffect')).toBeUndefined();
+   const strokes=Reflect.get(layer,'humanStroke');
+   expect(strokes.faceCount).toBeGreaterThan(0);
+   expect(strokes.edgeCount).toBeGreaterThan(0);
+   expect(body.geometry.getAttribute('origamiPaintUv').count).toBe(body.geometry.getAttribute('position').count);
    await layer.prepareBodyPipelines(compiler as unknown as THREE.WebGPURenderer,new THREE.Scene(),[new THREE.OrthographicCamera()],async()=>{});
-   expect(compiled.length).toBeGreaterThan(0);expect(compiled.every(object=>!object.name.includes('physical edge wear'))).toBe(true);
+   expect(compiled.length).toBeGreaterThan(0);expect(compiled.every(object=>!object.name.includes('physical paint wear'))).toBe(true);
    expect(create).not.toHaveBeenCalled();expect(track).not.toHaveBeenCalled();expect(Reflect.get(context,'wearGeometries').size).toBe(0);
   }finally{layer.dispose();context.dispose();create.mockRestore();track.mockRestore();flush.mockRestore();}
  });
@@ -135,9 +138,15 @@ describe('zero wear omits actor work at construction, not only visibility',()=>{
   const flush=vi.spyOn(context,'flushPaint').mockImplementation(()=>{}),create=vi.spyOn(context,'createWearMaterial'),track=vi.spyOn(context,'trackWearGeometry');
   const layer=withGraphicsStyle(context,()=>new WildlifeLayer());
   try{
-   const rigs=Reflect.get(layer,'rigs') as {mesh:THREE.Mesh;origamiLines?:THREE.Mesh;origamiWear?:THREE.Mesh}[];
+   const rigs=Reflect.get(layer,'rigs') as {mesh:THREE.Mesh;origamiWear?:THREE.Mesh}[];
    expect(rigs).toHaveLength(56);
-   for(const rig of rigs){expect(rig.origamiWear).toBeUndefined();expect(rig.origamiLines).toBeInstanceOf(THREE.Mesh);expect(Object.hasOwn(rig.mesh.geometry.userData,'origamiWear')).toBe(false);}
+   for(const rig of rigs){expect(rig.origamiWear).toBeUndefined();expect(Object.hasOwn(rig.mesh.geometry.userData,'origamiWear')).toBe(false);}
+   const {species}=layer.sharedSurfaceStatus();
+   expect(species).toHaveLength(56);
+   for(const surface of species){
+    expect(surface).toMatchObject({pipeline:'shared-paint',sourceRibbons:false});
+    expect(surface.faces).toBeGreaterThan(0);expect(surface.strokeEdges).toBeGreaterThan(0);
+   }
    const restore=layer.prepare();restore();layer.setTexturesEnabled(false);layer.setTexturesEnabled(true);
    expect(create).not.toHaveBeenCalled();expect(track).not.toHaveBeenCalled();expect(Reflect.get(context,'wearGeometries').size).toBe(0);
   }finally{layer.dispose();context.dispose();create.mockRestore();track.mockRestore();flush.mockRestore();}
