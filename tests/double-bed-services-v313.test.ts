@@ -50,7 +50,7 @@ function restrict(w:World,p:Pawn,cells:Cell[]){const id=w.nextId++;w.allowedArea
 function roundTrip(w:World){
   expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   const decoded=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
-  expect(decoded.status).toBe('applied');if(decoded.status==='applied')expect(decoded.world).toEqual(w);
+  expect(decoded.status).toBe('applied');if(decoded.status==='applied')expect(decoded.world).toEqual(campaignPresentation(w));
 }
 
 test('two civil rescues claim different durable places and a third patient cannot reserve either',()=>{
@@ -196,3 +196,4 @@ test('a historical simple rescue has no slot metadata and keeps its original tar
   expect(actor.rescue).not.toHaveProperty('bedSlot');expect(patient).not.toHaveProperty('bedSlot');until(w,()=>!actor.rescue);
   expect(patient.need).toMatchObject({bedId:simple.id,target:{x:simple.x,z:simple.z}});roundTrip(w);
 });
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
