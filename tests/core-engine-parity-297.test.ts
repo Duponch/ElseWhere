@@ -20,7 +20,7 @@ import {SCHEMA_VERSION,type World,type Pawn,type Command} from '../src/sim/types
  * Reuses the repository's live construction/medical fixtures, keeping tick0;
  * no fake clock frontier, injected command implementation or copied movement/RNG. */
 function quiet(count=1):World {
-  const w=deconstructionCamp(count,32);expect(SCHEMA_VERSION).toBe(297);expect(w.phaseCore297).toBe(0);
+  const w=deconstructionCamp(count,32);expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(w.phaseCore297).toBe(0);
   w.growingZones=[];w.stockpiles=[];
   for(const [i,p]of w.pawns.entries()){
     Object.assign(p,{x:3,z:5+i*7,hunger:70,rest:80,needCooldown:20,background:{childhood:'quiet-child',adulthood:'medic'}});

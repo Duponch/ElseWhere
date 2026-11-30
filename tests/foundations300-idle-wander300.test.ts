@@ -9,12 +9,12 @@ import {offerIdleWander300,processIdleWander300,idleWanderTask300,releaseIdleWan
  idleHashOffset300,idleWaitExpiry300,createIdleWanderCore300,idleDestinationReserved300} from '../src/sim/idle-wander-300.ts';
 import {validIdleWanderPawn300} from '../src/sim/idle-wander-save-300.ts';
 import type {IdleWanderContext300,IdleWander300} from '../src/sim/idle-wander-300.ts';
-import type {Pawn,World,Cell} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Pawn,type World,type Cell} from '../src/sim/types.ts';
 
 // Configured, unplayed 32x32 scenarios from the actual candidate factory.
 // No human campaign, recorded RAW, forced physical edge or fabricated save.
 function setup(){
- const w=createWorld(42,32,32);expect(Number(w.schemaVersion)).toBe(300);
+ const w=createWorld(42,32,32);expect(w.schemaVersion).toBe(SCHEMA_VERSION);
  for(const p of w.pawns){
   p.hunger=100;p.rest=100;p.recreation.level=100;p.schedule.fill('work');
   for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;
