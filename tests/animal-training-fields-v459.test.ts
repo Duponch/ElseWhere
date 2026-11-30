@@ -3,6 +3,7 @@
  * acquired caisson/group transition. Existing service tests own that proof. */
 import {describe,it,expect} from 'vitest';
 import {validAnimalTrainingField282,validAnimalHaulField282} from '../src/sim/animal-training-save-282.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 
 const fieldAnimal=()=>({id:100,species:'labrador-retriever',training:{revision:1,sinceCore:1000,lastLocalCore:2000,nextDecayCore:720000,tamenessWanted:true,
  obedience:{steps:3,learned:true,wanted:true},haul:{steps:0,learned:false,wanted:false},lastAttemptCore:500,masterId:20}});
@@ -16,10 +17,10 @@ describe('V459 detached and suspended field boundaries',()=>{
   }
   expect(Object.keys(animal)).toEqual(['id','species']);
  });
- it('admits the new own-data shape only in282 and rejects an unevaluated accessor',()=>{
+ it('admits the own-data shape from schema 282 through the current one and rejects an unevaluated accessor',()=>{
   const animal=fieldAnimal();
-  expect(validAnimalTrainingField282(animal,282,200,1000)).toBe(true);
-  for(const version of [281,283])expect(validAnimalTrainingField282(animal,version,200,1000)).toBe(false);
+  for(const version of [282,283,SCHEMA_VERSION])expect(validAnimalTrainingField282(animal,version,200,1000)).toBe(true);
+  for(const version of [281,SCHEMA_VERSION+1])expect(validAnimalTrainingField282(animal,version,200,1000)).toBe(false);
   expect(validAnimalTrainingField282({...animal,training:undefined},282,200,1000)).toBe(false);
   let reads=0;
   const accessor={id:100,species:'labrador-retriever'};
@@ -40,8 +41,10 @@ describe('V459 detached and suspended field boundaries',()=>{
   expect(validAnimalHaulField282(animal,282,200,1000,32,32,false)).toBe(true);
   const holding={...animal,training:{...animal.training,lastHaulCheckCore:1500},haul:{phase:'holding',carryPileId:50,sinceCore:1800}};
   // Local shape only: the separate captured-owner guard must resolve pile50.
-  expect(validAnimalHaulField282(holding,282,200,1000,32,32)).toBe(true);
-  expect(validAnimalHaulField282(holding,282,200,1000,32,32,false)).toBe(false);
-  for(const version of [281,283])expect(validAnimalHaulField282(holding,version,200,1000,32,32)).toBe(false);
+  for(const version of [282,283,SCHEMA_VERSION]){
+   expect(validAnimalHaulField282(holding,version,200,1000,32,32)).toBe(true);
+   expect(validAnimalHaulField282(holding,version,200,1000,32,32,false)).toBe(false);
+  }
+  for(const version of [281,SCHEMA_VERSION+1])expect(validAnimalHaulField282(holding,version,200,1000,32,32)).toBe(false);
  });
 });
