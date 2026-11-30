@@ -46,8 +46,10 @@ test('the cultivated definition is medical, versioned, and has separate work bud
   expect(jobDuration(world,job)).toBe(80);
   expect(jobDuration(world,{...job,kind:'harvest'},plant)).toBe(40);
   expect(clearingDuration(plant)).toBe(20);
-  expect(conduitKeepsPlant('power-conduit','healroot')).toBe(false);
+  expect(conduitKeepsPlant('power-conduit','healroot',380)).toBe(false);
+  expect(conduitKeepsPlant('power-conduit','healroot')).toBe(true);
   expect(conduitKeepsPlant('power-conduit','rice')).toBe(true);
+  expect(conduitKeepsPlant('power-conduit','rock')).toBe(false);
   expect(plantNutrition(plant,1)).toBe(.2);
 });
 
@@ -143,7 +145,9 @@ test('harvesting below Plants8 uses growth and60PV, with real zero results and s
   plant.growth=.6501;expect(harvestable(world,plant)).toBe(true);
   expect(berryYield(world,plant)).toBeCloseTo(.5001428571428571,10);
   plant.growth=1;plant.damage=30;expect(berryYield(world,plant)).toBe(.75);
-  const rice={...plant,kind:'rice' as const,amount:6};expect(berryYield(world,rice)).toBe(6);
+  const rice={...plant,kind:'rice' as const,amount:6};
+  expect(berryYield(world,rice)).toBeCloseTo(6*(.5+.5*(85-30)/85),10);
+  expect(berryYield(world,{...rice,damage:undefined})).toBe(6);
   pawn.skills.plants!.level=0;world.rng=12345;
   // Independent xorshift oracle: this first draw exceeds the healthy level0
   // success chance .60, so failure uses exactly one draw and destroys the root.
@@ -153,9 +157,13 @@ test('harvesting below Plants8 uses growth and60PV, with real zero results and s
   expect(failed).toEqual({quantity:0,rng:expectedRng});
   expect(gatherResource(world,plant,'harvest',undefined,pawn)).toBe(0);
   expect(world.rng).toBe(failed.rng);expect(world.resources).toEqual([]);expect(world.piles).toEqual([]);
-  const clearing=cultivatedHealroot(world),rng=world.rng;
+  const clearing=cultivatedHealroot(world,.3),rng=world.rng;
   expect(gatherResource(world,clearing,'cut',undefined,pawn)).toBe(0);
   expect(world.rng).toBe(rng);expect(world.resources).toEqual([]);expect(world.piles).toEqual([]);
+  const mature=cultivatedHealroot(world);world.rng=42;
+  expect(gatherResource(world,mature,'cut',undefined,pawn)).toBe(1);
+  expect(world.resources).toEqual([]);
+  expect(world.piles).toMatchObject([{item:'herbal-medicine',quantity:1,owner:{type:'ground',x:mature.x,z:mature.z}}]);
 });
 
 test('saturated positive output refuses atomically, then a low-skilled real harvest creates a medicine pile',()=>{
@@ -206,7 +214,9 @@ test('grazing is65%/.2 nutrition, excludes claimed or leafless plants, and never
   world.wildlife!.animals=[animal];
   addMaterial(world,'medicine',1,{type:'ground',x:6,z:4},'herbal-medicine');
   expect(animalFoods(world,animal)).toEqual([]);
-  plant.growth=.65;
+  // Each prepared maturity is published as a resource replacement. Real natural
+  // growth changes the clock, and the live same-tick writer can only graze down.
+  world.resources=[{...plant,growth:.65}];
   expect(animalFoods(world,animal).map(f=>f.id)).toEqual([plant.id]);
   animal.meal={kind:'plant',id:plant.id,quantity:1,progress:20};
   const before=world.wildlife!.eatenNutrition;
