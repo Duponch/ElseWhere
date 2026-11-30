@@ -106,13 +106,16 @@ export function searchCandidates(world:World,pawn:Pawn,blocked:Uint8Array,occupi
   budget.stats?.searches.push({pawnId:pawn.id,mode:'all',get visited(){return result.visited;},unreachedGroups:0,get connectivityVisited(){return result.connectivityVisited;}});
   return result;
 }
+import {podFreightCapacity410} from './transport-freight-410.ts';
+
 export function destinationCell(world: World, destination: HaulDestination): (Cell & { kind?: JobKind|import('./types.ts').StructureKind }) | null {
   if (destination.type === 'aside') return destination;
-  if (destination.type === 'fuel'||destination.type==='turret'||destination.type==='hopper'||destination.type==='fermenting-barrel') return structureById(world,destination.structureId) ?? null;
+  if (destination.type === 'fuel'||destination.type==='turret'||destination.type==='hopper'||destination.type==='fermenting-barrel'||destination.type==='transport-pod410') return structureById(world,destination.structureId) ?? null;
   return destination.type === 'job' ? world.jobs.find(job => job.id === destination.jobId) ?? null : storageCellById(world,destination.stockpileId) ?? null;
 }
 export function destinationCapacity(world: World, destination: HaulDestination, kind: MaterialKind, exceptPawn?: number, subject: ItemId|MaterialPile = legacyItem(kind), storageGeometry?:StorageGeometry): number {
   const item=typeof subject==='string'?subject:subject.item;
+  if(destination.type==='transport-pod410')return podFreightCapacity410(world,destination,item,exceptPawn);
   if(destination.type==='fermenting-barrel')return item==='wort'?barrelFreeCapacity265(world,destination.structureId,exceptPawn):0;
   if(destination.type==='hopper')return hopperCapacity(world,destination.structureId,item,exceptPawn);
   if(destination.type==='turret')return item==='steel'?turretReloadCapacity(world,destination.structureId,exceptPawn,destination.forced):0;
@@ -210,6 +213,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
       case 'turret':return 'RearmTurrets';
       case 'hopper':return 'CookFillHopper';
       case 'fermenting-barrel':return 'FillFermentingBarrel';
+      case 'transport-pod410':return 'HaulGeneral';
       case 'stockpile':return destination.forHunting?'HunterHunt':'HaulGeneral';
       case 'job':{const job=world.jobs.find(j=>j.id===destination.jobId),frame=job?.construction==='frame';return destination.forConstruction?(frame?'ConstructDeliverResourcesToFrames':'ConstructDeliverResourcesToBlueprints'):(frame?'DeliverResourcesToFrames':'DeliverResourcesToBlueprints');}
       case 'aside':return destination.constructionId!==undefined?(destination.forConstruction?'ConstructDeliverResourcesToBlueprints':'DeliverResourcesToBlueprints'):destination.growingZoneId!==undefined||destination.sowCell?'GrowerSow':'HaulGeneral';
@@ -387,7 +391,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
       if(task.destination.type==='job') {
         const pile=pileById.get(task.phase==='pickup'?task.sourcePileId:task.carryPileId!);
         if(pile){const key=`${task.destination.jobId}:${pile.item}`;jobReserved.set(key,(jobReserved.get(key)??0)+task.quantity);}
-      } else zoneReserved.set(task.destination.stockpileId,(zoneReserved.get(task.destination.stockpileId)??0)+task.quantity);
+      } else if(task.destination.type==='stockpile')zoneReserved.set(task.destination.stockpileId,(zoneReserved.get(task.destination.stockpileId)??0)+task.quantity);
     }
     return {storage,placementFacts,jobReserved,zoneReserved,outbound};
   });

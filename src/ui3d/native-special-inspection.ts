@@ -369,29 +369,32 @@ export function nativeBlueprintStoragePage380(state:NativeUiState,nativeActions:
 
 /** Extra native controls for genuinely present owners. Opening a chooser never
  * issues a command, advances a clock, changes a World or creates an occupant. */
-function podLoadPage409(scope:Scope,podId:number):void {
+function podLoadPage409(scope:Scope,podId:number,page=0):void {
   const world=assertScope(scope),pod=world.structures.find(s=>s.id===podId&&s.kind==='transport-pod');
   if(!pod)throw Error('La capsule a disparu.');
   const near=(a:{x:number;z:number},b:{x:number;z:number})=>Math.abs(a.x-b.x)<=1&&Math.abs(a.z-b.z)<=1;
-  const people=workers(world).filter(p=>near(p,pod));
-  const rows:NativeRow[]=people.map(p=>({id:`pod-board-${p.id}`,label:p.name,
+  const people=workers(world),queued=world.podLoadOrders410??[];
+  const passengerIds=new Set(queued.filter(l=>l.kind==='human').map(l=>l.id));
+  const itemIds=new Set(queued.filter(l=>l.kind==='item').map(l=>l.id));
+  const localQueue=queued.filter(l=>l.podId===podId);
+  const rows:NativeRow[]=people.filter(p=>!passengerIds.has(p.id)).map(p=>({id:`pod-board-${p.id}`,label:p.name,
     controls:[button(`pod-board-${p.id}`,'Embarquer',async()=>{
       assertScope(scope);
-      await send({type:'pod-load409',podId,pawnId:p.id,target:{kind:'human',id:p.id}});
+      await send({type:'pod-queue410',podId,target:{kind:'human',id:p.id}});
       podLoadPage409(scope,podId);
     })]}));
-  for(const pile of world.piles){
-    if(pile.owner.type!=='ground'||!near(pile.owner,pod))continue;
-    const cell=pile.owner,p=people.find(p=>near(p,cell));
-    if(!p)continue;
+  const piles=world.piles.filter(p=>p.owner.type==='ground'&&!itemIds.has(p.id)&&!p.forbidden&&!p.apparel?.forbidden
+    &&p.kind!=='corpse'&&p.kind!=='mech-corpse'&&p.kind!=='plant'&&p.kind!=='unfinished');
+  const pages=Math.max(1,Math.ceil(piles.length/30));page=Math.min(page,pages-1);
+  for(const pile of piles.slice(page*30,page*30+30)){
     rows.push({id:`pod-item-${pile.id}`,label:itemTitle(pile.item,ITEM_DEFINITIONS[pile.item].label),value:`× ${pile.quantity}`,
       controls:[button(`pod-item-${pile.id}`,'Charger la pile',async()=>{
-        assertScope(scope);await send({type:'pod-load409',podId,pawnId:p.id,target:{kind:'item',id:pile.id}});
-        podLoadPage409(scope,podId);
+        assertScope(scope);await send({type:'pod-queue410',podId,target:{kind:'item',id:pile.id}});
+        podLoadPage409(scope,podId,page);
       })]});
   }
   for(const a of world.wildlife?.animals??[]){
-    const p=a.domestic&&near(a,pod)?people.find(p=>near(p,a)):undefined;
+    const p=a.domestic&&near(a,pod)?people.find(p=>near(p,a)&&near(p,pod)):undefined;
     if(!p)continue;
     rows.push({id:`pod-animal-${a.id}`,label:ANIMAL_SPECIES[a.species].label,
       controls:[button(`pod-animal-${a.id}`,'Embarquer l’animal',async()=>{
@@ -399,7 +402,12 @@ function podLoadPage409(scope:Scope,podId:number):void {
         podLoadPage409(scope,podId);
       })]});
   }
-  if(!rows.length)rows.push(row('pod-contacts-empty','Amenez un colon et le chargement près de la capsule.'));
+  if(pages>1)rows.push({id:'pod-pages',label:'Piles',value:`${page+1} / ${pages}`,controls:[
+    button('pod-prev','Précédent',()=>podLoadPage409(scope,podId,Math.max(0,page-1))),
+    button('pod-next','Suivant',()=>podLoadPage409(scope,podId,page+1))]});
+  if(localQueue.length)rows.unshift({id:'pod-pending',label:'Chargements en attente',value:String(localQueue.length),controls:[
+    button('pod-cancel-load','Annuler la liste',async()=>{await send({type:'pod-cancel-load410',podId});podLoadPage409(scope,podId,page);})]});
+  if(!rows.length)rows.push(row('pod-contacts-empty','Aucune personne ni pile disponible.'));
   show('Charger la capsule',rows);
 }
 

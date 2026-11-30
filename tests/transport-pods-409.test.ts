@@ -12,7 +12,8 @@ import {GroupCampaignRuntime256} from '../src/sim/group-campaign-runtime-256.ts'
 import {GroupCaravanPhysical256} from '../src/sim/group-caravan-physical-256.ts';
 import {createGroupCampaignGeometry256} from '../src/sim/group-campaign-geometry-256.ts';
 import {initialWorldRegistry} from '../src/sim/world-map-context.ts';
-import type {Structure} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Structure} from '../src/sim/types.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 
 function camp(){
   const world=createWorld(438,20,20),pawn=world.pawns[0]!;
@@ -31,9 +32,47 @@ function camp(){
 }
 
 describe('Core transport pods',()=>{
+  it('resumes a real pickup and delivery after loading the queued order from disk',()=>{
+    const {world,pod,pawn}=camp();
+    world.pawns=[pawn];pawn.x=6;pawn.z=5;pawn.priorities.haul=1;
+    addMaterial(world,'steel',5,{type:'ground',x:3,z:4},'steel');
+    const stack=world.piles.find(p=>p.item==='steel'&&p.owner.type==='ground'&&p.owner.x===3)!;
+    expect(applyCommand(world,{type:'pod-queue410',podId:pod.id,target:{kind:'item',id:stack.id},quantity:3}).ok).toBe(true);
+    for(let i=0;i<240&&pawn.haul?.phase!=='deliver';i++)stepWorld(world);
+    expect(pawn.haul).toMatchObject({phase:'deliver',quantity:3,destination:{type:'transport-pod410',structureId:pod.id}});
+    const actual=serializeWorld(world),restored=deserializeWorld(actual);
+    expect(()=>deserializeWorld(actual.replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":409'))).toThrow(/version409/);
+    for(let i=0;i<240&&restored.podLoadOrders410;i++)stepWorld(restored);
+    expect(restored.podLoadOrders410).toBeUndefined();
+    expect(restored.structures.find(s=>s.id===pod.id)?.podContents409?.piles).toMatchObject([{item:'steel',quantity:3}]);
+    expect(restored.piles.find(p=>p.id===stack.id)?.quantity).toBe(2);
+    expect(validateWorld(restored)).toEqual([]);
+  });
+
+  it('walks an ordered passenger to the capsule from outside touch range',()=>{
+    const {world,pod,pawn}=camp();
+    pawn.x=5;pawn.z=5;
+    expect(applyCommand(world,{type:'pod-queue410',podId:pod.id,target:{kind:'human',id:pawn.id}}).ok).toBe(true);
+    for(let i=0;i<240&&world.podLoadOrders410;i++)stepWorld(world);
+    expect(world.podLoadOrders410).toBeUndefined();
+    expect(world.pawns.some(p=>p.id===pawn.id)).toBe(false);
+    expect(world.structures.find(s=>s.id===pod.id)?.podContents409?.people.map(p=>p.id)).toEqual([pawn.id]);
+    expect(serializeWorld(deserializeWorld(serializeWorld(world)))).toBe(serializeWorld(world));
+  });
+
+  it.each([407,408,409])('normalizes old schema %s explicitly and keeps the base payload',version=>{
+    const {world,pod,pawn}=camp();
+    expect(applyCommand(world,{type:'pod-queue410',podId:pod.id,target:{kind:'human',id:pawn.id}}).ok).toBe(true);
+    const fixture=asOldSchema(serializeWorld(world),version);
+    const restored=deserializeWorld(fixture);
+    expect(restored.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(restored.podLoadOrders410).toBeUndefined();
+    expect(restored.structures.some(s=>s.id===pod.id)).toBe(version>=409);
+  });
+
   it('uses the reflected port, Core recipes and research and a number-only 408 migration',()=>{
     const world=createWorld(438,20,20);
-    const current=serializeWorld(world),old=current.replace('"schemaVersion":409','"schemaVersion":408');
+    const current=serializeWorld(world),old=current.replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":408');
     expect(serializeWorld(deserializeWorld(old))).toBe(current);
     const {launcher,pod,cell}=camp();
     expect(cell).toEqual({x:11,z:8});
@@ -42,7 +81,7 @@ describe('Core transport pods',()=>{
     expect(constructionRecipe(pod)).toMatchObject({coreWork:1600,ingredients:[{item:'steel',quantity:60},{item:'component',quantity:1}]});
     expect(constructionSkillRequired(pod.kind)).toBe(6);
     expect(researchParentProjects('transport-pods',409)).toEqual(['microelectronics','biofuel-refining','machining']);
-    expect(()=>deserializeWorld(serializeWorld(camp().world).replace('"schemaVersion":409','"schemaVersion":408'))).toThrow(/version408/);
+    expect(()=>deserializeWorld(serializeWorld(camp().world).replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":408'))).toThrow(/version408/);
   });
 
   it('preserves a partial stack and a passenger with his original clothes through launch, reload and arrival',()=>{
@@ -95,13 +134,18 @@ describe('Core transport pods',()=>{
     launcher.fuel!.ticks=150*FUEL_UNIT_TICKS;
     expect(applyCommand(world,{type:'pod-launch409',podIds:[pod.id],arrival:{kind:'caravan',tile}}).ok).toBe(true);
     expect(launcher.fuel!.ticks).toBe(150*FUEL_UNIT_TICKS-1350);
-    const flight=world.podFlights409![0]!;
+    const flight=world.podFlights409![0]!,priorAge=pawn.age!.biologicalTicks;
     const runtime=new GroupCampaignRuntime256(createGroupCampaignGeometry256(world),new GroupCaravanPhysical256());
     runtime.bootstrap(world);
     stepWorld(world,flight.arrivesAt-world.tick,undefined,runtime);
     expect(world.podFlights409).toBeUndefined();
     const caravan=world.worldGroups!.groups[0]!.state;
     expect(caravan).toMatchObject({tile,phase:'at-site',members:[{id:pawn.id}]});
+    if('members' in caravan){
+      expect(caravan.members[0]!.age!.biologicalTicks).toBe(priorAge+flight.arrivesAt-flight.launchedAt);
+      expect(caravan.members[0]!.hunger).toBeLessThan(100);
+      expect(caravan.members[0]!.rest).toBeLessThan(100);
+    }
     expect(deserializeWorld(serializeWorld(world)).worldGroups!.groups[0]!.state).toEqual(caravan);
   });
 });

@@ -69,6 +69,19 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<410){
+    delete o.podLoadOrders410;
+    if(Array.isArray(o.podFlights409)){
+      o.podFlights409=(o.podFlights409 as {arrival?:{kind?:string}}[]).filter(f=>f.arrival?.kind!=='target410');
+      if(!(o.podFlights409 as unknown[]).length)delete o.podFlights409;
+    }
+    if(o.haul&&typeof o.haul==='object'&&(o.haul as {destination?:{type?:string}}).destination?.type==='transport-pod410')o.haul=null;
+  }
+  if(version<409){
+    delete o.ancientBed409;delete o.podContents409;delete o.podFlights409;delete o.transportPods;
+    if(o.project==='transport-pods')o.project=null;
+    for(const key of ['structures','jobs'])if(Array.isArray(o[key]))o[key]=(o[key] as {kind?:string}[]).filter(s=>!['transport-pod','pod-launcher','caravan-packing-spot'].includes(s.kind??''));
+  }
   if(version<394&&Array.isArray(o.allowed))o.allowed=o.allowed.filter(item=>item!=='chocolate');
   if(version<403&&Array.isArray(o.allowed))o.allowed=o.allowed.filter(item=>typeof item!=='string'||item!=='chicken-meat'&&!item.startsWith('chicken-egg-')&&!item.startsWith('goose-egg-'));
   if(version<408&&Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>item!=='psychic-foil-helmet');
@@ -194,8 +207,8 @@ export function stripFutureContent(value:unknown,version:number):void {
   if(version<352&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).letters352;
   // Schema 349: the lessons' record of a tutorial game.
   if(version<349&&value&&typeof value==='object'&&!Array.isArray(value)){const tutorial=((value as Record<string,{tutorial347?:Record<string,unknown>}>).gameProfile)?.tutorial347;if(tutorial)delete tutorial.lessons349;}
-  // strip() also removes later catalogue entries, up to the schema 408 psychic foil helmet.
-  if(version<408)strip(value,version);
+  // The same domain walk includes future local services and catalogue defaults.
+  if(version<410)strip(value,version);
 }
 
 /** The reference for a number-only migration step from `version`: the same

@@ -21,6 +21,12 @@ import type {PodArrival409,PodContents409,PodFlight409,TransportCommand409} from
 import type {Cell,CommandResult,MaterialPile,Pawn,Structure,World} from './types.ts';
 import {validPodArrival409} from './transport-save-409.ts';
 import {completePodWorldArrival409,validPodWorldArrival409} from './transport-arrival-409.ts';
+import {rememberLocalActorBedDeparture256,prepareLocalActorBedReturn256} from './actor-bed-local-256.ts';
+import {commitActorBedEntry256} from './actor-map-bed-256.ts';
+import {rememberMapAreaDeparture,applyMapAreaEntryAlias,mapAreaEntryAlias} from './pawn-map-areas.ts';
+import {releaseIdleWander300} from './idle-wander-300.ts';
+import {advancePodPassengers410,resumePodClinicalClock410} from './transport-passengers-410.ts';
+import {removePodLoadOrder410} from './transport-load-state-410.ts';
 import {MAX_WILDLIFE,type WildAnimal} from './wildlife-state.ts';
 
 const fail=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
@@ -42,7 +48,7 @@ export function podMass409(contents:PodContents409,version:number):number|undefi
   return grams;
 }
 
-function freeHandler409(pawn:Pawn):boolean {
+export function freeHandler409(pawn:Pawn):boolean {
   return isColonist(pawn)&&!pawn.prisoner&&!pawn.visitor&&!pawn.draft&&!pawn.moveCooldown
     &&(pawn.state==='idle'||pawn.state==='moving')&&!pawn.path.length&&pawn.jobId===null&&!pawn.haul&&!pawn.need
     &&!pawn.cooking&&!pawn.research&&!pawn.deepWork&&!pawn.equipmentTask&&!pawn.animalHandling&&!pawn.rescue
@@ -56,11 +62,14 @@ function podAlreadyOwned409(world:World,id:number):MaterialPile[] {
 
 /** Issue only at the door's real touch site. A load is a single owner
  * transfer and a partial stack allocates exactly one new Thing identity. */
-function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load409'}>):CommandResult {
+function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load409'}>,fromQueue=false):CommandResult {
   const pod=world.structures.find(s=>s.id===command.podId&&s.kind==='transport-pod');
   const actor=world.pawns.find(p=>p.id===command.pawnId);
   if(!pod||!targetBuildingPlayerUse263(world,pod)||!launcherAtPod409(world,pod)||!actor||!freeHandler409(actor)||!touch(actor,pod))
     return fail('Un colon disponible doit être au contact de la capsule reliée.');
+  if(!fromQueue&&world.podLoadOrders410?.some(o=>o.podId===pod.id))return fail('Terminez ou annulez le chargement déjà demandé.');
+  if(world.podLoadOrders410&&world.pawns.some(p=>p.haul?.destination.type==='transport-pod410'&&p.haul.destination.structureId===pod.id))
+    return fail('Un chargement est en cours dans cette capsule.');
   const payload=pod.podContents409??emptyPodContents409();
   const {kind,id}=command.target??{};
   let carried=emptyPodContents409(),source:MaterialPile|undefined,whole=true;
@@ -94,6 +103,12 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
   const before=podMass409(payload,world.schemaVersion),added=podMass409(carried,world.schemaVersion);
   if(before===undefined||added===undefined||before+added>POD_MASS_GRAMS_409)return fail('La charge de la capsule dépasse 150 kg, ou sa masse reste inconnue.');
   if(carried.people.length){
+    if(world.schemaVersion>=410){
+      if(actor.bedId!==null)rememberLocalActorBedDeparture256(world,actor);
+      rememberMapAreaDeparture(world,actor);
+      releaseIdleWander300(actor);
+      actor.planCooldown=0;
+    }
     actor.state='idle';actor.path=[];delete actor.motion;
     world.pawns=world.pawns.filter(p=>p!==actor);
   }
@@ -110,6 +125,10 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
   pod.podContents409={people:[...payload.people,...carried.people],animals:[...payload.animals,...carried.animals],piles:[...payload.piles,...carried.piles]};
   refreshStock(world);
   return ok;
+}
+
+export function boardTransportPerson410(world:World,pawn:Pawn,pod:Structure):CommandResult {
+  return load409(world,{type:'pod-load409',podId:pod.id,pawnId:pawn.id,target:{kind:'human',id:pawn.id}},true);
 }
 
 function landingMap409(root:CampaignState,tile:number):World|undefined {
@@ -157,7 +176,12 @@ function prepareDrop409(world:World,contents:PodContents409,anchor:Cell,fromOthe
   return {commit(){
     for(const p of contents.people){
       Object.assign(p,positions.get(p.id));
-      if(fromOtherMap){p.bedId=null;delete p.mapBed;delete p.allowedAreaId;}
+      if(world.schemaVersion>=410){
+        const bed=p.mapBed?prepareLocalActorBedReturn256(world,p):undefined;
+        if(bed)commitActorBedEntry256(p,bed);
+        applyMapAreaEntryAlias(p,mapAreaEntryAlias(world,p));
+        resumePodClinicalClock410(p,world.tick);
+      }else if(fromOtherMap){p.bedId=null;delete p.mapBed;delete p.allowedAreaId;}
     }
     for(const a of contents.animals){
       Object.assign(a,positions.get(a.id));
@@ -179,6 +203,7 @@ function prepareDrop409(world:World,contents:PodContents409,anchor:Cell,fromOthe
 }
 
 function unload409(world:World,pod:Structure):CommandResult {
+  if(world.podLoadOrders410?.some(o=>o.podId===pod.id))return fail('Terminez ou annulez le chargement déjà demandé.');
   if(!pod.podContents409||!targetBuildingPlayerUse263(world,pod))return fail('Cette capsule est vide.');
   const plan=prepareDrop409(world,pod.podContents409,pod,false);
   if(!plan)return fail('Il manque de la place pour décharger toute la capsule.');
@@ -189,10 +214,15 @@ function unload409(world:World,pod:Structure):CommandResult {
 export function preparePodRetirement409(world:World,structure:Structure):false|{commit():void}|undefined {
   const port=structure.kind==='pod-launcher'?podLauncherPort409(structure):undefined;
   const pod=port?world.structures.find(s=>s.kind==='transport-pod'&&s.x===port.x&&s.z===port.z):structure;
-  if(!pod?.podContents409)return;
-  const plan=prepareDrop409(world,pod.podContents409,pod,false);
-  if(!plan)return false;
-  return {commit(){plan.commit();delete pod.podContents409;}};
+  if(!pod)return;
+  const orders=world.podLoadOrders410?.filter(o=>o.podId===pod.id);
+  const plan=pod.podContents409?prepareDrop409(world,pod.podContents409,pod,false):undefined;
+  if(pod.podContents409&&!plan)return false;
+  if(!plan&&!orders?.length)return;
+  return {commit(){
+    if(plan){plan.commit();delete pod.podContents409;}
+    for(const o of orders??[])removePodLoadOrder410(world,o);
+  }};
 }
 
 function tileAtMap409(root:CampaignState,world:World):number|undefined {
@@ -212,6 +242,7 @@ function launch409(world:World,podIds:readonly number[],arrival:PodArrival409):C
   if(!planet||!validPodArrival409(arrival,root)||!Array.isArray(podIds)
     ||!podIds.length||podIds.length>64||new Set(podIds).size!==podIds.length||!Number.isSafeInteger(world.nextId+1))
     return fail('Choisissez les capsules et une case du monde.');
+  if(world.podLoadOrders410?.some(o=>podIds.includes(o.podId)))return fail('Terminez ou annulez le chargement avant le départ.');
   const pods:Structure[]=[],launchers:Structure[]=[];
   for(const id of podIds){
     const pod=world.structures.find(s=>s.id===id&&s.kind==='transport-pod');
@@ -271,6 +302,7 @@ export function advancePodFlights409(root:CampaignState):void {
   if(!flights?.length)return;
   for(let i=flights.length-1;i>=0;i--){
     const flight=flights[i]!;
+    advancePodPassengers410(root,flight);
     if(root.tick<flight.retryAt)continue;
     const arrival=flight.arrival,map=landingMap409(root,arrival.tile);
     if(arrival.kind!=='land'&&completePodWorldArrival409(root,flight)){

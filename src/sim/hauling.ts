@@ -1,3 +1,4 @@
+import {commitPodFreight410} from './transport-freight-410.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {markFrameGeometryChanged379} from './frame-geometry-379.ts';
 import {pileById,splicePileEntries,appendPileEntries} from './pile-identity-directory.ts';
@@ -74,7 +75,9 @@ export function processHaul(world: World, pawn: Pawn, move: (target: Cell, allow
     const retirement=planConstructionPlantRetirement(world,target as Job,(target as Job).id,'frame');
     if(!retirement||retirement.actors.has(pawn.id)||!commitConstructionPlantRetirement(world,retirement)){pawn.path=[];pawn.state='working';return;}
   }
-  if(task.destination.type==='fermenting-barrel'){
+  if(task.destination.type==='transport-pod410'){
+    if(!commitPodFreight410(world,pawn,task.destination,carry)){releaseWork(world,pawn);return;}
+  }else if(task.destination.type==='fermenting-barrel'){
     if((pawn.motion?.end??0)>world.tick||pawn.moveCooldown>0)return;
     pawn.state='working';pawn.path=[];task.serviceProgress=(task.serviceProgress??0)+1;
     if(task.serviceProgress<FERMENTING_SERVICE_TICKS_265)return;

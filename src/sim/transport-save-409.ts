@@ -8,6 +8,7 @@ import type {NumericMembershipSink} from './numeric-membership.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {PodArrival409,PodContents409} from './transport-flight-409.ts';
 import type {World} from './types.ts';
+import {validWorldEntryTarget263} from './world-target-access-263.ts';
 import {podPayloadCount409} from './transport-flight-409.ts';
 
 type Data=Record<string,unknown>;
@@ -19,6 +20,7 @@ const dense=(v:unknown,max:number):v is unknown[]=>Array.isArray(v)&&v.length<=m
 
 export function validPodArrival409(value:unknown,root:CampaignState):value is PodArrival409 {
   if(!plain(value)||!root.planet||!integer(value.tile,0,Number.MAX_SAFE_INTEGER)||!planetTile(root.planet,value.tile))return false;
+  if(value.kind==='target410')return root.schemaVersion>=410&&fields(value,['kind','tile','target'])&&validWorldEntryTarget263(value.target);
   if(value.kind==='caravan')return fields(value,['kind','tile']);
   if(value.kind==='gift')return fields(value,['kind','tile','settlementId'])&&integer(value.settlementId,1,Number.MAX_SAFE_INTEGER);
   if(value.kind!=='land'||!fields(value,['kind','tile','cell']))return false;
@@ -44,7 +46,11 @@ function registerPayload409(data:unknown,world:World,version:number,ids:NumericM
     if(!register(a)||!a.domestic||a.state!=='idle'||!Array.isArray(a.path)||a.path.length||a.haul||a.motion||a.flight)return false;
     animalIds.add(a.id);
   }
-  if(animalIds.size&&(!world.wildlife||validateWildlife({...world,wildlife:{...world.wildlife,animals:payload.animals,flyers:undefined}},version,new Set()).length))return false;
+  if(animalIds.size){
+    if(!world.wildlife)return false;
+    const wildlife={...world.wildlife,animals:payload.animals};delete wildlife.flyers;
+    if(validateWildlife({...world,wildlife},version,new Set()).length)return false;
+  }
   const personIds=new Set(payload.people.map(p=>p.id));
   for(const p of payload.piles){
     if(!register(p)||!Object.hasOwn(ITEM_DEFINITIONS,p.item)||!plain(p.owner as unknown))return false;
@@ -59,6 +65,23 @@ function registerPayload409(data:unknown,world:World,version:number,ids:NumericM
 }
 
 export function registerLocalPods409(world:World,version:number,ids:NumericMembershipSink):string[] {
+  if(Object.hasOwn(world,'podLoadOrders410')){
+    const queue=world.podLoadOrders410;
+    if(version<410||!dense(queue,256)||!queue.length)return ['Invalid or future transport loading list.'];
+    const sources=new Set<string>();
+    for(const order of queue){
+      const o=order as unknown as Data;
+      if(!plain(o)||!integer(o.podId,1,world.nextId-1)||!integer(o.id,1,world.nextId-1)
+        ||!world.structures.some(s=>s.id===o.podId&&s.kind==='transport-pod'))return ['Invalid transport loading order.'];
+      const key=`${o.kind}:${o.id}`;
+      if(sources.has(key))return ['Duplicate transport loading target.'];
+      sources.add(key);
+      if(o.kind==='item'){
+        if(!integer(o.remaining,1,32768)||!fields(o,['kind','podId','id','remaining']))return ['Invalid transport freight quantity.'];
+      }else if(o.kind!=='human'||!fields(o,['kind','podId','id','walking'])||Object.hasOwn(o,'walking')&&o.walking!==true)
+        return ['Invalid transport passenger order.'];
+    }
+  }
   for(const building of world.structures){
     if(!Object.hasOwn(building,'podContents409'))continue;
     if(version<409||building.kind!=='transport-pod'||!registerPayload409(building.podContents409,world,version,ids))

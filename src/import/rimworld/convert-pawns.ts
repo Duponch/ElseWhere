@@ -1,7 +1,7 @@
 /** Colonists and animals: identity, age, appearance, traits, backstories,
  * skills, passions, work priorities, health, apparel, equipment, inventory,
  * beds; colony and wild animals with names, masters and bonds. */
-import type {Pawn,BedSlot,MaterialKind} from '../../sim/types.ts';
+import type {Pawn,BedSlot,Cell,MaterialKind} from '../../sim/types.ts';
 import {readThing,referencedThingId,type RwsThing} from './rws-save.ts';
 import {items as listItems,text,num,at,child,type XmlNode} from './xml.ts';
 import {isDropped,lookup,mappingStatus} from './mapping.ts';
@@ -213,15 +213,21 @@ export function importHealth(ctx:ImportContext,p:Pawn,node:XmlNode,wimp:boolean)
 }
 
 // ---- Animals -----------------------------------------------------------------------------------
-function importAnimal(ctx:ImportContext,t:RwsThing,species:WildAnimal['species'],tame:boolean):WildAnimal|undefined {
- const {w,notes}=ctx,local=ctx.coordinates.cell(t.pos!),i=ctx.index(local),tile=w.tiles[i]!;
+export function importPodAnimal410(ctx:ImportContext,t:RwsThing,cell:Cell):WildAnimal|undefined {
+ const species=lookup(ANIMAL_MAP,t.def);
+ if(!species||isDropped(species)||t.faction!==ctx.save.playerFaction||['Dead','Down'].includes(text(t.node,'healthTracker/healthState')??''))return;
+ return importAnimal(ctx,t,species.to,true,cell);
+}
+
+function importAnimal(ctx:ImportContext,t:RwsThing,species:WildAnimal['species'],tame:boolean,detached?:Cell):WildAnimal|undefined {
+ const {w,notes}=ctx,local=detached??ctx.coordinates.cell(t.pos!),i=ctx.index(local),tile=w.tiles[i]!;
  if(isAnimalSpecies256(species)&&!animalMechanicalReadiness256(species).ok){notes.def('animals',t.def,'dropped',species,'Espèce pas encore prise en charge par la simulation d’Elsewhere.');return undefined;}
- if(tile.terrain==='rock'||ctx.blocked.has(i)){notes.def('animals',t.def,'dropped',species,'Animal sur une case infranchissable dans Elsewhere.');return undefined;}
+ if(!detached&&(tile.terrain==='rock'||ctx.blocked.has(i))){notes.def('animals',t.def,'dropped',species,'Animal sur une case infranchissable dans Elsewhere.');return undefined;}
  w.wildlife??={profile:w.site?.revision===3?'geographic-fauna-v3':'temperate-hares-v1',rng:((w.seed^0x784caf31)>>>0)||1,animals:[],eatenPlants:0,eatenNutrition:0,eatenItems:0};
  // Core's Male gender is the omitted XML default. Exact age Core remainder
  // survives the ten-Core local simulation clock, including a newborn at 0.
  const rawAge=Math.max(0,Math.round(num(t.node,'ageTracker/ageBiologicalTicks')??adultAgeTicks(species)*10));
- const a:WildAnimal={id:importedAnimalId(ctx,t),species,sex:text(t.node,'gender')==='Female'?'female':'male',x:local.x,z:local.z,ageTicks:Math.floor(rawAge/10),ageCoreRemainder:rawAge%10,food:0,rest:.9,state:'idle',path:[],nextDecision:w.tick+1};
+ const a:WildAnimal={id:detached?w.nextId++:importedAnimalId(ctx,t),species,sex:text(t.node,'gender')==='Female'?'female':'male',x:local.x,z:local.z,ageTicks:Math.floor(rawAge/10),ageCoreRemainder:rawAge%10,food:0,rest:.9,state:'idle',path:[],nextDecision:w.tick+1};
  if(w.schemaVersion>=256){attachGeneratedAnimalGrowth256(a,w.tick*10,w.schemaVersion);initializeAnimalEggLayer256(a);}
  a.food=animalNutritionMax(a)*.8;
  if(tame)a.domestic={since:w.tick,care:'herbal',tameness:5,nextDecay:w.tick+TAMENESS_DECAY,...productKind(a)?{productFullness:0}:{}};

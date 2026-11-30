@@ -157,6 +157,7 @@ export function damagePile(world:World,pile:MaterialPile,amount:number,cause:'fi
 /** Damage installed or packed furniture. Salvage is preflighted before a fatal hit.
  * Quarter raw-material restitution follows the existing cooler adaptation. */
 import {preparePodRetirement409} from './transport-pods-409.ts';
+import {podLauncherPort409} from './transport-pod-content-409.ts';
 
 export type StructureDamageCause='fire'|'melee'|'bullet'|'bomb'|'roof'|'roof-thick';
 export interface StructureDamageContext {core:number;rawAmount:number;instigatorKey?:BombInstigatorKey;detonate?:true;firefoamDetonate290?:true}
@@ -199,8 +200,11 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   const breakdownIds=new Set(world.jobs.filter(j=>j.fixBreakdown?.structureId===s.id).map(j=>j.id));
   const delivered=world.piles.filter(p=>p.owner.type==='job'&&breakdownIds.has(p.owner.jobId));
   const serviceLoss=delivered.reduce((sum,p)=>sum+(p.item==='component'?p.quantity:0),0);
+  const port=s.kind==='pod-launcher'?podLauncherPort409(s):undefined;
+  const podId=port?world.structures.find(b=>b.kind==='transport-pod'&&b.x===port.x&&b.z===port.z)?.id:s.kind==='transport-pod'?s.id:undefined;
   const actors=world.pawns.filter(p=>{
     const h=p.haul;
+    if(podId!==undefined&&h?.destination.type==='transport-pod410'&&h.destination.structureId===podId)return true;
     return p.jobId!==null&&ids.has(p.jobId)||p.research?.stationId===s.id||p.cooking?.stationId===s.id||p.brewing?.barrelId===s.id
       ||h&&(h.whole&&h.sourcePileId===s.id||(h.destination.type==='fuel'||h.destination.type==='turret'||h.destination.type==='fermenting-barrel')&&h.destination.structureId===s.id||h.destination.type==='job'&&ids.has(h.destination.jobId))
       ||p.need?.kind==='sleep'&&p.need.bedId===s.id||p.coupleTask285?.bedId===s.id||p.recreation.task?.buildingId===s.id||p.recreation.task?.seatId===s.id||p.rescue?.bedId===s.id;

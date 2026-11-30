@@ -1,0 +1,152 @@
+import {isColonist} from './affiliation.ts';
+import {carryStackLimit379} from './carry-quantity-379.ts';
+import {groupCaravanUnitMass256} from './group-caravan-mass-256.ts';
+import {commercialItemMassGrams} from './commercial-mass.ts';
+import {reservedSource} from './materials.ts';
+import type {NeedContext} from './needs.ts';
+import {pileById,splicePileEntries} from './pile-identity-directory.ts';
+import {assignPileOwner} from './pile-index.ts';
+import {cellIndex,hasReachableCell,inBounds,workNeighbours} from './pathfinding.ts';
+import {structureById} from './structure-navigation.ts';
+import {targetBuildingPlayerUse263} from './world-target-building-263.ts';
+import {launcherAtPod409,POD_MASS_GRAMS_409} from './transport-pod-content-409.ts';
+import {emptyPodContents409} from './transport-flight-409.ts';
+import {boardTransportPerson410,freeHandler409,podMass409} from './transport-pods-409.ts';
+import {removePodLoadOrder410,type PodLoadCommand410,type PodLoadOrder410} from './transport-load-state-410.ts';
+import {deconstructionReserved} from './deconstruction-rules.ts';
+import {releaseIdleWander300} from './idle-wander-300.ts';
+import {workPriority} from './work-types.ts';
+import type {Cell,CommandResult,HaulDestination,MaterialPile,Pawn,Structure,World} from './types.ts';
+
+type Destination410=Extract<HaulDestination,{type:'transport-pod410'}>;
+const fail=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
+const ok:CommandResult={ok:true};
+const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
+const touch=(a:Cell,b:Cell)=>Math.abs(a.x-b.x)<=1&&Math.abs(a.z-b.z)<=1;
+const validId=(id:unknown):id is number=>typeof id==='number'&&Number.isSafeInteger(id)&&id>0;
+const cargo=(p:MaterialPile)=>!['corpse','mech-corpse','unfinished','plant'].includes(p.kind);
+
+function usablePod410(w:World,id:number):Structure|undefined {
+  const pod=structureById(w,id);
+  if(pod?.kind!=='transport-pod'||!targetBuildingPlayerUse263(w,pod)||deconstructionReserved(w,id))return;
+  const launcher=launcherAtPod409(w,pod);
+  return launcher&&targetBuildingPlayerUse263(w,launcher)&&!deconstructionReserved(w,launcher.id)?pod:undefined;
+}
+
+function capacity410(w:World,pod:Structure,item:MaterialPile['item']):number {
+  const grams=pod.podContents409?podMass409(pod.podContents409,w.schemaVersion):0;
+  const unit=commercialItemMassGrams(item,w.schemaVersion)??groupCaravanUnitMass256(item,true,w.schemaVersion);
+  return grams===undefined||!unit?0:Math.max(0,Math.floor((POD_MASS_GRAMS_409-grams)/unit));
+}
+
+export function podFreightCapacity410(w:World,d:Destination410,item:MaterialPile['item'],claimer?:number):number {
+  if(w.schemaVersion<410||!w.podLoadOrders410)return 0;
+  const line=w.podLoadOrders410.find(l=>l.kind==='item'&&l.podId===d.structureId&&l.id===d.loadSourceId);
+  if(line?.kind!=='item')return 0;
+  const pod=usablePod410(w,d.structureId);
+  if(!pod||w.pawns.some(p=>p.id!==claimer&&p.haul?.destination.type==='transport-pod410'&&p.haul.destination.structureId===pod.id))return 0;
+  return Math.min(line.remaining,capacity410(w,pod,item));
+}
+
+export function applyPodLoadCommand410(w:World,c:PodLoadCommand410):CommandResult {
+  if(w.schemaVersion<410||!validId(c.podId))return fail('Chargement de capsule indisponible.');
+  if(c.type==='pod-cancel-load410'){
+    const orders=w.podLoadOrders410?.filter(o=>o.podId===c.podId);
+    if(!orders?.length)return fail('Aucun chargement demandé pour cette capsule.');
+    if(w.pawns.some(p=>p.haul?.destination.type==='transport-pod410'&&p.haul.destination.structureId===c.podId))
+      return fail('Un transport est engagé. Attendez son dépôt ou interrompez le porteur.');
+    for(const o of orders)removePodLoadOrder410(w,o);
+    return ok;
+  }
+  const pod=usablePod410(w,c.podId);
+  if(!pod||!c.target||!validId(c.target.id))return fail('Le chargement exige une capsule reliée.');
+  const {kind,id}=c.target;
+  const orders=w.podLoadOrders410??[];
+  if(orders.length>=256||orders.some(o=>o.kind===kind&&o.id===id))return fail('Cette cible est déjà prévue ou la liste est pleine.');
+  let line:PodLoadOrder410;
+  if(kind==='item'){
+    const pile=pileById(w,id);
+    if(!pile||pile.owner.type!=='ground'||pile.forbidden||pile.apparel?.forbidden||!cargo(pile))
+      return fail('Une pile libre au sol est nécessaire.');
+    const quantity=c.quantity??pile.quantity;
+    if(!validId(quantity)||quantity>pile.quantity||capacity410(w,pod,pile.item)<quantity)return fail('La pile dépasse la place disponible.');
+    line={podId:pod.id,kind,id,remaining:quantity};
+  }else if(kind==='human'){
+    const p=w.pawns.find(a=>a.id===id);
+    if(!p||p.state==='dead'||p.state==='downed'||p.prisoner||!isColonist(p))return fail('Ce passager ne peut pas rejoindre la capsule.');
+    releaseIdleWander300(p);
+    line={podId:pod.id,kind,id};
+  }else return fail('Cible de chargement invalide.');
+  (w.podLoadOrders410??=[]).push(line);
+  return ok;
+}
+
+function hasApproach410(w:World,c:Cell,context:NeedContext):boolean {
+  const cells=[c,...workNeighbours(c)].filter(p=>inBounds(w,p.x,p.z));
+  const goals=new Set(cells.map(p=>cellIndex(w,p.x,p.z))),reach=context.search(goals);
+  return !!reach&&[...goals].some(cell=>hasReachableCell(reach,cell));
+}
+
+/** WorkGiver_LoadTransporters uses the normal pickup/carry pipeline. The
+ * queue is read only when a capsule actually has requested work. */
+export function processPodLoading410(w:World,p:Pawn,context:NeedContext,passengers:boolean):boolean {
+  const orders=w.podLoadOrders410;
+  if(!orders||p.draft||p.state==='dead'||p.state==='downed'||p.mental?.crisis)return false;
+  const passenger=passengers?orders.find(o=>o.kind==='human'&&o.id===p.id):undefined;
+  if(passenger?.kind==='human'){
+    const pod=usablePod410(w,passenger.podId);
+    if(!pod){removePodLoadOrder410(w,passenger);return false;}
+    if(passenger.walking&&p.path.length&&!p.need&&!p.haul&&p.jobId===null&&!p.orders.active){
+      if(!touch(p,pod)||p.moveCooldown>0){context.move(pod,false);return true;}
+      p.path=[];
+    }
+    if(freeHandler409(p)){
+      if(touch(p,pod)){
+        if(boardTransportPerson410(w,p,pod).ok){removePodLoadOrder410(w,passenger);return true;}
+      }else {
+        passenger.walking=true;context.move(pod,false);return true;
+      }
+    }
+  }
+  if(passengers||!freeHandler409(p)||workPriority(p,'haul')===0)return false;
+  for(const order of orders){
+    if(order.kind!=='item')continue;
+    const d:Destination410={type:'transport-pod410',structureId:order.podId,loadSourceId:order.id};
+    const pile=pileById(w,order.id);
+    if(!pile||pile.owner.type!=='ground'||pile.forbidden||pile.apparel?.forbidden||!cargo(pile))continue;
+    const quantity=Math.min(podFreightCapacity410(w,d,pile.item,p.id),pile.quantity-reservedSource(w,pile.id),
+      carryStackLimit379(w,p,pile.item));
+    if(quantity<=0)continue;
+    if(!same(p,pile.owner)&&!touch(p,pile.owner)&&!hasApproach410(w,pile.owner,context))continue;
+    p.haul={sourcePileId:pile.id,quantity,phase:'pickup',destination:d,carryPileId:null};
+    return true;
+  }
+  return false;
+}
+
+/** Core deposits the carried Thing directly into the transporter owner. */
+export function commitPodFreight410(w:World,p:Pawn,d:Destination410,carry:MaterialPile):boolean {
+  if(podFreightCapacity410(w,d,carry.item,p.id)<carry.quantity)return false;
+  const pod=usablePod410(w,d.structureId),order=w.podLoadOrders410?.find(o=>o.kind==='item'&&o.id===d.loadSourceId&&o.podId===d.structureId);
+  if(!pod||order?.kind!=='item')return false;
+  const position=w.piles.indexOf(carry);
+  if(position<0||carry.owner.type!=='pawn'||carry.owner.pawnId!==p.id)return false;
+  splicePileEntries(w.piles,position,1);
+  assignPileOwner(carry,{type:'ground',x:pod.x,z:pod.z});
+  (pod.podContents409??=emptyPodContents409()).piles.push(carry);
+  order.remaining-=carry.quantity;
+  if(order.remaining===0)removePodLoadOrder410(w,order);
+  return true;
+}
+
+export function reconcilePodLoadOrders410(w:World):void {
+  const orders=w.podLoadOrders410;
+  if(!orders)return;
+  for(const order of orders.slice()){
+    const outstanding=order.kind==='human'
+      ?w.pawns.some(p=>p.id===order.id&&p.state!=='dead')
+      :!!pileById(w,order.id)||w.pawns.some(p=>p.haul?.destination.type==='transport-pod410'
+        &&p.haul.destination.loadSourceId===order.id&&p.haul.destination.structureId===order.podId);
+    if(!outstanding||!structureById(w,order.podId))removePodLoadOrder410(w,order);
+  }
+}

@@ -24,6 +24,7 @@ import {createBaseWorld} from './base-world.ts';
 import {RwsLocalCoordinates,placeRwsFootprint,orientGeneratedImportBase} from './local-coordinates.ts';
 import {importNaturalGeysers,admitImportedStructureOwner,importBuildingSnapshot,restoreImportedPowerState,importDeferredBuildingState} from './convert-building-state.ts';
 import {importPeople} from './convert-pawns.ts';
+import {importTransportPods410} from './import-transport-pods-410.ts';
 import {placeRwsMaterial,placeRwsPacked,importRwsFilth,importRwsEggBoxContents,importRwsCarried,importRwsGearExtras} from './convert-items.ts';
 import {importMineableCondition,importPlantCondition,importPottedDaylily,importSnow,importDeepResources,importWeather,importThermalTemperatures} from './convert-environment.ts';
 import {importCoreHistory407} from './import-history-407.ts';
@@ -138,6 +139,7 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  stage('plants');importPlants(ctx);
  stage('people');importPeople(ctx);
  importRwsCorpses(ctx);
+ importTransportPods410(ctx);
  importWorldPeople(ctx);
  const localHumans=map.things.flatMap(thing=>{
   if(thing.cls!=='Pawn'||thing.def!=='Human')return [];

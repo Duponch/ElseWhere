@@ -428,6 +428,7 @@ export function reservedSourcesByPile(world: World, exceptPawn?: number): Readon
 export function sameDestination(a: HaulDestination, b: HaulDestination): boolean {
   return a.type === b.type && (a.type === 'job' && b.type === 'job' ? a.jobId === b.jobId
     : a.type === 'fuel' && b.type === 'fuel' ? a.structureId === b.structureId
+    : a.type === 'transport-pod410' && b.type === 'transport-pod410' ? a.structureId === b.structureId
     : a.type === 'turret' && b.type === 'turret' ? a.structureId === b.structureId
     : a.type === 'fermenting-barrel' && b.type === 'fermenting-barrel' ? a.structureId === b.structureId
     : a.type === 'hopper' && b.type === 'hopper' ? a.structureId === b.structureId

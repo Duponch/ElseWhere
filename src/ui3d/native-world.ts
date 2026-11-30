@@ -33,7 +33,8 @@ import {quoteMeetingTrade261,type MeetingTradeLine261} from '../sim/caravan-meet
 import {previewGroupItinerary,previewGenericItinerary261,type GroupTravelEstimateResult} from '../sim/group-travel-estimate';
 import {worldTargetChoices263,worldSiteLabel263} from '../ui/world-target-ui-263';
 import {effectiveCore297} from '../sim/core-phase-297';
-import type {WorldSite263} from '../sim/world-sites-state-263';
+import {worldTargetActions263} from '../sim/world-target-access-263';
+import type {WorldEntryTarget263,WorldSite263} from '../sim/world-sites-state-263';
 import {worldSettlementAccess256} from '../sim/world-faction-access';
 import {WORLD_FACTION_DEFINITIONS_256} from '../sim/world-faction-catalog';
 import {worldGoodwillChange274,worldNaturalGoodwill274} from '../sim/world-diplomacy-274';
@@ -747,11 +748,18 @@ function buildNativeWorldPage(next:NativeUiState,callbacks:NativeUiActions):Nati
   if(pods.length&&destination!==undefined){
     const land=readMapRegistryState(source())?.maps.some(map=>map.tile===destination)??destination===planet?.homeTile;
     const settlement=world?.worldFactions?.settlements.find(s=>s.tile===destination);
+    const site=world?.worldSites263?.entries.find(s=>s.tile===destination&&s.kind==='item-stash');
+    const target:WorldEntryTarget263|undefined=settlement?{kind:'attack-settlement',settlementId:settlement.id,factionId:settlement.factionId,confirmed:true}:
+      site?{kind:'visit-site',siteId:site.id}:undefined;
+    const accessible=world&&target&&worldTargetActions263(world,target,destination).ok;
     for(const pod of pods){
       const podIds=[pod.id],contents=pod.podContents409!;
       const controls:NativeControl[]=[];
       if(land)controls.push(b(`pod-land-${pod.id}`,'Déposer sur la carte',()=>send({type:'pod-launch409',podIds,arrival:{kind:'land',tile:destination}})));
       if(contents.people.length)controls.push(b(`pod-caravan-${pod.id}`,'Former une caravane',()=>send({type:'pod-launch409',podIds,arrival:{kind:'caravan',tile:destination}})));
+      if(target&&accessible&&contents.people.length)controls.push(b(`pod-target-${pod.id}`,
+        target.kind==='attack-settlement'?'Attaquer l’établissement':'Visiter le site',
+        ()=>send({type:'pod-launch409',podIds,arrival:{kind:'target410',tile:destination,target}})));
       if(settlement&&!land&&!contents.people.length&&!contents.animals.length)
         controls.push(b(`pod-gift-${pod.id}`,'Envoyer en cadeau',()=>send({type:'pod-launch409',podIds,arrival:{kind:'gift',tile:destination,settlementId:settlement.id}})));
       if(controls.length)rows.push({...r(`pod-launch-${pod.id}`,'Capsule chargée',tileLabel(destination),undefined,controls),region:'navigation'});

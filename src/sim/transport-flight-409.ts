@@ -13,6 +13,7 @@ export interface PodContents409 {
 
 export type PodArrival409=
   |{kind:'land';tile:number;cell?:Cell}
+  |{kind:'target410';tile:number;target:import('./world-sites-state-263.ts').WorldEntryTarget263}
   |{kind:'caravan';tile:number}
   |{kind:'gift';tile:number;settlementId:number};
 

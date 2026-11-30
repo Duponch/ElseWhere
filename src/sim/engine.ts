@@ -40,6 +40,7 @@ import {createCoreMovement297} from './core-movement-297.ts';
 import {takeMovementMotionCandidates379,recordPhysicalMotionSelection379,forwardPhysicalMotionSelection379} from './core-motion-publication-receipt-379.ts';
 import {applyReadBook295,applyReadingPolicy295} from './reading-runtime-295.ts';
 import {canPlaceFirefoamPopper290} from './firefoam-placement-290.ts';
+import {applyPodLoadCommand410,processPodLoading410,reconcilePodLoadOrders410} from './transport-freight-410.ts';
 import {advancePodFlights409,applyTransportCommand409} from './transport-pods-409.ts';
 import {isTransportBuilding409,launcherAtPod409} from './transport-pod-content-409.ts';
 import {newFoamTurret406} from './foam-turret-406.ts';
@@ -726,6 +727,8 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
   const target = (command.kind==='deconstruct'||command.kind==='uninstall')?deconstructionAt(world,command):undefined;
   if((command.kind==='deconstruct'||command.kind==='uninstall')&&!target)return refusal('missing-target','Aucun bâtiment à déconstruire ici.');
   if(target?.ancientBed409&&command.kind==='uninstall')return refusal('incompatible-resource','Ce lit ancien ne peut pas être emballé.');
+  if(target&&world.podLoadOrders410?.some(o=>o.podId===target.id||target.kind==='pod-launcher'&&
+    world.structures.some(s=>s.id===o.podId&&launcherAtPod409(world,s)===target)))return refusal('occupied','Annulez le chargement avant de retirer ce bâtiment.');
   if(target?.podContents409)return refusal('occupied','Déchargez la capsule avant de la retirer.');
   if(target&&command.kind==='deconstruct'&&!roadPropCanDeconstruct256(world,target))return refusal('invalid-command','Ce vestige ne peut pas être déconstruit par cette faction.');
   if(target&&world.jobs.some(j=>j.furniture?.structureId===target.id))return refusal('occupied','Ce meuble a déjà un ordre de déplacement.');
@@ -805,6 +808,7 @@ function observeAcceptedConsoleCommand298(world:World,command:Command):void {
 }
 type LocalCommand=Exclude<Command,SecondarySiteCommand>;
 function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
+  if(command?.type==='pod-queue410'||command?.type==='pod-cancel-load410')return applyPodLoadCommand410(world,command);
   if(command?.type==='pod-load409'||command?.type==='pod-unload409'||command?.type==='pod-launch409'||command?.type==='pod-fuel-target409')
     return applyTransportCommand409(world,command);
   if(command?.type==='designate'&&isShipComputerSensorsKind298(command.kind))command={...command,orientation:command.orientation??0,material:command.material??'steel'};
@@ -1471,6 +1475,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     detachMissingMacroWorkBills379(world);if(world.tick%20===0)reconcileBreakdownJobs(world);reconcileRepairs(world);reconcilePowerFlicks(world);
     expireStaggers(world);advanceFilth(world,weatherRainRate(world));
     scheduleGrowing(world);
+    if(world.podLoadOrders410)reconcilePodLoadOrders410(world);
     scheduleRoofs(world);stopForbiddenConstructionExecutions379(world);advanceWorldApparelWear(world);reconcilePrisoners(world);reconcileRescues(world);reconcileWarden(world);reconcilePatientRest(world);reconcileTending(world);reconcileSurgery(world);reconcilePasteRequests(world);reconcileFeeding(world);reconcileEquipmentTasks(world);for(const pawn of world.pawns){if(factionCommsTask298(pawn))reconcileFactionComms298(world,pawn);if(pawn.orbitalTrade)reconcileOrbitalTrade(world,pawn);if(pawn.deepWork)reconcileDeepWork(world,pawn);reconcileWeaponMemory(world,pawn);}
     reconcileBillReservePauses289(world);
     // Build only if this tick actually plans or moves. No cross-tick cache can hide
@@ -1711,6 +1716,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if (advanceOrders(world,pawn,getBlocked,budget)) continue;
       if(advanceGeneralQueue378(world,pawn,direct=>applyLocalCommand(world,direct as LocalCommand)))continue;
       if (!pawn.animalHandling&&!pawn.animalCare&&!pawn.animalFeed&&!pawn.animalRescue&&!pawn.ward&&!pawn.feed&&!pawn.tend&&!pawn.surgery&&!pawn.rescue&&advancePriorityWork(world,pawn,getBlocked,budget)) continue;
+      if(world.podLoadOrders410&&processPodLoading410(world,pawn,needsContext,true))continue;
       if(processIdleWander300(world,pawn,candidateContext))continue;
       if(processHeatRefuge(world,pawn,needsContext,thermal))continue;
       if(processFirefighting(world,pawn,needsContext))continue;
@@ -1734,6 +1740,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if (pawn.jobId === null && pawn.haul === null && !pawn.rescue && !pawn.animalHandling && !pawn.animalCare && !pawn.animalFeed && !pawn.animalRescue && !pawn.ward&&!pawn.feed&&!pawn.tend&&!pawn.surgery && !pawn.cooking && !pawn.hunting && !pawn.orbitalTrade && !pawn.deepWork && !pawn.brewing && !pawn.research && !pawn.burial && !pawn.cleaning && !pawn.strip351 && pawn.planCooldown === 0) {planWork(world, pawn, getBlocked, occupied, budget);idlePlanningResolved300=isSchema300OrLater(Number(world.schemaVersion))&&budget.remaining>0&&budget.pairs>0&&pawn.planCooldown>0;}
       }
       if(pawn.firefighting&&processFirefighting(world,pawn,needsContext))continue;
+      if(world.podLoadOrders410&&processPodLoading410(world,pawn,needsContext,false))continue;
       if(pawn.animalRescue){processAnimalRescue(world,pawn,needsContext);continue;}
       if(pawn.animalHandling){processHandling(world,pawn,handlingContext);continue;}
       if(pawn.animalFeed){processAnimalFeeding(world,pawn,needsContext);continue;}

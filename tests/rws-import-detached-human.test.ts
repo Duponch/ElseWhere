@@ -8,6 +8,8 @@ import {prepareRwsHumanCorpseOwner,importWorldPeople} from '../src/import/rimwor
 import {validateAncientCasketRecord256} from '../src/sim/ancient-casket-save-256.ts';
 import {isAncientCasket256} from '../src/sim/ancient-casket-state-256.ts';
 import {importTerminalHumanMedical} from '../src/import/rimworld/import-terminal-human.ts';
+import {importTransportPods410} from '../src/import/rimworld/import-transport-pods-410.ts';
+import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/index.ts';
 
 const fixture=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
 const human=(id:number,health:string,goods='')=>`<li Class="Pawn"><def>Human</def><id>Human${id}</id><faction>Faction_1</faction>
@@ -17,6 +19,32 @@ const human=(id:number,health:string,goods='')=>`<li Class="Pawn"><def>Human</de
 <healthTracker>${health}</healthTracker>${goods}</li>`;
 const inventory=`<inventory><innerContainer><innerList><li><def>Gold</def><id>Gold900</id><stackCount>23</stackCount></li></innerList></innerContainer></inventory>`;
 function context(){const save=readRwsSave(fixture),{world,thingIds}=convertRwsSave(save,{planet:false});const ctx=new ImportContext(save,save.maps[0]!,world,new ImportNotes(),false);for(const [ref,id] of thingIds)ctx.thingIds.set(ref,id);return ctx;}
+
+it('imports a loaded CompTransporter with a colonist, livestock and the original piles',()=>{
+ const ctx=context(),w=ctx.w,id=w.nextId++;
+ const source=readThing(parseXml(`<li Class="Building"><def>TransportPod</def><id>Pod900</id><pos>(6,0,6)</pos>
+ <groupID>2</groupID><innerContainer><innerList>
+ ${human(910,'<hediffSet><hediffs/></hediffSet>',inventory)}
+ <li Class="Pawn"><def>Chicken</def><id>Chicken909</id><faction>Faction_1</faction><gender>Female</gender><ageTracker><ageBiologicalTicks>900000</ageBiologicalTicks></ageTracker></li>
+ <li Class="ThingWithComps"><def>Steel</def><id>Steel901</id><stackCount>17</stackCount></li>
+ <li Class="Apparel"><def>Apparel_Tuque</def><id>Hat901</id><stuff>Cloth</stuff><quality>Good</quality><health>55</health></li>
+ </innerList></innerContainer></li>`));
+ ctx.map.things.push(source);ctx.thingIds.set(source.id,id);
+ w.structures.push({id,kind:'transport-pod',material:'steel',x:4,z:4,orientation:0,footprint:'standard'});
+ importTransportPods410(ctx);
+ const payload=w.structures.find(s=>s.id===id)!.podContents409!;
+ expect(payload.people.map(p=>p.name)).toEqual(['Anne Test']);
+ expect(payload.animals.map(a=>a.species)).toEqual(['chicken']);
+ expect(payload.piles).toMatchObject([
+  {item:'gold',quantity:23,owner:{type:'inventory',pawnId:payload.people[0]!.id}},
+  {item:'steel',quantity:17,owner:{type:'ground',x:4,z:4}},
+  {item:'cloth-tuque',quantity:1,apparel:{quality:'good',hitPoints:55}},
+ ]);
+ expect(w.pawns.some(p=>p.id===ctx.thingIds.get('Human910'))).toBe(false);
+ expect(w.piles.some(p=>p.id===ctx.thingIds.get('Steel901'))).toBe(false);
+ expect(validateWorld(w)).toEqual([]);
+ expect(deserializeWorld(serializeWorld(w)).structures.find(s=>s.id===id)?.podContents409).toEqual(payload);
+});
 
 it('constructs a true frozen ancient occupant with source identity and nested and direct items, never a map pawn',()=>{
  const ctx=context(),w=ctx.w,id=w.nextId++;

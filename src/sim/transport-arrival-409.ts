@@ -9,6 +9,8 @@ import {diplomaticGiftGainFromBase274} from './diplomatic-gift-value-274.ts';
 import {initialWorldGoodwill256} from './world-faction-catalog.ts';
 import {worldGoodwillChange274,worldNaturalGoodwill274} from './world-diplomacy-274.ts';
 import {settlementTradeUnitPrice} from './trade-prices.ts';
+import {resumePodClinicalClock410} from './transport-passengers-410.ts';
+import {pendingWorldEntry263,worldTargetAccess263} from './world-target-access-263.ts';
 import {registeredMap} from './world-map-context.ts';
 import type {MaterialPile,World} from './types.ts';
 import type {CampaignState} from './world-map-state.ts';
@@ -58,6 +60,8 @@ function caravanInventory409(root:CampaignState,contents:PodContents409):{items:
 export function validPodWorldArrival409(root:CampaignState,arrival:PodArrival409,contents:PodContents409):boolean {
   if(arrival.kind==='gift')return !!giftPlan409(root,arrival,contents);
   if(arrival.kind==='caravan')return !!caravanInventory409(root,contents);
+  if(arrival.kind==='target410')return root.schemaVersion>=410&&worldTargetAccess263(root,arrival.target,arrival.tile).ok
+    &&!!caravanInventory409(root,contents);
   return false;
 }
 
@@ -75,7 +79,8 @@ export function completePodWorldArrival409(root:CampaignState,flight:PodFlight40
     if(!plan)return false;
     plan.commit();return true;
   }
-  if(arrival.kind!=='caravan'||!root.planet||!root.worldGroups||!root.worldMaps
+  if(arrival.kind==='target410'&&(pendingWorldEntry263(root)||!worldTargetAccess263(root,arrival.target,arrival.tile).ok))return false;
+  if(arrival.kind!=='caravan'&&arrival.kind!=='target410'||!root.planet||!root.worldGroups||!root.worldMaps
     ||!Number.isSafeInteger(root.planet.nextGroupId+1))return false;
   const map=registeredMap(root,flight.originMapId),inventory=caravanInventory409(root,contents);
   if(!map||!inventory)return false;
@@ -92,7 +97,9 @@ export function completePodWorldArrival409(root:CampaignState,flight:PodFlight40
   next.items=contents.piles.map((original,i)=>{
     original.owner=inventory.items[i]!.owner;return original;
   });
+  if(root.schemaVersion>=410)for(const p of contents.people)resumePodClinicalClock410(p,tick);
   root.planet.nextGroupId=id+1;
-  root.worldGroups.groups.push({state:next,originMapId:flight.originMapId,localMapId:null,context});
+  root.worldGroups.groups.push({state:next,originMapId:flight.originMapId,localMapId:null,context,
+    ...arrival.kind==='target410'?{encounters261:{revision:1},pendingEntry263:{revision:1,requestedAtCore:tick*10,target:arrival.target}}:{}});
   return true;
 }

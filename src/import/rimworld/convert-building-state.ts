@@ -146,10 +146,6 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
   }
  }
  if(s.foamTurret406)s.foamTurret406.cooldown=clamp(Math.trunc(saved('cooldownTicks')??0),0,3600);
- if(s.kind==='transport-pod'){
-  const loaded=items(t.node,'innerContainer/innerList').length>0||items(t.node,'leftToLoad').length>0||(saved('groupID')??-1)>=0;
-  notes.def('building-state','TransportPod',loaded?'dropped':'exact','transport-pod',loaded?'Chargement ou groupe Core embarqué à transférer.':'');
- }
  if(s.turret){
   s.turret.ammoQ=clamp(Math.round((saved('fuel')??0)*4),0,s.kind==='autocannon-turret'?360:240);
   s.turret.autoReload=bool(t,'allowAutoRefuel',true);s.turret.holdFire=bool(t,'holdFire');

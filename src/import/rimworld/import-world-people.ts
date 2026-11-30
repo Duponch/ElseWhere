@@ -51,7 +51,7 @@ const occupiedIds=(w:World)=>new Set([...w.pawns,...w.piles,...w.structures,...w
 
 /** Reuse the same actual item and health converters in a private owner-only
  * staging world, never append a detached person to the adopted local map. */
-function isolated(ctx:ImportContext):ImportContext {
+export function isolated(ctx:ImportContext):ImportContext {
  const w:World={...ctx.w,pawns:[],piles:[],packed:[],resources:[],structures:[],jobs:[],stockpiles:[],growingZones:[]};
  delete w.worldPawns;delete w.worldMaps;delete w.secondarySite;delete w.relationships;
  return new ImportContext(ctx.save,ctx.map,w,new ImportNotes(),ctx.geographic,ctx.factionIds);
@@ -116,7 +116,7 @@ function projectHuman(ctx:ImportContext,t:RwsThing,template:Pawn,leader:boolean,
  if(downed&&!importTerminalHumanMedical(ctx,p,node,w.tick,true,effectiveCore297(w)))return undefined;
  return p;
 }
-function importGoods(ctx:ImportContext,t:RwsThing,p:Pawn):{items:MaterialPile[];packed:PackedFurniture[]} {
+function importGoods(ctx:ImportContext,t:RwsThing,p:Pawn,packedAllowed=true):{items:MaterialPile[];packed:PackedFurniture[]} {
  ctx.w.pawns.push(p);ctx.thingIds.set(t.id,p.id);
  for(const row of items(t.node,'apparel/wornApparel/innerList'))placeGear(ctx,readThing(row),{type:'apparel',pawnId:p.id});
  for(const row of items(t.node,'equipment/equipment/innerList')){
@@ -124,7 +124,11 @@ function importGoods(ctx:ImportContext,t:RwsThing,p:Pawn):{items:MaterialPile[];
   placeGear(ctx,readThing(row),{type:'equipment',pawnId:p.id});
  }
  for(const row of items(t.node,'inventory/innerContainer/innerList')){
-  const thing=readThing(row);if(thing.def==='MinifiedThing')placeRwsPacked(ctx,thing,{type:'inventory',pawnId:p.id});
+  const thing=readThing(row);
+  if(thing.def==='MinifiedThing'){
+   if(packedAllowed)placeRwsPacked(ctx,thing,{type:'inventory',pawnId:p.id});
+   else ctx.notes.def('items',thing.def,'dropped',undefined,'Mobilier emballé non admis par le propriétaire de capsule.');
+  }
   else if(Object.hasOwn(APPAREL_MAP,thing.def)||Object.hasOwn(WEAPON_MAP,thing.def))placeGear(ctx,thing,{type:'inventory',pawnId:p.id});
   else placeRwsMaterial(ctx,thing,{type:'inventory',pawnId:p.id});
  }
@@ -164,6 +168,15 @@ export function prepareRwsHumanCorpseOwner(ctx:ImportContext,t:RwsThing,corpseCe
  // A detached caller can validate the complete pawn, but the actual body
  // alias belongs to its final map or grave transaction, not here.
  return {pawn:p,items:goods.items,packed:goods.packed,nextId:local.w.nextId,thingIds:local.thingIds,notes:local.notes};
+}
+
+export function importPodHuman410(ctx:ImportContext,t:RwsThing,cell:Cell):Pawn|undefined {
+ if(t.faction!==ctx.save.playerFaction||['Dead','Down'].includes(text(t.node,'healthTracker/healthState')??'')
+   ||text(t.node,'guest/guestStatus')==='Prisoner')return;
+ const template=starterTemplate(ctx,t,cell),p=template&&projectHuman(ctx,t,template,false);
+ if(!p||validatePawnHealthRecord(p,ctx.w,true).length)return;
+ importGoods(ctx,t,p,false);
+ return p;
 }
 
 function importLeaders(ctx:ImportContext,rows:readonly WorldSourceHuman[],adopted:Set<string>):void {
