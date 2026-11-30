@@ -7,7 +7,8 @@ import {PRODUCTION_RECIPES,stationRecipes} from '../src/sim/production-recipes.t
 import {smithingUnits267,smithingWorkTicks267,smithingSkillRequired267,smithingProduct267,smithingRecipeAvailable267,smithingWorkpiece267} from '../src/sim/smithing-content-267.ts';
 import {newCookingBill,validBillSettings} from '../src/sim/cooking-bills.ts';
 import {tradeCatalogueEntry} from '../src/sim/trade-catalogue.ts';
-import {generateVisitorStock,VISITOR_RANGED_POOL,VISITOR_RANGED_ITEMS326} from '../src/sim/trade-stock.ts';
+import {drawDrugStock398} from '../src/sim/drug-stock-398.ts';
+import {random,generateVisitorStock,VISITOR_RANGED_POOL,VISITOR_RANGED_ITEMS326} from '../src/sim/trade-stock.ts';
 import {resolveUnarmoredBullet,validateUnarmoredBullet} from '../src/sim/bullet-impact.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
 import {validTuqueCatalogueTransport} from '../src/sim/tuque-catalogue-save.ts';
@@ -176,13 +177,28 @@ test('visitors may sell a recurve bow or a greatbow from schema 326, with the sa
   expect(VISITOR_RANGED_ITEMS326).toEqual({21:'recurve-bow',22:'greatbow'});
   const sold={'recurve-bow':0,greatbow:0};
   for(let n=1;n<=4000;n++){
-    const seed=Math.imul(n,1013904223)>>>0,now=generateVisitorStock(seed,100,101,700),old=generateVisitorStock(seed,100,101,700,325);
+    const seed=Math.imul(n,1013904223)>>>0,now=generateVisitorStock(seed,100,101,700,326),old=generateVisitorStock(seed,100,101,700,325);
     expect(now.rng).toBe(old.rng);
     for(const p of old.piles)expect(now.piles).toContainEqual(expect.objectContaining({item:p.item,quantity:p.quantity}));
     for(const bow of bows)if(now.piles.some(p=>p.item===bow))sold[bow]++;
     expect(old.piles.some(p=>p.item==='recurve-bow'||p.item==='greatbow')).toBe(false);
   }
   expect(sold['recurve-bow']).toBeGreaterThan(0);expect(sold.greatbow).toBeGreaterThan(0);
+});
+test('the additional visitor stock random draws start at schema 398',()=>{
+  // Core TraderKinds_Visitor_Outlander.xml adds a Drugs StockGenerator_Category
+  // with -1 to 1 defs and 100 to 300 silver, even when the first draw gives no wares.
+  let generated=0;
+  for(let n=1;n<=120;n++){
+    const seed=Math.imul(n,1013904223)>>>0,previous=generateVisitorStock(seed,100,101,700,397);
+    const withDrugs=generateVisitorStock(seed,100,101,700,398),state={rng:previous.rng};
+    const additions=drawDrugStock398(()=>random(state),-1,1,100,300).filter(row=>row.quantity>0);
+    expect(withDrugs.rng).toBe(state.rng);
+    expect(withDrugs.piles.slice(0,previous.piles.length)).toEqual(previous.piles);
+    expect(withDrugs.piles.slice(previous.piles.length).map(({item,quantity})=>({item,quantity}))).toEqual(additions);
+    generated+=additions.length;
+  }
+  expect(generated).toBeGreaterThan(0);
 });
 
 test('before schema 326 the bows, their recipes, arrows, stances and research are refused by the direct validators',()=>{

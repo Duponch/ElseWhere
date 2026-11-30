@@ -494,3 +494,7 @@ Les conséquences suivent les préceptes classiques et le type de patient. Un pr
 Un échec opératoire a aussi fait apparaître une incohérence ancienne. Le modèle clinique pouvait infecter une éraflure, puis le validateur refusait la sauvegarde. La définition Core `Scratch` porte bien un composant d’infection à 15 %. La validation admet donc son état d’exposition à partir du schéma qui a introduit les éraflures.
 
 Les tests ciblés couvrent la fabrication réelle, le prélèvement, la greffe, les deux implants cérébraux, la griffe, les stocks et la reprise en cours d’opération. Le schéma 404 est validé, puis seul son numéro est modifié. Les effets cliniques dérivent des prothèses déjà présentes dans le dossier. La chirurgie réutilise la file, le chevet, les réservations et le transport des ingrédients. Aucun travail ni lot de rendu par image supplémentaire.
+
+### Oracles des pièges et des visites
+
+`Blueprint.SpawnSetup` enregistre les plans chargés sans vérifier les recherches. Le test conserve la validation historique du 357 et vérifie la reprise d’un plan d’EEI sans recherche à partir du 388. La recherche reste exigée pour poser un nouveau plan. Le test des arcs compare les schémas 325 et 326. Un second contrôle rejoue les tirages supplémentaires du stock de drogues à la frontière 397 → 398, ajoutés par `3dc44c80` selon `TraderKinds_Visitor_Outlander.xml` et `StockGenerator_Category`. Les dix-huit tests de ces deux fichiers passent. Ces ajustements de test ne changent aucun chemin en jeu.

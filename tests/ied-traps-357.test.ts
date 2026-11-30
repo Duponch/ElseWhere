@@ -208,10 +208,16 @@ test('at schema 356 the traps, shells and research are refused; a 356 save migra
   expect(validateResearch({...researched,research:{project:'ieds',points:0}} as World,357)).not.toEqual([]);
   const old=deconstructionCamp(1,32);old.schemaVersion=356 as World['schemaVersion'];old.research={project:null,points:0};
   expect(selectResearch(old,'ieds').ok).toBe(false);expect(old.research.ieds).toBeUndefined();
-  // A trap plan needs the research, even in a valid 357 save.
+  // Core Blueprint.SpawnSetup registers a loaded plan without consulting research.
+  // Research still gates issuing the architect designation.
   const order=deconstructionCamp(1,32);order.research={project:null,points:0};
   order.jobs.push({id:order.nextId++,kind:'ied-high-explosive',x:6,z:6,orientation:0,footprint:'standard',material:'steel',construction:'blueprint',status:'pending',reservedBy:null,progress:0,escrow:{wood:0,food:0}} as World['jobs'][number]);
-  expect(validateWorld(order)).not.toEqual([]);
+  expect(validateWorld(order)).toEqual([]);
+  const encodedOrder=serializeWorld(order);
+  expect(()=>deserializeWorld(asOldSchema(encodedOrder,357))).toThrow(/version357/);
+  const loadedPlan=deserializeWorld(asOldSchema(encodedOrder,388));
+  expect(loadedPlan.jobs.find(j=>j.kind==='ied-high-explosive')?.construction).toBe('blueprint');
+  expect(loadedPlan.research?.ieds?.completedAt).toBeUndefined();
   // Migration: an IED-free current save, relabelled 356, loads unchanged.
   const plain=deconstructionCamp(2,32),current=serializeWorld(plain);
   const migrated=deserializeWorld(asOldSchema(current,356));
