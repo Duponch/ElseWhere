@@ -14,11 +14,11 @@ import {shotPlan,shootingQueries} from '../src/sim/shooting.ts';
 import {hostileCells} from '../src/sim/combat-navigation.ts';
 import {addMaterial} from '../src/sim/materials.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
-import type {Cell,Pawn,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Cell,type Pawn,type World} from '../src/sim/types.ts';
 
 function camp(){
  const w=deconstructionCamp(3,32);
- expect(Number(w.schemaVersion)).toBe(297);expect(w.phaseCore297).toBe(0);
+ expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(w.phaseCore297).toBe(0);
  for(const [i,p]of w.pawns.entries()){
   Object.assign(p,{x:3+i*7,z:5,hunger:70,rest:80,needCooldown:20});p.schedule.fill('anything');p.recreation.level=100;
   for(const k of Object.keys(p.priorities)as(keyof Pawn['priorities'])[])p.priorities[k]=0;

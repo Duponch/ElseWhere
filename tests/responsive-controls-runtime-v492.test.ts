@@ -1,5 +1,5 @@
 import {mockRequestId298} from './request-id-binding298';
-// Current297 analogue of the unchanged V488 historical suite. No legacy load bypass.
+// Current physical-clock analogue of the unchanged V488 historical suite. No legacy load bypass.
 // Real Runtime, physical Engine, clocks, Macro observers, Full codec and phase staging.
 // Only the monotonic wall clock and task delivery are controlled; no Native authority.
 import {afterEach,test,vi} from 'vitest';
@@ -20,12 +20,12 @@ import {finalizeInitialWorldRegistry} from '../src/sim/world-map-context';
 import {NATURAL_TERRAIN_BINDINGS_256} from '../src/sim/local-terrain-definitions-256';
 import {newDoorState} from '../src/sim/door-rules';
 import type {Request,Response} from '../src/bridge/protocol';
-import type {World} from '../src/sim/types';
+import {SCHEMA_VERSION,type World} from '../src/sim/types';
 
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 function prepared(closeAfter=3,raid=false){
  const w=createWorld(486031,32,32),pawn=w.pawns[0]!;
- assert.equal(Number(w.schemaVersion),297);assert.equal(effectiveCore297(w),0);
+ assert.equal(w.schemaVersion,SCHEMA_VERSION);assert.equal(effectiveCore297(w),0);
  w.tiles=Array.from({length:w.width*w.height},()=>({terrain:NATURAL_TERRAIN_BINDINGS_256.Soil}));w.structures=[];w.jobs=[];
  for(const p of w.pawns){p.jobId=null;p.path=[];p.state='idle';p.planCooldown=0;}
  const door={id:w.nextId++,kind:'door' as const,x:2,z:2,orientation:0 as const,footprint:'standard' as const,material:'wood' as const,door:{...newDoorState(w.tick),open:true,from:1,closeAt:w.tick+closeAfter}};w.structures.push(door);

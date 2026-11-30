@@ -12,7 +12,7 @@ import {attachNewbornAnimalGrowth256,validAnimalGrowthTracker256,validAnimalGrow
 import {constructInitialWildAnimal256} from '../src/sim/initial-animal-constructor-256';
 import {INITIAL_ANIMAL_FACTS_256} from '../src/sim/initial-animal-data-256';
 import {enableWildlife} from '../src/sim/wildlife';
-import type {World,MaterialPile,Job} from '../src/sim/types';
+import {SCHEMA_VERSION,type World,type MaterialPile,type Job} from '../src/sim/types';
 import type {WildAnimal} from '../src/sim/wildlife-state';
 import {captureActorPhaseDependencies297,equalActorPhaseDependencies297,type ActorPhaseDependencies297} from '../src/bridge/actor-phase-dependencies-297';
 import {captureCoreActor297} from '../src/bridge/core-phase-data-297';
@@ -26,7 +26,7 @@ import {fixtureBuilding} from './scenarios/deconstruction';
 // cases are played and save-validated. Controlled renderer-input cases are
 // deliberately not claims of gameplay admission, Native provenance or timing.
 function world(drafted=true):World {
- const w=createWorld(492,24,24);assert.equal(Number(w.schemaVersion),297);assert.equal(effectiveCore297(w),0);
+ const w=createWorld(492,24,24);assert.equal(w.schemaVersion,SCHEMA_VERSION);assert.equal(effectiveCore297(w),0);
  w.tiles=Array.from({length:w.width*w.height},()=>({terrain:NATURAL_TERRAIN_BINDINGS_256.Soil}));
  w.resources=[];w.piles=[];w.jobs=[];w.structures=[];w.packed=[];w.stockpiles=[];w.growingZones=[];
  if(w.wildlife)w.wildlife.animals=[];if(w.mechanoids)w.mechanoids=[];refreshStock(w);
