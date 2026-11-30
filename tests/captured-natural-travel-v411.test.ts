@@ -1,6 +1,8 @@
 import {declareUnplayedFixture296} from './scenarios/initial-core-clock-v492';
 import {expect,test} from 'vitest';
 import {cleanlinessCamp} from './scenarios/cleanliness.ts';
+import {unplayedLegacyCore297} from './scenarios/unplayed-legacy-core297';
+import {refreshStock} from '../src/sim/materials.ts';
 import {startTravel} from '../src/sim/movement.ts';
 import {travelEnd} from '../src/sim/travel-timing.ts';
 import {validCapturedTravelDelay} from '../src/sim/captured-travel-delay.ts';
@@ -12,8 +14,11 @@ import type {Pawn} from '../src/sim/types.ts';
 
 /** Declared movement fixture, not a generated campaign or an acquisition. */
 function edge(trap=false,historical=false){
- const w=cleanlinessCamp(),p=w.pawns[0]!,to={x:p.x+1,z:p.z+1};
- if(historical)declareUnplayedFixture296(w);
+ const w=historical?unplayedLegacyCore297():cleanlinessCamp(),p=w.pawns[0]!,to={x:p.x+1,z:p.z+1};
+ if(historical){
+  declareUnplayedFixture296(w);
+  w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.structures=[];w.jobs=[];w.piles=[];w.pawns=[p];refreshStock(w);
+ }
  for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;
  w.tiles[to.z*w.width+to.x]={terrain:'mossy-soil'};
  if(trap)w.structures.push({id:w.nextId++,kind:'spike-trap',...to,orientation:0,footprint:'standard',material:'wood',spikeTrap:initialSpikeTrapState(w,to)});
