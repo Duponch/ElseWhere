@@ -30,7 +30,7 @@ function actualPhase750(world:World,birth?:NonStartingTempleBirth256):void {
  * Their later producers use the resulting nextId. On any blocked option the
  * whole unpublished map must be rejected; no partial successful temple. */
 export function generateActualAncientTempleLoot256(world:World,random:WorldGenerationRandom,birth?:NonStartingTempleBirth256){
- actualPhase750(world,birth);const result=generatePlayableAncientLoot256(world.nextId,random);
+ actualPhase750(world,birth);const result=generatePlayableAncientLoot256(world.nextId,random,world.schemaVersion);
  if(result.status==='ready'){world.nextId=result.nextId;created.set(result,{world,signature:JSON.stringify(result),birth,tick:world.tick,climate:world.climate,calendarOrigin:birth?.calendarOrigin});}return result;
 }
 /** Call AFTER the actual casket/threat child symbols. No alternate World,

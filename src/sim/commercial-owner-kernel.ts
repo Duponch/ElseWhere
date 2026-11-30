@@ -9,6 +9,7 @@ import { settlementTradeUnitPrice,roundTradeSilver } from './trade-prices.ts';
 import { tradeImprovement,negotiatorRefusal } from './trade-negotiator.ts';
 import { copyPileCondition } from './pile-condition.ts';
 import type { MaterialPile,Pawn } from './types.ts';
+import {isCommercialProduct,type CommercialPurchaseTotals} from './commercial-state.ts';
 export type CommercialDirection='buy'|'sell';
 export interface CommercialOwnerContext {
   tick:number;nextId:number;version:number;scope:string;
@@ -28,13 +29,12 @@ export interface OwnerGood {pileId:number;item:CommercialProduct|CommercialTexti
 export type OwnerQuote={ok:false;reason:string}|{ok:true;signature:string;direction:CommercialDirection;negotiatorId:number;totalSilver:number;remainingSilver:number;mass:CommercialMass;goods:OwnerGood[];selected:{pileId:number;quantity:number;unitPrice:number}[]};
 export interface OwnerTradeDraft {
   items:MaterialPile[];post:CivilianPost;nextId:number;
-  bought:{medicine:number;component:number};sold:ReturnType<typeof emptyCommercialTextiles>;
+  bought:CommercialPurchaseTotals;sold:ReturnType<typeof emptyCommercialTextiles>;
   silverPaid:number;silverEarned:number;
 }
 const integer=(v:unknown,min=0):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min;
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const reject=(reason:string)=>({ok:false as const,reason});
-const product=(v:unknown):v is CommercialProduct=>v==='medicine'||v==='component';
 function memberInventory(c:CommercialOwnerContext):MaterialPile[] {
   const ids=new Set([...c.members,...c.additionalInventoryOwners??[]].map(p=>p.id));
   return c.items.filter(p=>p.owner.type==='inventory'&&ids.has(p.owner.pawnId));
@@ -51,7 +51,7 @@ export function quoteOwnerTrade(c:CommercialOwnerContext,direction:CommercialDir
   if(!Array.isArray(lines)||lines.length>limit||lines.some(l=>!object(l)||Object.keys(l).some(k=>k!=='pileId'&&k!=='quantity')||!integer(l.pileId,1)||!integer(l.quantity,1))||new Set(lines.map(l=>l.pileId)).size!==lines.length)return reject(direction==='buy'?'Panier commercial invalide.':'Panier de vente invalide.');
   const inventory=memberInventory(c),source=direction==='buy'?c.post.stock:inventory;
   const improvement=tradeImprovement(c.negotiator),goods:OwnerGood[]=[],selected:Extract<OwnerQuote,{ok:true}>['selected']=[];
-  for(const pile of source)if(direction==='buy'?product(pile.item):isCommercialTextile(pile.item)){
+  for(const pile of source)if(direction==='buy'?isCommercialProduct(pile.item,c.version):isCommercialTextile(pile.item)){
     const unitPrice=settlementTradeUnitPrice(pile,direction,improvement);
     if(unitPrice===undefined)return reject(direction==='buy'?'Prix du comptoir indisponible.':'Prix de vente indisponible.');
     goods.push({pileId:pile.id,item:pile.item as OwnerGood['item'],available:pile.quantity,unitPrice});
@@ -82,7 +82,7 @@ export function draftOwnerTrade(c:CommercialOwnerContext,q:Extract<OwnerQuote,{o
   const fresh=quoteOwnerTrade(c,q.direction,q.selected.map(({pileId,quantity})=>({pileId,quantity})));
   if(!fresh.ok||fresh.signature!==q.signature||!q.selected.length)return null;
   const items=structuredClone(c.items) as MaterialPile[],post=structuredClone(c.post);
-  const bought={medicine:0,component:0},sold=emptyCommercialTextiles();let nextId=c.nextId;
+  const bought:CommercialPurchaseTotals={medicine:0,component:0},sold=emptyCommercialTextiles();let nextId=c.nextId;
   const memberIds=new Set([...c.members,...c.additionalInventoryOwners??[]].map(p=>p.id));
   const memberOwnedInventory=(pile:MaterialPile|CommercialStockPile):boolean=>{
     const owner='owner' in pile?pile.owner:undefined;
@@ -106,10 +106,13 @@ export function draftOwnerTrade(c:CommercialOwnerContext,q:Extract<OwnerQuote,{o
     const source=q.direction==='buy'?post.stock:items;
     const pile=source.find(p=>p.id===line.pileId);
     if(!pile)return null;
-    if(q.direction==='buy'){if(!product(pile.item))return null;}
+    if(q.direction==='buy'){if(!isCommercialProduct(pile.item,c.version))return null;}
     else if(!isCommercialTextile(pile.item)||!memberOwnedInventory(pile))return null;
     if(!move(source,pile,line.quantity,q.direction==='buy'))return null;
-    if(product(pile.item)){bought[pile.item]+=line.quantity;post.bought[pile.item]+=line.quantity;}
+    if(isCommercialProduct(pile.item,c.version)){
+      bought[pile.item]=(bought[pile.item]??0)+line.quantity;
+      post.bought[pile.item]=(post.bought[pile.item]??0)+line.quantity;
+    }
     else if(isCommercialTextile(pile.item)){sold[pile.item]+=line.quantity;(post.sold??=emptyCommercialTextiles())[pile.item]+=line.quantity;}
   }
   let payment=q.totalSilver;

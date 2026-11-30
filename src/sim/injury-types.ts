@@ -76,6 +76,7 @@ export interface MedicalContext {
   /** Civil endpoint of this unsuspended interval; never includes a held gap. */
   civilTick?:number;
   alcoholOwner?:import('./alcohol-clinical-265.ts').AlcoholOwner265;
+  withdrawalMental398?:import('./drug-clinical-395.ts').WithdrawalMentalOffer398;
   /** Actual owner witness when cryptosleep sickness exists; never a fake map. */
   cryptosleepSicknessSpawned?:boolean;
   /** Actual owner id/spawn/awake witness, required only for prospective toxicity. */

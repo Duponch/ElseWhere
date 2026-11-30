@@ -2,7 +2,10 @@ import type { Cell, MaterialPile, Pawn } from './types.ts';
 
 /** This stock has its own explicit container owner, never a hidden map pawn. */
 export type CommercialStockPile=Omit<MaterialPile,'owner'>;
-export type CommercialProduct='medicine'|'component';
+export type CommercialProduct='medicine'|'component'|'luciferium';
+export type CommercialPurchaseTotals={medicine:number;component:number;luciferium?:number};
+export const isCommercialProduct=(item:unknown,version:number):item is CommercialProduct=>
+  item==='medicine'||item==='component'||version>=398&&item==='luciferium';
 export type CommercialTextile='cloth'|'muffalo-wool';
 export type CommercialTextileTotals={cloth:number;'muffalo-wool':number};
 export const isCommercialTextile=(item:unknown):item is CommercialTextile=>item==='cloth'||item==='muffalo-wool';
@@ -19,6 +22,7 @@ export interface CommercialReceipt {
   silver:number;
   medicine:number;
   component:number;
+  luciferium?:number;
   sold?:CommercialTextileTotals;
 }
 export interface CivilianPost {
@@ -29,7 +33,7 @@ export interface CivilianPost {
   stock:CommercialStockPile[];
   transactions:number;
   silverReceived:number;
-  bought:{medicine:number;component:number};
+  bought:CommercialPurchaseTotals;
   recent:CommercialReceipt[];
   sold?:CommercialTextileTotals;
   silverPaid?:number;
@@ -54,7 +58,7 @@ interface CommercialOffMap extends CommercialManifest {
   entry:Cell;
   consumed:number;
   silverPaid:number;
-  bought:{medicine:number;component:number};
+  bought:CommercialPurchaseTotals;
   sold?:CommercialTextileTotals;
   silverEarned?:number;
 }

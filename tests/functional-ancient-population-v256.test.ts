@@ -44,4 +44,8 @@ test('original loot table admits all four genuine existing goods or an honestly 
  expect(new Set(all.things.map(t=>t.item))).toEqual(new Set(['advanced-component','glitterworld-medicine','gold','plasteel']));expect(all.things.map(t=>t.id)).toEqual([80,81,82,83]);expect(all.nextId).toBe(84);
  for(const p of all.things){const option=PLAYABLE_ANCIENT_LOOT_OPTIONS_256.find(o=>o.item===p.item)!;expect(p.quantity).toBe(option.min);expect(p).not.toHaveProperty('owner');}
  const empty=generatePlayableAncientLoot256(80,new PreparedNpcDraws(.9));if(empty.status!=='ready')throw Error(empty.reason);expect(empty.things).toEqual([]);expect(empty.nextId).toBe(80);
+ const current=generatePlayableAncientLoot256(80,new PreparedNpcDraws(0),398);if(current.status!=='ready')throw Error(current.reason);
+ expect(current.things.slice(0,4)).toEqual(all.things);
+ expect(current.things[4]).toEqual({id:84,item:'luciferium',kind:'drug',quantity:5});
+ expect(current.spawnOrder.filter(p=>p.item==='luciferium')).toHaveLength(1);
 });

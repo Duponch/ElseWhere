@@ -3,6 +3,7 @@
 import {ITEM_DEFINITIONS} from './items.ts';
 import {WorldGenerationRandom} from './world-generation-random.ts';
 import type {AncientTempleLootThing256,AncientTempleLootBlocked256} from './ancient-temple-loot-256.ts';
+import {ANCIENT_TEMPLE_LOOT_OPTIONS_256,ANCIENT_TEMPLE_SUPPORTED_LOOT_256} from './ancient-temple-loot-data-256.ts';
 
 export const FUNCTIONAL_ANCIENT_LOOT_256='playable-ancient-loot-v1' as const;
 export const PLAYABLE_ANCIENT_LOOT_OPTIONS_256=Object.freeze([
@@ -13,12 +14,11 @@ export const PLAYABLE_ANCIENT_LOOT_OPTIONS_256=Object.freeze([
 ]);
 export interface PlayableAncientLootReady256 {
  status:'ready';fromNextId:number;nextId:number;things:AncientTempleLootThing256[];spawnOrder:AncientTempleLootThing256[];
- optionOrder:typeof PLAYABLE_ANCIENT_LOOT_OPTIONS_256[number]['kind'][];
+ optionOrder:(typeof PLAYABLE_ANCIENT_LOOT_OPTIONS_256[number]['kind']|'luciferium')[];
 }
 /** One real750 stream, one shuffle, one admission draw per ORIGINAL option.
- * There is no native artifact/Luciferium draw to discard or replace afterwards.
  * All-false is a legitimate empty result, never a forced minimum or reroll. */
-export function generatePlayableAncientLoot256(fromNextId:number,random:WorldGenerationRandom):PlayableAncientLootReady256|AncientTempleLootBlocked256 {
+export function generatePlayableAncientLoot256(fromNextId:number,random:WorldGenerationRandom,version=397):PlayableAncientLootReady256|AncientTempleLootBlocked256 {
  if(!(random instanceof WorldGenerationRandom)||!Number.isSafeInteger(fromNextId)||fromNextId<1)throw Error('Actual playable ancient loot allocator/stream required');
  const options=[...PLAYABLE_ANCIENT_LOOT_OPTIONS_256],things:AncientTempleLootThing256[]=[],values=new Map<number,number>();let nextId=fromNextId;
  for(let i=options.length-1;i>0;i--){const j=random.integer(0,i+1);[options[i],options[j]]=[options[j]!,options[i]!];}
@@ -29,8 +29,20 @@ export function generatePlayableAncientLoot256(fromNextId:number,random:WorldGen
   if(!Number.isSafeInteger(nextId+1))return {status:'blocked',producer:'namespace',reason:'Actual playable loot Thing identity exhausted',fromNextId,nextId,random:random.state};
   const thing:AncientTempleLootThing256={id:nextId++,kind:definition.kind,item:option.item,quantity};things.push(thing);values.set(thing.id,option.marketValue*quantity);
  }
+ const optionOrder:PlayableAncientLootReady256['optionOrder']=options.map(o=>o.kind);
+ if(version>=398){
+  optionOrder.push('luciferium');
+  const chance=ANCIENT_TEMPLE_LOOT_OPTIONS_256.find(option=>option.kind==='luciferium')!.chance;
+  if(random.value()<chance){
+   const {item,min,max,marketValue}=ANCIENT_TEMPLE_SUPPORTED_LOOT_256.luciferium;
+   const quantity=random.integer(min,max+1);
+   random.integer(0,1); // Core's singleton stack-count selection.
+   if(!Number.isSafeInteger(nextId+1))return {status:'blocked',producer:'namespace',reason:'Luciferium loot identity exhausted',fromNextId,nextId,random:random.state};
+   things.push({id:nextId,kind:ITEM_DEFINITIONS[item].kind,item,quantity});values.set(nextId++,marketValue*quantity);
+  }
+ }
  // This table defines stable decreasing-value order, then the existing LIFO
  // placement. It does not claim Mono ArraySortHelper tie/PRNG equivalence.
  const spawnOrder=[...things].sort((a,b)=>values.get(b.id)!-values.get(a.id)!).reverse();
- return {status:'ready',fromNextId,nextId,things,spawnOrder,optionOrder:options.map(o=>o.kind)};
+ return {status:'ready',fromNextId,nextId,things,spawnOrder,optionOrder};
 }

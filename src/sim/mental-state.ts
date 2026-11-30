@@ -26,7 +26,7 @@ export type MoodPoolCrisis350=
  * (`cast` once the ignition was attempted). `waitNext` is Core's
  * mindState.nextMoveOrderIsWait: the next job is a short wait. */
 export type FireSpreeCrisis368=CrisisBase&{kind:'fire-starting-spree';igniteId:number|null;stanceCore:number|null;cast:boolean;waitNext:boolean};
-export type MentalCrisis=(CrisisBase&{kind:'confused-wander'})|(CrisisBase&{kind:'sad-wander'})|(CrisisBase&{kind:'food-binge'})|(CrisisBase&{kind:'drug-binge'})|AggressiveCrisis|MoodPoolCrisis350|FireSpreeCrisis368;
+export type MentalCrisis=(CrisisBase&{kind:'confused-wander'})|(CrisisBase&{kind:'sad-wander'})|(CrisisBase&{kind:'food-binge'})|(CrisisBase&{kind:'drug-binge';withdrawalBinge398?:import('./withdrawal-binge-398.ts').WithdrawalBinge398})|AggressiveCrisis|MoodPoolCrisis350|FireSpreeCrisis368;
 /** Tantrum, berserk and murderous rage: the crises that target by violence. */
 export const isAggressiveMentalCrisis=(c:MentalCrisis):c is AggressiveCrisis=>c.kind==='tantrum'||c.kind==='berserk'||c.kind==='murderous-rage';
 
@@ -57,7 +57,7 @@ export function resetMentalBreakForArrest(pawn:Pawn):void {
 }
 export function finishMentalBreak(world:World,pawn:Pawn,reward=true):void {
   const m=pawn.mental;if(!m?.crisis)return;
-  const kind=m.crisis.kind;
+  const kind=m.crisis.kind,chemical=kind==='drug-binge'?m.crisis.withdrawalBinge398?.chemical:undefined;
   if(kind==='confused-wander'){delete m.crisis;pawn.path=[];pawn.planCooldown=0;pawn.needCooldown=0;if(!['dead','downed','sleeping'].includes(pawn.state))pawn.state=pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick?'moving':'idle';return;}
   if(pawn.melee?.order?.auto==='mental')cancelMelee(pawn);
   const moodCaused=!m.crisis.notMood362;
@@ -72,7 +72,7 @@ export function finishMentalBreak(world:World,pawn:Pawn,reward=true):void {
       m.catharsis.push(world.tick+CATHARSIS_DURATION);
       torturedArtistRecovery362(world,pawn);
     }
-    world.events.push({tick:world.tick,type:'need',message:kind==='food-binge'?`${pawn.name} cesse sa frénésie alimentaire.`:kind==='sad-wander'?`${pawn.name} sort de son errance triste.`:`${pawn.name} retrouve son calme (${mentalCrisisLabel(kind).toLowerCase()}).`});
+    world.events.push({tick:world.tick,type:'need',message:kind==='food-binge'?`${pawn.name} cesse sa frénésie alimentaire.`:kind==='sad-wander'?`${pawn.name} sort de son errance triste.`:`${pawn.name} retrouve son calme (${mentalCrisisLabel(kind,chemical).toLowerCase()}).`});
     if(world.events.length>80)world.events.splice(0,world.events.length-80);
   }
 }

@@ -19,6 +19,7 @@ export const ANCIENT_TEMPLE_MISC_DEFS_256=Object.freeze([
 export const ANCIENT_TEMPLE_MISC_TAGS_256=Object.freeze(['SingleUseWeapon','SkillNeurotrainer']);
 /** BaseMarketValue of these actual single-Def, no-Stuff, no-quality branches. */
 export const ANCIENT_TEMPLE_SUPPORTED_LOOT_256=Object.freeze({
+ 'luciferium':Object.freeze({defId:'Luciferium',item:'luciferium' as const,min:5,max:20,marketValue:70}),
  'advanced-components':Object.freeze({defId:'ComponentSpacer',item:'advanced-component' as const,min:1,max:4,marketValue:200}),
  'ultratech-medicine':Object.freeze({defId:'MedicineUltratech',item:'glitterworld-medicine' as const,min:2,max:8,marketValue:50}),
 });

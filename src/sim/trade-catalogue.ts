@@ -89,7 +89,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   // Schema 326: Core Bow_Recurve (40 wood, 5000 work) and Bow_Great (60 wood,
   // 9000 work), wood x 1.2 + work x 0.0036.
   'recurve-bow':gear(BOW_FACTS_326['recurve-bow'].baseValue,100,true,true),greatbow:gear(BOW_FACTS_326.greatbow.baseValue,100,true,true),
-  ambrosia:value(15,false,{playerCanBuy:false}),dye:value(2.65,false),
+  ambrosia:value(15,false,{playerCanBuy:false}),penoxycyline:value(18,false,{maxHitPoints:50}),dye:value(2.65,false),
 });
 export const tradeCatalogueEntry=(item:ItemId):TradeCatalogueEntry|undefined=>TRADE_CATALOGUE[item];
 import {MACE_ITEMS_269,maceBaseValue269,maceMaxHitPoints269} from './mace-content-269.ts';

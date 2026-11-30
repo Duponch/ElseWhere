@@ -39,7 +39,7 @@ export function colonistBarState346(world:World,pawn:Pawn,structureById?:(id:num
   const crisis=pawn.mental?.crisis;
   const bedId=pawn.need?.kind==='sleep'&&pawn.need.phase==='sleep'?pawn.need.bedId:null;
   const medicalBed=bedId!==null&&!!(structureById?structureById(bedId):world.structures.find(structure=>structure.id===bedId))?.medical;
-  if(crisis)icons.push({kind:isAggressiveCrisis(pawn.mental)?'mental-aggro':'mental',label:mentalCrisisLabel(crisis.kind)});
+  if(crisis)icons.push({kind:isAggressiveCrisis(pawn.mental)?'mental-aggro':'mental',label:mentalCrisisLabel(crisis.kind,crisis.kind==='drug-binge'?crisis.withdrawalBinge398?.chemical:undefined)});
   else if(medicalBed)icons.push({kind:'medical-rest',label:'Repos médical'});
   else if(pawn.state==='sleeping'||pawn.medicalSleep&&bedId!==null)icons.push({kind:'sleeping',label:'Dort'});
   else if(pawn.flee)icons.push({kind:'fleeing',label:'Fuit'});

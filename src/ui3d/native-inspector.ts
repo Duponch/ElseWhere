@@ -170,7 +170,7 @@ function currentPaneSpec(): PaneSpec | undefined { return paneSpec; }
 const scheduleLabels: Record<ScheduleAssignment, string> = { anything: 'Temps libre', work: 'Travail', sleep: 'Dormir', recreation: 'Loisir' };
 const scheduleColors: Record<ScheduleAssignment, string> = { anything: '#e9d2a9', work: '#dfb7a4', sleep: '#c2d5e0', recreation: '#c9dfc1' };
 const skillLabels: Record<string, string> = { shooting: 'Tir', melee: 'Mêlée', construction: 'Construction', mining: 'Minage', cooking: 'Cuisine', plants: 'Plantes', animals: 'Animaux', crafting: 'Artisanat', artistic: 'Artistique', medicine: 'Médecine', social: 'Social', intellectual: 'Intellectuel' };
-const capacityLabels: Record<string, string> = { consciousness: 'Conscience', moving: 'Mouvement', manipulation: 'Manipulation', talking: 'Parole', eating: 'Alimentation', sight: 'Vue', hearing: 'Ouïe', breathing: 'Respiration', bloodFiltration: 'Filtrage du sang', bloodPumping: 'Pompage du sang', digestion: 'Digestion' };
+const capacityLabels: Record<string, string> = { consciousness: 'Conscience', moving: 'Mouvement', manipulation: 'Manipulation', talking: 'Parole', eating: 'Alimentation', sight: 'Vue', hearing: 'Ouïe', breathing: 'Respiration', bloodFiltration: 'Filtrage du sang', bloodPumping: 'Pompage du sang', digestion: 'Métabolisme' };
 const capacityHelp: Record<string, string> = {
   consciousness: 'Le cerveau, la douleur, le pompage du sang, la respiration et le filtrage déterminent la conscience. Les affections peuvent imposer une pénalité ou un plafond.',
   moving: 'Les jambes, pieds, orteils, bassin et colonne déterminent la marche ; la conscience participe à sa capacité actuelle.',
@@ -179,7 +179,7 @@ const capacityHelp: Record<string, string> = {
   eating: 'La mâchoire, le cou, la langue et la conscience déterminent l’alimentation. La manipulation intervient aussi dans la vitesse d’ingestion.',
   sight: 'Le meilleur œil compte pour 75 % de la vue et l’autre pour 25 %.', hearing: 'La meilleure oreille compte pour 75 % de l’ouïe et l’autre pour 25 %.',
   breathing: 'La moyenne des poumons est multipliée par l’efficacité du cou et par la moyenne de la cage thoracique et du sternum.',
-  bloodFiltration: 'La moyenne des reins est multipliée par l’efficacité du foie.', bloodPumping: 'Le pompage dépend de l’efficacité du cœur.', digestion: 'La digestion dépend de la moyenne de l’estomac et du foie.',
+  bloodFiltration: 'La moyenne des reins est multipliée par l’efficacité du foie.', bloodPumping: 'Le pompage dépend de l’efficacité du cœur.', digestion: 'Le métabolisme dépend de la moyenne de l’estomac et du foie.',
 };
 const relationLabels: Record<string, string> = { parent: 'Parent', child: 'Enfant', sibling: 'Fratrie', lover: 'Partenaire', spouse: 'Conjoint', 'ex-lover': 'Ancien partenaire', 'ex-spouse': 'Ancien conjoint' };
 const pct = (value: number) => `${Math.round(value * 100)} %`;

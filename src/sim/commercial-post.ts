@@ -32,7 +32,7 @@ function captureIndividualTrade(w:World):ContextResult {
   if(!isColonist(p)||p.prisoner||p.visitor||p.raid||p.podRescue||p.health?.death||p.age&&biologicalYears(p.age)<18)return reject('Le négociateur doit rester un colon adulte libre et capable.');
   const reason=negotiatorRefusal(p);if(reason)return reject(reason);
   const mass=commercialPawnMass(p,trip.items);if(!mass)return reject('Une possession ne possède pas de masse de voyage admissible.');
-  return {ok:true,context:{tick:w.tick,nextId:w.nextId,version:185,scope:'individual',members:[p],negotiator:p,items:trip.items,post,mass,
+  return {ok:true,context:{tick:w.tick,nextId:w.nextId,version:w.schemaVersion>=398?398:185,scope:'individual',members:[p],negotiator:p,items:trip.items,post,mass,
     ledgerStamp:[trip.cargo,trip.sold,trip.silverEarned,trip.bought,trip.silverPaid],pileCountElsewhere:w.piles.length,inventoryLimit:256}};
 }
 /** Keep the historical public signature exact. Kernel signatures are internal
@@ -74,10 +74,12 @@ function applyIndividualTrade(w:World,c:Extract<CommercialCommand,{type:'commerc
   if(direction==='sell'&&(!original.cargo||!original.sold||original.silverEarned===undefined))return fail('Manifeste textile absent.');
   const draft=draftOwnerTrade(capture,quote);if(!draft)return fail('Capacité, identité ou compteurs commerciaux dépassés.');
   // Only containers/counters are replaced. The original human remains the owner.
-  const bought={medicine:original.bought.medicine+draft.bought.medicine,component:original.bought.component+draft.bought.component};
+  const doses=(original.bought.luciferium??0)+(draft.bought.luciferium??0);
+  const bought={medicine:original.bought.medicine+draft.bought.medicine,component:original.bought.component+draft.bought.component,
+    ...doses?{luciferium:doses}:{}};
   const sold=direction==='sell'?{cloth:original.sold!.cloth+draft.sold.cloth,'muffalo-wool':original.sold!['muffalo-wool']+draft.sold['muffalo-wool']}:original.sold;
   const silverPaid=original.silverPaid+draft.silverPaid,silverEarned=direction==='sell'?original.silverEarned!+draft.silverEarned:original.silverEarned;
-  if(![bought.medicine,bought.component,silverPaid,...(sold?[sold.cloth,sold['muffalo-wool']]:[]),...(silverEarned!==undefined?[silverEarned]:[])].every(n=>Number.isSafeInteger(n)&&n>=0))return fail('Capacité ou compteurs commerciaux dépassés.');
+  if(![bought.medicine,bought.component,doses,silverPaid,...(sold?[sold.cloth,sold['muffalo-wool']]:[]),...(silverEarned!==undefined?[silverEarned]:[])].every(n=>Number.isSafeInteger(n)&&n>=0))return fail('Capacité ou compteurs commerciaux dépassés.');
   w.commercialTrip={...original,items:draft.items,bought,silverPaid,...(sold?{sold}:{}),...(silverEarned!==undefined?{silverEarned}:{})};
   w.civilianPost=draft.post;w.nextId=draft.nextId;return {ok:true};
 }

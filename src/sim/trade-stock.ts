@@ -8,6 +8,7 @@ import {APPAREL} from './apparel-definitions.ts';
 import {isSchema279OrLater} from './schema-compatibility-257.ts';
 import { SCHEMA_VERSION,type MaterialPile } from './types.ts';
 import {exoticHyperweaveStock383} from './textile-stock-383.ts';
+import {drawDrugStock398} from './drug-stock-398.ts';
 
 export interface StockCandidate {readonly value:number;readonly item?:ItemId}
 /** All 25 Core-only WeaponRanged candidates participate. Unsupported selections
@@ -110,7 +111,7 @@ export function generateVisitorStock(seed:number,pawnId:number,nextId:number,tic
   add('component',integer(state,-2,5));
   add('survival-meal',integer(state,3,6));
   add('medicine',integer(state,1,6));
-  // Barrels, recreational drugs and DLC techprints have no delivered item here.
+  // Barrels and DLC techprints have no delivered item here.
   // MultiDef Cloth/Chocolate has no count/price range in this Core definition:
   // it can buy either but creates zero units, so no cloth quantity is invented.
   if(integer(state,0,1)){
@@ -128,6 +129,7 @@ export function generateVisitorStock(seed:number,pawnId:number,nextId:number,tic
     if(family){const material=visitorClothingStuff314(roll,family==='tuque',version);if(material)add(`${material}-${family}` as ItemId,1,quality);}
     else if(candidate.item&&cloth)add(candidate.item,1,quality);
   }
+  if(version>=398)for(const {item,quantity} of drawDrugStock398(()=>random(state),-1,1,100,300))add(item,quantity);
   return {piles,nextId,rng:state.rng};
 }
 

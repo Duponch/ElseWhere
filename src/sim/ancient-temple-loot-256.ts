@@ -21,7 +21,7 @@ export interface AncientTempleLootBlocked256 {
  * discards the ENTIRE unpublished map, including its stream. Never reroll,
  * continue with partial loot or publish a successful empty replacement.
  * This deliberately does not expose a callback that could suppress a branch. */
-export function generateAncientTempleLoot256(fromNextId:number,random:WorldGenerationRandom):AncientTempleLootReady256|AncientTempleLootBlocked256 {
+export function generateAncientTempleLoot256(fromNextId:number,random:WorldGenerationRandom,version=397):AncientTempleLootReady256|AncientTempleLootBlocked256 {
  if(!(random instanceof WorldGenerationRandom)||!Number.isSafeInteger(fromNextId)||fromNextId<1)throw Error('Actual private temple namespace/stream required');
  const order=[...ANCIENT_TEMPLE_LOOT_OPTIONS_256],things:AncientTempleLootThing256[]=[],values=new Map<number,number>();let nextId=fromNextId;
  for(let i=order.length-1;i>0;i--){const j=random.integer(0,i+1);[order[i],order[j]]=[order[j]!,order[i]!];}
@@ -33,7 +33,7 @@ export function generateAncientTempleLoot256(fromNextId:number,random:WorldGener
   if(option.kind==='techprints')continue;
   if(option.kind==='artifacts')return blocked(option.kind,'Artifacts AllowedThingDefs/MakeThing and their real uses are not composed');
   if(option.kind==='misc')return blocked(option.kind,'The full explicit Def/tag pool, Stuff, Reward quality and actual consumers are not composed');
-  if(option.kind==='luciferium')return blocked(option.kind,'Luciferium ingestion/dependency/health owner is not composed; no substitute');
+  if(option.kind==='luciferium'&&version<398)return blocked(option.kind,'Luciferium was outside the historical loot catalogue');
   const definition=ANCIENT_TEMPLE_SUPPORTED_LOOT_256[option.kind],item=ITEM_DEFINITIONS[definition.item];
   const quantity=random.integer(definition.min,definition.max+1);
   // TryGetRandomThingWhichCanWeighNoMoreThan chooses from the REAL singleton
@@ -44,9 +44,9 @@ export function generateAncientTempleLoot256(fromNextId:number,random:WorldGener
   things.push(thing);values.set(thing.id,Math.fround(definition.marketValue*quantity));
  }
  const sorted=[...things];
- // At most TWO Things exist in the supported subset. The delivered Mono
- // ArraySortHelper size2 branch swaps only when comparator>0; ties stay in
- // original order. Do not extend this into an invented general stable sort.
- if(sorted.length===2&&values.get(sorted[0]!.id)!<values.get(sorted[1]!.id)!)[sorted[0],sorted[1]]=[sorted[1]!,sorted[0]!];
+ // Mono ArraySortHelper dispatches sizes two and three to this compare/swap order.
+ const swapIfLower=(a:number,b:number)=>{if(values.get(sorted[a]!.id)!<values.get(sorted[b]!.id)!)[sorted[a],sorted[b]]=[sorted[b]!,sorted[a]!];};
+ if(sorted.length===2)swapIfLower(0,1);
+ if(sorted.length===3){swapIfLower(0,1);swapIfLower(0,2);swapIfLower(1,2);}
  return {status:'ready',fromNextId,nextId,things,spawnOrder:sorted.reverse(),optionOrder:order.map(o=>o.kind)};
 }

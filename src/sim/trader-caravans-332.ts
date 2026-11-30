@@ -5,6 +5,7 @@ import {APPAREL} from './apparel-definitions.ts';
 import {APPAREL_TRADE_MATERIAL_VALUES_279} from './apparel-trade-279.ts';
 import {exoticHyperweaveStock383} from './textile-stock-383.ts';
 import {tradeCatalogueEntry} from './trade-catalogue.ts';
+import {drawDrugStock398,drugStockCategory398} from './drug-stock-398.ts';
 import {curve320} from './population-intent-320.ts';
 import {isIedSchema357,mortarShellStock357,SHELL_ITEMS_357} from './ied-traps-357.ts';
 import {WORLD_FACTION_DEFINITIONS_256,type WorldFactionDef256} from './world-faction-catalog.ts';
@@ -230,13 +231,14 @@ export function generateCaravanStock332(seed:number,pawnId:number,nextId:number,
   }
   if(version>=383&&kind==='outlander-exotic')add('hyperweave',exoticHyperweaveStock383(()=>random(state),false));
   if(version>=397&&kind==='outlander-exotic')add('luciferium',integer(state,7,25));
+  if(version>=398&&kind==='outlander-slaver')for(const {item,quantity} of drawDrugStock398(()=>random(state),2,4,600,1000))add(item,quantity);
   return {piles,nextId,rng:state.rng};
 }
 /** Items the kind's represented generators sell, hence also buy back (Core
  * StockGenerator.HandlesThingDef). Garments already pass the visitor rules. */
 const DEALS=new Map<string,ReadonlySet<ItemId>>();
 export function caravanDealsIn332(kind:CaravanTraderKind332,version=Number.MAX_SAFE_INTEGER):ReadonlySet<ItemId> {
-  const key=`${kind}:${version>=383}`;let set=DEALS.get(key);if(set)return set;
+  const key=`${kind}:${version>=398?398:version>=397?397:version>=383?383:0}`;let set=DEALS.get(key);if(set)return set;
   const items=new Set<ItemId>();
   for(const g of CARAVAN_TRADER_KINDS_332[kind].stock){
     if(g.kind==='single'||g.kind==='price')items.add(g.item);
@@ -247,6 +249,8 @@ export function caravanDealsIn332(kind:CaravanTraderKind332,version=Number.MAX_S
   if(version>=383&&kind==='outlander-bulk')for(const item of Object.keys(APPAREL_TRADE_MATERIAL_VALUES_279) as ItemId[])items.add(item);
   if(version>=383&&kind==='outlander-exotic')items.add('hyperweave');
   if(version>=397&&kind==='outlander-exotic')items.add('luciferium');
+  if(version>=398&&(kind==='outlander-slaver'||kind==='outlander-bulk'))
+    for(const item of Object.keys(ITEM_DEFINITIONS) as ItemId[])if(drugStockCategory398(item))items.add(item);
   set=Object.freeze(items) as ReadonlySet<ItemId>;DEALS.set(key,set);return set;
 }
 /** Private stream of one caravan opportunity: the visitor business RNG and

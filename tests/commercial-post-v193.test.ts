@@ -6,6 +6,7 @@ import { newWeaponState } from '../src/sim/equipment-rules.ts';
 import type { CommercialBuyLine } from '../src/sim/commercial-state.ts';
 import type { MaterialPile,World } from '../src/sim/types.ts';
 import { medicalCamp } from './scenarios/health.ts';
+import {draftCommercialPostStock} from '../src/sim/commercial-post-stock.ts';
 
 /** Prepared domain boundary; integration tests must perform the real journey. */
 function atPost(silver=600):World {
@@ -26,7 +27,7 @@ function refuse(w:World,lines:CommercialBuyLine[],signature:string){const before
 
 test('private stock uses inclusive Core ranges and lazy strict restock, preserving World RNG and counters',()=>{
   for(const seed of [1,2,17,0xffffffff]){
-    const w=medicalCamp(2,16);w.seed=seed;const rng=w.rng;
+    const w=medicalCamp(2,16);w.seed=seed;(w as {schemaVersion:number}).schemaVersion=397;const rng=w.rng;
     expect(ensureCommercialPost(w)).toBe(true);const post=w.civilianPost!;
     const units=(item:string)=>post.stock.filter(p=>p.item===item).reduce((s,p)=>s+p.quantity,0);
     expect(units('silver')).toBeGreaterThanOrEqual(800);expect(units('silver')).toBeLessThanOrEqual(3000);
@@ -42,6 +43,22 @@ test('private stock uses inclusive Core ranges and lazy strict restock, preservi
 test('arrival stock allocation overflow refuses without consuming any private or World randomness',()=>{
   const w=medicalCamp(2,16);w.nextId=Number.MAX_SAFE_INTEGER-1;const before=structuredClone(w);
   expect(ensureCommercialPost(w)).toBe(false);expect(w).toEqual(before);
+});
+
+test('a settlement rolls Core luciferium stock and records a physical purchase in schema 398',()=>{
+  const w=atPost();
+  const stock=Array.from({length:40},(_,i)=>draftCommercialPostStock({seed:Math.imul(i+1,0x9e3779b1),tick:w.tick,nextId:w.nextId,schemaVersion:398})!)
+    .find(p=>p.post.stock.some(g=>g.item==='luciferium'))!;
+  w.nextId=stock.nextId;w.civilianPost=stock.post;
+  const dose=stock.post.stock.find(p=>p.item==='luciferium')!;
+  expect(dose.quantity).toBeGreaterThanOrEqual(10);
+  expect(dose.quantity).toBeLessThanOrEqual(21);
+  const lines=[{pileId:dose.id,quantity:2}],quote=q(w,lines);
+  expect(applyCommercialBuy(w,{type:'commercial-buy',lines,quote:quote.signature}).ok).toBe(true);
+  expect(inventory(w).find(p=>p.item==='luciferium')?.quantity).toBe(2);
+  expect(w.civilianPost!.recent.at(-1)).toMatchObject({luciferium:2});
+  expect(validateCivilianPost(w,398)).toEqual([]);
+  expect(validateCivilianPost(w,397)).not.toEqual([]);
 });
 
 test('quote is read-only, rounds the net once and buys goods into the original off-map inventory',()=>{

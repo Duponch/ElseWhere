@@ -4,6 +4,7 @@ import {isNewApparelTrade279} from './apparel-trade-279.ts';
 import { WEAPON_QUALITIES } from './equipment-rules.ts';
 import { ticksUntilRot } from './food-preservation.ts';
 import { tradeCatalogueEntry } from './trade-catalogue.ts';
+import {drugStockCategory398} from './drug-stock-398.ts';
 import type { MaterialPile } from './types.ts';
 
 /** Directions are always from the player's point of view. */
@@ -93,6 +94,7 @@ export function tradeRefusal(pile:MaterialPile,direction:TradeDirection,tick:num
   // Core TradeUtility.PlayerSellableNow: no trader buys apparel worn by a corpse.
   if(direction==='sell'&&tainted327(pile,version))return 'Personne n’achète un vêtement porté par un mort.';
   if(direction==='buy'&&!entry.playerCanBuy)return 'Cet objet n’est pas vendu par les marchands.';
+  if(version>=398&&channel==='visitor'&&!caravanDeals&&!merchantKind&&drugStockCategory398(pile.item)&&pileMarketValue(pile)!==undefined)return;
   if(isNewApparelTrade279(pile.item)&&(merchantKind==='exotic'||channel!=='visitor'))return 'Ces vêtements se négocient avec un visiteur ordinaire présent sur la carte.';
   if(version>=383&&merchantKind==='exotic'&&pile.item==='hyperweave'&&pileMarketValue(pile)!==undefined)return;
   if(!entry.visitorHandles&&!caravanDeals?.has(pile.item)&&!(merchantKind==='exotic'&&['gold','plasteel','uranium','advanced-component','neutroamine','recon-armor'].includes(pile.item))&&!(version>=327&&direction==='sell'&&VISITOR_EXPENSIVE_BUYS_327.has(pile.item)))return 'Ce visiteur ne commerce pas cette catégorie d’objets.';

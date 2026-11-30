@@ -1,3 +1,5 @@
+import type {BingeChemical398} from './withdrawal-binge-398.ts';
+
 export type MentalCrisisKind='sad-wander'|'food-binge'|'drug-binge'|'tantrum'|'berserk'|'murderous-rage'|'psychotic-wander'|'wander-own-room'|'insulting-spree'|'targeted-insulting-spree'|'fire-starting-spree';
 export const MENTAL_CRISIS_CATALOG={
   'confused-wander':{label:'Errance confuse',intensity:0,weight:0,minCore:3500,maxCore:120000,recoveryMtb:.2},
@@ -15,6 +17,11 @@ export const MENTAL_CRISIS_CATALOG={
   // Schema 368 (MentalStates_Mood.xml FireStartingSpree, Pyromaniac only), see fire-spree-368.
   'fire-starting-spree':{label:'Frénésie incendiaire',intensity:2,weight:1,minCore:6000,maxCore:10000,recoveryMtb:.033},
 } as const;
-export const mentalCrisisLabel=(kind:MentalCrisisKind|'confused-wander'):string=>MENTAL_CRISIS_CATALOG[kind].label;
+const bingeLabels398:Record<BingeChemical398,string>={
+  alcohol:'Frénésie alcoolique',ambrosia:'Frénésie d’ambroisie','go-juice':'Frénésie de go-juice',
+  luciferium:'Frénésie de luciférium',psychite:'Frénésie de psychite',smokeleaf:'Frénésie de fumefeuille','wake-up':'Frénésie de wake-up',
+};
+export const mentalCrisisLabel=(kind:MentalCrisisKind|'confused-wander',chemical?:BingeChemical398):string=>
+  kind==='drug-binge'&&chemical?bingeLabels398[chemical]:MENTAL_CRISIS_CATALOG[kind].label;
 /** Core population curve; local population is living free colonists on this map. */
 export const murderousRageWeight=(population:number):number=>Math.max(.1,Math.min(1,.1+(population-2)*.18));

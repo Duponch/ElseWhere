@@ -37,7 +37,7 @@ export const CORE_DRUGS_395 = {
   },
 } as const;
 export type CoreDrug395 = keyof typeof CORE_DRUGS_395;
-export type DrugIntake395={item:CoreDrug395;reason:'ordered'|'joy'|'scheduled'|'addiction'};
+export type DrugIntake395={item:CoreDrug395;reason:'ordered'|'joy'|'scheduled'|'addiction'|'binge'};
 export const CORE_DRUG_ITEMS_395 = Object.keys(CORE_DRUGS_395) as CoreDrug395[];
 export const isCoreDrug395 = (item:unknown):item is CoreDrug395=>typeof item==='string'&&Object.hasOwn(CORE_DRUGS_395,item);
 export const socialCoreDrug397=(item:unknown):boolean=>item==='smokeleaf-joint'||item==='psychite-tea';
@@ -46,7 +46,7 @@ export const coreDrugInVersion395=(item:unknown,version:number):item is CoreDrug
 export function validDrugIntake395(value:unknown,version:number,forced:boolean):value is DrugIntake395 {
   if(version<395||!value||typeof value!=='object'||Object.getPrototypeOf(value)!==Object.prototype||Object.keys(value).length!==2)return false;
   const v=value as DrugIntake395;
-  return coreDrugInVersion395(v.item,version)&&(forced?v.reason==='ordered':v.reason==='joy'||v.reason==='scheduled'||v.reason==='addiction');
+  return coreDrugInVersion395(v.item,version)&&(forced?v.reason==='ordered':v.reason==='joy'||v.reason==='scheduled'||v.reason==='addiction'||version>=398&&v.reason==='binge');
 }
 
 export const DRUG_RESEARCH_395 = {

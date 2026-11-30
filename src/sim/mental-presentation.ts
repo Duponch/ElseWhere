@@ -53,7 +53,9 @@ export function mentalCrisisView(world:World,pawn:Pawn,structureLabel?:(structur
   const igniting=kind==='fire-starting-spree'?crisis.stanceCore!==null&&!crisis.cast?'Met le feu.':'':'';
   const activity=igniting||(!aggressive?'':pawn.interruptedCargo?'Cargaison conservée : attend un dépôt sûr.':pawn.melee?.strike?'Récupère après sa frappe.':pawn.path.length||pawn.moveCooldown>0?'Se déplace.':'');
   if(target&&!knownCell256(world,target.cell.z*world.width+target.cell.x))target=undefined;
-  return {kind,label:mentalCrisisLabel(kind),symbol:aggressive||kind==='fire-starting-spree'?'!':'↝',description:descriptions[kind],activity,...target?{target}:{}};
+  const chemical=kind==='drug-binge'?crisis.withdrawalBinge398?.chemical:undefined;
+  const description=chemical&&chemical!=='alcohol'?'Cherche cette substance indépendamment de sa politique de drogues et refuse les ordres.':descriptions[kind];
+  return {kind,label:mentalCrisisLabel(kind,chemical),symbol:aggressive||kind==='fire-starting-spree'?'!':'↝',description,activity,...target?{target}:{}};
 }
 
 export function mentalCrisisStatus(world:World,pawn:Pawn):string {

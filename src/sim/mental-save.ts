@@ -9,6 +9,7 @@ import { isMoodPool350,isMoodPoolCrisis350 } from './mood-pool-memories-350.ts';
 import { structureMaxHp } from './thing-damage-rules.ts';
 import { isTraitLinks362 } from './trait-links-362.ts';
 import { ERRORED_PATHER_WAIT_LOCAL_368,IGNITE_STANCE_MAX_CORE_368,isPyromaniac368 } from './pyromaniac-368.ts';
+import {bingeChemicals398,type BingeChemical398} from './withdrawal-binge-398.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,lo:number,hi=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=lo&&Number(v)<=hi;
@@ -28,6 +29,11 @@ export function validMentalShape(value:unknown,version:number,tick:number,width:
   // Schema 362: a crisis not caused by mood carries `notMood362: true`.
   if(Object.hasOwn(c,'notMood362')&&(!isTraitLinks362(version)||c.notMood362!==true||c.kind==='confused-wander'))return false;
   const base=['kind','age','target','waitUntil',...isTraitLinks362(version)?['notMood362']:[]];
+  if(c.kind==='drug-binge'&&Object.hasOwn(c,'withdrawalBinge398')){
+    const binge=c.withdrawalBinge398;
+    return version>=398&&c.notMood362===true&&keys(c,[...base,'withdrawalBinge398'])&&object(binge)&&keys(binge,['chemical','category'])
+      &&bingeChemicals398.includes(binge.chemical as BingeChemical398)&&['any','social','hard'].includes(String(binge.category));
+  }
   if(c.kind==='tantrum')return keys(c,[...base,'targetId','targetSinceCore','attempted','nextTargetCore'])&&(c.targetId===null||integer(c.targetId,1))&&integer(c.targetSinceCore,0,tick*10)&&typeof c.attempted==='boolean'&&integer(c.nextTargetCore,0,tick*10+500);
   if(c.kind==='berserk')return keys(c,[...base,'targetId','jobUntilCore'])&&(c.targetId===null||integer(c.targetId,1))&&(c.jobUntilCore===null||integer(c.jobUntilCore,0,tick*10+900))&&(c.targetId===null)===(c.jobUntilCore===null);
   if(c.kind==='murderous-rage')return keys(c,[...base,'targetId','nextCheckCore'])&&integer(c.targetId,1)&&integer(c.nextCheckCore,0,tick*10+120);

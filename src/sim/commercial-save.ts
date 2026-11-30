@@ -13,7 +13,8 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const int=(n:unknown,min=0,max=Number.MAX_SAFE_INTEGER):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=min&&n<=max;
 const exact=(v:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
 const edge=(v:unknown,w:World)=>object(v)&&exact(v,['x','z'])&&int(v.x,0,w.width-1)&&int(v.z,0,w.height-1)&&(v.x===0||v.z===0||v.x===w.width-1||v.z===w.height-1);
-const amounts=(v:unknown)=>object(v)&&exact(v,['medicine','component'])&&int(v.medicine)&&int(v.component);
+const amounts=(v:unknown,version:number)=>object(v)&&exact(v,['medicine','component'],version>=398?['luciferium']:[])&&int(v.medicine)&&int(v.component)
+  &&(!Object.hasOwn(v,'luciferium')||int(v.luciferium,1));
 const textiles=(v:unknown)=>object(v)&&exact(v,['cloth','muffalo-wool'])&&int(v.cloth)&&int(v['muffalo-wool']);
 const textileItem=(v:unknown)=>v==='cloth'||v==='muffalo-wool';
 const cargoTotal=(v:unknown)=>textiles(v)?Number((v as Record<string,unknown>).cloth)+Number((v as Record<string,unknown>)['muffalo-wool']):0;
@@ -21,6 +22,7 @@ const cargoSources=(v:unknown)=>textiles(v)?Math.ceil(Number((v as Record<string
 const preparedKeys=['phase','pawnId','foodQuantity','silverQuantity','startedAt'];
 const offMapKeys=['phase','pawn','items','foodPileId','foodQuantity','silverQuantity','startedAt','departedAt','entry','consumed','silverPaid','bought'];
 const commercialItems=['survival-meal','silver','medicine','component','cloth','muffalo-wool'];
+const commercialItem=(item:unknown,version:number)=>typeof item==='string'&&(commercialItems.includes(item)||version>=398&&item==='luciferium');
 
 /** Runs on the original containers before any union exposes off-map owners.
  * Clinical/item definitions remain validated once by the common validators. */
@@ -72,7 +74,7 @@ export function validateCommercialRegistry(w:World,version:number):string[] {
     ||(cargoTotal(s.sold)>0)!==(Number(s.silverEarned)>0)))return ['Invalid commercial sales ledger.'];
   if(!phaseKeys||!exact(s,[...offMapKeys,...phaseKeys],hasCargo?['cargo','sold','silverEarned']:[])||!object(s.pawn)||!Array.isArray(s.items)||s.items.length>32768||!edge(s.entry,w)
     ||!int(s.foodPileId,1,w.nextId-1)||!int(s.departedAt,s.startedAt as number,w.tick)||!int(s.consumed,0,s.foodQuantity as number)
-    ||!int(s.silverPaid,0,Number(s.silverQuantity)+Number(s.silverEarned??0))||!amounts(s.bought))return ['Invalid off-map commercial expedition.'];
+    ||!int(s.silverPaid,0,Number(s.silverQuantity)+Number(s.silverEarned??0))||!amounts(s.bought,version))return ['Invalid off-map commercial expedition.'];
   const departed=s.departedAt as number;
   if(s.phase==='outbound'?(s.arrivesAt!==departed+COMMERCIAL_LEG_TICKS||!int(s.arrivesAt,w.tick+1)):
     !int(s.arrivedAt,departed,w.tick)||s.arrivedAt!==departed+COMMERCIAL_LEG_TICKS)return ['Invalid commercial arrival clock.'];
@@ -95,7 +97,7 @@ export function validateCommercialRegistry(w:World,version:number):string[] {
     ids.add(pile.id);
     if(pile.owner.type==='inventory'){
       inventories++;
-      if(!commercialItems.includes(String(pile.item))||textileItem(pile.item)&&(!hasCargo||version<185)||pile.item==='survival-meal'&&(pile.id!==s.foodPileId||pile.foodPoison!==undefined))return ['Invalid commercial inventory item.'];
+      if(!commercialItem(pile.item,version)||textileItem(pile.item)&&(!hasCargo||version<185)||pile.item==='survival-meal'&&(pile.id!==s.foodPileId||pile.foodPoison!==undefined))return ['Invalid commercial inventory item.'];
     }
   }
   if(inventories>256)return ['Commercial inventory exceeds its bound.'];
@@ -113,7 +115,7 @@ export function validateCommercialBindings(w:World,version:number,_ids?:Set<numb
   if('pawnId' in s){
     if(scoutActiveTask(p)||scoutUnstable(p,w))errors.push('Commercial actor has an incompatible map activity.');
     if(s.phase==='unloading'){
-      if(held.length!==s.pendingPileIds.length||held.some(i=>!s.pendingPileIds.includes(i.id)||!commercialItems.includes(i.item)||version<185&&textileItem(i.item)))errors.push('Commercial unloading possessions disagree.');
+      if(held.length!==s.pendingPileIds.length||held.some(i=>!s.pendingPileIds.includes(i.id)||!commercialItem(i.item,version)||version<185&&textileItem(i.item)))errors.push('Commercial unloading possessions disagree.');
       return errors;
     }
     if(s.phase==='loading'){
@@ -133,21 +135,23 @@ export function validateCommercialBindings(w:World,version:number,_ids?:Set<numb
     }
     if(!foodAllowed(w,p,'survival-meal'))errors.push('Commercial rations forbidden by policy.');
   }else{
-    const itemTotals={food:0,silver:0,medicine:0,component:0,cloth:0,'muffalo-wool':0};
+    const itemTotals={food:0,silver:0,medicine:0,component:0,luciferium:0,cloth:0,'muffalo-wool':0};
     for(const pile of s.items)if(pile.owner.type==='inventory'){
       if(pile.item==='survival-meal')itemTotals.food+=pile.quantity;
       else if(pile.item==='silver')itemTotals.silver+=pile.quantity;
       else if(pile.item==='medicine')itemTotals.medicine+=pile.quantity;
       else if(pile.item==='component')itemTotals.component+=pile.quantity;
+      else if(pile.item==='luciferium')itemTotals.luciferium+=pile.quantity;
       else if(textileItem(pile.item))itemTotals[pile.item as 'cloth'|'muffalo-wool']+=pile.quantity;
     }
-    if(itemTotals.food!==s.foodQuantity-s.consumed||itemTotals.silver!==s.silverQuantity+(s.silverEarned??0)-s.silverPaid||itemTotals.medicine!==s.bought.medicine||itemTotals.component!==s.bought.component
+    const doses=s.bought.luciferium??0,hasPurchase=s.bought.medicine+s.bought.component+doses>0;
+    if(itemTotals.food!==s.foodQuantity-s.consumed||itemTotals.silver!==s.silverQuantity+(s.silverEarned??0)-s.silverPaid||itemTotals.medicine!==s.bought.medicine||itemTotals.component!==s.bought.component||itemTotals.luciferium!==doses
       ||(['cloth','muffalo-wool'] as const).some(item=>itemTotals[item]!==((s.cargo?.[item]??0)-(s.sold?.[item]??0))))
       errors.push('Commercial provisions and purchases are not conserved.');
-    if(s.phase==='outbound'&&(s.silverPaid!==0||s.bought.medicine!==0||s.bought.component!==0||(s.silverEarned??0)!==0||cargoTotal(s.sold)!==0))errors.push('Commercial transaction precedes arrival.');
-    if(s.silverPaid===0?(s.bought.medicine!==0||s.bought.component!==0):(s.bought.medicine+s.bought.component===0||!w.civilianPost))errors.push('Commercial payment and goods disagree.');
+    if(s.phase==='outbound'&&(s.silverPaid!==0||hasPurchase||(s.silverEarned??0)!==0||cargoTotal(s.sold)!==0))errors.push('Commercial transaction precedes arrival.');
+    if(s.silverPaid===0?hasPurchase:(!hasPurchase||!w.civilianPost))errors.push('Commercial payment and goods disagree.');
     const post=w.civilianPost;
-    if(post&&(s.silverPaid>post.silverReceived||s.bought.medicine>post.bought.medicine||s.bought.component>post.bought.component))errors.push('Commercial trip exceeds post transaction totals.');
+    if(post&&(s.silverPaid>post.silverReceived||s.bought.medicine>post.bought.medicine||s.bought.component>post.bought.component||doses>(post.bought.luciferium??0)))errors.push('Commercial trip exceeds post transaction totals.');
     if((s.silverEarned??0)>0&&(!post||(s.silverEarned??0)>(post.silverPaid??0)||(['cloth','muffalo-wool'] as const).some(item=>(s.sold?.[item]??0)>(post.sold?.[item]??0))))errors.push('Commercial sales exceed post transaction totals.');
     if(!foodAllowed(w,p,'survival-meal'))errors.push('Commercial rations forbidden by policy.');
   }

@@ -6,6 +6,7 @@ import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import { APPAREL,type ApparelItem } from './apparel-definitions.ts';
 import { orbitalClothing338,orbitalTechHediff338 } from './orbital-trade-338.ts';
 import {orbitalTextileStock383,exoticHyperweaveStock383} from './textile-stock-383.ts';
+import {drawDrugStock398} from './drug-stock-398.ts';
 import type { OrbitalKind,OrbitalShip,OrbitalState } from './orbital-state.ts';
 import type { MaterialPile,World } from './types.ts';
 
@@ -26,6 +27,10 @@ function orbitalPriceCount(random:number,priceSpan:number,unitPrice:number):numb
 }
 export const orbitalBeerCatalogue265=(version:number,kind:OrbitalKind,item:ItemId):boolean=>version>=265&&kind==='bulk'&&item==='beer';
 export const orbitalNovelCatalogue295=(version:number,kind:OrbitalKind,item:ItemId):boolean=>(version===295||(version===296||isCorePhysicalSchema297(version)))&&(kind==='bulk'||kind==='exotic')&&item==='novel';
+export function orbitalDrugStock398(kind:OrbitalKind,state:Pick<OrbitalState,'rng'>):{item:ItemId;quantity:number}[] {
+  const random=()=>orbitalRandom(state);
+  return kind==='bulk'?drawDrugStock398(random,2,4,1000,2000):drawDrugStock398(random,3,4,2000,3000);
+}
 /** Direct supported Core stock only. Every draw and physical identity is once. */
 export function orbitalStock(w:World,ship:OrbitalShip,state:Pick<OrbitalState,'rng'>):MaterialPile[] {
   const result:MaterialPile[]=[];
@@ -73,6 +78,14 @@ export function orbitalStock(w:World,ship:OrbitalShip,state:Pick<OrbitalState,'r
       const id=w.nextId++;if(!Number.isSafeInteger(id)||!Number.isSafeInteger(w.nextId))return result;
       const book=generateStudyBook391(item,id,()=>orbitalRandom(state));
       result.push({id,item,kind:'book',quantity:1,owner:{type:'orbital-ship',shipId:ship.id},book});
+    }
+  }
+  if(w.schemaVersion>=398)for(const {item,quantity:total} of orbitalDrugStock398(ship.kind,state)){
+    const definition=ITEM_DEFINITIONS[item];
+    for(let quantity=total;quantity>0;){
+      const n=Math.min(quantity,definition.stackLimit);
+      result.push({id:w.nextId++,item,kind:definition.kind,quantity:n,owner:{type:'orbital-ship',shipId:ship.id},...freshRot(item,w.tick)});
+      quantity-=n;
     }
   }
   return result;

@@ -16,6 +16,9 @@ import {toxicFalloutDue294,toxicFalloutExposure294,adoptFalloutClinicalMind294} 
 import {cancelCryptosleepVomit256} from './cryptosleep-sickness-256.ts';
 import { notifyColonyLoss } from './colony-economy.ts';
 import { finishMentalBreak } from './mental-state.ts';
+import {commitWithdrawalMental398,withdrawalMentalPlan398} from './mental-break.ts';
+import type {MentalCrisis} from './mental-state.ts';
+import type {Chemical395,WithdrawalMentalOffer398} from './drug-clinical-395.ts';
 import { playerInfectionFactor } from './game-profile.ts';
 import { resetTactics } from './tactics-state.ts';
 import { carrierOf } from './rescue-state.ts';
@@ -117,8 +120,15 @@ export function updatePawnHealth(world:World,pawn:Pawn,retainTravellingCargo=fal
     }
     const medicalDraw=privateRandom?()=>healthRandom(privateRandom):()=>healthRandom(world);
     const conditionFrontier=humanConditionMedicalFrontier256(pawn,record,world.tick,medicalDraw,{kind:'map',world},actualPawn);
+    let withdrawal:{crisis:MentalCrisis;chemical:Chemical395}|undefined;
+    const withdrawalMental398:WithdrawalMentalOffer398|undefined=world.schemaVersion>=398&&record.drugs395?.addictions&&!pawn.mental?.crisis?
+      (kind,chemical)=>{
+        const crisis=withdrawalMentalPlan398(world,pawn,kind,medicalDraw);
+        if(!crisis)return false;
+        withdrawal={crisis,chemical};return true;
+      }:undefined;
     advanceMedical(record,medicalElapsedTicks271(record,world.tick),{civilTick:world.tick,phase:pawn.id%60,alcoholOwner:{id:pawn.id,spawned:!carrierOf(world,pawn.id),awake:pawn.state!=='sleeping'&&!pawn.medicalSleep&&!pawn.stun,inMentalState:!!pawn.mental?.crisis},toxicOwner:{id:pawn.id,spawned:!carrierOf(world,pawn.id),awake:pawn.state!=='sleeping'&&!pawn.medicalSleep&&!pawn.stun},...(fallout?{toxicFallout294:fallout}:{}),cryptosleepSicknessSpawned:!carrierOf(world,pawn.id),posture:bed?'bed':resting?'ground':'standing',starving:pawn.hunger<=0,malnutritionRate:world.schemaVersion>=84?malnutritionRate(pawn.id):undefined,infectionChanceFactor:playerInfectionFactor(world,pawn),
-      hunger:pawn.hunger,rest:pawn.rest,restingBonus:!!bed||resting&&pawn.state!=='downed'||sky,infectionSeed:(world.seed^Math.imul(pawn.id,0x9e3779b1))>>>0,
+      withdrawalMental398,hunger:pawn.hunger,rest:pawn.rest,restingBonus:!!bed||resting&&pawn.state!=='downed'||sky,infectionSeed:(world.seed^Math.imul(pawn.id,0x9e3779b1))>>>0,
       ageImmunityFactor:humanAgeImmunityFactor(pawn.age),...superImmune361(pawn),...(bed?{bedHealPerDay:bedHealPerDay(bed),bedImmunityFactor:bedImmunityFactor(bed,world)}:{})},medicalDraw,conditionFrontier);
     if(actualPawn){
       if(world.tick!==actualTick||world.rng!==actualRng||world.pawns!==actualActors||!world.pawns.includes(actualPawn)||actualPawn.health!==actualRecord||JSON.stringify(actualPawn)!==actorBefore)throw Error('Stale actual toxic clinical owner');
@@ -127,6 +137,7 @@ export function updatePawnHealth(world:World,pawn:Pawn,retainTravellingCargo=fal
       Object.assign(actualPawn,pawn);world.rng=privateRandom!.rng;pawn=actualPawn;
     }
     conditionFrontier?.commit();
+    if(withdrawal&&!record.death&&medicalStatus(record)==='mobile')commitWithdrawalMental398(world,pawn,withdrawal.crisis,withdrawal.chemical);
     for(const infection of record.infections?.cases??[])if(infection.id>=nextInfection)announce(world,`${pawn.name} souffre d’une infection : consultez Santé et organisez des soins réguliers.`);
   }
   const body=pawnBody(pawn);reconcilePawnHealth(world,pawn,body,false,retainTravellingCargo);

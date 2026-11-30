@@ -45,7 +45,7 @@ export function validAlcoholConsumePawnShape265(pawn:{need?:unknown;orders?:unkn
  if(ambrosia?version<383:!isSchema265OrLater(version))return false;
  if(!closed(t,['kind',marker,'forced','phase','sourcePileId','carryPileId','quantity','progress','workRemainder','dining'])
   ||!['kind',marker,'phase','sourcePileId','carryPileId','quantity','progress','dining'].every(k=>Object.hasOwn(t,k))
-  ||t.kind!=='eat'||!reasons.includes(t[marker] as AlcoholReason265)||ambrosia&&t[marker]==='binge'||!['pickup','choose-spot','travel','ingest'].includes(t.phase as string)
+  ||t.kind!=='eat'||!reasons.includes(t[marker] as AlcoholReason265)||version<398&&ambrosia&&t[marker]==='binge'||!['pickup','choose-spot','travel','ingest'].includes(t.phase as string)
   ||!int(t.sourcePileId,1,w.nextId-1)||!int(t.quantity,1,t[marker]==='inventory'?3:1)||!int(t.progress,0,ambrosia?AMBROSIA_INGEST_TICKS_383-1:49))return false;
  const reason=t[marker];
  if(reason==='ordered'?!Object.hasOwn(t,'forced')||t.forced!==true||!validForcedConsumePawnShape(pawn,version,w):'forced'in t)return false;

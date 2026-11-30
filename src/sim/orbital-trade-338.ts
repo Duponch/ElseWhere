@@ -3,6 +3,7 @@ import {APPAREL_TRADE_MATERIAL_VALUES_279} from './apparel-trade-279.ts';
 import {isSmithingApparel267} from './smithing-apparel-267.ts';
 import {ticksUntilRot} from './food-preservation.ts';
 import {tradeCatalogueEntry} from './trade-catalogue.ts';
+import {drugStockCategory398} from './drug-stock-398.ts';
 import {ALL_CLOTHING,BASIC_CLOTHING} from './trader-caravans-332.ts';
 import {integer,random,select,traderQuality,visitorClothingStuff314,visitorClothingFamily,VISITOR_CLOTHING_POOL} from './trade-stock.ts';
 import type {WeaponQuality} from './equipment-rules.ts';
@@ -47,6 +48,7 @@ const clothing338=(item:ItemId):boolean=>isOrdinaryApparel279(item)||isSmithingA
 /** Trader-side handling, both directions unless `side` is the player's sale
  * of a BuyExpensiveSimple item. */
 export function orbitalWillTrade338(kind:OrbitalKind,item:ItemId,side:'buy'|'sell',version=Number.MAX_SAFE_INTEGER):boolean {
+ if(version>=398&&drugStockCategory398(item))return item!=='ambrosia'||side==='sell';
  if(item==='chocolate')return version>=394&&kind==='bulk';
  if(item==='textbook'||item==='schematic')return version>=391&&(kind==='bulk'||kind==='exotic');
  if(version>=383&&(kind==='bulk'&&Object.hasOwn(APPAREL_TRADE_MATERIAL_VALUES_279,item)||kind==='exotic'&&item==='hyperweave'))return true;

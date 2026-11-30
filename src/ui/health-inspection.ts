@@ -113,7 +113,7 @@ const CAPACITY_LABELS = [
   ['consciousness','Conscience'],['moving','Mouvement'],['manipulation','Manipulation'],
   ['talking','Parole'],['eating','Alimentation'],['sight','Vue'],['hearing','Ouïe'],
   ['breathing','Respiration'],['bloodFiltration','Filtrage du sang'],
-  ['bloodPumping','Pompage du sang'],['digestion','Digestion'],
+  ['bloodPumping','Pompage du sang'],['digestion','Métabolisme'],
 ] as const;
 let inspectionSequence=0;
 
@@ -155,7 +155,7 @@ const CAPACITY_HELP:Record<typeof CAPACITY_LABELS[number][0],{body:string;parts:
   breathing:{body:'La moyenne des poumons est multipliée par l’efficacité du cou et par la moyenne de la cage thoracique et du sternum.',parts:['left-lung','right-lung','neck','ribcage','sternum']},
   bloodFiltration:{body:'La moyenne des reins est multipliée par l’efficacité du foie.',parts:['left-kidney','right-kidney','liver']},
   bloodPumping:{body:'Le pompage du sang dépend de l’efficacité du cœur.',parts:['heart']},
-  digestion:{body:'La digestion dépend de la moyenne de l’estomac et du foie.',parts:['stomach','liver']},
+  digestion:{body:'Le métabolisme dépend de la moyenne de l’estomac et du foie.',parts:['stomach','liver']},
 };
 
 /** Snapshot-only inspection projection. Numbers use the same anatomical and

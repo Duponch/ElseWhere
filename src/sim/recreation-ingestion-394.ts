@@ -101,7 +101,7 @@ export function offerJoyIngestion394(world:World,pawn:Pawn,context:NeedContext,s
   }else{assignPileOwner(source,owner);carriedId=source.id;}
  }
  pawn.need={kind:'eat',phase:held?'choose-spot':'pickup',sourcePileId:source.id,carryPileId:carriedId,quantity,progress:0,dining:null,
-  ...source.item==='beer'?{alcoholReason:'joy'}:source.item==='ambrosia'?{ambrosiaReason383:'joy'}:isCoreDrug395(source.item)?{coreDrug395:{item:source.item,reason}}:{}};
+  ...source.item==='beer'?{alcoholReason:reason==='binge'?'binge':'joy'}:source.item==='ambrosia'?{ambrosiaReason383:reason==='binge'?'binge':'joy'}:isCoreDrug395(source.item)?{coreDrug395:{item:source.item,reason}}:{}};
  pawn.path=path;pawn.state='moving';pawn.planCooldown=0;pawn.needCooldown=0;
  return 'admitted';
 }

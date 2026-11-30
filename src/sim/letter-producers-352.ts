@@ -25,7 +25,13 @@ export function journalLetter352(world:World,cls:LetterClass352,title:string,tar
  * binges have no begin letter. Only for the player's people (Core
  * PawnUtility.ShouldSendNotificationAbout): colonists and their prisoners. */
 export function mentalBreakLetter352(world:World,pawn:Pawn,kind:MentalCrisisKind|'confused-wander'):void {
-  if(!isSchema352OrLater(world.schemaVersion)||kind==='drug-binge'||!(isColonist(pawn)||pawn.prisoner))return;
+  if(!isSchema352OrLater(world.schemaVersion)||!(isColonist(pawn)||pawn.prisoner))return;
+  if(kind==='drug-binge'){
+    const crisis=pawn.mental?.crisis;
+    if(crisis?.kind==='drug-binge'&&crisis.withdrawalBinge398)
+      journalLetter352(world,'threat-small',`${mentalCrisisLabel(kind,crisis.withdrawalBinge398.chemical)} : ${pawn.name}`,actors352([pawn.id]));
+    return;
+  }
   // Schema 368: FireStartingSpree beginLetterDef ThreatSmall, as berserk.
   journalLetter352(world,kind==='berserk'||kind==='murderous-rage'||kind==='fire-starting-spree'?'threat-small':'negative',`${mentalCrisisLabel(kind)} : ${pawn.name}`,actors352([pawn.id]));
 }

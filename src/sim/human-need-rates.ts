@@ -1,5 +1,6 @@
 import {coreDrugModifiers395} from './drug-clinical-395.ts';
 import {hungerRateFactor361,restRateFactor361} from './traits.ts';
+import {pawnBody} from './health-rules.ts';
 /** Shared numerical rates; local needs/rest retain their original wrappers. */
 import { adultHungerFactor } from './items.ts';
 import { malnutritionModifiers } from './malnutrition.ts';
@@ -20,6 +21,14 @@ export function depletedHumanRest(rest:number,legacy:boolean,factor=1):number {
 /** One application: never fall and gain in the same interval. Stationary/no
  * delivered bed uses the existing local ground .8 adaptation, not an old bedId. */
 export const humanRestFall395=(p:Pawn):number=>parasiteRestFactor306(p.health)*(p.health?.drugs395?coreDrugModifiers395(p.health.drugs395).rest:1);
+export function humanRestGain398(p:Pawn):number {
+  const innate=restRateFactor361(p);
+  if(!p.health?.drugs395?.highs?.luciferium)return innate;
+  // Core RestRateMultiplier weighs each capacity by .30. Other patients
+  // retain their established rates until their capacity factors are composed.
+  const {bloodPumping,breathing,digestion}=pawnBody(p).capacities;
+  return Math.max(.05,innate*(.7+.3*bloodPumping)*(.7+.3*digestion)*(.7+.3*breathing));
+}
 export function groupRestAfterInterval(p:Pawn,resting:boolean,legacy:boolean):number {
-  return resting?Math.min(100,p.rest+GROUND_REST_PER_TICK*restRateFactor361(p)):depletedHumanRest(p.rest,legacy,humanRestFall395(p));
+  return resting?Math.min(100,p.rest+GROUND_REST_PER_TICK*humanRestGain398(p)):depletedHumanRest(p.rest,legacy,humanRestFall395(p));
 }

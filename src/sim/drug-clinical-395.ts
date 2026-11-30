@@ -11,6 +11,15 @@ import type {MoodThought} from './mood.ts';
 
 const chemicals=['go-juice','psychite','smokeleaf','luciferium','wake-up'] as const;
 export type Chemical395=typeof chemicals[number];
+export type WithdrawalMentalState398='berserk'|'food-binge'|'drug-binge-social'|'drug-binge-hard'|'psychotic-wander';
+export type WithdrawalMentalOffer398=(kind:WithdrawalMentalState398,source:Chemical395)=>boolean;
+const withdrawalStates398={
+  'go-juice':[['drug-binge-hard',40],['psychotic-wander',10]],
+  psychite:[['drug-binge-hard',40],['psychotic-wander',10]],
+  smokeleaf:[['food-binge',30],['drug-binge-social',50]],
+  luciferium:[['berserk',.4]],
+  'wake-up':[['drug-binge-hard',40],['psychotic-wander',10]],
+} as const satisfies Record<Chemical395,readonly (readonly [WithdrawalMentalState398,number])[]>;
 /** A terminal dossier may retain a hediff with no chemical need. */
 export interface Addiction395 {severity:number;need:number|null}
 export interface DrugClinical395 {
@@ -76,10 +85,11 @@ const decay=(value:number,perDay:number)=>Math.max(0,f(value-f(f(perDay)*f(200/6
 export function hasActiveCoreDrugs395(state:DrugClinical395|undefined):boolean {
   return !!(state?.highs||state?.tolerance||state?.addictions||state?.overdose);
 }
-export function advanceCoreDrugs395(record:MedicalRecord,fromCore:number,toCore:number,pawnId:number,needFrozen:boolean,random?:MedicalRandom):void {
+export function advanceCoreDrugs395(record:MedicalRecord,fromCore:number,toCore:number,pawnId:number,needFrozen:boolean,random?:MedicalRandom,offerMental?:WithdrawalMentalOffer398):void {
   const state=record.drugs395;
   if(!state||!hasActiveCoreDrugs395(state))return;
   const chronic=!!random&&hasChronicDrugRisk397(state);
+  let startedMental=false;
   for(let core=fromCore+1;core<=toCore;core++){
     const civil=medicalCivilCore271(record,core);
     if(groupPawnInterval256(pawnId,civil,200,1)){
@@ -105,12 +115,22 @@ export function advanceCoreDrugs395(record:MedicalRecord,fromCore:number,toCore:
         if(active?.need!=null)active.need=unit(active.need-f(f((chemical==='luciferium'?.15:chemical==='go-juice'||chemical==='wake-up'?.333:.5)/60000)*150));
       }
     }
-    if(random&&(chronic||state.highs?.['wake-up'])&&groupPawnInterval256(pawnId,civil,60,1)){
+    if(random&&(chronic||state.highs?.['wake-up']||offerMental&&!startedMental)&&groupPawnInterval256(pawnId,civil,60,1)){
       if(state.highs?.['wake-up']){
         const rng=animalClinicalRandom256(random);
         if(animalConditionMtbEvent256(120,60,rng))tryApplyAnimalAgeCondition256(record,'HeartAttack',rng);
       }
       if(chronic)advanceChronicDrugRisk397(record,state,random);
+      if(offerMental&&!startedMental&&state.addictions){
+        const rng=animalClinicalRandom256(random);
+        for(const chemical of chemicals){
+          if(!withdrawal(state.addictions[chemical]))continue;
+          for(const [kind,mtb] of withdrawalStates398[chemical]){
+            if(animalConditionMtbEvent256(mtb,60,rng)&&offerMental(kind,chemical)){startedMental=true;break;}
+          }
+          if(startedMental)break;
+        }
+      }
     }
     if(random&&state.highs?.luciferium){
       state.luciferiumHealLeft397??=luciferiumInterval397(random);
@@ -120,7 +140,7 @@ export function advanceCoreDrugs395(record:MedicalRecord,fromCore:number,toCore:
   if(!state.taken&&!state.chemicalDamage397&&!hasActiveCoreDrugs395(state))delete record.drugs395;
 }
 
-const base={pain:1,painOffset:0,consciousness:0,consciousnessMax:Infinity,moving:0,sight:0,manipulation:0,bloodPumping:0,bloodFiltration:0,breathing:0,rest:1,hunger:1,mood:0} as const;
+const base={pain:1,painOffset:0,consciousness:0,consciousnessMax:Infinity,moving:0,sight:0,manipulation:0,bloodPumping:0,bloodFiltration:0,metabolism:0,breathing:0,rest:1,hunger:1,mood:0} as const;
 const withdrawalMood:Record<Chemical395,number>={'go-juice':-22,psychite:-35,smokeleaf:-20,luciferium:0,'wake-up':-22};
 export const psychiteWithdrawal395=(state:DrugClinical395|undefined):boolean=>withdrawal(state?.addictions?.psychite);
 const noThoughts:readonly MoodThought[]=Object.freeze([]);
@@ -154,6 +174,7 @@ export function coreDrugModifiers395(state:DrugClinical395|undefined) {
     manipulation:-(goWithdrawal?.1:0)-(psychiteWithdrawal?.2:0)-(wakeWithdrawal?.25:0),
     bloodPumping:(goWithdrawal?-.2:0)+(luciferium?.15:0),
     bloodFiltration:luciferium?.7:0,
+    metabolism:luciferium?.2:0,
     breathing:luciferium?.1:0,
     rest:(1+(goWithdrawal?.3:0)+(psychiteWithdrawal?.3:0)+(wakeWithdrawal?.3:0))*(yayo?.33:1)*(flake?.33:1)*(tea?.8:1)*(wake?.8:1),
     hunger:1+(goWithdrawal?.5:0)+(smoke?.3:0),

@@ -11,6 +11,13 @@ import {asNumberOnly,asOldSchema,numberOnlyWorld} from './scenarios/old-schema.t
 import type {Structure,World} from '../src/sim/types.ts';
 import {generateCaravanStock332} from '../src/sim/trader-caravans-332.ts';
 import {groupPawnInterval256} from '../src/sim/group-core-cadence-256.ts';
+import {updatePawnHealth} from '../src/sim/health.ts';
+import {pawnBody} from '../src/sim/health-rules.ts';
+import {humanRestGain398} from '../src/sim/human-need-rates.ts';
+import {orbitalDrugStock398} from '../src/sim/orbital-stock.ts';
+import {orbitalWillTrade338} from '../src/sim/orbital-trade-338.ts';
+import {commitWithdrawalMental398,withdrawalMentalPlan398} from '../src/sim/mental-break.ts';
+import {mentalCrisisView} from '../src/sim/mental-presentation.ts';
 
 function advance(w:World,done:()=>boolean,limit=600):void {
   for(let i=0;i<limit&&!done();i++)stepWorld(w);
@@ -34,6 +41,63 @@ test('migrates schema 397 by number alone and rejects a future absent chemical n
   w.pawns[0]!.health??=createMedicalRecord(w.tick);
   w.pawns[0]!.health!.drugs395=dormant;
   expect(()=>deserializeWorld(asOldSchema(serializeWorld(w),397))).toThrow(/version397/);
+});
+
+test('luciferium increases the metabolism capacity separately and improves sleep recovery',()=>{
+  const w=deconstructionCamp(),pawn=w.pawns[0]!;
+  pawn.health=createMedicalRecord(w.tick);
+  const normal=humanRestGain398(pawn);
+  ingestCoreDrug395(pawn.health,'luciferium',0,1,()=>0);
+  const c=pawnBody(pawn).capacities;
+  expect(c.digestion).toBeCloseTo(1.2);
+  expect(c.bloodFiltration).toBeCloseTo(1.7);
+  expect(humanRestGain398(pawn)/normal).toBeCloseTo(1.045*1.06*1.03);
+});
+
+test('withdrawal starts a real medical crisis without awarding mood recovery',()=>{
+  const w=deconstructionCamp(),pawn=w.pawns[0]!;
+  const at=Array.from({length:40},(_,i)=>i+1).find(tick=>Array.from({length:10},(_,i)=>tick*10-i)
+    .some(core=>groupPawnInterval256(pawn.id,core,60,1))&&
+    !Array.from({length:10},(_,i)=>tick*10-i).some(core=>groupPawnInterval256(pawn.id,core,200,1)))!;
+  w.tick=at;w.rng=1;
+  pawn.health=createMedicalRecord(at-1);
+  pawn.health.drugs395={addictions:{luciferium:{severity:1,need:0}}};
+  updatePawnHealth(w,pawn);
+  expect(pawn.mental?.crisis).toMatchObject({kind:'berserk',notMood362:true});
+  expect(w.events.at(-1)?.message).toContain('Dépendance au luciférium');
+});
+
+test('a withdrawal binge saves its selected chemical and ingests a real hard drug',()=>{
+  const w=deconstructionCamp(),pawn=w.pawns[0]!;
+  addGroundMaterial(w,'drug',2,{x:pawn.x+1,z:pawn.z},'wake-up');
+  pawn.health=createMedicalRecord(w.tick);
+  pawn.health.drugs395={addictions:{'wake-up':{severity:.5,need:.001}}};
+  const crisis=withdrawalMentalPlan398(w,pawn,'drug-binge-hard',()=>0)!;
+  expect(crisis).toMatchObject({kind:'drug-binge',withdrawalBinge398:{chemical:'wake-up',category:'any'},notMood362:true});
+  commitWithdrawalMental398(w,pawn,crisis,'wake-up');
+  expect(mentalCrisisView(w,pawn)?.label).toBe('Frénésie de wake-up');
+  expect(deserializeWorld(serializeWorld(w))).toEqual(w);
+  advance(w,()=>!!pawn.health?.drugs395?.highs?.['wake-up']);
+  expect(validateWorld(w)).toEqual([]);
+});
+
+test('the Core orbital categories draw distinct drugs and charge the luciferium budget per selected def',()=>{
+  for(const [kind,min,max] of [['bulk',14,29],['exotic',29,43]] as const){
+    let found=false;
+    for(let seed=1;seed<=120;seed++){
+      const stock=orbitalDrugStock398(kind,{rng:Math.imul(seed,0x9e3779b1)>>>0});
+      expect(new Set(stock.map(g=>g.item)).size).toBe(stock.length);
+      expect(stock.length).toBeGreaterThanOrEqual(kind==='bulk'?2:3);
+      expect(stock.length).toBeLessThanOrEqual(4);
+      const luciferium=stock.find(g=>g.item==='luciferium');
+      if(luciferium){
+        found=true;expect(luciferium.quantity).toBeGreaterThanOrEqual(min);expect(luciferium.quantity).toBeLessThanOrEqual(max);
+      }
+    }
+    expect(found).toBe(true);
+    expect(orbitalWillTrade338(kind,'luciferium','buy',398)).toBe(true);
+    expect(orbitalWillTrade338(kind,'luciferium','buy',397)).toBe(false);
+  }
 });
 
 test('rolls a smokeleaf joint at a crafting spot and brews tea at the campfire',()=>{

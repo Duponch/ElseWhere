@@ -29,6 +29,9 @@ import {fireSpreeJobEnded368,isPyromaniac368,newFireSpreeCrisis368,processFireSt
 import type { SearchBudget } from './work-planner.ts';
 import type { Pawn,World } from './types.ts';
 import {markHumanMentalThreat379} from './human-threat-candidates-379.ts';
+import {chooseWithdrawalBinge398,processWithdrawalBinge398} from './withdrawal-binge-398.ts';
+import type {Chemical395,WithdrawalMentalState398} from './drug-clinical-395.ts';
+import type {MedicalRandom} from './injury-types.ts';
 
 /** Schema 347 tutorial (TutorSystem.TutorialMode): MentalBreakWorker.
  * BreakCanOccur and MentalStateHandler.TryStartMentalState refuse every
@@ -53,7 +56,8 @@ function commitBreak(world:World,pawn:Pawn,crisis:MentalCrisis,rng=world.rng,tra
   mentalState(pawn).crisis=crisis;
   markHumanMentalThreat379(world,pawn);
   pawn.needCooldown=0;pawn.planCooldown=0;
-  world.events.push({tick:world.tick,type:'need',message:`${pawn.name} commence ${crisis.kind==='food-binge'?'une frénésie alimentaire':crisis.kind==='sad-wander'?'une errance triste':`une ${mentalCrisisLabel(crisis.kind).toLowerCase()}`}.${reason?` Dernière cause : ${reason}.`:''}`});
+  const chemical=crisis.kind==='drug-binge'?crisis.withdrawalBinge398?.chemical:undefined;
+  world.events.push({tick:world.tick,type:'need',message:`${pawn.name} commence ${crisis.kind==='food-binge'?'une frénésie alimentaire':crisis.kind==='sad-wander'?'une errance triste':`une ${mentalCrisisLabel(crisis.kind,chemical).toLowerCase()}`}.${reason?` Dernière cause : ${reason}.`:''}`});
   if(world.events.length>80)world.events.splice(0,world.events.length-80);
   mentalBreakLetter352(world,pawn,crisis.kind);
   return true;
@@ -91,6 +95,25 @@ export function startFireStartingSpree368(world:World,pawn:Pawn,traitReason?:str
 export const startTantrum=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'tantrum');
 export const startBerserk=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'berserk');
 export const startMurderousRage=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'murderous-rage');
+
+const withdrawalLabels398:Record<Chemical395,string>={
+  'go-juice':'Dépendance au go-juice',psychite:'Dépendance à la psychite',smokeleaf:'Dépendance à la fumefeuille',
+  luciferium:'Dépendance au luciférium','wake-up':'Dépendance au wake-up',
+};
+/** Prepare a hediff-given state without interrupting the clinical transaction. */
+export function withdrawalMentalPlan398(world:World,pawn:Pawn,kind:WithdrawalMentalState398,random:MedicalRandom):MentalCrisis|undefined {
+  if(tutorialSparesMind347(world,pawn)||!isColonist(pawn)||pawn.prisoner||pawn.visitor||pawn.raid||pawn.podRescue||
+    pawn.state==='dead'||pawn.state==='downed'||moodFrozen(pawn)||pawn.mental?.crisis||carrierOf(world,pawn.id))return;
+  const base={age:0,target:null,waitUntil:world.tick,notMood362:true as const};
+  if(kind==='berserk')return {...base,kind,targetId:null,jobUntilCore:null};
+  if(kind==='food-binge'||kind==='psychotic-wander')return {...base,kind};
+  const binge=chooseWithdrawalBinge398(world,pawn,kind==='drug-binge-social'?'social':'hard',random);
+  if(binge)return {...base,kind:'drug-binge',withdrawalBinge398:binge};
+}
+export function commitWithdrawalMental398(world:World,pawn:Pawn,crisis:MentalCrisis,chemical:Chemical395):void {
+  if(pawn.state!=='downed'&&pawn.state!=='dead'&&!pawn.mental?.crisis&&!moodFrozen(pawn))
+    commitBreak(world,pawn,crisis,world.rng,withdrawalLabels398[chemical]);
+}
 
 /** Counters/cooldown are saved; the schedule derives only from tick and ID.
  * No random calls on healthy ordinary actors. */
@@ -246,7 +269,10 @@ export function processMentalBreak(world:World,pawn:Pawn,context:NeedContext,can
     if(moodFrozen(pawn))finishMentalBreak(world,pawn);
     return;
   }
-  if(crisis.kind==='drug-binge'&&!pawn.interruptedCargo&&processAutomaticAlcohol265(world,pawn,context)){crisis.target=null;return;}
+  if(crisis.kind==='drug-binge'&&!pawn.interruptedCargo&&
+    (crisis.withdrawalBinge398?processWithdrawalBinge398(world,pawn,context,crisis.withdrawalBinge398):processAutomaticAlcohol265(world,pawn,context))){
+    crisis.target=null;return;
+  }
   // Schema 350: a spree goes to insult its target; without one it wanders.
   if(isMoodPoolCrisis350(crisis.kind)&&!pawn.interruptedCargo&&processInsultingSpree350(world,pawn,context,candidatesReach))return;
   // Schema 368: the fire-starting spree's own jobs (fire-spree-368).

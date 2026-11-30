@@ -27,7 +27,7 @@ import {gainRecreation} from './recreation-rules.ts';
 import type {NeedContext} from './needs.ts';
 import type {Cell,MaterialPile,NeedTask,Pawn,World} from './types.ts';
 
-export type AmbrosiaReason383='ordered'|'addiction'|'scheduled'|'joy'|'inventory';
+export type AmbrosiaReason383='ordered'|'addiction'|'scheduled'|'joy'|'inventory'|'binge';
 type Eat=Extract<NeedTask,{kind:'eat'}>;
 const f=Math.fround;
 export const ambrosiaPile383=(p:MaterialPile|undefined):p is MaterialPile&{kind:'drug';item:'ambrosia'}=>!!p&&p.kind==='drug'&&p.item==='ambrosia'&&p.quantity>0;
