@@ -34,6 +34,7 @@ import { createPrisonerState } from './prisoner-state.ts';
 import { addResolvedInjury, createMedicalRecord } from './injury-state.ts';
 import { HP_UNIT } from './injury-rules.ts';
 import { generatePlanet, planetHomeInput } from './planet-generation.ts';
+import { finalizeInitialWorldRegistry } from './world-map-context.ts';
 import { adoptColonyEconomy } from './colony-economy.ts';
 import { researchCost, RESEARCH_SCALE, type ResearchProject } from './research.ts';
 import type { FloorKind } from './flooring.ts';
@@ -441,6 +442,7 @@ export function prepareAdvancedColonyScenario(): World {
   world.roofing = { constructed: [...roofs].sort((a, b) => a - b), build: [], remove: [], cursor: 0 };
   world.home = [...home].sort((a, b) => a - b);
   world.planet = generatePlanet(world.seed, planetHomeInput(world), 0);
+  finalizeInitialWorldRegistry(world);
   delete world.economy; refreshStock(world); adoptColonyEconomy(world); reconcilePower(world);
   // No group, journey, purchase, raid, mental crisis or new recruitment is
   // fabricated. The normal calendars and every original owner remain active.
