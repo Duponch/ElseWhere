@@ -4,10 +4,12 @@ import {HYDROPONICS_RESEARCH_COST} from '../src/sim/research';
 import {fixtureBuilding} from './scenarios/deconstruction';
 import {medicalCamp} from './scenarios/health';
 import {prepareConstructionFlora} from './scenarios/construction-flora-v348';
+import {asPreparedCamp234} from './scenarios/old-schema';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {FLORA_DEFINITIONS,type PlantSpecies} from '../src/sim/biome-flora';
 import {addMaterial,refreshStock} from '../src/sim/materials';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import {constructionRecipe} from '../src/sim/construction-materials';
 import {constructionPlantBlocks,plantHarvestWorkCore,isConstructionLightPlant,constructionFinalWipesPlants,constructionFrameWipesPlants,clearanceOutputPending} from '../src/sim/construction-plants';
 import {planConstructionPlantRetirement,commitConstructionPlantRetirement,retainClearingWorkAfterOutputRefusal} from '../src/sim/plant-retirement';
@@ -24,11 +26,11 @@ function resource(w:World,kind:Light,x=12,z=10):Resource {
   return {id:w.nextId++,kind:def?def.kind:kind as 'rice'|'potato'|'corn'|'cotton'|'haygrass',...species?{species}:{},x,z,amount:def?def.yield:10,growth:1,growthTick:w.tick};
 }
 function camp(kind:Light='grass'){
-  const w=medicalCamp(2);w.tick=2000;Object.assign(w.pawns[0]!,{x:8,z:10,name:'Salomé'});Object.assign(w.pawns[1]!,{x:5,z:20});w.pawns[0]!.priorities.build=1;
+  const w=medicalCamp(2);Object.assign(w.pawns[0]!,{x:8,z:10,name:'Salomé'});Object.assign(w.pawns[1]!,{x:5,z:20});w.pawns[0]!.priorities.build=1;
   const source=resource(w,kind),neighbor=resource(w,'grass',14,10);w.resources=[source,neighbor];addMaterial(w,'wood',60,{type:'ground',x:7,z:10},'wood');refreshStock(w);prepareConstructionFlora(w);valid(w);return {w,source,neighbor};
 }
 function valid(w:World){expect(validateWorld(w)).toEqual([]);}
-function exact(w:World){valid(w);expect(deserializeWorld(serializeWorld(w))).toEqual(w);const adopted=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1,true)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(w);}
+function exact(w:World){valid(w);expect(deserializeWorld(serializeWorld(w))).toEqual(w);const adopted=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1,true)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));}
 const wood=(w:World)=>w.piles.filter(p=>p.item==='wood').reduce((n,p)=>n+p.quantity,0);
 const target=(w:World,kind:Job['kind']):Job=>({id:w.nextId++,kind,x:12,z:10,orientation:0,footprint:'standard',status:'pending',reservedBy:null,progress:0,escrow:{wood:0,food:0},...kind==='lay-floor'?{floor:'wood-planks' as const}:{}});
 const command=(kind:'wall'|'table'|'lay-floor'):Command=>kind==='lay-floor'?{type:'designate',kind,floor:'wood-planks',x:12,z:10}:{type:'designate',kind,material:'wood',x:12,z:10};
@@ -130,7 +132,7 @@ test.each(LIGHT.flatMap(plant=>(['power-conduit','flower-pot','hydroponics-basin
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();expect(decoder.adopt(structuredClone(encoder.encode(w,0,1,true))).status).toBe('applied');
   let frame=false;for(let n=0;n<300&&!frame;n++){
     stepWorld(w);expect(job.clearance).toBeUndefined();frame=job.construction==='frame';if(!frame)expect(w.resources.includes(source)).toBe(true);
-    const raw=decoder.adopt(structuredClone(encoder.encode(w,0,1,false)));expect(raw.status).toBe('applied');if(raw.status==='applied')expect(raw.world).toEqual(w);
+    const raw=decoder.adopt(structuredClone(encoder.encode(w,0,1,false)));expect(raw.status).toBe('applied');if(raw.status==='applied')expect(raw.world).toEqual(campaignPresentation(w));
   }
   expect(frame).toBe(true);expect(w.resources.includes(source)).toBe(false);expect(job.progress).toBe(0);expect(w.resources.includes(neighbor)).toBe(true);expect(w.piles.every(p=>['wood','steel','component'].includes(p.item))).toBe(true);expect(w.events.some(e=>e.message.includes('a dégagé le chantier'))).toBe(false);exact(w);
   // A first payment is10 units, not the full100-steel recipe. The bounded
@@ -141,15 +143,25 @@ test.each(LIGHT.flatMap(plant=>(['power-conduit','flower-pot','hydroponics-basin
 test.each(['wall','grave'] as const)('V351 an existing %s Frame retains the original light plant across load and retires it only at the next actual work contact',kind=>{
   const {w,source}=camp('rice'),p=w.pawns[0]!;expect(applyCommand(w,{type:'designate',kind,...kind==='wall'?{material:'wood' as const}:{},x:12,z:10}).ok).toBe(true);const j=w.jobs.find(job=>job.kind===kind)!;
   if(kind==='wall'){const supply=w.piles.find(p=>p.item==='wood')!;supply.quantity-=5;addMaterial(w,'wood',5,{type:'job',jobId:j.id},'wood');j.construction='frame';refreshStock(w);}
-  const rng=w.rng;Object.assign(p,{x:11,z:10,state:'working',jobId:j.id,path:[],moveCooldown:0});p.motion=null;j.status='active';j.reservedBy=p.id;exact(w);expect(w.resources.includes(source)).toBe(true);
-  const copy=deserializeWorld(serializeWorld(w));expect(copy.resources.some(r=>r.id===source.id)).toBe(true);stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);expect(w.resources.includes(source)).toBe(false);expect(j.progress).toBeGreaterThan(0);expect(w.piles.every(p=>p.item==='wood')).toBe(true);expect(w.rng).toBe(rng);exact(w);
+  Object.assign(p,{x:11,z:10,state:'working',jobId:j.id,path:[],moveCooldown:0});p.motion=null;j.status='active';j.reservedBy=p.id;exact(w);expect(w.resources.includes(source)).toBe(true);
+  const copy=deserializeWorld(serializeWorld(w)),clearSite=structuredClone(w);
+  clearSite.resources=clearSite.resources.filter(r=>r.id!==source.id);
+  expect(copy.resources.some(r=>r.id===source.id)).toBe(true);
+  stepWorld(w);stepWorld(copy);stepWorld(clearSite);
+  expect(copy).toEqual(w);expect(w.resources.includes(source)).toBe(false);expect(j.progress).toBeGreaterThan(0);
+  expect(clearSite.jobs.find(job=>job.id===j.id)?.progress).toBe(j.progress);
+  expect(w.piles.every(p=>p.item==='wood')).toBe(true);expect(w.rng).toBe(clearSite.rng);exact(w);
 });
 
 test.each(['crafting-spot','butcher-spot','flower-pot'] as const)('V351 %s/light coexistence is admitted in235 checkpoints and deltas while the literal234 guard still refuses',kind=>{
   const {w,source}=camp(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();const first=decoder.adopt(structuredClone(encoder.encode(w,0,1,true)));expect(first.status).toBe('applied');
   if(kind==='flower-pot'){const object=fixtureBuilding(w,kind,12,10);Object.assign(object,{material:'wood',flower:{allowSow:true}});}else expect(applyCommand(w,{type:'designate',kind,x:12,z:10}).ok).toBe(true);
-  expect(w.resources.includes(source)).toBe(true);exact(w);const packet=structuredClone(encoder.encode(w,0,1,false));expect(packet.kind).toBe('delta');const adopted=decoder.adopt(packet);expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(w);
-  const old={...structuredClone(w),schemaVersion:234} as unknown as World,before=structuredClone(old);expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/Resource overlaps a structure/);expect(old).toEqual(before);
+  expect(w.resources.includes(source)).toBe(true);exact(w);const packet=structuredClone(encoder.encode(w,0,1,false));expect(packet.kind).toBe('delta');const adopted=decoder.adopt(packet);expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
+  const old=asPreparedCamp234(serializeWorld(w));
+  const clearSite=JSON.parse(old) as World;
+  clearSite.resources=clearSite.resources.filter(r=>r.id!==source.id);
+  expect(deserializeWorld(JSON.stringify(clearSite)).structures).toEqual(w.structures);
+  expect(()=>deserializeWorld(old)).toThrow(/Invalid version234 save:.*Resource overlaps a structure/);
 });
 
 test('V351 a floor designation coexists with a real manual crop harvest, then destructive terrain commit retires exactly that target without harvest output',()=>{

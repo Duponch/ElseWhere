@@ -6,6 +6,8 @@ import {isCookingAnimalProduct353} from '../../src/sim/cooking-ingredients-353.t
 import {isDevilstrandItem358} from '../../src/sim/devilstrand-358.ts';
 import {isSpecialApparel383,isSpecialTextileMaterial383,isFutureSpecialTextileItem383} from '../../src/sim/special-textiles-383.ts';
 import {unavailableEcologyItem} from '../../src/sim/cave-products-256.ts';
+import {createDefaultApparelPolicyRegistry} from '../../src/sim/apparel-policy.ts';
+import {initialFoodPolicies} from '../../src/sim/food-policy.ts';
 import {deserializeWorld,serializeWorld} from '../../src/sim/serialization.ts';
 import type {World} from '../../src/sim/types.ts';
 const FIRST_DAYS_KINDS_343=['slept-in-cold','slept-in-heat','slept-outside','slept-on-ground','soaking-wet','darkness'];
@@ -46,6 +48,20 @@ export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
   stripFutureContent(raw,version);
+  return JSON.stringify(raw);
+}
+
+/** The pre-237 defaults of a prepared, single-map teaching camp. Keep its
+ * plants, buildings, jobs and physical ownership, including test forgeries. */
+export function asPreparedCamp234(json:string,version:234|236=234):string {
+  const raw=JSON.parse(asOldSchema(json,version)) as Record<string,unknown>;
+  for(const key of ['phaseCore297','corePathBudget297','drugPolicies','nextDrugPolicyId','deterioration','worldMaps','worldGroups'])delete raw[key];
+  for(const pawn of raw.pawns as Record<string,unknown>[])delete pawn.mental;
+  const {apparelPolicies}=createDefaultApparelPolicyRegistry(true,true,true,false,false,false,false);
+  raw.apparelPolicies=apparelPolicies.map(policy=>({
+    ...policy,allowedItems:policy.allowedItems.filter(item=>item!=='recon-armor'),
+  }));
+  raw.foodPolicies=initialFoodPolicies(true,true,true,true,true,true,true,false,false,false,version);
   return JSON.stringify(raw);
 }
 function strip(value:unknown,version:number):void {
