@@ -1,22 +1,15 @@
 import {expect,test} from 'vitest';
-import {domesticColony} from './scenarios/domestic-colony.ts';
+import {declaredAnimalClinicPatient,historicalAnimalClinic} from './scenarios/animal-clinic-save.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {validDomesticTasksTransport,validateDomesticAnimals} from '../src/sim/domestic-save.ts';
-import {addResolvedInjury,createMedicalRecord} from '../src/sim/injury-state.ts';
 import {addMaterial,refreshStock,reservedSource} from '../src/sim/materials.ts';
-import {enableBiomeWildlife} from '../src/sim/wildlife.ts';
-import {adultAgeTicks} from '../src/sim/animal-life.ts';
 import type {AnimalSpeciesId} from '../src/sim/animal-species.ts';
-import {SCHEMA_VERSION,type Pawn,type World} from '../src/sim/types.ts';
+import type {Pawn,World} from '../src/sim/types.ts';
 
 function feeding(species:AnimalSpeciesId='deer',phase:'pickup'|'deliver'|'feed'='pickup'){
-  const w=domesticColony(),a=w.wildlife!.animals[1]!,doctor=w.pawns[0]!;
-  delete w.wildlife;enableBiomeWildlife(w,'temperate-forest');w.wildlife!.animals=[a];
-  a.species=species;a.sex='male';a.ageTicks=adultAgeTicks(species);a.state='sleeping';a.path=[];a.food=.05;
-  a.health={...createMedicalRecord(w.tick),body:species};
-  addResolvedInjury(a.health,'left-front-leg','cut',900,()=>.999999);
-  a.domestic={since:w.tick,care:'none',tameness:5,nextDecay:w.tick+45000,...(species==='muffalo'?{productFullness:0}:{})};
+  const {w,a,doctor}=declaredAnimalClinicPatient(species,'none');a.food=.05;
   w.piles=[];addMaterial(w,'food',2,{type:'ground',x:10,z:11},'berries');
   const pile=w.piles[0]!;doctor.x=10;doctor.z=12;doctor.path=[];doctor.state=phase==='feed'?'working':'moving';
   doctor.animalFeed={animalId:a.id,spot:{x:10,z:12},sourcePileId:pile.id,carryPileId:phase==='pickup'?null:pile.id,quantity:2,phase,progress:0};
@@ -24,12 +17,6 @@ function feeding(species:AnimalSpeciesId='deer',phase:'pickup'|'deliver'|'feed'=
   refreshStock(w);return {w,a,doctor,pile};
 }
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
-function historical213(w:World):World {
-  w.schemaVersion=213 as World['schemaVersion'];
-  for(const policy of w.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='nutrient-paste-meal'&&item!=='kibble');
-  for(const cell of w.stockpiles)delete cell.zoneId;
-  return w;
-}
 function refused(v:ReturnType<typeof feeding>){
   expect(validDomesticTasksTransport(v.w,v.w.schemaVersion)).toBe(false);
   expect(validateDomesticAnimals(v.w,v.w.schemaVersion).length).toBeGreaterThan(0);
@@ -37,7 +24,7 @@ function refused(v:ReturnType<typeof feeding>){
 }
 
 test.each(['hare','deer','gazelle','muffalo','dromedary'] as const)('%s assisted feeding retains real food, anatomy and task through save and Decoder',species=>{
-  const {w,a,doctor}=feeding(species);expect(validateWorld(w)).toEqual([]);
+  const {w,a,doctor}=feeding(species),errors=validateWorld(w);expect(errors,errors.join(' ')).toEqual([]);
   expect(validDomesticTasksTransport(w,214)).toBe(true);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status!=='applied')throw Error('Missing snapshot');
   expect(result.world.pawns[0]!.animalFeed).toEqual(doctor.animalFeed);
@@ -57,12 +44,11 @@ test.each(['deliver','feed'] as const)('%s has exactly one carried food owner an
 });
 
 test('213 migration adds no animal feeding, health, food or RNG and rejects future tasks before migration',()=>{
-  const historical=feeding();delete historical.doctor.animalFeed;historical.doctor.state='idle';historical213(historical.w);
-  const before=structuredClone(historical.w),expected=structuredClone(historical.w);expected.schemaVersion=SCHEMA_VERSION;
-  // Permission217 is prospective; no food pile or animal-feed task is created.
-  for(const policy of expected.foodPolicies.slice(0,3))policy.allowed.push('nutrient-paste-meal');
-  expect(deserializeWorld(JSON.stringify(historical.w))).toEqual(expected);expect(historical.w).toEqual(before);
-  const future=feeding();historical213(future.w);refused(future);
+  const historical=historicalAnimalClinic(213,'deer'),before=JSON.stringify(historical.w);
+  expect(deserializeWorld(before)).toEqual(numberOnlyWorld(JSON.parse(before)));expect(JSON.stringify(historical.w)).toBe(before);
+  const future=historicalAnimalClinic(213,'deer');
+  future.doctor.state='moving';future.doctor.animalFeed={...feeding().doctor.animalFeed!,animalId:future.a.id,sourcePileId:future.pile.id};
+  refused(future);
   delete future.doctor.animalFeed;Object.assign(future.doctor,{animalFeed:undefined});expect(validDomesticTasksTransport(future.w,213)).toBe(false);
 });
 
