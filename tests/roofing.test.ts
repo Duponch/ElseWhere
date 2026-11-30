@@ -1,8 +1,6 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { SCHEMA_VERSION } from '../src/sim/types';
-import { withoutPawnSkills } from './scenarios/legacy-skills';
-import { stripV120 } from './scenarios/strip-v120';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
 import { expect, test } from 'vitest';
 import { applyCommand, stepWorld } from '../src/sim/engine';
 import { serializeWorld, deserializeWorld, validateWorld } from '../src/sim/serialization';
@@ -31,13 +29,11 @@ test('roof support requires a connected 6.9-radius path, separated from areas, a
   expect(new RoofContext(w).supported(16*32+16)).toBe(true);
   expect(new RoofContext(w).supported(16*32+17)).toBe(false);
   expect(validateWorld(w)).toEqual([]);
-  const legacy=withoutPredatorFoodPolicies(structuredClone(w)) as unknown as Record<string,unknown>;((legacy.schemaVersion=34,withoutResearch(legacy)),withoutPawnSkills(legacy),stripV120(legacy));
-  for(const pawn of legacy.pawns as Array<{recreation:{tolerance:Record<string,unknown>;bored:Record<string,unknown>}}>) {
-    delete pawn.recreation.tolerance.cerebral;delete pawn.recreation.bored.cerebral;
-    delete pawn.recreation.tolerance.social;delete pawn.recreation.bored.social;
-  }
-  expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow(/version 34/);
-  delete legacy.roofing;const migrated=deserializeWorld(JSON.stringify(legacy));
+  // The actual pre-roof engine (018cb788) played this camp for ten ticks.
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-room-34.json.gz',import.meta.url))).toString();
+  const legacy=JSON.parse(raw);expect(legacy.schemaVersion).toBe(34);
+  expect(()=>deserializeWorld(JSON.stringify({...legacy,roofing:w.roofing}))).toThrow(/version 34/);
+  const migrated=deserializeWorld(raw);
   expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.roofing).toBeUndefined();
   for(const change of [(x:World)=>x.roofing!.constructed.push(16*32+16),(x:World)=>x.roofing!.constructed.push(999999),(x:World)=>{x.roofing!.build=[1];x.roofing!.remove=[1];},(x:World)=>x.roofing!.cursor=-1]) {
     const bad=structuredClone(w);change(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
@@ -151,8 +147,12 @@ test('roof clearance and a later chop share one tree yield, release rival claims
   const unrelated=active.jobs.find(j=>j.kind==='deconstruct'&&j.x===10&&j.z===14)!;
   expect(applyCommand(active,{type:'priority',pawnId:worker.id,work:'build',value:2}).ok).toBe(true);
   expect(applyCommand(active,{type:'order-job',pawnId:worker.id,jobId:unrelated.id,queue:false}).ok).toBe(true);
-  expect(applyCommand(active,{type:'order-job',pawnId:worker.id,jobId:activeChop.id,queue:true}).ok).toBe(true);
-  expect(worker.jobId).toBe(unrelated.id);expect(worker.orders.queue).toContain(activeChop.id);
+  const beforeQueue=serializeWorld(active);
+  expect(applyCommand(active,{type:'order-job',pawnId:worker.id,jobId:activeChop.id,queue:true})).toMatchObject({
+    ok:false,reason:'Cette plante est déjà travaillée par un autre colon.',
+  });
+  expect(serializeWorld(active)).toBe(beforeQueue);
+  expect(worker.jobId).toBe(unrelated.id);expect(worker.orders.queue).not.toContain(activeChop.id);
   activeRoof.clearance!.progress=99; // The roof worker now wins the shared tree.
   stepWorld(active);
   expect(active.resources.some(r=>r.id===activeTree.id)).toBe(false);
