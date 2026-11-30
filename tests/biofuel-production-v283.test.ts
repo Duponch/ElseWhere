@@ -8,6 +8,7 @@ import {processCooking} from '../src/sim/cooking.ts';
 import {groundCapacity,groundPile,nearbyGround} from '../src/sim/ground-placement.ts';
 import {pawnBody} from '../src/sim/health-rules.ts';
 import {ITEM_DEFINITIONS} from '../src/sim/items.ts';
+import {ANIMAL_MEAT_ITEMS} from '../src/sim/biome-items.ts';
 import {biofuelProductionSpeed,productionResearchUnlocked,productionWorkerQualified} from '../src/sim/machining.ts';
 import {addGroundMaterial,addMaterial,refreshStock,reservedSource} from '../src/sim/materials.ts';
 import {planCookingOrder} from '../src/sim/player-cooking.ts';
@@ -57,8 +58,11 @@ test('two electric refinery bills convert exact raw quotas to the same physical 
   }
 });
 
-test('organic nutrition reads all thirteen item definitions and defaults to the five plants',()=>{
-  expect(BIOFUEL_ORGANIC_INPUTS).toHaveLength(13);expect(BIOFUEL_ORGANIC_NUTRITION).toBe(350);
+test('organic nutrition covers the whole raw meat catalogue and defaults to the six plants',()=>{
+  expect(BIOFUEL_INITIAL_ORGANICS).toEqual(['raw-fungus','rice','berries','potato','corn','agave-fruit']);
+  expect(BIOFUEL_ORGANIC_INPUTS).toEqual([...BIOFUEL_INITIAL_ORGANICS,'hops','milk',...ANIMAL_MEAT_ITEMS]);
+  expect(new Set(BIOFUEL_ORGANIC_INPUTS).size).toBe(BIOFUEL_ORGANIC_INPUTS.length);
+  expect(BIOFUEL_ORGANIC_NUTRITION).toBe(350);
   const b=newCookingBill(1,'chemfuel-from-organics');
   for(const item of BIOFUEL_ORGANIC_INPUTS){
     expect(ITEM_DEFINITIONS[item].nutrition).toBe(5);
@@ -66,10 +70,16 @@ test('organic nutrition reads all thirteen item definitions and defaults to the 
     expect(validBiofuelIngredients(b.recipe,[{item,quantity:70}])).toBe(true);
   }
   expect(biofuelNutrition([{item:'rice',quantity:40},{item:'milk',quantity:30}])).toBe(350);
-  expect(validBillSettings(b,b.recipe,218)).toBe(true);expect(validBillSettings(b,b.recipe,217)).toBe(false);
+  expect(validBillSettings(b,b.recipe)).toBe(true);
+  // Filter keys written by the schema 218 recipe catalogue.
+  const oldInputs=['rice','berries','potato','corn','agave-fruit','milk',
+    'hare-meat','snow-hare-meat','deer-meat','muffalo-meat','gazelle-meat','dromedary-meat','red-fox-meat'] as const;
+  const oldBill={...b,filters:Object.fromEntries(oldInputs.map(item=>[item,b.filters[item]]))};
+  expect(validBillSettings(oldBill,oldBill.recipe,218)).toBe(true);expect(validBillSettings(oldBill,oldBill.recipe,217)).toBe(false);
+  expect(validBillSettings(b,b.recipe,218)).toBe(false);
   for(const item of ['hay','simple-meal','nutrient-paste-meal','survival-meal','legacy-portion','herbal-medicine','wood']){
     expect(validBiofuelIngredients(b.recipe,[{item,quantity:70}])).toBe(false);
-    expect(validBillSettings({...b,filters:{...b.filters,[item]:true}},b.recipe,218)).toBe(false);
+    expect(validBillSettings({...b,filters:{...b.filters,[item]:true}},b.recipe)).toBe(false);
   }
   for(const parts of [[{item:'rice',quantity:69}],[{item:'rice',quantity:71}],[{item:'rice',quantity:69.5},{item:'milk',quantity:.5}],[{item:'rice',quantity:70},{item:'milk',quantity:0}]])expect(validBiofuelIngredients(b.recipe,parts)).toBe(false);
   expect(validBiofuelIngredients('chemfuel-from-wood',[{item:'wood',quantity:70}])).toBe(true);
@@ -81,11 +91,16 @@ test('research and schema gate creation atomically without a crafting skill requ
   expect(productionResearchUnlocked(w,'chemfuel-from-wood')).toBe(true);
   expect(productionWorkerQualified(w.pawns[0]!,'chemfuel-from-wood')).toBe(true);
   expect(productionResearchUnlocked({...w,schemaVersion:217 as World['schemaVersion']},'chemfuel-from-organics')).toBe(false);
+  expect(applyCommand(w,{type:'bill-add',structureId:refineryId,recipe:'chemfuel-from-wood'}).ok).toBe(true);
   delete w.research!.biofuelRefining;const before=JSON.stringify(w);
   expect(applyCommand(w,{type:'bill-add',structureId:refineryId,recipe:'chemfuel-from-wood'}).ok).toBe(false);
   expect(JSON.stringify(w)).toBe(before);
   const station=w.structures.find(s=>s.id===refineryId)!;
-  expect(queryCookingBillStatus(w,station,newCookingBill(1,'chemfuel-from-wood')).code).toBe('research-required');
+  const owned=station.bills![0]!;
+  expect(queryCookingBillStatus(w,station,owned).code).toBe('missing-ingredients');
+  addGroundMaterial(w,'wood',70,{x:8,z:11},'wood');
+  expect(queryCookingBillStatus(w,station,owned).code).toBe('waiting');
+  expect(planCookingOrder(w,w.pawns[0]!,refineryId).order).toMatchObject({cooking:{recipe:owned.recipe,stationId:refineryId,ingredients:[{item:'wood',quantity:70,stage:'source'}]}});
 });
 
 test.each([[378,7,10],[379,1,70]])('schema %i proposal reserves %i physical trips of %i units without mutation or shared stock credit',(version,trips,units)=>{
