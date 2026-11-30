@@ -16,7 +16,7 @@ export function validPartyTask292(value:unknown,version:number,tick:number,width
 }
 
 /** Closed custody/transport lanes, with sparse upserts. No terrain or health walk. */
-const lists=new Set(['sites','piles','items','jobs','groups','groupLosses','losses','legacyTravellers','abandonedPawns','abandonedContents','owners','leaders','heldCaskets259','heldPlayerCaskets271','heldShipCaskets277','structures','packed','departed','pods','humans','members','people','animals','pawns']);
+const lists=new Set(['sites','piles','items','jobs','groups','groupLosses','losses','legacyTravellers','abandonedPawns','abandonedContents','owners','leaders','heldCaskets259','heldPlayerCaskets271','heldShipCaskets277','structures','packed','prisonDepartures','departed','pods','humans','members','people','animals','pawns']);
 const lanes=['world','summary','dynamic','campaign','worldMaps','sites','map','secondarySite','campaignMap','piles','items','jobs','worldGroups','groups','group','state','pending261','groupLosses','losses','legacyTravellers','abandonedPawns','abandonedContents','worldPawns','owners','worldFactions','leaders','heldCaskets259','heldPlayerCaskets271','heldShipCaskets277','casket','cryptosleep','shipCryptosleep277','occupant','structures','packed','building','visitors','raids','podRescues','prisonDepartures','departed','startingArrival','pods','humans','members','people','animals','pawns','human','pawn','animal','mech','actor','scout','commercialTrip','recreation','task'] as const;
 const humanLanes=new Set(['pawns','humans','members','people','human','pawn','actor']);
 const laneReads=laneOrder(lanes);

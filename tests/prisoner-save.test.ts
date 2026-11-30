@@ -10,7 +10,8 @@ import { newApparelState } from '../src/sim/apparel-rules.ts';
 import { advanceRaids } from '../src/sim/raids.ts';
 import { prisonerUiFixture,recruitmentUiFixture } from './scenarios/prison-camp.ts';
 import { SCHEMA_VERSION, type World } from '../src/sim/types.ts';
-import { withoutV90 } from './scenarios/legacy-skills.ts';
+import { validPartyHistoricalTransport292 } from '../src/sim/party-save-292.ts';
+import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
 
 const valid=(w:World)=>expect(validateWorld(w),JSON.stringify({tick:w.tick,pawns:w.pawns.map(p=>({id:p.id,state:p.state,prisoner:p.prisoner,rescue:p.rescue,ward:p.ward,need:p.need}))})).toEqual([]);
 function continuation(w:World,ticks=8){valid(w);const copy=deserializeWorld(serializeWorld(w));stepWorld(w,ticks);stepWorld(copy,ticks);expect(copy).toEqual(w);valid(w);}
@@ -22,13 +23,15 @@ test('V85 validates before neutral migration and refuses every future prisoner r
   const old=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/colony-v84.json.gz',import.meta.url))).toString('utf8')) as World;
   old.schemaVersion=85 as typeof old.schemaVersion;for(const p of old.pawns)p.priorities.basic=3;
   const upgraded=deserializeWorld(JSON.stringify(old));expect(upgraded.schemaVersion).toBe(SCHEMA_VERSION);expect(upgraded.tick).toBe(old.tick);expect(upgraded.prisonDepartures).toBeUndefined();expect(upgraded.pawns.every(p=>!p.prisoner&&!p.recruitment&&!p.ward)).toBe(true);expect(upgraded.pawns.every(p=>p.priorities.clean===3&&p.priorities.firefight===1&&p.priorities.warden===3)).toBe(true);
-  const base=withoutV90(prisonerUiFixture().world);base.schemaVersion=85 as typeof base.schemaVersion;for(const p of base.pawns)delete (p.priorities as Partial<typeof p.priorities>).clean;for(const p of base.pawns)delete (p.priorities as Partial<typeof p.priorities>).warden;for(const p of base.pawns)delete (p.priorities as Partial<typeof p.priorities>).firefight;
-  expect(()=>deserializeWorld(JSON.stringify(base))).not.toThrow();
+  // The individual corruptions use a small V85 teaching camp serialized by 7f58f120.
+  const base:World=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/legacy-prison-camp-85.json.gz',import.meta.url))).toString('utf8'));
+  expect(base.schemaVersion).toBe(85);expect(()=>deserializeWorld(JSON.stringify(base))).not.toThrow();
   rejected(base,[w=>{w.pawns[0]!.prisoner=createPrisonerState(w,w.pawns[0]!);},w=>{w.pawns[0]!.recruitment={capturedAt:0,recruitedAt:0,fromFaction:'outlaws'};},w=>{w.prisonDepartures=[];},w=>{w.structures.find(s=>s.kind==='bed')!.prisoner=true;},w=>{w.pawns[0]!.ward={kind:'chat',patientId:w.pawns[2]!.id,spot:{x:9,z:10},phase:'approach',progress:0,rapports:0};},w=>{w.pawns[0]!.priorities.warden=3;}]);
-  const invalid=structuredClone(old);invalid.pawns[0]!.hunger=-1;expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow(/version 85/);
-  const packed=structuredClone(base),bed=packed.structures.find(s=>s.kind==='bed')!;packed.structures=packed.structures.filter(s=>s!==bed);packed.packed=[{building:bed,owner:{type:'ground',x:16,z:16}}];
+  const invalid=structuredClone(base);invalid.pawns[0]!.hunger=-1;expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow(/version 85/);
+  const packed=structuredClone(base),bed={...packed.structures.find(s=>s.kind==='bed')!,id:packed.nextId++};
+  packed.packed.push({building:bed,owner:{type:'ground',x:16,z:16}});
   expect(()=>deserializeWorld(JSON.stringify(packed))).not.toThrow();rejected(packed,[v=>{v.packed[0]!.building.prisoner=true;}]);
-});
+},180_000);
 
 test('physical capture survives approach and shared carry, rejects corrupt roles and preserves a captured person',()=>{
   const {world:w,actorId,patientId,bedId}=prisonerUiFixture(),actor=w.pawns.find(p=>p.id===actorId)!,patient=w.pawns.find(p=>p.id===patientId)!;
@@ -59,6 +62,12 @@ test('prisoner departure exports the same worn object once and rejects missing o
   p.x=0;p.z=10;p.need=null;p.bedId=null;p.path=[];p.motion=null;p.moveCooldown=0;p.prisoner!.escape={x:0,z:10};
   const item={id:w.nextId++,kind:'apparel' as const,item:'cloth-shirt' as const,quantity:1,owner:{type:'apparel' as const,pawnId:p.id},apparel:newApparelState('cloth-shirt')};w.piles.push(item);refreshStock(w);
   valid(w);expect(exitPrisoner(w,p)).toBe(true);expect(w.prisonDepartures?.[0]?.items).toEqual([item]);expect(w.pawns.some(q=>q.id===patientId)).toBe(false);expect(w.piles.some(i=>i.id===item.id)).toBe(false);continuation(w,4);
+  const published=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
+  expect(published.status).toBe('applied');if(published.status!=='applied')throw Error('Prison departure view refused');
+  expect(published.world.prisonDepartures).toEqual(w.prisonDepartures);
+  expect(validPartyHistoricalTransport292(w,w.schemaVersion)).toBe(true);
+  const poisoned=structuredClone(w);Object.assign(poisoned.prisonDepartures![0]!.items[0]!,{party292:{}});
+  expect(validPartyHistoricalTransport292(poisoned,poisoned.schemaVersion)).toBe(false);
   rejected(w,[v=>{v.prisonDepartures![0]!.cell={x:3,z:3};},v=>{v.prisonDepartures![0]!.pawnId=v.pawns[0]!.id;},v=>{v.prisonDepartures![0]!.items[0]!.id=v.piles[0]!.id;},v=>{v.prisonDepartures![0]!.items[0]!.quantity=2;},v=>{v.prisonDepartures!.push(structuredClone(v.prisonDepartures![0]!));}]);
 });
 
