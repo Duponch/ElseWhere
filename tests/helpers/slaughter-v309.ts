@@ -8,6 +8,7 @@ import { validateWorld } from '../../src/sim/serialization.ts';
  * ingredient, product or transfer is precommitted. */
 export function slaughterCamp(){
   const world=huntingCamp(),handler=world.pawns[0]!,cook=world.pawns[1]!,animal=world.wildlife!.animals[0]!;
+  world.deterioration!.lastTick=world.tick;
   world.resources=[];world.piles=[];world.jobs=[];world.structures=[];world.stockpiles=[];world.events=[];
   for(const pawn of world.pawns){
     delete pawn.background;delete pawn.traits;
