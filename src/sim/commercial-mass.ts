@@ -1,3 +1,4 @@
+import {isNeurotrainer400,NEUROTRAINER_FACTS_400} from './neurotrainers-400.ts';
 import {CORE_DRUGS_395,isCoreDrug395} from './core-drugs-395.ts';
 import {isPenoxycyline337} from './penoxycyline-337.ts';
 import {BOW_FACTS_326} from './bows-326.ts';
@@ -31,13 +32,14 @@ const FIXED:Readonly<Partial<Record<ItemId,number>>>=Object.freeze({
 });
 // Core Mass: BasicShirt 0.25 kg, Jacket 1.7 kg (schema 312).
 // Core Mass: CowboyHat and BowlerHat 0.14 kg (schema 353).
-const TEXTILE=Object.freeze({tribalwear:500,shirt:300,pants:500,duster:2000,parka:2000,tuque:70,tshirt:250,jacket:1700,'cowboy-hat':140,'bowler-hat':140,hood:100,'cloth-mask':40});
+const TEXTILE=Object.freeze({tribalwear:500,shirt:300,pants:500,duster:2000,parka:2000,tuque:70,tshirt:250,jacket:1700,'cowboy-hat':140,'bowler-hat':140,hood:100,'tribal-headdress':110,'cloth-mask':40});
 
 /** The delivered shirt is Core's CollarShirt, not the lighter BasicShirt.
  * Quality, HP and the seven represented stuffs do not alter these masses. */
 export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSION):number|undefined {
   if(isSpecialTextileMaterial383(item))return version>=(item==='thrumbofur'?382:383)?SPECIAL_TEXTILE_FACTS_383[item].massGrams:undefined;
   if(version<383&&isSpecialApparel383(item))return undefined;
+  if(isNeurotrainer400(item))return version>=400?NEUROTRAINER_FACTS_400.massGrams:undefined;
   if(item==='ai-core')return isSchema298OrLater(version)?2000:undefined;
   if(item==='textbook'||item==='schematic')return version>=391?500:undefined;
   if(item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)))?500:undefined;
@@ -62,6 +64,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(item==='chocolate'&&version<394)return undefined;
   if(item==='pemmican'&&version<248)return undefined;
   if(item==='minified-tree')return version>=235?150000:undefined;if(item==='wood')return version>=235?400:undefined;
+  if(version<400&&item.endsWith('-tribal-headdress'))return undefined;
   if(item.endsWith('-cloth-mask')&&version<394)return undefined;
   if(item.endsWith('-tuque')&&version<245)return undefined;
   if(item==='shield-belt')return version>=396?3000:undefined;

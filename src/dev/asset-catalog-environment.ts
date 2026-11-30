@@ -74,7 +74,7 @@ function previewCall<T>(owner:object|undefined,producer:(...args:never[])=>T,rec
 }
 
 const ITEM_KIND_LABELS:Readonly<Record<string,string>>={
-  'ai-core':'Cœurs d’IA',book:'Livres',prosthesis:'Prothèses',wort:'Moût',beer:'Bière',jade:'Jade',plant:'Végétaux transportables',
+  'ai-core':'Cœurs d’IA',book:'Livres',neurotrainer:'Neurotrainers',prosthesis:'Prothèses',wort:'Moût',beer:'Bière',jade:'Jade',plant:'Végétaux transportables',
   chemfuel:'Biocarburant',neutroamine:'Neutroamine',silver:'Argent',wood:'Bois',food:'Nourriture',chunk:'Fragments rocheux',steel:'Acier',gold:'Or',uranium:'Uranium',plasteel:'Plastacier',
   'advanced-component':'Composants avancés',blocks:'Blocs taillés',component:'Composants',medicine:'Médicaments',weapon:'Armes',apparel:'Vêtements et armures',textile:'Textiles et cuirs',unfinished:'Objets inachevés',
 };

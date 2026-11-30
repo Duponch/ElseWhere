@@ -35,7 +35,15 @@ export function learnSkill(skill:SkillRecord,baseUnits:number,pawn?:Pick<Pawn,'t
   }
   const units=baseUnits>0 ? Math.round(baseUnits*learningFactor(skill,pawn)) : baseUnits;
   if(units<0&&skill.level===0)return;
-  skill.xp+=units;skill.dailyXp+=units;
+  skill.dailyXp+=units;
+  advanceSkillLevel(skill,units);
+}
+/** Core direct learning keeps passion but bypasses global learning and the daily cap. */
+export function learnDirectSkill(skill:SkillRecord,experience:number):void {
+  advanceSkillLevel(skill,Math.round(experience*XP_SCALE*[.35,1,1.5][skill.passion]!));
+}
+function advanceSkillLevel(skill:SkillRecord,units:number):void {
+  skill.xp+=units;
   while(skill.level<20&&skill.xp>=xpRequired(skill.level)) {skill.xp-=xpRequired(skill.level);skill.level++;}
   if(skill.level===20)skill.xp=Math.min(skill.xp,xpRequired(20)-XP_SCALE);
   // Core permits a debt below zero before losing a level, down to -1000 XP.

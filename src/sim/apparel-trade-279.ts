@@ -30,6 +30,7 @@ const recipes:Readonly<Record<ApparelFamily,Readonly<{units:number;workCore:numb
  tshirt:Object.freeze({units:40,workCore:1600}),jacket:Object.freeze({units:70,workCore:7000}),
  // Schema 353: Core CowboyHat 25 stuff and BowlerHat 20, both WorkToMake 1800.
  'cloth-mask':Object.freeze({units:10,workCore:800}),
+  'tribal-headdress':Object.freeze({units:50,workCore:6000}),
   hood:Object.freeze({units:50,workCore:6000}),
  'cowboy-hat':Object.freeze({units:25,workCore:1800}),'bowler-hat':Object.freeze({units:20,workCore:1800}),
 });

@@ -11,7 +11,7 @@ const MELEE_QUALITY_FACTORS=Object.freeze([.8,.9,1,1.1,1.2,1.45,1.65]);
 export const weaponMeleeQualityFactor=(quality:WeaponQuality):number=>MELEE_QUALITY_FACTORS[WEAPON_QUALITIES.indexOf(quality)]!;
 export const QUALITY_LABELS:Readonly<Record<WeaponQuality,string>>={awful:'déplorable',poor:'médiocre',normal:'normal',good:'bon',excellent:'excellent',masterwork:'chef-d’œuvre',legendary:'légendaire'};
 export interface WeaponState {quality:WeaponQuality;hitPoints:number;forbidden?:true}
-export type EquipmentAction='equip'|'drop'|'wear'|'remove';
+export type EquipmentAction='equip'|'drop'|'wear'|'remove'|'use-neurotrainer';
 export interface EquipmentTask {itemId:number;action:EquipmentAction;progress:number;duration?:number;automatic?:true}
 export type EquipmentCommand={type:'order-equipment';pawnId:number;itemId:number;action:EquipmentAction;queue:boolean}
   |{type:'weapon-permission';itemId:number;allowed:boolean}

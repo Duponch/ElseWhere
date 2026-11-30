@@ -1,5 +1,6 @@
 import {APPAREL_TRADE_MATERIAL_VALUES_279} from './apparel-trade-279.ts';
 import type {ApparelMaterial} from './apparel-definitions.ts';
+import {NEUROTRAINER_ITEMS_400,type NeurotrainerItem400} from './neurotrainers-400.ts';
 
 /** Core Textiles descendants. The unrepresented Sheep wool, human leather
  * and patchleather still take their own draw; they are never relabelled. */
@@ -29,4 +30,21 @@ export function exoticHyperweaveStock383(draw:()=>number,orbital:boolean):number
   if(index===0)out=(orbital?50:40)+Math.floor(draw()*(orbital?151:81));
   else if(orbital||index===5)draw();
  }return out;
+}
+
+/** Equal-weight Core ExoticMisc draws, without replacement. Entries with no
+ * local item still occupy a draw. Hyperweave and luciferium have custom ranges. */
+export function exoticStock400(draw:()=>number,orbital:boolean):{hyperweave:number;trainers:{item:NeurotrainerItem400;quantity:number}[]} {
+ const remaining=['hyperweave','thrumbo-horn','elephant-tusk','triple-rocket','doomsday-rocket',...orbital?[]:['luciferium'],...NEUROTRAINER_ITEMS_400];
+ const count=orbital?3+Math.floor(draw()*3):3,result:{hyperweave:number;trainers:{item:NeurotrainerItem400;quantity:number}[]}={hyperweave:0,trainers:[]};
+ for(let i=0;i<count;i++){
+  const picked=remaining.splice(Math.floor(draw()*remaining.length),1)[0]!;
+  if(picked==='hyperweave')result.hyperweave=(orbital?50:40)+Math.floor(draw()*(orbital?151:81));
+  else {
+   const quantity=orbital?1+Math.floor(draw()*2):1;
+   if(picked==='luciferium')draw();
+   if(picked.startsWith('neurotrainer-'))result.trainers.push({item:picked as NeurotrainerItem400,quantity});
+  }
+ }
+ return result;
 }

@@ -5,6 +5,7 @@ import { SCHEMA_VERSION } from './types.ts';
 import {BARRICADE_382,barricadeStuff382} from './barricade-382.ts';
 import {bookcaseMaxHp383,isBookcaseKind383} from './bookcase-383.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
+import {isNeurotrainer400,NEUROTRAINER_FACTS_400} from './neurotrainers-400.ts';
 import {AI_CORE_CONTENT_298} from './ai-core-content-298.ts';
 import {NOVEL_MAX_HIT_POINTS_295} from './book-state-295.ts';
 import {SHIP_CASKET_CONTENT_277} from './ship-casket-content-277.ts';
@@ -88,10 +89,11 @@ export const structureFlammability=(s:Pick<Structure,'kind'|'material'>)=>isBook
 export const structureLeavesResources=(s:Pick<Structure,'kind'>)=>isAncientMonumentKind256(s.kind)|| (BUILDINGS[s.kind]?.[2]??false);
 export const resourceMaxHp=(r:Pick<Resource,'kind'|'species'>)=>floraDefinition(r)?.hitPoints??(r.kind==='healroot'?60:r.kind==='tree'?200:r.kind==='berries'?120:r.kind==='corn'?150:r.kind==='tinctoria'?100:r.kind==='rock'?0:85);
 export const resourceFlammability=(r:Pick<Resource,'kind'|'species'>)=>floraDefinition(r)?.flammability??(r.kind==='rock'?0:r.kind==='tree'?.8:r.kind==='haygrass'?1.3:1);
-export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=p.item==='chocolate'?394:p.item==='thrumbofur'?382:isSpecialTextileMaterial383(p.item)||isSpecialApparel383(p.item)?383:isShellItem357(p.item)?357:p.item==='devilstrand'?358:p.item==='ai-core'?298:p.item==='novel'?295:p.item==='textbook'||p.item==='schematic'?391:isBionicItem383(p.item)?383:isProstheticItem273(p.item)?273:isSmithingApparel267(p.item)?267:193):number {
+export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=p.kind==='neurotrainer'?400:p.item==='chocolate'?394:p.item==='thrumbofur'?382:isSpecialTextileMaterial383(p.item)||isSpecialApparel383(p.item)?383:isShellItem357(p.item)?357:p.item==='devilstrand'?358:p.item==='ai-core'?298:p.item==='novel'?295:p.item==='textbook'||p.item==='schematic'?391:isBionicItem383(p.item)?383:isProstheticItem273(p.item)?273:isSmithingApparel267(p.item)?267:193):number {
   if(p.item==='chocolate')return version>=394&&p.kind==='food'?60:0;
   if(isSpecialTextileMaterial383(p.item))return (version>=(p.item==='thrumbofur'?382:383))&&p.kind==='textile'?SPECIAL_TEXTILE_FACTS_383[p.item].maxHitPoints:0;
   if(isSpecialApparel383(p.item))return (version>=383)&&p.kind==='apparel'?APPAREL[p.item].hitPoints:0;
+  if(p.kind==='neurotrainer')return version>=400&&isNeurotrainer400(p.item)?NEUROTRAINER_FACTS_400.maxHitPoints:0;
   if(p.item==='ai-core')return isSchema298OrLater(version)&&p.kind==='ai-core'?AI_CORE_CONTENT_298.maxHitPoints:0;
   if(p.item==='textbook'||p.item==='schematic')return version>=391&&p.kind==='book'?NOVEL_MAX_HIT_POINTS_295:0;
   if(p.item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)))&&p.kind==='book'?NOVEL_MAX_HIT_POINTS_295:0;
@@ -119,6 +121,7 @@ export function pileFlammability(p:Pick<MaterialPile,'kind'|'item'>):number {
   if(isSpecialTextileMaterial383(p.item))return SPECIAL_TEXTILE_FACTS_383[p.item].flammability;
   if(isSpecialApparel383(p.item))return SPECIAL_TEXTILE_FACTS_383[APPAREL[p.item].material as keyof typeof SPECIAL_TEXTILE_FACTS_383].flammability;
   if(p.item==='dye'||p.item==='ambrosia')return 1;
+  if(p.kind==='neurotrainer')return NEUROTRAINER_FACTS_400.flammability;
   if(p.item==='ai-core'&&p.kind==='ai-core')return AI_CORE_CONTENT_298.flammability;
   if(p.kind==='book')return 1;
   if(isProstheticItem273(p.item))return .7;

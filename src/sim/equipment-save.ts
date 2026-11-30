@@ -1,3 +1,4 @@
+import {NEUROTRAINER_FACTS_400} from './neurotrainers-400.ts';
 import {isGun342} from './guns-342.ts';
 import {isSchema272OrLater} from './schema-compatibility-257.ts';
 import {isSpearItem272} from './spear-content-272.ts';
@@ -18,6 +19,7 @@ export function validEquipmentShape(p:Record<string,unknown>,version:number):boo
   // V267 can exchange two90-tick plates; a vest+duster replacement takes138.
   // Older envelopes retain their132/60 bounds. validateApparel still checks
   // the exact captured duration against the versioned compatible wardrobe.
+  if(record(t)&&t.action==='use-neurotrainer')return version>=400&&Object.keys(t).every(k=>['itemId','action','progress'].includes(k))&&id(t.itemId)&&typeof t.progress==='number'&&Number.isInteger(t.progress)&&t.progress>=0&&t.progress<NEUROTRAINER_FACTS_400.useTicks;
   if(record(t)&&(t.action==='wear'||t.action==='remove'))return version>=63&&Object.keys(t).every(k=>['itemId','action','progress','duration',...(version>=90?['automatic']:[])].includes(k))&&id(t.itemId)&&id(t.duration)&&Number(t.duration)<=(version>=267?180:version>=241?132:60)&&typeof t.progress==='number'&&Number.isInteger(t.progress)&&t.progress>=0&&t.progress<Number(t.duration)
     &&(t.automatic===undefined||version>=90&&t.automatic===true);
   return record(t)&&Object.keys(t).every(k=>['itemId','action','progress','automatic'].includes(k))&&id(t.itemId)
@@ -43,7 +45,7 @@ export function validateEquipment(world:World):string[] {
     if(p.droppedWeaponId!==undefined&&(weapon||!world.piles.some(i=>i.id===p.droppedWeaponId&&i.kind==='weapon'&&i.owner.type==='ground')))errors.push('Invalid remembered weapon.');
     if(!t)continue;
     const pile=world.piles.find(i=>i.id===t.itemId);
-    if(equipmentReason(world,p,pile,t.action,true)||(t.action==='equip'||t.action==='wear')&&reservedSource(world,t.itemId)>1)errors.push('Invalid equipment target or reservation.');
+    if(equipmentReason(world,p,pile,t.action,true)||(t.action!=='drop'&&t.action!=='remove')&&reservedSource(world,t.itemId)>1)errors.push('Invalid equipment target or reservation.');
     if(p.need||p.haul||p.cooking||p.rescue||p.tend||p.ward||p.feed||p.recreation.task||p.jobId!==null)errors.push('Equipment conflicts with another activity.');
     if(t.automatic?p.orders.active!==null:p.orders.active!=='equipment')errors.push('Equipment order intent mismatch.');
     if(t.action==='equip'?p.state!=='moving':t.progress>0?(p.state!=='working'||p.moveCooldown>0||p.path.length):p.state!=='moving')errors.push('Invalid equipment phase.');

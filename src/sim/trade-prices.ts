@@ -1,3 +1,4 @@
+import {isNeurotrainer400} from './neurotrainers-400.ts';
 import {isStudyBookItem391,validBookState391,NOVEL_MAX_HIT_POINTS_295} from './book-state-295.ts';
 import {isProstheticItem273} from './prosthetic-content-273.ts';
 import {isNewApparelTrade279} from './apparel-trade-279.ts';
@@ -43,7 +44,7 @@ export function pileMarketValue(pile:Pick<MaterialPile,'item'|'weapon'|'apparel'
     if(tainted327(pile,version))value*=TAINTED_VALUE_FACTOR_327;
     if(entry.healthAffectsPrice)value*=tradeHealthFactor(hitPoints/entry.maxHitPoints);
   }
-  if(pile.item==='ai-core'){const damage=pile.damage??0;if(!Number.isInteger(damage)||damage<0||damage>=100)return undefined;if(entry.healthAffectsPrice)value*=tradeHealthFactor((100-damage)/100);}
+  if(pile.item==='ai-core'||isNeurotrainer400(pile.item)){const damage=pile.damage??0;if(!Number.isInteger(damage)||damage<0||damage>=entry.maxHitPoints)return undefined;if(entry.healthAffectsPrice)value*=tradeHealthFactor((entry.maxHitPoints-damage)/entry.maxHitPoints);}
   if(isProstheticItem273(pile.item)&&entry.healthAffectsPrice)value*=tradeHealthFactor((entry.maxHitPoints-(pile.damage??0))/entry.maxHitPoints);
   if(pile.item==='thrumbo-horn'){if(!pile.weapon||pile.weapon.quality!=='normal'||pile.weapon.hitPoints<1||pile.weapon.hitPoints>150)return undefined;value*=tradeHealthFactor(pile.weapon.hitPoints/150);}
   return value>200?roundTradeSilver(value/5)*5:value;

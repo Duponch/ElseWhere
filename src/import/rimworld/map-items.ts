@@ -1,3 +1,4 @@
+import {NEUROTRAINER_SKILLS_400} from '../../sim/neurotrainers-400.ts';
 /** Item family (stacks on the ground, in shelves and in inventories), the
  * stuff (material) family and apparel/weapons with their stuff and quality. */
 import {exact,adapt,drop,STONES,stoneId,type DefMapping} from './mapping.ts';
@@ -16,6 +17,7 @@ const items:Record<string,Item>={
  WoodLog:i('wood'),Steel:i('steel'),Plasteel:i('plasteel'),Uranium:i('uranium'),Jade:i('jade'),Gold:i('gold'),Silver:i('silver'),
  ComponentIndustrial:i('component'),ComponentSpacer:i('advanced-component'),Chemfuel:i('chemfuel'),Neutroamine:i('neutroamine'),
  Penoxycyline:i('penoxycyline'),MedicineHerbal:i('herbal-medicine'),MedicineIndustrial:i('medicine'),MedicineUltratech:i('glitterworld-medicine'),
+ ...Object.fromEntries(Object.entries(NEUROTRAINER_SKILLS_400).map(([core,skill])=>[`Neurotrainer_${core}`,i(`neurotrainer-${skill}`)])),
  Shell_HighExplosive:i('shell-high-explosive'),Shell_Incendiary:i('shell-incendiary'),AIPersonaCore:i('ai-core'),Wort:i('wort'),Beer:i('beer'),
  SimpleProstheticLeg:i('prosthetic-leg'),SimpleProstheticArm:i('prosthetic-arm'),
  Cloth:i('cloth'),DevilstrandCloth:i('devilstrand'),Leather_Plain:i('plainleather'),Leather_Light:i('light-leather'),Leather_Dog:i('dog-leather'),
@@ -57,8 +59,6 @@ const items:Record<string,Item>={
  UnfinishedArmor:ix('Ouvrage inachevé : type et travail à résoudre pendant la conversion.'),
  UnfinishedHealthItemProsthetic:ix('Ouvrage inachevé : non importé.'),Silver_Stack:ix('Absent.'),
 };
-for(const skill of ['Animals','Artistic','Construction','Cooking','Crafting','Intellectual','Medicine','Melee','Mining','Plants','Shooting','Social'])
- items['Neurotrainer_'+skill]=ix('Neuroformateur : artefact d’apprentissage absent.');
 for(const stone of STONES){items[`Blocks${stone}`]=i(`${stoneId(stone)}-blocks` as ItemId);items[`Chunk${stone}`]=i(`${stoneId(stone)}-chunk` as ItemId);}
 items.ChunkSlagSteel=i('slag-steel-chunk');items.ChunkMechanoidSlag=ia('slag-steel-chunk','Scories mécanoïdes : deviennent des scories d’acier.');
 // Meat (the game shares some meats between related animals).
@@ -130,7 +130,7 @@ export const APPAREL_MAP:Readonly<Record<string,DefMapping<ApparelSpec>>>={
  Apparel_FlakVest:exact({item:'flak-vest'}),Apparel_FlakPants:exact({item:'flak-pants'}),Apparel_AdvancedHelmet:exact({item:'flak-helmet'}),
  Apparel_ArmorRecon:exact({item:'recon-armor'}),Apparel_ArmorHelmetRecon:exact({item:'recon-helmet'}),
  Apparel_FlakJacket:adapt({item:'flak-vest'},'Veste pare-éclats : devient un gilet pare-éclats.'),
- Apparel_Robe:drop('Robe : absente.'),Apparel_Cape:drop('Cape : absente.'),Apparel_TribalHeaddress:drop('Coiffe tribale : absente.'),
+ Apparel_Robe:drop('Robe : absente.'),Apparel_Cape:drop('Cape : absente.'),Apparel_TribalHeaddress:exact({family:'tribal-headdress'}),
  Apparel_FirefoampopPack:drop('Sac de mousse anti-incendie : absent.'),Apparel_PsychicInsanityLance:drop('Artefact psychique : absent.'),Apparel_PsychicShockLance:drop('Artefact psychique : absent.'),
  Apparel_ShieldBelt:exact({item:'shield-belt'}),Apparel_SmokepopBelt:drop('Ceinture fumigène : absente.'),
  Apparel_WarVeil:drop('Voile de guerre : absent.'),Apparel_WarMask:drop('Masque de guerre : absent.'),Apparel_Gunlink:drop('Gunlink : absent.'),

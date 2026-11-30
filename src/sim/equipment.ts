@@ -1,5 +1,9 @@
+import {isNeurotrainer400,neurotrainerSkill400,newTrainableSkill400,NEUROTRAINER_FACTS_400} from './neurotrainers-400.ts';
+import {learnDirectSkill} from './skills.ts';
+import {neutralLossPlan} from './destruction-losses.ts';
+import {isColonist} from './affiliation.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
-import {pileById} from './pile-identity-directory.ts';
+import {pileById,filterPileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {orderedTargetClaimed378} from './order-types.ts';
 import {isLongswordItem270} from './longsword-content-270.ts';
@@ -7,12 +11,12 @@ import {isSpearItem272} from './spear-content-272.ts';
 import {isMaceItem269} from './mace-content-269.ts';
 import { apparelDuration } from './apparel-rules.ts';
 import { allowedAreaReason,allowedAreaWorkAllowed } from './allowed-area-state.ts';
-import { violentWorkRefusal } from './colonist-backgrounds.ts';
+import { backgroundSkillRefusal,violentWorkRefusal } from './colonist-backgrounds.ts';
 import { apparelReason,processApparel } from './apparel.ts';
 import { equippedWeapon,weaponLabel,type EquipmentAction,type EquipmentCommand } from './equipment-rules.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
 import { carrierOf } from './rescue-state.ts';
-import { reservedSource } from './materials.ts';
+import { refreshStock,reservedSource } from './materials.ts';
 import { groundCapacity,nearbyGround } from './ground-placement.ts';
 import { adjacent,blockedCells,reachableCells,routeToJob,type Reachability } from './pathfinding.ts';
 import { planCommandDrops,releaseWork } from './work-release.ts';
@@ -27,6 +31,14 @@ export function equipmentReason(world:World,pawn:Pawn,pile:MaterialPile|undefine
   if(carrierOf(world,pawn.id)||pawn.equipmentDropPending||pawn.interruptedCargo)return 'Ce colon doit d’abord être libre de son portage.';
   if(pawn.collapsePending||world.restRules==='legacy'&&pawn.rest===0)return 'Ce colon doit récupérer de son épuisement.';
   if(action==='wear'||action==='remove')return apparelReason(world,pawn,pile,action,accepted);
+  if(action==='use-neurotrainer'){
+    if(!isColonist(pawn))return 'Seuls les colons peuvent recevoir cet ordre.';
+    if(world.schemaVersion<400||!pile||pile.owner.type!=='ground'||!isNeurotrainer400(pile.item))return 'Neurotrainer introuvable.';
+    if(backgroundSkillRefusal(pawn,neurotrainerSkill400(pile.item)))return 'Ce colon ne peut pas exercer cette compétence.';
+    if(accepted&&pile.forbidden)return 'Ce neurotrainer est interdit.';
+    if(orderedTargetClaimed378(world,'pile',pile.id,pawn.id)||reservedSource(world,pile.id,pawn.id)>0)return 'Ce neurotrainer est déjà réservé.';
+    return;
+  }
   if(!pile||pile.kind!=='weapon'||world.schemaVersion<269&&isMaceItem269(pile.item)||world.schemaVersion<270&&isLongswordItem270(pile.item)||world.schemaVersion<272&&isSpearItem272(pile.item))return 'Arme introuvable.';
   if(action==='drop')return pile.owner.type==='equipment'&&pile.owner.pawnId===pawn.id?undefined:'Cette arme n’est pas équipée par ce colon.';
   const violence=violentWorkRefusal(pawn);if(violence)return violence;
@@ -66,15 +78,16 @@ export function applyEquipment(world:World,command:EquipmentCommand):CommandResu
   }
   const pawn=world.pawns.find(p=>p.id===command.pawnId);if(!pawn)return fail('Colon introuvable.');
   if(command.type==='forget-weapon'){delete pawn.droppedWeaponId;return {ok:true};}
-  if(!['equip','drop','wear','remove'].includes(command.action)||typeof command.queue!=='boolean')return fail('Ordre d’équipement invalide.');
+  if(!['equip','drop','wear','remove','use-neurotrainer'].includes(command.action)||typeof command.queue!=='boolean')return fail('Ordre d’équipement invalide.');
   if(command.queue)return fail('La file d’équipement n’est pas encore disponible.');
   const pile=pileById(world,command.itemId),reason=equipmentOrderReason(world,pawn,pile,command.action);if(reason)return fail(reason);
-  const path=(command.action==='equip'||command.action==='wear')&&pile!.owner.type==='ground'?routeToJob(world,pile!.owner,reachableCells(world,pawn,blockedCells(world),new Set()),true):[];
+  const path=(command.action!=='drop'&&command.action!=='remove')&&pile!.owner.type==='ground'?routeToJob(world,pile!.owner,reachableCells(world,pawn,blockedCells(world),new Set()),true):[];
   if(!path)return fail('Aucun chemin praticable vers cet objet.');
   const drops=planCommandDrops(world,command);if(!drops||!releaseWork(world,pawn,drops))return fail('Pas de place pour déposer la cargaison.');
   clearQueuedOrders(world,pawn);delete pawn.priorityWork;releaseDraftForOrder346(world,pawn);
   if(command.action==='equip')delete markPileContentWrite379(pile!.weapon!).forbidden;
   if(command.action==='wear')delete markPileContentWrite379(pile!.apparel!).forbidden;
+  if(command.action==='use-neurotrainer')delete markPileContentWrite379(pile!).forbidden;
   const duration=command.action==='wear'||command.action==='remove'?apparelDuration(world,pawn,pile!,command.action):undefined;
   begin(pawn,pile!.id,command.action,path,false,duration);return {ok:true};
 }
@@ -111,6 +124,23 @@ export function processEquipment(world:World,pawn:Pawn,context:NeedContext):void
   const pile=pileById(world,task.itemId);
   if(!allowedAreaWorkAllowed(world,pawn)||equipmentReason(world,pawn,pile,task.action,true)){release(world,pawn);return;}
   if(task.action==='wear'||task.action==='remove'){processApparel(world,pawn,pile!,context);return;}
+  if(task.action==='use-neurotrainer'){
+    const target=pile!.owner as Cell;
+    if((pawn.x!==target.x||pawn.z!==target.z)&&!adjacent(pawn,target)){
+      if(task.progress>0)release(world,pawn);else context.move(target,false);
+      return;
+    }
+    pawn.path=[];pawn.state='working';task.progress++;
+    if(task.progress<NEUROTRAINER_FACTS_400.useTicks)return;
+    const item=pile!.item;if(!isNeurotrainer400(item)){release(world,pawn);return;}
+    const losses=neutralLossPlan(world,{items:{[item]:1}});
+    if(!losses){release(world,pawn);return;}
+    const skill=neurotrainerSkill400(item),record=pawn.skills[skill]??=newTrainableSkill400();
+    learnDirectSkill(record,NEUROTRAINER_FACTS_400.experience);
+    world.piles=filterPileEntries(world.piles,p=>p!==pile);world.destroyed=losses;
+    refreshStock(world);announce(world,`${pawn.name} a utilisé un neurotrainer (niveau ${record.level}).`);
+    release(world,pawn);return;
+  }
   if(task.action==='equip'){
     const cell=pile!.owner as Cell;
     if((pawn.x!==cell.x||pawn.z!==cell.z)&&!adjacent(pawn,cell)){context.move(cell,false);return;}

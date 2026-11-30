@@ -1,3 +1,4 @@
+import {isNeurotrainer400} from './neurotrainers-400.ts';
 import {isOrdinaryApparel279} from './apparel-trade-279.ts';
 import {APPAREL_TRADE_MATERIAL_VALUES_279} from './apparel-trade-279.ts';
 import {isSmithingApparel267} from './smithing-apparel-267.ts';
@@ -49,6 +50,7 @@ const clothing338=(item:ItemId):boolean=>isOrdinaryApparel279(item)||isSmithingA
  * of a BuyExpensiveSimple item. */
 export function orbitalWillTrade338(kind:OrbitalKind,item:ItemId,side:'buy'|'sell',version=Number.MAX_SAFE_INTEGER):boolean {
  if(version>=398&&drugStockCategory398(item))return item!=='ambrosia'||side==='sell';
+ if(isNeurotrainer400(item))return version>=400&&(kind==='exotic'||side==='sell');
  if(item==='chocolate')return version>=394&&kind==='bulk';
  if(item==='textbook'||item==='schematic')return version>=391&&(kind==='bulk'||kind==='exotic');
  if(version>=383&&(kind==='bulk'&&Object.hasOwn(APPAREL_TRADE_MATERIAL_VALUES_279,item)||kind==='exotic'&&item==='hyperweave'))return true;

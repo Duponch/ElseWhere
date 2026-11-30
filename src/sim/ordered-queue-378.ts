@@ -50,7 +50,7 @@ export function isOrderedCommand378(v:unknown):v is OrderedCommand378 {
   const field=t.type==='pile'?'pileId':['job','clear','clear-sow'].includes(String(t.type))?'jobId':['fuel','turret','furniture'].includes(String(t.type))?'structureId':undefined;
   return !!field&&keys(t,['type',field])&&id(t[field]);
  }
- if(c.type==='order-equipment')return keys(c,['type','pawnId','itemId','action','queue'])&&id(c.itemId)&&c.queue===false&&['equip','drop','wear','remove'].includes(String(c.action));
+ if(c.type==='order-equipment')return keys(c,['type','pawnId','itemId','action','queue'])&&id(c.itemId)&&c.queue===false&&['equip','drop','wear','remove','use-neurotrainer'].includes(String(c.action));
  if(c.type==='order-animal-378')return keys(c,['type','pawnId','animalId','action','queue'])&&id(c.animalId)&&c.queue===false&&['hunt','tame','slaughter'].includes(String(c.action));
  if(c.type==='order-bury')return keys(c,['type','pawnId','bodyPawnId','queue'],['graveId'])&&id(c.bodyPawnId)&&c.queue===false&&(!Object.hasOwn(c,'graveId')||id(c.graveId));
  if(c.type==='clean-room')return keys(c,['type','pawnId','x','z'])&&Number.isSafeInteger(c.x)&&Number(c.x)>=0&&Number.isSafeInteger(c.z)&&Number(c.z)>=0;
@@ -72,7 +72,7 @@ export function validOrderedQueuePawn378(raw:unknown,version:number):boolean {
  if(!descriptor.enumerable||!Object.hasOwn(descriptor,'value'))return false;
  if(version<378||!dense(descriptor.value)||!p.orderedQueue378!.length||p.orderedQueue378!.length+(p.orders?.queue?.length??0)+(p.draft?.queue?.length??0)>MAX_QUEUED_ORDERS)return false;
  if(!isColonist(p)||p.prisoner||['dead','downed'].includes(p.state)||p.health?.death||p.cryptosleepHeldAt271!==undefined||p.shipCryptosleepHeldAt277!==undefined)return false;
- return p.orderedQueue378!.every(c=>isOrderedCommand378(c)&&orderedCommandPawnId378(c)===p.id);
+ return p.orderedQueue378!.every(c=>isOrderedCommand378(c)&&(version>=400||c.type!=='order-equipment'||c.action!=='use-neurotrainer')&&orderedCommandPawnId378(c)===p.id);
 }
 export function validateOrderedQueues378(w:World,version:number):string[] {
  const errors:string[]=[];

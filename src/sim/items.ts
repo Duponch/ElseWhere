@@ -1,7 +1,8 @@
 import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,type CoreDrug395} from './core-drugs-395.ts';
 import {PROSTHETIC_ITEM_DEFINITIONS_273} from './prosthetic-content-273.ts';
 import {SHELL_ITEM_DEFINITIONS_357} from './ied-traps-357.ts';
-import { CLOTH_MASK_ITEM_DEFINITIONS,GARMENT_ITEM_DEFINITIONS312,HAT_ITEM_DEFINITIONS353,HOOD_ITEM_DEFINITIONS_399,DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358,SPECIAL_APPAREL_ITEM_DEFINITIONS_383 } from './apparel-definitions.ts';
+import {NEUROTRAINER_DEFINITIONS_400} from './neurotrainers-400.ts';
+import { CLOTH_MASK_ITEM_DEFINITIONS,GARMENT_ITEM_DEFINITIONS312,HAT_ITEM_DEFINITIONS353,HOOD_ITEM_DEFINITIONS_399,TRIBAL_HEADDRESS_ITEM_DEFINITIONS_400,DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358,SPECIAL_APPAREL_ITEM_DEFINITIONS_383 } from './apparel-definitions.ts';
 import {SPECIAL_FABRIC_ITEM_DEFINITIONS_383} from './special-textiles-383.ts';
 import { DEVILSTRAND_FABRIC_358 } from './devilstrand-358.ts';
 import {SPEAR_ITEM_DEFINITIONS_272} from './spear-content-272.ts';
@@ -31,6 +32,7 @@ export type MechCorpseItem=typeof MECH_CORPSE_ITEMS[number];
 export const ITEM_DEFINITIONS = Object.freeze({
   ambrosia:Object.freeze({label:'Ambroisie',kind:'drug',stackLimit:150,nutrition:20,maxIngest:1,color:0xbf9860}),
   dye:Object.freeze({label:'Teinture',kind:'dye',stackLimit:75,nutrition:0,maxIngest:0,color:0x858cae}),
+  ...NEUROTRAINER_DEFINITIONS_400,
   'ai-core':Object.freeze({label:'Cœur d’IA',kind:'ai-core',stackLimit:1,nutrition:0,maxIngest:0,color:0x8ba3a5}),
   novel:Object.freeze({label:'Roman',kind:'book',stackLimit:1,nutrition:0,maxIngest:0,color:0x7e9f8b}),
   textbook:Object.freeze({label:'Manuel',kind:'book',stackLimit:1,nutrition:0,maxIngest:0,color:0x7e9f8b}),
@@ -177,7 +179,7 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'survival-meal': Object.freeze({ label: 'Repas de survie', kind: 'food', stackLimit: 10, nutrition: 90, maxIngest: 1, color: 0xc7b96b }),
   'legacy-portion': Object.freeze({ label: 'Portion historique', kind: 'food', stackLimit: 75, nutrition: 35, maxIngest: 1, color: 0xba745a }),
   // Schema 353: Core cowboy and bowler hats in every tailoring material.
-  ...HAT_ITEM_DEFINITIONS353,...HOOD_ITEM_DEFINITIONS_399,
+  ...HAT_ITEM_DEFINITIONS353,...HOOD_ITEM_DEFINITIONS_399,...TRIBAL_HEADDRESS_ITEM_DEFINITIONS_400,
   'unfinished-hood':Object.freeze({label:'Capuche inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   ...CLOTH_MASK_ITEM_DEFINITIONS,
   // Schema 358: Core DevilstrandCloth (Textiles, stack 75) and its garments.

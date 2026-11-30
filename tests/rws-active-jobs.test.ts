@@ -25,7 +25,9 @@ function context(count=1):ImportContext{
 const raw=(ctx:ImportContext,c:Cell)=>`(${c.x},0,${ctx.w.height-1-c.z})`;
 
 it('migrates a 399 colony by changing only the schema number',()=>{
- const save=serializeWorld(context().w);
+ const w=context().w;
+ for(const policy of w.apparelPolicies??[])policy.allowedItems=policy.allowedItems.filter(item=>!item.endsWith('-tribal-headdress'));
+ const save=serializeWorld(w);
  const old=save.replace('"schemaVersion":400','"schemaVersion":399');
  expect(old).not.toBe(save);
  expect(serializeWorld(deserializeWorld(old))).toBe(save);
@@ -110,7 +112,7 @@ it('retains actual paid work during a meal bill when the source ingredients are 
 });
 
 it('returns to the local station with the paid recipe work intact and moves the actual loose ingredients',()=>{
- const ctx=context(),w=ctx.w,p=w.pawns[0]!,station=fixtureBuilding(w,'campfire',17,16);
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,station:Structure=fixtureBuilding(w,'campfire',17,16);
  p.priorities.cook=1;
  const bill=newCookingBill(w.nextId++,'simple-meal');bill.destination='drop';station.bills=[bill];
  ctx.thingIds.set('Bill_CookMealSimple_1',bill.id);ctx.thingIds.set('Fire1',station.id);
@@ -130,7 +132,7 @@ it('returns to the local station with the paid recipe work intact and moves the 
 });
 
 it('uses the stack actually carried in a bill, including when Core retains a larger count',()=>{
- const ctx=context(),w=ctx.w,p=w.pawns[0]!,station=fixtureBuilding(w,'campfire',17,16);
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,station:Structure=fixtureBuilding(w,'campfire',17,16);
  p.priorities.cook=1;p.interruptedCargo=true;
  const bill=newCookingBill(w.nextId++,'simple-meal');station.bills=[bill];
  ctx.thingIds.set('Bill_CookMealSimple_1',bill.id);ctx.thingIds.set('Fire1',station.id);
@@ -150,7 +152,7 @@ it('restores a real awake medical rest in its original bed without creating a fi
 
 it('resumes both a sleeping medical patient in bed and a ground sleeper on the shorter driver',()=>{
  const ctx=context(2),w=ctx.w,[patient,sleeper]=w.pawns;
- const bed=fixtureBuilding(w,'hospital-bed',17,16);bed.material='steel';bed.medical=true;
+ const bed:Structure=fixtureBuilding(w,'hospital-bed',17,16);bed.material='steel';bed.medical=true;
  ctx.thingIds.set('Bed1',bed.id);Object.assign(patient!,{x:bed.x,z:bed.z});
  patient!.priorities.patient=1;patient!.priorities.bedrest=1;
  controlledInjury(w,patient!,'torso',10,'bruise');

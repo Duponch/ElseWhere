@@ -1,9 +1,10 @@
+import {NEUROTRAINER_ITEMS_400} from './neurotrainers-400.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {freshRot} from './food-preservation.ts';
 import {ITEM_DEFINITIONS,type ItemId} from './items.ts';
 import {APPAREL} from './apparel-definitions.ts';
 import {APPAREL_TRADE_MATERIAL_VALUES_279} from './apparel-trade-279.ts';
-import {exoticHyperweaveStock383} from './textile-stock-383.ts';
+import {exoticHyperweaveStock383,exoticStock400} from './textile-stock-383.ts';
 import {tradeCatalogueEntry} from './trade-catalogue.ts';
 import {drawDrugStock398,drugStockCategory398} from './drug-stock-398.ts';
 import {curve320} from './population-intent-320.ts';
@@ -229,7 +230,11 @@ export function generateCaravanStock332(seed:number,pawnId:number,nextId:number,
       }
     }
   }
-  if(version>=383&&kind==='outlander-exotic')add('hyperweave',exoticHyperweaveStock383(()=>random(state),false));
+  if(version>=383&&kind==='outlander-exotic'){
+    const exotic=version>=400?exoticStock400(()=>random(state),false):undefined;
+    add('hyperweave',exotic?.hyperweave??exoticHyperweaveStock383(()=>random(state),false));
+    for(const {item,quantity} of exotic?.trainers??[])add(item,quantity);
+  }
   if(version>=397&&kind==='outlander-exotic')add('luciferium',integer(state,7,25));
   if(version>=398&&kind==='outlander-slaver')for(const {item,quantity} of drawDrugStock398(()=>random(state),2,4,600,1000))add(item,quantity);
   return {piles,nextId,rng:state.rng};
@@ -249,6 +254,7 @@ export function caravanDealsIn332(kind:CaravanTraderKind332,version=Number.MAX_S
   if(version>=383&&kind==='outlander-bulk')for(const item of Object.keys(APPAREL_TRADE_MATERIAL_VALUES_279) as ItemId[])items.add(item);
   if(version>=383&&kind==='outlander-exotic')items.add('hyperweave');
   if(version>=397&&kind==='outlander-exotic')items.add('luciferium');
+  if(version>=400&&kind==='outlander-exotic')for(const item of NEUROTRAINER_ITEMS_400)items.add(item);
   if(version>=398&&(kind==='outlander-slaver'||kind==='outlander-bulk'))
     for(const item of Object.keys(ITEM_DEFINITIONS) as ItemId[])if(drugStockCategory398(item))items.add(item);
   set=Object.freeze(items) as ReadonlySet<ItemId>;DEALS.set(key,set);return set;

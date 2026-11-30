@@ -1,3 +1,4 @@
+import {isTribalHeaddress400} from './apparel-definitions.ts';
 import {isCoreDrug395,coreDrugInVersion395} from './core-drugs-395.ts';
 import {isEggBoxSchema374} from './egg-box-state-374.ts';
 import {isGun342} from './guns-342.ts';
@@ -25,6 +26,7 @@ import {validMaterialPermission256} from './material-permission-256.ts';
 import {isIedSchema357,isShellItem357,SHELL_FACTS_357} from './ied-traps-357.ts';
 import {heldDuckInventoryClock256} from './duck-held-item-clock-256.ts';
 import {validEggPile256} from './animal-egg-save-v256.ts';
+import {isNeurotrainer400} from './neurotrainers-400.ts';
 import {isFutureEcologyItem256,unavailableEcologyItem} from './cave-products-256.ts';
 import {validTreePileShape} from './tree-transfer-save.ts';
 import {validOriginalTreeResource} from './tree-transfer-resource-save.ts';
@@ -66,7 +68,8 @@ export function validatePileRecordShape(item:Record<string,unknown>,world:Pick<W
  if(!isIedSchema357(version)&&(isShellItem357(item.item)||item.kind==='shell'))return ['Future mortar shell.'];
  if(version<316&&(item.item==='short-bow'||item.item==='unfinished-bow'))return ['Future short bow catalogue.'];
  if(version<326&&(item.item==='recurve-bow'||item.item==='greatbow'))return ['Future recurve or great bow catalogue.'];
-  if(version<399&&(item.item==='pila'||item.item==='unfinished-hood'||String(item.item).endsWith('-hood')))return ['Future pila catalogue.'];
+  if(version<400&&(isNeurotrainer400(item.item)||item.kind==='neurotrainer'||isTribalHeaddress400(item.item)))return ['Future schema400 catalogue.'];
+ if(version<399&&(item.item==='pila'||item.item==='unfinished-hood'||String(item.item).endsWith('-hood')))return ['Future pila catalogue.'];
  if(version<340&&(item.item==='autopistol'||item.item==='machine-pistol'))return ['Future autopistol or machine pistol catalogue.'];
  if(version<342&&isGun342(item.item))return ['Future gas-operated or precision gun catalogue.'];
  if(version<322&&item.item==='pump-shotgun')return ['Future pump shotgun catalogue.'];
@@ -110,7 +113,7 @@ if(version<79&&['hare-corpse','hare-meat','light-leather'].includes(String(item.
 if(!validUnfinishedShape(item,version)||!validGunWorkShape(item,version)||!validFlakWorkShape(item,version)||!validComponentWorkShape(item,version))errors.push('Invalid unfinished item.');
 if(!validApparelShape(item,version))errors.push('Invalid apparel state for schema.');
 if(!validWeaponShape(item,version))errors.push('Invalid weapon state for schema.');
-if (!oneOf(item.kind, ['wood', 'food', ...(version>=382?['dye']:[]), ...(isIedSchema357(version)?['shell']:[]), ...(isSchema298OrLater(version)?['ai-core']:[]), ...((version===295||(version===296||isCorePhysicalSchema297(version)))?['book']:[]), ...(isSchema273OrLater(version)?['prosthesis']:[]), ...(version>=265?['wort','beer']:[]), ...(isPenoxycyline337(version)?['drug']:[]), ...(version>=256?['jade']:[]), ...(version>=241?['uranium']:[]), ...(version>=235?['plant']:[]), ...(version>=218?['chemfuel']:[]), ...(version>=206?['neutroamine']:[]), ...(version>=28?['chunk']:[]), ...(version>=29?['steel']:[]),...(version>=123?['gold','plasteel','advanced-component']:[]), ...(version>=32?['blocks']:[]), ...(version>=41?['component']:[]), ...(version>=51?['medicine']:[]), ...(version>=52?['weapon']:[]), ...(version>=63?['apparel']:[]), ...(version>=71?['textile']:[]), ...(version>=72?['unfinished']:[]),...(version>=79?['corpse']:[]),...(version>=194?['mech-corpse']:[]),...(version>=88?['silver']:[])]) || !integer(item.quantity, 1, version>=395&&isCoreDrug395(item.item)?150:version>=382&&item.item==='ambrosia'?150:isPenoxycyline337(version)&&item.item==='penoxycyline'?ITEM_DEFINITIONS.penoxycyline.stackLimit:isIedSchema357(version)&&isShellItem357(item.item)?SHELL_FACTS_357.stackLimit:version>=227&&item.item==='hay'?200:version>=218&&item.item==='chemfuel'?150:version>=206&&item.item==='neutroamine'?150:version>=256&&isFutureEcologyItem256(item.item)&&item.kind==='textile'?100:version>=120&&item.item==='muffalo-wool'?100:version>=88&&item.item==='silver'||version>=123&&item.item==='gold'?500:MAX_STACK) || !record(item.owner)) errors.push('Invalid material pile.');
+if (!oneOf(item.kind, ['wood', 'food', ...(version>=400?['neurotrainer']:[]), ...(version>=382?['dye']:[]), ...(isIedSchema357(version)?['shell']:[]), ...(isSchema298OrLater(version)?['ai-core']:[]), ...((version===295||(version===296||isCorePhysicalSchema297(version)))?['book']:[]), ...(isSchema273OrLater(version)?['prosthesis']:[]), ...(version>=265?['wort','beer']:[]), ...(isPenoxycyline337(version)?['drug']:[]), ...(version>=256?['jade']:[]), ...(version>=241?['uranium']:[]), ...(version>=235?['plant']:[]), ...(version>=218?['chemfuel']:[]), ...(version>=206?['neutroamine']:[]), ...(version>=28?['chunk']:[]), ...(version>=29?['steel']:[]),...(version>=123?['gold','plasteel','advanced-component']:[]), ...(version>=32?['blocks']:[]), ...(version>=41?['component']:[]), ...(version>=51?['medicine']:[]), ...(version>=52?['weapon']:[]), ...(version>=63?['apparel']:[]), ...(version>=71?['textile']:[]), ...(version>=72?['unfinished']:[]),...(version>=79?['corpse']:[]),...(version>=194?['mech-corpse']:[]),...(version>=88?['silver']:[])]) || !integer(item.quantity, 1, version>=395&&isCoreDrug395(item.item)?150:version>=382&&item.item==='ambrosia'?150:isPenoxycyline337(version)&&item.item==='penoxycyline'?ITEM_DEFINITIONS.penoxycyline.stackLimit:isIedSchema357(version)&&isShellItem357(item.item)?SHELL_FACTS_357.stackLimit:version>=227&&item.item==='hay'?200:version>=218&&item.item==='chemfuel'?150:version>=206&&item.item==='neutroamine'?150:version>=256&&isFutureEcologyItem256(item.item)&&item.kind==='textile'?100:version>=120&&item.item==='muffalo-wool'?100:version>=88&&item.item==='silver'||version>=123&&item.item==='gold'?500:MAX_STACK) || !record(item.owner)) errors.push('Invalid material pile.');
 else {
   if (version >= 5) {
     if (typeof item.item !== 'string' || !Object.hasOwn(ITEM_DEFINITIONS, item.item)) errors.push('Unknown item definition.');
