@@ -15,6 +15,7 @@ import { blockedCells,reachableCells,routeToCell } from '../src/sim/pathfinding.
 import { releaseWork } from '../src/sim/work-release.ts';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import { validNutrientPasteTransport } from '../src/sim/nutrient-paste-save.ts';
 import { createMedicalRecord } from '../src/sim/injury-state.ts';
 import { resolveUnarmoredMelee } from '../src/sim/melee-impact.ts';
@@ -177,8 +178,17 @@ test('a survivable Blunt impact can pause collect beyond five ticks, save the re
   expect(w.piles.find(i=>i.id===mealId)).toMatchObject({item:'nutrient-paste-meal',quantity:1,owner:{type:'pawn',pawnId:p.id}});
   expect(validateWorld(w)).toEqual([]);const restored=deserializeWorld(serializeWorld(w));expect(restored).toEqual(w);
   const received=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,6)));
-  expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(w);
-  stepWorld(w,2);stepWorld(restored,2);expect(restored).toEqual(w);expect(p.need?.kind==='eat'&&p.need.phase).toBe('ingest');
+  expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(campaignPresentation(w));
+  const stunEnd=p.stun!.untilCore;
+  expect(stunEnd-p.stun!.sinceCore).toBe(120);
+  while((w.tick+1)*10<stunEnd){
+    stepWorld(w);stepWorld(restored);expect(restored).toEqual(w);
+    expect(p.need?.kind==='eat'&&p.need.phase).toBe('collect');
+  }
+  for(let i=0;i<2&&p.need?.kind==='eat'&&p.need.phase==='collect';i++){
+    stepWorld(w);stepWorld(restored);expect(restored).toEqual(w);
+  }
+  expect(p.need?.kind==='eat'&&p.need.phase).toBe('ingest');
   expect(count(w,'rice')).toBe(6);expect(count(w,'nutrient-paste-meal')).toBe(1);expect(p.need?.kind==='eat'&&p.need.carryPileId).toBe(mealId);
 });
 
