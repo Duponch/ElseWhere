@@ -1,6 +1,10 @@
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld } from '../src/sim/engine';
-import { withoutFoodCrops,withMigratedBasic } from './scenarios/legacy-skills';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {numberOnlyWorld} from './scenarios/old-schema';
+import {initializeDeclaredFixtureTick297} from './scenarios/initial-core-clock-v492';
+import {createDeteriorationState} from '../src/sim/deterioration-content';
 import { createScenarioWorld } from '../src/sim/new-game';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization';
 import { moodTarget,moodThoughts } from '../src/sim/mood';
@@ -75,8 +79,10 @@ test('adventure difficulty changes colonist mood target and delayed infection ac
 });
 
 test('Cassandra opportunities use fixed windows, survive saves and skip impossible raids without postponement or resource creation',()=>{
-  const world=raidFixture();world.tick=INTRO_RAID_TICK-1;advanceRaids(world);expect(world.raids!.serial).toBe(0);
-  world.tick++;advanceRaids(world);expect(world.raids!.active!.startedAt).toBe(INTRO_RAID_TICK);
+  const world=raidFixture();initializeDeclaredFixtureTick297(world,INTRO_RAID_TICK-1);
+  world.deterioration=createDeteriorationState(world.seed,world.tick);
+  advanceRaids(world);expect(world.raids!.serial).toBe(0);
+  stepWorld(world);expect(world.raids!.active!.startedAt).toBe(INTRO_RAID_TICK);
   const enemy=world.pawns.find(p=>p.raid)!;expect(atMapEdge(world,enemy)).toBe(true);
   const agenda=structuredClone(world.raids!.cassandra),copy=deserializeWorld(serializeWorld(world));
   stepWorld(world,120);stepWorld(copy,120);expect(copy).toEqual(world);expect(validateWorld(world)).toEqual([]);
@@ -91,8 +97,13 @@ test('Cassandra opportunities use fixed windows, survive saves and skip impossib
   expect(blocked.raids!.nextCheck).toBeGreaterThanOrEqual(CASSANDRA_CYCLE_START);
   const next=blocked.raids!.nextCheck;blocked.tick++;advanceRaids(blocked);expect(blocked.raids!.nextCheck).toBe(next);
 
-  const occupied=raidFixture();occupied.tick=INTRO_RAID_TICK;advanceRaids(occupied);
+  // Before schema 341 an already occupied storyteller ticket is suppressed.
+  const occupied=raidFixture();Object.assign(occupied,{schemaVersion:340,tick:INTRO_RAID_TICK});advanceRaids(occupied);
   const memberIds=[...occupied.raids!.active!.members],due=occupied.raids!.cassandra!.pending[0]!;
+  const staging=occupied.raids!.active!.stage330!;
+  expect(staging).toBeDefined();
+  occupied.tick=Math.ceil(staging.untilCore/10);advanceRaids(occupied);
+  expect(staging.endedAtCore).toBe(occupied.tick*10);
   occupied.tick=due;advanceRaids(occupied);
   expect(occupied.raids!.serial).toBe(1);expect(occupied.raids!.active!.members).toEqual(memberIds);
   expect(occupied.raids!.cassandra!.pending[0]).toBeGreaterThan(due);
@@ -144,20 +155,13 @@ test('Cassandra next opportunity follows its exact anchored window, including ga
 
 test('V81 migration is strictly neutral and rejects future profile/calendar injection; malformed current choices cannot enter a session',()=>{
   const world=createScenarioWorld(42,32,'survivors');stepWorld(world,35);
-  const old=withoutFoodCrops({...structuredClone(world),schemaVersion:81});
-  for(const pawn of old.pawns)delete pawn.background;
-  if(old.arrivals?.pending){delete old.arrivals.pending.background;delete old.arrivals.pending.age;}
-  delete old.climate;delete old.weather;delete old.fires;delete old.wind;
-  // These prospective calendars were not stored in an authentic V81 payload.
-  delete old.rainElectrical;delete old.miscIncidents;delete old.smallIncidents;delete old.worldIncidents;
-  for(const plant of old.resources)delete plant.plantLife;
-  for(const animal of old.wildlife?.animals??[])delete (animal as Partial<typeof animal>).ageTicks;
-  const restored=deserializeWorld(JSON.stringify(old));
-  const expected=withMigratedBasic({...old,schemaVersion:SCHEMA_VERSION});
-  for(const animal of expected.wildlife?.animals??[])animal.ageTicks=adultAgeTicks(animal.species);
-  expect(restored).toEqual(expected);expect(restored.gameProfile).toBeUndefined();
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-game-profile-81.json.gz',import.meta.url))).toString();
+  const old=JSON.parse(raw),restored=deserializeWorld(raw);
+  expect(old.schemaVersion).toBe(81);expect(restored.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(restored).toEqual(numberOnlyWorld(old));expect(restored.gameProfile).toBeUndefined();
+  for(const animal of restored.wildlife?.animals??[])expect(animal.ageTicks).toBe(adultAgeTicks(animal.species));
   for(const mutate of [(w:any)=>w.gameProfile=crashlandedProfile(),(w:any)=>w.scenario.id='crashlanded',(w:any)=>w.raids.profile='cassandra-raids-v1',(w:any)=>w.pawns[0].priorities.basic=3]) {
-    const bad=structuredClone(old);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/version 81/);
+    const bad=structuredClone(old);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/^(Invalid version 81 save|Invalid historical save):/);
   }
   const current=createScenarioWorld(42,32,'crashlanded');
   for(const mutate of [(w:any)=>delete w.gameProfile,(w:any)=>w.gameProfile.difficulty='peaceful',(w:any)=>w.gameProfile.other=true,
