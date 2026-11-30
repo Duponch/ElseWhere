@@ -31,6 +31,7 @@ import {beginHumanThreatCandidates379} from './human-threat-candidates-379.ts';
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {recordMovementMotionCandidates379} from './core-motion-publication-receipt-379.ts';
 import {bombRefugeTakesTravel,trackBombDangerSources} from './bomb-danger-sources.ts';
+import {beginFleeCowering} from './threats.ts';
 
 /** No needs, work production or autonomous planner is run at the physical rate. */
 export function createCoreMovement297(world:World){
@@ -122,8 +123,11 @@ export function createCoreMovement297(world:World){
     else if(roperHeld377(world,pawn,core))continue;
     else {const next=pawn.path[0];if(next&&canStep(world,pawn,next,grid(),CIVIL_TRANSIT_BLOCKERS,captureStructureNavigation(world))&&startTravel(world,pawn,next,readLight,undefined,false,true)){
      shiftActorPath297(pawn.path);
-     // Spending the last edge of a successful pursuit frees its next search.
-     if(!pawn.path.length&&pawn.melee)pawn.planCooldown=0;
+     if(!pawn.path.length){
+      // Pursuit may search again after arrival. A fleeing civilian cowers first.
+      if(pawn.melee)pawn.planCooldown=0;
+      if(pawn.flee)beginFleeCowering(pawn,pawn.flee);
+     }
     }}
     if(m!==pawn.motion||x!==pawn.x||z!==pawn.z){if(!changed.includes(pawn.id))changed.push(pawn.id);keepMotion(pawn.id);touchPassengers(pawn);changedCells=true;}
    }}finally{closeThreatCandidates();}

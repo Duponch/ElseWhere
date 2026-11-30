@@ -81,6 +81,9 @@ function planEscape(world:World,pawn:Pawn,hostiles:LivingTarget[],blocked:Uint8A
   for(const {cell} of candidates)if(reach.has(cell.z*world.width+cell.x)){const path=routeToCell(world,cell,reach);if(path)return path.length?path:undefined;}
   return;
 }
+export function beginFleeCowering(pawn:Pawn,flee:FleeState):void {
+  flee.until=Math.ceil(pawn.motion!.end)+120;
+}
 export function processFlee(world:World,pawn:Pawn,context:Context,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):void {
   const flee=pawn.flee!;
   if(pawn.hostilityResponse!==undefined||pawn.draft){delete pawn.flee;pawn.path=[];return;}
@@ -104,8 +107,11 @@ export function processFlee(world:World,pawn:Pawn,context:Context,getBlocked:Nav
   const next=pawn.path[0];
   if(next) {
     if(!canStep(world,pawn,next,getBlocked(),EMPTY)){pawn.path=[];pawn.planCooldown=20;return;}
-    pawn.state='moving';if(startTravel(world,pawn,next,getLight))shiftActorPath297(pawn.path);
-    if(!pawn.path.length)flee.until=Math.ceil(pawn.motion?.end??world.tick)+120;
+    pawn.state='moving';
+    if(startTravel(world,pawn,next,getLight)){
+      shiftActorPath297(pawn.path);
+      if(!pawn.path.length)beginFleeCowering(pawn,flee);
+    }
     return;
   }
   pawn.state='idle';retryInterruptedCargo(world,pawn);
