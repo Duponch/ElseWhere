@@ -1,3 +1,4 @@
+import {isFirearmRecipe401} from './firearms-401.ts';
 import {isDrugRecipe395,drugRecipeInVersion395} from './core-drugs-395.ts';
 import {isGun342,isGunRecipe342} from './guns-342.ts';
 import {isBlowbackGun340} from './blowback-340.ts';
@@ -77,6 +78,7 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   if(recipe==='make-emp-launcher'&&version<208)return false;
   if(recipe==='make-pump-shotgun'&&version<322)return false;
   if((recipe==='make-autopistol'||recipe==='make-machine-pistol')&&version<340)return false;
+  if(isFirearmRecipe401(recipe)&&version<401)return false;
   if(isGunRecipe342(recipe)&&version<342)return false;
   if(recipe==='make-flak-pants'&&!isFlakPantsSchema375(version))return false;
   if(!value||typeof value!=='object'||Array.isArray(value))return false;

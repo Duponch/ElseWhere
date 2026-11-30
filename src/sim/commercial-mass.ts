@@ -1,3 +1,4 @@
+import {FIREARMS_401,isFirearm401} from './firearms-401.ts';
 import {isNeurotrainer400,NEUROTRAINER_FACTS_400} from './neurotrainers-400.ts';
 import {CORE_DRUGS_395,isCoreDrug395} from './core-drugs-395.ts';
 import {isPenoxycyline337} from './penoxycyline-337.ts';
@@ -39,6 +40,7 @@ const TEXTILE=Object.freeze({tribalwear:500,shirt:300,pants:500,duster:2000,park
 export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSION):number|undefined {
   if(isSpecialTextileMaterial383(item))return version>=(item==='thrumbofur'?382:383)?SPECIAL_TEXTILE_FACTS_383[item].massGrams:undefined;
   if(version<383&&isSpecialApparel383(item))return undefined;
+  if(isFirearm401(item))return version>=401?FIREARMS_401[item].massGrams:undefined;
   if(isNeurotrainer400(item))return version>=400?NEUROTRAINER_FACTS_400.massGrams:undefined;
   if(item==='ai-core')return isSchema298OrLater(version)?2000:undefined;
   if(item==='textbook'||item==='schematic')return version>=391?500:undefined;

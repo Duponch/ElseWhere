@@ -1,3 +1,4 @@
+import {isFirearm401} from './firearms-401.ts';
 import {isTribalHeaddress400} from './apparel-definitions.ts';
 import {isCoreDrug395,coreDrugInVersion395} from './core-drugs-395.ts';
 import {isEggBoxSchema374} from './egg-box-state-374.ts';
@@ -68,7 +69,8 @@ export function validatePileRecordShape(item:Record<string,unknown>,world:Pick<W
  if(!isIedSchema357(version)&&(isShellItem357(item.item)||item.kind==='shell'))return ['Future mortar shell.'];
  if(version<316&&(item.item==='short-bow'||item.item==='unfinished-bow'))return ['Future short bow catalogue.'];
  if(version<326&&(item.item==='recurve-bow'||item.item==='greatbow'))return ['Future recurve or great bow catalogue.'];
-  if(version<400&&(isNeurotrainer400(item.item)||item.kind==='neurotrainer'||isTribalHeaddress400(item.item)||item.item==='unfinished-tribal-headdress'))return ['Future schema400 catalogue.'];
+  if(version<401&&isFirearm401(item.item))return ['Future firearm catalogue.'];
+ if(version<400&&(isNeurotrainer400(item.item)||item.kind==='neurotrainer'||isTribalHeaddress400(item.item)||item.item==='unfinished-tribal-headdress'))return ['Future schema400 catalogue.'];
  if(version<399&&(item.item==='pila'||item.item==='unfinished-hood'||String(item.item).endsWith('-hood')))return ['Future pila catalogue.'];
  if(version<340&&(item.item==='autopistol'||item.item==='machine-pistol'))return ['Future autopistol or machine pistol catalogue.'];
  if(version<342&&isGun342(item.item))return ['Future gas-operated or precision gun catalogue.'];

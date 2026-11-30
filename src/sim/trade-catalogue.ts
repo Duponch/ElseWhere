@@ -1,3 +1,4 @@
+import {FIREARM_ITEMS_401,FIREARMS_401} from './firearms-401.ts';
 import {NEUROTRAINER_FACTS_400,NEUROTRAINER_ITEMS_400} from './neurotrainers-400.ts';
 import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395} from './core-drugs-395.ts';
 import {SHORT_BOW_BASE_VALUE_316} from './short-bow-316.ts';
@@ -30,6 +31,7 @@ function gear(baseMarketValue:number,maxHitPoints:number,visitorHandles:boolean,
 }
 export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>>>=Object.freeze({
   ...Object.fromEntries(Object.entries(APPAREL_TRADE_MATERIAL_VALUES_279).map(([material,price])=>[material,value(price,false)])),
+  ...Object.fromEntries(FIREARM_ITEMS_401.map(item=>[item,gear(FIREARMS_401[item].baseValue,100,true,true)])),
   ...Object.fromEntries(NEUROTRAINER_ITEMS_400.map(item=>[item,value(NEUROTRAINER_FACTS_400.marketValue,false,{healthAffectsPrice:true,maxHitPoints:NEUROTRAINER_FACTS_400.maxHitPoints})])),
   'ai-core':value(4000,false,{healthAffectsPrice:true,maxHitPoints:100,playerCanBuy:false,playerCanSell:true}),
   novel:gear(160,60,false),

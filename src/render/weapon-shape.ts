@@ -194,4 +194,32 @@ const spearVisuals272=new Map(SPEAR_ITEMS_272.map(item=>[item,{item,equipment:sp
 // silhouette until a sparse, equipped-only render owner can be added without
 // increasing every pawn geometry/shader with a rarely held weapon.
 const hornVisual382={item:'thrumbo-horn',equipment:3,cargo:71,dye:-5,parts:THRUMBO_HORN_PARTS} as const;
-export const weaponVisual=(item:string|undefined)=>item==='thrumbo-horn'?hornVisual382:item==='pila'?spearVisuals272.get('wood-spear'):isSpearItem272(item)?spearVisuals272.get(item):isLongswordItem270(item)?longswordVisuals270.get(item):isMaceItem269(item)?maceVisuals269.get(item):WEAPON_VISUALS.find(v=>v.item===item);
+// Worn and carried variants use existing rig and cargo geometry. Ground boxes
+// retain each new weapon's own outline without adding resident pawn vertices.
+const firearmVisuals401={
+ 'charge-rifle':{item:'charge-rifle',equipment:17,cargo:195,dye:ASSAULT_RIFLE_DYE342,parts:[
+  {size:[.51,.14,.09],center:[.07,.045,0],color:0x6e8f8a},
+  {size:[.29,.06,.066],center:[.43,.061,0],color:0x425758},
+  {size:[.27,.09,.064],center:[-.28,.021,0],color:0x58675c},
+  {size:[.105,.16,.07],center:[.045,-.08,0],color:0x395351},
+  {size:[.22,.028,.066],center:[.19,.131,0],color:0xa4bfaf},
+ ]},
+ 'charge-lance':{item:'charge-lance',equipment:18,cargo:196,dye:SNIPER_RIFLE_DYE342,parts:[
+  {size:[.45,.14,.09],center:[.05,.036,0],color:0x6a7f89},
+  {size:[.54,.051,.055],center:[.48,.055,0],color:0x627986},
+  {size:[.27,.12,.07],center:[-.30,.023,0],color:0x465768},
+  {size:[.32,.05,.09],center:[.409,.098,0],color:0xa4babf},
+  {size:[.065,.11,.063],center:[-.12,-.056,0],color:0x3b4b59},
+ ]},
+ minigun:{item:'minigun',equipment:16,cargo:194,dye:LMG_DYE342,parts:[
+  {size:[.36,.17,.18],center:[-.09,.053,0],color:0x616c60},
+  {size:[.50,.05,.05],center:[.30,.104,0],color:0x44544e},
+  {size:[.49,.05,.05],center:[.30,.038,-.055],color:0x4f6057},
+  {size:[.49,.05,.05],center:[.30,.038,.055],color:0x4f6057},
+  {size:[.064,.165,.168],center:[.49,.06,0],color:0x5e6b62},
+  {size:[.17,.12,.13],center:[-.15,-.074,0],color:0x3c4c46},
+ ]},
+} as const;
+const weaponVisualByItem=new Map<string,typeof WEAPON_VISUALS[number]|typeof firearmVisuals401[keyof typeof firearmVisuals401]>(
+ [...WEAPON_VISUALS,...Object.values(firearmVisuals401)].map(visual=>[visual.item,visual]));
+export const weaponVisual=(item:string|undefined)=>item==='thrumbo-horn'?hornVisual382:item==='pila'?spearVisuals272.get('wood-spear'):isSpearItem272(item)?spearVisuals272.get(item):isLongswordItem270(item)?longswordVisuals270.get(item):isMaceItem269(item)?maceVisuals269.get(item):item===undefined?undefined:weaponVisualByItem.get(item);

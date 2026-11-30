@@ -1,3 +1,4 @@
+import {MINIGUN_MOVE_OFFSET_401} from './firearms-401.ts';
 import {isCoreDrug395} from './core-drugs-395.ts';
 import {APPAREL} from './apparel-definitions.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -140,7 +141,10 @@ function add(e:Entry,piles:readonly MaterialPile[],from:number):void {
         if(definition)wornOffsets.set(owner.pawnId,(wornOffsets.get(owner.pawnId)??0)+definition.moveOffset);else undefinedWorn.add(owner.pawnId);
       }
     }else if(owner.type==='equipment'){
-      if(Number.isInteger(owner.pawnId)&&!equipment.has(owner.pawnId))equipment.set(owner.pawnId,p);
+      if(Number.isInteger(owner.pawnId)&&!equipment.has(owner.pawnId)){
+        equipment.set(owner.pawnId,p);
+        if(p.item==='minigun'&&version>=401)wornOffsets.set(owner.pawnId,(wornOffsets.get(owner.pawnId)??0)+MINIGUN_MOVE_OFFSET_401);
+      }
     }
   }
 }

@@ -1,3 +1,4 @@
+import {isFirearmRecipe401,type GunMaterial} from './firearms-401.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import {isGunRecipe342} from './guns-342.ts';
 import { allowedAreaAllows,allowedAreaWorkAllowed } from './allowed-area-state.ts';
@@ -6,7 +7,7 @@ import { groundCapacity, planGroundPlacement } from './ground-placement.ts';
 import { healthRandom } from './health.ts';
 import { addMaterial, refreshStock } from './materials.ts';
 import { isCookingOrder } from './order-types.ts';
-import { GUN_REQUIREMENTS, isGunRecipe, productionWorkTotal, type GunRecipe } from './production-recipes.ts';
+import { GUN_MATERIALS,gunQuota, isGunRecipe, productionWorkTotal, type GunRecipe } from './production-recipes.ts';
 import { releaseAssignments } from './work-release.ts';
 import type { Cell, CommandResult, MaterialPile, Pawn, World } from './types.ts';
 
@@ -14,12 +15,12 @@ export interface GunWork {
   recipe:GunRecipe;
   authorId:number;
   progress:number;
-  parts:{item:'steel'|'component';quantity:number}[];
+  parts:{item:GunMaterial;quantity:number}[];
   billId?:number;
 }
 
-const materials=['steel','component'] as const;
-type GunMaterial=typeof materials[number];
+const materials=GUN_MATERIALS;
+const emptyParts=():Record<GunMaterial,number>=>({steel:0,component:0,plasteel:0,'advanced-component':0});
 const record=(value:unknown):value is Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const integer=(value:unknown,min=0,max=Number.MAX_SAFE_INTEGER):boolean=>Number.isSafeInteger(value)&&Number(value)>=min&&Number(value)<=max;
 
@@ -34,7 +35,7 @@ export function beginGunWork(world:World,pawn:Pawn):MaterialPile|null {
     existing.gunWork.billId=task.billId;
     return existing;
   }
-  const required=GUN_REQUIREMENTS[recipe],totals={steel:0,component:0},used=new Map<number,{item:GunMaterial;quantity:number}>();
+  const totals=emptyParts(),used=new Map<number,{item:GunMaterial;quantity:number}>();
   if(!task.ingredients.length)return null;
   for(const ingredient of task.ingredients){
     if(ingredient.stage!=='placed'||!materials.includes(ingredient.item as GunMaterial)||!integer(ingredient.quantity,1))return null;
@@ -43,7 +44,7 @@ export function beginGunWork(world:World,pawn:Pawn):MaterialPile|null {
     totals[item]+=ingredient.quantity;
     const previous=used.get(pile.id);used.set(pile.id,{item,quantity:(previous?.quantity??0)+ingredient.quantity});
   }
-  if(totals.steel!==required.steel||totals.component!==required.component||[...used].some(([id,part])=>world.piles.find(p=>p.id===id)!.quantity<part.quantity))return null;
+  if(materials.some(item=>totals[item]!==gunQuota(recipe,item))||[...used].some(([id,part])=>world.piles.find(p=>p.id===id)!.quantity<part.quantity))return null;
   const parts:GunWork['parts']=[...used.values()].map(part=>({...part}));
   const piles=world.piles.map(p=>used.has(p.id)?{...p,quantity:p.quantity-used.get(p.id)!.quantity}:p).filter(p=>p.quantity>0);
   if(piles.length>=32768||!Number.isSafeInteger(world.nextId+1))return null;
@@ -63,7 +64,7 @@ export function beginGunWork(world:World,pawn:Pawn):MaterialPile|null {
 export function cancelGunWork(world:World,itemId:number):CommandResult {
   const pile=world.piles.find(p=>p.id===itemId);
   if(pile?.item!=='unfinished-gun'||!pile.gunWork||pile.owner.type!=='ground')return {ok:false,code:'missing-target',reason:'Arme inachevée introuvable au sol.'};
-  const random={rng:world.rng},refund:{steel:number;component:number}={steel:0,component:0};
+  const random={rng:world.rng},refund=emptyParts();
   for(const part of pile.gunWork.parts){
     const raw=part.quantity*.75,whole=Math.floor(raw);
     refund[part.item]+=whole+(raw>whole&&healthRandom(random)<raw-whole?1:0);
@@ -97,15 +98,15 @@ export function detachMissingGunBills(world:World):void {
 export function validGunWorkShape(p:Record<string,unknown>,version:number):boolean {
   if(p.item!=='unfinished-gun')return p.gunWork===undefined;
   const work=p.gunWork,owner=p.owner;
-  if(version<101||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!['ground','pawn'].includes(String(owner.type))||!record(work)||!isGunRecipe(work.recipe)||version<208&&work.recipe==='make-emp-launcher'||version<322&&work.recipe==='make-pump-shotgun'||version<340&&(work.recipe==='make-autopistol'||work.recipe==='make-machine-pistol')||version<342&&isGunRecipe342(work.recipe))return false;
-  const recipe=work.recipe,required=GUN_REQUIREMENTS[recipe];
+  if(version<101||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!['ground','pawn'].includes(String(owner.type))||!record(work)||!isGunRecipe(work.recipe)||version<208&&work.recipe==='make-emp-launcher'||version<322&&work.recipe==='make-pump-shotgun'||version<340&&(work.recipe==='make-autopistol'||work.recipe==='make-machine-pistol')||version<342&&isGunRecipe342(work.recipe)||version<401&&isFirearmRecipe401(work.recipe))return false;
+  const recipe=work.recipe;
   if(Object.keys(work).some(k=>!['recipe','authorId','progress','parts','billId'].includes(k))||!integer(work.authorId,1)||!integer(work.progress,0,productionWorkTotal(recipe))||work.billId!==undefined&&!integer(work.billId,1)||!Array.isArray(work.parts)||work.parts.length<2||work.parts.length>63)return false;
-  const totals={steel:0,component:0};
+  const totals=emptyParts();
   for(const part of work.parts){
     if(!record(part)||Object.keys(part).some(k=>!['item','quantity'].includes(k))||!materials.includes(part.item as GunMaterial)||!integer(part.quantity,1,75))return false;
     totals[part.item as GunMaterial]+=part.quantity as number;
   }
-  return totals.steel===required.steel&&totals.component===required.component;
+  return materials.every(item=>totals[item]===gunQuota(recipe,item));
 }
 
 export function validateGunWorks(world:World,version:number):string[] {

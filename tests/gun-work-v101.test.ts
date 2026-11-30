@@ -49,7 +49,7 @@ test.each(['make-revolver','make-bolt-action-rifle'] as const)('%s consumes both
 test('cancellation rounds each source part separately and refunds steel and components without changing textile state',()=>{
   const {world,pawn}=staged(),work=beginGunWork(world,pawn)!;
   const random={rng:world.rng},refund={steel:0,component:0};
-  for(const part of work.gunWork!.parts){const raw=part.quantity*.75,whole=Math.floor(raw);refund[part.item]+=whole+(raw>whole&&healthRandom(random)<raw-whole?1:0);}
+  for(const part of work.gunWork!.parts){const raw=part.quantity*.75,whole=Math.floor(raw);refund[part.item as keyof typeof refund]+=whole+(raw>whole&&healthRandom(random)<raw-whole?1:0);}
   expect(cancelGunWork(world,work.id)).toEqual({ok:true});
   expect(world.piles.filter(p=>p.item==='unfinished-gun')).toEqual([]);
   for(const item of ['steel','component'] as const)expect(world.piles.filter(p=>p.item===item).reduce((n,p)=>n+p.quantity,0)).toBe(refund[item]);
@@ -65,7 +65,7 @@ test('transport fragments from one source pile become one incorporated part for 
   const work=beginGunWork(world,pawn)!;
   expect(work.gunWork!.parts).toEqual([{item:'steel',quantity:20},{item:'steel',quantity:10},{item:'component',quantity:2}]);
   const random={rng:world.rng},expected={steel:0,component:0};
-  for(const part of work.gunWork!.parts){const raw=part.quantity*.75,whole=Math.floor(raw);expected[part.item]+=whole+(raw>whole&&healthRandom(random)<raw-whole?1:0);}
+  for(const part of work.gunWork!.parts){const raw=part.quantity*.75,whole=Math.floor(raw);expected[part.item as keyof typeof expected]+=whole+(raw>whole&&healthRandom(random)<raw-whole?1:0);}
   expect(cancelGunWork(world,work.id)).toEqual({ok:true});
   expect(world.piles.filter(p=>p.item==='steel').reduce((n,p)=>n+p.quantity,0)).toBe(expected.steel);
   expect(world.piles.filter(p=>p.item==='component').reduce((n,p)=>n+p.quantity,0)).toBe(expected.component);

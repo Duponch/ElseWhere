@@ -1,3 +1,4 @@
+import {FIREARM_ITEMS_401,FIREARMS_401,type Firearm401} from './firearms-401.ts';
 import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,type CoreDrug395} from './core-drugs-395.ts';
 import {PROSTHETIC_ITEM_DEFINITIONS_273} from './prosthetic-content-273.ts';
 import {SHELL_ITEM_DEFINITIONS_357} from './ied-traps-357.ts';
@@ -125,6 +126,7 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'heavy-smg':Object.freeze({label:GUNS_FACTS_342['heavy-smg'].label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:GUNS_FACTS_342['heavy-smg'].color}),
   lmg:Object.freeze({label:GUNS_FACTS_342.lmg.label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:GUNS_FACTS_342.lmg.color}),
   'assault-rifle':Object.freeze({label:GUNS_FACTS_342['assault-rifle'].label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:GUNS_FACTS_342['assault-rifle'].color}),
+  ...Object.fromEntries(FIREARM_ITEMS_401.map(item=>[item,Object.freeze({label:FIREARMS_401[item].label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:FIREARMS_401[item].color})])) as Record<Firearm401,Readonly<{label:string;kind:'weapon';stackLimit:1;nutrition:0;maxIngest:0;color:number}>>,
   'sniper-rifle':Object.freeze({label:GUNS_FACTS_342['sniper-rifle'].label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:GUNS_FACTS_342['sniper-rifle'].color}),
   'short-bow':Object.freeze({label:'Arc court',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:SHORT_BOW_COLOR_316}),
   'recurve-bow':Object.freeze({label:'Arc recourbé',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:BOW_FACTS_326['recurve-bow'].color}),

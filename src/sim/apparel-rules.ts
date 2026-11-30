@@ -1,3 +1,4 @@
+import {MINIGUN_MOVE_OFFSET_401} from './firearms-401.ts';
 import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {pileIndex,pileIndexMismatch,verifyPileIndex} from './pile-index.ts';
 import {APPAREL,APPAREL_MATERIALS,APPAREL_FAMILIES,HAT_FAMILIES353,CLOTH_MASK_MATERIALS,type ClothMaskItem,type ApparelMaterial,type ApparelFamily,type ApparelItem,type ApparelDefinition} from './apparel-definitions.ts';
@@ -85,7 +86,10 @@ export function apparelMoveFactor(world:World,pawn:Pawn):number {
   let offset=0;
   if(usable&&!verifyPileIndex)offset=index!.wornOffsets.get(pawn.id)??0;
   else{
-    for(const p of world.piles)if(p.owner.type==='apparel'&&p.owner.pawnId===pawn.id)offset+=apparelDefinition(p).moveOffset;
+    for(const p of world.piles){
+      if(p.owner.type==='apparel'&&p.owner.pawnId===pawn.id)offset+=apparelDefinition(p).moveOffset;
+      else if(p.owner.type==='equipment'&&p.owner.pawnId===pawn.id&&p.item==='minigun'&&world.schemaVersion>=401)offset+=MINIGUN_MOVE_OFFSET_401;
+    }
     if(usable&&(index!.wornOffsets.get(pawn.id)??0)!==offset)pileIndexMismatch('worn apparel offset');
   }
   return Math.max(.01,(4.6+offset)/4.6);

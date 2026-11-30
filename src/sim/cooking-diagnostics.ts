@@ -18,7 +18,7 @@ import {artWorkTotal,isArtRecipe} from './art-rules.ts';
 import { isAnimalCorpseItem } from './biome-items.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import { existingProductionAllowed,productionWorkerQualified } from './machining.ts';
-import { isBiofuelRecipe,BIOFUEL_ORGANIC_NUTRITION,biofuelNutrition,MEDICINE_REQUIREMENTS,validMedicineIngredients,ADVANCED_COMPONENT_REQUIREMENTS,isComponentRecipe,isFlakRecipe,isGunRecipe,flakRequirements,flakMaterials,GUN_REQUIREMENTS } from './production-recipes.ts';
+import { isBiofuelRecipe,BIOFUEL_ORGANIC_NUTRITION,biofuelNutrition,MEDICINE_REQUIREMENTS,validMedicineIngredients,ADVANCED_COMPONENT_REQUIREMENTS,isComponentRecipe,isFlakRecipe,isGunRecipe,flakRequirements,flakMaterials,GUN_REQUIREMENTS,GUN_MATERIALS,gunQuota } from './production-recipes.ts';
 import { foodStationUsable, usesCookingFuel } from './food-workstations.ts';
 import { corpseFresh } from './corpses.ts';
 import { ticksUntilRot } from './food-preservation.ts';
@@ -109,7 +109,7 @@ export function queryCookingBillStatus(world:World,station:Structure,bill:Cookin
     if(metals.component<r.component||metals.steel<r.steel||metals.plasteel<r.plasteel||metals.gold<r.gold)return {code:'missing-ingredients',reason:`Dans le rayon et les filtres : ${metals.component}/${r.component} composant · ${metals.steel}/${r.steel} acier · ${metals.plasteel}/${r.plasteel} plastacier · ${metals.gold}/${r.gold} or.`};
   }
   if(isProstheticRecipe273(bill.recipe)){const r=prostheticRequirements383(bill.recipe);if(PROSTHETIC_MATERIALS_383.some(item=>metals[item]<r[item]))return {code:'missing-ingredients',reason:`Dans le rayon et les filtres : ${PROSTHETIC_MATERIALS_383.filter(item=>r[item]>0).map(item=>`${metals[item]}/${r[item]} ${ITEM_DEFINITIONS[item].label.toLowerCase()}`).join(' · ')}.`};}
-  if(isGunRecipe(bill.recipe)){const r=GUN_REQUIREMENTS[bill.recipe];if(metals.steel<r.steel||metals.component<r.component)return {code:'missing-ingredients',reason:`Dans le rayon et les filtres : ${metals.steel}/${r.steel} acier · ${metals.component}/${r.component} composants.`};}
+  if(isGunRecipe(bill.recipe)){const r=GUN_REQUIREMENTS[bill.recipe],inputs=GUN_MATERIALS.filter(item=>r[item]);if(inputs.some(item=>metals[item]<r[item]!))return {code:'missing-ingredients',reason:`Dans le rayon et les filtres : ${inputs.map(item=>`${metals[item]}/${r[item]} ${ITEM_DEFINITIONS[item].label.toLowerCase()}`).join(' · ')}.`};}
   if(isFlakRecipe(bill.recipe)){
     const required:Partial<Record<string,number>>=flakRequirements(bill.recipe);
     const materials=flakMaterials(bill.recipe);

@@ -23,8 +23,8 @@ export const RESEARCH_MAP:Readonly<Record<string,DefMapping<ResearchProject>>>={
  TransportPod:none('Capsules de transport : absentes.'),ShieldBelt:r('shield-belts'),HeavyTurrets:none('Tourelles lourdes : absentes.'),
  Bionics:r('bionics'),SniperTurret:none('Tourelle de précision : absente.'),PsychoidBrewing:r('psychoid-brewing'),PsychiteRefining:r('psychite-refining'),
  WakeUpProduction:r('wake-up-production'),GoJuiceProduction:r('go-juice-production'),WatermillGenerator:none('Moulin à eau : absent.'),SmokepopBelt:none('Ceinture fumigène : absente.'),
- FlatscreenTelevision:none('Télévision à écran plat : absente.'),MoisturePump:none('Pompe à humidité : absente.'),MultibarrelWeapons:none('Armes multicanons : absentes.'),
- PoweredArmor:r('marine-armor'),ChargedShot:none('Tir chargé : absent.'),RocketswarmLauncher:none('Lance-roquettes : absent.'),
+ FlatscreenTelevision:none('Télévision à écran plat : absente.'),MoisturePump:none('Pompe à humidité : absente.'),MultibarrelWeapons:r('multibarrel-weapons'),
+ PoweredArmor:r('marine-armor'),ChargedShot:r('charged-shot'),RocketswarmLauncher:none('Lance-roquettes : absent.'),
  Mortar:none('Mortiers : absents.'),
 };
 /** Storage priority names → Elsewhere priority 1 … 5. */
