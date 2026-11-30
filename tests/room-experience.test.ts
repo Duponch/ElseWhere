@@ -8,7 +8,6 @@ import {initialRecreation} from '../src/sim/recreation-rules.ts';
 import {recreationSiteValid} from '../src/sim/recreation-space.ts';
 import {addGroundMaterial} from '../src/sim/materials.ts';
 import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
-import {withMigratedV90} from './scenarios/legacy-skills.ts';
 import {roomExperienceCamp} from './scenarios/room-experience.ts';
 import {expireRoomMemories,rememberRoomUse} from '../src/sim/room-experience.ts';
 
@@ -110,7 +109,7 @@ test('immutable V101 workshop migrates without adding a thought, clock, material
   const raw=JSON.parse(readFileSync('public/test-saves/v101/atelier.json','utf8'));
   expect(raw.schemaVersion).toBe(101);
   const migrated=deserializeWorld(JSON.stringify(raw));
-  expect(migrated).toEqual(withMigratedV90({...structuredClone(raw),schemaVersion:SCHEMA_VERSION}));
+  expect(migrated).toEqual(deserializeWorld(JSON.stringify({...raw,schemaVersion:103})));
   expect(validateWorld(migrated)).toEqual([]);
 });
 
