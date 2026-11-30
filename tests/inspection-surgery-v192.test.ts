@@ -20,7 +20,7 @@ test('all four directly infected limbs are choices; requesting only sends patien
   const {world,pawn}=patient(),before=JSON.stringify(world),actions={request:vi.fn(),cancel:vi.fn()};
   const view=healthSurgeryView(pawn,world);
   expect(view.choices.map(choice=>choice.part)).toEqual(limbs);expect(view.choices.every(choice=>choice.reason===undefined)).toBe(true);
-  expect(view.canCancel).toBe(false);expect(view.status).toContain('Aucune amputation');
+  expect(view.canCancel).toBe(false);expect(view.status).toBe('Aucune opération demandée.');
   for(const limb of limbs)expect(requestInspectedAmputation(pawn,limb,actions)).toBeUndefined();
   expect(actions.request.mock.calls).toEqual(limbs.map(part=>[pawn.id,part]));expect(actions.cancel).not.toHaveBeenCalled();
   expect(JSON.stringify(world)).toBe(before);expect(pawn.health!.missing).toEqual([]);expect(pawn.surgeryRequest).toBeUndefined();
