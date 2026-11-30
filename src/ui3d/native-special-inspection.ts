@@ -137,7 +137,8 @@ export function nativeClinicalConditionRows(health: MedicalRecord | undefined, s
     for (const [chemical, severity] of Object.entries(health.drugs395.tolerance ?? {}))
       rows.push(row('tolerance-'+chemical, 'Tolérance · '+chemical, percent(severity)));
     for (const [chemical, state] of Object.entries(health.drugs395.addictions ?? {}))
-      rows.push(row('addiction-'+chemical, (state.need<=Math.fround(.01)?'Sevrage':'Dépendance')+' · '+chemical, percent(state.severity)+' · besoin '+percent(state.need)));
+      rows.push(row('addiction-'+chemical, (state.need!==null&&state.need<=Math.fround(.01)?'Sevrage':'Dépendance')+' · '+chemical,
+        state.need===null?percent(state.severity):percent(state.severity)+' · besoin '+percent(state.need)));
     if ((health.drugs395.overdose??0)>=.5) rows.push(row('drug-overdose','Surdose',percent(health.drugs395.overdose!)));
   }
   if (health.penoxycyline337 && !health.death && health.penoxycyline337.untilCore > clock) rows.push(row('penoxycyline', 'Pénoxycyline', `${Math.round((health.penoxycyline337.untilCore - clock) / 2500)} h`, 'Immunité contre le paludisme, la maladie du sommeil et la peste : bloque les nouvelles infections, ne soigne pas une infection déjà présente.'));

@@ -168,6 +168,20 @@ it('preserves historical implants on a terminal human despite an independently l
  expect(p.health?.artificialParts).toContainEqual({kind:'bionic-heart',part:'heart',installedAt:deathTick-10});expect(p.health?.death).toBeDefined();
 });
 
+it('preserves terminal addictions without chemical needs and reads severity only from the owning hediff',()=>{
+ const save=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8')),c=convertRwsSave(save,{planet:false});
+ const ctx=new ImportContext(save,save.maps[0]!,c.world,new ImportNotes(),false),p=c.world.pawns[0]!,deathTick=c.world.tick-20,atCore=deathTick*10;
+ const node=parseXml(`<thing><healthTracker><healthState>Dead</healthState><hediffSet><hediffs>
+  <li Class="Hediff_Addiction"><def>LuciferiumAddiction</def><tickAdded>${atCore}</tickAdded><severity>1</severity></li>
+  <li Class="Hediff_Addiction"><def>WakeUpAddiction</def><tickAdded>${atCore}</tickAdded><severity>0.63</severity></li>
+  <li Class="Hediff_Injury"><def>Gunshot</def><part><body>Human</body><index>${HUMAN_PART_MAP.indexOf('torso')}</index></part><tickAdded>${atCore}</tickAdded><severity>11</severity></li>
+ </hediffs></hediffSet></healthTracker></thing>`);
+ expect(importTerminalHumanMedical(ctx,p,node,deathTick)).toBe(true);
+ expect(p.health?.drugs395?.addictions).toEqual({luciferium:{severity:1,need:null},'wake-up':{severity:Math.fround(.63),need:null}});
+ expect(p.health?.injuries[0]?.severity).toBe(11000);
+ expect(p.health?.death?.cause).toBe('unrecorded');
+});
+
 it('admits all nine bionics in the real orbital TechHediff slots without changing the old draw stream',()=>{
  const before=new Set<string>(),after=new Set<string>();for(let seed=1;seed<=300;seed++){const a={rng:seed},b={rng:seed};orbitalTechHediff338(a,382).forEach(item=>before.add(item));orbitalTechHediff338(b,383).forEach(item=>after.add(item));expect(a.rng).toBe(b.rng);}
  expect([...before].sort()).toEqual(['prosthetic-arm','prosthetic-leg']);for(const item of BIONIC_ITEMS_383)expect(after).toContain(item);

@@ -152,8 +152,13 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
     else if(def.endsWith('Tolerance')){((h.drugs395??={}).tolerance??={})[chemical]=f(severity);represented=true;}
     else if(def==='DrugOverdose'){(h.drugs395??={}).overdose=f(severity);represented=true;}
     else {
-     const need=savedCoreNeedLevel392(items(node,'needs/needs').find(n=>text(n,'def')===(chemical==='go-juice'?'Chemical_GoJuice':chemical==='smokeleaf'?'Chemical_Smokeleaf':chemical==='luciferium'?'Chemical_Luciferium':chemical==='wake-up'?'Chemical_WakeUp':'Chemical_Psychite')),w.schemaVersion);
-     if(need!==undefined){((h.drugs395??={}).addictions??={})[chemical]={severity:f(severity),need:f(need)};represented=true;}
+     const needNode=items(node,'needs/needs').find(n=>text(n,'def')===(chemical==='go-juice'?'Chemical_GoJuice':chemical==='smokeleaf'?'Chemical_Smokeleaf':chemical==='luciferium'?'Chemical_Luciferium':chemical==='wake-up'?'Chemical_WakeUp':'Chemical_Psychite'));
+     const need=savedCoreNeedLevel392(needNode,w.schemaVersion);
+     const absentOnDead=w.schemaVersion>=398&&options?.allowTerminal&&!needNode;
+     if(need!==undefined||absentOnDead){
+      ((h.drugs395??={}).addictions??={})[chemical]={severity:f(severity),need:need===undefined?null:f(need)};
+      represented=true;
+     }
      else why='Le niveau du besoin chimique est absent du dossier source.';
     }
    }else why='La sévérité source est absente ou dépasse la plage Core pour cette affection.';

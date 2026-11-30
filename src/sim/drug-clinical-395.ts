@@ -11,7 +11,8 @@ import type {MoodThought} from './mood.ts';
 
 const chemicals=['go-juice','psychite','smokeleaf','luciferium','wake-up'] as const;
 export type Chemical395=typeof chemicals[number];
-export interface Addiction395 {severity:number;need:number}
+/** A terminal dossier may retain a hediff with no chemical need. */
+export interface Addiction395 {severity:number;need:number|null}
 export interface DrugClinical395 {
   highs?:Partial<Record<CoreDrug395,number>>;
   tolerance?:Partial<Record<Chemical395,number>>;
@@ -25,7 +26,7 @@ const f=Math.fround;
 const unit=(value:number)=>Math.max(0,Math.min(1,f(value)));
 const effectiveTolerance=(state:DrugClinical395,chemical:Chemical395)=>chemical==='go-juice'?0:state.tolerance?.[chemical]??0;
 const addictionFactor=(tolerance:number)=>tolerance<=.5?1+tolerance*8:tolerance<=.8?5+(tolerance-.5)/.3*10:15;
-const withdrawal=(a:Addiction395|undefined)=>a!==undefined&&a.need<=f(.01);
+const withdrawal=(a:Addiction395|undefined)=>a?.need!=null&&a.need<=f(.01);
 const stage=(state:DrugClinical395)=>state.overdose??0;
 
 /** Called only after the physical ingestion consumed one unit. The need
@@ -39,7 +40,7 @@ export function ingestCoreDrug395(record:MedicalRecord,item:CoreDrug395,civilCor
     addiction={severity:.5,need:f(.8+random()*.2)};
     (state.addictions??={})[chemical]=addiction;
   }
-  if(addiction)addiction.need=unit(addiction.need+f(.9*factor/bodySize));
+  if(addiction?.need!=null)addiction.need=unit(addiction.need+f(.9*factor/bodySize));
   const highs=state.highs??={};
   highs[item]=unit((highs[item]??0)+f(def.high*factor));
   if(def.tolerance){
@@ -101,7 +102,7 @@ export function advanceCoreDrugs395(record:MedicalRecord,fromCore:number,toCore:
     if(state.addictions&&!needFrozen&&groupPawnInterval256(pawnId,civil,150,1)){
       for(const chemical of chemicals){
         const active=state.addictions[chemical];
-        if(active)active.need=unit(active.need-f(f((chemical==='luciferium'?.15:chemical==='go-juice'||chemical==='wake-up'?.333:.5)/60000)*150));
+        if(active?.need!=null)active.need=unit(active.need-f(f((chemical==='luciferium'?.15:chemical==='go-juice'||chemical==='wake-up'?.333:.5)/60000)*150));
       }
     }
     if(random&&(chronic||state.highs?.['wake-up'])&&groupPawnInterval256(pawnId,civil,60,1)){
@@ -172,7 +173,7 @@ export function validDrugClinical395(value:unknown,version:number,civilTick:numb
     switch(key){
       case 'highs':return validTable(v,(item,n)=>coreDrugInVersion395(item,version)&&finite(n,0,1)&&n>0);
       case 'tolerance':return validTable(v,(item,n)=>chemical(item,version)&&finite(n,0,1)&&n>0);
-      case 'addictions':return validTable(v,(item,a)=>chemical(item,version)&&data(a)&&Object.keys(a).length===2&&finite(a.severity,0,1)&&a.severity>0&&finite(a.need,0,1));
+      case 'addictions':return validTable(v,(item,a)=>chemical(item,version)&&data(a)&&Object.keys(a).length===2&&finite(a.severity,0,1)&&a.severity>0&&(finite(a.need,0,1)||version>=398&&a.need===null));
       case 'overdose':return finite(v,0,2)&&v>0;
       case 'luciferiumHealLeft397':return version>=397&&data(value.highs)&&value.highs.luciferium===1&&int(v,1,29*60000);
       case 'chemicalDamage397':return version>=397&&int(v,1,7);

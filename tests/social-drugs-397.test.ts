@@ -7,7 +7,7 @@ import {stationAccepts} from '../src/sim/production-recipes.ts';
 import {validDrugIngredients395} from '../src/sim/core-drugs-395.ts';
 import {researchCost} from '../src/sim/research.ts';
 import {deconstructionCamp,fixtureBuilding} from './scenarios/deconstruction.ts';
-import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
+import {asNumberOnly,asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
 import type {Structure,World} from '../src/sim/types.ts';
 import {generateCaravanStock332} from '../src/sim/trader-caravans-332.ts';
 import {groupPawnInterval256} from '../src/sim/group-core-cadence-256.ts';
@@ -22,6 +22,19 @@ function nextClinicalInterval(interval:number):number {
   while(!groupPawnInterval256(1,core,interval,1))core++;
   return core;
 }
+
+test('migrates schema 397 by number alone and rejects a future absent chemical need',()=>{
+  const w=deconstructionCamp();
+  const saved=serializeWorld(w);
+  expect(deserializeWorld(asOldSchema(saved,397))).toEqual(deserializeWorld(asNumberOnly(saved,397)));
+  const dormant={addictions:{luciferium:{severity:1,need:null}}};
+  expect(validDrugClinical395(dormant,397,0)).toBe(false);
+  expect(validDrugClinical395(dormant,398,0)).toBe(true);
+  expect(coreDrugModifiers395(dormant).painOffset).toBe(0);
+  w.pawns[0]!.health??=createMedicalRecord(w.tick);
+  w.pawns[0]!.health!.drugs395=dormant;
+  expect(()=>deserializeWorld(asOldSchema(serializeWorld(w),397))).toThrow(/version397/);
+});
 
 test('rolls a smokeleaf joint at a crafting spot and brews tea at the campfire',()=>{
   const w=deconstructionCamp(),pawn=w.pawns[0]!;
