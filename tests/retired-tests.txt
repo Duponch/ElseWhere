@@ -20,7 +20,6 @@ tests/apparel-trade-loop-v456.test.ts
 tests/art-production.test.ts
 tests/art-save.test.ts
 tests/art-trade.test.ts
-tests/attached-fx-live-root297.test.ts
 tests/aulnes-v381.test.ts
 tests/backgrounds-persistence-v210.test.ts
 tests/brewing-crop-v441.test.ts
@@ -75,7 +74,6 @@ tests/fine-bulk-production-v161.test.ts
 tests/fine-meal-production-v152.test.ts
 tests/fine-vegetarian-bulk-output-v162.test.ts
 tests/fine-vegetarian-bulk-persistence-v162.test.ts
-tests/fine-vegetarian-bulk-production-v162.test.ts
 tests/flak-helmet-migration-v141.test.ts
 tests/flashstorm-weather-v184.test.ts
 tests/flee-continuity-v198.test.ts
@@ -85,7 +83,6 @@ tests/foundations300-food-pending-engine300.test.ts
 tests/graphics-style-common-plants.test.ts
 tests/grass-full-capture-v228.test.ts
 tests/grass-resource-journal-v228.test.ts
-tests/greenhouse-flow-v189.test.ts
 tests/greenhouse-save-v189.test.ts
 tests/group-admission-late-social-v412.test.ts
 tests/group-admission-v412.test.ts
