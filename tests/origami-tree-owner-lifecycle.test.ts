@@ -5,7 +5,7 @@ import {afterEach,expect,it,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {TreeModels,type TreeModel} from '../src/render/models/TreeModels';
 import {TreeBakeOwner,type TreeBakeDemand} from '../src/render/origami/TreeBakeOwner';
-import type {GraphicsStyleContext} from '../src/render/graphics-style';
+import {GraphicsStyleContext} from '../src/render/graphics-style';
 import {DEFAULT_GRAPHICS_STYLE_PREFERENCES} from '../src/ui3d/native-preferences';
 import type {TreeRecipe,TreeRecipePreparation,TreeSpecies,TreePaintLease} from '../src/render/origami/baked/trees';
 const MiB=1024*1024,PAGE=2048*2048*4*(1+1/4+1/16+1/64);
@@ -28,12 +28,12 @@ vi.mock('../src/render/origami/baked/trees',async original=>{
 afterEach(()=>{seam.state=undefined;vi.restoreAllMocks();});
 function fixture(gpuBytes=512*MiB){
  const state:State={recipes:[],borrowed:[],preparations:[],recipeDisposed:[],prepDisposed:[],bakes:[],sourceTargets:[],arrayTargets:[],disposedTargets:new Set(),deferBake:0,entered:deferred(),gate:deferred(),readyCalled:0};seam.state=state;
- const library=new TreeModels(),owner=new TreeBakeOwner({cpuBytes:128*MiB,gpuBytes}),flags={paused:true,paint:true,cohort:true},graphics={preferences:{...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'origami',impasto:0,wear:0}} as GraphicsStyleContext;
+ const library=new TreeModels(),owner=new TreeBakeOwner({cpuBytes:128*MiB,gpuBytes}),flags={paused:true,paint:true,cohort:true},graphics=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'origami',impasto:0,wear:0});
  const paint:TreePaintLease={fingerprint:'TEST-existing-paint-epoch',isCurrent:()=>flags.paint,assertCurrent(){if(!flags.paint)throw Error('TEST independent paint epoch changed');},paint:{} as TreePaintLease['paint']};
  const renderer={initRenderTarget:vi.fn((target:THREE.RenderTarget)=>{state.arrayTargets.push(target);target.addEventListener('dispose',()=>state.disposedTargets.add(target));}),copyTextureToTexture:vi.fn()} as unknown as THREE.WebGPURenderer;
  const demand=(models:readonly TreeModel[],suffix=''):TreeBakeDemand=>({key:JSON.stringify(models.map(m=>m.key))+suffix,species:[],models,isCurrent:()=>flags.cohort});
  const current=()=>{if(!flags.paused)throw Error('TEST actual pause resumed');},prepare=(d:TreeBakeDemand)=>owner.prepare(renderer,graphics,d,paint,current);
- return{state,library,owner,flags,renderer,paint,demand,prepare,dispose(){try{owner.dispose();}catch{/* injected failures asserted above */}for(const p of state.preparations)try{p.dispose();}catch{}for(const r of state.recipes)try{r.dispose();}catch{}for(const t of[...state.sourceTargets,...state.arrayTargets])if(!state.disposedTargets.has(t))try{t.dispose();}catch{}library.dispose();}};
+ return{state,library,owner,flags,renderer,paint,demand,prepare,dispose(){try{owner.dispose();}catch{/* injected failures asserted above */}for(const p of state.preparations)try{p.dispose();}catch{}for(const r of state.recipes)try{r.dispose();}catch{}for(const t of[...state.sourceTargets,...state.arrayTargets])if(!state.disposedTargets.has(t))try{t.dispose();}catch{}library.dispose();graphics.dispose();}};
 }
 function retiredViews(s:State){expect(s.readyCalled).toBe(0);expect(s.recipeDisposed).toHaveLength(s.recipes.length);expect(s.prepDisposed).toHaveLength(s.preparations.length);}
 
