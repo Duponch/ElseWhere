@@ -22,7 +22,7 @@ export function gatherResource(world: World, resource: Resource, kind:'chop'|'ha
   const roll=currentCut?(plantCanYieldNow(world,resource)?harvestRoll(world,resource,worker):{quantity:0,rng:world.rng}):
     kind==='chop'&&!resource.species&&!worker?{quantity:resource.amount,rng:world.rng}:kind==='cut'&&(world.schemaVersion>=235&&resource.kind==='tree'||resource.blight||resource.species||resource.kind==='healroot'||resource.kind==='haygrass'||resource.kind==='hops'||resource.kind==='psychoid')?{quantity:0,rng:world.rng}:harvestRoll(world,resource,kind==='cut'?undefined:worker);
   const originalGrowth=world.schemaVersion>=382&&resource.kind==='tree'&&resource.species!==undefined?plantGrowth(world,resource):0;
-  const leavesStump=treeLeavesStump382(world,resource,originalGrowth),manualCut=leavesStump&&kind==='cut'&&world.jobs.some(j=>j.id===producerJobId&&j.kind==='cut');
+  const leavesStump=!(kind==='harvest'&&resource.species==='cocoa')&&treeLeavesStump382(world,resource,originalGrowth),manualCut=leavesStump&&kind==='cut'&&world.jobs.some(j=>j.id===producerJobId&&j.kind==='cut');
   if(leavesStump&&!Number.isSafeInteger(world.nextId+roll.quantity+(manualCut?2:1)))return null;
   if(roll.quantity>0) {
     const item=resource.species?FLORA_DEFINITIONS[resource.species].product:
@@ -62,7 +62,7 @@ export function gatherResource(world: World, resource: Resource, kind:'chop'|'ha
 }
 /** Select at the actual resolution: clearing does not require a mature yield. */
 export const clearingKind=(world:World,resource:Resource):'chop'|'cut'=>(resource.kind==='tree'||isDeadStump382(resource.species))&&choppable(world,resource)?'chop':'cut';
-const prospectiveWorkSpecies256:ReadonlySet<string>=new Set([...PROSPECTIVE_PLANT_SPECIES_256,'ambrosia',...DEAD_STUMP_SPECIES_382]);
+const prospectiveWorkSpecies256:ReadonlySet<string>=new Set([...PROSPECTIVE_PLANT_SPECIES_256,'ambrosia','cocoa',...DEAD_STUMP_SPECIES_382]);
 /** New identities are admitted only by schema256; no historical work changed. */
 export const prospectivePlantWorkCore256=(resource:Pick<Resource,'kind'|'species'>):number|undefined=>resource.species!==undefined&&prospectiveWorkSpecies256.has(resource.species)?plantHarvestWorkCore(resource):undefined;
 /** One local work unit is ten Core ticks. Work speed is applied by the caller,

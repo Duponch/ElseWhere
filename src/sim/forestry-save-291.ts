@@ -1,6 +1,6 @@
 import {SCHEMA_VERSION} from './types.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
-import {forestNativeSpecies291,treeSowingUnlocked291,isForestrySpecies291,isGrowingPlantInVersion291,TREE_SOWING_COST_291} from './forestry-content-291.ts';
+import {forestSowingChoices291,treeSowingUnlocked291,isForestrySpecies291,isGrowingPlantInVersion291,TREE_SOWING_COST_291} from './forestry-content-291.ts';
 import {laneOrder} from './save-lanes.ts';
 import type {World} from './types.ts';
 
@@ -37,7 +37,7 @@ export function validForestryPolicies291(world:World):boolean {
   let native:readonly string[]|undefined;
   for(const zone of world.growingZones){
    if(!isGrowingPlantInVersion291(zone.plant,world.schemaVersion))return false;
-   if(isForestrySpecies291(zone.plant)&&(zone.basinId!==undefined||!treeSowingUnlocked291(world)||!(native??=forestNativeSpecies291(world)).includes(zone.plant)))return false;
+   if(isForestrySpecies291(zone.plant)&&(zone.basinId!==undefined||!treeSowingUnlocked291(world)||!(native??=forestSowingChoices291(world)).includes(zone.plant)))return false;
   }
   return true;
  }catch{return false;}

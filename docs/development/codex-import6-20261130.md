@@ -81,6 +81,12 @@ Le schéma 395 lit strictement le 394 avant la migration par le seul numéro. Le
 
 Restent pour ce circuit le réapprovisionnement automatique des poches, les complications aléatoires prolongées des surdoses et des sevrages, et les canaux commerciaux propres à chaque marchand. Les feuilles suivent le modèle de croissance et de récolte d’Elsewhere. Leur usage alimentaire de dernier recours reste à raccorder.
 
+## Reprise 395 — cacaoyer
+
+Le cacao reprend sa recherche néolithique de 1 000 points après Semis d’arbres. Elle autorise le cacaoyer cultivé hors de sa flore native, en pleine terre et à partir de 8 en plantes. Le cacaoyer pousse en seize jours de croissance Core. Une récolte nominale donne vingt chocolats et retire l’arbre. La tâche est une récolte de 310 ticks Core et rejoint le modèle d’Elsewhere de rendement, de lumière et de température. La croissance, la taille et le rendu passent par les circuits de plantation et d’arbre existants.
+
+Le test natif vérifie le refus de la culture avant sa recherche, le semis réel puis la récolte avec conservation au rechargement. Le coût du choix est borné à un contrôle par décision de culture, avec une entrée ajoutée lorsque la recherche est achevée. Le rendu réutilise le circuit générique des arbres.
+
 ## Suite
 
 Loisirs physiques du télescope, culture du cacao et drogues supplémentaires avec leurs effets, tolérances et sevrages. Les occurrences hors catalogue se concentrent sur le go-juice (7), le yayo (6), les joints de fumefeuille et le luciférium (5 chacun). Restent notamment les ceintures boucliers, les voiles de guerre, les lits royaux et les usages des lits doubles, les tourelles à mousse et autocanons, le mobilier, les équipements, les recherches et les bâtiments encore signalés. La phase de vapeur absente de la source reste adaptée. Le rendu porté de l’armure marine partage la silhouette de reconnaissance. Le biocodage spécifique de Core reste à représenter.

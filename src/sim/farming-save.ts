@@ -3,7 +3,7 @@ import type { PowerParentReader } from './power-parent-validation.ts';
 import type { StagingGeometryReader } from './staging-validation.ts';
 import type { ValidationIdentityContext,ValidationIdentityMembership } from './validation-identities.ts';
 import { legacyPlantGrowth } from './plants.ts';
-import {isForestrySpecies291,treeSowingUnlocked291,forestNativeSpecies291,isGrowingPlantInVersion291} from './forestry-content-291.ts';
+import {isForestrySpecies291,treeSowingUnlocked291,forestSowingChoices291,isGrowingPlantInVersion291} from './forestry-content-291.ts';
 import { isGrowingTerrain } from './soil.ts';
 import { footprintCells } from './definitions.ts';
 import { validConstructionMaterial } from './construction-materials.ts';
@@ -156,7 +156,7 @@ export function validateFarming(input: Record<string, unknown>, size: number, id
     if (!int(zone.id, 1, (input.nextId as number) - 1) || ids.has(zone.id)) errors.push('Invalid or duplicate growing zone ID.');
     else { ids.add(zone.id); zoneIds.add(zone.id); }
     if (!isGrowingPlantInVersion291(zone.plant, Number(input.schemaVersion)) || typeof zone.allowSow !== 'boolean' || typeof zone.allowCut !== 'boolean' || !Array.isArray(zone.cells) || !zone.cells.length || zone.cells.length > size) { errors.push('Invalid growing policy or cells.'); continue; }
-    if(isForestrySpecies291(zone.plant)&&((Number(input.schemaVersion)!==291&&(Number(input.schemaVersion)!==292&&(Number(input.schemaVersion)!==293&&(Number(input.schemaVersion)!==294&&(Number(input.schemaVersion)!==295&&(Number(input.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(input.schemaVersion))))))))||zone.basinId!==undefined||!treeSowingUnlocked291(input as unknown as World)||!forestNativeSpecies291(input as unknown as World).includes(zone.plant)))errors.push('Locked or non-indigenous forest growing policy.');
+    if(isForestrySpecies291(zone.plant)&&((Number(input.schemaVersion)!==291&&(Number(input.schemaVersion)!==292&&(Number(input.schemaVersion)!==293&&(Number(input.schemaVersion)!==294&&(Number(input.schemaVersion)!==295&&(Number(input.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(input.schemaVersion))))))))||zone.basinId!==undefined||!treeSowingUnlocked291(input as unknown as World)||!forestSowingChoices291(input as unknown as World).includes(zone.plant)))errors.push('Locked or non-indigenous forest growing policy.');
     let previous = -1;
     for (const cell of zone.cells) {
       if (!int(cell, 0, size - 1) || cell <= previous || occupied.has(cell)) errors.push('Unordered, overlapping or invalid growing cell.');

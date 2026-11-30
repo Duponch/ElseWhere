@@ -14,7 +14,7 @@ export function validReconCatalogueTransport(value:unknown,version:number):boole
       if(key==='coreDrug395'||key==='coreDrugs395'||key==='drugs395'||key==='psychiteRefining'||key==='goJuiceProduction')return false;
       if(['item','kind','ore','family','plant'].includes(key)&&typeof child==='string'&&futureItem(child))return false;
       if(key==='recipe'&&(isDrugRecipe395(child)||version<394&&child==='cloth-mask'||version<393&&(child==='make-marine-armor'||child==='make-marine-helmet')||version<241&&child==='make-recon-armor'))return false;
-      if(key==='project'&&isDrugResearch395(child))return false;
+      if(key==='project'&&(isDrugResearch395(child)||child==='cocoa')||key==='cocoa'&&Object.hasOwn(v,'project')||key==='species'&&child==='cocoa'||key==='plant'&&child==='cocoa')return false;
       if(version<393&&(key==='project'&&child==='marine-armor'||key==='marineArmor'&&Object.hasOwn(v,'project')))return false;
       if((key==='allowedItems'||key==='allowed')&&Array.isArray(child)&&child.some(i=>typeof i==='string'&&futureItem(i)))return false;
       if(['items','filters','bought','sold'].includes(key)&&child&&typeof child==='object'&&Object.keys(child).some(i=>futureItem(i)))return false;

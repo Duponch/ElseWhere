@@ -201,7 +201,8 @@ function intention(world: World, zone: GrowingZone, cell: number, ctx: Context, 
   if(plant?.blight)return zone.allowCut?{kind:'cut',cell}:null;
   if(isDeadStump382(plant?.species))return zone.allowSow&&zone.allowCut?{kind:'cut',cell}:null;
   const forest=world.schemaVersion>=291&&isForestrySpecies291(zone.plant);
-  if(world.schemaVersion>=291&&plant?.kind==='tree'&&(sameGrowingPlant291(plant,zone)||zone.allowCut)&&plantGrowth(world,plant)>.999&&plantCanYieldNow(world,plant))return {kind:'chop',cell};
+  if(plant?.species==='cocoa'&&(sameGrowingPlant291(plant,zone)||zone.allowCut)&&plantGrowth(world,plant)>.999&&plantCanYieldNow(world,plant))return {kind:'harvest',cell};
+  if(world.schemaVersion>=291&&plant?.kind==='tree'&&plant.species!=='cocoa'&&(sameGrowingPlant291(plant,zone)||zone.allowCut)&&plantGrowth(world,plant)>.999&&plantCanYieldNow(world,plant))return {kind:'chop',cell};
   if(forest&&plant&&sameGrowingPlant291(plant,zone))return null;
   if (plant?.kind === zone.plant || (!zone.allowSow && zone.allowCut && plant && isPlant(plant)&&(world.schemaVersion<291||plant.kind!=='tree'))) {
     // Core WorkGiver_GrowerHarvest asks both HarvestableNow and

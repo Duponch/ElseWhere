@@ -6,7 +6,7 @@ import type {Job,JobKind,Resource,StructureKind,World} from './types.ts';
 /** Resolved Core1.6.4871 harvestWork metadata, not the clone's timed cut work.
  * In particular Grass40Core cannot be inferred from clearingDuration60local. */
 const FLORA_WORK:Readonly<Record<PlantSpecies,number>>=Object.freeze({
-  ambrosia:200,'burned-stump':180,'chopped-stump':90,'smashed-stump':180,glowstool:200,agarilux:200,bryolux:200,
+  cocoa:310,ambrosia:200,'burned-stump':180,'chopped-stump':90,'smashed-stump':180,glowstool:200,agarilux:200,bryolux:200,
   grass:40,'tall-grass':60,brambles:60,moss:60,'berry-bush':250,
   oak:1400,poplar:800,pine:710,birch:800,agave:300,saguaro:210,drago:660,'healroot-wild':400,
   'alocasia':200,'astragalus':200,'bush':200,'chokevine':150,'clivia':200,'dandelion':200,'pincushion-cactus':200,'rafflesia':200,'low-shrub':60,'bamboo':460,'cecropia':510,'cypress':1800,'maple':800,'palm':510,'teak':1800,'willow':800,

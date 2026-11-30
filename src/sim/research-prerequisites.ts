@@ -33,7 +33,7 @@ const of=(visible:readonly ResearchParent[],hidden:readonly ResearchProject[]=[]
 export const RESEARCH_PREREQUISITES:Readonly<Record<ResearchProject,ResearchPrerequisites>>=Object.freeze({
   electricity:none,'passive-cooler':none,
   'complex-furniture':none,stonecutting:none,'complex-clothing':none,smithing:none,'drug-production':none,brewing:none,pemmican:none,
-  'tree-sowing':none,'recurve-bow':none,devilstrand:none,'carpet-making':none,
+  cocoa:of(['tree-sowing']),'tree-sowing':none,'recurve-bow':none,devilstrand:none,'carpet-making':none,
   // Core PackagedSurvivalMeal: NutrientPaste (declared adaptation above).
   'packaged-survival-meals':none,
   greatbow:of(['recurve-bow']),
@@ -92,7 +92,7 @@ export function researchParentProjects(project:ResearchProject,schemaVersion:num
 export const RESEARCH_PARENT_LABELS:Readonly<Record<ResearchParent,string>>=Object.freeze({
   electricity:'Électricité','passive-cooler':'Refroidisseur passif',
   'complex-furniture':'Mobilier complexe',stonecutting:'Taille de pierre','complex-clothing':'Vêtements complexes',smithing:'Forge',
-  'drug-production':'Production de drogues',brewing:'Brassage de bière',pemmican:'Pemmican','tree-sowing':'Semis d’arbres',
+  cocoa:'Cacao','drug-production':'Production de drogues',brewing:'Brassage de bière',pemmican:'Pemmican','tree-sowing':'Semis d’arbres',
   'recurve-bow':'Arc recourbé',devilstrand:'Soie du diable','carpet-making':'Fabrication de tapis','packaged-survival-meals':'Repas de survie',
   'psychite-refining':'Raffinage de psychite','go-juice-production':'Production de go-juice',
   greatbow:'Grand arc','long-blades':'Lames longues','plate-armor':'Armure de plaques','penoxycyline-production':'Production de pénoxycyline',

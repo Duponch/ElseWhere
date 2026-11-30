@@ -210,8 +210,8 @@ export function createPlantGrowthForecastReader(world:World):(plant:Resource,tic
   const probe={...world},inputs=createPlantGrowthInputs(probe);
   return (plant,tick)=>{probe.tick=tick;return readPlantGrowth(probe,plant,inputs);};
 }
-export const choppable=(world:World,plant:Resource):boolean=>isDeadStump382(plant.species)?(plant.growth??1)>0:plant.kind==='tree'&&(!plant.species||plantGrowth(world,plant)>=FLORA_DEFINITIONS[plant.species].harvestMinGrowth);
-export const harvestable = (world: World, plant: Resource,readGrowth?:()=>number): boolean => !plant.blight&&isPlant(plant)&&plant.kind!=='tree'&&
+export const choppable=(world:World,plant:Resource):boolean=>isDeadStump382(plant.species)?(plant.growth??1)>0:plant.kind==='tree'&&plant.species!=='cocoa'&&(!plant.species||plantGrowth(world,plant)>=FLORA_DEFINITIONS[plant.species].harvestMinGrowth);
+export const harvestable = (world: World, plant: Resource,readGrowth?:()=>number): boolean => !plant.blight&&isPlant(plant)&&(plant.kind!=='tree'||plant.species==='cocoa')&&
   (!plant.species||!isDeadStump382(plant.species)&&FLORA_DEFINITIONS[plant.species].product!==null)&&(readGrowth?readGrowth():plantGrowth(world,plant)) > (plant.species?FLORA_DEFINITIONS[plant.species].harvestMinGrowth:HARVEST_MIN_GROWTH);
 export function berryYield(world: World, plant: Resource): number {
   if(plant.blight)return 0;

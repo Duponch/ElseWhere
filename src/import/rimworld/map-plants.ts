@@ -21,7 +21,7 @@ export const PLANT_MAP:Readonly<Record<string,DefMapping<PlantSpec>>>={
  Plant_Strawberry:none('Fraisier cultivé : culture absente d’Elsewhere.'),Plant_Ambrosia:wild('ambrosia'),
  Plant_Daylily:exact<PlantSpec>({pot:'daylily'}),Plant_Rose:none('Rosier (pot de fleurs) : fleur décorative absente.'),
  Plant_Tinctoria:crop('tinctoria'),Plant_Smokeleaf:none('Feuille à fumer : drogue absente.'),Plant_Psychoid:crop('psychoid'),
- Plant_TreeCocoa:none('Cacaoyer : arbre absent.'),Plant_Timbershroom:none('Champignon de bois : plante absente.'),Plant_TreeGauranlen:none('Arbre Gauranlen : extension, absent.'),
+ Plant_TreeCocoa:wild('cocoa'),Plant_Timbershroom:none('Champignon de bois : plante absente.'),Plant_TreeGauranlen:none('Arbre Gauranlen : extension, absent.'),
 };
 /** Dead plants are separate things in the save. */
 export const DEAD_PLANT_MAP:Readonly<Record<string,DefMapping<PlantSpec>>>={
