@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { pawnGeometry,FLAK_HELMET_DYE,PLATE_ARMOR_DYE,SIMPLE_HELMET_DYE,TUQUE_DYE,RECON_HELMET_DYE,PAWN_EYE_OPEN,PAWN_EYE_CLOSED,PAWN_EYE_CROSS } from '../render/pawn-geometry';
-import { BODY_PROPORTIONS, appearanceShape } from '../render/pawn-appearance-shape';
+import { wornBodyProportions, appearanceShape } from '../render/pawn-appearance-shape';
 import { apparelHeadgearCode,visibleHairMask,type apparelAppearance } from '../render/character-apparel';
 import {fitHumanBindPoint} from '../render/human-bind-fit';
 import type { PawnAppearance } from '../sim/pawn-appearance';
@@ -123,7 +123,7 @@ function morph(point: Vertex, bone: number, variant: readonly [number, number, n
       * (y < (1.23+(1.18-1.04)/.30*.38)*HUMAN_REFERENCE_SCALE ? jaw === 1 ? .84 : jaw === 2 ? 1.12 : 1 : 1);
     return [x * width, y, z];
   }
-  const [shoulder, waist, hip, depth] = BODY_PROPORTIONS[variant[0]]!;
+  const [shoulder, waist, hip, depth] = wornBodyProportions(variant[0])!;
   const torso = waist + (shoulder - waist) * Math.max(0, Math.min(1, (y - .76*HUMAN_REFERENCE_SCALE) / (.44*HUMAN_REFERENCE_SCALE)));
   const factor = bone >= 4 ? hip : bone >= 2 ? shoulder : torso;
   return [x * factor, y, z * depth];
@@ -165,9 +165,9 @@ function portraitUvTransform(uv:Face['uv'],points:readonly (readonly[number,numb
 }
 
 function makeSvg(appearance: PawnAppearance, look: ApparelLook, weaponItem: string | undefined, expression:PortraitExpression,limbMask:number): string {
-  const [body,head,hair,beard]=appearanceShape(appearance),headgear=apparelHeadgearCode(look);
+  const [body,head,hair,beard]=appearanceShape(appearance,look.marine),headgear=apparelHeadgearCode(look);
   const variant=[body,head,visibleHairMask(hair,headgear,headgear===0&&look.silhouette===4&&!look.jacket),beard] as const;
-  const [shoulder,waist]=BODY_PROPORTIONS[body]!;
+  const [shoulder,waist]=wornBodyProportions(body)!;
   const weaponDye = weaponVisual(weaponItem)?.dye;
   const polygons: { z: number; art: string }[] = [];
   const shaded = new Map<string, string>();

@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import type {GraphicsStyleContext} from '../../../graphics-style';
 import type {SharedPaintSurfaceOptions} from '../../../surfaces/SharedPaintSurface';
 import type {FaceStrokeData} from '../../../surfaces/FaceStrokeTable';
-import {BODY_PROPORTIONS} from '../../../pawn-appearance-shape';
+import {wornBodyProportions} from '../../../pawn-appearance-shape';
 import {fitHumanBindPoint} from '../../../human-bind-fit';
 import {HUMAN_REFERENCE_SCALE,ORIGAMI_HUMAN_BIND} from '../../human-geometry';
 import {PAWN_MODEL_SCALE} from '../../../../world/scale';
@@ -48,7 +48,7 @@ const instanced=(a:A)=>a instanceof THREE.InstancedBufferAttribute||a instanceof
 export function actorMorphPoint(source:ActorBakeSource,vertex:number,slot:number):readonly[number,number,number]{
  const p=source.geometry.getAttribute('position'),x=p.getX(vertex),y=p.getY(vertex),z=p.getZ(vertex);
  if(source.kind==='animal'){const scale=source.geometry.getAttribute('aScale')??source.geometry.getAttribute('aBiology');if(!scale)throw new ActorAtlasAdmissionRefusal('Actual animal growth stream absent');const n=scale.getX(slot);if(!(n>0)||n>1)throw new ActorAtlasAdmissionRefusal('Animal growth outside the admitted adult bound');return[x,y,z];}
- const shape=source.geometry.getAttribute('aShape'),traits=source.geometry.getAttribute('pawnRigTraits');if(!shape||!traits)throw new ActorAtlasAdmissionRefusal('Actual human morph fields absent');const body=shape.getX(slot)%10,head=shape.getY(slot),row=BODY_PROPORTIONS[body];if(!row||!Number.isSafeInteger(head)||head<0||head>=12)throw new ActorAtlasAdmissionRefusal('Actual human morph outside Source domain');
+ const shape=source.geometry.getAttribute('aShape'),traits=source.geometry.getAttribute('pawnRigTraits');if(!shape||!traits)throw new ActorAtlasAdmissionRefusal('Actual human morph fields absent');const body=shape.getX(slot)%10,head=shape.getY(slot),row=wornBodyProportions(body);if(!row||!Number.isSafeInteger(head)||head<0||head>=12)throw new ActorAtlasAdmissionRefusal('Actual human morph outside Source domain');
  const bone=traits.getX(vertex),dye=traits.getY(vertex),[shoulder,waist,hip,depth]=row,S=HUMAN_REFERENCE_SCALE;
  let value:readonly[number,number,number];
  if([-1,-4,-5,MACE_DYE269,LONGSWORD_DYE270,SPEAR_DYE272].includes(dye))value=[x+(shoulder-1)*.205,y,z];

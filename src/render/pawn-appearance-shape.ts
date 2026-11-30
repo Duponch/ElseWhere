@@ -34,13 +34,18 @@ export const HAIR_MASKS:Record<HairShape,number>={
   bowl:bits(0,1,2,4,5),shaved:bits(14),mohawk:bits(10,14),
 };
 export const BEARD_MASKS:Record<BeardShape,number>={none:0,full:bits(0,1,3,4),goatee:bits(1,2),long:bits(0,1,2,3,4),moustache:bits(1),chops:bits(3,4),stubble:bits(0)};
-export function appearanceShape(a:PawnAppearance):readonly [number,number,number,number] {
-  return [BODY_TYPES.findIndex(b=>b.id===a.bodyType),HEAD_TYPES.findIndex(h=>h.id===a.headType),
+export function appearanceShape(a:PawnAppearance,marine=false):readonly [number,number,number,number] {
+  return [marine?MARINE_BODY_TYPE:BODY_TYPES.findIndex(b=>b.id===a.bodyType),HEAD_TYPES.findIndex(h=>h.id===a.headType),
     HAIR_MASKS[HAIR_STYLES.find(h=>h.id===a.hair)!.shape],BEARD_MASKS[BEARD_STYLES.find(b=>b.id===a.beard)!.shape]];
 }
 export const BODY_PROPORTIONS = [
   [1.10,1.00,1.00,1.00], [.94,.76,1.10,.94], [.78,.72,.80,.78], [1.38,1.15,1.12,1.22], [1.43,1.52,1.35,1.50],
 ] as const; // shoulder, waist, hip, depth; height and gameplay footprints unchanged
+/** The existing morph lookup reserves five codes for natural bodies; its
+ * fallback branch is the worn marine profile. */
+export const MARINE_BODY_TYPE=BODY_PROPORTIONS.length;
+export const MARINE_BODY_PROPORTIONS=[1.57,1.16,1.07,1.42] as const;
+export const wornBodyProportions=(body:number)=>body===MARINE_BODY_TYPE?MARINE_BODY_PROPORTIONS:BODY_PROPORTIONS[body];
 
 const PAWN_COLORS=[0xeab969,0x639eac,0xc57c65,0x809864,0xaa8db2];
 export const pawnBaseColor=(id:number):number=>PAWN_COLORS[id%PAWN_COLORS.length]!;

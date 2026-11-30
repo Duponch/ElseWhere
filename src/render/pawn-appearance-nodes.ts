@@ -1,6 +1,6 @@
 import type Node from 'three/src/nodes/core/Node.js';
 import { Fn, If, attribute, bool, float, mix, uint, vec3, vec4 } from 'three/tsl';
-import { BODY_PROPORTIONS } from './pawn-appearance-shape';
+import { BODY_PROPORTIONS,MARINE_BODY_PROPORTIONS } from './pawn-appearance-shape';
 import {MACE_DYE269} from './mace-parts269';
 import {SNIPER_RIFLE_DYE342} from './weapon-shape';
 import {WORK_TOOL} from './origami/work-tools';
@@ -20,7 +20,7 @@ export function pawnDyeNode(origami=false):Node<'float'> {
 /** One vector lookup supplies both a rigid part and its bind pivot. */
 export function pawnMorphProfile(){
   const shape=attribute('aShape','vec4'),bodyType=shape.x.mod(10);
-  const dimensions=BODY_PROPORTIONS.reduce<Node<'vec4'>>((value,row,i)=>bodyType.equal(i).select(vec4(...row),value),vec4(1)).toVar();
+  const dimensions=BODY_PROPORTIONS.reduce<Node<'vec4'>>((value,row,i)=>bodyType.equal(i).select(vec4(...row),value),vec4(...MARINE_BODY_PROPORTIONS)).toVar();
   return {shape,dimensions};
 }
 

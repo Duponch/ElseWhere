@@ -1546,11 +1546,10 @@ export class PawnLayer {
       this.workPoses.set(pawn.id,workPose);
       const equipmentCode=weaponVisual(gears.get(pawn.id)?.item)?.equipment??0;
       motion.setXYZW(index, pawn.state === 'moving'&&!pawn.stun&&!pasteCollect ? 1 : 0,this.activity(pawn,equipmentCode),pose,pawn.melee?.strike ? coreTimeSeconds(pawn.melee.strike.atCore,Math.floor(world.tick/1024)*1024) : pawn.shooting?.stance?.phase==='cooldown'?coreTimeSeconds(pawn.shooting.stance.startedAtCore,Math.floor(world.tick/1024)*1024):idlePhase(pawn,this.travelOrigin));
-      if(!prepared){const identity=appearanceOf(pawn,world.seed),variant=appearanceShape(identity);
+      if(!prepared){const identity=appearanceOf(pawn,world.seed),look=apparelAppearance(apparel.get(pawn.id)),variant=appearanceShape(identity,look.marine);
       blood.setX(index,bodyBloodWord(pawn.health));
       scratchColor.setHex(identity.skinColor);skin.setXYZ(index,scratchColor.r,scratchColor.g,scratchColor.b);
       scratchColor.setHex(identity.hairColor);hair.setXYZ(index,scratchColor.r,scratchColor.g,scratchColor.b);
-      const look=apparelAppearance(apparel.get(pawn.id));
       const headgear=apparelHeadgearCode(look);
       const hood=headgear===0&&look.silhouette===4&&!look.jacket;
       const hairMask=this.referenceRig?visibleHairMask(variant[2],headgear,hood):variant[2];

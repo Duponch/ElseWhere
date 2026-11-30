@@ -87,6 +87,30 @@ Le cacao reprend sa recherche néolithique de 1 000 points après Semis d’arbr
 
 Le test natif vérifie le refus de la culture avant sa recherche, le semis réel puis la récolte avec conservation au rechargement. Le coût du choix est borné à un contrôle par décision de culture, avec une entrée ajoutée lorsque la recherche est achevée. Le rendu réutilise le circuit générique des arbres.
 
+### Qualification du schéma 395
+
+Triplets repris / adaptés / perdus, du 394 au 395. Les lignes indiquent les familles qui ont changé pour chaque témoin.
+
+| Témoin | Famille | Avant → après |
+| --- | --- | --- |
+| Yes | Monde, dont personnes hors carte | 338/25/30 → 339/25/29 |
+| Yes | Santé | 267/13/8 → 270/13/8 |
+| Yes | Recherches | 47/0/8 → 48/0/7 |
+| Test | Monde, dont personnes hors carte | 164/19/12 → 167/19/9 |
+| GeneratedSave | Monde, dont personnes hors carte | 222/31/24 → 226/31/19 |
+| GeneratedSave | Objets | 5234/38/179 → 5246/38/167 |
+| GeneratedSave | Plantes | 12/0/13 → 25/0/0 |
+| GeneratedSave | Zones | 11/0/2 → 12/0/1 |
+| GeneratedSave | Production | 76/71/72 → 82/71/66 |
+
+Sur le code final, les trois témoins passent 600 ticks chacun, les relectures avant et après, les douze publications et le contrat. Celui-ci compte les six factures de drogue reprises dans GeneratedSave et la recherche Cacao terminée dans Yes. GeneratedSave conserve son accès par mode test explicite. Les originaux sont restés intacts. Le typage et les six tests ciblés finaux passent. L’oracle historique de foresterie qui attend un refus de la politique de culture en 294 échoue sur une règle déjà présente au départ.
+
+## Reprise 395 — silhouette marine
+
+Le corps portait le même profil de proportions sous les armures de reconnaissance et marine. La marine sélectionne désormais un profil à épaules plus larges et torse plus épais dans la projection de tenue, le portrait et la préparation de l’atlas. La tête garde ses proportions d’origine. Le calcul GPU conserve les mêmes comparaisons et utilise le cas de repli du profil, avec les mêmes mailles, sommets, emplacements d’attributs et appels de rendu. La sélection du profil se fait lors de la mise à jour de l’apparence publiée.
+
+Le test vérifie le choix du profil et les proportions de tête communes. Les captures Chrome/WebGPU comparent le même colon des Éclaircies, depuis la même caméra, sous les deux armures. Son et musique étaient coupés. Après une prise réelle de go-juice, le dossier Santé affiche 120 % de conscience, 150 % de mouvement et 135 % de vue. Ce contrôle a fait corriger le raccourci de lecture qui assimilait encore un porteur sans blessure à un colon sain.
+
 ## Suite
 
-Loisirs physiques du télescope, culture du cacao et drogues supplémentaires avec leurs effets, tolérances et sevrages. Les occurrences hors catalogue se concentrent sur le go-juice (7), le yayo (6), les joints de fumefeuille et le luciférium (5 chacun). Restent notamment les ceintures boucliers, les voiles de guerre, les lits royaux et les usages des lits doubles, les tourelles à mousse et autocanons, le mobilier, les équipements, les recherches et les bâtiments encore signalés. La phase de vapeur absente de la source reste adaptée. Le rendu porté de l’armure marine partage la silhouette de reconnaissance. Le biocodage spécifique de Core reste à représenter.
+Restent le loisir physique du télescope, le joint de fumefeuille, le luciférium, le thé de psychite, le wake-up et les compléments cliniques et commerciaux des drogues. Les prochains équipements Core comprennent les ceintures boucliers, les tourelles à mousse et les autocanons. L’adaptation des lits royaux est conservée selon la limite demandée pour les extensions. Le masque appartient à la tenue et au catalogue au sol. Sa représentation sur le visage reste à faire. La phase de vapeur absente de la source et le biocodage gardent les limites déjà signalées.
