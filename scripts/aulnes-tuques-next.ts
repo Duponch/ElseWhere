@@ -18,8 +18,8 @@ export async function loadAulnesV381(){
   const stored=readFileSync(AULNES_NEXT_SOURCE,'utf8'),raw=await decodeStoredSave(stored);
   assert.equal(aulnesHash(raw),AULNES_NEXT_PARENT_SHA,'Immutable V381 parent changed.');
   const header=JSON.parse(raw);assert.equal(header.schemaVersion,242);assert.equal(header.tick,AULNES_NEXT_START);
-  // The existing strict migration chain validates242 before any neutral bump.
-  const world=deserializeWorld(raw);assert.equal(world.schemaVersion,246);
+  // The strict migration chain admits the pinned schema 242 before preparing the derivative.
+  const world=deserializeWorld(raw);assert.equal(world.schemaVersion,SCHEMA_VERSION);
   return {world,storedHash:aulnesHash(stored)};
 }
 export function aulnesNextWool(world:World){
@@ -32,7 +32,7 @@ export function aulnesNextWool(world:World){
 }
 const plannerNeutral=(world:World)=>world.pawns.map(p=>{const copy=structuredClone(p);delete (copy as Partial<typeof copy>).planCooldown;return copy;});
 export function prepareAulnesTuquesNext(source:World){
-  assert.equal(SCHEMA_VERSION,246);assert.equal(source.schemaVersion,246);
+  assert.equal(source.schemaVersion,SCHEMA_VERSION);
   assert.deepEqual([source.width,source.height,source.tick],[250,250,AULNES_NEXT_START]);
   assert.deepEqual(validateWorld(source),[]);assert.ok(clothingUnlocked(source));
   const original=serializeWorld(source),manual=source.structures.find(s=>s.id===20988&&s.kind==='tailor-bench');
