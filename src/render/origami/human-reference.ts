@@ -57,13 +57,14 @@ function trouserHalf(topX:number,topZ:number,bottomX:number,bottomZ:number,upper
 /** Unposed reference anatomy. The reference's one-piece trousers are split
  * exactly along their existing linear faces at the knee, with the same outer
  * surface, to follow the game's existing calf bones during sitting. */
+export const ORIGAMI_NOSE_DYE=63;
 export function buildOrigamiHumanReference():OrigamiHumanPart[] {
   const parts:OrigamiHumanPart[]=[],profile=HUMAN_PAINT_PROFILES;
   const add=(id:string,geometry:THREE.BufferGeometry,at:HumanPoint,bone:number,pivot:HumanPoint,dye:number,paint:HumanPaintProfile,color=0xffffff,roll?:number)=>parts.push({id,geometry,at,bone,pivot,dye,profile:paint,color,roll});
   const head:HumanPoint=[0,1.22,0],hip:HumanPoint=[0,.56,0];
   add('reference-torso',humanVerticalPrism(.46,.30,.52,.34,.64),[0,.88,0],0,hip,1,profile.shirt);
   add('reference-head',humanVerticalPrism(.36,.36,.33,.33,.38),[0,1.42,0],1,head,2,profile.skin);
-  add('reference-nose',humanBox(.06,.08,.06),[0,1.41,.19],1,head,2,profile.skin);
+  add('reference-nose',humanBox(.06,.08,.06),[0,1.41,.19],1,head,ORIGAMI_NOSE_DYE,profile.skin);
   for(const side of [-1,1]){
     const name=side<0?'left':'right',arm=side<0?2:3,leg=side<0?4:5,calf=side<0?6:7;
     const shoulder:HumanPoint=[side*.32,1.12,0],legPivot:HumanPoint=[side*.13,.56,0];

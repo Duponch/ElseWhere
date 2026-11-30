@@ -34,6 +34,13 @@ export const HAIR_MASKS:Record<HairShape,number>={
   bowl:bits(0,1,2,4,5),shaved:bits(14),mohawk:bits(10,14),
 };
 export const BEARD_MASKS:Record<BeardShape,number>={none:0,full:bits(0,1,3,4),goatee:bits(1,2),long:bits(0,1,2,3,4),moustache:bits(1),chops:bits(3,4),stubble:bits(0)};
+/** The existing Float32 instance word keeps its 15 hair bits. The remaining
+ * 9 bits carry an sRGB swatch only while the face is covered. */
+export function hairAndClothMask396(hair:number,color:number|undefined):number {
+  if(color===undefined)return hair;
+  const red=Math.round((color>>>16&255)*7/255),green=Math.round((color>>>8&255)*7/255),blue=Math.round((color&255)*7/255);
+  return hair|Math.max(1,(red<<6)|(green<<3)|blue)<<15;
+}
 export function appearanceShape(a:PawnAppearance,marine=false):readonly [number,number,number,number] {
   return [marine?MARINE_BODY_TYPE:BODY_TYPES.findIndex(b=>b.id===a.bodyType),HEAD_TYPES.findIndex(h=>h.id===a.headType),
     HAIR_MASKS[HAIR_STYLES.find(h=>h.id===a.hair)!.shape],BEARD_MASKS[BEARD_STYLES.find(b=>b.id===a.beard)!.shape]];

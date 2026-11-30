@@ -1,6 +1,8 @@
 import {expect,test} from 'vitest';
 import {resolveApparel} from '../src/import/rimworld/convert';
 import {parseXml} from '../src/import/rimworld/xml';
+import {apparelAppearance} from '../src/render/character-apparel';
+import {hairAndClothMask396,HAIR_MASKS} from '../src/render/pawn-appearance-shape';
 import {APPAREL,newApparelState,conflictsWith} from '../src/sim/apparel-rules';
 import {APPAREL_TRADE_279} from '../src/sim/apparel-trade-279';
 import {commercialItemMassGrams} from '../src/sim/commercial-mass';
@@ -12,6 +14,21 @@ import {toxicFalloutExposure294} from '../src/sim/toxic-fallout-dose-294';
 import type {MaterialPile,Structure} from '../src/sim/types';
 import {deconstructionCamp} from './scenarios/deconstruction';
 import {asOldSchema} from './scenarios/old-schema';
+
+test('projects the worn mask color without replacing hair bits or widening the resident instance word',()=>{
+ const item='hyperweave-cloth-mask',piece:MaterialPile={id:10,kind:'apparel',item,quantity:1,owner:{type:'apparel',pawnId:1},apparel:newApparelState(item)};
+ expect(apparelAppearance().maskColor).toBeUndefined();
+ expect(apparelAppearance([piece]).maskColor).toBe(APPAREL[item].color);
+ for(const hair of Object.values(HAIR_MASKS)){
+   expect(hairAndClothMask396(hair,undefined)).toBe(hair);
+   for(const color of [0,0xffffff,APPAREL[item].color]){
+     const packed=hairAndClothMask396(hair,color);
+     expect(Math.fround(packed)).toBe(packed);
+     expect(packed&0x7fff).toBe(hair);
+     expect(packed>>>15).toBeGreaterThan(0);
+   }
+ }
+});
 
 test('maps Core textile masks and keeps their wear, coverage and catalogue facts',()=>{
  for(const [stuff,item] of [['Cloth','cloth-cloth-mask'],['Hyperweave','hyperweave-cloth-mask'],['WoolMegasloth','megasloth-wool-cloth-mask']] as const){

@@ -30,8 +30,9 @@ import { corpseVisualMask } from './corpse-presentation';
 import { humanCorpseAge } from '../sim/human-corpses';
 import { humanLimbVisualMask,packHumanShape } from './human-anatomy-presentation';
 import { anestheticStage } from '../sim/anesthetic';
-import { appearanceShape,pawnBaseColor } from './pawn-appearance-shape';
-import { pawnMorph,hiddenAppearancePart,pawnBoneNode,pawnDyeNode,pawnMorphProfile,absentPawnLimb } from './pawn-appearance-nodes';
+import { appearanceShape,hairAndClothMask396,pawnBaseColor } from './pawn-appearance-shape';
+import { pawnMorph,hiddenAppearancePart,pawnBoneNode,pawnDyeNode,pawnMorphProfile,absentPawnLimb,clothMaskSwatch396 } from './pawn-appearance-nodes';
+import {ORIGAMI_NOSE_DYE} from './origami/human-reference';
 import { BIOME_CARGO } from './biome-cargo';
 import {itemCargoKind} from './item-presentation';
 import { firePosition } from '../sim/fire-rules';
@@ -939,6 +940,11 @@ export class PawnLayer {
       If(traits.x.greaterThanEqual(4).and(dye.equal(0)),()=>{tint.assign(unpackPigment(pigments.z));});
       If(traits.z.equal(origamiProfiles.hat),()=>{tint.assign(unpackPigment(equipment.w));});
       If(dye.equal(2).or(equipment.y.equal(2).and(sleeve)),()=>{tint.assign(attribute('aSkin','vec3'));});
+      If(dye.equal(ORIGAMI_NOSE_DYE),()=>{
+        const swatch=clothMaskSwatch396();
+        const srgb=vec3(swatch.shiftRight(uint(6)),swatch.shiftRight(uint(3)).bitAnd(uint(7)),swatch.bitAnd(uint(7))).div(7);
+        tint.assign(swatch.equal(uint(0)).select(attribute('aSkin','vec3'),srgb.pow(2.2)));
+      });
       If(dye.equal(-2),()=>{
         const word=equipment.z.fract().mul(65536).round(),code=word.sub(1).toUint();
         If(word.greaterThan(0),()=>{tint.assign(vec3(code.shiftRight(uint(10)),code.shiftRight(uint(5)).bitAnd(uint(31)),code.bitAnd(uint(31))).div(31));});
@@ -1015,6 +1021,9 @@ export class PawnLayer {
         // its genuine material/trim pigments as ratios to the steel recipe;
         // reference skin, hair, garments and face receive no RGB multiplier.
         If(weapon,()=>{pigment.mulAssign(baseColor.div(vec3(steel.r,steel.g,steel.b)));});
+        If(dye.equal(ORIGAMI_NOSE_DYE).and(clothMaskSwatch396().notEqual(uint(0))),()=>{
+          pigment.mulAssign(origamiPigment!.div(attribute('aSkin','vec3').max(vec3(.025))));
+        });
         const tool=dye.lessThanEqual(WORK_TOOL.axe).and(dye.greaterThanEqual(WORK_TOOL.hammer)),trim=dye.equal(ORIGAMI_RECON_ARMOR_DYE).or(dye.equal(RECON_HELMET_DYE)).or(tool);
         If(trim.and(origamiTraits.z.equal(profiles.steel)),()=>{pigment.mulAssign(attribute('color','vec3').div(vec3(steel.r,steel.g,steel.b)));});
         If(stage.equal(1).and(weapon.not()),()=>{pigment.assign(mix(pigment,vec3(red.r,red.g,red.b),.7));});
@@ -1558,7 +1567,9 @@ export class PawnLayer {
       const headgear=apparelHeadgearCode(look);
       const hood=headgear===0&&look.silhouette===4&&!look.jacket;
       const hairMask=this.referenceRig?visibleHairMask(variant[2],headgear,hood):variant[2];
-      shape.setXYZW(index,packHumanShape(variant[0],humanCorpseVisualStage(world,pawn,body),humanLimbVisualMask(pawn)),variant[1],hairMask,variant[3]);
+      const bodyStage=humanCorpseVisualStage(world,pawn,body),maskColor=look.reconHelmet||bodyStage>1?undefined:look.maskColor;
+      const beard=maskColor===undefined?variant[3]:0;
+      shape.setXYZW(index,packHumanShape(variant[0],bodyStage,humanLimbVisualMask(pawn)),variant[1],hairAndClothMask396(hairMask,maskColor),beard);
       scratchColor.setHex(look.color??(isColonist(pawn)?pawnBaseColor(pawn.id):pawn.visitor&&!world.visitors?.groups.find(g=>g.id===pawn.visitor!.group)?.hostile?0x77958f:0xb74736));
       if(pawn.state==='dead')scratchColor.setHex(0x73756c);
       tint.setXYZ(index, scratchColor.r, scratchColor.g, scratchColor.b);
@@ -1569,7 +1580,7 @@ export class PawnLayer {
         const pigments={skin:identity.skinColor,hair:identity.hairColor,shirt:shirtColor,outerwear:outerColor,pants:pantsColor,hat:hatColor,
           vest:look.vestTintColor??APPAREL['flak-vest'].color,reconArmor:look.reconColor383??APPAREL['recon-armor'].color,plate:baseColor};
         const row=this.graphics.registerHumanAppearance(pigments);
-        shape.setW(index,variant[3]+row*32);
+        shape.setW(index,beard+row*32);
       }
       if(this.referenceRig){
         tint.setXYZ(index,packPawnPigment(scratchColor.setHex(shirtColor)),packPawnPigment(scratchColor.setHex(outerColor)),packPawnPigment(scratchColor.setHex(pantsColor)));

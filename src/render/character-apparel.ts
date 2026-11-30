@@ -36,6 +36,7 @@ export function apparelProjection(world:World):ReadonlyMap<number,readonly Mater
 export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
   const family=(name:string)=>pieces.find(p=>APPAREL[p.item as ApparelItem]?.family===name);
   const tuque=family('tuque'),vest=pieces.find(p=>p.item==='flak-vest');
+  const mask=family('cloth-mask');
   const hat=family('cowboy-hat')??family('bowler-hat');
   const shirt=family('shirt')??family('tshirt'),tribal=family('tribalwear'),pants=pieces.find(p=>p.item==='flak-pants')??family('pants'),outer=family('duster')??family('parka')??family('jacket');
   const plate=pieces.find(p=>isSmithingApparel267(p.item)&&p.item.endsWith('-plate-armor'));
@@ -47,7 +48,7 @@ export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
   const pantsColor=pantsTint?activeColor383(pants)??startingApparelTintHex256(pantsTint):garmentColor(pants);
   const jacket=!!outer&&APPAREL[outer.item as ApparelItem].family==='jacket';
   const vestVisible=!!vest&&(!outer||APPAREL[outer.item as ApparelItem].family==='duster')&&!plate&&!recon;
-  return {marine:top?.item==='marine-armor',shirt:!!shirt,tribal:!!tribal,jacket,tshirt:!!shirt&&APPAREL[shirt.item as ApparelItem].family==='tshirt',
+  return {marine:top?.item==='marine-armor',...(mask?{maskColor:garmentColor(mask)}:{}),shirt:!!shirt,tribal:!!tribal,jacket,tshirt:!!shirt&&APPAREL[shirt.item as ApparelItem].family==='tshirt',
     vest:vestVisible,
     helmet:!!simple||pieces.some(p=>p.item==='flak-helmet'||p.item==='plasteel-flak-helmet'||p.item==='recon-helmet'||p.item==='marine-helmet'),
     plateArmor:!!plate,simpleHelmet:!!simple,simpleHelmetColor:simple?hatColor??APPAREL[simple.item as ApparelItem].color:undefined,

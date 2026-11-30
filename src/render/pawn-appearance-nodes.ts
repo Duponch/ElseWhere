@@ -6,6 +6,7 @@ import {SNIPER_RIFLE_DYE342} from './weapon-shape';
 import {WORK_TOOL} from './origami/work-tools';
 import {HUMAN_LIMB_VISUALS} from './human-anatomy-presentation';
 import {ORIGAMI_HUMAN_BIND,HUMAN_REFERENCE_SCALE} from './origami/human-geometry';
+import {ORIGAMI_NOSE_DYE} from './origami/human-reference';
 import {HUMAN_CHEST_RISE,HUMAN_HAIR_RIM,HUMAN_HAIR_SIDE_FIT,HUMAN_HAIR_SIDE_SETBACK} from './human-bind-fit';
 
 /** Original CPU aliases remain inspectable; the Origami shader spends one
@@ -16,6 +17,8 @@ export function pawnBoneNode(origami=false):Node<'float'> {
 export function pawnDyeNode(origami=false):Node<'float'> {
   return origami?attribute('pawnRigTraits','vec4').y:attribute('dye','float');
 }
+
+export const clothMaskSwatch396=()=>attribute('aShape','vec4').z.toUint().shiftRight(uint(15));
 
 /** One vector lookup supplies both a rigid part and its bind pivot. */
 export function pawnMorphProfile(){
@@ -58,6 +61,14 @@ export function pawnMorph(point:Node<'vec3'>,origami=false,traits?:{bone:Node<'f
       }).ElseIf(attribute('aEquipment','vec4').z.toUint().bitAnd(uint(14)).notEqual(uint(0)),()=>{
         fitted.y.assign(fitted.y.min(HUMAN_HAIR_RIM*HUMAN_REFERENCE_SCALE));
         If(fit.equal(HUMAN_HAIR_SIDE_FIT),()=>{fitted.z.subAssign(HUMAN_HAIR_SIDE_SETBACK*HUMAN_REFERENCE_SCALE);});
+      });
+    }).ElseIf(dye.equal(ORIGAMI_NOSE_DYE),()=>{
+      If(clothMaskSwatch396().notEqual(uint(0)),()=>{
+        const scale=HUMAN_REFERENCE_SCALE;
+        // Expand the original nose faces into a fitted lower-face panel.
+        fitted.x.mulAssign(4.9);
+        fitted.y.assign(fitted.y.sub(1.41*scale).mul(1.45).add(1.35*scale));
+        fitted.z.assign(fitted.z.sub(.19*scale).mul(.44).add(.197*scale));
       });
     });
     return fitted;
