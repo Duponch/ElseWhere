@@ -4,42 +4,45 @@ import {stripTypeScriptTypes} from 'node:module';
 import {describe,it,expect} from 'vitest';
 import {parseAst} from 'rolldown/parseAst';
 import {PawnSelection} from '../src/ui/pawn-selection';
+import {NativeStage} from '../src/ui3d/NativeStage';
+import {NativeWindowStack,nativeWindowLayer} from '../src/ui3d/native-window-stack';
 const base=new URL('../src/',import.meta.url);
-const mainText=readFileSync(new URL('main.ts',base),'utf8'),stageText=readFileSync(new URL('ui3d/NativeStage.ts',base),'utf8');
-const main=parseAst(mainText,{lang:'ts'}),stage=parseAst(stageText,{lang:'ts'});
+const mainText=readFileSync(new URL('main.ts',base),'utf8');
+const main=parseAst(mainText,{lang:'ts'});
 function find(node:any,predicate:(n:any)=>boolean):any{if(!node||typeof node!=='object')return; if(predicate(node))return node;for(const value of Object.values(node)){if(Array.isArray(value)){for(const item of value){const found=find(item,predicate);if(found)return found;}}else if(value&&typeof value==='object'){const found=find(value,predicate);if(found)return found;}}}
 function fn(name:string){const node=find(main,(n:any)=>n.type==='FunctionDeclaration'&&n.id?.name===name);if(!node)throw Error('Actual main function missing '+name);return {node,text:mainText.slice(node.start,node.end)};}
 const options=find(main,(n:any)=>n.type==='NewExpression'&&n.callee?.name==='NativeStage')?.arguments[0];
 function callback(name:string){const property=options?.properties.find((n:any)=>n.key?.name===name);if(!property)throw Error('Actual NativeStage option missing '+name);return mainText.slice(property.value.start,property.value.end);}
 function replacement(name:string){const block=find(fn(name).node.body,(n:any)=>n.type==='IfStatement'&&n.consequent?.type==='BlockStatement'&&n.consequent.body.some((s:any)=>s.expression?.type==='AssignmentExpression'&&s.expression.left?.name==='nativeHudHiddenInspectorKey'));if(!block)throw Error('Actual replacement invalidation missing');return mainText.slice(block.start,block.end);}
-const stageClass=find(stage,(n:any)=>n.type==='ClassDeclaration'&&n.id?.name==='NativeStage');
-const stageMethods=['pointerDown','pointerUp','activate','dismissPage','keyDown'].map(name=>{const node=stageClass.body.body.find((n:any)=>n.type==='MethodDefinition'&&n.key?.name===name);if(!node)throw Error('Actual stage method missing '+name);return stageText.slice(node.start,node.end);}).join('\n');
-const mainFactory=stripTypeScriptTypes(`(function(deps:any,PawnSelection:any){
+const mainFactory=stripTypeScriptTypes(`(function(deps:any,PawnSelection:any,NativeWindowStack:any,nativeWindowLayer:any){
  const selection=new PawnSelection();selection.apply({ids:[8],additive:false,toggle:false},new Set([8,9]));
  const draft={target:{x:4,z:5}},snapshot={pawns:[{id:8,draft},{id:9}],wildlife:{animals:[]},mechanoids:[]},session={generation:2};let campaignPresentationEpoch=3,nativeHudHiddenInspectorKey;
  let campaignOnly=undefined,nativeCustomPage,nativeToolPalette,nativeEncounterKey,currentPanel=null,currentSpeed=0,lastSpeed=1,selectedPawn=8,selectedCell,selectedObject,selectedObjects=[],replacingWorld=false,graphicsFault=false,simulationStopped=false,front=false;
- const waitingRequests=new Set(),requests=[],frontMenu={isOpen:()=>front},nativeHud=undefined,nativeLocalTrade=undefined;
+ const waitingRequests=new Set(),requests=[],frontMenu={isOpen:()=>front},nativeHud=undefined,nativeLocalTrade=undefined,nativeLetters=undefined;
+ const nativeWindows=new NativeWindowStack();let nativeBaseInspector,nativeBaseTab;
+ const nativeGameOptions=false,nativeGuidance=undefined,launchProgress=undefined,nativeShipTerminal298=undefined,nativeFactionComms298=undefined,nativeMapSearch=undefined,nativeDevPanelOpen=false,nativeDialogPause={active:false};
+ const syncNativeGuidance=()=>{},updateNativeEnvironmentStats=()=>{},syncDevBar=()=>{},resetNativeInspectorSession=()=>{},refreshNativePage=page=>page;
  const renderer={setSelectedPawns(){},setSelectedObject(){},focusPawn(){},cancelSelection(){},cancelDesignation(){}},shootingControls={cancel(){}},orderMenu={close(){}},knownPosition256=()=>true,cancelNativeOrderPage=()=>{};
- const nativeUi={setTextEntities(){},setWorldVisible(){},showPage(page){deps.page=page;deps.pageSink?.(page);}};
+ const nativeUi={setTextEntities(){},setWorldVisible(){},showWindowStack(pages){const page=pages.at(-1)??null;deps.page=page;deps.pageSink?.(page);}};
  const wallCutaway=false,nativeRoofsVisible=true,foliageVisible=true,nativeZonesVisible=true,nativePerspective=false;
  const nativeTextEntitiesFor=()=>[],readNativeState=()=>({}),nativeActions=()=>({}),syncNativePanelState=()=>{},buildNativeEncounter=()=>null,buildNativePanel=()=>null;
  const buildNativeToolPalette=()=>null,openNativeSaveManager=()=>{},openNativeOptions=()=>{},openHelp=()=>{};
  const buildNativeInspector=()=>selection.ids.size?{id:'inspect-pawn-'+selection.single+'-bio',layout:'inspector',rows:[],onClose:clearSelection}:null;
  const setPanel=value=>{currentPanel=value;},rebuildInspector=()=>{},renderState=()=>refreshNativeUi(),client={setSpeed:async(speed,options)=>{requests.push({speed,options});}};
- ${['nativePawnInspectorKey','refreshNativeUi','selectPawns','clearSelection','changeSpeed'].map(name=>fn(name).text).join('\n')}
+ ${['nativePawnInspectorKey','presentNativeWindows','refreshNativeUi','syncNativeLetters','selectPawns','clearSelection','changeSpeed'].map(name=>fn(name).text).join('\n')}
  const dismiss=${callback('onHudInspectorDismiss')},escape=${callback('onEscape')};
  return {dismiss,escape,refresh:refreshNativeUi,clear:clearSelection,speed:changeSpeed,requests,select:ids=>selectPawns({ids,additive:false,toggle:false}),replaceMap(replaced){${replacement('receiveMainSnapshot')}},replaceCampaign(replaced,hadMap){${replacement('receiveMainCampaignOnly')}},generation(){session.generation++;},setFront(value){front=value;},get state(){return {ids:[...selection.ids],draft,hidden:nativeHudHiddenInspectorKey,key:nativePawnInspectorKey(),epoch:campaignPresentationEpoch,page:deps.page};}};
 })`,{mode:'strip'});
 // Geometry/hit acquisition is a declared boundary: stable hit and empty pose.
 // The actual pointer/activation bodies decide dismissal, edit admission and action.
-const stageFactory=stripTypeScriptTypes(`(function(){class NativeHitPose{constructor(_meshes:any){}intersects(){return false;}}class ExtractedStage{${stageMethods}}return ExtractedStage;})()`,{mode:'strip'});
-const createMain=Function('return '+mainFactory)(),Stage=Function('return '+stageFactory)();
+const createMain=Function('return '+mainFactory)();
 const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
 function fixture(id='hud:speed:1'){
- const deps:any={},main=createMain(deps,PawnSelection),errors:string[]=[],events:string[]=[],piece:any={parent:{},userData:{nativeId:id,mesh:{}}};
+ const deps:any={},main=createMain(deps,PawnSelection,NativeWindowStack,nativeWindowLayer),errors:string[]=[],events:string[]=[],piece:any={parent:{},userData:{nativeId:id,mesh:{}}};
  const control:any={id,onActivate:()=>{events.push('action');return main.speed(Number(id.split(':').at(-1)));}},hit:any={piece,control};let currentHit:any=hit;
- const stage:any=Object.assign(new Stage(),{options:{onHudInspectorDismiss:()=>{events.push('dismiss');main.dismiss();},onEscape:main.escape,onActivate:()=>events.push('activate'),onError:(m:string)=>errors.push(m)},pageBox:{x:10,y:10,width:300,height:300},displayScale:1,activationSerial:0,closed:false,frontVisible:false,hits:new Map([[piece.userData.mesh,hit]]),pagePieces:[],pageControls:[],insetControls:new Map(),moving:new Set(),lastPointer:{x:900,y:900},pendingActions:0,hit:()=>currentHit,cameraWorldPoint:()=>false,globeHit:()=>null,belongsToPage:()=>false,gesture(){},swallow(){},clearHint(){},closeDropdown(){},setPointerOverUi(){},invalidate(){},updatePointerCursor(){},acquiredHitLive:()=>true});
- deps.pageSink=(page:any)=>{stage.page=page;};main.refresh();const event={button:0,pointerId:17,clientX:900,clientY:900,target:{}};
+ const stage:any=Object.assign(Object.create(NativeStage.prototype),{options:{onHudInspectorDismiss:()=>{events.push('dismiss');main.dismiss();},onEscape:main.escape,onActivate:()=>events.push('activate'),onError:(m:string)=>errors.push(m)},pageBox:{x:10,y:10,width:300,height:300},displayScale:1,activationSerial:0,closed:false,frontVisible:false,hits:new Map([[piece.userData.mesh,hit]]),surfaceOwners:new Map(),pagePieces:[],pageControls:[],insetControls:new Map(),moving:new Set(),lastPointer:{x:900,y:900},pendingActions:0,hit:()=>currentHit,cameraWorldPoint:()=>false,globeHit:()=>null,belongsToPage:()=>false,gesture(){},swallow(){},clearHint(){},closeDropdown(){},setPointerOverUi(){},invalidate(){},updatePointerCursor(){},acquiredHitLive:()=>true});
+ const surface={page:null,pageBox:stage.pageBox,pagePieces:[],pageControls:[],z:.9};stage.surface=surface;stage.topSurface=surface;
+ deps.pageSink=(page:any)=>{stage.page=page;surface.page=page;};main.refresh();const event={button:0,pointerId:17,clientX:900,clientY:900,target:{}};
  return {main,stage,control,hit,piece,events,errors,down:()=>stage.pointerDown(event),up:()=>stage.pointerUp(event),click:async()=>{stage.pointerDown(event);stage.pointerUp(event);await flush();},world:()=>{currentHit=undefined;stage.pointerDown(event);stage.pointerUp(event);}};
 }
 describe('HUD speed keeps the selection and the inspect pane open (Core: the time controls never close it)',()=>{
