@@ -1,12 +1,20 @@
 import {expect,test} from 'vitest';
-import {createScenarioWorld} from '../src/sim/new-game.ts';
+import {readFileSync} from 'node:fs';
 import {createMechanoidRaid,advanceMechanoidRaid,chooseMechanoidOpportunity,chooseMechanoidComposition,mechFactionCommonality,mechMaxPawnCost} from '../src/sim/mechanoid-raids.ts';
 import {validateMechanoidRaids} from '../src/sim/mechanoid-raid-save.ts';
 import {createMechaMedicalRecord,commitMechanoidImpact} from '../src/sim/mechanoid-health.ts';
 import {addResolvedInjury} from '../src/sim/injury-state.ts';
-import {TICKS_PER_DAY} from '../src/sim/types.ts';
+import {deserializeWorld,serializeWorld} from '../src/sim/serialization.ts';
+import {TICKS_PER_DAY,type World} from '../src/sim/types.ts';
+
+const historical=readFileSync(new URL('../public/test-saves/v213/scyther.json',import.meta.url),'utf8');
+function readyCamp():World {
+ const w:World=JSON.parse(historical);expect(w.schemaVersion).toBe(194);expect(w.raids?.mechanoid).toBeDefined();
+ w.resources=[];w.structures=[];w.jobs=[];w.piles=[];w.tiles=w.tiles.map(()=>({terrain:'grass'}));delete w.wildlife;
+ return w;
+}
 function camp(count=4){
- const w=createScenarioWorld(42,32,'crashlanded');w.tick=1;w.resources=[];w.structures=[];w.jobs=[];w.piles=[];w.tiles=w.tiles.map(()=>({terrain:'grass'}));delete w.wildlife;
+ const w=readyCamp();
  const g=createMechanoidRaid(w,{budget:count*150,roster:Array.from({length:count},()=> 'scyther' as const)},{rng:50},Array.from({length:count},(_,i)=>({x:0,z:8+i*2})))!;expect(g).not.toBeNull();return {w,g};
 }
 test('Core cost, faction curve and silent group tickets retain their distinct bounds',()=>{
@@ -33,8 +41,15 @@ test('stage deadline is strict and only cumulative real losses reach the thirty-
 test('lost historical identity cannot reuse a present human owner and failures do not adopt IDs or PRNG',()=>{
  const {w,g}=camp(),removed=g.members[0]!;w.mechanoids=w.mechanoids!.filter(m=>m.id!==removed);g.members[0]=w.pawns[0]!.id;g.lost=[w.pawns[0]!.id];
  expect(validateMechanoidRaids(w)).toContain('Mechanical historical identity reused by another owner.');
- const fresh=createScenarioWorld(42,32,'crashlanded');fresh.nextId=Number.MAX_SAFE_INTEGER;const before=structuredClone(fresh),random={rng:50};
+ const fresh=readyCamp();fresh.nextId=Number.MAX_SAFE_INTEGER;const before=structuredClone(fresh),random={rng:50};
  expect(createMechanoidRaid(fresh,{budget:150,roster:['scyther']},random,[{x:0,z:8}])).toBeNull();expect(fresh).toEqual(before);expect(random.rng).toBe(50);
+});
+
+test('an admitted historical campaign cannot invent a current mechanical faction at birth',()=>{
+ const w=deserializeWorld(historical),before=serializeWorld(w),random={rng:50};
+ expect(w.raids?.mechanoid).toBeDefined();expect(w.worldFactions).toBeUndefined();
+ expect(createMechanoidRaid(w,{budget:150,roster:['scyther']},random,[{x:0,z:8}])).toBeNull();
+ expect(serializeWorld(w)).toBe(before);expect(random.rng).toBe(50);
 });
 test('empty group resolves once while surviving mechanical assault never borrows colony-down or pirate retreat',()=>{
  const {w,g}=camp(1);for(const p of w.pawns)p.state='dead';g.phase='assault';advanceMechanoidRaid(w);expect(w.raids!.mechActive).toBe(g);
