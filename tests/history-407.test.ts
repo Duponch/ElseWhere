@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
 import {readRwsSave} from '../src/import/rimworld/rws-save.ts';
@@ -55,7 +56,7 @@ it('reads Core story participants, play-log links, archives and float graph samp
 it('keeps a bounded native interaction log and forbids its fields in schema 406',()=>{
   const world=createWorld(20117,16,16);
   const old=asOldSchema(serializeWorld(world),406);
-  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":406','"schemaVersion":408'));
+  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":406',`"schemaVersion":${SCHEMA_VERSION}`));
   const [a,b]=world.pawns;
   for(let i=0;i<151;i++)appendInteraction407(world,'Chitchat',a!,b!);
   appendResearchTale407(world,a!,'microelectronics');
@@ -64,5 +65,5 @@ it('keeps a bounded native interaction log and forbids its fields in schema 406'
   expect(world.history407?.tales[0]?.def).toBe('FinishedResearchProject');
   expect(validHistory407(world,407)).toBe(true);
   expect(validHistory407(world,406)).toBe(false);
-  expect(()=>deserializeWorld(serializeWorld(world).replace('"schemaVersion":408','"schemaVersion":406'))).toThrow();
+  expect(()=>deserializeWorld(serializeWorld(world).replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":406'))).toThrow();
 });

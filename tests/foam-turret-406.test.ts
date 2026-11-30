@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,it} from 'vitest';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {addGroundMaterial} from '../src/sim/materials.ts';
@@ -31,7 +32,7 @@ function installation(){
 it('admits a real build recipe, cost and research, and refuses a future building in 405',()=>{
   const empty=medicalCamp();
   const old=asOldSchema(serializeWorld(empty),405);
-  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":405','"schemaVersion":408'));
+  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":405',`"schemaVersion":${SCHEMA_VERSION}`));
   const {w,s}=installation();
   expect(powerDemand(s)).toBe(80);
   s.material='plasteel';expect(validateWorld(w)).toEqual([]);

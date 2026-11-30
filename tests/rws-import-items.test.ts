@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {wildlifePresentationGroups} from '../src/render/wildlife-presentation-groups.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 import {readFileSync} from 'node:fs';
@@ -79,7 +80,7 @@ describe('RimWorld physical item adoption',()=>{
  });
  it('migrates a valid 402 colony by changing only the schema number',()=>{
   const {w}=context(),old=asOldSchema(serializeWorld(w),402);
-  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":402','"schemaVersion":408'));
+  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":402',`"schemaVersion":${SCHEMA_VERSION}`));
  });
  it('admits only the bounded Core rare-update excess on a corpse',()=>{
   const rot={progress:114.4,atTick:200,rareCredit391:14.4};

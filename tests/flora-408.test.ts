@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,it} from 'vitest';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
@@ -32,7 +33,7 @@ it('schedules visits by map slot, including the wrap of the cell cycle',()=>{
     expect(stumpChecks408(world,cell,3277,0)).toBe(0);
   }
   const old=asOldSchema(serializeWorld(world),407);
-  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":407','"schemaVersion":408'));
+  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":407',`"schemaVersion":${SCHEMA_VERSION}`));
 });
 
 it('grows and harvests timbershroom through the cave and plant paths without a glower or stump',()=>{
