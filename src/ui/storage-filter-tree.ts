@@ -1,6 +1,8 @@
 import { ITEM_DEFINITIONS, type ItemId } from '../sim/items';
 import { isAnimalMeat } from '../sim/biome-items';
 import { isRangedWeaponItem } from '../sim/equipment-rules';
+import {COOKING_FERTILIZED_EGGS_353,COOKING_UNFERTILIZED_EGGS_353} from '../sim/cooking-ingredients-353';
+import {KIBBLE_VEGETABLE_INPUTS} from '../sim/fodder-recipes';
 import type { StorageFilters } from '../sim/types';
 
 /** Furniture is a real storage permission, but has no mechanical ItemId. */
@@ -11,15 +13,22 @@ const leaves=(accept:(id:ItemId,kind:string)=>boolean):StorageFilterNode[]=>entr
   .filter(([id,def])=>accept(id,def.kind)).map(([id,def])=>({id,label:def.label,item:id}));
 const branch=(id:string,label:string,children:readonly StorageFilterNode[]):StorageFilterNode=>({id,label,children});
 const kind=(name:string)=>leaves((_id,k)=>k===name);
+const rawPlantFood=new Set<ItemId>(KIBBLE_VEGETABLE_INPUTS.filter(id=>id!=='hay'));
+const fertilizedEggs=new Set<ItemId>(COOKING_FERTILIZED_EGGS_353);
+const unfertilizedEggs=new Set<ItemId>(COOKING_UNFERTILIZED_EGGS_353);
 
 /** Only the supported catalogue is displayed. A leaf occurs exactly once. */
 export const STORAGE_FILTER_TREE:readonly StorageFilterNode[]=[
   branch('foods','Aliments',[
     branch('meals','Plats',leaves((id,k)=>k==='food'&&(id.endsWith('-meal')||id==='pemmican'||id==='legacy-portion'))),
     branch('raw-food','Aliments crus',[
-      branch('meat','Viandes crues',leaves(id=>isAnimalMeat(id))),
-      branch('vegetarian','Végétaux',leaves(id=>['berries','rice','potato','corn','agave-fruit'].includes(id))),
-      branch('animal-products','Produits animaliers',leaves(id=>id==='milk')),
+      branch('meat','Viandes crues',leaves(id=>isAnimalMeat(id)||id==='megaspider-meat')),
+      branch('vegetarian','Végétaux',leaves(id=>rawPlantFood.has(id))),
+      branch('animal-products','Produits animaliers',[
+        ...leaves(id=>id==='milk'||id==='insect-jelly'),
+        branch('fertilized-eggs','Œufs fécondés',leaves(id=>fertilizedEggs.has(id))),
+        branch('unfertilized-eggs','Œufs non fécondés',leaves(id=>unfertilizedEggs.has(id))),
+      ]),
     ]),
     branch('animal-food','Fourrage',leaves(id=>id==='hay'||id==='kibble')),
   ]),
@@ -43,7 +52,7 @@ export const STORAGE_FILTER_TREE:readonly StorageFilterNode[]=[
     ...leaves((_id,k)=>['jade','steel','gold','uranium','plasteel','silver','wood'].includes(k)),
   ]),
   branch('plants','Plantes déracinées',kind('plant')),
-  branch('objects','Objets',[branch('unfinished','Inachevé',kind('unfinished')),branch('books','Livres',kind('book'))]),
+  branch('objects','Objets',[branch('unfinished','Inachevé',kind('unfinished')),branch('books','Livres',kind('book')),...kind('ai-core')]),
   branch('weapons','Armes',[
     branch('ranged','Armes à distance',leaves((id,k)=>k==='weapon'&&isRangedWeaponItem(id))),
     branch('melee','Armes de mêlée',leaves((id,k)=>k==='weapon'&&!isRangedWeaponItem(id))),
@@ -67,8 +76,16 @@ export const STORAGE_FILTER_TREE:readonly StorageFilterNode[]=[
   ]),
 ];
 
-export const storageNodeLeaves=(node:StorageFilterNode):readonly StorageLeafId[]=>node.item?[node.item]:(node.children??[]).flatMap(storageNodeLeaves);
-export const STORAGE_LEAVES:readonly StorageLeafId[]=STORAGE_FILTER_TREE.flatMap(storageNodeLeaves);
+const searchText=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
+const catalogueIndex=new WeakMap<StorageFilterNode,{leaves:readonly StorageLeafId[];label:string;id:string}>();
+function indexCatalogueLeaves(node:StorageFilterNode):readonly StorageLeafId[] {
+  const leaves=Object.freeze(node.item?[node.item]:(node.children??[]).flatMap(indexCatalogueLeaves));
+  catalogueIndex.set(node,{leaves,label:searchText(node.label),id:searchText(node.id)});
+  return leaves;
+}
+export const STORAGE_LEAVES:readonly StorageLeafId[]=STORAGE_FILTER_TREE.flatMap(indexCatalogueLeaves);
+export const storageNodeLeaves=(node:StorageFilterNode):readonly StorageLeafId[]=>
+  catalogueIndex.get(node)?.leaves??(node.item?[node.item]:(node.children??[]).flatMap(storageNodeLeaves));
 export function storageTreeSelection(filters:StorageFilters,items?:Partial<Record<ItemId,boolean>>):Set<StorageLeafId>{
   return new Set(STORAGE_LEAVES.filter(id=>id==='furniture'?filters.furniture===true:
     filters[ITEM_DEFINITIONS[id].kind]===true&&(items===undefined||items[id]===true)));
@@ -92,12 +109,12 @@ export function storageNodeState(node:StorageFilterNode,selected:ReadonlySet<Sto
 export function setStorageNode(node:StorageFilterNode,selected:Set<StorageLeafId>,allowed:boolean):void{
   for(const id of storageNodeLeaves(node))if(allowed)selected.add(id);else selected.delete(id);
 }
-const searchText=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
 /** Search is a view: matching a category displays its whole subtree. */
 export function storageSearchNodes(query:string):ReadonlySet<string>{
   const visible=new Set<string>(),needle=searchText(query.trim());
   function visit(node:StorageFilterNode,parentMatch:boolean):boolean{
-    const own=parentMatch||searchText(node.label).includes(needle)||searchText(node.id).includes(needle);
+    const indexed=catalogueIndex.get(node)!;
+    const own=parentMatch||indexed.label.includes(needle)||indexed.id.includes(needle);
     let child=false;for(const next of node.children??[])if(visit(next,own))child=true;
     if(own||child){visible.add(node.id);return true;}return false;
   }
