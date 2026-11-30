@@ -64,14 +64,10 @@ export function secondaryValidationContext(world:World):World|undefined {
   const root=campaignAuthority(world);if(root.worldMaps){const other=root.worldMaps.sites.find(s=>s.id!==registeredMapId(world));return other?registeredMapForValidation(root,other.id):undefined;}const site=root.secondarySite;
   if(!site)return undefined;
   const cached=contexts.get(root);
-  let view:World;
   // A running producer may have replaced local fields before its final flush.
-  if(cached?.map===site.map)view={...cached.view};
-  else{
-    // Reading an imported world must not install a runtime view that could
-    // retain old fields while a strictly validated migration edits the map.
-    view={...site.map} as World;
-    for(const key of CAMPAIGN_FIELDS)if((key!=='worldSites263'&&key!=='phaseCore297'&&key!=='developerTest381')||Object.hasOwn(root,key))(view as unknown as Record<string,unknown>)[key]=root[key];
-  }
+  // Preserve actual absence of optional campaign fields. Runtime forwarding
+  // accessors for absent fields would look like future data to old schemas.
+  const view=(cached?.map===site.map?captureSecondaryMap(cached.view):{...site.map}) as World;
+  for(const key of CAMPAIGN_FIELDS)if(Object.hasOwn(root,key))(view as unknown as Record<string,unknown>)[key]=root[key];
   authorities.set(view,root);return view;
 }
