@@ -1,5 +1,7 @@
 import { expect,test } from 'vitest';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
+import { asPreparedTeachingCamp,numberOnlyWorld } from './scenarios/old-schema.ts';
 import { autoSlaughterTargets,slaughterIntent } from '../src/sim/auto-slaughter.ts';
 import { validAutoSlaughterConfig,validAutoSlaughterTransport } from '../src/sim/auto-slaughter-save.ts';
 import type { AutoSlaughterConfig,AutoSlaughterSpecies } from '../src/sim/auto-slaughter-state.ts';
@@ -8,7 +10,7 @@ import { validAnimalRestTransport } from '../src/sim/animal-rest-save.ts';
 import { BLOOD_UNIT } from '../src/sim/injury-rules.ts';
 import { reconcileAnimalHealth } from '../src/sim/wildlife-health.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
-import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
+import type { World } from '../src/sim/types.ts';
 import { herdCareCamp } from './helpers/veterinary-v277.ts';
 
 const species=['hare','deer','gazelle','muffalo','dromedary'] as const;
@@ -16,6 +18,7 @@ const config=(kind:AutoSlaughterSpecies='muffalo',maxTotal=-1):AutoSlaughterConf
   species:kind,maxTotal,maxMales:-1,maxMalesYoung:-1,maxFemales:-1,maxFemalesYoung:-1,allowPregnant:false,
 });
 const checkpoint=(world:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(world,0,0)));
+const historical227=(w:World):World=>JSON.parse(asPreparedTeachingCamp(JSON.stringify(w),227));
 function prepared(kind:AutoSlaughterSpecies='muffalo',phase:'approach'|'interact'='approach') {
   const {world:w}=herdCareCamp(kind),a=w.wildlife!.animals[0]!,p=w.pawns[0]!;
   p.priorities.handle=1;p.skills.animals={level:0,xp:0,dailyXp:0,passion:0};
@@ -32,33 +35,35 @@ test.each(species)('%s quota alone authorizes the original approach and contact 
     expect(autoSlaughterTargets(w).has(a.id)).toBe(true);expect(validSlaughterTransport(w,w.schemaVersion)).toBe(true);
     expect(validDomesticTasksTransport(w,w.schemaVersion)).toBe(true);expect(validateWorld(w)).toEqual([]);
     expect(deserializeWorld(serializeWorld(w))).toEqual(w);
-    const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+    const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
     expect(w).toEqual(frozen);
   }
 });
 
 test('227 migration only changes the schema, preserving manual slaughter, original tasks, health, goods and RNG',()=>{
   const {w,a}=prepared();delete w.autoSlaughter;a.domestic!.slaughter=true;
-  w.schemaVersion=227 as World['schemaVersion'];const before=structuredClone(w);
-  expect(validAutoSlaughterTransport(w,227)).toBe(true);expect(validDomesticTasksTransport(w,227)).toBe(true);
-  expect(autoSlaughterTargets(w,227).size).toBe(0);
-  expect(deserializeWorld(JSON.stringify(w))).toEqual({...before,schemaVersion:SCHEMA_VERSION});
+  const before=structuredClone(w),old=historical227(w),text=JSON.stringify(old);
+  expect(validAutoSlaughterTransport(old,227)).toBe(true);expect(validDomesticTasksTransport(old,227)).toBe(true);
+  expect(autoSlaughterTargets(old,227).size).toBe(0);
+  expect(deserializeWorld(text)).toEqual(numberOnlyWorld(JSON.parse(text)));
   expect(w).toEqual(before);expect(Object.hasOwn(before,'autoSlaughter')).toBe(false);
 });
 
 test('227 refuses the future policy before migration; even an undefined in-memory key is future',()=>{
   const {w,a,p}=prepared();delete p.animalHandling;p.state='idle';a.domestic!.slaughter=true;
-  w.schemaVersion=227 as World['schemaVersion'];
-  expect(validAutoSlaughterTransport(w,227)).toBe(false);expect(checkpoint(w).status).toBe('resync');
-  expect(()=>deserializeWorld(JSON.stringify(w))).toThrow(/version 227.*Future auto slaughter/);
-  Object.assign(w,{autoSlaughter:undefined});
-  expect(validAutoSlaughterTransport(w,227)).toBe(false);expect(checkpoint(w).status).toBe('resync');
+  const old=historical227(w);
+  expect(validAutoSlaughterTransport(old,227)).toBe(false);expect(checkpoint(old).status).toBe('resync');
+  expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 227.*Future auto slaughter/);
+  Object.assign(old,{autoSlaughter:undefined});
+  expect(validAutoSlaughterTransport(old,227)).toBe(false);expect(checkpoint(old).status).toBe('resync');
   // JSON omits undefined, while transport still sees and rejects its future key.
-  delete w.autoSlaughter;expect(checkpoint(w).status).toBe('applied');
+  delete old.autoSlaughter;expect(checkpoint(old).status).toBe('applied');
 });
 
 test('pre-migration future-key refusal also protects the version-one normalization path',()=>{
-  expect(()=>deserializeWorld(JSON.stringify({schemaVersion:1,autoSlaughter:[config()]})))
+  const legacyHeader={schemaVersion:1,tick:0,pawns:[],jobs:[],structures:[]};
+  expect(()=>deserializeWorld(JSON.stringify(legacyHeader))).toThrow(/Invalid legacy save/);
+  expect(()=>deserializeWorld(JSON.stringify({...legacyHeader,autoSlaughter:[config()]})))
     .toThrow(/version 1.*Future auto slaughter/);
 });
 
@@ -116,19 +121,19 @@ test('same-tick policy replacement and removal retain earlier Decoder views; a r
   bad.world.autoSlaughter![0]!.maxFemalesYoung=-2;
   expect(decoder.adopt(bad).status).toBe('resync');expect(first.world).toEqual(retained);
   const second=decoder.adopt(good);expect(second.status).toBe('applied');if(second.status!=='applied')throw Error('Missing valid policy delta');
-  expect(second.world).toEqual(w);const secondRetained=structuredClone(second.world);
+  expect(second.world).toEqual(campaignPresentation(w));const secondRetained=structuredClone(second.world);
   delete w.autoSlaughter;const third=decoder.adopt(structuredClone(encoder.encode(w,0,0)));
   expect(third.status).toBe('applied');if(third.status==='applied'){
-    expect(third.world).toEqual(w);expect(Object.hasOwn(third.world,'autoSlaughter')).toBe(false);
+    expect(third.world).toEqual(campaignPresentation(w));expect(Object.hasOwn(third.world,'autoSlaughter')).toBe(false);
   }
   expect(first.world).toEqual(retained);expect(second.world).toEqual(secondRetained);
   expect(w.tick).toBe(tick);expect(w.rng).toBe(rng);expect(w.nextId).toBe(nextId);
 });
 
 test('227 corruption is refused before the neutral migration can hide its original ownership failure',()=>{
-  const {w,a,p}=prepared();delete w.autoSlaughter;a.domestic!.slaughter=true;w.schemaVersion=227 as World['schemaVersion'];
+  const {w,a,p}=prepared();delete w.autoSlaughter;a.domestic!.slaughter=true;
   p.animalHandling!.quantity=1;
-  expect(()=>deserializeWorld(JSON.stringify(w))).toThrow(/version 227/);
+  expect(()=>deserializeWorld(JSON.stringify(historical227(w)))).toThrow(/version\s*227/);
 });
 
 test('a selected quota animal cannot retain stale rest ownership; its independent bed assignment remains valid',()=>{
