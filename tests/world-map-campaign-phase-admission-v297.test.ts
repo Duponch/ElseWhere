@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types';
 import {expect,test} from 'vitest';
 import {registryCamp,command} from './helpers/world-maps-v255.ts';
 import {serializeWorld} from '../src/sim/serialization.ts';
@@ -8,7 +9,7 @@ import type {CampaignOnlyMessage} from '../src/bridge/protocol.ts';
 import type {CampaignSummary} from '../src/sim/world-map-state.ts';
 
 test('campaign-only phase faults refuse before reads/adoption and never grant a local budget or consume a revision',()=>{
- const w=registryCamp();expect(w.schemaVersion).toBe(297);command(w,{type:'map-view',mapId:null});
+ const w=registryCamp();expect(w.schemaVersion).toBe(SCHEMA_VERSION);command(w,{type:'map-view',mapId:null});
  const raw=serializeWorld(w),summary=campaignOnlySummary(w);expect(validCampaignSummary(summary)).toBe(true);
  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
  const packet=(checkpoint=false):CampaignOnlyMessage=>{const header=encoder.campaignHeader(checkpoint),encoded=encoder.encodeCampaignSummary(summary,checkpoint);return structuredClone({type:'campaign-only',...header,stepMs:0,speed:0,summary:encoded.state,...encoded.geography?{geography:encoded.geography}:{},urgentThreats:{generation:1,pauseRevision:0,serial:0,urgentHeld:false,rows:[]}});};
