@@ -37,7 +37,7 @@ const recipeSkills:Readonly<Record<ProductionRecipe,ProductionRecipeSkill283|nul
  'make-heavy-smg':'crafting',
  'make-lmg':'crafting',
  'make-assault-rifle':'crafting',
- 'make-sniper-rifle':'crafting','make-charge-rifle':'crafting','make-charge-lance':'crafting','make-minigun':'crafting',
+ 'make-sniper-rifle':'crafting','make-charge-rifle':'crafting','make-charge-lance':'crafting','make-minigun':'crafting','make-shell-high-explosive':'crafting','make-shell-incendiary':'crafting',
  'make-longsword':'crafting',
  'make-mace':'crafting',
  'make-plasteel-knife':'crafting',

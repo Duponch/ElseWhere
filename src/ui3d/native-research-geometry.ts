@@ -8,7 +8,7 @@ import {NATIVE_RESEARCH} from './native-research-metrics';
  * positions of research not yet implemented; never invent prerequisites. */
 export {NATIVE_RESEARCH};
 const positions:Record<ResearchProject,readonly [number,number]>={
-  'shield-belts':[11,1.2],'charged-shot':[18,1.8],'multibarrel-weapons':[12,3.6],
+  'shield-belts':[11,1.2],mortars:[7,4.1],'charged-shot':[18,1.8],'multibarrel-weapons':[12,3.6],
  'tree-sowing':[0,0],cocoa:[1,0],'recurve-bow':[0,.7],stonecutting:[0,1.4],'passive-cooler':[0,2.1],devilstrand:[0,2.8],
   brewing:[0,3.5],'complex-furniture':[0,4.2],'complex-clothing':[0,4.9],
   greatbow:[1,.7],pemmican:[1,1.4],'carpet-making':[1,2.1],smithing:[1,3.5],

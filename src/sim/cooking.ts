@@ -1,3 +1,4 @@
+import {isShellRecipe401,validShellIngredients401} from './shell-production-401.ts';
 import {isDrugRecipe395,drugRecipeInVersion395,validDrugIngredients395} from './core-drugs-395.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {pileById,appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
@@ -91,7 +92,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   if(smithing&&((pawn.motion?.end??0)>world.tick||pawn.moveCooldown>0))return;
   const brewing=task.recipe==='brew-wort';
   if(brewing&&(world.schemaVersion<265||task.phase!=='output'&&task.phase!=='interrupted'&&!validWortIngredients265(task.ingredients))){context.release();return;}
-  const medicine=task.recipe==='make-medicine',coreDrug=isDrugRecipe395(task.recipe);
+  const medicine=task.recipe==='make-medicine',coreDrug=isDrugRecipe395(task.recipe),shell=isShellRecipe401(task.recipe);
   if(coreDrug&&(!drugRecipeInVersion395(task.recipe,world.schemaVersion)||task.phase!=='output'&&task.phase!=='interrupted'&&!validDrugIngredients395(task.recipe,task.ingredients))){context.release();return;}
   const kibble=isKibbleRecipe(task.recipe),pemmican=isPemmicanRecipe(task.recipe);
   if(pemmican&&world.schemaVersion<248){context.release();return;}
@@ -108,6 +109,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   if(backgroundWorkRefusal(pawn,taskWork(task))||!station||!bill||bill.suspended||task.recipe==='cook-survival-meal'&&!stationAccepts(station,task.recipe)||!existingProductionAllowed(world,taskRecipe(task))||task.phase!=='output'&&!productionWorkerQualified(pawn,taskRecipe(task))||workPriority(pawn,taskWork(task))===0&&pawn.orders.active!=='cook'||(task.phase!=='output'&&(!foodStationUsable(station)||!productionStationUsable(station)))) {context.release();return;}
   if(task.phase==='output'){if(!recipeHasProducts(taskRecipe(task))){context.release();return;}processProductionOutput(world,pawn,context,bill.destination);return;}
   const recipe=PRODUCTION_RECIPES[taskRecipe(task)];
+  if(isShellRecipe401(task.recipe)&&!validShellIngredients401(task.recipe,task.ingredients)){context.release();return;}
   if(isProstheticRecipe273(task.recipe)&&bill.recipe!==task.recipe){context.release();return;}
   if(isProstheticRecipe273(task.recipe)&&!(task.ingredients.length===1&&task.ingredients[0]!.item==='unfinished-prosthetic')&&!validProstheticIngredients273(task.recipe,task.ingredients)){context.release();return;}
   if(pemmican&&!validPemmicanIngredients(task.ingredients)){context.release();return;}
@@ -195,7 +197,8 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   const culinary=taskWork(task)==='cook',mechanical=isMechSalvageRecipe(task.recipe);
   if(task.progress<total){
     if(culinary||mechanical||medicine||coreDrug){if(!Number.isSafeInteger((task.workTicks??0)+1)||((task.workTicks??0)+1)>Math.floor(Number.MAX_SAFE_INTEGER/1000))return;task.workTicks=(task.workTicks??0)+1;}
-    const speed=prosthetic?biofuelProductionSpeed(pawn):smithing?biofuelProductionSpeed(pawn):brewing?brewingSpeed265(pawn):burningApparel?cremationSpeed(pawn):cremation?cremationSpeed(pawn):smelting?smeltingSpeed(pawn):biofuel?biofuelProductionSpeed(pawn):medicine||coreDrug?medicineProductionSpeed(pawn):mechanical?mechSalvageSpeed(pawn):task.recipe==='butcher-creature'?butcherySpeed(pawn):culinary?cookingSpeed(pawn,world.schemaVersion):1;
+    if(shell){pawn.skills.crafting??={...craftingSkill(pawn)};learnSkill(pawn.skills.crafting,1000,pawn);}
+    const speed=prosthetic||shell?biofuelProductionSpeed(pawn):smithing?biofuelProductionSpeed(pawn):brewing?brewingSpeed265(pawn):burningApparel?cremationSpeed(pawn):cremation?cremationSpeed(pawn):smelting?smeltingSpeed(pawn):biofuel?biofuelProductionSpeed(pawn):medicine||coreDrug?medicineProductionSpeed(pawn):mechanical?mechSalvageSpeed(pawn):task.recipe==='butcher-creature'?butcherySpeed(pawn):culinary?cookingSpeed(pawn,world.schemaVersion):1;
     const fraction=medicine||biofuel?1:consumeCookingFuel(station);if(!medicine&&!biofuel)applyCookingHeat(world,station,fraction);
     task.progress=Math.min(total,task.progress+Math.round(context.workRate(station,pawn)*speed*PRODUCTION_WORK_SCALE*fraction));
   }

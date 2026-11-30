@@ -58,7 +58,7 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_Bow_Short:'make-short-bow',Make_Bow_Recurve:'make-recurve-bow',Make_Bow_Great:'make-greatbow',Make_Pila:'make-pila',
  Make_Gun_Revolver:'make-revolver',Make_Gun_Autopistol:'make-autopistol',Make_Gun_MachinePistol:'make-machine-pistol',
  Make_Gun_BoltActionRifle:'make-bolt-action-rifle',Make_Gun_PumpShotgun:'make-pump-shotgun',Make_Gun_ChainShotgun:'make-chain-shotgun',
- Make_Gun_HeavySMG:'make-heavy-smg',Make_Gun_LMG:'make-lmg',Make_Gun_AssaultRifle:'make-assault-rifle',Make_Gun_SniperRifle:'make-sniper-rifle',Make_Gun_ChargeRifle:'make-charge-rifle',Make_Gun_ChargeLance:'make-charge-lance',Make_Gun_Minigun:'make-minigun',Make_Gun_EmpLauncher:'make-emp-launcher',
+ Make_Gun_HeavySMG:'make-heavy-smg',Make_Gun_LMG:'make-lmg',Make_Gun_AssaultRifle:'make-assault-rifle',Make_Gun_SniperRifle:'make-sniper-rifle',Make_Gun_ChargeRifle:'make-charge-rifle',Make_Gun_ChargeLance:'make-charge-lance',Make_Gun_Minigun:'make-minigun',Make_Shell_HighExplosive:'make-shell-high-explosive',Make_Shell_Incendiary:'make-shell-incendiary',Make_Gun_EmpLauncher:'make-emp-launcher',
  Make_SimpleProstheticArm:'make-prosthetic-arm',Make_SimpleProstheticLeg:'make-prosthetic-leg',Make_BionicLeg:'make-bionic-leg',Make_BionicEye:'make-bionic-eye',Make_BionicHeart:'make-bionic-heart',Make_BionicArm:'make-bionic-arm',Make_BionicSpine:'make-bionic-spine',Make_BionicStomach:'make-bionic-stomach',Make_BionicEar:'make-bionic-ear',Make_BionicJaw:'make-bionic-jaw',Make_BionicTongue:'make-bionic-tongue',
  Make_WakeUp:'make-wake-up',Make_WakeUpBulk:'make-wake-up-bulk',
  Make_SmokeleafJoint:'make-smokeleaf-joint',Make_PsychiteTea:'make-psychite-tea',
