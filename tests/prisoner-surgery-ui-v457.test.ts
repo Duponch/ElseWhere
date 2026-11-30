@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test,vi} from 'vitest';
 import {createHash} from 'node:crypto';
 import {prisonerSurgeryCamp457} from './scenarios/prisoner-surgery-v457.ts';
@@ -28,13 +29,13 @@ function actors(mode:'missing-leg'|'infected-leg'='missing-leg'){
 test('therapeutic captive operations have independent UI access and no work or self-treatment privilege; historical/future authority stays closed',()=>{
  const {w,p}=actors('infected-leg'),before=JSON.stringify(w),actions={version:()=>w.schemaVersion,request:vi.fn(),install:vi.fn(),remove:vi.fn(),cancel:vi.fn()};
  expect(validateWorld(w)).toEqual([]);expect(healthSurgeryActionsAvailable280(p,280)).toBe(true);
- expect(healthSurgeryActionsAvailable280(p,279)).toBe(false);expect(healthSurgeryActionsAvailable280(p,281)).toBe(false);
+ expect(healthSurgeryActionsAvailable280(p,279)).toBe(false);expect(healthSurgeryActionsAvailable280(p,281)).toBe(true);expect(healthSurgeryActionsAvailable280(p,SCHEMA_VERSION+1)).toBe(false);
  const view=healthSurgeryView(p,w);expect(view.choices.find(c=>c.part==='left-leg')?.reason).toBeUndefined();
  expect(view.choices.filter(c=>c.part!=='left-leg').every(c=>c.reason!==undefined)).toBe(true);
  expect(view.installations.every(c=>c.reason!==undefined)).toBe(true);expect(view.removals).toEqual([]);
  expect(requestInspectedAmputation(p,'left-leg',actions)).toBeUndefined();expect(actions.request.mock.calls).toEqual([[p.id,'left-leg']]);
  expect(requestInspectedProstheticRemoval273(p,'left-leg','prosthetic-leg',actions)).toBeTruthy();expect(actions.remove).not.toHaveBeenCalled();
- for(const version of [279,281]){const old={...w,schemaVersion:version} as unknown as World;expect(healthSurgeryView(p,old).choices.every(c=>c.reason!==undefined)).toBe(true);}
+ for(const version of [279,SCHEMA_VERSION+1]){const old={...w,schemaVersion:version} as unknown as World;expect(healthSurgeryView(p,old).choices.every(c=>c.reason!==undefined)).toBe(true);}
  expect(p.priorities.patient).toBe(0);expect(p.priorities.bedrest).toBe(0);expect(p.selfTend).toBeUndefined();expect(JSON.stringify(w)).toBe(before);
  expect(applyCommand(w,{type:'priority',pawnId:p.id,work:'doctor',value:1}).ok).toBe(false);
  expect(applyCommand(w,{type:'surgery-remove-prosthetic',pawnId:p.id,part:'left-leg'}).ok).toBe(false);
