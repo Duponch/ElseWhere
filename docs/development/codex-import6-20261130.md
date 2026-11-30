@@ -610,3 +610,50 @@ Les trois sources ont été lues sur place. La qualification contrôle 600 ticks
 Coût estimé. Les tourelles rejoignent les lots existants de mobilier, de têtes et de projectiles et les deux feuilles de la chatière rejoignent le lot de portes. Aucun appel de dessin dédié. Les modèles ajoutent six boîtes pour la mousse, deux boîtes et la tête du lot existant pour l’autocanon, et deux vantaux pour la chatière. Les salves allouent les trajectoires en cours et parcourent les cibles locales aux seuls impacts. L’index des tourelles se met à jour avec les structures, et la voie d’ouverture de la chatière ne construit son cache que sur une carte qui en possède. Les changements cliniques réutilisent le dossier déjà lu lors du calcul de capacités et ne déclenchent aucun calcul par image.
 
 Le choix des feux à distance égale suit l’ordre local des cases. La buse de la tourelle à mousse reste fixe dans le modèle carton. Le raccord des pannes aléatoires de ces deux nouvelles tourelles reste à faire. Les phases de salve créées en jeu se sauvegardent, tandis que les salves déjà en vol dans Core restent hors du raccord d’import. Restent parmi les bâtiments les sites de chargement et de mariage, le scanner longue portée, le lanceur et la capsule de transport, la tourelle de précision et le lit ancien. Monde conserve des limites sur le vaisseau de fuite, le camp de bandits et les propriétaires de capsule imbriqués. Santé conserve les causes de décès sans preuve et les affections globales du témoin de développement dépourvues de la partie attendue. Le commerce d’animaux vivants reste ouvert.
+
+## Reprise import20 · schéma 407
+
+**Historique.** L’import ne parcourait que les archives et certaines quêtes. Il reprend les participants et dates de `TaleManager`, les références des interactions de `PlayLog` (150 entrées), les valeurs float32 des 11 séries de `HistoryAutoRecorder` et les 67 compteurs du `DefMap<RecordDef,float>` pour les acteurs retrouvés dans les sauvegardes Core seules. La catégorie, la date et la référence d’une archive sont conservées. `Message.ExposeData` et `Letter.ExposeData` donnent zéro pour un identifiant omis. Les colonies natives écrivent désormais les interactions sociales et les achèvements de recherche dans le même historique. L’onglet Récits et les graphiques utilisent les relevés sauvegardés. La grammaire d’art, la collecte continue des compteurs et courbes et les reçus des anciennes quêtes restent à reprendre.
+
+**Animaux.** Les deux options de `Pawn_PlayerSettings` pilotent une approche du maître, à trois cases, en mobilisation ou durant les travaux de terrain identifiés dans les `WorkGiverDef`. Le marqueur conserve son nom, sa liste de plantes et l’activation de `CompAutoCut`. La coupe désigne les plantes admissibles et non cultivées d’un enclos fermé à l’intervalle de 2 500 ticks Core. Le filtre de Yes et de GeneratedSave contient notamment le champignon de bois, encore absent du catalogue de flore. `JobDriver_Mate` ne réserve pas la femelle avant le trajet. Le 407 accepte plusieurs approches et reprend le progrès du `WaitWith` au pas de simulation. `Hediff_Pregnant` applique une chance de 1/120 au contrôle haché de 1 000 ticks Core en cas de famine avec malnutrition > 0,1, ou de lésions non permanentes au-dessus du seuil de 38 × l’échelle de santé. Le contrôle est partagé par la carte et les caravanes. Il reste le sauvetage et la libération, la projection exacte des promenades et le suivi d’un maître porté par un ennemi.
+
+**Commerce et pannes.** Six types de caravanes marchandes Core tirent des animaux selon leurs tags, le climat, la courbe de sauvagerie, les quantités et les couples de `StockGenerator_Animals`. Une oie vaut 90 de base dans Core. Le négociateur paie avec son argent disponible puis l’animal déjà présent et identifié rejoint la colonie. Le reçu garde son identifiant et le stock reprend son parcours s’il quitte la carte sans avoir été acheté. Restent le rachat par les marchands, les stocks orbitaux et des villages, la valorisation des animaux blessés et le tirage complet des âges. Les tourelles autocanon et à mousse déclarent `CompBreakdownable` dans les définitions Core. Elles entrent dans le contrôle électrique existant tous les 1 041 ticks Core, avec une moyenne de 13 680 000 ticks et réparation par composant. Les autres bâtiments perdus et les propriétaires imbriqués des sites restent ouverts.
+
+**Vérification et coût.** Migration 406 par le numéro seul après validation stricte. Typage complet et 23 tests ciblés sur les fragments, l’interface, les commandes, le paiement, le départ avec le stock restant et le calendrier de pannes. L’ancien test de capacité compte seulement les bêtes de somme, comme avant l’ajout de StockGenerator_Animals. Les suites voisines ont rencontré un délai dépassé et trois écarts de validation ancienne. Chaque témoin a été relu avant et après 600 ticks. Le client de qualification a adopté les 12 publications. Les fichiers sources sont intacts. GeneratedSave reste réservé au mode test explicite, le chargement normal refusant sa grille de terrain. Captures Chrome/WebGPU muettes de l’historique dans Les Éclaircies et des nouvelles commandes dans des colonies synthétiques. Aucun parcours de rendu ou appel GPU supplémentaire pour l’historique et les réglages. Le tracé est préparé à l’ouverture, mémorisé et limité à 482 points. Écritures du journal aux événements, suivi sur une décision animale existante, contrôle clinique des seules gestations. Coupe exécutée seulement pour les enclos activés lors du contrôle espacé. Le tirage marchand intervient à l’arrivée et ajoute au plus quatre animaux dans les lots existants. Les pannes réutilisent le passage mécanique existant. Ces coûts sont estimés par chemin.
+
+Les 32 familles ci-dessous sont exprimées en repris/adaptés/perdus. Les flèches indiquent 406 → 407. Le périmètre de l’historique augmente avec les entrées et compteurs qui n’étaient pas recensés.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 356/26/11 | 173/19/3 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21440/388/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2177/15/6 | 436/6/0 | 3295/27/19 |
+| État des bâtiments | 32/0/0 | 6/0/0 | 11/0/0 |
+| Objets et piles | 3456/12/1 | 3914/1/0 | 5381/33/37 |
+| Vêtements | 321/4/0 | 11/0/0 | 124/5/10 |
+| Armes | 33/1/0 | 3/0/0 | 64/5/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 25/6/9 |
+| Animaux | 676/25/14 → 680/27/8 | 159/3/0 | 1/0/2 → 2/1/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/0/1 |
+| Recherche | 52/0/3 | 8/0/0 | 7/0/0 |
+| Production | 26/13/1 | 0/0/0 | 143/71/5 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/22/7 |
+| Réservations | 0/28/4 | 0/2/0 | 0/36/15 |
+| Social | 432/3/3 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 0/202/28 → 220/724/28 | 0/1/0 → 87/5/0 | 0/13/1 → 55/65/0 |

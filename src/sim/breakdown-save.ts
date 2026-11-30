@@ -24,7 +24,7 @@ export function validateBreakdowns(world:World|Pick<World,'tick'>,version:number
     ||raw.nextCheckCore%BREAKDOWN_CHECK_CORE_TICKS!==0))errors.push('Invalid mechanical breakdown calendar.');
   for(const s of packedRecords?packedRecords.map(p=>p.building):[...local!.structures,...(local!.packed??[]).map(p=>p.building)])if(s.breakdown!==undefined){
     const state:unknown=s.breakdown;
-    if(!breakdownEligible(s)||!record(state)||Object.keys(state).some(k=>k!=='brokenAt')||!int(state.brokenAt,0,clock)
+    if(!breakdownEligible(s,version)||!record(state)||Object.keys(state).some(k=>k!=='brokenAt')||!int(state.brokenAt,0,clock)
       ||s.power?.on!==false||s.battery&&(s.battery.stored!==0||s.battery.half!==undefined))errors.push('Invalid mechanical breakdown.');
   }
   if(packedRecords)return errors;

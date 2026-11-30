@@ -2,6 +2,7 @@ import {isCoreDrug395} from './core-drugs-395.ts';
 import {isIedSchema357,isShellItem357} from './ied-traps-357.ts';
 import {isCoreStartingApparel256} from './starting-gear-256.ts';
 import {animalContentsOwner256} from './animal-local-contents-256.ts';
+import {isTradeAnimal407} from './trader-animals-407.ts';
 import { CARRIER_SPECIES_390 } from './visitor-carriers-390.ts';
 import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import { roundTradeSilver } from './trade-prices.ts';
@@ -64,7 +65,11 @@ export function validateTrade(w:World,version:number):string[] {
     last=r.tick;let balance=0;paid+=Math.max(0,r.silver);received+=Math.max(0,-r.silver);forgone+=r.forgone;
     for(const l of r.lines){
       if(!object(l)){errors.push('Invalid traded line.');continue;}
-      if('packedId' in l){
+      if('animalId' in l){
+        if(version<407||!keys(l,['animalId','species','quantity','unitPrice'])||!int(l.animalId,1,w.nextId-1)
+          ||!isTradeAnimal407(l.species)||l.quantity!==1||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<.5){errors.push('Invalid traded animal.');continue;}
+        balance+=l.unitPrice;
+      }else if('packedId' in l){
         if(l.kind==='telescope'){
           if(version<396||!keys(l,['packedId','kind','damage','quantity','unitPrice'])||!int(l.packedId,1,w.nextId-1)||!int(l.damage,0,74)||l.quantity!==1&&l.quantity!==-1||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<0){errors.push('Invalid telescope trade receipt.');continue;}
           balance+=l.quantity*l.unitPrice;const total=l.quantity>0?artBought:artSold;total.telescope=(total.telescope??0)+1;

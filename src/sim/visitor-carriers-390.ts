@@ -21,7 +21,8 @@ export interface CarrierDeparture390 {
   group:number;
   tick:number;
   animalId:number;
-  species:CarrierSpecies;
+  species:WildAnimal['species'];
+  forSale407?:true;
   items:MaterialPile[];
   packed?:PackedFurniture[];
 }
@@ -42,9 +43,7 @@ export function carrierSpecies390(w:World,family:CaravanFamily332,draw:()=>numbe
 
 /** Non-pawn wares, shuffled once, one opening stack per animal. */
 export function planCarriers390(w:World,species:CarrierSpecies,group:number,nextId:number,sites:Cell[],parking:Cell[],stock:MaterialPile[],draw:()=>number):WildAnimal[]|null {
-  const visitors=w.visitors;
-  if(visitors?.profile!=='cassandra-visitors-v1'||duckPhysicalOwnerCount256(w)+sites.length>MAX_WILDLIFE
-    ||(visitors.carrierDepartures390?.length??0)+visitors.groups.reduce((n,g)=>n+(g.carrierIds390?.length??0),0)+sites.length>w.width*w.height)return null;
+  if(!carrierCapacity390(w,sites.length))return null;
   const profile=animalSpecies(species);
   const animals=sites.map((cell,i):WildAnimal=>{
     const animal:WildAnimal={...cell,id:nextId+i,species,sex:draw()<.5?'female':'male',ageTicks:adultAgeTicks(species),
@@ -64,6 +63,12 @@ export function planCarriers390(w:World,species:CarrierSpecies,group:number,next
   return animals;
 }
 
+export function carrierCapacity390(w:World,count:number):boolean {
+  const visitors=w.visitors;
+  return visitors?.profile==='cassandra-visitors-v1'&&duckPhysicalOwnerCount256(w)+count<=MAX_WILDLIFE
+    &&(visitors.carrierDepartures390?.length??0)+visitors.groups.reduce((n,g)=>n+(g.carrierIds390?.length??0),0)+count<=w.width*w.height;
+}
+
 export function admitCarriers390(w:World,animals:WildAnimal[]):void {
   w.wildlife??={profile:'temperate-hares-v1',rng:((w.seed^0x390ca77)>>>0)||1,animals:[],eatenPlants:0,eatenNutrition:0,eatenItems:0};
   w.wildlife.animals.push(...animals);
@@ -73,7 +78,7 @@ export function caravanTradeHolders390(w:World,trader:Pawn,g:VisitorGroup|undefi
   const ids=new Set([trader.id]);
   for(const id of g?.carrierIds390??[]){
     const animal=animalById379(w,id);
-    if(animal?.traderCarrier390?.group===g!.id&&animal.state!=='dead'&&animal.state!=='downed')ids.add(id);
+    if(animal?.traderCarrier390?.group===g!.id&&!animal.traderCarrier390.forSale407&&animal.state!=='dead'&&animal.state!=='downed')ids.add(id);
   }
   return ids;
 }
@@ -150,7 +155,7 @@ export function finishCarrierDepartures390(w:World,departures:ReadonlySet<number
   for(const id of departures){
     const a=animalById379(w,id);
     if(!a?.traderCarrier390)continue;
-    receipts.set(id,{group:a.traderCarrier390.group,tick:w.tick,animalId:id,species:a.species as CarrierSpecies,items:[]});
+    receipts.set(id,{group:a.traderCarrier390.group,tick:w.tick,animalId:id,species:a.species,items:[],...a.traderCarrier390.forSale407?{forSale407:true}:{}});
     detachCarrier390(w,a);
   }
   if(!receipts.size)return;

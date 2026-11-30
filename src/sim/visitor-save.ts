@@ -1,4 +1,5 @@
 import { validatePackedFurnitureRecords } from './furniture-transfer-save.ts';
+import {isTradeAnimal407} from './trader-animals-407.ts';
 import { CARRIER_SPECIES_390, MAX_CARRIERS_390 } from './visitor-carriers-390.ts';
 import { validatePileRecordShape } from './material-record-save.ts';
 import type {VisitorGroup} from './visitor-state.ts';
@@ -227,12 +228,13 @@ export function validateVisitors(w:World,version:number,ids:Set<number>):string[
     const rows=s.carrierDepartures390;
     if(!Array.isArray(rows)||!rows.length||rows.length>w.width*w.height)errors.push('Invalid carrier departure ledger.');
     else for(const row of rows){
-      if(!object(row)||!keys(row,['group','tick','animalId','species','items','packed'])||!integer(row.group,1,s.serial)
+      if(!object(row)||!keys(row,['group','tick','animalId','species','items','packed',...(version>=407?['forSale407']:[])])||!integer(row.group,1,s.serial)
         ||!integer(row.tick,s.adoptedAt,w.tick)||!integer(row.animalId,1,w.nextId-1)||ids.has(row.animalId)
-        ||!(CARRIER_SPECIES_390 as readonly string[]).includes(row.species)||!Array.isArray(row.items)||row.items.length>32768){
+        ||(Object.hasOwn(row,'forSale407')?row.forSale407!==true||!isTradeAnimal407(row.species):!(CARRIER_SPECIES_390 as readonly string[]).includes(row.species))||!Array.isArray(row.items)||row.items.length>32768){
         errors.push('Invalid carrier departure.');continue;
       }
       ids.add(row.animalId);
+      if(row.forSale407&&(row.items.length||row.packed!==undefined))errors.push('Livestock left with trader cargo.');
       for(const pile of row.items){
         if(!object(pile)||pile.owner?.type!=='inventory'||pile.owner.pawnId!==row.animalId||ids.has(pile.id)
           ||validatePileRecordShape(pile,w,version,row.tick).length){errors.push('Invalid exported carrier stock.');continue;}
@@ -294,9 +296,11 @@ export function validateVisitors(w:World,version:number,ids:Set<number>):string[
     for(const animal of w.wildlife?.animals??[]){
       if(!object(animal)||!Object.hasOwn(animal,'traderCarrier390'))continue;
       const duty=animal.traderCarrier390;
-      if(!object(duty)||!keys(duty,['group','parking','dig'])||!integer(duty.group,1,s.serial)||!cell(duty.parking,w)
+      if(!object(duty)||!keys(duty,['group','parking','dig',...(version>=407?['forSale407']:[])])||!integer(duty.group,1,s.serial)||!cell(duty.parking,w)
         ||Object.hasOwn(duty,'dig')&&(!validDig390(duty.dig,w)||!s.groups.some(g=>g.id===duty.group&&g.digExit390))
-        ||carrierRows.get(animal.id)!==duty.group||!(CARRIER_SPECIES_390 as readonly string[]).includes(animal.species)
+        ||carrierRows.get(animal.id)!==duty.group||(Object.hasOwn(duty,'forSale407')
+          ?duty.forSale407!==true||!isTradeAnimal407(animal.species)||!s.groups.some(g=>g.id===duty.group&&g.caravan332)
+          :!(CARRIER_SPECIES_390 as readonly string[]).includes(animal.species))
         ||animal.domestic||animal.taming||animal.state==='dead'||animal.state==='downed'||animal.exiting||animal.exitAtCore382!==undefined)errors.push('Invalid local trader carrier.');
       carrierRows.delete(animal.id);
     }

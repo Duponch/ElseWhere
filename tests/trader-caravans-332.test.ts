@@ -168,7 +168,12 @@ test('a caravan arrives, trades through the visitor trade, reloads mid-visit and
   addMaterial(w,'component',4,{type:'ground',...freeCell(w,negotiator)},'component');
   const carriers=new Set(group!.carrierIds390);
   const ownedStock=()=>w.piles.filter(p=>p.owner.type==='inventory'&&carriers.has(p.owner.pawnId));
-  expect(carriers.size).toBe(Math.ceil(ownedStock().length/8));
+  // Core StockGenerator_Animals adds live stock beside the pack animals.
+  // Only the latter divide the material stacks into loads.
+  const saleAnimals=w.wildlife?.animals.filter(a=>carriers.has(a.id)&&a.traderCarrier390?.forSale407)??[];
+  expect(saleAnimals.length).toBeGreaterThan(0);
+  expect(carriers.size-saleAnimals.length).toBe(Math.ceil(ownedStock().length/8));
+  expect(ownedStock().some(p=>p.owner.type==='inventory'&&saleAnimals.some(a=>p.owner.type==='inventory'&&a.id===p.owner.pawnId))).toBe(false);
   expect(carriers.size).toBeGreaterThan(0);
   expect(w.piles.filter(p=>p.owner.type==='inventory'&&p.owner.pawnId===trader.id).map(p=>p.id)).toEqual(trader.visitor!.personalFoodIds);
   const caravanSilver=total(ownedStock(),'silver');

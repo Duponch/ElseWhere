@@ -31,6 +31,8 @@ export interface NativeLocalTradeOptions {
   opened?: () => void;
 }
 interface Scope { epoch: number | undefined; seed: number; mapId: number | undefined }
+import {animalSpecies} from '../sim/animal-species.ts';
+
 interface Good {
   key: string; id: number; packed: boolean; side: 'buy' | 'sell'; available: number;
   unitPrice: number; label: string; icon?:string;detail?: string; refusal?: string;
@@ -141,10 +143,15 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
         label: `${kind === 'small-sculpture' ? 'Petite sculpture' : 'Grande sculpture'} · ${building.material ? ITEM_DEFINITIONS[building.material].label : 'Matière inconnue'} · ${building.quality ?? 'normal'}`,
         detail: `${max - (building.damage ?? 0)}/${max} PV · Auteur ${building.art?.inscription391?.author ?? (building.art?.authorId === undefined ? 'inconnu' : world.pawns.find(pawn => pawn.id === building.art?.authorId)?.name ?? `#${building.art.authorId}`)} · Objet ${building.id}` });
     }
+    for(const {animal,unitPrice} of localStock?.animalGoods??[])result.push({
+      key:`animal:${animal.id}`,id:animal.id,packed:false,side:'buy',available:1,unitPrice,
+      label:`${animalSpecies(animal.species).label} · ${animal.sex==='female'?'Femelle':'Mâle'}`,
+    });
     return { goods: result, silver: stock.silver.reduce((sum, pile) => sum + pile.quantity, 0), merchantSilver: stock.merchantSilver.reduce((sum, pile) => sum + pile.quantity, 0) };
   }
   function lines(): TradeLine[] {
-    return [...quantities].filter(([, quantity]) => quantity !== 0).map(([key, quantity]) => key.startsWith('packed:') ? { packedId: Number(key.slice(7)), quantity } : { pileId: Number(key.slice(5)), quantity });
+    return [...quantities].filter(([, quantity]) => quantity !== 0).map(([key, quantity]) => key.startsWith('animal:') ? {animalId:Number(key.slice(7)),quantity:1 as const}
+      : key.startsWith('packed:') ? { packedId: Number(key.slice(7)), quantity } : { pileId: Number(key.slice(5)), quantity });
   }
   function quote(world: World, basket: TradeLine[]): Quote {
     if (pawnId === undefined || peerId === undefined) return { ok: false, reason: 'Choisissez un négociateur et un partenaire commercial.' };

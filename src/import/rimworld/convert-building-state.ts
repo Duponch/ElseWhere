@@ -154,7 +154,9 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
   s.door.closeAt=open&&!hold?(core+clamp(remaining===undefined?DOOR_CLOSE_DELAY*10:remaining,0,210))/10:null;
   const touch=saved('lastFriendlyTouchTick');if(touch!==undefined)s.door.lastTouch=clamp((core-Math.max(0,ctx.save.ticksGame-touch))/10,-12,now);
  }
- if(breakdownEligible(s)&&bool(t,'brokenDown'))s.breakdown={brokenAt:w.tick};
+ if(breakdownEligible(s,w.schemaVersion)&&bool(t,'brokenDown')){
+  s.breakdown={brokenAt:w.tick};if(s.power)s.power.on=false;
+ }
  if(s.kind==='deep-drill'){
   const progress=saved('portionProgress'),yieldPct=saved('portionYieldPct');
   if(progress!==undefined||yieldPct!==undefined){

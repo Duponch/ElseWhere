@@ -23,8 +23,11 @@ export interface BreakdownState { brokenAt:number }
 export interface BreakdownTarget { structureId:number; kind:StructureKind }
 export interface BreakdownCalendar { rng:number; nextCheckCore:number }
 
-export const breakdownEligible=(s:Pick<Structure,'kind'>):boolean=>KINDS.has(s.kind);
-export const canBreakdownNow=(s:Structure):boolean=>breakdownEligible(s)&&!s.breakdown&&(!REQUIRES_POWER.has(s.kind)||s.power?.on===true&&s.power.switchOn!==false);
+const isNewTurret407=(kind:StructureKind)=>kind==='foam-turret'||kind==='autocannon-turret';
+export const breakdownEligible=(s:Pick<Structure,'kind'>,version=Number.MAX_SAFE_INTEGER):boolean=>
+  KINDS.has(s.kind)||version>=407&&isNewTurret407(s.kind);
+export const canBreakdownNow=(s:Structure,version=Number.MAX_SAFE_INTEGER):boolean=>breakdownEligible(s,version)&&!s.breakdown
+  &&(!REQUIRES_POWER.has(s.kind)&&!isNewTurret407(s.kind)||s.power?.on===true&&s.power.switchOn!==false);
 const nextRandom=(calendar:BreakdownCalendar):number=>{
   let n=calendar.rng;n^=n<<13;n^=n>>>17;n^=n<<5;
   calendar.rng=n>>>0;
@@ -40,7 +43,7 @@ export function newBreakdownCalendar(seed:number,tick:number):BreakdownCalendar 
  * calendar below; neither path changes the established world.rng stream. */
 export function triggerBreakdown(world:World,structureId:number):boolean {
   const s=structureById(world,structureId);
-  if(!s||!breakdownEligible(s)||s.breakdown)return false;
+  if(!s||!breakdownEligible(s,world.schemaVersion)||s.breakdown)return false;
   s.breakdown={brokenAt:world.tick};
   if(s.power)s.power.on=false;
   if(s.battery){s.battery.stored=0;delete s.battery.half;}
@@ -57,7 +60,7 @@ export function advanceBreakdowns(world:World):void {
   while(calendar.nextCheckCore<=end){
     // This cold path runs only every 1041 Core ticks. Stable IDs keep the
     // separate breakdown stream independent of array insertion order.
-    const candidates=world.structures.filter(canBreakdownNow).sort((a,b)=>a.id-b.id);
+    const candidates=world.structures.filter(s=>canBreakdownNow(s,world.schemaVersion)).sort((a,b)=>a.id-b.id);
     for(const s of candidates)if(nextRandom(calendar)<BREAKDOWN_CHECK_CORE_TICKS/BREAKDOWN_MTB_CORE_TICKS)triggerBreakdown(world,s.id);
     calendar.nextCheckCore+=BREAKDOWN_CHECK_CORE_TICKS;
   }

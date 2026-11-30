@@ -7,6 +7,8 @@ import { copyPileCondition } from './pile-condition.ts';
 import { groundCapacity,nearbyGround } from './ground-placement.ts';
 import { furnitureDropCell } from './furniture-transfer.ts';
 import { refreshStock,transferPile } from './materials.ts';
+import {adoptAsColonyAnimal} from './animal-handling.ts';
+import {detachCarrier390} from './visitor-carriers-390.ts';
 import { orderTrade } from './trade-contact.ts';
 import { quoteTrade } from './trade-goods.ts';
 import { enableVisitors } from './visitors.ts';
@@ -94,12 +96,16 @@ export function applyTrade(w:World,c:TradeCommand):CommandResult {
   }
   if([ledger.count,ledger.silverPaid,ledger.silverReceived,ledger.forgone,...Object.values(ledger.bought),...Object.values(ledger.sold),...Object.values(ledger.artBought??{}),...Object.values(ledger.artSold??{})].some(n=>!Number.isSafeInteger(n)||n<0))return fail('Compteurs du commerce hors limites.');
   if(draft.piles.length>32768||draft.piles.some(p=>p.quantity>ITEM_DEFINITIONS[p.item].stackLimit))return fail('Capacité physique dépassée.');
+  for(const {animal,unitPrice} of q.selectedAnimals)receipt.lines.push({animalId:animal.id,species:animal.species,quantity:1,unitPrice});
   ledger.recent.push(receipt);if(ledger.recent.length>80)ledger.recent.shift();
   // Schema 338: Core Faction.Notify_PlayerTraded on the trader's world faction.
   const goodwill=planTradeGoodwill338(w.worldFactions,q.t.worldAffiliation259?.factionId,soldSilver338([
     ...q.selected.filter(l=>l.quantity<0).map(l=>({count:-l.quantity,unitPrice:l.good.unitPrice})),
     ...q.selectedArt.filter(l=>l.quantity<0).map(l=>({count:1,unitPrice:l.good.unitPrice}))]),w.schemaVersion);
   w.piles=draft.piles;w.packed=draft.packed;w.nextId=draft.nextId;w.trade=ledger;refreshStock(w);
+  for(const {animal} of q.selectedAnimals){
+    detachCarrier390(w,animal);adoptAsColonyAnimal(w,animal);animal.path=[];animal.nextDecision=w.tick;
+  }
   delete q.p.trade;q.p.path=[];q.p.state='idle';q.p.planCooldown=0;
   w.events.push({tick:w.tick,type:'command',message:`${q.p.name} a conclu un échange avec ${q.t.name} (${q.paid>=0?q.paid+' argent payé':-q.paid+' argent reçu'}).`});if(w.events.length>80)w.events.shift();
   if(goodwill){w.events.push({tick:w.tick,type:'command',message:applyTradeGoodwill338(goodwill)});if(w.events.length>80)w.events.shift();}

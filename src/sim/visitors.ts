@@ -50,7 +50,8 @@ import { consumeVisitorOpportunity,INTRO_VISITOR_TICK,newVisitorAgenda,visitorPo
 import type { MaterialPile,Pawn,World } from './types.ts';
 
 import { animalById379 } from './animal-identity-directory-379.ts';
-import { admitCarriers390, carrierSpecies390, MAX_CARRIERS_390, planCarriers390 } from './visitor-carriers-390.ts';
+import {drawLiveStock407,prepareLiveStock407} from './trader-animals-407.ts';
+import { admitCarriers390, carrierCapacity390, carrierSpecies390, MAX_CARRIERS_390, planCarriers390 } from './visitor-carriers-390.ts';
 import { processVisitorDig390, trappedVisitorExit390 } from './visitor-digging-390.ts';
 
 const log=(w:World,message:string)=>{w.events.push({tick:w.tick,type:'command',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);};
@@ -372,7 +373,10 @@ export function arriveTraderCaravan332(w:World):boolean {
   const newStock=w.schemaVersion>=390?generateCaravanStock332(random.rng,w.nextId,w.nextId+3,w.tick,kind,w.schemaVersion):undefined;
   const carrierCount=Math.ceil((newStock?.piles.length??0)/8);
   if(carrierCount>MAX_CARRIERS_390)return false;
-  const arrival=visitorArrival(w,salt,count+carrierCount,'visitor',true);
+  let wares=drawLiveStock407(w,kind,salt);
+  if(wares.length&&(carrierCount+wares.length>MAX_CARRIERS_390||!carrierCapacity390(w,carrierCount+wares.length)))wares=[];
+  let arrival=visitorArrival(w,salt,count+carrierCount+wares.length,'visitor',true);
+  if(!arrival&&wares.length){wares=[];arrival=visitorArrival(w,salt,count+carrierCount,'visitor',true);}
   if(!arrival||!civilianAdmissionFits(w,count))return false;
   const id=s.serial+1,apparel=caravanApparel332(source.family),pawns:Pawn[]=[],piles:MaterialPile[]=[];let nextId=w.nextId;
   const label=CARAVAN_TRADER_KINDS_332[kind].label;
@@ -401,9 +405,10 @@ export function arriveTraderCaravan332(w:World):boolean {
   const telescope=w.schemaVersion>=396&&kind==='outlander-exotic'&&draw()<.5&&w.packed.length<32768
     ?{building:{id:nextId++,kind:'telescope' as const,x:pawns[0]!.x,z:pawns[0]!.z,orientation:0 as const,footprint:'standard' as const},owner:{type:'inventory' as const,pawnId:pawns[0]!.id}}:undefined;
   const species=carrierCount?carrierSpecies390(w,source.family,draw):undefined;
-  if(!Number.isSafeInteger(nextId+carrierCount)||!civilianAdmissionFits(w,count,piles.length)||carrierCount&&!species)return false;
-  const carriers=species?planCarriers390(w,species,id,nextId,arrival.sites.slice(count),arrival.parking.slice(count),newStock!.piles,draw):[];
+  if(!Number.isSafeInteger(nextId+carrierCount+wares.length)||!civilianAdmissionFits(w,count,piles.length)||carrierCount&&!species)return false;
+  const carriers=species?planCarriers390(w,species,id,nextId,arrival.sites.slice(count,count+carrierCount),arrival.parking.slice(count,count+carrierCount),newStock!.piles,draw):[];
   if(!carriers)return false;
+  if(wares.length)carriers.push(...prepareLiveStock407(w,wares,id,nextId+carrierCount,arrival.sites.slice(count+carrierCount),arrival.parking.slice(count+carrierCount)));
   if(carriers.length)admitCarriers390(w,carriers);
   w.nextId=nextId+carriers.length;w.pawns.push(...pawns);appendPileEntries(w.piles,...piles);s.serial=id;
   if(telescope)w.packed.push(telescope);
