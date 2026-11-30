@@ -16,6 +16,7 @@ import {isJoyTableActivity354,isJoyTablesSchema354,JOY_TABLE_BY_ACTIVITY_354} fr
 import {availableJoyTables354,billiardsGameOver354,billiardsShotOver354,joyTableActiveTick354,joyTableCandidates354,joyTableCapable354,nextBilliardsCell354} from './joy-table-recreation-354.ts';
 import {chooseViewArt366,isViewArtSchema366,VIEW_ART_BASE_CHANCE_366,viewArtCandidates366,viewArtCapable366,viewArtGainFactor366} from './view-art-366.ts';
 import {structureById} from './structure-navigation.ts';
+import {JOY_FOOD_WEIGHT_394,chemicalJoySources394,chemicalJoyWeight394,joyFoodSources394,offerJoyIngestion394} from './recreation-ingestion-394.ts';
 /** Core FindRandomSickPawn (schema 325): one patient drawn by opinion and
  * distance. An unreachable patient makes this visit fail rather than move on
  * to another one (adaptation: Core leaves unreachable patients out first). */
@@ -126,7 +127,7 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
   if(idle300&&(effectiveCore297(world)<60000||assignment==='work'))return 'unavailable';
   if (world.tick<500 || pawn.hunting || pawn.research || pawn.need || pawn.jobId!==null || pawn.haul || pawn.cooking || pawn.burial || pawn.cleaning || pawn.needCooldown>0 || (!isSchema299OrLater(Number(world.schemaVersion)) && pawn.hunger<=20)
     || !idle300&&(assignment==='work'||assignment==='sleep'&&!afterWork) || joy.level >= (idle300?99:assignment==='anything'?35:95) || urgentMedicalTask(pawn,world) || urgentDoctorCall(world,pawn)) return 'unavailable';
-  const choices: {activity: RecreationActivity; weight: number}[] = [];
+  const choices: {activity: RecreationActivity|'joy-food'|'chemical-joy'; weight: number}[] = [];
   let pins:ReturnType<typeof availablePins>|undefined,chessTables:ReturnType<typeof availableChessTables>|undefined;
   const televisions=world.schemaVersion>=190&&isColonist(pawn)&&!pawn.prisoner&&!pawn.visitor&&pawnBody(pawn).capacities.sight>0?availableTelevisions(world,pawn.id):[];
   const socialCapable=canSocialize(world,pawn,true);
@@ -158,6 +159,10 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
       &&(activity!=='social-relax'||gathers.length)&&(activity!=='visit-sick'||patients.length))
       choices.push({activity,weight:(activity==='horseshoes'?2.5:activity==='chess'?2:activity==='social-relax'?4:activity==='visit-sick'?3:activity==='watch-television'?TELEVISION_WEIGHT:1)*Math.max(.001,(1-(joy.tolerance[kind]??0)/100)**5)});
   }
+  const drugs=chemicalJoySources394(world,pawn);
+  if(drugs?.length)choices.push({activity:'chemical-joy',weight:chemicalJoyWeight394(pawn)*Math.max(.001,(1-(joy.tolerance.chemical??0)/100)**5)});
+  const sweets=joyFoodSources394(world,pawn);
+  if(sweets?.length)choices.push({activity:'joy-food',weight:JOY_FOOD_WEIGHT_394*Math.max(.001,(1-(joy.tolerance.gluttonous??0)/100)**5)});
   if((Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))&&readingAllowed295(pawn)&&readingAutoNeeds295(pawn)&&!joy.bored.reading&&world.piles.some(p=>p.kind==='book'&&readingSourceAllowed295(world,pawn,p)))
     choices.push({activity:'read',weight:3*Math.max(.001,(1-(joy.tolerance.reading??0)/100)**5)});
   if(!choices.length){pawn.needCooldown=20;return 'unavailable';}
@@ -168,6 +173,11 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
     let draw=recreationRandom(world)*choices.reduce((sum,c)=>sum+c.weight,0), index=0;
     for(;index<choices.length-1;index++){draw-=choices[index]!.weight;if(draw<0)break;}
     const {activity}=choices.splice(index,1)[0]!;
+    if(activity==='joy-food'||activity==='chemical-joy'){
+      const offered=offerJoyIngestion394(world,pawn,context,(activity==='joy-food'?sweets:drugs)!);
+      if(offered!=='unavailable')return offered;
+      continue;
+    }
     if(activity==='read'){
       const selected=selectAutomaticReading295(world,pawn,context);if(selected!=='unavailable')return selected?(joy.task?'admitted':'pending'):'unavailable';continue;
     }

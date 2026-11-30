@@ -22,7 +22,7 @@ import type { MaterialPile,Pawn,World } from './types.ts';
 
 export interface CommercialMass {grams:number;capacityGrams:number}
 const FIXED:Readonly<Partial<Record<ItemId,number>>>=Object.freeze({
-  pemmican:18,hay:14,kibble:15,chemfuel:50,'nutrient-paste-meal':440,silver:8,'survival-meal':300,medicine:500,neutroamine:20,component:600,cloth:26,'muffalo-wool':28,devilstrand:32,
+  chocolate:75,pemmican:18,hay:14,kibble:15,chemfuel:50,'nutrient-paste-meal':440,silver:8,'survival-meal':300,medicine:500,neutroamine:20,component:600,cloth:26,'muffalo-wool':28,devilstrand:32,
   'thrumbo-horn':3000,revolver:1400,'bolt-action-rifle':3500,'plasteel-knife':500,'emp-launcher':3400,'short-bow':800,'pump-shotgun':3400,'recurve-bow':BOW_FACTS_326['recurve-bow'].massGrams,greatbow:BOW_FACTS_326.greatbow.massGrams,autopistol:BLOWBACK_FACTS_340.autopistol.massGrams,'machine-pistol':BLOWBACK_FACTS_340['machine-pistol'].massGrams,'chain-shotgun':GUNS_FACTS_342['chain-shotgun'].massGrams,'heavy-smg':GUNS_FACTS_342['heavy-smg'].massGrams,lmg:GUNS_FACTS_342.lmg.massGrams,'assault-rifle':GUNS_FACTS_342['assault-rifle'].massGrams,'sniper-rifle':GUNS_FACTS_342['sniper-rifle'].massGrams,
   'shell-high-explosive':1250,'shell-incendiary':1250,
   'marine-armor':12000,'marine-helmet':1500,
@@ -55,6 +55,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(item==='slag-steel-chunk')return version>=256?8000:undefined;
   if(item==='raw-fungus')return version>=256?30:undefined;
   if(isAnimalItem256(item))return version>=256?(ANIMAL_ITEM_MASS_GRAMS_256 as Readonly<Partial<Record<ItemId,number>>>)[item]:undefined;
+  if(item==='chocolate'&&version<394)return undefined;
   if(item==='pemmican'&&version<248)return undefined;
   if(item==='minified-tree')return version>=235?150000:undefined;if(item==='wood')return version>=235?400:undefined;
   if(item.endsWith('-tuque')&&version<245)return undefined;

@@ -59,7 +59,7 @@ function choice(world:World,p:Pawn,e:Readonly<BeerPolicy265>,all:readonly Materi
  if(ambrosiaAddictionDue383(p,e))return 'addiction';
  if(p.traits?.includes('teetotaler'))return;
  if(e.allowScheduled&&scheduledAmbrosiaDue383(p,e,effectiveCore297(world),localHour(world)))return 'scheduled';
- if((e.allowedForJoy||positiveDrugTrait383(p)||all.some(q=>q.owner.type==='inventory'&&q.owner.pawnId===p.id&&q.quantity>0))&&!p.recreation.bored.chemical&&idleForChemicalJoy383(p)&&world.tick>=500&&p.hunger>20){
+ if(world.schemaVersion<394&&(e.allowedForJoy||positiveDrugTrait383(p)||all.some(q=>q.owner.type==='inventory'&&q.owner.pawnId===p.id&&q.quantity>0))&&!p.recreation.bored.chemical&&idleForChemicalJoy383(p)&&world.tick>=500&&p.hunger>20){
   const assignment=assignmentAt(world,p);
   if(assignment!=='work'&&assignment!=='sleep'&&p.recreation.level<(assignment==='anything'?35:95))return 'joy';
  }

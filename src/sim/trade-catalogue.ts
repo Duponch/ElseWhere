@@ -54,6 +54,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   'goat-meat':value(2),'thrumbo-meat':value(2),thrumbofur:value(14),'thrumbo-horn':value(800,false,{healthAffectsPrice:true,maxHitPoints:150}),
   hops:value(1.3,false),wort:value(2.5,false,{playerCanBuy:false,playerCanSell:false}),beer:value(12,false,{maxHitPoints:50}),
   pemmican:value(1.4),
+  chocolate:value(3,true),
   jade:value(5,false,{playerCanBuy:false,playerCanSell:false}),
   silver:value(1,true),wood:value(1.2),steel:value(1.9),gold:value(10),uranium:value(6),plasteel:value(9),cloth:value(1.5,true),'light-leather':value(1.9),'muffalo-wool':value(2.7),component:value(32,true),'advanced-component':value(200),
   'herbal-medicine':value(10),medicine:value(18,true),'glitterworld-medicine':value(50),

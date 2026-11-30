@@ -3,7 +3,7 @@ import {validPartyTask292} from './party-save-292.ts';
 import {validReadingPawnFields295,validReadingTask295} from './book-save-295.ts';
 import {validReadingWorld295} from './book-transport-295.ts';
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
-import { initialRecreation, RECREATION_DURATION, RECREATION_KINDS, VISIT_SICK_DURATION } from './recreation-rules.ts';
+import { initialRecreation, EXTRA_RECREATION_KINDS_394, RECREATION_DURATION, RECREATION_KINDS, VISIT_SICK_DURATION } from './recreation-rules.ts';
 import { adjacentToTable, isChessCell, isGatherSpot, isHorseshoeCell } from './recreation-space.ts';
 import { isDiningSeat,seatAt } from './dining.ts';
 import { footprintCells } from './definitions.ts';
@@ -32,7 +32,8 @@ function recreationNeedErrors(joy:unknown,version:number):string[] {
   const base=version>=190?RECREATION_KINDS:version>=124?RECREATION_KINDS.slice(0,4):version>=122?RECREATION_KINDS.slice(0,3):RECREATION_KINDS.slice(0,2);
   const chemical=isSchema265OrLater(version)&&record(joy)&&record(joy.tolerance)&&Object.hasOwn(joy.tolerance,'chemical');
   const reading=(version===295||(version===296||isCorePhysicalSchema297(version)))&&record(joy)&&record(joy.tolerance)&&Object.hasOwn(joy.tolerance,'reading');
-  const kinds:readonly string[]=[...base,...chemical?['chemical']:[],...reading?['reading']:[]];
+  const extra=version>=394&&record(joy)&&record(joy.tolerance)?EXTRA_RECREATION_KINDS_394.filter(kind=>Object.hasOwn(joy.tolerance as object,kind)):[];
+  const kinds:readonly string[]=[...base,...chemical?['chemical']:[],...reading?['reading']:[],...extra];
   if(!validReadingPawnFields295({recreation:joy},version))return ['Invalid or future reading need.'];
   if(!record(joy)||!meter(joy.level)||!record(joy.tolerance)||!record(joy.bored)
     ||Object.keys(joy.tolerance).length!==kinds.length||Object.keys(joy.bored).length!==kinds.length

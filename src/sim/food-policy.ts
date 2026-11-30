@@ -21,7 +21,7 @@ export type FoodPolicyCommand =
   | {type: 'food-policy-assign'; pawnId: number; policyId: number};
 
 export function initialFoodPolicies(includeMeat=true,includeFoodCrops=true,includeBiomes=true,includeMilk=true,includePredators=true,includePaste=true,includeFodder=true,includePemmican=true,includeFauna256=false,includeCave256=false,version:number=SCHEMA_VERSION): FoodPolicy[] {
-  const items=FOOD_ITEMS.filter(id=>!unavailableEcologyItem(id,version)&&(includeCave256||id!=='raw-fungus')&&(includeFauna256||!isAnimalItem256(id))&&(includePemmican||id!=='pemmican')&&(includeFodder||id!=='kibble')&&(includePaste||id!=='nutrient-paste-meal')&&(includePredators||!V190_ITEM_IDS.includes(id))&&(includeBiomes||!V91_ITEM_IDS.includes(id))&&(includeMeat||id!=='hare-meat')&&(includeFoodCrops||id!=='potato'&&id!=='corn')&&(includeMilk||id!=='milk'));
+  const items=FOOD_ITEMS.filter(id=>(version>=394||id!=='chocolate')&&!unavailableEcologyItem(id,version)&&(includeCave256||id!=='raw-fungus')&&(includeFauna256||!isAnimalItem256(id))&&(includePemmican||id!=='pemmican')&&(includeFodder||id!=='kibble')&&(includePaste||id!=='nutrient-paste-meal')&&(includePredators||!V190_ITEM_IDS.includes(id))&&(includeBiomes||!V91_ITEM_IDS.includes(id))&&(includeMeat||id!=='hare-meat')&&(includeFoodCrops||id!=='potato'&&id!=='corn')&&(includeMilk||id!=='milk'));
   return [
     {id: 1, name: 'Sans restriction', allowed: [...items]},
     {id: 2, name: 'Repas uniquement', allowed: [...(includePemmican?['pemmican' as const]:[]),'simple-meal', 'fine-meal', 'vegetarian-fine-meal', 'carnivore-fine-meal', 'lavish-meal', 'vegetarian-lavish-meal', 'carnivore-lavish-meal', 'survival-meal', 'legacy-portion', ...(includePaste?['nutrient-paste-meal' as const]:[])]},
@@ -31,7 +31,7 @@ export function initialFoodPolicies(includeMeat=true,includeFoodCrops=true,inclu
 }
 export const validPolicyName = (name: unknown): name is string => typeof name === 'string' && name.trim().length > 0 && name.length <= 60;
 export const validAllowedFood = (v: unknown,version:number=SCHEMA_VERSION): v is FoodItemId[] => Array.isArray(v) && v.length <= FOOD_ITEMS.length
-  && Array.from(v).every(id => FOOD_ITEMS.includes(id)&&!unavailableEcologyItem(id,version)) && new Set(v).size === v.length;
+  && Array.from(v).every(id => FOOD_ITEMS.includes(id)&&(version>=394||id!=='chocolate')&&!unavailableEcologyItem(id,version)) && new Set(v).size === v.length;
 export function foodAllowed(world: World, pawn: Pawn, item: ItemId): boolean {
   return allowedFood(world, pawn).includes(item as FoodItemId);
 }
@@ -51,7 +51,7 @@ export function applyFoodPolicyCommand(world: World, command: FoodPolicyCommand)
     const source = command.copyFromId === undefined ? undefined : world.foodPolicies.find(p => p.id === command.copyFromId);
     if (!validPolicyName(command.name) || (command.copyFromId !== undefined && !source)) return invalid('Nom ou régime à copier invalide.');
     if (world.foodPolicies.length >= MAX_FOOD_POLICIES || !Number.isSafeInteger(world.nextFoodPolicyId + 1)) return invalid('Limite de régimes atteinte.');
-    world.foodPolicies.push({id: world.nextFoodPolicyId++, name: command.name.trim(), allowed: [...(source?.allowed ?? FOOD_ITEMS.filter(id=>!unavailableEcologyItem(id,world.schemaVersion)))]});
+    world.foodPolicies.push({id: world.nextFoodPolicyId++, name: command.name.trim(), allowed: [...(source?.allowed ?? FOOD_ITEMS.filter(id=>(world.schemaVersion>=394||id!=='chocolate')&&!unavailableEcologyItem(id,world.schemaVersion)))]});
     return {ok: true};
   }
   const policy = world.foodPolicies.find(p => p.id === command.policyId);

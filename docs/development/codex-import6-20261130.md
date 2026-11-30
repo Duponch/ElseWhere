@@ -39,6 +39,16 @@ La capture Chrome/WebGPU montre la commande et ses deux récompenses dans Quête
 
 L’import traite les commandes déjà acceptées dont Core a gardé un seul choix d’objets et la garde physique correspondante. Les offres encore ouvertes, les choix multiples et les récompenses composées ou de bonne volonté restent à raccorder côté import. Les quêtes historiques nettoyées gardent les informations encore disponibles dans la source.
 
+## Reprise 394 — loisirs et ingestion
+
+Le lecteur Core ne conservait que sept des dix entrées de `JoyToleranceSet`. Il relit le télescope, la musique et la gourmandise avec leur niveau et leur indicateur de lassitude. La migration valide strictement le 393 puis change le seul numéro. Les nouvelles entrées facultatives apparaissent avec une source ou un gain réel.
+
+La gelée d’insecte et le chocolat se choisissent dans le tirage des loisirs avec le poids Core de 2,5. Le fournisseur vérifie la politique, la capacité de manger, la garde de la pile, les réservations et la route. La gelée rend huit points de loisir par unité avalée et le chocolat dix, avant l’application de la lassitude. Le chocolat nourrit de dix points par unité, au plus quatre par portion. Les vendeurs orbitaux de vrac utilisent la plage Core −70 à 100 divisée par la valeur unitaire de trois. La bière et l’ambroisie participent au même tirage des loisirs avec les poids 4, 8 ou 20 selon le trait. Le refus des drogues par trait et la permission de la politique s’appliquent aussi aux réserves personnelles.
+
+Les piles candidates utilisent l’index existant. La règle ajoute un test de type lors de son alimentation et trois champs facultatifs à la passe de lassitude. La recherche de chemin reste liée à un candidat tiré et l’effet à l’ingestion. Le transport du chocolat réutilise la géométrie résidente du pemmican. Le coût CPU par image et le nombre de passes GPU ajoutées sont estimés à zéro.
+
+Les trois suites ciblées donnent 27 réussites, dont la prise réelle depuis une pile au sol ou en poche, la reprise du 393 et la pondération des drogues de loisir. TypeScript passe. Le télescope et la musique ont un état de lassitude repris. Leur activité physique reste à représenter. La cadence globale des besoins et la portion décidée au départ conservent le modèle Elsewhere.
+
 ## Suite
 
-Loisirs et drogues, puis couchages, mobilier, équipements, recherches et bâtiments encore adaptés ou perdus. Le rendu porté partage la silhouette de reconnaissance. Le biocodage spécifique de Core reste à représenter.
+Loisirs physiques du télescope et drogues supplémentaires, puis couchages, mobilier, équipements, recherches et bâtiments encore adaptés ou perdus. Les occurrences de drogues hors catalogue se concentrent sur le go-juice (7), le yayo (6), les joints de fumefeuille et le lucifèrium (5 chacun). Le rendu porté de l’armure marine partage la silhouette de reconnaissance. Le biocodage spécifique de Core reste à représenter.

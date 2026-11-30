@@ -31,7 +31,7 @@ const items:Record<string,Item>={
  MealFine_Meat:i('carnivore-fine-meal'),MealLavish:i('lavish-meal'),MealLavish_Veg:i('vegetarian-lavish-meal'),MealLavish_Meat:i('carnivore-lavish-meal'),
  MealSurvivalPack:i('survival-meal'),Hay:i('hay'),RawBerries:i('berries'),RawRice:i('rice'),RawPotatoes:i('potato'),RawCorn:i('corn'),RawAgave:i('agave-fruit'),
  RawFungus:i('raw-fungus'),RawHops:i('hops'),Milk:i('milk'),InsectJelly:i('insect-jelly'),Pemmican:i('pemmican'),Kibble:i('kibble'),
- Chocolate:ix('Chocolat : absent.'),Ambrosia:i('ambrosia'),Dye:ia('dye','Teinture conservée ; travaux de peinture non modélisés.'),ReinforcedBarrel:ix('Canon renforcé : absent.'),
+ Chocolate:i('chocolate'),Ambrosia:i('ambrosia'),Dye:ia('dye','Teinture conservée ; travaux de peinture non modélisés.'),ReinforcedBarrel:ix('Canon renforcé : absent.'),
  ThrumboHorn:i('thrumbo-horn'),ElephantTusk:ix('Défense d’éléphant : absente.'),InsectJellyBottle:ix('Absent.'),
  Novel:i('novel'),TextBook:i('textbook'),Textbook:i('textbook'),Schematic:i('schematic'),
  PsychicAnimalPulser:ix('Pulser animal : artefact d’incident absent.'),PsychicSoothePulser:ix('Pulser d’apaisement : artefact d’incident absent.'),

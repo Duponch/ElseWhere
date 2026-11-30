@@ -23,6 +23,7 @@ import { rememberMeal } from './wellbeing.ts';
 import { pasteRequestValid,dispensePasteAtContact,PASTE_COLLECT_TICKS } from './nutrient-paste.ts';
 import { consumeActivityValid,consumeContactValid } from './consuming.ts';
 import { interruptDraftWork } from './drafting.ts';
+import { gainFoodJoy394 } from './recreation-ingestion-394.ts';
 import type { NeedContext } from './needs.ts';
 import type { Pawn, World } from './types.ts';
 
@@ -143,6 +144,7 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
       if(acquired){context.event(`${pawn.name} est devenu dépendant à l’ambroisie.`);journalLetter352(world,'negative','Dépendance à l’ambroisie',actors352([pawn.id]));}return;
     }
     const atTable = adjacentTable(world, pawn) !== null;
+    gainFoodJoy394(world.schemaVersion,pawn,pile);
     rememberMeal(world, pawn, atTable, rawFoodThought(pile.item), pile.item);
     pawn.need = null; pawn.state = 'idle'; pawn.planCooldown = 0; pawn.needCooldown = 0;
     if(task.forced)pawn.orders.active=null;

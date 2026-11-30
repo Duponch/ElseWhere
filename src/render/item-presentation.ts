@@ -15,6 +15,7 @@ import type {Placement} from './primitives';
 const MARINE_CARGO:Readonly<Partial<Record<ItemId,ItemId>>>=Object.freeze({
  'marine-armor':'recon-armor','marine-helmet':'recon-helmet',
  'unfinished-marine-armor':'recon-armor','unfinished-marine-helmet':'recon-helmet',
+ chocolate:'pemmican',
 });
 const sharedHatCargo353=(id:ItemId):ItemId|undefined=>MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id));
 /** Schema 358: carried devilstrand and its garments show the cloth bolt and the

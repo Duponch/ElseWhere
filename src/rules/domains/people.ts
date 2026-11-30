@@ -35,6 +35,7 @@ export const SKILL_LABELS: Readonly<Record<typeof BACKGROUND_SKILL_IDS[number], 
 });
 const RECREATION_KIND_LABELS: Readonly<Record<RecreationKind, string>> = Object.freeze({
   solitary: 'Solitaire', dexterity: 'Adresse', cerebral: 'Cérébral', social: 'Social', television: 'Télévision', chemical: 'Chimique', reading: 'Lecture',
+  telescope: 'Télescope', highCulture: 'Musique', gluttonous: 'Gourmandise',
 });
 const SCHEDULE_LABELS: Readonly<Record<typeof SCHEDULE_ASSIGNMENTS[number], string>> = Object.freeze({
   anything: 'Libre', work: 'Travail', sleep: 'Sommeil', recreation: 'Loisirs',

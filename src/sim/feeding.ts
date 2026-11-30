@@ -2,6 +2,7 @@ import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendPileEntries,splicePileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {localIngestionCore299,commitHumanIngestion299} from './human-ingestion-clock299.ts';
+import {gainFoodJoy394} from './recreation-ingestion-394.ts';
 import {eggAllowedForPlayer256} from './animal-egg-permission-v256.ts';
 import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
 import { workPriority } from './work-types.ts';
@@ -98,6 +99,7 @@ export function processFeeding(world:World,doctor:Pawn,context:NeedContext):void
   const ingestedAt299=localIngestionCore299(world,p);
   splicePileEntries(world.piles,world.piles.indexOf(food),1);p.hunger=Math.min(100,p.hunger+nutritionOf(food));
   commitHumanIngestion299(p,ingestedAt299);
+  gainFoodJoy394(world.schemaVersion,p,food);
   rememberMeal(world,p,true,rawFoodThought(food.item),food.item);
   context.event(`${p.name} a mangé une portion (${t.quantity} × ${ITEM_DEFINITIONS[food.item].label}) au lit, avec l’aide de ${doctor.name}.`);
   releaseWork(world,doctor);

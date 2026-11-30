@@ -17,7 +17,10 @@ export function orbitalRandom(state:Pick<OrbitalState,'rng'>):number {let n=stat
 /** Core BulkGoods Beer uses a total-price range, including no-stock draws.
  * The product keeps its existing independent orbital random stream. */
 export function orbitalBeerCount265(random:number):number {
-  const value=Math.fround(Math.fround(-70+Math.fround(270*Math.fround(random)))/12);
+  return orbitalPriceCount(random,270,12);
+}
+function orbitalPriceCount(random:number,priceSpan:number,unitPrice:number):number {
+  const value=Math.fround(Math.fround(-70+Math.fround(priceSpan*Math.fround(random)))/unitPrice);
   const lo=Math.floor(value),fraction=value-lo;
   return Math.max(0,fraction>.5||fraction===.5&&lo%2!==0?lo+1:lo);
 }
@@ -36,6 +39,10 @@ export function orbitalStock(w:World,ship:OrbitalShip,state:Pick<OrbitalState,'r
     while(quantity){const n=Math.min(quantity,ITEM_DEFINITIONS.chemfuel.stackLimit);result.push({id:w.nextId++,item:'chemfuel',kind:ITEM_DEFINITIONS.chemfuel.kind,quantity:n,owner:{type:'orbital-ship',shipId:ship.id},...freshRot('chemfuel',w.tick)});quantity-=n;}
   }
   if(w.schemaVersion>=265&&ship.kind==='bulk'){
+    if(w.schemaVersion>=394){
+      const count=orbitalPriceCount(orbitalRandom(state),170,3);
+      if(count)result.push({id:w.nextId++,item:'chocolate',kind:'food',quantity:count,owner:{type:'orbital-ship',shipId:ship.id}});
+    }
     let quantity=orbitalBeerCount265(orbitalRandom(state));
     while(quantity>0){const n=Math.min(quantity,ITEM_DEFINITIONS.beer.stackLimit);result.push({id:w.nextId++,item:'beer',kind:'beer',quantity:n,owner:{type:'orbital-ship',shipId:ship.id}});quantity-=n;}
   }

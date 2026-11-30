@@ -69,6 +69,7 @@ export interface PileIndex {
   /** Chemical source identity only. Quantity and accessibility stay live. */
   readonly beerPiles:readonly MaterialPile[];
   readonly ambrosiaPiles:readonly MaterialPile[];
+  readonly joyFoodPiles394:readonly MaterialPile[];
 }
 interface Entry extends PileIndex {
   owner?:object;
@@ -76,6 +77,7 @@ interface Entry extends PileIndex {
   readonly groundAt:Map<number,MaterialPile[]>;readonly groundChunks:MaterialPile[];readonly groundMaterialFloors:MaterialPile[];readonly groundSlag:MaterialPile[];
   readonly wornOffsets:Map<number,number>;readonly undefinedWorn:Set<number>;readonly worn:Map<number,MaterialPile[]>;readonly equipment:Map<number,MaterialPile>;
   readonly beerPiles:MaterialPile[];readonly ambrosiaPiles:MaterialPile[];
+  readonly joyFoodPiles394:MaterialPile[];
   /** pile, owner, kind, item of each indexed pile, in array order. */
   readonly seen:unknown[];
 }
@@ -109,10 +111,12 @@ function unchanged(piles:readonly MaterialPile[],seen:readonly unknown[],count:n
 }
 /** Adds piles[from..] to `e`, in array order: the same result as building with them. */
 function add(e:Entry,piles:readonly MaterialPile[],from:number):void {
-  const {width,height,version,groundAt,groundFacts,groundChunks,groundMaterialFloors,groundSlag,wornOffsets,undefinedWorn,worn,equipment,beerPiles,ambrosiaPiles,seen}=e;
+  const {width,height,version,groundAt,groundFacts,groundChunks,groundMaterialFloors,groundSlag,wornOffsets,undefinedWorn,worn,equipment,beerPiles,ambrosiaPiles,joyFoodPiles394,seen}=e;
+  const joyFoodAvailable=version>=394;
   for(let n=piles.length,k=from;k<n;k++){
     const p=piles[k]!,owner=p.owner;seen.push(p,owner,p.kind,p.item);
     if(version>=383){if(p.kind==='beer'&&p.item==='beer')beerPiles.push(p);else if(p.kind==='drug'&&p.item==='ambrosia')ambrosiaPiles.push(p);}
+    if(joyFoodAvailable&&p.kind==='food'&&(p.item==='insect-jelly'||p.item==='chocolate'))joyFoodPiles394.push(p);
     if(owner.type==='ground'){
       const chunk=version>=28&&p.kind==='chunk',floor=materialFloorPile(version,p.kind);
       if(chunk)groundChunks.push(p);
@@ -137,7 +141,7 @@ function add(e:Entry,piles:readonly MaterialPile[],from:number):void {
 function build(world:World):Entry {
   const piles=world.piles,width=world.width,height=world.height;
   const e:Entry={width,height,version:world.schemaVersion,groundAt:new Map(),groundFacts:new Uint8Array(width*height),groundChunks:[],groundMaterialFloors:[],groundSlag:[],
-    wornOffsets:new Map(),undefinedWorn:new Set(),worn:new Map(),equipment:new Map(),beerPiles:[],ambrosiaPiles:[],seen:[],
+    wornOffsets:new Map(),undefinedWorn:new Set(),worn:new Map(),equipment:new Map(),beerPiles:[],ambrosiaPiles:[],joyFoodPiles394:[],seen:[],
     generation,owner:terrainJournalReadOwner(),epoch,length:piles.length,first:piles[0],last:piles[piles.length-1],groundOutside:0};
   groundMasks379.set(e,0);add(e,piles,0);
   return e;
@@ -175,6 +179,14 @@ export function pileIndex(world:World):PileIndex|undefined {
 /** Throws when an indexed answer differs from the scan (verification mode). */
 export function pileIndexMismatch(what:string):never {throw Error(`Unmarked pile write: ${what} differs from the scan`);}
 const NO_PILES:readonly MaterialPile[]=[];
+export function recreationFoodPiles394(world:World):readonly MaterialPile[]{
+ if(world.schemaVersion<394)return NO_PILES;
+ const indexed=pileIndex(world)?.joyFoodPiles394;
+ if(indexed&&!verifyPileIndex)return indexed;
+ const scanned=world.piles.filter(p=>p.kind==='food'&&(p.item==='insect-jelly'||p.item==='chocolate'));
+ if(indexed&&(indexed.length!==scanned.length||indexed.some((p,i)=>p!==scanned[i])))pileIndexMismatch('joy food source');
+ return scanned;
+}
 /** Shared exact index for the chemical decision owners. Outside a scope, an
  * arbitrary caller remains free to replace pile identities without a mark. */
 export function chemicalPiles383(world:World,item:'beer'|'ambrosia'):readonly MaterialPile[]{

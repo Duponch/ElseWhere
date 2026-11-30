@@ -67,7 +67,7 @@ export function alcoholChoice265(world:World,pawn:Pawn):AlcoholReason265|undefin
  if(pawn.traits?.includes('teetotaler'))return;
  if(scheduledAlcoholDue265(world.tick,pawn,e))return 'scheduled';
  const assignment=assignmentAt(world,pawn);
- if(!pawn.recreation.bored.chemical&&idleForJoy(pawn)&&world.tick>=500&&pawn.hunger>20&&assignment!=='work'&&assignment!=='sleep'&&pawn.recreation.level<(assignment==='anything'?35:95)&&
+ if(world.schemaVersion<394&&!pawn.recreation.bored.chemical&&idleForJoy(pawn)&&world.tick>=500&&pawn.hunger>20&&assignment!=='work'&&assignment!=='sleep'&&pawn.recreation.level<(assignment==='anything'?35:95)&&
     (e.allowedForJoy||world.schemaVersion>=392&&(chemicalDesireDegree392(pawn)>0||beers(world).some(p=>p.owner.type==='inventory'&&p.owner.pawnId===pawn.id&&materialAllowedForPlayer256(p)))))return 'joy';
  if(e.takeToInventory>0&&idleForJoy(pawn))return 'inventory';
 }

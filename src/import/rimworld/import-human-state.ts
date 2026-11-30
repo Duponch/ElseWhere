@@ -121,18 +121,21 @@ export function importHumanNeeds(ctx:ImportContext,p:Pawn,node:XmlNode,detached=
    notes.def('pawn-state','Besoin d’espace','adapted','niveau du besoin','Niveau repris ; intérieur/extérieur recalculé depuis la carte importée.');
   }else if(def==='Joy'){
    p.recreation.level=pct;
-   // Core 1.6 JoyKinds.xml DefMap order, only the seven categories with
-   // physical activities in Elsewhere. Refuse unexpected lengths rather
-   // than mislabel a different definition order.
+   // Core 1.6 JoyKinds.xml DefMap order. Never guess the order of a wider list.
    const tolerances=items(at(n,'tolerances'),'vals'),bored=items(at(n,'bored'),'vals');
    if(tolerances.length===10&&bored.length===10){
-    const kinds=['solitary','social','dexterity','cerebral','television',null,null,'chemical',null,'reading'] as const;
+    const expanded=w.schemaVersion>=394;
+    const kinds=['solitary','social','dexterity','cerebral','television',expanded?'telescope':null,expanded?'highCulture':null,'chemical',expanded?'gluttonous':null,'reading'] as const;
+    let adapted=!expanded;
     for(let i=0;i<kinds.length;i++){
-     const k=kinds[i],v=num(tolerances[i]);if(!k||v===undefined)continue;
-     const value=meter(v)*100,raw=bored[i]?.text.trim()==='True';
-     p.recreation.tolerance[k]=value;p.recreation.bored[k]=value>50?true:value<30?false:raw;
+     const k=kinds[i],v=num(tolerances[i]);if(!k)continue;
+     if(v===undefined){adapted=true;continue;}
+     const value=meter(v)*100,token=bored[i]?.text.trim(),raw=token==='True',hysteresis=value>50?true:value<30?false:raw;
+     p.recreation.tolerance[k]=value;p.recreation.bored[k]=hysteresis;
+     if(v<0||v>1||token!=='True'&&token!=='False'||hysteresis!==raw)adapted=true;
     }
-    notes.def('pawn-state','Tolérance aux loisirs','adapted','sept catégories','Sept catégories reprises ; télescope, musique et gloutonnerie ne sont pas représentés.');
+    notes.def('pawn-state','Tolérance aux loisirs',adapted?'adapted':'exact',expanded?'dix catégories':'sept catégories',
+      !expanded?'Le télescope, la musique et la gourmandise sont absents de ce schéma.':adapted?'Au moins un seuil, indicateur ou niveau Core a dû être adapté.':undefined);
    }
   }else if(def==='DrugDesire'&&w.schemaVersion>=392&&level>=0&&level<=1){
    if(chemicalDesireDegree392(p))p.chemicalDesire392=Math.fround(level);
