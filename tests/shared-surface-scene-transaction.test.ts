@@ -21,6 +21,7 @@ function call<T=void>(target:object,name:string,...args:unknown[]):T{const metho
 function field<T>(target:object,name:string):T{return Reflect.get(target,name) as T;}
 const packet=(tick:number)=>({schemaVersion:256,tick,seed:917,width:16,height:16,resources:[],pawns:[],structures:[],jobs:[],piles:[]} as unknown as World);
 function fixture(){
+ const adoptOrderRoutes=vi.fn(()=>false);
  const events:string[]=[],gate=deferred(),rendererDone=deferred(),texture=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1),initial={...DEFAULT_GRAPHICS_STYLE_PREFERENCES,impasto:0,wear:0},received={world:packet(10),speed:1,immutableSnapshot:false};
  const surfacePreparation=new SharedSurfacePreparationRegistry();const graphics={surfacePreparation,preparedPaintRevision:0,preferences:initial as GraphicsStylePreferences,get origami(){return this.preferences.style==='origami';},get reliefEnabled(){return this.preferences.impasto>0;},get wearEnabled(){return this.preferences.wear>0;},update:vi.fn((next:GraphicsStylePreferences)=>{events.push('preferences:'+next.style);graphics.preferences=next;surfacePreparation.invalidate();}),prepareSharedSurfaceAssets:vi.fn(()=>{events.push('assets');return[texture];}),prepareAtlasPaint:vi.fn(()=>({fingerprint:'orchestration-only',paint:{},isCurrent:()=>true,assertCurrent:()=>{}})),dispose:vi.fn(()=>{surfacePreparation.dispose();events.push('paint-dispose');})};
  const renderer={getPixelRatio:()=>1,initTexture:vi.fn((map:THREE.Texture)=>{expect(map).toBe(texture);events.push('upload');}),compileAsync:vi.fn(async()=>{}),setAnimationLoop:vi.fn(),dispose:vi.fn(()=>{events.push('renderer-dispose');return rendererDone.promise;})},timeline=new MotionTimeline(),adopt=vi.spyOn(timeline,'adopt'),applied=vi.fn((world:World,reset:boolean)=>{events.push('apply:'+world.tick+':'+reset);Reflect.set(core,'world',world);}),admit=vi.fn((world:World)=>({world}));
@@ -28,9 +29,10 @@ function fixture(){
   captureGraphicsView:()=>({mode:'orthographic',position:[3,4,5],target:[0,0,0],zoom:1}),graphicsMeasurement:undefined,cancelGraphicsMeasurement:vi.fn(),invalidatePausedShadow:vi.fn(),updateSelectedObject:vi.fn(),updateHover:vi.fn(),keys:new Set(),onFatalError:vi.fn(),
   hostPort:{now:()=>1000,hidden:()=>false,selectionReady:()=>false},received,world:received.world,timeline,hasTracks:false,immutableWorlds:new WeakSet(),coreFullInputs297:new WeakMap(),pendingCore297:[],appliedCore297:-Infinity,presentation:new PresentationQueue(),releaseCalmFullFrame297:vi.fn(),
   confirmedIntentReader:{admit,clear:vi.fn()},confirmedJobMarkers:{clear:vi.fn()},projectiles:{adopt:vi.fn(),adoptPhase297:vi.fn()},applyWorldWithinSurfaceReads:applied,
+  actionFeedback:{adoptOrderRoutes},selectedPawns:new Set<number>(),constructionGhosts:{clear:vi.fn()},
   resources:{beginFixedWorldApplication:vi.fn(),abortFixedWorldApplication:vi.fn(),completeFixedWorld:vi.fn(),assertFixedTreeDrawReady:vi.fn(),treeBakeDemand:()=>({models:[],species:[],key:'empty',isCurrent:()=>true})},plants:{group:new THREE.Group(),hasPendingAtlasResources:()=>false,prepareAtlasResources:()=>undefined},environmentLighting:{configure:vi.fn(),dispose:vi.fn()},rig:{mode:'orthographic',pixelsPerCell:()=>32,orthographic:new THREE.OrthographicCamera(),perspective:new THREE.PerspectiveCamera(),dispose:vi.fn()},scene:new THREE.Scene(),
   preparePresentationResources:vi.fn(async()=>{events.push('compile');expect(field(core,'preparing')).toBe(true);await gate.promise;})});
- return{core,events,gate,rendererDone,texture,graphics,renderer,timeline,adopt,applied,admit,received,compile:field<ReturnType<typeof vi.fn>>(core,'preparePresentationResources')};
+ return{core,events,gate,rendererDone,texture,graphics,renderer,timeline,adopt,applied,admit,adoptOrderRoutes,received,compile:field<ReturnType<typeof vi.fn>>(core,'preparePresentationResources')};
 }
 function begin(f:ReturnType<typeof fixture>,patch:Partial<GraphicsStylePreferences>={style:'origami'}){return call<Promise<void>>(f.core,'setGraphicsStyleParameters',{...f.graphics.preferences,...patch});}
 
@@ -40,6 +42,7 @@ test('same-renderer image preparation holds every World application but continue
   expect(field(f.core,'preparing')).toBe(true);expect(field(f.core,'holdSurfaceWorld')).toBe(true);await vi.waitFor(()=>expect(f.compile).toHaveBeenCalledOnce(),{interval:1,timeout:1000});
   const inputs=[packet(11),packet(12),packet(13)],before=JSON.stringify(inputs);
   for(const[i,world]of inputs.entries())call(f.core,'setWorld',world,i===1,1,tracks,false);
+  expect(f.adoptOrderRoutes.mock.calls).toEqual(inputs.map(world=>[world,field(f.core,'selectedPawns')]));
   expect(f.admit.mock.calls.map(c=>c[0])).toEqual(inputs);expect(f.adopt).toHaveBeenCalledTimes(3);expect(f.applied).not.toHaveBeenCalled();expect(field<{world:World;reset:boolean}>(f.core,'pendingSurfaceWorld')).toEqual({world:inputs[2],reset:true});expect(JSON.stringify(inputs)).toBe(before);
   f.gate.resolve();await job;
   expect(f.applied).toHaveBeenCalledExactlyOnceWith(inputs[2],true);expect(field(f.core,'renderer')).toBe(renderer);expect(renderer.dispose).not.toHaveBeenCalled();expect(field(f.core,'preparing')).toBe(false);expect(field(f.core,'sharedSurfacePreparation')).toBeUndefined();expect(f.graphics.preferences.style).toBe('origami');expect(f.graphics.prepareSharedSurfaceAssets).toHaveBeenCalledTimes(3);expect(f.renderer.initTexture).toHaveBeenCalledTimes(3);expect(f.graphics.surfacePreparation.dirty).toBe(false);
@@ -61,6 +64,8 @@ test('rollback failure stops rendering and never applies held Worlds as if the c
 });
 
 function teardownPorts(f:ReturnType<typeof fixture>){
+ for(const name of ['constructionGhosts','journalBubbles','dragMeasureLabels'])Reflect.set(f.core,name,{dispose:vi.fn()});
+ Reflect.set(f.core,'terrainCommandMaterialOwners435',[{dispose:vi.fn()}]);
  const names=['areaPreview','turretRange','facilityLinks','recreationHints','orderRockPreview','constructionPreview','geysers','boxes','snowSurface','roofs','walls','hygiene','actionFeedback','actionParticles','structureVfx','podRescue','orbitalDelivery','startingArrival','raidPods','overview','deepResources','rocks','crops','plants','surfaceTint','resources','pawns','doors','projectiles','fires','wind','animalCargo','wildlife','mechanoids','ropes','designations','staticMaterial','terrainPlainMaterial','terrainPaintMaterial','terrainPaintTexture','terrainPaintStaging','texturedStaticMaterial','staticPaint','waterMaterial','paintedWater','clouds','precipitation'];
  for(const name of names)Reflect.set(f.core,name,{dispose:vi.fn()});Reflect.set(Reflect.get(f.core,'rocks'),'rockFinalRequiresAsyncClose',()=>false);
  for(const name of ['terrainGroup','resourceGroup','structureGroup','jobGroup','storageGroup','pileGroup'])Reflect.set(f.core,name,new THREE.Group());
@@ -72,6 +77,8 @@ test('real disposeAsync waits for an active texture transaction before detaching
  try{
   expect(field(f.core,'closingPresentation')).toBe(true);expect(f.graphics.dispose).not.toHaveBeenCalled();expect(f.renderer.dispose).not.toHaveBeenCalled();expect(closed).toBe(false);
   f.gate.resolve();await rejection;await field<Promise<void>>(f.core,'disposeAfterPreparation');
+  expect(field<{dispose:()=>void}>(f.core,'constructionGhosts').dispose).toHaveBeenCalledOnce();
+  expect(field<Array<{dispose:()=>void}>>(f.core,'terrainCommandMaterialOwners435')[0]!.dispose).toHaveBeenCalledOnce();
   expect(f.graphics.dispose).toHaveBeenCalledOnce();expect(f.renderer.dispose).toHaveBeenCalledOnce();expect(closed).toBe(false);expect(field(f.core,'disposed')).toBe(true);f.rendererDone.resolve();await closing;expect(closed).toBe(true);
  }finally{f.gate.resolve();f.rendererDone.resolve();await closing;f.texture.dispose();}
 });
@@ -126,9 +133,14 @@ test('each of the seven real paint changes invalidates old images, using the dir
 
 test('the real data-only preparation uploads and compiles both cameras without rendering Room/shadow frames or touching producer geometry helpers',async()=>{
  const f=fixture(),scene=field<THREE.Scene>(f.core,'scene'),rig=field<{orthographic:THREE.Camera;perspective:THREE.Camera}>(f.core,'rig'),render=vi.fn(()=>{throw Error('Data-only preparation must not render');});Reflect.set(f.renderer,'render',render);Reflect.set(f.core,'preparing',true);Reflect.set(f.core,'holdSurfaceWorld',true);
- for(const name of ['room','diorama','pawns','resources','rocks','overview','landscape','daylight','staticSceneCompiler435','ownedOpaqueRevisions435','boxes'])Object.defineProperty(f.core,name,{get(){throw Error('Data-only preparation must not access '+name);},configurable:true});
+ const storage:unknown[]=[],publishSharedSurfaceTextures=vi.fn(),publishSharedSurfaceStorage=vi.fn();
+ Object.assign(f.graphics,{preparedStrokes:{ownedStorage435:()=>storage}});
+ Reflect.set(f.core,'ownedOpaqueRevisions435',{publishSharedSurfaceTextures,publishSharedSurfaceStorage});
+ for(const name of ['room','diorama','pawns','resources','rocks','overview','landscape','daylight','staticSceneCompiler435','boxes'])Object.defineProperty(f.core,name,{get(){throw Error('Data-only preparation must not access '+name);},configurable:true});
  try{
   const source:unknown=Reflect.get(SceneRenderCore.prototype,'preparePresentationResources');if(typeof source!=='function')throw Error('Real preparation method absent');await Reflect.apply(source,f.core,[true]);
+  expect(publishSharedSurfaceTextures).toHaveBeenCalledExactlyOnceWith([f.texture]);
+  expect(publishSharedSurfaceStorage).toHaveBeenCalledExactlyOnceWith(storage);
   expect(f.renderer.compileAsync.mock.calls).toEqual([[scene,rig.orthographic],[scene,rig.perspective]]);expect(f.graphics.prepareSharedSurfaceAssets).toHaveBeenCalledOnce();expect(f.renderer.initTexture).toHaveBeenCalledExactlyOnceWith(f.texture);expect(render).not.toHaveBeenCalled();expect(field(f.core,'preparing')).toBe(true);expect(field(f.core,'holdSurfaceWorld')).toBe(true);
  }finally{f.texture.dispose();}
 });
