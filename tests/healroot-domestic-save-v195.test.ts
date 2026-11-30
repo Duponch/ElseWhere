@@ -1,25 +1,27 @@
 import { expect,test } from 'vitest';
-import { withoutMiningSkill, withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { asNumberOnly } from './scenarios/old-schema';
 import { stepWorld } from '../src/sim/engine.ts';
-import { ensureFireState } from '../src/sim/fire-rules.ts';
 import { applyPlantFrost } from '../src/sim/plant-life.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { damageResource } from '../src/sim/thing-damage.ts';
-import { SCHEMA_VERSION,type Resource,type World } from '../src/sim/types.ts';
+import { type Resource,type World } from '../src/sim/types.ts';
 import { climaticHealrootCamp,cultivatedHealroot,healrootCamp } from './helpers/healroot-domestic-v195.ts';
 
+const legacyText=()=>gunzipSync(readFileSync(new URL('./fixtures/legacy-healroot-181.json.gz',import.meta.url))).toString('utf8');
+
 test('strict181 migrates by number alone without inventing a plant, dose, profile, exposure or draw',()=>{
-  const old=withoutTelevisionRecreation(withoutMiningSkill(healrootCamp()));ensureFireState(old);
-  (old as {schemaVersion:number}).schemaVersion=(withoutTelevisionRecreation(old),181);
-  const before=structuredClone(old),encoded=JSON.stringify(old);
-  expect(deserializeWorld(encoded)).toEqual(withMigratedTelevisionRecreation({...before,schemaVersion:SCHEMA_VERSION}));
+  const encoded=legacyText(),old=JSON.parse(encoded) as World,before=structuredClone(old);
+  expect(old.schemaVersion).toBe(181);
+  expect(serializeWorld(deserializeWorld(encoded))).toBe(asNumberOnly(encoded,181));
   expect(old).toEqual(before);expect(JSON.stringify(old)).toBe(encoded);
   const invalid=structuredClone(old);invalid.rng=0;
   expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow(/Invalid version 181 save/);
 });
 
 test('181 refuses cultivated identities in resources, zones and historical fire losses before migration',()=>{
-  const old=withoutTelevisionRecreation(withoutMiningSkill(healrootCamp()));ensureFireState(old);(old as {schemaVersion:number}).schemaVersion=(withoutTelevisionRecreation(old),181);
+  const old=JSON.parse(legacyText()) as World;
   const mutations:Array<(w:World)=>void>=[
     w=>{cultivatedHealroot(w,.3);},
     w=>{const p=cultivatedHealroot(w);delete p.growth;delete p.growthTick;},
@@ -29,7 +31,7 @@ test('181 refuses cultivated identities in resources, zones and historical fire 
   ];
   for(const mutate of mutations){
     const bad=structuredClone(old);mutate(bad);const retained=JSON.stringify(bad);
-    expect(()=>deserializeWorld(retained)).toThrow(/Invalid version 181 save/);
+    expect(()=>deserializeWorld(retained)).toThrow(/^(Invalid version 181 save|Invalid historical save):/);
     expect(JSON.stringify(bad)).toBe(retained);
   }
 });
