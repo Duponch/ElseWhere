@@ -12,7 +12,7 @@ import {geographicLocalSite256,validGeographicSiteBinding256} from '../src/sim/s
 import {createGeographicSiteClimate256} from '../src/sim/site-climate.ts';
 import {addMaterial} from '../src/sim/materials.ts';
 import {groupSourceChoices} from '../src/sim/group-authority.ts';
-import type {MaterialPile} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type MaterialPile} from '../src/sim/types.ts';
 
 /* Reuses the existing cardboard-formation-pager-v484 fixture/callback pattern.
  * DECLARED32x32 UI fixture only: finite35food/20steel piles, one finite jade pile,
@@ -32,7 +32,7 @@ function geographicPlanet(version:number){
  return {...fixturePlanet}; // The restored immutable geography keeps its actual owner.
 }
 function fixture(){
- const world=prepareGroupScenario();expect(Number(world.schemaVersion)).toBe(298);const planet=geographicPlanet(Number(world.schemaVersion));
+ const world=prepareGroupScenario();expect(world.schemaVersion).toBe(SCHEMA_VERSION);const planet=geographicPlanet(world.schemaVersion);
  world.planet=planet;world.site=geographicLocalSite256(planet,planet.homeTile);world.seed=world.site.mapSeed>>>0;
  world.climate=createGeographicSiteClimate256(planet,planet.homeTile,{tick:world.tick,calendarOrigin:0,schemaVersion:world.schemaVersion});
  initialWorldRegistry(world);world.worldMaps!.campaignSeed=planet.generationSeed;
