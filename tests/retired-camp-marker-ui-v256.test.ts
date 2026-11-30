@@ -15,6 +15,9 @@ function metadata(world:World){if(world.campaignMap?.revision!==2)throw Error('R
  * sole retired record used below. People/goods remain their original owners. */
 function retired(){
  const w=registryCamp();const camp=preparedMap(w,52,'camp',false),id=w.worldMaps!.sites.find(s=>s.tile===52)!.id;
+ // Declare an empty temporary map before any play. The biome constructor
+ // ordinarily gives this legacy camp wild animals with their own custody.
+ camp.wildlife!.animals=[];
  expect(camp.pawns).toEqual([]);removeEmptyCamps(w);
  const row=w.worldMaps!.retired.find(r=>r.id===id)!;expect(row).toBeDefined();expect(w.worldMaps!.sites.some(s=>s.id===id)).toBe(false);
  return {w,id,row};
