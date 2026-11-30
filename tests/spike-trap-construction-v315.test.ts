@@ -1,4 +1,5 @@
 import { expect,test } from 'vitest';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import { applyCommand,canDesignate,stepWorld } from '../src/sim/engine.ts';
 import { addMaterial,addGroundMaterial,refreshStock,transferPile } from '../src/sim/materials.ts';
 import { constructionRecipe,constructionSkillRequired,deliveredMaterial,requiredMaterial,validConstructionMaterial } from '../src/sim/construction-materials.ts';
@@ -29,7 +30,7 @@ function until(w:World,done:()=>boolean,limit=1800){
 }
 function exact(w:World){
   expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
-  const result=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+  const result=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
 }
 function home(w:World,cell:Cell,on:boolean){expect(applyCommand(w,{type:'area',action:on?'home':'remove-home',from:cell,to:cell}).ok).toBe(true);}
 function place(w:World,cell=site,material:Structure['material']='wood'){
