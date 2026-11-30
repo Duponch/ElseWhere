@@ -53,13 +53,15 @@ test('real human and sentry shooting accept the mechanical identity; an emitted 
   const bullet=registerWorldProjectile(w,flight,'normal',{friendlyPawnIds:[],friendlyFireFactor:1});
   expect(validWorldProjectile(bullet,w,193)).toBe(false);expect(validWorldProjectile(bullet,w,194)).toBe(true);
   const copy=deserializeWorld(serializeWorld(w));
-  for(let i=0;i<4&&!bullet.arrival;i++){w.tick++;copy.tick++;advanceWorldCombat(w);advanceWorldCombat(copy);expect(copy).toEqual(w);}
+  for(let i=0;i<4&&!bullet.arrival;i++){stepWorld(w);stepWorld(copy);expect(copy).toStrictEqual(w);}
   expect(bullet.emittedAtCore).toBe(core);expect(bullet.arrival).toMatchObject({effect:'mech',targetKey:key});expect(m.health).toBeDefined();
   expect(validateWorld(w)).toEqual([]);
   const sentry=firingCamp(),p=sentry.pawns[0]!;delete p.draft;p.faction='outlanders';
   for(const human of sentry.pawns.slice(1)){delete human.draft;human.faction='outlanders';}
   const target=fixtureMechanoid(sentry,14,12);processSentry(sentry,p,threatQueries(sentry));
   expect(p.shooting?.order?.targetId).toBe(target.id);expect(p.shooting?.stance?.phase).toBe('aim');expect(validateWorld(sentry)).toEqual([]);
+  stepWorld(sentry);
+  expect(p.shooting?.stance?.clock).toEqual({lastAdvancedAtCore:sentry.tick*10,pausedCore:0});
 });
 
 test('Bomb damages a mechanically produced carcass by the Core Corpse factor while its logical fill remains zero',()=>{
@@ -77,10 +79,10 @@ test('Bomb damages a mechanically produced carcass by the Core Corpse factor whi
 test('schemas190 and193 without mechanical owners preserve candidates, captures, human aim, emission and arrival replay exactly',()=>{
   for(const version of [190,193]){
     const current=firingCamp();current.pawns[1]!.faction='outlaws';
-    // Authentic V190 has no V210 background. Both baselines use its neutral
-    // absence so this comparison isolates the mechanical extension only.
-    for(const p of current.pawns)delete p.background;
+    // Compare the target introduction itself, through the two historical paths.
+    // Later physical clocks have their own replay contract.
     const old=structuredClone(current);Object.assign(old,{schemaVersion:version});
+    Object.assign(current,{schemaVersion:194});
     expect(current.mechanoids).toBeUndefined();expect(old.mechanoids).toBeUndefined();
     const keys=(w:typeof current)=>hostileCandidates(w,w.pawns[0]!).map(combatTargetKey);
     expect(keys(current)).toEqual(keys(old));
@@ -91,14 +93,8 @@ test('schemas190 and193 without mechanical owners preserve candidates, captures,
     let arrived=false,emitted=false;
     for(let i=0;i<6;i++){
       current.tick++;old.tick++;advanceWorldCombat(current);advanceWorldCombat(old);
-      for(const p of current.pawns)if(p.shooting?.stance)expect(p.shooting.stance.clock).toEqual({lastAdvancedAtCore:current.tick*10,pausedCore:0});
-      for(const p of old.pawns)if(p.shooting?.stance)expect(Object.hasOwn(p.shooting.stance,'clock')).toBe(false);
-      // V220 adds prospective clock metadata without changing this uninterrupted
-      // cadence. Project only that declared field from a clone, preserving the
-      // full equality of RNG, phases, emissions, impacts and every other field.
-      const projected=structuredClone(current);
-      for(const p of projected.pawns)if(p.shooting?.stance)delete p.shooting.stance.clock;
-      expect({...old,schemaVersion:current.schemaVersion}).toEqual(projected);
+      for(const p of [...current.pawns,...old.pawns])if(p.shooting?.stance)expect(Object.hasOwn(p.shooting.stance,'clock')).toBe(false);
+      expect({...old,schemaVersion:current.schemaVersion}).toStrictEqual(current);
       emitted||=!!current.projectiles?.length;arrived||=!!current.projectiles?.some(p=>p.arrival!==null);
     }
     expect(emitted).toBe(true);expect(arrived).toBe(true);
