@@ -1,11 +1,13 @@
 import { expect, test } from 'vitest';
 import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, refreshStock, serializeWorld, stepWorld, validateWorld } from '../src/sim/index';
 import { constructionRecipe } from '../src/sim/construction-materials';
+import { initializeDeclaredFixtureTick297 } from './scenarios/initial-core-clock-v492.ts';
 import type { World } from '../src/sim/types';
 
 function obstructedBed(extraWood: number): World {
   const world=createWorld(42,32,32);
-  world.tick=2000;
+  initializeDeclaredFixtureTick297(world,2000);
+  world.deterioration!.lastTick=world.tick;if(world.fires)world.fires.clockCore=world.tick*10;
   world.tiles=world.tiles.map(()=>({terrain:'grass'}));
   world.resources=[];world.jobs=[];world.structures=[];world.piles=[];world.stockpiles=[];
   world.pawns=world.pawns.slice(0,1);
