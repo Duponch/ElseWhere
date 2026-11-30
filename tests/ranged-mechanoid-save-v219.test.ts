@@ -1,6 +1,6 @@
 import { expect,test } from 'vitest';
-import { prepareScytherDemo } from '../scripts/create-scyther-v213-test-save.ts';
-import { applyCommand,stepWorld } from '../src/sim/engine.ts';
+import { readFileSync } from 'node:fs';
+import { advanceWorldCore297,applyCommand,stepWorld } from '../src/sim/engine.ts';
 import { createMechanoidRaid,advanceMechanoidRaid } from '../src/sim/mechanoid-raids.ts';
 import { createMechaMedicalRecord,commitMechanoidImpact } from '../src/sim/mechanoid-health.ts';
 import { addResolvedInjury } from '../src/sim/injury-state.ts';
@@ -12,6 +12,7 @@ import { admitMechanoidRangedOrder,mechanoidRangedQueries } from '../src/sim/mec
 import { validateMechanoidRanged } from '../src/sim/mechanoid-ranged-save.ts';
 import { damageMechanoidWithBullet,delayMechanoidImpact } from '../src/sim/mechanoid-impact.ts';
 import { captureWorldShotGrid } from '../src/sim/combat-world.ts';
+import { effectiveCore297 } from '../src/sim/core-phase-297.ts';
 import { createBulletFlight } from '../src/sim/bullet-flight.ts';
 import { registerWorldProjectile } from '../src/sim/projectile-system.ts';
 import { validWorldProjectile } from '../src/sim/projectile-save.ts';
@@ -20,14 +21,21 @@ import { damagePile } from '../src/sim/thing-damage.ts';
 import { validateBarriers } from '../src/sim/barrier-save.ts';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots.ts';
+import { registeredMapPresentation } from '../src/sim/world-map-presentation.ts';
 import type { Mechanoid } from '../src/sim/mechanoid-state.ts';
 import type { World } from '../src/sim/types.ts';
 
 const noDraw=()=>{throw Error('Mechanical death must not consume a biological draw.');};
 function camp(){
-  const w=prepareScytherDemo();
-  for(const p of w.pawns)expect(applyCommand(w,{type:'hostility-response',pawnId:p.id,response:'ignore'}).ok).toBe(true);
-  expect(createMechanoidRaid(w,{budget:300,roster:['lancer','pikeman']},{rng:0x12345678},[{x:0,z:12},{x:0,z:14}])).not.toBeNull();
+  const historical=JSON.parse(readFileSync(new URL('../public/test-saves/v219/ranged-mech.json',import.meta.url),'utf8')) as World;
+  expect(historical.schemaVersion).toBe(197);
+  // Existing exposure cell outside the published scenario's closed shelter.
+  Object.assign(historical.pawns[0]!,{x:22,z:20});
+  // This campaign predates geographic factions. Admit the original mixed
+  // group under that contract, then exercise its live ownership after load.
+  for(const p of historical.pawns)expect(applyCommand(historical,{type:'hostility-response',pawnId:p.id,response:'ignore'}).ok).toBe(true);
+  expect(createMechanoidRaid(historical,{budget:300,roster:['lancer','pikeman']},{rng:0x12345678},[{x:0,z:12},{x:0,z:14}])).not.toBeNull();
+  const w=deserializeWorld(JSON.stringify(historical));
   expect(validateWorld(w)).toEqual([]);return w;
 }
 function kill(w:World,m:Mechanoid){
@@ -37,7 +45,7 @@ function kill(w:World,m:Mechanoid){
 function checkpoint(w:World){
   expect(validateWorld(w)).toEqual([]);const twin=deserializeWorld(serializeWorld(w));expect(twin).toEqual(w);
   const decoder=new SnapshotDecoder(),result=decoder.adopt(structuredClone(new SnapshotEncoder().encode(w,0,0)));
-  expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);return twin;
+  expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(registeredMapPresentation(w));return twin;
 }
 
 test('a real mixed raid preserves each body, loss, terminal clock and ID through medical death, transfer, destruction and reload',()=>{
@@ -66,9 +74,17 @@ test('real warmup keeps its focus while stunned, then cancels a dead target afte
   delayMechanoidImpact(w,m,w.tick*10,true,1.5);
   addResolvedInjury(target.health!,'brain','crack',100000,()=>.999999);reconcilePawnHealth(w,target);
   expect(target.state).toBe('dead');expect(m.ranged?.order?.targetKey).toBe(key);
-  const twin=checkpoint(w),remaining=m.ranged!.stance!.remainingCore;
-  stepWorld(w);stepWorld(twin);expect(twin).toEqual(w);expect(m.ranged!.stance!.remainingCore).toBe(remaining);checkpoint(w);
-  for(let i=0;i<5;i++){stepWorld(w);stepWorld(twin);expect(twin).toEqual(w);checkpoint(w);}
+  const twin=checkpoint(w),remaining=m.ranged!.stance!.remainingCore,deadline=m.stun!.untilCore;
+  expect(deadline-effectiveCore297(w)).toBe(120);
+  while(effectiveCore297(w)+10<deadline){
+    stepWorld(w);stepWorld(twin);expect(twin).toEqual(w);
+    expect(m.ranged?.order?.targetKey).toBe(key);
+    expect(m.ranged!.stance!.remainingCore).toBe(remaining);
+  }
+  while(effectiveCore297(w)<deadline-1){advanceWorldCore297(w);advanceWorldCore297(twin);}
+  expect(m.ranged).toMatchObject({order:{targetKey:key},stance:{remainingCore:remaining}});
+  expect(twin).toEqual(w);checkpoint(w);
+  advanceWorldCore297(w);advanceWorldCore297(twin);expect(twin).toEqual(w);
   expect(m.ranged?.order?.targetKey).not.toBe(key);
 });
 
