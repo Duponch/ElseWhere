@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { decodeStoredSave, storedSaveMetadata } from '../src/ui/save-storage-codec.ts';
 import { deserializeWorld, serializeWorld, stepWorld, validateWorld } from '../src/sim/index.ts';
+import { setMigrationStepValidation } from '../src/sim/serialization.ts';
+import { extendApparelPolicies308,extendApparelPolicies312 } from '../src/sim/apparel-policy.ts';
 import { publicSaveDirectory, testColonySources, writeTestColonies, type TestSaveManifest } from '../scripts/test-colonies-v98.ts';
 
 /** Compare every field actually stored in the historical file while allowing
@@ -14,6 +16,12 @@ function historicalProjection(actual:unknown, original:unknown):unknown {
     key,historicalProjection((actual as Record<string,unknown>|undefined)?.[key],(original as Record<string,unknown>)[key]),
   ]));
   return actual;
+}
+
+function loadForGame(raw:string){
+  setMigrationStepValidation(false);
+  try{return deserializeWorld(raw);}
+  finally{setMigrationStepValidation(true);}
 }
 
 if(process.env.WRITE_TEST_SAVES==='1'){
@@ -41,11 +49,23 @@ if(process.env.WRITE_TEST_SAVES==='1'){
         expect(storedSaveMetadata(stored)).toMatchObject({tick:entry.tick,width:entry.width,height:entry.height});
         const raw=await decodeStoredSave(stored);
         expect(createHash('sha256').update(raw).digest('hex')).toBe(entry.sha256);
-        const w=deserializeWorld(raw),copy=deserializeWorld(raw);
+        const w=deserializeWorld(raw),copy=loadForGame(raw);
+        expect(copy).toEqual(w);
         const original=JSON.parse(raw);
         const survivingResources=original.resources.filter((resource:{kind:string})=>resource.kind!=='rock');
         expect(w.resources.map(resource=>resource.id)).toEqual(survivingResources.map((resource:{id:number})=>resource.id));
         expect(original.resources.length-w.resources.length).toBe(original.resources.filter((resource:{kind:string})=>resource.kind==='rock').length);
+        const migratedPolicies=w.apparelPolicies;
+        if(!Array.isArray(original.apparelPolicies)||!migratedPolicies)throw Error('Missing archived apparel policy registry');
+        for(const policy of original.apparelPolicies as typeof migratedPolicies){
+          const migrated=migratedPolicies.find(value=>value.id===policy.id);
+          expect(migrated?.allowedItems.slice(0,policy.allowedItems.length)).toEqual(policy.allowedItems);
+          expect(migrated?.allowedMaterials.slice(0,policy.allowedMaterials.length)).toEqual(policy.allowedMaterials);
+        }
+        // The two catalogue migrations append matching textiles and garments
+        // to existing policies, while the other original fields stay exact.
+        if(original.schemaVersion<308)extendApparelPolicies308(original.apparelPolicies);
+        if(original.schemaVersion<312)extendApparelPolicies312(original.apparelPolicies);
         const historical={...original,schemaVersion:w.schemaVersion,resources:survivingResources};
         expect(historicalProjection(w,historical)).toEqual(historical);
         expect(deserializeWorld(serializeWorld(w))).toEqual(w);
@@ -58,10 +78,12 @@ if(process.env.WRITE_TEST_SAVES==='1'){
         expect(validateWorld(w)).toEqual([]);
         expect(serializeWorld(w)).toBe(serializeWorld(copy));
         expect(w.pawns.some(p=>p.state==='moving'||p.state==='working'||p.state==='eating'||p.state==='resting'||p.motion!=null)).toBe(true);
-      },60_000);
+      // The largest two-load check took 239 s on the historical baseline.
+      // One strict full migration per archive, plus the game loader and replay.
+      },240_000);
     }
     it('exposes distinct work and actors in the prepared situations',async()=>{
-      const world=async(id:string)=>deserializeWorld(await decodeStoredSave(readFileSync(resolve(publicSaveDirectory,`${id}.json`),'utf8')));
+      const world=async(id:string)=>loadForGame(await decodeStoredSave(readFileSync(resolve(publicSaveDirectory,`${id}.json`),'utf8')));
       const energy=await world('energy-food-12');
       expect(energy.structures.filter(s=>s.kind==='solar-generator')).toHaveLength(2);
       expect(energy.jobs.some(j=>j.flick)).toBe(true);
