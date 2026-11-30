@@ -441,6 +441,7 @@ const isTree=(s:string)=>TREES.has(s);
 // ---- Items on the ground, in shelves ----------------------------------------------------
 function importGroundItems(ctx:ImportContext):void {
  const {map,w,notes}=ctx;
+ const overflow:{thing:RwsThing;cell:Cell}[]=[];
  for(const t of map.things){
   if(!t.pos||t.cls==='Pawn'||t.cls==='Plant'||t.cls==='Filth'||isBuildingClass(t.cls)||Object.hasOwn(BUILDING_MAP,t.def)||t.cls==='Frame'||t.cls.startsWith('Blueprint')||Object.hasOwn(DEAD_PLANT_MAP,t.def)||Object.hasOwn(ROCK_MAP,t.def))continue;
   if(t.cls==='Corpse')continue; // The dedicated physical owner importer handled it.
@@ -449,6 +450,10 @@ function importGroundItems(ctx:ImportContext):void {
   const local=ctx.coordinates.cell(t.pos);
   if(t.def==='MinifiedThing'){placeRwsPacked(ctx,t,{type:'ground',...local});continue;}
   if(Object.hasOwn(APPAREL_MAP,t.def)||Object.hasOwn(WEAPON_MAP,t.def)){placeGear(ctx,t,{type:'ground',...local});continue;}
+  if(t.stack>1){
+   const mapping=lookup(ITEM_MAP,t.def);
+   if(mapping&&!isDropped(mapping)&&t.stack>ITEM_DEFINITIONS[mapping.to].stackLimit){overflow.push({thing:t,cell:local});continue;}
+  }
   placeRwsMaterial(ctx,t,{type:'ground',...local});
  }
  // Bookcase contents are original Things nested in the Core holder, not
@@ -466,6 +471,8 @@ function importGroundItems(ctx:ImportContext):void {
   }
  }
  for(const c of ctx.pendingChunks.splice(0)){const owner={type:'ground' as const,x:c.cell%w.width,z:Math.floor(c.cell/w.width)};placeRwsMaterial(ctx,{def:c.def,id:'',cls:'',pos:null,rot:0,stack:1,forbidden:false,node:{name:'thing',text:'',children:[],attrs:{}}},owner);}
+ // Reserve ordinary source positions before spreading oversized stacks.
+ for(const {thing,cell} of overflow)placeRwsMaterial(ctx,thing,{type:'ground',...cell});
  refreshStock(w);
 }
 function canAdd(w:World,cell:Cell,item:ItemId):boolean {

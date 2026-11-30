@@ -10,7 +10,7 @@ import {parseXml} from '../src/import/rimworld/xml.ts';
 import {placeRwsMaterial,placeRwsPacked,importRwsFilth,importRwsCarried,bindRwsEggParents} from '../src/import/rimworld/convert-items.ts';
 import {validArtProvenance} from '../src/sim/art-provenance-391.ts';
 import {analyzeRwsSave} from '../src/import/rimworld/analyze.ts';
-import {groundCapacity,groundPilesAt} from '../src/sim/ground-placement.ts';
+import {groundCapacity,groundPilesAt,nearbyGround} from '../src/sim/ground-placement.ts';
 import {shelfAt} from '../src/sim/shelf-storage.ts';
 import {terrainAcceptsFilth256} from '../src/sim/natural-terrain-runtime-256.ts';
 import {validateFilth} from '../src/sim/filth-save.ts';
@@ -47,6 +47,19 @@ function free(ctx:ImportContext){
   .find(c=>!shelfAt(w,c)&&!groundPilesAt(w,c).length&&groundCapacity(w,c,'wood')>=1)!;
 }
 describe('RimWorld physical item adoption',()=>{
+ it('reserves ordinary source cells before distributing an oversized stack',()=>{
+  const ctx=context(),origin=free(ctx);
+  const adjacent=nearbyGround(ctx.w,origin).find(c=>(c.x!==origin.x||c.z!==origin.z)&&groundCapacity(ctx.w,c,'healer-mech-serum')>0&&groundCapacity(ctx.w,c,'wood')>0)!;
+  expect(adjacent).toBeDefined();
+  const pos=(cell:typeof origin)=>{const {x,z}=ctx.coordinates.cell(cell);return `(${x}, 0, ${z})`;};
+  ctx.map.things.push(
+   thing(`<thing><def>MechSerumHealer</def><id>OverlargeSerum</id><pos>${pos(origin)}</pos><stackCount>3</stackCount></thing>`),
+   thing(`<thing><def>WoodLog</def><id>OriginalWood</id><pos>${pos(adjacent)}</pos><stackCount>2</stackCount></thing>`),
+  );
+  const converted=convertRwsSave(ctx.save,{planet:false}),{world,thingIds}=converted;
+  expect(world.piles.find(p=>p.id===thingIds.get('OriginalWood'))).toMatchObject({owner:{type:'ground',...adjacent},quantity:2});
+  expect(world.piles.filter(p=>p.item==='healer-mech-serum').map(p=>p.quantity)).toEqual([1,1,1]);
+ });
  it('does not report already implemented trace/packed/corpse owners as missing features during the preliminary analysis',()=>{
   const save=readRwsSave(fixture),map=save.maps[0]!;
   map.things.push(thing('<thing Class="Filth"><def>Filth_Ash</def><id>Ash</id></thing>'),thing('<thing Class="Filth"><def>Filth_AnimalFilth</def><id>UnknownTrace</id></thing>'),

@@ -751,3 +751,48 @@ Les trois témoins ont été joués 600 ticks puis relus, avec les fichiers sour
 | Social | 432/3/3 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 220/750/2 | 87/5/0 | 55/65/0 |
+
+## Reprise import24 · schéma 411
+
+- **Objets et piles.** Douze piles Core de GeneratedSave étaient écartées faute de définition et de parcours d’utilisation. Le noyau de savoir termine la recherche sélectionnée en 100 ticks. Le sérum de guérison soigne une affection modélisée en 600 ticks, en suivant les priorités cliniques de Core. Les trois membres archotech arrivent en butin et passent par les opérations de pose et de retrait, avec une efficacité de 150 % et une valeur de 2 800. Dans l’import, les piles qui dépassent leur limite sont réparties après les autres afin de préserver les cases du fichier source. Sources Core 1.6.4871 `CompUseEffect_FinishRandomResearchProject`, `CompUseEffect_FixWorstHealthCondition`, `HealthUtility.TryGetWorstHealthCondition`, `Hediffs_BodyParts_Archotech.xml`.
+- **Camp de bandits.** Le calendrier pouvait tirer la commission, mais son site et son propriétaire de récompense n’existaient pas. La commission native ouvre un avant-poste temporaire avec sa garnison et expire après 12 à 28 jours sans carte ouverte. La défaite des défenseurs transfère une seule fois les objets promis, dont les meubles emballés. Yes retrouve son camp, son délai, son commanditaire et ses trois lots. L’ouverture a révélé un défaut de l’avant-poste générique, qui produisait des sacs de sable en bois et refusait ensuite leur faction en sauvegarde. Il utilise un textile valide et conserve la faction. Sources `Script_BanditCamp.xml`, `Sites/Parts/BanditCamp.xml`, `Site.CheckAllEnemiesDefeated`.
+- **Compatibilité et coût.** Validation stricte du schéma 410, puis migration par le numéro seul. Le catalogue et les propriétaires antérieurs gardent leurs bornes de version. Le report de placement est limité à la conversion RWS. Les artefacts travaillent pendant leur usage ou la génération de butin. La passe mondiale existante lit un champ par site, puis parcourt les défenseurs pour les camps actifs qui ont une carte ouverte. Le placement des récompenses est calculé au paiement. Aucun traitement ajouté par image ni nouveau lot GPU.
+- **Vérification.** Typage vert, 56 tests ciblés, puis 26 tests du groupe objets et import après correction du placement. Les tests couvrent les sauvegardes 408 à 410 et les fragments synthétiques. Parcours natif de bout en bout sur Les Éclaircies avec carte temporaire de 250 × 250, six défenseurs et quinze piles versées une seule fois, puis relecture stricte. Quatre captures avant/après Chrome WebGPU, audio coupé, sans erreur remontée. Les trois témoins ont avancé de 600 ticks, avec relecture exacte, contrat et transport validés. GeneratedSave reste qualifié en mode test explicite.
+- **Reste.** Le sérum se prend soi-même. L’administration par un soignant, la résurrection, les affections absentes du modèle et la distribution exacte du butin antique restent ouvertes. Le camp utilise le choix de récompenses de l’implémentation actuelle et dépose les gains sur la carte de départ. Le choix de l’offre, la capsule visible et la prise en compte des menaces d’autres factions restent à traiter. Les huit pertes de santé de Yes correspondent à des décès dont la cause n’est pas sérialisée par `Pawn_HealthTracker.ExposeData`. Restent notamment les autres objets (défenses d’éléphant, sérum de résurrection), états cliniques de GeneratedSave, animaux, vêtements, bâtiments (mariage, scanner à longue portée), `EscapeShip`, autres objets du monde et compléments de transport. L’extraction du crâne dépend d’Ideology dans `Designator_ExtractSkull.Visible`.
+
+Comptage repris/adaptés/perdus. Les flèches indiquent le passage du schéma 410 au 411.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 356/26/11 → 356/27/10 | 173/19/3 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2181/15/2 | 436/6/0 | 3301/27/13 |
+| État des bâtiments | 34/0/0 | 6/0/0 | 13/0/0 |
+| Objets et piles | 3456/12/1 → 3458/13/1 | 3914/1/0 | 5381/33/37 → 5390/36/25 |
+| Vêtements | 321/4/0 | 11/0/0 | 128/5/8 |
+| Armes | 33/1/0 | 3/0/0 | 64/5/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 25/6/9 |
+| Animaux | 681/26/8 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
+| Production | 26/13/1 | 0/0/0 | 143/71/5 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/23/6 |
+| Réservations | 0/28/4 | 0/2/0 | 0/38/13 |
+| Social | 432/3/3 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/750/2 → 220/751/1 | 87/5/0 | 55/65/0 |
