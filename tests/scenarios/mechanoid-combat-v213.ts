@@ -9,7 +9,7 @@ export function fixtureMechanoid(w:World,x:number,z:number):Mechanoid {
   (w.mechanoids??=[]).push(m);return m;
 }
 /** Prepared positions and staging mandate only; no movement or blow played. */
-export function mechanoidCombatCamp(){
+export function mechanoidCombatCamp(colonistX=48){
   const w=createScenarioWorld(42,96,'crashlanded');
   // Preserve authentic site, provenance and every creation calendar. Clear only
   // the prepared spatial inventory, then let the real first tick adopt clocks.
@@ -22,8 +22,8 @@ export function mechanoidCombatCamp(){
   if(w.worldGroups?.lostMemories)w.worldGroups.lostMemories=w.worldGroups.lostMemories.filter(m=>kept.has(m.receiverId)&&(m.otherId===null||kept.has(m.otherId)));
   for(const p of w.pawns){p.hunger=100;p.rest=100;p.recreation.level=100;p.bedId=null;p.schedule.fill('work');
     for(const kind of Object.keys(p.priorities) as (keyof typeof p.priorities)[])p.priorities[kind]=0;}
-  Object.assign(w.pawns[0]!,{x:48,z:48,hostilityResponse:'ignore'});
-  Object.assign(w.pawns[1]!,{x:48,z:50,hostilityResponse:'ignore'});
+  Object.assign(w.pawns[0]!,{x:colonistX,z:48,hostilityResponse:'ignore'});
+  Object.assign(w.pawns[1]!,{x:colonistX,z:50,hostilityResponse:'ignore'});
   refreshStock(w);stepWorld(w);w.rng=1;
   const m=fixtureMechanoid(w,44,48);
   const s=w.raids!;s.serial=1;s.nextCheck=null;

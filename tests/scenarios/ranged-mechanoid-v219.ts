@@ -9,9 +9,8 @@ import type { World } from '../../src/sim/types.ts';
  * The authentic new-game clocks and initial personal pass come from V213's
  * preparation. No clinical state or combat consequence is injected. */
 export function rangedMechanoidCamp(kind:RangedMechanoidKind='lancer',seed=1){
-  const {w,m,victim}=mechanoidCombatCamp();m.mechKind=kind;w.rng=seed;
+  const {w,m,victim}=mechanoidCombatCamp(60);m.mechKind=kind;w.rng=seed;
   w.raids!.mechActive!.composition={budget:kind==='lancer'?190:110,roster:[kind]};
-  Object.assign(victim,{x:60,z:48});Object.assign(w.pawns[1]!,{x:60,z:50});
   return {w,m,victim};
 }
 export function prepareRangedDecision(w:World,m:ReturnType<typeof fixtureMechanoid>,remaining=1){
