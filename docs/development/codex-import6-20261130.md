@@ -498,3 +498,62 @@ Les tests ciblés couvrent la fabrication réelle, le prélèvement, la greffe, 
 ### Oracles des pièges et des visites
 
 `Blueprint.SpawnSetup` enregistre les plans chargés sans vérifier les recherches. Le test conserve la validation historique du 357 et vérifie la reprise d’un plan d’EEI sans recherche à partir du 388. La recherche reste exigée pour poser un nouveau plan. Le test des arcs compare les schémas 325 et 326. Un second contrôle rejoue les tirages supplémentaires du stock de drogues à la frontière 397 → 398, ajoutés par `3dc44c80` selon `TraderKinds_Visitor_Outlander.xml` et `StockGenerator_Category`. Les dix-huit tests de ces deux fichiers passent. Ces ajustements de test ne changent aucun chemin en jeu.
+
+### Pulsateurs psychiques
+
+Les deux objets les plus fréquents de la famille des artefacts manquants ont une commande native de pile. Le travail dure 132 ticks Core, consomme l’objet et reprend après sauvegarde. Le pulsateur animalier déclenche la rage animale ordinaire chez les animaux sauvages présents. Le pulsateur d’apaisement donne un souvenir de +15 pendant une journée, modulé par la sensibilité psychique et cumulable trois fois. Le pulsateur animalier vaut 700 et celui d’apaisement 600. Les marchands exotiques terrestres et orbitaux en proposent. Le tirage est propre à leur stock d’artefacts, et les lances absentes gardent leur place dans la sélection. Le commerce et la réaction diplomatique des animaux domestiques étrangers restent à modéliser.
+
+Les règles viennent de `ArtifactBase`, `CompTargetable_AllAnimalsOnTheMap`, `CompTargetEffect_Manhunter`, `CompTargetEffect_MoodBoost`, `ArtifactMoodBoost` et des listes marchandes Core. Les tests jouent l’ordre natif, vérifient sa reprise à 70 ticks et le passage du dernier seuil, puis vérifient la rage. La commande et la gestion des réservations utilisent la file d’équipement. L’effet parcourt les cibles à l’activation. Le rendu des objets réemploie le lot de piles existant et ne crée aucune passe par image. Le calcul de sensibilité ne s’ajoute qu’au souvenir actif.
+
+### Centrale géothermique construite sans geyser
+
+`PlaceWorker_OnSteamGeyser` impose le geyser à la pose du plan. Après chargement, `CompPowerPlantSteam.CompTick` délègue la production électrique à sa classe de base, puis cherche le geyser pour la vapeur. Une centrale construite sans geyser garde donc sa puissance de 3 600 W, sans chaleur ni vapeur. Le 405 conserve cet état explicite, garde le verrou de construction et refuse cet état dans un 404. Ce cas ne crée aucun jet, tirage aléatoire ni travail d’image. Les tests synthétiques vérifient le chargement, la puissance, les règles de placement et l’avance des anciennes phases.
+
+### Relevé des écarts 404 → 405
+
+Chaque triplet indique **repris / adaptés / perdus**. Les triplets identiques sont affichés une seule fois.
+
+| Famille | Yes | Test | GeneratedSave |
+| --- | --- | --- | --- |
+| Monde | 344/25/24 | 171/19/5 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 52/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21440/388/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2168/15/15 | 436/6/0 | 3291/27/23 → 3292/27/22 |
+| État des bâtiments | 32/0/0 | 6/0/0 | 11/0/0 |
+| Objets et piles | 3455/12/2 → 3456/12/1 | 3913/1/1 → 3914/1/0 | 5355/33/63 → 5381/33/37 |
+| Vêtements | 321/4/0 | 11/0/0 | 124/5/10 |
+| Armes | 33/1/0 | 3/0/0 | 64/5/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 23/6/11 |
+| Animaux | 676/25/14 | 159/3/0 | 1/0/2 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/0/1 |
+| Recherche | 50/0/5 | 8/0/0 | 7/0/0 |
+| Production | 26/13/1 | 0/0/0 | 141/71/7 → 143/71/5 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/22/7 |
+| Réservations | 0/28/4 | 0/2/0 | 0/36/15 |
+| Social | 432/3/3 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 0/202/28 | 0/1/0 | 0/13/1 |
+
+Les trois sources d’origine sont intactes. Les trois imports passent 600 ticks, la relecture stricte et la publication avec transport. GeneratedSave reste réservé au mode test et conserve 107 factures verrouillées par la recherche. Le typage TypeScript et les 42 tests du dernier passage ciblé réussissent. Les captures WebGPU muettes du menu Santé sur Les Éclaircies montrent le cœur simple et l’implant cochléaire en 405, avec zéro erreur navigateur.
+
+### Écarts à poursuivre
+
+Les sérums de guérison et de résurrection, le noyau de savoir, la défense d’éléphant et le crâne ont chacun trois piles dans GeneratedSave. La sculpture monumentale représente deux factures restantes sur les trois témoins. Les quatre autres factures perdues de GeneratedSave concernent la veste pare-balles, le sac de mousse, la ceinture fumigène et la recette combinée de fonte ou destruction.
+
+L’oie porte `AnimalFarm`. `IncidentWorker_FarmAnimalsWanderIn` exige une sauvagerie strictement inférieure à 0,35 alors que l’oie vaut 0,60. L’incident l’exclut déjà correctement. `StockGenerator_Animals` peut la vendre comme bétail et constituer un couple. Ce canal demande encore des offres et un transfert de propriété d’animaux vivants dans le commerce d’Elsewhere.
+
+Les pertes de bâtiments se concentrent sur la tourelle à mousse (Yes 4, GeneratedSave 1), l’autocanon (3 + 1) et la chatière (2 + 1). Suivent à deux exemplaires les emplacements de chargement et de mariage, le scanner longue portée, le lanceur et la capsule de transport, la tourelle de précision et le lit ancien. GeneratedSave a aussi quatre variantes d’EEI à un exemplaire chacune. Les tourelles demandent encore l’arrosage directionnel, le cycle d’activation et de ravitaillement pour la mousse, et le tir, le ciblage et les munitions propres à l’autocanon. L’import laisse ces bâtiments en perte déclarée.

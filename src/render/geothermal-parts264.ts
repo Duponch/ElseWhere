@@ -35,7 +35,7 @@ export function geothermalParts264(s:Structure):Placement[] {
  * anchor must agree, so a stale association can never hide another owner. */
 export function harvestedGeyserIds264(world:Pick<GeyserWorld256,'geysers'|'structures'>):Set<number> {
   const candidates=new Map<number,Structure>();
-  for(const s of world.structures)if(s.kind==='geothermal-generator'&&s.geothermal)candidates.set(s.geothermal.geyserId,s);
+  for(const s of world.structures)if(s.kind==='geothermal-generator'&&s.geothermal&&s.geothermal.geyserId!==null)candidates.set(s.geothermal.geyserId,s);
   const ids=new Set<number>();
   for(const g of world.geysers?.items??[]){const s=candidates.get(g.id);if(s&&s.x+2===g.x&&s.z+2===g.z)ids.add(g.id);}
   return ids;

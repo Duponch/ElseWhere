@@ -96,8 +96,19 @@ describe('RWS physical building state',()=>{
   const s=buildStructure(ctx,t,'geothermal-generator',p)!;
   expect(admitImportedStructureOwner(ctx,t,s)).toBe(true);ctx.w.structures.push(s);
   expect(s).toMatchObject({x:8,z:6,orientation:0,geothermal:{geyserId:source.id}});expect(validGeothermalWorld264(ctx.w)).toBe(true);
-  const other=buildStructure(ctx,t,'geothermal-generator',{...p,x:p.x+1})!;
+  const other=buildStructure(ctx,t,'geothermal-generator',p)!;
   expect(admitImportedStructureOwner(ctx,t,other)).toBe(false);
+ });
+ it('keeps a built geothermal generator when Core has no steam owner at its anchor',()=>{
+  const ctx=context(true),t=thing('GeothermalGenerator');
+  importNaturalGeysers(ctx);
+  const p=placeRwsFootprint(ctx.coordinates,'geothermal-generator',t.pos!,0,[6,6])!;
+  const s=buildStructure(ctx,t,'geothermal-generator',p)!;
+  expect(admitImportedStructureOwner(ctx,t,s)).toBe(true);
+  ctx.w.structures.push(s);
+  expect(s).toMatchObject({geothermal:{geyserId:null,sprayTicksLeft:0}});
+  expect(validGeothermalWorld264(ctx.w,404)).toBe(false);
+  expect(validGeothermalWorld264(ctx.w,405)).toBe(true);
  });
  it('stages ancient holders for the separate original occupant transfer',()=>{
   const ctx=context(),empty=thing('AncientCryptosleepCasket','<contentsKnown>True</contentsKnown><innerContainer><innerList/></innerContainer>');

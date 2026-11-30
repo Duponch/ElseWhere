@@ -60,10 +60,12 @@ export function admitImportedStructureOwner(ctx:ImportContext,t:RwsThing,s:Struc
  const {w,notes}=ctx;
  if(s.kind==='geothermal-generator'){
   const g=geothermalGeyser264(w,s);
-  if(!ctx.geographic||!g||w.structures.some(b=>b.geothermal?.geyserId===g.id)){
+  if(!ctx.geographic||!g&&w.schemaVersion<405||g&&w.structures.some(b=>b.geothermal?.geyserId===g.id)){
    notes.def('buildings',t.def,'dropped',s.kind,'Générateur sans propriétaire géothermique réel à son emplacement exact.');return false;
   }
-  s.geothermal=createGeothermalState264(w,s);
+  // Core's geyser lookup drives the sprayer. Power output is independent, and
+  // PlaceWorker_OnSteamGeyser applies to new plans, not loaded buildings.
+  s.geothermal=g?createGeothermalState264(w,s):{geyserId:null,atTick:0,ticksUntilSpray:0,sprayTicksLeft:0};
  }
  if(s.kind==='ship-chunk')s.factionId=null;
  if(isAncientNeutralKind256(s.kind)&&ctx.geographic&&t.faction!==ctx.save.playerFaction){

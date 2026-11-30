@@ -120,3 +120,15 @@ test('strict prospective phase, exact geyser identity, fixed ownership and old-s
  w.structures.push({...g,id:11,geothermal:{...phase}});expect(validGeothermalWorld264(w,264)).toBe(false);w.structures.pop();
  w.structures=[];w.packed=[{building:g,owner:{type:'ground',x:12,z:12}}];expect(validGeothermalWorld264(w,264)).toBe(false);
 });
+
+test('a loaded generator with no steam geyser supplies power without heat or a fake sprayer',()=>{
+ const {w,g}=prepared();w.geysers!.items=[];
+ g.geothermal={geyserId:null,atTick:0,ticksUntilSpray:0,sprayTicksLeft:0};
+ expect(validGeothermalWorld264(w,404)).toBe(false);
+ expect(validGeothermalWorld264(w,405)).toBe(true);
+ expect(()=>createGeothermalState264(w,g)).toThrow('requires its exact unharvested natural geyser');
+ const phase=g.geothermal,rng=w.rng;stepSprayers(w,80);
+ expect(w.rng).toBe(rng);expect(g.geothermal).toBe(phase);
+ expect(powerWatts(g,w)).toBe(3600);
+ expect(validGeothermalWorld264(w,405)).toBe(true);
+});
