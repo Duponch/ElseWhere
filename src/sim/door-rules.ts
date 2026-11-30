@@ -18,7 +18,7 @@ export interface DoorState {
   duration?:number;
 }
 export const DOOR_CLOSE_DELAY=11;
-export const isRoomDoor=(kind:unknown):boolean=>kind==='door'||kind==='autodoor';
+export const isRoomDoor=(kind:unknown):boolean=>kind==='door'||kind==='autodoor'||kind==='animal-flap';
 export const isPassageDoor=(kind:unknown):boolean=>isRoomDoor(kind)||kind==='fence-gate';
 type DoorSubject=Pick<Structure,'material'>&{kind?:unknown;power?:Structure['power'];door?:DoorState};
 /** Stuff factor of Core's DoorOpenSpeed stat (stone blocks .45, wood 1.2). */

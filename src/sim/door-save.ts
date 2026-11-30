@@ -12,7 +12,7 @@ export function validateDoors(world:World,version:number,providedResolver?:Resol
   const resolve:ResolveExplorationApproacher256=providedResolver??(id=>{actual??=captureActualExplorationApproachers256(world);return actual(id);});
   for(const s of [...world.structures,...world.jobs]) {
     const d=(s as import('./types.ts').Structure).door;
-    const isDoor=s.kind==='door'||version>=119&&s.kind==='fence-gate'||version>=143&&s.kind==='autodoor';
+    const isDoor=s.kind==='door'||version>=119&&s.kind==='fence-gate'||version>=143&&s.kind==='autodoor'||version>=406&&s.kind==='animal-flap';
     if(isDoor&&s.orientation!==0)errors.push('Door orientation must be automatic.');
     if(!isDoor||!world.structures.includes(s as import('./types.ts').Structure)||version<34) {
       if(d!==undefined)errors.push('Unexpected door state.');continue;

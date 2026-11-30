@@ -15,9 +15,10 @@ export function miniTurretTopColor(view:TurretTopView):number {
 /** The same complete gun head is used by retained aiming and by a new,
  * inactive construction ghost. No intrinsic gun state is created. */
 export function miniTurretTopPartsForStructure(s:Structure,view:TurretTopView={active:false,holdFire:false,shots:60,aim:null},ry=miniTurretFacing(s,view)):Placement[] {
+  const heavy=s.kind==='autocannon-turret',scale=heavy?1.55:1,offset=heavy?1:0;
   const color=miniTurretTopColor(view),sin=Math.sin(ry),cos=Math.cos(ry),parts:Placement[]=[];
   const part=(dx:number,y:number,dz:number,sx:number,sy:number,sz:number,tint:number):void=>{
-    parts.push({targetId:s.id,x:s.x+cos*dx+sin*dz,z:s.z-sin*dx+cos*dz,y,sx,sy,sz,ry,color:tint});
+    parts.push({targetId:s.id,x:s.x+offset+(cos*dx+sin*dz)*scale,z:s.z+offset+(-sin*dx+cos*dz)*scale,y:heavy?y+.16:y,sx:sx*scale,sy:sy*scale,sz:sz*scale,ry,color:tint});
   };
   part(0,1.04,0,.48,.25,.43,color);
   // Three joint sections form a stepped, narrower crown instead of a square
@@ -59,8 +60,23 @@ export function mortarParts404(s:Structure):Placement[]{
   ];
 }
 
+/** Cardboard foot, pressure tank, pivot and short two-tone nozzle. */
+function foamTurretParts406(s:Structure):Placement[]{
+  const x=s.x+.5,z=s.z+.5,ry=(s.orientation??0)*Math.PI/2;
+  const part=(dz:number,y:number,sx:number,sy:number,sz:number,color:number):Placement=>
+    ({targetId:s.id,x:x+Math.sin(ry)*dz,z:z+Math.cos(ry)*dz,y,sx,sy,sz,ry,color});
+  return [
+    part(0,.09,.91,.18,.87,0x64756b),
+    part(0,.38,.66,.46,.68,0xb5b586),
+    part(0,.64,.44,.18,.45,0x6a8a80),
+    part(.17,.77,.47,.20,.61,0xbac8b2),
+    part(.47,.77,.55,.23,.17,0x738a86),
+    part(.57,.77,.36,.13,.03,0x3f4d46),
+  ];
+}
+
 export function miniTurretBaseParts(world:World):Placement[] {
-  return world.structures.filter(s=>s.kind==='mini-turret'||s.kind==='mortar').flatMap(s=>s.kind==='mortar'?mortarParts404(s):[
+  return world.structures.filter(s=>s.kind==='mini-turret'||s.kind==='mortar'||s.kind==='foam-turret'||s.kind==='autocannon-turret').flatMap(s=>s.kind==='foam-turret'?foamTurretParts406(s):s.kind==='mortar'?mortarParts404(s):s.kind==='autocannon-turret'?[{targetId:s.id,x:s.x+1,z:s.z+1,y:.15,sx:1.81,sy:.30,sz:1.86,color:0x6b8177},{targetId:s.id,x:s.x+1,z:s.z+1,y:.45,sx:1.28,sy:.40,sz:1.13,color:0x889e88}]:[
     {targetId:s.id,x:s.x,z:s.z,y:.09,sx:.87,sy:.18,sz:.87,color:0x6e837a},
     {targetId:s.id,x:s.x,z:s.z,y:.40,sx:.58,sy:.50,sz:.58,color:0x91ada1},
     {targetId:s.id,x:s.x,z:s.z,y:.78,sx:.24,sy:.28,sz:.24,color:0x62796e},
@@ -68,7 +84,7 @@ export function miniTurretBaseParts(world:World):Placement[] {
 }
 /** Aiming only changes the shared top batch; the static furniture stays intact. */
 export function miniTurretTopParts(world:World):Placement[] {
-  const turrets=world.structures.filter(s=>s.kind==='mini-turret');if(!turrets.length)return [];
+  const turrets=world.structures.filter(s=>s.kind==='mini-turret'||s.kind==='autocannon-turret');if(!turrets.length)return [];
   const targets=miniTurretTargets(world);
   return turrets.flatMap(s=>miniTurretTopPartsForStructure(s,miniTurretView(world,s,targets)!));
 }

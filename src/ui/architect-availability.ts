@@ -14,7 +14,7 @@ import {foundationalBuildProject382} from '../sim/foundational-research-382.ts';
 const BUILD_RESEARCH:Readonly<Partial<Record<Tool,ResearchProject>>>=Object.freeze({
   'ship-computer':'ship-computer','ship-sensors':'ship-sensors',
   'firefoam-popper':'firefoam','ship-cryptosleep-casket':'ship-cryptosleep','ship-beam':'ship-basics','ship-engine':'ship-engine',
-  'ship-reactor':'ship-reactor','cryptosleep-casket':'cryptosleep',vent:'complex-furniture',autodoor:'autodoors','mini-turret':'gun-turrets',mortar:'mortars','vitals-monitor':'vitals-monitor',
+  'ship-reactor':'ship-reactor','cryptosleep-casket':'cryptosleep',vent:'complex-furniture',autodoor:'autodoors','mini-turret':'gun-turrets',mortar:'mortars','foam-turret':'foam-turret','autocannon-turret':'autocannon-turret','vitals-monitor':'vitals-monitor',
   'tube-television':'tube-television',cooler:'air-conditioning',battery:'batteries',
   'billiards-table':'complex-furniture','poker-table':'complex-furniture',
   'fueled-smithy':'smithing','electric-smithy':'smithing',brewery:'brewing','fermenting-barrel':'brewing','geothermal-generator':'geothermal-power','solar-generator':'solar-power','hydroponics-basin':'hydroponics',
@@ -42,7 +42,7 @@ const MIN_SCHEMA:Readonly<Partial<Record<Tool,number>>>=Object.freeze({
   'nutrient-paste-dispenser':217,hopper:217,'orbital-beacon':216,
   'comms-console':216,'deep-drill':215,'ground-scanner':215,
   'vitals-monitor':211,'sterile-tile':211,'drug-lab':206,
-  'hydroponics-basin':203,'mini-turret':193,mortar:404,'tube-television':190,
+  'hydroponics-basin':203,'mini-turret':193,mortar:404,'foam-turret':406,'autocannon-turret':406,'animal-flap':406,'tube-television':190,
   sandbags:189,barricade:382,'hospital-bed':187,'sun-lamp':177,autodoor:143,
   'fabrication-bench':123,'hi-tech-research-bench':123,'multi-analyzer':123,
   'chess-table':122,fence:119,'fence-gate':119,'pen-marker':119,

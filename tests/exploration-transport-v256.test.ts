@@ -21,6 +21,11 @@ function doorDomain(){
   door:{open:false,holdOpen:false,forbidden:false,changedAt:0,from:0,lastTouch:-12,closeAt:null,explorationApproacherId:w.pawns[0]!.id}});
  return w;
 }
+test('captures the actual exploration approacher of a 406 animal flap',()=>{
+ const w=doorDomain(),s=w.structures.at(-1)!;
+ s.kind='animal-flap';s.material='cloth';
+ expect(captureExplorationTransport256(w,w)).toEqual([expect.objectContaining({id:w.pawns[0]!.id})]);
+});
 test('real legacy full/delta publication and RAW round trip keep absence literal at the same tick',()=>{
  const w=deconstructionCamp();expect(validateWorld(w)).toEqual([]);
  const raw=serializeWorld(w);expect(serializeWorld(deserializeWorld(raw))).toBe(raw);

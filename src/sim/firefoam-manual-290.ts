@@ -1,5 +1,6 @@
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {isFirefoamPopper290} from './firefoam-content-290.ts';
+import {activateFoamTurret406,foamTurretActivationReason406} from './foam-turret-406.ts';
 import {startFirefoamWick290} from './firefoam-290.ts';
 import {isColonist} from './affiliation.ts';
 import {medicalWorkRefusal,pawnBody} from './health-rules.ts';
@@ -18,7 +19,7 @@ export const FIREFOAM_MANUAL_USE_CORE_290=100;
 export interface FirefoamManualTask290 {structureId:number;phase:'approach'|'use';progressCore:number;lastWorkedAt:number}
 export interface FirefoamTriggerCommand290 {type:'firefoam-trigger';pawnId:number;structureId:number}
 export type FirefoamManualIntent290={ok:false;reason:string}|{ok:true;pawn:Pawn;target:Structure;path:Cell[]};
-const target=(w:World,id:number)=>w.structures.find(s=>s.id===id&&isFirefoamPopper290(s.kind)&&!!s.firefoam290);
+const target=(w:World,id:number)=>w.structures.find(s=>s.id===id&&(isFirefoamPopper290(s.kind)&&!!s.firefoam290||s.kind==='foam-turret'&&!!s.foamTurret406));
 const integer=(value:unknown,min=0,max=Number.MAX_SAFE_INTEGER):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=min&&value<=max;
 function data(value:unknown,keys:readonly string[]):value is Record<string,unknown> {
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.getPrototypeOf(value)!==Object.prototype)return false;
@@ -58,7 +59,7 @@ export const firefoamManualClaim290=(w:World,id:number,except?:number):boolean=>
  * then the actual logical contact cell. No second persistent target or claim. */
 export function firefoamManualServiceCell290(p:Pawn,w:Pick<World,'structures'>):Cell|null {
  const task=p.firefoamTask290;if(!task)return null;
- const s=w.structures.find(s=>s.id===task.structureId&&isFirefoamPopper290(s.kind));if(!s)return null;
+ const s=w.structures.find(s=>s.id===task.structureId&&(isFirefoamPopper290(s.kind)||s.kind==='foam-turret'));if(!s)return null;
  const cell=task.phase==='use'?p:p.path.at(-1)??p;
  return adjacent(cell,s)?{x:cell.x,z:cell.z}:null;
 }
@@ -72,6 +73,7 @@ export function firefoamUseIntent290(w:World,c:FirefoamTriggerCommand290):Firefo
  if(!p||!firefoamManualCapable290(p,w.tick)||!s)return fail('Un colon libre, démobilisé et capable de manipuler doit rejoindre le dispositif installé.');
  if(groupOnMapMember(w,p.id))return fail('Terminez ou annulez la préparation du groupe avant cet ordre.');
  if(p.id===(scoutOnMapId(w)??commercialOnMapId(w)))return fail('Terminez ou annulez le voyage et son déchargement avant cet ordre.');
+ const activation=s.kind==='foam-turret'&&foamTurretActivationReason406(w,s);if(activation)return fail(activation);
  if(firefoamManualClaim290(w,s.id,p.id))return fail('Ce dispositif est déjà réservé.');
  const reserved=reservedServiceCells(w,p.id),reach=reachableCells(w,p,blockedCells(w),reserved);
  const path=routeToJob(w,s,reach);if(path===null)return fail('Aucune vraie case de contact accessible n’est disponible.');
@@ -125,7 +127,7 @@ export function processFirefoamManual290(w:World,p:Pawn,context:NeedContext):boo
  if(!contact){if(task.phase==='use'){cancel(w,p);return false;}context.move(cell,true);return true;}
  p.path=[];p.state='working';const result=advanceFirefoamManualContact290(task,w.tick,true);
  if(result==='cancel'){cancel(w,p);return false;}if(result==='wait')return true;
- const armed=startFirefoamWick290(w,s,w.tick*10);cancel(w,p);
+ const armed=s.kind==='foam-turret'?activateFoamTurret406(w,s):startFirefoamWick290(w,s,w.tick*10);cancel(w,p);
  if(armed)context.event(`${p.name} déclenche le dispositif anti-incendie après son intervention.`);
  return true;
 }

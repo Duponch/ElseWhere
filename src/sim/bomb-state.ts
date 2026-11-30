@@ -27,9 +27,10 @@ export interface MiniTurretBombWave {
   /** Schema 357: an IED trap detonation, Bomb or Flame over radius 3.9. */
   ied357?:{damage:'bomb'|'flame'};
   mortarShell404?:MortarShell404;
+  autocannon406?:true;
   ordnance402?:{weapon:Ordnance402;quality:WeaponQuality;fireBurst?:1|2|3};
 }
-export const bombWaveRadius=(wave:MiniTurretBombWave):number=>wave.mortarShell404?MORTAR_SHELLS_404[wave.mortarShell404].radius:wave.ordnance402?
+export const bombWaveRadius=(wave:MiniTurretBombWave):number=>wave.autocannon406?5.9:wave.mortarShell404?MORTAR_SHELLS_404[wave.mortarShell404].radius:wave.ordnance402?
   wave.ordnance402.fireBurst?3.9:ORDNANCE_402[wave.ordnance402.weapon].radius:
   wave.casketExplosion?ANCIENT_CASKET_FLAME_RADIUS_256:wave.animalDeath?animalDeathExplosionRadius256(wave.animalDeath):wave.emp?1.1:wave.shortCircuit?.radius??BOMB_RADIUS;
 export const bombDetonationCore=(wave:MiniTurretBombWave):number=>wave.startedAtCore+(wave.ordnance402?ORDNANCE_402[wave.ordnance402.weapon].fuse:0);
@@ -41,7 +42,8 @@ export const bombThingKey=(v:unknown,version=194):v is string=>typeof v==='strin
 export const bombInstigatorKey=(v:unknown,version=194):v is BombInstigatorKey=>bombThingKey(v,version)&&/^(pawn|animal|mech|structure):/.test(v);
 export const bombCellCore=(w:Pick<World,'width'>,wave:MiniTurretBombWave,index:number)=>bombDetonationCore(wave)+Math.floor(Math.hypot(index%w.width-wave.center.x,Math.floor(index/w.width)-wave.center.z)*1.5);
 export function validBombWaveShape(value:unknown,version=193,coreNow297?:number):value is MiniTurretBombWave {
-  if(version<193||!object(value)||!keys(value,['id','sourceId','instigatorKey','center','startedAtCore','advancedAtCore','cells','nextCell','damagedThingKeys',...version>=201?['shortCircuit']:[],...version>=208?['emp']:[],...version>=256?['animalDeath','casketExplosion']:[],...version>=357?['ied357']:[],...version>=402?['ordnance402']:[],...version>=404?['mortarShell404']:[]]))return false;
+  if(version<193||!object(value)||!keys(value,['id','sourceId','instigatorKey','center','startedAtCore','advancedAtCore','cells','nextCell','damagedThingKeys',...version>=201?['shortCircuit']:[],...version>=208?['emp']:[],...version>=256?['animalDeath','casketExplosion']:[],...version>=357?['ied357']:[],...version>=402?['ordnance402']:[],...version>=404?['mortarShell404']:[],...version>=406?['autocannon406']:[]]))return false;
+  if(Object.hasOwn(value,'autocannon406')&&(version<406||value.autocannon406!==true||['mortarShell404','ordnance402','shortCircuit','emp','animalDeath','casketExplosion','ied357'].some(k=>Object.hasOwn(value,k))))return false;
   const ordnance=value.ordnance402,mortar=value.mortarShell404;
   if(Object.hasOwn(value,'mortarShell404')&&(!isMortarShell404(mortar)||typeof value.instigatorKey!=='string'||!/^structure:[1-9]\d*$/.test(value.instigatorKey)
     ||['ordnance402','shortCircuit','emp','animalDeath','casketExplosion','ied357'].some(k=>Object.hasOwn(value,k))))return false;

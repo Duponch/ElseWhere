@@ -3,7 +3,7 @@ import {carryQuantityBound379} from './carry-quantity-379.ts';
 import type { StagingGeometryReader } from './staging-validation.ts';
 import { captureHumanOwners } from './human-owners.ts';
 import { footprintCells } from './definitions.ts';
-import { fuelItem,fuelLimit,FUEL_UNIT_TICKS,REFUEL_WORK_TICKS } from './fuel.ts';
+import { fuelItem,fuelLimit,fuelFillPerItem,REFUEL_WORK_TICKS } from './fuel.ts';
 import { reservedSource } from './materials.ts';
 import { validatePileRecordShape } from './material-record-save.ts';
 import { validatePower } from './power-save.ts';
@@ -26,6 +26,7 @@ const maximumTorchBurned=(tick:number)=>Math.floor(tick/5)*19+Math.floor((tick%5
  * a strict four-field contract and its own saved twentieths of a reserve unit. */
 export function validBuildingFuelShape(value:unknown,kind:unknown,version:number,tick:number):boolean {
   if(!obj(value)||version<10||!int(value.ticks,0,fuelLimit(kind))||typeof value.autoRefuel!=='boolean')return false;
+  if(kind==='foam-turret')return version>=406&&keys(value,['ticks','burned','autoRefuel'])&&int(value.burned)&&value.burned%100===0;
   if(kind==='fueled-smithy')return version>=267&&keys(value,['ticks','burned','autoRefuel'])
     &&int(tick)&&int(value.burned,0,tick*8);
   if(kind==='torch-lamp')return version>=249&&keys(value,['ticks','burned','autoRefuel','burnRemainder'])
@@ -109,7 +110,7 @@ export function validBiofuelTransport(w:World,version:number,powerTopology?:Powe
           :(!int(task.carryPileId,1,w.nextId-1)||pile.owner.type!=='pawn'||pile.owner.pawnId!==pawn.id||pile.quantity!==task.quantity))return false;
         if(task.serviceProgress!==undefined&&(pawn.state!=='working'||pawn.path.length||!footprintCells(target).some(c=>Math.abs(c.x-pawn.x)+Math.abs(c.z-pawn.z)<=1)))return false;
         const sum=(reservations.get(target.id)??0)+task.quantity;
-        if(!target.fuel||sum>Math.floor((fuelLimit(target.kind)-target.fuel.ticks)/FUEL_UNIT_TICKS))return false;
+        if(!target.fuel||sum>Math.floor((fuelLimit(target.kind)-target.fuel.ticks)/fuelFillPerItem(target.kind)))return false;
         reservations.set(target.id,sum);
       }
     }

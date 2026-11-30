@@ -37,7 +37,7 @@ export class MiniTurretLayer {
     const generation=++this.generation,order:Pose[]=[];
     let targets:ReturnType<typeof miniTurretTargets>|undefined,rebuild=reset,changed=false;
     for(const structure of world.structures){
-      if(structure.kind!=='mini-turret')continue;
+      if(structure.kind!=='mini-turret'&&structure.kind!=='autocannon-turret')continue;
       targets??=miniTurretTargets(world);
       const view=miniTurretView(world,structure,targets)!;
       const target=miniTurretFacing(structure,view),color=miniTurretTopColor(view);

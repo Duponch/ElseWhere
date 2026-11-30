@@ -1,3 +1,4 @@
+import {isGunTurret406,turretReserveQ406,turretSteelRefillQ406} from './autocannon-406.ts';
 import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
 import {targetBuildingPlayerUse263} from './world-target-building-263.ts';
 import { allowedAreaAllows,allowedAreaReason,captureAllowedArea } from './allowed-area-state.ts';
@@ -16,12 +17,12 @@ import type { HaulProposal } from './player-hauling.ts';
 import type { Pawn,Structure,World } from './types.ts';
 
 export const TURRET_RELOAD_WORK_TICKS=24;
-export const reloadableTurret=(w:World,id:number):Structure|undefined=>w.structures.find(s=>s.id===id&&s.kind==='mini-turret'&&s.turret&&targetBuildingPlayerUse263(w,s));
+export const reloadableTurret=(w:World,id:number):Structure|undefined=>w.structures.find(s=>s.id===id&&isGunTurret406(s.kind)&&s.turret&&targetBuildingPlayerUse263(w,s));
 /** The sole civil provider currently permitted while mobilized. */
 export function draftTurretService(w:World,p:Pawn):boolean {
   return w.schemaVersion>=193&&(p.haul?.destination.type==='turret'
     ||p.orders.queue.some(o=>typeof o!=='number'&&'destination' in o&&o.destination.type==='turret')
-    ||p.priorityWork?.work==='haul'&&w.structures.some(s=>s.kind==='mini-turret'&&s.x===p.priorityWork!.cell.x&&s.z===p.priorityWork!.cell.z));
+    ||p.priorityWork?.work==='haul'&&w.structures.some(s=>isGunTurret406(s.kind)&&s.x===p.priorityWork!.cell.x&&s.z===p.priorityWork!.cell.z));
 }
 export const turretReloadPawnReason=(p:Pawn):string|undefined=>backgroundWorkRefusal(p,'haul')??medicalWorkRefusal(p)??(pawnBody(p).capacities.manipulation<=0?'La manipulation est impossible.':undefined);
 export function turretReloadReserved(w:World,id:number,exceptPawn?:number):boolean {
@@ -33,10 +34,10 @@ export function turretReloadCapacity(w:World,id:number,exceptPawn?:number,forced
   if(w.schemaVersion<193||!s||!gun||turretReloadReserved(w,id,exceptPawn))return 0;
   if(!forced&&(!gun.autoReload||s.power?.switchOn===false||w.jobs.some(j=>j.flick?.structureId===id&&j.flick.on===false)
     ||w.fires?.items.some(f=>f.attachedAnimalId===undefined&&f.attachedPawnId===undefined&&footprintContains(s,f))))return 0;
-  const gap=240-gun.ammoQ;
-  return gap<3?0:Math.ceil(gap/3);
+  const refill=turretSteelRefillQ406(s.kind),gap=turretReserveQ406(s.kind)-gun.ammoQ;
+  return gap<refill?0:Math.ceil(gap/refill);
 }
-export const wantsTurretReload=(w:World,s:Structure):boolean=>s.kind==='mini-turret'&&!!s.turret?.autoReload&&s.turret.ammoQ<=120&&turretReloadCapacity(w,s.id)>0;
+export const wantsTurretReload=(w:World,s:Structure):boolean=>isGunTurret406(s.kind)&&!!s.turret?.autoReload&&s.turret.ammoQ<=turretReserveQ406(s.kind)/2&&turretReloadCapacity(w,s.id)>0;
 
 /** One physical trip. Read-only planning shares the ordinary access search. */
 export function planTurretReload(w:World,p:Pawn,id:number,access?:Reachability,budget={pairs:32768}):HaulProposal {

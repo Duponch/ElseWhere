@@ -28,7 +28,7 @@ export function validAncientCasketWickField256(owner:object,version:number,tick=
 }
 /** Borrowed by the existing ID-ordered combat/danger/render paths. */
 export const actualBombWick256=(s:Structure):TurretWick|undefined=>s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?s.casketWick:s.turret?.wick;
-export const actualBombSourceRadius256=(s:Structure):number=>s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?ANCIENT_CASKET_FLAME_RADIUS_256:3.9;
+export const actualBombSourceRadius256=(s:Structure):number=>s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?ANCIENT_CASKET_FLAME_RADIUS_256:s.kind==='autocannon-turret'?5.9:3.9;
 /** No relation/typed-ID reconstruction: this is the still-owned original
  * needed by Ancient.PreApplyDamage's non-null Faction predicate. A removed
  * projectile launcher is unknown, not an unfactioned Thing. */

@@ -9,7 +9,7 @@ import {BEDROLL_TEXTILE_MARKET_VALUES_256} from './bedroll-textiles-256.ts';
 import { FURNITURE_MATERIALS,isSculptureKind,isSculptureMaterial,sculptureWorkToMakeCore } from './furniture-stats.ts';
 import { structureMaxHp } from './thing-damage-rules.ts';
 import { roundTradeSilver, tradeHealthFactor } from './trade-prices.ts';
-import type { ConstructionMaterial } from './building-materials.ts';
+import {BUILDING_MATERIALS,type ConstructionMaterial} from './building-materials.ts';
 import {barricadeStuff382} from './barricade-382.ts';
 import {isBookcaseKind383} from './bookcase-383.ts';
 import type { FloorKind } from './flooring.ts';
@@ -46,17 +46,18 @@ interface BuildingValueDef {
   /** Mortar shells of a fixed costList (schema 357 IED traps). */
   readonly shells?:number;
   readonly barrel?:number;
+  readonly chemfuel?:number;
   /** Neutral Core WorkToBuild, or WorkToMake for a sculpture, before stuff. */
   readonly work: number;
   readonly quality: boolean;
   readonly passability: Passability;
 }
 const def = (stuff: number, work: number, passability: Passability,
-  fixed: Readonly<{uranium?:number; wood?: number; steel?: number; plasteel?: number; gold?: number; component?: number; 'advanced-component'?: number;'ai-core'?:number;cloth?:number;shells?:number;barrel?:number}> = {},
+  fixed: Readonly<{uranium?:number; wood?: number; steel?: number; plasteel?: number; gold?: number; component?: number; 'advanced-component'?: number;'ai-core'?:number;cloth?:number;shells?:number;barrel?:number;chemfuel?:number}> = {},
   quality = false): BuildingValueDef => Object.freeze({
     stuff, work, passability, quality,
     wood: fixed.wood ?? 0, steel: fixed.steel ?? 0, plasteel: fixed.plasteel ?? 0, gold: fixed.gold ?? 0,
-    uranium:fixed.uranium??0,component: fixed.component ?? 0, advancedComponent: fixed['advanced-component'] ?? 0,...fixed['ai-core']?{aiCore:fixed['ai-core']}:{},...fixed.cloth?{cloth:fixed.cloth}:{},...fixed.shells?{shells:fixed.shells}:{},
+    uranium:fixed.uranium??0,component: fixed.component ?? 0, advancedComponent: fixed['advanced-component'] ?? 0,...fixed['ai-core']?{aiCore:fixed['ai-core']}:{},...fixed.cloth?{cloth:fixed.cloth}:{},...fixed.shells?{shells:fixed.shells}:{},...fixed.chemfuel?{chemfuel:fixed.chemfuel}:{},
   });
 
 /** Resolved Core building Defs. An explicit zero prevents a new kind from
@@ -104,6 +105,9 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'ground-scanner': def(0, 12000, 'pass-through', {steel:150,component:4,'advanced-component':1}),
   'vitals-monitor': def(0, 6000, 'pass-through', {steel:50,component:3}),
   'hydroponics-basin': def(0, 2800, 'pass-through', {steel:100,component:1}),
+  'animal-flap':def(25,850,'pass-through'),
+  'autocannon-turret':def(0,15000,'pass-through',{steel:350,plasteel:40,component:6}),
+  'foam-turret': def(30,1800,'pass-through',{steel:70,component:3,chemfuel:140}),
   mortar: def(-20,2000,'pass-through',{steel:50,component:6,barrel:1}),
   'mini-turret': def(0, 1800, 'pass-through', {steel:100,component:3}),
   'tube-television': def(0, 10000, 'pass-through', {steel:80,component:4}),
@@ -199,12 +203,13 @@ export function structureRoomMarketValue(structure: Structure): number {
   const d = coreDef(structure.kind);
   const material = d.stuff && structure.material ? structure.material : undefined;
   const barricade=structure.kind==='barricade'||isBookcaseKind383(structure.kind)?barricadeStuff382(material):undefined;
-  const factors = barricade?{workFactor:barricade.work,workOffset:barricade.offset}:material ? FURNITURE_MATERIALS[material as keyof typeof FURNITURE_MATERIALS] : undefined;
+  const factors = (structure.kind==='animal-flap'||structure.kind==='foam-turret')&&material?BUILDING_MATERIALS[material]:barricade?{workFactor:barricade.work,workOffset:barricade.offset}:material ? FURNITURE_MATERIALS[material as keyof typeof FURNITURE_MATERIALS] : undefined;
   if (material && !factors) throw new RangeError(`Unmapped building material: ${material}`);
   const stuffValue = d.stuff * (material ? MATERIAL_VALUE[material] : UNKNOWN_STUFF_VALUE);
   let fixedValue = d.wood * MATERIAL_VALUE.wood + d.steel * MATERIAL_VALUE.steel + d.plasteel * 9 + d.uranium * 6 + d.gold * 10 + d.component * 32 + d.advancedComponent * 200 + (d.barrel ?? 0) * 600;
   if(d.aiCore)fixedValue+=d.aiCore*AI_CORE_CONTENT_298.baseMarketValue;
   if(d.cloth)fixedValue+=d.cloth*MATERIAL_VALUE.cloth;
+  if(d.chemfuel)fixedValue+=d.chemfuel*2.3;
   if(d.shells)fixedValue+=d.shells*SHELL_FACTS_357.marketValue;
   const work = isSculptureKind(structure.kind)&&isSculptureMaterial(material)
     ? sculptureWorkToMakeCore(structure.kind,material)

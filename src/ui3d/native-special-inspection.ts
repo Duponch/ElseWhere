@@ -428,6 +428,17 @@ export function nativeSpecialRows(state: NativeUiState, nativeActions: NativeUiA
       show('Déclencher le diffuseur de mousse', choices.map(pawn => ({ id: `foam-actor-${pawn.id}`, label: pawn.name, controls: [button(`foam-use-${pawn.id}`, 'Déclencher sur place', async gesture => { const fresh = assertScope(scope), reason = queryFirefoamUseReason290(fresh, pawn.id, structure.id); if (reason) throw Error(reason); await sendPersonal(fresh,{ type: 'firefoam-trigger', pawnId: pawn.id, structureId: structure.id },gesture); close(); })] })));
     })] });
   }
+  if(structure.kind==='foam-turret'&&structure.foamTurret406){
+    const state=structure.foamTurret406;
+    rows.push(row('foam-turret-state','Tourelle à mousse',state.burst?'Projection en cours':state.cooldown?`Repressurisation · ${Math.ceil(state.cooldown/60)} s`:'Prête'),
+      {id:'foam-turret-activate',label:'Activation sur place',controls:[button('foam-turret-activate','Choisir le colon…',()=>{
+        const current=assertScope(scope),choices=current.pawns.filter(pawn=>firefoamManualCapable290(pawn,current.tick));
+        show('Activer la tourelle à mousse',choices.map(pawn=>({id:`foam-actor-${pawn.id}`,label:pawn.name,controls:[button(`foam-use-${pawn.id}`,'Activer sur place',async gesture=>{
+          const fresh=assertScope(scope),reason=queryFirefoamUseReason290(fresh,pawn.id,structure.id);if(reason)throw Error(reason);
+          await sendPersonal(fresh,{type:'firefoam-trigger',pawnId:pawn.id,structureId:structure.id},gesture);close();
+        })]})));
+      })]});
+  }
   if (isPlayerCasket271(structure)) rows.push({ id: 'special-cryptosleep', label: 'Cryptosommeil', controls: [button('special-cryptosleep', 'Occupant et ordres…', () => ordinaryCasketPage(scope, structure.id))] });
   if (isShipCasket277(structure)) rows.push({ id: 'special-ship-casket', label: 'Caisson spatial', controls: [button('special-ship-casket', 'Occupant, embarquement et éjection…', () => shipCasketPage(scope, structure.id))] });
   if (structure.kind === 'ship-reactor') {

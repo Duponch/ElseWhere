@@ -135,12 +135,13 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
  if(s.fuel){
   // Core omits a zero float. Do not turn an empty or partly used fuel tank
   // into a fresh full object just because the construction initializer did.
-  const capacity=s.kind==='wood-generator'?75:s.kind==='chemfuel-generator'?30:s.kind==='campfire'||s.kind==='torch-lamp'?20:50;
+  const capacity=s.kind==='foam-turret'?10:s.kind==='wood-generator'?75:s.kind==='chemfuel-generator'?30:s.kind==='campfire'||s.kind==='torch-lamp'?20:50;
   s.fuel.ticks=clamp(Math.round((saved('fuel')??0)*fuelLimit(s.kind)/capacity),0,fuelLimit(s.kind));
   s.fuel.autoRefuel=bool(t,'allowAutoRefuel',true);
  }
+ if(s.foamTurret406)s.foamTurret406.cooldown=clamp(Math.trunc(saved('cooldownTicks')??0),0,3600);
  if(s.turret){
-  s.turret.ammoQ=clamp(Math.round((saved('fuel')??0)*4),0,240);
+  s.turret.ammoQ=clamp(Math.round((saved('fuel')??0)*4),0,s.kind==='autocannon-turret'?360:240);
   s.turret.autoReload=bool(t,'allowAutoRefuel',true);s.turret.holdFire=bool(t,'holdFire');
   if((saved('burstCooldownTicksLeft')??0)>0)s.turret.cooldownCore=clamp(Math.round(saved('burstCooldownTicksLeft')!),0,288);
  }

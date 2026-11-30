@@ -2,7 +2,7 @@ import {captureHumanOwners} from './human-owners.ts';
 import {carryQuantityBound379} from './carry-quantity-379.ts';
 import {validBuildingFuelShape} from './biofuel-save.ts';
 import {reservedSource} from './materials.ts';
-import {fuelLimit,FUEL_UNIT_TICKS,REFUEL_WORK_TICKS} from './fuel.ts';
+import {fuelLimit,fuelFillPerItem,REFUEL_WORK_TICKS} from './fuel.ts';
 import type {HaulTask,World} from './types.ts';
 
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -68,7 +68,7 @@ export function validTorchTransport(w:World,version:number):boolean {
           :(!int(task.carryPileId,1,w.nextId-1)||pile.owner.type!=='pawn'||pile.owner.pawnId!==pawn.id||pile.quantity!==task.quantity))return false;
         if(task.serviceProgress!==undefined&&(pawn.state!=='working'||pawn.path.length||Math.abs(target.x-pawn.x)+Math.abs(target.z-pawn.z)>1))return false;
         const sum=(reservations.get(target.id)??0)+task.quantity;
-        if(!target.fuel||sum>Math.floor((fuelLimit(target.kind)-target.fuel.ticks)/FUEL_UNIT_TICKS))return false;
+        if(!target.fuel||sum>Math.floor((fuelLimit(target.kind)-target.fuel.ticks)/fuelFillPerItem(target.kind)))return false;
         reservations.set(target.id,sum);
       }
     }

@@ -29,7 +29,8 @@ import { scaleNavigationCosts,type NavigationCostLookup } from './navigation-cos
 import {captureAnimalAreaPolicy287,type AnimalAreaPolicy287} from './animal-area-policy-287.ts';
 import { meleeContact } from './melee-space.ts';
 import {START_STRUCTURE_PHYSICS_256} from './player-start-physics-256.ts';
-import {animalHaulDoorPassable282} from './animal-haul-door-282.ts';
+import {readyAnimalHaulDoorEntry282} from './doors.ts';
+import {animalHaulDoorCanOpen282,animalHaulDoorPassable282} from './animal-haul-door-282.ts';
 import {isSchema282OrLater} from './schema-compatibility-257.ts';
 import type { WildAnimal } from './wildlife-state.ts';
 import { animalSpecies } from './animal-species.ts';
@@ -116,7 +117,9 @@ export type AnimalNavigationReader=((a:WildAnimal)=>ReturnType<typeof animalNavi
  * (roped or led by a handler, Core Building_Door.PawnCanOpen through its roper). */
 export function createAnimalNavigationReader(world:World,getGeometry?:()=>StructureNavigationGeometry,readArea:(a:WildAnimal)=>AnimalAreaPolicy287|undefined=a=>captureAnimalAreaPolicy287(world,a),physicalNow?:()=>number,opensGates377?:(a:WildAnimal)=>boolean):AnimalNavigationReader {
   let geometry:StructureNavigationGeometry|undefined,ordinary:ReturnType<typeof animalNavigation>|undefined,unfenced:ReturnType<typeof animalNavigation>|undefined,ledOrdinary:ReturnType<typeof animalNavigation>|undefined;
-  const ducks=new Map<string,ReturnType<typeof animalNavigation>>(),gates377=isDuckFenceSchema377(world.schemaVersion);
+  const ducks=new Map<string,ReturnType<typeof animalNavigation>>();
+  let hasFlaps:boolean|undefined,flapNavigation:Map<string,ReturnType<typeof animalNavigation>>|undefined;
+  const gates377=isDuckFenceSchema377(world.schemaVersion);
   const captured=()=>geometry??=getGeometry?.()??captureStructureNavigation(world);
   // One terrain scan for all the readers of this synchronous pass (no tile is
   // replaced during it; checked against a fresh scan in verification mode).
@@ -131,6 +134,13 @@ export function createAnimalNavigationReader(world:World,getGeometry?:()=>Struct
     // (Core Building_Door.CanPhysicallyPass): a held-open one, or any while
     // roped or hostile (a manhunter passes an open door).
     const gates=()=>gates377&&!animal.manhunter&&!opensGates377?.(animal);
+    if(world.schemaVersion>=406&&animal.domestic&&(hasFlaps??=filteredStructures(world,'animal-flaps',s=>s.kind==='animal-flap').length>0)){
+      const duck=animal.species==='duck'?animal:undefined,pass=animalPassesFences(animal),closed=gates(),key=String(pass)+':'+String(closed)+':'+String(duck?duckFlying256(animal.flight):'walk');
+      const cache=flapNavigation??=new Map<string,ReturnType<typeof animalNavigation>>();
+      let nav=cache.get(key);
+      if(!nav){nav=animalNavigation(world,false,pass,duck,false,captured(),readArea,physicalNow,terrainMask,closed,animal);cache.set(key,nav);}
+      return nav;
+    }
     if(world.schemaVersion>=256&&animal.species==='duck'){
       const flying=duckFlying256(animal.flight),closed=gates(),key=`${flying}:${closed}`;let nav=ducks.get(key);
       // Schema 377: a walking duck is a fence-blocked roamer like every penned
@@ -142,7 +152,7 @@ export function createAnimalNavigationReader(world:World,getGeometry?:()=>Struct
     return gates()?ordinary??=animalNavigation(world,false,false,undefined,false,captured(),readArea,physicalNow,terrainMask,true)
       :ledOrdinary??=animalNavigation(world,false,false,undefined,false,captured(),readArea,physicalNow,terrainMask);
   };
-  return Object.assign(read,{invalidate(){geometry=undefined;ordinary=undefined;unfenced=undefined;ledOrdinary=undefined;ducks.clear();terrain=undefined;terrainCopy=undefined;}});
+  return Object.assign(read,{invalidate(){geometry=undefined;ordinary=undefined;unfenced=undefined;ledOrdinary=undefined;ducks.clear();flapNavigation?.clear();hasFlaps=undefined;terrain=undefined;terrainCopy=undefined;}});
 }
 /** Short-lived capture: no world mutation may interleave its searches/steps. */
 /** `allowClosedGate` is for planning a handler-led route only. Physical steps
@@ -206,7 +216,7 @@ function freeGoalCells(goals:readonly Cell[],width:number,height:number,free:(c:
   }
   return out;
 }
-export function animalNavigation(world:World,allowClosedGate=false,fencePassable=false,actor?:WildAnimal,capturedFlight=false,providedGeometry?:StructureNavigationGeometry,readArea:(a:WildAnimal)=>AnimalAreaPolicy287|undefined=a=>captureAnimalAreaPolicy287(world,a),physicalNow?:()=>number,terrainMask:()=>Uint8Array=()=>terrainBlockedMask(world.tiles),roamerGates377=false) {
+export function animalNavigation(world:World,allowClosedGate=false,fencePassable=false,actor?:WildAnimal,capturedFlight=false,providedGeometry?:StructureNavigationGeometry,readArea:(a:WildAnimal)=>AnimalAreaPolicy287|undefined=a=>captureAnimalAreaPolicy287(world,a),physicalNow?:()=>number,terrainMask:()=>Uint8Array=()=>terrainBlockedMask(world.tiles),roamerGates377=false,flapOperator?:WildAnimal) {
   let failedRoute:{actor:Cell;x:number;z:number;tick:number;field:DistanceField}|undefined;
   const area=(start:Cell)=>{if(!isSchema287OrLater(Number(world.schemaVersion)))return;const original=world.wildlife?.animals.find(a=>a===start);return original?readArea(original):undefined;};
   const duck=world.schemaVersion>=256&&actor?.species==='duck'?actor:undefined,override=duck&&duckTerrainOverride256(world,duck),flying=!!duck&&(capturedFlight||duckFlying256(duck.flight));
@@ -229,7 +239,9 @@ export function animalNavigation(world:World,allowClosedGate=false,fencePassable
   // Only passage doors contribute below (solid kinds come from the mask); when
   // the geometry is the shared index of this world, read its cached door list
   // (same structures, same order as filtering its entries).
+  const flaps=flapOperator?new Set<number>():undefined;
   const door=(s:World['structures'][number])=>{
+    if(flaps&&s.kind==='animal-flap'&&animalHaulDoorCanOpen282(world,flapOperator!,s)){flaps.add(s.z*width+s.x);return;}
     if(liveDoors){const index=s.z*width+s.x,row=liveDoors.get(index)??[];row.push(s);liveDoors.set(index,row);}
     else if(s.door?.forbidden||!allowClosedGate&&(!s.door?.open||doorOpenness(s,world.tick)<1-1e-9||roamerGates377&&!s.door.holdOpen))solids.add(s.z*width+s.x);
   };
@@ -253,6 +265,7 @@ export function animalNavigation(world:World,allowClosedGate=false,fencePassable
     const xSide=a.z*width+b.x,zSide=b.z*width+a.x;
     return !blockedAt(b.z*width+b.x)&&(!dx||!dz||!blockedAt(xSide)&&!blockedAt(zSide)&&!corners.has(xSide)&&!corners.has(zSide));
   };
+  if(flaps?.size)(step as AnimalStep).openFlaps=flaps;
   let blocked:Uint8Array|undefined,compiledBase:Uint8Array|undefined;
   const routeEdits=liveDoors?new Set([...solids,...liveDoors.keys()]):solids;
   const routeGrid=()=>{
@@ -473,10 +486,12 @@ export function animalJogEdgeCore377(world:World,a:WildAnimal,next:Cell,moving:n
   const species=actualAnimalProfile256(a),terrain=furnitureDelay(world,a,next,duckTerrainOverride256(world,a),geometry);
   return animalMoveCostCore297({speed:6/species.moveTicks,moving,stage:actualAnimalMoveSpeedFactor256(a),weather:weatherMoveFactor(world,a),diagonal:next.x!==a.x&&next.z!==a.z,walk:false,terrainCore:terrain*10,flight:duckFlightMoveFactor256(world,a)});
 }
-export function moveAnimal(world:World,a:WildAnimal,step:(a:Cell,b:Cell)=>boolean,moving=1,geometry?:StructureNavigationGeometry,roped377=false):boolean {
+type AnimalStep=((a:Cell,b:Cell)=>boolean)&{openFlaps?:ReadonlySet<number>};
+export function moveAnimal(world:World,a:WildAnimal,step:AnimalStep,moving=1,geometry?:StructureNavigationGeometry,roped377=false):boolean {
   const physical=isCorePhysicalSchema297(world.schemaVersion),now=physical?effectiveLocal297(world):world.tick;
   const next=a.path[0];if(!next||a.motion&&a.motion.end>now)return false;
   if(!step(a,next)){a.path=[];delete a.meal;a.state='idle';a.nextDecision=world.tick+10;return false;}
+  if(step.openFlaps?.has(next.z*world.width+next.x)&&!readyAnimalHaulDoorEntry282(world,a,next))return false;
   const flight=duckFlightMoveFactor256(world,a),species=actualAnimalProfile256(a);
   const jog=roped377||!!(a.meal||a.flee||a.retaliation||a.predation||a.manhunter||a.burning||a.haul&&a.haul.phase!=='holding'||a.animalThermalRefuge288?.phase==='travel'||a.eggLay||a.mating||a.animalAreaReturn287||a.hiveJob?.kind==='maintain'||a.hiveJob?.kind==='attack');
   const weather=weatherMoveFactor(world,a),stage=actualAnimalMoveSpeedFactor256(a);

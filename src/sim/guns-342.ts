@@ -49,8 +49,8 @@ export const GUNS_RECIPES_342=Object.freeze(['make-chain-shotgun','make-heavy-sm
 export type GunRecipe342=typeof GUNS_RECIPES_342[number];
 export const isGunRecipe342=(v:unknown):v is GunRecipe342=>typeof v==='string'&&(GUNS_RECIPES_342 as readonly string[]).includes(v);
 
-export type GunsResearch342='gas-operation'|'precision-rifling'|FirearmResearch401|'mortars';
-export const isGunsResearch342=(v:unknown):v is GunsResearch342=>v==='gas-operation'||v==='precision-rifling'||v==='charged-shot'||v==='multibarrel-weapons'||v==='mortars';
+export type GunsResearch342='gas-operation'|'precision-rifling'|FirearmResearch401|'mortars'|'foam-turret'|'autocannon-turret';
+export const isGunsResearch342=(v:unknown):v is GunsResearch342=>v==='gas-operation'||v==='precision-rifling'||v==='charged-shot'||v==='multibarrel-weapons'||v==='mortars'||v==='foam-turret'||v==='autocannon-turret';
 export interface GunFacts342 {
  readonly item:Gun342;readonly label:string;readonly recipe:GunRecipe342;readonly research:GunsResearch342;
  /** Steel and components, their sum (recipe units), local work ticks (Core
@@ -82,22 +82,26 @@ export const gunProduct342=(recipe:GunRecipe342):Gun342=>RECIPE_ITEM[recipe];
 
 export const GUNS_RESEARCH_SCALE_342=1_000_000;
 export interface GunsResearchFacts342 {
- readonly project:GunsResearch342;readonly recordKey:'gasOperation'|'precisionRifling'|'chargedShot'|'multibarrelWeapons'|'mortars';readonly label:string;readonly points:number;readonly scaledCost:number;
+ readonly project:GunsResearch342;readonly recordKey:'gasOperation'|'precisionRifling'|'chargedShot'|'multibarrelWeapons'|'mortars'|'foamTurret'|'heavyTurrets';readonly label:string;readonly points:number;readonly scaledCost:number;
  readonly techLevel:'Industrial'|'Spacer';readonly highTechBench:boolean;
 }
 export const GUNS_RESEARCH_342:Readonly<Record<GunsResearch342,GunsResearchFacts342>>=Object.freeze({
  'gas-operation':Object.freeze({project:'gas-operation',recordKey:'gasOperation',label:'Emprunt de gaz',points:1000,scaledCost:1000*GUNS_RESEARCH_SCALE_342,techLevel:'Industrial',highTechBench:false}),
  'charged-shot':Object.freeze({project:'charged-shot',recordKey:'chargedShot',label:'Tir chargé',points:3000,scaledCost:3000*GUNS_RESEARCH_SCALE_342,techLevel:'Spacer',highTechBench:true}),
+ 'autocannon-turret':Object.freeze({project:'autocannon-turret',recordKey:'heavyTurrets',label:'Tourelle autocanon',points:1600,scaledCost:1600*GUNS_RESEARCH_SCALE_342,techLevel:'Industrial',highTechBench:true}),
+ 'foam-turret':Object.freeze({project:'foam-turret',recordKey:'foamTurret',label:'Tourelle à mousse',points:800,scaledCost:800*GUNS_RESEARCH_SCALE_342,techLevel:'Industrial',highTechBench:false}),
  mortars:Object.freeze({project:'mortars',recordKey:'mortars',label:'Mortiers',points:2000,scaledCost:2000*GUNS_RESEARCH_SCALE_342,techLevel:'Industrial',highTechBench:false}),
  'multibarrel-weapons':Object.freeze({project:'multibarrel-weapons',recordKey:'multibarrelWeapons',label:'Armes multicanons',points:2600,scaledCost:2600*GUNS_RESEARCH_SCALE_342,techLevel:'Industrial',highTechBench:true}),
  'precision-rifling':Object.freeze({project:'precision-rifling',recordKey:'precisionRifling',label:'Rayures de précision',points:1400,scaledCost:1400*GUNS_RESEARCH_SCALE_342,techLevel:'Industrial',highTechBench:true}),
 });
-export const gunResearchInVersion342=(project:GunsResearch342,version:number):boolean=>version>=(project==='charged-shot'||project==='multibarrel-weapons'||project==='mortars'?401:342);
+export const gunResearchInVersion342=(project:GunsResearch342,version:number):boolean=>version>=(project==='foam-turret'||project==='autocannon-turret'?406:project==='charged-shot'||project==='multibarrel-weapons'||project==='mortars'?401:342);
 type ResearchView=Pick<World,'schemaVersion'|'research'>;
 export const gunsResearchUnlocked342=(w:ResearchView,project:GunsResearch342):boolean=>gunResearchInVersion342(project,w.schemaVersion)&&w.research?.[GUNS_RESEARCH_342[project].recordKey]?.completedAt!==undefined;
 export const gunRecipeUnlocked342=(w:ResearchView,recipe:GunRecipe342):boolean=>gunsResearchUnlocked342(w,GUNS_FACTS_342[gunProduct342(recipe)].research);
 /** Record keys of the parents, completed before the child (save rule). */
-export const GUNS_RESEARCH_PARENTS_342:Readonly<Record<GunsResearch342,readonly ('blowbackOperation'|'gasOperation'|'microelectronics'|'precisionRifling'|'fabrication'|'gunsmithing')[]>>=Object.freeze({
+export const GUNS_RESEARCH_PARENTS_342:Readonly<Record<GunsResearch342,readonly ('blowbackOperation'|'gasOperation'|'microelectronics'|'precisionRifling'|'fabrication'|'gunsmithing'|'gunTurrets'|'firefoam')[]>>=Object.freeze({
+ 'autocannon-turret':Object.freeze(['microelectronics','gunTurrets','gasOperation'] as const),
+ 'foam-turret':Object.freeze(['gunTurrets','firefoam'] as const),
  mortars:Object.freeze(['gunsmithing'] as const),
  'charged-shot':Object.freeze(['fabrication','precisionRifling'] as const),
  'multibarrel-weapons':Object.freeze(['microelectronics','gasOperation'] as const),

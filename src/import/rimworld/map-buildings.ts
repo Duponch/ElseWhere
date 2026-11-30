@@ -13,7 +13,7 @@ const x=(why:string)=>drop<BuildingSpec>(why);
 
 export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  Wall:b('wall'),Door:b('door'),Autodoor:b('autodoor'),Fence:b('fence'),FenceGate:b('fence-gate'),PenMarker:b('pen-marker'),Sandbags:b('sandbags'),
- Barricade:b('barricade'),AnimalFlap:x('Chatière : porte à animaux absente d’Elsewhere.'),
+ Barricade:b('barricade'),AnimalFlap:b('animal-flap'),
  Bed:b('bed',1,2),DoubleBed:b('double-bed',2,2),HospitalBed:b('hospital-bed',1,2),RoyalBed:a('double-bed','Lit royal : devient un lit double.',2,2),
  Bedroll:b('bedroll',1,2),BedrollDouble:b('double-bedroll',2,2),SleepingSpot:b('sleeping-spot',1,2),DoubleSleepingSpot:b('double-sleeping-spot',2,2),
  AnimalSleepingSpot:b('animal-sleeping-spot'),AnimalSleepingBox:a('animal-sleeping-spot','Panier pour animal : devient une place de couchage pour animal.'),
@@ -44,8 +44,8 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  StandingLamp_Red:a('standing-lamp','Lampe colorée : devient une lampe ordinaire.'),StandingLamp_Green:a('standing-lamp','Lampe colorée : devient une lampe ordinaire.'),
  StandingLamp_Blue:a('standing-lamp','Lampe colorée : devient une lampe ordinaire.'),
  Heater:b('heater'),Cooler:b('cooler'),PassiveCooler:b('passive-cooler'),Vent:b('vent'),FirefoamPopper:b('firefoam-popper'),
- Turret_MiniTurret:b('mini-turret'),Turret_Autocannon:x('Tourelle autocanon : absente.'),Turret_Sniper:x('Tourelle de précision : absente.'),
- Turret_Mortar:b('mortar',2,2),Turret_FoamTurret:x('Tourelle à mousse : absente.'),TrapSpike:b('spike-trap'),
+ Turret_MiniTurret:b('mini-turret'),Turret_Autocannon:b('autocannon-turret',2,2),Turret_Sniper:x('Tourelle de précision : absente.'),
+ Turret_Mortar:b('mortar',2,2),Turret_FoamTurret:b('foam-turret'),TrapSpike:b('spike-trap'),
  TrapIED_HighExplosive:b('ied-high-explosive'),TrapIED_Incendiary:b('ied-incendiary'),TrapIED_EMP:x('Piège EEI à IEM : absent.'),
  TrapIED_Smoke:x('Piège EEI fumigène : absent.'),TrapIED_Firefoam:x('Piège EEI à mousse : absent.'),TrapIED_AntigrainWarhead:x('Piège à ogive antigrain : absent.'),
  VitalsMonitor:b('vitals-monitor'),Grave:b('grave',1,2),Sarcophagus:b('sarcophagus',1,2),CryptosleepCasket:b('cryptosleep-casket',1,2),

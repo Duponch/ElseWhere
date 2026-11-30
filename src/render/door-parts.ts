@@ -14,10 +14,10 @@ export const doorLeafColor=(material:World['structures'][number]['material']):nu
 /** Closed leaves meet at the center and the frame's inner face. Their animated
  * sliding displacement remains the responsibility of the retained DoorLayer. */
 export function doorLeafPartsForStructure(s:World['structures'][number],cutaway:boolean,axis:0|1):Placement[] {
-  const gate=s.kind==='fence-gate',top=gate?.94:doorLeafTop(cutaway),bottom=gate?.08:DOOR_LEAF_BOTTOM;
+  const gate=s.kind==='fence-gate',flap=s.kind==='animal-flap',top=gate?.94:doorLeafTop(cutaway),bottom=gate?.08:DOOR_LEAF_BOTTOM;
   const halfWidth=gate?.37:.42,angle=axis*Math.PI/2;
   return [-1,1].map(side=>({targetId:s.id,key:s.id,x:s.x+side*halfWidth/2*Math.cos(angle),y:(top+bottom)/2,
-    z:s.z-side*halfWidth/2*Math.sin(angle),sx:halfWidth,sy:top-bottom,sz:gate?.085:.14,ry:angle,color:doorLeafColor(s.material)}));
+    z:s.z-side*halfWidth/2*Math.sin(angle),sx:halfWidth,sy:top-bottom,sz:gate?.085:flap?.045:.14,ry:angle,color:flap?(buildingMaterialColor(s.material,side===1?0xa29d78:0xb0a883)??0xa29d78):doorLeafColor(s.material)}));
 }
 
 export function doorLeafParts(world:World,cutaway:boolean,subjects:readonly World['structures'][number][]=world.structures):Placement[] {

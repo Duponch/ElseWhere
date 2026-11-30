@@ -15,6 +15,7 @@ import {TERRAIN_MAP,ROOF_MAP,ROCK_MAP,COMPRESSED_CHUNKS,type TerrainSpec,type Ro
 import {PLANT_MAP,DEAD_PLANT_MAP,zonePlant} from './map-plants.ts';
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
 import {isMortarShell404,MORTAR_BARREL_SHOTS_404} from '../../sim/mortar-shells-404.ts';
+import {newFoamTurret406} from '../../sim/foam-turret-406.ts';
 import {newMortar404} from '../../sim/mortar-404.ts';
 import {BUILDING_MAP,CONSTRUCTION_NOTE,type BuildingSpec} from './map-buildings.ts';
 import {ITEM_MAP,STUFF_MAP,APPAREL_MAP,WEAPON_MAP,QUALITY_MAP} from './map-items.ts';
@@ -326,11 +327,11 @@ function importBuildings(ctx:ImportContext):void {
 }
 const isBuildingClass=(cls:string)=>cls.startsWith('Building')||cls==='Building';
 export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,placed:{x:number;z:number;orientation:0|1|2|3}):Structure|undefined {
- const w=ctx.w,s:Structure={id:w.nextId++,kind,x:placed.x,z:placed.z,orientation:isPassageDoor(kind)?0:placed.orientation,footprint:'standard'};
+ const w=ctx.w,s:Structure={id:w.nextId++,kind,x:placed.x,z:placed.z,orientation:isPassageDoor(kind)||kind==='autocannon-turret'||kind==='foam-turret'?0:placed.orientation,footprint:'standard'};
  // Material from stuff, validated by Elsewhere's own rules.
  const allowed=constructionMaterials(kind);
  if(allowed.length){
-  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined,raw=(kind==='barricade'||isBookcaseKind383(kind))&&t.stuff?lookup(ITEM_MAP,t.stuff):undefined,wanted=raw&&!isDropped(raw)&&validConstructionMaterial(kind,raw.to,w.schemaVersion)?raw.to as ConstructionMaterial:stuff&&!isDropped(stuff)?stuff.to.construction:undefined;
+  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined,raw=(kind==='barricade'||kind==='animal-flap'||kind==='foam-turret'||isBookcaseKind383(kind))&&t.stuff?lookup(ITEM_MAP,t.stuff):undefined,wanted=raw&&!isDropped(raw)&&validConstructionMaterial(kind,raw.to,w.schemaVersion)?raw.to as ConstructionMaterial:stuff&&!isDropped(stuff)?stuff.to.construction:undefined;
   let material:ConstructionMaterial|undefined=wanted&&validConstructionMaterial(kind,wanted,w.schemaVersion)?wanted:undefined;
   if(!material){material=allowed.find(m=>validConstructionMaterial(kind,m,w.schemaVersion));if(t.stuff&&material)ctx.notes.def('buildings',`${t.def} (${t.stuff})`,'adapted',`${kind} en ${material}`,'Matière non admise pour ce bâtiment dans Elsewhere : matière par défaut.');}
   if(material)s.material=material;
@@ -344,7 +345,8 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  if(kind==='cooler')s.cooler=newCoolerState();
  if(kind==='vent')s.vent=newVentState();
  if(kind==='wind-turbine')s.wind=newWindTurbineState();
- if(kind==='mini-turret')s.turret=newMiniTurretState();
+ if(kind==='mini-turret'||kind==='autocannon-turret')s.turret=newMiniTurretState(kind);
+ if(kind==='foam-turret')s.foamTurret406=newFoamTurret406();
  if(kind==='mortar'){
   const state=s.mortar404=newMortar404();
   const fuel=num(t.node,'fuel'),cooldown=num(t.node,'burstCooldownTicksLeft');

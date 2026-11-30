@@ -1,3 +1,4 @@
+import {isPassageDoor} from '../sim/door-rules.ts';
 import {isSchema256Or257} from '../sim/schema-compatibility-257.ts';
 /** Door-reference witnesses are transport metadata only. They never enter World
  * or a save, and are captured from actual owners in the worker. */
@@ -20,7 +21,7 @@ function references(w:World):number[]|undefined {
   if(!door.present)continue;if(!plain(door.value))return;
   const ref=datum(door.value,'explorationApproacherId');if(!ref.ok)return;
   if(!ref.present)continue;
-  if(!explorationEnabled256(w)||(typeof s.kind!=='string'||!['door','fence-gate','autodoor'].includes(s.kind))||typeof ref.value!=='number'||!Number.isSafeInteger(ref.value)||ref.value<1||ref.value>=w.nextId)return;
+  if(!explorationEnabled256(w)||(!isPassageDoor(s.kind)||s.kind==='animal-flap'&&w.schemaVersion<406)||typeof ref.value!=='number'||!Number.isSafeInteger(ref.value)||ref.value<1||ref.value>=w.nextId)return;
   ids.add(ref.value);
  }
  return [...ids].sort((a,b)=>a-b);

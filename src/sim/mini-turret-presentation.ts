@@ -4,6 +4,7 @@ import { pawnBodyLocation } from './human-corpses.ts';
 import { isPowerActive } from './power-rules.ts';
 import type { TurretLivingKey } from './mini-turret-state.ts';
 import type { Cell, Structure, World } from './types.ts';
+import {isGunTurret406,turretReserveQ406,turretSteelRefillQ406} from './autocannon-406.ts';
 import { MINI_TURRET_PROFILE } from './mini-turret-profile.ts';
 import { BOMB_RADIUS } from './bomb-state.ts';
 
@@ -21,7 +22,7 @@ export function miniTurretTargets(world:World):ReadonlyMap<TurretLivingKey,MiniT
 const missing=(key:TurretLivingKey):MiniTurretTarget=>({key,label:`${key.startsWith('pawn:')?'Personne':key.startsWith('mech:')?'Machine':'Animal'} ${key.slice(key.indexOf(':')+1)} indisponible`,cell:null});
 export const turretSeconds=(core:number):string=>`${(core/60).toFixed(2).replace(/0$/,'').replace('.',',')} s`;
 export function miniTurretView(world:World,structure:Structure,targets=miniTurretTargets(world)) {
-  const state=structure.kind==='mini-turret'?structure.turret:undefined;if(!state)return null;
+  const state=isGunTurret406(structure.kind)?structure.turret:undefined;if(!state)return null;
   const target=state.targetKey?targets.get(state.targetKey)??missing(state.targetKey):null;
   const burstTarget=state.burst?targets.get(state.burst.targetKey)??missing(state.burst.targetKey):null;
   const active=isPowerActive(structure);
@@ -33,7 +34,7 @@ export function miniTurretView(world:World,structure:Structure,targets=miniTurre
   const services=world.pawns.flatMap(p=>p.haul?.destination.type==='turret'&&p.haul.destination.structureId===structure.id
     ?[{pawnId:p.id,name:p.name,phase:p.haul.phase,quantity:p.haul.quantity,progress:p.haul.serviceProgress??0,carryPileId:p.haul.carryPileId}]:[]);
   return {id:structure.id,cell:{x:structure.x,z:structure.z},ammoQ:state.ammoQ,shots:Math.floor(state.ammoQ/4),
-    reserve:state.ammoQ/4,full:240-state.ammoQ<3,autoReload:state.autoReload,holdFire:state.holdFire,
+    reserve:state.ammoQ/4,full:turretReserveQ406(structure.kind)-state.ammoQ<turretSteelRefillQ406(structure.kind),autoReload:state.autoReload,holdFire:state.holdFire,
     active,phase,phaseLabel,reason,target,burstTarget,aim:burstTarget??target,services,
     wick:state.wick?{...state.wick,remainingCore:Math.max(0,state.wick.endCore-world.tick*10)}:null};
 }

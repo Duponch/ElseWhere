@@ -15,6 +15,9 @@ import type { WorldProjectile } from './projectile-state.ts';
 import type { World } from './types.ts';
 import { applyBulletStagger } from './stagger.ts';
 import {roofKindAt} from './roof-rules.ts';
+import {FOAM_TURRET_SHOT_ARC_406} from './foam-turret-content-406.ts';
+import {impactFoamTurret406} from './foam-turret-406.ts';
+import {captureWorldShotGrid} from './combat-world.ts';
 import {MORTAR_SHOT_ARC_404} from './mortar-shells-404.ts';
 import {startMortarExplosion404} from './bomb-system.ts';
 import {isOrdnance402,ordnance402} from './ordnance-402.ts';
@@ -44,7 +47,7 @@ export interface CoreProjectileEvents297 {
 }
 export function coreProjectileTrace297(p:WorldProjectile):CoreProjectileTrace297 {
   const durationCore=Math.max(.001,Math.hypot(p.flight.destination.x-p.flight.origin.x,p.flight.destination.z-p.flight.origin.z)/p.flight.speedPerCoreTick);
-  const total=Math.ceil(durationCore),arc=p.mortarShell404?MORTAR_SHOT_ARC_404:ordnance402(p.weaponItem)?.arc;
+  const total=Math.ceil(durationCore),arc=p.foam406?FOAM_TURRET_SHOT_ARC_406:p.mortarShell404?MORTAR_SHOT_ARC_404:ordnance402(p.weaponItem)?.arc;
   return {id:p.id,emittedAtCore:p.emittedAtCore,endCore:p.arrival?p.advancedAtCore:p.emittedAtCore+total,
     durationCore,delayCore:total-durationCore,from:{...p.flight.origin},to:{...p.flight.destination},emp:p.weaponItem==='emp-launcher'||p.weaponItem==='emp-grenades'||p.mortarShell404==='shell-emp',...arc?{arc}:{}};
 }
@@ -93,10 +96,18 @@ export function createCoreProjectileStepper297(world:World) {
     }
     if(p.arrival||p.advancedAtCore>=core)continue;
     if(p.advancedAtCore!==core-1)throw new Error('Stale projectile clock');
-    const flightScene=p.mortarShell404?(overhead??={width:world.width,height:world.height,friendlyFireFactor:1,target:()=>undefined,at:()=>[]}):scene(p);
-    const randomState={rng:world.rng},next=advanceBulletFlight(p.flight,flightScene,()=>healthRandom(randomState),1,!!p.mortarShell404);
+    const over=!!(p.mortarShell404||p.foam406);
+    const flightScene=over?(overhead??={width:world.width,height:world.height,friendlyFireFactor:1,target:()=>undefined,at:()=>[]}):scene(p);
+    const randomState={rng:world.rng},next=advanceBulletFlight(p.flight,flightScene,()=>healthRandom(randomState),1,over);
     p.flight=next.flight;p.advancedAtCore=core;world.rng=randomState.rng;
     const a=next.arrival;if(!a)continue;
+    if(p.foam406){
+      p.arrival={...a,effect:a.kind==='exit'?'exit':'ground'};
+      upserted.push(coreProjectileTrace297(p));
+      if(a.kind==='impact')impactFoamTurret406(world,a.point,captureWorldShotGrid(world));
+      impact();
+      continue;
+    }
     if(p.mortarShell404){
       p.arrival={...a,effect:a.kind==='exit'?'exit':'ground'};
       upserted.push(coreProjectileTrace297(p));

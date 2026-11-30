@@ -10,6 +10,8 @@ import { isAnimalTarget,isMechanoidTarget,isPawnTarget } from './combat-target.t
 import { disturbanceEvents } from './disturbance.ts';
 import { advanceMelee } from './melee.ts';
 import { blockedCells } from './pathfinding.ts';
+import {isGunTurret406} from './autocannon-406.ts';
+import {advanceFoamTurret406} from './foam-turret-406.ts';
 import {advanceMortar404} from './mortar-404.ts';
 import {createCoreProjectileStepper297,type CoreProjectileEvents297,type CoreShotAudio297} from './core-projectile-system-297.ts';
 import { advanceShooter,shootingQueries } from './shooting.ts';
@@ -49,13 +51,15 @@ export function createCorePhysics297(world:World) {
     const animalTargets=new Set(world.wildlife?.animals.flatMap(a=>a.predation?[a.predation.targetId]:[])??[]);
     const shooters=[...people,...(world.mechanoids?.filter(m=>m.melee||m.ranged||m.stun||m.emp||m.stagger)??[]),...(world.wildlife?.animals.filter(a=>a.predation||a.manhunter||a.threat||a.strike||a.retaliation||a.stun||targets.has(a.id)||animalTargets.has(a.id))??[])];
     // Shared kind index (array order kept); the live fields are filtered here.
-    const poppers=structuresOfKind(world,'firefoam-popper').filter(s=>s.firefoam290),turrets=structuresOfKind(world,'mini-turret').filter(s=>s.turret);
+    const poppers=structuresOfKind(world,'firefoam-popper').filter(s=>s.firefoam290),turrets=(world.schemaVersion>=406?filteredStructures(world,'gun-turrets-406',s=>isGunTurret406(s.kind)):structuresOfKind(world,'mini-turret')).filter(s=>s.turret);
     const caskets=filteredStructures(world,'core-wick-caskets',isWickCasket).filter(s=>s.casketWick);
     // Schema 357: an IED trap owns a Core slot only while its wick burns.
     const ieds=isIedSchema357(world.schemaVersion)?[...structuresOfKind(world,'ied-high-explosive'),...structuresOfKind(world,'ied-incendiary')].filter(s=>s.iedWick357):[];
     const owners=[...shooters.map(pawn=>({id:pawn.id,pawn})),...[...turrets,...caskets,...poppers,...ieds].map(structure=>({id:structure.id,structure}))];
     if(world.schemaVersion>=404)for(const structure of structuresOfKind(world,'mortar'))
       if(structure.mortar404?.order)owners.push({id:structure.id,structure});
+    if(world.schemaVersion>=406)for(const structure of structuresOfKind(world,'foam-turret'))
+      if(structure.foamTurret406?.burst||structure.foamTurret406?.cooldown)owners.push({id:structure.id,structure});
     return {turrets,owners:owners.sort((a,b)=>a.id-b.id)};
   };
   let captured:ReturnType<typeof captureOwners>|undefined;
@@ -119,7 +123,8 @@ export function createCorePhysics297(world:World) {
           if(!world.structures.includes(s))continue;
           if(advanceFirefoamWick290(world,s,core)||advanceBombWick(world,s,core)){impact();continue;}
           if(s.kind==='mortar'&&advanceMortar404(world,s,core))requiresFull=true;
-          if(s.kind==='mini-turret'){
+          if(s.kind==='foam-turret'&&advanceFoamTurret406(world,s,core,queries!.grid))requiresFull=true;
+          if(isGunTurret406(s.kind)){
             const result=advanceTurretOwner(world,s,core,queries!,admitted.has(s.id)?budget:{remaining:0,pairs:0});
             if(result.changed)requiresFull=true;
           }

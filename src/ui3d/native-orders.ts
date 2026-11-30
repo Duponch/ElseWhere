@@ -201,7 +201,7 @@ export async function nativeOrderPage(
   const actor346 = draftedOrdinaryActor346(world, ids, selected);
   const service = world.structures.some(structure => (isAncientCasket256(structure) || structure.kind === 'cryptosleep-casket' || structure.kind === 'ship-cryptosleep-casket' || isSchema290OrLater(world.schemaVersion) && structure.kind === 'firefoam-popper') && footprintContains(structure, at) && (targetId === undefined || targetId === structure.id))
     || !actor346 && contextConsumesFood(world, selection, at, targetId)
-    || targetId === undefined && world.structures.some(structure => structure.kind === 'mini-turret' && structure.x === at.x && structure.z === at.z);
+    || targetId === undefined && world.structures.some(structure => (structure.kind === 'mini-turret'||structure.kind==='autocannon-turret') && structure.x === at.x && structure.z === at.z);
   const orderRow = (option: OrderOption, pawnId: number, cell: Cell = at): NativeRow => {
     const direct = option.openCasketId !== undefined || option.consumePileId !== undefined || option.arrestPatientId!==undefined || option.capturePatientId!==undefined;
     const label = option.enabled && !direct ? `${queue ? 'Mettre en file :' : 'Prioriser :'} ${option.label}` : option.label;
@@ -299,7 +299,7 @@ export async function nativeOrderPage(
     const rows: NativeRow[] = [];
     let firefoamCount = 0;
     if (isSchema290OrLater(live.schemaVersion)) {
-      for (const structure of live.structures.filter(structure => structure.kind === 'firefoam-popper' && footprintContains(structure, at)).sort((a, b) => a.id - b.id)) {
+      for (const structure of live.structures.filter(structure => (structure.kind === 'firefoam-popper'||structure.kind==='foam-turret') && footprintContains(structure, at)).sort((a, b) => a.id - b.id)) {
         firefoamCount++;
         const reason = queue&&Number(live.schemaVersion)<378 ? 'Déclenchement direct ; relâchez Maj.' : queryFirefoamUseReason290(live, pawn.id, structure.id);
         rows.push(commandRow(`firefoam-${structure.id}`, 'Déclencher sur place : mousse anti-incendie', !reason, reason, currentWorld => {
