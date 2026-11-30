@@ -25,6 +25,10 @@ test('gold loss admission respects its construction era without opening future i
  const probe=(version:number,lost:Record<string,number>)=>validateBarriers({...w,destroyed:{count:1,lost}},version);
  expect(probe(123,{gold:20})).toEqual([]);expect(probe(122,{gold:20})).toContain('Invalid destroyed building ledger.');
  for(const amount of [0,-1,.5,Infinity])expect(probe(w.schemaVersion,{gold:amount})).toContain('Invalid destroyed building ledger.');
- expect(probe(w.schemaVersion,{'ai-core':1})).toContain('Invalid destroyed building ledger.');expect(probe(w.schemaVersion,{'unknown-ingredient':1})).toContain('Invalid destroyed building ledger.');
+ // The ship computer adds the AI persona core as a real construction cost in 298.
+ expect(probe(297,{'ai-core':1})).toContain('Invalid destroyed building ledger.');
+ expect(probe(298,{'ai-core':1})).toEqual([]);
+ expect(probe(w.schemaVersion,{'ai-core':1})).toEqual([]);
+ expect(probe(w.schemaVersion,{'unknown-ingredient':1})).toContain('Invalid destroyed building ledger.');
  expect(serializeWorld(w)).toBe(before);
 });
