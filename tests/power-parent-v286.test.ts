@@ -2,6 +2,8 @@ import { expect,test } from 'vitest';
 import { PowerParentValidationCache } from '../src/sim/power-parent-validation.ts';
 import { PowerTopologyCache,validPowerParent } from '../src/sim/power-topology.ts';
 import { validatePower } from '../src/sim/power-save.ts';
+import { applyCommand } from '../src/sim/engine.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import { validBiofuelTransport } from '../src/sim/biofuel-save.ts';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import type { Structure,StructureKind,Orientation,World } from '../src/sim/types.ts';
@@ -65,11 +67,13 @@ test('standalone power validation retains full topology and all blueprint errors
 });
 
 test('minimal capture cannot survive a refused delta or replace a checkpoint parent',()=>{
-  const {world:w,startGeneratorId}=biofuelCamp(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
+  const {world:w,startGeneratorId,refineryId}=biofuelCamp(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   const first=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(first.status).toBe('applied');if(first.status!=='applied')throw Error('checkpoint');
-  const held=structuredClone(first.world);w.tick++;const good=structuredClone(encoder.encode(w,0,6)),bad=structuredClone(good);
+  const held=structuredClone(first.world);
+  expect(applyCommand(w,{type:'bill-add',structureId:refineryId,recipe:'chemfuel-from-wood'}).ok).toBe(true);
+  const good=structuredClone(encoder.encode(w,0,6)),bad=structuredClone(good);
   bad.world.structures=bad.world.structures.filter(s=>s.id!==startGeneratorId);expect(decoder.adopt(bad).status).toBe('resync');
-  const next=decoder.adopt(good);expect(next.status).toBe('applied');if(next.status==='applied')expect(next.world).toEqual(w);expect(first.world).toEqual(held);
+  const next=decoder.adopt(good);expect(next.status).toBe('applied');if(next.status==='applied')expect(next.world).toEqual(campaignPresentation(w));expect(first.world).toEqual(held);
   const replacement=structuredClone(w),checkpoint=structuredClone(encoder.encode(replacement,0,6)),moved=structuredClone(checkpoint);
   const parent=moved.world.structures.find(s=>s.id===startGeneratorId)!;parent.x=31;parent.z=31;
   expect(decoder.adopt(moved).status).toBe('resync');expect(decoder.adopt(checkpoint).status).toBe('applied');expect(first.world).toEqual(held);
