@@ -53,7 +53,7 @@ export function asOldSchema(json:string,version:number):string {
 
 /** The pre-237 defaults of a prepared, single-map teaching camp. Keep its
  * plants, buildings, jobs and physical ownership, including test forgeries. */
-export function asPreparedTeachingCamp(json:string,version:9|219|220|221|222|225|228|234|235|236=234):string {
+export function asPreparedTeachingCamp(json:string,version:9|219|220|221|222|223|224|225|228|234|235|236=234):string {
   const raw=JSON.parse(asOldSchema(json,version)) as Record<string,unknown>;
   for(const key of ['phaseCore297','corePathBudget297','drugPolicies','nextDrugPolicyId','deterioration','worldMaps','worldGroups'])delete raw[key];
   for(const pawn of raw.pawns as Record<string,unknown>[])delete pawn.mental;

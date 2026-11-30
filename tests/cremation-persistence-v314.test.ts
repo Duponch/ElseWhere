@@ -1,5 +1,7 @@
 import { expect,test } from 'vitest';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
+import { asPreparedTeachingCamp,numberOnlyWorld } from './scenarios/old-schema.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { validCremationTransport } from '../src/sim/cremation-save.ts';
 import { cookingSpot,newCookingBill,validBillSettings } from '../src/sim/cooking-bills.ts';
@@ -14,7 +16,7 @@ import { createMedicalRecord } from '../src/sim/injury-state.ts';
 import { funeralFixture } from './scenarios/hygiene-ui.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import { fixturePower } from './scenarios/power.ts';
-import { SCHEMA_VERSION,type Pawn,type Structure,type World } from '../src/sim/types.ts';
+import type { Pawn,Structure,World } from '../src/sim/types.ts';
 import type { ProductionContext } from '../src/sim/production-output.ts';
 
 function prepared(stage:'source'|'held'|'placed'='source'){
@@ -34,9 +36,15 @@ type Fixture=ReturnType<typeof prepared>;
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
 function exact(w:World){
   expect(validCremationTransport(w,w.schemaVersion)).toBe(true);expect(validateWorld(w)).toEqual([]);
-  expect(deserializeWorld(serializeWorld(w))).toEqual(w);const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+  expect(deserializeWorld(serializeWorld(w))).toEqual(w);const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
 }
 function refused(w:World,file=true){expect(validCremationTransport(w,w.schemaVersion)).toBe(false);expect(checkpoint(w).status).toBe('resync');if(file)expect(()=>deserializeWorld(JSON.stringify(w))).toThrow();}
+const asHistorical224=(w:World):World=>JSON.parse(asPreparedTeachingCamp(JSON.stringify(w),224));
+function funeralWithOrdinaryBill224(){
+  const w=asHistorical224(funeralFixture().w),bill=newCookingBill(w.nextId++,'simple-meal',224);
+  w.structures.push({id:w.nextId++,kind:'campfire',x:9,z:9,orientation:0,footprint:'standard',material:'wood',bills:[bill],fuel:{ticks:300,burned:0,autoRefuel:true}});
+  return {w,bill};
+}
 
 test.each(['source','held','placed'] as const)('225 whole human corpse at %s retains identity, ownership, clinical record and settings through file and Decoder',stage=>{
   const f=prepared(stage),before=structuredClone(f.w);exact(f.w);expect(f.w).toEqual(before);expect(Object.hasOwn(f.w,'cremation')).toBe(false);
@@ -50,25 +58,22 @@ test('held interrupted cremation retains its one real body with neutral progress
   f.p.cooking!.progress=1;refused(f.w);
 });
 test('224 migration is number-only, preserving an existing funeral and ordinary bills without adding cremation policy',()=>{
-  const {w}=funeralFixture(),bill=newCookingBill(w.nextId++,'simple-meal');
-  w.structures.push({id:w.nextId++,kind:'campfire',x:9,z:9,orientation:0,footprint:'standard',material:'wood',bills:[bill],fuel:{ticks:300,burned:0,autoRefuel:true}});
-  w.schemaVersion=224 as World['schemaVersion'];const before=structuredClone(w);
-  expect(validCremationTransport(w,224)).toBe(true);expect(deserializeWorld(JSON.stringify(w))).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(w).toEqual(before);
+  const {w,bill}=funeralWithOrdinaryBill224(),before=structuredClone(w),old=JSON.stringify(w);
+  expect(validCremationTransport(w,224)).toBe(true);expect(deserializeWorld(old)).toEqual(numberOnlyWorld(JSON.parse(old)));expect(w).toEqual(before);
   expect(Object.hasOwn(bill,'cremationFilter')).toBe(false);expect(Object.hasOwn(w,'cremation')).toBe(false);
 });
 test('224 rejects prospective crematorium, recipe and filter before migration',()=>{
-  const future=prepared();future.w.schemaVersion=224 as World['schemaVersion'];refused(future.w);
-  const {w}=funeralFixture(),bill=newCookingBill(w.nextId++,'simple-meal');
-  w.structures.push({id:w.nextId++,kind:'campfire',x:9,z:9,orientation:0,footprint:'standard',material:'wood',fuel:{ticks:300,burned:0,autoRefuel:true},bills:[bill]});
-  w.schemaVersion=224 as World['schemaVersion'];Object.assign(bill,{cremationFilter:undefined});refused(w,false);
+  refused(asHistorical224(prepared().w));
+  const {w,bill}=funeralWithOrdinaryBill224();
+  Object.assign(bill,{cremationFilter:undefined});refused(w,false);
   Object.assign(bill,{cremationFilter:{colonists:true,strangers:true,fresh:true,rotting:true,desiccated:true}});refused(w);
 });
 test('cremation defaults and five exact own Boolean settings exclude target-count and output storage',()=>{
-  const bill=newCookingBill(1,'cremate-corpse');expect(bill.filters['human-corpse']).toBe(true);expect(Object.entries(bill.filters).filter(([i])=>i!=='human-corpse').every(([,v])=>v===false)).toBe(true);
+  const bill=newCookingBill(1,'cremate-corpse',225);expect(bill.filters['human-corpse']).toBe(true);expect(Object.entries(bill.filters).filter(([i])=>i!=='human-corpse').every(([,v])=>v===false)).toBe(true);
   expect(bill.cremationFilter).toEqual({colonists:true,strangers:true,fresh:true,rotting:true,desiccated:true});expect(bill.destination).toBe('drop');expect(validBillSettings(bill,'cremate-corpse',225)).toBe(true);
   for(const patch of [{mode:'until'},{destination:'stockpile'},{cremationFilter:undefined},{cremationFilter:null},{cremationFilter:{...bill.cremationFilter,extra:true}},{cremationFilter:{...bill.cremationFilter,fresh:1}}])expect(validBillSettings({...bill,...patch},'cremate-corpse',225)).toBe(false);
   for(const key of Object.keys(bill.cremationFilter!)){const filter={...bill.cremationFilter!};delete (filter as Record<string,unknown>)[key];expect(validBillSettings({...bill,cremationFilter:filter},'cremate-corpse',225)).toBe(false);}
-  expect(validBillSettings({...newCookingBill(2),cremationFilter:undefined},'simple-meal',225)).toBe(false);
+  expect(validBillSettings({...newCookingBill(2,'simple-meal',225),cremationFilter:undefined},'simple-meal',225)).toBe(false);
 });
 test('bill updates deeply copy both policies and reject malformed settings atomically on a real station',()=>{
   const f=prepared();f.p.cooking=null;f.p.state='idle';const {id:_id,recipe:_recipe,...settings}=structuredClone(f.bill),before=structuredClone(f.w);
@@ -108,7 +113,7 @@ test('same-tick movement and progress preserve the physical segment and immutabl
   const edge=structuredClone(f.p.motion),rng=f.w.rng,first=decoder.adopt(structuredClone(encoder.encode(f.w,0,1)));expect(first.status).toBe('applied');exact(f.w);expect(f.p.motion).toEqual(edge);
   const old=first.status==='applied'?structuredClone(first.world):null;
   f.bill.cremationFilter!.strangers=false;
-  const sameTick=decoder.adopt(structuredClone(encoder.encode(f.w,1,2)));expect(sameTick.status).toBe('applied');if(sameTick.status==='applied')expect(sameTick.world).toEqual(f.w);
+  const sameTick=decoder.adopt(structuredClone(encoder.encode(f.w,1,2)));expect(sameTick.status).toBe('applied');if(sameTick.status==='applied')expect(sameTick.world).toEqual(campaignPresentation(f.w));
   if(first.status==='applied')expect(first.world).toEqual(old);expect(f.w.rng).toBe(rng);expect(f.p.motion).toEqual(edge);
   const working=prepared('placed');working.p.cooking!.progress=productionWorkTotal('cremate-corpse');exact(working.w);
 });
@@ -121,7 +126,8 @@ test('human completion preserves its historical Pawn and death while consuming a
 });
 test('archived ordinary bills reject own prospective filter fields and crematorium cannot acquire a packed owner',()=>{
   const f=prepared();f.p.cooking=null;f.p.state='idle';const archived=f.other;f.w.pawns=f.w.pawns.filter(p=>p!==archived);
-  const building:Structure={id:f.w.nextId++,kind:'tailor-bench',x:22,z:22,material:'wood',orientation:0,footprint:'standard',bills:[newCookingBill(f.w.nextId++,'shirt')]};
+  f.station.bills=[newCookingBill(f.bill.id,'cremate-corpse',225)];
+  const building:Structure={id:f.w.nextId++,kind:'tailor-bench',x:22,z:22,material:'wood',orientation:0,footprint:'standard',bills:[newCookingBill(f.w.nextId++,'shirt',225)]};
   f.w.visitors={departed:[{tick:f.w.tick,pawn:archived,items:[],packed:[{building,owner:{type:'inventory',pawnId:archived.id}}]}]} as never;
   expect(validCremationTransport(f.w,225)).toBe(true);Object.assign(building.bills![0]!,{cremationFilter:undefined});expect(validCremationTransport(f.w,225)).toBe(false);expect(validCremationTransport(f.w,224)).toBe(false);
   const packed=prepared();packed.p.cooking=null;packed.p.state='idle';packed.w.structures=packed.w.structures.filter(s=>s!==packed.station);packed.station.power!.on=false;packed.station.power!.parentId=null;

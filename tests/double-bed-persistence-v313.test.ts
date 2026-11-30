@@ -1,6 +1,7 @@
 import { expect,test } from 'vitest';
-import { withoutFodderDefaults } from './scenarios/legacy-skills.ts';
+import { asPreparedTeachingCamp,numberOnlyWorld } from './scenarios/old-schema.ts';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { validDoubleBedTransport,validBedSlotPawnShape } from '../src/sim/double-bed-save.ts';
 import { bedSlotCell } from '../src/sim/bed-slots.ts';
@@ -15,16 +16,17 @@ import { addMaterial,refreshStock } from '../src/sim/materials.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { applyCommand } from '../src/sim/engine.ts';
-import { SCHEMA_VERSION,type Pawn,type World } from '../src/sim/types.ts';
+import type { Pawn,World } from '../src/sim/types.ts';
 
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
 function exact(w:World){
   const before=structuredClone(w);
   expect(validDoubleBedTransport(w)).toBe(true);expect(validateWorld(w)).toEqual([]);
   expect(deserializeWorld(serializeWorld(w))).toEqual(w);
-  const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+  const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
   expect(w).toEqual(before);
 }
+const asHistorical223=(w:World):World=>JSON.parse(asPreparedTeachingCamp(JSON.stringify(w),223));
 function refused(w:World,file=true){
   const before=structuredClone(w);
   expect(validDoubleBedTransport(w)).toBe(false);expect(checkpoint(w).status).toBe('resync');
@@ -126,14 +128,15 @@ test('simple, null and dangling historical bed references never admit a prospect
   const w=medicalCamp(),bed=fixtureBuilding(w,'bed',17,16);w.pawns[0]!.bedId=bed.id;w.pawns[0]!.bedSlot=0;refused(w);
 });
 test('223 migration validates historical data then changes only the schema number',()=>{
-  const w=withoutFodderDefaults(medicalCamp(2)),bed=fixtureBuilding(w,'bed',17,16);w.pawns[0]!.bedId=bed.id;w.schemaVersion=223 as World['schemaVersion'];
-  const before=structuredClone(w);expect(deserializeWorld(JSON.stringify(w))).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(w).toEqual(before);
+  const w=medicalCamp(2),bed=fixtureBuilding(w,'bed',17,16);w.pawns[0]!.bedId=bed.id;
+  const before=structuredClone(w),old=asHistorical223(w);
+  expect(deserializeWorld(JSON.stringify(old))).toEqual(numberOnlyWorld(old as unknown as Record<string,unknown>));expect(w).toEqual(before);
 });
 test('223 refuses double structures, packed buildings and slots before neutral migration',()=>{
-  const f=prepared();f.w.schemaVersion=223 as World['schemaVersion'];refused(f.w);
-  f.w.structures=[];f.w.packed=[{building:{...f.bed},owner:{type:'ground',x:24,z:24}}];refused(f.w);
-  for(const value of [0,undefined]){const w=medicalCamp();w.schemaVersion=223 as World['schemaVersion'];Object.assign(w.pawns[0]!,{bedSlot:value});refused(w,value!==undefined);}
-  const r=rescue();r.w.schemaVersion=223 as World['schemaVersion'];r.bed.kind='bed' as typeof r.bed.kind;delete r.second.bedSlot;refused(r.w);
+  const f=prepared();refused(asHistorical223(f.w));
+  f.w.structures=[];f.w.packed=[{building:{...f.bed},owner:{type:'ground',x:24,z:24}}];refused(asHistorical223(f.w));
+  for(const value of [0,undefined]){const w=asHistorical223(medicalCamp());Object.assign(w.pawns[0]!,{bedSlot:value});refused(w,value!==undefined);}
+  const r=rescue();r.bed.kind='bed' as typeof r.bed.kind;delete r.second.bedSlot;refused(asHistorical223(r.w));
 });
 test('223 also rejects future double kinds hidden inside transfer and deconstruction descriptors',()=>{
   for(const kind of ['transfer','deconstruction'] as const){
@@ -143,7 +146,7 @@ test('223 also rejects future double kinds hidden inside transfer and deconstruc
     }else{
       expect(applyCommand(w,{type:'designate',kind:'deconstruct',x:16,z:16}).ok).toBe(true);w.jobs[0]!.deconstruction!.kind='double-bed';
     }
-    w.schemaVersion=223 as World['schemaVersion'];refused(w);
+    refused(asHistorical223(w));
   }
 });
 test('the original away scout is checked before projection and may not retain a local slot',()=>{
