@@ -1,5 +1,6 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutPawnSkills, withMigratedSkills } from './scenarios/legacy-skills';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {numberOnlyWorld} from './scenarios/old-schema';
 import { expect, test } from 'vitest';
 import { applyCommand, stepWorld, serializeWorld, deserializeWorld, validateWorld, addGroundMaterial, refreshStock } from '../src/sim/index';
 import { queryOrderOptions } from '../src/sim/player-orders';
@@ -62,7 +63,10 @@ test('builders and growers clear whole objects before finishing while a table ke
 
 test('a hauler alone can reinstall the same bed; accepted work survives disabled priority and V25 migration rejects future fields',()=>{
   const w=deconstructionCamp(),p=w.pawns[0]!,bed=fixtureBuilding(w,'bed',14,16);p.bedId=bed.id;p.priorities.build=0;p.priorities.haul=1;
-  const legacy=JSON.parse(serializeWorld(w));((legacy.schemaVersion=25,withoutResearch(legacy)),withoutPawnSkills(legacy));for(const a of legacy.pawns){delete a.priorities.mine;delete a.priorities.craft;}expect(deserializeWorld(JSON.stringify(legacy))).toEqual(withMigratedSkills(w));
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-bed-25.json.gz',import.meta.url))).toString('utf8');
+  const legacy=JSON.parse(raw),migrated=deserializeWorld(raw);
+  expect(legacy.schemaVersion).toBe(25);expect(migrated).toEqual(numberOnlyWorld(legacy));
+  expect(migrated.pawns[0]!.bedId).toBe(legacy.structures[0].id);
   legacy.stockpiles=[{id:legacy.nextId++,x:20,z:20,priority:2,capacity:1,filters:{wood:false,food:false,furniture:true}}];expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow();
   expect(applyCommand(w,{type:'install',structureId:bed.id,x:24,z:20,orientation:1}).ok).toBe(true);const job=w.jobs[0]!;
   expect(queryOrderOptions(w,p.id,job)[0]!.enabled).toBe(true);expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:job.id,queue:false}).ok).toBe(true);expect(job.installationWork).toBe('haul');
