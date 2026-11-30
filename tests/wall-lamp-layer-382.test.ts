@@ -10,6 +10,7 @@ import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serializ
 import {refreshStock,addGroundMaterial} from '../src/sim/materials';
 import {mapObjectsAt} from '../src/ui/map-object-selection';
 import {fixtureBuilding} from './scenarios/deconstruction';
+import {asOldSchema} from './scenarios/old-schema';
 import {readRwsSave} from '../src/import/rimworld/rws-save';
 import {convertRwsSave} from '../src/import/rimworld/convert';
 import type {World,Structure} from '../src/sim/types';
@@ -64,7 +65,7 @@ it('uses the support wall as the power origin and migrates only the old out-of-r
  const topology=new PowerTopologyCache().read(w);
  expect(validPowerParent(topology,a,old.id,381)).toBe(true);expect(validPowerParent(topology,a,old.id,382)).toBe(false);
  expect(bestPowerParent(topology,a,undefined,382)).toBe(proper.id);expect(bestPowerParent(topology,a,undefined,381)).toBe(old.id);
- a.power!.parentId=old.id;const raw={...w,schemaVersion:381};const loaded=deserializeWorld(JSON.stringify(raw));
+ a.power!.parentId=old.id;const raw=asOldSchema(JSON.stringify(w),381);const loaded=deserializeWorld(raw);
  expect(loaded.structures.find(s=>s.id===a.id)!.power).toMatchObject({on:false,parentId:proper.id});expect(validateWorld(loaded)).toEqual([]);
  expect(loaded.rng).toBe(w.rng);expect(loaded.nextId).toBe(w.nextId);
 });
