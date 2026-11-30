@@ -1,5 +1,5 @@
 import {expect,test,vi} from 'vitest';
-import {createWorld,deserializeWorld,serializeWorld} from '../src/sim/index.ts';
+import {createWorld,deserializeWorld,serializeWorld,stepWorld} from '../src/sim/index.ts';
 import {enableWildlife,advanceWildlife} from '../src/sim/wildlife.ts';
 import {animalFoods,animalMealTarget,animalPileFood,finishAnimalMeal,animalFoodPreference} from '../src/sim/wildlife-food.ts';
 import {animalSpecies,ANIMAL_SPECIES_IDS,type AnimalSpeciesId} from '../src/sim/animal-species.ts';
@@ -31,10 +31,17 @@ function pile(w:World,item:ItemId,x=4,z=2,quantity=75):MaterialPile{
 }
 const reach=(w:World,p:Pawn)=>reachableCells(w,p,blockedCells(w),new Set());
 
+// Core RaceProperties.foodType, including inherited animal defs.
+const withoutRoughFodder:ReadonlySet<AnimalSpeciesId>=new Set([
+  'grizzly-bear','polar-bear','yorkshire-terrier','labrador-retriever','husky',
+  'cougar','panther','lynx','cat','cobra','warg','timber-wolf','arctic-wolf',
+  'fennec-fox','red-fox','arctic-fox','megascarab','spelopede','megaspider',
+]);
 test.each(ANIMAL_SPECIES_IDS)('%s has an explicit fodder diet and prospective admission',species=>{
   const {w,a}=scene(species),hay=pile(w,'hay'),kibble=pile(w,'kibble',5);
-  expect(animalPileFood(w,a,hay)).toBe(species!=='red-fox');expect(animalPileFood(w,a,kibble)).toBe(true);
-  expect(animalFoods(w,a).map(f=>f.id)).toEqual(species==='red-fox'?[kibble.id]:[hay.id,kibble.id]);
+  const acceptsHay=!withoutRoughFodder.has(species),acceptsKibble=species!=='warg';
+  expect(animalPileFood(w,a,hay)).toBe(acceptsHay);expect(animalPileFood(w,a,kibble)).toBe(acceptsKibble);
+  expect(animalFoods(w,a).map(f=>f.id)).toEqual([...acceptsHay?[hay.id]:[],...acceptsKibble?[kibble.id]:[]]);
   w.schemaVersion=226 as World['schemaVersion'];expect(animalPileFood(w,a,hay)).toBe(false);expect(animalPileFood(w,a,kibble)).toBe(false);
   expect(animalFoods(w,a)).toEqual([]);
 });
@@ -44,9 +51,10 @@ test('haygrass at exactly .65 is grazeable but cannot be harvested; grazing cons
   expect(harvestable(w,r)).toBe(false);expect(plantNutrition(r,.65)).toBeCloseTo(.195,12);expect(animalFoods(w,a).map(f=>f.id)).toEqual([r.id]);
   r.growth=.649999;expect(animalFoods(w,a)).toEqual([]);r.growth=.65;
   a.food=.15;a.meal={kind:'plant',id:r.id,quantity:1,progress:0};
+  const capacity=Math.fround(.2),consumed=capacity-a.food;
   expect(animalMealTarget(w,a)).toBe(r);finishAnimalMeal(w,a);
-  expect(a.food).toBeCloseTo(.2,12);expect(w.wildlife!.eatenNutrition).toBeCloseTo(.05,12);
-  expect(plantGrowth(w,r)).toBeCloseTo(.65-.05/.3,12);expect(animalFoods(w,a)).toEqual([]);expect(w.piles).toEqual([]);
+  expect(a.food).toBe(capacity);expect(w.wildlife!.eatenNutrition).toBeCloseTo(consumed,12);
+  expect(plantGrowth(w,r)).toBeCloseTo(.65-consumed/.3,12);expect(animalFoods(w,a)).toEqual([]);expect(w.piles).toEqual([]);
   r.growth=.65;r.growthTick=w.tick;a.food=0;a.meal={kind:'plant',id:r.id,quantity:1,progress:0};finishAnimalMeal(w,a);
   expect(w.resources).toEqual([]);expect(w.wildlife!.eatenPlants).toBe(1);expect(w.piles).toEqual([]);
 });
@@ -107,7 +115,7 @@ test('an unreachable preferred food resumes one frontier for fallback, predator 
 test('an active physical kibble meal reloads without consuming food or RNG early',()=>{
   const {w,a}=scene(),p=pile(w,'kibble',3);refreshStock(w);advanceWildlife(w);
   const copy=deserializeWorld(serializeWorld(w));expect(serializeWorld(copy)).toBe(serializeWorld(w));
-  for(let i=0;i<65;i++){w.tick++;copy.tick++;advanceWildlife(w);advanceWildlife(copy);}
+  for(let i=0;i<65;i++){stepWorld(w);stepWorld(copy);}
   refreshStock(w);refreshStock(copy);
   expect(serializeWorld(copy)).toBe(serializeWorld(w));expect(w.wildlife!.eatenItems).toBeGreaterThan(0);expect(p.quantity).toBeLessThan(75);expect(a.health?.foodPoisoning).toBeUndefined();
 });
