@@ -186,14 +186,12 @@ export function presentAttachedFire(mesh:THREE.Mesh,source:THREE.BufferGeometry,
   if(actors===0){state.drawn.length=0;geometry.instanceCount=0;mesh.visible=false;return;}
   const names=['aFrom','aTo','aTravel','aFire',...(source.hasAttribute('aMotion')?['aMotion']:[]),...(source.hasAttribute('aScale')?['aScale']:[])];
   if(state.capacity<fire.count||geometry.getAttribute('aFrom')===source.getAttribute('aFrom')){
-    const borrowed=geometry.getAttribute('aFrom')===source.getAttribute('aFrom');
-    // Remove borrowed actor aliases before releasing this geometry. Native
-    // RenderObject disposal clears its cached bindings first, so Geometries
-    // only releases the remaining flame-owned attributes and index.
-    if(borrowed)for(const name of names)geometry.deleteAttribute(name);
-    geometry.dispose();state.capacity=Math.max(1,2**Math.ceil(Math.log2(fire.count)));
+    // Actor attributes are borrowed until the first compact draw. Three's
+    // RenderObject tracks attribute identity and rebinds changed streams.
+    // Disposing here would destroy the cone and index of a recorded draw.
+    state.capacity=fire.count;
     for(const name of names){const input=source.getAttribute(name);geometry.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(state.capacity*input.itemSize),input.itemSize).setUsage(THREE.DynamicDrawUsage));}
-    geometry.setAttribute('fxSlot',new THREE.InstancedBufferAttribute(new Float32Array(state.capacity),1));state.drawn=[];state.versions=[];
+    state.drawn.length=0;state.versions.length=0;
   }
   const versions=names.map(name=>{const a=source.getAttribute(name);return a instanceof THREE.InterleavedBufferAttribute?a.data.version:a.version;});
   const sourceChanged=versions.some((version,i)=>version!==state.versions[i]);if(sourceChanged)state.versions=versions;
