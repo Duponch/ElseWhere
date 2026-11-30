@@ -18,7 +18,7 @@ export function validRelationshipState(value: unknown, version: number, tick: nu
   for (let n = 0; n < value.links.length; n++) {
     const link = value.links[n];
     if (!object(link) || !exact(link, ['kind', 'aId', 'bId', 'recordedAt'])
-      || !RELATIONSHIP_KINDS.includes(link.kind as never) || !id(link.aId) || !id(link.bId) || link.aId === link.bId
+      || !RELATIONSHIP_KINDS.includes(link.kind as never) || version<412&&link.kind==='fiance' || !id(link.aId) || !id(link.bId) || link.aId === link.bId
       || !integer(link.recordedAt) || link.recordedAt < 0 || link.recordedAt > tick
       || (link.kind !== 'parent' && link.aId >= link.bId)) return false;
     if (n > 0 && relationshipLinkCompare(value.links[n - 1], link as unknown as RelationshipState['links'][number]) >= 0) return false;
@@ -89,7 +89,7 @@ export function validateRelationships(state: unknown, context: RelationshipConte
     const key = `${Math.min(link.aId, link.bId)}:${Math.max(link.aId, link.bId)}`;
     const kinds = pairLinks.get(key) ?? new Set<string>();
     kinds.add(link.kind); pairLinks.set(key, kinds);
-    if ((link.kind === 'lover' || link.kind === 'spouse')
+    if ((link.kind === 'lover' || link.kind === 'fiance' || link.kind === 'spouse')
       && isLivingRelationshipPerson(context.people.get(link.aId)) && isLivingRelationshipPerson(context.people.get(link.bId))) {
       for (const [person, other] of [[link.aId, link.bId], [link.bId, link.aId]]) {
         if (livingPartners.has(person)) errors.push('Human has contradictory living partners.');
@@ -101,7 +101,7 @@ export function validateRelationships(state: unknown, context: RelationshipConte
     const [aId, bId] = key.split(':').map(Number);
     const kin = index.kinds(aId, bId).some(kind => kind === 'parent' || kind === 'child' || kind === 'sibling');
     if (kin && [...kinds].some(kind => kind !== 'parent' && kind !== 'sibling')) errors.push('Close family has a contradictory couple link.');
-    if (kinds.has('lover') && (kinds.has('spouse') || kinds.has('ex-lover'))) errors.push('Contradictory couple history.');
+    if ((kinds.has('lover') || kinds.has('fiance')) && (kinds.has('spouse') || kinds.has('ex-lover') || kinds.has('lover')&&kinds.has('fiance'))) errors.push('Contradictory couple history.');
     // ExSpouse+Lover and ExSpouse+ExLover are legitimate Core histories.
   }
   const indegree = new Map<number, number>(), children = new Map<number, Set<number>>();

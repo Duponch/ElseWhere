@@ -1,3 +1,4 @@
+import {appearanceOf} from './pawn-appearance.ts';
 import {isTraitsSchema361} from './traits.ts';
 import {romanceTraitFactor361} from './trait-opinions-361.ts';
 import { isColonist } from './affiliation.ts';
@@ -10,7 +11,7 @@ import { addRomanceMemory,removeSuccessfulRomanceMemories } from './romance-memo
 import { opinionOf,socialRandom,socialSeed } from './social-state.ts';
 import type { Pawn,World } from './types.ts';
 
-export type RomanticInteraction='romance-attempt'|'breakup';
+export type RomanticInteraction='romance-attempt'|'breakup'|'marriage-proposal';
 const inverseLerp=(a:number,b:number,n:number)=>Math.max(0,Math.min(1,(n-a)/(b-a)));
 const years=(p:Pawn)=>p.age?p.age.biologicalTicks/HUMAN_YEAR_TICKS:30;
 const adults=(w:World,a:Pawn,b:Pawn)=>w.schemaVersion>=195&&a!==b&&w.pawns.includes(a)&&w.pawns.includes(b)
@@ -33,23 +34,44 @@ export function romanceSelectionWeight(world:World,a:Pawn,b:Pawn,people?:Relatio
 export function romanceSuccessChance(world:World,a:Pawn,b:Pawn):number {
   return adults(world,a,b)?Math.max(0,Math.min(1,.6*secondary(world,b,a)*inverseLerp(5,100,opinionOf(b,a.id,world.tick,world)))):0;
 }
+export function marriageProposalWeight412(world:World,a:Pawn,b:Pawn):number {
+  if(world.schemaVersion<412||!adults(world,a,b)||!relationshipIndex(world).kinds(a.id,b.id).includes('lover'))return 0;
+  const link=world.relationships!.links.find(l=>l.kind==='lover'&&l.aId===Math.min(a.id,b.id)&&l.bId===Math.max(a.id,b.id))!;
+  const sex=a.appearance?.sex??appearanceOf(a,world.seed).sex;
+  return .4*inverseLerp(0,60,(world.tick-link.recordedAt)/6000)*inverseLerp(0,60,opinionOf(a,b.id,world.tick,world))
+    *(opinionOf(b,a.id,world.tick,world)<0?.3:1)*(sex==='female'?.2:1);
+}
 export function breakupSelectionWeight(world:World,a:Pawn,b:Pawn):number {
   if(!adults(world,a,b))return 0;
-  const kind=relationshipIndex(world).kinds(a.id,b.id).find(k=>k==='lover'||k==='spouse');
+  const kind=relationshipIndex(world).kinds(a.id,b.id).find(k=>k==='lover'||k==='fiance'||k==='spouse');
   return kind ? .02*inverseLerp(100,-100,opinionOf(a,b.id,world.tick,world))*(kind==='spouse'?.4:1):0;
 }
 /** Invoked by exchangeSocial after physical eligibility. Failed preflight or
  * graph admission commits no random draw, memory, relationship or last event. */
-export function performRomanceExchange(world:World,a:Pawn,b:Pawn,kind:RomanticInteraction):'formed'|'rebuffed'|'broken-up'|undefined {
+export function performRomanceExchange(world:World,a:Pawn,b:Pawn,kind:RomanticInteraction):'formed'|'rebuffed'|'broken-up'|'engaged'|'declined'|undefined {
   const links=world.relationships?.links??[],low=Math.min(a.id,b.id),high=Math.max(a.id,b.id);
   if(kind==='breakup'){
     if(breakupSelectionWeight(world,a,b)<=0)return;
-    const current=links.find(link=>(link.kind==='lover'||link.kind==='spouse')&&link.aId===low&&link.bId===high);if(!current)return;
+    const current=links.find(link=>(link.kind==='lover'||link.kind==='fiance'||link.kind==='spouse')&&link.aId===low&&link.bId===high);if(!current)return;
     const former=current.kind==='spouse'?'ex-spouse':'ex-lover';
     const next=links.filter(link=>link!==current&&!(link.kind===former&&link.aId===low&&link.bId===high));
     if(!replaceRelationshipLinks(world,[...next,{kind:former,aId:low,bId:high,recordedAt:world.tick}]))return;
-    if(current.kind==='lover'){addRomanceMemory(b,a.id,'breakup-opinion',world.tick);addRomanceMemory(b,a.id,'breakup-mood',world.tick);}
+    if(current.kind!=='spouse'){addRomanceMemory(b,a.id,'breakup-opinion',world.tick);addRomanceMemory(b,a.id,'breakup-mood',world.tick);}
     return 'broken-up';
+  }
+  if(kind==='marriage-proposal'){
+    if(marriageProposalWeight412(world,a,b)<=0)return;
+    const stream={rng:a.social?.rng??socialSeed(world.seed,a.id)};
+    const accepted=socialRandom(stream)<.9*inverseLerp(-20,60,opinionOf(b,a.id,world.tick,world));
+    if(accepted){
+      const next=links.map(link=>link.kind==='lover'&&link.aId===low&&link.bId===high
+        ?{...link,kind:'fiance' as const,recordedAt:world.tick}:link);
+      if(!replaceRelationshipLinks(world,next))return;
+    }else if(socialRandom(stream)<.4){
+      performRomanceExchange(world,a,b,'breakup');
+    }
+    (a.social??={rng:socialSeed(world.seed,a.id),memories:[]}).rng=stream.rng;
+    return accepted?'engaged':'declined';
   }
   if(romanceSelectionWeight(world,a,b)<=0)return;
   const draft={rng:a.social?.rng??socialSeed(world.seed,a.id)},success=socialRandom(draft)<romanceSuccessChance(world,a,b);

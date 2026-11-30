@@ -178,7 +178,7 @@ export function globalCivilBedShare256(w:World,b:Structure,p:Pawn,
  if(owners.includes(p))return true;
  return owners.every(other=>!isAnimal(other)&&
   (other.faction??'colony')==='colony'&&!other.prisoner&&!other.visitor&&!other.raid&&!other.podRescue&&other.state!=='dead'&&
-  w.relationships?.links.some(link=>(link.kind==='lover'||link.kind==='spouse')&&
+  w.relationships?.links.some(link=>(link.kind==='lover'||link.kind==='fiance'||link.kind==='spouse')&&
    (link.aId===p.id&&link.bId===other.id||link.bId===p.id&&link.aId===other.id)));
 }
 export function localBedClaimAvailable256(w:World,b:Structure,p:BedActor256,

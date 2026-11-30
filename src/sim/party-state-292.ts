@@ -4,6 +4,7 @@ export interface PartyMember292 {pawnId:number;joinedAtCore:number;presentCore:n
 export interface PartyActive292 {
  startedAtCore:number;durationCore:number;advancedAtCore:number;organizerId:number;organizerJoined?:true;
  site:{x:number;z:number};members:PartyMember292[];
+ wedding412?:{partnerId:number;secondCell:{x:number;z:number};contactCore:number;marriedAtCore?:number;priorPartyStartCore?:number};
 }
 export interface PartyState292 {
  adoptedAtCore:number;nextCheckCore:number;rng:number;pending:boolean;lastStartedAtCore?:number;active?:PartyActive292;
@@ -22,9 +23,18 @@ export function validPartyState292(value:unknown,version:number,tick:number,widt
  if(!partyInteger292(value.adoptedAtCore,0,now)||!partyInteger292(value.nextCheckCore,value.adoptedAtCore+1)||!partyInteger292(value.rng,1,0xffffffff)||typeof value.pending!=='boolean')return false;
  if('lastStartedAtCore'in value&&!partyInteger292(value.lastStartedAtCore,value.adoptedAtCore,now))return false;
  if(!('active'in value))return true;
- const a=value.active;if(!partyKeys292(a,['startedAtCore','durationCore','advancedAtCore','organizerId','site','members'],['organizerJoined']))return false;
- if(!partyInteger292(a.startedAtCore,value.adoptedAtCore,now)||a.startedAtCore!==value.lastStartedAtCore||!partyInteger292(a.durationCore,5000,15000)||!partyInteger292(a.advancedAtCore,a.startedAtCore,now)||!partyInteger292(a.organizerId,1,nextId-1)||'organizerJoined'in a&&a.organizerJoined!==true
+ const a=value.active;if(!partyKeys292(a,['startedAtCore','durationCore','advancedAtCore','organizerId','site','members'],['organizerJoined',...(version>=412?['wedding412']:[])]))return false;
+ if(!partyInteger292(a.startedAtCore,value.adoptedAtCore,now)||a.startedAtCore!==value.lastStartedAtCore||('wedding412'in a?a.durationCore!==120000:!partyInteger292(a.durationCore,5000,15000))||!partyInteger292(a.advancedAtCore,a.startedAtCore,now)||!partyInteger292(a.organizerId,1,nextId-1)||'organizerJoined'in a&&a.organizerJoined!==true
   ||!partyKeys292(a.site,['x','z'])||!partyInteger292(a.site.x,0,width-1)||!partyInteger292(a.site.z,0,height-1)||!partyDense292(a.members)||a.members.length>=nextId)return false;
+ if('wedding412'in a){
+  const wedding=a.wedding412;
+  if(!partyKeys292(wedding,['partnerId','secondCell','contactCore'],['marriedAtCore','priorPartyStartCore'])
+   ||!partyInteger292(wedding.partnerId,a.organizerId+1,nextId-1)
+   ||!partyKeys292(wedding.secondCell,['x','z'])||!partyInteger292(wedding.secondCell.x,0,width-1)||!partyInteger292(wedding.secondCell.z,0,height-1)
+   ||Math.abs(wedding.secondCell.x-a.site.x)+Math.abs(wedding.secondCell.z-a.site.z)!==1
+   ||!partyInteger292(wedding.contactCore,0,2500)||'marriedAtCore'in wedding&&(!partyInteger292(wedding.marriedAtCore,a.startedAtCore+7500,now)||wedding.contactCore!==2500)
+   ||'priorPartyStartCore'in wedding&&!partyInteger292(wedding.priorPartyStartCore,value.adoptedAtCore,a.startedAtCore))return false;
+ }
  const ids=new Set<number>();for(const m of a.members){if(!partyKeys292(m,['pawnId','joinedAtCore','presentCore'])||!partyInteger292(m.pawnId,1,nextId-1)||ids.has(m.pawnId)||!partyInteger292(m.joinedAtCore,a.startedAtCore,now)||!partyInteger292(m.presentCore,0,Math.max(0,a.advancedAtCore-m.joinedAtCore)))return false;ids.add(m.pawnId);}
  return !ids.has(a.organizerId)||a.organizerJoined===true;
 }

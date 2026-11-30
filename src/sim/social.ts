@@ -14,7 +14,7 @@ import { isRoomDoor } from './door-rules.ts';
 import { learnSkill } from './skills.ts';
 import { canStartSocialFight,finishSocialFight,startSocialFight } from './social-fight.ts';
 import { addSocialMemory,deepTalkWeight,expireSocialMemories,opinionOf,SOCIAL_LABELS,socialCompatibility,socialImpact,socialRandom,socialSeed,wornSocialImpactOffset353,type SocialInteractionKind,type SocialState } from './social-state.ts';
-import { breakupSelectionWeight,performRomanceExchange,romanceSelectionWeight } from './romance.ts';
+import { breakupSelectionWeight,marriageProposalWeight412,performRomanceExchange,romanceSelectionWeight } from './romance.ts';
 import { captureRelationshipPeople } from './relationship-namespace.ts';
 import type { RelationshipPeople } from './relationship-state.ts';
 import type { Pawn,Structure,World } from './types.ts';
@@ -88,13 +88,14 @@ export function negativeInteractionFactor(world:World,initiator:Pawn,recipient:P
     *curve(compatibility,compatibilityWeight)
     *(initiator.traits?.includes('abrasive')?2.3:1);
 }
-export function passiveSocialWeights(world:World,initiator:Pawn,recipient:Pawn,people?:RelationshipPeople):{chitchat:number;'deep-talk':number;'kind-words':number;slight:number;insult:number;'romance-attempt':number;breakup:number} {
+export function passiveSocialWeights(world:World,initiator:Pawn,recipient:Pawn,people?:RelationshipPeople):{chitchat:number;'deep-talk':number;'kind-words':number;slight:number;insult:number;'romance-attempt':number;breakup:number;'marriage-proposal'?:number} {
   const compatibility=pairCompatibility323(world,initiator,recipient);
   const negative=negativeInteractionFactor(world,initiator,recipient,compatibility);
   // Prisoners do not court one another here (an adaptation: Core allows it).
   const prisoners=!!initiator.prisoner||!!recipient.prisoner;
   return {chitchat:1,'deep-talk':deepTalkWeight(compatibility),'kind-words':initiator.traits?.includes('kind') ? .01 : 0,slight:.02*negative,insult:.007*negative,
-    'romance-attempt':prisoners?0:romanceSelectionWeight(world,initiator,recipient,people),breakup:prisoners?0:breakupSelectionWeight(world,initiator,recipient)};
+    'romance-attempt':prisoners?0:romanceSelectionWeight(world,initiator,recipient,people),breakup:prisoners?0:breakupSelectionWeight(world,initiator,recipient),
+    ...world.schemaVersion>=412?{'marriage-proposal':prisoners?0:marriageProposalWeight412(world,initiator,recipient)}:{}};
 }
 /** The opinion factor reads the recipient after its new directed memory. */
 export function socialFightChance(world:World,recipient:Pawn,initiator:Pawn,kind:'slight'|'insult'):number {
@@ -111,19 +112,19 @@ import type {CoreInteraction407} from './history-core-defs-407.ts';
 
 const SOCIAL_LOG_DEFS_407:Partial<Record<SocialInteractionKind,CoreInteraction407>>={
   chitchat:'Chitchat','deep-talk':'DeepTalk','kind-words':'KindWords',slight:'Slight',insult:'Insult',
-  'romance-attempt':'RomanceAttempt',breakup:'Breakup',
+  'romance-attempt':'RomanceAttempt',breakup:'Breakup','marriage-proposal':'MarriageProposal',
 };
 export function exchangeSocial(world:World,a:Pawn,b:Pawn,kind:SocialInteractionKind,grid?:ShotGrid):boolean {
   if(kind==='fight-cathartic'||kind==='fight-angering')return false;
   if((kind==='kind-words'&&!a.traits?.includes('kind'))
     ||(a.traits?.includes('kind')&&(kind==='slight'||kind==='insult')))return false;
   if(!world.pawns.includes(a)||!world.pawns.includes(b)||!sameSocialCircle325(a,b)||!socialMember(world,a,true)||!socialMember(world,b,false)||world.tick-(a.social?.last?.tick??-1000)<12||!goodSocialPosition(world,a,b,grid))return false;
-  if(kind==='romance-attempt'||kind==='breakup'){
+  if(kind==='romance-attempt'||kind==='breakup'||kind==='marriage-proposal'){
     const outcome=performRomanceExchange(world,a,b,kind);if(!outcome)return false;
     if(world.schemaVersion>=407){const def=SOCIAL_LOG_DEFS_407[kind];if(def)appendInteraction407(world,def,a,b);}
     const sa=stateFor(world,a),sb=stateFor(world,b);
     sa.last={otherId:b.id,kind,tick:world.tick,initiated:true};sb.last={otherId:a.id,kind,tick:world.tick,initiated:false};delete sa.wants;
-    world.events.push({tick:world.tick,type:'need',message:outcome==='formed'?`${a.name} et ${b.name} deviennent partenaires.`:outcome==='rebuffed'?`${b.name} repousse l’avance de ${a.name}.`:`${a.name} se sépare de ${b.name}.`});
+    world.events.push({tick:world.tick,type:'need',message:outcome==='engaged'?`${a.name} et ${b.name} se fiancent.`:outcome==='declined'?`${b.name} décline la demande en mariage.`:outcome==='formed'?`${a.name} et ${b.name} deviennent partenaires.`:outcome==='rebuffed'?`${b.name} repousse l’avance de ${a.name}.`:`${a.name} se sépare de ${b.name}.`});
     if(world.events.length>80)world.events.splice(0,world.events.length-80);return true;
   }
   const sa=stateFor(world,a),sb=stateFor(world,b),impactA=socialImpact(a,wornSocialImpactOffset353(world,a.id)),impactB=socialImpact(b,wornSocialImpactOffset353(world,b.id));
@@ -221,8 +222,8 @@ export function advanceSocial(world:World):void {
       if(eligible.length){const other=eligible[Math.floor(socialRandom(s)*eligible.length)]!;
         if(world.schemaVersion>=195)people??=captureRelationshipPeople(world);
         const weights=passiveSocialWeights(world,p,other,people),total=weights.chitchat+weights['deep-talk']+weights['kind-words']+weights.slight+weights.insult+weights['romance-attempt']+weights.breakup;
-        const roll=socialRandom(s)*total;
-        const kind=roll<weights.chitchat?'chitchat':roll<weights.chitchat+weights['deep-talk']?'deep-talk':roll<weights.chitchat+weights['deep-talk']+weights['kind-words']?'kind-words':roll<weights.chitchat+weights['deep-talk']+weights['kind-words']+weights.slight?'slight':roll<weights.chitchat+weights['deep-talk']+weights['kind-words']+weights.slight+weights.insult?'insult':roll<total-weights.breakup?'romance-attempt':'breakup';
+        const roll=socialRandom(s)*(total+(weights['marriage-proposal']??0));
+        const kind=roll>=total?'marriage-proposal':roll<weights.chitchat?'chitchat':roll<weights.chitchat+weights['deep-talk']?'deep-talk':roll<weights.chitchat+weights['deep-talk']+weights['kind-words']?'kind-words':roll<weights.chitchat+weights['deep-talk']+weights['kind-words']+weights.slight?'slight':roll<weights.chitchat+weights['deep-talk']+weights['kind-words']+weights.slight+weights.insult?'insult':roll<total-weights.breakup?'romance-attempt':'breakup';
         // Even a future provider with a new physical notifier cannot retain the
         // old broad positions after the exchange. State checks always stay live.
         spatial=undefined;requests=0;

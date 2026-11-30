@@ -92,7 +92,7 @@ export function readStatusAlerts(world:World,food:FoodReadability=captureFoodRea
   const census=new AlertCensus(world);let joy:ReadonlySet<string>|undefined;const joyKinds=()=>joy??=joyKindsOnMap(world);
   core(readFireInHomeArea(world));
   const party=partyView292(world);
-  if(party&&knownPosition256(world,party.site))add('party',`Fête · ${party.members.length} participant(s) · ${party.remaining}`,
+  if(party&&knownPosition256(world,party.site))add('party',`${party.wedding?'Mariage':'Fête'} · ${party.members.length} participant(s) · ${party.remaining}`,
     [cellNotificationTarget('party-site',party.site),...people(world,living.filter(p=>p.id===party.organizerId))]);
   const counted=(key:string,pawns:Pawn[],text:(count:number)=>string,tab?:StatusAlert['tab'])=>{if(pawns.length)add(key,text(pawns.length),people(world,pawns),{panel:'history'},tab);};
   counted('sad-wander',living.filter(p=>p.mental?.crisis?.kind==='sad-wander'),n=>`${n} colon(s) en errance triste`,'needs');

@@ -16,6 +16,7 @@ import {capturePartySpace292,partyArea292,partyCells292,partyTaskSiteValid292,pa
 import {PARTY_CHANCE292,PARTY_CHECK_CORE292,PARTY_COOLDOWN_CORE292,PARTY_JOY292,PARTY_MIN_REMAINING_CORE292,
  partyBusy292,partyCapable292,partyCivil292,partyDanger292,partyDepartureIds292,partyHome292,partyRoll292,partySeed292,partyThreshold292} from './party-rules-292.ts';
 import {medicalBleed} from './injury-state.ts';
+import {completeWedding412,tryStartMarriage412,weddingLink412,weddingPosition412,WEDDING_RECEPTION_CORE_412,WEDDING_VOWS_CORE_412,WEDDING_WAIT_CORE_412} from './marriage-412.ts';
 import type {BodyAssessment} from './body-capacities.ts';
 import type {NeedContext} from './needs.ts';
 import type {PartyActive292,PartyMember292} from './party-state-292.ts';
@@ -57,10 +58,10 @@ function release(world:World,ids:ReadonlySet<number>,finish=false,death=false):v
 /** Cheap clinical boundary. No map, hostiles, furniture or per-pawn member scan. */
 export function reconcilePartyPawn292(world:World,pawn:Pawn,body?:BodyAssessment):void {
  const a=(Number(world.schemaVersion)===292||(Number(world.schemaVersion)===293||(Number(world.schemaVersion)===294||(Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion)))))))?world.party292?.active:undefined;if(!a)return;
- const member=membersOf(a).has(pawn.id),organizer=pawn.id===a.organizerId;
+ const member=membersOf(a).has(pawn.id),organizer=pawn.id===a.organizerId||pawn.id===a.wedding412?.partnerId;
  if(!member&&!organizer)return;
  const dead=pawn.state==='dead'||!!pawn.health?.death;
- if(dead||!partyCapable292(world,pawn,body,organizer)||member&&(!actualTask(pawn,a)||partyBusy292(pawn,true)))
+ if(dead||!partyCapable292(world,pawn,body,organizer,!a.wedding412)||member&&(!actualTask(pawn,a)||partyBusy292(pawn,true)))
   release(world,new Set([pawn.id]),organizer,dead&&member);
 }
 
@@ -82,13 +83,15 @@ export function reconcileParty292(world:World,topology?:RoomTopology):void {
   const p=people.get(m.pawnId);
   if(!p||p.state==='dead'||p.health?.death){removed.add(m.pawnId);death=true;continue;}
   const task=p.recreation.task,allows=actorAllows(world,p);
-  if(!actualTask(p,a)||!partyCapable292(world,p)||partyBusy292(p,true)||!task
+  if(!actualTask(p,a)||!partyCapable292(world,p,undefined,false,!a.wedding412)||partyBusy292(p,true)||!task
    ||departing(world).has(p.id)||!allows(a.site)||!allows(task.target)
    ||!partyTaskSiteValid292(world,task,space.topology,space.standable))removed.add(m.pawnId);
  }
- const stop=!partyHome292(world)||!organizer||!partyCapable292(world,organizer,undefined,true)||partyDanger292(world)==='High'
+ const wedding=a.wedding412,partner=wedding&&people.get(wedding.partnerId);
+ const stop=!partyHome292(world)||!organizer||!partyCapable292(world,organizer,undefined,true,!wedding)||partyDanger292(world)==='High'
+  ||wedding&&(!partner||!partyCapable292(world,partner,undefined,true,false)||wedding.marriedAtCore===undefined&&(!weddingLink412(world,a)||!space.standable(wedding.secondCell)))
   ||!space.standable(a.site)||space.topology.at(a.site.x,a.site.z)?.kind!=='space';
- if(removed.size||stop||death)release(world,removed,stop,death);
+ if(removed.size||stop||death)release(world,removed,!!stop,death);
 }
 
 /** The rare starter shares one physical connectivity capture, never one flood
@@ -99,15 +102,27 @@ function startingSite(world:World,organizer:Pawn,potential:readonly Pawn[],topol
  const gathers=world.structures.filter(s=>isGatherSpot(s)&&gatherActive(s)&&!deconstructionReserved(world,s.id))
   .sort((a,b)=>(a.x-organizer.x)**2+(a.z-organizer.z)**2-((b.x-organizer.x)**2+(b.z-organizer.z)**2)||a.id-b.id);
  const blocked=blockedCells(world),access=candidateAccess(world,organizer,blocked,EMPTY_IDS,true);
+ const viable=(site:Cell)=>{
+  if(!space.standable(site)||!organizerAllows(site)||topology.at(site.x,site.z)?.kind!=='space'||!access.has(cellIndex(world,site.x,site.z)))return false;
+  const positions=partyCells292(site).filter(c=>space.standable(c)&&partyArea292(world,site,c,topology));
+  let count=0;
+  for(const p of potential){const allows=policies.get(p.id)!;if(access.has(cellIndex(world,p.x,p.z))&&positions.some(allows)&&allows(site))count++;}
+  return count>=threshold;
+ };
+ if(world.schemaVersion>=412){
+  const markers=world.structures.filter(s=>s.kind==='party-spot'&&viable(s));
+  if(markers.length){
+   const state=world.party292!,roll=partyRoll292(state.rng);state.rng=roll.rng;
+   const chosen=markers[Math.floor(roll.value*markers.length)]!;
+   return {x:chosen.x,z:chosen.z};
+  }
+ }
  // One nearest valid point per active gather, then the organizer's own area.
  // Sites do not retain any furniture identity after the start.
  for(const anchor of [...gathers,organizer]){
   const site=partyCells292(anchor).find(c=>space.standable(c)&&organizerAllows(c)&&topology.at(c.x,c.z)?.kind==='space'&&access.has(cellIndex(world,c.x,c.z)));
   if(!site)continue;
-  const positions=partyCells292(site).filter(c=>space.standable(c)&&partyArea292(world,site,c,topology));
-  let count=0;
-  for(const p of potential){const allows=policies.get(p.id)!;if(access.has(cellIndex(world,p.x,p.z))&&positions.some(allows)&&allows(site))count++;}
-  if(count>=threshold)return site;
+  if(viable(site))return site;
  }
 }
 function tryStart(world:World,topology?:RoomTopology):void {
@@ -142,13 +157,23 @@ export function advanceParty292(world:World,topology?:RoomTopology):void {
  }
  reconcileParty292(world,topology);state=world.party292!;
  const a=state.active;
- if(!a){if(checked)tryStart(world,topology);return;}
- if(now-a.startedAtCore>a.durationCore){release(world,EMPTY_IDS,true);return;}
+ if(!a){if(world.schemaVersion>=412&&tryStartMarriage412(world,state,()=>partyTopology292(world,topology)))return;if(checked)tryStart(world,topology);return;}
+ const wedding=a.wedding412;
+ if(wedding?.marriedAtCore!==undefined?now-wedding.marriedAtCore>=WEDDING_RECEPTION_CORE_412:now-a.startedAtCore>a.durationCore){release(world,EMPTY_IDS,true);return;}
  if(now<=a.advancedAtCore)return;
  const interval=Math.min(10,now-a.advancedAtCore),people=new Map(world.pawns.map(p=>[p.id,p])),space=spaceFor(world,a,topology);
+ const opening=openingPresence.get(world)?.ids??EMPTY_IDS;
+ if(wedding&&wedding.marriedAtCore===undefined&&a.advancedAtCore-a.startedAtCore>=WEDDING_WAIT_CORE_412){
+  const first=people.get(a.organizerId),second=people.get(wedding.partnerId);
+  const occupying=(pawn:Pawn|undefined,cell:Cell)=>!!pawn&&!pawn.draft&&opening.has(pawn.id)&&atTarget(world,pawn)&&pawn.x===cell.x&&pawn.z===cell.z;
+  if(occupying(first,a.site)&&occupying(second,wedding.secondCell)){
+   wedding.contactCore=Math.min(WEDDING_VOWS_CORE_412,wedding.contactCore+interval);
+   if(wedding.contactCore===WEDDING_VOWS_CORE_412)completeWedding412(world,a,people,opening);
+  }else wedding.contactCore=0;
+ }
  for(const m of a.members){
   const p=people.get(m.pawnId),task=p?.recreation.task;
-  if(p&&task&&actualTask(p,a)&&task.phase==='active'&&task.elapsed>0&&openingPresence.get(world)?.ids.has(p.id)&&m.joinedAtCore<=a.advancedAtCore&&atTarget(world,p)
+  if(p&&task&&actualTask(p,a)&&task.phase==='active'&&task.elapsed>0&&opening.has(p.id)&&m.joinedAtCore<=a.advancedAtCore&&atTarget(world,p)
    &&partyArea292(world,a.site,p,space.topology)){
    m.presentCore+=interval;gainRecreation(p.recreation,'social',PARTY_JOY292*interval/10);
   }
@@ -170,17 +195,20 @@ export function processParty292(world:World,pawn:Pawn,context:NeedContext):boole
   if(task.phase==='travel'){
    if(!atTarget(world,pawn)){context.move(task.target,true);return true;}
    task.phase='active';task.elapsed=0;pawn.path=[];pawn.state='recreating';
-   context.event(`${pawn.name} rejoint la fête.`);return true;
+   context.event(`${pawn.name} rejoint ${active.wedding412?'le mariage':'la fête'}.`);return true;
   }
   if(!atTarget(world,pawn)){task.phase='travel';task.elapsed=0;return true;}
   task.elapsed++;pawn.state='recreating';return true;
  }
- if(!partyHome292(world)||!partyCapable292(world,pawn)||partyBusy292(pawn)||departing(world).has(pawn.id)||world.tick*10-a.startedAtCore>a.durationCore-PARTY_MIN_REMAINING_CORE292)return false;
+ if(!partyHome292(world)||!partyCapable292(world,pawn,undefined,false,!a.wedding412)||partyBusy292(pawn)||departing(world).has(pawn.id)||world.tick*10-a.startedAtCore>a.durationCore-PARTY_MIN_REMAINING_CORE292)return false;
  // Direct cargo with an otherwise orphaned task is still an actual owner.
  if(world.piles.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id)||world.packed.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id)||carrierOf(world,pawn.id))return false;
  const space=spaceFor(world,a,context.recreationTopology?.()),reserved=reservedServiceCells(world,pawn.id),allows=actorAllows(world,pawn);
  if(!allows(a.site))return false;
- const candidates=space.cells.filter(c=>!reserved.has(cellIndex(world,c.x,c.z))&&allows(c));
+ const assigned=weddingPosition412(a,pawn.id),preparing=a.wedding412&&a.wedding412.marriedAtCore===undefined;
+ const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
+ const candidates=(assigned?[assigned]:space.cells).filter(c=>!reserved.has(cellIndex(world,c.x,c.z))&&allows(c)
+  &&(assigned||!preparing||!same(c,a.site)&&!same(c,a.wedding412!.secondCell)));
  if(!candidates.length)return false;
  const near=candidates.filter(c=>(c.x-a.site.x)**2+(c.z-a.site.z)**2<=9),goals=near.length?near:candidates;
  const reach=context.search(new Set(goals.map(c=>cellIndex(world,c.x,c.z))));

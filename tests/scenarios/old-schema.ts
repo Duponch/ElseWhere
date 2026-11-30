@@ -69,6 +69,28 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<412){
+    if(Array.isArray(o.structures))o.structures=o.structures.filter(s=>!['marriage-spot','party-spot'].includes(String((s as {kind?:unknown}).kind)));
+    if(Array.isArray(o.links))o.links=o.links.filter(l=>(l as {kind?:unknown}).kind!=='fiance');
+    if(Array.isArray(o.romanceMemories)){
+      o.romanceMemories=o.romanceMemories.filter(m=>!['newlywed','wedding-guest'].includes(String((m as {kind?:unknown}).kind)));
+      if(!(o.romanceMemories as unknown[]).length)delete o.romanceMemories;
+    }
+    if((o.last as {kind?:unknown}|undefined)?.kind==='marriage-proposal')delete o.last;
+    if(Array.isArray(o.familyBereavement)){
+      o.familyBereavement=o.familyBereavement.filter(m=>(m as {kind?:unknown}).kind!=='fiance-died');
+      if(!(o.familyBereavement as unknown[]).length)delete o.familyBereavement;
+    }
+    const party=o.party292 as World['party292'];
+    if(party?.active?.wedding412){
+      for(const p of (o.pawns??[]) as World['pawns'])if(p.recreation.task?.activity==='party'){
+        p.recreation.task=null;p.path=[];p.state='idle';
+      }
+      if(party.active.wedding412.priorPartyStartCore===undefined)delete party.lastStartedAtCore;
+      else party.lastStartedAtCore=party.active.wedding412.priorPartyStartCore;
+      delete party.active;
+    }
+  }
   if(version<411){
     if(Array.isArray(o.entries))o.entries=o.entries.filter(e=>!(e as {bandit411?:unknown})?.bandit411);
     if(Array.isArray(o.recent)&&o.recent.includes('bandit-camp')){
@@ -231,7 +253,7 @@ export function stripFutureContent(value:unknown,version:number):void {
   // Schema 349: the lessons' record of a tutorial game.
   if(version<349&&value&&typeof value==='object'&&!Array.isArray(value)){const tutorial=((value as Record<string,{tutorial347?:Record<string,unknown>}>).gameProfile)?.tutorial347;if(tutorial)delete tutorial.lessons349;}
   // The same domain walk includes future local services and catalogue defaults.
-  if(version<411)strip(value,version);
+  if(version<412)strip(value,version);
 }
 
 /** The reference for a number-only migration step from `version`: the same

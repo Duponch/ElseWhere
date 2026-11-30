@@ -56,6 +56,11 @@ function validLocalParty292(w:World):boolean {
   const organizer=byId.get(a.organizerId);
   if(!organizer||organizer.state==='dead'||organizer.health?.death||organizer.prisoner||carried.has(a.organizerId)||organizer.visitor||organizer.raid||organizer.podRescue||organizer.faction&&organizer.faction!=='colony'||organizer.cryptosleepHeldAt271!==undefined||organizer.shipCryptosleepHeldAt277!==undefined)return false;
   if(a.organizerJoined&&!members.has(a.organizerId))return false;
+  if(a.wedding412){
+   const fiancé=byId.get(a.wedding412.partnerId);
+   if(!fiancé||fiancé.state==='dead'||fiancé.health?.death||fiancé.prisoner||carried.has(fiancé.id)||fiancé.visitor||fiancé.raid
+    ||fiancé.cryptosleepHeldAt271!==undefined||fiancé.shipCryptosleepHeldAt277!==undefined)return false;
+  }
   for(const m of a.members){const p=byId.get(m.pawnId),t=p?.recreation?.task;if(!p||p.state==='dead'||p.health?.death||p.prisoner||carried.has(p.id)||p.visitor||p.raid||p.podRescue||p.faction&&p.faction!=='colony'||p.cryptosleepHeldAt271!==undefined||p.shipCryptosleepHeldAt277!==undefined||t?.activity!=='party'||t.partyStartedAtCore!==a.startedAtCore)return false;}
  }
  for(const p of w.pawns){if(!validPartyMemoryField292(p,w.schemaVersion,p.health?.death?.tick??w.tick,w.tick))return false;const t=p.recreation?.task;if(t&&(!validPartyTask292(t,w.schemaVersion,w.tick,w.width,w.height)||t.activity==='party'&&(!a||!members.has(p.id)||t.partyStartedAtCore!==a.startedAtCore)))return false;}

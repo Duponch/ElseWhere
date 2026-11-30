@@ -5,7 +5,7 @@ import type { Pawn,World } from '../sim/types';
 import { setTooltip } from './tooltip';
 
 export const RELATIONSHIP_LABELS:Readonly<Record<RelationshipViewKind,string>>={
-  parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire',spouse:'Partenaire (mariage)',
+  parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire', fiance:'Fianc??e',spouse:'Partenaire (mariage)',
   'ex-lover':'Ancien partenaire','ex-spouse':'Ancien partenaire (mariage)',
 };
 export const RELATIONSHIP_STATUS_LABELS:Readonly<Record<RelationshipPerson['status'],string>>={

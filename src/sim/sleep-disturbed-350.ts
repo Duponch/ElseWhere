@@ -26,7 +26,7 @@ export function movementClamor350(w:World,mover:Pawn,coreTick:number):void {
   if(hearing<=0||(q.x-mover.x)**2+(q.z-mover.z)**2>(7*hearing)**2)continue;
   const last=q.roomMemories?.filter(m=>m.kind==='sleep-disturbed').reduce((n,m)=>Math.max(n,memoryExpiry271(m,m.expiresAt)-MOOD_POOL_MEMORIES_350['sleep-disturbed'].duration),-Infinity)??-Infinity;
   if(w.tick-last<30)continue;
-  if(w.relationships?.links.some(l=>(l.kind==='lover'||l.kind==='spouse')&&(l.aId===q.id&&l.bId===mover.id||l.bId===q.id&&l.aId===mover.id)))continue;
+  if(w.relationships?.links.some(l=>(l.kind==='lover'||l.kind==='fiance'||l.kind==='spouse')&&(l.aId===q.id&&l.bId===mover.id||l.bId===q.id&&l.aId===mover.id)))continue;
   room??=roomOf350(w,mover.x,mover.z);
   if(room===null||roomOf350(w,q.x,q.z)!==room)continue;
   gainMoodPoolMemory350(q,'sleep-disturbed',w.tick);

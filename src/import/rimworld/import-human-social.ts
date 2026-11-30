@@ -23,7 +23,7 @@ import {MOOD_POOL_MEMORIES_350,isMoodPoolMemory350} from '../../sim/mood-pool-me
 import {COUPLE_MEMORY_DURATION_285,validCoupleMemories285} from '../../sim/couple-memories-285.ts';
 import {sourceWorldHumans} from './import-world-people.ts';
 type Human={thing:RwsThing;pawn:Pawn};
-const relationKinds:Readonly<Record<string,RelationshipKind>>={Parent:'parent',Child:'parent',Sibling:'sibling',Lover:'lover',Spouse:'spouse',ExLover:'ex-lover',ExSpouse:'ex-spouse'};
+const relationKinds:Readonly<Record<string,RelationshipKind>>={Parent:'parent',Child:'parent',Sibling:'sibling',Lover:'lover',Fiance:'fiance',Spouse:'spouse',ExLover:'ex-lover',ExSpouse:'ex-spouse'};
 const socialKinds:Readonly<Record<string,SocialKind>>={Chitchat:'chitchat',DeepTalk:'deep-talk',RapportBuilt:'rapport',KindWords:'kind-words',Slighted:'slight',Insulted:'insult',HadCatharticFight:'fight-cathartic',HadAngeringFight:'fight-angering',SocialFightCatharsis:'fight-cathartic',SocialFightAnger:'fight-angering',RecruitedMe:'recruited-me',CrashedTogether:'crashed-together',RescuedMe:'rescued-me'};
 const mealKinds:Readonly<Record<string,Memory['kind']>>={AteWithoutTable:'ate-without-table',AteRawFood:'ate-raw-food',AteFineMeal:'ate-fine-meal',AteLavishMeal:'ate-lavish-meal',AteNutrientPaste:'ate-nutrient-paste',AteKibble:'ate-kibble'};
 const roomKinds:Readonly<Record<string,RoomMemoryKind>>={SleptInBedroom:'bedroom',SleptInBarracks:'barracks',AteInImpressiveDiningRoom:'dining',JoyActivityInImpressiveRecRoom:'recreation',
@@ -53,7 +53,7 @@ function importRelationships(ctx:ImportContext,humans:readonly Human[],humanIds:
  }
  // Retain kinship first, then the most recent actual active partner when
  // Core has multiple living partners (the current EW graph allows one).
- const weight=(l:RelationshipLink)=>l.kind==='parent'||l.kind==='sibling'?0:l.kind==='lover'||l.kind==='spouse'?1:2;
+ const weight=(l:RelationshipLink)=>l.kind==='parent'||l.kind==='sibling'?0:l.kind==='lover'||l.kind==='fiance'||l.kind==='spouse'?1:2;
  candidates.sort((a,b)=>weight(a.link)-weight(b.link)||b.at-a.at||relationshipLinkCompare(a.link,b.link));
  // Base generation can create links between the placeholder starters. Those
  // IDs now own source people, not the generated identities: neither retain

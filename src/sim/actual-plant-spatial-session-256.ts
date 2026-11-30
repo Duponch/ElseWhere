@@ -24,7 +24,7 @@ import {createPreparedSpatialWildPlantSpawner256,type PreparedPlantPopulation256
 
 const f=Math.fround;
 const BLOCKED=1,FULL=2,COVER=4,BLOCKS_PLANT=8,DOOR=16,FENCE=32,REGION_BITS=BLOCKED|FULL|DOOR|FENCE;
-const ZERO_FILL_EDIFICES:ReadonlySet<StructureKind>=new Set(['power-switch','spike-trap','ied-high-explosive','ied-incendiary','grave','bedroll','double-bedroll','sleeping-spot','double-sleeping-spot','animal-sleeping-spot','crafting-spot','butcher-spot','caravan-packing-spot','horseshoes','hoopstone-ring']);
+const ZERO_FILL_EDIFICES:ReadonlySet<StructureKind>=new Set(['power-switch','spike-trap','ied-high-explosive','ied-incendiary','grave','bedroll','double-bedroll','sleeping-spot','double-sleeping-spot','animal-sleeping-spot','crafting-spot','butcher-spot','marriage-spot','party-spot','caravan-packing-spot','horseshoes','hoopstone-ring']);
 // Frames and all current items/resources are below full fill. Their live
 // occupancy still enters pick/counts; they cannot change a region's type.
 // A future full-fill resource automatically keeps the ephemeral full reader.

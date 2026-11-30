@@ -141,6 +141,8 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'research-bench': def(75, 2800, 'pass-through', {steel:25}),
   'tailor-bench': def(75, 2000, 'pass-through'),
   'electric-tailor-bench': def(75, 2500, 'pass-through', {steel:50,component:2}),
+  'marriage-spot':def(0,0,'standable'),
+  'party-spot':def(0,0,'standable'),
   'caravan-packing-spot':def(0,0,'standable'),
   'crafting-spot': def(0, 0, 'standable'),
   'wood-generator': def(0, 2500, 'pass-through', {steel:100,component:2}),

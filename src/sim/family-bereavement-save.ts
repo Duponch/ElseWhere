@@ -7,11 +7,11 @@ const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof va
 const integer=(value:unknown,lo:number,hi=Number.MAX_SAFE_INTEGER):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=lo&&value<=hi;
 export function validFamilyBereavementShape(value:unknown,version:number,tick:number,civilTick=tick):value is FamilyDeathMemory[]|undefined {
   if(value===undefined)return true;
-  if(version<195||!Array.isArray(value)||!value.length||value.length>5*FAMILY_DEATH_LIMIT)return false;
+  if(version<195||!Array.isArray(value)||!value.length||value.length>(version>=412?6:5)*FAMILY_DEATH_LIMIT)return false;
   const seen=new Set<number>(),counts=new Map<FamilyDeathKind,number>();
   for(const m of value){
     if(!object(m)||Object.keys(m).length!==3+Number(Object.hasOwn(m,'suspendedTicks'))+Number(Object.hasOwn(m,'banishedToDie378'))||Object.keys(m).some(k=>!['otherId','kind','at','suspendedTicks',...(version>=378?['banishedToDie378']:[])].includes(k))||Object.hasOwn(m,'banishedToDie378')&&m.banishedToDie378!==true||!validSuspendedMemory271(m,version,tick,Number(m.at))||!integer(m.otherId,1)||seen.has(m.otherId)
-      ||typeof m.kind!=='string'||!Object.hasOwn(FAMILY_DEATH_LABELS,m.kind)||!integer(m.at,0,civilTick)||memoryExpiry271(m,m.at+FAMILY_DEATH_DURATION)<=Math.max(tick,m.at))return false;
+      ||typeof m.kind!=='string'||!Object.hasOwn(FAMILY_DEATH_LABELS,m.kind)||version<412&&m.kind==='fiance-died'||!integer(m.at,0,civilTick)||memoryExpiry271(m,m.at+FAMILY_DEATH_DURATION)<=Math.max(tick,m.at))return false;
     seen.add(m.otherId);const kind=m.kind as FamilyDeathKind,count=(counts.get(kind)??0)+1;counts.set(kind,count);if(count>FAMILY_DEATH_LIMIT)return false;
   }
   return true;

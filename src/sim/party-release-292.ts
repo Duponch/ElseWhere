@@ -7,16 +7,22 @@ export function preparePartyRelease292(world:World,ids:ReadonlySet<number>,optio
  const state=world.party292,active=state?.active,at=world.tick,version=world.schemaVersion,before=world.pawns,beforeEvents=world.events,writes:MapRemovalWrite259[]=[],people:Pawn[]=[];
  const put=(object:object,key:string,value:unknown,present=true)=>writes.push({object,key,present,...present?{value}:{}});
  if((Number(version)===292||(Number(version)===293||(Number(version)===294||(Number(version)===295||(Number(version)===296||isCorePhysicalSchema297(Number(version)))))))&&active){
-  const finish=options.finish===true||options.death===true||active.organizerJoined===true&&ids.has(active.organizerId);
+  const wedding=active.wedding412;
+  const finish=options.finish===true||options.death===true||active.organizerJoined===true&&ids.has(active.organizerId)||!!wedding&&ids.has(wedding.partnerId);
   const remaining=active.members.filter(m=>!ids.has(m.pawnId));
   for(const member of active.members){
    if(!finish&&!ids.has(member.pawnId))continue;const pawn=before.find(p=>p.id===member.pawnId);if(!pawn)continue;people.push(pawn);
-   if(finish&&!ids.has(pawn.id)&&pawn.state!=='dead'&&!pawn.health?.death&&pawn.cryptosleepHeldAt271===undefined&&pawn.shipCryptosleepHeldAt277===undefined&&member.presentCore>0){const draft={...pawn,...pawn.partyMemories292?{partyMemories292:pawn.partyMemories292.map(m=>({...m}))}:{}};
+   if(finish&&!wedding&&!ids.has(pawn.id)&&pawn.state!=='dead'&&!pawn.health?.death&&pawn.cryptosleepHeldAt271===undefined&&pawn.shipCryptosleepHeldAt277===undefined&&member.presentCore>0){const draft={...pawn,...pawn.partyMemories292?{partyMemories292:pawn.partyMemories292.map(m=>({...m}))}:{}};
     addPartyMemory292(draft,Math.min(Math.fround(Math.fround(Math.fround(member.presentCore)/Math.fround(active.durationCore))+Math.fround(Math.fround(.5)/Math.fround(8))),1),at);put(pawn,'partyMemories292',draft.partyMemories292);
    }
    const task=pawn.recreation.task;if(task?.activity==='party'&&task.partyStartedAtCore===active.startedAtCore){put(pawn.recreation,'task',null);put(pawn,'path',[]);put(pawn,'planCooldown',0);put(pawn,'needCooldown',0);if(pawn.state==='recreating'||pawn.state==='moving')put(pawn,'state','idle');}
   }
-  if(finish){const next={...state};delete next.active;put(world,'party292',next);put(world,'events',[...beforeEvents,{tick:at,type:'need',message:'La fête se termine.'}].slice(-80));}else if(remaining.length!==active.members.length)put(world,'party292',{...state,active:{...active,members:remaining}});
+  if(finish){
+   const next={...state};delete next.active;
+   if(wedding){if(wedding.priorPartyStartCore===undefined)delete next.lastStartedAtCore;else next.lastStartedAtCore=wedding.priorPartyStartCore;}
+   const message=!wedding?'La fête se termine.':wedding.marriedAtCore===undefined?'Le mariage est reporté.':'La réception de mariage se termine.';
+   put(world,'party292',next);put(world,'events',[...beforeEvents,{tick:at,type:'need',message}].slice(-80));
+  }else if(remaining.length!==active.members.length)put(world,'party292',{...state,active:{...active,members:remaining}});
  }
  const seal=sealRemovalOriginal259({state,people,events:beforeEvents},writes,[]);let used=false;
  const current=()=>!used&&world.tick===at&&world.schemaVersion===version&&world.pawns===before&&world.events===beforeEvents&&world.party292===state&&removalWritesMutable259(writes)&&seal(0);

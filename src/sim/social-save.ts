@@ -5,7 +5,7 @@ import {socialAgeCore383,validSocialStamp383,validSourceMemoryOrdinal383} from '
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,lo:number,hi=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=lo&&v<=hi;
 const interactionKind=(v:unknown,version:number)=>v==='chitchat'||v==='deep-talk'||version>=86&&v==='rapport'||version>=125&&(v==='slight'||v==='insult')||version>=134&&v==='kind-words';
-const lastKind=(v:unknown,version:number)=>interactionKind(v,version)||version>=195&&(v==='romance-attempt'||v==='breakup');
+const lastKind=(v:unknown,version:number)=>interactionKind(v,version)||version>=195&&(v==='romance-attempt'||v==='breakup')||version>=412&&v==='marriage-proposal';
 const memoryKind=(v:unknown,version:number)=>interactionKind(v,version)||version>=125&&(v==='fight-cathartic'||v==='fight-angering')||version>=319&&v==='recruited-me'||version>=343&&v==='crashed-together'||version>=350&&v==='rescued-me';
 const validOffset=(kind:unknown,offset:unknown):boolean=>typeof offset==='number'&&Number.isFinite(offset)&&(
   kind==='slight'?offset<0&&offset>=-6.850000001:

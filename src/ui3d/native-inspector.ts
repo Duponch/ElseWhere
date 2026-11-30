@@ -185,7 +185,7 @@ const capacityHelp: Record<string, string> = {
   breathing: 'La moyenne des poumons est multipliée par l’efficacité du cou et par la moyenne de la cage thoracique et du sternum.',
   bloodFiltration: 'La moyenne des reins est multipliée par l’efficacité du foie.', bloodPumping: 'Le pompage dépend de l’efficacité du cœur.', digestion: 'Le métabolisme dépend de la moyenne de l’estomac et du foie.',
 };
-const relationLabels: Record<string, string> = { parent: 'Parent', child: 'Enfant', sibling: 'Fratrie', lover: 'Partenaire', spouse: 'Conjoint', 'ex-lover': 'Ancien partenaire', 'ex-spouse': 'Ancien conjoint' };
+const relationLabels: Record<string, string> = { parent: 'Parent', child: 'Enfant', sibling: 'Fratrie', lover: 'Partenaire', fiance: 'Fiancé·e', spouse: 'Conjoint', 'ex-lover': 'Ancien partenaire', 'ex-spouse': 'Ancien conjoint' };
 const pct = (value: number) => `${Math.round(value * 100)} %`;
 const signed = (value: number) => `${value > 0 ? '+' : ''}${Number(value.toFixed(1))}`;
 /** Core `MainTabWindow_Inspect.OpenTabType`: no tab open at first; a tab stays

@@ -42,12 +42,12 @@ export function partyHome292(world:World):boolean {
 export const partyCivil292=(p:Pawn):boolean=>isColonist(p)&&!p.prisoner&&!p.visitor&&!p.raid&&!p.podRescue
  &&p.state!=='dead'&&!p.health?.death&&p.cryptosleepHeldAt271===undefined&&p.shipCryptosleepHeldAt277===undefined;
 /** Own-actor predicate: safe at the health/mental boundary without map scans. */
-export function partyCapable292(world:World,p:Pawn,body:BodyAssessment=pawnBody(p),organizer=false):boolean {
- const assignment=assignmentAt(world,p),h=p.health;
+export function partyCapable292(world:World,p:Pawn,body:BodyAssessment=pawnBody(p),organizer=false,respectSchedule=true):boolean {
+ const assignment=respectSchedule?assignmentAt(world,p):undefined,h=p.health;
  return partyCivil292(p)&&!p.draft&&!p.mental?.crisis&&!p.social?.fight&&!p.stun&&!p.shooting&&!p.melee&&!p.flee&&!p.tactics
   &&!p.burning&&!p.bombRefuge&&!p.heatRefuge&&!p.medicalSleep&&!p.collapsePending
   &&p.state!=='downed'&&p.state!=='sleeping'&&p.state!=='resting'&&body.canBeAwake&&body.movingCapable
-  &&p.hunger>0&&p.rest>0&&(assignment==='anything'||assignment==='recreation')
+  &&p.hunger>0&&p.rest>0&&(!respectSchedule||assignment==='anything'||assignment==='recreation')
   &&(!h||medicalBleed(h)<=0&&!fluTendable(h)&&!infectionTargets(h).length&&!immuneDiseaseTargets(h).length)
   &&(!organizer||body.capacities.talking>0&&(!h||h.bloodLoss<=BLOOD_UNIT*.2));
 }

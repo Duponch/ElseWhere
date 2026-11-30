@@ -1,7 +1,7 @@
 // Pure relationship graph: no imports from World, social, health or presentation.
 export const RELATIONSHIP_VERSION = 195;
 export const MAX_RELATIONSHIP_LINKS = 32768; // Local safety cap, not a Core population rule.
-export const RELATIONSHIP_KINDS = ['parent', 'sibling', 'lover', 'spouse', 'ex-lover', 'ex-spouse'] as const;
+export const RELATIONSHIP_KINDS = ['parent', 'sibling', 'lover', 'fiance', 'spouse', 'ex-lover', 'ex-spouse'] as const;
 export type RelationshipKind = typeof RELATIONSHIP_KINDS[number];
 export type RelationshipViewKind = RelationshipKind | 'child';
 export interface RelationshipLink {
@@ -23,12 +23,12 @@ export interface RelationshipPerson {
 }
 export type RelationshipPeople = ReadonlyMap<number, RelationshipPerson>;
 export const RELATIONSHIP_IMPORTANCE: Readonly<Record<RelationshipViewKind, number>> = {
-  parent: 195, child: 190, sibling: 185, lover: 200, spouse: 210, 'ex-lover': 125, 'ex-spouse': 130,
+  parent: 195, child: 190, sibling: 185, lover: 200, fiance: 205, spouse: 210, 'ex-lover': 125, 'ex-spouse': 130,
 };
 export const RELATIONSHIP_OPINION: Readonly<Record<RelationshipViewKind, number>> = {
-  parent: 30, child: 30, sibling: 20, lover: 35, spouse: 30, 'ex-lover': -15, 'ex-spouse': -15,
+  parent: 30, child: 30, sibling: 20, lover: 35, fiance: 35, spouse: 30, 'ex-lover': -15, 'ex-spouse': -15,
 };
-export const FAMILY_DEATH_MOOD = { parent: -8, child: -20, sibling: -14, lover: -16, spouse: -20 } as const;
+export const FAMILY_DEATH_MOOD = { parent: -8, child: -20, sibling: -14, lover: -16, fiance: -18, spouse: -20 } as const;
 export type FamilyDeathRelation = keyof typeof FAMILY_DEATH_MOOD;
 
 export interface RelationshipIndex {
@@ -182,7 +182,7 @@ export function isLivingRelationshipPerson(person?: RelationshipPerson): boolean
 export function livingPartnerId(index: RelationshipIndex, people: RelationshipPeople, personId: number): number | undefined {
   if (!isLivingRelationshipPerson(people.get(personId))) return undefined;
   for (const link of index.links) {
-    if (link.kind !== 'lover' && link.kind !== 'spouse') continue;
+    if (link.kind !== 'lover' && link.kind !== 'fiance' && link.kind !== 'spouse') continue;
     const other = link.aId === personId ? link.bId : link.bId === personId ? link.aId : undefined;
     if (other !== undefined && isLivingRelationshipPerson(people.get(other))) return other;
   }

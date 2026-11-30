@@ -4,7 +4,7 @@ import { TICKS_PER_DAY,type Pawn,type World } from './types.ts';
 import type { RelationshipPeople } from './relationship-state.ts';
 import type { MoodThought } from './mood.ts';
 
-export type RomanceMemoryKind='rebuffed-opinion'|'rebuffed-mood'|'failed-opinion'|'failed-low-opinion-mood'|'breakup-opinion'|'breakup-mood';
+export type RomanceMemoryKind='rebuffed-opinion'|'rebuffed-mood'|'failed-opinion'|'failed-low-opinion-mood'|'breakup-opinion'|'breakup-mood'|'newlywed'|'wedding-guest';
 export interface RomanceMemory {otherId:number;kind:RomanceMemoryKind;at:number;suspendedTicks?:number}
 export type RomanceOpinionKind='rebuffed-opinion'|'failed-opinion'|'breakup-opinion';
 export const ROMANCE_MEMORY_DEFINITIONS=Object.freeze({
@@ -13,11 +13,13 @@ export const ROMANCE_MEMORY_DEFINITIONS=Object.freeze({
   'breakup-opinion':{days:60,offset:-50,limit:300,perOther:1,multiplier:.75,label:'M’a quitté'},
   'rebuffed-mood':{days:3,offset:-5,limit:5,perOther:5,multiplier:.9,label:'Tentative repoussée par'},
   'failed-low-opinion-mood':{days:3,offset:-3,limit:5,perOther:5,multiplier:.9,label:'Avance non souhaitée de'},
+  newlywed:{days:30,offset:40,limit:1,perOther:1,multiplier:1,label:'Mariage avec'},
+  'wedding-guest':{days:10,offset:20,limit:10,perOther:10,multiplier:.75,label:'A assisté au mariage de'},
   'breakup-mood':{days:25,offset:-15,limit:2,perOther:2,multiplier:.75,label:'Quitté par'},
 } as const);
-export const ROMANCE_MEMORY_LIMIT=912;
+export const ROMANCE_MEMORY_LIMIT=923;
 const opinionKinds:readonly RomanceOpinionKind[]=['rebuffed-opinion','failed-opinion','breakup-opinion'];
-const moodKinds:readonly RomanceMemoryKind[]=['rebuffed-mood','failed-low-opinion-mood','breakup-mood'];
+const moodKinds:readonly RomanceMemoryKind[]=['rebuffed-mood','failed-low-opinion-mood','breakup-mood','newlywed','wedding-guest'];
 export const romanceMemoryDuration=(kind:RomanceMemoryKind):number=>ROMANCE_MEMORY_DEFINITIONS[kind].days*TICKS_PER_DAY;
 const oldest=(a:RomanceMemory,b:RomanceMemory)=>a.at<b.at||a.at===b.at&&a.otherId<b.otherId?a:b;
 
@@ -80,7 +82,7 @@ export function validRomanceMemoryShape(value:unknown,version:number,tick:number
   const totals=new Map<string,number>(),pairs=new Map<string,number>();
   for(const m of value){
     if(!object(m)||Object.keys(m).length!==(Object.hasOwn(m,'suspendedTicks')?4:3)||Object.keys(m).some(k=>!['otherId','kind','at','suspendedTicks'].includes(k))||!validSuspendedMemory271(m,version,tick,Number(m.at))||!integer(m.otherId,1)
-      ||typeof m.kind!=='string'||!Object.hasOwn(ROMANCE_MEMORY_DEFINITIONS,m.kind)||!integer(m.at,0,civilTick))return false;
+      ||typeof m.kind!=='string'||!Object.hasOwn(ROMANCE_MEMORY_DEFINITIONS,m.kind)||version<412&&(m.kind==='newlywed'||m.kind==='wedding-guest')||!integer(m.at,0,civilTick))return false;
     const kind=m.kind as RomanceMemoryKind,definition=ROMANCE_MEMORY_DEFINITIONS[kind];
     if(memoryExpiry271(m,m.at+romanceMemoryDuration(kind))<=Math.max(tick,m.at))return false;
     const count=(totals.get(kind)??0)+1,key=`${kind}:${m.otherId}`,pairCount=(pairs.get(key)??0)+1;

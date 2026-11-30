@@ -38,7 +38,7 @@ function lyingSleep(world:World,pawn:Pawn,bed?:Structure):Structure|undefined {
 const unoccupiedByOtherTask=(p:Pawn)=>p.jobId===null&&p.haul===null&&p.cooking===null&&p.orders.active===null&&p.recreation.task===null
  &&!p.coupleTask285&&!p.mental?.crisis&&!p.social?.fight&&p.path.length===0
  &&!COUPLE_EXCLUSIVE_FIELDS285.some(key=>key!=='medicalSleep'&&p[key]!==undefined);
-const partners=(world:World,a:Pawn,b:Pawn)=>relationshipIndex(world).kinds(a.id,b.id).some(k=>k==='lover'||k==='spouse');
+const partners=(world:World,a:Pawn,b:Pawn)=>relationshipIndex(world).kinds(a.id,b.id).some(k=>k==='lover'||k==='fiance'||k==='spouse');
 const bled=(p:Pawn)=>p.health?medicalBleed(p.health)>0:false;
 const apply=(writes:readonly MapRemovalWrite259[])=>{for(const w of writes){if(w.present){if(!Reflect.set(w.object,w.key,w.value))throw Error('Admitted couple start write failed');}
  else if(!Reflect.deleteProperty(w.object,w.key))throw Error('Admitted couple start deletion failed');}};

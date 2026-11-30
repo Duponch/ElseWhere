@@ -65,6 +65,14 @@ export function appendResearchTale407(world:World,pawn:Pawn,project:string):void
   root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
 }
 
+export function appendMarriageTale412(world:World,a:Pawn,b:Pawn):void {
+  const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
+  const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
+  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;
+  const tale:Tale407={id,date,def:'Marriage',actors:[a,b].map(p=>({name:p.name,reference:`Pawn_${p.id}`,kind:'Human'}))};
+  root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
+}
+
 export function appendInteraction407(world:World,def:CoreInteraction407,a:Pawn,b:Pawn):void {
   if(world.schemaVersion<407)return;
   const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.playLog.at(-1);

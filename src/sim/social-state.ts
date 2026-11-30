@@ -14,7 +14,7 @@ import {coupleOpinionOffset285,COUPLE_MEMORY_DURATION_285} from './couple-memori
 import {type SocialCoreStamp383,socialStamp383,socialAgeCore383,socialCoreExpiry383,rebaseSocialStamp383} from './social-memory-core-383.ts';
 
 export type SocialKind='chitchat'|'deep-talk'|'rapport'|'kind-words'|'slight'|'insult'|'fight-cathartic'|'fight-angering'|'recruited-me'|'crashed-together'|'rescued-me';
-export type SocialInteractionKind=SocialKind|'romance-attempt'|'breakup';
+export type SocialInteractionKind=SocialKind|'romance-attempt'|'breakup'|'marriage-proposal';
 export type SocialMoodKind383='insult-mood'|'kind-words-mood';
 export interface SocialMemory { otherId:number;kind:SocialKind|SocialMoodKind383;at:number;offset:number;suspendedTicks?:number;core383?:SocialCoreStamp383;sourceMemoryOrdinal383?:number }
 export interface SocialState {
@@ -24,7 +24,7 @@ export interface SocialState {
   fight?:{opponentId:number;startedAt:number};
   memories:SocialMemory[];
 }
-export const SOCIAL_LABELS:Readonly<Record<SocialInteractionKind,string>>=Object.freeze({'chitchat':'Bavardage','deep-talk':'Discussion approfondie',rapport:'Rapprochement','kind-words':'Mots gentils',slight:'Vexation',insult:'Insulte','fight-cathartic':'Bagarre cathartique','fight-angering':'Bagarre rageante','recruited-me':'M’a recruté','crashed-together':'Naufragés ensemble','rescued-me':'M’a secouru','romance-attempt':'Tentative amoureuse',breakup:'Rupture'});
+export const SOCIAL_LABELS:Readonly<Record<SocialInteractionKind,string>>=Object.freeze({'chitchat':'Bavardage','deep-talk':'Discussion approfondie',rapport:'Rapprochement','kind-words':'Mots gentils',slight:'Vexation',insult:'Insulte','fight-cathartic':'Bagarre cathartique','fight-angering':'Bagarre rageante','recruited-me':'M’a recruté','crashed-together':'Naufragés ensemble','rescued-me':'M’a secouru','romance-attempt':'Tentative amoureuse',breakup:'Rupture','marriage-proposal':'Demande en mariage'});
 export const DEEP_TALK_DURATION=20*TICKS_PER_DAY;
 /** Core ThoughtDef RecruitedMe (schema 319): 120 days. */
 export const RECRUITED_ME_DURATION=120*TICKS_PER_DAY;
@@ -86,7 +86,7 @@ function roundPositiveOpinion(n:number):number {const lo=Math.floor(n);return n<
 function roundOpinion(n:number):number {return n<0?-roundPositiveOpinion(-n):roundPositiveOpinion(n);}
 export type OpinionCauseKind=SocialKind|`relation-${RelationshipViewKind}`|`romance-${RomanceOpinionKind}`|'couple-intimacy'|`trait-${string}`;
 export interface OpinionCause {kind:OpinionCauseKind;count:number;value:number;nextChange:number;label:string;description:string}
-const relationLabels:Readonly<Record<RelationshipViewKind,string>>={parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire',spouse:'Conjoint','ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint'};
+const relationLabels:Readonly<Record<RelationshipViewKind,string>>={parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire', fiance:'Fianc??e',spouse:'Conjoint','ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint'};
 export function opinionCauses(pawn:Pawn,otherId:number,tick:number,world?:World):OpinionCause[] {
   tick=memoryReadTick271(pawn,tick);
   const memories=pawn.social?.memories.filter(m=>m.otherId===otherId&&memoryOffset(m,tick)!==0&&!(m.core383&&(m.kind==='chitchat'||m.kind==='deep-talk')&&pawn.traits?.includes('psychopath')))??[];

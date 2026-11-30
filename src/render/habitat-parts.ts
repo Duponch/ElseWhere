@@ -45,6 +45,17 @@ export function habitatParts(world: World): Placement[] {
       });
     };
     switch (kind) {
+      case 'marriage-spot':
+        for(const side of [-.5,.5]){
+          add(side,.018,0,.68,.035,.68,0xe3c4b8);
+          add(side,.039,0,.32,.018,.32,0xc88977);
+        }
+        break;
+      case 'party-spot':
+        add(0,.02,0,.64,.035,.64,0xd5b481);
+        add(0,.04,0,.45,.018,.09,0xb87c58);
+        add(0,.04,0,.09,.018,.45,0xb87c58);
+        break;
       case 'caravan-packing-spot':
         add(0,.026,0,.68,.032,.055,0xc0ad76);
         add(0,.026,0,.055,.032,.68,0xc0ad76);
@@ -140,7 +151,7 @@ export function habitatParts(world: World): Placement[] {
   return parts;
 }
 
-const HABITAT_KINDS = new Set(['caravan-packing-spot','pod-launcher','transport-pod',
+const HABITAT_KINDS = new Set(['marriage-spot','party-spot','caravan-packing-spot','pod-launcher','transport-pod',
   'shelf','small-shelf','bookcase','small-bookcase',
   'dining-chair', 'armchair', 'couch', 'end-table', 'dresser', 'table-square', 'table-long', 'table-large', 'flower-pot',
 ]);

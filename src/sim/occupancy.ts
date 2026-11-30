@@ -98,6 +98,8 @@ export const OCCUPANCY = Object.freeze({
   'electric-tailor-bench':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'sleeping-spot':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
   'animal-sleeping-spot':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
+  'marriage-spot':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
+  'party-spot':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'caravan-packing-spot':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'crafting-spot':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'build-roof': Object.freeze({clearItems:false,items:true,zones:true,store:true}),

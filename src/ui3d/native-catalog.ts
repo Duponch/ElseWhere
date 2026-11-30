@@ -59,6 +59,8 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   {id:'animal-flap',title:'Chatière',hint:'25 tissu ou cuir · porte ouvrable par le bétail',key:'',category:'structure'},
   {id:'uranium-slug-turret',title:'Tourelle à uranium',hint:'2 × 2 · 150 W · canon à recharger avec de l’uranium',key:'',category:'structure'},
   {id:'autocannon-turret',title:'Tourelle autocanon',hint:'2 × 2 · 150 W · canon à recharger avec de l’acier',key:'',category:'structure'},
+  {id:'marriage-spot',title:'Lieu de mariage',hint:'Les fiancés se retrouvent ici pour la cérémonie.',key:'',category:'structure'},
+  {id:'party-spot',title:'Lieu de fête',hint:'Les colons se rassemblent ici pour faire la fête.',key:'',category:'structure'},
   {id:'caravan-packing-spot',title:'Point d’attache de caravane',hint:'Rassemblement des voyageurs et du bétail',key:'',category:'structure'},
   {id:'pod-launcher',title:'Lanceur de capsules',hint:'50 acier · 1 composant · chimiocarburant',key:'',category:'structure'},
   {id:'transport-pod',title:'Capsule de transport',hint:'60 acier · 1 composant · port de ravitaillement',key:'',category:'structure'},

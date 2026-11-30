@@ -55,7 +55,7 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  Ship_ComputerCore:b('ship-computer',2,2),Ship_Reactor:b('ship-reactor',6,7),
  Ship_Engine:b('ship-engine',3,4),Ship_SensorCluster:b('ship-sensors',2,2),
  TransportPod:b('transport-pod'),PodLauncher:b('pod-launcher',1,2),CaravanPackingSpot:b('caravan-packing-spot'),
- MarriageSpot:x('Lieu de mariage : absent.'),PartySpot:x('Lieu de fête : absent (la fête utilise la place de rassemblement).'),EggBox:b('egg-box'),
+ MarriageSpot:b('marriage-spot',2,1),PartySpot:b('party-spot'),EggBox:b('egg-box'),
  ShipChunk:b('ship-chunk',2,2),Column:b('column'),Urn:b('urn'),
  SteleLarge:b('stele-large',2,2),SteleGrand:b('stele-grand',3,3),
  AncientConcreteBarrier:b('ancient-road-barrier'),AncientLamppost:b('ancient-road-lamp'),

@@ -33,7 +33,7 @@ export interface StartingPawnsConfiguration {
 
 const TEAM_SKILLS: readonly BackgroundSkillId[] = ['shooting','melee','construction','mining','cooking','plants','medicine','intellectual'];
 const RELATION_LABELS: Readonly<Record<RelationshipViewKind,string>> = {
-  parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire',spouse:'Conjoint',
+  parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire', fiance:'Fianc??e',spouse:'Conjoint',
   'ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint',
 };
 const SKILL_DESCRIPTIONS: Readonly<Record<BackgroundSkillId,string>> = {
