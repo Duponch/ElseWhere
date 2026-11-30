@@ -1,3 +1,4 @@
+import {harvestOrgan405} from './surgery-anatomy.ts';
 import {medicalModel} from './body-model.ts';
 import { BODY_PARTS,HUMAN_BODY,BODY_INDEX,BODY_COVERAGE,type BodyPartId } from './body-definition.ts';
 import { HP_UNIT,isWithinPart } from './injury-rules.ts';
@@ -5,7 +6,7 @@ import { partMissing,remainingPartHealth,reconcileMedicalDeath } from './injury-
 import type { MedicalRecord,MedicalRandom } from './injury-types.ts';
 import { applySurgeryDamage,checkedSurgeryRandom,type SurgeryDamageHit,type SurgeryDamageKind } from './surgery-damage.ts';
 
-export type SurgeryOutcomeKind='success'|'minor'|'catastrophic'|'ridiculous';
+export type SurgeryOutcomeKind='success'|'minor'|'catastrophic'|'ridiculous'|'fatal';
 export interface SurgeryOutcome {kind:SurgeryOutcomeKind;record:MedicalRecord;hits:SurgeryDamageHit[]}
 /** Derived from Core BodyPartTagDef.vital, not local armor groups. Paired
  * lungs/kidneys remain protected even while their other member functions. */
@@ -36,13 +37,18 @@ export function surgeryProtectedDamage(record:MedicalRecord,part:BodyPartId,dama
 /** Caller awards actual-work XP and revalidates all physical guards first.
  * A successful result leaves anatomy untouched for amputateSurgicalLimb.
  * Failure operates on a clone, with one explicit authoritative random stream. */
-export function resolveSurgeryOutcome(record:MedicalRecord,part:BodyPartId,chance:number,random:MedicalRandom,options:{allowMissingPart?:true;nativeScratch382?:boolean}={}):SurgeryOutcome {
+export function resolveSurgeryOutcome(record:MedicalRecord,part:BodyPartId,chance:number,random:MedicalRandom,options:{allowMissingPart?:true;nativeScratch382?:boolean;deathChance?:number}={}):SurgeryOutcome {
   const missing=partMissing(record,part),parent=BODY_PARTS[part]?.parent;
   const allowedMissing=options.allowMissingPart&&record.missing.some(m=>m.part===part)&&parent&&!partMissing(record,parent);
   if(record.body!==undefined||record.death||!BODY_PARTS[part]||BODY_PARTS[part].conceptual||missing&&!allowedMissing||!Number.isFinite(chance)||chance<0||chance>.98)throw new RangeError('Invalid surgery outcome');
   const draw=()=>checkedSurgeryRandom(random),next=structuredClone(record);reconcileMedicalDeath(next);
   if(next.death)throw new RangeError('Invalid surgery outcome');
   if(draw()<chance)return {kind:'success',record:next,hits:[]};
+  if(part==='heart'&&options.deathChance&&draw()<options.deathChance){
+    harvestOrgan405(next,part);
+    reconcileMedicalDeath(next);
+    return {kind:'fatal',record:next,hits:[]};
+  }
   // Dedicated death chance is zero for RemoveBodyPart; local RNG does not draw
   // a ticket for this impossible branch or absent Biotech outcomes.
   const kind:SurgeryOutcomeKind=draw()<.45?'catastrophic':draw()<.05?'ridiculous':'minor';

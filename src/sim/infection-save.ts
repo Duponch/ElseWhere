@@ -12,7 +12,7 @@ export function validInfections(record:MedicalRecord,model:BodyModel,allowed:boo
   const now=record.tick*10;
   for(const wound of record.injuries){
     const risk:unknown=wound.infection;if(risk===undefined)continue;
-    if(!allowed||!object(risk)||!keys(risk,['dueCore','roomFactor'])||!['cut','crush','gunshot','bite',...(allowBurn?['burn']:[]),...(allowStab&&version>=226?['stab']:[]),...(version>=402?['shredded']:[])].includes(wound.kind)
+    if(!allowed||!object(risk)||!keys(risk,['dueCore','roomFactor'])||!['cut','crush','gunshot','bite',...(allowBurn?['burn']:[]),...(allowStab&&version>=226?['stab']:[]),...(version>=382?['scratch']:[]),...(version>=402?['shredded']:[])].includes(wound.kind)
       ||injuryPartRules(model)[wound.part].solid||!integer(risk.dueCore,record.death?1:now+1,wound.bornAt*10+45000)
       ||!integer(risk.roomFactor,200,1000)||wound.tended===undefined&&risk.roomFactor!==1000)return false;
     // Merging refreshes bornAt without renewing the existing exposure.

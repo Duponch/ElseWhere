@@ -1,3 +1,4 @@
+import {MEDICAL_ITEMS_405,MEDICAL_PARTS_405} from './medical-parts-405.ts';
 import {MORTAR_SHELLS_404,SPECIALIZED_SHELLS_404} from './mortar-shells-404.ts';
 import {NEOLITHIC_WEAPONS_403,neolithicWeapon403} from './neolithic-weapons-403.ts';
 import {BREACH_AXES_402,breachAxeValue402,breachAxeStuff402} from './breach-axe-402.ts';
@@ -47,6 +48,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   novel:gear(160,60,false),
   textbook:gear(160,60,false),
   schematic:gear(150,60,false),
+  ...Object.fromEntries(MEDICAL_ITEMS_405.map(item=>[item,value(MEDICAL_PARTS_405[item].market,false,{healthAffectsPrice:true,maxHitPoints:50})])),
   'prosthetic-arm':value(258,false,{healthAffectsPrice:true,maxHitPoints:50}),
   'prosthetic-leg':value(258,false,{healthAffectsPrice:true,maxHitPoints:50}),
   'bionic-leg':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-eye':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-heart':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),

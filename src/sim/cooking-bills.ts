@@ -15,7 +15,7 @@ import {isSchema273OrLater,isSchema278OrLater,isSchema283OrLater} from './schema
 import {validBillWorkerPolicy283} from './bill-worker-rules-283.ts';
 import {validBillReservePauseState289} from './bill-pause-rules-289.ts';
 import {isApparelCountRecipe278,newApparelCountFilter278,validApparelCountFilter278,countedApparelProducts278} from './apparel-count-278.ts';
-import {isBionicRecipe383,isProstheticRecipe273} from './prosthetic-content-273.ts';
+import {isProstheticRecipe273,prostheticRecipeAvailable273} from './prosthetic-content-273.ts';
 import {isSchema272OrLater,isSchema269OrLater,isSchema270OrLater} from './schema-compatibility-257.ts';
 import {isSpearItem272} from './spear-content-272.ts';
 import {isLongswordItem270} from './longsword-content-270.ts';
@@ -58,7 +58,7 @@ export function newCookingBill(id:number,recipe:ProductionRecipe='simple-meal',v
     ...(isSchema278OrLater(version)&&isApparelCountRecipe278(recipe)?{apparelCount:newApparelCountFilter278(version)}:{})};
 }
 export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-meal',version:number=SCHEMA_VERSION):value is BillSettings {
-  if(isProstheticRecipe273(recipe)&&(!isSchema273OrLater(version)||isBionicRecipe383(recipe)&&version<383))return false;
+  if(isProstheticRecipe273(recipe)&&!prostheticRecipeAvailable273(recipe,version))return false;
   if(isSmithingRecipe267(recipe)&&!smithingRecipeAvailable267(recipe,version)||recipe==='smelt-apparel'&&!isSchema267OrLater(version))return false;
   if(recipe==='brew-wort'&&version<265)return false;
   if(recipe==='smelt-slag'&&version<256)return false;

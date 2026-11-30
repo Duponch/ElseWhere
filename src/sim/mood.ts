@@ -28,6 +28,7 @@ import { colonistMoodOffset } from './game-profile.ts';
 import { APPAREL,apparelInsulation,type ApparelItem } from './apparel-rules.ts';
 import { deadMansApparelThought351,isStrip351 } from './strip-state-351.ts';
 import { pawnBody } from './health-rules.ts';
+import {hasMedicalImplant405} from './artificial-parts-rules.ts';
 import { medicalPain } from './injury-state.ts';
 import { insultMoodMemories,kindWordsMoodMemories } from './social-state.ts';
 import { bereavementThoughtsAt,expireBereavement } from './bereavement.ts';
@@ -156,6 +157,7 @@ export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly M
   if(pawn.state==='dead')return [];
   const expectation=c.expectation;
   const thoughts:MoodThought[]=[expectation?expectationThoughts.get(expectation.id)!:camp,...roomMoodThoughtsAt(pawn,c.tick),...hiveDefeatThoughts256(pawn,c.tick),...alcoholThoughts265(pawn),...coreDrugThoughts395(pawn.health?.drugs395)];
+  if(hasMedicalImplant405(pawn.health,'joywire'))thoughts.push({id:'joywire',label:'Fil de joie',offset:30,kind:'situation',description:'L’implant stimule le plaisir en permanence.'});
   if((c.schemaVersion??0)>=392&&!c.despawned313){const desire=chemicalDesireThought392(pawn);if(desire)thoughts.push(desire);}
   if(pawn.health?.ambrosia382){const t=ambrosiaThought382(pawn);if(t)thoughts.push(t);const withdrawal=ambrosiaWithdrawalThought383(pawn);if(withdrawal)thoughts.push(withdrawal);}
   if(pawn.bereavement)thoughts.push(...bereavementThoughtsAt(pawn,c.tick,c.people));

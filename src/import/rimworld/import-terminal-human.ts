@@ -48,12 +48,12 @@ export function importTerminalHumanMedical(ctx:ImportContext,p:Pawn,node:XmlNode
  const prosthesisRoots=eligible.filter(h=>h.attrs?.Class==='Hediff_AddedPart').flatMap(h=>{const part=partOf(h),m=lookup(ADDED_PART_MAP,text(h,'def')??'');return part&&m&&!isDropped(m)?[part]:[];});
  // Adopt prior implants before terminal amputations/wounds can make the
  // provisional clinical record lethal. Preserve the actual historical birth.
- for(const h of eligible.filter(h=>h.attrs?.Class==='Hediff_AddedPart')){
+ for(const h of eligible.filter(h=>h.attrs?.Class==='Hediff_AddedPart'||h.attrs?.Class==='Hediff_Implant'&&['Joywire','Painstopper'].includes(text(h,'def')??''))){
   const def=text(h,'def')??'',part=partOf(h),m=lookup(ADDED_PART_MAP,def);
   if(!part||!m||isDropped(m)||!tryEdit(d=>{
    if(['peg-leg','wooden-foot','wooden-hand'].includes(m.to)&&!d.missing.some(x=>x.part===part))d.missing.push({part,bornAt:born(h)!,tended:true});
    if(!installArtificialPart(d,part,m.to))return false;
-   const entry=d.artificialParts?.find(a=>a.part===part);if(entry)entry.installedAt=born(h)!;
+   const entry=d.artificialParts?.find(a=>a.part===part&&a.kind===m.to);if(entry)entry.installedAt=born(h)!;
    for(const marker of d.missing)if(marker.nonFresh&&BODY_PARTS[marker.part]?.parent===part)marker.bornAt=born(h)!;
    return true;
   }))notes.def('health',def,'dropped',undefined,'Prothèse terminale non représentable.');

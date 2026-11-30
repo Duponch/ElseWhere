@@ -18,9 +18,15 @@ export const isMoodPool350=(version:unknown):boolean=>Number(version)>=MOOD_POOL
  * - BondedAnimalDied / BondedAnimalLost: -8, 20 days, stack 5, one per animal.
  * A memory of the last three kinds names its other pawn (otherId); Core puts
  * each other pawn in its own mood group, so they add up at full value. */
-export type MoodPoolMemoryKind350='sleep-disturbed'|'nuzzled'|'released-prisoner'|'bonded-animal-died'|'bonded-animal-lost'|'bonded-animal-released'|'colonist-banished'|'colonist-banished-to-die';
+export type MoodPoolMemoryKind350='my-organ-harvested'|'colonist-organ-harvested'|'guest-organ-harvested'|'harvested-organ-bloodlust'|'colonist-harvested-to-death'|'guest-harvested-to-death'|'sleep-disturbed'|'nuzzled'|'released-prisoner'|'bonded-animal-died'|'bonded-animal-lost'|'bonded-animal-released'|'colonist-banished'|'colonist-banished-to-die';
 interface MoodPoolMemoryDef350 {readonly label:string;readonly offset:number;readonly duration:number;readonly stack:number;readonly multiplier:number;readonly perOther:boolean;readonly description:string}
 export const MOOD_POOL_MEMORIES_350:Readonly<Record<MoodPoolMemoryKind350,MoodPoolMemoryDef350>>=Object.freeze({
+ 'my-organ-harvested':{label:'On m’a prélevé un organe',offset:-30,duration:48000,stack:5,multiplier:.75,perOther:false,description:'Un de mes organes naturels a été prélevé.'},
+ 'colonist-organ-harvested':{label:'Organe prélevé sur un colon',offset:-5,duration:48000,stack:5,multiplier:.75,perOther:false,description:'Un colon a subi un prélèvement.'},
+ 'guest-organ-harvested':{label:'Organe prélevé sur un captif',offset:-5,duration:48000,stack:5,multiplier:.75,perOther:false,description:'Une personne sous la garde de la colonie a subi un prélèvement.'},
+ 'harvested-organ-bloodlust':{label:'A prélevé un organe',offset:4,duration:24000,stack:1,multiplier:.75,perOther:false,description:'La soif de sang rend ce prélèvement gratifiant.'},
+ 'colonist-harvested-to-death':{label:'Colon tué par un prélèvement',offset:-6,duration:36000,stack:5,multiplier:.75,perOther:false,description:'Une opération a tué un membre de la colonie.'},
+ 'guest-harvested-to-death':{label:'Captif tué par un prélèvement',offset:-6,duration:36000,stack:5,multiplier:.75,perOther:false,description:'Une opération a tué une personne sous la garde de la colonie.'},
  'sleep-disturbed':Object.freeze({label:'Sommeil perturbé',offset:-1,duration:6000,stack:3,multiplier:1,perOther:false,description:'Quelqu’un est passé tout près pendant le sommeil. Une chambre individuelle l’éviterait. Un jour, trois au plus.'}),
  nuzzled:Object.freeze({label:'Câlin d’un animal',offset:4,duration:6000,stack:3,multiplier:.5,perOther:false,description:'Un animal de la colonie est venu se frotter contre moi. Un jour, trois au plus, chaque câlin suivant compte à moitié.'}),
  'released-prisoner':Object.freeze({label:'Prisonnier libéré',offset:2,duration:36000,stack:5,multiplier:1,perOther:true,description:'La colonie a libéré un prisonnier en bonne santé. Six jours, cinq prisonniers au plus.'}),
@@ -36,7 +42,7 @@ export const MOOD_POOL_MEMORIES_350:Readonly<Record<MoodPoolMemoryKind350,MoodPo
 const KINDS=Object.keys(MOOD_POOL_MEMORIES_350) as MoodPoolMemoryKind350[];
 export const isMoodPoolMemory350=(kind:unknown):kind is MoodPoolMemoryKind350=>typeof kind==='string'&&(KINDS as string[]).includes(kind);
 /** A pool kind added after 350 is refused in an older save. */
-export const moodPoolKindInVersion=(kind:MoodPoolMemoryKind350,version:number):boolean=>kind==='colonist-banished'||kind==='colonist-banished-to-die'?version>=378:kind!=='bonded-animal-released'||version>=364;
+export const moodPoolKindInVersion=(kind:MoodPoolMemoryKind350,version:number):boolean=>kind.includes('harvested')?version>=405:kind==='colonist-banished'||kind==='colonist-banished-to-die'?version>=378:kind!=='bonded-animal-released'||version>=364;
 
 /** MemoryThoughtHandler.TryGainMemory: a full stack renews its oldest entry
  * (Thought_Memory.TryMergeWithExistingMemory); a per-other memory replaces
@@ -59,9 +65,15 @@ export function gainMoodPoolMemory350(p:Pawn,kind:MoodPoolMemoryKind350,tick:num
 /** ThoughtHandler.MoodOffsetOfGroup: average offset × Σ multiplier^i; per-other
  * memories are separate groups, each at full value. */
 export function moodPoolMemoryThoughts350(memories:readonly RoomMemory[],tick:number):MoodThought[] {
- const thoughts:MoodThought[]=[];
+ const thoughts:MoodThought[]=[],groups=new Map<MoodPoolMemoryKind350,RoomMemory[]>();
+ for(const memory of memories){
+  if(!isMoodPoolMemory350(memory.kind)||memoryExpiry271(memory,memory.expiresAt)<=tick)continue;
+  const group=groups.get(memory.kind);
+  if(group)group.push(memory);else groups.set(memory.kind,[memory]);
+ }
+ if(!groups.size)return thoughts;
  for(const kind of KINDS){
-  const active=memories.filter(m=>m.kind===kind&&memoryExpiry271(m,m.expiresAt)>tick);if(!active.length)continue;
+  const active=groups.get(kind);if(!active)continue;
   const def=MOOD_POOL_MEMORIES_350[kind];let sum=0,factor=1;
   for(let i=0;i<active.length;i++){sum+=factor;factor*=def.perOther?1:def.multiplier;}
   thoughts.push({id:`mood350-${kind}`,label:active.length>1?`${def.label} ×${active.length}`:def.label,offset:def.offset*sum,kind:'memory',

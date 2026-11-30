@@ -8,7 +8,8 @@ import { workPriority } from './work-types.ts';
 import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
 import { surgeryRequestReason,medicalSurgerySpeed,surgerySuccessChance,surgeryBaseXp } from './surgery-rules.ts';
 import { useInspiration360 } from './inspirations-360.ts';
-import { ARTIFICIAL_PARTS,installArtificialPart } from './artificial-parts.ts';
+import {isBrainImplant405,organForSite405} from './medical-parts-405.ts';
+import { ARTIFICIAL_PARTS,cleanNaturalOrgan405,installArtificialPart } from './artificial-parts.ts';
 import {artificialPartAvailable273} from './artificial-parts-rules.ts';
 import {isProstheticItem273} from './prosthetic-content-273.ts';
 import {isFreeSurgeryDoctor280} from './prisoner-surgery-rules-280.ts';
@@ -81,7 +82,7 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
   if(!task.consumedMedicine){
     const item=implantIngredientsReady(w,d,p,task);
     if(!item||!canAdministerAnesthetic(p.health!)){release(w,d);return;}
-    if(isProstheticItem273(task.implant)&&!planArtificialRestitution273(w,p,task.part,task.ingredients)){reportRestitutionBlocked273(w,p,context);release(w,d);return;}
+    if(isProstheticItem273(task.implant)&&!isBrainImplant405(task.implant)&&!planArtificialRestitution273(w,p,task.part,task.ingredients,w.schemaVersion>=405)){reportRestitutionBlocked273(w,p,context);release(w,d);return;}
     // Clinical, ownership and capacity guards precede the anesthesia draw.
     // Historical wood consumes its full ledger here; industrial inputs retain
     // the actual piece and second dose until the final recipe toil.
@@ -92,7 +93,7 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
     context.event(`${d.name} anesthésie ${p.name} et commence la pose de la prothèse.`);
   }
   const gained=10*medicalSurgerySpeed(d,doctorGlow()),finishing=task.progress+gained>=ARTIFICIAL_PARTS[task.implant].work;
-  const restitution=isProstheticItem273(task.implant)&&finishing?planArtificialRestitution273(w,p,task.part,task.ingredients):[];
+  const restitution=isProstheticItem273(task.implant)&&!isBrainImplant405(task.implant)&&finishing?planArtificialRestitution273(w,p,task.part,task.ingredients,w.schemaVersion>=405):[];
   // Local transactional adaptation: prove every return before final dose/piece
   // consumption, outcome RNG or anatomy. A blocked finish retains valid work.
   if(!restitution){reportRestitutionBlocked273(w,p,context);return;}
@@ -103,7 +104,7 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
   const bed=structureById(w,task.bedId)!;
   const capture=captureCleanliness(w);
   const chance=surgerySuccessChance({doctor:d,medicine:task.consumedMedicine,bedQuality:bed.quality,bedSurgeryFactor:bedSurgeryFactor(bed,w),recipeFactor:1,patientGlow:patientGlow(bed),roomCleanliness:capture.cleanliness(bed),outdoors:surgeryOutdoors(w,bed,capture),inspired:useInspiration360(w,d,'surgery')});
-  const outcome=resolveSurgeryOutcome(p.health!,task.part,chance,()=>healthRandom(w),{allowMissingPart:true,nativeScratch382:w.schemaVersion>=382});
+  const outcome=resolveSurgeryOutcome(p.health!,task.part,chance,()=>healthRandom(w),{allowMissingPart:true,nativeScratch382:w.schemaVersion>=382,...task.implant==='heart'||task.implant==='simple-prosthetic-heart'?{deathChance:.25}:{}});
   p.health=outcome.record;
   const success=outcome.kind==='success'&&installArtificialPart(p.health,task.part,task.implant);
   if(success)commitArtificialRestitution273(w,restitution);
@@ -115,15 +116,18 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
 /** Preflight every displaced added root together, before any random/physical
  * commit. Each returned root becomes a fresh Thing, never the old input ID.
  * Existing connected Near placement is retained; no teleport through walls. */
-export function planArtificialRestitution273(w:World,p:Pawn,part:import('./body-definition.ts').BodyPartId,ingredients:readonly import('./surgery-state.ts').SurgicalIngredient[]=[]):MaterialPile[]|null {
- const removed=p.health?.artificialParts?.filter(old=>isWithinPart(old.part,part))??[];
- if(!removed.length)return [];
- if(!isSchema273OrLater(w.schemaVersion)||!Number.isSafeInteger(w.nextId+removed.length))return null;
+export function planArtificialRestitution273(w:World,p:Pawn,part:import('./body-definition.ts').BodyPartId,ingredients:readonly import('./surgery-state.ts').SurgicalIngredient[]=[],includeNatural=false,onlyKind?:import('./artificial-parts-types.ts').ArtificialPartKind):MaterialPile[]|null {
+ const removed=p.health?.artificialParts?.filter(old=>isWithinPart(old.part,part)&&(!onlyKind||old.kind===onlyKind))??[];
+ const items=removed.map(old=>isProstheticItem273(old.kind)?old.kind:'wood' as const);
+ const organ=includeNatural&&organForSite405(part);
+ if(organ&&p.health&&cleanNaturalOrgan405(p.health,part))items.push(organ);
+ if(!items.length)return [];
+ if(!isSchema273OrLater(w.schemaVersion)||!Number.isSafeInteger(w.nextId+items.length))return null;
  const consumed=new Map<number,number>();
  for(const i of ingredients){const q=w.piles.find(q=>q.id===i.pileId);if(i.stage!=='placed'||!q||q.item!==i.item||q.owner.type!=='ground'||q.owner.x!==i.cell.x||q.owner.z!==i.cell.z||!Number.isSafeInteger(i.quantity)||i.quantity<1)return null;consumed.set(q.id,(consumed.get(q.id)??0)+i.quantity);if(consumed.get(q.id)!>q.quantity)return null;}
  const shadow={...w,piles:w.piles.flatMap(q=>{const used=consumed.get(q.id)??0;return used===q.quantity?[]:used?[{...q,quantity:q.quantity-used}]:[q];})},result:MaterialPile[]=[],cells=nearbyGround(w,p);
- for(const old of removed){
-  const item=isProstheticItem273(old.kind)?old.kind:'wood',cell=cells.find(c=>{const occupied=groundPile(shadow,c);return (!occupied||item==='wood'&&occupied.item==='wood')&&groundCapacity(shadow,c,item)>=1;});
+ for(const item of items){
+  const cell=cells.find(c=>{const occupied=groundPile(shadow,c);return (!occupied||item==='wood'&&occupied.item==='wood')&&groundCapacity(shadow,c,item)>=1;});
   if(!cell)return null;
   const pile:MaterialPile={id:w.nextId+result.length,item,kind:item==='wood'?'wood':'prosthesis',quantity:1,owner:{type:'ground',...cell}};
   result.push(pile);const target=groundPile(shadow,cell);

@@ -1,5 +1,5 @@
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
-import {isBionicRecipe383,prostheticRequirements383,isProstheticRecipe273,prostheticWorkTicks383,PROSTHETIC_MATERIALS_383} from './prosthetic-content-273.ts';
+import {prostheticRecipeAvailable273,prostheticRequirements383,isProstheticRecipe273,prostheticWorkTicks383,PROSTHETIC_MATERIALS_383} from './prosthetic-content-273.ts';
 import type {World} from './types.ts';
 const materials=PROSTHETIC_MATERIALS_383;
 type ProstheticMaterial273=typeof materials[number];
@@ -11,7 +11,7 @@ export function validProstheticWorkShape273(p:Record<string,unknown>,version:num
   if(p.item!=='unfinished-prosthetic')return !Object.hasOwn(p,'prostheticWork273');
   const work=p.prostheticWork273,owner=p.owner;
   if(['unfinished','gunWork','flakWork','componentWork','artWork','smithingWork','apparel','weapon','egg','humanCorpse','mechCorpse'].some(k=>Object.hasOwn(p,k)))return false;
-  if(!isSchema273OrLater(version)||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!['ground','pawn','inventory'].includes(String(owner.type))||!closed(work,['recipe','authorId','progress','parts','billId'])||!['recipe','authorId','progress','parts'].every(k=>Object.hasOwn(work,k))||!isProstheticRecipe273(work.recipe)||isBionicRecipe383(work.recipe)&&version<383)return false;
+  if(!isSchema273OrLater(version)||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!['ground','pawn','inventory'].includes(String(owner.type))||!closed(work,['recipe','authorId','progress','parts','billId'])||!['recipe','authorId','progress','parts'].every(k=>Object.hasOwn(work,k))||!prostheticRecipeAvailable273(work.recipe,version))return false;
   const recipe=work.recipe,required=prostheticRequirements383(recipe);
   if(!integer(work.authorId,1)||!integer(work.progress,0,prostheticWorkTicks383(recipe)*10000)||Object.hasOwn(work,'billId')&&!integer(work.billId,1)||!Array.isArray(work.parts)||work.parts.length<2||work.parts.length>44||Object.keys(work.parts).length!==work.parts.length)return false;
   const totals={steel:0,component:0,plasteel:0,'advanced-component':0};

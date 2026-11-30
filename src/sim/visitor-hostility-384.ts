@@ -18,14 +18,14 @@ function visitorRelation(w:World,p:Pawn){
 export function visitorHostile384(w:World,p:Pawn):boolean {
  return w.schemaVersion>=384&&!!p.visitor&&(visitorRelation(w,p)?.relation.kind==='hostile'||(w.schemaVersion<389||!w.worldFactions)&&!!groupOf(w,p)?.hostile);
 }
-function affectVisitor384(w:World,p:Pawn,requested:(before:number)=>number,reason:string):void {
+function affectVisitor384(w:World,p:Pawn,requested:(before:number)=>number,reason:string,allowHostile=false):void {
  const owner=visitorRelation(w,p);if(!owner)return;
- const {faction,relation}=owner;if(faction.hidden||faction.lifecycle259?.temporary||faction.lifecycle259?.defeated||relation.kind==='hostile')return;
+ const {faction,relation}=owner;if(faction.hidden||faction.lifecycle259?.temporary||faction.lifecycle259?.defeated||!allowHostile&&relation.kind==='hostile')return;
  const natural=worldNaturalGoodwill274(faction);if(natural===undefined)return;
  const change=worldGoodwillChange274(relation.goodwill,relation.kind,natural,requested(relation.goodwill));
  if(!change||change.goodwillAfter===relation.goodwill)return;
- const before=relation.goodwill;relation.goodwill=change.goodwillAfter;relation.kind=change.kindAfter;
- if(w.schemaVersion>=389&&relation.kind==='hostile'){
+ const before=relation.goodwill,previous=relation.kind;relation.goodwill=change.goodwillAfter;relation.kind=change.kindAfter;
+ if(w.schemaVersion>=389&&relation.kind==='hostile'&&(!allowHostile||previous!=='hostile')){
    journalLetter352(w,'negative',`${faction.name} devient hostile`,actors352([p.id]));
    for(const member of w.pawns){
      if(member.visitor&&member.worldAffiliation259?.factionId===faction.id&&!groupOf(w,member)?.hostile)visitorGroupDanger(w,member,'hostile');
@@ -34,6 +34,9 @@ function affectVisitor384(w:World,p:Pawn,requested:(before:number)=>number,reaso
  }
  w.events.push({tick:w.tick,type:'command',message:`Relations avec ${faction.name} : ${before} → ${relation.goodwill} (${reason}).`});
  if(w.events.length>80)w.events.splice(0,w.events.length-80);
+}
+export function notifyOrganViolation405(w:World,patient:Pawn):void {
+ if(w.schemaVersion>=405)affectVisitor384(w,patient,()=>-70,'prélèvement d’organe',true);
 }
 /** Core Pawn.CheckAcceptArrest notifies the home faction before the roll;
  * GuestTracker.CapturedBy does so on actual detention, including Capture. */

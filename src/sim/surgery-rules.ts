@@ -10,6 +10,8 @@ import { MEDICINES,type MedicineItem } from './medicine-rules.ts';
 import { XP_SCALE } from './skills.ts';
 import { SURGICAL_LIMBS,isSurgicalLimb } from './surgery-anatomy.ts';
 import type { Pawn } from './types.ts';
+import {isMedicalPart405,organForSite405,type OrganSite405} from './medical-parts-405.ts';
+import {prisonBreakActive} from './prison-break-state.ts';
 import {artificialPartAvailable273} from './artificial-parts-rules.ts';
 import { artificialPartInstallReason,artificialPartRemovalReason273 } from './artificial-parts.ts';
 import type { ArtificialPartKind } from './artificial-parts-types.ts';
@@ -21,8 +23,19 @@ import {isTherapeuticCaptiveSurgery280} from './prisoner-surgery-rules-280.ts';
 export const SURGERY_PARTS=SURGICAL_LIMBS;
 export const SURGERY_WORK=2000;
 export const surgeryBaseXp=(workedCoreTicks:number):number=>Math.round(workedCoreTicks*.1*16*XP_SCALE);
-export interface SurgeryPatientOptions {version?:number;allowAnesthetic?:true;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind}
+export interface SurgeryPatientOptions {version?:number;allowAnesthetic?:true;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true}
+export const surgeryWorkFor405=(remove:ArtificialPartKind|undefined):number=>remove==='painstopper'?2500:SURGERY_WORK;
+const secureCaptive405=(patient:Pawn)=>!!patient.prisoner&&!patient.prisoner.escape&&!prisonBreakActive(patient)&&patient.prisoner.releasedAt===undefined;
+function harvestRequestReason405(patient:Pawn,part:unknown,options:SurgeryPatientOptions):string|undefined {
+  if((options.version??SCHEMA_VERSION)<405||!organForSite405(part))return 'Cet organe ne peut pas être prélevé.';
+  if(!secureCaptive405(patient)&&(!isColonist(patient)||patient.prisoner||patient.visitor||patient.raid||patient.podRescue))return 'Le patient doit être un colon ou un captif détenu.';
+  const health=patient.health;
+  if(patient.age&&biologicalYears(patient.age)<3||patient.state==='dead'||!health||health.death||health.body!==undefined||partMissing(health,part as OrganSite405))return 'Cet organe est absent ou le patient ne peut pas être opéré.';
+  if(health.anesthetic&&!options.allowAnesthetic)return 'Attendre la disparition de l’anesthésie avant une nouvelle demande.';
+  return undefined;
+}
 export function surgeryRequestReason(patient:Pawn,part:unknown,options:SurgeryPatientOptions={}):string|undefined {
+  if(options.harvest405===true)return harvestRequestReason405(patient,part,options);
   if(options.removeArtificial273!==undefined)return surgeryRemoveRequestReason273(patient,part,options.removeArtificial273,options);
   if(options.implant!==undefined)return surgeryInstallRequestReason(patient,part,options.implant,options);
   if(patient.prisoner){if(!isTherapeuticCaptiveSurgery280(patient,part,{version:options.version??SCHEMA_VERSION}))return 'Ce captif adulte doit être détenu et présenter une infection directement sur ce membre pour cette opération thérapeutique.';}
@@ -40,15 +53,17 @@ export function surgeryRequestReason(patient:Pawn,part:unknown,options:SurgeryPa
 }
 
 export function surgeryInstallRequestReason(patient:Pawn,part:unknown,implant:unknown,options:Pick<SurgeryPatientOptions,'version'|'allowAnesthetic'>={}):string|undefined {
-  if(patient.prisoner){if(!isTherapeuticCaptiveSurgery280(patient,part,{version:options.version??SCHEMA_VERSION,implant}))return 'Ce captif adulte doit être détenu et la partie sélectionnée doit être réellement manquante pour cette pose thérapeutique.';}
+  const medical=isMedicalPart405(implant)&&(options.version??SCHEMA_VERSION)>=405;
+  if(patient.prisoner){if(!(medical&&secureCaptive405(patient))&&!isTherapeuticCaptiveSurgery280(patient,part,{version:options.version??SCHEMA_VERSION,implant}))return 'Ce captif adulte doit être détenu et la partie sélectionnée doit être réellement manquante pour cette pose thérapeutique.';}
   else if(!isColonist(patient)||patient.visitor||patient.raid||patient.podRescue)return 'Cette opération est réservée aux colons adultes libres.';
-  if(patient.age&&biologicalYears(patient.age)<18)return 'Cette opération est réservée aux adultes.';
+  if(patient.age&&biologicalYears(patient.age)<(medical?3:18))return 'Le patient est trop jeune pour cette opération.';
   if(patient.state==='dead'||patient.health?.death)return 'Ce colon est décédé.';
   if(patient.health?.anesthetic&&!options.allowAnesthetic)return 'Attendre la disparition de l’anesthésie avant une nouvelle demande.';
   return artificialPartAvailable273(implant,options.version??SCHEMA_VERSION)?artificialPartInstallReason(patient.health,part,implant):'Cette prothèse est indisponible dans ce schéma.';
 }
 export function surgeryRemoveRequestReason273(patient:Pawn,part:unknown,kind:unknown,options:Pick<SurgeryPatientOptions,'version'|'allowAnesthetic'>={}):string|undefined {
-  if(!isColonist(patient)||patient.prisoner||patient.visitor||patient.raid||patient.podRescue||patient.age&&biologicalYears(patient.age)<18)return 'Cette opération est réservée aux colons adultes libres.';
+  const captiveRemoval=kind==='painstopper'&&(options.version??SCHEMA_VERSION)>=405&&secureCaptive405(patient);
+  if(!captiveRemoval&&(!isColonist(patient)||patient.prisoner||patient.visitor||patient.raid||patient.podRescue)||patient.age&&biologicalYears(patient.age)<(kind==='painstopper'?3:18))return 'Le patient ne peut pas recevoir cette opération.';
   if(patient.health?.anesthetic&&!options.allowAnesthetic)return 'Attendre la disparition de l’anesthésie avant une nouvelle demande.';
   return artificialPartRemovalReason273(patient.health,part,kind);
 }

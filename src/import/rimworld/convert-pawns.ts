@@ -163,15 +163,17 @@ export function importHealth(ctx:ImportContext,p:Pawn,node:XmlNode,wimp:boolean)
  // Added parts (prostheses) and the sites they replace.
  const covered=new Set<BodyPartId>();
  for(const h of hediffs){
-  if(h.attrs?.Class!=='Hediff_AddedPart')continue;const def=text(h,'def')??'',part=partOf(h),m=lookup(ADDED_PART_MAP,def);
+  const def=text(h,'def')??'',implant=def==='Joywire'||def==='Painstopper';
+  if(h.attrs?.Class!=='Hediff_AddedPart'&&!(implant&&h.attrs?.Class==='Hediff_Implant'))continue;
+  const part=partOf(h),m=lookup(ADDED_PART_MAP,def);
   if(!m||isDropped(m)){notes.def('health',def,m?'dropped':'unknown',undefined,m&&isDropped(m)?`${m.drop} La partie redevient naturelle.`:'Partie artificielle inconnue.');if(part)covered.add(part);continue;}
   if(!part){notes.def('health',def,'dropped',m.to,'Partie du corps introuvable.');continue;}
   const before=JSON.stringify(record);
   if(['peg-leg','wooden-foot','wooden-hand'].includes(m.to)&&!record.missing.some(x=>x.part===part))record.missing.push({part,bornAt:w.tick,tended:true});
   if(installArtificialPart(record,part,m.to)&&valid()){
-   const entry=record.artificialParts?.find(a=>a.part===part);if(entry)entry.installedAt=bornAt(h);
+   const entry=record.artificialParts?.find(a=>a.part===part&&a.kind===m.to);if(entry)entry.installedAt=bornAt(h);
    for(const stump of record.missing)if(ancestors(stump.part).includes(part)&&stump.nonFresh)stump.bornAt=bornAt(h);
-   covered.add(part);notes.def('health',def,mappingStatus(m),m.to,'adapt' in m?m.adapt:undefined);
+   if(!implant)covered.add(part);notes.def('health',def,mappingStatus(m),m.to,'adapt' in m?m.adapt:undefined);
   }
   else{Object.assign(record,JSON.parse(before));notes.def('health',def,'dropped',m.to,'Pose refusée par les règles d’Elsewhere.');}
  }

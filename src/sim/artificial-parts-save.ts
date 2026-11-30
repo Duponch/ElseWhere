@@ -1,3 +1,4 @@
+import {isBrainImplant405,isOrgan405} from './medical-parts-405.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 /** Prospective direct tumor loss reuses MissingPart, never an installed prosthesis. */
@@ -16,7 +17,7 @@ const dense=(v:unknown[])=>Object.keys(v).length===v.length&&Object.keys(v).ever
  * Added roots are present; their direct biological children remain absent. */
 export function validArtificialParts(record:MedicalRecord,version:number,human=true):boolean {
   const raw=record as unknown as Record<string,unknown>,value=raw.artificialParts;
-  if(Object.hasOwn(raw,'artificialParts')&&(version<210||!human||!Array.isArray(value)||!value.length||value.length>(version>=383?12:4)||!dense(value)))return false;
+  if(Object.hasOwn(raw,'artificialParts')&&(version<210||!human||!Array.isArray(value)||!value.length||value.length>(version>=405?17:version>=383?12:4)||!dense(value)))return false;
   const parts:ArtificialPart[]=value===undefined?[]:value as ArtificialPart[];
   const nativeHuman=isSchema256Or257(version)&&human&&Object.hasOwn(raw,'humanHealthScale')&&validHumanHealthScaleHeader256(raw,version);
   if(parts.length&&record.infections!==undefined&&(!object(record.infections)||!Array.isArray(record.infections.cases)))return false;
@@ -24,8 +25,14 @@ export function validArtificialParts(record:MedicalRecord,version:number,human=t
   for(const part of parts){
     if(!object(part)||Reflect.ownKeys(part).length!==3||Object.keys(part).some(k=>!['part','kind','installedAt'].includes(k))
       ||!artificialPartAvailable273(part.kind,version)||!isArtificialPartSite(part.part)||!ARTIFICIAL_PARTS[part.kind].sites.includes(part.part)
-      ||!integer(part.installedAt,0,record.tick)||sites.has(part.part))return false;
-    sites.add(part.part);
+      ||!integer(part.installedAt,0,record.tick)||isOrgan405(part.kind))return false;
+    const site=isBrainImplant405(part.kind)?part.kind:part.part;
+    if(sites.has(site))return false;
+    sites.add(site);
+    if(isBrainImplant405(part.kind)){
+      if(record.missing.some(m=>isWithinPart(part.part,m.part,HUMAN_MODEL)))return false;
+      continue;
+    }
     if(part.kind==='bionic-stomach'&&record.parasites306?.['gut-worms']||part.kind==='bionic-spine'&&record.ageAilments?.includes('bad-back'))return false;
     if(parts.some(other=>other!==part&&(!object(other)||!isArtificialPartSite(other.part)
       ||isWithinPart(part.part,other.part,HUMAN_MODEL)||isWithinPart(other.part,part.part,HUMAN_MODEL)))

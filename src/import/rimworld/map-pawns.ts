@@ -132,8 +132,8 @@ export const ADDED_PART_MAP:Readonly<Record<string,DefMapping<ArtificialPartKind
  BionicLeg:exact('bionic-leg'),BionicArm:exact('bionic-arm'),
  ArchotechLeg:adapt('prosthetic-leg','Jambe archotech : devient une prothèse simple.'),ArchotechArm:adapt('prosthetic-arm','Bras archotech : devient une prothèse simple.'),
  BionicEye:exact('bionic-eye'),BionicEar:exact('bionic-ear'),BionicSpine:exact('bionic-spine'),
- BionicHeart:exact('bionic-heart'),BionicStomach:exact('bionic-stomach'),BionicJaw:exact('bionic-jaw'),BionicTongue:exact('bionic-tongue'),CochlearImplant:drop('Implant cochléaire : absent.'),
- DenturesSimple:drop('Dentier : absent.'),PowerClaw:drop('Griffe : absente.'),Joywire:drop('Fil de joie : absent.'),Painstopper:drop('Inhibiteur de douleur : absent.'),
+ BionicHeart:exact('bionic-heart'),BionicStomach:exact('bionic-stomach'),BionicJaw:exact('bionic-jaw'),BionicTongue:exact('bionic-tongue'),CochlearImplant:exact('cochlear-implant'),SimpleProstheticHeart:exact('simple-prosthetic-heart'),
+ DenturesSimple:drop('Dentier : absent.'),PowerClaw:exact('power-claw'),Joywire:exact('joywire'),Painstopper:exact('painstopper'),
 };
 /** Other health conditions (diseases, addictions, tolerances, pregnancy…). */
 export const OTHER_HEDIFF_NOTE='État de santé sans équivalent direct dans cette étape (maladie, dépendance, tolérance, grossesse, implant…) : non importé.';

@@ -20,7 +20,7 @@ it('advances a thrown grenade through flight and a saved 100-Core fuse',()=>{
  const w=firingCamp(),shooter=w.pawns[0]!,target=w.pawns[1]!;
  const previous=(save:string)=>asOldSchema(save,401);
  const original=previous(serializeWorld(w)),migrated=deserializeWorld(original);
- expect(serializeWorld(migrated)).toBe(original.replace('"schemaVersion":401','"schemaVersion":404'));
+ expect(serializeWorld(migrated)).toBe(original.replace('"schemaVersion":401','"schemaVersion":405'));
  w.piles=[];addMaterial(w,'weapon',1,{type:'equipment',pawnId:shooter.id},'frag-grenades');
  expect(()=>deserializeWorld(previous(serializeWorld(w)))).toThrow(/version401/);
  expect(applyCommand(w,{type:'shoot',pawnIds:[shooter.id],targetId:target.id}).ok).toBe(true);

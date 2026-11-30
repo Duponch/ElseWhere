@@ -1,3 +1,4 @@
+import {isMedicalPart405} from './medical-parts-405.ts';
 import {isNeurotrainer400} from './neurotrainers-400.ts';
 import {isOrdinaryApparel279} from './apparel-trade-279.ts';
 import {APPAREL_TRADE_MATERIAL_VALUES_279} from './apparel-trade-279.ts';
@@ -50,6 +51,7 @@ const clothing338=(item:ItemId):boolean=>isOrdinaryApparel279(item)||isSmithingA
  * of a BuyExpensiveSimple item. */
 export function orbitalWillTrade338(kind:OrbitalKind,item:ItemId,side:'buy'|'sell',version=Number.MAX_SAFE_INTEGER):boolean {
  if(version>=398&&drugStockCategory398(item))return item!=='ambrosia'||side==='sell';
+ if(isMedicalPart405(item))return version>=405&&(kind==='exotic'||side==='sell');
  if(isNeurotrainer400(item))return version>=400&&(kind==='exotic'||side==='sell');
  if(item==='chocolate')return version>=394&&kind==='bulk';
  if(item==='textbook'||item==='schematic')return version>=391&&(kind==='bulk'||kind==='exotic');
@@ -85,10 +87,11 @@ const TECH_HEDIFF_338:readonly (ItemId|null)[]=Object.freeze([...Array<null>(17)
 /** Orbital_Exotic StockGenerator_Tag TechHediff: 3~5 distinct defs, equal
  * weight, one unit each. */
 const TECH_HEDIFF_383:readonly (ItemId|null)[]=Object.freeze([null,null,null,'bionic-eye','bionic-arm','bionic-leg','bionic-spine','bionic-heart','bionic-stomach',null,'bionic-ear','bionic-tongue','bionic-jaw',...TECH_HEDIFF_338.slice(13)]);
+const TECH_HEDIFF_405:readonly (ItemId|null)[]=Object.freeze([...TECH_HEDIFF_383.slice(0,13),'heart','lung','kidney','liver','prosthetic-leg','prosthetic-arm','simple-prosthetic-heart','cochlear-implant','power-claw','joywire','painstopper']);
 export function orbitalTechHediff338(state:{rng:number},version=338):ItemId[] {
  const remaining=TECH_HEDIFF_338.map((_,i)=>i),out:ItemId[]=[];
  for(let k=integer(state,3,5);k>0&&remaining.length;k--){
-  const index=remaining.splice(Math.min(remaining.length-1,Math.floor(random(state)*remaining.length)),1)[0]!,item=(version>=383?TECH_HEDIFF_383:TECH_HEDIFF_338)[index];
+  const index=remaining.splice(Math.min(remaining.length-1,Math.floor(random(state)*remaining.length)),1)[0]!,item=(version>=405?TECH_HEDIFF_405:version>=383?TECH_HEDIFF_383:TECH_HEDIFF_338)[index];
   if(item)out.push(item);
  }
  return out;
