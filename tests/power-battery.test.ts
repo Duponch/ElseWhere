@@ -2,7 +2,7 @@ import { expect,test } from 'vitest';
 import { applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index';
 import { miningCamp } from './scenarios/mining';
 import { fixturePower } from './scenarios/power';
-import { advancePower,reconcilePower } from '../src/sim/power';
+import { reconcilePower } from '../src/sim/power';
 import { newPowerState } from '../src/sim/power-rules';
 import { BATTERY_CAPACITY,BATTERY_ENERGY_SCALE,chargeBatteries,dischargeBatteries,newBatteryState } from '../src/sim/power-battery';
 import { BATTERIES_RESEARCH_COST,SOLAR_POWER_RESEARCH_COST,projectProgress } from '../src/sim/research';
@@ -15,7 +15,6 @@ function fixture(count=0):World {const w=miningCamp(count);w.structures=[];delet
 function battery(w:World,x:number,z:number,stored=0):Structure&{battery:{stored:number}} {
   const s={id:w.nextId++,kind:'battery' as const,x,z,orientation:0 as const,footprint:'standard' as const,material:'steel' as const,power:newPowerState('battery'),battery:{stored}};w.structures.push(s);return s;
 }
-function powerTicks(w:World,n:number):void {for(let i=0;i<n;i++){w.tick++;advancePower(w);}}
 function until(w:World,done:()=>boolean,limit=500):void {for(let i=0;i<limit&&!done();i++)stepWorld(w);expect(done(),JSON.stringify({tick:w.tick,jobs:w.jobs,pawns:w.pawns.map(p=>({state:p.state,job:p.jobId,haul:p.haul})),packed:w.packed})).toBe(true);expect(validateWorld(w)).toEqual([]);}
 
 test('energy sharing redistributes only incoming/outgoing energy at capacity boundaries, conserves quanta and does not equalize idle batteries',()=>{
@@ -33,27 +32,27 @@ test('energy sharing redistributes only incoming/outgoing energy at capacity bou
 test('generation charges at half efficiency while loads and leaks consume exact energy; fuel outage uses batteries and preserves continuation',()=>{
   const w=fixture(),g=fixturePower(w,'wood-generator',8,8),a=battery(w,10,8,wd(60)),b=battery(w,11,8,wd(60)),l=fixturePower(w,'standing-lamp',12,7);
   reconcilePower(w);l.power!.on=true;const before=a.battery.stored+b.battery.stored;
-  powerTicks(w,200);
+  stepWorld(w,200);
   // 2000 Core boundaries: 970 W surplus at 50% efficiency, minus two 5W leaks.
   expect(a.battery.stored+b.battery.stored-before).toBe((970-20)*2000);
   expect(a.battery.stored).toBe(b.battery.stored);expect(validateWorld(w)).toEqual([]);
   g.fuel!.ticks=0;g.power!.on=false;const charged=a.battery.stored+b.battery.stored;
-  const peer=deserializeWorld(serializeWorld(w));powerTicks(w,37);powerTicks(peer,37);expect(peer).toEqual(w);
+  const peer=deserializeWorld(serializeWorld(w));stepWorld(w,37);stepWorld(peer,37);expect(peer).toEqual(w);
   expect(l.power!.on).toBe(true);expect(charged-a.battery.stored-b.battery.stored).toBe((60+20)*370);
   const full=fixture(),source=fixturePower(full,'wood-generator',8,8),store=battery(full,10,8,BATTERY_CAPACITY);
-  powerTicks(full,3);expect(store.battery.stored).toBe(BATTERY_CAPACITY);expect(source.power!.on).toBe(true);
+  stepWorld(full,3);expect(store.battery.stored).toBe(BATTERY_CAPACITY);expect(source.power!.on).toBe(true);
 });
 
 test('battery restart reserve differs from ongoing supply and insufficient energy sheds on the normal boundary',()=>{
   // The 5 Wd buffer gates the batch, not each device a second time. At the
   // exact startup boundary a lamp may draw from the retained energy.
-  const edge=fixture();edge.tick=2019;const reserve=battery(edge,10,8,wd(5)+100),bulb=fixturePower(edge,'standing-lamp',12,8);reconcilePower(edge);
-  powerTicks(edge,1);expect(bulb.power!.on).toBe(true);expect(reserve.battery.stored).toBe(wd(5)-60);
+  const edge=fixture();stepWorld(edge,19);const reserve=battery(edge,10,8,wd(5)+100),bulb=fixturePower(edge,'standing-lamp',12,8);reconcilePower(edge);
+  stepWorld(edge);expect(bulb.power!.on).toBe(true);expect(reserve.battery.stored).toBe(wd(5)-60);
   const w=fixture(),b=battery(w,10,8,wd(4)),l=fixturePower(w,'standing-lamp',12,8);reconcilePower(w);
-  powerTicks(w,40);expect(l.power!.on).toBe(false); // 4 Wd cannot pass the 5 Wd startup reserve.
-  l.power!.on=true;powerTicks(w,20);expect(l.power!.on).toBe(true);
-  b.battery.stored=wd(6);l.power!.on=false;powerTicks(w,40);expect(l.power!.on).toBe(true);
-  b.battery.stored=0;powerTicks(w,2);expect(l.power!.on).toBe(false);expect(b.battery.stored).toBe(0);expect(validateWorld(w)).toEqual([]);
+  stepWorld(w,40);expect(l.power!.on).toBe(false); // 4 Wd cannot pass the 5 Wd startup reserve.
+  l.power!.on=true;stepWorld(w,20);expect(l.power!.on).toBe(true);
+  b.battery.stored=wd(6);l.power!.on=false;stepWorld(w,40);expect(l.power!.on).toBe(true);
+  b.battery.stored=0;stepWorld(w,2);expect(l.power!.on).toBe(false);expect(b.battery.stored).toBe(0);expect(validateWorld(w)).toEqual([]);
 });
 
 test('physical uninstall and relocation retain energy with the same leak while packed or carried, and saves reject future or malformed battery state',()=>{
@@ -69,7 +68,7 @@ test('physical uninstall and relocation retain energy with the same leak while p
   for(const mutate of [(s:Structure)=>s.battery!.stored=-1,(s:Structure)=>s.battery!.stored=BATTERY_CAPACITY+1,(s:Structure)=>s.battery!.stored=.5,(s:Structure)=>delete s.battery,(s:Structure)=>s.power!.switchOn=false,(s:Structure)=>s.power!.on=true]){
     const bad=structuredClone(w);mutate(bad.structures.find(s=>s.id===b.id)!);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
   }
-  const legacy=fixture();delete legacy.research;const before=serializeWorld(legacy);powerTicks(legacy,1);expect(legacy.research).toBeUndefined();expect(JSON.parse(before).structures).toEqual(legacy.structures);
+  const legacy=fixture();delete legacy.research;const before=serializeWorld(legacy);stepWorld(legacy);expect(legacy.research).toBeUndefined();expect(JSON.parse(before).structures).toEqual(legacy.structures);
 });
 
 test('battery and solar research are independent physical projects; pause and switching preserve each progress and pre85 rejects them',()=>{
