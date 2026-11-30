@@ -106,6 +106,13 @@ export function socialFightChance(world:World,recipient:Pawn,initiator:Pawn,kind
     *curve(opinionOf(recipient,initiator.id,world.tick,world),fightOpinionWeight)*(recipient.traits?.includes('bloodlust')?4:1)*(psychiteWithdrawal395(recipient.health?.drugs395)?3:1)*(recipient.health?alcoholModifiers265(recipient.health).socialFightFactor:1)*malnutrition319*ageFightFactor323(world,recipient,initiator));
 }
 /** Passive exchanges do not acquire reservations, cancel work or retime an edge. */
+import {appendInteraction407} from './history-407.ts';
+import type {CoreInteraction407} from './history-core-defs-407.ts';
+
+const SOCIAL_LOG_DEFS_407:Partial<Record<SocialInteractionKind,CoreInteraction407>>={
+  chitchat:'Chitchat','deep-talk':'DeepTalk','kind-words':'KindWords',slight:'Slight',insult:'Insult',
+  'romance-attempt':'RomanceAttempt',breakup:'Breakup',
+};
 export function exchangeSocial(world:World,a:Pawn,b:Pawn,kind:SocialInteractionKind,grid?:ShotGrid):boolean {
   if(kind==='fight-cathartic'||kind==='fight-angering')return false;
   if((kind==='kind-words'&&!a.traits?.includes('kind'))
@@ -113,6 +120,7 @@ export function exchangeSocial(world:World,a:Pawn,b:Pawn,kind:SocialInteractionK
   if(!world.pawns.includes(a)||!world.pawns.includes(b)||!sameSocialCircle325(a,b)||!socialMember(world,a,true)||!socialMember(world,b,false)||world.tick-(a.social?.last?.tick??-1000)<12||!goodSocialPosition(world,a,b,grid))return false;
   if(kind==='romance-attempt'||kind==='breakup'){
     const outcome=performRomanceExchange(world,a,b,kind);if(!outcome)return false;
+    if(world.schemaVersion>=407){const def=SOCIAL_LOG_DEFS_407[kind];if(def)appendInteraction407(world,def,a,b);}
     const sa=stateFor(world,a),sb=stateFor(world,b);
     sa.last={otherId:b.id,kind,tick:world.tick,initiated:true};sb.last={otherId:a.id,kind,tick:world.tick,initiated:false};delete sa.wants;
     world.events.push({tick:world.tick,type:'need',message:outcome==='formed'?`${a.name} et ${b.name} deviennent partenaires.`:outcome==='rebuffed'?`${b.name} repousse l’avance de ${a.name}.`:`${a.name} se sépare de ${b.name}.`});
@@ -138,6 +146,7 @@ export function exchangeSocial(world:World,a:Pawn,b:Pawn,kind:SocialInteractionK
     }
   }
   sa.last={otherId:b.id,kind,tick:world.tick,initiated:true};sb.last={otherId:a.id,kind,tick:world.tick,initiated:false};delete sa.wants;
+  if(world.schemaVersion>=407){const def=SOCIAL_LOG_DEFS_407[kind];if(def)appendInteraction407(world,def,a,b);}
   world.events.push({tick:world.tick,type:'need',message:kind==='slight'?`${a.name} a vexé ${b.name}.`:kind==='insult'?`${a.name} a insulté ${b.name}.`:`${SOCIAL_LABELS[kind]} entre ${a.name} et ${b.name}.`});if(world.events.length>80)world.events.splice(0,world.events.length-80);
   return true;
 }

@@ -51,6 +51,7 @@ export class PresentationChanges {
       world.strip351,
       // Schema 352: a new letter is shown (and sounds) at its own tick.
       world.letters352?.next,
+      world.history407?.tales.at(-1)?.id,world.history407?.playLog.at(-1)?.id,
       world.pawns.map(p=>[p.id,p.state,p.burning?.phase,p.firefighting?.phase,p.firefighting?.fireId,p.raid?.exiting,p.mental?.crisis?.kind,p.mental?.crisis?.target,
         p.mental?.crisis&&'targetId' in p.mental.crisis?p.mental.crisis.targetId:undefined,
         p.mental?.crisis?.kind==='tantrum'?p.mental.crisis.attempted:undefined,

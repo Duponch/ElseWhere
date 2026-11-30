@@ -96,7 +96,7 @@ export interface NativeRow {
   controlStyle?:NativeControlStyle;
   graphNode?:{x:number;y:number;width:number;height:number;points:number;cost:number;state:'done'|'active'|'locked'|'available';searchMatch?:boolean};
   historyEntry?:{kind:'letter'|'journal';body:string;color?:string;icon?:JournalPictogram};
-  historyGraph?:{sample:string;complete:boolean;total:number;bars:readonly {label:string;value:number;color:string}[]};
+  historyGraph?:{sample:string;complete:boolean;total:number;bars:readonly {label:string;value:number;color:string}[];plot?:{high:number;low:number;lastDay:number;points:readonly {t:number;value:number}[]}};
   /** Real save metadata; the adjacent load control keeps its repository guard. */
   fileEntry?:{date:string;kind:string;index:number;manage?:boolean};
   /** One real stock record, not an aggregate of replaceable physical piles. */

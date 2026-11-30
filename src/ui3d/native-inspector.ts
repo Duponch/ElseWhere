@@ -1198,6 +1198,8 @@ function readOnlyHealth(card:HealthSpec):HealthSpec {
 }
 /** The human dossier uses the same skill, need and clinical facts as the
  * inspect tabs. No historical Records are inferred from unrelated events. */
+import {CORE_RECORD_DEFS_407} from '../sim/history-core-defs-407.ts';
+
 function humanInfoSource(world:World,pawn:Pawn):NativeInfoSource {
   const sex=appearanceOf(pawn,world.seed).sex,colonist=isColonist(pawn)&&!pawn.prisoner,alive=pawn.state!=='dead',bio=bioCard(world,pawn,sex,colonist),health=pawn.health;
   const facts:NativeRow[]=[],add=(category:string,id:string,label:string,value?:string,hint?:string)=>facts.push({...row(id,label,value,hint),infoCategory:category});
@@ -1220,6 +1222,14 @@ function humanInfoSource(world:World,pawn:Pawn):NativeInfoSource {
     add('Compétences et travail','pawn-learning-factor','Apprentissage général',pct(globalLearningFactor(pawn)),'Facteur d’apprentissage des traits avant passion et saturation.');
     add('Compétences et travail','pawn-movement-factor','Facteur de marche du profil',pct(moveSpeedFactor361(pawn)),'Facteur des traits, avant les autres effets sur la marche.');
   }
+  const savedCounters=world.history407?.pawnRecords?.find(row=>row.actorId===pawn.id)?.values;
+  savedCounters?.forEach((value,i)=>{
+    if(!value)return;
+    const def=CORE_RECORD_DEFS_407[i]!;
+    const label=def.replace(/([a-z0-9])([A-Z])/g,'$1 $2');
+    const amount=(def.startsWith('Time')?value/60000:value).toLocaleString('fr-FR',{maximumFractionDigits:2});
+    add('Compteurs importés',`core-record-${i}`,label,def.startsWith('Time')?amount+' j':amount);
+  });
   for(const skill of bio.skills)add('Compétences et travail',skill.id,skill.label,`${skill.level} / 20${skill.disabled?' (indisp.)':''}`,skill.hint);
   for(const trait of bio.traits)add('Profil',trait.id,trait.label,undefined,trait.hint);
   for(const story of bio.stories)add('Profil',`background-${story.chip.id}`,story.chip.label,story.phase,story.chip.hint);

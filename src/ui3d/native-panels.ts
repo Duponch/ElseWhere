@@ -1,3 +1,5 @@
+import {CORE_MESSAGES_407,HISTORY_SERIES_407} from '../sim/history-core-defs-407.ts';
+import {narrativeEntries407,recordedPlot407} from './native-history-source-407.ts';
 import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,coreDrugInVersion395,type CoreDrug395} from '../sim/core-drugs-395';
 import {coreDrugPolicyOf395} from '../sim/alcohol-policy-265';
 import {journalPictogram} from '../ui/journal-events';
@@ -551,7 +553,7 @@ type NarrativeSource=World|NonNullable<NativeUiState['campaign']>;
 type QuestTab='available'|'active'|'history';
 interface QuestDossier {id:string;tab:QuestTab;kind:string;rows:NativeRow[];auxiliary?:boolean}
 const narrativeView={identity:'',historySearch:'',historyAll:false,historyPinnedOnly:false,
- historyTab:'messages' as 'messages'|'graph'|'stats',historySelected:undefined as string|undefined,historyShowLetters:true,historyShowMessages:true,
+ historyTab:'messages' as 'messages'|'graph'|'stats'|'tales',historySeries:0,historySelected:undefined as string|undefined,historyShowLetters:true,historyShowMessages:true,
  questTab:undefined as QuestTab|undefined,questSelected:undefined as string|undefined,questSearch:'',questSelectionExplicit:false,tradeChoices:new Map<number,number>()};
 function narrativeIdentity(state:NativeUiState):string {
  const world=state.world,campaign=state.campaign;
@@ -620,7 +622,7 @@ function letterArchiveRows(source:NarrativeSource):NativeRow[] {
   const controls=[...letter?[narrativeButton(`archive-open-${entry.id}`,'Ouvrir',()=>host?.openLetter352?.(entry.id),{icon:'history-letter',color:LETTER_CLASSES_352[entry.cls].color,hint:'Ouvrir la lettre complète'})]:[],
    narrativeButton(`archive-pin-${entry.id}`,pin?'Désépingler':'Épingler',async()=>{await host?.command({type:'archive-pin',id:entry.id,pinned:!pin});back();},{icon:'history-pin',active:pin,hint:pin?'Retirer l’épingle : l’entrée pourra quitter l’archive avec le temps.':'Garder cette entrée dans l’archive.'})];
   rows.push({...narrativeFact(`archive-${entry.id}`,'Jour '+(1+Math.floor(entry.tick/TICKS_PER_DAY)),letter?entry.title:entry.message,
-   letter?LETTER_CLASSES_352[entry.cls].label+(stacked.has(entry.id)?' · dans la pile':''):'Ligne du journal épinglée'),labelWidth:90,controls,
+   letter?LETTER_CLASSES_352[entry.cls].label+(stacked.has(entry.id)?' · dans la pile':''):entry.source407?.messageDef?CORE_MESSAGES_407[entry.source407.messageDef]:entry.source407?'Message archivé':'Ligne du journal épinglée'),labelWidth:90,controls,
    historyEntry:{kind:letter?'letter':'journal',body:letter?entry.text:entry.message,...!letter?{icon:journalPictogram({tick:entry.tick,type:entry.journal,message:entry.message})}:{},...letter?{color:LETTER_CLASSES_352[entry.cls].color}:{}}});
  }
  if(!shown.length)rows.push(narrativeFact('history-letters-empty',narrativeView.historyPinnedOnly?'Aucune entrée épinglée.':'Aucune lettre reçue.'));
@@ -643,14 +645,21 @@ function historyEconomyRows(state:NativeUiState):NativeRow[] {
 }
 function historyPanel(state:NativeUiState):NativePage {
  syncNarrativeView(state);
- const source=state.world??state.campaign,tab=narrativeView.historyTab,rows:NativeRow[]=[
-  {id:'history-tabs',label:'',region:'toolbar',controlStyle:'tab',controls:([['graph','Graphiques'],['messages','Messages'],['stats','Statistiques']] as const).map(([kind,label])=>
+ const source=state.world??state.campaign,tab=narrativeView.historyTab,narratives=tab==='tales',rows:NativeRow[]=[
+  {id:'history-tabs',label:'',region:'toolbar',controlStyle:'tab',controls:([['graph','Graphiques'],['messages','Messages'],['stats','Statistiques'],['tales','Récits']] as const).filter(([kind])=>kind!=='tales'||Number(source?.schemaVersion)>=407).map(([kind,label])=>
    narrativeButton('history-tab-'+kind,label,()=>{narrativeView.historyTab=kind;back();},{active:kind===tab}))},
  ];
  const close=()=>void host?.panel(null);
- if(tab!=='messages'){
+ if(tab!=='messages'&&tab!=='tales'){
+  const series=source?.history407?.series??[],recorded=tab==='graph'?series[narrativeView.historySeries%series.length]:undefined;
   const economy=state.world?.economy;
-  if(tab==='graph'&&economy){
+  if(recorded){
+   const def=HISTORY_SERIES_407[recorded.def];
+   rows.push({id:'history-series-controls',label:'Courbe historique',region:'details',controls:[
+     narrativeButton('history-series-next','Courbe suivante',()=>{narrativeView.historySeries=(narrativeView.historySeries+1)%series.length;back();}),
+   ]});
+   rows.push({id:'history-recorded-graph',label:def.label,region:'details',historyGraph:{sample:`${recorded.values.length} relevés · intervalle ${def.interval/60000} j`,total:recorded.values.at(-1)!,complete:true,bars:[],plot:recordedPlot407(recorded)}});
+  }else if(tab==='graph'&&economy){
    const wealth=economy.wealth;
    rows.push({id:'history-wealth-graph',label:'Patrimoine actuel',region:'details',
     historyGraph:{sample:'Jour '+(1+Math.floor(economy.sampledAt/TICKS_PER_DAY))+' · dernier relevé',total:wealth.knownTotal,complete:wealth.complete,
@@ -658,28 +667,36 @@ function historyPanel(state:NativeUiState):NativePage {
     hint:'La simulation garde le dernier relevé du patrimoine, pas une série historique. Aucune courbe passée n’est inventée.'});
   }else rows.push(...historyEconomyRows(state).map(row=>({...row,region:'details' as const})));
   return {id:'history',title:'Historique',layout:'history',historyMode:tab,width:NATIVE_HISTORY.width,height:NATIVE_HISTORY.height,
-   contentKey:JSON.stringify([narrativeIdentity(state),tab]),rows,onClose:close};
+   contentKey:JSON.stringify([narrativeIdentity(state),tab,recorded?.def,recorded?.values.length]),rows,onClose:close};
  }
  const messages:NativeRow[]=[];
- const letters352=!!source&&isSchema352OrLater(source.schemaVersion);
+ const letters352=!narratives&&!!source&&isSchema352OrLater(source.schemaVersion);
+ if(narratives&&source?.history407){
+  const history=source.history407,needle=colonistSearchText(narrativeView.historySearch.trim());
+  const found=narrativeEntries407(history).filter(entry=>!needle||colonistSearchText(entry.title+' '+entry.body).includes(needle));
+  for(const entry of (narrativeView.historyAll?found:found.slice(0,30))){
+   const day=1+Math.floor((entry.date-history.startAbsCore)/60000),date=day<1?'Avant la fondation':`Jour ${day}`;
+   messages.push({...narrativeFact(entry.id,date,entry.title),labelWidth:100,historyEntry:{kind:'journal',body:entry.body?`${entry.title}\n${entry.body}`:entry.title}});
+  }
+ }
  if(letters352&&(narrativeView.historyShowLetters||narrativeView.historyShowMessages))messages.push(...letterArchiveRows(source!));
  // Journal lines already copied into the archive by a pin.
  const archived=letters352?source!.letters352:undefined,pinnedLines=new Set<string>();
  for(const entry of archived?.archive??[])if(!('cls'in entry)&&archived!.pinned.includes(entry.id))pinnedLines.add(`${entry.tick}|${entry.journal}|${entry.message}`);
- const events=source?.events??[],needle=narrativeView.historySearch.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr'),matches:number[]=[];
+ const events=narratives?[]:source?.events??[],needle=narrativeView.historySearch.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr'),matches:number[]=[];
  for(let i=events.length-1;i>=0;i--)if(!needle||events[i]!.message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr').includes(needle))matches.push(i);
- const shown=narrativeView.historyShowMessages?(narrativeView.historyAll?matches:matches.slice(0,30)):[];
+ const shown=!narratives&&narrativeView.historyShowMessages?(narrativeView.historyAll?matches:matches.slice(0,30)):[];
  rows.push({id:'history-search',label:'',region:'toolbar',hint:'Rechercher dans le titre, la lettre et le journal',input:{value:narrativeView.historySearch,placeholder:'Rechercher…',maxLength:160,onCommit:narrativeGuard((_current,value:string)=>{narrativeView.historySearch=value;narrativeView.historySelected=undefined;back();})}},
-   {id:'history-filters',label:'',region:'toolbar',controlStyle:'button',controls:[
+   ...!narratives?[{id:'history-filters',label:'',region:'toolbar',controlStyle:'button' as const,controls:[
      narrativeButton('history-filter-letters','Lettres',()=>{narrativeView.historyShowLetters=!narrativeView.historyShowLetters;narrativeView.historySelected=undefined;back();},{active:narrativeView.historyShowLetters}),
      narrativeButton('history-filter-messages','Messages',()=>{narrativeView.historyShowMessages=!narrativeView.historyShowMessages;narrativeView.historySelected=undefined;back();},{active:narrativeView.historyShowMessages}),
-   ]});
- if(narrativeView.historyShowMessages)messages.push(narrativeHeading('history-journal-heading','Journal de la colonie'),
+   ]} as NativeRow]:[]);
+ if(!narratives&&narrativeView.historyShowMessages)messages.push(narrativeHeading('history-journal-heading','Journal de la colonie'),
   narrativeFact('history-count','Événements',shown.length+' / '+matches.length+(needle?' correspondants':'')+' · '+events.length+' au total'));
  for(const index of shown){const event=events[index]!,pinned=pinnedLines.has(`${event.tick}|${event.type}|${event.message}`);
   messages.push({...narrativeFact('event-'+index,'Jour '+(1+Math.floor(event.tick/TICKS_PER_DAY)),event.message),labelWidth:90,
    historyEntry:{kind:'journal',body:event.message,icon:journalPictogram(event)},...letters352?{controls:[narrativeButton(`event-pin-${index}`,pinned?'Épinglée':'Épingler',async()=>{await host?.command({type:'journal-pin',tick:event.tick,journal:event.type,message:event.message});back();},{icon:'history-pin',active:pinned,disabled:pinned,hint:'Copier cette ligne dans l’archive des lettres, où elle reste.'})]}:{}});}
- if(narrativeView.historyShowMessages&&!shown.length)messages.push(narrativeFact('history-empty',events.length?'Aucun événement ne correspond à la recherche.':'Aucun événement consigné.'));
+ if(!narratives&&narrativeView.historyShowMessages&&!shown.length)messages.push(narrativeFact('history-empty',events.length?'Aucun événement ne correspond à la recherche.':'Aucun événement consigné.'));
  const selected=messages.find(row=>row.historyEntry&&row.id===narrativeView.historySelected)??messages.find(row=>row.historyEntry);
  narrativeView.historySelected=selected?.id;
  for(const message of messages){
@@ -694,11 +711,11 @@ function historyPanel(state:NativeUiState):NativePage {
   rows.push({...narrativeFact('history-selected-body',selected.historyEntry!.body),region:'details'});
   const open=selected.controls?.find(control=>control.id.startsWith('archive-open-'));
   if(open)rows.push({...row('history-selected-open','',undefined,undefined,[{...open,id:'history-detail-open',label:'Ouvrir la lettre',icon:'history-letter'}]),region:'details'});
- }else rows.push({...narrativeFact('history-selected-empty','Aucun message sélectionné.'),region:'details'});
+ }else rows.push({...narrativeFact('history-selected-empty',narratives?'Aucun récit sélectionné.':'Aucun message sélectionné.'),region:'details'});
  const navigationKey=JSON.stringify([narrativeIdentity(state),tab,narrativeView.historySearch,narrativeView.historyAll,narrativeView.historyPinnedOnly,narrativeView.historyShowLetters,narrativeView.historyShowMessages]);
- return {id:'history',title:'Historique',layout:'history',historyMode:tab,width:NATIVE_HISTORY.width,height:NATIVE_HISTORY.height,navigationKey,contentKey:JSON.stringify([navigationKey,selected?.id]),rows,actions:[
+ return {id:'history',title:'Historique',layout:'history',historyMode:'messages',width:NATIVE_HISTORY.width,height:NATIVE_HISTORY.height,navigationKey,contentKey:JSON.stringify([navigationKey,selected?.id]),rows,actions:[
   ...letters352?[narrativeButton('history-pinned-only',narrativeView.historyPinnedOnly?'Toute l’archive':'Épinglées seulement',()=>{narrativeView.historyPinnedOnly=!narrativeView.historyPinnedOnly;back();})]:[],
-  narrativeButton('history-range',narrativeView.historyAll?'30 derniers événements':'Tout le journal',()=>{narrativeView.historyAll=!narrativeView.historyAll;back();},{hint:'Le journal complet reste conservé. Cette commande change uniquement son affichage.'}),
+  ...narratives?[]:[narrativeButton('history-range',narrativeView.historyAll?'30 derniers événements':'Tout le journal',()=>{narrativeView.historyAll=!narrativeView.historyAll;back();},{hint:'Le journal complet reste conservé. Cette commande change uniquement son affichage.'})],
  ],onClose:close};
 }
 

@@ -26,6 +26,7 @@ import {importNaturalGeysers,admitImportedStructureOwner,importBuildingSnapshot,
 import {importPeople} from './convert-pawns.ts';
 import {placeRwsMaterial,placeRwsPacked,importRwsFilth,importRwsEggBoxContents,importRwsCarried,importRwsGearExtras} from './convert-items.ts';
 import {importMineableCondition,importPlantCondition,importPottedDaylily,importSnow,importDeepResources,importWeather,importThermalTemperatures} from './convert-environment.ts';
+import {importCoreHistory407} from './import-history-407.ts';
 import {importHistory} from './convert-history.ts';
 import {adoptRwsClock,finalizeRwsClock,reportRwsLifetimeLimits} from './import-clock.ts';
 import {importRwsWorldQuests} from './import-world-quests.ts';
@@ -162,6 +163,7 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  importDeepResources(ctx);
  importWeather(ctx);
  importHistory(ctx);
+ importCoreHistory407(ctx);
  stage('finish');finalize(ctx);
  importThermalTemperatures(ctx);
  finalizeRwsClock(ctx);

@@ -1,3 +1,4 @@
+import {isCoreMessage407,type CoreMessage407} from './history-core-defs-407.ts';
 import {schemaAtLeast} from './schema-range.ts';
 import type {CommandResult, World, WorldEvent} from './types.ts';
 import {campaignAuthority} from './secondary-site-context.ts';
@@ -44,6 +45,15 @@ export type LetterOffer352=
   | {kind:'trade-request'|'peace-talks';id:number};
 export const isDecisionOffer=(offer:LetterOffer352|undefined):offer is Extract<LetterOffer352,{expiresAt:number}>=>!!offer&&'expiresAt'in offer;
 
+export interface ArchiveSource407 {
+  coreTick:number;
+  sourceId?:number;
+  messageDef?:CoreMessage407;
+  dialogue?:true;
+  targetRefs:string[];
+  faction?:string;
+  quest?:string;
+}
 export interface Letter352 {
   id:number;
   /** Core Letter.arrivalTick, in campaign ticks. */
@@ -58,9 +68,10 @@ export interface Letter352 {
   /** Opened at least once (stops the flash). */
   read?:true;
   offer?:LetterOffer352;
+  source407?:ArchiveSource407;
 }
 /** A journal line the player pinned: a copy kept by the archive. */
-export interface JournalCopy352 {id:number;tick:number;journal:WorldEvent['type'];message:string;mapId?:number}
+export interface JournalCopy352 {id:number;tick:number;journal:WorldEvent['type'];message:string;mapId?:number;source407?:ArchiveSource407}
 export type ArchiveEntry352=Letter352|JournalCopy352;
 export interface Letters352 {
   revision:1;
@@ -281,13 +292,23 @@ function validOffer(offer:unknown,issued:number,tick:number):boolean {
   return tick>=Number(offer.expiresAt)?offer.outcome==='accepted'||offer.outcome==='rejected'||offer.outcome==='expired':
     offer.outcome===undefined||offer.outcome==='accepted'||offer.outcome==='rejected';
 }
+function validArchiveSource407(v:unknown,letter:boolean):boolean {
+  return plain(v)&&keysOk(v,['coreTick','targetRefs'],['sourceId',...(letter?['dialogue']:['messageDef']),'faction','quest'])
+    &&Number.isSafeInteger(v.coreTick)&&Number(v.coreTick)>=0&&dense(v.targetRefs)&&v.targetRefs.length<=64
+    &&v.targetRefs.every(ref=>typeof ref==='string'&&ref.length>0&&ref.length<=256)
+    &&(!Object.hasOwn(v,'sourceId')||Number.isSafeInteger(v.sourceId)&&Number(v.sourceId)>=0)
+    &&(!Object.hasOwn(v,'messageDef')||isCoreMessage407(v.messageDef))&&(!Object.hasOwn(v,'dialogue')||v.dialogue===true)
+    &&['faction','quest'].every(k=>!Object.hasOwn(v,k)||typeof v[k]==='string'&&v[k].length>0&&v[k].length<=256);
+}
 function validEntry(v:unknown,tick:number,next:number,version:number):v is ArchiveEntry352 {
   if(!plain(v)||!id(v.id)||(v.id as number)>=next||!Number.isSafeInteger(v.tick)||(v.tick as number)<0||(v.tick as number)>tick)return false;
+  const source=Object.hasOwn(v,'source407');
+  if(source&&(version<407||!validArchiveSource407(v.source407,Object.hasOwn(v,'cls'))))return false;
   if(v.mapId!==undefined&&(!Number.isSafeInteger(v.mapId)||(v.mapId as number)<0))return false;
-  if(Object.hasOwn(v,'cls'))return keysOk(v,['id','tick','cls','title','text','targets'],['mapId','read',...(isChoiceLetterSchema(version)?['offer']:[])])&&(!Object.hasOwn(v,'offer')||validOffer(v.offer,Number(v.tick),tick))&&CLASSES.has(v.cls as string)
-    &&typeof v.title==='string'&&v.title.length>=1&&v.title.length<=TITLE_MAX&&typeof v.text==='string'&&v.text.length<=TEXT_MAX
+  if(Object.hasOwn(v,'cls'))return keysOk(v,['id','tick','cls','title','text','targets'],['mapId','read',...(isChoiceLetterSchema(version)?['offer']:[]),...(version>=407?['source407']:[])])&&(!Object.hasOwn(v,'offer')||validOffer(v.offer,Number(v.tick),tick))&&CLASSES.has(v.cls as string)
+    &&typeof v.title==='string'&&v.title.length>=1&&v.title.length<=TITLE_MAX&&typeof v.text==='string'&&v.text.length<=(source?8192:TEXT_MAX)
     &&dense(v.targets)&&v.targets.length<=TARGET_MAX&&v.targets.every(validTarget)&&(v.read===undefined||v.read===true)&&(v.mapId===undefined||v.targets.length>0||plain(v.offer)&&(v.offer.kind==='arrival'||v.offer.kind==='asylum'));
-  return keysOk(v,['id','tick','journal','message'],['mapId'])&&['job','need','command'].includes(v.journal as string)&&typeof v.message==='string'&&v.message.length<=MESSAGE_MAX;
+  return keysOk(v,['id','tick','journal','message'],['mapId',...(version>=407?['source407']:[])])&&['job','need','command'].includes(v.journal as string)&&typeof v.message==='string'&&v.message.length<=(source?8192:MESSAGE_MAX);
 }
 /** Strict: absent before the first letter, and before schema 352 (a 351 save
  * migrates by number only). A map view forwards the campaign value through

@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 406 as const;
+export const SCHEMA_VERSION = 407 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -347,6 +347,7 @@ export interface World {
   simpleWorkTab344?: true;
   /** Core letters, their stack and the archive with its pins (schema 352).
    * Campaign-wide; absent means an empty stack. See letters-352.ts. */
+  history407?: import('./history-407.ts').History407;
   letters352?: import('./letters-352.ts').Letters352;
   /** Complete frozen originals after banishment on an adapted local map. */
   banishedDepartures378?:import('./pawn-identity-state-378.ts').BanishDeparture378[];
