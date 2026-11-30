@@ -86,12 +86,18 @@ test('catalogue : limites par objet, logistique hétérogène, arrondis, faim et
   const switching = fixture(); switching.pawns = [switching.pawns[0]!];
   const hauler = switching.pawns[0]!; hauler.hunger = 100; hauler.priorities.haul = 1;
   addGroundMaterial(switching, 'food', 16, {x:8,z:8}, 'berries');
+  const original=switching.piles[0]!;
   applyCommand(switching,{type:'stockpile',enabled:true,x:12,z:12,filters:{wood:false,food:true},capacity:75,priority:4});
-  stepWorld(switching); expect(hauler.haul).toMatchObject({phase:'pickup',quantity:10});
-  hauler.hunger = 20; hauler.needCooldown = 0; stepWorld(switching, Math.ceil(hauler.moveCooldown)); stepWorld(switching);
-  // The future haul is being cancelled: its own reservation must be available
-  // to the replacement meal, while other actors' reservations remain binding.
-  expect(hauler.need).toMatchObject({kind:'eat',quantity:16}); expect(hauler.haul).toBeNull();
+  stepWorld(switching); expect(hauler.haul).toMatchObject({phase:'pickup',quantity:16});
+  hauler.hunger = 20; hauler.needCooldown = 0;
+  for(let n=0;n<40&&!hauler.need&&hauler.haul;n++)stepWorld(switching);
+  // The replacement meal uses the actor's own haul stock at the first
+  // reachable decision and releases the storage destination.
+  const meal=hauler.need?.kind==='eat'?hauler.need:undefined;
+  const source=switching.piles.find(p=>p.id===meal?.sourcePileId);
+  expect(hauler.need).toMatchObject({kind:'eat',quantity:16,carryPileId:source?.id});
+  expect(source).toBe(original);expect(source?.quantity).toBe(16);
+  expect(source?.owner).toEqual({type:'pawn',pawnId:hauler.id});expect(hauler.haul).toBeNull();
   expect(validateWorld(switching)).toEqual([]);
   const w = fixture(); w.pawns = [w.pawns[0]!]; const p = w.pawns[0]!; p.hunger = 100; p.priorities.haul = 1;
   addGroundMaterial(w, 'food', 21, {x:3,z:3}, 'survival-meal');
