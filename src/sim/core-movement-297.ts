@@ -30,6 +30,7 @@ import type {Cell,World} from './types.ts';
 import {beginHumanThreatCandidates379} from './human-threat-candidates-379.ts';
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {recordMovementMotionCandidates379} from './core-motion-publication-receipt-379.ts';
+import {bombRefugeTakesTravel,trackBombDangerSources} from './bomb-danger-sources.ts';
 
 /** No needs, work production or autonomous planner is run at the physical rate. */
 export function createCoreMovement297(world:World){
@@ -56,6 +57,7 @@ export function createCoreMovement297(world:World){
  };
  const readLight:LightReader=Object.assign(()=>passLight(),{speedAt:(cell:Cell)=>light.speedAt(world,cell,passLight)});
  const grid=()=>blocked??=blockedCells(world);
+ const dangerSources=trackBombDangerSources(world);
  const animals=createAnimalCoreMovement297(world);
  return {
   invalidate(){lightPass=undefined;lightKey=undefined;animals.invalidate();passengers=undefined;budget.structureGeometry=undefined;invalidatePhysicalDoors297(world);blocked=undefined;},
@@ -110,6 +112,7 @@ export function createCoreMovement297(world:World){
     const target=pawn.draft?.target,tacticalActive=tactical&&(pawn.draft!.queue.length>0||!!target&&(target.x!==pawn.x||target.z!==pawn.z)||before>0);
     if(!pawn.path.length&&!tacticalActive)continue;
     if(medicallyStopped(pawn)||isStunned(pawn,core)||readCarrier(pawn.id))continue;
+    if(dangerSources.size&&bombRefugeTakesTravel(world,pawn,core,dangerSources))continue;
     const x=pawn.x,z=pawn.z,m=pawn.motion;
     if(tactical)processDraft(world,pawn,grid,budget,readLight);
     // The shared structure index (validated on each read) answers the door-corner
