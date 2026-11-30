@@ -27,6 +27,7 @@ export const BEDROLL_TEXTILES_256=Object.freeze({
  "megasloth-wool":Object.freeze({category:"fabric" as const,"workFactor":1,"workOffset":0,"hitPointsFactor":1,"flammabilityFactor":1.7,"beautyFactor":1.5,"beautyOffset":0,"restFactor":1}),
  // Schema 358 (construction gates it): Core DevilstrandCloth statFactors MaxHitPoints 1.3, Flammability 0.4, Beauty 3.2.
  "devilstrand":Object.freeze({category:"fabric" as const,"workFactor":1,"workOffset":0,"hitPointsFactor":1.3,"flammabilityFactor":0.4,"beautyFactor":3.2,"beautyOffset":0,"restFactor":1}),
+ patchleather:Object.freeze({category:'leathery' as const,workFactor:1,workOffset:0,hitPointsFactor:1,flammabilityFactor:1,beautyFactor:1,beautyOffset:0,restFactor:1}),
  // Schema 383: special textile Stuff stats (item HP is a separate fact).
  synthread:Object.freeze({category:'fabric' as const,workFactor:1,workOffset:0,hitPointsFactor:SPECIAL_TEXTILE_FACTS_383.synthread.hitPointsFactor,flammabilityFactor:.7,beautyFactor:2.3,beautyOffset:0,restFactor:1}),
  hyperweave:Object.freeze({category:'fabric' as const,workFactor:1,workOffset:0,hitPointsFactor:SPECIAL_TEXTILE_FACTS_383.hyperweave.hitPointsFactor,flammabilityFactor:.4,beautyFactor:5.5,beautyOffset:0,restFactor:1}),
@@ -42,6 +43,7 @@ export const textileStructureMaxHp383=(base:number,material:BedrollTextile256):n
 
 /** Base item market values, not a sale price or a stuff factor. */
 export const BEDROLL_TEXTILE_MARKET_VALUES_256=Object.freeze({
+ patchleather:SPECIAL_TEXTILE_FACTS_383.patchleather.marketValue,
  "dog-leather":2,
  "cloth":1.5,
  "light-leather":1.9,

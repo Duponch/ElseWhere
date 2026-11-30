@@ -1,3 +1,4 @@
+import {isNeolithicWeapon403,neolithicWeapon403} from '../sim/neolithic-weapons-403';
 import {isBreachAxe402,breachAxeMaterial402} from '../sim/breach-axe-402';
 import {isCoreDrug395} from '../sim/core-drugs-395';
 import {eggSpeciesForItem256} from '../sim/animal-egg-content-v256';
@@ -24,7 +25,11 @@ const FIREARM_CARGO_401:Partial<Record<ItemId,ItemId>>={'charge-rifle':'assault-
  'frag-grenades':'revolver','emp-grenades':'revolver',molotovs:'revolver',
  'incendiary-launcher':'emp-launcher','smoke-launcher':'emp-launcher','triple-rocket-launcher':'emp-launcher','doomsday-rocket-launcher':'emp-launcher',
 };
-const sharedHatCargo353=(id:ItemId):ItemId|undefined=>FIREARM_CARGO_401[id]??(isBreachAxe402(id)?`${breachAxeMaterial402(id)}-mace`:id==='unfinished-breach-axe'?'unfinished-mace':id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-war-veil')||id==='unfinished-war-veil')?'cloth-tuque':(id.endsWith('-robe')||id==='unfinished-robe')?'cloth-duster':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id)));
+const plainLeatherCargo403=(item:ItemId):ItemId=>{
+  const plain=item.replace('patchleather-','plainleather-') as ItemId;
+  return sharedHatCargo353(plain)??plain;
+};
+const sharedHatCargo353=(id:ItemId):ItemId|undefined=>FIREARM_CARGO_401[id]??(id==='patchleather'?'plainleather':id.startsWith('patchleather-')?plainLeatherCargo403(id):id==='wood-war-mask'||id==='unfinished-war-mask'?'cloth-tuque':id==='unfinished-neolithic-weapon'?'unfinished-mace':isNeolithicWeapon403(id)?neolithicWeapon403(id).family==='club'?'wood-mace':neolithicWeapon403(id).family==='gladius'?'steel-longsword':'steel-spear':isBreachAxe402(id)?`${breachAxeMaterial402(id)}-mace`:id==='unfinished-breach-axe'?'unfinished-mace':id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-war-veil')||id==='unfinished-war-veil')?'cloth-tuque':(id.endsWith('-robe')||id==='unfinished-robe')?'cloth-duster':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id)));
 /** Schema 358: carried devilstrand and its garments show the cloth bolt and the
  * cloth garment of the same family (hats above: the cloth tuque). The resident
  * cargo geometry has 72 vertices of headroom, too few for new models, and every
@@ -207,9 +212,9 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
     add('item-vest',0,.13,0,.65,.24,.68,color);for(const side of [-1,1]){box(side*.28,.20,-.16,.21,.14,.24);box(side*.18,.08,.36,.24,.11,.28);}box(0,.27,.04,.22,.035,.29,0xb6bba7);
   }else if(item.endsWith('-simple-helmet')||item==='unfinished-simple-helmet'){
     add('item-helmet',0,.15,0,.39,.30,.37,color);add('item-disc',0,.04,.01,.46,.025,.40,color);box(0,.18,.13,.025,.18,.10,0xb6bba7);
-  }else if(definition.kind==='apparel'||/^unfinished-(shirt|pants|tribalwear|duster|parka|tuque|flak|recon|marine|shield-belt|cowboy-hat|bowler-hat|hood|tribal-headdress|cloth-mask|robe|war-veil)/.test(item)){
+  }else if(definition.kind==='apparel'||/^unfinished-(shirt|pants|tribalwear|duster|parka|tuque|flak|recon|marine|shield-belt|cowboy-hat|bowler-hat|hood|tribal-headdress|cloth-mask|robe|war-veil|war-mask)/.test(item)){
     if(item.endsWith('shield-belt')){box(0,.047,0,.35,.07,.29,color);box(0,.099,.04,.15,.045,.15,0x82ab99);return centreItemParts(parts);}
-    if(item.endsWith('cloth-mask')||item.endsWith('war-veil')){box(0,.05,0,.33,.075,.23,color);box(0,.075,0,.24,.04,.22,color);return centreItemParts(parts);}
+    if(item==='wood-war-mask'||item==='unfinished-war-mask'||item.endsWith('cloth-mask')||item.endsWith('war-veil')){box(0,.05,0,.33,.075,.23,color);box(0,.075,0,.24,.04,.22,color);return centreItemParts(parts);}
     if(item.endsWith('tuque')){add('item-helmet',0,.15,0,.36,.27,.34);add('item-disc',0,.045,0,.41,.07,.38);return centreItemParts(parts);}
     // Schema 353: a low crown on a wide brim; a tall round crown on a narrow one.
     if(item.endsWith('cowboy-hat')){add('item-helmet',0,.15,0,.30,.20,.27);add('item-disc',0,.035,0,.66,.035,.56);return centreItemParts(parts);}

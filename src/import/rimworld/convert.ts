@@ -502,11 +502,14 @@ export function resolveApparel(t:RwsThing):Resolved {
  if((family==='tuque'||family==='cloth-mask'||family==='war-veil')&&!['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand','synthread','hyperweave'].includes(material)){notes.push('Matière non textile pour ce couvre-chef : devient en tissu.');material='cloth';}
  return {item:`${material}-${family}`,...notes.length?{note:notes.join(' ')}:{}};
 }
+import {STONE_CLUB_STUFF_403} from '../../sim/neolithic-weapons-403.ts';
+const clubStone=(v:unknown):v is typeof STONE_CLUB_STUFF_403[number]=>STONE_CLUB_STUFF_403.some(item=>item===v);
 export function resolveWeapon(t:RwsThing):Resolved {
  if(t.def==='MeleeWeapon_Knife'&&t.stuff==='Plasteel')return {item:'plasteel-knife'};
  const m=lookup(WEAPON_MAP,t.def);if(!m)return {drop:'Arme inconnue.',status:'unknown'};if(isDropped(m))return {drop:m.drop,status:'dropped'};
  const notes:string[]=m.adapt?[m.adapt]:[];if('item' in m.to)return {item:m.to.item,...notes.length?{note:notes.join(' ')}:{}};
  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined;let metal=stuff&&!isDropped(stuff)?stuff.to.metal:undefined;
+ if(m.to.family==='club'&&stuff&&!isDropped(stuff)&&clubStone(stuff.to.construction))return {item:`${stuff.to.construction}-club`};
  if(m.to.family==='breach-axe'&&metal==='wood')metal=undefined;
  if(!metal){notes.push(`Matière ${t.stuff??'inconnue'} absente pour cette arme : acier.`);metal='steel';}
  return {item:`${metal}-${m.to.family}` as WeaponItem,...notes.length?{note:notes.join(' ')}:{}};

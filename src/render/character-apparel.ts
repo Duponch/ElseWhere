@@ -36,7 +36,7 @@ export function apparelProjection(world:World):ReadonlyMap<number,readonly Mater
 export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
   const family=(name:string)=>pieces.find(p=>APPAREL[p.item as ApparelItem]?.family===name);
   const tuque=pieces.find(p=>{const f=APPAREL[p.item as ApparelItem]?.family;return f==='tuque'||f==='hood'||f==='tribal-headdress'||f==='war-veil';}),vest=pieces.find(p=>p.item==='flak-vest');
-  const mask=family('cloth-mask')??family('war-veil');
+  const mask=family('cloth-mask')??pieces.find(p=>p.item==='wood-war-mask'||APPAREL[p.item as ApparelItem]?.family==='war-veil');
   const hat=family('cowboy-hat')??family('bowler-hat');
   const shirt=family('shirt')??family('tshirt'),tribal=family('tribalwear'),pants=pieces.find(p=>p.item==='flak-pants')??family('pants'),outer=family('duster')??family('parka')??family('jacket')??family('robe');
   const plate=pieces.find(p=>isSmithingApparel267(p.item)&&p.item.endsWith('-plate-armor'));
@@ -70,6 +70,7 @@ export function apparelHeadgearCode(look:ReturnType<typeof apparelAppearance>):n
 export const SIMPLE_HELMET_ITEMS267=['steel-simple-helmet','plasteel-simple-helmet','uranium-simple-helmet','silver-simple-helmet','gold-simple-helmet'] as const;
 export const SIMPLE_HELMET_COLORS267=Object.freeze(SIMPLE_HELMET_ITEMS267.map(item=>APPAREL[item].color));
 export const APPAREL_CARGO:Readonly<Record<ApparelItem,number>>=Object.freeze({
+  'wood-war-mask':itemCargoKind('wood-war-mask'),
   ...Object.fromEntries((Object.keys(GARMENT_ITEMS_402) as (WarVeil402|Robe402)[]).map(item=>[item,itemCargoKind(item)])) as Record<WarVeil402|Robe402,number>,
   ...Object.fromEntries(SPECIAL_APPAREL_ITEMS_383.map(item=>[item,itemCargoKind(item)])) as Record<SpecialApparelItem383,number>,
   ...Object.fromEntries(TEXTILE_APPAREL_ITEMS308.map(item=>[item,itemCargoKind(item)])) as Record<TextileApparelItem308,number>,

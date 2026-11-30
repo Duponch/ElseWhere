@@ -26,7 +26,7 @@ export function queryBillWorkerOptions283(w:World,structureId:number,billId:numb
  if(!isSchema283OrLater(w.schemaVersion))return;
  const station=w.structures.find(s=>s.id===structureId&&stationRecipe(s)!==null),bill=station?.bills?.find(b=>b.id===billId);
  if(!bill)return;
- const skill=productionRecipeSkill283(bill.recipe),work=billWork(bill),people=captureHumanOwners(w).people,candidates:BillWorkerOption283[]=[];
+ const skill=productionRecipeSkill283(bill.recipe),work=billWork(bill,station),people=captureHumanOwners(w).people,candidates:BillWorkerOption283[]=[];
  const seen=new Set<number>();
  for(const map of actualMaps(w))everyHumanPawnOwner(map,(p,kind)=>{
   if(!['map','starting-pod','ancient-casket','player-casket','ship-casket'].includes(kind)||seen.has(p.id)||!freeColonist(map,p))return true;

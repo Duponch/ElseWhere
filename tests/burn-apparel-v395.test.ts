@@ -2,8 +2,8 @@ import {expect,test} from 'vitest';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {APPAREL,newApparelState,type ApparelItem} from '../src/sim/apparel-rules.ts';
-import {burnApparelIngredientAllowed,BURN_APPAREL_INPUTS,validBurnApparelIngredients} from '../src/sim/burn-apparel-rules.ts';
-import {finishBurnApparel} from '../src/sim/burn-apparel.ts';
+import {disposalIngredientAllowed,BURN_APPAREL_INPUTS,validDisposalIngredients} from '../src/sim/burn-apparel-rules.ts';
+import {finishDisposal} from '../src/sim/burn-apparel.ts';
 import {newCookingBill,validBillSettings} from '../src/sim/cooking-bills.ts';
 import {planCookingOrder,queuedCookingReason} from '../src/sim/player-cooking.ts';
 import {productionPriority} from '../src/sim/cooking-planner.ts';
@@ -49,11 +49,11 @@ test('definition and Stuff burnability, integer HP/quality and permission filter
  const {bill,garment}=scene();expect(BURN_APPAREL_INPUTS).not.toContain('flak-helmet');expect(BURN_APPAREL_INPUTS).not.toContain('plasteel-flak-helmet');
  for(const item of Object.keys(APPAREL) as ApparelItem[]){const pile:MaterialPile={id:1,item,kind:'apparel',quantity:1,owner:{type:'ground',x:1,z:1},apparel:newApparelState(item)};
  const stuff=APPAREL[item].stuff,burnable=stuff===undefined?item!=='flak-helmet'&&item!=='plasteel-flak-helmet':stuff==='wood';
- const b={...newCookingBill(2,'burn-apparel'),filters:{[item]:true}};expect(burnApparelIngredientAllowed(b,pile),item).toBe(burnable);}
- expect(burnApparelIngredientAllowed(bill,garment)).toBe(true);expect(validBurnApparelIngredients([{item:'cloth-shirt',quantity:2}])).toBe(false);expect(validBurnApparelIngredients([null])).toBe(false);
- garment.apparel!.quality='excellent';bill.smeltFilter!.qualityMax='good';expect(burnApparelIngredientAllowed(bill,garment)).toBe(false);
- garment.apparel!.quality='normal';garment.apparel!.hitPoints=51;expect(burnApparelIngredientAllowed(bill,garment)).toBe(false);
- garment.apparel!.hitPoints=35;garment.apparel!.forbidden=true;expect(burnApparelIngredientAllowed(bill,garment)).toBe(false);
+ const b={...newCookingBill(2,'burn-apparel'),filters:{[item]:true}};expect(disposalIngredientAllowed(b,pile),item).toBe(burnable);}
+ expect(disposalIngredientAllowed(bill,garment)).toBe(true);expect(validDisposalIngredients('burn-apparel',[{item:'cloth-shirt',quantity:2}])).toBe(false);expect(validDisposalIngredients('burn-apparel',[null])).toBe(false);
+ garment.apparel!.quality='excellent';bill.smeltFilter!.qualityMax='good';expect(disposalIngredientAllowed(bill,garment)).toBe(false);
+ garment.apparel!.quality='normal';garment.apparel!.hitPoints=51;expect(disposalIngredientAllowed(bill,garment)).toBe(false);
+ garment.apparel!.hitPoints=35;garment.apparel!.forbidden=true;expect(disposalIngredientAllowed(bill,garment)).toBe(false);
 });
 
 test('only authorized ground originals are selected; carried, worn and forbidden pieces are not sources',()=>{
@@ -84,9 +84,9 @@ test('one original crosses a real saved cargo edge, stages at contact and burns 
 
 test('empty campfire and powerless crematorium cannot destroy, and withdrawal at work cancels without burning',()=>{
  const f=staged(),{w,p,station,garment,bill}=f;p.cooking!.phase='work';p.cooking!.progress=60000;
- station.fuel!.ticks=0;const empty=serializeWorld(w);expect(finishBurnApparel(w,p,bill,ctx(w,p))).toBe(false);expect(serializeWorld(w)).toBe(empty);
+ station.fuel!.ticks=0;const empty=serializeWorld(w);expect(finishDisposal(w,p,bill,ctx(w,p))).toBe(false);expect(serializeWorld(w)).toBe(empty);
  station.kind='electric-crematorium';delete station.fuel;station.material='granite-blocks';station.power=newPowerState(station.kind);station.power.on=false;
- expect(finishBurnApparel(w,p,bill,ctx(w,p))).toBe(false);expect(w.piles).toContain(garment);
+ expect(finishDisposal(w,p,bill,ctx(w,p))).toBe(false);expect(w.piles).toContain(garment);
  station.kind='campfire';delete station.power;delete station.material;station.fuel={ticks:100,burned:0,autoRefuel:false};
  expect(applyCommand(w,{type:'apparel-permission',itemId:garment.id,allowed:false}).ok).toBe(true);expect(p.cooking).toBeNull();expect(w.piles).toContain(garment);expect(w.destroyed?.items?.['cloth-shirt']??0).toBe(0);
 });
@@ -105,5 +105,5 @@ test('bill cancellation in flight retains cargo on its captured edge through exa
 test('final loss overflow refuses the whole commit without changing the input, bill, RNG or fuel',()=>{
  const {w,p,bill}=staged();p.cooking!.phase='work';p.cooking!.progress=60000;
  w.destroyed={...(w.destroyed??{count:0,lost:{}}),items:{'cloth-shirt':Number.MAX_SAFE_INTEGER}};const before=serializeWorld(w);
- expect(finishBurnApparel(w,p,bill,ctx(w,p))).toBe(false);expect(serializeWorld(w)).toBe(before);
+ expect(finishDisposal(w,p,bill,ctx(w,p))).toBe(false);expect(serializeWorld(w)).toBe(before);
 });

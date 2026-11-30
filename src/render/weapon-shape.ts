@@ -5,6 +5,7 @@ import {LONGSWORD_DYE270,LONGSWORD_EQUIPMENT270,LONGSWORD_PARTS270,longswordPart
 import {isMaceItem269,MACE_ITEMS_269} from '../sim/mace-content-269';
 import {MACE_DYE269,MACE_EQUIPMENT269,MACE_PARTS269,maceParts269,maceEquipment269} from './mace-parts269';
 import {ORDNANCE_402,ORDNANCE_ITEMS_402,type Ordnance402} from '../sim/ordnance-402';
+import {NEOLITHIC_WEAPONS_403,neolithicWeapon403,type NeolithicWeapon403} from '../sim/neolithic-weapons-403';
 import {BREACH_AXES_402,breachAxeMaterial402,breachAxeStuff402,type BreachAxe402} from '../sim/breach-axe-402';
 /** One authored rigid shape, reused on the ground, in cargo and at the hip.
  * Dimensions are metres before the pawn's model conversion. */
@@ -255,6 +256,24 @@ function breachAxeVisual402(item:BreachAxe402){
     {size:[.028,.075,.107],center:[.353,.13,0],color:0xb0b6a8},
   ]} as const;
 }
-const weaponVisualByItem=new Map<string,typeof WEAPON_VISUALS[number]|typeof firearmVisuals401[keyof typeof firearmVisuals401]|ReturnType<typeof ordnanceVisual402>|ReturnType<typeof breachAxeVisual402>>(
- [...WEAPON_VISUALS,...Object.values(firearmVisuals401),...ORDNANCE_ITEMS_402.map(ordnanceVisual402),...BREACH_AXES_402.map(breachAxeVisual402)].map(visual=>[visual.item,visual]));
+function neolithicVisual403(item:NeolithicWeapon403){
+  const {family,material,color}=neolithicWeapon403(item);
+  const pose=family==='club'?maceVisuals269.get('wood-mace')!:family==='gladius'?longswordVisuals270.get(`${material}-longsword` as typeof LONGSWORD_ITEMS_270[number])!:spearVisuals272.get(`${material}-spear` as typeof SPEAR_ITEMS_272[number])!;
+  const shaft={size:[.66,.060,.065],center:[-.10,0,0],color:0x776049} as const;
+  const club=[
+    {size:[.56,.080,.081],center:[-.11,0,0],color},
+    {size:[.30,.15,.13],center:[.18,0,0],color},
+    {size:[.12,.12,.11],center:[.36,0,0],color},
+  ] as const;
+  const gladius=[
+    {size:[.28,.060,.069],center:[-.26,0,0],color:0x776049},
+    {size:[.055,.17,.085],center:[-.12,0,0],color:0x776049},
+    {size:[.48,.12,.042],center:[.12,0,0],color},
+    {size:[.12,.068,.038],center:[.41,0,0],color},
+  ] as const;
+  const ikwa=[shaft,{size:[.35,.12,.040],center:[.30,0,0],color},{size:[.14,.065,.037],center:[.54,0,0],color}] as const;
+  return {item,equipment:pose.equipment,cargo:0,dye:pose.dye,parts:family==='club'?club:family==='gladius'?gladius:ikwa} as const;
+}
+const weaponVisualByItem=new Map<string,typeof WEAPON_VISUALS[number]|typeof firearmVisuals401[keyof typeof firearmVisuals401]|ReturnType<typeof ordnanceVisual402>|ReturnType<typeof breachAxeVisual402>|ReturnType<typeof neolithicVisual403>>(
+ [...WEAPON_VISUALS,...Object.values(firearmVisuals401),...ORDNANCE_ITEMS_402.map(ordnanceVisual402),...BREACH_AXES_402.map(breachAxeVisual402),...NEOLITHIC_WEAPONS_403.map(neolithicVisual403)].map(visual=>[visual.item,visual]));
 export const weaponVisual=(item:string|undefined)=>item==='thrumbo-horn'?hornVisual382:item==='pila'?spearVisuals272.get('wood-spear'):isSpearItem272(item)?spearVisuals272.get(item):isLongswordItem270(item)?longswordVisuals270.get(item):isMaceItem269(item)?maceVisuals269.get(item):item===undefined?undefined:weaponVisualByItem.get(item);

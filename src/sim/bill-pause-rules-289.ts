@@ -4,7 +4,7 @@ import {PRODUCTION_RECIPES,type ProductionRecipe} from './production-recipes.ts'
 import type {BillReservePause289,BillReservePausePolicy289} from './bill-pause-state-289.ts';
 
 export function supportsBillReservePause289(recipe:unknown):boolean {
-  return typeof recipe==='string'&&Object.hasOwn(PRODUCTION_RECIPES,recipe)&&!['smelt-weapon','smelt-apparel','cremate-corpse','burn-apparel'].includes(recipe);
+  return typeof recipe==='string'&&Object.hasOwn(PRODUCTION_RECIPES,recipe)&&!['smelt-weapon','smelt-apparel','cremate-corpse','burn-apparel','burn-drugs','burn-weapon','destroy-weapon','destroy-apparel'].includes(recipe);
 }
 function data(value:unknown,keys:readonly string[]):value is Record<string,unknown> {
   if(!value||typeof value!=='object'||Array.isArray(value)||Object.getPrototypeOf(value)!==Object.prototype)return false;

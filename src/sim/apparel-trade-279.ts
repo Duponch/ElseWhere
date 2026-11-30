@@ -10,7 +10,7 @@ export const APPAREL_TRADE_MATERIAL_VALUES_279:Readonly<Record<ApparelMaterial,n
  ...Object.fromEntries(TEXTILE_MATERIALS308.map(m=>[m,TEXTILE_MATERIAL_FACTS308[m].marketValue])) as Record<TextileMaterial308,number>,
  // Schema 358: Core DevilstrandCloth MarketValue 5.5.
  devilstrand:DEVILSTRAND_FABRIC_358.marketValue,
- synthread:SPECIAL_TEXTILE_FACTS_383.synthread.marketValue,hyperweave:SPECIAL_TEXTILE_FACTS_383.hyperweave.marketValue,thrumbofur:SPECIAL_TEXTILE_FACTS_383.thrumbofur.marketValue,
+ synthread:SPECIAL_TEXTILE_FACTS_383.synthread.marketValue,hyperweave:SPECIAL_TEXTILE_FACTS_383.hyperweave.marketValue,thrumbofur:SPECIAL_TEXTILE_FACTS_383.thrumbofur.marketValue,patchleather:SPECIAL_TEXTILE_FACTS_383.patchleather.marketValue,
 });
 export type OrdinaryApparelItem279=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'|'war-veil'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|'devilstrand-tuque'|SpecialApparelItem383|ClothMaskItem|TribalHeaddressItem400|import('./apparel-definitions.ts').WarVeil402;
 export interface ApparelTradeProfile279 {

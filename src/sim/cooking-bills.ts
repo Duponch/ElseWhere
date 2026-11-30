@@ -1,4 +1,5 @@
 import {isShellRecipe401} from './shell-production-401.ts';
+import {isNeolithicWeapon403} from './neolithic-weapons-403.ts';
 import {isNewGarment402} from './apparel-definitions.ts';
 import {isOrdnanceRecipe402} from './ordnance-402.ts';
 import {isFirearmRecipe401} from './firearms-401.ts';
@@ -23,7 +24,7 @@ import {isMaceItem269} from './mace-content-269.ts';
 import {isSmithingRecipe267,smithingRecipeAvailable267,smithingInitialMaterial267,isSmithingProduct267} from './smithing-content-267.ts';
 import {isFutureEcologyItem256,unavailableEcologyItem} from './cave-products-256.ts';
 import {isTextileMaterial308} from './textile-apparel-308.ts';
-import {isBurnApparelRecipe} from './burn-apparel-rules.ts';
+import {isDisposalRecipe,disposalAvailable,disposalDefaultAllowed} from './burn-apparel-rules.ts';
 import {isPemmicanRecipe} from './pemmican-content.ts';
 import { storageCells,storageCellAccepts,shelfAt } from './shelf-storage.ts';
 import {isArtRecipe} from './art-rules.ts';
@@ -50,9 +51,9 @@ const laterSmeltingGunVersion=(item:unknown):number=>item==='pump-shotgun'?322:i
 
 export function newCookingBill(id:number,recipe:ProductionRecipe='simple-meal',version:number=SCHEMA_VERSION):CookingBill {
   const oldSmelting=recipe==='smelt-weapon'&&version<342;
-  const inputs=PRODUCTION_RECIPES[recipe].inputs.filter(i=>(version>=402||!isNewGarment402(i))&&(!oldSmelting||laterSmeltingGunVersion(i)<=version)&&(isSchema272OrLater(version)||!isSpearItem272(i))&&(version>=270||!isLongswordItem270(i))&&(version>=269||!isMaceItem269(i))&&(version>=267||!isSmithingProduct267(i))&&!unavailableEcologyItem(i,version)&&(version>=197||!V219_ITEM_IDS.some(future=>future===i))&&(version>=308||!isTailoring(recipe)||!isTextileMaterial308(i))&&(version>=353||!isCookingAnimalProduct353(i)&&!isHatItem353(i))&&(version>=358||!isDevilstrandItem358(i))&&(version>=383||!isTailoring(recipe)||!isSpecialTextileMaterial383(i)));
-  return {id,recipe,mode:'times',target:1,suspended:false,filters:Object.fromEntries(inputs.map(i=>[i,isCremationRecipe(recipe)?i==='human-corpse':isSmithingRecipe267(recipe)?smithingInitialMaterial267(i as import('./smithing-content-267.ts').SmithingMaterial267,recipe):(recipe==='smelt-slag'||!isSmeltingRecipe(recipe))&&!isBurnApparelRecipe(recipe)&&(recipe!=='chemfuel-from-organics'||(BIOFUEL_INITIAL_ORGANICS as readonly string[]).includes(i))&&cookingDefaultAllowed353(i)])),radius:999,destination:isCremationRecipe(recipe)||isBurnApparelRecipe(recipe)?'drop':'stockpile',
-    ...(recipe==='smelt-weapon'||recipe==='smelt-apparel'||isBurnApparelRecipe(recipe))?{smeltFilter:{hpMin:0,hpMax:100,qualityMin:'awful',qualityMax:'legendary'}}:{},
+  const inputs=PRODUCTION_RECIPES[recipe].inputs.filter(i=>(version>=403||i!=='wood-war-mask'&&!isNeolithicWeapon403(i))&&(version>=402||!isNewGarment402(i))&&(!oldSmelting||laterSmeltingGunVersion(i)<=version)&&(isSchema272OrLater(version)||!isSpearItem272(i))&&(version>=270||!isLongswordItem270(i))&&(version>=269||!isMaceItem269(i))&&(version>=267||!isSmithingProduct267(i))&&!unavailableEcologyItem(i,version)&&(version>=197||!V219_ITEM_IDS.some(future=>future===i))&&(version>=308||!isTailoring(recipe)||!isTextileMaterial308(i))&&(version>=353||!isCookingAnimalProduct353(i)&&!isHatItem353(i))&&(version>=358||!isDevilstrandItem358(i))&&(version>=383||!isTailoring(recipe)||!isSpecialTextileMaterial383(i)));
+  return {id,recipe,mode:'times',target:1,suspended:false,filters:Object.fromEntries(inputs.map(i=>[i,isCremationRecipe(recipe)?i==='human-corpse':isDisposalRecipe(recipe)?disposalDefaultAllowed(recipe,i):isSmithingRecipe267(recipe)?smithingInitialMaterial267(i as import('./smithing-content-267.ts').SmithingMaterial267,recipe):(recipe==='smelt-slag'||!isSmeltingRecipe(recipe))&&!isDisposalRecipe(recipe)&&(recipe!=='chemfuel-from-organics'||(BIOFUEL_INITIAL_ORGANICS as readonly string[]).includes(i))&&cookingDefaultAllowed353(i)])),radius:999,destination:isCremationRecipe(recipe)||isDisposalRecipe(recipe)?'drop':'stockpile',
+    ...(recipe==='smelt-weapon'||recipe==='smelt-apparel'||isDisposalRecipe(recipe))?{smeltFilter:{hpMin:0,hpMax:100,qualityMin:'awful',qualityMax:'legendary'}}:{},
     ...isCremationRecipe(recipe)?{cremationFilter:{colonists:true,strangers:true,fresh:true,rotting:true,desiccated:true}}:{},
     ...(isSchema278OrLater(version)&&isApparelCountRecipe278(recipe)?{apparelCount:newApparelCountFilter278(version)}:{})};
 }
@@ -61,7 +62,7 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   if(isSmithingRecipe267(recipe)&&!smithingRecipeAvailable267(recipe,version)||recipe==='smelt-apparel'&&!isSchema267OrLater(version))return false;
   if(recipe==='brew-wort'&&version<265)return false;
   if(recipe==='smelt-slag'&&version<256)return false;
-  if(isBurnApparelRecipe(recipe)&&version<251)return false;
+  if(isDisposalRecipe(recipe)&&!disposalAvailable(recipe,version))return false;
   if(isPemmicanRecipe(recipe)&&version<248)return false;
   if(isKibbleRecipe(recipe)&&version<227)return false;
   if(isSmeltingRecipe(recipe)&&version<222)return false;
@@ -81,6 +82,7 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   if(recipe==='make-emp-launcher'&&version<208)return false;
   if(recipe==='make-pump-shotgun'&&version<322)return false;
   if((recipe==='make-autopistol'||recipe==='make-machine-pistol')&&version<340)return false;
+  if(version<403&&recipe==='make-patchleather')return false;
   if(version<402&&(isOrdnanceRecipe402(recipe)||recipe==='war-veil'||recipe==='robe'))return false;
   if((isShellRecipe401(recipe)||isFirearmRecipe401(recipe))&&version<401)return false;
   if(isGunRecipe342(recipe)&&version<342)return false;
@@ -96,7 +98,7 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   const apparelCount=Object.getOwnPropertyDescriptor(value,'apparelCount');
   if(!apparelCount&&'apparelCount'in value)return false;
   if(apparelCount&&(!isSchema278OrLater(version)||!isApparelCountRecipe278(recipe)||!Object.hasOwn(apparelCount,'value')||!apparelCount.enumerable||!validApparelCountFilter278(apparelCount.value,version)))return false;
-  const smelting=recipe==='smelt-weapon'||recipe==='smelt-apparel'||isBurnApparelRecipe(recipe);
+  const smelting=recipe==='smelt-weapon'||recipe==='smelt-apparel'||isDisposalRecipe(recipe);
   const cremation=isCremationRecipe(recipe);
   if(smelting?!Object.hasOwn(v,'smeltFilter')||!validSmeltFilter(v.smeltFilter):Object.hasOwn(v,'smeltFilter'))return false;
   if(cremation?!Object.hasOwn(v,'cremationFilter')||!validCremationFilter(v.cremationFilter):Object.hasOwn(v,'cremationFilter'))return false;
@@ -104,11 +106,11 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
     &&(smelting||cremation?['times','forever']:['times','until','forever']).includes(v.mode)&&Number.isSafeInteger(v.target)&&v.target>=0&&v.target<=9999
     &&typeof v.suspended==='boolean'&&!!v.filters&&typeof v.filters==='object'&&!Array.isArray(v.filters)
     &&(recipe!=='smelt-weapon'||version>=342||Object.keys(v.filters).every(i=>laterSmeltingGunVersion(i)<=version))
-    &&Object.keys(v.filters).every(i=>(version>=402||!isNewGarment402(i))&&(PRODUCTION_RECIPES[recipe].inputs as readonly string[]).includes(i)&&(isSchema272OrLater(version)||!isSpearItem272(i))&&(isSchema269OrLater(version)||!isMaceItem269(i))&&(isSchema270OrLater(version)||!isLongswordItem270(i))&&(version>=267||!isSmithingProduct267(i))&&(version>=265||i!=='hops')&&!unavailableEcologyItem(i,version)&&(version>=197||!V219_ITEM_IDS.some(future=>future===i))&&(version>=308||!isTailoring(recipe)||!isTextileMaterial308(i))&&(version>=353||!isCookingAnimalProduct353(i)&&!isHatItem353(i))&&(version>=358||!isDevilstrandItem358(i))&&(version>=383||!isTailoring(recipe)||!isSpecialTextileMaterial383(i)))
+    &&Object.keys(v.filters).every(i=>(version>=403||i!=='wood-war-mask'&&!isNeolithicWeapon403(i))&&(version>=402||!isNewGarment402(i))&&(PRODUCTION_RECIPES[recipe].inputs as readonly string[]).includes(i)&&(isSchema272OrLater(version)||!isSpearItem272(i))&&(isSchema269OrLater(version)||!isMaceItem269(i))&&(isSchema270OrLater(version)||!isLongswordItem270(i))&&(version>=267||!isSmithingProduct267(i))&&(version>=265||i!=='hops')&&!unavailableEcologyItem(i,version)&&(version>=197||!V219_ITEM_IDS.some(future=>future===i))&&(version>=308||!isTailoring(recipe)||!isTextileMaterial308(i))&&(version>=353||!isCookingAnimalProduct353(i)&&!isHatItem353(i))&&(version>=358||!isDevilstrandItem358(i))&&(version>=383||!isTailoring(recipe)||!isSpecialTextileMaterial383(i)))
     // Old filters stay absent after migration and therefore reject new
     // sources. Only a new bill or explicit settings can opt into those inputs.
-    &&PRODUCTION_RECIPES[recipe].inputs.every(i=>typeof v.filters[i]==='boolean'||(isNewGarment402(i)||isSmithingProduct267(i)||isMaceItem269(i)||isLongswordItem270(i)||isSpearItem272(i)||i==='hops'&&recipe!=='brew-wort'||isFutureEcologyItem256(i)||V219_ITEM_IDS.some(future=>future===i)||isTailoring(recipe)&&isTextileMaterial308(i)||isCookingAnimalProduct353(i)||isHatItem353(i)||isDevilstrandItem358(i)||isFutureSpecialTextileItem383(i)||isTailoring(recipe)&&isSpecialTextileMaterial383(i)||recipe==='smelt-weapon'&&laterSmeltingGunVersion(i)>0||(['milk','muffalo-wool'].includes(i)?version<120:['hare-meat','potato','corn',...V91_ITEM_IDS,...V190_ITEM_IDS].includes(i)))&&v.filters[i]===undefined)
-    &&Number.isFinite(v.radius)&&v.radius>=0&&v.radius<=999&&(cremation||isBurnApparelRecipe(recipe)?v.destination==='drop':['stockpile','drop'].includes(v.destination));
+    &&PRODUCTION_RECIPES[recipe].inputs.every(i=>typeof v.filters[i]==='boolean'||(i==='wood-war-mask'||isNeolithicWeapon403(i)||isNewGarment402(i)||isSmithingProduct267(i)||isMaceItem269(i)||isLongswordItem270(i)||isSpearItem272(i)||i==='hops'&&recipe!=='brew-wort'||isFutureEcologyItem256(i)||V219_ITEM_IDS.some(future=>future===i)||isTailoring(recipe)&&isTextileMaterial308(i)||isCookingAnimalProduct353(i)||isHatItem353(i)||isDevilstrandItem358(i)||isFutureSpecialTextileItem383(i)||isTailoring(recipe)&&isSpecialTextileMaterial383(i)||recipe==='smelt-weapon'&&laterSmeltingGunVersion(i)>0||(['milk','muffalo-wool'].includes(i)?version<120:['hare-meat','potato','corn',...V91_ITEM_IDS,...V190_ITEM_IDS].includes(i)))&&v.filters[i]===undefined)
+    &&Number.isFinite(v.radius)&&v.radius>=0&&v.radius<=999&&(cremation||isDisposalRecipe(recipe)?v.destination==='drop':['stockpile','drop'].includes(v.destination));
 }
 /** Reference resource counter includes stored items and current task cargo.
  * Loose meals outside storage do not satisfy a target-count bill. */

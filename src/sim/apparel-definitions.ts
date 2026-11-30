@@ -48,7 +48,7 @@ export const APPAREL_MATERIAL_DEFINITIONS: Readonly<Record<ApparelMaterial, Appa
   ...Object.fromEntries(TEXTILE_MATERIALS308.map(m=>{const f=TEXTILE_MATERIAL_FACTS308[m];return [m,Object.freeze({label:f.label,color:f.color,armor:f.armor,coldInsulation:f.coldInsulation,heatInsulation:f.heatInsulation})];})) as Record<TextileMaterial308,ApparelMaterialDefinition>,
   // Schema 358: Core DevilstrandCloth stuff powers and colour.
   devilstrand:Object.freeze({label:'soie du diable',color:DEVILSTRAND_FABRIC_358.color,armor:DEVILSTRAND_FABRIC_358.armor,coldInsulation:DEVILSTRAND_FABRIC_358.coldInsulation,heatInsulation:DEVILSTRAND_FABRIC_358.heatInsulation}),
-  synthread:SPECIAL_TEXTILE_FACTS_383.synthread,hyperweave:SPECIAL_TEXTILE_FACTS_383.hyperweave,thrumbofur:SPECIAL_TEXTILE_FACTS_383.thrumbofur,
+  synthread:SPECIAL_TEXTILE_FACTS_383.synthread,hyperweave:SPECIAL_TEXTILE_FACTS_383.hyperweave,thrumbofur:SPECIAL_TEXTILE_FACTS_383.thrumbofur,patchleather:SPECIAL_TEXTILE_FACTS_383.patchleather,
 });
 
 interface ApparelFamilyDefinition {

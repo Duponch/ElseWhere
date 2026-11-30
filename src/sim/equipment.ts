@@ -54,7 +54,8 @@ export function equipmentOrderReason(world:World,pawn:Pawn,pile:MaterialPile|und
 }
 function release(world:World,pawn:Pawn):void {releaseWork(world,pawn);}
 function announce(world:World,message:string):void {world.events.push({tick:world.tick,type:'job',message});if(world.events.length>80)world.events.shift();}
-const gearRecoveryRecipe=(recipe:unknown):boolean=>recipe==='smelt-weapon'||recipe==='smelt-apparel'||recipe==='burn-apparel';
+import {isDisposalRecipe} from './burn-apparel-content.ts';
+const gearRecoveryRecipe=(recipe:unknown):boolean=>recipe==='smelt-weapon'||recipe==='smelt-apparel'||isDisposalRecipe(recipe);
 function begin(pawn:Pawn,itemId:number,action:EquipmentAction,path:Cell[],automatic=false,duration?:number):void {
   pawn.equipmentTask={itemId,action,progress:0,...duration!==undefined?{duration}:{},...automatic?{automatic:true as const}:{}};
   if(action==='equip'||action==='drop')delete pawn.droppedWeaponId;pawn.path=path;pawn.state='moving';pawn.planCooldown=0;

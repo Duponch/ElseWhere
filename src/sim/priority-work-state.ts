@@ -1,4 +1,4 @@
-import { stationWork,billWork,taskRecipe } from './production-recipes.ts';
+import { stationWork,taskWork } from './production-recipes.ts';
 import { isConstruction } from './construction-rules.ts';
 import { isCookingOrder } from './order-types.ts';
 import { haulingWork } from './work-types.ts';
@@ -18,7 +18,7 @@ export function rememberPriorityWork(world:World,pawn:Pawn,command:OrderCommand,
   if(command.type==='order-job') {
     const job=world.jobs.find(j=>j.id===command.jobId);if(job&&isConstruction(job)){cell=job;work=job.installationWork??'build';}
   } else if(command.type==='order-cook') {
-    const station=structureById(world,command.structureId);cell=station;work=order&&isCookingOrder(order)?savedWork(world,billWork({recipe:taskRecipe(order.cooking)})):order&&typeof order!=='number'&&!isCookingOrder(order)&&order.destination.type==='fuel'?haulingWork(order.destination) as PriorityWork['work']:station?savedWork(world,stationWork(station)):'cook';
+    const station=structureById(world,command.structureId);cell=station;work=order&&isCookingOrder(order)?savedWork(world,taskWork(order.cooking,world)):order&&typeof order!=='number'&&!isCookingOrder(order)&&order.destination.type==='fuel'?haulingWork(order.destination) as PriorityWork['work']:station?savedWork(world,stationWork(station)):'cook';
   } else if(command.type==='order-haul'&&order&&typeof order!=='number'&&!isCookingOrder(order)) {
     const d=order.destination;
     if(d.type==='fuel'||d.type==='turret'){cell=structureById(world,d.structureId);work='haul';}

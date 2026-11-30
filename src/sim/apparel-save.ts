@@ -1,3 +1,4 @@
+import {isPatchleather403} from './special-textiles-383.ts';
 import {isNewGarment402} from './apparel-definitions.ts';
 import {validShieldState396} from './shield-belt-content-396.ts';
 import {isSchema284OrLater} from './schema-compatibility-257.ts';
@@ -25,6 +26,7 @@ const capturedApparel=(item:ApparelItem,version:number):MaterialPile=>({id:0,kin
 const capturedApparelCandidates=(version:number):MaterialPile[]=>{
   const seen=new Set<string>(),out:MaterialPile[]=[];
   for(const item of Object.keys(APPAREL) as ApparelItem[]){
+    if(version<403&&(item==='wood-war-mask'||isPatchleather403(item)))continue;
     if(version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))continue;
     if(version<256&&isCoreStartingApparel256(item))continue;
     const historical=item==='flak-vest'||item==='cloth-shirt'||version>=72&&item==='cloth-tribalwear';
@@ -36,6 +38,7 @@ const capturedApparelCandidates=(version:number):MaterialPile[]=>{
   return out;
 };
 export function validApparelShape(p:Record<string,unknown>,version:number):boolean {
+  if(version<403&&(p.item==='wood-war-mask'||isPatchleather403(p.item)))return false;
   if(version<402&&isNewGarment402(p.item))return false;
   if(version<400&&typeof p.item==='string'&&p.item.endsWith('-tribal-headdress'))return false;
   if(version<399&&typeof p.item==='string'&&p.item.endsWith('-hood'))return false;

@@ -9,7 +9,10 @@ import {isPenoxycylineRecipe337,PENOXYCYLINE_RECIPE_FACTS_337,type PenoxycylineR
 import {isProstheticRecipe273,prostheticProduct273,BIONIC_PRODUCTION_WORK_TICKS_383,PROSTHETIC_PRODUCTION_WORK_TICKS_273,type ProstheticRecipe273} from './prosthetic-content-273.ts';
 import {BOW_FACTS_326} from './bows-326.ts';
 import {isSmithingRecipe267,smithingMaterials267,smithingMaterialAllowed267,smithingProduct267,smithingWorkTotal267,smithingMaterialFromIngredients267,type SmithingMaterial267,type SmithingRecipe267,type SmithingWorkpiece267} from './smithing-content-267.ts';
-import {BURN_APPAREL_INPUTS,BURN_APPAREL_WORK_TICKS,isBurnApparelRecipe} from './burn-apparel-content.ts';
+import {structureById} from './structure-navigation.ts';
+import {ANIMAL_LEATHER_ITEMS_256} from './animal-items-v256.ts';
+import {BURN_APPAREL_INPUTS,BURN_APPAREL_WORK_TICKS,isDisposalRecipe} from './burn-apparel-content.ts';
+import {DISPOSAL_INPUTS} from './burn-apparel-rules.ts';
 import {PEMMICAN_INPUTS,PEMMICAN_INPUT_UNITS,PEMMICAN_WORK_TICKS,PEMMICAN_OUTPUT_UNITS,isPemmicanRecipe} from './pemmican-content.ts';
 import {ART_MATERIALS,isArtRecipe,artWorkTotal,type ArtMaterial,type ArtRecipe} from './art-rules.ts';
 import { isSmeltingRecipe,SMELTING_WORK_TICKS,SMELTING_MAX_OUTPUT,SMELTING_WEAPONS,SMELTING_APPAREL_INPUTS267,SMELTING_APPAREL_MAX_OUTPUT267,smeltingProduct } from './smelting-content.ts';
@@ -23,7 +26,7 @@ import {SPACER_FABRICS_383} from './special-textiles-383.ts';
 import { isStove, isButcherStation } from './food-workstations.ts';
 import { ITEM_DEFINITIONS,MECH_CORPSE_ITEMS,type MechCorpseItem,type ItemId } from './items.ts';
 import type { CookingBill, CookingTask } from './cooking-types.ts';
-import type { Structure, WorkType, World } from './types.ts';
+import type { Structure, World } from './types.ts';
 
 export const STONE_INPUTS = ['granite-chunk','limestone-chunk','marble-chunk','sandstone-chunk','slate-chunk'] as const;
 export type StoneIngredient = typeof STONE_INPUTS[number];
@@ -31,7 +34,7 @@ export const TAILORING_RECIPES = ['tribalwear','shirt','pants','duster','parka',
 export type TailoringRecipe = typeof TAILORING_RECIPES[number];
 export type TailoringMaterial = ApparelMaterial;
 export type UnfinishedApparelItem = 'unfinished-tribalwear'|'unfinished-shirt'|'unfinished-pants'|'unfinished-duster'|'unfinished-parka'|'unfinished-tuque'|'unfinished-tshirt'|'unfinished-jacket'|'unfinished-cowboy-hat'|'unfinished-bowler-hat'|'unfinished-hood'|'unfinished-tribal-headdress'|'unfinished-cloth-mask'|'unfinished-war-veil'|'unfinished-robe';
-export type ProductionIngredient = 'chemfuel'| 'smokeleaf-leaves'|'psychoid-leaves'|'yayo'|'unfinished-prosthetic'|SmithingMaterial267|SmithingWorkpiece267|'hops'|'slag-steel-chunk'|ApparelItem|'hay'|'human-corpse'|WeaponItem|'herbal-medicine'|'neutroamine'|MechCorpseItem| ArtMaterial|'unfinished-sculpture'|'steel'|'component'|'advanced-component'|'plasteel'|'uranium'|'gold'|'unfinished-gun'|'unfinished-flak-vest'|'unfinished-flak-pants'|'unfinished-flak-helmet'|'unfinished-recon-helmet'|'unfinished-recon-armor'|'unfinished-shield-belt'|'unfinished-marine-armor'|'unfinished-marine-helmet'|'unfinished-component'|CookingAnimalProduct353|'raw-fungus'|'rice'|'berries'|'milk'|'agave-fruit'|'potato'|'corn'|typeof ANIMAL_MEAT_ITEMS[number]|typeof ANIMAL_CORPSE_ITEMS[number]|TailoringMaterial|UnfinishedApparelItem|StoneIngredient;
+export type ProductionIngredient = typeof DISPOSAL_INPUTS['burn-drugs'][number]|'chemfuel'| 'smokeleaf-leaves'|'psychoid-leaves'|'yayo'|'unfinished-prosthetic'|SmithingMaterial267|SmithingWorkpiece267|'hops'|'slag-steel-chunk'|ApparelItem|'hay'|'human-corpse'|WeaponItem|'herbal-medicine'|'neutroamine'|MechCorpseItem| ArtMaterial|'unfinished-sculpture'|'steel'|'component'|'advanced-component'|'plasteel'|'uranium'|'gold'|'unfinished-gun'|'unfinished-flak-vest'|'unfinished-flak-pants'|'unfinished-flak-helmet'|'unfinished-recon-helmet'|'unfinished-recon-armor'|'unfinished-shield-belt'|'unfinished-marine-armor'|'unfinished-marine-helmet'|'unfinished-component'|CookingAnimalProduct353|'raw-fungus'|'rice'|'berries'|'milk'|'agave-fruit'|'potato'|'corn'|typeof ANIMAL_MEAT_ITEMS[number]|typeof ANIMAL_CORPSE_ITEMS[number]|TailoringMaterial|UnfinishedApparelItem|StoneIngredient;
 export const FLAK_REQUIREMENTS={cloth:30,steel:60,component:1,skill:4} as const;
 /** Schema 375: Core Apparel_FlakPants costList and Crafting 4 (flak-pants-375.ts). */
 export const FLAK_PANTS_REQUIREMENTS={cloth:30,steel:60,component:1,skill:4} as const;
@@ -64,7 +67,7 @@ export type ComponentRecipe='make-component'|'make-advanced-component';
 export const isComponentRecipe=(v:unknown):v is ComponentRecipe=>v==='make-component'||v==='make-advanced-component';
 export const ADVANCED_COMPONENT_REQUIREMENTS={component:1,steel:20,plasteel:10,gold:3,skill:8} as const;
 export type AdvancedComponentMaterial=Exclude<keyof typeof ADVANCED_COMPONENT_REQUIREMENTS,'skill'>;
-export type ProductionRecipe = ShellRecipe401|DrugRecipe395|PenoxycylineRecipe337|ProstheticRecipe273|SmithingRecipe267|'smelt-apparel'|'brew-wort'|'smelt-slag'|'burn-apparel'|'make-pemmican'|'make-kibble'|CremationRecipe|'smelt-weapon'|BiofuelRecipe|'make-medicine'|'smash-mechanoid'|'shred-mechanoid'|ArtRecipe|GunRecipe|FlakRecipe|ComponentRecipe|'simple-meal'|'cook-simple-meal-bulk'|'fine-meal'|'cook-fine-meal-bulk'|'vegetarian-fine-meal'|'cook-vegetarian-fine-meal-bulk'|'carnivore-fine-meal'|'cook-carnivore-fine-meal-bulk'|'lavish-meal'|'cook-lavish-meal-bulk'|'vegetarian-lavish-meal'|'cook-vegetarian-lavish-meal-bulk'|'cook-carnivore-lavish-meal'|'cook-carnivore-lavish-meal-bulk'|'cook-survival-meal'|'stone-blocks'|TailoringRecipe|'butcher-creature';
+export type ProductionRecipe = 'make-patchleather' | ShellRecipe401|DrugRecipe395|PenoxycylineRecipe337|ProstheticRecipe273|SmithingRecipe267|'smelt-apparel'|'brew-wort'|'smelt-slag'|import('./burn-apparel-content.ts').DisposalRecipe|'make-pemmican'|'make-kibble'|CremationRecipe|'smelt-weapon'|BiofuelRecipe|'make-medicine'|'smash-mechanoid'|'shred-mechanoid'|ArtRecipe|GunRecipe|FlakRecipe|ComponentRecipe|'simple-meal'|'cook-simple-meal-bulk'|'fine-meal'|'cook-fine-meal-bulk'|'vegetarian-fine-meal'|'cook-vegetarian-fine-meal-bulk'|'carnivore-fine-meal'|'cook-carnivore-fine-meal-bulk'|'lavish-meal'|'cook-lavish-meal-bulk'|'vegetarian-lavish-meal'|'cook-vegetarian-lavish-meal-bulk'|'cook-carnivore-lavish-meal'|'cook-carnivore-lavish-meal-bulk'|'cook-survival-meal'|'stone-blocks'|TailoringRecipe|'butcher-creature';
 
 export type BiofuelRecipe='chemfuel-from-wood'|'chemfuel-from-organics';
 export const isBiofuelRecipe=(value:unknown):value is BiofuelRecipe=>value==='chemfuel-from-wood'||value==='chemfuel-from-organics';
@@ -231,11 +234,20 @@ export const PRODUCTION_RECIPES = Object.freeze({
   'brew-wort':Object.freeze({label:'Brasser du moût',station:'brewery',work:'cook',inputs:['hops'] as readonly ProductionIngredient[],units:25,workTicks:100,outputUnits:5}),
   'make-pemmican':Object.freeze({label:'Préparer du pemmican',station:'campfire',work:'cook',inputs:PEMMICAN_INPUTS as readonly ProductionIngredient[],units:PEMMICAN_INPUT_UNITS,workTicks:PEMMICAN_WORK_TICKS,outputUnits:PEMMICAN_OUTPUT_UNITS}),
   'make-kibble':Object.freeze({label:'Fabriquer des croquettes',station:'butcher-table',work:'cook',inputs:KIBBLE_INPUTS as readonly ProductionIngredient[],units:KIBBLE_INPUT_UNITS,workTicks:KIBBLE_WORK_TICKS,outputUnits:KIBBLE_OUTPUT_UNITS}),
+  'make-patchleather':Object.freeze({label:'Fabriquer du cuir rapiécé',station:'tailor-bench',work:'craft',inputs:[...ANIMAL_LEATHER_ITEMS_256.filter(item=>item!=='thrumbofur'),'light-leather','plainleather','bluefur','camelhide','foxfur'] as readonly ProductionIngredient[],units:50,workTicks:90,outputUnits:50}),
+  'burn-weapon':Object.freeze({label:'Brûler une arme',station:'campfire',work:'haul',inputs:DISPOSAL_INPUTS['burn-weapon'] as readonly ProductionIngredient[],units:1,workTicks:6,outputUnits:0}),
+  'burn-drugs':Object.freeze({label:'Brûler des drogues',station:'campfire',work:'haul',inputs:DISPOSAL_INPUTS['burn-drugs'] as readonly ProductionIngredient[],units:1,workTicks:6,outputUnits:0}),
+  'destroy-weapon':Object.freeze({label:'Détruire une arme',station:'electric-smelter',work:'craft',inputs:DISPOSAL_INPUTS['destroy-weapon'] as readonly ProductionIngredient[],units:1,workTicks:40,outputUnits:0}),
+  'destroy-apparel':Object.freeze({label:'Détruire un vêtement',station:'electric-smelter',work:'craft',inputs:DISPOSAL_INPUTS['destroy-apparel'] as readonly ProductionIngredient[],units:1,workTicks:40,outputUnits:0}),
   'burn-apparel':Object.freeze({label:'Brûler des vêtements',station:'campfire',work:'haul',inputs:BURN_APPAREL_INPUTS as readonly ProductionIngredient[],units:1,workTicks:BURN_APPAREL_WORK_TICKS,outputUnits:0}),
   'cremate-corpse':Object.freeze({label:'Incinérer une dépouille',station:'electric-crematorium',work:'haul',inputs:CREMATION_INPUTS as readonly ProductionIngredient[],units:1,workTicks:CREMATION_WORK_TICKS,outputUnits:0}),
   'smelt-slag':Object.freeze({label:'Extraire l’acier des scories',station:'electric-smelter',work:'craft',inputs:['slag-steel-chunk'] as readonly ProductionIngredient[],units:1,workTicks:40,outputUnits:15}),
   'make-spear':Object.freeze({label:'Fabriquer une lance',station:'fueled-smithy',work:'craft',inputs:smithingMaterials267('make-spear') as readonly ProductionIngredient[],units:750,workTicks:1200,outputUnits:1}),
   'make-longsword':Object.freeze({label:'Fabriquer une épée longue',station:'fueled-smithy',work:'craft',inputs:smithingMaterials267('make-longsword') as readonly ProductionIngredient[],units:1000,workTicks:1800,outputUnits:1}),
+  'make-club':Object.freeze({label:'Fabriquer une massue',station:'crafting-spot',work:'craft',inputs:smithingMaterials267('make-club') as readonly ProductionIngredient[],units:400,workTicks:120,outputUnits:1}),
+  'make-gladius':Object.freeze({label:'Fabriquer un glaive',station:'fueled-smithy',work:'craft',inputs:smithingMaterials267('make-gladius') as readonly ProductionIngredient[],units:500,workTicks:1200,outputUnits:1}),
+  'make-ikwa':Object.freeze({label:'Fabriquer un ikwa',station:'fueled-smithy',work:'craft',inputs:smithingMaterials267('make-ikwa') as readonly ProductionIngredient[],units:500,workTicks:500,outputUnits:1}),
+  'make-war-mask':Object.freeze({label:'Fabriquer un masque de guerre',station:'crafting-spot',work:'craft',inputs:['wood'] as readonly ProductionIngredient[],units:25,workTicks:210,outputUnits:1}),
   'make-breach-axe':Object.freeze({label:'Fabriquer une hache de brèche',station:'fueled-smithy',work:'craft',inputs:smithingMaterials267('make-breach-axe') as readonly ProductionIngredient[],units:500,workTicks:500,outputUnits:1}),
   'make-mace':Object.freeze({label:'Fabriquer une masse',station:'fueled-smithy',work:'craft',inputs:smithingMaterials267('make-mace') as readonly ProductionIngredient[],units:500,workTicks:600,outputUnits:1}),
   'make-short-bow':Object.freeze({label:'Fabriquer un arc court',station:'crafting-spot',work:'craft',inputs:['wood'] as readonly ProductionIngredient[],units:30,workTicks:240,outputUnits:1}),
@@ -347,7 +359,13 @@ export const PRODUCTION_WORK_SCALE=10000;
 export const productionWorkTotal=(recipe:ProductionRecipe):number=>isSmithingRecipe267(recipe)?smithingWorkTotal267(recipe,'plasteel'):PRODUCTION_RECIPES[recipe].workTicks*PRODUCTION_WORK_SCALE;
 export const legacyProductionTicks=(recipe:ProductionRecipe):number=>recipe==='simple-meal'?60:200;
 export const taskRecipe=(task:CookingTask):ProductionRecipe=>(task.recipe??'simple-meal') as ProductionRecipe;
-export const taskWork=(task:CookingTask):WorkType=>billWork({recipe:taskRecipe(task)});
+/** These two generated Core recipes append the crafting spot to the
+ * workbenches inherited from their weapon or apparel base definition. */
+const inheritsWorkbenches403=(recipe:ProductionRecipe)=>recipe==='make-club'||recipe==='make-war-mask';
+export const taskWork=(task:CookingTask,world?:World)=>{
+  const recipe=taskRecipe(task);
+  return billWork({recipe},world&&inheritsWorkbenches403(recipe)?structureById(world,task.stationId):undefined);
+};
 export const isTailoring=(recipe:unknown):recipe is TailoringRecipe=>typeof recipe==='string'&&TAILORING_RECIPES.includes(recipe as TailoringRecipe);
 export const unfinishedItem=(recipe:TailoringRecipe):UnfinishedApparelItem=>({tribalwear:'unfinished-tribalwear',shirt:'unfinished-shirt',pants:'unfinished-pants',duster:'unfinished-duster',parka:'unfinished-parka',tuque:'unfinished-tuque',tshirt:'unfinished-tshirt',jacket:'unfinished-jacket','cowboy-hat':'unfinished-cowboy-hat','bowler-hat':'unfinished-bowler-hat',hood:'unfinished-hood','tribal-headdress':'unfinished-tribal-headdress','cloth-mask':'unfinished-cloth-mask','war-veil':'unfinished-war-veil',robe:'unfinished-robe'} as const)[recipe];
 export const stationRecipe=(station:Pick<Structure,'kind'>):ProductionRecipe|null=>station.kind==='fueled-smithy'||station.kind==='electric-smithy'?'make-plate-armor':station.kind==='brewery'?'brew-wort':station.kind==='electric-crematorium'?'cremate-corpse':station.kind==='electric-smelter'?'smelt-weapon':station.kind==='biofuel-refinery'?'chemfuel-from-wood':station.kind==='drug-lab'?'make-medicine':station.kind==='art-bench'?'small-sculpture':station.kind==='machining-table'?'make-revolver':station.kind==='fabrication-bench'?'make-component':isButcherStation(station.kind)?'butcher-creature':station.kind==='tailor-bench'||station.kind==='electric-tailor-bench'?'shirt':station.kind==='crafting-spot'?'tribalwear':station.kind==='campfire'||isStove(station.kind)?'simple-meal':station.kind==='stonecutter'?'stone-blocks':null;
@@ -362,13 +380,17 @@ const smithingStation=(kind:Structure['kind']):boolean=>kind==='fueled-smithy'||
 const tailoringStation=(kind:Structure['kind']):boolean=>kind==='tailor-bench'||kind==='electric-tailor-bench';
 const craftingWork=(kind:Structure['kind']):'craft'|'smith'|'tailor'=>smithingStation(kind)?'smith':tailoringStation(kind)?'tailor':'craft';
 export const stationWork=(station:Pick<Structure,'kind'>):'cook'|'craft'|'smith'|'tailor'|'art'|'haul'=>station.kind==='brewery'?'cook':station.kind==='electric-crematorium'?'haul':station.kind==='art-bench'?'art':station.kind==='campfire'||isStove(station.kind)||isButcherStation(station.kind)?'cook':craftingWork(station.kind);
-export const billWork=(bill:Pick<CookingBill,'recipe'>):'cook'|'craft'|'smith'|'tailor'|'art'|'haul'=>{const recipe=PRODUCTION_RECIPES[bill.recipe];return recipe.work==='craft'?craftingWork(recipe.station):recipe.work;};
+export const billWork=(bill:Pick<CookingBill,'recipe'>,station?:Pick<Structure,'kind'>):'cook'|'craft'|'smith'|'tailor'|'art'|'haul'=>{
+  const recipe=PRODUCTION_RECIPES[bill.recipe];
+  const kind=station&&inheritsWorkbenches403(bill.recipe)?station.kind:recipe.station;
+  return recipe.work==='craft'?craftingWork(kind):recipe.work;
+};
 export function admittedIngredient(bill:CookingBill,item:ItemId):item is ProductionIngredient {
   return PRODUCTION_RECIPES[bill.recipe].inputs.includes(item as ProductionIngredient)&&bill.filters[item as ProductionIngredient]===true;
 }
 export const blockFor=(chunk:StoneIngredient):ItemId=>chunk.replace('-chunk','-blocks') as ItemId;
 /** Zero output is a real recipe result, with no sentinel item or allocation. */
-export const recipeHasProducts=(recipe:ProductionRecipe):boolean=>!isCremationRecipe(recipe)&&!isBurnApparelRecipe(recipe);
+export const recipeHasProducts=(recipe:ProductionRecipe):boolean=>!isCremationRecipe(recipe)&&!isDisposalRecipe(recipe);
 export function tailoringMaterialFromIngredients(ingredients:readonly {item:ProductionIngredient}[]):TailoringMaterial|undefined {
   const found=new Set(ingredients.map(i=>i.item).filter((item):item is TailoringMaterial=>isApparelMaterial(item)));
   return found.size===1?[...found][0]:undefined;
@@ -378,6 +400,7 @@ export function recipeProduct(recipe:ProductionRecipe,ingredients:readonly {item
   if(!recipeHasProducts(recipe))throw new RangeError('Destructive recipe has no products');
   if(isSmithingRecipe267(recipe)){const m=ingredients[0]?.item;if(!smithingMaterialAllowed267(recipe,m)||ingredients.some(i=>i.item!==m))throw Error('Smithing product requires homogeneous material');return smithingProduct267(recipe,m);}
   if(isProstheticRecipe273(recipe))return prostheticProduct273(recipe);
+  if(recipe==='make-patchleather')return 'patchleather';
   if(recipe==='brew-wort')return 'wort';
   if(isPemmicanRecipe(recipe))return 'pemmican';
   if(isKibbleRecipe(recipe))return 'kibble';
@@ -401,6 +424,7 @@ export function isRecipeProduct(recipe:ProductionRecipe,item:ItemId):boolean {
   if(!recipeHasProducts(recipe))return false;
   if(isSmithingRecipe267(recipe))return smithingMaterials267(recipe).some(m=>item===smithingProduct267(recipe,m));
   if(isProstheticRecipe273(recipe))return item===prostheticProduct273(recipe);
+  if(recipe==='make-patchleather')return item==='patchleather';
   if(recipe==='brew-wort')return item==='wort';
   if(isPemmicanRecipe(recipe))return item==='pemmican';
   if(isKibbleRecipe(recipe))return item==='kibble';
@@ -423,7 +447,7 @@ export function isRecipeProduct(recipe:ProductionRecipe,item:ItemId):boolean {
 export function tailoringProduct(recipe:TailoringRecipe,material:TailoringMaterial):ApparelItem { return apparelItemFor(recipe,material); }
 
 const labDrugRecipes395=DRUG_RECIPE_IDS_395.filter(recipe=>DRUG_RECIPES_395[recipe].product!=='psychite-tea');
-export const stationRecipes=(station:Pick<Structure,'kind'>):readonly ProductionRecipe[]=>station.kind==='fueled-smithy'||station.kind==='electric-smithy'?['make-plate-armor','make-simple-helmet','make-plasteel-knife','make-mace','make-breach-axe','make-longsword','make-spear','make-short-bow','make-recurve-bow','make-greatbow','make-pila']:station.kind==='brewery'?['brew-wort']:station.kind==='electric-crematorium'?['cremate-corpse','burn-apparel']:station.kind==='electric-smelter'?['smelt-weapon','smelt-slag','smelt-apparel']:station.kind==='biofuel-refinery'?['chemfuel-from-wood','chemfuel-from-organics']:station.kind==='art-bench'?['small-sculpture','large-sculpture']:station.kind==='drug-lab'?['make-medicine','make-penoxycyline','make-penoxycyline-bulk',...labDrugRecipes395]:station.kind==='machining-table'?['make-prosthetic-arm','make-prosthetic-leg','make-revolver','make-autopistol','make-machine-pistol','make-bolt-action-rifle','make-pump-shotgun','make-chain-shotgun','make-heavy-smg','make-lmg','make-assault-rifle','make-sniper-rifle','make-minigun','make-frag-grenades','make-molotovs','make-emp-grenades','make-incendiary-launcher','make-smoke-launcher','make-shell-high-explosive','make-shell-incendiary','make-emp-launcher','make-flak-vest','make-flak-pants','make-flak-helmet','make-shield-belt','shred-mechanoid','make-simple-helmet']:station.kind==='fabrication-bench'?['make-component','make-advanced-component','make-charge-rifle','make-charge-lance','make-recon-helmet','make-recon-armor','make-marine-helmet','make-marine-armor','make-bionic-leg','make-bionic-eye','make-bionic-heart','make-bionic-arm','make-bionic-spine','make-bionic-stomach','make-bionic-ear','make-bionic-tongue','make-bionic-jaw']:(station.kind==='tailor-bench'||station.kind==='electric-tailor-bench')?['shirt','pants','duster','parka','tribalwear','tuque','tshirt','jacket','cowboy-hat','bowler-hat','hood','tribal-headdress','cloth-mask','war-veil','robe']:station.kind==='crafting-spot'?['make-smokeleaf-joint','make-smokeleaf-joint-bulk','tribalwear','tribal-headdress','war-veil','smash-mechanoid','make-plasteel-knife','make-short-bow','make-recurve-bow','make-greatbow','make-pila']:isStove(station.kind)?['make-psychite-tea','make-psychite-tea-bulk','make-pemmican','simple-meal','cook-simple-meal-bulk','fine-meal','cook-fine-meal-bulk','vegetarian-fine-meal','cook-vegetarian-fine-meal-bulk','carnivore-fine-meal','cook-carnivore-fine-meal-bulk','lavish-meal','cook-lavish-meal-bulk','vegetarian-lavish-meal','cook-vegetarian-lavish-meal-bulk','cook-carnivore-lavish-meal','cook-carnivore-lavish-meal-bulk','cook-survival-meal']:station.kind==='campfire'?['make-psychite-tea','make-psychite-tea-bulk','burn-apparel','make-pemmican','simple-meal','cook-simple-meal-bulk']:isButcherStation(station.kind)?['butcher-creature','make-kibble']:stationRecipe(station)?[stationRecipe(station)!]:[];
+export const stationRecipes=(station:Pick<Structure,'kind'>):readonly ProductionRecipe[]=>station.kind==='fueled-smithy'||station.kind==='electric-smithy'?['make-plate-armor','make-simple-helmet','make-plasteel-knife','make-mace','make-club','make-gladius','make-ikwa','make-breach-axe','make-longsword','make-spear','make-short-bow','make-recurve-bow','make-greatbow','make-pila']:station.kind==='brewery'?['brew-wort']:station.kind==='electric-crematorium'?['cremate-corpse','burn-apparel','burn-weapon','burn-drugs']:station.kind==='electric-smelter'?['smelt-weapon','smelt-slag','smelt-apparel','destroy-weapon','destroy-apparel']:station.kind==='biofuel-refinery'?['chemfuel-from-wood','chemfuel-from-organics']:station.kind==='art-bench'?['small-sculpture','large-sculpture']:station.kind==='drug-lab'?['make-medicine','make-penoxycyline','make-penoxycyline-bulk',...labDrugRecipes395]:station.kind==='machining-table'?['make-prosthetic-arm','make-prosthetic-leg','make-revolver','make-autopistol','make-machine-pistol','make-bolt-action-rifle','make-pump-shotgun','make-chain-shotgun','make-heavy-smg','make-lmg','make-assault-rifle','make-sniper-rifle','make-minigun','make-frag-grenades','make-molotovs','make-emp-grenades','make-incendiary-launcher','make-smoke-launcher','make-shell-high-explosive','make-shell-incendiary','make-emp-launcher','make-flak-vest','make-flak-pants','make-flak-helmet','make-shield-belt','shred-mechanoid','make-simple-helmet']:station.kind==='fabrication-bench'?['make-component','make-advanced-component','make-charge-rifle','make-charge-lance','make-recon-helmet','make-recon-armor','make-marine-helmet','make-marine-armor','make-bionic-leg','make-bionic-eye','make-bionic-heart','make-bionic-arm','make-bionic-spine','make-bionic-stomach','make-bionic-ear','make-bionic-tongue','make-bionic-jaw']:(station.kind==='tailor-bench'||station.kind==='electric-tailor-bench')?['make-patchleather','make-war-mask','shirt','pants','duster','parka','tribalwear','tuque','tshirt','jacket','cowboy-hat','bowler-hat','hood','tribal-headdress','cloth-mask','war-veil','robe']:station.kind==='crafting-spot'?['make-war-mask','make-club','make-smokeleaf-joint','make-smokeleaf-joint-bulk','tribalwear','tribal-headdress','war-veil','smash-mechanoid','make-plasteel-knife','make-short-bow','make-recurve-bow','make-greatbow','make-pila']:isStove(station.kind)?['make-psychite-tea','make-psychite-tea-bulk','make-pemmican','simple-meal','cook-simple-meal-bulk','fine-meal','cook-fine-meal-bulk','vegetarian-fine-meal','cook-vegetarian-fine-meal-bulk','carnivore-fine-meal','cook-carnivore-fine-meal-bulk','lavish-meal','cook-lavish-meal-bulk','vegetarian-lavish-meal','cook-vegetarian-lavish-meal-bulk','cook-carnivore-lavish-meal','cook-carnivore-lavish-meal-bulk','cook-survival-meal']:station.kind==='campfire'?['make-psychite-tea','make-psychite-tea-bulk','burn-apparel','burn-weapon','burn-drugs','make-pemmican','simple-meal','cook-simple-meal-bulk']:isButcherStation(station.kind)?['butcher-creature','make-kibble']:stationRecipe(station)?[stationRecipe(station)!]:[];
 export const stationAccepts=(station:Pick<Structure,'kind'>,recipe:ProductionRecipe):boolean=>stationRecipes(station).includes(recipe);
 
 /** Snapshot-only display total; the authoritative workpiece owns its material. */

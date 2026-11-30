@@ -2,11 +2,11 @@
  * facts from Items_Resource_Stuff.xml and Items_Resource_Stuff_Leather.xml,
  * including inherited LeatherBase stats. No spacer-fabric manufacture exists
  * in Core: these textiles can be obtained via trade/loot, not a new recipe. */
-export const SPECIAL_TEXTILE_MATERIALS_383=['synthread','hyperweave','thrumbofur'] as const;
+export const SPECIAL_TEXTILE_MATERIALS_383=['synthread','hyperweave','thrumbofur','patchleather'] as const;
 export type SpecialTextileMaterial383=typeof SPECIAL_TEXTILE_MATERIALS_383[number];
 export const SPACER_FABRICS_383=['synthread','hyperweave'] as const;
 export type SpacerFabric383=typeof SPACER_FABRICS_383[number];
-export const isSpecialTextileMaterial383=(v:unknown):v is SpecialTextileMaterial383=>v==='synthread'||v==='hyperweave'||v==='thrumbofur';
+export const isSpecialTextileMaterial383=(v:unknown):v is SpecialTextileMaterial383=>v==='synthread'||v==='hyperweave'||v==='thrumbofur'||v==='patchleather';
 export const isSpacerFabric383=(v:unknown):v is SpacerFabric383=>v==='synthread'||v==='hyperweave';
 
 const fact=(label:string,color:number,marketValue:number,massGrams:number,maxHitPoints:number,flammability:number,deteriorationRate:number,sharp:number,blunt:number,heat:number,coldInsulation:number,heatInsulation:number,hitPointsFactor:number,beautyFactor:number,category:'fabric'|'leathery')=>
@@ -15,6 +15,7 @@ export const SPECIAL_TEXTILE_FACTS_383=Object.freeze({
  synthread:fact('tissu synthétique',0xaedbe4,4,25,150,.7,3,.94,.26,.9,22,22,1.3,2.3,'fabric'),
  hyperweave:fact('hypertissu',0x006a7e,9,38,200,.4,1,2,.54,2.88,26,26,2.4,5.5,'fabric'),
  thrumbofur:fact('fourrure de thrumbo',0xe9e9e9,14,30,60,1,2,2.08,.36,1.5,34,22,2,8,'leathery'),
+ patchleather:fact('cuir rapiécé',0x5a4b3c,1.5,30,60,1,2,.45,.19,.9,9,9,1,1,'leathery'),
 });
 const BASE_FAMILIES=['tribalwear','shirt','pants','duster','parka','tshirt','jacket','cowboy-hat','bowler-hat'] as const;
 export type SpecialApparelItem383=`${SpecialTextileMaterial383}-${typeof BASE_FAMILIES[number]}`|`${SpacerFabric383}-tuque`;
@@ -26,10 +27,11 @@ const SPECIAL_APPAREL_SET_383=new Set<unknown>(SPECIAL_APPAREL_ITEMS_383);
 export const isSpecialApparel383=(v:unknown):v is SpecialApparelItem383=>SPECIAL_APPAREL_SET_383.has(v);
 /** Raw thrumbofur has been admitted since schema 382; its use as apparel
  * stuff and the two raw spacer fabrics are prospective. */
-export const isFutureSpecialTextileItem383=(v:unknown):boolean=>isSpacerFabric383(v)||isSpecialApparel383(v);
-export const SPECIAL_FABRIC_ITEM_DEFINITIONS_383=Object.freeze(Object.fromEntries(SPACER_FABRICS_383.map(material=>{
- const f=SPECIAL_TEXTILE_FACTS_383[material];return [material,Object.freeze({label:f.label,kind:'textile' as const,stackLimit:75,nutrition:0,maxIngest:0,color:f.color})];
-}))) as Readonly<Record<SpacerFabric383,Readonly<{label:string;kind:'textile';stackLimit:number;nutrition:0;maxIngest:0;color:number}>>>;
+export const isPatchleather403=(v:unknown):boolean=>typeof v==='string'&&(v==='patchleather'||v.startsWith('patchleather-'));
+export const isFutureSpecialTextileItem383=(v:unknown):boolean=>isSpacerFabric383(v)||isSpecialApparel383(v)||v==='patchleather';
+export const SPECIAL_FABRIC_ITEM_DEFINITIONS_383=Object.freeze(Object.fromEntries([...SPACER_FABRICS_383,'patchleather' as const].map(material=>{
+ const f=SPECIAL_TEXTILE_FACTS_383[material];return [material,Object.freeze({label:f.label,kind:'textile' as const,stackLimit:material==='patchleather'?100:75,nutrition:0,maxIngest:0,color:f.color})];
+}))) as Readonly<Record<SpacerFabric383|'patchleather',Readonly<{label:string;kind:'textile';stackLimit:number;nutrition:0;maxIngest:0;color:number}>>>;
 
 /** Cold historical transport check: a renumbered save may not acquire future
  * material permissions or Things just by migrating. Current worlds return

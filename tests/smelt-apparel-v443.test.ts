@@ -8,7 +8,7 @@ import {addMaterial,refreshStock,reservedSource} from '../src/sim/materials.ts';
 import {newPowerState} from '../src/sim/power-rules.ts';
 import {newCampfireFuel} from '../src/sim/fuel.ts';
 import {SMELTING_APPAREL_INPUTS267,smeltingIngredientAllowed,smeltingProduct,smeltingYield,validSmeltingIngredients,validSmeltingProduct} from '../src/sim/smelting-rules.ts';
-import {burnApparelIngredientAllowed,BURN_APPAREL_INPUTS} from '../src/sim/burn-apparel-rules.ts';
+import {disposalIngredientAllowed,BURN_APPAREL_INPUTS} from '../src/sim/burn-apparel-rules.ts';
 import {finishSmelting} from '../src/sim/smelting.ts';
 import {productionWorkTotal} from '../src/sim/production-recipes.ts';
 import {planCookingOrder} from '../src/sim/player-cooking.ts';
@@ -51,7 +51,7 @@ test('recovery admits only the actual Stuff, one whole garment, explicit filters
  for(const item of SMITHING_APPAREL_ITEMS267){
   const garment:MaterialPile={id:1,item,kind:'apparel',quantity:1,owner:{type:'ground',x:2,z:2},apparel:newApparelState(item)},smelt=newCookingBill(2,'smelt-apparel'),burn=newCookingBill(3,'burn-apparel'),wood=smithingApparelStuff267(item)==='wood';
   expect(smelt.filters[item]??false).toBe(false);smelt.filters[item]=true;burn.filters[item]=true;
-  expect(smeltingIngredientAllowed(smelt,garment),item).toBe(!wood);expect(burnApparelIngredientAllowed(burn,garment),item).toBe(wood);
+  expect(smeltingIngredientAllowed(smelt,garment),item).toBe(!wood);expect(disposalIngredientAllowed(burn,garment),item).toBe(wood);
   expect(validSmeltingIngredients([{item,quantity:1}],'smelt-apparel')).toBe(!wood);expect(validSmeltingIngredients([{item,quantity:2}],'smelt-apparel')).toBe(false);
   if(wood){expect(()=>smeltingYield(item,()=>0)).toThrow();continue;}
   const normal=smeltingYield(item,()=>.9);garment.apparel!.quality='legendary';garment.apparel!.hitPoints=1;

@@ -1,3 +1,4 @@
+import {NEOLITHIC_WEAPONS_403,neolithicWeapon403,type NeolithicWeapon403} from './neolithic-weapons-403.ts';
 import {BREACH_AXE_ITEMS_402} from './breach-axe-402.ts';
 import {ORDNANCE_402,ORDNANCE_ITEMS_402,type Ordnance402} from './ordnance-402.ts';
 import {FIREARM_ITEMS_401,FIREARMS_401,type Firearm401} from './firearms-401.ts';
@@ -46,11 +47,14 @@ export const ITEM_DEFINITIONS = Object.freeze({
   ...SMITHING_APPAREL_ITEM_DEFINITIONS267,
   ...MACE_ITEM_DEFINITIONS_269,
   ...BREACH_AXE_ITEMS_402,
+  ...Object.fromEntries(NEOLITHIC_WEAPONS_403.map(item=>[item,{label:neolithicWeapon403(item).label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:neolithicWeapon403(item).color}])) as Record<NeolithicWeapon403,{label:string;kind:'weapon';stackLimit:1;nutrition:0;maxIngest:0;color:number}>,
+  'unfinished-neolithic-weapon':Object.freeze({label:'Arme de mêlée inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xa48762}),
   ...LONGSWORD_ITEM_DEFINITIONS_270,
   ...SPEAR_ITEM_DEFINITIONS_272,
   'unfinished-spear':Object.freeze({label:'Lance inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x87958f}),
   'unfinished-longsword':Object.freeze({label:'Épée longue inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x87958f}),
   'unfinished-mace':Object.freeze({label:'Masse inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x87958f}),
+  'unfinished-war-mask':Object.freeze({label:'Masque de guerre inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xa48762}),
   'unfinished-breach-axe':Object.freeze({label:'Hache de brèche inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x87958f}),
   'unfinished-bow':Object.freeze({label:'Arc inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:SHORT_BOW_COLOR_316}),
   'unfinished-knife':Object.freeze({label:'Couteau inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xa0b2b5}),

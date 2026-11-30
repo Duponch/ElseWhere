@@ -116,14 +116,15 @@ describe('RimWorld imported production orders',()=>{
   expect(coreRecipe('Make_BionicLeg')).toBe('make-bionic-leg');
   expect(coreRecipe('Make_NotACoreRecipe')).toBeUndefined();
  });
- it('retains bill order, distinct references and omitted recipe count on a real station',()=>{
+ it('retains bill order, distinct references and no-output bills on a real station',()=>{
   const ctx=context(),w=ctx.w,id=w.nextId++;
   // Only the station/recipe guard is relevant to this cold conversion unit.
   w.structures.push({kind:'campfire',id,x:1,z:1,orientation:0,footprint:'standard',material:'wood',bills:[]});
   const t=readThing(parseXml('<thing Class="Building_WorkTable"><def>Campfire</def><id>Campfire42</id><pos>(1,0,1)</pos><billStack><bills><li><recipe>CookMealSimple</recipe><loadID>10</loadID><repeatCount>3</repeatCount></li><li><recipe>BurnDrugs</recipe><loadID>11</loadID></li><li><recipe>CookMealSimpleBulk</recipe><loadID>12</loadID><repeatMode>Forever</repeatMode></li></bills></billStack></thing>'));
   ctx.map.things.push(t);ctx.thingIds.set(t.id,id);importProductionBills(ctx);
-  expect(w.structures.at(-1)?.bills?.map(b=>[b.recipe,b.mode,b.target])).toEqual([['simple-meal','times',3],['cook-simple-meal-bulk','forever',0]]);
-  expect(ctx.notes.before.get('production')).toBe(3);expect(ctx.notes.after.get('production')).toBe(2);
+  expect(w.structures.at(-1)?.bills?.map(b=>[b.recipe,b.mode,b.target])).toEqual([['simple-meal','times',3],['burn-drugs','times',0],['cook-simple-meal-bulk','forever',0]]);
+  expect(ctx.notes.before.get('production')).toBe(3);expect(ctx.notes.after.get('production')).toBe(3);
+  expect(ctx.thingIds.get('Bill_BurnDrugs_11')).toBeDefined();
   expect(ctx.thingIds.get('Bill_CookMealSimple_10')).not.toBeUndefined();
  });
 });

@@ -1,3 +1,4 @@
+import {NEOLITHIC_WEAPONS_403,neolithicWeapon403} from './neolithic-weapons-403.ts';
 import {BREACH_AXES_402,breachAxeValue402,breachAxeStuff402} from './breach-axe-402.ts';
 import {ORDNANCE_402,ORDNANCE_ITEMS_402} from './ordnance-402.ts';
 import {FIREARM_ITEMS_401,FIREARMS_401} from './firearms-401.ts';
@@ -46,6 +47,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   'bionic-arm':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-spine':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-stomach':value(783.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-ear':value(783.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-jaw':value(783.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-tongue':value(565.6,false,{healthAffectsPrice:true,maxHitPoints:50}),
   ...Object.fromEntries(SPEAR_ITEMS_272.map(item=>[item,gear(spearBaseValue272(item),spearMaxHitPoints272(item),false,true)])),
   ...Object.fromEntries(LONGSWORD_ITEMS_270.map(item=>[item,gear(longswordBaseValue270(item),longswordMaxHitPoints270(item),false,true)])),
+  ...Object.fromEntries(NEOLITHIC_WEAPONS_403.map(item=>{const def=neolithicWeapon403(item);return [item,gear(def.baseValue,def.hitPoints,false,true)];})),
   ...Object.fromEntries(BREACH_AXES_402.map(item=>[item,gear(breachAxeValue402(item),breachAxeStuff402(item).hitPoints,false,true)])),
   ...Object.fromEntries(MACE_ITEMS_269.map(item=>[item,gear(maceBaseValue269(item),maceMaxHitPoints269(item),false,true)])),
   // Both Core products carry Clothing and Armor trade tags. Preserve actual

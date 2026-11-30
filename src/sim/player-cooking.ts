@@ -3,7 +3,8 @@ import {isProstheticRecipe273} from './prosthetic-content-273.ts';
 import {billWorkerRefusal283} from './bill-worker-rules-283.ts';
 import {validProstheticIngredients273} from './machining.ts';
 import {isSmithingRecipe267,smithingWorkpiece267,smithingMaterialFromIngredients267} from './smithing-content-267.ts';
-import {isBurnApparelRecipe,burnApparelIngredientAllowed,validBurnApparelIngredients} from './burn-apparel-rules.ts';
+import {PRODUCTION_RECIPES} from './production-recipes.ts';
+import {isDisposalRecipe,disposalIngredientAllowed,validDisposalIngredients} from './burn-apparel-rules.ts';
 import {billWork,taskWork} from './production-recipes.ts';
 import { workPriority } from './work-types.ts';
 import { isKibbleRecipe,validKibbleIngredients } from './fodder-recipes.ts';
@@ -46,8 +47,8 @@ export function planCookingOrder(world:World,pawn:Pawn,stationId:number,access?:
   }
   const areaReason=allowedAreaReason(world,pawn,station);if(areaReason)return no(areaReason);
   if(!station.bills?.some(b=>billWanted(world,b)))return no('Aucune facture active à produire : vérifiez suspension et quantité demandée.');
-  const enabled=(station.bills??[]).filter(b=>billWanted(world,b)&&workPriority(pawn,billWork(b))>0);
-  const refusal=enabled.length&&enabled.every(b=>backgroundWorkRefusal(pawn,billWork(b)))?backgroundWorkRefusal(pawn,billWork(enabled[0]!)):undefined;if(refusal)return no(refusal);
+  const enabled=(station.bills??[]).filter(b=>billWanted(world,b)&&workPriority(pawn,billWork(b,station))>0);
+  const refusal=enabled.length&&enabled.every(b=>backgroundWorkRefusal(pawn,billWork(b,station)))?backgroundWorkRefusal(pawn,billWork(enabled[0]!,station)):undefined;if(refusal)return no(refusal);
   if(!enabled.length)return no('Métier désactivé dans le tableau Travail.');
   const admitted=enabled.filter(b=>!billWorkerRefusal283(world,pawn,b));
   if(!admitted.length)return no(billWorkerRefusal283(world,pawn,enabled[0]!)!);
@@ -67,7 +68,7 @@ export function planCookingOrder(world:World,pawn:Pawn,stationId:number,access?:
   if(!routeToCell(world,spot,reach))return no('Aucun accès à la place de cuisine.');
   const plan=planCooking(world,pawn,reach,budget,{stationId,forced});
   if(!plan)return no(!usesCookingFuel(station.kind)||station.fuel?.ticks?'Aucune recette réalisable : ingrédients autorisés dans le rayon, accès ou dépôt insuffisants.':'Aucun bois disponible et accessible pour rallumer le feu.');
-  if(isBurnApparelRecipe(plan.task?.recipe))return {label:'Brûler des vêtements',order:{cooking:plan.task!},path:plan.path};
+  if(isDisposalRecipe(plan.task?.recipe))return {label:PRODUCTION_RECIPES[plan.task!.recipe!].label,order:{cooking:plan.task!},path:plan.path};
   if(station.kind==='drug-lab')return {label:'Fabriquer un médicament',order:{cooking:plan.task!},path:plan.path};
   if(station.kind==='biofuel-refinery')return {label:'Raffiner du biocarburant',order:{cooking:plan.task!},path:plan.path};
   if(station.kind==='electric-smelter')return {label:plan.task?.recipe==='smelt-slag'?'Extraire l’acier d’une scorie':'Fondre une arme',order:{cooking:plan.task!},path:plan.path};
@@ -86,7 +87,7 @@ export function queuedCookingReason(world:World,order:CookingOrder,pawn?:Pawn):s
   const view=withoutQueuedOrder(world,order),c=order.cooking,station=view.structures.find(s=>s.id===c.stationId&&stationRecipe(s)!==null),bill=station?.bills?.find(b=>b.id===c.billId);
   if(!station||!bill||bill.recipe!==taskRecipe(c)||!billWanted(view,bill,true))return 'Facture supprimée, suspendue ou quantité atteinte.';
   if(isKibbleRecipe(bill.recipe)&&(world.schemaVersion<227||!stationAccepts(station,bill.recipe)||!validKibbleIngredients(c.ingredients)||world.schemaVersion<379&&c.ingredients.some(i=>i.stage==='source'&&i.quantity>10)))return 'Les croquettes exigent vingt protéines et vingt végétaux frais au poste de boucherie.';
-  if(isBurnApparelRecipe(bill.recipe)&&(world.schemaVersion<251||!stationAccepts(station,bill.recipe)||!validBurnApparelIngredients(c.ingredients)||c.phase==='output'||c.phase==='interrupted'||bill.mode==='until'||bill.destination!=='drop'))return 'La combustion exige un vêtement entier autorisé et aucune sortie.';
+  if(isDisposalRecipe(bill.recipe)&&(world.schemaVersion<251||!stationAccepts(station,bill.recipe)||!validDisposalIngredients(bill.recipe,c.ingredients)||c.phase==='output'||c.phase==='interrupted'||bill.mode==='until'||bill.destination!=='drop'))return 'La combustion exige un vêtement entier autorisé et aucune sortie.';
   if(isCremationRecipe(bill.recipe)&&(!validCremationIngredients(c.ingredients)||c.phase==='output'||bill.mode==='until'||bill.destination!=='drop'))return 'La crémation exige une seule dépouille entière et aucune sortie.';
   if(!productionStationUsable(station)||!existingProductionAllowed(world,bill.recipe))return 'Atelier indisponible ou sans courant.';
   if(!foodStationUsable(station))return station.kind==='electric-stove'?'La cuisinière n’est pas alimentée.':'Le poste est sans combustible.';
@@ -117,7 +118,7 @@ export function queuedCookingReason(world:World,order:CookingOrder,pawn?:Pawn):s
     const pile=pileById(view,i.pileId);
     if(isCremationRecipe(bill.recipe)&&!canStandAt(view,i.cell))return 'Dépôt des ingrédients inaccessible.';
     if(isCremationRecipe(bill.recipe)&&(!pile||!cremationIngredientAllowed(view,bill,pile)||pile.humanCorpse&&burialClaim(view,pile.humanCorpse.pawnId,author?.id)))return 'Dépouille interdite par les filtres, indisponible ou réservée pour une inhumation.';
-    if(isBurnApparelRecipe(bill.recipe)&&(!pile||!burnApparelIngredientAllowed(bill,pile)))return 'Vêtement interdit, non brûlable ou hors des filtres de type, état et qualité.';
+    if(isDisposalRecipe(bill.recipe)&&(!pile||!disposalIngredientAllowed(bill,pile)))return 'Vêtement interdit, non brûlable ou hors des filtres de type, état et qualité.';
     if(isSmeltingRecipe(bill.recipe)&&(!pile||!smeltingIngredientAllowed(bill,pile)))return bill.recipe==='smelt-apparel'?'Armure interdite ou hors des filtres de type, état et qualité.':bill.recipe==='smelt-slag'?'Scorie interdite ou absente de la facture.':'Arme interdite ou hors des filtres de type, état et qualité de la facture.';
     const work=pile?.prostheticWork273??pile?.smithingWork??pile?.artWork??pile?.gunWork??pile?.flakWork??pile?.componentWork??pile?.unfinished,bound=work?.billId===bill.id;
     const required=(sources.get(i.pileId)??0)+i.quantity;sources.set(i.pileId,required);
@@ -164,7 +165,7 @@ export function queuedCookingAreaReason(world:World,pawn:Pawn,order:CookingOrder
 }
 export function advanceCookingOrder(world:World,pawn:Pawn,order:CookingOrder,getBlocked:NavigationGrid,budget:SearchBudget):boolean {
   const station=structureById(world,order.cooking.stationId);
-  let reason=queuedCookingAreaReason(world,pawn,order)??(station?backgroundWorkRefusal(pawn,taskWork(order.cooking)):undefined)??queuedCookingReason(world,order),path:Cell[]|null=null;
+  let reason=queuedCookingAreaReason(world,pawn,order)??(station?backgroundWorkRefusal(pawn,taskWork(order.cooking,world)):undefined)??queuedCookingReason(world,order),path:Cell[]|null=null;
   if(!reason) {
     const c=order.cooking,sources=c.ingredients.filter(i=>i.stage==='source').map(i=>pileById(world,i.pileId)!.owner as Cell);
     const groups=[new Set([cellIndex(world,c.spot.x,c.spot.z)]),...sources.map(s=>interactionGoals(world,[s]))];

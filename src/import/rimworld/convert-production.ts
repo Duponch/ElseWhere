@@ -4,6 +4,8 @@
 import type {ImportContext} from './convert.ts';
 import type {CookingBill} from '../../sim/cooking-types.ts';
 import type {ItemId} from '../../sim/items.ts';
+import {isNeolithicWeaponRecipe403} from '../../sim/neolithic-weapons-403.ts';
+import {isDisposalRecipe} from '../../sim/burn-apparel-content.ts';
 import type {ProductionRecipe} from '../../sim/production-recipes.ts';
 import {PRODUCTION_RECIPES,stationAccepts,isTailoring,tailoringMaterialAllowed,unfinishedItem,productionWorkTotal,gunQuota,isGunRecipe,isFlakRecipe,flakWorkpiece,isComponentRecipe} from '../../sim/production-recipes.ts';
 import {newCookingBill,validBillSettings} from '../../sim/cooking-bills.ts';
@@ -54,6 +56,9 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_Apparel_ShieldBelt:'make-shield-belt',
  Make_Apparel_PowerArmor:'make-marine-armor',Make_Apparel_PowerArmorHelmet:'make-marine-helmet',
  Make_Apparel_ArmorRecon:'make-recon-armor',Make_Apparel_ArmorHelmetRecon:'make-recon-helmet',
+ Make_MeleeWeapon_Club:'make-club',Make_MeleeWeapon_Gladius:'make-gladius',Make_MeleeWeapon_Ikwa:'make-ikwa',
+ Make_Patchleather:'make-patchleather',
+ Make_Apparel_WarMask:'make-war-mask',
  Make_MeleeWeapon_Knife:'make-plasteel-knife',Make_MeleeWeapon_BreachAxe:'make-breach-axe',Make_MeleeWeapon_Mace:'make-mace',Make_MeleeWeapon_LongSword:'make-longsword',Make_MeleeWeapon_Spear:'make-spear',
  Make_Bow_Short:'make-short-bow',Make_Bow_Recurve:'make-recurve-bow',Make_Bow_Great:'make-greatbow',Make_Pila:'make-pila',
  Make_Gun_Revolver:'make-revolver',Make_Gun_Autopistol:'make-autopistol',Make_Gun_MachinePistol:'make-machine-pistol',
@@ -71,7 +76,7 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_SculptureSmall:'small-sculpture',Make_SculptureLarge:'large-sculpture',
  Make_Wort:'brew-wort',Make_ChemfuelFromWood:'chemfuel-from-wood',Make_ChemfuelFromOrganics:'chemfuel-from-organics',
  ExtractMetalFromSlag:'smelt-slag',SmeltWeapon:'smelt-weapon',SmeltApparel:'smelt-apparel',
- CremateCorpse:'cremate-corpse',BurnApparel:'burn-apparel',DestroyApparel:'burn-apparel',
+ CremateCorpse:'cremate-corpse',BurnApparel:'burn-apparel',DestroyApparel:'destroy-apparel',DestroyWeapon:'destroy-weapon',BurnWeapon:'burn-weapon',BurnDrugs:'burn-drugs',
 };
 export const coreRecipe=(name:string|undefined):ProductionRecipe|undefined=>name&&Object.hasOwn(RECIPE_MAP,name)?RECIPE_MAP[name]:undefined;
 const bulkMultiplier:Record<string,number>={CookMealSurvivalBulk:4,Make_PemmicanBulk:4,Make_MedicineIndustrialBulk:4};
@@ -101,9 +106,9 @@ export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:s
  bill.suspended=text(node,'suspended')==='True';
  bill.radius=Math.max(0,Math.min(999,num(node,'ingredientSearchRadius')??999));
  const store=text(node,'storeMode')??'BestStockpile';
- bill.destination=store==='DropOnFloor'||bill.recipe==='cremate-corpse'||bill.recipe==='burn-apparel'?'drop':'stockpile';
+ bill.destination=store==='DropOnFloor'||bill.recipe==='cremate-corpse'||isDisposalRecipe(bill.recipe)?'drop':'stockpile';
  if(store!=='BestStockpile'&&store!=='DropOnFloor'||text(node,'storeGroup')||text(node,'includeGroup'))changes.push('Groupe de stockage/compteur spécifique absent.');
- if(bill.mode==='until'&&['smelt-weapon','smelt-apparel','cremate-corpse','burn-apparel'].includes(bill.recipe)){
+ if(bill.mode==='until'&&(['smelt-weapon','smelt-apparel','cremate-corpse'].includes(bill.recipe)||isDisposalRecipe(bill.recipe))){
   // Destruction orders have no persistent output reserve in the target.
   bill.mode='times';bill.suspended=true;changes.push('Cible de réserve incompatible : facture suspendue.');
  }
@@ -115,7 +120,7 @@ export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:s
   const material=sourceName.slice('Make_StoneBlocks'.length);
   for(const key of Object.keys(bill.filters) as (keyof CookingBill['filters'])[])bill.filters[key]=key===material.toLowerCase()+'-chunk';
   if(bill.mode==='until')changes.push('Le compteur de blocs est global dans Elsewhere.');
- }else if(isTailoring(bill.recipe)||variableRecipes.has(bill.recipe)){
+ }else if(bill.recipe==='make-patchleather'||isDisposalRecipe(bill.recipe)||isNeolithicWeaponRecipe403(bill.recipe)||isTailoring(bill.recipe)||variableRecipes.has(bill.recipe)){
   if(allowed){
    for(const key of Object.keys(bill.filters) as (keyof CookingBill['filters'])[])bill.filters[key]=mapped.has(key)||fixedExtras[bill.recipe]?.includes(key)===true;
   }
@@ -238,8 +243,10 @@ export function importUnfinishedWorks(ctx:ImportContext):void{
    const progress=progressAt(productionWorkTotal(recipe));if(progress!==undefined)candidate(item,{unfinished:{recipe,...bound,material,units,parts:itemParts,progress}},validUnfinishedShape);
   }else if(t.def==='UnfinishedSculpture'&&isArtRecipe(recipe)&&isArtMaterial(stuff?.construction,w.schemaVersion)&&homogeneous(stuff!.construction!)){
    const material=stuff!.construction!,progress=progressAt(artWorkTotal(recipe,material));if(progress!==undefined)candidate('unfinished-sculpture',{artWork:{recipe,material,...bound,parts:itemParts,progress}},validArtWorkShape);
-  }else if(isSmithingRecipe267(recipe)&&smithingMaterialAllowed267(recipe,stuff?.metal)&&homogeneous(stuff!.metal!)){
-   const material=stuff!.metal!,progress=progressAt(smithingWorkTotal267(recipe,material));if(progress!==undefined)candidate(smithingWorkpiece267(recipe),{smithingWork:{recipe,material,...bound,parts:itemParts.map(quantity=>({item:material,quantity})),progress}},validSmithingWorkShape267);
+  }else if(isSmithingRecipe267(recipe)){
+   const material=stuff?.metal??(recipe==='make-club'?stuff?.construction:undefined);
+   if(!smithingMaterialAllowed267(recipe,material)||!homogeneous(material)){lost('Matière ou composants incompatibles avec l’ouvrage.');continue;}
+   const progress=progressAt(smithingWorkTotal267(recipe,material));if(progress!==undefined)candidate(smithingWorkpiece267(recipe),{smithingWork:{recipe,material,...bound,parts:itemParts.map(quantity=>({item:material,quantity})),progress}},validSmithingWorkShape267);
   }else if(isProstheticRecipe273(recipe)&&parts.every(p=>p.item==='steel'||p.item==='component'||p.item==='plasteel'||p.item==='advanced-component')){
    const progress=progressAt(productionWorkTotal(recipe));if(progress!==undefined)candidate('unfinished-prosthetic',{prostheticWork273:{recipe,...bound,parts:parts as import('../../sim/prosthetic-work-273.ts').ProstheticWork273['parts'],progress}},validProstheticWorkShape273);
   }else if(isGunRecipe(recipe)&&parts.every(p=>gunQuota(recipe,p.item)>0)){

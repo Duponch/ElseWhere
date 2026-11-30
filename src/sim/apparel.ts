@@ -36,7 +36,7 @@ export function processApparel(world:World,pawn:Pawn,pile:MaterialPile,context:N
     if(old&&task.progress>=apparelDefinition(old).equipTicks) {
       if(!dropRetainingIdentity(world,old,pawn)){report(world,`${pawn.name} ne peut pas déposer ${apparelLabel(old)}.`);releaseWork(world,pawn);return;}
       delete markPileContentWrite379(old.apparel!).forbidden;delete old.apparel!.forced;
-      if(pawn.health&&isWarVeil402(old.item)){
+      if(pawn.health&&(isWarVeil402(old.item)||old.item==='wood-war-mask')){
         reconcilePawnHealth(world,pawn);
         if(!pawn.equipmentTask)return;
       }
@@ -50,5 +50,5 @@ export function processApparel(world:World,pawn:Pawn,pile:MaterialPile,context:N
     assignPileOwner(pile,{type:'apparel',pawnId:pawn.id});if(pile.item==='shield-belt')startWearingShield396(world,pile);delete markPileContentWrite379(pile.apparel!).forbidden;if(task.automatic)delete pile.apparel!.forced;else pile.apparel!.forced=true;report(world,`${pawn.name} porte ${apparelLabel(pile)}.`);
   }
   releaseWork(world,pawn);
-  if(pawn.health&&isWarVeil402(pile.item))reconcilePawnHealth(world,pawn);
+  if(pawn.health&&(isWarVeil402(pile.item)||pile.item==='wood-war-mask'))reconcilePawnHealth(world,pawn);
 }

@@ -28,7 +28,7 @@ const items:Record<string,Item>={
  WoolMegasloth:i('megasloth-wool'),
  WoolSheep:ia('muffalo-wool','Laine de mouton : devient de la laine de muffalo.'),Synthread:i('synthread'),
  Hyperweave:i('hyperweave'),Leather_Thrumbo:i('thrumbofur'),
- Leather_Patch:ia('plainleather','Cuir rapiécé : devient du cuir ordinaire.'),Leather_Human:ix('Cuir humain : absent.'),
+ Leather_Patch:i('patchleather'),Leather_Human:ix('Cuir humain : absent.'),
  MealNutrientPaste:i('nutrient-paste-meal'),MealSimple:i('simple-meal'),MealFine:i('fine-meal'),MealFine_Veg:i('vegetarian-fine-meal'),
  MealFine_Meat:i('carnivore-fine-meal'),MealLavish:i('lavish-meal'),MealLavish_Veg:i('vegetarian-lavish-meal'),MealLavish_Meat:i('carnivore-lavish-meal'),
  MealSurvivalPack:i('survival-meal'),Hay:i('hay'),RawBerries:i('berries'),RawRice:i('rice'),RawPotatoes:i('potato'),RawCorn:i('corn'),RawAgave:i('agave-fruit'),
@@ -109,7 +109,7 @@ const stuff:Record<string,DefMapping<StuffSpec>>={
  Synthread:exact({construction:'synthread',apparel:'synthread'}),Hyperweave:exact({construction:'hyperweave',apparel:'hyperweave'}),
  WoolSheep:adapt({construction:'muffalo-wool',apparel:'muffalo-wool'},'Laine de mouton : devient de la laine de muffalo.'),
  Leather_Thrumbo:exact({construction:'thrumbofur',apparel:'thrumbofur'}),
- Leather_Patch:adapt({construction:'plainleather',apparel:'plainleather'},'Cuir rapiécé : devient du cuir ordinaire.'),
+ Leather_Patch:exact({construction:'patchleather',apparel:'patchleather'}),
  Leather_Human:adapt({construction:'plainleather',apparel:'plainleather'},'Cuir humain : devient du cuir ordinaire.'),
 };
 const textiles:Record<string,ApparelMaterial>={Leather_Plain:'plainleather',Leather_Light:'light-leather',Leather_Dog:'dog-leather',Leather_Bear:'bear-leather',
@@ -133,12 +133,12 @@ export const APPAREL_MAP:Readonly<Record<string,DefMapping<ApparelSpec>>>={
  Apparel_Robe:ap('robe'),Apparel_Cape:drop('Cape : absente.'),Apparel_TribalHeaddress:exact({family:'tribal-headdress'}),
  Apparel_FirefoampopPack:drop('Sac de mousse anti-incendie : absent.'),Apparel_PsychicInsanityLance:drop('Artefact psychique : absent.'),Apparel_PsychicShockLance:drop('Artefact psychique : absent.'),
  Apparel_ShieldBelt:exact({item:'shield-belt'}),Apparel_SmokepopBelt:drop('Ceinture fumigène : absente.'),
- Apparel_WarVeil:ap('war-veil'),Apparel_WarMask:drop('Masque de guerre : absent.'),Apparel_Gunlink:drop('Gunlink : absent.'),
+ Apparel_WarVeil:ap('war-veil'),Apparel_WarMask:exact({item:'wood-war-mask'}),Apparel_Gunlink:drop('Gunlink : absent.'),
  Apparel_PowerArmor:exact({item:'marine-armor'}),Apparel_PowerArmorHelmet:exact({item:'marine-helmet'}),Apparel_HatHood:exact({family:'hood'}),
  Apparel_PsychicFoilHelmet:drop('Casque anti-psychique : absent.'),Apparel_ArmorMarineGrenadier:drop('Armure de grenadier : absente.'),
 };
 /** Weapons: a fixed item or a metal family. */
-export type WeaponSpec={readonly item:WeaponItem}|{readonly family:'mace'|'longsword'|'spear'|'breach-axe'};
+export type WeaponSpec={readonly item:WeaponItem}|{readonly family:'mace'|'longsword'|'spear'|'breach-axe'|'club'|'gladius'|'ikwa'};
 export const WEAPON_MAP:Readonly<Record<string,DefMapping<WeaponSpec>>>={
  Gun_Revolver:exact({item:'revolver'}),Gun_BoltActionRifle:exact({item:'bolt-action-rifle'}),Gun_PumpShotgun:exact({item:'pump-shotgun'}),
  Gun_Autopistol:exact({item:'autopistol'}),Gun_MachinePistol:exact({item:'machine-pistol'}),Gun_ChainShotgun:exact({item:'chain-shotgun'}),
@@ -147,8 +147,8 @@ export const WEAPON_MAP:Readonly<Record<string,DefMapping<WeaponSpec>>>={
  ThrumboHorn:exact({item:'thrumbo-horn'}),
  MeleeWeapon_Mace:exact({family:'mace'}),MeleeWeapon_LongSword:exact({family:'longsword'}),MeleeWeapon_Spear:exact({family:'spear'}),
  MeleeWeapon_Knife:adapt({item:'plasteel-knife'},'Couteau : devient le couteau en plastacier (seul couteau d’Elsewhere).'),
- MeleeWeapon_Club:adapt({family:'mace'},'Massue : devient une masse.'),MeleeWeapon_Ikwa:adapt({family:'spear'},'Ikwa : devient une lance.'),
- MeleeWeapon_Gladius:adapt({family:'longsword'},'Glaive : devient une épée longue.'),MeleeWeapon_Axe:adapt({family:'mace'},'Hache : devient une masse.'),
+ MeleeWeapon_Club:exact({family:'club'}),MeleeWeapon_Ikwa:exact({family:'ikwa'}),
+ MeleeWeapon_Gladius:exact({family:'gladius'}),MeleeWeapon_Axe:adapt({family:'mace'},'Hache : devient une masse.'),
  MeleeWeapon_BreachAxe:exact({family:'breach-axe'}),Pila:exact({item:'pila'}),
  MeleeWeapon_Warhammer:adapt({family:'mace'},'Marteau de guerre : devient une masse.'),MeleeWeapon_Breadsword:adapt({family:'longsword'},'Épée : devient une épée longue.'),
  Gun_ChargeLance:exact({item:'charge-lance'}),Gun_ChargeRifle:exact({item:'charge-rifle'}),Gun_InfernoCannon:drop('Canon inferno : arme absente.'),
