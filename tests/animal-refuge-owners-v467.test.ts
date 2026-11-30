@@ -22,7 +22,7 @@ import {validCorpseShape} from '../src/sim/corpse-save.ts';
 import {newShipCasketHolder277,type ShipCasket277} from '../src/sim/ship-casket-state-277.ts';
 import {ANESTHETIC_UNIT,ANESTHETIC_DELAY_MAX_CORE} from '../src/sim/anesthetic.ts';
 import {serializeCampaign,deserializeCampaign,validateWorld} from '../src/sim/serialization.ts';
-import type {Cell,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Cell,type Command,type World} from '../src/sim/types.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
 
 // Existing finite32² colony and its one constructor-born Labrador. Clinical
@@ -132,7 +132,8 @@ test('the existing caravan guard rejects local refuge while preserving current28
  expect(validCaravanAnimalRecord256(a,context)).toBe(false);cleanMapRemovedAnimal256(a,w.tick);
  expect(validCaravanAnimalRecord256(a,context)).toBe(true);clinicalUnchanged(w,a,before);
  const old=structuredClone(a);expect(validCaravanAnimalRecord256(old,{...context,version:287})).toBe(true);
- expect(validCaravanAnimalRecord256(old,{...context,version:289})).toBe(false);
+ expect(validCaravanAnimalRecord256(old,{...context,version:SCHEMA_VERSION})).toBe(true);
+ expect(validCaravanAnimalRecord256(old,{...context,version:SCHEMA_VERSION+1})).toBe(false);
 });
 
 test('terminal real blood loss removes refuge before the same dossier becomes the actual same-ID body',()=>{
@@ -161,8 +162,13 @@ test('an admitted real formation replaces a waiting refuge without erasing the s
  const f=camp(),{world:w,animal:a}=f,record=a.health!,age=a.ageTicks,civil=medicalCivilTick271(record);
  expect(applyCommand(w,{type:'planet-adopt'}).ok).toBe(true);
  const food=w.piles.find(p=>p.item==='survival-meal'&&p.owner.type==='ground'&&p.quantity>=2)!;expect(food).toBeDefined();
- const source=food.owner,quantity=food.quantity;
- const result=applyCommand(w,{type:'group-start',originMapId:0,memberIds:[f.handlerId],animalIds:[a.id],sources:[{pileId:food.id,quantity:2}],destination:52});
+ const source=food.owner,quantity=food.quantity,job=a.animalThermalRefuge288;
+ if(source.type!=='ground')throw Error('The offered meals must be on the map.');
+ const order:Command={type:'group-start',originMapId:0,memberIds:[f.handlerId],animalIds:[a.id],sources:[{pileId:food.id,quantity:2}],destination:52};
+ expect(applyCommand(w,order).ok).toBe(false);
+ expect(a.animalThermalRefuge288).toBe(job);expect(food.owner).toBe(source);expect(food.quantity).toBe(quantity);
+ const cell={x:source.x,z:source.z};expect(applyCommand(w,{type:'area',action:'home',from:cell,to:cell}).ok).toBe(true);
+ const result=applyCommand(w,order);
  expect(result.ok,result.reason).toBe(true);expect(a.animalThermalRefuge288).toBeUndefined();expect(w.wildlife!.animals).toContain(a);
  expect(a.health).toBe(record);expect(a.ageTicks).toBe(age);expect(medicalCivilTick271(record)).toBe(civil);
  expect(w.piles.find(p=>p.id===food.id)).toBe(food);expect(food.owner).toBe(source);expect(food.quantity).toBe(quantity);
