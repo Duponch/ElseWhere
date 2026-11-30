@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {deserializeWorld,serializeWorld} from '../src/sim/serialization';
-import {SCHEMA_VERSION,type Pawn,type World} from '../src/sim/types';
+import type {Pawn,World} from '../src/sim/types';
 import {SnapshotDecoder,SnapshotEncoder,type SnapshotMessage} from '../src/bridge/snapshots';
 import {hasVisitorMedicalGuestMarker,validVisitorShape} from '../src/sim/visitor-save';
 import {validVisitorMedicalTransport} from '../src/sim/visitor-medical-save';
@@ -9,7 +9,9 @@ import {validDraftedRescueTransport} from '../src/sim/rescue-save';
 import {validateAffiliations} from '../src/sim/affiliation-save';
 import {applyMeleeStun} from '../src/sim/stun';
 import {travelPieces} from '../src/sim/travel-timing';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import {visitorCareScene,untilVisitorCare,validVisitorCare,personalVisitorPiles} from './scenarios/visitor-care-v360';
+import {asPreparedCamp234,numberOnlyWorld} from './scenarios/old-schema';
 
 // Prepared clinical boundaries, never a claim about the V359 natural campaign.
 const raw=(value:unknown)=>value as Record<string,unknown>;
@@ -27,13 +29,18 @@ function adopted(decoder:SnapshotDecoder,packet:SnapshotMessage){
   if(result.status!=='applied')throw Error('Legal prepared packet rejected');return result.world;
 }
 const visitor=(packet:SnapshotMessage,id:number)=>packet.world.pawns.find(p=>p.id===id)!;
+function legacyCare(w:World):World & Record<string,unknown>{
+  const old=JSON.parse(asPreparedCamp234(serializeWorld(w),236)) as World & Record<string,unknown>;
+  for(const pile of old.piles)if(pile.apparel?.corpseWear284===false)delete pile.apparel.corpseWear284;
+  return old;
+}
 
 test('V360 schema236 is validated before neutral237 migration, with no medical guest or other state invented',()=>{
   const {w,patient}=visitorCareScene();exact(w);
-  const legacy={...structuredClone(w),schemaVersion:236},before=structuredClone(legacy);
-  expect(deserializeWorld(JSON.stringify(legacy))).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(legacy).toEqual(before);
+  const legacy=legacyCare(w),before=structuredClone(legacy);
+  expect(deserializeWorld(JSON.stringify(legacy))).toEqual(numberOnlyWorld(legacy));expect(legacy).toEqual(before);
   const pending=structuredClone(w);expect(rescue(pending,pending.pawns.find(p=>p.id===w.pawns[0]!.id)!,pending.pawns.find(p=>p.id===patient.id)!).ok).toBe(true);
-  pending.schemaVersion=236 as World['schemaVersion'];expect(()=>deserializeWorld(JSON.stringify(pending))).toThrow(/version236/);
+  expect(()=>deserializeWorld(JSON.stringify(legacyCare(pending)))).toThrow(/version236/);
   for(const stamp of [null,false,'admitted',w.tick]){
     const bad=structuredClone(legacy),p=bad.pawns.find(p=>p.id===patient.id)!;raw(p.visitor).medicalGuestAt=stamp;
     expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/version236/);
@@ -45,12 +52,12 @@ test.each([false,true])('V360 approach then actual pickup/deposit survives RAW, 
   doctor.priorities.doctor=0;
   if(drafted)expect(applyCommand(w,{type:'draft',pawnIds:[doctor.id],enabled:true}).ok).toBe(true);
   expect(rescue(w,doctor,patient).ok).toBe(true);expect(patient.visitor!.medicalGuestAt).toBeUndefined();expect(patient.bedId).toBeNull();exact(w);
-  const decoder=new SnapshotDecoder(),encoder=new SnapshotEncoder();const first=adopted(decoder,encoder.encode(w,0,1,true));expect(first).toEqual(w);
+  const decoder=new SnapshotDecoder(),encoder=new SnapshotEncoder();const first=adopted(decoder,encoder.encode(w,0,1,true));expect(first).toEqual(campaignPresentation(w));
   untilVisitorCare(w,()=>doctor.rescue?.phase==='carry'&&(doctor.motion?.end??0)>w.tick,120);const at=patient.visitor!.medicalGuestAt;
-  expect(at).toBe(w.tick);expect(patient.motion).toEqual(doctor.motion);exact(w);expect(adopted(decoder,encoder.encode(w,0,1))).toEqual(w);
+  expect(at).toBe(w.tick);expect(patient.motion).toEqual(doctor.motion);exact(w);expect(adopted(decoder,encoder.encode(w,0,1))).toEqual(campaignPresentation(w));
   untilVisitorCare(w,()=>!doctor.rescue&&patient.need?.kind==='sleep'&&patient.need.bedId===bed.id,120);
   expect(patient.visitor!.medicalGuestAt).toBe(at);expect(personalVisitorPiles(w,patient.id)).toEqual(personal);exact(w);
-  expect(adopted(decoder,encoder.encode(w,0,1,true))).toEqual(w);expect(!!doctor.draft).toBe(drafted);
+  expect(adopted(decoder,encoder.encode(w,0,1,true))).toEqual(campaignPresentation(w));expect(!!doctor.draft).toBe(drafted);
 });
 
 test('V360 affiliation accepts a real medical guest ordinary bed without opening colony work or old-schema permission',()=>{
@@ -90,36 +97,36 @@ test.each(malformed)('V360 malformed $name guest is rejected atomically by RAW/f
     // Delta.dynamic excludes piles: publish the actual mutated custody, too.
     if(bad.kind==='delta')bad.piles={removed:[],upserted:structuredClone(badWorld.piles)};
     expect(validVisitorMedicalTransport(badWorld)).toBe(false);
-    expect(decoder.adopt(bad).status).toBe('resync');expect(first).toEqual(before);expect(adopted(decoder,good)).toEqual(w);
+    expect(decoder.adopt(bad).status).toBe('resync');expect(first).toEqual(before);expect(adopted(decoder,good)).toEqual(campaignPresentation(w));
     expect(()=>deserializeWorld(JSON.stringify(badWorld))).toThrow();
   }
 });
 
 test('V360 stun acquired during mobilized carry pauses and reloads the same mandate/edge, then resumes',()=>{
   const {w,doctor,patient,bed}=pickup(true),at=patient.visitor!.medicalGuestAt,personal=personalVisitorPiles(w,patient.id);
-  const decoder=new SnapshotDecoder(),encoder=new SnapshotEncoder();expect(adopted(decoder,encoder.encode(w,0,1,true))).toEqual(w);
-  const before=structuredClone(doctor.motion!),start=w.tick,core=start*10;
+  const decoder=new SnapshotDecoder(),encoder=new SnapshotEncoder();expect(adopted(decoder,encoder.encode(w,0,1,true))).toEqual(campaignPresentation(w));
+  const before=structuredClone(doctor.motion!),start=w.tick,core=start*10,stunCore=120,stunTicks=stunCore/10;
   applyMeleeStun(w,doctor,core);
-  expect(doctor.stun).toEqual({sinceCore:core,untilCore:core+45});
-  expect(Math.abs(doctor.motion!.end-(before.end+4.5))).toBeLessThanOrEqual(4*Number.EPSILON*Math.max(1,doctor.motion!.end));
+  expect(doctor.stun).toEqual({sinceCore:core,untilCore:core+stunCore});
+  expect(Math.abs(doctor.motion!.end-(before.end+stunTicks))).toBeLessThanOrEqual(4*Number.EPSILON*Math.max(1,doctor.motion!.end));
   expect(doctor.motion!.from).toEqual(before.from);expect(doctor.motion!.to).toEqual(before.to);expect(patient.motion).toEqual(doctor.motion);
-  const halted=travelPieces(doctor.motion!).find(piece=>piece.start===start&&piece.end===start+4.5)!;
+  const halted=travelPieces(doctor.motion!).find(piece=>piece.start===start&&piece.end===start+stunTicks)!;
   expect(halted).toBeDefined();expect(halted.fromFraction).toBe(halted.toFraction);
-  exact(w);expect(adopted(decoder,encoder.encode(w,0,1))).toEqual(w);
+  exact(w);expect(adopted(decoder,encoder.encode(w,0,1))).toEqual(campaignPresentation(w));
   const refusalBefore=serializeWorld(w);expect(rescue(w,doctor,patient).ok).toBe(false);expect(serializeWorld(w)).toBe(refusalBefore);
   const restored=deserializeWorld(serializeWorld(w)),rDoctor=restored.pawns.find(p=>p.id===doctor.id)!,rPatient=restored.pawns.find(p=>p.id===patient.id)!;
-  for(let n=0;n<4;n++){
+  for(let n=1;n<stunTicks;n++){
     stepWorld(w);stepWorld(restored);expect(restored).toEqual(w);
-    expect(doctor.stun!.untilCore).toBe(core+45);expect(doctor.rescue?.phase).toBe('carry');expect(doctor.draft).toBeDefined();
+    expect(doctor.stun!.untilCore).toBe(core+stunCore);expect(doctor.rescue?.phase).toBe('carry');expect(doctor.draft).toBeDefined();
     expect(doctor.motion).toEqual(patient.motion);expect(doctor.motion!.from).toEqual(before.from);expect(doctor.motion!.to).toEqual(before.to);
-    exact(w);expect(adopted(decoder,encoder.encode(w,0,1))).toEqual(w);
+    exact(w);expect(adopted(decoder,encoder.encode(w,0,1))).toEqual(campaignPresentation(w));
   }
   stepWorld(w);stepWorld(restored);expect(restored).toEqual(w);expect(doctor.stun).toBeUndefined();expect(doctor.draft).toBeDefined();exact(w);
   for(let n=0;n<120&&doctor.rescue;n++){stepWorld(w);stepWorld(restored);expect(restored).toEqual(w);}
   expect(doctor.rescue).toBeUndefined();expect(rDoctor.rescue).toBeUndefined();expect(patient.need?.kind).toBe('sleep');
   expect(patient.need?.kind==='sleep'&&patient.need.bedId).toBe(bed.id);expect(patient.visitor!.medicalGuestAt).toBe(at);expect(rPatient.visitor!.medicalGuestAt).toBe(at);
   expect(personalVisitorPiles(w,patient.id)).toEqual(personal);expect(doctor.draft).toBeDefined();exact(w);
-  expect(adopted(decoder,encoder.encode(w,0,1,true))).toEqual(w);
+  expect(adopted(decoder,encoder.encode(w,0,1,true))).toEqual(campaignPresentation(w));
 });
 
 test('V360 an inherited/accessor admission is prospective and is never read as an authorized marker',()=>{
@@ -134,9 +141,10 @@ test('V360 an inherited/accessor admission is prospective and is never read as a
 test.each([true,false])('V360 same-epoch checkpoint=%s cannot rewrite an observed pickup stamp; a branch load can',checkpoint=>{
   const {w,patient}=pickup(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),first=adopted(decoder,encoder.encode(w,0,1,true)),before=structuredClone(first);
   const good=structuredClone(encoder.encode(w,0,1,checkpoint)),bad=structuredClone(good);visitor(bad,patient.id).visitor!.medicalGuestAt!--;
-  const changed={...structuredClone(w),...bad.world} as World;exact(changed); // RAW cannot know a previously observed pickup.
-  expect(decoder.adopt(bad).status).toBe('resync');expect(first).toEqual(before);expect(adopted(decoder,good)).toEqual(w);
-  const loaded=structuredClone(new SnapshotEncoder().encode(changed,0,1,true));loaded.epoch=9;expect(adopted(decoder,loaded)).toEqual(changed);
+  const changed=structuredClone(w);changed.pawns.find(p=>p.id===patient.id)!.visitor!.medicalGuestAt!--;
+  exact(changed); // RAW cannot know a previously observed pickup.
+  expect(decoder.adopt(bad).status).toBe('resync');expect(first).toEqual(before);expect(adopted(decoder,good)).toEqual(campaignPresentation(w));
+  const loaded=structuredClone(new SnapshotEncoder().encode(changed,0,1,true));loaded.epoch=9;expect(adopted(decoder,loaded)).toEqual(campaignPresentation(changed));
 });
 
 test.each(['target','queue','order','capture','arrest','release','old schema'] as const)('V360 mobilized Rescue rejects conflicting %s authority before adoption',kind=>{
@@ -170,11 +178,11 @@ test('V360 a real healed guest departure freezes its changed care ceiling and po
   const archive=w.visitors!.departed.find(d=>d.pawn.id===patient.id)!;
   expect(archive.pawn.visitor!.medicalGuestAt).toBe(at);expect(archive.pawn.medicalCare).toBe('best');expect(archive.pawn.bedId).toBeNull();
   expect(personalVisitorPiles({...w,piles:archive.items},patient.id)).toEqual(personal);exact(w);
-  const decoder=new SnapshotDecoder(),encoder=new SnapshotEncoder();expect(adopted(decoder,encoder.encode(w,0,1,true))).toEqual(w);
+  const decoder=new SnapshotDecoder(),encoder=new SnapshotEncoder();expect(adopted(decoder,encoder.encode(w,0,1,true))).toEqual(campaignPresentation(w));
   const frozen=structuredClone(archive);stepWorld(w,3);expect(w.visitors!.departed.find(d=>d.pawn.id===patient.id)).toEqual(frozen);exact(w);
   const bad=structuredClone(w),d=bad.visitors!.departed.find(d=>d.pawn.id===patient.id)!;d.pawn.visitor!.medicalGuestAt=d.tick+1;
   const next=structuredClone(encoder.encode(w,0,1,true)),badPacket=structuredClone(next);Object.assign(badPacket,{world:bad});
-  expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();expect(decoder.adopt(badPacket).status).toBe('resync');expect(adopted(decoder,next)).toEqual(w);
+  expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();expect(decoder.adopt(badPacket).status).toBe('resync');expect(adopted(decoder,next)).toEqual(campaignPresentation(w));
   for(const care of ['none','dry','herbal','industrial','best'] as const){const copy=structuredClone(w),p=copy.visitors!.departed.find(d=>d.pawn.id===patient.id)!.pawn;p.medicalCare=care;exact(copy);}
   for(const disabled of [false,true]){const copy=structuredClone(w),p=copy.visitors!.departed.find(d=>d.pawn.id===patient.id)!.pawn;delete p.medicalCare;if(disabled)p.careDisabled=true;exact(copy);}
   const ordinary=structuredClone(w),p=ordinary.visitors!.departed.find(d=>d.pawn.id===patient.id)!.pawn;delete p.visitor!.medicalGuestAt;
