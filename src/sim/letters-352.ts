@@ -24,6 +24,7 @@ import {registeredMapId, registeredMaps} from './world-map-context.ts';
  * happens; nothing scans per tick. A 351 save migrates by number only: the
  * field is absent, which reads as an empty stack and an empty archive. */
 export const isSchema352OrLater=schemaAtLeast(352);
+export const isChoiceLetterSchema=schemaAtLeast(387);
 /** Core Archive.MaxNonPinnedArchivables. */
 export const LETTER_ARCHIVE_LIMIT_352=200;
 /** Adaptation: Core never limits the stack (overflow is bundled). Past this
@@ -37,6 +38,12 @@ export type LetterClass352='threat-big'|'threat-small'|'negative'|'neutral'|'pos
 /** Core AutomaticPauseMode (Never < MajorThreat < AnyThreat < AnyLetter). */
 export type LetterPauseMode352='never'|'major'|'any-threat'|'any-letter';
 export type LetterTarget352={kind:'cell';x:number;z:number}|{kind:'actor';id:number};
+export type LetterDecisionOutcome='accepted'|'rejected'|'expired'|'unavailable';
+export type LetterOffer352=
+  | {kind:'arrival'|'asylum';id:number;expiresAt:number;outcome?:LetterDecisionOutcome}
+  | {kind:'trade-request'|'peace-talks';id:number};
+export const isDecisionOffer=(offer:LetterOffer352|undefined):offer is Extract<LetterOffer352,{expiresAt:number}>=>!!offer&&'expiresAt'in offer;
+
 export interface Letter352 {
   id:number;
   /** Core Letter.arrivalTick, in campaign ticks. */
@@ -50,6 +57,7 @@ export interface Letter352 {
   mapId?:number;
   /** Opened at least once (stops the flash). */
   read?:true;
+  offer?:LetterOffer352;
 }
 /** A journal line the player pinned: a copy kept by the archive. */
 export interface JournalCopy352 {id:number;tick:number;journal:WorldEvent['type'];message:string;mapId?:number}
@@ -99,7 +107,7 @@ const PAUSE_RANK:Readonly<Record<LetterPauseMode352,number>>={never:0,major:1,'a
  * letter's pause mode. */
 export const letterPauses352=(cls:LetterClass352,preference:LetterPauseMode352):boolean=>PAUSE_RANK[preference]>=PAUSE_RANK[LETTER_CLASSES_352[cls].pause];
 
-export interface LetterInput352 {cls:LetterClass352;title:string;text:string;targets?:readonly LetterTarget352[]}
+export interface LetterInput352 {cls:LetterClass352;title:string;text:string;targets?:readonly LetterTarget352[];offer?:LetterOffer352}
 const clip=(text:string,max:number)=>text.length>max?text.slice(0,max-1)+'…':text;
 const okTarget=(t:LetterTarget352)=>t.kind==='cell'?Number.isSafeInteger(t.x)&&Number.isSafeInteger(t.z)&&t.x>=0&&t.z>=0:Number.isSafeInteger(t.id)&&t.id>=1;
 
@@ -122,13 +130,44 @@ export function sendLetter352(world:World,input:LetterInput352):number|undefined
   const state=ensureLetters(world),root=campaignAuthority(world);
   if(!Number.isSafeInteger(state.next+1))return undefined;
   const targets=(input.targets??[]).filter(okTarget).slice(0,TARGET_MAX).map(t=>t.kind==='cell'?{kind:'cell' as const,x:t.x,z:t.z}:{kind:'actor' as const,id:t.id});
-  const mapId=targets.length?registeredMapId(world):undefined;
-  const letter:Letter352={id:state.next++,tick:root.tick,cls:input.cls,title:clip(input.title,TITLE_MAX),text:clip(input.text,TEXT_MAX),targets,...mapId!==undefined?{mapId}:{}};
+  const offer=isChoiceLetterSchema(world.schemaVersion)?input.offer:undefined;
+  const mapId=targets.length||isDecisionOffer(offer)?registeredMapId(world):undefined;
+  const letter:Letter352={id:state.next++,tick:root.tick,cls:input.cls,title:clip(input.title,TITLE_MAX),text:clip(input.text,TEXT_MAX),targets,...mapId!==undefined?{mapId}:{},...offer?{offer}:{}};
   insertArchive(state,letter);
   state.stack.push(letter.id);
-  while(state.stack.length>LETTER_STACK_LIMIT_352)state.stack.shift();
+  if(state.stack.length>LETTER_STACK_LIMIT_352){
+    const keep=new Set(state.archive.filter(entry=>isLetter352(entry)&&isDecisionOffer(entry.offer)&&!entry.offer.outcome).map(entry=>entry.id));
+    const removable=state.stack.findIndex(id=>!keep.has(id));
+    state.stack.splice(Math.max(0,removable),1);
+  }
   cullArchive(state);
   return letter.id;
+}
+
+/** Runs only when the underlying offer commits a decision or actually expires.
+ * Decisions made in Quêtes and those made in the letter share this path. */
+export function resolveDecisionLetter352(world:World,kind:'arrival'|'asylum',offerId:number,outcome:LetterDecisionOutcome):void {
+  if(!isChoiceLetterSchema(world.schemaVersion))return;
+  const state=campaignLetters352(world);if(!state)return;
+  const mapId=registeredMapId(world);
+  const letter=state.archive.findLast(entry=>isLetter352(entry)&&entry.mapId===mapId&&entry.offer?.kind===kind&&entry.offer.id===offerId&&entry.offer.outcome===undefined);
+  if(!letter||!isLetter352(letter)||!isDecisionOffer(letter.offer))return;
+  letter.offer.outcome=outcome;
+  const at=state.stack.indexOf(letter.id);
+  if(at>=0)state.stack.splice(at,1);
+  cullArchive(state);
+}
+
+/** The map retirement commit owns the end of offers whose calendar is leaving. */
+export function retireMapDecisionLetters352(root:Pick<World,'schemaVersion'|'letters352'>,mapId:number):void {
+  const state=root.letters352;
+  if(!state||!isChoiceLetterSchema(root.schemaVersion))return;
+  const retired=new Set<number>();
+  for(const letter of state.archive){
+    if(!isLetter352(letter)||letter.mapId!==mapId||!isDecisionOffer(letter.offer)||letter.offer.outcome)continue;
+    letter.offer.outcome='unavailable';retired.add(letter.id);
+  }
+  if(retired.size){state.stack=state.stack.filter(id=>!retired.has(id));cullArchive(state);}
 }
 
 /** Core Archive.Add: sorted by creation tick (stable). */
@@ -192,6 +231,7 @@ export function applyLetterCommand352(world:World,command:LetterCommand352):Comm
     const letter=state?.archive.find(entry=>entry.id===command.id);
     if(!state||!letter||!isLetter352(letter))return refusal('missing-target','Cette lettre n’existe plus.');
     if(command.type==='letter-open'){letter.read=true;return {ok:true};}
+    if(isDecisionOffer(letter.offer)&&!letter.offer.outcome)return refusal('invalid-command','Cette lettre attend une décision.');
     const at=state.stack.indexOf(letter.id);
     if(at<0)return refusal('missing-target','Cette lettre n’est plus dans la pile.');
     state.stack.splice(at,1);cullArchive(state);
@@ -233,12 +273,20 @@ function validTarget(v:unknown):boolean {
   if(v.kind==='cell')return keysOk(v,['kind','x','z'])&&Number.isSafeInteger(v.x)&&Number.isSafeInteger(v.z)&&(v.x as number)>=0&&(v.z as number)>=0;
   return v.kind==='actor'&&keysOk(v,['kind','id'])&&id(v.id);
 }
-function validEntry(v:unknown,tick:number,next:number):v is ArchiveEntry352 {
+function validOffer(offer:unknown,issued:number,tick:number):boolean {
+  if(!plain(offer)||!id(offer.id))return false;
+  if(offer.kind==='trade-request'||offer.kind==='peace-talks')return keysOk(offer,['kind','id']);
+  if((offer.kind!=='arrival'&&offer.kind!=='asylum')||!keysOk(offer,['kind','id','expiresAt'],['outcome'])||!Number.isSafeInteger(offer.expiresAt)||Number(offer.expiresAt)<=issued)return false;
+  if(offer.outcome==='unavailable')return true;
+  return tick>=Number(offer.expiresAt)?offer.outcome==='accepted'||offer.outcome==='rejected'||offer.outcome==='expired':
+    offer.outcome===undefined||offer.outcome==='accepted'||offer.outcome==='rejected';
+}
+function validEntry(v:unknown,tick:number,next:number,version:number):v is ArchiveEntry352 {
   if(!plain(v)||!id(v.id)||(v.id as number)>=next||!Number.isSafeInteger(v.tick)||(v.tick as number)<0||(v.tick as number)>tick)return false;
   if(v.mapId!==undefined&&(!Number.isSafeInteger(v.mapId)||(v.mapId as number)<0))return false;
-  if(Object.hasOwn(v,'cls'))return keysOk(v,['id','tick','cls','title','text','targets'],['mapId','read'])&&CLASSES.has(v.cls as string)
+  if(Object.hasOwn(v,'cls'))return keysOk(v,['id','tick','cls','title','text','targets'],['mapId','read',...(isChoiceLetterSchema(version)?['offer']:[])])&&(!Object.hasOwn(v,'offer')||validOffer(v.offer,Number(v.tick),tick))&&CLASSES.has(v.cls as string)
     &&typeof v.title==='string'&&v.title.length>=1&&v.title.length<=TITLE_MAX&&typeof v.text==='string'&&v.text.length<=TEXT_MAX
-    &&dense(v.targets)&&v.targets.length<=TARGET_MAX&&v.targets.every(validTarget)&&(v.read===undefined||v.read===true)&&(v.mapId===undefined||v.targets.length>0);
+    &&dense(v.targets)&&v.targets.length<=TARGET_MAX&&v.targets.every(validTarget)&&(v.read===undefined||v.read===true)&&(v.mapId===undefined||v.targets.length>0||plain(v.offer)&&(v.offer.kind==='arrival'||v.offer.kind==='asylum'));
   return keysOk(v,['id','tick','journal','message'],['mapId'])&&['job','need','command'].includes(v.journal as string)&&typeof v.message==='string'&&v.message.length<=MESSAGE_MAX;
 }
 /** Strict: absent before the first letter, and before schema 352 (a 351 save
@@ -255,11 +303,11 @@ export function validLetters352(input:Record<string,unknown>,version:number):boo
   const next=value.next as number,ids=new Map<number,ArchiveEntry352>();
   let previous=-1;
   for(const entry of value.archive){
-    if(!validEntry(entry,tick,next)||ids.has(entry.id)||entry.tick<previous)return false;
+    if(!validEntry(entry,tick,next,version)||ids.has(entry.id)||entry.tick<previous)return false;
     previous=entry.tick;ids.set(entry.id,entry);
   }
   const stacked=new Set<number>(),pinned=new Set<number>();
-  for(const v of value.stack){const entry=ids.get(v as number);if(!entry||!isLetter352(entry)||stacked.has(v as number))return false;stacked.add(v as number);}
+  for(const v of value.stack){const entry=ids.get(v as number);if(!entry||!isLetter352(entry)||stacked.has(v as number)||isDecisionOffer(entry.offer)&&entry.offer.outcome)return false;stacked.add(v as number);}
   for(const v of value.pinned){if(!ids.has(v as number)||pinned.has(v as number))return false;pinned.add(v as number);}
   let cullable=0;
   for(const entry of value.archive as ArchiveEntry352[])if(!pinned.has(entry.id)&&!stacked.has(entry.id))cullable++;

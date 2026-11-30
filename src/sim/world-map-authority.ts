@@ -1,3 +1,4 @@
+import {retireMapDecisionLetters352} from './letters-352.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -171,6 +172,7 @@ function commitRegisteredMapRemoval260(root:CampaignState,map:World,record:impor
  registry.groups=registry.groups.filter(g=>g.localMapId!==id);if(registry.selectedGroupId!==null&&!registry.groups.some(g=>g.state.id===registry.selectedGroupId))registry.selectedGroupId=null;
  const maps=root.worldMaps!,wasSelected=maps.selectedMapId===id,wasRoot=maps.rootMapId===id;
  if(wasRoot){const other=maps.sites.filter(s=>s.id!==id).sort((a,b)=>a.id-b.id)[0];if(other)promoteRootMap(root,other.id);else clearRootMap(root);}
+ retireMapDecisionLetters352(root,id);
  maps.sites=maps.sites.filter(s=>s.id!==id);maps.retired.push({id:record.id,tile:record.tile!,kind:record.kind,createdAt:record.createdAt,...record.settledAt!==undefined?{settledAt:record.settledAt}:{},removedAt:root.tick,...isCorePhysicalSchema297(Number(root.schemaVersion))?{removedAtCore297:effectiveCore297(root)}:{},reason:record.kind==='battlefield'?'battlefield-empty':record.target263?'abandon':automatic?'camp-empty':'abandon',...record.kind==='camp'?{markerUntilCore:root.tick*10+1800000}:{}});if(wasSelected)maps.selectedMapId=maps.sites.slice().sort((a,b)=>a.id-b.id)[0]?.id??null;
  campaignLog(root,automatic?'Le camp vide est retiré. Les biens laissés ne sont pas récupérés.':'La carte est abandonnée. Les personnes restantes sont perdues au monde, leurs biens ne reviennent pas au stock.');return {ok:true};
 }/** Pure preflight of the actual Camp after the selected originals leave; no fake map. */

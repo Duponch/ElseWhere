@@ -1,10 +1,10 @@
+import {nativeStageDouble} from './native-stage-double';
 import {describe,expect,it,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {FLOAT_MENU_PRIORITY as P,compareFloatMenuOptions,floatMenuDistance,floatMenuOpacity,floatMenuVanishes} from '../src/ui3d/native-float-menu';
 import {layoutNativePage} from '../src/ui3d/native-layout';
 import {applyNativeOpacity,retainNativeOpacityMaterials} from '../src/ui3d/native-piece-opacity';
 import {NativeDamageTracker} from '../src/ui3d/NativeDamageTracker';
-import {NativeStage} from '../src/ui3d/NativeStage';
 import type {NativeControl,NativePage} from '../src/ui3d/native-contract';
 
 describe('Core 1.6.4871 FloatMenu priority, fade and retained materials',()=>{
@@ -34,7 +34,7 @@ describe('Core 1.6.4871 FloatMenu priority, fade and retained materials',()=>{
     const materials=retainNativeOpacityMaterials(piece,new Set([edge,shadow])),tracker=new NativeDamageTracker();
     expect(materials).toHaveLength(3);expect(face.material[0]).toBe(front);expect(face.material[1]).not.toBe(edge);expect(shadowMesh.material).not.toBe(shadow);
     const redraw=vi.fn(),art={resourceRevision:10},invalidate=vi.fn(),menu={opacity:1,materials};
-    const stage=Object.assign(Object.create(NativeStage.prototype),{floatMenu:menu,art,sceneRevision:0,invalidate,redraw}) as {setFloatMenuOpacity:(opacity:number)=>void;sceneRevision:number};
+    const stage=Object.assign(nativeStageDouble(),{floatMenu:menu,art,sceneRevision:0,invalidate,redraw}) as {setFloatMenuOpacity:(opacity:number)=>void;sceneRevision:number};
     expect(tracker.collect(scene,camera,800,600,art.resourceRevision)?.full).toBe(true);
     expect(tracker.collect(scene,camera,800,600,art.resourceRevision)).toBeNull();
     stage.setFloatMenuOpacity(.5);

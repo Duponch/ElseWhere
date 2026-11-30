@@ -1,3 +1,4 @@
+import {nativeStageDouble} from './native-stage-double';
 import {describe,expect,it,vi} from 'vitest';
 import {NativeStage} from '../src/ui3d/NativeStage';
 import type {NativeControl,NativePage} from '../src/ui3d/native-contract';
@@ -16,7 +17,7 @@ function fixture(){
   const inspector:NativePage={id:'inspect-pawn-8-bio',title:'Ada',layout:'inspector',rows:[]},
     baseBox={x:12,y:450,width:432,height:165} as NativePageBox;
   const close=vi.fn(),escape=vi.fn(),activate=vi.fn(),rebuildPage=vi.fn(),art={createPiece:vi.fn(()=>({userData:{interactiveMeshes:[]},traverse:vi.fn(),scale:{setScalar:vi.fn()},setBaseTransform:vi.fn()}))};
-  const stage=Object.assign(Object.create(NativeStage.prototype),{
+  const stage=Object.assign(nativeStageDouble(),{
     closed:false,worldVisible:true,frontVisible:false,page:inspector,pageBox:baseBox,displayScale:1,
     width:1000,height:720,visH:5,uiScale:1,sceneRevision:0,activationSerial:0,lastPointer:{x:300,y:200},regionOffsets:{navigation:0,details:0,graph:0},
     art,hudRoot:{add:vi.fn()},highlight:{invalidate:vi.fn()},toolsDock:{children:[]},hits:new Map(),moving:new Set(),
@@ -74,7 +75,7 @@ describe('the orders layer is independent of the inspect pane',()=>{
   });
   it('keyboard navigation and confirmation act on the float option, not the inspected pawn',()=>{
     const f=fixture();f.stage.showFloatMenu(f.ready);
-    f.stage.keyDown(key('Tab'));expect(f.stage.floatMenu?.focus).toBe('mine-option');
+    f.stage.keyDown(key('ArrowDown'));expect(f.stage.floatMenu?.focus).toBe('mine-option');
     f.stage.keyDown(key('Enter'));expect(f.activate).toHaveBeenCalledOnce();
     expect(f.activate.mock.calls[0]?.[0]?.control?.id).toBe('mine-option');
     expect(f.stage.page).toBe(f.inspector);expect(f.escape).not.toHaveBeenCalled();

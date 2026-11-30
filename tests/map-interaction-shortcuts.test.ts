@@ -1,3 +1,4 @@
+import {nativeStageDouble} from './native-stage-double';
 import {Vector3} from 'three';
 import {edgeScrollDirection,newEdgeScrollState} from '../src/render/camera-edge-scroll';
 import {dragMeasures,dragShowsSideLengths} from '../src/render/drag-measurements';
@@ -98,7 +99,7 @@ describe('camera and designation Core keyboard gestures',()=>{
  });
  it('the Stage routes the search editor and only grants selected-object hotkeys to its own inspector',()=>{
   const input={piece:{userData:{nativeId:'map-search-input'}},input:{value:''}},beginEdit=vi.fn();
-  const stage=Object.assign(Object.create(NativeStage.prototype),{worldVisible:true,frontVisible:false,page:{layout:'map-search'},pageControls:[input],beginEdit}) as NativeStage;
+  const stage=Object.assign(nativeStageDouble(),{worldVisible:true,frontVisible:false,page:{layout:'map-search'},pageControls:[input],beginEdit}) as NativeStage;
   stage.focusMapSearchInput();expect(beginEdit).toHaveBeenCalledExactlyOnceWith(input);expect(stage.allowsMapSearch()).toBe(true);expect(stage.allowsMapGizmoShortcuts()).toBe(false);
   Object.assign(stage,{page:{layout:'inspector'}});expect(stage.allowsMapGizmoShortcuts()).toBe(true);Object.assign(stage,{dropdown:{}});expect(stage.allowsMapGizmoShortcuts()).toBe(false);expect(stage.allowsMapSearch()).toBe(false);
  });
@@ -111,7 +112,7 @@ describe('map interaction polish',()=>{
    {id:'target-melee',label:'Mêlée',onActivate:vi.fn()},
    {id:'group-action-material-permission',label:'Interdire',onActivate:vi.fn()},
   ]).map(control=>({control}));
-  const stage=Object.assign(Object.create(NativeStage.prototype),{
+  const stage=Object.assign(nativeStageDouble(),{
    worldVisible:true,frontVisible:false,page:{layout:'inspector'},pageControls:shown,
    gesture:vi.fn(),activate,invalidate:vi.fn(),
   }) as NativeStage;
@@ -193,7 +194,7 @@ describe('map interaction polish',()=>{
  });
  it('passes one Escape to its host and leaves an inspector owned by the host open',()=>{
   const close=vi.fn(),host=vi.fn(()=>true);
-  const stage=Object.assign(Object.create(NativeStage.prototype),{
+  const stage=Object.assign(nativeStageDouble(),{
    page:{layout:'inspector',onClose:close},options:{onEscapeKey:host},gesture:vi.fn(),swallow:vi.fn(),
   });
   stage.keyDown({key:'Escape',repeat:true});expect(host).not.toHaveBeenCalled();

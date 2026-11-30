@@ -1089,3 +1089,7 @@ export function buildNativePanel(state:NativeUiState,actions:NativeUiActions):Na
  return page?liveNativePage({...page,textEntities:page.textEntities??nativeTextEntitiesFor(state.world,state.campaign)},state,
   (next,callbacks)=>next.panel===state.panel?buildNativePanel(next,callbacks):null):null;
 }
+
+export function selectNativeQuest(id:string):void{
+ narrativeView.questSelected=id;narrativeView.questSelectionExplicit=true;narrativeView.questSearch='';
+}

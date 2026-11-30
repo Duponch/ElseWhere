@@ -1,8 +1,8 @@
+import {nativeStageDouble} from './native-stage-double';
 import {describe,expect,it,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {EnvironmentStatsOverlay,environmentRoomEdges,environmentBeautyBracket,environmentBeautyLabels} from '../src/render/EnvironmentStatsOverlay';
 import {MapLabelBatch} from '../src/render/MapLabelBatch';
-import {NativeStage} from '../src/ui3d/NativeStage';
 import type {CardboardPiece,CardboardPieceOptions} from '../src/ui3d/prototype-art';
 import {environmentBeautyColor,paintNativeEnvironmentStats} from '../src/ui3d/native-environment-ink';
 import {layoutNativeEnvironmentStats,type NativeEnvironmentStats} from '../src/ui3d/native-environment-stats';
@@ -68,7 +68,7 @@ describe('camera-fixed environmental paper',()=>{
    piece.setBaseTransform=(x,y,z=0)=>{piece.position.set(x,y,z);piece.userData.basePos.copy(piece.position);};piece.redraw=vi.fn();pieces.push(piece);return piece;
   });
   type Port={setEnvironmentStats:(stats:NativeEnvironmentStats|null)=>void;syncEnvironmentHover:()=>void;lastPointer:{x:number;y:number};pointerOverUi:boolean;environmentBlocked:boolean;environmentStatsPiece:CardboardPiece;page?:{modal:boolean}};
-  const blocked=vi.fn(),stage=Object.assign(Object.create(NativeStage.prototype),{art:{createPiece},hudRoot:new THREE.Group(),environmentBlocked:false,worldVisible:true,frontVisible:false,pointerOverUi:false,width:1440,height:900,lastPointer:{x:300,y:150},uiScale:1,visH:9,textFontRevision:0,sceneRevision:0,options:{onWorldHoverBlocked:blocked},measure:(text:string,size:number)=>text.length*size*.45,font:()=> 'test',invalidate:vi.fn(),unregister:(piece:CardboardPiece)=>piece.removeFromParent()}) as Port;
+  const blocked=vi.fn(),stage=Object.assign(nativeStageDouble(),{art:{createPiece},hudRoot:new THREE.Group(),environmentBlocked:false,worldVisible:true,frontVisible:false,pointerOverUi:false,width:1440,height:900,lastPointer:{x:300,y:150},uiScale:1,visH:9,textFontRevision:0,sceneRevision:0,options:{onWorldHoverBlocked:blocked},measure:(text:string,size:number)=>text.length*size*.45,font:()=> 'test',invalidate:vi.fn(),unregister:(piece:CardboardPiece)=>piece.removeFromParent()}) as Port;
   stage.setEnvironmentStats(stats);const piece=stage.environmentStatsPiece,old=piece.position.clone();expect(createPiece).toHaveBeenCalledTimes(1);expect(createPiece.mock.calls[0]![0].interactive).toBe(false);
   stage.lastPointer={x:400,y:160};stage.syncEnvironmentHover();expect(stage.environmentStatsPiece).toBe(piece);expect(piece.position.distanceTo(old)).toBeGreaterThan(0);expect(piece.redraw).not.toHaveBeenCalled();
   stage.pointerOverUi=true;stage.syncEnvironmentHover();expect(piece.visible).toBe(false);expect(blocked).toHaveBeenLastCalledWith(true);

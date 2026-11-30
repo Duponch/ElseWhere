@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import {isDecisionOffer} from '../sim/letters-352';
 import {NATIVE_GAP,NATIVE_SPACE,NATIVE_TEXT} from './native-ui-scale';
 import {globalColumn,NATIVE_VIEW_ACTIONS} from './native-hud-rimworld';
 import type {World} from '../sim/types';
@@ -97,13 +98,13 @@ export class NativeLetterStack {
           drawFn:(ctx,w,h,rng)=>this.drawCard(ctx,w,h,rng,live,label),
           // Read the card's current letter/bundle: a kept card outlives its row.
           onClick:()=>{if(live.bundle)this.actions.openBundle(live.bundle);else if(live.letter)this.actions.open(live.letter);}});
-        if(letter)live.piece.userData.onSecondary=()=>{if(live.letter)this.actions.dismiss(live.letter);};
+        if(letter)live.piece.userData.onSecondary=()=>{if(live.letter&&(!isDecisionOffer(live.letter.offer)||live.letter.offer.outcome))this.actions.dismiss(live.letter);};
         live.piece.userData.onHover=(active:boolean)=>{this.hovered=active?row.key:this.hovered===row.key?null:this.hovered;if(live.letter)this.actions.hover(active?live.letter:null);};
         this.layer.add(live.piece);card=live;
       }
       card.letter=letter;card.bundle=row.bundle;card.baseY=y;
       card.piece.userData.nativeId=letter?`hud:letter:${letter.id}`:'hud:letters:bundle';
-      card.piece.userData.tooltip=letter?`${letter.title}\n\n${letter.text}\n\nClic gauche : ouvrir · clic droit : retirer`
+      card.piece.userData.tooltip=letter?`${letter.title}\n\n${letter.text}\n\n${isDecisionOffer(letter.offer)?'Clic gauche : répondre':'Clic gauche : ouvrir · clic droit : retirer'}`
         :`${row.bundle!.length} lettres de plus :\n${row.bundle!.map(l=>` - ${l.title}`).join('\n')}`;
       this.place(card);
       this.cards.push(card);

@@ -1,3 +1,4 @@
+import {nativeStageDouble} from './native-stage-double';
 import {describe,expect,it,vi} from 'vitest';
 import {createWorld,applyCommand} from '../src/sim/index';
 import {addMaterial} from '../src/sim/materials';
@@ -10,7 +11,6 @@ import {buildNativeInspector,setNativeInspectorTab} from '../src/ui3d/native-ins
 import {layoutNativePage,type NativePageBox,type NativeRowBox} from '../src/ui3d/native-layout';
 import {NATIVE_INFO} from '../src/ui3d/native-dialog-metrics';
 import {NATIVE_INK} from '../src/ui3d/native-ui-scale';
-import {NativeStage} from '../src/ui3d/NativeStage';
 import type {NativeControl,NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-contract';
 import type {World} from '../src/sim/types';
 import {adultAgeTicks} from '../src/sim/animal-life';
@@ -68,7 +68,7 @@ describe('information sheet — Core points, reading and search',()=>{
     const page=build('electricite'),box=layoutNativePage(page,viewport,false,measure),fillRect=vi.fn(),fillText=vi.fn();
     const ctx={fillStyle:'',font:'',textAlign:'',fillRect,fillText} as unknown as CanvasRenderingContext2D;
     type StagePort={font:()=>string;pageBox:NativePageBox;page:NativePage;scroll:number;regionOffsets:{details:number};primaryRegion:()=>string;regionOffset:(id:string)=>number;drawPageRow:(ctx:CanvasRenderingContext2D,row:NativeRowBox,top:number,rng:()=>number,box:NativePageBox)=>void;};
-    const stage=Object.assign(Object.create(NativeStage.prototype),{font:()=> 'test',pageBox:box,page,scroll:240,regionOffsets:{details:21}}) as StagePort;
+    const stage=Object.assign(nativeStageDouble(),{font:()=> 'test',pageBox:box,page,scroll:240,regionOffsets:{details:21}}) as StagePort;
     expect(stage.primaryRegion()).toBe('catalogue');expect(stage.regionOffset('catalogue')).toBe(240);expect(stage.regionOffset('details')).toBe(21);
     const selected=box.rows.find(row=>row.row.id==='stat-79')!,muted=box.rows.find(row=>row.row.id==='stat-0')!;
     stage.drawPageRow(ctx,selected,0,()=>.5,box);expect(fillRect).toHaveBeenCalledWith(selected.x,0,selected.width,selected.height);expect(fillText.mock.calls.map(entry=>entry[0])).toContain('300 W');

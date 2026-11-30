@@ -1,12 +1,12 @@
+import {nativeStageDouble} from './native-stage-double';
 import {afterEach,describe,expect,it,vi} from 'vitest';
-import {NativeStage} from '../src/ui3d/NativeStage';
 import {ColonyRenderer} from '../src/render/ColonyRenderer';
 vi.mock('../src/ui/native-cardboard-cursors',()=>({setNativeCursor:vi.fn()}));
 
 type StageAccess={ [key:string]:unknown;hit:ReturnType<typeof vi.fn>;cameraWorldPoint(x:number,y:number):boolean;pointerDown(event:PointerEvent):void;pointerMove(event:PointerEvent):void;wheel(event:WheelEvent):void;worldPress?:{pointerId:number;button:number}};
 function stageFixture(){
  vi.stubGlobal('document',{documentElement:{}});
- return Object.assign(Object.create(NativeStage.prototype),{worldVisible:true,frontVisible:false,page:{id:'factions',modal:true},pageBox:{x:20,y:100,width:600,height:400},displayScale:1,height:1000,bottomDockHeight:96,bottomOffset:0,bottomOpen:false,options:{},
+ return Object.assign(nativeStageDouble(),{worldVisible:true,frontVisible:false,page:{id:'factions',modal:true},pageBox:{x:20,y:100,width:600,height:400},displayScale:1,height:1000,bottomDockHeight:96,bottomOffset:0,bottomOpen:false,options:{},
   hit:vi.fn(()=>undefined),globeHit:vi.fn(()=>null),clearHint:vi.fn(),hover:vi.fn(),setPointerOverUi:vi.fn(),invalidate:vi.fn(),dismissPage:vi.fn()}) as StageAccess;
 }
 const pointer=(button:number,x=900,y=600,id=7)=>({button,buttons:button===2?2:button===1?4:1,clientX:x,clientY:y,pointerId:id,target:null,isPrimary:true,preventDefault:vi.fn(),stopImmediatePropagation:vi.fn()}) as unknown as PointerEvent;
@@ -25,7 +25,7 @@ describe('native camera gestures around an open game page',()=>{
   expect(stage.hasOpenGamePage()).toBe(true);expect(stage.hasOpenGamePage(true)).toBe(false);
  });
  it('passes only unoccupied game space, using unfiltered HUD hits and the physical scale',()=>{
-  const stage=stageFixture();expect(stage.cameraWorldPoint(900,600)).toBe(true);expect(stage.hit).toHaveBeenLastCalledWith(900,600,true);
+  const stage=stageFixture();stage.page={id:'work',modal:false};expect(stage.cameraWorldPoint(900,600)).toBe(true);expect(stage.hit).toHaveBeenLastCalledWith(900,600,true);
   expect(stage.cameraWorldPoint(100,200)).toBe(false);stage.displayScale=2;expect(stage.cameraWorldPoint(200,400)).toBe(false);expect(stage.cameraWorldPoint(1300,1100)).toBe(true);
   stage.hit.mockReturnValue({piece:{}});expect(stage.cameraWorldPoint(1300,1100)).toBe(false);
  });
@@ -34,11 +34,11 @@ describe('native camera gestures around an open game page',()=>{
   const stage=stageFixture();stage.worldVisible=false;expect(stage.cameraWorldPoint(900,600)).toBe(false);
  });
  it('retains right/middle acquisition across the page while left outside still dismisses and is consumed',()=>{
-  for(const button of [1,2]){const stage=stageFixture(),page=stage.page,event=pointer(button);stage.pointerDown(event);expect(stage.worldPress).toEqual({pointerId:7,button});expect(event.preventDefault).not.toHaveBeenCalled();expect(stage.dismissPage).not.toHaveBeenCalled();stage.pointerMove(pointer(button,100,200));expect(stage.page).toBe(page);expect(stage.worldPress?.button).toBe(button);}
-  const stage=stageFixture(),left=pointer(0);stage.pointerDown(left);expect(stage.dismissPage).toHaveBeenCalledOnce();expect(left.preventDefault).toHaveBeenCalledOnce();expect(left.stopImmediatePropagation).toHaveBeenCalledOnce();expect(stage.worldPress).toBeUndefined();
+  for(const button of [1,2]){const stage=stageFixture();stage.page={id:'work',modal:false,closeOnOutside:true};const page=stage.page,event=pointer(button);stage.pointerDown(event);expect(stage.worldPress).toMatchObject({pointerId:7,button});expect(event.preventDefault).not.toHaveBeenCalled();expect(stage.dismissPage).not.toHaveBeenCalled();stage.pointerMove(pointer(button,100,200));expect(stage.page).toBe(page);expect(stage.worldPress?.button).toBe(button);}
+  const stage=stageFixture();stage.page={id:'info',modal:true,closeOnOutside:true};const left=pointer(0);stage.pointerDown(left);expect(stage.dismissPage).toHaveBeenCalledOnce();expect(left.preventDefault).toHaveBeenCalledOnce();expect(left.stopImmediatePropagation).toHaveBeenCalledOnce();expect(stage.worldPress).toBeUndefined();
  });
  it('lets the actual map wheel listener receive an outside gesture without changing the open page',()=>{
-  const stage=stageFixture(),page=stage.page,event={clientX:900,clientY:600,deltaY:250,preventDefault:vi.fn(),stopImmediatePropagation:vi.fn()} as unknown as WheelEvent;
+  const stage=stageFixture();expect(stage.cameraWorldPoint(900,600)).toBe(false);stage.page={id:'work',modal:false};const page=stage.page,event={clientX:900,clientY:600,deltaY:250,preventDefault:vi.fn(),stopImmediatePropagation:vi.fn()} as unknown as WheelEvent;
   stage.wheel(event);expect(event.preventDefault).not.toHaveBeenCalled();expect(event.stopImmediatePropagation).not.toHaveBeenCalled();expect(stage.page).toBe(page);expect(stage.dismissPage).not.toHaveBeenCalled();
  });
  it('releases selection lock without revoking native orders or submitting a context click, while legacy input is unchanged',()=>{

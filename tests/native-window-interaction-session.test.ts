@@ -1,6 +1,6 @@
+import {nativeStageDouble} from './native-stage-double';
 import {afterEach,expect,test,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
-import {NativeStage} from '../src/ui3d/NativeStage';
 import {buildNativeInspector,resetNativeInspectorSession,setNativeInspectorTab} from '../src/ui3d/native-inspector';
 import {createWorld,applyCommand} from '../src/sim/index';
 import type {NativeControl,NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-contract';
@@ -11,7 +11,7 @@ const flush=async()=>{for(let i=0;i<5;i++)await Promise.resolve();};
 // Actual event/session methods; the page painter and device are explicit
 // boundaries. These tests do not grant a browser/native rendering result.
 function stageHost(){
-  const stage=Object.assign(Object.create(NativeStage.prototype),{
+  const stage=Object.assign(nativeStageDouble(),{
     closed:false,frontVisible:false,worldVisible:true,activationSerial:0,focusIndex:-1,
     regionOffsets:{navigation:0,details:0,graph:0,toolbar:0},toolsDock:new THREE.Group(),
     options:{onEscape:vi.fn(),onError:vi.fn(),onCancelWorldInteraction:vi.fn(),onForcePause:vi.fn()},
@@ -136,4 +136,19 @@ test('a closed inspector starts without its previous tab and a saved control can
 test('empty selection by another input path closes the primary tab too',()=>{
   const f=inspector();setNativeInspectorTab('bio');f.refresh();expect(f.page.inspectTab?.id).toBe('bio');
   f.state.selectedPawnIds=[];f.refresh();f.state.selectedPawnIds=[f.world.pawns[0]!.id];f.refresh();expect(f.page.inspectTab).toBeUndefined();
+});
+
+test('a covered window retains its scroll and pause until it is removed',()=>{
+  const stage=stageHost();
+  const main:NativePage={id:'menu',title:'Menu',rows:[],forcePause:true};
+  const child:NativePage={id:'info',title:'Information',rows:[],modal:true,
+    onClose:()=>stage.showWindowStack([main])};
+  stage.showWindowStack([main]);stage.scroll=32;
+  stage.showWindowStack([main,child]);stage.scroll=64;
+  expect(stage.options.onForcePause.mock.calls).toEqual([[true]]);
+  stage.keyDown({key:'Escape',preventDefault:vi.fn(),stopImmediatePropagation:vi.fn()});
+  expect(stage.page).toBe(main);expect(stage.scroll).toBe(32);
+  expect(stage.options.onForcePause.mock.calls).toEqual([[true]]);
+  stage.showWindowStack([]);
+  expect(stage.options.onForcePause.mock.calls).toEqual([[true],[false]]);
 });

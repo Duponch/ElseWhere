@@ -1,3 +1,4 @@
+import {nativeStageDouble} from './native-stage-double';
 import {describe,expect,it,vi} from 'vitest';
 import {applyCommand,createWorld,stepWorld} from '../src/sim/index';
 import {newCookingBill} from '../src/sim/cooking-bills';
@@ -6,7 +7,6 @@ import {buildNativeInspector,setNativeInspectorTab} from '../src/ui3d/native-ins
 import {buildNativePanel} from '../src/ui3d/native-panels';
 import {buildNativeFactions,buildNativeWorld,setNativeWorldTab} from '../src/ui3d/native-world';
 import {liveNativePage,refreshNativePage} from '../src/ui3d/native-page-refresh';
-import {NativeStage} from '../src/ui3d/NativeStage';
 import {generateForeignWorldFactions256,completeWorldFactionRegistry256} from '../src/sim/world-faction-generation';
 import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random';
@@ -36,7 +36,7 @@ function registry(world:World){
  world.worldFactions=completed.registry;world.nextId=g.nextThingId;return completed.registry;
 }
 function ink(page:NativePage){
- const stage=Object.assign(Object.create(NativeStage.prototype),{textFontRevision:0,textEntityRevision:0,frontVisible:false,width:1440,height:900,displayScale:1,bottomDockHeight:96,scroll:0,regionOffsets:{navigation:0,details:0,graph:0},graphX:0,paletteX:0,setupDetailsX:0}) as {pageInkSignature:(p:NativePage)=>string};
+ const stage=Object.assign(nativeStageDouble(),{textFontRevision:0,textEntityRevision:0,frontVisible:false,width:1440,height:900,displayScale:1,bottomDockHeight:96,scroll:0,regionOffsets:{navigation:0,details:0,graph:0},graphX:0,paletteX:0,setupDetailsX:0}) as {pageInkSignature:(p:NativePage)=>string};
  return stage.pageInkSignature(page);
 }
 

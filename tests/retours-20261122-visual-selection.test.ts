@@ -1,3 +1,4 @@
+import {nativeStageDouble} from './native-stage-double';
 /** Wave 1 of the user's feedback of 22 November, lot 3 (items 9, 10, 11, 12, 14
  * and 16): presentation and selection only, no World change. */
 import {afterEach,describe,expect,test,vi} from 'vitest';
@@ -20,7 +21,6 @@ import {bestiaryPaintProfile} from '../src/render/origami/reference-profiles';
 import {GAME_REQUIRED_VIRTUAL_IDS78} from '../src/render/origami/game-paint-residency';
 import {mapObjectsAt,nextMapObject,wallAttachmentsDrawnAt} from '../src/ui/map-object-selection';
 import {WORLD_SCALE} from '../src/world/scale';
-import {NativeStage} from '../src/ui3d/NativeStage';
 vi.mock('../src/ui/native-cardboard-cursors',()=>({setNativeCursor:vi.fn()}));
 afterEach(()=>{vi.unstubAllGlobals();});
 
@@ -154,19 +154,19 @@ describe('item 14 · selection picks the most relevant thing on a cell and cycle
 
 describe('item 14 · the selection inspector does not swallow map clicks',()=>{
   type StageAccess={[key:string]:unknown;pointerDown(event:PointerEvent):void;dismissPage:ReturnType<typeof vi.fn>;worldPress?:{pointerId:number;button:number}};
-  const stage=(page:{id:string;modal:boolean;layout?:string})=>{
+  const stage=(page:{id:string;modal:boolean;layout?:string;closeOnOutside?:boolean})=>{
     vi.stubGlobal('document',{documentElement:{}});
-    return Object.assign(Object.create(NativeStage.prototype),{worldVisible:true,frontVisible:false,page,pageBox:{x:20,y:100,width:600,height:400},displayScale:1,height:1000,bottomDockHeight:96,bottomOffset:0,bottomOpen:false,options:{},
+    return Object.assign(nativeStageDouble(),{worldVisible:true,frontVisible:false,page,pageBox:{x:20,y:100,width:600,height:400},displayScale:1,height:1000,bottomDockHeight:96,bottomOffset:0,bottomOpen:false,options:{},
       hit:vi.fn(()=>undefined),globeHit:vi.fn(()=>null),clearHint:vi.fn(),hover:vi.fn(),setPointerOverUi:vi.fn(),invalidate:vi.fn(),dismissPage:vi.fn()}) as StageAccess;
   };
   const left=()=>({button:0,buttons:1,clientX:900,clientY:600,pointerId:7,target:null,isPrimary:true,preventDefault:vi.fn(),stopImmediatePropagation:vi.fn()}) as unknown as PointerEvent&{preventDefault:ReturnType<typeof vi.fn>};
   test('a left click in the map while an inspector is open reaches the renderer (Core: clicks select through the inspect pane)',()=>{
     const s=stage({id:'inspect-structure',modal:false,layout:'inspector'}),event=left();s.pointerDown(event);
-    expect(s.dismissPage).not.toHaveBeenCalled();expect(event.preventDefault).not.toHaveBeenCalled();expect(s.worldPress).toEqual({pointerId:7,button:0});
+    expect(s.dismissPage).not.toHaveBeenCalled();expect(event.preventDefault).not.toHaveBeenCalled();expect(s.worldPress).toMatchObject({pointerId:7,button:0});
   });
   test('other game pages keep their outside-click closing',()=>{
     for(const page of [{id:'factions',modal:true},{id:'work',modal:false,layout:'table'}]){
-      const s=stage(page),event=left();s.pointerDown(event);expect(s.dismissPage).toHaveBeenCalledOnce();expect(s.worldPress).toBeUndefined();
+      const s=stage({...page,closeOnOutside:true}),event=left();s.pointerDown(event);expect(s.dismissPage).toHaveBeenCalledOnce();expect(s.worldPress).toBeUndefined();
     }
   });
 });

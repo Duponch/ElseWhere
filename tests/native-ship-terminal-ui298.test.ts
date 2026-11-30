@@ -1,7 +1,7 @@
+import {nativeStageDouble} from './native-stage-double';
 import {afterEach,expect,test,vi} from 'vitest';
 import {createNativeShipTerminal298,readAdoptedShipCredits298} from '../src/ui3d/native-ship-terminal-298';
 import {nativeSpecialRows} from '../src/ui3d/native-special-inspection';
-import {NativeStage} from '../src/ui3d/NativeStage';
 import type {NativeControl,NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-contract';
 import {createShipCountdownRuntime298} from '../src/bridge/ship-countdown-runtime-298';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
@@ -113,7 +113,7 @@ test('actual Escape and Continue start one 3s Single transition, preserve refusa
  // Constructor-free real Stage keyDown/dismiss prototype, existing convention.
  // Only keyboard/gesture surfaces are declared; no renderer or GPU is made.
  const fallback=vi.fn(),gesture=vi.fn(),activated=vi.fn();
- const stage=Object.assign(Object.create(NativeStage.prototype),{editor:undefined,dropdown:undefined,paintDrag:null,scrollbarDrag:null,regionDrag:null,activationSerial:0,page:h.page,
+ const stage=Object.assign(nativeStageDouble(),{editor:undefined,dropdown:undefined,paintDrag:null,scrollbarDrag:null,regionDrag:null,activationSerial:0,page:h.page,
   gesture,swallow:vi.fn(),options:{onEscape:fallback,onActivate:activated}});
  stage.dismissPage();expect(h.terminal.closing).toBe(false);expect(fallback).not.toHaveBeenCalled();
  let stale=true;h.setContinue(departureId=>Promise.resolve().then(()=>{const result=h.realContinue(departureId,stale);return result;}));

@@ -1,6 +1,6 @@
+import {nativeStageDouble} from './native-stage-double';
 import {describe,expect,it,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
-import {NativeStage} from '../src/ui3d/NativeStage';
 import type {NativeControl,NativePage} from '../src/ui3d/native-contract';
 import type {CardboardPiece} from '../src/ui3d/prototype-art';
 
@@ -21,7 +21,7 @@ function fixture(modal=true){
   const width=1200,height=800,scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(45,width/height,.1,100);
   camera.position.set(0,0,8);camera.lookAt(0,0,0);scene.add(camera);
   const pageGroup=new THREE.Group();scene.add(pageGroup);
-  const meshes:THREE.Mesh[]=[],pieces:CardboardPiece[]=[],stage=Object.create(NativeStage.prototype) as StageAccess;
+  const meshes:THREE.Mesh[]=[],pieces:CardboardPiece[]=[],stage=nativeStageDouble() as StageAccess;
   Object.assign(stage,{closed:false,worldVisible:true,frontVisible:false,standalone:false,width,height,displayScale:1,
     scene,camera,pointer:new THREE.Vector2(),raycaster:new THREE.Raycaster(),stats:{raycasts:0},hoverPose:undefined,
     page:{id:'formation',title:'Former une caravane',rows:[],modal},pageGroup,hits:new Map(),insetControls:new Map(),
@@ -70,16 +70,16 @@ describe('native physical page backdrop hit fallback V485',()=>{
       const oldPage=new THREE.Group();f.scene.add(oldPage);
       f.add('row-hint:stale-page',2,2,{x:1,y:1,z:-.1,parent:oldPage});
       for(const modal of [false,true])for(const includeAllUi of [false,true]){
-        f.stage.page.modal=modal;
+        f.stage.page={...f.stage.page,modal:modal};
         expect(f.at(1,1,0,includeAllUi)?.piece).toBe(f.backdrop);
       }
-      f.stage.page.modal=false;
+      f.stage.page={...f.stage.page,modal:false};
       expect(f.at(4.6,0,-.3)?.piece).toBe(hud);
-      f.stage.page.modal=true;
+      f.stage.page={...f.stage.page,modal:true};
       expect(f.at(4.6,0,-.3)).toBeUndefined();
       expect(f.at(4.6,0,-.3,true)?.piece).toBe(hud);
       // An actually nearer external surface keeps its previous priority.
-      f.stage.page.modal=false;
+      f.stage.page={...f.stage.page,modal:false};
       const foreground=f.add('hud:in-front',.5,.5,{x:1,y:1,z:.4,parent:f.scene});
       expect(f.at(1,1,.4)?.piece).toBe(foreground);
     }finally{f.close();}
@@ -103,6 +103,7 @@ describe('native physical page backdrop hit fallback V485',()=>{
   it('preserves inset, dropdown option and dropdown empty-paper priorities without changing page context',()=>{
     const f=fixture(false);
     try{
+      f.stage.page={...f.stage.page,modal:true};
       const original=f.stage.page,primary:NativeControl={id:'record-load',label:'Charger',onActivate:vi.fn()},
         secondary:NativeControl={id:'record-download',label:'Télécharger',onActivate:vi.fn()};
       const card=f.add('record-load',2,1,{z:.2,depth:.044,control:primary});
@@ -111,7 +112,7 @@ describe('native physical page backdrop hit fallback V485',()=>{
       expect(f.at(-.6,0,.244)?.control).toBe(primary);
       const popup=f.add('select-popup',1.6,1,{z:.7,parent:f.scene}),option:NativeControl={id:'select-option:priority:1',label:'1',onActivate:vi.fn()},
         optionPiece=f.add(option.id,1.4,.3,{y:.2,z:.8,parent:f.scene,control:option});
-      f.stage.dropdown={pieces:[popup,optionPiece]};f.stage.page.modal=true;
+      f.stage.dropdown={pieces:[popup,optionPiece]};
       expect(f.at(0,.2,.8)?.control).toBe(option);
       // Only pageBackdrop is deferred. Empty popup paper blocks the card below.
       expect(f.at(0,-.3,.7)?.piece).toBe(popup);

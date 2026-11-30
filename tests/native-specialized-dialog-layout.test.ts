@@ -1,9 +1,9 @@
+import {nativeStageDouble} from './native-stage-double';
 import {describe,expect,it,vi} from 'vitest';
 import type {NativeControl,NativePage,NativeRow} from '../src/ui3d/native-contract';
 import {layoutNativePage,type NativePageBox,type NativeRect,type NativeRowBox,type TextMeasure} from '../src/ui3d/native-layout';
 import {NATIVE_FILE_LIST,nativeFileColumns} from '../src/ui3d/native-front-metrics';
 import {NATIVE_TRADE,nativeTradeColumns} from '../src/ui3d/native-dialog-metrics';
-import {NativeStage} from '../src/ui3d/NativeStage';
 
 const measure:TextMeasure=(s,size)=>s.length*size*.53;
 const button=(id:string,label=id):NativeControl=>({id,label,onActivate:vi.fn()});
@@ -80,14 +80,14 @@ describe('Core file manager and local/orbital trade sheet',()=>{
   });
   it('keeps independent native scroll and pointer regions for the heading, records and confirmation facts',()=>{
     const box=layoutNativePage(trade,viewport,false,measure);
-    const stage=Object.create(NativeStage.prototype) as {pageBox:NativePageBox;page:NativePage;displayScale:number;scroll:number;regionOffsets:Record<string,number>;primaryRegion:()=>string;regionAt:(x:number,y:number)=>string;setRegionOffset:(r:string,value:number)=>void;rowOffset:(r:NativeRow)=>number};
+    const stage=nativeStageDouble() as {pageBox:NativePageBox;page:NativePage;displayScale:number;scroll:number;regionOffsets:Record<string,number>;primaryRegion:()=>string;regionAt:(x:number,y:number)=>string;setRegionOffset:(r:string,value:number)=>void;rowOffset:(r:NativeRow)=>number};
     Object.assign(stage,{page:trade,pageBox:box,displayScale:1,scroll:0,regionOffsets:{navigation:0,details:0,toolbar:0,graph:0}});
     expect(stage.primaryRegion()).toBe('catalogue');for(const key of ['navigation','catalogue','details','toolbar'] as const){const r=box.regions[key]!;expect(stage.regionAt(box.x+r.x+r.width/2,box.y+r.y+r.height/2)).toBe(key);}
     stage.setRegionOffset('catalogue',1e9);expect(stage.scroll).toBe(box.contentHeight-box.body.height);expect(stage.rowOffset(stockRows[0]!)).toBe(stage.scroll);
     expect(stage.rowOffset(trade.rows.find(row=>row.tradeHeading)!)).toBe(0);expect(stage.rowOffset(trade.rows.find(row=>row.id==='basket')!)).toBe(0);
   });
   it('paints the recorded side in its own columns and a refused lot without a purchasable price',()=>{
-    const box=layoutNativePage(trade,viewport,false,measure),stage=Object.create(NativeStage.prototype) as {font:(role:string,bold?:boolean)=>string;drawPageRow:(ctx:CanvasRenderingContext2D,row:NativeRowBox,top:number,rng:()=>number,box:NativePageBox)=>void};
+    const box=layoutNativePage(trade,viewport,false,measure),stage=nativeStageDouble() as {font:(role:string,bold?:boolean)=>string;drawPageRow:(ctx:CanvasRenderingContext2D,row:NativeRowBox,top:number,rng:()=>number,box:NativePageBox)=>void};
     stage.font=()=> 'sans-serif';const fillText=vi.fn(),ctx={fillText,fillRect:vi.fn()} as unknown as CanvasRenderingContext2D;
     const row=box.rows.find(row=>row.row.id==='stock-0')!,c=nativeTradeColumns(row.width);stage.drawPageRow(ctx,row,0,()=>.5,box);
     expect(fillText.mock.calls).toContainEqual(['127',row.x+c.sellCountX+c.count/2,NATIVE_TRADE.rowHeight/2+4,c.count-3]);
@@ -99,7 +99,7 @@ describe('Core file manager and local/orbital trade sheet',()=>{
   it('labels an outgoing gift as recognized value and never as a purchase or a payment',()=>{
     const heading:NativeRow={id:'gift-heading',label:'Marchandises',region:'toolbar',tradeHeading:{source:'Caravane',partner:'Destinataire',gift:true}};
     const good:NativeRow={...stockRows[0]!,tradeEntry:{side:'gift',available:14,unitPrice:7.25,quantity:-2,refused:false,index:0}};
-    const page:NativePage={...trade,rows:[heading,good]},box=layoutNativePage(page,viewport,false,measure),stage=Object.create(NativeStage.prototype) as {font:(role:string)=>string;drawPageRow:(ctx:CanvasRenderingContext2D,row:NativeRowBox,top:number,rng:()=>number,box:NativePageBox)=>void};
+    const page:NativePage={...trade,rows:[heading,good]},box=layoutNativePage(page,viewport,false,measure),stage=nativeStageDouble() as {font:(role:string)=>string;drawPageRow:(ctx:CanvasRenderingContext2D,row:NativeRowBox,top:number,rng:()=>number,box:NativePageBox)=>void};
     stage.font=()=> 'sans-serif';const fillText=vi.fn(),ctx={fillText,fillRect:vi.fn()} as unknown as CanvasRenderingContext2D;
     stage.drawPageRow(ctx,box.rows.find(row=>row.row.id===heading.id)!,0,()=>.5,box);const labels=fillText.mock.calls.map(call=>call[0]);expect(labels).toEqual(expect.arrayContaining(['Caravane','Destinataire','Valeur/u','Sans paiement','Quantité donnée']));expect(labels).not.toContain('Vente/u');expect(labels).not.toContain('Achat/u');
     fillText.mockClear();const r=box.rows.find(row=>row.row.id===good.id)!,c=nativeTradeColumns(r.width);stage.drawPageRow(ctx,r,0,()=>.5,box);
@@ -107,8 +107,9 @@ describe('Core file manager and local/orbital trade sheet',()=>{
   });
   it('lets a native modal restore its own parent on the pointer close without globally clearing that parent',()=>{
     const fallback=vi.fn(),error=vi.fn(),parent:NativePage={id:'trade',title:'Panier',rows:[]};
-    const stage=Object.assign(Object.create(NativeStage.prototype),{frontVisible:false,activationSerial:0,closeDropdown:vi.fn(),clearHint:vi.fn(),options:{onEscape:fallback,onError:error}}) as {page:NativePage;dismissPage:()=>void};
+    const stage=Object.assign(nativeStageDouble(),{frontVisible:false,activationSerial:0,closeDropdown:vi.fn(),clearHint:vi.fn(),options:{onEscape:fallback,onError:error}}) as {page:NativePage;dismissPage:()=>void};
     stage.page={id:'review',title:'Confirmation',rows:[],modal:true,closeOwnsNavigation:true,onClose:()=>{stage.page=parent;}};stage.dismissPage();expect(stage.page).toBe(parent);expect(fallback).not.toHaveBeenCalled();expect(error).not.toHaveBeenCalled();
-    const ordinary=vi.fn();stage.page={id:'ordinary',title:'Autre fenêtre',rows:[],onClose:ordinary};stage.dismissPage();expect(ordinary).toHaveBeenCalledOnce();expect(fallback).toHaveBeenCalledOnce();
+    const ordinary=vi.fn();stage.page={id:'ordinary',title:'Autre fenêtre',rows:[],onClose:ordinary};stage.dismissPage();expect(ordinary).toHaveBeenCalledOnce();expect(fallback).not.toHaveBeenCalled();
+    stage.page={id:'unowned',title:'Sans propriétaire',rows:[]};stage.dismissPage();expect(fallback).toHaveBeenCalledOnce();
   });
 });

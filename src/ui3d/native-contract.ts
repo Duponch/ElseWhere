@@ -167,6 +167,12 @@ export interface NativePage {
   onCancel?:()=>void;
   onAccept?:()=>void|Promise<unknown>;
   forcePause?:boolean;
+  /** Mirrors the Core Window flags when a window differs from its layer defaults. */
+  windowLayer?:'inspect'|'main'|'dialog'|'super';
+  windowType?:string;
+  closeOnOutside?:boolean;
+  closeOnCancel?:boolean;
+  preventCameraMotion?:boolean;
   /** True for front screens/confirmations. Captures world input until closed. */
   modal?:boolean;
   /** Core FloatMenu (CSS pixels of the opening click): drawn at the mouse,

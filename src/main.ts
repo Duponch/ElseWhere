@@ -1,3 +1,5 @@
+import {buildNativeLetterDialog,decisionLetterCommand} from './ui3d/native-letter-dialog';
+import {NativeWindowStack,nativeWindowLayer} from './ui3d/native-window-stack';
 import {isConduitKind} from './sim/conduit-kinds-382.ts';
 import { storedPriority } from './sim/work-types.ts';
 import {isSchema300OrLater} from './sim/schema-compatibility-257.ts';
@@ -12,7 +14,7 @@ import {nativeTextEntitiesFor} from './ui3d/native-text-entities';
 import {createNativeFrontMenu} from './ui3d/native-front';
 import {browserRimWorldTexts} from './lore/rimworld-texts';
 import {onLoreTextsChange} from './lore/lore-text';
-import {buildNativePanel,buildNativeToolPalette,syncNativePanelState,resetNativePanelSession} from './ui3d/native-panels';
+import {buildNativePanel,buildNativeToolPalette,syncNativePanelState,resetNativePanelSession,selectNativeQuest} from './ui3d/native-panels';
 import {buildNativeEncounter,buildNativeFactions,setNativeWorldTab,focusNativeCaravanTrade} from './ui3d/native-world';
 import {nativeOrderPage,cancelNativeOrderPage} from './ui3d/native-orders';
 import {nativeHelpPage} from './ui3d/native-help';
@@ -37,7 +39,7 @@ import {journalPictogram} from './ui/journal-events';
 import {drawJournalPictogram} from './ui/journal-pictograms';
 import {NativeHudCards} from './ui3d/native-hud';
 import {NativeLetterStack} from './ui3d/native-letter-stack';
-import {LETTER_CLASSES_352,type Letter352} from './sim/letters-352';
+import {isDecisionOffer,LETTER_CLASSES_352,type Letter352} from './sim/letters-352';
 import type {NativeHudViewAction} from './ui3d/native-hud';
 import {NativeEnvironmentStatsReader,type NativeEnvironmentModes} from './ui3d/native-environment-stats';
 import {NATIVE_DOCK_PREFERENCE_KEY,parseNativeDockPreferences,NATIVE_UI_SCALE_PREFERENCE_KEY,parseNativeUiScale,normalizeNativeUiScale,type NativeDockPreferences} from './ui3d/native-preferences';
@@ -347,7 +349,9 @@ let nativeUi:NativeStage|undefined;
 let nativeShipTerminal298:ReturnType<typeof createNativeShipTerminal298>|undefined;
 let nativeHud:NativeHudCards|undefined;
 let nativeLetters:NativeLetterStack|undefined;
-let nativeCustomPage:NativePage|undefined;
+const nativeWindows=new NativeWindowStack();
+let nativeBaseInspector:NativePage|null=null,nativeBaseTab:NativePage|null=null;
+let nativeGameOptions=false;
 let nativeMapSearch:ReturnType<typeof createNativeMapSearch>|undefined,mapSearchOutlineShown=false,mapGizmoShortcutBusy=false;
 /** Main-thread steps of the last launch with their time; diagnostics only. */
 const launchTimeline:{stage:string;at:number}[]=[];
@@ -364,7 +368,6 @@ let nativeRightDockOpen=!nativeDockPreferences.notifications;
 let nativeCampProgress:CampEntryProgressMessage256|undefined;
 let nativeCaravanProgress:CaravanEncounterProgressMessage261|undefined;
 let nativeEncounterKey:string|undefined;
-let nativeBeforeIncident:NativePage|undefined;
 let nativeConstructionMaterial:ConstructionMaterial='wood';
 const nativeConstructionChoices=new ConstructionMaterialChoices();
 let nativeConstructionChoiceEpoch=-1,nativeConstructionChoiceKey='',nativeResolvedMaterial:ConstructionMaterial|undefined;
@@ -1129,15 +1132,16 @@ const session = new GameSession(client, saveRepository, prepareWorld, () => {
 const frontHost = document.createElement('div'); document.querySelector('#app')!.append(frontHost);
 if(nativeMode){
   nativeUi=new NativeStage({onTools:kind=>{if(nativeToolPalette===kind||tutorialAllows({tag:'MainTab-Architect-Open'})){const opening=nativeToolPalette!==kind;showNativeToolPalette(kind);if(opening)tutorialNotify('MainTab-Architect-Open');}},onViewport:(w,h,k,bottom,left)=>{nativeViewport={width:w,height:h,unitsPerPixel:k,bottom:bottom??96,left};applyNativeHudViewport();},onWindowLayout:bounds=>{renderer?.refreshScreenEdgeScroll();return nativeHud?.setWindowBounds(bounds)??false;},onPointer:updateNativeDockPointer,onWorldHoverBlocked:blocked=>{nativeEnvironmentBlocked=blocked;updateNativeEnvironmentStats(true);},onAnimate:dt=>{const hud=nativeHud?.animate(dt)??false,letters=nativeLetters?.animate(dt)??false;return (nativeTutorialCard?.animate()??false)||hud||letters;},countdownFrame298:{canFeed:nativeShipFrameEligible298,canPresent:nativeShipCurtainEligible298,feed:delta=>{client.feedShipFrame298(delta);nativeShipTerminal298?.frame(delta);}},onPanel:id=>{
-    nativeCustomPage=undefined;nativeToolPalette=undefined;
-    if(id==='factions'){if(!tutorialAllows({tag:'MainTab-Factions-Open'}))return;nativeCustomPage=buildNativeFactions(readNativeState(),nativeActions());nativeUi!.showPage(nativeCustomPage);tutorialNotify('MainTab-Factions-Open');return;}
+    nativeToolPalette=undefined;
+    if(id==='factions'){if(nativeWindows.current?.id==='factions'){nativeWindows.remove('factions');refreshNativeUi();return;}if(!tutorialAllows({tag:'MainTab-Factions-Open'}))return;setPanel(null,true);nativeWindows.current=buildNativeFactions(readNativeState(),nativeActions());presentNativeWindows(nativeWindows.current);tutorialNotify('MainTab-Factions-Open');return;}
     void attempt(()=>switchPanel(currentPanel===id?null:id));
-  },onEscape:()=>{cancelNativeOrderPage();nativeCustomPage=undefined;renderer?.cancelSelection();renderer?.cancelDesignation();if(frontMenu.isOpen())return;setPanel(null);clearSelection();},
+  },onEscape:()=>{cancelNativeOrderPage();nativeWindows.clear();renderer?.cancelSelection();renderer?.cancelDesignation();if(frontMenu.isOpen())return;setPanel(null);clearSelection();},
     onEscapeKey:page=>escapeOneLevel(page),
     onMapPressOutsideTab:()=>setPanel(null,true),
+    onWindowFocus:page=>{nativeWindows.focus(page);presentNativeWindows();},
     onForcePause:active=>nativeDialogPause.set(active),
     onDisabled:message=>{audio.playInterface('ui.reject');notify(message,true);},
-    onHudInspectorDismiss:()=>{resetNativeInspectorSession();nativeHudHiddenInspectorKey=nativePawnInspectorKey();nativeCustomPage=undefined;nativeUi!.showPage(null);},onError:message=>{audio.playInterface('ui.reject');notify(message,true);},
+    onHudInspectorDismiss:()=>{resetNativeInspectorSession();nativeHudHiddenInspectorKey=nativePawnInspectorKey();refreshNativeUi();},onError:message=>{audio.playInterface('ui.reject');notify(message,true);},
     onGesture:()=>{unlockAudioFromGesture();music.unlock();},
     onActivate:id=>{const cue=nativeActivationCue(id,{panel:currentPanel,palette:nativeToolPalette});if(cue)audio.playInterface(cue,1,cue==='ui.click');},
     // Schema 349: the tutorial's intro absorbs every input; an inspector tab
@@ -1153,27 +1157,27 @@ if(nativeMode){
     onCancelWorldInteraction:()=>{renderer?.cancelSelection();renderer?.cancelDesignation();},
   });
   nativeMapSearch=createNativeMapSearch({readState:()=>({world:snapshot,epoch:session.generation,publicationRevision:nativePublicationRevision,mapVisible:!!snapshot&&!!renderer&&!frontMenu.isOpen()&&!replacingWorld&&!simulationStopped&&!graphicsFault&&!launchProgress&&currentPanel===null}),
-    showPage:page=>{nativeCustomPage=page;nativeUi!.showPage(page);},isCurrentPage:page=>nativeCustomPage===page&&!frontMenu.isOpen(),
+    showPage:page=>{nativeWindows.current=page;presentNativeWindows(page);},isCurrentPage:page=>nativeWindows.has(page)&&!frontMenu.isOpen(),
     focus:target=>{if(target.kind==='object'){selectObjects([target.object]);renderer?.focusCell(target.cell);}else if(target.kind==='cell'){renderer?.focusCell(target.cell);}else selectPawns({ids:[target.id],additive:false,toggle:false},true);},
-    preview:highlightMapSearchTarget,close:()=>{if(nativeCustomPage?.id==='map-search'){nativeCustomPage=undefined;refreshNativeUi();}},
+    preview:highlightMapSearchTarget,close:()=>{if(nativeWindows.current?.id==='map-search'){nativeWindows.current=undefined;refreshNativeUi();}},
   });
   nativeShipTerminal298=createNativeShipTerminal298({readState:readNativeState,
     readEpoch:()=>session.generation,readCredits:()=>readAdoptedShipCredits298(snapshot,campaignOnly,session.hasWorld),
     canPresent:nativeShipCurtainEligible298,
-    isPageCurrent:id=>nativeCustomPage?.id===id,show:page=>{nativeCustomPage=page;nativeUi!.showPage(page);},
-    close:id=>{if(nativeCustomPage?.id!==id)return;nativeCustomPage=undefined;renderState();},
+    isPageCurrent:id=>nativeWindows.pages.some(page=>page.id===id),show:page=>{nativeWindows.current=page;presentNativeWindows(page);},
+    close:id=>{if(nativeWindows.current?.id!==id)return;nativeWindows.current=undefined;renderState();},
     launch:id=>client.launchShip298(id),continueCredits:id=>client.continueShipCredits298(id),
     onFrameDemandChanged:()=>nativeUi?.notifyCountdownFrameEligibility298(),
     onPresentation:(ownerId,phase,fraction)=>nativeUi?.presentShipCurtain298(ownerId,phase,fraction),
   });
   nativeUi.setTextFont(UI_FONT_CHOICES.find(choice=>choice.id===uiFont)!.family);
-  nativeHud=new NativeHudCards(nativeUi.art,nativeUi.anchors,{selectPawn,selectPortrait:(id,gesture)=>selectPawns({ids:[id],additive:gesture.shift,toggle:gesture.shift&&!gesture.double},!!gesture.double,id),readState:readNativeState,readFood:world=>world===snapshot?confirmedFoodReadability():undefined,isCurrentPage:page=>nativeCustomPage===page,refresh:refreshNativeUi,focus:(target,tab)=>{nativeCustomPage=undefined;focusNotification(target);if(tab)setNativeInspectorTab(tab);refreshNativeUi();},
-    domain:openNativeDomainAlert,campaign:target=>{nativeCustomPage=undefined;void attempt(async()=>{const reason=await viewUrgentThreat(target);if(reason)throw Error(reason);});},
-    context:context=>{nativeCustomPage=undefined;if(context.tool){setTool(context.tool);return;}if(context.worldTab)setNativeWorldTab(context.worldTab==='group'?'groups':'individual');void attempt(async()=>{await switchPanel(context.panel);if(context.category)setCategory(context.category);});},
+  nativeHud=new NativeHudCards(nativeUi.art,nativeUi.anchors,{selectPawn,selectPortrait:(id,gesture)=>selectPawns({ids:[id],additive:gesture.shift,toggle:gesture.shift&&!gesture.double},!!gesture.double,id),readState:readNativeState,readFood:world=>world===snapshot?confirmedFoodReadability():undefined,isCurrentPage:page=>nativeWindows.has(page),refresh:refreshNativeUi,focus:(target,tab)=>{nativeWindows.current=undefined;focusNotification(target);if(tab)setNativeInspectorTab(tab);refreshNativeUi();},
+    domain:openNativeDomainAlert,campaign:target=>{nativeWindows.current=undefined;void attempt(async()=>{const reason=await viewUrgentThreat(target);if(reason)throw Error(reason);});},
+    context:context=>{nativeWindows.current=undefined;if(context.tool){setTool(context.tool);return;}if(context.worldTab)setNativeWorldTab(context.worldTab==='group'?'groups':'individual');void attempt(async()=>{await switchPanel(context.panel);if(context.category)setCategory(context.category);});},
     speed:value=>{learningRuntime?.speed(value);const token=client.getThreatPauseToken();void attempt(()=>changeSpeed(value,token));},view:applyNativeViewControl,
     // Core Notify_Started: bell for High/Critical, one critical notice (threat sound).
     alertStarted:started=>{const cue=alertCue(started);if(cue)audio.playInterface(cue);if(started.priority==='critical')notify(`Alerte critique : ${started.text}`,false,started.targets?.[0]);},
-    showPage:page=>{nativeCustomPage=page;nativeUi!.showPage(page);}});
+    showPage:page=>{nativeWindows.current=page;presentNativeWindows(page);}});
   nativeUi.setUiScale(nativeUiScale);
   // Schema 352: the Core letter stack, above the time board.
   nativeLetters=new NativeLetterStack(nativeUi.art,nativeHud.letterLayer,{open:openNativeLetter,openBundle:openNativeLetterBundle,hover:highlightLetterTargets,
@@ -1201,7 +1205,7 @@ let helpOpener:HTMLElement|null=null;
 /** Opens the tool, panel or person named by a first-day advice, from the help
  * pages or the on-screen card. Interface routes only, never a game command. */
 async function performNativeGuideAction(action:import('./ui/first-day-guide').FirstDayGuideAction):Promise<void> {
-  nativeCustomPage=undefined;if(frontMenu.isOpen())frontMenu.hide();
+  nativeWindows.current=undefined;if(frontMenu.isOpen())frontMenu.hide();
   if(action.target){focusNotification(action.target);if(action.tab)setNativeInspectorTab(action.tab);refreshNativeUi();return;}
   if(action.worldTab)setNativeWorldTab(action.worldTab==='group'?'groups':'individual');
   if(action.tool){setTool(action.tool);return;}
@@ -1244,11 +1248,11 @@ function syncTutorialLesson():void {
 function openHelp():void {
   if(nativeUi){
     renderer?.cancelDesignation();altInspectorHeld=false;nativeUi.setWorldReadout(null);
-    const close=()=>{nativeCustomPage=undefined;if(frontMenu.isOpen())frontMenu.showHome(session.hasWorld);else refreshNativeUi();};
+    const close=()=>{nativeWindows.current=undefined;if(frontMenu.isOpen())frontMenu.showHome(session.hasWorld);else refreshNativeUi();};
     const card=nativeGuidance&&snapshot&&!frontMenu.isOpen()?{shown:guidanceSession.mode!=='closed',toggle:()=>{
       if(guidanceSession.mode==='closed')guidanceSession.reopen();else guidanceSession.close();close();syncNativeGuidance(true);}}:undefined;
-    nativeCustomPage=nativeHelpPage({...nativeActions(),currentWorld:()=>snapshot,learning:firstGesturesLearning,close,guidanceCard:card,onGuideAction:performNativeGuideAction});
-    nativeUi.showPage(nativeCustomPage);return;
+    nativeWindows.current=nativeHelpPage({...nativeActions(),currentWorld:()=>snapshot,learning:firstGesturesLearning,close,guidanceCard:card,onGuideAction:performNativeGuideAction});
+    presentNativeWindows(nativeWindows.current);return;
   }
   if(helpDialog.open)return;
   helpOpener=document.activeElement instanceof HTMLElement?document.activeElement:null;
@@ -1290,17 +1294,17 @@ let nativeDevPanelOpen=false;
 let devArmed:{action:DevAction;args:Record<string,string>}|undefined;
 const devView:DevPanelView={search:'',args:{},collapsed:new Set()};
 const devPanelHost:DevPanelHost={view:devView,god:()=>developerMode.god(),setGod:on=>developerMode.setGod(on),run:(action,args)=>runDevAction(action,args),armed:()=>devArmed,
-  cancelArmed:()=>{devArmed=undefined;},rebuild:()=>{if(nativeDevPanelOpen&&nativeUi){nativeCustomPage=buildNativeDevPanel(readNativeState(),devPanelHost);nativeUi.showPage(nativeCustomPage);}},close:()=>closeNativeDevPanel()};
+  cancelArmed:()=>{devArmed=undefined;},rebuild:()=>{if(nativeDevPanelOpen&&nativeUi){nativeWindows.current=buildNativeDevPanel(readNativeState(),devPanelHost);presentNativeWindows(nativeWindows.current);}},close:()=>closeNativeDevPanel()};
 function closeNativeDevPanel():void {
   devArmed=undefined;
-  if(nativeDevPanelOpen){nativeDevPanelOpen=false;if(nativeCustomPage?.id===DEV_PANEL_ID)nativeCustomPage=undefined;}
+  if(nativeDevPanelOpen){nativeDevPanelOpen=false;if(nativeWindows.current?.id===DEV_PANEL_ID)nativeWindows.current=undefined;}
   syncDevBar();refreshNativeUi();
 }
 function toggleNativeDevPanel():void {
   if(!nativeUi||!snapshot||replacingWorld||!developerMode.enabled())return;
   if(nativeDevPanelOpen){closeNativeDevPanel();return;}
   setPanel(null,true);nativeToolPalette=undefined;nativeDevPanelOpen=true;
-  nativeCustomPage=buildNativeDevPanel(readNativeState(),devPanelHost);nativeUi.showPage(nativeCustomPage);syncDevBar();
+  nativeWindows.current=buildNativeDevPanel(readNativeState(),devPanelHost);presentNativeWindows(nativeWindows.current);syncDevBar();
 }
 function runDevAction(action:DevAction,args:Record<string,string>):void {
   if(!developerMode.enabled())return;
@@ -1329,7 +1333,7 @@ developerMode.subscribe(()=>{
   syncDevBar();devPanelHost.rebuild();
 });
 const frontOptions:FrontMenuOptions = {
-  onReturnToGameMenu:()=>{setPanel('menu');syncStorageButtons();},
+  onReturnToGameMenu:()=>{if(currentPanel!=='menu')setPanel('menu');syncStorageButtons();},
   rimWorldTexts,
   developerPages:developerPagesForMode(import.meta.env.MODE),
   developerMode:{enabled:()=>developerMode.enabled(),set:enabled=>developerMode.setEnabled(enabled)},
@@ -1415,20 +1419,33 @@ const frontOptions:FrontMenuOptions = {
 const frontMenu=nativeUi?createNativeFrontMenu(frontOptions,(page,origin)=>{
   // While a colony opens, its loading screen covers the menu pages.
   if(launchProgress){paintLaunch();return;}
+  if(page&&origin==='game'){
+    nativeGameOptions=true;
+    if(page.id!=='front-confirm')nativeWindows.remove('front-confirm');
+    if(page.id!=='front-learning-notice')nativeWindows.remove('front-learning-notice');
+    const files=page.id==='front-load'||page.id==='front-tests'||page.id==='front-rimworld';
+    nativeWindows.show({...page,forcePause:true,modal:true,...files?{windowType:'game-file-browser'}:{}});
+    presentNativeWindows();return;
+  }
+  if(nativeGameOptions){
+    nativeGameOptions=false;nativeWindows.remove('front-options');nativeWindows.remove('front-load');nativeWindows.remove('front-tests');nativeWindows.remove('front-rimworld');nativeWindows.remove('front-learning-notice');nativeWindows.remove('front-confirm');
+    if(!page){presentNativeWindows();return;}
+  }
   nativeUi!.setFrontVisible(page!==null,origin==='game');nativeHud?.setVisible(page===null&&!!snapshot);nativeGuidance?.setHudVisible(page===null&&!!snapshot);syncNativeGuidance();nativeUi!.showPage(page&&session.hasWorld?{...page,forcePause:true}:page);
 }):createFrontMenu(frontHost,frontOptions);
 const nativeSaveManager=nativeUi?createNativeSaveManager({
   readSaves:()=>session.saves(),refresh:()=>session.refreshSaves(),save,saveNamed:(label,key,revision)=>session.saveNamed(label,key,revision),
   deleteSave:(key,revision)=>session.deleteSave(key,revision),load:key=>replaceColony(()=>session.load(key)),exportSave:exportCurrentColony,
-  show:page=>{nativeCustomPage=page;nativeUi!.showPage(page);},close:()=>{nativeCustomPage=undefined;setPanel('menu');},
+  show:page=>{if(page.id==='native-saves')nativeWindows.remove('native-saves-confirm');nativeWindows.show(page);presentNativeWindows();},
+  close:()=>{nativeWindows.remove('native-saves-confirm');nativeWindows.remove('native-saves');setPanel('menu');},
   blocked:()=>!saveStorageReady||replacingWorld||session.busy||simulationStopped||waitingRequests.size>0,
 }):undefined;
 async function openNativeSaveManager():Promise<void>{await pauseForMenu();await nativeSaveManager?.open();}
 async function openNativeOptions():Promise<void>{await pauseForMenu();frontMenu.setHasGame(session.hasWorld);frontMenu.showOptions?.('game');syncStorageButtons();}
 function openNativeDomainAlert(alert:NativeDomainAlert):void {
   if(!nativeUi)return;
-  if(alert.action.kind==='arrivals'){nativeCustomPage=buildNativeArrivals(readNativeState(),nativeActions());nativeUi.showPage(nativeCustomPage);}
-  else if(alert.action.kind==='quests'){nativeCustomPage=undefined;void attempt(()=>switchPanel('quests'));}
+  if(alert.action.kind==='arrivals'){nativeWindows.current=buildNativeArrivals(readNativeState(),nativeActions());presentNativeWindows(nativeWindows.current);}
+  else if(alert.action.kind==='quests'){nativeWindows.current=undefined;void attempt(()=>switchPanel('quests'));}
   else if(alert.action.kind==='trade')nativeLocalTrade?.openVisitors();
   else if(alert.action.kind==='orbital')openLearningOrbitalTrade(()=>nativeLocalTrade?.openOrbital());
 }
@@ -1450,8 +1467,8 @@ function updateNativeDockPointer(x:number,y:number):void {
 }
 function showNativeToolPalette(kind:'orders'|'zones',toggle=true):void {
   if(!nativeUi||!snapshot||replacingWorld)return;
-  if(toggle&&nativeToolPalette===kind){nativeToolPalette=undefined;nativeCustomPage=undefined;refreshNativeUi();return;}
-  setPanel(null,true);nativeToolPalette=kind;nativeCustomPage=buildNativeToolPalette(readNativeState(),nativeActions(),kind);nativeUi.showPage(nativeCustomPage);
+  if(toggle&&nativeToolPalette===kind){nativeToolPalette=undefined;nativeWindows.current=undefined;refreshNativeUi();return;}
+  setPanel(null,true);nativeToolPalette=kind;nativeWindows.current=buildNativeToolPalette(readNativeState(),nativeActions(),kind);presentNativeWindows(nativeWindows.current);
 }
 function highlightMapSearchTarget(target:NativeMapSearchTarget|undefined):void {
   const cell=target?.cell;if(!cell||!snapshot||!renderer){if(mapSearchOutlineShown){mapSearchOutlineShown=false;tutorialOutlineKey='';syncTutorialLesson();}return;}
@@ -1495,7 +1512,7 @@ function readNativeState():NativeUiState {
 function nativeActions():NativeUiActions {
   return {
     openLetter352:id=>{const entry=snapshot?.letters352?.archive.find(e=>e.id===id);if(entry&&'cls'in entry)openNativeLetter(entry);},
-    openFactions:()=>{if(!tutorialAllows({tag:'MainTab-Factions-Open'}))return;nativeCustomPage=buildNativeFactions(readNativeState(),nativeActions());nativeUi?.showPage(nativeCustomPage);tutorialNotify('MainTab-Factions-Open');},
+    openFactions:()=>{if(!tutorialAllows({tag:'MainTab-Factions-Open'}))return;nativeWindows.current=buildNativeFactions(readNativeState(),nativeActions());presentNativeWindows(nativeWindows.current);tutorialNotify('MainTab-Factions-Open');},
     command:async command=>{
       if(replacingWorld||simulationStopped||graphicsFault||waitingRequests.size)throw Error('L’état courant ne permet pas encore cette commande.');
       const campaign=/^(group-|map-|caravan-)/.test(command.type);
@@ -1506,7 +1523,7 @@ function nativeActions():NativeUiActions {
     toggleFollowPawn:renderer?id=>{if(renderer?.toggleFollowPawn(id))refreshNativeUi();}:undefined,
     targetAttack:mode=>{
       const active=shootingControls.mode===mode?null:mode;
-      nativeCustomPage=undefined;nativeToolPalette=undefined;setPanel(null,true);applyTool('select');
+      nativeWindows.current=undefined;nativeToolPalette=undefined;setPanel(null,true);applyTool('select');
       if(active&&snapshot&&selectedAttackPawns(snapshot,active).length){
         shootingControls.mode=active;
         notify('Choisissez une cible sur la carte. Échap ou clic droit : annuler.');
@@ -1524,16 +1541,19 @@ function nativeActions():NativeUiActions {
         const menu={...page,rows:page.rows.map(row=>({...row,controls:row.controls?.map(close)})),actions:page.actions?.map(close)};
         nativeUi?.showPage(menu);return;
       }
-      nativeCustomPage=page;nativeUi?.showPage(page);
+      if(page.id===currentPanel){
+        if(nativeWindows.current?.id===nativeUi?.focusedWindowId)nativeWindows.current=undefined;
+      }else nativeWindows.current=page;
+      presentNativeWindows(page);
     },refresh:()=>renderState(),clearSelection,
-    readState:readNativeState,isCurrentPage:page=>nativeCustomPage===page&&!frontMenu.isOpen(),closePage:()=>{nativeToolPalette=undefined;nativeCustomPage=undefined;renderState();},
+    readState:readNativeState,isCurrentPage:page=>nativeWindows.has(page)&&(!frontMenu.isOpen()||nativeGameOptions),closePage:()=>{nativeToolPalette=undefined;nativeWindows.current=undefined;renderState();},
     pawnActivity:id=>{const pawn=snapshot?.pawns.find(p=>p.id===id);return pawn&&snapshot?actionLabel(pawn,carriedPatientsOf(snapshot)):'';},
     openVisitorTrade:()=>nativeLocalTrade?.openVisitors(),openOrbitalTrade:id=>openLearningOrbitalTrade(()=>nativeLocalTrade?.openOrbital(id)),openFactionComms298:id=>{void attempt(async()=>nativeFactionComms298?.open(id));},
     launchShip298:id=>nativeShipTerminal298?.openLaunch(id),
-    resizeZone:(kind,id,shrink)=>{nativeCustomPage=undefined;editZone(kind,id,shrink);},
-    planColor369:color=>{nativePlanColor369=color;if(nativeToolPalette)nativeCustomPage=buildNativeToolPalette(readNativeState(),nativeActions(),nativeToolPalette);applyTool('plan');planTarget369=undefined;},
-    editPlan369:(planId,shrink)=>{const plan=snapshot?planById369(snapshot,planId):undefined;if(!plan)return;nativeCustomPage=undefined;setTool(shrink?'remove-plan':'plan');if(!shrink){nativePlanColor369=plan.color;planTarget369=planId;}refreshNativeUi();},
-    paintAllowedArea:(id,enabled)=>{if(!snapshot?.allowedAreas?.some(area=>area.id===id))return;nativeCustomPage=undefined;setPanel(null);applyTool(enabled?'allowed-expand':'allowed-shrink');allowedAreaEditId=id;renderer?.setAllowedAreaTarget(id);},
+    resizeZone:(kind,id,shrink)=>{nativeWindows.current=undefined;editZone(kind,id,shrink);},
+    planColor369:color=>{nativePlanColor369=color;if(nativeToolPalette)nativeWindows.current=buildNativeToolPalette(readNativeState(),nativeActions(),nativeToolPalette);applyTool('plan');planTarget369=undefined;},
+    editPlan369:(planId,shrink)=>{const plan=snapshot?planById369(snapshot,planId):undefined;if(!plan)return;nativeWindows.current=undefined;setTool(shrink?'remove-plan':'plan');if(!shrink){nativePlanColor369=plan.color;planTarget369=planId;}refreshNativeUi();},
+    paintAllowedArea:(id,enabled)=>{if(!snapshot?.allowedAreas?.some(area=>area.id===id))return;nativeWindows.current=undefined;setPanel(null);applyTool(enabled?'allowed-expand':'allowed-shrink');allowedAreaEditId=id;renderer?.setAllowedAreaTarget(id);},
     previewAllowedArea:id=>{
       if(id!==undefined&&!snapshot?.allowedAreas?.some(area=>area.id===id))return;
       const target=id===undefined?allowedAreaEditId:id;
@@ -1548,39 +1568,56 @@ function nativeActions():NativeUiActions {
   };
 }
 function nativePawnInspectorKey():string{return `${session.generation}:${campaignPresentationEpoch}:${[...selection.ids].join(',')}`;}
+function presentNativeWindows(page?:NativePage):void {
+  if(!nativeUi||frontMenu.isOpen()&&!nativeGameOptions)return;
+  if(page&&page.id===currentPanel)nativeBaseTab=page;
+  const pages=[...nativeBaseInspector?[nativeBaseInspector]:[],...nativeBaseTab?[nativeBaseTab]:[],...nativeWindows.pages];
+  for(const item of pages){
+    const main=item===nativeBaseTab||item.id==='factions';
+    const close=item.onClose;
+    if(main){item.windowLayer='main';item.closeOnOutside=true;item.preventCameraMotion=false;}
+    else if(item.layout==='info'){item.closeOnOutside=true;item.forcePause=true;item.modal=true;}
+    if(nativeWindows.has(item)&&!item.closeOwnsNavigation){
+      item.closeOwnsNavigation=true;
+      item.onClose=()=>{
+        close?.();
+        if(nativeWindows.has(item)){nativeWindows.remove(item.id);refreshNativeUi();}
+      };
+    }
+  }
+  pages.sort((a,b)=>nativeWindowLayer(a)-nativeWindowLayer(b));
+  nativeUi.showWindowStack(pages);
+}
+
 function refreshNativeUi():void {
   if(!nativeUi)return;
   nativeUi.setTextEntities(nativeTextEntitiesFor(snapshot,campaignOnly));
-  nativeUi.setWorldVisible(!!snapshot&&!!renderer);nativeHud?.setVisible(!!snapshot&&!frontMenu.isOpen());
+  nativeUi.setWorldVisible(!!snapshot&&!!renderer);nativeHud?.setVisible(!!snapshot&&(!frontMenu.isOpen()||nativeGameOptions));
   if(snapshot){nativeHud?.setSelection([...selection.ids]);nativeHud?.update(snapshot,currentSpeed,renderer?.stats.fps??0);}
   syncNativeLetters();
-  nativeGuidance?.setHudVisible(!!snapshot&&!frontMenu.isOpen()&&!launchProgress);syncNativeGuidance();
+  nativeGuidance?.setHudVisible(!!snapshot&&(!frontMenu.isOpen()||nativeGameOptions)&&!launchProgress);syncNativeGuidance();
   nativeHud?.setViewState({walls:wallCutaway?'coupés':'hauts',roofs:nativeRoofsVisible,foliage:foliageVisible,zones:nativeZonesVisible,camera:nativePerspective?'perspective':'iso',roomStats:nativeEnvironmentModes.room,beauty:nativeEnvironmentModes.beauty,bedOwners:nativeBedOwnersVisible});
   updateNativeEnvironmentStats();
   if(launchProgress){paintLaunch();return;}
   const state=readNativeState(),actions=nativeActions(),terminalPage=nativeShipTerminal298?.update(state);
-  if(frontMenu.isOpen())return;
+  if(frontMenu.isOpen()&&!nativeGameOptions)return;
   if(state.fault||waitingRequests.size){updateIncident();return;}
-  if(terminalPage){nativeCustomPage=terminalPage;nativeUi.showPage(terminalPage);return;}
-  if(nativeShipTerminal298?.ownsPage(nativeCustomPage?.id))nativeCustomPage=undefined;
+  if(terminalPage)nativeWindows.show(terminalPage);
+  else for(const page of nativeWindows.pages.slice())if(nativeShipTerminal298?.ownsPage(page.id))nativeWindows.remove(page.id);
   syncNativePanelState(state,actions);
   nativeMapSearch?.refresh();
-  if(nativeToolPalette&&nativeCustomPage?.id==='map-tools-'+nativeToolPalette)nativeCustomPage=buildNativeToolPalette(state,actions,nativeToolPalette);
-  if(nativeDevPanelOpen){if(nativeCustomPage?.id===DEV_PANEL_ID)nativeCustomPage=buildNativeDevPanel(state,devPanelHost);else{nativeDevPanelOpen=false;devArmed=undefined;}}
+  if(nativeToolPalette&&nativeWindows.current?.id==='map-tools-'+nativeToolPalette)nativeWindows.show(buildNativeToolPalette(state,actions,nativeToolPalette));
+  if(nativeDevPanelOpen){if(nativeWindows.pages.some(page=>page.id===DEV_PANEL_ID))nativeWindows.show(buildNativeDevPanel(state,devPanelHost));else{nativeDevPanelOpen=false;devArmed=undefined;}}
   syncDevBar();
   nativeLocalTrade?.update();nativeFactionComms298?.update();
   const encounter=buildNativeEncounter(state,actions);
-  if(encounter){
-    if(nativeEncounterKey!==encounter.id){nativeEncounterKey=encounter.id;nativeCustomPage=undefined;}
-    if(!nativeCustomPage){encounter.closable=false;nativeUi.showPage(encounter);return;}
-  }else if(nativeEncounterKey){nativeEncounterKey=undefined;nativeCustomPage=undefined;}
-  // Each live page owns its projection; a custom slot is not a frozen copy of
-  // an inspector/table. Editors and confirmations retain their own sessions.
-  if(nativeCustomPage)nativeCustomPage=refreshNativePage(nativeCustomPage,state,actions)??undefined;
-  if(nativeCustomPage){nativeUi.showPage(nativeCustomPage);return;}
-  const page=currentPanel?buildNativePanel(state,actions):nativeHudHiddenInspectorKey!==undefined&&nativeHudHiddenInspectorKey===nativePawnInspectorKey()?null:buildNativeInspector(state,actions);
-  if(page&&!page.onClose)page.onClose=()=>setPanel(null);
-  nativeUi.showPage(page);
+  if(nativeEncounterKey&&nativeEncounterKey!==encounter?.id)nativeWindows.remove(nativeEncounterKey);
+  nativeEncounterKey=encounter?.id;
+  if(encounter)nativeWindows.show({...encounter,closable:false,windowLayer:'main'});
+  nativeWindows.refresh(page=>refreshNativePage(page,state,actions));
+  nativeBaseInspector=nativeHudHiddenInspectorKey!==undefined&&nativeHudHiddenInspectorKey===nativePawnInspectorKey()?null:buildNativeInspector(state,actions);
+  nativeBaseTab=currentPanel?buildNativePanel(state,actions):null;
+  presentNativeWindows();
 }
 onLoreTextsChange(()=>refreshNativeUi());
 void rimWorldTexts.restore();
@@ -1606,7 +1643,7 @@ async function openFront(page: 'home' | 'create' | 'load'): Promise<void> {
   if (page === 'create') frontMenu.showCreation();
   else if (page === 'load') frontMenu.showLoad(fromGameMenu?'game':'home');
   else frontMenu.showHome(session.hasWorld);
-  setPanel(null); syncStorageButtons();
+  if(!fromGameMenu||!nativeUi)setPanel(null);syncStorageButtons();
 }
 async function switchPanel(panel: Panel, preserveTool = false): Promise<void> {
   // Core MainButtonWorker.InterfaceTryActivate: an opening tab is a gated
@@ -1629,7 +1666,7 @@ async function switchPanelInner(panel: Panel, preserveTool: boolean): Promise<vo
   setPanel(panel, preserveTool);
 }
 async function replaceColony(action: () => Promise<void>,confirmedDraft?:WorldCreationTicket256): Promise<void> {
-  cancelNativeOrderPage();nativeCustomPage=undefined;
+  cancelNativeOrderPage();nativeWindows.clear();nativeBaseInspector=nativeBaseTab=null;
   firstGesturesLearning?.cancelPending();
   await initialRuntimeOptions;
   await Promise.all([threatPausePreference.whenSettled(),settlementPreference.whenSettled()]);
@@ -1679,7 +1716,7 @@ function startUiPrewarm():void {
   const idle=()=>{
     const now=performance.now(),current=renderer?JSON.stringify(renderer.captureGraphicsView()):'';
     if(current!==view){view=current;stillSince=now;}
-    return !!renderer&&!!snapshot&&currentSpeed===0&&currentPanel===null&&!nativeCustomPage&&!nativeUi?.hasOpenGamePage()&&!frontMenu.isOpen()&&!launchProgress&&!replacingWorld&&!presentationPreparation&&!simulationStopped&&!graphicsFault&&!document.hidden&&now-stillSince>=1000;
+    return !!renderer&&!!snapshot&&currentSpeed===0&&currentPanel===null&&!nativeWindows.current&&!nativeUi?.hasOpenGamePage()&&!frontMenu.isOpen()&&!launchProgress&&!replacingWorld&&!presentationPreparation&&!simulationStopped&&!graphicsFault&&!document.hidden&&now-stillSince>=1000;
   };
   void (async()=>{
     for(const panel of PREWARMED_PANELS){
@@ -1722,7 +1759,7 @@ function endLaunch():void {
   if(!renderer&&!(client.hasActiveMap&&snapshot))shell.hidden=true;
   if(campaignOnly&&earlyRenderer){const unused=earlyRenderer;earlyRenderer=undefined;void unused.then(view=>view.dispose(),()=>{});}
   legacyLaunchPanel?.remove();legacyLaunchPanel=undefined;
-  if(nativeUi){nativeUi.setFrontVisible(frontMenu.isOpen(),frontMenu.isGameOverlay());refreshNativeUi();}
+  if(nativeUi){nativeUi.setFrontVisible(frontMenu.isOpen()&&!nativeGameOptions,frontMenu.isGameOverlay()&&!nativeGameOptions);refreshNativeUi();}
   if(client.hasActiveMap&&snapshot)startUiPrewarm();
 }
 function reportLaunch(stage:LaunchStage,completed=0,total=1,phase?:string):void {
@@ -1803,7 +1840,7 @@ const animalAreaActions287:AnimalAreaActions287={
 };
 const constructionUI = constructionControls(() => applyTool(currentTool));
 function setCategory(category: ArchitectCategory) {
-  if(nativeUi){currentCategory=category;nativeCustomPage=undefined;refreshNativeUi();return;}
+  if(nativeUi){currentCategory=category;nativeWindows.current=undefined;refreshNativeUi();return;}
   if(category==='orders'||category==='zones')return;
   currentCategory = category;
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-category]')) {button.classList.toggle('active',button.dataset.category===category);if(button.dataset.category==='ship')button.hidden=!snapshot||!architectCategoryAvailable(snapshot,'ship');}
@@ -1845,7 +1882,8 @@ function setPanel(panel: Panel, preserveTool = false) {
     cancelNativeOrderPage();
     nativeToolPalette=undefined;
     if(!snapshot&&campaignOnly&&panel===null)panel='world';
-    const previous=currentPanel;if(previous!==panel&&!preserveTool)resetNativePanelSession(previous);currentPanel=panel;nativeCustomPage=undefined;
+    const previous=currentPanel;if(previous!==panel&&!preserveTool)resetNativePanelSession(previous);currentPanel=panel;
+    nativeWindows.remove('factions');nativeWindows.remove('map-tools-orders');nativeWindows.remove('map-tools-zones');
     if(panel!=='architect'&&!preserveTool&&currentTool!=='select')applyTool('select');
     nativeUi.setPanel(panel);refreshNativeUi();return;
   }
@@ -2142,7 +2180,7 @@ function selectObjects(objects:MapObjectSelection[],additive=false):void {
 function escapeOneLevel(page:NativePage|null):boolean {
   if(frontMenu.isOpen()||!snapshot||replacingWorld)return false;
   if(page&&page.layout!=='inspector'){
-    if(page.layout==='palette'&&nativeToolPalette){nativeToolPalette=undefined;nativeCustomPage=undefined;refreshNativeUi();return true;}
+    if(page.layout==='palette'&&nativeToolPalette){nativeToolPalette=undefined;nativeWindows.current=undefined;refreshNativeUi();return true;}
     if(page.layout==='architect'&&currentPanel==='architect'&&currentTool!=='select'){setPanel(null,true);return true;}
     return false;
   }
@@ -2504,7 +2542,7 @@ function renderState() {
     if(snapshot&&explorationEnabled256(snapshot)){
       const visible=new Set([...snapshot.pawns,...(snapshot.wildlife?.animals??[]),...(snapshot.mechanoids??[])].filter(actor=>knownPosition256(snapshot!,actor)).map(actor=>actor.id));
       const kept=new Set([...selection.ids].filter(id=>visible.has(id)));
-      if(kept.size!==selection.ids.size){selection.ids=kept;selectedPawn=selection.single;if(!nativeMapSearch?.isOpen)nativeCustomPage=undefined;cancelNativeOrderPage();renderer?.setSelectedPawns(kept);}
+      if(kept.size!==selection.ids.size){selection.ids=kept;selectedPawn=selection.single;cancelNativeOrderPage();renderer?.setSelectedPawns(kept);}
     }
     refreshNativeUi();return;
   }
@@ -2820,7 +2858,7 @@ function playLetterArrival(letters:readonly Letter352[]):void {
 }
 function syncNativeLetters():void {
   if(!nativeLetters)return;
-  const world=snapshot&&!frontMenu.isOpen()?snapshot:undefined;
+  const world=snapshot&&(!frontMenu.isOpen()||nativeGameOptions)?snapshot:undefined;
   const before=nativeLetters.revision,arrived=nativeLetters.update(world,`${session.generation}:${world?.seed??''}`);
   nativeHud?.setLetterReserve(nativeLetters.reservedPx);
   playLetterArrival(arrived);
@@ -2853,34 +2891,54 @@ async function jumpToLetter(letter:Letter352):Promise<void> {
   if(target.kind==='actor'){if(!letterActorCell(target.id))throw Error('La cible de cette lettre n’est plus sur la carte.');focusNotification({key:`actor:${target.id}`,kind:'actor',id:target.id});}
   else focusNotification({key:`cell:${target.x}:${target.z}`,kind:'cell',cell:{x:target.x,z:target.z}});
 }
-/** Core Letter.OpenLetter: the text, "Voir" (jump, then remove the letter)
- * and "Fermer" (Core Option_Close removes it from the stack too). Closing the
- * page any other way keeps the letter in the stack. Opening marks it read. */
+/** Core DiaNode choices bind to confirmed offer identities at dispatch time. */
 function openNativeLetter(letter:Letter352):void {
-  if(!nativeUi)return;
+  if(!nativeUi||!snapshot)return;
+  const generation=session.generation,id=`native-letter-${letter.id}`;
+  const close=()=>{nativeWindows.remove(id);refreshNativeUi();};
+  const currentLetter=()=>{const entry=snapshot?.letters352?.archive.find(entry=>entry.id===letter.id);return session.generation===generation&&entry&&'cls'in entry?entry:undefined;};
+  const dismiss=async()=>{
+    if(currentLetter()&&snapshot?.letters352?.stack.includes(letter.id))await nativeActions().command({type:'letter-dismiss',id:letter.id});
+  };
+  const answer=async(accept:boolean)=>{
+    if(!currentLetter()||!nativeWindows.pages.some(page=>page.id===id))return;
+    if(letterOnOtherMap(letter)){
+      const reason=await viewUrgentThreat({mapId:letter.mapId!});
+      if(reason)throw Error(reason);
+    }
+    const live=currentLetter();
+    const command=live&&snapshot&&!letterOnOtherMap(live)?decisionLetterCommand(live,snapshot,accept):null;
+    if(!command)throw Error('Cette offre n’est plus disponible.');
+    const result=await nativeActions().command(command);
+    if(result&&typeof result==='object'&&'ok'in result&&!result.ok)throw Error('reason'in result?String(result.reason):'La réponse a été refusée.');
+    close();
+  };
+  const build=(world:World,entry:Letter352):NativePage=>{
+    const offer=entry.offer,quest=offer?.kind==='asylum'?`quest-${offer.id}`:offer?.kind==='trade-request'?`trade-request-${offer.id}`:offer?.kind==='peace-talks'?`peace-${offer.id}`:undefined;
+    const page=buildNativeLetterDialog(entry,world.tick,!!world.letters352?.stack.includes(entry.id),letterOnOtherMap(entry),{
+      close,dismiss,answer,
+      jump:entry.targets.length?()=>jumpToLetter(entry):undefined,
+      openQuest:quest&&!isDecisionOffer(offer)?async()=>{await switchPanel('quests');selectNativeQuest(quest);refreshNativeUi();}:undefined,
+    });
+    page.refreshFromState=state=>{
+      const fresh=currentLetter();return fresh&&state.world?build(state.world,fresh):null;
+    };
+    return page;
+  };
+  nativeWindows.show(build(snapshot,letter));
+  presentNativeWindows();
   if(!letter.read)void attempt(async()=>{await nativeActions().command({type:'letter-open',id:letter.id});});
-  const def=LETTER_CLASSES_352[letter.cls],prior=nativeCustomPage?.id.startsWith('native-letter')?undefined:nativeCustomPage,id=`native-letter-${letter.id}`;
-  const close=()=>{if(nativeCustomPage?.id!==id)return;nativeCustomPage=prior;if(frontMenu.isOpen())frontMenu.showHome(session.hasWorld);else if(prior)nativeUi?.showPage(prior);else refreshNativeUi();};
-  const stacked=()=>!!snapshot?.letters352?.stack.includes(letter.id);
-  const remove=async()=>{if(stacked())await nativeActions().command({type:'letter-dismiss',id:letter.id});};
-  nativeCustomPage={id,title:letter.title,subtitle:`${def.label} · jour ${1+Math.floor(letter.tick/TICKS_PER_DAY)}`,color:def.color,layout:'dialog',width:560,
-    rows:[{id:'letter-text',label:letterOnOtherMap(letter)?'Sur une autre carte':'Lettre',detail:letter.text,presentation:'plain'}],
-    actions:[
-      ...letter.targets.length?[{id:'letter-jump',label:'Voir',hint:'Aller à la cible et retirer la lettre de la pile.',onActivate:async()=>{await jumpToLetter(letter);await remove();close();}}]:[],
-      {id:'letter-close',label:'Fermer',hint:'Retirer la lettre de la pile. Elle reste dans l’Historique.',onActivate:async()=>{await remove();close();}},
-    ],onClose:close};
-  nativeUi.showPage(nativeCustomPage);
 }
-/** Core BundleLetter.OpenLetter: the list of the folded letters. */
+/** Core BundleLetter.OpenLetter: the list of folded letters. */
 function openNativeLetterBundle(letters:readonly Letter352[]):void {
   if(!nativeUi)return;
-  const prior=nativeCustomPage,id='native-letter-bundle';
-  const close=()=>{if(nativeCustomPage?.id!==id)return;nativeCustomPage=prior;refreshNativeUi();};
-  nativeCustomPage={id,title:`${letters.length} lettres de plus`,subtitle:'Les plus anciennes lettres de la pile.',layout:'dialog',width:560,
-    rows:[...letters].reverse().map(letter=>({id:`bundle-letter-${letter.id}`,label:letter.title,value:LETTER_CLASSES_352[letter.cls].label,presentation:'plain' as const,
-      controls:[{id:`bundle-open-${letter.id}`,label:'Ouvrir',onActivate:()=>{nativeCustomPage=prior;openNativeLetter(letter);}}]})),
-    actions:[{id:'letter-bundle-close',label:'Fermer',onActivate:close}],onClose:close};
-  nativeUi.showPage(nativeCustomPage);
+  const id='native-letter-bundle';
+  const close=()=>{nativeWindows.remove(id);refreshNativeUi();};
+  nativeWindows.show({id,title:`${letters.length} lettres de plus`,subtitle:'Les plus anciennes lettres de la pile.',layout:'dialog',width:560,
+    rows:[...letters].reverse().map(letter=>({id:`bundle-letter-${letter.id}`,label:letter.title,value:LETTER_CLASSES_352[letter.cls].label,presentation:'plain',
+      controls:[{id:`bundle-open-${letter.id}`,label:'Ouvrir',onActivate:()=>{nativeWindows.remove(id);openNativeLetter(letter);}}]})),
+    actions:[{id:'letter-bundle-close',label:'Fermer',onActivate:close}],onClose:close});
+  presentNativeWindows();
 }
 let campaignFocusBusy=false,campaignPresentationEpoch=0;
 async function viewUrgentThreat(target:UrgentThreatTarget):Promise<string|undefined> {
@@ -2914,12 +2972,12 @@ function receiveMainUrgentThreats(receipt:UrgentThreatReceipt):void {
  receipt={...receipt,rows:receipt.rows.filter(row=>row.kind!=='letter')};
  if(!receipt.rows.length)return;
  if(nativeUi&&receipt.rows.length){
-  const prior=nativeCustomPage,id=`native-threat-${receipt.generation}-${receipt.serial}`;
-  const close=()=>{if(nativeCustomPage?.id!==id)return;nativeCustomPage=prior;if(frontMenu.isOpen())frontMenu.showHome(session.hasWorld);else refreshNativeUi();};
-  nativeCustomPage={id,title:receipt.rows.length>1?'Nouvelles menaces':'Nouvelle menace',subtitle:receipt.paused?'Jeu mis en pause. Fermez cet avertissement puis reprenez avec les commandes de temps.':'La simulation suit la vitesse choisie.',
+  const id=`native-threat-${receipt.generation}-${receipt.serial}`;
+  const close=()=>{nativeWindows.remove(id);if(frontMenu.isOpen())frontMenu.showHome(session.hasWorld);else refreshNativeUi();};
+  nativeWindows.current={id,title:receipt.rows.length>1?'Nouvelles menaces':'Nouvelle menace',subtitle:receipt.paused?'Jeu mis en pause. Fermez cet avertissement puis reprenez avec les commandes de temps.':'La simulation suit la vitesse choisie.',
     rows:receipt.rows.map((row,index)=>({id:`native-threat-row-${index}`,label:urgentThreatLabel(row,mapId=>{const state=campaignState(),map=state?campaignUIFacts(state)?.maps.find(map=>map.id===mapId):undefined;return map?mapDisplayName(map):`Carte ${mapId}`;}),controls:[{id:`native-threat-view-${index}`,label:'Voir la carte',onActivate:async()=>{const reason=await viewUrgentThreat({...typeof row.mapId==='number'?{mapId:row.mapId}:{site:row.site},...row.actorId===undefined?{}:{actorId:row.actorId}});if(reason)throw Error(reason);}}]})),
     actions:[{id:'native-threat-close',label:'Fermer',onActivate:close}],onClose:close};
-  nativeUi.showPage(nativeCustomPage);
+  presentNativeWindows(nativeWindows.current);
  }else urgentThreatUI.show(receipt);
  if(soundEnabled)audio.playInterface('ui.threat');
 }
@@ -2985,10 +3043,10 @@ installLearningCameraInput(learningRuntime,el('viewport'),()=>!!snapshot&&!front
 function showLearningModal(concept:{title:string;text:string},then?:()=>void):void {
   if(!nativeUi){notify(`${concept.title} · ${concept.text}`);then?.();return;}
   let done=false;
-  const close=()=>{if(done)return;done=true;if(nativeCustomPage?.id==='native-learning-modal'){nativeCustomPage=undefined;refreshNativeUi();}then?.();};
-  nativeCustomPage={id:'native-learning-modal',title:concept.title,modal:true,forcePause:true,onAccept:close,rows:[{id:'native-learning-modal-text',label:concept.text}],
+  const close=()=>{if(done)return;done=true;if(nativeWindows.current?.id==='native-learning-modal'){nativeWindows.current=undefined;refreshNativeUi();}then?.();};
+  nativeWindows.current={id:'native-learning-modal',title:concept.title,modal:true,forcePause:true,onAccept:close,rows:[{id:'native-learning-modal-text',label:concept.text}],
     actions:[{id:'native-learning-modal-ok',label:'Compris',onActivate:close}],onClose:close};
-  nativeUi.showPage(nativeCustomPage);
+  presentNativeWindows(nativeWindows.current);
 }
 function openLearningOrbitalTrade(open:()=>void):void {if(learningRuntime)learningRuntime.orbitalTrade(open);else open();}
 const firstGesturesGuide=createFirstGesturesGuide(el('first-gestures-guide'),{learning:firstGesturesLearning,onAction:action=>{
@@ -3021,15 +3079,17 @@ let nativeTradeResumeRevision=0;
 const nativeLocalTrade:ReturnType<typeof createNativeLocalTrade>|undefined=nativeUi?createNativeLocalTrade({
   readState:readNativeState,command:command=>{nativeTradeResumeRevision=deferredResumeGuard.capture();return client.command(command);},
   resume:async()=>{if(currentSpeed===0&&!nativeDialogPause.active&&deferredResumeGuard.allows(nativeTradeResumeRevision))await client.setSpeed(1);},
-  show:page=>{nativeCustomPage=page;nativeUi!.showPage(page);},close:()=>{nativeCustomPage=undefined;refreshNativeUi();},
-  isCurrent:()=>!!nativeLocalTrade?.ownsPage(nativeCustomPage?.id),focusPawn:id=>renderer?.focusPawn(id),focusCell:cell=>renderer?.focusCell(cell),opened:()=>audio.playInterface('ui.trade-open'),
+  show:page=>{nativeWindows.show({...page,windowType:'local-trade'});presentNativeWindows();},
+  close:()=>{for(const page of nativeWindows.pages.slice())if(nativeLocalTrade?.ownsPage(page.id))nativeWindows.remove(page.id);refreshNativeUi();},
+  isCurrent:()=>nativeWindows.pages.some(page=>nativeLocalTrade?.ownsPage(page.id)),focusPawn:id=>renderer?.focusPawn(id),focusCell:cell=>renderer?.focusCell(cell),opened:()=>audio.playInterface('ui.trade-open'),
 }):undefined;
 let nativeFactionResumeRevision298=0;
 const nativeFactionComms298:ReturnType<typeof createNativeFactionComms298>|undefined=nativeUi?createNativeFactionComms298({
   readState:readNativeState,command:command=>{nativeFactionResumeRevision298=deferredResumeGuard.capture();return client.command(command);},
   pause:()=>client.setSpeed(0),resume:async()=>{if(currentSpeed===0&&deferredResumeGuard.allows(nativeFactionResumeRevision298))await client.setSpeed(1);},
-  show:page=>{nativeCustomPage=page;nativeUi!.showPage(page);},close:()=>{nativeCustomPage=undefined;refreshNativeUi();},
-  isCurrent:()=>!!nativeFactionComms298?.ownsPage(nativeCustomPage?.id),focusPawn:id=>renderer?.focusPawn(id),focusCell:cell=>renderer?.focusCell(cell),
+  show:page=>{nativeWindows.show({...page,windowType:'faction-comms'});presentNativeWindows();},
+  close:()=>{for(const page of nativeWindows.pages.slice())if(nativeFactionComms298?.ownsPage(page.id))nativeWindows.remove(page.id);refreshNativeUi();},
+  isCurrent:()=>nativeWindows.pages.some(page=>nativeFactionComms298?.ownsPage(page.id)),focusPawn:id=>renderer?.focusPawn(id),focusCell:cell=>renderer?.focusCell(cell),
 }):undefined;
 const arrivalUI=createArrivalUI(command=>client.command(command));
 const questUI=createQuestUI(command=>client.command(command));
@@ -3373,17 +3433,16 @@ function updateIncident(): void {
   if(launchProgress&&!simulationStopped&&!graphicsFault){if(incidentPanel)incidentPanel.hidden=true;paintLaunch();return;}
   if(nativeUi){
     if(!simulationStopped&&!graphicsFault&&!waitingRequests.size){
-      if(nativeCustomPage?.id==='native-incident'){nativeCustomPage=nativeBeforeIncident;nativeBeforeIncident=undefined;refreshNativeUi();}
+      if(nativeWindows.pages.some(page=>page.id==='native-incident')){nativeWindows.remove('native-incident');refreshNativeUi();}
       return;
     }
-    if(nativeCustomPage?.id!=='native-incident')nativeBeforeIncident=nativeCustomPage;
     nativeUi.setWorldVisible(!!renderer&&!!snapshot);
-    nativeCustomPage={id:'native-incident',title:simulationStopped?'Simulation arrêtée':graphicsFault?'Affichage interrompu':'Opération en attente',modal:true,closable:false,
+    nativeWindows.current={id:'native-incident',windowLayer:'super',title:simulationStopped?'Simulation arrêtée':graphicsFault?'Affichage interrompu':'Opération en attente',modal:true,closable:false,
       rows:[{id:'native-incident-message',label:simulationStopped?'Le dernier tick peut être incomplet. Vos sauvegardes sont conservées.':graphicsFault?graphicsMessage:'La commande peut avoir été appliquée ; son résultat et sa récupération restent en attente.'}],
       actions:[{id:'native-incident-home',label:'Charger une colonie',disabled:graphicsRecovering||replacingWorld||session.busy,onActivate:()=>openFront('load')},
         ...(graphicsFault&&!simulationStopped?[{id:'native-incident-retry',label:'Rétablir l’affichage',onActivate:()=>prepareWorld()}]:[]),
         ...(waitingRequests.size?[{id:'native-incident-stop',label:'Arrêter la simulation',onActivate:()=>client.stop()}]:[])]};
-    nativeUi.showPage(nativeCustomPage);return;
+    presentNativeWindows(nativeWindows.current);return;
   }
   const visible = simulationStopped || graphicsFault || waitingRequests.size > 0;
   if (!incidentPanel && !visible) return;
@@ -3508,11 +3567,11 @@ async function prepareWorldView(): Promise<void> {
         void nativeOrderPage(snapshot,[...selection.ids],cell,x,y,queue,targetId,
           {orderOptions:client.orderOptions,command:client.command,currentWorld:()=>snapshot,currentSelectedPawnIds:()=>[...selection.ids],report:notify,
             isCurrent:()=>session.generation===epoch&&campaignPresentationEpoch===mapEpoch&&!replacingWorld&&!frontMenu.isOpen()&&
-              (!ownedPage||(ownedPage.floatMenu?nativeUi!.isFloatMenuCurrent(ownedPage):nativeCustomPage===ownedPage)),
+              (!ownedPage||(ownedPage.floatMenu?nativeUi!.isFloatMenuCurrent(ownedPage):nativeWindows.current===ownedPage)),
             close:()=>{
               const page=ownedPage;ownedPage=undefined;
               if(page?.floatMenu){nativeUi?.hideFloatMenu(page);return;}
-              if(page&&nativeCustomPage===page){nativeCustomPage=undefined;refreshNativeUi();}
+              if(page&&nativeWindows.current===page){nativeWindows.current=undefined;refreshNativeUi();}
             }},
           page=>{
             const previous=ownedPage;
@@ -3523,13 +3582,13 @@ async function prepareWorldView(): Promise<void> {
             }
             ownedPage=page;
             if(page.floatMenu){
-              if(previous&&!previous.floatMenu&&nativeCustomPage===previous){nativeCustomPage=undefined;refreshNativeUi();}
+              if(previous&&!previous.floatMenu&&nativeWindows.current===previous){nativeWindows.current=undefined;refreshNativeUi();}
               nativeUi!.showFloatMenu(page);
             }else{
               // A confirmation owns the ordinary modal slot; retire only the
               // visual float layer without cancelling the order's session.
               if(previous?.floatMenu)nativeUi!.hideFloatMenu(previous);
-              nativeCustomPage=page;nativeUi!.showPage(page);
+              nativeWindows.current=page;presentNativeWindows(page);
             }
           }).catch(error=>notify(String(error),true));return;
       }

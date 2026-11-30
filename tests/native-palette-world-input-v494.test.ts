@@ -1,3 +1,4 @@
+import {nativeStageDouble} from './native-stage-double';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {NativeStage} from '../src/ui3d/NativeStage';
@@ -16,11 +17,11 @@ function fixture(palette:'orders'|'zones'|null='zones',displayScale=1){
  const meshes:THREE.Mesh[]=[],pieces:CardboardPiece[]=[],hits=new Map<THREE.Mesh,Hit>(),activate=vi.fn(),close=vi.fn(),escape=vi.fn(),cancel=vi.fn(),errors=vi.fn();
  function add(id:string,w:number,h:number,z:number,control?:NativeControl){const piece=new THREE.Group() as CardboardPiece,mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial());piece.add(mesh);piece.position.z=z;Object.assign(piece.userData,{nativeId:id,w,h,depth:0,mesh,interactiveMeshes:[mesh],pressVal:0});mesh.userData.widgetGroup=piece;pageGroup.add(piece);meshes.push(mesh);pieces.push(piece);const hit={piece,control};hits.set(mesh,hit);return hit;}
  const backdrop=add('page:palette',3.2,2.5,0),control:NativeControl={id:'tool-home-select',label:'Zone maison',onActivate:activate},card=add(control.id,.9,.7,.02,control);
- const page:NativePage={id:palette?'map-tools-'+palette:'work',title:palette?'Palette':'Travail',rows:[],...(palette?{layout:'palette' as const,palette}:{}),onClose:close};
+ const page:NativePage={id:palette?'map-tools-'+palette:'work',title:palette?'Palette':'Travail',closeOnOutside:!palette,rows:[],...(palette?{layout:'palette' as const,palette}:{}),onClose:close};
  const point=(x:number,y:number,z=0)=>{scene.updateMatrixWorld(true);const p=new THREE.Vector3(x,y,z).project(camera);return {x:(p.x+1)*width/2*displayScale,y:(1-p.y)*height/2*displayScale};};
  const topLeft=point(-4.4,2.75),bottomRight=point(-1.2,.25),pageBox={x:topLeft.x/displayScale,y:topLeft.y/displayScale,width:(bottomRight.x-topLeft.x)/displayScale,height:(bottomRight.y-topLeft.y)/displayScale};
  const outsideTab=vi.fn(),disabled=vi.fn();
- const stage=Object.assign(Object.create(NativeStage.prototype),{closed:false,worldVisible:true,frontVisible:false,standalone:false,width,height,displayScale,bottomDockHeight:96,bottomOffset:0,bottomOpen:false,scene,camera,pointer:new THREE.Vector2(),raycaster:new THREE.Raycaster(),stats:{raycasts:0},art:{interactiveMeshes:meshes},hits,insetControls:new Map(),page,pageGroup,pageBox,pageBackdrop:backdrop.piece,pagePieces:pieces,pageControls:[card],moving:new Set(),down:null,activationSerial:0,pendingActions:0,lastPointer:{x:0,y:0},options:{onError:errors,onEscape:escape,onCancelWorldInteraction:cancel,onActivate:vi.fn(),onMapPressOutsideTab:outsideTab,onDisabled:disabled},clearHint:vi.fn(),hover:vi.fn(),updateHint:vi.fn(),setPointerOverUi:vi.fn(),invalidate:vi.fn(),gesture:vi.fn(),updatePointerCursor:vi.fn()}) as Stage;
+ const stage=Object.assign(nativeStageDouble(),{closed:false,worldVisible:true,frontVisible:false,standalone:false,width,height,displayScale,bottomDockHeight:96,bottomOffset:0,bottomOpen:false,scene,camera,pointer:new THREE.Vector2(),raycaster:new THREE.Raycaster(),stats:{raycasts:0},art:{interactiveMeshes:meshes},hits,insetControls:new Map(),page,pageGroup,pageBox,pageBackdrop:backdrop.piece,pagePieces:pieces,pageControls:[card],moving:new Set(),down:null,activationSerial:0,pendingActions:0,lastPointer:{x:0,y:0},options:{onError:errors,onEscape:escape,onCancelWorldInteraction:cancel,onActivate:vi.fn(),onMapPressOutsideTab:outsideTab,onDisabled:disabled},clearHint:vi.fn(),hover:vi.fn(),updateHint:vi.fn(),setPointerOverUi:vi.fn(),invalidate:vi.fn(),gesture:vi.fn(),updatePointerCursor:vi.fn()}) as Stage;
  // Closing a dropdown is a presentation boundary unrelated to this fix. The
  // real pointer handlers still decide whether/when to invoke it and consume.
  const closeDropdown=vi.fn(()=>{stage.dropdown=undefined;});stage.closeDropdown=closeDropdown;
@@ -44,7 +45,7 @@ describe('native tool palette versus world drag',()=>{
   vi.stubGlobal('document',{documentElement:{}});
   for(const button of [0,2])for(const modal of [false,true]){
    const f=fixture(null);try{
-    f.stage.activePanel='work';f.stage.page.modal=modal;
+    f.stage.activePanel='work';f.stage.page={...f.stage.page,modal,closeOnOutside:!modal};
     const down=event(f.worldFrom,button===0?1:2,button),up=event(f.worldTo,0,button);
     f.stage.pointerDown(down);f.stage.pointerUp(up);
     if(modal){consumed(down);consumed(up);expect(f.outsideTab).not.toHaveBeenCalled();}
@@ -70,7 +71,7 @@ describe('native tool palette versus world drag',()=>{
   }finally{f.dispose();}
  });
  it('keeps ordinary windows, an open dropdown and palette cards in UI ownership',async()=>{
-  const normal=fixture(null);try{const down=event(normal.worldFrom),up=event(normal.worldTo,0);normal.stage.pointerDown(down);normal.stage.pointerUp(up);consumed(down);consumed(up);expect(normal.close).toHaveBeenCalledOnce();expect(normal.escape).toHaveBeenCalledOnce();expect(normal.stage.worldPress).toBeUndefined();expect(normal.activate).not.toHaveBeenCalled();}finally{normal.dispose();}
+  const normal=fixture(null);try{const down=event(normal.worldFrom),up=event(normal.worldTo,0);normal.stage.pointerDown(down);normal.stage.pointerUp(up);consumed(down);consumed(up);expect(normal.close).toHaveBeenCalledOnce();expect(normal.escape).not.toHaveBeenCalled();expect(normal.stage.worldPress).toBeUndefined();expect(normal.activate).not.toHaveBeenCalled();}finally{normal.dispose();}
   const dropdown=fixture();try{dropdown.stage.dropdown={pieces:[dropdown.card.piece]};const down=event(dropdown.worldFrom),up=event(dropdown.worldTo,0);dropdown.stage.pointerDown(down);consumed(down);expect(dropdown.stage.worldPress).toBeUndefined();expect(dropdown.closeDropdown).toHaveBeenCalledOnce();dropdown.stage.pointerUp(up);expect(dropdown.activate).not.toHaveBeenCalled();expect(dropdown.cancel).not.toHaveBeenCalled();}finally{dropdown.dispose();}
   for(const disabled of [false,true]){const f=fixture();try{f.card.control!.disabled=disabled;const down=event(f.cardPoint),up=event(f.cardPoint,0);f.stage.pointerDown(down);f.stage.pointerUp(up);await Promise.resolve();consumed(down);if(!disabled)consumed(up);expect(f.stage.worldPress).toBeUndefined();expect(f.close).not.toHaveBeenCalled();expect(f.escape).not.toHaveBeenCalled();expect(f.activate).toHaveBeenCalledTimes(disabled?0:1);expect(f.errors).not.toHaveBeenCalled();}finally{f.dispose();}}
  });

@@ -1,3 +1,4 @@
+import {nativeStageDouble} from './native-stage-double';
 import {afterEach,expect,test,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {NativeStage} from '../src/ui3d/NativeStage';
@@ -17,7 +18,7 @@ function fixture(mode:'game'|'standalone'='game',initial:{eligible?:boolean;clos
  const render=vi.fn(),backend={render,info:{render:{calls:1}},domElement:{style:{}},autoClear:true,getRenderTarget:()=>null,setRenderTarget:vi.fn(),clearDepth:vi.fn()};
  const curtainScene=new THREE.Scene(),curtainMaterial=new THREE.MeshBasicNodeMaterial({color:0x000000,transparent:true,opacity:0,depthTest:false,depthWrite:false,toneMapped:false}),curtainMesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),curtainMaterial);
  curtainMesh.position.z=-.2;curtainMesh.frustumCulled=false;curtainMesh.visible=false;curtainScene.add(curtainMesh);
- const stage=Object.assign(Object.create(NativeStage.prototype),{
+ const stage=Object.assign(nativeStageDouble(),{
   closed:initial.closed??false,initialized:initial.initialized??true,
   worldVisible:mode==='game',frontVisible:false,standalone:mode==='standalone',
   countdownFrameAt298:undefined,countdownFrameDriver298:undefined,countdownFrameEligible298:false,countdownFeedEligible298:false,standaloneNeedsRender298:true,

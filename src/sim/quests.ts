@@ -1,7 +1,7 @@
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {giveBornTraits361} from './trait-generation-361.ts';
 import {notePopulationGain320} from './population-intent-320.ts';
-import {journalLetter352} from './letter-producers-352.ts';
+import {isChoiceLetterSchema,resolveDecisionLetter352,sendLetter352} from './letters-352.ts';
 import {storytellerIncidents347} from './game-profile.ts';
 import { enableAndInitializeWork, initializesWorkLikeCore302 } from './work-initialization.ts';
 import { civilianAdmissionFits,civilianAwayCounts } from './civilian-away.ts';
@@ -50,6 +50,7 @@ export function applyQuestCommand(w:World,c:QuestCommand):CommandResult {
     q.status='accepted';q.acceptedAt=w.tick;
     log(w,`Asile accepté pour ${q.name} : une personne puis un bandit au couteau arriveront au bord de la carte.`);
   }else{q.status='refused';q.endedAt=w.tick;log(w,`L'offre d'asile de ${q.name} a été refusée. Aucune poursuite n'est engagée.`);}
+  resolveDecisionLetter352(w,'asylum',q.id,c.accept?'accepted':'rejected');
   return {ok:true};
 }
 function arrive(w:World,q:JoinerQuest):void {
@@ -82,7 +83,7 @@ function pursue(w:World,q:JoinerQuest):void {
 export function advanceQuests(w:World):void {
   const s=w.quests;if(!s)return;
   const current=s.entries.find(q=>q.status==='offered'||q.status==='accepted');
-  if(current?.status==='offered'&&w.tick>=current.expiresAt){current.status='expired';current.endedAt=current.expiresAt;log(w,`L'offre d'asile de ${current.name} a expiré.`);}
+  if(current?.status==='offered'&&w.tick>=current.expiresAt){resolveDecisionLetter352(w,'asylum',current.id,'expired');current.status='expired';current.endedAt=current.expiresAt;log(w,`L'offre d'asile de ${current.name} a expiré.`);}
   if(current?.status==='accepted'){
     const arrivalDue=current.acceptedAt!+current.joinDelay;
     if(current.arrivedAt===undefined&&w.tick>=arrivalDue&&(w.tick-arrivalDue)%QUEST_RETRY_TICKS===0)arrive(w,current);
@@ -111,5 +112,6 @@ export function advanceQuests(w:World):void {
   const relationship=chooseOfferedRelationship(plans,random);if(relationship)q.relationship=relationship;
   s.rng=random.rng;s.serial=q.id;s.entries.push(q);s.nextCheck=w.tick+8*TICKS_PER_DAY;
   log(w,`${q.name} demande asile : un bandit armé d'un couteau le poursuit. Décidez dans Quêtes.`);
-  journalLetter352(w,'new-quest',`Demande d’asile : ${q.name}`);
+  sendLetter352(w,{cls:'new-quest',title:`Demande d’asile : ${q.name}`,text:isChoiceLetterSchema(w.schemaVersion)?`${q.name} demande asile. Si vous l’accueillez, un bandit armé d’un couteau le suivra jusqu’à la colonie.`:w.events.at(-1)!.message,
+    offer:{kind:'asylum',id:q.id,expiresAt:q.expiresAt}});
 }

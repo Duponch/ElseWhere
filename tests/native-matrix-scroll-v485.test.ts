@@ -1,5 +1,5 @@
+import {nativeStageDouble} from './native-stage-double';
 import {describe,expect,it} from 'vitest';
-import {NativeStage} from '../src/ui3d/NativeStage';
 import {layoutNativePage,nativeMatrixColumns,nativeMatrixHeadingLines,type NativePageBox,type NativeRowBox,type TextMeasure} from '../src/ui3d/native-layout';
 import type {NativeControl,NativePage} from '../src/ui3d/native-contract';
 
@@ -12,7 +12,7 @@ function workPage(count=3){
  return {page,controls,changes};
 }
 function stageAccess(box:NativePageBox){
- const stage=Object.create(NativeStage.prototype) as {pageBox:NativePageBox;paletteX:number;graphX:number;scroll:number;primaryRegion():string|undefined;horizontalOffset(region?:string):number;setHorizontalOffset(region:string|undefined,value:number):void;regionOffset(region?:string):number;setRegionOffset(region:string|undefined,value:number):void;drawScrollbars(box:NativePageBox):void;drawMatrixName(ctx:CanvasRenderingContext2D,row:NativeRowBox,top:number):void;rowHint(row:NativeRowBox['row']):string;semanticText:(ctx:CanvasRenderingContext2D,text:string,x:number,y:number,width:number,...rest:unknown[])=>void;regionGroup(region?:string):unknown;regionGroups:{navigation:unknown;details:unknown;graph:unknown};pageContent:unknown;pagePiece:(id:string)=>{userData:Record<string,unknown>};pageGroup:{add:(piece:unknown)=>void}};
+ const stage=nativeStageDouble() as {pageBox:NativePageBox;paletteX:number;graphX:number;scroll:number;primaryRegion():string|undefined;horizontalOffset(region?:string):number;setHorizontalOffset(region:string|undefined,value:number):void;regionOffset(region?:string):number;setRegionOffset(region:string|undefined,value:number):void;drawScrollbars(box:NativePageBox):void;drawMatrixName(ctx:CanvasRenderingContext2D,row:NativeRowBox,top:number):void;rowHint(row:NativeRowBox['row']):string;semanticText:(ctx:CanvasRenderingContext2D,text:string,x:number,y:number,width:number,...rest:unknown[])=>void;regionGroup(region?:string):unknown;regionGroups:{navigation:unknown;details:unknown;graph:unknown};pageContent:unknown;pagePiece:(id:string)=>{userData:Record<string,unknown>};pageGroup:{add:(piece:unknown)=>void}};
  stage.pageBox=box;stage.paletteX=0;stage.graphX=0;stage.scroll=0;stage.regionGroups={navigation:{name:'navigation'},details:{name:'details'},graph:{name:'graph'}};stage.pageContent={name:'content'};return stage;
 }
 

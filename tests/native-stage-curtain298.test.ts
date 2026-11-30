@@ -1,6 +1,6 @@
+import {nativeStageDouble} from './native-stage-double';
 import {afterEach,expect,test,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
-import {NativeStage} from '../src/ui3d/NativeStage';
 import {createNativeShipTerminal298,readAdoptedShipCredits298} from '../src/ui3d/native-ship-terminal-298';
 import type {NativePage,NativeUiState} from '../src/ui3d/native-contract';
 import {createShipCountdownRuntime298} from '../src/bridge/ship-countdown-runtime-298';
@@ -39,7 +39,7 @@ function stageHost(){
   clearDepth:vi.fn(),render:vi.fn((value:THREE.Scene,cam:THREE.Camera)=>{calls.push({scene:value,camera:cam,alpha:material.opacity,visible:mesh.visible});backend.info.render.drawCalls++;if(failScene===value)throw Error('Declared curtain backend failure');})};
  const overlayCache={draw:vi.fn((renderer:typeof backend,ui:THREE.Scene,cam:THREE.Camera)=>renderer.render(ui,cam)),invalidate:vi.fn()};
  const collect=vi.fn(()=>undefined),rebuild=vi.fn(),canPresent=vi.fn(()=>present),gesture=vi.fn();
- const stage=Object.assign(Object.create(NativeStage.prototype),{
+ const stage=Object.assign(nativeStageDouble(),{
   closed:false,initialized:true,worldVisible:true,frontVisible:false,standalone:false,
   countdownFrameAt298:undefined,countdownFrameDriver298:undefined,countdownFrameEligible298:false,countdownFeedEligible298:false,
   shipCurtainScene298:curtainScene,shipCurtainMaterial298:material,shipCurtainMesh298:mesh,shipCurtainOwner298:undefined,shipCurtainPage298:undefined,shipCurtainPhase298:'idle',shipCurtainRemaining298:0,shipCurtainPageHandoff298:false,shipCurtainDisplayDirty298:false,

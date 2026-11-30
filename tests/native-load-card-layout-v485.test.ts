@@ -1,3 +1,4 @@
+import {nativeStageDouble} from './native-stage-double';
 import {describe,expect,it,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {NativeStage} from '../src/ui3d/NativeStage';
@@ -51,8 +52,8 @@ function hitFixture(){
  // This is the actual renderer's card→inset conversion. The event assertions
  // below exercise NativeStage's real raycast and pointer dispatch methods.
  const inset:Hit={piece,control:download,region:{x:(small.x-big.x-big.width/2)*.01,y:(big.y+big.height/2-small.y-small.height)*.01,width:small.width*.01,height:small.height*.01}},primary:Hit={piece,control:main};
- const stage=Object.create(NativeStage.prototype) as Harness;
- Object.assign(stage,{closed:false,worldVisible:true,frontVisible:false,standalone:false,width:1440,height:1000,displayScale:1,scene,camera,pointer:new THREE.Vector2(),raycaster:new THREE.Raycaster(),stats:{raycasts:0},art:{interactiveMeshes:[mesh]},hits:new Map([[mesh,primary]]),insetControls:new WeakMap([[piece,[inset]]]),page:{id:'front-tests',modal:true,rows:[]},pageGroup:group,pageBox:{x:100,y:100,width:1200,height:800},pagePieces:[piece],pageControls:[primary,inset],moving:new Set(),down:null,activationSerial:0,pendingActions:0,lastPointer:{x:720,y:500},options:{onError:vi.fn(),onActivate:vi.fn()},clearHint:vi.fn(),setPointerOverUi:vi.fn(),gesture:vi.fn(),invalidate:vi.fn(),updatePointerCursor:vi.fn()});
+ const stage=nativeStageDouble() as Harness;
+ Object.assign(stage,{closed:false,worldVisible:true,frontVisible:false,standalone:false,width:1440,height:1000,displayScale:1,scene,camera,pointer:new THREE.Vector2(),raycaster:new THREE.Raycaster(),stats:{raycasts:0},art:{interactiveMeshes:[mesh]},hits:new Map([[mesh,primary]]),insetControls:new WeakMap([[piece,[inset]]]),page:{id:'front-tests',modal:true,rows:[]},pageGroup:group,pageBox:{x:100,y:100,width:1200,height:800},pagePieces:[piece],pageControls:[primary,inset],moving:new Set(),down:null,activationSerial:0,pendingActions:0,lastPointer:{x:720,y:500},options:{onError:vi.fn(),onActivate:vi.fn(),onDisabled:vi.fn()},clearHint:vi.fn(),setPointerOverUi:vi.fn(),gesture:vi.fn(),invalidate:vi.fn(),updatePointerCursor:vi.fn()});
  const point=(x:number,y:number)=>{const v=new THREE.Vector3((x-big.width/2)*.01,(big.height/2-y)*.01,.023).applyMatrix4(piece.matrixWorld).project(camera);return {x:(v.x+1)*720,y:(1-v.y)*500};};
  const event=(p:{x:number;y:number})=>({clientX:p.x,clientY:p.y,pointerId:1,button:0,preventDefault:vi.fn(),stopImmediatePropagation:vi.fn()} as unknown as PointerEvent);
  const click=(p:{x:number;y:number})=>{stage.pointerDown(event(p));stage.pointerUp(event(p));};

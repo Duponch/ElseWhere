@@ -1,3 +1,4 @@
+import {isChoiceLetterSchema,resolveDecisionLetter352,sendLetter352} from './letters-352.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import { enableAndInitializeWork, initializesWorkLikeCore302 } from './work-initialization.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
@@ -26,7 +27,7 @@ export function enableArrivals(world:World):void {
 }
 export function advanceArrivals(world:World):void {
   const s=world.arrivals;if(!s)return;
-  if(s.pending&&world.tick>=s.pending.expiresAt){s.expired++;delete s.pending;log(world,'La demande d’accueil a expiré. Le voyageur poursuit sa route.');}
+  if(s.pending&&world.tick>=s.pending.expiresAt){resolveDecisionLetter352(world,'arrival',s.pending.id,'expired');s.expired++;delete s.pending;log(world,'La demande d’accueil a expiré. Le voyageur poursuit sa route.');}
   if(world.tick<s.nextCheck)return;
   // Explicit provisional pacing. Complete population intent, difficulty and
   // competing incidents belong to the future storyteller, not this profile.
@@ -46,6 +47,8 @@ export function advanceArrivals(world:World):void {
   s.pending={id,openedAt:world.tick,expiresAt:world.tick+TICKS_PER_DAY,name,profile,...traits?{traits}:{},...background,...relationship?{relationship}:{}};
   s.serial=id;s.nextCheck=nextCheck;s.rng=random.rng;
   log(world,`${name} demande à rejoindre la colonie. Répondez dans la journée.`);
+  if(isChoiceLetterSchema(world.schemaVersion))sendLetter352(world,{cls:'positive',title:`Demande d’accueil : ${name}`,
+    text:world.events.at(-1)!.message,offer:{kind:'arrival',id,expiresAt:s.pending.expiresAt}});
 }
 export function applyArrival(world:World,command:ArrivalCommand):CommandResult {
   const refuse=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
@@ -58,6 +61,7 @@ export function applyArrival(world:World,command:ArrivalCommand):CommandResult {
       // Same-tick duplicate decisions cannot occur for this sole pending letter.
       p.deniedJoining=[...memories,world.tick+6*TICKS_PER_DAY].slice(-5);
     }
+    resolveDecisionLetter352(world,'arrival',o.id,'rejected');
     s!.declined++;delete s!.pending;log(world,`La demande de ${o.name} a été refusée.`);return {ok:true};
   }
   if(!civilianAdmissionFits(world,1,1)||world.nextId>Number.MAX_SAFE_INTEGER-2)return refuse('La carte ne peut plus accueillir cette personne.');
@@ -79,6 +83,7 @@ export function applyArrival(world:World,command:ArrivalCommand):CommandResult {
   if(relationships===null)return refuse('Le lien familial annoncé ne peut plus être engagé. La demande reste ouverte.');
   world.nextId+=2;world.pawns.push(pawn);appendPileEntries(world.piles,shirt);
   if(relationships!==undefined)world.relationships=relationships;
+  resolveDecisionLetter352(world,'arrival',o.id,'accepted');
   s!.accepted++;delete s!.pending;
   log(world,`${pawn.name} rejoint la colonie par le bord de la carte avec sa chemise. Prévoyez un couchage et ses affectations.`);
   return {ok:true};

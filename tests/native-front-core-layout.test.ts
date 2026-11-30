@@ -1,8 +1,8 @@
+import {nativeStageDouble} from './native-stage-double';
 import {describe,expect,it,vi} from 'vitest';
 import type {NativeControl,NativePage,NativeRow} from '../src/ui3d/native-contract';
 import {layoutNativePage,type NativeRect,type TextMeasure} from '../src/ui3d/native-layout';
 import {NATIVE_CREATION,NATIVE_FILE_LIST,nativeFileColumns} from '../src/ui3d/native-front-metrics';
-import {NativeStage} from '../src/ui3d/NativeStage';
 
 const measure:TextMeasure=(text,size)=>text.length*size*.53;
 const button=(id:string,label=id):NativeControl=>({id,label,onActivate:vi.fn()});
@@ -60,7 +60,7 @@ describe('new front windows use bounded regions and the same action authorities'
   });
   it('does not let a zoomed globe acquire pointer input over the dossier or footer',()=>{
     const page=cases[3]!,viewport={width:1440,height:900},box=layoutNativePage(page,viewport,true,measure),probe=vi.fn(()=>27),pick=vi.fn();
-    const stage=Object.assign(Object.create(NativeStage.prototype),{page,pageBox:box,globe:{visible:true,probe,pick},
+    const stage=Object.assign(nativeStageDouble(),{page,pageBox:box,globe:{visible:true,probe,pick},
       pointer:{set:vi.fn()},raycaster:{setFromCamera:vi.fn()},camera:{updateWorldMatrix:vi.fn()},invalidate:vi.fn(),...viewport,displayScale:1});
     const r=box.regions.details!,g=box.visualRect!;
     expect(stage.globeHit(box.x+r.x+r.width/2,box.y+r.y+r.height/2)).toBeNull();expect(stage.globeHit(box.x+box.actions[0]!.x+20,box.y+box.header+box.actions[0]!.y+12)).toBeNull();expect(probe).not.toHaveBeenCalled();
@@ -77,7 +77,7 @@ describe('new front windows use bounded regions and the same action authorities'
   });
   it('pans the pregame Bio independently of catalogue, clamps to real content and leaves existing layouts alone',()=>{
     // Test the stage's actual scroll owner without constructing a renderer or a GPU.
-    const stage=Object.create(NativeStage.prototype) as {page:NativePage;pageBox:unknown;setupDetailsX:number;graphX:number;paletteX:number;horizontalOffset:(region:string)=>number;setHorizontalOffset:(region:string,value:number)=>void};
+    const stage=nativeStageDouble() as {page:NativePage;pageBox:unknown;setupDetailsX:number;graphX:number;paletteX:number;horizontalOffset:(region:string)=>number;setHorizontalOffset:(region:string,value:number)=>void};
     stage.page={id:'pawns',title:'Personnages',layout:'setup',setupProfile:'pawns',rows:[]};stage.pageBox={layout:'setup',regions:{details:{x:170,y:63,width:300,height:400,contentHeight:480,contentWidth:693}}};stage.setupDetailsX=stage.graphX=stage.paletteX=0;
     stage.setHorizontalOffset('details',1000);expect(stage.horizontalOffset('details')).toBe(393);expect(stage.horizontalOffset('catalogue')).toBe(0);
     stage.setHorizontalOffset('details',-20);expect(stage.horizontalOffset('details')).toBe(0);stage.setHorizontalOffset('details',120);expect(stage.horizontalOffset('details')).toBe(120);

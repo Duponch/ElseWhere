@@ -33,12 +33,12 @@ export function advanceWorldSites263(root:CampaignState):void {
  if(selected==='peace-talks'){
   const offer=preparePeaceTalksBirth293(root);if(!offer.ok)return;offer.commit();notifyPeaceTalksBorn293(calendar);
   root.worldGroups.events.push({tick:root.tick,type:'command',message:'Une faction propose des pourparlers. Consultez Quêtes et envoyez une caravane au lieu indiqué.'});if(root.worldGroups.events.length>80)root.worldGroups.events.splice(0,root.worldGroups.events.length-80);
-  sendLetter352(root as World,{cls:'new-quest',title:'Pourparlers diplomatiques',text:'Une faction vous invite à des pourparlers. Envoyez une caravane menée par un bon négociateur au lieu indiqué avant l’échéance : l’issue peut améliorer ou ruiner vos relations. Le dossier est dans Quêtes.'});return;
+  sendLetter352(root as World,{cls:'new-quest',title:'Pourparlers diplomatiques',text:'Une faction vous invite à des pourparlers. Envoyez une caravane menée par un bon négociateur au lieu indiqué avant l’échéance : l’issue peut améliorer ou ruiner vos relations. Le dossier est dans Quêtes.',offer:{kind:'peace-talks',id:offer.site.id}});return;
  }
  if(selected==='trade-request'){
   const offer=prepareTradeRequestBirth284(root);if(!offer.ok)return;offer.commit();notifyTradeRequestBorn284(calendar);
   logTradeRequest284(root,`Une demande commerciale de ${offer.request.settlementName} est disponible dans Quêtes.`);
-  sendLetter352(root as World,{cls:'new-quest',title:`Demande commerciale : ${offer.request.settlementName}`,text:`${offer.request.settlementName} cherche des marchandises et promet une récompense. Le dossier, la quantité et le délai sont dans Quêtes.`});return;
+  sendLetter352(root as World,{cls:'new-quest',title:`Demande commerciale : ${offer.request.settlementName}`,text:`${offer.request.settlementName} cherche des marchandises et promet une récompense. Le dossier, la quantité et le délai sont dans Quêtes.`,offer:{kind:'trade-request',id:offer.request.id}});return;
  }
  if(selected!=='item-stash')return;
  const birth=prepareItemStashBirth263(root,points);if(!birth.ok)return;birth.commit();notifyItemStashBorn263(calendar);

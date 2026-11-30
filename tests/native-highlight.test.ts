@@ -1,7 +1,7 @@
+import {nativeStageDouble} from './native-stage-double';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import * as THREE from 'three/webgpu';
-import {NativeStage} from '../src/ui3d/NativeStage';
 import {NativeHighlightPass,highlightPulse,HIGHLIGHT_PULSE_AMPLITUDE,HIGHLIGHT_PULSE_FREQUENCY} from '../src/ui3d/native-highlight';
 import {highlightOnlyWhileClosed,learningHighlightTags,nativeHighlightTag} from '../src/ui/native-highlight-tags';
 import {LEARNING_CONCEPTS} from '../src/ui/learning-concepts';
@@ -69,7 +69,7 @@ function stageFixture(){
   anchors.topLeft.position.set(-5,2.6,0);anchors.topRight.position.set(5,2.6,0);anchors.bottomRight.position.set(5,-2.6,0);anchors.topCenter.position.set(0,2.8,0);
   hudRoot.add(...Object.values(anchors));
   const invalidate=vi.fn();
-  const stage=Object.assign(Object.create(NativeStage.prototype),{
+  const stage=Object.assign(nativeStageDouble(),{
     highlight:new NativeHighlightPass(),highlightPoint:new THREE.Vector3(),art,hits:new Map(),pageControls:[],scene,camera,pageGroup,
     page:null,pageBox:undefined,dropdown:undefined,width:1440,height:900,reducedMotion:{matches:false},invalidate,
   }) as Record<string,any>;

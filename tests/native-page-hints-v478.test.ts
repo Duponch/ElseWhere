@@ -1,6 +1,6 @@
+import {nativeStageDouble} from './native-stage-double';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
-import {NativeStage} from '../src/ui3d/NativeStage';
 import type {NativeControl,NativePage,NativeRow} from '../src/ui3d/native-contract';
 import type {CardboardPiece,CardboardPieceData} from '../src/ui3d/prototype-art';
 
@@ -25,7 +25,7 @@ const control=(hint='Avant'):NativeControl=>({id:'action',label:'Action',hint,on
 function fixture(){
   // Constructor-free native-stage harness: real Three hit meshes, no renderer,
   // DOM, browser event loop or graphics device required for binding contracts.
-  const stage=Object.create(NativeStage.prototype) as StageAccess;
+  const stage=nativeStageDouble() as StageAccess;
   Object.assign(stage,{page:null,pageSignature:'',textFontRevision:0,frontVisible:false,width:1440,height:1000,scroll:0,
     retainedPagePieces:new Map(),hits:new Map(),pageControls:[],hintOwner:null,dropdown:undefined,editor:undefined,editing:undefined,options:{onError:vi.fn()}});
   const clearHint=vi.fn(()=>{stage.hintOwner=null;}),closeDropdown=vi.fn(()=>{stage.dropdown=undefined;});
