@@ -5,7 +5,7 @@ import {validateShipReactorThreats275,validShipReactorRaidSource275} from '../sr
 import {enableRaids,advanceRaids,exitRaider} from '../src/sim/raids.ts';
 import {createRaidGroup} from '../src/sim/raid-spawn.ts';
 import {validateRaids} from '../src/sim/raid-save.ts';
-import type {World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 
 function futureHits(w:World,count:number):{core:number;cycle:number}[]{
  const owner=w.shipReactorThreats275!,found:{core:number;cycle:number}[]=[];
@@ -59,22 +59,23 @@ test('two actual additional human Lords coexist with the original owner, retain 
   expect(group).not.toBeNull();owner.checkedAtCore=hit.core;owner.opportunities++;owner.spawned++;owner.lastFaction='outlaws';owner.recent.push({atCore:hit.core,cycle:hit.cycle,points:500,result:'human',raidId:group.id});
  }
  expect(w.raids!.active).toBe(original);expect(w.raids!.extraActive261).toHaveLength(2);expect(w.raids!.rng).toBe(calendarRng);
- expect(validateShipReactorThreats275(w)).toEqual([]);expect(validateRaids(w,275,new Set())).toEqual([]);
+ expect(validateShipReactorThreats275(w)).toEqual([]);expect(validateRaids(w,w.schemaVersion,new Set())).toEqual([]);
  const groups=w.raids!.extraActive261!,people=groups.flatMap(g=>g.members),items=w.piles.filter(p=>'pawnId'in p.owner&&people.includes(p.owner.pawnId));
  w.tick=Math.max(...groups.map(g=>g.deadline!));advanceShipReactorThreats275(w,false);advanceRaids(w);
  for(const p of w.pawns.filter(p=>people.includes(p.id)))expect(exitRaider(w,p)).toBe(true);
  advanceRaids(w);expect(w.raids!.extraActive261).toEqual([]);expect(w.raids!.extraResults261).toHaveLength(2);
  expect(w.raids!.departed.flatMap(d=>d.items).filter(p=>items.some(i=>i.id===p.id))).toEqual(expect.arrayContaining(items));
  expect(w.raids!.active).toBe(original);expect(w.shipReactorThreats275!.active).toBe(false);expect(w.raids!.rng).toBe(calendarRng);
- expect(validateRaids(w,275,new Set())).toEqual([]);
- const cold=JSON.parse(JSON.stringify(w)) as World;expect(validateShipReactorThreats275(cold)).toEqual([]);expect(validateRaids(cold,275,new Set())).toEqual([]);
+ expect(validateRaids(w,w.schemaVersion,new Set())).toEqual([]);
+ const cold=JSON.parse(JSON.stringify(w)) as World;expect(validateShipReactorThreats275(cold)).toEqual([]);expect(validateRaids(cold,cold.schemaVersion,new Set())).toEqual([]);
  const source=cold.raids!.extraResults261![0]!.shipReactor275!;expect(validShipReactorRaidSource275(source,cold,cold.tick,'human')).toBe(true);
  source.mapId++;expect(validShipReactorRaidSource275(source,cold,cold.tick,'human')).toBe(false);
 });
 
 test('old/future pressure owners and foreign cycle/field changes are closed',()=>{
  const w=ownerFixture();expect(validateShipReactorThreats275(w)).toEqual([]);
- for(const version of [274,278])expect(validateShipReactorThreats275(w,version)).not.toEqual([]);
+ for(const version of [275,w.schemaVersion])expect(validateShipReactorThreats275(w,version)).toEqual([]);
+ for(const version of [274,SCHEMA_VERSION+1])expect(validateShipReactorThreats275(w,version)).not.toEqual([]);
  for(const key of ['seed','mapId','generationAtCore'] as const){const copy=structuredClone(w);copy.shipReactorThreats275![key]++;expect(validateShipReactorThreats275(copy)).not.toEqual([]);}
  const copy=structuredClone(w);Object.defineProperty(copy.shipReactorThreats275!,'future276',{value:true,enumerable:true});expect(validateShipReactorThreats275(copy)).not.toEqual([]);
 });

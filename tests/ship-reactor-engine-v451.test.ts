@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {shipReactorWorkshop275,SHIP_REACTOR_PREPARATION_275} from './scenarios/ship-reactor-v451.ts';
 import {writeTestFileSync} from './test-output.ts';
@@ -127,6 +128,7 @@ test('prospective reactor losses reject old/future fields and refuse every accum
   expect(finishDeconstruction(copy,copy.pawns[0]!,copy.jobs.find(j=>j.id===job.id)!)).toBe(false);expect(copy).toEqual(before);
  }
  w.deconstructed.lostPlasteel275=140;expect(validateDeconstruction(w,275,true)).toEqual([]);
- for(const version of [274,278])expect(validateDeconstruction(w,version,true).some(s=>s.includes('ledger')||s.includes('plasteel'))).toBe(true);
+ expect(validateDeconstruction(w,w.schemaVersion,true)).toEqual([]);
+ for(const version of [274,SCHEMA_VERSION+1])expect(validateDeconstruction(w,version,true).some(s=>s.includes('ledger')||s.includes('plasteel'))).toBe(true);
  for(const value of [0,-1,.5,Number.MAX_SAFE_INTEGER+1]){w.deconstructed.lostPlasteel275=value;expect(validateDeconstruction(w,275,true)).not.toEqual([]);}
 });
