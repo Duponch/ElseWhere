@@ -273,4 +273,25 @@ Les témoins passent chacun 600 ticks, quatre publications et deux relectures, a
 
 Qualification intermédiaire à 15 ticks, reprises exactes/adaptées/perdues. GeneratedSave passe de 0/16/13 à 0/20/9 pour les tâches et de 0/24/27 à 0/31/20 pour les réservations. Yes reste à 0/10/2 et 0/25/7, Test à 0/3/0 et 0/2/0. Les réservations appartiennent aux tâches exécutables. Restent notamment la collecte opportuniste, les couchages dont la condition clinique manque et les factures de recettes absentes.
 
-**Objets.** Les douze neurotrainers Core sont des objets individuels, de 80 PV et de 750 pièces de valeur de base. L’ordre contextuel réserve l’objet physique et le consomme après 100 ticks Core au contact. Les 50 000 XP directs sont modulés par la passion et ne sont pas comptés dans le plafond journalier. Les stocks exotiques natifs utilisent le tirage de définitions distinctes. GeneratedSave reprend 24 objets supplémentaires. La coiffe tribale reprend le tissu, l’état et la qualité, avec la couverture de la partie supérieure de la tête et le bonus social de 0,15. Les deux types réutilisent des géométries préexistantes. Aucun nouveau passage par image, ni nouvel appel de dessin. Les contrôles d’utilisation passent par le propriétaire d’équipement, et le stock supplémentaire se calcule à l’arrivée du marchand.
+**Objets.** Les douze neurotrainers Core sont des objets individuels, de 80 PV et de 750 pièces de valeur de base. L’ordre contextuel réserve l’objet physique et le consomme après 100 ticks Core au contact. Les 50 000 XP directs sont modulés par la passion et ne sont pas comptés dans le plafond journalier. Les stocks exotiques natifs utilisent le tirage de définitions distinctes. GeneratedSave reprend 24 objets supplémentaires. La coiffe tribale reprend le tissu, l’état et la qualité, avec la couverture de la partie supérieure de la tête et le bonus social de 0,15. La coiffe reprend la silhouette de la tuque. Le neurotrainer au sol assemble trois pavés dans le lot de géométrie existant, et son port réemploie le modèle du médicament ultratech. Aucun passage par image ni appel de dessin supplémentaire. Les contrôles d’utilisation passent par le propriétaire d’équipement, et le stock supplémentaire se calcule à l’arrivée du marchand.
+
+**Production.** `Make_Apparel_TribalHeaddress` utilise 50 unités de tissu et 6 000 ticks Core de travail de base. La facture accepte le point d’artisanat et les deux établis de tailleur. Le tag de faction Tribal et le niveau d’artisanat 4 sont vérifiés aux admissions concernées. Le test natif fabrique une coiffe et consomme les 50 unités. Trois factures supplémentaires sont conservées à l’import, avec leurs filtres, leur ordre et leur verrou de faction. Le compteur de factures indisponibles du témoin passe de 80 à 83. Le coût de travail est sur le chemin existant de couture, avec un contrôle de compétence et un contrôle du tag de faction pour cette seule recette.
+
+### Écarts restants au schéma 400
+
+Chaque case donne les comptes repris/adaptés/perdus. Les valeurs entre parenthèses sont les pertes du schéma 399 lorsqu’elles ont changé.
+
+| Famille | Yes | Test | GeneratedSave |
+| --- | --- | --- | --- |
+| Tâches actives | 0/10/2 | 0/3/0 | 0/20/9 (13) |
+| Réservations | 0/25/7 | 0/2/0 | 0/31/20 (27) |
+| Objets et piles | 3 453/12/4 | 3 913/1/1 | 5 323/38/90 (114) |
+| Armes | 27/6/1 | 3/0/0 | 36/11/22 |
+| Vêtements | 312/5/4 | 11/0/0 | 116/7/16 (18) |
+| Production | 23/12/5 | 0/0/0 | 100/73/46 (49) |
+
+Les trois témoins passent 600 ticks, les publications Worker et deux relectures identiques, avec empreintes source intactes. GeneratedSave reste disponible en mode test explicite avec sa grille refusée en import normal. Les piles de lait et de foin dont le stockage local est incompatible, les factures sans recette ou établi repris, et le sommeil médical lié à des conditions absentes expliquent encore des pertes. Les plus gros ensembles d’objets restants comprennent les œufs de poule et d’oie, les obus spécialisés et les artefacts psychiques. La massue, les masques et voiles de guerre et leurs factures restent à reprendre.
+
+**Sevrages.** Les stades Core appellent `MentalStateHandler` depuis `Hediff` et laissent le `MentalStateWorker` décider selon la faction, la captivité et le propriétaire du pawn. `Wander_Psychotic` est admissible en caravane. Ce cas demande une durée, une récupération et des transitions propres au groupe. Les états des visiteurs, prisonniers et assaillants demandent aussi des règles de ciblage et de validation. Cette extension reste ouverte.
+
+Les règles ont été vérifiées sur les définitions et le code décompilé de Core 1.6.4871 rev590. Les 38 tests ciblés et `tsc --noEmit -p tsconfig.json` passent. Le décodeur Worker accepte le travail payé pendant le retour à l’établi. Les quatre publications de chacun des trois témoins ont été adoptées. Les deux captures des Éclaircies sont dans `tmp/import13/captures`, sous Chrome/WebGPU avec son et musique coupés. Elles montrent la coiffe portée et le boîtier au sol.

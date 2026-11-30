@@ -35,7 +35,7 @@ export function apparelProjection(world:World):ReadonlyMap<number,readonly Mater
 }
 export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
   const family=(name:string)=>pieces.find(p=>APPAREL[p.item as ApparelItem]?.family===name);
-  const tuque=family('tuque')??family('hood')??family('tribal-headdress'),vest=pieces.find(p=>p.item==='flak-vest');
+  const tuque=pieces.find(p=>{const f=APPAREL[p.item as ApparelItem]?.family;return f==='tuque'||f==='hood'||f==='tribal-headdress';}),vest=pieces.find(p=>p.item==='flak-vest');
   const mask=family('cloth-mask');
   const hat=family('cowboy-hat')??family('bowler-hat');
   const shirt=family('shirt')??family('tshirt'),tribal=family('tribalwear'),pants=pieces.find(p=>p.item==='flak-pants')??family('pants'),outer=family('duster')??family('parka')??family('jacket');

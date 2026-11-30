@@ -23,10 +23,11 @@ function validStation(w:World,c:CookingTask):boolean {
 
 function validTask(w:World,p:Pawn,c:CookingTask):boolean {
   const cell=(v:unknown)=>object(v)&&Object.keys(v).every(k=>k==='x'||k==='z')&&integer(v.x,0,w.width-1)&&integer(v.z,0,w.height-1);
+  const returningToWork=w.schemaVersion>=400&&c.phase==='gather'&&c.progress>0;
   if(Object.keys(c).some(k=>!taskKeys.has(k))||!integer(c.stationId,1,w.nextId-1)||!integer(c.billId,1,w.nextId-1)
     ||!cell(c.spot)||!cell(c.actionCell)||!['gather','work','output'].includes(c.phase)
     ||!integer(c.progress,0,productionWorkTotal(recipe))||c.storageQuantity!==undefined
-    ||c.workTicks!==undefined&&(c.phase!=='work'||!integer(c.workTicks,1,Math.floor(Number.MAX_SAFE_INTEGER/1000)))
+    ||c.workTicks!==undefined&&(c.phase!=='work'&&!returningToWork||!integer(c.workTicks,1,Math.floor(Number.MAX_SAFE_INTEGER/1000)))
     ||!Array.isArray(c.ingredients)||c.ingredients.length>12)return false;
   for(const i of c.ingredients)if(!object(i)||Object.keys(i).some(k=>!ingredientKeys.has(k))
     ||!integer(i.pileId,1,w.nextId-1)||!integer(i.quantity,1,12)||!['source','held','placed'].includes(i.stage)||!cell(i.cell))return false;
@@ -39,7 +40,7 @@ function validTask(w:World,p:Pawn,c:CookingTask):boolean {
   }
   if(c.productId!==null||c.storageId!==null||!validSurvivalMealIngredients(c.ingredients)
     ||c.ingredients.filter(i=>i.stage==='held').length>1)return false;
-  return c.phase==='gather'?c.progress===0:c.ingredients.every(i=>i.stage==='placed')&&p.x===c.spot.x&&p.z===c.spot.z&&p.path.length===0&&p.state==='working';
+  return c.phase==='gather'?c.progress===0||returningToWork:c.ingredients.every(i=>i.stage==='placed')&&p.x===c.spot.x&&p.z===c.spot.z&&p.path.length===0&&p.state==='working';
 }
 
 /** Save and bridge share future-content rejection. Existing acquired rations

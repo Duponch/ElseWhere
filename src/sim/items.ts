@@ -180,6 +180,7 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'legacy-portion': Object.freeze({ label: 'Portion historique', kind: 'food', stackLimit: 75, nutrition: 35, maxIngest: 1, color: 0xba745a }),
   // Schema 353: Core cowboy and bowler hats in every tailoring material.
   ...HAT_ITEM_DEFINITIONS353,...HOOD_ITEM_DEFINITIONS_399,...TRIBAL_HEADDRESS_ITEM_DEFINITIONS_400,
+  'unfinished-tribal-headdress':Object.freeze({label:'Coiffe tribale inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   'unfinished-hood':Object.freeze({label:'Capuche inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   ...CLOTH_MASK_ITEM_DEFINITIONS,
   // Schema 358: Core DevilstrandCloth (Textiles, stack 75) and its garments.

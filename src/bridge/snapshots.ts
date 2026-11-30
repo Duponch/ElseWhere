@@ -949,11 +949,12 @@ function validMedicineTransport(world:World):boolean {
     if(!record(value)||value.recipe!=='make-medicine'&&!isDrugRecipe395(value.recipe))return true;
     const recipe=value.recipe,drug=isDrugRecipe395(recipe),units=PRODUCTION_RECIPES[recipe].units;
     const product=drug?DRUG_RECIPES_395[recipe].product:'medicine';
+    const returningToWork=!queued&&world.schemaVersion>=400&&value.phase==='gather'&&typeof value.progress==='number'&&value.progress>0;
     if((drug?!drugRecipeInVersion395(recipe,world.schemaVersion):world.schemaVersion<206)||Object.keys(value).some(k=>!['recipe','stationId','billId','spot','actionCell','phase','ingredients','progress','workTicks','productId','storageId','storageQuantity'].includes(k))
       ||!int(value.stationId,1,world.nextId-1)||!int(value.billId,1,world.nextId-1)||!cell(value.spot)||!cell(value.actionCell)
       ||typeof value.phase!=='string'||!['gather','work','output'].includes(value.phase)||queued&&value.phase!=='gather'
       ||!int(value.progress,0,productionWorkTotal(recipe))||!Array.isArray(value.ingredients)||value.ingredients.length>(drug?units:5)
-      ||value.workTicks!==undefined&&(value.phase!=='work'||!int(value.workTicks,1,Math.floor(Number.MAX_SAFE_INTEGER/1000)))
+      ||value.workTicks!==undefined&&(value.phase!=='work'&&!returningToWork||!int(value.workTicks,1,Math.floor(Number.MAX_SAFE_INTEGER/1000)))
       ||!drug&&value.phase==='work'&&value.workTicks===undefined
       ||value.storageQuantity!==undefined||!productionWorkerQualified(pawn,recipe))return false;
     const station=world.structures.find(s=>s.id===value.stationId&&(drug?stationAccepts(s,recipe):s.kind==='drug-lab')),bill=station?.bills?.find(b=>b.id===value.billId&&b.recipe===recipe);
@@ -968,7 +969,7 @@ function validMedicineTransport(world:World):boolean {
         &&held.length===1&&held[0]!.id===value.productId&&held[0]!.item===product&&held[0]!.quantity===PRODUCTION_RECIPES[recipe].outputUnits
         &&(value.storageId===null||int(value.storageId,1,world.nextId-1)&&!!storageCellById(world,value.storageId));
     }
-    if(value.productId!==null||value.storageId!==null||value.phase==='gather'&&value.progress!==0)return false;
+    if(value.productId!==null||value.storageId!==null||value.phase==='gather'&&!returningToWork&&value.progress!==0)return false;
     for(const part of value.ingredients)if(!record(part)||Object.keys(part).some(k=>!['pileId','item','quantity','stage','cell'].includes(k))
       ||!int(part.pileId,1,world.nextId-1)||typeof part.item!=='string'||!int(part.quantity,1,units)||!cell(part.cell)
       ||typeof part.stage!=='string'||!['source','held','placed'].includes(part.stage)||queued&&part.stage==='held')return false;

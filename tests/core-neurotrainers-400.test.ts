@@ -8,6 +8,7 @@ import {queryOrderOptions} from '../src/sim/player-orders.ts';
 import {orbitalStock} from '../src/sim/orbital-stock.ts';
 import {APPAREL} from '../src/sim/apparel-definitions.ts';
 import {wornSocialImpactOffset353} from '../src/sim/social-state.ts';
+import {itemCargoKind,itemGeometry} from '../src/render/item-presentation.ts';
 import type {OrbitalShip} from '../src/sim/orbital-state.ts';
 
 it('reads all twelve distinct skill defs and lets an exotic trader stock real individual trainers',()=>{
@@ -15,6 +16,8 @@ it('reads all twelve distinct skill defs and lets an exotic trader stock real in
   expect(ITEM_MAP[`Neurotrainer_${core}`]).toMatchObject({to:`neurotrainer-${skill}`});
  }
  expect(new Set(NEUROTRAINER_ITEMS_400).size).toBe(12);
+ expect(itemCargoKind('neurotrainer-shooting')).toBe(itemCargoKind('glitterworld-medicine'));
+ expect(itemGeometry('neurotrainer-shooting')).toHaveLength(3);
  const w=medicalCamp(),ship={id:w.nextId++,kind:'exotic'} as OrbitalShip;
  const stock=orbitalStock(w,ship,{rng:12345}).filter(p=>p.kind==='neurotrainer');
  expect(stock.length).toBeGreaterThan(0);
@@ -52,5 +55,6 @@ it('wears a tribal headdress with the Core overhead coverage and social offset',
  stepWorld(w,30);
  expect(hat.owner).toMatchObject({type:'apparel',pawnId:p.id});
  expect(wornSocialImpactOffset353(w,p.id)).toBe(.15);
+ expect(itemCargoKind(item)).toBe(itemCargoKind('cloth-tuque'));
  expect(validateWorld(w)).toEqual([]);
 });

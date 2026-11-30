@@ -19,7 +19,7 @@ const MARINE_CARGO:Readonly<Partial<Record<ItemId,ItemId>>>=Object.freeze({
  'unfinished-marine-armor':'recon-armor','unfinished-marine-helmet':'recon-helmet',
  chocolate:'pemmican',
 });
-const sharedHatCargo353=(id:ItemId):ItemId|undefined=>id.startsWith('neurotrainer-')?'ai-core':id==='pila'?'wood-spear':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id));
+const sharedHatCargo353=(id:ItemId):ItemId|undefined=>id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':id==='shell-incendiary'?'shell-high-explosive':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id));
 /** Schema 358: carried devilstrand and its garments show the cloth bolt and the
  * cloth garment of the same family (hats above: the cloth tuque). The resident
  * cargo geometry has 72 vertices of headroom, too few for new models, and every
@@ -72,6 +72,7 @@ function itemArt(item:ItemId):ItemArt|undefined {
     case 'glitterworld-medicine':case 'penoxycyline':return 'medicine';
   }
   const kind=ITEM_DEFINITIONS[item].kind;
+  if(kind==='neurotrainer')return 'component';
   if(kind==='textile')return item.includes('wool')?'wool':'hide';
   if(kind==='weapon')return 'rigid-material';
   if(item.endsWith('-tuque'))return 'tuque';
@@ -201,7 +202,7 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
     add('item-vest',0,.13,0,.65,.24,.68,color);for(const side of [-1,1]){box(side*.28,.20,-.16,.21,.14,.24);box(side*.18,.08,.36,.24,.11,.28);}box(0,.27,.04,.22,.035,.29,0xb6bba7);
   }else if(item.endsWith('-simple-helmet')||item==='unfinished-simple-helmet'){
     add('item-helmet',0,.15,0,.39,.30,.37,color);add('item-disc',0,.04,.01,.46,.025,.40,color);box(0,.18,.13,.025,.18,.10,0xb6bba7);
-  }else if(definition.kind==='apparel'||/^unfinished-(shirt|pants|tribalwear|duster|parka|tuque|flak|recon|marine|shield-belt|cowboy-hat|bowler-hat|hood|cloth-mask)/.test(item)){
+  }else if(definition.kind==='apparel'||/^unfinished-(shirt|pants|tribalwear|duster|parka|tuque|flak|recon|marine|shield-belt|cowboy-hat|bowler-hat|hood|tribal-headdress|cloth-mask)/.test(item)){
     if(item.endsWith('shield-belt')){box(0,.047,0,.35,.07,.29,color);box(0,.099,.04,.15,.045,.15,0x82ab99);return centreItemParts(parts);}
     if(item.endsWith('cloth-mask')){box(0,.05,0,.33,.075,.23,color);box(0,.075,0,.24,.04,.22,color);return centreItemParts(parts);}
     if(item.endsWith('tuque')){add('item-helmet',0,.15,0,.36,.27,.34);add('item-disc',0,.045,0,.41,.07,.38);return centreItemParts(parts);}
@@ -239,6 +240,10 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
   }else if(item==='chemfuel'){
     box(0,.16,0,.30,.30,.28);box(.07,.33,-.07,.08,.07,.09,0x687c60);
     for(const x of [-.10,.02])box(x,.35,.03,.035,.08,.045,0x596e5b);box(-.04,.40,.03,.15,.025,.045,0x596e5b);
+  }else if(definition.kind==='neurotrainer'){
+    box(0,.05,0,.36,.095,.25,0x556d6c);
+    box(0,.107,0,.32,.024,.21);
+    box(.075,.125,0,.065,.016,.15,0xe1d8b4);
   }else if(item.includes('component')){
     if(item==='advanced-component'){
       box(0,.055,0,.38,.075,.31,0x52696a);box(0,.13,0,.22,.09,.20);for(const x of [-.07,0,.07])box(x,.19,0,.025,.06,.20,0xd2dbd5);

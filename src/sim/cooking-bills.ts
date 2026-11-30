@@ -72,6 +72,7 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   if(recipe==='tuque'&&version<245)return false;
   if((recipe==='tshirt'||recipe==='jacket')&&version<312)return false;
   if((recipe==='hood'||recipe==='make-pila')&&version<399)return false;
+  if(recipe==='tribal-headdress'&&version<400)return false;
   if((recipe==='cowboy-hat'||recipe==='bowler-hat')&&version<353)return false;
   if(recipe==='make-emp-launcher'&&version<208)return false;
   if(recipe==='make-pump-shotgun'&&version<322)return false;

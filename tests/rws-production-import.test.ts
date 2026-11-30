@@ -1,3 +1,4 @@
+import type {Structure} from '../src/sim/types.ts';
 import {describe,it,expect} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {RwsLocalCoordinates} from '../src/import/rimworld/local-coordinates.ts';
@@ -16,6 +17,11 @@ import {groundCapacity} from '../src/sim/ground-placement.ts';
 import {validateWorld} from '../src/sim/serialization.ts';
 import {storageAccepts} from '../src/sim/storage-filters.ts';
 import {smithingWorkTotal267} from '../src/sim/smithing-content-267.ts';
+import {productionResearchUnlocked,productionWorkerQualified} from '../src/sim/machining.ts';
+import {PRODUCTION_RECIPES,stationAccepts} from '../src/sim/production-recipes.ts';
+import type {WorldFactionRegistry256} from '../src/sim/world-faction-state.ts';
+import {applyCommand,stepWorld} from '../src/sim/index.ts';
+import {deconstructionCamp,fixtureBuilding} from './scenarios/deconstruction.ts';
 
 function context():ImportContext{
  const save=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8'));
@@ -25,6 +31,44 @@ function context():ImportContext{
   index:c=>c.z*world.width+c.x,inside:c=>c.x>=0&&c.z>=0&&c.x<world.width&&c.z<world.height} as ImportContext;
 }
 describe('RimWorld imported production orders',()=>{
+ it('retains a tribal headdress bill and gates native work by the Core faction, station and skill',()=>{
+  const ctx=context(),w=ctx.w,id=w.nextId++,recipe='tribal-headdress';
+  const source=readThing(parseXml('<thing Class="Building_WorkTable"><def>CraftingSpot</def><id>CraftingSpot1</id><pos>(1,0,1)</pos><billStack><bills><li><recipe>Make_Apparel_TribalHeaddress</recipe><loadID>10</loadID><repeatMode>RepeatCount</repeatMode><repeatCount>3</repeatCount><ingredientFilter><allowedDefs><li>Cloth</li></allowedDefs></ingredientFilter></li></bills></billStack></thing>'));
+  w.structures.push({kind:'crafting-spot',id,x:1,z:1,orientation:0,footprint:'standard',bills:[]});
+  ctx.map.things.push(source);ctx.thingIds.set(source.id,id);importProductionBills(ctx);
+  const bill=w.structures[w.structures.length-1]!.bills![0]!;
+  expect(bill).toMatchObject({recipe,mode:'times',target:3,filters:{cloth:true}});
+  expect(bill.filters['light-leather']).toBeUndefined();
+  expect(validBillSettings(bill,recipe,399)).toBe(false);
+  expect(validBillSettings(bill,recipe,400)).toBe(true);
+  expect(PRODUCTION_RECIPES[recipe]).toMatchObject({units:50,workTicks:600});
+  expect(stationAccepts({kind:'electric-tailor-bench'},recipe)).toBe(true);
+  expect(stationAccepts({kind:'tailor-bench'},recipe)).toBe(true);
+  expect(stationAccepts({kind:'machining-table'},recipe)).toBe(false);
+  expect(productionResearchUnlocked(w,recipe)).toBe(false);
+  const tribal={...w,worldFactions:{playerFactionId:1,factions:[{id:1,def:'PlayerTribe'}]} as unknown as WorldFactionRegistry256};
+  expect(productionResearchUnlocked(tribal,recipe)).toBe(true);
+  const worker=w.pawns[0]!;worker.skills.crafting={level:3,xp:0,dailyXp:0,passion:0};
+  expect(productionWorkerQualified(worker,recipe)).toBe(false);
+  worker.skills.crafting.level=4;
+  expect(productionWorkerQualified(worker,recipe)).toBe(true);
+ });
+ it('makes a physical cloth headdress from a native tribal crafting bill',()=>{
+  const w=deconstructionCamp(),p=w.pawns[0]!,spot:Structure=fixtureBuilding(w,'crafting-spot',12,13);
+  p.schedule.fill('work');p.skills.crafting={level:8,xp:0,dailyXp:0,passion:0};
+  spot.bills=[];
+  addMaterial(w,'textile',50,{type:'ground',x:12,z:12},'cloth');
+  expect(applyCommand(w,{type:'bill-add',structureId:spot.id,recipe:'tribal-headdress'}).ok).toBe(false);
+  w.worldFactions={revision:1,contentModel:'original-faction-content-v1',generatedAt:0,playerFactionId:1,nextFactionId:2,nextSettlementId:1,
+   factions:[{id:1,def:'PlayerTribe',name:'Camp témoin',hidden:false,randomKey:0,colorFromSpectrum:0,leaderOwnerId:null}],
+   relations:[],settlements:[],leaders:[]};
+  expect(productionResearchUnlocked(w,'tribal-headdress')).toBe(true);
+  expect(applyCommand(w,{type:'bill-add',structureId:spot.id,recipe:'tribal-headdress'})).toEqual({ok:true});
+  for(let i=0;i<2500&&!w.piles.some(item=>item.item==='cloth-tribal-headdress');i++)stepWorld(w);
+  expect(w.piles.find(item=>item.item==='cloth-tribal-headdress')).toMatchObject({quantity:1,apparel:{material:'cloth'}});
+  expect(w.piles.some(item=>item.item==='cloth')).toBe(false);
+  expect(spot.bills[0]!.target).toBe(0);
+ });
  it('preserves Core bulk repeat receipts as batches rather than four independent bills',()=>{
   for(const [source,recipe,item] of [
    ['Make_PsychiteTeaBulk','make-psychite-tea-bulk','psychoid-leaves'],

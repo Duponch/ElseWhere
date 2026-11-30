@@ -1,4 +1,4 @@
-import {APPAREL,type ClothMaskItem,type ApparelItem,type ApparelFamily,type ApparelMaterial} from './apparel-definitions.ts';
+import {APPAREL,type ClothMaskItem,type TribalHeaddressItem400,type ApparelItem,type ApparelFamily,type ApparelMaterial} from './apparel-definitions.ts';
 import {TEXTILE_MATERIALS308,TEXTILE_MATERIAL_FACTS308,type TextileApparelItem308,type TextileMaterial308} from './textile-apparel-308.ts';
 import {DEVILSTRAND_FABRIC_358} from './devilstrand-358.ts';
 import {SPECIAL_TEXTILE_FACTS_383,type SpecialApparelItem383} from './special-textiles-383.ts';
@@ -12,7 +12,7 @@ export const APPAREL_TRADE_MATERIAL_VALUES_279:Readonly<Record<ApparelMaterial,n
  devilstrand:DEVILSTRAND_FABRIC_358.marketValue,
  synthread:SPECIAL_TEXTILE_FACTS_383.synthread.marketValue,hyperweave:SPECIAL_TEXTILE_FACTS_383.hyperweave.marketValue,thrumbofur:SPECIAL_TEXTILE_FACTS_383.thrumbofur.marketValue,
 });
-export type OrdinaryApparelItem279=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|'devilstrand-tuque'|SpecialApparelItem383|ClothMaskItem;
+export type OrdinaryApparelItem279=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|'devilstrand-tuque'|SpecialApparelItem383|ClothMaskItem|TribalHeaddressItem400;
 export interface ApparelTradeProfile279 {
  readonly family:ApparelFamily;
  readonly material:ApparelMaterial;

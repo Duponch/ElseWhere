@@ -71,6 +71,7 @@ function strip(value:unknown,version:number):void {
   const o=value as Record<string,unknown>;
   if(version<394&&Array.isArray(o.allowed))o.allowed=o.allowed.filter(item=>item!=='chocolate');
   if(version<400&&Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>typeof item!=='string'||!item.endsWith('-tribal-headdress'));
+  if(version<400&&o.filters&&typeof o.filters==='object'&&!Array.isArray(o.filters))delete (o.filters as Record<string,unknown>).neurotrainer;
   if(version<399&&Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>typeof item!=='string'||!item.endsWith('-hood'));
   if(version<396&&Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>item!=='shield-belt');
   if(version<395&&'beer' in o&&typeof o.name==='string')delete o.coreDrugs395;

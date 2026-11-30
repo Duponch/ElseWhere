@@ -16,6 +16,7 @@ import {productionWorkTotal} from '../src/sim/production-recipes.ts';
 import {groundCapacity} from '../src/sim/ground-placement.ts';
 import {footprintCells} from '../src/sim/definitions.ts';
 import type {Cell,MaterialPile,Pawn,Resource,Structure} from '../src/sim/types.ts';
+import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 
 function context(count=1):ImportContext{
  const save=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8')),w=medicalCamp(count),coords=new RwsLocalCoordinates(w.width,w.height);
@@ -26,7 +27,7 @@ const raw=(ctx:ImportContext,c:Cell)=>`(${c.x},0,${ctx.w.height-1-c.z})`;
 
 it('migrates a 399 colony by changing only the schema number',()=>{
  const w=context().w;
- for(const policy of w.apparelPolicies??[])policy.allowedItems=policy.allowedItems.filter(item=>!item.endsWith('-tribal-headdress'));
+ w.apparelPolicies=w.apparelPolicies?.map(policy=>({...policy,allowedItems:policy.allowedItems.filter(item=>!item.endsWith('-tribal-headdress'))}));
  const save=serializeWorld(w);
  const old=save.replace('"schemaVersion":400','"schemaVersion":399');
  expect(old).not.toBe(save);
@@ -141,6 +142,20 @@ it('uses the stack actually carried in a bill, including when Core retains a lar
  importActiveJobs(ctx);
  expect(p.cooking?.ingredients).toMatchObject([{pileId:rice.id,quantity:10,stage:'held'}]);
  expect(p.interruptedCargo).toBeUndefined();check(ctx);
+});
+
+it('publishes a resumed smokeleaf bill with paid work while its ingredients travel to the local spot',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,station:Structure=fixtureBuilding(w,'crafting-spot',17,16);
+ p.priorities.craft=1;
+ const recipe='make-smokeleaf-joint',bill=newCookingBill(w.nextId++,recipe);station.bills=[bill];
+ ctx.thingIds.set('Bill_Make_SmokeleafJoint_1',bill.id);ctx.thingIds.set('Spot1',station.id);
+ const cell={x:13,z:17};pile(ctx,'Leaves1',4,{type:'ground',...cell},'smokeleaf-leaves');
+ Object.assign(p,cell);refreshStock(w);
+ sourceJob(ctx,p,'<def>DoBill</def><targetA>Thing_Spot1</targetA><bill>Bill_Make_SmokeleafJoint_1</bill><placedThings><li><thing>Thing_Leaves1</thing><count>4</count></li></placedThings>','<curToilIndex>14</curToilIndex><workLeft>100</workLeft><ticksSpentDoingRecipeWork>80</ticksSpentDoingRecipeWork>');
+ importActiveJobs(ctx);
+ expect(p.cooking).toMatchObject({phase:'gather',progress:productionWorkTotal(recipe)-100000,workTicks:8});
+ const frame=structuredClone(new SnapshotEncoder().encode(w,0,0,true));
+ expect(new SnapshotDecoder().adopt(frame)).toMatchObject({status:'applied'});
 });
 
 it('restores a real awake medical rest in its original bed without creating a fictional sleep need',()=>{
