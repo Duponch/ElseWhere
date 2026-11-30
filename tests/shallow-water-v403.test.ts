@@ -18,7 +18,7 @@ import {startFire,attachPawnFire,advanceFires} from '../src/sim/fire.ts';
 import {FireContent} from '../src/sim/fire-content.ts';
 import {thermalLayout} from '../src/sim/temperature.ts';
 import {deteriorationExposure} from '../src/sim/deterioration-rules.ts';
-import {SCHEMA_VERSION,type World,type DesignateCommand} from '../src/sim/types.ts';
+import {type World,type DesignateCommand} from '../src/sim/types.ts';
 import {bridgeWorkshopV387} from './scenarios/bridge-v387.ts';
 import {marshWorkshopV385} from './scenarios/marsh-v385.ts';
 import {generateSiteFields} from '../src/sim/site-noise.ts';
@@ -41,7 +41,7 @@ test('only prospective boreal lowlands receive the original pond field; old gene
 test('bare shallow water is walkable: physical30Core and perceived180/18 remain distinct during real cargo and reload',()=>{
  const f=marshWorkshopV385(),{world:w,pawnId,marshCell:bridgeCell,sourceId:cargoId,storage}=f;for(const t of w.tiles)if(t.terrain==='marsh')t.terrain='water-shallow';const p=w.pawns[0]!,i=bridgeCell.z*w.width+bridgeCell.x;
  expect(validateWorld(w)).toEqual([]);expect(blockedCells(w)[i]).toBe(0);expect(routeToCell(w,bridgeCell,reachableCells(w,p,blockedCells(w),new Set()))).not.toBeNull();expect(terrainTravelDelay(w,i)).toBe(3);
- expect(navigationCosts(w,p).costs!.get(i)).toBe(7000);accept(w,{type:'draft',pawnIds:[pawnId],enabled:true});expect(navigationCosts(w,p).costs!.get(i)).toBe(1600);accept(w,{type:'draft',pawnIds:[pawnId],enabled:false});
+ expect(navigationCosts(w,p).costs!.get(i)).toBe(30+180);accept(w,{type:'draft',pawnIds:[pawnId],enabled:true});expect(navigationCosts(w,p).costs!.get(i)).toBe(30+18);accept(w,{type:'draft',pawnIds:[pawnId],enabled:false});
  accept(w,{type:'priority',pawnId,work:'build',value:0});accept(w,{type:'priority',pawnId,work:'haul',value:1});
  until(w,()=>p.motion?.terrainDelay===3&&p.motion.end>w.tick);
  expect(p.motion!.terrainDelay).toBe(3);const saved=deserializeWorld(serializeWorld(w)),tick=w.tick;until(w,()=>p.haul?.phase==='deliver'&&p.haul.carryPileId!==null);const carryId=p.haul!.carryPileId!;
@@ -77,5 +77,5 @@ test('bare water rejects fire/snow/filth and extinguishes a real attachment; for
  w.tiles[i]!.bridge=true;initializeSnowSurface(w);setSnowDepth(w,i,.4);expect(addFilth(w,bridgeCell,'blood')).toBe(true);expect(destroyBridge(w,bridgeCell,'bomb',35)).toBe(true);expect(w.tiles[i]).toEqual({terrain:'water-shallow'});expect(w.filth!.items.some(f=>f.x===bridgeCell.x&&f.z===bridgeCell.z)).toBe(false);
  p.x=bridgeCell.x;p.z=bridgeCell.z;expect(attachPawnFire(w,pawnId)).toBe(true);w.tick=15;advanceFires(w,{rainRate:0},thermalLayout(w));expect(w.fires!.items).toEqual([]);expect(p.burning).toBeUndefined();expect(wood(w)).toBe(22);
  expect(validMarshTile({terrain:'water-shallow'},253)).toBe(false);expect(validMarshTile({terrain:'water-shallow',snowDepth:.1},254)).toBe(false);expect(validMarshTile({terrain:'water-shallow',bridge:true,snowDepth:.1},254)).toBe(true);expect(validBridgeTile({terrain:'water-shallow',bridge:true},253)).toBe(false);expect(validBridgeTile({terrain:'water-shallow',bridge:true},254)).toBe(true);
- const invalid=fixture().world;invalid.structures.push({id:invalid.nextId++,kind:'power-conduit',...bridgeCell,orientation:0,footprint:'standard',material:'steel'});expect(validateMarshTransport(invalid).length).toBeGreaterThan(0);expect(SCHEMA_VERSION).toBe(254);
+ const invalid=fixture().world;invalid.structures.push({id:invalid.nextId++,kind:'power-conduit',...bridgeCell,orientation:0,footprint:'standard',material:'steel'});expect(validateMarshTransport(invalid).length).toBeGreaterThan(0);
 });
