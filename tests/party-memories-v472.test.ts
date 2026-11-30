@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {addPartyMemory292,expirePartyMemories292,partyMoodThoughts292,validPartyMemoryField292,type PartyMemoryHolder292} from '../src/sim/party-memories-292.ts';
 import {preparePartyRelease292} from '../src/sim/party-release-292.ts';
@@ -31,8 +32,8 @@ test('Party suspension freezes active age without changing factual date or acqui
  expect(partyMoodThoughts292(h,159900)).toHaveLength(1);expect(partyMoodThoughts292(h,159901)).toHaveLength(0);
 });
 test('Party memory historical, future, undefined and accessor fields fail without executing getters',()=>{
- const value={partyMemories292:[{at:100,power:.5}]};expect(validPartyMemoryField292(value,292,200)).toBe(true);
- for(const version of [1,271,285,290,291,293])expect(validPartyMemoryField292(value,version,200)).toBe(false);
+ const value={partyMemories292:[{at:100,power:.5}]};for(const version of [292,293,SCHEMA_VERSION])expect(validPartyMemoryField292(value,version,200)).toBe(true);
+ for(const version of [1,271,285,290,291,SCHEMA_VERSION+1])expect(validPartyMemoryField292(value,version,200)).toBe(false);
  let reads=0;const getter={};Object.defineProperty(getter,'partyMemories292',{enumerable:true,get(){reads++;throw Error('getter');}});
  expect(validPartyMemoryField292(getter,292,200)).toBe(false);expect(reads).toBe(0);
  expect(validPartyMemoryField292({partyMemories292:undefined},292,200)).toBe(false);
