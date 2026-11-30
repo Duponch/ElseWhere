@@ -4,7 +4,7 @@ import {applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld} fr
 import {newCookingBill,billWanted,countedProducts} from '../src/sim/cooking-bills.ts';
 import {beginFlakWork,validFlakWorkShape} from '../src/sim/flak-work.ts';
 import {validFlakIngredients} from '../src/sim/machining.ts';
-import {FLAK_REQUIREMENTS,productionWorkTotal} from '../src/sim/production-recipes.ts';
+import {FLAK_REQUIREMENTS} from '../src/sim/production-recipes.ts';
 import {CLOTHING_RESEARCH_COST,FLAK_ARMOR_RESEARCH_COST,MACHINING_RESEARCH_COST,PLATE_ARMOR_RESEARCH_COST,SMITHING_RESEARCH_COST,selectResearch} from '../src/sim/research.ts';
 import {validateResearch} from '../src/sim/research-save.ts';
 import {addGroundMaterial,refreshStock} from '../src/sim/materials.ts';
@@ -19,6 +19,7 @@ function prepared():{world:World;station:Structure} {
   const {world,pawn}=createMachiningFixture();
   // The fixture factory already migrates to the current schema.
   pawn.schedule.fill('work');pawn.hunger=100;pawn.rest=100;pawn.recreation.level=100;
+  pawn.priorities.craft=0;pawn.priorities.smith=1;
   world.research={project:null,points:CLOTHING_RESEARCH_COST,completedAt:1000,
     smithing:{points:SMITHING_RESEARCH_COST,completedAt:1001},machining:{points:MACHINING_RESEARCH_COST,completedAt:1002},
     plateArmor:{points:PLATE_ARMOR_RESEARCH_COST,completedAt:1003},flakArmor:{points:FLAK_ARMOR_RESEARCH_COST,completedAt:1004}};
@@ -66,24 +67,29 @@ test('a physical vest is authored, saved mid-work, resumed, made with quality, w
   for(const item of ['cloth','steel','component'] as const)expect(piece.flakWork!.parts.filter(p=>p.item===item).reduce((sum,p)=>sum+p.quantity,0)).toBe(FLAK_REQUIREMENTS[item]);
   expect(amount(world,'cloth')).toBe(0);expect(amount(world,'steel')).toBe(180);expect(amount(world,'component')).toBe(9);
   const id=piece.id,progress=piece.flakWork!.progress;
-  command(world,{type:'priority',pawnId:author.id,work:'craft',value:0});
+  command(world,{type:'priority',pawnId:author.id,work:'smith',value:0});
   advance(world,()=>author.cooking===null,50);
   const restored=deserializeWorld(serializeWorld(world));
   expect(restored.piles.find(p=>p.id===id)?.flakWork?.progress).toBe(progress);
   for(let n=0;n<20;n++){stepWorld(world);stepWorld(restored);}
+  expect(world.piles.find(p=>p.id===id)?.flakWork?.progress).toBe(progress);
   expect(serializeWorld(restored)).toBe(serializeWorld(world));
-  command(world,{type:'priority',pawnId:author.id,work:'craft',value:1});
+  command(world,{type:'priority',pawnId:author.id,work:'smith',value:1});
   advance(world,()=>world.pawns[0]!.cooking?.phase==='work',400);
-  piece.flakWork!.progress=productionWorkTotal('make-flak-vest')-10000;
-  author.cooking!.progress=piece.flakWork!.progress;
-  advance(world,()=>world.piles.some(p=>p.item==='flak-vest'&&p.owner.type==='ground'),400);
+  expect(world.pawns[0]!.cooking?.ingredients.map(ingredient=>ingredient.pileId)).toEqual([id]);
+  advance(world,()=>world.piles.some(p=>p.item==='flak-vest'&&p.owner.type==='ground'),1400);
   const vest=world.piles.find(p=>p.item==='flak-vest')!;
   expect(world.piles.some(p=>p.id===id)).toBe(false);
   expect(vest.apparel).toMatchObject({hitPoints:200});expect(vest.apparel?.quality).toBeDefined();expect(vest.apparel?.material).toBeUndefined();
-  expect(countedProducts(world,bill)).toBe(0);
+  expect(countedProducts(world,bill)).toBe(1);
+  expect(billWanted(world,bill)).toBe(false);
   command(world,{type:'order-equipment',pawnId:author.id,itemId:vest.id,action:'wear',queue:false});
   advance(world,()=>vest.owner.type==='apparel',200);
-  expect(countedProducts(world,bill)).toBe(1);expect(billWanted(world,bill)).toBe(false);
+  expect(countedProducts(world,bill)).toBe(0);
+  expect(billWanted(world,bill)).toBe(true);
+  command(world,{type:'bill-update',structureId:station.id,billId:bill.id,settings:{...bill,apparelCount:{...bill.apparelCount!,includeEquipped:true}}});
+  const equipped=station.bills!.find(candidate=>candidate.id===bill.id)!;
+  expect(countedProducts(world,equipped)).toBe(1);expect(billWanted(world,equipped)).toBe(false);
   expect(validateWorld(world)).toEqual([]);
 });
 

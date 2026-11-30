@@ -3,6 +3,7 @@ import { addGroundMaterial, refreshStock } from '../../src/sim/materials.ts';
 import { newPowerState } from '../../src/sim/power-rules.ts';
 import { newBuildingFuel } from '../../src/sim/fuel.ts';
 import { MACHINING_RESEARCH_COST, SMITHING_RESEARCH_COST, GUNSMITHING_RESEARCH_COST } from '../../src/sim/research.ts';
+import { initializeDeclaredFixtureTick297 } from './initial-core-clock-v492.ts';
 import type { Command, Pawn, Structure, World } from '../../src/sim/types.ts';
 
 export interface MachiningFixture { world:World; pawn:Pawn; generator:Structure; researchBench:Structure }
@@ -12,7 +13,9 @@ export interface MachiningFixture { world:World; pawn:Pawn; generator:Structure;
  * are on the ground for one machining table plus two guns. */
 export function createMachiningFixture():MachiningFixture {
   const world=createWorld(42,32,32);
-  world.tick=2000;world.tiles=world.tiles.map(()=>({terrain:'grass'}));
+  initializeDeclaredFixtureTick297(world,2000);
+  world.deterioration!.lastTick=world.tick;if(world.fires)world.fires.clockCore=world.tick*10;
+  world.tiles=world.tiles.map(()=>({terrain:'grass'}));
   world.resources=[];world.jobs=[];world.structures=[];world.piles=[];world.stockpiles=[];
   world.pawns=world.pawns.slice(0,1);if(world.wildlife)world.wildlife.animals=[];
   delete world.arrivals;delete world.raids;
