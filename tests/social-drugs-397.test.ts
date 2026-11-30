@@ -125,6 +125,25 @@ test('rolls a smokeleaf joint at a crafting spot and brews tea at the campfire',
   expect(deserializeWorld(serializeWorld(w))).toEqual(w);
 });
 
+test('one Core bulk bill consumes sixteen leaves and produces four doses',()=>{
+  const w=deconstructionCamp(),pawn=w.pawns[0]!;
+  pawn.schedule.fill('work');pawn.priorities.craft=1;pawn.priorities.cook=1;
+  pawn.skills.cooking={level:8,xp:0,dailyXp:0,passion:0};
+  const spot=fixtureBuilding(w,'crafting-spot',10,10),fire=fixtureBuilding(w,'campfire',10,12);
+  spot.bills=[];fire.fuel!.ticks=10000;
+  w.research={project:null,points:0,psychoidBrewing:{points:researchCost('psychoid-brewing'),completedAt:0}};
+  addGroundMaterial(w,'food',16,{x:9,z:11},'smokeleaf-leaves');
+  addGroundMaterial(w,'food',16,{x:12,z:11},'psychoid-leaves');
+  expect(applyCommand(w,{type:'bill-add',structureId:spot.id,recipe:'make-smokeleaf-joint-bulk'}).ok).toBe(true);
+  expect(applyCommand(w,{type:'bill-add',structureId:fire.id,recipe:'make-psychite-tea-bulk'}).ok).toBe(true);
+  expect(stationAccepts({kind:'drug-lab'},'make-psychite-tea-bulk')).toBe(false);
+  advance(w,()=>w.piles.filter(p=>p.item==='smokeleaf-joint'||p.item==='psychite-tea').reduce((sum,p)=>sum+p.quantity,0)===8,2100);
+  expect(w.piles.find(p=>p.item==='smokeleaf-joint')?.quantity).toBe(4);
+  expect(w.piles.find(p=>p.item==='psychite-tea')?.quantity).toBe(4);
+  expect(w.piles.some(p=>p.item==='psychoid-leaves'||p.item==='smokeleaf-leaves')).toBe(false);
+  expect(validateWorld(w)).toEqual([]);
+});
+
 test('social drugs have their own highs and minimum tolerances without overdose',()=>{
   const h=createMedicalRecord(0);
   expect(ingestCoreDrug395(h,'smokeleaf-joint',0,.5,()=>0)).toBeCloseTo(-.1);

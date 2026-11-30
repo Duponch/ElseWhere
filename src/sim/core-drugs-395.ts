@@ -63,6 +63,8 @@ const singleRecipes = {
   'make-yayo':{product:'yayo',project:'psychite-refining',materials:{'psychoid-leaves':8},workTicks:35,outputUnits:1},
   'make-flake':{product:'flake',project:'psychite-refining',materials:{'psychoid-leaves':4},workTicks:25,outputUnits:1},
   'make-wake-up':{product:'wake-up',project:'wake-up-production',materials:{neutroamine:2},workTicks:90,outputUnits:1},
+  'make-smokeleaf-joint':{product:'smokeleaf-joint',materials:{'smokeleaf-leaves':4},workTicks:45,outputUnits:1},
+  'make-psychite-tea':{product:'psychite-tea',project:'psychoid-brewing',materials:{'psychoid-leaves':4},workTicks:40,outputUnits:1},
 } as const;
 const bulkDrugRecipe=(recipe:keyof typeof singleRecipes)=>{
   const single=singleRecipes[recipe];
@@ -75,13 +77,14 @@ export const DRUG_RECIPES_395={
   'make-yayo-bulk':bulkDrugRecipe('make-yayo'),
   'make-flake-bulk':bulkDrugRecipe('make-flake'),
   'make-wake-up-bulk':bulkDrugRecipe('make-wake-up'),
-  'make-smokeleaf-joint':{product:'smokeleaf-joint',materials:{'smokeleaf-leaves':4},workTicks:45,outputUnits:1},
-  'make-psychite-tea':{product:'psychite-tea',project:'psychoid-brewing',materials:{'psychoid-leaves':4},workTicks:40,outputUnits:1},
+  'make-smokeleaf-joint-bulk':bulkDrugRecipe('make-smokeleaf-joint'),
+  'make-psychite-tea-bulk':bulkDrugRecipe('make-psychite-tea'),
 } as const;
 export type DrugRecipe395 = keyof typeof DRUG_RECIPES_395;
 export const DRUG_RECIPE_IDS_395 = Object.keys(DRUG_RECIPES_395) as DrugRecipe395[];
 export const isDrugRecipe395 = (recipe:unknown):recipe is DrugRecipe395=>typeof recipe==='string'&&Object.hasOwn(DRUG_RECIPES_395,recipe);
-export const drugRecipeInVersion395=(recipe:unknown,version:number):recipe is DrugRecipe395=>isDrugRecipe395(recipe)&&coreDrugInVersion395(DRUG_RECIPES_395[recipe].product,version);
+export const drugRecipeInVersion395=(recipe:unknown,version:number):recipe is DrugRecipe395=>isDrugRecipe395(recipe)&&
+  (version>=399||recipe!=='make-smokeleaf-joint-bulk'&&recipe!=='make-psychite-tea-bulk')&&coreDrugInVersion395(DRUG_RECIPES_395[recipe].product,version);
 export const drugIngredients395 = (recipe:DrugRecipe395):Readonly<Partial<Record<'neutroamine'|'yayo'|'psychoid-leaves'|'smokeleaf-leaves',number>>>=>DRUG_RECIPES_395[recipe].materials;
 
 export function validDrugIngredients395(recipe:unknown,parts:readonly {item:string;quantity:number}[],partial=false):boolean {

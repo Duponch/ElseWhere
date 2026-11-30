@@ -25,6 +25,19 @@ function context():ImportContext{
   index:c=>c.z*world.width+c.x,inside:c=>c.x>=0&&c.z>=0&&c.x<world.width&&c.z<world.height} as ImportContext;
 }
 describe('RimWorld imported production orders',()=>{
+ it('preserves Core bulk repeat receipts as batches rather than four independent bills',()=>{
+  for(const [source,recipe,item] of [
+   ['Make_PsychiteTeaBulk','make-psychite-tea-bulk','psychoid-leaves'],
+   ['Make_SmokeleafJointBulk','make-smokeleaf-joint-bulk','smokeleaf-leaves'],
+  ] as const){
+   expect(coreRecipe(source)).toBe(recipe);
+   const bill=newCookingBill(9,recipe);
+   configureImportedBill(bill,parseXml('<li><repeatMode>RepeatCount</repeatMode><repeatCount>7</repeatCount></li>'),source,new Map());
+   expect(bill).toMatchObject({mode:'times',target:7,filters:{[item]:true}});
+   expect(validBillSettings(bill,recipe,399)).toBe(true);
+   expect(validBillSettings(bill,recipe,398)).toBe(false);
+  }
+ });
  it('retains the Scribe zero for a completed repeat bill, worker assignment and exact radius',()=>{
   const bill=newCookingBill(8,'duster');
   const source=parseXml('<li><repeatMode>RepeatCount</repeatMode><pawnRestriction>Thing_Human41</pawnRestriction><allowedSkillRange>5~12</allowedSkillRange><ingredientSearchRadius>26.5</ingredientSearchRadius><suspended>True</suspended><storeMode>DropOnFloor</storeMode><ingredientFilter><allowedDefs><li>Cloth</li><li>WoolBison</li></allowedDefs></ingredientFilter><hpRange>0.6~1</hpRange><qualityRange>Good~Legendary</qualityRange><includeEquipped>True</includeEquipped></li>');

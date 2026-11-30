@@ -194,7 +194,7 @@ Le premier groupe d’écarts Core abordable était l’état des plantes de Tes
 
 ### Écarts restants par famille
 
-Chaque case donne les nombres adaptés/perdus après ce lot. La qualification de GeneratedSave est celle du mode test explicite.
+Chaque case donne les nombres adaptés/perdus après import12, au schéma 399. La qualification de GeneratedSave est celle du mode test explicite.
 
 | Famille | Yes | Test | GeneratedSave |
 |---|---:|---:|---:|
@@ -202,17 +202,17 @@ Chaque case donne les nombres adaptés/perdus après ce lot. La qualification de
 | Terrain | 0/0 | 0/0 | 3 072/0 |
 | Plantes | 388/0 | 0/0 | 0/0 |
 | Bâtiments | 15/16 | 6/0 | 27/24 |
-| Objets et piles | 12/4 | 1/2 | 38/150 |
-| Vêtements | 5/4 | 0/0 | 7/20 |
-| Armes | 6/1 | 0/0 | 11/24 |
+| Objets et piles | 12/4 | 1/2 | 38/114 |
+| Vêtements | 5/4 | 0/0 | 7/18 |
+| Armes | 6/1 | 0/0 | 11/22 |
 | Personnes | 0/1 | 0/0 | 0/0 |
-| État individuel | 29/0 | 4/0 | 30/20 |
+| État individuel | 29/0 | 4/0 | 30/0 |
 | Histoires personnelles | 9/1 | 0/0 | 9/3 |
 | Santé | 13/8 | 1/0 | 6/11 |
-| Animaux | 97/97 | 24/0 | 0/2 |
+| Animaux | 25/14 | 3/0 | 0/2 |
 | Zones | 0/0 | 0/0 | 0/1 |
 | Recherche | 0/6 | 0/0 | 0/0 |
-| Production | 12/5 | 0/0 | 71/58 |
+| Production | 12/5 | 0/0 | 73/49 |
 | Tâches actives | 10/2 | 3/0 | 16/13 |
 | Réservations | 25/7 | 2/0 | 24/27 |
 | Social | 3/3 | 0/0 | 9/0 |
@@ -222,3 +222,47 @@ Chaque case donne les nombres adaptés/perdus après ce lot. La qualification de
 Le rendu emploie les jauges existantes et ne soumet aucun dessin supplémentaire. Les tirages de commerce et de butin se font à la création des stocks. Les crises échantillonnent les seuls dossiers de dépendance actifs à leurs échéances. Un effet de luciférium actif peut relire la projection médicale pendant le sommeil. La reprise botanique ne crée ni minuterie ni boucle. Elle ajoute une comparaison du compteur Core à l’échéance déjà indexée, soit environ 109 contrôles végétaux par tick local pour 21 828 plantes réparties sur 200 échéances. Le compteur initial sombre est stocké uniquement pour les plantes qui en ont besoin.
 
 Les trois témoins passent les contrats, 600 ticks, quatre publications et les deux relectures. Les empreintes des fichiers privés restent identiques. TypeScript et 91 tests ciblés passent. Les captures de la fiche Santé des Éclaircies dans `tmp/import11/sante` montrent 100 % puis 120 % de métabolisme dans Chrome/WebGPU, son et musique coupés. Trois échecs des suites anciennes `commercial-save-v193` et `mental-crises-presentation-v211` se reproduisent sur le commit de départ `44fa13ae`.
+
+## Reprise import12 · schéma 399
+
+Les 97 pertes animales de Yes se répartissaient entre la dernière saleté de terrain (72), les filiations avec un seul parent (10), le liquide amniotique porté (1), le dressage ou le suivi (11), les réglages d’enclos (2) et une activité d’accouplement (1). Les 97 adaptations concernaient 81 promenades, 14 gestations, un transport et un accouplement. Les dossiers de ponte et de récolte déjà représentés restent sur leurs propriétaires d’origine.
+
+`Pawn_FilthTracker` met à jour le dernier type marqué Terrain lors du ramassage. La mémoire et les traces portées ont désormais des états distincts pour la saleté animale et le sable. Le liquide amniotique devient une trace transportable et accompagne les naissances locales. La filiation accepte un parent seul, y compris chez les animaux transportés ou conservés hors carte. L’inspection affiche ce parent et rattache la fratrie sur un lien connu. `Hediff_Pregnant` conserve la sévérité en simple précision. Les gestations terrestres et en caravane poursuivent cette progression au rythme clinique local, pondéré par la faim. Le modèle conserve ses propres règles de placement de la portée et de cadence. Les fausses couches liées à la santé restent à raccorder.
+
+`Pawn_PathFollower` sérialise la prochaine case et les deux coûts de déplacement, puis recherche à nouveau le chemin. Le pas entamé est repris quand la première case du trajet recalculé et le coût admis concordent. Les autres promenades gardent leur destination. Restent 23 promenades, un transport et un accouplement adaptés ainsi que le dressage de sauvetage et de libération, le suivi du maître, deux réglages d’enclos et un accouplement perdu.
+
+### Objets, armes et vêtements du témoin GeneratedSave
+
+| Définitions principales | Pertes source | Cause et résultat |
+|---|---:|---|
+| `Filth_Sand` | 36 | Trace au sol absente. Terrain sableux producteur, ramassage, dépôt, nettoyage, beauté et résistance à la pluie raccordés. |
+| `Neurotrainer_*` | 24 | Douze formations, deux objets par compétence. Leur activation et l’attribution d’XP restent absentes. |
+| `EggChicken*`, `EggGoose*` | 12 | Quatre formes, trois piles chacune. Il manque leurs espèces et leurs éclosions natives. |
+| `PsychicAnimalPulser` et `PsychicSoothePulser` | 5 + 3 | L’activation de ces objets uniques reste à raccorder. |
+| Autres objets | 70 | Obus spéciaux, défenses d’éléphant, objets uniques, organes, implants, ressources et capsules. Les usages manquants demandent leurs règles Core et la vérification des prérequis DLC. |
+| `Pila` | 2 | Arme absente. Jet perforant, outils de mêlée, valeur, fabrication et port raccordés. |
+| Autres armes | 22 | Onze définitions par paires. Grenades EMP, explosives et incendiaires, lanceurs fumigène et incendiaire, fusil et lance à charge, hache de brèche, deux lance-roquettes et minigun. Les projectiles, effets et recettes restent à raccorder. |
+| `Apparel_HatHood` | 2 | Vêtement absent. Couverture, étoffes, isolation, fabrication et impact social de +20 points raccordés. |
+| Autres vêtements | 18 | Neuf définitions par paires. Robe, masque et voile de guerre, coiffe tribale, casque en feuille d’aluminium, ceinture fumigène, sac antimousse et deux lances psychiques. Les pouvoirs portés restent à raccorder pour les objets concernés. |
+
+Les 70 autres objets se décomposent en dix définitions à trois piles (`Shell_EMP`, `Shell_Smoke`, `Shell_Firefoam`, `Shell_AntigrainWarhead`, `ReinforcedBarrel`, `MechSerumHealer`, `MechSerumResurrector`, `TechprofSubpersonaCore`, `ElephantTusk`, `Skull)) et vingt à deux piles. Ces dernières sont les trois membres archotech, `DeathAcidifier`, `SimpleProstheticHeart`, `CochlearImplant`, `PowerClaw`, `Joywire`, `Painstopper`, les quatre organes `Heart`, `Lung`, `Kidney`, `Liver`, les deux cibles orbitales, `TornadoGenerator`, `ActiveDropPodMechanoid`, `Leather_Human`, `Meat_Human` et `Meat_Alphabeaver`. Les manques portent sur les effets et recettes des munitions, le retrait ou la pose d’organes, les activations d’artefacts, le propriétaire de capsule et les chaînes de ressources. Aucun contenu de DLC n’a été ajouté.
+
+### Production
+
+Le générateur de recettes Core applique `bulkRecipeCount` aux ingrédients, au travail et au nombre de produits. Les deux factures en lots de fumefeuille et de thé de psychite gardent le nombre de lots saisi. Chaque lot consomme 16 feuilles pour quatre doses. Le thé reste soumis à sa recherche, à la cuisine de niveau 2 et à un foyer ou une cuisinière. Les joints se roulent à l’établi de fortune ou au laboratoire. Les factures du pila et de la capuche passent aussi par leurs postes natifs. Les principales adaptations restantes proviennent des définitions absentes des filtres d’ingrédients. Les recettes de massue, d’équipement tribal et de destruction sélective figurent parmi les prochaines pertes.
+
+Les changements de rendu réemploient les cases de l’atlas et les modèles résidents. Les traces visibles ajoutent leurs instances habituelles et utilisent le même lot GPU. Les filiations sont projetées à l’ouverture de l’inspecteur. Le ramassage conserve son tirage existant et actualise la mémoire uniquement sur la branche des traces admissibles. Le contrôle d’un pas importé réutilise le trajet déjà calculé. La gestation ajoute quelques opérations en simple précision par mère active et par tick local. Une facture en lot utilise un seul passage de fabrication pour quatre produits. Aucune passe par image n’est ajoutée.
+
+Les crises de sevrage hors carte et chez les non-colons restent ouvertes. Le transport de l’état mental et son traitement comportemental doivent y être raccordés ensemble.
+
+| Qualification | Repris/adaptés/perdus avant | Repris/adaptés/perdus après |
+|---|---:|---:|
+| Yes · animaux | 521/97/97 | 676/25/14 |
+| Test · animaux | 138/24/0 | 159/3/0 |
+| GeneratedSave · objets et piles | 5 263/38/150 | 5 299/38/114 |
+| GeneratedSave · armes | 34/11/24 | 36/11/22 |
+| GeneratedSave · vêtements | 112/7/20 | 114/7/18 |
+| GeneratedSave · production | 90/71/58 | 97/73/49 |
+| GeneratedSave · état individuel | 198/30/20 | 218/30/0 |
+
+Les témoins passent chacun 600 ticks, quatre publications et deux relectures, avec empreintes source intactes. Le contrat de GeneratedSave compte 80 factures verrouillées au lieu de 77, confirmé par une deuxième qualification courte. Les trois nouvelles factures de thé exigent la recherche prévue. Le schéma 398 est validé avant la migration par numéro seul, avec un test qui refuse les objets futurs. Le typage passe. Les tests natifs vérifient le port de la capuche, le pila, le sable et les deux lots de quatre. Deux assertions historiques restent rouges dans les suites d’import ciblées, sur une sauvegarde reconstruite au schéma 390 et sur `Make_BionicLeg` déjà inscrit au catalogue dans la base. Les captures des Éclaircies montrent la capuche portée et le dépôt de sable dans `tmp/import12/captures`, sous Chrome/WebGPU, son et musique coupés.

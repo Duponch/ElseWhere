@@ -62,6 +62,7 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_SimpleProstheticArm:'make-prosthetic-arm',Make_SimpleProstheticLeg:'make-prosthetic-leg',Make_BionicLeg:'make-bionic-leg',Make_BionicEye:'make-bionic-eye',Make_BionicHeart:'make-bionic-heart',Make_BionicArm:'make-bionic-arm',Make_BionicSpine:'make-bionic-spine',Make_BionicStomach:'make-bionic-stomach',Make_BionicEar:'make-bionic-ear',Make_BionicJaw:'make-bionic-jaw',Make_BionicTongue:'make-bionic-tongue',
  Make_WakeUp:'make-wake-up',Make_WakeUpBulk:'make-wake-up-bulk',
  Make_SmokeleafJoint:'make-smokeleaf-joint',Make_PsychiteTea:'make-psychite-tea',
+ Make_SmokeleafJointBulk:'make-smokeleaf-joint-bulk',Make_PsychiteTeaBulk:'make-psychite-tea-bulk',
  Make_GoJuice:'make-go-juice',Make_Yayo:'make-yayo',Make_Flake:'make-flake',
  Make_GoJuiceBulk:'make-go-juice-bulk',Make_YayoBulk:'make-yayo-bulk',Make_FlakeBulk:'make-flake-bulk',
  Make_Penoxycyline:'make-penoxycyline',Make_PenoxycylineBulk:'make-penoxycyline-bulk',
