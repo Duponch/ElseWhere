@@ -1,4 +1,7 @@
 import {expect,test} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {applyCommand} from '../src/sim/engine.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {validDeepDrillingTransport} from '../src/sim/deep-drilling-save.ts';
 import {deepWorkSpot,deepWorkReason} from '../src/sim/deep-drilling-rules.ts';
@@ -10,6 +13,7 @@ import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 import {deepDrillingCamp} from './helpers/deep-drilling-v280.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 
 function camp(kind?:'drill'|'scan',working=false){
   const f=deepDrillingCamp(),w=f.world;
@@ -56,9 +60,11 @@ test('drilling and scanning retain their actual station claims at approach and w
 });
 
 test('214 migration is neutral and does not adopt reserves, machines, research, work, stock or RNG',()=>{
-  const w=medicalCamp();w.schemaVersion=214 as World['schemaVersion'];delete w.deepResources;
-  const before=structuredClone(w),loaded=deserializeWorld(JSON.stringify(w));
-  expect(loaded).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(w).toEqual(before);
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-deep-drilling-214.json.gz',import.meta.url))).toString();
+  const before=JSON.parse(raw),loaded=deserializeWorld(raw);
+  expect(before.schemaVersion).toBe(214);expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(loaded).toEqual(numberOnlyWorld(before));
+  expect(loaded.rng).toBe(before.rng);expect(loaded.stock).toEqual(before.stock);
   expect(Object.hasOwn(loaded,'deepResources')).toBe(false);expect(loaded.pawns.every(p=>!Object.hasOwn(p,'deepWork'))).toBe(true);
 });
 
@@ -160,9 +166,20 @@ test('a packed drill keeps its acquired work history, while a scanner cannot be 
 test('deep research prerequisites and acquired machines share file and Decoder gates',()=>{
   for(const mutate of [(w:World)=>{delete w.research!.microelectronics;},
     (w:World)=>{delete w.research!.deepDrilling;},
-    (w:World)=>{delete w.research!.groundScanner;},
     (w:World)=>{w.research!.deepDrilling!.points--;},
     (w:World)=>{w.research!.groundScanner!.completedAt=w.tick+1;}]){const {w}=camp();mutate(w);refused(w);}
+});
+
+test('the acquired scanner survives without unlocked construction, while its old schema and a new plan are refused',()=>{
+  const {w,scanner}=camp();delete w.research!.groundScanner;
+  expect(validDeepResearchTransport(w,387)).toBe(false);
+  expect(validDeepResearchTransport(w,SCHEMA_VERSION)).toBe(true);
+  const raw=serializeWorld(w);
+  expect(deserializeWorld(raw).structures.find(s=>s.id===scanner.id)).toEqual(scanner);
+  expect(checkpoint(w).status).toBe('applied');
+  const result=applyCommand(w,{type:'designate',kind:'ground-scanner',material:'steel',x:24,z:24});
+  expect(result).toMatchObject({ok:false});
+  expect(serializeWorld(w)).toBe(raw);
 });
 
 test('in-place reserve and sparse machine deltas preserve retained views and invalid adoption is atomic',()=>{
