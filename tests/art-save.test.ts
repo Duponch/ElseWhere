@@ -2,18 +2,22 @@ import {readFileSync} from 'node:fs';
 import {expect,test} from 'vitest';
 import {artWorkTotal} from '../src/sim/art-rules.ts';
 import {validArtWorkShape,validateArtWorks} from '../src/sim/art-work.ts';
-import {createWorld} from '../src/sim/engine.ts';
 import {refreshStock} from '../src/sim/materials.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import type {World} from '../src/sim/types.ts';
-import {SCHEMA_VERSION} from '../src/sim/types.ts';
-import {withMigratedV90} from './scenarios/legacy-skills.ts';
+import {miningCamp} from './scenarios/mining.ts';
+
+const oldRooms=():World=>JSON.parse(readFileSync('public/test-saves/v103/salles.json','utf8'));
 
 test('the immutable V103 room demo migrates only its schema and disabled Art priority',()=>{
-  const raw=JSON.parse(readFileSync('public/test-saves/v103/salles.json','utf8'));
+  const raw=oldRooms();
   expect(raw.schemaVersion).toBe(103);
   const migrated=deserializeWorld(JSON.stringify(raw));
-  expect(migrated).toEqual(withMigratedV90({...structuredClone(raw),schemaVersion:SCHEMA_VERSION}));
+  const next=structuredClone(raw);
+  (next as {schemaVersion:number}).schemaVersion=104;
+  for(const pawn of next.pawns)pawn.priorities.art=0;
+  expect(migrated).toEqual(deserializeWorld(JSON.stringify(next)));
+  expect(migrated.pawns.every(p=>p.priorities.art===0)).toBe(true);
   expect(validateWorld(migrated)).toEqual([]);
   for(const edit of [
     (v:any)=>v.pawns[0].priorities.art=1,
@@ -26,8 +30,7 @@ test('the immutable V103 room demo migrates only its schema and disabled Art pri
 });
 
 function prepared():World {
-  const world=createWorld(42,32,32);
-  world.tick=2000;world.tiles=world.tiles.map(()=>({terrain:'grass'}));
+  const world=miningCamp();
   world.resources=[];world.jobs=[];world.structures=[];world.piles=[];world.packed=[];world.stockpiles=[];
   world.pawns=world.pawns.slice(0,1);
   const authorId=world.pawns[0]!.id;
@@ -63,7 +66,10 @@ test('V104 rejects malformed work, ownership and packed artwork without repairin
     const bad=structuredClone(good);edit(bad);
     expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
   }
-  const future=structuredClone(good);future.schemaVersion=103 as World['schemaVersion'];
-  delete (future.pawns[0]!.priorities as Partial<typeof future.pawns[0]['priorities']>).art;
+  const future=oldRooms();
+  const work=structuredClone(good.piles[0]!);
+  work.id=future.nextId++;
+  work.artWork!.authorId=future.pawns[0]!.id;
+  future.piles.push(work);
   expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/version 103/);
 });
