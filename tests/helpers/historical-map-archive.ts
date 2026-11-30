@@ -37,7 +37,7 @@ export function historicalMapArchiveAt(path:string,version:266|270|272):World {
  return world;
 }
 
-export function historicalSmallMapsAt(version:266|270|272):World {
+export function historicalSmallMapsAt(version:266|270|272|279):World {
  const world:World=JSON.parse(readFileSync(new URL('../fixtures/group-freight-v401-prepared253.json',import.meta.url),'utf8'));
  if(Number(world.schemaVersion)!==253||!world.secondarySite)throw Error('Expected the original two-map witness');
  Object.assign(world,{schemaVersion:255});migrateWorldRegistry(world);
