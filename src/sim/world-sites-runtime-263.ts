@@ -10,7 +10,8 @@ import {newQuestCalendar263,advanceQuestPopulation263,advanceWorldQuestCalendar2
 import {preparePeaceTalksBirth293} from './peace-talks-producer-293.ts';
 import {prepareTradeRequestBirth284} from './trade-request-producer-284.ts';
 import {logTradeRequest284} from './trade-request-runtime-284.ts';
-import {prepareItemStashBirth263} from './world-site-producer-263.ts';
+import {prepareBanditCamp411} from './bandit-camp-411.ts';
+import {prepareItemStashBirth263,siteTile263} from './world-site-producer-263.ts';
 import {expireWorldSites263} from './world-site-holder-263.ts';
 import type {World} from './types.ts';
 import type {CampaignState} from './world-map-state.ts';
@@ -29,7 +30,7 @@ export function advanceWorldSites263(root:CampaignState):void {
  // An absent valuation is a refused opportunity, never assumed free wealth.
  const wealth=home?.economy?.wealth.knownStorytellerWealth??0,adaptation=home?.economy?.adaptationDays??0;
  const points=home?computeThreatPoints({knownWealth:wealth,freeColonists:people.length,colonistHealthSum:people.reduce((sum,p)=>sum+(p.health?summaryHealthPercent(p.health):1),0),elapsedDays:root.tick/6000,adaptationDays:adaptation,seedBucket:Math.floor(root.tick/250),difficulty:threatModifiers382(root)}).points:0;
- const selected=advanceWorldQuestCalendar263(calendar,core,{acceptAtHit329:Number(root.schemaVersion)>=329,points,progress:people.length+wealth*.0001,adjustedPopulation:people.length,hasFreeColonist:people.length>0,hasHomeMap:!!home,tradeRequests284:isSchema284OrLater(root.schemaVersion)&&!!root.tradeRequests284&&core>root.tradeRequests284.adoptedAtCore,peaceTalks293:(Number(root.schemaVersion)===293||(Number(root.schemaVersion)===294||(Number(root.schemaVersion)===295||(Number(root.schemaVersion)===296||isCorePhysicalSchema297(Number(root.schemaVersion))))))});
+ const selected=advanceWorldQuestCalendar263(calendar,core,{acceptAtHit329:Number(root.schemaVersion)>=329,banditCamp411:root.schemaVersion>=411,points,progress:people.length+wealth*.0001,adjustedPopulation:people.length,hasFreeColonist:people.length>0,hasHomeMap:!!home,tradeRequests284:isSchema284OrLater(root.schemaVersion)&&!!root.tradeRequests284&&core>root.tradeRequests284.adoptedAtCore,peaceTalks293:(Number(root.schemaVersion)===293||(Number(root.schemaVersion)===294||(Number(root.schemaVersion)===295||(Number(root.schemaVersion)===296||isCorePhysicalSchema297(Number(root.schemaVersion))))))});
  if(selected==='peace-talks'){
   const offer=preparePeaceTalksBirth293(root);if(!offer.ok)return;offer.commit();notifyPeaceTalksBorn293(calendar);
   root.worldGroups.events.push({tick:root.tick,type:'command',message:'Une faction propose des pourparlers. Consultez Quêtes et envoyez une caravane au lieu indiqué.'});if(root.worldGroups.events.length>80)root.worldGroups.events.splice(0,root.worldGroups.events.length-80);
@@ -39,6 +40,13 @@ export function advanceWorldSites263(root:CampaignState):void {
   const offer=prepareTradeRequestBirth284(root);if(!offer.ok)return;offer.commit();notifyTradeRequestBorn284(calendar);
   logTradeRequest284(root,`Une demande commerciale de ${offer.request.settlementName} est disponible dans Quêtes.`);
   sendLetter352(root as World,{cls:'new-quest',title:`Demande commerciale : ${offer.request.settlementName}`,text:`${offer.request.settlementName} cherche des marchandises et promet une récompense. Le dossier, la quantité et le délai sont dans Quêtes.`,offer:{kind:'trade-request',id:offer.request.id}});return;
+ }
+ if(selected==='bandit-camp'){
+  const offer=prepareBanditCamp411(root,points,(tile,draw)=>siteTile263(root,tile,draw));
+  if(!offer)return;
+  offer.commit();calendar.siteOffers++;calendar.recent.unshift('bandit-camp');if(calendar.recent.length>5)calendar.recent.length=5;
+  sendLetter352(root as World,{cls:'new-quest',title:'Camp de bandits',text:'Une faction demande de neutraliser un camp hostile. La récompense sera livrée à la colonie après la défaite du camp.'});
+  return;
  }
  if(selected!=='item-stash')return;
  const birth=prepareItemStashBirth263(root,points);if(!birth.ok)return;birth.commit();notifyItemStashBorn263(calendar);

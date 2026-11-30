@@ -23,6 +23,7 @@ export type ItemStashThreat263={kind:'none'}
 export interface ItemStash263 extends WorldSiteHeader263 {
  kind:'item-stash';expiresAtCore:number|null;heldAtCore:number;items:MaterialPile[];
  aiCoreInformation298?:AiCoreInformationReceipt298;
+ bandit411?:import('./bandit-camp-411.ts').BanditCamp411;
  threat:ItemStashThreat263;closed?:ClosedWorldSite263;
 }
 export interface DestroyedSettlement263 extends WorldSiteHeader263 {kind:'destroyed-settlement';factionId:number;sourceSettlementId:number}

@@ -1,3 +1,4 @@
+import {advanceBanditCamp411,retireBanditPacks411} from './bandit-camp-411.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -28,7 +29,7 @@ export function prepareItemStashTransfer263(root:CampaignState,source:ItemStash2
  // retain their literal path; the complete generation/RAW namespace stays required.
  if(paidCurrent&&!plainWorldPawnData256(source))return null;
  const registry=root.worldSites263,entries=registry?.entries,items=source.items,originals=items.slice(),piles=map.piles,localItems=piles.slice();
- if(!isSchema263OrLater(Number(root.schemaVersion))||!isSchema263OrLater(Number(map.schemaVersion))||!registry||!entries?.includes(source)||source.closed||source.mapId!==null||source.expiresAtCore===null||source.expiresAtCore<=atCore||!items.length||map.tick!==root.tick||!Number.isSafeInteger(mapId)||mapId<0)return null;
+ if(!isSchema263OrLater(Number(root.schemaVersion))||!isSchema263OrLater(Number(map.schemaVersion))||!registry||!entries?.includes(source)||source.closed||source.mapId!==null||source.expiresAtCore===null||source.expiresAtCore<=atCore||!items.length&&!source.bandit411||map.tick!==root.tick||!Number.isSafeInteger(mapId)||mapId<0)return null;
  if(originals.some(p=>p.owner.type!=='world-site263'||p.owner.siteId!==source.id))return null;
  const capturedNextId=root.nextId;
  // Local PILE collision check, not a replacement for campaign identity admission.
@@ -43,14 +44,14 @@ export function prepareItemStashTransfer263(root:CampaignState,source:ItemStash2
  for(let z=storage.minZ+1;z<storage.maxZ;z++)for(let x=storage.minX+1;x<storage.maxX;x++){
   const cell=z*map.width+x;if(x>=0&&z>=0&&x<map.width&&z<map.height&&physical.standable(cell)&&!physical.edifice(cell)&&!piles.some(p=>p.owner.type==='ground'&&p.owner.x===x&&p.owner.z===z)&&!map.resources.some(r=>r.x===x&&r.z===z))cells.push(cell);
  }
- if(cells.length<items.length)return null;
- const placements=originals.map((pile,i)=>({pile,...paidCurrent&&pile.id===paid!.coreId?{forbidden:true as const}:{},owner:{type:'ground' as const,x:cells[i]!%map.width,z:Math.floor(cells[i]!/map.width)},...pile.rot?{rot:{progress:rotAge(pile,source.heldAtCore/10),atTick:map.tick}}:{}}));
+ if(!source.bandit411&&cells.length<items.length)return null;
+ const placements=(source.bandit411?[]:originals).map((pile,i)=>({pile,...paidCurrent&&pile.id===paid!.coreId?{forbidden:true as const}:{},owner:{type:'ground' as const,x:cells[i]!%map.width,z:Math.floor(cells[i]!/map.width)},...pile.rot?{rot:{progress:rotAge(pile,source.heldAtCore/10),atTick:map.tick}}:{}}));
  const owners=originals.map(p=>p.owner),rots=originals.map(p=>p.rot),before=JSON.stringify(source),tick=root.tick;
  const recipients=()=>['items','mapId','expiresAtCore'].every(k=>writable(source,k))&&arrayWritable(piles)&&originals.every(p=>writable(p,'owner')&&(!p.rot||writable(p,'rot'))&&(!paidCurrent||p.id!==paid!.coreId||writable(p,'forbidden')));
  let used=false;
  const current=()=>!used&&(!paidCurrent||frontierCore297(root)===atCore)&&plainWorldPawnData256(source)&&root.tick===tick&&root.worldSites263===registry&&registry.entries===entries&&entries.includes(source)&&source.items===items&&items.length===originals.length&&items.every((p,i)=>p===originals[i]&&p.owner===owners[i]&&p.rot===rots[i])&&JSON.stringify(source)===before&&map.piles===piles&&piles.length===localItems.length&&piles.every((p,i)=>p===localItems[i])&&paidOriginalCurrent()&&recipients();
  if(!current())return null;
- return {current,commit(){if(!current())throw Error('Actual Site holder changed before its atomic map transfer');used=true;for(const p of placements){assignPileOwner(p.pile,p.owner);if(p.forbidden)markPileContentWrite379(p.pile).forbidden=true;if(p.rot)p.pile.rot=p.rot;}appendPileEntries(piles,...originals);source.items=[];source.mapId=mapId;source.expiresAtCore=null;}};
+ return {current,commit(){if(!current())throw Error('Actual Site holder changed before its atomic map transfer');used=true;for(const p of placements){assignPileOwner(p.pile,p.owner);if(p.forbidden)markPileContentWrite379(p.pile).forbidden=true;if(p.rot)p.pile.rot=p.rot;}if(!source.bandit411){appendPileEntries(piles,...originals);source.items=[];}source.mapId=mapId;source.expiresAtCore=null;}};
 }
 /** TimeoutComp's object destruction is prohibited while a Map exists. The
  * closed receipt owns only scalar lost identities; no hidden physical stock.
@@ -58,7 +59,10 @@ export function prepareItemStashTransfer263(root:CampaignState,source:ItemStash2
 export function expireWorldSites263(root:CampaignState):void {
  if(!isSchema263OrLater(Number(root.schemaVersion)))return;
  const registry=root.worldSites263;if(!registry)return;const atCore=root.tick*10;
- for(const entry of registry.entries){if(entry.kind!=='item-stash'||entry.closed||entry.mapId!==null||entry.expiresAtCore===null||entry.expiresAtCore>atCore)continue;
+ for(const entry of registry.entries){
+  if(entry.kind==='item-stash'&&entry.bandit411)advanceBanditCamp411(root,entry);
+  if(entry.kind!=='item-stash'||entry.closed||entry.mapId!==null||entry.expiresAtCore===null||entry.expiresAtCore>atCore)continue;
+  retireBanditPacks411(entry);
   entry.closed={atCore,reason:'expired',lost:entry.items.map(p=>({id:p.id,item:p.item,quantity:p.quantity}))};entry.items=[];
  }
 }

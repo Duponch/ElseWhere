@@ -1,3 +1,4 @@
+import {validatePackedFurnitureRecords} from './furniture-transfer-save.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {validAiCoreInformationReceipt298} from './faction-comms-save-298.ts';
@@ -25,7 +26,7 @@ function calendar(value:unknown,core:number,nextId:number,version:number):value 
  return s.revision===1&&int(s.adoptedAtCore,0,core)&&s.adoptedAtCore%10===0&&int(s.nextCheckCore,core+1)&&s.nextCheckCore%1000===0&&s.nextCheckCore<=Math.floor(core/1000)*1000+1000&&int(s.cycle,0,Math.floor(core/600000))
   &&(s.pendingCore===null||int(s.pendingCore,core+1,(Number(s.cycle)+1)*600000-1)&&s.pendingCore%1000===0)
   &&int(s.previousHitInterval,-1000000,Math.floor(core/1000))&&int(s.rng,1,0xffffffff)&&int(s.opportunities)&&int(s.siteOffers,0,s.opportunities)
-  &&Array.isArray(s.recent)&&s.recent.length<=5&&s.recent.length===Math.min(5,s.siteOffers)&&s.recent.every(x=>x==='item-stash'||isSchema284OrLater(version)&&x==='trade-request'||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))&&x==='peace-talks')
+  &&Array.isArray(s.recent)&&s.recent.length<=5&&s.recent.length===Math.min(5,s.siteOffers)&&s.recent.every(x=>x==='item-stash'||version>=411&&x==='bandit-camp'||isSchema284OrLater(version)&&x==='trade-request'||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))&&x==='peace-talks')
   &&typeof s.populationAdaptationDays==='number'&&Number.isFinite(s.populationAdaptationDays)&&s.populationAdaptationDays>=0&&Number.isInteger(s.populationAdaptationDays*2)
   &&int(s.populationAtCore,s.adoptedAtCore,core)&&s.populationAtCore%10===0&&Array.isArray(s.knownColonistIds)&&s.knownColonistIds.length<=4096&&s.knownColonistIds.every(id=>int(id,1,nextId-1))&&new Set(s.knownColonistIds).size===s.knownColonistIds.length;
 }
@@ -42,7 +43,7 @@ export function validateWorldSites263(value:unknown,root:WorldSitesValidationCon
  if(!factions||!root.planet)return ['Site authority requires the actual faction and planet registries.'];
  for(const raw of sites.entries){
   const paid=record(raw)&&'aiCoreInformation298'in raw;
-  if(!record(raw)||!keys(raw,['id','tile','factionId','createdAtCore','mapId','kind'],['enterCooldownUntilCore','sourceSettlementId','expiresAtCore','heldAtCore','items','threat','closed','questTag','aiCoreInformation298'])||!int(raw.id,1,sites.nextId-1)||ids.has(raw.id)||!int(raw.tile,0,planetTileCount(root.planet)-1)||!int(raw.createdAtCore,0,core)||raw.createdAtCore%10&&!paid||raw.factionId!==null&&(!int(raw.factionId,1)||!factions.factions.some(f=>f.id===raw.factionId))||raw.mapId!==null&&!int(raw.mapId)||Object.hasOwn(raw,'enterCooldownUntilCore')&&!int(raw.enterCooldownUntilCore,0))return ['Invalid263 world Site header.'];
+  if(!record(raw)||!keys(raw,['id','tile','factionId','createdAtCore','mapId','kind'],['enterCooldownUntilCore','sourceSettlementId','expiresAtCore','heldAtCore','items','threat','closed','questTag','aiCoreInformation298','bandit411'])||!int(raw.id,1,sites.nextId-1)||ids.has(raw.id)||!int(raw.tile,0,planetTileCount(root.planet)-1)||!int(raw.createdAtCore,0,core)||raw.createdAtCore%10&&!paid||raw.factionId!==null&&(!int(raw.factionId,1)||!factions.factions.some(f=>f.id===raw.factionId))||raw.mapId!==null&&!int(raw.mapId)||Object.hasOwn(raw,'enterCooldownUntilCore')&&!int(raw.enterCooldownUntilCore,0))return ['Invalid263 world Site header.'];
   if(paid&&(raw.kind!=='item-stash'||!validAiCoreInformationReceipt298(raw,root.schemaVersion,root.nextId,root.tick,core)))return ['Invalid paid AI information receipt.'];
   ids.add(raw.id);
   if(raw.kind==='peace-talks'){
@@ -51,7 +52,7 @@ export function validateWorldSites263(value:unknown,root:WorldSitesValidationCon
   }else if(raw.kind==='destroyed-settlement'){
    if(!keys(raw,['id','tile','factionId','createdAtCore','mapId','kind','sourceSettlementId'],['enterCooldownUntilCore'])||!int(raw.factionId,1)||!int(raw.sourceSettlementId,1)||factions.settlements.some(s=>s.id===raw.sourceSettlementId))return ['Invalid destroyed foreign settlement.'];
   }else if(raw.kind==='item-stash'){
-   if(!keys(raw,['id','tile','factionId','createdAtCore','mapId','kind','expiresAtCore','heldAtCore','items','threat'],['enterCooldownUntilCore','closed','aiCoreInformation298'])||raw.expiresAtCore!==null&&!int(raw.expiresAtCore,Number(raw.createdAtCore)+1)||!int(raw.heldAtCore,Number(raw.createdAtCore),core)||raw.heldAtCore%10&&!paid||!Array.isArray(raw.items)||raw.items.length>64||!record(raw.threat))return ['Invalid ItemStash holder.'];
+   if(!keys(raw,['id','tile','factionId','createdAtCore','mapId','kind','expiresAtCore','heldAtCore','items','threat'],['enterCooldownUntilCore','closed','aiCoreInformation298','bandit411'])||raw.expiresAtCore!==null&&!int(raw.expiresAtCore,Number(raw.createdAtCore)+1)||!int(raw.heldAtCore,Number(raw.createdAtCore),core)||raw.heldAtCore%10&&!paid||!Array.isArray(raw.items)||raw.items.length>64||!record(raw.threat))return ['Invalid ItemStash holder.'];
    if(paid){const receipt=raw.aiCoreInformation298 as unknown as import('./faction-comms-state-298.ts').AiCoreInformationReceipt298;
     if(raw.heldAtCore!==raw.createdAtCore||raw.mapId===null&&!Object.hasOwn(raw,'closed')&&(raw.items.length!==1||!record(raw.items[0])||raw.items[0].id!==receipt.coreId||raw.items[0].item!=='ai-core'||raw.items[0].kind!=='ai-core'||raw.items[0].quantity!==1))return ['Paid unvisited Site must own its single actual AI original.'];
    }
@@ -65,7 +66,21 @@ export function validateWorldSites263(value:unknown,root:WorldSitesValidationCon
     if(threat.kind==='turrets'&&!factions.factions.some(f=>f.id===threatFactionId&&WORLD_FACTION_TECH_LEVEL_259[f.def]>=4))return ['ItemStash turrets require their actual industrial faction.'];
     if(typeof threat.points!=='number'||!Number.isFinite(threat.points)||threat.points<0||threat.points>10000)return ['Invalid ItemStash threat points.'];
    }
-   if(raw.mapId!==null&&(raw.items.length||raw.expiresAtCore!==null))return ['A generated Site cannot also own unspawned contents or timeout.'];
+   const bandit=raw.bandit411;
+   if(Object.hasOwn(raw,'bandit411')&&(root.schemaVersion<411||paid||!record(bandit)
+    ||!keys(bandit,['requesterId','rewardMapId'],['paidAtCore','packedRewards','lostPackedIds'])||threat.kind!=='outpost'
+    ||bandit.requesterId!==null&&!factions.factions.some(f=>f.id===bandit.requesterId)||!int(bandit.rewardMapId,0)
+    ||Object.hasOwn(bandit,'paidAtCore')&&(!int(bandit.paidAtCore,Number(raw.createdAtCore),core)||raw.items.length)))return ['Invalid bandit camp commission.'];
+   if(record(bandit)&&Object.hasOwn(bandit,'packedRewards')){
+    const packs=bandit.packedRewards,context={width:1,height:1,tick:Math.floor(Number(raw.heldAtCore)/10),nextId:root.nextId};
+    const ids=new Set<number>();
+    if(raw.closed||bandit.paidAtCore!==undefined||!Array.isArray(packs)||!packs.length||packs.length>64
+      ||packs.some((p:unknown)=>!record(p)||!record(p.owner)||p.owner.type!=='ground')
+      ||validatePackedFurnitureRecords(packs,context,root.schemaVersion,ids).length)return ['Invalid packed camp reward.'];
+    for(const id of ids){if(globalIds.has(id))return ['Duplicate packed camp reward.'];globalIds.add(id);}
+   }
+   if(record(bandit)&&Object.hasOwn(bandit,'lostPackedIds')&&(!raw.closed||!Array.isArray(bandit.lostPackedIds)||!bandit.lostPackedIds.length||bandit.lostPackedIds.length>64||new Set(bandit.lostPackedIds).size!==bandit.lostPackedIds.length||bandit.lostPackedIds.some(id=>!int(id,1,root.nextId-1))))return ['Invalid retired packed camp rewards.'];
+   if(raw.mapId!==null&&(!bandit&&raw.items.length||raw.expiresAtCore!==null))return ['A generated Site cannot also own unspawned contents or timeout.'];
    if(Object.hasOwn(raw,'closed')){
     const closed=raw.closed;if(!record(closed)||!keys(closed,['atCore','reason','lost'])||!int(closed.atCore,Number(raw.createdAtCore),core)||closed.atCore%10||!['expired','map-removed'].includes(String(closed.reason))||!Array.isArray(closed.lost)||raw.items.length||raw.mapId!==null)return ['Invalid retired Site receipt.'];
     const lost=new Set<number>();for(const p of closed.lost){if(!record(p)||!keys(p,['id','item','quantity'])||!int(p.id,1,root.nextId-1)||lost.has(p.id)||typeof p.item!=='string'||!Object.hasOwn(ITEM_DEFINITIONS,p.item)||!int(p.quantity,1,ITEM_DEFINITIONS[p.item as keyof typeof ITEM_DEFINITIONS].stackLimit))return ['Invalid retired Site Thing receipt.'];lost.add(p.id);}

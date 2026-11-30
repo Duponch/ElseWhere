@@ -1,3 +1,4 @@
+import {retireBanditPacks411} from './bandit-camp-411.ts';
 import {isSchema274OrLater} from './schema-compatibility-257.ts';
 import {noteTradeRequestDestinationLost284} from './trade-request-runtime-284.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
@@ -22,7 +23,7 @@ export function prepareWorldTargetMapRemoval263(root:CampaignState,map:WorldMapR
   // The enclosing synchronous transaction already admitted current() before
   // moving any original. This tail cannot refuse after WorldPawns publication.
   if(settlement){const retained=new Set((root.worldPawns?.owners??[]).filter(r=>r.kind==='human'&&r.factionId===settlement.factionId).map(r=>r.actor.id));settlement.attack263={...attack!,mapId:null,cooldownUntilCore:core+60000,inhabitantIds:attack!.inhabitantIds.filter(id=>retained.has(id))};}
-  else if(site?.kind==='item-stash'){site.mapId=null;site.items=[];site.closed={atCore:core,reason:'map-removed',lost:[]};}
+  else if(site?.kind==='item-stash'){retireBanditPacks411(site);site.mapId=null;site.closed={atCore:core,reason:'map-removed',lost:site.items.map(p=>({id:p.id,item:p.item,quantity:p.quantity}))};site.items=[];}
   else registry.entries=entries.filter(s=>s!==site);
  }};
 }

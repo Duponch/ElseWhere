@@ -970,6 +970,14 @@ function questsPanel(state:NativeUiState):NativePage {
  }
  for(const site of source.worldSites263?.entries??[]){
   if(site.kind==='peace-talks'){const facts=peaceTalksFacts293(source,site);add('peace-'+site.id,facts.active?'active':'history','Pourparlers diplomatiques',[{...row('peace-'+site.id,facts.title,facts.status,facts.destination+' '+facts.body,[narrativeButton('peace-'+site.id+'-world','Monde',()=>host?.panel('world'))]),presentation:'plain',compact:true}]);}
+  if(site.kind==='item-stash'&&site.bandit411){
+    const finished=site.bandit411.paidAtCore!==undefined,status=finished?'Récompense livrée':site.closed?'Commission close':site.mapId===null?'Camp à visiter':'Camp à neutraliser';
+    add('bandit-'+site.id,finished||site.closed?'history':'active','Commissions de factions',[
+      row('bandit-'+site.id,'Camp de bandits','Case '+site.tile+' · '+status,'La commission se termine après la défaite des défenseurs et des tourelles.'),
+      ...site.items.map(p=>narrativeFact('bandit-reward-'+p.id,ITEM_DEFINITIONS[p.item].label,String(p.quantity),'Paiement réservé')),
+      ...(site.bandit411.packedRewards??[]).map(p=>narrativeFact('bandit-reward-pack-'+p.building.id,'Mobilier emballé','1','Paiement réservé')),
+    ]);
+  }
   const paid=nativePaidAiSiteFacts298(site,effectiveCore297(source));if(paid&&site.kind==='item-stash')add('paid-ai-site-'+site.id,site.closed?'history':'active','Informations de sites acquises',[{...row('paid-ai-site-'+site.id,paid.title,'Case '+site.tile+' · '+paid.status,paid.deadline+'. '+paid.detail,[narrativeButton('paid-ai-site-'+site.id+'-world','Inspecter sur le globe',async()=>{await host?.panel('world');focusNativePaidAiSite298(site.id);})]),presentation:'plain',compact:true},narrativeFact('paid-ai-site-'+site.id+'-risk','Risque',paid.risk)]);
  }
  const questOutcome={Success:'Réussie',Fail:'Échouée',InvalidPreAcceptance:'Invalidée avant acceptation',Unknown:'Clôturée'} as const;

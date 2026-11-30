@@ -32,6 +32,28 @@ function addWorldObject(ctx:ImportContext,id:number,tile:number,contents:string,
 const medicine='<li Class="Medicine"><def>MedicineUltratech</def><id>MedicineUltratech99</id><health>60</health><stackCount>1</stackCount></li>';
 
 describe('RWS original world quest/site owners',()=>{
+ it('retains the BanditCamp outpost, source deadline and both loose and packed fees as escrow',()=>{
+  const ctx=context();addQuest(ctx,28,475,'OpportunitySite_BanditCamp');
+  const q=at(ctx.save.game,'questManager/quests')!.children.at(-1)!;
+  at(q,'parts')!.children.push(parseXml(`<li Class="QuestPart_DropPods"><items>
+   <li><def>Gold</def><id>Gold475</id><stackCount>73</stackCount></li>
+   <li Class="MinifiedThing"><def>MinifiedThing</def><id>Minified475</id><innerContainer><innerList>
+    <li Class="Building_Art"><def>SculptureSmall</def><id>Art475</id><stuff>Steel</stuff><quality>Normal</quality></li>
+   </innerList></innerContainer></li>
+  </items></li>`));
+  at(ctx.save.world!.node,'worldObjects/worldObjects')!.children.push(parseXml(`<li Class="Site"><def>Site</def><ID>475</ID><tile>9,0</tile>
+   <creationGameTicks>300000</creationGameTicks><faction>Faction_0</faction><requestingFaction>Faction_1</requestingFaction>
+   <parts><li><def>BanditCamp</def><parms><threatPoints>198.5</threatPoints></parms></li></parts></li>`));
+  importRwsWorldQuests(ctx);
+  const site=ctx.w.worldSites263!.entries[0];
+  if(site?.kind!=='item-stash')throw Error('Missing bandit camp');
+  expect(site).toMatchObject({tile:9,expiresAtCore:1680000,threat:{kind:'outpost',points:198.5,factionId:1},
+    bandit411:{requesterId:2,rewardMapId:0,packedRewards:[{building:{kind:'small-sculpture'},owner:{type:'ground',x:0,z:0}}]},
+    items:[{item:'gold',quantity:73,owner:{type:'world-site263',siteId:1}}]});
+  expect(site.bandit411?.packedRewards?.[0]?.building.id).toBe(ctx.thingIds.get('Art475'));
+  expect(ctx.w.packed).toEqual([]);
+  expect(validateWorldSites263(ctx.w.worldSites263,ctx.w,new Set(),ctx.w.tick*10)).toEqual([]);
+ });
  it('restores actual quest tile/expiry/frozen reward and keeps neutral diplomatic hysteresis',()=>{
   const ctx=context();addQuest(ctx,29,476);addWorldObject(ctx,476,9,medicine);
   importRwsWorldQuests(ctx);
@@ -48,8 +70,9 @@ describe('RWS original world quest/site owners',()=>{
   addQuest(ctx,27,476,'TradeRequest');
   const beforeIds=ctx.w.nextId;importRwsWorldQuests(ctx);
   expect(ctx.w.worldSites263!.entries).toEqual([]);expect(ctx.w.nextId).toBe(beforeIds);
-  expect(ctx.notes.summary('history').dropped).toBe(3);expect(ctx.notes.summary('world').dropped).toBe(1);
-  expect([...ctx.notes.tallies.get('history')!.values()].find(x=>x.def.startsWith('Quête 4'))?.note).toContain('aucun faux historique');
+  // Core keeps the quest's terminal outcome and dates after the site owner is gone.
+  expect(ctx.notes.summary('history').dropped).toBe(2);expect(ctx.notes.summary('world').dropped).toBe(1);
+  expect(ctx.w.history407?.quests408?.[0]).toMatchObject({outcome:'Success'});
  });
  it('rejects a cache with a missing content def without allocating or replacing it',()=>{
   const ctx=context();addQuest(ctx,1,2);addWorldObject(ctx,2,9,'<li><def>NonExistant</def><id>Missing</id><stackCount>2</stackCount></li>');

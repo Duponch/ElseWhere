@@ -20,7 +20,7 @@ import {coreRecipe} from '../src/import/rimworld/convert-production.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {advanceUntil} from './scenarios/machining-v101.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
-import type {Structure,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Structure,type World} from '../src/sim/types.ts';
 
 function camp(){
   const w=medicalCamp(1,60),p=w.pawns[0]!;
@@ -48,7 +48,7 @@ it('retains the real Core recipes and refuses future stock in a 403 envelope',()
   expect(validShellIngredients401('make-shell-emp',[{item:'steel',quantity:15},{item:'component',quantity:2}])).toBe(true);
   expect(validShellIngredients401('make-shell-smoke',[{item:'steel',quantity:25},{item:'chemfuel',quantity:1}])).toBe(false);
   const save=asOldSchema(serializeWorld(w),403);
-  expect(serializeWorld(deserializeWorld(save))).toBe(save.replace('"schemaVersion":403','"schemaVersion":408'));
+  expect(serializeWorld(deserializeWorld(save))).toBe(save.replace('"schemaVersion":403',`"schemaVersion":${SCHEMA_VERSION}`));
   addMaterial(w,'shell',1,{type:'ground',x:5,z:5},'shell-emp');
   expect(()=>deserializeWorld(asOldSchema(serializeWorld(w),403))).toThrow(/403/);
 });

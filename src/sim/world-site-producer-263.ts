@@ -13,7 +13,7 @@ import type {CampaignState} from './world-map-state.ts';
 import type {ItemStash263,ItemStashThreat263} from './world-sites-state-263.ts';
 /** Actual reachable surface distance7..27 from a real player home. One
  * uniform draw over candidates, no favorable retry or new geography seed. */
-function siteTile263(root:CampaignState,homeTile:number,draw:()=>number):number|undefined {
+export function siteTile263(root:CampaignState,homeTile:number,draw:()=>number):number|undefined {
  if(root.planet?.revision!==3)return;
  const surface=planetGeography256(root.planet).surface,tiles=surface.tiles,distances=new Int16Array(tiles.length).fill(-1),queue=[homeTile],candidates:number[]=[];
  const occupied=new Set([...(root.worldMaps?.sites??[]).map(s=>s.tile),...root.worldFactions!.settlements.map(s=>s.tile),...root.worldSites263!.entries.filter(s=>!('closed'in s)||!s.closed).map(s=>s.tile),...(root.worldMaps?.retired??[]).filter(s=>s.markerUntilCore!==undefined&&s.markerUntilCore>root.tick*10).map(s=>s.tile)]);

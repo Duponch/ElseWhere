@@ -8,7 +8,9 @@ import {at,items,num,text,type XmlNode} from './xml.ts';
 import {readThing,parseTile,type RwsThing} from './rws-save.ts';
 import {lookup,isDropped} from './mapping.ts';
 import {ITEM_MAP,APPAREL_MAP,WEAPON_MAP,QUALITY_MAP} from './map-items.ts';
-import {rwsItemCondition} from './convert-items.ts';
+import type {PackedFurniture} from '../../sim/furniture-rules.ts';
+import {isolated} from './import-world-people.ts';
+import {placeRwsPacked,rwsItemCondition} from './convert-items.ts';
 import {ITEM_DEFINITIONS,type ItemId} from '../../sim/items.ts';
 import {tradeRequestContent284,tradeRequestFamilyForItem284} from '../../sim/trade-request-content-284.ts';
 import {tradeRewardManifest284} from '../../sim/trade-request-holder-284.ts';
@@ -117,9 +119,9 @@ function threatFromParts(ctx:ImportContext,node:XmlNode,parts:readonly XmlNode[]
  if(points===undefined||!Number.isFinite(points)||points<0||points>10000)return;
  if(def==='AmbushEdge'||def==='AmbushHidden')return {factionId:null,threat:{kind:def==='AmbushEdge'?'ambush-edge':'ambush-hidden',points}};
  if(def==='Manhunters'||def==='SleepingMechanoids')return {factionId:null,threat:{kind:def==='Manhunters'?'manhunters':'sleeping-mechanoids',points}};
- if(def==='Outpost'||def==='Turrets'){
+ if(def==='Outpost'||def==='Turrets'||def==='BanditCamp'&&ctx.w.schemaVersion>=411){
   const source=text(node,'faction'),id=source?ctx.factionIds?.get(source):undefined;if(id===undefined)return;
-  return {factionId:id,threat:{kind:def==='Outpost'?'outpost':'turrets',factionId:id,points}};
+  return {factionId:id,threat:{kind:def==='Turrets'?'turrets':'outpost',factionId:id,points}};
  }
  return undefined;
 }
@@ -132,7 +134,8 @@ function expiration(q:XmlNode|undefined,node:XmlNode):number|undefined {
 
 function importSite(ctx:ImportContext,node:XmlNode,q:XmlNode|undefined):{site?:WorldSite263;reason?:string} {
  const {w}=ctx,registry=w.worldSites263!,def=text(node,'def'),parts=items(node,'parts'),stash=parts.find(p=>text(p,'def')==='ItemStash');
- if(def!=='PeaceTalks'&&(def!=='Site'||!stash))return {reason:`Type de site ${parts.map(p=>text(p,'def')).join('/')||def||'?'} sans propriétaire équivalent.`};
+ const bandit=w.schemaVersion>=411&&parts.some(p=>text(p,'def')==='BanditCamp');
+ if(def!=='PeaceTalks'&&(def!=='Site'||!stash&&!bandit))return {reason:`Type de site ${parts.map(p=>text(p,'def')).join('/')||def||'?'} sans propriétaire équivalent.`};
  const tile=parseTile(text(node,'tile')),createdRaw=num(node,'creationGameTicks'),expiryRaw=expiration(q,node);
  if(tile===undefined||!w.planet||tile>=planetTileCount(w.planet)||createdRaw===undefined)return {reason:'Case ou date de création source inconnue.'};
  if(w.worldMaps?.sites.some(s=>s.tile===tile)||w.worldFactions?.settlements.some(s=>s.tile===tile)||registry.entries.some(s=>s.tile===tile&&!('closed'in s&&s.closed)))return {reason:'La case appartient déjà à un autre propriétaire du monde.'};
@@ -146,18 +149,35 @@ function importSite(ctx:ImportContext,node:XmlNode,q:XmlNode|undefined):{site?:W
   return {site};
  }
  const threat=threatFromParts(ctx,node,parts);if(!threat)return {reason:'Composition de menace du site pas encore représentable.'};
- const originals=items(stash,'things/innerList').map(n=>readThing(n));
- if(!originals.length)return {reason:'Contenu physique de la cache non disponible.'};
+ const originals=(bandit?items(partOfClass(q,'QuestPart_DropPods'),'items'):items(stash,'things/innerList')).map(n=>readThing(n));
+ if(!bandit&&!originals.length)return {reason:'Contenu physique de la cache non disponible.'};
+ const absent:string[]=[],packed:PackedFurniture[]=[],packedOwners:ImportContext[]=[];
+ const packedIds=new Set<string>();
  const startId=w.nextId,piles:MaterialPile[]=[],links:{original:RwsThing;item:MaterialPile;note?:string}[]=[];
  for(const t of originals){
-  if(ctx.thingIds.has(t.id)||links.some(x=>x.original.id===t.id)){w.nextId=startId;return {reason:'Un objet de récompense appartient déjà à un autre propriétaire.'};}
-  const goods=draftGoods(ctx,{type:'world-site263',siteId:id},t);if(!goods||piles.length+goods.piles.length>64){w.nextId=startId;return {reason:`Contenu de cache ${t.def} (${t.stack}) non représentable, pas de récompense de substitution.`};}
+  if(ctx.thingIds.has(t.id)||packedIds.has(t.id)||links.some(x=>x.original.id===t.id)){w.nextId=startId;return {reason:'Un objet de récompense appartient déjà à un autre propriétaire.'};}
+  if(bandit&&t.def==='MinifiedThing'){
+   const pending=isolated(ctx),center={x:Math.floor(w.width/2),z:Math.floor(w.height/2)};
+   const pack=placeRwsPacked(pending,t,{type:'ground',...center});
+   if(!pack||[...pending.thingIds.keys()].some(ref=>ctx.thingIds.has(ref)||packedIds.has(ref)||links.some(l=>l.original.id===ref))){absent.push(t.def);continue;}
+   for(const ref of pending.thingIds.keys())packedIds.add(ref);
+   pack.owner={type:'ground',x:0,z:0};packed.push(pack);packedOwners.push(pending);w.nextId=pending.w.nextId;
+   continue;
+  }
+  const goods=draftGoods(ctx,{type:'world-site263',siteId:id},t);if(!goods||piles.length+goods.piles.length>64){if(bandit){absent.push(t.def);continue;}w.nextId=startId;return {reason:`Contenu de cache ${t.def} (${t.stack}) non représentable, pas de récompense de substitution.`};}
   w.nextId+=goods.piles.length;piles.push(...goods.piles);links.push({original:t,item:goods.piles[0]!,...goods.note?{note:goods.note}:{}});
  }
- const site:ItemStash263={kind:'item-stash',id,tile,...threat,createdAtCore,mapId:null,expiresAtCore,heldAtCore:w.tick*10,items:piles};
+ const site:ItemStash263={kind:'item-stash',id,tile,...threat,createdAtCore,mapId:null,expiresAtCore,heldAtCore:w.tick*10,items:piles,
+  ...bandit?{bandit411:{requesterId:ctx.factionIds?.get(text(node,'requestingFaction')??'')??null,rewardMapId:w.worldMaps?.rootMapId??0,...packed.length?{packedRewards:packed}:{}}}:{}};
  // Commit identity links only after the complete owner passes its validator.
  const candidate={...registry,nextId:id+1,entries:[...registry.entries,site]},errors=validateWorldSites263(candidate,w,new Set(),effectiveCore297(w));
  if(errors.length){w.nextId=startId;return {reason:`Validation du propriétaire du site : ${errors[0]}`};}
+ for(const pending of packedOwners){
+  for(const [ref,id] of pending.thingIds)ctx.thingIds.set(ref,id);
+  for(const row of pending.notes.tallies.get('items')?.values()??[])ctx.notes.def('items',row.def,row.status,row.to,row.note,row.count,row.origin);
+  ctx.notes.countBefore('items');ctx.notes.countAfter('items');
+ }
+ for(const def of absent)ctx.notes.def('items',`${def} (commission du camp)`, 'dropped',undefined,'Récompense du camp sans propriétaire compatible.');
  for(const {original,item,note} of links){ctx.thingIds.set(original.id,item.id);ctx.notes.countBefore('items');ctx.notes.countAfter('items');ctx.notes.def('items',`${original.def} (site)`,note?'adapted':'exact',item.item,note);}
  return {site};
 }

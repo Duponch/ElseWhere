@@ -1,3 +1,4 @@
+import {isSchema263OrLater} from './schema-compatibility-257.ts';
 import type { Structure,World } from './types.ts';
 import {isBarricadeMaterial382,barricadeStuff382,BARRICADE_382} from './barricade-382.ts';
 import {isBedrollTextile256,textileStructureMaxHp383} from './bedroll-textiles-256.ts';
@@ -11,7 +12,7 @@ const keys=new Set(['id','kind','x','z','orientation','footprint','material','da
 export function validSandbagsState(w:World,version:number):boolean {
   const stuff=(material:unknown)=>version>=189&&(material==='cloth'||version>=383&&isBedrollTextile256(material));
   const shape=(s:Structure)=>s.kind==='sandbags'?stuff(s.material)&&s.orientation===0&&s.footprint==='standard'
-    &&Object.keys(s).every(k=>keys.has(k))&&(s.damage===undefined||integer(s.damage,1,isBedrollTextile256(s.material)?textileStructureMaxHp383(300,s.material)-1:299)):s.kind==='barricade'?version>=382&&isBarricadeMaterial382(s.material)&&s.orientation===0&&s.footprint==='standard'&&Object.keys(s).every(k=>keys.has(k))&&(s.damage===undefined||integer(s.damage,1,Math.round(BARRICADE_382.maxHp*barricadeStuff382(s.material)!.hp)-1)):true;
+    &&Object.keys(s).every(k=>keys.has(k)||k==='factionId'&&isSchema263OrLater(version))&&(s.damage===undefined||integer(s.damage,1,isBedrollTextile256(s.material)?textileStructureMaxHp383(300,s.material)-1:299)):s.kind==='barricade'?version>=382&&isBarricadeMaterial382(s.material)&&s.orientation===0&&s.footprint==='standard'&&Object.keys(s).every(k=>keys.has(k))&&(s.damage===undefined||integer(s.damage,1,Math.round(BARRICADE_382.maxHp*barricadeStuff382(s.material)!.hp)-1)):true;
   for(const s of w.structures)if(!shape(s))return false;
   for(const p of w.packed??[])if(p.building.kind==='sandbags'||p.building.kind==='barricade')return false;
   for(const j of w.jobs){
