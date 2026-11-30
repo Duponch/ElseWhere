@@ -13,7 +13,7 @@ import {eggAllowedForPlayer256} from './animal-egg-permission-v256.ts';
 import { processFurnitureHaul } from './furniture-hauling.ts';
 import { constructionSiteFree } from './construction-rules.ts';
 import { copyPileCondition } from './pile-condition.ts';
-import {turretReserveQ406,turretSteelRefillQ406} from './autocannon-406.ts';
+import {turretReserveQ406,turretRefillQ406} from './autocannon-406.ts';
 import { refuelable, fuelFillPerItem, fuelLimit, REFUEL_WORK_TICKS } from './fuel.ts';
 import { reloadableTurret,turretReloadPawnReason,TURRET_RELOAD_WORK_TICKS } from './mini-turret-reload.ts';
 import { destinationCell, destinationValid } from './work-planner.ts';
@@ -86,7 +86,7 @@ export function processHaul(world: World, pawn: Pawn, move: (target: Cell, allow
     pawn.state='working';pawn.path=[];task.serviceProgress=(task.serviceProgress??0)+1;
     if(task.serviceProgress<TURRET_RELOAD_WORK_TICKS)return;
     const turret=reloadableTurret(world,task.destination.structureId)!;
-    turret.turret!.ammoQ=Math.min(turretReserveQ406(turret.kind),turret.turret!.ammoQ+carry.quantity*turretSteelRefillQ406(turret.kind));
+    turret.turret!.ammoQ=Math.min(turretReserveQ406(turret.kind),turret.turret!.ammoQ+carry.quantity*turretRefillQ406(turret.kind));
     splicePileEntries(world.piles,world.piles.indexOf(carry),1);
   } else if (task.destination.type==='fuel') {
     pawn.state='working';pawn.path=[];task.serviceProgress=(task.serviceProgress??0)+1;

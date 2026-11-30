@@ -12,14 +12,14 @@ const instigatorKey=(v:unknown,nextId:number,version:number)=>typeof v==='string
 
 /** Shared exact shape. Context below requires it only on installed mini-turrets. */
 export function validMiniTurretShape(value:unknown,version:number,atCore?:number,nextId=Number.MAX_SAFE_INTEGER,kind:unknown='mini-turret'):value is MiniTurretState {
-  const heavy=kind==='autocannon-turret';
-  if(version<(heavy?406:193)||!record(value)||!keys(value,['ammoQ','autoReload','holdFire','targetKey','warmup','burst','cooldownCore'],['wick'])
+  const heavy=kind==='autocannon-turret',slug=kind==='uranium-slug-turret';
+  if(version<(slug?410:heavy?406:193)||!record(value)||!keys(value,['ammoQ','autoReload','holdFire','targetKey','warmup','burst','cooldownCore'],['wick'])
     ||!int(value.ammoQ,0,turretReserveQ406(kind))||typeof value.autoReload!=='boolean'||typeof value.holdFire!=='boolean'
-    ||value.targetKey!==null&&!livingKey(value.targetKey,nextId,version)||!int(value.cooldownCore,0,heavy?210:288))return false;
+    ||value.targetKey!==null&&!livingKey(value.targetKey,nextId,version)||!int(value.cooldownCore,0,slug?192:heavy?210:288))return false;
   const warmup=value.warmup,burst=value.burst;
-  if(warmup!==null&&(!record(warmup)||!keys(warmup,['remainingCore','totalCore'])||!int(warmup.totalCore,heavy?1:15,heavy?1:45)||!int(warmup.remainingCore,1,Number(warmup.totalCore))
+  if(warmup!==null&&(!record(warmup)||!keys(warmup,['remainingCore','totalCore'])||!int(warmup.totalCore,heavy||slug?1:15,heavy||slug?1:45)||!int(warmup.remainingCore,1,Number(warmup.totalCore))
     ||value.targetKey===null||value.holdFire||burst!==null||value.cooldownCore!==0))return false;
-  if(burst!==null&&(!record(burst)||!keys(burst,['targetKey','shotsLeft','delayCore'])||!livingKey(burst.targetKey,nextId,version)||!int(burst.shotsLeft,1,heavy?2:1)||!int(burst.delayCore,1,heavy?17:8)
+  if(burst!==null&&(slug||!record(burst)||!keys(burst,['targetKey','shotsLeft','delayCore'])||!livingKey(burst.targetKey,nextId,version)||!int(burst.shotsLeft,1,heavy?2:1)||!int(burst.delayCore,1,heavy?17:8)
     ||warmup!==null||value.cooldownCore!==0))return false;
   if(Object.hasOwn(value,'wick')){
     const wick=value.wick;

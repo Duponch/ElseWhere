@@ -70,7 +70,7 @@ const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
   'drug-lab':[120,1,true],
   'hydroponics-basin':[180,.5,true],
   'pod-launcher':[200,.5,true],'transport-pod':[250,.5,true],
-  'mini-turret':[100,.7,true],'foam-turret':[100,.7,true],'autocannon-turret':[380,.7,true],'animal-flap':[20,1,true],mortar:[180,.7,true],
+  'mini-turret':[100,.7,true],'foam-turret':[100,.7,true],'autocannon-turret':[380,.7,true],'uranium-slug-turret':[380,.7,true],'animal-flap':[20,1,true],mortar:[180,.7,true],
   'ancient-road-barrier':[500,0,true],'ancient-road-lamp':[300,0,true],
   'tube-television':[100,1,true],telescope:[75,1,true],sandbags:[300,0,true],barricade:[300,1,true],fence:[100,1,false],'fence-gate':[120,1,false],'pen-marker':[80,1,false],wall:[300,1,false],door:[160,1,false],autodoor:[160,1,false],bed:[140,1,true],'hospital-bed':[150,1,true],table:[75,1,true],stool:[75,1,true],horseshoes:[75,1,true],'chess-table':[100,1,true],'hoopstone-ring':[100,1,true],'billiards-table':[250,1,true],'game-of-ur-board':[90,1,true],'poker-table':[250,1,true],
   'torch-lamp':[75,0,false],campfire:[80,0,false],'passive-cooler':[80,1,false],stonecutter:[180,1,true],'butcher-table':[180,1,true],

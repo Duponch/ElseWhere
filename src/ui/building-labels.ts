@@ -29,7 +29,7 @@ export const buildingLabels: Readonly<Record<StructureKind, string>> = {
   'drug-lab':'Laboratoire de chimie', 'hydroponics-basin':'Bac hydroponique',
   'caravan-packing-spot':'Point d’attache de caravane',
   'pod-launcher':'Lanceur de capsules','transport-pod':'Capsule de transport',
-  'mini-turret':'Mini-tourelle automatique',mortar:'Mortier','foam-turret':'Tourelle à mousse','autocannon-turret':'Tourelle autocanon','animal-flap':'Chatière',
+  'mini-turret':'Mini-tourelle automatique',mortar:'Mortier','foam-turret':'Tourelle à mousse','autocannon-turret':'Tourelle autocanon','uranium-slug-turret':'Tourelle à uranium','animal-flap':'Chatière',
   'tube-television':'Télévision cathodique',
   sandbags:'Sacs de sable',barricade:'Barricade',
   'double-bed':'Lit double',

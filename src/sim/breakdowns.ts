@@ -23,7 +23,7 @@ export interface BreakdownState { brokenAt:number }
 export interface BreakdownTarget { structureId:number; kind:StructureKind }
 export interface BreakdownCalendar { rng:number; nextCheckCore:number }
 
-const isNewTurret407=(kind:StructureKind)=>kind==='foam-turret'||kind==='autocannon-turret';
+const isNewTurret407=(kind:StructureKind)=>kind==='foam-turret'||kind==='autocannon-turret'||kind==='uranium-slug-turret';
 export const breakdownEligible=(s:Pick<Structure,'kind'>,version=Number.MAX_SAFE_INTEGER):boolean=>
   KINDS.has(s.kind)||version>=407&&isNewTurret407(s.kind);
 export const canBreakdownNow=(s:Structure,version=Number.MAX_SAFE_INTEGER):boolean=>breakdownEligible(s,version)&&!s.breakdown

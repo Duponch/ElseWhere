@@ -15,7 +15,7 @@ import { healthRandom } from './health.ts';
 import { isPowerActive } from './power-rules.ts';
 import { empStructureActive } from './emp-state.ts';
 import { weatherShotFactor } from './weather-exposure.ts';
-import {AUTOCANNON_PROFILE_406,AUTOCANNON_MIN_RANGE_406,AUTOCANNON_BURST_INTERVAL_406,isGunTurret406} from './autocannon-406.ts';
+import {AUTOCANNON_PROFILE_406,AUTOCANNON_MIN_RANGE_406,AUTOCANNON_BURST_INTERVAL_406,URANIUM_TURRET_PROFILE_410,URANIUM_TURRET_MIN_RANGE_410,isGunTurret406} from './autocannon-406.ts';
 import { MINI_TURRET_ACCURACY,MINI_TURRET_BURST_INTERVAL,MINI_TURRET_COOLDOWN,MINI_TURRET_PROFILE } from './mini-turret-profile.ts';
 import type { TurretLivingKey } from './mini-turret-state.ts';
 import type { Cell,Structure,World } from './types.ts';
@@ -102,10 +102,15 @@ function turretFriendlyHuman263(w:World,s:Structure,p:World['pawns'][number]):bo
   const targetId=p.worldAffiliation259?.factionId??(factionOf(p)==='colony'?f?.playerFactionId:null);
   return !f||id===null||targetId===null||targetId===undefined||targetId===id||!f.relations.some(r=>r.aId===Math.min(id,targetId)&&r.bId===Math.max(id,targetId)&&r.kind==='hostile');
 }
+const turretProfile=(kind:Structure['kind'])=>kind==='mini-turret'?MINI_TURRET_PROFILE:
+  kind==='autocannon-turret'?AUTOCANNON_PROFILE_406:URANIUM_TURRET_PROFILE_410;
+const turretMinRange=(kind:Structure['kind'])=>kind==='mini-turret'?0:
+  kind==='autocannon-turret'?AUTOCANNON_MIN_RANGE_406:URANIUM_TURRET_MIN_RANGE_410;
+
 export interface TurretShotPlan { target:LivingTarget;line:Extract<ShotLine,{ok:true}>;key:TurretLivingKey }
 export function turretShotPlan(w:World,s:Structure,key:TurretLivingKey,queries:TurretQueries):TurretShotPlan|{reason:'target'|'bounds'|'range'|'blocked'} {
   const target=presentTarget(key,queries);if(!target||isSchema263OrLater(Number(w.schemaVersion))&&s.factionId!==undefined&&s.factionId!==w.worldFactions?.playerFactionId&&!turretOwnerTargetAllowed263(w,s,target))return {reason:'target'} as const;
-  const line=findShotLine(queries.grid(),s,{cell:target,leans:leans(target)},s.kind==='autocannon-turret'?AUTOCANNON_PROFILE_406.range:MINI_TURRET_PROFILE.range,s.kind==='autocannon-turret'?AUTOCANNON_MIN_RANGE_406:0,false);
+  const line=findShotLine(queries.grid(),s,{cell:target,leans:leans(target)},turretProfile(s.kind).range,turretMinRange(s.kind),false);
   if(line.ok&&blindSmokeOnLine402(w,line.from,line.to))return {reason:'blocked'} as const;
   return line.ok?{target,line,key}:{reason:line.reason} as const;
 }
@@ -115,7 +120,7 @@ export function turretShotPlan(w:World,s:Structure,key:TurretLivingKey,queries:T
 export function turretCandidate(w:World,s:Structure,queries:TurretQueries,budget?:TurretAcquisitionBudget):TurretShotPlan|null|undefined {
   if(budget&&budget.remaining<=0)return null;
   if(budget)budget.remaining--;
-  for(const target of queries.turretTargets().near(s,s.kind==='autocannon-turret'?AUTOCANNON_PROFILE_406.range:MINI_TURRET_PROFILE.range)) {
+  for(const target of queries.turretTargets().near(s,turretProfile(s.kind).range)) {
     if(budget&&budget.pairs<2)return null;
     if(budget)budget.pairs-=2; // one indexed owner and its physical line
     if(!turretOwnerTargetAllowed263(w,s,target))continue;
@@ -130,9 +135,9 @@ export function setTurretHoldFire(s:Structure,enabled:boolean):void {
 }
 
 function emit(w:World,s:Structure,core:number,plan:TurretShotPlan,queries:TurretQueries):number {
-  const {target,line,key}=plan,heavy=s.kind==='autocannon-turret',profile=heavy?AUTOCANNON_PROFILE_406:MINI_TURRET_PROFILE;
+  const {target,line,key}=plan,heavy=s.kind!=='mini-turret',slug=s.kind==='uranium-slug-turret',profile=turretProfile(s.kind);
   const cover=shotCover(queries.grid(),s,target,key);
-  const aim=shotAim({distance:line.distance,pawnAccuracy:MINI_TURRET_ACCURACY,weaponAccuracy:profile.accuracy,
+  const aim=shotAim({distance:line.distance,pawnAccuracy:slug?.98:MINI_TURRET_ACCURACY,weaponAccuracy:profile.accuracy,
     targetSize:isAnimalTarget(target)?animalBodySize(target):1,standing:!['downed','resting','sleeping'].includes(target.state),
     weather:weatherShotFactor(w,s,target),blindSmoke:false},cover.passChance);
   const draft={rng:w.rng};
@@ -141,7 +146,7 @@ function emit(w:World,s:Structure,core:number,plan:TurretShotPlan,queries:Turret
     coverAnchor:key=>queries.targets().anchor(key)},()=>healthRandom(draft));
   const projectile=registerWorldProjectile(w,emission.flight,'normal',{
     friendlyPawnIds:w.pawns.filter(p=>turretFriendlyHuman263(w,s,p)).map(p=>p.id),friendlyFireFactor:friendlyFireFactor(w),
-  },draft.rng,core,heavy?'autocannon-turret-gun':'mini-turret-gun');
+  },draft.rng,core,slug?'uranium-slug-turret-gun':heavy?'autocannon-turret-gun':'mini-turret-gun');
   s.turret!.ammoQ-=4;return projectile.id;
 }
 
@@ -152,7 +157,7 @@ export function advanceTurretOwner(w:World,s:Structure,core:number,queries:Turre
   if(!turretOperational(w,s,core)) {
     const changed=t.targetKey!==null||t.warmup!==null;t.targetKey=null;t.warmup=null;return {changed};
   }
-  const heavy=s.kind==='autocannon-turret';
+  const heavy=s.kind==='autocannon-turret',slug=s.kind==='uranium-slug-turret';
   let emittedId:number|undefined,changed=false;
   if(t.targetKey&&!presentTarget(t.targetKey,queries)){t.targetKey=null;t.warmup=null;changed=true;}
   if(t.burst) {
@@ -177,12 +182,13 @@ export function advanceTurretOwner(w:World,s:Structure,core:number,queries:Turre
     const plan=t.targetKey&&turretShotPlan(w,s,t.targetKey,queries);
     if(t.ammoQ<4||!plan||'reason' in plan){t.targetKey=null;t.warmup=null;return {changed:true};}
     emittedId=emit(w,s,core,plan,queries);t.warmup=null;
+    if(slug){t.cooldownCore=URANIUM_TURRET_PROFILE_410.cooldownCoreTicks;return {changed:true,emittedId};}
     t.burst={targetKey:plan.key,shotsLeft:heavy?2:1,delayCore:heavy?AUTOCANNON_BURST_INTERVAL_406:MINI_TURRET_BURST_INTERVAL};return {changed:true,emittedId};
   }
   if(t.ammoQ<4||!turretHashDue(s,core))return {changed};
   const plan=turretCandidate(w,s,queries,budget);
   if(plan===null)return {changed,deferred:true};
   if(!plan){changed||=t.targetKey!==null;t.targetKey=null;return {changed};}
-  const draft={rng:w.rng},duration=heavy?AUTOCANNON_PROFILE_406.warmupCoreTicks:Math.floor(15+healthRandom(draft)*31);
+  const draft={rng:w.rng},duration=heavy||slug?turretProfile(s.kind).warmupCoreTicks:Math.floor(15+healthRandom(draft)*31);
   t.targetKey=plan.key;t.warmup={remainingCore:duration,totalCore:duration};w.rng=draft.rng;return {changed:true};
 }

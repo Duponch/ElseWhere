@@ -10,6 +10,7 @@ import {effectiveCore297} from './core-phase-297.ts';
 export function registerWorldProjectile297(world:World,flight:BulletFlight,quality:WeaponQuality,relations:ProjectileRelations,rng=world.rng,at=effectiveCore297(world),weaponItem:ProjectileProfileId='revolver'):WorldProjectile {
   if(!isCorePhysicalSchema297(Number(world.schemaVersion))||!Number.isSafeInteger(world.nextId+1)||!Number.isSafeInteger(rng)||rng<1||rng>0xffffffff||world.projectiles&&world.projectiles.length>=world.width*world.height)throw new RangeError('Cannot register projectile');
   if(!Number.isSafeInteger(at)||at!==effectiveCore297(world))throw new RangeError('Invalid emission time');
+  if(weaponItem==='uranium-slug-turret-gun'&&(world.schemaVersion<410||!world.structures.some(s=>s.kind==='uranium-slug-turret'&&s.turret&&flight.launcherKey===`structure:${s.id}`)))throw Error('Invalid uranium turret launcher.');
   if(weaponItem==='autocannon-turret-gun'&&(world.schemaVersion<406||!world.structures.some(s=>s.kind==='autocannon-turret'&&s.turret&&flight.launcherKey===`structure:${s.id}`)))throw Error('Invalid autocannon launcher.');
   if(weaponItem==='mini-turret-gun'&&!world.structures.some(s=>s.kind==='mini-turret'&&s.turret&&flight.launcherKey===`structure:${s.id}`&&s.id<world.nextId))throw new RangeError('Invalid intrinsic emission owner');
   if((weaponItem==='lancer-gun'||weaponItem==='pikeman-gun')&&(world.schemaVersion<197||quality!=='normal'||flight.equipmentKey!==null

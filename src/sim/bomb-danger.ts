@@ -20,7 +20,7 @@ import { structureById } from './structure-navigation.ts';
 
 const distance=(a:Cell,b:Cell)=>(a.x-b.x)**2+(a.z-b.z)**2;
 /** Capture once after combat, then borrow through the actor pass. */
-export const captureBombDangerSources=(w:World):readonly Structure[]=>w.schemaVersion>=193?structureFamily379(w,'bomb-capable-buildings',kind=>(kind==='mini-turret'||kind==='autocannon-turret')||kind==='ancient-cryptosleep-casket'||kind==='cryptosleep-casket'||kind==='ship-cryptosleep-casket').filter(s=>actualBombWick256(s)):[];
+export const captureBombDangerSources=(w:World):readonly Structure[]=>w.schemaVersion>=193?structureFamily379(w,'bomb-capable-buildings',kind=>(kind==='mini-turret'||kind==='autocannon-turret'||kind==='uranium-slug-turret')||kind==='ancient-cryptosleep-casket'||kind==='cryptosleep-casket'||kind==='ship-cryptosleep-casket').filter(s=>actualBombWick256(s)):[];
 export function validBombRefugeShape(v:unknown,version=193):v is BombRefuge {
   if(version<193||!v||typeof v!=='object'||Array.isArray(v))return false;
   const r=v as Record<string,unknown>,t=r.target as Record<string,unknown>|undefined;
@@ -38,7 +38,7 @@ export function validateBombRefuges(w:World,errors:string[]=[],ids?:NumericMembe
     const source=structureById(w,r.sourceId),wick=source?actualBombWick256(source):undefined;
     // A detonation may precede completion of this actor's captured edge. Such
     // historical refuge is removed at the next physical decision frontier.
-    if(source&&(!['mini-turret','autocannon-turret','ancient-cryptosleep-casket'].includes(source.kind)||!wick)||wick&&(wick.endCore!==r.endCore||distance(source!,r.target)<=actualBombSourceRadius256(source!)**2))errors.push('Invalid bomb refuge source/target.');
+    if(source&&(!['mini-turret','autocannon-turret','uranium-slug-turret','ancient-cryptosleep-casket'].includes(source.kind)||!wick)||wick&&(wick.endCore!==r.endCore||distance(source!,r.target)<=actualBombSourceRadius256(source!)**2))errors.push('Invalid bomb refuge source/target.');
     if(!source){const wave=w.bombWaves?.some(wave=>wave.sourceId===r.sourceId),recovery=p.moveCooldown>0||p.motion&&p.motion.end>w.tick||p.melee?.strike||p.shooting?.stance?.phase==='cooldown'||p.stun;
       const active=ids?.has(r.sourceId)??[...w.pawns,...w.jobs,...w.resources,...w.piles,...w.structures,...w.packed.map(p=>p.building),...(w.wildlife?.animals??[]),...(w.projectiles??[]),...(w.bombWaves??[]),...(w.fires?.items??[])].some(o=>o.id===r.sourceId);
       if(active||!miniTurretExplosive(r.sourceId)||(!wave&&!recovery)||r.endCore>w.tick*10)errors.push('Invalid historical bomb refuge.');}

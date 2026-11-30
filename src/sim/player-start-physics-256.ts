@@ -56,6 +56,7 @@ export const START_STRUCTURE_PHYSICS_256={
  "hydroponics-basin":{"defId":"HydroponicsBasin","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  'animal-flap':{defId:'AnimalFlap',passability:1,edifice:true,door:true,fence:false,fullFill:false},
  'autocannon-turret':{defId:'Turret_Autocannon',passability:1,edifice:true,door:false,fence:false,fullFill:false},
+ 'uranium-slug-turret':{defId:'Turret_Sniper',passability:1,edifice:true,door:false,fence:false,fullFill:false},
  'pod-launcher':{defId:'PodLauncher',passability:2,edifice:true,door:false,fence:false,fullFill:true},
  'transport-pod':{defId:'TransportPod',passability:1,edifice:true,door:false,fence:false,fullFill:false},
  'foam-turret':{defId:'Turret_FoamTurret',passability:1,edifice:true,door:false,fence:false,fullFill:false},

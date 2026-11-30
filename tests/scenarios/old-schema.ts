@@ -70,7 +70,10 @@ function strip(value:unknown,version:number):void {
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
   if(version<410){
-    delete o.podLoadOrders410;
+    delete o.podLoadOrders410;delete o.sniperTurret;
+    if(o.project==='uranium-slug-turret')o.project=null;
+    for(const key of ['structures','jobs','projectiles'])if(Array.isArray(o[key]))
+      o[key]=(o[key] as {kind?:string;weaponItem?:string}[]).filter(s=>s.kind!=='uranium-slug-turret'&&s.weaponItem!=='uranium-slug-turret-gun');
     if(Array.isArray(o.podFlights409)){
       o.podFlights409=(o.podFlights409 as {arrival?:{kind?:string}}[]).filter(f=>f.arrival?.kind!=='target410');
       if(!(o.podFlights409 as unknown[]).length)delete o.podFlights409;

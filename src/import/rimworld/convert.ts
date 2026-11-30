@@ -331,7 +331,7 @@ function importBuildings(ctx:ImportContext):void {
 }
 const isBuildingClass=(cls:string)=>cls.startsWith('Building')||cls==='Building';
 export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,placed:{x:number;z:number;orientation:0|1|2|3}):Structure|undefined {
- const w=ctx.w,s:Structure={id:w.nextId++,kind,x:placed.x,z:placed.z,orientation:isPassageDoor(kind)||kind==='autocannon-turret'||kind==='foam-turret'?0:placed.orientation,footprint:'standard'};
+ const w=ctx.w,s:Structure={id:w.nextId++,kind,x:placed.x,z:placed.z,orientation:isPassageDoor(kind)||kind==='autocannon-turret'||kind==='uranium-slug-turret'||kind==='foam-turret'?0:placed.orientation,footprint:'standard'};
  // Material from stuff, validated by Elsewhere's own rules.
  const allowed=constructionMaterials(kind);
  if(allowed.length){
@@ -349,7 +349,7 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  if(kind==='cooler')s.cooler=newCoolerState();
  if(kind==='vent')s.vent=newVentState();
  if(kind==='wind-turbine')s.wind=newWindTurbineState();
- if(kind==='mini-turret'||kind==='autocannon-turret')s.turret=newMiniTurretState(kind);
+ if(kind==='mini-turret'||kind==='autocannon-turret'||kind==='uranium-slug-turret')s.turret=newMiniTurretState(kind);
  if(kind==='foam-turret')s.foamTurret406=newFoamTurret406();
  if(kind==='mortar'){
   const state=s.mortar404=newMortar404();

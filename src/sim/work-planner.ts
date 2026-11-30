@@ -54,7 +54,7 @@ import { haulReservations } from './haul-reservations.ts';
 import { asBuilder, ConstructionOccupancy, constructionHaulPriority, constructionObstructions, constructionSiteFree, isConstruction } from './construction-rules.ts';
 import { productionPriority, planCooking, type CookingPlan } from './cooking-planner.ts';
 import { candidateAccess } from './candidate-access.ts';
-import {isGunTurret406} from './autocannon-406.ts';
+import {isGunTurret406,turretAmmoItem410} from './autocannon-406.ts';
 import { turretReloadCapacity,wantsTurretReload,turretReloadPawnReason } from './mini-turret-reload.ts';
 import { fuelCapacity, wantsFuel, fuelItem, refuelable,isFueledBuilding } from './fuel.ts';
 import { mayImproveStorage } from './idle-logistics.ts';
@@ -118,7 +118,7 @@ export function destinationCapacity(world: World, destination: HaulDestination, 
   if(destination.type==='transport-pod410')return podFreightCapacity410(world,destination,item,exceptPawn);
   if(destination.type==='fermenting-barrel')return item==='wort'?barrelFreeCapacity265(world,destination.structureId,exceptPawn):0;
   if(destination.type==='hopper')return hopperCapacity(world,destination.structureId,item,exceptPawn);
-  if(destination.type==='turret')return item==='steel'?turretReloadCapacity(world,destination.structureId,exceptPawn,destination.forced):0;
+  if(destination.type==='turret')return item===turretAmmoItem410(structureById(world,destination.structureId)?.kind)?turretReloadCapacity(world,destination.structureId,exceptPawn,destination.forced):0;
   if (destination.type === 'fuel') {const station=refuelable(world,destination.structureId);return station&&item===fuelItem(station.kind)?fuelCapacity(world,destination.structureId,exceptPawn,destination.forced):0;}
   if (destination.type === 'aside'&&!validSowingClearance(world,destination))return 0;
   if (destination.type === 'aside') return asideCapacity(world, destination, subject, exceptPawn);
@@ -570,7 +570,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
       for(const cost of constructionRecipe(job).ingredients){const key=`${job.id}:${cost.item}`,capacity=cost.quantity-(delivered.get(key)??0)-(jobReserved.get(key)??0);if(capacity>0)items.set(cost.item,capacity);}
       if (items.size && (job.kind==='fix-breakdown'?fixBreakdownWanted(world,job):constructionSiteFree(world,job,pawn.id,obstaclesOf().get(job.id),occupancy??=new ConstructionOccupancy(world)))) destinations.push({ destination: { type: 'job', jobId: job.id, forConstruction:asBuilder(pawn) }, target: job, priority: 5, workPriority:constructionHaulPriority(pawn), wood: 0, food: 0,items });
     }
-    if(workPriority(pawn,'haul')>0)for (const fire of fires()) destinations.push(isGunTurret406(fire.kind)?{destination:{type:'turret',structureId:fire.id},target:fire,priority:5,workPriority:workPriority(pawn,'haul'),wood:0,food:0,steel:turretReloadCapacity(world,fire.id)}:{destination:{type:'fuel',structureId:fire.id},target:fire,priority:5,workPriority:workPriority(pawn,'haul'),wood:0,food:0,items:new Map([[fuelItem(fire.kind),fuelCapacity(world,fire.id)]])});
+    if(workPriority(pawn,'haul')>0)for (const fire of fires()) destinations.push(isGunTurret406(fire.kind)?{destination:{type:'turret',structureId:fire.id},target:fire,priority:5,workPriority:workPriority(pawn,'haul'),wood:0,food:0,...fire.kind==='uranium-slug-turret'?{items:new Map([['uranium' as const,turretReloadCapacity(world,fire.id)]])}:{steel:turretReloadCapacity(world,fire.id)}}:{destination:{type:'fuel',structureId:fire.id},target:fire,priority:5,workPriority:workPriority(pawn,'haul'),wood:0,food:0,items:new Map([[fuelItem(fire.kind),fuelCapacity(world,fire.id)]])});
     for(const hopper of hoppers())destinations.push({destination:{type:'hopper',structureId:hopper.id},target:hopper,priority:3,workPriority:workPriority(pawn,'haul'),wood:0,food:75});
     if(workPriority(pawn,'haul')>0)for (const zone of storage) {
       if(!allows(zone))continue;

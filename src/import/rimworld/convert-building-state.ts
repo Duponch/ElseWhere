@@ -147,7 +147,7 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
  }
  if(s.foamTurret406)s.foamTurret406.cooldown=clamp(Math.trunc(saved('cooldownTicks')??0),0,3600);
  if(s.turret){
-  s.turret.ammoQ=clamp(Math.round((saved('fuel')??0)*4),0,s.kind==='autocannon-turret'?360:240);
+  s.turret.ammoQ=clamp(Math.round((saved('fuel')??0)*4),0,s.kind==='autocannon-turret'?360:s.kind==='uranium-slug-turret'?120:240);
   s.turret.autoReload=bool(t,'allowAutoRefuel',true);s.turret.holdFire=bool(t,'holdFire');
   if((saved('burstCooldownTicksLeft')??0)>0)s.turret.cooldownCore=clamp(Math.round(saved('burstCooldownTicksLeft')!),0,288);
  }

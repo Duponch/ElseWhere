@@ -4,7 +4,7 @@ import { pawnBodyLocation } from './human-corpses.ts';
 import { isPowerActive } from './power-rules.ts';
 import type { TurretLivingKey } from './mini-turret-state.ts';
 import type { Cell, Structure, World } from './types.ts';
-import {isGunTurret406,turretReserveQ406,turretSteelRefillQ406} from './autocannon-406.ts';
+import {isGunTurret406,turretReserveQ406,turretRefillQ406} from './autocannon-406.ts';
 import { MINI_TURRET_PROFILE } from './mini-turret-profile.ts';
 import { BOMB_RADIUS } from './bomb-state.ts';
 
@@ -34,7 +34,7 @@ export function miniTurretView(world:World,structure:Structure,targets=miniTurre
   const services=world.pawns.flatMap(p=>p.haul?.destination.type==='turret'&&p.haul.destination.structureId===structure.id
     ?[{pawnId:p.id,name:p.name,phase:p.haul.phase,quantity:p.haul.quantity,progress:p.haul.serviceProgress??0,carryPileId:p.haul.carryPileId}]:[]);
   return {id:structure.id,cell:{x:structure.x,z:structure.z},ammoQ:state.ammoQ,shots:Math.floor(state.ammoQ/4),
-    reserve:state.ammoQ/4,full:turretReserveQ406(structure.kind)-state.ammoQ<turretSteelRefillQ406(structure.kind),autoReload:state.autoReload,holdFire:state.holdFire,
+    reserve:state.ammoQ/4,full:turretReserveQ406(structure.kind)-state.ammoQ<turretRefillQ406(structure.kind),autoReload:state.autoReload,holdFire:state.holdFire,
     active,phase,phaseLabel,reason,target,burstTarget,aim:burstTarget??target,services,
     wick:state.wick?{...state.wick,remainingCore:Math.max(0,state.wick.endCore-world.tick*10)}:null};
 }

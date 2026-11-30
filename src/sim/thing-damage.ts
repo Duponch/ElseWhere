@@ -176,7 +176,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   if(s.kind==='hidden-conduit'&&cause!=='roof-thick')return true;
   // Schema 357: an installed IED trap carries Core CompExplosive (never 'never explode').
   const ied=isIedSchema357(world.schemaVersion)&&installed&&isIedTrapKind357(s.kind);
-  const core=external?.core??(isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveCore297(world):world.tick*10),explosive=ied||world.schemaVersion>=193&&installed&&(s.kind==='mini-turret'||s.kind==='autocannon-turret')&&!!s.turret&&miniTurretExplosive(s.id);
+  const core=external?.core??(isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveCore297(world):world.tick*10),explosive=ied||world.schemaVersion>=193&&installed&&(s.kind==='mini-turret'||s.kind==='autocannon-turret'||s.kind==='uranium-slug-turret')&&!!s.turret&&miniTurretExplosive(s.id);
   const detonates=explosive&&(external?.detonate|| (external?.rawAmount??amount)>=max-(s.damage??0));
   const foam=(Number(world.schemaVersion)===290||(Number(world.schemaVersion)===291||(Number(world.schemaVersion)===292||(Number(world.schemaVersion)===293||(Number(world.schemaVersion)===294||Number(world.schemaVersion)===295||Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion)))))))&&installed&&s.kind==='firefoam-popper'&&!!s.firefoam290;
   const foamDetonates=foam&&(external?.firefoamDetonate290|| (external?.rawAmount??amount)>=max-(s.damage??0));

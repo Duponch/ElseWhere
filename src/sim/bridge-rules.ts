@@ -80,7 +80,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   'vitals-monitor':'Light',
   'pen-marker':'Light',
   'pod-launcher':'Medium','transport-pod':'Medium',
-  'mini-turret':'Light',mortar:'Heavy','foam-turret':'Light','autocannon-turret':'Heavy','animal-flap':'Light',
+  'mini-turret':'Light',mortar:'Heavy','foam-turret':'Light','autocannon-turret':'Heavy','uranium-slug-turret':'Heavy','animal-flap':'Light',
   'vent':'Medium',
   'cooler':'Medium',
   'battery':'Medium',

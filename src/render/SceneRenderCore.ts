@@ -1942,9 +1942,10 @@ export class SceneRenderCore {
   }
   protected updateTurretPreview():void {
     const world=this.world,selected=this.selectedObject;
-    const structure=this.tool==='select'&&selected?.kind==='structure'?world?.structures.find(s=>s.id===selected.id&&s.kind==='mini-turret'):undefined;
+    const structure=this.tool==='select'&&selected?.kind==='structure'?world?.structures.find(s=>s.id===selected.id&&(s.kind==='mini-turret'||s.kind==='uranium-slug-turret')):undefined;
     if(this.areaDrag||!world||!structure){this.turretRange.hide();this.turretPreviewVisible=false;this.turretPreviewSignature='';this.turretTintSurfaces=EMPTY_GROUND_OVERLAYS;this.refreshGroundOverlays();return;}
-    const danger=!!structure.turret?.wick,radius=danger?MINI_TURRET_DISPLAY_BOMB_RADIUS:MINI_TURRET_DISPLAY_RANGE;
+    const danger=!!structure.turret?.wick,slug=structure.kind==='uranium-slug-turret';
+    const radius=slug?(danger?5.9:45.9):(danger?MINI_TURRET_DISPLAY_BOMB_RADIUS:MINI_TURRET_DISPLAY_RANGE);
     const signature=`${structure.id}:${structure.x}:${structure.z}:${world.width}:${world.height}:${danger}`;
     if(signature===this.turretPreviewSignature)return;
     this.turretPreviewSignature=signature;this.turretPreviewVisible=true;
