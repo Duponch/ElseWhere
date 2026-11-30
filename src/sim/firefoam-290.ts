@@ -85,8 +85,13 @@ export function advanceFirefoamWaves290(w:World):void {
    const actors=[...actorKeys].filter(key=>!affected.has(key));
    if(actors.some(key=>!canApplyFirefoamActor290(w,key)))throw new RangeError('Invalid actual firefoam recipient');
    for(const key of actors){if(!applyFirefoamActor290(w,key))throw new RangeError('Preflighted firefoam recipient changed');affected.add(key);}
-   for(const fire of [...w.fires?.items??[]]){const p=firePosition(w,fire);if(p?.x!==cell.x||p.z!==cell.z)continue;
-    if(fire.attachedPawnId!==undefined&&!actorKeys.has(`pawn:${fire.attachedPawnId}`)||fire.attachedAnimalId!==undefined&&!actorKeys.has(`animal:${fire.attachedAnimalId}`))continue;
+   for(const fire of [...w.fires?.items??[]]){
+    // Attached Fire shares its owner's exposed physical cell. Its saved x/z
+    // follows the actor's logical destination, which can be one cell ahead.
+    const exposed=fire.attachedPawnId!==undefined?actorKeys.has(`pawn:${fire.attachedPawnId}`)
+      :fire.attachedAnimalId!==undefined?actorKeys.has(`animal:${fire.attachedAnimalId}`)
+      :fire.x===cell.x&&fire.z===cell.z;
+    if(!exposed)continue;
     extinguishFire(w,fire.id,999999);
    }
    if(!damageOnly.has(i)&&!mask[i])addFilth(w,cell,'firefoam');

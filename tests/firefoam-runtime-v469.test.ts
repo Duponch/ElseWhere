@@ -42,10 +42,16 @@ test('arming is idempotent and extinguishing the initiating fire cannot reset th
 });
 test('expiry consumes the original, propagates only due cells, extinguishes real fire and grants a fresh900Core after the clinical interval',()=>{
  const {w,pawn,popper}=firefoamManualCamp469();pawn.x=12;pawn.z=11;expect(attachPawnFire(w,pawn.id,.5)).toBe(true);wood(w,14,10);
+ const fire=w.fires!.items.find(item=>item.attachedPawnId===pawn.id)!;
+ expect(fire).toBeDefined();
  expect(startFirefoamWick290(w,popper)).toBe(true);until(w,()=>!w.structures.includes(popper),20);
  expect(w.bombWaves??[]).toEqual([]);expect(pawn.bombRefuge).toBeUndefined();expect(w.destroyed?.lost).toMatchObject({steel:75,component:1});
  const wave=w.firefoam290!.waves[0]!;expect(wave.sourceId).toBe(popper.id);expect(wave.nextCell).toBeLessThan(wave.cells.length);
- until(w,()=>!!pawn.health?.coveredInFirefoam290,5);expect(pawn.health!.coveredInFirefoam290!.remainingCore).toBe(900);expect(pawn.burning).toBeUndefined();expect(attachPawnFire(w,pawn.id,.5)).toBe(false);exact(w);
+ until(w,()=>!!pawn.health?.coveredInFirefoam290,5);
+ expect(pawn.motion?.end).toBeGreaterThan(w.tick);
+ expect(pawn.motion?.to).toEqual({x:pawn.x,z:pawn.z});
+ expect(pawn.health!.coveredInFirefoam290!.remainingCore).toBe(900);expect(pawn.burning).toBeUndefined();expect(attachPawnFire(w,pawn.id,.5)).toBe(false);exact(w);
+ expect(w.fires!.items.some(item=>item.id===fire.id)).toBe(false);
  const raw=serializeWorld(w),copy=deserializeWorld(raw);stepWorld(w,4);stepWorld(copy,4);expect(copy).toEqual(w);expect(pawn.health!.coveredInFirefoam290!.remainingCore).toBe(860);exact(w);
  expect(w.filth?.items.some(f=>f.kind==='firefoam')).toBe(true);
 });
