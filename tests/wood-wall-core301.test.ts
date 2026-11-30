@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/index.ts';
+import {applyCommand,serializeWorld,deserializeWorld,validateWorld} from '../src/sim/index.ts';
 import {advanceWorldCore297} from '../src/sim/engine.ts';
 import {effectiveCore297} from '../src/sim/core-phase-297.ts';
 import {setActualView301} from '../src/sim/actual-view-301.ts';
@@ -110,4 +110,25 @@ test('a headless Wait1 is persisted and expires on its real eligible interval, w
  let waited=0;while(p.postureUntilCore301!==undefined&&waited<15){play(w,1);waited++;expect(validateWorld(w)).toEqual([]);}
  expect(p.postureUntilCore301).toBeUndefined();expect(waited).toBeGreaterThan(0);
  expect(j.frameWork301!.done).toBe(paid);expect(w.jobs.includes(j)).toBe(true);
+});
+
+test('a completed forced frame keeps its priority intent through the saved Wait1 interval',()=>{
+ const {w,p,j}=fixture();
+ expect(releaseWork(w,p)).toBe(true);
+ expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:j.id,queue:false}).ok).toBe(true);
+ const intent=structuredClone(p.priorityWork);
+ expect(intent).toMatchObject({cell:{x:j.x,z:j.z},work:'build'});
+ for(let n=0;n<1500&&p.postureUntilCore301===undefined;n++)play(w,1);
+ expect(p.postureUntilCore301).toBe(effectiveCore297(w)+1);
+ expect(p.priorityWork).toEqual(intent);expect(p.jobId).toBeNull();
+ expect(w.structures.some(s=>s.kind==='wall'&&s.x===j.x&&s.z===j.z)).toBe(true);
+ const errors=validateWorld(w);expect(errors,errors.join(', ')).toEqual([]);
+ const raw=serializeWorld(w),copy=deserializeWorld(raw);
+ expect(serializeWorld(copy)).toBe(raw);
+ expect(setActualView301(copy,{mapId:0,minX:0,minZ:0,maxX:31,maxZ:31,zoomBand:0})).toBe(true);
+ const invalid=JSON.parse(raw);
+ invalid.pawns[0].priorityWork.cell.x=w.width;
+ expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow(/priority work intent/);
+ for(let n=0;n<15&&p.postureUntilCore301!==undefined;n++){play(w,1);play(copy,1);expect(serializeWorld(copy)).toBe(serializeWorld(w));}
+ expect(p.postureUntilCore301).toBeUndefined();
 });

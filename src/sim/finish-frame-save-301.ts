@@ -14,6 +14,7 @@ const record=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='obje
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const single=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&Math.fround(v)===v;
 const malformed=Symbol('malformed FinishFrame301 data');
+const noActiveQueue=Object.freeze([]);
 function data(v:Record<string,unknown>,key:string):unknown {
  const d=Object.getOwnPropertyDescriptor(v,key);if(!d)return key in v?malformed:undefined;
  return d.enumerable&&Object.hasOwn(d,'value')?d.value:malformed;
@@ -55,10 +56,11 @@ function noOtherActivity(value:Record<string,unknown>,ownRetired=false):boolean 
  const orders=view.orders;if(!record(orders)||!record(view.recreation))return false;
  const queue=orders.queue;if(!Array.isArray(queue))return false;
  const length=Object.getOwnPropertyDescriptor(queue,'length');if(!length||!Object.hasOwn(length,'value')||!integer(length.value))return false;
- // A future Native Job queue is not another ACTIVE task during Ready/Wait1.
- // Ignore only its length in this private validation view. Raw contents/queue
- // remain untouched and require their existing independent admission guards.
- orders.queue=[];
+ // JobGiver_Work reads the saved cell priority only when selecting the next
+ // job. During Ready/Wait1, both that intent and the queue remain pending.
+ // Their independent guards still validate the original values.
+ orders.queue=noActiveQueue;
+ view.priorityWork=undefined;
  if(idleOtherActivity300(view as unknown as Pawn))return false;
  const health=view.health;
  return !('idleWander300'in value)&&(ownRetired||!('frameToil301'in value))&&view.state!=='dead'&&view.state!=='downed'&&!(record(health)&&health.death)&&!view.collapsePending;
