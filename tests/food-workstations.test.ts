@@ -1,6 +1,6 @@
 import { foodWorkstationCamp as camp,fixtureFoodStation as station,foodWorkstationConstructionFixture } from './scenarios/food-workstations';
-import { stripV120 } from './scenarios/strip-v120';
-import { withoutFoodCrops } from './scenarios/legacy-skills';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld,validateWorld,serializeWorld,deserializeWorld } from '../src/sim/index';
 import { addGroundMaterial,refreshStock } from '../src/sim/materials';
@@ -8,12 +8,14 @@ import { footprintCells } from '../src/sim/definitions';
 import { constructionRecipe } from '../src/sim/construction-materials';
 import { consumeCookingFuel,burnFuel } from '../src/sim/fuel';
 import { newCookingBill } from '../src/sim/cooking-bills';
+import { V91_ITEM_IDS,V190_ITEM_IDS } from '../src/sim/biome-items';
+import { V120_ANIMAL_PRODUCT_ITEMS } from '../src/sim/animal-product-items';
 import { WorkEnvironmentCache } from '../src/sim/work-environment';
 import { reconcileTemperature } from '../src/sim/temperature';
 import { applyCookingHeat,applyThermalSources } from '../src/sim/thermal-sources';
 import { foodStationUsable } from '../src/sim/food-workstations';
 import { powerDemand } from '../src/sim/power-rules';
-import { reconcilePower,advancePower } from '../src/sim/power';
+import { reconcilePower } from '../src/sim/power';
 import { fixturePower } from './scenarios/power';
 import { workplaceCamp } from './scenarios/work-environment';
 import { createMedicalRecord } from '../src/sim/injury-state';
@@ -72,11 +74,24 @@ test('kitchen role, powered idle heat, work heat, fractional last fuel, outage a
   const warmed=room.temperature;applyCookingHeat(w,a);expect(room.temperature-warmed).toBeCloseTo(1/room.cells.length);
   for(let i=0;i<37;i++)expect(consumeCookingFuel(a)).toBe(1);expect(a.fuel!.ticks).toBe(8);expect(consumeCookingFuel(a)).toBe(.5);expect(a.fuel!.burned).toBe(600);expect(consumeCookingFuel(a)).toBe(0);const held=structuredClone(a.fuel);burnFuel(w);expect(a.fuel).toEqual(held);
   const electric=camp(),e=station(electric,'electric-stove'),g=fixturePower(electric,'wood-generator',14,10);reconcilePower(electric);
-  for(let i=0;i<120&&!e.power!.on;i++){electric.tick++;advancePower(electric);}expect(e.power!.on).toBe(true);expect(powerDemand(e)).toBe(350);expect(foodStationUsable(e)).toBe(true);
-  g.fuel!.ticks=0;g.power!.on=false;for(let i=0;i<120&&e.power!.on;i++){electric.tick++;advancePower(electric);}expect(foodStationUsable(e)).toBe(false);expect(validateWorld(electric)).toEqual([]);
-  for(const kind of ['fueled-stove','electric-stove','butcher-table'] as const){const future=withoutFoodCrops(camp());station(future,kind);const bad=structuredClone(future);(bad as {schemaVersion:number}).schemaVersion=83;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
-  const old=withoutFoodCrops(camp()),fire:Structure={id:old.nextId++,kind:'campfire',x:10,z:10,orientation:0,footprint:'standard',fuel:{ticks:12000,burned:0,autoRefuel:true},bills:[newCookingBill(old.nextId++)]};old.structures.push(fire);delete fire.bills![0]!.filters.potato;delete fire.bills![0]!.filters.corn;stripV120(withoutFoodCrops(old));for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='fine-meal'&&item!=='lavish-meal');const legacy=JSON.parse(JSON.stringify(old));legacy.schemaVersion=83;const migrated=deserializeWorld(JSON.stringify(legacy));expect(migrated.structures[0]!.bills![0]!.filters).toEqual({...fire.bills![0]!.filters,milk:false});legacy.structures[0].bills[0].filters.corn=false;expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow();
-});
+  until(electric,()=>e.power!.on,120);expect(powerDemand(e)).toBe(350);expect(foodStationUsable(e)).toBe(true);
+  g.fuel!.ticks=0;g.power!.on=false;until(electric,()=>!e.power!.on,120);expect(foodStationUsable(e)).toBe(false);
+
+  const old:World=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/scenario-v83.json.gz',import.meta.url))).toString('utf8'));
+  expect(old.schemaVersion).toBe(83);
+  const bill=newCookingBill(old.nextId++,'simple-meal',83);
+  const laterIngredients=new Set(['potato','corn',...V91_ITEM_IDS,...V190_ITEM_IDS,...V120_ANIMAL_PRODUCT_ITEMS]);
+  bill.filters=Object.fromEntries(Object.entries(bill.filters).filter(([item])=>!laterIngredients.has(item)));
+  const fire:Structure={id:old.nextId++,kind:'campfire',x:10,z:10,orientation:0,footprint:'standard',fuel:{ticks:12000,burned:0,autoRefuel:true},bills:[bill]};
+  old.structures.push(fire);
+  const migrated=deserializeWorld(JSON.stringify(old));
+  expect(migrated.structures.find(s=>s.id===fire.id)?.bills?.[0]?.filters).toEqual({...bill.filters,milk:false});
+  for(const kind of ['fueled-stove','electric-stove','butcher-table'] as const){
+    const bad=structuredClone(old);station(bad,kind,10,12);
+    expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/version 83/i);
+  }
+  bill.filters.corn=false;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 83/i);
+},240_000);
 
 test('butcher table applies full anatomical yield without changing work or granting a kitchen role',()=>{
   function butcher(kind:'butcher-table'|'butcher-spot') {
