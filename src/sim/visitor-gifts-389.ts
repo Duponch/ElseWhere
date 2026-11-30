@@ -23,18 +23,24 @@ const WEALTH_VALUE=[[10000,.25],[100000,1]] as const;
 export const visitorGiftChance389=(wealth:number,goodwill:number)=>.25*curve320(wealth,WEALTH_CHANCE)*curve320(goodwill,FRIENDSHIP_CHANCE);
 
 // Core VisitorGift categories, restricted to definitions represented locally.
-const apparel=Object.keys(APPAREL).filter((item):item is ItemId=>
-  isApparelItem(item as ItemId)&&(APPAREL[item as keyof typeof APPAREL].family!==undefined
-    ||/plate-armor$|simple-helmet$|^flak-(vest|pants|helmet)$/.test(item)));
-const branches: readonly {weight:number;items:readonly ItemId[]}[]=[
-  {weight:.8,items:['silver']},
-  {weight:1,items:['plasteel','uranium','gold']},
-  {weight:1,items:['medicine','glitterworld-medicine','component','advanced-component']},
-  {weight:1,items:apparel},
-  {weight:1,items:['revolver','bolt-action-rifle','pump-shotgun','autopistol','machine-pistol','chain-shotgun',
-    'heavy-smg','lmg','assault-rifle','sniper-rifle','emp-launcher','short-bow','recurve-bow','greatbow','plasteel-knife',
-    ...MACE_ITEMS_269,...LONGSWORD_ITEMS_270,...SPEAR_ITEMS_272]},
-];
+// Built on first use: reading imported tables at module load breaks under import cycles.
+let branchesCache: readonly {weight:number;items:readonly ItemId[]}[]|undefined;
+function giftBranches(): readonly {weight:number;items:readonly ItemId[]}[] {
+  if(branchesCache)return branchesCache;
+  const apparel=Object.keys(APPAREL).filter((item):item is ItemId=>
+    isApparelItem(item as ItemId)&&(APPAREL[item as keyof typeof APPAREL].family!==undefined
+      ||/plate-armor$|simple-helmet$|^flak-(vest|pants|helmet)$/.test(item)));
+  branchesCache=[
+    {weight:.8,items:['silver']},
+    {weight:1,items:['plasteel','uranium','gold']},
+    {weight:1,items:['medicine','glitterworld-medicine','component','advanced-component']},
+    {weight:1,items:apparel},
+    {weight:1,items:['revolver','bolt-action-rifle','pump-shotgun','autopistol','machine-pistol','chain-shotgun',
+      'heavy-smg','lmg','assault-rifle','sniper-rifle','emp-launcher','short-bow','recurve-bow','greatbow','plasteel-knife',
+      ...MACE_ITEMS_269,...LONGSWORD_ITEMS_270,...SPEAR_ITEMS_272]},
+  ];
+  return branchesCache;
+}
 
 type Gift = Omit<MaterialPile,'id'>;
 type Offer={gift:Gift;unit:number;maximum:number;minimum:number;mass:number};
@@ -93,7 +99,7 @@ function assortment(items:readonly ItemId[],budget:number,random:()=>number,vers
 
 export function generateVisitorGift389(wealth:number,random:()=>number,version:number):Gift[] {
   const factor=curve320(wealth,WEALTH_VALUE);
-  const available=branches.map(({weight,items})=>({weight,gifts:assortment(items,(100+400*random())*factor,random,version)}))
+  const available=giftBranches().map(({weight,items})=>({weight,gifts:assortment(items,(100+400*random())*factor,random,version)}))
     .filter(row=>row.gifts.length);
   let ticket=random()*available.reduce((sum,row)=>sum+row.weight,0);
   return (available.find(row=>(ticket-=row.weight)<0)??available.at(-1))?.gifts??[];
