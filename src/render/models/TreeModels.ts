@@ -17,6 +17,10 @@ export type TreePrimitiveKind='trunk'|'crown'|'cone'|'cactus';
 const speciesRecord:Readonly<Record<TreeModelSpecies,true>>=Object.freeze({oak:true,poplar:true,pine:true,birch:true,saguaro:true,drago:true,bamboo:true,cecropia:true,cypress:true,maple:true,palm:true,teak:true,willow:true});
 export const TREE_MODEL_SPECIES=Object.freeze(Object.keys(speciesRecord) as TreeModelSpecies[]);
 export const isTreeModelSpecies=(s:unknown):s is TreeModelSpecies=>typeof s==='string'&&Object.hasOwn(speciesRecord,s);
+/** The fixed tree atlas is for forestry shapes. Other woody plants use
+ * the existing generic foliage batches, without new atlas slots. */
+export const usesSharedTreeModel=(r:Pick<Resource,'kind'|'species'>):boolean=>
+ r.kind==='tree'&&r.species!=='cocoa'&&r.species!=='timbershroom';
 export const treeModelVariant=(world:Pick<World,'site'>):TreeModelVariant=>world.site!==undefined?'broadleaf':'conical';
 export interface TreeModelPlacementRow {readonly id:string;readonly slot:string;readonly primitiveKind:TreePrimitiveKind;readonly canopy:boolean;readonly item:Placement}
 export interface TreeModelFaceSlot {readonly id:number;readonly key:string;readonly triangles:readonly number[];readonly origin:readonly[number,number,number];readonly axisU:readonly[number,number,number];readonly axisV:readonly[number,number,number];readonly min:readonly[number,number];readonly max:readonly[number,number]}

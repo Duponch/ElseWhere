@@ -62,7 +62,7 @@ export function gatherResource(world: World, resource: Resource, kind:'chop'|'ha
 }
 /** Select at the actual resolution: clearing does not require a mature yield. */
 export const clearingKind=(world:World,resource:Resource):'chop'|'cut'=>(resource.kind==='tree'||isDeadStump382(resource.species))&&choppable(world,resource)?'chop':'cut';
-const prospectiveWorkSpecies256:ReadonlySet<string>=new Set([...PROSPECTIVE_PLANT_SPECIES_256,'ambrosia','cocoa',...DEAD_STUMP_SPECIES_382]);
+const prospectiveWorkSpecies256:ReadonlySet<string>=new Set([...PROSPECTIVE_PLANT_SPECIES_256,'ambrosia','cocoa','timbershroom',...DEAD_STUMP_SPECIES_382]);
 /** New identities are admitted only by schema256; no historical work changed. */
 export const prospectivePlantWorkCore256=(resource:Pick<Resource,'kind'|'species'>):number|undefined=>resource.species!==undefined&&prospectiveWorkSpecies256.has(resource.species)?plantHarvestWorkCore(resource):undefined;
 /** One local work unit is ten Core ticks. Work speed is applied by the caller,

@@ -100,7 +100,7 @@ function readPlantGrowth(world:World,plant:Resource,inputs?:GrowthPassInputs):nu
   if ((plant.growth ?? 1) === 1) return 1;
   if (!isPlant(plant)) return 1;
   const base = plant.growth ?? 1;
-  if(isDeadStump382(plant.species))return base;
+  if(isDeadStump382(plant.species)||plant.species==='timbershroom')return base;
   if(plant.blight)return base;
   const cave=isCavePlant256(plant.species,world.schemaVersion);
   if(!cave&&(plant.growthLight==='dark'||plant.growthLight!=='artificial-full'&&isRoofed(world,roofIndex(world,plant))))return base;

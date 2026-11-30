@@ -7,7 +7,7 @@ import type {DeadStumpSpecies382} from './native-special-plants-382.ts';
  * its actual Growth. A dead stump never recursively produces another stump.
  * The caller checks actual capacity first and commits only on destruction. */
 export function treeLeavesStump382(world:World,tree:Resource,growth:number):boolean {
- return world.schemaVersion>=382&&(world.flora!==undefined||world.site?.revision===3)&&tree.kind==='tree'&&tree.species!==undefined&&growth>FLORA_DEFINITIONS[tree.species].harvestMinGrowth;
+ return world.schemaVersion>=382&&(world.flora!==undefined||world.site?.revision===3)&&tree.kind==='tree'&&tree.species!==undefined&&tree.species!=='timbershroom'&&growth>FLORA_DEFINITIONS[tree.species].harvestMinGrowth;
 }
 export function treeStump382(world:World,tree:Resource,growth:number,species:DeadStumpSpecies382):Resource {
  const id=world.nextId++,r:Resource={id,x:tree.x,z:tree.z,kind:'wild-plant',species,amount:4,growth,growthTick:world.tick};

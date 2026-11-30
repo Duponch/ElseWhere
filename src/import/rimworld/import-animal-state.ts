@@ -360,7 +360,7 @@ export function finalizeImportedAnimals(ctx:ImportContext,animals:readonly Impor
   if(w.schemaVersion>=407&&(cut||bool(text(t.node,'autoCut')))){
    const defs=listItems(cut,'allowedDefs').map(v=>v.text.trim()),allowed=[...new Set(defs.filter(isPenCutDef407))];
    marker.pen.cut407={enabled:bool(text(t.node,'autoCut')),...cut?{allowed}:{}};
-   const incomplete=allowed.length!==new Set(defs).size||allowed.includes('Plant_Timbershroom');
+   const incomplete=allowed.length!==new Set(defs).size||w.schemaVersion<408&&allowed.includes('Plant_Timbershroom');
    ctx.notes.def('animals','Filtre de coupe d’enclos',incomplete?'adapted':'exact','coupe des plantes de l’enclos',incomplete?'Certaines plantes autorisées ne poussent pas dans le catalogue local.':undefined);
   }else if(cut)ctx.notes.def('animals','Filtre de coupe d’enclos','dropped',undefined,'Politique de coupe non représentable.');
   if(!at(t.node,'animalFilter/allowedDefs'))continue;

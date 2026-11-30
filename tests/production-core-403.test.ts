@@ -114,7 +114,7 @@ it('fabrique une massue depuis un ouvrage natif et valide les exigences du masqu
   expect(smithingProduct267('make-war-mask','wood')).toBe('wood-war-mask');
   expect(APPAREL['wood-war-mask'].hitPoints).toBe(52);
   const old=asOldSchema(serializeWorld(w),402);
-  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":402','"schemaVersion":407'));
+  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":402','"schemaVersion":408'));
   addMaterial(w,'weapon',1,{type:'ground',x:6,z:8},'limestone-blocks-club');
   expect(()=>deserializeWorld(asOldSchema(serializeWorld(w),402))).toThrow(/version402/);
   const station=fixtureBuilding(w,'crafting-spot',9,13);

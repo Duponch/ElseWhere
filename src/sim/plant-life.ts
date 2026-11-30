@@ -3,7 +3,8 @@ import {effectivePlantAgeCore256} from './initial-plant-age-256.ts';
 import {resumedTreeElapsed,recordResumedTreeCheck,recordResumedTreeFrost,clearResumedTreeLeafless} from './tree-transfer-clock.ts';
 import type { Resource,World } from './types.ts';
 import type { ThermalLayout } from './thermal-topology.ts';
-import { isPlant,PLANT_DEFINITIONS } from './plants.ts';
+import {climateTick} from './site-climate.ts';
+import { isPlant,plantFertility,PLANT_DEFINITIONS } from './plants.ts';
 import { FLORA_DEFINITIONS } from './biome-flora.ts';
 import { annualNaturalLight } from './environment.ts';
 import { isRoofed } from './roof-rules.ts';
@@ -14,6 +15,7 @@ import { structuresOfKind } from './structure-navigation.ts';
 import { terrainJournalReadOwner } from './terrain-read-scope.ts';
 import { verifyTerrainWriteCaches } from './terrain-mutation-journal.ts';
 import {markResourceChanged,captureResourceJournal,readResourceJournal,resourceMembershipUnchanged,type ResourceJournalCursor} from './resource-mutation-journal.ts';
+import {stumpChecks408} from './stump-deterioration-408.ts';
 import {DEAD_STUMP_FACTS_382,isDeadStump382} from './native-special-plants-382.ts';
 import {terrainExtraDeterioration256} from './natural-terrain-runtime-256.ts';
 import {weatherRainRate} from './weather.ts';
@@ -65,14 +67,22 @@ export function applyPlantFrost(world:World,plant:Resource,usesOutside:boolean,t
   return false;
 }
 
-/** Only actual stumps reached by the existing plant agenda incur a read.
- * Core's SteadyEnvironmentEffects samples map cells instead; the local
- * cadence and RNG are explicitly still an adaptation of these rate factors. */
+/** Reuse the due-plant phase. From 408, count Core cell visits in the
+ * elapsed window and draw one damage trial per visit. */
 function deteriorateStump382(world:World,plant:Resource,elapsed:number,outdoors:boolean):void {
  if(!isDeadStump382(plant.species)||!world.deterioration)return;
  const cell=plant.z*world.width+plant.x,roofed=isRoofed(world,cell),terrain=terrainExtraDeterioration256(world.tiles[cell]!);
  const rate=DEAD_STUMP_FACTS_382[plant.species].deterioration*((roofed?0:.5)+(outdoors?.5:0)+terrain)*(roofed?1:1+4*weatherRainRate(world))*(!roofed&&toxicFalloutActive294(world)?3:1);
  if(rate<=0||elapsed<=0)return;
+ if(world.schemaVersion>=408){
+  const chance=Math.fround(Math.fround(rate)/36);
+  if(rate<.001)return;
+  let damage=0;
+  const checks=stumpChecks408(world,cell,world.tick*10,elapsed*10);
+  for(let i=0;i<checks;i++)if(chance>=1||healthRandom(world.deterioration)<chance)damage++;
+  if(damage)damageResource(world,plant,damage,'rotting');
+  return;
+ }
  const amount=rate*elapsed/TICKS_PER_DAY,whole=Math.floor(amount);
  const damage=whole+(healthRandom(world.deterioration)<amount-whole?1:0);
  if(damage)damageResource(world,plant,damage,'rotting');
@@ -144,7 +154,17 @@ export function advancePlantLife(world:World,layout:ThermalLayout,providedLight?
     if(applyPlantFrost(world,plant,outdoors,outside))continue;
     if(needsArtificial&&!environment)environment=typeof providedLight==='function'?providedLight():providedLight;
     const glow=environment?environment.lightAt(plant):isRoofed(world,cell)?0:light;
-    const cave=isCavePlant256(plant.species,world.schemaVersion);
+    const timber=plant.species==='timbershroom',cave=isCavePlant256(plant.species,world.schemaVersion)||timber;
+    if(timber&&glow===0&&(plant.growth??1)<1){
+      // Plant.TickLong applies its 2,000-tick gain only if the plant is
+      // awake and at the zero-glow optimum at that check.
+      const day=(climateTick(world)/TICKS_PER_DAY)%1,fertility=plantFertility(world,plant);
+      if(day>=.25&&day<=.8&&fertility>=.01&&life.leaflessAt===undefined){
+        const f=Math.fround,factor=f(f(.5+f(f(fertility)*.5))*f(plant.growthThermalFactor??1));
+        plant.growth=Math.min(1,f(plant.growth!+f(f(f(1/(20*60000))*factor)*2000)));
+        plant.growthTick=world.tick;
+      }
+    }
     const sufficientlyLit=(plant.kind==='tinctoria'?Math.max(0,(glow-.3)/.7):Math.max(0,(glow-.51)/.49))>.001;
     if(cave||sufficientlyLit){
       life.darkTicks=0;

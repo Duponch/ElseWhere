@@ -115,7 +115,7 @@ function captureInputs(world:World,r:Resource):Inputs|undefined {
     ||!Number.isFinite(def.sensitivity)||def.sensitivity<0||def.sensitivity>1))return;
   const fertility=plant?plantFertility(world,r):0;
   if(!Number.isFinite(fertility)||fertility<0)return;
-  const cave=isCavePlant256(r.species,world.schemaVersion),ignoreFertility=plantCompletelyIgnoresFertility256(r.species,world.schemaVersion);
+  const cave=isCavePlant256(r.species,world.schemaVersion)||r.species==='timbershroom',ignoreFertility=plantCompletelyIgnoresFertility256(r.species,world.schemaVersion);
   const substrateAllowed=plant&&world.schemaVersion>=256
     ?plantSubstrateAllowed256(r.species,world.schemaVersion,readNaturalPlantSubstrate256(world.tiles[r.z*world.width+r.x]!)):undefined;
   return {id:r.id,kind:r.kind,species:r.species,x:r.x,z:r.z,growth:r.growth,growthTick:anchor,
@@ -156,7 +156,7 @@ function nextDeadline(world:World,queries:GrowthQueries,r:Resource,input:Inputs,
   const def=r.species?FLORA_DEFINITIONS[r.species]:PLANT_DEFINITIONS[r.kind as keyof typeof PLANT_DEFINITIONS];
   // These are constant-query proofs, not a second growth equation. In
   // particular a missing anchor follows the queried tick: I(t)-I(t) stays zero.
-  const grows=!input.blighted&&isPlant(r)&&(input.growth??1)<1&&input.growthTick!==undefined
+  const grows=!input.blighted&&r.species!=='timbershroom'&&isPlant(r)&&(input.growth??1)<1&&input.growthTick!==undefined
     &&(input.cave||input.growthLight!=='dark'&&(input.growthLight==='artificial-full'||!input.roofed))
     &&(input.ignoreFertility||input.fertility>=def!.minFertility)&&input.substrateAllowed!==false&&(input.growthThermalFactor??1)>0;
   if(!grows)return next;

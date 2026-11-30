@@ -38,6 +38,7 @@ export const CONFIRMED_PLANT_SELECTION_FLAGS_4871={
   'healroot-wild':{def:'Plant_HealrootWild',selectable:true,neverMultiSelect:false},
   glowstool:{def:'Glowstool',selectable:true,neverMultiSelect:false},
   agarilux:{def:'Agarilux',selectable:true,neverMultiSelect:false},
+  timbershroom:{def:'Plant_Timbershroom',selectable:true,neverMultiSelect:false},
   bryolux:{def:'Bryolux',selectable:true,neverMultiSelect:true},
   rice:{def:'Plant_Rice',selectable:true,neverMultiSelect:true},
   potato:{def:'Plant_Potato',selectable:true,neverMultiSelect:true},

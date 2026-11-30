@@ -31,7 +31,7 @@ import {isTreeSpecies} from './origami/baked/trees/recipe';
 import type {TreeAssetCatalog,TreeSpecies} from './origami/baked/trees/types';
 import {createNaturalSurfaceArtwork,naturalSurfaceArtworkPixels,NATURAL_ART_SIZE} from './natural-surface-art';
 import {bindPersonalizedTexture} from './texture-personalization';
-import {TreeModels,treeModelVariant,type TreeModel} from './models/TreeModels';
+import {TreeModels,treeModelVariant,usesSharedTreeModel,type TreeModel} from './models/TreeModels';
 import {FixedTreeCohorts,type FixedTreeCohortPlan} from './models/FixedTreeCohort';
 import type {TreeBakeDemand} from './origami/TreeBakeOwner';
 import {FixedTreeTextureSurface,fixedTreePaintKey} from './surfaces/FixedTreeTextureSurface';
@@ -367,7 +367,7 @@ export class ResourceLayer {
     // Discover optional wear only while enabled. At zero there is no wear
     // placement census, template cache, reference library or retained metadata.
     for(const [id,size]of initialSizes){const resource=resources.get(id);if(!resource)continue;const turn=noise(resource.x,resource.z,77)*Math.PI*2;
-      if(resource.kind!=='tree'){flora.append(world,resource,turn,size);continue;}
+      if(!usesSharedTreeModel(resource)){flora.append(world,resource,turn,size);continue;}
       if(resource.species!==undefined&&!isTreeSpecies(resource.species))throw Error('Unsupported actual tree model species');
       const model=this.treeModels.get(resource.species,treeModelVariant(world));
       for(const {part,item}of model.place(resource,turn,size)??[]){
@@ -807,7 +807,7 @@ export class ResourceLayer {
       const previous = this.chunks.get(key);
       const models=new Map<string,TreeModel>();let treeCount=0,anonymousTreeCount=0;
       const signature=rows.map(row=>{
-        const r=row.resource;if(r.kind==='tree'){treeCount++;if(r.species===undefined)anonymousTreeCount++;else{const model=treeModel(r);models.set(model.key,model);}}
+        const r=row.resource;if(usesSharedTreeModel(r)){treeCount++;if(r.species===undefined)anonymousTreeCount++;else{const model=treeModel(r);models.set(model.key,model);}}
         return`${r.id}:${row.identity}:${row.size}:${row.ripe?1:0}:${row.leafless}`;
       }).join('|');
       if(previous?.signature===signature){this.deferredChunks.delete(key);continue;}
@@ -857,7 +857,7 @@ export class ResourceLayer {
         const parts = [trunks, crowns, upperCrowns, rocks, bushes, berries];
         const lengths = parts.map(items => items.length);
         const n = noise(x, z, 77), turn = n * Math.PI * 2;
-        if(resource.kind==='tree'){
+        if(usesSharedTreeModel(resource)){
           const model=treeModel(resource),placed=model.place(resource,turn,row.size);
           if(!placed?.length)throw Error('Shared tree model has no actual placements');
           for(const {part,item}of placed){

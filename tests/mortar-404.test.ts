@@ -48,7 +48,7 @@ it('retains the real Core recipes and refuses future stock in a 403 envelope',()
   expect(validShellIngredients401('make-shell-emp',[{item:'steel',quantity:15},{item:'component',quantity:2}])).toBe(true);
   expect(validShellIngredients401('make-shell-smoke',[{item:'steel',quantity:25},{item:'chemfuel',quantity:1}])).toBe(false);
   const save=asOldSchema(serializeWorld(w),403);
-  expect(serializeWorld(deserializeWorld(save))).toBe(save.replace('"schemaVersion":403','"schemaVersion":407'));
+  expect(serializeWorld(deserializeWorld(save))).toBe(save.replace('"schemaVersion":403','"schemaVersion":408'));
   addMaterial(w,'shell',1,{type:'ground',x:5,z:5},'shell-emp');
   expect(()=>deserializeWorld(asOldSchema(serializeWorld(w),403))).toThrow(/403/);
 });

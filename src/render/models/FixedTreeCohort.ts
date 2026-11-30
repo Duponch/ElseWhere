@@ -5,7 +5,7 @@ import type {World,Resource} from '../../sim/types';
 import {readSnapshotChanges} from '../../bridge/snapshot-changes';
 import {composeFinalResourceStructure} from '../natural-presentation-events';
 import type {TreeBakeDemand} from '../origami/TreeBakeOwner';
-import {TREE_MODEL_SPECIES,isTreeModelSpecies,treeModelVariant,type TreeModels,type TreeModelSpecies,type TreeModelVariant} from './TreeModels';
+import {TREE_MODEL_SPECIES,isTreeModelSpecies,usesSharedTreeModel,treeModelVariant,type TreeModels,type TreeModelSpecies,type TreeModelVariant} from './TreeModels';
 
 export interface FixedTreeCohortPlan extends TreeBakeDemand {
  readonly world:World;
@@ -17,7 +17,7 @@ export interface FixedTreeCohortPlan extends TreeBakeDemand {
 type Pending={generation:number;world:World;byId:ReadonlyMap<number,TreeModelSpecies>;counts:readonly number[]};
 const slots=new Map(TREE_MODEL_SPECIES.map((species,index)=>[species,index]));
 function named(r:Resource):TreeModelSpecies|undefined{
- if(r.kind!=='tree'||r.species===undefined)return;
+ if(!usesSharedTreeModel(r)||r.species===undefined)return;
  if(!isTreeModelSpecies(r.species))throw Error('Unknown actual named tree species');
  return r.species;
 }
@@ -56,7 +56,7 @@ export class FixedTreeCohorts {
   const isCurrent=()=>{if(this.closed||generation!==this.generation||world.resources!==resources||world.seed!==seed||world.width!==width||world.height!==height||treeModelVariant(world)!==variant)return false;if(certifiedImmutable)return true;
    // Only unknown/mutable callers pay this conservative revalidation at an
    // async admission boundary. A public boolean cannot certify immutability.
-   let actual=0;const seen=new Set<number>();for(const r of resources){if(!Number.isSafeInteger(r.id)||r.id<=0||seen.has(r.id))return false;seen.add(r.id);if(r.kind!=='tree'||r.species===undefined)continue;if(!isTreeModelSpecies(r.species)||byId.get(r.id)!==r.species)return false;actual++;}return actual===byId.size;
+   let actual=0;const seen=new Set<number>();for(const r of resources){if(!Number.isSafeInteger(r.id)||r.id<=0||seen.has(r.id))return false;seen.add(r.id);if(!usesSharedTreeModel(r)||r.species===undefined)continue;if(!isTreeModelSpecies(r.species)||byId.get(r.id)!==r.species)return false;actual++;}return actual===byId.size;
   };
   const plan:FixedTreeCohortPlan=Object.freeze({world,key,species:Object.freeze(models.map(model=>model.species!)),models,counts,variant,traversal,inspectedResources,isCurrent});
   this.plans.set(plan,{generation,world,byId,counts});return plan;

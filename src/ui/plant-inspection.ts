@@ -31,7 +31,7 @@ export function plantInspection(world:World,plant:Resource):string {
   if(plantLeafless(world,plant))constraints.push(plant.kind==='healroot'?'Sans feuilles · broutage suspendu · récolte possible si croissance suffisante':'Sans feuilles · broutage suspendu');
   if(plant.damage)constraints.push(`État ${resourceMaxHp(plant)-plant.damage}/${resourceMaxHp(plant)}`);
   if(plantResting(calendarTick(world)))constraints.push('Repos nocturne');
-  const cave=isCavePlant256(plant.species,world.schemaVersion);
+  const cave=isCavePlant256(plant.species,world.schemaVersion)||plant.species==='timbershroom';
   if(cave){let cache=lightCaches.get(world);if(!cache){cache=new LightEnvironmentCache();lightCaches.set(world,cache);}const exposure=cache.read(world).lightAtIgnoringCavePlants(plant);constraints.push(exposure>0?'Plante de grotte · dépérit au soleil ou à la lumière artificielle':'Plante de grotte · pousse dans l’obscurité');}
   if(plant.plantLife?.initialAgeCore!==undefined)constraints.push(`Âge : ${(effectivePlantAgeCore256(plant.plantLife)/60000).toFixed(1)} jours`);
   const light=plantLight(world,plant);if(!cave&&light<=.51)constraints.push('Lumière insuffisante');else if(plant.growthLight==='artificial-full')constraints.push('Lumière horticole 100 %');

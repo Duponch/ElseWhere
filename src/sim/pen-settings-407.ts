@@ -16,7 +16,7 @@ const plantDefs=new Set<string>([
 ]);
 export const isPenCutDef407=(def:unknown):def is string=>typeof def==='string'&&plantDefs.has(def);
 const defaultCut407=(def:string)=>def.startsWith('Plant_Tree')&&def!=='Plant_TreeCocoa'
-  ||def==='Plant_SaguaroCactus'||def==='Bryolux'||def==='BurnedTree'||def==='ChoppedStump'||def==='SmashedStump';
+  ||def==='Plant_SaguaroCactus'||def==='Plant_Timbershroom'||def==='Bryolux'||def==='BurnedTree'||def==='ChoppedStump'||def==='SmashedStump';
 export const validPenName407=(name:unknown):name is string=>typeof name==='string'&&name.length>=1&&name.length<=80
   &&name.trim()===name&&!/[\u0000-\u001f\u007f-\u009f]/.test(name);
 export interface PenCut407 {enabled:boolean;allowed?:string[]}
@@ -55,7 +55,7 @@ export function advancePenCut407(world:World,designate:(cell:Cell,kind:'cut'|'ch
     for(const index of region.cells){
       const plant=resourceAt(world,index);
       if(!plant||plant.sown291)continue;
-      const def=plant.species?(STARTING_PLACE_PLANTS_256 as Readonly<Record<string,{defId:string}|undefined>>)[plant.species]?.defId:undefined;
+      const def=plant.species==='timbershroom'?'Plant_Timbershroom':plant.species?(STARTING_PLACE_PLANTS_256 as Readonly<Record<string,{defId:string}|undefined>>)[plant.species]?.defId:undefined;
       if(def&&isPenCutDef407(def)&&(allowed?allowed.has(def):defaultCut407(def)))designate(plant,plant.kind==='tree'?'chop':'cut');
     }
   }

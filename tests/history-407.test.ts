@@ -55,7 +55,7 @@ it('reads Core story participants, play-log links, archives and float graph samp
 it('keeps a bounded native interaction log and forbids its fields in schema 406',()=>{
   const world=createWorld(20117,16,16);
   const old=asOldSchema(serializeWorld(world),406);
-  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":406','"schemaVersion":407'));
+  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":406','"schemaVersion":408'));
   const [a,b]=world.pawns;
   for(let i=0;i<151;i++)appendInteraction407(world,'Chitchat',a!,b!);
   appendResearchTale407(world,a!,'microelectronics');
@@ -64,5 +64,5 @@ it('keeps a bounded native interaction log and forbids its fields in schema 406'
   expect(world.history407?.tales[0]?.def).toBe('FinishedResearchProject');
   expect(validHistory407(world,407)).toBe(true);
   expect(validHistory407(world,406)).toBe(false);
-  expect(()=>deserializeWorld(serializeWorld(world).replace('"schemaVersion":407','"schemaVersion":406'))).toThrow();
+  expect(()=>deserializeWorld(serializeWorld(world).replace('"schemaVersion":408','"schemaVersion":406'))).toThrow();
 });

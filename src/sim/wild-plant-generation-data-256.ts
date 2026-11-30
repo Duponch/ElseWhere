@@ -866,6 +866,15 @@ export const WILD_PLANT_GENERATION_FACTS_256={
     "terrainBlacklist": [],
     "deadPlant": false,
     "passability": "PassThroughOnly"
+  },
+  "Plant_Timbershroom": {
+    "defId": "Plant_Timbershroom", "species": "timbershroom", "fertilityMin": 0.01,
+    "completelyIgnoreFertility": false, "minGrowthTemperature": 0, "maxGrowthTemperature": 58,
+    "wildClusterRadius": 8, "wildClusterWeight": 0, "wildOrder": 1, "wildEqualLocalDistribution": false,
+    "cavePlant": true, "cavePlantWeight": 1, "plantRespawningCommonalityFactor": 1,
+    "growDays": 20, "lifespanDaysPerGrowDays": 9, "growMinGlow": 0, "growOptimalGlow": 0,
+    "diesToLight": true, "dieIfNoSunlight": true, "minSpacingBetweenSamePlant": 0, "wildPlantUseDistanceToShore": false,
+    "wildTerrainTags": [], "terrainBlacklist": [], "deadPlant": false, "passability": "PassThroughOnly"
   }
 } as const;
 export type WildPlantGenerationDef256=keyof typeof WILD_PLANT_GENERATION_FACTS_256;

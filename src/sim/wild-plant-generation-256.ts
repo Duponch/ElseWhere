@@ -39,6 +39,12 @@ export interface GeneratedInitialPlant256 {readonly cell:number;readonly defId:D
 export interface InitialWildPlantsResult256 {readonly plants:readonly GeneratedInitialPlant256[];readonly desiredPlants:number;readonly stepState:Readonly<{seed:number;counter:number}>;readonly cellOrderState:Readonly<{seed:number;counter:number}>}
 export interface InitialWildPlantsProgress256 {readonly phase:'plants';readonly visited:number;readonly total:number;readonly placed:number}
 
+export function wildPlantDefOrder408(version:number):Def[] {
+  const available=Object.keys(FACTS) as Def[];
+  if(version<408)available.pop(); // Timbershroom is appended after the legacy order.
+  return available;
+}
+
 export function validatePlantMap256(input:WildPlantMapInput256):readonly Def[] {
  const n=input.width*input.height;
  if(!isSchema256Or257(input.schemaVersion)||![input.width,input.height].every(v=>Number.isSafeInteger(v)&&v>0&&v<=400)||
@@ -54,8 +60,8 @@ export function validatePlantMap256(input:WildPlantMapInput256):readonly Def[] {
   if(!binaryClassification(roof)||!binaryClassification(water)||!binaryClassification(baseWater)||!binaryClassification(walkable)||!binaryClassification(occupied)||!binaryClassification(blocks)
    ||typeof input.terrainDefIds[c]!=='string'||!Array.isArray(input.terrainTags[c])||!input.terrainTags[c]!.every(stringTag))throw Error('Invalid initial plant cell');
  }
- const order=input.definitionOrder??Object.keys(FACTS) as Def[];
- if(order.length!==Object.keys(FACTS).length||new Set(order).size!==order.length||order.some(d=>!Object.hasOwn(FACTS,d)))throw Error('Incomplete initial plant definition order');
+ const available=wildPlantDefOrder408(input.schemaVersion),order=input.definitionOrder??available;
+ if(order.length!==available.length||new Set(order).size!==order.length||order.some(d=>!available.includes(d)))throw Error('Incomplete initial plant definition order');
  const required=new Set<Def>();
  for(const row of input.rules.wildPlants){if(!Object.hasOwn(FACTS,row.defId)||!Number.isFinite(row.commonality)||row.commonality<=0)throw Error(`Unresolved initial plant ${row.defId}`);required.add(row.defId as Def);}
  for(const def of order)if(FACTS[def].cavePlant)required.add(def);

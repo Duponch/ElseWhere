@@ -11,6 +11,7 @@ import {FLORA_DEFINITIONS,isPlantSpeciesInVersion} from './biome-flora.ts';
 import {WILD_PLANT_GENERATION_FACTS_256 as FACTS} from './wild-plant-generation-data-256.ts';
 import {runtimePlantCell256,runtimePlantDef256,runtimePlantNonStump382,type WildPlantMapReader256} from './wild-plant-runtime-256.ts';
 import {actualPlantPhysicalMasks256} from './actual-plant-physical-masks-256.ts';
+import {wildPlantDefOrder408} from './wild-plant-generation-256.ts';
 import {createActualPlantSpatialSpawner256} from './actual-plant-spatial-session-256.ts';
 import {registerActualPlantRuntimeSession256} from './wild-plant-runtime-session-256.ts';
 
@@ -39,7 +40,7 @@ function actualPlantMapAuthority256(world:World) {
 export function createActualWildPlantMapReader256(densityFactor:(world:World)=>number):WildPlantMapReader256 {
  const reader=createWildPlantMapReader256(actualPlantPhysicalMasks256,densityFactor);
  registerActualPlantRuntimeSession256(reader,(world,density,desired)=>{
-  const {rules,range}=actualPlantMapAuthority256(world),order=Object.keys(FACTS) as (keyof typeof FACTS)[];
+  const {rules,range}=actualPlantMapAuthority256(world),order=wildPlantDefOrder408(world.schemaVersion);
   const required=new Set([...rules.wildPlants.map(row=>row.defId),...order.filter(def=>FACTS[def].cavePlant)]);
   for(const id of required){
    if(!Object.hasOwn(FACTS,id))throw Error(`Unresolved initial plant ${id}`);

@@ -31,7 +31,7 @@ for(const row of Object.values(WILD_PLANT_GENERATION_FACTS_256)){
  plants.set(row.species,row.passability==='PassThroughOnly'?1:0);
 }
 plants.set('ambrosia',0);
-plants.set('burned-stump',1);plants.set('chopped-stump',1);plants.set('smashed-stump',1);
+plants.set('timbershroom',1);plants.set('burned-stump',1);plants.set('chopped-stump',1);plants.set('smashed-stump',1);
 function plantPassability(resource:Resource):0|1 {
  if(resource.kind==='rock')throw Error('Unresolved historical Resource.rock has no actual Core ThingDef');
  if(resource.species!==undefined){const value=plants.get(resource.species);if(value===undefined)throw Error('Unresolved actual plant passability');return value;}

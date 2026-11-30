@@ -71,7 +71,7 @@ it('crafts the charge rifle with plasteel and advanced components after Charged 
 it('retains a minigun burst on save and rejects it in schema 400',()=>{
  const w=firingCamp(),shooter=w.pawns[0]!,target=w.pawns[2]!;
  const legacy=asOldSchema(serializeWorld(w),400);
- expect(serializeWorld(deserializeWorld(legacy))).toBe(legacy.replace('"schemaVersion":400','"schemaVersion":407'));
+ expect(serializeWorld(deserializeWorld(legacy))).toBe(legacy.replace('"schemaVersion":400','"schemaVersion":408'));
  w.piles=[];addMaterial(w,'weapon',1,{type:'equipment',pawnId:shooter.id},'minigun');
  expect(apparelMoveFactor(w,shooter)).toBeCloseTo((4.6-.25)/4.6);
  expect(applyCommand(w,{type:'shoot',pawnIds:[shooter.id],targetId:target.id})).toMatchObject({ok:true});

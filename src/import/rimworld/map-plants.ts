@@ -21,13 +21,13 @@ export const PLANT_MAP:Readonly<Record<string,DefMapping<PlantSpec>>>={
  Plant_Strawberry:none('Fraisier cultivé : culture absente d’Elsewhere.'),Plant_Ambrosia:wild('ambrosia'),
  Plant_Daylily:exact<PlantSpec>({pot:'daylily'}),Plant_Rose:none('Rosier (pot de fleurs) : fleur décorative absente.'),
  Plant_Tinctoria:crop('tinctoria'),Plant_Smokeleaf:crop('smokeleaf'),Plant_Psychoid:crop('psychoid'),
- Plant_TreeCocoa:wild('cocoa'),Plant_Timbershroom:none('Champignon de bois : plante absente.'),Plant_TreeGauranlen:none('Arbre Gauranlen : extension, absent.'),
+ Plant_TreeCocoa:wild('cocoa'),Plant_Timbershroom:wild('timbershroom'),Plant_TreeGauranlen:none('Arbre Gauranlen : extension, absent.'),
 };
 /** Dead plants are separate things in the save. */
 export const DEAD_PLANT_MAP:Readonly<Record<string,DefMapping<PlantSpec>>>={
- SmashedStump:adapt({wild:'smashed-stump'},'Souche et croissance conservées ; cadence de détérioration Core et influence sur la beauté non encore identiques.'),
- ChoppedStump:adapt({wild:'chopped-stump'},'Souche et croissance conservées ; cadence de détérioration Core non encore identique.'),
- BurnedTree:adapt({wild:'burned-stump'},'Souche et croissance conservées ; cadence de détérioration Core et influence sur la beauté non encore identiques.'),
+ SmashedStump:wild('smashed-stump'),
+ ChoppedStump:wild('chopped-stump'),
+ BurnedTree:wild('burned-stump'),
  BurnedBush:drop('Buisson calciné : décor non recréé.'),
 };
 /** Plant chosen for a growing zone (crops, and trees for forestry). */

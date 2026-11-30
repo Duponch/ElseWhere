@@ -40,7 +40,7 @@ function operatingCamp(){
 
 it('migrates 404 by number, rejects future parts there, and fills only existing orbital draw slots',()=>{
   const w=medicalCamp(),old=asOldSchema(serializeWorld(w),404);
-  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":404','"schemaVersion":407'));
+  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":404','"schemaVersion":408'));
   addMaterial(w,'prosthesis',1,{type:'ground',x:5,z:5},'kidney');
   expect(()=>deserializeWorld(asOldSchema(serializeWorld(w),404))).toThrow(/historical save|404/);
   expect(stationAccepts({kind:'machining-table'},'make-simple-prosthetic-heart')).toBe(true);
