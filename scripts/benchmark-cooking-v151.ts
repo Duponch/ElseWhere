@@ -1,5 +1,6 @@
-/** Frozen pre-V151 cooking proposal for an independent decision and timing oracle.
- * The implementation below is copied from HEAD before the service-cell hoist. */
+/** Pre-V151 cooking proposal for an independent decision and timing oracle.
+ * The service-cell lookups stay scalar. Ingredient and fuel quantities follow
+ * the carrying rules of the loaded save. */
 import { storedPriority } from '../src/sim/work-types.ts';
 import {planArtWork} from '../src/sim/art-work-plan.ts';
 import {isArtRecipe} from '../src/sim/art-rules.ts';
@@ -12,7 +13,8 @@ import { isAnimalCorpseItem } from '../src/sim/biome-items.ts';
 import { foodStationUsable, usesCookingFuel } from '../src/sim/food-workstations.ts';
 import { corpseFresh } from '../src/sim/corpses.ts';
 import { planUnfinished } from '../src/sim/tailoring-plan.ts';
-import { CARRY_CAPACITY, footprintCells } from '../src/sim/definitions.ts';
+import { footprintCells } from '../src/sim/definitions.ts';
+import { carryStackLimit379 } from '../src/sim/carry-quantity-379.ts';
 import { PRODUCTION_RECIPES, admittedIngredient, isTailoring, productionStationUsable, stationRecipe, stationWork, type ProductionIngredient } from '../src/sim/production-recipes.ts';
 import { reservedServiceCells } from '../src/sim/service-reservations.ts';
 import { billWanted, cookingPlaceFree, cookingSpot, ingredientPlaceFree } from '../src/sim/cooking-bills.ts';
@@ -55,7 +57,7 @@ export function legacyPlanCooking(world:World,pawn:Pawn,reachable:Reachability,b
           if(budget.pairs--<=0){budget.pairs=0;return null;}
           const path=routeToJob(world,pile.owner as Cell,reachable,true);
           if(!path)continue;
-          return {station,priority:storedPriority(pawn,stationWork(station)),target:pile.owner as Cell,path,refuel:{sourcePileId:pile.id,quantity:Math.min(10,capacity,pile.quantity-reservedSource(world,pile.id)),phase:'pickup',carryPileId:null,destination:{type:'fuel',structureId:station.id,forCooking:true,...(options?.forced?{forced:true}:{})}}};
+          return {station,priority:storedPriority(pawn,stationWork(station)),target:pile.owner as Cell,path,refuel:{sourcePileId:pile.id,quantity:Math.min(carryStackLimit379(world,pawn,pile.item),capacity,pile.quantity-reservedSource(world,pile.id)),phase:'pickup',carryPileId:null,destination:{type:'fuel',structureId:station.id,forCooking:true,...(options?.forced?{forced:true}:{})}}};
         }
         break;
       }
@@ -91,7 +93,12 @@ export function legacyPlanCooking(world:World,pawn:Pawn,reachable:Reachability,b
           return (!reserved||reserved.item===pile.item)&&groundCapacity(world,c,pile.item)-(reserved?.quantity??0)>=quantity;
         });
         if(!cell)continue;
-        for(let left=quantity;left>0;){const part=already?left:Math.min(left,CARRY_CAPACITY);ingredients.push({pileId:pile.id,item:pile.item as ProductionIngredient,quantity:part,stage:already?'placed':'source',cell:{x:cell.x,z:cell.z}});left-=part;}
+        for(let left=quantity;left>0;){
+          const part=already?left:Math.min(left,carryStackLimit379(world,pawn,pile.item));
+          if(part<1)break;
+          ingredients.push({pileId:pile.id,item:pile.item as ProductionIngredient,quantity:part,stage:already?'placed':'source',cell:{x:cell.x,z:cell.z}});
+          left-=part;
+        }
         if(!already){const key=`${cell.x}:${cell.z}`;planned.set(key,{item:pile.item as ProductionIngredient,quantity:(planned.get(key)?.quantity??0)+quantity});}
         missing-=quantity;if(!missing)break;
       }

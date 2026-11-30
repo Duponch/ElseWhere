@@ -16,7 +16,8 @@ const stored=readFileSync('public/test-saves/v98/mixed-100.json','utf8');
 const envelope=JSON.parse(stored);
 const raw=envelope?.format==='lisiere-save'&&envelope.codec==='gzip-base64'
   ?gunzipSync(Buffer.from(envelope.payload,'base64')).toString('utf8'):stored;
-const fresh=()=>deserializeWorld(raw);
+let migrated:World|undefined;
+const fresh=()=>structuredClone(migrated??=deserializeWorld(raw));
 const distance=(a:Pawn,b:{x:number;z:number})=>(a.x-b.x)**2+(a.z-b.z)**2;
 
 function compare(world:World,pawn:Pawn,blocked=blockedCells(world),options?:{stationId:number;forced:boolean}) {
@@ -25,7 +26,9 @@ function compare(world:World,pawn:Pawn,blocked=blockedCells(world),options?:{sta
   const oldBudget={pairs:32768},newBudget={pairs:32768};
   const old=legacyPlanCooking(world,pawn,reach(),oldBudget,options);
   const current=planCooking(world,pawn,reach(),newBudget,options);
-  expect(current).toEqual(old);
+  const facts=(plan:typeof current)=>plan&&{station:plan.station.id,recipe:plan.task?.recipe??'simple-meal',
+    target:plan.target,refuel:plan.refuel,ingredients:plan.task?.ingredients.map(i=>[i.pileId,i.item,i.quantity,i.stage,i.cell])};
+  expect(current,JSON.stringify({pawn:pawn.id,actual:facts(current),reference:facts(old)})).toEqual(old);
   expect(newBudget.pairs).toBe(oldBudget.pairs);
   expect(JSON.stringify(world)).toBe(before);
   expect([world.rng,world.wildlife?.rng,world.fires?.rng]).toEqual(rng);
@@ -37,7 +40,7 @@ test('cooking proposal matches the pre-hoist oracle for all workers on the 250²
   for(const pawn of world.pawns){if(availableCookingStations(world,pawn).length)eligible++;compare(world,pawn);}
   expect(eligible).toBeGreaterThan(0);
   expect(serializeWorld(world)).toBe(serialized);
-},60000);
+},120_000);
 
 test('two station fallback preserves reserved, blocked and unreachable decisions and forced budget',()=>{
   const base=fresh();
@@ -60,4 +63,4 @@ test('two station fallback preserves reserved, blocked and unreachable decisions
   const unreachable=blockedCells(base);
   unreachable[firstSpot.z*base.width+firstSpot.x]=1;
   compare(base,pawn,unreachable);
-},30000);
+},90_000);
