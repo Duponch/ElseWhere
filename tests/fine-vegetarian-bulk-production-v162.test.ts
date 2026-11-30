@@ -2,6 +2,7 @@ import {expect,test} from 'vitest';
 import {applyCommand,stepWorld,validateWorld} from '../src/sim/index.ts';
 import {billWanted,countedProducts} from '../src/sim/cooking-bills.ts';
 import {productionWorkerQualified} from '../src/sim/machining.ts';
+import {carryStackLimit379} from '../src/sim/carry-quantity-379.ts';
 import {addGroundMaterial,refreshStock} from '../src/sim/materials.ts';
 import {PRODUCTION_RECIPES,stationAccepts,validVegetarianFineMealBulkIngredients} from '../src/sim/production-recipes.ts';
 import type {World} from '../src/sim/types.ts';
@@ -39,9 +40,22 @@ test('vegetarian fine x4 enforces one 60-unit plants-or-milk quota and Cuisine 6
   expect(productionWorkerQualified(pawn,RECIPE)).toBe(true);
   stepWorld(world,90);expect(pawn.cooking).toBeNull();
   addGroundMaterial(world,'food',1,{x:8,z:6},'corn');refreshStock(world);
-  until(world,()=>pawn.cooking?.phase==='work'&&pawn.cooking.progress>0);
+  const carried=new Map<number,{item:string;quantity:number}>();
+  until(world,()=>{
+    const task=pawn.cooking;
+    const held=task?.ingredients.find(i=>i.stage==='held');
+    if(held&&!carried.has(held.pileId)) {
+      const pile=world.piles.find(p=>p.id===held.pileId);
+      expect(pile).toMatchObject({item:held.item,quantity:held.quantity,owner:{type:'pawn',pawnId:pawn.id}});
+      expect(held.quantity).toBeLessThanOrEqual(carryStackLimit379(world,pawn,held.item));
+      carried.set(held.pileId,{item:held.item,quantity:held.quantity});
+    }
+    return task?.phase==='work'&&task.progress>0;
+  });
+  for(const [item,quantity] of [['milk',20],['rice',39],['corn',1]] as const) {
+    expect([...carried.values()].filter(p=>p.item===item).reduce((sum,p)=>sum+p.quantity,0)).toBe(quantity);
+  }
   expect(pawn.cooking!.ingredients.reduce((n,i)=>n+i.quantity,0)).toBe(60);
-  expect(pawn.cooking!.ingredients.length).toBeGreaterThanOrEqual(6); // The colon carried no more than ten at a time.
   expect(validVegetarianFineMealBulkIngredients(pawn.cooking!.ingredients)).toBe(true);
   until(world,()=>count(world,'vegetarian-fine-meal')===4&&pawn.cooking===null);
   expect(count(world,'milk')+count(world,'rice')+count(world,'corn')).toBe(0);
