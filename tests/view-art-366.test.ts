@@ -222,15 +222,15 @@ describe('schema 366: viewing art as recreation (Core 1.6 JoyGiver_ViewArt)', ()
   const old=scene().w;(old as {schemaVersion:number}).schemaVersion=365;
   for(let i=0;i<200;i++){stepWorld(old);expect(old.pawns[0]!.recreation.task?.activity).not.toBe('view-art');}
   // Without a sculpture, 365 and 366 run bit-identically (skygaze outdoors).
-  const make=()=>{const w=open(77,2);for(const p of w.pawns)bored(p);return w;};
-  const now=make(),before=make();(before as {schemaVersion:number}).schemaVersion=365;
+  const make=(version:365|366)=>{const w=open(77,2);for(const p of w.pawns)bored(p);return JSON.parse(asOldSchema(JSON.stringify(w),version)) as World;};
+  const now=make(366),before=make(365);
   for(let i=0;i<300;i++){stepWorld(now);stepWorld(before);}
   expect(now.pawns.some(p=>p.recreation.task?.activity==='skygaze')).toBe(true);
   const strip=(x:World)=>{const c=structuredClone(x) as Partial<World>;delete c.schemaVersion;return JSON.stringify(c);};
   expect(strip(before)).toBe(strip(now));
   // A sculpture nobody may view (another faction's) adds no choice and no draw at 366.
-  const foreign=(version?:number)=>{const w=make();place(w,'small-sculpture',20,12,{quality:'legendary',factionId:null});if(version)(w as {schemaVersion:number}).schemaVersion=version;return w;};
-  const f366=foreign(),f365=foreign(365);
+  const foreign=(version:365|366)=>{const w=make(version);place(w,'small-sculpture',20,12,{quality:'legendary',factionId:null});return w;};
+  const f366=foreign(366),f365=foreign(365);
   for(let i=0;i<300;i++){stepWorld(f366);stepWorld(f365);}
   expect(strip(f365)).toBe(strip(f366));
   // Migration 365 -> 366: number only, even with a sculpture standing.
