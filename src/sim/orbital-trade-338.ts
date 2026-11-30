@@ -1,3 +1,4 @@
+import {isPsychicPulser405} from './psychic-pulser-content-405.ts';
 import {isMedicalPart405} from './medical-parts-405.ts';
 import {isNeurotrainer400} from './neurotrainers-400.ts';
 import {isOrdinaryApparel279} from './apparel-trade-279.ts';
@@ -51,6 +52,7 @@ const clothing338=(item:ItemId):boolean=>isOrdinaryApparel279(item)||isSmithingA
  * of a BuyExpensiveSimple item. */
 export function orbitalWillTrade338(kind:OrbitalKind,item:ItemId,side:'buy'|'sell',version=Number.MAX_SAFE_INTEGER):boolean {
  if(version>=398&&drugStockCategory398(item))return item!=='ambrosia'||side==='sell';
+ if(isPsychicPulser405(item))return version>=405&&kind==='exotic';
  if(isMedicalPart405(item))return version>=405&&(kind==='exotic'||side==='sell');
  if(isNeurotrainer400(item))return version>=400&&(kind==='exotic'||side==='sell');
  if(item==='chocolate')return version>=394&&kind==='bulk';

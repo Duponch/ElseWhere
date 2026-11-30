@@ -1,6 +1,7 @@
 import {isNeolithicWeapon403} from './neolithic-weapons-403.ts';
 import {isNewGarment402} from './apparel-definitions.ts';
 import {isTribalHeaddress400} from './apparel-definitions.ts';
+import {isPsychicPulser405} from './psychic-pulser-content-405.ts';
 import {isNeurotrainer400} from './neurotrainers-400.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -38,6 +39,10 @@ export function validNovelStorageFilters295(filters:unknown,version:number):bool
 export function validAiCoreStorageFilters298(filters:unknown,version:number):boolean {
   if(filters===undefined)return true;
   if(!filters||typeof filters!=='object'||Array.isArray(filters))return false;
+  if('artifact'in filters){
+    const d=Object.getOwnPropertyDescriptor(filters,'artifact');
+    if(version<405||!d?.enumerable||!Object.hasOwn(d,'value')||typeof d.value!=='boolean')return false;
+  }
   if('neurotrainer'in filters){
     const d=Object.getOwnPropertyDescriptor(filters,'neurotrainer');
     if(version<400||!d?.enumerable||!Object.hasOwn(d,'value')||typeof d.value!=='boolean')return false;
@@ -50,7 +55,7 @@ export function validAiCoreStorageFilters298(filters:unknown,version:number):boo
 export function validStorageItems(items:unknown,version:number=SCHEMA_VERSION):boolean {
   if(!validAiCoreStorageFilters298(items,version))return false;
   if(items&&typeof items==='object'&&'novel'in items){const d=Object.getOwnPropertyDescriptor(items,'novel');if((version!==295&&(version!==296&&!isCorePhysicalSchema297(version)))||!d||!d.enumerable||!Object.hasOwn(d,'value')||typeof d.value!=='boolean')return false;}
-  return items===undefined||!!items&&typeof items==='object'&&!Array.isArray(items)&&Object.entries(items).every(([key,value])=>Object.hasOwn(ITEM_DEFINITIONS,key)&&!futureMortarItem404(key,version)&&(version>=403||key!=='wood-war-mask'&&key!=='unfinished-war-mask'&&key!=='unfinished-neolithic-weapon'&&!isNeolithicWeapon403(key))&&(version>=402||!isOrdnance402(key)&&!isBreachAxe402(key)&&key!=='unfinished-breach-axe'&&!isNewGarment402(key)&&key!=='unfinished-war-veil'&&key!=='unfinished-robe')&&(version>=400||!isNeurotrainer400(key)&&!isTribalHeaddress400(key))&&(version>=382||key!=='ambrosia'&&key!=='dye')&&(key!=='ai-core'||isSchema298OrLater(version))&&(key!=='novel'||(version===295||(version===296||isCorePhysicalSchema297(version))))&&(version>=383||!isBionicItem383(key))&&(isSchema273OrLater(version)||!isProstheticItem273(key)&&key!=='unfinished-prosthetic')&&(isSchema272OrLater(version)||!isSpearItem272(key)&&key!=='unfinished-spear')&&(isSchema269OrLater(version)||!isMaceItem269(key)&&key!=='unfinished-mace')&&(isSchema270OrLater(version)||!isLongswordItem270(key)&&key!=='unfinished-longsword')&&(version>=268||key!=='unfinished-knife')&&(version>=267||!isSmithingProduct267(key)&&!isSmithingWorkpiece267(key))&&(version>=265||!['hops','wort','beer'].includes(key))&&(!unavailableEcologyItem(key,version)&&(version>=256||key!=='slag-steel-chunk'))&&(version>=241||!['uranium','recon-armor','unfinished-recon-armor'].includes(key))&&(isFlakPantsSchema375(version)||key!=='unfinished-flak-pants')&&(version>=235||key!=='minified-tree')&&(version>=227||key!=='hay'&&key!=='kibble')&&(version>=218||key!=='chemfuel')&&(isIedSchema357(version)||!isShellItem357(key))&&(version>=206||key!=='neutroamine')&&(version>=217||key!=='nutrient-paste-meal')&&typeof value==='boolean');
+  return items===undefined||!!items&&typeof items==='object'&&!Array.isArray(items)&&Object.entries(items).every(([key,value])=>Object.hasOwn(ITEM_DEFINITIONS,key)&&!futureMortarItem404(key,version)&&(version>=405||!isPsychicPulser405(key))&&(version>=403||key!=='wood-war-mask'&&key!=='unfinished-war-mask'&&key!=='unfinished-neolithic-weapon'&&!isNeolithicWeapon403(key))&&(version>=402||!isOrdnance402(key)&&!isBreachAxe402(key)&&key!=='unfinished-breach-axe'&&!isNewGarment402(key)&&key!=='unfinished-war-veil'&&key!=='unfinished-robe')&&(version>=400||!isNeurotrainer400(key)&&!isTribalHeaddress400(key))&&(version>=382||key!=='ambrosia'&&key!=='dye')&&(key!=='ai-core'||isSchema298OrLater(version))&&(key!=='novel'||(version===295||(version===296||isCorePhysicalSchema297(version))))&&(version>=383||!isBionicItem383(key))&&(isSchema273OrLater(version)||!isProstheticItem273(key)&&key!=='unfinished-prosthetic')&&(isSchema272OrLater(version)||!isSpearItem272(key)&&key!=='unfinished-spear')&&(isSchema269OrLater(version)||!isMaceItem269(key)&&key!=='unfinished-mace')&&(isSchema270OrLater(version)||!isLongswordItem270(key)&&key!=='unfinished-longsword')&&(version>=268||key!=='unfinished-knife')&&(version>=267||!isSmithingProduct267(key)&&!isSmithingWorkpiece267(key))&&(version>=265||!['hops','wort','beer'].includes(key))&&(!unavailableEcologyItem(key,version)&&(version>=256||key!=='slag-steel-chunk'))&&(version>=241||!['uranium','recon-armor','unfinished-recon-armor'].includes(key))&&(isFlakPantsSchema375(version)||key!=='unfinished-flak-pants')&&(version>=235||key!=='minified-tree')&&(version>=227||key!=='hay'&&key!=='kibble')&&(version>=218||key!=='chemfuel')&&(isIedSchema357(version)||!isShellItem357(key))&&(version>=206||key!=='neutroamine')&&(version>=217||key!=='nutrient-paste-meal')&&typeof value==='boolean');
 }
 
 /** A missing item list is the historical category-only rule. Once present,

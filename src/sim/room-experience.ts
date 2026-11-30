@@ -92,7 +92,7 @@ export function roomMoodThoughtsAt(p:Pawn,tick:number):MoodThought[]{
   const thoughts=memories.filter(m=>memoryExpiry271(m,m.expiresAt)>tick&&m.kind!=='darkness'&&!isMoodPoolMemory350(m.kind)).map(m=>isFirstDaysMemory343(m.kind)
     ?{id:m.kind,label:FIRST_DAYS_MEMORIES_343[m.kind].label,offset:FIRST_DAYS_MEMORIES_343[m.kind].offset,kind:'memory' as const,expiresAt:memoryExpiry271(m,m.expiresAt),description:FIRST_DAYS_MEMORIES_343[m.kind].description}
     :{id:`room-${m.kind}`,label:`${labels[m.kind as keyof typeof ROOM_MEMORY_OFFSETS]} · ${IMPRESSION_LABELS[m.stage]}`,offset:ROOM_MEMORY_OFFSETS[m.kind as keyof typeof ROOM_MEMORY_OFFSETS][m.stage]!,kind:'memory' as const,expiresAt:memoryExpiry271(m,m.expiresAt),description:'Souvenir d’un usage réel de cette pièce, durant un jour. La pièce actuelle ne remplace pas le lieu de ce souvenir.'});
-  return pool?[...thoughts,...moodPoolMemoryThoughts350(memories,tick)]:thoughts;
+  return pool?[...thoughts,...moodPoolMemoryThoughts350(memories,tick,p)]:thoughts;
 }
 
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);

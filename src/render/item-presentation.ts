@@ -30,7 +30,7 @@ const plainLeatherCargo403=(item:ItemId):ItemId=>{
   const plain=item.replace('patchleather-','plainleather-') as ItemId;
   return sharedHatCargo353(plain)??plain;
 };
-const sharedHatCargo353=(id:ItemId):ItemId|undefined=>FIREARM_CARGO_401[id]??(id==='patchleather'?'plainleather':id.startsWith('patchleather-')?plainLeatherCargo403(id):id==='wood-war-mask'||id==='unfinished-war-mask'?'cloth-tuque':id==='unfinished-neolithic-weapon'?'unfinished-mace':isNeolithicWeapon403(id)?neolithicWeapon403(id).family==='club'?'wood-mace':neolithicWeapon403(id).family==='gladius'?'steel-longsword':'steel-spear':isBreachAxe402(id)?`${breachAxeMaterial402(id)}-mace`:id==='unfinished-breach-axe'?'unfinished-mace':id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-war-veil')||id==='unfinished-war-veil')?'cloth-tuque':(id.endsWith('-robe')||id==='unfinished-robe')?'cloth-duster':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':isMortarShell404(id)&&id!=='shell-high-explosive'?'shell-high-explosive':id===MORTAR_BARREL_404?'steel':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id)));
+const sharedHatCargo353=(id:ItemId):ItemId|undefined=>FIREARM_CARGO_401[id]??(id==='patchleather'?'plainleather':id.startsWith('patchleather-')?plainLeatherCargo403(id):id==='wood-war-mask'||id==='unfinished-war-mask'?'cloth-tuque':id==='unfinished-neolithic-weapon'?'unfinished-mace':isNeolithicWeapon403(id)?neolithicWeapon403(id).family==='club'?'wood-mace':neolithicWeapon403(id).family==='gladius'?'steel-longsword':'steel-spear':isBreachAxe402(id)?`${breachAxeMaterial402(id)}-mace`:id==='unfinished-breach-axe'?'unfinished-mace':id.startsWith('psychic-')||id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-war-veil')||id==='unfinished-war-veil')?'cloth-tuque':(id.endsWith('-robe')||id==='unfinished-robe')?'cloth-duster':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':isMortarShell404(id)&&id!=='shell-high-explosive'?'shell-high-explosive':id===MORTAR_BARREL_404?'steel':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id)));
 /** Schema 358: carried devilstrand and its garments show the cloth bolt and the
  * cloth garment of the same family (hats above: the cloth tuque). The resident
  * cargo geometry has 72 vertices of headroom, too few for new models, and every
@@ -83,7 +83,7 @@ function itemArt(item:ItemId):ItemArt|undefined {
   }
   const kind=ITEM_DEFINITIONS[item].kind;
   if(isMortarShell404(item))return 'crate';
-  if(kind==='neurotrainer')return 'component';
+  if(kind==='neurotrainer'||kind==='artifact')return 'component';
   if(kind==='textile')return item.includes('wool')?'wool':'hide';
   if(kind==='weapon')return 'rigid-material';
   if(item.endsWith('-tuque'))return 'tuque';
@@ -256,7 +256,7 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
   }else if(item==='chemfuel'){
     box(0,.16,0,.30,.30,.28);box(.07,.33,-.07,.08,.07,.09,0x687c60);
     for(const x of [-.10,.02])box(x,.35,.03,.035,.08,.045,0x596e5b);box(-.04,.40,.03,.15,.025,.045,0x596e5b);
-  }else if(definition.kind==='neurotrainer'){
+  }else if(definition.kind==='neurotrainer'||definition.kind==='artifact'){
     box(0,.05,0,.36,.095,.25,0x556d6c);
     box(0,.107,0,.32,.024,.21);
     box(.075,.125,0,.065,.016,.15,0xe1d8b4);

@@ -6,6 +6,7 @@ import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,type CoreDrug395} from './core-drugs-
 import {PROSTHETIC_ITEM_DEFINITIONS_273} from './prosthetic-content-273.ts';
 import {MORTAR_BARREL_ITEM_404,SPECIALIZED_SHELL_ITEMS_404} from './mortar-shells-404.ts';
 import {SHELL_ITEM_DEFINITIONS_357} from './ied-traps-357.ts';
+import {PULSER_DEFINITIONS_405} from './psychic-pulser-content-405.ts';
 import {NEUROTRAINER_DEFINITIONS_400} from './neurotrainers-400.ts';
 import { GARMENT_ITEMS_402,CLOTH_MASK_ITEM_DEFINITIONS,GARMENT_ITEM_DEFINITIONS312,HAT_ITEM_DEFINITIONS353,HOOD_ITEM_DEFINITIONS_399,TRIBAL_HEADDRESS_ITEM_DEFINITIONS_400,DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358,SPECIAL_APPAREL_ITEM_DEFINITIONS_383 } from './apparel-definitions.ts';
 import {SPECIAL_FABRIC_ITEM_DEFINITIONS_383} from './special-textiles-383.ts';
@@ -37,6 +38,7 @@ export type MechCorpseItem=typeof MECH_CORPSE_ITEMS[number];
 export const ITEM_DEFINITIONS = Object.freeze({
   ambrosia:Object.freeze({label:'Ambroisie',kind:'drug',stackLimit:150,nutrition:20,maxIngest:1,color:0xbf9860}),
   dye:Object.freeze({label:'Teinture',kind:'dye',stackLimit:75,nutrition:0,maxIngest:0,color:0x858cae}),
+  ...PULSER_DEFINITIONS_405,
   ...NEUROTRAINER_DEFINITIONS_400,
   'ai-core':Object.freeze({label:'Cœur d’IA',kind:'ai-core',stackLimit:1,nutrition:0,maxIngest:0,color:0x8ba3a5}),
   novel:Object.freeze({label:'Roman',kind:'book',stackLimit:1,nutrition:0,maxIngest:0,color:0x7e9f8b}),

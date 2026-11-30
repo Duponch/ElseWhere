@@ -2466,7 +2466,7 @@ function actionLabel(pawn: Pawn, carriedPatients: ReadonlySet<number>) {
   if(pawn.shipCasketTask277){const task=pawn.shipCasketTask277;return task.phase==='closing'?`Prépare le cryptosommeil spatial · ${Math.floor(task.progressCore/500*100)} %`:task.phase==='carry'?'Porte un patient vers le caisson spatial':task.action==='carry'?'Va chercher le patient pour le caisson spatial':'Rejoint le caisson spatial pour y entrer';}
   if(pawn.draft)return draftLabel(pawn);
   if(pawn.shooting)return pawn.shooting.stance?.phase==='cooldown'?'Récupération après tir':pawn.shooting.stance?.phase==='aim'?'Riposte · vise':'Riposte · rejoint sa position';
-  if(pawn.equipmentTask)return ({equip:'Va équiper son arme',drop:'Dépose son arme',wear:pawn.state==='working'?'Enfile un vêtement':'Va chercher un vêtement',remove:'Retire un vêtement','use-neurotrainer':pawn.state==='working'?'Utilise un neurotrainer':'Rejoint un neurotrainer'})[pawn.equipmentTask.action];
+  if(pawn.equipmentTask)return ({equip:'Va équiper son arme',drop:'Dépose son arme',wear:pawn.state==='working'?'Enfile un vêtement':'Va chercher un vêtement',remove:'Retire un vêtement','use-neurotrainer':pawn.state==='working'?'Utilise un neurotrainer':'Rejoint un neurotrainer','use-pulser':pawn.state==='working'?'Active un pulsateur psychique':'Rejoint le pulsateur psychique'})[pawn.equipmentTask.action];
   const pasteLabel=pasteTaskLabel(snapshot!,pawn);if(pasteLabel)return pasteLabel;
   if(pawn.ward||pawn.prisoner||pawn.feed||pawn.tend||pawn.surgery||pawn.state==='resting'||pawn.rescue||carriedPatients.has(pawn.id))return queryPawnStatus(snapshot!,pawn,confirmedFoodReadability()).reason;
   if(pawn.state==='downed'||pawn.state==='dead')return stateLabels[pawn.state];

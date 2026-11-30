@@ -13,6 +13,7 @@ import {GUNS_FACTS_342} from './guns-342.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
+import {isPsychicPulser405} from './psychic-pulser-content-405.ts';
 import {isMedicalPart405} from './medical-parts-405.ts';
 import {isBionicItem383,isProstheticItem273,PROSTHETIC_DEFINITIONS_273} from './prosthetic-content-273.ts';
 import {isLongswordItem270} from './longsword-content-270.ts';
@@ -54,6 +55,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(item==='ai-core')return isSchema298OrLater(version)?2000:undefined;
   if(item==='textbook'||item==='schematic')return version>=391?500:undefined;
   if(item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)))?500:undefined;
+  if(isPsychicPulser405(item))return version>=405?500:undefined;
   if(item==='unfinished-prosthetic')return isSchema273OrLater(version)?23400:undefined;
   if(isProstheticItem273(item))return isSchema273OrLater(version)&&(!isBionicItem383(item)||version>=383)&&(!isMedicalPart405(item)||version>=405)?PROSTHETIC_DEFINITIONS_273[item].massGrams:undefined;
   if(isSpearItem272(item))return version>=272?2000:undefined;

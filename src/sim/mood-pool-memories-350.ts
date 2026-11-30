@@ -1,3 +1,4 @@
+import {psychicSensitivity361} from './traits.ts';
 import {memoryExpiry271} from './suspended-memory-271.ts';
 import type {MoodThought} from './mood.ts';
 import type {RoomMemory} from './room-experience.ts';
@@ -18,9 +19,10 @@ export const isMoodPool350=(version:unknown):boolean=>Number(version)>=MOOD_POOL
  * - BondedAnimalDied / BondedAnimalLost: -8, 20 days, stack 5, one per animal.
  * A memory of the last three kinds names its other pawn (otherId); Core puts
  * each other pawn in its own mood group, so they add up at full value. */
-export type MoodPoolMemoryKind350='my-organ-harvested'|'colonist-organ-harvested'|'guest-organ-harvested'|'harvested-organ-bloodlust'|'colonist-harvested-to-death'|'guest-harvested-to-death'|'sleep-disturbed'|'nuzzled'|'released-prisoner'|'bonded-animal-died'|'bonded-animal-lost'|'bonded-animal-released'|'colonist-banished'|'colonist-banished-to-die';
+export type MoodPoolMemoryKind350='psychic-artifact-soothe'|'my-organ-harvested'|'colonist-organ-harvested'|'guest-organ-harvested'|'harvested-organ-bloodlust'|'colonist-harvested-to-death'|'guest-harvested-to-death'|'sleep-disturbed'|'nuzzled'|'released-prisoner'|'bonded-animal-died'|'bonded-animal-lost'|'bonded-animal-released'|'colonist-banished'|'colonist-banished-to-die';
 interface MoodPoolMemoryDef350 {readonly label:string;readonly offset:number;readonly duration:number;readonly stack:number;readonly multiplier:number;readonly perOther:boolean;readonly description:string}
 export const MOOD_POOL_MEMORIES_350:Readonly<Record<MoodPoolMemoryKind350,MoodPoolMemoryDef350>>=Object.freeze({
+ 'psychic-artifact-soothe':{label:'Apaisement par un pulsateur',offset:15,duration:6000,stack:3,multiplier:.75,perOther:false,description:'L’effet apaisant du pulsateur dure une journée.'},
  'my-organ-harvested':{label:'On m’a prélevé un organe',offset:-30,duration:48000,stack:5,multiplier:.75,perOther:false,description:'Un de mes organes naturels a été prélevé.'},
  'colonist-organ-harvested':{label:'Organe prélevé sur un colon',offset:-5,duration:48000,stack:5,multiplier:.75,perOther:false,description:'Un colon a subi un prélèvement.'},
  'guest-organ-harvested':{label:'Organe prélevé sur un captif',offset:-5,duration:48000,stack:5,multiplier:.75,perOther:false,description:'Une personne sous la garde de la colonie a subi un prélèvement.'},
@@ -40,9 +42,9 @@ export const MOOD_POOL_MEMORIES_350:Readonly<Record<MoodPoolMemoryKind350,MoodPo
  'colonist-banished-to-die':Object.freeze({label:'Colon banni vers une mort probable',offset:-6,duration:36000,stack:5,multiplier:1,perOther:true,description:'Un colon a été banni malgré un danger mortel. Six jours ; ce souvenir cesse si cette personne rejoint la colonie.'}),
 });
 const KINDS=Object.keys(MOOD_POOL_MEMORIES_350) as MoodPoolMemoryKind350[];
-export const isMoodPoolMemory350=(kind:unknown):kind is MoodPoolMemoryKind350=>typeof kind==='string'&&(KINDS as string[]).includes(kind);
+export const isMoodPoolMemory350=(kind:unknown):kind is MoodPoolMemoryKind350=>typeof kind==='string'&&Object.hasOwn(MOOD_POOL_MEMORIES_350,kind);
 /** A pool kind added after 350 is refused in an older save. */
-export const moodPoolKindInVersion=(kind:MoodPoolMemoryKind350,version:number):boolean=>kind.includes('harvested')?version>=405:kind==='colonist-banished'||kind==='colonist-banished-to-die'?version>=378:kind!=='bonded-animal-released'||version>=364;
+export const moodPoolKindInVersion=(kind:MoodPoolMemoryKind350,version:number):boolean=>kind==='psychic-artifact-soothe'||kind.includes('harvested')?version>=405:kind==='colonist-banished'||kind==='colonist-banished-to-die'?version>=378:kind!=='bonded-animal-released'||version>=364;
 
 /** MemoryThoughtHandler.TryGainMemory: a full stack renews its oldest entry
  * (Thought_Memory.TryMergeWithExistingMemory); a per-other memory replaces
@@ -64,7 +66,7 @@ export function gainMoodPoolMemory350(p:Pawn,kind:MoodPoolMemoryKind350,tick:num
 }
 /** ThoughtHandler.MoodOffsetOfGroup: average offset × Σ multiplier^i; per-other
  * memories are separate groups, each at full value. */
-export function moodPoolMemoryThoughts350(memories:readonly RoomMemory[],tick:number):MoodThought[] {
+export function moodPoolMemoryThoughts350(memories:readonly RoomMemory[],tick:number,pawn?:Pawn):MoodThought[] {
  const thoughts:MoodThought[]=[],groups=new Map<MoodPoolMemoryKind350,RoomMemory[]>();
  for(const memory of memories){
   if(!isMoodPoolMemory350(memory.kind)||memoryExpiry271(memory,memory.expiresAt)<=tick)continue;
@@ -76,7 +78,7 @@ export function moodPoolMemoryThoughts350(memories:readonly RoomMemory[],tick:nu
   const active=groups.get(kind);if(!active)continue;
   const def=MOOD_POOL_MEMORIES_350[kind];let sum=0,factor=1;
   for(let i=0;i<active.length;i++){sum+=factor;factor*=def.perOther?1:def.multiplier;}
-  thoughts.push({id:`mood350-${kind}`,label:active.length>1?`${def.label} ×${active.length}`:def.label,offset:def.offset*sum,kind:'memory',
+  thoughts.push({id:`mood350-${kind}`,label:active.length>1?`${def.label} ×${active.length}`:def.label,offset:def.offset*sum*(kind==='psychic-artifact-soothe'&&pawn?psychicSensitivity361(pawn):1),kind:'memory',
    description:def.description,expiresAt:Math.min(...active.map(m=>memoryExpiry271(m,m.expiresAt)))});
  }
  return thoughts;

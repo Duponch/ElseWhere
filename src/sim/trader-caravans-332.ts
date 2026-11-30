@@ -4,6 +4,7 @@ import {freshRot} from './food-preservation.ts';
 import {ITEM_DEFINITIONS,type ItemId} from './items.ts';
 import {APPAREL} from './apparel-definitions.ts';
 import {APPAREL_TRADE_MATERIAL_VALUES_279} from './apparel-trade-279.ts';
+import {drawPulserStock405,PULSER_ITEMS_405} from './psychic-pulser-content-405.ts';
 import {exoticHyperweaveStock383,exoticStock400} from './textile-stock-383.ts';
 import {tradeCatalogueEntry} from './trade-catalogue.ts';
 import {drawDrugStock398,drugStockCategory398} from './drug-stock-398.ts';
@@ -240,6 +241,10 @@ export function generateCaravanStock332(seed:number,pawnId:number,nextId:number,
     add('hyperweave',exotic?.hyperweave??exoticHyperweaveStock383(()=>random(state),false));
     for(const {item,quantity} of exotic?.trainers??[])add(item,quantity);
   }
+  if(version>=405&&kind==='outlander-exotic'){
+    const artifacts={rng:((state.rng^0x6c53a405)>>>0)||1};
+    for(const item of drawPulserStock405(()=>random(artifacts),2,2))add(item,1);
+  }
   if(version>=397&&kind==='outlander-exotic')add('luciferium',integer(state,7,25));
   if(version>=398&&kind==='outlander-slaver')for(const {item,quantity} of drawDrugStock398(()=>random(state),2,4,600,1000))add(item,quantity);
   return {piles,nextId,rng:state.rng};
@@ -248,7 +253,7 @@ export function generateCaravanStock332(seed:number,pawnId:number,nextId:number,
  * StockGenerator.HandlesThingDef). Garments already pass the visitor rules. */
 const DEALS=new Map<string,ReadonlySet<ItemId>>();
 export function caravanDealsIn332(kind:CaravanTraderKind332,version=Number.MAX_SAFE_INTEGER):ReadonlySet<ItemId> {
-  const key=`${kind}:${version>=398?398:version>=397?397:version>=383?383:0}`;let set=DEALS.get(key);if(set)return set;
+  const key=`${kind}:${version>=405?405:version>=404?404:version>=398?398:version>=397?397:version>=383?383:0}`;let set=DEALS.get(key);if(set)return set;
   const items=new Set<ItemId>();
   for(const g of CARAVAN_TRADER_KINDS_332[kind].stock){
     if(g.kind==='single'||g.kind==='price')items.add(g.item);
@@ -263,6 +268,7 @@ export function caravanDealsIn332(kind:CaravanTraderKind332,version=Number.MAX_S
   if(version>=383&&kind==='outlander-bulk')for(const item of Object.keys(APPAREL_TRADE_MATERIAL_VALUES_279) as ItemId[])items.add(item);
   if(version>=383&&kind==='outlander-exotic')items.add('hyperweave');
   if(version>=397&&kind==='outlander-exotic')items.add('luciferium');
+  if(version>=405&&kind==='outlander-exotic')for(const item of PULSER_ITEMS_405)items.add(item);
   if(version>=400&&kind==='outlander-exotic')for(const item of NEUROTRAINER_ITEMS_400)items.add(item);
   if(version>=398&&(kind==='outlander-slaver'||kind==='outlander-bulk'))
     for(const item of Object.keys(ITEM_DEFINITIONS) as ItemId[])if(drugStockCategory398(item))items.add(item);

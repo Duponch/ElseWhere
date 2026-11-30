@@ -1,3 +1,4 @@
+import {PULSER_ITEMS_405} from './psychic-pulser-content-405.ts';
 import {MEDICAL_ITEMS_405,MEDICAL_RECIPES_405} from './medical-parts-405.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import {PROSTHETIC_ITEMS_273,PROSTHETIC_RECIPES_273,BIONIC_ITEMS_383,BIONIC_RECIPES_383} from './prosthetic-content-273.ts';
@@ -6,7 +7,7 @@ import {PROSTHETIC_ITEMS_273,PROSTHETIC_RECIPES_273,BIONIC_ITEMS_383,BIONIC_RECI
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const TOKENS=new Set<string>([...PROSTHETIC_ITEMS_273,...PROSTHETIC_RECIPES_273,'prosthesis','unfinished-prosthetic','prostheticWork273','prosthetics','removeArtificial273','surgery-remove-prosthetic']);
 const BIONIC_TOKENS383=new Set<string>([...BIONIC_ITEMS_383,...BIONIC_RECIPES_383,'bionics']);
-const MEDICAL_TOKENS_405=new Set<string>([...MEDICAL_ITEMS_405,...MEDICAL_RECIPES_405,'harvest405','surgery-harvest']);
+const MEDICAL_TOKENS_405=new Set<string>([...MEDICAL_ITEMS_405,...MEDICAL_RECIPES_405,'harvest405','surgery-harvest',...PULSER_ITEMS_405,'use-pulser','artifact']);
 const ALL_TOKENS=new Set([...TOKENS,...BIONIC_TOKENS383,...MEDICAL_TOKENS_405]);
 const FUTURE_BIONICS=new Set([...BIONIC_TOKENS383,...MEDICAL_TOKENS_405]);
 const DOMAINS=['piles','pawns','structures','jobs','packed','stockpiles','research','spoiled','destroyed','deconstructed',
@@ -19,7 +20,7 @@ function historical(v:unknown,tokens:Set<string>):boolean {
   if(tokens.has(key))return false;
   if(key==='tiles'||key==='planet'||key==='resources')continue;
   const child=v[key];
-  if(['kind','item','food','recipe','tool','project','implant','removeArtificial273','harvest405'].includes(key)&&typeof child==='string'&&tokens.has(child))return false;
+  if(['kind','item','food','recipe','tool','project','implant','removeArtificial273','harvest405','action'].includes(key)&&typeof child==='string'&&tokens.has(child))return false;
   if(['allowed','allowedItems','inputs'].includes(key)&&Array.isArray(child)&&child.some(x=>typeof x==='string'&&tokens.has(x)))return false;
   if(!historical(child,tokens))return false;
  }

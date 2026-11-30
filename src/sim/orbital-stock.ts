@@ -4,6 +4,7 @@ import { ITEM_DEFINITIONS,type ItemId } from './items.ts';
 import { freshRot } from './food-preservation.ts';
 import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import { APPAREL,type ApparelItem } from './apparel-definitions.ts';
+import {drawPulserStock405} from './psychic-pulser-content-405.ts';
 import { orbitalClothing338,orbitalTechHediff338 } from './orbital-trade-338.ts';
 import {orbitalTextileStock383,exoticHyperweaveStock383,exoticStock400} from './textile-stock-383.ts';
 import {drawDrugStock398} from './drug-stock-398.ts';
@@ -81,6 +82,11 @@ export function orbitalStock(w:World,ship:OrbitalShip,state:Pick<OrbitalState,'r
       const book=generateStudyBook391(item,id,()=>orbitalRandom(state));
       result.push({id,item,kind:'book',quantity:1,owner:{type:'orbital-ship',shipId:ship.id},book});
     }
+  }
+  if(w.schemaVersion>=405&&ship.kind==='exotic'){
+    const artifacts={rng:((state.rng^0x6c53a405)>>>0)||1};
+    for(const item of drawPulserStock405(()=>orbitalRandom(artifacts),2,4))
+      result.push({id:w.nextId++,item,kind:'artifact',quantity:1,owner:{type:'orbital-ship',shipId:ship.id}});
   }
   if(w.schemaVersion>=398)for(const {item,quantity:total} of orbitalDrugStock398(ship.kind,state)){
     const definition=ITEM_DEFINITIONS[item];

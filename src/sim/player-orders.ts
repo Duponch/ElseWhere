@@ -165,10 +165,11 @@ export function queryOrderOptions(world:World,pawnId:number,cell:Cell,queue=fals
       ??(routeToJob(world,cell,reachableCells(world,pawn,blockedCells(world),new Set()),true)===null?'Aucun accès praticable à ce vêtement.':undefined);
     options.push({jobId:0,equipmentItemId:apparel.id,equipmentAction:'wear',label:`Porter ${apparelLabel(apparel)}`,enabled:!reason,...reason?{reason}:{}});
   }
-  if(world.schemaVersion>=400)for(const target of piles)if(target.kind==='neurotrainer'){
-    const reason=equipmentOrderReason(world,pawn,target,'use-neurotrainer')
-      ??(routeToJob(world,cell,reachableCells(world,pawn,blockedCells(world),new Set()),true)===null?'Aucun accès praticable à ce neurotrainer.':undefined);
-    options.push({jobId:0,equipmentItemId:target.id,equipmentAction:'use-neurotrainer',label:`Utiliser ${ITEM_DEFINITIONS[target.item].label}`,enabled:!reason,...reason?{reason}:{}});
+  if(world.schemaVersion>=400)for(const target of piles)if(target.kind==='neurotrainer'||world.schemaVersion>=405&&target.kind==='artifact'){
+    const action=target.kind==='artifact'?'use-pulser':'use-neurotrainer';
+    const reason=equipmentOrderReason(world,pawn,target,action)
+      ??(routeToJob(world,cell,reachableCells(world,pawn,blockedCells(world),new Set()),true)===null?'Aucun accès praticable à cet objet.':undefined);
+    options.push({jobId:0,equipmentItemId:target.id,equipmentAction:action,label:`Utiliser ${ITEM_DEFINITIONS[target.item].label}`,enabled:!reason,...reason?{reason}:{}});
   }
   const targets:HaulOrderTarget[]=[];
   if(job&&isConstruction(job)) {

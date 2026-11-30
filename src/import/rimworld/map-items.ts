@@ -36,7 +36,7 @@ const items:Record<string,Item>={
  Chocolate:i('chocolate'),Ambrosia:i('ambrosia'),Dye:ia('dye','Teinture conservée ; travaux de peinture non modélisés.'),ReinforcedBarrel:i('reinforced-barrel'),
  ThrumboHorn:i('thrumbo-horn'),ElephantTusk:ix('Défense d’éléphant : absente.'),InsectJellyBottle:ix('Absent.'),
  Novel:i('novel'),TextBook:i('textbook'),Textbook:i('textbook'),Schematic:i('schematic'),
- PsychicAnimalPulser:ix('Pulser animal : artefact d’incident absent.'),PsychicSoothePulser:ix('Pulser d’apaisement : artefact d’incident absent.'),
+
  MechSerumHealer:ix('Sérum de guérison : absent.'),MechSerumResurrector:ix('Sérum de résurrection : absent.'),
  TechprofSubpersonaCore:ix('Noyau de savoir : artefact de recherche instantanée absent.'),
  ActiveDropPodMechanoid:ix('Capsule mécanoïde active : propriétaire de livraison non représenté.'),
@@ -48,6 +48,7 @@ const items:Record<string,Item>={
  Luciferium:i('luciferium'),Flake:i('flake'),Yayo:i('yayo'),GoJuice:i('go-juice'),
  WakeUp:i('wake-up'),PsychiteTea:i('psychite-tea'),SmokeleafJoint:i('smokeleaf-joint'),
  SmokeleafLeaves:i('smokeleaf-leaves'),PsychoidLeaves:i('psychoid-leaves'),
+ PsychicAnimalPulser:i('psychic-animal-pulser'),PsychicSoothePulser:i('psychic-soothe-pulser'),
  Joywire:i('joywire'),Painstopper:i('painstopper'),
  BionicLeg:i('bionic-leg'),BionicArm:i('bionic-arm'),BionicEye:i('bionic-eye'),
  BionicHeart:i('bionic-heart'),BionicSpine:i('bionic-spine'),BionicStomach:i('bionic-stomach'),
