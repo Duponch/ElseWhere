@@ -4,10 +4,11 @@ import { CropPresentationPartition } from '../src/render/crop-presentation-parti
 import { createWorld } from '../src/sim/index';
 import { RESIDENT_CROP_KINDS } from '../src/render/flora-presentation';
 import type { World } from '../src/sim/types';
-import { MeshStandardNodeMaterial, type InstancedMesh } from 'three/webgpu';
+import { Matrix4,MeshStandardNodeMaterial,Sphere,Vector3,type InstancedMesh } from 'three/webgpu';
 import { CropLayer } from '../src/render/CropLayer';
 import { CropLayer as ReferenceCropLayer, V224_RESIDENT_CROP_KINDS } from './scenarios/crop-layer-baseline-v224';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 
 test('crop membership and current references match ordered full filters across confirmed and unknown suffixes', () => {
   const producer = createWorld(227, 32, 32);
@@ -64,23 +65,53 @@ test('confirmed crop partition preserves resident matrices, colors, slots and bo
   const encoder = new SnapshotEncoder(), decoder = new SnapshotDecoder();
   const material = new MeshStandardNodeMaterial(), candidate = new CropLayer(material), reference = new ReferenceCropLayer(material);
   const observe = (layer: CropLayer | ReferenceCropLayer) => {
-    const batches = (layer as unknown as { batches: { slots: Map<number, number>; free: number[]; used: number; mesh: InstancedMesh }[] }).batches;
-    return batches.map(({ slots, free, used, mesh }) => ({
-      slots: [...slots], free: free.slice(), used, count: mesh.count,
+    const batches = (layer as unknown as { batches: { kind:string; slots: Map<number, number>; free: number[]; used: number; mesh: InstancedMesh }[] }).batches;
+    return batches.map(({ kind, slots, free, used, mesh }) => ({
+      kind, slots: [...slots], free: free.slice(), used, count: mesh.count,
       matrix: Array.from(mesh.instanceMatrix.array), color: Array.from(mesh.instanceColor!.array),
-      // Resident presentation now omits unchanged GPU writes. Exact values,
-      // slots and bounds retain the historical oracle; V433 covers patches.
+      // Exact slots and buffer values retain the historical oracle.
+      // The current culling envelope has its own check below.
       bounds: mesh.boundingSphere ? { center: mesh.boundingSphere.center.toArray(), radius: mesh.boundingSphere.radius } : null,
+      mesh,
     }));
   };
   const update = (reset = false) => {
     // These synthetic appearance dates do not simulate the skipped interval.
     // Preserve the existing RNG and prepare its prospective clock explicitly.
     if(world.deterioration)world.deterioration.lastTick=world.tick;
+    if(world.corePathBudget297?.tick!==world.tick)world.corePathBudget297=newCorePathBudget297(world.tick);
     const result = decoder.adopt(structuredClone(encoder.encode(world, 0, 6, reset)));
     if (result.status !== 'applied') throw Error(JSON.stringify(result));
     candidate.update(result.world, reset, true); reference.update(result.world, reset);
-    expect(observe(candidate)).toStrictEqual(observe(reference));
+    const observed=observe(candidate),baseline=observe(reference);
+    expect(observed).toHaveLength(5);
+    const newBatches=observed.filter(batch=>!baseline.some(entry=>entry.kind===batch.kind));
+    expect(newBatches).toHaveLength(1);
+    expect(newBatches[0]).toMatchObject({slots:[],used:0,count:0});
+    for(const entry of baseline){
+      const actual=observed.find(batch=>batch.kind===entry.kind);
+      expect(actual).toBeDefined();
+      for(const field of ['slots','free','used','count','matrix','color'] as const)
+        expect(actual![field],`${entry.kind}/${field}`).toStrictEqual(entry[field]);
+      // The WebGPU mesh uses the current model, including the redrawn rice.
+      // independently union the model sphere for every drawn instance.
+      const sphere=new Sphere().makeEmpty(),matrix=new Matrix4(),model=actual!.mesh.geometry;
+      if(model.boundingSphere===null)model.computeBoundingSphere();
+      for(let slot=0;slot<actual!.count;slot++){
+        actual!.mesh.getMatrixAt(slot,matrix);
+        sphere.union(model.boundingSphere!.clone().applyMatrix4(matrix));
+      }
+      expect(actual!.bounds,`${entry.kind}/bounds`).toEqual({center:sphere.center.toArray(),radius:sphere.radius});
+      // Every live transformed vertex is enclosed, including after a removal.
+      const position=model.getAttribute('position'),point=new Vector3();
+      for(const [,slot] of actual!.slots){
+        actual!.mesh.getMatrixAt(slot,matrix);
+        for(let vertex=0;vertex<position.count;vertex++){
+          point.fromBufferAttribute(position,vertex).applyMatrix4(matrix);
+          expect(point.distanceTo(sphere.center)).toBeLessThanOrEqual(sphere.radius+1e-6);
+        }
+      }
+    }
   };
   try {
     update(true); world.tick = 1600; update(); world.resources[0]!.amount++; update();
