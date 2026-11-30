@@ -10,9 +10,9 @@ import type { Structure } from '../src/sim/types';
 
 const basin=(power:Structure['power']={on:true,parentId:5}):Structure=>({id:10,kind:'hydroponics-basin',x:4,z:4,orientation:0,footprint:'standard',material:'steel',power});
 
-test('hydroponic choices exclude corn while ground cultures retain it, including a zero basin ID',()=>{
+test('hydroponic choices match the implemented Core crops with the Hydroponic tag, including a zero basin ID',()=>{
   expect(growingCultureChoices({})).toContain('corn');
-  expect(growingCultureChoices({basinId:0})).toEqual(['rice','potato','cotton','healroot']);
+  expect(growingCultureChoices({basinId:0})).toEqual(['rice','potato','cotton','healroot','hops','tinctoria']);
 });
 
 test('the inspection keeps fertility when power fails and describes progressive irreversible damage',()=>{
