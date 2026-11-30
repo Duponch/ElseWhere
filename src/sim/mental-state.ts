@@ -3,6 +3,7 @@ import type { Cell,Pawn,World } from './types.ts';
 import { mentalCrisisLabel } from './mental-catalog.ts';
 import { cancelMelee } from './melee-state.ts';
 import { torturedArtistRecovery362 } from './tortured-artist-362.ts';
+import {isColonist} from './affiliation.ts';
 
 interface CrisisBase { age:number;target:Cell|null;waitUntil:number;
   /** Schema 362: not caused by mood (a trait's random state, an addiction's
@@ -47,6 +48,10 @@ export function expireMentalCatharsisAt(pawn:Pawn,tick:number):void {if((pawn.cr
 export function mentalState(pawn:Pawn):MentalState {
   return pawn.mental??={below:[0,0,0],cooldown:0,catharsis:[]};
 }
+export function withdrawalPsychosis401(pawn:Pick<Pawn,'mental'>,version:number):Extract<MentalCrisis,{kind:'psychotic-wander'}>|undefined {
+  const crisis=pawn.mental?.crisis;
+  return version>=401&&crisis?.kind==='psychotic-wander'&&crisis.notMood362?crisis:undefined;
+}
 /** ClearMind/MentalBreaker.Reset at arrest: no Recover catharsis and no new
  * cooldown. Completed physical edges/strikes retain their existing owners. */
 export function resetMentalBreakForArrest(pawn:Pawn):void {
@@ -57,6 +62,7 @@ export function resetMentalBreakForArrest(pawn:Pawn):void {
 }
 export function finishMentalBreak(world:World,pawn:Pawn,reward=true):void {
   const m=pawn.mental;if(!m?.crisis)return;
+  const temporaryTracker=!!withdrawalPsychosis401(pawn,world.schemaVersion)&&!isColonist(pawn)&&!m.wander;
   const kind=m.crisis.kind,chemical=kind==='drug-binge'?m.crisis.withdrawalBinge398?.chemical:undefined;
   if(kind==='confused-wander'){delete m.crisis;pawn.path=[];pawn.planCooldown=0;pawn.needCooldown=0;if(!['dead','downed','sleeping'].includes(pawn.state))pawn.state=pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick?'moving':'idle';return;}
   if(pawn.melee?.order?.auto==='mental')cancelMelee(pawn);
@@ -75,4 +81,5 @@ export function finishMentalBreak(world:World,pawn:Pawn,reward=true):void {
     world.events.push({tick:world.tick,type:'need',message:kind==='food-binge'?`${pawn.name} cesse sa frénésie alimentaire.`:kind==='sad-wander'?`${pawn.name} sort de son errance triste.`:`${pawn.name} retrouve son calme (${mentalCrisisLabel(kind,chemical).toLowerCase()}).`});
     if(world.events.length>80)world.events.splice(0,world.events.length-80);
   }
+  if(temporaryTracker)delete pawn.mental;
 }

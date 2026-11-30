@@ -298,14 +298,37 @@ Les règles ont été vérifiées sur les définitions et le code décompilé de
 
 ## Reprise import14 · schéma 401
 
-**Armes.** Les 22 pertes de GeneratedSave se répartissaient sur onze définitions, par paires. Le fusil à charge, la lance à charge et le minigun utilisent les projectiles et les verbes balistiques existants, avec les valeurs Core 1.6.4871 des dégâts, de la pénétration, des courbes de précision, du temps de visée, de la cadence et du recul de déplacement du minigun. Tir chargé et Armes multicanons ont leurs prérequis visibles et cachés. La fabrication utilise le plastacier et les composants avancés à l’établi de fabrication pour les armes à charge, et l’acier et les composants industriels à la table d’usinage pour le minigun. Les ouvrages en cours gardent leurs matières et leur progression. Le schéma 400 est validé avant migration par numéro seul.
+**Armes.** Les 22 pertes de GeneratedSave se répartissaient sur onze définitions, par paires. Le fusil à charge, la lance à charge et le minigun utilisent les projectiles et les verbes balistiques existants, avec les valeurs Core 1.6.4871 des dégâts, de la pénétration, des courbes de précision, du temps de visée, de la cadence et du malus de vitesse du minigun. Tir chargé et Armes multicanons ont leurs prérequis visibles et cachés. La fabrication utilise le plastacier et les composants avancés à l’établi de fabrication pour les armes à charge, et l’acier et les composants industriels à la table d’usinage pour le minigun. Les ouvrages en cours gardent leurs matières et leur progression. Le schéma 400 est validé avant migration par numéro seul.
 
 Le port et la cargaison utilisent les instances GPU de trois armes déjà livrées. Chaque arme a son propre assemblage de pavés au sol. Le registre des visuels remplace la recherche linéaire par une consultation de table et la pénalité de marche est agrégée dans l’index existant des piles. Aucun passage supplémentaire par image. Les 24 tests ciblés couvrent la fabrication, la rafale du minigun enregistrée en cours et l’admission stricte. Le passage intermédiaire de GeneratedSave reprend six armes et trois factures, toutes verrouillées sans leurs recherches. Il donne 42/11/16 armes et 103/73/43 éléments de production repris/adaptés/perdus. Le contrat passe de 83 à 86 factures indisponibles.
 
-Les seize armes encore perdues sont deux haches de brèche, deux lanceurs incendiaires, deux lance-fumigènes, deux lance-roquettes triples, deux lance-roquettes du jugement dernier et deux exemplaires de chacune des grenades à fragmentation, incendiaires et IEM.
+Chaque définition suivante avait deux exemplaires perdus dans GeneratedSave.
+
+| État | Définitions Core |
+| --- | --- |
+| Reprises | `Gun_ChargeRifle`, `Gun_ChargeLance`, `Gun_Minigun` |
+| Démolition à raccorder | `MeleeWeapon_BreachAxe` |
+| Effets de zone à raccorder | `Gun_IncendiaryLauncher`, `Gun_SmokeLauncher`, `Gun_TripleRocket`, `Gun_DoomsdayRocket`, `Weapon_GrenadeFrag`, `Weapon_GrenadeMolotov`, `Weapon_GrenadeEMP` |
 
 **Production.** Les obus explosifs et incendiaires, déjà utilisés par les pièges EEI, peuvent être fabriqués à la table d’usinage après Mortiers. Les deux recettes demandent Artisanat 4 et 800 ticks Core. Le premier obus exige 15 aciers et 15 carburants, le second 10 aciers et 20 carburants. Les tests fabriquent les deux obus et vérifient la consommation des matières. Les contrôles supplémentaires portent sur les factures de ces deux recettes. GeneratedSave retrouve deux factures exactes supplémentaires, pour 105/73/41. Elles restent verrouillées, ce qui porte le compteur à 88.
 
 **Tâches en cours.** Le pilote Core soustrait ce qu’il met en main du quota restant. Une collecte complémentaire déjà lancée garde maintenant la pile portée, la quantité restant à prendre et la réservation du complément. Si le dépôt d’une cargaison est devenu incompatible, l’import applique la reprise de placement de Core avec un autre stockage accessible ou une case de dégagement. Le choix ne s’exécute qu’à l’import et laisse la pile physique à son propriétaire. Le sommeil dans un lit médical simple peut se poursuivre après la fin du motif de soin, avec une occupation temporaire et sans attribution durable. Les tests ciblés couvrent les trois transitions.
 
 Yes passe de 10/2 à 12/0 tâches adaptées/perdues et de 25/7 à 27/5 réservations adaptées/perdues. Deux anciens dépôts, deux cibles suivantes de récolte et une place de repos restent perdus. GeneratedSave passe à 21/8 tâches et 32/19 réservations. Le compteur de recherches terminées de Yes passe à 49. Core possède aussi le détour autonome de `Pawn_JobTracker.TryOpportunisticJob` avant une autre tâche. Son admission prospective à partir des listes de transport reste ouverte.
+
+**Sevrage.** Core admet l’errance psychotique en caravane. Le propriétaire de groupe la déclenche à la cadence clinique et fait avancer son rétablissement avec les mêmes seuils que sur carte. La crise en caravane garde une cible spatiale nulle. Sur carte, l’errance induite par le sevrage peut également toucher les non-colons compatibles, avec rétablissement sans catharsis d’humeur. Les seuls nouveaux contrôles périodiques concernent les dossiers avec addiction ou crise. Les crises agressives des non-colons, les cas de captivité et les frénésies aux conditions propres à leur rôle restent à traiter. Les deux tests de déclenchement et de rétablissement passent. Le test historique d’ingestion entre deux porteurs manque encore sa frontière Core 299.
+
+### Écarts au schéma 401
+
+Chaque case donne les comptes repris/adaptés/perdus.
+
+| Famille | Yes | Test | GeneratedSave |
+| --- | --- | --- | --- |
+| Tâches actives | 0/12/0 | 0/3/0 | 0/21/8 |
+| Réservations | 0/27/5 | 0/2/0 | 0/32/19 |
+| Armes | 27/6/1 | 3/0/0 | 42/11/16 |
+| Production | 24/12/4 | 0/0/0 | 105/73/41 |
+
+Les sources de référence sont les définitions Core et le code décompilé de la version 1.6.4871 rev590. Les branches de rendu et de planification réutilisent leurs lots, leurs index et leurs propriétaires de tâches. Les nouveaux modèles au sol sont composés de cinq ou six pavés, groupés avec les armes existantes.
+
+Les trois témoins passent 600 ticks, quatre publications Worker et deux cycles de sauvegarde/relecture chacun. Leurs empreintes source sont identiques avant et après. GeneratedSave reste qualifié en mode test explicite. Les groupes de tests ciblés portent sur les armes, la production, les tâches, les réservations et l’errance psychotique. Le typage `tsc --noEmit -p tsconfig.json` passe. Les deux captures dans `tmp/import14/captures` montrent la même scène des Éclaircies avant et après, sous Chrome/WebGPU avec le son et la musique coupés. Elles vérifient l’apparition des trois armes au sol.

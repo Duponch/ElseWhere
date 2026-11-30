@@ -17,7 +17,9 @@ import { tickSkillsAt } from './skills.ts';
 import { expireMealMemoriesAt,personalMoodThoughts,updateMoodFromThoughts,moodFrozen,type PersonalMoodContext } from './mood.ts';
 import { updateRecreation } from './recreation-rules.ts';
 import { expireSocialMemories } from './social-state.ts';
-import { hasMentalBreak,expireMentalCatharsisAt } from './mental-state.ts';
+import { hasMentalBreak,expireMentalCatharsisAt,mentalState,withdrawalPsychosis401 } from './mental-state.ts';
+import {MENTAL_CRISIS_CATALOG} from './mental-catalog.ts';
+import type {WithdrawalMentalOffer398} from './drug-clinical-395.ts';
 import { depletedHumanHunger,groupRestAfterInterval } from './human-need-rates.ts';
 
 type ActiveGroup=Extract<GroupState,{members:unknown}>;
@@ -54,6 +56,7 @@ export function advanceGroupPersonal(group:ActiveGroup,c:GroupPersonalContext):G
   // claim about WorldPawns' individual order. No reordering during this pass.
   for(const p of group.members){
     const healthBefore=p.health;
+    let pendingPsychosis=false;
     // Preserve the local personal ordering and its birthday draw sequence.
     // A birthday may create a dossier AT this tick; that dossier owes zero clinical ticks.
     advanceHumanAgeAt(p,{tick:c.tick,schemaVersion:c.schemaVersion,random:c.random,notice:message=>c.notice(p,message),notifyBirthday:true});
@@ -63,8 +66,15 @@ export function advanceGroupPersonal(group:ActiveGroup,c:GroupPersonalContext):G
       if(p.health.body||medicalCivilTick271(p.health)!==group.lastPersonalTick&&!(healthBefore===undefined&&medicalCivilTick271(p.health)===c.tick))throw Error('Invalid human clinical frontier');
       const firstInfection=p.health.infections?.nextId??1;
       const conditionFrontier=humanConditionMedicalFrontier256(p,p.health,c.tick,c.random,{kind:'caravan',schemaVersion:c.schemaVersion});
+      // Core's Wander_Psychotic can occur in caravans. The other withdrawal
+      // states here require a spawned actor and retain their eligibility checks.
+      const withdrawalMental398:WithdrawalMentalOffer398|undefined=c.schemaVersion>=401&&p.health.drugs395?.addictions&&!p.mental?.crisis?
+        kind=>{
+          if(kind!=='psychotic-wander'||p.state==='downed')return false;
+          pendingPsychosis=true;return true;
+        }:undefined;
       advanceMedical(p.health,medicalElapsedTicks271(p.health,c.tick),{civilTick:c.tick,phase:p.id%60,alcoholOwner:{id:p.id,spawned:false,awake:p.state!=='sleeping',inMentalState:!!p.mental?.crisis},toxicOwner:{id:p.id,spawned:false,awake:p.state!=='sleeping'},cryptosleepSicknessSpawned:false,posture:c.resting?'ground':'standing',starving:p.hunger<=0,
-        malnutritionRate:malnutritionRate(p.id),infectionChanceFactor:c.infectionChanceFactor,hunger:p.hunger,rest:p.rest,
+        withdrawalMental398,malnutritionRate:malnutritionRate(p.id),infectionChanceFactor:c.infectionChanceFactor,hunger:p.hunger,rest:p.rest,
         restingBonus:c.resting&&p.state!=='downed',infectionSeed:((c.seedFor?.(p)??c.seed)^Math.imul(p.id,0x9e3779b1))>>>0,
         ageImmunityFactor:humanAgeImmunityFactor(p.age),...superImmune361(p),...c.deferNeedMeters256?c.clinicalRestFor256?.(p):{}},c.random,conditionFrontier);conditionFrontier?.commit();
       for(const infection of p.health.infections?.cases??[])if(infection.id>=firstInfection)c.notice(p,`${p.name} souffre d’une infection.`);
@@ -84,6 +94,19 @@ export function advanceGroupPersonal(group:ActiveGroup,c:GroupPersonalContext):G
     expireMentalCatharsisAt(p,c.tick);
     const body=pawnBody(p),status=p.health?medicalStatus(p.health,body):'mobile';
     if(status==='dead'){p.state='dead';deceased.push(p);continue;}
+    if(pendingPsychosis&&status==='mobile'&&!moodFrozen(p,body)){
+      mentalState(p).crisis={kind:'psychotic-wander',notMood362:true,age:0,target:null,waitUntil:c.tick};
+      c.notice(p,`${p.name} entre en errance psychotique pendant le sevrage.`);
+    }
+    const psychosis=withdrawalPsychosis401(p,c.schemaVersion);
+    if(psychosis){
+      const rules=MENTAL_CRISIS_CATALOG[psychosis.kind],pulse=(c.tick+p.id)%3===0;
+      if(pulse)psychosis.age+=30;
+      if(status==='downed'||pulse&&(psychosis.age>=rules.maxCore||psychosis.age>=rules.minCore&&c.random()<30/(rules.recoveryMtb*60000))){
+        delete p.mental!.crisis;p.mental!.cooldown=1500;
+        c.notice(p,`${p.name} sort de son errance psychotique.`);
+      }
+    }
     if(status==='downed'){p.state='downed';incapableIds.push(p.id);}
     else if(!hasMentalBreak(p))p.state=c.resting?'resting':'idle';
     // This bounded owner does not admit new spatial crisis jobs or accumulate

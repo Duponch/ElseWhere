@@ -18,6 +18,8 @@ import { initialRecreation } from '../src/sim/recreation-rules.ts';
 import { validateRecreationRecordShape } from '../src/sim/recreation-save.ts';
 import { DEEP_TALK_DURATION } from '../src/sim/social-state.ts';
 import { TICKS_PER_DAY,SCHEMA_VERSION,type MaterialPile,type Pawn,type World } from '../src/sim/types.ts';
+import {groupPawnInterval256} from '../src/sim/group-core-cadence-256.ts';
+import {validMentalShape} from '../src/sim/mental-save.ts';
 
 function away(count=2):{world:World;group:AwayGroup} {
   const world=medicalCamp(count+1,16),members=world.pawns.slice(0,count),ids=new Set(members.map(p=>p.id));
@@ -44,6 +46,24 @@ function personal(world:World,group:AwayGroup,resting=true):GroupPersonalContext
     joyToleranceFall:18/TICKS_PER_DAY,random:random(world),notice:()=>{}};
 }
 const dueTick=(p:Pawn)=>Array.from({length:125},(_,i)=>3000+i).find(t=>groupDoctorTendDue(p,t))!;
+
+test('a caravan member can enter and recover from withdrawal psychosis without a map target',()=>{
+ const {world,group}=away(1),p=group.members[0]!;
+ world.tick=Array.from({length:12},(_,i)=>world.tick+i+1).find(tick=>Array.from({length:10},(_,i)=>tick*10-i)
+  .some(core=>groupPawnInterval256(p.id,core,60,1)))!;
+ group.lastPersonalTick=world.tick-1;
+ p.health=createMedicalRecord(world.tick-1);p.health.drugs395={addictions:{psychite:{severity:.7,need:0}}};
+ const c={...personal(world,group,false),random:()=>0};
+ const old=structuredClone(group);
+ advanceGroupPersonal(old,{...c,schemaVersion:400});expect(old.members[0]!.mental?.crisis).toBeUndefined();
+ advanceGroupPersonal(group,c);
+ expect(p.mental?.crisis).toMatchObject({kind:'psychotic-wander',notMood362:true,target:null});
+ expect(validMentalShape(p.mental,401,world.tick,world.width,world.height)).toBe(true);
+ p.health!.drugs395!.addictions!.psychite!.need=1;
+ p.mental!.crisis!.age=89_970;
+ for(let i=0;i<3;i++){world.tick++;advanceGroupPersonal(group,{...c,tick:world.tick});}
+ expect(p.mental?.crisis).toBeUndefined();expect(p.mental?.catharsis).toEqual([]);
+});
 function tradeEnvironment(world:World,group:AwayGroup):GroupTradeEnvironment {
   const mass=captureGroupMass(group.members,group.items);if(!mass)throw Error('Missing actual group mass');
   return {tick:world.tick,nextId:world.nextId,version:SCHEMA_VERSION,siteTile:1,siteOpen:true,post:world.civilianPost,mass,pileCountElsewhere:world.piles.length};

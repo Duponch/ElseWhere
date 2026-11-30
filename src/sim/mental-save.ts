@@ -4,7 +4,7 @@ import {isSchema265OrLater} from './schema-compatibility-257.ts';
 import type { World } from './types.ts';
 import { isColonist } from './affiliation.ts';
 import { MENTAL_CRISIS_CATALOG } from './mental-catalog.ts';
-import { isAggressiveMentalCrisis } from './mental-state.ts';
+import { isAggressiveMentalCrisis,withdrawalPsychosis401 } from './mental-state.ts';
 import { isMoodPool350,isMoodPoolCrisis350 } from './mood-pool-memories-350.ts';
 import { structureMaxHp } from './thing-damage-rules.ts';
 import { isTraitLinks362 } from './trait-links-362.ts';
@@ -60,7 +60,7 @@ export function validateMental(world:World,version:number):string[] {
   for(const p of world.pawns) {
     if(p.meleeThreat&&(p.meleeThreat.attackerId===p.id||p.meleeThreat.attackerId>=world.nextId||[world.structures,world.resources,world.jobs].some(items=>items.some(item=>item.id===p.meleeThreat!.attackerId))||world.piles.some(item=>item.id===p.meleeThreat!.attackerId&&item.corpse?.animalId!==item.id&&!(version>=194&&item.mechCorpse))||world.packed.some(item=>item.building.id===p.meleeThreat!.attackerId)))errors.push('Invalid melee threat identity.');
     const m=p.mental;if(m===undefined)continue;
-    if(!isColonist(p)&&!(version>=256&&m.wander&&(!m.crisis||m.crisis.kind==='confused-wander'))||!validMentalShape(m,version,world.tick,world.width,world.height)){errors.push('Invalid mental state.');continue;}
+    if(!isColonist(p)&&!withdrawalPsychosis401(p,version)&&!(version>=256&&m.wander&&(!m.crisis||m.crisis.kind==='confused-wander'))||!validMentalShape(m,version,world.tick,world.width,world.height)){errors.push('Invalid mental state.');continue;}
     const c=m.crisis;if(!c)continue;
     const aggressive=isAggressiveMentalCrisis(c);
     // Schema 350: the own room and the sprees are colonists' breaks; a spree's target is a person.

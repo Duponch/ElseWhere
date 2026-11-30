@@ -16,7 +16,8 @@ import {pawnBody} from '../src/sim/health-rules.ts';
 import {humanRestGain398} from '../src/sim/human-need-rates.ts';
 import {orbitalDrugStock398} from '../src/sim/orbital-stock.ts';
 import {orbitalWillTrade338} from '../src/sim/orbital-trade-338.ts';
-import {commitWithdrawalMental398,withdrawalMentalPlan398} from '../src/sim/mental-break.ts';
+import {commitWithdrawalMental398,withdrawalMentalPlan398,updateMentalBreak} from '../src/sim/mental-break.ts';
+import {validateMental} from '../src/sim/mental-save.ts';
 import {mentalCrisisView} from '../src/sim/mental-presentation.ts';
 
 function advance(w:World,done:()=>boolean,limit=600):void {
@@ -65,6 +66,24 @@ test('withdrawal starts a real medical crisis without awarding mood recovery',()
   updatePawnHealth(w,pawn);
   expect(pawn.mental?.crisis).toMatchObject({kind:'berserk',notMood362:true});
   expect(w.events.at(-1)?.message).toContain('Dépendance au luciférium');
+});
+
+test('a non-colonist on the map can develop and recover from withdrawal psychosis',()=>{
+  const w=deconstructionCamp(),pawn=w.pawns[0]!;
+  pawn.faction='outlanders';delete pawn.mental;
+  const at=Array.from({length:20},(_,i)=>i+1).find(tick=>Array.from({length:10},(_,i)=>tick*10-i)
+    .some(core=>groupPawnInterval256(pawn.id,core,60,1)))!;
+  w.tick=at;w.rng=0;
+  pawn.health=createMedicalRecord(at-1);
+  pawn.health.drugs395={addictions:{psychite:{severity:.7,need:0}}};
+  updatePawnHealth(w,pawn);
+  const tracker=w.pawns[0]!.mental;
+  expect(tracker?.crisis).toMatchObject({kind:'psychotic-wander',notMood362:true});
+  expect(validateMental(w,401)).toEqual([]);
+  expect(validateMental(w,400)).toContain('Invalid mental state.');
+  w.tick+=((3-(w.tick+pawn.id)%3)%3);
+  tracker!.crisis!.age=89_970;updateMentalBreak(w,pawn);
+  expect(pawn.mental).toBeUndefined();
 });
 
 test('a withdrawal binge saves its selected chemical and ingests a real hard drug',()=>{
