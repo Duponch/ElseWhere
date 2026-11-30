@@ -35,8 +35,10 @@ const ROWS=[
 
 test.each(ROWS)('%s preserves material-specific HP, protection, unrounded work/value, fixed mass and physical flammability',(item,hp,units,core,sharp,blunt,heat,market,mass,flammability)=>{
  const p=pile(item),d=APPAREL[item],recipe=item.endsWith('-plate-armor')?'make-plate-armor':'make-simple-helmet',stuff=smithingApparelStuff267(item);
- expect(d.stuff).toBe(stuff);expect(p.apparel).toEqual({quality:'normal',hitPoints:hp});expect(d.material).toBeUndefined();
- expect(validApparelShape(p as unknown as Record<string,unknown>,267)).toBe(true);expect(validApparelShape(p as unknown as Record<string,unknown>,266)).toBe(false);
+ const original={...p,apparel:newApparelState(item,undefined,267)};
+ expect(d.stuff).toBe(stuff);expect(original.apparel).toEqual({quality:'normal',hitPoints:hp});expect(d.material).toBeUndefined();
+ expect(p.apparel).toEqual({quality:'normal',hitPoints:hp,corpseWear284:false});
+ expect(validApparelShape(original as unknown as Record<string,unknown>,267)).toBe(true);expect(validApparelShape(original as unknown as Record<string,unknown>,266)).toBe(false);
  expect(smithingProduct267(recipe,stuff)).toBe(item);expect(smithingUnits267(recipe,stuff)).toBe(units);expect(smithingApparelUnits267(item)).toBe(units);
  expect(smithingWorkTicks267(recipe,stuff)*10).toBeCloseTo(core,8);expect(smithingApparelWorkCore267(item)).toBeCloseTo(core,8);
  expect(d.hitPoints).toBe(hp);expect(pileMaxHp(p)).toBe(hp);expect(pileMaxHp(p,266)).toBe(0);
@@ -78,13 +80,16 @@ test('real timed replacement reserves one original, removes conflicting layers a
  expect(conflictsWith(plate,shirt)).toBe(false);expect(conflictsWith(plate,pants)).toBe(false);expect(conflictsWith(plate,vest)).toBe(true);expect(conflictsWith(plate,duster)).toBe(true);
  expect(apparelDuration(w,p,plate,'wear')).toBe(138);expect(applyCommand(w,{type:'order-equipment',pawnId:p.id,itemId:plate.id,action:'wear',queue:false}).ok).toBe(true);
  expect(reservedSource(w,plate.id)).toBe(1);expect(applyCommand(w,{type:'order-equipment',pawnId:w.pawns[1]!.id,itemId:plate.id,action:'wear',queue:false}).ok).toBe(false);
+ // The competing actor has proved the reservation. Keep their idle decisions
+ // from drawing on the shared random stream during the equipment transaction.
+ expect(applyCommand(w,{type:'draft',pawnIds:[w.pawns[1]!.id],enabled:true}).ok).toBe(true);
  for(let i=0;i<300&&(p.equipmentTask?.progress??0)<20;i++)stepWorld(w);
  expect(p.equipmentTask?.progress).toBe(20);expect(plate.owner.type).toBe('ground');expect(duster.owner.type).toBe('ground');expect(vest.owner.type).toBe('apparel');
  if(plate.owner.type!=='ground')throw Error('Actual garment ground owner missing');expect(Math.abs(p.x-plate.owner.x)+Math.abs(p.z-plate.owner.z)).toBeLessThanOrEqual(1);
  const copy=exact(w),cp=copy.pawns.find(a=>a.id===p.id)!,rng=w.rng,next=w.nextId;
  for(let i=0;i<180&&w.piles.find(a=>a.id===plate.id)!.owner.type!=='apparel';i++){stepWorld(w);stepWorld(copy);}
  expect(plate.owner).toEqual({type:'apparel',pawnId:p.id});expect(serializeWorld(copy)).toBe(serializeWorld(w));expect(cp.equipmentTask).toBeUndefined();
- expect(plate.apparel).toEqual({quality:'excellent',hitPoints:211,forced:true});expect(w.piles.find(i=>i.id===vest.id)).toBe(vest);expect(vest.owner.type).toBe('ground');
+ expect(plate.apparel).toEqual({quality:'excellent',hitPoints:211,corpseWear284:false,forced:true});expect(w.piles.find(i=>i.id===vest.id)).toBe(vest);expect(vest.owner.type).toBe('ground');
  expect(shirt.owner.type).toBe('apparel');expect(pants.owner.type).toBe('apparel');expect(w.rng).toBe(rng);expect(w.nextId).toBe(next);expect(apparelMoveFactor(w,p)).toBeCloseTo(3.8/4.6);
  expect(commercialPawnMass(p,w.piles,w.schemaVersion)!.grams).toBe(15800);
  expect(applyCommand(w,{type:'order-equipment',pawnId:p.id,itemId:helmet.id,action:'wear',queue:false}).ok).toBe(true);
