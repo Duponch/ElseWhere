@@ -30,6 +30,15 @@ const placed={x:10,z:10,orientation:0 as const};
 const make=(ctx:ImportContext,def:string,kind:StructureKind,extra:string)=>buildStructure(ctx,thing(def,extra),kind,placed)!;
 
 describe('RWS physical building state',()=>{
+ it('retains independently the stored medical and prisoner roles of single beds',()=>{
+  const ctx=context();
+  const hospital=make(ctx,'HospitalBed','hospital-bed','<forOwnerType>Prisoner</forOwnerType><medical>True</medical>');
+  expect(hospital).toMatchObject({prisoner:true,medical:true});
+  expect(make(ctx,'HospitalBed','hospital-bed','').medical).toBeUndefined();
+  expect(make(ctx,'Bedroll','bedroll','<medical>True</medical>').medical).toBe(true);
+  expect(make(ctx,'DoubleBed','double-bed','<medical>True</medical>').medical).toBeUndefined();
+  expect(ctx.notes.summary('buildings')).toMatchObject({exact:2,adapted:1});
+ });
  it('retains charge, setpoints, switch intent and exact partial fuel, including empty tanks',()=>{
   const ctx=context(),battery=make(ctx,'Battery','battery','<storedPower>412.375</storedPower>');
   expect(batteryWattDays(battery.battery!)).toBe(412.375);

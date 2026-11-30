@@ -70,6 +70,7 @@ function strip(value:unknown,version:number):void {
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
   if(version<394&&Array.isArray(o.allowed))o.allowed=o.allowed.filter(item=>item!=='chocolate');
+  if(version<394&&Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>typeof item!=='string'||!item.endsWith('-cloth-mask'));
   if(version<393&&Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>item!=='marine-armor'&&item!=='marine-helmet');
   if(version<392){delete o.chemicalDesire392;delete o.colonyOptimism392;}
   if(version<383&&Object.hasOwn(o,'beer')&&Object.hasOwn(o,'ambrosia383'))delete o.ambrosia383;

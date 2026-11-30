@@ -4,6 +4,7 @@ import {isAnimalSpecies256} from './animal-core-v256.ts';
 import {isMechanoidKind} from './mechanoid-definition.ts';
 import {isRoofed,roofIndex} from './roof-rules.ts';
 import {getToxicFallout294,TOXIC_FALLOUT_DOSE_INTERVAL294} from './toxic-fallout-state-294.ts';
+import {wornPiles} from './pile-index.ts';
 import {toxicResistance256} from './toxic-victim-256.ts';
 import type {MedicalRandom,MedicalRecord} from './injury-types.ts';
 import type {Pawn,World} from './types.ts';
@@ -65,9 +66,9 @@ export function toxicFalloutExposure294(world:World,actor:Pawn|WildAnimal,spawne
  if(firstCore>lastCore)return;
  const physical=actor.motion&&actor.motion.end>world.tick?actor.motion.from:actor;
  if(isRoofed(world,roofIndex(world,physical)))return;
- const environmentResistance='species'in actor&&isAnimalSpecies256(actor.species)?CORE_ANIMAL_DATA_256[actor.species].stats.ToxicEnvironmentResistance:0;
- // Current represented human apparel adds neither stat. No unimplemented
- // mask, DLC gene or implant is inferred from a clothing slot or label.
+ const environmentResistance='species'in actor
+  ?isAnimalSpecies256(actor.species)?CORE_ANIMAL_DATA_256[actor.species].stats.ToxicEnvironmentResistance:0
+  :world.schemaVersion>=394&&wornPiles(world,actor.id).some(pile=>pile.item.endsWith('-cloth-mask')) ? .5 : 0;
  const dose=toxicFalloutDose294(actor.id,toxicResistance256(actor),environmentResistance);
  if(dose===0)return;
  return {firstCore,lastCore,dose};

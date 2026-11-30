@@ -125,14 +125,14 @@ export type ApparelSpec={readonly family:ApparelFamily}|{readonly armor:'plate-a
 const ap=(family:ApparelFamily)=>exact<ApparelSpec>({family});
 export const APPAREL_MAP:Readonly<Record<string,DefMapping<ApparelSpec>>>={
  Apparel_BasicShirt:ap('tshirt'),Apparel_CollarShirt:ap('shirt'),Apparel_Pants:ap('pants'),Apparel_Duster:ap('duster'),Apparel_Parka:ap('parka'),
- Apparel_Jacket:ap('jacket'),Apparel_CowboyHat:ap('cowboy-hat'),Apparel_BowlerHat:ap('bowler-hat'),Apparel_Tuque:ap('tuque'),Apparel_TribalA:ap('tribalwear'),
+ Apparel_Jacket:ap('jacket'),Apparel_CowboyHat:ap('cowboy-hat'),Apparel_BowlerHat:ap('bowler-hat'),Apparel_Tuque:ap('tuque'),Apparel_ClothMask:ap('cloth-mask'),Apparel_TribalA:ap('tribalwear'),
  Apparel_PlateArmor:exact({armor:'plate-armor'}),Apparel_SimpleHelmet:exact({armor:'simple-helmet'}),
  Apparel_FlakVest:exact({item:'flak-vest'}),Apparel_FlakPants:exact({item:'flak-pants'}),Apparel_AdvancedHelmet:exact({item:'flak-helmet'}),
  Apparel_ArmorRecon:exact({item:'recon-armor'}),Apparel_ArmorHelmetRecon:exact({item:'recon-helmet'}),
  Apparel_FlakJacket:adapt({item:'flak-vest'},'Veste pare-éclats : devient un gilet pare-éclats.'),
  Apparel_Robe:drop('Robe : absente.'),Apparel_Cape:drop('Cape : absente.'),Apparel_TribalHeaddress:drop('Coiffe tribale : absente.'),
  Apparel_FirefoampopPack:drop('Sac de mousse anti-incendie : absent.'),Apparel_PsychicInsanityLance:drop('Artefact psychique : absent.'),Apparel_PsychicShockLance:drop('Artefact psychique : absent.'),
- Apparel_ShieldBelt:drop('Ceinture bouclier : absente.'),Apparel_SmokepopBelt:drop('Ceinture fumigène : absente.'),Apparel_ClothMask:drop('Masque de tissu : absent.'),
+ Apparel_ShieldBelt:drop('Ceinture bouclier : absente.'),Apparel_SmokepopBelt:drop('Ceinture fumigène : absente.'),
  Apparel_WarVeil:drop('Voile de guerre : absent.'),Apparel_WarMask:drop('Masque de guerre : absent.'),Apparel_Gunlink:drop('Gunlink : absent.'),
  Apparel_PowerArmor:exact({item:'marine-armor'}),Apparel_PowerArmorHelmet:exact({item:'marine-helmet'}),Apparel_HatHood:drop('Capuche : absente.'),
  Apparel_PsychicFoilHelmet:drop('Casque anti-psychique : absent.'),Apparel_ArmorMarineGrenadier:drop('Armure de grenadier : absente.'),

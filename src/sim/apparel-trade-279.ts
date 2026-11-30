@@ -1,4 +1,4 @@
-import {APPAREL,type ApparelItem,type ApparelFamily,type ApparelMaterial} from './apparel-definitions.ts';
+import {APPAREL,type ClothMaskItem,type ApparelItem,type ApparelFamily,type ApparelMaterial} from './apparel-definitions.ts';
 import {TEXTILE_MATERIALS308,TEXTILE_MATERIAL_FACTS308,type TextileApparelItem308,type TextileMaterial308} from './textile-apparel-308.ts';
 import {DEVILSTRAND_FABRIC_358} from './devilstrand-358.ts';
 import {SPECIAL_TEXTILE_FACTS_383,type SpecialApparelItem383} from './special-textiles-383.ts';
@@ -12,7 +12,7 @@ export const APPAREL_TRADE_MATERIAL_VALUES_279:Readonly<Record<ApparelMaterial,n
  devilstrand:DEVILSTRAND_FABRIC_358.marketValue,
  synthread:SPECIAL_TEXTILE_FACTS_383.synthread.marketValue,hyperweave:SPECIAL_TEXTILE_FACTS_383.hyperweave.marketValue,thrumbofur:SPECIAL_TEXTILE_FACTS_383.thrumbofur.marketValue,
 });
-export type OrdinaryApparelItem279=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|'devilstrand-tuque'|SpecialApparelItem383;
+export type OrdinaryApparelItem279=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|'devilstrand-tuque'|SpecialApparelItem383|ClothMaskItem;
 export interface ApparelTradeProfile279 {
  readonly family:ApparelFamily;
  readonly material:ApparelMaterial;
@@ -29,6 +29,7 @@ const recipes:Readonly<Record<ApparelFamily,Readonly<{units:number;workCore:numb
  // Schema 312: Core BasicShirt and Jacket.
  tshirt:Object.freeze({units:40,workCore:1600}),jacket:Object.freeze({units:70,workCore:7000}),
  // Schema 353: Core CowboyHat 25 stuff and BowlerHat 20, both WorkToMake 1800.
+ 'cloth-mask':Object.freeze({units:10,workCore:800}),
  'cowboy-hat':Object.freeze({units:25,workCore:1800}),'bowler-hat':Object.freeze({units:20,workCore:1800}),
 });
 export const APPAREL_TRADE_ITEMS_279:readonly OrdinaryApparelItem279[]=Object.freeze(

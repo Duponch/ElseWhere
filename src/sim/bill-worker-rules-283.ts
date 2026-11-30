@@ -64,7 +64,7 @@ const recipeSkills:Readonly<Record<ProductionRecipe,ProductionRecipeSkill283|nul
  tribalwear:'crafting',
  pants:'crafting',
  duster:'crafting',
- tuque:'crafting',
+ tuque:'crafting','cloth-mask':'crafting',
  parka:'crafting',
  'simple-meal':'cooking',
  'cook-simple-meal-bulk':'cooking',

@@ -1,6 +1,6 @@
 import {packStartingApparelTint256,startingApparelTintHex256} from '../sim/starting-apparel-color-256';
 import {activeApparelColorHex383} from '../sim/apparel-active-color-383';
-import {GARMENT_ITEMS312,HAT_ITEMS353,DEVILSTRAND_BASE_APPAREL_358,type GarmentItem312,type HatItem353,type DevilstrandBaseApparel358} from '../sim/apparel-definitions';
+import {CLOTH_MASK_ITEMS,type ClothMaskItem,GARMENT_ITEMS312,HAT_ITEMS353,DEVILSTRAND_BASE_APPAREL_358,type GarmentItem312,type HatItem353,type DevilstrandBaseApparel358} from '../sim/apparel-definitions';
 import { APPAREL,apparelLabel,type ApparelItem } from '../sim/apparel-rules';
 import {isSmithingApparel267} from '../sim/smithing-apparel-267';
 import {itemCargoKind} from './item-presentation';
@@ -65,6 +65,7 @@ export const APPAREL_CARGO:Readonly<Record<ApparelItem,number>>=Object.freeze({
   ...Object.fromEntries(SPECIAL_APPAREL_ITEMS_383.map(item=>[item,itemCargoKind(item)])) as Record<SpecialApparelItem383,number>,
   ...Object.fromEntries(TEXTILE_APPAREL_ITEMS308.map(item=>[item,itemCargoKind(item)])) as Record<TextileApparelItem308,number>,
   ...Object.fromEntries(GARMENT_ITEMS312.map(item=>[item,itemCargoKind(item)])) as Record<GarmentItem312,number>,
+  ...Object.fromEntries(CLOTH_MASK_ITEMS.map(item=>[item,itemCargoKind(item)])) as Record<ClothMaskItem,number>,
   ...Object.fromEntries(HAT_ITEMS353.map(item=>[item,itemCargoKind(item)])) as Record<HatItem353,number>,
   ...Object.fromEntries(DEVILSTRAND_BASE_APPAREL_358.map(item=>[item,itemCargoKind(item)])) as Record<DevilstrandBaseApparel358,number>,
   'wood-plate-armor':itemCargoKind('wood-plate-armor'),'steel-plate-armor':itemCargoKind('steel-plate-armor'),

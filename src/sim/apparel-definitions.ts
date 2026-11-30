@@ -1,9 +1,9 @@
 /** Pure item/coverage/stat definitions. Keep catalogue initialization independent of medical, work and production runtime cycles. */
 import {apparelCoverage,type ApparelCoverage,type ArmorRatings} from './armor.ts';
 import {SMITHING_APPAREL_DEFINITIONS267,type SmithingApparel267,type ArmorStuff267} from './smithing-apparel-267.ts';
-import {TEXTILE_MATERIALS308,TEXTILE_MATERIAL_FACTS308,TEXTILE_APPAREL_ITEMS308,type TextileApparelItem308,type TextileMaterial308} from './textile-apparel-308.ts';
+import {FABRIC_TEXTILES308,TEXTILE_MATERIALS308,TEXTILE_MATERIAL_FACTS308,TEXTILE_APPAREL_ITEMS308,type TextileApparelItem308,type TextileMaterial308} from './textile-apparel-308.ts';
 import {DEVILSTRAND_FABRIC_358} from './devilstrand-358.ts';
-import {SPECIAL_TEXTILE_MATERIALS_383,SPECIAL_TEXTILE_FACTS_383,SPECIAL_APPAREL_ITEMS_383,isSpecialTextileMaterial383,type SpecialApparelItem383,type SpecialTextileMaterial383} from './special-textiles-383.ts';
+import {SPACER_FABRICS_383,SPECIAL_TEXTILE_MATERIALS_383,SPECIAL_TEXTILE_FACTS_383,SPECIAL_APPAREL_ITEMS_383,isSpecialTextileMaterial383,type SpecialApparelItem383,type SpecialTextileMaterial383} from './special-textiles-383.ts';
 /** The seven historical materials, then (schema 308) every other Core leather and wool, then (schema 358) devilstrand. */
 export const LEGACY_APPAREL_MATERIALS308 = ['cloth', 'light-leather', 'plainleather', 'bluefur', 'camelhide', 'muffalo-wool', 'foxfur'] as const;
 const APPAREL_MATERIALS358 = [...LEGACY_APPAREL_MATERIALS308, ...TEXTILE_MATERIALS308, 'devilstrand'] as const;
@@ -17,7 +17,11 @@ export const APPAREL_FAMILIES = ['tribalwear', 'shirt', 'pants', 'duster', 'park
 /** Schema 353: Core Apparel_CowboyHat and Apparel_BowlerHat, Fabric or Leathery. */
 export const HAT_FAMILIES353 = ['cowboy-hat', 'bowler-hat'] as const;
 export type HatFamily353 = typeof HAT_FAMILIES353[number];
-export type ApparelFamily = typeof APPAREL_FAMILIES[number] | 'tuque' | HatFamily353;
+export type ApparelFamily = typeof APPAREL_FAMILIES[number] | 'tuque' | HatFamily353 | 'cloth-mask';
+
+export const CLOTH_MASK_MATERIALS = ['cloth','muffalo-wool',...FABRIC_TEXTILES308,'devilstrand',...SPACER_FABRICS_383] as const;
+export type ClothMaskItem = `${typeof CLOTH_MASK_MATERIALS[number]}-cloth-mask`;
+export const CLOTH_MASK_ITEMS = Object.freeze(CLOTH_MASK_MATERIALS.map(material=>`${material}-cloth-mask` as const));
 
 export interface ApparelMaterialDefinition {
   readonly label: string;
@@ -55,6 +59,7 @@ export const APPAREL_FAMILY_DEFINITIONS: Readonly<Record<ApparelFamily, ApparelF
   pants: Object.freeze({label:'Pantalon',hitPoints:100,equipTicks:12,coverage:apparelCoverage(['skin'],['legs']),armorFactor:.2,coldFactor:.2,heatFactor:.08}),
   duster: Object.freeze({label:'Cache-poussière',hitPoints:200,equipTicks:18,coverage:apparelCoverage(['shell'],['torso','neck','shoulders','arms','legs']),armorFactor:.3,coldFactor:.6,heatFactor:.85}),
   // Core48 equip ticks are quantized to50 Core ticks by our 10-Core step.
+  'cloth-mask':Object.freeze({label:'Masque',hitPoints:40,equipTicks:6,coverage:apparelCoverage(['headgear'],['mouth']),armorFactor:.2,coldFactor:.02,heatFactor:.02}),
   tuque:Object.freeze({label:'Tuque',hitPoints:80,equipTicks:5,coverage:apparelCoverage(['headgear'],['upper-head']),armorFactor:.2,coldFactor:.5,heatFactor:0}),
   parka: Object.freeze({label:'Parka',hitPoints:180,equipTicks:18,coverage:apparelCoverage(['shell'],['torso','neck','shoulders','arms']),armorFactor:.2,coldFactor:2,heatFactor:0}),
   // Core BasicShirt: OnSkin, Torso and Shoulders; Jacket: Shell, Torso, Neck,
@@ -114,7 +119,7 @@ const HAT_SET353=new Set<unknown>(HAT_ITEMS353);
 export const isHatItem353=(value:unknown):value is HatItem353=>HAT_SET353.has(value);
 /** Core SocialImpact offsets while worn: cowboy +0.10, bowler +0.15. */
 export const HAT_SOCIAL_IMPACT353:Readonly<Record<HatFamily353,number>>=Object.freeze({'cowboy-hat':.1,'bowler-hat':.15});
-export type ApparelItem=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|DevilstrandBaseApparel358|SpecialApparelItem383|'flak-vest'|'flak-helmet'|'recon-helmet'|'marine-armor'|'marine-helmet'|'recon-armor'|'flak-pants'|'plasteel-flak-helmet'|SmithingApparel267;
+export type ApparelItem=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|DevilstrandBaseApparel358|SpecialApparelItem383|'flak-vest'|'flak-helmet'|'recon-helmet'|'marine-armor'|'marine-helmet'|'recon-armor'|'flak-pants'|'plasteel-flak-helmet'|SmithingApparel267|ClothMaskItem;
 /** Existing cloth ids stay canonical so old saves and reservations retain identity. */
 export const APPAREL:Readonly<Record<ApparelItem,ApparelDefinition>> = Object.freeze({
   ...SMITHING_APPAREL_DEFINITIONS267,
@@ -170,6 +175,7 @@ export const APPAREL:Readonly<Record<ApparelItem,ApparelDefinition>> = Object.fr
   ...Object.fromEntries(TEXTILE_APPAREL_ITEMS308.map(item=>{const i=item.lastIndexOf('-');return [item,textileDefinition(item.slice(i+1) as ApparelFamily,item.slice(0,i) as ApparelMaterial)];})) as Record<TextileApparelItem308,ApparelDefinition>,
   ...Object.fromEntries(GARMENT_ITEMS312.map(item=>{const i=item.lastIndexOf('-');return [item,textileDefinition(item.slice(i+1) as ApparelFamily,item.slice(0,i) as ApparelMaterial)];})) as Record<GarmentItem312,ApparelDefinition>,
   // The family is the two-word suffix: split on the material, not the last dash.
+  ...Object.fromEntries(CLOTH_MASK_MATERIALS.map(material=>[`${material}-cloth-mask`,textileDefinition('cloth-mask',material)])) as Record<ClothMaskItem,ApparelDefinition>,
   ...Object.fromEntries(HAT_ITEMS353.map(item=>{const family=HAT_FAMILIES353.find(f=>item.endsWith(`-${f}`))!;return [item,textileDefinition(family,item.slice(0,-family.length-1) as ApparelMaterial)];})) as Record<HatItem353,ApparelDefinition>,
   // Schema 358: the devilstrand garments of the families listed per material.
   ...Object.fromEntries(DEVILSTRAND_BASE_APPAREL_358.map(item=>[item,textileDefinition(item.slice(12) as ApparelFamily,'devilstrand')])) as Record<DevilstrandBaseApparel358,ApparelDefinition>,
@@ -178,6 +184,7 @@ export const APPAREL:Readonly<Record<ApparelItem,ApparelDefinition>> = Object.fr
 type GarmentItemDefinition312={readonly label:string;readonly kind:'apparel';readonly stackLimit:1;readonly nutrition:0;readonly maxIngest:0;readonly color:number};
 export const GARMENT_ITEM_DEFINITIONS312=Object.freeze(Object.fromEntries(GARMENT_ITEMS312.map(item=>[item,Object.freeze({label:APPAREL[item].label,kind:'apparel' as const,stackLimit:1 as const,nutrition:0 as const,maxIngest:0 as const,color:APPAREL[item].color})]))) as Readonly<Record<GarmentItem312,GarmentItemDefinition312>>;
 type HatItemDefinition353={readonly label:string;readonly kind:'apparel';readonly stackLimit:1;readonly nutrition:0;readonly maxIngest:0;readonly color:number};
+export const CLOTH_MASK_ITEM_DEFINITIONS=Object.freeze(Object.fromEntries(CLOTH_MASK_ITEMS.map(item=>[item,Object.freeze({label:APPAREL[item].label,kind:'apparel' as const,stackLimit:1 as const,nutrition:0 as const,maxIngest:0 as const,color:APPAREL[item].color})]))) as Readonly<Record<ClothMaskItem,HatItemDefinition353>>;
 export const HAT_ITEM_DEFINITIONS353=Object.freeze(Object.fromEntries(HAT_ITEMS353.map(item=>[item,Object.freeze({label:APPAREL[item].label,kind:'apparel' as const,stackLimit:1 as const,nutrition:0 as const,maxIngest:0 as const,color:APPAREL[item].color})]))) as Readonly<Record<HatItem353,HatItemDefinition353>>;
 export const DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358=Object.freeze(Object.fromEntries(DEVILSTRAND_BASE_APPAREL_358.map(item=>[item,Object.freeze({label:APPAREL[item].label,kind:'apparel' as const,stackLimit:1 as const,nutrition:0 as const,maxIngest:0 as const,color:APPAREL[item].color})]))) as Readonly<Record<DevilstrandBaseApparel358,DevilstrandItemDefinition358>>;
 export const SPECIAL_APPAREL_ITEM_DEFINITIONS_383=Object.freeze(Object.fromEntries(SPECIAL_APPAREL_ITEMS_383.map(item=>[item,Object.freeze({label:APPAREL[item].label,kind:'apparel' as const,stackLimit:1 as const,nutrition:0 as const,maxIngest:0 as const,color:APPAREL[item].color})]))) as Readonly<Record<SpecialApparelItem383,GarmentItemDefinition312>>;

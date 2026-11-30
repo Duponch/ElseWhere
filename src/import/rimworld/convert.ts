@@ -56,6 +56,7 @@ import {createFlowerPotState} from '../../sim/flower-pot.ts';
 import {newVentState} from '../../sim/vent.ts';
 import {initialSpikeTrapState} from '../../sim/spike-trap-state.ts';
 import {newMiniTurretState} from '../../sim/mini-turret-state.ts';
+import {isBedKind,isDoubleBedKind} from '../../sim/bed-kinds.ts';
 import {newFermentationState265} from '../../sim/fermentation-state-265.ts';
 import {initializeHydroponicBasin,hydroponicBasinAt} from '../../sim/hydroponics.ts';
 import {hydroponicPlantAllowed} from '../../sim/farming-save.ts';
@@ -339,7 +340,6 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  if(kind==='vent')s.vent=newVentState();
  if(kind==='wind-turbine')s.wind=newWindTurbineState();
  if(kind==='mini-turret')s.turret=newMiniTurretState();
- if(kind==='hospital-bed')s.medical=true;
  if(kind==='grave')s.grave=initialGrave();
  if(kind==='sarcophagus')s.grave={colonists:true,strangers:false};
  if(kind==='pen-marker')s.pen={accepted:[...penAnimalsForVersion(w.schemaVersion)]};
@@ -350,9 +350,16 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  if(stationRecipes(s).length||kind==='campfire')s.bills=[];
  if(isPassageDoor(kind))s.door=builtDoorState(w,s);
  if(isShelfKind(kind))s.shelf=newShelfStorage(footprintCells(s).map(()=>w.nextId++),w.schemaVersion,kind);
- if(t.node&&text(t.node,'forOwnerType')==='Prisoner'&&(kind==='bed'||kind==='double-bed'||kind==='bedroll'))s.prisoner=true;
- if(text(t.node,'forOwnerType')==='Prisoner'||text(t.node,'medical')==='True')ctx.notes.def('buildings',`${t.def} (lit de prisonnier ou médical)`,'adapted',kind,'Usage du lit repris quand Elsewhere le connaît.');
- if(text(t.node,'medical')==='True'&&(kind==='bed'||kind==='double-bed'))s.medical=true;
+ if(isBedKind(kind)){
+  const prisoner=text(t.node,'forOwnerType')==='Prisoner',medical=text(t.node,'medical')==='True';
+  if(prisoner||medical){
+   const supported=!isDoubleBedKind(kind);
+   if(supported&&prisoner)s.prisoner=true;
+   if(supported&&medical)s.medical=true;
+   ctx.notes.def('buildings',`${t.def} (lit de prisonnier ou médical)`,supported?'exact':'adapted',kind,
+    supported?undefined:'Le choix d’usage n’est pas disponible pour ce couchage double.');
+  }
+ }
  importBuildingSnapshot(ctx,t,s);
  // Hit points: the save's current value against Elsewhere's maximum.
  const max=structureMaxHp(s,w.schemaVersion);
@@ -484,7 +491,7 @@ export function resolveApparel(t:RwsThing):Resolved {
  let material=stuff&&!isDropped(stuff)?stuff.to.apparel:undefined;if(stuff&&!isDropped(stuff)&&stuff.adapt)notes.push(stuff.adapt);
  if(!material){notes.push(`Matière ${t.stuff??'inconnue'} absente pour ce vêtement : tissu.`);material='cloth';}
  const family=m.to.family;
- if(family==='tuque'&&!['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand','synthread','hyperweave'].includes(material)){notes.push('Tuque en cuir : devient en tissu.');material='cloth';}
+ if((family==='tuque'||family==='cloth-mask')&&!['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand','synthread','hyperweave'].includes(material)){notes.push('Matière non textile pour ce couvre-chef : devient en tissu.');material='cloth';}
  return {item:`${material}-${family}`,...notes.length?{note:notes.join(' ')}:{}};
 }
 export function resolveWeapon(t:RwsThing):Resolved {

@@ -30,7 +30,7 @@ const FIXED:Readonly<Partial<Record<ItemId,number>>>=Object.freeze({
 });
 // Core Mass: BasicShirt 0.25 kg, Jacket 1.7 kg (schema 312).
 // Core Mass: CowboyHat and BowlerHat 0.14 kg (schema 353).
-const TEXTILE=Object.freeze({tribalwear:500,shirt:300,pants:500,duster:2000,parka:2000,tuque:70,tshirt:250,jacket:1700,'cowboy-hat':140,'bowler-hat':140});
+const TEXTILE=Object.freeze({tribalwear:500,shirt:300,pants:500,duster:2000,parka:2000,tuque:70,tshirt:250,jacket:1700,'cowboy-hat':140,'bowler-hat':140,'cloth-mask':40});
 
 /** The delivered shirt is Core's CollarShirt, not the lighter BasicShirt.
  * Quality, HP and the seven represented stuffs do not alter these masses. */
@@ -58,6 +58,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(item==='chocolate'&&version<394)return undefined;
   if(item==='pemmican'&&version<248)return undefined;
   if(item==='minified-tree')return version>=235?150000:undefined;if(item==='wood')return version>=235?400:undefined;
+  if(item.endsWith('-cloth-mask')&&version<394)return undefined;
   if(item.endsWith('-tuque')&&version<245)return undefined;
   const fixed=FIXED[item];if(fixed!==undefined)return fixed;
   if(!isApparelItem(item))return undefined;

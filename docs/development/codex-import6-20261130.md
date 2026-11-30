@@ -49,6 +49,28 @@ Les piles candidates utilisent l’index existant. La règle ajoute un test de t
 
 Les trois suites ciblées donnent 27 réussites, dont la prise réelle depuis une pile au sol ou en poche, la reprise du 393 et la pondération des drogues de loisir. TypeScript passe. Le télescope et la musique ont un état de lassitude repris. Leur activité physique reste à représenter. La cadence globale des besoins et la portion décidée au départ conservent le modèle Elsewhere.
 
+## Reprise 394 — masques et couchages
+
+Le masque en tissu est l’équipement absent le plus fréquent des trois témoins. Core le fabrique en dix unités d’un même textile aux établis de couture manuels ou électriques après Vêtements complexes. Les huit variantes ont les points de vie, l’isolation et l’armure de leur matière. Un masque couvre la bouche sur la couche tête, laisse la place à une tuque et réduit de moitié la dose de retombée toxique tant qu’il est porté. Le transfert conserve la matière, la qualité, l’usure et la garde. Les lits simples reprennent désormais leurs deux usages de façon indépendante. L’import lit le champ médical d’un lit d’hôpital, y compris quand Core l’omet pour un lit civil.
+
+L’import des lits ne travaille qu’à la conversion. Le masque réutilise la couture, le port et les index existants. L’exposition relit au plus la liste d’équipement du seul humain exposé, à l’échéance d’une dose et une fois l’abri vérifié. Le masque au sol utilise deux boîtes déjà disponibles et sa cargaison partage le modèle résident de la tuque. Aucune boucle d’image, passe GPU ni géométrie du squelette n’a été ajoutée. Le modèle du visage n’affiche pas encore le masque porté.
+
+### Qualification des témoins
+
+Triplets repris / adaptés / perdus, du 393 au 394. Chaque témoin passe 600 ticks, la relecture avant et après, le transport et le contrat. GeneratedSave utilise le mode test explicite. Les originaux sont intacts.
+
+| Famille | Yes | Test | GeneratedSave |
+| --- | --- | --- | --- |
+| État des personnes sur carte | 133/41/0 → 145/29/0 | 21/7/0 → 24/4/0 | 169/59/20 → 198/30/20 |
+| Monde, dont personnes hors carte | 333/30/30 → 338/25/30 | 159/24/12 → 164/19/12 | 214/39/24 → 222/31/24 |
+| Objets | 3452/12/5 → 3452/12/5 | 3912/1/2 → 3912/1/2 | 5231/38/182 → 5234/38/179 |
+| Vêtements | 279/5/22 → 298/5/11 | 11/0/0 → 11/0/0 | 107/6/24 → 108/7/22 |
+| Bâtiments et usages | 2164/18/16 → 2167/15/16 | 436/6/0 → 436/6/0 | 3286/31/24 → 3290/27/24 |
+
+Douze des treize masques reprennent leur matière. Le dernier reste en laine de muffalo, l’adaptation existante de la laine de mouton. Les vingt tests de la seconde tranche couvrent l’admission de la recette, la fabrication, l’équipement, le retrait, la dose et les rôles des lits. Les dix-sept contrôles complémentaires sur les retombées et l’armure marine passent, ainsi que TypeScript sur le résultat complet.
+
+Chrome/WebGPU, son et musique coupés, montre le même colon de la partie publique Les Éclaircies avant et après l’ingestion de chocolat, puis avant et après l’ordre de porter le masque. La jauge de loisirs progresse et le masque figure parmi les vêtements avec la tuque. Les fichiers de capture et les états synthétiques restent dans le dossier temporaire ignoré.
+
 ## Suite
 
-Loisirs physiques du télescope et drogues supplémentaires, puis couchages, mobilier, équipements, recherches et bâtiments encore adaptés ou perdus. Les occurrences de drogues hors catalogue se concentrent sur le go-juice (7), le yayo (6), les joints de fumefeuille et le lucifèrium (5 chacun). Le rendu porté de l’armure marine partage la silhouette de reconnaissance. Le biocodage spécifique de Core reste à représenter.
+Loisirs physiques du télescope, culture du cacao et drogues supplémentaires avec leurs effets, tolérances et sevrages. Les occurrences hors catalogue se concentrent sur le go-juice (7), le yayo (6), les joints de fumefeuille et le luciférium (5 chacun). Restent notamment les ceintures boucliers, les voiles de guerre, les lits royaux et les usages des lits doubles, les tourelles à mousse et autocanons, le mobilier, les équipements, les recherches et les bâtiments encore signalés. La phase de vapeur absente de la source reste adaptée. Le rendu porté de l’armure marine partage la silhouette de reconnaissance. Le biocodage spécifique de Core reste à représenter.

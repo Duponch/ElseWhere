@@ -1,6 +1,6 @@
 import {PROSTHETIC_ITEM_DEFINITIONS_273} from './prosthetic-content-273.ts';
 import {SHELL_ITEM_DEFINITIONS_357} from './ied-traps-357.ts';
-import { GARMENT_ITEM_DEFINITIONS312,HAT_ITEM_DEFINITIONS353,DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358,SPECIAL_APPAREL_ITEM_DEFINITIONS_383 } from './apparel-definitions.ts';
+import { CLOTH_MASK_ITEM_DEFINITIONS,GARMENT_ITEM_DEFINITIONS312,HAT_ITEM_DEFINITIONS353,DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358,SPECIAL_APPAREL_ITEM_DEFINITIONS_383 } from './apparel-definitions.ts';
 import {SPECIAL_FABRIC_ITEM_DEFINITIONS_383} from './special-textiles-383.ts';
 import { DEVILSTRAND_FABRIC_358 } from './devilstrand-358.ts';
 import {SPEAR_ITEM_DEFINITIONS_272} from './spear-content-272.ts';
@@ -171,10 +171,12 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'legacy-portion': Object.freeze({ label: 'Portion historique', kind: 'food', stackLimit: 75, nutrition: 35, maxIngest: 1, color: 0xba745a }),
   // Schema 353: Core cowboy and bowler hats in every tailoring material.
   ...HAT_ITEM_DEFINITIONS353,
+  ...CLOTH_MASK_ITEM_DEFINITIONS,
   // Schema 358: Core DevilstrandCloth (Textiles, stack 75) and its garments.
   devilstrand:Object.freeze({label:DEVILSTRAND_FABRIC_358.label,kind:'textile',stackLimit:DEVILSTRAND_FABRIC_358.stackLimit,nutrition:0,maxIngest:0,color:DEVILSTRAND_FABRIC_358.color}),
   ...DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358,
   'unfinished-cowboy-hat':Object.freeze({label:'Chapeau de cowboy inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
+  'unfinished-cloth-mask':Object.freeze({label:'Masque en tissu inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   'unfinished-bowler-hat':Object.freeze({label:'Chapeau melon inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   // Schema 375: workpiece of the Core flak pants recipe (flak-pants-375.ts).
   'unfinished-flak-pants':Object.freeze({label:'Pantalon pare-balles inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x707070}),
