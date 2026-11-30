@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {asOldSchema} from './scenarios/old-schema.ts';
+import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
 import {constructFreshInitialWildAnimal256} from '../src/sim/initial-animal-constructor-256.ts';
 import {INITIAL_ANIMAL_FACTS_256} from '../src/sim/initial-animal-data-256.ts';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random.ts';
@@ -208,9 +208,9 @@ test('a hunt through the engine: the shot wolf turns manhunter, survives save an
 });
 
 test('migration 347 to 348 by number only; a 347 save cannot hold a tame designation on a manhunter',()=>{
-  const {w,a}=camp('Wolf_Timber');const json=serializeWorld(w);
-  const migrated=deserializeWorld(asOldSchema(json,347));
-  expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated).toEqual(deserializeWorld(json));
+  const {w,a}=camp('Wolf_Timber'),early=asOldSchema(serializeWorld(w),347);
+  const migrated=deserializeWorld(early);
+  expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated).toEqual(numberOnlyWorld(JSON.parse(early)));
   const enragedWorld=shoot(w,a.id,1);const wolf=enragedWorld.wildlife!.animals.find(v=>v.id===a.id)!;
   expect(wolf.manhunter).toBeDefined();wolf.taming={designated:true};
   expect(validateWorld(enragedWorld)).toEqual([]);
