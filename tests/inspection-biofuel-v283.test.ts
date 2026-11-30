@@ -10,6 +10,7 @@ import { ARCHITECT_ICON_MAPPING,ARCHITECT_ICON_ORDER } from '../src/ui/architect
 import { billControls } from '../src/ui/bill-controls';
 import { updateFireControls } from '../src/ui/fire-controls';
 import { biofuelPowerInspection,powerInspection } from '../src/ui/power-inspection';
+import {storageSearchNodes,storageTreePermissions,storageTreeSelection} from '../src/ui/storage-filter-tree';
 import type { Command,Structure } from '../src/sim/types';
 
 function fixture(){
@@ -28,7 +29,12 @@ test('Architecte and research expose both ends of the material energy chain',()=
   expect(refinery.category).toBe('production');expect(refinery.hint).toContain('150 acier + 3 composants');expect(refinery.hint).toContain('170 W');expect(refinery.hint).toContain('Q / E');
   expect(generator.category).toBe('power');expect(generator.hint).toContain('100 acier + 3 composants');expect(generator.hint).toContain('4,5');expect(generator.hint).not.toContain('Q / E');
   const research=researchProjects.find(p=>p.id==='biofuel-refining')!;expect(research.cost).toBe(700);expect(research.detail).toContain('35 biocarburants');
-  expect(storageSettings('stockpile')).toContain('id="stockpile-chemfuel"');expect(gameLayout()).toContain('id="chemfuel-stock"');
+  expect(storageSettings('stockpile')).toContain('id="stockpile-items"');
+  expect(storageSearchNodes('biocarburant')).toContain('chemfuel');
+  const fuel=storageTreePermissions(new Set(['chemfuel']));
+  expect(fuel.filters.chemfuel).toBe(true);
+  expect([...storageTreeSelection(fuel.filters,fuel.items)]).toEqual(['chemfuel']);
+  expect(gameLayout()).toContain('id="chemfuel-stock"');
 });
 
 test('reservoir inspection projects the real fuel and preserves stopped and broken states',()=>{
