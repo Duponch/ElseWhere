@@ -25,7 +25,10 @@ test('human cold exposure: strict boundaries, independent conditions, clothing, 
 test('seriously chilled civilian leaves a cold room physically; draft holds position, save continues and warmth heals',()=>{
   const w=passiveCoolingFixture(),p=w.pawns[0]!;p.x=15;p.z=16;p.schedule.fill('work');p.hunger=p.rest=100;
   for(const k in p.priorities)p.priorities[k as keyof typeof p.priorities]=0;
-  const door=w.structures.find(s=>s.x===14&&s.z===16)!;door.kind='door';door.material='wood';door.door=builtDoorState(w,door);
+  const wall=w.structures.find(s=>s.x===14&&s.z===16)!;
+  const opening={...wall,kind:'door' as const,material:'wood' as const};
+  const door={...opening,door:builtDoorState(w,opening)};
+  w.structures=w.structures.map(s=>s===wall?door:s);
   reconcileTemperature(w);w.thermal!.regions.forEach(r=>r.temperature=-50);
   p.health=createMedicalRecord(w.tick);p.health.hypothermia=.4*HEAT_UNIT;reconcilePawnHealth(w,p);
   expect(applyCommand(w,{type:'draft',pawnIds:[p.id],enabled:true}).ok).toBe(true);stepWorld(w,20);expect(p.heatRefuge).toBeUndefined();expect(p.x).toBe(15);
