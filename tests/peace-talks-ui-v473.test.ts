@@ -4,7 +4,7 @@ import {worldTargetChoices263,worldSiteLabel263} from '../src/ui/world-target-ui
 import {groupConfirmedArrivalText} from '../src/ui/group-confirmed-labels';
 import {preparationDOM,PreparationNode} from './helpers/group-preparation-dom';
 import type {PeaceTalksSite293,PeaceTalksResult293} from '../src/sim/peace-talks-state-293';
-import type {World} from '../src/sim/types';
+import {SCHEMA_VERSION,type World} from '../src/sim/types';
 import type {GroupPanelSnapshot} from '../src/ui/group-panel';
 
 /** Scalar presentation witnesses, not acquired offers, cargo or a journey. */
@@ -31,7 +31,10 @@ test('V473 expiry closes the offered action at its exact boundary; closed and fu
  expect(peaceTalksFacts293(world,site).active).toBe(false);expect(worldTargetChoices263(world as World,42)[0]).toMatchObject({ok:false,reason:'Le délai des pourparlers est écoulé.'});
  site.closed={atCore:site.expiresAtCore,reason:'expired'};expect(worldTargetChoices263(world as World,42)).toEqual([]);
  expect(peaceTalksFacts293(world,site).body).toContain('Aucune négociation ni récompense');delete site.closed;
- for(const version of [292,294]){world.schemaVersion=version;expect(worldTargetChoices263(world as World,42)).toEqual([]);}
+ for(const version of [294,SCHEMA_VERSION]){
+  world.schemaVersion=version;expect(worldTargetChoices263(world as World,42)[0]).toMatchObject({ok:false,reason:'Le délai des pourparlers est écoulé.'});
+ }
+ for(const version of [292,SCHEMA_VERSION+1]){world.schemaVersion=version;expect(worldTargetChoices263(world as World,42)).toEqual([]);}
 });
 
 test('V473 nominal success reports the actual still-hostile relation and passion-adjusted XP',()=>{
@@ -57,7 +60,7 @@ test('V473 keyed literal DOM survives a mapless update and removes its active le
  const nodes=host.querySelectorAll('*'),row=nodes.find(n=>n.dataset.peaceTalksSite==='7')!;expect(row.textContent).toContain('<A & B>');expect(alerts.children).toHaveLength(1);
  view.update(structuredClone(world));expect(host.querySelectorAll('*').find(n=>n.dataset.peaceTalksSite==='7')).toBe(row);expect(JSON.stringify(world)).toBe(before);
  site.closed={atCore:100,reason:'expired'};view.update(world);expect(alerts.children).toHaveLength(0);expect(row.textContent).toContain('expirés');
- world.schemaVersion=294;view.update(world);expect(host.children[0]!.hidden).toBe(true);expect(host.querySelectorAll('*').some(n=>n.dataset.peaceTalksSite==='7')).toBe(false);
+ world.schemaVersion=SCHEMA_VERSION+1;view.update(world);expect(host.children[0]!.hidden).toBe(true);expect(host.querySelectorAll('*').some(n=>n.dataset.peaceTalksSite==='7')).toBe(false);
 });
 
 test('V473 the confirmed caravan arrival retains its diplomatic identity independently of a draft',()=>{
