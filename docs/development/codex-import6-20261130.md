@@ -366,3 +366,58 @@ Les trois témoins passent le contrat de qualification sur 600 ticks, avec quatr
 Les captures Chrome/WebGPU dans `tmp/import15/captures` montrent la même scène préparée des Éclaircies, avec son et musique coupés. Le tir réel conserve une grenade en vol au moment de la capture. La seconde image montre aussi les armes au sol et le voile avec la robe portés. Une fumée isolée peut ajouter jusqu’à 21 cases et 63 instances de bouffées dans le lot existant. L’entretien du gaz ne parcourt que ces cases actives. Les crises nouvelles partagent les échéances cliniques et le planificateur de mêlée existants. Aucun nouveau lot GPU permanent n’est créé.
 
 Les deux derniers groupes Vitest totalisent 31 réussites à un seul worker, dont le contrôle du propriétaire de présentation Core. Le contrôle global `test:presentation` sur Chrome hors ligne a atteint son plafond de 180 secondes. Les captures et les contrôles ciblés donnent la preuve disponible pour ce lot. Le débit global reste sans mesure concluante.
+
+## Reprise import16 · schéma 403
+
+Les pertes de fabrication venaient de recettes et de postes absents du catalogue. Le masque de guerre est en bois et réservé à la faction tribale. L’emplacement de confection s’ajoute aux deux métiers à tisser hérités. La massue se fait à l’emplacement de confection et dans les deux forges héritées. Il couvre la tête et relève de 0,10 le seuil de choc douloureux. Massues, glaives et ikwas partagent les ouvrages persistants et les outils de mêlée existants. Les glaives et les ikwas demandent Forge et Artisanat 3. Le métier à tisser mélange 50 unités de cuirs admis pour produire 50 cuirs rapiécés, utilisables comme matériau. Le feu et le crématorium brûlent les armes combustibles et les piles entières de drogues autorisées. Le four électrique détruit les armes et vêtements filtrés. Les recettes de destruction consomment les originaux sans crédit de matière. La pénoxycyline et le luciférium sont exclus des réglages de brûlage par défaut.
+
+Les œufs étaient rejetés faute d’identités de poule et d’oie. Les quatre types utilisent maintenant la ponte, la fécondation, la température et l’éclosion natives. Les durées Core sont de 3,5 et 6,5 jours. Le stock, l’âge d’incubation et l’espèce des petits passent par les propriétaires existants. La poule rejoint les arrivées d’animaux de ferme. Le circuit commercial d’arrivée des oies et le vol propre aux deux espèces restent à raccorder.
+
+La qualification a aussi révélé deux défauts de reprise. Le dépôt de cuir perdait la quantité réservée du lot et le validateur traitait les prises longues comme des repas de 50 ticks. Le dépôt mémorise maintenant la quantité portée et la validation 403 choisit la durée légale de la prise.
+
+Référence locale 1.6.4871 rev590. Définitions des recettes, matières, oiseaux et œufs, avec les chemins décompilés `GenRecipe`, `WorkGiver_DoBill`, `Toils_Recipe`, `RecipeWorker`, `Thing.BurnableByRecipe`, `CompEggLayer`, `CompHatcher` et `XmlInheritance`. Validation stricte du 402, puis migration par le numéro seul.
+
+### Relevé des écarts 402 → 403
+
+Les nombres indiquent **repris / adaptés / perdus**. Une cellule à une seule valeur est identique aux deux passages. Les originaux sont restés en lecture seule.
+
+| Famille | Yes | Test | GeneratedSave |
+| --- | --- | --- | --- |
+| Monde | 344/25/24 | 171/19/5 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 52/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21440/388/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2167/15/16 | 436/6/0 | 3290/27/24 |
+| État des bâtiments | 32/0/0 | 6/0/0 | 11/0/0 |
+| Objets et piles | 3453/12/4 | 3913/1/1 | 5323/38/90 → 5340/33/78 |
+| Vêtements | 320/5/0 → 321/4/0 | 11/0/0 | 120/7/12 → 124/5/10 |
+| Armes | 28/6/0 → 33/1/0 | 3/0/0 | 58/11/0 → 64/5/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 23/6/11 |
+| Animaux | 676/25/14 | 159/3/0 | 1/0/2 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/0/1 |
+| Recherche | 50/0/5 | 8/0/0 | 7/0/0 |
+| Production | 25/12/3 → 25/13/2 | 0/0/0 | 115/76/28 → 138/71/10 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/21/8 → 0/22/7 |
+| Réservations | 0/28/4 | 0/2/0 | 0/32/19 → 0/36/15 |
+| Vie sociale | 432/3/3 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique et quêtes | 0/202/28 | 0/1/0 | 0/13/1 |
+
+Qualification des trois témoins à 600 ticks avec le contrat et le transport. Les relectures sont exactes avant et après. Le mode normal refuse toujours le terrain de GeneratedSave. Son mode test reprend 102 factures sous leurs verrous de recherche et de faction. 64 tests ciblés en groupes de deux fichiers avec un worker. Typage TypeScript réussi. Captures à froid de la même scène des Éclaircies, son et musique coupés, dans tmp/import16/captures/avant.png et tmp/import16/captures-after/apres.png. Les deux chargements Chrome sont en WebGPU. À chaud, changer la tenue lors du remplacement de la colonie reproduit une erreur de soumission WebGPU avec le nouvel équipement comme avec une masse, une épée, une lance et un masque déjà présents dans le catalogue. Le remplacement avec les volailles témoins réussit.
+
+Coût estimé par chemin. Le mélange et la destruction ajoutent du travail lors d’une facture active. La ponte et l’éclosion réutilisent le passage existant et traitent les nouveaux œufs présents. Les armes portées et le masque réemploient les lots de pose et de cargo existants. Les poules et les oies partagent les lots résidents de la dinde et du canard avec leur propre identité et leur échelle de croissance. L’affectation se fait à la publication. Aucun lot, balayage par image ni appel de dessin par oiseau supplémentaire.
+
+Restent en priorité les obus spécialisés avec le mortier, les organes et implants avec leurs opérations, les sérums et les autres objets signalés. Le mobilier et les dernières factures, dont les grands ouvrages et les recettes liées à ces objets, restent à traiter. Le détour de ramassage en tête de tâche et les quatre réservations de Yes restent ouverts.

@@ -1,3 +1,4 @@
+import {animalPresentationSpecies403} from '../wildlife-presentation-groups';
 import * as THREE from 'three/webgpu';
 import {animalParts} from '../animal-shape';
 import {animalCore256,isAnimalSpecies256} from '../../sim/animal-core-v256';
@@ -53,7 +54,7 @@ export function origamiAnimalPresentationGeometry(capacity:number,species:string
  * paint/companions only; anatomical owners and authored corrections stay equal.
  * Default omits physical wear unless its caller explicitly requests it. */
 export function commonAnimalPresentationGeometry(capacity:number,species:string,includeWear=false):THREE.InstancedBufferGeometry|undefined {
-  const geometry=origamiAnimalPresentationGeometry(capacity,species,includeWear);
+  const geometry=origamiAnimalPresentationGeometry(capacity,animalPresentationSpecies403(species),includeWear);
   const wear=geometry?.userData.origamiWear as THREE.BufferGeometry|undefined;
   if(wear){
     // Each physical wear strip emits two triangles. Their repeated diagonal

@@ -1,6 +1,9 @@
 import type {MaterialPile,World} from '../sim/types';
 import type {WildAnimal} from '../sim/wildlife-state';
 
+/** Use the resident bird rigs for both groups. Actor IDs and species remain
+ * exact for growth, selection and visual clinical state. */
+export const animalPresentationSpecies403=(species:string)=>species==='chicken'?'turkey':species==='goose'?'duck':species;
 export type VisualAnimal=Pick<WildAnimal,'id'|'species'|'state'|'x'|'z'|'sex'|'ageTicks'|'growthTracker'|'arrivalRotation'|'motion'|'meal'|'strike'|'stun'|'threat'|'predation'|'manhunter'|'health'|'domestic'>&{corpsePile?:MaterialPile;carrierId?:number};
 
 /** Snapshot membership only. Preserve source order within each species: live
@@ -13,8 +16,9 @@ export function wildlifePresentationGroups(world:World,transferCarrier?:(pileId:
     if(rescue?.phase==='carry'&&!rescues.has(rescue.animalId))rescues.set(rescue.animalId,pawn.id);
   }
   const append=(animal:VisualAnimal)=>{
-    let group=groups.get(animal.species);
-    if(!group){group=[];groups.set(animal.species,group);}
+    const species=animalPresentationSpecies403(animal.species);
+    let group=groups.get(species);
+    if(!group){group=[];groups.set(species,group);}
     group.push(animal);
   };
   for(const animal of world.wildlife?.animals??[]){

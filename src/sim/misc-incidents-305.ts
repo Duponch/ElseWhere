@@ -119,13 +119,13 @@ export function resolveSelectedSelfTame305(world:World,random:()=>number):boolea
 const animalLabel305=(a:Pick<WildAnimal,'species'>)=>animalSpecies(a.species).label;
 
 /** Core farm animals (trade tag AnimalFarm) that this game represents, with
- * wildness below 0.35: dromedary, duck, yak, donkey, alpaca. */
+ * wildness below 0.35. The chicken enters the native pool from 403. */
 const FARM_DEFS305=['Dromedary','Duck','Yak','Donkey','Alpaca'] as const;
 const FARM_BODY_TOTAL305=2.5;
 function farmKinds305(world:World):{fact:InitialAnimalFact256;weight:number}[] {
   const season=seasonTemperature(siteClimateDefinition(world).latitude,siteClimateDefinition(world).meanTemperature,climateTick(world)),outdoor=outdoorTemperature(world);
   const out:{fact:InitialAnimalFact256;weight:number}[]=[];
-  for(const def of world.schemaVersion>=382?[...FARM_DEFS305,'Goat','Pig']:FARM_DEFS305){
+  for(const def of world.schemaVersion>=403?[...FARM_DEFS305,'Chicken','Goat','Pig']:world.schemaVersion>=382?[...FARM_DEFS305,'Goat','Pig']:FARM_DEFS305){
     const fact=(INITIAL_ANIMAL_FACTS_256 as Record<string,InitialAnimalFact256>)[def];if(!fact||!isAnimalSpecies256(fact.species))continue;
     const wild=animalCore256(fact.species).stats.Wildness;if(!(wild<.35))continue;
     if(season<fact.comfyMin||season>fact.comfyMax||outdoor<fact.comfyMin||outdoor>fact.comfyMax)continue;

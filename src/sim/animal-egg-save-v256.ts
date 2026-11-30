@@ -1,5 +1,6 @@
 import {isEggBoxSchema374} from './egg-box-state-374.ts';
 import {animalMechanicalReadiness256} from './animal-readiness-v256.ts';
+import {isBird403} from './bird-core-403.ts';
 import {ANIMAL_EGG_CONTENT_256,isEggSpecies256,eggSpeciesForItem256} from './animal-egg-content-v256.ts';
 import {animalLifeStageData256} from './animal-core-v256.ts';
 import type {WildAnimal} from './wildlife-state.ts';
@@ -11,6 +12,7 @@ const keys=(v:Record<string,unknown>,required:readonly string[],optional:readonl
 /** No parent must remain alive/on this map; only its real prior identity survives. */
 export function validEggPile256(pile:Pick<MaterialPile,'item'|'egg'|'eggForbidden'>,version:number,tick:number,nextId:number):boolean {
  const species=eggSpeciesForItem256(pile.item),egg:unknown=pile.egg;
+ if(version<403&&isBird403(species))return false;
  if(Object.hasOwn(pile,'eggForbidden')&&(version<256||!species||pile.eggForbidden!==true))return false;
  if(version<256||!species)return !Object.hasOwn(pile,'egg');
  if(!animalMechanicalReadiness256(species).ok)return false;

@@ -45,7 +45,7 @@ import { bodyBloodPigment,bodyBloodWord } from './body-blood';
 import { corpseVisualMask } from './corpse-presentation';
 import { corpsePartAbsent } from '../sim/corpse-anatomy';
 import { autoSlaughterTargets } from '../sim/auto-slaughter';
-import {wildlifePresentationGroups,type VisualAnimal} from './wildlife-presentation-groups';
+import {animalPresentationSpecies403,wildlifePresentationGroups,type VisualAnimal} from './wildlife-presentation-groups';
 import type { PawnLayer } from './PawnLayer';
 import {animalSlaughterMarker,animalSlaughterMarkerMaterial,AnimalSlaughterMarkerStyle} from './AnimalSlaughterMarker';
 import {animalDesignationHeadAnchor} from './AnimalDesignationAnchor';
@@ -501,7 +501,7 @@ class SpeciesRig {
       const growth=scale.getX(i),posture=state.getZ(i);
       const height=(posture>=1?this.restingHeight:box.max.y)*growth;
       const cached=this.animationCache.presentedRoot(i,from,to,times,this.travelTime.value,this.blend.value);
-      visit(a.id,this.species,cached?.x??THREE.MathUtils.lerp(from.getX(i),to.getX(i),alpha),cached?.y??travelHeight(from.getY(i),to.getY(i),THREE.MathUtils.lerp(times.getZ(i),times.getW(i),alpha)),cached?.z??THREE.MathUtils.lerp(from.getZ(i),to.getZ(i),alpha),height,(posture>=1?this.restingRadius:radius)*growth);
+      visit(a.id,a.species,cached?.x??THREE.MathUtils.lerp(from.getX(i),to.getX(i),alpha),cached?.y??travelHeight(from.getY(i),to.getY(i),THREE.MathUtils.lerp(times.getZ(i),times.getW(i),alpha)),cached?.z??THREE.MathUtils.lerp(from.getZ(i),to.getZ(i),alpha),height,(posture>=1?this.restingRadius:radius)*growth);
     });
   }
   prepare():()=>void {
@@ -814,7 +814,7 @@ export class WildlifeLayer {
     }
     this.markerStyle=new AnimalSlaughterMarkerStyle(loadTexture);
     this.bodyPrograms=new WildlifeBodyPrograms(this.travelTime,animationDetail,configure,this.markerStyle);
-    this.rigs=withGraphicsStyle(this.graphicsContext,()=>ANIMAL_SPECIES_IDS.map(species=>new SpeciesRig(this.travelTime,species,this.surfaceTextures[animalCoat(species)],this.markerStyle,animationDetail,configure,this.models,this.bodyPrograms)));
+    this.rigs=withGraphicsStyle(this.graphicsContext,()=>ANIMAL_SPECIES_IDS.filter(species=>animalPresentationSpecies403(species)===species).map(species=>new SpeciesRig(this.travelTime,species,this.surfaceTextures[animalCoat(species)],this.markerStyle,animationDetail,configure,this.models,this.bodyPrograms)));
     for(const rig of this.rigs){this.mesh.add(rig.mesh,rig.selection,rig.slaughter);this.flames.add(rig.flames);rig.meleeRecoil=this.meleeRecoil;}
   }
   /** Registers each confirmed melee hit on an animal once (attackers: humans,

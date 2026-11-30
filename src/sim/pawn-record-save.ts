@@ -80,6 +80,7 @@ import {validHaulOpportunityShape379} from './haul-opportunity-379.ts';
 import {validConstructionMarkers379} from './construction-state-379.ts';
 import {validConstructionTransport379} from './construction-forbid-save-379.ts';
 import type { Resource,World } from './types.ts';
+import {CORE_DRUGS_395,validDrugIntake395} from './core-drugs-395.ts';
 import { INGEST_TICKS } from './eating.ts';
 import { SCHEMA_VERSION, TICKS_PER_DAY } from './types.ts';
 import { validateMedicalRecord } from './injury-validation.ts';
@@ -233,8 +234,10 @@ function pawnRecordShape(item:Record<string,unknown>,world:PawnRecordContext,ver
   if (!legacyV2) {
     if (!(item.bedId === null || integer(item.bedId, 1)) || !integer(item.needCooldown, 0, 20)) errors.push('Invalid need cadence or bed ownership.');
     const need = item.need;
+    const ingestTicks=version>=403&&record(need)&&validDrugIntake395(need.coreDrug395,version,need.forced===true)?
+      CORE_DRUGS_395[need.coreDrug395.item].ingestTicks:INGEST_TICKS;
     if (need !== null && (!record(need) || (need.kind === 'eat'
-      ? !oneOf(need.phase, version < 4 ? ['pickup', 'ingest'] : ['pickup', 'choose-spot', 'travel', 'ingest',...(version>=217?['collect']:[])]) || !(integer(need.sourcePileId, 1)||version>=217&&need.sourcePileId===null&&record(need.paste)) || !(need.carryPileId === null || integer(need.carryPileId, 1)) || !integer(need.progress, 0, INGEST_TICKS - 1)
+      ? !oneOf(need.phase, version < 4 ? ['pickup', 'ingest'] : ['pickup', 'choose-spot', 'travel', 'ingest',...(version>=217?['collect']:[])]) || !(integer(need.sourcePileId, 1)||version>=217&&need.sourcePileId===null&&record(need.paste)) || !(need.carryPileId === null || integer(need.carryPileId, 1)) || !integer(need.progress, 0, ingestTicks - 1)
       : need.kind === 'sleep' ? !oneOf(need.phase, ['travel', 'sleep']) || !(need.bedId === null || integer(need.bedId, 1)) || !record(need.target) || !coord(need.target)
         : true))) errors.push('Invalid need task.');
   } else if (item.need !== undefined || item.bedId !== undefined || item.needCooldown !== undefined) errors.push('Version 2 cannot contain version 3 task fields.');

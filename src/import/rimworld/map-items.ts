@@ -65,21 +65,21 @@ items.ChunkSlagSteel=i('slag-steel-chunk');items.ChunkMechanoidSlag=ia('slag-ste
 const meats:Record<string,ItemId>={Hare:'hare-meat',Deer:'deer-meat',Muffalo:'muffalo-meat',Gazelle:'gazelle-meat',Dromedary:'dromedary-meat',
  Megaspider:'megaspider-meat',Cat:'cat-meat',YorkshireTerrier:'yorkshire-terrier-meat',LabradorRetriever:'labrador-retriever-meat',Husky:'husky-meat',
  Alpaca:'alpaca-meat',Bear_Grizzly:'grizzly-bear-meat',Bison:'bison-meat',Boomalope:'boomalope-meat',Boomrat:'boomrat-meat',Capybara:'capybara-meat',
- Caribou:'caribou-meat',Cassowary:'cassowary-meat',Chinchilla:'chinchilla-meat',Cobra:'cobra-meat',Cougar:'cougar-meat',Donkey:'donkey-meat',Duck:'duck-meat',
+ Caribou:'caribou-meat',Cassowary:'cassowary-meat',Chinchilla:'chinchilla-meat',Cobra:'cobra-meat',Cougar:'cougar-meat',Donkey:'donkey-meat',Duck:'duck-meat',Chicken:'chicken-meat',
  Elephant:'elephant-meat',Elk:'elk-meat',Fox_Fennec:'fennec-fox-meat',GuineaPig:'guinea-pig-meat',Horse:'horse-meat',Ibex:'ibex-meat',Iguana:'iguana-meat',
  Lynx:'lynx-meat',Megasloth:'megasloth-meat',Monkey:'monkey-meat',Panther:'panther-meat',Raccoon:'raccoon-meat',Rat:'rat-meat',Rhinoceros:'rhinoceros-meat',
  Squirrel:'squirrel-meat',Tortoise:'tortoise-meat',Turkey:'turkey-meat',Warg:'warg-meat',Pig:'pig-meat',Wolf_Timber:'timber-wolf-meat',Yak:'yak-meat'} as Record<string,ItemId>;
 for(const [race,id] of Object.entries(meats))items[`Meat_${race}`]=i(id);
 items.Meat_Goat=i('goat-meat');items.Meat_Thrumbo=i('thrumbo-meat');
-for(const [race,id,label] of [['Sheep','alpaca-meat','alpaga'],['Cow','yak-meat','yak'],['Chicken','turkey-meat','dinde'],['Goose','duck-meat','canard']] as const)
+for(const [race,id,label] of [['Sheep','alpaca-meat','alpaga'],['Cow','yak-meat','yak']] as const)
  items[`Meat_${race}`]=ia(id,`Viande de cet animal : devient de la viande de ${label}, comme l’animal lui-même.`);
 for(const race of ['Alphabeaver','Human'])items[`Meat_${race}`]=ix(`Viande (${race}) : absente d’Elsewhere.`);
-for(const bird of ['Cassowary','Cobra','Duck','Emu','Iguana','Ostrich','Tortoise','Turkey']){
+for(const bird of ['Cassowary','Chicken','Cobra','Duck','Emu','Goose','Iguana','Ostrich','Tortoise','Turkey']){
  const id=bird.toLowerCase();
  items[`Egg${bird}Unfertilized`]=i(`${id}-egg-unfertilized` as ItemId);
  items[`Egg${bird}Fertilized`]=i(`${id}-egg-fertilized` as ItemId);
 }
-for(const bird of ['Chicken','Goose'])for(const f of ['Fertilized','Unfertilized'])items[`Egg${bird}${f}`]=ix('Œuf de cet oiseau : absent.');
+
 export const ITEM_MAP:Readonly<Record<string,DefMapping<ItemId>>>=items;
 /** The explicit source definitions of actual floor traces. Animal filth
  * has its own actual definition, never a replacement by common dirt. */

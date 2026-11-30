@@ -1,0 +1,27 @@
+/** Core 1.6.4871 numeric facts for the remaining pen birds. */
+export const BIRD_IDS_403={Chicken:'chicken',Goose:'goose'} as const;
+export const isBird403=(v:unknown):v is 'chicken'|'goose'=>v==='chicken'||v==='goose';
+export const BIRD_DATA_403={
+  chicken:{
+    coreDefId:"Chicken",
+    raceDefId:"Chicken",
+    race:{"hasGenders":true,"forceGender":"None","needsRest":true,"lifeExpectancy":6.0,"allowedOnCaravan":true,"herdAnimal":false,"packAnimal":false,"predator":false,"maxPreyBodySize":99999,"petness":0,"nuzzleMtbHours":-1,"manhunterOnDamageChance":0,"manhunterOnTameFailChance":0,"canBePredatorPrey":true,"herdMigrationAllowed":true,"waterSeeker":false,"waterCellCost":0,"disableMating":false,"gestationPeriodDays":-1,"mateMtbHours":8,"baseBodySize":0.3,"baseHealthScale":0.35,"baseHungerRate":0.14,"hasMeat":true,"hasCorpse":true,"leatherDef":null,"specificMeatDef":null,"useMeatFrom":null,"useLeatherFrom":null,"foodType":"VegetarianRoughAnimal","body":"Bird","trainability":"None","roamMtbDays":7,"canFishForFood":false,"flightStartChanceOnJobStart":0.05,"flightSpeedFactor":2.8,"canFlyIntoMap":false,"canLeaveMapFlying":false,"leaveMapOnFleeChance":0,"isImmuneToInfections":false,"bleedRateFactor":1,"litterSizeCurve":[],"ageGenerationCurve":[],"canCrossBreedWith":[],"willNeverEat":[]},
+    lifeStages:[{"defId":"AnimalBabyTiny","minAgeYears":0},{"defId":"AnimalJuvenile","minAgeYears":0.12},{"defId":"AnimalAdult","minAgeYears":0.2}],
+    kind:{"combatPower":30,"ecoSystemWeight":0.3,"wildGroupSize":1,"fixedGender":null},
+    stats:{"Mass":60,"Beauty":0,"BeautyOutdoors":0,"MaxHitPoints":100,"Flammability":0.7,"Nutrition":0,"MaxNutrition":1,"MoveSpeed":2.1,"ComfyTemperatureMin":-10,"ComfyTemperatureMax":40,"CarryingCapacity":75,"MeatAmount":140,"LeatherAmount":0.0,"ArmorRating_Blunt":0,"ArmorRating_Sharp":0,"ArmorRating_Heat":0,"Wildness":0.0,"FilthRate":4.0,"ToxicResistance":0.5,"ToxicEnvironmentResistance":0},
+    products:[{"classId":"CompProperties_EggLayer","eggLayIntervalDays":1,"eggCountRange":1,"eggUnfertilizedDef":"EggChickenUnfertilized","eggFertilizedDef":"EggChickenFertilized","eggFertilizationCountMax":1,"eggLayFemaleOnly":true,"eggProgressUnfertilizedMax":1}],
+    tools:[{"power":2.0,"armorPenetration":-1,"cooldownTime":1.5,"chanceFactor":1,"linkedBodyPartsGroup":"Feet","ensureLinkedBodyPartsGroupAlwaysUsable":false,"capacities":["Scratch"],"extraMeleeDamages":[]},{"power":3.0,"armorPenetration":-1,"cooldownTime":2,"chanceFactor":1,"linkedBodyPartsGroup":"Beak","ensureLinkedBodyPartsGroupAlwaysUsable":false,"capacities":["Bite"],"extraMeleeDamages":[]},{"power":1.0,"armorPenetration":-1,"cooldownTime":1.5,"chanceFactor":0.2,"linkedBodyPartsGroup":"HeadAttackTool","ensureLinkedBodyPartsGroupAlwaysUsable":true,"capacities":["Blunt"],"extraMeleeDamages":[]}],
+    deathAction:null,
+  },
+  goose:{
+    coreDefId:"Goose",
+    raceDefId:"Goose",
+    race:{"hasGenders":true,"forceGender":"None","needsRest":true,"lifeExpectancy":8.0,"allowedOnCaravan":true,"herdAnimal":false,"packAnimal":false,"predator":false,"maxPreyBodySize":99999,"petness":0,"nuzzleMtbHours":-1,"manhunterOnDamageChance":0.1,"manhunterOnTameFailChance":0,"canBePredatorPrey":true,"herdMigrationAllowed":true,"waterSeeker":false,"waterCellCost":0,"disableMating":false,"gestationPeriodDays":-1,"mateMtbHours":8,"baseBodySize":0.6,"baseHealthScale":0.4,"baseHungerRate":0.28,"hasMeat":true,"hasCorpse":true,"leatherDef":"Leather_Bird","specificMeatDef":null,"useMeatFrom":"Cassowary","useLeatherFrom":null,"foodType":"VegetarianRoughAnimal","body":"Bird","trainability":"None","roamMtbDays":7,"canFishForFood":false,"flightStartChanceOnJobStart":0.05,"flightSpeedFactor":2.8,"canFlyIntoMap":true,"canLeaveMapFlying":true,"leaveMapOnFleeChance":0.25,"isImmuneToInfections":false,"bleedRateFactor":1,"litterSizeCurve":[],"ageGenerationCurve":[],"canCrossBreedWith":[],"willNeverEat":[]},
+    lifeStages:[{"defId":"AnimalBabyTiny","minAgeYears":0},{"defId":"AnimalJuvenile","minAgeYears":0.12},{"defId":"AnimalAdult","minAgeYears":0.2}],
+    kind:{"combatPower":35,"ecoSystemWeight":0.3,"wildGroupSize":1,"fixedGender":null},
+    stats:{"Mass":60,"Beauty":0,"BeautyOutdoors":0,"MaxHitPoints":100,"Flammability":0.7,"Nutrition":0,"MaxNutrition":1,"MoveSpeed":2.3,"ComfyTemperatureMin":-10,"ComfyTemperatureMax":40,"CarryingCapacity":75,"MeatAmount":140,"LeatherAmount":36.0,"ArmorRating_Blunt":0,"ArmorRating_Sharp":0,"ArmorRating_Heat":0,"Wildness":0.6,"FilthRate":6.0,"ToxicResistance":0.5,"ToxicEnvironmentResistance":0},
+    products:[{"classId":"CompProperties_EggLayer","eggLayIntervalDays":2,"eggCountRange":1,"eggUnfertilizedDef":"EggGooseUnfertilized","eggFertilizedDef":"EggGooseFertilized","eggFertilizationCountMax":1,"eggLayFemaleOnly":true,"eggProgressUnfertilizedMax":1}],
+    tools:[{"power":3.0,"armorPenetration":-1,"cooldownTime":1.5,"chanceFactor":1,"linkedBodyPartsGroup":"Feet","ensureLinkedBodyPartsGroupAlwaysUsable":false,"capacities":["Scratch"],"extraMeleeDamages":[]},{"power":5.6,"armorPenetration":-1,"cooldownTime":2,"chanceFactor":1,"linkedBodyPartsGroup":"Beak","ensureLinkedBodyPartsGroupAlwaysUsable":false,"capacities":["Bite"],"extraMeleeDamages":[]},{"power":2.0,"armorPenetration":-1,"cooldownTime":1.5,"chanceFactor":0.2,"linkedBodyPartsGroup":"HeadAttackTool","ensureLinkedBodyPartsGroupAlwaysUsable":true,"capacities":["Blunt"],"extraMeleeDamages":[]}],
+    deathAction:null,
+  },
+} as const;

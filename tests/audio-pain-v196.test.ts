@@ -103,7 +103,7 @@ const woundVoices: Record<AnimalSpeciesId, string | null> = {
   alpaca: 'cervid', caribou: 'cervid', elk: 'cervid', ibex: 'cervid', goat: 'cervid',
   boomrat: 'rodent', capybara: 'rodent', chinchilla: 'rodent', 'guinea-pig': 'rodent',
   raccoon: 'rodent', rat: 'rodent', squirrel: 'rodent',
-  cassowary: 'chick', duck: 'chick', emu: 'chick', ostrich: 'chick', turkey: 'chick',
+  cassowary: 'chick', duck: 'chick', chicken: 'chick', goose: 'chick', emu: 'chick', ostrich: 'chick', turkey: 'chick',
   cobra: 'reptile', iguana: 'reptile', tortoise: 'reptile',
   donkey: 'equine', horse: 'equine', elephant: 'pachyderm', megasloth: 'pachyderm',
   rhinoceros: 'pachyderm', thrumbo: 'pachyderm', monkey: 'primate',

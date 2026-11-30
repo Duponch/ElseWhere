@@ -15,6 +15,7 @@ import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import {isBionicItem383,isProstheticItem273,PROSTHETIC_DEFINITIONS_273} from './prosthetic-content-273.ts';
 import {isLongswordItem270} from './longsword-content-270.ts';
 import {isSpearItem272} from './spear-content-272.ts';
+import {unavailableEcologyItem} from './cave-products-256.ts';
 import {ANIMAL_ITEM_MASS_GRAMS_256,isAnimalItem256} from './animal-items-v256.ts';
 import {isMaceItem269} from './mace-content-269.ts';
 import {isCoreStartingApparel256} from './starting-gear-256.ts';
@@ -69,7 +70,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(item==='jade')return version>=256?500:undefined;
   if(item==='slag-steel-chunk')return version>=256?8000:undefined;
   if(item==='raw-fungus')return version>=256?30:undefined;
-  if(isAnimalItem256(item))return version>=256?(ANIMAL_ITEM_MASS_GRAMS_256 as Readonly<Partial<Record<ItemId,number>>>)[item]:undefined;
+  if(isAnimalItem256(item))return version>=256&&!unavailableEcologyItem(item,version)?(ANIMAL_ITEM_MASS_GRAMS_256 as Readonly<Partial<Record<ItemId,number>>>)[item]:undefined;
   if(item==='chocolate'&&version<394)return undefined;
   if(item==='pemmican'&&version<248)return undefined;
   if(item==='minified-tree')return version>=235?150000:undefined;if(item==='wood')return version>=235?400:undefined;

@@ -138,6 +138,9 @@ test('rolls a smokeleaf joint at a crafting spot and brews tea at the campfire',
   advance(w,()=>w.piles.some(p=>p.item==='smokeleaf-joint'&&p.owner.type==='ground')&&w.piles.some(p=>p.item==='psychite-tea'&&p.owner.type==='ground'));
   const joint=w.piles.find(p=>p.item==='smokeleaf-joint')!;
   expect(applyCommand(w,{type:'order-consume',pawnId:pawn.id,pileId:joint.id,queue:false}).ok).toBe(true);
+  advance(w,()=>pawn.need?.kind==='eat'&&pawn.need.coreDrug395?.item==='smokeleaf-joint'&&pawn.need.progress>=55);
+  const inProgress=serializeWorld(w);
+  expect(serializeWorld(deserializeWorld(inProgress))).toBe(inProgress);
   advance(w,()=>!!pawn.health?.drugs395?.highs?.['smokeleaf-joint']);
   expect(pawn.health!.drugs395!.overdose).toBeUndefined();
   expect(validateWorld(w)).toEqual([]);

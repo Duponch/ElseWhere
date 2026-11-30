@@ -9,5 +9,7 @@ export const isCaveProduct256=(item:unknown):item is 'raw-fungus'=>item==='raw-f
 export const isFutureEcologyItem256=(item:unknown):boolean=>item==='jade'||isCoreStartingApparel256(item)||isCaveProduct256(item)||isAnimalItem256(item);
 /** Original 256 checks also refuse the new species' own products, including
  * special harvests, before 382 (including detached loss ledgers and deltas). */
-export const unavailableEcologyItem=(item:unknown,version:number):boolean=>version<403&&isPatchleather403(item)||version<383&&isFutureSpecialTextileItem383(item)||version<382&&(item==='ambrosia'||item==='dye'||isAnimalItem382(item)||version<256&&isFutureEcologyItem256(item));
+export const BIRD_ITEMS_403=['chicken-meat','chicken-corpse','goose-corpse','chicken-egg-fertilized','chicken-egg-unfertilized','goose-egg-fertilized','goose-egg-unfertilized'] as const;
+const birdItems403=new Set<unknown>(BIRD_ITEMS_403);
+export const unavailableEcologyItem=(item:unknown,version:number):boolean=>version<403&&(birdItems403.has(item)||isPatchleather403(item))||version<383&&isFutureSpecialTextileItem383(item)||version<382&&(item==='ambrosia'||item==='dye'||isAnimalItem382(item)||version<256&&isFutureEcologyItem256(item));
 export const CAVE_PRODUCT_FACTS_256={massGrams:30,hitPoints:60,flammability:1,deterioration:6,rotDays:30,marketValue:1.1,nutrition:.05,foodPoisonHuman:.02,foodType:'Fungus',rawBad:true} as const;

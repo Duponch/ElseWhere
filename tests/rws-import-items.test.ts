@@ -1,3 +1,5 @@
+import {wildlifePresentationGroups} from '../src/render/wildlife-presentation-groups.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 import {readFileSync} from 'node:fs';
 import {describe,it,expect} from 'vitest';
 import {convertRwsSave,ImportContext,placeGear} from '../src/import/rimworld/convert.ts';
@@ -16,6 +18,8 @@ import {validatePreservation} from '../src/sim/food-preservation-save.ts';
 import {validateThingDamage} from '../src/sim/fire-save.ts';
 import {validateInterruptedCargo} from '../src/sim/interrupted-cargo.ts';
 import {validatePackedFurnitureRecords} from '../src/sim/furniture-transfer-save.ts';
+import {advanceLocalEggs256} from '../src/sim/animal-egg-local-v256.ts';
+import {ANIMAL_EGG_CONTENT_256} from '../src/sim/animal-egg-content-v256.ts';
 import {validEggPile256} from '../src/sim/animal-egg-save-v256.ts';
 import {refreshStock} from '../src/sim/materials.ts';
 import {validateWorld,serializeWorld,deserializeWorld} from '../src/sim/serialization.ts';
@@ -73,10 +77,9 @@ describe('RimWorld physical item adoption',()=>{
   const old=JSON.parse(encoded);old.schemaVersion=390;
   expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/historical save.*Novel/i);
  });
- it('migrates a valid 390 colony by changing only the schema number',()=>{
-  const {w}=context(),current=serializeWorld(w),old=JSON.parse(current);
-  old.schemaVersion=390;
-  expect(serializeWorld(deserializeWorld(JSON.stringify(old)))).toBe(current);
+ it('migrates a valid 402 colony by changing only the schema number',()=>{
+  const {w}=context(),old=asOldSchema(serializeWorld(w),402);
+  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":402','"schemaVersion":403'));
  });
  it('admits only the bounded Core rare-update excess on a corpse',()=>{
   const rot={progress:114.4,atTick:200,rareCredit391:14.4};
@@ -98,6 +101,28 @@ describe('RimWorld physical item adoption',()=>{
   const egg=placeRwsMaterial(ctx,thing(`<thing><def>EggDuckFertilized</def><id>EggA</id><stackCount>11</stackCount><gestateProgress>0.920208097</gestateProgress><hatcheeFaction>${ctx.save.playerFaction}</hatcheeFaction><forbidden>True</forbidden></thing>`),owner)!;
   expect(egg).toMatchObject({owner,item:'duck-egg-fertilized',quantity:11,eggForbidden:true,egg:{progress:.920208097,temperatureDamage:0,faction:'player',atTick:w.tick}});
   expect(validEggPile256(egg,w.schemaVersion,w.tick,w.nextId)).toBe(true);refreshStock(w);expect(validateWorld(w)).toEqual([]);
+ });
+ it.each([
+  ['Chicken','chicken',3.5,25],
+  ['Goose','goose',6.5,50],
+ ] as const)('reprend et fait éclore les œufs Core de %s', (core,species,days,nutrition)=>{
+  const ctx=context(),w=ctx.w,owner={type:'ground' as const,...free(ctx)};
+  const source=thing(`<thing><def>Egg${core}Fertilized</def><id>Egg403</id><stackCount>2</stackCount><gestateProgress>1.000001</gestateProgress><hatcheeFaction>${ctx.save.playerFaction}</hatcheeFaction></thing>`);
+  const egg=placeRwsMaterial(ctx,source,owner)!;
+  expect(egg).toMatchObject({item:`${species}-egg-fertilized`,quantity:2,egg:{faction:'player'}});
+  const facts=ANIMAL_EGG_CONTENT_256[species];
+  expect(facts.hatchDays).toBe(days);
+  expect(facts.unfertilizedNutrition*100).toBe(nutrition);
+  expect(validEggPile256(egg,402,w.tick,w.nextId)).toBe(false);
+  expect(validEggPile256(egg,403,w.tick,w.nextId)).toBe(true);
+  // At a completed hatch clock, the ordinary local egg loop owns the transfer.
+  const before=w.nextId;
+  advanceLocalEggs256(w);
+  expect(w.wildlife?.animals.filter(a=>a.id>=before)).toHaveLength(2);
+  expect(w.wildlife?.animals.filter(a=>a.id>=before).every(a=>a.species===species&&!!a.domestic)).toBe(true);
+  const rendered=wildlifePresentationGroups(w).get(species==='chicken'?'turkey':'duck')?.filter(a=>a.id>=before);
+  expect(rendered?.map(a=>a.species)).toEqual([species,species]);
+  expect(w.piles.some(p=>p.id===egg.id)).toBe(false);
  });
  it('supports late parent binding without bypassing the native inventory restrictions',()=>{
   const save=readRwsSave(fixture),map=save.maps[0]!,human=map.things.find(t=>t.id==='Human1')!;
