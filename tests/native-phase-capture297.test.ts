@@ -58,13 +58,21 @@ function setup(frontier=true){const world={schemaVersion:297,tick:20,phaseCore29
 function decode(value:unknown){return readCorePhaseData297(value,anchor,200,1,100,new Set(),'frontier');}
 
 test('loads the exact three candidate bodies and literal public32 preimage in one graph',()=>{const rows=sourceObservations();for(const path of ['src/bridge/native-message-capture.ts','src/bridge/core-phase-data-297.ts','src/bridge/native-clone-resident.ts'])expect(rows.filter((r:any)=>r.role==='candidate'&&r.path===path)).toHaveLength(1);expect(rows.filter((r:any)=>r.role==='before'&&r.path==='src/bridge/native-message-capture.ts')).toHaveLength(1);});
-test('compact wire is pinned alongside the unchanged validators and compared with the exact previously qualified body',()=>{
+test('compact wire and its current validators are compared with the exact previously qualified capture body',()=>{
  const rows=sourceObservations();expect(rows.filter(r=>r.role==='qualified'&&r.path==='src/bridge/native-message-capture.ts')).toEqual([{role:'qualified',path:'src/bridge/native-message-capture.ts',sha256:'7f010278a7ecc3dc68ae5b751d75d5697ddccbbf66ac97e78d0475d890795c63'}]);
  expect(rows.filter(r=>r.role==='candidate'&&r.path==='src/bridge/core-phase-wire-379.ts')).toHaveLength(1);
  const input=phase(),shared={zero:-0,optional:undefined,items:[1,2]};input.payload={a:shared,b:shared};
  const previous=qualifiedCapture(input),packed=encodeCorePhaseWire379(input)!;
  expect(packed).toBeDefined();equivalent(captureNativeMessageForDeferred297(input),previous);
  equivalent(captureNativeMessageForDeferred297(structuredClone(packed.message,{transfer:packed.transfer})),previous);
+});
+test('the compact phase retains a published terrain sound while the validator rejects an unknown cue',()=>{
+ const input=phase();input.audioCues=[{id:'collapse',tick:21,kind:'building.roof-collapse',x:11,z:10}];
+ const wire=encodeCorePhaseWire379(input)!;expect(wire).toBeDefined();
+ const held=captureNativeMessageForDeferred297(structuredClone(wire.message,{transfer:wire.transfer}));
+ expect(decode(held).audioCues).toEqual(input.audioCues);
+ input.audioCues[0].kind='unpublished.sound';
+ expect(()=>decode(captureNativeMessageForDeferred297(input))).toThrow('Invalid confirmed Core audio cues');
 });
 test('private output transport preserves the exact qualified public Native lane surface and synthetic-event refusals',()=>{
  const rows=sourceObservations();expect(rows.filter(r=>r.role==='qualified'&&r.path==='src/bridge/native-clone-resident.ts')).toEqual([{role:'qualified',path:'src/bridge/native-clone-resident.ts',sha256:'dc565732f1f129ec6c444fe553042693214d2a1c88efd61769b38dba2df4a5f9'}]);
