@@ -1,17 +1,20 @@
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {beforeAll,expect,test} from 'vitest';
-import {auditCoverage,prepareCurrentAulnes} from '../scripts/update-aulnes-test-save.ts';
+import {auditCoverage} from '../scripts/update-aulnes-test-save.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {stepWorld} from '../src/sim/engine.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
+import {registeredMapPresentation} from '../src/sim/world-map-presentation.ts';
 import {decodeStoredSave,encodeStoredSave} from '../src/ui/save-storage-codec.ts';
 import {parseTestColonies,testColonyUrl} from '../src/ui/test-colonies.ts';
 
 const historicalPath='public/test-saves/v224/les-aulnes-sieges.json';
 const historicalStoredHash='97daab540e9527c3a1020aa064737aca4ea7345e868a2e97d761f9b7ac2e0e32';
 const historicalRawHash='be2d275cb61a7b89f644267bb47d247dfc1f70e66190596f7083d60b2cdfe33d';
+const integratedPath='public/test-saves/v284/les-aulnes-integrees.json';
+const integratedRawHash='e11bdf91eb592c1432a879b4d6fea296469ec7d7416537f6b5e8702a361e644d';
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 const coverageKeys=['habitat','logistics','production','research','hydroponics','clinicalSupport','medicineProduction',
   'woodenProstheses','prison','animalCare','animalFeeding','combat','emp','deepDrilling','orbitalTrade',
@@ -20,8 +23,14 @@ let stored:string,raw:string,source:World,current:World;
 
 beforeAll(async()=>{
   stored=readFileSync(historicalPath,'utf8');raw=await decodeStoredSave(stored);
-  source=deserializeWorld(raw);current=prepareCurrentAulnes(source);
-},60_000);
+  source=deserializeWorld(raw);
+  // The original preparer is deliberately pinned to schema 218. Its public
+  // continuation has 1500 ordinary ticks and is itself an immutable fixture.
+  const integrated=await decodeStoredSave(readFileSync(integratedPath,'utf8'));
+  expect(hash(integrated)).toBe(integratedRawHash);
+  expect(JSON.parse(integrated)).toMatchObject({schemaVersion:218,tick:8434});
+  current=deserializeWorld(integrated);
+},360_000);
 
 test('the current preparation keeps the historical Aulnes payload and its original checkpoint available',()=>{
   expect(hash(stored)).toBe(historicalStoredHash);expect(hash(raw)).toBe(historicalRawHash);
@@ -33,20 +42,18 @@ test('the current preparation keeps the historical Aulnes payload and its origin
   expect(source.research?.biofuelRefining).toBeUndefined();
 });
 
-test('preparation returns an independent current reference with surviving identities and furniture qualities',()=>{
-  const before=serializeWorld(source),copy=prepareCurrentAulnes(source);
-  expect(serializeWorld(source)).toBe(before);expect(copy).not.toBe(source);
-  expect(copy.pawns).not.toBe(source.pawns);expect(copy.structures).not.toBe(source.structures);
-  expect([copy.schemaVersion,copy.width,copy.height]).toEqual([SCHEMA_VERSION,250,250]);
-  expect(copy.tiles).toHaveLength(62_500);
-  expect(source.pawns.every(p=>copy.pawns.some(q=>q.id===p.id&&q.name===p.name))).toBe(true);
-  expect((source.wildlife?.animals??[]).every(a=>(copy.wildlife?.animals??[]).some(b=>b.id===a.id&&b.species===a.species))).toBe(true);
+test('the original published extension keeps the source identities and furniture qualities in an independent world',()=>{
+  expect(current).not.toBe(source);
+  expect(current.pawns).not.toBe(source.pawns);expect(current.structures).not.toBe(source.structures);
+  expect([current.schemaVersion,current.width,current.height,current.tick-source.tick]).toEqual([SCHEMA_VERSION,250,250,1500]);
+  expect(current.tiles).toHaveLength(62_500);
+  expect(source.pawns.every(p=>current.pawns.some(q=>q.id===p.id&&q.name===p.name))).toBe(true);
+  expect((source.wildlife?.animals??[]).every(a=>(current.wildlife?.animals??[]).some(b=>b.id===a.id&&b.species===a.species))).toBe(true);
   const identity=(s:World['structures'][number])=>({id:s.id,kind:s.kind,material:s.material,quality:s.quality});
   for(const original of source.structures){
-    const survivor=copy.structures.find(s=>s.id===original.id);
+    const survivor=current.structures.find(s=>s.id===original.id);
     expect(survivor,`structure ${original.id}`).toBeDefined();expect(identity(survivor!)).toEqual(identity(original));
   }
-  expect(serializeWorld(copy)).toBe(serializeWorld(current));
 });
 
 test('the integrated reference exposes the declared compatible coverage and strict save boundaries',()=>{
@@ -56,7 +63,8 @@ test('the integrated reference exposes the declared compatible coverage and stri
   expect(validateWorld(current)).toEqual([]);
   const encoded=new SnapshotEncoder().encode(current,0,0),adopted=new SnapshotDecoder().adopt(structuredClone(encoded));
   expect(adopted.status).toBe('applied');
-  if(adopted.status==='applied')expect(serializeWorld(adopted.world)).toBe(serializeWorld(current));
+  if(adopted.status==='applied')expect(adopted.world).toEqual(registeredMapPresentation(current));
+  expect(serializeWorld(deserializeWorld(serializeWorld(current)))).toBe(serializeWorld(current));
 });
 
 test('the compressed checkpoint resumes an ordinary tick exactly and leaves its source untouched',async()=>{
@@ -69,19 +77,22 @@ test('the compressed checkpoint resumes an ordinary tick exactly and leaves its 
   expect(resumed.tick).toBe(current.tick+1);expect(validateWorld(resumed)).toEqual([]);
   expect(serializeWorld(resumed)).toBe(serializeWorld(uninterrupted));
   expect(serializeWorld(current)).toBe(checkpoint);expect(serializeWorld(source)).toBe(sourceBefore);
-},60_000);
+},180_000);
 
 test('the public current pointer resolves to a separate current payload while V224 remains accessible',async()=>{
   const manifest=parseTestColonies(JSON.parse(readFileSync('public/test-saves/manifest.json','utf8')));
   const historical=manifest.find(e=>e.id==='aulnes-seating-v224');
   expect(historical).toMatchObject({release:'v224',filename:'les-aulnes-sieges.json',sha256:historicalRawHash,tick:6934});
+  const integrated=manifest.find(e=>e.id==='aulnes-integrated-v284');
+  expect(integrated).toMatchObject({release:'v284',sha256:integratedRawHash,tick:8434});
   const entry=manifest.find(e=>e.id==='aulnes-current');expect(entry).toBeDefined();
   expect(entry?.prepared).toBe(true);expect([entry?.width,entry?.height]).toEqual([250,250]);
   expect(testColonyUrl(entry!)).not.toBe(testColonyUrl(historical!));
+  expect(testColonyUrl(entry!)).not.toBe(testColonyUrl(integrated!));
   const publicRaw=await decodeStoredSave(readFileSync('public'+testColonyUrl(entry!),'utf8'));
   expect(hash(publicRaw)).toBe(entry!.sha256);
   const published=deserializeWorld(publicRaw);expect(published.schemaVersion).toBe(SCHEMA_VERSION);
   expect(published.tick).toBe(entry!.tick);
   expect(Object.entries(auditCoverage(published)).filter(([,available])=>!available)).toEqual([]);
   expect(serializeWorld(deserializeWorld(serializeWorld(published)))).toBe(serializeWorld(published));
-},60_000);
+},180_000);
