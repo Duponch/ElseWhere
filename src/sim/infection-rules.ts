@@ -1,5 +1,5 @@
 import type { BodyPartId } from './body-definition.ts';
-import { HP_UNIT,medicalPartInjuryRule } from './injury-rules.ts';
+import { HP_UNIT,medicalPartInjuryRule,type InjuryKind } from './injury-rules.ts';
 import type { Injury,MedicalContext,MedicalRecord } from './injury-types.ts';
 import type { Infection } from './infection-types.ts';
 
@@ -27,10 +27,17 @@ export function infectionModifiers(record:MedicalRecord):InfectionModifiers {
   }
   return {pain,consciousnessOffset,consciousnessMax,breathingOffset};
 }
+export function baseInjuryInfectionChance(kind:InjuryKind):number {
+  switch(kind){
+    case 'shredded':return .2;
+    case 'bite':case 'burn':return .3;
+    case 'stab':case 'cut':case 'scratch':case 'crush':case 'gunshot':return .15;
+    default:return 0;
+  }
+}
 export function injuryInfectionChance(record:MedicalRecord,injury:Pick<Injury,'kind'|'part'|'scar'>):number {
   if(injury.scar?.pain!==undefined||medicalPartInjuryRule(record,injury.part).solid)return 0;
-  const chance=injury.kind==='shredded'?.2:(injury.kind==='bite'||injury.kind==='burn')?.3:['stab','cut','scratch','crush','gunshot'].includes(injury.kind)?.15:0;
-  return chance*(record.body?.1:1);
+  return baseInjuryInfectionChance(injury.kind)*(record.body?.1:1);
 }
 export function infectionContractAllowed(record:MedicalRecord,part:BodyPartId):boolean {
   // Core checks Lerp(1,0,immunity/.6) <= .001, not a continuous multiplier.

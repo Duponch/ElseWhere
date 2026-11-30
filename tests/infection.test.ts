@@ -13,6 +13,20 @@ const resting:MedicalContext={...standing,posture:'bed',restingBonus:true};
 const noRisk=()=>.999999;
 function draws(values:number[]) {let n=0;return {random:()=>{if(n>=values.length)throw new Error(`Unexpected random draw ${n}`);return values[n++]!;},count:()=>n};}
 const valid=(record:MedicalRecord)=>expect(validateMedicalRecord(record,true,true,true,true,record.body==='hare',true)).toBeNull();
+test('native scratches and merging shredded wounds retain the original infection exposure',()=>{
+  const scratchRecord=createMedicalRecord();
+  const scratch=addResolvedInjury(scratchRecord,'left-arm','scratch',2000,draws([.15,0]).random)!;
+  expect(scratch.infection).toEqual({dueCore:15000,roomFactor:1000});
+  const read=(record:MedicalRecord,version:number)=>validateMedicalRecord(record,true,true,true,true,false,false,true,true,true,true,true,version,true);
+  expect(read(scratchRecord,382)).toBeNull();expect(read(scratchRecord,381)).not.toBeNull();
+
+  const tornRecord=createMedicalRecord();
+  const torn=addResolvedInjury(tornRecord,'left-arm','shredded',2000,draws([.2,0]).random)!;
+  expect(torn.infection?.dueCore).toBe(15000);tornRecord.tick=1;
+  expect(addResolvedInjury(tornRecord,'left-arm','shredded',1000,draws([]).random)).toBe(torn);
+  expect(torn).toMatchObject({bornAt:1,severity:3000,infection:{dueCore:15000,roomFactor:1000}});
+  expect(read(tornRecord,193)).toBeNull();expect(read(tornRecord,192)).not.toBeNull();
+});
 /** A real accepted wound and two successful exposure decisions. No disease
  * injection in this fixture, unlike the isolated numerical boundary fixtures. */
 function acquired(context=standing):MedicalRecord {

@@ -1,5 +1,6 @@
 import { modelHasPart,type BodyModel } from './body-model.ts';
-import { injuryPartRules,isWithinPart } from './injury-rules.ts';
+import { INJURY_RULES,injuryPartRules,isWithinPart } from './injury-rules.ts';
+import { baseInjuryInfectionChance } from './infection-rules.ts';
 import type { MedicalRecord } from './injury-types.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -12,11 +13,12 @@ export function validInfections(record:MedicalRecord,model:BodyModel,allowed:boo
   const now=record.tick*10;
   for(const wound of record.injuries){
     const risk:unknown=wound.infection;if(risk===undefined)continue;
-    if(!allowed||!object(risk)||!keys(risk,['dueCore','roomFactor'])||!['cut','crush','gunshot','bite',...(allowBurn?['burn']:[]),...(allowStab&&version>=226?['stab']:[])].includes(wound.kind)
+    if(!allowed||!object(risk)||!keys(risk,['dueCore','roomFactor'])||!baseInjuryInfectionChance(wound.kind)
+      ||wound.kind==='burn'&&!allowBurn||wound.kind==='stab'&&(!allowStab||version<226)
       ||injuryPartRules(model)[wound.part].solid||!integer(risk.dueCore,record.death?1:now+1,wound.bornAt*10+45000)
       ||!integer(risk.roomFactor,200,1000)||wound.tended===undefined&&risk.roomFactor!==1000)return false;
-    // Crush refreshes bornAt when wounds merge, without renewing its exposure.
-    if(wound.kind!=='crush'&&wound.kind!=='burn'&&risk.dueCore<wound.bornAt*10+15000)return false;
+    // The injury writer refreshes bornAt when a wound merges, keeping the first exposure.
+    if(!INJURY_RULES[wound.kind].merge&&risk.dueCore<wound.bornAt*10+15000)return false;
   }
   const state:unknown=record.infections;if(state===undefined)return true;
   if(!allowed||!object(state)||!keys(state,['nextId','cases','immunity'])||!integer(state.nextId,2)
