@@ -1,5 +1,7 @@
 import { expect,test } from 'vitest';
-import { withoutV90 } from './scenarios/legacy-skills';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {numberOnlyWorld} from './scenarios/old-schema';
 import { cleanlinessCamp,enclosedRoom } from './scenarios/cleanliness';
 import { addFilth,advanceFilth,recordFilthMovement,roomCleanliness,removeFilth } from '../src/sim/filth';
 import { cleaningWanted,applyCleanRoom } from '../src/sim/cleaning';
@@ -61,8 +63,13 @@ test('automatic cleaning waits for age, honors home and enabled work, and does n
 });
 
 test('strict V88 migration creates no filth history, and current corrupt ages, duplicate targets and concurrent work are rejected',()=>{
-  const w=cleanlinessCamp(),raw=withoutV90(JSON.parse(serializeWorld(w)));raw.schemaVersion=88;for(const p of raw.pawns)delete p.priorities.clean;
-  const migrated=deserializeWorld(JSON.stringify(raw));expect(migrated.filth).toBeUndefined();expect(migrated.pawns.every(p=>p.priorities.clean===3&&!p.filthFeet)).toBe(true);
+  const w=cleanlinessCamp();
+  const original=gunzipSync(readFileSync(new URL('./fixtures/legacy-cleanliness-88.json.gz',import.meta.url))).toString('utf8');
+  const raw=JSON.parse(original),expected=structuredClone(raw);
+  expect(raw.schemaVersion).toBe(88);
+  for(const p of expected.pawns){expect(p.priorities.clean).toBeUndefined();p.priorities.clean=3;}
+  const migrated=deserializeWorld(original);expect(migrated).toEqual(numberOnlyWorld(expected));
+  expect(migrated.filth).toBeUndefined();expect(migrated.pawns.every(p=>p.priorities.clean===3&&!p.filthFeet)).toBe(true);
   raw.filth={rng:1,items:[],cleaned:0};expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow();
   addFilth(w,{x:14,z:15},'blood');addFilth(w,{x:15,z:15},'vomit');const f=w.filth!.items[0]!;const future=structuredClone(w);future.filth!.items[0]!.grownCore=1;expect(validateFilth(future,89).length).toBeGreaterThan(0);
   const p=w.pawns[0]!;p.cleaning={targets:[f.id,f.id],forced:true,phase:'approach',progress:0};expect(validateFilth(w,89)).toContain('Invalid cleaning reservation.');
