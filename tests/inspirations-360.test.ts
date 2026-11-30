@@ -44,7 +44,9 @@ import {
   INSPIRATIONS_360,INSPIRATION_DURATION_360,inspirationCanOccur360,inspirationCommonality360,inspirationMtbDays360,
   inspirationInspectLine360,mtbEventOccurs360,randomAvailableInspiration360,startInspiration360,tickInspiration360,useInspiration360,
 } from '../src/sim/inspirations-360.ts';
-import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 import {recruitmentUiFixture} from './scenarios/prison-camp.ts';
 import {visitorTradeFixture} from './scenarios/visitors.ts';
 import {createWorld} from '../src/sim/index.ts';
@@ -333,12 +335,14 @@ test('below 360 nothing is drawn or started, and the consumers stay neutral',()=
 });
 
 test('migration 359 -> 360 by number only; a 359 save holding an inspiration is refused',()=>{
-  const w=colony(),json=serializeWorld(w);
-  const migrated=deserializeWorld(asOldSchema(json,359));
+  const archived=gunzipSync(readFileSync(new URL('./fixtures/legacy-inspiration-359.json.gz',import.meta.url))).toString();
+  const raw=JSON.parse(archived),migrated=deserializeWorld(archived);
+  expect(raw.schemaVersion).toBe(359);
   expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
-  expect(serializeWorld(migrated)).toBe(asNumberOnly(json,359));
+  expect(serializeWorld(migrated)).toBe(serializeWorld(numberOnlyWorld(raw)));
   expect(migrated.pawns.some(p=>p.inspiration360)).toBe(false);
+  const w=colony();
   const c=colonists(w)[0]!;skilled(c);expect(startInspiration360(w,c,'trade')).toBe(true);
-  const raw=JSON.parse(serializeWorld(w));raw.schemaVersion=359;
+  raw.pawns[0].inspiration360=c.inspiration360;
   expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow(/inspiration/i);
 });
