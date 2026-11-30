@@ -26,7 +26,7 @@ function remainingTime(ticks:number):string{
  const minutes=Math.ceil(ticks*1440/TICKS_PER_DAY),hours=Math.floor(minutes/60),rest=minutes%60;
  return hours?(rest?`${hours} h ${rest} min`:`${hours} h`):`${minutes} min`;
 }
-export function buildNativeLetterDialog(letter:Letter352,tick:number,stacked:boolean,otherMap:boolean,actions:LetterDialogActions):NativePage{
+export function buildNativeLetterDialog(letter:Letter352,tick:number,stacked:boolean,otherMap:boolean,actions:LetterDialogActions,phaseCore=0):NativePage{
  const def=LETTER_CLASSES_352[letter.cls],offer=letter.offer,decision=isDecisionOffer(offer)?offer:undefined;
  const live=!!decision&&stacked&&!decision.outcome&&tick<decision.expiresAt;
  const finish=async(action?:()=>Promise<void>)=>{await action?.();if(!decision&&stacked)await actions.dismiss();actions.close();};
@@ -36,16 +36,18 @@ export function buildNativeLetterDialog(letter:Letter352,tick:number,stacked:boo
  ]:[];
  if(actions.jump)buttons.push({id:'letter-jump',label:'Aller à l’endroit',onActivate:()=>finish(actions.jump)});
  if(actions.openQuest)buttons.push({id:'letter-view-quest',label:'Voir dans Quêtes',onActivate:()=>finish(actions.openQuest)});
- if(!live||tick+1<decision!.expiresAt)buttons.push({
+ const finalTick=live&&tick+1===decision!.expiresAt&&phaseCore===9;
+ buttons.push({
   id:live?'letter-postpone':'letter-close',label:live?'Décider plus tard':'Fermer',
-  onActivate:()=>live?actions.close():finish(),
+  disabled:finalTick,
+  onActivate:()=>finalTick?undefined:live?actions.close():finish(),
  });
  return {id:`native-letter-${letter.id}`,windowType:'letter-dialog',title:letter.title,
   subtitle:`${def.label} · jour ${1+Math.floor(letter.tick/TICKS_PER_DAY)}`,color:def.color,
   layout:'dialog',width:560,modal:true,forcePause:true,closable:false,closeOnCancel:false,
   rows:[
    {id:'letter-text',label:otherMap?'Sur une autre carte':'Lettre',detail:letter.text,presentation:'plain'},
-   ...decision?[{id:'letter-decision-status',label:decision.outcome?outcomeLabel[decision.outcome]:live?
+   ...decision?[{id:'letter-decision-status',label:decision.outcome?outcomeLabel[decision.outcome]:finalTick?'Dernière occasion de répondre.':live?
     `Il reste ${remainingTime(decision.expiresAt-tick)} de jeu pour répondre.`:'Offre indisponible'}]:[],
   ],actions:buttons};
 }

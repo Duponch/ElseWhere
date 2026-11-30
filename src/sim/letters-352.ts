@@ -331,3 +331,28 @@ export function stackLetters352(state:Letters352|undefined):Letter352[] {
   for(const value of state.stack){const entry=byId.get(value);if(entry&&isLetter352(entry))rows.push(entry);}
   return rows;
 }
+
+/** Timed choices are derived from the live stack. Commands that resolve or
+ * retire them remove their envelopes; producers also advance the sequence. */
+const choiceDeadlines390=new WeakMap<Letters352,{next:number;length:number;letter?:Letter352;core:number}>();
+export function nextChoiceDeadline390(state:Letters352|undefined):{letter?:Letter352;core:number}|undefined {
+  if(!state)return;
+  const cached=choiceDeadlines390.get(state);
+  if(cached&&cached.next===state.next&&cached.length===state.stack.length)return cached;
+  let letter:Letter352|undefined,core=Infinity;
+  for(const candidate of stackLetters352(state)){
+    const offer=candidate.offer;
+    if(!isDecisionOffer(offer)||offer.outcome)continue;
+    const last=offer.expiresAt*10-1;
+    if(last<core){core=last;letter=candidate;}
+  }
+  const row={next:state.next,length:state.stack.length,letter,core};
+  choiceDeadlines390.set(state,row);
+  return row;
+}
+
+export function dueChoiceLetter390(world:{schemaVersion:number;tick:number;phaseCore297?:number;letters352?:Letters352}):Letter352|undefined {
+  if(world.schemaVersion<390||world.phaseCore297!==9)return;
+  const due=nextChoiceDeadline390(world.letters352);
+  return due&&due.core===world.tick*10+9?due.letter:undefined;
+}

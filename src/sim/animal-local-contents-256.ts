@@ -36,6 +36,9 @@ export function animalContentsLocation256(w:World,id:number):{cell:Cell;suspende
  * service cleanup. Failed drops stay in the true animal/corpse holder. */
 export function dropAnimalContentsOnDeath256(w:World,a:WildAnimal,wasSpawned:boolean):void {
  if(w.schemaVersion<256||!wasSpawned)return;if(!w.wildlife?.animals.includes(a)||!a.health?.death)throw Error('Actual local dead animal required');
+ dropAnimalInventory256(w,a);
+}
+export function dropAnimalInventory256(w:World,a:WildAnimal):void {
  const cell=a.motion&&a.motion.end>w.tick?a.motion.from:a;
  for(const p of w.piles)if(p.owner.type==='inventory'&&p.owner.pawnId===a.id)dropRetainingIdentity(w,p,cell);
  for(const p of w.packed)if(p.owner.type==='inventory'&&p.owner.pawnId===a.id){const drop=furnitureDropCell(w,cell);if(drop)assignPileOwner(p,{type:'ground',...drop});}

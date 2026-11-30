@@ -53,16 +53,21 @@ export function applyTrade(w:World,c:TradeCommand):CommandResult {
   if(q.forgone&&!c.acceptShortfall)return fail(`Le marchand manque de ${q.forgone} argent. Acceptez explicitement cette perte ou réduisez les ventes.`);
   const draft:World={...w,piles:w.piles.map(p=>({...p,owner:{...p.owner},...copyPileCondition(p)})),packed:q.selectedArt.length?structuredClone(w.packed):w.packed,jobs:w.jobs.map(j=>({...j,escrow:{...j.escrow}})),trade:structuredClone(w.trade??emptyLedger())};
   const ledger=draft.trade!,receipt:TradeReceipt={tick:w.tick,negotiatorId:q.p.id,traderId:q.t.id,silver:q.paid,forgone:q.forgone,lines:[]};
-  for(const {good,quantity} of q.selected)if(quantity<0&&!move(draft,good.pile.id,-quantity,{type:'inventory',pawnId:q.t.id}))return fail('Stock de vente indisponible.');
+  const carriers=[...(q.stock.carriers??[])];
+  const receive=(id:number):Extract<MaterialOwner,{type:'inventory'}>=>{
+    const roll=(w.seed^Math.imul(ledger.count+1,0x9e3779b1)^Math.imul(id,0x85ebca6b))>>>0;
+    return {type:'inventory',pawnId:carriers.length?carriers[roll%carriers.length]!:q.t.id};
+  };
+  for(const {good,quantity} of q.selected)if(quantity<0&&!move(draft,good.pile.id,-quantity,receive(good.pile.id)))return fail('Stock de vente indisponible.');
   for(const {good,quantity} of q.selectedArt)if(quantity<0){
     const pack=draft.packed.find(x=>x.building.id===good.packed.building.id);
     if(!pack||pack.owner.type!=='ground')return fail('Sculpture de vente indisponible.');
-    assignPileOwner(pack,{type:'inventory',pawnId:q.t.id});
+    assignPileOwner(pack,receive(pack.building.id));
   }
   for(const {good,quantity} of q.selected)if(quantity>0&&!purchase(draft,good.pile.id,quantity,q.p))return fail('Sol encombré : aucune transaction n’a été effectuée.');
   for(const {good,quantity} of q.selectedArt)if(quantity>0){
     const pack=draft.packed.find(x=>x.building.id===good.packed.building.id);
-    if(!pack||pack.owner.type!=='inventory'||pack.owner.pawnId!==q.t.id)return fail('Sculpture à acheter indisponible.');
+    if(!pack||pack.owner.type!=='inventory'||pack.owner.pawnId!==(good.packed.owner.type==='inventory'?good.packed.owner.pawnId:undefined))return fail('Sculpture à acheter indisponible.');
     const cell=furnitureDropCell(draft,q.p);
     if(!cell)return fail('Sol encombré : aucune transaction n’a été effectuée.');
     assignPileOwner(pack,{type:'ground',...cell});
@@ -70,7 +75,7 @@ export function applyTrade(w:World,c:TradeCommand):CommandResult {
   let money=Math.abs(q.paid);
   for(const s of q.paid>=0?q.stock.silver:q.stock.merchantSilver){
     const n=Math.min(money,s.quantity);if(!n)continue;
-    if(q.paid>=0?!move(draft,s.id,n,{type:'inventory',pawnId:q.t.id}):!purchase(draft,s.id,n,q.p))return fail('Impossible de transférer physiquement l’argent.');
+    if(q.paid>=0?!move(draft,s.id,n,receive(s.id)):!purchase(draft,s.id,n,q.p))return fail('Impossible de transférer physiquement l’argent.');
     money-=n;if(!money)break;
   }
   if(money)return fail('L’argent n’est plus disponible.');

@@ -35,15 +35,22 @@ export function advanceMining(world:World,pawn:Pawn,job:Job,lightFactor:()=>numb
   // The successful final hit removes this job: do not rebuild illumination just
   // to capture a stroke that will never happen, after another miner opened rock.
   const nextStroke=()=>{job.pickTicks=strokeDuration();return false;};
-  const priorDamage=tile.miningDamage??0,maxHP=rockMaxHP(tile),damage=priorDamage+PICK_DAMAGE;
+  return strikeMineable(world,pawn,job,body,job.id)||nextStroke();
+}
+
+/** A physical mining stroke shared by designated work and an escaping visitor. */
+export function strikeMineable(world:World,pawn:Pawn|undefined,cell:import('./types.ts').Cell,body?:BodyAssessment,jobId?:number,amount=PICK_DAMAGE):boolean {
+  const i=cell.z*world.width+cell.x,tile=world.tiles[i]!;
+  if(tile.terrain!=='rock')return false;
+  const priorDamage=tile.miningDamage??0,maxHP=rockMaxHP(tile),damage=priorDamage+amount;
   const ore=tile.ore?ORE_DEFINITIONS[tile.ore]:undefined;
   // A double-precision local accumulator, normalized to fifteen decimals,
   // adapts Core's float accumulator. The overkilling part of the final 80 damage
   // contributes nothing. An old damaged ore has neutral prior contribution.
   const contribution=ore?Math.min(1.25,Math.round(((tile.miningYield??priorDamage/maxHP)
-    +Math.min(PICK_DAMAGE,maxHP-priorDamage)/maxHP*miningYield(pawn,body))*1e15)/1e15):undefined;
-  if(damage<maxHP){world.tiles[i]={...tile,miningDamage:damage,...contribution!==undefined?{miningYield:contribution}:{}};markTerrainCellChanged(world.tiles,i);return nextStroke();}
-  if(collapsedRockAt256(tile)){const removed=prepareRemovedFogMineable256(world,i);world.tiles[i]=excavatedCollapsedRock256(tile);markTerrainCellChanged(world.tiles,i);invalidateAnimalPens(world);commitRemovedFogBlocker256(world,removed,job.id);return true;}
+    +Math.min(amount,maxHP-priorDamage)/maxHP*(pawn?miningYield(pawn,body):1))*1e15)/1e15):undefined;
+  if(damage<maxHP){world.tiles[i]={...tile,miningDamage:damage,...contribution!==undefined?{miningYield:contribution}:{}};markTerrainCellChanged(world.tiles,i);return false;}
+  if(collapsedRockAt256(tile)){const removed=prepareRemovedFogMineable256(world,i);world.tiles[i]=excavatedCollapsedRock256(tile);markTerrainCellChanged(world.tiles,i);invalidateAnimalPens(world);commitRemovedFogBlocker256(world,removed,jobId);return true;}
   let rng=world.rng;rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;rng>>>=0;
   // Preserve one local global draw per extraction, including integral yields.
   // Core's separate drop and rounding draws are explicitly adapted here.
@@ -58,15 +65,15 @@ export function advanceMining(world:World,pawn:Pawn,job:Job,lightFactor:()=>numb
   // one-cell view, retaining all live destination/service reservations.
   const floor=minedFloor(tile);
   if(quantity) {
-    if(world.piles.length>=32768||!Number.isSafeInteger(world.nextId+1))return nextStroke();
+    if(world.piles.length>=32768||!Number.isSafeInteger(world.nextId+1))return false;
     const tiles=world.tiles.slice();tiles[i]=floor;
-    if(groundCapacity({...world,tiles},job,item)<quantity)return nextStroke();
+    if(groundCapacity({...world,tiles},cell,item)<quantity)return false;
   }
   const removed=prepareRemovedFogMineable256(world,i);
   // Schema 367: a mined smoothed wall reverts its enclosed smoothed neighbours first.
   revertEnclosedSmoothedWalls367(world,i);
   world.tiles[i]=floor;markTerrainCellChanged(world.tiles,i);world.rng=rng;invalidateAnimalPens(world);
-  if(quantity)addMaterial(world,kind,quantity,{type:'ground',x:job.x,z:job.z},item);
-  commitRemovedFogBlocker256(world,removed,job.id);
+  if(quantity)addMaterial(world,kind,quantity,{type:'ground',x:cell.x,z:cell.z},item);
+  commitRemovedFogBlocker256(world,removed,jobId);
   return true;
 }

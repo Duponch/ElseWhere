@@ -31,7 +31,7 @@ import type { Cell,MaterialPile,Pawn,World,CommandResult } from './types.ts';
 export function designateHunt(w:World,c:HuntingCommand):CommandResult {
   const a=w.wildlife?.animals.find(a=>a.id===c.animalId);
   if(!Number.isSafeInteger(c.animalId)||typeof c.enabled!=='boolean'||!a||a.state==='dead')return {ok:false,code:'invalid-command',reason:'Animal vivant introuvable.'};
-  if(c.enabled&&a.domestic)return {ok:false,code:'invalid-command',reason:'Un animal domestique allié ne peut pas être chassé.'};
+  if(c.enabled&&(a.domestic||a.traderCarrier390))return {ok:false,code:'invalid-command',reason:'Un animal domestique allié ne peut pas être chassé.'};
   if(c.enabled&&!w.hunting?.targets.includes(a.id)&&(w.hunting?.targets.length??0)>=256)return {ok:false,code:'invalid-command',reason:'Trop de cibles de chasse.'};
   const s=w.hunting??={targets:[],completed:0};
   if(c.enabled&&!s.targets.includes(a.id))s.targets.push(a.id);

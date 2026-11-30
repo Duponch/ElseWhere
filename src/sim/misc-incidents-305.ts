@@ -100,7 +100,7 @@ const freeColonistsPresent305=(world:World)=>world.pawns.some(p=>isColonist(p)&&
 export function selfTameCandidates305(world:World):WildAnimal[] {
   const out:WildAnimal[]=[];
   for(const a of world.wildlife?.animals??[]){
-    if(a.domestic||a.state==='dead'||a.state==='downed'||a.health?.death||a.manhunter||a.confusion||a.health?.scaria261||INSECTS305.has(a.species))continue;
+    if(a.domestic||a.traderCarrier390||a.state==='dead'||a.state==='downed'||a.health?.death||a.manhunter||a.confusion||a.health?.scaria261||INSECTS305.has(a.species))continue;
     if(a.shipCryptosleepHeldAt277!==undefined||animalCarrier(world,a.id)||wildness305(a)<=0)continue;
     if(foggedCell256(world,a.z*world.width+a.x))continue;
     out.push(a);

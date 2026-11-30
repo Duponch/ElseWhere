@@ -144,6 +144,7 @@ export function startHandling(p:Pawn,proposal:HandlingProposal,w?:World):void {
 }
 export function tameRefusal(_w:World,a:WildAnimal|undefined):string|undefined {
   return !a||a.state==='dead'?'Animal vivant introuvable.'
+    :a.traderCarrier390?'Cet animal accompagne une caravane marchande.'
     :a.health?.scaria261?'Cet animal souffre de scaria et ne peut pas être apprivoisé.'
     :a.manhunter?'Cet animal est en rage.'
     :!canTameSpecies(a.species)||_w.schemaVersion<256&&isAnimalSpecies256(a.species)?'Cette espèce n’est pas apprivoisable ici.'

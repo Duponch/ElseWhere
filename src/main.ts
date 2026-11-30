@@ -39,7 +39,7 @@ import {journalPictogram} from './ui/journal-events';
 import {drawJournalPictogram} from './ui/journal-pictograms';
 import {NativeHudCards} from './ui3d/native-hud';
 import {NativeLetterStack} from './ui3d/native-letter-stack';
-import {isDecisionOffer,LETTER_CLASSES_352,type Letter352} from './sim/letters-352';
+import {dueChoiceLetter390,isDecisionOffer,LETTER_CLASSES_352,type Letter352} from './sim/letters-352';
 import type {NativeHudViewAction} from './ui3d/native-hud';
 import {NativeEnvironmentStatsReader,type NativeEnvironmentModes} from './ui3d/native-environment-stats';
 import {NATIVE_DOCK_PREFERENCE_KEY,parseNativeDockPreferences,NATIVE_UI_SCALE_PREFERENCE_KEY,parseNativeUiScale,normalizeNativeUiScale,type NativeDockPreferences} from './ui3d/native-preferences';
@@ -721,10 +721,11 @@ let currentCategory: ArchitectCategory = 'structure';
 let placementOrientation: Orientation = 0;
 let currentSpeed = 1, lastSpeed = 1, stepMs = 0;
 const deferredResumeGuard=createDeferredResumeGuard();
+let deadlineOpeningSpeed:number|undefined;
 const nativeDialogPause=new NativeDialogPause({
   capture:()=>{
     const revision=deferredResumeGuard.capture(),generation=session.generation;
-    return {speed:campaignState()&&!replacingWorld&&!simulationStopped?currentSpeed:0,
+    return {speed:campaignState()&&!replacingWorld&&!simulationStopped?(deadlineOpeningSpeed??currentSpeed):0,
       canResume:()=>generation===session.generation&&!!campaignState()&&!replacingWorld&&!simulationStopped&&!graphicsFault&&deferredResumeGuard.allows(revision)};
   },
   setSpeed:speed=>client.setSpeed(speed),
@@ -1139,7 +1140,10 @@ if(nativeMode){
     onEscapeKey:page=>escapeOneLevel(page),
     onMapPressOutsideTab:()=>setPanel(null,true),
     onWindowFocus:page=>{nativeWindows.focus(page);presentNativeWindows();},
-    onForcePause:active=>nativeDialogPause.set(active),
+    onForcePause:active=>{
+      nativeDialogPause.set(active);
+      if(!active)queueMicrotask(()=>openDueChoice390(0));
+    },
     onDisabled:message=>{audio.playInterface('ui.reject');notify(message,true);},
     onHudInspectorDismiss:()=>{resetNativeInspectorSession();nativeHudHiddenInspectorKey=nativePawnInspectorKey();refreshNativeUi();},onError:message=>{audio.playInterface('ui.reject');notify(message,true);},
     onGesture:()=>{unlockAudioFromGesture();music.unlock();},
@@ -2869,7 +2873,7 @@ function letterActorCell(id:number):{x:number;z:number}|undefined {
   return world.pawns.find(p=>p.id===id)??world.wildlife?.animals.find(a=>a.id===id)??world.mechanoids?.find(m=>m.id===id);
 }
 const letterActiveMap=():number|undefined=>snapshot?.campaignMap?.revision===2?snapshot.campaignMap.activeMapId:undefined;
-const letterOnOtherMap=(letter:Letter352):boolean=>letter.mapId!==undefined&&letterActiveMap()!==undefined&&letter.mapId!==letterActiveMap();
+const letterOnOtherMap=(letter:Letter352):boolean=>letter.mapId!==undefined&&(!snapshot||letterActiveMap()!==undefined&&letter.mapId!==letterActiveMap());
 /** Core LetterStack.LetterStackUpdate: the hovered letter highlights its look
  * targets (here the map outline around the first one, on the shown map). */
 let letterOutlineShown=false;
@@ -2892,13 +2896,22 @@ async function jumpToLetter(letter:Letter352):Promise<void> {
   else focusNotification({key:`cell:${target.x}:${target.z}`,kind:'cell',cell:{x:target.x,z:target.z}});
 }
 /** Core DiaNode choices bind to confirmed offer identities at dispatch time. */
+function openDueChoice390(previousSpeed:number,closingLetter?:number):void {
+  const world=campaignState(),choice=world&&currentSpeed===0?dueChoiceLetter390(world):undefined;
+  if(!choice||choice.id===closingLetter||!nativeUi||frontMenu.isOpen()
+    ||nativeDialogPause.active&&closingLetter===undefined
+    ||nativeWindows.pages.some(page=>page.id===`native-letter-${choice.id}`))return;
+  deadlineOpeningSpeed=previousSpeed;
+  try{openNativeLetter(choice);}finally{deadlineOpeningSpeed=undefined;}
+}
 function openNativeLetter(letter:Letter352):void {
-  if(!nativeUi||!snapshot)return;
+  const current=campaignState();
+  if(!nativeUi||!current)return;
   const generation=session.generation,id=`native-letter-${letter.id}`;
-  const close=()=>{nativeWindows.remove(id);refreshNativeUi();};
-  const currentLetter=()=>{const entry=snapshot?.letters352?.archive.find(entry=>entry.id===letter.id);return session.generation===generation&&entry&&'cls'in entry?entry:undefined;};
+  const close=()=>{openDueChoice390(0,letter.id);nativeWindows.remove(id);refreshNativeUi();};
+  const currentLetter=()=>{const entry=campaignState()?.letters352?.archive.find(entry=>entry.id===letter.id);return session.generation===generation&&entry&&'cls'in entry?entry:undefined;};
   const dismiss=async()=>{
-    if(currentLetter()&&snapshot?.letters352?.stack.includes(letter.id))await nativeActions().command({type:'letter-dismiss',id:letter.id});
+    if(currentLetter()&&campaignState()?.letters352?.stack.includes(letter.id))await nativeActions().command({type:'letter-dismiss',id:letter.id});
   };
   const answer=async(accept:boolean)=>{
     if(!currentLetter()||!nativeWindows.pages.some(page=>page.id===id))return;
@@ -2913,19 +2926,19 @@ function openNativeLetter(letter:Letter352):void {
     if(result&&typeof result==='object'&&'ok'in result&&!result.ok)throw Error('reason'in result?String(result.reason):'La réponse a été refusée.');
     close();
   };
-  const build=(world:World,entry:Letter352):NativePage=>{
+  const build=(world:CampaignUIState,entry:Letter352):NativePage=>{
     const offer=entry.offer,quest=offer?.kind==='asylum'?`quest-${offer.id}`:offer?.kind==='trade-request'?`trade-request-${offer.id}`:offer?.kind==='peace-talks'?`peace-${offer.id}`:undefined;
     const page=buildNativeLetterDialog(entry,world.tick,!!world.letters352?.stack.includes(entry.id),letterOnOtherMap(entry),{
       close,dismiss,answer,
       jump:entry.targets.length?()=>jumpToLetter(entry):undefined,
       openQuest:quest&&!isDecisionOffer(offer)?async()=>{await switchPanel('quests');selectNativeQuest(quest);refreshNativeUi();}:undefined,
-    });
+    },world.phaseCore297);
     page.refreshFromState=state=>{
-      const fresh=currentLetter();return fresh&&state.world?build(state.world,fresh):null;
+      const fresh=currentLetter(),owner=state.world??state.campaign;return fresh&&owner?build(owner,fresh):null;
     };
     return page;
   };
-  nativeWindows.show(build(snapshot,letter));
+  nativeWindows.show(build(current,letter));
   presentNativeWindows();
   if(!letter.read)void attempt(async()=>{await nativeActions().command({type:'letter-open',id:letter.id});});
 }
@@ -3384,6 +3397,7 @@ function receiveMainSnapshot(world: World, cost: number, speed: number, replaced
     if(tree&&tree.owner.type==='ground'){selectedObject={kind:'pile',id:tree.id};selectedObjects=[selectedObject];selectedCell={x:tree.owner.x,z:tree.owner.z};renderer?.setSelectedObject(selectedObject);zoneAnchorChanged=true;}
   }
   if(currentTool==='replant-tree'&&replantPileId!==undefined&&!world.piles.some(p=>p.id===replantPileId&&p.owner.type==='ground'&&isMinifiedTree(p)&&!p.plantPack.pendingExpiry))applyTool('select');
+  const previousSpeed=currentSpeed;
   latestFoodReadability=undefined;snapshot=world;stepMs=cost;currentSpeed=speed;latestMotion=motion;session.hasWorld=true;frontMenu.setHasGame(true);
   syncArchitectAvailability(replaced);
   let objectGroupChanged=false;
@@ -3402,6 +3416,7 @@ function receiveMainSnapshot(world: World, cost: number, speed: number, replaced
   syncAudioSources(world);
   if(changed)renderer?.setSelectedPawns(selection.ids);
   updateMapHover();
+  if(speed===0&&world.phaseCore297===9)openDueChoice390(replaced?0:previousSpeed);
   snapshotHud.request(changed||roleChanged||speedChanged||!!followEnded);
 }
 function renderCampaignOnly():void {
@@ -3421,10 +3436,12 @@ function receiveMainCampaignOnly(summary:CampaignSummary,cost:number,speed:numbe
  clearNativeEnvironmentStats(true);nativePublicationRevision++;
  const hadMap=!!snapshot;if(replaced||hadMap){nativeHudHiddenInspectorKey=undefined;campaignPresentationEpoch++;}
  if(hadMap||replaced){renderer?.dispose();renderer=undefined;audio.reset();foliageAmbience.reset();continuousStructureCensus.reset();latestMotion=undefined;latestCoreFullInput297=latestCorePhaseInput297=undefined;hoveredCell=null;hoverReadoutLayout?.reset();selection.clear();selectedPawn=undefined;selectedCell=undefined;selectedObject=undefined;selectedObjects=[];orderMenu.close();startingArrivalUI.reset();}
+ const previousSpeed=currentSpeed;
  snapshot=undefined;latestFoodReadability=undefined;campaignOnly=summary;stepMs=cost;currentSpeed=speed;if(speed>0)deferredResumeGuard.confirm(false);session.hasWorld=true;frontMenu.setHasGame(true);
  music.setMood('mapless');
  if(worldTab==='individual')worldTab='maps';if(currentPanel!=='menu'&&currentPanel!=='world'&&currentPanel!=='quests')setPanel('world');
  if(!frontMenu.isOpen())shell.hidden=false;renderCampaignOnly();syncStorageButtons();
+ if(speed===0&&summary.phaseCore297===9)openDueChoice390(replaced?0:previousSpeed);
 }
 function receiveMainAudioCues(cues: readonly AudioCue[]): void {
   if (soundEnabled) audio.ingestCues(cues);

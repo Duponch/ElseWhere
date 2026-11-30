@@ -5,7 +5,7 @@ import { captureStandability } from './furniture-travel.ts';
 import { blockedCells } from './pathfinding.ts';
 import { isRoofed } from './roof-rules.ts';
 import type { VisitorKind } from './visitor-state.ts';
-import type { Cell,Pawn,World } from './types.ts';
+import type { Cell,World } from './types.ts';
 
 export const visitorAtEdge=(w:World,c:Cell):boolean=>c.x===0||c.z===0||c.x===w.width-1||c.z===w.height-1;
 const EMPTY:ReadonlySet<number>=new Set();
@@ -16,6 +16,10 @@ export function visitorArrival(w:World,salt:number,count:number,kind:VisitorKind
   const reach=wide?7:5,halt=wide?36:16;
   const colonists=w.pawns.filter(p=>isColonist(p)&&p.state!=='dead');if(!colonists.length)return null;
   const blocked=blockedCells(w),stand=captureStandability(w),occupied=new Set(w.pawns.flatMap(p=>[p.z*w.width+p.x,...p.motion&&p.motion.end>w.tick?[p.motion.from.z*w.width+p.motion.from.x]:[]]));
+  if(w.schemaVersion>=390&&wide)for(const animal of w.wildlife?.animals??[]){
+    occupied.add(animal.z*w.width+animal.x);
+    if(animal.motion&&animal.motion.end>w.tick)occupied.add(animal.motion.from.z*w.width+animal.motion.from.x);
+  }
   const centers=w.structures.filter(s=>isBedKind(s.kind)&&!s.prisoner);
   const center=centers.length?{x:centers.reduce((n,c)=>n+c.x,0)/centers.length,z:centers.reduce((n,c)=>n+c.z,0)/centers.length}:colonists[0]!;
   const candidates:Cell[]=[],edges:Cell[]=[];
@@ -55,7 +59,7 @@ export function visitorArrival(w:World,salt:number,count:number,kind:VisitorKind
 }
 /** Exit selection is lazy and synchronous; ordinary route following belongs to
  * the engine's shared search budget. A sealed visitor waits, never teleports. */
-export function visitorExit(w:World,p:Pawn):Cell|null {
+export function visitorExit(w:World,p:Cell):Cell|null {
   const stands=captureStandability(w),blocked=blockedCells(w),access=candidateAccess(w,p,blocked,EMPTY),edges:Cell[]=[];
   for(let x=0;x<w.width;x++){edges.push({x,z:0});edges.push({x,z:w.height-1});}
   for(let z=1;z<w.height-1;z++){edges.push({x:0,z});edges.push({x:w.width-1,z});}

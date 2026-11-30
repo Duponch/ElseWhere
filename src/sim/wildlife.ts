@@ -1,3 +1,4 @@
+import { finishCarrierDepartures390, processCarrier390 } from './visitor-carriers-390.ts';
 import {advanceRopes377,isLeadSchema377} from './animal-leading-377.ts';
 import {markActorRecordSource297} from './actor-record-source-297.ts';
 import {processNuzzle350} from './nuzzle-350.ts';
@@ -106,7 +107,7 @@ function placeSpeciesGroup(world:World,s:WildlifeState,speciesId:AnimalSpeciesId
 }
 // A tamed hare keeps its physical body in this collection, but no longer
 // satisfies the wild ecological target used to plan new arrivals.
-export const wildPopulationWeight=(s:WildlifeState)=>s.animals.reduce((sum,a)=>sum+(a.domestic?0:animalSpecies(a.species).ecoSystemWeight),0);
+export const wildPopulationWeight=(s:WildlifeState)=>s.animals.reduce((sum,a)=>sum+(a.domestic||a.traderCarrier390?0:animalSpecies(a.species).ecoSystemWeight),0);
 
 /** V91 biome initialization spends ecological weight, never density as a head
  * count. The target is reduced by the exact commonality share implemented in
@@ -227,6 +228,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     for(const id of pawn.animalHandling.ropees??[pawn.animalHandling.animalId])(ledAnimals??=new Set()).add(id);
   const matingFemales=new Set(s.animals.flatMap(a=>a.mating?[a.mating.femaleId]:[]));
   const departures=new Set<number>(),retiredDucks=new Set<number>();
+  let carrierDepartures:Set<number>|undefined;
   // Rotate priority; at most one potentially map-wide search per tick.
   const sourceReservations379=beginSourceReservationCandidates379(world);
   try{
@@ -288,6 +290,10 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     if(a.manhunter&&processAnimalManhunter(world,a,getNav(a),getPhysical(),()=>{if(searches>=1)return false;searches++;return true;},()=>animalDoorPassingNavigation(world,a,structureNavigation.read())))continue;
     if(moveAnimalMelee(world,a,()=>getNav(a),getPhysical,getShot))continue;
     if(a.stun)continue;
+    if(a.traderCarrier390&&!a.flee){
+      processCarrier390(world,a,getNav,body.capacities.moving,takeHaulSearch,()=> (carrierDepartures??=new Set()).add(a.id));
+      continue;
+    }
     if(!a.flee&&processHivePriority256(world,a,()=>getNav(a),getPhysical,()=>{if(searches>=1)return false;searches++;return true;}))continue;
     if(a.predation){
       const target=animalPredationTarget(world,a);
@@ -469,6 +475,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     a.nextDecision=Math.max(a.nextDecision,world.tick+12+Math.floor(wildlifeRandom(s)*13));
   }
   }finally{sourceReservations379.close();}
+  if(carrierDepartures)finishCarrierDepartures390(world,carrierDepartures);
   if(retiredDucks.size)s.animals=s.animals.filter(a=>!retiredDucks.has(a.id));
   finishAnimalExits(world,departures);
   commitDuckFlyExits256(world);advanceDuckFlyers256(world,duckFlyerServices);

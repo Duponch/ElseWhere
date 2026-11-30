@@ -49,6 +49,10 @@ import { PLAN_INTERVAL } from './work-planner.ts';
 import { consumeVisitorOpportunity,INTRO_VISITOR_TICK,newVisitorAgenda,visitorPoints,visitorRandom,type HomeVisitorCalendar,type VisitorGroup,type VisitorKind } from './visitor-state.ts';
 import type { MaterialPile,Pawn,World } from './types.ts';
 
+import { animalById379 } from './animal-identity-directory-379.ts';
+import { admitCarriers390, carrierSpecies390, MAX_CARRIERS_390, planCarriers390 } from './visitor-carriers-390.ts';
+import { processVisitorDig390, trappedVisitorExit390 } from './visitor-digging-390.ts';
+
 const log=(w:World,message:string)=>{w.events.push({tick:w.tick,type:'command',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);};
 export function enableVisitors(w:World,withIntro=false,prospective=false):void {
   if(w.visitors)return;
@@ -108,7 +112,10 @@ export function detachCapturedVisitor384(w:World,p:Pawn):void {
      group.lord389.lostMembers=group.lord389.lostMembers.filter(id=>id!==p.id);
      if(!group.lord389.lostMembers.length)delete group.lord389.lostMembers;
    }
-   if(!group.members.length||![...w.pawns,...shipCasketHumanReferences277(w)].some(q=>q.visitor?.group===group.id))w.visitors.groups=w.visitors.groups.filter(g=>g!==group);
+   if(![...w.pawns,...shipCasketHumanReferences277(w)].some(q=>q.visitor?.group===group.id)){
+     if(group.carrierIds390?.length)leaveGroup(w,group,'danger');
+     else w.visitors.groups=w.visitors.groups.filter(g=>g!==group);
+   }
  }
  for(const q of w.pawns)if(q.trade?.traderId===p.id){delete q.trade;q.path=[];if(q.state==='moving'&&q.moveCooldown===0)q.state='idle';}
 }
@@ -217,10 +224,12 @@ function advanceVisitorLord389(w:World,g:VisitorGroup,members:Pawn[],held:Pawn[]
   }
   if(g.caravan332&&!fightingExit){
     const losses=g.lord389?.lostMembers;
-    if(losses?.length){
-      const lord=g.lord389!;
-      const fractionLost=losses.length>=Math.fround(g.members.length*Math.fround(.2));
-      const lostTrader=members.some(p=>p.visitor?.role==='trader'&&losses.includes(p.id));
+    const carrierLosses=g.carrierLosses390??0;
+    if(losses?.length||carrierLosses){
+      const lord=g.lord389??={};
+      const total=g.members.length+(g.carrierIds390?.length??0)+carrierLosses;
+      const fractionLost=(losses?.length??0)+carrierLosses>=Math.fround(total*Math.fround(.2));
+      const lostTrader=members.some(p=>p.visitor?.role==='trader'&&losses?.includes(p.id));
       if(fractionLost||lostTrader&&g.phase!=='leaving'){
         delete lord.duty;delete lord.lastHarmAtCore;
         if(fractionLost)lord.duty='exit-fighting';
@@ -228,8 +237,30 @@ function advanceVisitorLord389(w:World,g:VisitorGroup,members:Pawn[],held:Pawn[]
       }
     }
   }
-  if(g.phase==='leaving')return;
   const core=w.tick*10;
+  if(w.schemaVersion>=390&&Math.floor(core/197)!==Math.floor((core-10)/197)){
+    const trapped=trappedVisitorExit390(w,members,g);
+    if(trapped&&!g.digExit390){
+      leaveGroup(w,g,'blocked');
+      g.digExit390=true;
+      delete g.lord389?.exit;
+      if(g.lord389?.duty==='defend-arrival'||g.lord389?.duty==='take-wounded'){
+        delete g.lord389.duty;delete g.lord389.lastHarmAtCore;
+        for(const p of members)if(p.rescue?.visitorExit389)releaseRescue(w,p);
+      }
+      for(const p of members){p.visitor!.goal=null;p.path=[];p.planCooldown=0;}
+      log(w,'Le groupe en visite est piégé et cherche un passage vers le bord de la carte.');
+    }else if(!trapped&&g.digExit390){
+      delete g.digExit390;
+      for(const id of g.carrierIds390??[]){
+        const a=animalById379(w,id);
+        if(a?.traderCarrier390?.dig){delete a.traderCarrier390.dig;a.path=[];}
+      }
+      if(g.caravan332)(g.lord389??={}).duty='exit-fighting';
+      for(const p of members){p.visitor!.goal=null;delete p.visitor!.dig390;p.path=[];p.planCooldown=0;}
+    }
+  }
+  if(g.phase==='leaving')return;
   if(Math.floor(core/197)!==Math.floor((core-10)/197)&&moving.some(p=>(p.health?.heatstroke??0)>.15*HEAT_UNIT||(p.health?.hypothermia??0)>.15*HEAT_UNIT)){
     if(g.lord389?.duty==='defend-arrival'){delete g.lord389.duty;delete g.lord389.lastHarmAtCore;}
     leaveGroup(w,g,'danger');return;
@@ -240,7 +271,8 @@ function advanceVisitorLord389(w:World,g:VisitorGroup,members:Pawn[],held:Pawn[]
     for(const p of moving)clearVisitorDefense(p);
   }
   if(g.phase==='arriving'&&Math.floor(core/205)!==Math.floor((core-10)/205)&&moving.length
-    &&moving.every(p=>distanceSquared(p,g.spot)<=100&&p.visitor!.goal&&(p.path.length||distanceSquared(p,p.visitor!.goal)===0))){
+    &&moving.every(p=>distanceSquared(p,g.spot)<=100&&p.visitor!.goal&&(p.path.length||distanceSquared(p,p.visitor!.goal)===0))
+    &&(g.carrierIds390?.every(id=>{const animal=animalById379(w,id);return animal&&distanceSquared(animal,g.spot)<=100;})??true)){
     g.phase='staying';g.arrivedAt=w.tick;
     for(const p of members){p.visitor!.phase='staying';p.visitor!.goal=null;p.path=[];p.planCooldown=0;}
     for(const p of held)if(p.visitor?.group===g.id){p.visitor.phase='staying';p.visitor.goal=null;}
@@ -278,7 +310,7 @@ export function advanceVisitors(w:World):void {
           members.push(p);
         }
       }
-      if(members.length||held.some(p=>p.visitor?.group===g.id))advanceVisitorLord389(w,g,members,held);
+      if(members.length||g.carrierIds390?.length||held.some(p=>p.visitor?.group===g.id))advanceVisitorLord389(w,g,members,held);
       continue;
     }
     const members=[...w.pawns,...shipCasketHumanReferences277(w)].filter(p=>p.visitor?.group===g.id);
@@ -296,7 +328,7 @@ export function advanceVisitors(w:World):void {
   }
   if(s.groups.length){
     const frozen=modern?held:shipCasketHumanReferences277(w);
-    s.groups=s.groups.filter(g=>g.members.some(id=>humanById379(w.pawns,id)?.visitor?.group===g.id)||frozen.some(p=>p.visitor?.group===g.id));
+    s.groups=s.groups.filter(g=>g.carrierIds390?.length||g.members.some(id=>humanById379(w.pawns,id)?.visitor?.group===g.id)||frozen.some(p=>p.visitor?.group===g.id));
   }
   // Maintain the same real groups above, but leave historical home tickets
   // literally dormant. TempMap MTB admissions own their separate shared RNG.
@@ -324,8 +356,7 @@ export function allyAccepts335(w:World,kind:'traveler'|'visitor'):boolean {
 /** Schema 332 Core TraderCaravanArrival. The opportunity is consumed even when
  * refused. Faction, trader kind, guards and wares are drawn from a private
  * stream of this opportunity, then committed together with a real entry;
- * a refusal creates no person, pile or identity. Wares are carried by the
- * trader: Core's pack animals (one per eight wares) are not generated. */
+ * a refusal creates no person, animal, pile or identity. */
 export function arriveTraderCaravan332(w:World):boolean {
   const s=w.visitors as HomeVisitorCalendar;
   if(homeIncidentsBlocked261(w)||!w.foodPolicies[0]||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead')||w.pawns.some(p=>p.faction==='outlaws'&&!p.prisoner&&activeThreat(p))
@@ -337,7 +368,11 @@ export function arriveTraderCaravan332(w:World):boolean {
   const kind=drawCaravanTraderKind332(source.family,intent,draw);if(!kind)return false;
   const trader=CARAVAN_TRADERS_332[source.family],guards=chooseCaravanGuards332(caravanGuardPoints332(draw)-trader.cost,source.family,draw);
   const count=1+guards.length;if(count>CARAVAN_MAX_MEMBERS_332)return false;
-  const arrival=visitorArrival(w,Math.floor(draw()*4294967296),count,'visitor',true);
+  const salt=Math.floor(draw()*4294967296);
+  const newStock=w.schemaVersion>=390?generateCaravanStock332(random.rng,w.nextId,w.nextId+3,w.tick,kind,w.schemaVersion):undefined;
+  const carrierCount=Math.ceil((newStock?.piles.length??0)/8);
+  if(carrierCount>MAX_CARRIERS_390)return false;
+  const arrival=visitorArrival(w,salt,count+carrierCount,'visitor',true);
   if(!arrival||!civilianAdmissionFits(w,count))return false;
   const id=s.serial+1,apparel=caravanApparel332(source.family),pawns:Pawn[]=[],piles:MaterialPile[]=[];let nextId=w.nextId;
   const label=CARAVAN_TRADER_KINDS_332[kind].label;
@@ -356,17 +391,21 @@ export function arriveTraderCaravan332(w:World):boolean {
     const fixedWeapon=guard?CARAVAN_GUARDS_332[guard].weapon:trader.weapon,coreKind=guard?CARAVAN_GUARDS_332[guard].core:trader.core;
     const weapon=isBlowbackSchema340(w.schemaVersion)&&isGunKind340(coreKind)?gunKindWeapon342(coreKind,fixedWeapon,w.seed,p.id,w.schemaVersion):fixedWeapon;
     piles.push({id:nextId++,kind:'weapon',item:weapon,quantity:1,owner:{type:'equipment',pawnId:p.id},weapon:newWeaponState(weapon)});
-    if(!guard){const stock=generateCaravanStock332(random.rng,p.id,nextId,w.tick,kind,w.schemaVersion);piles.push(...stock.piles);nextId=stock.nextId;random.rng=stock.rng;}
+    if(!guard){const stock=newStock??generateCaravanStock332(random.rng,p.id,nextId,w.tick,kind,w.schemaVersion);piles.push(...stock.piles);nextId=stock.nextId;random.rng=stock.rng;}
     // The same personal provisions as a visitor; wares are never eaten.
     const foodDraw=draw(),item=foodDraw<.75?'simple-meal':'survival-meal',quantity=draw()<5/6?3:2,foodId=nextId++;
     piles.push({id:foodId,kind:'food',item,quantity,owner:{type:'inventory',pawnId:p.id},...freshRot(item,w.tick)});p.visitor.personalFoodIds=[foodId];
     pawns.push(p);
   }
   const durationCore=caravanStayCore332(draw);
-  if(!Number.isSafeInteger(nextId)||!civilianAdmissionFits(w,count,piles.length))return false;
-  w.nextId=nextId;w.pawns.push(...pawns);appendPileEntries(w.piles,...piles);s.serial=id;
+  const species=carrierCount?carrierSpecies390(w,source.family,draw):undefined;
+  if(!Number.isSafeInteger(nextId+carrierCount)||!civilianAdmissionFits(w,count,piles.length)||carrierCount&&!species)return false;
+  const carriers=species?planCarriers390(w,species,id,nextId,arrival.sites.slice(count),arrival.parking.slice(count),newStock!.piles,draw):[];
+  if(!carriers)return false;
+  if(carriers.length)admitCarriers390(w,carriers);
+  w.nextId=nextId+carriers.length;w.pawns.push(...pawns);appendPileEntries(w.piles,...piles);s.serial=id;
   const caravan={traderKind:kind,factionId:source.factionId};
-  s.groups.push({id,kind:'visitor',members:pawns.map(p=>p.id),entry:arrival.entry,spot:arrival.spot,phase:'arriving',startedAt:w.tick,arrivedAt:null,durationCore,hostile:false,caravan332:caravan});
+  s.groups.push({id,kind:'visitor',members:pawns.map(p=>p.id),entry:arrival.entry,spot:arrival.spot,phase:'arriving',startedAt:w.tick,arrivedAt:null,durationCore,hostile:false,caravan332:caravan,...carriers.length?{carrierIds390:carriers.map(a=>a.id)}:{}});
   log(w,`Caravane commerciale : ${caravanLabel332(w,caravan)} approche avec ${count} personne(s). Elle vend ses marchandises et achète aussi.`);
   // Core IncidentWorker_TraderCaravanArrival: a PositiveEvent letter.
   journalLetter352(w,'positive','Caravane marchande',actors352(pawns.map(p=>p.id)));
@@ -445,6 +484,7 @@ export function processVisitor(w:World,p:Pawn,ctx:NeedContext,combat?:{getBlocke
     return true;
   }
   if(p.visitor.phase==='staying'||visitorMayTrade(w,p)&&w.pawns.some(q=>q.trade?.traderId===p.id&&q.trade.phase==='ready')){p.path=[];p.state='idle';return true;}
+  if(g.digExit390&&p.visitor.phase==='leaving'&&processVisitorDig390(w,p,ctx))return true;
   if(p.visitor.phase==='leaving'&&!p.visitor.goal){
     if(p.planCooldown>0)return true;
     const common=lord?g.lord389?.exit:undefined;
@@ -478,6 +518,7 @@ export function exitVisitor(w:World,p:Pawn):boolean {
       const merchant=humanById379(w.pawns,id);
       return merchant?.visitor?.role==='trader'&&merchant.state!=='dead'&&merchant.state!=='downed';
     }))return false;
+  if(g?.carrierIds390?.length&&g.lord389?.duty!=='exit-fighting'&&v.role!=='trader')return false;
   if(g?.lord389?.duty==='take-wounded'&&g.members.some(id=>{
     const other=humanById379(w.pawns,id);
     return other?.state==='downed'&&!other.burning&&!carrierOf(w,id)&&!patientClaimed(w,id,p);
@@ -497,11 +538,11 @@ function archiveVisitor(w:World,p:Pawn,carriedBy389?:number):boolean {
   const items=w.piles.filter(i=>('pawnId' in i.owner)&&i.owner.pawnId===p.id);
   if(items.some(i=>i.owner.type==='pawn')||w.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id))return false;
   const packed=w.packed.filter(i=>i.owner.type==='inventory'&&i.owner.pawnId===p.id);
-  delete v.defenseRetryCore389;
+  delete v.defenseRetryCore389;delete v.dig390;
   releaseAllowedAreaReturn(p);p.path=[];p.state=carriedBy389?'downed':'idle';p.visitor!.goal=null;p.bedId=null;delete p.bedSlot;delete p.medicalSleep;delete p.flee;delete p.tactics;delete p.shooting;delete p.melee;delete p.motion;delete p.stagger;delete p.stun;
   w.visitors!.departed.push({group:v.group,tick:w.tick,pawn:structuredClone(p),items:structuredClone(items),...carriedBy389?{carriedBy389}:{},...packed.length?{packed:structuredClone(packed)}:{}});
   w.piles=filterPileEntries(w.piles,i=>!items.includes(i));w.packed=w.packed.filter(i=>!packed.includes(i));w.pawns=w.pawns.filter(q=>q!==p);
-  if(![...w.pawns,...shipCasketHumanReferences277(w)].some(q=>q.visitor?.group===v.group))w.visitors!.groups=w.visitors!.groups.filter(g=>g.id!==v.group);
+  if(![...w.pawns,...shipCasketHumanReferences277(w)].some(q=>q.visitor?.group===v.group))w.visitors!.groups=w.visitors!.groups.filter(g=>g.id!==v.group||g.carrierIds390?.length);
   for(const q of w.pawns)if(q.trade?.traderId===p.id){delete q.trade;q.path=[];if(q.state==='moving'&&q.moveCooldown===0)q.state='idle';}
   log(w,`${p.name} quitte la carte avec ses possessions restantes.`);return true;
 }

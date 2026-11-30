@@ -1,6 +1,8 @@
 import {isIedSchema357,isShellItem357} from './ied-traps-357.ts';
 import {isCoreStartingApparel256} from './starting-gear-256.ts';
 import {animalContentsOwner256} from './animal-local-contents-256.ts';
+import { CARRIER_SPECIES_390 } from './visitor-carriers-390.ts';
+import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import { roundTradeSilver } from './trade-prices.ts';
 import {groupCaravanPileMass256} from './group-caravan-mass-256.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
@@ -29,7 +31,13 @@ export function validTradeInventoryCustody(w:World,pile:MaterialPile,version:num
       &&(['survival-meal','silver','medicine','component','cloth','muffalo-wool'].includes(pile.item)||version>=250&&pile.item==='pemmican'||version>=253&&(pile.item==='wood'||pile.item==='steel')||version>=256&&(pile.item==='berries'||pile.item==='agave-fruit'));
     const animal=version>=256?animalContentsOwner256(w,('pawnId'in pile.owner?pile.owner.pawnId:-1)):undefined;
     const prospectiveInventory=version>=256&&(animal!==undefined||!!p&&!Object.hasOwn(p,'mechKind')&&p.health?.body===undefined)&&groupCaravanPileMass256(pile,true,version)!==undefined;
-    return !(!p?.visitor&&!scoutRation&&!commercialInventory&&!groupInventory&&!prospectiveInventory||pile.kind==='corpse'||pile.kind==='mech-corpse'||pile.kind==='unfinished');
+    // Local merchant inventories can contain wares outside the player's
+    // caravan freight catalogue. The same pack species can hold its original
+    // inventory after a failed ground deposit, including through its corpse.
+    const species=animal?.kind==='animal'?animal.animal.species:animal?.pile.corpse?.species;
+    const packWares=version>=390&&species!==undefined&&(CARRIER_SPECIES_390 as readonly string[]).includes(species)
+      &&tradeCatalogueEntry(pile.item)!==undefined;
+    return !(!p?.visitor&&!scoutRation&&!commercialInventory&&!groupInventory&&!prospectiveInventory&&!packWares||pile.kind==='corpse'||pile.kind==='mech-corpse'||pile.kind==='unfinished');
 }
 export function validateTrade(w:World,version:number):string[] {
   const errors:string[]=[],claimed=new Set<number>();

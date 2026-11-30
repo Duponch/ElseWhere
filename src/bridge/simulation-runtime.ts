@@ -10,6 +10,7 @@ import {invalidateResourceJournal} from '../sim/resource-mutation-journal';
 import {invalidateFullRetained379} from './resident-full-retained-379';
 import {markPileIdentityUnknownWrite} from '../sim/pile-identity-directory';
 import {invalidateStaticStructurePublication379} from './static-structure-publication-379';
+import {campaignLetters352,dueChoiceLetter390,nextChoiceDeadline390} from '../sim/letters-352';
 import {effectiveCore297} from '../sim/core-phase-297';
 import {FixedCoreClock297} from './fixed-core-clock-297';
 import {CorePhasePublisher297} from './core-phase-publisher-297';
@@ -590,7 +591,7 @@ scope.onmessage = ({ data: request }: MessageEvent<Request|ShipRuntimeRequest298
       if(world&&(pendingCaravan261(world)||pendingWorldEntry263(world))&&request.speed!==0)throw Error('La rencontre réelle conserve la simulation en pause jusqu’à sa décision.');
       const requestedSpeed=urgentThreats.requestedSpeed(request.speed,request.options,beforeAdvance);
       cancelUnplayedSimulation(now);
-      speed=requestedSpeed;
+      speed=requestedSpeed&&world&&dueChoiceLetter390(world)?0:requestedSpeed;
       if(request.speed===0&&neutralResume261&&neutralResume261.root===world)neutralResume261.speed=0;
     } else {
       if (!world) throw new Error('La simulation ne répond pas encore.');
@@ -701,8 +702,9 @@ function runCoreTask297(now:number):void {
  for(const row of result.maps){const effects=row.observerEffects297;if(!effects||typeof effects.threatsChanged!=='boolean'||typeof effects.audioChanged!=='boolean'||typeof row.requiresHardFull297!=='boolean'||!Array.isArray(row.strikeAudio297)||!Array.isArray(row.shotAudio297))throw Error('Missing causal Core observer receipt');}
  // Schema 352: a letter written during any Core phase is read at once (O(1)).
  const threatsChanged=result.localTickCompleted||result.maps.some(row=>row.observerEffects297.threatsChanged)||urgentThreats.lettersChanged(world);
- const encounter=pendingCaravan261(world),entry=pendingWorldEntry263(world),threatPaused=threatsChanged&&urgentThreats.capture(world,threatPauseMode),paused=!!encounter||!!entry||threatPaused;
- if(threatPaused){speed=0;resetSimulationClock(now);}if(encounter)holdEncounterPause261(now);if(entry)holdWorldEntry263(now);
+ const encounter=pendingCaravan261(world),entry=pendingWorldEntry263(world),threatPaused=threatsChanged&&urgentThreats.capture(world,threatPauseMode);
+ const choicePaused=!!dueChoiceLetter390(world),paused=!!encounter||!!entry||threatPaused||choicePaused;
+ if(threatPaused||choicePaused){speed=0;resetSimulationClock(now);}if(encounter)holdEncounterPause261(now);if(entry)holdWorldEntry263(now);
  presentationScope297=true;presentationMemo297=undefined;physicalMemo297=undefined;
  try{
  const visible=physicalVisibleWorld297();
@@ -756,6 +758,17 @@ function playDevTicks(ticks:number):void {
   if(!world)return;
   for(let left=ticks;left>0;){
     const n=Math.min(left,250);
+    if(world.schemaVersion>=390){
+      const due=nextChoiceDeadline390(campaignLetters352(world as World));
+      if(due&&Number.isFinite(due.core)){
+        const until=due.core-effectiveCore297(world);
+        if(until>=0&&until<n*10){
+          urgentThreats.prepareMaps(world);
+          ownedTerrain(()=>{for(let i=0;i<until;i++)advanceWorldCore297(world!,undefined,caravans);});
+          speed=0;break;
+        }
+      }
+    }
     urgentThreats.prepareMaps(world);
     ownedTerrain(()=>stepWorld(world!,n,undefined,caravans));left-=n;
     if(urgentThreats.capture(world,threatPauseMode)){speed=0;break;}

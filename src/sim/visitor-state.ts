@@ -3,7 +3,7 @@ import { TICKS_PER_DAY,type Cell,type MaterialPile,type Pawn } from './types.ts'
 export type VisitorPhase='arriving'|'staying'|'leaving';
 export type VisitorKind='traveler'|'visitor';
 export type VisitorAgendaKind=VisitorKind|'exotic'|'caravan';
-export interface VisitorState {group:number;role:'traveler'|'visitor'|'trader';merchantKind?:'exotic';phase:VisitorPhase;goal:Cell|null;personalFoodIds:number[];medicalGuestAt?:number;wanderUntilCore389?:number;defenseRetryCore389?:number}
+export interface VisitorState {dig390?:import('./visitor-digging-390.ts').VisitorDig390;group:number;role:'traveler'|'visitor'|'trader';merchantKind?:'exotic';phase:VisitorPhase;goal:Cell|null;personalFoodIds:number[];medicalGuestAt?:number;wanderUntilCore389?:number;defenseRetryCore389?:number}
 export interface VisitorLord389 {
   exit?:Cell;
   duty?:'defend-arrival'|'take-wounded'|'exit-fighting';
@@ -13,6 +13,9 @@ export interface VisitorLord389 {
 }
 export interface VisitorGroup {id:number;kind:VisitorKind;members:number[];entry:Cell;spot:Cell;phase:VisitorPhase;startedAt:number;arrivedAt:number|null;durationCore:number;hostile:boolean;reason?:'timeout'|'danger'|'hostile'|'blocked';
   lord389?:VisitorLord389;
+  carrierIds390?:number[];
+  carrierLosses390?:number;
+  digExit390?:true;
   /** Schema 332: a Core trader caravan (kind visitor), never added to an older group. */
   caravan332?:import('./trader-caravans-332.ts').TraderCaravan332}
 /** Frozen departure evidence, not a simulated world population. */
@@ -21,7 +24,8 @@ export interface VisitorAgenda {rng:number;cycle:number;last:number;pending:numb
 interface VisitorOwner {adoptedAt:number;rng:number;serial:number;groups:VisitorGroup[];departed:VisitorDeparture[]}
 export interface HomeVisitorCalendar extends VisitorOwner {profile:'cassandra-visitors-v1';introAt:number|null;traveler:VisitorAgenda;visitor:VisitorAgenda;exotic?:VisitorAgenda;
   /** Schema 332: Cassandra TraderCaravanArrival opportunities (5 a year from day 5, 6 days apart). */
-  caravan332?:VisitorAgenda}
+  caravan332?:VisitorAgenda;
+  carrierDepartures390?:import('./visitor-carriers-390.ts').CarrierDeparture390[]}
 /** Created only by an actual TempMap arrival. The RNG is a receipt of that
  * admission, never a second incident stream. No home opportunity is installed. */
 export interface TempTravelerCalendar261 extends VisitorOwner {profile:'temp-travelers261-v1';introAt?:never;traveler?:never;visitor?:never;exotic?:never;caravan332?:never}

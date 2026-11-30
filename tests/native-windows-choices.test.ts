@@ -79,6 +79,10 @@ describe('letters with an actual decision',()=>{
   expect(dialog.forcePause).toBe(true);expect(dialog.closeOnCancel).toBe(false);
   await dialog.actions!.find(control=>control.id==='letter-postpone')!.onActivate();
   expect(actions.close).toHaveBeenCalledOnce();expect(actions.dismiss).not.toHaveBeenCalled();
+  world.tick=quest.expiresAt-1;
+  const final=buildNativeLetterDialog(letter,world.tick,true,false,actions,9);
+  expect(final.actions!.find(action=>action.id==='letter-postpone')?.disabled).toBe(true);
+  expect(decisionLetterCommand(letter,world,true)).not.toBeNull();
   world.tick=quest.expiresAt;advanceQuests(world);
   expect(quest.status).toBe('expired');expect(letter.offer).toMatchObject({outcome:'expired'});
   expect(world.letters352!.stack).not.toContain(letter.id);

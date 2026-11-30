@@ -1,3 +1,4 @@
+import { caravanTradeHolders390 } from './visitor-carriers-390.ts';
 import { storageCells } from './shelf-storage.ts';
 import { tradeImprovement } from './trade-negotiator.ts';
 import { tradePriceInspirationOffset360 } from './inspirations-360.ts';
@@ -16,14 +17,17 @@ import type { TradeLine } from './trade-state.ts';
 export interface TradeGood { pile:MaterialPile; side:'buy'|'sell'; available:number; unitPrice:number; refusal?:string }
 export interface PackedTradeGood { packed:PackedFurniture; side:'buy'|'sell'; available:1; unitPrice:number }
 
-export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:PackedTradeGood[];silver:MaterialPile[];merchantSilver:MaterialPile[]} {
+export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:PackedTradeGood[];silver:MaterialPile[];merchantSilver:MaterialPile[];carriers?:Set<number>} {
   const improvement=tradeImprovement(p,tradePriceInspirationOffset360(p)),goods:TradeGood[]=[],artGoods:PackedTradeGood[]=[],silver:MaterialPile[]=[],merchantSilver:MaterialPile[]=[];
   const home=new Set(w.home??[]),zones=new Set(storageCells(w).map(z=>z.z*w.width+z.x));
   let reach:ReturnType<typeof reachableCells>|undefined;
   // Schema 332: a caravan trader deals in its own Core kind's goods.
-  const caravan=t.visitor?.role==='trader'?w.visitors?.groups.find(g=>g.id===t.visitor!.group)?.caravan332:undefined,deals=caravan?caravanDealsIn332(caravan.traderKind,w.schemaVersion):undefined;
+  const group=t.visitor?.role==='trader'?w.visitors?.groups.find(g=>g.id===t.visitor!.group):undefined;
+  const holders=group?.carrierIds390?.length?caravanTradeHolders390(w,t,group):undefined,carriers=holders?new Set<number>():undefined;
+  const caravan=group?.caravan332,deals=caravan?caravanDealsIn332(caravan.traderKind,w.schemaVersion):undefined;
   for(const pile of w.piles) {
-    const held=pile.owner.type==='inventory'&&pile.owner.pawnId===t.id&&!t.visitor?.personalFoodIds.includes(pile.id);
+    const held=pile.owner.type==='inventory'&&(pile.owner.pawnId===t.id?!t.visitor?.personalFoodIds.includes(pile.id):holders?.has(pile.owner.pawnId)===true);
+    if(held&&pile.owner.type==='inventory'&&pile.owner.pawnId!==t.id)carriers?.add(pile.owner.pawnId);
     const o=pile.owner,colonial=o.type==='ground'&&(home.has(o.z*w.width+o.x)||zones.has(o.z*w.width+o.x));
     if(!held&&!colonial)continue;
     const available=held?pile.quantity:Math.max(0,pile.quantity-reservedSource(w,pile.id));
@@ -39,7 +43,8 @@ export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:Pa
   for(const packed of w.packed) {
     const b=packed.building,o=packed.owner;
     if(!isSculptureKind(b.kind)||!b.art)continue;
-    const held=o.type==='inventory'&&o.pawnId===t.id;
+    const held=o.type==='inventory'&&(o.pawnId===t.id||holders?.has(o.pawnId)===true);
+    if(held&&o.pawnId!==t.id)carriers?.add(o.pawnId);
     const colonial=o.type==='ground'&&(home.has(o.z*w.width+o.x)||zones.has(o.z*w.width+o.x));
     if(!held&&!colonial||reservedSource(w,b.id)>0||w.jobs.some(j=>j.furniture?.structureId===b.id))continue;
     if(colonial&&o.type==='ground'&&!adjacent(t,o)){
@@ -49,7 +54,7 @@ export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:Pa
     const side=held?'buy':'sell',unitPrice=sculptureTradeUnitPrice(structureRoomMarketValue(b),side,improvement);
     if(unitPrice!==undefined)artGoods.push({packed,side,available:1,unitPrice});
   }
-  return {goods,artGoods,silver,merchantSilver};
+  return {goods,artGoods,silver,merchantSilver,...carriers?{carriers}:{}};
 }
 export const roundTradeBalance=(n:number):number=>{const low=Math.floor(n);return n-low===.5?low+Math.abs(low%2):Math.round(n);};
 export function quoteTrade(w:World,pawnId:number,traderId:number,lines:TradeLine[]) {
@@ -80,8 +85,8 @@ export function quoteTrade(w:World,pawnId:number,traderId:number,lines:TradeLine
   const forgone=Math.max(0,-net-merchantSilver),paid=Math.max(net,-merchantSilver);
   // Only the participating quantities, condition, capacity-derived prices and
   // available currency form the quote. Unrelated ticks do not stale a basket.
-  const signature=JSON.stringify([pawnId,traderId,t.visitor?.group,selected.map(({good:g,quantity})=>[g.pile.id,g.pile.item,g.available,quantity,g.unitPrice,g.pile.weapon,g.pile.apparel,g.pile.damage]),
+  const signature=JSON.stringify([pawnId,traderId,t.visitor?.group,selected.map(({good:g,quantity})=>[g.pile.id,g.pile.item,g.available,quantity,g.unitPrice,g.pile.weapon,g.pile.apparel,g.pile.damage,g.pile.owner]),
     selectedArt.map(({good:g,quantity})=>{const b=g.packed.building;return [b.id,b.kind,b.material,b.quality,b.damage??0,b.art?.authorId,b.art?.createdAt,g.packed.owner,quantity,g.unitPrice];}),
-    stock.silver.map(s=>[s.id,s.quantity]),stock.merchantSilver.map(s=>[s.id,s.quantity]),net,forgone]);
+    stock.silver.map(s=>[s.id,s.quantity]),stock.merchantSilver.map(s=>[s.id,s.quantity,s.owner]),net,forgone]);
   return {ok:true as const,p,t,stock,selected,selectedArt,net,paid,forgone,signature};
 }

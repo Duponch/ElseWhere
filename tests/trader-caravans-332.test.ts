@@ -166,7 +166,12 @@ test('a caravan arrives, trades through the visitor trade, reloads mid-visit and
   expect(applyCommand(w,{type:'area',action:'home',from:{x:0,z:0},to:{x:w.width-1,z:w.height-1}}).ok).toBe(true);
   addMaterial(w,'silver',500,{type:'ground',...freeCell(w,negotiator)},'silver');
   addMaterial(w,'component',4,{type:'ground',...freeCell(w,negotiator)},'component');
-  const caravanSilver=total(w.piles.filter(p=>p.owner.type==='inventory'&&p.owner.pawnId===trader.id),'silver');
+  const carriers=new Set(group!.carrierIds390);
+  const ownedStock=()=>w.piles.filter(p=>p.owner.type==='inventory'&&carriers.has(p.owner.pawnId));
+  expect(carriers.size).toBe(Math.ceil(ownedStock().length/8));
+  expect(carriers.size).toBeGreaterThan(0);
+  expect(w.piles.filter(p=>p.owner.type==='inventory'&&p.owner.pawnId===trader.id).map(p=>p.id)).toEqual(trader.visitor!.personalFoodIds);
+  const caravanSilver=total(ownedStock(),'silver');
   expect(applyCommand(w,{type:'order-trade',pawnId:negotiator.id,traderId:trader.id}).ok).toBe(true);
   for(let i=0;i<3000&&!tradingAtContact(w,negotiator,trader);i++)stepWorld(w);
   expect(tradingAtContact(w,negotiator,trader)).toBe(true);
@@ -178,7 +183,7 @@ test('a caravan arrives, trades through the visitor trade, reloads mid-visit and
   expect(quote.ok).toBe(true);if(!quote.ok)throw Error(quote.reason);
   expect(applyCommand(w,{type:'trade-execute',pawnId:negotiator.id,traderId:trader.id,lines,quote:quote.signature,acceptShortfall:true}).ok).toBe(true);
   for(const i of watched)expect(total(w.piles,i)).toBe(before[i]);
-  expect(total(w.piles.filter(p=>p.owner.type==='inventory'&&p.owner.pawnId===trader.id),'component')).toBeGreaterThanOrEqual(2);
+  expect(total(ownedStock(),'component')).toBeGreaterThanOrEqual(2);
   expect(validateWorld(w)).toEqual([]);
 
   // Mid-visit save: strictly equal after reload.
@@ -188,14 +193,22 @@ test('a caravan arrives, trades through the visitor trade, reloads mid-visit and
   // Silver of the colony (ground or colonists) plus the caravan's is conserved;
   // other visitors who may come meanwhile carry their own.
   const ownSilver=(owner:MaterialPile['owner'])=>owner.type==='ground'||'pawnId' in owner&&(caravanIds.has(owner.pawnId)||!!w.pawns.find(q=>q.id===owner.pawnId&&!q.visitor));
-  const caravanIds=new Set(members.map(p=>p.id)),silverNow=()=>total(w.piles.filter(p=>ownSilver(p.owner)),'silver');
+  const caravanIds=new Set([...members.map(p=>p.id),...carriers]),silverNow=()=>total(w.piles.filter(p=>ownSilver(p.owner)),'silver');
   expect(silverNow()).toBe(500+caravanSilver);
   const id=group!.id,startSilver=silverNow();
-  for(let i=0;i<20000&&calendar(w).groups.some(g=>g.id===id);i++)stepWorld(w);
+  // Prepared late halt: exercise the real transition at its boundary and
+  // the physical exit without playing several hours of unrelated work.
+  for(let i=0;i<1500&&group!.phase==='arriving';i++)stepWorld(w);
+  expect(group!.phase).toBe('staying');
+  group!.arrivedAt=w.tick-Math.floor(group!.durationCore/10);
+  group!.startedAt=Math.min(group!.startedAt,group!.arrivedAt);
+  for(let i=0;i<1500&&calendar(w).groups.some(g=>g.id===id);i++)stepWorld(w);
   expect(calendar(w).groups.some(g=>g.id===id)).toBe(false);
   const gone=calendar(w).departed.filter(d=>d.group===id);
   expect(gone.length).toBe(members.length);
-  const leftWith=gone.flatMap(d=>d.items);
+  const animals=calendar(w).carrierDepartures390!.filter(d=>d.group===id);
+  expect(new Set(animals.map(d=>d.animalId))).toEqual(carriers);
+  const leftWith=[...gone.flatMap(d=>d.items),...animals.flatMap(d=>d.items)];
   expect(silverNow()+total(leftWith,'silver')).toBe(startSilver);
   expect(total(leftWith.filter(p=>p.owner.type==='inventory'),'component')).toBeGreaterThanOrEqual(2);
   expect(w.events.some(e=>e.message.includes('La caravane commerciale'))).toBe(true);

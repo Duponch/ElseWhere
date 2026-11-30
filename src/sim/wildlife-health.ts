@@ -1,3 +1,4 @@
+import { detachCarrier390 } from './visitor-carriers-390.ts';
 import {markActorMotionSource297} from './actor-motion-source-297.ts';
 import {scariaRotChance347} from './game-profile.ts';
 import {animalDeathLetter352} from './letter-producers-352.ts';
@@ -14,7 +15,7 @@ import {commitToxicDeath256,cancelToxicVomit256} from './toxic-buildup-256.ts';
 import {toxicFalloutDue294,toxicFalloutExposure294,type ToxicFalloutExposure294} from './toxic-fallout-dose-294.ts';
 import {localAnimalConditionFrontier256} from './animal-condition-medical-frontier-256.ts';
 import {cancelCryptosleepVomit256} from './cryptosleep-sickness-256.ts';
-import {dropAnimalContentsOnDeath256,cancelAnimalLocalGroupIntents256} from './animal-local-contents-256.ts';
+import {dropAnimalContentsOnDeath256,dropAnimalInventory256,cancelAnimalLocalGroupIntents256} from './animal-local-contents-256.ts';
 import {beginDuckFlyExit256} from './duck-flyer-runtime-256.ts';
 import {planAnimalDeathExplosion256,isExplosiveAnimal256,requireAnimalDeathCapacity256} from './animal-death-explosion-v256.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
@@ -57,6 +58,10 @@ export function reconcileAnimalHealth(w:World,a:WildAnimal):void {
     if(status==='dead'||!a.manhunter?.permanent261)recoverAnimalManhunter(w,a);else{delete a.manhunter.targetId;delete a.manhunter.door;}
     delete a.confusion;if(a.wander)delete a.wander.job;
     const changed=a.state!==status;
+    if(changed&&a.traderCarrier390){
+      if(status==='downed')dropAnimalInventory256(w,a);
+      detachCarrier390(w,a,true);
+    }
     a.state=status;a.path=[];delete a.exitFlight;delete a.meal;delete a.flee;delete a.threat;delete a.retaliation;delete a.strike;delete a.stun;delete a.exiting;delete a.eggLay;delete a.predation;if(!a.manhunter?.permanent261||status==='dead')delete a.manhunter;
     // Keep a captured edge. Presentation finishes its continuous falling path.
     if(changed){w.events.push({tick:w.tick,type:'need',message:`${animalSpecies(a.species).label} ${a.id} ${status==='dead'?'est mort':'est à terre'}.`});if(w.events.length>80)w.events.splice(0,w.events.length-80);}

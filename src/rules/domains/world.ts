@@ -112,7 +112,7 @@ export const TRADE_DOMAIN: RuleDomain = {
         code('orbital', 'Vaisseaux en orbite', ORBITAL_SHIP_LIMIT, sim('orbital-state.ts', 'ORBITAL_SHIP_LIMIT')),
       ],
       tables: [table('caravanes', 'Caravanes marchandes', ['Caravane', 'Famille'], Object.values(CARAVAN_TRADER_KINDS_332).map(k => [k.label, k.family]), sim('trader-caravans-332.ts', 'CARAVAN_TRADER_KINDS_332'))],
-      fidelity: 'core', fidelityNote: 'Le marchand porte lui-même ses marchandises (adaptation).', notes: ['docs/gameplay/trader-caravans-v332.md', 'docs/gameplay/orbital-trade-v281.md'], related: ['prix'],
+      fidelity: 'core', fidelityNote: 'Les animaux de bât transportent les marchandises vendues par la caravane.', notes: ['docs/gameplay/trader-caravans-v332.md', 'docs/gameplay/orbital-trade-v281.md'], related: ['prix'],
     }),
     rule(T, {
       id: 'caravanes', title: 'Caravanes du joueur',
