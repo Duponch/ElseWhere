@@ -7,6 +7,7 @@ import {validateHydroponics} from '../src/sim/farming-save.ts';
 import {HYDROPONICS_RESEARCH_COST} from '../src/sim/research.ts';
 import {footprintCells} from '../src/sim/definitions.ts';
 import {newPowerState} from '../src/sim/power-rules.ts';
+import {stepWorld} from '../src/sim/engine.ts';
 import type {Resource,Structure,World} from '../src/sim/types.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 
@@ -55,7 +56,7 @@ test('raw identities read every collection before owner IDs, including getter-tr
     for(const [index,key] of keys.entries()){
       const owner={get id(){trace.push('id:'+key);if(key==='pawns'){
         if(throws)throw Error('owner id');collections.set('resources',[{id:99}]);
-      }return index+1;}};
+      }return index+1;},...(key==='structures'?{shelf:{cells:[80,81]}}:{})};
       const owners=[owner];Object.defineProperty(owners,Symbol.iterator,{get(){trace.push('iterate:'+key);return function*(){yield owner;};}});
       collections.set(key,owners);
       Object.defineProperty(w,key,{configurable:true,get(){trace.push('collection:'+key);return collections.get(key);}});
@@ -63,8 +64,8 @@ test('raw identities read every collection before owner IDs, including getter-tr
     return {w,trace};
   }
   const {w,trace}=observed(),ids=new ValidationIdentityContext(w).hydro(w);
-  expect(trace).toEqual([...keys.map(key=>'collection:'+key),...keys.flatMap(key=>['iterate:'+key,'id:'+key])]);
-  expect(ids.has(2)).toBe(true);expect(ids.has(99)).toBe(false);
+  expect(trace).toEqual([...keys.map(key=>'collection:'+key),...keys.flatMap(key=>['iterate:'+key,'id:'+key]),'iterate:structures']);
+  expect(ids.has(2)).toBe(true);expect(ids.has(80)).toBe(true);expect(ids.has(81)).toBe(true);expect(ids.has(99)).toBe(false);
   const ownedWorld=deconstructionCamp(0,16),privateContext=new ValidationIdentityContext(ownedWorld,createOwnedValidationGeometry(ownedWorld).resourceFacts);
   for(const context of [undefined,privateContext]){
     const current=observed(true),rawContext=context??new ValidationIdentityContext(current.w);
@@ -125,18 +126,32 @@ test('query decoder keeps first refusal motif, raw malformed outcomes and atomic
   expect(oldOwned).toEqual(frozen);
 });
 
-test('inherited resources and growth-only deltas revalidate clocks in each fresh query context',()=>{
+test('growth-only and inherited resources agree across publications, preserving both clock guards',()=>{
   const w=deconstructionCamp(0,16);w.resources=[{id:w.nextId++,kind:'rice',x:2,z:2,amount:6,growth:.5,growthTick:0,growthLight:'dark'}];
   const encoder=new SnapshotEncoder(),raw=new SnapshotDecoder(),owned=new QueryDecoder();
   const first=structuredClone(encoder.encode(w,0,6)),initial=owned.adopt(structuredClone(first));
   expect(initial).toEqual(raw.adopt(structuredClone(first)));expect(initial.status).toBe('applied');
-  w.tick=1;w.resources[0]!.growth=.6;w.resources[0]!.growthTick=1;
+  const earlier=structuredClone(encoder.encode(w,0,6));
+  if(earlier.kind!=='delta')throw Error('Earlier unchanged delta');
+  const earlierAdoption=owned.adopt(structuredClone(earlier));
+  expect(earlierAdoption).toEqual(raw.adopt(structuredClone(earlier)));expect(earlierAdoption.status).toBe('applied');
+  stepWorld(w);Object.assign(w.resources[0]!,{growth:.6,growthTick:w.tick,growthLight:'dark'});
   const growth=structuredClone(encoder.encode(w,0,6));if(growth.kind!=='delta')throw Error('growth delta');
   const updated=owned.adopt(structuredClone(growth));expect(updated).toEqual(raw.adopt(structuredClone(growth)));expect(updated.status).toBe('applied');
   const inherited=structuredClone(encoder.encode(w,0,6));if(inherited.kind!=='delta')throw Error('inherited delta');
-  inherited.world.tick=0;
+  const clean=structuredClone(inherited);
+  inherited.world=earlier.world;
   const refusal=owned.adopt(structuredClone(inherited));expect(refusal).toEqual(raw.adopt(structuredClone(inherited)));
-  expect(refusal).toEqual({status:'resync',reason:'État végétal ou identité commerciale invalide.'});
-  const clean={...structuredClone(inherited),world:{...inherited.world,tick:1}};
+  if(refusal.status!=='resync')throw Error('Expected the rewound publication to be refused');
+  expect(refusal,refusal.reason).toEqual({status:'resync',reason:'Signal et historique du réacteur stellaire invalides.'});
+  // A new checkpoint has no predecessor clock guard. Inserting the same
+  // published plant into that earlier body must still fail plant validation.
+  if(first.kind!=='checkpoint'||updated.status!=='applied')throw Error('Expected both valid resource witnesses');
+  expect(updated.world.resources[0]).toMatchObject({growth:.6,growthTick:1,growthLight:'dark'});
+  const futurePlant=structuredClone(first);
+  futurePlant.world.resources=structuredClone(updated.world.resources);
+  const plantRefusal=new QueryDecoder().adopt(structuredClone(futurePlant));
+  expect(plantRefusal).toEqual(new SnapshotDecoder().adopt(futurePlant));
+  expect(plantRefusal).toEqual({status:'resync',reason:'État végétal ou identité commerciale invalide.'});
   const recovered=owned.adopt(structuredClone(clean));expect(recovered).toEqual(raw.adopt(structuredClone(clean)));expect(recovered.status).toBe('applied');
 });
