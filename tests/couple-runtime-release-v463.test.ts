@@ -6,12 +6,14 @@ import {claimLocalActorBed256} from '../src/sim/actor-bed-local-256.ts';
 import {HUMAN_YEAR_TICKS} from '../src/sim/human-age.ts';
 import {COMPLEX_FURNITURE_RESEARCH_COST} from '../src/sim/research.ts';
 import {createDeteriorationState} from '../src/sim/deterioration-content.ts';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297.ts';
 import {stepWorld} from '../src/sim/engine.ts';
 import {pawnBody} from '../src/sim/health-rules.ts';
 import {medicalPain} from '../src/sim/injury-state.ts';
 import {relationshipIndex} from '../src/sim/relationship-runtime.ts';
 import {knownRomanceChanceFactor,romanceAgeFactor} from '../src/sim/relationship-state.ts';
 import {opinionOf} from '../src/sim/social-state.ts';
+import {romanceTraitFactor361} from '../src/sim/trait-opinions-361.ts';
 import {coupleBiologicalYears285,coupleCooldownCore285,coupleDurationCore285,coupleHourlyChance285,coupleMtbHours285} from '../src/sim/couple-rules-285.ts';
 import {coupleClockDraft285,coupleNormal285,coupleOpportunityRoll285,coupleRandom285} from '../src/sim/couple-random-285.ts';
 import {tryCoupleOpportunity285,processCouple285,reconcileCouple285} from '../src/sim/couple-runtime-285.ts';
@@ -29,7 +31,8 @@ function prepared(positive=true){
  w.research={project:null,points:0,complexFurniture:{points:COMPLEX_FURNITURE_RESEARCH_COST,completedAt:w.tick}};
  w.relationships={links:[{kind:'lover',aId:Math.min(a.id,b.id),bId:Math.max(a.id,b.id),recordedAt:w.tick-1}]};
  for(const [p,slot]of [[a,0],[b,1]]as const){
-  delete p.nativeHuman;delete p.health;delete p.social;delete p.mental;delete p.medicalSleep;delete p.traits;
+  delete p.nativeHuman;delete p.health;delete p.social;delete p.mental;delete p.medicalSleep;
+  p.traits=['bisexual']; // Declared compatible adults, regardless of their generated appearances.
   p.age={biologicalTicks:30*HUMAN_YEAR_TICKS,chronologicalTicks:30*HUMAN_YEAR_TICKS};
   claimLocalActorBed256(w,p,bed,slot);
   Object.assign(p,bedSlotCell(bed,slot),{state:'sleeping',need:null,jobId:null,haul:null,cooking:null,path:[],moveCooldown:0,motion:null,hunger:100,rest:50});
@@ -38,7 +41,7 @@ function prepared(positive=true){
  const index=relationshipIndex(w),aAge=coupleBiologicalYears285(a)!,bAge=coupleBiologicalYears285(b)!;
  const person=(p:Pawn,q:Pawn,age:number,qAge:number)=>({ageYears:age,pain:p.health?medicalPain(p.health):0,
   consciousness:pawnBody(p).capacities.consciousness,opinion:opinionOf(p,q.id,w.tick,w),
-  attraction:romanceAgeFactor(age,qAge)*knownRomanceChanceFactor(index,p.id,q.id)});
+  attraction:romanceAgeFactor(age,qAge)*knownRomanceChanceFactor(index,p.id,q.id)*romanceTraitFactor361(w,p,q)});
  const mtb=coupleMtbHours285(person(a,b,aAge,bAge),person(b,a,bAge,aAge));if(mtb===undefined||!Number.isFinite(mtb))throw Error('Prepared real pair has no finite MTB');
  const chance=coupleHourlyChance285(mtb),initial=w.tick;let found=false;
  for(let n=0;n<2000;n++){
@@ -47,6 +50,7 @@ function prepared(positive=true){
  }
  if(!found)throw Error('No deterministic check date found in the declared bound');
  // This is the explicitly prepared initial date, not played elapsed time.
+ w.corePathBudget297=newCorePathBudget297(w.tick);
  w.deterioration=createDeteriorationState(w.seed,w.tick);
  for(const p of [a,b])p.need={kind:'sleep',phase:'sleep',bedId:bed.id,target:{x:p.x,z:p.z},roomRest:{nextAt:w.tick+750,applied:false}};
  return {w,a,b,bed,chance};
