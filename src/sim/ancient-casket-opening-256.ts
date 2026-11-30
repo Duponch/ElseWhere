@@ -5,6 +5,7 @@ export {validAncientOpening256,validAncientOpeningField256} from './ancient-cask
 import {allowedAreaReason} from './allowed-area-state.ts';
 import {planCommandDrops,releaseWork} from './work-release.ts';
 import {clearQueuedOrders} from './player-orders.ts';
+import {releaseDraftForOrder346} from './drafted-orders-346.ts';
 import {ANCIENT_CASKET_OPEN_CORE_256,validAncientOpeningField256,ancientCasketInteraction256,ancientCasketHasContents256,isAncientCasket256,type AncientCasket256,type AncientCasketPawn256,type AncientCasketCommand256,type AncientCasketOpening256} from './ancient-casket-state-256.ts';
 import {planAncientCasketRelease256} from './ancient-casket-release-256.ts';
 import type {NeedContext} from './needs.ts';
@@ -13,7 +14,7 @@ const get=(w:World,id:number)=>w.structures.find(s=>s.id===id&&isAncientCasket25
 const fail=(reason:string):CommandResult=>({ok:false,reason});
 export function releaseAncientCasketOpening256(p:Pawn):void {delete (p as AncientCasketPawn256).openCasket;}
 export function reconcileAncientCasketOpening256(w:World,p:Pawn):void {
- const t=p.openCasket;if(!t)return;const target=get(w,t.casketId);if(capable(p)&&target&&ancientCasketHasContents256(target.casket))return;
+ const t=p.openCasket;if(!t)return;const target=get(w,t.casketId);if(capable(p,w.schemaVersion)&&target&&ancientCasketHasContents256(target.casket))return;
  delete p.openCasket;p.path=[];p.planCooldown=0;if(p.moveCooldown===0&&(p.motion?.end??0)<=w.tick&&['working','moving'].includes(p.state))p.state='idle';
 }
 /** One confirmed local interval only. Calling twice at the same tick, a pause,
@@ -29,7 +30,7 @@ export function applyAncientCasketOpen256(w:World,c:AncientCasketCommand256):Com
  const intent=ancientCasketOpenIntent256(w,c);if(!intent.ok)return fail(intent.reason);
  const {pawn:p,target,path}=intent;
  const drops=planCommandDrops(w,{type:'clear-orders',pawnId:p.id});if(!drops||!releaseWork(w,p,drops))return fail('La cargaison doit pouvoir être déposée avant l’ouverture.');
- clearQueuedOrders(w,p);delete p.priorityWork;releaseAncientCasketOpening256(p);
+ clearQueuedOrders(w,p);delete p.priorityWork;releaseAncientCasketOpening256(p);releaseDraftForOrder346(w,p);
  (p as AncientCasketPawn256).openCasket={casketId:target.id,phase:'approach',progressCore:0,lastWorkedAt:w.tick};
  p.path=path;p.state=path.length?'moving':'working';p.planCooldown=0;return {ok:true};
 }
@@ -37,7 +38,7 @@ export function applyAncientCasketOpen256(w:World,c:AncientCasketCommand256):Com
 export function processAncientCasketOpening256(w:World,p:Pawn,context:NeedContext):boolean {
  const task=(p as AncientCasketPawn256).openCasket;if(!task)return false;
  const target=get(w,task.casketId),cancel=()=>{releaseAncientCasketOpening256(p);p.path=[];p.planCooldown=0;if(p.state==='working')p.state='idle';};
- if(!target||!capable(p)||ancientCasketClaim256(w,target.id,p.id)||!ancientCasketHasContents256(target.casket)){cancel();return false;}
+ if(!target||!capable(p,w.schemaVersion)||ancientCasketClaim256(w,target.id,p.id)||!ancientCasketHasContents256(target.casket)){cancel();return false;}
  const cell=ancientCasketInteraction256(target);if(allowedAreaReason(w,p,cell)||reservedServiceCells(w,p.id).has(cell.z*w.width+cell.x)){cancel();return false;}
  const contact=p.x===cell.x&&p.z===cell.z&&p.moveCooldown===0&&!(p.motion&&p.motion.end>w.tick);
  if(!contact){if(task.phase==='opening'){cancel();return false;}context.move(cell,true);return true;}
@@ -55,8 +56,10 @@ export function validateAncientOpeningOwners256(w:World):string[] {
  for(const pawn of w.pawns){if(!validAncientOpeningField256(pawn,w.schemaVersion,w.tick,w.nextId)){errors.push('Invalid or future actual casket opening task.');continue;}
   const task=(pawn as AncientCasketPawn256).openCasket;if(!task)continue;
   const target=get(w,task.casketId),cell=target?ancientCasketInteraction256(target):undefined;
-  if(!target||!capable(pawn)||!ancientCasketHasContents256(target.casket)||claimed.has(task.casketId)||!cell||allowedAreaReason(w,pawn,cell)||reservedServiceCells(w,pawn.id).has(cell.z*w.width+cell.x)||pawn.jobId!==null||pawn.haul||pawn.cooking||pawn.need||pawn.research||pawn.ward||pawn.feed||pawn.tend||pawn.surgery||pawn.rescue||pawn.animalRescue||pawn.animalHandling||pawn.animalCare||pawn.animalFeed||pawn.trade||pawn.orbitalTrade||pawn.deepWork||pawn.hunting||pawn.cleaning||pawn.firefighting||pawn.burial||pawn.equipmentTask||pawn.recreation.task||pawn.orders.active!==null||pawn.orders.queue.length||pawn.priorityWork)errors.push('Actual casket opening context/claim is invalid.');
+  const end=pawn.draft?pawn.path.at(-1):undefined;
+  if(!target||!capable(pawn,w.schemaVersion)||!ancientCasketHasContents256(target.casket)||claimed.has(task.casketId)||!cell||allowedAreaReason(w,pawn,cell)||reservedServiceCells(w,pawn.id).has(cell.z*w.width+cell.x)||pawn.jobId!==null||pawn.haul||pawn.cooking||pawn.need||pawn.research||pawn.ward||pawn.feed||pawn.tend||pawn.surgery||pawn.rescue||pawn.animalRescue||pawn.animalHandling||pawn.animalCare||pawn.animalFeed||pawn.trade||pawn.orbitalTrade||pawn.deepWork||pawn.hunting||pawn.cleaning||pawn.firefighting||pawn.burial||pawn.equipmentTask||pawn.recreation.task||pawn.orders.active!==null||pawn.orders.queue.length||pawn.priorityWork)errors.push('Actual casket opening context/claim is invalid.');
   else if(task.phase==='opening'&&(pawn.x!==cell.x||pawn.z!==cell.z||pawn.moveCooldown!==0||(pawn.motion?.end??0)>w.tick||pawn.path.length||pawn.state!=='working'))errors.push('Actual opening lost continuous settled contact.');
+  else if(end&&(end.x!==cell.x||end.z!==cell.z))errors.push('Drafted casket opening path does not reach its interaction cell.');
   claimed.add(task.casketId);
  }
  return errors;

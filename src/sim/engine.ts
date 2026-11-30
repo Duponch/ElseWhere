@@ -1639,7 +1639,14 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
         if(processDraftSleep(world,pawn,needsContext)||!pawn.draft)continue;
         pawn.draft.lastActiveTick=world.tick;processEquipment(world,pawn,needsContext);continue;
       }
-      if(pawn.draft){if(!processDraftSleep(world,pawn,needsContext)){if(advanceGeneralQueue378(world,pawn,direct=>applyLocalCommand(world,direct as LocalCommand)))continue;processDraft(world,pawn,getBlocked,budget,getLight);if(pawn.moveCooldown===0)retryInterruptedCargo(world,pawn);}continue;}
+      if(pawn.draft){
+        if(!processDraftSleep(world,pawn,needsContext)){
+          if(pawn.openCasket&&processAncientCasketOpening256(world,pawn,needsContext)){pawn.draft.lastActiveTick=world.tick;continue;}
+          if(advanceGeneralQueue378(world,pawn,direct=>applyLocalCommand(world,direct as LocalCommand)))continue;
+          processDraft(world,pawn,getBlocked,budget,getLight);if(pawn.moveCooldown===0)retryInterruptedCargo(world,pawn);
+        }
+        continue;
+      }
       if(pawn.firefighting&&processFirefighting(world,pawn,needsContext))continue;
       if(pawn.interruptedCargo){processNeeds(world,pawn,needsContext);continue;}
       if (leaveTransitCell(world,pawn,getBlocked,budget,getLight)) continue;

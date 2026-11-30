@@ -31,8 +31,8 @@ export function validateDrafting(world:World,onlyPawnIds?:ReadonlySet<number>):s
     const invalidEquipping=equipping&&(d.target!==null||d.queue.length>0||p.orders.queue.length>0||p.priorityWork!==undefined
       ||p.need!==null||p.melee||p.shooting||p.bombRefuge||p.heatRefuge||p.tactics||p.flee||p.burning
       ||p.transitExit||p.interruptedCargo);
-    const shipCasket=isSchema277OrLater(world.schemaVersion)&&!!p.shipCasketTask277;
-    const invalidShipCasket=shipCasket&&(d.target!==null||d.queue.length>0||p.orders.active!==null||p.orders.queue.length>0||p.priorityWork!==undefined||p.need!==null||p.bombRefuge||p.heatRefuge||p.tactics||p.flee||p.burning||p.transitExit||p.interruptedCargo||p.shooting?.order||p.melee?.order);
+    const casket=isSchema277OrLater(world.schemaVersion)&&!!p.shipCasketTask277||world.schemaVersion>=378&&!!p.openCasket;
+    const invalidCasket=casket&&(d.target!==null||d.queue.length>0||p.orders.active!==null||p.orders.queue.length>0||p.priorityWork!==undefined||p.need!==null||p.bombRefuge||p.heatRefuge||p.tactics||p.flee||p.burning||p.transitExit||p.interruptedCargo||p.shooting?.order||p.melee?.order);
     const consuming=world.schemaVersion>=234&&hasForcedConsumeMarker(p)&&validForcedConsumePawnShape(p,world.schemaVersion,world);
     const invalidClinical=clinical&&(!validTendShape(p.tend,world.schemaVersion,world)||d.target!==null||d.queue.length>0
       ||p.orders.active!=='tend'||p.orders.queue.length>0||p.priorityWork!==undefined||p.need!==null||p.melee||p.shooting
@@ -46,11 +46,11 @@ export function validateDrafting(world:World,onlyPawnIds?:ReadonlySet<number>):s
     // Stun acquired after admission pauses the existing mandate and captured
     // edge. Its ordinary shape/clock are still checked before this validator;
     // only new orders apply the stun refusal in rescueReason.
-    if(invalidShipCasket||invalidService||invalidClinical||invalidRescue||invalidEquipping||p.state==='dead'||p.state==='downed'||p.jobId!==null||p.haul&&!service||p.cooking||p.equipmentTask&&!equipping||p.ward||p.feed||p.tend&&!clinical||p.rescue&&!rescuing||p.recreation.task||p.orders.active!==null&&!service&&!clinical&&!consuming&&!rescuing&&!equipping||p.orders.queue.length&&!service&&!clinical&&!consuming&&!rescuing||p.priorityWork&&!service&&!clinical&&!consuming&&!rescuing||p.need&&!sleep&&!consuming||sleep&&(d.target||d.queue.length)||p.state==='sleeping'&&!sleep||p.path.length&&p.state!=='moving'||!['idle','moving','sleeping',...(service||clinical||shipCasket||equipping||stripping?['working']:[]),...(consuming?['eating']:[])].includes(p.state))errors.push('Invalid drafted activity.');
+    if(invalidCasket||invalidService||invalidClinical||invalidRescue||invalidEquipping||p.state==='dead'||p.state==='downed'||p.jobId!==null||p.haul&&!service||p.cooking||p.equipmentTask&&!equipping||p.ward||p.feed||p.tend&&!clinical||p.rescue&&!rescuing||p.recreation.task||p.orders.active!==null&&!service&&!clinical&&!consuming&&!rescuing&&!equipping||p.orders.queue.length&&!service&&!clinical&&!consuming&&!rescuing||p.priorityWork&&!service&&!clinical&&!consuming&&!rescuing||p.need&&!sleep&&!consuming||sleep&&(d.target||d.queue.length)||p.state==='sleeping'&&!sleep||p.path.length&&p.state!=='moving'||!['idle','moving','sleeping',...(service||clinical||casket||equipping||stripping?['working']:[]),...(consuming?['eating']:[])].includes(p.state))errors.push('Invalid drafted activity.');
     if(clinical&&p.path.length&&!sameCell(p.path.at(-1)!,p.tend!.spot))errors.push('Drafted tending path does not reach its contact cell.');
     if(d.target){const key=d.target.z*world.width+d.target.x;if(claims.has(key))errors.push('Conflicting tactical destination.');claims.add(key);}
-    if(p.path.length&&!p.melee?.order&&!p.transitExit&&!service&&!refuge&&!clinical&&!consuming&&!rescuing&&!shipCasket&&!equipping&&!stripping&&(!d.target||!sameCell(p.path.at(-1)!,d.target)))errors.push('Tactical path does not reach its destination.');
-    if(!d.target&&!p.melee?.order&&p.state==='moving'&&!p.transitExit&&!service&&!refuge&&!clinical&&!consuming&&!rescuing&&!shipCasket&&!equipping&&!stripping&&p.moveCooldown===0)errors.push('Tactical movement lacks a destination.');
+    if(p.path.length&&!p.melee?.order&&!p.transitExit&&!service&&!refuge&&!clinical&&!consuming&&!rescuing&&!casket&&!equipping&&!stripping&&(!d.target||!sameCell(p.path.at(-1)!,d.target)))errors.push('Tactical path does not reach its destination.');
+    if(!d.target&&!p.melee?.order&&p.state==='moving'&&!p.transitExit&&!service&&!refuge&&!clinical&&!consuming&&!rescuing&&!casket&&!equipping&&!stripping&&p.moveCooldown===0)errors.push('Tactical movement lacks a destination.');
   }
   return errors;
 }
