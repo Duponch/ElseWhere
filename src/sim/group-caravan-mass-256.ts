@@ -23,6 +23,7 @@ export type GroupWithTravelPacked256=AwayGroup&{packed?:PackedFurniture[]};
  * mass/possession admission of a historical group or an individual trip. */
 export function groupCaravanUnitMass256(item:MaterialPile['item'],freight:boolean,version:number=256):number|undefined {
  if(item==='ai-core')return isSchema298OrLater(version)?AI_CORE_CONTENT_298.massGrams:undefined;
+ if(item==='textbook'||item==='schematic')return version>=391?500:undefined;
  if(item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)))?500:undefined;
  if(isProstheticItem273(item))return isSchema273OrLater(version)?commercialItemMassGrams(item,version):undefined;
  if(isSmithingApparel267(item))return version>=267?commercialItemMassGrams(item,version):undefined;
@@ -35,7 +36,7 @@ export function groupCaravanUnitMass256(item:MaterialPile['item'],freight:boolea
 /** Preserve the actual inner payload where mass belongs to a Thing, not ItemId. */
 export function groupCaravanPileMass256(pile:MaterialPile,freight:boolean,version:number):number|undefined {
  if(pile.kind==='ai-core'||pile.item==='ai-core')return validAiCorePile298(pile,version)?AI_CORE_CONTENT_298.massGrams:undefined;
- if(pile.item==='novel'||pile.kind==='book'||'book'in pile)return (version===295||(version===296||isCorePhysicalSchema297(version)))&&pile.item==='novel'&&validNovelPile295(pile,version)?500:undefined;
+ if(pile.item==='novel'||pile.kind==='book'||'book'in pile)return (version===295||(version===296||isCorePhysicalSchema297(version)))&&validNovelPile295(pile,version)?500:undefined;
  return version>=258&&pile.item==='minified-tree'?physicalTravelUnitMass(pile,version):groupCaravanUnitMass256(pile.item,freight,version);
 }
 /** Core-only current human life stage has BodySize1. Pack-animal/child/DLC

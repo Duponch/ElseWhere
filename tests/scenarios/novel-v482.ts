@@ -37,7 +37,7 @@ export function prepareNovelScenario482(size=32,kind:OrbitalKind='bulk'){
  reconcilePower(world);refreshStock(world);finalizeInitialWorldRegistry(world);
  const ship=createOrbitalShip(world,kind);if(!ship)throw Error('Prepared Novel colony cannot admit its actual orbital stock.');
  const book=world.piles.find(p=>p.item==='novel'&&p.owner.type==='orbital-ship'&&p.owner.shipId===ship.id);
- if(!book?.book)throw Error('Prepared Novel stock has no original physical Novel.');
+ if(book?.book?.revision!==1)throw Error('Prepared Novel stock has no original physical Novel.');
  return {world,ids:{readerId:reader.id,otherReaderId:otherReader.id,shipId:ship.id,bookId:book.id,consoleId:console.id,beaconId:beacon.id,generatorId:generator.id,chairId:chair.id,tableId:table.id,storageId},cells,
   baseline:{book:copyNovelBook295(book.book),bookDamage:book.damage??0,readerJoy:reader.recreation.level,otherReaderJoy:otherReader.recreation.level,intellectual:structuredClone(reader.skills.intellectual),readerHealth:structuredClone(reader.health),otherReaderHealth:structuredClone(otherReader.health),silver:1500,rng:world.rng,orbitalRng:world.orbital!.rng,nextId:world.nextId},
   preparation:'PRÉPARÉ au tick0 : terrain plat, deux adultes des vrais constructeurs avec âges/affections/compétences/besoins conservés, Microélectronique et Mobilier complexe, réseau fini alimenté (75bois déjà dans le générateur), une chaise adjacente à la vraie emprise de table, une case Romans, 1500argent et20repas. Vrai stock orbital futur créé une fois ; aucun paiement, livraison, prise, lecture ou gain de loisirs/XP joué.'};

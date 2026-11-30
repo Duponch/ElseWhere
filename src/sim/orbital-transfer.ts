@@ -2,7 +2,7 @@ import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {validAiCorePile298} from './victory-content-save-298.ts';
-import {isNovelBook295} from './book-state-295.ts';
+import {validBookState391} from './book-state-295.ts';
 import { copyPileCondition } from './pile-condition.ts';
 import { groundCapacity,nearbyGround } from './ground-placement.ts';
 import { transferPile } from './materials.ts';
@@ -16,7 +16,7 @@ export function orbitalDraftPiles(w:World):MaterialPile[] {return w.piles.map(p=
 export function orbitalTake(w:World,id:number,quantity:number,owner:MaterialOwner):boolean {
   const pile=w.piles.find(p=>p.id===id);if(!pile||!Number.isSafeInteger(quantity)||quantity<=0||quantity>pile.quantity)return false;
   if((pile.item==='ai-core'||pile.kind==='ai-core')&&(!validAiCorePile298(pile,w.schemaVersion)||quantity!==1))return false;
-  if((pile.item==='novel'||pile.kind==='book')&&(w.schemaVersion<295||pile.item!=='novel'||pile.kind!=='book'||quantity!==1||pile.quantity!==1||!isNovelBook295(pile.book)||owner.type==='job'||owner.type==='equipment'||owner.type==='apparel'||owner.type==='grave'))return false;
+  if((pile.item==='novel'||pile.kind==='book')&&(w.schemaVersion<295||pile.kind!=='book'||quantity!==1||pile.quantity!==1||!validBookState391(pile.book,pile.item,w.schemaVersion)||owner.type==='job'||owner.type==='equipment'||owner.type==='apparel'||owner.type==='grave'))return false;
   let part=pile;
   if(quantity!==pile.quantity){
     if(w.piles.length>=32768||!Number.isSafeInteger(w.nextId+1))return false;

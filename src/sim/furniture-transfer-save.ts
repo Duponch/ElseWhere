@@ -26,6 +26,7 @@ import { furnitureDuration, furnitureObject, minifiable } from './furniture-rule
 import { groundOccupancyAllows } from './occupancy.ts';
 import { deconstructionAvailable } from './deconstruction-rules.ts';
 import { isArtMaterial, isArtRecipe } from './art-rules.ts';
+import {validArtProvenance} from './art-provenance-391.ts';
 import { isFurnitureQuality, isSculptureKind, sculptureMaxHitPoints } from './furniture-stats.ts';
 import type { World } from './types.ts';
 import { validSpikeTrapBuildingShape } from './spike-trap-save.ts';
@@ -127,10 +128,9 @@ export function validatePackedFurnitureRecords(packed:readonly import('./furnitu
     if(isSculptureKind(b.kind)){
       const art=b.art;
       if(version<104||!isArtMaterial(b.material,version)||!isFurnitureQuality(b.quality)
-        ||!record(art)||Object.keys(art).some(k=>!['authorId','createdAt'].includes(k))
-        ||!integer(art.authorId,1)||!integer(art.createdAt)||art.createdAt>world.tick
+        ||!validArtProvenance(art,version,world.tick,world.nextId)
         ||b.damage!==undefined&&(!integer(b.damage,0)||b.damage>=sculptureMaxHitPoints(b.kind,b.material)))errors.push('Invalid packed sculpture.');
-    }else if(b.art!==undefined)errors.push('Unexpected packed artwork.');
+    }else if(b.art!==undefined&&(!isFurnitureQuality(b.quality)||!validArtProvenance(b.art,version,world.tick,world.nextId)||b.art.authorId!==undefined))errors.push('Unexpected packed artwork.');
     if(b.medical!==undefined&&(version<46||!isBedKind(b.kind)||version<187&&b.kind==='hospital-bed'||b.medical!==true))errors.push('Invalid packed medical bed role.');
     if(b.prisoner!==undefined&&(version<86||!isBedKind(b.kind)||version<187&&b.kind==='hospital-bed'||b.prisoner!==true))errors.push('Invalid packed prisoner bed role.');
     if(!validLocalRoadPropPackedBuilding256(b,version)||!integer(b.id,1)||b.id>=world.nextId||!minifiable(b.kind)||b.kind==='firefoam-popper'&&(version!==290&&(version!==291&&(version!==292&&(version!==293&&(version!==294&&(version!==295&&(version!==296&&!isCorePhysicalSchema297(version))))))))||version<256&&(b.kind==='bedroll'||b.kind==='glow-pod')||version<229&&isShelfKind(b.kind)||version<374&&b.kind==='egg-box'||version<355&&b.kind==='tool-cabinet'||version<357&&(b.kind==='ied-high-explosive'||b.kind==='ied-incendiary')||version<226&&b.kind==='spike-trap'||version<224&&b.kind==='double-bed'||version<363&&(b.kind==='table-large'||b.kind==='double-bedroll'||b.kind==='wall-lamp')||version<365&&b.kind==='couch'||version<222&&b.kind==='electric-smelter'||version<206&&b.kind==='drug-lab'||version<190&&b.kind==='tube-television'||version<187&&b.kind==='hospital-bed'||version<122&&b.kind==='chess-table'||version<354&&isJoyTableKind354(b.kind)||version<31&&b.kind==='stonecutter'||version<73&&(b.kind==='research-bench'||b.kind==='tailor-bench')||version<177&&b.kind==='sun-lamp'||version<42&&b.kind==='standing-lamp'||version<85&&b.kind==='battery'||version<84&&isFoodWorkstation(b.kind)||version<90&&b.kind==='electric-tailor-bench'||version<101&&b.kind==='machining-table'||version<104&&['art-bench','small-sculpture','large-sculpture'].includes(b.kind)||(literalInnerPose?!integer(b.x)||!integer(b.z):!cell(b))||!integer(b.orientation)||b.orientation>3||!literalInnerPose&&footprintCells(b).some(c=>!cell({x:c.x,z:c.z}))||!['standard','legacy-single'].includes(b.footprint)||b.footprint==='legacy-single'&&b.kind!=='bed'||b.fuel!==undefined&&b.kind!=='fueled-stove'&&b.kind!=='fueled-smithy'||b.bills!==undefined&&(version<32||b.kind!=='stonecutter'&&!(version>=267&&(b.kind==='fueled-smithy'||b.kind==='electric-smithy'))&&!(version>=222&&b.kind==='electric-smelter')&&!(version>=73&&b.kind==='tailor-bench')&&!(version>=90&&b.kind==='electric-tailor-bench')&&!(version>=101&&b.kind==='machining-table')&&!(version>=104&&b.kind==='art-bench')&&!(version>=206&&b.kind==='drug-lab')&&!(version>=265&&b.kind==='brewery')&&!(version>=123&&b.kind==='fabrication-bench')&&!(version>=84&&isFoodWorkstation(b.kind))))errors.push('Invalid packed building.');

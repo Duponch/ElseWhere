@@ -20,7 +20,7 @@ const pain:Readonly<Record<string,ScarPain>>={Painless:0,LowPain:1,MediumPain:3,
 const partOf=(h:XmlNode):BodyPartId|undefined=>text(h,'part/body')==='Human'?HUMAN_PART_MAP[num(h,'part/index')??-1]:undefined;
 const partAncestor=(part:BodyPartId,target:BodyPartId):boolean=>{let p:BodyPartId|null=BODY_PARTS[part]?.parent??null;while(p){if(p===target)return true;p=BODY_PARTS[p].parent;}return false;};
 const medicalValid=(m:MedicalRecord,version:number)=>validateMedicalRecord(m,true,true,true,true,false,false,true,true,true,true,true,version,true)===null;
-export function importTerminalHumanMedical(ctx:ImportContext,p:Pawn,node:XmlNode,deathTick:number,downed=false,deathCore=deathTick*10+9,hasPhysicalCorpseOwner=false):boolean {
+export function importTerminalHumanMedical(ctx:ImportContext,p:Pawn,node:XmlNode,deathTick:number,downed=false,deathCore=deathTick*10+9,hasPhysicalCorpseOwner=false,dateUnrecorded=false):boolean {
  const sourceState=text(node,'healthTracker/healthState');
  if(sourceState!==(downed?'Down':'Dead')||!Number.isSafeInteger(deathTick)||deathTick<0||deathTick>ctx.w.tick||!Number.isSafeInteger(deathCore)||deathCore<0)return false;
  const rows=items(node,'healthTracker/hediffSet/hediffs'),record=createMedicalRecord(deathTick),{notes,w}=ctx;
@@ -33,8 +33,9 @@ export function importTerminalHumanMedical(ctx:ImportContext,p:Pawn,node:XmlNode
   // Scribe omits the default tickAdded=0.
   return tick===undefined?0:Math.max(0,Math.floor(tick/10));
  };
- const eligible=rows.filter(h=>born(h)!==undefined);
- if(!hasPhysicalCorpseOwner&&eligible.length!==rows.length)notes.def('health','Anatomie après décès','dropped',undefined,'Blessures corporelles postérieures à l’heure réelle de la mort non admises dans le dossier clinique terminal.',rows.length-eligible.length);
+ const eligible=dateUnrecorded?[]:rows.filter(h=>born(h)!==undefined);
+ if(!hasPhysicalCorpseOwner&&eligible.length!==rows.length)notes.def('health','Anatomie après décès','dropped',undefined,
+  dateUnrecorded?'Date du décès absente : les lésions observées ne peuvent pas être datées comme antérieures au décès.':'Blessures corporelles postérieures à l’heure réelle de la mort non admises dans le dossier clinique terminal.',rows.length-eligible.length);
  let current=record;
  const tryEdit=(write:(draft:MedicalRecord)=>boolean):boolean=>{
   const draft=structuredClone(current);delete draft.death;
@@ -84,15 +85,17 @@ export function importTerminalHumanMedical(ctx:ImportContext,p:Pawn,node:XmlNode
  }
  p.health=current;
  {const state=medicalStatus(current);p.state=state==='mobile'?'idle':state;}
- importStoredHumanMedicalState(ctx,p,node,{allowTerminal:!downed,sourceLimitCore:deathCore});
+ if(!dateUnrecorded)importStoredHumanMedicalState(ctx,p,node,{allowTerminal:!downed,sourceLimitCore:deathCore});
  current=p.health!;
- // Only supported terminal physiological states with source severity are
- // sufficient to derive a cause; no declaration of "downed" or generic
- // execution is inferred from the bare Dead flag alone.
+ // A serialized clinical death is independent of whether the saved lesions
+ // explain it. Keep the date only when an actual corpse provided it.
+ if(!downed&&!current.death&&w.schemaVersion>=391)
+  current.death={tick:deathTick,cause:'unrecorded',...dateUnrecorded?{dateUnrecorded391:true}:{}};
  if(downed?!!current.death:!current.death)return false;
  p.health=current;p.state=downed?(medicalStatus(current)==='downed'?'downed':'idle'):'dead';p.path=[];p.moveCooldown=0;p.orders={active:null,queue:[]};p.jobId=null;p.need=null;p.haul=null;p.cooking=null;p.recreation.task=null;p.bedId=null;delete p.bedSlot;delete p.medicalSleep;
  p.restZeroTicks=0;p.collapsePending=false;
- if(!downed)notes.def('health','Cause de décès terminale','adapted',current.death!.cause,'Cause déduite des lésions et états cliniques effectivement enregistrés, par les règles d’ElseWhere.');
+ if(!downed)notes.def('health','Cause de décès terminale',current.death!.cause==='unrecorded'?'dropped':'adapted',
+  current.death!.cause==='unrecorded'?undefined:current.death!.cause,current.death!.cause==='unrecorded'?'Décès confirmé sans cause représentable.':'Cause déduite des lésions enregistrées, par les règles d’Elsewhere.');
  else notes.def('health','État à terre',p.state==='downed'?'exact':'adapted',p.state,'État clinique déduit des blessures réelles dans le modèle actuel ; pas d’incapacité inventée.');
  return true;
 }

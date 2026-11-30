@@ -13,6 +13,8 @@ interface WorldPawnCommon256 {
  shipCasketTerminal277?:import('./ship-casket-notifications-277.ts').ShipCasketTerminal277;
  factionId:number|null;
  originMapId:number|null;context:WorldGroupRecord['context'];
+ /** World-owned human whose map of origin is unrecorded. Context is for validation and ticking only. */
+ originUnrecorded391?:true;
  /** Actual observation/biological frontier; mothballed clinical tick may precede it. */
  clockCore:number;enteredAtAbsCore:number;
  physicalClockCore297?:number;

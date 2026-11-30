@@ -1,4 +1,4 @@
-import {isNovelBook295,NOVEL_MAX_HIT_POINTS_295} from './book-state-295.ts';
+import {isStudyBookItem391,validBookState391,NOVEL_MAX_HIT_POINTS_295} from './book-state-295.ts';
 import {isProstheticItem273} from './prosthetic-content-273.ts';
 import {isNewApparelTrade279} from './apparel-trade-279.ts';
 import { WEAPON_QUALITIES } from './equipment-rules.ts';
@@ -32,9 +32,10 @@ export function pileMarketValue(pile:Pick<MaterialPile,'item'|'weapon'|'apparel'
   let value=entry.baseMarketValue;
   if(!entry.hasQuality&&tainted327(pile,version))value*=TAINTED_VALUE_FACTOR_327;
   if(entry.hasQuality){
-    if(pile.item==='novel'&&(!isNovelBook295(pile.book)||pile.weapon!==undefined||pile.apparel!==undefined||pile.damage!==undefined&&(!Number.isInteger(pile.damage)||pile.damage<0||pile.damage>=NOVEL_MAX_HIT_POINTS_295)))return undefined;
-    const state=pile.weapon??pile.apparel,quality=pile.item==='novel'?pile.book?.quality:state?.quality;
-    const hitPoints=pile.item==='novel'?NOVEL_MAX_HIT_POINTS_295-(pile.damage??0):state?.hitPoints;
+    const book=pile.item==='novel'||isStudyBookItem391(pile.item);
+    if(book&&(!validBookState391(pile.book,pile.item,version||391)||pile.weapon!==undefined||pile.apparel!==undefined||pile.damage!==undefined&&(!Number.isInteger(pile.damage)||pile.damage<0||pile.damage>=NOVEL_MAX_HIT_POINTS_295)))return undefined;
+    const state=pile.weapon??pile.apparel,quality=book?pile.book?.quality:state?.quality;
+    const hitPoints=book?NOVEL_MAX_HIT_POINTS_295-(pile.damage??0):state?.hitPoints;
     if(quality===undefined||hitPoints===undefined||!Number.isFinite(hitPoints))return undefined;
     const index=WEAPON_QUALITIES.indexOf(quality);if(index<0)return undefined;
     value+=Math.min(value*(qualityFactors[index]!-1),qualityGains[index]!);

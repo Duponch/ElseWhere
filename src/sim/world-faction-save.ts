@@ -18,6 +18,11 @@ import {validateDetachedPawnRecordShape} from './pawn-record-save.ts';
 import {validatePawnHealthRecord} from './health-save.ts';
 import {validateRecreationRecordShape} from './recreation-save.ts';
 import {validateHumanSocial} from './social-save.ts';
+import {validatePileRecordShape} from './material-record-save.ts';
+import {validatePackedFurnitureRecords} from './furniture-transfer-save.ts';
+import {validateEquipmentOwners259} from './equipment-save.ts';
+import {validateApparelOwners259} from './apparel-save.ts';
+import {isPerishable} from './food-preservation.ts';
 import {validSchedule} from './schedule.ts';
 import {validMentalShape} from './mental-save.ts';
 import type {World} from './types.ts';
@@ -30,6 +35,7 @@ const name=(v:unknown)=>typeof v==='string'&&v.trim().length>0&&v.length<=80&&!/
 function plain(v:unknown,budget:{left:number},depth=0):boolean {if(--budget.left<0||depth>28)return false;if(v===null)return true;if(typeof v!=='object')return ['string','number','boolean','undefined'].includes(typeof v)&&(typeof v!=='number'||Number.isFinite(v));if(Array.isArray(v))return dense(v,10000)&&v.every(x=>plain(x,budget,depth+1));return object(v)&&Object.values(v).every(x=>plain(x,budget,depth+1));}
 const requiredPawn=['id','name','x','z','skills','orders','recreation','foodPolicyId','schedule','restZeroTicks','collapsePending','hunger','rest','mood','comfort','beauty','memories','jobId','haul','cooking','need','bedId','needCooldown','state','priorities','path','moveCooldown','planCooldown'];
 const passivePawn=['partyMemories292','coupleClock285','coupleMemories285','age','appearance','health','medicalCare','apparelPolicyId','apparelAutomation','nextApparelCheckAt','faction','mental'];
+const leaderPersonal391=['background','nativeHuman','selfTend','hostilityResponse','outdoors359','indoors362','roomSize345'];
 export interface WorldFactionValidationHeader256 {present:boolean;tick:number;width:number;height:number;nextId:number;tileCount:number;postIds:ReadonlySet<number>;allowUnobservedPostReferences?:true;knownHumanIds:ReadonlySet<number>;occupiedThingIds:NumericMembershipLookup}
 /** Old schema accepts ABSENCE only. Call on RAW, full and reconstructed delta
  * before adoption; this module never creates historical factions or leaders. */
@@ -47,7 +53,7 @@ function validateCandidate(value:unknown,version:number,c:WorldFactionValidation
  for(const r of value.relations){if(!object(r)||!keys(r,['aId','bId','goodwill','kind'])||!integer(r.aId,1)||!integer(r.bId,r.aId+1)||!factions.has(r.aId)||!factions.has(r.bId)||!integer(r.goodwill,-100,100)||!validWorldRelationKind274(r.goodwill,r.kind,version)||pairs.has(`${r.aId}:${r.bId}`))return ['Invalid bilateral faction relation.'];if((WORLD_FACTION_DEFINITIONS_256[factions.get(r.aId)!.def].permanentEnemy||WORLD_FACTION_DEFINITIONS_256[factions.get(r.bId)!.def].permanentEnemy)&&r.goodwill!==-100)return ['Permanent enemy relation cannot be friendly.'];pairs.add(`${r.aId}:${r.bId}`);}
  if(pairs.size!==factions.size*(factions.size-1)/2)return ['Incomplete faction relation authority.'];
  const settlements=new Set<number>();for(const s of value.settlements){if(!object(s)||!keys(s,['id','factionId','tile','name','postId'],isSchema263OrLater(version)?['attack263']:[])||!validSettlementAdmission263(s,version,c.tick,c.nextId)||!integer(s.id,1,Number(value.nextSettlementId)-1)||settlements.has(s.id)||!integer(s.factionId,1)||!factions.has(s.factionId)||factions.get(s.factionId)!.hidden||WORLD_FACTION_DEFINITIONS_256[factions.get(s.factionId)!.def].player||!integer(s.tile,0,c.tileCount-1)||tiles.has(s.tile)||!name(s.name)||s.postId!==null&&(!integer(s.postId,1)||!c.allowUnobservedPostReferences&&!c.postIds.has(s.postId)||postIds.has(s.postId)))return ['Invalid faction settlement owner or tile.'];settlements.add(s.id);tiles.add(s.tile);if(s.postId!==null)postIds.add(s.postId as number);}
- for(const l of value.leaders){if(!object(l)||!keys(l,['factionId','clock','pawn','items','packed'])||!integer(l.factionId,1)||leaders.has(l.factionId)||!factions.has(l.factionId)||!integer(l.clock,Number(value.generatedAt),c.tick)||!object(l.pawn)||!keys(l.pawn,requiredPawn,[...version>=378?['identity378']:[],...passivePawn,...isFinishFrameSchema301(Number(version))?['jobTickDelta301']:[],...isSchema299OrLater(version)?['lastIngestAtCore299']:[],...version>=259?['worldAffiliation259','prisonerHistory259']:[],...isTraitsSchema361(version)?['traits']:[]])||!object(l.pawn.orders)||!keys(l.pawn.orders,['active','queue'])||l.pawn.orders.active!==null||!dense(l.pawn.orders.queue,0)||!dense(l.pawn.path,0)||!object(l.pawn.recreation)||!dense(l.items,0)||!dense(l.packed,0)||!integer(l.pawn.id,1,c.nextId-1)||ids.has(l.pawn.id)||c.occupiedThingIds.has(l.pawn.id)||factions.get(l.factionId)!.leaderOwnerId!==l.pawn.id)return ['Invalid physical faction leader owner.'];leaders.set(l.factionId,l.pawn.id);ids.add(l.pawn.id);humanIds.add(l.pawn.id);}
+ for(const l of value.leaders){if(!object(l)||!keys(l,['factionId','clock','pawn','items','packed'])||!integer(l.factionId,1)||leaders.has(l.factionId)||!factions.has(l.factionId)||!integer(l.clock,Number(value.generatedAt),c.tick)||!object(l.pawn)||!keys(l.pawn,requiredPawn,[...version>=378?['identity378']:[],...passivePawn,...version>=391?leaderPersonal391:[],...isFinishFrameSchema301(Number(version))?['jobTickDelta301']:[],...isSchema299OrLater(version)?['lastIngestAtCore299']:[],...version>=259?['worldAffiliation259','prisonerHistory259']:[],...isTraitsSchema361(version)?['traits']:[]])||!object(l.pawn.orders)||!keys(l.pawn.orders,['active','queue'])||l.pawn.orders.active!==null||!dense(l.pawn.orders.queue,0)||!dense(l.pawn.path,0)||!object(l.pawn.recreation)||!dense(l.items,version>=391?32768:0)||!dense(l.packed,version>=391?32768:0)||!integer(l.pawn.id,1,c.nextId-1)||ids.has(l.pawn.id)||c.occupiedThingIds.has(l.pawn.id)||factions.get(l.factionId)!.leaderOwnerId!==l.pawn.id)return ['Invalid physical faction leader owner.'];leaders.set(l.factionId,l.pawn.id);ids.add(l.pawn.id);humanIds.add(l.pawn.id);}
  const errors:string[]=[];for(const l of (value as unknown as WorldFactionRegistry256).leaders){
   // The real prospective constructor owns its inert wander toggle. A detached
   // faction leader cannot acquire a local mental job or skip personal validation.
@@ -56,6 +62,20 @@ function validateCandidate(value:unknown,version:number,c:WorldFactionValidation
   const personalErrors=validateDetachedPawnRecordShape(p as unknown as Record<string,unknown>,context,version,l.clock);if(personalErrors.length)return personalErrors;
   if((hasCoupleFields285(p)||hasPartyMemoryField292(p))&&!validCouplePawnContext285(p,{version,tick:l.clock,nextId:c.nextId,knownHumanIds:humanIds}))errors.push('Invalid faction leader couple clock or memory.');
   errors.push(...validatePawnHealthRecord(p,context),...validateRecreationRecordShape(p as unknown as Record<string,unknown>,version,l.clock),...validateHumanSocial(p,version,l.clock,humanIds,[]));
+  if(l.items.length||l.packed.length){
+   const register=(id:number)=>{if(ids.has(id)||c.occupiedThingIds.has(id)||!integer(id,1,c.nextId-1))errors.push('Duplicate or invalid faction leader possession.');ids.add(id);};
+   for(const pile of l.items){
+    errors.push(...validatePileRecordShape(pile as unknown as Record<string,unknown>,context,version,l.clock));
+    if(!pile.owner||!('pawnId'in pile.owner)||pile.owner.pawnId!==p.id||!['inventory','equipment','apparel'].includes(pile.owner.type)
+      ||isPerishable(pile.item)&&(pile.rot?.rate!==0||pile.rot.atTick!==l.clock))errors.push('Invalid suspended faction leader possession.');
+    register(pile.id);if(pile.innerResource)register(pile.innerResource.id);
+   }
+   const packedIds=new Set<number>();
+   errors.push(...validatePackedFurnitureRecords(l.packed,context,version,packedIds));
+   for(const pack of l.packed)if(pack.owner.type!=='inventory'||pack.owner.pawnId!==p.id)errors.push('Invalid faction leader packed possession.');
+   for(const id of packedIds)register(id);
+   errors.push(...validateEquipmentOwners259([p],l.items),...validateApparelOwners259([p],l.items,version));
+  }
   if(p.foodPolicyId!==1||p.apparelPolicyId!==1||typeof p.apparelAutomation!=='boolean'||!integer(p.nextApparelCheckAt,0,l.clock+APPAREL_POLICY_INTERVAL.max)||!integer(p.restZeroTicks,0,4500)||typeof p.collapsePending!=='boolean'||p.collapsePending&&(p.rest>=.01||p.restZeroTicks<=100)||!validSchedule(p.schedule)||p.jobId!==null||p.haul!==null||p.cooking!==null||p.need!==null||p.bedId!==null||p.path.length||p.moveCooldown||p.orders.active!==null||p.orders.queue.length||p.recreation.task!==null)errors.push('Faction leader retains local work.');
  }
  for(const [id,a] of factions)if(a.leaderOwnerId!==null&&leaders.get(id)!==a.leaderOwnerId)errors.push('Faction leader reference lacks its physical owner.');

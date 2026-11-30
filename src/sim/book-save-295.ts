@@ -1,7 +1,7 @@
 import {SCHEMA_VERSION} from './types.ts';
 import {laneOrder} from './save-lanes.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
-import {isNovelBook295} from './book-state-295.ts';
+import {isStudyBookItem391,validBookState391} from './book-state-295.ts';
 
 const plain=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);
 const data=(v:object,k:PropertyKey):PropertyDescriptor|undefined=>{const d=Object.getOwnPropertyDescriptor(v,k);return d?.enumerable===true&&Object.hasOwn(d,'value')?d:undefined;};
@@ -15,10 +15,10 @@ export function validNovelPile295(value:unknown,version:number):boolean {
  try{
   if(!supported(version)||!plain(value))return false;
   const item=data(value,'item'),kind=data(value,'kind');
-  const novel=item?.value==='novel'||kind?.value==='book';
+  const novel=item?.value==='novel'||isStudyBookItem391(item?.value)||kind?.value==='book';
   if(!novel)return !('book'in value);
   if((version!==295&&(version!==296&&!isCorePhysicalSchema297(version)))||!keys(value,['id','kind','item','quantity','owner','book'],['damage','forbidden'])
-    ||!int(value.id,1)||value.item!=='novel'||value.kind!=='book'||value.quantity!==1||!isNovelBook295(value.book)
+    ||!int(value.id,1)||value.kind!=='book'||value.quantity!==1||!validBookState391(value.book,value.item,version)
     ||'damage'in value&&!int(value.damage,0,59)||'forbidden'in value&&value.forbidden!==true)return false;
   if(!plain(value.owner))return false;
   const owner=value.owner,type=data(owner,'type')?.value;
@@ -89,7 +89,8 @@ export function validNovelHistoricalTransport295(raw:unknown,version:unknown):bo
    }else{
     if(!plain(v))return false;
     if('novel'in v){const d=data(v,'novel');if((version!==295&&(version!==296&&!isCorePhysicalSchema297(version)))||!d)return false;}
-    const novelItem=data(v,'item')?.value==='novel';
+    const item=data(v,'item')?.value,novelItem=item==='novel'||isStudyBookItem391(item);
+    if(version<391&&(isStudyBookItem391(item)||'textbook'in v||'schematic'in v))return false;
     if(novelItem&&(version!==295&&(version!==296&&!isCorePhysicalSchema297(version))))return false;
     if('book'in v){
      if(lane==='filters'){const d=data(v,'book');if((version!==295&&(version!==296&&!isCorePhysicalSchema297(version)))||!d||typeof d.value!=='boolean')return false;}

@@ -1,4 +1,4 @@
-import {isNovelBook295,NOVEL_MAX_HIT_POINTS_295} from './book-state-295.ts';
+import {validBookState391,NOVEL_MAX_HIT_POINTS_295} from './book-state-295.ts';
 import {materialAllowedForPlayer256} from './material-permission-256.ts';
 import {knownCell256} from './exploration-visibility-256.ts';
 import {allowedAreaAllows} from './allowed-area-state.ts';
@@ -32,7 +32,7 @@ export function readingPile295(world:World,id:number):MaterialPile|undefined {
  if(!index.has(id)&&index.size>=64)index.delete(index.keys().next().value!);
  index.set(id,{source:world.piles,index:at,pile});return pile;
 }
-export const readableNovel295=(pile:MaterialPile):boolean=>pile.kind==='book'&&pile.item==='novel'&&pile.quantity===1&&isNovelBook295(pile.book)&&(pile.damage??0)<NOVEL_MAX_HIT_POINTS_295;
+export const readableNovel295=(pile:MaterialPile):boolean=>pile.kind==='book'&&pile.quantity===1&&validBookState391(pile.book,pile.item,391)&&(pile.damage??0)<NOVEL_MAX_HIT_POINTS_295;
 export function readingBook295(world:World,pawn:Pawn,task:ReadingTask295):MaterialPile|undefined {
  const pile=readingPile295(world,task.bookId);if(!pile||!readableNovel295(pile)||!materialAllowedForPlayer256(pile))return;
  if(task.stage==='pickup')return pile.owner.type==='ground'||(pile.owner.type==='inventory'||pile.owner.type==='pawn')&&pile.owner.pawnId===pawn.id?pile:undefined;

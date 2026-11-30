@@ -31,6 +31,25 @@ function until(w:World,done:()=>boolean,limit=400){for(let i=0;i<limit&&!done();
 const purchase=()=>purchaseNovelScenario482(32,'bulk',false);
 const landed=()=>purchaseNovelScenario482();
 
+test('a native orbital textbook can be purchased, delivered and read for its own skill',()=>{
+ const {world:w,ids}=prepareNovelScenario482(),reader=w.pawns.find(p=>p.id===ids.readerId)!;
+ const book=w.piles.find(p=>p.item==='textbook'&&p.owner.type==='orbital-ship'&&p.owner.shipId===ids.shipId)!;
+ if(book.book?.revision!==2||!book.book.lessons)throw Error('Expected an original textbook');
+ const skill=book.book.lessons[0]!.skill;
+ expect(w.piles.some(p=>p.item==='schematic'&&p.book?.revision===2&&p.book.topics?.length===1)).toBe(true);
+ command(w,{type:'order-orbital-trade',pawnId:reader.id,shipId:ids.shipId,consoleId:ids.consoleId});
+ until(w,()=>reader.orbitalTrade?.phase==='ready');
+ const lines=[{pileId:book.id,quantity:1}],quote=quoteOrbitalTrade(w,reader.id,ids.shipId,lines);
+ if(!quote.ok)throw Error(quote.reason);
+ command(w,{type:'orbital-trade-execute',pawnId:reader.id,shipId:ids.shipId,lines,quote:quote.signature,acceptShortfall:false});
+ until(w,()=>w.piles.some(p=>p.id===book.id&&p.owner.type==='ground'),30);
+ const before=reader.skills[skill]?.dailyXp??0;
+ command(w,{type:'read-book-295',pawnId:reader.id,bookId:book.id});
+ until(w,()=>(reader.skills[skill]?.dailyXp??0)>before);
+ const save=serializeWorld(w);
+ expect(serializeWorld(deserializeWorld(save))).toBe(save);
+});
+
 test('Novel state has its own data-only metadata, seven joy qualities and one generic HP authority',()=>{
  expect(ITEM_DEFINITIONS.novel).toMatchObject({kind:'book',stackLimit:1,nutrition:0});
  const p=original();expect(isNovelBook295(p.book)).toBe(true);expect(p.weapon).toBeUndefined();expect(p.apparel).toBeUndefined();

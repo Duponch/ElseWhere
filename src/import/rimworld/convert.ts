@@ -6,6 +6,7 @@ import type {World,Structure,Cell,Tile,StockpileCell,GrowingZone,MaterialPile,Pa
 import {saveCompatibility,decodeDefGrid,readThing,type RwsSave,type RwsThing,type RwsMap} from './rws-save.ts';
 import {items as listItems,text,num,at,child,type XmlNode} from './xml.ts';
 import {savedBytes} from './bytes.ts';
+import {importArt391} from './import-art.ts';
 import {ImportNotes} from './notes.ts';
 import {isDropped,lookup,mappingStatus} from './mapping.ts';
 import {TERRAIN_MAP,ROOF_MAP,ROCK_MAP,COMPRESSED_CHUNKS,type TerrainSpec,type RockSpec} from './map-terrain.ts';
@@ -17,7 +18,7 @@ import {createBaseWorld} from './base-world.ts';
 import {RwsLocalCoordinates,placeRwsFootprint,orientGeneratedImportBase} from './local-coordinates.ts';
 import {importNaturalGeysers,admitImportedStructureOwner,importBuildingSnapshot,restoreImportedPowerState,importDeferredBuildingState} from './convert-building-state.ts';
 import {importPeople} from './convert-pawns.ts';
-import {placeRwsMaterial,placeRwsPacked,importRwsFilth,importRwsEggBoxContents,importRwsCarried,importRwsGearExtras,resolveRwsArtAuthor} from './convert-items.ts';
+import {placeRwsMaterial,placeRwsPacked,importRwsFilth,importRwsEggBoxContents,importRwsCarried,importRwsGearExtras} from './convert-items.ts';
 import {importMineableCondition,importPlantCondition,importPottedDaylily,importSnow,importDeepResources,importWeather,importThermalTemperatures} from './convert-environment.ts';
 import {importHistory} from './convert-history.ts';
 import {adoptRwsClock,finalizeRwsClock,reportRwsLifetimeLimits} from './import-clock.ts';
@@ -138,7 +139,6 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  importHumanSocial(ctx,localHumans);
  importRwsMechanoids(ctx);
  importRwsHiveOwners(ctx);
- assignSculptureAuthors(ctx);
  importDeferredBuildingState(ctx);
  stage('items');importGroundItems(ctx);
  importRwsFilth(ctx);
@@ -357,26 +357,10 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  // Hit points: the save's current value against Elsewhere's maximum.
  const max=structureMaxHp(s,w.schemaVersion);
  if(t.hp!==undefined&&max>0&&t.hp<max){const damage=Math.round(max-t.hp);if(damage>0)s.damage=Math.min(max-1,damage);}
+ importArt391(ctx,t,s);
  return s;
 }
 const QUALITY_KINDS=new Set<StructureKind>(['bed','hospital-bed','double-bed','bedroll','sarcophagus','table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot','chess-table','billiards-table','game-of-ur-board','poker-table','table-large','double-bedroll','couch']);
-
-/** Sculptures keep their author when the author is an imported colonist. */
-function assignSculptureAuthors(ctx:ImportContext):void {
- const {w,map,notes}=ctx,byStructure=new Map<number,RwsThing>();
- for(const t of map.things){const id=ctx.thingIds.get(t.id);if(id!==undefined)byStructure.set(id,t);}
- w.structures=w.structures.filter(s=>{
-  if(s.kind!=='small-sculpture'&&s.kind!=='large-sculpture')return true;
-  const source=byStructure.get(s.id),match=resolveRwsArtAuthor(ctx,text(source?.node,'authorName'));
-  if(!match){
-   notes.def('buildings','Sculpture','dropped',s.kind,'L’auteur original ne peut pas être lié à un propriétaire local. Le modèle exige un auteur humain, aucun auteur inventé.',1,'model');
-   notes.countAfter('buildings',-1);if(source)ctx.thingIds.delete(source.id);return false;
-  }
-  s.art={authorId:match.id,createdAt:w.tick};
-  notes.def('building-state','Auteur de sculpture','exact',undefined,'Auteur local réel retrouvé par nom complet unique.');
-  return true;
- });
-}
 
 // ---- Plants -----------------------------------------------------------------------------
 function importPlants(ctx:ImportContext):void {

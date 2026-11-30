@@ -154,6 +154,21 @@ export function advanceHumanAgeAt(pawn:Pawn,c:HumanAgeContext):void {
     else if(age.biologicalTicks%HUMAN_YEAR_TICKS===0)birthdayAt(pawn,biologicalYears(age),c);
 }
 
+/** The world cohort supplies at most one 15,000-Core-tick interval. */
+export function advanceMothballedHumanAge391(pawn:Pawn,c:HumanAgeContext,biologicalDelta:number,chronologicalDelta:number):void {
+  const age=pawn.age;if(!age)return;
+  const before=pawn.nativeHuman?nativeHumanBiologicalCore256(pawn):age.biologicalTicks*10;
+  const after=before+10*biologicalDelta;
+  if(!Number.isSafeInteger(after))throw Error('Mothballed biological age exhausted');
+  age.biologicalTicks=Math.floor(after/10);
+  age.chronologicalTicks=Math.max(age.biologicalTicks,Math.min(Number.MAX_SAFE_INTEGER,age.chronologicalTicks+chronologicalDelta));
+  if(pawn.nativeHuman)syncNativeHumanClinicalScale256(pawn,after);
+  const years=Math.floor(after/3600000);
+  if(years===Math.floor(before/3600000))return;
+  if(pawn.nativeHuman)nativeBirthday382(pawn,years,c);
+  else birthdayAt(pawn,years,c);
+}
+
 export function validHumanAge(value:unknown,version:number,native?:NativeHumanIdentity256):boolean {
   if(native&&!isSchema256Or257(version))return false;
   if(version<138)return value===undefined;

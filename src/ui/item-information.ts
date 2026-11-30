@@ -25,6 +25,7 @@ import {floraDefinition} from '../sim/biome-flora';
 import { pileMaxHp,pileDamage } from '../sim/thing-damage-rules';
 import { ROT_DAYS } from '../sim/food-preservation';
 import {isSpecialTextileMaterial383,SPECIAL_TEXTILE_FACTS_383} from '../sim/special-textiles-383';
+import {RESEARCH_PARENT_LABELS} from '../sim/research-prerequisites';
 
 /** Only delivered properties, evaluated on explicit inspection of one item. */
 export function itemInformation(pile:MaterialPile,world?:World):ObjectInformationInput {
@@ -98,8 +99,14 @@ export function itemInformation(pile:MaterialPile,world?:World):ObjectInformatio
   }
   if(world){const deterioration=deteriorationInspection(world,pile);if(deterioration)rows.push(...deterioration.rows);}
   if(pile.book){
-    add('Livre','Titre',pile.book.title,pile.book.description);
-    add('Lecture','Usage','Loisirs et Intellectuel','Les bénéfices commencent uniquement pendant la lecture réelle. Le même roman peut être relu ; une séance ne le consomme pas.');
+    const book=pile.book;
+    add('Livre','Titre',book.title,book.description);
+    if(book.author)add('Livre','Auteur',book.author,'Signature enregistrée sur cet exemplaire.');
+    const use=book.revision===1?'Loisirs et Intellectuel':book.topics?'Loisirs et recherche':'Loisirs et apprentissage';
+    add('Lecture','Usage',use,'Les bénéfices commencent pendant la lecture. Un ouvrage peut être relu.');
+    if(book.revision===2&&book.topics)for(const {project,coreDef} of book.topics){
+      add('Lecture','Sujet',project?RESEARCH_PARENT_LABELS[project]:coreDef,project?'La lecture peut faire progresser ce projet.':'Projet Core absent du catalogue de recherche local.');
+    }
   }
   const quality=pile.weapon?.quality??pile.apparel?.quality??pile.book?.quality;
   if(quality)add('Général','Qualité',QUALITY_LABELS[quality],'Qualité propre à cette instance, conservée pendant les déplacements et l’équipement.');

@@ -39,7 +39,7 @@ it('admits a true blood-loss death at its source time without deriving a cause f
  expect(staged?.pawn.state).toBe('dead');expect(staged?.items[0]).toMatchObject({item:'gold',quantity:23,owner:{type:'inventory',pawnId:staged?.pawn.id}});
  expect(staged?.thingIds.get(source.id)).toBe(staged?.pawn.id);expect(ctx.thingIds.has(source.id)).toBe(false);expect(ctx.w.nextId).toBe(id);
  const unknown=readThing(parseXml(human(902,'<healthState>Dead</healthState><hediffSet><hediffs/></hediffSet>')));
- expect(prepareRwsHumanCorpseOwner(ctx,unknown,{x:6,z:6},death)).toBeUndefined();
+ expect(prepareRwsHumanCorpseOwner(ctx,unknown,{x:6,z:6},death)?.pawn.health?.death).toEqual({tick:death,cause:'unrecorded'});
 });
 
 it('does not invent an empty casket when its actual original occupant cannot be represented',()=>{

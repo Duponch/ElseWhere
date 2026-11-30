@@ -34,6 +34,7 @@ export interface RwsWorldGrid {
 export interface RwsSettlement {readonly id:string;readonly tile:number;readonly faction?:string;readonly name?:string;readonly cls:string;readonly def?:string}
 export interface RwsFaction {
  readonly loadId:string;readonly def:string;readonly name?:string;readonly hidden:boolean;readonly leader?:string;
+ readonly kidnapped?:readonly string[];
  readonly relations:{other:string;goodwill:number;kind:string}[];readonly defeated:boolean;
 }
 export interface RwsSave {
@@ -129,6 +130,7 @@ export function readRwsSave(source:string):RwsSave {
  const factions:RwsFaction[]=items(worldNode,'factionManager/allFactions').map(f=>({
   loadId:`Faction_${text(f,'loadID')??'0'}`,def:text(f,'def')??'',...text(f,'name')?{name:text(f,'name')!}:{},hidden:text(f,'hidden')==='True',
   ...text(f,'leader')?{leader:text(f,'leader')!}:{},defeated:text(f,'defeated')==='True',
+  kidnapped:items(f,'kidnapped/kidnappedPawns').flatMap(n=>{const id=referencedThingId(text(n));return id?[id]:[];}),
   relations:items(f,'relations').map(r=>({other:text(r,'other')??'',goodwill:num(r,'goodwill')??0,kind:text(r,'kind')??'Neutral'})),
  }));
  const worldObjects:RwsSettlement[]=items(worldNode,'worldObjects/worldObjects').flatMap(o=>{

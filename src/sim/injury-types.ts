@@ -68,7 +68,8 @@ export interface MedicalRecord {
   /** V84: hunger damage independent of wounds, billionths of severity. */
   malnutrition?:number;
   infections?:InfectionState;
-  death?:{tick:number;cause:'execution'|'blood-loss'|'vital-failure'|'trauma'|'heatstroke'|'hypothermia'|'downed'|'infection'|'malnutrition'|'flu'|'malaria'|'plague'|'sleeping-sickness'|'heart-artery-blockage'|'heart-attack'|'toxic-buildup'|'scaria'};
+  /** An unrecorded date uses the observation tick for the frozen clinical record. */
+  death?:{tick:number;cause:'execution'|'blood-loss'|'vital-failure'|'trauma'|'heatstroke'|'hypothermia'|'downed'|'infection'|'malnutrition'|'flu'|'malaria'|'plague'|'sleeping-sickness'|'heart-artery-blockage'|'heart-attack'|'toxic-buildup'|'scaria'|'unrecorded';dateUnrecorded391?:true};
 }
 export interface MedicalContext {
   /** Civil endpoint of this unsuspended interval; never includes a held gap. */

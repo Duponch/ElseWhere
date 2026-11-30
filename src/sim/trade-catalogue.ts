@@ -30,6 +30,8 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   ...Object.fromEntries(Object.entries(APPAREL_TRADE_MATERIAL_VALUES_279).map(([material,price])=>[material,value(price,false)])),
   'ai-core':value(4000,false,{healthAffectsPrice:true,maxHitPoints:100,playerCanBuy:false,playerCanSell:true}),
   novel:gear(160,60,false),
+  textbook:gear(160,60,false),
+  schematic:gear(150,60,false),
   'prosthetic-arm':value(258,false,{healthAffectsPrice:true,maxHitPoints:50}),
   'prosthetic-leg':value(258,false,{healthAffectsPrice:true,maxHitPoints:50}),
   'bionic-leg':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-eye':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-heart':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),

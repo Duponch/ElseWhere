@@ -33,7 +33,7 @@ const items:Record<string,Item>={
  RawFungus:i('raw-fungus'),RawHops:i('hops'),Milk:i('milk'),InsectJelly:i('insect-jelly'),Pemmican:i('pemmican'),Kibble:i('kibble'),
  Chocolate:ix('Chocolat : absent.'),Ambrosia:i('ambrosia'),Dye:ia('dye','Teinture conservée ; travaux de peinture non modélisés.'),ReinforcedBarrel:ix('Canon renforcé : absent.'),
  ThrumboHorn:i('thrumbo-horn'),ElephantTusk:ix('Défense d’éléphant : absente.'),InsectJellyBottle:ix('Absent.'),
- Novel:i('novel'),TextBook:ix('Manuel d’apprentissage : absent.'),Textbook:ix('Manuel d’apprentissage : absent.'),Schematic:ix('Schéma : absent.'),
+ Novel:i('novel'),TextBook:i('textbook'),Textbook:i('textbook'),Schematic:i('schematic'),
  PsychicAnimalPulser:ix('Pulser animal : artefact d’incident absent.'),PsychicSoothePulser:ix('Pulser d’apaisement : artefact d’incident absent.'),
  MechSerumHealer:ix('Sérum de guérison : absent.'),MechSerumResurrector:ix('Sérum de résurrection : absent.'),
  TechprofSubpersonaCore:ix('Noyau de savoir : artefact de recherche instantanée absent.'),

@@ -4,7 +4,8 @@ import {convertRwsSave,ImportContext,placeGear} from '../src/import/rimworld/con
 import {readRwsSave,readThing} from '../src/import/rimworld/rws-save.ts';
 import {ImportNotes} from '../src/import/rimworld/notes.ts';
 import {parseXml} from '../src/import/rimworld/xml.ts';
-import {placeRwsMaterial,placeRwsPacked,importRwsFilth,importRwsCarried,resolveRwsArtAuthor,bindRwsEggParents} from '../src/import/rimworld/convert-items.ts';
+import {placeRwsMaterial,placeRwsPacked,importRwsFilth,importRwsCarried,bindRwsEggParents} from '../src/import/rimworld/convert-items.ts';
+import {validArtProvenance} from '../src/sim/art-provenance-391.ts';
 import {analyzeRwsSave} from '../src/import/rimworld/analyze.ts';
 import {groundCapacity,groundPilesAt} from '../src/sim/ground-placement.ts';
 import {shelfAt} from '../src/sim/shelf-storage.ts';
@@ -19,7 +20,7 @@ import {validEggPile256} from '../src/sim/animal-egg-save-v256.ts';
 import {refreshStock} from '../src/sim/materials.ts';
 import {validateWorld,serializeWorld,deserializeWorld} from '../src/sim/serialization.ts';
 import {importRwsCorpses} from '../src/import/rimworld/import-corpses.ts';
-import {validateCorpses} from '../src/sim/corpse-save.ts';
+import {validCorpseRot,validateCorpses} from '../src/sim/corpse-save.ts';
 import {validateBurials,validHumanBodyShape} from '../src/sim/burial-save.ts';
 import {humanLimbVisualMask} from '../src/render/human-anatomy-presentation.ts';
 import {corpsePartAbsent,validCorpseConsumption} from '../src/sim/corpse-anatomy.ts';
@@ -51,14 +52,37 @@ describe('RimWorld physical item adoption',()=>{
   expect(rows.find(r=>r.def==='Filth_AnimalFilth')).toMatchObject({status:'exact',to:'animal-filth'});
   expect(rows.find(r=>r.def==='MinifiedThing (Table1x2c)')).toMatchObject({status:'adapted',to:'table'});
   expect(rows.find(r=>r.def==='Corpse_Human')).toMatchObject({status:'adapted',to:'human-corpse'});
-  expect(rows.find(r=>r.def==='TextBook')).toMatchObject({status:'dropped',origin:'model'});
+  expect(rows.find(r=>r.def==='TextBook')).toMatchObject({status:'exact',to:'textbook'});
  });
- it('attributes an existing artwork only to the unique complete actual source name',()=>{
-  const ctx=context(),p=ctx.w.pawns.find(p=>p.name.startsWith('Alma'))!;
-  expect(resolveRwsArtAuthor(ctx,`<color=#aabbcc>Alma 'Fourmi' Rivière</color>`)).toBe(p);
-  expect(resolveRwsArtAuthor(ctx,'Alma')).toBeUndefined();
-  ctx.w.pawns.push({...p,id:1_000_000});ctx.thingIds.set('SecondActualAuthor',1_000_000);
-  expect(resolveRwsArtAuthor(ctx,`Alma 'Fourmi' Rivière`)).toBeUndefined();
+ it('keeps a packed sculpture’s signed title and tale without inventing an actor ID or creation date',()=>{
+  const ctx=context(),owner={type:'ground' as const,...free(ctx)};
+  const source=thing('<thing Class="MinifiedThing"><def>MinifiedThing</def><id>BoxArt</id><innerContainer><innerList><li Class="Building"><def>SculptureSmall</def><id>Art</id><stuff>WoodLog</stuff><quality>Excellent</quality><title>Un passage</title><authorName>Alma Rivière</authorName><taleRef><tale>Tale_5</tale><seed>42</seed></taleRef></li></innerList></innerContainer></thing>');
+  const packed=placeRwsPacked(ctx,source,owner);
+  const art={inscription391:{title:'Un passage',author:'Alma Rivière',taleRef:{tale:'Tale_5',seed:42}}};
+  expect(packed?.building.art).toEqual(art);
+  expect(validArtProvenance(art,390,ctx.w.tick)).toBe(false);
+  expect(validatePackedFurnitureRecords([packed!],ctx.w,ctx.w.schemaVersion,new Set())).toEqual([]);
+ });
+ it('keeps the researched subject, gain and named edition of an imported schematic',()=>{
+  const ctx=context(),owner={type:'ground' as const,...free(ctx)};
+  const pile=placeRwsMaterial(ctx,thing('<thing Class="Book"><def>Schematic</def><id>Schematic900</id><quality>Excellent</quality><title>Porte de quai</title><authorName>Édition du port</authorName><descriptionFlavor>Une étude de mécanismes.</descriptionFlavor><values><keys><li>Autodoors</li></keys><values><li>0.024</li></values></values></thing>'),owner);
+  expect(pile?.book).toEqual({revision:2,quality:'excellent',title:'Porte de quai',author:'Édition du port',description:'Une étude de mécanismes.',
+   topics:[{coreDef:'Autodoors',project:'autodoors',gain:.024}]});
+  refreshStock(ctx.w);
+  const encoded=serializeWorld(ctx.w);expect(serializeWorld(deserializeWorld(encoded))).toEqual(encoded);
+  const old=JSON.parse(encoded);old.schemaVersion=390;
+  expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/historical save.*Novel/i);
+ });
+ it('migrates a valid 390 colony by changing only the schema number',()=>{
+  const {w}=context(),current=serializeWorld(w),old=JSON.parse(current);
+  old.schemaVersion=390;
+  expect(serializeWorld(deserializeWorld(JSON.stringify(old)))).toBe(current);
+ });
+ it('admits only the bounded Core rare-update excess on a corpse',()=>{
+  const rot={progress:114.4,atTick:200,rareCredit391:14.4};
+  expect(validCorpseRot(rot,200,100,391)).toBe(true);
+  expect(validCorpseRot(rot,200,100,390)).toBe(false);
+  expect(validCorpseRot({...rot,rareCredit391:25.1},200,100,391)).toBe(false);
  });
  it('restores the per-stack age, contamination, damage and independent inventory identities',()=>{
   const ctx=context(),w=ctx.w,pawnId=w.pawns[0]!.id,owner={type:'inventory' as const,pawnId};

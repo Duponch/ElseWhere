@@ -188,11 +188,6 @@ export function importDeferredBuildingState(ctx:ImportContext):void {
     }else notes.def('buildings','Mèche de mousse','dropped',undefined,'Chronologie de mèche non représentable.');
    }
   }
-  if(s.art){
-   const spawned=savedDate(ctx,num(t.node,'spawnedTick'));
-   if(spawned!==undefined){s.art.createdAt=spawned;notes.def('buildings','Date d’œuvre','adapted',undefined,'Date de pose connue ; fabrication antérieure non sauvegardée dans le propriétaire.');}
-   if(text(t.node,'title'))notes.def('buildings','Titre d’œuvre','dropped',undefined,'Le modèle d’œuvre stocke auteur et date, pas le titre.');
-  }
  }
 }
 

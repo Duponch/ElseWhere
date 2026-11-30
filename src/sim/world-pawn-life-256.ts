@@ -26,7 +26,7 @@ import {expireMentalCatharsisAt} from './mental-state.ts';
 import {advanceTrackedAnimalAge256,synchronizeAnimalGrowthMedical256} from './animal-growth-runtime-256.ts';
 import {animalGrowthFactor,animalNutritionMax} from './animal-life.ts';
 import {INITIAL_ANIMAL_FACTS_256} from './initial-animal-data-256.ts';
-import {advanceHumanAgeAt} from './human-age.ts';
+import {advanceHumanAgeAt,advanceMothballedHumanAge391} from './human-age.ts';
 import {advanceMedical} from './injury-evolution.ts';
 import {medicalStatus,freshMissing,createMedicalRecord} from './injury-state.ts';
 import {groupPawnInterval256} from './group-core-cadence-256.ts';
@@ -52,7 +52,15 @@ function adoptWorldPawnActor383(original:object,draft:object,owned:boolean):void
 }
 /** Exact supported permanent dossiers; other defs need their REAL mothball
  * flags before they may freeze. Unknown is not converted into false/healthy. */
-export function worldPawnMothballReadiness256(row:WorldPawnOwner256):'yes'|'blocked'{
+export function worldPawnMothballReadiness256(row:WorldPawnOwner256,version=256):'yes'|'blocked'{
+ if(row.kind==='human'){
+  if(version<391||terminalWorldPawn256(row))return 'blocked';
+  if(row.mode==='mothballed')return 'yes';
+  // Healthy unspawned humans may enter the native dormant cohort. Saved
+  // cohort membership also covers Core's low-priority hediff exceptions.
+  const h=row.actor.health;
+  return !row.captivity261&&row.actor.state==='idle'&&(!h||Object.keys(h).every(k=>['tick','nextInjuryId','injuries','missing','bloodLoss','humanHealthScale','wimp362'].includes(k))&&!h.bloodLoss&&!h.injuries.length&&!h.missing.length)?'yes':'blocked';
+ }
  if(row.kind!=='animal'||row.actor.pregnancy)return 'blocked';
  const h=row.actor.health;if(!h)return 'yes';
  if(h.bloodLoss||h.injuries.some(i=>i.scar?.pain===undefined)||h.missing.some(m=>freshMissing(h,m)))return 'blocked';
@@ -106,7 +114,13 @@ function advancePreparedWorldPawnRow256(row:WorldPawnOwner256,toCore:number,rand
   const age=animalAge(row,toCore,mothball,random,provisionalMothball263);if(!age.ok)return age;
  }
  else {
-  if(mothball)return {ok:false,reason:'Human AgeTickMothballed requires actual records/birthday binding'};
+  if(mothball){
+   if(version<391)return {ok:false,reason:'Human AgeTickMothballed requires actual records/birthday binding'};
+   const agedTicks=toCore%15000===0?1500:toCore%15000/10;
+   advanceMothballedHumanAge391(row.actor,{tick:row.actor.health?.tick??toCore/10,schemaVersion:version,random,notice:message=>notices.push(message)},agedTicks,delta/10);
+   row.clockCore=toCore;
+   return {ok:true};
+  }
   if(delta!==10)return {ok:false,reason:'World human active interval skipped'};
   advanceHumanAgeAt(row.actor,{tick:toCore/10,schemaVersion:version,random,notice:message=>notices.push(message)});
   tickSkillsAt(row.actor,toCore/10);expireMealMemoriesAt(row.actor,toCore/10);expireSocialMemories(row.actor,toCore/10);expireMentalCatharsisAt(row.actor,toCore/10);
@@ -145,7 +159,7 @@ export function prepareWorldPawnRemoval256(row:WorldPawnOwner256,atCore:number,a
  if(authority&&(!isSchema263OrLater(authority.version)||authority.state.atCore!==atCore||!nativeWorldPawnOrderCurrent256(authority.state,authority.state.nativeOrder)||!authority.state.owners.includes(authority.original)||!redressedRemovalClone263(row,authority.original)))return {ok:false,reason:'Current263 removal requires its actual unchanged original and only the existing Food/Rest reset'};
  const draft=structuredClone(row);
  if(draft.mode==='mothballed'){
-  if(worldPawnMothballReadiness256(draft)!=='yes')return {ok:false,reason:'Unclosed real mothball hediff flags'};
+  if(worldPawnMothballReadiness256(draft,authority?.version)!=='yes')return {ok:false,reason:'Unclosed real mothball hediff flags'};
   const result=authority?advancePreparedWorldPawnRow256(draft,atCore,()=>{throw Error('Unexpected mothball RNG');},[],authority.version,undefined,provisionalAnimalMothball263(draft,authority.version,authority.state.nativeOrder)):advanceWorldPawnRow256(draft,atCore,()=>{throw Error('Unexpected mothball RNG');});if(!result.ok)return result;
   // Only permanent supported records can cross observation without ticking
   // health; their severity/tend/blood remain byte-identical.
@@ -179,7 +193,7 @@ export function prepareWorldPawnLife256(state:WorldPawnsState256,atCore:number,r
   if(nativeAfter)nativeAfter=destroyNativeWorldPawnOrder256(nativeAfter,row.actor.id);
   if(row.kind==='human'&&row.actor.state!=='dead'&&!row.actor.health?.death&&(draft.actor.state==='dead'||draft.actor.health?.death))deceasedHumanIds.push(row.actor.id);
  }
- if(atCore%15000===0)for(const {draft} of pairs)if(draft.mode==='active'&&worldPawnMothballReadiness256(draft)==='yes'){if(nativeAfter)nativeAfter=mothballNativeWorldPawnOrder256(nativeAfter,draft.actor.id);draft.mode='mothballed';}
+ if(atCore%15000===0)for(const {draft} of pairs)if(draft.mode==='active'&&worldPawnMothballReadiness256(draft,version)==='yes'){if(nativeAfter)nativeAfter=mothballNativeWorldPawnOrder256(nativeAfter,draft.actor.id);draft.mode='mothballed';}
  // True clinical death removes the durable Free authority with the same actor.
  // Check its actual recipient before adoption, including a seal after preparation.
  const canAdoptFree=()=>pairs.every(({row,draft})=>!Object.hasOwn(row,'free')||Object.hasOwn(draft,'free')||Object.getOwnPropertyDescriptor(row,'free')?.configurable===true);

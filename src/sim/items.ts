@@ -32,6 +32,8 @@ export const ITEM_DEFINITIONS = Object.freeze({
   dye:Object.freeze({label:'Teinture',kind:'dye',stackLimit:75,nutrition:0,maxIngest:0,color:0x858cae}),
   'ai-core':Object.freeze({label:'Cœur d’IA',kind:'ai-core',stackLimit:1,nutrition:0,maxIngest:0,color:0x8ba3a5}),
   novel:Object.freeze({label:'Roman',kind:'book',stackLimit:1,nutrition:0,maxIngest:0,color:0x7e9f8b}),
+  textbook:Object.freeze({label:'Manuel',kind:'book',stackLimit:1,nutrition:0,maxIngest:0,color:0x7e9f8b}),
+  schematic:Object.freeze({label:'Schéma de recherche',kind:'book',stackLimit:1,nutrition:0,maxIngest:0,color:0x7e9f8b}),
   ...SHELL_ITEM_DEFINITIONS_357,
   ...PROSTHETIC_ITEM_DEFINITIONS_273,
   'unfinished-prosthetic':Object.freeze({label:'Prothèse inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x9da9a1}),

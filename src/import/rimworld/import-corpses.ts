@@ -74,7 +74,7 @@ function innerPawn(body:RwsThing,rows:Map<string,RwsThing>):RwsThing|undefined {
  * physical phases). Older converted worlds may still have an epoch offset. */
 const localClock=(ctx:ImportContext,core:number)=>Math.floor(core/10)+ctx.w.tick-Math.floor(ctx.save.ticksGame/10);
 function deathAt(ctx:ImportContext,c:RwsThing):{core:number;local:number}|undefined {
- const core=num(c.node,'timeOfDeath');
+ const core=num(c.node,'timeOfDeath')??0; // Core omits its default value.
  if(core===undefined||!Number.isSafeInteger(core)||core<0||core>ctx.save.ticksGame)return;
  const local=localClock(ctx,core);
  return local>=0?{core,local}:undefined;
@@ -109,12 +109,13 @@ function corpseCondition(ctx:ImportContext,c:RwsThing,pile:MaterialPile,death:nu
  const rot=num(c.node,'rotProg')??0,max=ctx.w.tick-death;
  if(!Number.isFinite(rot)||rot<0)return false;
  const progress=rot/10;
+ const rareCredit391=ctx.w.schemaVersion>=391&&progress>max&&progress-max<=25?progress-max:0;
  // Permit the unavoidably sub-tick boundary mismatch only. Older/invalid
  // physiological histories require a representable owner clock, not a fake
  // recent death or a fresh corpse.
- if(progress>max+1)return false;
- if(progress>max)why.push('Âge de pourriture ajusté à la frontière du pas local.');
- pile.rot={progress:Math.min(progress,max),atTick:ctx.w.tick,...pile.owner.type==='grave'?{rate:0}:{}};
+ if(!rareCredit391&&progress>max+1)return false;
+ if(!rareCredit391&&progress>max)why.push('Âge de pourriture ajusté à la frontière du pas local.');
+ pile.rot={progress:rareCredit391?progress:Math.min(progress,max),atTick:ctx.w.tick,...rareCredit391?{rareCredit391}:{},...pile.owner.type==='grave'?{rate:0}:{}};
  const maxHp=pile.item==='human-corpse'?HUMAN_CORPSE_MAX_HP:pileMaxHp(pile,ctx.w.schemaVersion);
  if(c.hp!==undefined&&maxHp>0){const damage=Math.min(maxHp-1,Math.max(0,Math.round(maxHp-c.hp)));if(damage)pile.damage=damage;}
  if(c.forbidden&&pile.owner.type==='ground')setMaterialForbidden256(pile,true);
@@ -162,6 +163,7 @@ function importHumanBody(ctx:ImportContext,b:SourceBody,t:RwsThing,clock:{core:n
  const w=ctx.w,death=clock.local,prepared=prepareRwsHumanCorpseOwner(ctx,t,b.cell,death,clock.core);
  if(!prepared)return 'Identité ou décès clinique original non représentable.';
  const pawn=prepared.pawn;
+ if(pawn.health?.death?.cause==='unrecorded')why.push('Cause du décès non représentée.');
  const pile:MaterialPile={id:prepared.nextId,kind:'corpse',item:'human-corpse',quantity:1,owner:b.owner,humanCorpse:{pawnId:pawn.id}};
  const target=corpseDestination(ctx,pile,b.owner,b.cell);if(!target)return 'Aucun emplacement physique admis pour ce corps.';
  pile.owner=target;
@@ -195,12 +197,17 @@ function importAnimalBody(ctx:ImportContext,b:SourceBody,t:RwsThing,clock:{core:
  const trial:World={...w,tick:atTick,phaseCore297:clock.core%10};
  const notes=new ImportNotes(),stage=new ImportContext({...ctx.save,ticksGame:clock.core},ctx.map,trial,notes,ctx.geographic,ctx.factionIds);
  const animal:WildAnimal={id:w.nextId,species,sex:text(t.node,'gender')==='Male'?'male':'female',x:b.cell.x,z:b.cell.z,ageTicks:Math.floor(age/10),ageCoreRemainder:age%10,food:0,rest:0,state:'idle',path:[],nextDecision:atTick} as WildAnimal;
- attachGeneratedAnimalGrowth256(animal,clock.core,w.schemaVersion);
+ // A frozen corpse's unevaluated growth check uses its whole clinical tick.
+ attachGeneratedAnimalGrowth256(animal,atTick*10,w.schemaVersion);
  const growth=num(t.node,'ageTracker/growth');
  if(animal.growthTracker&&growth!==undefined&&growth>=0&&growth<=1){animal.growthTracker.value=Math.fround(growth);if(growth===1)animal.growthTracker.nextCheckCore=null;}
  animal.food=animalNutritionMax(animal)*.5;
  importAnimalHealth(stage,t,animal,{allowDeath:true,hasPhysicalCorpseOwner:true});
  const health=animal.health;
+ if(health&&!health.death&&w.schemaVersion>=391){
+  health.death={tick:atTick,cause:'unrecorded'};
+  why.push('Cause du décès non représentée.');
+ }
  if(!health?.death||health.death.tick!==atTick)return 'Aucun décès clinique représenté par les blessures et états originaux.';
  const id=w.nextId,item=animalCorpseItem(species);
  const pile:MaterialPile={id,kind:'corpse',item,quantity:1,owner:b.owner,corpse:{animalId:id,species,sex:animal.sex,ageTicks:animal.ageTicks,ageCoreRemainder:animal.ageCoreRemainder,growthTracker:animal.growthTracker,health,facing:ctx.coordinates.rotation(b.corpse.rot)===3?-Math.PI/2:ctx.coordinates.rotation(b.corpse.rot)*Math.PI/2}};
@@ -208,7 +215,8 @@ function importAnimalBody(ctx:ImportContext,b:SourceBody,t:RwsThing,clock:{core:
  pile.owner=target;
  if(!sameOwner(target,b.owner))why.push('Emplacement du corps adapté à une case disponible.');
  const consumed=postmortemCorpseParts382(ctx,t,health,clock.core,notes);if(consumed)pile.corpse!.consumedParts=consumed;
- if(!corpseCondition(ctx,b.corpse,pile,atTick,why)||!validCorpseRot(pile.rot,w.tick,atTick,w.schemaVersion,health)||!validCorpseShape(pile as unknown as Record<string,unknown>,w.schemaVersion))return 'Dépouille animale refusée par les contrôles de provenance ou d’âge.';
+ if(!corpseCondition(ctx,b.corpse,pile,atTick,why)||!validCorpseRot(pile.rot,w.tick,atTick,w.schemaVersion,health))return 'Dépouille animale refusée par le contrôle de la pourriture.';
+ if(!validCorpseShape(pile as unknown as Record<string,unknown>,w.schemaVersion))return 'Dépouille animale refusée par le contrôle de la croissance ou du dossier clinique.';
  if('adapt' in m&&m.adapt)why.push(m.adapt);
  w.nextId++;appendPileEntries(w.piles,pile);setCarriedOrGrave(w,pile);
  ctx.thingIds.set(t.id,id);ctx.thingIds.set(b.corpse.id,id);mergeNotes(ctx,notes);

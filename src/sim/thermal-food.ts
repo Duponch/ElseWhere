@@ -35,12 +35,18 @@ export function updateFoodTemperatures(world:World,layout?:ThermalLayout):void {
       rate=contents?.suspended?0:rotRateAtTemperature(view.at(world,cell));
     }
     if(rate===(rot.rate??1))continue;
-    const fallout=rot.fallout294;pile.rot={progress:rotAge(pile,world.tick),atTick:world.tick,...rate!==1?{rate}:{},...fallout!==undefined?{fallout294:fallout}:{}};
+    const next={...rot,progress:rotAge(pile,world.tick),atTick:world.tick};
+    if(rate===1)delete next.rate;else next.rate=rate;
+    pile.rot=next;
   }
   // Retained bodies have the same thermal timeline as already transferable
   // corpses, including commands changing a room between simulation ticks.
   for(const a of world.wildlife?.animals??[])if(a.corpseRot){
     const rot=a.corpseRot,rate=rotRateAtTemperature(view.at(world,a));
-    if(rate!==(rot.rate??1))a.corpseRot={progress:rot.progress+(world.tick-rot.atTick)*(rot.rate??1),atTick:world.tick,...rate!==1?{rate}:{},...rot.fallout294!==undefined?{fallout294:rot.fallout294}:{}};
+    if(rate!==(rot.rate??1)){
+      const next={...rot,progress:rot.progress+(world.tick-rot.atTick)*(rot.rate??1),atTick:world.tick};
+      if(rate===1)delete next.rate;else next.rate=rate;
+      a.corpseRot=next;
+    }
   }
 }

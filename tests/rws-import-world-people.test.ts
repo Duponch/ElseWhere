@@ -28,7 +28,7 @@ const sourceHuman=(id:number,faction:string,name:string,starter=false)=>`
 <healthTracker><hediffSet><hediffs/></hediffSet></healthTracker>
 ${starter?'<wasLeftBehindStartingPawn>True</wasLeftBehindStartingPawn><becameWorldPawnTickAbs>17500</becameWorldPawnTickAbs><apparel><wornApparel><innerList><li><def>Apparel_Pants</def><id>Apparel_Pants9001</id><stuff>Cloth</stuff><quality>Good</quality><health>50</health></li></innerList></wornApparel></apparel>':''}
 </li>`;
-it('replaces an actual left-behind starter and source leader without fabricating unknown world origins',()=>{
+it('rebinds a starter, a leader and a kidnapped relative without inventing their map or capture date',()=>{
  const save=readRwsSave(fixture.replace('<def>Pirate</def><name>Les Pillards</name>','<def>Pirate</def><name>Les Pillards</name><leader>Thing_Human9002</leader>'));
  const result=convertRwsSave(save,{planet:false}),w=result.world;
  const planet=generatePlanet(w.seed,{biome:'temperate-forest',latitude:0,longitude:0,meanTemperature:15,rainfall:1200},w.tick,2);
@@ -38,12 +38,13 @@ it('replaces an actual left-behind starter and source leader without fabricating
  if(!complete.ok)throw Error(complete.reason);
  w.planet=planet;w.worldFactions=complete.registry;w.nextId=f.nextThingId;
  const player=complete.registry.playerFactionId,pirate=complete.registry.factions.find(r=>r.def==='Pirate')!.id;
+ Object.assign(save.factions.find(faction=>faction.def==='Pirate')!,{kidnapped:['Human9003']});
  const old=startingPawn(w.nextId++,'Généré à remplacer',0,0,0,66,w.seed,w.tick,w.schemaVersion);
  bindBornHumanFaction259(w,old,player);
  w.worldPawns=initialWorldPawns256();w.worldPawns.atCore=w.tick*10;
  if(w.tick)w.worldPawns.physicalClockCore297=effectiveCore297(w);
  w.worldPawns.owners=[{kind:'human',actor:old,factionId:player,originMapId:null,context:{seed:w.seed,width:32,height:32},clockCore:w.tick*10,enteredAtAbsCore:17500,mode:'active',items:[],packed:[],keepForever:true,startingPawnLeftBehind:true}];
- at(save.game,'world')!.children.push(parseXml(`<worldPawns><pawnsForcefullyKeptAsWorldPawns><li>Thing_Human9001</li></pawnsForcefullyKeptAsWorldPawns><pawnsMothballed>${sourceHuman(9001,'Faction_1','Réserve',true)}${sourceHuman(9002,'Faction_0','Chef')}${sourceHuman(9003,'Faction_0','OrigineInconnue')}</pawnsMothballed></worldPawns>`));
+ at(save.game,'world')!.children.push(parseXml(`<worldPawns><pawnsForcefullyKeptAsWorldPawns><li>Thing_Human9001</li></pawnsForcefullyKeptAsWorldPawns><pawnsMothballed>${sourceHuman(9001,'Faction_1','Réserve',true)}${sourceHuman(9002,'Faction_0','Chef')}${sourceHuman(9003,'Faction_1','OrigineInconnue')}</pawnsMothballed></worldPawns>`));
  const human=save.maps[0]!.things.find(t=>t.def==='Human')!;
  human.node.children.push(parseXml('<social><directRelations><li><def>Parent</def><otherPawn>Thing_Human9001</otherPawn></li></directRelations></social>'));
  const notes=new ImportNotes(),ctx=new ImportContext(save,save.maps[0]!,w,notes,true,new Map([['Faction_1',player],['Faction_0',pirate]]));
@@ -57,13 +58,16 @@ it('replaces an actual left-behind starter and source leader without fabricating
  expect(row.actor.nativeHuman?.biologicalCoreRemainder).toBe(7);
  const leader=w.worldFactions.leaders.find(x=>x.factionId===pirate)!;
  expect(leader.pawn.name).toBe('Chef Témoin');expect(ctx.thingIds.get('Human9002')).toBe(leader.pawn.id);
- expect(ctx.thingIds.has('Human9003')).toBe(false);expect(w.worldPawns.owners).toHaveLength(1);
- expect(notes.summary('world').dropped).toBeGreaterThan(0);
+ expect(row.mode).toBe('mothballed');
+ expect(w.worldPawns.owners).toHaveLength(2);
+ expect(w.worldPawns.owners[1]).toMatchObject({actor:{id:ctx.thingIds.get('Human9003')},mode:'mothballed',originMapId:null,
+  originUnrecorded391:true,enteredAtAbsCore:-1,captivity261:{factionId:pirate,atCore:-1}});
  const localId=ctx.thingIds.get(human.id)!;
  w.relationships={links:[{kind:'lover',aId:Math.min(localId,old.id),bId:Math.max(localId,old.id),recordedAt:w.tick}]};
  importHumanSocial(ctx,[{thing:human,pawn:w.pawns.find(p=>p.id===ctx.thingIds.get(human.id))!}]);
  expect(w.relationships?.links).toContainEqual({kind:'parent',aId:ctx.thingIds.get(human.id),bId:old.id,recordedAt:0});
  expect(w.relationships?.links.some(x=>x.kind==='lover')).toBe(false);
  expect(validWorldPawnsEnvelope256({worldPawns:w.worldPawns},w.schemaVersion,effectiveCore297(w),w.nextId)).toBe(true);
+ expect(validWorldPawnsEnvelope256({worldPawns:w.worldPawns},390,effectiveCore297(w),w.nextId)).toBe(false);
  expect(validateWorldPawnOwners256(w.worldPawns,w,new Set(),undefined,new Set(w.pawns.map(p=>p.id)))).toEqual([]);
 });

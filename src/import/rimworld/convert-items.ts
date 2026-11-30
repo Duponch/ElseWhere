@@ -5,7 +5,7 @@ import {buildStructure,placeGear,ImportContext} from './convert.ts';
 import type {Cell,MaterialPile,MaterialOwner} from '../../sim/types.ts';
 import {TICKS_PER_DAY} from '../../sim/types.ts';
 import {readThing,referencedThingId,type RwsThing} from './rws-save.ts';
-import {at,num,text,items as listItems} from './xml.ts';
+import {at,dictionary,num,text,items as listItems} from './xml.ts';
 import {lookup,isDropped,mappingStatus} from './mapping.ts';
 import {ITEM_MAP,QUALITY_MAP,APPAREL_MAP,WEAPON_MAP,FILTH_MAP,knownItemGapOrigin} from './map-items.ts';
 import {BUILDING_MAP} from './map-buildings.ts';
@@ -35,7 +35,9 @@ import {filthAppended379} from '../../sim/filth-directory-379.ts';
 import {ensureFilth,FILTH_DEFINITIONS,filthCheckPeriod} from '../../sim/filth-rules.ts';
 import {terrainAcceptsFilth256} from '../../sim/natural-terrain-runtime-256.ts';
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
-import {isNovelBook295,NOVEL_JOY_FACTORS_295,NOVEL_TITLE_MAX_LENGTH_295,NOVEL_DESCRIPTION_MAX_LENGTH_295} from '../../sim/book-state-295.ts';
+import {validBookState391,NOVEL_JOY_FACTORS_295,NOVEL_TITLE_MAX_LENGTH_295,NOVEL_DESCRIPTION_MAX_LENGTH_295} from '../../sim/book-state-295.ts';
+import {SKILL_MAP} from './map-pawns.ts';
+import {RESEARCH_MAP} from './map-colony.ts';
 import {WEAPON_QUALITIES} from '../../sim/equipment-rules.ts';
 import {validStartingApparelColor256} from '../../sim/starting-apparel-color-256.ts';
 import {parseActiveApparelColor383} from '../../sim/apparel-active-color-383.ts';
@@ -70,18 +72,6 @@ export function importRwsGearExtras(ctx:ImportContext,t:RwsThing,pile:MaterialPi
   ctx.notes.def('apparel',t.def+' : couleur','adapted',pile.item,'Couleur active reproduite sur la palette existante, origine du pigment non représentée.',1,'model');
  }else ctx.notes.def('apparel',t.def+' : couleur','dropped',pile.item,'Cette couleur active ne correspond pas à la palette représentable par Elsewhere.',1,'model');
 }
-/** CompArt persists a full name (possibly rich-text/quoted nickname), not
- * an author Thing reference. Only a unique exact normalized full identity
- * among actually imported humans establishes a valid native attribution. */
-export function resolveRwsArtAuthor(ctx:ImportContext,source:string|undefined):import('../../sim/types.ts').Pawn|undefined {
- const normalize=(name:string)=>name.replace(/<[^>]*>/g,'').normalize('NFKC').replace(/['’‘"«»]/g,'').trim().replace(/\s+/g,' ').toLowerCase();
- if(!source)return;
- const name=normalize(source);if(!name)return;
- const actual=new Set(ctx.thingIds.values());
- const candidates=ctx.w.pawns.filter(p=>actual.has(p.id)&&normalize(p.name)===name);
- return candidates.length===1?candidates[0]:undefined;
-}
-
 /** Build the actual condition of this saved stack, without committing it.
  * Parent references absent from the imported roster remain absent; never mint
  * a fictional parent identity just to satisfy the hatcher's optional fields. */
@@ -131,19 +121,27 @@ export function placeRwsMaterial(ctx:ImportContext,t:RwsThing,owner:MaterialOwne
  if(['corpse','mech-corpse','unfinished','plant','weapon','apparel'].includes(definition.kind)){notes.def('items',label,'dropped',item,'Propriétaire physique spécifique non repris ici.');return;}
  const total=Math.max(1,Math.round(t.stack)),limit=definition.stackLimit;
  const {condition,adaptations}=rwsItemCondition(ctx,t,item);
- // Core Novel's numeric joy factor is unambiguous for quality even when the
- // save omits a separate quality value. Keep the real title/flavor.
- if(item==='novel'){
+ if(definition.kind==='book'){
   const rawTitle=text(t.node,'title'),rawFlavor=text(t.node,'descriptionFlavor')??text(t.node,'description'),factor=num(t.node,'joyFactor');
+  const rawAuthor=text(t.node,'authorName');
   const index=factor===undefined?-1:NOVEL_JOY_FACTORS_295.findIndex(n=>Math.abs(n-factor)<1e-6);
-  const quality=t.quality?QUALITY_MAP[t.quality]:WEAPON_QUALITIES[index];
+  const quality=t.quality?QUALITY_MAP[t.quality]:item==='novel'?WEAPON_QUALITIES[index]:'awful';
   const clean=(v:string,max:number)=>v.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,max).trim();
-  if(total!==1||!rawTitle||!rawFlavor||!quality){notes.def('items',label,'dropped',item,'Roman sans qualité ou contenu original identifiable.');return;}
+  if(total!==1||!rawTitle||!rawFlavor||!quality){notes.def('items',label,'dropped',item,'Livre sans qualité ou contenu original identifiable.');return;}
   const title=clean(rawTitle,NOVEL_TITLE_MAX_LENGTH_295),description=clean(rawFlavor,NOVEL_DESCRIPTION_MAX_LENGTH_295);
-  const book={revision:1 as const,quality,title,description};
-  if(!isNovelBook295(book)){notes.def('items',label,'dropped',item,'Texte du roman non représentable.');return;}
+  const author=rawAuthor&&clean(rawAuthor,NOVEL_TITLE_MAX_LENGTH_295);
+  const base={quality,title,description,...author?{author}:{}};
+  const values=dictionary(at(t.node,'values')).map(([key,value])=>[text(key)??'',Number(text(value))] as const);
+  const book=item==='novel'?{revision:1,...base}:item==='textbook'?
+   {revision:2,...base,lessons:values.map(([def,gain])=>({skill:SKILL_MAP[def],gain}))}:
+   {revision:2,...base,topics:values.map(([def,gain])=>{
+    const project=lookup(RESEARCH_MAP,def);
+    return {coreDef:def,gain,...project&&!isDropped(project)?{project:project.to}:{}};
+   })};
+  if(!validBookState391(book,item,w.schemaVersion)){notes.def('items',label,'dropped',item,'Titre, contenu ou enseignements du livre non représentables.');return;}
   condition.book=book;
-  if(title!==rawTitle||description!==rawFlavor)adaptations.push('Texte ajusté aux limites de longueur et caractères d’Elsewhere.');
+  if(title!==rawTitle||description!==rawFlavor||author!==rawAuthor)adaptations.push('Texte ajusté aux limites de longueur et caractères d’Elsewhere.');
+  if(book.revision===2&&book.topics?.some(topic=>!topic.project))adaptations.push('Lien Core conservé ; au moins un sujet n’existe pas encore dans la recherche d’Elsewhere.');
  }
  const newPile=(quantity:number,target:MaterialOwner):MaterialPile=>({id:0,kind:definition.kind,item,quantity,owner:{...target},...structuredClone(condition)});
  const created:MaterialPile[]=[];
@@ -333,12 +331,6 @@ export function placeRwsPacked(ctx:ImportContext,t:RwsThing,owner:PackedFurnitur
  const building=buildStructure(ctx,inner,spec.kind,placed);if(!building)return failure('Bâtiment emballé non représentable.');
  if(building.power)building.power={...building.power,on:false,parentId:null};
  if(building.kind==='urn'&&w.worldFactions)building.factionId=inner.faction===ctx.save.playerFaction?w.worldFactions.playerFactionId:null;
- if(building.kind==='small-sculpture'||building.kind==='large-sculpture'){
-  const author=resolveRwsArtAuthor(ctx,text(inner.node,'authorName'));
-  if(!author)return failure('Auteur original de la sculpture emballée absent.','source');
-  building.art={authorId:author.id,createdAt:w.tick};
-  notes.def('items','MinifiedThing : date de création examinée','adapted',undefined,'La date exacte de création n’est pas enregistrée avec la sculpture ; date d’observation locale utilisée.',1,'source');
- }
  let target=owner;
  if(owner.type==='ground'){
   const free=(c:Cell)=>ctx.inside(c)&&groundOccupancyAllows(w,c)&&!shelfAt(w,c)&&!groundPilesAt(w,c).length&&!w.packed.some(p=>p.owner.type==='ground'&&p.owner.x===c.x&&p.owner.z===c.z);

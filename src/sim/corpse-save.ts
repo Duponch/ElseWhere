@@ -22,9 +22,12 @@ const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)
 export function validCorpseRot(v:unknown,tick:number,death:number,version:number,medical?:unknown):boolean {
   const scaria=object(medical)&&object(medical.death)&&medical.death.tick===death&&validScariaRecord261(medical,261,true)&&object(medical.scaria261)&&medical.scaria261.deathRot===true?15000:0;
   const credit=object(v)?Object.getOwnPropertyDescriptor(v,'fallout294')?.value??0:0;
-  return object(v)&&Object.getPrototypeOf(v)===Object.prototype&&validToxicFalloutRotCredit294(v,version,true)&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&['progress','atTick','rate',...(version===294||(version===295||(version===296||isCorePhysicalSchema297(version))))?['fallout294']:[]].includes(k)&&Object.getOwnPropertyDescriptor(v,k)?.enumerable===true&&Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)!,'value'))&&int(v.atTick,death,tick)
+  const rare=object(v)?Object.getOwnPropertyDescriptor(v,'rareCredit391'):undefined;
+  if(rare&&(version<391||typeof rare.value!=='number'||!(rare.value>0&&rare.value<=25)))return false;
+  const extra=rare?.value??0;
+  return object(v)&&Object.getPrototypeOf(v)===Object.prototype&&validToxicFalloutRotCredit294(v,version,true)&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&['progress','atTick','rate',...(version>=391?['rareCredit391']:[]),...(version===294||(version===295||(version===296||isCorePhysicalSchema297(version))))?['fallout294']:[]].includes(k)&&Object.getOwnPropertyDescriptor(v,k)?.enumerable===true&&Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)!,'value'))&&int(v.atTick,death,tick)
     &&credit<=Math.min(Number.MAX_SAFE_INTEGER,3000*(Number(v.atTick)-death+1))
-    &&typeof v.progress==='number'&&Number.isFinite(v.progress)&&v.progress>=credit&&v.progress-credit<=Number(v.atTick)-death+Math.max(scaria,toxicCorpseRotAllowance256(medical,death))
+    &&typeof v.progress==='number'&&Number.isFinite(v.progress)&&v.progress>=credit+extra&&v.progress<=Number(v.atTick)-death+credit+extra+Math.max(scaria,toxicCorpseRotAllowance256(medical,death))
     &&(v.rate===undefined||typeof v.rate==='number'&&Number.isFinite(v.rate)&&v.rate>=0&&v.rate<1);
 }
 export function validCorpseShape(p:Record<string,unknown>,version:number):boolean {

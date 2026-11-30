@@ -1,5 +1,5 @@
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
-import {generateNovelBook295} from './book-state-295.ts';
+import {generateNovelBook295,generateStudyBook391} from './book-state-295.ts';
 import { ITEM_DEFINITIONS,type ItemId } from './items.ts';
 import { freshRot } from './food-preservation.ts';
 import { tradeCatalogueEntry } from './trade-catalogue.ts';
@@ -59,6 +59,14 @@ export function orbitalStock(w:World,ship:OrbitalShip,state:Pick<OrbitalState,'r
   if(w.schemaVersion>=383){
     const stock=ship.kind==='bulk'?orbitalTextileStock383(()=>orbitalRandom(state)):[{item:'hyperweave' as const,quantity:exoticHyperweaveStock383(()=>orbitalRandom(state),true)}];
     for(const {item,quantity:total} of stock)for(let quantity=total;quantity>0;){const n=Math.min(quantity,ITEM_DEFINITIONS[item].stackLimit);result.push({id:w.nextId++,item,kind:'textile',quantity:n,owner:{type:'orbital-ship',shipId:ship.id}});quantity-=n;}
+  }
+  if(w.schemaVersion>=391&&(ship.kind==='bulk'||ship.kind==='exotic')){
+    const textbookCount=orbitalRandom(state)<.5?1:2;
+    for(const item of [...Array<'textbook'>(textbookCount).fill('textbook'),'schematic'] as const){
+      const id=w.nextId++;if(!Number.isSafeInteger(id)||!Number.isSafeInteger(w.nextId))return result;
+      const book=generateStudyBook391(item,id,()=>orbitalRandom(state));
+      result.push({id,item,kind:'book',quantity:1,owner:{type:'orbital-ship',shipId:ship.id},book});
+    }
   }
   return result;
 }

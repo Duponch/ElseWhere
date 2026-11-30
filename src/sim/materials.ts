@@ -8,7 +8,7 @@ import {pileById,appendPileEntries} from './pile-identity-directory.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {validAiCorePile298} from './victory-content-save-298.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
-import {isNovelBook295} from './book-state-295.ts';
+import {isStudyBookItem391,validBookState391} from './book-state-295.ts';
 import {animalContentsOwner256,animalContentsLocation256} from './animal-local-contents-256.ts';
 import {animalHaulContents282} from './animal-haul-contents-282.ts';
 import {unavailableEcologyItem} from './cave-products-256.ts';
@@ -110,8 +110,8 @@ export function materialCanFit(world: World, kind: MaterialKind, quantity: numbe
   if(kind==='ai-core'||item==='ai-core'){
     if(!isSchema298OrLater(world.schemaVersion)||kind!=='ai-core'||item!=='ai-core'||quantity!==1||subject&&(subject.kind!==kind||subject.item!==item||subject.quantity!==1)||owner.type==='equipment'||owner.type==='apparel'||owner.type==='grave')return false;
   }
-  if(kind==='book'||item==='novel'){
-    if(world.schemaVersion<295||kind!=='book'||item!=='novel'||quantity!==1||!subject||subject.item!==item||subject.kind!==kind||subject.quantity!==1||!isNovelBook295(subject.book)||owner.type==='job'||owner.type==='equipment'||owner.type==='apparel'||owner.type==='grave')return false;
+  if(kind==='book'||item==='novel'||isStudyBookItem391(item)){
+    if(world.schemaVersion<295||kind!=='book'||quantity!==1||!subject||subject.item!==item||subject.kind!==kind||subject.quantity!==1||!validBookState391(subject.book,item,world.schemaVersion)||owner.type==='job'||owner.type==='equipment'||owner.type==='apparel'||owner.type==='grave')return false;
   }
   if((unavailableEcologyItem(item,world.schemaVersion)||world.schemaVersion<256&&item==='slag-steel-chunk')||!validOrbitalOwner(world,owner))return false;
   if((kind==='prosthesis'||kind==='corpse'||kind==='mech-corpse'||kind==='weapon'||kind==='apparel')&&owner.type==='job')return false;
@@ -125,7 +125,7 @@ export function materialCanFit(world: World, kind: MaterialKind, quantity: numbe
 
 export function addMaterial(world: World, kind: MaterialKind, quantity: number, owner: MaterialOwner, item: ItemId = legacyItem(kind),condition:Pick<MaterialPile,'egg'|'eggForbidden'>={}): void {
   if((kind==='ai-core'||item==='ai-core')&&(!isSchema298OrLater(world.schemaVersion)||kind!=='ai-core'||item!=='ai-core'))throw Error('AI cores require their current singleton content domain.');
-  if(kind==='book'||item==='novel')throw new Error('A Novel requires an original generated book.');
+  if(kind==='book'||item==='novel'||isStudyBookItem391(item))throw new Error('A Novel requires an original generated book.');
   if((unavailableEcologyItem(item,world.schemaVersion)||world.schemaVersion<256&&item==='slag-steel-chunk'))throw Error('Future animal item.');
   if(kind==='plant')throw new Error('A minified tree requires an original Resource.');
   if(kind==='corpse'||kind==='mech-corpse')throw new Error('A corpse requires an existing dead owner identity.');
@@ -161,7 +161,7 @@ export function addGroundMaterial(world: World, kind: MaterialKind, quantity: nu
  * A capacity/identity refusal changes nothing and returns false, so producers
  * need not calculate and discard the same placement before adding it. */
 export function tryAddGroundMaterial(world: World, kind: MaterialKind, quantity: number, cell: Cell, item: ItemId = legacyItem(kind),condition:Pick<MaterialPile,'egg'|'eggForbidden'>={}): boolean {
-  if(kind==='book'||item==='novel')throw new Error('A Novel requires an original generated book.');
+  if(kind==='book'||item==='novel'||isStudyBookItem391(item))throw new Error('A Novel requires an original generated book.');
   if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > MAX_STACK * 32768) throw new Error('Invalid ground quantity.');
   if (!Object.hasOwn(ITEM_DEFINITIONS,item) || ITEM_DEFINITIONS[item].kind!==kind) throw new Error('Invalid ground item.');
   const plan = planGroundPlacement(world, quantity, cell, item);
@@ -174,8 +174,8 @@ export function tryAddGroundMaterial(world: World, kind: MaterialKind, quantity:
 export function transferPile(world:World,pile:MaterialPile,owner:MaterialOwner):boolean {
   if(!world.piles.includes(pile)||!validOrbitalOwner(world,owner))return false;
   if((pile.kind==='ai-core'||pile.item==='ai-core')&&(!validAiCorePile298(pile,world.schemaVersion)||!materialCanFit(world,pile.kind,pile.quantity,owner,pile.item,pile)))return false;
-  if((pile.kind==='book'||pile.item==='novel')&&sameOwner(pile.owner,owner))return (Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))&&pile.kind==='book'&&pile.item==='novel'&&pile.quantity===1&&isNovelBook295(pile.book)&&owner.type!=='job'&&owner.type!=='equipment'&&owner.type!=='apparel'&&owner.type!=='grave';
-  if((pile.kind==='book'||pile.item==='novel')&&!materialCanFit(world,pile.kind,pile.quantity,owner,pile.item,pile))return false;
+  if((pile.kind==='book'||pile.item==='novel'||isStudyBookItem391(pile.item))&&sameOwner(pile.owner,owner))return (Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))&&pile.kind==='book'&&pile.quantity===1&&validBookState391(pile.book,pile.item,world.schemaVersion)&&owner.type!=='job'&&owner.type!=='equipment'&&owner.type!=='apparel'&&owner.type!=='grave';
+  if((pile.kind==='book'||pile.item==='novel'||isStudyBookItem391(pile.item))&&!materialCanFit(world,pile.kind,pile.quantity,owner,pile.item,pile))return false;
   if(sameOwner(pile.owner,owner))return true;
   if(pile.kind==='plant'){if(owner.type!=='ground'&&owner.type!=='pawn'&&owner.type!=='inventory')return false;if(owner.type==='ground'&&groundCapacity(world,owner,pile,pile.owner.type==='pawn'?pile.owner.pawnId:undefined)<1)return false;assignPileOwner(pile,{...owner});refreshStock(world);return true;}
   if((pile.kind==='corpse'||pile.kind==='mech-corpse')&&owner.type!=='ground'&&owner.type!=='pawn')return false;
@@ -197,7 +197,7 @@ export function transferPile(world:World,pile:MaterialPile,owner:MaterialOwner):
 /** Split only the delivered fraction. The held source identity and its states survive. */
 export function depositMaterialPart(world:World,source:MaterialPile,cell:Cell,quantity:number,exceptPawn?:number):boolean {
   if((source.kind==='ai-core'||source.item==='ai-core')&&(!validAiCorePile298(source,world.schemaVersion)||quantity!==1))return false;
-  if((source.kind==='book'||source.item==='novel')&&(quantity!==1||source.quantity!==1||!isNovelBook295(source.book)))return false;
+  if((source.kind==='book'||source.item==='novel'||isStudyBookItem391(source.item))&&(quantity!==1||source.quantity!==1||!validBookState391(source.book,source.item,world.schemaVersion)))return false;
   if(!world.piles.includes(source)||!Number.isSafeInteger(quantity)||quantity<1||quantity>source.quantity||groundCapacity(world,cell,source,exceptPawn)<quantity)return false;
   if(quantity===source.quantity)return transferPile(world,source,{type:'ground',x:cell.x,z:cell.z});
   const targets=world.piles.filter(p=>p!==source&&p.owner.type==='ground'&&p.owner.x===cell.x&&p.owner.z===cell.z&&p.item===source.item&&canMergeEggPile256(p,source)&&p.quantity<ITEM_DEFINITIONS[source.item].stackLimit);

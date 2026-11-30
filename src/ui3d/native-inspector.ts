@@ -193,7 +193,8 @@ const logFilter = { all: false, social: true, combat: true };
 let portraitClothed = true;
 let inspectorInteractionRevision=0;
 export function setNativeInspectorTab(value:string):void {
-  if(value!=='none'&&!tabs.some(([tab])=>tab===value)&&!THING_TAB_IDS.includes(value))return;
+  if(value!=='none'&&!tabs.some(([tab])=>tab===value)&&!THING_TAB_IDS.includes(value)
+    &&!currentPaneSpec()?.tabs?.some(tab=>tab.id===value))return;
   resetInspectorDetails();activeTab=value==='none'?null:value;
 }
 let selectionKey = '', subpage: { kind: 'bills' | 'storage' | 'item' | 'anatomy' | 'info'; structureId?: number; billId?:number; stockpileId?: number; itemId?: number; pawnId?: number } | undefined;
@@ -307,7 +308,7 @@ function booleanRow(id: string, label: string, value: boolean, change: (value: b
 function bodyRows(record: MedicalRecord | undefined, labels: (part: keyof typeof BODY_PARTS) => string = part => BODY_PARTS[part].label): NativeRow[] {
   if (!record) return [meterRow('pain', 'Douleur', 0, 1, 'La douleur provient des lésions, des parties fraîchement perdues et de certaines affections.', 'Aucune'), row('health-clear', 'Aucune lésion enregistrée')];
   const rows: NativeRow[] = [];
-  if (record.death) rows.push(row('death', 'Décès', ({ execution: 'Exécution', 'blood-loss': 'Perte de sang', 'vital-failure': 'Défaillance vitale', trauma: 'Traumatisme', heatstroke: 'Coup de chaleur', hypothermia: 'Hypothermie', downed: 'État clinique fatal', infection: 'Infection', malnutrition: 'Malnutrition', flu: 'Grippe', malaria: 'Paludisme', plague: 'Peste', 'sleeping-sickness': 'Maladie du sommeil', 'heart-artery-blockage': 'Obstruction artérielle', 'heart-attack': 'Crise cardiaque', 'toxic-buildup': 'Charge toxique', scaria: 'Scaria' })[record.death.cause]));
+  if (record.death) rows.push(row('death', 'Décès', ({ execution: 'Exécution', 'blood-loss': 'Perte de sang', 'vital-failure': 'Défaillance vitale', trauma: 'Traumatisme', heatstroke: 'Coup de chaleur', hypothermia: 'Hypothermie', downed: 'État clinique fatal', infection: 'Infection', malnutrition: 'Malnutrition', flu: 'Grippe', malaria: 'Paludisme', plague: 'Peste', 'sleeping-sickness': 'Maladie du sommeil', 'heart-artery-blockage': 'Obstruction artérielle', 'heart-attack': 'Crise cardiaque', 'toxic-buildup': 'Charge toxique', scaria: 'Scaria', unrecorded: 'Cause inconnue' })[record.death.cause]));
   rows.push(meterRow('pain', 'Douleur', medicalPain(record), 1, `La douleur provient des lésions, des parties fraîchement perdues et de certaines affections. L’anesthésie atténue la douleur ; une douleur totale d’au moins ${Math.round(painShockThreshold362(record) * 100)} % provoque une incapacité${record.wimp362 ? ' (douillet)' : ''}.`, pct(medicalPain(record)), '#c08a77'), meterRow('blood', 'Sang perdu', record.bloodLoss, BLOOD_UNIT, 'Le saignement fait progresser la perte de sang. Le traitement des plaies arrête leur saignement ; la récupération du sang reste progressive.', pct(record.bloodLoss / BLOOD_UNIT), '#b26c5b'), meterRow('bleed', 'Saignement par jour', medicalBleed(record), 1, 'Le traitement des plaies arrête leur saignement ; la récupération du sang reste progressive.', pct(medicalBleed(record)), '#b26c5b'));
   for (const injury of record.injuries) rows.push(row(`injury-${injury.id}`, labels(injury.part), `${injury.scar?.pain !== undefined ? 'Cicatrice' : INJURY_RULES[injury.kind].label} · −${(injury.severity / HP_UNIT).toFixed(2)} PV`, `${injury.scar?.pain !== undefined ? 'Cette ancienne lésion laisse une cicatrice permanente. ' : ''}${artificialPartCovering(record, injury.part) ? 'Lésion de prothèse, sans douleur ni saignement.' : `Douleur avant anesthésie +${pct(injury.severity * (injury.scar?.pain !== undefined ? 5 * injury.scar.pain : INJURY_RULES[injury.kind].painUnits) / PAIN_UNIT)} · Saignement ${pct(injuryBleed(record, injury))}/jour.`} ${injury.tended === undefined ? 'Non soignée' : `Soignée · qualité ${Math.round(injury.tended / 10)} %`}`));
   for (const missing of record.missing) if (!artificialPartCovering(record, missing.part)) rows.push(row(`missing-${missing.part}`, labels(missing.part), 'Partie perdue', missing.tended ? 'Plaie soignée' : undefined));
@@ -872,6 +873,14 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     rows.push(meterRow('structure-condition', 'Points de vie', Math.max(0, max - (structure.damage ?? 0)), max, undefined, `${Math.max(0, max - (structure.damage ?? 0))} / ${max}`), row('structure-orientation', 'Orientation', String(structure.orientation)));
     if (structure.material) rows.push(row('structure-material', 'Matériau', constructionMaterialLabel(structure.material)));
     if (structure.quality) rows.push(row('structure-quality', 'Qualité', structure.quality));
+    const inscription=structure.art?.inscription391;
+    if(inscription?.title||inscription?.author){
+      paneTabs.push({id:'art-inscription',label:'Art',hint:'Titre et signature de l’œuvre.',width:300,height:340,margin:10,
+        rows:()=>[
+          ...inscription.title?[row('art-title','Titre',inscription.title)]:[],
+          ...inscription.author?[row('art-author','Auteur',inscription.author)]:[],
+        ]});
+    }
     const definition = STRUCTURE_DEFINITIONS[structure.kind]; rows.push(row('structure-size', 'Encombrement', `${definition.width} × ${definition.depth} cases`), row('structure-movement', 'Passage', definition.blocksMovement ? 'Bloque le déplacement' : 'Ne bloque pas le déplacement'));
     if (use && stationRecipes(structure).length) paneTabs.push({ id: 'bills', label: 'Factures', hint: 'Les factures de ce poste de travail (ITab_Bills).', width: 420, height: 480, margin: 10, rows: () => billRows(world,structure) });
     if (use && structure.shelf) paneTabs.push({ id: 'storage', label: 'Stockage', hint: 'Les réglages de stockage de ce meuble (ITab_Storage).', width: 480, height: 760, margin: 18, rows: () => storagePage(world, structure.id)?.rows ?? [] });
@@ -879,7 +888,7 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
       const content=readShelfInspection(world,structure);
       if(content){
         rows.push(row('bookcase-contents','Livres',`${content.piles.length} / ${content.capacity}`,'Bonus de lecture et de recherche dans la même pièce, jusqu’à +20 % ; livres protégés de la détérioration.'));
-        paneTabs.push({id:'bookcase-books',label:'Livres',hint:'Les livres réellement contenus (ITab_ContentsBooks).',width:300,height:480,margin:10,rows:()=>content.piles.length?content.piles.map(p=>({id:`book-${p.id}`,label:p.book?.title??ITEM_DEFINITIONS[p.item].label,value:p.book?.quality,controls:owner.selectObject?[control(`book-inspect-${p.id}`,'Inspecter',()=>owner.selectObject!({kind:'pile',id:p.id}))]:[]})):[row('bookcase-empty','Bibliothèque vide')]});
+        paneTabs.push({id:'bookcase-books',label:'Livres',hint:'Les livres réellement contenus (ITab_ContentsBooks).',width:300,height:480,margin:10,rows:()=>content.piles.length?content.piles.map(p=>({id:`book-${p.id}`,label:p.book?.title??ITEM_DEFINITIONS[p.item].label,value:p.book?QUALITY_LABELS[p.book.quality]:undefined,controls:owner.selectObject?[control(`book-inspect-${p.id}`,'Inspecter',()=>owner.selectObject!({kind:'pile',id:p.id}))]:[]})):[row('bookcase-empty','Bibliothèque vide')]});
       }
     }
     if (use && minifiable(structure.kind)) actions.push(command('uninstall', 'Désinstaller', { type: 'designate', kind: 'uninstall', x: structure.x, z: structure.z, targetId: structure.id }));
@@ -911,13 +920,14 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
       const max = pileMaxHp(pile, world.schemaVersion), info = itemInformation(pile, world);
       rows.push(row('pile-quantity', 'Quantité', String(pile.quantity)), meterRow('pile-condition', 'Points de vie', Math.max(0, max - pileDamage(pile)), max, undefined, `${Math.max(0, max - pileDamage(pile))} / ${max}`), ...info.rows.map((fact, index) => ({...row(`pile-information-${index}`, `${fact.category} · ${fact.label}`, fact.value, fact.description),infoCategory:fact.category})));
       if(pile.book&&(Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))){
+        const readLabel=pile.item==='novel'?'Lire ce roman':'Lire cet ouvrage';
         const readers=world.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&p.state!=='dead');
         const readerChoices=new Map(readers.map(p=>[p.id,command(`book-read-${p.id}`,'Lire', {type:'read-book-295',pawnId:p.id,bookId:pile.id})]));
         const readerSelect=control('book-read-select','Choisir un lecteur',()=>undefined,!readers.length);
         readerSelect.select={value:'',options:[{value:'',label:'Choisir un lecteur',disabled:true},...readers.map(p=>{
-          const reason=readingRefusal295(world,p,pile,true);return {value:String(p.id),label:p.name,hint:reason??'Prendre et lire ce roman',disabled:!!reason};
+          const reason=readingRefusal295(world,p,pile,true);return {value:String(p.id),label:p.name,hint:reason??readLabel,disabled:!!reason};
         })],onChange:async value=>{const id=Number(value);if(!Number.isSafeInteger(id))return;await readerChoices.get(id)?.onActivate();}};
-        rows.push({id:'book-read',label:'Lire ce roman',hint:'Ordre direct : la politique règle seulement la sélection automatique. Le lecteur doit atteindre et porter le même exemplaire.',controls:[readerSelect]});
+        rows.push({id:'book-read',label:readLabel,hint:'Ordre direct : la politique règle seulement la sélection automatique. Le lecteur doit atteindre et porter le même exemplaire.',controls:[readerSelect]});
       }
       if (pile.weapon || pile.apparel) {
         const allowed = !(pile.apparel ?? pile.weapon)!.forbidden, apparel = !!pile.apparel;

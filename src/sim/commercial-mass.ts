@@ -37,6 +37,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(isSpecialTextileMaterial383(item))return version>=(item==='thrumbofur'?382:383)?SPECIAL_TEXTILE_FACTS_383[item].massGrams:undefined;
   if(version<383&&isSpecialApparel383(item))return undefined;
   if(item==='ai-core')return isSchema298OrLater(version)?2000:undefined;
+  if(item==='textbook'||item==='schematic')return version>=391?500:undefined;
   if(item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)))?500:undefined;
   if(item==='unfinished-prosthetic')return isSchema273OrLater(version)?23400:undefined;
   if(isProstheticItem273(item))return isSchema273OrLater(version)&&(!isBionicItem383(item)||version>=383)?PROSTHETIC_DEFINITIONS_273[item].massGrams:undefined;

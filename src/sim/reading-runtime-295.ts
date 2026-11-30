@@ -8,6 +8,7 @@ import {allowedAreaAllows} from './allowed-area-state.ts';
 import {reservedSource} from './materials.ts';
 import {readingBook295,readingPile295,readingSourceAllowed295,readingPickupCandidates295,readingTaskSiteValid295,chooseReadingPlace295,chooseReadingStorage295} from './reading-space-295.ts';
 import {novelJoyFactor295} from './book-state-295.ts';
+import {addSchematicResearch391} from './research.ts';
 import {bookcaseBonusAt383} from './bookcase-room-383.ts';
 import {gainRecreation,RECREATION_GAIN} from './recreation-rules.ts';
 import {assignmentAt} from './schedule.ts';
@@ -118,12 +119,22 @@ export function processReading295(world:World,pawn:Pawn,context:NeedContext):boo
   }
   if(!readingTaskSiteValid295(world,task)||!allowedAreaRecreationAllowed(world,pawn,task))return stop(world,pawn);
   if(!same(pawn,task.target))return moveReading(world,pawn,context,task.target,true);
-  task.stage='read';task.phase='active';pawn.path=[];pawn.state='recreating';context.event(`${pawn.name} commence à lire un roman.`);
+  task.stage='read';task.phase='active';pawn.path=[];pawn.state='recreating';context.event(`${pawn.name} commence à lire ${book.item==='novel'?'un roman':'un ouvrage'}.`);
  }
  if(task.stage==='read'){
   if(!readingTaskSiteValid295(world,task)||!same(pawn,task.target))return stop(world,pawn);
-  pawn.state='recreating';gainRecreation(pawn.recreation,'reading',RECREATION_GAIN*novelJoyFactor295(book.book!.quality)*bookcaseBonusAt383(world,pawn,context.recreationTopology));
-  pawn.skills.intellectual??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(pawn.skills.intellectual,XP_SCALE,pawn);
+  const volume=book.book!,roomBonus=bookcaseBonusAt383(world,pawn,context.recreationTopology);
+  pawn.state='recreating';gainRecreation(pawn.recreation,'reading',RECREATION_GAIN*(volume.revision===1?novelJoyFactor295(volume.quality):1)*roomBonus);
+  if(volume.revision===1){
+   pawn.skills.intellectual??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(pawn.skills.intellectual,XP_SCALE,pawn);
+  }else if(volume.lessons){
+   for(const {skill,gain} of volume.lessons){
+    pawn.skills[skill]??={level:0,xp:0,dailyXp:0,passion:0};
+    learnSkill(pawn.skills[skill]!,Math.round(gain*10*XP_SCALE*roomBonus),pawn);
+   }
+  }else{
+   for(const {project,gain} of volume.topics)if(project)addSchematicResearch391(world,project,gain*10*roomBonus,context.event);
+  }
   task.elapsed++;
   if(task.elapsed<readingDuration295(task)&&(manual||pawn.recreation.level<99.99))return true;
   rememberRoomUse(world,pawn,'recreation');context.event(`${pawn.name} termine sa lecture.`);awaiting(pawn,task,'return');

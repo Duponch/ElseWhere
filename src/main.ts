@@ -2761,7 +2761,11 @@ function renderState() {
       if(structure)updatePowerControls(el('inspector'), world, selectedCell, c=>void attempt(()=>client.command(c)));
       if(structure?.kind==='butcher-table')cellDescription+=' · Boucherie : rendement du poste 100 %, compétence Cuisine';
       if(structure?.kind==='butcher-spot')cellDescription+=' · Boucherie : rendement du poste 70 %, compétence Cuisine';
-      if(building?.art)cellDescription+=` · Qualité : ${QUALITY_LABELS[building.quality??'normal']} · Beauté une fois posée : ${structureBeauty(building).toLocaleString('fr-FR')} · Auteur : ${world.pawns.find(p=>p.id===building.art!.authorId)?.name??'inconnu'} · Sculpté au jour ${Math.floor(building.art.createdAt/6000)+1}.`;
+      if(building?.art){
+        const art=building.art,author=art.inscription391?.author??(art.authorId===undefined?undefined:world.pawns.find(p=>p.id===art.authorId)?.name)??'inconnu';
+        cellDescription+=` · Qualité : ${QUALITY_LABELS[building.quality??'normal']} · Beauté une fois posée : ${structureBeauty(building).toLocaleString('fr-FR')} · Auteur : ${author}`;
+        if(art.createdAt!==undefined)cellDescription+=` · Sculpté au jour ${Math.floor(art.createdAt/6000)+1}.`;
+      }
       if(structure?.kind==='sleeping-spot')cellDescription+=' · Gratuit · Traversable · Couchage au sol sans bonus de chevet ou de commode · Ne remplace pas un abri.';
       if(structure?.kind==='double-sleeping-spot')cellDescription+=' · Gratuit · Traversable · Deux places civiles au sol, confort 0,4 · Ne remplace pas un abri.';
       if(structure?.kind==='animal-sleeping-spot')cellDescription+=' · Gratuit · Traversable · Couchage animal sans bonus de lit rembourré.';

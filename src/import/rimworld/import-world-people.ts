@@ -59,10 +59,10 @@ function isolated(ctx:ImportContext):ImportContext {
 function mergeNotes(target:ImportNotes,source:ImportNotes):void {
  for(const table of source.tallies.values())for(const row of table.values())target.def('world',`Personne hors carte : ${row.def}`,row.status,row.to,row.note,row.count);
 }
-function projectHuman(ctx:ImportContext,t:RwsThing,template:Pawn,leader:boolean,terminalAt?:number,terminalCore?:number,hasPhysicalCorpseOwner=false):Pawn|undefined {
+function projectHuman(ctx:ImportContext,t:RwsThing,template:Pawn,leader:boolean,terminalAt?:number,terminalCore?:number,hasPhysicalCorpseOwner=false,dateUnrecorded=false):Pawn|undefined {
  const {w}=ctx,node=t.node,n=name(node);
  const rawAge=num(node,'ageTracker/ageBiologicalTicks');
- if(!n||n.length>80||rawAge===undefined||!Number.isSafeInteger(rawAge)||rawAge<18*HUMAN_YEAR_TICKS*10)return undefined;
+ if(!n||n.length>80||rawAge===undefined||!Number.isSafeInteger(rawAge)||rawAge<(w.schemaVersion>=391&&!leader?13:18)*HUMAN_YEAR_TICKS*10)return undefined;
  const p=startingPawn(template.id,n,template.x,template.z,0,66,w.seed,w.tick,w.schemaVersion);
  // The actual faction/guest owner was proved before projection. Preserve its
  // mapped ID; never derive a new faction from the source name.
@@ -78,7 +78,8 @@ function projectHuman(ctx:ImportContext,t:RwsThing,template:Pawn,leader:boolean,
   else ctx.notes.def('traits',def,'dropped',undefined,'Trait non représenté.');
  }
  if(traits.length)p.traits=traits;else delete p.traits;
- if(!leader){
+ const fullIdentity=!leader||w.schemaVersion>=391;
+ if(fullIdentity){
   const choice=closestBackgrounds(text(node,'story/childhood'),text(node,'story/adulthood'),age>=BACKGROUND_ADULT_MIN_TICKS);
   p.background={childhood:choice.childhood,...choice.adulthood?{adulthood:choice.adulthood}:{}};
  }
@@ -97,7 +98,7 @@ function projectHuman(ctx:ImportContext,t:RwsThing,template:Pawn,leader:boolean,
  if(terminalAt===undefined&&!downed){
   importHealth(ctx,p,node,traits.includes('wimp'));
  }else p.health=createMedicalRecord(w.tick);
- if(!leader)importHumanName(ctx,p,node);
+ if(fullIdentity)importHumanName(ctx,p,node);
  else{
   // The current faction-owner whitelist has no nativeHuman, personal
   // backstory, room need, hostility or arbitrary policy registry reference.
@@ -105,12 +106,13 @@ function projectHuman(ctx:ImportContext,t:RwsThing,template:Pawn,leader:boolean,
   delete p.selfTend;delete p.hostilityResponse;delete p.outdoors359;delete p.indoors362;delete p.roomSize345;
  }
  if(terminalAt===undefined&&!downed)importStoredHumanMedicalState(ctx,p,node);
+ if(!p.nativeHuman&&rawAge<18*HUMAN_YEAR_TICKS*10)return undefined;
  if(!leader){
   const id=idFromRef(text(node,'foodRestriction/curRestriction'));if(id&&w.foodPolicies.some(x=>x.id===id))p.foodPolicyId=id;
   const outfit=idFromRef(text(node,'outfits/curOutfit'));if(outfit&&w.apparelPolicies?.some(x=>x.id===outfit))p.apparelPolicyId=outfit;
   const drug=idFromRef(text(node,'drugs/curAssignedDrugs'));if(drug&&w.drugPolicies?.some(x=>x.id===drug))p.drugPolicyId=drug;
  }
- if(terminalAt!==undefined&&!importTerminalHumanMedical(ctx,p,node,terminalAt,false,terminalCore,hasPhysicalCorpseOwner))return undefined;
+ if(terminalAt!==undefined&&!importTerminalHumanMedical(ctx,p,node,terminalAt,false,terminalCore,hasPhysicalCorpseOwner,dateUnrecorded))return undefined;
  if(downed&&!importTerminalHumanMedical(ctx,p,node,w.tick,true,effectiveCore297(w)))return undefined;
  return p;
 }
@@ -177,14 +179,19 @@ function importLeaders(ctx:ImportContext,rows:readonly WorldSourceHuman[],adopte
   }
   const local=isolated(ctx),p=projectHuman(local,source.thing,old.pawn,true);
   if(!p)continue;
-  const candidate={...old,clock:w.tick,pawn:p,items:[],packed:[]};
+  const goods=w.schemaVersion>=391?importGoods(local,source.thing,p):{items:[],packed:[]};
+  for(const pile of goods.items)if(isPerishable(pile.item)&&pile.rot)pile.rot={progress:rotAge(pile,w.tick),atTick:w.tick,rate:0};
+  const candidate={...old,clock:w.tick,pawn:p,...goods};
   const nextRegistry={...registry,leaders:registry.leaders.map(x=>x===old?candidate:x)};
   const postIds=new Set(registry.settlements.flatMap(s=>s.postId===null?[]:[s.postId]));
-  const errors=validateWorldFactionRegistry256(nextRegistry,w.schemaVersion,{present:true,tick:w.tick,width:w.width,height:w.height,nextId:w.nextId,tileCount:w.planet?planetTileCount(w.planet):0,
+  const errors=validateWorldFactionRegistry256(nextRegistry,w.schemaVersion,{present:true,tick:w.tick,width:w.width,height:w.height,nextId:local.w.nextId,tileCount:w.planet?planetTileCount(w.planet):0,
    postIds,knownHumanIds:new Set(w.pawns.map(q=>q.id)),occupiedThingIds:occupiedIds(w)});
   if(errors.length){notes.def('world','Chef de faction','dropped',undefined,`État personnel actuel non admis : ${errors[0]}`);continue;}
-  Object.assign(old,candidate);ctx.thingIds.set(ref,p.id);adopted.add(ref);mergeNotes(notes,local.notes);
-  notes.def('world','Chef de faction','adapted','identité personnelle de la source',`Le propriétaire actuel ne peut pas porter ses histoires, liens de nom natif et ${goodsCount(source.thing.node)} possessions.`);
+  Object.assign(old,candidate);w.nextId=local.w.nextId;
+  for(const [sourceId,id] of local.thingIds)ctx.thingIds.set(sourceId,id);
+  ctx.thingIds.set(ref,p.id);adopted.add(ref);mergeNotes(notes,local.notes);
+  if(w.schemaVersion>=391)notes.def('world','Chef de faction',p.nativeHuman?'exact':'adapted','identité et possessions représentables');
+  else notes.def('world','Chef de faction','adapted','identité personnelle de la source',`Le propriétaire actuel ne peut pas porter ses histoires, liens de nom natif et ${goodsCount(source.thing.node)} possessions.`);
  }
 }
 function importStartingLeftBehind(ctx:ImportContext,rows:readonly WorldSourceHuman[],adopted:Set<string>):void {
@@ -208,7 +215,8 @@ function importStartingLeftBehind(ctx:ImportContext,rows:readonly WorldSourceHum
   const p=template&&projectHuman(local,t,template,false);
   if(!p)continue;
   const context=previous?.context??originals[0]?.context??{seed:w.seed,width:w.width,height:w.height,...w.climate?{climate:w.climate}:{},...w.site?{site:w.site}:{},...w.scenario?{scenario:w.scenario}:{}};
-  const goods=importGoods(local,t,p),candidate:WorldPawnOwner256={kind:'human',factionId:player,originMapId:null,context:structuredClone(context),keepForever:true,startingPawnLeftBehind:true,actor:p,clockCore:s.atCore,physicalClockCore297:effectiveCore297(w),enteredAtAbsCore,mode:'active',items:goods.items,packed:goods.packed};
+  const mode=w.schemaVersion>=391&&entry.mode==='mothballed'?'mothballed':'active';
+  const goods=importGoods(local,t,p),candidate:WorldPawnOwner256={kind:'human',factionId:player,originMapId:null,context:structuredClone(context),keepForever:true,startingPawnLeftBehind:true,actor:p,clockCore:s.atCore,physicalClockCore297:effectiveCore297(w),enteredAtAbsCore,mode,items:goods.items,packed:goods.packed};
   suspendWorldPawnGoods259(candidate,s.atCore,w.schemaVersion,effectiveCore297(w));
   const nextState={...s,owners:[...s.owners,candidate]},next=local.w.nextId;
   const errors=validateWorldPawnOwners256(nextState,{...w,nextId:next},occupiedIds(w),undefined,new Set(w.pawns.map(q=>q.id)));
@@ -216,7 +224,7 @@ function importStartingLeftBehind(ctx:ImportContext,rows:readonly WorldSourceHum
    notes.def('world','Survivant laissé derrière','dropped',undefined,`État réel incompatible : ${errors[0]??'enveloppe'}`);continue;
   }
   s.owners=nextState.owners;w.nextId=next;for(const [key,id] of local.thingIds)ctx.thingIds.set(key,id);adopted.add(t.id);mergeNotes(notes,local.notes);
-  notes.def('world','Survivant laissé derrière',entry.mode==='active'?'exact':'adapted','original avec possessions',entry.mode==='mothballed'?'Le modèle actuel conserve le vrai humain hors carte mais ne sait pas le placer en hibernation logique (mothballed).':undefined);
+  notes.def('world','Survivant laissé derrière',entry.mode===mode?'exact':'adapted','original avec possessions');
  }
 }
 
@@ -309,11 +317,57 @@ function importHeldPeople(ctx:ImportContext,rows:readonly WorldSourceHuman[],ado
  }
 }
 
+function importUnlocatedHumans(ctx:ImportContext,rows:readonly WorldSourceHuman[]):void {
+ const {w,notes}=ctx,state=w.worldPawns;
+ if(w.schemaVersion<391||!state||state.nativeOrder)return;
+ const sourceRegistry=at(ctx.save.game,'world/worldPawns');
+ const kept=new Set(items(sourceRegistry,'pawnsForcefullyKeptAsWorldPawns').map(n=>referencedThingId(text(n))));
+ const captors=new Map<string,number|null>();
+ for(const faction of ctx.save.factions)for(const ref of faction.kidnapped??[]){
+  captors.set(ref,captors.has(ref)?null:ctx.factionIds?.get(faction.loadId)??null);
+ }
+ const people=new Set(captureRelationshipPeople(w).keys()),occupied=occupiedIds(w);
+ const context={seed:w.seed,width:w.width,height:w.height,...w.climate?{climate:w.climate}:{},...w.site?{site:w.site}:{},...w.scenario?{scenario:w.scenario}:{}};
+ for(const {thing:t,mode} of rows){
+  if(!t.id||ctx.thingIds.has(t.id))continue;
+  const label=mode==='dead'?'Personne décédée hors carte':'Personne hors carte';
+  const refuse=(why:string)=>{notes.def('world',label,'dropped',undefined,why);};
+  const local=isolated(ctx),node=t.node,cell=t.pos?ctx.coordinates.cell(t.pos):{x:-1000,z:-1000};
+  const template=starterTemplate(local,t,cell),dead=mode==='dead'&&text(node,'healthTracker/healthState')==='Dead';
+  const destroyed=mode==='dead'&&!dead&&[-2,-3].includes(num(node,'map')??0);
+  const enteredAtAbsCore=num(node,'becameWorldPawnTickAbs')??-1;
+  const captor=captors.get(t.id),factionId=template?.worldAffiliation259?.factionId??null;
+  if(!template||mode==='dead'&&!dead&&!destroyed||!Number.isSafeInteger(enteredAtAbsCore)||enteredAtAbsCore< -1||enteredAtAbsCore>ctx.save.gameStartAbsTick+ctx.save.ticksGame
+    ||captor===null||captor!==undefined&&(captor===factionId||destroyed)){
+   refuse('Identité, état terminal, date d’entrée ou détenteur de captivité source incohérent.');continue;
+  }
+  const pawn=projectHuman(local,t,template,false,dead?w.tick:undefined,undefined,false,dead);
+  if(!pawn){refuse('Dossier personnel source non représentable.');continue;}
+  const goods=destroyed?{items:[],packed:[]}:importGoods(local,t,pawn);
+  const candidate:WorldPawnOwner256={kind:'human',actor:pawn,factionId,originMapId:null,originUnrecorded391:true,context,
+   clockCore:state.atCore,physicalClockCore297:effectiveCore297(w),enteredAtAbsCore,mode,...goods,
+   ...destroyed?{destroyed:true}:{},...kept.has(t.id)?{keepForever:true}:{},...text(node,'everBeenColonist')==='True'?{everColonist:true}:{},
+   ...captor===undefined?{}:{captivity261:{factionId:captor,atCore:-1}}};
+  suspendWorldPawnGoods259(candidate,state.atCore,w.schemaVersion,effectiveCore297(w));
+  const nextState={...state,owners:[candidate]},nextId=local.w.nextId;
+  const errors=validateWorldPawnOwners256(nextState,{...w,nextId},new Set(occupied),undefined,people);
+  if(errors.length||!validWorldPawnsEnvelope256({worldPawns:nextState},w.schemaVersion,effectiveCore297(w),nextId)){
+   refuse(`État personnel refusé : ${errors[0]??'enveloppe du pion hors carte'}`);continue;
+  }
+  state.owners.push(candidate);w.nextId=nextId;people.add(pawn.id);occupied.add(pawn.id);
+  ctx.thingIds.set(t.id,pawn.id);for(const [source,id] of local.thingIds)ctx.thingIds.set(source,id);
+  mergeNotes(notes,local.notes);
+  notes.def('world',label,dead||captor!==undefined?'adapted':'exact',destroyed?'original détruit':mode,
+   dead?'Décès confirmé ; date et cause absentes.':captor!==undefined?'Captivité et faction du ravisseur reprises ; date absente.':undefined);
+ }
+}
+
 /** Capture real holders before resolving social endpoints. Source bodies
  * already adopted by the corpse transaction must not become a second owner. */
 export function importWorldPeople(ctx:ImportContext):void {
  const rows=sourceWorldHumans(ctx),adopted=new Set<string>();
  importHeldPeople(ctx,rows,adopted);importLeaders(ctx,rows,adopted);importStartingLeftBehind(ctx,rows,adopted);
+ if(ctx.w.schemaVersion>=391&&ctx.w.worldPawns&&!ctx.w.worldPawns.nativeOrder){importUnlocatedHumans(ctx,rows);return;}
  for(const row of rows){
   if(adopted.has(row.thing.id)||ctx.thingIds.has(row.thing.id))continue;
   ctx.notes.def('world',row.mode==='dead'?'Personne décédée hors carte':'Personne hors carte','dropped',undefined,row.mode==='dead'?'Corps absent, non admis par le modèle clinique terminal ou provenance de sortie de carte non enregistrée : aucune cause ni carte inventée.':'Propriétaire historique sans carte d’origine réelle identifiée : non inventée.');

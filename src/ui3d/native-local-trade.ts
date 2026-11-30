@@ -134,7 +134,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
       const max = isSculptureMaterial(building.material) ? sculptureMaxHitPoints(kind, building.material) : 0;
       result.push({ key: `packed:${building.id}`, id: building.id, packed: true, side: good.side, available: 1, unitPrice: good.unitPrice,icon:kind,
         label: `${kind === 'small-sculpture' ? 'Petite sculpture' : 'Grande sculpture'} · ${building.material ? ITEM_DEFINITIONS[building.material].label : 'Matière inconnue'} · ${building.quality ?? 'normal'}`,
-        detail: `${max - (building.damage ?? 0)}/${max} PV · Auteur ${world.pawns.find(pawn => pawn.id === building.art?.authorId)?.name ?? `#${building.art?.authorId ?? '?'}`} · Objet ${building.id}` });
+        detail: `${max - (building.damage ?? 0)}/${max} PV · Auteur ${building.art?.inscription391?.author ?? (building.art?.authorId === undefined ? 'inconnu' : world.pawns.find(pawn => pawn.id === building.art?.authorId)?.name ?? `#${building.art.authorId}`)} · Objet ${building.id}` });
     }
     return { goods: result, silver: stock.silver.reduce((sum, pile) => sum + pile.quantity, 0), merchantSilver: stock.merchantSilver.reduce((sum, pile) => sum + pile.quantity, 0) };
   }

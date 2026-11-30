@@ -8,6 +8,7 @@ import {groupCaravanPileMass256} from './group-caravan-mass-256.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
 import { isColonist } from './affiliation.ts';
 import { isArtMaterial,isArtRecipe } from './art-rules.ts';
+import {validArtProvenance} from './art-provenance-391.ts';
 import { isFurnitureQuality,sculptureMaxHitPoints } from './furniture-stats.ts';
 import type { MaterialPile,World } from './types.ts';
 
@@ -63,7 +64,7 @@ export function validateTrade(w:World,version:number):string[] {
     for(const l of r.lines){
       if(!object(l)){errors.push('Invalid traded line.');continue;}
       if('packedId' in l){
-        if(version<105||!keys(l,['packedId','kind','material','quality','damage','art','quantity','unitPrice'])||!int(l.packedId,1,w.nextId-1)||!isArtRecipe(l.kind)||!isArtMaterial(l.material,version)||!isFurnitureQuality(l.quality)||!int(l.damage,0)||!(l.damage<sculptureMaxHitPoints(l.kind,l.material))||!object(l.art)||!keys(l.art,['authorId','createdAt'])||!int(l.art.authorId,1,w.nextId-1)||!int(l.art.createdAt,0,r.tick)||![-1,1].includes(Number(l.quantity))||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<=0){errors.push('Invalid traded sculpture line.');continue;}
+        if(version<105||!keys(l,['packedId','kind','material','quality','damage','art','quantity','unitPrice'])||!int(l.packedId,1,w.nextId-1)||!isArtRecipe(l.kind)||!isArtMaterial(l.material,version)||!isFurnitureQuality(l.quality)||!int(l.damage,0)||!(l.damage<sculptureMaxHitPoints(l.kind,l.material))||!validArtProvenance(l.art,version,r.tick,w.nextId)||![-1,1].includes(Number(l.quantity))||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<=0){errors.push('Invalid traded sculpture line.');continue;}
         balance+=Number(l.quantity)*l.unitPrice;const total=Number(l.quantity)>0?artBought:artSold;total[l.kind]=(total[l.kind]??0)+1;
       }else{
         if(version<256&&isCoreStartingApparel256(l.item)||!keys(l,['item','quantity','unitPrice'])||typeof l.item!=='string'||!Object.hasOwn(ITEM_DEFINITIONS,l.item)||!isIedSchema357(version)&&isShellItem357(l.item)||version<217&&l.item==='nutrient-paste-meal'||version<206&&l.item==='neutroamine'||l.item==='silver'||version<152&&l.item==='fine-meal'||version<154&&l.item==='lavish-meal'||version<155&&l.item==='vegetarian-fine-meal'||version<156&&l.item==='carnivore-fine-meal'||version<157&&l.item==='vegetarian-lavish-meal'||version<159&&l.item==='carnivore-lavish-meal'||version<123&&['gold','plasteel','advanced-component'].includes(l.item)||version<141&&l.item==='flak-helmet'||version<148&&['recon-helmet','unfinished-recon-helmet'].includes(l.item)||!int(l.quantity,-250000,250000)||l.quantity===0||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<=0){errors.push('Invalid traded line.');continue;}

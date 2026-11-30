@@ -6,7 +6,7 @@ import type {RelationshipPerson} from './relationship-state.ts';
 /** One physical capture for the whole campaign, never once per local map. */
 export function captureWorldPawnHumans256(root:WorldPawnCampaign256):HumanOwnershipCapture {
  const rows=captureWorldPawnOwners256(root).rows,slots:HumanOwnerSlot[]=[],byId=new Map<number,HumanOwnerSlot>(),people=new Map<number,RelationshipPerson>();
- for(const row of rows){if(row.kind!=='human')continue;const dead=deadWorldPawn256(row),terminal=terminalWorldPawn256(row),deathAt=row.actor.health?.death?.tick;
+ for(const row of rows){if(row.kind!=='human')continue;const dead=deadWorldPawn256(row),terminal=terminalWorldPawn256(row),deathAt=row.actor.health?.death?.dateUnrecorded391?undefined:row.actor.health?.death?.tick;
   const slot:HumanOwnerSlot={id:row.actor.id,name:row.actor.name,kind:'world-pawn',simulation:terminal?'frozen':'world',place:{kind:'world-pawn'},status:dead?'dead':'departed',validationTick:row.clockCore/10,pawn:row.actor,items:row.items,packed:row.packed,...deathAt===undefined?{}:{deathAt}};
   if(byId.has(slot.id))throw Error('Duplicate actual WorldPawn human');slots.push(slot);byId.set(slot.id,slot);people.set(slot.id,{id:slot.id,name:slot.name,status:slot.status,...deathAt===undefined?{}:{deathAt}});
  }

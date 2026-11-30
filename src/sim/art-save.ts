@@ -1,16 +1,21 @@
 import {isArtMaterial,isArtRecipe} from './art-rules.ts';
 import {isFurnitureQuality} from './furniture-stats.ts';
+import {validArtProvenance} from './art-provenance-391.ts';
 import type {World} from './types.ts';
 
 /** Attribution is factual provenance, not a generated Core narrative. */
 export function validateArtObjects(world:World,version:number):string[] {
   const errors:string[]=[];
   for(const s of [...world.structures,...(world.packed??[]).map(p=>p.building)]) {
-    if(!isArtRecipe(s.kind)){if(s.art!==undefined)errors.push('Art provenance on a non-sculpture.');continue;}
+    if(!isArtRecipe(s.kind)){
+      if(s.art!==undefined&&(!isFurnitureQuality(s.quality)||!validArtProvenance(s.art,version,world.tick,world.nextId)
+        ||s.art.authorId!==undefined))errors.push('Invalid furniture art inscription.');
+      continue;
+    }
     const a=s.art;
     if(version<104||!isArtMaterial(s.material,version)||!isFurnitureQuality(s.quality)||s.orientation!==0||s.footprint!=='standard'
-      ||!a||Object.keys(a).some(k=>!['authorId','createdAt'].includes(k))||!Number.isSafeInteger(a.authorId)
-      ||!world.pawns.some(p=>p.id===a.authorId)||!Number.isSafeInteger(a.createdAt)||a.createdAt<0||a.createdAt>world.tick)
+      ||!validArtProvenance(a,version,world.tick,world.nextId)
+      ||a.authorId!==undefined&&!world.pawns.some(p=>p.id===a.authorId))
       errors.push('Invalid sculpture provenance, material or quality.');
   }
   for(const job of world.jobs)if((job as unknown as {art?:unknown}).art!==undefined)errors.push('Art provenance on a job.');
