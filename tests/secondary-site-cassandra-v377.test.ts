@@ -1,11 +1,14 @@
 import {legacyPlanet} from './helpers/legacy-fixture-guards.ts';
+import {harness} from './helpers/group-admission-v412.ts';
 import {expect,test} from 'vitest';
 import {createScenarioWorld} from '../src/sim/new-game.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
 import {addMaterial,refreshStock} from '../src/sim/materials.ts';
 import {groupMemberChoices} from '../src/sim/group-authority.ts';
-import {secondaryContext,flushSecondaryContext} from '../src/sim/secondary-site-context.ts';
+import {flushRegisteredMap,registeredMap,registeredMapId} from '../src/sim/world-map-context.ts';
+import {groupEntryActions} from '../src/sim/world-map-authority.ts';
+import {configureSettlementLimit} from '../src/sim/world-map-options.ts';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
@@ -15,7 +18,6 @@ import {BATTERY_ENERGY_SCALE,batteryQuanta} from '../src/sim/power-battery.ts';
 import type {Command,Pawn,Structure,World} from '../src/sim/types.ts';
 
 const command=(w:World,c:Command)=>{const r=applyCommand(w,c);expect(r.ok,r.reason??JSON.stringify(c)).toBe(true);};
-const until=(w:World,done:()=>boolean,limit=12000)=>{let n=0;while(!done()&&n++<limit)stepWorld(w);expect(done(),JSON.stringify({tick:w.tick,group:w.group?.phase,events:w.events.slice(-4)})).toBe(true);};
 
 /** Actual Cassandra creation. Only terrain access, healthy/free actors and
  * eight finite ground rations are prepared; no production/research/route,
@@ -32,25 +34,32 @@ function expedition(){
   }
   addMaterial(w,'food',8,{type:'ground',x:13,z:20},'survival-meal');refreshStock(w);
   const ids=w.pawns.slice(0,2).map(p=>p.id);command(w,{type:'planet-adopt'});
-  const tile=52;expect(legacyPlanet(w).tiles[legacyPlanet(w).homeTile]!.neighbours).toContain(tile);
-  expect(legacyPlanet(w).tiles[tile]!.biome).toBe('temperate-forest');
-  until(w,()=>ids.every(id=>groupMemberChoices(w).some(c=>c.pawn.id===id&&c.ok)));
+  configureSettlementLimit(w,2);
+  const f=harness(w),planet=legacyPlanet(w),nearby=planet.tiles[planet.homeTile]!.neighbours;
+  const tile=nearby.flatMap(id=>planet.tiles[id]!.neighbours).find(id=>id!==planet.homeTile&&!nearby.includes(id)&&id!==planet.civilianTile&&planet.tiles[id]!.biome==='temperate-forest'&&planet.tiles[id]!.hilliness!=='mountainous');
+  if(tile===undefined)throw Error('A second temperate colony needs a non-adjacent site.');
+  f.until(()=>ids.every(id=>groupMemberChoices(w).some(c=>c.pawn.id===id&&c.ok)),12000);
   const food=w.piles.find(p=>p.owner.type==='ground'&&p.item==='survival-meal'&&p.quantity>=8)!;
-  command(w,{type:'group-start',memberIds:ids,destination:tile,sources:[{pileId:food.id,quantity:8}]});
-  until(w,()=>w.group?.phase==='at-site');command(w,{type:'secondary-enter'});
-  return {w,local:secondaryContext(w)!,ids,tile};
+  const cell={x:13,z:20};command(w,{type:'area',action:'home',from:cell,to:cell});
+  f.command({type:'group-start',originMapId:w.worldMaps!.rootMapId!,memberIds:ids,destination:tile,sources:[{pileId:food.id,quantity:8}]});
+  const groupId=w.worldGroups!.selectedGroupId!;
+  f.until(()=>groupEntryActions(w,groupId).settle.ok,12000);f.command({type:'group-enter',groupId,mode:'settle'});
+  const site=w.worldMaps!.sites.find(s=>s.tile===tile)!;
+  expect(site.kind).toBe('settlement');
+  return {w,local:registeredMap(w,site.id)!,ids,tile};
 }
 
 test('a real Cassandra expedition saves and decodes immediately on entry, with a prospective local disease clock',()=>{
   const {w,local,ids}=expedition(),enteredAt=w.tick;
-  expect(local.gameProfile).toBe(w.gameProfile);expect(Object.hasOwn(w.secondarySite!.map,'gameProfile')).toBe(false);
+  const mapId=registeredMapId(local)!;
+  expect(local.gameProfile).toBe(w.gameProfile);expect(Object.hasOwn(w.worldMaps!.sites.find(s=>s.id===mapId)!.map!,'gameProfile')).toBe(false);
   expect(local.fluIncidents).toMatchObject({profile:'cassandra-flu-v1',checks:0,fluDraws:0,episodes:0,cases:0});
   expect(local.fluIncidents!.nextCheck).toBeGreaterThan(enteredAt);
   expect(local.fluIncidents!.immuneDiseases).toBeUndefined();
   expect(local.raids).toBeUndefined();expect(local.visitors).toBeUndefined();
   expect(validateWorld(w)).toEqual([]);
   const restored=deserializeWorld(serializeWorld(w));expect(restored).toEqual(w);
-  expect(restored.secondarySite!.map.pawns.map(p=>p.id).sort()).toEqual([...ids].sort());
+  expect(registeredMap(restored,mapId)!.pawns.map(p=>p.id).sort()).toEqual([...ids].sort());
   const packet=structuredClone(new SnapshotEncoder().encode(campaignPresentation(w),0,0,true)),adopted=new SnapshotDecoder().adopt(packet);
   expect(adopted.status,adopted.status==='resync'?adopted.reason:'').toBe('applied');
   stepWorld(w);stepWorld(restored);
@@ -75,7 +84,7 @@ test('a prepared solar condition keeps its last five Core boundaries on both rea
   }
   const start=Math.max(0,w.tick-900),endCore=w.tick*10+5;
   w.worldIncidents={profile:'cassandra-world-v1',adoptedAt:0,rng:377,nextCheck:90100,checks:0,opportunities:1,flares:1,lastStart:start,lastEndCore:endCore,active:{start,endCore}};
-  flushSecondaryContext(w);stepWorld(w);
+  flushRegisteredMap(local);stepWorld(w);
   const expected=100*BATTERY_ENERGY_SCALE-10*10-5*30*2;
   expect(batteryQuanta(batteries[0]!.battery)).toBe(expected);
   expect(batteryQuanta(batteries[1]!.battery)).toBe(expected);
