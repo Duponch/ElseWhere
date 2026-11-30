@@ -82,33 +82,34 @@ test('haygrass is one cultivated resident resource and never duplicated in fores
   world.resources=[];expect(partition.read(world).haygrass).toEqual([]);
 });
 
-test('the high grass portrait projects its actual finite blade mesh',()=>{
+test('the haygrass portrait projects six arched blades within the 54-triangle budget',()=>{
   const hay=cropGeometry('haygrass'),rice=cropGeometry('rice');
   try{
     hay.computeBoundingBox();const bounds=hay.boundingBox!;
-    expect(bounds.max.y-bounds.min.y).toBeGreaterThan(1.2);
+    expect(bounds.max.y-bounds.min.y).toBeCloseTo(.99,6);
     expect(bounds.max.x-bounds.min.x).toBeLessThan(1);expect(bounds.max.z-bounds.min.z).toBeLessThan(1);
     const positions=hay.getAttribute('position');expect(Array.from(positions.array).every(Number.isFinite)).toBe(true);
+    expect((hay.index?.count??positions.count)/3).toBe(54);
     expect(hay.getAttribute('normal').count).toBe(positions.count);
     const portrait=(geometry:THREE.BufferGeometry)=>geometryPortraitSvg([{geometry,placement:{x:0,y:0,z:0,color:0xc6b56b}}]);
     expect(portrait(hay)).toContain('<path ');expect(portrait(hay)).not.toBe(portrait(rice));
   }finally{hay.dispose();rice.dispose();}
 });
 
-test('historical crop maps keep four batches and first haygrass snapshot creates only one persistent batch',()=>{
+test('the first haygrass snapshot adds one persistent batch beside the five existing crops',()=>{
   const world=field(),plain=new THREE.MeshBasicNodeMaterial(),textured=new THREE.MeshBasicNodeMaterial(),layer=new CropLayer(plain,textured);
   try{
-    layer.update(world,true);expect(layer.group.children).toHaveLength(4);
+    layer.update(world,true);expect(layer.group.children).toHaveLength(5);
     const historical=[...layer.group.children];layer.setTexturesEnabled(false);
     const hay=plant(world);world.resources=[hay];const before=JSON.stringify(world);layer.update(world,false);
-    expect(layer.group.children).toHaveLength(5);expect(layer.group.children.slice(0,4)).toEqual(historical);
-    const mesh=layer.group.children[4] as THREE.InstancedMesh,geometry=mesh.geometry;expect(mesh.count).toBe(1);expect(mesh.material).toBe(plain);
+    expect(layer.group.children).toHaveLength(6);expect(layer.group.children.slice(0,5)).toEqual(historical);
+    const mesh=layer.group.children[5] as THREE.InstancedMesh,geometry=mesh.geometry;expect(mesh.count).toBe(1);expect(mesh.material).toBe(plain);
     expect(mesh.instanceMatrix.count).toBeGreaterThanOrEqual(world.width*world.height);
     const pose=new THREE.Matrix4();mesh.getMatrixAt(0,pose);expect(pose.elements[12]).toBe(hay.x);expect(pose.elements[14]).toBe(hay.z);
     expect(JSON.stringify(world)).toBe(before);
     layer.setTexturesEnabled(true);expect(mesh.material).toBe(textured);
     world.resources=[];layer.update(world,false);expect(mesh.count).toBe(0);
-    world.resources=[hay];layer.update(world,false);expect(layer.group.children[4]).toBe(mesh);expect(mesh.geometry).toBe(geometry);expect(mesh.count).toBe(1);
+    world.resources=[hay];layer.update(world,false);expect(layer.group.children[5]).toBe(mesh);expect(mesh.geometry).toBe(geometry);expect(mesh.count).toBe(1);
   }finally{layer.dispose();plain.dispose();textured.dispose();}
 });
 
@@ -116,7 +117,9 @@ test('haygrass ordinary instance tint follows growth, blight and target preview 
   const world=field(),hay=plant(world,.2);world.resources=[hay];
   const material=new THREE.MeshBasicNodeMaterial(),layer=new CropLayer(material),color=new THREE.Color();
   try{
-    layer.update(world,true);const mesh=layer.group.children[4] as THREE.InstancedMesh,geometry=mesh.geometry;
+    layer.update(world,true);
+    const visible=(layer.group.children as THREE.InstancedMesh[]).filter(batch=>batch.count>0);
+    expect(visible).toHaveLength(1);const mesh=visible[0]!,geometry=mesh.geometry;
     mesh.getColorAt(0,color);const young=color.getHex();hay.growth=1;layer.update(world,false);
     mesh.getColorAt(0,color);expect(color.getHex()).not.toBe(young);
     expect(infectCrop(world,hay,316)).toBe(true);layer.update(world,false);mesh.getColorAt(0,color);expect(color.getHex()).toBe(BLIGHT_COLOR);
