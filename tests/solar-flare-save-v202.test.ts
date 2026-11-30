@@ -1,4 +1,4 @@
-import { withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import { numberOnlyWorld } from './scenarios/old-schema.ts';
 import { readFileSync } from 'node:fs';
 import { expect,test } from 'vitest';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
@@ -11,7 +11,9 @@ import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
 const legacy=()=>JSON.parse(readFileSync('public/test-saves/v201/animal-en-rage.json','utf8')) as World;
 test('183 is strictly validated then neutrally migrated without World history, energy or rolls',()=>{
   const old=legacy(),before=structuredClone(old);expect(old.schemaVersion).toBe(183);
-  const migrated=deserializeWorld(JSON.stringify(old));expect(migrated).toEqual(withMigratedTelevisionRecreation({...before,schemaVersion:SCHEMA_VERSION}));
+  const raw=JSON.stringify(old),migrated=deserializeWorld(raw);
+  expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated).toEqual(numberOnlyWorld(JSON.parse(raw)));
+  expect(migrated.rng).toBe(before.rng);
   expect(old).toEqual(before);stepWorld(migrated,0);expect(migrated.worldIncidents).toBeUndefined();
   for(const future of [{},undefined]){
     const bad=legacy();Object.assign(bad,{worldIncidents:future});
@@ -31,7 +33,11 @@ test('same-tick calendar adoption, changes and removal publish immutably; corrup
   const prior=structuredClone(first.world);adoptWorldIncidents(w);
   const delta=structuredClone(encoder.encode(w,0,1));expect(delta.kind).toBe('delta');
   const applied=decoder.adopt(delta);expect(applied.status).toBe('applied');
-  if(applied.status!=='applied')throw Error('adoption');expect(applied.world).toEqual(w);expect(first.world).toEqual(prior);
+  if(applied.status!=='applied')throw Error('adoption');
+  const full=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1,true)));
+  if(full.status!=='applied')throw Error('independent full calendar');
+  expect(applied.world).toEqual(full.world);expect(applied.world.worldIncidents).toEqual(w.worldIncidents);
+  expect(first.world).toEqual(prior);
   const before=structuredClone(applied.world);w.worldIncidents!.rng=123456;
   const next=structuredClone(encoder.encode(w,0,1)),bad=structuredClone(next);bad.world.worldIncidents!.checks=999;
   expect(decoder.adopt(bad).status).toBe('resync');expect(applied.world).toEqual(before);
