@@ -8,10 +8,11 @@ import {finalizeInitialWorldRegistry} from '../src/sim/world-map-context';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import {campaignOnlySummary} from '../src/sim/world-map-presentation';
 import {markTerrainCellChanged} from '../src/sim/terrain-mutation-journal';
+import {markResourceArrayChanged,markResourceChanged} from '../src/sim/resource-mutation-journal';
 import {TerrainJournalSnapshotEncoder} from '../src/bridge/terrain-journal-encoder';
 import {WorkerNaturalAppearance} from '../src/bridge/worker-natural-appearance';
 import type {SnapshotMessage} from '../src/bridge/snapshots';
-import type {World} from '../src/sim/types';
+import {SCHEMA_VERSION,type World} from '../src/sim/types';
 
 type Packet=SnapshotMessage<true>;
 interface OwnedEncoder extends TerrainJournalSnapshotEncoder {
@@ -19,9 +20,15 @@ interface OwnedEncoder extends TerrainJournalSnapshotEncoder {
  clearNatural():void;
 }
 const lane=vi.hoisted(()=>({args:undefined as unknown[]|undefined,messages:[] as unknown[]}));
-vi.mock('../src/bridge/simulation-runtime',()=>({startSimulationWorker:(...args:unknown[])=>{lane.args=args;}}));
+vi.mock(import('../src/bridge/simulation-runtime'),async importOriginal=>{
+ const runtime=await importOriginal();
+ return {...runtime,startSimulationWorker:(...args:Parameters<typeof runtime.startSimulationWorker>)=>{
+  lane.args=args;runtime.startSimulationWorker(...args);
+ }};
+});
 let Constructor:new()=>OwnedEncoder,readerCalls:()=>number;
 beforeAll(async()=>{
+ vi.useFakeTimers({toFake:['setInterval','clearInterval']});
  vi.stubGlobal('self',{postMessage:(message:unknown)=>lane.messages.push(message)});
  await import('../src/bridge/presentation.worker');
  expect(lane.args).toBeDefined();expect(typeof lane.args![3]).toBe('function');
@@ -29,7 +36,7 @@ beforeAll(async()=>{
 },120000); // Cold entry transform is preparation, not a simulation deadline.
 beforeEach(()=>{const spy=vi.spyOn(plants,'createPlantGrowthReader');readerCalls=()=>spy.mock.calls.length;lane.messages.length=0;});
 afterEach(()=>{vi.restoreAllMocks();});
-afterAll(()=>{vi.unstubAllGlobals();});
+afterAll(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
 
 function wire(value:unknown):unknown {
  if(ArrayBuffer.isView(value))return {type:value.constructor.name,bytes:Buffer.from(value.buffer,value.byteOffset,value.byteLength).toString('hex')};
@@ -40,18 +47,18 @@ function wire(value:unknown):unknown {
 }
 function fixture(){
  // Declared, unplayed numerical World. Generation, registry and validation are real.
- const root=createWorld(486087,32,32);Object.assign(root,{schemaVersion:297,phaseCore297:0});const plant=root.resources.find(r=>r.kind==='berries')!;
+ const root=createWorld(486087,32,32);expect(root.phaseCore297).toBe(0);const plant=root.resources.find(r=>r.kind==='berries')!;
  expect(plant).toBeDefined();plant.growth=.25;plant.growthTick=root.tick;
  finalizeInitialWorldRegistry(root);expect(validateWorld(root)).toEqual([]);serializeCampaign(root);
- const world=campaignPresentation(root),plantId=plant.id;expect(world.schemaVersion).toBe(297);
+ const world=campaignPresentation(root),plantId=plant.id;expect(world.schemaVersion).toBe(SCHEMA_VERSION);
  return {root,world,plantId};
 }
 function harness(owned=new Constructor()){
  const data=fixture(),oracle=new TerrainJournalSnapshotEncoder(),natural=new WorkerNaturalAppearance();
- const read=(checkpoint=false)=>{
+ const read=(checkpoint=false,label="checkpoint")=>{
   const before=JSON.stringify(data.root),packet=oracle.encode(data.world,0,0,checkpoint),appearance=natural.capture(data.world,packet),calls=readerCalls();
   const actualPacket=owned.encode(data.world,0,0,checkpoint),actualAppearance=owned.takeNatural(actualPacket);
-  expect(wire({packet:actualPacket,appearance:actualAppearance})).toEqual(wire({packet,appearance}));
+  expect(wire({packet:actualPacket,appearance:actualAppearance}),label).toEqual(wire({packet,appearance}));
   expect(JSON.stringify(data.root)).toBe(before);
   return {packet:actualPacket,appearance:actualAppearance,strictReads:readerCalls()-calls};
  };
@@ -75,17 +82,17 @@ test('fixed entry genuinely reuses only a complete same-tick predecessor and pre
 
 test('resource edits, order, recorded tile writes and copied roof context invalidate the proof',()=>{
  const h=harness();h.read();h.read();const plant=h.world.resources.find(r=>r.id===h.plantId)!;
+ const writePlant=(mutate:()=>void)=>{mutate();markResourceChanged(h.world,plant);};
  const mutations:ReadonlyArray<readonly [string,()=>void,number]>=[
-  ['growth',()=>{plant.growth=.5;},0],['negative-zero',()=>{plant.growth=-0;},0],
-  // The unchanged public codec compares growth with !== and can retain -0.
-  // Our stronger proof stays conservatively cold for that +0/-0 mismatch.
-  ['positive-zero',()=>{plant.growth=0;},1],
-  ['blight',()=>{plant.blight={since:0,severity:.1,lastHarmTick:0,nextCheck:500,rng:123};},0],
-  ['order',()=>{[h.world.resources[0],h.world.resources[1]]=[h.world.resources[1]!,h.world.resources[0]!];},0],
+  ['growth',()=>writePlant(()=>{plant.growth=.5;}),0],['negative-zero',()=>writePlant(()=>{plant.growth=-0;}),0],
+  // The journal records the signed-zero write; the next unchanged read can reuse it.
+  ['positive-zero',()=>writePlant(()=>{plant.growth=0;}),0],
+  ['blight',()=>writePlant(()=>{plant.blight={since:0,severity:.1,lastHarmTick:0,nextCheck:500,rng:123};}),0],
+  ['order',()=>{const before=h.world.resources;[h.world.resources[0],h.world.resources[1]]=[h.world.resources[1]!,h.world.resources[0]!];markResourceArrayChanged(h.world,before);},0],
   ['tile',()=>{h.world.tiles[0]!.floor='wood-planks';markTerrainCellChanged(h.world.tiles,0);},0],
   ['roof',()=>{h.world.roofing??={constructed:[],build:[],remove:[],cursor:0,natural:{thin:[],thick:[]}};h.world.roofing.constructed.push(1);},0]];
  for(const [name,mutate,nextReads] of mutations){
-  mutate();expect(h.read().strictReads,name).toBe(1);expect(h.read().strictReads,name+' repeat').toBe(nextReads);
+  mutate();expect(h.read(false,name).strictReads,name).toBe(1);expect(h.read(false,name+' repeat').strictReads,name+' repeat').toBe(nextReads);
  }
  // Unknown descriptor shapes are allowed no proof; the real strict reader still runs.
  const zones=h.world.growingZones;Object.defineProperty(h.world,'growingZones',{enumerable:true,configurable:true,get:()=>zones});
@@ -110,7 +117,7 @@ test('real mapless callback clears the owned predecessor and return to a local m
 });
 
 test('late Natural failure after packet preparation forces a complete retry and never mutates the numerical World',()=>{
- const h=harness();h.read();h.read();h.world.resources.find(r=>r.id===h.plantId)!.growth=.75;
+ const h=harness();h.read();h.read();const plant=h.world.resources.find(r=>r.id===h.plantId)!;plant.growth=.75;markResourceChanged(h.world,plant);
  const before=JSON.stringify(h.root),sentinel=Error('NUM late Natural reader failure');
  vi.mocked(plants.createPlantGrowthReader).mockImplementationOnce(()=>{throw sentinel;});
  expect(()=>h.owned.encode(h.world,0,0)).toThrow(sentinel);
