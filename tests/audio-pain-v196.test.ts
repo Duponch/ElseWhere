@@ -3,11 +3,12 @@ import { AudioCueRecorder } from '../src/bridge/audio-cues.ts';
 import { AudioCueScheduler } from '../src/audio/scheduler.ts';
 import { injurePawn } from '../src/sim/health.ts';
 import { damageUnarmoredPawnWithBullet } from '../src/sim/bullet-damage.ts';
-import { addResolvedInjury, createMedicalRecord, tendInjury } from '../src/sim/injury-state.ts';
+import { addResolvedInjury, tendInjury } from '../src/sim/injury-state.ts';
 import { administerAnesthetic } from '../src/sim/anesthetic.ts';
-import { ANIMAL_SPECIES_IDS } from '../src/sim/animal-species.ts';
+import { createAnimalMedicalRecord256 } from '../src/sim/animal-clinical-age-v256.ts';
+import { ANIMAL_SPECIES_IDS, type AnimalSpeciesId } from '../src/sim/animal-species.ts';
 import { appearanceOf, createPawnAppearance } from '../src/sim/pawn-appearance.ts';
-import { deserializeWorld, serializeWorld } from '../src/sim/index.ts';
+import { deserializeWorld, serializeWorld, stepWorld } from '../src/sim/index.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import type { WildAnimal } from '../src/sim/wildlife-state.ts';
 
@@ -19,7 +20,7 @@ test.each(['male', 'female'] as const)('confirmed human damage uses the existing
   victim!.appearance.bodyType = sex === 'male' ? 'Male' : 'Female';
   victim!.appearance.beard = 'NoBeard';
   const recorder = new AudioCueRecorder(); recorder.capture(world);
-  world.tick++;
+  stepWorld(world);
   injurePawn(world, victim!, 'torso', 'bruise', 1000);
   const after = serializeWorld(world), rng = world.rng;
   recorder.capture(world);
@@ -37,7 +38,7 @@ test.each([['Ada', 'female'], ['Noé', 'male'], ['Mina', 'female']] as const)(
     delete pawn.appearance; pawn.name = name;
     expect(appearanceOf(pawn, world.seed).sex).toBe(sex);
     const recorder = new AudioCueRecorder(); recorder.capture(world);
-    world.tick++; injurePawn(world, pawn, 'torso', 'bruise', 1000);
+    stepWorld(world); injurePawn(world, pawn, 'torso', 'bruise', 1000);
     recorder.capture(world); expect(recorder.drain().map(cue => cue.kind)).toEqual([`human.hurt.${sex}`]);
     expect(pawn.appearance).toBeUndefined();
   });
@@ -64,7 +65,7 @@ test('a zero-damage contact stays silent while a resolved bullet wound uses the 
   const recorder = new AudioCueRecorder(); recorder.capture(world);
   expect(damageUnarmoredPawnWithBullet(world, pawn, { damage: 0, part: 'torso' })).toBeNull();
   recorder.capture(world); expect(recorder.drain()).toEqual([]);
-  world.tick++;
+  stepWorld(world);
   const result = damageUnarmoredPawnWithBullet(world, pawn, { damage: 2, part: 'torso', depth: 'outside' });
   expect(result!.layers.length).toBeGreaterThan(0);
   expect(pawn.state).not.toBe('dead');
@@ -89,19 +90,41 @@ test('tending, blood loss, illness, sedated surgery and death do not masquerade 
   expect(recorder.drain().map(cue => cue.kind)).toEqual(['ui.colonist-death']);
 });
 
+// Contract documented in audio-coverage-20261122 and codex-audio2-20261129.
+// The 1,000-tick birds in this scene are chicks.
+const woundVoices: Record<AnimalSpeciesId, string | null> = {
+  hare: 'hare', 'snow-hare': 'hare', deer: 'deer', muffalo: 'muffalo',
+  gazelle: 'gazelle', dromedary: 'dromedary', 'red-fox': 'red-fox', bison: 'bison',
+  megascarab: 'insect', spelopede: 'insect', megaspider: 'insect',
+  cat: 'feline', cougar: 'big-cat', lynx: 'big-cat', panther: 'big-cat',
+  'yorkshire-terrier': 'canine', 'labrador-retriever': 'canine', husky: 'canine',
+  warg: 'canine', 'arctic-wolf': 'canine', 'timber-wolf': 'canine',
+  'grizzly-bear': 'bear', 'polar-bear': 'bear', boomalope: 'bovine', yak: 'bovine',
+  alpaca: 'cervid', caribou: 'cervid', elk: 'cervid', ibex: 'cervid', goat: 'cervid',
+  boomrat: 'rodent', capybara: 'rodent', chinchilla: 'rodent', 'guinea-pig': 'rodent',
+  raccoon: 'rodent', rat: 'rodent', squirrel: 'rodent',
+  cassowary: 'chick', duck: 'chick', emu: 'chick', ostrich: 'chick', turkey: 'chick',
+  cobra: 'reptile', iguana: 'reptile', tortoise: 'reptile',
+  donkey: 'equine', horse: 'equine', elephant: 'pachyderm', megasloth: 'pachyderm',
+  rhinoceros: 'pachyderm', thrumbo: 'pachyderm', monkey: 'primate',
+  'wild-boar': 'boar', pig: 'boar', 'arctic-fox': null, 'fennec-fox': null,
+};
+
 test.each(ANIMAL_SPECIES_IDS)('%s has a wound voice only after real anatomical damage, including merged burns', species => {
   const world = medicalCamp();
+  const voice = woundVoices[species];
+  const expected = voice === null ? [] : [voice === 'chick' ? 'animal.call.chick' : `animal.hurt.${voice}`];
   const animal: WildAnimal = { id: world.nextId++, species, sex: 'female', x: 10, z: 11, ageTicks: 1000,
-    food: 1, rest: 1, state: 'idle', path: [], nextDecision: world.tick,
-    health: { ...createMedicalRecord(world.tick), body: species } };
+    food: 1, rest: 1, state: 'idle', path: [], nextDecision: world.tick };
+  animal.health = createAnimalMedicalRecord256(world, animal);
   world.wildlife = { profile: 'biome-fauna-v2', rng: 7, animals: [animal], eatenPlants: 0, eatenNutrition: 0, eatenItems: 0 };
   const recorder = new AudioCueRecorder(); recorder.capture(world); expect(recorder.drain()).toEqual([]);
   addResolvedInjury(animal.health!, 'torso', 'burn', 100, () => .999999);
   recorder.capture(world);
-  expect(recorder.drain().map(cue => cue.kind)).toEqual([`animal.hurt.${species === 'snow-hare' ? 'hare' : species}`]);
+  expect(recorder.drain().map(cue => cue.kind)).toEqual(expected);
   addResolvedInjury(animal.health!, 'torso', 'burn', 100, () => .999999);
   expect(animal.health!.injuries).toHaveLength(1);
-  recorder.capture(world); expect(recorder.drain()).toHaveLength(1);
+  recorder.capture(world); expect(recorder.drain().map(cue => cue.kind)).toEqual(expected);
   recorder.capture(world); expect(recorder.drain()).toEqual([]);
 });
 
@@ -110,7 +133,7 @@ test('a resumed medical record is silent, skipped observations collapse to one c
   injurePawn(world, pawn, 'torso', 'bruise', 1000);
   world = deserializeWorld(serializeWorld(world));
   const recorder = new AudioCueRecorder(); recorder.capture(world); expect(recorder.drain()).toEqual([]);
-  for (let i = 0; i < 3; i++) { world.tick++; injurePawn(world, world.pawns[0]!, 'torso', 'bruise', 100); }
+  for (let i = 0; i < 3; i++) { stepWorld(world); injurePawn(world, world.pawns[0]!, 'torso', 'bruise', 100); }
   recorder.capture(world); const cues = recorder.drain(); expect(cues).toHaveLength(1);
   const scheduler = new AudioCueScheduler(); scheduler.ingest(cues); scheduler.ingest(cues);
   expect(scheduler.takeDue(world.tick)).toEqual(cues);
