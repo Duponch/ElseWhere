@@ -11,10 +11,10 @@ import {initialWorldRegistry,isActualMapMutationContext298} from '../../src/sim/
 import {addMaterial,refreshStock} from '../../src/sim/materials.ts';
 import {effectiveCore297} from '../../src/sim/core-phase-297.ts';
 import {validateWorld,serializeWorld,deserializeWorld} from '../../src/sim/serialization.ts';
-import type {Structure} from '../../src/sim/types.ts';
+import {SCHEMA_VERSION,type Structure} from '../../src/sim/types.ts';
 
 export const DECLARED_SHIP_SCENARIO298=Object.freeze({seed:941298,width:32,height:32,tick:90000,reactorStartCore:0});
-export const DECLARED_READY_SHIP_PREPARATION298='Entirely NEW diagnostic scenario, current constructors298, initial date90000 chosen before validation. Neutral landscape date is set once, then every neutral dated calendar/budget is initialized by its constructor at90000. Eight installed ship parts, a running reactor with declared historical0→840000Core, and one newly constructed human already frozen with finite3meals/1medicine are DECLARED initial data. No construction, AI acquisition, activation, defence, suspension interval or campaign time was played. No acquired/ACTUAL parent, schema renumbering, clock repair after failure or fake finalizer.';
+export const DECLARED_READY_SHIP_PREPARATION298='Entirely NEW diagnostic scenario, current constructors, initial date90000 chosen before validation. Neutral landscape date is set once, then every neutral dated calendar/budget is initialized by its constructor at90000. Eight installed ship parts, a running reactor with declared historical0→840000Core, and one newly constructed human already frozen with finite3meals/1medicine are DECLARED initial data. No construction, AI acquisition, activation, defence, suspension interval or campaign time was played. No acquired/ACTUAL parent, schema renumbering, clock repair after failure or fake finalizer.';
 function require298(ok:unknown,reason:string):asserts ok {if(!ok)throw Error(reason);}
 
 /** No date argument exists on emptyLandscape. This is its explicit NEW test
@@ -22,7 +22,7 @@ function require298(ok:unknown,reason:string):asserts ok {if(!ok)throw Error(rea
  * It does not retime a previously admitted World or keep old dated actors. */
 export function declaredReadyShip298(){
  const d=DECLARED_SHIP_SCENARIO298,world=emptyLandscape(d.seed,d.width,d.height);
- require298(Number(world.schemaVersion)===298,'Current fixture constructor did not create schema298');
+ require298(world.schemaVersion===SCHEMA_VERSION,'The fixture must use the current schema');
  world.tick=d.tick;
  world.corePathBudget297=newCorePathBudget297(d.tick);
  world.deterioration=createDeteriorationState(d.seed,d.tick);

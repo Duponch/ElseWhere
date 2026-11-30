@@ -1,5 +1,6 @@
 import {Group} from 'three/webgpu';
 import {NativeStage} from '../src/ui3d/NativeStage';
+import {NativeHoverPreview} from '../src/ui3d/native-hover-preview';
 import type {NativePage} from '../src/ui3d/native-contract';
 
 /** Unit tests of input/ink deliberately bypass WebGPU initialization. */
@@ -11,7 +12,8 @@ export function nativeStageDouble() {
   regionOffsets:{navigation:0,details:0,graph:0,toolbar:0},
  };
  Object.assign(stage,{
-  hudRoot:new Group(),toolsDock:new Group(),moving:new Set(),
+  hudRoot:new Group(),toolsDock:new Group(),moving:new Set(),hits:new Map(),
+  hoverPreview:new NativeHoverPreview(message=>stage.options.onError(message)),
   emptySurface:surface,surface,topSurface:surface,windowSurfaces:new Map(),
   surfaceOwners:new WeakMap([[surface.pageGroup,surface]]),
  });

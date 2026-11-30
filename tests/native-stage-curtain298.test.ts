@@ -32,6 +32,7 @@ function stageHost(){
  let target:unknown=originalTarget,face=3,mip=2,mrt:unknown=originalMrt,renderFunction:unknown=originalFunction;
  const calls:{scene:THREE.Scene;camera:THREE.Camera;alpha:number;visible:boolean}[]=[];
  const backend={autoClear:true,xr:{enabled:true},info:{render:{drawCalls:17}},domElement:{style:{}},
+  getDrawingBufferSize:(size:THREE.Vector2)=>size.set(720,360),
   getRenderTarget:()=>target,getActiveCubeFace:()=>face,getActiveMipmapLevel:()=>mip,
   setRenderTarget:vi.fn((value:unknown,nextFace=0,nextMip=0)=>{target=value;face=nextFace;mip=nextMip;}),
   getMRT:()=>mrt,setMRT:vi.fn((value:unknown)=>{mrt=value;}),
