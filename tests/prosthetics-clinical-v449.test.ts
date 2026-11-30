@@ -32,7 +32,9 @@ test('industrial replacement removes only the displaced subtree and leaves the w
  expect(installArtificialPart(h,'left-shoulder','prosthetic-arm')).toBe(true);
  expect(h.artificialParts?.map(p=>p.kind)).toEqual(['prosthetic-arm','wooden-foot']);
  expect(assessMedical(h).capacities.manipulation).toBe(.75);expect(assessMedical(h).capacities.moving).toBe(.9);
- expect(isWoodenPartKind('prosthetic-arm')).toBe(false);expect(Object.keys(WOODEN_PARTS)).toHaveLength(3);expect(Object.keys(ARTIFICIAL_PARTS).filter(kind=>!kind.startsWith('bionic-'))).toHaveLength(5);expect(Object.keys(ARTIFICIAL_PARTS)).toHaveLength(14);
+ expect(isWoodenPartKind('prosthetic-arm')).toBe(false);expect(Object.keys(WOODEN_PARTS)).toHaveLength(3);
+ // Schema 405 adds the Core simple prosthetic heart, cochlear implant, power claw, joywire, painstopper and the four transplantable natural organs.
+ expect(Object.keys(ARTIFICIAL_PARTS).filter(kind=>!kind.startsWith('bionic-'))).toEqual(['peg-leg','wooden-hand','wooden-foot','simple-prosthetic-heart','cochlear-implant','power-claw','joywire','painstopper','heart','lung','kidney','liver','prosthetic-arm','prosthetic-leg']);expect(Object.keys(ARTIFICIAL_PARTS)).toHaveLength(23);
  expect(installWoodenPart(h,'left-hand','wooden-hand')).toBe(false);expect(validArtificialParts(h,273)).toBe(true);
 });
 
