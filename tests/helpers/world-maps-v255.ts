@@ -1,12 +1,17 @@
 import {expect} from 'vitest';
 import {prepareGroupScenario} from '../../src/sim/group-scenario.ts';
 import {applyCommand,stepWorld,validateWorld} from '../../src/sim/index.ts';
-import type {World,Command} from '../../src/sim/types.ts';
+import type {World,Command,MaterialPile} from '../../src/sim/types.ts';
 import type {CampaignState,WorldMapKind} from '../../src/sim/world-map-state.ts';
 import {registeredMap,flushRegisteredMap} from '../../src/sim/world-map-context.ts';
 import {draftSite} from '../../src/sim/secondary-site.ts';
 import {captureStandability} from '../../src/sim/furniture-travel.ts';
 export function command(root:CampaignState,c:Command):void {const r=applyCommand(root as World,c);expect(r.ok,r.reason??JSON.stringify(c)).toBe(true);}
+export function markCaravanSourceAtHome(root:CampaignState,pile:MaterialPile):void {
+ if(pile.owner.type!=='ground')throw Error('A declared caravan source needs a ground cell');
+ const {x,z}=pile.owner;
+ command(root,{type:'area',action:'home',from:{x,z},to:{x,z}});
+}
 /** Declared preparation; no trip, map entry, loading or tick is already played. */
 export function registryCamp():World {const w=prepareGroupScenario();command(w,{type:'planet-adopt'});expect(validateWorld(w)).toEqual([]);return w;}
 /** A declared second-map fixture, not proof of a played map entry. */

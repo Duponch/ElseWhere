@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {registryCamp} from './helpers/world-maps-v255.ts';
+import {markCaravanSourceAtHome,registryCamp} from './helpers/world-maps-v255.ts';
 import {registeredMap,flushRegisteredMap,worldGroupContext} from '../src/sim/world-map-context.ts';
 import {groupMemberReason,previewGroupFormation} from '../src/sim/group-authority.ts';
 import {scoutPreparationReason} from '../src/sim/caravan-trip.ts';
@@ -23,6 +23,7 @@ function local(){
  const w=registryCamp(),map=registeredMap(w,w.worldMaps!.rootMapId!)!,p=map.pawns[0]!;
  const runtime=new GroupCampaignRuntime256(createGroupCampaignGeometry256(w),new GroupCaravanPhysical256());runtime.bootstrap(w);
  const command=(c:Command)=>{const result=applyCommand(w,c,runtime);expect(result.ok,result.reason??JSON.stringify(c)).toBe(true);};
+ for(const pile of map.piles)if(pile.owner.type==='ground'&&pile.item==='survival-meal')markCaravanSourceAtHome(w,pile);
  const step=()=>stepWorld(w,1,undefined,runtime);
  const until=(predicate:()=>boolean,limit=9000)=>{for(let i=0;i<limit&&!predicate();i++)step();expect(predicate(),JSON.stringify({tick:w.tick,groups:w.worldGroups!.groups.map(g=>({id:g.state.id,phase:g.state.phase})),events:w.worldGroups!.events.slice(-3)})).toBe(true);};
  const startOne=(destination=52,quantity=8)=>{const food=map.piles.find(i=>i.item==='survival-meal'&&i.owner.type==='ground'&&i.quantity>=quantity);if(!food)throw Error('Declared actual rations missing');command({type:'group-start',originMapId:w.worldMaps!.rootMapId!,memberIds:[p.id],sources:[{pileId:food.id,quantity}],destination});return {id:w.worldGroups!.selectedGroupId!,person:p};};
