@@ -367,6 +367,11 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  if(stationRecipes(s).length||kind==='campfire')s.bills=[];
  if(isPassageDoor(kind))s.door=builtDoorState(w,s);
  if(isShelfKind(kind))s.shelf=newShelfStorage(footprintCells(s).map(()=>w.nextId++),w.schemaVersion,kind);
+ if(t.def==='AncientBed'){
+  s.ancientBed409=true;
+  delete s.quality;
+  if(ctx.geographic&&t.faction!==ctx.save.playerFaction)s.factionId=null;
+ }
  if(isBedKind(kind)){
   const prisoner=text(t.node,'forOwnerType')==='Prisoner',medical=text(t.node,'medical')==='True';
   if(prisoner||medical){

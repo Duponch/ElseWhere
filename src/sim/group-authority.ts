@@ -154,7 +154,11 @@ export function previewFormation(w:World,ids:readonly number[],sources:readonly 
   if(w.schemaVersion<256&&(w.schemaVersion>=GROUP_PROVISIONS_SCHEMA?!groupProvisionMinimum(loading.capture.members,[...loading.capture.items.filter(p=>p.owner.type==='inventory'),...loading.manifest.map(line=>({...loading.capture.sources.get(line.pileId)!,quantity:line.quantity}))],w.foodPolicies,w.tick):food<loading.capture.members.length))return {kind:'refused' as const,reason:w.schemaVersion>=GROUP_PROVISIONS_SCHEMA?'Les provisions doivent fournir au moins 0,9 nutrition saine par membre selon les régimes, sans partager deux fois les mêmes unités.':'Chargez au moins une ration saine par membre.'};
   const route=findPlanetRoute(w.planet,origin!,destination,planetCostContext(w,loading.mass),queryBudget(w));
   if(route.kind!=='found')return {kind:'refused' as const,reason:route.kind==='deferred'?'Le calcul de route attend une nouvelle tentative.':'Cette destination est inaccessible.'};
-  const rendezvous={x:loading.capture.members[0]!.x,z:loading.capture.members[0]!.z},used=new Set<number>();
+  const first=loading.capture.members[0]!;
+  const distance=(s:Cell)=>Math.abs(s.x-first.x)+Math.abs(s.z-first.z);
+  const marker=w.schemaVersion>=409?w.structures.filter(s=>s.kind==='caravan-packing-spot'&&authority.stand(s)&&authority.reachable(first,s))
+    .sort((a,b)=>distance(a)-distance(b)||a.id-b.id)[0]:undefined;
+  const rendezvous={x:marker?.x??first.x,z:marker?.z??first.z},used=new Set<number>();
   const others=new Set(w.pawns.filter(p=>!ids.includes(p.id)).map(p=>p.z*w.width+p.x));
   const spots:Cell[]=[];const radius=w.schemaVersion>=256?Math.max(w.width,w.height):2;for(let z=Math.max(0,rendezvous.z-radius);z<=Math.min(w.height-1,rendezvous.z+radius);z++)for(let x=Math.max(0,rendezvous.x-radius);x<=Math.min(w.width-1,rendezvous.x+radius);x++)spots.push({x,z});
   spots.sort((a,b)=>((a.x-rendezvous.x)**2+(a.z-rendezvous.z)**2)-((b.x-rendezvous.x)**2+(b.z-rendezvous.z)**2)||a.z-b.z||a.x-b.x);

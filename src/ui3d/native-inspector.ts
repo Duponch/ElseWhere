@@ -835,7 +835,7 @@ function storagePage(world: World, structureId?: number, stockpileId?: number): 
 }
 function objectLabel(world: World, selected: MapObjectSelection): string {
   if(selected.kind==='job'){const job=selectedMapJob296(world,selected.id);if(job&&job.kind in buildingLabels)return `${constructionThingLabel(buildingTitle(job.kind,buildingLabels[job.kind as Structure['kind']]),job)} (${job.construction==='frame'?'construction':'plan'})`;}
-  if (selected.kind === 'structure' || selected.kind === 'packed') { const structure = world.structures.find(s => s.id === selected.id) ?? world.packed.find(p => p.building.id === selected.id)?.building; return structure ? constructionThingLabel(buildingTitle(structure.kind, buildingLabels[structure.kind]),structure) : 'Bâtiment absent'; }
+  if (selected.kind === 'structure' || selected.kind === 'packed') { const structure = world.structures.find(s => s.id === selected.id) ?? world.packed.find(p => p.building.id === selected.id)?.building; return structure?.ancientBed409?'Lit ancien':structure ? constructionThingLabel(buildingTitle(structure.kind, buildingLabels[structure.kind]),structure) : 'Bâtiment absent'; }
   if (selected.kind === 'pile') { const pile = world.piles.find(p => p.id === selected.id); return pile ? `${itemTitle(pile.item, ITEM_DEFINITIONS[pile.item].label)} × ${pile.quantity}` : 'Pile absente'; }
   if (selected.kind === 'resource') { const resource = world.resources.find(r => r.id === selected.id); return resource ? resource.species ? wildPlantTitle(resource.species, floraDefinition(resource)?.label ?? resource.species) : resource.kind : 'Ressource absente'; }
   if (selected.kind === 'plan') { const plan = planById369(world, selected.id); return plan ? planLabel369(plan) : 'Plan absent'; }
@@ -908,8 +908,8 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
         paneTabs.push({id:'bookcase-books',label:'Livres',hint:'Les livres réellement contenus (ITab_ContentsBooks).',width:300,height:480,margin:10,rows:()=>content.piles.length?content.piles.map(p=>({id:`book-${p.id}`,label:p.book?.title??ITEM_DEFINITIONS[p.item].label,value:p.book?QUALITY_LABELS[p.book.quality]:undefined,controls:owner.selectObject?[control(`book-inspect-${p.id}`,'Inspecter',()=>owner.selectObject!({kind:'pile',id:p.id}))]:[]})):[row('bookcase-empty','Bibliothèque vide')]});
       }
     }
-    if (use && minifiable(structure.kind)) actions.push(command('uninstall', 'Désinstaller', { type: 'designate', kind: 'uninstall', x: structure.x, z: structure.z, targetId: structure.id }));
-    if (use && minifiable(structure.kind) && owner.placeFurniture) actions.push(control('reinstall', 'Réinstaller', () => owner.placeFurniture!(structure.id)));
+    if (use && !structure.ancientBed409 && minifiable(structure.kind)) actions.push(command('uninstall', 'Désinstaller', { type: 'designate', kind: 'uninstall', x: structure.x, z: structure.z, targetId: structure.id }));
+    if (use && !structure.ancientBed409 && minifiable(structure.kind) && owner.placeFurniture) actions.push(control('reinstall', 'Réinstaller', () => owner.placeFurniture!(structure.id)));
     if (use && structure.door) rows.push(booleanRow('door-hold', 'Maintenir ouverte', !!structure.door.holdOpen, value => send({ type: 'door-policy', structureId: structure.id, setting: 'holdOpen', value })), booleanRow('door-forbidden', 'Interdire le passage', !!structure.door.forbidden, value => send({ type: 'door-policy', structureId: structure.id, setting: 'forbidden', value })));
     const toggle=requestedPowerToggle(world,structure);
     if(toggle){const power=booleanRow('power',structure.kind==='vent'?'Ouverture demandée':'Interrupteur demandé',toggle.active,on=>send(toggle.command(on)));power.controls![0]!.hint='Raccourci V · un colon effectuera le changement demandé.';rows.push(power);}

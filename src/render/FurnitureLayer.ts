@@ -64,7 +64,7 @@ export function buildFurniture(world: World, group: THREE.Group, cutaway: boolea
     const bedFrames: Placement[] = [], bedding: Placement[] = [], pillows: Placement[] = [], headboards: Placement[] = [], woodParts: Placement[] = [];
     for (const structure of world.structures) {
       const { x, z } = structure;
-      const color = buildingMaterialColor(structure.material);
+      const color = structure.ancientBed409?0x756964:buildingMaterialColor(structure.material);
       if(structure.kind==='barricade'){
         const tint=barricadeStuff382(structure.material)?.color??color;
         // The barricade is a rigid waist-high structure rather than soft

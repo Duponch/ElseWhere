@@ -706,3 +706,54 @@ Les familles sont exprimées en repris/adaptés/perdus. Les flèches indiquent 4
 | Social | 432/3/3 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 220/724/28 → 220/750/2 | 87/5/0 | 55/65/0 |
+
+## Reprise import22 · schéma 409
+
+**Capsules de transport.** Les Defs de lanceur, capsule et recherche n’étaient pas reliées au moteur. La recherche prend 1 000 points, au banc haute technologie, après Microélectronique, Raffinage de biocarburant et Usinage. La construction en acier et composant se fait à ciel ouvert, à partir de Construction 6. Le lanceur conserve un réservoir de 150 unités et reprend le vrai transport du chimiocarburant jusqu’à son port. `FuelingPortUtility` fixe le décalage latéral. `CompTransporter` et `CompLaunchable` donnent une charge de 150 kg, 2,25 unités par case traversée et au moins une unité pour tout départ. Plusieurs lanceurs adjacents peuvent partir par la même commande. Le vol suit l’arc du globe au rythme de `TravellingTransporters` et garde le chargement en propriété exclusive jusqu’à l’arrivée.
+
+Le chargement est commandé au contact, avec contrôle de masse et de disponibilité. Il conserve les personnes, animaux, équipements et piles admis. Le fractionnement alloue une seule identité supplémentaire. L’arrivée dépose sur une carte déjà ouverte, forme une vraie caravane ou livre les biens à une faction dans un établissement sans carte ouverte. La formation de caravane reprend ses registres de cargaison et d’identités. Les deux témoins avaient chacun un lanceur et une capsule vide au sol. Les réservoirs sont repris à leur niveau réel. La tâche de ravitaillement de GeneratedSave reprend ses deux cibles et réserve les 72 unités présentes. Core en demandait 78 et la recharge suivante devra chercher le complément. Il reste les ordres autonomes de chargement, la clinique et le vieillissement en vol, les cargaisons Core déjà engagées à l’import, les dons d’êtres vivants, l’ouverture automatique de cartes à l’arrivée et le choix d’une case d’atterrissage dans l’interface. Les arrivées bloquées gardent les originaux et réessayent.
+
+**Bâtiments.** Le point d’attache de caravane se pose gratuitement et sert d’ancre de rassemblement lorsqu’il est accessible. L’ordre `LordJob_FormAndSendCaravan` coordonne les mêmes phases de rassemblement et de chargement, adaptées au moteur de caravanes local. L’attache manuelle hors formation reste ouverte. Le lit ancien réutilise le couchage réel, de 140 PV, avec confort 0,55 et efficacité de repos 0,85. Le bonus de guérison du lit vaut un point par jour. Les facteurs d’immunité et de chirurgie sont 0,95 et 0,65. Le modèle garde le cadre et le matelas délavés dans le lot de lits. Le vestige ne se construit, ne se répare et ne s’emballe pas.
+
+**Restent ouverts.** Le lieu de mariage et le déroulement de la cérémonie, le scanner minéral longue portée et ses gisements éloignés, la tourelle à obus d’uranium `Turret_Sniper` confirmée dans Core, ainsi que les sites `BanditCamp` et `EscapeShip` et leurs quêtes. Les objets perdus restants de GeneratedSave sont inchangés.
+
+**Coût.** Aucun travail CPU par image ajouté. Les deux bâtiments de transport et le point d’attache rejoignent le lot statique de mobilier. Le lanceur, la capsule et le point d’attache ajoutent respectivement 4, 6 et 4 instances à ce lot lorsqu’ils sont présents. Le lit ancien conserve le nombre d’instances et les passes existantes. La portée est calculée lors d’un ordre et borne la recherche à 66 cases de distance. Le chargement et le dépôt vérifient les propriétaires dans une seule transaction. La simulation ne parcourt les vols que si le registre contient un départ actif. Le point d’attache intervient à la préparation d’une caravane. Coûts estimés par chemin.
+
+**Vérification.** Typage complet et sept tests ciblés, dont la migration stricte du 408 par le numéro seul, le rechargement en vol, le dépôt et la vraie formation de caravane. Les trois témoins ont passé 600 ticks, les relectures et les 12 publications. Le contrat de qualification de Yes compte la recherche Core supplémentaire. Les originaux privés sont intacts. GeneratedSave requiert toujours le mode test explicite, sa grille étant refusée en mode normal. Captures muettes Chrome/WebGPU sur Les Éclaircies avec une charge synthétique.
+
+Les familles sont exprimées en repris/adaptés/perdus. Les flèches indiquent 408 → 409.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 356/26/11 | 173/19/3 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2177/15/6 → 2180/15/3 | 436/6/0 | 3295/27/19 → 3300/27/14 |
+| État des bâtiments | 32/0/0 → 34/0/0 | 6/0/0 | 11/0/0 → 13/0/0 |
+| Objets et piles | 3456/12/1 | 3914/1/0 | 5381/33/37 |
+| Vêtements | 321/4/0 | 11/0/0 | 128/5/8 |
+| Armes | 33/1/0 | 3/0/0 | 64/5/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 25/6/9 |
+| Animaux | 681/26/8 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 52/0/3 → 53/0/2 | 8/0/0 | 7/0/0 |
+| Production | 26/13/1 | 0/0/0 | 143/71/5 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/22/7 → 0/23/6 |
+| Réservations | 0/28/4 | 0/2/0 | 0/36/15 → 0/38/13 |
+| Social | 432/3/3 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/750/2 | 87/5/0 | 55/65/0 |

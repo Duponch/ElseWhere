@@ -140,6 +140,7 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'research-bench': def(75, 2800, 'pass-through', {steel:25}),
   'tailor-bench': def(75, 2000, 'pass-through'),
   'electric-tailor-bench': def(75, 2500, 'pass-through', {steel:50,component:2}),
+  'caravan-packing-spot':def(0,0,'standable'),
   'crafting-spot': def(0, 0, 'standable'),
   'wood-generator': def(0, 2500, 'pass-through', {steel:100,component:2}),
   'torch-lamp': def(0, 100, 'pass-through', {wood:20}),
@@ -201,6 +202,7 @@ export function structureRoomStandable(kind: StructureKind): boolean {
 }
 
 export function structureRoomMarketValue(structure: Structure): number {
+  if(structure.ancientBed409)return 2.88;
   if(structure.kind==='telescope')return 350;
   const d = coreDef(structure.kind);
   const material = d.stuff && structure.material ? structure.material : undefined;

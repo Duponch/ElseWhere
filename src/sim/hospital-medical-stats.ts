@@ -24,13 +24,13 @@ export function currentMedicalBed(world:World,pawn:Pawn,carried=!!carrierOf(worl
 }
 /** Quality remains a separate consumer factor. With a World, a current powered
  * facility adds offsets to the hospital bed's definition statistics once. */
-type BedDefinition=Pick<Structure,'kind'>&Partial<Pick<Structure,'id'>>;
+type BedDefinition=Pick<Structure,'kind'>&Partial<Pick<Structure,'id'|'ancientBed409'>>;
 function monitored(bed:BedDefinition,world:World|undefined):boolean {
   if(!world||bed.kind!=='hospital-bed'||bed.id===undefined)return false;
   const current=world.structures.find(s=>s.id===bed.id&&s.kind==='hospital-bed');
   return !!current&&!!activeVitalsMonitor(world,current);
 }
 export const bedTendOffset=(bed:BedDefinition|undefined,world?:World):number=>bed?.kind==='hospital-bed'?(monitored(bed,world)?.17:.1):0;
-export const bedImmunityFactor=(bed:BedDefinition,world?:World):1|1.05|1.07|1.11|1.13=>isGroundSleepingSpotKind(bed.kind)?1:isBedrollKind(bed.kind)?1.05:bed.kind==='hospital-bed'?(monitored(bed,world)?1.13:1.11):1.07;
-export const bedHealPerDay=(bed:BedDefinition):0|4|10=>isGroundSleepingSpotKind(bed.kind)?0:bed.kind==='hospital-bed'?10:4;
-export const bedSurgeryFactor=(bed:BedDefinition,world?:World):number=>isGroundSleepingSpotKind(bed.kind)?.7:bed.kind==='hospital-bed'?(monitored(bed,world)?1.15:1.1):1;
+export const bedImmunityFactor=(bed:BedDefinition,world?:World):0.95|1|1.05|1.07|1.11|1.13=>bed.ancientBed409?.95:isGroundSleepingSpotKind(bed.kind)?1:isBedrollKind(bed.kind)?1.05:bed.kind==='hospital-bed'?(monitored(bed,world)?1.13:1.11):1.07;
+export const bedHealPerDay=(bed:BedDefinition):0|1|4|10=>bed.ancientBed409?1:isGroundSleepingSpotKind(bed.kind)?0:bed.kind==='hospital-bed'?10:4;
+export const bedSurgeryFactor=(bed:BedDefinition,world?:World):number=>bed.ancientBed409?.65:isGroundSleepingSpotKind(bed.kind)?.7:bed.kind==='hospital-bed'?(monitored(bed,world)?1.15:1.1):1;

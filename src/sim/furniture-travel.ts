@@ -107,6 +107,7 @@ export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:numb
   'butcher-spot':{delay:0,stand:true,repeat:false},
   'sleeping-spot':{delay:0,stand:true,repeat:false},
   'animal-sleeping-spot':{delay:0,stand:true,repeat:false},
+  'caravan-packing-spot':{delay:0,stand:true,repeat:false},
   'crafting-spot':{delay:0,stand:true,repeat:false},
   'wood-generator':{delay:5,stand:false,repeat:true},
   'torch-lamp':{delay:1.4,stand:false,repeat:false},

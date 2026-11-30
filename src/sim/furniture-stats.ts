@@ -134,7 +134,7 @@ export function sculptureBeauty(value:FurnitureLike,version:number=SCHEMA_VERSIO
   return 5*(fraction===.5?lower+(lower%2):Math.round(units));
 }
 
-export interface FurnitureLike {kind:string;material?:string;quality?:string}
+export interface FurnitureLike {kind:string;material?:string;quality?:string;ancientBed409?:true}
 export interface FurnitureCell {x:number;z:number}
 export interface FurnitureStructureLike extends FurnitureLike,FurnitureCell {id?:number;orientation?:0|1|2|3;footprint?:string;cells?:readonly FurnitureCell[]}
 export interface FurnitureWorldLike {
@@ -175,6 +175,7 @@ const BEAUTY_FACTOR311:Readonly<Record<string,number>>=Object.freeze({'marble-bl
 export const furnitureBeautyFactor311=(material:unknown,version:number):number=>
   Number(version)>=311&&typeof material==='string'&&Object.hasOwn(BEAUTY_FACTOR311,material)?BEAUTY_FACTOR311[material]!:isFurnitureMaterial(material)?FURNITURE_MATERIALS[material].beautyFactor:1;
 export function furnitureBeauty(value:FurnitureLike,version:number=SCHEMA_VERSION):number {
+  if(value.ancientBed409)return 0;
   if(!isHabitatFurnitureKind(value.kind))return 0;
   if(isBookcaseKind383(value.kind))return coreBeauty311(.5,value.material==='silver'?2:value.material==='gold'?4:value.material==='uranium'?.5:furnitureBeautyFactor311(value.material,version),(barricadeStuff382(value.material)?.beautyOffset??0)-.001,1);
   if(Number(version)>=311){
@@ -195,12 +196,14 @@ export function seatComfort(value:FurnitureLike):number {
 export interface BedFacilities {endTable?:boolean;dresser?:boolean}
 export const bedFacilityOffset=(facilities:BedFacilities={}):number=>(facilities.endTable?.05:0)+(facilities.dresser?.05:0);
 export function bedComfort(value:FurnitureLike,facilities:BedFacilities={}):number {
+  if(value.ancientBed409)return .55;
   if(!isBedKind(value.kind))return 0;
   if(value.kind==='sleeping-spot'||value.kind==='double-sleeping-spot')return .4;
   return ((FURNITURE_DEFINITIONS[value.kind].comfort??0)+bedFacilityOffset(facilities))*QUALITY_COMFORT[furnitureQuality(value.quality)];
 }
 export const comfortNeedCeiling=(comfort:number):number=>Math.max(0,Math.min(1,comfort));
 export function bedRestEffectiveness(value:FurnitureLike):number {
+  if(value.ancientBed409)return .85;
   if(!isBedKind(value.kind))return 0;
   if(value.kind==='sleeping-spot'||value.kind==='double-sleeping-spot')return .8;
   const materialFactor=isFurnitureMaterial(value.material)?FURNITURE_MATERIALS[value.material].restFactor:1;

@@ -58,6 +58,7 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   {id:'smooth-wall',title:'Lisser les murs',hint:'Construction · mur de roche naturelle découvert, ni filon ni mur construit · 6 500 de travail · beauté 1 (marbre 2), valeur 7 · sans matériau ni recherche',key:'',category:'structure'},
   {id:'animal-flap',title:'Chatière',hint:'25 tissu ou cuir · porte ouvrable par le bétail',key:'',category:'structure'},
   {id:'autocannon-turret',title:'Tourelle autocanon',hint:'2 × 2 · 150 W · canon à recharger avec de l’acier',key:'',category:'structure'},
+  {id:'caravan-packing-spot',title:'Point d’attache de caravane',hint:'Rassemblement des voyageurs et du bétail',key:'',category:'structure'},
   {id:'pod-launcher',title:'Lanceur de capsules',hint:'50 acier · 1 composant · chimiocarburant',key:'',category:'structure'},
   {id:'transport-pod',title:'Capsule de transport',hint:'60 acier · 1 composant · port de ravitaillement',key:'',category:'structure'},
   {id:'foam-turret',title:'Tourelle à mousse',hint:'80 W · projection sur les feux visibles · recharge au carburant',key:'',category:'structure'},

@@ -54,7 +54,7 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  Ship_Beam:b('ship-beam',2,6),Ship_CryptosleepCasket:b('ship-cryptosleep-casket',1,2),
  Ship_ComputerCore:b('ship-computer',2,2),Ship_Reactor:b('ship-reactor',6,7),
  Ship_Engine:b('ship-engine',3,4),Ship_SensorCluster:b('ship-sensors',2,2),
- TransportPod:b('transport-pod'),PodLauncher:b('pod-launcher',1,2),CaravanPackingSpot:x('Point de préparation de caravane : absent.'),
+ TransportPod:b('transport-pod'),PodLauncher:b('pod-launcher',1,2),CaravanPackingSpot:b('caravan-packing-spot'),
  MarriageSpot:x('Lieu de mariage : absent.'),PartySpot:x('Lieu de fête : absent (la fête utilise la place de rassemblement).'),EggBox:b('egg-box'),
  ShipChunk:b('ship-chunk',2,2),Column:b('column'),Urn:b('urn'),
  SteleLarge:b('stele-large',2,2),SteleGrand:b('stele-grand',3,3),
@@ -63,7 +63,7 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  Hive:b('insect-hive'),GlowPod:b('glow-pod'),
  TorchWallLamp:x('Torche murale : le modèle de torche fixé au mur est absent.'),
  OrnateDoor:x('Porte ouvragée : modèle et propriétés spécifiques absents.'),
- AncientBed:x('Lit ancien : modèle et propriétés spécifiques absents.'),
+ AncientBed:b('bed',1,2),
  Turret_RocketswarmLauncher:x('Tourelle lance-roquettes en essaim : absente.'),
 };
 /** Frames and blueprints: unfinished construction. */

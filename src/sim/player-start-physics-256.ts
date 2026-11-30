@@ -89,6 +89,7 @@ export const START_STRUCTURE_PHYSICS_256={
  "research-bench":{"defId":"SimpleResearchBench","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "tailor-bench":{"defId":"HandTailoringBench","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "electric-tailor-bench":{"defId":"ElectricTailoringBench","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
+ 'caravan-packing-spot':{defId:'CaravanPackingSpot',passability:0,edifice:true,door:false,fence:false,fullFill:false},
  "crafting-spot":{"defId":"CraftingSpot","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "wood-generator":{"defId":"WoodFiredGenerator","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "sun-lamp":{"defId":"SunLamp","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},

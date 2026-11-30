@@ -45,8 +45,8 @@ export function advanceMedical(record:MedicalRecord,ticks:number,context:Medical
     context.infectionSeed!==undefined&&(!Number.isInteger(context.infectionSeed)||context.infectionSeed<0||context.infectionSeed>0xffffffff)||
     context.ageImmunityFactor!==undefined&&(!Number.isFinite(context.ageImmunityFactor)||context.ageImmunityFactor<.5||context.ageImmunityFactor>1)||
     context.traitImmunityFactor361!==undefined&&context.traitImmunityFactor361!==1.3||
-    context.bedHealPerDay!==undefined&&context.bedHealPerDay!==0&&context.bedHealPerDay!==4&&context.bedHealPerDay!==10||
-    context.bedImmunityFactor!==undefined&&context.bedImmunityFactor!==1&&context.bedImmunityFactor!==1.05&&context.bedImmunityFactor!==1.07&&context.bedImmunityFactor!==1.11&&context.bedImmunityFactor!==1.13)throw new Error('Invalid medical interval');
+    context.bedHealPerDay!==undefined&&context.bedHealPerDay!==0&&context.bedHealPerDay!==1&&context.bedHealPerDay!==4&&context.bedHealPerDay!==10||
+    context.bedImmunityFactor!==undefined&&context.bedImmunityFactor!==.95&&context.bedImmunityFactor!==1&&context.bedImmunityFactor!==1.05&&context.bedImmunityFactor!==1.07&&context.bedImmunityFactor!==1.11&&context.bedImmunityFactor!==1.13)throw new Error('Invalid medical interval');
   if(!Number.isSafeInteger(endCivil)||(record.civilTick271!==undefined||context.civilTick!==undefined)&&!Number.isSafeInteger(endCivil*10)||endCivil-startCivil!==ticks||offset<0)throw Error('Medical interval does not match its actual civil frontier');
   if(record.death||isMechanoidKind(record.body))return;
   // All local medical periods divide60. Moving the hash phase retains their

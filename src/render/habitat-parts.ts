@@ -45,6 +45,12 @@ export function habitatParts(world: World): Placement[] {
       });
     };
     switch (kind) {
+      case 'caravan-packing-spot':
+        add(0,.026,0,.68,.032,.055,0xc0ad76);
+        add(0,.026,0,.055,.032,.68,0xc0ad76);
+        add(-.27,.08,0,.075,.16,.075,0x927c5d);
+        add(.27,.08,0,.075,.16,.075,0x927c5d);
+        break;
       case 'pod-launcher':
         add(0,.14,0,.79,.28,1.77,0x697984);
         add(0,.46,.38,.62,.40,.68,0x849498);
@@ -134,7 +140,7 @@ export function habitatParts(world: World): Placement[] {
   return parts;
 }
 
-const HABITAT_KINDS = new Set(['pod-launcher','transport-pod',
+const HABITAT_KINDS = new Set(['caravan-packing-spot','pod-launcher','transport-pod',
   'shelf','small-shelf','bookcase','small-bookcase',
   'dining-chair', 'armchair', 'couch', 'end-table', 'dresser', 'table-square', 'table-long', 'table-large', 'flower-pot',
 ]);
