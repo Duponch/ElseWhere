@@ -6,6 +6,8 @@ import {validFodderTransport} from '../src/sim/fodder-save.ts';
 import type {MaterialPile,Pawn,World} from '../src/sim/types.ts';
 import {enableWildlife} from '../src/sim/wildlife.ts';
 import {animalSpecies} from '../src/sim/animal-species.ts';
+import {animalNutritionMax} from '../src/sim/animal-life.ts';
+import {ITEM_DEFINITIONS} from '../src/sim/items.ts';
 import {refreshStock} from '../src/sim/materials.ts';
 import {freshRot} from '../src/sim/food-preservation.ts';
 import {serializeWorld,deserializeWorld} from '../src/sim/serialization.ts';
@@ -211,10 +213,20 @@ test.each(['hay','kibble','haygrass'] as const)('new %s animal meals retain loca
     ({a})=>{raw(a.meal).extra=true;},({a})=>{a.state='idle';},
     ({a})=>{a.state='moving';},({a})=>{a.x=1;},({a})=>{a.path=[{x:7,z:8}];},
     ({w,a})=>{a.motion={from:{x:7,z:8},to:{x:8,z:8},start:w.tick,end:w.tick+1,speedFactor:3,terrainDelay:0};},
-    ({a})=>{a.meal!.quantity=5;},
   ];
   for(const mutate of mutations){const candidate=animalMeal(item);mutate(candidate);expect(validFodderTransport(candidate.w)).toBe(false);}
-  a.state='moving';a.meal!.progress=0;expect(validFodderTransport(w)).toBe(true);
+  if(item==='haygrass'){
+    a.meal!.quantity=2;expect(validFodderTransport(w)).toBe(false);
+  }else{
+    const limit=Math.ceil(animalNutritionMax(a)/(ITEM_DEFINITIONS[item].nutrition/100));
+    expect(limit).toBeGreaterThanOrEqual(1);expect(limit).toBeLessThan(75);
+    const pile=w.piles.find(p=>p.id===a.meal!.id)!;
+    pile.quantity=limit+1;a.meal!.quantity=limit;expect(validFodderTransport(w)).toBe(true);
+    a.meal!.quantity=limit+1;expect(validFodderTransport(w)).toBe(false);
+    a.meal!.quantity=limit;pile.quantity=limit-1;expect(validFodderTransport(w)).toBe(false);
+  }
+  const traveling=animalMeal(item);
+  traveling.a.state='moving';traveling.a.meal!.progress=0;expect(validFodderTransport(traveling.w)).toBe(true);
 });
 
 test('new animal foods enforce the actual diet, growth and competing physical reservations',()=>{
