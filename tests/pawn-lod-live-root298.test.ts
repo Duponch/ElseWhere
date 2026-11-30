@@ -10,18 +10,18 @@ import {AnimationDetail} from '../src/render/AnimationDetail';
 import {DEFAULT_ANIMATION_SETTINGS} from '../src/render/animation-settings';
 import {sampleActorRoot} from '../src/render/ActorAnimationCache';
 import * as rigSampling from '../src/render/actor-animation-sampling';
-import type {Pawn,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Pawn,type World} from '../src/sim/types.ts';
 import type {PresentationSegment} from '../src/sim/travel-timing.ts';
 
 type Pose={x:number;y:number;z:number;yaw:number};
-type Row={frame:number;mode:'cached'|'near'|'off'|'restored';core:number;tick:number;ms:number;level:number;live:Pose;presented:Pose|undefined;cpuForId:Pose|undefined;cell0:number[];publication:number;clocks:(number|undefined)[];rigToken:string;rigCalls:number;cacheActive:boolean};
+type Row={frame:number;mode:'cached'|'near'|'off'|'restored';core:number;tick:number;level:number;live:Pose;presented:Pose|undefined;cpuForId:Pose|undefined;cell0:number[];publication:number;clocks:(number|undefined)[];rigToken:string;rigCalls:number;cacheActive:boolean};
 function camera(pixels:number){const c=new THREE.OrthographicCamera(-360/pixels,360/pixels,360/pixels,-360/pixels,.1,1000);c.position.set(0,20,20);c.lookAt(0,0,0);c.updateProjectionMatrix();return c;}
 function streams(layer:PawnLayer){const g=layer.feedbackSource;if(!g)throw Error('Actual PawnLayer streams missing');return {g,from:g.getAttribute('aFrom') as THREE.InstancedBufferAttribute,to:g.getAttribute('aTo') as THREE.InstancedBufferAttribute,travel:g.getAttribute('aTravel') as THREE.InstancedBufferAttribute};}
 function livePose(layer:PawnLayer):Pose{const a=streams(layer);expect(a.from.getX(0)).toBe(a.to.getX(0));expect(a.from.getZ(0)).toBe(a.to.getZ(0));return sampleActorRoot(a.from,a.to,a.travel,0,layer.travelTime.value,layer.blend.value);}
 function copyPose(value:Pose|undefined){return value?{x:value.x,y:value.y,z:value.z,yaw:value.yaw}:undefined;}
 function whole(world:World){expect(validateWorld(world)).toEqual([]);const raw=serializeWorld(world),loaded=deserializeWorld(raw);expect(validateWorld(loaded)).toEqual([]);expect(serializeWorld(loaded)).toBe(raw);return raw;}
 function scene(){
-  const world=deconstructionCamp(1,32),pawn=world.pawns[0]!;expect(Number(world.schemaVersion)).toBe(298);expect(effectiveCore297(world)).toBe(0);
+  const world=deconstructionCamp(1,32),pawn=world.pawns[0]!;expect(world.schemaVersion).toBe(SCHEMA_VERSION);expect(effectiveCore297(world)).toBe(0);
   Object.assign(pawn,{x:10,z:10,hunger:70,rest:80,needCooldown:20});pawn.schedule.fill('anything');pawn.recreation.level=100;
   for(const key of Object.keys(pawn.priorities) as (keyof Pawn['priorities'])[])pawn.priorities[key]=0;
   if(world.wildlife)world.wildlife.animals=[];expect(validateWorld(world)).toEqual([]);
@@ -44,15 +44,17 @@ test.each([{pixels:16,level:1,name:'middle16px'},{pixels:4,level:2,name:'far4px'
     s.detail.beginFrame(index*1000/60,view,720,s.timeline.tick);
     s.layer.presentAnimations();
     const live=livePose(s.layer),cache=s.layer.animationCache,presented=copyPose(s.layer.presentedPose(s.pawn.id)),cpuForId=copyPose(s.layer.cpuPoseForId(s.pawn.id));
-    const row:Row={frame:index,mode,core,tick:s.timeline.tick,ms:index*1000/60,level:s.detail.classify(live.x,live.y,live.z),live,presented,cpuForId,
+    const row:Row={frame:index,mode,core,tick:s.timeline.tick,level:s.detail.classify(live.x,live.y,live.z),live,presented,cpuForId,
       cell0:[0,1,2,3].map(component=>cache.get(0,0,component)),publication:cache.cpuPublication(0),clocks:[cache.cpuClock(0,'time'),cache.cpuClock(0,'travelTime'),cache.cpuClock(0,'cargoTime'),cache.cpuClock(0,'blend')],rigToken:rigToken(s.layer),rigCalls:sampleSpy.mock.calls.length,cacheActive:cache.cpuPose(0)!==undefined};
     expect(s.layer.presentedPose(Number.MAX_SAFE_INTEGER)).toBeUndefined();expect(s.layer.cpuPoseForId(Number.MAX_SAFE_INTEGER)).toBeUndefined();
-    if(mode==='cached'||mode==='restored'){
-      expect(row.level).toBe(level);expect(row.cacheActive).toBe(true);expect(row.publication).toBeGreaterThan(0);
+    const detailed=mode==='cached'||mode==='restored';
+    expect(row.level).toBe(detailed?level:0);
+    if(detailed&&level===2){
+      expect(row.cacheActive).toBe(true);expect(row.publication).toBeGreaterThan(0);
       expect.soft(presented,name+' frame'+index+' active cache has a production presented pose').toBeDefined();
       if(presented){expect.soft(presented.x,name+' frame'+index+' presented X follows live root').toBeCloseTo(live.x,5);expect.soft(presented.y,name+' frame'+index+' presented Y follows live root').toBeCloseTo(live.y,5);expect.soft(presented.z,name+' frame'+index+' presented Z follows live root').toBeCloseTo(live.z,5);}
     }else{
-      expect(row.level).toBe(0);expect(row.cacheActive).toBe(false);expect(presented).toBeUndefined();expect(cpuForId).toBeUndefined();
+      expect(row.cacheActive).toBe(false);expect(presented).toBeUndefined();expect(cpuForId).toBeUndefined();
     }
     const prior=rows.at(-1);
     if(prior&&row.publication===prior.publication){expect(row.rigToken).toBe(prior.rigToken);expect(row.rigCalls).toBe(prior.rigCalls);if(row.cacheActive&&prior.cacheActive){expect(row.cell0).toEqual(prior.cell0);expect(row.clocks).toEqual(prior.clocks);}}
@@ -71,16 +73,17 @@ test.each([{pixels:16,level:1,name:'middle16px'},{pixels:4,level:2,name:'far4px'
     const cached=rows.filter(row=>row.mode==='cached'),held=cached.filter(row=>row.frame>=20),publications=new Set(cached.map(row=>row.publication));
     expect(held).toHaveLength(60);expect(held.at(-1)!.live.x).toBeGreaterThan(held[0]!.live.x);
     const witnesses=cached.filter((row,index)=>index>0&&row.publication===cached[index-1]!.publication&&Math.hypot(row.live.x-cached[index-1]!.live.x,row.live.z-cached[index-1]!.live.z)>0);
-    expect(witnesses.length,'The actual root must move while a rig publication is held').toBeGreaterThan(0);
+    expect(witnesses.length,'The actual root must move without requiring a rig publication').toBeGreaterThan(0);
     if(level===2){expect(publications.size).toBe(1);expect(cached.at(-1)!.rigCalls).toBe(cached[0]!.rigCalls);}
     else{
-      expect(publications.size).toBeGreaterThan(1);expect(publications.size).toBeLessThan(cached.length);
-      const changed=cached.filter((row,index)=>index===0||row.publication!==cached[index-1]!.publication);
-      for(let i=1;i<changed.length;i++)expect(changed[i]!.ms-changed[i-1]!.ms).toBeGreaterThanOrEqual(1000/s.detail.settings.middleHz-1000/60-1e-6);
+      // Moving middle-detail bodies use the continuous GPU graph.
+      expect([...publications]).toEqual([0]);expect(cached.at(-1)!.rigCalls).toBe(0);
     }
     const last=cached.at(-1)!;const nearRow=frame(80,'near',near);expect(nearRow.publication).toBe(last.publication);expect(nearRow.rigCalls).toBe(last.rigCalls);
     s.detail.setSettings({...DEFAULT_ANIMATION_SETTINGS,enabled:false});const offRow=frame(81,'off');expect(offRow.publication).toBe(last.publication);expect(offRow.rigCalls).toBe(last.rigCalls);
-    s.detail.setSettings({...DEFAULT_ANIMATION_SETTINGS});const restored=frame(82,'restored');expect(restored.publication).toBeGreaterThan(last.publication);expect(restored.rigCalls).toBe(last.rigCalls+1);
+    s.detail.setSettings({...DEFAULT_ANIMATION_SETTINGS});const restored=frame(82,'restored');
+    if(level===2){expect(restored.publication).toBeGreaterThan(last.publication);expect(restored.rigCalls).toBe(last.rigCalls+1);}
+    else {expect(restored.publication).toBe(0);expect(restored.rigCalls).toBe(0);}
     expect(serializeWorld(s.world)).toBe(heldRaw);expect(s.world.rng).toBe(heldRng);expect(s.world.nextId).toBe(heldNextId);expect(effectiveCore297(s.world)).toBe(19);whole(s.world);
   }finally{
     sampleSpy.mockRestore();s.layer.dispose();
