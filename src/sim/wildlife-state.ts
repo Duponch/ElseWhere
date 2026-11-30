@@ -3,6 +3,7 @@ import type { TravelSegment } from './travel-timing.ts';
 import type { MedicalRecord } from './injury-types.ts';
 import type { StaggerState } from './stagger.ts';
 import type { CaravanRestMark266 } from './caravan-rest-state-266.ts';
+import type {AnimalParents} from './animal-parentage-399.ts';
 import { ANIMAL_SPECIES,type AnimalSpeciesId,type FaunaBiomeId } from './animal-species.ts';
 
 export interface WildAnimal extends Cell { traderCarrier390?:{group:number; parking:Cell; dig?:import('./visitor-digging-390.ts').VisitorDig390}; shipCryptosleepHeldAt277?:number; filthFeet?:import('./filth-rules.ts').FilthFeet; hiveThink?:import('./cave-hive-think-256.ts').HiveThinkData256; hiveJob?:import('./cave-hive-lord-256.ts').HiveDutyJob256; hive?:import('./cave-insect-constructor-256.ts').HiveInsectMembership256; startingPet?:import("./starting-pet-state-256.ts").StartingPetState256; arrivalRotation?:import('./types.ts').Orientation; growthTracker?:import("./animal-growth-runtime-256.ts").AnimalGrowthTracker256; caravanCarrySick?:boolean; corpseDamage?:number;
@@ -33,9 +34,9 @@ export interface WildAnimal extends Cell { traderCarrier390?:{group:number; park
   /** Prospective exact Core age remainder, never installed by migration. */
   ageCoreRemainder?:number;
   /** Identity survives even after either parent leaves the map. */
-  parents?:{motherId:number;fatherId:number};
+  parents?:AnimalParents;
   /** A full gestation waits for a physical, available birth cell. */
-  pregnancy?:{fatherId:number;progress:number};
+  pregnancy?:import('./animal-gestation-399.ts').AnimalGestation;
   /** Physical mating action on the male; 50 local ticks complete one attempt. */
   mating?:{femaleId:number;progress:number};
   /** Nutrition units, distinct from a human's percentage gauge. */

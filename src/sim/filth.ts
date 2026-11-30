@@ -7,7 +7,7 @@ import {terrainAcceptsFilth256} from './natural-terrain-runtime-256.ts';
 import { isRoofed } from './roof-rules.ts';
 import { isGrowingTerrain } from './soil.ts';
 import { captureCleanliness,shelteredPawnFilth383 } from './filth-room.ts';
-import { ensureFilth,filthRandom,filthCheckPeriod,FILTH_DEFINITIONS,type FilthKind,type FilthRecord,type FilthFeet } from './filth-rules.ts';
+import { ensureFilth,filthRandom,filthCheckPeriod,FILTH_DEFINITIONS,terrainFilth399,type FilthKind,type FilthRecord,type FilthFeet } from './filth-rules.ts';
 import {STRAW_MATTING_365,filthHonoursMultiplier365,isStrawCouchSchema365} from './straw-couch-365.ts';
 import {filthAtCell379,filthAtKind379,filthAppended379,filthRemoved379} from './filth-directory-379.ts';
 import {CORE_ANIMAL_DATA_256} from './animal-core-data-v256.ts';
@@ -58,7 +58,7 @@ function put(w:World,c:Cell,kind:FilthKind,spontaneous=false):boolean {
   const found=filthAtKind379(w,c,kind);
   if(found){if(found.thickness>=5)return false;found.thickness++;found.grownCore=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10;return true;}
   if(strawMattingRefuses365(w,c,kind))return false;
-  if(!accepted(w,c,kind,spontaneous)||!Number.isSafeInteger(w.nextId+1)||(w.filth?.items.length??0)>=w.width*w.height*(w.schemaVersion>=383?11:w.schemaVersion>=290?10:w.schemaVersion>=256?9:6))return false;
+  if(!accepted(w,c,kind,spontaneous)||!Number.isSafeInteger(w.nextId+1)||(w.filth?.items.length??0)>=w.width*w.height*(w.schemaVersion>=399?12:w.schemaVersion>=383?11:w.schemaVersion>=290?10:w.schemaVersion>=256?9:6))return false;
   const state=ensureFilth(w),d=FILTH_DEFINITIONS[kind],period=filthCheckPeriod(w),now=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10;
   // A cell's phase is stable; adding another trace never rerolls rain chronology.
   const phase=((Math.imul(c.z*w.width+c.x,1103515245)>>>0)%(period));
@@ -68,7 +68,7 @@ function put(w:World,c:Cell,kind:FilthKind,spontaneous=false):boolean {
 /** Actual deposits only. A blocked/full cell tries the eight neighbors in a
  * private shuffled order; rejected terrain alone does not spill outward. */
 export function addFilth(w:World,c:Cell,kind:FilthKind,count=1,spontaneous=false):boolean {
-  if(w.schemaVersion<89||w.schemaVersion<383&&kind==='animal-filth'||kind==='firefoam'&&(Number(w.schemaVersion)!==290&&(Number(w.schemaVersion)!==291&&(Number(w.schemaVersion)!==292&&(Number(w.schemaVersion)!==293&&(Number(w.schemaVersion)!==294&&(Number(w.schemaVersion)!==295&&(Number(w.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(w.schemaVersion)))))))))||w.schemaVersion<256&&(kind==='rock-rubble'||kind==='building-rubble'||kind==='slime')||!inside(w,c)||!Object.hasOwn(FILTH_DEFINITIONS,kind)||!Number.isSafeInteger(count)||count<1||count>100)return false;
+  if(w.schemaVersion<89||w.schemaVersion<399&&kind==='amniotic-fluid'||w.schemaVersion<383&&kind==='animal-filth'||kind==='firefoam'&&(Number(w.schemaVersion)!==290&&(Number(w.schemaVersion)!==291&&(Number(w.schemaVersion)!==292&&(Number(w.schemaVersion)!==293&&(Number(w.schemaVersion)!==294&&(Number(w.schemaVersion)!==295&&(Number(w.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(w.schemaVersion)))))))))||w.schemaVersion<256&&(kind==='rock-rubble'||kind==='building-rubble'||kind==='slime')||!inside(w,c)||!Object.hasOwn(FILTH_DEFINITIONS,kind)||!Number.isSafeInteger(count)||count<1||count>100)return false;
   let made=false;
   for(let n=0;n<count;n++){
     if(put(w,c,kind,spontaneous)){made=true;continue;}
@@ -120,9 +120,12 @@ export function recordFilthMovement297(w:World,p:Pawn):boolean {
   if(filthRandom(state)<.1){
     if(!tile.floor&&!tile.bridge&&isGrowingTerrain(tile.terrain)){feet.lastTerrain='dirt';if(!feet.carried.some(c=>c.kind==='dirt'))gain('dirt');}
     // Thinning a record thicker than 1 never removes it: the array stays as it is.
-    for(const f of filthAtCell379(w,p))if(f.kind!=='rock-rubble'&&f.kind!=='building-rubble'&&f.thickness>1&&effectiveCore297(w)-f.grownCore>400){gain(f.kind);thinFilth(w,f);changed=true;}
+    for(const f of filthAtCell379(w,p))if(f.kind!=='rock-rubble'&&f.kind!=='building-rubble'&&f.thickness>1&&effectiveCore297(w)-f.grownCore>400){
+      gain(f.kind);if(w.schemaVersion>=399&&terrainFilth399(f.kind,w.schemaVersion))feet.lastTerrain=f.kind;
+      thinFilth(w,f);changed=true;
+    }
   }
-  if(filthRandom(state)<.005)changed=addFilth(w,p,feet.lastTerrain&&filthRandom(state)<.66?'dirt':'trash',1,true)||changed;
+  if(filthRandom(state)<.005)changed=addFilth(w,p,feet.lastTerrain&&filthRandom(state)<.66?feet.lastTerrain:'trash',1,true)||changed;
   if(!feet.carried.length&&!feet.lastTerrain)delete p.filthFeet;
   return changed;
 }
@@ -165,6 +168,7 @@ export function recordAnimalFilthMovement383(w:World,a:WildAnimal):boolean {
         if(f.kind==='rock-rubble'||f.kind==='building-rubble'||f.thickness<=1||now-f.grownCore<=400)continue;
         feet??=a.filthFeet={carried:[]};const held=feet.carried.find(v=>v.kind===f.kind);
         if(held){if(held.thickness<5)held.thickness++;}else feet.carried.push({kind:f.kind,thickness:1});
+        if(w.schemaVersion>=399&&terrainFilth399(f.kind,w.schemaVersion))feet.lastTerrain=f.kind;
         thinFilth(w,f);changed=true;
       }
     }

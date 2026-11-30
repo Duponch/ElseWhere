@@ -1,3 +1,5 @@
+import {validCoreGestation399} from './animal-gestation-399.ts';
+import {validAnimalParents} from './animal-parentage-399.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {validationCore297} from './core-phase-297.ts';
 import {isSchema287OrLater} from './schema-compatibility-257.ts';
@@ -58,8 +60,8 @@ export function validCaravanAnimalRecord256(a:unknown,c:GroupAnimalRecordContext
  if(!h&&['downed','dead'].includes(animal.state)||!(held?.structures?validHeldDomesticAnimal277(animal,c.tick,nextId,version,held.structures):validDetachedDomesticAnimal(animal,c.tick,nextId,version)))return false;
  if(a.corpseRot!==undefined&&(animal.state!=='dead'||!h?.death||!validCorpseRot(a.corpseRot,c.tick,h.death.tick,version,h)))return false;
  if(Object.hasOwn(a,'taming')&&(!isSchema277OrLater(version)||!obj(a.taming)||!keys(a.taming,['designated'],['lastAttempt'])||typeof a.taming.designated!=='boolean'||a.taming.lastAttempt!==undefined&&!int(a.taming.lastAttempt,0,c.tick)||animal.domestic&&a.taming.designated))return false;
- const parents=a.parents;if(parents!==undefined&&(!obj(parents)||!keys(parents,['motherId','fatherId'])||!int(parents.motherId,1,animal.id-1)||!int(parents.fatherId,1,animal.id-1)||parents.motherId===parents.fatherId))return false;
- const pregnancy=a.pregnancy;if(pregnancy!==undefined&&(!obj(pregnancy)||!keys(pregnancy,['fatherId','progress'])||!int(pregnancy.fatherId,1,nextId-1)||pregnancy.fatherId===animal.id||!int(pregnancy.progress,0,gestationTicks(animal.species))||animal.sex!=='female'||animal.ageTicks<adultAgeTicks(animal.species)))return false;
+ if(!validAnimalParents(a.parents,animal.id,version))return false;
+ const pregnancy=a.pregnancy;if(pregnancy!==undefined&&(!obj(pregnancy)||!keys(pregnancy,['fatherId','progress'],['coreProgress399'])||!int(pregnancy.fatherId,1,nextId-1)||pregnancy.fatherId===animal.id||!int(pregnancy.progress,0,gestationTicks(animal.species))||!validCoreGestation399(pregnancy,gestationTicks(animal.species),version)||animal.sex!=='female'||animal.ageTicks<adultAgeTicks(animal.species)))return false;
  if(!validPermanentManhunter261(animal,version))return false;
  const m=a.manhunter;return m===undefined||obj(m)&&keys(m,['startedAtCore','rng','zeroRestTicks'],['exhausted',...((version===261||(Number(version)===262||isSchema263OrLater(Number(version))))?['permanent261']:[])])&&int(m.startedAtCore,0,physicalCoreNow297)&&int(m.rng,1,0xffffffff)&&int(m.zeroRestTicks,0,physicalCoreNow297-m.startedAtCore+150)&&m.zeroRestTicks%150===0&&!animal.domestic&&(animal.state==='idle'||m.permanent261===true&&animal.state==='downed')&&(m.exhausted===undefined||m.exhausted===true&&m.zeroRestTicks>1000&&animal.rest<.0001);
 }

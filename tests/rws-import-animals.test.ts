@@ -7,6 +7,9 @@ import {ImportNotes} from '../src/import/rimworld/notes.ts';
 import {importAnimalDesignations} from '../src/import/rimworld/import-animal-jobs.ts';
 import {validateWorld,serializeCampaignUnchecked,deserializeCampaign} from '../src/sim/serialization.ts';
 import {gestationTicks} from '../src/sim/animal-life.ts';
+import {gestationProgress399,keepCoreGestation399} from '../src/sim/animal-gestation-399.ts';
+import {validAnimalParents} from '../src/sim/animal-parentage-399.ts';
+import {validFilthFeet} from '../src/sim/filth-save.ts';
 import {animalPartId256} from '../src/sim/animal-anatomy-v256.ts';
 import {readAnimalTraining282} from '../src/sim/animal-training-282.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
@@ -27,6 +30,7 @@ describe('native animal state from RimWorld',()=>{
   <li Class="Hediff_Injury"><def>Gunshot</def><part><body>QuadrupedAnimalWithHooves</body><index>0</index></part><severity>5</severity><isPermanent>True</isPermanent><painCategory>LowPain</painCategory></li>
   </hediffs></hediffSet></healthTracker>`,true),
   animal('Bison',101,18,8,'<woolGrowth>0.35</woolGrowth><jobs><curJob><def>Wait_Wander</def><startTick>359950</startTick><expiryInterval>120</expiryInterval></curJob></jobs>'),
+  animal('Bison',109,18,11,'<social><directRelations><li><def>Parent</def><otherPawn>Thing_Bison102</otherPawn></li></directRelations></social><filth><lastTerrainFilthDef>Filth_AnimalFilth</lastTerrainFilthDef><carriedFilth><li><def>Filth_AmnioticFluid</def><thickness>2</thickness></li></carriedFilth></filth>',true,120_001,.02),
   animal('Duck',104,16,8,''),
   animal('Duck',105,16,9,'<eggProgress>0.708333373</eggProgress><fertilizationCount>1</fertilizationCount><fertilizedBy>Thing_Duck104</fertilizedBy>',true),
   animal('Tortoise',106,18,10,`<mindState><nextMoveOrderIsWait>True</nextMoveOrderIsWait></mindState><jobs><curJob><def>LayDown</def><targetA>(18,0,10)</targetA></curJob><curDriver><asleep>True</asleep></curDriver></jobs><healthTracker><hediffSet><hediffs>
@@ -56,7 +60,19 @@ describe('native animal state from RimWorld',()=>{
  it('resolves real parents independently of map order and retains pregnancy',()=>{
   const father=byId('Bison101'),mother=byId('Bison102'),child=byId('Bison103');
   expect(child.parents).toEqual({fatherId:father.id,motherId:mother.id});
-  expect(mother.pregnancy).toEqual({fatherId:father.id,progress:Math.round(.42*gestationTicks(mother.species))});
+  const duration=gestationTicks(mother.species),severity=Math.fround(.42);
+  expect(mother.pregnancy).toEqual({fatherId:father.id,progress:gestationProgress399(severity,duration),coreProgress399:severity});
+  const pregnancy={...mother.pregnancy!};
+  expect(keepCoreGestation399(pregnancy,duration,.25)).toBe(false);
+  expect(pregnancy.coreProgress399).toBe(Math.fround(severity+Math.fround(Math.fround(.25/(duration*10))*10)));
+ });
+ it('retains a single known parent and preserves carried and remembered filth independently',()=>{
+  const calf=byId('Bison109');
+  expect(calf.parents).toEqual({motherId:byId('Bison102').id});
+  expect(validAnimalParents(calf.parents,calf.id,398)).toBe(false);
+  expect(calf.filthFeet).toEqual({lastTerrain:'animal-filth',carried:[{kind:'amniotic-fluid',thickness:2}]});
+  expect(validFilthFeet(calf.filthFeet,398)).toBe(false);
+  expect(validateWorld(conversion.world)).toEqual([]);
  });
  it('uses the exact native anatomy and retained scar injury',()=>{
   const mother=byId('Bison102');

@@ -82,7 +82,8 @@ test('mature animal filth attaches, leaves an actual trace, washes and disappear
  w.tick=41;state.rng=seedFor((drop,pickup,generate)=>drop>=.05&&pickup<.1&&generate>=.08);
  expect(recordAnimalFilthMovement383(w,a)).toBe(true);
  expect(f.thickness).toBe(1);expect(a.filthFeet?.carried).toEqual([{kind:'animal-filth',thickness:1}]);
- state.rng=1;expect(recordAnimalFilthMovement383(w,a)).toBe(true);expect(f.thickness).toBe(2);expect(a.filthFeet).toBeUndefined();
+ state.rng=1;expect(recordAnimalFilthMovement383(w,a)).toBe(true);expect(f.thickness).toBe(2);
+ expect(a.filthFeet).toEqual({carried:[],lastTerrain:'animal-filth'});
  w.tick=Math.max(w.tick,Math.ceil(f.nextCheckCore/10));advanceFilth(w,1);expect(f.thickness).toBe(1);
  // Strictly past the lifetime is removed by the next physical environment check.
  w.tick=Math.ceil((f.grownCore+f.expiresAfterCore+1)/10);advanceFilth(w,0);w.tick=Math.ceil(f.nextCheckCore/10);advanceFilth(w,0);expect(state.items).toHaveLength(0);

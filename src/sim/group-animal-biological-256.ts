@@ -13,7 +13,7 @@ import type {World,MaterialPile} from './types.ts';
 import type {AwayGroup} from './group-capture.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import type {GroupAnimalOwners256,GroupAnimalOrigin256} from './group-animal-state-256.ts';
-import {animalBodySize,animalNutritionMax,animalFoodPerDay,animalGrowthFactor,gestationTicks} from './animal-life.ts';
+import {animalBodySize,animalNutritionMax,animalFoodPerDay,animalGrowthFactor,advanceAnimalGestation} from './animal-life.ts';
 import {animalSpecies} from './animal-species.ts';
 import {animalCore256,isAnimalSpecies256,animalLifeStageData256} from './animal-core-v256.ts';
 import {drawAnimalLitter256} from './animal-reproduction-v256.ts';
@@ -66,8 +66,8 @@ export function advanceCaravanAnimalBiology256(w:World,g:Group,c:AnimalBiologica
   if(a.health){const status=medicalStatus(a.health);if(status==='dead'){commitToxicDeath256(a.health,c.random);a.state='dead';if(isAnimalSpecies256(a.species))a.ageTicks=a.health.tick-a.health.animalBirthTick!;unclaimDetachedActorBed256(a);c.retire(a,o);continue;}a.state=status==='downed'?'downed':'idle';
   }
   const product=animalProductDefinition(a);if(product&&a.domestic)a.domestic.productFullness=Math.min(1,(a.domestic.productFullness??0)+animalGrowthFactor(a)/(product.days*6000));
-  const pregnancy=a.pregnancy;if(pregnancy){const factor=animalGrowthFactor(a),accrue=factor===1||factor===.5&&(w.tick+a.id)%2===0||factor===.25&&(w.tick+a.id)%4===0;if(accrue)pregnancy.progress=Math.min(gestationTicks(a.species),pregnancy.progress+1);
-   if(pregnancy.progress>=gestationTicks(a.species)){const randomState={rng:w.rng},random=()=>healthRandom(randomState);const count=isAnimalSpecies256(a.species)?drawAnimalLitter256(a.species,random):a.species==='hare'||a.species==='snow-hare'?1+(random()<.5?1:0):1;
+  const pregnancy=a.pregnancy;if(pregnancy){
+   if(advanceAnimalGestation(a,w.tick,w.schemaVersion)){const randomState={rng:w.rng},random=()=>healthRandom(randomState);const count=isAnimalSpecies256(a.species)?drawAnimalLitter256(a.species,random):a.species==='hare'||a.species==='snow-hare'?1+(random()<.5?1:0):1;
     const babies=prepareNewborns(w,g,a.species,o,count,randomState,a,{motherId:a.id,fatherId:pregnancy.fatherId},a.domestic);commitNewborns(w,g,o,babies,randomState);delete a.pregnancy;
    }
   }

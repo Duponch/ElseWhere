@@ -2,7 +2,8 @@ import { FILTH_KINDS, type FilthKind, type FilthRecord } from '../sim/filth-rule
 
 // Exactly 44 tiles for 11 kinds, no empty row or second draw call.
 export const FILTH_ATLAS = { tileSize: 128, columns: 11, rows: 4, variants: 4 } as const;
-const colors: Record<FilthKind, readonly [number, number, number, number]> = {
+export const BAKED_FILTH_KINDS=FILTH_KINDS.filter(kind=>kind!=='amniotic-fluid');
+const colors: Record<typeof BAKED_FILTH_KINDS[number], readonly [number, number, number, number]> = {
   firefoam:[211,225,215,225],
   slime:[118,134,107,218],
   dirt: [101, 79, 60, 212], trash: [157, 139, 105, 255], blood: [131, 34, 34, 224],
@@ -22,7 +23,8 @@ const smooth = (v: number): number => { const t = Math.max(0, Math.min(1, v)); r
 /** One stable layer per physical thickness; thinning removes the last layer.
  * The atlas supplies the spread inside the existing decal bounds. */
 export function filthDecal(f: FilthRecord, layer: number) {
-  const kind = FILTH_KINDS.indexOf(f.kind), seed = Math.imul(f.x, 73856093) ^ Math.imul(f.z, 19349663) ^ Math.imul(kind + 1, 83492791);
+  const style=f.kind==='amniotic-fluid'?'vomit':f.kind;
+  const kind = BAKED_FILTH_KINDS.indexOf(style), seed = Math.imul(f.x, 73856093) ^ Math.imul(f.z, 19349663) ^ Math.imul(kind + 1, 83492791);
   const r = (i: number) => sample(seed, layer * 8 + i), size = f.kind === 'ash' ? 3 : 1;
   return { x: f.x + (r(0) - .5) * .9, z: f.z + (r(1) - .5) * .9,
     width: size * (.8 + r(2) * .4), height: size * (.8 + r(3) * .4),
@@ -35,7 +37,7 @@ export function filthDecal(f: FilthRecord, layer: number) {
 export function createFilthAtlas(): { data: Uint8Array; width: number; height: number } {
   const { tileSize, columns, rows, variants } = FILTH_ATLAS, width = tileSize * columns, height = tileSize * rows;
   const data = new Uint8Array(width * height * 4);
-  for (const [kindIndex, kind] of FILTH_KINDS.entries()) for (let variant = 0; variant < variants; variant++) {
+  for (const [kindIndex, kind] of BAKED_FILTH_KINDS.entries()) for (let variant = 0; variant < variants; variant++) {
     const tile = kindIndex * variants + variant, seed = tile + 73, r = (i: number) => sample(seed, i);
     const rubble=kind==='rock-rubble'||kind==='building-rubble';
     const powder = kind === 'dirt' || kind === 'animal-filth' || kind === 'ash', debris = kind === 'trash'||rubble;

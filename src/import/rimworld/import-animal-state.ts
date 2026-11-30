@@ -1,3 +1,4 @@
+import {gestationProgress399} from '../../sim/animal-gestation-399.ts';
 /** Import the owners that the existing animal simulation already knows.
  * Reference-dependent records are attached only after every local pawn has
  * its true converted identity. Source clocks are translated at the boundary;
@@ -285,16 +286,24 @@ export function finalizeImportedAnimals(ctx:ImportContext,animals:readonly Impor
   if(bonds.length>1)ctx.notes.def('animals',t.def+': liens multiples','adapted','un lien','Un seul lien humain peut être conservé.');
   if(bonds.length&&!bonded.length)ctx.notes.def('animals',t.def+': lien','dropped',undefined,'Identité humaine liée non importée.');
   const parents=relations.filter(r=>text(r,'def')==='Parent'),resolved=parents.map(r=>from(text(r,'otherPawn'))).filter((r):r is WildAnimal=>r!==undefined);
-  const mother=resolved.find(p=>p.sex==='female'),father=resolved.find(p=>p.sex==='male');
-  if(mother&&father&&mother.id<a.id&&father.id<a.id&&mother.species===a.species&&father.species===a.species){
-   a.parents={motherId:mother.id,fatherId:father.id};ctx.notes.def('animals',t.def+': parents','exact','parents présents');
-  }else if(parents.length)ctx.notes.def('animals',t.def+': parents','dropped',undefined,parents.length===1?'Le modèle exige deux parents ; une seule relation existe dans la source.':'Deux identités parentales antérieures ne sont pas toutes disponibles.',1,parents.length===1?'model':'both');
+  const admissible=resolved.filter(p=>p.id<a.id&&p.species===a.species);
+  const mother=admissible.find(p=>p.sex==='female'),father=admissible.find(p=>p.sex==='male');
+  const known=Number(!!mother)+Number(!!father);
+  if(known===2||w.schemaVersion>=399&&known===1){
+   a.parents={...mother?{motherId:mother.id}:{},...father?{fatherId:father.id}:{}};
+   const complete=known===parents.length;
+   ctx.notes.def('animals',t.def+': parents',complete?'exact':'adapted',known===2?'deux parents':'un parent connu',
+    complete?undefined:'Une autre identité parentale est absente ou incompatible.');
+  }else if(parents.length)ctx.notes.def('animals',t.def+': parents','dropped',undefined,'Aucune filiation admissible dans ce dossier.',1,'both');
   const p=listItems(t.node,'healthTracker/hediffSet/hediffs').find(h=>h.attrs?.Class==='Hediff_Pregnant');
   if(p){
    const father=from(text(p,'father')),fraction=num(p,'severity'),duration=gestationTicks(a.species);
    if(father&&father.sex==='male'&&father.species===a.species&&father.id!==a.id&&a.sex==='female'&&a.ageTicks>=adultAgeTicks(a.species)&&father.ageTicks>=adultAgeTicks(father.species)&&duration>0&&fraction!==undefined){
-    a.pregnancy={fatherId:father.id,progress:Math.round(clamp(fraction,0,1)*duration)};
-    ctx.notes.def('animals',t.def+': gestation','adapted','gestation en cours','Progression convertie sur les ticks locaux ; père réel repris.',1,'model');
+    const coreProgress399=Math.fround(clamp(fraction,0,1));
+    const exact=w.schemaVersion>=399&&fraction>=0&&fraction<=1;
+    a.pregnancy={fatherId:father.id,...exact?{progress:gestationProgress399(coreProgress399,duration),coreProgress399}:{progress:Math.round(coreProgress399*duration)}};
+    ctx.notes.def('animals',t.def+': gestation',exact?'exact':'adapted','gestation en cours',
+     exact?undefined:'Progression bornée ou convertie sur les ticks locaux.',1,exact?undefined:'model');
    }else ctx.notes.def('animals',t.def+': gestation','dropped',undefined,'Père ou état de gestation non représentable.');
   }
   if(a.eggLayer&&isEggSpecies256(a.species)){

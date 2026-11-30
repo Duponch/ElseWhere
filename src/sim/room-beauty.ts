@@ -35,7 +35,7 @@ export const FLOOR_BEAUTY=Object.freeze({
   // Schema 365: StrawMatting Beauty -1, BurnedStrawMatting -6.
   'straw-matting':STRAW_MATTING_365.beauty,'burned-straw-matting':BURNED_STRAW_MATTING_365.beauty,
 } as const);
-export const FILTH_BEAUTY=Object.freeze({firefoam:-25,slime:-25,dirt:-15,trash:-15,blood:-30,ash:-10,vomit:-40,'corpse-bile':-50,'rock-rubble':-15,'building-rubble':-15,'animal-filth':-15} as const);
+export const FILTH_BEAUTY=Object.freeze({firefoam:-25,slime:-25,dirt:-15,trash:-15,blood:-30,ash:-10,vomit:-40,'corpse-bile':-50,'rock-rubble':-15,'building-rubble':-15,'animal-filth':-15,'amniotic-fluid':-30} as const);
 export type BeautyBand='hideous'|'ugly'|'neutral'|'pretty'|'beautiful'|'very-beautiful'|'extremely-beautiful'|'unbelievably-beautiful';
 export const BEAUTY_BAND_LABEL:Readonly<Record<BeautyBand,string>>=Object.freeze({
   hideous:'hideuse',ugly:'laide',neutral:'neutre',pretty:'jolie',beautiful:'belle',

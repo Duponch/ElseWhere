@@ -1,3 +1,5 @@
+import {keepCoreGestation399} from './animal-gestation-399.ts';
+import {addFilth} from './filth.ts';
 import {animalDietFlags256} from './animal-diet-v256.ts';
 import {trackedAnimalLifeStage256,trackedAnimalNutritionMaximum256,trackedAnimalBodySize256,attachNewbornAnimalGrowth256} from './animal-growth-runtime-256.ts';
 import {animalMechanicalReadiness256} from './animal-readiness-v256.ts';
@@ -68,10 +70,7 @@ export function advanceAnimalLife(world:World):void {
     if(a.ageTicks===adultAgeTicks(a.species)&&a.domestic&&(a.species==='muffalo'||a.species==='dromedary'&&a.sex==='female'))
       a.domestic.productFullness??=0;
     if(a.pregnancy){
-      const factor=animalGrowthFactor(a);
-      const accrue=factor===1||factor===.5&&(world.tick+a.id)%2===0||factor===.25&&(world.tick+a.id)%4===0;
-      if(accrue)a.pregnancy.progress=Math.min(gestationTicks(a.species),a.pregnancy.progress+1);
-      if(a.pregnancy.progress>=gestationTicks(a.species))birth(world,a);
+      if(advanceAnimalGestation(a,world.tick,world.schemaVersion))birth(world,a);
     }
   }
   for(const male of residents){
@@ -118,6 +117,15 @@ export function advanceAnimalLife(world:World):void {
   }
 }
 
+export function advanceAnimalGestation(a:WildAnimal,tick:number,version:number):boolean {
+  const pregnancy=a.pregnancy!;
+  const factor=animalGrowthFactor(a),duration=gestationTicks(a.species);
+  if(version>=399)return keepCoreGestation399(pregnancy,duration,factor);
+  if(factor===1||factor===.5&&(tick+a.id)%2===0||factor===.25&&(tick+a.id)%4===0)
+    pregnancy.progress=Math.min(duration,pregnancy.progress+1);
+  return pregnancy.progress>=duration;
+}
+
 /** Core hare litterSizeCurve (1,0) (1.5,1) (2,1) (2.5,0), rounded: one baby
  * 25 %, two 75 % from schema 315 (one draw, as before; older chance 50 %). */
 export const hareSecondBabyChance315=(version:number):number=>version>=315?.75:.5;
@@ -149,6 +157,7 @@ function birth(world:World,mother:WildAnimal):void {
     s.animals.push(child);
   }
   delete mother.pregnancy;
+  if(world.schemaVersion>=399)addFilth(world,mother,'amniotic-fluid',5);
   event(world,`${animalSpecies(mother.species).label} ${mother.id} a mis bas ${births.length} petit${births.length>1?'s':''}.`);
 }
 
@@ -173,5 +182,6 @@ function birth256(world:World,mother:WildAnimal):void {
   s.animals.push(child);
  }
  s.rng=randomOwner.rng;delete mother.pregnancy;
+ if(world.schemaVersion>=399)addFilth(world,mother,'amniotic-fluid',5);
  event(world,`${animalSpecies(mother.species).label} ${mother.id} a mis bas ${count} petit${count>1?'s':''}.`);
 }

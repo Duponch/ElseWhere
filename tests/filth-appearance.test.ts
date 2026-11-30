@@ -1,11 +1,11 @@
 import { describe,expect,it,vi } from 'vitest';
 import type * as THREE from 'three/webgpu';
-import { FILTH_KINDS,type FilthKind,type FilthRecord } from '../src/sim/filth-rules.ts';
-import { FILTH_ATLAS,createFilthAtlas,filthDecal } from '../src/render/filth-appearance.ts';
+import type { FilthKind,FilthRecord } from '../src/sim/filth-rules.ts';
+import { BAKED_FILTH_KINDS as FILTH_KINDS,FILTH_ATLAS,createFilthAtlas,filthDecal } from '../src/render/filth-appearance.ts';
 import { FilthLayer } from '../src/render/FilthLayer.ts';
 
 const record=(kind:FilthKind,x=7,z=11):FilthRecord=>({id:42,kind,x,z,thickness:1,grownCore:123,expiresAfterCore:456,nextCheckCore:789});
-const limits:Record<FilthKind,number>={firefoam:225,dirt:212,trash:255,blood:224,ash:230,vomit:228,'corpse-bile':255,'building-rubble':255,'rock-rubble':255,slime:218,'animal-filth':225};
+const limits:Record<typeof FILTH_KINDS[number],number>={firefoam:225,dirt:212,trash:255,blood:224,ash:230,vomit:228,'corpse-bile':255,'building-rubble':255,'rock-rubble':255,slime:218,'animal-filth':225};
 
 function usedTiles(kind:FilthKind):number[] {
   const tiles=new Set<number>();

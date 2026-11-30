@@ -19,6 +19,7 @@ import {designateHunt} from '../../sim/hunting.ts';
 import {applyTaming} from '../../sim/animal-handling.ts';
 import {designateSlaughter} from '../../sim/animal-slaughter.ts';
 import {designateReleaseWild364} from '../../sim/execute-release-364.ts';
+import {validWildlifeMotionTiming} from '../../sim/wildlife-save.ts';
 
 function cell(raw:string|undefined):Cell|undefined {
  const parsed=raw&&/^\(\s*(-?\d+)\s*,\s*-?\d+\s*,\s*(-?\d+)\s*\)$/.exec(raw);
@@ -44,9 +45,8 @@ export function importAnimalDesignations(ctx:ImportContext):void {
   notes.def('active-jobs',def,result.ok?'exact':'dropped',undefined,result.ok?undefined:result.reason);
  }
 }
-/** Rebind source activity to existing native owner. A path is recovered by
- * the actual navigation kernel from Core's saved destination, never by
- * synthesizing an unproven partial physical movement edge.
+/** Rebind source activity to existing native owner. The route is recalculated
+ * from Core's destination. Retain a paid edge only if the new route admits it.
  * Called after storage, area, pen and animal-human references are known. */
 export function importAnimalJobs(ctx:ImportContext):void {
  const {w,notes}=ctx,owners=w.wildlife?.animals??[],byId=new Map(owners.map(a=>[a.id,a])),
@@ -112,6 +112,19 @@ export function importAnimalJobs(ctx:ImportContext):void {
    try{path=search.pathTo(destination);}finally{search.release();}
    if(!path?.length){failure(job,'Destination inaccessible sur la carte reconstruite.');continue;}
    a.wander.job={kind:'goto',destination};a.path=path;a.state='moving';a.nextDecision=w.tick;
+   if(w.schemaVersion>=399){
+    const total=num(n,'pather/nextCellCostInitial')??0,left=num(n,'pather/nextCellCostLeft')??0;
+    if(left<=0||left===total){success(job);continue;}
+    const next=targetCell(n,'pather/nextCell'),from={x:a.x,z:a.z};
+    if(next&&same(next,path[0]!)&&left>0&&left<total&&text(n,'pather/moving')!=='False'){
+     const motion={from,to:next,start:(nowCore-(total-left))/10,end:(nowCore+left)/10,
+      speedFactor:30*Math.hypot(next.x-from.x,next.z-from.z)/total,terrainDelay:0};
+     if(validWildlifeMotionTiming(w.tick,w.schemaVersion,a,motion,nowCore)){
+      a.motion=motion;a.x=next.x;a.z=next.z;a.path=path.slice(1);
+      success(job);continue;
+     }
+    }
+   }
    success(job,'Destination et activité conservées ; route restante recomputée (pas du déplacement partiel).');
    continue;
   }

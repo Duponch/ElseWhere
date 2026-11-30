@@ -85,7 +85,7 @@ export const ITEM_MAP:Readonly<Record<string,DefMapping<ItemId>>>=items;
  * has its own actual definition, never a replacement by common dirt. */
 export const FILTH_MAP:Readonly<Record<string,FilthKind>>=Object.freeze({
  Filth_Dirt:'dirt',Filth_Trash:'trash',Filth_Blood:'blood',Filth_Ash:'ash',Filth_Vomit:'vomit',Filth_CorpseBile:'corpse-bile',
- Filth_RubbleRock:'rock-rubble',Filth_RubbleBuilding:'building-rubble',Filth_Slime:'slime',Filth_FireFoam:'firefoam',Filth_AnimalFilth:'animal-filth',
+ Filth_RubbleRock:'rock-rubble',Filth_RubbleBuilding:'building-rubble',Filth_Slime:'slime',Filth_FireFoam:'firefoam',Filth_AnimalFilth:'animal-filth',Filth_AmnioticFluid:'amniotic-fluid',
 });
 /** Explicit, reviewed item gaps: distinguish absent catalogue entries from
  * the dedicated state/owner paths and unfamiliar historical aliases. */

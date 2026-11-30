@@ -1,3 +1,5 @@
+import {validCoreGestation399} from './animal-gestation-399.ts';
+import {validAnimalParents} from './animal-parentage-399.ts';
 import {isResistanceKind334,resistanceBounds334} from './prisoner-resistance-334.ts';
 import {isMoodBasics345} from './room-size-need-345.ts';
 import {isOutdoors359} from './outdoors-need-359.ts';import {isInspirations360} from './inspirations-360.ts';import {isTraitLinks362} from './trait-links-362.ts';
@@ -92,8 +94,8 @@ function validAnimal(a:unknown,archive:AbandonedMapContents,nextId:number,versio
  if(!validCaravanRestField266(a,version,Math.min(clock,h?.death?.tick??clock)))return false;
  if(!h&&['downed','dead'].includes(animal.state)||!validDetachedDomesticAnimal(animal,clock,nextId,version))return false;
  if(a.corpseRot!==undefined&&(animal.state!=='dead'||!h?.death||!validCorpseRot(a.corpseRot,clock,h.death.tick,version,h)))return false;
- const parents=a.parents;if(parents!==undefined&&(!obj(parents)||!keys(parents,['motherId','fatherId'])||!int(parents.motherId,1,animal.id-1)||!int(parents.fatherId,1,animal.id-1)||parents.motherId===parents.fatherId))return false;
- const pregnancy=a.pregnancy;if(pregnancy!==undefined&&(!obj(pregnancy)||!keys(pregnancy,['fatherId','progress'])||!int(pregnancy.fatherId,1,nextId-1)||pregnancy.fatherId===animal.id||!int(pregnancy.progress,0,gestationTicks(animal.species))||animal.sex!=='female'||animal.ageTicks<adultAgeTicks(animal.species)||animal.state==='dead'))return false;
+ if(!validAnimalParents(a.parents,animal.id,version))return false;
+ const pregnancy=a.pregnancy;if(pregnancy!==undefined&&(!obj(pregnancy)||!keys(pregnancy,['fatherId','progress'],['coreProgress399'])||!int(pregnancy.fatherId,1,nextId-1)||pregnancy.fatherId===animal.id||!int(pregnancy.progress,0,gestationTicks(animal.species))||!validCoreGestation399(pregnancy,gestationTicks(animal.species),version)||animal.sex!=='female'||animal.ageTicks<adultAgeTicks(animal.species)||animal.state==='dead'))return false;
  const m=a.manhunter;return m===undefined||obj(m)&&keys(m,['startedAtCore','rng','zeroRestTicks'],['exhausted'])&&int(m.startedAtCore,0,clock*10)&&int(m.rng,1,0xffffffff)&&int(m.zeroRestTicks,0,clock*10-m.startedAtCore+150)&&m.zeroRestTicks%150===0&&!animal.domestic&&animal.state==='idle'&&(m.exhausted===undefined||m.exhausted===true&&m.zeroRestTicks>1000&&animal.rest<.0001);
 }
 /** Only the compact format is admitted; the provisional full-map owner cannot be imported. */

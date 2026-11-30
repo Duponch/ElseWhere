@@ -1099,8 +1099,14 @@ function animalPane(world: World, animal: WildAnimalView, rows: NativeRow[], dea
   tabs.push({id:'social',label:'Social',hint:tabHints.social,width:540,height:510,margin:0,rows:()=>{
     const social:SocialRowSpec[]=[],known=new Map((world.wildlife?.animals??[]).filter(other=>knownPosition256(world,other)).map(other=>[other.id,other]));
     const relation=(id:number,label:string,kind:string):SocialRowSpec=>{const other=known.get(id),name=other?actualAnimalName256(other)??`${animalTitle(other.species,animalSpecies(other.species).label)} ${id}`:`Animal ${id}`;return{id:`${kind}-${id}`,relations:label,name,situation:other?.state==='dead'?'Décédé':other?'Présent':'Non localisé',hint:`${label} de cet animal, d’après sa filiation enregistrée.`,select:other?control(`select-animal-${id}`,'Inspecter',()=>owner.selectPawn(id),false,false,`Sélectionner ${name}`):undefined};};
-    if(animal.parents)social.push(relation(animal.parents.motherId,'Mère','mother'),relation(animal.parents.fatherId,'Père','father'));
-    for(const other of known.values()){if(other.id===animal.id||!other.parents)continue;if(other.parents.motherId===animal.id||other.parents.fatherId===animal.id)social.push(relation(other.id,'Descendant','child'));else if(animal.parents&&(other.parents.motherId===animal.parents.motherId||other.parents.fatherId===animal.parents.fatherId))social.push(relation(other.id,'Fratrie','sibling'));}
+    const mother=animal.parents?.motherId,father=animal.parents?.fatherId;
+    if(mother!==undefined)social.push(relation(mother,'Mère','mother'));
+    if(father!==undefined)social.push(relation(father,'Père','father'));
+    for(const other of known.values()){
+      if(other.id===animal.id||!other.parents)continue;
+      if(other.parents.motherId===animal.id||other.parents.fatherId===animal.id)social.push(relation(other.id,'Descendant','child'));
+      else if(mother!==undefined&&other.parents.motherId===mother||father!==undefined&&other.parents.fatherId===father)social.push(relation(other.id,'Fratrie','sibling'));
+    }
     if(masterId!==undefined)social.push({id:`master-${masterId}`,relations:'Maître',name:master?.name??world.campaignPeople?.find(person=>person.id===masterId)?.name??'Personne hors carte',situation:master?.state==='dead'?'Décédé':master?'Présent':'Absent',hint:'Maître enregistré dans le dossier de dressage de cet animal.',select:master?control(`select-person-${master.id}`,'Inspecter',()=>owner.selectPawn(master.id),false,false,`Sélectionner ${master.name}`):undefined});
     return cardRows({type:'social',rows:social,interactions:[]})();
   }});

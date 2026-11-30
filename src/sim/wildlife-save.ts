@@ -1,3 +1,5 @@
+import {validCoreGestation399} from './animal-gestation-399.ts';
+import {validAnimalParents} from './animal-parentage-399.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {animalMoveEncodingBounds297} from './animal-move-cost-297.ts';
 import {effectiveCore297,effectiveLocal297,validationCore297} from './core-phase-297.ts';
@@ -209,15 +211,14 @@ export function validateWildlife(w:World,version:number,ids:Set<number>):string[
     if(version>=121){
       if(!int(a.ageTicks))errors.push('Invalid animal age.');
       const parents:unknown=a.parents;
-      if(parents!==undefined&&(!object(parents)||!keys(parents,['motherId','fatherId'])
-        ||!int(parents.motherId,1,a.id-1)||!int(parents.fatherId,1,a.id-1)||parents.motherId===parents.fatherId))errors.push('Invalid animal parentage.');
+      if(!validAnimalParents(parents,a.id,version))errors.push('Invalid animal parentage.');
       const pregnancy:unknown=a.pregnancy;
       if(pregnancy!==undefined){
         const father=object(pregnancy)&&int(pregnancy.fatherId,1,w.nextId-1)
           ?s.animals.find(other=>other.id===pregnancy.fatherId):undefined;
-        if(!object(pregnancy)||!keys(pregnancy,['fatherId','progress'])
+        if(!object(pregnancy)||!keys(pregnancy,['fatherId','progress','coreProgress399'])
           ||!int(pregnancy.fatherId,1,w.nextId-1)||pregnancy.fatherId===a.id
-          ||!int(pregnancy.progress,0,gestationTicks(a.species))
+          ||!int(pregnancy.progress,0,gestationTicks(a.species))||!validCoreGestation399(pregnancy,gestationTicks(a.species),version)
           ||a.sex!=='female'||!int(a.ageTicks,adultAgeTicks(a.species))||version<256&&a.state==='dead'
           ||father&&(father.species!==a.species||father.sex!=='male'||!isAnimalSpecies(father.species)||!int(father.ageTicks,adultAgeTicks(father.species))))errors.push('Invalid animal pregnancy.');
       }

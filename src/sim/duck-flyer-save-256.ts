@@ -1,3 +1,4 @@
+import {validAnimalParents} from './animal-parentage-399.ts';
 import {isSchema287OrLater} from './schema-compatibility-257.ts';
 import {validToxicBuildupTransport256} from './toxic-buildup-save-256.ts';
 import {animalThermalFields466} from './animal-thermal-v466.ts';
@@ -58,7 +59,7 @@ function validHeldDuck(w:FlyerWorld,a:unknown,personalTick:number,incoming:boole
  if(hasCryptosleepSickness256(a.health))return false;
  const animal=a as unknown as WildAnimal,medicalVersion=isSchema287OrLater(version)&&!incoming?version:256,thermal=animalThermalFields466(animal,medicalVersion);
  if(!validToxicBuildupTransport256(animal,medicalVersion,personalTick))return false;if(!validDuckFlightFields256(animal,256,personalTick)||!validAnimalEggState256(animal,256,{...w,tick:personalTick}))return false;
- if(a.parents!==undefined&&(!object(a.parents)||!keys(a.parents,['motherId','fatherId'])||!int(a.parents.motherId,1,a.id-1)||!int(a.parents.fatherId,1,a.id-1)||a.parents.motherId===a.parents.fatherId))return false;
+ if(!validAnimalParents(a.parents,a.id as number,medicalVersion))return false;
  if(a.health!==undefined&&(validateMedicalRecord(a.health,true,true,thermal.heat,thermal.cold,true,true,true,true,true,true,true,medicalVersion)||!validAnimalClinicalOwner256(animal.health!,'duck',animal.ageTicks,personalTick)||(isSchema287OrLater(medicalVersion)?medicalCivilTick271(animal.health!):animal.health!.tick)!==personalTick||medicalStatus(animal.health!)!=='mobile'))return false;
  if(!validStagger(a.stagger,256,personalTick)||!validStunShape(a.stun,256,personalTick,420)||a.sleepUntilCore!==undefined&&!int(a.sleepUntilCore,personalTick*10+1,personalTick*10+1000))return false;
  const strike=a.strike;if(strike!==undefined&&(!object(strike)||!keys(strike,['targetId','atCore','untilCore','tool','outcome'],['structure'])||!(int(strike.targetId,1,w.nextId-1)||strike.targetId===null&&strike.structure===undefined)||!int(strike.atCore,0,personalTick*10)||!int(strike.untilCore,personalTick*10+1)||!['hit','miss','dodge'].includes(String(strike.outcome))||!animalSpecies('duck').melee.some(t=>t.id===strike.tool&&t.cooldownCore===Number(strike.untilCore)-Number(strike.atCore))||strike.structure!==undefined&&(!object(strike.structure)||!keys(strike.structure,['x','z'])||!int(strike.structure.x,0,w.width-1)||!int(strike.structure.z,0,w.height-1)||strike.outcome!=='hit')))return false;

@@ -15,7 +15,7 @@ import {isForestrySpecies291} from '../../sim/forestry-content-291.ts';
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
 import {validWildFloraState256} from '../../sim/wild-plant-runtime-256.ts';
 import {FILTH_MAP} from './map-items.ts';
-import {ensureFilth,type FilthFeet,type FilthKind} from '../../sim/filth-rules.ts';
+import {ensureFilth,terrainFilth399,type FilthFeet,type FilthKind} from '../../sim/filth-rules.ts';
 import {validFilthFeet} from '../../sim/filth-save.ts';
 import {DAYLILY_DEFINITION,validateDaylilyState} from '../../sim/flower-pot.ts';
 import {snowFullCells,terrainRetainsSnow} from '../../sim/snow-surface.ts';
@@ -118,15 +118,18 @@ export function importActorFilthFeet(ctx:ImportContext,owner:{filthFeet?:FilthFe
  const last=text(raw,'lastTerrainFilthDef'),kinds=new Map<FilthKind,number>();
  for(const f of items(raw,'carriedFilth')){
   const source=text(f,'def')??'',kind=Object.hasOwn(FILTH_MAP,source)?FILTH_MAP[source]:undefined,thickness=num(f,'thickness')??1;
-  if(!kind||kind==='rock-rubble'||kind==='building-rubble'||!Number.isSafeInteger(thickness)||thickness<1){
+  if(!kind||kind==='rock-rubble'||kind==='building-rubble'||ctx.w.schemaVersion<399&&kind==='amniotic-fluid'||!Number.isSafeInteger(thickness)||thickness<1){
    ctx.notes.def(family,'Saleté portée : '+source,'dropped',undefined,'Type de saleté porté non représentable.');continue;
   }
   const total=(kinds.get(kind)??0)+thickness;kinds.set(kind,Math.min(5,total));
   ctx.notes.def(family,'Saleté portée : '+source,total>5?'adapted':'exact',kind,total>5?'Accumulation limitée à cinq.':undefined);
  }
- const state:FilthFeet={carried:[...kinds].map(([kind,thickness])=>({kind,thickness})),...last==='Filth_Dirt'?{lastTerrain:'dirt' as const}:{}};
+ const lastKind=last&&Object.hasOwn(FILTH_MAP,last)?FILTH_MAP[last]:undefined;
+ const state:FilthFeet={carried:[...kinds].map(([kind,thickness])=>({kind,thickness})),
+  ...terrainFilth399(lastKind,ctx.w.schemaVersion)?{lastTerrain:lastKind}:{}};
  const nonempty=state.carried.length>0||state.lastTerrain!==undefined;
- if(last&&last!=='Filth_Dirt')ctx.notes.def(family,'Dernier sol sale : '+last,'dropped',undefined,'Le modèle des empreintes ne mémorise que la terre.');
+ if(last&&last!=='Filth_Dirt')ctx.notes.def(family,'Dernier sol sale : '+last,state.lastTerrain?'exact':'dropped',state.lastTerrain,
+  state.lastTerrain?undefined:'Type de saleté de terrain absent du modèle.');
  if(validFilthFeet(state,ctx.w.schemaVersion)){ensureFilth(ctx.w);owner.filthFeet=state;}
  else if(nonempty)ctx.notes.def(family,'Saleté portée','dropped',undefined,'Ensemble de saletés incompatible.');
 }
