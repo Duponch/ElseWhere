@@ -342,3 +342,27 @@ Les témoins reprennent les 16 armes manquantes de GeneratedSave, ses sept factu
 Les formes au sol utilisent les lots existants, avec réemploi des silhouettes portées. Le tracé des grenades ajoute une interpolation verticale au shader des projectiles dans le même lot. La fumée est parcourue sur publication et à ses échéances, avec réemploi des bouffées instanciées. Aucun parcours ajouté par image au repos. La dissipation utilise des pulsations de 64 ticks Core synchronisées ici. Le dépôt de carburant au sol et le ciblage direct d’une case restent à raccorder.
 
 **Production textile.** Le voile de guerre couvre la tête entière, demande 20 unités de tissu et 1 400 ticks Core à l’emplacement de fabrication ou aux établis de couture. Il ajoute 0,05 au seuil de choc douloureux et 0,35 de résistance au milieu toxique. La robe couvre le torse et les membres sur la couche externe. Elle demande 80 unités de textile ou cuir et 5 000 ticks Core aux établis de couture. Les deux modèles réutilisent les emplacements de rendu et les géométries en place. Les effets du voile sont consultés lors des expositions toxiques et lorsque la douleur à elle seule pourrait mettre le porteur à terre.
+
+**Sevrage et réservations.** Le `MentalStateWorker` de Core admet la rage et l’errance psychotique des captifs et des membres d’une caravane. La rage de sevrage des non-colons utilise le combat de mêlée existant sur carte. Les deux crises sont admises dans une sauvegarde de caravane sans cible spatiale, avec un âge de crise conservé et la récupération habituelle. Les frénésies alimentaires et de drogue restent soumises à leurs restrictions Core. `JobDriver_LayDown` confirme la réservation de la case au sol. Le rapprochement exige désormais une case source identique à la case physique du dormeur et une occupation unique.
+
+`Pawn_JobTracker.TryOpportunisticJob` confirme que Core réserve d’abord le vrai travail, l’enfile puis effectue un détour borné par les distances et les régions. L’admission du détour dans le planificateur natif reste ouverte, avec la conservation de la réservation pendant le transport. Les cibles suivantes de récolte et les dépôts originaux incompatibles nécessitent encore leur propre reprise.
+
+### Écarts au schéma 402
+
+Chaque case donne les comptes repris/adaptés/perdus.
+
+| Famille | Yes | Test | GeneratedSave |
+| --- | --- | --- | --- |
+| Armes | 28/6/0 | 3/0/0 | 58/11/0 |
+| Vêtements | 320/5/0 | 11/0/0 | 120/7/12 |
+| Production | 25/12/3 | 0/0/0 | 115/76/28 |
+| Tâches actives | 0/12/0 | 0/3/0 | 0/21/8 |
+| Réservations | 0/28/4 | 0/2/0 | 0/32/19 |
+
+Les cinq factures textiles de GeneratedSave et une facture de Yes sont reprises. Dans GeneratedSave, les pertes les plus fréquentes concernent encore le masque de guerre et la massue, trois factures chacun. Viennent ensuite la destruction des drogues et des armes, le glaive, l’ikwa et le cuir rapiécé, deux factures chacun.
+
+Les trois témoins passent le contrat de qualification sur 600 ticks, avec quatre publications Worker adoptées et deux relectures identiques chacun. Les trois empreintes source sont inchangées. GeneratedSave garde son admission en mode test explicite, avec 95 factures verrouillées. Les tests ciblés couvrent les mèches, la fumée, la salve à usage unique, les matières et ouvrages, les recettes textiles, le sevrage captif, le sevrage en caravane et la réservation de repos. Le typage `tsc --noEmit -p tsconfig.json` passe.
+
+Les captures Chrome/WebGPU dans `tmp/import15/captures` montrent la même scène préparée des Éclaircies, avec son et musique coupés. Le tir réel conserve une grenade en vol au moment de la capture. La seconde image montre aussi les armes au sol et le voile avec la robe portés. Une fumée isolée peut ajouter jusqu’à 21 cases et 63 instances de bouffées dans le lot existant. L’entretien du gaz ne parcourt que ces cases actives. Les crises nouvelles partagent les échéances cliniques et le planificateur de mêlée existants. Aucun nouveau lot GPU permanent n’est créé.
+
+Les deux derniers groupes Vitest totalisent 31 réussites à un seul worker, dont le contrôle du propriétaire de présentation Core. Le contrôle global `test:presentation` sur Chrome hors ligne a atteint son plafond de 180 secondes. Les captures et les contrôles ciblés donnent la preuve disponible pour ce lot. Le débit global reste sans mesure concluante.

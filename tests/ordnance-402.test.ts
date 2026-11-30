@@ -12,14 +12,15 @@ import {smithingProduct267,smithingUnits267,smithingWorkTicks267} from '../src/s
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {firingCamp} from './scenarios/shooting.ts';
 import {advanceUntil} from './scenarios/machining-v101.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 import {blindSmokeOnLine402} from '../src/sim/blind-smoke-402.ts';
 import type {Structure} from '../src/sim/types.ts';
 
 it('advances a thrown grenade through flight and a saved 100-Core fuse',()=>{
  const w=firingCamp(),shooter=w.pawns[0]!,target=w.pawns[1]!;
- const original=serializeWorld(w);
- const previous=(save:string)=>save.replace('"schemaVersion":402','"schemaVersion":401');
- expect(serializeWorld(deserializeWorld(previous(original)))).toBe(original);
+ const previous=(save:string)=>asOldSchema(save,401);
+ const original=previous(serializeWorld(w)),migrated=deserializeWorld(original);
+ expect(serializeWorld(migrated)).toBe(original.replace('"schemaVersion":401','"schemaVersion":402'));
  w.piles=[];addMaterial(w,'weapon',1,{type:'equipment',pawnId:shooter.id},'frag-grenades');
  expect(()=>deserializeWorld(previous(serializeWorld(w)))).toThrow(/version401/);
  expect(applyCommand(w,{type:'shoot',pawnIds:[shooter.id],targetId:target.id}).ok).toBe(true);
@@ -61,6 +62,8 @@ it('keeps the triple rocket equipment through the salvo and consumes it on the t
  expect(applyCommand(w,{type:'shoot',pawnIds:[shooter.id],targetId:target.id}).ok).toBe(true);
  advanceUntil(w,()=>shooter.shooting?.stance?.phase==='cooldown',35);
  expect(shooter.shooting?.stance).toMatchObject({burst:{shotsLeft:2}});
+ // The triple launcher continues its committed volley through newly blocked LOS.
+ w.structures.push({id:w.nextId++,kind:'wall',x:shooter.x+3,z:shooter.z,orientation:0,footprint:'standard',material:'wood'});
  const copy=deserializeWorld(serializeWorld(w));
  stepWorld(w,4);stepWorld(copy,4);
  expect(w.piles.some(p=>p.item==='triple-rocket-launcher')).toBe(false);

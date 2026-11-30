@@ -17,6 +17,7 @@ import {advanceUntil} from './scenarios/machining-v101.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {newBuildingFuel} from '../src/sim/fuel.ts';
 import {firingCamp} from './scenarios/shooting.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 import type {Structure} from '../src/sim/types.ts';
 
 it('matches Core projectiles, quality, mass and workstation data',()=>{
@@ -69,8 +70,8 @@ it('crafts the charge rifle with plasteel and advanced components after Charged 
 
 it('retains a minigun burst on save and rejects it in schema 400',()=>{
  const w=firingCamp(),shooter=w.pawns[0]!,target=w.pawns[2]!;
- const legacy=serializeWorld(w);
- expect(serializeWorld(deserializeWorld(legacy.replace('"schemaVersion":402','"schemaVersion":400')))).toBe(legacy);
+ const legacy=asOldSchema(serializeWorld(w),400);
+ expect(serializeWorld(deserializeWorld(legacy))).toBe(legacy.replace('"schemaVersion":400','"schemaVersion":402'));
  w.piles=[];addMaterial(w,'weapon',1,{type:'equipment',pawnId:shooter.id},'minigun');
  expect(apparelMoveFactor(w,shooter)).toBeCloseTo((4.6-.25)/4.6);
  expect(applyCommand(w,{type:'shoot',pawnIds:[shooter.id],targetId:target.id})).toMatchObject({ok:true});
@@ -80,7 +81,7 @@ it('retains a minigun burst on save and rejects it in schema 400',()=>{
  expect(validShootingShape(shooter.shooting,401,w.tick,effectiveCore297(w))).toBe(true);
  expect(validShootingShape(shooter.shooting,400,w.tick,effectiveCore297(w))).toBe(false);
  const saved=serializeWorld(w),copy=deserializeWorld(saved);
- expect(()=>deserializeWorld(saved.replace('"schemaVersion":402','"schemaVersion":400'))).toThrow(/version400/);
+ expect(()=>deserializeWorld(asOldSchema(saved,400))).toThrow(/version400/);
  stepWorld(w,6);stepWorld(copy,6);
  expect(serializeWorld(copy)).toBe(serializeWorld(w));
 });

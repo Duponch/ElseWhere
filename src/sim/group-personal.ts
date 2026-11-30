@@ -10,6 +10,7 @@ import type {MedicalContext} from './injury-types.ts';
 import type { Pawn } from './types.ts';
 import { advanceMedical } from './injury-evolution.ts';
 import { createMedicalRecord,medicalStatus } from './injury-state.ts';
+import {equippedMedicalStatus402} from './health-rules.ts';
 import { pawnBody } from './health-rules.ts';
 import { malnutritionRate } from './malnutrition.ts';
 import { advanceHumanAgeAt,humanAgeImmunityFactor } from './human-age.ts';
@@ -17,7 +18,7 @@ import { tickSkillsAt } from './skills.ts';
 import { expireMealMemoriesAt,personalMoodThoughts,updateMoodFromThoughts,moodFrozen,type PersonalMoodContext } from './mood.ts';
 import { updateRecreation } from './recreation-rules.ts';
 import { expireSocialMemories } from './social-state.ts';
-import { hasMentalBreak,expireMentalCatharsisAt,mentalState,withdrawalPsychosis401 } from './mental-state.ts';
+import { hasMentalBreak,expireMentalCatharsisAt,mentalState,withdrawalDisruption402 } from './mental-state.ts';
 import {MENTAL_CRISIS_CATALOG} from './mental-catalog.ts';
 import type {WithdrawalMentalOffer398} from './drug-clinical-395.ts';
 import { depletedHumanHunger,groupRestAfterInterval } from './human-need-rates.ts';
@@ -56,7 +57,7 @@ export function advanceGroupPersonal(group:ActiveGroup,c:GroupPersonalContext):G
   // claim about WorldPawns' individual order. No reordering during this pass.
   for(const p of group.members){
     const healthBefore=p.health;
-    let pendingPsychosis=false;
+    let pendingWithdrawal:'psychotic-wander'|'berserk'|undefined;
     // Preserve the local personal ordering and its birthday draw sequence.
     // A birthday may create a dossier AT this tick; that dossier owes zero clinical ticks.
     advanceHumanAgeAt(p,{tick:c.tick,schemaVersion:c.schemaVersion,random:c.random,notice:message=>c.notice(p,message),notifyBirthday:true});
@@ -70,8 +71,8 @@ export function advanceGroupPersonal(group:ActiveGroup,c:GroupPersonalContext):G
       // states here require a spawned actor and retain their eligibility checks.
       const withdrawalMental398:WithdrawalMentalOffer398|undefined=c.schemaVersion>=401&&p.health.drugs395?.addictions&&!p.mental?.crisis?
         kind=>{
-          if(kind!=='psychotic-wander'||p.state==='downed')return false;
-          pendingPsychosis=true;return true;
+          if(p.state==='downed'||kind!=='psychotic-wander'&&(kind!=='berserk'||c.schemaVersion<402))return false;
+          pendingWithdrawal=kind;return true;
         }:undefined;
       advanceMedical(p.health,medicalElapsedTicks271(p.health,c.tick),{civilTick:c.tick,phase:p.id%60,alcoholOwner:{id:p.id,spawned:false,awake:p.state!=='sleeping',inMentalState:!!p.mental?.crisis},toxicOwner:{id:p.id,spawned:false,awake:p.state!=='sleeping'},cryptosleepSicknessSpawned:false,posture:c.resting?'ground':'standing',starving:p.hunger<=0,
         withdrawalMental398,malnutritionRate:malnutritionRate(p.id),infectionChanceFactor:c.infectionChanceFactor,hunger:p.hunger,rest:p.rest,
@@ -92,19 +93,20 @@ export function advanceGroupPersonal(group:ActiveGroup,c:GroupPersonalContext):G
     expireMealMemoriesAt(p,c.tick);
     expireSocialMemories(p,c.tick);
     expireMentalCatharsisAt(p,c.tick);
-    const body=pawnBody(p),status=p.health?medicalStatus(p.health,body):'mobile';
+    const body=pawnBody(p),status=p.health?
+      body.painShock&&c.schemaVersion>=402?equippedMedicalStatus402({schemaVersion:c.schemaVersion,piles:group.items},p,body):medicalStatus(p.health,body):'mobile';
     if(status==='dead'){p.state='dead';deceased.push(p);continue;}
-    if(pendingPsychosis&&status==='mobile'&&!moodFrozen(p,body)){
-      mentalState(p).crisis={kind:'psychotic-wander',notMood362:true,age:0,target:null,waitUntil:c.tick};
-      c.notice(p,`${p.name} entre en errance psychotique pendant le sevrage.`);
+    if(pendingWithdrawal&&status==='mobile'&&!moodFrozen(p,body)){
+      mentalState(p).crisis={notMood362:true,age:0,target:null,waitUntil:c.tick,...pendingWithdrawal==='berserk'?{kind:'berserk',targetId:null,jobUntilCore:null}:{kind:'psychotic-wander'}};
+      c.notice(p,`${p.name} subit ${pendingWithdrawal==='berserk'?'une rage':'une errance psychotique'} pendant le sevrage.`);
     }
-    const psychosis=withdrawalPsychosis401(p,c.schemaVersion);
-    if(psychosis){
-      const rules=MENTAL_CRISIS_CATALOG[psychosis.kind],pulse=(c.tick+p.id)%3===0;
-      if(pulse)psychosis.age+=30;
-      if(status==='downed'||pulse&&(psychosis.age>=rules.maxCore||psychosis.age>=rules.minCore&&c.random()<30/(rules.recoveryMtb*60000))){
+    const withdrawal=withdrawalDisruption402(p,c.schemaVersion);
+    if(withdrawal){
+      const rules=MENTAL_CRISIS_CATALOG[withdrawal.kind],pulse=(c.tick+p.id)%3===0;
+      if(pulse)withdrawal.age+=30;
+      if(status==='downed'||pulse&&(withdrawal.age>=rules.maxCore||withdrawal.age>=rules.minCore&&c.random()<30/(rules.recoveryMtb*60000))){
         delete p.mental!.crisis;p.mental!.cooldown=1500;
-        c.notice(p,`${p.name} sort de son errance psychotique.`);
+        c.notice(p,`${p.name} sort de sa crise de sevrage.`);
       }
     }
     if(status==='downed'){p.state='downed';incapableIds.push(p.id);}

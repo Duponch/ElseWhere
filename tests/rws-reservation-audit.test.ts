@@ -57,6 +57,16 @@ describe('RimWorld reservation receipts are audited, not synthesized',()=>{
   expect(ctx.notes.summary('reservations')).toEqual({exact:0,adapted:1,dropped:1,unknown:0});
   expect([...ctx.notes.tallies.get('reservations')!.values()].map(r=>r.to)).toEqual(['couchage animal',undefined]);
  });
+ it('retains the floor cell of an animal actually sleeping alone on its reserved cell',()=>{
+  const ctx=context(),{w}=ctx,bison=w.nextId++,spot=ctx.coordinates.cell({x:4,z:5});
+  w.wildlife={profile:'temperate-hares-v1',rng:1,eatenPlants:0,eatenNutrition:0,eatenItems:0,
+   animals:[{id:bison,state:'sleeping',...spot} as WildAnimal]};
+  actor(ctx,'Bison','Bison22','LayDown',52,bison);
+  sourceRows(ctx,[row('Bison22',52,'(4,0,5)'),row('Bison22',52,'(5,0,5)')]);
+  auditImportedReservations(ctx);
+  expect(ctx.notes.summary('reservations')).toEqual({exact:0,adapted:1,dropped:1,unknown:0});
+  expect([...ctx.notes.tallies.get('reservations')!.values()].map(r=>r.to)).toEqual(['repos animal au sol',undefined]);
+ });
  it('reports true haul source quantities, storage destination and ingredients, without claiming arbitrary approach cells',()=>{
   const ctx=context(),{w}=ctx,p=w.pawns[0]!,cook=w.pawns[1]!,pile=w.nextId++,ingredient=w.nextId++,station=w.nextId++,slot=w.nextId++;
   const destination=ctx.coordinates.cell({x:4,z:5}),drop=ctx.coordinates.cell({x:5,z:5}),spot=ctx.coordinates.cell({x:6,z:5}),approach=ctx.coordinates.cell({x:7,z:5});

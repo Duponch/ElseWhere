@@ -3,6 +3,7 @@ import { HEALTHY_BODY,type BodyAssessment } from './body-capacities.ts';
 import { assessMedical,medicalPain,medicalStatus } from './injury-state.ts';
 import {painShockThreshold362} from './trait-links-362.ts';
 import {isWarVeil402} from './apparel-definitions.ts';
+import {wornPiles} from './pile-index.ts';
 import type { Pawn,World } from './types.ts';
 
 /** Read only at simulation actions/inspection, never from GPU pose updates. */
@@ -12,7 +13,9 @@ export function equippedMedicalStatus402(world:{schemaVersion:number;piles?:Worl
   const record=pawn.health!;
   const status=medicalStatus(record,body);
   if(status!=='downed'||world.schemaVersion<402||!body.painShock||!body.canBeAwake||!body.movingCapable)return status;
-  if(!world.piles?.some(pile=>pile.owner.type==='apparel'&&pile.owner.pawnId===pawn.id&&isWarVeil402(pile.item)))return status;
+  const protectedByVeil='tiles' in world?wornPiles(world as World,pawn.id).some(pile=>isWarVeil402(pile.item)):
+    world.piles?.some(pile=>pile?.owner?.type==='apparel'&&pile.owner.pawnId===pawn.id&&isWarVeil402(pile.item));
+  if(!protectedByVeil)return status;
   return medicalPain(record)<painShockThreshold362(record)+.05?'mobile':status;
 }
 export function medicalWorkRefusal(pawn:Pawn):string|undefined {

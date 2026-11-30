@@ -12,12 +12,13 @@ export function saturateBlindSmoke402(w:World,index:number):boolean {
 }
 export function advanceBlindSmoke402(w:World):void {
   const cells=w.blindSmoke402!;
+  let remaining=false;
   for(const key of Object.keys(cells)){
     const index=Number(key),next=cells[index]!-(isRoofed(w,index)?2:4);
-    if(next>0)cells[index]=next;
+    if(next>0){cells[index]=next;remaining=true;}
     else delete cells[index];
   }
-  if(!Object.keys(cells).length)delete w.blindSmoke402;
+  if(!remaining)delete w.blindSmoke402;
 }
 export function blindSmokeOnLine402(w:World,from:Cell,to:Cell):boolean {
   const cells=w.blindSmoke402;

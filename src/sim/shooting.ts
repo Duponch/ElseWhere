@@ -217,8 +217,11 @@ function continueBurst340(world:World,pawn:Pawn,core:number,queries:Queries):voi
     const singleUse=ordnance402(weapon.item)?.singleUse;
     if(wornShield396(world,pawn)){if(singleUse)consumeRocket402(world,weapon);delete pawn.shooting;return;}
     const target=combatTarget(world,stance.burst.targetId);
-    const line=target&&target.state!=='dead'&&target.id!==pawn.id&&!queries.carried(target.id)
+    let line=target&&target.state!=='dead'&&target.id!==pawn.id&&!queries.carried(target.id)
       ?findShotLine(queries.grid(),pawn,{cell:target,leans:!isAnimalTarget(target)&&!['downed','resting','sleeping'].includes(target.state)},profile.range):undefined;
+    if(weapon.item==='triple-rocket-launcher'&&target&&line&&!line.ok&&line.reason==='blocked'){
+      line={ok:true,from:{x:pawn.x,z:pawn.z},to:{x:target.x,z:target.z},distance:Math.sqrt(distanceSquared(pawn,target))};
+    }
     if(!target||!line?.ok){
       if(singleUse)consumeRocket402(world,weapon);
       shot.stance={phase:'cooldown',startedAtCore:core,endsAtCore:core+profile.cooldownCoreTicks,weaponItem:stance.weaponItem!,clock:{lastAdvancedAtCore:core,pausedCore:0}};return;

@@ -4,7 +4,7 @@ import {isSchema265OrLater} from './schema-compatibility-257.ts';
 import type { World } from './types.ts';
 import { isColonist } from './affiliation.ts';
 import { MENTAL_CRISIS_CATALOG } from './mental-catalog.ts';
-import { isAggressiveMentalCrisis,withdrawalPsychosis401 } from './mental-state.ts';
+import { isAggressiveMentalCrisis,withdrawalDisruption402 } from './mental-state.ts';
 import { isMoodPool350,isMoodPoolCrisis350 } from './mood-pool-memories-350.ts';
 import { structureMaxHp } from './thing-damage-rules.ts';
 import { isTraitLinks362 } from './trait-links-362.ts';
@@ -60,7 +60,8 @@ export function validateMental(world:World,version:number):string[] {
   for(const p of world.pawns) {
     if(p.meleeThreat&&(p.meleeThreat.attackerId===p.id||p.meleeThreat.attackerId>=world.nextId||[world.structures,world.resources,world.jobs].some(items=>items.some(item=>item.id===p.meleeThreat!.attackerId))||world.piles.some(item=>item.id===p.meleeThreat!.attackerId&&item.corpse?.animalId!==item.id&&!(version>=194&&item.mechCorpse))||world.packed.some(item=>item.building.id===p.meleeThreat!.attackerId)))errors.push('Invalid melee threat identity.');
     const m=p.mental;if(m===undefined)continue;
-    if(!isColonist(p)&&!withdrawalPsychosis401(p,version)&&!(version>=256&&m.wander&&(!m.crisis||m.crisis.kind==='confused-wander'))||!validMentalShape(m,version,world.tick,world.width,world.height)){errors.push('Invalid mental state.');continue;}
+    const withdrawal=withdrawalDisruption402(p,version);
+    if(!isColonist(p)&&!withdrawal&&!(version>=256&&m.wander&&(!m.crisis||m.crisis.kind==='confused-wander'))||!validMentalShape(m,version,world.tick,world.width,world.height)){errors.push('Invalid mental state.');continue;}
     const c=m.crisis;if(!c)continue;
     const aggressive=isAggressiveMentalCrisis(c);
     // Schema 350: the own room and the sprees are colonists' breaks; a spree's target is a person.
@@ -73,7 +74,7 @@ export function validateMental(world:World,version:number):string[] {
       const id=c.igniteId;
       if(id!==null&&(id>=world.nextId||id===p.id||world.pawns.some(t=>t.id===id)||world.wildlife?.animals.some(t=>t.id===id)||world.mechanoids?.some(t=>t.id===id)||world.jobs.some(t=>t.id===id)))errors.push('Invalid ignite target.');
     }
-    if(aggressive&&(p.prisoner||p.visitor||p.podRescue||p.raid))errors.push('Invalid aggressive crisis owner.');
+    if(aggressive&&(p.podRescue||!withdrawal&&(p.prisoner||p.visitor||p.raid)))errors.push('Invalid aggressive crisis owner.');
     if('targetId' in c&&c.targetId!==null) {
       if(c.targetId>=world.nextId||c.targetId===p.id)errors.push('Invalid mental target identity.');
       const structure=world.structures.find(s=>s.id===c.targetId),human=world.pawns.find(t=>t.id===c.targetId);

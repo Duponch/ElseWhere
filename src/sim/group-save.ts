@@ -44,6 +44,7 @@ import { validMentalShape } from './mental-save.ts';
 import { captureHumanOwners } from './human-owners.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
 import { medicalStatus } from './injury-state.ts';
+import {equippedMedicalStatus402} from './health-rules.ts';
 import { pawnBody } from './health-rules.ts';
 import { isColonist } from './affiliation.ts';
 import { validPlanetRoute } from './planet-navigation.ts';
@@ -160,6 +161,12 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
     const personWorld=groupPersonValidationView(world,origin);
     if(!object(v)||!keys(v,REQUIRED_PAWN,[...version>=378?['identity378']:[],...PASSIVE_PAWN,...isMoodBasics345(version)?['roomSize345']:[],...isOutdoors359(version)?['outdoors359']:[],...isInspirations360(version)?['inspiration360']:[],...isTraitLinks362(version)?['indoors362']:[],...version>=392?['chemicalDesire392','colonyOptimism392']:[],...isFinishFrameSchema301(Number(version))?['jobTickDelta301']:[],...isSchema299OrLater(version)?['lastIngestAtCore299']:[],...isSchema271OrLater(version)?['hiveDefeatSuspendedTicks271']:[],...version>=266?['caravanRest']:[],...version>=265?['drugPolicyId']:[],...(version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version)))))?['worldAffiliation259','prisonerHistory259',...admission?.revision===2?['prisoner']:[]]:[],...version>=256?['mapAreas','caravanCarrySick','mapBed','arrivalRotation','hiveDefeats','nativeHuman']:[]])||!thing(v.id)||ownerIds.has(v.id)||localById.has(v.id)
       ||!int(v.x,0,personWorld.width-1)||!int(v.z,0,personWorld.height-1))return false;
+    const crisis=object(v.mental)&&object(v.mental.crisis)?v.mental.crisis:undefined;
+    const admittedCrisis=!!crisis&&crisis.target===null&&Number(crisis.waitUntil)<=clock&&(
+      version>=256&&crisis.kind==='confused-wander'||version>=402&&!dead&&v.state!=='downed'&&crisis.notMood362===true&&(
+        crisis.kind==='psychotic-wander'||crisis.kind==='berserk'&&crisis.targetId===null&&crisis.jobUntilCore===null
+      )
+    );
     if(!oneOf(v.state,['idle','resting','downed',...(dead?['dead']:[])])||dead!==(v.state==='dead')
       ||v.jobId!==null||v.haul!==null||v.cooking!==null||v.need!==null||v.bedId!==null||v.moveCooldown!==0||v.planCooldown!==0
       ||!dense(v.path,0,0)||v.motion!==undefined&&v.motion!==null||!object(v.orders)||!keys(v.orders,['active','queue'])
@@ -167,7 +174,7 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
       ||!validSchedule(v.schedule)||!int(v.restZeroTicks,0,4500)||typeof v.collapsePending!=='boolean'
       ||v.collapsePending&&(Number(v.rest)>=.01||v.restZeroTicks<=100)||personWorld.restRules==='legacy'&&(v.restZeroTicks!==0||v.collapsePending)
       ||!int(v.foodPolicyId,1,personWorld.nextFoodPolicyId-1)||!dead&&!personWorld.foodPolicies.some(policy=>policy.id===v.foodPolicyId)
-      ||object(v.social)&&Object.hasOwn(v.social,'fight')||object(v.mental)&&Object.hasOwn(v.mental,'crisis')&&!(version>=256&&object(v.mental.crisis)&&v.mental.crisis.kind==='confused-wander'&&v.mental.crisis.target===null&&Number(v.mental.crisis.waitUntil)<=clock))return false;
+      ||object(v.social)&&Object.hasOwn(v.social,'fight')||object(v.mental)&&Object.hasOwn(v.mental,'crisis')&&!admittedCrisis)return false;
     if(!validGroupCaravanCarryPawnField256(v,version)||version>=256&&!validPawnMapAreaBindings(v as unknown as Pawn,personWorld,false))return false;
     const originId=origin?.originMapId??boundWorldGroup(world)?.originMapId;
     const areaIds=originId===undefined?[]:mapAreaReferences(world)?.get(originId)??[];
@@ -189,7 +196,9 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
     if(p.lastAttack&&(!thing(p.lastAttack.targetId)||p.lastAttack.targetId===p.id)
       ||p.meleeThreat&&(!thing(p.meleeThreat.attackerId)||p.meleeThreat.attackerId===p.id)
       ||p.droppedWeaponId!==undefined&&!thing(p.droppedWeaponId))return false;
-    const status=p.health?medicalStatus(p.health,pawnBody(p)):'mobile';
+    const body=pawnBody(p),status=p.health?
+      body.painShock&&version>=402&&object(group)&&Array.isArray(group.items)?
+        equippedMedicalStatus402({schemaVersion:version,piles:group.items},p,body):medicalStatus(p.health,body):'mobile';
     if(dead?status!=='dead':(status==='downed')!==(p.state==='downed'))return false;
     ownerIds.add(p.id);owners.push({pawn:p,clock});return true;
   }

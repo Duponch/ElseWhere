@@ -6,7 +6,7 @@ import {tutorialMode347} from './game-profile.ts';
 import {processHumanConfusedWander256,recoverHumanConfusion256} from './human-condition-mind-256.ts';
 import {alcoholBingeAdmission265,processAutomaticAlcohol265} from './alcohol-ingestion-265.ts';
 import { expireMentalCatharsisAt } from './mental-state.ts';
-import { BREAK_MTB_DAYS,finishMentalBreak,mentalState,withdrawalPsychosis401 } from './mental-state.ts';
+import { BREAK_MTB_DAYS,finishMentalBreak,mentalState,withdrawalDisruption402 } from './mental-state.ts';
 import { TRAITS,breakThresholds,minorBreakThreshold } from './traits.ts';
 import { moodFrozen,moodThoughts } from './mood.ts';
 import { healthRandom } from './health.ts';
@@ -102,8 +102,9 @@ const withdrawalLabels398:Record<Chemical395,string>={
 };
 /** Prepare a hediff-given state without interrupting the clinical transaction. */
 export function withdrawalMentalPlan398(world:World,pawn:Pawn,kind:WithdrawalMentalState398,random:MedicalRandom):MentalCrisis|undefined {
-  const roleIndependent=world.schemaVersion>=401&&kind==='psychotic-wander';
-  if(tutorialSparesMind347(world,pawn)||!roleIndependent&&(!isColonist(pawn)||pawn.visitor||pawn.raid)||pawn.prisoner||pawn.podRescue||
+  const roleIndependent=world.schemaVersion>=401&&kind==='psychotic-wander'||world.schemaVersion>=402&&kind==='berserk';
+  const allowsCaptivity=world.schemaVersion>=402&&roleIndependent;
+  if(tutorialSparesMind347(world,pawn)||!roleIndependent&&(!isColonist(pawn)||pawn.visitor||pawn.raid)||pawn.prisoner&&!allowsCaptivity||pawn.podRescue||
     pawn.state==='dead'||pawn.state==='downed'||moodFrozen(pawn)||pawn.mental?.crisis||carrierOf(world,pawn.id))return;
   const base={age:0,target:null,waitUntil:world.tick,notMood362:true as const};
   if(kind==='berserk')return {...base,kind,targetId:null,jobUntilCore:null};
@@ -150,7 +151,7 @@ function updateMoodMentalBreak(world:World,pawn:Pawn,budget?:SearchBudget):void 
   expireMentalCatharsisAt(pawn,world.tick);
   if(pawn.state==='dead'){if(m?.crisis)finishMentalBreak(world,pawn,false);return;}
   if(m?.crisis?.kind==='confused-wander'){if(pawn.state==='downed')recoverHumanConfusion256(pawn,world);return;}
-  if(!isColonist(pawn)&&(!m?.crisis||!withdrawalPsychosis401(pawn,world.schemaVersion)))return;
+  if(!isColonist(pawn)&&(!m?.crisis||!withdrawalDisruption402(pawn,world.schemaVersion)))return;
   if(m?.cooldown&&!moodFrozen(pawn))m.cooldown--;
   // The arrested person's current interval stays clinical, while no new
   // mental job can replace the body owned by the actual carrier.

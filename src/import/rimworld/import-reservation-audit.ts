@@ -72,6 +72,9 @@ function animalClaim(w:World,a:WildAnimal,def:string,target:Target):Bound|undefi
   const spot=w.structures.find(s=>s.id===a.animalRest!.spotId);
   if(idIs(target,a.animalRest.spotId)||cellIs(target,spot))return {kind:'couchage animal'};
  }
+ if(def==='LayDown'&&a.state==='sleeping'&&!a.animalRest&&cellIs(target,a)&&
+   !w.wildlife?.animals.some(other=>other!==a&&(other.state==='sleeping'||other.animalRest?.phase==='sleep')&&other.x===a.x&&other.z===a.z))
+  return {kind:'repos animal au sol',detail:'Le repos en cours occupe la case physique de la réservation Core.'};
  if(def==='Mate'&&idIs(target,a.mating?.femaleId))return {kind:'accouplement'};
 }
 const nativeTask=(p:Pawn|undefined,a:WildAnimal|undefined,def:string):boolean=>{

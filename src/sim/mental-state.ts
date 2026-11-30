@@ -52,6 +52,10 @@ export function withdrawalPsychosis401(pawn:Pick<Pawn,'mental'>,version:number):
   const crisis=pawn.mental?.crisis;
   return version>=401&&crisis?.kind==='psychotic-wander'&&crisis.notMood362?crisis:undefined;
 }
+export function withdrawalDisruption402(pawn:Pick<Pawn,'mental'>,version:number) {
+  const crisis=pawn.mental?.crisis;
+  return withdrawalPsychosis401(pawn,version)??(version>=402&&crisis?.kind==='berserk'&&crisis.notMood362?crisis:undefined);
+}
 /** ClearMind/MentalBreaker.Reset at arrest: no Recover catharsis and no new
  * cooldown. Completed physical edges/strikes retain their existing owners. */
 export function resetMentalBreakForArrest(pawn:Pawn):void {
@@ -62,7 +66,7 @@ export function resetMentalBreakForArrest(pawn:Pawn):void {
 }
 export function finishMentalBreak(world:World,pawn:Pawn,reward=true):void {
   const m=pawn.mental;if(!m?.crisis)return;
-  const temporaryTracker=!!withdrawalPsychosis401(pawn,world.schemaVersion)&&!isColonist(pawn)&&!m.wander;
+  const temporaryTracker=!!withdrawalDisruption402(pawn,world.schemaVersion)&&!isColonist(pawn)&&!m.wander;
   const kind=m.crisis.kind,chemical=kind==='drug-binge'?m.crisis.withdrawalBinge398?.chemical:undefined;
   if(kind==='confused-wander'){delete m.crisis;pawn.path=[];pawn.planCooldown=0;pawn.needCooldown=0;if(!['dead','downed','sleeping'].includes(pawn.state))pawn.state=pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick?'moving':'idle';return;}
   if(pawn.melee?.order?.auto==='mental')cancelMelee(pawn);

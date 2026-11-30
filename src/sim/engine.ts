@@ -264,6 +264,7 @@ import { processRaider } from './raid-behavior.ts';
 import { advanceArrivals,applyArrival } from './arrivals.ts';
 import { advanceQuests,applyQuestCommand } from './quests.ts';
 import { advanceFluIncidents } from './flu-incidents.ts';
+import {withdrawalDisruption402} from './mental-state.ts';
 import { updateMentalBreak,processMentalBreak } from './mental-break.ts';
 import { mentalCrisisLabel } from './mental-catalog.ts';
 import { isAggressiveCrisis,processAggressiveCrisis } from './aggressive-crisis.ts';
@@ -1587,8 +1588,9 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(processGroupOnMap(world,pawn,needsContext))continue;
       if(processCommercialOnMap(world,pawn,needsContext))continue;
       if(processScoutLoading(world,pawn,needsContext))continue;
-      if(processPrisonBreak(world,pawn,getBlocked,budget,getLight,needsContext))continue;
-      if(pawn.prisoner&&!(world.schemaVersion>=213&&isColonist(pawn)&&pawn.mental?.crisis)&&pawn.mental?.crisis?.kind!=='confused-wander'){processPrisoner(world,pawn,needsContext);continue;}
+      const captiveWithdrawal=world.schemaVersion>=402&&!!pawn.prisoner&&withdrawalDisruption402(pawn,world.schemaVersion);
+      if(!captiveWithdrawal&&processPrisonBreak(world,pawn,getBlocked,budget,getLight,needsContext))continue;
+      if(!captiveWithdrawal&&pawn.prisoner&&!(world.schemaVersion>=213&&isColonist(pawn)&&pawn.mental?.crisis)&&pawn.mental?.crisis?.kind!=='confused-wander'){processPrisoner(world,pawn,needsContext);continue;}
       if(processBanishedPawn378(world,pawn,needsContext))continue;
       if(pawn.mental?.crisis){
         if(isAggressiveCrisis(pawn.mental))processAggressiveCrisis(world,pawn,getBlocked,budget,getLight,needsContext);
