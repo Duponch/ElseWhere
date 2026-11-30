@@ -1,7 +1,7 @@
 import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,type CoreDrug395} from './core-drugs-395.ts';
 import {PROSTHETIC_ITEM_DEFINITIONS_273} from './prosthetic-content-273.ts';
 import {SHELL_ITEM_DEFINITIONS_357} from './ied-traps-357.ts';
-import { CLOTH_MASK_ITEM_DEFINITIONS,GARMENT_ITEM_DEFINITIONS312,HAT_ITEM_DEFINITIONS353,DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358,SPECIAL_APPAREL_ITEM_DEFINITIONS_383 } from './apparel-definitions.ts';
+import { CLOTH_MASK_ITEM_DEFINITIONS,GARMENT_ITEM_DEFINITIONS312,HAT_ITEM_DEFINITIONS353,HOOD_ITEM_DEFINITIONS_399,DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358,SPECIAL_APPAREL_ITEM_DEFINITIONS_383 } from './apparel-definitions.ts';
 import {SPECIAL_FABRIC_ITEM_DEFINITIONS_383} from './special-textiles-383.ts';
 import { DEVILSTRAND_FABRIC_358 } from './devilstrand-358.ts';
 import {SPEAR_ITEM_DEFINITIONS_272} from './spear-content-272.ts';
@@ -126,6 +126,7 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'sniper-rifle':Object.freeze({label:GUNS_FACTS_342['sniper-rifle'].label,kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:GUNS_FACTS_342['sniper-rifle'].color}),
   'short-bow':Object.freeze({label:'Arc court',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:SHORT_BOW_COLOR_316}),
   'recurve-bow':Object.freeze({label:'Arc recourbé',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:BOW_FACTS_326['recurve-bow'].color}),
+  pila:Object.freeze({label:'Pila',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:BOW_FACTS_326.pila.color}),
   greatbow:Object.freeze({label:'Grand arc',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:BOW_FACTS_326.greatbow.color}),
   'plasteel-knife':Object.freeze({label:'Couteau en plastacier',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:0xa0b2b5}),
   'thrumbo-horn':Object.freeze({label:'Corne de thrumbo',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:0xe2dccb}),
@@ -176,7 +177,8 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'survival-meal': Object.freeze({ label: 'Repas de survie', kind: 'food', stackLimit: 10, nutrition: 90, maxIngest: 1, color: 0xc7b96b }),
   'legacy-portion': Object.freeze({ label: 'Portion historique', kind: 'food', stackLimit: 75, nutrition: 35, maxIngest: 1, color: 0xba745a }),
   // Schema 353: Core cowboy and bowler hats in every tailoring material.
-  ...HAT_ITEM_DEFINITIONS353,
+  ...HAT_ITEM_DEFINITIONS353,...HOOD_ITEM_DEFINITIONS_399,
+  'unfinished-hood':Object.freeze({label:'Capuche inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   ...CLOTH_MASK_ITEM_DEFINITIONS,
   // Schema 358: Core DevilstrandCloth (Textiles, stack 75) and its garments.
   devilstrand:Object.freeze({label:DEVILSTRAND_FABRIC_358.label,kind:'textile',stackLimit:DEVILSTRAND_FABRIC_358.stackLimit,nutrition:0,maxIngest:0,color:DEVILSTRAND_FABRIC_358.color}),

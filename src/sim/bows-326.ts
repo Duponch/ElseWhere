@@ -24,12 +24,12 @@ import type {World} from './types.ts';
 export const BOWS_SCHEMA_326=326 as const;
 export const isBowSchema326=(version:unknown):boolean=>typeof version==='number'&&Number.isSafeInteger(version)&&version>=BOWS_SCHEMA_326;
 
-export const BOW_ITEMS_326=Object.freeze(['recurve-bow','greatbow'] as const);
+export const BOW_ITEMS_326=Object.freeze(['recurve-bow','greatbow','pila'] as const);
 export type Bow326=typeof BOW_ITEMS_326[number];
-export const isBow326=(v:unknown):v is Bow326=>v==='recurve-bow'||v==='greatbow';
-export const BOW_RECIPES_326=Object.freeze(['make-recurve-bow','make-greatbow'] as const);
+export const isBow326=(v:unknown):v is Bow326=>v==='recurve-bow'||v==='greatbow'||v==='pila';
+export const BOW_RECIPES_326=Object.freeze(['make-recurve-bow','make-greatbow','make-pila'] as const);
 export type BowRecipe326=typeof BOW_RECIPES_326[number];
-export const isBowRecipe326=(v:unknown):v is BowRecipe326=>v==='make-recurve-bow'||v==='make-greatbow';
+export const isBowRecipe326=(v:unknown):v is BowRecipe326=>v==='make-recurve-bow'||v==='make-greatbow'||v==='make-pila';
 export type BowResearch326='recurve-bow'|'greatbow';
 export const isBowResearch326=(v:unknown):v is BowResearch326=>v==='recurve-bow'||v==='greatbow';
 
@@ -43,7 +43,7 @@ export interface BowFacts326 {
  /** Wood units, local work ticks (Core WorkToMake / 10) and Crafting level. */
  readonly units:number;readonly workTicks:number;readonly skill:number;
  readonly massGrams:number;readonly baseValue:number;readonly color:number;
- readonly research:BowResearch326;readonly injury:'stab'|'cut';readonly ranged:BowRanged326;
+ readonly research:BowResearch326|null;readonly injury:'stab'|'cut';readonly ranged:BowRanged326;
 }
 const ranged=(r:BowRanged326):BowRanged326=>Object.freeze({...r,accuracy:Object.freeze([...r.accuracy]) as unknown as BowRanged326['accuracy']});
 export const BOW_FACTS_326:Readonly<Record<Bow326,BowFacts326>>=Object.freeze({
@@ -53,13 +53,16 @@ export const BOW_FACTS_326:Readonly<Record<Bow326,BowFacts326>>=Object.freeze({
  greatbow:Object.freeze({item:'greatbow',label:'Grand arc',recipe:'make-greatbow',recipeLabel:'Fabriquer un grand arc',
   units:60,workTicks:900,skill:6,massGrams:3000,baseValue:60*1.2+9000*.0036,color:0x7a5030,research:'greatbow',injury:'cut',
   ranged:ranged({damage:17,armorPenetration:.15,accuracy:[.65,.85,.75,.50],range:29.9,warmupCoreTicks:120,cooldownCoreTicks:90,projectileTilesPerCoreTick:49/100,stoppingPower:1.5})}),
+ pila:Object.freeze({item:'pila',label:'Pila',recipe:'make-pila',recipeLabel:'Fabriquer des pila',
+  units:70,workTicks:700,skill:3,massGrams:4000,baseValue:70*1.2+7000*.0036,color:0x836447,research:null,injury:'stab',
+  ranged:ranged({damage:25,armorPenetration:.1,accuracy:[.80,.71,.50,.32],range:18.9,warmupCoreTicks:240,cooldownCoreTicks:150,projectileTilesPerCoreTick:.26,stoppingPower:2.5})}),
 });
-export const bowProduct326=(recipe:BowRecipe326):Bow326=>recipe==='make-recurve-bow'?'recurve-bow':'greatbow';
+export const bowProduct326=(recipe:BowRecipe326):Bow326=>recipe==='make-recurve-bow'?'recurve-bow':recipe==='make-pila'?'pila':'greatbow';
 export const bowRecipeFacts326=(recipe:BowRecipe326):BowFacts326=>BOW_FACTS_326[bowProduct326(recipe)];
 
 /** Impact fields of an arrow: the recurve arrow stabs, the great arrow and
  * the short arrow cut; a bullet adds none. */
-export const arrowHit326=(weaponItem:unknown):{injury?:'cut'|'stab'}=>weaponItem==='recurve-bow'?{injury:'stab'}:weaponItem==='greatbow'?{injury:'cut'}:arrowHit316(weaponItem);
+export const arrowHit326=(weaponItem:unknown):{injury?:'cut'|'stab'}=>weaponItem==='recurve-bow'||weaponItem==='pila'?{injury:'stab'}:weaponItem==='greatbow'?{injury:'cut'}:arrowHit316(weaponItem);
 
 export const BOW_RESEARCH_SCALE_326=1_000_000;
 export interface BowResearchFacts326 {readonly project:BowResearch326;readonly recordKey:'recurveBow'|'greatbow';readonly label:string;readonly points:number;readonly scaledCost:number;readonly parent:BowResearch326|null;readonly techLevel:'Neolithic'|'Medieval'}
@@ -72,4 +75,7 @@ export const bowResearchUnlocked326=(w:ResearchView,project:BowResearch326):bool
 export const recurveBowUnlocked326=(w:ResearchView):boolean=>bowResearchUnlocked326(w,'recurve-bow');
 export const greatbowUnlocked326=(w:ResearchView):boolean=>bowResearchUnlocked326(w,'greatbow');
 /** A bow recipe is unlocked by its own research project. */
-export const bowRecipeUnlocked326=(w:ResearchView,recipe:BowRecipe326):boolean=>bowResearchUnlocked326(w,bowRecipeFacts326(recipe).research);
+export const bowRecipeUnlocked326=(w:ResearchView,recipe:BowRecipe326):boolean=>{
+ const research=bowRecipeFacts326(recipe).research;
+ return research===null?w.schemaVersion>=399:bowResearchUnlocked326(w,research);
+};

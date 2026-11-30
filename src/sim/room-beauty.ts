@@ -35,7 +35,7 @@ export const FLOOR_BEAUTY=Object.freeze({
   // Schema 365: StrawMatting Beauty -1, BurnedStrawMatting -6.
   'straw-matting':STRAW_MATTING_365.beauty,'burned-straw-matting':BURNED_STRAW_MATTING_365.beauty,
 } as const);
-export const FILTH_BEAUTY=Object.freeze({firefoam:-25,slime:-25,dirt:-15,trash:-15,blood:-30,ash:-10,vomit:-40,'corpse-bile':-50,'rock-rubble':-15,'building-rubble':-15,'animal-filth':-15,'amniotic-fluid':-30} as const);
+export const FILTH_BEAUTY=Object.freeze({firefoam:-25,slime:-25,dirt:-15,trash:-15,blood:-30,ash:-10,vomit:-40,'corpse-bile':-50,'rock-rubble':-15,'building-rubble':-15,'animal-filth':-15,'amniotic-fluid':-30,sand:-15} as const);
 export type BeautyBand='hideous'|'ugly'|'neutral'|'pretty'|'beautiful'|'very-beautiful'|'extremely-beautiful'|'unbelievably-beautiful';
 export const BEAUTY_BAND_LABEL:Readonly<Record<BeautyBand,string>>=Object.freeze({
   hideous:'hideuse',ugly:'laide',neutral:'neutre',pretty:'jolie',beautiful:'belle',
@@ -53,7 +53,7 @@ export function floorBeauty(tile:BeautyTile,outdoors=false):number {
 }
 export function filthBeauty(filth:Pick<BeautyFilth,'kind'>,outdoors=false):number {
   if(outdoors&&filth.kind==='rock-rubble')return -4;
-  if(outdoors&&(filth.kind==='dirt'||filth.kind==='trash'))return -1;
+  if(outdoors&&(filth.kind==='dirt'||filth.kind==='trash'||filth.kind==='sand'))return -1;
   return Object.hasOwn(FILTH_BEAUTY,filth.kind)?FILTH_BEAUTY[filth.kind as keyof typeof FILTH_BEAUTY]:0;
 }
 export function groundObjectBeauty(object:BeautyObject):number {return object.visible===false?0:object.beauty??-4;}

@@ -88,7 +88,7 @@ const qualityProfiles326=(r:BowRanged326)=>Object.freeze(Object.fromEntries(WEAP
   range:r.range,warmupCoreTicks:r.warmupCoreTicks,cooldownCoreTicks:r.cooldownCoreTicks,
   projectileTilesPerCoreTick:r.projectileTilesPerCoreTick,stoppingPower:r.stoppingPower,
 })])) as Record<WeaponQuality,RevolverProfile>);
-const recurveBowProfiles=qualityProfiles326(BOW_FACTS_326['recurve-bow'].ranged),greatbowProfiles=qualityProfiles326(BOW_FACTS_326.greatbow.ranged);
+const recurveBowProfiles=qualityProfiles326(BOW_FACTS_326['recurve-bow'].ranged),greatbowProfiles=qualityProfiles326(BOW_FACTS_326.greatbow.ranged),pilaProfiles=qualityProfiles326(BOW_FACTS_326.pila.ranged);
 /** Schema 340 autopistol and machine pistol: same quality factors; the
  * machine pistol carries its Core burst. */
 const qualityProfiles340=(r:BlowbackRanged340)=>Object.freeze(Object.fromEntries(WEAPON_QUALITIES.map((quality,i)=>[quality,Object.freeze({
@@ -104,7 +104,7 @@ const gunProfiles342=Object.freeze(Object.fromEntries(GUNS_ITEMS_342.map(item=>[
 export function rangedWeaponProfile(item:unknown,quality:WeaponQuality):RevolverProfile|undefined {
   if(!isRangedWeaponItem(item))return undefined;
   if(!WEAPON_QUALITIES.includes(quality))throw new RangeError('Invalid weapon quality');
-  return item==='revolver'?profiles[quality]:item==='emp-launcher'?empProfiles[quality]:item==='short-bow'?bowProfiles[quality]:item==='pump-shotgun'?shotgunProfiles[quality]:item==='recurve-bow'?recurveBowProfiles[quality]:item==='greatbow'?greatbowProfiles[quality]:item==='autopistol'?autopistolProfiles[quality]:item==='machine-pistol'?machinePistolProfiles[quality]:isGun342(item)?gunProfiles342[item][quality]:rifleProfiles[quality];
+  return item==='revolver'?profiles[quality]:item==='emp-launcher'?empProfiles[quality]:item==='short-bow'?bowProfiles[quality]:item==='pump-shotgun'?shotgunProfiles[quality]:item==='recurve-bow'?recurveBowProfiles[quality]:item==='greatbow'?greatbowProfiles[quality]:item==='pila'?pilaProfiles[quality]:item==='autopistol'?autopistolProfiles[quality]:item==='machine-pistol'?machinePistolProfiles[quality]:isGun342(item)?gunProfiles342[item][quality]:rifleProfiles[quality];
 }
 export function projectileProfile(item:unknown,quality:WeaponQuality):RevolverProfile|undefined {
   if(item==='mini-turret-gun'||item==='lancer-gun'||item==='pikeman-gun')return quality==='normal'?

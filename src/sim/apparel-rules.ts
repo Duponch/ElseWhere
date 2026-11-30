@@ -31,7 +31,7 @@ export interface ApparelState {
 const familyItems=(family:Exclude<ApparelFamily,'tuque'|'cloth-mask'>)=>Object.freeze(Object.fromEntries(APPAREL_MATERIALS.map(material=>[material,`${material}-${family}`]))) as Readonly<Record<ApparelMaterial,ApparelItem>>;
 const ITEM_BY_FAMILY: Readonly<Record<Exclude<ApparelFamily,'tuque'|'cloth-mask'>, Readonly<Record<ApparelMaterial, ApparelItem>>>> = Object.freeze({
   tribalwear:familyItems('tribalwear'),shirt:familyItems('shirt'),pants:familyItems('pants'),duster:familyItems('duster'),parka:familyItems('parka'),tshirt:familyItems('tshirt'),jacket:familyItems('jacket'),
-  'cowboy-hat':familyItems('cowboy-hat'),'bowler-hat':familyItems('bowler-hat'),
+  'cowboy-hat':familyItems('cowboy-hat'),'bowler-hat':familyItems('bowler-hat'),hood:familyItems('hood'),
 });
 export function apparelItemFor(family:ApparelFamily,material:ApparelMaterial):ApparelItem {
   if(family==='tuque'){

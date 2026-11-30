@@ -57,7 +57,7 @@ export function socialImpact(pawn:Pawn,gearOffset=0):number {
 export function wornSocialImpactOffset353(world:World,pawnId:number):number {
   if(world.schemaVersion<353)return 0;
   let offset=0;
-  for(const pile of wornPiles(world,pawnId)){const family=APPAREL[pile.item as ApparelItem]?.family;if(family==='cowboy-hat'||family==='bowler-hat')offset+=HAT_SOCIAL_IMPACT353[family];}
+  for(const pile of wornPiles(world,pawnId)){const family=APPAREL[pile.item as ApparelItem]?.family;if(family==='cowboy-hat'||family==='bowler-hat'||world.schemaVersion>=399&&family==='hood')offset+=HAT_SOCIAL_IMPACT353[family];}
   return offset;
 }
 /** Stable symmetric affinity; adult ages are not yet modeled (age offset 0).

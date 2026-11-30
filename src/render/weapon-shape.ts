@@ -194,4 +194,4 @@ const spearVisuals272=new Map(SPEAR_ITEMS_272.map(item=>[item,{item,equipment:sp
 // silhouette until a sparse, equipped-only render owner can be added without
 // increasing every pawn geometry/shader with a rarely held weapon.
 const hornVisual382={item:'thrumbo-horn',equipment:3,cargo:71,dye:-5,parts:THRUMBO_HORN_PARTS} as const;
-export const weaponVisual=(item:string|undefined)=>item==='thrumbo-horn'?hornVisual382:isSpearItem272(item)?spearVisuals272.get(item):isLongswordItem270(item)?longswordVisuals270.get(item):isMaceItem269(item)?maceVisuals269.get(item):WEAPON_VISUALS.find(v=>v.item===item);
+export const weaponVisual=(item:string|undefined)=>item==='thrumbo-horn'?hornVisual382:item==='pila'?spearVisuals272.get('wood-spear'):isSpearItem272(item)?spearVisuals272.get(item):isLongswordItem270(item)?longswordVisuals270.get(item):isMaceItem269(item)?maceVisuals269.get(item):WEAPON_VISUALS.find(v=>v.item===item);

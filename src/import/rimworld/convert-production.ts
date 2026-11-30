@@ -48,14 +48,14 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_StoneBlocksMarble:'stone-blocks',Make_StoneBlocksSandstone:'stone-blocks',Make_StoneBlocksSlate:'stone-blocks',
  Make_Apparel_TribalA:'tribalwear',Make_Apparel_BasicShirt:'tshirt',Make_Apparel_CollarShirt:'shirt',Make_Apparel_Pants:'pants',
  Make_Apparel_Duster:'duster',Make_Apparel_Parka:'parka',Make_Apparel_Jacket:'jacket',Make_Apparel_Tuque:'tuque',
- Make_Apparel_CowboyHat:'cowboy-hat',Make_Apparel_BowlerHat:'bowler-hat',Make_Apparel_ClothMask:'cloth-mask',
+ Make_Apparel_CowboyHat:'cowboy-hat',Make_Apparel_BowlerHat:'bowler-hat',Make_Apparel_HatHood:'hood',Make_Apparel_ClothMask:'cloth-mask',
  Make_Apparel_PlateArmor:'make-plate-armor',Make_Apparel_SimpleHelmet:'make-simple-helmet',
  Make_Apparel_AdvancedHelmet:'make-flak-helmet',Make_Apparel_FlakVest:'make-flak-vest',Make_Apparel_FlakPants:'make-flak-pants',
  Make_Apparel_ShieldBelt:'make-shield-belt',
  Make_Apparel_PowerArmor:'make-marine-armor',Make_Apparel_PowerArmorHelmet:'make-marine-helmet',
  Make_Apparel_ArmorRecon:'make-recon-armor',Make_Apparel_ArmorHelmetRecon:'make-recon-helmet',
  Make_MeleeWeapon_Knife:'make-plasteel-knife',Make_MeleeWeapon_Mace:'make-mace',Make_MeleeWeapon_LongSword:'make-longsword',Make_MeleeWeapon_Spear:'make-spear',
- Make_Bow_Short:'make-short-bow',Make_Bow_Recurve:'make-recurve-bow',Make_Bow_Great:'make-greatbow',
+ Make_Bow_Short:'make-short-bow',Make_Bow_Recurve:'make-recurve-bow',Make_Bow_Great:'make-greatbow',Make_Pila:'make-pila',
  Make_Gun_Revolver:'make-revolver',Make_Gun_Autopistol:'make-autopistol',Make_Gun_MachinePistol:'make-machine-pistol',
  Make_Gun_BoltActionRifle:'make-bolt-action-rifle',Make_Gun_PumpShotgun:'make-pump-shotgun',Make_Gun_ChainShotgun:'make-chain-shotgun',
  Make_Gun_HeavySMG:'make-heavy-smg',Make_Gun_LMG:'make-lmg',Make_Gun_AssaultRifle:'make-assault-rifle',Make_Gun_SniperRifle:'make-sniper-rifle',Make_Gun_EmpLauncher:'make-emp-launcher',
@@ -82,7 +82,7 @@ const variableRecipes=new Set<ProductionRecipe>([
  'cook-carnivore-fine-meal-bulk','lavish-meal','cook-lavish-meal-bulk','vegetarian-lavish-meal','cook-vegetarian-lavish-meal-bulk',
  'cook-carnivore-lavish-meal','cook-carnivore-lavish-meal-bulk','cook-survival-meal','stone-blocks',
  'small-sculpture','large-sculpture','chemfuel-from-organics','smelt-slag','smelt-weapon','smelt-apparel','cremate-corpse','burn-apparel',
- 'make-flak-helmet','make-plate-armor','make-simple-helmet','make-plasteel-knife','make-mace','make-longsword','make-spear','make-short-bow','make-recurve-bow','make-greatbow'
+ 'make-flak-helmet','make-plate-armor','make-simple-helmet','make-plasteel-knife','make-mace','make-longsword','make-spear','make-short-bow','make-recurve-bow','make-greatbow','make-pila'
 ]);
 const fixedExtras:Partial<Record<ProductionRecipe,readonly string[]>>={'make-flak-helmet':['component','plasteel']};
 /** Core's Scribe default repeatCount=0. Missing values on the completed

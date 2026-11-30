@@ -158,7 +158,7 @@ const PRODUCTION: Readonly<Record<string, string>> = {
   'stone-blocks': 'crafting.stonecut', 'brew-wort': 'crafting.brew', 'cremate-corpse': 'crafting.cremate', 'burn-apparel': 'crafting.cremate',
   'chemfuel-from-wood': 'crafting.cremate', 'chemfuel-from-organics': 'crafting.cremate', 'smelt-slag': 'crafting.smelt',
   'smelt-apparel': 'crafting.smelt', 'smelt-weapon': 'crafting.smelt', 'small-sculpture': 'crafting.sculpt', 'large-sculpture': 'crafting.sculpt',
-  'make-short-bow': 'crafting.bow', 'make-recurve-bow': 'crafting.bow', 'make-greatbow': 'crafting.bow',
+  'make-short-bow': 'crafting.bow', 'make-recurve-bow': 'crafting.bow', 'make-greatbow': 'crafting.bow', 'make-pila':'crafting.bow',
   'smash-mechanoid': 'crafting.mech', 'shred-mechanoid': 'crafting.mech',
   'make-penoxycyline': 'crafting.drug', 'make-penoxycyline-bulk': 'crafting.drug',
   'make-component': 'crafting.machining', 'make-advanced-component': 'crafting.machining', 'make-recon-armor': 'crafting.machining',

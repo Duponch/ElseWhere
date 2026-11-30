@@ -118,7 +118,7 @@ export function importActorFilthFeet(ctx:ImportContext,owner:{filthFeet?:FilthFe
  const last=text(raw,'lastTerrainFilthDef'),kinds=new Map<FilthKind,number>();
  for(const f of items(raw,'carriedFilth')){
   const source=text(f,'def')??'',kind=Object.hasOwn(FILTH_MAP,source)?FILTH_MAP[source]:undefined,thickness=num(f,'thickness')??1;
-  if(!kind||kind==='rock-rubble'||kind==='building-rubble'||ctx.w.schemaVersion<399&&kind==='amniotic-fluid'||!Number.isSafeInteger(thickness)||thickness<1){
+  if(!kind||kind==='rock-rubble'||kind==='building-rubble'||ctx.w.schemaVersion<399&&(kind==='amniotic-fluid'||kind==='sand')||!Number.isSafeInteger(thickness)||thickness<1){
    ctx.notes.def(family,'Saleté portée : '+source,'dropped',undefined,'Type de saleté porté non représentable.');continue;
   }
   const total=(kinds.get(kind)??0)+thickness;kinds.set(kind,Math.min(5,total));

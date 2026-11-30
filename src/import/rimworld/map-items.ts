@@ -85,7 +85,7 @@ export const ITEM_MAP:Readonly<Record<string,DefMapping<ItemId>>>=items;
  * has its own actual definition, never a replacement by common dirt. */
 export const FILTH_MAP:Readonly<Record<string,FilthKind>>=Object.freeze({
  Filth_Dirt:'dirt',Filth_Trash:'trash',Filth_Blood:'blood',Filth_Ash:'ash',Filth_Vomit:'vomit',Filth_CorpseBile:'corpse-bile',
- Filth_RubbleRock:'rock-rubble',Filth_RubbleBuilding:'building-rubble',Filth_Slime:'slime',Filth_FireFoam:'firefoam',Filth_AnimalFilth:'animal-filth',Filth_AmnioticFluid:'amniotic-fluid',
+ Filth_RubbleRock:'rock-rubble',Filth_RubbleBuilding:'building-rubble',Filth_Slime:'slime',Filth_FireFoam:'firefoam',Filth_AnimalFilth:'animal-filth',Filth_AmnioticFluid:'amniotic-fluid',Filth_Sand:'sand',
 });
 /** Explicit, reviewed item gaps: distinguish absent catalogue entries from
  * the dedicated state/owner paths and unfamiliar historical aliases. */
@@ -134,7 +134,7 @@ export const APPAREL_MAP:Readonly<Record<string,DefMapping<ApparelSpec>>>={
  Apparel_FirefoampopPack:drop('Sac de mousse anti-incendie : absent.'),Apparel_PsychicInsanityLance:drop('Artefact psychique : absent.'),Apparel_PsychicShockLance:drop('Artefact psychique : absent.'),
  Apparel_ShieldBelt:exact({item:'shield-belt'}),Apparel_SmokepopBelt:drop('Ceinture fumigène : absente.'),
  Apparel_WarVeil:drop('Voile de guerre : absent.'),Apparel_WarMask:drop('Masque de guerre : absent.'),Apparel_Gunlink:drop('Gunlink : absent.'),
- Apparel_PowerArmor:exact({item:'marine-armor'}),Apparel_PowerArmorHelmet:exact({item:'marine-helmet'}),Apparel_HatHood:drop('Capuche : absente.'),
+ Apparel_PowerArmor:exact({item:'marine-armor'}),Apparel_PowerArmorHelmet:exact({item:'marine-helmet'}),Apparel_HatHood:exact({family:'hood'}),
  Apparel_PsychicFoilHelmet:drop('Casque anti-psychique : absent.'),Apparel_ArmorMarineGrenadier:drop('Armure de grenadier : absente.'),
 };
 /** Weapons: a fixed item or a metal family. */
@@ -149,7 +149,7 @@ export const WEAPON_MAP:Readonly<Record<string,DefMapping<WeaponSpec>>>={
  MeleeWeapon_Knife:adapt({item:'plasteel-knife'},'Couteau : devient le couteau en plastacier (seul couteau d’Elsewhere).'),
  MeleeWeapon_Club:adapt({family:'mace'},'Massue : devient une masse.'),MeleeWeapon_Ikwa:adapt({family:'spear'},'Ikwa : devient une lance.'),
  MeleeWeapon_Gladius:adapt({family:'longsword'},'Glaive : devient une épée longue.'),MeleeWeapon_Axe:adapt({family:'mace'},'Hache : devient une masse.'),
- MeleeWeapon_BreachAxe:drop('Hache de brèche spécifique : absente.'),Pila:drop('Javelot de lancer : absent.'),
+ MeleeWeapon_BreachAxe:drop('Hache de brèche spécifique : absente.'),Pila:exact({item:'pila'}),
  MeleeWeapon_Warhammer:adapt({family:'mace'},'Marteau de guerre : devient une masse.'),MeleeWeapon_Breadsword:adapt({family:'longsword'},'Épée : devient une épée longue.'),
  Gun_ChargeLance:drop('Lance à charge : arme absente.'),Gun_ChargeRifle:drop('Fusil à charge : arme absente.'),Gun_InfernoCannon:drop('Canon inferno : arme absente.'),
  Gun_Minigun:drop('Minigun : arme absente.'),Gun_IncendiaryLauncher:drop('Lance-flammes incendiaire : arme absente.'),Gun_SmokeLauncher:drop('Lance-fumigènes : absent.'),

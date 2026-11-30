@@ -259,7 +259,7 @@ export function importRwsFilth(ctx:ImportContext):void {
  for(const t of map.things){
   if(t.cls!=='Filth'||!t.pos)continue;
   notes.countBefore('items');const kind=Object.hasOwn(FILTH_MAP,t.def)?FILTH_MAP[t.def]:undefined;
-  if(!kind||w.schemaVersion<399&&kind==='amniotic-fluid'){notes.def('items',t.def,'dropped',undefined,'Type de saleté non représenté dans Elsewhere.',1,'model');continue;}
+  if(!kind||w.schemaVersion<399&&(kind==='amniotic-fluid'||kind==='sand')){notes.def('items',t.def,'dropped',undefined,'Type de saleté non représenté dans Elsewhere.',1,'model');continue;}
   const cell=ctx.coordinates.cell(t.pos),key=`${cell.x}:${cell.z}:${kind}`;
   if(!ctx.inside(cell)||existing.has(key)||!terrainAcceptsFilth256(w.tiles[ctx.index(cell)]!)){notes.def('items',t.def,'dropped',kind,'Trace sur une case non admise par Elsewhere.',1,'model');continue;}
   const d=FILTH_DEFINITIONS[kind],elapsed=Math.max(0,ctx.save.ticksGame-(num(t.node,'growTick')??ctx.save.ticksGame));

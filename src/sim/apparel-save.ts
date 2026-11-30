@@ -35,6 +35,7 @@ const capturedApparelCandidates=(version:number):MaterialPile[]=>{
   return out;
 };
 export function validApparelShape(p:Record<string,unknown>,version:number):boolean {
+  if(version<399&&typeof p.item==='string'&&p.item.endsWith('-hood'))return false;
   if(p.kind!=='apparel')return p.apparel===undefined;
   const a=p.apparel;
   if(version<63||typeof p.item!=='string'||!Object.hasOwn(APPAREL,p.item)||!record(a))return false;

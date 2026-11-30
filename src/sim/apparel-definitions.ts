@@ -15,7 +15,7 @@ export const GARMENT_FAMILIES312 = ['tshirt', 'jacket'] as const;
 export type GarmentFamily312 = typeof GARMENT_FAMILIES312[number];
 export const APPAREL_FAMILIES = ['tribalwear', 'shirt', 'pants', 'duster', 'parka', ...GARMENT_FAMILIES312] as const;
 /** Schema 353: Core Apparel_CowboyHat and Apparel_BowlerHat, Fabric or Leathery. */
-export const HAT_FAMILIES353 = ['cowboy-hat', 'bowler-hat'] as const;
+export const HAT_FAMILIES353 = ['cowboy-hat', 'bowler-hat','hood'] as const;
 export type HatFamily353 = typeof HAT_FAMILIES353[number];
 export type ApparelFamily = typeof APPAREL_FAMILIES[number] | 'tuque' | HatFamily353 | 'cloth-mask';
 
@@ -71,6 +71,7 @@ export const APPAREL_FAMILY_DEFINITIONS: Readonly<Record<ApparelFamily, ApparelF
   // (48 Core ticks) is quantized like the tuque's.
   'cowboy-hat':Object.freeze({label:'Chapeau de cowboy',hitPoints:80,equipTicks:5,coverage:apparelCoverage(['headgear'],['upper-head']),armorFactor:.2,coldFactor:.1,heatFactor:.5}),
   'bowler-hat':Object.freeze({label:'Chapeau melon',hitPoints:80,equipTicks:5,coverage:apparelCoverage(['headgear'],['upper-head']),armorFactor:.2,coldFactor:.1,heatFactor:.4}),
+  hood:Object.freeze({label:'Capuche',hitPoints:80,equipTicks:5,coverage:apparelCoverage(['headgear'],['upper-head']),armorFactor:.2,coldFactor:.1,heatFactor:.25}),
 });
 
 export interface ApparelDefinition {
@@ -114,11 +115,14 @@ export const GARMENT_ITEMS312:readonly GarmentItem312[]=Object.freeze(APPAREL_MA
 export const isGarmentItem312=(value:unknown):value is GarmentItem312=>typeof value==='string'&&(GARMENT_ITEMS312 as readonly string[]).includes(value);
 /** Every material's cowboy and bowler hat (schema 353), in catalogue order. */
 export type HatItem353=`${typeof APPAREL_MATERIALS358[number]}-${HatFamily353}`;
-export const HAT_ITEMS353:readonly HatItem353[]=Object.freeze(APPAREL_MATERIALS358.flatMap(m=>HAT_FAMILIES353.map(f=>`${m}-${f}` as HatItem353)));
+export type HoodItem399=`${ApparelMaterial}-hood`;
+export const HOOD_ITEMS_399=Object.freeze(APPAREL_MATERIALS.map(material=>`${material}-hood` as const));
+export const isHood399=(item:unknown):item is HoodItem399=>typeof item==='string'&&item.endsWith('-hood')&&Object.hasOwn(APPAREL,item);
+export const HAT_ITEMS353:readonly HatItem353[]=Object.freeze(APPAREL_MATERIALS358.flatMap(m=>HAT_FAMILIES353.filter(f=>f!=='hood').map(f=>`${m}-${f}` as HatItem353)));
 const HAT_SET353=new Set<unknown>(HAT_ITEMS353);
 export const isHatItem353=(value:unknown):value is HatItem353=>HAT_SET353.has(value);
 /** Core SocialImpact offsets while worn: cowboy +0.10, bowler +0.15. */
-export const HAT_SOCIAL_IMPACT353:Readonly<Record<HatFamily353,number>>=Object.freeze({'cowboy-hat':.1,'bowler-hat':.15});
+export const HAT_SOCIAL_IMPACT353:Readonly<Record<HatFamily353,number>>=Object.freeze({'cowboy-hat':.1,'bowler-hat':.15,hood:.2});
 export type ApparelItem=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|DevilstrandBaseApparel358|SpecialApparelItem383|'flak-vest'|'flak-helmet'|'recon-helmet'|'shield-belt'|'marine-armor'|'marine-helmet'|'recon-armor'|'flak-pants'|'plasteel-flak-helmet'|SmithingApparel267|ClothMaskItem;
 /** Existing cloth ids stay canonical so old saves and reservations retain identity. */
 export const APPAREL:Readonly<Record<ApparelItem,ApparelDefinition>> = Object.freeze({
@@ -178,6 +182,7 @@ export const APPAREL:Readonly<Record<ApparelItem,ApparelDefinition>> = Object.fr
   // The family is the two-word suffix: split on the material, not the last dash.
   ...Object.fromEntries(CLOTH_MASK_MATERIALS.map(material=>[`${material}-cloth-mask`,textileDefinition('cloth-mask',material)])) as Record<ClothMaskItem,ApparelDefinition>,
   ...Object.fromEntries(HAT_ITEMS353.map(item=>{const family=HAT_FAMILIES353.find(f=>item.endsWith(`-${f}`))!;return [item,textileDefinition(family,item.slice(0,-family.length-1) as ApparelMaterial)];})) as Record<HatItem353,ApparelDefinition>,
+  ...Object.fromEntries(APPAREL_MATERIALS.map(material=>[`${material}-hood`,textileDefinition('hood',material)])) as Record<HoodItem399,ApparelDefinition>,
   // Schema 358: the devilstrand garments of the families listed per material.
   ...Object.fromEntries(DEVILSTRAND_BASE_APPAREL_358.map(item=>[item,textileDefinition(item.slice(12) as ApparelFamily,'devilstrand')])) as Record<DevilstrandBaseApparel358,ApparelDefinition>,
   ...Object.fromEntries(SPECIAL_APPAREL_ITEMS_383.map(item=>{const i=item.indexOf('-');return [item,textileDefinition(item.slice(i+1) as ApparelFamily,item.slice(0,i) as SpecialTextileMaterial383)];})) as Record<SpecialApparelItem383,ApparelDefinition>,
@@ -187,5 +192,6 @@ export const GARMENT_ITEM_DEFINITIONS312=Object.freeze(Object.fromEntries(GARMEN
 type HatItemDefinition353={readonly label:string;readonly kind:'apparel';readonly stackLimit:1;readonly nutrition:0;readonly maxIngest:0;readonly color:number};
 export const CLOTH_MASK_ITEM_DEFINITIONS=Object.freeze(Object.fromEntries(CLOTH_MASK_ITEMS.map(item=>[item,Object.freeze({label:APPAREL[item].label,kind:'apparel' as const,stackLimit:1 as const,nutrition:0 as const,maxIngest:0 as const,color:APPAREL[item].color})]))) as Readonly<Record<ClothMaskItem,HatItemDefinition353>>;
 export const HAT_ITEM_DEFINITIONS353=Object.freeze(Object.fromEntries(HAT_ITEMS353.map(item=>[item,Object.freeze({label:APPAREL[item].label,kind:'apparel' as const,stackLimit:1 as const,nutrition:0 as const,maxIngest:0 as const,color:APPAREL[item].color})]))) as Readonly<Record<HatItem353,HatItemDefinition353>>;
+export const HOOD_ITEM_DEFINITIONS_399=Object.freeze(Object.fromEntries(HOOD_ITEMS_399.map(item=>[item,{label:APPAREL[item].label,kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:APPAREL[item].color}]))) as Readonly<Record<HoodItem399,HatItemDefinition353>>;
 export const DEVILSTRAND_APPAREL_ITEM_DEFINITIONS358=Object.freeze(Object.fromEntries(DEVILSTRAND_BASE_APPAREL_358.map(item=>[item,Object.freeze({label:APPAREL[item].label,kind:'apparel' as const,stackLimit:1 as const,nutrition:0 as const,maxIngest:0 as const,color:APPAREL[item].color})]))) as Readonly<Record<DevilstrandBaseApparel358,DevilstrandItemDefinition358>>;
 export const SPECIAL_APPAREL_ITEM_DEFINITIONS_383=Object.freeze(Object.fromEntries(SPECIAL_APPAREL_ITEMS_383.map(item=>[item,Object.freeze({label:APPAREL[item].label,kind:'apparel' as const,stackLimit:1 as const,nutrition:0 as const,maxIngest:0 as const,color:APPAREL[item].color})]))) as Readonly<Record<SpecialApparelItem383,GarmentItemDefinition312>>;
