@@ -1,8 +1,5 @@
 import {expect,test} from 'vitest';
-import {preparedTreeExpiryCarrier} from './scenarios/tree-expiry-v353';
-import {preparedTreeWrapper} from './scenarios/tree-transfer-v349';
-import {newBreakdownCalendar} from '../src/sim/breakdowns';
-import {createApparelWearCalendar} from '../src/sim/apparel-renewal';
+import {lateTreeExpiryScene,preparedTreeExpiryCarrier} from './scenarios/tree-expiry-v353';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {damagePile} from '../src/sim/thing-damage';
 import {destroyMinifiedTree,replantTreeReason,treeHeldPosition} from '../src/sim/tree-transfer';
@@ -29,28 +26,47 @@ test('V353 actual carried expiry keeps the original, edge and foreign queue, cap
  const foreignSource={id:w.nextId++,kind:'tree' as const,x:2,z:2,amount:46};w.resources=[...w.resources,foreignSource];
  expect(applyCommand(w,{type:'designate',kind:'cut',x:2,z:2}).ok).toBe(true);const foreign=w.jobs.find(j=>j.kind==='cut')!;
  expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:foreign.id,queue:true}).ok).toBe(true);
- applyBulletStagger(w,p,w.tick*10,1);exact(w);const original=structuredClone(source),ids=w.nextId,rng=w.rng,stock=wood(w);
- while(w.tick<pile.plantPack.expiresAt-1)stepWorld(w);const edge=structuredClone(p.motion),skill=structuredClone(p.skills.plants);
+ exact(w);const original=structuredClone(source),ids=w.nextId,stock=wood(w);
+ while(w.tick<pile.plantPack.expiresAt-1)stepWorld(w);
+ applyBulletStagger(w,p,w.tick*10,1);expect(p.motion!.end).toBeGreaterThan(pile.plantPack.expiresAt);
+ const edge=structuredClone(p.motion),skill=structuredClone(p.skills.plants),rng=w.rng;
  stepWorld(w);expect(pile.plantPack.pendingExpiry).toEqual({quantity:23,retryAt:w.tick+20});expect(w.rng).toBe(nextDraw(rng));
  expect(p.motion).toEqual(edge);expect(pile.owner).toEqual({type:'pawn',pawnId:p.id});expect(p.interruptedCargo).toBe(true);expect(p.jobId).toBeNull();expect(p.orders.queue).toEqual([foreign.id]);
  expect(w.jobs.some(j=>j.tree?.resourceId===source.id)).toBe(false);expect(source).toEqual(original);expect(p.skills.plants).toEqual(skill);expect(w.nextId).toBe(ids);expect(wood(w)).toBe(stock);exact(w);
- const copy=deserializeWorld(serializeWorld(w)),fixed=w.rng;
- for(let i=0;i<60;i++){stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);expect(w.rng).toBe(fixed);expect(w.nextId).toBe(ids);expect(wood(w)).toBe(stock);expect(source).toEqual(original);expect(p.skills.plants).toEqual(skill);expect(p.orders.queue).toEqual([foreign.id]);}
+ const text=serializeWorld(w),copy=deserializeWorld(text),reference=deserializeWorld(text);
+ const deferred=reference.piles.find(i=>i.id===pile.id)!.plantPack!.pendingExpiry!;
+ for(let i=0;i<60;i++){
+  // The same world without a retry on this macro-tick models unrelated RNG consumers.
+  deferred.retryAt=reference.tick+2;stepWorld(reference);stepWorld(w);stepWorld(copy);
+  expect(copy).toEqual(w);expect(w.rng).toBe(reference.rng);expect(w.nextId).toBe(ids);expect(wood(w)).toBe(stock);
+  expect(source).toEqual(original);expect(p.skills.plants).toEqual(skill);expect(p.orders.queue).toEqual([foreign.id]);
+ }
  expect(treePackLive(pile,w.tick)).toBe(false);expect(replantTreeReason(w,pile,{x:20,z:20})).toContain('mort');expect(physicalTravelUnitMass(pile,w.schemaVersion)).toBe(150000);
  const before=structuredClone(w);expect(destroyMinifiedTree(w,pile)).toBe(false);expect(w).toEqual(before);
- free(w,1);const fork=deserializeWorld(serializeWorld(w));reach(w,()=>!w.piles.some(i=>i.id===pile.id));reach(fork,()=>!fork.piles.some(i=>i.id===pile.id));expect(fork).toEqual(w);
+ free(w,1);const fork=deserializeWorld(serializeWorld(w)),retryAt=pile.plantPack.pendingExpiry!.retryAt;
+ while(w.tick<retryAt-1){stepWorld(w);stepWorld(fork);}
+ const fixed=w.rng;
+ stepWorld(w);stepWorld(fork);expect(fork).toEqual(w);expect(w.piles.some(i=>i.id===pile.id)).toBe(false);
  expect(wood(w)).toBe(stock-75+23);expect(w.rng).toBe(fixed);expect(p.skills.plants).toEqual(skill);expect(w.resources.some(r=>r.id===source.id)).toBe(false);expect(p.interruptedCargo).toBeUndefined();expect(p.orders.queue).toEqual([foreign.id]);exact(w);
 });
 
 test('V353 legacy100 remains survive complete saturation and later split75+25 without a second draw or quantity cap',()=>{
- const {w,pile,source}=preparedTreeExpiryCarrier();source.amount=200;exact(w);const rng=w.rng,total=wood(w),nextId=w.nextId;
+ const {w,pile,source}=preparedTreeExpiryCarrier();source.amount=200;exact(w);const total=wood(w),nextId=w.nextId;
+ while(w.tick<pile.plantPack.expiresAt-1)stepWorld(w);
+ const rng=w.rng;
  reach(w,()=>!!pile.plantPack.pendingExpiry);expect(pile.plantPack.pendingExpiry!.quantity).toBe(100);expect(w.rng).toBe(nextDraw(rng));expect(w.nextId).toBe(nextId);
- const fixed=w.rng;free(w,2);reach(w,()=>!w.piles.some(i=>i.id===pile.id));
+ free(w,2);
+ const retryAt=pile.plantPack.pendingExpiry!.retryAt;
+ reach(w,()=>w.tick===retryAt-1);
+ const fixed=w.rng;
+ stepWorld(w);expect(w.piles.some(i=>i.id===pile.id)).toBe(false);
  expect(wood(w)).toBe(total-150+100);expect(w.rng).toBe(fixed);expect(w.nextId).toBe(nextId+2);expect(w.piles.filter(i=>i.owner.type==='pawn')).toEqual([]);exact(w);
 });
 
 test('V353 zero-yield death needs no output slot or new ID, and still commits the existing productive rounding draw',()=>{
- const {w,pile,source}=preparedTreeExpiryCarrier();source.amount=1;exact(w);const rng=w.rng,nextId=w.nextId,total=wood(w);
+ const {w,pile,source}=preparedTreeExpiryCarrier();source.amount=1;exact(w);const nextId=w.nextId,total=wood(w);
+ while(w.tick<pile.plantPack.expiresAt-1)stepWorld(w);
+ const rng=w.rng;
  reach(w,()=>!w.piles.some(i=>i.id===pile.id));expect(w.rng).toBe(nextDraw(rng));expect(w.nextId).toBe(nextId);expect(wood(w)).toBe(total);expect(w.jobs.some(j=>j.tree?.resourceId===source.id)).toBe(false);exact(w);
 });
 
@@ -76,8 +92,7 @@ test('V353 cap32768 counts only the wrapper actually retired and keeps all100 un
  const reloaded=deserializeWorld(serializeWorld(w));expect(reloaded.piles).toHaveLength(32768);expect(reloaded.piles.find(i=>i.id===pile.id)).toEqual(pile);expect(reloaded.nextId).toBe(nextId);
 });
 test('V353 prepare-phase deadline suspends this paid replant before work/XP and preserves a real foreign queue at stepWorld',()=>{
- const {w,pile,source}=preparedTreeWrapper(null,1),p=w.pawns[0]!;w.tick=44950;source.amount=46;delete source.damage;
- w.breakdown=newBreakdownCalendar(w.seed,w.tick);w.apparelWear=createApparelWearCalendar(w.tick,(w.seed^w.tick^0x0a77e1)>>>0);p.skills.plants={level:8,xp:0,dailyXp:0,passion:0};refreshStock(w);exact(w);
+ const {w,pile,source}=lateTreeExpiryScene(),p=w.pawns[0]!;exact(w);
  expect(applyCommand(w,{type:'replant-tree',pileId:pile.id,x:14,z:10}).ok).toBe(true);reach(w,()=>pile.owner.type==='pawn',20);
  for(let z=0;z<w.height;z++)for(let x=0;x<w.width;x++)w.piles.push({id:w.nextId++,kind:'wood',item:'wood',quantity:75,owner:{type:'ground',x,z}});refreshStock(w);exact(w);
  const foreignSource={id:w.nextId++,kind:'tree' as const,x:2,z:2,amount:46};w.resources=[...w.resources,foreignSource];

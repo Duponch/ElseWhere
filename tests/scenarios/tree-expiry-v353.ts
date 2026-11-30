@@ -4,15 +4,22 @@ import {newBreakdownCalendar} from '../../src/sim/breakdowns';
 import {createApparelWearCalendar} from '../../src/sim/apparel-renewal';
 import {refreshStock} from '../../src/sim/materials';
 import {validateWorld} from '../../src/sim/serialization';
+import {newCorePathBudget297} from '../../src/sim/core-path-budget-297';
 
 /** Declared late-epoch legacy TreeBase checkpoint. No45k ticks or played
  * extraction are claimed. Pickup, approach and the held edge below are real.
  * The contained original has implicit growth1 and intact HP, yielding23wood. */
-export function preparedTreeExpiryCarrier(){
- const {w,pile,source}=preparedTreeWrapper(null,1),p=w.pawns[0]!,builder=w.pawns[1]!;
- w.tick=44950;source.amount=46;delete source.damage;
+export function lateTreeExpiryScene(){
+ const scene=preparedTreeWrapper(null,1),{w,source}=scene,p=w.pawns[0]!;
+ w.tick=44950;w.corePathBudget297=newCorePathBudget297(w.tick);w.deterioration!.lastTick=w.tick;
+ source.amount=46;delete source.damage;
  w.breakdown=newBreakdownCalendar(w.seed,w.tick);w.apparelWear=createApparelWearCalendar(w.tick,(w.seed^w.tick^0x0a77e1)>>>0);
- builder.priorities.build=1;p.skills.plants={level:8,xp:0,dailyXp:0,passion:0};refreshStock(w);
+ p.skills.plants={level:8,xp:0,dailyXp:0,passion:0};refreshStock(w);
+ return scene;
+}
+export function preparedTreeExpiryCarrier(){
+ const {w,pile,source}=lateTreeExpiryScene(),p=w.pawns[0]!;
+ w.pawns[1]!.priorities.build=1;
  const errors=validateWorld(w);if(errors.length)throw Error('Invalid declared expiry scene: '+errors.join(' '));
  const order=applyCommand(w,{type:'replant-tree',pileId:pile.id,x:30,z:30});if(!order.ok)throw Error(order.reason);
  for(let n=0;n<42&&(w.tick<44980||pile.owner.type!=='pawn'||!p.motion||p.motion.end<=w.tick);n++)stepWorld(w);
