@@ -7,6 +7,7 @@ import { blockedCells } from '../src/sim/pathfinding.ts';
 import { deserializeWorld, serializeWorld, validateWorld } from '../src/sim/serialization.ts';
 import { initialGrave } from '../src/sim/burial.ts';
 import { funeralFixture } from './scenarios/hygiene-ui.ts';
+import { initializeDeclaredFixtureTick297 } from './scenarios/initial-core-clock-v492';
 import type { Pawn, World } from '../src/sim/types.ts';
 
 function checkReservations(w: World): void {
@@ -21,7 +22,8 @@ function plan(w: World, p: Pawn): void {
   checkReservations(w); // Observe admission before end-of-tick reconciliation.
 }
 function queuedCooking() {
-  const w = createWorld(42, 32, 32); w.tick = 2000;
+  const w = createWorld(42, 32, 32); initializeDeclaredFixtureTick297(w, 2000);
+  w.deterioration!.lastTick=w.tick;if(w.fires)w.fires.clockCore=w.tick*10;
   w.tiles = w.tiles.map(() => ({terrain:'grass'}));
   w.resources = []; w.jobs = []; w.piles = []; w.stockpiles = []; w.structures = []; w.pawns = w.pawns.slice(0,2);
   w.pawns.forEach((p,i) => {
