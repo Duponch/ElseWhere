@@ -96,11 +96,15 @@ describe('native inspector restores real animal rescue and egg permissions', () 
     expect(ui.actions.command).toHaveBeenCalledExactlyOnceWith({ type: 'order-animal-rescue', pawnId: f.doctorId, animalId: f.animalId });
   });
 
-  it('rechecks veterinary permission before using a captured rescue choice', async () => {
+  it('refuses a stale rescue choice atomically through the native command owner', async () => {
     const f = rescueFixture(), ui = inspector(f.world, { selectedAnimalId: f.animalId });
     const chooser = ui.page.actions!.find(control => control.id === 'animal-rescue-select')!.select!;
-    f.animal.domestic!.care = 'none'; await chooser.onChange(`animal-rescue-${f.doctorId}`);
-    expect(ui.actions.command).not.toHaveBeenCalled(); expect(f.doctor.animalRescue).toBeUndefined();
+    f.animal.domestic!.care = 'none';
+    const before = structuredClone(f.world);
+    await chooser.onChange(`animal-rescue-${f.doctorId}`);
+    expect(ui.actions.command).toHaveBeenCalledExactlyOnceWith({type:'order-animal-rescue',pawnId:f.doctorId,animalId:f.animalId});
+    await expect(vi.mocked(ui.actions.command).mock.results[0]!.value).resolves.toMatchObject({ok:false});
+    expect(f.world).toEqual(before);expect(f.doctor.animalRescue).toBeUndefined();
     expect(ui.page.rows.find(row => row.id === 'inspector-feedback')!.label).toContain('désactivés');
   });
 
