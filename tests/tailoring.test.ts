@@ -1,5 +1,6 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { stripV120 } from './scenarios/strip-v120';
+import {initializeDeclaredFixtureTick297} from './scenarios/initial-core-clock-v492.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
+import {createDeteriorationState} from '../src/sim/deterioration-content.ts';
 import { expect,test } from 'vitest';
 import { applyCommand,createWorld,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
 import { addGroundMaterial,refreshStock } from '../src/sim/materials';
@@ -11,7 +12,8 @@ import { APPAREL,armorPiece,newApparelState,conflictsWith } from '../src/sim/app
 import type { Command,World } from '../src/sim/types';
 
 function camp(count=1):World {
-  const w=createWorld(42,16,16);w.resources=[];w.piles=[];w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.pawns=w.pawns.slice(0,count);w.tick=2000;
+  const w=createWorld(42,16,16);w.resources=[];w.piles=[];w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.pawns=w.pawns.slice(0,count);
+  initializeDeclaredFixtureTick297(w,2000);w.deterioration=createDeteriorationState(w.seed,w.tick);
   for(const [i,p] of w.pawns.entries()){
     Object.assign(p,{x:4+i,z:4,hunger:100,rest:100});p.schedule.fill('work');
     p.priorities={handle:0,clean:0,firefight:0,warden:0,basic:3,hunt:0,research:0,patient:0,bedrest:0,doctor:0,gather:0,build:0,mine:0,grow:0,haul:0,cook:0,art:0,craft:i?0:1};
@@ -64,7 +66,11 @@ test('unfinished identity survives removal of the spot, hauling, new bill adopti
 });
 
 test('strict V71 migration and V72 continuation reject future fields, corrupt work and mismatched authors',()=>{
-  const w=camp();delete w.pawns[0]!.skills.crafting;const old=stripV120(JSON.parse(serializeWorld(w)));(old.schemaVersion=71,withoutResearch(old));expect(deserializeWorld(JSON.stringify(old))).toEqual(stripV120(withMigratedResearch(w)));
+  const w=camp();
+  // Save emitted by schema 71 (853e1f13), immediately before tailoring.
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-tailoring-71.json.gz',import.meta.url));
+  const old=JSON.parse(legacy);
+  expect(old.schemaVersion).toBe(71);expect(deserializeWorld(legacy)).toEqual(numberOnlyWorld(old));
   for(const mutate of [(s:World)=>{s.tailoring={completed:0,cancelled:0,lostCloth:0};},(s:World)=>{s.pawns[0]!.skills.crafting={level:1,xp:0,dailyXp:0,passion:0};},(s:World)=>{s.structures.push({id:s.nextId++,kind:'crafting-spot',x:8,z:8,orientation:0,footprint:'standard',bills:[]});}]){
     const bad=structuredClone(old);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
   }
@@ -90,8 +96,10 @@ test('forced queue reserves all sixty cloth; bound queued resumes retain author;
   const w=camp(),{s}=setup(w,59),p=w.pawns[0]!;stepWorld(w,40);expect(p.cooking).toBeNull();expect(unfinished(w)).toBeUndefined();
   addGroundMaterial(w,'textile',1,{x:2,z:4},'cloth');
   command(w,{type:'order-cook',pawnId:p.id,structureId:s.id,queue:true});expect(validateWorld(w)).toEqual([]);
+  until(w,()=>p.cooking?.ingredients.reduce((n,i)=>n+i.quantity,0)===60);
   const saved=serializeWorld(w);expect(deserializeWorld(saved)).toEqual(w);
-  const bad=JSON.parse(saved) as World;bad.piles.find(i=>i.item==='cloth')!.quantity=10;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
+  const bad=JSON.parse(saved) as World,ingredient=p.cooking!.ingredients[0]!;
+  bad.piles.find(i=>i.id===ingredient.pileId)!.quantity=10;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
   until(w,()=>!!unfinished(w));const item=unfinished(w)!;
   command(w,{type:'clear-orders',pawnId:p.id});
   command(w,{type:'order-cook',pawnId:p.id,structureId:s.id,queue:true});expect(validateWorld(w)).toEqual([]);
