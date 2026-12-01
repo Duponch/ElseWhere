@@ -30,7 +30,9 @@ test('the actual two fixed starter garments resolve distinct materials, layers, 
 });
 test('future items, storage permissions, masses and apparel states remain unavailable before256',()=>{
  for(const item of ['flak-pants','plasteel-flak-helmet'] as const){
-  expect(validApparelShape(garment(item) as unknown as Record<string,unknown>,255)).toBe(false);expect(validApparelShape(garment(item) as unknown as Record<string,unknown>,256)).toBe(true);
+  const historical={...garment(item),apparel:newApparelState(item,undefined,256)};
+  expect(validApparelShape(historical,255)).toBe(false);expect(validApparelShape(historical,256)).toBe(true);
+  expect(validApparelShape({...historical,apparel:{...historical.apparel,corpseWear284:false}},256)).toBe(false);
   expect(validStorageItems({[item]:false},255)).toBe(false);expect(validStorageItems({[item]:true},256)).toBe(true);expect(commercialItemMassGrams(item,255)).toBeUndefined();expect(pileMaxHp(garment(item),255)).toBe(0);
  }
  const old=createDefaultApparelPolicyRegistry();expect(old.apparelPolicies.every(p=>!p.allowedItems.includes('flak-pants')&&!p.allowedItems.includes('plasteel-flak-helmet'))).toBe(true);
