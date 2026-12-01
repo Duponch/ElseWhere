@@ -21,6 +21,8 @@ function reload(w:World){const text=serializeWorld(w),copy=deserializeWorld(text
 function prepared(item:ProstheticItem273='prosthetic-leg',wood=false){
  const f=surgeryCamp(),w=f.world,d=w.pawns.find(p=>p.id===f.doctorId)!,p=w.pawns.find(p=>p.id===f.patientId)!;
  p.health=createMedicalRecord(w.tick);d.skills.medicine.level=20;
+ // This camp's actual current turn sequence succeeds with seed 1.
+ w.rng=1;
  const part=item==='prosthetic-arm'?'left-shoulder' as const:'left-leg' as const;
  if(wood){p.health.missing=[{part:'left-leg',bornAt:w.tick,tended:true}];expect(installWoodenPart(p.health,'left-leg','peg-leg')).toBe(true);}
  addMaterial(w,'prosthesis',1,{type:'ground',x:13,z:5},item);refreshStock(w);
@@ -80,7 +82,7 @@ test.each(['prosthetic-arm','prosthetic-leg'] as const)('%s explicit removal on 
 });
 
 test('failed industrial replacement consumes the final physical inputs before the result and returns no displaced prosthesis',()=>{
- const f=prepared('prosthetic-leg',true),{w,d,p}=f;w.rng=1;d.skills.medicine.level=4; // Prepared before all played clinical draws.
+ const f=prepared('prosthetic-leg',true),{w,d,p}=f;w.rng=2;d.skills.medicine.level=4; // Prepared before all played clinical draws.
  start(f);until(w,()=>d.surgery?.phase==='work');expect(units(w,f.item)).toBe(1);expect(units(w,'medicine')).toBe(2);
  const copy=reload(w),at=w.tick;until(w,()=>d.surgery===undefined);stepWorld(copy,w.tick-at);expect(serializeWorld(copy)).toBe(serializeWorld(w));
  expect(w.events.some(e=>e.message.includes('prothèse')&&e.message.includes('échoué'))).toBe(true);
