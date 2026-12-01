@@ -1,8 +1,9 @@
 import type { BodyPartId } from './body-definition.ts';
 
-/** Shared disease immunity is separate from each local infected body part. */
+/** Shared disease immunity is separate from each infection's Hediff. An
+ * explicitly systemic infection has no body part and cannot be amputated. */
 export interface Infection {
-  id:number; part:BodyPartId; bornAt:number;
+  id:number; part:BodyPartId|null; bornAt:number;
   /** INFECTION_UNIT = severity 1. Integer nanounits, never anatomical HP. */
   severity:number;
   /** Stable millionths, 800_000..1_200_000; no world RNG during evolution. */

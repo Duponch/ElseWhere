@@ -42,7 +42,7 @@ test('all four therapeutic limbs remove exactly one subtree and keep blood, outs
     const expected=structuredClone(record);
     expected.injuries=expected.injuries.filter(injury=>!members.includes(injury.part));
     expected.missing=expected.missing.filter(missing=>!members.includes(missing.part));expected.missing.push({part,bornAt:1000});
-    expected.infections!.cases=expected.infections!.cases.filter(condition=>!members.includes(condition.part));
+    expected.infections!.cases=expected.infections!.cases.filter(condition=>condition.part===null||!members.includes(condition.part));
     expect(amputateSurgicalLimb(record,part)).toBe(true);expect(record).toEqual(expected);expect(valid(record)).toBeNull();
     for(const id of members)expect(partMissing(record,id),id).toBe(true);
     expect(partMissing(record,opposite)).toBe(false);expect(record.nextInjuryId).toBe(9);expect(record.infections!.nextId).toBe(7);

@@ -38,7 +38,7 @@ export function validArtificialParts(record:MedicalRecord,version:number,human=t
       ||isWithinPart(part.part,other.part,HUMAN_MODEL)||isWithinPart(other.part,part.part,HUMAN_MODEL)))
       ||record.missing.some(m=>isWithinPart(part.part,m.part,HUMAN_MODEL))
       ||record.injuries.some(i=>i.part===part.part?Object.hasOwn(i,'scar')||Object.hasOwn(i,'infection'):isWithinPart(i.part,part.part,HUMAN_MODEL))
-      ||record.infections?.cases.some(i=>!object(i)||!modelHasPart(HUMAN_MODEL,i.part)||isWithinPart(i.part,part.part,HUMAN_MODEL)))return false;
+      ||record.infections?.cases.some(i=>!object(i)||i.part!==null&&(!modelHasPart(HUMAN_MODEL,i.part)||isWithinPart(i.part,part.part,HUMAN_MODEL))))return false;
     for(const child of HUMAN_MODEL.parts.filter(p=>p.parent===part.part)){
       const marker=record.missing.find(m=>m.part===child.id);
       if(!marker||marker.nonFresh!==true||marker.bornAt!==part.installedAt||Object.hasOwn(marker,'tended'))return false;

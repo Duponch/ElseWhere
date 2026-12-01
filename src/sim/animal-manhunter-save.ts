@@ -35,11 +35,12 @@ export function validAnimalManhunter(w:BoundaryWorld,version:number,a:WildAnimal
   const core=isCorePhysicalSchema297(version)?validationCore297(version,w.tick,coreNow297):w.tick*10;if(isCorePhysicalSchema297(version)&&!Number.isSafeInteger(core))return false;
   if(!validDoorStrike(w,version,a,coreNow297)||!validPermanentManhunter261(a,version))return false;
   const m:unknown=a.manhunter;if(m===undefined)return true;
-  if(version<183||!object(m)||!keys(m,[...version>=417?['psychic417']:[],'startedAtCore','rng','zeroRestTicks','exhausted','targetId','door',...((version===261||(Number(version)===262||isSchema263OrLater(Number(version))))?['permanent261']:[])])
+  if(version<183||!object(m)||!keys(m,[...version>=417?['psychic417','medical417']:[],'startedAtCore','rng','zeroRestTicks','exhausted','targetId','door',...((version===261||(Number(version)===262||isSchema263OrLater(Number(version))))?['permanent261']:[])])
     ||!int(m.startedAtCore,0,core)||!int(m.rng,1,0xffffffff)
     ||!int(m.zeroRestTicks,0,core-m.startedAtCore+150)||m.zeroRestTicks%150!==0
     ||Object.hasOwn(m,'psychic417')&&(m.psychic417!==true||m.permanent261||m.exhausted||m.zeroRestTicks!==0||core-m.startedAtCore>=60000)
-    ||a.domestic&&!m.psychic417||a.meal||a.predation||a.exiting||a.flee||a.threat||a.retaliation||a.mating||a.taming&&Number(version)<348
+    ||Object.hasOwn(m,'medical417')&&(m.medical417!==true||m.psychic417||m.permanent261)
+    ||a.domestic&&!m.psychic417&&!m.medical417||a.meal||a.predation||a.exiting||a.flee||a.threat||a.retaliation||a.mating||a.taming&&Number(version)<348
     ||!['idle','moving','sleeping',...(m.permanent261?['downed']:[])].includes(a.state))return false;
   if(m.exhausted!==undefined&&(m.exhausted!==true||m.zeroRestTicks<=1000||a.rest>=.0001||a.path.length||m.targetId!==undefined||m.door!==undefined))return false;
   if(m.targetId!==undefined&&(!int(m.targetId,1,w.nextId-1)||!w.pawns.some(p=>p.id===m.targetId)&&!w.raids?.departed.some(p=>p.pawnId===m.targetId)&&!(m.psychic417&&(w.wildlife?.animals.some(p=>p.id===m.targetId)||w.mechanoids?.some(p=>p.id===m.targetId)))&&!(m.permanent261&&((w.wildlife?.animals??[]).some(a=>a.id===m.targetId)||(w.mechanoids??[]).some(a=>a.id===m.targetId)||w.piles.some(p=>p.kind==='corpse'&&p.id===m.targetId)))))return false;

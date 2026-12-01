@@ -41,7 +41,7 @@ function burnBrain417(w:World,record:MedicalRecord):void {
 export function applyPsychicLance417(w:World,target:LivingTarget,shock:boolean):void {
   const core=effectiveCore297(w),duration=PSYCHIC_SHOCK_CORE_416/10;
   if(isAnimalTarget(target)){
-    if(!shock)startAnimalManhunter(w,target,core,false,true,true);
+    if(!shock)startAnimalManhunter(w,target,core,false,true,'psychic');
     const health=target.health??=createAnimalMedicalRecord256(w,target,w.tick);
     if(shock)health.psychicShockUntil416=health.tick+duration;
     burnBrain417(w,health);reconcileAnimalHealth(w,target);

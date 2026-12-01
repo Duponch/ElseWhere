@@ -22,14 +22,17 @@ export function validInfections(record:MedicalRecord,model:BodyModel,allowed:boo
   }
   const state:unknown=record.infections;if(state===undefined)return true;
   if(!allowed||!object(state)||!keys(state,['nextId','cases','immunity'])||!integer(state.nextId,2)
-    ||!integer(state.immunity,0,1_000_000_000)||!Array.isArray(state.cases)||state.cases.length>model.parts.length)return false;
-  const parts=new Set<string>();let previousId=0,previousBorn=0;
+    ||!integer(state.immunity,0,1_000_000_000)||!Array.isArray(state.cases)||state.cases.length>model.parts.length+Number(version>=417))return false;
+  const parts=new Set<string|null>();let previousId=0,previousBorn=0;
   for(const c of state.cases){
     if(!object(c)||!keys(c,['id','part','bornAt','severity','luck','tend'])||!integer(c.id,previousId+1,state.nextId-1)
-      ||!integer(c.bornAt,previousBorn,record.tick)||!modelHasPart(model,c.part)||model.byId[c.part].conceptual||injuryPartRules(model)[c.part].solid
-      ||parts.has(c.part)||record.missing.some(m=>isWithinPart(c.part as typeof m.part,m.part,model))
-      ||!integer(c.severity,1,1_000_000_000)||!integer(c.luck,800_000,1_200_000))return false;
-    previousId=c.id;previousBorn=c.bornAt;parts.add(c.part);
+      ||!integer(c.bornAt,previousBorn,record.tick)||!integer(c.severity,1,1_000_000_000)||!integer(c.luck,800_000,1_200_000))return false;
+    const part=c.part;
+    if(part===null){if(version<417)return false;}
+    else if(!modelHasPart(model,part)||model.byId[part].conceptual||injuryPartRules(model)[part].solid||
+      record.missing.some(m=>isWithinPart(part,m.part,model)))return false;
+    if(parts.has(part))return false;
+    previousId=c.id;previousBorn=c.bornAt;parts.add(part);
     if(c.tend!==undefined&&(!object(c.tend)||!keys(c.tend,['quality','expiresAtCore'])||!integer(c.tend.quality,0,1300)
       ||!integer(c.tend.expiresAtCore,c.bornAt*10+37500,now+44999)))return false;
   }

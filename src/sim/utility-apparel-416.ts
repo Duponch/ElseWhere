@@ -3,6 +3,8 @@ import {combatCell297,combatTarget,isPawnTarget,type LivingTarget} from './comba
 import {structureById} from './structure-navigation.ts';
 import {isGunTurret406} from './autocannon-406.ts';
 import {advanceReload417,reserveReload417,validReload417,type UtilityReload417} from './utility-reload-417.ts';
+import {advanceResurrection417,reserveResurrection417,validResurrectionJob417,type ResurrectionJob417} from './resurrection-job-417.ts';
+import {RESURRECTION_SERUM_417} from './resurrection-content-417.ts';
 import {factionsHostile,isColonist} from './affiliation.ts';
 import {blindSmokeOnLine402,saturateBlindSmoke402} from './blind-smoke-402.ts';
 import {captureBombCells} from './bomb-cells.ts';
@@ -15,6 +17,7 @@ import {applyFirefoamActor290} from './firefoam-actor-290.ts';
 import {extinguishFire} from './fire.ts';
 import {firePosition} from './fire-rules.ts';
 import {healthRandom,injurePawn,reconcilePawnHealth} from './health.ts';
+import {interruptWork} from './interrupted-cargo.ts';
 import {createMedicalRecord} from './injury-state.ts';
 import {HP_UNIT} from './injury-rules.ts';
 import {pileCell,refreshStock,reservedSourcesByPile} from './materials.ts';
@@ -40,6 +43,7 @@ export type UtilityApparelCommand416=
   |{type:'utility-cancel';pawnId:number};
 export type UtilityApparelJob416=
   |UtilityReload417
+  |ResurrectionJob417
   |{kind:'lance';itemId:number;targetId:number;endCore:number}
   |{kind:'reload';itemId:number;fuelId:number;contact:Cell;endCore?:number};
 
@@ -57,6 +61,10 @@ export function stopUtilityApparel416(p:Pawn):void {
   delete p.utilityApparelJob416;
   p.path=[];
   if(p.state==='working'||p.state==='moving')p.state='idle';
+}
+export function cancelUtilityApparel417(w:World,p:Pawn):void {
+  if(p.utilityApparelJob416?.kind==='resurrect-417')interruptWork(w,p,true);
+  else stopUtilityApparel416(p);
 }
 
 function spendCharge(w:World,pile:MaterialPile):void {
@@ -188,26 +196,32 @@ function reserveReload(w:World,p:Pawn,pile:MaterialPile,item:Extract<UtilityAppa
 export function applyUtilityApparel416(w:World,c:UtilityApparelCommand416):CommandResult {
   const p=w.pawns.find(pawn=>pawn.id===c.pawnId);
   if(w.schemaVersion<416||!p||!isColonist(p))return fail('Colon indisponible.');
-  if(c.type==='utility-cancel'){stopUtilityApparel416(p);return {ok:true};}
+  if(c.type==='utility-cancel'){cancelUtilityApparel417(w,p);return {ok:true};}
   if(!capable(p)||carrierOf(w,p.id))return fail('Ce colon ne peut pas employer son équipement.');
-  const pile=worn(w,p,c.itemId);
-  if(!pile)return fail('Le colon ne porte plus cet équipement.');
-  const item=pile.item as UtilityApparel416,charges=pile.apparel!.charges416!;
-  if(c.type==='utility-use'&&isPackApparel416(item)){
-    if(!charges||item==='smokepop-belt'&&!p.draft)return fail('La charge ou la mobilisation manque.');
-    burst(w,p,pile);return {ok:true};
-  }
   let task:UtilityApparelJob416|undefined;
-  if(c.type==='utility-reload'){
-    if(!isPackApparel416(item)||charges>=UTILITY_APPAREL_416[item].charges)return fail('Cet équipement ne se recharge pas ou est plein.');
-    task=w.schemaVersion>=417?reserveReload417(w,p,pile.id,item):reserveReload(w,p,pile,item);
-    if(!task)return fail('Pas assez de chimiocarburant accessible.');
+  if(c.type==='utility-use'&&pileById(w,c.itemId)?.item===RESURRECTION_SERUM_417){
+    if(Number.isSafeInteger(c.targetId))task=reserveResurrection417(w,p,c.itemId,c.targetId!);
+    if(!task)return fail('Il faut un corps organique accessible qui ne soit pas desséché.');
   }else{
-    if(!p.draft||!charges||violentWorkRefusal(p)||!Number.isSafeInteger(c.targetId)||!lanceTarget(w,p,c.targetId!))return fail('Cible psychique hors de portée, cachée ou immunisée.');
-    task={kind:'lance',itemId:pile.id,targetId:c.targetId!,endCore:effectiveCore297(w)+LANCE_WARMUP_CORE_416};
+    const pile=worn(w,p,c.itemId);
+    if(!pile)return fail('Le colon ne porte plus cet équipement.');
+    const item=pile.item as UtilityApparel416,charges=pile.apparel!.charges416!;
+    if(c.type==='utility-use'&&isPackApparel416(item)){
+      if(!charges||item==='smokepop-belt'&&!p.draft)return fail('La charge ou la mobilisation manque.');
+      burst(w,p,pile);return {ok:true};
+    }
+    if(c.type==='utility-reload'){
+      if(!isPackApparel416(item)||charges>=UTILITY_APPAREL_416[item].charges)return fail('Cet équipement ne se recharge pas ou est plein.');
+      task=w.schemaVersion>=417?reserveReload417(w,p,pile.id,item):reserveReload(w,p,pile,item);
+      if(!task)return fail('Pas assez de chimiocarburant accessible.');
+    }else{
+      if(!p.draft||!charges||violentWorkRefusal(p)||!Number.isSafeInteger(c.targetId)||!lanceTarget(w,p,c.targetId!))return fail('Cible psychique hors de portée, cachée ou immunisée.');
+      task={kind:'lance',itemId:pile.id,targetId:c.targetId!,endCore:effectiveCore297(w)+LANCE_WARMUP_CORE_416};
+    }
   }
   const drops=planPawnDrops(w,new Set([p.id]));
   if(!drops||!releaseWork(w,p,drops))return fail('Le colon ne peut pas libérer son activité.');
+  if(task.kind==='resurrect-417')delete markPileContentWrite379(pileById(w,task.itemId)!).forbidden;
   clearQueuedOrders(w,p);cancelShooting(p);cancelMelee(p);
   if(p.draft){p.draft.target=null;p.draft.queue=[];p.draft.lastActiveTick=w.tick;}
   p.path=[];p.utilityApparelJob416=task;p.state=task.kind==='lance'?'working':'moving';
@@ -217,6 +231,14 @@ export function applyUtilityApparel416(w:World,c:UtilityApparelCommand416):Comma
 export function processUtilityApparel416(w:World,p:Pawn,context:NeedContext):boolean {
   const task=p.utilityApparelJob416;
   if(!task)return false;
+  if(task.kind==='resurrect-417'){
+    const state=capable(p)?advanceResurrection417(w,p,task,context):'stop';
+    if(state==='stop'){cancelUtilityApparel417(w,p);return false;}
+    if(state==='done'){stopUtilityApparel416(p);return true;}
+    if(p.draft)p.draft.lastActiveTick=w.tick;
+    p.state=state;
+    return true;
+  }
   const pile=worn(w,p,task.itemId);
   if(!pile||!capable(p)){stopUtilityApparel416(p);return false;}
   const item=pile.item as UtilityApparel416,core=effectiveCore297(w);
@@ -259,12 +281,19 @@ export function processUtilityApparel416(w:World,p:Pawn,context:NeedContext):boo
 
 export function validUtilityApparelJobs416(w:World,version:number):boolean {
   const fuelIds=new Set<number>(),core=w.tick*10;
+  let resurrectionClaims:Set<number>|undefined;
   for(const p of w.pawns){
     if(!Object.hasOwn(p,'utilityApparelJob416'))continue;
     const task=p.utilityApparelJob416;
     if(version<416||!task||!isColonist(p)||!capable(p)||!Number.isSafeInteger(task.itemId)||
       p.state!=='moving'&&p.state!=='working'||p.orders.active!==null||p.orders.queue.length||
       p.draft&&(p.draft.target!==null||p.draft.queue.length)||p.shooting||p.melee)return false;
+    if(task.kind==='resurrect-417'){
+      resurrectionClaims??=new Set();
+      if(resurrectionClaims.has(task.corpseId)||resurrectionClaims.has(task.itemId)||!validResurrectionJob417(w,p,version,task,core))return false;
+      resurrectionClaims.add(task.corpseId);resurrectionClaims.add(task.itemId);
+      continue;
+    }
     const item=worn(w,p,task.itemId);
     if(!item||!isUtilityApparel416(item.item))return false;
     const end=task.endCore;

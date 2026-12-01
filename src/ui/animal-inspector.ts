@@ -149,7 +149,7 @@ export function animalInspectorView(world: World, animalId: number): AnimalInspe
   const model = animalBodyModel(animal.species,animal.ageTicks,animal.growthTracker?.value), capacities = animalBody(animal).capacities;
   const injuries = health?.injuries.map(injury => `${model.byId[injury.part].label} : ${injury.scar?.pain !== undefined ? 'Cicatrice' : INJURY_RULES[injury.kind].label}, −${(injury.severity / HP_UNIT).toFixed(2)} PV${injury.tended !== undefined ? ` (traitée, qualité ${Math.round(injury.tended / 10)} %)` : ''}`) ?? [];
   const missing = health?.missing.map(part => `${model.byId[part.part].label} : partie perdue${part.tended ? ' (plaie traitée)' : ''}`) ?? [];
-  const cases = health?.infections?.cases.map(infection => `${model.byId[infection.part].label} : infection ${infectionLabel[infectionStage(infection.severity)]}, ${(infection.severity * 100 / INFECTION_UNIT).toFixed(1)} %`) ?? [];
+  const cases = health?.infections?.cases.map(infection => `${infection.part===null?'Corps entier':model.byId[infection.part].label} : infection ${infectionLabel[infectionStage(infection.severity)]}, ${(infection.severity * 100 / INFECTION_UNIT).toFixed(1)} %`) ?? [];
   const condition = health?.death ? ['Mort · lésions conservées'] : !health ? ['Aucune lésion'] : [
     `${animal.state === 'downed' ? 'À terre · ' : ''}Douleur ${percent(medicalPain(health))} · Sang perdu ${(health.bloodLoss * 100 / BLOOD_UNIT).toFixed(1)} % · Saignement ${(medicalBleed(health) * 100).toFixed(1)} %/jour`,
   ];

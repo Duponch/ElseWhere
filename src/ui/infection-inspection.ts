@@ -37,7 +37,7 @@ export function updateInfectionInspection(parent:Element,record:MedicalRecord|un
     const remaining=Math.max(0,(infection.tend?.expiresAtCore??0)-record!.tick*10),stage=infectionStage(infection.severity);
     const treatment=remaining>0?`Soin actif ${((infection.tend?.quality??0)/10).toFixed(1)} %, effet restant ${hours(remaining)}.`:'Aucun soin actif.';
     const next=record!.death?'Dossier arrêté au décès.':immune?'Aucun nouveau soin nécessaire après immunité.':infectionTendable(record!,infection)?'Nouveau soin possible maintenant.':`Renouvellement dans ${hours(Math.max(1,infectionNextTendCore(infection)-record!.tick*10))}.`;
-    row.textContent=`${BODY_PARTS[infection.part].label} : infection ${labels[stage].toLocaleLowerCase('fr-FR')} · gravité ${infectionPercent(infection.severity)}. ${treatment} ${next}`;
+    row.textContent=`${infection.part===null?'Corps entier':BODY_PARTS[infection.part].label} : infection ${labels[stage].toLocaleLowerCase('fr-FR')} · gravité ${infectionPercent(infection.severity)}. ${treatment} ${next}`;
     row.dataset.severity=String(infection.severity);row.dataset.stage=stage;
   }
   section.querySelector('[data-health="infection-hint"]')!.textContent=record!.death?'':state!.cases.length

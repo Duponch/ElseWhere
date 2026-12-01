@@ -37,7 +37,7 @@ const items:Record<string,Item>={
  ThrumboHorn:i('thrumbo-horn'),ElephantTusk:i('elephant-tusk'),InsectJellyBottle:ix('Absent.'),
  Novel:i('novel'),TextBook:i('textbook'),Textbook:i('textbook'),Schematic:i('schematic'),
 
- MechSerumHealer:i('healer-mech-serum'),MechSerumResurrector:ix('Sérum de résurrection : absent.'),
+ MechSerumHealer:i('healer-mech-serum'),MechSerumResurrector:i('resurrector-mech-serum'),
  TechprofSubpersonaCore:i('techprof-subpersona-core'),
  ActiveDropPodMechanoid:ix('Capsule mécanoïde active : propriétaire de livraison non représenté.'),
  Skull:i('skull'),TornadoGenerator:ix('Générateur de tornade : absent.'),

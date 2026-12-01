@@ -42,7 +42,9 @@ import {isAnimalSpecies256} from './animal-core-v256.ts';
 import {initializeAnimalEggLayer256,reconcileAnimalEggLay256,advanceEggLayers256,beginAnimalEggLay256,processAnimalEggLay256} from './animal-egg-local-v256.ts';
 import {isWetTerrain} from './shallow-water.ts';
 import { processBurningAnimal } from './firefighting-animals.ts';
-import { advanceAnimalManhunter,processAnimalManhunter } from './animal-manhunter.ts';
+import { advanceAnimalManhunter,processAnimalManhunter,startAnimalManhunter } from './animal-manhunter.ts';
+import {healthRandom} from './health.ts';
+import {resurrectionBreakDue417} from './resurrection-effects-417.ts';
 import { malnutritionModifiers } from './malnutrition.ts';
 import { processAnimalVomiting } from './food-hygiene.ts';
 import { bleedFilth } from './filth.ts';
@@ -281,6 +283,8 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     if(a.exitFlight)continue;
     if(!a.burning&&!a.flee&&!a.retaliation&&siteAmbushWaiting263(world,a.id,'animal')){a.path=[];if(!a.motion||a.motion.end<=world.tick)a.state='idle';continue;}
     advanceAnimalManhunter(world,a);
+    if(a.health?.resurrection417?.psychosisAt!==undefined&&!a.manhunter&&!a.confusion&&a.state!=='downed'&&
+      resurrectionBreakDue417(a.health,world.tick*10,a.id,()=>healthRandom(world)))startAnimalManhunter(world,a,undefined,false,true,'medical');
     if(a.flee&&world.tick>=a.flee.until){delete a.flee;a.path=[];if(!a.motion||a.motion.end<=world.tick)a.state='idle';}
     if(processAnimalVomiting(world,a))continue;
     if(world.schemaVersion>=256&&processGroupAnimalOnMap256(world,a,{free:c=>getNav(a).free(c),route:(animal,goals)=>{if(searches>=1)return null;searches++;return getNav(animal).route(animal,goals);},move:animal=>moveAnimal(world,animal,getNav(animal).step,animalBody(animal).capacities.moving,getNav(animal).geometry)}))continue;

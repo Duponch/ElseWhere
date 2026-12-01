@@ -74,11 +74,16 @@ function strip(value:unknown,version:number):void {
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
   if(version<417){
-    if((o.utilityApparelJob416 as {kind?:string}|undefined)?.kind==='reload-417'){
+    delete o['resurrector-mech-serum'];
+    delete o.resurrection417;
+    delete o.revival417;
+    if(typeof o.immunity==='number'&&Array.isArray(o.cases))o.cases=o.cases.filter(c=>c?.part!==null);
+    if(Array.isArray(o.piles))o.piles=o.piles.filter(p=>p?.item!=='resurrector-mech-serum');
+    if((o.utilityApparelJob416 as {kind?:string}|undefined)?.kind==='reload-417'||(o.utilityApparelJob416 as {kind?:string}|undefined)?.kind==='resurrect-417'){
       delete o.utilityApparelJob416;o.path=[];o.state='idle';
     }
     if(o.psychicBerserk417!==undefined){delete o.psychicBerserk417;delete o.ranged;delete o.melee;o.path=[];}
-    if((o.manhunter as {psychic417?:boolean}|undefined)?.psychic417){
+    if((o.manhunter as {psychic417?:boolean}|undefined)?.psychic417||(o.manhunter as {medical417?:boolean}|undefined)?.medical417){
       delete o.manhunter;delete o.strike;o.path=[];o.state='idle';
     }
     const health=o.health as import('../../src/sim/injury-types.ts').MedicalRecord|undefined;

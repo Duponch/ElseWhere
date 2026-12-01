@@ -318,13 +318,16 @@ function booleanRow(id: string, label: string, value: boolean, change: (value: b
 function bodyRows(record: MedicalRecord | undefined, labels: (part: keyof typeof BODY_PARTS) => string = part => BODY_PARTS[part].label): NativeRow[] {
   if (!record) return [meterRow('pain', 'Douleur', 0, 1, 'La douleur provient des lésions, des parties fraîchement perdues et de certaines affections.', 'Aucune'), row('health-clear', 'Aucune lésion enregistrée')];
   const rows: NativeRow[] = [];
-  if (record.death) rows.push(row('death', 'Décès', ({ execution: 'Exécution', 'blood-loss': 'Perte de sang', 'vital-failure': 'Défaillance vitale', trauma: 'Traumatisme', heatstroke: 'Coup de chaleur', hypothermia: 'Hypothermie', downed: 'État clinique fatal', infection: 'Infection', malnutrition: 'Malnutrition', flu: 'Grippe', malaria: 'Paludisme', plague: 'Peste', 'sleeping-sickness': 'Maladie du sommeil', 'heart-artery-blockage': 'Obstruction artérielle', 'heart-attack': 'Crise cardiaque', 'drug-overdose':'Surdose', 'toxic-buildup': 'Charge toxique', scaria: 'Scaria', unrecorded: 'Cause inconnue' })[record.death.cause]));
+  if(record.resurrection417?.sicknessUntil!==undefined)rows.push(row('resurrection-sickness','Mal de résurrection'));
+  if(record.resurrection417?.blind)rows.push(row('resurrection-blindness','Cécité'));
+  if(record.resurrection417?.psychosisAt!==undefined&&record.tick-record.resurrection417.psychosisAt>=59400)rows.push(row('resurrection-psychosis','Psychose de résurrection'));
+  if (record.death) rows.push(row('death', 'Décès', ({ execution: 'Exécution', 'blood-loss': 'Perte de sang', 'vital-failure': 'Défaillance vitale', trauma: 'Traumatisme', heatstroke: 'Coup de chaleur', hypothermia: 'Hypothermie', downed: 'État clinique fatal', infection: 'Infection', malnutrition: 'Malnutrition', flu: 'Grippe', malaria: 'Paludisme', plague: 'Peste', 'sleeping-sickness': 'Maladie du sommeil', 'heart-artery-blockage': 'Obstruction artérielle', 'heart-attack': 'Crise cardiaque', 'drug-overdose':'Surdose', 'toxic-buildup': 'Charge toxique', scaria: 'Scaria', 'resurrection-psychosis':'Psychose de résurrection', unrecorded: 'Cause inconnue' })[record.death.cause]));
   rows.push(meterRow('pain', 'Douleur', medicalPain(record), 1, `La douleur provient des lésions, des parties fraîchement perdues et de certaines affections. L’anesthésie atténue la douleur ; une douleur totale d’au moins ${Math.round(painShockThreshold362(record) * 100)} % provoque une incapacité${record.wimp362 ? ' (douillet)' : ''}.`, pct(medicalPain(record)), '#c08a77'), meterRow('blood', 'Sang perdu', record.bloodLoss, BLOOD_UNIT, 'Le saignement fait progresser la perte de sang. Le traitement des plaies arrête leur saignement ; la récupération du sang reste progressive.', pct(record.bloodLoss / BLOOD_UNIT), '#b26c5b'), meterRow('bleed', 'Saignement par jour', medicalBleed(record), 1, 'Le traitement des plaies arrête leur saignement ; la récupération du sang reste progressive.', pct(medicalBleed(record)), '#b26c5b'));
   for (const injury of record.injuries) rows.push(row(`injury-${injury.id}`, labels(injury.part), `${injury.scar?.pain !== undefined ? 'Cicatrice' : INJURY_RULES[injury.kind].label} · −${(injury.severity / HP_UNIT).toFixed(2)} PV`, `${injury.scar?.pain !== undefined ? 'Cette ancienne lésion laisse une cicatrice permanente. ' : ''}${artificialPartCovering(record, injury.part) ? 'Lésion de prothèse, sans douleur ni saignement.' : `Douleur avant anesthésie +${pct(injury.severity * (injury.scar?.pain !== undefined ? 5 * injury.scar.pain : INJURY_RULES[injury.kind].painUnits) / PAIN_UNIT)} · Saignement ${pct(injuryBleed(record, injury))}/jour.`} ${injury.tended === undefined ? 'Non soignée' : `Soignée · qualité ${Math.round(injury.tended / 10)} %`}`));
   for (const missing of record.missing) if (!artificialPartCovering(record, missing.part)) rows.push(row(`missing-${missing.part}`, labels(missing.part), 'Partie perdue', missing.tended ? 'Plaie soignée' : undefined));
   for (const part of record.artificialParts ?? []) rows.push(row(`artificial-${part.part}-${part.kind}`, labels(part.part), ARTIFICIAL_PARTS[part.kind].label, `Efficacité ${pct(ARTIFICIAL_PARTS[part.kind].efficiency)}`));
   for (const [key, label, unit] of [['malnutrition', 'Malnutrition', MALNUTRITION_UNIT], ['heatstroke', 'Coup de chaleur', HEAT_UNIT], ['hypothermia', 'Hypothermie', HEAT_UNIT]] as const) if (record[key]) rows.push(meterRow(key, label, record[key]!, unit));
-  if (record.infections) { rows.push(meterRow('immunity', 'Immunité contre les infections', record.infections.immunity, INFECTION_UNIT)); record.infections.cases.forEach((infection, i) => rows.push(meterRow(`infection-${i}`, `Infection · ${labels(infection.part)}`, infection.severity, INFECTION_UNIT, 'La gravité et l’immunité progressent séparément. Soins, qualité des médicaments et repos influencent leur évolution.'))); }
+  if (record.infections) { rows.push(meterRow('immunity', 'Immunité contre les infections', record.infections.immunity, INFECTION_UNIT)); record.infections.cases.forEach((infection, i) => rows.push(meterRow(`infection-${i}`, `Infection · ${infection.part===null?'Corps entier':labels(infection.part)}`, infection.severity, INFECTION_UNIT, 'La gravité et l’immunité progressent séparément. Soins, qualité des médicaments et repos influencent leur évolution.'))); }
   for (const condition of record.ageAilments ?? []) rows.push(row(`age-${condition}`, condition === 'bad-back' ? 'Lumbago' : 'Frêle'));
   rows.push(...nativeClinicalConditionRows(record));
   return rows;
@@ -502,7 +505,7 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
     const entries = healthEntries(records, {
       injury: id => { const injury = health?.injuries.find(entry => entry.id === id); return injury ? { part: injury.part, bleeding: injuryBleed(health!, injury) > 0, tended: injury.tended !== undefined } : undefined; },
       missing: part => health?.missing.find(entry => entry.part === part),
-      infectionPart: index => health?.infections?.cases[index]?.part,
+      infectionPart: index => health?.infections?.cases[index]?.part??undefined,
       part: part => {
         const id = part as BodyPartId, missing = humanConsumedPartAbsent382(pawn,id)||!!health && partMissing(health, id), fraction = health && !missing ? remainingPartHealth(health, id) / HP_UNIT / BODY_PARTS[id].hp : 1;
         return { label: BODY_PARTS[id].label, hint: tooltipText(healthPartTooltip(pawn, id)), ink: missing ? NATIVE_INK.red : fraction < .5 ? NATIVE_INK.painSevere : fraction < 1 - 1e-6 ? NATIVE_INK.painMedium : NATIVE_INK.text, info: anatomy(part) };
@@ -997,6 +1000,13 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     const pile = world.piles.find(pile => pile.id === selected.id); if (pile) {
       const max = pileMaxHp(pile, world.schemaVersion), info = itemInformation(pile, world);
       rows.push(row('pile-quantity', 'Quantité', String(pile.quantity)), meterRow('pile-condition', 'Points de vie', Math.max(0, max - pileDamage(pile)), max, undefined, `${Math.max(0, max - pileDamage(pile))} / ${max}`), ...info.rows.map((fact, index) => ({...row(`pile-information-${index}`, `${fact.category} · ${fact.label}`, fact.value, fact.description),infoCategory:fact.category})));
+      if(world.schemaVersion>=417&&pile.item==='resurrector-mech-serum'&&pile.owner.type==='ground'&&owner.targetUtility416){
+        const users=world.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!p.medicalSleep&&!p.mental?.crisis&&p.state!=='dead'&&p.state!=='downed');
+        const use=control('resurrection-user','Choisir qui administre le sérum',()=>undefined,!users.length);
+        use.select={value:'',options:[{value:'',label:'Choisir un colon',disabled:true},...users.map(p=>({value:String(p.id),label:p.name}))],
+          onChange:value=>{const user=users.find(p=>String(p.id)===value);if(user)owner.targetUtility416?.(user.id,pile.id,'corpse');}};
+        rows.push({id:'resurrection',label:'Ressusciter',hint:'Choisissez qui administrera le sérum sur la dépouille.',controls:[use]});
+      }
       if(pile.book&&(Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))){
         const readLabel=pile.item==='novel'?'Lire ce roman':'Lire cet ouvrage';
         const readers=world.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&p.state!=='dead');
@@ -1208,7 +1218,7 @@ function animalPane(world: World, animal: WildAnimalView, rows: NativeRow[], dea
   const info = (key: string) => control(`anatomy-${key}`, 'Informations', () => { subpage = { kind: 'info' }; }, false, false, 'Toutes les caractéristiques de cet animal');
   const entries = healthEntries(records, {
     injury: id => { const injury = health?.injuries.find(entry => entry.id === id); return injury ? { part: injury.part, bleeding: injuryBleed(health!, injury) > 0, tended: injury.tended !== undefined } : undefined; },
-    missing: part => health?.missing.find(entry => entry.part === part), infectionPart: index => health?.infections?.cases[index]?.part,
+    missing: part => health?.missing.find(entry => entry.part === part), infectionPart: index => health?.infections?.cases[index]?.part??undefined,
     part: part => ({ label: partLabel(part), hint: partLabel(part), ink: NATIVE_INK.text, info: info(part) }), whole: () => info('whole'),
   });
   const careControl = find('animal-care')?.controls?.[0], settings: HealthSettingSpec[] = careControl ? [{ id: 'care', label: 'Médicaments :', kind: 'select', value: careControl.label, control: careControl, hint: 'Détermine les soins que les soigneurs donnent à cet animal et la meilleure catégorie de médicament utilisée.' }] : [];
@@ -1293,7 +1303,7 @@ function humanInfoSource(world:World,pawn:Pawn):NativeInfoSource {
   facts.push(...records.map(record=>({...record,infoCategory:'Santé'})));
   const entries=healthEntries(records,{
     injury:id=>{const injury=health?.injuries.find(entry=>entry.id===id);return injury?{part:injury.part,bleeding:injuryBleed(health!,injury)>0,tended:injury.tended!==undefined}:undefined;},
-    missing:part=>health?.missing.find(entry=>entry.part===part),infectionPart:index=>health?.infections?.cases[index]?.part,
+    missing:part=>health?.missing.find(entry=>entry.part===part),infectionPart:index=>health?.infections?.cases[index]?.part??undefined,
     part:part=>{const id=part as BodyPartId,missing=humanConsumedPartAbsent382(pawn,id)||!!health&&partMissing(health,id);return{label:BODY_PARTS[id].label,hint:tooltipText(healthPartTooltip(pawn,id)),ink:missing?NATIVE_INK.red:NATIVE_INK.text};},whole:()=>undefined,
   });
   const pain=painLabel(health?medicalPain(health):0),bleed=health?health.injuries.reduce((sum,injury)=>sum+injuryBleed(health,injury),0):0;

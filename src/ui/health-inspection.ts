@@ -361,7 +361,7 @@ export function updateHealthInspection(panel:HTMLElement,pawn:Pawn,world?:World)
     const row=details.querySelector<HTMLElement>(`[data-infection="${infection.id}"]`)!;
     const treatment=row.textContent??'';
     row.className='health-injury-row';
-    const name=document.createElement('strong');name.textContent=BODY_PARTS[infection.part].label;name.tabIndex=0;setTooltip(name,healthPartTooltip(pawn,infection.part));
+    const name=document.createElement('strong');name.textContent=infection.part===null?'Corps entier':BODY_PARTS[infection.part].label;name.tabIndex=0;if(infection.part!==null)setTooltip(name,healthPartTooltip(pawn,infection.part));
     const description=document.createElement('span');description.textContent=`Infection (${infectionPercent(infection.severity)})`;description.tabIndex=0;
     const tip={title:'Infection',body:treatment,rows:[{label:'Gravité',value:infectionPercent(infection.severity)},{label:'Immunité',value:infectionPercent(health!.infections!.immunity)}]};setTooltip(description,tip);
     const info=document.createElement('span');info.className='health-condition-info';info.textContent='ⓘ';info.tabIndex=0;info.setAttribute('aria-label','Détails de l’infection');setTooltip(info,tip);row.replaceChildren(name,description,info);

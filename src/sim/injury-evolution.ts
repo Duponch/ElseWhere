@@ -1,3 +1,4 @@
+import {advanceResurrectionEffects417} from './resurrection-effects-417.ts';
 import {advanceCoreDrugs395,hasActiveCoreDrugs395} from './drug-clinical-395.ts';
 import {advanceCoveredInFirefoam290} from './firefoam-actor-state-290.ts';
 import {advanceToxicBuildupCore256} from './toxic-buildup-256.ts';
@@ -52,6 +53,7 @@ export function advanceMedical(record:MedicalRecord,ticks:number,context:Medical
   // All local medical periods divide60. Moving the hash phase retains their
   // civil cadence while conditions/deadlines keep the active clinical clock.
   if(offset)context={...context,phase:((context.phase-offset)%HEAL_INTERVAL+HEAL_INTERVAL)%HEAL_INTERVAL};
+  if(record.resurrection417)advanceResurrectionEffects417(record,ticks);
   if(record.psychicShockUntil416!==undefined&&record.tick+ticks>=record.psychicShockUntil416)delete record.psychicShockUntil416;
   const activeDrugs=hasActiveCoreDrugs395(record.drugs395);
   if((record.alcohol||activeDrugs)&&(!context.alcoholOwner||!Number.isSafeInteger(context.alcoholOwner.id)||context.alcoholOwner.id<1||typeof context.alcoholOwner.spawned!=='boolean'||typeof context.alcoholOwner.awake!=='boolean'))throw Error('Alcohol clinical interval requires its actual original owner');
@@ -65,7 +67,7 @@ export function advanceMedical(record:MedicalRecord,ticks:number,context:Medical
   if((record.infections?.cases.length||pending)&&!Number.isSafeInteger((record.tick+ticks)*10))throw new Error('Infection clock exhausted');
   if(record.immuneDiseases&&!Number.isSafeInteger((record.tick+ticks)*10))throw new Error('Immune disease clock exhausted');
   if(record.mechanites307&&!Number.isSafeInteger((record.tick+ticks)*10))throw new Error('Mechanite clock exhausted');
-  if(!fallout&&!animalConditions&&!activeDrugs&&!alcoholClinicalActive265(record.alcohol)&&!record.injuries.length&&!record.missing.length&&!record.bloodLoss&&!record.infections?.cases.length&&!record.infections?.immunity&&!record.foodPoisoning&&!record.toxicBuildup&&!record.cryptosleepSickness&&!record.flu&&!record.immuneDiseases&&!record.mechanites307&&!record.anesthetic&&!(context.malnutritionRate&&(context.starving||record.malnutrition))){advanceCoveredInFirefoam290(record,ticks*10);record.tick+=ticks;if(record.civilTick271!==undefined)record.civilTick271=endCivil;return;}
+  if(!fallout&&record.resurrection417?.psychosisAt===undefined&&!animalConditions&&!activeDrugs&&!alcoholClinicalActive265(record.alcohol)&&!record.injuries.length&&!record.missing.length&&!record.bloodLoss&&!record.infections?.cases.length&&!record.infections?.immunity&&!record.foodPoisoning&&!record.toxicBuildup&&!record.cryptosleepSickness&&!record.flu&&!record.immuneDiseases&&!record.mechanites307&&!record.anesthetic&&!(context.malnutritionRate&&(context.starving||record.malnutrition))){advanceCoveredInFirefoam290(record,ticks*10);record.tick+=ticks;if(record.civilTick271!==undefined)record.civilTick271=endCivil;return;}
   const end=record.tick+ticks;
   while(record.tick<end) {
     record.tick++;

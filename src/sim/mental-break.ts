@@ -1,5 +1,6 @@
 import {drugBingeWeight361,onlyAllowedMinorBreaks361,traitForbidsDrugBinge361,traitMentalStateRoll361} from './trait-mental-361.ts';
 import {markCrisisNotMood362} from './trait-links-362.ts';
+import {resurrectionBreakDue417} from './resurrection-effects-417.ts';
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
 import {mentalBreakLetter352} from './letter-producers-352.ts';
 import {tutorialMode347} from './game-profile.ts';
@@ -128,6 +129,11 @@ export function commitWithdrawalMental398(world:World,pawn:Pawn,crisis:MentalCri
 export function updateMentalBreak(world:World,pawn:Pawn,budget?:SearchBudget):void {
   const hadCrisis=!!pawn.mental?.crisis;
   updateMoodMentalBreak(world,pawn,budget);
+  if(!hadCrisis&&!pawn.mental?.crisis&&pawn.health?.resurrection417?.psychosisAt!==undefined&&
+    pawn.state!=='dead'&&pawn.state!=='downed'&&!moodFrozen(pawn)&&resurrectionBreakDue417(pawn.health,world.tick*10,pawn.id,()=>healthRandom(world))){
+    updateMoodPoolBreak350(world,pawn,2,budget,true);
+    if(pawn.mental?.crisis)markCrisisNotMood362(world.schemaVersion,pawn);
+  }
   // Core MentalBreakerTickInterval: the trait state givers run on the same
   // 150-tick check when no mood break started (schema 361 traits only), in
   // the pawn's trait order until one gives a state (368: the pyromaniac).
@@ -221,11 +227,11 @@ function updateMoodMentalBreak(world:World,pawn:Pawn,budget?:SearchBudget):void 
 }
 /** Schema 350: the same decision with Core's complete mood pool, each
  * intensity in the MentalBreakDef order (mental-breaks-350). */
-function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:SearchBudget):void {
+function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:SearchBudget,clinical=false):void {
   type Option={kind:MentalCrisisKind;weight:number;admission?:AggressiveCrisisAdmission;pool?:MoodPoolAdmission350};
   let options:Option[]=[];
   for(let intensity=level;intensity>=0;intensity--) {
-    if(intensity===0){const minor=minorPoolOptions350(world,pawn,budget);if(minor===null)return;options=onlyAllowedMinorBreaks361(pawn,minor.map(o=>({kind:o.kind,weight:o.weight,...o.admission?{pool:o.admission}:{}})));}
+    if(intensity===0){const minor=minorPoolOptions350(world,pawn,budget);if(minor===null)return;options.push(...onlyAllowedMinorBreaks361(pawn,minor.map(o=>({kind:o.kind,weight:o.weight,...o.admission?{pool:o.admission}:{}}))));}
     else if(intensity===1){
       if(isSchema265OrLater(world.schemaVersion)&&!pawn.prisoner&&!traitForbidsDrugBinge361(pawn)){const admission=alcoholBingeAdmission265(world,pawn,budget);if(admission===null)return;if(admission)options.push({kind:'drug-binge',weight:drugBingeWeight361(pawn)});}
       if(psychoticWanderAdmitted350(pawn))options.push({kind:'psychotic-wander',weight:MENTAL_CRISIS_CATALOG['psychotic-wander'].weight});
@@ -239,9 +245,9 @@ function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:Searc
       const admission=aggressiveCrisisAdmission(world,pawn,kind,budget);if(admission===null)return;
       if(admission)options.push({kind,admission,weight:MENTAL_CRISIS_CATALOG[kind].weight*(kind==='murderous-rage'?murderousRageWeight(admission.population):1)});
     }
-    if(options.length)break;
+    if(options.length&&!clinical)break;
   }
-  if(!options.length||healthRandom(world)>=150/(BREAK_MTB_DAYS[Math.max(0,level)]!*60000))return;
+  if(!options.length||!clinical&&healthRandom(world)>=150/(BREAK_MTB_DAYS[Math.max(0,level)]!*60000))return;
   let roll=healthRandom(world)*options.reduce((sum,c)=>sum+c.weight,0);
   const chosen=options.find(c=>(roll-=c.weight)<0)??options.at(-1)!;
   if(chosen.kind==='sad-wander'||chosen.kind==='food-binge')startMinorBreak(world,pawn,chosen.kind);

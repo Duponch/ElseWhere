@@ -9,7 +9,7 @@ import {recordChemicalDamage397} from '../../sim/drug-complications-397.ts';
 import type {Chemical395} from '../../sim/drug-clinical-395.ts';
 import {savedCoreNeedLevel392} from './import-human-state.ts';
 import type {XmlNode} from './xml.ts';
-import {num,text,items} from './xml.ts';
+import {at,num,text,items} from './xml.ts';
 import {BLOOD_UNIT} from '../../sim/injury-rules.ts';
 import {HEAT_UNIT} from '../../sim/heat-severity.ts';
 import {MALNUTRITION_UNIT} from '../../sim/malnutrition.ts';
@@ -173,15 +173,15 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
    else if(def==='Malnutrition'&&severity>0){h.malnutrition=scaled(severity,MALNUTRITION_UNIT);represented=true;}
    else if(def==='ToxicBuildup'&&severity>0){h.toxicBuildup={severity:f(severity),bornAt};represented=true;}
    else if(def==='WoundInfection'){
-    const part=partOf(row),value=scaled(severity,INFECTION_UNIT);
-    if(part&&value>0){
+    const anatomical=at(row,'part'),part=partOf(row)??(w.schemaVersion>=417&&(!anatomical||anatomical.attrs?.IsNull==='True')?null:undefined),value=scaled(severity,INFECTION_UNIT);
+    if(part!==undefined&&value>0){
      h.infections??={nextId:1,cases:[],immunity:scaled(immunity(node,def),INFECTION_UNIT)};
      if(!h.infections.cases.some(c=>c.part===part)){
       const dressing=tend(INFECTION_TEND_DURATION_CORE,INFECTION_TEND_OVERLAP_CORE);
       h.infections.cases.push({id:h.infections.nextId++,part,bornAt,severity:value,luck:1_000_000,...dressing?{tend:dressing}:{}});
-      represented=true;exact=false;why='Partie, sévérité, immunité et soins repris ; coefficient de vitesse individuel sans équivalent enregistré.';
+      represented=true;exact=false;why=part===null?'Infection sans partie, sévérité, immunité et soins repris.':'Partie, sévérité, immunité et soins repris ; coefficient de vitesse individuel sans équivalent enregistré.';
      }
-    }else why='Une infection ElseWhere appartient à une partie anatomique réelle ; aucune partie inventée pour une infection globale.';
+    }else why='Partie du corps ou sévérité non représentable.';
    }else if(def==='Anesthetic'&&severity>0){
     const remaining=num(row,'ticksToDisappear'),expiresAtCore=remaining===undefined?undefined:Math.round(observed+remaining),phase=p.id%ANESTHETIC_INTERVAL;
     const steps=Math.floor((h.tick-phase)/ANESTHETIC_INTERVAL)-Math.floor((bornAt-phase)/ANESTHETIC_INTERVAL),loss=steps*8_000_000;

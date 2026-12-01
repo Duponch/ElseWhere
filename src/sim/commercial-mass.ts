@@ -15,6 +15,7 @@ import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import {isUltratechArtifact411,ULTRATECH_ARTIFACTS_411} from './ultratech-artifacts-411.ts';
+import {RESURRECTION_FACTS_417,RESURRECTION_SERUM_417} from './resurrection-content-417.ts';
 import {isPsychicPulser405} from './psychic-pulser-content-405.ts';
 import {isArchotechPart411} from './archotech-parts-411.ts';
 import {isMedicalPart405} from './medical-parts-405.ts';
@@ -58,6 +59,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(item==='ai-core')return isSchema298OrLater(version)?2000:undefined;
   if(item==='textbook'||item==='schematic')return version>=391?500:undefined;
   if(item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)))?500:undefined;
+  if(item===RESURRECTION_SERUM_417)return version>=417?RESURRECTION_FACTS_417.mass:undefined;
   if(isUltratechArtifact411(item))return version>=411?ULTRATECH_ARTIFACTS_411[item].mass:undefined;
   if(isPsychicPulser405(item))return version>=405?500:undefined;
   if(item==='unfinished-prosthetic')return isSchema273OrLater(version)?23400:undefined;

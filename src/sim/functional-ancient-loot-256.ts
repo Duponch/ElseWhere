@@ -3,6 +3,7 @@
 import {ARCHOTECH_PARTS_411,isArchotechPart411,type ArchotechPart411} from './archotech-parts-411.ts';
 import {ULTRATECH_ARTIFACTS_411,type UltratechArtifact411} from './ultratech-artifacts-411.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
+import {RESURRECTION_FACTS_417,RESURRECTION_SERUM_417} from './resurrection-content-417.ts';
 import {WorldGenerationRandom} from './world-generation-random.ts';
 import type {AncientTempleLootThing256,AncientTempleLootBlocked256} from './ancient-temple-loot-256.ts';
 import {ANCIENT_TEMPLE_MISC_DEFS_256,ANCIENT_TEMPLE_LOOT_OPTIONS_256,ANCIENT_TEMPLE_SUPPORTED_LOOT_256} from './ancient-temple-loot-data-256.ts';
@@ -52,11 +53,11 @@ export function generatePlayableAncientLoot256(fromNextId:number,random:WorldGen
   const chance=ANCIENT_TEMPLE_LOOT_OPTIONS_256.find(option=>option.kind==='misc')!.chance;
   if(random.value()<chance){
    const def=ANCIENT_TEMPLE_MISC_DEFS_256[random.integer(0,ANCIENT_TEMPLE_MISC_DEFS_256.length)]!;
-   const item=mappedMisc411[def];
+   const item=version>=417&&def==='MechSerumResurrector'?RESURRECTION_SERUM_417:mappedMisc411[def];
    if(item){
     if(!Number.isSafeInteger(nextId+1))return {status:'blocked',producer:'namespace',reason:'Ultratech loot identity exhausted',fromNextId,nextId,random:random.state};
     things.push({id:nextId,kind:ITEM_DEFINITIONS[item].kind,item,quantity:1});
-    values.set(nextId++,isArchotechPart411(item)?ARCHOTECH_PARTS_411[item].market:ULTRATECH_ARTIFACTS_411[item].market);
+    values.set(nextId++,item===RESURRECTION_SERUM_417?RESURRECTION_FACTS_417.market:isArchotechPart411(item)?ARCHOTECH_PARTS_411[item].market:ULTRATECH_ARTIFACTS_411[item].market);
    }
   }
  }

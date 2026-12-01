@@ -13,7 +13,7 @@ export function initializeInfectionRisk(record:MedicalRecord,injury:Injury,rando
     Math.floor(random()*(INFECTION_DELAY_MAX_CORE-INFECTION_DELAY_MIN_CORE+1)),roomFactor:1000};
 }
 export function removeInfectionsWithin(record:MedicalRecord,part:BodyPartId):void {
-  if(record.infections)record.infections.cases=record.infections.cases.filter(c=>!isWithinPart(c.part,part,medicalModel(record)));
+  if(record.infections)record.infections.cases=record.infections.cases.filter(c=>c.part===null||!isWithinPart(c.part,part,medicalModel(record)));
 }
 export function captureInfectionTendRoom(record:MedicalRecord,injuryId:number,roomFactor:number):boolean {
   if(!Number.isSafeInteger(roomFactor)||roomFactor<200||roomFactor>1000)throw new Error('Invalid infection room factor');
@@ -37,7 +37,7 @@ export function tendInfection(record:MedicalRecord,id:number,quality:number):boo
   if(!Number.isSafeInteger(expiresAtCore))throw new Error('Infection treatment clock exhausted');
   condition.tend={quality,expiresAtCore};return true;
 }
-export function infectionTargets(record:MedicalRecord):{infectionId:number;part:BodyPartId;priority:number;severity:number}[] {
+export function infectionTargets(record:MedicalRecord):{infectionId:number;part:BodyPartId|null;priority:number;severity:number}[] {
   return (record.infections?.cases??[]).filter(c=>infectionTendable(record,c)).map(c=>({infectionId:c.id,part:c.part,
     priority:c.severity>=780_000_000?1:.025,severity:c.severity/INFECTION_UNIT*HP_UNIT}));
 }

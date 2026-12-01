@@ -27,7 +27,8 @@ import {trackedAnimalLifeStage256} from './animal-growth-runtime-256.ts';
 /** One corpse owns the original animal identity and frozen medical record. It is
  * not food, not a stack of abstract meat, and never also a live wildlife actor. */
 export type { ConsumedPart } from './corpse-anatomy.ts';
-export interface CorpseState {animalMapAreas287?:import('./animal-area-state-287.ts').AnimalMapAreas287;growthTracker?:import("./animal-growth-runtime-256.ts").AnimalGrowthTracker256;ageCoreRemainder?:number;animalId:number;species:AnimalSpeciesId;sex:'female'|'male';ageTicks:number;health:MedicalRecord;facing?:number;consumedParts?:ConsumedPart[]}
+export type AnimalRevival417=Pick<WildAnimal,'food'|'rest'|'domestic'|'training'>;
+export interface CorpseState {revival417?:AnimalRevival417;animalMapAreas287?:import('./animal-area-state-287.ts').AnimalMapAreas287;growthTracker?:import("./animal-growth-runtime-256.ts").AnimalGrowthTracker256;ageCoreRemainder?:number;animalId:number;species:AnimalSpeciesId;sex:'female'|'male';ageTicks:number;health:MedicalRecord;facing?:number;consumedParts?:ConsumedPart[]}
 export const CORPSE_ROT_TICKS=2.5*TICKS_PER_DAY;
 export const CORPSE_DESSICATION_TICKS=5*TICKS_PER_DAY;
 export const corpseStage=(p:MaterialPile,tick:number):'fresh'|'rotting'|'desiccated'=>rotAge(p,tick)>=CORPSE_DESSICATION_TICKS?'desiccated':rotAge(p,tick)>=CORPSE_ROT_TICKS?'rotting':'fresh';
@@ -69,9 +70,17 @@ function thermalAnchor(rot:RotState,tick:number,rate:number):RotState {
   const next={...rot,progress:rot.progress+(tick-rot.atTick)*(rot.rate??1),atTick:tick};
   if(rate===1)delete next.rate;else next.rate=rate;return next;
 }
-function corpsePile(a:WildAnimal,owner:MaterialOwner,rot:RotState):MaterialPile {
+function corpsePile(a:WildAnimal,owner:MaterialOwner,rot:RotState,version:number):MaterialPile {
+  const revival417:AnimalRevival417={food:a.food,rest:a.rest};
+  if(version>=417){
+    if(a.domestic){
+      const {bedId,penMarkerId,slaughter,release364,...domestic}=a.domestic;
+      revival417.domestic=domestic;
+    }
+    if(a.training)revival417.training=structuredClone(a.training);
+  }
   return {...retainedCorpseDamage256(a)?{damage:retainedCorpseDamage256(a)}:{},id:a.id,kind:'corpse',item:animalCorpseItem(a.species),quantity:1,owner,rot:toxicCorpseRot256(a.health,rot),
-    corpse:{...a.animalMapAreas287?{animalMapAreas287:structuredClone(a.animalMapAreas287)}:{},animalId:a.id,species:a.species,sex:a.sex,ageTicks:a.ageTicks,...a.growthTracker?{growthTracker:a.growthTracker,ageCoreRemainder:a.ageCoreRemainder}:{},health:a.health!,...a.motion?{facing:Math.atan2(a.motion.to.x-a.motion.from.x,a.motion.to.z-a.motion.from.z)}:a.arrivalRotation!==undefined?{facing:(a.arrivalRotation===3?-1:a.arrivalRotation)*Math.PI/2}:{}}};
+    corpse:{...version>=417?{revival417}:{},...a.animalMapAreas287?{animalMapAreas287:structuredClone(a.animalMapAreas287)}:{},animalId:a.id,species:a.species,sex:a.sex,ageTicks:a.ageTicks,...a.growthTracker?{growthTracker:a.growthTracker,ageCoreRemainder:a.ageCoreRemainder}:{},health:a.health!,...a.motion?{facing:Math.atan2(a.motion.to.x-a.motion.from.x,a.motion.to.z-a.motion.from.z)}:a.arrivalRotation!==undefined?{facing:(a.arrivalRotation===3?-1:a.arrivalRotation)*Math.PI/2}:{}}};
 }
 function releaseBodyTargets(w:World,id:number):void {
   for(const animal of w.wildlife?.animals??[])if(animal.threat?.targetId===id||animal.retaliation?.targetId===id){
@@ -94,7 +103,7 @@ export function pickUpRetainedCorpse(w:World,p:Pawn,id:number):MaterialPile|null
     ||w.piles.some(i=>i.id===id||i.owner.type==='pawn'&&i.owner.pawnId===p.id)
     ||w.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)||reservedSource(w,id,p.id)>0)return null;
   const view=new TemperatureView(w),sourceRot=thermalAnchor(a.corpseRot??toxicCorpseRot256(a.health,{progress:0,atTick:w.tick}),w.tick,rotRateAtTemperature(view.at(w,a)));
-  const pile=corpsePile(a,{type:'pawn',pawnId:p.id},thermalAnchor(sourceRot,w.tick,rotRateAtTemperature(view.at(w,p))));
+  const pile=corpsePile(a,{type:'pawn',pawnId:p.id},thermalAnchor(sourceRot,w.tick,rotRateAtTemperature(view.at(w,p))),w.schemaVersion);
   appendPileEntries(w.piles,pile);w.wildlife!.animals.splice(w.wildlife!.animals.indexOf(a),1);releaseBodyTargets(w,id);
   return pile;
 }
@@ -111,7 +120,7 @@ export function advanceCorpses(w:World,layout?:ThermalLayout):void {
     if(a.state!=='dead'||!a.health?.death)continue;
     // Old saves have no thermal history: start at the first V79 observation.
     a.corpseRot=thermalAnchor(a.corpseRot??toxicCorpseRot256(a.health,{progress:0,atTick:w.tick}),w.tick,rotRateAtTemperature(view.at(w,a)));
-    const pile=corpsePile(a,{type:'ground',x:a.x,z:a.z},a.corpseRot);
+    const pile=corpsePile(a,{type:'ground',x:a.x,z:a.z},a.corpseRot,w.schemaVersion);
     if((a.motion?.end??0)>w.tick||w.piles.length>=32768||groundCapacity(w,a,pile)<1)continue;
     appendPileEntries(w.piles,pile);
     removed.add(a.id);

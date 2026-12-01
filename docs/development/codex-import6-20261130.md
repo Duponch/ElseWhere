@@ -1044,7 +1044,16 @@ Comptage repris/adaptés/perdus. Les flèches indiquent le passage du schéma 41
 
 - **Vérification.** 106 tests ciblés sur 15 fichiers, y compris les assistants de schéma 414–416, les trois suites Architecte et les contrats de rendu. Typage et build de capture réussis. En Chrome WebGPU muet, la même scène avant et après équipement garde 15 appels de dessin sur la vue arrière (16 de face). Elle soumet 96 triangles supplémentaires pour les quatre porteurs (0,08 % de la scène arrière). La migration valide le schéma 416 d’origine puis change uniquement son numéro.
 
-Les trois témoins passent le contrat, 600 ticks et les deux relectures exactes. Les sources sont intactes. GeneratedSave reste qualifié en mode développeur. Comptage repris/adaptés/perdus après requalification. Les 32 familles conservent leurs compteurs du schéma 416.
+### Sérum de résurrection et infection générale
+
+- **Sérum.** `Items_Exotic`, `CompTargetEffect_Resurrect` et `JobDriver_Resurrect` réservent une pile et une dépouille organique accessible qui n’est pas desséchée. Le colon porte une dose et travaille 600 ticks Core. Il restitue la dose en cas d’annulation. Le corps d’origine revient avec son identité. Le mal de résurrection, les tirages de démence, de cécité et de psychose suivent les affections et courbes du Core. La psychose s’aggrave et peut déclencher une crise. Les dépouilles animales créées au schéma 417 conservent aussi les besoins, l’apprivoisement et le dressage qui pourront reprendre. Une ancienne dépouille reste limitée aux données qu’elle contient.
+- **Disponibilité.** Le sérum apparaît dans le tirage Core des salles antiques, conserve jusqu’à dix doses par pile et vaut 1 700. L’inspecteur permet de choisir le colon, puis la dépouille. Les trois exemplaires du témoin sont repris. L’objet et son pictogramme passent par les lots et le catalogue existants.
+- **Santé.** Un `WoundInfection` Core dont la partie est absente suit désormais la progression normale de l’infection et la même immunité, et peut être soigné. Une amputation ne le retire pas. Le Core ne sérialise pas de cause de décès dans `Pawn_HealthTracker.ExposeData`. Les causes inconnues de Yes restent signalées comme telles.
+- **Coût et limites.** Le chemin et les réservations se calculent sur ordre. Les effets n’exécutent leur logique que chez les personnes et animaux atteints, dans les passes existantes. L’infection générale n’ajoute ni compteur ni liste de progression. L’inspecteur et le modèle au sol réutilisent leurs lots. Les autres objets, les cas cliniques restants, les sauvetages en cours, `EscapeShip`, les autres propriétaires du monde et les capsules restent à traiter.
+
+- **Vérification.** Typage vert. 21 tests ciblés au dernier passage, tests de compatibilité 414–416 et trois suites Architecte verts. Le pictogramme du sérum correspond à `pictoSvg` plus le saut de ligne. Deux contrôles globaux du catalogue de pictogrammes échouent encore sur des entrées antérieures au lot. Captures Chrome WebGPU muettes de l’inspecteur du sérum et de la scène après le geste, sur une colonie synthétique.
+
+Les trois témoins passent le contrat, 600 ticks et les deux relectures exactes. Les sources sont intactes. GeneratedSave reste qualifié en mode développeur. Comptage repris/adaptés/perdus. Les flèches indiquent les écarts entre le schéma 416 et la fin du lot 417.
 
 | Famille | Yes | Test | GeneratedSave |
 |---|---:|---:|---:|
@@ -1061,7 +1070,7 @@ Les trois témoins passent le contrat, 600 ticks et les deux relectures exactes.
 | État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
 | Bâtiments | 2183/15/0 | 436/6/0 | 3314/27/0 |
 | État des bâtiments | 34/0/0 | 6/0/0 | 15/1/0 |
-| Objets et piles | 3458/13/1 | 3914/1/0 | 5388/41/19 |
+| Objets et piles | 3458/13/1 | 3914/1/0 | 5388/41/19 → 5390/42/16 |
 | Vêtements | 321/4/0 | 11/0/0 | 138/5/0 |
 | Armes | 33/1/0 | 3/0/0 | 65/7/0 |
 | Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
@@ -1069,14 +1078,14 @@ Les trois témoins passent le contrat, 600 ticks et les deux relectures exactes.
 | Traits | 25/0/0 | 7/0/0 | 63/0/0 |
 | Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
 | Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
-| Santé | 273/13/8 | 7/1/0 | 26/6/8 |
+| Santé | 273/13/8 | 7/1/0 | 26/6/8 → 26/7/7 |
 | Animaux | 689/26/0 | 159/3/0 | 3/0/0 |
 | Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
 | Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
-| Production | 26/13/1 | 0/0/0 | 145/71/3 |
+| Production | 26/13/1 → 27/12/1 | 0/0/0 | 145/71/3 |
 | Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
-| Tâches en cours | 0/12/0 | 0/3/0 | 0/23/6 |
-| Réservations | 0/28/4 | 0/2/0 | 0/38/13 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/23/6 → 0/24/5 |
+| Réservations | 0/28/4 | 0/2/0 | 0/38/13 → 0/39/12 |
 | Social | 432/4/1 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 220/751/1 | 87/5/0 | 55/65/0 |

@@ -1,4 +1,4 @@
-import {autoFirefoam417,applyUtilityApparel416,processUtilityApparel416,stopUtilityApparel416} from './utility-apparel-416.ts';
+import {autoFirefoam417,applyUtilityApparel416,cancelUtilityApparel417,processUtilityApparel416} from './utility-apparel-416.ts';
 import {changeTrainedAnimalsRelease415} from './animal-defense-415.ts';
 import {applyRocketSwarm414,processRocketOperator415,rocketOperators415,stopOperatingRockets415} from './rocket-swarm-414.ts';
 import {watermillPlacementReason414} from './watermill-414.ts';
@@ -1630,7 +1630,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       const rocket=rocketOperators?.get(pawn.id);
       if(pawn.state==='downed'||carrierOf(world,pawn.id)||isStunned(pawn,world.tick*10)){
         if(rocket)stopOperatingRockets415(world,pawn.id);
-        if(pawn.utilityApparelJob416)stopUtilityApparel416(pawn);
+        if(pawn.utilityApparelJob416)cancelUtilityApparel417(world,pawn);
         continue;
       }
       if(!pawn.utilityApparelJob416&&!isDraftedTending(pawn)&&!isDraftedRescue(world,pawn)&&!isForcedConsuming(pawn)&&!isDraftedEquipment346(world,pawn)&&(hasAdversary||pawn.meleeThreat&&world.tick*10-pawn.meleeThreat.atCore<=400)&&!pawn.prisoner&&!pawn.mental?.crisis){considerAutomaticCombat(world,pawn,budget,animalThreats);considerFlee(world,pawn,getThreats());}

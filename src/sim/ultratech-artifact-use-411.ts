@@ -55,7 +55,7 @@ export function worstSerumCondition411(health:MedicalRecord):Cure411|undefined {
  for(const entry of infection?.cases??[]){
   if(infection!.immunity>=1_000_000_000)continue;
   const urgent=entry.severity>=800_000_000;
-  offer(urgent?0:5,urgent?coverage(entry.part):entry.severity,()=>{infection!.cases=infection!.cases.filter(c=>c!==entry);});
+  offer(urgent?0:5,urgent?coverage(entry.part??undefined):entry.severity,()=>{infection!.cases=infection!.cases.filter(c=>c!==entry);});
  }
  if(health.flu?.severity&&health.flu.immunity<1_000_000_000){
   const severity=health.flu.severity;

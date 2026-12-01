@@ -247,7 +247,9 @@ function physicalReservedSource(world: World, pileId: number, exceptPawn?: numbe
   for (const pawn of candidates?.people??world.pawns) {
     if (pawn.id !== exceptPawn&&!exceptPawns?.has(pawn.id)) {
       const reload=pawn.utilityApparelJob416;
-      if(reload?.kind==='reload-417'){
+      if(reload?.kind==='resurrect-417'){
+        if(reload.itemId===pileId||reload.corpseId===pileId)quantity++;
+      }else if(reload?.kind==='reload-417'){
         for(const entry of reload.pending)if(entry.pileId===pileId)quantity+=entry.quantity;
         for(const entry of reload.held)if(entry.pileId===pileId)quantity+=entry.quantity;
       }else if(reload?.kind==='reload'&&reload.fuelId===pileId){
@@ -419,7 +421,10 @@ export function reservedSourcesByPile(world: World, exceptPawn?: number): Readon
   }
   for (const pawn of candidates?.people??world.pawns) {
     if (pawn.id !== exceptPawn) {
-      if(pawn.utilityApparelJob416?.kind==='reload-417'){
+      if(pawn.utilityApparelJob416?.kind==='resurrect-417'){
+        add(pawn.utilityApparelJob416.itemId,1);
+        add(pawn.utilityApparelJob416.corpseId,1);
+      }else if(pawn.utilityApparelJob416?.kind==='reload-417'){
         for(const entry of pawn.utilityApparelJob416.pending)add(entry.pileId,entry.quantity);
         for(const entry of pawn.utilityApparelJob416.held)add(entry.pileId,entry.quantity);
       }else if(pawn.utilityApparelJob416?.kind==='reload'){

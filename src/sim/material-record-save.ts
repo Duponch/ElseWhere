@@ -17,6 +17,7 @@ import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import {validProstheticWorkShape273} from './prosthetic-work-save-273.ts';
 import {isUltratechArtifact411} from './ultratech-artifacts-411.ts';
+import {RESURRECTION_SERUM_417} from './resurrection-content-417.ts';
 import {isPsychicPulser405} from './psychic-pulser-content-405.ts';
 import {isArchotechPart411} from './archotech-parts-411.ts';
 import {isMedicalPart405} from './medical-parts-405.ts';
@@ -72,6 +73,7 @@ export function validatePileRecordShape(item:Record<string,unknown>,world:Pick<W
  if(!validToxicFalloutRotCredit294(item.rot,version,item.kind==='corpse'))return ['Invalid or future corpse fallout rot credit.'];
  if(item.kind==='prosthesis'&&record(item.owner)&&item.owner.type==='job')return ['Prosthesis cannot be a construction deposit.'];
  if(isUltratechArtifact411(item.item)&&(version<411||item.kind!=='artifact'||item.quantity!==1))return ['Invalid or future ultratech artifact.'];
+ if(item.item===RESURRECTION_SERUM_417&&(version<417||item.kind!=='artifact'))return ['Invalid or future resurrector serum.'];
  if(version<405&&(isPsychicPulser405(item.item)||item.kind==='artifact'))return ['Future psychic artifact.'];
  if(version<411&&isArchotechPart411(item.item)||version<405&&isMedicalPart405(item.item)||version<383&&isBionicItem383(item.item)||!isSchema273OrLater(version)&&(isProstheticItem273(item.item)||item.item==='unfinished-prosthetic'||Object.hasOwn(item,'prostheticWork273')))return ['Future industrial prosthetics.'];
  if(!validProstheticWorkShape273(item,version))errors.push('Invalid prosthetic work.');

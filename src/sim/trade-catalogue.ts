@@ -1,5 +1,6 @@
 import {UTILITY_ITEMS_416,UTILITY_APPAREL_416} from './utility-apparel-content-416.ts';
 import {ULTRATECH_ARTIFACT_ITEMS_411,ULTRATECH_ARTIFACTS_411} from './ultratech-artifacts-411.ts';
+import {RESURRECTION_FACTS_417,RESURRECTION_SERUM_417} from './resurrection-content-417.ts';
 import {PULSER_ITEMS_405,PSYCHIC_PULSERS_405} from './psychic-pulser-content-405.ts';
 import {ARCHOTECH_ITEMS_411,ARCHOTECH_PARTS_411} from './archotech-parts-411.ts';
 import {MEDICAL_ITEMS_405,MEDICAL_PARTS_405} from './medical-parts-405.ts';
@@ -53,6 +54,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   textbook:gear(160,60,false),
   schematic:gear(150,60,false),
   ...Object.fromEntries(ULTRATECH_ARTIFACT_ITEMS_411.map(item=>[item,value(ULTRATECH_ARTIFACTS_411[item].market,false,{healthAffectsPrice:true,maxHitPoints:ULTRATECH_ARTIFACTS_411[item].hitPoints})])),
+  [RESURRECTION_SERUM_417]:value(RESURRECTION_FACTS_417.market,false,{healthAffectsPrice:true,maxHitPoints:RESURRECTION_FACTS_417.hitPoints}),
   ...Object.fromEntries(PULSER_ITEMS_405.map(item=>[item,value(PSYCHIC_PULSERS_405[item].market,false,{healthAffectsPrice:true,maxHitPoints:80})])),
   ...Object.fromEntries(MEDICAL_ITEMS_405.map(item=>[item,value(MEDICAL_PARTS_405[item].market,false,{healthAffectsPrice:true,maxHitPoints:50})])),
   ...Object.fromEntries(ARCHOTECH_ITEMS_411.map(item=>[item,value(ARCHOTECH_PARTS_411[item].market,false,{healthAffectsPrice:true,maxHitPoints:50})])),

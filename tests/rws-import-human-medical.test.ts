@@ -26,6 +26,17 @@ it('validates an actual bilateral fixed loss on a historical human anatomy indep
  expect(validAnimalAgeConditions256(h,406,false,h.tick,HUMAN_MODEL,h.missing)).toBe(true);
  expect(assessMedical(h).capacities.hearing).toBe(.5);
 });
+it('runs an explicitly whole-body Core infection without assigning it to an organ',()=>{
+ const save=readRwsSave(fixture),node=save.maps[0]!.things.find(t=>t.id==='Human2')!.node;
+ at(node,'healthTracker/hediffSet/hediffs')!.children.push(parseXml(condition('WoundInfection','<part IsNull="True"/><severity>0.35</severity><ageTicks>120</ageTicks>')));
+ const converted=convertRwsSave(save,{planet:false}),id=converted.thingIds.get('Human2');
+ const world=deserializeWorld(serializeWorld(converted.world)),p=world.pawns.find(q=>q.id===id)!;
+ expect(p.health?.infections?.cases[0]).toMatchObject({part:null,severity:350000000});
+ stepWorld(world,120);
+ expect(p.health?.infections?.cases[0]?.severity).toBeGreaterThan(350000000);
+ expect(p.health?.infections?.cases[0]?.part).toBeNull();
+ expect(validateWorld(world)).toEqual([]);
+});
 it('preserves actual native human hediffs, Core comp random factors and anatomical parts',()=>{
  const save=readRwsSave(fixture),node=save.maps[0]!.things.find(t=>t.id==='Human1')!.node,list=at(node,'healthTracker/hediffSet/hediffs')!;
  for(const r of [condition('HeartArteryBlockage',`${part(6)}<severity>0.0200146399</severity><tickAdded>300000</tickAdded><ageTicks>60000</ageTicks><severityPerDayNotImmuneRandomFactor>2.67916346</severityPerDayNotImmuneRandomFactor>`),condition('Asthma',`${part(8)}<severity>0.0132674491</severity><tickAdded>326000</tickAdded><ageTicks>33995</ageTicks><tendTicksLeft>393499</tendTicksLeft><tendQuality>0.285439491</tendQuality><totalTendQuality>0.285439491</totalTendQuality>`),condition('HearingLoss',`${part(19)}<severity>0.00100000005</severity>`),condition('BadBack',`${part(4)}<severity>0.00100000005</severity>`),condition('Carcinoma',`${part(47)}<severity>0.431401163</severity><ageTicks>1364</ageTicks><severityPerDayGrowingRandomFactor>0.943916321</severityPerDayGrowingRandomFactor><severityPerDayRemissionRandomFactor>1.49086118</severityPerDayRemissionRandomFactor>`)])list.children.push(parseXml(r));

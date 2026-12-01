@@ -1525,9 +1525,9 @@ function nativeActions():NativeUiActions {
     },
     panel:panel=>switchPanel(panel),category:setCategory,tool:setTool,selectPawn,
     toggleFollowPawn:renderer?id=>{if(renderer?.toggleFollowPawn(id))refreshNativeUi();}:undefined,
-    targetUtility416:(pawnId,itemId)=>{
-      utilityTarget416={pawnId,itemId};mortarTarget404=undefined;shootingControls.cancel();
-      notify('Choisissez une cible vivante. Échap ou clic droit pour annuler.');
+    targetUtility416:(pawnId,itemId,target)=>{
+      utilityTarget416={pawnId,itemId,target};mortarTarget404=undefined;shootingControls.cancel();
+      notify(target==='corpse'?'Choisissez une dépouille. Échap ou clic droit pour annuler.':'Choisissez une cible vivante. Échap ou clic droit pour annuler.');
       renderState();
     },
     targetMortar:structureId=>{
@@ -2089,15 +2089,21 @@ function selectPawns(gesture:SelectionGesture,focus=false,focusId?:number) {
   if(!nativeUi)rebuildInspector(); renderState();
 }
 let mortarTarget404:number|undefined;
-let utilityTarget416:{pawnId:number;itemId:number}|undefined;
+let utilityTarget416:{pawnId:number;itemId:number;target?:'corpse'}|undefined;
 function pickUtilityTarget416(targetId:number|undefined):void {
   const pending=utilityTarget416;utilityTarget416=undefined;
-  if(pending&&targetId!==undefined)void attempt(()=>client.command({type:'utility-use',...pending,targetId}));
+  if(pending&&targetId!==undefined)void attempt(()=>client.command({type:'utility-use',pawnId:pending.pawnId,itemId:pending.itemId,targetId}));
   renderState();
 }
 function pickCell(x: number, z: number, preferred?: MapObjectSelection, shift=false) {
   if (!snapshot || replacingWorld || frontMenu.isOpen()) return;
-  if(utilityTarget416){pickUtilityTarget416([...snapshot.pawns,...snapshot.wildlife?.animals??[],...snapshot.mechanoids??[]].find(p=>p.x===x&&p.z===z)?.id);return;}
+  if(utilityTarget416){
+    if(utilityTarget416.target==='corpse'){
+      const body=snapshot.piles.find(p=>(p.corpse||p.humanCorpse)&&p.owner.type==='ground'&&p.owner.x===x&&p.owner.z===z&&(preferred?.kind!=='pile'||p.id===preferred.id));
+      pickUtilityTarget416(body?.id);
+    }else pickUtilityTarget416([...snapshot.pawns,...snapshot.wildlife?.animals??[],...snapshot.mechanoids??[]].find(p=>p.x===x&&p.z===z)?.id);
+    return;
+  }
   if(applyArmedDevAction(x,z))return;
   if(mortarTarget404!==undefined){const structureId=mortarTarget404;mortarTarget404=undefined;
     if(knownPosition256(snapshot,{x,z}))void attempt(()=>client.command({type:snapshot?.structures.find(s=>s.id===structureId)?.kind==='rocket-swarm-turret'?'rocket-swarm-fire':'mortar-fire',structureId,target:{x,z}}));

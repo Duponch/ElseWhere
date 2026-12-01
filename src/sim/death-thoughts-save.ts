@@ -56,7 +56,10 @@ export function validDeathThoughtsTransportForSnapshot(world:World,version:numbe
       if(!validDeathThoughtsPawnShape(pawn as unknown as Record<string,unknown>,version,slot.validationTick,slot.kind==='player-casket'?world.tick:slot.validationTick))return false;
       for(const memory of pawn.deathThoughts??[]){
         const other=capture.people.get(memory.otherId);
-        if(memory.otherId===pawn.id||other?.status!=='dead'||other.deathAt===undefined||memory.at<other.deathAt)return false;
+        if(memory.otherId===pawn.id||!other)return false;
+        if(other.status==='dead'&&other.deathAt!==undefined&&memory.at>=other.deathAt)continue;
+        const earlier=version>=417?capture.pawnOwners.find(slot=>slot.pawn?.id===memory.otherId)?.pawn?.health?.resurrection417?.deathAt:undefined;
+        if(earlier===undefined||memory.at<earlier)return false;
       }
     }
     return true;
