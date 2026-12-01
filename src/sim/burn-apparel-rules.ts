@@ -1,4 +1,8 @@
 import {APPAREL,isApparelItem} from './apparel-rules.ts';
+import {validApparelProvenance284} from './apparel-provenance-284.ts';
+import {validStartingApparelColor256} from './starting-apparel-color-256.ts';
+import {validActiveApparelColor383} from './apparel-active-color-383.ts';
+import {validShieldState396} from './shield-belt-content-396.ts';
 import {WEAPON_LABELS,WEAPON_QUALITIES,isWeaponItem,weaponMaxHitPoints,type WeaponItem} from './equipment-rules.ts';
 import {CORE_DRUG_ITEMS_395} from './core-drugs-395.ts';
 import {pileDamage,pileMaxHp} from './thing-damage-rules.ts';
@@ -7,17 +11,26 @@ import {smeltingHitPointsPercent,validSmeltFilter} from './smelting-rules.ts';
 import {BURN_APPAREL_INPUTS,isDisposalRecipe,type DisposalRecipe} from './burn-apparel-content.ts';
 import type {ProductionIngredient} from './production-recipes.ts';
 import type {CookingBill} from './cooking-types.ts';
-import type {MaterialPile} from './types.ts';
+import {SCHEMA_VERSION,type MaterialPile} from './types.ts';
 export {BURN_APPAREL_INPUTS,BURN_APPAREL_WORK_TICKS,isDisposalRecipe,isDisposalRecipe403,isSmelterDisposal,disposalAvailable,disposalStation,type DisposalRecipe} from './burn-apparel-content.ts';
 /** Ownership is checked separately for each source/held/placed stage. */
+const BURNABLE_APPAREL=new Set(BURN_APPAREL_INPUTS);
+const ORDINARY_BURN_FIELDS=new Set(['quality','hitPoints','material','forbidden','forced']);
 function burnApparelIngredientAllowed(bill:CookingBill,pile:MaterialPile):boolean {
   if(bill.recipe!=='burn-apparel'||!validSmeltFilter(bill.smeltFilter)||!isApparelItem(pile.item)
-    ||!BURN_APPAREL_INPUTS.includes(pile.item)||pile.kind!=='apparel'||pile.quantity!==1||bill.filters[pile.item]!==true
+    ||!BURNABLE_APPAREL.has(pile.item)||pile.kind!=='apparel'||pile.quantity!==1||bill.filters[pile.item]!==true
     ||!pile.apparel||pile.apparel.forbidden!==undefined)return false;
   const state=pile.apparel,definition=APPAREL[pile.item],quality=WEAPON_QUALITIES.indexOf(state.quality);
-  if(Object.keys(state).some(k=>!['quality','hitPoints','material','forbidden','forced'].includes(k))
-    ||!Number.isInteger(state.hitPoints)||state.hitPoints<=0||state.hitPoints>definition.hitPoints||quality<0
+  if(!Number.isInteger(state.hitPoints)||state.hitPoints<=0||state.hitPoints>definition.hitPoints||quality<0
     ||state.material!==undefined&&state.material!==definition.material||state.forced!==undefined&&state.forced!==true)return false;
+  for(const key of Object.keys(state)){
+    if(ORDINARY_BURN_FIELDS.has(key))continue;
+    if(key==='corpseWear284'&&validApparelProvenance284(state,SCHEMA_VERSION)
+      ||key==='birthColor'&&validStartingApparelColor256(state,pile.item,SCHEMA_VERSION)
+      ||key==='activeColor383'&&validActiveApparelColor383(state,SCHEMA_VERSION)
+      ||key==='shield396'&&pile.item==='shield-belt'&&validShieldState396(state.shield396,state.quality))continue;
+    return false;
+  }
   const hp=smeltingHitPointsPercent(state.hitPoints,definition.hitPoints),filter=bill.smeltFilter;
   return hp>=filter.hpMin&&hp<=filter.hpMax&&quality>=WEAPON_QUALITIES.indexOf(filter.qualityMin)&&quality<=WEAPON_QUALITIES.indexOf(filter.qualityMax);
 }

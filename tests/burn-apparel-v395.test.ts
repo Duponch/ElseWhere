@@ -67,7 +67,11 @@ test('only authorized ground originals are selected; carried, worn and forbidden
 });
 
 test('one original crosses a real saved cargo edge, stages at contact and burns with no output or skill/RNG credit',()=>{
- const {w,p,station,garment,bill,helmetId,protectedId}=scene(),metadata=structuredClone(garment.apparel),id=garment.id;
+ const {w,p,station,garment,bill,helmetId,protectedId}=scene(),id=garment.id;
+ Object.assign(garment.apparel!,{corpseWear284:true,activeColor383:{r:.25,g:.5,b:.75,a:1}});
+ const metadata=structuredClone(garment.apparel);
+ const invalid=structuredClone(garment);invalid.apparel!.activeColor383!.a=2;
+ expect(disposalIngredientAllowed(bill,invalid)).toBe(false);
  expect(applyCommand(w,{type:'order-cook',pawnId:p.id,structureId:station.id,queue:false}).ok).toBe(true);
  until(w,()=>p.cooking?.ingredients[0]?.stage==='held'&&(p.motion?.end??0)>w.tick);
  expect(garment.owner).toEqual({type:'pawn',pawnId:p.id});expect(garment.apparel).toEqual(metadata);
