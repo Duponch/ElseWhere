@@ -1,6 +1,7 @@
 import type { Cell, Structure, World } from './types.ts';
 import { isBlockMaterial } from './building-materials.ts';
-import { structureAnchors } from './structure-navigation.ts';
+import { captureStructureNavigation } from './structure-navigation.ts';
+import {footprintCells} from './definitions.ts';
 import { schemaAtLeast } from './schema-range.ts';
 
 /** Timed leaf segment, distinct from permission and logical opening. */
@@ -18,11 +19,11 @@ export interface DoorState {
   duration?:number;
 }
 export const DOOR_CLOSE_DELAY=11;
-export const isRoomDoor=(kind:unknown):boolean=>kind==='door'||kind==='autodoor'||kind==='animal-flap';
+export const isRoomDoor=(kind:unknown):boolean=>kind==='door'||kind==='ornate-door'||kind==='autodoor'||kind==='animal-flap';
 export const isPassageDoor=(kind:unknown):boolean=>isRoomDoor(kind)||kind==='fence-gate';
 type DoorSubject=Pick<Structure,'material'>&{kind?:unknown;power?:Structure['power'];door?:DoorState};
 /** Stuff factor of Core's DoorOpenSpeed stat (stone blocks .45, wood 1.2). */
-const doorStuffSpeed=(material:unknown):number=>isBlockMaterial(material)? .45:material==='wood'?1.2:1;
+const doorStuffSpeed=(material:unknown):number=>isBlockMaterial(material)? .45:material==='wood'?1.2:material==='uranium'?.75:1;
 export const manualDoorOpenTicks=(s:Pick<Structure,'material'>):number=>
   Math.round(45/doorStuffSpeed(s.material))/10;
 /* Fence gates (schema 303), RimWorld 1.6. `FenceGate` sets its DoorOpenSpeed
@@ -58,10 +59,10 @@ export function doorOpenness(s:Structure,tick:number):number {
 }
 // Same first-in-array-order match as scanning world.structures, via the shared
 // anchor index (O(1) instead of O(structures) per pawn step).
-export const doorAt=(world:World,c:Cell):Structure|undefined=>{for(const s of structureAnchors(world).anchoredAt(c.x,c.z))if(isPassageDoor(s.kind))return s;return undefined;};
+export const doorAt=(world:World,c:Cell):Structure|undefined=>{for(const s of captureStructureNavigation(world).at(c))if(isPassageDoor(s.kind))return s;return undefined;};
 export const doorWait=(s:Structure,tick:number):number=>s.door!.open?Math.max(0,(1-doorOpenness(s,tick))*doorMotionTicks(s)):doorOpenTicks(s);
 /** Doors retain a solid frame at diagonal side cells, including while open. */
-export const doorCorners=(world:World):ReadonlySet<number>=>new Set(world.structures.filter(s=>isPassageDoor(s.kind)).map(s=>s.z*world.width+s.x));
+export const doorCorners=(world:World):ReadonlySet<number>=>new Set(world.structures.filter(s=>isPassageDoor(s.kind)).flatMap(s=>footprintCells(s).map(c=>c.z*world.width+c.x)));
 
 /** Visual axis follows adjacent solids/plans; rotation never changes footprint. */
 export function doorOrientation(world:World,c:Cell):0|1 {
@@ -75,6 +76,6 @@ export function doorOrientations(world:World):ReadonlyMap<number,0|1> {
     if(['rock','water'].includes(world.tiles[z*world.width+x]!.terrain))return 9;
     return scores.get(z*world.width+x)??0;
   };
-  for(const c of world.structures)if(isRoomDoor(c.kind))result.set(c.z*world.width+c.x,score(c.x-1,c.z)+score(c.x+1,c.z)>=score(c.x,c.z-1)+score(c.x,c.z+1)?0:1);
+  for(const c of world.structures)if(isRoomDoor(c.kind))result.set(c.z*world.width+c.x,c.kind==='ornate-door'?(c.orientation%2 as 0|1):score(c.x-1,c.z)+score(c.x+1,c.z)>=score(c.x,c.z-1)+score(c.x,c.z+1)?0:1);
   return result;
 }

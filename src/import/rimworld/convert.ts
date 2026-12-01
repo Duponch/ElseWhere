@@ -291,7 +291,7 @@ function describeTerrain(spec:TerrainSpec|undefined):string|undefined {
 }
 
 // ---- Buildings ------------------------------------------------------------------------
-const BLOCKING=new Set<StructureKind>(['watermill-generator','wall','door','autodoor','fence','fence-gate','sandbags','barricade']);
+const BLOCKING=new Set<StructureKind>(['watermill-generator','wall','door','ornate-door','autodoor','fence','fence-gate','sandbags','barricade']);
 function importBuildings(ctx:ImportContext):void {
  const {map,w,notes}=ctx,occupied=new Map<number,Structure>(),attachments=new Map<number,Structure[]>();
  importNaturalGeysers(ctx);
@@ -335,11 +335,11 @@ function importBuildings(ctx:ImportContext):void {
 }
 const isBuildingClass=(cls:string)=>cls.startsWith('Building')||cls==='Building';
 export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,placed:{x:number;z:number;orientation:0|1|2|3}):Structure|undefined {
- const w=ctx.w,s:Structure={id:w.nextId++,kind,x:placed.x,z:placed.z,orientation:isPassageDoor(kind)||kind==='autocannon-turret'||kind==='uranium-slug-turret'||kind==='foam-turret'?0:placed.orientation,footprint:'standard'};
+ const w=ctx.w,s:Structure={id:w.nextId++,kind,x:placed.x,z:placed.z,orientation:isPassageDoor(kind)&&kind!=='ornate-door'||kind==='autocannon-turret'||kind==='uranium-slug-turret'||kind==='foam-turret'?0:placed.orientation,footprint:'standard'};
  // Material from stuff, validated by Elsewhere's own rules.
  const allowed=constructionMaterials(kind);
  if(allowed.length){
-  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined,raw=(kind==='barricade'||kind==='animal-flap'||kind==='foam-turret'||isBookcaseKind383(kind))&&t.stuff?lookup(ITEM_MAP,t.stuff):undefined,wanted=raw&&!isDropped(raw)&&validConstructionMaterial(kind,raw.to,w.schemaVersion)?raw.to as ConstructionMaterial:stuff&&!isDropped(stuff)?stuff.to.construction:undefined;
+  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined,raw=(kind==='ornate-door'||kind==='barricade'||kind==='animal-flap'||kind==='foam-turret'||isBookcaseKind383(kind))&&t.stuff?lookup(ITEM_MAP,t.stuff):undefined,wanted=raw&&!isDropped(raw)&&validConstructionMaterial(kind,raw.to,w.schemaVersion)?raw.to as ConstructionMaterial:stuff&&!isDropped(stuff)?stuff.to.construction:undefined;
   let material:ConstructionMaterial|undefined=wanted&&validConstructionMaterial(kind,wanted,w.schemaVersion)?wanted:undefined;
   if(!material){material=allowed.find(m=>validConstructionMaterial(kind,m,w.schemaVersion));if(t.stuff&&material)ctx.notes.def('buildings',`${t.def} (${t.stuff})`,'adapted',`${kind} en ${material}`,'Matière non admise pour ce bâtiment dans Elsewhere : matière par défaut.');}
   if(material)s.material=material;

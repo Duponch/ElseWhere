@@ -122,6 +122,7 @@ export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:numb
   'standing-lamp':{delay:1.4,stand:false,repeat:false},
   'sun-lamp':{delay:1.4,stand:false,repeat:false},
   'passive-cooler':{delay:3,stand:false,repeat:true},
+  'ornate-door':{delay:0,stand:true,repeat:false},
   door:{delay:0,stand:true,repeat:false},
   autodoor:{delay:0,stand:true,repeat:false},
   fence:{delay:2,stand:true,repeat:false},

@@ -1,3 +1,4 @@
+import {ornateDoorSecondCell414} from './ornate-door-414.ts';
 import {woodWallTouch301} from './wall-frame-kind-301.ts';
 import {markActorPathCreated297} from './actor-path-source-297.ts';
 import {canTouchSmoothFloor281} from './smooth-floor-281.ts';
@@ -133,12 +134,17 @@ export function blockedCells(world: World, physical=false,geometry?:StructureNav
     }else if(base.corners!==geometry.corners){const data=inheritNavigationBase379(base.data,base.data,world.width,world.height,geometry.corners,base.corners);base=fixed.base={...base,data,corners:geometry.corners};
     }
     baseGrid=base.data;blocked=base.data.slice();
-    if(!physical)for(const structure of fixed.doors)if(structure.door?.forbidden){const i=cellIndex(world,structure.x,structure.z);blocked[i]=1;edited.add(i);}
+    if(!physical)for(const structure of fixed.doors)if(structure.door?.forbidden){
+      const i=cellIndex(world,structure.x,structure.z);blocked[i]=1;edited.add(i);
+      if(structure.kind==='ornate-door'){
+        const c=ornateDoorSecondCell414(structure),other=cellIndex(world,c.x,c.z);blocked[other]=1;edited.add(other);
+      }
+    }
   }else{
     blocked=new Uint8Array(world.width * world.height);
     blocked.set(terrainMask.length<=blocked.length?terrainMask:terrainMask.subarray(0,blocked.length));
     for(const structure of world.structures){
-      if (!physical&&isPassageDoor(structure.kind)&&structure.door?.forbidden)blocked[cellIndex(world,structure.x,structure.z)]=1;
+      if (!physical&&isPassageDoor(structure.kind)&&structure.door?.forbidden)for(const c of footprintCells(structure))blocked[cellIndex(world,c.x,c.z)]=1;
       if (isSolidBlocker(structure.kind,version<22))for (const cell of footprintCells(structure)) blocked[cellIndex(world, cell.x, cell.z)] = 1;
     }
   }

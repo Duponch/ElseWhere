@@ -1,3 +1,4 @@
+import {ornateDoorSecondCell414} from '../sim/ornate-door-414.ts';
 import { doorOrientations, isRoomDoor } from '../sim/door-rules';
 import type { World } from '../sim/types';
 import type { Placement } from './primitives';
@@ -15,9 +16,10 @@ export const doorLeafColor=(material:World['structures'][number]['material']):nu
  * sliding displacement remains the responsibility of the retained DoorLayer. */
 export function doorLeafPartsForStructure(s:World['structures'][number],cutaway:boolean,axis:0|1):Placement[] {
   const gate=s.kind==='fence-gate',flap=s.kind==='animal-flap',top=gate?.94:doorLeafTop(cutaway),bottom=gate?.08:DOOR_LEAF_BOTTOM;
-  const halfWidth=gate?.37:.42,angle=axis*Math.PI/2;
-  return [-1,1].map(side=>({targetId:s.id,key:s.id,x:s.x+side*halfWidth/2*Math.cos(angle),y:(top+bottom)/2,
-    z:s.z-side*halfWidth/2*Math.sin(angle),sx:halfWidth,sy:top-bottom,sz:gate?.085:flap?.045:.14,ry:angle,color:flap?(buildingMaterialColor(s.material,side===1?0xa29d78:0xb0a883)??0xa29d78):doorLeafColor(s.material)}));
+  const ornate=s.kind==='ornate-door',other=ornate?ornateDoorSecondCell414(s):s;
+  const x=(s.x+other.x)/2,z=(s.z+other.z)/2,halfWidth=ornate?.90:gate?.37:.42,angle=axis*Math.PI/2;
+  return [-1,1].map(side=>({targetId:s.id,key:s.id,x:x+side*halfWidth/2*Math.cos(angle),y:(top+bottom)/2,
+    z:z-side*halfWidth/2*Math.sin(angle),sx:halfWidth,sy:top-bottom,sz:gate?.085:flap?.045:.14,ry:angle,color:flap?(buildingMaterialColor(s.material,side===1?0xa29d78:0xb0a883)??0xa29d78):doorLeafColor(s.material)}));
 }
 
 export function doorLeafParts(world:World,cutaway:boolean,subjects:readonly World['structures'][number][]=world.structures):Placement[] {
@@ -61,6 +63,16 @@ export function doorParts(world:World,cutaway:boolean,subjects:readonly World['s
   for(const s of subjects)if(isRoomDoor(s.kind)) {
     const axis=axes.get(s.z*world.width+s.x)??0;
     const ry=axis*Math.PI/2;
+    if(s.kind==='ornate-door'){
+      const other=ornateDoorSecondCell414(s),x=(s.x+other.x)/2,z=(s.z+other.z)/2,color=shade(doorLeafColor(s.material),.68);
+      if(!cutaway)parts.push({targetId:s.id,x,z,y:(openingTop+lintelTop)/2,sx:1.98,sy:lintelTop-openingTop,sz:.42,ry,color});
+      for(const side of [-1,1]){
+        const px=x+side*.96*Math.cos(ry),pz=z-side*.96*Math.sin(ry);
+        parts.push({targetId:s.id,x:px,z:pz,y:openingTop/2,sx:.17,sy:openingTop,sz:.42,ry,color},
+          {targetId:s.id,x:px,z:pz,y:openingTop*.69,sx:.195,sy:.075,sz:.445,ry,color:0xbba16c});
+      }
+      continue;
+    }
     const timber=doorHasTimberSpan(world,s.x,s.z,woodWalls);
     const frameColor=s.material==='wood'?0x9e9e94:shade(doorLeafColor(s.material),.76);
     // The wall above the opening (timber from the leaf top, masonry above

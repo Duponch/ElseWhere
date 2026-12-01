@@ -22,7 +22,7 @@ export const allowsWireConnection=(kind:unknown):boolean=>isPowerTransmitter(kin
  * full-fillage Core building families, independent of our collision model.
  * The other supported buildings permit non-edifices; natural rock is already
  * excluded by terrain admission. */
-const FULL_ATTACHMENT_BLOCKERS_382:ReadonlySet<unknown>=new Set(['wall','door','autodoor','fence-gate','cooler','vent','geothermal-generator','watermill-generator','electric-crematorium','nutrient-paste-dispenser','ship-beam','ship-engine','ship-reactor','ship-computer','ship-sensors']);
+const FULL_ATTACHMENT_BLOCKERS_382:ReadonlySet<unknown>=new Set(['wall','door','ornate-door','autodoor','fence-gate','cooler','vent','geothermal-generator','watermill-generator','electric-crematorium','nutrient-paste-dispenser','ship-beam','ship-engine','ship-reactor','ship-computer','ship-sensors']);
 /** Surface readers must retain the floor building over a wall attachment,
  * irrespective of the order in which the two objects are constructed. */
 export function surfacePriority382(kind:unknown,version:number):number {

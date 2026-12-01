@@ -10,6 +10,7 @@ import {captureActualFogPhysical256} from './exploration-physical-256.ts';
 import {finishExplorationReveal256} from './exploration-runtime-256.ts';
 import { prisonDoorPassable } from './prison-space.ts';
 import { prisonBreakActive } from './prison-break-state.ts';
+import {ornateDoorSecondCell414} from './ornate-door-414.ts';
 import { DOOR_CLOSE_DELAY, doorAt, doorOpenness, doorOpenTicks, doorMotionTicks, fenceGateOpenTicks303, isFenceGateSpeedSchema303, isPassageDoor } from './door-rules.ts';
 import { invalidateAnimalPens } from './animal-pens.ts';
 import { isBlockMaterial } from './building-materials.ts';
@@ -158,9 +159,12 @@ export function advancePhysicalDoors297(w:World):{changed:boolean;topologyChange
   }
   if(d.closeAt===null||d.closeAt>now)continue;
   capture();changed=true;
-  if(bodies!.has(i)){if(!d.forbidden&&friendly!.has(i))d.lastTouch=now;d.closeAt=now+DOOR_CLOSE_DELAY;}
+  const second=s.kind==='ornate-door'?ornateDoorSecondCell414(s):undefined;
+  const secondIndex=second?second.z*w.width+second.x:-1;
+  const occupied=bodies!.has(i)||second!==undefined&&bodies!.has(secondIndex);
+  if(occupied){if(!d.forbidden&&(friendly!.has(i)||second!==undefined&&friendly!.has(secondIndex)))d.lastTouch=now;d.closeAt=now+DOOR_CLOSE_DELAY;}
   if(d.holdOpen)d.closeAt=null;
-  else if(bodies!.has(i)||objects!.has(i))d.closeAt=now+DOOR_CLOSE_DELAY;
+  else if(occupied||objects!.has(i)||second!==undefined&&objects!.has(secondIndex))d.closeAt=now+DOOR_CLOSE_DELAY;
   else {d.from=doorOpenness(s,now);d.changedAt=now;d.open=false;d.closeAt=null;state.open.delete(s);topologyChanged=true;state.moved297.add(s);}
  }
  const moved297=[...state.moved297];state.moved297.clear();

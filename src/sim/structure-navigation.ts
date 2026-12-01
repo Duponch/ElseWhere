@@ -74,7 +74,7 @@ function buildIndex(world:World):SharedStructureIndex {
     // Preserve source order: physical travel selects the last non-conduit
     // object on the destination, while repeat suppression sees every source.
     for(const index of cells)add(byCell,index,structure);
-    if(isPassageDoor(structure.kind))corners.add(structure.z*width+structure.x);
+    if(isPassageDoor(structure.kind))for(const index of cells)corners.add(index);
     if(isRoomDoor(structure.kind))roomDoors.push(structure);
     if(Number.isInteger(structure.x)&&Number.isInteger(structure.z)){
       add(anchors,structure.z*width+structure.x,structure);
@@ -107,7 +107,7 @@ export function appendStructureEntries(world:World,...items:Structure[]):number 
     const cells=footprintCells(structure).map(cell=>cell.z*world.width+cell.x);entries.push({structure,cells});
     for(const i of cells)add(byCell,changedCells,i,structure);
     if(Number.isInteger(structure.x)&&Number.isInteger(structure.z))add(anchors,changedAnchors,structure.z*world.width+structure.x,structure);
-    if(isPassageDoor(structure.kind)){if(corners===index.geometry.corners)corners=new Set(corners);(corners as Set<number>).add(structure.z*world.width+structure.x);}
+    if(isPassageDoor(structure.kind)){if(corners===index.geometry.corners)corners=new Set(corners);for(const index of cells)(corners as Set<number>).add(index);}
     if(isRoomDoor(structure.kind))roomDoors=[...roomDoors,structure];
   }
   const next=assembleIndex(source,world.width,world.height,entries,byCell,anchors,corners,roomDoors);

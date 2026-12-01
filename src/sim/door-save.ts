@@ -1,3 +1,4 @@
+import {footprintContains} from './definitions.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveLocal297} from './core-phase-297.ts';
 import {validExplorationDoorApproacher256,type ResolveExplorationApproacher256} from './exploration-door-256.ts';
@@ -12,8 +13,8 @@ export function validateDoors(world:World,version:number,providedResolver?:Resol
   const resolve:ResolveExplorationApproacher256=providedResolver??(id=>{actual??=captureActualExplorationApproachers256(world);return actual(id);});
   for(const s of [...world.structures,...world.jobs]) {
     const d=(s as import('./types.ts').Structure).door;
-    const isDoor=s.kind==='door'||version>=119&&s.kind==='fence-gate'||version>=143&&s.kind==='autodoor'||version>=406&&s.kind==='animal-flap';
-    if(isDoor&&s.orientation!==0)errors.push('Door orientation must be automatic.');
+    const isDoor=s.kind==='door'||version>=414&&s.kind==='ornate-door'||version>=119&&s.kind==='fence-gate'||version>=143&&s.kind==='autodoor'||version>=406&&s.kind==='animal-flap';
+    if(isDoor&&s.kind!=='ornate-door'&&s.orientation!==0)errors.push('Door orientation must be automatic.');
     if(!isDoor||!world.structures.includes(s as import('./types.ts').Structure)||version<34) {
       if(d!==undefined)errors.push('Unexpected door state.');continue;
     }
@@ -26,10 +27,10 @@ export function validateDoors(world:World,version:number,providedResolver?:Resol
       ||!(isCorePhysicalSchema297(version)?coreDate297(d.lastTouch,-12):Number.isSafeInteger(d.lastTouch)&&d.lastTouch>= -12&&d.lastTouch<=world.tick)
       ||!(d.closeAt===null||Number.isFinite(d.closeAt)&&d.closeAt>=now297&&d.closeAt<=now297+21)
       ||!d.open&&d.closeAt!==null||gateSpeed&&!(isFenceGateSpeedSchema303(version)&&d.duration===fenceGateOpenTicks303(s))||s.kind==='autodoor'&&(typeof d.duration!=='number'||![manualDoorOpenTicks(s),manualDoorOpenTicks(s)/4].includes(d.duration))) {errors.push('Invalid door state.');continue;}
-    if(s.orientation!==0||s.material===undefined)errors.push('Door requires an explicit material and automatic orientation.');
+    if(s.kind!=='ornate-door'&&s.orientation!==0||s.material===undefined)errors.push('Door requires an explicit material and automatic orientation.');
     // No new movement enters a closed/incompletely opened door. A later forbid
     // does not invalidate the committed edge; construction protects its corners.
-    for(const p of world.pawns)if(p.motion&&p.motion.end>now297&&p.x===s.x&&p.z===s.z) {
+    for(const p of world.pawns)if(p.motion&&p.motion.end>now297&&footprintContains(s,p)) {
       if(!d.open||d.changedAt>p.motion.start&&d.from<1-1e-7||d.changedAt<=p.motion.start&&d.from+(p.motion.start-d.changedAt)/doorMotionTicks(s)<1-1e-7)errors.push('Travel entered a door before opening.');
     }
     if(!Number.isFinite(doorOpenness(s as import('./types.ts').Structure,now297)))errors.push('Invalid door pose.');

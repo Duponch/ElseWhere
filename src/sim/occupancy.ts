@@ -64,6 +64,7 @@ export const OCCUPANCY = Object.freeze({
   'transport-pod':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'foam-turret':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   mortar:Object.freeze({clearItems:false,items:true,zones:true,store:false}),
+  'ornate-door':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'watermill-generator':Object.freeze({clearItems:true,items:false,zones:false,store:false}),
   'flatscreen-television':Object.freeze({clearItems:true,items:true,zones:false,store:false}),
   'tube-television':Object.freeze({clearItems:false,items:true,zones:false,store:false}),

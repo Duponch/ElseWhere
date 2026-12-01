@@ -142,7 +142,7 @@ export class DoorLayer {
         if(s.kind==='autodoor')color.lerp(AUTODOOR_TINT,.24);
         this.mesh.setColorAt(index,color);targetIds.push(s.id);this.writeSurface(index,s,leaf,preparedIds);
         for(const [attribute,state] of [[current,pair.current],[previous,pair.previous]] as const)attribute.setXYZW(index,state.changedAt,state.from,(state.open?1:-1)/doorMotionTicks({...s,door:state}),0);
-        shift.setXYZ(index,side*.45*cos,0,-side*.45*sin);index++;
+        shift.setXYZ(index,side*(s.kind==='ornate-door'?.93:.45)*cos,0,-side*(s.kind==='ornate-door'?.93:.45)*sin);index++;
       }
     }
     this.preparedSurfaces?.setContribution(this.mesh,preparedIds);this.mesh.geometry.getAttribute(PREPARED_SURFACE_VARIANT).needsUpdate=true;
@@ -201,7 +201,7 @@ export class DoorLayer {
         if(s.kind==='autodoor')color.lerp(AUTODOOR_TINT,.24);
         this.mesh.setColorAt(index,color);targetIds.push(s.id);this.writeSurface(index,s,leaf,preparedIds);
         for(const [attribute,state] of [[current,pair.current],[previous,pair.previous]] as const)attribute.setXYZW(index,state.changedAt,state.from,(state.open?1:-1)/doorMotionTicks({...s,door:state}),0);
-        shift.setXYZ(index,side*.45*cos,0,-side*.45*sin);index++;
+        shift.setXYZ(index,side*(s.kind==='ornate-door'?.93:.45)*cos,0,-side*(s.kind==='ornate-door'?.93:.45)*sin);index++;
       }
     }
     this.preparedSurfaces?.setContribution(this.mesh,preparedIds);this.mesh.geometry.getAttribute(PREPARED_SURFACE_VARIANT).needsUpdate=true;

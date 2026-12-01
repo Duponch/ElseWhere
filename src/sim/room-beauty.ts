@@ -76,6 +76,7 @@ export function structureBeauty(structure:BeautyStructure,version:number=SCHEMA_
   if(structure.kind==='spike-trap')return -18;
   if(isIedTrapKind357(structure.kind))return IED_COMMON_357.beauty;
   if(structure.kind==='mini-turret')return -20;
+  if(structure.kind==='ornate-door')return 30*(structure.material==='gold'?4:structure.material==='silver'?2:structure.material==='jade'?2.5:structure.material==='uranium'?.5:1);
   if(structure.kind==='watermill-generator')return -20;
   if(structure.kind==='moisture-pump')return -8;
   if(structure.kind==='tube-television')return 0;

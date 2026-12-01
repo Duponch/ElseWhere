@@ -104,6 +104,7 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id: 'poker-table', title: 'Table de poker', hint: '2 × 2 · 50 bois, métal ou pierre + 50 tissu + 25 bois · Construction 6 · Mobilier complexe · 4 joueurs maximum avec sièges adjacents · entraîne l’Intellect', key: '', category: 'recreation' },
   { id:'tube-television',title:'Télévision cathodique',hint:'1 × 1 orientable · 80 acier + 4 composants · recherche Télévision cathodique · Construction 7 · 1 000 ticks neutres · 100 PV · 200 W · places visibles à 2–4 cases devant l’écran, siège réel requis · survol : zone géométrique, accès et sièges à vérifier · plaisir seulement sur place et sous courant',key:'',category:'recreation' },
   {id:'flatscreen-television',title:'Télévision à écran plat',hint:'330 W · loisir dans la même pièce, de deux à six cases devant l’écran · deux cases de largeur',key:'',category:'furniture'},
+  {id:'ornate-door',title:'Porte ouvragée',hint:'Deux cases de passage · 75 unités de matière et 50 or · Mobilier complexe',key:'',category:'structure'},
   {id:'watermill-generator',title:'Moulin à eau',hint:'1 100 W · roue sur l’eau courante · 330 W si un moulin voisin partage le débit',key:'',category:'structure'},
   {id:'moisture-pump',title:'Pompe à humidité',hint:'150 W · assèche le terrain jusqu’à 6,9 cases en 60 jours de marche',key:'',category:'structure'},
   {id:'wall-torch',title:'Torche murale',hint:'15 bois · fixation à un mur ou à la roche · lumière et chaleur tant que la torche est alimentée',key:'',category:'furniture'},
