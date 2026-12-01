@@ -7,11 +7,14 @@ import {groundCapacity,nearbyGround} from '../src/sim/ground-placement.ts';
 import {artWorkTotal,type ArtMaterial,type ArtRecipe} from '../src/sim/art-rules.ts';
 import {billWanted,countedProducts} from '../src/sim/cooking-bills.ts';
 import {BeautyMapCache} from '../src/sim/room-beauty.ts';
+import {createDeteriorationState} from '../src/sim/deterioration-content.ts';
+import {initializeDeclaredFixtureTick297} from './scenarios/initial-core-clock-v492.ts';
 import type {Command,Pawn,Structure,World} from '../src/sim/types.ts';
 
 function prepared(people=1):{world:World;artist:Pawn} {
   const world=createWorld(104,32,32);
-  world.tick=2000;world.tiles=world.tiles.map(()=>({terrain:'grass'}));
+  initializeDeclaredFixtureTick297(world,2000);world.deterioration=createDeteriorationState(world.seed,world.tick);
+  world.tiles=world.tiles.map(()=>({terrain:'grass'}));
   world.resources=[];world.jobs=[];world.structures=[];world.piles=[];world.stockpiles=[];world.packed=[];
   world.pawns=world.pawns.slice(0,people);if(world.wildlife)world.wildlife.animals=[];
   delete world.arrivals;delete world.raids;
@@ -79,10 +82,15 @@ test('a small wood bill consumes 50 wood, teaches Artistic, produces one authore
   const bench=station(world);add(world,'wood',50,7,12);refreshStock(world);bill(world,bench,'small-sculpture','wood');
   until(world,()=>!!workpiece(world),500);
   const unfinished=workpiece(world)!;expect(unfinished.artWork).toMatchObject({authorId:artist.id,material:'wood',recipe:'small-sculpture',parts:[50]});
+  const incorporatedAt=world.tick;
   until(world,()=>!!sculpture(world)&&sculpture(world)!.owner.type==='ground',4000);
   const pack=sculpture(world)!,building=pack.building,id=building.id;
   expect(amount(world,'wood')).toBe(0);expect(workpiece(world)).toBeUndefined();
   expect(building).toMatchObject({kind:'small-sculpture',material:'wood',art:{authorId:artist.id}});
+  expect(building.art!.createdAt).toBeGreaterThanOrEqual(incorporatedAt);
+  expect(building.art!.createdAt).toBeLessThanOrEqual(world.tick);
+  const provenance=structuredClone(building.art);
+  expect(provenance?.inscription391?.author).toBe(artist.name);
   expect(building.quality).toBeDefined();expect(artist.skills.artistic!.xp).toBeGreaterThan(0);
   expect(artist.skills.crafting!.xp).toBe(0);
   const before=new BeautyMapCache().read({width:world.width,height:world.height,tiles:world.tiles,structures:world.structures}).thingsAtIndex(20*world.width+20);
@@ -90,7 +98,7 @@ test('a small wood bill consumes 50 wood, teaches Artistic, produces one authore
   until(world,()=>world.structures.some(s=>s.id===id),500);
   expect(world.packed.some(p=>p.building.id===id)).toBe(false);
   expect(world.structures.find(s=>s.id===id)).toBe(building);
-  expect(world.structures.find(s=>s.id===id)?.art).toEqual({authorId:artist.id,createdAt:building.art!.createdAt});
+  expect(world.structures.find(s=>s.id===id)?.art).toEqual(provenance);
   expect(new BeautyMapCache().read({width:world.width,height:world.height,tiles:world.tiles,structures:world.structures}).thingsAtIndex(20*world.width+20)).toBeGreaterThan(before);
   expect(validateWorld(world)).toEqual([]);
 });
