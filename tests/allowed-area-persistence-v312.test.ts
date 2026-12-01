@@ -2,6 +2,7 @@ import { expect,test } from 'vitest';
 import { medicalCamp } from './scenarios/health.ts';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
+import { stepWorld } from '../src/sim/engine.ts';
 import { applyAllowedAreaCommand } from '../src/sim/allowed-areas.ts';
 import { validAllowedAreaTransport } from '../src/sim/allowed-area-save.ts';
 import { startTravel } from '../src/sim/movement.ts';
@@ -13,12 +14,15 @@ import { validAnimalRestTransport,validAnimalRescueShape } from '../src/sim/anim
 import { exitPodRescue } from '../src/sim/pod-rescue.ts';
 import { createMedicalRecord } from '../src/sim/injury-state.ts';
 import { captureHumanOwners,everyHumanPawnOwner,type HumanOwnerKind } from '../src/sim/human-owners.ts';
-import { SCHEMA_VERSION,type Pawn,type World } from '../src/sim/types.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
+import type { Pawn,World } from '../src/sim/types.ts';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema.ts';
 
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
 function exact(w:World){
-  expect(validAllowedAreaTransport(w,w.schemaVersion)).toBe(true);expect(validateWorld(w)).toEqual([]);
-  expect(deserializeWorld(serializeWorld(w))).toEqual(w);const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+  const errors=validateWorld(w);
+  expect(validAllowedAreaTransport(w,w.schemaVersion)).toBe(true);expect(errors,errors.join(' ')).toEqual([]);
+  expect(deserializeWorld(serializeWorld(w))).toEqual(w);const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
 }
 function refused(w:World,file=true){
   expect(validAllowedAreaTransport(w,w.schemaVersion)).toBe(false);expect(checkpoint(w).status).toBe('resync');
@@ -59,8 +63,11 @@ test('223 definitions, assignment and genuine return route preserve all state th
   for(const returning of [false,true]){const {w}=prepared(returning),before=structuredClone(w);exact(w);expect(w).toEqual(before);}
 });
 test('222 migration is number-only with no areas, assignments, return or random draw invented',()=>{
-  const w=medicalCamp(2);w.schemaVersion=222 as World['schemaVersion'];const before=structuredClone(w);
-  expect(deserializeWorld(JSON.stringify(w))).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(w).toEqual(before);
+  const bytes=readHistoricalSave(new URL('./fixtures/legacy-teaching-camp-222.json.gz',import.meta.url));
+  const old=JSON.parse(bytes),before=structuredClone(old),migrated=deserializeWorld(bytes);
+  expect(old.schemaVersion).toBe(222);expect(migrated).toEqual(numberOnlyWorld(old));expect(old).toEqual(before);
+  expect(migrated.rng).toBe(old.rng);expect(migrated).not.toHaveProperty('allowedAreas');
+  for(const pawn of migrated.pawns){expect(pawn).not.toHaveProperty('allowedAreaId');expect(pawn).not.toHaveProperty('allowedAreaReturn');}
 });
 
 test('light human predicate visits the same original Pawn domains as complete capture, including explicit losses',()=>{
@@ -157,6 +164,7 @@ test('frozen pod archive resolves its retained assignment in the real definition
   delete p.apparelPolicyId;delete p.apparelAutomation;delete p.nextApparelCheckAt;p.x=0;p.z=5;
   w.podRescues={profile:'civilian-pod-rescue-v1',serial:1,incidents:[{id:1,start:0,openedAt:10,pawnId:p.id}],departed:[]};
   expect(exitPodRescue(w,p)).toBe(true);const archive=w.podRescues.departed[0]!,before=structuredClone(archive);exact(w);
+  stepWorld(w,2);expect(w.tick).toBe(archive.tick+2);expect(archive).toEqual(before);exact(w);
   archive.pawn.allowedAreaReturn={target};refused(w);delete archive.pawn.allowedAreaReturn;
   const old=structuredClone(w);old.schemaVersion=222 as World['schemaVersion'];delete old.allowedAreas;refused(old);
   expect(applyAllowedAreaCommand(w,{type:'allowed-area-delete',areaId:area.id})?.ok).toBe(true);
