@@ -4,7 +4,9 @@ import { PresentationChanges } from '../src/bridge/presentation-changes.ts';
 import { AudioCueRecorder } from '../src/bridge/audio-cues.ts';
 import { parseAudioManifest } from '../src/audio/AudioDirector.ts';
 import { miniTurretTargets,miniTurretView,miniTurretRadiusCells } from '../src/sim/mini-turret-presentation.ts';
-import { miniTurretBaseParts,miniTurretTopParts,MINI_TURRET_TOP_PART_COUNT } from '../src/render/mini-turret-parts.ts';
+import { miniTurretBaseParts,miniTurretTopParts,MINI_TURRET_TOP_PART_COUNT,turretFootprintCenter } from '../src/render/mini-turret-parts.ts';
+import { footprintCells } from '../src/sim/definitions.ts';
+import type { Structure } from '../src/sim/types.ts';
 import { MiniTurretLayer } from '../src/render/MiniTurretLayer.ts';
 import type { BoxBatches } from '../src/render/BoxBatches.ts';
 import { placementMaterial } from '../src/ui/construction-controls.ts';
@@ -31,6 +33,18 @@ test('only the global top changes on a confirmed aim; empty historical scenes al
   const empty={...w,structures:[]};expect(layer.update(empty,group,batches)).toBe(false);expect(set).not.toHaveBeenCalled();
   expect(layer.update(w,group,batches)).toBe(true);expect(layer.update(structuredClone(w),group,batches)).toBe(false);expect(set).toHaveBeenCalledTimes(1);
   expect(layer.update(empty,group,batches)).toBe(true);expect(set.mock.calls.at(-1)![2]).toEqual([]);
+});
+
+test('turret pedestals sit on the same cell centres as selection',()=>{
+  const w=miniTurretCamp(),origin=campTurret(w);
+  for(const kind of ['mini-turret','foam-turret','mortar','autocannon-turret','uranium-slug-turret'] as const){
+    const s:Structure={...origin,kind};
+    const cells=footprintCells(s),large=kind!=='mini-turret'&&kind!=='foam-turret';
+    expect(cells).toHaveLength(large?4:1);
+    const center={x:s.x+(large?.5:0),z:s.z+(large?.5:0)};
+    expect(turretFootprintCenter(s)).toEqual(center);
+    expect(miniTurretBaseParts({...w,structures:[s]})[0]).toMatchObject(center);
+  }
 });
 
 test('phase boundaries publish immediately but a remaining timer alone stays periodic',()=>{

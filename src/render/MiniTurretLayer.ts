@@ -3,7 +3,7 @@ import type { Structure, World } from '../sim/types';
 import { miniTurretTargets, miniTurretView } from '../sim/mini-turret-presentation';
 import { BoxMesh } from './BoxMesh';
 import type { BoxBatches } from './BoxBatches';
-import { miniTurretFacing, miniTurretTopColor, miniTurretTopPartsForStructure, type TurretTopView } from './mini-turret-parts';
+import { hasAimingTurretModel, miniTurretFacing, miniTurretTopColor, miniTurretTopPartsForStructure, turretFootprintCenter, type TurretTopView } from './mini-turret-parts';
 import type { Placement } from './primitives';
 import type { AnimationDetail,AnimationSampleHandle } from './AnimationDetail';
 
@@ -37,7 +37,7 @@ export class MiniTurretLayer {
     const generation=++this.generation,order:Pose[]=[];
     let targets:ReturnType<typeof miniTurretTargets>|undefined,rebuild=reset,changed=false;
     for(const structure of world.structures){
-      if(structure.kind!=='mini-turret'&&structure.kind!=='autocannon-turret'&&structure.kind!=='uranium-slug-turret')continue;
+      if(!hasAimingTurretModel(structure.kind))continue;
       targets??=miniTurretTargets(world);
       const view=miniTurretView(world,structure,targets)!;
       const target=miniTurretFacing(structure,view),color=miniTurretTopColor(view);
@@ -46,7 +46,8 @@ export class MiniTurretLayer {
         pose=this.createPose(structure,view,target,generation);this.byId.set(pose.id,pose);rebuild=true;
       }else{
         pose.seen=generation;
-        if(pose.x!==structure.x||pose.z!==structure.z){pose.x=structure.x;pose.z=structure.z;pose.angle=target;if(pose.sample)this.detail?.invalidate(pose.sample);rebuild=true;}
+        const {x,z}=turretFootprintCenter(structure);
+        if(pose.x!==x||pose.z!==z){pose.x=x;pose.z=z;pose.angle=target;if(pose.sample)this.detail?.invalidate(pose.sample);rebuild=true;}
         if(pose.color!==color){this.captureParts(pose,structure,view);rebuild=true;}
         if(pose.target!==target){pose.target=target;changed=true;}
         if(Math.abs(miniTurretShortAngle(pose.angle,target))>EPSILON&&!pose.moving){pose.moving=true;this.moving.push(pose);}
@@ -120,7 +121,7 @@ export class MiniTurretLayer {
   }
 
   private createPose(structure:Structure,view:TurretTopView,angle:number,seen:number):Pose {
-    const pose:Pose={id:structure.id,x:structure.x,z:structure.z,color:miniTurretTopColor(view),angle,target:angle,seen,moving:false,
+    const pose:Pose={id:structure.id,...turretFootprintCenter(structure),color:miniTurretTopColor(view),angle,target:angle,seen,moving:false,
       parts:[],placed:[],start:0,queued:-1,range:{start:0,count:0},radius:0,sample:this.detail?.createHandle(),sampledAt:this.detail?.now??0};
     this.captureParts(pose,structure,view);return pose;
   }
@@ -128,7 +129,7 @@ export class MiniTurretLayer {
     pose.color=miniTurretTopColor(view);pose.radius=0;
     const parts=miniTurretTopPartsForStructure(structure,view,0);
     pose.parts=parts.map(part=>{
-      const x=part.x-structure.x,z=part.z-structure.z,sx=part.sx??1,sy=part.sy??1,sz=part.sz??1;
+      const x=part.x-pose.x,z=part.z-pose.z,sx=part.sx??1,sy=part.sy??1,sz=part.sz??1;
       pose.radius=Math.max(pose.radius,Math.hypot(x,part.y-1.04,z)+Math.hypot(sx,sy,sz)/2);
       const ry=part.ry??0;
       return {x,y:part.y,z,sx,sy,sz,ry,cos:Math.cos(ry),sin:Math.sin(ry)};

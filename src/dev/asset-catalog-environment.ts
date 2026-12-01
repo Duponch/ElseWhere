@@ -26,7 +26,7 @@ import {WindLayer} from '../render/WindLayer';
 import {TimberCladdingLayer,timberCladdingParts} from '../render/TimberCladdingLayer';
 import {isWallAppliance} from '../render/wall-appliance';
 import {doorLeafParts} from '../render/door-parts';
-import {miniTurretTopPartsForStructure} from '../render/mini-turret-parts';
+import {hasAimingTurretModel,miniTurretTopPartsForStructure} from '../render/mini-turret-parts';
 import {windBladeParts} from '../render/wind-blade-parts';
 import {floorPartsForKind} from '../render/HygieneLayer';
 import {bridgePartsForCell} from '../render/bridge-parts';
@@ -285,7 +285,7 @@ export function createEnvironmentAssetCatalog(context:GraphicsStyleContext):Cata
       if(kind==='door'||kind==='autodoor'||kind==='fence-gate'){
         const doors=new DoorLayer();previewCall(doors,doors.update,record,false,true);doors.present(0);group.add(doors.group);dispose.push(()=>doors.dispose());for(const p of previewCall(undefined,doorLeafParts,record,false))boundsReader.add(bounds,p);
       }
-      if(kind==='mini-turret'){
+      if(hasAimingTurretModel(structure.kind)){
         const top=miniTurretTopPartsForStructure(structure);boxes.set(group,'catalog:turret-top',top);for(const p of top)boundsReader.add(bounds,p);
       }
       if(kind==='wind-turbine'){
