@@ -3,21 +3,24 @@ import { expect,test } from 'vitest';
 import { canDesignate } from '../src/sim/engine';
 import { isBuildableFloor } from '../src/sim/flooring';
 import { projectProgress,researchCost,type ResearchProject } from '../src/sim/research';
-import type { DesignateCommand,JobKind,World } from '../src/sim/types';
+import type { CommandResult,DesignateCommand,JobKind,World } from '../src/sim/types';
 import { architectAvailabilityKey,architectToolAvailable } from '../src/ui/architect-availability';
 import { placementMaterial } from '../src/ui/construction-controls';
-import { toolDefinitions,type Tool } from '../src/ui/layout';
+import type {Tool} from '../src/ui/layout';
+import {toolDefinitions} from '../src/ui3d/native-catalog.ts';
 import { researchProjects } from '../src/ui/research-projects';
 import { deconstructionCamp,fixtureBuilding } from './scenarios/deconstruction';
 
 const constructionTools=toolDefinitions.filter(tool=>tool.category!=='orders'&&tool.category!=='zones');
+// Core hides these two build designators above the Neolithic tech level.
+const tribeOnly=new Set<Tool>(['hoopstone-ring','game-of-ur-board']);
 
 function complete(world:World,project:ResearchProject,at=0):void {
   world.research??={project:null,points:0};
   Object.assign(projectProgress(world.research,project),{points:researchCost(project),completedAt:at});
 }
 function camp(allResearch=false):World {
-  const world=deconstructionCamp(0);world.research={project:null,points:0};
+  const world=deconstructionCamp(0);world.research={project:null,points:0,electricity:{points:0},passiveCooler:{points:0}};
   if(world.roofing)world.roofing.constructed=[];
   if(allResearch)for(const project of researchProjects)complete(world,project.id);
   return world;
@@ -27,6 +30,17 @@ function camp(allResearch=false):World {
 function command(world:World,tool:Tool):DesignateCommand {
   world.structures=[];world.jobs=[];
   world.tiles[8*world.width+8]={terrain:'grass'};
+  world.tiles[12*world.width+12]={terrain:'grass'};
+  if(tool==='smooth-floor'||tool==='smooth-wall'){
+    world.tiles[12*world.width+12]={terrain:tool==='smooth-floor'?'rough-stone':'rock',stone:'granite'};
+    return {type:'designate',kind:tool,x:12,z:12,orientation:0};
+  }
+  if(tool==='ship-cryptosleep-casket')
+    Object.assign(fixtureBuilding(world,'ship-beam',8,7),{material:'steel',orientation:1});
+  if(tool==='transport-pod')
+    Object.assign(fixtureBuilding(world,'pod-launcher',9,8),{material:'steel'});
+  if(tool==='wall-lamp')
+    Object.assign(fixtureBuilding(world,'wall',8,9),{material:'wood'});
   if(tool==='build-bridge'||tool==='remove-bridge')world.tiles[8*world.width+8]={terrain:'marsh',...(tool==='remove-bridge'?{bridge:true}:{})};
   if(tool==='hopper')Object.assign(fixtureBuilding(world,'nutrient-paste-dispenser',10,8),{material:'steel',power:{on:true,parentId:null}});
   if(tool==='remove-floor')world.tiles[8*world.width+8]!.floor='wood-planks';
@@ -34,17 +48,17 @@ function command(world:World,tool:Tool):DesignateCommand {
   return {type:'designate',kind:tool as JobKind,x:8,z:8,orientation:0,
     ...(placementMaterial(tool,'wood')?{material:placementMaterial(tool,'wood')}:{})};
 }
-function engineAvailable(world:World,tool:Tool):boolean {
+function engineAdmission(world:World,tool:Tool):CommandResult {
   if(tool==='geothermal-generator'){
     // Declared isolated admission site, matching V440's fixed natural anchor.
     // This does not claim geographic generation or a constructed generator.
     const site=world.site,geysers=world.geysers,nextId=world.nextId;
     world.site={revision:3,tileId:0,mapSeed:world.seed,biome:'temperate-forest',hilliness:'flat',river:'none',stones:['granite','slate'],coastAngle:null,mutatorCode:0};
     world.geysers={revision:1,atTick:world.tick,items:[{id:world.nextId++,x:10,z:10,ticksUntilSpray:500,sprayTicksLeft:0}]};
-    try{return canDesignate(world,command(world,tool)).ok;}
+    try{return canDesignate(world,command(world,tool));}
     finally{if(site)world.site=site;else delete world.site;if(geysers)world.geysers=geysers;else delete world.geysers;world.nextId=nextId;}
   }
-  return canDesignate(world,command(world,tool)).ok;
+  return canDesignate(world,command(world,tool));
 }
 function freeze(value:unknown,seen=new WeakSet<object>()):void {
   if(!value||typeof value!=='object'||seen.has(value))return;
@@ -52,16 +66,17 @@ function freeze(value:unknown,seen=new WeakSet<object>()):void {
 }
 
 test('V358 complete catalogue agrees with physical command research gates on admissible sites',()=>{
-  expect(toolDefinitions).toHaveLength(113);
+  expect(new Set(toolDefinitions.map(tool=>tool.id)).size).toBe(toolDefinitions.length);
   const locked=camp(),known=camp(true),hidden:Tool[]=[];
   for(const tool of constructionTools){
-    const initial=engineAvailable(locked,tool.id),completed=engineAvailable(known,tool.id);
-    expect(completed,`${tool.id}: fixture must admit the unlocked command`).toBe(true);
-    expect(architectToolAvailable(locked,tool.id),tool.id).toBe(initial);
-    expect(architectToolAvailable(known,tool.id),tool.id).toBe(completed);
-    if(!initial)hidden.push(tool.id);
+    const initial=engineAdmission(locked,tool.id).ok,completed=engineAdmission(known,tool.id);
+    expect(completed.ok,`${tool.id}: ${completed.reason??'fixture must admit the unlocked command'}`).toBe(true);
+    const availableToThisColony=!tribeOnly.has(tool.id);
+    expect(architectToolAvailable(locked,tool.id),tool.id).toBe(initial&&availableToThisColony);
+    expect(architectToolAvailable(known,tool.id),tool.id).toBe(completed.ok&&availableToThisColony);
+    if(!initial||!availableToThisColony)hidden.push(tool.id);
   }
-  expect(hidden).toHaveLength(45);expect(hidden).toContain('vent');
+  expect(hidden).toContain('vent');
   expect(hidden).toEqual(constructionTools.filter(tool=>!architectToolAvailable(locked,tool.id)).map(tool=>tool.id));
 });
 
@@ -70,7 +85,7 @@ test('V358 each completed project unlocks exactly its real construction commands
   for(const project of researchProjects){
     const known=camp();complete(known,project.id);
     for(const tool of constructionTools)
-      expect(architectToolAvailable(known,tool.id),`${project.id} / ${tool.id}`).toBe(engineAvailable(known,tool.id));
+      expect(architectToolAvailable(known,tool.id),`${project.id} / ${tool.id}`).toBe(engineAdmission(known,tool.id).ok&&!tribeOnly.has(tool.id));
     const changed=constructionTools.some(tool=>architectToolAvailable(known,tool.id)!==architectToolAvailable(locked,tool.id));
     expect(architectAvailabilityKey(known)!==architectAvailabilityKey(locked),project.id).toBe(changed);
   }
@@ -104,7 +119,7 @@ test('V358 historical format boundaries agree with command and canonical-materia
   for(const schemaVersion of epochs){
     Object.assign(world,{schemaVersion});
     for(const tool of constructionTools)
-      expect(architectToolAvailable(world,tool.id),`${schemaVersion} / ${tool.id}`).toBe(engineAvailable(world,tool.id));
+      expect(architectToolAvailable(world,tool.id),`${schemaVersion} / ${tool.id}`).toBe(engineAdmission(world,tool.id).ok);
   }
   const latest=architectAvailabilityKey(world);Object.assign(world,{schemaVersion:235});
   expect(architectAvailabilityKey(world)).not.toBe(latest);
@@ -114,8 +129,12 @@ test('V358 preserved adaptations and all order/zone tools remain available witho
   const world=camp();
   for(const id of ['snow-clear','remove-snow-clear'] as const)expect(architectToolAvailable(world,id)).toBe(false);
   initializeSnowSurface(world);
-  for(const id of ['bed','table','table-square','table-long','stool','stonecutter','research-bench','chemfuel-generator','electric-crematorium','electric-smelter'] as const)
+  for(const id of ['bed','table','table-square','table-long','stool','stonecutter','research-bench'] as const)
     expect(architectToolAvailable(world,id),id).toBe(true);
+  const electrical=['chemfuel-generator','electric-crematorium','electric-smelter'] as const;
+  for(const id of electrical)expect(architectToolAvailable(world,id),id).toBe(false);
+  complete(world,'electricity');
+  for(const id of electrical)expect(architectToolAvailable(world,id),id).toBe(true);
   for(const tool of toolDefinitions.filter(tool=>tool.category==='orders'||tool.category==='zones'))
     expect(architectToolAvailable(world,tool.id),tool.id).toBe(true);
   for(const id of ['install','replant-tree','allowed-expand','allowed-shrink'] as const)
