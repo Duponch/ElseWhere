@@ -1137,3 +1137,11 @@ Le typage et les tests ciblés passent. Les captures Chrome WebGPU muettes montr
 | Historique | 220/751/1 | 87/5/0 | 55/65/0 |
 
 Les pertes encore ouvertes de GeneratedSave comprennent les capsules mécanoïdes actives, les deux produits humains, la viande d’alphacastor, les deux cibleurs orbitaux et le générateur de tornade, avec deux occurrences par type. Les trois affections distinctes encore perdues sont `Animal_Flu`, `Animal_Plague` et `ScariaInfection`. Les autres propriétaires du monde, dont `EscapeShip`, et les capsules de transport restent à traiter.
+
+### Sauvetages en cours
+
+- **Reprise.** L’import lisait les personnages sur la carte et traitait le contenu du porteur comme des objets. Un patient déjà porté par `JobDriver_TakeToBed` perdait ainsi son propriétaire. Les cibles A et B, l’étape et le contenu du vrai porteur rétablissent le patient, son identité, son lit et les réservations. Les couchages médicaux animaux gardent leur réglage. Le déplacement reprend vers la cible d’origine sur la carte convertie.
+- **Vérification.** Fragments synthétiques avant la prise, en portage humain et en portage animal. Ils passent le chargement, la livraison au couchage et la validation finale. Les réservations du patient et du lit sont vérifiées dans les deux cas humains. Les trois témoins n’ont pas de sauvetage actif représentable et les totaux de tâches et réservations restent stables.
+- **Coût et limites.** Lecture du conteneur et calcul de chemin au chargement, puis reprise par les services de sauvetage existants. Une cible absente ou inaccessible laisse la tâche en écart. Un patient trouvé dans son porteur garde son identité même si la tâche ne peut pas reprendre. Le modèle d’Elsewhere impose ses conditions habituelles de propriété et de couchage.
+
+Le relevé Monde reste à 5 pertes dans Yes, 2 dans Test et 12 dans GeneratedSave. Les écarts portent sur `EscapeShip` et quatre états hors carte dans Yes, deux gilets hors carte dans Test, huit contenus de capsules antiques et quatre gilets hors carte dans GeneratedSave. Le Core définit le vaisseau dans `WorldObjects` et génère sa carte avec `GenStep_EscapeShip`. Sa quête se termine au lancement et échoue à la destruction du réacteur ou du site. Ces étapes restent à raccorder.

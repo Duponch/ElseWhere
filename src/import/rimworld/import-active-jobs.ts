@@ -40,6 +40,7 @@ import {blockedCells,reachableCells,routeToJob} from '../../sim/pathfinding.ts';
 import {allowedAreaAllows} from '../../sim/allowed-area-state.ts';
 import {carryStackLimit379} from '../../sim/carry-quantity-379.ts';
 import {validHaulOpportunity379} from '../../sim/haul-opportunity-379.ts';
+import {bindImportedRescue418} from './import-rescue-418.ts';
 import type {MaterialPile} from '../../sim/types.ts';
 
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
@@ -297,6 +298,7 @@ export function importActiveJobs(ctx:ImportContext):void {
   const driver=at(t.node,'jobs/curDriver'),j={ctx,p,node:t.node,job,driver,def,toil:num(driver,'curToilIndex'),forced:text(job,'playerForced')==='True'};
   if(p.state==='downed'&&def!=='LayDown'||p.state==='dead'||p.mental?.crisis||p.draft||p.jobId!==null||p.haul||p.cooking||p.need||p.research||p.recreation.task||p.cleaning||p.orders.active!==null||medicalWorkRefusal(p)&&def!=='LayDown')result=reject('Acteur déjà occupé, mobilisé ou incapable dans le modèle chargé.');
   else switch(def){
+   case 'Rescue': result=bindImportedRescue418(ctx,p,t.node,job,j.toil,j.forced);break;
    case 'HaulToCell': result=haul(j);break;
    case 'Refuel':{
     // Keep original job and swap only the field names to our haul helper.

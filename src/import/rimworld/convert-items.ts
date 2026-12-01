@@ -3,6 +3,7 @@ import {isUtilityApparel416,isPackApparel416,UTILITY_APPAREL_416} from '../../si
  * which merges stacks and starts fresh clocks), preserve each source owner's
  * stack and condition independently, including ordinary inventory stacks. */
 import {buildStructure,placeGear,ImportContext} from './convert.ts';
+import {rescuePassengerFromRws418} from './import-rescue-418.ts';
 import type {Cell,MaterialPile,MaterialOwner} from '../../sim/types.ts';
 import {TICKS_PER_DAY} from '../../sim/types.ts';
 import {readThing,referencedThingId,type RwsThing} from './rws-save.ts';
@@ -363,10 +364,12 @@ export function importRwsCarried(ctx:ImportContext):void {
  for(const t of ctx.map.things){
   if(t.def!=='Human'||!t.pos)continue;
   const id=ctx.thingIds.get(t.id),pawn=ctx.w.pawns.find(p=>p.id===id);if(!pawn)continue;
+  const patient=rescuePassengerFromRws418(t.node);
   for(const entry of listItems(at(t.node,'carryTracker/innerContainer/innerList'))){
    const thing=readThing(entry);
    if(!thing.def)continue;
    if(thing.cls==='Corpse')continue; // The deceased owner and real corpse were restored together.
+   if(thing.cls==='Pawn'&&thing.id===patient?.id&&ctx.thingIds.has(thing.id))continue;
    const m=lookup(ITEM_MAP,thing.def),item=m&&!isDropped(m)?m.to:undefined;
    const limit=item?ITEM_DEFINITIONS[item]?.stackLimit:undefined;
    const gear=Object.hasOwn(APPAREL_MAP,thing.def)||Object.hasOwn(WEAPON_MAP,thing.def);

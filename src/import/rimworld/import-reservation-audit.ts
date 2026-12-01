@@ -42,6 +42,10 @@ function workSeat(w:World,target:Target,spot:Cell):boolean {
  return 'id'in target&&w.structures.some(s=>s.id===target.id&&isDiningSeat(s.kind)&&seatAt(s,spot));
 }
 function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
+ if(def==='Rescue'){
+  if(p.rescue&&(idIs(target,p.rescue.patientId)||idIs(target,p.rescue.bedId)))return {kind:'sauvetage'};
+  if(p.animalRescue&&(idIs(target,p.animalRescue.animalId)||idIs(target,p.animalRescue.spotId)))return {kind:'sauvetage animal'};
+ }
  if(p.haul){const claim=haulClaim(w,p.haul,def,target);if(claim)return claim;}
  if(def==='Research'&&p.research){
   if(idIs(target,p.research.stationId)||idIs(target,p.research.facilityId))return {kind:'recherche'};
@@ -79,6 +83,7 @@ function animalClaim(w:World,a:WildAnimal,def:string,target:Target):Bound|undefi
 }
 const nativeTask=(p:Pawn|undefined,a:WildAnimal|undefined,def:string):boolean=>{
  if(p)switch(def){
+  case 'Rescue':return !!(p.rescue||p.animalRescue);
   case 'HaulToCell':case 'Refuel':return !!p.haul;
   case 'Research':return !!p.research;
   case 'DoBill':return !!p.cooking;

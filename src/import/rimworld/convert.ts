@@ -34,6 +34,7 @@ import {importHistory} from './convert-history.ts';
 import {adoptRwsClock,finalizeRwsClock,reportRwsLifetimeLimits} from './import-clock.ts';
 import {importRwsWorldQuests} from './import-world-quests.ts';
 import {importActiveJobs} from './import-active-jobs.ts';
+import {mapWithRescuePassengers418} from './import-rescue-418.ts';
 import {importRwsDesignations} from './import-designations.ts';
 import {auditImportedReservations} from './import-reservation-audit.ts';
 import {importAnimalJobs} from './import-animal-jobs.ts';
@@ -125,7 +126,7 @@ export class ImportContext {
 export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConversion {
  const compatibility=saveCompatibility(save);
  if(!compatibility.ok)throw Error(compatibility.reasons.join(' '));
- const notes=new ImportNotes(),map=save.maps[0]!;
+ const notes=new ImportNotes(),map=mapWithRescuePassengers418(save.maps[0]!);
  if(save.maps.length>1){
   notes.lost('world',`${save.maps.length-1} cartes supplémentaires (camps, sites) : seule la carte de la colonie est importée.`);
   notes.def('world','Cartes secondaires','dropped',undefined,'ElseWhere possède un registre multicarte ; l’importeur RWS ne compose pas encore les cartes et leurs propriétaires secondaires.',save.maps.length-1,'importer');
@@ -385,8 +386,8 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
   delete s.quality;
   if(ctx.geographic&&t.faction!==ctx.save.playerFaction)s.factionId=null;
  }
- if(isBedKind(kind)){
-  const prisoner=text(t.node,'forOwnerType')==='Prisoner',medical=text(t.node,'medical')==='True';
+ if(isBedKind(kind)||kind==='animal-sleeping-spot'){
+  const prisoner=kind!=='animal-sleeping-spot'&&text(t.node,'forOwnerType')==='Prisoner',medical=text(t.node,'medical')==='True';
   if(prisoner||medical){
    const supported=!isDoubleBedKind(kind);
    if(supported&&prisoner)s.prisoner=true;
