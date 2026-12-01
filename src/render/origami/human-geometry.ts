@@ -211,9 +211,17 @@ function fitChestFace(data:number[],start:number,fitFrontEdges:boolean):void {
   type Point={values:number[];torsoX:number;front:boolean};
   const scale=HUMAN_REFERENCE_SCALE,planesY=[HUMAN_CHEST_LOWER_Y,HUMAN_CHEST_Y,HUMAN_CHEST_UPPER_Y];
   const planesX=[-HUMAN_CHEST_PEAK_X,0,HUMAN_CHEST_PEAK_X];
+  const lowerY=HUMAN_CHEST_LOWER_Y*scale,upperY=HUMAN_CHEST_UPPER_Y*scale,epsilon=1e-8;
   const torsoX=(values:number[])=>values[0]!*humanTorsoFraction(values[1]!/scale);
+  const intersection=(a:Point,b:Point,axis:0|1,line:number)=>{
+    const t=(line-a.values[axis]!)/(b.values[axis]!-a.values[axis]!);
+    const point={values:a.values.map((value,k)=>value+(b.values[k]!-value)*t),
+      torsoX:a.torsoX+(b.torsoX-a.torsoX)*t,front:a.front&&b.front};
+    point.values[axis]=line;
+    return point;
+  };
   function cut(polygons:Point[][],axis:0|1,plane:number):Point[][] {
-    const line=plane*scale,epsilon=1e-8,next:Point[][]=[];
+    const line=plane*scale,next:Point[][]=[];
     for(const polygon of polygons){
       if(!polygon.some(p=>p.values[axis]!<line-epsilon)||!polygon.some(p=>p.values[axis]!>line+epsilon)){
         next.push(polygon);continue;
@@ -224,14 +232,27 @@ function fitChestFace(data:number[],start:number,fitFrontEdges:boolean):void {
         if(da<=epsilon)lower.push(a);
         if(da>=-epsilon)upper.push(a);
         if(!((da< -epsilon&&db>epsilon)||(da>epsilon&&db< -epsilon)))continue;
-        const t=da/(da-db);
-        const point={values:a.values.map((value,k)=>value+(b.values[k]!-value)*t),
-          torsoX:a.torsoX+(b.torsoX-a.torsoX)*t,front:a.front&&b.front};
-        point.values[axis]=line;lower.push(point);upper.push(point);
+        const point=intersection(a,b,axis,line);lower.push(point);upper.push(point);
       }
       next.push(lower,upper);
     }
     return next;
+  }
+  function extendCreaseBoundary(polygon:Point[],boundary:number):Point[] {
+    // Outside the sculpted band the panel is planar. Keep just the matching
+    // edge subdivisions, so the adjacent sculpted quads share their chart.
+    const anchor=polygon.findIndex(p=>Math.abs(p.values[1]!-boundary)>epsilon);
+    if(anchor<0)return polygon;
+    const perimeter:Point[]=[];
+    for(let i=0;i<polygon.length;i++){
+      const a=polygon[(anchor+i)%polygon.length]!,b=polygon[(anchor+i+1)%polygon.length]!;
+      perimeter.push(a);
+      if(Math.abs(a.values[1]!-boundary)>epsilon||Math.abs(b.values[1]!-boundary)>epsilon)continue;
+      const xs=a.values[0]!<b.values[0]!?planesX:[...planesX].reverse();
+      const low=Math.min(a.values[0]!,b.values[0]!),high=Math.max(a.values[0]!,b.values[0]!);
+      for(const x of xs){const line=x*scale;if(line>low+epsilon&&line<high-epsilon)perimeter.push(intersection(a,b,0,line));}
+    }
+    return perimeter;
   }
   data.length=start;
   for(const [index,triangle] of triangles.entries()){
@@ -241,9 +262,15 @@ function fitChestFace(data:number[],start:number,fitFrontEdges:boolean):void {
     // just the half with the forward edge leaves a T-junction across its UV.
     const sideFit=fitFrontEdges&&(face.some(p=>p.front)||triangles[index^1]?.some(front));
     if(!frontFace&&!sideFit){data.push(...triangle.flat());continue;}
-    let polygons=[face];
-    for(const plane of planesY)polygons=cut(polygons,1,plane);
-    for(const plane of planesX)polygons=cut(polygons,0,plane);
+    let rows=[face];
+    for(const plane of planesY)rows=cut(rows,1,plane);
+    const polygons=rows.flatMap(row=>{
+      if(row.every(p=>p.values[1]!<=lowerY+epsilon))return [extendCreaseBoundary(row,lowerY)];
+      if(row.every(p=>p.values[1]!>=upperY-epsilon))return [extendCreaseBoundary(row,upperY)];
+      let cells=[row];
+      for(const plane of planesX)cells=cut(cells,0,plane);
+      return cells;
+    });
     const vertex=(p:Point)=>{
       const values=p.values.slice();
       const rise=p.front?humanChestRise(values[0]!/scale,values[1]!/scale):0;
