@@ -115,6 +115,7 @@ test('265 selects and physically loads all three brewing goods, then cancellatio
   // Finite ground supplies are explicitly prepared before any tested command.
   // The established V413 campaign pilot owns gathering, movement and pickups.
   const stocks:MaterialPile[]=[];
+  f.command({type:'area',action:'home',from:{x:13,z:16},to:{x:17,z:16}});
   for(const [item,quantity,x] of [['hops',4,13],['wort',3,15],['beer',2,17]] as const){
     addMaterial(map,ITEM_DEFINITIONS[item].kind,quantity,{type:'ground',x,z:16},item);
     const pile=map.piles.find(p=>p.item===item&&p.owner.type==='ground'&&p.owner.x===x&&p.owner.z===16)!;
