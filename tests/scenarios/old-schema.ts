@@ -73,6 +73,11 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<419){
+    if(Array.isArray(o.entries))o.entries=o.entries.filter(entry=>!entry?.escapeShip419);
+    if(o.revision===1&&Object.hasOwn(o,'contentsKnown')&&Array.isArray(o.animals))o.animals=[];
+    if((o.alcohol as {lastDoseTick?:unknown}|undefined)?.lastDoseTick===null)delete o.alcohol;
+  }
   if(version<418){
     delete o['death-acidifier'];
     if(Array.isArray(o.piles))o.piles=o.piles.filter(p=>p?.item!=='death-acidifier');

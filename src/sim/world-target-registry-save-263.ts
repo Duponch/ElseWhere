@@ -33,7 +33,14 @@ export function validateWorldTargetBindings263(root:CampaignState):string[] {
  if(!isSchema263OrLater(Number(root.schemaVersion)))return [];
  const maps=root.worldMaps?.sites??[],sites=root.worldSites263?.entries??[],settlements=root.worldFactions?.settlements??[];
  for(const map of maps){const t=map.target263;if(!t)continue;
-  if(t.kind==='quest-site'){if(!sites.some(s=>s.kind==='item-stash'&&!s.closed&&s.id===t.siteId&&s.mapId===map.id&&s.tile===map.tile))return ['Quest Site map has no actual parent.'];}
+  if(t.kind==='quest-site'){
+   const site=sites.find(s=>s.kind==='item-stash'&&!s.closed&&s.id===t.siteId&&s.mapId===map.id&&s.tile===map.tile);
+   if(site?.kind!=='item-stash')return ['Quest Site map has no actual parent.'];
+   if(site.escapeShip419&&!site.escapeShip419.outcome){
+    const body=map.id===root.worldMaps?.rootMapId&&'structures'in root?root:map.map;
+    if(!body?.structures.some(p=>p.kind==='ship-reactor'&&p.id===site.escapeShip419!.reactorId))return ['Escape ship map has lost its marked reactor without a quest outcome.'];
+   }
+  }
   else if(t.destroyedSiteId!==undefined){if(!sites.some(s=>s.kind==='destroyed-settlement'&&s.id===t.destroyedSiteId&&s.sourceSettlementId===t.settlementId&&s.factionId===t.factionId&&s.tile===map.tile&&s.mapId===map.id))return ['Defeated base map has no actual destroyed parent.'];}
   else if(!settlements.some(s=>s.id===t.settlementId&&s.factionId===t.factionId&&s.tile===map.tile&&s.attack263?.mapId===map.id))return ['Foreign base map has no actual settlement parent.'];
  }

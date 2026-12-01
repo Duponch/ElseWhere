@@ -51,7 +51,7 @@ export const idleForChemicalJoy383=idleForJoy;
 export function scheduledAlcoholDue265(tick:number,pawn:Pawn,e:BeerPolicy265):boolean {
  const a=pawn.health?.alcohol;
  if(!e.allowScheduled||e.onlyIfMoodBelow<1&&pawn.mood>=e.onlyIfMoodBelow*100||e.onlyIfJoyBelow<1&&pawn.recreation.level>=e.onlyIfJoyBelow*100)return false;
- const day=Math.floor(tick/6000),last=a?Math.floor(a.lastDoseTick/6000):-Infinity;
+ const day=Math.floor(tick/6000),last=a?.lastDoseTick==null?-Infinity:Math.floor(a.lastDoseTick/6000);
  if(e.daysFrequency<1){if(last===day&&(a?.dosesToday??0)>=Math.round(1/e.daysFrequency))return false;}
  else if(day-last<Math.round(e.daysFrequency))return false;
  let bits=(Math.imul(pawn.id,0x9e3779b1)^Math.imul(day+1,0x85ebca6b))>>>0;bits^=bits<<13;bits^=bits>>>17;bits^=bits<<5;

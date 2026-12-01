@@ -13,6 +13,9 @@ import {animalClinicalRandom256} from '../src/sim/animal-condition-medical-front
 import {assessMedical,createMedicalRecord} from '../src/sim/injury-state.ts';
 import {validAnimalAgeConditions256} from '../src/sim/animal-age-condition-state-256.ts';
 import {HUMAN_MODEL} from '../src/sim/body-model.ts';
+import {ingestAlcoholDose265} from '../src/sim/alcohol-clinical-265.ts';
+import {validAlcoholHeader265} from '../src/sim/alcohol-state-265.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 
 const fixture=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
 const part=(index:number)=>`<part><body>Human</body><index>${index}</index></part>`;
@@ -26,6 +29,24 @@ it('validates an actual bilateral fixed loss on a historical human anatomy indep
  expect(validAnimalAgeConditions256(h,406,false,h.tick,HUMAN_MODEL,h.missing)).toBe(true);
  expect(assessMedical(h).capacities.hearing).toBe(.5);
 });
+it('retains the Core alcohol need and conditions when the original has no Beer receipt',()=>{
+ const save=readRwsSave(fixture),node=save.maps[0]!.things.find(t=>t.id==='Human2')!.node;
+ const effects=at(node,'healthTracker/hediffSet/hediffs')!;
+ effects.children.push(parseXml(condition('AlcoholAddiction','<severity>0.26</severity>')));
+ effects.children.push(parseXml(condition('AlcoholTolerance','<severity>0.15</severity>')));
+ let need=at(node,'needs/needs');
+ if(!need){node.children.push(parseXml('<needs><needs/></needs>'));need=at(node,'needs/needs')!;}
+ need.children.push(parseXml('<li Class="Need_Chemical"><def>Chemical_Alcohol</def><curLevel>0.4</curLevel></li>'));
+ const result=convertRwsSave(save,{planet:false}),id=result.thingIds.get('Human2');
+ const world=deserializeWorld(serializeWorld(result.world)),p=world.pawns.find(q=>q.id===id)!;
+ expect(p.health?.alcohol).toMatchObject({lastDoseTick:null,dosesToday:0,tolerance:Math.fround(.15),addiction:{need:Math.fround(.4),severity:Math.fround(.26)}});
+ expect(validAlcoholHeader265(p.health,SCHEMA_VERSION-1)).toBe(false);
+ expect([...result.notes.tallies.get('pawn-state')!.values()]).toContainEqual(expect.objectContaining({def:'Besoin : Chemical_Alcohol',status:'exact'}));
+ const dose=ingestAlcoholDose265(p.health!,1,world.tick,()=>.99);
+ expect(dose).toMatchObject({lastDoseTick:world.tick,dosesToday:1});
+ expect(dose.addiction?.need).toBeGreaterThan(Math.fround(.4));
+});
+
 it('runs an explicitly whole-body Core infection without assigning it to an organ',()=>{
  const save=readRwsSave(fixture),node=save.maps[0]!.things.find(t=>t.id==='Human2')!.node;
  at(node,'healthTracker/hediffSet/hediffs')!.children.push(parseXml(condition('WoundInfection','<part IsNull="True"/><severity>0.35</severity><ageTicks>120</ageTicks>')));

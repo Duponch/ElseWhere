@@ -110,8 +110,9 @@ test('cancelling a held beer returns the same unit without alcohol, and future f
 test('inventory policy moves three real beers at contact without a drink, then addiction consumes one of the owned units',()=>{
  const {w,p}=scene(5);w.drugPolicies=initialDrugPolicies265();w.nextDrugPolicyId=5;p.drugPolicyId=4;Object.assign(w.drugPolicies[3]!.beer,{allowScheduled:false,allowedForJoy:false,allowedForAddiction:true,takeToInventory:3});
  until(w,()=>w.piles.some(q=>q.item==='beer'&&q.quantity===3&&q.owner.type==='inventory'&&q.owner.pawnId===p.id));expect(p.health?.alcohol).toBeUndefined();expect(w.piles.filter(q=>q.item==='beer').reduce((n,q)=>n+q.quantity,0)).toBe(5);roundTrip(w);
- p.health??=createMedicalRecord(w.tick);ingestAlcoholDose265(p.health,1,w.tick,noRisk);p.health.alcohol!.addiction={severity:f(.5),need:0};const doseAt=p.health.alcohol!.lastDoseTick;
- until(w,()=>p.health!.alcohol!.lastDoseTick>doseAt);expect(w.piles.filter(q=>q.item==='beer').reduce((n,q)=>n+q.quantity,0)).toBe(4);expect(p.health.alcohol!.addiction!.need).toBeGreaterThan(0);roundTrip(w);
+ p.health??=createMedicalRecord(w.tick);ingestAlcoholDose265(p.health,1,w.tick,noRisk);p.health.alcohol!.addiction={severity:f(.5),need:0};const doseAt=w.tick;
+ expect(p.health.alcohol!.lastDoseTick).toBe(doseAt);
+ until(w,()=>(p.health!.alcohol!.lastDoseTick??-1)>doseAt);expect(w.piles.filter(q=>q.item==='beer').reduce((n,q)=>n+q.quantity,0)).toBe(4);expect(p.health.alcohol!.addiction!.need).toBeGreaterThan(0);roundTrip(w);
 });
 
 test('caravan drinking shares another true carrier inventory and debits that carrier mass plus the existing effects ledger',()=>{

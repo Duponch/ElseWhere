@@ -13,6 +13,7 @@ export {validAncientCasketState256,validAncientCasketField256,ancientCasketHuman
 import {validCryptosleepSicknessTransport256} from './cryptosleep-sickness-save-256.ts';
 import {validateDetachedPawnRecordShape} from './pawn-record-save.ts';
 import {validatePileRecordShape} from './material-record-save.ts';
+import {validCaravanAnimalRecord256} from './group-animal-record-save-256.ts';
 import {ancientSuspensionBoundary256,ancientCasketClinicalClock256} from './ancient-casket-clock-256.ts';
 import {isAncientCasket256,validAncientCasketState256,validAncientCasketField256,type AncientCasket256} from './ancient-casket-state-256.ts';
 import type {World} from './types.ts';
@@ -39,10 +40,11 @@ export function validateAncientCasketRecord256(c:AncientCasket256,w:AncientCaske
    if(!validCryptosleepSicknessTransport256(p,w.schemaVersion,s.heldAt))errors.push('Invalid original suspended cryptosleep clinical owner.');
    if((p.state==='dead'||p.health?.death)&&(!p.health?.death||p.state!=='dead'||p.body?.pileId===undefined||s.items.filter(i=>i.id===p.body!.pileId&&i.humanCorpse?.pawnId===p.id&&i.owner.type==='ancient-casket'&&i.owner.casketId===c.id).length!==1))errors.push('Contained dead human has no unique original contained corpse.');
   }
-  // A partial handwritten animal guard is not equivalent to the common guard.
-  // Keep this lane blocked until its real detached record guard is extracted.
-  if(s.animals.length)errors.push('Original detached animal record guard is not yet composed; do not admit contained animals.');
-  for(const a of s.animals){if(!object(a)){errors.push('Contained animal is not an original data record.');continue;}add(a.id);if(a.health&&!a.health.death&&a.health.tick!==s.heldAt)errors.push('Invalid original contained animal owner/clock.');}
+  for(const a of s.animals){
+   if(w.schemaVersion<419||!validCaravanAnimalRecord256(a,{context:w,tick:s.heldAt,nextId:w.nextId,version:w.schemaVersion})
+     ||a.state==='dead'||a.health?.death){errors.push('Invalid or future suspended ancient casket animal.');continue;}
+   add(a.id);
+  }
   for(const pile of s.items){
    if(!object(pile)){errors.push('Contained item is not an original data record.');continue;}
    add(pile.id);
@@ -54,7 +56,7 @@ export function validateAncientCasketRecord256(c:AncientCasket256,w:AncientCaske
    else if(o.type==='ancient-casket'?o.casketId!==c.id:typeof o.type!=='string'||!['inventory','equipment','apparel'].includes(o.type)||!integer(o.pawnId,1,w.nextId-1)||!humans.has(o.pawnId)&&!(o.type==='inventory'&&animals.has(o.pawnId)))errors.push('Item has no real direct/nested casket owner.');
   }
   if(Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion))))){const possessions=s.items.filter((p):p is MaterialPile=>p.owner.type!=='ancient-casket');errors.push(...validateEquipmentOwners259(s.humans,possessions),...validateApparelOwners259(s.humans,possessions,w.schemaVersion));}
-  if(!errors.length){const boundary=ancientSuspensionBoundary256(s);if(boundary)errors.push(boundary);}
+  if(!errors.length){const boundary=ancientSuspensionBoundary256(s,w.schemaVersion);if(boundary)errors.push(boundary);}
  return errors;
 }
 /** The original local physical owner additionally checks support and aliases. */

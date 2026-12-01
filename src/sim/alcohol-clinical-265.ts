@@ -24,7 +24,7 @@ export function ingestAlcoholDose265(record:MedicalRecord,bodySize:number,worldT
  if(a.addiction)a.addiction.need=Math.min(1,f(a.addiction.need+f(f(f(.9)*effect)/f(bodySize))));
  a.high=Math.min(3.4028234663852886e38,f(a.high+f(f(.15)*effect)));
  a.tolerance=Math.min(1,f(a.tolerance+f(f(f(.016)*effect)/f(bodySize))));
- a.dosesToday=Math.floor(a.lastDoseTick/6000)===Math.floor(worldTick/6000)?a.dosesToday+1:1;
+ a.dosesToday=a.lastDoseTick!==null&&Math.floor(a.lastDoseTick/6000)===Math.floor(worldTick/6000)?a.dosesToday+1:1;
  a.lastDoseTick=worldTick;record.alcohol=a;reconcileMedicalDeath(record);return a;
 }
 const curve=(t:number,middle:number,last:number):number=>t<=.5?99999+(middle-99999)*(t-.45)/.05:middle+(last-middle)*(Math.min(1,t)-.5)/.5;

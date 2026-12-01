@@ -1,3 +1,4 @@
+import {finishEscapeShipSite419} from './escape-ship-site-419.ts';
 import {retireBanditPacks411} from './bandit-camp-411.ts';
 import {isSchema274OrLater} from './schema-compatibility-257.ts';
 import {noteTradeRequestDestinationLost284} from './trade-request-runtime-284.ts';
@@ -17,13 +18,13 @@ export function prepareWorldTargetMapRemoval263(root:CampaignState,map:WorldMapR
  const registry=root.worldSites263,factions=root.worldFactions,target=map.target263,core=root.tick*10,settlement=target.kind==='foreign-settlement'?factions?.settlements.find(s=>s.id===target.settlementId):undefined,site=target.kind==='quest-site'?registry?.entries.find(s=>s.id===target.siteId):target.destroyedSiteId!==undefined?registry?.entries.find(s=>s.id===target.destroyedSiteId):undefined;
  if(!registry||!factions||!Number.isSafeInteger(core+60000)||(settlement?!settlement.attack263||settlement.attack263.mapId!==map.id:!site||site.mapId!==map.id))throw Error('Actual263 removed map parent unavailable');
  const entries=registry.entries,source=settlement??site!,before=JSON.stringify(source),attack=settlement?.attack263;
- const current=()=>plainWorldPawnData256(source)&&root.worldSites263===registry&&root.worldFactions===factions&&registry.entries===entries&&map.target263===target&&JSON.stringify(source)===before&&(settlement?factions.settlements.includes(settlement)&&settlement.attack263===attack&&writable(settlement,'attack263'):entries.includes(site!))&&writable(registry,'entries')&&(!site||site.kind!=='item-stash'||['mapId','closed','items'].every(k=>writable(site,k)));
+ const current=()=>plainWorldPawnData256(source)&&root.worldSites263===registry&&root.worldFactions===factions&&registry.entries===entries&&map.target263===target&&JSON.stringify(source)===before&&(settlement?factions.settlements.includes(settlement)&&settlement.attack263===attack&&writable(settlement,'attack263'):entries.includes(site!))&&writable(registry,'entries')&&(!site||site.kind!=='item-stash'||['mapId','closed','items'].every(k=>writable(site,k))&&(!site.escapeShip419||writable(site,'factionId')&&writable(site.escapeShip419,'outcome')));
  if(!current())throw Error('Actual263 map parent is immutable');
  return {current,commit(){
   // The enclosing synchronous transaction already admitted current() before
   // moving any original. This tail cannot refuse after WorldPawns publication.
   if(settlement){const retained=new Set((root.worldPawns?.owners??[]).filter(r=>r.kind==='human'&&r.factionId===settlement.factionId).map(r=>r.actor.id));settlement.attack263={...attack!,mapId:null,cooldownUntilCore:core+60000,inhabitantIds:attack!.inhabitantIds.filter(id=>retained.has(id))};}
-  else if(site?.kind==='item-stash'){retireBanditPacks411(site);site.mapId=null;site.closed={atCore:core,reason:'map-removed',lost:site.items.map(p=>({id:p.id,item:p.item,quantity:p.quantity}))};site.items=[];}
+  else if(site?.kind==='item-stash'){retireBanditPacks411(site);if(site.escapeShip419){finishEscapeShipSite419(site,'fail',core);site.factionId=null;}site.mapId=null;site.closed={atCore:core,reason:'map-removed',lost:site.items.map(p=>({id:p.id,item:p.item,quantity:p.quantity}))};site.items=[];}
   else registry.entries=entries.filter(s=>s!==site);
  }};
 }

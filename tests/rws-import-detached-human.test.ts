@@ -7,6 +7,9 @@ import {ImportNotes} from '../src/import/rimworld/notes.ts';
 import {prepareRwsHumanCorpseOwner,importWorldPeople} from '../src/import/rimworld/import-world-people.ts';
 import {validateAncientCasketRecord256} from '../src/sim/ancient-casket-save-256.ts';
 import {isAncientCasket256} from '../src/sim/ancient-casket-state-256.ts';
+import {prepareAncientResumeClock256} from '../src/sim/ancient-casket-clock-256.ts';
+import {planAncientCasketRelease256} from '../src/sim/ancient-casket-release-256.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {importTerminalHumanMedical} from '../src/import/rimworld/import-terminal-human.ts';
 import {importTransportPods410} from '../src/import/rimworld/import-transport-pods-410.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/index.ts';
@@ -44,6 +47,32 @@ it('imports a loaded CompTransporter with a colonist, livestock and the original
  expect(w.piles.some(p=>p.id===ctx.thingIds.get('Steel901'))).toBe(false);
  expect(validateWorld(w)).toEqual([]);
  expect(deserializeWorld(serializeWorld(w)).structures.find(s=>s.id===id)?.podContents409).toEqual(payload);
+});
+
+it('keeps a frozen animal under the ancient casket and releases the same original onto the map',()=>{
+ const ctx=context(),w=ctx.w,id=w.nextId++;
+ const source=readThing(parseXml(`<thing Class="Building_AncientCryptosleepCasket"><def>AncientCryptosleepCasket</def><id>Casket905</id><pos>(6,0,6)</pos>
+ <innerContainer><innerList><li Class="Pawn"><def>Megascarab</def><id>Megascarab905</id><ageTracker><ageBiologicalTicks>120003</ageBiologicalTicks></ageTracker></li></innerList></innerContainer></thing>`));
+ ctx.map.things.push(source);ctx.thingIds.set(source.id,id);
+ w.structures.push({id,kind:'ancient-cryptosleep-casket',x:6,z:13,orientation:0,footprint:'standard',factionId:null,
+  casket:{revision:1,groupId:-1,contentsKnown:false,heldAt:w.tick,humans:[],animals:[],items:[]}});
+ importWorldPeople(ctx);
+ const holder=w.structures.find(s=>s.id===id);if(!isAncientCasket256(holder))throw Error([...ctx.notes.tallies.get('world')?.values()??[]].find(r=>r.status==='dropped')?.note??'Missing original holder');
+ const animal=holder.casket.animals[0]!;
+ expect(animal).toMatchObject({id:ctx.thingIds.get('Megascarab905'),species:'megascarab',ageTicks:12000,ageCoreRemainder:3});
+ expect(w.wildlife!.animals).not.toContain(animal);
+ expect(validateAncientCasketRecord256(holder,w)).toEqual([]);
+ expect(validateAncientCasketRecord256(holder,{...w,schemaVersion:SCHEMA_VERSION-1} as typeof w)).toContain('Invalid or future suspended ancient casket animal.');
+ const state=structuredClone(holder.casket),awake=state.animals[0]!,decision=awake.nextDecision;
+ expect(prepareAncientResumeClock256(state,w.tick+600,SCHEMA_VERSION).commit()).toBe(true);
+ expect(awake).toMatchObject({ageTicks:12000,nextDecision:decision+600});
+ const release=planAncientCasketRelease256(w,holder);
+ if(!release.ok)throw Error(release.reason);
+ expect(release.commit()).toMatchObject({ok:true,moved:1,retained:0});
+ expect(w.wildlife!.animals).toContain(animal);
+ expect(animal.health?.cryptosleepSickness?.remainingCore).toBeGreaterThan(0);
+ expect(animal.filthFeet?.carried).toContainEqual({kind:'slime',thickness:1});
+ expect(holder.casket.animals).toEqual([]);
 });
 
 it('constructs a true frozen ancient occupant with source identity and nested and direct items, never a map pawn',()=>{

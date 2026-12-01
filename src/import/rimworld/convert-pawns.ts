@@ -18,6 +18,7 @@ import {installArtificialPart} from '../../sim/artificial-parts.ts';
 import {BODY_PARTS,type BodyPartId} from '../../sim/body-definition.ts';
 import {validatePawnHealthRecord} from '../../sim/health-save.ts';
 import {bornWimpRecord362} from '../../sim/wimp-record-362.ts';
+import {CAVE_INSECT_IDS_256} from '../../sim/cave-insect-data-256.ts';
 import {importHumanAppearance,importHumanName,importHumanNeeds} from './import-human-state.ts';
 import {importActorFilthFeet} from './convert-environment.ts';
 import {importStoredHumanMedicalState,isStoredHumanMedicalDef} from './import-human-medical-state.ts';
@@ -217,6 +218,18 @@ export function importPodAnimal410(ctx:ImportContext,t:RwsThing,cell:Cell):WildA
  const species=lookup(ANIMAL_MAP,t.def);
  if(!species||isDropped(species)||t.faction!==ctx.save.playerFaction||['Dead','Down'].includes(text(t.node,'healthTracker/healthState')??''))return;
  return importAnimal(ctx,t,species.to,true,cell);
+}
+
+/** Suspended animal ownership uses the same needs, age and clinical import
+ * as the map roster. Only states with an actual detached model are admitted. */
+export function importAncientHeldAnimal419(ctx:ImportContext,t:RwsThing,cell:Cell):WildAnimal|undefined {
+ if(ctx.w.schemaVersion<419||t.cls!=='Pawn'||text(t.node,'healthTracker/healthState')==='Dead'||
+   text(t.node,'mindState/mentalStateHandler/curState/def'))return;
+ const mapped=lookup(ANIMAL_MAP,t.def),insect=CAVE_INSECT_IDS_256[t.def as keyof typeof CAVE_INSECT_IDS_256];
+ const species=insect??(mapped&&!isDropped(mapped)?mapped.to:undefined);
+ if(!species||listItems(at(t.node,'inventory/innerContainer'),'innerList').length)return;
+ if(ctx.w.wildlife)ctx.w.wildlife={...ctx.w.wildlife,animals:[]};
+ return importAnimal(ctx,t,species,t.faction===ctx.save.playerFaction,cell);
 }
 
 function importAnimal(ctx:ImportContext,t:RwsThing,species:WildAnimal['species'],tame:boolean,detached?:Cell):WildAnimal|undefined {

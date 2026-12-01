@@ -7,6 +7,7 @@ import {populateWorldTargetDefenders263} from './world-target-defence-263.ts';
 import {prepareSettlementInhabitants263} from './settlement-inhabitants-263.ts';
 import {constructSiteOutpost400263,type SiteOutpostBuilt263} from './world-site-outpost-263.ts';
 import {generateMineralLump412} from './mineral-site-412.ts';
+import {generateEscapeShip419} from './escape-ship-map-419.ts';
 import type {World} from './types.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {AncientRect256} from './local-ancient-placement-256.ts';
@@ -17,6 +18,7 @@ export interface WorldTargetGenerated263 {
  readonly context:WorldTargetConstruction263;readonly storage:AncientRect256;
  readonly inhabitantIds:readonly number[];readonly recalled?:ReturnType<typeof prepareSettlementInhabitants263>;
  readonly outpost?:SiteOutpostBuilt263;
+ readonly escapeReactorId419?:number;
 }
 export const worldTargetSeedPart263=(context:WorldTargetConstruction263)=>context.kind==='foreign-settlement'?FOREIGN_BASE_SEED_PART_263:ITEM_STASH_STORAGE_SEED_PART_263;
 /** Exact target binding and map dimensions, before any generation allocation.
@@ -34,6 +36,10 @@ export function constructWorldTarget400263(w:World,target:WorldTargetConstructio
  if(target.kind==='quest-site'){
   const site=w.worldSites263!.entries.find(s=>s.id===target.siteId)!;
   if(site.kind!=='item-stash')throw Error('Actual Site kind changed');
+  if(site.escapeShip419){
+   const ship=generateEscapeShip419(w,usedRects,random);
+   return {context:target,storage:ship.storage,inhabitantIds:[],escapeReactorId419:ship.reactorId};
+  }
   const storage=site.mineral412?generateMineralLump412(w,site.mineral412,usedRects,random):generateItemStashStorage400263(w,target.factionId,usedRects,random);
   return {context:target,storage,inhabitantIds:[]};
  }

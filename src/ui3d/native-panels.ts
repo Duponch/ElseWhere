@@ -13,7 +13,7 @@ import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {READING_POLICIES_295,effectiveReadingPolicy295} from '../sim/reading-state-295';
 import type {NativeUiState,NativeUiActions,NativePage,NativeRow,NativeControl,NativeGesture} from './native-contract';
 import {personalOrderCommands378} from '../ui/order-queue-378';
-import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaidAiSiteFacts298,focusNativePaidAiSite298,focusNativeMineralSite412,focusNativeTradeRequestDestination,nativeTradeRequestVisitors} from './native-world';
+import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaidAiSiteFacts298,focusNativePaidAiSite298,focusNativeMineralSite412,focusNativeEscapeShip419,focusNativeTradeRequestDestination,nativeTradeRequestVisitors} from './native-world';
 import {scanOreLabel412} from '../sim/long-range-scanner-412';
 import {groupDisplayLabel} from '../ui/map-registry-adapter';
 import {effectiveCore297} from '../sim/core-phase-297';
@@ -984,6 +984,15 @@ function questsPanel(state:NativeUiState):NativePage {
     add('mineral-'+site.id,site.closed?'history':'active','Prospection minérale',[
       row('mineral-'+site.id,'Gisement · '+scanOreLabel412(site.mineral412),'Case '+site.tile+' · '+status,'Le minerai se trouve dans la roche et doit être extrait.',
        [narrativeButton('mineral-'+site.id+'-world','Inspecter sur le globe',async()=>{await host?.panel('world');focusNativeMineralSite412(site.id);})]),
+    ]);
+  }
+  if(site.kind==='item-stash'&&site.escapeShip419){
+    const result=site.escapeShip419.outcome?.kind;
+    const status=result==='success'?'Décollage réussi':result==='fail'?'Quête échouée':site.mapId===null?'Vaisseau à rejoindre':'Réacteur à démarrer et à défendre';
+    add('escape-ship-'+site.id,result?'history':'active','Évasion',[
+      row('escape-ship-'+site.id,'Un vaisseau vers les étoiles',status,
+        'Le vaisseau permet de quitter la planète après le démarrage du réacteur.',
+        site.closed?[]:[narrativeButton('escape-ship-'+site.id+'-world','Inspecter sur le globe',async()=>{await host?.panel('world');focusNativeEscapeShip419(site.id);})]),
     ]);
   }
   const paid=nativePaidAiSiteFacts298(site,effectiveCore297(source));if(paid&&site.kind==='item-stash')add('paid-ai-site-'+site.id,site.closed?'history':'active','Informations de sites acquises',[{...row('paid-ai-site-'+site.id,paid.title,'Case '+site.tile+' · '+paid.status,paid.deadline+'. '+paid.detail,[narrativeButton('paid-ai-site-'+site.id+'-world','Inspecter sur le globe',async()=>{await host?.panel('world');focusNativePaidAiSite298(site.id);})]),presentation:'plain',compact:true},narrativeFact('paid-ai-site-'+site.id+'-risk','Risque',paid.risk)]);

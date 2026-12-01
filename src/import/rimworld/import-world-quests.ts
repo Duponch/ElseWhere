@@ -1,3 +1,4 @@
+import {newEscapeShipSite419} from '../../sim/escape-ship-site-419.ts';
 import {importUtilityCharges416} from './convert-items.ts';
 /** Authoritative saved world Sites, not newly generated quest rewards. The
  * ownership record stores the actual source Thing and timeout exactly where
@@ -137,10 +138,21 @@ function expiration(q:XmlNode|undefined,node:XmlNode):number|undefined {
 function importSite(ctx:ImportContext,node:XmlNode,q:XmlNode|undefined):{site?:WorldSite263;reason?:string} {
  const {w}=ctx,registry=w.worldSites263!,def=text(node,'def'),parts=items(node,'parts'),stash=parts.find(p=>text(p,'def')==='ItemStash');
  const bandit=w.schemaVersion>=411&&parts.some(p=>text(p,'def')==='BanditCamp');
- if(def!=='PeaceTalks'&&(def!=='Site'||!stash&&!bandit))return {reason:`Type de site ${parts.map(p=>text(p,'def')).join('/')||def||'?'} sans propriétaire équivalent.`};
+ const escapeShip=w.schemaVersion>=419&&def==='EscapeShip';
+ if(!escapeShip&&def!=='PeaceTalks'&&(def!=='Site'||!stash&&!bandit))return {reason:`Type de site ${parts.map(p=>text(p,'def')).join('/')||def||'?'} sans propriétaire équivalent.`};
  const tile=parseTile(text(node,'tile')),createdRaw=num(node,'creationGameTicks'),expiryRaw=expiration(q,node);
  if(tile===undefined||!w.planet||tile>=planetTileCount(w.planet)||createdRaw===undefined)return {reason:'Case ou date de création source inconnue.'};
  if(w.worldMaps?.sites.some(s=>s.tile===tile)||w.worldFactions?.settlements.some(s=>s.tile===tile)||registry.entries.some(s=>s.tile===tile&&!('closed'in s&&s.closed)))return {reason:'La case appartient déjà à un autre propriétaire du monde.'};
+ if(escapeShip){
+  const faction=text(node,'faction');
+  if(faction&&faction!=='null')return {reason:'Vaisseau déjà visité : sa carte locale et ses propriétaires doivent être repris ensemble.'};
+  const site=newEscapeShipSite419(registry.nextId,tile,pastCore(ctx,createdRaw),w.tick*10);
+  const comps=items(node,'comps'),saved=comps.find(c=>c.attrs?.Class?.endsWith('EnterCooldownComp'));
+  const end=num(saved,'endTick'),remaining=num(saved,'ticksLeft');
+  const until=end||((remaining??0)>0?ctx.save.ticksGame+remaining!:undefined);
+  if(until!==undefined&&sourceCore(ctx,until)>effectiveCore297(w))site.enterCooldownUntilCore=sourceCore(ctx,until);
+  return {site};
+ }
  if(expiryRaw===undefined||sourceCore(ctx,expiryRaw)<=effectiveCore297(w))return {reason:'Délai de mission vivant introuvable ou déjà expiré.'};
  const createdAtCore=pastCore(ctx,createdRaw),expiresAtCore=sourceCore(ctx,expiryRaw),id=registry.nextId;
  if(def==='PeaceTalks'){
@@ -285,7 +297,14 @@ export function importRwsWorldQuests(ctx:ImportContext):void {
    notes.countBefore('world');const sourceId=num(n,'ID')??0,sourceRef=`WorldObject_${sourceId}`,q=quests.find(q=>text(partOfClass(q,'QuestPart_SpawnWorldObject'),'worldObject')===sourceRef);
    const candidate=importSite(ctx,n,q);
    if(candidate.site){const state=w.worldSites263,entry=candidate.site,next={...state,nextId:state.nextId+1,entries:[...state.entries,entry]};
-    const errors=validateWorldSites263(next,w,new Set(),effectiveCore297(w));if(!errors.length){state.entries.push(entry);state.nextId++;notes.countAfter('world');notes.def('world',`${text(n,'def')} #${sourceId}`,'adapted',entry.kind,`Même case ${entry.tile} et délai. ${entry.kind==='item-stash'?'Contenu réel repris ; génération future de la carte et titre de quête encore adaptés.':''}`);if(q)restored.add(questId(q));continue;}
+    const errors=validateWorldSites263(next,w,new Set(),effectiveCore297(w));
+    if(!errors.length){
+     state.entries.push(entry);state.nextId++;notes.countAfter('world');
+     const ship=entry.kind==='item-stash'&&entry.escapeShip419;
+     notes.def('world',`${text(n,'def')} #${sourceId}`,'adapted',ship?'vaisseau d’évasion':entry.kind,
+      ship?'Même case et vaisseau sans échéance. Carte générée lors de la visite.':`Même case ${entry.tile} et délai. ${entry.kind==='item-stash'?'Contenu réel repris ; génération future de la carte et titre de quête encore adaptés.':''}`);
+     if(q)restored.add(questId(q));continue;
+    }
     candidate.reason=`Validation de l’objet du monde : ${errors[0]}`;
    }
    const caravan=n.attrs?.Class==='Caravan'||text(n,'def')==='Caravan';

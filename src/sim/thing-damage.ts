@@ -1,3 +1,4 @@
+import {notifyEscapeShipReactorRemoved419} from './escape-ship-site-419.ts';
 import {rocketswarmExplosive414} from './bomb-eligibility.ts';
 import {structureDamageChanged379} from './structure-family-379.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -283,7 +284,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   if(foam)rebuildFirefoamPopper290(world,s);
   if(waveId!==undefined){if(foamDetonates)registerFirefoamWave290(world,s,waveId,core);else registerBombWave(world,s,waveId,core,external?.instigatorKey??s.rocketSwarm414?.wick?.instigatorKey??s.turret?.wick?.instigatorKey);}
   for(const p of world.pawns)if(p.firefoamTask290?.structureId===s.id)reconcileFirefoamManual290(world,p);
-  commitRemovedFogBlocker256(world,fogRemoval);notifyShipRootDestruction298(world,s);return true;
+  commitRemovedFogBlocker256(world,fogRemoval);notifyShipRootDestruction298(world,s);if(s.kind==='ship-reactor')notifyEscapeShipReactorRemoved419(world,s);return true;
 }
 import {retireRocketOperator415} from './rocket-swarm-414.ts';
 import {retirePetRescueBed415} from './animal-rescue-ledger-415.ts';

@@ -18,6 +18,7 @@ import {addCryptosleepSickness256,type CryptosleepSicknessRandom256} from './cry
 import {createMedicalRecord,reconcileMedicalDeath} from './injury-state.ts';
 import {healthRandom} from './health.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
+import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
 import type {Cell,MaterialPile,Pawn,World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 type MovedActor={actor:Pawn|WildAnimal;cell:Cell;human:boolean};
@@ -37,6 +38,20 @@ export function applyAncientHumanEjectionSickness256(pawn:Pawn,clock:number,rand
  if(pawn.state==='dead'||pawn.health?.death){if(pawn.state!=='dead'||!pawn.health?.death||(isSchema271OrLater(version)?medicalCivilTick271(pawn.health):pawn.health.tick)!==pawn.health.death.tick||pawn.health.death.tick>clock)throw Error('Invalid original terminal ejection owner');return;}
  if(pawn.health&&((isSchema271OrLater(version)?medicalCivilTick271(pawn.health):pawn.health.tick)!==clock||pawn.health.body!==undefined))throw Error('Invalid original human ejection clinical owner');
  const record=pawn.health??createMedicalRecord(clock);addCryptosleepSickness256(record,random,256);reconcileMedicalDeath(record);pawn.health=record;
+}
+function ejectAnimalRecord419(w:World,animal:WildAnimal,clock:number,random:CryptosleepSicknessRandom256) {
+ const record=animal.health??createAnimalMedicalRecord256(clock===w.tick?w:{...w,tick:clock},animal);
+ if(medicalCivilTick271(record)!==clock)record.civilTick271=clock;
+ addCryptosleepSickness256(record,random,w.schemaVersion);
+ reconcileMedicalDeath(record);
+ return record;
+}
+
+function coatWithSlime(w:World,pawn:Pawn|WildAnimal):void {
+ ensureFilth(w);
+ const feet=pawn.filthFeet??={carried:[]},slime=feet.carried.find(f=>String(f.kind)==='slime');
+ if(slime)slime.thickness=Math.min(5,slime.thickness+1);
+ else feet.carried.push({kind:'slime',thickness:1});
 }
 /** Original map only. Connected Near candidates and ground capacity are reused;
  * no World clone, alternate map, synthetic Pawn or item merge is involved. */
@@ -78,11 +93,17 @@ export function planAncientCasketRelease256(w:World,target:AncientCasket256,rele
  // the required true corpse materialization inside this holder is not yet
  // composed. Refuse before clocks/owners/RNG are changed, never cure or reroll.
  const clinicalState={rng:releaseRng},clinicalRandom=ancientCasketEjectionRandom256(clinicalState);
- for(const part of parts){const moved=new Set(part.actors.filter(a=>a.human).map(a=>a.actor));for(const p of part.c.casket.humans){
+ for(const part of parts){const moved=new Set(part.actors.map(a=>a.actor));for(const p of part.c.casket.humans){
   if(p.state==='dead'||p.health?.death)continue;const clock=moved.has(p)?w.tick:part.c.casket.heldAt,record=p.health?structuredClone(p.health):createMedicalRecord(clock);if(isSchema271OrLater(w.schemaVersion)){if(record.tick!==clock)record.civilTick271=clock;}else record.tick=clock;
   addCryptosleepSickness256(record,clinicalRandom,256);reconcileMedicalDeath(record);
   if(record.death)return {ok:false,reason:'Actual fatal ejection requires original corpse materialization/held transfer; original holder retained.'};
- }}
+ }
+  for(const a of part.c.casket.animals){
+   const clock=moved.has(a)?w.tick:part.c.casket.heldAt;
+   const trial={...a,health:a.health&&structuredClone(a.health)};
+   if(ejectAnimalRecord419(w,trial,clock,clinicalRandom).death)return {ok:false,reason:'L’éjection fatale exige le transfert de la dépouille originale.'};
+  }
+ }
  // Cold command boundary only; not a snapshot/frame cache.
  const witness=(c:AncientCasket256)=>JSON.stringify({id:c.id,x:c.x,z:c.z,orientation:c.orientation,casket:c.casket});
  const witnesses=group.map(witness),originals=group.map(c=>({state:c.casket,humans:c.casket.humans,animals:c.casket.animals,items:c.casket.items,people:[...c.casket.humans],beasts:[...c.casket.animals],things:[...c.casket.items]})),tick=w.tick,nextId=w.nextId,rng=w.rng;
@@ -103,9 +124,15 @@ export function planAncientCasketRelease256(w:World,target:AncientCasket256,rele
   const random=()=>healthRandom(w),clinicalRandom=ancientCasketEjectionRandom256(w);
   for(let index=0;index<parts.length;index++){
    const part=parts[index]!,s=part.c.casket,moved=new Set(part.actors.map(p=>p.actor));
-   for(const human of s.humans){applyAncientHumanEjectionSickness256(human,moved.has(human)?w.tick:s.heldAt,clinicalRandom,w.schemaVersion);if(human.state!=='dead'){ensureFilth(w);const feet=human.filthFeet??={carried:[]};const slime=feet.carried.find(f=>String(f.kind)==='slime');if(slime)slime.thickness=Math.min(5,slime.thickness+1);else feet.carried.push({kind:'slime',thickness:1});}}
-   // validateAncientCasketOwners256 keeps the animal lane explicitly closed:
-   // no human surrogate, clinical birth rewrite or new suspension tracker.
+   for(const human of s.humans){
+    applyAncientHumanEjectionSickness256(human,moved.has(human)?w.tick:s.heldAt,clinicalRandom,w.schemaVersion);
+    if(human.state!=='dead')coatWithSlime(w,human);
+   }
+   for(const animal of s.animals){
+    animal.health=ejectAnimalRecord419(w,animal,moved.has(animal)?w.tick:s.heldAt,clinicalRandom);
+    coatWithSlime(w,animal);
+    if(medicalStatus(animal.health)==='downed')animal.state='downed';
+   }
    const partition=partitions[index]!;
    s.humans=partition.retainedHumans;s.animals=partition.retainedAnimals;s.items=partition.retainedItems;s.contentsKnown=true;
    for(const human of s.humans)if(human.health&&!human.health.death&&medicalStatus(human.health)==='downed')human.state='downed';

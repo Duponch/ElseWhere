@@ -1,3 +1,4 @@
+import {notifyEscapeShipReactorRemoved419} from './escape-ship-site-419.ts';
 import {isConduitKind} from './conduit-kinds-382.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
@@ -110,6 +111,7 @@ export function finishDeconstruction(world: World, pawn: Pawn, job: Job): boolea
   if(structure.rocketSwarm414?.order?.operatorId!==undefined)retireRocketOperator415(world,structure);
   if(world.wildlife?.petRescues415)retirePetRescueBed415(world,structure.id);
   world.structures = structures; world.jobs = jobs; world.rng = rng;
+  if(structure.kind==='ship-reactor')notifyEscapeShipReactorRemoved419(world,structure);
   if(job.wallDoor296)retireWallDoorWork296(world,job);
   bedOwnership?.commit();
   releaseStructureMelee(world,structure.id);

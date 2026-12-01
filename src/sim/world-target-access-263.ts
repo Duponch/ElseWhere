@@ -48,7 +48,7 @@ function access263(root:TargetAuthority263,target:WorldEntryTarget263,tile:numbe
  const map=maps.find(s=>s.tile===tile);
  if(map&&(map.kind!=='quest-site'||map.target263?.kind!=='quest-site'||map.target263.siteId!==site.id||site.mapId!==map.id))return no('Une autre carte détient cette tuile de Site.');
  if(!map&&site.mapId!==null)return no('La carte réelle de ce Site est absente.');
- if(!map&&((site.enterCooldownUntilCore??0)>root.tick*10||site.expiresAtCore===null||site.expiresAtCore<=root.tick*10))return no('Ce Site ne peut plus être visité maintenant.');
+ if(!map&&((site.enterCooldownUntilCore??0)>root.tick*10||!site.escapeShip419&&(site.expiresAtCore===null||site.expiresAtCore<=root.tick*10)))return no('Ce Site ne peut plus être visité maintenant.');
  return {ok:true,tile,map,source:{kind:'quest-site',site,factionId:site.factionId}};
 }
 /** Same reader for confirmed MAIN projections. It returns scalar admission
@@ -60,10 +60,10 @@ export function worldTargetActions263(view:World|CampaignState|CampaignSummary,t
 /** Both real threatened target families use the already existing individual
  * physical exit authority. This is admission of their actual map-parent,
  * never a Battlefield alias or a threat bypass for Reform. */
-export function worldTargetRetreatAvailable263(view:Pick<CampaignState,'schemaVersion'|'worldFactions'|'worldSites263'>,map:TargetMapHeader263):boolean {
+export function worldTargetRetreatAvailable263(view:Pick<CampaignState,'schemaVersion'|'worldFactions'|'worldSites263'>,map:TargetMapHeader263,temporaryOnly=false):boolean {
  if(!isSchema263OrLater(Number(view.schemaVersion))||!map.target263)return false;
  const target=map.target263;
- if(map.kind==='quest-site'&&target.kind==='quest-site')return !!view.worldSites263?.entries.some(s=>s.kind==='item-stash'&&!s.closed&&s.id===target.siteId&&s.mapId===map.id&&s.tile===map.tile);
+ if(map.kind==='quest-site'&&target.kind==='quest-site')return !!view.worldSites263?.entries.some(s=>s.kind==='item-stash'&&!s.closed&&s.id===target.siteId&&s.mapId===map.id&&s.tile===map.tile&&(!temporaryOnly||!s.escapeShip419));
  if(map.kind!=='foreign-settlement'||target.kind!=='foreign-settlement')return false;
  if(target.destroyedSiteId!==undefined)return !!view.worldSites263?.entries.some(s=>s.kind==='destroyed-settlement'&&s.id===target.destroyedSiteId&&s.sourceSettlementId===target.settlementId&&s.factionId===target.factionId&&s.mapId===map.id&&s.tile===map.tile);
  return !!view.worldFactions?.settlements.some(s=>s.id===target.settlementId&&s.factionId===target.factionId&&s.tile===map.tile&&s.attack263?.mapId===map.id);

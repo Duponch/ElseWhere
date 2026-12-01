@@ -63,6 +63,7 @@ import {packRiverWater256} from './river-water-owner-256.ts';
 import {isNaturalTerrain256,NATURAL_TERRAIN_DEFINITIONS_256} from './local-terrain-definitions-256.ts';
 import {footprintCells} from './definitions.ts';
 import {reconcilePower} from './power.ts';
+import {ESCAPE_SHIP_SEED_419} from './escape-ship-map-419.ts';
 import {constructWorldTarget400263,constructWorldSiteOutpost400263,worldTargetConstructionReason263,worldTargetSeedPart263,type WorldTargetConstruction263,type WorldTargetGenerated263} from './world-target-construction-263.ts';
 import {PRECIOUS_LUMP_SEED_412} from './mineral-site-412.ts';
 import { structuresOfKind } from './structure-navigation.ts';
@@ -172,10 +173,10 @@ function* assembleArrivalMap257(input:ArrivalMapInputs257,settlement:boolean,tar
   phase='roads390';yield {phase};const roads=populateGeographicRoads256(w,usedRects,input.angular);if((settlement||target263)&&roads.edges.cells!==null)working.edgeContext={width:size,height:size,edgeCells:[...roads.edges.cells]};steps.push({phase});
   if(target263){
    const site=target263.kind==='quest-site'?w.worldSites263?.entries.find(s=>s.id===target263.siteId):undefined;
-   const mineral=site?.kind==='item-stash'&&site.mineral412;
-   phase=target263.kind==='foreign-settlement'?'Settlement400':mineral?'PreciousLump':'ItemStash400';
+   const mineral=site?.kind==='item-stash'&&site.mineral412,escapeShip=site?.kind==='item-stash'&&site.escapeShip419;
+   phase=target263.kind==='foreign-settlement'?'Settlement400':escapeShip?'EscapeShip':mineral?'PreciousLump':'ItemStash400';
    yield {phase};
-   const targetRandom=stream(mineral?PRECIOUS_LUMP_SEED_412:worldTargetSeedPart263(target263));
+   const targetRandom=stream(escapeShip?ESCAPE_SHIP_SEED_419:mineral?PRECIOUS_LUMP_SEED_412:worldTargetSeedPart263(target263));
    worldTarget263=constructWorldTarget400263(w,target263,usedRects,targetRandom);steps.push({phase,random:targetRandom.state});
    if(target263.kind==='foreign-settlement'){
     phase='SettlementPower401';yield {phase};
@@ -227,7 +228,7 @@ function* assembleArrivalMap257(input:ArrivalMapInputs257,settlement:boolean,tar
   }
   phase='flowPostFog1600';yield {phase};let riverFlow:ReturnType<typeof generateLocalRiverFlow256>|null=null;
   if(composition.plans.init.river||composition.plans.river){if(!composition.plans.init.river||!composition.plans.river)throw Error('Actual river Init/node pair is incomplete');riverFlow=generateLocalRiverFlow256({plan:composition.plans.init.river,node:composition.plans.river,isRiver:cell=>{const t=w.tiles[cell]!;return !t.floor&&!t.bridge&&isNaturalTerrain256(t.terrain)&&NATURAL_TERRAIN_DEFINITIONS_256[t.terrain].river;}});w.riverWater=packRiverWater256(riverFlow.values,w.width,w.height);}steps.push({phase});
-  if(settlement){adoptWind(w);ensureFireState(w);if((Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.gameProfile){enableCassandraRaids(w,true);adoptMiscIncidents(w);enableVisitors(w,false,true);adoptColonyEconomy(w);}}
+  if(settlement||worldTarget263?.escapeReactorId419!==undefined){adoptWind(w);ensureFireState(w);if((Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.gameProfile){enableCassandraRaids(w,true);adoptMiscIncidents(w);enableVisitors(w,false,true);adoptColonyEconomy(w);}}
   if(!target263&&w.pawns.length||w.startingArrival||w.jobs.length||w.stockpiles.length||w.growingZones.length||w.planet!==c.planet||w.worldFactions!==c.worldFactions||w.tick!==c.tick||w.rng!==c.rng)throw Error('Local generation acquired a starting scenario, foreign authority or advanced clock');
   // Fresh physical owners only; foreign faction leaders/shared knowledge are
   // references outside this map. Identity holes from true Vanish stay holes.

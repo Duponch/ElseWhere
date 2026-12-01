@@ -2,7 +2,7 @@
  * No map origin, identity, cause of death or body age is manufactured for
  * world-pawn rows that lack the current model's mandatory witnesses. */
 import {ImportContext,placeGear} from './convert.ts';
-import {importHealth} from './convert-pawns.ts';
+import {importAncientHeldAnimal419,importHealth} from './convert-pawns.ts';
 import {importStoredHumanMedicalState} from './import-human-medical-state.ts';
 import {importTerminalHumanMedical} from './import-terminal-human.ts';
 import {importHumanAppearance,importHumanName,importHumanNeeds} from './import-human-state.ts';
@@ -271,7 +271,7 @@ function importHeldPeople(ctx:ImportContext,rows:readonly WorldSourceHuman[],ado
    for(const row of content){
     const t=asThing(row);
     if(!t||!t.id||ctx.thingIds.has(t.id)){notes.def('world','Contenu de capsule antique','dropped',undefined,'Référence absente ou déjà possédée ailleurs.');continue;}
-    const local=isolated(ctx),candidate:AncientCasket256={...building,casket:{...building.casket,humans:[...building.casket.humans],items:[...building.casket.items]}};
+    const local=isolated(ctx),candidate:AncientCasket256={...building,casket:{...building.casket,humans:[...building.casket.humans],animals:[...building.casket.animals],items:[...building.casket.items]}};
     if(t.def==='Human'){
      if(text(t.node,'healthTracker/healthState')==='Dead'){notes.def('world','Humain mort en capsule','dropped',undefined,'Le propriétaire terminal requiert le corps et sa cause réelle de décès.');continue;}
      // Held Things retain their true last Position; Core's never-spawned
@@ -286,8 +286,12 @@ function importHeldPeople(ctx:ImportContext,rows:readonly WorldSourceHuman[],ado
       for(const [key,id] of local.thingIds)if(discardedIds.has(id))local.thingIds.delete(key);
      }
      candidate.casket.humans.push(p);candidate.casket.items.push(...goods.items);
+    }else if(t.cls==='Pawn'){
+     const animal=importAncientHeldAnimal419(local,t,building);
+     if(!animal){notes.def('world','Contenu de capsule antique','dropped',undefined,'Animal, possessions ou état de veille incompatible.');continue;}
+     candidate.casket.animals.push(animal);
     }else{
-     if(t.cls==='Pawn'||t.def==='MinifiedThing'){notes.def('world','Contenu de capsule antique','dropped',undefined,'Propriétaire imbriqué non admis par le modèle antique actuel.');continue;}
+     if(t.def==='MinifiedThing'){notes.def('world','Contenu de capsule antique','dropped',undefined,'Meuble imbriqué non admis par le modèle antique actuel.');continue;}
      const owner={type:'ground' as const,x:building.x,z:building.z};
      const pile=Object.hasOwn(APPAREL_MAP,t.def)||Object.hasOwn(WEAPON_MAP,t.def)?placeGear(local,t,owner):placeRwsMaterial(local,t,owner);
      if(!pile){mergeNotes(notes,local.notes);continue;}
@@ -297,7 +301,8 @@ function importHeldPeople(ctx:ImportContext,rows:readonly WorldSourceHuman[],ado
     const errors=validateAncientCasketRecord256(candidate,{...w,nextId:local.w.nextId});
     if(errors.length){notes.def('world',`Contenu antique : ${t.def}`,'dropped',undefined,`Propriétaire existant incompatible : ${errors[0]}`);continue;}
     building.casket=candidate.casket;commit(local);
-    notes.def('world',t.def==='Human'?'Humain en capsule antique':'Objet en capsule antique','adapted','propriétaire et contenu réels','Horloge de suspension ancrée à l’observation sauvegardée ; date d’entrée non enregistrée.');
+    if(candidate.casket.animals.length&&!w.wildlife&&local.w.wildlife)w.wildlife={...local.w.wildlife,animals:[]};
+    notes.def('world',t.def==='Human'?'Humain en capsule antique':t.cls==='Pawn'?'Animal en capsule antique':'Objet en capsule antique','adapted','propriétaire et contenu réels','Horloge de suspension ancrée à l’observation sauvegardée ; date d’entrée non enregistrée.');
    }
    if(content.length&&!building.casket.humans.length&&!building.casket.items.length&&!building.casket.animals.length)refuseHolder();
    continue;

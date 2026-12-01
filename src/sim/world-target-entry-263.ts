@@ -20,6 +20,7 @@ import {plainWorldPawnData256} from './world-pawn-save-256.ts';
 import {notifyActualExplorationSpawn256} from './exploration-runtime-256.ts';
 import {refreshStock} from './materials.ts';
 import {ensureFilth} from './filth-rules.ts';
+import {sendLetter352} from './letters-352.ts';
 import type {CampMapProgress256} from './camp-map-assembly-256.ts';
 import type {CampaignState,WorldMapRecord} from './world-map-state.ts';
 import type {CommandResult,Pawn} from './types.ts';
@@ -50,8 +51,15 @@ export function* prepareWorldTargetEntry263(input:CampaignState,groupId:number):
  const positions=new Map(order.map((id,i)=>[id,placements.cells[i]!]));
  const cohort=cobraCohortReason256([...map.pawns,...members],[...map.wildlife?.animals??[],...animals]);if(cohort)return blocked('cohort',cohort);
  const beds=captureActorBeds256(root),aliases=[...members,...animals].map(actor=>({actor,alias:actorBedEntryAlias256(actor,mapId,beds.refs)})),areas=members.map(p=>prepareMapAreaEntry(root,p,g.reorganization?.memberOrigins.find(o=>o.pawnId===p.id)?.originMapId??record.originMapId,mapId,(map.allowedAreas??[]).map(a=>a.id)));
- const holder=generated&&access.source.kind==='quest-site'?prepareItemStashTransfer263(root,access.source.site,map,mapId,generated.result.worldTarget263!.storage):undefined;
+ const holder=generated&&access.source.kind==='quest-site'?prepareItemStashTransfer263(root,access.source.site,map,mapId,generated.result.worldTarget263!.storage,generated.result.worldTarget263!.escapeReactorId419):undefined;
  if(generated&&access.source.kind==='quest-site'&&!holder)return blocked('holder','Le vrai contenant et tous ses Things ne peuvent être transférés.');
+ const escape=access.source.kind==='quest-site'&&!!access.source.site.escapeShip419;
+ const pendingPiles=escape?items.filter(p=>p.owner.type==='inventory').map(p=>p.id):[];
+ const pendingPacks=escape?(packed??[]).filter(p=>p.owner.type==='inventory').map(p=>p.building.id):[];
+ const unload=pendingPiles.length>0||pendingPacks.length>0;
+ if(unload&&(!['localMapId','context','state'].every(k=>writable(record,k))||
+   ['pendingEntry263','arrival261','retreat261'].some(k=>Object.hasOwn(record,k)&&!Object.getOwnPropertyDescriptor(record,k)?.configurable)))
+  return blocked('unload','Le déchargement ne peut pas conserver la caravane originale.');
  let nextFactions=factions;
  if(access.source.kind==='foreign-settlement'){
   const foreignFactionId=access.source.factionId;
@@ -59,7 +67,7 @@ export function* prepareWorldTargetEntry263(input:CampaignState,groupId:number):
   if(relation.kind!=='hostile')nextFactions={...factions,relations:factions.relations.map(r=>r===relation?{...r,goodwill:-75,kind:'hostile' as const}:r)};
  }
  const foreignPeople=nextFactions!==factions?beds.actors.filter((p):p is Pawn=>!('species'in p)&&p.worldAffiliation259?.factionId===access.source.factionId):[];
- const draftPeople=access.source.kind==='foreign-settlement'||access.source.factionId===null||nextFactions.relations.some(r=>r.aId===Math.min(nextFactions.playerFactionId,access.source.factionId!)&&r.bId===Math.max(nextFactions.playerFactionId,access.source.factionId!)&&r.kind==='hostile');
+ const draftPeople=access.source.kind==='foreign-settlement'||!access.source.site.escapeShip419&&(access.source.factionId===null||nextFactions.relations.some(r=>r.aId===Math.min(nextFactions.playerFactionId,access.source.factionId!)&&r.bId===Math.max(nextFactions.playerFactionId,access.source.factionId!)&&r.kind==='hostile'));
  // Ordinary Site and Settlement are NOT temp-incident map owners in Core.
  // Their default retained container never fabricates the caravan's story/path.
  const site:WorldMapRecord|undefined=generated?{id:mapId,tile:g.tile,kind:access.source.kind,createdAt:tick,visit:null,map:captureSecondaryMap(map),encounters261:{revision:1},target263:access.source.kind==='foreign-settlement'?{revision:1,kind:'foreign-settlement',settlementId:access.source.settlement.id,factionId:access.source.factionId,retained:{passStory:false,next:null,destination:null}}:{revision:1,kind:'quest-site',siteId:access.source.site.id,retained:{passStory:false,next:null,destination:null}}}:undefined;
@@ -81,8 +89,21 @@ export function* prepareWorldTargetEntry263(input:CampaignState,groupId:number):
   map.pawns.push(...members);appendPileEntries(map.piles,...items);map.packed.push(...packed??[]);
   root.worldSites263??={revision:1,nextId:1,entries:[]};root.worldFactions=nextFactions;root.rng=placements.rng;
   if(generated){root.nextId=generated.result.nextId;maps.generationRuntime=generated.runtimeAfter;if(access.source.kind==='foreign-settlement')access.source.settlement.attack263={revision:1,mapId,generatedAtCore:access.source.settlement.attack263?.generatedAtCore??tick*10,inhabitantIds:[...generated.result.worldTarget263!.inhabitantIds]};site!.map=captureSecondaryMap(map);maps.sites.push(site!);maps.nextMapId++;}
-  groups.groups=groups.groups.filter(r=>r!==record);if(groups.selectedGroupId===groupId)groups.selectedGroupId=null;maps.selectedMapId=mapId;
+  if(unload){
+   delete record.pendingEntry263;delete record.arrival261;delete record.retreat261;record.localMapId=mapId;
+   record.context={seed:map.seed,width:map.width,height:map.height,...map.climate?{climate:map.climate}:{},...map.site?{site:map.site}:{}};
+   record.state={...g.admission?{admission:g.admission}:{},id:g.id,startedAt:g.startedAt,destination:g.destination,ledger:g.ledger,
+    ...g.originTile!==undefined?{originTile:g.originTile}:{},...g.provisions?{provisions:g.provisions}:{},...g.freight?{freight:g.freight}:{},
+    phase:'unloading',memberIds:members.map(p=>p.id),...animals.length?{animalIds:animals.map(a=>a.id)}:{},
+    pendingPileIds:pendingPiles,...pendingPacks.length?{pendingPackedIds:pendingPacks}:{}};
+  }else groups.groups=groups.groups.filter(r=>r!==record);
+  if(groups.selectedGroupId===groupId)groups.selectedGroupId=null;maps.selectedMapId=mapId;
   const actual=generated?registeredMap(root,mapId)!:map;for(const p of [...members,...animals])notifyActualExplorationSpawn256(actual,p);ensureFilth(actual);refreshStock(actual);flushRegisteredMap(actual);if(maps.rootMapId===null)promoteRootMap(root,mapId);
-  groups.events.push({tick,type:'command',message:access.source.kind==='foreign-settlement'?'La caravane entre au bord du véritable établissement étranger.':'La caravane entre au bord du Site et conserve tous ses biens.'});if(groups.events.length>80)groups.events.splice(0,groups.events.length-80);return {ok:true};
+  if(escape&&generated){
+   const {storage}=generated.result.worldTarget263!;
+   sendLetter352(actual,{cls:'positive',title:'Vaisseau retrouvé',text:'Le vaisseau est en hibernation. Mettez son réacteur en marche puis préparez les caissons pour le départ.',
+    targets:[{kind:'cell',x:Math.floor((storage.minX+storage.maxX)/2),z:Math.floor((storage.minZ+storage.maxZ)/2)}]});
+  }
+  groups.events.push({tick,type:'command',message:access.source.kind==='foreign-settlement'?'La caravane entre au bord du véritable établissement étranger.':escape?'La caravane rejoint le vaisseau d’évasion.':'La caravane entre au bord du Site et conserve tous ses biens.'});if(groups.events.length>80)groups.events.splice(0,groups.events.length-80);return {ok:true};
  }};
 }

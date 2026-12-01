@@ -73,6 +73,7 @@ function prepared(){
 
 test('real caravan physical steps drink another carrier beer, conserve the opening, resume exactly and return the same remainder',()=>{
   const {w,g,drinker,carrier,beer,record}=prepared(),id=g.id,origin=record.originMapId,initialDose=drinker.health!.alcohol!.lastDoseTick;
+  if(initialDose===null)throw Error('The prepared native drink must have an actual consumption date');
   const initialItems=g.items.map(p=>({pile:p,id:p.id,quantity:p.quantity,owner:structuredClone(p.owner)}));
   const initialMass=mass(w,g),initialCarrier=initialMass.carriers.find(c=>c.pawnId===carrier.id)!.grams;
   const initialDrinker=initialMass.carriers.find(c=>c.pawnId===drinker.id)!.grams;

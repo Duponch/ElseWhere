@@ -144,6 +144,8 @@ export function importHumanNeeds(ctx:ImportContext,p:Pawn,node:XmlNode,detached=
    else notes.def('pawn-state','Besoin : DrugDesire','adapted','besoin chimique général','Le trait ne montre pas ce besoin. Core le ramène à 50 % au prochain intervalle.');
   }else if(w.schemaVersion>=395&&(def==='Chemical_GoJuice'||def==='Chemical_Psychite'||w.schemaVersion>=397&&(def==='Chemical_Smokeleaf'||def==='Chemical_Luciferium'||def==='Chemical_WakeUp'))&&items(node,'healthTracker/hediffSet/hediffs').some(row=>text(row,'def')===(def.slice('Chemical_'.length)+'Addiction'))){
    // The corresponding imported addiction owns the actual chemical need.
+  }else if(def==='Chemical_Alcohol'&&w.schemaVersion>=419&&items(node,'healthTracker/hediffSet/hediffs').some(row=>text(row,'def')==='AlcoholAddiction')){
+   // The medical import validates and reports the need with its addiction.
   }else if(def==='Chemical_Ambrosia'&&w.schemaVersion>=383&&items(node,'healthTracker/hediffSet/hediffs').some(row=>text(row,'def')==='AmbrosiaAddiction')){
    // Its true owner is the imported addiction hediff; the medical importer
    // validates this need with that condition and emits the joint receipt.

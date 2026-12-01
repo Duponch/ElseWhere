@@ -1145,3 +1145,52 @@ Les pertes encore ouvertes de GeneratedSave comprennent les capsules mécanoïde
 - **Coût et limites.** Lecture du conteneur et calcul de chemin au chargement, puis reprise par les services de sauvetage existants. Une cible absente ou inaccessible laisse la tâche en écart. Un patient trouvé dans son porteur garde son identité même si la tâche ne peut pas reprendre. Le modèle d’Elsewhere impose ses conditions habituelles de propriété et de couchage.
 
 Le relevé Monde reste à 5 pertes dans Yes, 2 dans Test et 12 dans GeneratedSave. Les écarts portent sur `EscapeShip` et quatre états hors carte dans Yes, deux gilets hors carte dans Test, huit contenus de capsules antiques et quatre gilets hors carte dans GeneratedSave. Le Core définit le vaisseau dans `WorldObjects` et génère sa carte avec `GenStep_EscapeShip`. Sa quête se termine au lancement et échoue à la destruction du réacteur ou du site. Ces étapes restent à raccorder.
+
+## Lot codex-import32 · schéma 419
+
+- **Vaisseau d’évasion.** Le monde ignorait le parent `EscapeShip`. Le site importé garde sa tuile et reste visitable sans échéance. La quête native est proposée au jour 20 et cherche une case libre à 180–800 étapes. La visite génère une carte de joueur avec un réseau hibernant complet et les 30 pièces de `Ship_Pregen`, dans une disposition Elsewhere. La caravane entre par le bord et conserve chaque original jusqu’au déchargement. Le réacteur marqué transmet l’échec si détruit et le lancement clôt la quête avec le départ effectif. La carte reste disponible quand elle est vide. Une carte de vaisseau déjà visitée dans le RWS doit encore être reprise avec ses propriétaires. Le tirage des cases et la position des pièces restent adaptés.
+- **Caissons antiques.** Les huit mégascarabées de GeneratedSave étaient exclus dès la lecture du conteneur. Leur âge et leur identité restent attachés au caisson pendant la suspension. À l’ouverture, `Building_CryptosleepCasket.EjectContents` fait sortir le même animal, couvert de mucus et atteint du mal de cryptosommeil. Les animaux dont le dossier impose des possessions imbriquées ou un état mental non représenté restent signalés.
+- **Alcool hors carte.** `Pawn_DrugPolicyTracker.ExposeData` stocke ses reçus de prise séparément de la dépendance et du besoin. Le dossier garde les effets et l’absence du reçu Beer. La première consommation réelle renseigne sa date et son compteur. La tolérance et le sevrage suivent la passe médicale existante.
+- **Coût estimé.** Une comparaison au passage du monde déclenche l’offre au jour 20. Le parcours des tuiles n’a lieu qu’à cette date et la composition des pièces qu’à la génération de la carte. Le déchargement, le réacteur, les menaces et le rendu des pièces reprennent leurs systèmes existants. Le caisson traite ses animaux à l’import, à la validation et à l’ouverture. L’alcool reprend sa passe clinique. Le panneau Quêtes et les lots de scène n’ajoutent aucun traitement CPU par image.
+- **Vérification.** Typage vert. Huit tests de sites du monde, 18 tests de caissons et d’import, les suites de migration 416–418 et les 19 tests de vêtements, de destruction et de transport passent. La comparaison dans Chrome WebGPU muet montre la quête active et son lien ouvre le globe. Les écarts adjacents reproduits sur le point de départ sont indiqués après le décompte.
+
+Le contrat des trois témoins, le transport, le contrôle d’anniversaire et les 600 ticks passent. Les deux relectures sont exactes et les sources sont intactes. GeneratedSave reste qualifié en mode développeur. Les flèches comparent le schéma 418 au schéma 419, dans l’ordre repris/adaptés/perdus.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 362/27/5 → 363/30/1 | 174/19/2 | 232/31/12 → 232/39/4 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2183/15/0 | 436/6/0 | 3314/27/0 |
+| État des bâtiments | 34/0/0 | 6/0/0 | 15/1/0 |
+| Objets et piles | 3458/13/1 | 3914/1/0 | 5392/42/14 |
+| Vêtements | 321/4/0 | 11/0/0 | 138/5/0 |
+| Armes | 33/1/0 | 3/0/0 | 65/7/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 29/8/3 |
+| Animaux | 689/26/0 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
+| Production | 27/12/1 | 0/0/0 | 145/71/3 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/24/5 |
+| Réservations | 0/28/4 | 0/2/0 | 0/39/12 |
+| Social | 432/4/1 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/751/1 → 220/752/0 | 87/5/0 | 55/65/0 |
+
+Les trois échecs de `native-layout-density` se reproduisent avant les lots 30 et 31, sur `81a0f289` et `4a4100bc`, puis sur le main de départ `8ae9339c`. Deux assertions mesurent 500 × 430 au lieu de 700 × 620. La troisième relève un écart de trois pixels dans la dernière ligne. Les deux échecs de prise d’inventaire d’`alcohol-transport-v441` se reproduisent aussi sur ce main.
+
+La dernière perte Monde de Yes est une cause de décès absente du dossier Core. Les deux et quatre pertes Monde de Test et GeneratedSave concernent les vestes pare-éclats des personnes hors carte. Le gilet de remplacement entre en conflit avec le gilet d’origine quand les deux vêtements sont portés ensemble. Les 14 objets de GeneratedSave, ses trois autres affections, les huit causes de décès de Yes et les capsules de transport restent ouverts.

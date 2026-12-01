@@ -25,6 +25,7 @@ export interface ItemStash263 extends WorldSiteHeader263 {
  aiCoreInformation298?:AiCoreInformationReceipt298;
  bandit411?:import('./bandit-camp-411.ts').BanditCamp411;
  mineral412?:import('./local-ore-scattering-256.ts').LocalOre256;
+ escapeShip419?:import('./escape-ship-site-419.ts').EscapeShip419;
  threat:ItemStashThreat263;closed?:ClosedWorldSite263;
 }
 export interface DestroyedSettlement263 extends WorldSiteHeader263 {kind:'destroyed-settlement';factionId:number;sourceSettlementId:number}

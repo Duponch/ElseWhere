@@ -1,3 +1,4 @@
+import {notifyEscapeShipLaunched419} from './escape-ship-site-419.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {registeredCampaign,registeredMapId,boundWorldGroup} from './world-map-context.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -146,7 +147,7 @@ export function prepareShipDeparture298(input:EscapeCampaign298,capture:ShipEsca
  const receipt:ShipEscapeReceipt298={id,mapId:capture.mapId,computerId:capture.computerId,at:root.tick,atCore298:core,outcome:'departed'};
  const next:EscapedShips298={revision:1,nextId:id+1,receipts:[...(state?.receipts??[]),receipt],departures:[...(state?.departures??[]),plan.departure],credits:id};
  const current=()=>preparedLaunches.has(capture)&&plan.state===state&&plan.current();
- return {departureId:id,current,commit():boolean{if(!current()||!plan.commit(next))return false;preparedLaunches.delete(capture);return true;}};
+ return {departureId:id,current,commit():boolean{if(!current()||!plan.commit(next))return false;preparedLaunches.delete(capture);notifyEscapeShipLaunched419(root,capture.mapId,core);return true;}};
 }
 export function continueShipCredits298(input:EscapeCampaign298,departureId:number):ShipEscapeResult298 {
  const root=registeredCampaign(input) as EscapeCampaign298,s=root.escapedShips298;

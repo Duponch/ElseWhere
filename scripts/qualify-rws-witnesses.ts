@@ -75,7 +75,7 @@ function census(w:World,conversion:RwsConversion,save:RwsSave){
  return {
   schema:w.schemaVersion,tick:w.tick,core:effectiveCore297(w),site:w.site?.revision===3?w.site.tileId:null,
   pawns:alive.length,deadPeople:w.pawns.length-alive.length,corpses:w.piles.filter(p=>p.kind==='corpse').length,
-  casketHumans:sum(w.structures,s=>s.casket?.humans.length??0),worldSites:w.worldSites263?.entries.length??0,
+  casketHumans:sum(w.structures,s=>s.casket?.humans.length??0),casketAnimals:sum(w.structures,s=>s.casket?.animals.length??0),worldSites:w.worldSites263?.entries.length??0,escapeShipSites:w.worldSites263?.entries.filter(s=>s.kind==='item-stash'&&s.escapeShip419).length??0,
   acceptedCoreRequests:acceptedCoreRequests.length,acceptedBionicArms:sum(acceptedCoreRequests,q=>q.family==='bionic-arm'?q.quantity:0),
   heldMarineRewards:sum(acceptedCoreRequests,q=>sum(q.options,o=>sum(o.items,p=>p.item==='marine-armor'||p.item==='marine-helmet'?p.quantity:0))),
   animals:animals.length,domestic:animals.filter(a=>a.domestic).length,
@@ -126,8 +126,8 @@ type Census=ReturnType<typeof census>;
  * contracts, and these real file invariants prevent silently dropping owners. */
 const contracts:Record<string,{developerTest?:boolean;exact:Partial<Census>;minimum:Partial<Record<keyof Census,number>>}>={
  'bd9af6c8d0da9c9f29ff98ae2193f0ebb64f95614ec51021f6f5ae5fa2e952b3':{
-  // The actual active BanditCamp is now held alongside the Core cache.
- developerTest:false,exact:{site:86845,core:12305756,domestic:101,animals:150,goats:16,pigs:9,thrumbos:1,pawns:12,daylilies:13,wallLamps:31,barricades:16,plants:21815,completedResearch:53,geothermal:2,batteries:[600,600,600],coolers:[-3,-3,-3,21],snow:35,pregnancy:14,fertilizedEggUnits:51,nativeHumans:12,sourceHumanIds:12,ambrosiaTolerance:1,ambrosiaPlants:20,tinctoriaPlants:4,smashedStumps:234,choppedStumps:35,burnedStumps:119,titles:10,bestMedical:12,stockCells:690,fieldCells:2060,casketHumans:1,worldSites:2,acceptedCoreRequests:1,acceptedBionicArms:2,heldMarineRewards:2,
+  // The active BanditCamp, cache and undated EscapeShip each keep their own parent.
+ developerTest:false,exact:{site:86845,core:12305756,domestic:101,animals:150,goats:16,pigs:9,thrumbos:1,pawns:12,daylilies:13,wallLamps:31,barricades:16,plants:21815,completedResearch:53,geothermal:2,batteries:[600,600,600],coolers:[-3,-3,-3,21],snow:35,pregnancy:14,fertilizedEggUnits:51,nativeHumans:12,sourceHumanIds:12,ambrosiaTolerance:1,ambrosiaPlants:20,tinctoriaPlants:4,smashedStumps:234,choppedStumps:35,burnedStumps:119,titles:10,bestMedical:12,stockCells:690,fieldCells:2060,casketHumans:1,worldSites:3,escapeShipSites:1,acceptedCoreRequests:1,acceptedBionicArms:2,heldMarineRewards:2,
    weather:{current:'clear',age:63152,duration:92110},deepCells:68,deepUnits:20265,deepSteelCells:58,deepSteelUnits:17265,deepUraniumCells:10,deepUraniumUnits:3000,hiddenConduits:138,ordinaryConduits:283,animalFilth:78,animalFilthThickness:112,bookcases:1,smallBookcases:2,bionicLegUnits:3,bionicEyeUnits:1,bionicHeartUnits:1},
   minimum:{animals:149,mechs:1,structures:2152,filth:1331,bills:29,packed:7,rockDamage:13,plantAge:21364,deadPeople:6,corpses:7,memories:394,relations:9,rotNonzero:257,archives:200,foodPolicies:6,apparelPolicies:5,drugPolicies:4}
  },
@@ -138,7 +138,7 @@ const contracts:Record<string,{developerTest?:boolean;exact:Partial<Census>;mini
  '6ea7c4dd0b78eabe97629909344b82f918b3ae10c9b0bba54c3b123a743c992a':{
   // The nine bionic bills and the two newly mapped Core machining bills
   // (Firefoam / SmokepopBelt) each retain their real research lock.
-  exact:{site:55885,core:12068,pawns:29,daylilies:1,penoxyStacks:[150,150,150],completedResearch:7,concreteOnSoftSand:206,developerFloors:0,developerBills:0,billsBeforeResearch:109,bionicBillsBeforeResearch:9,marineBillsBeforeResearch:2,mechs:1,casketHumans:6},
+  exact:{site:55885,core:12068,pawns:29,casketAnimals:8,daylilies:1,penoxyStacks:[150,150,150],completedResearch:7,concreteOnSoftSand:206,developerFloors:0,developerBills:0,billsBeforeResearch:109,bionicBillsBeforeResearch:9,marineBillsBeforeResearch:2,mechs:1,casketHumans:6},
   minimum:{structures:3295,plants:11,piles:1564,filth:3812,bills:131,workpieces:3,archives:13}
  }
 };

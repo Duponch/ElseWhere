@@ -87,12 +87,13 @@ function ageCondition(h:MedicalRecord,row:XmlNode,kind:AnimalAgeConditionKind256
 const drugRecord=(node:XmlNode,drug:string)=>items(node,'drugs/drugTakeRecords').find(row=>text(row,'drug')===drug);
 function alcoholState(h:MedicalRecord,node:XmlNode,rows:readonly XmlNode[],version:number):boolean {
  const dose=drugRecord(node,'Beer'),last=num(dose,'lastTakenTicks'),count=num(dose,'timesTakenThisDay');
- if(last===undefined||!Number.isSafeInteger(last)||last<0||Math.floor(last/10)>h.tick||count===undefined||!Number.isSafeInteger(count)||count<1)return false;
+ if(dose?(last===undefined||!Number.isSafeInteger(last)||last<0||Math.floor(last/10)>h.tick||count===undefined||!Number.isSafeInteger(count)||count<1):version<419)return false;
  const lookup=(...defs:string[])=>rows.find(r=>defs.includes(text(r,'def')??''));
  const value=(...defs:string[])=>num(lookup(...defs),'severity')??0;
  const addiction=lookup('AlcoholAddiction'),need=savedCoreNeedLevel392(items(node,'needs/needs').find(n=>text(n,'def')==='Chemical_Alcohol'),version);
  if(addiction&&(need===undefined||num(addiction,'severity')===undefined))return false;
- h.alcohol={bornAt:Math.min(Math.floor(last/10),...rows.map(r=>sourceBorn(r,h.tick))),lastDoseTick:Math.floor(last/10),dosesToday:count,high:f(value('AlcoholHigh')),tolerance:f(value('AlcoholTolerance')),hangover:f(value('Hangover','AlcoholHangover')),
+ const lastDoseTick=last===undefined?null:Math.floor(last/10);
+ h.alcohol={bornAt:Math.min(lastDoseTick??h.tick,...rows.map(r=>sourceBorn(r,h.tick))),lastDoseTick,dosesToday:count??0,high:f(value('AlcoholHigh')),tolerance:f(value('AlcoholTolerance')),hangover:f(value('Hangover','AlcoholHangover')),
   ...addiction?{addiction:{severity:f(num(addiction,'severity')!),need:f(need!)}}:{},...lookup('Cirrhosis')?{cirrhosis:true}:{},...lookup('AlcoholBrainDamage')?{brainDamage:true}:{}};
  return true;
 }
@@ -165,7 +166,8 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
   }else if(alcoholDefs.has(def)){
    if(alcoholResult){notes.def('health',def,alcoholResult.represented?'adapted':'dropped',alcoholResult.represented?def:undefined,alcoholResult.why);continue;}
    represented=alcoholState(h,node,rows.filter(r=>alcoholDefs.has(text(r,'def')??'')),w.schemaVersion);exact=false;
-   why=represented?'Doses source réelles et conditions alcooliques reprises ; date arrondie au pas local.':'Le modèle alcoolique exige un véritable DrugTakeRecord Beer et, en cas d’addiction, le niveau du besoin chimique.';
+   why=represented?(h.alcohol?.lastDoseTick===null?'État clinique et absence de reçu de bière conservés.':'Doses source réelles et conditions alcooliques reprises ; date arrondie au pas local.'):
+    'Reçu de bière ou besoin chimique incompatible avec le dossier alcoolique.';
   }else if(severity!==undefined){
    if(def==='BloodLoss'){h.bloodLoss=scaled(severity,BLOOD_UNIT);represented=true;}
    else if(def==='Heatstroke'&&severity>0){h.heatstroke=scaled(severity,HEAT_UNIT);represented=true;}
@@ -253,5 +255,10 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
    notes.def('health',def,'dropped',undefined,why??'État systémique présent mais son dossier ne respecte pas les invariants du modèle actuel.');
    if(alcoholDefs.has(def))alcoholResult={represented:false,why};
   }else {notes.def('health',def,exact?'exact':'adapted',def,exact?undefined:why??'Sévérité, immunité et soins représentables repris ; âge, durée bornée ou vitesse sans équivalent exact sont adaptés.');if(alcoholDefs.has(def))alcoholResult={represented:true,why};}
+ }
+ if(w.schemaVersion>=419&&rows.some(r=>text(r,'def')==='AlcoholAddiction')&&items(node,'needs/needs').some(n=>text(n,'def')==='Chemical_Alcohol')){
+  const need=p.health?.alcohol?.addiction?.need;
+  notes.def('pawn-state','Besoin : Chemical_Alcohol',need===undefined?'dropped':'exact',need===undefined?undefined:'besoin alcoolique',
+   need===undefined?'Le dossier de dépendance associé n’a pas pu être admis.':undefined);
  }
 }

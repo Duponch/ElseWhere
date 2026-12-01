@@ -14,11 +14,11 @@ import {pawnBody} from './health-rules.ts';
 import {groupPawnInterval256} from './group-core-cadence-256.ts';
 import {toxicVomitEngagement256} from './toxic-vomit-256.ts';
 import type {World} from './types.ts';
-/** Same original's medical clock. The first actual dose creates this record;
- * absence never draws addiction or grants historical chemical experience. */
+/** Same original's medical clock. A null dose receipt preserves a clinical
+ * state saved without a Beer record. Native drinking provides a real date. */
 export interface AlcoholState265 {
  bornAt:number;high:number;tolerance:number;hangover:number;
- lastDoseTick:number;dosesToday:number;
+ lastDoseTick:number|null;dosesToday:number;
  addiction?:{severity:number;need:number};
  cirrhosis?:true;brainDamage?:true;
  vomit?:VomitState;vomitRequestedAt?:number;bingeRequestedAt?:number;
@@ -38,7 +38,8 @@ export function validAlcoholHeader265(record:unknown,version:number,human=true):
  if(!validMedicalCivilHeader271(record,version,human||fleshAnimal))return false;
  const d=Object.getOwnPropertyDescriptor(record,'alcohol');if(!d)return !('alcohol'in record);
  const tick=own(record,'tick');if(!isSchema265OrLater(version)||!human||!d.enumerable||!('value'in d)||!tick||!int(tick.value)||!Number.isSafeInteger(tick.value*10))return false;
- const a=d.value;if(!closed(a,['bornAt','high','tolerance','hangover','lastDoseTick','dosesToday','addiction','cirrhosis','brainDamage','vomit','vomitRequestedAt','bingeRequestedAt'])||!['bornAt','high','tolerance','hangover','lastDoseTick','dosesToday'].every(k=>!!own(a,k))||!int(a.bornAt,0,tick.value)||!severity(a.high,0,3.4028234663852886e38)||!severity(a.tolerance)||!severity(a.hangover)||!int(a.lastDoseTick,a.bornAt,medicalCivilTick271(record as MedicalRecord))||!int(a.dosesToday,1,6000))return false;
+ const a=d.value;if(!closed(a,['bornAt','high','tolerance','hangover','lastDoseTick','dosesToday','addiction','cirrhosis','brainDamage','vomit','vomitRequestedAt','bingeRequestedAt'])||!['bornAt','high','tolerance','hangover','lastDoseTick','dosesToday'].every(k=>!!own(a,k))||!int(a.bornAt,0,tick.value)||!severity(a.high,0,3.4028234663852886e38)||!severity(a.tolerance)||!severity(a.hangover))return false;
+ if(a.lastDoseTick===null?version<419||a.dosesToday!==0:!int(a.lastDoseTick,a.bornAt,medicalCivilTick271(record as MedicalRecord))||!int(a.dosesToday,1,6000))return false;
  if(Object.hasOwn(a,'addiction')&&(!closed(a.addiction,['severity','need'])||Reflect.ownKeys(a.addiction).length!==2||!severity(a.addiction.severity,Number.MIN_VALUE)||!severity(a.addiction.need)))return false;
  for(const key of ['cirrhosis','brainDamage'])if(Object.hasOwn(a,key)&&a[key]!==true)return false;
  for(const key of ['vomitRequestedAt','bingeRequestedAt'])if(Object.hasOwn(a,key)&&(!int(a[key],0,medicalCivilTick271(record as MedicalRecord)*10)||Object.hasOwn(record,'death')))return false;
@@ -61,7 +62,7 @@ export function validAlcoholWorld265(world:World,version:number=world.schemaVers
   const policies=new Set(effectiveDrugPolicies265(world).map(p=>p.id)),seen=new Set<object>();
   for(const capture of campaignPhysicalCaptures(world)){if(capture.world&&!validAlcoholConsumeTransport265(capture.world))return false;for(const slot of capture.owners.pawnOwners){const p=slot.pawn!;if(seen.has(p))continue;seen.add(p);
    const policy=Object.getOwnPropertyDescriptor(p,'drugPolicyId');if(policy?(!isSchema265OrLater(version)||!('value'in policy)||!policy.enumerable||!int(policy.value,1,(world.nextDrugPolicyId??2)-1)||slot.simulation!=='frozen'&&!policies.has(policy.value)):'drugPolicyId'in p)return false;
-   if(p.health&&(!validAlcoholHeader265(p.health,version,p.health.body===undefined)||p.health.alcohol&&p.health.alcohol.lastDoseTick>slot.validationTick))return false;
+   if(p.health&&(!validAlcoholHeader265(p.health,version,p.health.body===undefined)||(p.health.alcohol?.lastDoseTick??0)>slot.validationTick))return false;
    if(p.health?.alcohol){
     const h=p.health,a=h.alcohol!,spatial=slot.kind==='map'?capture.world:undefined;
     if(medicalCivilTick271(h)>slot.validationTick||validateMedicalRecord(h,true,true,true,true,false,false,true,true,true,true,true,version,version>=127)!==null)return false;

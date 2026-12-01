@@ -13,6 +13,7 @@ import {logTradeRequest284} from './trade-request-runtime-284.ts';
 import {prepareBanditCamp411} from './bandit-camp-411.ts';
 import {prepareItemStashBirth263,siteTile263} from './world-site-producer-263.ts';
 import {expireWorldSites263} from './world-site-holder-263.ts';
+import {offerEscapeShip419} from './escape-ship-site-419.ts';
 import type {World} from './types.ts';
 import type {CampaignState} from './world-map-state.ts';
 /** Real SIM only. Absence is preserved by every RAW migration/admission.
@@ -22,6 +23,7 @@ export function advanceWorldSites263(root:CampaignState):void {
  if(!isSchema263OrLater(Number(root.schemaVersion))||root.planet?.revision!==3||!root.worldMaps||!root.worldGroups||!root.worldFactions||!storytellerIncidents347(root))return;
  const people=[...root.worldMaps.sites.flatMap(s=>registeredMap(root,s.id)!.pawns),...root.worldGroups.groups.flatMap(r=>'members'in r.state?r.state.members:[])].filter(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&p.state!=='dead'&&!p.health?.death),ids=[...new Set(people.map(p=>p.id))],core=root.tick*10;
  root.worldSites263??={revision:1,nextId:1,entries:[]};const registry=root.worldSites263;
+ if(core===1200000)offerEscapeShip419(root);
  registry.quest??=newQuestCalendar263(core,root.rng,ids);const calendar=registry.quest;
  advanceQuestPopulation263(calendar,core,ids);expireWorldSites263(root);
  if(core<calendar.nextCheckCore)return;
