@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {FilthLayer} from '../src/render/FilthLayer';
-import {GpuGroundGrassLayer} from '../src/render/GpuGroundGrassLayer';
+import {GpuGroundGrassLayer,groundGrassPixels} from '../src/render/GpuGroundGrassLayer';
 import {BAKED_FILTH_KINDS,FILTH_ATLAS} from '../src/render/filth-appearance';
 import {FILTH_KINDS,type FilthRecord} from '../src/sim/filth-rules';
 import {createWorld} from '../src/sim/engine';
@@ -50,5 +50,56 @@ test('only changed adopted filth updates the directory; texture toggles and gras
   expect(index.version).toBe(versions[0]!+1);expect(records.version).toBe(versions[1]!+1);
   expect(tint.index).toBe(index);expect(tint.records).toBe(records);
   filth.update([],false,world);expect(Array.from(index.image.data!).every(v=>v===0)).toBe(true);
+  grass.dispose();filth.dispose();
+});
+
+test('existing coverage texels reject clean cells while adopted candidate changes retain pigment, snow and covers',()=>{
+  const world=createWorld(444,12,12);world.tiles=world.tiles.map(()=>({terrain:'soil'}));
+  world.resources=[];world.structures=[{id:400,kind:'wall',x:3,z:3,orientation:0,footprint:'standard'}];world.piles=[];world.packed=[];
+  world.tiles[3*world.width+2]={terrain:'soil',floor:'wood-planks'};
+  world.tiles[3*world.width+4]={terrain:'soil',snowDepth:.1};
+  world.tiles[3*world.width+5]={terrain:'soil',snowDepth:.6};
+  const items=[stain(1,'ash',4,3,3)];world.filth={rng:17,items,cleaned:0};
+  const filth=new FilthLayer(),grass=new GpuGroundGrassLayer(undefined,Infinity,undefined,undefined,undefined,undefined,filth.groundTint);
+  const check=()=>{
+    const clean=groundGrassPixels({...world,filth:{...world.filth!,items:[]}}),actual=grass.map.image.data as Uint8Array;
+    let candidates=0,cleanCells=0;
+    for(let i=0;i<world.tiles.length;i++){
+      expect(actual.slice(i*4,i*4+3)).toEqual(clean.slice(i*4,i*4+3));
+      const expected=clean[i*4+3]===255&&filth.groundTint.cells.has(i)?254:clean[i*4+3];
+      expect(actual[i*4+3],`cell ${i}`).toBe(expected);
+      if(expected===254)candidates++;if(expected===255)cleanCells++;
+    }
+    return{candidates,cleanCells};
+  };
+  // The directory is adopted before grass, including the first image.
+  filth.update(items,false,world);grass.update(world);
+  expect(check().candidates).toBeGreaterThan(0);expect(check().cleanCells).toBeGreaterThan(50);
+  const snapshot=filth.groundTint.cells,captured=[...snapshot],version=grass.map.version;
+  items[0]!.id++;filth.update(items,false,world);grass.update(world);
+  expect(filth.groundTint.cells).toBe(snapshot);expect(grass.map.version).toBe(version);
+  // Multiple directory adoptions may precede the next grass application.
+  items[0]!.x=7;filth.update(items,false,world);items[0]!.x=9;filth.update(items,false,world);grass.update(world);
+  expect([...snapshot]).toEqual(captured);expect(filth.groundTint.cells).not.toBe(snapshot);check();
+  world.filth.items=[];filth.update([],false,world);grass.update(world);
+  expect(check().candidates).toBe(0);expect(filth.groundTint.cells.size).toBe(0);
+  grass.dispose();filth.dispose();
+});
+
+test('pigment-only alpha edits keep native draw plans resident; real cover changes invalidate them',()=>{
+  const world=createWorld(444,8,8);world.tiles=world.tiles.map(()=>({terrain:'soil'}));
+  world.resources=[];world.structures=[];world.piles=[];world.packed=[];world.filth={rng:17,items:[],cleaned:0};
+  const filth=new FilthLayer(),grass=new GpuGroundGrassLayer(undefined,Infinity,undefined,undefined,undefined,undefined,filth.groundTint);
+  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-2,2,2,-2,.1,100),target=new THREE.Vector3(3,0,3);
+  scene.add(grass.mesh);scene.updateMatrixWorld();camera.coordinateSystem=THREE.WebGPUCoordinateSystem;camera.position.set(3,8,7);camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  let uploads=0;
+  const renderer={backend:{isWebGPUBackend:true,device:{features:new Set(['indirect-first-instance'])}},_attributes:{update(){uploads++;},delete(){}}}as unknown as Parameters<THREE.Mesh['onBeforeRender']>[0];
+  const submit=()=>{grass.present(camera,target,8,60);grass.mesh.onBeforeRender(renderer,scene,camera,grass.mesh.geometry,grass.mesh.material,null as unknown as THREE.Group);};
+  filth.update([],false,world);grass.update(world);submit();
+  const before=grass.coverDrawMetrics(),beforeUploads=uploads,version=grass.map.version;
+  world.filth.items=[stain(1,'ash',2,3)];filth.update(world.filth.items,false,world);grass.update(world);submit();
+  expect(grass.map.version).toBeGreaterThan(version);expect(grass.coverDrawMetrics().plans).toBe(before.plans);expect(uploads).toBe(beforeUploads);
+  world.structures=[{id:400,kind:'wall',x:2,z:3,orientation:0,footprint:'standard'}];grass.update(world);submit();
+  expect(grass.coverDrawMetrics().plans).toBe(before.plans+1);
   grass.dispose();filth.dispose();
 });

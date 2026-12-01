@@ -34,7 +34,7 @@ type GroundWorld = Pick<World, 'width' | 'height' | 'tiles' | 'structures' | 're
 const ROOT_CLEARANCE=.032;
 
 const coveredBySurface=(tile:World['tiles'][number]):boolean=>!!(tile.floor||tile.bridge)||!SOIL_TERRAINS.has(tile.terrain);
-// Zero is covered, 1–8 are the visible snow levels, 254/255 are wet blood/dry.
+// Zero is covered, 1–8 are snow levels, 254/255 are pigment candidates/clean.
 const grassSnow=(depth:number):number=>depth>=.5?255:snowSurfaceLevel(depth);
 
 // Each source contributes one occupant. Counts preserve cover when two things
@@ -143,7 +143,8 @@ function diffResidentCover379<T extends {id:number}>(proof:ResidentCollectionCha
   return{visited:touched.size,edits:edits.length};
 }
 
-function writeGroundCell(data: Uint8Array, world: GroundWorld, i: number, blocked: Uint8Array, blood?: ReadonlySet<number>): boolean {
+/** Bit 0 marks changed bytes, bit 1 a changed zero/nonzero draw mask. */
+function writeGroundCell(data: Uint8Array, world: GroundWorld, i: number, blocked: Uint8Array, pigment?: ReadonlySet<number>): number {
   const tile = world.tiles[i]!;
   const p = i * 4;
   let hex = 0, alpha = 0;
@@ -151,13 +152,14 @@ function writeGroundCell(data: Uint8Array, world: GroundWorld, i: number, blocke
     const snow=grassSnow(tile.snowDepth??0);
     if(snow!==255){
       hex=snow?SNOW_SURFACE_COLOR:groundPigment(world,tile.terrain);
-      alpha=snow||(blood?.has(i)?254:255);
+      alpha=snow||(pigment?.has(i)?254:255);
     }
   }
   const r = hex >>> 16, g = hex >>> 8 & 255, b = hex & 255;
-  if (data[p] === r && data[p + 1] === g && data[p + 2] === b && data[p + 3] === alpha) return false;
+  if (data[p] === r && data[p + 1] === g && data[p + 2] === b && data[p + 3] === alpha) return 0;
+  const visibilityChanged=(data[p+3]!==0)!==(alpha!==0);
   data[p] = r; data[p + 1] = g; data[p + 2] = b; data[p + 3] = alpha;
-  return true;
+  return visibilityChanged?3:1;
 }
 
 export function groundGrassPixels(world: GroundWorld): Uint8Array<ArrayBuffer> {
@@ -256,7 +258,9 @@ export class GpuGroundGrassLayer {
   private dirtyFlags = new Uint8Array(0);
   private readonly dirtyCells: number[] = [];
   private readonly blood = new GrassBloodMask();
+  private previousFilthCells:ReadonlySet<number>|undefined;
   private revision = 0;
+  private drawMaskRevision=0;
   private readonly coverSourceCounts379={journalReads:0,journalRows:0,journalEdits:0,fallbackReads:0,fallbackRows:0};
   coverSourceMetrics379(){return{...this.coverSourceCounts379};}
   private readonly corner = new THREE.Vector3();
@@ -326,7 +330,9 @@ export class GpuGroundGrassLayer {
       // Reuse every actual ground decal's RGB/alpha at the authored root. The
       // shared directory is adopted with FilthLayer, never scanned per frame;
       // zones keep their existing post-lighting composition below.
-      if(this.groundFilthTint)groundColour.assign(this.groundFilthTint.shade(groundColour,root,this.texturesEnabled.greaterThan(0).and(exposed)));
+      // Clean cells exit using the coverage texel already read above, before
+      // the sparse directory or any decal texture is sampled.
+      if(this.groundFilthTint)groundColour.assign(this.groundFilthTint.shade(groundColour,root,this.texturesEnabled.greaterThan(0).and(exposed).and(sampled.a.lessThan(1))));
       else If(this.texturesEnabled.greaterThan(0).and(this.bloodPresent.greaterThan(0)).and(exposed).and(sampled.a.lessThan(1)), () => {
         const rootSlot = uint(slot);
         const word = uint(textureLoad(this.bloodMap, vec2(cellX.mul(GRASS_BLOOD_WORDS).add(float(rootSlot.div(uint(16)))), cellZ)).r);
@@ -433,7 +439,12 @@ export class GpuGroundGrassLayer {
     // The scene shares the exact filth pigment directory. Standalone tools
     // retain their historical packed-blood contract without a FilthLayer.
     const bloodAdoption = this.groundFilthTint?{cells:[],changed:false,resized:false}:this.blood.adopt(world.filth?.items ?? [], world.width, world.height);
-    const bloodChanges = bloodAdoption.cells;
+    const pigmentChanges:number[]=bloodAdoption.cells;
+    const pigmentCells=this.groundFilthTint?.cells??this.blood.cells;
+    if(this.groundFilthTint&&this.previousFilthCells!==pigmentCells){
+      if(this.previousFilthCells)for(const i of this.previousFilthCells)if(!pigmentCells.has(i))pigmentChanges.push(i);
+      for(const i of pigmentCells)if(!this.previousFilthCells?.has(i))pigmentChanges.push(i);
+    }
     this.bloodPresent.value = this.blood.cells.size > 0 ? 1 : 0;
     if (bloodAdoption.resized) {
       this.bloodMap.dispose();
@@ -444,7 +455,7 @@ export class GpuGroundGrassLayer {
       this.previousStructures === world.structures && this.previousSeed === world.seed &&
       this.previousResources === world.resources &&
       this.previousPiles === world.piles && this.previousPacked === world.packed &&
-      this.previousBiome === biome && !bloodChanges.length) { this.previousWorld = world; return; }
+      this.previousBiome === biome && !pigmentChanges.length) { this.previousFilthCells=pigmentCells;this.previousWorld = world; return; }
     const oldTiles = this.previousTiles;
     const seedChanged = this.previousSeed !== world.seed || this.previousBiome !== biome;
     let fullRebuild = widthChanged || force || unknownResourceFrame;
@@ -452,7 +463,7 @@ export class GpuGroundGrassLayer {
       const touch = (i: number): void => {
         if (!this.dirtyFlags[i]) { this.dirtyFlags[i] = 1; this.dirtyCells.push(i); }
       };
-      for (const i of bloodChanges) touch(i);
+      for (const i of pigmentChanges) touch(i);
       const counts = this.coverCounts;
       let inconsistent = false;
       const adjust = (x: number, z: number, delta: -1 | 1): void => {
@@ -506,7 +517,7 @@ export class GpuGroundGrassLayer {
         });
       fullRebuild = !packedOkay || inconsistent;
     }
-    let changed = false;
+    let changed = 0;
     if (fullRebuild) {
       const { counts, blocked } = coverState(world);
       this.coverCounts = counts;
@@ -514,34 +525,36 @@ export class GpuGroundGrassLayer {
       if (widthChanged) {
         this.previousPixels = new Uint8Array(world.width * world.height * 4);
         this.dirtyFlags = new Uint8Array(world.width * world.height);
-        for (let i = 0; i < world.tiles.length; i++) writeGroundCell(this.previousPixels, world, i, blocked, this.blood.cells);
+        for (let i = 0; i < world.tiles.length; i++) writeGroundCell(this.previousPixels, world, i, blocked, pigmentCells);
         this.map.dispose();
         this.map.image = { data: this.previousPixels, width: world.width, height: world.height };
         this.dimensions.value.set(world.width, world.height);
-        this.map.needsUpdate = true; this.revision++;
+        this.map.needsUpdate = true; this.revision++;this.drawMaskRevision++;
       } else {
         for (let i = 0; i < world.tiles.length; i++)
-          changed = writeGroundCell(this.previousPixels, world, i, blocked, this.blood.cells) || changed;
+          changed |= writeGroundCell(this.previousPixels, world, i, blocked, pigmentCells);
       }
     } else if (seedChanged) {
       for (let i = 0; i < world.tiles.length; i++) {
         const tile = world.tiles[i]!;
         this.previousBlocked[i] = coveredBySurface(tile) || this.coverCounts[i] ? 1 : 0;
-        changed = writeGroundCell(this.previousPixels, world, i, this.previousBlocked, this.blood.cells) || changed;
+        changed |= writeGroundCell(this.previousPixels, world, i, this.previousBlocked, pigmentCells);
       }
     } else {
       for (const i of this.dirtyCells) {
         const tile = world.tiles[i]!;
         this.previousBlocked[i] = coveredBySurface(tile) || this.coverCounts[i] ? 1 : 0;
-        changed = writeGroundCell(this.previousPixels, world, i, this.previousBlocked, this.blood.cells) || changed;
+        changed |= writeGroundCell(this.previousPixels, world, i, this.previousBlocked, pigmentCells);
       }
     }
     for (const i of this.dirtyCells) this.dirtyFlags[i] = 0;
     this.dirtyCells.length = 0;
     if (changed) { this.map.needsUpdate = true; this.revision++; }
+    if(changed&2)this.drawMaskRevision++;
     this.previousTiles = world.tiles; this.previousStructures = world.structures;
     this.previousResources = world.resources; this.previousPiles = world.piles;
     this.previousPacked = world.packed; this.previousSeed = world.seed; this.previousBiome = biome;
+    this.previousFilthCells=pigmentCells;
     this.previousWorld = world;
   }
 
@@ -753,7 +766,7 @@ export class GpuGroundGrassLayer {
     this.zoomVisibility.value = zoomVisibility;
     this.mesh.geometry.instanceCount = cells * slots + this.nearInstances.value +
       foregroundColumns * foregroundRows * foregroundSlots;
-    this.coverDraw.setMask(this.previousPixels,this.map.image.width,this.map.version);
+    this.coverDraw.setMask(this.previousPixels,this.map.image.width,this.drawMaskRevision);
     this.coverDraw.setBand(0,firstX,firstZ,columns,rows,slots);
     this.coverDraw.setBand(5,nearFirstX,nearFirstZ,nearColumns,nearRows,nearSlots);
     this.coverDraw.setBand(10,foregroundFirstX,foregroundFirstZ,foregroundColumns,foregroundRows,foregroundSlots);

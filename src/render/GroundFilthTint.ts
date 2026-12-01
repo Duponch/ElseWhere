@@ -13,6 +13,10 @@ export class GroundFilthTint {
   private readonly indexSize=uniform(new THREE.Vector2(1,1));
   private readonly recordsSize=uniform(new THREE.Vector2(3,1));
   private readonly active=uniform(0);
+  private coveredCells:ReadonlySet<number>=new Set();
+  /** Immutable adoption snapshots let grass reuse its existing alpha channel
+   * as a candidate flag. Stable membership keeps the same snapshot identity. */
+  get cells():ReadonlySet<number>{return this.coveredCells;}
   private width=0;
   private height=0;
   constructor(readonly atlas:THREE.DataTexture){
@@ -26,10 +30,12 @@ export class GroundFilthTint {
         const range=texture(this.index,cell.sub(this.bounds.xy).add(.5).div(this.indexSize)).level(float(0));
         Loop({start:0,end:range.y.toInt(),type:'int'},({i})=>{
           const record=range.x.add(float(i)).mul(3),at=vec2(record.mod(this.recordsSize.x),record.div(this.recordsSize.x).floor());
-          const pose=texture(this.records,at.add(.5).div(this.recordsSize)).level(float(0));
-          const shape=texture(this.records,at.add(vec2(1.5,.5)).div(this.recordsSize)).level(float(0));
           const clip=texture(this.records,at.add(vec2(2.5,.5)).div(this.recordsSize)).level(float(0));
           If(p.x.greaterThanEqual(clip.x).and(p.y.greaterThanEqual(clip.y)).and(p.x.lessThan(clip.z)).and(p.y.lessThan(clip.w)),()=>{
+            // Reject other physical pieces before fetching their transform.
+            // Keep the accepted root's UV arithmetic and pigment unchanged.
+            const pose=texture(this.records,at.add(.5).div(this.recordsSize)).level(float(0));
+            const shape=texture(this.records,at.add(vec2(1.5,.5)).div(this.recordsSize)).level(float(0));
             const delta=p.sub(pose.xy),local=vec2(delta.x.mul(pose.z).add(delta.y.mul(pose.w)),delta.y.mul(pose.z).sub(delta.x.mul(pose.w))).div(shape.xy).add(.5);
             If(local.x.greaterThanEqual(0).and(local.y.greaterThanEqual(0)).and(local.x.lessThanEqual(1)).and(local.y.lessThanEqual(1)),()=>{
               const flipped=vec2(shape.w.greaterThan(0).select(local.x.oneMinus(),local.x),local.y);
@@ -61,6 +67,9 @@ export class GroundFilthTint {
         minX=Math.min(minX,x);minZ=Math.min(minZ,z);maxX=Math.max(maxX,x);maxZ=Math.max(maxZ,z);
       }
     }
+    let coverageChanged=buckets.size!==this.coveredCells.size;
+    if(!coverageChanged)for(const cell of buckets.keys())if(!this.coveredCells.has(cell)){coverageChanged=true;break;}
+    if(coverageChanged)this.coveredCells=new Set(buckets.keys());
     const present=buckets.size>0,w=present?maxX-minX+1:1,h=present?maxZ-minZ+1:1,index=new Float32Array(w*h*4),ordered:number[]=[];
     for(const [cell,list]of buckets){
       const at=((Math.floor(cell/width)-minZ)*w+cell%width-minX)*4;

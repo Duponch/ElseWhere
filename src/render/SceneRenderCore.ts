@@ -1188,7 +1188,6 @@ export class SceneRenderCore {
     if(this.environmentLighting.exploration.adopt(world,newMap||resetPoses,previousWorld&&this.immutableWorlds.has(previousWorld)&&this.immutableWorlds.has(world)?changedTiles:null))this.invalidatePausedShadow();
     if (newMap) { this.configureDiorama(); this.configureRoom(); }
     this.updateDeepResources();
-    this.grass?.update(world,newMap,immutableTileChanges,resourceFrame);
     this.fires.adopt(world,newMap);this.wind.adopt(world,newMap);
     this.environmentLighting.update(world);
     this.snowSurface.update(world,newMap,immutableTileChanges);
@@ -1228,6 +1227,9 @@ export class SceneRenderCore {
     }
     if(application)this.hygiene.updateWorld(world,this.boxes,newMap);
     else this.hygiene.update(world,this.boxes,newMap);
+    // Grass's existing coverage texel carries the newly adopted filth-cell
+    // candidate flag, including the first image after a stain appears/moves.
+    this.grass?.update(world,newMap,immutableTileChanges,resourceFrame);
     if (previousWorld?.resources !== world.resources || newMap || this.preparedNaturalPresentation.hasFrameChange(world) || this.preparedNaturalPresentation.active&&!this.immutableWorlds.has(world) || Math.floor(previousWorld.tick / 25) !== Math.floor(world.tick / 25)) this.updateResources(world, newMap,resourceFrame);
     const packageKey=(world.packed??[]).filter(p=>p.owner.type==='ground').map(p=>`${p.building.id}:${p.building.material}:${p.owner.type==='ground'?`${p.owner.x}:${p.owner.z}`:''}`).join('|');
     if(this.confirmedIntents)this.roofs.updatePhysical(world,this.wallCutaway,newMap);
