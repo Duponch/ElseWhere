@@ -1,4 +1,5 @@
 import {SCHEMA_VERSION} from '../sim/types.ts';
+import {gunResearchInVersion342,isGunsResearch342} from '../sim/guns-342.ts';
 import {knownBuilding256} from './exploration-readers-256';
 import {isSchema276OrLater,isSchema277OrLater} from '../sim/schema-compatibility-257';
 import { isColonist } from '../sim/affiliation';
@@ -38,9 +39,12 @@ export interface ResearchReadiness {
 }
 /** The explicit version gates in selectResearch, without invoking a command. */
 const minimumSchema:Partial<Record<ResearchProject,number>>={
+  bionics:383,'marine-armor':393,cocoa:395,'shield-belts':396,
+  'psychite-refining':395,'go-juice-production':395,'psychoid-brewing':397,'wake-up-production':397,
   electricity:382,'passive-cooler':382,
   'penoxycyline-production':337,'carpet-making':355,ieds:357,devilstrand:358,
-  'gas-operation':342,'precision-rifling':342,'blowback-operation':340,'recurve-bow':326,greatbow:326,
+  'blowback-operation':340,'recurve-bow':326,greatbow:326,
+  'transport-pods':409,
   'long-range-mineral-scanner':298,'ship-computer':298,'ship-sensors':298,
   'tree-sowing':291,'ship-cryptosleep':277,'ship-engine':276,
   'ship-basics':275,'ship-reactor':275,prosthetics:273,cryptosleep:271,'long-blades':270,brewing:265,'geothermal-power':264,pemmican:248,'biofuel-refining':218,'nutrient-paste':217,'deep-drilling':215,'ground-scanner':215,
@@ -48,7 +52,17 @@ const minimumSchema:Partial<Record<ResearchProject,number>>={
   hydroponics:203,'gun-turrets':193,'tube-television':190,'packaged-survival-meals':188,
   'hospital-bed':187,autodoors:143,
 };
-const admitted=(world:World,project:ResearchProject)=>Number.isSafeInteger(world.schemaVersion)&&Number(world.schemaVersion)<=SCHEMA_VERSION&&(project==='tree-sowing'?isSchema291OrLater(world.schemaVersion):project==='firefoam'?isSchema290OrLater(world.schemaVersion):project==='ship-cryptosleep'?isSchema277OrLater(world.schemaVersion):project==='ship-engine'?isSchema276OrLater(world.schemaVersion):world.schemaVersion>=(minimumSchema[project]??0));
+function admitted(world:World,project:ResearchProject):boolean {
+  if(world.schemaVersion===SCHEMA_VERSION)return true;
+  const version=Number(world.schemaVersion);
+  if(!Number.isSafeInteger(world.schemaVersion)||version<1||version>SCHEMA_VERSION)return false;
+  if(isGunsResearch342(project))return gunResearchInVersion342(project,version);
+  if(project==='tree-sowing')return isSchema291OrLater(version);
+  if(project==='firefoam')return isSchema290OrLater(version);
+  if(project==='ship-cryptosleep')return isSchema277OrLater(version);
+  if(project==='ship-engine')return isSchema276OrLater(version);
+  return version>=(minimumSchema[project]??0);
+}
 
 const sorted=(ids:number[])=>ids.sort((a,b)=>a-b);
 const local=(pawn:Pawn)=>isColonist(pawn)&&!pawn.prisoner&&!pawn.visitor&&!pawn.raid&&!pawn.podRescue&&pawn.state!=='dead'&&!pawn.health?.death;
