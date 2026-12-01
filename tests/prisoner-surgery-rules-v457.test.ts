@@ -10,6 +10,7 @@ import {isTherapeuticCaptiveSurgery280} from '../src/sim/prisoner-surgery-rules-
 import {applySurgery,reconcileSurgery,surgeryReason} from '../src/sim/surgery.ts';
 import {implantSurgeryReason} from '../src/sim/prosthetic-surgery.ts';
 import type {SurgicalLimb} from '../src/sim/surgery-anatomy.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 
 /** Pure admission/command fixture: adult captivity and a clinical condition
  * are declared preparations, not a played capture, wound or operation. The
@@ -25,8 +26,8 @@ const infected=(part:SurgicalLimb)=>{const c=captive();c.p.health!.infections!.c
 
 test.each([['left-arm'],['right-arm'],['left-leg'],['right-leg']] as const)('adult captive with direct infection on %s is admitted only prospectively and without mutation',(part)=>{
   const {p}=infected(part),before=structuredClone(p);
-  for(const version of [179,210,273,279,281])expect(surgeryRequestReason(p,part,{version})).toBeDefined();
-  expect(surgeryRequestReason(p,part,{version:280})).toBeUndefined();
+  for(const version of [179,210,273,279,SCHEMA_VERSION+1])expect(surgeryRequestReason(p,part,{version})).toBeDefined();
+  for(const version of [280,281,SCHEMA_VERSION])expect(surgeryRequestReason(p,part,{version})).toBeUndefined();
   expect(surgeryRequestReason(p,part)).toBeUndefined();
   expect(isTherapeuticCaptiveSurgery280(p,part,{version:280})).toBe(true);
   expect(p).toEqual(before);
@@ -49,7 +50,8 @@ test.each([
   const before=structuredClone(p);
   expect(surgeryInstallRequestReason(p,part,implant,{version:279})).toBeDefined();
   expect(surgeryInstallRequestReason(p,part,implant,{version:280})).toBeUndefined();
-  expect(surgeryInstallRequestReason(p,part,implant,{version:281})).toBeDefined();
+  expect(surgeryInstallRequestReason(p,part,implant,{version:281})).toBeUndefined();
+  expect(surgeryInstallRequestReason(p,part,implant,{version:SCHEMA_VERSION+1})).toBeDefined();
   expect(surgeryRequestReason(p,part,{version:280,implant})).toBeUndefined();
   expect(p).toEqual(before);
 });
