@@ -1,10 +1,8 @@
-import {isHatItem353} from '../src/sim/apparel-definitions';
-import {isDevilstrandApparel358} from '../src/sim/devilstrand-358.ts';
 import {expect,test} from 'vitest';
 import {APPAREL,newApparelState} from '../src/sim/apparel-rules.ts';
 import {apparelAppearance,APPAREL_CARGO,foldedApparel} from '../src/render/character-apparel.ts';
 import {pawnGeometry,TUQUE_DYE,FLAK_HELMET_DYE} from '../src/render/pawn-geometry.ts';
-import {itemCargoKind,itemGeometry} from '../src/render/item-presentation.ts';
+import {ITEM_VISUAL_IDS,itemCargoKind,itemGeometry} from '../src/render/item-presentation.ts';
 import {itemPortraitSvg} from '../src/render/item-portrait.ts';
 import {PawnLayer} from '../src/render/PawnLayer.ts';
 import {portraitDataUrl} from '../src/ui/pawn-portrait.ts';
@@ -34,9 +32,11 @@ test('ground, carried and UI icons reuse authored cap geometry including its unf
     expect(itemPortraitSvg(item)).toContain('<path ');expect(modelIconUrl('item-'+item)).toBe(`/assets/ui/elsewhere/pictograms-20261107/item-${item}.svg`);
   }
   expect(modelIconUrl('item-cloth-shirt')).toContain('/pictograms-20261107/');
-  const distinct = Object.entries(APPAREL_CARGO).filter(([item])=>!isHatItem353(item)&&!isDevilstrandApparel358(item));
-  expect(distinct).toHaveLength(205);
-  expect(new Set(distinct.map(([,kind])=>kind)).size).toBe(175);
+  const apparelItems=Object.keys(APPAREL) as (keyof typeof APPAREL)[];
+  expect(Object.keys(APPAREL_CARGO).sort()).toEqual([...apparelItems].sort());
+  const residentKinds=new Set(ITEM_VISUAL_IDS.map(itemCargoKind));
+  expect(residentKinds.size).toBe(ITEM_VISUAL_IDS.length);
+  for(const item of apparelItems)expect(residentKinds.has(itemCargoKind(item)),item).toBe(true);
   expect(itemCargoKind('cloth-tuque')).not.toBe(itemCargoKind('muffalo-wool-tuque'));
   expect(itemCargoKind('unfinished-tuque')).toBe(itemCargoKind('cloth-tuque'));
   expect(itemCargoKind('cloth-cowboy-hat')).toBe(itemCargoKind('cloth-tuque'));

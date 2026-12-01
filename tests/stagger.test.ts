@@ -1,7 +1,9 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { SCHEMA_VERSION } from '../src/sim/types';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
+import {advanceWorldCore297} from '../src/sim/engine';
+import {effectiveCore297} from '../src/sim/core-phase-297';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 import { applyBulletStagger,expireStaggers } from '../src/sim/stagger';
 import { startTravel } from '../src/sim/movement';
 import { travelPieces,travelEnd,neutralTravelDuration,type TravelSegment } from '../src/sim/travel-timing';
@@ -37,13 +39,15 @@ test('piecewise distance matches independent fine-step integration on cardinal/d
 test('impact changes only future movement, refreshes without stacking and carries exact history through save and bridge',()=>{
   const w=equipmentCamp(1),p=w.pawns[0],recorder=new MotionRecorder();
   applyCommand(w,{type:'draft',pawnIds:[p.id],enabled:true});startTravel(w,p,{x:p.x+1,z:p.z+1});p.state='moving';
-  const old=structuredClone(p.motion!),at=w.tick*10+7;w.tick++;p.moveCooldown=Math.max(0,p.motion!.end-w.tick);
+  const old=structuredClone(p.motion!),at=w.tick*10+7;
+  while(effectiveCore297(w)<at)advanceWorldCore297(w);
   applyBulletStagger(w,p,at,.5);expect(p.stagger).toBeUndefined();expect(p.motion).toEqual(old);
   applyBulletStagger(w,p,at,1);const first=structuredClone(p.motion!);expect(p.stagger).toEqual({sinceCore:at,untilCore:at+95});
   expect(fraction(first,at/10)).toBeCloseTo(fraction(old,at/10),10);expect(fraction(first,at/10+.1)-fraction(first,at/10)).toBeCloseTo(.017/neutralTravelDuration(first),9);
   recorder.capture(w);const earlier=structuredClone(recorder.snapshot());
   const saved=deserializeWorld(serializeWorld(w));expect(saved).toEqual(w);
-  w.tick++;p.moveCooldown=Math.max(0,p.motion!.end-w.tick);applyBulletStagger(w,p,w.tick*10,1);
+  do{advanceWorldCore297(w);}while(w.phaseCore297!==0);
+  applyBulletStagger(w,p,w.tick*10,1);
   expect(p.stagger!.untilCore).toBe(w.tick*10+95);expect(p.motion!.stagger).toHaveLength(1);
   for(let t=old.start;t<w.tick;t+=.1)expect(fraction(p.motion!,t)).toBeCloseTo(fraction(first,t),10);
   recorder.capture(w);expect(earlier[0].segments.at(-1)!.end).toBe(first.end);
@@ -51,11 +55,15 @@ test('impact changes only future movement, refreshes without stacking and carrie
   for(let t=old.start;t<=p.motion!.end;t+=.1){timeline.tick=t;const s=timeline.segment(p.id)!;const f=(s.fromFraction??0)+Math.max(0,Math.min(1,(t-s.start)/(s.end-s.start)))*((s.toFraction??1)-(s.fromFraction??0));expect(f).toBeCloseTo(fraction(p.motion!,t),9);}
   const copy=deserializeWorld(serializeWorld(w));for(let i=0;i<25;i++){stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);}
   expect(p.stagger).toBeUndefined();
-  const historical=equipmentCamp(1) as any;startTravel(historical,historical.pawns[0],{x:4,z:5});historical.schemaVersion=56;withoutResearch(historical);const skills=structuredClone(historical.pawns[0].skills);delete historical.pawns[0].skills.melee;
-  expect(deserializeWorld(JSON.stringify(historical))).toEqual(withMigratedResearch({...historical,schemaVersion:SCHEMA_VERSION,pawns:historical.pawns.map((p:any)=>({...p,skills}))}));
-  historical.pawns[0].stagger={sinceCore:w.tick*10,untilCore:w.tick*10+95};expect(()=>deserializeWorld(JSON.stringify(historical))).toThrow(/version 56/);
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-teaching-camp-56.json.gz',import.meta.url));
+  const historical=JSON.parse(legacy);
+  expect(historical.schemaVersion).toBe(56);expect(historical.pawns[0].motion).toBeDefined();
+  expect(deserializeWorld(legacy)).toEqual(numberOnlyWorld(historical));
+  const future=structuredClone(historical);
+  future.pawns[0].stagger={sinceCore:historical.tick*10,untilCore:historical.tick*10+95};expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/56/);
   const bad=structuredClone(saved) as any;bad.pawns[0].motion.stagger[0].end+=.01;expect(validateWorld(bad).length).toBeGreaterThan(0);
-  const early=structuredClone(saved) as any;early.schemaVersion=56;delete early.pawns[0].stagger;expect(()=>deserializeWorld(JSON.stringify(early))).toThrow(/version 56/);
+  historical.pawns[0].motion.stagger=[{start:historical.tick,end:historical.tick+9.5}];
+  expect(()=>deserializeWorld(JSON.stringify(historical))).toThrow(/56/);
 });
 
 test('real moving-target impact, immediate visible slowdown and no attack cooldown penalty',()=>{
@@ -66,15 +74,13 @@ test('real moving-target impact, immediate visible slowdown and no attack cooldo
   for(let i=0;i<8&&!bullet.arrival;i++){stepWorld(w);recorder.capture(w);expect(validateWorld(w)).toEqual([]);}
   expect(bullet.arrival?.effect).toBe('pawn');expect(p.stagger).toBeDefined();expect(p.motion!.stagger).toBeDefined();
   const m=p.motion!,timeline=new MotionTimeline();timeline.adopt(w.tick,1,recorder.snapshot(),0,true);layer.update(w,0,true);
-  for(let tick=m.start;tick<m.end;tick+=.1){timeline.tick=tick;layer.updateTravel(w,timeline);const g=(layer as any).pawnMesh.geometry,a=g.getAttribute('aFrom'),b=g.getAttribute('aTo'),t=g.getAttribute('aTravel'),clock=layer.travelTime.value;const alpha=Math.max(0,Math.min(1,(clock-t.getX(1))/(t.getY(1)-t.getX(1))));const z=a.getZ(1)+(b.getZ(1)-a.getZ(1))*alpha;expect(z).toBeCloseTo(m.from.z+(m.to.z-m.from.z)*fraction(m,tick),4);}
+  for(let tick=m.start;tick<m.end;tick+=.1){timeline.tick=tick;layer.updateTravel(w,timeline,1/60,6);const g=layer.feedbackSource!,z=g.getAttribute('aFrom').getZ(1);expect(z).toBeCloseTo(m.from.z+(m.to.z-m.from.z)*fraction(m,tick),4);}
   // Presentation-only surfaces: split timing must not restart the furniture
   // climb, nor change past height when the trajectory is retimed.
   for(const [y0,y1] of [[0,.85],[.85,0]]) {
     (layer as any).travelSurfaces=new Map([[m.from.z*w.width+m.from.x,y0],[m.to.z*w.width+m.to.x,y1]]);(layer as any).travelKeys.clear();
     for(let tick=m.start;tick<m.end;tick+=.05) {
-      timeline.tick=tick;layer.updateTravel(w,timeline);const g=(layer as any).pawnMesh.geometry,a=g.getAttribute('aFrom'),b=g.getAttribute('aTo'),t=g.getAttribute('aTravel');
-      const alpha=Math.max(0,Math.min(1,(layer.travelTime.value-t.getX(1))/(t.getY(1)-t.getX(1)))),distance=t.getZ(1)+(t.getW(1)-t.getZ(1))*alpha;
-      const vertical=Math.max(0,Math.min(1,3*distance-(y0>y1?2:0))),gpuY=a.getY(1)+(b.getY(1)-a.getY(1))*vertical;
+      timeline.tick=tick;layer.updateTravel(w,timeline,1/60,6);const gpuY=layer.feedbackSource!.getAttribute('aFrom').getY(1);
       expect(gpuY).toBeCloseTo(travelHeight(y0,y1,fraction(m,tick)),4);
     }
   }
@@ -98,7 +104,13 @@ test('carried patient and carrier share retimed travel; expiry and next edge ret
   expect(validateRescues(divergent)).toContain('Carried patient does not share carrier edge.');
   for(let i=0;i<120&&carrier.rescue;i++){stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);}
   expect(carrier.rescue).toBeUndefined();expect(patient.need?.kind).toBe('sleep');
-  const simple=equipmentCamp(1),walker=simple.pawns[0];startTravel(simple,walker,{x:4,z:5});simple.tick++;applyBulletStagger(simple,walker,simple.tick*10,1);
-  const end=walker.motion!.end;simple.tick=Math.ceil(end);walker.moveCooldown=0;expireStaggers(simple);startTravel(simple,walker,{x:5,z:5});
-  expect(walker.motion!.start).toBe(end);expect(walker.motion!.end-walker.motion!.start).toBeCloseTo(3,8);
+  const simple=equipmentCamp(1),walker=simple.pawns[0];startTravel(simple,walker,{x:4,z:5});simple.tick++;simple.corePathBudget297=newCorePathBudget297(simple.tick);
+  applyBulletStagger(simple,walker,simple.tick*10,1);
+  const end=walker.motion!.end,until=walker.stagger!.untilCore/10,nextCore=Math.ceil(end*10);
+  simple.tick=Math.floor(nextCore/10);simple.phaseCore297=nextCore%10;
+  simple.corePathBudget297=newCorePathBudget297(simple.tick);walker.moveCooldown=0;
+  expireStaggers(simple);expect(startTravel(simple,walker,{x:5,z:5})).toBe(true);
+  expect(walker.motion!.start).toBe(end);
+  const neutral=neutralTravelDuration(walker.motion!),slow=Math.min(neutral/.17,Math.max(0,until-end));
+  expect(walker.motion!.end-end).toBeCloseTo(neutral+slow*.83,8);
 });

@@ -66,7 +66,7 @@ function setup(){
   layer.update(world,1,true);layer.setSelected(new Set([pawn.id]));
   const frame=(ms:number,tick:number,view:THREE.Camera)=>{
     timeline.tick=tick;layer.time.value=(tick/TICKS_PER_SECOND)%(2*Math.PI);
-    layer.updateTravel(world,timeline);layer.presentCargo(tick,world);
+    layer.updateTravel(world,timeline,1/60,6);layer.presentCargo(tick,world);
     detail.beginFrame(ms,view,720,tick);layer.presentAnimations();
   };
   return {world,pawn,exact,detail,layer,configured,frame};
@@ -127,21 +127,27 @@ test('material transitions preserve encoded edges, selected ownership and geomet
     frame(0,101,iso(16));const source=layer.feedbackSource!,mesh=body(layer),ring=selection(layer);
     const snapshot=streams(source),selected=ring.geometry.getAttribute('aSelected'),selectedValues=Array.from(selected.array);
     expect(selected.getX(0)).toBe(1);expect(source.userData.animationCache).toBe(layer.animationCache);
-    const first=layer.presentedPose(pawn.id)!;expect(first).toBeDefined();expect(layer.animationCache.get(0,1,3)).toBe(1);
-    frame(40,101.25,iso(16));expect(layer.presentedPose(pawn.id)).toEqual(first);
-    frame(84,101.5,iso(16));const middle=layer.presentedPose(pawn.id)!;expect(middle.x).toBeGreaterThan(first.x);
+    // At middle distance a moving rig stays GPU-driven for sub-frame work and motion.
+    expect(layer.presentedPose(pawn.id)).toBeUndefined();expect(layer.animationCache.get(0,1,3)).toBe(0);
+    frame(40,101.25,iso(16));expect(layer.presentedPose(pawn.id)).toBeUndefined();
+    frame(84,101.5,iso(16));expect(layer.presentedPose(pawn.id)).toBeUndefined();
     frame(85,101.5,iso(4));const far=layer.presentedPose(pawn.id)!;
-    frame(400,103.5,iso(4));expect(layer.presentedPose(pawn.id)).toEqual(far);
+    const retained=layer.animationCache.cpuPose(0);expect(retained).toBeDefined();
+    frame(400,103.5,iso(4));expect(layer.animationCache.cpuPose(0)).toEqual(retained);
+    expect(layer.presentedPose(pawn.id)!.x).toBeGreaterThan(far.x);
     expect(layer.travelTime.value).toBe(103.5/TICKS_PER_SECOND);
+    const sameTick=streams(source);
     frame(401,103.5,iso(30));expect(layer.presentedPose(pawn.id)).toBeUndefined();expect(layer.animationCache.get(0,1,3)).toBe(0);
     const current=sampleActorRoot(source.getAttribute('aFrom'),source.getAttribute('aTo'),source.getAttribute('aTravel'),0,layer.travelTime.value,layer.blend.value);
     expect(current.x).toBeGreaterThan(far.x);
-    frame(402,103.5,iso(16));const resumed=layer.presentedPose(pawn.id)!;
-    for(const axis of ['x','y','z','yaw'] as const)expect(resumed[axis]).toBeCloseTo(current[axis],5);
+    frame(402,103.5,iso(16));expect(layer.presentedPose(pawn.id)).toBeUndefined();
+    const resumed=sampleActorRoot(source.getAttribute('aFrom'),source.getAttribute('aTo'),source.getAttribute('aTravel'),0,layer.travelTime.value,layer.blend.value);
+    expect(resumed).toEqual(current);
     detail.setSettings({...detail.settings,enabled:false});frame(403,103.5,perspective());
     expect(layer.presentedPose(pawn.id)).toBeUndefined();expect(layer.animationCache.get(0,1,3)).toBe(0);
     expect(body(layer)).toBe(mesh);expect(mesh.geometry).toBe(source);expect(layer.feedbackSource).toBe(source);
-    for(const item of snapshot){expect(source.getAttribute(item.name)).toBe(item.attribute);expect(Array.from(item.attribute.array)).toEqual(item.values);}
+    for(const item of snapshot)expect(source.getAttribute(item.name)).toBe(item.attribute);
+    for(const item of sameTick)expect(Array.from(item.attribute.array)).toEqual(item.values);
     expect(selection(layer)).toBe(ring);expect(ring.geometry.getAttribute('aSelected')).toBe(selected);expect(Array.from(selected.array)).toEqual(selectedValues);
     for(const name of ['aFrom','aTo','aTravel'])expect(ring.geometry.getAttribute(name)).toBe(source.getAttribute(name));
     expect(JSON.stringify(world)).toBe(exact);

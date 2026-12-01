@@ -21,6 +21,8 @@ import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {prepareAdvancedIndustryDemo} from '../scripts/generate-advanced-industry-demo-v139.ts';
 import {miningCamp} from './scenarios/mining.ts';
 import {visitorTradeFixture} from './scenarios/visitors.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
+import {validTradeInventoryCustody} from '../src/sim/trade-save';
 import type {World} from '../src/sim/types.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 
@@ -124,12 +126,10 @@ test('uranium extraction keeps real mining, hauling, save and delta transitions;
 });
 
 test('schema240 migration is neutral and rejects every new durable identifier before migration',()=>{
-  const w=prepared();w.piles=w.piles.filter(p=>p.item!=='uranium');
-  // A schema240 fixture cannot inherit the future default clothing permission.
-  w.apparelPolicies=w.apparelPolicies!.map(policy=>({...policy,allowedItems:policy.allowedItems.filter(item=>item!=='recon-armor')}));
-  (w as {schemaVersion:number}).schemaVersion=240;
-  const old=JSON.parse(JSON.stringify(w)),restored=deserializeWorld(JSON.stringify(old));
-  expect(restored).toEqual({...old,schemaVersion:SCHEMA_VERSION});
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-secondary-visit-240.json.gz',import.meta.url));
+  const old=JSON.parse(legacy),restored=deserializeWorld(legacy);
+  expect(old.schemaVersion).toBe(240);
+  expect(restored).toEqual(numberOnlyWorld(old));
   for(const future of [
     {piles:[{item:'uranium'}]},{tiles:[{ore:'uranium'}]},
     {piles:[{item:'recon-armor'}]},{piles:[{item:'unfinished-recon-armor'}]},
@@ -139,11 +139,11 @@ test('schema240 migration is neutral and rejects every new durable identifier be
     {group:{items:[{item:'uranium'}]}},{trade:{bought:{uranium:1}}},
   ]){
     expect(validReconCatalogueTransport(future,240)).toBe(false);
-    expect(()=>deserializeWorld(JSON.stringify({...old,...future}))).toThrow(/Future recon catalogue/);
+    expect(()=>deserializeWorld(JSON.stringify({...old,...future}))).toThrow(/Invalid version240 save: Future armor catalogue content/);
   }
 });
 
-test('a prepared real exotic exchange preserves uranium and suit custody through save, while colonial suit inventory stays invalid',()=>{
+test('a prepared real exotic exchange preserves uranium and suit custody through save with real owners',()=>{
   const {world:w,pawnId,traderId}=visitorTradeFixture();adoptExoticMerchantSchedule(w);
   const trader=w.pawns.find(p=>p.id===traderId)!,negotiator=w.pawns.find(p=>p.id===pawnId)!;
   trader.visitor!.merchantKind='exotic';
@@ -164,6 +164,9 @@ test('a prepared real exotic exchange preserves uranium and suit custody through
   expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   const wrongCustody=structuredClone(w),sold=wrongCustody.piles.find(p=>p.id===suit.id)!;
   sold.owner={type:'inventory',pawnId};
+  expect(validTradeInventoryCustody(wrongCustody,sold,241)).toBe(false);
+  expect(validateWorld(wrongCustody)).toEqual([]);
+  sold.owner={type:'inventory',pawnId:wrongCustody.nextId};
   expect(validateWorld(wrongCustody)).toContain('Invalid inventory ownership.');
 });
 

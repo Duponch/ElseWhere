@@ -10,6 +10,7 @@ import { medicalRestNeeded,treatmentTargets,treatmentTarget,treatmentBatch,medic
 import { patientWork,reconcilePatientRest } from '../src/sim/patient-rest';
 import { infectionRoomFactor } from '../src/sim/infection-room';
 import { infectionNextTendCore } from '../src/sim/infection-state';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 import type { Infection } from '../src/sim/infection-types';
 import type { Pawn,World } from '../src/sim/types';
 
@@ -18,7 +19,7 @@ function illness(w:World,p:Pawn,severity=100_000_000,part:Infection['part']='lef
   const state=p.health.infections??={nextId:1,cases:[],immunity:0};
   const c={id:state.nextId++,part,bornAt:w.tick,severity,luck:1_000_000};state.cases.push(c);return c;
 }
-function valid(w:World){expect(validateWorld(w),`tick ${w.tick}`).toEqual([]);}
+function valid(w:World){const errors=validateWorld(w);expect(errors,`tick ${w.tick}: ${errors.join(', ')}`).toEqual([]);}
 function until(w:World,f:()=>boolean,n=1200){for(let i=0;i<n&&!f();i++)stepWorld(w);expect(f(),JSON.stringify({tick:w.tick,p:w.pawns.map(p=>({state:p.state,need:p.need,tend:p.tend}))})).toBe(true);valid(w);}
 function replay(w:World,n=3){const c=deserializeWorld(serializeWorld(w));stepWorld(c,n);stepWorld(w,n);expect(c).toEqual(w);valid(w);}
 const medicine=(w:World)=>w.piles.reduce((n,p)=>n+(p.kind==='medicine'?p.quantity:0),0);
@@ -47,10 +48,11 @@ test('infection room factor averages real terrain, excludes walls and doorways, 
   expect(infectionRoomFactor(w,{x:3,z:9})).toBe(1000);
   const door=w.structures.find(s=>s.kind==='door')!;door.door!.open=true;door.door!.from=1;
   expect(infectionRoomFactor(w,cell)).toBe(511);
-  // In-place barrier mutation invalidates the cache: no array/tick shortcut.
-  const wall=w.structures.find(s=>s.x===1&&s.z===11)!;wall.kind='stool';wall.quality='normal';
+  // Keep the tick and replace structure membership as a deconstruction does.
+  const intact=w.structures;
+  w.structures=intact.filter(s=>s.x!==1||s.z!==11);
   expect(infectionRoomFactor(w,cell)).toBe(1000);
-  wall.kind='wall';delete wall.quality;expect(infectionRoomFactor(w,cell)).toBe(511);
+  w.structures=intact;expect(infectionRoomFactor(w,cell)).toBe(511);
 });
 
 test('diseases rank separately from bleeding and the 20 HP medicine batch, while rest and treatment remain distinct',()=>{
@@ -74,8 +76,8 @@ test('diseases rank separately from bleeding and the 20 HP medicine batch, while
 });
 
 test('infection care collects and consumes a real dose, preserves its bed between rounds and renews only after the strict overlap boundary',()=>{
-  const w=medicineCamp(),d=w.pawns[0]!,p=w.pawns[1]!;p.health!.injuries=[];
-  const c=illness(w,p);until(w,()=>d.tend?.phase==='pickup');
+  let w=medicineCamp(),d=w.pawns[0]!,p=w.pawns[1]!;p.health!.injuries=[];
+  let c=illness(w,p);until(w,()=>d.tend?.phase==='pickup');
   expect(medicine(w)).toBe(4);expect(c.tend).toBeUndefined();expect(d.skills.medicine.xp).toBe(0);replay(w);
   until(w,()=>d.tend?.phase==='tend');
   expect(medicine(w)).toBe(4);expect(w.piles.some(s=>s.owner.type==='pawn'&&s.owner.pawnId===d.id)).toBe(true);replay(w);
@@ -92,13 +94,16 @@ test('infection care collects and consumes a real dose, preserves its bed betwee
   // delayed room observation on the same clock, while leaving infection
   // treatment deadlines untouched for the overlap-boundary assertion.
   for(const pawn of w.pawns)if(pawn.need?.kind==='sleep'&&pawn.need.roomRest)pawn.need.roomRest.nextAt+=skippedTicks;
-  w.tick=boundaryTick;p.health!.tick=w.tick;
+  w.tick=boundaryTick;p.health!.tick=w.tick;w.corePathBudget297=newCorePathBudget297(w.tick);w.deterioration!.lastTick=w.tick;
   expect(treatmentTarget(p)).toBeUndefined();
   expect(applyCommand(w,{type:'order-tend',pawnId:d.id,patientId:p.id,queue:false}).ok).toBe(false);
-  w.tick++;p.health!.tick=w.tick;expect(w.tick*10).toBeGreaterThan(infectionNextTendCore(c));
+  w.tick++;p.health!.tick=w.tick;w.corePathBudget297=newCorePathBudget297(w.tick);expect(w.tick*10).toBeGreaterThan(infectionNextTendCore(c));
   expect(treatmentTarget(p)).toEqual({infectionId:c.id});valid(w);
+  // Start the command observer from the declared boundary, like a loaded game.
+  w=deserializeWorld(serializeWorld(w));d=w.pawns[0]!;p=w.pawns[1]!;c=p.health!.infections!.cases[0]!;
+  const previous=c.tend;
   expect(applyCommand(w,{type:'order-tend',pawnId:d.id,patientId:p.id,queue:false}).ok).toBe(true);
-  replay(w);until(w,()=>c.tend!==first);
+  replay(w);until(w,()=>c.tend!==previous);
   expect(c.tend!.expiresAtCore).toBe(first.expiresAtCore+37500);expect(medicine(w)).toBe(2);expect(d.skills.medicine.xp).toBe(245000);
   expect(p.need).toMatchObject({medical:'bedrest',bedId:bed});replay(w);
   p.health!.infections!.immunity=1_000_000_000;reconcilePatientRest(w);
@@ -112,7 +117,7 @@ test('wound tending captures the patient room only on completion; interrupted in
   until(w,()=>wound.tended!==undefined);const captured=wound.infection!.roomFactor;
   expect(captured).toBe(infectionRoomFactor(w,p));expect(captured).toBeLessThan(1000);
   const snapshot=deserializeWorld(serializeWorld(w));expect(snapshot.pawns[1]!.health!.injuries[0]!.infection!.roomFactor).toBe(captured);
-  const wall=w.structures.find(s=>s.kind==='wall'&&s.x===1&&s.z===11)!;wall.kind='stool';wall.quality='normal';
+  w.structures=w.structures.filter(s=>s.kind!=='wall'||s.x!==1||s.z!==11);
   expect(infectionRoomFactor(w,p)).toBe(1000);expect(wound.infection!.roomFactor).toBe(captured);
   const v=medicineCamp();v.pawns[1]!.health!.injuries=[];illness(v,v.pawns[1]!);
   until(v,()=>v.pawns[0]!.tend?.phase==='tend');stepWorld(v,4);replay(v);

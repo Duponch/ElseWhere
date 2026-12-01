@@ -10,6 +10,7 @@ import { adultAgeTicks } from '../src/sim/animal-life';
 import { createAnimalMedicalRecord256 } from '../src/sim/animal-clinical-age-v256';
 import { ANIMAL_SPECIES_IDS,type AnimalSpeciesId } from '../src/sim/animal-species';
 import { WildlifeLayer } from '../src/render/WildlifeLayer';
+import { animalPresentationSpecies403 } from '../src/render/wildlife-presentation-groups';
 import { PawnLayer } from '../src/render/PawnLayer';
 import { AnimalModels } from '../src/render/models/AnimalModels';
 import { corpseVisualMask,corpseVisualPartBit } from '../src/render/corpse-presentation';
@@ -33,11 +34,15 @@ test('all species keep the full shared faceted body, coat palette and resident c
   world.nextId=Math.max(world.nextId,900+ANIMAL_SPECIES_IDS.length);refreshStock(world);expect(validateWorld(world)).toEqual([]);
   const before=structuredClone(world),models=new AnimalModels();layer.update(world,undefined,true);
   try{
-  for(const species of ANIMAL_SPECIES_IDS){
+  for(const species of new Set(ANIMAL_SPECIES_IDS.map(animalPresentationSpecies403))){
+    const members=ANIMAL_SPECIES_IDS.filter(member=>animalPresentationSpecies403(member)===species);
     const mesh=rig(layer,species),geometry=mesh.geometry as THREE.InstancedBufferGeometry;
-    expect(geometry.instanceCount).toBe(1);expect(geometry.getAttribute('aAnimal').getZ(0)).toBe(2);
-    expect(geometry.getAttribute('aScale').getX(0)).toBe(1);
-    const bind=models.get(species).geometry,position=geometry.getAttribute('position'),color=geometry.getAttribute('color'),normal=geometry.getAttribute('normal'),eye=geometry.getAttribute('eyeMark');
+    expect(geometry.instanceCount).toBe(members.length);
+    for(let i=0;i<geometry.instanceCount;i++){
+      expect(geometry.getAttribute('aAnimal').getZ(i)).toBe(2);
+      expect(geometry.getAttribute('aScale').getX(i)).toBe(1);
+    }
+    const bind=models.get(species as AnimalSpeciesId).geometry,position=geometry.getAttribute('position'),color=geometry.getAttribute('color'),normal=geometry.getAttribute('normal'),eye=geometry.getAttribute('eyeMark');
     expect(Array.from(position.array)).toEqual(Array.from(bind.getAttribute('position').array));
     expect(Array.from(color.array)).toEqual(Array.from(bind.getAttribute('color').array));
     let open=0,cross=0;for(let vertex=0;vertex<eye.count;vertex++){

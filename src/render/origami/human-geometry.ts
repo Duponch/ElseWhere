@@ -75,7 +75,7 @@ function appearanceParts():OrigamiHumanPart[] {
 }
 
 /** Resident genuine apparel, not the source demo's role/loadout presets. */
-export function origamiHumanParts(includeSmithing=false,includeMace=false,includeLongsword=false,includeSpear=false,includeHats353=false):OrigamiHumanPart[] {
+export function origamiHumanParts(includeSmithing=false,includeMace=false,includeLongsword=false,includeSpear=false,includeHats353=false,includeUtility417=false):OrigamiHumanPart[] {
   const parts=[...buildOrigamiHumanReference(),...appearanceParts()];
   const hip:HumanPoint=[0,.56,0],head:HumanPoint=[0,1.22,0];
   const add=(id:string,geometry:THREE.BufferGeometry,at:HumanPoint,bone:number,pivot:HumanPoint,dye:number,profile:HumanPaintProfile,color=0xffffff,roll?:number)=>{
@@ -97,8 +97,10 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
     // middle layer in depth and above the shirt shoulder, including its cap.
     prism(`apparel-duster-${name}`,[.126,.35,.16,.40,.724],[side*.19,.841,.022],0,hip,ORIGAMI_DUSTER_DYE,P.outerwear);
   }
-  box('apparel-utility-shell',[.29,.34,.15],[0,1.00,-.272],0,hip,WORN_UTILITY_DYE_417,P.steel,0xae7a62);
-  box('apparel-utility-clasp',[.15,.064,.035],[0,1.09,-.36],0,hip,WORN_UTILITY_DYE_417,P.charcoal,0x776b63);
+  if(includeUtility417){
+    box('apparel-utility-shell',[.29,.34,.15],[0,1.00,-.272],0,hip,WORN_UTILITY_DYE_417,P.steel,0xae7a62);
+    box('apparel-utility-clasp',[.15,.064,.035],[0,1.09,-.36],0,hip,WORN_UTILITY_DYE_417,P.charcoal,0x776b63);
+  }
   prism('apparel-duster-back',[.492,.068,.535,.086,.724],[0,.839,-.167],0,hip,ORIGAMI_DUSTER_DYE,P.outerwear);
   prism('apparel-tribal-hem',[.52,.35,.57,.385,.28],[0,.618,0],0,hip,-3,P.shirt);
   prism('apparel-parka-coat',[.56,.43,.60,.45,.80],[0,.819,0],0,hip,ORIGAMI_PARKA_DYE,P.outerwear);
@@ -248,11 +250,11 @@ function fitChestFace(data:number[],start:number,fitFrontEdges:boolean):void {
 /** includeWear defaults true for independent canonical/component callers.
  * This factory retains no module-level geometry cache: every returned body,
  * line and optional wear companion belongs to its adopting renderer. */
-export function origamiHumanGeometry(includeSmithing=false,includeMace=false,includeLongsword=false,includeSpear=false,includeWear=true,includeContours=true,includeHats353=false):THREE.InstancedBufferGeometry {
+export function origamiHumanGeometry(includeSmithing=false,includeMace=false,includeLongsword=false,includeSpear=false,includeWear=true,includeContours=true,includeHats353=false,includeUtility417=false):THREE.InstancedBufferGeometry {
   if(includeWear&&!includeContours)throw Error('Physical human wear requires its contour preparation');
   const registered=humanReferencePaintProfiles(),profileIds=Object.keys(P).map(name=>registered[name as keyof typeof P]);
   const data:number[]=[],lineData:number[]=[],wearData:number[]=[],wearBase:number[]=[],wearExpand:number[]=[],ranges:{id:string;start:number;count:number;bone:number;dye:number;profile:number}[]=[],lineRanges:{id:string;start:number;count:number}[]=[],wearRanges:{id:string;start:number;count:number}[]=[];
-  const parts=origamiHumanParts(includeSmithing,includeMace,includeLongsword,includeSpear,includeHats353),scale=HUMAN_REFERENCE_SCALE;
+  const parts=origamiHumanParts(includeSmithing,includeMace,includeLongsword,includeSpear,includeHats353,includeUtility417),scale=HUMAN_REFERENCE_SCALE;
   // In the resident opaque batch, let outer layers establish depth before
   // the expensive shading of any covered cloth or skin. Contour authoring
   // keeps its reference order.

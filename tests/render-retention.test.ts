@@ -122,6 +122,10 @@ test('objets graphiques résidents : retrait/restauration, frontière de chunk, 
   group.traverse(o=>{if(o instanceof THREE.Mesh)meshes.push(o);});
   const buffers=meshes.map(m=>m.geometry.getAttribute('position')), indices=meshes.map(m=>Array.from(m.geometry.index!.array));
   let disposed=0; for(const mesh of meshes)mesh.geometry.addEventListener('dispose',()=>disposed++);
+  const rebuiltMeshes=new Set<THREE.Mesh>();
+  chunks[0]!.traverse(object=>{if(object instanceof THREE.Mesh)rebuiltMeshes.add(object);});
+  const geometriesRetired=new Set<THREE.BufferGeometry>();
+  for(const mesh of meshes)mesh.geometry.addEventListener('dispose',()=>geometriesRetired.add(mesh.geometry));
   for (const alive of [[2,3,4],[3,4],[4],[],[1,2,3,4]]) {
     world.resources=saved.filter(r=>alive.includes(r.id)); layer.update(world,false);
     expect(group.children).toEqual(chunks); expect(disposed).toBe(0);
@@ -135,7 +139,9 @@ test('objets graphiques résidents : retrait/restauration, frontière de chunk, 
   }
   layer.setFoliageVisible(false); expect(meshes.filter(m=>m.name==='tree-canopy').every(m=>!m.visible)).toBe(true);
   world.resources=[...saved,{id:5,kind:'tree',x:c-3,z:15,amount:12}]; layer.update(world,false);
-  expect(group.children[1]).toBe(chunks[1]); expect(disposed).toBe(2); // only changed chunk rebuilt
+  expect(group.children[1]).toBe(chunks[1]);
+  expect(geometriesRetired).toEqual(new Set([...rebuiltMeshes].map(mesh=>mesh.geometry)));
+  expect(disposed).toBe(geometriesRetired.size); // only changed chunk rebuilt, once per geometry
   layer.clear(); mat.dispose(); expect(group.children).toEqual([]);
 
   const overview=new OverviewLayer();world.resources=[...saved];overview.update(world,true);

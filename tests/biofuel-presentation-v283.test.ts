@@ -8,6 +8,7 @@ import { itemCargoKind } from '../src/render/item-presentation';
 import { pileParts } from '../src/render/pile-parts';
 import { pileSurfaces } from '../src/render/pile-surfaces';
 import { buildFurniture } from '../src/render/FurnitureLayer';
+import {decorateFurniturePlacements} from '../src/render/furniture-surface-design';
 import { buildJobMarkers } from '../src/render/JobLayer';
 import { ConstructionGhosts } from '../src/render/construction-ghosts';
 import { constructionPreviewParts } from '../src/render/construction-preview-parts';
@@ -42,8 +43,8 @@ test('fixed generator shell represents machinery without inventing reservoir pil
   const {world,generator}=fixture();world.structures=[generator];const base=biofuelParts(world);
   expect(base.every(p=>p.x-(p.sx??1)/2>=generator.x-.5&&p.x+(p.sx??1)/2<=generator.x+1.5&&p.z-(p.sz??1)/2>=generator.z-.5&&p.z+(p.sz??1)/2<=generator.z+1.5)).toBe(true);
   generator.fuel!.ticks=18000;generator.power!.on=false;expect(biofuelParts(world)).toEqual(base);expect(world.piles).toHaveLength(0);expect(pileSurfaces(world).size).toBe(0);
-  const batches:Placement[][]=[];buildFurniture(world,new THREE.Group(),false,{set:(_g:THREE.Group,_name:string,parts:Placement[])=>batches.push(parts)} as unknown as BoxBatches);
-  expect(batches).toHaveLength(1);expect(batches[0]!.filter(p=>p.key===generator.id)).toEqual(base);
+  const batches=new Map<string,Placement[]>();buildFurniture(world,new THREE.Group(),false,{set:(_g:THREE.Group,name:string,parts:Placement[])=>batches.set(name,parts)} as unknown as BoxBatches);
+  expect(batches).toEqual(new Map([['furniture',decorateFurniturePlacements(world,base)],['sandbags',[]]]));
 });
 
 test('ground fuel uses centred cans while carried fuel occupies its own existing actor cargo slot',()=>{

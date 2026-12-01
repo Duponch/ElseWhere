@@ -14,7 +14,7 @@ test('the shared reference torso is one closed connected surface without an inte
     const parts=geometry.userData.origamiHumanParts as readonly {id:string;start:number;count:number;bone:number;dye:number}[];
     const torso=parts.find(part=>part.id==='reference-torso');expect(torso).toBeDefined();
     if(!torso)throw Error('Actual reference torso absent');
-    expect(torso).toMatchObject({count:36,bone:0,dye:1});
+    expect(torso).toMatchObject({count:42,bone:0,dye:1});
     const bone = geometry.getAttribute('boneId');
     const dye = geometry.getAttribute('dye');
     const index = geometry.index;
@@ -98,7 +98,9 @@ test('the joined pawn remains in the existing WebGPU vertex-stream budget', () =
     expect([hair.offset,hairBlood.offset,blood.offset,hairBlood.data.stride]).toEqual([10,10,13,18]);
     const traits=geometry.getAttribute('pawnRigTraits') as THREE.InterleavedBufferAttribute;
     for(const [name,offset]of [['boneId',0],['dye',1],['origamiMaterialProfile',2]] as const){const alias=geometry.getAttribute(name) as THREE.InterleavedBufferAttribute;expect(alias.data).toBe(traits.data);expect(alias.offset).toBe(traits.offset+offset);}
-    expect(traits.itemSize).toBe(3);expect(geometry.getAttribute('uv')).toBe(geometry.getAttribute('origamiPaintUv'));
+    expect(traits.itemSize).toBe(4);
+    const uv=geometry.getAttribute('uv') as THREE.InterleavedBufferAttribute,paintUv=geometry.getAttribute('origamiPaintUv') as THREE.InterleavedBufferAttribute;
+    expect(uv.data).toBe(paintUv.data);expect([uv.itemSize,uv.offset,uv.count]).toEqual([paintUv.itemSize,paintUv.offset,paintUv.count]);
     const aliases=new Set(['aFire','aHair','aBodyBlood','boneId','dye','origamiMaterialProfile','uv','origamiPaintUv']);
     const active = Object.entries(geometry.attributes).filter(([name]) => !aliases.has(name));
     expect(active.map(([name])=>name).sort()).toEqual(['position','normal','color','pawnRigTraits','bindPivot',

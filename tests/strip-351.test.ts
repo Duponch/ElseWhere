@@ -19,7 +19,7 @@ import {mapObjectActions} from '../src/ui/map-object-actions';
 import type {NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-contract';
 import {medicalCamp,controlledInjury} from './scenarios/health';
 import {prisonerUiFixture} from './scenarios/prison-camp';
-import {asMigratedFrom352,asOldSchema} from './scenarios/old-schema';
+import {asNumberOnly,asOldSchema} from './scenarios/old-schema';
 
 vi.mock('../src/ui/pawn-portrait', () => ({portraitDataUrl:()=>'data:image/svg+xml,%3Csvg/%3E',portraitExpressionOf:()=>'awake'}));
 
@@ -261,8 +261,7 @@ test('right-click order, drafted or not, inspector gizmos on the pawn and the co
 test('below 351 nothing changes: commands refused, no option, no thought; migration 350 → 351 by number only',()=>{
  const {w,hauler,target}=camp();controlledInjury(w,target,'heart',15000);
  const raw=serializeWorld(w),migrated=deserializeWorld(asOldSchema(raw,350));
- // Schema 353: a new game's policies also allow the hats, which an old save lacks.
- expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(serializeWorld(migrated)).toBe(asMigratedFrom352(raw));
+ expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(serializeWorld(migrated)).toBe(asNumberOnly(raw,350));
  // A 350 save holding a designation or a strip job is refused.
  ok(w,{type:'strip-designate',targetId:target.id,enabled:true});
  expect(()=>deserializeWorld(asOldSchema(serializeWorld(w),350))).toThrow();
@@ -279,7 +278,9 @@ test('below 351 nothing changes: commands refused, no option, no thought; migrat
  expect(moodThoughts(old.w,old.hauler).some(t=>t.id==='dead-mans-apparel')).toBe(false);
  // Without any designation, stepping at 350 and at 351 is bit-identical.
  const a=camp(),b=camp();controlledInjury(a.w,a.target,'heart',15000);controlledInjury(b.w,b.target,'heart',15000);
- setVersion(a.w,350);stepWorld(a.w,60);stepWorld(b.w,60);setVersion(a.w,SCHEMA_VERSION);
+ setVersion(a.w,350);setVersion(b.w,351);
+ stepWorld(a.w,60);stepWorld(b.w,60);
+ setVersion(a.w,SCHEMA_VERSION);setVersion(b.w,SCHEMA_VERSION);
  expect(serializeWorld(a.w)).toBe(serializeWorld(b.w));
 });
 

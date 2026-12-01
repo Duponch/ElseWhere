@@ -9,6 +9,15 @@ import { MotionTimeline } from '../src/render/MotionTimeline';
 import { PresentationQueue } from '../src/render/PresentationQueue';
 import { PawnLayer } from '../src/render/PawnLayer';
 import { miningCamp } from './scenarios/mining';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
+import {WORK_TOOL} from '../src/render/origami/work-tools';
+import {WORK_POSE} from '../src/render/work-presentation';
+
+function setFixtureTick(world:World,tick:number):void {
+  world.tick=tick;
+  world.corePathBudget297=newCorePathBudget297(tick);
+  world.deterioration!.lastTick=tick;
+}
 
 // A projection can append campaign metadata before a newly adopted domain.
 // Normalize only root key order; every nested value/order stays exact.
@@ -22,7 +31,7 @@ test('flak and sculpture works transmit incremental progress without resync or m
     {id:w.nextId++,kind:'unfinished',item:'unfinished-sculpture',quantity:1,owner:{type:'ground',x:2,z:1},artWork:{recipe:'small-sculpture',material:'wood',authorId:w.pawns[0]!.id,progress:0,parts:[50]}});
   const first=decoder.adopt(send());expect(first.status).toBe('applied');if(first.status!=='applied')throw Error('works rejected');
   const before=structuredClone(first.world);
-  w.piles.at(-2)!.flakWork!.progress=25;w.piles.at(-1)!.artWork!.progress=50;w.tick++;
+  w.piles.at(-2)!.flakWork!.progress=25;w.piles.at(-1)!.artWork!.progress=50;setFixtureTick(w,w.tick+1);
   const delta=send();expect(delta.kind).toBe('delta');
   const corrupt=structuredClone(delta);if(corrupt.kind!=='delta')throw Error('missing delta');
   corrupt.piles!.upserted[0]!.flakWork!.parts[0]!.quantity=29;
@@ -32,7 +41,7 @@ test('flak and sculpture works transmit incremental progress without resync or m
 });
 
 test('packed growth deltas preserve exact doubles, absent fields, order and atomic rejection',()=>{
-  const w=createWorld(911,16,16);w.tick=2000;w.deterioration!.lastTick=w.tick;w.resources=[
+  const w=createWorld(911,16,16);setFixtureTick(w,2000);w.resources=[
     {id:w.nextId++,kind:'berries',x:2,z:2,amount:10,growth:.3,growthTick:1900,growthThermalFactor:.9},
     {id:w.nextId++,kind:'berries',x:3,z:2,amount:10,growth:.4,growthTick:1900},
   ];
@@ -224,8 +233,8 @@ test('snapshots preserve exact state and previous frames through harvest, patche
   }
 
   // A missing delta cannot quietly corrupt the baseline. A same-epoch checkpoint repairs it.
-  source.tick++; const missed = transfer();
-  source.tick++; const ahead = transfer();
+  setFixtureTick(source,source.tick+1); const missed = transfer();
+  setFixtureTick(source,source.tick+1); const ahead = transfer();
   expect(decoder.adopt(ahead).status).toBe('resync');
   const recovery = transfer(true); const recovered = apply(recovery);
   expect(recovery.epoch).toBe(patch.epoch);
@@ -275,7 +284,7 @@ test('buffered scene preserves arrival, work, excavation, tree removal and cargo
   expect(packets.length).toBeLessThan(110); // no publication for each movement/work tick
   const timeline=new MotionTimeline(),queue=new PresentationQueue(),decoder=new SnapshotDecoder(),layer=new PawnLayer();
   let world:World|undefined,index=0,previousPosition:{x:number;z:number}|undefined;const worked=new Set<number>();
-  for(let now=0;now<=15000;now+=5) {
+  for(let now=0;now<=15000;now+=2) {
     while(packets[index]&&packets[index]!.at<=now) {
       const message=packets[index++]!.message,result=decoder.adopt(message);if(result.status!=='applied')throw Error(result.status);
       timeline.adopt(result.world.tick,6,message.motion!,now,result.replaced);
@@ -285,13 +294,18 @@ test('buffered scene preserves arrival, work, excavation, tree removal and cargo
     if(!world)continue;
     timeline.advance(now);const due=queue.take(timeline.tick,now);
     if(due){for(const job of world.jobs)if(!due.jobs.some(j=>j.id===job.id))expect(worked.has(job.id),`removed before displayed work: ${job.id}`).toBe(true);world=due;layer.update(world,1,false);}
-    expect(world.tick).toBeLessThanOrEqual(timeline.tick);layer.blend.value=1;layer.updateTravel(world,timeline);
+    expect(world.tick).toBeLessThanOrEqual(timeline.tick);layer.blend.value=1;layer.updateTravel(world,timeline,.002,6);
     const g=(layer as any).pawnMesh.geometry,f=g.getAttribute('aFrom'),t=g.getAttribute('aTo'),travel=g.getAttribute('aTravel'),m=g.getAttribute('aMotion');
     const duration=travel.getY(0)-travel.getX(0),alpha=duration>0?Math.max(0,Math.min(1,(layer.travelTime.value-travel.getX(0))/duration)):1;
     const x=f.getX(0)+(t.getX(0)-f.getX(0))*alpha,z=f.getZ(0)+(t.getZ(0)-f.getZ(0))*alpha;
     if(previousPosition)expect(Math.hypot(x-previousPosition.x,z-previousPosition.z),`jump at ${now}`).toBeLessThanOrEqual(.101);
     previousPosition={x,z};expect(world.tiles[Math.round(z)*32+Math.round(x)]!.terrain,`inside rendered rock at ${now}`).not.toBe('rock');
-    if(m.getY(0)>0){const p=world.pawns[0]!,job=world.jobs.find(j=>j.id===p.jobId);if(job){expect(Math.max(Math.abs(job.x-x),Math.abs(job.z-z))).toBeLessThanOrEqual(1.001);worked.add(job.id);}}
+    const p=world.pawns[0]!,job=world.jobs.find(j=>j.id===p.jobId);
+    if(job&&m.getY(0)===(job.kind==='mine'?WORK_TOOL.pickaxe:WORK_TOOL.axe)
+      &&m.getZ(0)===(job.kind==='mine'?WORK_POSE.mine:WORK_POSE.chop)){
+      expect(Math.max(Math.abs(job.x-x),Math.abs(job.z-z))).toBeLessThanOrEqual(1.001);
+      worked.add(job.id);
+    }
   }
   expect(worked.size).toBe(4);expect(queue.size).toBe(0);expect(world).toEqual(campaignPresentation(source));
   // An unchanged phase survives structured cloning. Its final continuous

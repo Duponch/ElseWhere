@@ -6,6 +6,7 @@ import { PAWN_SURFACE } from '../src/render/actor-surface';
 import { createStylizedSurfaceTexture } from '../src/render/stylized-surfaces';
 import { createWorld } from '../src/sim/index';
 import {ANIMAL_SPECIES_IDS} from '../src/sim/animal-species';
+import {animalPresentationSpecies403} from '../src/render/wildlife-presentation-groups';
 import {animalCombatCamp} from './scenarios/animal-combat';
 import {actorFragmentTextureReader} from './helpers/actor-pigment-bindings';
 import {GraphicsStyleContext,withGraphicsStyle} from '../src/render/graphics-style';
@@ -43,12 +44,13 @@ test('actor texture switch preserves resident rigs and leaves plain color shader
     expect(human.material).toBe(humanPlain);
 
     const animals = wildlife.mesh.children.filter(mesh => mesh.name.startsWith('Wild ')) as THREE.Mesh[];
-    expect(animals).toHaveLength(ANIMAL_SPECIES_IDS.length);
-    expect(animals.map(mesh=>mesh.name)).toEqual(ANIMAL_SPECIES_IDS.map(species=>`Wild ${species} — GPU rig`));
+    const residentSpecies=ANIMAL_SPECIES_IDS.filter(species=>animalPresentationSpecies403(species)===species);
+    expect(animals).toHaveLength(residentSpecies.length);
+    expect(animals.map(mesh=>mesh.name)).toEqual(residentSpecies.map(species=>`Wild ${species} — GPU rig`));
     const animalGeometry = animals.map(mesh => mesh.geometry);
     const animalTextured = animals.map(mesh => mesh.material as THREE.MeshStandardNodeMaterial);
     const shared=wildlife.sharedSurfaceStatus().species;
-    expect(shared.map(rig=>rig.species)).toEqual(ANIMAL_SPECIES_IDS);
+    expect(shared.map(rig=>rig.species)).toEqual(residentSpecies);
     wildlife.update(animalCombatCamp(),undefined,true);
     settlePreparedStrokes(context);
     const sources=wildlife.bodySurfaceBakeSources();

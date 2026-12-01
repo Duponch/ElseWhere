@@ -6,6 +6,8 @@ import { appearanceOf } from '../src/sim/pawn-appearance';
 import { startingPawn } from '../src/sim/starting-pawns';
 import { PawnLayer,humanCorpseVisualStage } from '../src/render/PawnLayer';
 import { pawnGeometry } from '../src/render/pawn-geometry';
+import {ORIGAMI_RECON_ARMOR_DYE} from '../src/render/origami/human-geometry';
+import {WORK_TOOL} from '../src/render/origami/work-tools';
 import { appearanceShape } from '../src/render/pawn-appearance-shape';
 import { humanBoneAbsent,humanLimbVisualMask,packHumanShape } from '../src/render/human-anatomy-presentation';
 import { apparelAppearance } from '../src/render/character-apparel';
@@ -57,8 +59,9 @@ test('authored side convention includes sleeves/hands and thighs/calves/shoes wi
     const set=tags.get(id)??new Set<number>();set.add(dye.getX(i));tags.set(id,set);
     expect(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))).toBeCloseTo(1,5);
   }
-  expect(tags.get(2)).toEqual(new Set([1,2]));expect(tags.get(3)).toEqual(new Set([1,2]));
-  for(const id of [4,5])expect(tags.get(id)).toEqual(new Set([-3,0]));
+  expect(tags.get(2)).toEqual(new Set([1,2,ORIGAMI_RECON_ARMOR_DYE]));
+  expect(tags.get(3)).toEqual(new Set([1,2,ORIGAMI_RECON_ARMOR_DYE,...Object.values(WORK_TOOL)]));
+  for(const id of [4,5])expect(tags.get(id)).toEqual(new Set([0,ORIGAMI_RECON_ARMOR_DYE]));
   expect(geometry.index).not.toBeNull();expect(normal.count).toBe(position.count);geometry.dispose();
 });
 
@@ -152,10 +155,11 @@ test('medical sound follows surgical contacted time and identity, never dynamic 
     cues.push(...recorder.drain());recorder.capture(world);expect(recorder.drain()).toEqual([]);
   }
   expect(cues.length).toBeGreaterThan(1);expect(cues.length).toBeLessThan(12);
-  expect(cues.every(cue=>cue.kind==='medical.tend'&&cue.id.endsWith(':surgery:999:left-arm'))).toBe(true);
+  expect(cues.every(cue=>cue.kind==='medical.surgery'&&cue.id.endsWith(':surgery:999:left-arm'))).toBe(true);
   for(let i=1;i<cues.length;i++)expect(cues[i]!.tick-cues[i-1]!.tick).toBeGreaterThanOrEqual(5);
   world.tick+=20;doctor.surgery.progress+=1000;recorder.capture(world);expect(recorder.drain()).toEqual([]);
   world.tick++;doctor.surgery.part='right-arm';doctor.surgery.workCore+=20;recorder.capture(world);expect(recorder.drain()).toEqual([]);
   recorder.reset();recorder.capture(world);expect(recorder.drain()).toEqual([]);
-  doctor.state='downed';world.tick+=20;doctor.surgery.workCore+=20;recorder.capture(world);expect(recorder.drain()).toEqual([]);
+  doctor.state='downed';world.tick+=20;doctor.surgery.workCore+=20;recorder.capture(world);
+  expect(recorder.drain()).toMatchObject([{kind:'ui.colonist-downed',tick:world.tick}]);
 });
