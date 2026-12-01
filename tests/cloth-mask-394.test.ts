@@ -83,7 +83,7 @@ test('sews at a tailor bench, protects only while worn and cannot enter schema 3
  expect(validateWorld(w)).toEqual([]);
  const saved=serializeWorld(w);
  expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
- expect(()=>deserializeWorld(asOldSchema(saved,393))).toThrow('Invalid historical');
+ expect(()=>deserializeWorld(asOldSchema(saved,393))).toThrow(/Invalid version393 save: Future armor catalogue content/);
  w.tick=346;
  w.miscIncidents={profile:'cassandra-misc-v1',adoptedAt:0,rng:1,nextCheck:1200,introDone:true,checks:0,opportunities:1,heatwaves:0,
   toxicFallout:{adoptedAt:0,count:1,lastStart:0,active:{startCore:0,endCore:100_000,rng:77,cursor:0}}};
