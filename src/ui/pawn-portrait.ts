@@ -3,6 +3,7 @@ import { pawnGeometry,FLAK_HELMET_DYE,PLATE_ARMOR_DYE,SIMPLE_HELMET_DYE,TUQUE_DY
 import { wornBodyProportions, appearanceShape } from '../render/pawn-appearance-shape';
 import { apparelHeadgearCode,visibleHairMask,type apparelAppearance } from '../render/character-apparel';
 import {fitHumanBindPoint} from '../render/human-bind-fit';
+import {humanUpperHeadWidth} from '../render/human-headgear-fit';
 import type { PawnAppearance } from '../sim/pawn-appearance';
 import type { Pawn } from '../sim/types';
 import { weaponVisual,RESIDENT_WEAPON_VISUALS269 } from '../render/weapon-shape';
@@ -176,7 +177,7 @@ function makeSvg(appearance: PawnAppearance, look: ApparelLook, weaponItem: stri
   for (const face of faces()) {
     if (!visible(face, variant, look, weaponDye, expression,limbMask)) continue;
     const placed = face.points.map((p,i) => fitHumanBindPoint(posedPoint(p, face.bone, variant, face.dye),
-      face.fit[i]!,shoulder-waist,appearance.sex==='female',headgear!==0,HUMAN_REFERENCE_SCALE));
+      face.fit[i]!,shoulder-waist,appearance.sex==='female',headgear,HUMAN_REFERENCE_SCALE,humanUpperHeadWidth(head)));
     if (placed.every(p => p[1] < .54)) continue;
     const normal = triangleNormal(placed);
     const dot = normal[0] * eye[0] + normal[1] * eye[1] + normal[2] * eye[2];

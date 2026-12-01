@@ -10,7 +10,8 @@ import {HAIR_PARTS,BEARD_PARTS,HAIR_MASKS} from '../src/render/pawn-appearance-s
 import {portraitDataUrl,portraitExpressionOf,portraitCacheSize} from '../src/ui/pawn-portrait';
 import {apparelAppearance,OPEN_HEADGEAR_HAIR,visibleHairMask} from '../src/render/character-apparel';
 import {HUMAN_REFERENCE_SCALE,origamiHumanParts} from '../src/render/origami/human-geometry';
-import {HUMAN_CHEST_RISE,HUMAN_HAIR_BACK_FIT,HUMAN_HAIR_SIDE_FIT,fitHumanBindPoint,humanTorsoFraction} from '../src/render/human-bind-fit';
+import {HUMAN_CHEST_RISE,fitHumanBindPoint,humanTorsoFraction} from '../src/render/human-bind-fit';
+import {humanHairFitTag} from '../src/render/human-headgear-fit';
 import {BODY_PROPORTIONS} from '../src/render/pawn-appearance-shape';
 
 test('resident appearance survives actor growth, reordering and restored legacy identity without mutating gameplay',()=>{
@@ -98,28 +99,19 @@ test('all hair identities have mirrored outlines except the intentional side swe
   }finally{for(const part of parts)part.geometry.dispose();}
 });
 
-test('open headgear keeps the nape, sides and long locks and trims them below the original rims',()=>{
+test('open headgear retains the fitted original hairline and locks; bare heads keep their exact authored hair',()=>{
   const parts=origamiHumanParts(true,false,false,false,true);
   try{
-    const caps=['apparel-flak-rim','apparel-tuque-cuff','apparel-simple-rim','apparel-cowboy-brim','apparel-bowler-brim'];
-    const part=(id:string)=>parts.find(p=>p.id===id)!;
     for(const [name,raw] of Object.entries(HAIR_MASKS)){
       expect(visibleHairMask(raw,0),name).toBe(raw);
       expect(visibleHairMask(raw,4),name).toBe(0);
       expect(visibleHairMask(raw,0,true),name).toBe(0);
       for(const code of [2,6,8,10,12,14])expect(visibleHairMask(raw,code),name).toBe(raw&OPEN_HEADGEAR_HAIR);
     }
-    for(const index of [1,4,5,6,8,9]){
-      const lock=part(`identity-hair-${index}`),positions=lock.geometry.getAttribute('position'),scale=HUMAN_REFERENCE_SCALE;
+    for(const lock of parts.filter(p=>p.dye>=100&&p.dye<200)){
+      const positions=lock.geometry.getAttribute('position'),scale=HUMAN_REFERENCE_SCALE;
       const points=Array.from({length:positions.count},(_,i)=>[0,1,2].map(k=>(positions.getComponent(i,k)+lock.at[k]!)*scale) as [number,number,number]);
-      const fit=index===1||index===6?HUMAN_HAIR_BACK_FIT:HUMAN_HAIR_SIDE_FIT;
-      const covered=points.map(p=>fitHumanBindPoint(p,fit,0,false,true,scale));
-      for(const id of caps){
-        const rim=part(id),y=rim.geometry.getAttribute('position');
-        const bottom=Math.min(...Array.from({length:y.count},(_,i)=>y.getY(i)+rim.at[1]))*scale;
-        expect(Math.max(...covered.map(p=>p[1])),id).toBeLessThan(bottom);
-      }
-      expect(Math.min(...covered.map(p=>p[1]))).toBe(Math.min(...points.map(p=>p[1])));
+      const fit=humanHairFitTag(lock.dye);
       expect(points.map(p=>fitHumanBindPoint(p,fit,0,false,false,scale))).toEqual(points);
     }
   }finally{for(const p of parts)p.geometry.dispose();}

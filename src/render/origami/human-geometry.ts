@@ -7,7 +7,8 @@ import {buildOrigamiHumanReference,humanBox,humanVerticalPrism,HUMAN_REFERENCE_B
 import {registerReferencePaintProfile} from './reference-profiles';
 import {createReferenceEdgeGeometry,createPhysicalEdgeWearGeometry} from './reference-edges';
 import {WORK_TOOL} from './work-tools';
-import {HUMAN_CHEST_Y,HUMAN_HAIR_BACK_FIT,HUMAN_HAIR_SIDE_FIT,humanTorsoFraction} from '../human-bind-fit';
+import {HUMAN_CHEST_Y,humanTorsoFraction} from '../human-bind-fit';
+import {HUMAN_HEADGEAR_CLEARANCE,HUMAN_OPEN_HEADGEAR_RIMS,HUMAN_HAIR_BOXES,HUMAN_HAIR_SWEEP_SLOPE,humanHairFitTag} from '../human-headgear-fit';
 
 /** A uniform change of model units, never a remapping of the old anatomy. */
 export const HUMAN_REFERENCE_SCALE=1.04/1.22;
@@ -26,7 +27,7 @@ export const COWBOY_HAT_DYE353=-43;
 export const BOWLER_HAT_DYE353=-44;
 /** The visible envelopes are separated in bind space, before any camera or
  * bone transform. Expand the thin caps less than the standing sides. */
-const APPAREL_CLEARANCE={middle:.006,shell:.012,headgear:.008} as const;
+const APPAREL_CLEARANCE={middle:.006,shell:.012,headgear:HUMAN_HEADGEAR_CLEARANCE} as const;
 
 /** Registration is metadata only; rasterization is owned by the renderer. */
 export function humanReferencePaintProfiles():Readonly<Record<keyof typeof P,number>> {
@@ -40,25 +41,13 @@ export function humanReferencePaintProfiles():Readonly<Record<keyof typeof P,num
  * the other existing identities are cut around that same new reference head. */
 function appearanceParts():OrigamiHumanPart[] {
   const parts:OrigamiHumanPart[]=[],head:HumanPoint=[0,1.22,0];
-  const hair:readonly (readonly [HumanPoint,HumanPoint])[]=[
-    [[.40,.14,.40],[0,1.60,-.02]],
-    [[.40,.20,.11],[0,1.50,-.18]],
-    [[.397,.105,.07],[0,1.56,.184]],[[.397,.105,.07],[0,1.56,.184]],
-    [[.11,.17,.37],[-.195,1.51,-.015]],[[.11,.17,.37],[.195,1.51,-.015]],
-    [[.40,.47,.13],[0,1.32,-.19]],
-    [[.20,.20,.18],[0,1.58,-.26]],
-    [[.10,.45,.37],[-.205,1.40,-.015]],[[.10,.45,.37],[.205,1.40,-.015]],
-    [[.10,.23,.34],[0,1.66,-.02]],[[.23,.115,.29],[0,1.70,-.03]],
-    [[.124,.115,.105],[-.104,1.65,.205]],[[.124,.115,.105],[.104,1.65,.205]],
-    [[.355,.035,.34],[0,1.615,-.01]],
-  ];
-  hair.forEach(([size,at],index)=>{
+  HUMAN_HAIR_BOXES.forEach(([size,at],index)=>{
     const geometry=humanBox(...size);
     if(index===3){
       // Only the side-swept family uses this sloped hem. The full-width
       // fringe has no adjoining coplanar plates or centre seam.
       const vertices=geometry.getAttribute('position');
-      for(let i=0;i<vertices.count;i++)if(vertices.getY(i)<0)vertices.setY(i,vertices.getY(i)+vertices.getX(i)*.17);
+      for(let i=0;i<vertices.count;i++)if(vertices.getY(i)<0)vertices.setY(i,vertices.getY(i)+vertices.getX(i)*HUMAN_HAIR_SWEEP_SLOPE);
       geometry.computeVertexNormals();
     }
     parts.push({id:`identity-hair-${index}`,geometry,at,bone:1,pivot:head,dye:100+index,profile:P.hair,color:0xffffff});
@@ -89,6 +78,10 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
   };
   const box=(id:string,size:HumanPoint,at:HumanPoint,bone:number,pivot:HumanPoint,dye:number,profile:HumanPaintProfile,color=0xffffff,roll?:number)=>add(id,humanBox(...size),at,bone,pivot,dye,profile,color,roll);
   const prism=(id:string,dims:readonly [number,number,number,number,number],at:HumanPoint,bone:number,pivot:HumanPoint,dye:number,profile:HumanPaintProfile,color=0xffffff)=>add(id,humanVerticalPrism(...dims),at,bone,pivot,dye,profile,color);
+  const headgearRim=(code:number,dye:number,profile:HumanPaintProfile,color=0xffffff)=>{
+    const rim=HUMAN_OPEN_HEADGEAR_RIMS.find(row=>row.code===code)!;
+    box(rim.id,rim.size,rim.at,1,head,dye,profile,color);
+  };
   for(const side of [-1,1]){
     const name=side<0?'left':'right';
     box(`identity-${name}-closed-eye`,[.07,.015,.03],[side*.09,1.44,.181],1,head,61,P.charcoal,0x1a1917);
@@ -108,9 +101,9 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
   // Open helmets and tuque retain the real equipment tags, with silhouettes
   // rebuilt around the larger source head rather than the old jaw rings.
   prism('apparel-flak-helmet',[.36,.38,.44,.44,.24],[0,1.64,-.01],1,head,-7,P.hat,APPAREL['flak-helmet'].color);
-  box('apparel-flak-rim',[.47,.035,.45],[0,1.535,.01],1,head,-7,P.hat,APPAREL['flak-helmet'].color);
+  headgearRim(2,-7,P.hat,APPAREL['flak-helmet'].color);
   prism('apparel-tuque-crown',[.24,.26,.43,.44,.25],[0,1.67,-.01],1,head,-10,P.hat,APPAREL['cloth-tuque'].color);
-  box('apparel-tuque-cuff',[.45,.075,.45],[0,1.565,-.01],1,head,-10,P.hat,APPAREL['cloth-tuque'].color);
+  headgearRim(6,-10,P.hat,APPAREL['cloth-tuque'].color);
   prism('apparel-recon-helmet',[.35,.38,.44,.44,.30],[0,1.64,-.01],1,head,-8,P.hat,APPAREL['recon-helmet'].color);
   box('apparel-recon-visor',[.38,.08,.06],[0,1.50,.20],1,head,-8,P.charcoal,0x344a57);
   box('apparel-recon-faceguard',[.18,.13,.045],[0,1.36,.205],1,head,-8,P.steel,0x536a74);
@@ -139,17 +132,17 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
       prism(`apparel-plate-calf-${side}`,[.21,.24,.19,.22,.208],[side*.13,.244,0],calf,legPivot,-11,P.steel);
     }
     prism('apparel-simple-helmet',[.08,.14,.44,.44,.26],[0,1.67,0],1,head,-12,P.hat);
-    box('apparel-simple-rim',[.47,.035,.45],[0,1.55,.01],1,head,-12,P.hat);
+    headgearRim(10,-12,P.hat);
   }
   if(includeHats353){
     // Cowboy hat: a tapered crown and a wide brim; bowler: a fuller crown and a
     // narrow brim. Both take the hat pigment, with a dark band.
     prism('apparel-cowboy-crown',[.30,.30,.42,.42,.22],[0,1.71,-.01],1,head,COWBOY_HAT_DYE353,P.hat,0x9b6a3c);
     box('apparel-cowboy-band',[.43,.04,.43],[0,1.625,-.01],1,head,COWBOY_HAT_DYE353,P.charcoal,0x2f2a26);
-    box('apparel-cowboy-brim',[.74,.025,.66],[0,1.59,-.01],1,head,COWBOY_HAT_DYE353,P.hat,0x9b6a3c);
+    headgearRim(12,COWBOY_HAT_DYE353,P.hat,0x9b6a3c);
     prism('apparel-bowler-crown',[.34,.34,.43,.43,.22],[0,1.72,-.01],1,head,BOWLER_HAT_DYE353,P.hat,0x3d3832);
     box('apparel-bowler-band',[.44,.035,.44],[0,1.625,-.01],1,head,BOWLER_HAT_DYE353,P.charcoal,0x2f2a26);
-    box('apparel-bowler-brim',[.53,.025,.51],[0,1.595,-.01],1,head,BOWLER_HAT_DYE353,P.hat,0x3d3832);
+    headgearRim(14,BOWLER_HAT_DYE353,P.hat,0x3d3832);
   }
   // Keep the actual resident weapon geometry in its original game bind units:
   // its shaders use these dimensions when aiming, slinging or striking.
@@ -262,7 +255,7 @@ export function origamiHumanGeometry(includeSmithing=false,includeMace=false,inc
   const append=(target:number[],source:THREE.BufferGeometry,part:OrigamiHumanPart,base?:number[],expand?:number[])=>{
     const start=target.length;
     const position=source.getAttribute('position'),normal=source.getAttribute('normal'),uv=source.getAttribute('uv'),tint=new THREE.Color(part.color),c=Math.cos(part.roll??0),s=Math.sin(part.roll??0);
-    const fit=part.dye===101||part.dye===106?HUMAN_HAIR_BACK_FIT:part.dye===104||part.dye===105||part.dye===108||part.dye===109?HUMAN_HAIR_SIDE_FIT:0;
+    const fit=humanHairFitTag(part.dye);
     const omit=source===part.geometry?buriedFace(part):undefined;
     const authoredBase=source.userData.basePosArray as Float32Array|undefined,authoredExpand=source.userData.expandDirArray as Float32Array|undefined;
     for(let i=0;i<position.count;i++){

@@ -7,7 +7,8 @@ import {WORK_TOOL} from './origami/work-tools';
 import {HUMAN_LIMB_VISUALS} from './human-anatomy-presentation';
 import {ORIGAMI_HUMAN_BIND,HUMAN_REFERENCE_SCALE} from './origami/human-geometry';
 import {ORIGAMI_NOSE_DYE} from './origami/human-reference';
-import {HUMAN_CHEST_RISE,HUMAN_HAIR_RIM,HUMAN_HAIR_SIDE_FIT,HUMAN_HAIR_SIDE_SETBACK} from './human-bind-fit';
+import {HUMAN_CHEST_RISE} from './human-bind-fit';
+import {HUMAN_OPEN_HEADGEAR_RIMS,HUMAN_HAIR_FITS,HUMAN_HAIR_SIDE_FIT,HUMAN_HAIR_LONG_SIDE_FIT,HUMAN_HAIR_SEAM_OVERLAP,HUMAN_HAIR_MIN_BAND_HEIGHT,HUMAN_HAIR_SIDE_HEM_WIDTH,HUMAN_HAIR_SIDE_HEM_DEPTH} from './human-headgear-fit';
 
 /** Original CPU aliases remain inspectable; the Origami shader spends one
  * vertex location on both traits, keeping real UVs within the device limit. */
@@ -38,8 +39,8 @@ export function pawnMorph(point:Node<'vec3'>,origami=false,traits?:{bone:Node<'f
   // below the source eyes (bottom 1.415), keeping each 3D eye block rigid.
   const sourceJawCut=1.23+(1.18-1.04)/.30*.38;
   const lower=point.y.lessThan(origami?sourceJawCut*HUMAN_REFERENCE_SCALE:1.18);
-  const headWidth=narrow.select(float(.87),float(1)).mul(shape.y.greaterThanEqual(6).select(float(.97),float(1)))
-    .mul(lower.select(jaw.equal(1).select(float(.84),jaw.equal(2).select(float(1.12),float(1))),float(1)));
+  const upperHeadWidth=narrow.select(float(.87),float(1)).mul(shape.y.greaterThanEqual(6).select(float(.97),float(1)));
+  const headWidth=upperHeadWidth.mul(lower.select(jaw.equal(1).select(float(.84),jaw.equal(2).select(float(1.12),float(1))),float(1)));
   const body=vec3(point.x.mul(legs.select(hip,arms.select(shoulder,torso))),point.y,point.z.mul(depth));
   const shaped=head.select(vec3(point.x.mul(headWidth),point.y,point.z),body);
   // Weapons preserve their dimensions. The tags from mace (-13) through
@@ -53,14 +54,27 @@ export function pawnMorph(point:Node<'vec3'>,origami=false,traits?:{bone:Node<'f
   const result=workTool.select(vec3(point.x.add(shoulder.sub(1).mul(ORIGAMI_HUMAN_BIND.shoulderX)),point.yz),equipped);
   if(!fitGeometry)return result;
   return Fn(()=>{
-    const fitted=result.toVar(),fit=attribute('bindPivot','vec4').w;
+    const fitted=result.toVar(),fit=attribute('bindPivot','vec4').w,headgear=attribute('aEquipment','vec4').z.toUint().bitAnd(uint(14));
     If(fit.notEqual(0),()=>{
       If(fit.greaterThan(0),()=>{
         fitted.x.addAssign(fit.sub(1).mul(shoulder.sub(waist)));
         If(shape.y.greaterThanEqual(6),()=>{fitted.z.addAssign(HUMAN_CHEST_RISE*HUMAN_REFERENCE_SCALE);});
-      }).ElseIf(attribute('aEquipment','vec4').z.toUint().bitAnd(uint(14)).notEqual(uint(0)),()=>{
-        fitted.y.assign(fitted.y.min(HUMAN_HAIR_RIM*HUMAN_REFERENCE_SCALE));
-        If(fit.equal(HUMAN_HAIR_SIDE_FIT),()=>{fitted.z.subAssign(HUMAN_HAIR_SIDE_SETBACK*HUMAN_REFERENCE_SCALE);});
+      }).ElseIf(headgear.notEqual(uint(0)).and(headgear.notEqual(uint(4))),()=>{
+        // Same authored underside/opening as the CPU portrait and atlas fit.
+        const scale=HUMAN_REFERENCE_SCALE;
+        const rim=HUMAN_OPEN_HEADGEAR_RIMS.reduce<Node<'vec4'>>((value,row)=>headgear.equal(uint(row.code)).select(
+          vec4(row.y+HUMAN_HAIR_SEAM_OVERLAP,row.halfX,row.back,row.front),value),vec4(0)).mul(scale).toVar();
+        const lock=HUMAN_HAIR_FITS.reduce<Node<'vec4'>>((value,row)=>fit.equal(row.fit).select(vec4(row.bottom,row.top,row.back,row.crop?1:0),value),vec4(0)).mul(scale).toVar();
+        const along=fitted.y.sub(lock.x).div(lock.y.sub(lock.x)).clamp(0,1).toVar();
+        const bottom=lock.w.greaterThan(0).select(lock.x.min(rim.x.sub(HUMAN_HAIR_MIN_BAND_HEIGHT*scale)),lock.x);
+        fitted.y.assign(mix(bottom,rim.x,along));
+        If(fit.equal(HUMAN_HAIR_SIDE_FIT).or(fit.equal(HUMAN_HAIR_LONG_SIDE_FIT)),()=>{
+          fitted.x.mulAssign(mix(float(HUMAN_HAIR_SIDE_HEM_WIDTH),float(1),along));
+          fitted.z.assign(lock.z.add(fitted.z.sub(lock.z).mul(mix(float(HUMAN_HAIR_SIDE_HEM_DEPTH),float(1),along))));
+        });
+        const halfX=rim.y.mul(upperHeadWidth);
+        fitted.x.assign(mix(fitted.x,fitted.x.clamp(halfX.negate(),halfX),along));
+        fitted.z.assign(mix(fitted.z,fitted.z.clamp(rim.z,rim.w),along));
       });
     }).ElseIf(dye.equal(ORIGAMI_NOSE_DYE),()=>{
       If(clothMaskSwatch396().notEqual(uint(0)),()=>{
