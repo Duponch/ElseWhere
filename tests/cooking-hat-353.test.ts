@@ -5,6 +5,7 @@ import {newCookingBill,validBillSettings} from '../src/sim/cooking-bills.ts';
 import {PRODUCTION_RECIPES,stationRecipes,fineMealIngredientGroup,validFineMealIngredients,validVegetarianFineMealIngredients,validLavishMealIngredients} from '../src/sim/production-recipes.ts';
 import {KIBBLE_INPUTS,kibbleIngredientGroup,validKibbleIngredients} from '../src/sim/fodder-recipes.ts';
 import {COOKING_ANIMAL_PRODUCTS_353,COOKING_FERTILIZED_EGGS_353,COOKING_UNFERTILIZED_EGGS_353,cookingDefaultAllowed353,cookingUnitValue353,nutritionTotalMatches353} from '../src/sim/cooking-ingredients-353.ts';
+import {ANIMAL_EGG_CONTENT_256} from '../src/sim/animal-egg-content-v256.ts';
 import {planCookingOrder} from '../src/sim/player-cooking.ts';
 import {APPAREL,HAT_ITEMS353,apparelInsulation,conflictsWith,newApparelState} from '../src/sim/apparel-rules.ts';
 import {validApparelShape} from '../src/sim/apparel-save.ts';
@@ -56,7 +57,9 @@ function tailor(){
 }
 
 test('Core cooks eggs and insect jelly as animal products: recipe filters, default bill filters and nutrition units',()=>{
-  expect(COOKING_UNFERTILIZED_EGGS_353).toHaveLength(8);expect(COOKING_FERTILIZED_EGGS_353).toHaveLength(8);
+  const eggDefs=Object.values(ANIMAL_EGG_CONTENT_256);
+  expect([...COOKING_UNFERTILIZED_EGGS_353].sort()).toEqual(eggDefs.map(def=>def.unfertilizedItem).sort());
+  expect([...COOKING_FERTILIZED_EGGS_353].sort()).toEqual(eggDefs.map(def=>def.fertilizedItem).sort());
   // FoodRaw (simple), MeatRaw+AnimalProductRaw (fine, lavish, survival, kibble), PlantFoodRaw+AnimalProductRaw (vegetarian).
   for(const recipe of ['simple-meal','cook-simple-meal-bulk','fine-meal','cook-fine-meal-bulk','lavish-meal','cook-lavish-meal-bulk','cook-survival-meal','vegetarian-fine-meal','cook-vegetarian-fine-meal-bulk','vegetarian-lavish-meal','cook-vegetarian-lavish-meal-bulk','make-kibble'] as const)
     for(const item of COOKING_ANIMAL_PRODUCTS_353)expect(PRODUCTION_RECIPES[recipe].inputs).toContain(item);
