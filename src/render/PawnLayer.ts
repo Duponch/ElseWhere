@@ -38,7 +38,7 @@ import {itemCargoKind} from './item-presentation';
 import { firePosition } from '../sim/fire-rules';
 import { attachedFireMesh, presentAttachedFire,setFireTexturesEnabled } from './FireLayer';
 import { apparelProjection,apparelAppearance,apparelHeadgearCode,visibleHairMask,SIMPLE_HELMET_COLORS267 } from './character-apparel';
-import {TRIBAL_HEM_FLAG,JACKET_FLAG,DUSTER_FRONT} from './pawn-apparel-bits';
+import {TRIBAL_HEM_FLAG,JACKET_FLAG,DUSTER_FRONT,WORN_UTILITY_DYE_417,WORN_UTILITY_SCALE_417} from './pawn-apparel-bits';
 import { coreTimeSeconds,localTimeSeconds } from '../bridge/clock-rate';
 import { growPawnBuffers } from './pawn-buffers';
 import { isColonist } from '../sim/affiliation';
@@ -293,7 +293,7 @@ export class PawnLayer {
   readonly lieHeadExtent=(LIE_HEAD_TOP-this.humanBind.lieCenter)*PAWN_MODEL_SCALE;
   private seatedHipLift(depth:THREE.Node<'float'>):THREE.Node<'float'> {
     if(!this.referenceRig)return float(WORLD_SCALE.stoolHeight/PAWN_MODEL_SCALE-this.humanBind.seatedHip);
-    const outfit=attribute('aEquipment','vec4').y;
+    const outfit=attribute('aEquipment','vec4').y.floor();
     const thickness=outfit.equal(6).select(float(SEATED_THIGH_DEPTH.plate),outfit.equal(5).select(float(SEATED_THIGH_DEPTH.recon),float(SEATED_THIGH_DEPTH.base)));
     return depth.mul(thickness.mul(HUMAN_REFERENCE_SCALE)).add(WORLD_SCALE.stoolHeight/PAWN_MODEL_SCALE-this.humanBind.hip);
   }
@@ -305,6 +305,20 @@ export class PawnLayer {
   private phaseJobLookup297:ReadonlyMap<number,Job>|undefined;
   private phasePileSource297:((id:number)=>number|undefined)|undefined;
   private equippedVisualItems=new Map<number,string>();
+  /** One shared waist/back mesh. Authored transforms stay in bind space, so
+   * the existing hip bone also moves the tool while lying and working. */
+  private bindUtility417(local:THREE.Node<'vec3'>):void {
+    If(pawnDyeNode(this.referenceRig).equal(WORN_UTILITY_DYE_417),()=>{
+      const code=attribute('aEquipment','vec4').y.fract().mul(WORN_UTILITY_SCALE_417).toVar();
+      If(code.equal(0),()=>{local.assign(vec3(0));});
+      If(code.equal(2),()=>{local.x.mulAssign(.80);local.y.assign(local.y.mul(.54).sub(.07));local.z.addAssign(.05);});
+      If(code.greaterThanEqual(3),()=>{
+        local.x.assign(local.x.mul(.33).add(code.equal(3).select(float(-.23),float(.23))));
+        local.y.assign(local.y.mul(1.17).sub(.13));local.z.assign(local.z.mul(.55).add(.10));
+      });
+    });
+  }
+
   private refreshOrigamiEquipmentSignal(pawn:Pawn,index:number):void {
     if(!this.referenceRig||!this.pawnMesh)return;
     const equipment=this.pawnMesh.geometry.getAttribute('aEquipment') as THREE.InterleavedBufferAttribute,signal=origamiWeaponVisualSignal(pawn,this.equippedVisualItems.get(pawn.id));
@@ -783,6 +797,7 @@ export class PawnLayer {
       If(tslBool(gesture.arms).and(crouch.lessThanEqual(0)).and(bone.greaterThan(1.5)).and(bone.lessThan(3.5)),()=>{angle.assign(bone.equal(2).select(tslNode(gesture.arm2),tslNode(gesture.arm3)));});
       If(bone.equal(0),()=>{angle.addAssign(lean);});
       const local = pawnMorph(probe?.point??positionLocal,this.referenceRig,probeTraits,morphology,!probe).sub(pivot).toVar();
+      if(!probe)this.bindUtility417(local);
       If(bone.equal(1).and(upperGesture.or(lyingAwake)),()=>{const headYaw=tslNode(gesture.yaw),cy=cos(headYaw),sy=sin(headYaw),x=local.x.toVar();local.x.assign(x.mul(cy).add(local.z.mul(sy)));local.z.assign(local.z.mul(cy).sub(x.mul(sy)));});
       const c = cos(angle), s = sin(angle);
       const animated = turnPawnJoint(local,c,s,chopping.and(right)).add(pivot).toVar();
@@ -872,17 +887,17 @@ export class PawnLayer {
         const x=animated.x.toVar(),y=animated.y.toVar(),z=animated.z.toVar();
         animated.assign(vec3(float(this.humanBind.lieCenter).sub(y),z.add(.19+.95/PAWN_MODEL_SCALE),x.add(.3)));
       });
-      if(this.referenceRig){If(pawnDyeNode(true).equal(ORIGAMI_DUSTER_DYE).and(attribute('aEquipment','vec4').y.notEqual(3)).or(pawnDyeNode(true).equal(ORIGAMI_PARKA_DYE).and(attribute('aEquipment','vec4').y.notEqual(4))),()=>{animated.assign(vec3(0));});}
+      if(this.referenceRig){If(pawnDyeNode(true).equal(ORIGAMI_DUSTER_DYE).and(attribute('aEquipment','vec4').y.floor().notEqual(3)).or(pawnDyeNode(true).equal(ORIGAMI_PARKA_DYE).and(attribute('aEquipment','vec4').y.floor().notEqual(4))),()=>{animated.assign(vec3(0));});}
       // Vest is bit0. Mutually exclusive headgear occupies even codes:
       // flak2, recon4, cloth tuque6, wool tuque8, simple10. No new buffer.
       const apparelFlags=attribute('aEquipment','vec4').z.toUint(),wornFlags=this.referenceRig?apparelFlags.bitAnd(uint(15)).toFloat():apparelFlags.toFloat(),helmet=wornFlags.greaterThan(1.5),recon=wornFlags.greaterThan(3.5).and(wornFlags.lessThan(5.5)),tuque=wornFlags.greaterThan(5.5).and(wornFlags.lessThan(9.5));
-      const outfit=attribute('aEquipment','vec4').y;
+      const outfit=attribute('aEquipment','vec4').y.floor();
       If(pawnDyeNode(this.referenceRig).equal(-3).and(this.referenceRig?outfit.notEqual(2).and(apparelFlags.bitAnd(uint(TRIBAL_HEM_FLAG)).equal(0)):outfit.notEqual(2).and(outfit.notEqual(3))),()=>{animated.assign(vec3(0));});
       If(pawnDyeNode(this.referenceRig).equal(-2).and(wornFlags.mod(2).lessThan(.5)),()=>{animated.assign(vec3(0));});
       If(pawnDyeNode(this.referenceRig).equal(FLAK_HELMET_DYE).and(helmet.not().or(wornFlags.greaterThan(3.5))),()=>{animated.assign(vec3(0));});
-      If(pawnDyeNode(this.referenceRig).equal(PLATE_ARMOR_DYE).and(attribute('aEquipment','vec4').y.notEqual(6)),()=>{animated.assign(vec3(0));});
+      If(pawnDyeNode(this.referenceRig).equal(PLATE_ARMOR_DYE).and(attribute('aEquipment','vec4').y.floor().notEqual(6)),()=>{animated.assign(vec3(0));});
       If(pawnDyeNode(this.referenceRig).equal(SIMPLE_HELMET_DYE).and(wornFlags.lessThan(9.5).or(wornFlags.greaterThan(11.5))),()=>{animated.assign(vec3(0));});
-      If(pawnDyeNode(this.referenceRig).equal(this.referenceRig?ORIGAMI_RECON_ARMOR_DYE:RECON_ARMOR_DYE).and(attribute('aEquipment','vec4').y.notEqual(5)),()=>{animated.assign(vec3(0));});
+      If(pawnDyeNode(this.referenceRig).equal(this.referenceRig?ORIGAMI_RECON_ARMOR_DYE:RECON_ARMOR_DYE).and(attribute('aEquipment','vec4').y.floor().notEqual(5)),()=>{animated.assign(vec3(0));});
       If(pawnDyeNode(this.referenceRig).equal(RECON_HELMET_DYE).and(recon.not()),()=>{animated.assign(vec3(0));});
       If(pawnDyeNode(this.referenceRig).equal(TUQUE_DYE).and(tuque.not()),()=>{animated.assign(vec3(0));});
       // Schema 353: cowboy hat worn code 12, bowler hat 14 (vest bit kept).
@@ -922,7 +937,7 @@ export class PawnLayer {
     // constant-per-part ID with the existing traits keeps bumpMap's three
     // isolated UV contexts from re-expanding instance attributes as varyings.
     const origamiVertexTraits=this.graphics?Fn(()=>{
-      const raw=attribute('pawnRigTraits','vec4'),equipment=attribute('aEquipment','vec4'),outfit=equipment.y,selected=raw.z.toVar();
+      const raw=attribute('pawnRigTraits','vec4'),equipment=attribute('aEquipment','vec4'),outfit=equipment.y.floor(),selected=raw.z.toVar();
       const sleeve=raw.x.greaterThanEqual(2).and(raw.x.lessThanEqual(3)).and(raw.y.equal(1));
       If(raw.y.equal(1).and(outfit.equal(0).or(sleeve.and(outfit.equal(2))).or(raw.x.equal(0).and(equipment.z.greaterThanEqual(DUSTER_FRONT.bare)).and(equipment.z.lessThan(DUSTER_FRONT.tshirt)))),()=>{selected.assign(origamiProfiles.skin);});
       If(sleeve.and(outfit.equal(3).or(outfit.equal(4))),()=>{selected.assign(origamiProfiles!.outerwear);});
@@ -944,13 +959,13 @@ export class PawnLayer {
       const traits=attribute('pawnRigTraits','vec4'),tint=attribute('color','vec3').toVar();
       const equipment=attribute('aEquipment','vec4'),pigments=attribute('aTint','vec3'),dye=traits.y;
       const sleeve=traits.x.equal(2).or(traits.x.equal(3));
-      const outerSleeve=sleeve.and(dye.equal(1)).and(equipment.y.equal(3).or(equipment.y.equal(4)));
+      const outerSleeve=sleeve.and(dye.equal(1)).and(equipment.y.floor().equal(3).or(equipment.y.floor().equal(4)));
       If(outerSleeve.or(dye.equal(ORIGAMI_DUSTER_DYE)).or(dye.equal(ORIGAMI_PARKA_DYE)).or(dye.equal(PARKA_HOOD_DYE)).or(dye.equal(PLATE_ARMOR_DYE)).or(dye.equal(ORIGAMI_RECON_ARMOR_DYE)),()=>{
         tint.assign(unpackPigment(pigments.y));
       }).ElseIf(dye.equal(1).or(dye.equal(-3)),()=>{tint.assign(unpackPigment(pigments.x));});
       If(traits.x.greaterThanEqual(4).and(dye.equal(0)),()=>{tint.assign(unpackPigment(pigments.z));});
       If(traits.z.equal(origamiProfiles.hat),()=>{tint.assign(unpackPigment(equipment.w));});
-      If(dye.equal(2).or(equipment.y.equal(2).and(sleeve)),()=>{tint.assign(attribute('aSkin','vec3'));});
+      If(dye.equal(2).or(equipment.y.floor().equal(2).and(sleeve)),()=>{tint.assign(attribute('aSkin','vec3'));});
       If(dye.equal(ORIGAMI_NOSE_DYE),()=>{
         const swatch=clothMaskSwatch396();
         const srgb=vec3(swatch.shiftRight(uint(6)),swatch.shiftRight(uint(3)).bitAnd(uint(7)),swatch.bitAnd(uint(7))).div(7);
@@ -981,7 +996,7 @@ export class PawnLayer {
         If(fragmentDye.equal(PLATE_ARMOR_DYE),()=>{tint.assign(attribute('aTint','vec3'));});
         for(const [index,hex] of SIMPLE_HELMET_COLORS267.entries()){const color=new THREE.Color(hex);If(fragmentDye.equal(SIMPLE_HELMET_DYE).and(attribute('aEquipment','vec4').w.fract().mul(16).round().equal(index+1)),()=>{tint.assign(vec3(color.r,color.g,color.b));});}
         If(fragmentDye.equal(-3).or(fragmentDye.equal(PARKA_HOOD_DYE)),()=>{ tint.assign(attribute('aTint','vec3')); });
-        If(attribute('aEquipment','vec4').y.equal(2).and(fragmentBone.greaterThanEqual(2)).and(fragmentBone.lessThanEqual(3)),()=>{ tint.assign(attribute('aSkin','vec3')); });
+        If(attribute('aEquipment','vec4').y.floor().equal(2).and(fragmentBone.greaterThanEqual(2)).and(fragmentBone.lessThanEqual(3)),()=>{ tint.assign(attribute('aSkin','vec3')); });
         If(fragmentDye.equal(2),()=>{ tint.assign(attribute('aSkin','vec3')); });
         const legs=fragmentBone.greaterThanEqual(4).and(fragmentDye.equal(0)),pants=attribute('aEquipment','vec4').w.floor();
         {const color=new THREE.Color(0xa0b2b5);If(fragmentDye.equal(FLAK_HELMET_DYE).and(attribute('aEquipment','vec4').w.fract().greaterThan(.25)),()=>{tint.assign(vec3(color.r,color.g,color.b));});}
@@ -1226,6 +1241,7 @@ export class PawnLayer {
       const bone=probe?float(probe.bone):pawnBoneNode(this.referenceRig),dye=pawnDyeNode(this.referenceRig),motion=vec4(0,this.animationCache.cell(4).z,this.animationCache.cell(4).y,0),probeTraits=probe?{bone,dye:float(2)}:undefined;
       const bindPivot=probe?probe.bone===3?vec3(ORIGAMI_HUMAN_BIND.shoulderX,ORIGAMI_HUMAN_BIND.shoulderY,0):vec3(0,ORIGAMI_HUMAN_BIND.hipY,0):attribute('bindPivot','vec4').xyz;
       const morphology=pawnMorphProfile(),pivot=pawnMorph(bindPivot,this.referenceRig,probeTraits,morphology),local=pawnMorph(probe?.point??positionLocal,this.referenceRig,probeTraits,morphology,!probe).sub(pivot).toVar();
+      if(!probe)this.bindUtility417(local);
       // Gesture cells (actor-idle-gestures.ts): 5 = lean cos/sin, head turn cos/sin; 6 = wiggle cos/sin, chest.
       const gestureBody=this.animationCache.cell(5),gestureRest=this.animationCache.cell(6);
       If(bone.equal(1),()=>{const x=local.x.toVar();local.x.assign(x.mul(gestureBody.z).add(local.z.mul(gestureBody.w)));local.z.assign(local.z.mul(gestureBody.z).sub(x.mul(gestureBody.w)));});
@@ -1264,18 +1280,18 @@ export class PawnLayer {
       If(motion.z.equal(POSE_DEAD),()=>{animated.z.assign(animated.z.mul(.78));});
       If(motion.z.equal(6),()=>{const x=animated.x.toVar(),y=animated.y.toVar(),z=animated.z.toVar();animated.assign(vec3(float(this.humanBind.lieCenter).sub(y),z.add(.19+.95/PAWN_MODEL_SCALE),x.add(.3)));});
       const equipment=attribute('aEquipment','vec4'),apparelFlags=equipment.z.toUint(),worn=this.referenceRig?apparelFlags.bitAnd(uint(15)).toFloat():apparelFlags.toFloat(),helmet=worn.greaterThan(1.5),recon=worn.greaterThan(3.5).and(worn.lessThan(5.5)),tuque=worn.greaterThan(5.5).and(worn.lessThan(9.5));
-      If(dye.equal(-3).and(this.referenceRig?equipment.y.notEqual(2).and(apparelFlags.bitAnd(uint(TRIBAL_HEM_FLAG)).equal(0)):equipment.y.notEqual(2).and(equipment.y.notEqual(3))),()=>{animated.assign(vec3(0));});
-      if(this.referenceRig){If(dye.equal(ORIGAMI_DUSTER_DYE).and(equipment.y.notEqual(3)).or(dye.equal(ORIGAMI_PARKA_DYE).and(equipment.y.notEqual(4))),()=>{animated.assign(vec3(0));});}
+      If(dye.equal(-3).and(this.referenceRig?equipment.y.floor().notEqual(2).and(apparelFlags.bitAnd(uint(TRIBAL_HEM_FLAG)).equal(0)):equipment.y.floor().notEqual(2).and(equipment.y.floor().notEqual(3))),()=>{animated.assign(vec3(0));});
+      if(this.referenceRig){If(dye.equal(ORIGAMI_DUSTER_DYE).and(equipment.y.floor().notEqual(3)).or(dye.equal(ORIGAMI_PARKA_DYE).and(equipment.y.floor().notEqual(4))),()=>{animated.assign(vec3(0));});}
       If(dye.equal(-2).and(worn.mod(2).lessThan(.5)),()=>{animated.assign(vec3(0));});
       If(dye.equal(FLAK_HELMET_DYE).and(helmet.not().or(worn.greaterThan(3.5))),()=>{animated.assign(vec3(0));});
-      If(dye.equal(PLATE_ARMOR_DYE).and(equipment.y.notEqual(6)),()=>{animated.assign(vec3(0));});
+      If(dye.equal(PLATE_ARMOR_DYE).and(equipment.y.floor().notEqual(6)),()=>{animated.assign(vec3(0));});
       If(dye.equal(SIMPLE_HELMET_DYE).and(worn.lessThan(9.5).or(worn.greaterThan(11.5))),()=>{animated.assign(vec3(0));});
-      If(dye.equal(this.referenceRig?ORIGAMI_RECON_ARMOR_DYE:RECON_ARMOR_DYE).and(attribute('aEquipment','vec4').y.notEqual(5)),()=>{animated.assign(vec3(0));});
+      If(dye.equal(this.referenceRig?ORIGAMI_RECON_ARMOR_DYE:RECON_ARMOR_DYE).and(attribute('aEquipment','vec4').y.floor().notEqual(5)),()=>{animated.assign(vec3(0));});
       If(dye.equal(RECON_HELMET_DYE).and(recon.not()),()=>{animated.assign(vec3(0));});
       If(dye.equal(TUQUE_DYE).and(tuque.not()),()=>{animated.assign(vec3(0));});
       If(dye.equal(COWBOY_HAT_DYE353).and(worn.lessThan(11.5).or(worn.greaterThan(13.5))),()=>{animated.assign(vec3(0));});
       If(dye.equal(BOWLER_HAT_DYE353).and(worn.lessThan(13.5).or(worn.greaterThan(15.5))),()=>{animated.assign(vec3(0));});
-      If(dye.equal(PARKA_HOOD_DYE).and(equipment.y.notEqual(4).or(this.referenceRig?helmet.or(apparelFlags.bitAnd(uint(JACKET_FLAG)).notEqual(0)):helmet)),()=>{animated.assign(vec3(0));});
+      If(dye.equal(PARKA_HOOD_DYE).and(equipment.y.floor().notEqual(4).or(this.referenceRig?helmet.or(apparelFlags.bitAnd(uint(JACKET_FLAG)).notEqual(0)):helmet)),()=>{animated.assign(vec3(0));});
       if(this.referenceRig){const tool=dye.lessThanEqual(WORK_TOOL.axe).and(dye.greaterThanEqual(WORK_TOOL.hammer));If(tool.and(dye.notEqual(attribute('aMotion','vec4').y).or(attribute('aCargo','vec4').x.abs().greaterThan(.5))),()=>{animated.assign(vec3(0));});}
       If(absentPawnLimb(bone),()=>{animated.assign(vec3(0));});
       if(!this.referenceRig)If(helmet.and(dye.greaterThanEqual(100)).and(dye.lessThan(200)),()=>{animated.assign(vec3(0));});
@@ -1599,7 +1615,7 @@ export class PawnLayer {
       const front=look.tribal?TRIBAL_HEM_FLAG:look.tshirt?DUSTER_FRONT.tshirt:look.shirt?0:DUSTER_FRONT.bare;
       const layers=this.referenceRig?(look.silhouette===3?front:0)+(look.jacket?JACKET_FLAG:0):0;
       const pigmentOrLegacy=this.referenceRig?packPawnPigment(scratchColor.setHex(hatColor)):look.pants+(look.simpleHelmet?look.simpleHelmetMaterial/16:look.plasteelHelmet?.5:0);
-      equipment.setXYZW(index,equipmentCode,look.silhouette,headgear+layers+(look.vest?1:0)+(look.vestTintCode??0)/65536,pigmentOrLegacy);
+      equipment.setXYZW(index,equipmentCode,look.silhouette+(look.utility417??0)/WORN_UTILITY_SCALE_417,headgear+layers+(look.vest?1:0)+(look.vestTintCode??0)/65536,pigmentOrLegacy);
       }
       this.refreshOrigamiEquipmentSignal(pawn,index);
       // Full owns every appearance scalar; frontier equipment only changes

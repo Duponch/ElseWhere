@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {RESIDENT_WEAPON_VISUALS269} from '../weapon-shape';
-import {JACKET_FLAG,TRIBAL_HEM_FLAG} from '../pawn-apparel-bits';
+import {JACKET_FLAG,TRIBAL_HEM_FLAG,WORN_UTILITY_DYE_417,WORN_UTILITY_SCALE_417} from '../pawn-apparel-bits';
 import {WORK_TOOL} from './work-tools';
 
 type Attribute=THREE.BufferAttribute|THREE.InterleavedBufferAttribute;
@@ -10,7 +10,7 @@ const humanDyes=Object.freeze([...new Set([
  ...Array.from({length:15},(_,i)=>100+i),...Array.from({length:5},(_,i)=>200+i),
  -3,-40,-41,-2,-7,-11,-12,-42,-8,-10,-6,...weaponByDye.keys(),...Object.values(WORK_TOOL),
  // Schema 353 hats, appended: earlier gate bits keep their index.
- -43,-44,
+ -43,-44,WORN_UTILITY_DYE_417,
 ])]);
 const dyeIndex=new Map(humanDyes.map((dye,index)=>[dye,index]));
 if(humanDyes.length>64)throw new Error('Actor union gate word requires an explicit layout extension');
@@ -68,12 +68,13 @@ export class HumanPartUnionReader {
   let low=0,high=0,reliable=true;
   for(let owner=0;owner<count;owner++){
    const body=shape.getX(owner),hair=shape.getZ(owner),beard=shape.getW(owner),weapon=Math.floor(equipment.getX(owner)),outfit=equipment.getY(owner),worn=Math.floor(equipment.getZ(owner)),activity=motion.getY(owner),load=cargo.getX(owner);
-   if(!Number.isSafeInteger(body)||body<0||body>=2**24||!Number.isSafeInteger(hair)||hair<0||hair>32767||!Number.isSafeInteger(beard)||beard<0||beard>=2**24||!Number.isSafeInteger(weapon)||weapon<0||!Number.isSafeInteger(outfit)||outfit<0||!Number.isSafeInteger(worn)||worn<0||!Number.isFinite(activity)||!Number.isFinite(load)){this.valid[owner]=0;reliable=false;break;}
+   if(!Number.isSafeInteger(body)||body<0||body>=2**24||!Number.isSafeInteger(hair)||hair<0||hair>32767||!Number.isSafeInteger(beard)||beard<0||beard>=2**24||!Number.isSafeInteger(weapon)||weapon<0||!Number.isSafeInteger(outfit*WORN_UTILITY_SCALE_417)||outfit<0||!Number.isSafeInteger(worn)||worn<0||!Number.isFinite(activity)||!Number.isFinite(load)){this.valid[owner]=0;reliable=false;break;}
    const row=owner*8,s=this.scratch;s[0]=Math.floor(body/10)%10;s[1]=hair;s[2]=beard%32;s[3]=weapon;s[4]=outfit;s[5]=worn;s[6]=activity;s[7]=Math.abs(load)>.5?1:0;
    let same=this.valid[owner]===1;for(let c=0;c<8&&same;c++)same=s[c]===this.values[row+c];
    if(same)this.stats.rowHits++;
    else{
-    let rowLow=0,rowHigh=0;for(let index=0;index<humanDyes.length;index++)if(humanVisible(humanDyes[index]!,s[0]!,s[1]!,s[2]!,s[3]!,s[4]!,s[5]!,s[6]!,s[7]!)){if(index<32)rowLow|=2**index;else rowHigh|=2**(index-32);}
+    const silhouette=Math.floor(outfit),utility=s[0]!<=1.5&&outfit!==silhouette;
+    let rowLow=0,rowHigh=0;for(let index=0;index<humanDyes.length;index++)if(humanDyes[index]===WORN_UTILITY_DYE_417?utility:humanVisible(humanDyes[index]!,s[0]!,s[1]!,s[2]!,s[3]!,silhouette,s[5]!,s[6]!,s[7]!)){if(index<32)rowLow|=2**index;else rowHigh|=2**(index-32);}
     this.values.set(s,row);this.low[owner]=rowLow>>>0;this.high[owner]=rowHigh>>>0;this.valid[owner]=1;this.stats.rowEvaluations++;
    }
    low|=this.low[owner]!;high|=this.high[owner]!;

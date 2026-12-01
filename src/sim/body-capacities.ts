@@ -84,7 +84,7 @@ export function bodyEfficiencies(input:BodyAssessmentInput,model=HUMAN_MODEL):Fl
 
 function calculate(input:BodyAssessmentInput,model=HUMAN_MODEL):BodyAssessment {
   const efficiency=bodyEfficiencies(input,model),part=(id:BodyPartId)=>efficiency[model.index[id]]!;
-  if(isMechanoidKind(model.kind))return calculateMechanical(part,model.kind);
+  if(isMechanoidKind(model.kind))return calculateMechanical(part,model.kind,input.consciousnessMax);
   if(model.parts[0]?.nativeTags)return assessNativeAnimalBody256(input,model,efficiency);
   const human=model.kind==='human';
   const pair=(a:BodyPartId,b:BodyPartId)=>(part(a)+part(b))/2;
@@ -125,13 +125,13 @@ function calculate(input:BodyAssessmentInput,model=HUMAN_MODEL):BodyAssessment {
 /** Mechanical tags still feed the common capacity workers. The hidden neck
  * breathing capacity participates in consciousness and movement, but is not a
  * lethal biological dependency for this race. */
-function calculateMechanical(readPart:(id:BodyPartId)=>number,kind:MechanoidKind):BodyAssessment {
+function calculateMechanical(readPart:(id:BodyPartId)=>number,kind:MechanoidKind,consciousnessMax=Infinity):BodyAssessment {
   const part=(suffix:string)=>readPart(`${kind}-${suffix}` as BodyPartId);
   const round=capacityRounded;
   const bloodPumping=round(part('reactor'));
   const bloodFiltration=round((part('left-fluid-reprocessor')+part('right-fluid-reprocessor'))/2);
   const breathing=round(part('neck'));
-  const consciousness=round(part('brain')*(.8+.2*Math.min(bloodPumping,1))*(.8+.2*Math.min(breathing,1))*(.9+.1*Math.min(bloodFiltration,1)));
+  const consciousness=round(Math.min(consciousnessMax,part('brain')*(.8+.2*Math.min(bloodPumping,1))*(.8+.2*Math.min(breathing,1))*(.9+.1*Math.min(bloodFiltration,1))));
   const canBeAwake=consciousness>=.3;
   let arms=0,legs=0,functionalLegs=0;
   if(kind==='pikeman'){

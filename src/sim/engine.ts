@@ -1,4 +1,4 @@
-import {applyUtilityApparel416,processUtilityApparel416,stopUtilityApparel416} from './utility-apparel-416.ts';
+import {autoFirefoam417,applyUtilityApparel416,processUtilityApparel416,stopUtilityApparel416} from './utility-apparel-416.ts';
 import {changeTrainedAnimalsRelease415} from './animal-defense-415.ts';
 import {applyRocketSwarm414,processRocketOperator415,rocketOperators415,stopOperatingRockets415} from './rocket-swarm-414.ts';
 import {watermillPlacementReason414} from './watermill-414.ts';
@@ -1614,6 +1614,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
         if(commercialOnMapId(world)===pawn.id)applyCommercialPreparation(world,{type:'commercial-cancel'});
       }
       if(pawn.animalRescue)reconcileAnimalRescues(world,pawn);
+      if(world.fires?.items.length)autoFirefoam417(world,pawn);
       if(processPawnVomiting(world,pawn)){if(prisonBreakActive(pawn))endPrisonBreak(world,pawn);continue;}
       if(pawn.stun&&pawn.stun.untilCore<=world.tick*10)delete pawn.stun;
       // Lying-down opportunities precede the ordinary downed/medical sleeper

@@ -6,6 +6,9 @@ import {cancelToxicVomit256} from './toxic-buildup-256.ts';
 import {notifyDuckFlightJob256} from './duck-flight-runtime-256.ts';
 import {wildlifeRandom} from './wildlife-state.ts';
 import { carrierOf } from './rescue-state.ts';
+import {combatTarget,type LivingTarget} from './combat-target.ts';
+import {animalCarrier} from './animal-rest-state.ts';
+import {psychicRageExpired417} from './psychic-lance-targets-417.ts';
 import { partMissing } from './injury-state.ts';
 import {actualAnimalMeleeProfile256} from './actual-animal-profile-256.ts';
 import { animalBody } from './wildlife-health.ts';
@@ -36,21 +39,28 @@ export function recoverAnimalManhunter(w:World,a:WildAnimal):void {
 /** revenge348 (schema 348, animal-manhunter-revenge-348.ts): the harm or
  * failed-tame rage of Core is a mental state that a melee retaliation job does
  * not prevent, and it leaves the Tame designation in place. */
-export function startAnimalManhunter(w:World,a:WildAnimal,core=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10,permanent261=false,revenge348=false):boolean {
+export function startAnimalManhunter(w:World,a:WildAnimal,core=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10,permanent261=false,revenge348=false,psychic417=false):boolean {
   if(permanent261&&(Number(w.schemaVersion)!==261&&(Number(w.schemaVersion)!==262&&!isSchema263OrLater(Number(w.schemaVersion)))))return false;
-  if(revenge348&&Number(w.schemaVersion)<348)return false;
-  if(w.schemaVersion<183||!w.wildlife?.animals.includes(a)||a.domestic||a.manhunter||!revenge348&&a.retaliation||a.state==='dead'||a.state==='downed'
+  if(psychic417&&w.schemaVersion<417||revenge348&&Number(w.schemaVersion)<348)return false;
+  if(w.schemaVersion<183||!w.wildlife?.animals.includes(a)||a.domestic&&!psychic417||a.manhunter||!revenge348&&a.retaliation||a.state==='dead'||a.state==='downed'
     ||!Number.isSafeInteger(core)||(isCorePhysicalSchema297(Number(w.schemaVersion))?core!==effectiveCore297(w):core<0||core>w.tick*10)||animalBody(a).capacities.moving<=0
     ||!actualAnimalMeleeProfile256(a).some(t=>!a.health||(t.sourceParts??[t.sourcePart]).some(part=>!partMissing(a.health!,part))))return false;
   if(a.health)cancelToxicVomit256(a.health);
   delete a.confusion;if(a.wander)delete a.wander.job;
-  a.manhunter={...permanent261?{permanent261:true as const}:{},startedAtCore:core,rng:(w.seed^Math.imul(a.id,0x9e3779b1)^core^0x73b914f5)>>>0||1,zeroRestTicks:0};
+  a.manhunter={...psychic417?{psychic417:true as const}:{},...permanent261?{permanent261:true as const}:{},startedAtCore:core,rng:(w.seed^Math.imul(a.id,0x9e3779b1)^core^0x73b914f5)>>>0||1,zeroRestTicks:0};
   delete a.animalThermalRefuge288;delete a.meal;delete a.predation;delete a.exiting;delete a.mating;delete a.flee;delete a.threat;delete a.retaliation;if(!revenge348)delete a.taming;delete a.sleepUntilCore;
   a.path=[];a.state=(a.motion?.end??0)>w.tick?'moving':'idle';a.nextDecision=w.tick;return true;
 }
+const psychicPrey417=(w:World,a:WildAnimal,t:LivingTarget):boolean=>
+  t!==a&&t.state!=='dead'&&t.state!=='downed'&&!t.health?.death&&
+  ('species'in t?!animalCarrier(w,t.id):'mechKind'in t||!carrierOf(w,t.id));
 export function animalManhunterTarget(w:World,a:WildAnimal){
   if(a.manhunter?.exhausted)return;
   if(a.manhunter?.permanent261)return permanentManhunterTarget261(w,a.manhunter.targetId);
+  if(a.manhunter?.psychic417){
+    const t=combatTarget(w,a.manhunter.targetId??-1);
+    return t&&psychicPrey417(w,a,t)?t:undefined;
+  }
   const p=w.pawns.find(p=>p.id===a.manhunter?.targetId);
   return p&&p.state!=='dead'&&p.state!=='downed'&&!carrierOf(w,p.id)?p:undefined;
 }
@@ -67,6 +77,7 @@ export function advanceAnimalManhunter(w:World,a:WildAnimal,core=isCorePhysicalS
     return;
   }
   const age=core-m.startedAtCore;
+  if(m.psychic417){if(psychicRageExpired417(m.startedAtCore,core,a.id,()=>random(a),10))recoverAnimalManhunter(w,a);return;}
   // Local hash phases retain the Core 30/150 cadences at clock scale ten.
   if(!m.permanent261&&(age>=99999999||age>=10000&&(w.tick+a.id)%3===0&&random(a)<1/600)){recoverAnimalManhunter(w,a);return;}
   if((w.tick+a.id)%15!==0)return;
@@ -128,7 +139,8 @@ export function processAnimalManhunter(w:World,a:WildAnimal,nav:ReturnType<typeo
   if(target&&meleeContact(w,a,target,physical)){a.path=[];a.state='idle';return true;}
   const end=a.path.at(-1),review=!target||!end||!meleeContact(w,end,target,physical)||w.tick>=a.nextDecision;
   if(review&&(target&&!end||w.tick>=a.nextDecision)&&takeSearch()){
-    const candidates=m.permanent261?permanentManhunterTargets261(w):w.pawns.filter(p=>p.state!=='dead'&&p.state!=='downed'&&!carrierOf(w,p.id));
+    const candidates=m.psychic417?[...w.pawns,...w.wildlife?.animals??[],...w.mechanoids??[]].filter(t=>psychicPrey417(w,a,t)):
+      m.permanent261?permanentManhunterTargets261(w):w.pawns.filter(p=>p.state!=='dead'&&p.state!=='downed'&&!carrierOf(w,p.id));
     // Keep an engaged target when reachable; alternatives reuse the same field.
     const route=nav.humanPursuitRoute(a,target?[target,...candidates.filter(p=>p!==target)]:candidates,physical,!!target);
     if(route){if(m.targetId!==route.targetId)notifyDuckFlightJob256(w,a,'AttackMelee',()=>wildlifeRandom(w.wildlife!));m.targetId=route.targetId;a.path=route.path;}else{delete m.targetId;a.path=[];

@@ -1527,7 +1527,7 @@ function nativeActions():NativeUiActions {
     toggleFollowPawn:renderer?id=>{if(renderer?.toggleFollowPawn(id))refreshNativeUi();}:undefined,
     targetUtility416:(pawnId,itemId)=>{
       utilityTarget416={pawnId,itemId};mortarTarget404=undefined;shootingControls.cancel();
-      notify('Choisissez une personne à viser. Échap ou clic droit pour annuler.');
+      notify('Choisissez une cible vivante. Échap ou clic droit pour annuler.');
       renderState();
     },
     targetMortar:structureId=>{
@@ -2097,7 +2097,7 @@ function pickUtilityTarget416(targetId:number|undefined):void {
 }
 function pickCell(x: number, z: number, preferred?: MapObjectSelection, shift=false) {
   if (!snapshot || replacingWorld || frontMenu.isOpen()) return;
-  if(utilityTarget416){pickUtilityTarget416(snapshot.pawns.find(p=>p.x===x&&p.z===z)?.id);return;}
+  if(utilityTarget416){pickUtilityTarget416([...snapshot.pawns,...snapshot.wildlife?.animals??[],...snapshot.mechanoids??[]].find(p=>p.x===x&&p.z===z)?.id);return;}
   if(applyArmedDevAction(x,z))return;
   if(mortarTarget404!==undefined){const structureId=mortarTarget404;mortarTarget404=undefined;
     if(knownPosition256(snapshot,{x,z}))void attempt(()=>client.command({type:snapshot?.structures.find(s=>s.id===structureId)?.kind==='rocket-swarm-turret'?'rocket-swarm-fire':'mortar-fire',structureId,target:{x,z}}));

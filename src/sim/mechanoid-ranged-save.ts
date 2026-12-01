@@ -60,8 +60,8 @@ export function validateMechanoidRanged(w:World,m:Mechanoid,version:number=w.sch
     if(id>=w.nextId||id===m.id){errors.push('Invalid mechanical ranged target identity.');continue;}
     const current=key.startsWith('pawn:')?w.pawns.find(p=>p.id===id):key.startsWith('animal:')?w.wildlife?.animals.find(a=>a.id===id):w.mechanoids?.find(a=>a.id===id);
     // Core suspends warmup checks during a real stun, including disappearance
-    // and downing. It never turns a friendly machine into an intended enemy.
-    if(active&&(key.startsWith('mech:')||!suspended&&(!current||!mechanoidEnemy(w,m,current)
+    // and downing. A machine can target another machine during psychic rage.
+    if(active&&(version<417&&key.startsWith('mech:')||!suspended&&(!current||!mechanoidEnemy(w,m,current)
       ||s?.phase==='warmup'&&!s.targetStartedDowned&&current.state==='downed')))errors.push('Mechanical ranged target is no longer an admissible enemy.');
     if((!active||suspended)&&ids?.has(id)&&!historicalTarget(w,key,id))errors.push('Mechanical ranged history aliases another owner.');
   }

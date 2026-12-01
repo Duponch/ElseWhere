@@ -12,6 +12,7 @@ import {unavailableEcologyItem} from '../../src/sim/cave-products-256.ts';
 import {createDefaultApparelPolicyRegistry} from '../../src/sim/apparel-policy.ts';
 import {initialFoodPolicies} from '../../src/sim/food-policy.ts';
 import {deserializeWorld,serializeWorld} from '../../src/sim/serialization.ts';
+import {medicalStatus} from '../../src/sim/injury-state.ts';
 import {SCHEMA_VERSION,type World} from '../../src/sim/types.ts';
 const FIRST_DAYS_KINDS_343=['slept-in-cold','slept-in-heat','slept-outside','slept-on-ground','soaking-wet','darkness'];
 const TRAIT_LINK_IDS_362:readonly string[]=['undergrounder','tortured-artist','wimp'];
@@ -72,6 +73,21 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<417){
+    if((o.utilityApparelJob416 as {kind?:string}|undefined)?.kind==='reload-417'){
+      delete o.utilityApparelJob416;o.path=[];o.state='idle';
+    }
+    if(o.psychicBerserk417!==undefined){delete o.psychicBerserk417;delete o.ranged;delete o.melee;o.path=[];}
+    if((o.manhunter as {psychic417?:boolean}|undefined)?.psychic417){
+      delete o.manhunter;delete o.strike;o.path=[];o.state='idle';
+    }
+    const health=o.health as import('../../src/sim/injury-types.ts').MedicalRecord|undefined;
+    if(health?.body!==undefined&&health.psychicShockUntil416!==undefined){
+      delete health.psychicShockUntil416;
+      const state=medicalStatus(health);
+      o.state=state==='mobile'?'idle':state;
+    }
+  }
   if(version<416){
     const future=(item:unknown)=>item==='skull'||isUtilityApparel416(item)||isPackWorkpiece416(item);
     delete o.charges416;delete o.psychicShockUntil416;delete o.smokepopBelt;

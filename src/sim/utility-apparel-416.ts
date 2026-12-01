@@ -1,4 +1,9 @@
-import {isColonist} from './affiliation.ts';
+import {applyPsychicLance417,eligiblePsychicTarget417} from './psychic-lance-targets-417.ts';
+import {combatCell297,combatTarget,isPawnTarget,type LivingTarget} from './combat-target.ts';
+import {structureById} from './structure-navigation.ts';
+import {isGunTurret406} from './autocannon-406.ts';
+import {advanceReload417,reserveReload417,validReload417,type UtilityReload417} from './utility-reload-417.ts';
+import {factionsHostile,isColonist} from './affiliation.ts';
 import {blindSmokeOnLine402,saturateBlindSmoke402} from './blind-smoke-402.ts';
 import {captureBombCells} from './bomb-cells.ts';
 import {violentWorkRefusal} from './colonist-backgrounds.ts';
@@ -34,6 +39,7 @@ export type UtilityApparelCommand416=
   |{type:'utility-reload';pawnId:number;itemId:number}
   |{type:'utility-cancel';pawnId:number};
 export type UtilityApparelJob416=
+  |UtilityReload417
   |{kind:'lance';itemId:number;targetId:number;endCore:number}
   |{kind:'reload';itemId:number;fuelId:number;contact:Cell;endCore?:number};
 
@@ -62,8 +68,8 @@ function spendCharge(w:World,pile:MaterialPile):void {
   }
 }
 
-function burst(w:World,p:Pawn,pile:MaterialPile):void {
-  const center=p,grid=captureWorldShotGrid(w,{minX:p.x-5,minZ:p.z-5,maxX:p.x+5,maxZ:p.z+5});
+function burst(w:World,center:Cell,pile:MaterialPile):void {
+  const grid=captureWorldShotGrid(w,{minX:center.x-5,minZ:center.z-5,maxX:center.x+5,maxZ:center.z+5});
   const primary=captureBombCells(w,center,PACK_RADIUS_416,true);
   const exposed=primary.filter(i=>!grid.blocksSight(i%w.width,Math.floor(i/w.width)));
   if(pile.item==='smokepop-belt'){
@@ -90,7 +96,54 @@ function burst(w:World,p:Pawn,pile:MaterialPile):void {
   spendCharge(w,pile);
 }
 
-function lanceTarget(w:World,p:Pawn,id:number):Pawn|undefined {
+const spawned417=(p:Pawn)=>p.state!=='dead'&&p.cryptosleepHeldAt271===undefined&&p.shipCryptosleepHeldAt277===undefined;
+function chargedPack417(w:World,p:Pawn,item:'firefoam-pack'|'smokepop-belt'):MaterialPile|undefined {
+  return wornPiles(w,p.id).find(pile=>pile.item===item&&(pile.apparel?.charges416??0)>0);
+}
+
+/** CompAIUsablePack checks the wearer's own hash, independent from orders or
+ * the player's mode. No fire list is read by actors without a charged pack. */
+export function autoFirefoam417(w:World,p:Pawn):void {
+  if(w.schemaVersion<417||!w.fires?.items.length||(w.tick*10+p.id)%60>=10||!spawned417(p)||
+    isColonist(p)&&!p.prisoner||p.state==='downed'||p.state==='sleeping'||p.medicalSleep||p.mental?.crisis||carrierOf(w,p.id))return;
+  const pack=chargedPack417(w,p,'firefoam-pack');
+  if(!pack)return;
+  const c=combatCell297(Number(w.schemaVersion),p,w.tick*10),center={x:Math.floor(c.x),z:Math.floor(c.z)};
+  let chance=0;
+  for(const fire of w.fires.items){
+    const position=firePosition(w,fire);
+    if(fire.attachedPawnId===p.id||position&&distanceSquared(center,position)===0){chance=1;break;}
+    if(position&&distanceSquared(center,position)<=1.9**2)chance=.2;
+  }
+  if(chance&&healthRandom(w)<chance)burst(w,center,pack);
+}
+
+/** Bullet notifies the hit actor and the nine cells around the impact. Caller
+ * has already dispatched all explosive and non-ballistic projectiles. */
+export function autoSmokeAtImpact417(w:World,launcherKey:string,impact:Cell,core:number,hit?:Pawn):boolean {
+  if(w.schemaVersion<417||!launcherKey.startsWith('structure:'))return false;
+  const turret=structureById(w,Number(launcherKey.slice(10)));
+  if(!turret||!isGunTurret406(turret.kind)||turret.factionId===null)return false;
+  const affiliation={faction:'colony' as const,...turret.factionId!==undefined?{worldAffiliation259:{revision:1 as const,factionId:turret.factionId,hostFactionId:null,guestStatus:'Guest' as const}}:{}};
+  let changed=false;
+  for(const p of hit?[hit,...w.pawns.filter(p=>p!==hit)]:w.pawns){
+    if(!spawned417(p)||isColonist(p)||carrierOf(w,p.id)||!factionsHostile(affiliation,p,w))continue;
+    const c=combatCell297(Number(w.schemaVersion),p,core);
+    const x=Math.floor(c.x),z=Math.floor(c.z);
+    if(p!==hit&&(Math.abs(x-impact.x)>1||Math.abs(z-impact.z)>1)||w.blindSmoke402?.[z*w.width+x])continue;
+    const pack=chargedPack417(w,p,'smokepop-belt');
+    if(pack){burst(w,{x,z},pack);changed=true;}
+  }
+  return changed;
+}
+
+function lanceTarget(w:World,p:Pawn,id:number):LivingTarget|undefined {
+  if(w.schemaVersion>=417){
+    const target=combatTarget(w,id);
+    if(!target||target===p||distanceSquared(p,target)>LANCE_RANGE_416**2||!eligiblePsychicTarget417(w,target))return;
+    const grid=captureWorldShotGrid(w,{minX:Math.min(p.x,target.x)-2,minZ:Math.min(p.z,target.z)-2,maxX:Math.max(p.x,target.x)+2,maxZ:Math.max(p.z,target.z)+2});
+    return findShotLine(grid,p,{cell:target,leans:true},LANCE_RANGE_416).ok?target:undefined;
+  }
   const target=w.pawns.find(candidate=>candidate.id===id);
   if(!target||target===p||target.state==='dead'||target.state==='downed'||target.cryptosleepHeldAt271!==undefined||
     target.shipCryptosleepHeldAt277!==undefined||carrierOf(w,target.id)||distanceSquared(p,target)>LANCE_RANGE_416**2||
@@ -147,7 +200,7 @@ export function applyUtilityApparel416(w:World,c:UtilityApparelCommand416):Comma
   let task:UtilityApparelJob416|undefined;
   if(c.type==='utility-reload'){
     if(!isPackApparel416(item)||charges>=UTILITY_APPAREL_416[item].charges)return fail('Cet équipement ne se recharge pas ou est plein.');
-    task=reserveReload(w,p,pile,item);
+    task=w.schemaVersion>=417?reserveReload417(w,p,pile.id,item):reserveReload(w,p,pile,item);
     if(!task)return fail('Pas assez de chimiocarburant accessible.');
   }else{
     if(!p.draft||!charges||violentWorkRefusal(p)||!Number.isSafeInteger(c.targetId)||!lanceTarget(w,p,c.targetId!))return fail('Cible psychique hors de portée, cachée ou immunisée.');
@@ -157,7 +210,7 @@ export function applyUtilityApparel416(w:World,c:UtilityApparelCommand416):Comma
   if(!drops||!releaseWork(w,p,drops))return fail('Le colon ne peut pas libérer son activité.');
   clearQueuedOrders(w,p);cancelShooting(p);cancelMelee(p);
   if(p.draft){p.draft.target=null;p.draft.queue=[];p.draft.lastActiveTick=w.tick;}
-  p.path=[];p.utilityApparelJob416=task;p.state=task.kind==='reload'?'moving':'working';
+  p.path=[];p.utilityApparelJob416=task;p.state=task.kind==='lance'?'working':'moving';
   return {ok:true};
 }
 
@@ -167,6 +220,13 @@ export function processUtilityApparel416(w:World,p:Pawn,context:NeedContext):boo
   const pile=worn(w,p,task.itemId);
   if(!pile||!capable(p)){stopUtilityApparel416(p);return false;}
   const item=pile.item as UtilityApparel416,core=effectiveCore297(w);
+  if(task.kind==='reload-417'){
+    const state=isPackApparel416(item)?advanceReload417(w,p,task,item,pile,core,context):'stop';
+    if(state==='done'||state==='stop'){stopUtilityApparel416(p);return state==='done';}
+    if(p.draft)p.draft.lastActiveTick=w.tick;
+    p.state=state;
+    return true;
+  }
   if(task.kind==='reload'){
     if(!isPackApparel416(item)){stopUtilityApparel416(p);return false;}
     const facts=UTILITY_APPAREL_416[item],fuel=reloadFuel(w,p,task.fuelId,facts.chemfuel),cell=fuel&&pileCell(w,fuel);
@@ -185,7 +245,10 @@ export function processUtilityApparel416(w:World,p:Pawn,context:NeedContext):boo
     if(!p.draft||!pile.apparel!.charges416){stopUtilityApparel416(p);return false;}
     if(core>=task.endCore){
       const target=lanceTarget(w,p,task.targetId);
-      if(target)applyLance(w,pile,target);
+      if(target){
+        if(w.schemaVersion>=417){applyPsychicLance417(w,target,pile.item==='psychic-shock-lance');spendCharge(w,pile);}
+        else if(isPawnTarget(target))applyLance(w,pile,target);
+      }
       stopUtilityApparel416(p);return true;
     }
   }
@@ -205,7 +268,9 @@ export function validUtilityApparelJobs416(w:World,version:number):boolean {
     const item=worn(w,p,task.itemId);
     if(!item||!isUtilityApparel416(item.item))return false;
     const end=task.endCore;
-    if(task.kind==='reload'){
+    if(task.kind==='reload-417'){
+      if(!isPackApparel416(item.item)||!validReload417(w,p,version,task,item.item,core))return false;
+    }else if(task.kind==='reload'){
       const fuel=pileById(w,task.fuelId),c=task.contact;
       if(!isPackApparel416(item.item)||!Number.isSafeInteger(task.fuelId)||fuelIds.has(task.fuelId)||
         !fuel||fuel.item!=='chemfuel'||fuel.owner.type!=='ground'&&(!(fuel.owner.type==='pawn'||fuel.owner.type==='inventory')||fuel.owner.pawnId!==p.id)||

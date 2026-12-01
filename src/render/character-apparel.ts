@@ -1,3 +1,4 @@
+import {WORN_UTILITY_CODES_417} from './pawn-apparel-bits';
 import {packStartingApparelTint256,startingApparelTintHex256} from '../sim/starting-apparel-color-256';
 import {activeApparelColorHex383} from '../sim/apparel-active-color-383';
 import { APPAREL,apparelLabel,type ApparelItem } from '../sim/apparel-rules';
@@ -31,6 +32,8 @@ export function apparelProjection(world:World):ReadonlyMap<number,readonly Mater
   return result;
 }
 export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
+  const utility=pieces.find(p=>Object.hasOwn(WORN_UTILITY_CODES_417,p.item));
+  const utility417=utility?WORN_UTILITY_CODES_417[utility.item as keyof typeof WORN_UTILITY_CODES_417]:undefined;
   const family=(name:string)=>pieces.find(p=>APPAREL[p.item as ApparelItem]?.family===name);
   const tuque=pieces.find(p=>{const f=APPAREL[p.item as ApparelItem]?.family;return f==='tuque'||f==='hood'||f==='tribal-headdress'||f==='war-veil';}),vest=pieces.find(p=>p.item==='flak-vest');
   const mask=family('cloth-mask')??pieces.find(p=>p.item==='wood-war-mask'||APPAREL[p.item as ApparelItem]?.family==='war-veil');
@@ -45,7 +48,7 @@ export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
   const pantsColor=pantsTint?activeColor383(pants)??startingApparelTintHex256(pantsTint):garmentColor(pants);
   const jacket=!!outer&&APPAREL[outer.item as ApparelItem].family==='jacket';
   const vestVisible=!!vest&&(!outer||APPAREL[outer.item as ApparelItem].family==='duster')&&!plate&&!recon;
-  return {marine:top?.item==='marine-armor',...(mask?{maskColor:garmentColor(mask)}:{}),shirt:!!shirt,tribal:!!tribal,jacket,tshirt:!!shirt&&APPAREL[shirt.item as ApparelItem].family==='tshirt',
+  return {...utility417===undefined?{}:{utility417},marine:top?.item==='marine-armor',...(mask?{maskColor:garmentColor(mask)}:{}),shirt:!!shirt,tribal:!!tribal,jacket,tshirt:!!shirt&&APPAREL[shirt.item as ApparelItem].family==='tshirt',
     vest:vestVisible,
     helmet:!!simple||pieces.some(p=>p.item==='psychic-foil-helmet'||p.item==='flak-helmet'||p.item==='plasteel-flak-helmet'||p.item==='recon-helmet'||p.item==='marine-helmet'),
     plateArmor:!!plate,simpleHelmet:!!simple,simpleHelmetColor:simple?hatColor??APPAREL[simple.item as ApparelItem].color:undefined,

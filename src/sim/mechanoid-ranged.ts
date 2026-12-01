@@ -68,9 +68,10 @@ export interface MechanoidRangedPost {targetKey:LivingTargetKey;cell:Cell;path:C
 export function planMechanoidRangedPost(w:World,m:Mechanoid,budget:SearchBudget,batch:MechanoidCombatBatch,
   q:MechanoidRangedQueries,onAccess?:(access:CandidateAccess)=>void):MechanoidRangedPost|null|undefined {
   if(!mechanoidGunAvailable(w,m,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10,q))return;
-  const profile=mechanoidRangedProfile(m.mechKind)!,group=mechanicalDuty256(w,m);
+  const profile=mechanoidRangedProfile(m.mechKind)!,group=m.psychicBerserk417===undefined?mechanicalDuty256(w,m):undefined;
   const candidates:LivingTarget[]=[];
-  for(const t of batch.targets?.()??[...w.pawns,...(w.wildlife?.animals??[])]){
+  const roster=batch.targets?.()??[...w.pawns,...(w.wildlife?.animals??[])];
+  for(const t of m.psychicBerserk417===undefined?roster:[...roster,...w.mechanoids??[]]){
     if(budget.pairs<=0)return null;budget.pairs--;
     if(!mechanoidEnemy(w,m,t)||distanceSquared(m,t)>65**2)continue;
     if(budget.pairs<=0)return null;budget.pairs--;
@@ -109,17 +110,19 @@ export function planMechanoidRangedPost(w:World,m:Mechanoid,budget:SearchBudget,
 export function admitMechanoidRangedOrder(w:World,m:Mechanoid,plan:MechanoidRangedPost,core:number,q:MechanoidRangedQueries):boolean {
   if(core!==(isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10)||!Number.isSafeInteger(core+550)||m.ranged||m.melee?.strike||(m.motion?.end??0)>(isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveLocal297(w):w.tick)
     ||m.stun&&core<m.stun.untilCore||empMechanoidActive(m,core)
-    ||!mechanoidGunAvailable(w,m,core,q)||!mechanicalDuty256(w,m))return false;
+    ||!mechanoidGunAvailable(w,m,core,q))return false;
   const target=combatTargetByKey(w,plan.targetKey),profile=mechanoidRangedProfile(m.mechKind)!;
-  const group=mechanicalDuty256(w,m)!;
+  const berserk=m.psychicBerserk417!==undefined,group=berserk?undefined:mechanicalDuty256(w,m);
+  if(!group&&!berserk)return false;
   if(!target||!mechanoidEnemy(w,m,target)||distanceSquared(m,target)>72**2||!q.stands()(plan.cell)
-    ||group.phase==='staging'&&distanceSquared(plan.cell,group.stage.point)>28**2
+    ||group?.phase==='staging'&&distanceSquared(plan.cell,group.stage.point)>28**2
     ||!findShotLine(q.grid(),plan.cell,{cell:target,leans:!isAnimalTarget(target)&&!['resting','sleeping'].includes(target.state)},profile.range).ok)return false;
   let previous:Cell&{id:number}=m;for(const cell of plan.path){if(!canStep(w,previous,cell,q.blocked(),EMPTY))return false;previous={...cell,id:m.id};}
   if(previous.x!==plan.cell.x||previous.z!==plan.cell.z)return false;
   const random={rng:w.rng},jobUntilCore=core+450+Math.floor(healthRandom(random)*101);
   cancelMelee(m);m.ranged={order:{targetKey:plan.targetKey,admittedAtCore:core,jobUntilCore},stance:null};
-  m.path=plan.path.map(c=>({...c}));mechanicalOrder256(m)!.goal={...plan.cell};w.rng=random.rng;
+  const duty=mechanicalOrder256(m);
+  m.path=plan.path.map(c=>({...c}));if(duty)duty.goal={...plan.cell};w.rng=random.rng;
   beginWarmup(w,m,core,q);
   return true;
 }
@@ -174,7 +177,7 @@ export function advanceMechanoidRanged(w:World,m:Mechanoid,core:number,q:Mechano
     const random={rng:w.rng},emission=emitRevolverBullet({grid:q.grid(),line,origin:{x:m.x+.5,z:m.z+.5},launcherKey:`mech:${m.id}`,equipmentKey:null,
       target:{key:combatTargetKey(target),cell:target,full:false,canBenefitFromCover:true},aim:report,cover,profile,canHitOtherPawns:true,
       preventFriendlyFire:false,coverAnchor:key=>q.targets().anchor(key)},()=>healthRandom(random));
-    registerWorldProjectile(w,emission.flight,'normal',{friendlyPawnIds:[],friendlyTargetKeys:(w.mechanoids??[]).map(friend=>`mech:${friend.id}` as const),
+    registerWorldProjectile(w,emission.flight,'normal',{friendlyPawnIds:[],friendlyTargetKeys:(w.mechanoids??[]).filter(friend=>m.psychicBerserk417===undefined&&friend.psychicBerserk417===undefined).map(friend=>`mech:${friend.id}` as const),
       friendlyFireFactor:friendlyFireFactor(w)},random.rng,core,mechanoidGunId(m.mechKind)!);
   }
   state.stance={phase:'cooldown',targetKey:stance.targetKey,startedAtCore:core,lastAdvancedAtCore:core,remainingCore:profile.cooldownCoreTicks};

@@ -1,3 +1,4 @@
+import {WORN_UTILITY_DYE_417} from '../pawn-apparel-bits';
 import * as THREE from 'three/webgpu';
 import {APPAREL} from '../../sim/apparel-rules';
 import {PAWN_MODEL_SCALE} from '../../world/scale';
@@ -96,6 +97,8 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
     // middle layer in depth and above the shirt shoulder, including its cap.
     prism(`apparel-duster-${name}`,[.126,.35,.16,.40,.724],[side*.19,.841,.022],0,hip,ORIGAMI_DUSTER_DYE,P.outerwear);
   }
+  box('apparel-utility-shell',[.29,.34,.15],[0,1.00,-.272],0,hip,WORN_UTILITY_DYE_417,P.steel,0xae7a62);
+  box('apparel-utility-clasp',[.15,.064,.035],[0,1.09,-.36],0,hip,WORN_UTILITY_DYE_417,P.charcoal,0x776b63);
   prism('apparel-duster-back',[.492,.068,.535,.086,.724],[0,.839,-.167],0,hip,ORIGAMI_DUSTER_DYE,P.outerwear);
   prism('apparel-tribal-hem',[.52,.35,.57,.385,.28],[0,.618,0],0,hip,-3,P.shirt);
   prism('apparel-parka-coat',[.56,.43,.60,.45,.80],[0,.819,0],0,hip,ORIGAMI_PARKA_DYE,P.outerwear);

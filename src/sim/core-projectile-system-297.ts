@@ -1,3 +1,4 @@
+import {autoSmokeAtImpact417} from './utility-apparel-416.ts';
 import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {landedStartingPods256,damageStartingPod256} from './starting-pod-damage-256.ts';
@@ -145,6 +146,7 @@ export function createCoreProjectileStepper297(world:World) {
       if(a.kind!=='exit'){if(!startEmpExplosion(world,p,core))throw new RangeError('Cannot commit EMP impact');impact();}
       continue;
     }
+    if(a.kind!=='exit'&&autoSmokeAtImpact417(world,p.flight.launcherKey,{x:Math.floor(a.point.x),z:Math.floor(a.point.z)},core,pawn))impact();
     if(pod){if(!damageStartingPod256(world,pod,profile.damage,core))throw new RangeError('Cannot commit Bullet active transporter impact');impact();}
     if(animal){
       const launcher=world.pawns.find(pawn=>`pawn:${pawn.id}`===p.flight.launcherKey);

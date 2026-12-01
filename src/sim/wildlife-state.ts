@@ -54,7 +54,7 @@ export interface WildAnimal extends Cell { defendMaster415?:number; traderCarrie
   /** Physical predator hunt; never a reservation of the living prey. */
   predation?:{targetId:number;startedAtCore:number;firstHit:boolean};
   /** Temporary mental hostility, distinct from retaliation and predation. */
-  manhunter?:{permanent261?:true;startedAtCore:number;rng:number;zeroRestTicks:number;exhausted?:true;targetId?:number;door?:{targetId:number;remaining:number;untilCore:number}};
+  manhunter?:{psychic417?:true;permanent261?:true;startedAtCore:number;rng:number;zeroRestTicks:number;exhausted?:true;targetId?:number;door?:{targetId:number;remaining:number;untilCore:number}};
   sleepUntilCore?:number;
   path:Cell[]; motion?:TravelSegment; nextDecision:number;
   meal?:{kind:'plant'|'pile';id:number;quantity:number;progress:number};

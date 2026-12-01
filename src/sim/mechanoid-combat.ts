@@ -1,3 +1,4 @@
+import {advanceMechPsychic417} from './psychic-lance-targets-417.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
 import {markActorRecordSource297} from './actor-record-source-297.ts';
 import {markActorMotionSource297} from './actor-motion-source-297.ts';
@@ -80,7 +81,7 @@ function present(w:World,m:Mechanoid,core:number):LivingTarget|undefined {
 function acquire(w:World,m:Mechanoid,budget:SearchBudget,batch:MechanoidCombatBatch):{target?:LivingTarget;path?:Cell[];access?:CandidateAccess}|null {
   if(!budget.remaining)return null;
   const candidates:LivingTarget[]=[];
-  for(const t of [...w.pawns,...(w.wildlife?.animals??[])]){
+  for(const t of [...w.pawns,...(w.wildlife?.animals??[]),...m.psychicBerserk417===undefined?[]:w.mechanoids??[]]){
     if(budget.pairs<=0)return null;budget.pairs--;
     if(!mechanoidEnemy(w,m,t)||distanceSquared(m,t)>65**2)continue;
     if(budget.pairs<=0)return null;budget.pairs--;
@@ -119,7 +120,8 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
   if(m.ranged?.order&&w.tick*10>=m.ranged.order.jobUntilCore){cancelMechanoidRanged(m);m.path=[];if(mechanicalOrder256(m))mechanicalOrder256(m)!.goal=null;}
   if(m.moveCooldown)return;
   if(m.state==='dead'||m.state==='downed')return;
-  const group=readMechRaid(w,m);if(!group){cancelMelee(m);cancelMechanoidRanged(m);m.path=[];m.state='idle';return;}
+  const berserk=m.psychicBerserk417!==undefined,group=berserk?undefined:readMechRaid(w,m),duty=mechanicalOrder256(m);
+  if(!group&&!berserk){cancelMelee(m);cancelMechanoidRanged(m);m.path=[];m.state='idle';return;}
   const core=w.tick*10;
   if(m.melee?.strike||m.stun&&m.stun.untilCore>core){m.path=[];m.state='idle';return;}
   const q=batch.ranged??mechanoidRangedQueries(w,batch.grid,batch.blocked);
@@ -128,27 +130,27 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
     const order=m.ranged.order,target=combatTargetByKey(w,order.targetKey),end=m.path.at(-1)??m;
     if(!target||!mechanoidEnemy(w,m,target)||distanceSquared(m,target)>72**2||!mechanoidGunAvailable(w,m,core,q)
       ||!q.stands()(end)){
-      cancelMechanoidRanged(m);m.path=[];mechanicalOrder256(m)!.goal=null;
+      cancelMechanoidRanged(m);m.path=[];if(duty)duty.goal=null;
     }else{
-      const step=m.path[0];if(step&&!travel(w,m,step,getLight,getBlocked())){cancelMechanoidRanged(m);m.path=[];mechanicalOrder256(m)!.goal=null;m.planCooldown=0;m.state='idle';}
+      const step=m.path[0];if(step&&!travel(w,m,step,getLight,getBlocked())){cancelMechanoidRanged(m);m.path=[];if(duty)duty.goal=null;m.planCooldown=0;m.state='idle';}
       else if(!step)m.state='idle';return;
     }
   }
   let target:LivingTarget|import('./types.ts').Structure|undefined=m.melee?.order?.structure?w.structures.find(s=>s.id===m.melee!.order!.targetId&&isBarrier(s)):present(w,m,core);
-  if(m.melee?.order&&!target){cancelMelee(m);m.path=[];mechanicalOrder256(m)!.goal=null;}
+  if(m.melee?.order&&!target){cancelMelee(m);m.path=[];if(duty)duty.goal=null;}
   let searched=false,access:CandidateAccess|undefined;
   if(m.mechKind!=='scyther'&&!target&&!m.planCooldown&&mechanoidGunAvailable(w,m,core,q)){
     const plan=planMechanoidRangedPost(w,m,budget,batch,q,reach=>{access=reach;});
     if(plan===null)return;
     searched=true;m.planCooldown=20;
     if(plan&&admitMechanoidRangedOrder(w,m,plan,core,q)){
-      const step=m.path[0];if(step&&!travel(w,m,step,getLight,getBlocked())){cancelMechanoidRanged(m);m.path=[];mechanicalOrder256(m)!.goal=null;m.planCooldown=0;m.state='idle';}
+      const step=m.path[0];if(step&&!travel(w,m,step,getLight,getBlocked())){cancelMechanoidRanged(m);m.path=[];if(duty)duty.goal=null;m.planCooldown=0;m.state='idle';}
       else if(!step)m.state='idle';return;
     }
   }
   if(!target&&!m.planCooldown&&!searched){
     const plan=acquire(w,m,budget,batch);
-    if(plan!==null){searched=true;access=plan.access;m.planCooldown=20;if(plan.target){const draft={rng:w.rng};m.melee={order:{targetId:plan.target.id,startedDowned:false,jobUntilCore:core+360+Math.floor(healthRandom(draft)*121)},strike:null};w.rng=draft.rng;m.path=plan.path!;target=plan.target;mechanicalOrder256(m)!.goal=null;}}
+    if(plan!==null){searched=true;access=plan.access;m.planCooldown=20;if(plan.target){const draft={rng:w.rng};m.melee={order:{targetId:plan.target.id,startedDowned:false,jobUntilCore:core+360+Math.floor(healthRandom(draft)*121)},strike:null};w.rng=draft.rng;m.path=plan.path!;target=plan.target;if(duty)duty.goal=null;}}
   }
   if(target){
     if(meleeTargetContact(w,m,target,batch.blocked())){m.path=[];m.state='idle';return;}
@@ -160,21 +162,23 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
       }else if(!safe){m.path=[];m.state='idle';return;}
     }
   }else if(!m.path.length){
+    if(!group||!duty){m.state='idle';return;}
     if(!access&&(!budget.remaining||m.planCooldown&&!searched)){m.state='idle';return;}
     if(!access)budget.remaining--;m.planCooldown=20;
     if(group.phase==='staging'){
       const point=group.stage.point,reach=access??candidateAccess(w,m,getBlocked(),EMPTY,true),path=reach.has(point.z*w.width+point.x)?routeToCell(w,point,reach):null;
-      if(!path){m.state='idle';return;}m.path=path;mechanicalOrder256(m)!.goal={...point};
+      if(!path){m.state='idle';return;}m.path=path;duty.goal={...point};
     }else{
-      const route=raidRoute(w,m,false,getBlocked(),access);if(!route){m.state='idle';mechanicalOrder256(m)!.goal=null;return;}
-      m.path=route.path;mechanicalOrder256(m)!.goal=route.goal;
+      const route=raidRoute(w,m,false,getBlocked(),access);if(!route){m.state='idle';duty.goal=null;return;}
+      m.path=route.path;duty.goal=route.goal;
       if(route.barrier)m.melee={order:{targetId:route.barrier.id,startedDowned:false,structure:true},strike:null};
     }
   }
-  const step=m.path[0];if(step&&!travel(w,m,step,getLight,getBlocked())){m.path=[];mechanicalOrder256(m)!.goal=null;m.planCooldown=0;m.state='idle';}else if(!step)m.state='idle';
+  const step=m.path[0];if(step&&!travel(w,m,step,getLight,getBlocked())){m.path=[];if(duty)duty.goal=null;m.planCooldown=0;m.state='idle';}else if(!step)m.state='idle';
 }
 /** Called exactly once/Core by the common owner scheduler; no second clock. */
 export function advanceMechanoidCombat(w:World,m:Mechanoid,core:number,batch=mechanoidCombatBatch(w)):boolean {
+  if(m.psychicBerserk417!==undefined||m.health?.psychicShockUntil416!==undefined)advanceMechPsychic417(w,m,core);
   if(sleepingTempleMech256(m))return false;
   if(m.stun&&core>=m.stun.untilCore)delete m.stun;if(m.stagger&&core>=m.stagger.untilCore)delete m.stagger;
   const recovery=m.melee?.strike,pause=recovery?.empPause;
@@ -190,10 +194,10 @@ export function advanceMechanoidCombat(w:World,m:Mechanoid,core:number,batch=mec
   const melee=m.melee;if(!melee)return false;
   if(!melee.order&&!melee.strike){delete m.melee;return false;}
   if(shipCasketCarrierOf277(w,{kind:'mechanical',id:m.id})||m.state==='dead'||m.state==='downed'||m.stun&&core<m.stun.untilCore||empMechanoidActive(m,core)||melee.strike||(m.motion?.end??0)>core/10)return false;
-  const group=readMechRaid(w,m);if(!group){cancelMelee(m);m.path=[];return false;}
+  const group=readMechRaid(w,m);if(!group&&m.psychicBerserk417===undefined){cancelMelee(m);m.path=[];return false;}
   if(melee.order?.structure){
     const target=w.structures.find(s=>s.id===melee.order!.targetId&&isBarrier(s));
-    if(!target||group.phase!=='assault'){cancelMelee(m);m.path=[];return false;}
+    if(!target||group?.phase!=='assault'){cancelMelee(m);m.path=[];return false;}
     const cell=structureMeleeCell(w,m,target,batch.blocked());if(!cell)return false;
     const draft={rng:w.rng},draw=()=>healthRandom(draft),tool=chooseMeleeTool(mechanoidMeleeTools(m),draw);if(!tool)return false;
     const raw=Math.max(1,tool.damage*(.8+draw()*.4)),floor=Math.floor(raw),amount=floor+Number(draw()<raw-floor);

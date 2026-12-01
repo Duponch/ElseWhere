@@ -10,7 +10,7 @@ import {productionResearchUnlocked,validFlakIngredients} from '../src/sim/machin
 import {projectProgress,researchCost,selectResearch} from '../src/sim/research.ts';
 import {newPowerState} from '../src/sim/power-rules.ts';
 import {SCHEMA_VERSION,type Structure,type World} from '../src/sim/types.ts';
-import {isUtilityApparel416,type UtilityApparel416} from '../src/sim/utility-apparel-content-416.ts';
+import {isUtilityApparel416,UTILITY_APPAREL_SCHEMA_416,type UtilityApparel416} from '../src/sim/utility-apparel-content-416.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {createMachiningFixture} from './scenarios/machining-v101.ts';
@@ -87,7 +87,7 @@ describe('Core utility apparel',()=>{
   it('requires actual research, checks ingredients and strips new catalogue content from 415',()=>{
     const w=map();
     const bill=newCookingBill(55,'make-firefoam-pack');
-    expect(validBillSettings(bill,'make-firefoam-pack',SCHEMA_VERSION-1)).toBe(false);
+    expect(validBillSettings(bill,'make-firefoam-pack',UTILITY_APPAREL_SCHEMA_416-1)).toBe(false);
     expect(productionResearchUnlocked(w,'make-firefoam-pack')).toBe(false);
     expect(selectResearch(w,'smokepop-belt').ok).toBe(false);
     expect(validFlakIngredients('make-firefoam-pack',[{item:'steel',quantity:20},{item:'component',quantity:1},{item:'chemfuel',quantity:30}])).toBe(true);
@@ -97,9 +97,9 @@ describe('Core utility apparel',()=>{
     expect(productionResearchUnlocked(w,'make-firefoam-pack')).toBe(true);
     delete w.research;
     wear(w,'firefoam-pack');
-    const old=asOldSchema(serializeWorld(w),SCHEMA_VERSION-1),loaded=deserializeWorld(old);
+    const old=asOldSchema(serializeWorld(w),UTILITY_APPAREL_SCHEMA_416-1),loaded=deserializeWorld(old);
     expect(loaded.piles.some(p=>isUtilityApparel416(p.item))).toBe(false);
-    expect(()=>deserializeWorld(serializeWorld(w).replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${SCHEMA_VERSION-1}`))).toThrow(/Invalid version/);
+    expect(()=>deserializeWorld(serializeWorld(w).replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${UTILITY_APPAREL_SCHEMA_416-1}`))).toThrow(/Invalid version/);
   });
   it('imports spent packs, partly used lances and the Core full-charge default',()=>{
     const base=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');

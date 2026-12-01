@@ -1,3 +1,4 @@
+import {animalCarrier} from './animal-rest-state.ts';
 import {humanById379} from './human-roster-379.ts';
 import {humanThreatCandidates379} from './human-threat-candidates-379.ts';
 import {animalBodySize} from './animal-life.ts';
@@ -40,6 +41,9 @@ export const combatTargetSize=(p:LivingTarget,version:number)=>isAnimalTarget(p)
 /** Hostile mechanical factions share one relation; mental hostility does not
  * turn another machine into an enemy of that faction. */
 export function mechanoidEnemy(w:World,m:Mechanoid,t:LivingTarget):boolean {
+  if(m.psychicBerserk417!==undefined||isMechanoidTarget(t)&&t.psychicBerserk417!==undefined)
+    return t.id!==m.id&&t.state!=='dead'&&t.state!=='downed'&&!t.health?.death&&
+      (isMechanoidTarget(t)?t.shipCryptosleepHeldAt277===undefined:isAnimalTarget(t)?!animalCarrier(w,t.id):!carrierOf(w,t.id));
   return !sleepingTempleMech256(m)&&t.id!==m.id&&!isMechanoidTarget(t)&&!['dead','downed'].includes(t.state)&&!t.health?.death
     &&(isAnimalTarget(t)?!!t.domestic||!!t.manhunter||activeHiveInsect256(t):!t.prisoner&&!carrierOf(w,t.id));
 }

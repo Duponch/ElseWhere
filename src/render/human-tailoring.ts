@@ -189,7 +189,7 @@ export function humanTailoringUvNode(){
   const c=HUMAN_PAINT_CHARTS;
   return Fn(()=>{
     const p=positionGeometry,n=attribute('normal','vec3'),traits=attribute('pawnRigTraits','vec4'),dye=traits.y,bone=traits.x;
-    const equipment=attribute('aEquipment','vec4'),outfit=equipment.y,front=n.z.greaterThan(.8),back=n.z.lessThan(-.8);
+    const equipment=attribute('aEquipment','vec4'),outfit=equipment.y.floor(),front=n.z.greaterThan(.8),back=n.z.lessThan(-.8);
     const chart=float(c.plain).toVar(),pick=(name:Chart)=>float(c[name]);
     If(n.y.abs().lessThanEqual(.8),()=>{
       If(dye.equal(2),()=>{

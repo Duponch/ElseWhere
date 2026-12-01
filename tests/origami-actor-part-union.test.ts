@@ -4,6 +4,7 @@ import {ActorPartUnionIndex,HumanPartUnionReader,createActorPartUnionIndex,readH
 import {origamiHumanGeometry} from '../src/render/origami/human-geometry';
 import {origamiAnimalPresentationGeometry} from '../src/render/origami/animal-geometry';
 import {createRigBrushGeometry} from '../src/render/origami/rig-brush';
+import {WORN_UTILITY_DYE_417,WORN_UTILITY_SCALE_417} from '../src/render/pawn-apparel-bits';
 
 function humanOwners(rows:readonly {hair?:number;beard?:number;body?:number;weapon?:number;outfit?:number;worn?:number;activity?:number;cargo?:number}[]):THREE.InstancedBufferGeometry {
  const g=new THREE.InstancedBufferGeometry(),shape=new Float32Array(rows.length*4),equipment=new Float32Array(rows.length*4),motion=new Float32Array(rows.length*4),cargo=new Float32Array(rows.length*4);
@@ -20,6 +21,15 @@ function animalOwners(rows:readonly {absent:number;posture:number}[]):THREE.Inst
  const g=new THREE.InstancedBufferGeometry(),biology=new Float32Array(rows.length*3),state=new Float32Array(rows.length*4);rows.forEach((row,i)=>{biology.set([1,0,row.absent],i*3);state.set([0,0,row.posture,0],i*4);});g.setAttribute('aBiology',new THREE.InstancedBufferAttribute(biology,3));g.setAttribute('aAnimal',new THREE.InstancedBufferAttribute(state,4));return g;
 }
 describe('actor family union removes only triangles hidden for every existing owner',()=>{
+ it('reuses the outfit channel without submitting any utility triangles for unequipped owners',()=>{
+  const body=humanTriangles([0,WORN_UTILITY_DYE_417]),controller=new ActorPartUnionIndex(body,'human'),owners=humanOwners([{outfit:4}]);
+  const reader=new HumanPartUnionReader();
+  try{
+   controller.reconcile(reader.read(owners,1));expect(selected(controller)).toEqual([0,1,2]);
+   owners.getAttribute('aEquipment').setY(0,4+1/WORN_UTILITY_SCALE_417);
+   controller.reconcile(reader.read(owners,1));expect(selected(controller)).toEqual([0,1,2,3,4,5]);
+  }finally{controller.dispose();body.dispose();owners.dispose();}
+ });
  it('does nothing at the disabled/Default boundary and never disposes owner geometry or attributes',()=>{
   const plain=new THREE.InstancedBufferGeometry();expect(createActorPartUnionIndex(plain,'human',false)).toBeUndefined();expect(plain.index).toBeNull();expect(Object.keys(plain.attributes)).toEqual([]);plain.dispose();
   const g=humanTriangles([0,100]),controller=new ActorPartUnionIndex(g,'human');let disposed=0;g.addEventListener('dispose',()=>disposed++);const position=g.getAttribute('position');controller.dispose();controller.dispose();expect(disposed).toBe(0);expect(g.getAttribute('position')).toBe(position);expect(Array.from(g.index!.array)).toEqual([0,1,2,3,4,5]);g.dispose();expect(disposed).toBe(1);

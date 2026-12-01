@@ -1035,3 +1035,48 @@ Comptage repris/adaptés/perdus. Les flèches indiquent le passage du schéma 41
 | Social | 432/4/1 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 220/751/1 | 87/5/0 | 55/65/0 |
+
+## Reprise import30 · schéma 417
+
+- **Cibles psychiques.** Le filtre humain et le blocage par la fumée excluaient des cibles admises par `Verb_CastTargetEffectLances` et `TargetingParameters`. Les lances acceptent les personnes, animaux et mécanoïdes sensibles, encore mobiles, à portée et en vue. Le choc abat la cible et s’éteint sur l’horloge médicale. La folie animale et mécanique déclenche une hostilité générale et réutilise les attaques existantes. Vérifié dans le Core 1.6.4871 et sur des acteurs synthétiques, y compris un mécanoïde attaquant hors raid.
+- **Utilitaires à charges.** Le rechargement réserve le combustible sur plusieurs piles, transporte les quantités prélevées et ne les consomme qu’à la fin du geste. Les prélèvements restent dans l’inventaire lors d’une interruption. Le délai et l’ordre se relisent entre deux piles. `CompAIUsablePack` et `CompFirefoamPack` déclenchent la mousse chez un PNJ éveillé hors crise, à coup sûr sur son propre feu ou sur sa case, à 20 % à moins de 1,9 case. `Bullet.NotifyImpact` et `SmokepopBelt` déclenchent la fumée à l’impact d’un tir de tourelle hostile à proximité, hors fumée existante. Le contrôle automatique de la mousse est regroupé sur les pas de simulation de dix ticks Core.
+- **Coût estimé.** La recherche de chemin multi-source s’exécute à la demande. Les réservations rejoignent les index existants. La mousse ne parcourt les foyers que pour un porteur éligible. La fumée consulte les acteurs uniquement à l’impact d’un projectile de tourelle. Les mécanoïdes affectés rejoignent le répartiteur de combat existant. Les silhouettes réutilisent l’attribut de tenue et son lot GPU. Deux petits volumes partagent les quatre silhouettes. Le lot écarte leurs triangles si personne ne porte ces objets. Les shaders ajoutent une branche de déformation et le décodage de la fraction de tenue. Le nombre d’appels de dessin et la charge CPU par image restent stables. Chronométrage GPU global non effectué.
+
+- **Vérification.** 106 tests ciblés sur 15 fichiers, y compris les assistants de schéma 414–416, les trois suites Architecte et les contrats de rendu. Typage et build de capture réussis. En Chrome WebGPU muet, la même scène avant et après équipement garde 15 appels de dessin sur la vue arrière (16 de face). Elle soumet 96 triangles supplémentaires pour les quatre porteurs (0,08 % de la scène arrière). La migration valide le schéma 416 d’origine puis change uniquement son numéro.
+
+Les trois témoins passent le contrat, 600 ticks et les deux relectures exactes. Les sources sont intactes. GeneratedSave reste qualifié en mode développeur. Comptage repris/adaptés/perdus après requalification. Les 32 familles conservent leurs compteurs du schéma 416.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 362/27/5 | 174/19/2 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2183/15/0 | 436/6/0 | 3314/27/0 |
+| État des bâtiments | 34/0/0 | 6/0/0 | 15/1/0 |
+| Objets et piles | 3458/13/1 | 3914/1/0 | 5388/41/19 |
+| Vêtements | 321/4/0 | 11/0/0 | 138/5/0 |
+| Armes | 33/1/0 | 3/0/0 | 65/7/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 26/6/8 |
+| Animaux | 689/26/0 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
+| Production | 26/13/1 | 0/0/0 | 145/71/3 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/23/6 |
+| Réservations | 0/28/4 | 0/2/0 | 0/38/13 |
+| Social | 432/4/1 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/751/1 | 87/5/0 | 55/65/0 |

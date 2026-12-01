@@ -3,7 +3,7 @@ import {verifyTerrainWriteCaches} from './terrain-mutation-journal.ts';
 import type {Pawn,Job,World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 
-const human=(p:Pawn)=>!!(p.recreation.task?.activity==='read'||p.burial||p.hunting||p.equipmentTask||p.utilityApparelJob416?.kind==='reload'||p.cooking||p.animalHandling||p.animalCare||p.surgery||p.tend||p.need?.kind==='eat'||p.feed||p.animalFeed||p.ward||p.haul||p.orders?.queue?.length);
+const human=(p:Pawn)=>!!(p.recreation.task?.activity==='read'||p.burial||p.hunting||p.equipmentTask||p.utilityApparelJob416&&p.utilityApparelJob416.kind!=='lance'||p.cooking||p.animalHandling||p.animalCare||p.surgery||p.tend||p.need?.kind==='eat'||p.feed||p.animalFeed||p.ward||p.haul||p.orders?.queue?.length);
 const animalService=(p:Pawn)=>!!(p.animalHandling||p.animalCare||p.animalFeed||p.animalRescue||p.shipCasketTask277||p.hunting);
 const animal=(a:WildAnimal)=>!!(a.meal?.kind==='pile'||a.haul);
 const tree=(j:Job)=>j.tree?.kind==='replant';
