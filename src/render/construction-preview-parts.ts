@@ -12,7 +12,7 @@ import { bridgePartsForCell } from './bridge-parts';
 import { roofSlabCellBounds, roofSurfaceCells } from './RoofLayer';
 import { timberCladdingParts } from './TimberCladdingLayer';
 import { doorLeafParts } from './door-parts';
-import { hasAimingTurretModel, miniTurretTopPartsForStructure } from './mini-turret-parts';
+import { hasTurretModel, miniTurretTopPartsForStructure } from './mini-turret-parts';
 import type { Placement } from './primitives';
 import { windBladeParts } from './wind-blade-parts';
 import { buildingMaterialColor } from './building-material-color';
@@ -134,7 +134,7 @@ export function constructionPreviewParts(world: World, specs: readonly Construct
     const structure = virtuals.get(spec)!;
     const linear = lineModels.get(structure.id);
     const parts: Placement[] = linear ? [...linear, ...masonryWallParts(structure, cutaway,contextWorld)] : [...captureFurniture([structure]), ...doorLeafParts(contextWorld, cutaway, [structure]),...masonryWallParts(structure,cutaway,contextWorld)];
-    if (hasAimingTurretModel(structure.kind)) parts.push(...miniTurretTopPartsForStructure(structure));
+    if (hasTurretModel(structure.kind)) parts.push(...miniTurretTopPartsForStructure(structure));
     if (structure.kind === 'wind-turbine') result.rotatedBoxes.push(...windBladeParts(structure).map(part => ({ ...part, key })));
     result.boxes.push(...parts.map(part => ({ ...part, key })));
     if (!parts.length && !timber.walls.some(part => part.key === structure.id)) throw new Error(`Empty construction model for ${spec.kind}`);
@@ -202,7 +202,7 @@ export function constructionGhostParts(world: World, specs: readonly Constructio
   } };
   buildFurniture({ ...contextWorld, structures: subjects, packed: [] }, new THREE.Group(), cutaway, sink as BoxBatches, contextWorld);
   const parts = [...authored.get('furniture') ?? [], ...authored.get('sandbags') ?? [], ...doorLeafParts(contextWorld, cutaway, subjects), ...subjects.flatMap(s => masonryWallParts(s, cutaway,contextWorld))];
-  for (const structure of subjects) if (hasAimingTurretModel(structure.kind)) parts.push(...miniTurretTopPartsForStructure(structure));
+  for (const structure of subjects) if (hasTurretModel(structure.kind)) parts.push(...miniTurretTopPartsForStructure(structure));
   result.boxes.push(...parts.map(part => ({ ...part, key: owner(part) })));
   for (const structure of subjects) if (structure.kind === 'wind-turbine')
     result.rotatedBoxes.push(...windBladeParts(structure).map(part => ({ ...part, key: owners.get(structure.id) })));

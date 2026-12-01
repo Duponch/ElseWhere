@@ -19,6 +19,7 @@ import { WORLD_SCALE } from '../world/scale.ts';
 import { BoxMesh, configureBoxMaterial } from './BoxMesh.ts';
 import { groundFireSmokeProfile } from './fire-paper.ts';
 import type { AnimationDetail } from './AnimationDetail';
+import { projectileGunTurret,turretMuzzle } from './mini-turret-parts';
 
 type Glow = { x:number; y:number; z:number; sx:number; sy:number; sz:number; ry:number; color:number };
 type Smoke = { x:number; y:number; z:number; seed:number; size:number; opacityBias:number; rise:number };
@@ -224,7 +225,7 @@ export class StructureVfxLayer {
     }
     for(const wave of world.firefoam290?.waves??[])tokens.push(`firefoam-wave:${wave.id}:${wave.nextCell}`);
     for(const t of world.fires?.tornadoes421??[])tokens.push(`tornado:${t.id}:${t.x}:${t.z}:${world.tick}`);
-    for(const p of world.projectiles??[])if(p.weaponItem==='mini-turret-gun'&&Math.ceil(p.emittedAtCore/10)===world.tick)tokens.push(`turret-shot:${p.id}`);
+    for(const p of world.projectiles??[])if(projectileGunTurret(p)&&Math.ceil(p.emittedAtCore/10)===world.tick)tokens.push(`turret-shot:${p.id}`);
     if(world.blindSmoke402)for(const [cell,density] of Object.entries(world.blindSmoke402))tokens.push(`blind-smoke:${cell}:${Math.ceil(density/32)}`);
     for(const wave of world.bombWaves??[])if(Math.ceil(bombDetonationCore(wave)/10)===world.tick){
       if(wave.mortarShell404==='shell-smoke')continue;
@@ -387,9 +388,12 @@ export class StructureVfxLayer {
       const from=Math.max(0,wave.nextCell-16);
       for(let i=from;i<wave.nextCell;i++){const cell=wave.cells[i];if(cell===undefined||wave.damageOnlyCells.includes(cell))continue;puff(cell%world.width,.10,Math.floor(cell/world.width),wave.id+i,.30,-.10,.34,2);}
     }
-    for(const p of world.projectiles??[])if(p.weaponItem==='mini-turret-gun'&&Math.ceil(p.emittedAtCore/10)===world.tick){
+    for(const p of world.projectiles??[]){
+      const kind=projectileGunTurret(p);
+      if(!kind||Math.ceil(p.emittedAtCore/10)!==world.tick)continue;
       const from=p.flight.origin,to=p.flight.destination,ry=Math.atan2(to.x-from.x,to.z-from.z);
-      tokens.push(`turret-shot:${p.id}`);glow.push({x:from.x+Math.sin(ry)*.7,y:1.12,z:from.z+Math.cos(ry)*.7,sx:.16,sy:.17,sz:.22,ry,color:0xffd599});
+      const [y,reach]=turretMuzzle[kind],size=kind==='mini-turret'?1:1.65;
+      tokens.push(`turret-shot:${p.id}`);glow.push({x:from.x-.5+Math.sin(ry)*reach,y,z:from.z-.5+Math.cos(ry)*reach,sx:.16*size,sy:.17*size,sz:.22*size,ry,color:0xffd599});
     }
     if(world.blindSmoke402)for(const [cell,density] of Object.entries(world.blindSmoke402)){
       const index=Number(cell),opacity=Math.ceil(density/32);

@@ -230,7 +230,13 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
  case 'sandbags':for(const[x,y]of[[9,39],[31,39],[20,25],[41,25],[9,11],[31,11]]){d.path(`M ${x} ${y+3} Q ${x+11} ${y-2} ${x+21} ${y+3} L ${x+22} ${y+13} Q ${x+11} ${y+17} ${x} ${y+13} Z`,P.wood);d.line([[x+4,y+4],[x+17,y+4]],1,P.paper);}break;
  case 'barricade':d.path('M 7 24 L 58 19 L 59 49 L 8 54 Z',P.wood);d.line([[9,35],[57,31]],2,P.paper);d.line([[17,23],[18,53],[12,51],[12,24]],4,P.ink);d.line([[49,20],[50,50],[55,49],[54,20]],4,P.ink);break;
  case 'spike-trap':d.rect(7,41,49,10,P.wood);for(const x of[12,27,42])d.shape([[x,41],[x+6,12],[x+12,41]],P.silver);break;
- case 'mini-turret':d.rect(15,49,35,6,P.stone);d.shape([[25,49],[25,34],[39,34],[42,49]],P.stone);d.rect(17,24,28,12,P.sage);d.rect(42,24,17,6,P.darkBlue);d.ellipse(25,30,3,3,P.ochre);d.line([[27,24],[23,17]],2);break;
+ case 'mini-turret':
+  d.path('M 30 35 L 13 53 M 33 37 L 34 56 M 34 36 L 51 51',null,4);
+  for(const [x,y] of [[13,53],[34,56],[51,51]])d.ellipse(x!,y!,4,2,P.green);
+  d.shape([[17,24],[23,19],[38,20],[44,26],[40,36],[20,35]],P.sage);
+  d.rect(42,24,17,6,P.darkBlue);d.rect(55,23,5,8,P.blue);
+  d.ellipse(21,27,4,4,P.ochre);
+  break;
  case 'animal-flap':
   d.shape([[12,54],[12,14],[53,16],[53,54],[45,54],[45,23],[20,23],[20,54]],P.wood);
   d.shape([[21,25],[44,26],[44,49],[21,53]],'#c6a889');
@@ -278,20 +284,27 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
   d.shape([[29,43],[20,38],[37,10],[48,16]],'#7d9188');
   d.shape([[35,10],[49,17],[53,12],[38,4]],'#b5ac97');
   break;
- case 'foam-turret':case 'autocannon-turret':case 'uranium-slug-turret':
-  d.shape([[11,48],[51,48],[57,57],[7,57]],P.stone);
-  d.shape([[20,48],[24,29],[41,29],[45,48]],P.sage);
-  d.shape([[14,19],[38,18],[44,35],[16,36]],id==='foam-turret'?'#cae0d9':P.green);
-  if(id==='foam-turret'){
-   d.shape([[36,25],[48,25],[53,21],[53,34],[48,30],[36,30]],P.blue);
-   d.path('M 55 18 L 59 16 M 56 26 L 61 26 M 55 34 L 59 36',null,1.8,P.blue);
-  }else if(id==='autocannon-turret'){
-   d.rect(39,19,19,5,P.darkBlue);d.rect(41,28,17,5,P.darkBlue);
-   d.rect(19,22,6,8,P.ochre);
-  }else{
-   d.shape([[36,21],[61,20],[61,27],[40,28]],P.darkBlue);
-   d.shape([[22,22],[28,30],[19,30]],P.ochre);
-  }
+ case 'foam-turret':
+  d.shape([[8,47],[42,47],[48,55],[6,55]],P.stone);
+  d.path('M 12 46 L 12 28 Q 12 21 17 20 L 35 20 Q 41 22 41 28 L 41 46 Z','#d4c4a4');
+  d.ellipse(26,21,14,5,P.green);
+  d.shape([[34,23],[47,23],[54,19],[54,33],[47,29],[34,30]],P.blue);
+  d.path('M 56 17 L 60 14 M 57 26 L 62 26 M 56 34 L 60 38',null,1.8,P.blue);
+  break;
+ case 'autocannon-turret':
+  d.shape([[7,43],[46,42],[54,54],[10,56]],P.stone);
+  d.shape([[11,19],[32,16],[42,22],[44,38],[33,46],[13,40],[8,30]],P.sage);
+  d.shape([[16,21],[30,18],[35,22],[20,26]],P.ochre);
+  d.shape([[37,22],[56,20],[61,25],[61,36],[56,41],[38,40]],P.darkBlue);
+  d.ellipse(56,30,6,10,P.blue);
+  for(const [x,y] of [[55,25],[58,30],[54,35]])d.ellipse(x!,y!,1.4,1.7,P.darkBlue,.8);
+  break;
+ case 'uranium-slug-turret':
+  d.shape([[7,45],[26,36],[48,46],[28,57]],P.blue);
+  d.shape([[12,25],[36,22],[40,33],[33,40],[13,37]],P.sage);
+  d.shape([[34,26],[60,21],[62,26],[38,32]],P.darkBlue);
+  d.shape([[55,21],[61,19],[64,27],[57,29]],P.blue);
+  d.rect(18,21,13,5,P.ochre);
   break;
  case 'ied-emp':case 'ied-smoke':case 'ied-firefoam':case 'ied-antigrain':
   d.shape([[7,48],[54,46],[58,55],[8,55]],P.wood);

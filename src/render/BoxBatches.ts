@@ -9,6 +9,7 @@ import { material } from './primitives';
 import type { Placement } from './primitives';
 import type {ScenePileChunks,ScenePilePresentation} from './ScenePilePresentation';
 import { BoxMesh, configureBoxMaterial } from './BoxMesh';
+import { createTurretCastGeometry } from './turret-cast-geometry';
 import {SpatialInstanceRanges379,type SpatialInstanceRange379} from './SpatialInstanceRanges379';
 import {markResidentAttributeRange} from './resident-attribute-range';
 import {retainFixedLocalMatrix} from './scene-matrix-pass';
@@ -50,6 +51,7 @@ const RETAINED_BOX_VARIANTS=384;
 export class BoxBatches {
   private readonly graphicsStyle=currentGraphicsStyle();
   private readonly geometry:THREE.BufferGeometry;
+  private readonly turretCastGeometry:THREE.BufferGeometry;
   private readonly roundedRockGeometry:THREE.BufferGeometry;
   private readonly smallRockGeometry:THREE.BufferGeometry;
   private readonly sandbagGeometry:THREE.BufferGeometry;
@@ -103,14 +105,16 @@ export class BoxBatches {
 
   constructor(configure?: (material: THREE.NodeMaterial) => void,private readonly ownedProducer435?:OwnedOpaqueProducer435) {
     if(this.graphicsStyle){
-      const originals=[new THREE.BoxGeometry(1,1,1),createChunkGeometry(),createChunkGeometry(true),createSandbagGeometry(),new THREE.BoxGeometry(1,1,1),...ITEM_SHAPES.map(shape=>createItemGeometry(shape))];
+      const originals=[new THREE.BoxGeometry(1,1,1),createChunkGeometry(),createChunkGeometry(true),createSandbagGeometry(),new THREE.BoxGeometry(1,1,1),...ITEM_SHAPES.map(shape=>createItemGeometry(shape)),createTurretCastGeometry()];
       try{this.surfaceModels=compileNaturalSurfaceModels(originals);}finally{for(const geometry of originals)geometry.dispose();}
       this.geometry=this.surfaceModels.geometries[0]!;this.roundedRockGeometry=this.surfaceModels.geometries[1]!;this.smallRockGeometry=this.surfaceModels.geometries[2]!;this.sandbagGeometry=this.surfaceModels.geometries[3]!;
-      this.itemAtlas=new ItemMeshAtlas(this.surfaceModels.geometries.slice(4));
+      this.itemAtlas=new ItemMeshAtlas(this.surfaceModels.geometries.slice(4,-1));
+      this.turretCastGeometry=this.surfaceModels.geometries.at(-1)!;
     }else{
       // Non-game UI callers have no texture-style context at all. Preserve
       // their original tiny models without preparing an unused stroke table.
       this.geometry=new THREE.BoxGeometry(1,1,1);this.roundedRockGeometry=createChunkGeometry();this.smallRockGeometry=createChunkGeometry(true);this.sandbagGeometry=createSandbagGeometry();this.itemAtlas=new ItemMeshAtlas();
+      this.turretCastGeometry=createTurretCastGeometry();
     }
     solidExplorationMaterial256(this.materials.solid);solidExplorationMaterial256(this.texturedSolid);solidExplorationMaterial256(this.texturedNonBox);
     configure?.(this.materials.solid);
@@ -127,6 +131,7 @@ export class BoxBatches {
     this.roundedRockGeometry.userData.rendererOwned = true;
     this.smallRockGeometry.userData.rendererOwned = true;
     this.sandbagGeometry.userData.rendererOwned = true;
+    this.turretCastGeometry.userData.rendererOwned = true;
     for (const mat of Object.values(this.materials)) { mat.userData.rendererOwned = true; configureBoxMaterial(mat); }
     this.texturedSolid.userData.rendererOwned = this.texturedNonBox.userData.rendererOwned = true;
     configureBoxMaterial(this.texturedSolid);
@@ -155,7 +160,7 @@ export class BoxBatches {
       const models=this.surfaceModels,source=canonicalPreparedSurfaceSource({key:'box-natural-vocabulary-v2',context:graphics,stroke:models.stroke,bodyOptions:()=>({...nonBoxSourceOptions,faceUv:uv(),physicalFaceMask:attribute(SURFACE_STROKE_FACE,'float').lessThan(unitBoxFaces)}),unitBodyProven:true,unitPersonalizedGouacheTransform:body=>paintedSurfaceDecorator(body,this.decorationTexture,attribute(SURFACE_DESIGN_BAKE_UV,'vec2')),assertCurrent:()=>models.stroke.assertCurrent()});
       this.preparedSurfaces=new PreparedSurfaceOwner({key:'box-natural:'+this.geometry.uuid,context:graphics,source:()=>source,personalized:true,maxCellPixels:64,returnCellPixels:56,externalCpuBytes:()=>surfaceDesignGeometryBytes(this.preparedPaintGeometries),externalGpuBytes:()=>1398100,changed:()=>{}});
       models.geometries.forEach((geometry,i)=>{
-        const baked=surfaceDesignedGeometry(geometry,(nx,ny,nz)=>i>=5?itemSurfaceTile(ITEM_SHAPES[i-5],nx,ny,nz):0);
+        const baked=surfaceDesignedGeometry(geometry,(nx,ny,nz)=>i>=5&&geometry!==this.turretCastGeometry?itemSurfaceTile(ITEM_SHAPES[i-5],nx,ny,nz):0);
         this.preparedPaintGeometries.push(baked);
         this.preparedModels.set(geometry,preparedNaturalModel('box-natural-model:'+i,baked,models.stroke));
       });
@@ -202,6 +207,9 @@ export class BoxBatches {
   }
 
   set(group: THREE.Group, key: string, items: Placement[], style: Style = 'solid', shadows = true): void {
+    if(key==='turret-top'||key==='catalog:turret-top'){
+      this.setGeometry(group,key,items,this.turretCastGeometry,style,shadows);return;
+    }
     // Barricades own one resident mesh and the ordinary solid material. Their
     // authored cushions never promote unrelated furniture into the item atlas.
     if(key==='sandbags'&&style==='solid'){
@@ -365,7 +373,7 @@ export class BoxBatches {
     const patternIndices=atlas?new Map<number,number>():undefined;
     for (let i = 0; i < items.length; i++) {
       const item = items[i]!;
-      object.position.set(item.x, item.y, item.z); object.rotation.set(0, item.ry ?? 0, 0);
+      object.position.set(item.x, item.y, item.z); object.rotation.set(item.rx ?? 0, item.ry ?? 0, 0, 'YXZ');
       object.scale.set(item.sx ?? 1, item.sy ?? 1, item.sz ?? 1); object.updateMatrix();
       mesh.setMatrixAt(i, object.matrix); mesh.setColorAt(i, color.setHex(item.color ?? 0xffffff));
       if(style==='solid'&&!rock)this.writePreparedVariant(mesh,i,item,geometry,atlas,!resident);ids.push(item.targetId);
@@ -550,7 +558,7 @@ export class BoxBatches {
 
   dispose(): void {
     this.preparedSurfaces?.attachGpuRetirement([...this.batches.values()].map(mesh=>mesh.geometry));this.preparedSurfaces?.dispose();
-    this.clear();if(this.surfaceModels)this.surfaceModels.dispose();else{this.geometry.dispose();this.roundedRockGeometry.dispose();this.smallRockGeometry.dispose();this.sandbagGeometry.dispose();}
+    this.clear();if(this.surfaceModels)this.surfaceModels.dispose();else{this.geometry.dispose();this.roundedRockGeometry.dispose();this.smallRockGeometry.dispose();this.sandbagGeometry.dispose();this.turretCastGeometry.dispose();}
     this.itemAtlas.dispose();for(const g of this.preparedPaintGeometries)g.dispose();this.plainItem.dispose();if(!this.preparedSurfaces)this.texturedItem.dispose();
     for (const mat of Object.values(this.materials)) mat.dispose();
     if(this.preparedSurfaces){for(const source of this.preparedSourceMaterials)source.dispose();}else{this.texturedSolid.dispose();this.texturedNonBox.dispose();} this.plainRock.dispose(); this.texturedRock.dispose();if(this.decorationTexture!==this.surfaceTexture)this.decorationTexture.dispose(); this.surfaceTexture.dispose();this.rockTexture.dispose();

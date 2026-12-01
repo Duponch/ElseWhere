@@ -15,7 +15,7 @@ import { doorLeafParts } from '../src/render/door-parts';
 import { floorPartsForKind } from '../src/render/HygieneLayer';
 import { roofSlabGeometry } from '../src/render/RoofLayer';
 import { timberCladdingParts } from '../src/render/TimberCladdingLayer';
-import { miniTurretTopPartsForStructure } from '../src/render/mini-turret-parts';
+import { miniTurretBaseParts,miniTurretTopPartsForStructure } from '../src/render/mini-turret-parts';
 import { WIND_BLADE_SHAPE, windBladeHub, windBladeParts } from '../src/render/wind-blade-parts';
 import { WORLD_SCALE } from '../src/world/scale';
 import * as FurnitureBuilder from '../src/render/FurnitureLayer';
@@ -141,9 +141,12 @@ test('wind blades follow the retained shader transform and mini turret includes 
   });
   const wind = constructionPreviewParts(world, [{ kind: 'wind-turbine', x: 8, z: 8, orientation: 3 }]);
   expect(wind.rotatedBoxes).toHaveLength(3); expect(wind.boxes).toHaveLength(7);
-  const gun = constructionPreviewParts(world, [{ kind: 'mini-turret', x: 8, z: 8 }]);
-  expect(gun.boxes).toHaveLength(21);
-  expect(gun.boxes.slice(-18)).toEqual(keyed(miniTurretTopPartsForStructure(structure('mini-turret')), 0));
+  for(const kind of ['mini-turret','foam-turret','autocannon-turret','uranium-slug-turret','mortar'] as const){
+    const gun=constructionPreviewParts(world,[{kind,x:8,z:8}]);
+    const fixture=structure(kind),top=miniTurretTopPartsForStructure(fixture);
+    expect(gun.boxes).toHaveLength(miniTurretBaseParts({structures:[fixture]}).length+top.length);
+    expect(gun.boxes.slice(-top.length)).toEqual(keyed(top,0));
+  }
 });
 
 test('previewing furniture never enumerates or copies the map or material piles', () => {

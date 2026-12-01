@@ -4,6 +4,7 @@ import {createItemGeometry} from './item-geometry';
 import {createChunkGeometry,chunkContour,isSmallChunk} from './chunk-shape';
 import {itemGeometry} from './item-presentation';
 import {createSandbagGeometry} from './sandbag-parts';
+import {createTurretCastGeometry} from './turret-cast-geometry';
 import type {Placement} from './primitives';
 
 export interface GeometryPortraitEntry {geometry:THREE.BufferGeometry;placement:Placement&{rx?:number;rz?:number}}
@@ -22,7 +23,7 @@ export function geometryPortraitSvg(entries:readonly GeometryPortraitEntry[],sou
   const point=new THREE.Vector3(),normal=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion();
   for(const {geometry,placement:p} of entries){
     const positions=geometry.getAttribute('position'),colors=geometry.getAttribute('color'),index=geometry.getIndex();if(!positions)continue;
-    rotation.setFromEuler(new THREE.Euler(p.rx??0,p.ry??0,p.rz??0));matrix.compose(new THREE.Vector3(p.x,p.y,p.z),rotation,new THREE.Vector3(p.sx??1,p.sy??1,p.sz??1));
+    rotation.setFromEuler(new THREE.Euler(p.rx??0,p.ry??0,p.rz??0,p.shape==='turret-cast'?'YXZ':'XYZ'));matrix.compose(new THREE.Vector3(p.x,p.y,p.z),rotation,new THREE.Vector3(p.sx??1,p.sy??1,p.sz??1));
     const read=(i:number,target:THREE.Vector3)=>target.fromBufferAttribute(positions,i).applyMatrix4(matrix);
     for(let i=0;i<(index?.count??positions.count);i+=3){
       if(i+2>=(index?.count??positions.count))break;
@@ -54,7 +55,7 @@ export function placementGeometry(p:Placement):THREE.BufferGeometry {
     return geometry;
   }
   const key=p.shape??'box';let geometry=shapeMeshes.get(key);
-  if(!geometry){geometry=p.shape==='sandbag'?createSandbagGeometry():p.shape?createItemGeometry(p.shape):new THREE.BoxGeometry(1,1,1);shapeMeshes.set(key,geometry);}return geometry;
+  if(!geometry){geometry=p.shape==='sandbag'?createSandbagGeometry():p.shape==='turret-cast'?createTurretCastGeometry():p.shape?createItemGeometry(p.shape):new THREE.BoxGeometry(1,1,1);shapeMeshes.set(key,geometry);}return geometry;
 }
 export const placementsPortraitSvg=(parts:readonly Placement[],source=''):string=>geometryPortraitSvg(parts.map(placement=>({geometry:placementGeometry(placement),placement})),source);
 export const placementsPortraitDataUrl=(parts:readonly Placement[],source=''):string=>dataUrl(placementsPortraitSvg(parts,source));

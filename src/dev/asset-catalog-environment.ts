@@ -26,7 +26,8 @@ import {WindLayer} from '../render/WindLayer';
 import {TimberCladdingLayer,timberCladdingParts} from '../render/TimberCladdingLayer';
 import {isWallAppliance} from '../render/wall-appliance';
 import {doorLeafParts} from '../render/door-parts';
-import {hasAimingTurretModel,miniTurretTopPartsForStructure} from '../render/mini-turret-parts';
+import {hasTurretModel,miniTurretTopPartsForStructure} from '../render/mini-turret-parts';
+import {createTurretCastGeometry} from '../render/turret-cast-geometry';
 import {windBladeParts} from '../render/wind-blade-parts';
 import {floorPartsForKind} from '../render/HygieneLayer';
 import {bridgePartsForCell} from '../render/bridge-parts';
@@ -107,10 +108,10 @@ class PlacementBounds {
     if(!shape){
       const key=p.shape==='rounded-rock'?(isSmallChunk(p.key,p.sx)?'small-rock':'rounded-rock'):p.shape??'box';
       shape=this.shapes.get(key);
-      if(!shape){shape=key==='box'?new THREE.BoxGeometry(1,1,1):key==='sandbag'?createSandbagGeometry():key==='rounded-rock'||key==='small-rock'?createChunkGeometry(key==='small-rock'):(ITEM_SHAPES as readonly string[]).includes(key)?createItemGeometry(key as ItemShape):new THREE.BoxGeometry(1,1,1);shape.computeBoundingBox();this.shapes.set(key,shape);}
+      if(!shape){shape=key==='box'?new THREE.BoxGeometry(1,1,1):key==='sandbag'?createSandbagGeometry():key==='turret-cast'?createTurretCastGeometry():key==='rounded-rock'||key==='small-rock'?createChunkGeometry(key==='small-rock'):(ITEM_SHAPES as readonly string[]).includes(key)?createItemGeometry(key as ItemShape):new THREE.BoxGeometry(1,1,1);shape.computeBoundingBox();this.shapes.set(key,shape);}
     }
     shape.computeBoundingBox();
-    this.object.position.set(p.x,p.y,p.z);this.object.rotation.set(0,p.ry??0,0);this.object.scale.set(p.sx??1,p.sy??1,p.sz??1);this.object.updateMatrix();
+    this.object.position.set(p.x,p.y,p.z);this.object.rotation.set(p.rx??0,p.ry??0,0,'YXZ');this.object.scale.set(p.sx??1,p.sy??1,p.sz??1);this.object.updateMatrix();
     bounds.union(shape.boundingBox!.clone().applyMatrix4(this.object.matrix));
   }
   parts(parts:readonly Placement[]):THREE.Box3{const bounds=new THREE.Box3();for(const p of parts)this.add(bounds,p);return bounds;}
@@ -285,7 +286,7 @@ export function createEnvironmentAssetCatalog(context:GraphicsStyleContext):Cata
       if(kind==='door'||kind==='autodoor'||kind==='fence-gate'){
         const doors=new DoorLayer();previewCall(doors,doors.update,record,false,true);doors.present(0);group.add(doors.group);dispose.push(()=>doors.dispose());for(const p of previewCall(undefined,doorLeafParts,record,false))boundsReader.add(bounds,p);
       }
-      if(hasAimingTurretModel(structure.kind)){
+      if(hasTurretModel(structure.kind)){
         const top=miniTurretTopPartsForStructure(structure);boxes.set(group,'catalog:turret-top',top);for(const p of top)boundsReader.add(bounds,p);
       }
       if(kind==='wind-turbine'){

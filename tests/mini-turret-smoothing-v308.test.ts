@@ -3,7 +3,7 @@ import { Group,Matrix4,Vector3 } from 'three/webgpu';
 import { BoxBatches } from '../src/render/BoxBatches';
 import { BoxMesh } from '../src/render/BoxMesh';
 import { MiniTurretLayer,miniTurretShortAngle } from '../src/render/MiniTurretLayer';
-import { miniTurretFacing,miniTurretTopPartsForStructure,MINI_TURRET_TOP_PART_COUNT } from '../src/render/mini-turret-parts';
+import { miniTurretFacing,miniTurretTopPartsForStructure } from '../src/render/mini-turret-parts';
 import { miniTurretView } from '../src/sim/mini-turret-presentation';
 import { campTurret,miniTurretCamp } from './scenarios/mini-turret-v212';
 
@@ -48,7 +48,8 @@ test('pending uploads remain bounded while culled and reuse their range after an
   const f=setup();f.mesh.instanceMatrix.clearUpdateRanges();
   f.target.x=f.turret.x-7;f.target.z=f.turret.z+1;f.layer.update(f.world,f.group,f.batches);
   f.layer.present(1/240);const range=f.mesh.instanceMatrix.updateRanges[0]!;
-  expect(range).toEqual({start:0,count:MINI_TURRET_TOP_PART_COUNT*16});
+  const count=miniTurretTopPartsForStructure(f.turret).length*f.mesh.instanceMatrix.stride;
+  expect(range).toEqual({start:0,count});
   for(let i=0;i<20;i++)f.layer.present(1/240);
   expect(f.mesh.instanceMatrix.updateRanges).toHaveLength(1);expect(f.mesh.instanceMatrix.updateRanges[0]).toBe(range);
   f.mesh.instanceMatrix.clearUpdateRanges();f.layer.present(1/240);

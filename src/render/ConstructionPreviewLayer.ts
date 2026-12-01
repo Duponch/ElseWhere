@@ -6,12 +6,15 @@ import { constructionPreviewParts, type ConstructionPreviewParts, type Construct
 import { InstanceTargetTint } from './instance-target-tint';
 import { createTimberGeometry } from './TimberCladdingLayer';
 import {createSandbagGeometry} from './sandbag-parts';
+import {createTurretCastGeometry} from './turret-cast-geometry';
 import type { Placement } from './primitives';
 import type { World } from '../sim/types';
 import {EMPTY_GROUND_OVERLAYS,GROUND_OVERLAY_RENDER_ORDER,groundOverlayRect,type GroundOverlayRect} from './ground-overlay-surfaces';
 
 const object = new THREE.Object3D(), color = new THREE.Color(), validTint = new THREE.Color(0x9de7c9), invalidTint = new THREE.Color(0xe46f58);
 type PreviewPlacement = Placement & { rx?: number; rz?: number; tint?: number };
+const turretCastSlot=8;
+const ordinaryBox=(part:Placement)=>part.shape!=='sandbag'&&part.shape!=='turret-cast';
 
 /** The authored construction models, allocated only when a placement changes.
  * One resident pipeline; no world writes, per-frame rebuilding or shadows.
@@ -26,7 +29,7 @@ export class ConstructionPreviewLayer {
   private placedParts: ConstructionPreviewParts | undefined;
   /** Only real ground-height faces; furniture/roof models are not floor fills. */
   surfaces:readonly GroundOverlayRect[]=EMPTY_GROUND_OVERLAYS;
-  private readonly bases = [new THREE.BoxGeometry(1, 1, 1), createTimberGeometry(false), createTimberGeometry(true), new THREE.BoxGeometry(1, 1, 1),createSandbagGeometry(),createItemGeometry('item-disc'),createItemGeometry('item-nugget'),createItemGeometry('trap-spike')];
+  private readonly bases = [new THREE.BoxGeometry(1, 1, 1), createTimberGeometry(false), createTimberGeometry(true), new THREE.BoxGeometry(1, 1, 1),createSandbagGeometry(),createItemGeometry('item-disc'),createItemGeometry('item-nugget'),createItemGeometry('trap-spike'),createTurretCastGeometry()];
   private readonly meshes: BoxMesh[];
   private revision = 0;
   private previousWorld:World|undefined;
@@ -50,7 +53,8 @@ export class ConstructionPreviewLayer {
     if (!this.placed) throw new Error('Only the placed ghost layer presents placed constructions');
     if (this.placedParts === parts) return;
     this.placedParts = parts; this.revision++;
-    const arrays = [parts.boxes.filter(part => part.shape !== 'sandbag'), parts.timberWalls, parts.timberEaves, parts.rotatedBoxes, parts.boxes.filter(part => part.shape === 'sandbag')];
+    const arrays = [parts.boxes.filter(ordinaryBox), parts.timberWalls, parts.timberEaves, parts.rotatedBoxes, parts.boxes.filter(part=>part.shape==='sandbag')];
+    arrays[turretCastSlot]=parts.boxes.filter(part=>part.shape==='turret-cast');
     for (let index = 0; index < this.meshes.length; index++) {
       const mesh = this.meshes[index]!, list = arrays[index] ?? [], target = this.targets[index]!;
       target.tint.restore();
@@ -65,7 +69,7 @@ export class ConstructionPreviewLayer {
         const part = list[ordinal]!;
         if (part.rx || part.rz) {
           object.position.set(part.x, part.y, part.z);
-          object.rotation.set(part.rx ?? 0, part.ry ?? 0, part.rz ?? 0);
+          object.rotation.set(part.rx ?? 0, part.ry ?? 0, part.rz ?? 0, index===turretCastSlot?'YXZ':'XYZ');
           object.scale.set(part.sx ?? 1, part.sy ?? 1, part.sz ?? 1); object.updateMatrix();
           mesh.setMatrixAt(ordinal, object.matrix);
         } else {
@@ -101,8 +105,10 @@ export class ConstructionPreviewLayer {
     const context = [...valid, ...invalid];
     const good = constructionPreviewParts(world, valid, cutaway, context);
     const bad = constructionPreviewParts(world, invalid, cutaway, context);
-    const goodArrays = [good.boxes.filter(part=>part.shape!=='sandbag'), good.timberWalls, good.timberEaves, good.rotatedBoxes,good.boxes.filter(part=>part.shape==='sandbag')];
-    const badArrays = [bad.boxes.filter(part=>part.shape!=='sandbag'), bad.timberWalls, bad.timberEaves, bad.rotatedBoxes,bad.boxes.filter(part=>part.shape==='sandbag')];
+    const goodArrays = [good.boxes.filter(ordinaryBox), good.timberWalls, good.timberEaves, good.rotatedBoxes,good.boxes.filter(part=>part.shape==='sandbag')];
+    const badArrays = [bad.boxes.filter(ordinaryBox), bad.timberWalls, bad.timberEaves, bad.rotatedBoxes,bad.boxes.filter(part=>part.shape==='sandbag')];
+    goodArrays[turretCastSlot]=good.boxes.filter(part=>part.shape==='turret-cast');
+    badArrays[turretCastSlot]=bad.boxes.filter(part=>part.shape==='turret-cast');
     const surfaces:GroundOverlayRect[]=[];
     const floorKeys=new Set(context.flatMap((spec,index)=>(spec.kind==='lay-floor'||spec.kind==='build-bridge'||spec.kind==='remove-bridge')?[spec.key??index]:[]));
     for (let index = 0; index < this.meshes.length; index++) {
@@ -118,7 +124,7 @@ export class ConstructionPreviewLayer {
       const write = (parts: readonly PreviewPlacement[], valid: boolean): void => {
         for (const part of parts) {
           object.position.set(part.x, part.y, part.z);
-          object.rotation.set(part.rx ?? 0, part.ry ?? 0, part.rz ?? 0);
+          object.rotation.set(part.rx ?? 0, part.ry ?? 0, part.rz ?? 0, index===turretCastSlot?'YXZ':'XYZ');
           object.scale.set(part.sx ?? 1, part.sy ?? 1, part.sz ?? 1); object.updateMatrix();
           mesh.setMatrixAt(ordinal, object.matrix);
           color.setHex(part.color ?? 0xffffff).multiplyScalar(part.tint ?? 1).lerp(valid ? validTint : invalidTint, valid ? .35 : .8);

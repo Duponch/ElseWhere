@@ -15,6 +15,10 @@ const shapeTops=new Map<ItemShape|'sandbag',number>();
 const itemTops=new Map<ItemId,number>();
 
 function partTop(part:Placement):number {
+  if(part.shape==='turret-cast'){
+    const pitch=part.rx??0;
+    return part.y+.5*(Math.abs(Math.cos(pitch))*(part.sy??1)+Math.abs(Math.sin(pitch))*(part.sz??1));
+  }
   let top=.5;
   if(part.shape==='rounded-rock'){
     top=-Infinity;
