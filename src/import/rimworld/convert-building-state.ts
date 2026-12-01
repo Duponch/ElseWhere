@@ -137,9 +137,13 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
  if(s.fuel){
   // Core omits a zero float. Do not turn an empty or partly used fuel tank
   // into a fresh full object just because the construction initializer did.
-  const capacity=s.kind==='pod-launcher'?150:s.kind==='foam-turret'?10:s.kind==='wood-generator'?75:s.kind==='chemfuel-generator'?30:s.kind==='campfire'||s.kind==='torch-lamp'?20:50;
+  const capacity=s.kind==='pod-launcher'?150:s.kind==='foam-turret'?10:s.kind==='wood-generator'?75:s.kind==='chemfuel-generator'?30:s.kind==='wall-torch'?15:s.kind==='campfire'||s.kind==='torch-lamp'?20:50;
   s.fuel.ticks=clamp(Math.round((saved('fuel')??0)*fuelLimit(s.kind)/capacity),0,fuelLimit(s.kind));
-  s.fuel.autoRefuel=bool(t,'allowAutoRefuel',s.kind!=='pod-launcher');
+  s.fuel.autoRefuel=bool(t,'allowAutoRefuel',s.kind!=='pod-launcher'&&s.kind!=='wall-torch');
+  if(s.kind==='wall-torch'){
+   const exact=(saved('fuel')??0)*600===s.fuel.ticks;
+   notes.def('building-state','TorchWallLamp',exact?'exact':'adapted','wall-torch',exact?'':'Réserve convertie au pas entier du réservoir local.');
+  }
   const configured=s.kind==='pod-launcher'?saved('configuredTargetFuelLevel'):undefined;
   if(configured!==undefined&&configured>=0&&configured<=150)s.fuel.targetTicks409=Math.round(configured*600);
   if(s.kind==='pod-launcher'){

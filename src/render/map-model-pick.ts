@@ -91,7 +91,7 @@ export function pickMapModel(world: World, ray: MapPickRay, options: { cutaway?:
     best = { selection, cell: cells.some(c => c.x === cell.x && c.z === cell.z) ? cell : cells[0]!, distance: t, cells };
   };
   for (const s of world.structures) {
-    if (s.kind === 'wall-lamp' || !near(s.x, s.z, FOOTPRINT_REACH)) continue;
+    if (s.kind === 'wall-lamp' || s.kind === 'wall-torch' || !near(s.x, s.z, FOOTPRINT_REACH)) continue;
     consider({ kind: 'structure', id: s.id }, footprintCells(s), () => buildingModelTop(world, s.kind, cutaway));
   }
   for (const job of options.jobs ?? world.jobs) {

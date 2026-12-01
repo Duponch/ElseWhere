@@ -1,3 +1,4 @@
+import {isWoodTorch} from './wall-torch-413.ts';
 import {FireContent} from './fire-content.ts';
 import {groundFire} from './fire-rules.ts';
 import {captureRoomQuality} from './room-quality.ts';
@@ -53,7 +54,7 @@ export function pyromaniacFiresNear368(w:World,p:Pawn):number {
     // there (a static fire is in their cell), the burning pawns and animals.
     if(fire)count+=fire+content!.allTargets({x,z}).length+(filth!.get(i)??0)+burning;
     count+=burning+(spread.get(i)??0);
-    for(const s of anchors.anchoredAt(x,z))if((s.kind==='campfire'||s.kind==='torch-lamp')&&s.fuel?.ticks)count++;
+    for(const s of anchors.anchoredAt(x,z))if((s.kind==='campfire'||isWoodTorch(s.kind))&&s.fuel?.ticks)count++;
     if(count>=4)return 4;
   }
   return count;

@@ -17,6 +17,7 @@ export function validateConstructionMaterials(world:World|Pick<World,'tick'>,ver
   const errors:string[]=[];
   for(const entity of packedRecords?packedRecords.map(p=>p.building):[...local!.jobs,...local!.structures,...(local!.packed??[]).map(p=>p.building)]) {
     if(!validConstructionMarkers379(entity,version))errors.push('Invalid or future construction permission/material provenance.');
+    if(entity.kind==='wall-torch'&&(version<413||entity.material!=='wood'||entity.footprint!=='standard'))errors.push('Invalid wall torch material or schema.');
     if(entity.kind==='torch-lamp'&&(version<249||entity.material!=='wood'||entity.orientation!==0||entity.footprint!=='standard'))errors.push('Torch lamp requires V249, wood and fixed orientation.');
     if(entity.kind==='egg-box'&&(version<374||entity.material!=='wood'&&entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Egg box requires V374, wood or steel and its standard footprint.');
     if(entity.kind==='tool-cabinet'&&(version<355||entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Tool cabinet requires V355, steel and its standard footprint.');

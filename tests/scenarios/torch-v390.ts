@@ -6,8 +6,8 @@ import type {Pawn,Structure} from '../../src/sim/types.ts';
 
 /** Finite declared night camp. No construction, burn or service transition played. */
 export function torchWorkshopV390(size=32){
-  const world=medicalCamp(1,size),pawn=world.pawns[0]!;
-  world.tick=6000;world.piles=[];pawn.x=5;pawn.z=7;
+  const world=medicalCamp(1,size,6000),pawn=world.pawns[0]!;
+  world.piles=[];pawn.x=5;pawn.z=7;
   pawn.hunger=pawn.rest=pawn.recreation.level=100;pawn.apparelAutomation=false;pawn.schedule.fill('work');
   for(const key of Object.keys(pawn.priorities) as (keyof Pawn['priorities'])[])pawn.priorities[key]=0;
   pawn.priorities.build=1;pawn.priorities.haul=0;

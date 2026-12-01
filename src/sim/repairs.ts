@@ -1,3 +1,4 @@
+import {isWallAttachment} from './wall-torch-413.ts';
 import {roadPropCanRepair256} from './local-road-prop-ownership-256.ts';
 import {damagedStructures379,structureDamageChanged379} from './structure-family-379.ts';
 import { isBarrier } from './barriers.ts';
@@ -14,7 +15,7 @@ import {sharesConstructionLayer} from './power-grid.ts';
 export interface RepairTarget { structureId:number; warmed?:true }
 function repairCellBusy382(world:World,s:Structure,busy:ReadonlySet<number>):boolean {
   if(!busy.has(s.z*world.width+s.x))return false;
-  if(world.schemaVersion<382||s.kind!=='wall-lamp'&&!captureStructureNavigation(world).at(s).some(other=>other.kind==='wall-lamp'))return true;
+  if(world.schemaVersion<382||!isWallAttachment(s.kind)&&!captureStructureNavigation(world).at(s).some(other=>isWallAttachment(other.kind)))return true;
   // A repair on the floor building must not hide a different attachment's
   // repair (or vice versa). Keep the previous cell guard elsewhere.
   return world.jobs.some(j=>j.x===s.x&&j.z===s.z&&sharesConstructionLayer(j.deconstruction?.kind??j.furniture?.kind??j.flick?.kind??j.fixBreakdown?.kind??(j.repair?structureById(world,j.repair.structureId)?.kind:undefined)??j.kind,s.kind,world.schemaVersion,j.orientation,s.orientation));

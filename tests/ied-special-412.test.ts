@@ -19,7 +19,7 @@ function blast(w:World,kind:IedSpecial412){
 }
 test.each(IED_SPECIAL_KINDS_412)('builds %s with its matching loaded shell and persists the actual blast profile',kind=>{
  const w=medicalCamp(0,32),facts=IED_SPECIAL_412[kind];
- expect(validConstructionMaterial(kind,'steel',SCHEMA_VERSION-1)).toBe(false);
+ expect(validConstructionMaterial(kind,'steel',411)).toBe(false);
  expect(applyCommand(w,{type:'designate',kind,...cell}).ok).toBe(false);
  w.research={project:null,points:0,ieds:{points:researchCost('ieds'),completedAt:w.tick}};
  expect(applyCommand(w,{type:'designate',kind,...cell}).ok).toBe(true);
@@ -30,7 +30,7 @@ test.each(IED_SPECIAL_KINDS_412)('builds %s with its matching loaded shell and p
  expect(wave.ied357).toEqual({special412:kind,damage:facts.damage});
  expect(bombWaveRadius(wave)).toBe(facts.radius);
  expect(validBombWaveShape(wave,SCHEMA_VERSION)).toBe(true);
- expect(validBombWaveShape(wave,previous)).toBe(false);
+ expect(validBombWaveShape(wave,411)).toBe(false);
 });
 
 test('shares the smoke and extinguishing pipelines at their device radii',()=>{

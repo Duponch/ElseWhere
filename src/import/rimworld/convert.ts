@@ -1,3 +1,4 @@
+import {isWallAttachment} from '../../sim/wall-torch-413.ts';
 import {isIedTrapKind357} from '../../sim/ied-traps-357.ts';
 import type {WeaponItem} from '../../sim/equipment-rules.ts';
 import {maxShieldEnergy396,SHIELD_BELT_396} from '../../sim/shield-belt-content-396.ts';
@@ -307,7 +308,7 @@ function importBuildings(ctx:ImportContext):void {
  }
  // Walls and doors first (wall lamps need their wall), then floor buildings,
  // then independent attachments. Never replace the primary floor owner.
- const rank=(k:StructureKind)=>BLOCKING.has(k)?0:k==='wall-lamp'?2:1;
+ const rank=(k:StructureKind)=>BLOCKING.has(k)?0:isWallAttachment(k)?2:1;
  structures.sort((a,b)=>rank(a.spec.kind)-rank(b.spec.kind));
  for(const {thing:t,spec} of structures){
   const m=BUILDING_MAP[t.def]!,placed=placeRwsFootprint(ctx.coordinates,spec.kind,t.pos!,t.rot,spec.size);
@@ -317,12 +318,12 @@ function importBuildings(ctx:ImportContext):void {
   if(cells.some(c=>{
    if(!ctx.inside(c))return true;
    const i=ctx.index(c),other=occupied.get(i),tile=w.tiles[i]!;
-   return tile.terrain==='rock'||isWaterTerrain(tile.terrain)&&!tile.bridge||!!other&&(spec.kind==='wall-lamp'||other.kind==='wall-lamp'?sharesConstructionLayer(other.kind,s.kind,w.schemaVersion,other.orientation,s.orientation):!isConduitKind(spec.kind)&&!isConduitKind(other.kind))||spec.kind==='wall-lamp'&&(attachments.get(i)?.some(a=>sharesConstructionLayer(a.kind,s.kind,w.schemaVersion,a.orientation,s.orientation))??false);
+   return tile.terrain==='rock'||isWaterTerrain(tile.terrain)&&!tile.bridge||!!other&&(isWallAttachment(spec.kind)||isWallAttachment(other.kind)?sharesConstructionLayer(other.kind,s.kind,w.schemaVersion,other.orientation,s.orientation):!isConduitKind(spec.kind)&&!isConduitKind(other.kind))||isWallAttachment(spec.kind)&&(attachments.get(i)?.some(a=>sharesConstructionLayer(a.kind,s.kind,w.schemaVersion,a.orientation,s.orientation))??false);
   })){
-   notes.def('buildings',t.def,'dropped',spec.kind,spec.kind==='wall-lamp'?'Applique murale : cellule pleine, terrain incompatible ou face déjà occupée.':'Emplacement occupé ou sur roche/eau dans Elsewhere.');continue;
+   notes.def('buildings',t.def,'dropped',spec.kind,isWallAttachment(spec.kind)?'Applique murale : cellule pleine, terrain incompatible ou face déjà occupée.':'Emplacement occupé ou sur roche/eau dans Elsewhere.');continue;
   }
   if(!admitImportedStructureOwner(ctx,t,s)||!admitImportedNaturalBuilding(ctx,t,s))continue;
-  w.structures.push(s);for(const c of cells){const i=ctx.index(c),old=occupied.get(i);if(!old||surfacePriority382(s.kind,w.schemaVersion)>=surfacePriority382(old.kind,w.schemaVersion))occupied.set(i,s);if(s.kind==='wall-lamp'){const list=attachments.get(i);if(list)list.push(s);else attachments.set(i,[s]);}if(BLOCKING.has(spec.kind))ctx.blocked.add(i);}
+  w.structures.push(s);for(const c of cells){const i=ctx.index(c),old=occupied.get(i);if(!old||surfacePriority382(s.kind,w.schemaVersion)>=surfacePriority382(old.kind,w.schemaVersion))occupied.set(i,s);if(isWallAttachment(s.kind)){const list=attachments.get(i);if(list)list.push(s);else attachments.set(i,[s]);}if(BLOCKING.has(spec.kind))ctx.blocked.add(i);}
   importGatheringPolicy(ctx,t,s);
   if(spec.kind==='hydroponics-basin'){initializeHydroponicBasin(w,s);importHydroponicPolicy(ctx,t,s);}
   if(spec.kind==='firefoam-popper')initializeFirefoamPopper290(w,s);

@@ -1,3 +1,4 @@
+import {isWoodTorch} from './wall-torch-413.ts';
 import { stationRecipe } from './production-recipes.ts';
 import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
 import { deconstructionAvailable } from './deconstruction-rules.ts';
@@ -25,7 +26,7 @@ export function advancePriorityWork(world:World,pawn:Pawn,getBlocked:NavigationG
   if(!intent||pawn.orbitalTrade||pawn.deepWork||pawn.animalHandling||pawn.animalCare||pawn.animalFeed||pawn.animalRescue||pawn.hunting||pawn.jobId!==null||pawn.haul||pawn.cooking||pawn.need||pawn.recreation.task||pawn.orders.queue.length)return false;
   if(pawn.collapsePending||world.restRules==='legacy'&&pawn.rest===0)return false;
   const job=world.jobs.find(j=>(isConstruction(j)||intent.work==='build'&&j.kind==='deconstruct')&&containsCell(j,intent.cell));
-  const station=world.structures.find(s=>(stationRecipe(s)!==null||s.kind==='torch-lamp'||s.kind==='passive-cooler'||s.kind==='mini-turret')&&footprintCells(s).some(c=>c.x===intent.cell.x&&c.z===intent.cell.z));
+  const station=world.structures.find(s=>(stationRecipe(s)!==null||isWoodTorch(s.kind)||s.kind==='passive-cooler'||s.kind==='mini-turret')&&footprintCells(s).some(c=>c.x===intent.cell.x&&c.z===intent.cell.z));
   if((intent.work==='cook'||intent.work==='craft'||intent.work==='smith'||intent.work==='tailor'||intent.work==='art')?!station:!job&&!(intent.work==='haul'&&station&&(wantsFuel(world,station)||isGunTurret406(station.kind)&&turretReloadCapacity(world,station.id,pawn.id,true)>0))) {
     delete pawn.priorityWork;return false;
   }

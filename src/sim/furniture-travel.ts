@@ -1,3 +1,4 @@
+import {isWallAttachment} from './wall-torch-413.ts';
 import {isConduitKind} from './conduit-kinds-382.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveLocal297} from './core-phase-297.ts';
@@ -76,6 +77,7 @@ export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:numb
   'pod-launcher':{delay:0,stand:false,repeat:false},
   'transport-pod':{delay:50,stand:false,repeat:true},
   'mini-turret':{delay:5,stand:false,repeat:true},mortar:{delay:5,stand:false,repeat:true},'animal-flap':{delay:0,stand:false,repeat:false},'autocannon-turret':{delay:50,stand:false,repeat:true},'uranium-slug-turret':{delay:50,stand:false,repeat:true},'foam-turret':{delay:50,stand:false,repeat:true},
+  'wall-torch':{delay:0,stand:true,repeat:false},
   'tube-television':{delay:4.2,stand:false,repeat:true},
   'ancient-road-barrier':{delay:4.2,stand:false,repeat:true},
   'ancient-road-lamp':{delay:4.2,stand:false,repeat:false},
@@ -204,12 +206,12 @@ export function furnitureDelay(world:World,from:Cell,to:Cell,terrainOverride?:Du
   geometry??=captureStructureNavigation(world);
   if(geometry){
     for(const s of geometry.at(to)){
-      if(!isConduitKind(s.kind)&&(s.kind!=='wall-lamp'||version<382||target===undefined))target=s.kind;
+      if(!isConduitKind(s.kind)&&(!isWallAttachment(s.kind)||version<382||target===undefined))target=s.kind;
       if(isTrapKind357(s.kind)&&s.spikeTrap&&s.x===to.x&&s.z===to.z)trap=true;
     }
     previousRepeats=geometry.at(from).some(s=>FURNITURE_TRAVEL[s.kind].repeat);
   }else for(const s of world.structures) {
-    if(!isConduitKind(s.kind)&&(s.kind!=='wall-lamp'||version<382||target===undefined)&&footprintContains(s,to))target=s.kind;
+    if(!isConduitKind(s.kind)&&(!isWallAttachment(s.kind)||version<382||target===undefined)&&footprintContains(s,to))target=s.kind;
     if(isTrapKind357(s.kind)&&s.spikeTrap&&s.x===to.x&&s.z===to.z)trap=true;
     if(footprintContains(s,from)&&FURNITURE_TRAVEL[s.kind].repeat)previousRepeats=true;
   }

@@ -2043,7 +2043,7 @@ export class SceneRenderCore {
     const rect=this.hostPort.surfaceRect(),center=new THREE.Vector3(),edge=new THREE.Vector3(),side=new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld,0);
     let best:Cell|null=null,bestDepth=Infinity;
     for(const s of world.structures){
-      if(s.kind!=='wall-lamp'||!knownPosition256(world,s))continue;
+      if(s.kind!=='wall-lamp'&&s.kind!=='wall-torch'||!knownPosition256(world,s))continue;
       const wall=wallLampWallCell363(s),dx=wall.x-s.x,dz=wall.z-s.z,y=WORLD_SCALE.lampHeight+.35;
       center.set(s.x+dx*.33,y,s.z+dz*.33).project(this.camera);
       if(center.z<cameraClipNear(this.camera)||center.z>1||Math.abs(center.x)>1||Math.abs(center.y)>1)continue;

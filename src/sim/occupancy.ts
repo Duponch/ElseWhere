@@ -125,6 +125,7 @@ export const OCCUPANCY = Object.freeze({
   'table-large':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'double-bedroll':Object.freeze({clearItems:true,items:false,zones:false,store:false}),
   'double-sleeping-spot':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
+  'wall-torch':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
   'wall-lamp':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
   stool: Object.freeze({clearItems:false,items:true,zones:true,store:true}),
   'dining-chair':Object.freeze({clearItems:false,items:true,zones:true,store:true}),

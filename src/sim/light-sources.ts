@@ -1,3 +1,4 @@
+import {WALL_TORCH_413} from './wall-torch-413.ts';
 import {WALL_LAMP_GLOW_363} from './wall-lamp-363.ts';
 import {caveLightSources256} from './cave-flora-256.ts';
 import { isPowerActive } from './power-rules.ts';
@@ -11,13 +12,14 @@ export interface LightSource {cell:number;radius:number;red:number;green:number;
 
 /** Core 1.6.4871 glower channels. Warm sources share a red maximum, allowing
  * the scalar fast path; the powered machining table is blue-dominant. */
-const memberKinds=new Set<Structure['kind']>(['glow-pod','torch-lamp','campfire','electric-crematorium','electric-smelter','wood-generator','chemfuel-generator','standing-lamp','wall-lamp','sun-lamp','machining-table']);
+const memberKinds=new Set<Structure['kind']>(['glow-pod','torch-lamp','wall-torch','campfire','electric-crematorium','electric-smelter','wood-generator','chemfuel-generator','standing-lamp','wall-lamp','sun-lamp','machining-table']);
 export const isStructureLightMember=(kind:Structure['kind']):boolean=>memberKinds.has(kind);
 /** Same predicates and stable source ordering, with already selected members. */
 function structureLightSources(world:World,members:readonly Structure[]):LightSource[] {
   return members.flatMap(s=>{
     const cell=s.z*world.width+s.x;
     if(s.kind==='glow-pod')return [{cell,radius:6,red:113,green:141,blue:117}];
+    if(s.kind==='wall-torch'&&s.fuel?.ticks)return [{cell,...WALL_TORCH_413.glow}];
     if(s.kind==='torch-lamp'&&s.fuel?.ticks)return [{cell,radius:10,red:184,green:136,blue:83}];
     if(s.kind==='campfire'&&s.fuel?.ticks)return [{cell,radius:10,red:252,green:187,blue:113}];
     if(s.kind==='electric-crematorium'&&isPowerActive(s))return [{cell,radius:6,red:217,green:112,blue:33}];
@@ -53,7 +55,7 @@ function lightMembers(world:World):readonly Structure[] {
 function memberActive(world:World,s:Structure):boolean {
   switch(s.kind){
     case 'glow-pod':return true;
-    case 'torch-lamp':case 'campfire':return !!s.fuel?.ticks;
+    case 'torch-lamp':case 'wall-torch':case 'campfire':return !!s.fuel?.ticks;
     case 'sun-lamp':return sunLampActive(world,s);
     default:return isPowerActive(s);
   }

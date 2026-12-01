@@ -55,6 +55,6 @@ test('admits every physical scanner orientation in current power records and rej
  for(const orientation of [0,1,2,3] as const){
    scanner.orientation=orientation;
    expect(validatePower(w,SCHEMA_VERSION,'long-range-scanner')).toEqual([]);
-   expect(validatePower(w,SCHEMA_VERSION-1,'long-range-scanner')).not.toEqual([]);
+   expect(validatePower(w,411,'long-range-scanner')).not.toEqual([]);
  }
 });

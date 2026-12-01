@@ -1,3 +1,4 @@
+import {isWoodTorch} from './wall-torch-413.ts';
 import { isPowerActive } from './power-rules.ts';
 import { applyHeaterHeat } from './heater.ts';
 import { SUN_LAMP_HEAT_PER_SECOND,sunLampActive } from './sun-lamp.ts';
@@ -12,7 +13,7 @@ import type { ThermalLayout } from './thermal-topology.ts';
 /** The only kinds the loop below changes anything for (any other structure
  * reaches no branch); kinds never change, so the shared filtered list has the
  * same structures, in the same order, as the scan. */
-const THERMAL_SOURCE_KINDS=new Set<Structure['kind']>(['heater','insect-hive','sun-lamp','electric-smithy','electric-smelter','electric-crematorium','electric-stove','fueled-stove','wood-generator','chemfuel-generator','torch-lamp','campfire','passive-cooler']);
+const THERMAL_SOURCE_KINDS=new Set<Structure['kind']>(['heater','insect-hive','sun-lamp','electric-smithy','electric-smelter','electric-crematorium','electric-stove','fueled-stove','wood-generator','chemfuel-generator','torch-lamp','wall-torch','campfire','passive-cooler']);
 export function applyThermalSources(world:World,layout:ThermalLayout):void {
   const regions=world.thermal?.regions;
   for(const source of filteredStructures(world,'thermal-sources',s=>THERMAL_SOURCE_KINDS.has(s.kind))) {
@@ -40,7 +41,7 @@ export function applyThermalSources(world:World,layout:ThermalLayout):void {
     const room=regions[id]!;
     if(source.kind==='fueled-stove'||source.kind==='electric-stove')room.temperature=Math.min(1000,room.temperature+(source.kind==='fueled-stove'?4:3)/6/room.cells.length);
     else if((source.kind==='wood-generator'||source.kind==='chemfuel-generator')&&isPowerActive(source))room.temperature=Math.min(1000,room.temperature+1/room.cells.length);
-    else if(source.kind==='torch-lamp'&&room.temperature<23)room.temperature=Math.min(23,room.temperature+3.5/6/room.cells.length);
+    else if(isWoodTorch(source.kind)&&room.temperature<23)room.temperature=Math.min(23,room.temperature+3.5/6/room.cells.length);
     else if(source.kind==='campfire'&&room.temperature<28)room.temperature=Math.min(28,room.temperature+21/6/room.cells.length);
     else if(source.kind==='passive-cooler'&&room.temperature>17)room.temperature=Math.max(17,room.temperature-11/6/room.cells.length);
   }

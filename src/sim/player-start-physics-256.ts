@@ -130,5 +130,6 @@ export const START_STRUCTURE_PHYSICS_256={
  "table-large":{"defId":"Table3x3c","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "double-bedroll":{"defId":"BedrollDouble","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "double-sleeping-spot":{"defId":"DoubleSleepingSpot","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
+ "wall-torch":{"defId":"TorchWallLamp","passability":0,"edifice":false,"door":false,"fence":false,"fullFill":false},
  "wall-lamp":{"defId":"WallLamp","passability":0,"edifice":false,"door":false,"fence":false,"fullFill":false},
 } as const satisfies Readonly<Record<StructureKind,StartThingPhysics256>>;

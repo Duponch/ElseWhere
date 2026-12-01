@@ -1,3 +1,4 @@
+import {isWallAttachment} from './wall-torch-413.ts';
 import {isConduitKind} from './conduit-kinds-382.ts';
 import {isShipComputerSensorsKind298} from './ship-computer-sensors-content-298.ts';
 import {isShipCasketKind277} from './ship-casket-content-277.ts';
@@ -25,7 +26,7 @@ const FULL_ATTACHMENT_BLOCKERS_382:ReadonlySet<unknown>=new Set(['wall','door','
 /** Surface readers must retain the floor building over a wall attachment,
  * irrespective of the order in which the two objects are constructed. */
 export function surfacePriority382(kind:unknown,version:number):number {
-  return isConduitKind(kind)?0:version>=382&&kind==='wall-lamp'?1:2;
+  return isConduitKind(kind)?0:version>=382&&isWallAttachment(kind)?1:2;
 }
 /** True means the two footprints cannot coexist. A conduit can share a cell
  * with a wall, door or consumer, but never with another transmitter. V85 rejects
@@ -38,9 +39,9 @@ export function sharesConstructionLayer(aKind:unknown,bKind:unknown,version=381,
   if(floor(aKind)||floor(bKind))return floor(aKind)&&floor(bKind);
   if(isPowerConduit(aKind))return isPowerTransmitter(bKind);
   if(isPowerConduit(bKind))return isPowerTransmitter(aKind);
-  if(version>=382&&(aKind==='wall-lamp'||bKind==='wall-lamp')){
-    if(aKind===bKind)return aOrientation===undefined||bOrientation===undefined||aOrientation===bOrientation;
-    const other=aKind==='wall-lamp'?bKind:aKind;
+  if(version>=382&&(isWallAttachment(aKind)||isWallAttachment(bKind))){
+    if(isWallAttachment(aKind)&&isWallAttachment(bKind))return aOrientation===undefined||bOrientation===undefined||aOrientation===bOrientation;
+    const other=isWallAttachment(aKind)?bKind:aKind;
     if(typeof other==='string'&&Object.hasOwn(STRUCTURE_DEFINITIONS,other))return FULL_ATTACHMENT_BLOCKERS_382.has(other);
   }
   return true;

@@ -1,3 +1,4 @@
+import {isWoodTorch} from './wall-torch-413.ts';
 import type { PowerParentReader } from './power-parent-validation.ts';
 import {carryQuantityBound379} from './carry-quantity-379.ts';
 import type { StagingGeometryReader } from './staging-validation.ts';
@@ -31,7 +32,7 @@ export function validBuildingFuelShape(value:unknown,kind:unknown,version:number
   if(kind==='foam-turret')return version>=406&&keys(value,['ticks','burned','autoRefuel'])&&int(value.burned)&&value.burned%100===0;
   if(kind==='fueled-smithy')return version>=267&&keys(value,['ticks','burned','autoRefuel'])
     &&int(tick)&&int(value.burned,0,tick*8);
-  if(kind==='torch-lamp')return version>=249&&keys(value,['ticks','burned','autoRefuel','burnRemainder'])
+  if(isWoodTorch(kind))return version>=(kind==='wall-torch'?413:249)&&keys(value,['ticks','burned','autoRefuel','burnRemainder'])
     &&int(tick)&&int(value.burned,0,maximumTorchBurned(tick))&&int(value.burnRemainder,0,4)
     &&(value.burned<maximumTorchBurned(tick)||value.burnRemainder<=((tick%5)*19)%5)
     &&(value.ticks!==0||value.burnRemainder===0);

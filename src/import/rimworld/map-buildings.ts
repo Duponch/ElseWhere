@@ -61,7 +61,7 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  AncientConcreteBarrier:b('ancient-road-barrier'),AncientLamppost:b('ancient-road-lamp'),
  AncientCryptosleepCasket:b('ancient-cryptosleep-casket',1,2),SteamGeyser:x('Geyser : traité par le propriétaire naturel de carte lors de la conversion géographique.'),
  Hive:b('insect-hive'),GlowPod:b('glow-pod'),
- TorchWallLamp:x('Torche murale : le modèle de torche fixé au mur est absent.'),
+ TorchWallLamp:b('wall-torch'),
  OrnateDoor:x('Porte ouvragée : modèle et propriétés spécifiques absents.'),
  AncientBed:b('bed',1,2),
  Turret_RocketswarmLauncher:x('Tourelle lance-roquettes en essaim : absente.'),

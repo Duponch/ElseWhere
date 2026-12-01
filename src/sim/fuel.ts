@@ -1,3 +1,4 @@
+import {isWoodTorch} from './wall-torch-413.ts';
 import {FOAM_TURRET_FUEL_406} from './foam-turret-content-406.ts';
 import {structureFamily379} from './structure-family-379.ts';
 import { weatherRainRate } from './weather.ts';
@@ -15,10 +16,10 @@ export const WOOD_BURN_TICKS = FUEL_UNIT_TICKS;
 export const fuelItem = (kind:unknown):'wood'|'chemfuel' => kind==='chemfuel-generator'||kind==='foam-turret'||kind==='pod-launcher'?'chemfuel':'wood';
 export const CAMPFIRE_CAPACITY = 20 * WOOD_BURN_TICKS;
 export const PASSIVE_COOLER_CAPACITY = 50 * WOOD_BURN_TICKS;
-export const isFueledBuilding = (kind:unknown):boolean => kind==='fueled-smithy'||kind==='torch-lamp'||kind==='campfire'||kind==='passive-cooler'||kind==='wood-generator'||kind==='chemfuel-generator'||kind==='fueled-stove'||kind==='foam-turret'||kind==='pod-launcher';
+export const isFueledBuilding = (kind:unknown):boolean => kind==='fueled-smithy'||isWoodTorch(kind)||kind==='campfire'||kind==='passive-cooler'||kind==='wood-generator'||kind==='chemfuel-generator'||kind==='fueled-stove'||kind==='foam-turret'||kind==='pod-launcher';
 export const fuelFillPerItem=(kind:unknown):number=>kind==='foam-turret'?FOAM_TURRET_FUEL_406.refill:FUEL_UNIT_TICKS;
-export const fuelLimit = (kind:unknown):number => kind==='pod-launcher'?POD_FUEL_CAPACITY_409*FUEL_UNIT_TICKS: kind==='foam-turret'?FOAM_TURRET_FUEL_406.capacity:kind==='chemfuel-generator'?30*FUEL_UNIT_TICKS:kind==='wood-generator'?75*WOOD_BURN_TICKS:kind==='fueled-smithy'||kind==='fueled-stove'||kind==='passive-cooler'?PASSIVE_COOLER_CAPACITY:kind==='torch-lamp'||kind==='campfire'?CAMPFIRE_CAPACITY:0;
-export const newBuildingFuel = (kind:Structure['kind']):FuelState => ({ticks:kind==='pod-launcher'||kind==='wood-generator'||kind==='chemfuel-generator'||kind==='fueled-stove'||kind==='fueled-smithy'?0:fuelLimit(kind),burned:0,autoRefuel:true,...kind==='torch-lamp'||kind==='wood-generator'||kind==='chemfuel-generator'?{burnRemainder:0}:{}});
+export const fuelLimit = (kind:unknown):number => kind==='pod-launcher'?POD_FUEL_CAPACITY_409*FUEL_UNIT_TICKS: kind==='foam-turret'?FOAM_TURRET_FUEL_406.capacity:kind==='chemfuel-generator'?30*FUEL_UNIT_TICKS:kind==='wood-generator'?75*WOOD_BURN_TICKS:kind==='fueled-smithy'||kind==='fueled-stove'||kind==='passive-cooler'?PASSIVE_COOLER_CAPACITY:kind==='wall-torch'?15*WOOD_BURN_TICKS:kind==='torch-lamp'||kind==='campfire'?CAMPFIRE_CAPACITY:0;
+export const newBuildingFuel = (kind:Structure['kind']):FuelState => ({ticks:kind==='pod-launcher'||kind==='wood-generator'||kind==='chemfuel-generator'||kind==='fueled-stove'||kind==='fueled-smithy'?0:fuelLimit(kind),burned:0,autoRefuel:true,...isWoodTorch(kind)||kind==='wood-generator'||kind==='chemfuel-generator'?{burnRemainder:0}:{}});
 export function refuelable(world:World,id:number):Structure|undefined {return world.structures.find(s=>s.id===id&&isFueledBuilding(s.kind));}
 export const AUTO_REFUEL_THRESHOLD = .3;
 export const REFUEL_WORK_TICKS = 24;
@@ -39,7 +40,7 @@ export function fuelStationReserved(world: World, id: number, exceptPawn?: numbe
 /** Core CompRefuelable can spend the final fuel item to top off a fractional tank. */
 export function refuelUnitsRemaining409(kind:Structure['kind'],fuel:FuelState):number {
   const missing=((kind==='pod-launcher'?fuel.targetTicks409??fuelLimit(kind):fuelLimit(kind))-fuel.ticks)/fuelFillPerItem(kind);
-  return Math.max(0,kind==='pod-launcher'?Math.ceil(missing):Math.floor(missing));
+  return Math.max(0,(kind==='pod-launcher'||kind==='wall-torch')?Math.ceil(missing):Math.floor(missing));
 }
 export function fuelCapacity(world: World, id: number, exceptPawn?: number, forced=false): number {
   const fire=refuelable(world,id);
@@ -57,11 +58,11 @@ export function burnFuel(world: World): boolean {
   const wet=weatherRainRate(world)>.4;
   for (const fire of structureFamily379(world,'fuel-continuous-buildings',kind=>kind!=='pod-launcher'&&isFueledBuilding(kind))) if (isFueledBuilding(fire.kind) && fire.kind!=='fueled-stove'&&fire.kind!=='fueled-smithy'&&fire.kind!=='foam-turret' && fire.fuel && fire.fuel.ticks>0 && fire.power?.switchOn!==false&&!fire.breakdown) {
     const f=fire.fuel;let amount=1;
-    if(fire.kind==='torch-lamp'){const total=(f.burnRemainder??0)+(wet&&!isRoofed(world,fire.z*world.width+fire.x)?19:1);amount=Math.floor(total/5);f.burnRemainder=total%5;}
+    if(isWoodTorch(fire.kind)){const total=(f.burnRemainder??0)+(wet&&!isRoofed(world,fire.z*world.width+fire.x)?19:1);amount=Math.floor(total/5);f.burnRemainder=total%5;}
     else if(fire.kind==='wood-generator'){const total=(f.burnRemainder??0)+11;amount=Math.floor(total/5);f.burnRemainder=total%5;}
     else if(fire.kind==='chemfuel-generator'){const total=(f.burnRemainder??0)+9;amount=Math.floor(total/20);f.burnRemainder=total%20;}
     amount=Math.min(amount,f.ticks);f.ticks-=amount;f.burned+=amount;
-    if((fire.kind==='torch-lamp'||fire.kind==='wood-generator'||fire.kind==='chemfuel-generator')&&!f.ticks){f.burnRemainder=0;if(fire.kind==='torch-lamp')torchExtinguished=true;if(fire.power)fire.power.on=false;}
+    if((isWoodTorch(fire.kind)||fire.kind==='wood-generator'||fire.kind==='chemfuel-generator')&&!f.ticks){f.burnRemainder=0;if(isWoodTorch(fire.kind))torchExtinguished=true;if(fire.power)fire.power.on=false;}
   }
   return torchExtinguished;
 }

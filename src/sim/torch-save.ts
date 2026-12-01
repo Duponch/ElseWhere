@@ -1,8 +1,9 @@
+import {isWoodTorch} from './wall-torch-413.ts';
 import {captureHumanOwners} from './human-owners.ts';
 import {carryQuantityBound379} from './carry-quantity-379.ts';
 import {validBuildingFuelShape} from './biofuel-save.ts';
 import {reservedSource} from './materials.ts';
-import {fuelLimit,fuelFillPerItem,REFUEL_WORK_TICKS} from './fuel.ts';
+import {refuelUnitsRemaining409,REFUEL_WORK_TICKS} from './fuel.ts';
 import type {HaulTask,World} from './types.ts';
 
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -38,16 +39,16 @@ export function validTorchHistoricalTransport(value:unknown,version:number):bool
 export function validTorchTransport(w:World,version:number):boolean {
   try{
     if(version<249)return validTorchHistoricalTransport(w,version);
-    const torches=new Map(w.structures.filter(s=>s.kind==='torch-lamp').map(s=>[s.id,s]));
-    for(const s of torches.values())if(s.material!=='wood'||s.orientation!==0||s.footprint!=='standard'
+    const torches=new Map(w.structures.filter(s=>isWoodTorch(s.kind)).map(s=>[s.id,s]));
+    for(const s of torches.values())if(s.material!=='wood'||s.kind==='torch-lamp'&&s.orientation!==0||s.footprint!=='standard'
       ||Object.keys(s).some(k=>!['id','kind','x','z','orientation','footprint','material','damage','fuel'].includes(k))
       ||!validBuildingFuelShape(s.fuel,s.kind,version,w.tick))return false;
     for(const j of w.jobs){
-      if(j.kind==='torch-lamp'&&(j.material!=='wood'||j.orientation!==0||j.footprint!=='standard'||Object.hasOwn(j,'fuel')||Object.hasOwn(j,'power')))return false;
-      if(j.furniture?.kind==='torch-lamp'||j.flick?.kind==='torch-lamp')return false;
+      if(isWoodTorch(j.kind)&&(j.material!=='wood'||j.kind==='torch-lamp'&&j.orientation!==0||j.footprint!=='standard'||Object.hasOwn(j,'fuel')||Object.hasOwn(j,'power')))return false;
+      if(isWoodTorch(j.furniture?.kind)||isWoodTorch(j.flick?.kind))return false;
     }
     const owners=captureHumanOwners(w),foreign=owners.slots.filter(slot=>slot.kind!=='map');
-    if([...(w.packed??[]),...foreign.flatMap(slot=>slot.packed)].some(p=>p.building.kind==='torch-lamp'))return false;
+    if([...(w.packed??[]),...foreign.flatMap(slot=>slot.packed)].some(p=>isWoodTorch(p.building.kind)))return false;
     const reservations=new Map<number,number>();
     for(const slot of owners.slots){
       const pawn=slot.pawn;if(!pawn)continue;
@@ -68,7 +69,7 @@ export function validTorchTransport(w:World,version:number):boolean {
           :(!int(task.carryPileId,1,w.nextId-1)||pile.owner.type!=='pawn'||pile.owner.pawnId!==pawn.id||pile.quantity!==task.quantity))return false;
         if(task.serviceProgress!==undefined&&(pawn.state!=='working'||pawn.path.length||Math.abs(target.x-pawn.x)+Math.abs(target.z-pawn.z)>1))return false;
         const sum=(reservations.get(target.id)??0)+task.quantity;
-        if(!target.fuel||sum>Math.floor((fuelLimit(target.kind)-target.fuel.ticks)/fuelFillPerItem(target.kind)))return false;
+        if(!target.fuel||sum>refuelUnitsRemaining409(target.kind,target.fuel))return false;
         reservations.set(target.id,sum);
       }
     }

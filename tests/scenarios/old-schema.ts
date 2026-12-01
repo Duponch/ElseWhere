@@ -69,6 +69,23 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<413){
+    if(Array.isArray(o.structures)){
+      const torches=new Set((o.structures as World['structures']).filter(s=>s.kind==='wall-torch').map(s=>s.id));
+      o.structures=(o.structures as World['structures']).filter(s=>!torches.has(s.id));
+      for(const p of (o.pawns??[]) as World['pawns']){
+        if(p.haul?.destination.type==='fuel'&&torches.has(p.haul.destination.structureId)){
+          if(p.haul.carryPileId!==null){
+            const pile=(o.piles as World['piles']|undefined)?.find(pile=>pile.id===p.haul?.carryPileId);
+            if(pile)pile.owner={type:'ground',x:p.x,z:p.z};
+          }
+          p.haul=null;p.path=[];p.state='idle';if(p.orders.active==='haul')p.orders.active=null;
+        }
+        p.orders.queue=p.orders.queue.filter(item=>typeof item==='number'||!('destination'in item)||item.destination.type!=='fuel'||!torches.has(item.destination.structureId));
+      }
+    }
+    if(Array.isArray(o.jobs))o.jobs=(o.jobs as World['jobs']).filter(j=>j.kind!=='wall-torch'&&j.deconstruction?.kind!=='wall-torch');
+  }
   if(version<412){
     const newTrap=(kind:unknown)=>kind==='ied-emp'||kind==='ied-smoke'||kind==='ied-firefoam'||kind==='ied-antigrain';
     const newCargo=(p:World['piles'][number])=>p.item==='elephant-tusk'||p.item==='reinforced-barrel'&&p.owner.type==='inventory';
@@ -278,7 +295,7 @@ export function stripFutureContent(value:unknown,version:number):void {
   // Schema 349: the lessons' record of a tutorial game.
   if(version<349&&value&&typeof value==='object'&&!Array.isArray(value)){const tutorial=((value as Record<string,{tutorial347?:Record<string,unknown>}>).gameProfile)?.tutorial347;if(tutorial)delete tutorial.lessons349;}
   // The same domain walk includes future local services and catalogue defaults.
-  if(version<412)strip(value,version);
+  if(version<413)strip(value,version);
 }
 
 /** The reference for a number-only migration step from `version`: the same

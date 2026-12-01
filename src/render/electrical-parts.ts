@@ -87,6 +87,15 @@ export function electricalParts(world:World,cutaway=false,subjects:readonly Stru
         {targetId:s.id,x:s.x,z:s.z,y:WORLD_SCALE.lampHeight+.08,sx:.9,sy:.16,sz:.72,color:0xabb9a2},
         {targetId:s.id,x:s.x,z:s.z,y:WORLD_SCALE.lampHeight+.18,sx:.74,sy:.05,sz:.56,color:0x7d9085});
       for(const z of [-.2,.2])out.push({targetId:s.id,x:s.x,z:s.z+z,y:WORLD_SCALE.lampHeight-.015,sx:.76,sy:.055,sz:.12,color:on?0xf3f1cc:0x879287});
+    } else if(s.kind==='wall-torch') {
+      const direction=[[0,1],[1,0],[0,-1],[-1,0]][s.orientation]!;
+      const [dx,dz]=direction,ry=s.orientation*Math.PI/2,y=WORLD_SCALE.lampHeight+.35;
+      const x=s.x+dx!*.28,z=s.z+dz!*.28;
+      out.push({targetId:s.id,x:s.x+dx!*.47,z:s.z+dz!*.47,y:y-.16,sx:.32,sy:.48,sz:.08,color:0x735640,ry},
+        {targetId:s.id,x,z,y:y-.22,sx:.12,sy:.49,sz:.14,color:0xa27b51,ry},
+        {targetId:s.id,x,z,y:y+.025,sx:.24,sy:.13,sz:.23,color:0x523d36,ry});
+      if(s.fuel?.ticks)out.push({targetId:s.id,x,z,y:y+.18,sx:.19,sy:.22,sz:.17,color:0xe98b49,ry:ry+.32},
+        {targetId:s.id,x:x+.027,z,y:y+.285,sx:.096,sy:.18,sz:.10,color:0xffcb71,ry});
     } else if(s.kind==='wall-lamp') {
       // Schema 363: a plate on the supporting wall face (0.9 cell towards it in
       // Core), a short arm and a warm shade; the light itself is the shared field.
