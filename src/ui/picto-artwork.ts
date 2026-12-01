@@ -226,6 +226,25 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
   d.path('M 18 45 L 18 19 L 35 22 L 28 28 L 36 35 L 18 34',P.sage);
   d.path('M 38 43 C 47 33 52 45 44 48 C 37 51 35 43 38 43',null);
   break;
+ case 'marriage-spot':
+  d.shape([[8,45],[32,33],[56,45],[32,57]],'#ded5aa');
+  d.ellipse(26,28,8,7,P.ochre);d.ellipse(38,28,8,7,'#e5bf74');
+  d.ellipse(26,28,4,3.8,P.paper,1.3);d.ellipse(38,28,4,3.8,P.paper,1.3);
+  break;
+ case 'party-spot':
+  d.shape([[8,45],[32,33],[56,45],[32,57]],'#ded5aa');
+  d.path('M 13 19 Q 32 29 51 17',null,2);
+  d.shape([[16,21],[25,24],[19,34]],P.red);
+  d.shape([[27,25],[36,25],[32,35]],P.ochre);
+  d.shape([[39,24],[48,19],[47,31]],P.sage);
+  break;
+ case 'long-range-scanner':
+  d.shape([[9,52],[53,48],[58,57],[8,58]],P.stone);
+  d.path('M 22 51 L 35 31 L 44 49',null,3.8);
+  d.path('M 12 14 Q 32 32 52 12 Q 48 36 32 39 Q 17 37 12 14 Z',P.blue);
+  d.line([[32,31],[38,16]],2);d.ellipse(39,14,3,3,P.ochre);
+  d.path('M 44 7 Q 51 7 55 15',null,1.9,P.green);
+  break;
  case 'pod-launcher':
   d.shape([[12,49],[54,49],[58,56],[8,56]],P.stone);
   d.shape([[24,49],[24,16],[31,9],[41,14],[42,49]],'#a5a89b');
