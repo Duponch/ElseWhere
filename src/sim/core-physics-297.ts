@@ -1,3 +1,4 @@
+import {advanceRocketSwarm414} from './rocket-swarm-414.ts';
 import {isIedSchema357,isIedTrapKind357} from './ied-traps-357.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {detectFirefoam290,advanceFirefoamWick290} from './firefoam-290.ts';
@@ -56,6 +57,8 @@ export function createCorePhysics297(world:World) {
     // Schema 357: an IED trap owns a Core slot only while its wick burns.
     const ieds=isIedSchema357(world.schemaVersion)?filteredStructures(world,'core-ied-traps',s=>isIedTrapKind357(s.kind)).filter(s=>s.iedWick357):[];
     const owners=[...shooters.map(pawn=>({id:pawn.id,pawn})),...[...turrets,...caskets,...poppers,...ieds].map(structure=>({id:structure.id,structure}))];
+    if(world.schemaVersion>=414)for(const structure of structuresOfKind(world,'rocket-swarm-turret'))
+      if(structure.rocketSwarm414?.order||structure.rocketSwarm414?.wick)owners.push({id:structure.id,structure});
     if(world.schemaVersion>=404)for(const structure of structuresOfKind(world,'mortar'))
       if(structure.mortar404?.order)owners.push({id:structure.id,structure});
     if(world.schemaVersion>=406)for(const structure of structuresOfKind(world,'foam-turret'))
@@ -122,6 +125,7 @@ export function createCorePhysics297(world:World) {
         if('structure' in owner){const s=owner.structure;
           if(!world.structures.includes(s))continue;
           if(advanceFirefoamWick290(world,s,core)||advanceBombWick(world,s,core)){impact();continue;}
+          if(s.kind==='rocket-swarm-turret'&&advanceRocketSwarm414(world,s,core))requiresFull=true;
           if(s.kind==='mortar'&&advanceMortar404(world,s,core))requiresFull=true;
           if(s.kind==='foam-turret'&&advanceFoamTurret406(world,s,core,queries!.grid))requiresFull=true;
           if(isGunTurret406(s.kind)){

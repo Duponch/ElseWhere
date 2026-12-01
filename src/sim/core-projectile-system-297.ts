@@ -1,3 +1,4 @@
+import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {landedStartingPods256,damageStartingPod256} from './starting-pod-damage-256.ts';
 import { damageAnimalWithBullet } from './wildlife-health.ts';
@@ -47,7 +48,7 @@ export interface CoreProjectileEvents297 {
 }
 export function coreProjectileTrace297(p:WorldProjectile):CoreProjectileTrace297 {
   const durationCore=Math.max(.001,Math.hypot(p.flight.destination.x-p.flight.origin.x,p.flight.destination.z-p.flight.origin.z)/p.flight.speedPerCoreTick);
-  const total=Math.ceil(durationCore),arc=p.foam406?FOAM_TURRET_SHOT_ARC_406:p.mortarShell404?MORTAR_SHOT_ARC_404:ordnance402(p.weaponItem)?.arc;
+  const total=Math.ceil(durationCore),arc=p.rocketSwarm414?ROCKET_SWARM_414.arc:p.foam406?FOAM_TURRET_SHOT_ARC_406:p.mortarShell404?MORTAR_SHOT_ARC_404:ordnance402(p.weaponItem)?.arc;
   return {id:p.id,emittedAtCore:p.emittedAtCore,endCore:p.arrival?p.advancedAtCore:p.emittedAtCore+total,
     durationCore,delayCore:total-durationCore,from:{...p.flight.origin},to:{...p.flight.destination},emp:p.weaponItem==='emp-launcher'||p.weaponItem==='emp-grenades'||p.mortarShell404==='shell-emp',...arc?{arc}:{}};
 }
@@ -132,6 +133,10 @@ export function createCoreProjectileStepper297(world:World) {
     const wasLying=!!pawn&&isLying(pawn);
     if(a.kind!=='exit'&&disturbance.impact({x:Math.floor(a.point.x),z:Math.floor(a.point.z)},core))impact();
     if(a.kind!=='exit'&&animalImpactNoise(world,{x:Math.floor(a.point.x),z:Math.floor(a.point.z)},p.flight.launcherKey,core))impact();
+    if(p.rocketSwarm414){
+      if(a.kind==='impact'){startMortarExplosion404(world,p,core);impact();}
+      continue;
+    }
     if(isOrdnance402(p.weaponItem)){
       if(a.kind!=='exit'){startOrdnanceExplosion402(world,p,core);impact();}
       continue;

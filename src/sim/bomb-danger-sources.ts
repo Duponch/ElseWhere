@@ -6,7 +6,7 @@ import type {Cell,Pawn,Structure,World} from './types.ts';
 
 export function captureBombDangerSources(world:World):readonly Structure[] {
   if(world.schemaVersion<193)return [];
-  return structureFamily379(world,'bomb-capable-buildings',kind=>(kind==='mini-turret'||kind==='autocannon-turret'||kind==='uranium-slug-turret')||kind==='ancient-cryptosleep-casket'||kind==='cryptosleep-casket'||kind==='ship-cryptosleep-casket')
+  return structureFamily379(world,'bomb-capable-buildings',kind=>(kind==='mini-turret'||kind==='autocannon-turret'||kind==='uranium-slug-turret'||kind==='rocket-swarm-turret')||kind==='ancient-cryptosleep-casket'||kind==='cryptosleep-casket'||kind==='ship-cryptosleep-casket')
     .filter(s=>actualBombWick256(s));
 }
 

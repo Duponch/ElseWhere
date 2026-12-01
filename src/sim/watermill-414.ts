@@ -1,5 +1,5 @@
 import {terrainSupportsAffordance256} from './natural-terrain-runtime-256.ts';
-import {structureFamily379} from './structure-family-379.ts';
+import {structuresOfKind} from './structure-navigation.ts';
 import {terrainWriteCount} from './terrain-mutation-journal.ts';
 import {WATERMILL_414,watermillGroundCells414,watermillUseRect414,watermillWaterCells414} from './watermill-content-414.ts';
 import type {Cell,Structure,World} from './types.ts';
@@ -25,7 +25,7 @@ const cache=new WeakMap<World,MillCache>();
 /** Derived from the actual terrain and mill owners. The allocation and
  * overlap calculation run only after a terrain or structure change. */
 export function watermillPotential414(w:World,mill:Structure):number {
-  const mills=structureFamily379(w,'watermill-owners',kind=>kind==='watermill-generator');
+  const mills=structuresOfKind(w,'watermill-generator');
   const writes=terrainWriteCount(w.tiles),known=cache.get(w);
   if(known&&known.tiles===w.tiles&&known.writes===writes&&known.mills===mills)return known.output.get(mill.id)??0;
   const output=new Map<number,number>();

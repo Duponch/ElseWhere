@@ -68,6 +68,7 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id: 'wall', title: 'Mur', hint: 'cliquer ou tracer une ligne droite · mur de 2,80 m · Échap annule le tracé', key: '', category: 'structure' },
   {id:'smooth-wall',title:'Lisser les murs',hint:'Construction · mur de roche naturelle découvert, ni filon ni mur construit · 6 500 de travail · beauté 1 (marbre 2), valeur 7 · sans matériau ni recherche',key:'',category:'structure'},
   {id:'animal-flap',title:'Chatière',hint:'25 tissu ou cuir · laisse passer le bétail',key:'',category:'structure'},
+  {id:'rocket-swarm-turret',title:'Tourelle lance-roquettes',hint:'2 × 2 · 150 W · salve manuelle de douze roquettes',key:'',category:'structure'},
   {id:'uranium-slug-turret',title:'Tourelle à uranium',hint:'2 × 2 · 150 W · uranium',key:'',category:'structure'},
   {id:'autocannon-turret',title:'Tourelle autocanon',hint:'2 × 2 · 150 W · canon à recharger',key:'',category:'structure'},
   {id:'caravan-packing-spot',title:'Point d’attache de caravane',hint:'Rassemblement des voyageurs et du bétail',key:'',category:'structure'},

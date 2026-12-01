@@ -57,6 +57,7 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id: 'wall', title: 'Mur', hint: 'cliquer ou tracer une ligne droite · mur de 2,80 m · Échap annule le tracé', key: '', category: 'structure' },
   {id:'smooth-wall',title:'Lisser les murs',hint:'Construction · mur de roche naturelle découvert, ni filon ni mur construit · 6 500 de travail · beauté 1 (marbre 2), valeur 7 · sans matériau ni recherche',key:'',category:'structure'},
   {id:'animal-flap',title:'Chatière',hint:'25 tissu ou cuir · porte ouvrable par le bétail',key:'',category:'structure'},
+  {id:'rocket-swarm-turret',title:'Tourelle lance-roquettes',hint:'2 × 2 · 150 W · salve manuelle de douze roquettes',key:'',category:'structure'},
   {id:'uranium-slug-turret',title:'Tourelle à uranium',hint:'2 × 2 · 150 W · canon à recharger avec de l’uranium',key:'',category:'structure'},
   {id:'autocannon-turret',title:'Tourelle autocanon',hint:'2 × 2 · 150 W · canon à recharger avec de l’acier',key:'',category:'structure'},
   {id:'marriage-spot',title:'Lieu de mariage',hint:'Les fiancés se retrouvent ici pour la cérémonie.',key:'',category:'structure'},

@@ -27,8 +27,8 @@ export function validAncientCasketWickField256(owner:object,version:number,tick=
  const damage=Object.getOwnPropertyDescriptor(owner,'damage');return !!damage&&Object.hasOwn(damage,'value')&&integer(damage.value,spatial?160:200,spatial?199:249);
 }
 /** Borrowed by the existing ID-ordered combat/danger/render paths. */
-export const actualBombWick256=(s:Structure):TurretWick|undefined=>s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?s.casketWick:s.turret?.wick;
-export const actualBombSourceRadius256=(s:Structure):number=>s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?ANCIENT_CASKET_FLAME_RADIUS_256:(s.kind==='autocannon-turret'||s.kind==='uranium-slug-turret')?5.9:3.9;
+export const actualBombWick256=(s:Structure):TurretWick|undefined=>s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?s.casketWick:s.rocketSwarm414?.wick??s.turret?.wick;
+export const actualBombSourceRadius256=(s:Structure):number=>s.kind==='rocket-swarm-turret'?ROCKET_SWARM_414.turretRadius:s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?ANCIENT_CASKET_FLAME_RADIUS_256:(s.kind==='autocannon-turret'||s.kind==='uranium-slug-turret')?5.9:3.9;
 /** No relation/typed-ID reconstruction: this is the still-owned original
  * needed by Ancient.PreApplyDamage's non-null Faction predicate. A removed
  * projectile launcher is unknown, not an unfactioned Thing. */
@@ -40,3 +40,4 @@ export function ancientDamageInstigator256(w:World,k:BombInstigatorKey|undefined
  // Mechanoid faction currently has no retained Faction owner in this model.
  return {known:false,hasFaction:false};
 }
+import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';

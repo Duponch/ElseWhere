@@ -1,3 +1,4 @@
+import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';
 import { IED_TRAPS_357,isIedSchema357,isIedTrapKind357 } from './ied-traps-357.ts';
 import {IED_SPECIAL_412,isIedSpecial412} from './ied-special-412.ts';
 import { BOMB_WICK_CORE,type MiniTurretBombWave } from './bomb-state.ts';
@@ -22,10 +23,11 @@ export function registerBombWave(w:World,source:Structure,id:number,core:number,
   removeBombDangerSource(w,source);
   const special=w.schemaVersion>=412&&isIedSpecial412(source.kind)?source.kind:undefined;
   const center={x:source.x,z:source.z},heavy=source.kind==='autocannon-turret'||source.kind==='uranium-slug-turret';
-  const cells=captureBombCells(w,center,special?IED_SPECIAL_412[special].radius:heavy?5.9:undefined,!!special);
+  const rocketTurret=source.kind==='rocket-swarm-turret';
+  const cells=captureBombCells(w,center,rocketTurret?ROCKET_SWARM_414.turretRadius:special?IED_SPECIAL_412[special].radius:heavy?5.9:undefined,rocketTurret||!!special);
   // Schema 357: TrapIED_* CompExplosive, Bomb or Flame; Flame pushes 15 heat per cell.
   const ied=isIedSchema357(w.schemaVersion)&&isIedTrapKind357(source.kind)?IED_TRAPS_357[source.kind].damage:undefined;
-  const wave:MiniTurretBombWave={id,sourceId:source.id,...instigatorKey?{instigatorKey}:{},center,startedAtCore:core,advancedAtCore:core,cells,nextCell:0,damagedThingKeys:[],...heavy?{autocannon406:true as const}:{},
+  const wave:MiniTurretBombWave={id,sourceId:source.id,...instigatorKey?{instigatorKey}:{},center,startedAtCore:core,advancedAtCore:core,cells,nextCell:0,damagedThingKeys:[],...rocketTurret?{rocketTurret414:true as const}:{},...heavy?{autocannon406:true as const}:{},
    ...special?{ied357:{damage:IED_SPECIAL_412[special].damage,special412:special}}:ied==='bomb'||ied==='flame'?{ied357:{damage:ied}}:{}};
   (w.bombWaves??=[]).push(wave);w.bombWaves.sort((a,b)=>a.id-b.id);
   for(const p of w.pawns)if(p.bombRefuge?.sourceId===source.id)p.bombRefuge.endCore=Math.min(p.bombRefuge.endCore,core);

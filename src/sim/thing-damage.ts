@@ -1,3 +1,4 @@
+import {rocketswarmExplosive414} from './bomb-eligibility.ts';
 import {structureDamageChanged379} from './structure-family-379.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
@@ -177,16 +178,21 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   // Schema 357: an installed IED trap carries Core CompExplosive (never 'never explode').
   const ied=isIedSchema357(world.schemaVersion)&&installed&&isIedTrapKind357(s.kind);
   const core=external?.core??(isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveCore297(world):world.tick*10),explosive=ied||world.schemaVersion>=193&&installed&&(s.kind==='mini-turret'||s.kind==='autocannon-turret'||s.kind==='uranium-slug-turret')&&!!s.turret&&miniTurretExplosive(s.id);
-  const detonates=explosive&&(external?.detonate|| (external?.rawAmount??amount)>=max-(s.damage??0));
+  const rocket=world.schemaVersion>=414&&installed&&s.kind==='rocket-swarm-turret'&&!!s.rocketSwarm414&&rocketswarmExplosive414(s.id);
+  const detonates=(rocket||explosive)&&(external?.detonate|| (external?.rawAmount??amount)>=max-(s.damage??0));
   const foam=(Number(world.schemaVersion)===290||(Number(world.schemaVersion)===291||(Number(world.schemaVersion)===292||(Number(world.schemaVersion)===293||(Number(world.schemaVersion)===294||Number(world.schemaVersion)===295||Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion)))))))&&installed&&s.kind==='firefoam-popper'&&!!s.firefoam290;
   const foamDetonates=foam&&(external?.firefoamDetonate290|| (external?.rawAmount??amount)>=max-(s.damage??0));
   const emits=detonates||foamDetonates;
   if(foam&&(!Number.isSafeInteger(core+150)||foamDetonates&&(world.firefoam290?.waves.length??0)>=world.width*world.height))return false;
-  if(explosive&&!Number.isSafeInteger(core+240)||detonates&&(!Number.isSafeInteger(core+5)||world.bombWaves&&world.bombWaves.length>=world.width*world.height))return false;
+  if((explosive||rocket)&&!Number.isSafeInteger(core+240)||detonates&&(!Number.isSafeInteger(core+5)||world.bombWaves&&world.bombWaves.length>=world.width*world.height))return false;
   const damage=emits?max:(s.damage??0)+amount;
   if(damage<max){markPileContentWrite379(s).damage=damage;structureDamageChanged379(world,s);if(cause!=='fire')world.rng=rng;
     // IED: startWickOnDamageTaken Bullet/Arrow, then the 20 % hit-point threshold.
     if(ied){if(cause==='bullet'||max-damage<=IED_COMMON_357.startWickHitPoints)startIedWick357(s,core,external?.instigatorKey);}
+    else if(rocket&&max-damage<=Math.round(max*.2)&&!s.rocketSwarm414!.wick){
+      const instigatorKey=external?.instigatorKey;
+      s.rocketSwarm414!.wick={startedAtCore:core,endCore:core+240,...instigatorKey?{instigatorKey}:{}};
+    }
     else if(explosive&&max-damage<=Math.round(max*.2))startTurretWick(world,s,core,external?.instigatorKey);if(foam&&cause==='fire')startFirefoamWick290(world,s,core);return true;}
   const podRelease=s.kind==='pod-launcher'||s.kind==='transport-pod'?preparePodRetirement409(world,s):undefined;
   if(podRelease===false)return false;
@@ -273,7 +279,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   detachMissingBills(world);detachMissingFlakBills(world);detachMissingGunBills(world);detachMissingArtBills(world);detachMissingComponentBills(world);detachMissingProstheticBills273(world);reconcilePower(world);if(installed)reconcileRoofSupport(world,false,s);refreshStock(world);
   if(installed&&(s.kind==='spike-trap'||ied))rebuildSpikeTrap(world,s);
   if(foam)rebuildFirefoamPopper290(world,s);
-  if(waveId!==undefined){if(foamDetonates)registerFirefoamWave290(world,s,waveId,core);else registerBombWave(world,s,waveId,core,external?.instigatorKey??s.turret?.wick?.instigatorKey);}
+  if(waveId!==undefined){if(foamDetonates)registerFirefoamWave290(world,s,waveId,core);else registerBombWave(world,s,waveId,core,external?.instigatorKey??s.rocketSwarm414?.wick?.instigatorKey??s.turret?.wick?.instigatorKey);}
   for(const p of world.pawns)if(p.firefoamTask290?.structureId===s.id)reconcileFirefoamManual290(world,p);
   commitRemovedFogBlocker256(world,fogRemoval);notifyShipRootDestruction298(world,s);return true;
 }

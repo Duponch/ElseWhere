@@ -1,3 +1,4 @@
+import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';
 import {MORTAR_SHELLS_404} from './mortar-shells-404.ts';
 import {applyFirefoamActor290,firefoamExposedActor290} from './firefoam-actor-290.ts';
 import {addFilth} from './filth.ts';
@@ -51,11 +52,11 @@ export function startEmpExplosion(w:World,p:WorldProjectile,core:number):boolean
 
 export function startMortarExplosion404(w:World,p:WorldProjectile,core:number):void {
   const shell=p.mortarShell404,arrival=p.arrival;
-  if(!shell||arrival?.kind!=='impact'||p.advancedAtCore!==core||!Number.isSafeInteger(w.nextId+1))throw new RangeError('Invalid mortar impact');
+  if((!p.rocketSwarm414&&!shell)||arrival?.kind!=='impact'||p.advancedAtCore!==core||!Number.isSafeInteger(w.nextId+1))throw new RangeError('Invalid mortar impact');
   const center={x:Math.floor(arrival.point.x),z:Math.floor(arrival.point.z)};
   const wave:MiniTurretBombWave={id:w.nextId++,sourceId:p.id,instigatorKey:p.flight.launcherKey as BombInstigatorKey,center,
-    startedAtCore:core,advancedAtCore:core,cells:captureBombCells(w,center,MORTAR_SHELLS_404[shell].radius,true),
-    nextCell:0,damagedThingKeys:[],mortarShell404:shell};
+    startedAtCore:core,advancedAtCore:core,cells:captureBombCells(w,center,p.rocketSwarm414?ROCKET_SWARM_414.radius:MORTAR_SHELLS_404[shell!].radius,true),
+    nextCell:0,damagedThingKeys:[],...p.rocketSwarm414?{rocketSwarm414:true}:{mortarShell404:shell!}};
   (w.bombWaves??=[]).push(wave);
 }
 export function startOrdnanceExplosion402(w:World,p:WorldProjectile,core:number):void {
@@ -153,7 +154,7 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,read
   const antigrain=wave.mortarShell404==='shell-antigrain'||special?.shell==='shell-antigrain';
   const damage=ordnance?.fireBurst?'flame':facts?.damage??mortar?.damage??special?.damage;
   const profile=ordnance&&projectileProfile(ordnance.weapon,ordnance.quality);
-  const baseAmount=profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;
+  const baseAmount=wave.rocketSwarm414?ROCKET_SWARM_414.damage:profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;
   let local:ProjectileScene|undefined;const scene=()=>readScene?.()??(local??=captureWorldProjectileTargets(w).scene(new Set(),1));
   const affected=new Set(wave.damagedThingKeys);let changed=false;
   const invalidate=()=>{changed=true;local=undefined;afterImpact?.();};

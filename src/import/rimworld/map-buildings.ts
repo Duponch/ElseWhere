@@ -64,7 +64,7 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  TorchWallLamp:b('wall-torch'),
  OrnateDoor:b('ornate-door',2,1),
  AncientBed:b('bed',1,2),
- Turret_RocketswarmLauncher:x('Tourelle lance-roquettes en essaim : absente.'),
+ Turret_RocketswarmLauncher:b('rocket-swarm-turret',2,2),
 };
 /** Frames and blueprints: unfinished construction. */
 export const CONSTRUCTION_NOTE='Chantiers et plans en cours : non importés (les matériaux déjà livrés sont perdus).';

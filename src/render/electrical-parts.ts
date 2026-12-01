@@ -87,6 +87,17 @@ export function electricalParts(world:World,cutaway=false,subjects:readonly Stru
         {targetId:s.id,x:s.x,z:s.z,y:WORLD_SCALE.lampHeight+.08,sx:.9,sy:.16,sz:.72,color:0xabb9a2},
         {targetId:s.id,x:s.x,z:s.z,y:WORLD_SCALE.lampHeight+.18,sx:.74,sy:.05,sz:.56,color:0x7d9085});
       for(const z of [-.2,.2])out.push({targetId:s.id,x:s.x,z:s.z+z,y:WORLD_SCALE.lampHeight-.015,sx:.76,sy:.055,sz:.12,color:on?0xf3f1cc:0x879287});
+    } else if(s.kind==='rocket-swarm-turret') {
+      const x=s.x+.5,z=s.z+.5;
+      out.push({targetId:s.id,x,z,y:.12,sx:1.75,sy:.24,sz:1.7,color:0x565951},
+        {targetId:s.id,x,z,y:.34,sx:1.38,sy:.24,sz:1.31,color:0x7d8170},
+        {targetId:s.id,x,z,y:.57,sx:1.30,sy:.28,sz:.96,color:0x9a927b},
+        {targetId:s.id,x,z:z-.66,y:.4,sx:.57,sy:.20,sz:.35,color:0xa37657});
+      for(const row of [0,1,2])for(const column of [0,1,2,3]){
+        const tubeX=x+(column-1.5)*.30,tubeY=.61+row*.16;
+        out.push({targetId:s.id,x:tubeX,z:z+.07+row*.13,y:tubeY,sx:.25,sy:.13,sz:1.03,color:0xb1a78f},
+          {targetId:s.id,x:tubeX,z:z+.585+row*.13,y:tubeY,sx:.16,sy:.09,sz:.024,color:0x544944});
+      }
     } else if(s.kind==='watermill-generator') {
       const direction=[[0,1],[1,0],[0,-1],[-1,0]][s.orientation]!,[dx,dz]=direction,ry=s.orientation*Math.PI/2;
       const part=(side:number,along:number,y:number,sx:number,sy:number,sz:number,color:number)=>

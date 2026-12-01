@@ -1,3 +1,5 @@
+import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';
+import {PROJECTILE_HIT} from './projectile-rules.ts';
 import {isMortarShell404,MORTAR_SHOT_SPEED_404} from './mortar-shells-404.ts';
 import {FOAM_TURRET_SHOT_SPEED_406} from './foam-turret-content-406.ts';
 import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
@@ -21,7 +23,7 @@ const samePoint=(a:{x:number;z:number},b:unknown)=>record(b)&&keys(b,['x','z'])&
 /** Unknown JSON is rejected before touching references or calling the resolver. */
 export function validWorldProjectile(value:unknown,world:Pick<World,'width'|'height'|'tick'>,version=88,coreNow297?:number):value is WorldProjectile {
   if(version<399&&value&&typeof value==='object'&&'weaponItem'in value&&value.weaponItem==='pila')return false;
-  if(!record(value)||!keys(value,['id','quality','emittedAtCore','advancedAtCore','flight','relations','arrival',...(version>=88?['weaponItem']:[]),...(version>=404?['mortarShell404']:[]),...(version>=406?['foam406']:[])])||value.weaponItem!==undefined&&value.weaponItem!=='bolt-action-rifle'&&!(version>=193&&value.weaponItem==='mini-turret-gun')&&!(version>=406&&value.weaponItem==='autocannon-turret-gun')&&!(version>=410&&value.weaponItem==='uranium-slug-turret-gun')&&!(version>=197&&(value.weaponItem==='lancer-gun'||value.weaponItem==='pikeman-gun'))&&!(version>=208&&value.weaponItem==='emp-launcher')&&!(version>=316&&value.weaponItem==='short-bow')&&!(version>=322&&value.weaponItem==='pump-shotgun')&&!(version>=326&&(value.weaponItem==='recurve-bow'||value.weaponItem==='greatbow'))&&!(version>=340&&(value.weaponItem==='autopistol'||value.weaponItem==='machine-pistol'))&&!(version>=342&&isGun342(value.weaponItem))&&!(version>=401&&isFirearm401(value.weaponItem))&&!(version>=402&&isOrdnance402(value.weaponItem)))return false;
+  if(!record(value)||!keys(value,['id','quality','emittedAtCore','advancedAtCore','flight','relations','arrival',...(version>=88?['weaponItem']:[]),...(version>=404?['mortarShell404']:[]),...(version>=406?['foam406']:[]),...(version>=414?['rocketSwarm414']:[])])||value.weaponItem!==undefined&&value.weaponItem!=='bolt-action-rifle'&&!(version>=193&&value.weaponItem==='mini-turret-gun')&&!(version>=406&&value.weaponItem==='autocannon-turret-gun')&&!(version>=410&&value.weaponItem==='uranium-slug-turret-gun')&&!(version>=197&&(value.weaponItem==='lancer-gun'||value.weaponItem==='pikeman-gun'))&&!(version>=208&&value.weaponItem==='emp-launcher')&&!(version>=316&&value.weaponItem==='short-bow')&&!(version>=322&&value.weaponItem==='pump-shotgun')&&!(version>=326&&(value.weaponItem==='recurve-bow'||value.weaponItem==='greatbow'))&&!(version>=340&&(value.weaponItem==='autopistol'||value.weaponItem==='machine-pistol'))&&!(version>=342&&isGun342(value.weaponItem))&&!(version>=401&&isFirearm401(value.weaponItem))&&!(version>=402&&isOrdnance402(value.weaponItem)))return false;
   if(isOrdnance402(value.weaponItem)&&!ordnanceHasQuality402(value.weaponItem)&&value.quality!=='normal')return false;
   const end=isCorePhysicalSchema297(version)?validationCore297(version,world.tick,coreNow297):world.tick*CORE_TICKS_PER_LOCAL;
   if(!Number.isSafeInteger(end)||!integer(value.id,1)||!integer(value.emittedAtCore,0,end)||!integer(value.advancedAtCore,value.emittedAtCore,end))return false;
@@ -31,7 +33,10 @@ export function validWorldProjectile(value:unknown,world:Pick<World,'width'|'hei
   if(mortar&&(!isMortarShell404(value.mortarShell404)||value.weaponItem!==undefined||f.intendedKey!==null||f.usedKey!==null||f.flags!==0||f.preventFriendlyFire!==false))return false;
   const foam=Object.hasOwn(value,'foam406');
   if(foam&&(value.foam406!==true||mortar||value.weaponItem!==undefined||f.intendedKey!==null||f.usedKey!==null||f.flags!==0||f.preventFriendlyFire!==false))return false;
-  const mini=foam||mortar||value.weaponItem==='mini-turret-gun'||value.weaponItem==='autocannon-turret-gun'||value.weaponItem==='uranium-slug-turret-gun';
+  const rocket=Object.hasOwn(value,'rocketSwarm414');
+  if(rocket&&(value.rocketSwarm414!==true||foam||mortar||value.weaponItem!==undefined||f.intendedKey!==null||f.usedKey!==null
+    ||f.flags!==PROJECTILE_HIT.all&&f.flags!==PROJECTILE_HIT.world||f.preventFriendlyFire!==false))return false;
+  const mini=rocket||foam||mortar||value.weaponItem==='mini-turret-gun'||value.weaponItem==='autocannon-turret-gun'||value.weaponItem==='uranium-slug-turret-gun';
   const mech=value.weaponItem==='lancer-gun'||value.weaponItem==='pikeman-gun';
   if(typeof f.launcherKey!=='string'||!(mini?/^structure:[1-9]\d*$/:mech?/^mech:[1-9]\d*$/:/^pawn:[1-9]\d*$/).test(f.launcherKey)||!identity(f.launcherKey,version)||!identity(f.intendedKey,version)||!identity(f.usedKey,version)||(mini||mech)&&(f.equipmentKey!==null||value.quality!=='normal')||f.equipmentKey!==null&&(typeof f.equipmentKey!=='string'||!/^pile:[1-9]\d*$/.test(f.equipmentKey)||!identity(f.equipmentKey,version)))return false;
   if(!record(r)||!keys(r,['friendlyPawnIds','friendlyFireFactor',...(version>=197?['friendlyTargetKeys']:[])])||!Array.isArray(r.friendlyPawnIds)||r.friendlyPawnIds.length>world.width*world.height||r.friendlyPawnIds.some((id,i,a)=>!integer(id,1)||i>0&&Number(a[i-1])>=id)||typeof r.friendlyFireFactor!=='number'||!Number.isFinite(r.friendlyFireFactor)||r.friendlyFireFactor<0||r.friendlyFireFactor>1)return false;
@@ -39,7 +44,7 @@ export function validWorldProjectile(value:unknown,world:Pick<World,'width'|'hei
     ||Object.keys(r.friendlyTargetKeys).length!==r.friendlyTargetKeys.length||r.friendlyTargetKeys.some((key,i,a)=>typeof key!=='string'
       ||!/^(pawn|animal|mech):[1-9]\d*$/.test(key)||!identity(key,version)||i>0&&String(a[i-1])>=key)))return false;
   try {
-    const p=value as unknown as WorldProjectile,profile=foam?{projectileTilesPerCoreTick:FOAM_TURRET_SHOT_SPEED_406,range:28}:mortar?{projectileTilesPerCoreTick:MORTAR_SHOT_SPEED_404,range:500}:projectileProfile(p.weaponItem??'revolver',p.quality)!;validateBulletFlight(p.flight);
+    const p=value as unknown as WorldProjectile,profile=rocket?{projectileTilesPerCoreTick:ROCKET_SWARM_414.speed,range:ROCKET_SWARM_414.range}:foam?{projectileTilesPerCoreTick:FOAM_TURRET_SHOT_SPEED_406,range:28}:mortar?{projectileTilesPerCoreTick:MORTAR_SHOT_SPEED_404,range:500}:projectileProfile(p.weaponItem??'revolver',p.quality)!;validateBulletFlight(p.flight);
     if(f.speedPerCoreTick!==profile.projectileTilesPerCoreTick||p.flight.origin.x<0||p.flight.origin.z<0||p.flight.origin.x>=world.width||p.flight.origin.z>=world.height)return false;
     // Ordinary revolver + wild-miss radius, not an arbitrary long-lived missile.
     const distance=Math.hypot(p.flight.destination.x-p.flight.origin.x,p.flight.destination.z-p.flight.origin.z);
@@ -64,12 +69,13 @@ export function validateProjectiles(world:World,version:number,ids:NumericMember
   for(const p of value) {
     if(!validWorldProjectile(p,world,version,isCorePhysicalSchema297(version)?effectiveCore297(world):undefined)){errors.push('Invalid persistent projectile.');continue;}
     if(ids.has(p.id)||p.id<=previous||p.id>=world.nextId)errors.push('Invalid projectile identity/order.');
-    if((version>=193&&p.weaponItem==='mini-turret-gun')||p.mortarShell404||p.foam406||p.weaponItem==='autocannon-turret-gun'||p.weaponItem==='uranium-slug-turret-gun'){
+    if((version>=193&&p.weaponItem==='mini-turret-gun')||p.rocketSwarm414||p.mortarShell404||p.foam406||p.weaponItem==='autocannon-turret-gun'||p.weaponItem==='uranium-slug-turret-gun'){
       const sourceId=Number(p.flight.launcherKey.slice(10)),source=world.structures.find(s=>s.id===sourceId);
       const occupied=ids.has(sourceId)||[...world.pawns,...world.jobs,...world.resources,...world.piles,...world.packed.map(p=>p.building),...(world.wildlife?.animals??[]),...(world.mechanoids??[]),...(world.projectiles??[]),...(world.bombWaves??[]),...(world.fires?.items??[])].some(t=>t.id===sourceId);
       const heavy=p.weaponItem==='autocannon-turret-gun',slug=p.weaponItem==='uranium-slug-turret-gun';
-      const live=slug?source?.kind==='uranium-slug-turret'&&!!source.turret:heavy?source?.kind==='autocannon-turret'&&!!source.turret:p.foam406?source?.kind==='foam-turret'&&!!source.foamTurret406:p.mortarShell404?source?.kind==='mortar'&&!!source.mortar404:source?.kind==='mini-turret'&&!!source.turret;
-      if(sourceId>=p.id||sourceId>=world.nextId||(source?!live||p.flight.origin.x!==source.x+(heavy||slug?1:.5)||p.flight.origin.z!==source.z+(heavy||slug?1:.5):occupied))errors.push('Invalid intrinsic projectile launcher.');
+      const live=slug?source?.kind==='uranium-slug-turret'&&!!source.turret:heavy?source?.kind==='autocannon-turret'&&!!source.turret:p.rocketSwarm414?source?.kind==='rocket-swarm-turret'&&!!source.rocketSwarm414:p.foam406?source?.kind==='foam-turret'&&!!source.foamTurret406:p.mortarShell404?source?.kind==='mortar'&&!!source.mortar404:source?.kind==='mini-turret'&&!!source.turret;
+      const offset=heavy||slug||p.rocketSwarm414?1:.5;
+      if(sourceId>=p.id||sourceId>=world.nextId||(source?!live||p.flight.origin.x!==source.x+offset||p.flight.origin.z!==source.z+offset:occupied))errors.push('Invalid intrinsic projectile launcher.');
     }
     if(p.weaponItem==='lancer-gun'||p.weaponItem==='pikeman-gun'){
       const sourceId=Number(p.flight.launcherKey.slice(5)),kind=p.weaponItem==='lancer-gun'?'lancer':'pikeman';

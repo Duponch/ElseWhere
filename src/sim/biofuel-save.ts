@@ -29,6 +29,7 @@ export function validBuildingFuelShape(value:unknown,kind:unknown,version:number
   if(!obj(value)||version<10||!int(value.ticks,0,fuelLimit(kind))||typeof value.autoRefuel!=='boolean')return false;
   if(kind==='pod-launcher')return version>=409&&keys(value,['ticks','burned','autoRefuel'],['targetTicks409'])&&int(value.burned)
     &&(value.targetTicks409===undefined||int(value.targetTicks409,0,fuelLimit(kind)));
+  if(kind==='rocket-swarm-turret')return version>=414&&keys(value,['ticks','burned','autoRefuel'])&&int(value.burned)&&value.burned%9000===0&&value.ticks%600===0;
   if(kind==='foam-turret')return version>=406&&keys(value,['ticks','burned','autoRefuel'])&&int(value.burned)&&value.burned%100===0;
   if(kind==='fueled-smithy')return version>=267&&keys(value,['ticks','burned','autoRefuel'])
     &&int(tick)&&int(value.burned,0,tick*8);

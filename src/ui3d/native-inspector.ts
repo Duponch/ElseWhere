@@ -1,3 +1,4 @@
+import {ROCKET_SWARM_414} from '../sim/rocket-swarm-content-414.ts';
 import {moistureRadius413} from '../sim/moisture-pump-content-413.ts';
 import {artDescription408} from '../sim/art-tales-408.ts';
 import {adjustedCount} from './native-quantity';
@@ -939,6 +940,16 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     if (structure.fuel) rows.push(meterRow('fuel-reserve', 'Combustible', structure.fuel.ticks, fuelLimit(structure.kind), 'Réserve réelle ; le remplissage exige les objets, l’accès et le travail disponibles.'));
     if (structure.breakdown) rows.push(row('breakdown', 'En panne', `Depuis ${((world.tick - structure.breakdown.brokenAt) / 250).toFixed(1)} h`, 'Remplacement réel d’un composant et travail de construction requis.'));
     if (structure.wind && use) rows.push(row('wind-output', 'Production éolienne actuelle', `${structure.wind.cachedWatts} W`), booleanRow('wind-auto-cut', 'Couper les arbres dans le couloir éolien', structure.wind.autoCut, enabled => send({ type: 'wind-auto-cut', structureId: structure.id, enabled })));
+    if(structure.rocketSwarm414){
+      const {order,cooldownUntilCore}=structure.rocketSwarm414;
+      const cooling=Math.max(0,(cooldownUntilCore??0)-world.tick*10);
+      rows.push(row('rocket-swarm-stock','Roquettes',((structure.fuel?.ticks??0)/ROCKET_SWARM_414.fuelPerShot).toFixed(1)+' / 12'));
+      if(order?.operatorId!==undefined)rows.push({id:'rocket-swarm-fire',label:'Amorçage',controls:[command('rocket-swarm-cancel','Annuler',{type:'rocket-swarm-cancel',structureId:structure.id})]});
+      else if(order)rows.push(row('rocket-swarm-fire','Salve',order.fired+' / 12'));
+      else if(cooling)rows.push(row('rocket-swarm-cooling','Refroidissement',Math.ceil(cooling/60)+' s'));
+      else if(use&&structure.fuel?.ticks===ROCKET_SWARM_414.capacity)
+        rows.push({id:'rocket-swarm-fire',label:'Cible',controls:[control('rocket-swarm-target','Fixer la cible',()=>owner.targetMortar?.(structure.id))]});
+    }
     if(structure.mortar404){
       const m=structure.mortar404,p=mortarOperator404(world,structure);
       const side=['sud','ouest','nord','est'][structure.orientation??0];
