@@ -29,7 +29,7 @@ function pickVisitPatient325(world:World,pawn:Pawn,patients:readonly Pawn[]):Paw
 }
 import { reservedServiceCells } from './service-reservations.ts';
 import { isColonist } from './affiliation.ts';
-import { televisionWatchCells,TELEVISION_GAIN_FACTOR,TELEVISION_WEIGHT } from './television-recreation.ts';
+import { televisionWatchCells,televisionGain,TELEVISION_WEIGHT } from './television-recreation.ts';
 import { footprintCells } from './definitions.ts';
 import { rememberRoomUse } from './room-experience.ts';
 import { canSocialize, visitSocialExchange } from './social.ts';
@@ -59,6 +59,7 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
   const joy=pawn.recreation;
   if (joy.task) {
     const assignment=assignmentAt(world,pawn);
+    const television=joy.task.activity==='watch-television'?structureById(world,joy.task.buildingId):undefined;
     if (assignment==='work' || urgentMedicalTask(pawn,world) || urgentDoctorCall(world,pawn)
       || joy.task.activity==='visit-sick'&&world.pawns.some(p=>p.id===joy.task!.patientId&&urgentTreatment(p))
       || joy.task.activity==='chess'&&pawnBody(pawn).capacities.manipulation<=0
@@ -66,7 +67,7 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
       || joy.task.activity==='use-telescope'&&pawnBody(pawn).capacities.sight<=0
       || joy.task.activity==='watch-television'&&(world.schemaVersion<190||!isColonist(pawn)||!!pawn.prisoner||!!pawn.visitor||pawnBody(pawn).capacities.sight<=0)
       || (joy.task.activity==='social-relax'||joy.task.activity==='visit-sick')&&!canSocialize(world,pawn,true)
-      || !allowedAreaRecreationAllowed(world,pawn,joy.task)||!recreationSiteValid(world,joy.task,undefined,context.recreationTopology)) { context.release(); return false; }
+      || !allowedAreaRecreationAllowed(world,pawn,joy.task)||!recreationSiteValid(world,joy.task,undefined,context.recreationTopology,television)) { context.release(); return false; }
     const task=joy.task;
     if (task.phase==='travel') {
       // Schema 354: the billiards game clock (joyDuration since the game
@@ -79,7 +80,7 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
       if(task.activity==='billiards')task.since354??=world.tick;
     }
     const joyTable=isJoyTableActivity354(task.activity);
-    pawn.state='recreating';gainRecreation(joy,recreationKind(task.activity),RECREATION_GAIN*(task.activity==='watch-television'?TELEVISION_GAIN_FACTOR:task.activity==='use-telescope'?TELESCOPE_396.gainFactor:joyTable?joyTableActiveTick354(world,pawn,task as OrdinaryRecreationTask):task.activity==='view-art'?viewArtGainFactor366(world,structureById(world,task.buildingId)):1));
+    pawn.state='recreating';gainRecreation(joy,recreationKind(task.activity),RECREATION_GAIN*(task.activity==='watch-television'?televisionGain(television?.kind):task.activity==='use-telescope'?TELESCOPE_396.gainFactor:joyTable?joyTableActiveTick354(world,pawn,task as OrdinaryRecreationTask):task.activity==='view-art'?viewArtGainFactor366(world,structureById(world,task.buildingId)):1));
     if(task.activity==='visit-sick') {
       const patient=visitPatient(world,task.patientId!,false);
       if(!patient){context.release();return false;}
@@ -213,7 +214,7 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
       const seats=readSpace().seats;
       for(const tv of televisions)for(const target of televisionWatchCells(tv)) {
         const key=cellIndex(world,target.x,target.z),seat=seats.get(key);
-        if(seat&&!reserved.has(key))candidates.push({activity,buildingId:tv.id,seatId:seat.id,target,phase:'travel',elapsed:0});
+        if(!reserved.has(key)&&(seat||tv.kind==='flatscreen-television'))candidates.push({activity,buildingId:tv.id,...seat?{seatId:seat.id}:{},target,phase:'travel',elapsed:0});
       }
     } else if(activity==='social-relax'||activity==='visit-sick') {
       const seats=readSpace().seats;
@@ -261,6 +262,7 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
     if(activity==='watch-television') {
       const facingReachable=reachable.filter(r=>facing.includes(r.task));
       if(facingReachable.length)preferred=facingReachable;
+      else if(reachable.some(r=>r.task.seatId!==undefined))preferred=reachable.filter(r=>r.task.seatId!==undefined);
     }
     const selected=preferred[Math.floor(recreationRandom(world)*preferred.length)]!;
     joy.task=selected.task;pawn.path=selected.path;pawn.state='moving';pawn.planCooldown=0;return 'admitted';

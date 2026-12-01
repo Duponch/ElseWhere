@@ -24,7 +24,7 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  Bookcase:a('bookcase','Contenu projeté dans des cellules de rangement dédiées, plutôt que le conteneur Core interne.',2,1),BookcaseSmall:a('small-bookcase','Contenu projeté dans une cellule de rangement dédiée, plutôt que le conteneur Core interne.'),
  ChessTable:b('chess-table'),HorseshoesPin:b('horseshoes'),HoopstoneRing:b('hoopstone-ring'),BilliardsTable:b('billiards-table',2,3),
  GameOfUrBoard:b('game-of-ur-board'),PokerTable:b('poker-table',2,2),TubeTelevision:b('tube-television'),Telescope:b('telescope'),
- FlatscreenTelevision:a('tube-television','Télévision à écran plat : devient une télévision à tube.',2,1),
+ FlatscreenTelevision:b('flatscreen-television',2,1),
  MegascreenTelevision:a('tube-television','Écran géant : devient une télévision à tube.',3,1),
  FueledStove:b('fueled-stove',3,1),ElectricStove:b('electric-stove',3,1),Campfire:b('campfire'),TableButcher:b('butcher-table',3,1),ButcherSpot:b('butcher-spot'),
  NutrientPasteDispenser:b('nutrient-paste-dispenser',3,4),Hopper:b('hopper'),SimpleResearchBench:b('research-bench',3,2),

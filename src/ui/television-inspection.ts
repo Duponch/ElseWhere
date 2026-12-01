@@ -3,7 +3,7 @@ import type { Structure,World } from '../sim/types';
 
 /** Read confirmed tasks and the shared simulation rules only at inspection. */
 export function televisionInspection(world:World,tv:Structure):string {
-  if(tv.kind!=='tube-television')return '';
+  if(tv.kind!=='tube-television'&&tv.kind!=='flatscreen-television')return '';
   const viewers=world.pawns.filter(p=>p.recreation.task?.activity==='watch-television'&&p.recreation.task.buildingId===tv.id);
   const active=viewers.filter(p=>p.recreation.task!.phase==='active').length;
   const geometry=televisionWatchCells(tv).length;

@@ -1,6 +1,7 @@
+import {FLATSCREEN_413,isTelevision} from './flatscreen-413.ts';
 import { COMPLEX_FURNITURE_RESEARCH_COST,TUBE_TELEVISION_RESEARCH_COST } from './research.ts';
 import { isDiningSeat,seatAt } from './dining.ts';
-import { isTelevisionCell,TELEVISION_MAX_PARTICIPANTS } from './television-recreation.ts';
+import { isTelevisionCell,televisionCapacity } from './television-recreation.ts';
 import { RECREATION_DURATION } from './recreation-rules.ts';
 import type { Pawn,Structure,World } from './types.ts';
 import {developerResearchPlacement381} from './developer-import-381.ts';
@@ -29,8 +30,8 @@ export function validTelevisionState(w:World,version:number):boolean {
   const research=w.research,entry=research?.tubeTelevision,active=research?.project==='tube-television',unlocked=version>=388||entry?.completedAt!==undefined;
   if((entry!==undefined||active)&&(version<190||!progress(entry,TUBE_TELEVISION_RESEARCH_COST,w.tick,active)
     ||!progress(research?.complexFurniture,COMPLEX_FURNITURE_RESEARCH_COST,w.tick)||research?.complexFurniture?.completedAt===undefined))return false;
-  const building=(s:Structure,packed=false):boolean=>s.kind!=='tube-television'||version>=190&&(unlocked||!packed&&developerResearchPlacement381(w,s))&&s.material==='steel'&&s.footprint==='standard'
-    &&integer(s.orientation,0,3)&&(s.damage===undefined||integer(s.damage,1,99))
+  const building=(s:Structure,packed=false):boolean=>!isTelevision(s.kind)||(s.kind==='flatscreen-television'?version>=413:version>=190&&(unlocked||!packed&&developerResearchPlacement381(w,s)))&&s.material==='steel'&&s.footprint==='standard'
+    &&integer(s.orientation,0,3)&&(s.damage===undefined||integer(s.damage,1,s.kind==='flatscreen-television'?FLATSCREEN_413.maxHitPoints-1:99))
     &&['quality','breakdown','medical','prisoner','bills','fuel','battery','cooler','door','wind','heater','flower','gatherSpot','art','grave','pen'].every(k=>(s as unknown as Record<string,unknown>)[k]===undefined)
     &&object(s.power)&&Object.keys(s.power).every(k=>['on','parentId','switchOn'].includes(k))&&typeof s.power.on==='boolean'
     &&(s.power.switchOn===undefined||typeof s.power.switchOn==='boolean')&&!(s.power.on&&s.power.switchOn===false)
@@ -71,15 +72,17 @@ export function validTelevisionTasks(w:World):boolean {
     }else if(tvTask)return false;
     if(!tvTask)continue;
     if(!object(task)||Object.keys(task).some(k=>!['activity','target','buildingId','seatId','phase','elapsed'].includes(k))
-      ||!integer(task.buildingId,1,w.nextId-1)||!integer(task.seatId,1,w.nextId-1)||!integer(task.elapsed,0,RECREATION_DURATION-1)
+      ||!integer(task.buildingId,1,w.nextId-1)||task.seatId!==undefined&&!integer(task.seatId,1,w.nextId-1)||!integer(task.elapsed,0,RECREATION_DURATION-1)
       ||!['travel','active'].includes(task.phase)||p.jobId!==null||p.haul||p.cooking||p.need
       ||p.research||p.hunting||p.feed||p.tend||p.surgery||p.rescue||p.burial||p.cleaning||p.animalHandling||p.animalCare||p.equipmentTask
       ||p.orders.active!==null)return false;
-    const tv=w.structures.find(s=>s.id===task.buildingId&&s.kind==='tube-television'),seat=w.structures.find(s=>s.id===task.seatId&&isDiningSeat(s.kind));
+    const tv=w.structures.find(s=>s.id===task.buildingId&&isTelevision(s.kind)),seat=w.structures.find(s=>s.id===task.seatId&&isDiningSeat(s.kind));
     const seatKey=seat?.kind==='couch'?-1-(Number(task.target.z)*w.width+Number(task.target.x)):seat?.id;
-    if(!tv||!seat||!seatAt(seat,task.target as {x:number;z:number})||!isTelevisionCell(tv,task.target as {x:number;z:number})||seats.has(seatKey!))return false;
+    if(!tv||!isTelevisionCell(tv,task.target as {x:number;z:number}))return false;
+    if(task.seatId===undefined?tv.kind!=='flatscreen-television':!seat||!seatAt(seat,task.target as {x:number;z:number})||seats.has(seatKey!))return false;
     if(task.phase==='travel'?(p.state!=='moving'||task.elapsed!==0):(p.state!=='recreating'||p.path.length>0||p.moveCooldown>0||p.x!==task.target.x||p.z!==task.target.z))return false;
-    seats.add(seatKey!);const count=(users.get(tv.id)??0)+1;if(count>TELEVISION_MAX_PARTICIPANTS)return false;users.set(tv.id,count);
+    if(seatKey!==undefined)seats.add(seatKey);
+    const count=(users.get(tv.id)??0)+1;if(count>televisionCapacity(tv.kind))return false;users.set(tv.id,count);
   }
   return true;
 }

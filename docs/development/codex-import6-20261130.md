@@ -846,3 +846,49 @@ Comptage repris/adaptés/perdus. Les flèches indiquent le passage du schéma 41
 | Historique | 220/751/1 | 87/5/0 | 55/65/0 |
 
 Parmi les 22 objets perdus de GeneratedSave, les sérums de résurrection et les crânes sont les deux groupes de trois. L’extraction du crâne est réservée à Ideology dans Core. Les huit pertes d’animaux de Yes se répartissent entre libération et sauvetage, quatre chacune. Les pertes de monde de GeneratedSave se répartissent entre huit contenus de capsules antiques et quatre objets portés par des personnes hors carte. Celles de Yes comprennent le vaisseau et sept entrées de personnes ou de leur contenu. Les trois pertes de Test sont également liées à des personnes hors carte.
+
+## Reprise import26 · schéma 413
+
+- **Torche murale.** `TorchWallLamp` était absent du catalogue. L’emplacement se fixe à une face réelle de mur ou de roche et la construction paie 15 bois pour 100 ticks Core. Une torche neuve contient 15 bois. Elle éclaire à neuf cases et chauffe jusqu’à 23 °C tant qu’il reste du combustible. La pluie accélère la consommation à ciel ouvert. L’import conserve le réglage de recharge et convertit la réserve de GeneratedSave au pas entier du réservoir local. Références `Buildings_Furniture.xml`, `Placeworker_AttachedToWall` et `CompRefuelable`.
+- **Pompe à humidité.** L’ancien import écartait la machine et sa recherche. Le bureau avancé exécute la recherche de 1 200 points après Microélectronique et Usinage. La construction demande 75 acier, quatre composants et Construction 6. La pompe alimentée à 150 W reprend `progressTicks`, étend son rayon jusqu’à 6,9 cases en 60 jours de marche et assèche les six terrains du Core concernés. Elle conserve le pont au-dessus du substrat sec et tient compte de la banquise. Références `CompTerrainPump`, `CompTerrainPumpDry` et `Terrain_Natural.xml` / `Terrain_Water.xml`.
+- **Écran plat.** La substitution par un poste cathodique faisait perdre l’emprise de deux cases. L’écran plat conserve cette emprise, sa rotation, ses points de vie et le circuit de courant. Il demande 140 acier, 16 composants, Construction 8 et 330 W. Le bureau avancé exécute sa recherche de 2 000 points après Télévision cathodique et Microélectronique. Dans la même pièce, la zone avant de six cases de large s’étend de deux à six cases. Le loisir vaut 1,4, avec des sièges orientés de préférence et des places debout. Il cesse si l’écran s’éteint. Références `Buildings_Joy.xml`, `JoyGiver_WatchBuilding` et `WatchBuildingUtility.GetWatchCellRect`.
+- **Compatibilité et coût.** Contrôle complet de 412 avant migration par le numéro. Les trois bâtiments restent dans les lots de rendu existants. La torche rejoint les passes de combustible, de lumière et de chaleur. La sélection sur la paroi lit l’index des appliques. La pompe utilise l’index de bâtiments tous les 25 macro-ticks, avec au plus 145 cases inspectées par machine alimentée et un journal limité aux terrains qui changent. L’écran partage le même accès au poste entre la validation du loisir et son gain. Estimation d’après les chemins d’exécution, sans nouveau travail CPU par image ni appel de dessin dédié.
+- **Vérification.** Typage et 102 tests distincts en groupes de trois fichiers au plus, dont les migrations 410 à 412 et les parcours existants de remise à l’état sauvage et de sauvetage par un colon. Les trois témoins ont passé 600 ticks, le contrôle du transport et la relecture stricte. Les sauvegardes sources sont intactes. GeneratedSave reste qualifié en mode test explicite. Quatre captures avant et après dans Les Éclaircies sous Chrome/WebGPU, son et musique coupés, avec zéro erreur navigateur.
+- **Limites.** La cadence de la pompe est alignée sur la fenêtre locale de 250 ticks Core. Le loisir depuis un lit médical reste à brancher, et la recherche d’un siège réemploie le choix de trajet d’Elsewhere. Trois bâtiments restent perdus dans GeneratedSave, à raison d’un chacun. Il s’agit du moulin à eau, de la porte ouvragée et du lance-roquettes en essaim. La remise d’un animal à l’état sauvage et le sauvetage par un colon existent. Les huit pertes d’animaux de Yes concernent les aptitudes apprises par l’animal, quatre de libération au combat et quatre de sauvetage. Les vêtements utilitaires, les objets, les états cliniques, `EscapeShip`, les autres propriétaires du monde et les capsules restent à traiter.
+
+Comptage repris/adaptés/perdus. Les flèches indiquent le passage du schéma 412 au schéma 413.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 358/27/8 | 173/19/3 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2183/15/0 | 436/6/0 | 3308/27/6 → 3311/27/3 |
+| État des bâtiments | 34/0/0 | 6/0/0 | 13/0/0 → 14/1/0 |
+| Objets et piles | 3458/13/1 | 3914/1/0 | 5385/41/22 |
+| Vêtements | 321/4/0 | 11/0/0 | 128/5/8 |
+| Armes | 33/1/0 | 3/0/0 | 65/7/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 26/6/8 |
+| Animaux | 681/26/8 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
+| Production | 26/13/1 | 0/0/0 | 143/71/5 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/23/6 |
+| Réservations | 0/28/4 | 0/2/0 | 0/38/13 |
+| Social | 432/4/1 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/751/1 | 87/5/0 | 55/65/0 |

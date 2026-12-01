@@ -17,7 +17,8 @@ import { couchCells365 } from './straw-couch-365.ts';
 import { canSocialize } from './social.ts';
 import { inBounds } from './pathfinding.ts';
 import { isRoomDoor } from './door-rules.ts';
-import { isTelevisionCell,televisionSameRoom,tvActive,TELEVISION_MAX_PARTICIPANTS } from './television-recreation.ts';
+import {isTelevision} from './flatscreen-413.ts';
+import { isTelevisionCell,televisionSameRoom,tvActive,televisionCapacity } from './television-recreation.ts';
 import { captureRoomQuality } from './room-quality.ts';
 import type { RoomTopology } from './room-topology.ts';
 import type { Cell, Pawn, Structure, World } from './types.ts';
@@ -38,7 +39,7 @@ export function recreationSpace(world: World, resourceTargets?: readonly Cell[],
   for(const s of world.structures) {
     if(s.kind==='horseshoes')index.pins.set(s.id,s);
     if(s.kind==='chess-table')index.games.set(s.id,s);
-    if(world.schemaVersion>=190&&s.kind==='tube-television'){index.televisions??=new Map();index.televisions.set(s.id,s);}
+    if(world.schemaVersion>=190&&isTelevision(s.kind)){index.televisions??=new Map();index.televisions.set(s.id,s);}
     if(isJoyTableKind354(s.kind)&&isJoyTablesSchema354(world.schemaVersion)){index.joyTables354??=new Map();index.joyTables354.set(s.id,s);}
     if(isGatherSpot(s)&&gatherActive(s))index.gathers.set(s.id,s);
     if(isDiningSeat(s.kind)){if(s.kind==='couch'){for(const c of couchCells365(s))index.seats.set(c.z*world.width+c.x,s);}else index.seats.set(s.z*world.width+s.x,s);}
@@ -118,7 +119,7 @@ export function standableRecreationCell(world: World, cell: Cell, space?: Recrea
   return (world.schemaVersion<22||(space?space.standable(cell):canStandAt(world,cell)))&&inBounds(world,cell.x,cell.z) && !['rock','water'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain)
     && !(space ? space.solids.has(cell.z*world.width+cell.x) : world.structures.some(s=>['wall','table'].includes(s.kind)&&footprintContains(s,cell))||world.jobs.some(s=>['wall','table'].includes(s.kind)&&footprintContains(s,cell)));
 }
-export function recreationSiteValid(world: World, task: RecreationTask, space?: RecreationSpace,readTopology?:()=>RoomTopology): boolean {
+export function recreationSiteValid(world: World, task: RecreationTask, space?: RecreationSpace,readTopology?:()=>RoomTopology,television?:Structure): boolean {
   if(task.activity==='read')return readingTaskSiteValid295(world,task);
   if((toxicFalloutActive294(world)||volcanicWinterActive310(world))&&!isRoofed(world,roofIndex(world,task.target)))return false;
   if(task.activity==='party')return partyTaskSiteValid292(world,task,space?.roomTopology()??readTopology?.(),space?.standable);
@@ -132,10 +133,10 @@ export function recreationSiteValid(world: World, task: RecreationTask, space?: 
     return spot.x===task.target.x&&spot.z===task.target.z;
   }
   if(task.activity==='watch-television') {
-    const tv=space?space.televisions?.get(task.buildingId!):world.structures.find(s=>s.id===task.buildingId&&s.kind==='tube-television');
+    const tv=television??(space?space.televisions?.get(task.buildingId!):world.structures.find(s=>s.id===task.buildingId&&isTelevision(s.kind)));
     const seat=space?space.seats.get(task.target.z*world.width+task.target.x):world.structures.find(s=>s.id===task.seatId&&isDiningSeat(s.kind));
-    return world.schemaVersion>=190&&!!tv&&tvActive(tv)&&!!seat&&seat.id===task.seatId&&seatAt(seat,task.target)
-      &&isTelevisionCell(tv,task.target)&&!deconstructionReserved(world,tv.id)&&!deconstructionReserved(world,seat.id)
+    return world.schemaVersion>=190&&!!tv&&tvActive(tv)&&(task.seatId===undefined?tv.kind==='flatscreen-television':!!seat&&seat.id===task.seatId&&seatAt(seat,task.target)&&!deconstructionReserved(world,seat.id))
+      &&isTelevisionCell(tv,task.target)&&!deconstructionReserved(world,tv.id)
       &&clearThrow(world,tv,task.target,space)&&televisionSameRoom(world,tv,task.target,space?.roomTopology??readTopology);
   }
   if(isJoyTableActivity354(task.activity)){
@@ -193,5 +194,5 @@ export function availableTelevisions(world:World,pawnId:number):Structure[] {
   for(const p of world.pawns)if(p.id!==pawnId&&p.recreation?.task?.activity==='watch-television') {
     const id=p.recreation.task.buildingId!;users.set(id,(users.get(id)??0)+1);
   }
-  return world.structures.filter(s=>tvActive(s)&&!deconstructionReserved(world,s.id,pawnId)&&(users.get(s.id)??0)<TELEVISION_MAX_PARTICIPANTS);
+  return world.structures.filter(s=>tvActive(s)&&!deconstructionReserved(world,s.id,pawnId)&&(users.get(s.id)??0)<televisionCapacity(s.kind));
 }

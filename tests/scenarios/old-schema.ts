@@ -70,15 +70,19 @@ function strip(value:unknown,version:number):void {
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
   if(version<413){
-    const newBuilding=(kind:unknown)=>kind==='wall-torch'||kind==='moisture-pump';
+    const newBuilding=(kind:unknown)=>kind==='wall-torch'||kind==='moisture-pump'||kind==='flatscreen-television';
     const research=o.research as World['research'];
-    const workingOnPump=research?.project==='moisture-pump';
-    if(research){delete research.moisturePump;if(workingOnPump)research.project=null;}
+    const removingProject=research?.project==='moisture-pump'||research?.project==='flatscreen-television';
+    if(research){delete research.moisturePump;delete research.flatscreenTelevision;if(removingProject)research.project=null;}
     if(Array.isArray(o.structures)){
       const torches=new Set((o.structures as World['structures']).filter(s=>s.kind==='wall-torch').map(s=>s.id));
+      const screens=new Set((o.structures as World['structures']).filter(s=>s.kind==='flatscreen-television').map(s=>s.id));
       o.structures=(o.structures as World['structures']).filter(s=>!newBuilding(s.kind));
       for(const p of (o.pawns??[]) as World['pawns']){
-        if(workingOnPump&&p.research){delete p.research;p.path=[];p.state='idle';}
+        if(removingProject&&p.research){delete p.research;p.path=[];p.state='idle';}
+        if(p.recreation.task?.activity==='watch-television'&&screens.has(p.recreation.task.buildingId!)){
+          p.recreation.task=null;p.path=[];p.state='idle';
+        }
         if(p.haul?.destination.type==='fuel'&&torches.has(p.haul.destination.structureId)){
           if(p.haul.carryPileId!==null){
             const pile=(o.piles as World['piles']|undefined)?.find(pile=>pile.id===p.haul?.carryPileId);
@@ -89,7 +93,9 @@ function strip(value:unknown,version:number):void {
         p.orders.queue=p.orders.queue.filter(item=>typeof item==='number'||!('destination'in item)||item.destination.type!=='fuel'||!torches.has(item.destination.structureId));
       }
     }
-    if(Array.isArray(o.jobs))o.jobs=(o.jobs as World['jobs']).filter(j=>!newBuilding(j.kind)&&!newBuilding(j.deconstruction?.kind));
+    if(Array.isArray(o.jobs))o.jobs=(o.jobs as World['jobs']).filter(j=>!newBuilding(j.kind)&&!newBuilding(j.deconstruction?.kind)&&!newBuilding(j.furniture?.kind)&&!newBuilding(j.flick?.kind));
+    if(Array.isArray(o.packed))o.packed=(o.packed as World['packed']).filter(p=>!newBuilding(p.building.kind));
+    if((o.lastDischarge as {kind?:unknown}|undefined)?.kind==='flatscreen-television')delete o.lastDischarge;
     if(o.bridge===true&&['soil-natural','sand','gravel','ice'].includes(String(o.terrain)))delete o.bridge;
   }
   if(version<412){

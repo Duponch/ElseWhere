@@ -17,10 +17,20 @@ export function televisionParts(world:World):Placement[] {
   const parts:Placement[]=[];
   for(const tv of world.structures){
     if(tv.kind==='telescope'){telescopeParts(tv,parts);continue;}
-    if(tv.kind!=='tube-television')continue;
+    if(tv.kind!=='tube-television'&&tv.kind!=='flatscreen-television')continue;
     const ry=tv.orientation*Math.PI/2,c=Math.cos(ry),s=Math.sin(ry);
     const part=(x:number,z:number,y:number,sx:number,sy:number,sz:number,color:number)=>
       parts.push({targetId:tv.id,key:tv.id,x:tv.x+x*c+z*s,z:tv.z+z*c-x*s,y,sx,sy,sz,ry,color});
+    if(tv.kind==='flatscreen-television'){
+      const active=tvActive(tv);
+      part(.5,0,.09,1.52,.17,.48,0x6a685c);
+      for(const x of [.1,.9])part(x,0,.38,.115,.54,.15,0x829089);
+      part(.5,0,.83,1.84,.77,.17,0x788780);
+      part(.5,.093,.825,1.70,.63,.03,0x38483f);
+      part(.5,.112,.825,1.59,.53,.013,active?0xb7d4cb:0x5e6d65);
+      part(1.26,.116,.536,.063,.029,.018,active?0xbfd493:0x686b55);
+      continue;
+    }
     part(0,0,.18,.62,.36,.48,0x8e8372);
     part(0,0,.58,.84,.46,.66,0xa8a08f);
     part(-.065,.337,.59,.61,.34,.025,0x444c4a);

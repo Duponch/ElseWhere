@@ -9,6 +9,7 @@ import {lightSources} from '../src/sim/light-sources.ts';
 import {sharesConstructionLayer} from '../src/sim/power-grid.ts';
 import {structureMaxHp} from '../src/sim/thing-damage-rules.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
+import {mapObjectsAt} from '../src/ui/map-object-selection.ts';
 import {torchWorkshopV390} from './scenarios/torch-v390.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 
@@ -27,6 +28,7 @@ test('builds a working wood torch only on a supported face, with its own Core co
  const torch=w.structures.find(s=>s.kind==='wall-torch')!;
  expect(torch.fuel).toMatchObject({ticks:9000,autoRefuel:true});
  expect(structureMaxHp(torch)).toBe(50);
+ expect(mapObjectsAt(w,{x:at.x,z:at.z+1})[0]).toEqual({kind:'structure',id:torch.id});
  expect(lightSources(w)).toContainEqual({cell:at.z*w.width+at.x,radius:9,red:184,green:136,blue:83});
  torch.fuel!.ticks=8999;
  expect(fuelCapacity(w,torch.id,undefined,true)).toBe(1);

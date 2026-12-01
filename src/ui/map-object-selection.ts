@@ -7,6 +7,8 @@ import { stockpileZoneCells } from '../sim/stockpile-zones';
 import { selectedMapJob296 } from './wall-door-selection-296';
 import { planAt369,planById369 } from '../sim/plans-369';
 import { wallLampWallCell363 } from '../sim/furniture-c-363';
+import {structureFamily379} from '../sim/structure-family-379.ts';
+import {isWallAttachment} from '../sim/wall-torch-413.ts';
 
 /** Core's incidental foliage remains a hover readout, not a selectable Thing. */
 export const mapResourceSelectable=(resource:Resource):boolean=>!['grass','tall-grass','brambles','moss','astragalus','chokevine','dandelion','low-shrub'].includes(resource.species??'');
@@ -20,14 +22,17 @@ const STORAGE_KINDS:ReadonlySet<string>=new Set(['shelf','small-shelf','bookcase
 /** Core AltitudeLayer of the structures that are not ordinary Buildings
  * (GenUI sorts the things of a cell by drawing altitude, highest first). */
 function structureAltitude(kind:string):number {
-  return kind==='wall-lamp'?17:isConduitKind(kind)?5:kind==='door'||kind==='autodoor'?14:15;
+  return isWallAttachment(kind)?17:isConduitKind(kind)?5:kind==='door'||kind==='autodoor'?14:15;
 }
 /** Wall attachments (Core building.isAttachment, Placeworker_AttachedToWall)
  * occupy the neighbouring cell but are drawn on the wall in front of them, so a click
  * on the wall cell also finds them, above the wall itself. */
 export function wallAttachmentsDrawnAt(world:World,cell:Cell):World['structures'] {
   const found:World['structures']=[];
-  for(const s of world.structures)if(s.kind==='wall-lamp'){const wall=wallLampWallCell363(s);if(wall.x===cell.x&&wall.z===cell.z)found.push(s);}
+  for(const s of structureFamily379(world,'wall-attachment-selection',isWallAttachment)){
+    const wall=wallLampWallCell363(s);
+    if(wall.x===cell.x&&wall.z===cell.z)found.push(s);
+  }
   return found;
 }
 
