@@ -94,15 +94,17 @@ test('wildlife fire prefixes keep per-species actor slots and restore all empty 
     x: 5 + i * 3, z: 8, state: 'idle' as const, motion: undefined, path: [],
   }));
   const layer = new WildlifeLayer();
+  // Schema 403 makes chickens share the turkey rig and geese share the duck rig.
+  const rigSpecies = ANIMAL_SPECIES_IDS.filter(species => species !== 'chicken' && species !== 'goose');
   const bodies = layer.mesh.children.filter(child => child.name.startsWith('Wild ')) as THREE.Mesh<THREE.InstancedBufferGeometry>[];
   const flames = layer.flames.children as THREE.Mesh<THREE.InstancedBufferGeometry>[];
-  expect(bodies.map(body => body.name)).toEqual(ANIMAL_SPECIES_IDS.map(species => `Wild ${species} — GPU rig`));
-  expect(flames).toHaveLength(ANIMAL_SPECIES_IDS.length);
+  expect(bodies.map(body => body.name)).toEqual(rigSpecies.map(species => `Wild ${species} — GPU rig`));
+  expect(flames).toHaveLength(rigSpecies.length);
   const geometries = flames.map(f => f.geometry), capacities = bodies.map(b => b.geometry.getAttribute('aFrom').count);
-  const hare = ANIMAL_SPECIES_IDS.indexOf('hare'), deer = ANIMAL_SPECIES_IDS.indexOf('deer');
+  const hare = rigSpecies.indexOf('hare'), deer = rigSpecies.indexOf('deer');
   const instances = () => flames.map(f => f.geometry.instanceCount);
-  const empty = ANIMAL_SPECIES_IDS.map(() => 0);
-  const burning = ANIMAL_SPECIES_IDS.map(species => species === 'hare' ? 2 : species === 'deer' ? 1 : 0);
+  const empty = rigSpecies.map(() => 0);
+  const burning = rigSpecies.map(species => species === 'hare' ? 2 : species === 'deer' ? 1 : 0);
   try {
     layer.update(world, undefined, true);
     expect(instances()).toEqual(empty);
@@ -146,6 +148,19 @@ test('wildlife fire prefixes keep per-species actor slots and restore all empty 
     }
     world = structuredClone(world); attachedFires(world, 'animal', [ids[0]!]); layer.update(world, undefined);
     expect(flames[hare]!.geometry.instanceCount).toBe(1); expect(flames[hare]!.geometry.getAttribute('aFire').getX(3)).toBe(0);
+    world = structuredClone(world);
+    const poultry = (['chicken', 'goose'] as const).map((species, i) => ({
+      ...structuredClone(base), id: world.nextId++, species, x: 5 + i * 3, z: 12, state: 'idle' as const, motion: undefined, path: [],
+    }));
+    world.wildlife!.animals.push(...poultry);
+    attachedFires(world, 'animal', poultry.map(animal => animal.id));
+    layer.update(world, undefined);
+    expect(instances()).toEqual(rigSpecies.map(species => species === 'turkey' || species === 'duck' ? 1 : 0));
+    for (const species of ['turkey', 'duck'] as const) {
+      const rig = rigSpecies.indexOf(species);
+      expectShared(bodies[rig]!.geometry, flames[rig]!.geometry);
+      expect(flames[rig]!.geometry.getAttribute('aFire').getX(0)).toBe(.5);
+    }
     world = structuredClone(world); world.wildlife!.animals = []; attachedFires(world, 'animal', []); layer.update(world, undefined);
     const restoreVacant = layer.prepare();
     expect(flames.every(f => f.geometry.instanceCount === 1 && f.geometry.getAttribute('aFire').getX(0) === 0)).toBe(true);
