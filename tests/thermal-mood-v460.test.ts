@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {medicalCamp,controlledInjury} from './scenarios/health.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
@@ -131,9 +132,9 @@ test('old schemas retain their old thoughts, current live callbacks match real a
  let reads=0;const read=()=>{reads++;return temperatureAt(w,p);};
  const direct=moodThoughts(w,p),injected=moodThoughts(w,p,undefined,read);expect(injected).toEqual(direct);expect(reads).toBe(1);
  for(let i=0;i<3;i++){moodThoughts(w,p);moodInspectionView(w,p);}
- expect(serializeWorld(w)).toBe(raw);expect(JSON.stringify(w)).toBe(json);expect(w.rng).toBe(rng);expect(w.schemaVersion).toBe(282);
+ expect(serializeWorld(w)).toBe(raw);expect(JSON.stringify(w)).toBe(json);expect(w.rng).toBe(rng);expect(w.schemaVersion).toBe(SCHEMA_VERSION);
  const copy=deserializeWorld(raw);expect(serializeWorld(copy)).toBe(raw);expect(moodInspectionView(copy,copy.pawns.find(x=>x.id===p.id)!)).toEqual(moodInspectionView(w,p));
- for(const version of [74,271,281,283]){
+ for(const version of [74,271,281,SCHEMA_VERSION+1]){
   const historical={...w,schemaVersion:version} as unknown as World,before=JSON.stringify(historical);
   expect(thermal(moodThoughts(historical,p,undefined,noAirRead))).toEqual([]);expect(thermal(moodInspectionView(historical,p).thoughts)).toEqual([]);expect(JSON.stringify(historical)).toBe(before);
  }

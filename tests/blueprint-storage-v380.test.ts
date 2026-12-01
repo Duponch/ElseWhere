@@ -63,13 +63,14 @@ test('380 policy command rejects wrong owners and malformed fields atomically; e
 test('379 migrates by number only and configured/future owner fields are refused before migration or snapshot reconstruction',()=>{
  const{w,j}=planned(),current=serializeWorld(w),old=asOldSchema(current,379);
  expect(validateCampaignSchema379(JSON.parse(old))).toEqual([]);expect(serializeWorld(deserializeWorld(old))).toBe(asNumberOnly(current,379));expect(deserializeWorld(old).schemaVersion).toBe(SCHEMA_VERSION);
- const settings=newShelfStorage([],w.schemaVersion).settings;
+ const settings=newShelfStorage([],380).settings;
  for(const envelope of [(value:object)=>({jobs:[value]}),(value:object)=>({secondarySite:{map:{jobs:[value]}}}),(value:object)=>({worldMaps:{sites:[{map:{jobs:[value]}}]}}),(value:object)=>({dynamic:{jobs:{upserted:[value]}}})]){
   const body={kind:'shelf',storage380:settings};expect(validConstructionTransport379(envelope(body),380)).toBe(true);expect(validConstructionTransport379(envelope(body),379)).toBe(false);
  }
  for(const body of [{kind:'bed',storage380:settings},{kind:'shelf',storage380:undefined},{kind:'shelf',storage380:{...settings,future:true}}])expect(validConstructionTransport379({jobs:[body]},380)).toBe(false);
  for(const lane of ['structures','pawns','packed'])expect(validConstructionTransport379({[lane]:[{kind:'shelf',storage380:settings}]},380)).toBe(false);
  const hostile={kind:'shelf'};Object.defineProperty(hostile,'storage380',{enumerable:true,get(){throw Error('getter executed');}});expect(validConstructionTransport379({jobs:[hostile]},380)).toBe(false);
- j.storage380=settings;exact(w);const invalid=JSON.parse(serializeWorld(w));invalid.schemaVersion=379;
+ j.storage380=newShelfStorage([],w.schemaVersion).settings;exact(w);
+ const invalid=JSON.parse(old);invalid.jobs.find((job:{id:number})=>job.id===j.id).storage380=settings;
  expect(validateCampaignSchema379(invalid).length).toBeGreaterThan(0);expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow();
 });

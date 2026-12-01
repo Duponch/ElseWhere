@@ -72,7 +72,10 @@ test('same-tick growth and leaf loss preserve chunk geometry/buffers, ground bou
   layer.setTexturesEnabled(false);
   const adopt=(reset=false)=>{const natural=view.read(w,reset);expect(natural).toBeDefined();layer.update(natural!,reset,view.changes);};
   adopt(true);const mesh=meshes(group)[0]!,geometry=mesh.geometry,position=geometry.getAttribute('position'),index=geometry.index!,size=floraSize(w,plant);
-  const before=Array.from(position.array),fullCount=geometry.drawRange.count;
+  const before=Array.from(position.array),fullCount=geometry.drawRange.count,plain=mesh.material;
+  expect(plain).toBeInstanceOf(THREE.MeshLambertNodeMaterial);
+  expect((plain as THREE.MeshLambertNodeMaterial).map).toBeNull();
+  expect(layer.compiledMaterials435()).toContain(plain);
   plant.growth=1;adopt();expect(floraSize(w,plant)).toBeGreaterThan(size);
   expect(meshes(group)[0]).toBe(mesh);expect(geometry.getAttribute('position')).toBe(position);expect(geometry.index).toBe(index);
   expect(Array.from(position.array)).not.toEqual(before);expectVisibleBounds(mesh);
@@ -80,12 +83,19 @@ test('same-tick growth and leaf loss preserve chunk geometry/buffers, ground bou
   expect(geometry.drawRange.count).toBeGreaterThan(0);expect(geometry.drawRange.count).toBeLessThan(fullCount);
   expect(Array.from(position.array)).toEqual(grown);expectVisibleBounds(mesh);
   delete plant.plantLife!.leaflessAt;adopt();expect(geometry.drawRange.count).toBe(fullCount);
-  expect(geometry.index).toBe(index);expect(mesh.material).toBe(m.plain);expect(m.plain.map).toBeNull();
+  expect(geometry.index).toBe(index);expect(mesh.material).toBe(plain);
+  layer.setTexturesEnabled(true);expect(mesh.material).not.toBe(plain);
+  layer.setTexturesEnabled(false);expect(mesh.material).toBe(plain);
   w.resources=[];adopt();expect(geometry.drawRange.count).toBe(0);
   w.resources=[plant];adopt();expect(geometry.drawRange.count).toBe(fullCount);expect(meshes(group)[0]).toBe(mesh);
   const oldId=plant.id;w.resources=[{...plant,id:w.nextId++}];adopt();
-  const ids=meshes(group).flatMap(o=>(o.userData.resourceRanges as ResourceRangeData).ranges.map(r=>r.id));
-  expect(ids).not.toContain(oldId);expect(ids).toContain(w.resources[0]!.id);
+  const ids=meshes(group).flatMap(o=>{
+    const active=o.geometry.index!.array.subarray(0,o.geometry.drawRange.count);
+    const ranges=(o.userData.resourceRanges as ResourceRangeData).ranges;
+    return ranges.filter(r=>active.some(vertex=>vertex>=r.vertexStart&&vertex<r.vertexStart+r.vertexCount)).map(r=>r.id);
+  });
+  expect(ids).not.toContain(oldId);expect(ids).not.toContain(-oldId*2);
+  expect(ids).toContain(w.resources[0]!.id);expect(ids).toContain(-w.resources[0]!.id*2);
   layer.dispose();m.dispose();
 });
 
@@ -106,13 +116,13 @@ test('immutable snapshots still detect time-only medicinal leaf recovery and spa
   sparse.dispose();full.dispose();
 });
 
-test('adding, growing and removing healroot keeps exactly four dedicated crop arrays and preparation cannot erase a newer adoption',()=>{
+test('adding, growing and removing healroot keeps exactly five resident crop arrays and preparation cannot erase a newer adoption',()=>{
   const {w,plant}=camp(),m=materials(),layer=new CropLayer(m.plain,m.painted);
   layer.update(w,true);const batches=layer.group.children.slice() as THREE.InstancedMesh[],arrays=batches.map(b=>b.instanceMatrix),geometry=batches.map(b=>b.geometry);
-  expect(batches).toHaveLength(4);expect(batches.map(b=>b.count)).toEqual([0,0,0,0]);
-  const restoreEmpty=layer.prepareForCompile();restoreEmpty();expect(batches.map(b=>b.count)).toEqual([0,0,0,0]);
+  expect(batches).toHaveLength(5);expect(batches.map(b=>b.count)).toEqual([0,0,0,0,0]);
+  const restoreEmpty=layer.prepareForCompile();restoreEmpty();expect(batches.map(b=>b.count)).toEqual([0,0,0,0,0]);
   const restore=layer.prepareForCompile();w.resources.push({id:w.nextId++,kind:'rice',x:8,z:8,amount:6,growth:1,growthTick:w.tick});
-  layer.update(w,false);restore();expect(batches.map(b=>b.count)).toEqual([1,0,0,0]);
+  layer.update(w,false);restore();expect(batches.map(b=>b.count)).toEqual([0,1,0,0,0]);
   plant.growth=1;leafless(w,plant);layer.update(w,false);
   w.resources=w.resources.filter(r=>r!==plant);layer.update(w,false);
   expect(layer.group.children).toEqual(batches);expect(batches.map(b=>b.instanceMatrix)).toEqual(arrays);expect(batches.map(b=>b.geometry)).toEqual(geometry);

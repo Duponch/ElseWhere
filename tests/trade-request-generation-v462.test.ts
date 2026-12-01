@@ -16,11 +16,11 @@ import {terrainGroundFertility256} from '../src/sim/natural-terrain-runtime-256.
 import {createPlantLife} from '../src/sim/plant-life.ts';
 import {ITEM_DEFINITIONS} from '../src/sim/items.ts';
 import type {Resource,World} from '../src/sim/types.ts';
-import {preparedTradeRequestCamp462,TRADE_REQUEST_CAMP_SOURCE_SHA462,TRADE_REQUEST_CAMP_PREPARATION462} from './scenarios/trade-requests-v462.ts';
+import {prepareTradeRequestBaseline462,preparedTradeRequestCamp462,TRADE_REQUEST_CAMP_SOURCE_SHA462,TRADE_REQUEST_CAMP_PREPARATION462,TRADE_REQUEST_PREPARATION_TIMEOUT} from './scenarios/trade-requests-v462.ts';
 
 // The single historical259 migration is explicit and bounded. This warms the
 // shared exact284 baseline; subsequent calls restore independent owners.
-beforeAll(()=>{preparedTradeRequestCamp462();},120000);
+beforeAll(()=>{prepareTradeRequestBaseline462();},TRADE_REQUEST_PREPARATION_TIMEOUT);
 
 test('quantity uses the inclusive integer500..2500 draw and the abstract shirt value',()=>{
  expect(tradeRequestQuantity284(1,50000,0)).toBe(500);

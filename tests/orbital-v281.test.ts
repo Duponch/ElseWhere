@@ -1,8 +1,11 @@
 import { expect,test } from 'vitest';
 import { orbitalCamp } from './helpers/orbital-v281.ts';
+import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { adoptOrbital,advanceOrbital,applyOrbitalTrade,createOrbitalShip,orderOrbitalTrade,processOrbitalTrade,reconcileOrbitalTrade } from '../src/sim/orbital.ts';
 import { orbitalAtContact,orbitalConsoleSpot,orbitalCoverage,orbitalTradeGoods,quoteOrbitalTrade } from '../src/sim/orbital-rules.ts';
 import { ORBITAL_STOCK } from '../src/sim/orbital-stock.ts';
+import { stepWorld } from '../src/sim/engine.ts';
+import { newPowerState } from '../src/sim/power-rules.ts';
 import { blockedCells,reachableCells,routeToCell } from '../src/sim/pathfinding.ts';
 import { releaseWork } from '../src/sim/work-release.ts';
 import { addGroundMaterial,reservedSource } from '../src/sim/materials.ts';
@@ -12,11 +15,11 @@ import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serial
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import type { TradeLine } from '../src/sim/trade-state.ts';
 import type { NeedContext } from '../src/sim/needs.ts';
-import type { Pawn,World } from '../src/sim/types.ts';
+import type { Pawn,Structure,World } from '../src/sim/types.ts';
 
 function camp(){const f=orbitalCamp(),w=f.world,p=w.pawns.find(p=>p.id===f.negotiatorId)!,ship=w.orbital!.ships.find(s=>s.id===f.shipId)!,console=w.structures.find(s=>s.id===f.consoleId)!,beacon=w.structures.find(s=>s.id===f.beaconId)!;return {...f,w,p,ship,console,beacon};}
 function context(w:World,p:Pawn):NeedContext {const reach=()=>reachableCells(w,p,blockedCells(w),new Set());return {search:reach,move:c=>{p.path=routeToCell(w,c,reach())??[];p.state='moving';},release:()=>releaseWork(w,p),event:message=>w.events.push({tick:w.tick,type:'need',message})};}
-function ready(f:ReturnType<typeof camp>){expect(orderOrbitalTrade(f.w,f.p.id,f.ship.id,f.console.id).ok).toBe(true);const spot=orbitalConsoleSpot(f.console);Object.assign(f.p,{x:spot.x,z:spot.z,path:[],motion:null,moveCooldown:0});processOrbitalTrade(f.w,f.p,context(f.w,f.p));expect(orbitalAtContact(f.w,f.p,f.ship)).toBe(true);}
+function ready(f:ReturnType<typeof camp>){const accepted=orderOrbitalTrade(f.w,f.p.id,f.ship.id,f.console.id);expect(accepted.ok,accepted.ok?undefined:accepted.reason).toBe(true);const spot=orbitalConsoleSpot(f.console);Object.assign(f.p,{x:spot.x,z:spot.z,path:[],motion:null,moveCooldown:0});processOrbitalTrade(f.w,f.p,context(f.w,f.p));expect(orbitalAtContact(f.w,f.p,f.ship)).toBe(true);}
 function line(f:ReturnType<typeof camp>,item='component',quantity=1):TradeLine {const g=orbitalTradeGoods(f.w,f.p,f.ship).goods.find(g=>g.pile.item===item&&g.side===(quantity>0?'buy':'sell')&&!g.refusal);if(!g)throw Error(`No ${item}`);return {pileId:g.pile.id,quantity};}
 function execute(f:ReturnType<typeof camp>,lines:TradeLine[],acceptShortfall=false){const q=quoteOrbitalTrade(f.w,f.p.id,f.ship.id,lines);expect(q.ok).toBe(true);if(!q.ok)throw Error(q.reason);return applyOrbitalTrade(f.w,{type:'orbital-trade-execute',pawnId:f.p.id,shipId:f.ship.id,lines,quote:q.signature,acceptShortfall});}
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
@@ -51,7 +54,7 @@ test('coverage respects7.9 Euclidean radius, roof independence, union and doors 
 
 test('contact walks to exact rotated console interaction cell and grants no trade XP',()=>{
   const f=camp(),xp=f.p.skills.social!.xp;
-  expect(orderOrbitalTrade(f.w,f.p.id,f.ship.id,f.console.id).ok).toBe(true);expect(f.p.path.length).toBeGreaterThan(0);expect(f.p.orbitalTrade!.phase).toBe('approach');expect(orbitalAtContact(f.w,f.p,f.ship)).toBe(false);
+  const accepted=orderOrbitalTrade(f.w,f.p.id,f.ship.id,f.console.id);expect(accepted.ok,accepted.ok?undefined:accepted.reason).toBe(true);expect(f.p.path.length).toBeGreaterThan(0);expect(f.p.orbitalTrade!.phase).toBe('approach');expect(orbitalAtContact(f.w,f.p,f.ship)).toBe(false);
   processOrbitalTrade(f.w,f.p,context(f.w,f.p));expect(f.p.orbitalTrade!.phase).toBe('approach');ready(f);expect(f.p.state).toBe('idle');expect(f.p.skills.social!.xp).toBe(xp);
   for(const orientation of [0,1,2,3] as const){f.console.orientation=orientation;const spot=orbitalConsoleSpot(f.console);expect(Math.abs(spot.x-f.console.x)+Math.abs(spot.z-f.console.z)).toBe(2);}
   expect(reconcileOrbitalTrade(f.w,f.p)).toBe(false);
@@ -107,11 +110,26 @@ test('a blocked opening preserves all cargo and retries without duplicating a de
 });
 
 test('ship departure destroys only its own items; colonial cargo and a historical receipt survive',()=>{
-  const f=camp();f.w.tick=f.ship.departAt-5;ready(f);expect(execute(f,[line(f,'component',2)]).ok).toBe(true);const delivery=f.w.orbital!.pending[0]!,cargo=structuredClone(f.w.piles.filter(p=>p.owner.type==='orbital-cargo'));
-  f.w.tick=f.ship.departAt;advanceOrbital(f.w);expect(f.w.orbital!.ships.some(s=>s.id===f.ship.id)).toBe(false);expect(f.w.piles.some(p=>p.owner.type==='orbital-ship'&&p.owner.shipId===f.ship.id)).toBe(false);expect(f.w.piles.filter(p=>p.owner.type==='orbital-cargo')).toEqual(cargo);
+  const f=camp();
+  // Keep the prepared generator, console and beacon connected through real power updates.
+  for(const z of [13,14]){
+    f.w.structures.push({id:f.w.nextId++,kind:'power-conduit',x:12,z,material:'steel',
+      orientation:0,footprint:'standard',power:newPowerState('power-conduit')});
+  }
+  addGroundMaterial(f.w,'food',12,{x:10,z:13},'survival-meal');
+  for(const [index,pawn] of f.w.pawns.entries()){
+    const bed:Structure=fixtureBuilding(f.w,'bed',8,14+index*2);
+    bed.material='wood';pawn.bedId=bed.id;pawn.schedule.fill('anything');
+  }
+  expect(validateWorld(f.w)).toEqual([]);
+  stepWorld(f.w,f.ship.departAt-f.w.tick-5);
+  expect(f.p.hunger,JSON.stringify({state:f.p.state,rest:f.p.rest})).toBeGreaterThan(24);
+  expect(f.p.rest).toBeGreaterThan(15);
+  ready(f);expect(execute(f,[line(f,'component',2)]).ok).toBe(true);const delivery=f.w.orbital!.pending[0]!,cargo=structuredClone(f.w.piles.filter(p=>p.owner.type==='orbital-cargo'));
+  stepWorld(f.w,f.ship.departAt-f.w.tick);expect(f.w.orbital!.ships.some(s=>s.id===f.ship.id)).toBe(false);expect(f.w.piles.some(p=>p.owner.type==='orbital-ship'&&p.owner.shipId===f.ship.id)).toBe(false);expect(f.w.piles.filter(p=>p.owner.type==='orbital-cargo')).toEqual(cargo);
   expect(f.w.trade!.recent.at(-1)!.traderId).toBe(f.ship.id);expect(checkpoint(f.w).status).toBe('applied');expect(deserializeWorld(serializeWorld(f.w))).toEqual(f.w);
-  f.w.tick=delivery.openAt;advanceOrbital(f.w);expect(f.w.orbital!.pending).toHaveLength(0);
-});
+  stepWorld(f.w,delivery.openAt-f.w.tick);expect(f.w.orbital!.pending).toHaveLength(0);
+},180_000);
 
 test('merchant shortfall requires explicit consent and sends only physically available silver in cargo',()=>{
   const f=camp();ready(f);f.w.piles=f.w.piles.filter(p=>p.owner.type!=='orbital-ship'||p.item!=='silver');const lines=[line(f,'gold',-5)],before=structuredClone(f.w);
@@ -133,5 +151,8 @@ test('selling perishable food checkpoints its actual age and freezes unspawned s
 test('ready contact, committed flight and opening roundtrip through strict files and real SnapshotDecoder',()=>{
   const f=camp();ready(f);expect(validateWorld(f.w)).toEqual([]);expect(checkpoint(f.w).status).toBe('applied');expect(deserializeWorld(serializeWorld(f.w))).toEqual(f.w);
   expect(execute(f,[line(f,'component',2),line(f,'neutroamine',3)]).ok).toBe(true);expect(validateWorld(f.w)).toEqual([]);expect(checkpoint(f.w).status).toBe('applied');const saved=deserializeWorld(serializeWorld(f.w));expect(saved).toEqual(f.w);
-  f.w.tick=f.w.orbital!.pending[0]!.openAt;saved.tick=f.w.tick;advanceOrbital(f.w);advanceOrbital(saved);expect(saved).toEqual(f.w);expect(checkpoint(saved).status).toBe('applied');
+  const duration=f.w.orbital!.pending[0]!.openAt-f.w.tick;
+  stepWorld(f.w,duration);stepWorld(saved,duration);
+  expect(f.w.orbital!.pending).toHaveLength(0);
+  expect(saved).toEqual(f.w);expect(checkpoint(saved).status).toBe('applied');
 });

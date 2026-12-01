@@ -209,8 +209,9 @@ describe('schema 365: Core straw matting and couch', () => {
   expect(()=>deserializeWorld(asOldSchema(serializeWorld(ledger),364))).toThrow();
   // A colony without the new things migrates by its number only and plays the same ticks.
   const plain=serializeWorld(open(9));
-  expect(serializeWorld(deserializeWorld(asOldSchema(plain,364)))).toBe(asNumberOnly(plain,364));
-  const a=deserializeWorld(plain),c=deserializeWorld(asOldSchema(plain,364));expect(c.schemaVersion).toBe(SCHEMA_VERSION);
+  const reference=asNumberOnly(plain,364),c=deserializeWorld(asOldSchema(plain,364));
+  expect(serializeWorld(c)).toBe(reference);
+  const a=deserializeWorld(reference);expect(c.schemaVersion).toBe(SCHEMA_VERSION);
   stepWorld(a,200);stepWorld(c,200);expect(c).toEqual(a);
  }, SLOW);
 });

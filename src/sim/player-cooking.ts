@@ -165,7 +165,7 @@ export function queuedCookingAreaReason(world:World,pawn:Pawn,order:CookingOrder
 }
 export function advanceCookingOrder(world:World,pawn:Pawn,order:CookingOrder,getBlocked:NavigationGrid,budget:SearchBudget):boolean {
   const station=structureById(world,order.cooking.stationId);
-  let reason=queuedCookingAreaReason(world,pawn,order)??(station?backgroundWorkRefusal(pawn,taskWork(order.cooking,world)):undefined)??queuedCookingReason(world,order),path:Cell[]|null=null;
+  let reason=queuedCookingAreaReason(world,pawn,order)??(station?backgroundWorkRefusal(pawn,taskWork(order.cooking,station)):undefined)??queuedCookingReason(world,order),path:Cell[]|null=null;
   if(!reason) {
     const c=order.cooking,sources=c.ingredients.filter(i=>i.stage==='source').map(i=>pileById(world,i.pileId)!.owner as Cell);
     const groups=[new Set([cellIndex(world,c.spot.x,c.spot.z)]),...sources.map(s=>interactionGoals(world,[s]))];

@@ -1,5 +1,5 @@
 import { expect,test } from 'vitest';
-import { applyCommand,stepWorld } from '../src/sim/engine.ts';
+import { advanceWorldCore297,applyCommand,stepWorld } from '../src/sim/engine.ts';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { miniTurretExplosive } from '../src/sim/bomb-creation.ts';
 import { applyStructureExternalDamage,advanceBombWave } from '../src/sim/bomb-system.ts';
@@ -80,7 +80,7 @@ test('a large footprint receives one damage and salvage cannot enter its origina
   expect(w.destroyed?.count).toBe(2);expect(w.piles.some(p=>p.item==='wood')).toBe(true);expect(w.fires).toBeUndefined();checkpoint(w);
 });
 
-test('Bomb damages real plant/chunk/pile HP, removes Fire and leaves non-HP metals intact',()=>{
+test('Bomb damages real plant, stone and steel hit points, removes Fire and retains the surviving steel stack',()=>{
   const {w,s}=prepared();const tree={id:w.nextId++,kind:'tree' as const,x:s.x+1,z:s.z+1,amount:12};w.resources.push(tree);
   addMaterial(w,'chunk',1,{type:'ground',x:s.x+1,z:s.z},'granite-chunk');
   addMaterial(w,'component',3,{type:'ground',x:s.x,z:s.z+1},'component');
@@ -88,7 +88,9 @@ test('Bomb damages real plant/chunk/pile HP, removes Fire and leaves non-HP meta
   const chunk=w.piles.find(p=>p.item==='granite-chunk')!,component=w.piles.find(p=>p.item==='component')!,steel=w.piles.find(p=>p.item==='steel')!;
   component.damage=21;expect(startFire(w,tree,.1)).toBe(true);const ignition=w.fires!.ledger.ignitions,extinguished=w.fires!.ledger.extinguished;
   expect(hit(w,s,100)).toBe(true);stepWorld(w);
-  expect(w.resources).not.toContain(tree);expect(w.piles).not.toContain(component);expect(chunk.damage).toBe(50);expect(steel.damage).toBeUndefined();
+  expect(w.resources).not.toContain(tree);expect(w.piles).not.toContain(component);expect(chunk.damage).toBe(50);
+  expect(pileMaxHp(steel,255)).toBe(0);expect(pileMaxHp(steel,w.schemaVersion)).toBe(100);
+  expect(w.piles.find(p=>p.id===steel.id)).toBe(steel);expect(steel).toMatchObject({quantity:4,damage:50});
   expect(w.destroyed?.resources?.tree).toBe(1);expect(w.destroyed?.woodPotentialLost).toBe(12);expect(w.destroyed?.items?.component).toBe(3);
   expect(w.fires!.items).toHaveLength(0);expect(w.fires!.ledger.ignitions).toBe(ignition);expect(w.fires!.ledger.extinguished).toBe(extinguished);checkpoint(w);
 });
@@ -208,7 +210,12 @@ test('a corpse and still attached apparel use their real owners and neutral loss
   addMaterial(w,'apparel',1,{type:'apparel',pawnId:person.id},'cloth-shirt');
   controlledInjury(w,person,'brain',20000,'cut');expect(person.state).toBe('dead');advanceHumanCorpses(w);
   const body=w.piles.find(p=>p.humanCorpse?.pawnId===person.id)!;body.damage=76;
-  expect(hit(w,s,100)).toBe(true);const copy=checkpoint(w);stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);
-  expect(person.body?.lostAt).toBe(w.tick);expect(w.piles).not.toContain(body);expect(w.piles.some(p=>p.item==='cloth-shirt')).toBe(false);
+  const started=w.tick;
+  expect(hit(w,s,100)).toBe(true);const copy=checkpoint(w);
+  for(let core=0;core<10&&person.body!.lostAt===undefined;core++){
+    advanceWorldCore297(w);advanceWorldCore297(copy);expect(copy).toEqual(w);
+  }
+  expect(w.tick).toBe(started);
+  expect(person.body?.lostAt).toBe(started);expect(w.piles).not.toContain(body);expect(w.piles.some(p=>p.item==='cloth-shirt')).toBe(false);
   expect(w.destroyed?.items?.['human-corpse']).toBe(1);expect(w.destroyed?.items?.['cloth-shirt']).toBe(1);expect(w.fires).toBeUndefined();checkpoint(w);
 });

@@ -66,8 +66,15 @@ describe('prospective WorldPawns real-owner nucleus (prepared records)',()=>{
   const returned=prepareWorldPawnRemoval256(owner,15010);if(!returned.ok)throw Error(returned.reason);if(returned.draft.kind!=='animal')throw Error('Prepared animal changed kind');expect(returned.draft.actor.ageTicks).toBe(age+1);expect(returned.draft.actor.health!.injuries).toEqual(h.injuries);expect(a.ageTicks).toBe(age);
  });
  it('refuses a missing off-map comp without advancing any earlier original or active RNG',()=>{
-  const a=row(17),b=row(18,1000,'turkey');b.actor.eggLayer={progress:0,fertilizations:0};const s=state([a,b]),rng={rng:123},before=JSON.stringify(s);
-  expect(prepareWorldPawnLife256(s,1010,rng)).toMatchObject({ok:false});expect(JSON.stringify(s)).toBe(before);expect(rng.rng).toBe(123);
+  const a=row(17),b=row(18,1000,'turkey'),growth=b.actor.growthTracker!;
+  b.actor.eggLayer={progress:0,fertilizations:0};delete b.actor.growthTracker;
+  const s=state([a,b]),rng={rng:123},before=JSON.stringify(s);
+  expect(prepareWorldPawnLife256(s,1010,rng)).toMatchObject({ok:false,reason:expect.stringMatching(/egg definition\/growth owner/)});
+  expect(JSON.stringify(s)).toBe(before);expect(rng.rng).toBe(123);
+  b.actor.growthTracker=growth;
+  const prepared=prepareWorldPawnLife256(s,1010,rng);
+  if(!prepared.ok)throw Error(prepared.reason);
+  prepared.commit();expect(a.clockCore).toBe(1010);expect(b.clockCore).toBe(1010);
  });
  it('keeps unresolved real critical history and persists GC cadence without drawing the gameplay stream',()=>{
   const original=row(17,14990),s=state([original],14990),rng={rng:123};let commits=0;

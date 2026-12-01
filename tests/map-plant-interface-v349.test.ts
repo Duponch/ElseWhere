@@ -34,12 +34,30 @@ test('V349 a loose resource inspector cancels its exact mine Job rather than a p
 });
 
 test('V349 flagged fragment offers a targeted cancellation and distinct Transporter wording',()=>{
-  const w=medicalCamp(),pile={id:w.nextId++,kind:'chunk' as const,item:'granite-chunk' as const,quantity:1,owner:{type:'ground' as const,x:12,z:10}};w.piles=[pile];expect(mapObjectActions(w,{kind:'pile',id:pile.id})).toEqual([{id:'haul-chunks',label:'Transporter',command:{type:'area',action:'haul-chunks',from:{x:12,z:10},to:{x:12,z:10}}}]);Object.assign(pile,{haulRequested:true});const saved=before(w);expect(mapObjectActions(w,{kind:'pile',id:pile.id})).toEqual([{id:'cancel',label:'Annuler l’ordre',command:{type:'cancel-pile',pileId:pile.id}}]);expect(w).toEqual(saved);
+  const w=medicalCamp(),pile={id:w.nextId++,kind:'chunk' as const,item:'granite-chunk' as const,quantity:1,owner:{type:'ground' as const,x:12,z:10}};
+  w.piles=[pile];
+  const selected={kind:'pile' as const,id:pile.id};
+  const permission={id:'material-permission',label:'Interdire',command:{type:'material-forbid',pileId:pile.id,forbidden:true}};
+  expect(mapObjectActions(w,selected)).toEqual([permission,{id:'haul-chunks',label:'Transporter',command:{type:'area',action:'haul-chunks',from:{x:12,z:10},to:{x:12,z:10}}}]);
+  Object.assign(pile,{haulRequested:true});const saved=before(w);
+  expect(mapObjectActions(w,selected)).toEqual([permission,{id:'cancel',label:'Annuler l’ordre',command:{type:'cancel-pile',pileId:pile.id}}]);
+  expect(w).toEqual(saved);
 });
 
 test('V349 replant starts one placement mode, then wrapper and plan offer its exact cancellation',()=>{
-  const {w,pile}=preparedTreeWrapper(),saved=before(w),selected={kind:'pile' as const,id:pile.id};expect(mapObjectActions(w,selected)).toEqual([{id:'replant',label:'Replanter',placementPileId:pile.id}]);expect(mapObjectGroupActions(w,[selected])).toEqual([]);expect(w).toEqual(saved);
-  expect(applyCommand(w,{type:'replant-tree',pileId:pile.id,x:20,z:14}).ok).toBe(true);const job=w.jobs.find(j=>j.kind==='replant-tree')!;expect(mapObjectActions(w,selected)).toEqual([{id:'cancel',label:'Annuler l’ordre',command:{type:'cancel-job',jobId:job.id}}]);expect(mapObjectGroupActions(w,[selected,selected])).toEqual([{id:'cancel',label:'Annuler l’ordre',commands:[{type:'cancel-job',jobId:job.id}]}]);
+  const {w,pile}=preparedTreeWrapper(),saved=before(w),selected={kind:'pile' as const,id:pile.id};
+  const command={type:'material-forbid',pileId:pile.id,forbidden:true};
+  const permission={id:'material-permission',label:'Interdire'};
+  expect(mapObjectActions(w,selected)).toEqual([{...permission,command},{id:'replant',label:'Replanter',placementPileId:pile.id}]);
+  expect(mapObjectGroupActions(w,[selected])).toEqual([{...permission,commands:[command]}]);
+  expect(w).toEqual(saved);
+  expect(applyCommand(w,{type:'replant-tree',pileId:pile.id,x:20,z:14}).ok).toBe(true);
+  const job=w.jobs.find(j=>j.kind==='replant-tree')!,cancel={type:'cancel-job',jobId:job.id};
+  expect(mapObjectActions(w,selected)).toEqual([{...permission,command},{id:'cancel',label:'Annuler l’ordre',command:cancel}]);
+  expect(mapObjectGroupActions(w,[selected,selected])).toEqual([
+    {id:'cancel',label:'Annuler l’ordre',commands:[cancel]},
+    {...permission,commands:[command]},
+  ]);
 });
 
 test.each(['grass','tall-grass','brambles','moss'] as const)('V349 physical %s has hover data but no click, group, stale selection or gizmo target',species=>{

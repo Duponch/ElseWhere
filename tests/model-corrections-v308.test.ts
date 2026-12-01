@@ -137,7 +137,9 @@ test('dedicated sandbag batch stays resident through empty, growth and reload wi
     const furniture=group.children.find(m=>m.name==='furniture') as BoxMesh,bag=group.children.find(m=>m.name==='sandbags') as BoxMesh;
     expect(furniture).toBeDefined();expect(bag.activeCount).toBe(5);expect(furniture.itemShapeBuffer).toBeUndefined();expect(bag.itemShapeBuffer).toBeUndefined();
     expect(bag.geometry.getAttribute('position').count).toBeGreaterThan(furniture.geometry.getAttribute('position').count);
-    expect(bag.material).toBe(furniture.material);const stamp=batches.furnitureStamp(),original=bag.geometry;
+    expect(bag.material).not.toBe(furniture.material);
+    expect(bag.material).toBeInstanceOf(THREE.MeshLambertNodeMaterial);
+    const stamp=batches.furnitureStamp(),original=bag.geometry;
     batches.set(group,'sandbags',[]);expect(bag.activeCount).toBe(0);expect(bag.geometry).toBe(original);expect(batches.furnitureStamp()).toBe(stamp);
     const many=Array.from({length:60},(_,i)=>structure('sandbags',i+10,i%20,Math.floor(i/20),'cloth'));
     batches.set(group,'sandbags',sandbagParts({...world,structures:many}));expect(bag.activeCount).toBe(300);expect(bag.geometry).not.toBe(original);

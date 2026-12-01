@@ -33,10 +33,17 @@ test('chunks submit a one-cell permission and cancel that exact permission witho
   const world = fixture(), id = world.nextId++;
   world.piles = [{ id, kind: 'chunk', item: 'granite-chunk', quantity: 1, owner: { type: 'ground', x: 2, z: 2 } }];
   const actions = mapObjectActions(world, { kind: 'pile', id });
-  expect(actions.map(action => action.id)).toEqual(['haul-chunks']);
-  expect(actions[0]!.command).toEqual({ type: 'area', action: 'haul-chunks', from: { x: 2, z: 2 }, to: { x: 2, z: 2 } });
-  expect(applyCommand(world, actions[0]!.command!).ok).toBe(true); expect(world.piles[0]!.haulRequested).toBe(true);
-  expect(world.jobs).toEqual([]); const cancel=mapObjectActions(world,{kind:'pile',id}); expect(cancel.map(action=>action.id)).toEqual(['cancel']); expect(cancel[0]!.command).toEqual({type:'cancel-pile',pileId:id}); expect(applyCommand(world,cancel[0]!.command!).ok).toBe(true); expect(Object.hasOwn(world.piles[0]!,'haulRequested')).toBe(false);
+  expect(actions.map(action => action.id)).toEqual(['material-permission', 'haul-chunks']);
+  expect(actions[0]!.command).toEqual({ type: 'material-forbid', pileId: id, forbidden: true });
+  expect(actions[1]!.command).toEqual({ type: 'area', action: 'haul-chunks', from: { x: 2, z: 2 }, to: { x: 2, z: 2 } });
+  expect(applyCommand(world, actions[1]!.command!).ok).toBe(true); expect(world.piles[0]!.haulRequested).toBe(true);
+  expect(world.jobs).toEqual([]);
+  const cancel=mapObjectActions(world,{kind:'pile',id});
+  expect(cancel.map(action=>action.id)).toEqual(['material-permission','cancel']);
+  expect(cancel[0]).toEqual(actions[0]);
+  expect(cancel[1]!.command).toEqual({type:'cancel-pile',pileId:id});
+  expect(applyCommand(world,cancel[1]!.command!).ok).toBe(true);
+  expect(Object.hasOwn(world.piles[0]!,'haulRequested')).toBe(false);
   delete world.piles[0]!.haulRequested; world.piles[0]!.owner = { type: 'pawn', pawnId: world.pawns[0]!.id };
   expect(mapObjectActions(world, { kind: 'pile', id })).toEqual([]);
 });
@@ -90,7 +97,13 @@ test('group action deduplication retains target identities and removes duplicate
   const world = fixture(), first = world.nextId++, second = world.nextId++;
   world.piles = [first, second].map(id => ({ id, kind: 'chunk', item: 'granite-chunk', quantity: 1, owner: { type: 'ground', x: 2, z: 2 } }));
   const groups = mapObjectGroupActions(world, [{ kind: 'pile', id: first }, { kind: 'pile', id: second }, { kind: 'pile', id: first }]);
-  expect(groups).toHaveLength(1); expect(groups[0]!.commands).toHaveLength(1);
+  expect(groups).toHaveLength(2);
+  expect(groups.find(action => action.id === 'haul-chunks')?.commands).toEqual([
+    { type: 'area', action: 'haul-chunks', from: { x: 2, z: 2 }, to: { x: 2, z: 2 } },
+  ]);
+  expect(groups.find(action => action.id === 'material-permission')?.commands).toEqual(
+    [first, second].map(pileId => ({ type: 'material-forbid', pileId, forbidden: true })),
+  );
   world.structures = [{ id: world.nextId++, kind: 'bed', x: 5, z: 5, orientation: 0, footprint: 'standard' },
     { id: world.nextId++, kind: 'power-conduit', x: 5, z: 5, orientation: 0, footprint: 'standard' }];
   const structures = mapObjectGroupActions(world, world.structures.map(structure => ({ kind: 'structure', id: structure.id })));

@@ -1,26 +1,19 @@
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {expect,test} from 'vitest';
-import {applyCommand} from '../src/sim/index.ts';
 import {componentWorkpiecePlaceFree,cookingSpot,ingredientPlaceFree,newCookingBill} from '../src/sim/cooking-bills.ts';
 import {validateCooking,validBiofuelProductionTransport} from '../src/sim/cooking-save.ts';
-import {addGroundMaterial} from '../src/sim/materials.ts';
-import {planCookingOrder} from '../src/sim/player-cooking.ts';
-import type {CookingOrder} from '../src/sim/order-types.ts';
 import type {MaterialPile,Structure,World} from '../src/sim/types.ts';
-import {biofuelCamp} from './helpers/biofuel-v283.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
 
 function preparedTask(){
-  const {world:w,refineryId}=biofuelCamp(),p=w.pawns[0]!;
-  for(const pawn of w.pawns)pawn.priorities.haul=0;
-  p.priorities.craft=1;
-  addGroundMaterial(w,'wood',70,{x:8,z:11},'wood');
-  expect(applyCommand(w,{type:'bill-add',structureId:refineryId,recipe:'chemfuel-from-wood'}).ok).toBe(true);
-  const station=w.structures.find(s=>s.id===refineryId)!;
-  station.bills![0]!.destination='drop';
-  const proposal=planCookingOrder(w,p,refineryId),order=proposal.order as CookingOrder;
-  expect(order?.cooking.ingredients).toHaveLength(7);
-  p.cooking=structuredClone(order.cooking);p.orders.active='cook';
-  return {w,p,c:p.cooking,station};
+  // The V286 refinery order at fffd841d created seven ten-unit portions.
+  // The current planner packs those seventy units into one reservation.
+  const bytes=readFileSync(new URL('./fixtures/legacy-cooking-staging-218.json.gz',import.meta.url));
+  const w=JSON.parse(gunzipSync(bytes).toString('utf8')) as World,p=w.pawns[0]!,c=p.cooking!;
+  expect(w.schemaVersion).toBe(218);
+  expect(c.ingredients).toHaveLength(7);expect(p.orders.active).toBe('cook');
+  return {w,p,c,station:w.structures.find(s=>s.id===c.stationId)!};
 }
 
 function errors(w:World){
@@ -83,7 +76,7 @@ test('other workers retain their exclusive station and source claims across task
 
 test('advanced component surface at distance two keeps work and interrupted-cargo geometry',()=>{
   const {w,p}=preparedTask(),station:Structure={id:w.nextId++,kind:'fabrication-bench',x:16,z:8,orientation:0,footprint:'standard',material:'steel',bills:[]};
-  const bill=newCookingBill(w.nextId++,'make-advanced-component');station.bills!.push(bill);w.structures.push(station);
+  const bill=newCookingBill(w.nextId++,'make-advanced-component',w.schemaVersion);station.bills!.push(bill);w.structures.push(station);
   const spot=cookingSpot(station),cell={x:station.x+1,z:station.z};
   const piece:MaterialPile={id:w.nextId++,item:'unfinished-component',kind:'unfinished',quantity:1,owner:{type:'ground',...cell},
     componentWork:{recipe:'make-advanced-component',authorId:p.id,billId:bill.id,progress:0,

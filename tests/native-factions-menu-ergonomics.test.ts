@@ -3,6 +3,7 @@ import {createWorld} from '../src/sim/index';
 import {generateForeignWorldFactions256,completeWorldFactionRegistry256} from '../src/sim/world-faction-generation';
 import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random';
+import {generatePlanet,planetHomeInput} from '../src/sim/planet-generation';
 import {buildNativePanel} from '../src/ui3d/native-panels';
 import {buildNativeFactions} from '../src/ui3d/native-world';
 import {createNativeSaveManager} from '../src/ui3d/native-saves';
@@ -28,7 +29,8 @@ function control(page:NativePage,id:string):NativeControl{
  const found=[...(page.actions??[]),...page.rows.flatMap(row=>row.controls??[])].find(value=>value.id===id);expect(found,'Missing '+id).toBeDefined();return found!;
 }
 function registry(world:World){
- const tiles=Array.from({length:128},(_,i)=>({biome:'temperate-forest' as const,hilliness:'flat' as const,neighbours:[(i+127)%128,(i+1)%128]}));
+ const planet=generatePlanet(world.seed,planetHomeInput(world),world.tick);
+ world.planet=planet;const tiles=planet.tiles;
  const generated=generateForeignWorldFactions256({version:world.schemaVersion,tick:world.tick,tiles,selection:defaultWorldGenerationSettings().factions,population:3,nextFactionId:1,nextSettlementId:1,nextThingId:world.nextId,random:new WorldGenerationRandom(821)});
  if(!generated.ok)throw Error(generated.reason);
  const completed=completeWorldFactionRegistry256({version:world.schemaVersion,draft:generated.draft,playerDef:'PlayerColony',name:'Camp UI',postWorldRandom:new WorldGenerationRandom(821)});

@@ -1,8 +1,11 @@
 import { createWorld, applyCommand } from '../../src/sim/index.ts';
+import { initializeDeclaredFixtureTick297 } from './initial-core-clock-v492.ts';
 import type { World } from '../../src/sim/types.ts';
 
 export function miningCamp(count=1):World {
-  const w=createWorld(42,32,32);w.tick=2000;w.resources=[];w.piles=[];w.stock={wood:0,food:0};w.tiles=w.tiles.map(()=>({terrain:'grass'}));
+  const w=createWorld(42,32,32);initializeDeclaredFixtureTick297(w,2000);
+  w.deterioration!.lastTick=w.tick;if(w.fires)w.fires.clockCore=w.tick*10;
+  w.resources=[];w.piles=[];w.stock={wood:0,food:0};w.tiles=w.tiles.map(()=>({terrain:'grass'}));
   const original=structuredClone(w.pawns[0]!);
   w.pawns=Array.from({length:count},(_,i)=>({...structuredClone(original),id:w.nextId++,name:`Mineur ${i}`,x:10+i,z:12,hunger:100,rest:100,priorities: {handle:0,clean:0,firefight:0,warden:0,basic:3,hunt:0,research:0, patient:0,bedrest:0,doctor:0,art:0,craft:2,mine:1,haul:2,gather:0,build:0,grow:0,cook:0}}));
   return w;
@@ -11,7 +14,9 @@ export function miningCamp(count=1):World {
 /** Natural 250² surroundings, cleared working patch only. Four rocks and one
  * tree per miner; real reservations, needs, excavation and carrying. */
 export function miningLoad(count:number,steel=false,machinery=false):World {
-  const w=createWorld(42,250,250);w.tick=2000;w.piles=[];w.stock={wood:0,food:0};
+  const w=createWorld(42,250,250);initializeDeclaredFixtureTick297(w,2000);
+  w.deterioration!.lastTick=w.tick;if(w.fires)w.fires.clockCore=w.tick*10;
+  w.piles=[];w.stock={wood:0,food:0};
   const inside=(x:number,z:number)=>x>=108&&x<=144&&z>=108&&z<=144;
   for(let z=108;z<=144;z++)for(let x=108;x<=144;x++)w.tiles[z*w.width+x]={terrain:'grass'};
   w.resources=w.resources.filter(r=>!inside(r.x,r.z));

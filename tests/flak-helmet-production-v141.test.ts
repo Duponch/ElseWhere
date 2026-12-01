@@ -64,11 +64,14 @@ test('a helmet bill consumes real materials, resumes exact work and finishes a c
   expect(world.piles.some(p=>p.id===piece.id)).toBe(false);
   const helmet=world.piles.find(p=>p.item==='flak-helmet')!;
   expect(helmet.apparel?.quality).toBeDefined();
-  expect(countedProducts(world,bill)).toBe(0);
+  expect(countedProducts(world,bill)).toBe(1);expect(billWanted(world,bill)).toBe(false);
   const owner=world.pawns[0]!;
   expect(applyCommand(world,{type:'order-equipment',pawnId:owner.id,itemId:helmet.id,action:'wear',queue:false})).toMatchObject({ok:true});
   advance(world,()=>helmet.owner.type==='apparel',240);
-  expect(countedProducts(world,bill)).toBe(1);expect(billWanted(world,bill)).toBe(false);
+  expect(countedProducts(world,bill)).toBe(0);expect(billWanted(world,bill)).toBe(true);
+  expect(applyCommand(world,{type:'bill-update',structureId:station.id,billId:bill.id,settings:{...bill,apparelCount:{...bill.apparelCount!,includeEquipped:true}}})).toMatchObject({ok:true});
+  const equipped=station.bills!.find(candidate=>candidate.id===bill.id)!;
+  expect(countedProducts(world,equipped)).toBe(1);expect(billWanted(world,equipped)).toBe(false);
   expect(validateWorld(world)).toEqual([]);
 });
 

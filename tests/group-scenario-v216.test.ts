@@ -8,6 +8,7 @@ import {biologicalYears} from '../src/sim/human-age.ts';
 import {groupMemberReason} from '../src/sim/group-authority.ts';
 import {parseTestColonies,testColonyUrl} from '../src/ui/test-colonies.ts';
 import {appendGroupScenarioEntry} from '../scripts/create-group-v216-test-save.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 
 test('the public preparation is before adoption, every pickup and any trip; original adults and finite ground stock survive exact loading',()=>{
   const world=prepareGroupScenario();expect(world.tick).toBe(0);expect(world.schemaVersion).toBe(SCHEMA_VERSION);
@@ -26,27 +27,26 @@ test('the public preparation is before adoption, every pickup and any trip; orig
   expect(world.piles.some(p=>p.owner.type==='inventory'||p.owner.type==='pawn')).toBe(false);expect(world.jobs).toEqual([]);expect(world.events).toEqual([]);
   const raw=serializeWorld(world);expect(deserializeWorld(raw)).toEqual(world);expect(prepareGroupScenario()).toEqual(world);
 
-  // A genuine195 public payload gains only its schema number, never this scene.
+  // Compare the neutral 195→196 step before the later shared migrations.
   const old=JSON.parse(readFileSync('public/test-saves/v214/proches-et-chambre.json','utf8'));
   expect(old.schemaVersion).toBe(195);const migrated=deserializeWorld(JSON.stringify(old));
-  expect(migrated).toEqual({...old,schemaVersion:SCHEMA_VERSION});
+  expect(migrated).toEqual(numberOnlyWorld(old));
   expect(['planet','group','groupLosses'].every(key=>!Object.hasOwn(migrated,key))).toBe(true);
 });
 
-test('the58th hashed catalogue entry appends without changing historical text or fiches and refuses conflicting publication',()=>{
+test('the hashed catalogue entry appends without changing historical text or fiches and refuses conflicting publication',()=>{
   const world=prepareGroupScenario(),raw=serializeWorld(world),entry=groupScenarioEntry(world,createHash('sha256').update(raw).digest('hex'));
   const published=readFileSync('public/test-saves/manifest.json','utf8'),manifest=JSON.parse(published);
-  // Works both before and after Root publishes the new payload. The first57
-  // entries remain the historical owners of their exact original paths/hashes.
-  const historical=manifest.saves.slice(0,57);expect(historical.some((save:{id:string})=>save.id===GROUP_SCENARIO_ID)).toBe(false);
-  const old=manifest.saves.some((save:{id:string})=>save.id===GROUP_SCENARIO_ID)
-    ? published.slice(0,published.lastIndexOf(',\n    {\n      "id": "'+GROUP_SCENARIO_ID+'"'))+'\n  ]\n}\n'
-    :published;
-  const before=JSON.parse(old);expect(before.saves).toHaveLength(57);
+  const historical=parseTestColonies(manifest).filter(save=>Number(save.release.slice(1))<216);
+  const old=JSON.stringify({...manifest,saves:historical},null,2)+'\n';
   const after=appendGroupScenarioEntry(old,entry),next=parseTestColonies(JSON.parse(after));
-  expect(next).toHaveLength(58);expect(next.slice(0,57)).toEqual(historical);expect(next.at(-1)).toEqual(entry);
+  expect(next).toHaveLength(historical.length+1);expect(next.slice(0,-1)).toEqual(historical);expect(next.at(-1)).toEqual(entry);
   expect(after.startsWith(old.slice(0,old.lastIndexOf('  ]')).trimEnd()+',\n')).toBe(true);
-  expect(new Set(next.map(save=>save.id)).size).toBe(58);expect(testColonyUrl(entry)).toBe('/test-saves/v216/globe-voyage.json');
+  expect(new Set(next.map(save=>save.id)).size).toBe(next.length);expect(testColonyUrl(entry)).toBe('/test-saves/v216/globe-voyage.json');
   expect(appendGroupScenarioEntry(after,entry)).toBe(after);
   expect(()=>appendGroupScenarioEntry(after,{...entry,sha256:'0'.repeat(64)})).toThrow('V216 entry differs');
+  const archived=parseTestColonies(manifest).find(save=>save.id===GROUP_SCENARIO_ID)!;
+  const archivedPayload=readFileSync(`public${testColonyUrl(archived)}`);
+  expect(archived.sha256).toBe(createHash('sha256').update(archivedPayload).digest('hex'));
+  expect(appendGroupScenarioEntry(published,archived)).toBe(published);
 });

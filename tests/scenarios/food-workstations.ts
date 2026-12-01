@@ -7,8 +7,8 @@ import type { World,Structure } from '../../src/sim/types';
 
 /** Controlled engineering fixture; supplied materials are explicit, not a new
  * colony or evidence of an autonomous food economy. */
-export function foodWorkstationCamp():World {
-  const w=createWorld(8410,32,32);initializeDeclaredFixtureTick297(w,2000);w.deterioration!.lastTick=w.tick;
+export function foodWorkstationCamp(tick=2000):World {
+  const w=createWorld(8410,32,32);initializeDeclaredFixtureTick297(w,tick);w.deterioration!.lastTick=w.tick;
   w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.jobs=[];w.piles=[];w.structures=[];w.stockpiles=[];w.packed=[];delete w.wildlife;delete w.arrivals;delete w.raids;delete w.heatwaves;delete w.roofing;delete w.thermal;
   w.pawns=w.pawns.slice(0,1);const p=w.pawns[0]!;Object.assign(p,{x:4,z:4,hunger:100,rest:100});p.schedule.fill('work');
   p.age=legacyHumanAge();delete p.health;

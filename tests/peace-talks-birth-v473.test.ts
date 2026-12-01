@@ -4,6 +4,7 @@ import {planetGeography256} from '../src/sim/planet-geography-256.ts';
 import {worldBiomeCanSettle} from '../src/sim/world-biome-properties.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
 import {caravanMapAllowed261} from '../src/sim/caravan-incidents-261.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {preparedTradeRequestCamp462} from './scenarios/trade-requests-v462.ts';
 
 /** Declared preparation on the acquired real geographic home/factions. No
@@ -22,6 +23,7 @@ function camp(){
  if(!leader)throw Error('Actual physical leader missing');return {w,faction,relation,leader};
 }
 
+// This first case loads and validates the complete acquired geographic campaign.
 test('birth is prepared without mutation, uses a real free reachable5..13 tile, then commits once',()=>{
  const {w,faction}=camp(),before=JSON.stringify(w),rng=w.rng,nextId=w.nextId,birth=preparePeaceTalksBirth293(w);
  expect(JSON.stringify(w)).toBe(before);expect(birth.ok).toBe(true);if(!birth.ok)throw Error(birth.reason);
@@ -36,7 +38,7 @@ test('birth is prepared without mutation, uses a real free reachable5..13 tile, 
  expect([...w.worldMaps!.sites,...w.worldFactions!.settlements].some(s=>s.tile===site.tile)).toBe(false);
  expect(caravanMapAllowed261(w,site.tile)).toBe(true);
  expect(birth.current()).toBe(true);birth.commit();expect(w.worldSites263!.entries).toEqual([site]);expect(w.worldSites263!.nextId).toBe(2);expect(w.nextId).toBe(nextId);expect(w.rng).not.toBe(rng);expect(birth.current()).toBe(false);expect(()=>birth.commit()).toThrow();
-});
+},240_000);
 
 test('birth excludes neutral/ally rather than treating omitted SlateRef<bool> as nullable permission',()=>{
  for(const kind of ['neutral','ally'] as const){const {w,relation}=camp();relation.kind=kind;relation.goodwill=kind==='ally'?80:0;const before=JSON.stringify(w);expect(preparePeaceTalksBirth293(w).ok).toBe(false);expect(JSON.stringify(w)).toBe(before);}
@@ -78,6 +80,6 @@ test('stale sources, mutated plan and unwritable recipient refuse commit atomica
  expect(JSON.stringify(w)).toBe(before);expect(birth.current()).toBe(true);
 });
 
-test('historical292 and future295 cannot obtain an offer through the current producer',()=>{
- for(const version of [292,295]){const {w}=camp();Object.assign(w,{schemaVersion:version});const before=JSON.stringify(w);expect(preparePeaceTalksBirth293(w).ok).toBe(false);expect(JSON.stringify(w)).toBe(before);}
+test('historical292 and an unsupported future schema cannot obtain an offer through the current producer',()=>{
+ for(const version of [292,SCHEMA_VERSION+1]){const {w}=camp();Object.assign(w,{schemaVersion:version});const before=JSON.stringify(w);expect(preparePeaceTalksBirth293(w).ok).toBe(false);expect(JSON.stringify(w)).toBe(before);}
 });

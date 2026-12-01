@@ -42,5 +42,5 @@ test('V350 only fragment trait transport changes; pose attributes and nonlinear 
   expect(before).toContain('pawnDyeNode(this.referenceRig)');
   expect(cached).toContain('pawnBoneNode(this.referenceRig)');
   expect(cached).toContain('pawnDyeNode(this.referenceRig)');
-  expect(source).toContain('baseColor.mul(pawnSurfaceShade(this.surfaceTexture))');
+  expect(source).toContain('textured.colorNode = baseColor.mul(humanPastelShade(humanTailoringSample(this.surfaceTexture)))');
 });

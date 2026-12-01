@@ -20,6 +20,11 @@ describe('work types of bills and tables', () => {
     for (const recipe of ['shirt', 'pants', 'duster', 'parka', 'tuque'] as const) expect(billWork({ recipe }), recipe).toBe('tailor');
     for (const recipe of ['tribalwear', 'stone-blocks', 'smelt-weapon', 'chemfuel-from-wood', 'make-medicine', 'smash-mechanoid'] as const) expect(billWork({ recipe }), recipe).toBe('craft');
     expect(billWork({ recipe: 'simple-meal' })).toBe('cook');
+    for (const recipe of ['make-plasteel-knife', 'make-short-bow', 'make-recurve-bow', 'make-greatbow'] as const) {
+      expect(billWork({ recipe },{ kind:'crafting-spot' })).toBe('craft');
+      expect(billWork({ recipe },{ kind:'fueled-smithy' })).toBe('smith');
+      expect(billWork({ recipe },{ kind:'electric-smithy' })).toBe('smith');
+    }
     for (const kind of ['fueled-smithy', 'electric-smithy', 'machining-table', 'fabrication-bench'] as const) expect(stationWork({ kind })).toBe('smith');
     for (const kind of ['tailor-bench', 'electric-tailor-bench'] as const) expect(stationWork({ kind })).toBe('tailor');
     for (const kind of ['crafting-spot', 'stonecutter', 'electric-smelter', 'biofuel-refinery', 'drug-lab'] as const) expect(stationWork({ kind })).toBe('craft');

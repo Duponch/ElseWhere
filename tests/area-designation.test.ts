@@ -1,12 +1,13 @@
 import { expect, test } from 'vitest';
 import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, queryArea, refreshStock, serializeWorld, stepWorld, validateWorld } from '../src/sim/index.ts';
+import { requiredMaterial } from '../src/sim/construction-materials.ts';
 import type { AreaAction, AreaCommand, Command, World } from '../src/sim/types.ts';
 
 const area = (action: AreaAction, x: number, z: number, endX = x, endZ = z): AreaCommand => ({ type: 'area', action, from: { x, z }, to: { x: endX, z: endZ } });
 const json = (world: World) => JSON.stringify(world);
 const mass = (world: World) => world.piles.reduce((sum, pile) => sum + (pile.kind === 'wood' ? pile.quantity : 0), 0)
   + world.resources.reduce((sum, resource) => sum + (resource.kind === 'tree' ? resource.amount : 0), 0)
-  + world.structures.reduce((sum, structure) => sum + (structure.kind === 'wall' ? 5 : 8), 0);
+  + world.structures.reduce((sum, structure) => sum + requiredMaterial(structure,'wood'), 0);
 function fixture(): World {
   const world = createWorld(42, 16, 16);
   world.tiles = world.tiles.map(() => ({ terrain: 'grass' })); world.resources = []; world.piles = [];
@@ -115,8 +116,12 @@ test('rectangles : sélection exacte, frontières, reprise, concurrence et conse
   }
 
   const building = fixture();
-  applyCommand(building, { type: 'designate', kind: 'bed', x: 10, z: 8 });
-  applyCommand(building, { type: 'designate', kind: 'wall', x: 12, z: 8 });
+  for (const pawn of building.pawns) { pawn.priorities.build=1; pawn.schedule.fill('work'); }
+  expect(applyCommand(building, { type: 'designate', kind: 'bed', x: 10, z: 8, material:'wood' }).ok).toBe(true);
+  expect(applyCommand(building, { type: 'designate', kind: 'wall', x: 12, z: 8, material:'wood' }).ok).toBe(true);
+  building.piles.find(pile=>pile.item==='wood')!.quantity=1;
+  const remainingWood=building.jobs.reduce((total,job)=>total+requiredMaterial(job,'wood'),0)-1;
+  addGroundMaterial(building,'wood',remainingWood,{x:1,z:14});refreshStock(building);
   until(building, () => building.piles.some(pile => pile.owner.type === 'job') && building.pawns.some(pawn => pawn.haul?.phase === 'deliver'));
   const total = mass(building), resumed = deserializeWorld(serializeWorld(building));
   const exhausted = deserializeWorld(serializeWorld(building)); exhausted.nextId = Number.MAX_SAFE_INTEGER;

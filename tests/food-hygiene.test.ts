@@ -7,7 +7,7 @@ import { newCookingBill } from '../src/sim/cooking-bills';
 import { roomCleanliness } from '../src/sim/filth';
 import { assessMedical,createMedicalRecord,medicalPain } from '../src/sim/injury-state';
 import { foodPoisoningStage,FOOD_POISON_UNIT,roomFoodPoisonChance } from '../src/sim/food-poisoning';
-import { TRAVEL_TICKS } from '../src/sim/movement';
+import { ELECTRICITY_COST382,PASSIVE_COOLER_COST382 } from '../src/sim/foundational-research-382';
 import { humanCorpseAge } from '../src/sim/human-corpses';
 import { SCHEMA_VERSION,TICKS_PER_DAY,type Command,type World } from '../src/sim/types';
 import { medicalCamp } from './scenarios/health';
@@ -88,11 +88,18 @@ test('a clinically contaminated meal is ingested, slows real movement, causes ph
   expect(medicalPain(p.health!)).toBe(.2);expect(assessMedical(p.health!).capacities.moving).toBe(.46);
   addGroundMaterial(w,'food',10,{x:p.x-1,z:p.z+1},'survival-meal');
   const target={x:p.x+2,z:p.z};
+  const control=deserializeWorld(serializeWorld(w)),healthy=control.pawns.find(q=>q.id===p.id)!;
+  delete healthy.health!.foodPoisoning;
+  command(control,{type:'draft',pawnIds:[p.id],enabled:true});
+  command(control,{type:'draft-move',pawnIds:[p.id],target,queue:false});
+  until(control,()=>!!healthy.motion&&healthy.moveCooldown>0);
   command(w,{type:'draft',pawnIds:[p.id],enabled:true});
   command(w,{type:'draft-move',pawnIds:[p.id],target,queue:false});
   until(w,()=>!!p.motion&&p.moveCooldown>0);
   expect(p.motion!.speedFactor).toBeLessThanOrEqual(.46);
-  expect(p.motion!.end-p.motion!.start).toBeGreaterThan(TRAVEL_TICKS*2);
+  expect(p.motion!.from).toEqual(healthy.motion!.from);
+  expect(p.motion!.to).toEqual(healthy.motion!.to);
+  expect(p.motion!.end-p.motion!.start).toBeGreaterThan(2*(healthy.motion!.end-healthy.motion!.start));
   until(w,()=>p.moveCooldown===0&&p.x===target.x&&p.z===target.z);
   command(w,{type:'draft',pawnIds:[p.id],enabled:false});
 
@@ -155,6 +162,7 @@ test('an active vomiting episode rejects work and group combat commands atomical
   expect(p.jobId).toBe(job.id);replay(w,15);
 });
 
+// Each refusal runs the strict historical reader on the full archive.
 test('the actual V88 colony rejects future hygiene fields before neutral migration and observes retained corpses only on its first simulated tick',()=>{
   // Project-owned final V88 colony, never a personal RimWorld save.
   const bytes=gunzipSync(readFileSync(new URL('./fixtures/colony-v88.json.gz',import.meta.url)));
@@ -174,11 +182,16 @@ test('the actual V88 colony rejects future hygiene fields before neutral migrati
   for(const mutate of futureMutations){const invalid=structuredClone(source);mutate(invalid);expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow();}
   const migrated=deserializeWorld(bytes.toString());
   expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.tick).toBe(source.tick);
-  expect(migrated.scenario).toEqual(source.scenario);expect(migrated.research).toEqual(source.research);
+  expect(migrated.scenario).toEqual(source.scenario);
+  expect(migrated.research).toEqual({
+    ...source.research,
+    electricity:{points:ELECTRICITY_COST382,completedAt:0},
+    passiveCooler:{points:PASSIVE_COOLER_COST382,completedAt:0},
+  });
   expect(migrated.filth).toBeUndefined();expect(migrated.piles.every(pile=>pile.foodPoison===undefined)).toBe(true);
   expect(migrated.pawns.every(p=>p.body===undefined&&p.health?.foodPoisoning===undefined)).toBe(true);
   expect(migrated.pawns.filter(p=>p.health?.death).map(p=>({id:p.id,death:p.health!.death}))).toEqual(sourceDeaths);
   expect(deserializeWorld(serializeWorld(migrated))).toEqual(migrated);
   stepWorld(migrated);expect(validateWorld(migrated)).toEqual([]);
   for(const death of sourceDeaths){const p=migrated.pawns.find(p=>p.id===death.id)!;expect(p.health!.death).toEqual(death.death);expect(p.body!.observedAt).toBe(migrated.tick);expect(humanCorpseAge(migrated,p)).toBe(0);}
-});
+},150_000);

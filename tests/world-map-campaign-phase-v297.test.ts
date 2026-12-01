@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types';
 import {expect,test} from 'vitest';
 import {registryCamp,command} from './helpers/world-maps-v255.ts';
 import {advanceWorldCore297} from '../src/sim/engine.ts';
@@ -9,10 +10,10 @@ import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import type {CampaignOnlyMessage} from '../src/bridge/protocol.ts';
 
 // The existing helper's filename is historical; its factory now creates the
-// CURRENT297 prepared camp. No schema/phase/budget is assigned by this test.
-test('the real campaign-only transport admits current297 at phase0 and after seven played Core',()=>{
+// current schema prepared camp. No schema/phase/budget is assigned by this test.
+test('the real campaign-only transport admits the current schema at phase0 and after seven played Core',()=>{
  for(const steps of [0,7]){
-  const w=registryCamp();expect(w.schemaVersion).toBe(297);expect(effectiveCore297(w)).toBe(0);
+  const w=registryCamp();expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(effectiveCore297(w)).toBe(0);
   for(let i=0;i<steps;i++){const previous=effectiveCore297(w);expect(advanceWorldCore297(w).core).toBe(previous+1);}
   expect(w.phaseCore297).toBe(steps);expect(effectiveCore297(w)).toBe(steps);expect(validateWorld(w)).toEqual([]);
   const frontier={tick:w.tick,phase:w.phaseCore297,rng:w.rng,nextId:w.nextId};

@@ -29,12 +29,12 @@ function fixture(){const w=deconstructionCamp();w.pawns=[w.pawns[0]!];w.piles=[]
 const weapon=(w:World,item:WeaponItem):MaterialPile=>({id:w.nextId++,item,kind:'weapon',quantity:1,owner:{type:'equipment',pawnId:w.pawns[0]!.id},weapon:newWeaponState(item)});
 const armor=(w:World):MaterialPile=>({id:w.nextId++,item:'steel-plate-armor',kind:'apparel',quantity:1,owner:{type:'apparel',pawnId:w.pawns[0]!.id},apparel:newApparelState('steel-plate-armor')});
 
-test('six sword pigments share one original family and old ordinary, armor and mace counts remain exact',()=>{
- expect(WEAPON_VISUALS).toHaveLength(4);expect(RESIDENT_WEAPON_VISUALS269.filter(v=>v.dye===LONGSWORD_DYE270)).toHaveLength(1);
+test('six sword pigments share one original family and ordinary, armor and mace counts remain exact',()=>{
+ expect(WEAPON_VISUALS).toHaveLength(15);expect(RESIDENT_WEAPON_VISUALS269.filter(v=>v.dye===LONGSWORD_DYE270)).toHaveLength(1);
  const plain=pawnGeometry(),oldArmor=pawnGeometry(true),oldMace=pawnGeometry(false,true),sword=pawnGeometry(false,false,true),all=pawnGeometry(true,true,true),cargo=cargoGeometry();
  try{
-  expect(plain.getAttribute('position').count).toBe(3190);expect(oldArmor.getAttribute('position').count).toBe(3720);
-  expect(oldMace.getAttribute('position').count).toBe(3406);expect(sword.getAttribute('position').count).toBe(3406);expect(all.getAttribute('position').count).toBe(4152);
+  expect(plain.getAttribute('position').count).toBe(6048);expect(oldArmor.getAttribute('position').count).toBe(6540);
+  expect(oldMace.getAttribute('position').count).toBe(6264);expect(sword.getAttribute('position').count).toBe(6264);expect(all.getAttribute('position').count).toBe(6972);
   const dye=all.getAttribute('dye'),normal=all.getAttribute('normal');let family=0;
   for(let i=0;i<dye.count;i++)if(dye.getX(i)===LONGSWORD_DYE270){family++;expect(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))).toBeCloseTo(1,5);}
   expect(family).toBe(216);expect(Math.max(...all.index!.array)).toBeLessThan(dye.count);
@@ -42,7 +42,7 @@ test('six sword pigments share one original family and old ordinary, armor and m
   const shapes=LONGSWORD_ITEMS_270.map(item=>{
    const model=itemGeometry(item,1);expect(model).toHaveLength(6);expect(ranges[itemCargoKind(item)]!.count).toBe(216);
    expect(weaponVisual(item)!.dye).toBe(LONGSWORD_DYE270);expect(weaponVisual(item)!.parts[0]!.color).toBe(longswordColor270(item));
-   expect(modelIconUrl(`item-${item}`)).toBe(`/assets/ui/elsewhere/pictograms-20261107/item-${item}.svg`);return model.map(({color,...part})=>part);
+   expect(modelIconUrl(`item-${item}`)).toBe(`/assets/ui/elsewhere/pictograms-20261107/item-${item}.svg`);return model.map(({color,surfaceDesign,...part})=>part);
   });
   for(const shape of shapes)expect(shape).toEqual(shapes[0]);
   expect(new Set(LONGSWORD_ITEMS_270.map(item=>weaponVisual(item)!.parts[0]!.color)).size).toBe(6);
@@ -71,7 +71,7 @@ test.each([['sword','armor','mace'],['armor','mace','sword'],['mace','sword','ar
    for(const [name,attribute]of shared)expect(extended.getAttribute(name),name).toBe(attribute);
    expect(actor.material).toBe(material);expect(layer.group.children).toHaveLength(children);expect([...disposals.values()]).toEqual(geometries.map(()=>0));
   }
-  const complete=layer.feedbackSource!;expect(complete.getAttribute('position').count).toBe(4152);
+  const complete=layer.feedbackSource!;expect(complete.getAttribute('position').count).toBe(4754);
   for(const item of LONGSWORD_ITEMS_270){w.piles=w.piles.filter(p=>p.owner.type!=='equipment');w.piles.push(weapon(w,item));layer.update(w,1,false);expect(layer.feedbackSource).toBe(complete);}
   w.piles=[];layer.update(w,1,false);expect(layer.feedbackSource).toBe(complete);
  }finally{layer.dispose();}
@@ -82,17 +82,17 @@ test('all confirmed sword tools retain their activity through real paused timeli
  const {w,p}=fixture(),detail=new AnimationDetail(),layer=new PawnLayer(undefined,detail),timeline=new MotionTimeline();
  const camera=new OrthographicCamera(-22.5,22.5,22.5,-22.5,.1,1000);camera.position.set(0,20,20);camera.lookAt(0,0,0);camera.updateProjectionMatrix();let now=0;
  try{
-  for(const [index,item]of LONGSWORD_ITEMS_270.entries())for(const enabled of [false,true]){
-   w.piles=[weapon(w,item)];detail.setSettings({enabled,nearPixels:96,farPixels:0,middleHz:12});
+  for(const [index,item]of LONGSWORD_ITEMS_270.entries())for(const [enabled,farPixels] of [[false,0],[true,0],[true,24]] as const){
+   w.piles=[weapon(w,item)];detail.setSettings({enabled,nearPixels:96,farPixels,middleHz:12});
    for(const [suffix,activity]of [['handle',8],['tip',9],['edge',10],['natural',0]] as const){
     const tool=(suffix==='natural'?'left-fist':`${item}-${suffix}`) as NonNullable<NonNullable<typeof p.melee>['strike']>['tool'];
     p.melee={order:null,strike:{atCore:w.tick*10,untilCore:w.tick*10+172,targetId:null,tool,outcome:'miss'}};
     const before=structuredClone(w);layer.update(w,1,now===0);const g=layer.feedbackSource!;
-    expect(g.getAttribute('aEquipment').getX(0)).toBe(6+(index+1)/8);expect(g.getAttribute('aMotion').getY(0)).toBe(activity);
+    expect(g.getAttribute('aEquipment').getX(0)).toBe(6+(index+1)/8+(activity?3/64:0));expect(g.getAttribute('aMotion').getY(0)).toBe(activity);
     timeline.adopt(w.tick,0,[],now,true);timeline.advance(now);layer.time.value=timeline.tick/6;layer.updateTravel(w,timeline);
     expect(g.getAttribute('aMotion').getY(0)).toBe(activity);expect(g.getAttribute('aMotion').getZ(0)).toBe(8);
-    detail.beginFrame(now,camera,720,timeline.tick);layer.presentAnimations();expect(layer.animationCache.get(0,1,3)).toBe(enabled?1:0);
-    if(enabled)expect(layer.animationCache.get(0,4,2)).toBe(activity);
+    detail.beginFrame(now,camera,720,timeline.tick);layer.presentAnimations();expect(layer.animationCache.get(0,1,3)).toBe(farPixels?1:0);
+    if(farPixels)expect(layer.animationCache.get(0,4,2)).toBe(activity);
     now+=100;timeline.advance(now);layer.updateTravel(w,timeline);detail.beginFrame(now,camera,720,timeline.tick);layer.presentAnimations();
     expect(g.getAttribute('aMotion').getY(0)).toBe(activity);expect(w).toEqual(before);now+=100;
    }

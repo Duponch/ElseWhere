@@ -1,4 +1,6 @@
 import {expect,test,vi} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {applyCommand,createWorld,stepWorld} from '../src/sim/engine.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {createScenarioWorld} from '../src/sim/new-game.ts';
@@ -10,7 +12,7 @@ import {ROOM_SIZE_SAMPLE_CELLS_345,advanceRoomSize345,roomSizeAdmitted345,roomSi
 import {sharedLightEnvironmentCache} from '../src/sim/light-environment.ts';
 import {buildNativeInspector,setNativeInspectorTab} from '../src/ui3d/native-inspector.ts';
 import type {NativeUiActions,NativeUiState} from '../src/ui3d/native-contract.ts';
-import {asOldSchema} from './scenarios/old-schema.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 import {SCHEMA_VERSION,type Pawn,type World} from '../src/sim/types.ts';
 
 vi.mock('../src/ui/pawn-portrait', () => ({portraitDataUrl:()=>'data:image/svg+xml,%3Csvg/%3E',portraitExpressionOf:()=>'awake'}));
@@ -234,9 +236,12 @@ test('save and reload equality, then the same continuation',()=>{
 test('migration 344 → 345 by number only: the need starts at its initial level, nothing retroactive',()=>{
  const current=createScenarioWorld(42,64,'crashlanded');stepWorld(current,60);
  expect(current.pawns.some(p=>p.roomSize345)).toBe(true);
- const old=asOldSchema(serializeWorld(current),344),raw=JSON.parse(old);
+ // This town ran for the same 60 ticks under the actual predecessor (bebb8b75).
+ const bytes=readFileSync(new URL('./fixtures/legacy-room-need-344.json.gz',import.meta.url));
+ const old=gunzipSync(bytes).toString('utf8'),raw=JSON.parse(old);
  expect(raw.schemaVersion).toBe(344);expect(raw.pawns.every((p:Record<string,unknown>)=>!('roomSize345' in p))).toBe(true);
  const migrated=deserializeWorld(old);expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+ expect(migrated).toEqual(numberOnlyWorld(raw));
  for(const p of migrated.pawns){expect(p.roomSize345).toBeUndefined();expect(roomSizeLevel345(p)).toBe(.5);expect(moodThoughts(migrated,p).some(t=>t.id.startsWith('room-size'))).toBe(false);}
  // A 344 save cannot carry the 345 need.
  const r=JSON.parse(old);r.pawns[0].roomSize345={level:.5,indoors:true};

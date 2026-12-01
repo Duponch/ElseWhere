@@ -24,7 +24,7 @@ import {arriveTraderCaravan332} from '../src/sim/visitors';
 import {deconstructionCamp} from './scenarios/deconstruction';
 import type {NativeControl,NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-contract';
 import {buildNativePanel} from '../src/ui3d/native-panels';
-import {asOldSchema} from './scenarios/old-schema';
+import {asOldSchema,stripFutureContent} from './scenarios/old-schema';
 import {isMaplessCampaign} from '../src/sim/world-map-state';
 
 /* Core RimWorld 1.6 letters (schema 352): LetterDefs, LetterStack,
@@ -129,7 +129,7 @@ describe('producers send the letter Core sends, with its class',()=>{
   const loaded=roundTrip(w);
   expect(stack(loaded)).toEqual(stack(w));
   expect(serializeWorld(loaded)).toBe(serializeWorld(w));
- },120_000);
+ },SLOW);
 });
 
 describe('a manhunter pack is a big threat',()=>{
@@ -313,7 +313,12 @@ describe('the stack and the archive',()=>{
 
 describe('older games',()=>{
  it('below 352 nothing changes: no letter, the same events, journal and state through real ticks',()=>{
-  const now=v181(),old=v181();(old as {schemaVersion:number}).schemaVersion=351;
+  const now=v181(),old=v181();
+  // Run the same death at the letter gate. Newer systems have their own
+  // gates and may legitimately change the outcome of a current-schema tick.
+  for(const [world,version] of [[now,352],[old,351]] as const){
+   stripFutureContent(world,version);(world as {schemaVersion:number}).schemaVersion=version;
+  }
   stepWorld(now,30);stepWorld(old,30);
   expect(old.letters352).toBeUndefined();expect(stack(now).length).toBeGreaterThan(0);
   const strip=(x:World)=>{const c=structuredClone(x) as Partial<World>;delete c.letters352;delete c.schemaVersion;return JSON.stringify(c);};

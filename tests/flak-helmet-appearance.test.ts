@@ -9,7 +9,7 @@ import { apparelAppearance, APPAREL_CARGO, foldedApparel } from '../src/render/c
 import { pawnGeometry, FLAK_HELMET_DYE } from '../src/render/pawn-geometry';
 import { PawnLayer } from '../src/render/PawnLayer';
 import { portraitDataUrl } from '../src/ui/pawn-portrait';
-import type { MaterialPile } from '../src/sim/types';
+import { SCHEMA_VERSION,type MaterialPile } from '../src/sim/types';
 
 function helmet(id:number,pawnId:number):MaterialPile {
   return {id,item:'flak-helmet',kind:'apparel',quantity:1,owner:{type:'apparel',pawnId},apparel:newApparelState('flak-helmet')};
@@ -24,8 +24,10 @@ test('steel flak helmet protects only upper head, shares the apparel layers and 
   const strike={amount:12,penetration:.2,category:'sharp' as const,part:'brain' as const},bare={sharp:0,blunt:0,heat:0};
   expect(resolveArmor(strike,[armorPiece(pile)],bare,()=>.5).wear).toHaveLength(1);
   expect(resolveArmor({...strike,part:'left-eye'},[armorPiece(pile)],bare,()=>.5).wear).toHaveLength(0);
-  expect(validApparelShape(pile as unknown as Record<string,unknown>,140)).toBe(false);
-  expect(validApparelShape(pile as unknown as Record<string,unknown>,141)).toBe(true);
+  const historical={...pile,apparel:newApparelState('flak-helmet',undefined,141)};
+  expect(validApparelShape(historical,140)).toBe(false);
+  expect(validApparelShape(historical,141)).toBe(true);
+  expect(validApparelShape(pile as unknown as Record<string,unknown>,SCHEMA_VERSION)).toBe(true);
   const world=createWorld(42,32,32),pawn=world.pawns[0]!;
   expect(apparelDuration(world,pawn,pile,'wear')).toBe(9);
   expect(apparelDuration(world,pawn,pile,'remove')).toBe(9);
@@ -49,9 +51,8 @@ test('helmet, vest and carried model stay in existing resident actor/cargo batch
   let helmetVertices=0;
   for(let i=0;i<dye.count;i++)if(dye.getX(i)===FLAK_HELMET_DYE){helmetVertices++;expect(bone.getX(i)).toBe(1);}
   expect(helmetVertices).toBeGreaterThan(60);
-  // Historical headgear and recon suit keep their geometry; V384 adds58
-  // soft-cap vertices to the same resident actor batch.
-  expect(geometry.getAttribute('position').count).toBe(3190);
+  // Shared reference actor model (356a1d9a), including the resident headgear.
+  expect(geometry.getAttribute('position').count).toBe(6048);
   geometry.dispose();
   const layer=new PawnLayer();layer.update(world,1,true);
   const actor=layer.feedbackSource!;

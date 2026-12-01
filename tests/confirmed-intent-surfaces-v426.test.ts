@@ -52,13 +52,15 @@ test('removing the optional allowedAreas field clears the real scene layer inste
   const reader=createClosedMainMapIntentReader(),boxes=new BoxBatches(),allowedAreaLayer=new AllowedAreaLayer(boxes);
   const scene=Object.assign(Object.create(SceneRenderCore.prototype) as Record<string,unknown>,{
     world:executed,confirmedIntents:reader.admit!(executed),allowedAreaLayer,refreshZonesTint:vi.fn(),updateHover:vi.fn(),
+    storageGroup:new THREE.Group(),growing:{group:new THREE.Group()},roofs:{areas:new THREE.Group()},
   }) as unknown as {confirmedIntents:ReturnType<NonNullable<typeof reader.admit>>;setAllowedAreaTarget(id:number|undefined):void};
   try{
-    scene.setAllowedAreaTarget(id);expect(allowedAreaLayer.surfaces).toHaveLength(1);
+    scene.setAllowedAreaTarget(id);expect(allowedAreaLayer.group.visible).toBe(true);expect(allowedAreaLayer.surfaces).toHaveLength(1);
     scene.confirmedIntents=reader.admit!(latest);scene.setAllowedAreaTarget(id);
     expect(allowedAreaLayer.surfaces).toEqual([]);
     expect((allowedAreaLayer.group.getObjectByName('allowed-area') as BoxMesh).geometry.instanceCount).toBe(0);
-    scene.setAllowedAreaTarget(undefined);scene.setAllowedAreaTarget(id);expect(allowedAreaLayer.surfaces).toEqual([]);
+    scene.setAllowedAreaTarget(undefined);expect(allowedAreaLayer.group.visible).toBe(false);
+    scene.setAllowedAreaTarget(id);expect(allowedAreaLayer.surfaces).toEqual([]);
   }finally{boxes.dispose();}
 });
 

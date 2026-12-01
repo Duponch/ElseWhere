@@ -49,7 +49,9 @@ import {addResolvedInjury,medicalPain,medicalStatus} from '../src/sim/injury-sta
 import {pawnBody} from '../src/sim/health-rules.ts';
 import {buildNativeInspector,setNativeInspectorTab} from '../src/ui3d/native-inspector.ts';
 import type {NativeUiActions,NativeUiState} from '../src/ui3d/native-contract.ts';
-import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
+import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {SCHEMA_VERSION,type Pawn,type World} from '../src/sim/types.ts';
 
 const f=Math.fround;
@@ -325,27 +327,25 @@ test('a new game started with a wimp, an undergrounder and a tortured artist run
 });
 
 test('nothing changes below 362, a 361 save holds none of it, and 361 → 362 migrates by number only',()=>{
-  const current=createScenarioWorld(42,64,'crashlanded');stepWorld(current,60);
-  // A colony without 362 content: the step 361 → 362 changes only the number.
-  for(const p of current.pawns)if(p.traits?.some(id=>TRAITS[id].since===362)){p.traits=p.traits.filter(id=>TRAITS[id].since!==362);if(p.health)delete p.health.wimp362;delete p.indoors362;if(!p.traits.length)delete p.traits;}
-  expect(validateWorld(current)).toEqual([]);
-  const plain=serializeWorld(current);
-  expect(serializeWorld(deserializeWorld(asOldSchema(plain,361)))).toBe(asNumberOnly(plain,361));
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-traits-361.json.gz',import.meta.url))).toString();
   // Each 362 field is refused in a 361 save.
-  const old=JSON.parse(asOldSchema(plain,361)) as {schemaVersion:number;pawns:(Pawn&Record<string,unknown>)[]};
+  const old=JSON.parse(raw) as {schemaVersion:number;pawns:(Pawn&Record<string,unknown>)[]};
   expect(old.schemaVersion).toBe(361);
+  const migrated=deserializeWorld(raw);
+  expect(serializeWorld(migrated)).toBe(serializeWorld(numberOnlyWorld(old)));
   const refused=(edit:(r:typeof old)=>void)=>{const r=structuredClone(old);edit(r);expect(()=>deserializeWorld(JSON.stringify(r))).toThrow();};
   refused(r=>{r.pawns[0]!.traits=['undergrounder'];});
   refused(r=>{r.pawns[0]!.traits=['tortured-artist'];});
   refused(r=>{r.pawns[0]!.traits=['wimp'];r.pawns[0]!.health={tick:0,nextInjuryId:1,injuries:[],missing:[],bloodLoss:0,wimp362:true};});
   refused(r=>{r.pawns[0]!.traits=['brawler'];r.pawns[0]!.indoors362=.5;});
   // A migrated colony gains nothing: no new trait, no need, no marker.
-  const migrated=deserializeWorld(asOldSchema(plain,361));
   for(const p of migrated.pawns){expect(p.traits?.some(id=>TRAITS[id].since===362)??false).toBe(false);expect(p.indoors362).toBeUndefined();expect(p.health?.wimp362).toBeUndefined();expect(indoorsLevel362(p)).toBe(1);}
   stepWorld(migrated,30);expect(validateWorld(migrated)).toEqual([]);
   // A 362 save with the new content loses it when relabelled 361.
-  const p0=current.pawns[0]!;p0.traits=['undergrounder'];delete p0.outdoors359;p0.indoors362=f(.5);expect(validateWorld(current)).toEqual([]);
-  const back=JSON.parse(asOldSchema(serializeWorld(current),361)) as {pawns:Record<string,unknown>[]};
+  const next={...structuredClone(old),schemaVersion:362};
+  const p0=next.pawns[0]!;p0.traits=['undergrounder'];delete p0.outdoors359;p0.indoors362=f(.5);
+  expect(deserializeWorld(JSON.stringify(next)).pawns[0]).toMatchObject({traits:['undergrounder'],indoors362:f(.5)});
+  const back=JSON.parse(asOldSchema(JSON.stringify(next),361)) as {pawns:Record<string,unknown>[]};
   expect(back.pawns.some(p=>'indoors362'in p)).toBe(false);
   expect(()=>deserializeWorld(JSON.stringify(back))).not.toThrow();
 });

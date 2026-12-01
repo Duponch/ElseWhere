@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types';
 import {expect,test}from'vitest';
 import * as THREE from'three/webgpu';
 import {deconstructionCamp}from'./scenarios/deconstruction.ts';
@@ -12,7 +13,7 @@ import type {Pawn,World}from'../src/sim/types';
 
 function streams(layer:PawnLayer){const g=layer.feedbackSource!;return {g,from:g.getAttribute('aFrom') as THREE.InstancedBufferAttribute,to:g.getAttribute('aTo') as THREE.InstancedBufferAttribute,travel:g.getAttribute('aTravel') as THREE.InstancedBufferAttribute};}
 function scene(){
- const world=deconstructionCamp(1,32),pawn=world.pawns[0]!;expect(Number(world.schemaVersion)).toBe(297);expect(world.phaseCore297).toBe(0);
+ const world=deconstructionCamp(1,32),pawn=world.pawns[0]!;expect(Number(world.schemaVersion)).toBe(SCHEMA_VERSION);expect(world.phaseCore297).toBe(0);
  Object.assign(pawn,{x:10,z:10,hunger:70,rest:80,needCooldown:20});pawn.schedule.fill('anything');pawn.recreation.level=100;
  for(const key of Object.keys(pawn.priorities) as(keyof Pawn['priorities'])[])pawn.priorities[key]=0;
  if(world.wildlife)world.wildlife.animals=[];expect(validateWorld(world)).toEqual([]);

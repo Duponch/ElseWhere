@@ -118,9 +118,9 @@ test('real path movement uses Jog and actual origin air, retaining Goto through 
  expect(first.from).toEqual({x:12,z:12});expect(first.to).toEqual({x:13,z:12});expect(first.end).toBeGreaterThan(w.tick);
  expect(result.reader.atAnimal(a)).toBe(70);expect(a.path).toEqual([target]);
  walker.path=[{...first.to}];const nav=animalNavigation(baseline,false,true);expect(moveAnimal(baseline,walker,nav.step,animalBody(walker).capacities.moving,nav.geometry)).toBe(true);
- // Native Walk=30/MoveSpeed and Jog=6/MoveSpeed: same actor/capacities and
- // clear cardinal terrain give a factor5, not an extra refuge sprint.
- expect(walker.motion!.end-walker.motion!.start).toBeCloseTo((first.end-first.start)*5,10);
+ // Core Pawn_PathFollower pays the ordinary Jog cost; Walk doubles it with
+ // a minimum of 50 Core ticks. This is the same actor and cardinal cell.
+ expect(walker.motion!.end-walker.motion!.start).toBeCloseTo(Math.max(5,(first.end-first.start)*2),10);
  a.health!.heatstroke=1;w.thermal!.regions.at(-1)!.temperature=90;w.tick=Math.ceil(first.end);
  expect(run(w,a).handled).toBe(true);expect(a.animalThermalRefuge288).toBe(task);expect(task.startedAtCore).toBe(first.start*10);
  expect(a.motion!.to).toEqual(target);expect(a.path).toEqual([]);

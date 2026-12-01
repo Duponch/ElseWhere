@@ -105,11 +105,12 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   const cremation=isCremationRecipe(task.recipe),burningApparel=isDisposalRecipe(task.recipe);
   if(isDisposalRecipe(task.recipe)&&!disposalAvailable(task.recipe,world.schemaVersion)){context.release();return;}
   if((smelting||cremation||burningApparel)&&((pawn.motion?.end??0)>world.tick||(cremation||burningApparel)&&pawn.moveCooldown>0))return;
-  if((smelting||cremation||burningApparel)&&(pawn.stun||pawn.draft||pawn.state==='downed'||pawn.state==='dead'||pawnBody(pawn).capacities.manipulation<=0||(cremation||burningApparel)&&(medicalWorkRefusal(pawn)||(pawn.faction??'colony')!=='colony'||pawn.prisoner||pawn.visitor||pawn.raid||pawn.podRescue||pawn.burning||pawn.mental?.crisis||pawn.collapsePending||workPriority(pawn,taskWork(task,world))===0))){context.release();return;}
+  if((smelting||cremation||burningApparel)&&(pawn.stun||pawn.draft||pawn.state==='downed'||pawn.state==='dead'||pawnBody(pawn).capacities.manipulation<=0||(cremation||burningApparel)&&(medicalWorkRefusal(pawn)||(pawn.faction??'colony')!=='colony'||pawn.prisoner||pawn.visitor||pawn.raid||pawn.podRescue||pawn.burning||pawn.mental?.crisis||pawn.collapsePending||workPriority(pawn,taskWork(task,structureById(world,task.stationId)))===0))){context.release();return;}
   if(task.phase==='interrupted'){context.release();return;}
   const station=structureById(world,task.stationId),bill=station?.bills?.find(b=>b.id===task.billId);
   if((smithing||patchleather||brewing||pemmican||kibble||medicine||coreDrug||biofuel||smelting||cremation||burningApparel)&&(!station||!bill||bill.recipe!==task.recipe||!stationAccepts(station,task.recipe!))){context.release();return;}
-  if(backgroundWorkRefusal(pawn,taskWork(task,world))||!station||!bill||bill.suspended||task.recipe==='cook-survival-meal'&&!stationAccepts(station,task.recipe)||!existingProductionAllowed(world,taskRecipe(task))||task.phase!=='output'&&!productionWorkerQualified(pawn,taskRecipe(task))||workPriority(pawn,taskWork(task,world))===0&&pawn.orders.active!=='cook'||(task.phase!=='output'&&(!foodStationUsable(station)||!productionStationUsable(station)))) {context.release();return;}
+  const work=taskWork(task,station);
+  if(backgroundWorkRefusal(pawn,work)||!station||!bill||bill.suspended||task.recipe==='cook-survival-meal'&&!stationAccepts(station,task.recipe)||!existingProductionAllowed(world,taskRecipe(task))||task.phase!=='output'&&!productionWorkerQualified(pawn,taskRecipe(task))||workPriority(pawn,work)===0&&pawn.orders.active!=='cook'||(task.phase!=='output'&&(!foodStationUsable(station)||!productionStationUsable(station)))) {context.release();return;}
   if(task.phase==='output'){if(!recipeHasProducts(taskRecipe(task))){context.release();return;}processProductionOutput(world,pawn,context,bill.destination);return;}
   const recipe=PRODUCTION_RECIPES[taskRecipe(task)];
   if(isShellRecipe401(task.recipe)&&!validShellIngredients401(task.recipe,task.ingredients)){context.release();return;}
@@ -197,7 +198,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   const art=isArtRecipe(task.recipe)?beginArtWork(world,pawn):null;
   if(isArtRecipe(task.recipe)&&!art){context.release();return;}
   if(art){total=artWorkTotal(art.artWork!.recipe,art.artWork!.material);task.progress=art.artWork!.progress;pawn.skills.artistic??={...artisticSkill(pawn)};if(task.progress<total)learnSkill(pawn.skills.artistic,1000,pawn);}
-  const culinary=taskWork(task,world)==='cook',mechanical=isMechSalvageRecipe(task.recipe);
+  const culinary=work==='cook',mechanical=isMechSalvageRecipe(task.recipe);
   if(task.progress<total){
     if(culinary||mechanical||medicine||coreDrug){if(!Number.isSafeInteger((task.workTicks??0)+1)||((task.workTicks??0)+1)>Math.floor(Number.MAX_SAFE_INTEGER/1000))return;task.workTicks=(task.workTicks??0)+1;}
     if(shell){pawn.skills.crafting??={...craftingSkill(pawn)};learnSkill(pawn.skills.crafting,1000,pawn);}

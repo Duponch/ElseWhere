@@ -6,6 +6,7 @@ import { newApparelState } from '../src/sim/apparel-rules.ts';
 import { refreshStock } from '../src/sim/materials.ts';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import { recruitmentUiFixture } from './scenarios/prison-camp.ts';
 import type { Pawn,World } from '../src/sim/types.ts';
 import { SCHEMA_VERSION } from '../src/sim/types.ts';
@@ -131,7 +132,7 @@ test('a release exports the same worn item only once at the real edge and surviv
   expect(validateWorld(w)).toEqual([]);
   expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),result=decoder.adopt(structuredClone(encoder.encode(w,0,6)));
-  expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+  expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
 });
 
 test('release departures require deposit provenance and reject duplicates or future values',()=>{

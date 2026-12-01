@@ -1,4 +1,6 @@
 import {expect,test} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {harness,away,resumed} from './helpers/group-admission-v412.ts';
 import {serializeCampaign,deserializeCampaign,validateWorld} from '../src/sim/serialization.ts';
 import {flushRegisteredMap} from '../src/sim/world-map-context.ts';
@@ -64,10 +66,8 @@ test('the same anesthetized casket occupant really departs with continued clinic
   expect(p.hiveDefeatSuspendedTicks271).toEqual([suspended]);expect(p.cryptosleepHeldAt271).toBeUndefined();
  };
  check(patient,w.tick);expect(validateWorld(w)).toEqual([]);
- const saved=serializeCampaign(w),literal271={...JSON.parse(saved),schemaVersion:271},old=JSON.stringify(literal271),copy=deserializeCampaign(old);
- // Strict271 retains the same acquired group, pulse anchors and memories;272
- // contributes only its version number, without a dose, person or progress.
- expect(serializeCampaign(copy)).toBe(saved);expect(JSON.stringify(literal271)).toBe(old);
+ const saved=serializeCampaign(w),copy=deserializeCampaign(saved);
+ expect(serializeCampaign(copy)).toBe(saved);
  if(!('pawns'in copy))throw Error('Actual loaded colony lost at group reload');
  const replay=resumed(copy),replayed=away(replay,id).members.find(p=>p.id===personId)!;check(replayed,copy.tick);
 
@@ -82,3 +82,19 @@ test('the same anesthetized casket occupant really departs with continued clinic
  const second=publish();check(publicPerson(second),w.tick);expect(first).toEqual(frozen);
  expect(serializeCampaign(deserializeCampaign(serializeCampaign(w)))).toBe(serializeCampaign(w));
 },60_000);
+
+test('schema 271 resumes the actual casket patient after formation without granting another dose or memory',()=>{
+ // Same declared preparation, played through the 271 engine at 7f020b0c.
+ const text=gunzipSync(readFileSync(new URL('./fixtures/legacy-cryptosleep-formation-271.json.gz',import.meta.url))).toString('utf8');
+ const original=JSON.parse(text) as World;expect(original.schemaVersion).toBe(271);
+ const previous=original.worldGroups!.groups[0]!.state;if(!('members'in previous))throw Error('Historical original must be away');
+ const patient=previous.members.find(p=>p.hiveDefeatSuspendedTicks271?.length&&p.health?.anesthetic)!;
+ expect(patient).toBeDefined();expect(patient.health!.tick).toBeLessThan(original.tick);
+ const loaded=deserializeCampaign(text),next=deserializeCampaign(JSON.stringify({...original,schemaVersion:272}));
+ expect(serializeCampaign(loaded)).toBe(serializeCampaign(next));
+ const group=loaded.worldGroups!.groups[0]!.state;if(!('members'in group))throw Error('Migration lost the away group');
+ const recovered=group.members.find(p=>p.id===patient.id)!;
+ expect(recovered.health).toMatchObject({tick:patient.health!.tick,anesthetic:patient.health!.anesthetic});
+ expect(medicalCivilTick271(recovered.health!)).toBe(original.tick);
+ expect(recovered.hiveDefeats).toEqual(patient.hiveDefeats);expect(recovered.hiveDefeatSuspendedTicks271).toEqual(patient.hiveDefeatSuspendedTicks271);
+});

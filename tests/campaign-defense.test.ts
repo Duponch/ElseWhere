@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { equipmentCamp } from './scenarios/equipment.ts';
+import { controlledInjury,medicalCamp } from './scenarios/health.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { survivorPlan } from './scenarios/survivor-player.ts';
 import { applyCommand,stepWorld } from '../src/sim/engine.ts';
@@ -17,10 +18,40 @@ import { crashlandedProfile } from '../src/sim/game-profile.ts';
 import { enableCassandraRaids } from '../src/sim/cassandra-raids.ts';
 import { adoptFluIncidents } from '../src/sim/flu-incidents.ts';
 import { newDoorState } from '../src/sim/door-rules.ts';
+import { exposeFoodPoisoningAtRecord } from '../src/sim/food-poisoning.ts';
+import { reconcilePawnHealth } from '../src/sim/health.ts';
+import { BLOOD_UNIT } from '../src/sim/injury-rules.ts';
+import { createMedicalRecord } from '../src/sim/injury-state.ts';
 import { violentWorkRefusal } from '../src/sim/colonist-backgrounds.ts';
 import { TICKS_PER_DAY } from '../src/sim/types.ts';
 import type { WildAnimal } from '../src/sim/wildlife-state.ts';
 import { crashlandedDecisions as productPilot } from './scenarios/crashlanded-player.ts';
+
+test('campaign defence leaves the doctor on a confirmed field treatment and demobilizes only the available colonist',()=>{
+  const world=medicalCamp(4),[doctor,patient,ill,available]=world.pawns;
+  doctor!.background={childhood:'quiet-child',adulthood:'medic'};
+  doctor!.skills.medicine={level:8,xp:0,dailyXp:0,passion:0};
+  controlledInjury(world,patient!,'left-arm',5000,'cut');
+  patient!.health!.bloodLoss=BLOOD_UNIT*.61;reconcilePawnHealth(world,patient!);
+  assert.equal(patient!.state,'downed');
+  assert.equal(applyCommand(world,{type:'draft',pawnIds:[doctor!.id,ill!.id,available!.id],enabled:true}).ok,true);
+  assert.equal(applyCommand(world,{type:'order-drafted-tend',pawnId:doctor!.id,patientId:patient!.id,queue:false}).ok,true);
+  for(let i=0;i<200&&doctor!.tend?.phase!=='tend';i++)stepWorld(world);
+  const treatment=doctor!.tend;assert.equal(treatment?.phase,'tend');
+
+  const health=ill!.health??=createMedicalRecord(world.tick);
+  health.foodPoisoning=exposeFoodPoisoningAtRecord(health,'unknown','simple-meal',world.tick);
+  health.foodPoisoning.vomit={remainingCore:455,cell:{x:ill!.x,z:ill!.z}};
+  assert.deepEqual(validateWorld(world),[]);
+  assert.equal(applyCommand(world,{type:'draft',pawnIds:[ill!.id],enabled:false}).ok,false);
+  const decisions=productPilot(world);
+  assert.deepEqual(decisions.map(d=>d.command),[{type:'draft',pawnIds:[available!.id],enabled:false}]);
+  assert.equal(applyCommand(world,decisions[0]!.command).ok,true);
+  assert.equal(doctor!.tend,treatment);assert.ok(doctor!.draft);assert.ok(ill!.draft);
+  for(let i=0;i<200&&!patient!.health!.injuries.some(injury=>injury.tended);i++)stepWorld(world);
+  assert.equal(patient!.health!.injuries.filter(injury=>injury.tended).length,1);
+  assert.deepEqual(validateWorld(world),[]);
+});
 
 /** Same contact boundary as the failed campaign checkpoint:
  * 128,127 -> 129,128 contact, translated onto a bounded existing test camp.

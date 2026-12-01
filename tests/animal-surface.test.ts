@@ -6,6 +6,9 @@ import { WildlifeLayer } from '../src/render/WildlifeLayer';
 import { adultAgeTicks } from '../src/sim/animal-life';
 import type { AnimalSpeciesId } from '../src/sim/animal-species';
 import { animalCombatCamp } from './scenarios/animal-combat';
+import {actorFragmentTextureReader} from './helpers/actor-pigment-bindings';
+import {GraphicsStyleContext,withGraphicsStyle} from '../src/render/graphics-style';
+import {settlePreparedStrokes} from './fixtures/settle-prepared-strokes';
 
 const species:AnimalSpeciesId[]=['hare','snow-hare','deer','muffalo','gazelle','dromedary'];
 const key=(x:number,y:number,z:number):string=>[x,y,z].map(value=>value.toFixed(5)).join(':');
@@ -57,7 +60,7 @@ test('living rest keeps the complete animal volume on the ground for every speci
     ...structuredClone(base),id:900+index,species:kind,ageTicks:adultAgeTicks(kind),
     x:5+index*3,z:8,state:'idle',motion:undefined,path:[],
   }));
-  const layer=new WildlifeLayer();
+  const context=new GraphicsStyleContext(),layer=withGraphicsStyle(context,()=>new WildlifeLayer());
   try{
     const meshes=new Map(species.map(kind=>[kind,layer.mesh.children.find(child=>child.name===`Wild ${kind} — GPU rig`) as THREE.Mesh]));
     const geometryBySpecies=new Map(species.map(kind=>[kind,meshes.get(kind)!.geometry]));
@@ -87,27 +90,30 @@ test('living rest keeps the complete animal volume on the ground for every speci
         expect(geometry.getAttribute('normal')).toBe(surface.normal);
         expect(Array.from(surface.uv.array)).toEqual(surface.coordinates);
         expect(Array.from(surface.normal.array)).toEqual(surface.normals);
-        expect(encoded.getZ(0)).toBe(posture==='dead'?2:posture==='sleeping'||posture==='downed'?1:0);
+        expect(encoded.getZ(0)).toBe(posture==='dead'?2:posture==='downed'?1.25:posture==='sleeping'?1:0);
         expect(encoded.getX(0)).toBe(posture==='moving'?1:0);
         if(posture==='sleeping'||posture==='downed'||posture==='dead'){
           // A quarter turn transfers the full bind-space width to height and
           // the full upright height to horizontal reach, without squeezing.
           expect(result.height).toBeCloseTo((bounds.max.x-bounds.min.x+.025)*scale,4);
-          const bodyCenter=animalParts(animal.species)[0]!.center[1];
+          const bodyCenter=geometry.userData.origamiBodyCenter??animalParts(animal.species)[0]!.center[1];
+          expect(bodyCenter).toBeGreaterThan(bounds.min.y);expect(bodyCenter).toBeLessThan(bounds.max.y);
           expect(result.radius).toBeCloseTo((Math.max(Math.abs(bodyCenter-bounds.min.y),Math.abs(bodyCenter-bounds.max.y),Math.abs(bounds.min.z),Math.abs(bounds.max.z))+.1)*scale,4);
         }else expect(result.height).toBeCloseTo(bounds.max.y*scale,4);
       }
     }
     const painted=species.map(kind=>meshes.get(kind)!.material);
-    const coatMaps=new Set<THREE.Texture>();
-    for(const material of painted){
-      let samples=0;
-      (material as THREE.MeshStandardNodeMaterial).colorNode!.traverse(node=>{
-        if('isTextureNode' in node && node.isTextureNode){samples++;coatMaps.add((node as unknown as {value:THREE.Texture}).value);}
-      });
-      expect(samples).toBe(1);
+    settlePreparedStrokes(context);
+    const readTextures=actorFragmentTextureReader();
+    const sources=layer.bodySurfaceBakeSources();
+    expect(sources.map(source=>source.species).sort()).toEqual([...species].sort());
+    expect(new Set(sources.map(source=>source.pastelTexture)).size).toBe(3);
+    for(const source of sources){
+      expect(source.geometry).toBe(meshes.get(source.species as AnimalSpeciesId)!.geometry);
+      expect(source.sourceMaterial.uuid).toBe(layer.sharedSurfaceStatus().species.find(rig=>rig.species===source.species)?.material);
+      const mesh=meshes.get(source.species as AnimalSpeciesId)!;
+      expect(readTextures(mesh,mesh.material as THREE.Material).filter(texture=>texture===source.pastelTexture)).toHaveLength(1);
     }
-    expect(coatMaps.size).toBe(3);
     layer.setTexturesEnabled(false);
     for(const mesh of meshes.values()){
       const material=mesh.material as THREE.MeshStandardNodeMaterial;
@@ -115,7 +121,11 @@ test('living rest keeps the complete animal volume on the ground for every speci
       let samples=0;material.colorNode!.traverse(node=>{if('isTextureNode' in node && node.isTextureNode)samples++;});
       expect(samples).toBe(0);
     }
+    for(const source of sources){
+      const mesh=meshes.get(source.species as AnimalSpeciesId)!;
+      expect(readTextures(mesh,mesh.material as THREE.Material)).not.toContain(source.pastelTexture);
+    }
     layer.setTexturesEnabled(true);
     species.forEach((kind,i)=>expect(meshes.get(kind)!.material).toBe(painted[i]));
-  }finally{layer.dispose();}
+  }finally{layer.dispose();context.dispose();}
 });

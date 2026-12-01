@@ -7,6 +7,7 @@ import {readAnimalTraining282,trainingRefusal282,setAnimalTrainingWanted282,next
   ANIMAL_TRAINING_FINAL_CORE_282,ANIMAL_HAUL_CHECK_CORE_282,ANIMAL_HAUL_CHANCE_282,
   type AnimalTrainingSkill282} from '../src/sim/animal-training-282.ts';
 import {validateWorld} from '../src/sim/serialization.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {validStartingPetHeader256} from '../src/sim/starting-pet-state-256.ts';
 import {animalBodySize} from '../src/sim/animal-life.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
@@ -69,8 +70,8 @@ test('readers and an unchanged unchecked request do not adopt a tracker or mutat
   expect(JSON.stringify(f.world)).toBe(before);expect(f.world.wildlife!.animals[0]).toBe(original);
 });
 
-test('schema281 and future283 refuse the new intent before adoption without changing the original or streams',()=>{
-  for(const version of [281,283]){
+test('schema 281 and an unsupported future version refuse the intent without changing the original or streams',()=>{
+  for(const version of [281,SCHEMA_VERSION+1]){
     const f=animalHaulingCamp459(),header:{schemaVersion:number}=f.world;header.schemaVersion=version;
     const before=JSON.stringify(f.world);
     expect(setAnimalTrainingWanted282(f.world,f.animal.id,'haul',true).ok).toBe(false);

@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {expect,test} from 'vitest';
@@ -35,12 +36,12 @@ test('public V419 Les Éclaircies migrates through the real297 API and preserves
  const text=bytes.toString('utf8');expect(text.startsWith('{"schemaVersion":263,')).toBe(true);
  // No generated/quiet substitute, actor preparation, command, RNG, clock,
  // budget or route assignment. The historical source is admitted unchanged.
- const w=deserializeWorld(text);expect(w.schemaVersion).toBe(297);expect(w.tick).toBe(1730);expect(w.phaseCore297).toBe(0);expect(w.rng).toBe(1799634800);expect(w.nextId).toBe(37953);
+ const w=deserializeWorld(text);expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(w.tick).toBe(1730);expect(w.phaseCore297).toBe(0);expect(w.rng).toBe(1799634800);expect(w.nextId).toBe(37953);
  expect([w.width,w.height]).toEqual([250,250]);expect(w.pawns.map(p=>p.id)).toEqual([8,9,7]);expect(w.worldMaps!.rootMapId).toBe(0);expect(registeredMaps(w)).toHaveLength(1);expect(w.worldPawns).toBeDefined();expect(w.worldPawns!.owners).toHaveLength(5);expect(validateWorld(w)).toEqual([]);
  const start=effectiveCore297(w);expect(start).toBe(17300);budgetFacts(w);
  let firstMacros=0;for(let n=1;n<=7;n++)firstMacros+=one(w,start+n);
  expect(firstMacros).toBe(0);expect(w.tick).toBe(1730);expect(w.phaseCore297).toBe(7);expect(effectiveCore297(w)).toBe(17307);
- expect(w.worldPawns!.atCore).toBe(17300);expect(worldPawnsPhysicalCore297(w.worldPawns!,297)).toBe(17307);expect(validateWorld(w)).toEqual([]);
+ expect(w.worldPawns!.atCore).toBe(17300);expect(worldPawnsPhysicalCore297(w.worldPawns!,w.schemaVersion)).toBe(17307);expect(validateWorld(w)).toEqual([]);
  const beforeRead=physicalFacts(w),checkpoint=serializeWorld(w);expect(physicalFacts(w)).toEqual(beforeRead);
  const loaded=deserializeWorld(checkpoint);expect(loaded.phaseCore297).toBe(7);expect(effectiveCore297(loaded)).toBe(17307);expect(physicalFacts(loaded)).toEqual(beforeRead);expect(validateWorld(loaded)).toEqual([]);
  wholeEqual(serializeWorld(loaded),checkpoint,'phase7 full World roundtrip');wholeEqual(JSON.stringify(loaded.worldPawns),JSON.stringify(w.worldPawns),'phase7 RootWorldPawns exact');
@@ -53,7 +54,7 @@ test('public V419 Les Éclaircies migrates through the real297 API and preserves
  }
  expect([firstMacros,liveMacros,reloadMacros]).toEqual([0,3,3]);
  expect(w.tick).toBe(1733);expect(loaded.tick).toBe(1733);expect(w.phaseCore297).toBe(0);expect(loaded.phaseCore297).toBe(0);expect(effectiveCore297(w)-start).toBe(30);expect(effectiveCore297(loaded)-start).toBe(30);
- expect(w.worldPawns!.atCore).toBe(17330);expect(worldPawnsPhysicalCore297(w.worldPawns!,297)).toBe(17330);
+ expect(w.worldPawns!.atCore).toBe(17330);expect(worldPawnsPhysicalCore297(w.worldPawns!,w.schemaVersion)).toBe(17330);
  expect(validateWorld(w)).toEqual([]);expect(validateWorld(loaded)).toEqual([]);expect(loaded.rng).toBe(w.rng);
  wholeEqual(JSON.stringify(loaded.worldPawns),JSON.stringify(w.worldPawns),'continued RootWorldPawns exact');wholeEqual(serializeWorld(loaded),serializeWorld(w),'continued entire World exact');
  const after=readFileSync(PATH);expect(after.equals(bytes)).toBe(true);expect(hash(after)).toBe(PIN);

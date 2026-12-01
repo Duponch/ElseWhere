@@ -1,15 +1,13 @@
-import {isHatItem353} from '../src/sim/apparel-definitions';
-import {isDevilstrandApparel358} from '../src/sim/devilstrand-358.ts';
 import {expect,test} from 'vitest';
 import {Color} from 'three/webgpu';
 import {createWorld} from '../src/sim/engine';
 import {APPAREL,newApparelState} from '../src/sim/apparel-rules';
 import {SMITHING_APPAREL_ITEMS267,ARMOR_STUFFS267} from '../src/sim/smithing-apparel-267';
 import {appearanceOf} from '../src/sim/pawn-appearance';
-import {apparelAppearance,APPAREL_CARGO,SIMPLE_HELMET_ITEMS267} from '../src/render/character-apparel';
+import {apparelAppearance,SIMPLE_HELMET_ITEMS267} from '../src/render/character-apparel';
 import {pawnGeometry,PLATE_ARMOR_DYE,SIMPLE_HELMET_DYE,FLAK_HELMET_DYE,RECON_ARMOR_DYE,TUQUE_DYE} from '../src/render/pawn-geometry';
 import {PawnLayer,packPawnPigment} from '../src/render/PawnLayer';
-import {itemCargoKind} from '../src/render/item-presentation';
+import {ITEM_VISUAL_IDS,itemCargoKind} from '../src/render/item-presentation';
 import {readHumanPartUnion} from '../src/render/origami/actor-part-union';
 import {portraitDataUrl} from '../src/ui/pawn-portrait';
 import type {MaterialPile} from '../src/sim/types';
@@ -42,22 +40,28 @@ test('all eleven worn armor variants keep material pigment and distinct original
  for(const item of SMITHING_APPAREL_ITEMS267){const look=apparelAppearance([piece(10,1,item)]);
   if(item.endsWith('-plate-armor'))expect(look).toMatchObject({plateArmor:true,silhouette:6,color:APPAREL[item].color,vest:false,helmet:false});
   else expect(look).toMatchObject({simpleHelmet:true,helmet:true,reconHelmet:false,tuque:0,simpleHelmetColor:APPAREL[item].color,simpleHelmetMaterial:SIMPLE_HELMET_ITEMS267.indexOf(item as typeof SIMPLE_HELMET_ITEMS267[number])+1});
-  expect(APPAREL_CARGO[item]).toBe(itemCargoKind(item));expect(APPAREL_CARGO[item]).toBeGreaterThanOrEqual(200);
+  expect(itemCargoKind(item)).toBeGreaterThanOrEqual(200);
  }
- expect(APPAREL_CARGO['flak-helmet']).toBe(59);expect(APPAREL_CARGO['recon-helmet']).toBe(72);expect(APPAREL_CARGO['recon-armor']).toBe(81);expect(APPAREL_CARGO['cloth-tuque']).toBe(82);expect(APPAREL_CARGO['muffalo-wool-tuque']).toBe(83);
- const distinct=Object.entries(APPAREL_CARGO).filter(([item])=>!isHatItem353(item)&&!isDevilstrandApparel358(item));expect(new Set(distinct.map(([,kind])=>kind)).size).toBe(distinct.length); // 353 hats carry the cloth tuque's model, 358 devilstrand garments the cloth garment's
+ const armorKinds=SMITHING_APPAREL_ITEMS267.map(itemCargoKind);
+ expect(new Set(armorKinds).size).toBe(armorKinds.length);
+ const originalEquipment=['flak-helmet','recon-helmet','recon-armor','cloth-tuque','muffalo-wool-tuque'] as const;
+ expect(new Set(originalEquipment.map(itemCargoKind)).size).toBe(originalEquipment.length);
+ // The live cargo catalogue collapses only its declared model aliases.
+ const residents=new Set(ITEM_VISUAL_IDS.map(itemCargoKind));
+ expect(residents.size).toBe(ITEM_VISUAL_IDS.length);
+ for(const item of Object.keys(APPAREL) as ApparelItem[])expect(residents.has(itemCargoKind(item)),item).toBe(true);
 });
 
 test('plate limbs and open simple helmet share the existing rigid bones, finite normals and index buffer',()=>{
  const g=pawnGeometry(true);try{const pos=g.getAttribute('position'),normal=g.getAttribute('normal'),dye=g.getAttribute('dye'),bone=g.getAttribute('boneId'),pivot=g.getAttribute('bindPivot');
-  expect(pos.count).toBe(3720);expect(normal.count).toBe(pos.count);expect(pivot.count).toBe(pos.count);
+  expect(pos.count).toBe(6540);expect(normal.count).toBe(pos.count);expect(pivot.count).toBe(pos.count);
   const plates=new Set<number>();let plateCount=0,helmetCount=0,flak=0,recon=0,tuque=0;
   for(let i=0;i<pos.count;i++){for(const v of [pos.getX(i),pos.getY(i),pos.getZ(i),normal.getX(i),normal.getY(i),normal.getZ(i)])expect(Number.isFinite(v)).toBe(true);
    if(dye.getX(i)===PLATE_ARMOR_DYE){plateCount++;plates.add(bone.getX(i));}
    if(dye.getX(i)===SIMPLE_HELMET_DYE){helmetCount++;expect(bone.getX(i)).toBe(1);expect(pivot.getY(i)).toBeCloseTo(1.04,6);expect(pos.getY(i)).toBeGreaterThan(1.28);}
    if(dye.getX(i)===FLAK_HELMET_DYE)flak++;if(dye.getX(i)===RECON_ARMOR_DYE)recon++;if(dye.getX(i)===TUQUE_DYE)tuque++;
   }
-  expect(plateCount).toBe(408);expect(helmetCount).toBe(122);expect([...plates].sort()).toEqual([0,2,3,4,5,6,7]);expect(flak).toBeGreaterThan(60);expect(recon).toBeGreaterThan(100);expect(tuque).toBe(58);
+  expect(plateCount).toBe(420);expect(helmetCount).toBe(72);expect([...plates].sort()).toEqual([0,2,3,4,5,6,7]);expect(flak).toBeGreaterThan(60);expect(recon).toBeGreaterThan(100);expect(tuque).toBe(72);
   expect(g.index).not.toBeNull();for(const i of g.index!.array)expect(i).toBeLessThan(pos.count);
  }finally{g.dispose();}
 });
@@ -75,10 +79,10 @@ test('confirmed actor projection keeps silhouette and headgear codes with the re
  }finally{layer.dispose();}
 });
 
-test('old colonies retain3190vertices and first worn armor extends once without replacing shared trajectories or materials',()=>{
+test('an unarmored colony retains its common mesh and first worn armor extends it once without replacing shared trajectories or materials',()=>{
  const w=createWorld(443,32,32),pawn=w.pawns[0]!;w.pawns=[pawn];w.piles=[];const layer=new PawnLayer();let retiredDisposals=0;
  try{
-  layer.update(w,1,true);const previous=layer.feedbackSource!;expect(previous.getAttribute('position').count).toBe(3190);previous.addEventListener('dispose',()=>retiredDisposals++);
+  layer.update(w,1,true);const previous=layer.feedbackSource!;expect(previous.getAttribute('position').count).toBe(4096);previous.addEventListener('dispose',()=>retiredDisposals++);
   const actor=layer.group.children.find(node=>node.name==='Colonists — procedural eight-bone GPU rig')!;
   const material=(actor as import('three/webgpu').Mesh).material,count=layer.group.children.length;
   const shared=['aFrom','aTo','aMotion','aCargo','aTravel','aEquipment','aSkin','aShape','aFire'];
@@ -86,7 +90,7 @@ test('old colonies retain3190vertices and first worn armor extends once without 
   // Ground/inventory armor does not expand a worn-person model.
   const plate=piece(w.nextId++,pawn.id,'wood-plate-armor');plate.owner={type:'ground',x:pawn.x,z:pawn.z};w.piles=[plate];layer.update(w,1,false);expect(layer.feedbackSource).toBe(previous);
   plate.owner={type:'apparel',pawnId:pawn.id};layer.update(w,1,false);const extended=layer.feedbackSource!;
-  expect(extended).not.toBe(previous);expect(extended.getAttribute('position').count).toBe(3720);expect(extended.instanceCount).toBe(1);expect(retiredDisposals).toBe(0);
+  expect(extended).not.toBe(previous);expect(extended.getAttribute('position').count).toBe(4466);expect(extended.instanceCount).toBe(1);expect(retiredDisposals).toBe(0);
   for(const name of shared)expect(extended.getAttribute(name),name).toBe(attributes.get(name));
   expect(layer.group.children).toHaveLength(count);expect((actor as import('three/webgpu').Mesh).material).toBe(material);
   w.piles=[];layer.update(w,1,false);layer.update(w,1,true);expect(layer.feedbackSource).toBe(extended);expect(retiredDisposals).toBe(0);

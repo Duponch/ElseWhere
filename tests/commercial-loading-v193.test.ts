@@ -1,6 +1,7 @@
 import { expect,test } from 'vitest';
 import { applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index.ts';
 import { previewCommercialLoading } from '../src/sim/commercial-loading.ts';
+import { carryStackLimit379 } from '../src/sim/carry-quantity-379.ts';
 import { addMaterial,reservedSource,reservedSourcesByPile } from '../src/sim/materials.ts';
 import { commercialCamp,commercialItemTotal } from './helpers/commercial-v193.ts';
 import type { World } from '../src/sim/types.ts';
@@ -70,7 +71,8 @@ test('real automatic hauling cannot acquire commercial reserved silver but may c
   expect(applyCommand(w,{type:'commercial-start',pawnId,foodPileId:foodId,quantity:2,silver:600}).ok).toBe(true);
   expect(applyCommand(w,{type:'priority',pawnId:hauler.id,work:'haul',value:1}).ok).toBe(true);
   until(w,()=>!!hauler.haul,100);
-  expect(hauler.haul?.sourcePileId).toBe(silverIds[1]);expect(hauler.haul?.quantity).toBe(10);
+  expect(hauler.haul?.sourcePileId).toBe(silverIds[1]);
+  expect(hauler.haul?.quantity).toBe(Math.min(700-600,carryStackLimit379(w,hauler,'silver')));
   expect(validateWorld(w)).toEqual([]);
   const resumed=deserializeWorld(serializeWorld(w));stepWorld(w,20);stepWorld(resumed,20);expect(serializeWorld(resumed)).toBe(serializeWorld(w));
   until(w,()=>w.commercialTrip?.phase==='outbound');

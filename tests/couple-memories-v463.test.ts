@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest';
 import {addCoupleMemory285,expireCoupleMemories285,coupleMoodThoughts285,coupleOpinionOffset285,validCoupleMemories285,validCoupleMemoryField285,
  COUPLE_MEMORY_DURATION_285 as D,COUPLE_MEMORY_LIMIT_285,type CoupleMemoryHolder285} from '../src/sim/couple-memories-285.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 
 const people={get:(id:number)=>({name:id===2||id===3?'Même nom':`Personne ${id}`})};
 
@@ -83,11 +84,11 @@ test('invalid acquisition cannot purge existing memories or install a benefit du
  expect(()=>addCoupleMemory285(holder,2,2*D)).toThrow();expect(JSON.stringify(holder)).toBe(held);
 });
 
-test('shape admits only285 presence, exact data fields, bounded corrected clocks and at mostten memories',()=>{
+test('shape admits presence from 285 in supported schemas, exact data fields, bounded corrected clocks and at mostten memories',()=>{
  const value=[{otherId:2,at:100,suspendedTicks:100}];
- expect(validCoupleMemories285(value,285,1000)).toBe(true);
- expect(validCoupleMemories285(value,284,1000)).toBe(false);expect(validCoupleMemories285(value,286,1000)).toBe(false);
- expect(validCoupleMemories285(undefined,284,1000)).toBe(true);expect(validCoupleMemories285(undefined,286,1000)).toBe(false);
+ for(const version of [285,286,SCHEMA_VERSION])expect(validCoupleMemories285(value,version,1000)).toBe(true);
+ expect(validCoupleMemories285(value,284,1000)).toBe(false);expect(validCoupleMemories285(value,SCHEMA_VERSION+1,1000)).toBe(false);
+ expect(validCoupleMemories285(undefined,284,1000)).toBe(true);expect(validCoupleMemories285(undefined,SCHEMA_VERSION+1,1000)).toBe(false);
  for(const bad of [[],Array.from({length:11},()=>({otherId:2,at:100})),[{otherId:0,at:100}],[{otherId:2,at:1001}],[{otherId:2,at:100,suspendedTicks:0}],[{otherId:2,at:100,suspendedTicks:901}],[{otherId:2,at:100,offset:8}]])
   expect(validCoupleMemories285(bad,285,1000)).toBe(false);
  expect(validCoupleMemories285([{otherId:2,at:0}],285,D)).toBe(false);

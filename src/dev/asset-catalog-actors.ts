@@ -154,8 +154,8 @@ function animalSection(context:GraphicsStyleContext,dead:boolean):{section:Catal
       :'Modèle de la nouvelle scène de référence. Peinture et contours harmonisés ; yeux, attaches et détails corrigés.';
     items.push(item(`${dead?'corpse':'animal'}:${rig.species}`,`${dead?'Reste · ':''}${ANIMAL_SPECIES[rig.species].label}`,status,bounds.translate(new THREE.Vector3(x,0,z)),note));
   }
-  layer.mesh.name=dead?'Restes animaux':'Faune — 53 espèces existantes';
-  return {section:{id:dead?'animal-corpses':'animals',label:layer.mesh.name,group:layer.mesh,items,note:'53 espèces adultes communes aux textures Pastel et Gouache : onze identités précédentes conservées, 35 nouveaux modèles de référence et sept adaptations explicites.'},dispose:()=>layer.dispose()};
+  layer.mesh.name=dead?'Restes animaux':'Faune';
+  return {section:{id:dead?'animal-corpses':'animals',label:layer.mesh.name,group:layer.mesh,items,note:'Modèles adultes communs aux textures Pastel et Gouache.'},dispose:()=>layer.dispose()};
 }
 
 /** The three source mechanical recipes are deliberately retained in both

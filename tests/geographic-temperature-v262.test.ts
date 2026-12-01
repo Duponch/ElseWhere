@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {irregularTemperatureOffset262,irregularTemperatureSeed262,IRREGULAR_TEMPERATURE_FREQUENCY_262,validIrregularClimateMarker262} from '../src/sim/geographic-irregular-temperature-262';
 import {createWorldPerlin} from '../src/sim/world-coherent-noise';
@@ -19,9 +20,9 @@ test('historical revision4 stays literal while the same new marked map uses its 
  const next={...w,climate:{...climate,irregular262:true as const}};expect(seasonalOutdoorTemperature(next)).toBe(geographicOutdoorTemperature262(definition,17,absolute));expect(next.climate.adoptedAt).toBe(137);expect(next.climate.calendarOrigin).toBe(climate.calendarOrigin);expect(Object.hasOwn(climate,'irregular262')).toBe(false);
 });
 
-test('only own enumerable true at262 is admitted; no retroactive marker, inherited field, getter or future schema',()=>{
- for(const version of [1,4,259,260,261,263])expect(validIrregularClimateMarker262({irregular262:true},version)).toBe(false);
- expect(validIrregularClimateMarker262({},261)).toBe(true);expect(validIrregularClimateMarker262({},262)).toBe(true);expect(validIrregularClimateMarker262({irregular262:true},262)).toBe(true);
+test('the climate marker starts in 262 and requires an own enumerable true in a supported schema',()=>{
+ for(const version of [1,4,259,260,261,SCHEMA_VERSION+1])expect(validIrregularClimateMarker262({irregular262:true},version)).toBe(false);
+ expect(validIrregularClimateMarker262({},261)).toBe(true);expect(validIrregularClimateMarker262({},262)).toBe(true);for(const version of [262,263,SCHEMA_VERSION])expect(validIrregularClimateMarker262({irregular262:true},version)).toBe(true);
  for(const marker of [false,undefined,null,1])expect(validIrregularClimateMarker262({irregular262:marker},262)).toBe(false);
  expect(validIrregularClimateMarker262(Object.create({irregular262:true}),262)).toBe(false);expect(validIrregularClimateMarker262(Object.defineProperty({},'irregular262',{value:true}),262)).toBe(false);
  let reads=0;const getter=Object.defineProperty({},'irregular262',{enumerable:true,get(){reads++;throw Error('Must not execute marker getter');}});expect(validIrregularClimateMarker262(getter,262)).toBe(false);expect(reads).toBe(0);

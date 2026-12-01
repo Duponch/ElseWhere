@@ -25,7 +25,7 @@ import {itemGeometry,itemCargoKind} from '../src/render/item-presentation.ts';
 import {portraitDataUrl} from '../src/ui/pawn-portrait.ts';
 import {appearanceOf} from '../src/sim/pawn-appearance.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
-import {asOldSchema} from './scenarios/old-schema.ts';
+import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
 import {SCHEMA_VERSION,type MaterialPile,type Structure,type World} from '../src/sim/types.ts';
 import type {ItemId} from '../src/sim/items.ts';
 
@@ -210,15 +210,19 @@ test('before schema 353 eggs, insect jelly and hats are refused; migration 352 -
   expect(productionResearchUnlocked({schemaVersion:352 as World['schemaVersion'],research:{project:null,points:CLOTHING_RESEARCH_COST,completedAt:0}},'cowboy-hat')).toBe(false);
   // Migration by number only: an old meal bill keeps refusing eggs until the player allows them.
   const fresh=kitchen('simple-meal'),current=serializeWorld(fresh.w);
-  const migrated=deserializeWorld(asOldSchema(current,352));
+  const old=JSON.parse(asOldSchema(current,352));
+  const oldStation=old.structures.find((s:Structure)=>s.id===fresh.station.id);
+  oldStation.bills=[{...newCookingBill(fresh.bill.id,'simple-meal',352),destination:'drop'}];
+  const migrated=deserializeWorld(JSON.stringify(old));
+  expect(migrated).toEqual(numberOnlyWorld(old));
   expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(migrated)).toEqual([]);
   const migratedBill=migrated.structures.find(s=>s.id===fresh.station.id)!.bills![0]!;
   expect(Object.keys(migratedBill.filters).some(i=>(COOKING_ANIMAL_PRODUCTS_353 as readonly string[]).includes(i))).toBe(false);
   addGroundMaterial(migrated,'food',3,{x:6,z:6},'duck-egg-unfertilized');refreshStock(migrated);
   expect(planCookingOrder(migrated,migrated.pawns[0]!,fresh.station.id).order).toBeUndefined();
-  const hats=tailor(),plain=serializeWorld(hats.w);
-  expect(serializeWorld(deserializeWorld(asOldSchema(plain,352)))).toBe(serializeWorld(deserializeWorld(asOldSchema(plain,352))));
-  const reloaded=deserializeWorld(asOldSchema(plain,352));
+  const hats=tailor(),plain=asOldSchema(serializeWorld(hats.w),352);
+  const reloaded=deserializeWorld(plain);
+  expect(reloaded).toEqual(numberOnlyWorld(JSON.parse(plain)));
   expect(reloaded.apparelPolicies!.some(policy=>policy.allowedItems.some(i=>(HAT_ITEMS353 as readonly string[]).includes(i)))).toBe(false);
 });
 

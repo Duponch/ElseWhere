@@ -22,7 +22,10 @@ describe('musique V165', () => {
     expect(chooseMusicTrack('day', [], MUSIC_TRACKS, false, () => 0)?.id).toBe('clairiere');
     expect(chooseMusicTrack('night', [], MUSIC_TRACKS, false, () => 0)?.id).toBe('atelier');
     expect(chooseMusicTrack('tension', ['alerte'], MUSIC_TRACKS, false, () => 0)?.id).toBe('veilleurs');
-    expect(MUSIC_TRACKS).toHaveLength(13);
+    expect(MUSIC_TRACKS).toHaveLength(19);
+    expect(new Set(MUSIC_TRACKS.map(track=>track.id)).size).toBe(19);
+    expect(new Set(MUSIC_TRACKS.map(track=>track.src)).size).toBe(19);
+    expect(MUSIC_TRACKS.filter(track=>track.winterOnly).map(track=>track.id)).toEqual(['hiver-des-vergers']);
     expect(MUSIC_TRACKS.every(track => track.src.startsWith('/assets/audio/music/'))).toBe(true);
   });
 

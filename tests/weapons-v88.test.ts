@@ -15,6 +15,7 @@ import { validateMedicalRecord } from '../src/sim/injury-validation';
 import { huntingWanted } from '../src/sim/hunting';
 import { pileMaxHp,pileFlammability } from '../src/sim/thing-damage-rules';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation';
 import { firingCamp } from './scenarios/shooting';
 
 test('rifle and plasteel material have distinct physical profiles; a knife cannot shoot or start hunting',()=>{
@@ -50,7 +51,7 @@ test('rifle aims beyond revolver range; its emitted profile survives stop/drop, 
   const resumed=deserializeWorld(serializeWorld(w)),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   for(let i=0;i<11;i++){
     stepWorld(w);stepWorld(resumed);expect(resumed).toEqual(w);expect(validateWorld(w)).toEqual([]);
-    const message=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(message.status).toBe('applied');if(message.status==='applied')expect(message.world).toEqual(w);
+    const message=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(message.status).toBe('applied');if(message.status==='applied')expect(message.world).toEqual(campaignPresentation(w));
     if(i<10)expect(w.projectiles).toBeUndefined();
   }
   const bullet=w.projectiles![0];expect(bullet).toMatchObject({weaponItem:'bolt-action-rifle',emittedAtCore:start+102,flight:{speedPerCoreTick:.7}});

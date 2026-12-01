@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {describe,it,expect} from 'vitest';
 import {indexShipParts276,readShipAssembly276,connectedShipParts276} from '../src/sim/ship-part-reader-276.ts';
 import {newShipCasketHolder277} from '../src/sim/ship-casket-state-277.ts';
@@ -34,7 +35,7 @@ describe('V453 connected spatial caskets',()=>{
    expect(validShipCasketHistoricalTransport277({schemaVersion:version,secondarySite:{structures:[{kind:'wall',shipCryptosleep277:false}]}},version)).toBe(false);
   }
   expect(validShipCasketHistoricalTransport277({structures:[]},276)).toBe(true);
-  expect(validShipCasketHistoricalTransport277({structures:[]},278)).toBe(false);
+  expect(validShipCasketHistoricalTransport277({structures:[]},278)).toBe(true);expect(validShipCasketHistoricalTransport277({structures:[]},SCHEMA_VERSION+1)).toBe(false);
  });
  it('fences a sparse public task update before migration without reading geographic payloads',()=>{
   const packet={world:{schemaVersion:276},pawns:{updates:[{id:1,shipCasketTask277:false}]}};

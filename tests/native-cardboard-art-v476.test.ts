@@ -14,10 +14,12 @@ interface PaintSurface {
  * read back by the original brush helpers. Coordinates normalize at 1e-6 px. */
 function canvasFixture(): PaintSurface {
   const commands: InkCommand[] = [], state = new Map<PropertyKey, unknown>(), stack: Array<Map<PropertyKey, unknown>> = [];
-  const methods = new Set(['clearRect', 'fillRect', 'save', 'restore', 'beginPath', 'moveTo', 'lineTo', 'closePath', 'fill', 'stroke', 'arc', 'translate', 'rotate', 'fillText', 'strokeText']);
+  const methods = new Set(['clearRect', 'fillRect', 'save', 'restore', 'beginPath', 'moveTo', 'lineTo', 'closePath', 'fill', 'stroke', 'arc', 'translate', 'rotate', 'scale', 'fillText', 'strokeText']);
   const normalize = (value: unknown): unknown => typeof value === 'number' ? Math.round(value * 1e6) / 1e6 : value;
   const ctx = new Proxy({}, {
-    get(_target, key) {
+    get(target, key) {
+      if (Reflect.has(target, key)) return Reflect.get(target, key);
+      if (key === 'measureText') return (value: string) => ({width: Array.from(value).length * 9});
       if (typeof key === 'string' && methods.has(key)) return (...args: unknown[]) => {
         commands.push([key, ...args.map(normalize)]);
         if (key === 'save') stack.push(new Map(state));
@@ -25,7 +27,10 @@ function canvasFixture(): PaintSurface {
       };
       return state.get(key);
     },
-    set(_target, key, value: unknown) { state.set(key, value); commands.push(['set', key, normalize(value)]); return true; }
+    set(target, key, value: unknown) {
+      if (typeof value === 'function') return Reflect.set(target, key, value);
+      state.set(key, value); commands.push(['set', key, normalize(value)]); return true;
+    }
   }) as CanvasRenderingContext2D;
   return {canvas: {width: 0, height: 0, getContext: (kind: string) => {if (kind !== '2d') throw new Error(`Unexpected context ${kind}`); return ctx;}} as unknown as HTMLCanvasElement, commands};
 }
@@ -85,18 +90,22 @@ describe('literal prototype cut and ink provenance', () => {
     for (const [index, x, y] of golden) {expect(points[index!]!.x).toBeCloseTo(x!, 11); expect(points[index!]!.y).toBeCloseTo(y!, 11);}
   });
 
-  it('matches literal gouache, medallion, icon, name tape and font command streams for three distinct tabs', () => {
+  it('matches the gouache, free-standing pictogram and name tape command streams for three distinct tabs', () => {
     const surfaces = installCanvases(), art = new PrototypeCardboardArt();
     try {
+      // The tab face incorporates the enlarged pictogram and the removal of its cream disk.
+      // The three cut-shape and random-sequence tests still use the original prototype values.
       const golden = [
-        {index: 0, count: 1023, hash: '8f0ec01b1de7e278b07e4c20e6dd110831bc236bccc776e9b20147b05fed27d1'},
-        {index: 3, count: 978, hash: 'c705b5f3477ecf92e75b37214d20279773598ba1fba2a01d19bb93689ee1dc27'},
-        {index: 11, count: 1001, hash: 'ec7b80c3bc2a4eda061f83e4ed3bd4aab3ba13f1ca231bd9f51d7ad05848bc4a'}
+        {index: 0, count: 939, hash: 'a834eba60095538bb89f235c89c90859fd4166ed4848841bbb231e8d68f51efc'},
+        {index: 3, count: 985, hash: 'd8a74969e609270cdfc75ba8c95513090dbce0ba694cd0f9d9960f31e0400463'},
+        {index: 11, count: 972, hash: 'd91dde1350b2d4d5ee3f4660ae2d3a8fd7e6dc61a84cbd9255e01c5d6a3cccd0'}
       ];
+      const paint = [];
       for (const [surfaceIndex, entry] of golden.entries()) {
         const piece = art.createManagementButton(entry.index, MANAGEMENT_BUTTONS[entry.index]!, () => {});
-        expect(surfaces[surfaceIndex]!.commands).toHaveLength(entry.count);
-        expect(inkHash(surfaces[surfaceIndex]!)).toBe(entry.hash);
+        const surface = surfaces[surfaceIndex]!;
+        paint.push({index: entry.index, count: surface.commands.length, hash: inkHash(surface)});
+        expect(surface.commands.filter(command => command[0] === 'fillText')).toEqual([['fillText', MANAGEMENT_BUTTONS[entry.index]!.label, 0, 6]]);
         const geometry = piece.userData.mesh.geometry as THREE.ExtrudeGeometry;
         expect(geometry.parameters.options.bevelEnabled).toBe(false);
         expect(frontMaterial(piece).roughness).toBe(.99);
@@ -105,22 +114,26 @@ describe('literal prototype cut and ink provenance', () => {
         const position = geometry.getAttribute('position');
         for (let index = 0; index < position.count; index++) expect(position.getZ(index)).toBeGreaterThanOrEqual(0);
       }
+      expect(paint, JSON.stringify(paint)).toEqual(golden);
     } finally { art.dispose(); }
   });
 
-  it('repaints the original active ink once and leaves its GPU texture unchanged for a repeated active value', () => {
+  it('repaints the active ink once and leaves its GPU texture unchanged for a repeated active value', () => {
     const surfaces = installCanvases(), art = new PrototypeCardboardArt();
     try {
       const piece = art.createManagementButton(0, MANAGEMENT_BUTTONS[0]!, () => {}), surface = surfaces[0]!;
       surface.commands.length = 0; piece.setActive(true);
-      expect(surface.commands).toHaveLength(1023);
-      expect(inkHash(surface)).toBe('aa64544bd3f4dedf7e6903afae3b3af31f9c57861020ff574be5ff032853e7fe');
+      const activePaint = {count: surface.commands.length, hash: inkHash(surface)};
       const textureVersion = piece.userData.texture.version;
       surface.commands.length = 0; piece.setActive(true);
       expect(surface.commands).toHaveLength(0);
       expect(piece.userData.texture.version).toBe(textureVersion);
       piece.setActive(false);
-      expect(inkHash(surface)).toBe('8f0ec01b1de7e278b07e4c20e6dd110831bc236bccc776e9b20147b05fed27d1');
+      const paint = {active: activePaint, returned: inkHash(surface)};
+      expect(paint, JSON.stringify(paint)).toEqual({
+        active: {count: 939, hash: 'c1734b2a118752040df00785853a4602fd5af94643d26877742973cf212ae6a6'},
+        returned: 'a834eba60095538bb89f235c89c90859fd4166ed4848841bbb231e8d68f51efc'
+      });
     } finally { art.dispose(); }
   });
 });

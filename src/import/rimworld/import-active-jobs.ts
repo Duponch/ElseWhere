@@ -233,7 +233,7 @@ function production(j:JobContext):Outcome {
  const {ctx,p,job,toil}=j,w=ctx.w,s=stationAt(ctx,text(job,'targetA')),billId=ctx.thingIds.get(text(job,'bill')??''),bill=s?.bills?.find(b=>b.id===billId);
  if(!s||!bill)return reject('Établi/facture exacts absents.');
  const recipe=bill.recipe;
- if(bill.suspended||!existingProductionAllowed(w,recipe)||!productionWorkerQualified(p,recipe)||!j.forced&&!workPriority(p,billWork(bill)))return reject('Facture suspendue, inaccessible, ou qualification/priorité incompatible.');
+ if(bill.suspended||!existingProductionAllowed(w,recipe)||!productionWorkerQualified(p,recipe)||!j.forced&&!workPriority(p,billWork(bill,s)))return reject('Facture suspendue, inaccessible, ou qualification/priorité incompatible.');
  if(toil!==4&&toil!==7&&toil!==14)return reject('Stade de facture autre que collecte ou travail.');
  const targetB=pileAt(ctx,text(job,'targetB')),resumingWork=toil===14;
  const workpiece=targetB&&(targetB.unfinished??targetB.artWork??targetB.smithingWork??targetB.gunWork??targetB.flakWork??targetB.prostheticWork273??targetB.componentWork);

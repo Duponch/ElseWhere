@@ -1,13 +1,15 @@
-import { describe,expect,test } from 'vitest';
+import { describe,expect,test,vi } from 'vitest';
 import { injurePawn } from '../src/sim/health';
 import { newDoorState } from '../src/sim/door-rules';
 import { createMedicalRecord } from '../src/sim/injury-state';
 import { medicalCamp } from './scenarios/health';
 import { fixtureBuilding } from './scenarios/deconstruction';
-import { stepWorld } from '../src/sim/engine';
+import { applyCommand,stepWorld } from '../src/sim/engine';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization';
-import { advanceSocial,canSocialize,exchangeSocial,goodSocialPosition } from '../src/sim/social';
+import * as socialRuntime from '../src/sim/social';
 import { addSocialMemory,deepTalkWeight,expireSocialMemories,memoryOffset,opinionOf,socialCompatibility,socialImpact,type SocialState } from '../src/sim/social-state';
+
+const {canSocialize,exchangeSocial,goodSocialPosition}=socialRuntime;
 
 describe('physical social interactions and directed memories',()=>{
   test('passive exchange changes each opinion by the other person’s impact, XP only for initiator, no mood or work interruption',()=>{
@@ -43,13 +45,45 @@ describe('physical social interactions and directed memories',()=>{
     p.state='dead';expireSocialMemories(p,120120);expect(s.memories).toEqual([]);
     expect(deepTalkWeight(-1.5)).toBe(0);expect(deepTalkWeight(.5)).toBe(.075);expect(deepTalkWeight(9)).toBe(.225);expect(socialCompatibility(42,1,2)).toBe(socialCompatibility(42,2,1));
   });
-  test('pending approaches persist without teleporting or rerolling the world RNG, wake resumes natural conversations and replay is exact',()=>{
-    const w=medicalCamp(2),[a,b]=w.pawns;b!.x=27;const rng=w.rng;
-    for(let i=0;i<2000&&!a!.social?.wants;i++){w.tick++;advanceSocial(w);}expect(a!.social?.wants).toBe(true);expect(a!.social?.memories).toEqual([]);expect(w.rng).toBe(rng);
-    const resumed=deserializeWorld(serializeWorld(w));b!.x=a!.x+1;resumed.pawns[1]!.x=b!.x;
-    for(let i=0;i<300;i++){w.tick++;resumed.tick++;advanceSocial(w);advanceSocial(resumed);}
-    expect(w).toEqual(resumed);expect(a!.social!.memories.length).toBeGreaterThan(0);expect(w.rng).toBe(rng);
-    const playing=deserializeWorld(serializeWorld(w)),copy=deserializeWorld(serializeWorld(w));stepWorld(playing,200);stepWorld(copy,200);expect(copy).toEqual(playing);expect(validateWorld(copy)).toEqual([]);
+  test('pending approaches survive a reload and resolve after a real walk without drawing the world RNG',()=>{
+    const w=medicalCamp(2),[a,b]=w.pawns;b!.x=27;
+    // The local stream authorizes the next real interaction check while the recipient is out of range.
+    a!.social={rng:1,memories:[]};
+    const pawnIds=[b!.id];expect(applyCommand(w,{type:'draft',pawnIds,enabled:true}).ok).toBe(true);
+    let pendingPasses=0,exchangePasses=0;
+    const advance=socialRuntime.advanceSocial;
+    const observed=vi.spyOn(socialRuntime,'advanceSocial').mockImplementation(world=>{
+      const speaker=world.pawns.find(p=>p.id===a!.id)!;
+      const rng=world.rng,pending=speaker.social?.wants,memories=speaker.social?.memories.length??0;
+      advance(world);
+      expect(world.rng).toBe(rng);
+      if(!pending&&speaker.social?.wants)pendingPasses++;
+      if(pending&&(speaker.social?.memories.length??0)>memories)exchangePasses++;
+    });
+    try{
+      for(let i=0;i<12&&!a!.social?.wants;i++)stepWorld(w);
+      expect(a!.social?.wants).toBe(true);expect(a!.social?.memories).toEqual([]);
+      expect(pendingPasses).toBe(1);
+      const resumed=deserializeWorld(serializeWorld(w)),before={x:b!.x,z:b!.z},target={x:a!.x+1,z:a!.z};
+      expect(before).not.toEqual(target);
+      for(const world of [w,resumed]){
+        expect(applyCommand(world,{type:'draft-move',pawnIds,target,queue:false}).ok).toBe(true);
+      }
+      const firstStep=b!.motion!;
+      expect(firstStep).toMatchObject({from:before,coreMove297:true});
+      expect(Math.max(Math.abs(firstStep.to.x-before.x),Math.abs(firstStep.to.z-before.z))).toBe(1);
+      expect(firstStep.end).toBeGreaterThan(firstStep.start);
+      expect({x:b!.x,z:b!.z}).not.toEqual(target);
+      const arrived=()=>b!.x===target.x&&b!.z===target.z&&b!.moveCooldown===0;
+      for(let i=0;i<300&&!arrived();i++){stepWorld(w);stepWorld(resumed);}
+      expect(arrived()).toBe(true);
+      for(const world of [w,resumed])expect(applyCommand(world,{type:'draft',pawnIds,enabled:false}).ok).toBe(true);
+      for(let i=0;i<600&&!a!.social!.memories.length;i++){stepWorld(w);stepWorld(resumed);}
+      expect(w).toEqual(resumed);expect(a!.social!.memories.length).toBeGreaterThan(0);
+      expect(exchangePasses).toBe(2);
+      const playing=deserializeWorld(serializeWorld(w)),copy=deserializeWorld(serializeWorld(w));
+      stepWorld(playing,200);stepWorld(copy,200);expect(copy).toEqual(playing);expect(validateWorld(copy)).toEqual([]);
+    }finally{observed.mockRestore();}
   });
   test('unknown/self/duplicate/expired/corrupt memories rejected and references survive a retained death',()=>{
     const w=medicalCamp(2);

@@ -1,13 +1,14 @@
 import {createWorld,refreshStock} from '../../src/sim/index.ts';
 import {createDeteriorationState} from '../../src/sim/deterioration-content.ts';
 import {fixtureBuilding} from './deconstruction.ts';
+import {initializeDeclaredFixtureTick297} from './initial-core-clock-v492.ts';
 import type {Pawn,World} from '../../src/sim/types.ts';
 
 /** Declared initial, finite camp. No party owner, occasion or presence supplied.
  * The actual constructor receives seed before all derived identities/calendars. */
 export function partyCamp472(count=4,seed=42):World {
  const w=createWorld(seed,32,32),original=w.pawns[0]!;
- w.tick=2000;w.deterioration=createDeteriorationState(w.seed,w.tick);
+ initializeDeclaredFixtureTick297(w,2000);w.deterioration=createDeteriorationState(w.seed,w.tick);
  w.resources=[];w.piles=[];w.jobs=[];w.structures=[];w.stockpiles=[];w.growingZones=[];
  w.tiles=w.tiles.map(()=>({terrain:'grass'}));
  w.pawns=Array.from({length:count},(_,i)=>{

@@ -18,6 +18,7 @@ import {researchFacilityLinked} from '../src/sim/research-facilities.ts';
 import {RoomTopologyCache} from '../src/sim/room-topology.ts';
 import {isRoofed,RoofContext} from '../src/sim/roof-rules.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import {storageAccepts} from '../src/sim/storage-filters.ts';
 import {isTelevisionCell,televisionSameRoom} from '../src/sim/television-recreation.ts';
 import {SCHEMA_VERSION,type StructureKind,type WorkType,type World} from '../src/sim/types.ts';
@@ -35,6 +36,8 @@ test('the advanced standard-map preparation is deterministic, independent and st
   expect([world.width,world.height]).toEqual([250,250]);
   expect(world.schemaVersion).toBe(SCHEMA_VERSION);
   expect(world.tiles).toHaveLength(250*250);
+  expect(world.worldMaps!.sites.find(site=>site.id===world.worldMaps!.rootMapId)?.tile).toBe(legacyPlanet(world).homeTile);
+  expect(world.worldMaps!.campaignSeed).toBe(legacyPlanet(world).generationSeed);
   expect(validateWorld(world)).toEqual([]);
   expect(twin).toEqual(world);
   expect(deserializeWorld(serializeWorld(world))).toEqual(world);
@@ -159,7 +162,7 @@ test('an ordinary 240-tick continuation powers defenses and preserves exact code
   for(let i=0;i<240;i++){
     stepWorld(world);
     witnessedWork ||= residents(world).some(p=>p.jobId!==null||!!p.haul||!!p.cooking||!!p.research||!!p.animalHandling||!!p.ward);
-    if((i+1)%40===0){expect(validateWorld(world)).toEqual([]);expect(adopt(decoder,encoder.encode(world,0,1))).toEqual(world);}
+    if((i+1)%40===0){expect(validateWorld(world)).toEqual([]);expect(adopt(decoder,encoder.encode(world,0,1))).toEqual(campaignPresentation(world));}
   }
   expect(world.tick).toBe(initialTick+240);
   expect(witnessedWork,'The preparation must continue through actual ordinary work').toBe(true);
@@ -182,5 +185,5 @@ test('an ordinary 240-tick continuation powers defenses and preserves exact code
   expect(validateWorld(forged.world).length).toBeGreaterThan(0);
   expect(()=>deserializeWorld(JSON.stringify(forged.world))).toThrow();
   expect(decoder.adopt(forged).status).toBe('resync');expect(last).toEqual(lastFrozen);
-  expect(adopt(decoder,next)).toEqual(world);
+  expect(adopt(decoder,next)).toEqual(campaignPresentation(world));
 });

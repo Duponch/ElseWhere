@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {createHash} from 'node:crypto';
 import {apparelReserveWorkshop455} from './scenarios/apparel-reserves-v455.ts';
@@ -15,7 +16,8 @@ const clothBalance455=(w:World)=>w.piles.reduce((n,p)=>n+(p.item==='cloth'?p.qua
 
 test('a real finite shirt reserve keeps author work through interruption, replaces worn apparel and retains one useful spare',()=>{
  const {w,author,wearer,station,bill,old,preparation}=apparelReserveWorkshop455();
- expect(w.schemaVersion).toBe(278);exact455(w);expect(countedProducts(w,bill)).toBe(0);expect(billWanted(w,bill)).toBe(true);expect(clothBalance455(w)).toBe(180);
+ accept455(w,{type:'priority',pawnId:author.id,work:'tailor',value:1});
+ expect(w.schemaVersion).toBe(SCHEMA_VERSION);exact455(w);expect(countedProducts(w,bill)).toBe(0);expect(billWanted(w,bill)).toBe(true);expect(clothBalance455(w)).toBe(180);
  const beforeRaw=serializeWorld(w),encoder=new SnapshotEncoder({structureDelta:true}),decoder=new SnapshotDecoder();
  const first=decoder.adopt(structuredClone(encoder.encode(w,0,0)));expect(first.status).toBe('applied');
  let actualWork=false;
@@ -25,9 +27,9 @@ test('a real finite shirt reserve keeps author work through interruption, replac
  }
  expect(actualWork).toBe(true);const unfinished=w.piles.find(p=>p.unfinished?.recipe==='shirt')!,originalId=unfinished.id,progress=unfinished.unfinished!.progress;
  expect(unfinished.unfinished!.authorId).toBe(author.id);expect(author.skills.crafting!.xp).toBeGreaterThan(0);expect(clothBalance455(w)).toBe(180);exact455(w);
- accept455(w,{type:'priority',pawnId:author.id,work:'craft',value:0});stepWorld(w,10);
+ accept455(w,{type:'priority',pawnId:author.id,work:'tailor',value:0});stepWorld(w,10);
  expect(w.piles.find(p=>p.id===originalId)?.unfinished).toMatchObject({authorId:author.id,progress});expect(author.cooking).toBeNull();
- const interruptedRaw=serializeWorld(w);exact455(w);accept455(w,{type:'priority',pawnId:author.id,work:'craft',value:1});const replay=exact455(w);
+ const interruptedRaw=serializeWorld(w);exact455(w);accept455(w,{type:'priority',pawnId:author.id,work:'tailor',value:1});const replay=exact455(w);
  let completed=false;
  for(let i=0;i<4000;i++){
   const usefulWorn=w.piles.find(p=>p.item==='cloth-shirt'&&p.id!==old.id&&p.owner.type==='apparel'&&p.owner.pawnId===wearer.id&&p.apparel&&p.apparel.hitPoints>=51&&WEAPON_QUALITIES.indexOf(p.apparel.quality)>=WEAPON_QUALITIES.indexOf('normal'));
@@ -42,5 +44,5 @@ test('a real finite shirt reserve keeps author work through interruption, replac
  const delta=decoder.adopt(structuredClone(encoder.encode(w,0,0))),full=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder({structureDelta:true}).encode(w,0,0)));
  expect(delta.status).toBe('applied');expect(full.status).toBe('applied');if(delta.status==='applied'&&full.status==='applied')expect(delta.world).toEqual(full.world);
  const folder='artifacts/apparel-reserves-v455';writeTestFileSync(`${folder}/before.json`,beforeRaw);writeTestFileSync(`${folder}/interrupted.json`,interruptedRaw);writeTestFileSync(`${folder}/after.json`,serializeWorld(w));
- writeTestFileSync(`${folder}/manifest.json`,JSON.stringify({version:455,schemaVersion:278,beforePath:testOutputPath(`${folder}/before.json`),beforeSha256:createHash('sha256').update(beforeRaw).digest('hex'),interruptedPath:testOutputPath(`${folder}/interrupted.json`),afterPath:testOutputPath(`${folder}/after.json`),authorId:author.id,wearerId:wearer.id,stationId:station.id,billId:bill.id,oldGarmentId:old.id,recipe:'shirt',initialCloth:180,target:1,fromTick:0,toTick:w.tick,preparation},null,2));
+ writeTestFileSync(`${folder}/manifest.json`,JSON.stringify({version:455,schemaVersion:w.schemaVersion,beforePath:testOutputPath(`${folder}/before.json`),beforeSha256:createHash('sha256').update(beforeRaw).digest('hex'),interruptedPath:testOutputPath(`${folder}/interrupted.json`),afterPath:testOutputPath(`${folder}/after.json`),authorId:author.id,wearerId:wearer.id,stationId:station.id,billId:bill.id,oldGarmentId:old.id,recipe:'shirt',initialCloth:180,target:1,fromTick:0,toTick:w.tick,preparation},null,2));
 });

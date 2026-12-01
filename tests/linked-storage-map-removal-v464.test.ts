@@ -1,4 +1,5 @@
 import {expect,test} from 'vitest';
+import {effectiveCore297} from '../src/sim/core-phase-297.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {newShelfStorage} from '../src/sim/shelf-storage.ts';
 import {cloneLinkedShelfPolicy286} from '../src/sim/linked-storage-policy-286.ts';
@@ -122,7 +123,7 @@ test('actual legacy-site abandonment without humans retains its generated animal
  const expected=structuredClone(registeredMapPresentation(root)!);
  if(expected.campaignMap?.revision!==2)throw Error('The current registered map publication is required');
  expect(expected.campaignMap!.maps.map(m=>m.id)).toEqual([0]);
- expect(expected.campaignMap!.worldPawnOrigins).toEqual([{mapId:1,tile:record.tile,removedAt:root.tick}]);
+ expect(expected.campaignMap!.worldPawnOrigins).toEqual([{mapId:1,tile:record.tile,removedAt:root.tick,removedAtCore297:effectiveCore297(root)}]);
  expect(Object.hasOwn(expected,'worldPawns')).toBe(false);expect(registeredMapPresentation(copy as World)).toEqual(expected);
  const packet=structuredClone(encoder.encode(root,0,0));expect(packet.kind).toBe('delta');
  const adopted=decoder.adopt(structuredClone(packet)),shown=resident.adopt(structuredClone(packet));

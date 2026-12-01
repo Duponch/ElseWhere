@@ -2,7 +2,7 @@ import {expect,test} from 'vitest';
 import {medicalCamp} from './scenarios/health';
 import {addMaterial} from '../src/sim/materials';
 import {applyCommand,stepWorld} from '../src/sim/engine';
-import {queryOrderOptions} from '../src/sim/player-orders';
+import {orderOptionCommand378,queryOrderOptions} from '../src/sim/player-orders';
 import {contextConsumesFood} from '../src/ui/order-menu';
 import {draftLabel} from '../src/ui/drafting-controls';
 
@@ -24,13 +24,22 @@ test('inedible hay and food carried by a person keep the ordinary ground routing
  expect(contextConsumesFood(w,ids,cell)).toBe(false);
 });
 
-test('civil menu keeps the source identity and displays dietary warnings without mutating policy or accepting a queue',()=>{
+test('civil menu keeps dietary warnings and the same food source in the general queue',()=>{
  const {w,p,cell}=camp();addMaterial(w,'food',20,{type:'ground',...cell},'rice');const id=w.piles.find(q=>q.item==='rice')!.id;
  p.foodPolicyId=4;const before=structuredClone(w);
  const option=queryOrderOptions(w,p.id,cell).find(o=>o.consumePileId===id);
  expect(option).toMatchObject({enabled:true,consumePileId:id});expect(option!.label).toContain('Consommer');expect(option!.warnings!.length).toBeGreaterThan(0);
- expect(queryOrderOptions(w,p.id,cell,true).find(o=>o.consumePileId===id)).toMatchObject({enabled:false,reason:expect.stringMatching(/file/)});
+ const queued=queryOrderOptions(w,p.id,cell,true).find(o=>o.consumePileId===id);
+ expect(queued).toMatchObject({enabled:true,consumePileId:id,warnings:option!.warnings});
  expect(w).toEqual(before);
+ addMaterial(w,'food',1,{type:'ground',x:6,z:5},'survival-meal');
+ const first=w.piles.find(q=>q.item==='survival-meal')!.id;
+ expect(applyCommand(w,{type:'order-consume',pawnId:p.id,pileId:first,queue:false}).ok).toBe(true);
+ const order=orderOptionCommand378(p.id,queued!);
+ expect(order).toEqual({type:'order-consume',pawnId:p.id,pileId:id,queue:false});
+ expect(applyCommand(w,{type:'queue-order-378',order}).ok).toBe(true);
+ expect(p.orderedQueue378).toEqual([order]);
+ expect(p.foodPolicyId).toBe(4);expect(w.piles.find(q=>q.id===id)).toEqual(before.piles.find(q=>q.id===id));
 });
 
 test('draft inspector shows a real meal and returns to waiting after the existing stop control',()=>{

@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {miningCamp} from './scenarios/mining.ts';
 import {projectProgress,researchCost,selectResearch,researchPrerequisite,readProjectProgress,needsHighTechBench,needsResearchAnalyzer,researchStationUsable,processResearch,shipCryptosleepUnlocked277,type ResearchProject} from '../src/sim/research.ts';
@@ -36,10 +37,10 @@ test('the real contact service requires advanced desk/analyzer and credits the s
 });
 test('spatial research is closed before277/after277, including false, undefined, absent selected record and missing hidden prerequisite',()=>{
  const {w}=fixture();finish(w,'cryptosleep');for(const value of [undefined,false,{points:0}]){
-  const state={...w.research,shipCryptosleep:value};for(const version of [276,278])expect(validShipCasketResearchDomain277(state,version,w.tick)).toBe(false);expect(validShipCasketResearchDomain277(state,277,w.tick)).toBe(value!==undefined&&value!==false);
+  const state={...w.research,shipCryptosleep:value};for(const version of [276,SCHEMA_VERSION+1])expect(validShipCasketResearchDomain277(state,version,w.tick)).toBe(false);for(const version of [277,278,SCHEMA_VERSION])expect(validShipCasketResearchDomain277(state,version,w.tick)).toBe(value!==undefined&&value!==false);
  }
  expect(validShipCasketResearchDomain277({...w.research,project:'ship-cryptosleep'},277,w.tick)).toBe(false);
  const bad={...w.research,shipCryptosleep:{points:0}};delete bad.cryptosleep;expect(validShipCasketResearchDomain277(bad,277,w.tick)).toBe(false);
- for(const version of [276,278]){const copy=structuredClone(w);Object.assign(copy,{schemaVersion:version});expect(selectResearch(copy,'ship-cryptosleep').ok).toBe(false);expect(architectToolAvailable(copy,'ship-cryptosleep-casket')).toBe(false);}
+ for(const version of [276,SCHEMA_VERSION+1]){const copy=structuredClone(w);Object.assign(copy,{schemaVersion:version});expect(selectResearch(copy,'ship-cryptosleep').ok).toBe(false);expect(architectToolAvailable(copy,'ship-cryptosleep-casket')).toBe(false);}
  let reads=0;const getter={...w.research};Object.defineProperty(getter,'shipCryptosleep',{enumerable:true,get(){reads++;throw Error('Must not read accessor');}});expect(validShipCasketResearchDomain277(getter,277,w.tick)).toBe(false);expect(reads).toBe(0);
 });

@@ -1,4 +1,6 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {asNumberOnly} from './scenarios/old-schema';
 import { SCHEMA_VERSION } from '../src/sim/types';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
@@ -32,8 +34,16 @@ test('automatic attacks yield to captured/queued movement, then retain the held 
   const w=camp(),p=w.pawns[0];fire(w,true);
   expect(applyCommand(w,{type:'draft-move',pawnIds:[p.id],target:{x:6,z:13},queue:false}).ok).toBe(true);
   expect(applyCommand(w,{type:'draft-move',pawnIds:[p.id],target:{x:8,z:13},queue:true}).ok).toBe(true);
-  for(let i=0;i<14;i++){stepWorld(w);expect(p.shooting).toBeUndefined();}
-  run(w,8);expect(p.shooting).toBeDefined();expect(p.draft?.target).toEqual({x:8,z:13});
+  let firstDestination=false, arrived=false;
+  for(let i=0;i<60&&!arrived;i++){
+    stepWorld(w);
+    firstDestination||=p.x===6&&p.z===13;
+    arrived=p.x===8&&p.z===13&&!p.path.length&&!p.draft?.queue.length&&(p.motion?.end??0)<=w.tick;
+    if(!arrived)expect(p.shooting).toBeUndefined();
+  }
+  expect(firstDestination).toBe(true);expect(arrived).toBe(true);
+  for(let i=0;i<8&&!p.shooting;i++)run(w,1);
+  expect(p.shooting).toBeDefined();expect(p.draft?.target).toEqual({x:8,z:13});
   const copy=deserializeWorld(serializeWorld(w));for(let i=0;i<60;i++){stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);}
 });
 
@@ -82,8 +92,13 @@ test('visibility/hostility/forced work filter before scoring; cover, recent targ
 });
 
 test('V59 validation precedes neutral migration; automatic ownership, counters and remembered tick are strict',()=>{
-  const w=camp(),p=w.pawns[0];const old=JSON.parse(serializeWorld(w));(old.schemaVersion=59,withoutResearch(old));delete old.pawns[0].draft.holdFire;
-  const migrated=deserializeWorld(JSON.stringify(old));expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.pawns[0].lastAttack).toBeUndefined();
+  const w=camp(),p=w.pawns[0];
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-drafted-59.json.gz',import.meta.url))).toString('utf8');
+  const old=JSON.parse(raw);
+  expect(old.schemaVersion).toBe(59);expect(old.pawns[0].draft).toBeDefined();
+  const migrated=deserializeWorld(raw);
+  expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.pawns[0].lastAttack).toBeUndefined();
+  expect(serializeWorld(migrated)).toBe(asNumberOnly(raw,59));
   const futureFood=structuredClone(old);futureFood.foodPolicies[0].allowed.push('red-fox-meat');expect(()=>deserializeWorld(JSON.stringify(futureFood))).toThrow('version 59');
   old.pawns[0].draft.holdFire=true;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow('version 59');
   fire(w,true);run(w,1);const saved=JSON.parse(serializeWorld(w));saved.pawns[0].shooting.order.auto={kind:'response',remaining:3,until:w.tick+200};expect(()=>deserializeWorld(JSON.stringify(saved))).toThrow();

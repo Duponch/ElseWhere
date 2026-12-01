@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyCommand, createWorld, deserializeWorld, serializeWorld, stepWorld, validateWorld } from '../src/sim/index.ts';
-import { adoptColonyEconomy, flushColonyLosses, notifyColonyLoss, sampleColonyEconomy, WEALTH_SAMPLE_INTERVAL } from '../src/sim/colony-economy.ts';
+import { adoptColonyEconomy, flushColonyLosses, notifyColonyLoss, WEALTH_SAMPLE_INTERVAL } from '../src/sim/colony-economy.ts';
 import { assessBody } from '../src/sim/body-capacities.ts';
 import { reconcilePawnHealth } from '../src/sim/health.ts';
 import { injurePawn } from '../src/sim/health.ts';
@@ -9,15 +9,14 @@ import { createMedicalRecord } from '../src/sim/injury-state.ts';
 import { HP_UNIT } from '../src/sim/injury-rules.ts';
 import { moodThoughts } from '../src/sim/mood.ts';
 import type { World } from '../src/sim/types.ts';
-import { SCHEMA_VERSION } from '../src/sim/types.ts';
-import { withMigratedV90 } from './scenarios/legacy-skills.ts';
+import { numberOnlyWorld } from './scenarios/old-schema.ts';
 
 describe('économie V105 : adoption et relevé', () => {
   it('reprend la démonstration V104 sans modifier son contenu ni lui imposer une adoption', () => {
     const saved=readFileSync('public/test-saves/v104/sculpture.json','utf8');
     const original=JSON.parse(saved),migrated=deserializeWorld(saved);
     expect(original.schemaVersion).toBe(104);
-    expect(migrated).toEqual(withMigratedV90({...structuredClone(original),schemaVersion:SCHEMA_VERSION}));
+    expect(migrated).toEqual(numberOnlyWorld(original));
     expect(migrated.economy).toBeUndefined();
     expect(validateWorld(migrated)).toEqual([]);
   });
@@ -41,16 +40,17 @@ describe('économie V105 : adoption et relevé', () => {
 
   it('partage un relevé sparse à 501 ticks et garde le PRNG intact', () => {
     const world=createWorld(106,16,16);expect(adoptColonyEconomy(world)).toBe(true);
-    const first=world.economy!.wealth,rng=world.rng;
+    const first=world.economy!.wealth;
     world.piles.push({id:world.nextId++,item:'silver',kind:'silver',quantity:10,owner:{type:'ground',x:8,z:8}});
-    world.tick=WEALTH_SAMPLE_INTERVAL-1;sampleColonyEconomy(world);
+    const peer=structuredClone(world);delete peer.economy;
+    stepWorld(world,WEALTH_SAMPLE_INTERVAL-1);
     expect(world.economy!.sampledAt).toBe(0);
     expect(world.economy!.wealth).toBe(first);
-    world.tick=WEALTH_SAMPLE_INTERVAL;sampleColonyEconomy(world);
+    stepWorld(world);stepWorld(peer,WEALTH_SAMPLE_INTERVAL);
     expect(world.economy!.sampledAt).toBe(WEALTH_SAMPLE_INTERVAL);
     expect(world.economy!.nextSampleAt).toBe(WEALTH_SAMPLE_INTERVAL*2);
     expect(world.economy!.wealth.items).toBeCloseTo(first.items+10,8);
-    expect(world.rng).toBe(rng);
+    expect(world.rng).toBe(peer.rng);
     expect(deserializeWorld(serializeWorld(world))).toEqual(world);
   });
 

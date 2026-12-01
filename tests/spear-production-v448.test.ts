@@ -1,4 +1,5 @@
 import {expect,test} from 'vitest';
+import {carryStackLimit379} from '../src/sim/carry-quantity-379.ts';
 import {writeTestFileSync} from './test-output.ts';
 import {foodWorkstationCamp} from './scenarios/food-workstations.ts';
 import {fixturePower} from './scenarios/power.ts';
@@ -35,7 +36,7 @@ function roundTrip(w:World):World {const text=serializeWorld(w),copy=deserialize
 function prepared(material:SpearMaterial272='steel',units=spearUnits272(material),kind:'electric-smithy'|'fueled-smithy'='electric-smithy'){
  const w=foodWorkstationCamp(),p=w.pawns[0]!;
  w.deterioration!.lastTick=w.tick;if(w.fires)w.fires.clockCore=w.tick*10;
- delete p.background;delete p.traits;p.recreation.level=100;p.priorities.craft=1;
+ delete p.background;delete p.traits;p.recreation.level=100;p.priorities.craft=0;p.priorities.smith=1;
  p.skills.crafting={level:4,xp:0,dailyXp:0,passion:0};
  w.research={project:null,points:0,smithing:{points:researchCost('smithing'),completedAt:1000},longBlades:{points:researchCost('long-blades'),completedAt:1001}};
  const s:Structure={id:w.nextId++,kind,x:10,z:7,orientation:0,footprint:'standard',material:'steel',bills:[],
@@ -55,7 +56,7 @@ test.each(SPEAR_MATERIALS_272)('%s spear owns finite ingredients, physical work 
  expect(productionWorkerQualified(p,'make-spear')).toBe(true);expect(productionResearchUnlocked(w,'make-spear')).toBe(true);
  until(w,()=>!!p.cooking?.ingredients.some(i=>i.stage==='held'));
  const held=w.piles.find(q=>q.owner.type==='pawn'&&q.owner.pawnId===p.id)!;
- expect(held).toMatchObject({item:material,quantity:10});
+ expect(held).toMatchObject({item:material,quantity:Math.min(paidUnits,carryStackLimit379(w,p,material))});
  expect(Math.abs(p.x-p.cooking!.actionCell.x)+Math.abs(p.z-p.cooking!.actionCell.z)).toBeLessThanOrEqual(1);
  expect(p.moveCooldown).toBe(0);expect(p.motion?.end??0).toBeLessThanOrEqual(w.tick);
  const hauling=roundTrip(w);
@@ -70,7 +71,7 @@ test.each(SPEAR_MATERIALS_272)('%s spear owns finite ingredients, physical work 
   writeTestFileSync('tmp/spear-v448/spear-working-v448.json',serializeWorld(w));
   writeTestFileSync('tmp/spear-v448/spear-working-v448.meta.json',JSON.stringify({prepared:'Craft4, Forge research, electric smithy, finite generator reserve,75steel and twelve survival meals; real haul/work.',tick:w.tick,stationId:s.id,authorId:p.id,workpieceId:id,material,progress:u.progress,station:{x:s.x,z:s.z},worker:{x:p.x,z:p.z}},null,2));
  }
- command(w,{type:'priority',pawnId:p.id,work:'craft',value:0});const progress=u.progress;
+ command(w,{type:'priority',pawnId:p.id,work:'smith',value:0});const progress=u.progress;
  stepWorld(w,5);expect(u.progress).toBe(progress);
  const cancelled=roundTrip(w),cancelledReplay=roundTrip(w);
  for(const copy of [cancelled,cancelledReplay])command(copy,{type:'cancel-unfinished',itemId:id});
@@ -80,7 +81,7 @@ test.each(SPEAR_MATERIALS_272)('%s spear owns finite ingredients, physical work 
  expect(refund).toBeLessThanOrEqual(u.parts.reduce((n,r)=>n+Math.ceil(r.quantity*.75),0));
  expect(refund).toBeLessThan(paidUnits);roundTrip(cancelled);
  const replay=roundTrip(w);
- for(const copy of [w,replay])command(copy,{type:'priority',pawnId:p.id,work:'craft',value:1});
+ for(const copy of [w,replay])command(copy,{type:'priority',pawnId:p.id,work:'smith',value:1});
  if(material==='steel'){
   until(w,()=>!!w.piles.find(q=>q.id===id)?.smithingWork&&w.piles.find(q=>q.id===id)!.smithingWork!.progress>=spearWorkTotal272(material)*.95);
   stepWorld(replay,w.tick-replay.tick);expect(serializeWorld(replay)).toBe(serializeWorld(w));
@@ -118,12 +119,12 @@ test.each(SPEAR_MATERIALS_272)('%s spear owns finite ingredients, physical work 
 
 test('the fueled smithy really refuels before making a wooden spear from its separate finite ingredient quota',()=>{
  const {w,p,s}=prepared('wood',75,'fueled-smithy');expect(s.fuel!.ticks).toBe(0);expect(quantity(w,'wood')).toBe(125);
- expect(p.priorities.craft).toBe(1);expect(p.priorities.cook).toBe(0);expect(p.priorities.haul).toBe(0);
+ expect(p.priorities.smith).toBe(1);expect(p.priorities.craft).toBe(0);expect(p.priorities.cook).toBe(0);expect(p.priorities.haul).toBe(0);
  const explicit=roundTrip(w);command(explicit,{type:'order-cook',pawnId:p.id,structureId:s.id,queue:false});
- expect(explicit.pawns[0]!.priorityWork?.work).toBe('craft');expect(validateWorld(explicit)).toEqual([]);roundTrip(explicit);
+ expect(explicit.pawns[0]!.priorityWork?.work).toBe('smith');expect(validateWorld(explicit)).toEqual([]);roundTrip(explicit);
  until(w,()=>!!p.haul&&p.haul.destination.type==='fuel'&&p.haul.phase==='deliver');
  expect(p.haul!.destination).toMatchObject({type:'fuel',structureId:s.id,forCrafting:true});
- expect('forCooking'in p.haul!.destination).toBe(false);expect(haulingWork(p.haul!.destination)).toBe('craft');
+ expect('forCooking'in p.haul!.destination).toBe(false);expect(haulingWork(p.haul!.destination)).toBe('smith');
  expect(w.piles.some(q=>q.item==='wood'&&q.owner.type==='pawn'&&q.owner.pawnId===p.id)).toBe(true);
  const carrying=roundTrip(w);
  until(w,()=>w.piles.some(q=>q.item==='unfinished-spear'&&q.smithingWork!.progress>0));

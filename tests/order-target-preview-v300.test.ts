@@ -77,7 +77,7 @@ for(const resident of ['crop','cluster'] as const)test(`${resident} preview targ
     layer.clearTargetPreview();expect(active(layer).instanceColor!.array).toEqual(active(reference).instanceColor!.array);
     layer.setTargetPreview(new Set([9103]));update(true);
     expect(active(layer).instanceColor!.array).toEqual(active(reference).instanceColor!.array);
-    expect(layer.group.children).toHaveLength(resident==='crop'?4:1);
+    expect(layer.group.children).toHaveLength(resident==='crop'?5:1);
   }finally{layer.dispose();reference.dispose();material.dispose();}
 });
 

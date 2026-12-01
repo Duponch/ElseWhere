@@ -10,7 +10,7 @@ import { ITEM_DEFINITIONS } from '../src/sim/items';
 import { createScenarioWorld } from '../src/sim/new-game';
 import { blockedCells } from '../src/sim/pathfinding';
 import { enableRaids } from '../src/sim/raids';
-import { AIR_CONDITIONING_COST,CLOTHING_RESEARCH_COST } from '../src/sim/research';
+import { AIR_CONDITIONING_COST,CLOTHING_RESEARCH_COST,researchCost } from '../src/sim/research';
 import { DEFAULT_SCENARIO,type ScenarioId } from '../src/sim/scenario-definitions';
 import { validScenario } from '../src/sim/scenario-save';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization';
@@ -54,7 +54,8 @@ test('survivors arrive with exact physical stocks and known technology on unmodi
     const natural=inventory(terrain),arrived=inventory(w);
     for(const [item,count] of Object.entries(natural))arrived[item]-=count;
     expect(Object.fromEntries(Object.entries(arrived).filter(([,count])=>count!==0))).toEqual({wood:300,steel:450,component:30,'survival-meal':50,medicine:30,revolver:1,'cloth-shirt':3,'flak-vest':1});
-    expect(w.research).toEqual({project:null,points:CLOTHING_RESEARCH_COST,completedAt:0,airConditioning:{points:AIR_CONDITIONING_COST,completedAt:0}});
+    expect(w.research).toEqual({project:null,points:CLOTHING_RESEARCH_COST,completedAt:0,airConditioning:{points:AIR_CONDITIONING_COST,completedAt:0},
+      electricity:{points:researchCost('electricity'),completedAt:0},passiveCooler:{points:researchCost('passive-cooler'),completedAt:0}});
     const naturalPileIds=new Set(terrain.piles.map(p=>p.id));
     expect(w.piles.filter(p=>naturalPileIds.has(p.id))).toEqual(terrain.piles);
     const occupied=new Set<number>(),resources=new Set(w.resources.map(r=>r.z*w.width+r.x));

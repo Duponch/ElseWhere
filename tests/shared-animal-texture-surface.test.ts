@@ -114,15 +114,24 @@ test('actual wildlife changes texture data on the same geometry/material; injury
  expect(retiredBodyDispose).toHaveBeenCalledOnce();expect(Object.keys(retiredBody!.attributes).filter(name=>name.startsWith('uvFaceStrokeGpuRetirement'))).toHaveLength(1);
 },60_000);
 
-test('positive optional effects retain the same body and black-stroke program family; zero releases physical wear and its canonical cache without a style reconstruction',()=>{
+test('positive optional effects retain the same body and black-stroke program family; zero releases physical wear and its canonical cache without a style reconstruction',async()=>{
  const owner=owners(),{layer,context}=owner,world=animalCombatCamp();world.piles=[];world.wildlife!.animals=[freshAnimal(world,'deer',0)];
+ const renderer=new THREE.WebGPURenderer({canvas:{width:32,height:32,style:{}} as HTMLCanvasElement});
+ const init=vi.spyOn(renderer,'init').mockImplementation(()=>{throw Error('Settings publication must not initialize a device');});
+ const publish=async(preferences:typeof context.preferences)=>{
+  context.update(preferences);
+  const batch=await context.surfacePreparation.stage({preferences:context.preferences,world,reset:false,reason:'settings',
+    epoch:1,renderer,paintRevision:context.preparedPaintRevision},()=>{});
+  try{batch.publish();batch.commit();}finally{batch.dispose();}
+  context.surfacePreparation.assertReadyForDraw();
+ };
  try{
-  layer.update(world,undefined,true);const mesh=body(layer),geometry=mesh.geometry,material=mesh.material,position=material.positionNode,partTable=layer.sharedSurfaceStatus().species.find(s=>s.species==='deer')!;
-  context.update({...context.preferences,impasto:.5,edges:.65,wear:.75});expect(mesh.geometry).toBe(geometry);expect(mesh.material).toBe(material);expect(material.positionNode).toBe(position);expect(material.normalNode).not.toBeNull();expect(layer.sharedSurfaceStatus().species.find(s=>s.species==='deer')!.modelKey).toBe(partTable.modelKey);
+  layer.update(world,undefined,true);await publish(context.preferences);const mesh=body(layer),geometry=mesh.geometry,material=mesh.material,position=material.positionNode,partTable=layer.sharedSurfaceStatus().species.find(s=>s.species==='deer')!;
+  await publish({...context.preferences,impasto:.5,edges:.65,wear:.75});expect(mesh.geometry).toBe(geometry);expect(mesh.material).toBe(material);expect(material.positionNode).toBe(position);expect(material.normalNode).not.toBeNull();expect(layer.sharedSurfaceStatus().species.find(s=>s.species==='deer')!.modelKey).toBe(partTable.modelKey);
   const wear=mesh.children.find(c=>c instanceof THREE.Mesh&&c.name.includes('optional physical paint wear')) as Body;expect(wear).toBeInstanceOf(THREE.Mesh);expect(wear.visible).toBe(false);expect(Reflect.get(context,'wearGeometries').size).toBe(56);expect(wear.geometry.getAttribute('aFrom')).toBe(geometry.getAttribute('aFrom'));
-  const wearGeometry=wear.geometry,wearMaterial=wear.material,bodyVersion=material.version,wearVersion=wearMaterial.version;context.update({...context.preferences,style:'origami'});expect(wear.visible).toBe(true);context.update({...context.preferences,style:'default'});expect(wear.visible).toBe(false);expect(wear.geometry).toBe(wearGeometry);expect(wear.material).toBe(wearMaterial);expect(material.version).toBe(bodyVersion);expect(wearMaterial.version).toBe(wearVersion);
-  const disposeGeometry=vi.fn(),disposeMaterial=vi.fn();wearGeometry.addEventListener('dispose',disposeGeometry);wearMaterial.addEventListener('dispose',disposeMaterial);context.update({...context.preferences,impasto:0,wear:0});expect(mesh.geometry).toBe(geometry);expect(mesh.material).toBe(material);expect(material.normalNode).toBeNull();expect(context.reliefLod).toBeUndefined();expect(mesh.children).not.toContain(wear);expect(disposeGeometry).toHaveBeenCalledOnce();expect(disposeMaterial).toHaveBeenCalledOnce();expect(Reflect.get(context,'wearGeometries').size).toBe(0);expect(Reflect.get(context,'brushGeometries').size).toBe(0);for(const species of ANIMAL_SPECIES_IDS)expect(origamiAnimalCachedWearBytes(species),species+'/wear zero').toBe(0);
- }finally{owner.close();}
+  const wearGeometry=wear.geometry,wearMaterial=wear.material,bodyVersion=material.version,wearVersion=wearMaterial.version;await publish({...context.preferences,style:'origami'});expect(wear.visible).toBe(true);await publish({...context.preferences,style:'default'});expect(wear.visible).toBe(false);expect(wear.geometry).toBe(wearGeometry);expect(wear.material).toBe(wearMaterial);expect(material.version).toBe(bodyVersion);expect(wearMaterial.version).toBe(wearVersion);
+  const disposeGeometry=vi.fn(),disposeMaterial=vi.fn();wearGeometry.addEventListener('dispose',disposeGeometry);wearMaterial.addEventListener('dispose',disposeMaterial);await publish({...context.preferences,impasto:0,wear:0});expect(mesh.geometry).toBe(geometry);expect(mesh.material).toBe(material);expect(material.normalNode).toBeNull();expect(context.reliefLod).toBeUndefined();expect(mesh.children).not.toContain(wear);expect(disposeGeometry).toHaveBeenCalledOnce();expect(disposeMaterial).toHaveBeenCalledOnce();expect(Reflect.get(context,'wearGeometries').size).toBe(0);expect(Reflect.get(context,'brushGeometries').size).toBe(0);for(const species of ANIMAL_SPECIES_IDS)expect(origamiAnimalCachedWearBytes(species),species+'/wear zero').toBe(0);
+ }finally{init.mockRestore();renderer.dispose();owner.close();}
 },60_000);
 
 interface Binding {name:string;isSampledTexture?:boolean;texture?:THREE.Texture;visibility:number}

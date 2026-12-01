@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {shipCasketServiceCamp277,shipCasketAnimal277} from './scenarios/ship-casket-service-v453.ts';
 import {controlledInjury} from './scenarios/health.ts';
@@ -94,7 +95,7 @@ test('a declared actual downed mechanical original can be carried and ejected wi
 test('prospective tasks reject extra keys, missing patient, false/undefined and old/future families',()=>{
  const {w,actor,casket}=shipCasketServiceCamp277();command(w,{type:'order-enter-ship-casket',pawnId:actor.id,casketId:casket.id});
  expect(validShipCasketTaskField277(actor,277,w.tick,w.nextId)).toBe(true);
- for(const version of [276,278])expect(validShipCasketTaskField277(actor,version,w.tick,w.nextId)).toBe(false);
+ for(const version of [276,SCHEMA_VERSION+1])expect(validShipCasketTaskField277(actor,version,w.tick,w.nextId)).toBe(false);
  for(const value of [undefined,false,{...actor.shipCasketTask277,patient:{kind:'human',id:actor.id}},{...actor.shipCasketTask277,action:'carry'}])expect(validShipCasketTaskField277({...actor,shipCasketTask277:value},277,w.tick,w.nextId)).toBe(false);
  expect(shipCasketInteraction277(casket,casket.orientation)).toEqual({x:15,z:10});
 });

@@ -1,5 +1,5 @@
 import {expect,test,beforeAll} from 'vitest';
-import {preparedTradeRequestCamp462} from './scenarios/trade-requests-v462.ts';
+import {prepareTradeRequestBaseline462,preparedTradeRequestCamp462,TRADE_REQUEST_PREPARATION_TIMEOUT} from './scenarios/trade-requests-v462.ts';
 import {worldGroupContext} from '../src/sim/world-map-context.ts';
 import {groupWorld} from '../src/sim/world-map-authority.ts';
 import {withGroupExchange,groupReorganizationBalance} from '../src/sim/group-reorganization-balance.ts';
@@ -18,7 +18,7 @@ import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import type {TradeRequest284} from '../src/sim/trade-request-state-284.ts';
 import type {MaterialPile} from '../src/sim/types.ts';
 
-beforeAll(()=>{preparedTradeRequestCamp462();},120000);
+beforeAll(()=>{prepareTradeRequestBaseline462();},TRADE_REQUEST_PREPARATION_TIMEOUT);
 
 /** Prepared real registered caravan/faction owners, not a played offer, trip,
  * manufacturing receipt or chosen natural incident. The transaction itself

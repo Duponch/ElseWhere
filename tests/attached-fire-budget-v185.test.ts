@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { createWorld } from '../src/sim/index';
 import { ensureFireState } from '../src/sim/fire-rules';
+import { ANIMAL_SPECIES_IDS } from '../src/sim/animal-species';
 import type { World } from '../src/sim/types';
 import { PawnLayer } from '../src/render/PawnLayer';
 import { WildlifeLayer } from '../src/render/WildlifeLayer';
@@ -95,11 +96,16 @@ test('wildlife fire prefixes keep per-species actor slots and restore all empty 
   const layer = new WildlifeLayer();
   const bodies = layer.mesh.children.filter(child => child.name.startsWith('Wild ')) as THREE.Mesh<THREE.InstancedBufferGeometry>[];
   const flames = layer.flames.children as THREE.Mesh<THREE.InstancedBufferGeometry>[];
-  expect(bodies).toHaveLength(7);expect(flames).toHaveLength(7); // V190 includes the empty resident red-fox rig.
+  expect(bodies.map(body => body.name)).toEqual(ANIMAL_SPECIES_IDS.map(species => `Wild ${species} — GPU rig`));
+  expect(flames).toHaveLength(ANIMAL_SPECIES_IDS.length);
   const geometries = flames.map(f => f.geometry), capacities = bodies.map(b => b.geometry.getAttribute('aFrom').count);
+  const hare = ANIMAL_SPECIES_IDS.indexOf('hare'), deer = ANIMAL_SPECIES_IDS.indexOf('deer');
+  const instances = () => flames.map(f => f.geometry.instanceCount);
+  const empty = ANIMAL_SPECIES_IDS.map(() => 0);
+  const burning = ANIMAL_SPECIES_IDS.map(species => species === 'hare' ? 2 : species === 'deer' ? 1 : 0);
   try {
     layer.update(world, undefined, true);
-    expect(flames.map(f => f.geometry.instanceCount)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(instances()).toEqual(empty);
     const bodyCounts = bodies.map(b => b.geometry.instanceCount);
     const restore = layer.prepare();
     try {
@@ -112,25 +118,25 @@ test('wildlife fire prefixes keep per-species actor slots and restore all empty 
       }
     } finally { restore(); }
     expect(bodies.map(b => b.geometry.instanceCount)).toEqual(bodyCounts);
-    expect(flames.map(f => f.geometry.instanceCount)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(instances()).toEqual(empty);
 
     world = structuredClone(world); attachedFires(world, 'animal', [world.wildlife!.animals[2]!.id, world.wildlife!.animals[1]!.id]);
     const ids = world.wildlife!.animals.map(a => a.id), before = structuredClone(world);
     layer.update(world, undefined);
     expect(world).toEqual(before);
-    expect(flames.map(f => f.geometry.instanceCount)).toEqual([2, 0, 1, 0, 0, 0, 0]);
-    expect(flames[0]!.geometry.getAttribute('aFire').getX(0)).toBe(0);
-    expect(flames[0]!.geometry.getAttribute('aFire').getX(1)).toBe(.5);
-    expect(flames[2]!.geometry.getAttribute('aFire').getX(0)).toBe(.5);
+    expect(instances()).toEqual(burning);
+    expect(flames[hare]!.geometry.getAttribute('aFire').getX(0)).toBe(0);
+    expect(flames[hare]!.geometry.getAttribute('aFire').getX(1)).toBe(.5);
+    expect(flames[deer]!.geometry.getAttribute('aFire').getX(0)).toBe(.5);
     const restoreBurning = layer.prepare(); restoreBurning();
-    expect(flames.map(f => f.geometry.instanceCount)).toEqual([2, 0, 1, 0, 0, 0, 0]);
+    expect(instances()).toEqual(burning);
 
     world = structuredClone(world); attachedFires(world, 'animal', []); layer.update(world, undefined);
-    expect(flames.map(f => f.geometry.instanceCount)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(instances()).toEqual(empty);
     world = structuredClone(world);
     world.wildlife!.animals.push({ ...structuredClone(base), id: world.nextId++, species: 'hare', x: 25, z: 8, state: 'idle', motion: undefined, path: [] });
     attachedFires(world, 'animal', [world.wildlife!.animals[6]!.id]); layer.update(world, undefined);
-    expect(flames[0]!.geometry.instanceCount).toBe(4); expect(flames[0]!.geometry.getAttribute('aFire').getX(3)).toBe(.5);
+    expect(flames[hare]!.geometry.instanceCount).toBe(4); expect(flames[hare]!.geometry.getAttribute('aFire').getX(3)).toBe(.5);
     expect(world.wildlife!.animals.slice(0, 6).map(a => a.id)).toEqual(ids);
     const shown = new Map<number, number>(); layer.forEachPose((id, _species, x) => shown.set(id, x));
     for (const actor of world.wildlife!.animals) expect(shown.get(actor.id)).toBe(actor.x);
@@ -139,7 +145,7 @@ test('wildlife fire prefixes keep per-species actor slots and restore all empty 
       expectShared(bodies[i]!.geometry, flames[i]!.geometry);
     }
     world = structuredClone(world); attachedFires(world, 'animal', [ids[0]!]); layer.update(world, undefined);
-    expect(flames[0]!.geometry.instanceCount).toBe(1); expect(flames[0]!.geometry.getAttribute('aFire').getX(3)).toBe(0);
+    expect(flames[hare]!.geometry.instanceCount).toBe(1); expect(flames[hare]!.geometry.getAttribute('aFire').getX(3)).toBe(0);
     world = structuredClone(world); world.wildlife!.animals = []; attachedFires(world, 'animal', []); layer.update(world, undefined);
     const restoreVacant = layer.prepare();
     expect(flames.every(f => f.geometry.instanceCount === 1 && f.geometry.getAttribute('aFire').getX(0) === 0)).toBe(true);

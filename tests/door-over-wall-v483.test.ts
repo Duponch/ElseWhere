@@ -10,7 +10,7 @@ import {roofKindAt} from '../src/sim/roof-rules.ts';
 import {reconcileRoofSupport} from '../src/sim/roofing.ts';
 import {deliveredMaterial,constructionSupplied} from '../src/sim/construction-materials.ts';
 import {buildDoorOverWallScenario483,copyDoorOverWall483,planDoorOverWall483,advanceDoorOverWall483} from './scenarios/door-over-wall-v483.ts';
-import type {Command,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Command,type World} from '../src/sim/types.ts';
 
 let paid:ReturnType<typeof buildDoorOverWallScenario483>;
 beforeAll(()=>{paid=buildDoorOverWallScenario483(3);expect(validateWorld(paid.world)).toEqual([]);});
@@ -23,7 +23,7 @@ function active(f:ReturnType<typeof fixture>,progress=false){const r=planDoorOve
 function unlock(w:World,pileId:number){command(w,{type:'material-forbid',pileId,forbidden:false});}
 
 test('fixture is a paid finished wall with real delivery, frame and work, preserving original adult needs and skills',()=>{
- expect(paid.world.schemaVersion).toBe(296);expect(paid.played.finishedAt).toBeGreaterThan(0);expect(paid.played.observations.some(o=>o.phase==='delivery-deliver')).toBe(true);
+ expect(paid.world.schemaVersion).toBe(SCHEMA_VERSION);expect(paid.played.finishedAt).toBeGreaterThan(0);expect(paid.played.observations.some(o=>o.phase==='delivery-deliver')).toBe(true);
  expect(paid.played.observations.some(o=>o.delivered===5&&o.phase==='frame')).toBe(true);expect(paid.played.observations.some(o=>o.progress>0)).toBe(true);
  expect(paid.world.piles.filter(p=>p.item==='wood')).toEqual([]);expect(paid.world.structures).toHaveLength(1);expect(paid.world.pawns[0]!.skills.construction.xp).toBeGreaterThan(0);exact(paid.world);
 });

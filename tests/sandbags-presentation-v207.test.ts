@@ -24,11 +24,13 @@ test('fixed low-cover model stays within one cell, reads only confirmed structur
   w.structures=[];expect(sandbagParts(w)).toEqual([]);
 });
 
-test('Architecte exposes the playable cloth recipe with its own icon and real protection limits',()=>{
+test('Architecte exposes fabric and leather recipes with the sandbag icon and real protection limits',()=>{
   const tool=toolDefinitions.find(t=>t.id==='sandbags')!;
   expect(tool.category).toBe('structure');expect(tool.title).toBe(buildingLabels.sandbags);
   expect(tool.hint).toContain('55 %');expect(tool.hint).toContain('300 PV');expect(tool.hint).toContain('sans arrêt');
-  for(const selected of ['wood','steel','light-leather'] as const)expect(placementMaterial('sandbags',selected)).toBe('cloth');
+  for(const selected of ['wood','steel'] as const)expect(placementMaterial('sandbags',selected)).toBe('cloth');
+  expect(placementMaterial('sandbags','light-leather')).toBe('light-leather');
   expect(constructionRecipe({kind:'sandbags',material:placementMaterial('sandbags','wood')})).toMatchObject({ingredients:[{item:'cloth',quantity:5}],work:18});
+  expect(constructionRecipe({kind:'sandbags',material:placementMaterial('sandbags','light-leather')})).toMatchObject({ingredients:[{item:'light-leather',quantity:5}],work:18});
   expect(ARCHITECT_ICON_ORDER.filter(id=>id==='sandbags')).toHaveLength(1);expect(ARCHITECT_ICON_MAPPING.sandbags).toBeDefined();
 });

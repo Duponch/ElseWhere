@@ -11,6 +11,7 @@ import {preparePlanetNavigation256} from '../src/sim/planet-route-256.ts';
 import {geographicLocalSite256,validGeographicSiteBinding256} from '../src/sim/site-geographic-256.ts';
 import {createGeographicSiteClimate256} from '../src/sim/site-climate.ts';
 import {addMaterial} from '../src/sim/materials.ts';
+import {applyCommand} from '../src/sim/index.ts';
 import {groupSourceChoices} from '../src/sim/group-authority.ts';
 import type {MaterialPile} from '../src/sim/types.ts';
 
@@ -82,19 +83,23 @@ test('the public item filter pages distinct original piles, preserves quantities
  expect(JSON.stringify(f.world)).toBe(before);expect(f.world.rng).toBe(rng);expect(f.world.nextId).toBe(next);expect(f.world.tick).toBe(tick);
 });
 
-test('existing297 permissions remain authoritative while removed types reject stale callbacks and reset the filtered page without dropping quantities',async()=>{
+test('Core manual formation preserves Forbid and missing source types reject stale callbacks without dropping quantities',async()=>{
  const f=fixture(),person=f.world.pawns[0]!.id;await f.click('group-formation-open');
  const baseline=JSON.stringify(f.world),initial=f.page,absentCallback=f.select().onChange;
  expect(f.select().options.some(o=>o.value==='uranium')).toBe(false);
  expect(()=>absentCallback('uranium')).toThrow('sources disponibles');expect(f.page).toBe(initial);expect(JSON.stringify(f.world)).toBe(baseline);
  await f.click(`formation-person-${person}-toggle`);await f.commit('formation-destination',String(f.destination));
  await f.choose('jade');await f.commit(`formation-pile-${f.jade.id}`,'1');expect(f.row('formation-draft-preview').value).toBe('Choix admissibles');
- // Declared permission fault. In297 this pile stays PUBLIC with a refusal;
- // the UI filter must never clear its Forbid or make its pickup admissible.
- f.jade.forbidden=true;const forbidden=JSON.stringify(f.world);
+ // Core explicit caravan loading may select a discovered Home source
+ // with Forbid still set. The V297 source reader rejected that same warning.
+ expect(applyCommand(f.world,{type:'material-forbid',pileId:f.jade.id,forbidden:true}).ok).toBe(true);
+ const forbidden=JSON.stringify(f.world);
+ const historical={...f.world,schemaVersion:297} as unknown as typeof f.world;
+ expect(groupSourceChoices(historical).find(c=>c.pile.id===f.jade.id)?.reason).toBe('Ce bien est interdit.');
  await f.choose('');await f.choose('jade');expect(f.select().options.some(o=>o.value==='jade')).toBe(true);
- expect(f.row(`formation-pile-${f.jade.id}`).input?.value).toBe('1');expect(f.row(`formation-pile-${f.jade.id}`).hint).toContain('interdit');
- expect(f.row('formation-draft-preview').value).toBe('source-or-carrier-capacity');await expect(f.click('formation-preview')).rejects.toThrow('source-or-carrier-capacity');
+ expect(f.row(`formation-pile-${f.jade.id}`).input?.value).toBe('1');
+ expect(groupSourceChoices(f.world).find(c=>c.pile.id===f.jade.id)).toMatchObject({available:1});
+ expect(f.row('formation-draft-preview').value).toBe('Choix admissibles');
  expect(f.jade.forbidden).toBe(true);expect(JSON.stringify(f.world)).toBe(forbidden);expect(f.command).not.toHaveBeenCalled();
  const staleJade=f.select().onChange;f.world.piles=f.world.piles.filter(p=>p!==f.jade);const removed=JSON.stringify(f.world),prior=f.page;
  expect(()=>staleJade('jade')).toThrow('sources disponibles');expect(f.page).toBe(prior);expect(JSON.stringify(f.world)).toBe(removed);

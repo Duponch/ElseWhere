@@ -88,7 +88,7 @@ test('worker missing/invalid targets refuse without a fault, publication or sour
 test('worker uses the authoritative active-map selection and refuses metadata when no local map is selected',async()=>{
  const f=await runtime();expect(f.world.worldMaps).toBeDefined();f.world.worldMaps!.selectedMapId=null;const before=JSON.stringify(f.world);
  f.request({type:'bill-worker-options',id:2,structureId:f.station.id,billId:f.bill.id});
- expect(f.packets).toEqual([{type:'reply',id:2,ok:false,outcome:'refused',reason:'Aucune carte locale sélectionnée.'}]);expect(f.encode).not.toHaveBeenCalled();expect(f.capture).not.toHaveBeenCalled();expect(JSON.stringify(f.world)).toBe(before);
+ expect(f.packets).toEqual([{type:'reply',id:2,ok:false,outcome:'refused',shipOwnerEpoch298:1,reason:'Aucune carte locale sélectionnée.'}]);expect(f.encode).not.toHaveBeenCalled();expect(f.capture).not.toHaveBeenCalled();expect(JSON.stringify(f.world)).toBe(before);
 });
 
 test('civilian ground-pile orders settle through the real worker query without a publication',async()=>{

@@ -10,7 +10,7 @@ import {AnimationDetail} from '../src/render/AnimationDetail';
 import {DEFAULT_ANIMATION_SETTINGS} from '../src/render/animation-settings';
 import {sampleActorRoot} from '../src/render/ActorAnimationCache';
 import * as rigSampling from '../src/render/actor-animation-sampling';
-import type {Pawn,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Pawn,type World} from '../src/sim/types.ts';
 import type {PresentationSegment} from '../src/sim/travel-timing.ts';
 
 type Pose={x:number;y:number;z:number;yaw:number};
@@ -25,7 +25,7 @@ function copyPose(value:Pose|undefined){return value?{x:value.x,y:value.y,z:valu
 function originalVisualPose(layer:PawnLayer,id:number):Pose {const visual=layer.visuals.get(id);if(!visual)throw Error('Actual published original visual missing');expect(visual.from.x).toBe(visual.to.x);expect(visual.from.y).toBe(visual.to.y);expect(visual.from.z).toBe(visual.to.z);return{x:visual.from.x,y:visual.from.y,z:visual.from.z,yaw:visual.from.w};}
 function whole(world:World){expect(validateWorld(world)).toEqual([]);const raw=serializeWorld(world),loaded=deserializeWorld(raw);expect(validateWorld(loaded)).toEqual([]);expect(serializeWorld(loaded)).toBe(raw);return raw;}
 function scene(){
-  const world=deconstructionCamp(1,32),pawn=world.pawns[0]!;expect(Number(world.schemaVersion)).toBe(297);expect(effectiveCore297(world)).toBe(0);
+  const world=deconstructionCamp(1,32),pawn=world.pawns[0]!;expect(world.schemaVersion).toBe(SCHEMA_VERSION);expect(effectiveCore297(world)).toBe(0);
   Object.assign(pawn,{x:10,z:10,hunger:70,rest:80,needCooldown:20});pawn.schedule.fill('anything');pawn.recreation.level=100;
   for(const key of Object.keys(pawn.priorities) as (keyof Pawn['priorities'])[])pawn.priorities[key]=0;
   if(world.wildlife)world.wildlife.animals=[];expect(validateWorld(world)).toEqual([]);

@@ -30,6 +30,8 @@ import type {Cell,World} from './types.ts';
 import {beginHumanThreatCandidates379} from './human-threat-candidates-379.ts';
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {recordMovementMotionCandidates379} from './core-motion-publication-receipt-379.ts';
+import {bombRefugeTakesTravel,trackBombDangerSources} from './bomb-danger-sources.ts';
+import {beginFleeCowering} from './threats.ts';
 
 /** No needs, work production or autonomous planner is run at the physical rate. */
 export function createCoreMovement297(world:World){
@@ -56,6 +58,7 @@ export function createCoreMovement297(world:World){
  };
  const readLight:LightReader=Object.assign(()=>passLight(),{speedAt:(cell:Cell)=>light.speedAt(world,cell,passLight)});
  const grid=()=>blocked??=blockedCells(world);
+ const dangerSources=trackBombDangerSources(world);
  const animals=createAnimalCoreMovement297(world);
  return {
   invalidate(){lightPass=undefined;lightKey=undefined;animals.invalidate();passengers=undefined;budget.structureGeometry=undefined;invalidatePhysicalDoors297(world);blocked=undefined;},
@@ -105,10 +108,12 @@ export function createCoreMovement297(world:World){
     // Clinical/task invalidation stays authoritative. A stale path is never
     // extended after an impact, command, retirement or ownership transfer.
     if(pawn.state!=='moving'&&!pawn.draft)continue;
-    const tactical=!!pawn.draft&&!isForcedConsuming(pawn)&&!isDraftedTending(pawn)&&!isDraftedRescue(world,pawn)&&!isDraftedEquipment346(world,pawn);
+    // Combat retains its own approach and recovery before a queued drafted move.
+    const tactical=!!pawn.draft&&!pawn.shooting&&!pawn.melee&&!pawn.openCasket&&!isForcedConsuming(pawn)&&!isDraftedTending(pawn)&&!isDraftedRescue(world,pawn)&&!isDraftedEquipment346(world,pawn);
     const target=pawn.draft?.target,tacticalActive=tactical&&(pawn.draft!.queue.length>0||!!target&&(target.x!==pawn.x||target.z!==pawn.z)||before>0);
     if(!pawn.path.length&&!tacticalActive)continue;
     if(medicallyStopped(pawn)||isStunned(pawn,core)||readCarrier(pawn.id))continue;
+    if(dangerSources.size&&bombRefugeTakesTravel(world,pawn,core,dangerSources))continue;
     const x=pawn.x,z=pawn.z,m=pawn.motion;
     if(tactical)processDraft(world,pawn,grid,budget,readLight);
     // The shared structure index (validated on each read) answers the door-corner
@@ -116,7 +121,14 @@ export function createCoreMovement297(world:World){
     // startTravel is admitted: the stun/medical/carrier tests above and canStep's
     // actorStepAllowed(world, pawn, next) were just answered, nothing changed since.
     else if(roperHeld377(world,pawn,core))continue;
-    else {const next=pawn.path[0];if(next&&canStep(world,pawn,next,grid(),CIVIL_TRANSIT_BLOCKERS,captureStructureNavigation(world))&&startTravel(world,pawn,next,readLight,undefined,false,true))shiftActorPath297(pawn.path);}
+    else {const next=pawn.path[0];if(next&&canStep(world,pawn,next,grid(),CIVIL_TRANSIT_BLOCKERS,captureStructureNavigation(world))&&startTravel(world,pawn,next,readLight,undefined,false,true)){
+     shiftActorPath297(pawn.path);
+     if(!pawn.path.length){
+      // Pursuit may search again after arrival. A fleeing civilian cowers first.
+      if(pawn.melee)pawn.planCooldown=0;
+      if(pawn.flee)beginFleeCowering(pawn,pawn.flee);
+     }
+    }}
     if(m!==pawn.motion||x!==pawn.x||z!==pawn.z){if(!changed.includes(pawn.id))changed.push(pawn.id);keepMotion(pawn.id);touchPassengers(pawn);changedCells=true;}
    }}finally{closeThreatCandidates();}
    const animal=animals.advance();for(const id of animal.actorsChanged){if(!changed.includes(id))changed.push(id);keepMotion(id);}

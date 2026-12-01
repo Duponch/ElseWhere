@@ -1,4 +1,6 @@
 import {expect,test} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {applyCommand,stepWorld,validateWorld} from '../src/sim/index.ts';
 import {addMaterial} from '../src/sim/materials.ts';
 import {commercialItemMassGrams} from '../src/sim/commercial-mass.ts';
@@ -12,8 +14,7 @@ import {tradingAtContact} from '../src/sim/trade-contact.ts';
 import {quoteTrade,tradeGoods} from '../src/sim/trade-goods.ts';
 import {tradeRefusal} from '../src/sim/trade-prices.ts';
 import {generateExoticStock} from '../src/sim/trade-stock.ts';
-import {advanceVisitors,enableVisitors} from '../src/sim/visitors.ts';
-import type {MaterialPile} from '../src/sim/types.ts';
+import type {MaterialPile,World} from '../src/sim/types.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {visitorTradeFixture} from './scenarios/visitors.ts';
 
@@ -42,11 +43,18 @@ test('exotic stock appends100..500 in physical stacks and preserves every histor
   }
 });
 
-test('a natural local exotic arrival supplies the finite new stock and roundtrips its possessions',()=>{
-  const w=deconstructionCamp(1,32);enableVisitors(w);w.tick=w.visitors!.exotic!.pending[0]!;advanceVisitors(w);
-  const merchant=w.pawns.find(p=>p.visitor?.merchantKind==='exotic')!;
+test('a natural V206 local exotic arrival retains its finite physical stock through migration and roundtrip',()=>{
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-exotic-visit-206.json.gz',import.meta.url))).toString('utf8');
+  const source=JSON.parse(raw) as World,w=deserializeWorld(raw);
+  expect(source.schemaVersion).toBe(206);
+  const old=source.pawns.find(p=>p.visitor?.merchantKind==='exotic')!;
+  const merchant=w.pawns.find(p=>p.id===old.id)!;
   expect(merchant.visitor!.role).toBe('trader');
-  expect(count(w.piles.filter(p=>p.owner.type==='inventory'&&p.owner.pawnId===merchant.id),'neutroamine')).toBeGreaterThanOrEqual(100);
+  expect(merchant.visitor!.merchantKind).toBe('exotic');
+  const goods=(world:World)=>world.piles.filter(p=>p.owner.type==='inventory'&&p.owner.pawnId===old.id);
+  expect(count(goods(w),'neutroamine')).toBeGreaterThanOrEqual(100);
+  expect(count(goods(w),'neutroamine')).toBeLessThanOrEqual(500);
+  expect(goods(w).map(({id,item,quantity,owner})=>({id,item,quantity,owner}))).toEqual(goods(source).map(({id,item,quantity,owner})=>({id,item,quantity,owner})));
   expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
 });
 

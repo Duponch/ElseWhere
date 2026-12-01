@@ -1,15 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { expect,test } from 'vitest';
-import { prepareScytherDemo,SCYTHER_CELLS } from '../scripts/create-scyther-v213-test-save.ts';
+import { SCYTHER_CELLS,SCYTHER_DEMO_PATH } from '../scripts/create-scyther-v213-test-save.ts';
 import { applyCommand } from '../src/sim/engine.ts';
 import { newCookingBill,validBillSettings } from '../src/sim/cooking-bills.ts';
 import { chooseMechanoidComposition,enableMechanoidRaids,validMechanoidComposition } from '../src/sim/mechanoid-raids.ts';
 import { validateMechanoidRaids } from '../src/sim/mechanoid-raid-save.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
-import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
+import type { World } from '../src/sim/types.ts';
+import { asOldSchema,numberOnlyWorld } from './scenarios/old-schema.ts';
 
 function legacyMechanicalCamp():World {
-  const w=prepareScytherDemo();Object.assign(w,{schemaVersion:196});delete w.raids!.mechanoid!.ranged;
+  const raw=readFileSync(SCYTHER_DEMO_PATH,'utf8');expect(JSON.parse(raw).schemaVersion).toBe(194);
+  // The 194→195 and 195→196 steps only advance the number.
+  const w:World=JSON.parse(asOldSchema(raw,196));
+  expect(w.raids?.mechanoid?.ranged).toBeUndefined();
   const table=w.structures.find(s=>s.kind==='machining-table')!;
   table.bills!.push(newCookingBill(w.nextId++,'shred-mechanoid',196));
   return w;
@@ -18,14 +22,14 @@ function legacyMechanicalCamp():World {
 test('immutable public196 migrates its number alone without adopting mechanical ranged permission',()=>{
   const raw=readFileSync('public/test-saves/v216/globe-voyage.json','utf8'),before=JSON.parse(raw);
   expect(before.schemaVersion).toBe(196);
-  const w=deserializeWorld(raw);expect(w).toEqual({...before,schemaVersion:SCHEMA_VERSION});
+  const w=deserializeWorld(raw);expect(w).toEqual(numberOnlyWorld(before));
   expect(w.raids?.mechanoid?.ranged).toBeUndefined();
   expect(deserializeWorld(serializeWorld(w))).toEqual(w);
 });
 
 test('old mechanical agenda and bill stay unchanged until explicit idempotent adoption',()=>{
-  const historical=legacyMechanicalCamp(),before=structuredClone(historical);
-  const w=deserializeWorld(JSON.stringify(historical));expect(w).toEqual({...before,schemaVersion:SCHEMA_VERSION});
+  const historical=legacyMechanicalCamp(),raw=JSON.stringify(historical);
+  const w=deserializeWorld(raw);expect(w).toEqual(numberOnlyWorld(JSON.parse(raw)));
   const policyBefore=structuredClone(w.raids!.mechanoid!),agendaBefore=structuredClone(w.raids!.cassandra),rng=w.rng,next=w.nextId;
   const table=w.structures.find(s=>s.kind==='machining-table')!,bill=table.bills![0]!;
   expect(Object.keys(bill.filters)).toEqual(['scyther-corpse']);
@@ -54,7 +58,8 @@ test('strict196 rejects future permission, carcass filters and own undefined key
     const storage=structuredClone(before);storage.stockpiles.push({id:storage.nextId++,x:5,z:5,priority:1,capacity:75,filters:{wood:false,food:false,steel:false,component:false,furniture:false},items:{[item]:true}});
     expect(()=>deserializeWorld(JSON.stringify(storage))).toThrow(/Invalid version 196 save/);
   }
-  expect(deserializeWorld(JSON.stringify(before))).toEqual({...before,schemaVersion:SCHEMA_VERSION});
+  const raw=JSON.stringify(before);
+  expect(deserializeWorld(raw)).toEqual(numberOnlyWorld(JSON.parse(raw)));
 });
 
 test('ranged ticket uses affordable successive members while the unadopted selector retains its historical RNG branch',()=>{

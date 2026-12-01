@@ -4,18 +4,13 @@ import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {claimLocalActorBed256} from '../src/sim/actor-bed-local-256.ts';
 import {bedSlotCell} from '../src/sim/bed-slots.ts';
 import {coupleBed285,coupleBedBurning285} from '../src/sim/couple-bed-285.ts';
-import {coupleClockDraft285,coupleOpportunityRoll285} from '../src/sim/couple-random-285.ts';
-import {coupleBiologicalYears285,coupleHourlyChance285,coupleMtbHours285} from '../src/sim/couple-rules-285.ts';
+import {coupleClockDraft285} from '../src/sim/couple-random-285.ts';
 import {tryCoupleOpportunity285,reconcileCouple285,processCouple285} from '../src/sim/couple-runtime-285.ts';
 import {prepareCoupleRelease285} from '../src/sim/couple-release-285.ts';
 import {footprintCells} from '../src/sim/definitions.ts';
 import {startFire} from '../src/sim/fire.ts';
-import {pawnBody} from '../src/sim/health-rules.ts';
 import {HUMAN_YEAR_TICKS} from '../src/sim/human-age.ts';
-import {relationshipIndex} from '../src/sim/relationship-runtime.ts';
-import {knownRomanceChanceFactor,romanceAgeFactor} from '../src/sim/relationship-state.ts';
-import {opinionOf} from '../src/sim/social-state.ts';
-import type {Pawn} from '../src/sim/types.ts';
+import {prepareCoupleFixtureCheck} from './scenarios/couple-opportunity.ts';
 
 /** Declared real map/bed/adult preparation, with an existing deterministic
  * positive check date. No seed replacement, played construction or fire spread
@@ -25,25 +20,14 @@ function prepared(){
  Object.assign(bed,{material:'wood'});
  w.relationships={links:[{kind:'lover',aId:Math.min(a.id,b.id),bId:Math.max(a.id,b.id),recordedAt:w.tick-1}]};
  for(const [p,slot]of [[a,0],[b,1]]as const){
-  delete p.nativeHuman;delete p.health;delete p.social;delete p.mental;delete p.medicalSleep;delete p.traits;
+  delete p.nativeHuman;delete p.health;delete p.social;delete p.mental;delete p.medicalSleep;
+  p.traits=['bisexual'];
   p.age={biologicalTicks:30*HUMAN_YEAR_TICKS,chronologicalTicks:30*HUMAN_YEAR_TICKS};
   claimLocalActorBed256(w,p,bed,slot);
   Object.assign(p,bedSlotCell(bed,slot),{state:'sleeping',need:null,jobId:null,haul:null,cooking:null,path:[],moveCooldown:0,motion:null,hunger:100,rest:50});
   p.orders.active=null;p.orders.queue=[];p.recreation.task=null;
  }
- const index=relationshipIndex(w),person=(p:Pawn,q:Pawn)=>{
-  const age=coupleBiologicalYears285(p)!,otherAge=coupleBiologicalYears285(q)!;
-  return {ageYears:age,pain:0,consciousness:pawnBody(p).capacities.consciousness,opinion:opinionOf(p,q.id,w.tick,w),
-   attraction:romanceAgeFactor(age,otherAge)*knownRomanceChanceFactor(index,p.id,q.id)};
- };
- const mtb=coupleMtbHours285(person(a,b),person(b,a));
- if(mtb===undefined||!Number.isFinite(mtb))throw Error('Prepared real pair has no finite opportunity');
- const chance=coupleHourlyChance285(mtb),initial=w.tick;let found=false;
- for(let n=0;n<2000;n++){
-  const tick=initial+n*250;
-  if(coupleOpportunityRoll285(w.seed,a.id,tick*10)<chance){w.tick=tick;found=true;break;}
- }
- if(!found)throw Error('No positive check date within the declared bound');
+ prepareCoupleFixtureCheck(w,a,b);
  for(const p of [a,b])p.need={kind:'sleep',phase:'sleep',bedId:bed.id,target:{x:p.x,z:p.z},roomRest:{nextAt:w.tick+750,applied:false}};
  const heads=[bedSlotCell(bed,0)!,bedSlotCell(bed,1)!];
  const foot=footprintCells(bed).find(c=>!heads.some(h=>h.x===c.x&&h.z===c.z));

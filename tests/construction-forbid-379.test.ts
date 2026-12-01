@@ -6,7 +6,8 @@ import {constructionForbidTarget379} from '../src/sim/construction-forbid-379.ts
 import {validConstructionMarkers379} from '../src/sim/construction-state-379.ts';
 import {validConstructionTransport379} from '../src/sim/construction-forbid-save-379.ts';
 import {queryOrderOptions} from '../src/sim/player-orders.ts';
-import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
+import type {World} from '../src/sim/types.ts';
+import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
 import {SnapshotEncoder,SnapshotDecoder,type SnapshotMessage} from '../src/bridge/snapshots.ts';
 import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation-assembler.ts';
 import {createNativeCloneResidentLane} from '../src/bridge/native-clone-resident.ts';
@@ -62,7 +63,9 @@ test('an already-cutting physical blocker may finish, then the forbidden ghost r
  until(w,()=>!w.resources.some(r=>r.id===tree.id));expect(job.forbidden379).toBe(true);expect(job.progress).toBe(0);expect(job.escrow.wood).toBe(0);expect(p.jobId).toBeNull();stepWorld(w,15);expect(w.structures).toHaveLength(0);expect(w.jobs).toContain(job);
 });
 test('378 is strict before a neutral379 migration; permission, batch and tailor history cannot be smuggled backwards',()=>{
- const {w}=camp(),old=JSON.parse(serializeWorld(w));old.schemaVersion=378;expect(validateCampaignSchema378(old)).toEqual([]);expect(JSON.parse(serializeWorld(deserializeWorld(JSON.stringify(old))))).toEqual({...old,schemaVersion:SCHEMA_VERSION});
+ const {w}=camp(),current=serializeWorld(w),raw378=asOldSchema(current,378),old=JSON.parse(raw378);
+ expect(validateCampaignSchema378(old)).toEqual([]);
+ expect(serializeWorld(deserializeWorld(raw378))).toBe(asNumberOnly(current,378));
  for(const field of ['forbidden379','tailorSteel379','constructionBatch379']){const raw=structuredClone(old);if(field==='constructionBatch379')raw.pawns[0].haul={constructionBatch379:undefined};else raw.jobs=[{id:raw.nextId++,kind:'electric-tailor-bench',material:'steel',construction:'blueprint',[field]:true}];expect(validateCampaignSchema378(raw).length).toBeGreaterThan(0);}
  const job={kind:'bed',construction:'blueprint',forbidden379:true};expect(validConstructionMarkers379(job,378)).toBe(false);expect(validConstructionMarkers379(job,379)).toBe(true);
  for(const value of [undefined,false,1])expect(validConstructionMarkers379({...job,forbidden379:value},379)).toBe(false);

@@ -49,10 +49,14 @@ function fixedPartsAndReachableEnd(box:NativePageBox){
 }
 
 describe('management panels adapt to actual content while long lists remain reachable',()=>{
-  it('grows each roster from0 to3 to45 records, and a short roster does not expand on a taller screen',()=>{
+  it('fits adaptive rosters to their rows and keeps Factions at the Core height',()=>{
     for(const id of rosters){
       const empty=layout(roster(id,0)),short=layout(roster(id,3)),long=layout(roster(id,45)),taller=layout(roster(id,3),1280,1400);
-      expect(empty.height).toBeLessThan(short.height);expect(short.height).toBeLessThan(long.height);
+      if(id==='factions'){
+        expect([empty.height,short.height,long.height]).toEqual([684,684,684]);
+      }else{
+        expect(empty.height).toBeLessThan(short.height);expect(short.height).toBeLessThan(long.height);
+      }
       expect(taller.height).toBeCloseTo(short.height,8);
       expect(records(short)).toHaveLength(3);expect(records(long)).toHaveLength(45);
       expect(short.contentHeight).toBeLessThanOrEqual(short.body.height+.01);

@@ -1,5 +1,6 @@
-import {expect,test,vi} from 'vitest';
+import {beforeAll,expect,test,vi} from 'vitest';
 import {peaceTalksCamp473} from './scenarios/peace-talks-v473.ts';
+import {prepareTradeRequestBaseline462,TRADE_REQUEST_PREPARATION_TIMEOUT} from './scenarios/trade-requests-v462.ts';
 import {peaceTalksArrivalReason293,preparePeaceTalksResolution293,expirePeaceTalks293} from '../src/sim/peace-talks-runtime-293.ts';
 import {peaceDiplomat293,peaceOutcome293,draftPeaceSocialXp293} from '../src/sim/peace-talks-rules-293.ts';
 import {advanceCaravanArrivals261} from '../src/sim/caravan-arrival-261.ts';
@@ -17,6 +18,9 @@ import {xpRequired,XP_SCALE} from '../src/sim/skills.ts';
 import {validPeaceTalksSite293} from '../src/sim/peace-talks-save-293.ts';
 import * as peaceRules from '../src/sim/peace-talks-rules-293.ts';
 import type {PeaceTalksOutcome293} from '../src/sim/peace-talks-state-293.ts';
+
+// Budget the one historical migration independently of each diplomacy case.
+beforeAll(()=>{prepareTradeRequestBaseline462();},TRADE_REQUEST_PREPARATION_TIMEOUT);
 
 // Conditioned initial RNG is a declared isolated test stimulus. No played
 // campaign is repaired and no completed negotiation is rolled a second time.

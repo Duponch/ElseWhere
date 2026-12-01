@@ -1,11 +1,14 @@
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {expect,test} from 'vitest';
+import {numberOnlyWorld} from './scenarios/old-schema';
 import {recruitmentUiFixture} from './scenarios/prison-camp.ts';
 import {validRescueShape,validateRescues,validArrestRescueTransport} from '../src/sim/rescue-save.ts';
 import {validPrisonerPawnShape,validatePrisoners} from '../src/sim/prisoner-save.ts';
 import {createPrisonerState} from '../src/sim/prisoner-state.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import {SCHEMA_VERSION,type Pawn,type World} from '../src/sim/types.ts';
+import type {Pawn,World} from '../src/sim/types.ts';
 
 function arrest(phase:'approach'|'carry'='approach'){
   const {world:w,actorId,patientId,bedId}=recruitmentUiFixture();
@@ -46,9 +49,19 @@ test.each(['approach','carry'] as const)('%s arrest checkpoints retain the same 
 });
 
 test('212 migration preserves foreign detention and does not invent arrest, colony detention or random draws',()=>{
-  const {world:w}=recruitmentUiFixture();w.schemaVersion=212 as World['schemaVersion'];const before=structuredClone(w);
-  expect(deserializeWorld(JSON.stringify(w))).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(w).toEqual(before);
-  for(const phase of ['approach','carry'] as const){const bad=arrest(phase).w;bad.schemaVersion=212 as World['schemaVersion'];expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();expect(checkpoint(bad).status).toBe('resync');}
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-detention-212.json.gz',import.meta.url))).toString('utf8');
+  const old=JSON.parse(raw),loaded=deserializeWorld(raw);
+  expect(old.schemaVersion).toBe(212);expect(loaded).toEqual(numberOnlyWorld(old));
+  expect(loaded.rng).toBe(old.rng);
+  expect(loaded.pawns.filter(p=>p.prisoner).map(p=>[p.id,p.faction])).toEqual([[3,'outlaws']]);
+  expect(loaded.pawns.every(p=>!p.rescue?.arrest)).toBe(true);
+  for(const phase of ['approach','carry'] as const){
+    const future=arrest(phase),bad=structuredClone(old);
+    bad.pawns[0].rescue=future.actor.rescue;
+    expect(validArrestRescueTransport(bad)).toBe(false);
+    expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
+    future.w.schemaVersion=212 as World['schemaVersion'];expect(checkpoint(future.w).status).toBe('resync');
+  }
 });
 
 test('approach requires the still-admissible crisis and a live distinct colon with a prison bed',()=>{

@@ -74,7 +74,7 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
     const recipe=PRODUCTION_RECIPES[taskRecipe(c)];
     if(version<379&&(c.recipe==='make-patchleather'||c.recipe==='brew-wort'||isKibbleRecipe(c.recipe)||isPemmicanRecipe(c.recipe)||isBiofuelRecipe(c.recipe))&&Array.isArray(c.ingredients)&&c.ingredients.some(i=>record(i)&&i.stage!=='placed'&&Number(i.quantity)>10))errors.push('Oversized biofuel ingredient cargo.');
     const returningToWork=version>=400&&c.phase==='gather'&&c.progress>0;
-    if(c.workTicks!==undefined&&(version<79||taskWork(c,w)!=='cook'&&!isMechSalvageRecipe(c.recipe)&&!medicine&&!isDrugRecipe395(c.recipe)||c.phase!=='work'&&!returningToWork||!int(c.workTicks,1,Math.floor(Number.MAX_SAFE_INTEGER/1000))))errors.push('Invalid cooking work duration.');
+    if(c.workTicks!==undefined&&(version<79||taskWork(c)!=='cook'&&!isMechSalvageRecipe(c.recipe)&&!medicine&&!isDrugRecipe395(c.recipe)||c.phase!=='work'&&!returningToWork||!int(c.workTicks,1,Math.floor(Number.MAX_SAFE_INTEGER/1000))))errors.push('Invalid cooking work duration.');
     if(medicine&&c.phase==='work'&&c.workTicks===undefined)errors.push('Missing medicine work duration.');
     if(c.storageQuantity!==undefined&&(version<32||c.recipe!=='make-patchleather'&&c.recipe!=='brew-wort'&&!isKibbleRecipe(c.recipe)&&!isPemmicanRecipe(c.recipe)&&!isSmeltingRecipe(c.recipe)&&!isBiofuelRecipe(c.recipe)&&!isMechSalvageRecipe(c.recipe)&&c.recipe!=='stone-blocks'&&c.recipe!=='butcher-creature'&&c.recipe!=='cook-simple-meal-bulk'&&c.recipe!=='cook-fine-meal-bulk'&&c.recipe!=='cook-vegetarian-fine-meal-bulk'&&c.recipe!=='cook-carnivore-fine-meal-bulk'&&c.recipe!=='cook-lavish-meal-bulk'&&c.recipe!=='cook-vegetarian-lavish-meal-bulk'&&c.recipe!=='cook-carnivore-lavish-meal-bulk'||c.phase!=='output'||c.storageId===null||!int(c.storageQuantity,1,recipe.outputUnits)))errors.push('Invalid production output quantity.');
     if(!record(c)||!int(c.stationId,1)||!int(c.billId,1)||!cell(c.spot)||!cell(c.actionCell)||!['gather','work','output',...(version>=11?['interrupted']:[])].includes(c.phase as string)
@@ -88,7 +88,11 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
   const stations=new Set<number>(),spots=new Set<number>();
   for(const p of w.pawns)if(p.cooking) {
     const c=p.cooking,station=w.structures.find(s=>s.id===c.stationId&&stationAccepts(s,taskRecipe(c))),bill=station?.bills?.find(b=>b.id===c.billId);
-    if(!station||!bill||bill.recipe!==taskRecipe(c)||bill.suspended||storedPriority(p,taskWork(c,w))===0&&!(version>=20&&p.orders.active==='cook')||p.jobId!==null||p.haul!==null||p.need!==null){errors.push('Invalid cooking task ownership.');continue;}
+    // Existing saves may contain a task offered using the recipe's default
+    // station. Keep its physical ownership; the worker rechecks the real bill giver.
+    if(!station||!bill||bill.recipe!==taskRecipe(c)||bill.suspended
+      ||storedPriority(p,taskWork(c,station))===0&&storedPriority(p,taskWork(c))===0&&!(version>=20&&p.orders.active==='cook')
+      ||p.jobId!==null||p.haul!==null||p.need!==null){errors.push('Invalid cooking task ownership.');continue;}
     if(c.recipe==='make-medicine'&&(!existingProductionAllowed(w,c.recipe)||c.phase!=='output'&&!productionWorkerQualified(p,c.recipe)))errors.push('Unqualified medicine production.');
     if(isBiofuelRecipe(c.recipe)&&!existingProductionAllowed(w,c.recipe))errors.push('Unavailable biofuel production.');
     if(isSmeltingRecipe(c.recipe)&&(!existingProductionAllowed(w,c.recipe)||c.phase!=='output'&&!productionWorkerQualified(p,c.recipe)))errors.push('Unqualified smelting production.');

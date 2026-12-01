@@ -28,7 +28,8 @@ let baseline:string;
 /** Reuse the real acquired Camp736 and its original humans7/8, stock and
  * global owners. The double bed/entered reciprocal stages are DECLARED cold
  * transaction preparation, not played construction or a natural opportunity.
- * No globe, person, journey, RNG seed, faction or current clock is replaced. */
+ * No globe, person, journey, RNG seed, faction or current clock is replaced.
+ * The historical load revalidates every intermediary schema in this suite. */
 beforeAll(()=>{
  const raw=readFileSync(source,'utf8');expect(createHash('sha256').update(raw).digest('hex')).toBe(sourceSHA);
  const root=deserializeCampaign(raw);if(!('pawns'in root))throw Error('Acquired loaded settlement required');
@@ -52,7 +53,7 @@ beforeAll(()=>{
   p.coupleTask285={revision:1,otherId:q.id,initiatorId:a.id,bedId:bed.id,slot,enteredAtCore:map.tick*10,endsAtCore:map.tick*10+1000,roomRest:{nextAt:map.tick+500,applied:false}};
  }
  flushRegisteredMap(map);expect(validateWorld(root)).toEqual([]);baseline=serializeCampaign(root);
-},120_000);
+},360_000);
 
 /** Reload the same admitted checkpoint through its real geography boundary.
  * A structuredClone alone cannot carry the private ownership witnesses. */

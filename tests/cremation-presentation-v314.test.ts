@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest';
 import {crematoriumParts} from '../src/render/crematorium-parts.ts';
 import {constructionPreviewParts} from '../src/render/construction-preview-parts.ts';
+import {decorateFurniturePlacements} from '../src/render/furniture-surface-design.ts';
 import {deconstructionCamp,fixtureBuilding} from './scenarios/deconstruction.ts';
 import {cookingSpot} from '../src/sim/cooking-bills.ts';
 import {structureBeauty} from '../src/sim/room-beauty.ts';
@@ -11,7 +12,7 @@ import type {Structure} from '../src/sim/types.ts';
 
 test.each([0,1,2,3] as const)('actual crematorium model and ghost share bounded stone geometry outside the worker, orientation %i',orientation=>{
   const world=deconstructionCamp(),s:Structure={...fixtureBuilding(world,'electric-crematorium',16,16,orientation),material:'granite-blocks',power:{on:false,parentId:null},bills:[]};world.structures=[s];
-  const before=structuredClone(world),finished=crematoriumParts(world),preview=constructionPreviewParts(world,[{kind:s.kind,x:s.x,z:s.z,orientation,material:s.material}]);
+  const before=structuredClone(world),finished=decorateFurniturePlacements(world,crematoriumParts(world)),preview=constructionPreviewParts(world,[{kind:s.kind,x:s.x,z:s.z,orientation,material:s.material}]);
   const normalize=(parts:typeof finished)=>parts.map(({key,targetId,ry=0,...p})=>({...p,ry})).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
   expect(finished).toHaveLength(19);expect(normalize([...preview.boxes,...preview.rotatedBoxes])).toEqual(normalize(finished));expect(world).toEqual(before);
   for(const p of finished){const angle=orientation*Math.PI/2,dx=p.x-s.x,dz=p.z-s.z,x=dx*Math.cos(angle)-dz*Math.sin(angle),z=dx*Math.sin(angle)+dz*Math.cos(angle);expect(Math.abs(x)+(p.sx??1)/2).toBeLessThanOrEqual(1.500001);expect(z-(p.sz??1)/2).toBeGreaterThanOrEqual(-.500001);expect(z+(p.sz??1)/2).toBeLessThanOrEqual(1.500001);expect(p.targetId).toBe(s.id);}

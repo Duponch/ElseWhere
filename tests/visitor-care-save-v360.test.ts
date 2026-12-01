@@ -174,7 +174,13 @@ test('V360 a real healed guest departure freezes its changed care ceiling and po
   expect(applyCommand(w,{type:'medical-care',pawnId:patient.id,care:'best'}).ok).toBe(true);exact(w);
   untilVisitorCare(w,()=>!doctor.rescue&&patient.need?.kind==='sleep'&&patient.need.bedId===bed.id,120);
   expect(applyCommand(w,{type:'priority',pawnId:doctor.id,work:'doctor',value:1}).ok).toBe(true);
-  untilVisitorCare(w,()=>!w.pawns.some(p=>p.id===patient.id),1600);
+  const group=w.visitors!.groups.find(g=>g.id===patient.visitor!.group)!;
+  expect(group.phase).toBe('arriving');expect(patient.visitor!.goal).toBeNull();
+  untilVisitorCare(w,()=>patient.visitor!.goal?.x===group.spot.x&&patient.visitor!.goal?.z===group.spot.z&&!!patient.motion,1200);
+  untilVisitorCare(w,()=>group.phase==='staying',200);
+  untilVisitorCare(w,()=>group.phase==='leaving',Math.floor(group.durationCore/10)+1);
+  expect(group.reason).toBe('timeout');
+  untilVisitorCare(w,()=>!w.pawns.some(p=>p.id===patient.id),350);
   const archive=w.visitors!.departed.find(d=>d.pawn.id===patient.id)!;
   expect(archive.pawn.visitor!.medicalGuestAt).toBe(at);expect(archive.pawn.medicalCare).toBe('best');expect(archive.pawn.bedId).toBeNull();
   expect(personalVisitorPiles({...w,piles:archive.items},patient.id)).toEqual(personal);exact(w);

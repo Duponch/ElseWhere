@@ -89,5 +89,8 @@ test('historical captive raid escape retains its old receipt without release pro
   const d=w.raids!.departed[0]!;
   expect(d.items).toEqual([shirt]);expect(d.reason).toBeUndefined();expect(d.capturedAt).toBeUndefined();expect(d.releasedAt).toBeUndefined();
   expect(w.prisonDepartures).toBeUndefined();expect(validateWorld(w)).toEqual([]);
-  expect(validateRaids(w,201,new Set(w.pawns.map(q=>q.id)))).toEqual([]);
+  const archive = structuredClone(w);
+  archive.raids!.departed[0]!.items[0]!.apparel = newApparelState('cloth-shirt', undefined, 201);
+  expect(validateRaids(archive,201,new Set(w.pawns.map(q=>q.id)))).toEqual([]);
+  expect(validateRaids(w,201,new Set(w.pawns.map(q=>q.id)))).toContain('Invalid exported raid equipment.');
 });

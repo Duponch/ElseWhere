@@ -4,12 +4,11 @@ import { validOrbitalTransport } from '../src/sim/orbital-save.ts';
 import { orbitalConsoleSpot } from '../src/sim/orbital-rules.ts';
 import { addMaterial,materialCanFit,pileCell,colonyPile,refreshStock } from '../src/sim/materials.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
-import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
+import type {World} from '../src/sim/types.ts';
+import {numberOnlyWorld} from './scenarios/old-schema';
+import {legacyIndustrySave} from './helpers/legacy-industry-saves';
 import { orbitalCamp } from './helpers/orbital-v281.ts';
 import { medicalCamp } from './scenarios/health.ts';
-import { initialFoodPolicies } from '../src/sim/food-policy.ts';
-import { adoptPasteFoodPolicies } from '../src/sim/food-policy-save.ts';
-import { withoutFodderDefaults } from './scenarios/legacy-skills.ts';
 
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
 function refused(w:World){expect(validOrbitalTransport(w,w.schemaVersion)).toBe(false);expect(checkpoint(w).status).toBe('resync');expect(()=>deserializeWorld(JSON.stringify(w))).toThrow();}
@@ -38,10 +37,12 @@ test('approach and settled ready keep their actual exclusive console claim',()=>
 });
 
 test('215 migration is neutral and has no retroactive arrival, stock, task or RNG draw',()=>{
-  const w=medicalCamp();w.foodPolicies=initialFoodPolicies(true,true,true,true,true,false);withoutFodderDefaults(w);w.schemaVersion=215 as World['schemaVersion'];delete w.orbital;
-  const before=structuredClone(w),expected=structuredClone(w);expected.schemaVersion=SCHEMA_VERSION;adoptPasteFoodPolicies(expected);
-  const loaded=deserializeWorld(JSON.stringify(w));
-  expect(loaded).toEqual(expected);expect(w).toEqual(before);expect(Object.hasOwn(loaded,'orbital')).toBe(false);
+  const raw=legacyIndustrySave(215),old=JSON.parse(raw),loaded=deserializeWorld(raw);
+  expect(old.schemaVersion).toBe(215);
+  expect(loaded).toEqual(numberOnlyWorld(old));expect(loaded.rng).toBe(old.rng);
+  expect(Object.hasOwn(loaded,'orbital')).toBe(false);
+  expect(loaded.pawns.every(p=>!p.orbitalTrade)).toBe(true);
+  expect(loaded.piles.map(p=>p.id)).toEqual(old.piles.map((p:{id:number})=>p.id));
 });
 
 test('legacy schemas reject prospective fields even when own-undefined, devices and owners',()=>{

@@ -29,6 +29,7 @@ test('validates the source schema before a number-only migration and rejects mal
   expect(validateWorld(w)).toEqual([]);
   const text=serializeWorld(w);
   expect(serializeWorld(deserializeWorld(text))).toBe(text);
+  expect(serializeWorld(deserializeWorld(asOldSchema(text,391)))).toBe(serializeWorld(numberOnlyWorld(JSON.parse(asOldSchema(text,391)))));
   pawn.chemicalDesire392=.1;
   expect(validateWorld(w)).toContain('Invalid or future chemical desire need.');
   pawn.chemicalDesire392=.25;pawn.colonyOptimism392.ageCore=COLONY_OPTIMISM_DURATION_CORE+1;

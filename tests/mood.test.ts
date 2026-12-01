@@ -1,4 +1,7 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {asNumberOnly} from './scenarios/old-schema';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld } from '../src/sim/engine';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization';
@@ -55,14 +58,19 @@ test('situations follow physical removal, meal memories refresh without stacking
   const clone=deserializeWorld(serializeWorld(w));stepWorld(w,20);stepWorld(clone,20);expect(clone).toEqual(w);expect(vest.owner.type).toBe('ground');expect(view(w).some(t=>t.id.includes('apparel'))).toBe(false);
   rememberMeal(w,p,false,true);const expiry=p.memories[0]!.expiresAt;stepWorld(w,3);rememberMeal(w,p,false,true);expect(p.memories).toHaveLength(2);expect(p.memories[0]!.expiresAt).toBe(expiry+3);
   rememberMeal(w,p,true,false);expect(p.memories).toHaveLength(2);expect(view(w).filter(t=>t.kind==='memory').map(t=>t.offset)).toEqual([-3,-7]);
-  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();expect(decoder.adopt(encoder.encode(w,0,1))).toMatchObject({status:'applied',world:w});
+  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();expect(decoder.adopt(encoder.encode(w,0,1))).toMatchObject({status:'applied',world:campaignPresentation(w)});
   for(const m of p.memories)m.expiresAt=w.tick+2;p.schedule.fill('sleep');p.state='sleeping';p.need={kind:'sleep',phase:'sleep',bedId:null,target:{x:p.x,z:p.z}};p.rest=20;const sleepingMood=p.mood;stepWorld(w,2);expect(p.mood).toBe(sleepingMood);expect(p.memories).toEqual([]);valid(w);
   rememberMeal(w,p,false,true);for(const m of p.memories)m.expiresAt=w.tick+2;controlledInjury(w,p,'heart',15000);expect(p.state).toBe('dead');stepWorld(w,2);expect(p.memories).toEqual([]);valid(w);
 });
 
 test('strict V63 adoption preserves mood, needs, memories and PRNG then follows new dynamics with exact continuation',()=>{
-  const old=camp(),p=old.pawns[0]!;rememberMeal(old,p,false);p.mood=87.25;for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='fine-meal'&&item!=='lavish-meal');((old as any).schemaVersion=63,withoutResearch(old));
-  const migrated=deserializeWorld(JSON.stringify(old));expect(migrated).toEqual(withMigratedResearch({...old,schemaVersion:SCHEMA_VERSION}));
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-mood-63.json.gz',import.meta.url))).toString('utf8');
+  const old=JSON.parse(raw);
+  expect(old.schemaVersion).toBe(63);expect(old.pawns[0].mood).toBe(87.25);expect(old.pawns[0].memories).toHaveLength(1);
+  const migrated=deserializeWorld(raw);expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(serializeWorld(migrated)).toBe(asNumberOnly(raw,63));
+  expect(migrated.rng).toBe(old.rng);
+  expect(migrated.pawns[0]).toMatchObject({mood:old.pawns[0].mood,hunger:old.pawns[0].hunger,rest:old.pawns[0].rest,memories:old.pawns[0].memories});
   const copy=deserializeWorld(serializeWorld(migrated));stepWorld(migrated,60);stepWorld(copy,60);expect(copy).toEqual(migrated);expect(migrated.pawns[0]!.mood).toBeCloseTo(87.25-60*.032,8);valid(migrated);
   for(const mutate of [(v:any)=>v.pawns[0].mood=101,(v:any)=>v.pawns[0].memories[0].expiresAt=v.tick,(v:any)=>v.pawns[0].memories.push({...v.pawns[0].memories[0]})]){const v=structuredClone(old);mutate(v);expect(()=>deserializeWorld(JSON.stringify(v))).toThrow(/version 63/);}
 });

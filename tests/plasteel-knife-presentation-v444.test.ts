@@ -55,7 +55,7 @@ test('unfinished knife keeps a bare tang and blunt blank, while the existing fin
 test('the new blank uses a finite resident cargo range without extending either ordinary pawn rig',()=>{
  const cargo=cargoGeometry(),ordinary=pawnGeometry(),armored=pawnGeometry(true);
  try{
-  expect(ordinary.getAttribute('position').count).toBe(3190);expect(armored.getAttribute('position').count).toBe(3720);
+  expect(ordinary.getAttribute('position').count).toBe(6048);expect(armored.getAttribute('position').count).toBe(6540);
   const kind=itemCargoKind('unfinished-knife'),range=(cargo.userData.cargoRangesByKind as Record<number,CargoGeometryRange>)[kind]!;
   expect(range.count).toBe(72);expect(kind).not.toBe(itemCargoKind('plasteel-knife'));
   const position=cargo.getAttribute('position'),normal=cargo.getAttribute('normal'),types=cargo.getAttribute('cargoKind');
@@ -82,7 +82,9 @@ test('all three real station menus send the recipe, expose only checked plasteel
   station.bills=[newCookingBill(w.nextId++,'make-plasteel-knife')];
   const form=billControls(station,c=>sent.push(c)) as unknown as UiNode444;
   expect(form.all().filter(node=>node.className==='bill-cost').map(node=>node.textContent)).toEqual([plasteelKnifeRecipeDescription]);
-  const materials=form.all().filter(node=>node.tag==='input'&&node.type==='checkbox'&&node.dataset.field!=='suspended');
+  const details=form.all().find(node=>node.tag==='details'&&node.querySelector('[data-field="plasteel"]'))!;
+  const materials=details.all().filter(node=>node.tag==='input'&&node.type==='checkbox');
+  expect(form.querySelector('[data-apparel-reserve]')).toBeNull();
   expect(materials.map(node=>[node.dataset.field,node.checked])).toEqual([['plasteel',true]]);
   form.querySelector('[data-apply-bill]')!.onclick!();expect(sent.at(-1)).toMatchObject({type:'bill-update',structureId:station.id,billId:station.bills[0]!.id,settings:{filters:{plasteel:true},mode:'times',target:1,destination:'stockpile'}});
  }

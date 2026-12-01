@@ -14,6 +14,7 @@ import {feedingReason} from '../src/sim/feeding-rules.ts';
 import {newApparelState} from '../src/sim/apparel-rules.ts';
 import {isColonist,hostileTo} from '../src/sim/affiliation.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import type {Command,World,Structure} from '../src/sim/types.ts';
 
 function valid(w:World){const errors=validateWorld(w);expect(errors,JSON.stringify({tick:w.tick,errors,p:w.pawns.map(p=>({id:p.id,state:p.state,need:p.need,ward:p.ward,rescue:p.rescue,prisoner:p.prisoner}))})).toEqual([]);}
@@ -51,7 +52,7 @@ test('capture carries the same hostile before admission; doctor treats and warde
   until(w,()=>!!a.feed);replay(w,2);expect(a.priorities.doctor).toBe(0);
   until(w,()=>p.hunger>50&&quantity(w,'medicine')<med);expect(quantity(w,'food')).toBe(before-1);expect(p.prisoner?.resistance).toBe(p.prisoner?.initialResistance);expect(p.health!.injuries.some(i=>i.tended)).toBe(true);
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),adopted=decoder.adopt(structuredClone(encoder.encode(w,0,6)));
-  expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(w);replay(w);
+  expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));replay(w);
 });
 
 test('capture recovery, cancellation and room-wide bed conversion keep physical identities and claims',()=>{

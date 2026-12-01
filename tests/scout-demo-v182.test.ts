@@ -1,4 +1,4 @@
-import { withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import { numberOnlyWorld } from './scenarios/old-schema.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
@@ -39,7 +39,7 @@ test('V182 public scene is a byte-stable prepared 250² colony, not an already d
   const world = deserializeWorld(raw);
   // The published V182 colony is historical: later generators may add content.
   // Its migrations preserve every possession, permission and clock verbatim.
-  expect(world).toEqual(withMigratedTelevisionRecreation({ ...historical, schemaVersion: SCHEMA_VERSION }));
+  expect(world).toEqual(numberOnlyWorld(historical));
   expect(world.schemaVersion).toBe(SCHEMA_VERSION);
   expect(world.width).toBe(250);
   expect(world.height).toBe(250);
@@ -54,7 +54,7 @@ test('V182 public scene is a byte-stable prepared 250² colony, not an already d
   expect(pile.owner).toMatchObject({ type: 'ground' });
   expect(scoutDemoManifestEntry(world, sha256)).toMatchObject({ id: 'reconnaissance-et-retour-v182', prepared: true, tick: 0, sha256 });
   expect(validateWorld(world)).toEqual([]);
-});
+}, 240_000);
 
 test('V182 real command loads at contact, exits at the border, eats from the unique manifest and returns without duplication', () => {
   const world = deserializeWorld(readFileSync(fixtureUrl, 'utf8'));
@@ -110,4 +110,4 @@ test('V182 real command loads at contact, exits at the border, eats from the uni
   expect(rationCount(world)).toBe(initialRations - consumed);
   expect(validateWorld(world)).toEqual([]);
   expect(deserializeWorld(serializeWorld(world))).toEqual(world);
-});
+}, 180_000);

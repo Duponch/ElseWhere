@@ -66,8 +66,10 @@ test('food HUD counts only real colony meals and presents every supported hopper
   // This narrow DOM port records the same rows updated in place by the HUD.
   class Node {
     dataset:Record<string,string>={};children:Node[]=[];hidden=false;className='';textContent='';title='';
+    style:Record<string,string>={};attributes=new Map<string,string>();
     constructor(readonly tag:string){}
     append(...children:Node[]){this.children.push(...children);}
+    setAttribute(name:string,value:string){this.attributes.set(name,value);}
     querySelector(selector:string):Node|undefined {return selector==='strong'?this.children.find(c=>c.tag==='strong'):this.children.find(c=>c.dataset.item===selector.match(/data-item="([^"]+)"/)?.[1]);}
   }
   const {world,hopper}=fixture(),container=new Node('div'),pawn=world.pawns[0]!;

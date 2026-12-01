@@ -14,7 +14,9 @@ import { structureRoomMarketValue } from '../src/sim/room-market-value.ts';
 import { STRUCTURE_SHOT_FILL } from '../src/sim/combat-content.ts';
 import { validOrbitalTransport } from '../src/sim/orbital-save.ts';
 import { orbitalConsoleSpot } from '../src/sim/orbital-rules.ts';
+import { applyCommand } from '../src/sim/engine.ts';
 import { orbitalCamp } from './helpers/orbital-v281.ts';
+import { medicalCamp } from './scenarios/health.ts';
 
 test.each(['orbital-beacon','comms-console'] as const)('%s uses fixed Core ingredients, work, skill and HP',kind=>{
   const beacon=kind==='orbital-beacon';
@@ -36,7 +38,7 @@ test('the six console cells rotate around their anchor and contact stays outside
     expect(new Set(cells.map(c=>c.z*world.width+c.x)).size).toBe(6);expect(footprintContains(s,spot)).toBe(false);
     for(let z=s.z-3;z<=s.z+3;z++)for(let x=s.x-3;x<=s.x+3;x++)expect(footprintContains(s,{x,z})).toBe(cells.some(c=>c.x===x&&c.z===z));
     expect(footprintCells({...s,kind:'deconstruct',deconstruction:{kind:s.kind}})).toEqual(cells);
-    expect(validOrbitalTransport(world,216)).toBe(true);
+    expect(validOrbitalTransport(world,world.schemaVersion)).toBe(true);
   }
   expect(footprintCells({kind:'orbital-beacon',x:1,z:1,orientation:0})).toEqual([{x:1,z:1}]);
 });
@@ -62,9 +64,25 @@ test('both consumers switch and break; only console short-circuits in rain and n
 });
 
 test('the common boundary rejects orbital devices without completed Microelectronics and packed consoles',()=>{
-  const {world}=orbitalCamp();expect(validOrbitalTransport(world,216)).toBe(true);
-  delete world.research!.microelectronics;expect(validOrbitalTransport(world,216)).toBe(false);
+  const {world}=orbitalCamp();
+  expect(validOrbitalTransport(world,world.schemaVersion)).toBe(true);
+  // Declared hardware-only projection at introduction, with no trader or live circuit.
+  const historical=medicalCamp();
+  historical.research=structuredClone(world.research);
+  for(const device of world.structures.filter(s=>s.kind==='orbital-beacon'||s.kind==='comms-console')) {
+    historical.structures.push({...device,id:historical.nextId++,power:{on:false,parentId:null}});
+  }
+  expect(validOrbitalTransport(historical,215)).toBe(false);
+  expect(validOrbitalTransport(historical,216)).toBe(true);
+  delete historical.research!.microelectronics;
+  expect(validOrbitalTransport(historical,216)).toBe(false);
+  const designate={type:'designate',kind:'orbital-beacon',material:'steel',x:23,z:23,orientation:0} as const;
+  expect(applyCommand(structuredClone(world),designate).ok).toBe(true);
+  delete world.research!.microelectronics;
+  expect(validOrbitalTransport(world,world.schemaVersion)).toBe(true); // Already built or recovered since 388.
+  expect(applyCommand(world,designate)).toMatchObject({ok:false,reason:expect.stringContaining('Microélectronique')});
+  expect(world.jobs).toEqual([]);
   const packed=orbitalCamp(),console=packed.world.structures.find(s=>s.id===packed.consoleId)!;
   packed.world.structures=packed.world.structures.filter(s=>s!==console);console.power={on:false,parentId:null};
-  packed.world.packed.push({building:console,owner:{type:'ground',x:8,z:8}});expect(validOrbitalTransport(packed.world,216)).toBe(false);
+  packed.world.packed.push({building:console,owner:{type:'ground',x:8,z:8}});expect(validOrbitalTransport(packed.world,packed.world.schemaVersion)).toBe(false);
 });

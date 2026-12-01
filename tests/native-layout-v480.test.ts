@@ -99,7 +99,7 @@ describe('cardboard UI proportions and record flow · V480',()=>{
     for(const row of box.rows){
       expect(row.inlineActions).toBe(true);expect(row.controls).toHaveLength(1);
       expect(row.controls[0]!.x).toBeGreaterThanOrEqual(row.x+row.textWidth+13.99);
-      expect(row.controlTop).toBe(6);expect(row.height).toBeGreaterThanOrEqual(row.controls[0]!.height+12);
+      expect(row.controlTop).toBe((row.height-row.controls[0]!.height)/2);expect(row.height).toBeGreaterThanOrEqual(row.controls[0]!.height+12);
       expect(row.labelLines.join(' ')).toBe(row.row.label);
     }
     expect(box.rows[0]!.valueLines.join(' ')).toBe(rows[0]!.value);expect(box.rows[0]!.detailLines.join(' ')).toBe(rows[0]!.detail);

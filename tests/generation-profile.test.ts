@@ -1,6 +1,7 @@
 import { expect,test } from 'vitest';
 import { generateWorld } from '../src/sim/generation';
-import { enableWildlife,advanceWildlife } from '../src/sim/wildlife';
+import { enableWildlife } from '../src/sim/wildlife';
+import { stepWorld } from '../src/sim/engine';
 import { addGroundMaterial } from '../src/sim/materials';
 import { startingPawn } from '../src/sim/starting-pawns';
 import { berryYield,plantGrowth } from '../src/sim/plants';
@@ -61,7 +62,7 @@ test('natural landscapes preserve terrain contracts, varied growth and reproduci
 test('natural fauna avoids people, supplies and packages, never invents free habitat and resumes exactly',()=>{
   const w=generateWorld(93,16,16,'temperate-survivors-v1');w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];
   const plant={id:w.nextId++,kind:'berries' as const,x:3,z:3,amount:10,growth:.6,growthTick:0};w.resources.push(plant);
-  w.pawns.push(startingPawn(w.nextId++,'Ada',3,3,0,50));
+  w.pawns.push(startingPawn(w.nextId++,'Ada',3,3,0,50,w.seed,w.tick,w.schemaVersion));
   addGroundMaterial(w,'wood',10,{x:2,z:3});
   w.packed.push({building:{id:w.nextId++,kind:'stool',material:'wood',x:4,z:3,orientation:0,footprint:'standard',quality:'normal'},owner:{type:'ground',x:4,z:3}});
   w.structures.push({id:w.nextId++,kind:'wall',material:'wood',x:3,z:2,orientation:0,footprint:'standard'});
@@ -69,10 +70,11 @@ test('natural fauna avoids people, supplies and packages, never invents free hab
   expect(w.wildlife!.animals).toHaveLength(1);
   expect(w.wildlife!.animals[0]).toMatchObject({id,x:3,z:4,state:'idle'});
   expect(w.nextId).toBe(id+1);expect(w.rng).toBe(rng);expect(plantGrowth(w,plant)).toBe(.6);
-  expect(validateWorld(w)).toEqual([]);
+  const initialProblems=validateWorld(w);
+  expect(initialProblems,initialProblems.join('\n')).toEqual([]);
   const before=serializeWorld(w);enableWildlife(w,12,'natural');expect(serializeWorld(w)).toBe(before);
   const copy=deserializeWorld(before);
-  for(let tick=1;tick<=30;tick++){w.tick=tick;copy.tick=tick;advanceWildlife(w);advanceWildlife(copy);}
+  stepWorld(w,30);stepWorld(copy,30);
   expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);
   // Habitat can be exhausted or absent; count is a budget, never a spawn guarantee.
   const empty=generateWorld(42,8,8,'temperate-survivors-v1');empty.resources=[];

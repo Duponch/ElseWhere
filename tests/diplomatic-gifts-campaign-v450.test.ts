@@ -9,6 +9,8 @@ import {serializeCampaign,deserializeCampaign,validateWorld} from '../src/sim/se
 import {withGroupExchange} from '../src/sim/group-reorganization-balance.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 
+// These full replays migrate the acquired campaign and reread it after physical transfers.
+const campaignReplayTimeout=240_000;
 test.skipIf(!existsSync(GIFT_CAMP_SOURCE274))('optional acquired geographic post performs one real gift through the targeted command and keeps exact whole campaign reloads',()=>{
  const f=preparedGiftCamp274(),{w}=f,record=w.worldGroups!.groups.find(r=>r.state.id===f.groupId)!;if(!('members'in record.state))throw Error('Missing actual away group');
  const g=record.state,cloth=g.items.find(i=>i.id===f.clothId)!,wool=g.items.find(i=>i.id===f.woolId)!,lines=[{pileId:cloth.id,quantity:60},{pileId:wool.id,quantity:20}];
@@ -21,7 +23,7 @@ test.skipIf(!existsSync(GIFT_CAMP_SOURCE274))('optional acquired geographic post
  const post=w.worldGroups!.posts.find(p=>p.id===f.postId)!.state;expect(post.stock.find(p=>p.id===cloth.id)).toBe(cloth);expect(wool.quantity).toBe(20);expect(post.gifts274).toMatchObject({count:1,totals:{cloth:60,'muffalo-wool':20}});
  const after=serializeCampaign(w);expect(serializeCampaign(deserializeCampaign(after))).toBe(after);expect(applyCommand(w,command).ok).toBe(false);expect(serializeCampaign(w)).toBe(after);
  writeTestFileSync('tmp/diplomatic-gifts-v450/given.json',after);
-});
+},campaignReplayTimeout);
 
 test.skipIf(!existsSync(GIFT_CAMP_SOURCE274))('a declared neutral74 campaign gives real wool, becomes allied75 once and preserves the receipt after a later allied70 continuation',()=>{
  const f=preparedGiftCamp274(),{w}=f,g=w.worldGroups!.groups.find(r=>r.state.id===f.groupId)!.state;
@@ -41,4 +43,4 @@ test.skipIf(!existsSync(GIFT_CAMP_SOURCE274))('a declared neutral74 campaign giv
  relation.goodwill=70;expect(validateWorld(w)).toEqual([]);const continued=serializeCampaign(w);expect(serializeCampaign(deserializeCampaign(continued))).toBe(continued);
  expect(new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,0))).status).toBe('applied');expect(post.gifts274!.recent[0]).toMatchObject({goodwillAfter:75,relationAfter:'ally'});
  writeTestFileSync('tmp/diplomatic-gifts-v450/allied75.json',allied);writeTestFileSync('tmp/diplomatic-gifts-v450/allied70-continuation.json',continued);
-},120000);
+},campaignReplayTimeout);

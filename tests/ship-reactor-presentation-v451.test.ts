@@ -6,6 +6,7 @@ import {shipReactorEndCore275} from '../src/sim/ship-reactor-state-275.ts';
 import {shipReactorParts275} from '../src/render/ship-reactor-parts275';
 import {electricalParts} from '../src/render/electrical-parts';
 import {buildFurniture} from '../src/render/FurnitureLayer';
+import {decorateFurniturePlacements} from '../src/render/furniture-surface-design';
 import {constructionPreviewParts} from '../src/render/construction-preview-parts';
 import {buildJobMarkers} from '../src/render/JobLayer';
 import {ConstructionGhosts} from '../src/render/construction-ghosts';
@@ -45,11 +46,13 @@ test.each([0,1,2,3] as const)('rotation%i shares bounded original opaque machine
   expect(p.z-rz).toBeGreaterThanOrEqual(rect.z-.5);expect(p.z+rz).toBeLessThanOrEqual(rect.z+rect.depth-.5);
  }
  expect(electricalParts(w)).toEqual(parts);
+ const decorated=decorateFurniturePlacements(w,parts.map(p=>({...p})));
+ expect(decorated.some(p=>p.surfaceDesign!==undefined)).toBe(true);
  const preview=constructionPreviewParts(w,[{kind:'ship-reactor',x:reactor.x,z:reactor.z,orientation,material:'steel'}]);
- expect(preview.boxes.map(shape)).toEqual(parts.map(shape));expect(preview.rotatedBoxes).toEqual([]);
+ expect(preview.boxes.map(shape)).toEqual(decorated.map(shape));expect(preview.rotatedBoxes).toEqual([]);
  const calls:{name:string;parts:Placement[];style?:string}[]=[],group=new THREE.Group();
  buildFurniture(w,group,false,{set:(_group:THREE.Group,name:string,value:Placement[],style?:string)=>calls.push({name,parts:value,style})} as unknown as BoxBatches);
- const batch=calls.find(c=>c.name==='furniture')!;expect(batch.parts.filter(p=>p.targetId===reactor.id)).toEqual(parts);expect(batch.style??'solid').toBe('solid');expect(group.children).toHaveLength(0);
+ const batch=calls.find(c=>c.name==='furniture')!;expect(batch.parts.filter(p=>p.targetId===reactor.id)).toEqual(decorated);expect(batch.style??'solid').toBe('solid');expect(group.children).toHaveLength(0);
  const occupied=blockedCells(w),sight=captureWorldShotGrid(w);
  for(const c of shipReactorCells275(reactor,orientation)){
   expect(occupied[c.z*w.width+c.x]).toBe(1);expect(canStandAt(w,c)).toBe(false);expect(sight.blocksSight(c.x,c.z)).toBe(true);

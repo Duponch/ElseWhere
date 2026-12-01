@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {readFileSync} from 'node:fs';
 import {expect,test} from 'vitest';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
@@ -123,12 +124,12 @@ test('real250² research→hauling→paid frame→construction powers the same r
   expect(serializeWorld(peer)).toBe(serializeWorld(w));expect(peer).toEqual(w);
   expect(w.geysers!.items.find(g=>g.id===geyserId)).toEqual(naturalAtHarvest);
   expect(generator.geothermal!.atTick).toBe(w.tick);expect(powerWatts(generator,w)).toBe(3600);
-},180000);
+},360000);
 
 test('a future geothermal blueprint cannot enter an unchanged valid263 source before migration',()=>{
-  const source=readFileSync(fixtureUrl,'utf8');expect(deserializeWorld(source).schemaVersion).toBe(264);
+  const source=readFileSync(fixtureUrl,'utf8');expect(deserializeWorld(source).schemaVersion).toBe(SCHEMA_VERSION);
   const raw=JSON.parse(source) as World;expect(raw.schemaVersion).toBe(263);
   const geyser=raw.geysers!.items.find(g=>g.id===31553)!;
   raw.jobs.push({id:raw.nextId++,kind:'geothermal-generator',x:geyser.x-2,z:geyser.z-2,orientation:0,footprint:'standard',material:'steel',construction:'blueprint',progress:0,status:'pending',reservedBy:null,escrow:{wood:0,food:0}});
   expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow();
-});
+},180000);

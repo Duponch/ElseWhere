@@ -6,6 +6,7 @@ import {GEOTHERMAL_POWER_RESEARCH_COST} from '../src/sim/research';
 import {geothermalParts264,harvestedGeyserIds264} from '../src/render/geothermal-parts264';
 import {electricalParts} from '../src/render/electrical-parts';
 import {constructionPreviewParts} from '../src/render/construction-preview-parts';
+import {decorateFurniturePlacements} from '../src/render/furniture-surface-design.ts';
 import {StructureVfxLayer} from '../src/render/StructureVfxLayer';
 import {buildJobMarkers} from '../src/render/JobLayer';
 import {ConstructionGhosts} from '../src/render/construction-ghosts';
@@ -34,7 +35,8 @@ test('original model and construction preview share the opaque fixed 6×6 machin
  for(const p of parts){expect(p.x-(p.sx??1)/2).toBeGreaterThanOrEqual(generator.x-.5);expect(p.x+(p.sx??1)/2).toBeLessThanOrEqual(generator.x+5.5);expect(p.z-(p.sz??1)/2).toBeGreaterThanOrEqual(generator.z-.5);expect(p.z+(p.sz??1)/2).toBeLessThanOrEqual(generator.z+5.5);}
  expect(electricalParts(world).filter(p=>p.targetId===generator.id)).toEqual(parts);
  const preview=constructionPreviewParts(world,[{kind:'geothermal-generator',x:generator.x,z:generator.z,orientation:0,material:'steel'}]);
- expect(preview.boxes.map(({key,targetId,...p})=>p)).toEqual(parts.map(({key,targetId,...p})=>p));
+ const finished=decorateFurniturePlacements(world,parts);
+ expect(preview.boxes.map(({key,targetId,...p})=>p)).toEqual(finished.map(({key,targetId,...p})=>p));
  expect(JSON.stringify(world)).toBe(before);
 });
 

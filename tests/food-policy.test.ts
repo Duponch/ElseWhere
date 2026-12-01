@@ -1,14 +1,14 @@
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import { SCHEMA_VERSION } from '../src/sim/types';
-import { withoutPawnSkills, withMigratedSkills } from './scenarios/legacy-skills';
 import { expect, test } from 'vitest';
 import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, refreshStock, serializeWorld, stepWorld, validateWorld } from '../src/sim/index';
 import { FOOD_ITEMS, MAX_FOOD_POLICIES } from '../src/sim/food-policy';
 import { queryPawnStatus } from '../src/sim/diagnostics';
+import { captureFoodReadability } from '../src/sim/food-readability';
 import { CAMPFIRE_CAPACITY } from '../src/sim/fuel';
 import { processNeeds, type NeedContext } from '../src/sim/needs';
 import { processCooking } from '../src/sim/cooking';
-import { withoutFoodPolicies } from './scenarios/legacy-save';
-import { stripV120 } from './scenarios/strip-v120';
 import type { Command, World } from '../src/sim/types';
 
 function camp():World {
@@ -44,11 +44,14 @@ test('régimes partagés : commandes atomiques, copie indépendante, limites et 
   for(const mutate of [(v:any)=>v.pawns[0].foodPolicyId=999,(v:any)=>v.foodPolicies[1].id=v.foodPolicies[0].id,(v:any)=>v.foodPolicies[0].allowed=['wood'],(v:any)=>v.nextFoodPolicyId=1,(v:any)=>v.foodPolicies=[],(v:any)=>v.foodPolicies[0].name='<script>'+ 'x'.repeat(60)]) {
     const bad=JSON.parse(full);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
   }
-  const old=stripV120(withoutFoodPolicies(JSON.parse(full)));(old.schemaVersion=12,withoutPawnSkills(old));for(const a of old.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete old.deconstructed;delete old.packed;
-  const restored=deserializeWorld(JSON.stringify(old));expect(restored.schemaVersion).toBe(SCHEMA_VERSION);expect(restored.pawns.every(p=>p.foodPolicyId===1)).toBe(true);
-  const stripped=stripV120(withoutFoodPolicies(JSON.parse(serializeWorld(restored))));(stripped.schemaVersion=12,withoutPawnSkills(stripped));for(const a of stripped.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete stripped.deconstructed;delete stripped.packed;expect(stripped).toEqual(old);
-  const control=withMigratedSkills(deserializeWorld(full));checked(restored,100);checked(control,100);
-  expect(withoutFoodPolicies(JSON.parse(serializeWorld(restored)))).toEqual(withoutFoodPolicies(JSON.parse(serializeWorld(control))));
+  const archive=new URL('./fixtures/legacy-diets-12-13.json.gz',import.meta.url);
+  const {before:old,after:adopted}=JSON.parse(gunzipSync(readFileSync(archive)).toString('utf8')) as {before:string;after:string};
+  expect(JSON.parse(old).schemaVersion).toBe(12);expect(JSON.parse(adopted).schemaVersion).toBe(13);
+  const restored=deserializeWorld(old),control=deserializeWorld(adopted);
+  expect(restored.schemaVersion).toBe(SCHEMA_VERSION);expect(restored.pawns.every(p=>p.foodPolicyId===1)).toBe(true);
+  expect(restored).toEqual(control);
+  checked(restored,100);checked(control,100);
+  expect(serializeWorld(restored)).toBe(serializeWorld(control));
 });
 
 test('choix physique : exclure avant préférence et pourriture, accès de repli et faim sans exception silencieuse',()=>{
@@ -60,8 +63,12 @@ test('choix physique : exclure avant préférence et pourriture, accès de repli
   checked(w);expect(selection(w)).toBe('rice');expect(p.hunger).toBeLessThan(20);
   until(w,()=>p.hunger>90);expect(w.piles.filter(p=>p.item==='rice').reduce((n,p)=>n+p.quantity,0)).toBe(14);
   const blocked=camp(),q=blocked.pawns[0]!;q.hunger=0;addGroundMaterial(blocked,'food',3,{x:3,z:2},'survival-meal');
-  command(blocked,{type:'food-policy-assign',pawnId:q.id,policyId:4});checked(blocked,100);
-  expect(q.need).toBeNull();expect(q.hunger).toBe(0);expect(blocked.stock.food).toBe(3);expect(queryPawnStatus(blocked,q).code).toBe('food-policy-blocked');
+  command(blocked,{type:'food-policy-assign',pawnId:q.id,policyId:4});
+  const foodReadability=captureFoodReadability(blocked);
+  expect(foodReadability.byPawn.get(q.id)).toMatchObject({status:'blocked',freshPileCount:1});
+  expect(queryPawnStatus(blocked,{...q,state:'hungry'},foodReadability).code).toBe('food-policy-blocked');
+  checked(blocked,100);
+  expect(q.need).toBeNull();expect(q.hunger).toBe(0);expect(blocked.stock.food).toBe(3);
   command(blocked,{type:'food-policy-assign',pawnId:q.id,policyId:1});until(blocked,()=>blocked.stock.food===2);expect(q.hunger).toBeCloseTo(90,6); // One 0.9-nutrition ration from zero; no artificial full bar.
 });
 

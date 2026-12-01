@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {smoothFloorCamp458} from './scenarios/smooth-floor-v458.ts';
@@ -16,7 +17,7 @@ import type {World} from '../src/sim/types.ts';
 test('the clear floor tool shares an original action pictogram and remains closed outside its actual supported schema',()=>{
  const {world}=smoothFloorCamp458(),tool=toolDefinitions.find(t=>t.id==='smooth-floor')!;
  expect(tool.title).toBe('Lisser le sol');expect(tool.category).toBe('floors');expect(tool.hint).toContain('sans matériau');expect(tool.hint).not.toMatch(/schéma|migration|prototype|qualité/i);
- expect(architectToolAvailable(world,'smooth-floor')).toBe(true);for(const version of [280,282])expect(architectToolAvailable({...world,schemaVersion:version} as unknown as World,'smooth-floor')).toBe(false);
+ expect(architectToolAvailable(world,'smooth-floor')).toBe(true);for(const version of [280,SCHEMA_VERSION+1])expect(architectToolAvailable({...world,schemaVersion:version} as unknown as World,'smooth-floor')).toBe(false);
  expect(ARCHITECT_ICON_URLS['smooth-floor']).toContain('data:image/svg+xml');expect(pictogramSvg('smooth-floor')).toContain('data-pictogram="smooth-floor"');
 });
 

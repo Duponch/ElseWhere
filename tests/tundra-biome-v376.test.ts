@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {legacyFlora} from './helpers/legacy-fixture-guards.ts';
 import {expect,test} from 'vitest';
 import {BIOME_FLORA} from '../src/sim/biome-flora';
@@ -34,10 +36,13 @@ test('v1 reconstruction stays the default; v2 is explicit, cold, score classifie
 test('prepared local tundra starts a real colony with snow, sparse ecology and its cold preset',()=>{
  const w=createScenarioWorld(42,64,'crashlanded',{biome:'tundra',hilliness:'small-hills'});expect(w.site?.biome).toBe('tundra');expect(legacyFlora(w).biome).toBe('tundra');expect(w.wildlife?.population?.biome).toBe('tundra');expect(w.snow?.lastTick).toBe(0);expect(w.climate?.revision).toBe(1);expect(validTundraTransport(w,239)).toBe(true);
  const copy=deserializeWorld(serializeWorld(w));expect(copy).toEqual(w);stepWorld(w,20);stepWorld(copy,20);expect(serializeWorld(copy)).toBe(serializeWorld(w));
- const before=structuredClone(w);const bad=JSON.parse(serializeWorld(w));
- for(const policy of bad.apparelPolicies)policy.allowedItems=policy.allowedItems.filter((item:string)=>item!=='recon-armor'&&!item.endsWith('-tuque'));
- for(const tile of bad.tiles)if(tile.ore==='uranium')delete tile.ore;
- bad.schemaVersion=238;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/Future tundra provenance/);expect(w).toEqual(before);
+ const before=serializeWorld(w);
+ // Ten real ticks of the temperate scenario on d0ed507a, before tundra existed.
+ const legacy=gunzipSync(readFileSync(new URL('./fixtures/legacy-temperate-238.json.gz',import.meta.url))).toString();
+ const bad=JSON.parse(legacy);expect(bad.schemaVersion).toBe(238);
+ expect(deserializeWorld(legacy).site?.biome).toBe('temperate-forest');
+ bad.site.biome='tundra';expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/Future tundra provenance/);
+ expect(serializeWorld(w)).toBe(before);
 });
 
 test('prospective globe tundra preserves the exact chosen tile climate through launch and bridge',()=>{
@@ -45,7 +50,9 @@ test('prospective globe tundra preserves the exact chosen tile climate through l
  for(const seed of [42,84618,901]){const p=generateStartingWorld(seed,2),tile=startingSiteChoices(p).find(id=>p.tiles[id]!.biome==='tundra');if(tile!==undefined){selected={seed,tile};break;}}
  expect(selected).toBeDefined();if(!selected)throw Error('no selectable tundra in bounded seeds');const choice={version:2 as const,...selected},resolved=resolveStartingSite(choice);
  const w=createScenarioWorld(resolved.seed,64,'crashlanded',resolved.site,undefined,choice);expect(w.planet?.revision).toBe(2);expect(w.climate?.revision).toBe(2);expect(validSiteClimate(w.climate,239,w)).toBe(true);expect(validSiteClimate(w.climate,238,w)).toBe(false);
- const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();const adopted=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(adopted.status).toBe('applied');stepWorld(w,10);expect(decoder.adopt(structuredClone(encoder.encode(w,0,6))).status).toBe('applied');expect(deserializeWorld(serializeWorld(w))).toEqual(w);
+ const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
+ const adopt=()=>{const result=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(result.status,result.status==='resync'?result.reason:result.status).toBe('applied');};
+ adopt();stepWorld(w,10);adopt();expect(deserializeWorld(serializeWorld(w))).toEqual(w);
 });
 
 test('historical and current provenance gates reject toundra contamination without migration',()=>{

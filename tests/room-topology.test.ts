@@ -3,6 +3,7 @@ import { RoomTopologyCache } from '../src/sim/room-topology';
 import { applyCommand, stepWorld } from '../src/sim/engine';
 import { addGroundMaterial } from '../src/sim/materials';
 import { serializeWorld, deserializeWorld, validateWorld } from '../src/sim/serialization';
+import { markTerrainCellChanged } from '../src/sim/terrain-mutation-journal';
 import type { World } from '../src/sim/types';
 import { roomCamp } from './scenarios/rooms';
 
@@ -49,8 +50,9 @@ test('enclosures agree with an independent oracle across rectangles, in-place ed
     for (let i = 0; i < w.tiles.length; i++) expect(topology.at(i % width, Math.floor(i / width)), `sample ${sample} cell ${i}`).toEqual(expected[i]);
     expect(cache.read(structuredClone(w))).toBe(topology);
     for (const [x, z] of [[-1, 0], [width, 0], [0, height], [0, -1], [.5, 1], [NaN, 0]]) expect(topology.at(x!, z!)).toBeUndefined();
-    // In-place terrain and structure changes at an unchanged tick must rebuild.
-    w.structures = []; w.tiles[0]!.terrain = w.tiles[0]!.terrain === 'rock' ? 'water' : 'rock';
+    // Keep the Tile[] identity when committing a terrain replacement at the same tick.
+    w.structures = []; w.tiles[0] = {terrain:w.tiles[0]!.terrain === 'rock' ? 'water' : 'rock'};
+    markTerrainCellChanged(w.tiles,0);
     const updated = cache.read(w), changed = oracle(w);
     expect(updated).not.toBe(topology);
     for (let i = 0; i < w.tiles.length; i++) {
@@ -74,7 +76,7 @@ test('real removal, frame, construction, mining and save/reload merge and split 
   door.door!.open = true; door.door!.holdOpen = true; door.door!.forbidden = true;
   expect(cache.read(w)).toBe(closed);
   door.door!.forbidden = false;
-  w.tiles[15 * 32 + 13]!.terrain = 'water';
+  w.tiles[15 * 32 + 13] = {terrain:'water'}; markTerrainCellChanged(w.tiles,15*32+13);
   expect(cache.read(w)).toBe(closed); // Impassable water still exchanges air.
   w.structures.push({ id: w.nextId++, kind: 'table', x: 12, z: 17, orientation: 1, footprint: 'standard', quality: 'normal' });
   expect(cache.read(w)).toBe(closed);
@@ -106,12 +108,14 @@ test('real removal, frame, construction, mining and save/reload merge and split 
   // Replace one outer wall with natural rock, then open a real mined breach.
   w.structures = w.structures.filter(s => s.x !== 11 || s.z !== 10);
   w.tiles[10 * 32 + 11] = { terrain: 'rock', stone: 'granite' };
+  markTerrainCellChanged(w.tiles,10*32+11);
   expect(room(12, 15)).toMatchObject({ touchesMapEdge: false });
   expect(applyCommand(w, { type: 'designate', kind: 'mine', x: 11, z: 10 }).ok).toBe(true);
   until(() => w.tiles[10 * 32 + 11]!.terrain !== 'rock');
   expect(room(12, 15)).toMatchObject({ touchesMapEdge: true });
   expect(room(17, 15)).toMatchObject({ touchesMapEdge: false });
   w.tiles[10 * 32 + 11] = { terrain: 'water' };
+  markTerrainCellChanged(w.tiles,10*32+11);
   expect(room(12, 15)).toMatchObject({ touchesMapEdge: true }); // Water in the only breach cannot seal it.
   expect(validateWorld(w)).toEqual([]);
 });

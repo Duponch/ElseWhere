@@ -9,6 +9,7 @@ import { blockedCells,reachableCells } from '../src/sim/pathfinding.ts';
 import { injurePawn } from '../src/sim/health.ts';
 import { medicalBleed,partMissing,tendInjury } from '../src/sim/injury-state.ts';
 import { anestheticStage } from '../src/sim/anesthetic.ts';
+import { orderedTargetClaimed378 } from '../src/sim/order-types.ts';
 import type { Command,World } from '../src/sim/types.ts';
 
 type Camp=ReturnType<typeof surgeryCamp>;
@@ -16,7 +17,7 @@ const actor=(world:World,id:number)=>world.pawns.find(pawn=>pawn.id===id)!;
 const units=(world:World)=>world.piles.reduce((count,pile)=>count+(pile.kind==='medicine'?pile.quantity:0),0);
 function valid(world:World) {
   const errors=validateWorld(world);
-  expect(errors,`tick ${world.tick}: ${JSON.stringify(world.pawns.map(p=>({id:p.id,state:p.state,need:p.need,surgery:p.surgery,request:p.surgeryRequest,feed:p.feed,tend:p.tend})))}`).toEqual([]);
+  if(errors.length)throw Error(`tick ${world.tick}: ${errors.join('; ')} ${JSON.stringify(world.pawns.map(p=>({id:p.id,state:p.state,health:p.health,need:p.need,surgery:p.surgery,request:p.surgeryRequest,feed:p.feed,tend:p.tend})))}`);
 }
 function until(world:World,done:()=>boolean,limit=900) {
   valid(world);
@@ -71,7 +72,7 @@ test('the waiting request respects disabled patient and bed-rest work, then uses
 });
 
 test('a request reaches a real bed, collects one dose, anesthetizes at contact, completes and receives separate physical postoperative tending',()=>{
-  const c=surgeryCamp(),w=c.world;request(c);
+  const c=surgeryCamp(),w=c.world;w.rng=1;request(c);
   const patient=actor(w,c.patientId),doctor=actor(w,c.doctorId);
   expect(lyingPatient(patient)).toBe(false);expect(patient.health!.anesthetic).toBeUndefined();replay(w,3);
   until(w,()=>lyingPatient(patient));expect(patient).toMatchObject({x:10,z:10});enable(c);
@@ -98,11 +99,14 @@ test('a request reaches a real bed, collects one dose, anesthetizes at contact, 
 });
 
 test('a completed failure consumes its dose, grants actual-work XP and preserves anesthesia and real injuries without retry',()=>{
-  const c=surgeryCamp(),w=c.world;w.rng=1; // Prepared failing stream, before every real transition.
+  const c=surgeryCamp(),w=c.world;w.rng=2; // Fixed at preparation, before admission and anesthesia.
   working(c);const doctor=actor(w,c.doctorId),patient=actor(w,c.patientId),bornAt=patient.health!.anesthetic!.bornAt;
   replay(w,3);until(w,()=>doctor.surgery===undefined);
   expect(w.events.some(e=>e.message.includes('opération')&&e.message.includes('échoué'))).toBe(true);
   expect(patient.health!.injuries.length+patient.health!.missing.length).toBeGreaterThan(0);
+  const scratch=patient.health!.injuries.find(injury=>injury.kind==='scratch'&&injury.infection);
+  expect(scratch?.infection?.dueCore).toBeGreaterThan(w.tick*10);
+  expect(actor(deserializeWorld(serializeWorld(w)),patient.id).health).toEqual(patient.health);
   expect(patient.health!.anesthetic).toMatchObject({bornAt});expect(patient.surgeryRequest).toBeUndefined();
   expect(doctor.skills.medicine.xp).toBeGreaterThan(0);expect(units(w)).toBe(2);
   const xp=doctor.skills.medicine.xp;
@@ -175,20 +179,23 @@ test('a queued physical construction delivery waits through surgery, survives ex
   const before=unchanged();
   expect(applyCommand(w,{type:'order-haul',pawnId:doctor.id,target:{type:'job',jobId:job.id},queue:true})).toEqual({ok:true});
   expect(unchanged()).toEqual(before);expect(doctor.orders.active).toBeNull();
-  expect(doctor.orders.queue).toEqual([{sourcePileId:wood.id,quantity:5,phase:'pickup',destination:{type:'job',jobId:job.id,forConstruction:true},carryPileId:null}]);
-  expect(doctor.priorityWork).toEqual({cell:{x:4,z:12},work:'build',startedAt:w.tick});
-  expect(reservedSource(w,wood.id)).toBe(5);expect(wood.owner).toEqual({type:'ground',x:3,z:12});
-  valid(w);const queue=structuredClone(doctor.orders.queue),intent=structuredClone(doctor.priorityWork),progress=doctor.surgery!.progress;
+  const queue=[{type:'order-haul',pawnId:doctor.id,target:{type:'job',jobId:job.id},queue:false}];
+  expect(doctor.orderedQueue378).toEqual(queue);
+  expect(orderedTargetClaimed378(w,'job',job.id,c.helperId)).toBe(true);
+  expect(doctor.priorityWork).toBeUndefined();expect(reservedSource(w,wood.id)).toBe(0);
+  expect(wood.owner).toEqual({type:'ground',x:3,z:12});
+  valid(w);const progress=doctor.surgery!.progress;
   replay(w,4);expect(doctor.surgery!.progress).toBeGreaterThan(progress);
-  expect(doctor.haul).toBeNull();expect(doctor.jobId).toBeNull();expect(doctor.orders).toEqual({active:null,queue});
-  expect(doctor.priorityWork).toEqual(intent);expect(wood.owner).toEqual({type:'ground',x:3,z:12});
+  expect(doctor.haul).toBeNull();expect(doctor.jobId).toBeNull();expect(doctor.orderedQueue378).toEqual(queue);
+  expect(doctor.priorityWork).toBeUndefined();expect(wood.owner).toEqual({type:'ground',x:3,z:12});
   expect(units(w)).toBe(2);expect(doctor.skills.medicine.xp).toBe(0);
   const condition=structuredClone(patient.health!.anesthetic);
   expect(applyCommand(w,{type:'surgery-cancel',pawnId:patient.id})).toEqual({ok:true});
   expect(patient.surgeryRequest).toBeUndefined();expect(doctor.surgery).toBeUndefined();expect(patient.health!.anesthetic).toEqual(condition);
-  expect(doctor.orders).toEqual({active:null,queue});expect(doctor.priorityWork).toEqual(intent);valid(w);
+  expect(doctor.orderedQueue378).toEqual(queue);expect(doctor.priorityWork).toBeUndefined();valid(w);
   until(w,()=>doctor.haul?.phase==='deliver');
-  expect(doctor.orders.active).toBe('haul');expect(doctor.orders.queue).toEqual([]);
+  expect(doctor.orders.active).toBe('haul');expect(doctor.orderedQueue378).toBeUndefined();
+  expect(doctor.priorityWork).toMatchObject({cell:{x:4,z:12},work:'build'});
   expect(doctor.haul).toMatchObject({sourcePileId:wood.id,quantity:5,destination:{type:'job',jobId:job.id}});
   const carried=w.piles.find(p=>p.id===doctor.haul!.carryPileId)!;
   expect(carried).toMatchObject({item:'wood',quantity:5,owner:{type:'pawn',pawnId:doctor.id}});

@@ -1,6 +1,6 @@
-import {withoutFodderDefaults} from './scenarios/legacy-skills';
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutShootingSkills,withMigratedShootingSkills } from './scenarios/legacy-skills';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { numberOnlyWorld } from './scenarios/old-schema.ts';
 import { expect,test } from 'vitest';
 import { registerWorldProjectile,advanceWorldProjectiles } from '../src/sim/projectile-system';
 import { createBulletFlight } from '../src/sim/bullet-flight';
@@ -32,7 +32,10 @@ test('real stepWorld, strict saves and snapshots carry one moving-target impact 
   let arrivalCount=0;
   for(let i=0;i<8;i++) {
     stepWorld(w);for(const replay of replays)stepWorld(replay);for(const replay of replays)expect(replay).toEqual(w);
-    expect(validateWorld(w)).toEqual([]);const result=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+    expect(validateWorld(w)).toEqual([]);const result=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(result.status).toBe('applied');
+    const full=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,6,true)));
+    if(result.status!=='applied'||full.status!=='applied')throw Error('projectile checkpoint or delta refused');
+    expect(result.world).toEqual(full.world);expect(result.world.projectiles).toEqual(w.projectiles);
     const shot=w.projectiles?.[0];if(shot?.arrival){arrivalCount++;expect(shot.arrival).toMatchObject({effect:'pawn',targetKey:`pawn:${p.id}`,coreTick:37});expect(shot.flight.destination).toEqual({x:25.5,z:10.5});expect(p.z).toBeGreaterThan(10);expect(p.health?.injuries.some(i=>i.kind==='gunshot')).toBe(true);expect(changes.capture(w)).toBe(true);}
     replays.push(deserializeWorld(serializeWorld(w)));
   }
@@ -67,11 +70,14 @@ test('a newly inserted obstruction and disappeared target are observed; exits an
 });
 
 test('registration is atomic; launch data is owned; V54 is validated before migration; corrupt flight envelopes are rejected',()=>{
-  const w=camp(),legacy=structuredClone(w) as unknown as Record<string,unknown>;(legacy.schemaVersion=54,withoutResearch(legacy));withoutShootingSkills(legacy);
-  expect(deserializeWorld(JSON.stringify(legacy))).toEqual(withMigratedShootingSkills({...legacy,schemaVersion:SCHEMA_VERSION}));
+  const w=camp(),bytes=readFileSync(new URL('./fixtures/legacy-projectile-54.json.gz',import.meta.url));
+  const raw=gunzipSync(bytes).toString('utf8'),legacy:World=JSON.parse(raw),loaded=deserializeWorld(raw);
+  expect(legacy.schemaVersion).toBe(54);expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(loaded).toEqual(numberOnlyWorld(JSON.parse(raw)));expect(loaded.projectiles).toBeUndefined();
   const before=serializeWorld(w),next=w.nextId;
   expect(()=>launch(w,{x:-1,z:10})).toThrow();expect(serializeWorld(w)).toBe(before);expect(w.nextId).toBe(next);
-  const shot=launch(w),saved=serializeWorld(w);const futureFlight=withoutFodderDefaults(structuredClone(w));(futureFlight as {schemaVersion:number}).schemaVersion=54;expect(()=>deserializeWorld(JSON.stringify(futureFlight))).toThrow(/version 54/);
+  const shot=launch(w),saved=serializeWorld(w),futureFlight={...legacy,projectiles:[shot]};
+  expect(()=>deserializeWorld(JSON.stringify(futureFlight))).toThrow(/version 54/);
   const mutations:Array<(v:World)=>void>=[
     v=>{v.projectiles![0].flight.remainingCoreTicks--;},v=>{v.projectiles![0].flight.completed=true;},v=>{v.projectiles![0].advancedAtCore--;},v=>{v.projectiles![0].emittedAtCore++;},
     v=>{v.projectiles![0].id=v.pawns[0].id;},v=>{v.projectiles![0].relations.friendlyPawnIds.reverse();},v=>{v.projectiles![0].relations.friendlyFireFactor=2;},v=>{v.projectiles![0].flight.speedPerCoreTick=2;},

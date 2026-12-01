@@ -1,5 +1,6 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutPawnSkills } from './scenarios/legacy-skills';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {numberOnlyWorld} from './scenarios/old-schema';
 import { expect,test } from 'vitest';
 import { applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index';
 import { newCookingBill,countedProducts } from '../src/sim/cooking-bills';
@@ -64,8 +65,13 @@ test('ordres réservés, métier désactivé, annulation conservatrice, factures
   until(w,()=>w.packed.some(q=>q.building.id===s!.id));replay(w);
   expect(w.packed[0]!.building.bills).toEqual([bill]);
   const saved=JSON.parse(serializeWorld(w));saved.packed[0].building.bills[0].recipe='simple-meal';expect(()=>deserializeWorld(JSON.stringify(saved))).toThrow();
-  const legacy=JSON.parse(serializeWorld(stonecuttingCamp()));((legacy.schemaVersion=31,withoutResearch(legacy)),withoutPawnSkills(legacy));for(const a of legacy.pawns){delete a.priorities.craft;delete a.health;}for(const b of legacy.structures)delete b.bills;
-  const migrated=deserializeWorld(JSON.stringify(legacy));expect(migrated.structures[0]!.bills).toEqual([]);expect(migrated.pawns[0]!.priorities.craft).toBe(2);
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-stonecutter-31.json.gz',import.meta.url))).toString('utf8');
+  const legacy=JSON.parse(raw),migrated=deserializeWorld(raw),expected=structuredClone(legacy);
+  expect(legacy.schemaVersion).toBe(31);expect(legacy.structures[0].kind).toBe('stonecutter');
+  expected.structures[0].bills=[];
+  for(const p of expected.pawns)p.priorities.craft=2;
+  expect(migrated).toEqual(numberOnlyWorld(expected));
+  expect(migrated.structures[0]!.bills).toEqual([]);expect(migrated.pawns[0]!.priorities.craft).toBe(2);
   for(const bad of [()=>{legacy.pawns[0].priorities.craft=2;},()=>{delete legacy.pawns[0].priorities.craft;legacy.structures[0].bills=[];}]){bad();expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow(/version 31/);}
 });
 

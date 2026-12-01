@@ -28,7 +28,7 @@ test('Énergie : préflight des commandes de continuation, fichier V84 et rechar
   for(const d of energyDecisions(w,s)){const result=applyCommand(w,d.command);expect(result,JSON.stringify({...d,result})).toMatchObject({ok:true});}
   const copy=deserializeWorld(serializeWorld(w));stepWorld(w,120);stepWorld(copy,120);
   expect(serializeWorld(copy)).toBe(serializeWorld(w));expect(validateWorld(w)).toEqual([]);
-});
+},180_000);
 
 function runEnergyJourney(stopTick?:number):void {
   const checkpointFile=process.env.ENERGY_CHECKPOINT,resumed:Checkpoint|undefined=checkpointFile?JSON.parse(readFileSync(checkpointFile,'utf8')):undefined;

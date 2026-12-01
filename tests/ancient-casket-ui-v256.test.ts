@@ -1,13 +1,14 @@
 import {expect,test} from 'vitest';
 import {medicalCamp} from './scenarios/health.ts';
-import {applyCommand} from '../src/sim/engine.ts';
-import {serializeWorld,validateWorld} from '../src/sim/serialization.ts';
+import {applyCommand,stepWorld} from '../src/sim/engine.ts';
+import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {refreshStock} from '../src/sim/materials.ts';
 import {footprintCells} from '../src/sim/definitions.ts';
 import {queryOrderOptions} from '../src/sim/player-orders.ts';
 import {ancientCasketInteraction256,type AncientCasket256} from '../src/sim/ancient-casket-state-256.ts';
 import {validAncientCasketOpenCommand256} from '../src/sim/ancient-casket-command-256.ts';
 import {ancientCasketParts256} from '../src/render/ancient-casket-parts-256.ts';
+import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 
 // Fixture body below is byte-identical after LF normalization to the existing
 // physical casket oracle. It prepares one real map and preserves its original
@@ -41,14 +42,31 @@ test('selected menu target dispatches the existing actual task and clear-orders 
  expect(applyCommand(w,{type:'clear-orders',pawnId:opener.id}).ok).toBe(true);expect(opener.openCasket).toBeUndefined();expect(c.casket.items[0]).toBe(gold);expect(w.piles.some(p=>p.id===gold.id)).toBe(false);expect(validateWorld(w)).toEqual([]);
 });
 
-test('queue, mobilized opener and truly empty casket never expose an enabled opening',()=>{
- const {w,c,opener}=prepared(),raw=serializeWorld(w);
- expect(queryOrderOptions(w,opener.id,c,true).find(o=>o.openCasketId===c.id)).toMatchObject({enabled:false,reason:expect.stringContaining('sans mise en file')});expect(serializeWorld(w)).toBe(raw);
- expect(applyCommand(w,{type:'draft',pawnIds:[opener.id],enabled:true}).ok).toBe(true);expect(queryOrderOptions(w,opener.id,c).find(o=>o.openCasketId===c.id)?.enabled).toBe(false);expect(applyCommand(w,{type:'draft',pawnIds:[opener.id],enabled:false}).ok).toBe(true);
- // The only original item is removed from this declared fixture, never copied
- // into a map owner. This is an empty-target admission check, no reward.
- c.casket.items=[];expect(queryOrderOptions(w,opener.id,c).find(o=>o.openCasketId===c.id)?.enabled).toBe(false);
- expect(validAncientCasketOpenCommand256({type:'order-open-casket',pawnId:opener.id,casketId:c.id},255,w.nextId)).toBe(false);
+test('a mobilized colonist can queue a physical opening and an empty casket refuses the order',()=>{
+ const {w,c,opener,gold}=prepared();
+ const order={type:'order-open-casket' as const,pawnId:opener.id,casketId:c.id};
+ expect(applyCommand(w,{type:'draft',pawnIds:[opener.id],enabled:true}).ok).toBe(true);
+ expect(applyCommand(w,{type:'draft-move',pawnIds:[opener.id],target:{x:15,z:10},queue:false}).ok).toBe(true);
+ const raw=serializeWorld(w);
+ expect(queryOrderOptions(w,opener.id,c,true).find(o=>o.openCasketId===c.id)).toMatchObject({enabled:true});
+ expect(serializeWorld(w)).toBe(raw);
+ expect(applyCommand(w,{type:'queue-order-378',order}).ok).toBe(true);
+ expect(opener.orderedQueue378).toEqual([order]);expect(opener.openCasket).toBeUndefined();
+ expect(c.casket.items).toEqual([gold]);
+ for(let tick=0;tick<100&&opener.openCasket?.phase!=='opening';tick++)stepWorld(w);
+ expect(opener.openCasket?.phase).toBe('opening');expect(opener.draft).toBeDefined();
+ expect(opener).toMatchObject(ancientCasketInteraction256(c));
+ expect(c.casket.items).toEqual([gold]);
+ const active=serializeWorld(w);expect(serializeWorld(deserializeWorld(active))).toBe(active);
+ expect(new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1))).status).toBe('applied');
+ const competing=structuredClone(w);competing.pawns[0]!.draft!.target={x:15,z:10};
+ expect(()=>deserializeWorld(JSON.stringify(competing))).toThrow(/Invalid drafted activity/);
+ for(let tick=0;tick<150&&c.casket.items.length;tick++)stepWorld(w);
+ expect(c.casket.items).toEqual([]);expect(opener.openCasket).toBeUndefined();expect(opener.draft).toBeDefined();
+ expect(w.piles.filter(pile=>pile.id===gold.id)).toEqual([expect.objectContaining({quantity:10,owner:expect.objectContaining({type:'ground'})})]);
+ expect(queryOrderOptions(w,opener.id,c).find(o=>o.openCasketId===c.id)?.enabled).toBe(false);
+ expect(applyCommand(w,order).ok).toBe(false);
+ expect(validAncientCasketOpenCommand256(order,255,w.nextId)).toBe(false);
 });
 
 test('actual competing opener claim grays the worker option and cancel restores admission',()=>{

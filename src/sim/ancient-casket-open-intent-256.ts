@@ -10,7 +10,7 @@ import {scoutOnMapId} from './caravan-trip.ts';
 import {commercialOnMapId} from './commercial-trip.ts';
 import type {Cell,Pawn,World} from './types.ts';
 
-export const ancientCasketOpenerCapable256=(p:Pawn)=>isColonist(p)&&!p.prisoner&&!p.draft&&!p.mental?.crisis&&!p.burning&&!medicalWorkRefusal(p)&&!['dead','downed'].includes(p.state);
+export const ancientCasketOpenerCapable256=(p:Pawn,version:number)=>isColonist(p)&&!p.prisoner&&(!p.draft||version>=378)&&!p.mental?.crisis&&!p.burning&&!medicalWorkRefusal(p)&&p.state!=='dead'&&p.state!=='downed';
 export const ancientCasketClaim256=(w:World,id:number,except?:number)=>w.pawns.some(p=>p.id!==except&&p.openCasket?.casketId===id);
 export type AncientCasketOpenIntent256={ok:false;reason:string}|{ok:true;pawn:Pawn;target:AncientCasket256;path:Cell[]};
 /** Worker menu query and committed order share these same true capability,
@@ -20,7 +20,7 @@ export function ancientCasketOpenIntent256(w:World,c:AncientCasketCommand256):An
  const fail=(reason:string):AncientCasketOpenIntent256=>({ok:false,reason});
  if(!validAncientCasketOpenCommand256(c,w.schemaVersion,w.nextId))return fail('Ordre d’ouverture invalide.');
  const p=w.pawns.find(p=>p.id===c.pawnId),target=w.structures.find((s):s is AncientCasket256=>s.id===c.casketId&&isAncientCasket256(s));
- if(!p||!ancientCasketOpenerCapable256(p)||!target||!ancientCasketHasContents256(target.casket))return fail('Colon libre et capable, et capsule ancienne occupée requis.');
+ if(!p||!ancientCasketOpenerCapable256(p,w.schemaVersion)||!target||!ancientCasketHasContents256(target.casket))return fail('Colon libre et capable, et capsule ancienne occupée requis.');
  if(groupOnMapMember(w,p.id))return fail('Terminez ou annulez la préparation du groupe avant de donner un autre ordre.');
  if(p.id===(scoutOnMapId(w)??commercialOnMapId(w)))return fail('Terminez ou annulez le voyage et son déchargement avant de donner un autre ordre.');
  if(ancientCasketClaim256(w,target.id,p.id))return fail('Cette capsule est déjà réservée.');

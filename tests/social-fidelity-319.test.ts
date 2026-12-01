@@ -26,7 +26,8 @@ test('a recruited prisoner remembers the warden: +20 opinion for 120 days, fadin
   expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
   // Full for 70 % of 120 days, then fading to zero.
   expect(memoryOffset(memory,memory.at+80*TICKS_PER_DAY)).toBe(20);
-  expect(memoryOffset(memory,memory.at+RECRUITED_ME_DURATION-6*TICKS_PER_DAY)).toBeCloseTo(20*6/36,9);
+  // Core uses float32 for the age fraction, inverse lerp from 1f to .7f and opinion.
+  expect(memoryOffset(memory,memory.at+RECRUITED_ME_DURATION-6*TICKS_PER_DAY)).toBe(3.333333969116211);
   expect(memoryOffset(memory,memory.at+RECRUITED_ME_DURATION)).toBe(0);
   // Only one such memory per recruiter.
   addSocialMemory(recruit.social!,warden.id,'recruited-me',w.tick,1);

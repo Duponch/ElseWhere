@@ -8,6 +8,8 @@ import { processFlee,threatQueries } from '../src/sim/threats.ts';
 import { blockedCells,canStep } from '../src/sim/pathfinding.ts';
 import { LightEnvironmentCache } from '../src/sim/light-environment.ts';
 import { startTravel } from '../src/sim/movement.ts';
+import { advanceWorldCore297 } from '../src/sim/engine.ts';
+import { newCorePathBudget297 } from '../src/sim/core-path-budget-297.ts';
 import { newDoorState,doorOpenTicks } from '../src/sim/door-rules.ts';
 import { updateDoors } from '../src/sim/doors.ts';
 import type { World,Pawn } from '../src/sim/types.ts';
@@ -15,7 +17,12 @@ import type { World,Pawn } from '../src/sim/types.ts';
 function decide(w:World,p:Pawn,remaining=1) {
   const budget={remaining,pairs:32768};
   processFlee(w,p,threatQueries(w),()=>blockedCells(w),budget,()=>new LightEnvironmentCache().read(w));
-  expect(validateWorld(w)).toEqual([]);return budget;
+  const errors=validateWorld(w);expect(errors,errors.join('; ')).toEqual([]);return budget;
+}
+// Direct decision probes supply the local clocks and path budget of a settled tick.
+function decisionTick(w:World,tick=w.tick+1) {
+  w.tick=tick;w.corePathBudget297=newCorePathBudget297(tick);
+  w.deterioration!.lastTick=tick;
 }
 function saveFailure(name:string,w:World,trace:unknown) {
   mkdirSync('tmp/v198-flee',{recursive:true});
@@ -58,15 +65,32 @@ for(const wounded of [false,true])test(`civilian escape stays continuous within 
   mkdirSync('tmp/v198-flee',{recursive:true});writeFileSync(`tmp/v198-flee/${wounded?'wounded':'healthy'}-boundaries.json`,JSON.stringify(boundariesTrace,null,2));
 });
 
+test('the physical last edge of a civilian retreat arms the refuge wait and serializes it',()=>{
+  const {w,target}=fleeContinuityCamp(true),refuge={x:26,z:49};
+  target.path=[{x:25,z:49},refuge];target.flee!.target=refuge;
+  decide(w,target,0);
+  const before=target.motion!.end,copy=deserializeWorld(serializeWorld(w));
+  const loaded=copy.pawns.find(p=>p.id===target.id)!;
+  expect(before-Math.floor(before)).toBeGreaterThan(0);
+  while(w.tick+(w.phaseCore297??0)/10<before){
+    advanceWorldCore297(w);advanceWorldCore297(copy);
+  }
+  expect(w.phaseCore297).toBeGreaterThan(0);
+  expect(target.path).toEqual([]);expect(target.motion!.to).toEqual(refuge);
+  expect(target.flee!.until).toBe(Math.ceil(target.motion!.end)+120);
+  expect(loaded.flee).toEqual(target.flee);expect(serializeWorld(copy)).toBe(serializeWorld(w));
+  expect(validateWorld(w)).toEqual([]);
+});
+
 test('a consumed flee route checks nearby threats only at the hash observation and renews in the admitted observation decision',()=>{
   const {w,target,chaser}=fleeContinuityCamp();chaser.x=18;target.path=[{x:25,z:48}];target.flee!.target={x:25,z:48};
   expect(startTravel(w,target,target.path[0]!)).toBe(true);target.path=[];target.flee!.until=Math.ceil(target.motion!.end)+120;
-  w.tick=Math.ceil(target.motion!.end);target.moveCooldown=0;expect(validateWorld(w)).toEqual([]);
+  decisionTick(w,Math.ceil(target.motion!.end));target.moveCooldown=0;expect(validateWorld(w)).toEqual([]);
   const prior=structuredClone(target.motion!),copy=deserializeWorld(serializeWorld(w));
   expect(threatQueries(w).nearby(target)).not.toHaveLength(0);
   while((w.tick*10+target.id)%35>=10){
     expect(decide(w,target,1).remaining).toBe(1);expect(decide(copy,copy.pawns.find(p=>p.id===target.id)!,1).remaining).toBe(1);
-    expect(target.motion).toEqual(prior);expect(target.flee!.until).toBeGreaterThan(w.tick);expect(serializeWorld(copy)).toBe(serializeWorld(w));w.tick++;copy.tick++;
+    expect(target.motion).toEqual(prior);expect(target.flee!.until).toBeGreaterThan(w.tick);expect(serializeWorld(copy)).toBe(serializeWorld(w));decisionTick(w);decisionTick(copy);
   }
   const observed=w.tick,budget=decide(w,target),otherBudget=decide(copy,copy.pawns.find(p=>p.id===target.id)!);
   expect(otherBudget).toEqual(budget);expect(serializeWorld(copy)).toBe(serializeWorld(w));
@@ -89,17 +113,17 @@ test('an exhausted escape search budget preserves intent and starts a real route
 
 test('a refuge observation under an exhausted query budget stays ready without waiting for another hash',()=>{
   const {w,target,chaser}=fleeContinuityCamp();chaser.x=18;target.flee!.until=w.tick+120;
-  while((w.tick*10+target.id)%35>=10)w.tick++;
+  while((w.tick*10+target.id)%35>=10)decisionTick(w);
   expect(decide(w,target,0).remaining).toBe(0);expect(target.flee!.until).toBe(0);expect(target.motion).toBeUndefined();
-  w.tick++;expect(decide(w,target,1).remaining).toBe(0);expect(target.motion).toBeDefined();
+  decisionTick(w);expect(decide(w,target,1).remaining).toBe(0);expect(target.motion).toBeDefined();
 });
 
 test('arrival without a nearby visible threat preserves the existing cowering period and ends without a fresh search',()=>{
   const {w,target}=fleeContinuityCamp();target.path=[{x:25,z:48}];target.flee!.target={x:25,z:48};
   expect(startTravel(w,target,target.path[0]!)).toBe(true);target.path=[];const deadline=Math.ceil(target.motion!.end)+120;target.flee!.until=deadline;
-  w.tick=Math.ceil(target.motion!.end);target.moveCooldown=0;expect(threatQueries(w).nearby(target)).toHaveLength(0);
+  decisionTick(w,Math.ceil(target.motion!.end));target.moveCooldown=0;expect(threatQueries(w).nearby(target)).toHaveLength(0);
   for(let i=0;i<120;i++){
-    expect(decide(w,target,1).remaining).toBe(1);expect(target.flee?.until).toBe(deadline);expect(target.motion!.end).toBeLessThanOrEqual(w.tick);w.tick++;
+    expect(decide(w,target,1).remaining).toBe(1);expect(target.flee?.until).toBe(deadline);expect(target.motion!.end).toBeLessThanOrEqual(w.tick);decisionTick(w);
   }
   expect(decide(w,target,1).remaining).toBe(1);expect(target.flee).toBeUndefined();
 });
@@ -111,9 +135,9 @@ test('escape never traverses a new solid obstacle or blocked diagonal while plan
     w.tiles[48*w.width+25]={terrain:'rock'};expect(canStep(w,target,next,blockedCells(w),new Set())).toBe(false);
     expect(decide(w,target,0).remaining).toBe(0);expect(target.path).toEqual([]);expect(target.motion).toBeUndefined();expect(target).toMatchObject({x:24,z:48});expect(target.planCooldown).toBe(20);
     for(let i=1;i<20;i++){
-      w.tick++;target.planCooldown--;expect(decide(w,target,1).remaining).toBe(1);expect(target.motion).toBeUndefined();
+      decisionTick(w);target.planCooldown--;expect(decide(w,target,1).remaining).toBe(1);expect(target.motion).toBeUndefined();
     }
-    w.tick++;target.planCooldown--;expect(decide(w,target,1).remaining).toBe(0);expect(target.motion).toBeDefined();expect(target.motion!.to).not.toEqual({x:25,z:48});
+    decisionTick(w);target.planCooldown--;expect(decide(w,target,1).remaining).toBe(0);expect(target.motion).toBeDefined();expect(target.motion!.to).not.toEqual({x:25,z:48});
   }
 });
 
@@ -124,7 +148,7 @@ test('a closed escape door waits for its real opening and retains exact continua
   expect(decide(w,target,0).remaining).toBe(0);expect(door.door?.open).toBe(true);expect(target.motion).toBeUndefined();expect(target.path).toEqual(route);
   const saved=deserializeWorld(serializeWorld(w));
   for(let i=1;i<=Math.ceil(doorOpenTicks(door));i++){
-    w.tick++;saved.tick++;updateDoors(w);updateDoors(saved);decide(w,target,0);decide(saved,saved.pawns.find(p=>p.id===target.id)!,0);
+    decisionTick(w);decisionTick(saved);updateDoors(w);updateDoors(saved);decide(w,target,0);decide(saved,saved.pawns.find(p=>p.id===target.id)!,0);
     expect(serializeWorld(saved)).toBe(serializeWorld(w));
     if(i<doorOpenTicks(door)){expect(target.motion).toBeUndefined();expect(target.path).toEqual(route);}
   }

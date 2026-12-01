@@ -24,7 +24,7 @@ const cleanup:(()=>void)[]=[];
 afterEach(()=>{for(const close of cleanup.splice(0))close();vi.restoreAllMocks();vi.useRealTimers();vi.unstubAllGlobals();});
 const flush=async()=>{await Promise.resolve();await Promise.resolve();};
 function whole(world:World){expect(validateWorld(world)).toEqual([]);const raw=serializeWorld(world);expect(serializeWorld(deserializeWorld(raw))).toBe(raw);return raw;}
-function control(page:NativePage|undefined,id:string){const found=page?.actions?.find(c=>c.id===id);expect(found,'Actual Main page control '+id).toBeDefined();if(!found)throw Error('No actual control '+id);return found;}
+function control(page:NativePage|null|undefined,id:string){const found=page?.actions?.find(c=>c.id===id);expect(found,'Actual Main page control '+id).toBeDefined();if(!found)throw Error('No actual control '+id);return found;}
 function host(){
  const f=declaredReadyShip298(),runtime=createShipCountdownRuntime298();runtime.prepareAcceptedOwner(f.world).commit();
  const encoder=new SnapshotEncoder<true>({structureDelta:true,minimumStructures:0}),decoder=new SnapshotDecoder();
@@ -37,18 +37,18 @@ function host(){
   const result=decoder.adoptCampaignOnly(packet);expect(result.status,result.status==='resync'?result.reason:'').toBe('applied');if(result.status!=='applied')throw Error('No genuine mapless publication');
   expect(Object.hasOwn(result.summary,'escapedShips298')).toBe(false);return result.summary;
  };
- let active=false,camp=false,creation=false,front=false,requestId=0,page:NativePage|undefined,lastLaunch:{ownerEpoch:number;generation:number}|undefined;
+ let active=false,camp=false,creation=false,front=false,requestId=0,page:NativePage|null|undefined,lastLaunch:{ownerEpoch:number;generation:number}|undefined;
  const events:{name:string;args:any[]}[]=[],note=(name:string)=>(...args:any[])=>{events.push({name,args});};
  const feed=vi.fn(),continued=vi.fn(async(id:number)=>{const r=runtime.continueCredits(f.world,{type:'ship-credits-continue-298',id:++requestId,ownerEpoch:runtime.replyMetadata(f.world).shipOwnerEpoch298!,departureId:id});if(!r.ok)throw Error(r.reason);return r;});
  const launch=vi.fn(async(computerId:number)=>{const r=runtime.launch(f.world,f.world,{type:'ship-launch-298',id:++requestId,ownerEpoch:runtime.replyMetadata(f.world).shipOwnerEpoch298!,computerId});if(!r.ok)throw Error(r.reason);lastLaunch={ownerEpoch:r.ownerEpoch,generation:r.generation};return r;});
  const command=vi.fn(async()=>{throw Error('Generic command must not launch');});
  const client={get shipCountdownActive298(){return active;},get hasCampPreparation(){return camp;},get hasWorldCreationPreparation(){return creation;},hasPendingPresentationRequests:false,
-  feedShipFrame298:feed,resumeShipFramesAfterPreparation298:vi.fn(),launchShip298:launch,continueShipCredits298:continued,command,stop:vi.fn()};
+  feedShipFrame298:feed,resumeShipFramesAfterPreparation298:vi.fn(),launchShip298:launch,continueShipCredits298:continued,command,stop:vi.fn(),setActualView301:vi.fn()};
  const session={hasWorld:true,busy:false,generation:1,saves:()=>[]};
  const frontMenu={isOpen:()=>front,setHasGame:vi.fn()};
- const ui={showPage:vi.fn((value:NativePage|undefined)=>{page=value;}),setTextEntities:vi.fn(),setWorldVisible:vi.fn(),notifyCountdownFrameEligibility298:vi.fn(),presentShipCurtain298:vi.fn(),gameCountdownFrame298:vi.fn()};
+ const ui={showWindowStack:vi.fn((values:NativePage[])=>{page=values.at(-1)??null;}),setTextEntities:vi.fn(),setWorldVisible:vi.fn(),notifyCountdownFrameEligibility298:vi.fn(),presentShipCurtain298:vi.fn(),gameCountdownFrame298:vi.fn()};
  const hud={setVisible:vi.fn(),setSelection:vi.fn(),update:vi.fn(),setViewState:vi.fn()};
- const renderer={stats:{fps:60},setWorld:vi.fn(),setSelectedPawns:vi.fn(),setSelectedObject:vi.fn(),dispose:vi.fn()};
+ const renderer={stats:{fps:60},setWorld:vi.fn(),setSelectedPawns:vi.fn(),setSelectedObject:vi.fn(),dispose:vi.fn(),reconcileFollowPawn:vi.fn(()=>false)};
  const documentHost={hidden:false};vi.stubGlobal('document',documentHost);
  const main=actualMainHost({world:publish(),client,session,frontMenu,ui,hud,renderer,note,
   createNativeShipTerminal298,readAdoptedShipCredits298,ColonyRenderer,SnapshotHud,isCorePhysicalSchema297,isColonist,explorationEnabled256,knownPosition256,nativeTextEntitiesFor,selection:new PawnSelection()});
@@ -84,7 +84,7 @@ test('actual Main frame port elects Worker/credits, excludes unfunded closing in
  for(let n=0;n<12;n++)m.port.feed(.25);await flush();expect(h.continued).toHaveBeenCalledTimes(1);expect(h.ui.presentShipCurtain298).toHaveBeenLastCalledWith(creditPageId,'held',1);
  // Actual Main override; the inherited render operation is a declared boundary.
  const proto=ColonyRenderer.prototype as any;vi.spyOn(proto,'frame').mockImplementation(()=>{h.events.push({name:'super-frame',args:[]});});
- const frame=Object.assign(Object.create(m.MainColonyRenderer.prototype),{disposed:false,preparing:false,fatalError:undefined,hostPort:{now:()=>0},beginPresentationFrame297:()=>h.events.push({name:'begin-frame',args:[]})});
+ const frame=Object.assign(Object.create(m.MainColonyRenderer.prototype),{disposed:false,preparing:false,fatalError:undefined,hostPort:{now:()=>0},beginPresentationFrame297:()=>h.events.push({name:'begin-frame',args:[]}),resumeAfterFrameStarvation:vi.fn(),readActualView301:()=>null});
  m.set({renderer:frame});h.events.length=0;frame.frame(100);expect(h.events.map(e=>e.name)).toEqual(['begin-frame','drain-admissions','super-frame','notify-admissions']);expect(h.ui.gameCountdownFrame298).toHaveBeenLastCalledWith(100,true);
  frame.preparing=true;frame.frame(200);expect(h.ui.gameCountdownFrame298).toHaveBeenLastCalledWith(200,false);
  vi.mocked(proto.frame).mockImplementation(()=>{throw Error('Declared renderer fault');});expect(()=>frame.frame(300)).toThrow('Declared renderer fault');expect(h.ui.gameCountdownFrame298).toHaveBeenLastCalledWith(300,false);expect(h.events.at(-1)?.name).toBe('notify-admissions');
@@ -99,9 +99,9 @@ test('actual Main terminal initializer, actions and refresh keep dedicated launc
  const started=h.lastLaunch,result=h.runtime.frame(h.f.world,{type:'ship-frame-298',ownerEpoch:started.ownerEpoch,generation:started.generation,sequence:1,deltas:Array.from({length:29},()=>.25)});
  expect(result.reply).toMatchObject({accepted:true,outcome:'departed'});const publicWorld=h.publish(),summary=h.publishCampaign(),rawDeparted=whole(h.f.world);
  m.set({snapshot:publicWorld,campaignOnly:undefined});m.refresh();expect(h.page?.id).toContain(':credits:');expect(h.page?.rows.some(r=>r.label===h.f.actor.name)).toBe(true);
- const creditsPage=h.page,shown=h.ui.showPage.mock.calls.length;h.front(true);m.refresh();expect(h.ui.showPage).toHaveBeenCalledTimes(shown);expect(h.hud.setVisible).toHaveBeenLastCalledWith(false);h.front(false);
+ const creditsPage=h.page,shown=h.ui.showWindowStack.mock.calls.length;h.front(true);m.refresh();expect(h.ui.showWindowStack).toHaveBeenCalledTimes(shown);expect(h.hud.setVisible).toHaveBeenLastCalledWith(false);h.front(false);
  m.waitingRequests.set(1,'unresolved transport');m.refresh();expect(h.page?.id).toBe('native-incident');expect(h.page?.title).toBe('Opération en attente');m.waitingRequests.clear();
- m.set({graphicsFault:true});m.refresh();expect(h.page?.title).toBe('Affichage interrompu');m.set({graphicsFault:false});m.refresh();expect(h.page?.id).toBe(creditsPage?.id);
+ m.set({graphicsFault:true});m.refresh();expect(h.page?.title).toBe('Affichage interrompu');m.set({graphicsFault:false});m.updateIncident();expect(h.page?.id).toBe(creditsPage?.id);
  // Deliberately paired stale public summary: a genuine different current World wins.
  const fresh=declaredReadyShip298(),freshEncoder=new SnapshotEncoder<true>({structureDelta:true,minimumStructures:0}),freshDecoder=new SnapshotDecoder();
  const accepted=freshDecoder.adopt(structuredClone(freshEncoder.encode(fresh.world,0,0,true)));expect(accepted.status).toBe('applied');if(accepted.status!=='applied')throw Error('Missing public replacement');
@@ -116,7 +116,7 @@ test('actual Main World/CampaignOnly adoption and real HUD scheduler expose cred
  expect(h.renderer.setWorld).toHaveBeenLastCalledWith(publicWorld,true,0,undefined,true,undefined,false);expect(h.hud.update).toHaveBeenLastCalledWith(publicWorld,0,60);
  const first=h.page;expect(first?.id).toContain(':credits:');expect(first?.rows.some(r=>r.label===h.f.actor.name)).toBe(true);const oldEpoch=m.state.campaignPresentationEpoch;
  // A second calm delivery is deferred by the ACTUAL SnapshotHud, not a copied gate.
- const shown=h.ui.showPage.mock.calls.length;m.receiveWorld(publicWorld,8,0,false);expect(h.ui.showPage).toHaveBeenCalledTimes(shown);vi.advanceTimersByTime(199);expect(h.ui.showPage).toHaveBeenCalledTimes(shown);vi.advanceTimersByTime(1);expect(h.ui.showPage.mock.calls.length).toBeGreaterThan(shown);
+ const shown=h.ui.showWindowStack.mock.calls.length;m.receiveWorld(publicWorld,8,0,false);expect(h.ui.showWindowStack).toHaveBeenCalledTimes(shown);vi.advanceTimersByTime(199);expect(h.ui.showWindowStack).toHaveBeenCalledTimes(shown);vi.advanceTimersByTime(1);expect(h.ui.showWindowStack.mock.calls.length).toBeGreaterThan(shown);
  m.receiveCampaign(summary,9,0,false);expect(h.renderer.dispose).toHaveBeenCalledTimes(1);expect(m.state.snapshot).toBeUndefined();expect(m.state.campaignOnly).toBe(summary);expect(m.state.renderer).toBeUndefined();expect(m.state.campaignPresentationEpoch).toBe(oldEpoch+1);
  expect(h.ui.setWorldVisible).toHaveBeenLastCalledWith(false);expect(h.hud.setVisible).toHaveBeenLastCalledWith(false);expect(h.page?.rows.some(r=>r.label===h.f.actor.name)).toBe(true);
  h.session.generation++;m.refresh();const replacement=h.page;expect(replacement).not.toBe(first);first?.onCancel?.();expect(m.terminal.closing).toBe(false);expect(h.continued).not.toHaveBeenCalled();expect(h.page).toBe(replacement);

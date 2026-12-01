@@ -13,7 +13,7 @@ import {validGroupCommand} from '../src/sim/group-command-shape.ts';
 import {applyCommand} from '../src/sim/engine.ts';
 import type {AwayGroup} from '../src/sim/group-capture.ts';
 import type {WorldGroupRecord} from '../src/sim/world-map-state.ts';
-import type {World,MaterialPile} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type World,type MaterialPile} from '../src/sim/types.ts';
 
 /** Declared transaction fixture: actual finite owners and stock at one visited
  * post, no generated geography or played journey claimed. The acquired travel
@@ -98,9 +98,9 @@ test('an empty catalogue has no large signature and an unchanged public basket s
 test('receipt shape and targeted command reject historical/future, forged and empty gifts without mutating originals',()=>{
  const f=prepared(),lines=[{pileId:f.cloth.id,quantity:10}],{q,plan:p}=plan(f,lines);p.commit();
  const receipt=f.post.gifts274!,command={type:'group-gift274',groupId:1,lines,quote:q.signature};
- expect(validCommercialGifts274(receipt,274,f.w.tick,f.w.nextId)).toBe(true);
- for(const version of [273,278]){expect(validCommercialGifts274(receipt,version,f.w.tick,f.w.nextId)).toBe(false);expect(validGroupCommand(command,version)).toBe(false);}
- expect(validGroupCommand(command,274)).toBe(true);expect(validGroupCommand({...command,lines:[]},274)).toBe(false);expect(validGroupCommand({...command,extra:1},274)).toBe(false);
+ for(const version of [274,278,SCHEMA_VERSION]){expect(validCommercialGifts274(receipt,version,f.w.tick,f.w.nextId)).toBe(true);expect(validGroupCommand(command,version)).toBe(true);}
+ for(const version of [273,SCHEMA_VERSION+1]){expect(validCommercialGifts274(receipt,version,f.w.tick,f.w.nextId)).toBe(false);expect(validGroupCommand(command,version)).toBe(false);}
+ expect(validGroupCommand({...command,lines:[]},274)).toBe(false);expect(validGroupCommand({...command,extra:1},274)).toBe(false);
  const forged=structuredClone(receipt);forged.recent[0]!.appliedGain++;expect(validCommercialGifts274(forged,274,f.w.tick,f.w.nextId)).toBe(false);
  const wrongBase=structuredClone(receipt);wrongBase.recent[0]!.baseGoodwill+=40;expect(validCommercialGifts274(wrongBase,274,f.w.tick,f.w.nextId)).toBe(false);
  const text=JSON.stringify(f.w);expect(applyCommand(f.w,command as Parameters<typeof applyCommand>[1]).ok).toBe(false);expect(JSON.stringify(f.w)).toBe(text);

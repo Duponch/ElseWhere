@@ -7,6 +7,7 @@ import {NaturalResourcePresentationV225 as Reference} from './scenarios/natural-
 import {createWorld} from '../src/sim/index';
 import {adoptSiteClimate} from '../src/sim/site-climate';
 import {createPlantLife,PLANT_LIFE_INTERVAL} from '../src/sim/plant-life';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 import type {Resource,World} from '../src/sim/types';
 
 // Private source ready for tests/. These are query/dependency fixtures with
@@ -28,6 +29,8 @@ function camp():World {
 }
 function clock(world:World,tick:number):void {
   world.tick=tick;
+  world.corePathBudget297=newCorePathBudget297(tick);
+  if(world.deterioration)world.deterioration.lastTick=tick;
   for(const r of world.resources)if(r.plantLife){
     r.plantLife.nextCheck=tick+(r.id-tick%PLANT_LIFE_INTERVAL+PLANT_LIFE_INTERVAL)%PLANT_LIFE_INTERVAL+1;
     r.plantLife.age=Math.max(0,r.plantLife.nextCheck-PLANT_LIFE_INTERVAL-r.plantLife.since);
@@ -35,6 +38,7 @@ function clock(world:World,tick:number):void {
 }
 function harness(world:World){
   const encoder=new SnapshotEncoder({structureDelta:true}),decoder=new SnapshotDecoder();
+  const checkpointEncoder=new SnapshotEncoder(),checkpointDecoder=new SnapshotDecoder();
   const candidate=new NaturalResourcePresentation(),reference=new Reference();
   const dirtyContract=new NaturalDirtyContractOracle();
   const history:Array<{world:World;before:World;view:World|undefined;viewBefore:World|undefined}>=[];
@@ -43,7 +47,12 @@ function harness(world:World){
     const before=structuredClone(input),result=decoder.adopt(input);
     if(result.status!=='applied')throw Error(JSON.stringify(result));
     expect(result.status).toBe('applied');expect(input).toStrictEqual(before);
-    expect(result.world).toStrictEqual(world);return result.world;
+    const checkpoint=checkpointDecoder.adopt(structuredClone(checkpointEncoder.encode(world,0,6,true)));
+    if(checkpoint.status!=='applied')throw Error(JSON.stringify(checkpoint));
+    expect(result.world).toStrictEqual(checkpoint.world);
+    expect(result.world.tiles).toStrictEqual(world.tiles);
+    expect(result.world.resources).toStrictEqual(world.resources);
+    return result.world;
   };
   const send=(checkpoint=false)=>accept(packet(checkpoint));
   const read=(next:World,reset=false,immutable=true)=>{

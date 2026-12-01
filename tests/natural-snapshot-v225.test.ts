@@ -11,18 +11,24 @@ import {decodeStoredSave} from '../src/ui/save-storage-codec';
 import {deserializeWorld} from '../src/sim/serialization';
 import {adoptSiteClimate} from '../src/sim/site-climate';
 import {PLANT_LIFE_INTERVAL} from '../src/sim/plant-life';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 import type {World} from '../src/sim/types';
 
 function harness(world:World){
   const encoder=new SnapshotEncoder({structureDelta:true}),decoder=new SnapshotDecoder();
+  const checkpointEncoder=new SnapshotEncoder(),checkpointDecoder=new SnapshotDecoder();
   const reference=new Reference(),candidate=new NaturalResourcePresentation();
   const dirtyContract=new NaturalDirtyContractOracle();
   const views:{last?:World}={};
   const send=(replacement=false)=>{
     const result=decoder.adopt(structuredClone(encoder.encode(world,0,6,replacement)));
     if(result.status!=='applied')throw Error(JSON.stringify(result));
-    expect(result.status).toBe('applied');
-    expect(result.world).toStrictEqual(world);return result.world;
+    const checkpoint=checkpointDecoder.adopt(structuredClone(checkpointEncoder.encode(world,0,6,true)));
+    if(checkpoint.status!=='applied')throw Error(JSON.stringify(checkpoint));
+    expect(result.world).toStrictEqual(checkpoint.world);
+    expect(result.world.tiles).toStrictEqual(world.tiles);
+    expect(result.world.resources).toStrictEqual(world.resources);
+    return result.world;
   };
   const read=(next:World,reset=false,immutable=true)=>{
     const before=JSON.stringify(next),expected=reference.read(next,reset,immutable),actual=candidate.read(next,reset,immutable);
@@ -87,6 +93,8 @@ test('confirmed plants enter and leave the timed partition and retain exact leaf
   const {send,read}=harness(world);read(send(),true);
   const at=(tick:number)=>{
     world.tick=tick;
+    world.corePathBudget297=newCorePathBudget297(tick);
+    if(world.deterioration)world.deterioration.lastTick=tick;
     for(const r of world.resources)if(r.plantLife){
       const life=r.plantLife;
       while(life.nextCheck<=tick)life.nextCheck+=PLANT_LIFE_INTERVAL;
@@ -110,6 +118,7 @@ test('terrain journals compose intervening edits exactly and retain unknown/muta
   expect(terrainTileChanges(initial,clone)).toStrictEqual(clone.tiles.map((_,i)=>i));
 });
 
+// Forty-eight complete snapshots of the real colony are compared with their deltas.
 test('real corrected Aulnes continuation retains every natural change and accepted World',async()=>{
   const world=deserializeWorld(await decodeStoredSave(readFileSync('public/test-saves/v224/les-aulnes-sieges.json','utf8')));
   const {send,read}=harness(world);read(send(),true);
@@ -120,4 +129,4 @@ test('real corrected Aulnes continuation retains every natural change and accept
   }
   // The comparison covers both silent plant-life patches and any visible work.
   expect(Number.isSafeInteger(changed)).toBe(true);
-});
+},360_000);

@@ -39,8 +39,7 @@ test('a real staging defender walks, attempts contact and recovers on the shared
 });
 
 test('one navigation budget handles an inaccessible LOS candidate and the real return to staging instead of starving its fallback',()=>{
-  const {w,m,victim}=mechanoidCombatCamp();Object.assign(m,{x:10,z:48});w.raids!.mechActive!.stage.point={x:8,z:48};
-  Object.assign(victim,{x:26,z:48});Object.assign(w.pawns[1]!,{x:26,z:50});
+  const {w,m,victim}=mechanoidCombatCamp(26);Object.assign(m,{x:10,z:48});w.raids!.mechActive!.stage.point={x:8,z:48};
   // Water prevents all crossings but remains transparent to this LOS query.
   for(let z=0;z<w.height;z++)w.tiles[z*w.width+20]={terrain:'water'};
   expect(clearShotSegment(captureWorldShotGrid(w),m,victim)).toBe(true);
@@ -66,7 +65,7 @@ test('expiring a mechanical chase clears its intention during an edge or recover
 });
 
 test('the assault route approaches an actual barrier and commits contact damage with ordinary recovery',()=>{
-  const {w,m,victim}=mechanoidCombatCamp();Object.assign(m,{x:10,z:48});Object.assign(victim,{x:26,z:48});Object.assign(w.pawns[1]!,{x:26,z:50});
+  const {w,m}=mechanoidCombatCamp(26);Object.assign(m,{x:10,z:48});
   const group=w.raids!.mechActive!;
   for(let z=0;z<w.height;z++)fixtureBuilding(w,'wall',20,z);
   // Let the real strict staging timer enter assault. The intact barrier prevents

@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {test,expect} from 'vitest';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
@@ -33,7 +34,7 @@ function publicProbe(w:World){
 
 test('V453 pays and builds a spatial casket, admits the last real colonist and directly ejects the same original',()=>{
  const {w,source,builderId,reactorId,beamId,lampId,plan}=shipCasketWorkshop277();
- expect(w.schemaVersion).toBe(277);expect(w.tick).toBe(source.tick);
+ expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(w.tick).toBe(source.tick);
  const person=w.pawns.find(p=>p.id===builderId)!,originalHistory=structuredClone(w.events),damageBefore=w.structures.map(s=>[s.id,s.damage]);
  expect(person.rest).toBe(source.pawns.find((p:{id:number})=>p.id===builderId).rest);
  expect(w.structures.map(s=>[s.id,s.damage])).toEqual(damageBefore);expect(w.events).toEqual(originalHistory);

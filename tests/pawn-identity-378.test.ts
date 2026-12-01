@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {applyCommand,createWorld,stepWorld} from '../src/sim/engine.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
+import {SCHEMA_VERSION} from '../src/sim/types';
 import {captureHumanOwners} from '../src/sim/human-owners.ts';
 import {ancientHumanNameLabel256} from '../src/sim/ancient-human-name-256.ts';
 import {validNativeHumanField256} from '../src/sim/native-human-identity-256.ts';
@@ -87,10 +88,12 @@ describe('Core4871 Bio rename and banishment, schema378',()=>{
  });
  it('strictly rejects future/hidden/accessor identity fields and registers duplicate archived owners',()=>{
   const {w,p}=fixture();p.identity378={revision:1,title:'Artisane'};
-  expect(validPawnIdentity378(p,377,w.tick)).toBe(false);expect(validPawnIdentity378(p,380,w.tick)).toBe(false);expect(validPawnIdentity378(p,378,w.tick)).toBe(true);
+  expect(validPawnIdentity378(p,377,w.tick)).toBe(false);expect(validPawnIdentity378(p,SCHEMA_VERSION+1,w.tick)).toBe(false);
+  for(const version of [378,SCHEMA_VERSION])expect(validPawnIdentity378(p,version,w.tick)).toBe(true);
   let reads=0;expect(validPawnIdentity378(Object.defineProperty({},'identity378',{get(){reads++;throw Error();},enumerable:true}),378,0)).toBe(false);expect(reads).toBe(0);
   expect(applyCommand(w,{type:'pawn-banish',pawnId:p.id}).ok).toBe(true);p.x=0;p.z=10;finalizeBanishedDepartures378(w);expect(w.banishedDepartures378).toHaveLength(1);
-  expect(validBanishedDeparturesHeader378(w,377)).toBe(false);expect(validBanishedDeparturesHeader378(w,380)).toBe(false);
+  expect(validBanishedDeparturesHeader378(w,377)).toBe(false);expect(validBanishedDeparturesHeader378(w,SCHEMA_VERSION+1)).toBe(false);
+  for(const version of [378,SCHEMA_VERSION])expect(validBanishedDeparturesHeader378(w,version)).toBe(true);
   expect(validateBanishedDepartures378(w,378,new Set([p.id]))).toContain('Duplicate or invalid banishment Thing identity.');
   w.banishedDepartures378!.push(w.banishedDepartures378![0]!);expect(()=>captureHumanOwners(w)).toThrow();expect(validateWorld(w).length).toBeGreaterThan(0);
  });

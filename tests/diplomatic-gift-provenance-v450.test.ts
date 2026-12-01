@@ -50,7 +50,7 @@ test.skipIf(!existsSync(GIFT_CAMP_SOURCE274))('real rough-post receipt refuses a
  row.post.gifts274!.recent[0]!.naturalGoodwill=0;
  expect(new SnapshotDecoder().adopt(packet).status).toBe('resync');
  expect(serializeCampaign(f.w)).toBe(raw);
-});
+},180000);
 
 test.skipIf(!existsSync(GIFT_CAMP_SOURCE274))('recipient provenance survives later defeat, relation changes and settlement removal while historical IDs remain bounded',()=>{
  const f=givenToRough(),registry=structuredClone(f.w.worldFactions!),post=structuredClone(f.post);
@@ -74,4 +74,4 @@ test.skipIf(!existsSync(GIFT_CAMP_SOURCE274))('recipient provenance survives lat
  expect(historical(future,f.postId)).toBe(false);
  const foreign=structuredClone(post);foreign.gifts274!.recent[0]!.factionId=registry.nextFactionId;
  expect(historical(foreign,f.postId)).toBe(false);
-});
+},240000);

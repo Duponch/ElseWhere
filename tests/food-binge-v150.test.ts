@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest';
 import {stepWorld} from '../src/sim/engine.ts';
-import {startFoodBinge,updateMentalBreak} from '../src/sim/mental-break.ts';
+import {startFoodBinge} from '../src/sim/mental-break.ts';
 import {addMaterial} from '../src/sim/materials.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
@@ -59,7 +59,7 @@ test('food binge excludes prisoners and ends with the shared catharsis at its du
   const world=medicalCamp(),pawn=world.pawns[0]!;
   expect(startFoodBinge(world,pawn)).toBe(true);
   pawn.mental!.crisis!.age=44970;
-  for(let i=0;i<3&&pawn.mental?.crisis;i++){world.tick++;updateMentalBreak(world,pawn);}
+  for(let i=0;i<3&&pawn.mental?.crisis;i++)stepWorld(world);
   expect(pawn.mental?.crisis).toBeUndefined();
   expect(pawn.mental?.catharsis).toEqual([world.tick+18000]);
   expect(validateWorld(world)).toEqual([]);

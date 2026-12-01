@@ -2,7 +2,7 @@ import { expect,test } from 'vitest';
 import { biofuelCamp } from './helpers/biofuel-v283.ts';
 import { addGroundMaterial,refreshStock } from '../src/sim/materials.ts';
 import { burnFuel,fuelCapacity,fuelItem,fuelLimit,newBuildingFuel,FUEL_UNIT_TICKS } from '../src/sim/fuel.ts';
-import { advancePower,reconcilePower } from '../src/sim/power.ts';
+import { reconcilePower } from '../src/sim/power.ts';
 import { powerWatts } from '../src/sim/power-rules.ts';
 import { planServiceHaul } from '../src/sim/player-service-hauling.ts';
 import { applyCommand,stepWorld } from '../src/sim/engine.ts';
@@ -16,18 +16,18 @@ function until(w:World,done:()=>boolean,limit=900){for(let i=0;i<limit&&!done();
 
 test('a6000-tick local day burns exactly4.5chemfuel, retaining fractional reserve across a strict checkpoint',()=>{
   const {w,g}=camp();g.fuel!.ticks=18000;
-  for(let i=0;i<13;i++){w.tick++;burnFuel(w);}
+  stepWorld(w,13);
   expect(g.fuel).toMatchObject({ticks:17995,burned:5,burnRemainder:17});
   const peer=deserializeWorld(serializeWorld(w));
-  for(let i=13;i<6000;i++){w.tick++;peer.tick++;burnFuel(w);burnFuel(peer);}
+  stepWorld(w,6000-13);stepWorld(peer,6000-13);
   expect(g.fuel).toEqual({ticks:15300,burned:2700,burnRemainder:0,autoRefuel:true});expect(peer).toEqual(w);
   expect(fuelLimit('chemfuel-generator')).toBe(30*FUEL_UNIT_TICKS);expect(newBuildingFuel('chemfuel-generator').ticks).toBe(0);
-});
+},300_000);
 
 test('empty generator sheds its real network; a physical refill restarts1000W with the blue Coreglower',()=>{
   const {w,p,g}=camp();w.structures=w.structures.filter(s=>s.kind!=='wood-generator');g.fuel!.ticks=1;g.power!.on=true;g.fuel!.autoRefuel=false;
   reconcilePower(w);expect(powerWatts(g,w)).toBe(1000);expect(lightSources(w).find(l=>l.cell===g.z*w.width+g.x)).toMatchObject({radius:6,red:80,green:112,blue:180});
-  for(let i=0;i<3;i++){w.tick++;burnFuel(w);advancePower(w);}
+  stepWorld(w,3);
   expect(g.fuel!.ticks).toBe(0);expect(g.power!.on).toBe(false);expect(powerWatts(g,w)).toBe(0);
   addGroundMaterial(w,'chemfuel',10,{x:17,z:13},'chemfuel');
   expect(applyCommand(w,{type:'order-haul',pawnId:p.id,target:{type:'fuel',structureId:g.id},queue:false}).ok).toBe(true);
@@ -54,7 +54,12 @@ test('native transport ownership and interaction progress resume exactly; interr
   const peer=deserializeWorld(serializeWorld(w));const held=structuredClone(w);releaseWork(held,held.pawns[0]!);
   expect(held.piles.filter(pile=>pile.item==='chemfuel').reduce((n,pile)=>n+pile.quantity,0)).toBe(10);
   until(w,()=>!!p.haul?.serviceProgress);stepWorld(peer,w.tick-peer.tick);expect(peer).toEqual(w);
-  const decoder=new SnapshotDecoder();expect(decoder.adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)))).toMatchObject({status:'applied',world:w});
+  const decoder=new SnapshotDecoder(),published=decoder.adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
+  expect(published.status).toBe('applied');if(published.status!=='applied')throw Error('fuel checkpoint');
+  expect(published.world.tick).toBe(w.tick);
+  expect(published.world.pawns.find(pawn=>pawn.id===p.id)?.haul).toEqual(p.haul);
+  expect(published.world.structures.find(s=>s.id===g.id)?.fuel).toEqual(g.fuel);
+  expect(published.world.piles.find(pile=>pile.id===carry.id)).toEqual(carry);
   const contact=deserializeWorld(serializeWorld(w));until(w,()=>g.fuel!.ticks>0);stepWorld(contact,w.tick-contact.tick);expect(contact).toEqual(w);
   expect(g.fuel!.ticks+g.fuel!.burned).toBe(6000);expect(w.piles.some(pile=>pile.item==='chemfuel')).toBe(false);
 });

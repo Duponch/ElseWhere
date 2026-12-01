@@ -83,12 +83,14 @@ test('clinical poisoning starts physical vomiting, retains an earlier cooldown a
   const {w,a,p,hit}=camp();for(const pawn of w.pawns)pawn.hostilityResponse='ignore';
   recoverAnimalManhunter(w,a);a.nextDecision=w.tick+100;
   while((w.tick+1)%60!==a.id%60)stepWorld(w);
-  startAnimalManhunter(w,a);a.manhunter!.targetId=p.id;p.x=a.x+1;p.z=a.z;p.motion=null;p.moveCooldown=0;
+  expect(startAnimalManhunter(w,a)).toBe(true);a.manhunter!.targetId=p.id;p.x=a.x+4;p.z=a.z;p.motion=null;p.moveCooldown=0;
   // Exposure is the real ingestion producer; the seeded next phase test starts
   // the episode, rather than preparing a completed vomit or a cancelled strike.
   w.rng=1;ingestFoodRisk(w,a,{item:'simple-meal',foodPoison:{fraction:1,cause:'filthy-kitchen'}},false);
   expect(a.health!.foodPoisoning).toBeDefined();stepWorld(w);
-  expect(a.health!.foodPoisoning!.vomit).toBeDefined();expect(a.strike).toBeUndefined();expect(hit()).toBe(false);expect(validateWorld(w)).toEqual([]);
+  expect(a.health!.foodPoisoning!.vomit,JSON.stringify({state:a.state,motion:a.motion,strike:a.strike,rng:w.rng,tick:w.tick})).toBeDefined();
+  p.x=a.x+1;p.z=a.z;p.motion=null;p.moveCooldown=0;
+  expect(a.strike).toBeUndefined();expect(hit()).toBe(false);expect(validateWorld(w)).toEqual([]);
   const copy=deserializeWorld(serializeWorld(w));stepWorld(w,5);stepWorld(copy,5);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);expect(a.strike).toBeUndefined();
   // A separate genuine attempt demonstrates that initiation cannot erase a
   // recovery when the next clinical hash happens during that cooldown.

@@ -5,12 +5,12 @@ import {setActualView301} from '../src/sim/actual-view-301.ts';
 import {addMaterial} from '../src/sim/materials.ts';
 import {initialSkills} from '../src/sim/skills.ts';
 import {constructionSiteFree} from '../src/sim/construction-rules.ts';
-import type {Job,Pawn,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Job,type Pawn,type World} from '../src/sim/types.ts';
 /** Explicit controlled, unplayed constructor scenario. No campaign RAW is
  * loaded, no frame/toil history is installed, and every subsequent Core is
  * advanced by the real candidate Engine. */
 export function fixture(wide=false){
- const w=createWorld(42,32,32);expect(Number(w.schemaVersion)).toBe(377);
+ const w=createWorld(42,32,32);expect(w.schemaVersion).toBe(SCHEMA_VERSION);
  for(const p of w.pawns){
   p.hunger=100;p.rest=100;p.recreation.level=100;p.schedule.fill('work');
   for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;

@@ -1,4 +1,6 @@
 import {expect,test} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {validPartyField292,validPartyNonOwner292} from '../src/sim/party-state-292.ts';
 import {validPartyHistoricalTransport292,validPartyTask292,validPartyWorld292} from '../src/sim/party-save-292.ts';
 import {serializeWorld,deserializeWorld,validateCampaignSchema291} from '../src/sim/serialization.ts';
@@ -13,6 +15,8 @@ import {medicalCamp} from './scenarios/health.ts';
 import {registryCamp,preparedMap} from './helpers/world-maps-v255.ts';
 import {flushRegisteredMap,registeredMapId} from '../src/sim/world-map-context.ts';
 import {validWorldMapRegistry} from '../src/sim/world-map-save.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 
 function camp(){const w=forestryCamp471(false),p=w.pawns[0]!,now=w.tick*10;w.party292={adoptedAtCore:now,nextCheckCore:now+5000,rng:1,pending:false};return {w,p,now};}
 function active(){const {w,p,now}=camp();w.party292!.lastStartedAtCore=now;w.party292!.active={startedAtCore:now,durationCore:5000,advancedAtCore:now,organizerId:p.id,site:{x:p.x,z:p.z},members:[]};return {w,p,now};}
@@ -21,11 +25,18 @@ test('Party starter preserves absent first-start date, pending and independent R
  const {w}=camp();w.party292!.pending=true;const raw=serializeWorld(w);expect(serializeWorld(deserializeWorld(raw))).toBe(raw);expect(w.party292!.lastStartedAtCore).toBeUndefined();
 });
 test('strict 291 migration changes only schema and offers no Party owner, memory, opportunity or task',()=>{
- const {w}=camp();delete w.party292;const old=JSON.parse(serializeWorld(w));old.schemaVersion=291;expect(validateCampaignSchema291(old)).toEqual([]);
- const result=deserializeWorld(JSON.stringify(old));expect(JSON.parse(serializeWorld(result))).toEqual({...old,schemaVersion:294});
+ const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-party-291.json.gz',import.meta.url))).toString(),old=JSON.parse(raw);
+ expect(old.schemaVersion).toBe(291);expect(validateCampaignSchema291(old)).toEqual([]);
+ const result=deserializeWorld(raw);expect(serializeWorld(result)).toBe(serializeWorld(numberOnlyWorld(old)));
+ expect(result.party292).toBeUndefined();
+ for(const pawn of result.pawns){
+  expect(pawn.partyMemories292).toBeUndefined();expect(pawn.recreation?.task?.activity).not.toBe('party');
+ }
 });
-test('future Party discriminants are rejected in literal 291, current294 is supported and future295 remains closed',()=>{
- const {w,now}=active();expect(validPartyHistoricalTransport292(w,291)).toBe(false);expect(validPartyHistoricalTransport292(w,293)).toBe(true);expect(validPartyHistoricalTransport292(w,294)).toBe(true);expect(validPartyHistoricalTransport292(w,295)).toBe(false);
+test('future Party discriminants are rejected in 291 and the transport supports only released versions',()=>{
+ const {w,now}=active();expect(validPartyHistoricalTransport292(w,291)).toBe(false);
+ for(const schema of [292,293,294,295,SCHEMA_VERSION])expect(validPartyHistoricalTransport292(w,schema),String(schema)).toBe(true);
+ expect(validPartyHistoricalTransport292(w,SCHEMA_VERSION+1)).toBe(false);
  expect(validPartyHistoricalTransport292({world:{tick:w.tick},pawns:{removed:[],upserted:[{recreation:{task:{activity:'party',partyStartedAtCore:now,target:{x:1,z:1},buildingId:null,phase:'travel',elapsed:0}}}]}},291)).toBe(false);
  expect(validPartyTask292({activity:'skygaze',partyStartedAtCore:now},292,w.tick,w.width,w.height)).toBe(false);
 });

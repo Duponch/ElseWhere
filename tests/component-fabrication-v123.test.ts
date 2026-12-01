@@ -5,7 +5,7 @@ import {beginComponentWork,validComponentWorkShape} from '../src/sim/component-w
 import {newCookingBill} from '../src/sim/cooking-bills.ts';
 import {addGroundMaterial} from '../src/sim/materials.ts';
 import {newPowerState} from '../src/sim/power-rules.ts';
-import {productionStationUsable,productionWorkTotal,PRODUCTION_RECIPES,stationRecipes} from '../src/sim/production-recipes.ts';
+import {productionStationUsable,PRODUCTION_RECIPES,stationRecipes} from '../src/sim/production-recipes.ts';
 import {FABRICATION_RESEARCH_COST,MICROELECTRONICS_RESEARCH_COST,MULTI_ANALYZER_RESEARCH_COST,MACHINING_RESEARCH_COST,SMITHING_RESEARCH_COST} from '../src/sim/research.ts';
 import {createMachiningFixture} from './scenarios/machining-v101.ts';
 import type {CookingIngredient} from '../src/sim/cooking-types.ts';
@@ -14,6 +14,7 @@ import type {Command,Structure,World} from '../src/sim/types.ts';
 function prepared():{world:World;station:Structure} {
   const {world,pawn}=createMachiningFixture();
   pawn.schedule.fill('work');pawn.hunger=100;pawn.rest=100;pawn.recreation.level=100;
+  pawn.priorities.craft=0;pawn.priorities.smith=1;
   world.research={project:null,points:0,
     smithing:{points:SMITHING_RESEARCH_COST,completedAt:1000},machining:{points:MACHINING_RESEARCH_COST,completedAt:1100},
     microelectronics:{points:MICROELECTRONICS_RESEARCH_COST,completedAt:1200},multiAnalyzer:{points:MULTI_ANALYZER_RESEARCH_COST,completedAt:1300},
@@ -36,7 +37,11 @@ function advance(w:World,done:()=>boolean,limit:number):void {
 test('Core component bill needs 12 steel, Crafting 8, Fabrication research and a powered bench',()=>{
   const {world,station}=prepared(),pawn=world.pawns[0]!;
   expect(PRODUCTION_RECIPES['make-component']).toMatchObject({station:'fabrication-bench',units:12,workTicks:500,outputUnits:1});
-  expect(stationRecipes(station)).toEqual(['make-component','make-advanced-component','make-recon-helmet']);
+  expect(stationRecipes(station)).toEqual([
+    'make-component','make-advanced-component','make-recon-helmet','make-recon-armor',
+    'make-bionic-leg','make-bionic-eye','make-bionic-heart','make-bionic-arm','make-bionic-spine',
+    'make-bionic-stomach','make-bionic-ear','make-bionic-tongue','make-bionic-jaw',
+  ]);
   station.power!.on=false;
   expect(productionStationUsable(station)).toBe(false);
   station.power!.on=true;
@@ -64,18 +69,18 @@ test('component workpiece resumes after release and save, then produces one phys
   command(w,{type:'bill-add',structureId:station.id,recipe:'make-component'});
   advance(w,()=>!!w.piles.find(p=>p.componentWork?.progress),1200);
   const piece=w.piles.find(p=>p.componentWork)!,id=piece.id,progress=piece.componentWork!.progress;
-  command(w,{type:'priority',pawnId:pawn.id,work:'craft',value:0});
+  command(w,{type:'priority',pawnId:pawn.id,work:'smith',value:0});
   advance(w,()=>pawn.cooking===null,50);
   const resumed=deserializeWorld(serializeWorld(w));
   expect(resumed.piles.find(p=>p.id===id)?.componentWork?.progress).toBe(progress);
   for(let i=0;i<20;i++){stepWorld(w);stepWorld(resumed);}
+  expect(w.piles.find(p=>p.id===id)?.componentWork?.progress).toBe(progress);
   expect(serializeWorld(resumed)).toBe(serializeWorld(w));
-  command(w,{type:'priority',pawnId:pawn.id,work:'craft',value:1});
+  command(w,{type:'priority',pawnId:pawn.id,work:'smith',value:1});
   advance(w,()=>pawn.cooking?.phase==='work',400);
-  piece.componentWork!.progress=productionWorkTotal('make-component')-10000;
-  pawn.cooking!.progress=piece.componentWork!.progress;
+  expect(pawn.cooking?.ingredients.map(ingredient=>ingredient.pileId)).toEqual([id]);
   const before=w.piles.filter(p=>p.item==='component').reduce((sum,p)=>sum+p.quantity,0);
-  advance(w,()=>w.piles.filter(p=>p.item==='component').reduce((sum,p)=>sum+p.quantity,0)>before,400);
+  advance(w,()=>w.piles.filter(p=>p.item==='component').reduce((sum,p)=>sum+p.quantity,0)>before,800);
   expect(w.piles.some(p=>p.id===id)).toBe(false);
   expect(w.piles.filter(p=>p.item==='component').reduce((sum,p)=>sum+p.quantity,0)).toBe(before+1);
   expect(validateWorld(w)).toEqual([]);

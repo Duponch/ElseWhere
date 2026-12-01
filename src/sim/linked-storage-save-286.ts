@@ -6,6 +6,8 @@ import {isBookcaseKind383} from './bookcase-383.ts';
 import {registeredCampaign} from './world-map-context.ts';
 import {validWorldPawnOriginProjection256} from './world-pawn-origin-projection-256.ts';
 import {planetTileCount} from './planet-geography-256.ts';
+import {effectiveCore297,validPhaseCore297,type PhaseWorld297} from './core-phase-297.ts';
+import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import type {PlanetState} from './planet-state.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {LinkedShelfMember286,LinkedStorageRegistry286} from './linked-storage-state-286.ts';
@@ -83,9 +85,14 @@ function validate(input:unknown,complete:boolean,captured?:LinkedStorageOwners28
   }else{
    const metadata=record(input.campaignMap)&&input.campaignMap.revision===2?input.campaignMap:input;
    if(Array.isArray(metadata.maps))for(const site of metadata.maps){if(!record(site)||!int(site.id))return false;live.add(site.id);}
-   const tileCount=input.planet?planetTileCount(input.planet as unknown as PlanetState):0;
-   if(!validWorldPawnOriginProjection256(metadata,286,Number(input.tick),Number(input.nextId),tileCount,live))return false;
-   if(Array.isArray(metadata.worldPawnOrigins))for(const site of metadata.worldPawnOrigins){if(!record(site)||!int(site.mapId)||live.has(site.mapId))return false;retired.add(site.mapId);}
+   if('worldPawnOrigins'in metadata){
+    const version=input.schemaVersion,physical=isCorePhysicalSchema297(version);
+    if(physical&&!validPhaseCore297(input,version))return false;
+    const core=physical?effectiveCore297(input as unknown as PhaseWorld297):undefined;
+    const tileCount=input.planet?planetTileCount(input.planet as unknown as PlanetState):0;
+    if(!validWorldPawnOriginProjection256(metadata,version,Number(input.tick),Number(input.nextId),tileCount,live,core))return false;
+    if(Array.isArray(metadata.worldPawnOrigins))for(const site of metadata.worldPawnOrigins){if(!record(site)||!int(site.mapId)||live.has(site.mapId))return false;retired.add(site.mapId);}
+   }
    if(!live.size&&!('maps'in metadata)&&Array.isArray(input.structures)&&Array.isArray(input.tiles))for(const row of owners.members)if(row.installed&&row.mapId!==null)live.add(row.mapId);
    // A classic real map0 with no shelves still permits an empty registry.
    if(!live.size&&!('maps'in metadata)&&Array.isArray(input.structures)&&Array.isArray(input.tiles)&&!('group'in input))live.add(0);

@@ -147,8 +147,8 @@ test('recon cargo and portrait keep their own silhouette and item identity',()=>
   const geometry=pawnGeometry(),dye=geometry.getAttribute('dye'),bone=geometry.getAttribute('boneId');
   let vertices=0;
   for(let i=0;i<dye.count;i++)if(dye.getX(i)===RECON_HELMET_DYE){vertices++;expect(bone.getX(i)).toBe(1);}
-  expect(vertices).toBe(202);
-  expect(geometry.getAttribute('position').count).toBe(3190); // Historical3132 plus58 resident soft-cap vertices; no new actor mesh.
+  expect(vertices).toBe(180);
+  expect(geometry.getAttribute('position').count).toBe(6048);
   geometry.dispose();
   w.piles.push(recon);
   const layer=new PawnLayer();layer.update(w,1,true);

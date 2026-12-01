@@ -151,10 +151,10 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
     }),
     rule(S, {
       id: 'points', title: 'Points de menace',
-      text: 'La force d’une menace dépend de la richesse, du nombre et de la santé des colons, des animaux de combat, de l’adaptation du conteur et du temps écoulé. Elle est bornée à {max} points.',
-      formula: 'points = (richesse + colons × (part libre + part en bonne santé) + animaux) × adaptation × {factor} × facteur de temps',
+      text: 'La force d’une menace dépend de la richesse, du nombre et de la santé des colons, des animaux de combat, de l’adaptation du conteur et du temps écoulé. La difficulté règle l’échelle et l’intensité de l’adaptation. Sans profil, l’échelle vaut {factor}. La force est bornée à {max} points.',
+      formula: 'points = (richesse + colons × (part libre + part en bonne santé) + animaux) × adaptation appliquée × échelle × facteur de temps',
       values: [
-        pinned('factor', 'Facteur commun', 0.6, sim('threat-points.ts', 'computeThreatPoints'), '* adaptationFactor * .6 * timeFactor'),
+        pinned('factor', 'Échelle sans profil', 0.6, sim('threat-points.ts', 'computeThreatPoints'), '(input.difficulty?.threatScale??.6)'),
         pinned('max', 'Plafond', 10000, sim('threat-points.ts', 'computeThreatPoints'), 'Math.min(10000, Math.max(minimum, unclampedPoints))'),
       ],
       tables: [table('points-menace', 'Points pour trois colons en bonne santé au jour soixante', ['Richesse', 'Points'],

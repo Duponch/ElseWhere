@@ -4,6 +4,8 @@ import { mkdirSync,readFileSync,writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createWorld,applyCommand } from '../src/sim/engine.ts';
 import { createMedicalRecord } from '../src/sim/injury-state.ts';
+import { newCorePathBudget297 } from '../src/sim/core-path-budget-297.ts';
+import { createDeteriorationState } from '../src/sim/deterioration-content.ts';
 import { addGroundMaterial,refreshStock } from '../src/sim/materials.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { SCHEMA_VERSION,type Pawn,type World } from '../src/sim/types.ts';
@@ -19,6 +21,7 @@ export const MINING_SKILLS_CELLS={
  * approach, stroke, XP or extracted product is granted by this scene. */
 export function prepareMiningSkillsDemo():World {
   const w=createWorld(204,32,32);w.tick=3000;
+  w.corePathBudget297=newCorePathBudget297(w.tick);w.deterioration=createDeteriorationState(w.seed,w.tick);
   w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.piles=[];w.structures=[];
   w.jobs=[];w.packed=[];w.stockpiles=[];w.growingZones=[];w.growingCursor=0;w.events=[];
   delete w.wildlife;delete w.worldIncidents;delete w.smallIncidents;delete w.miscIncidents;

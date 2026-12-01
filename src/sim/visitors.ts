@@ -501,7 +501,10 @@ export function processVisitor(w:World,p:Pawn,ctx:NeedContext,combat?:{getBlocke
     p.planCooldown=p.visitor.goal?0:PLAN_INTERVAL;
     if(!p.visitor.goal){p.state='idle';return true;}
   }
-  const goal=p.visitor.goal;if(!goal)return true;
+  // Medical pickup and suspension clear the individual route. The visit
+  // still owns its travel destination and resumes it after local duties.
+  const goal=p.visitor.goal??(lord&&g.phase==='arriving'?(p.visitor.goal={...g.spot}):null);
+  if(!goal)return true;
   if(p.x===goal.x&&p.z===goal.z){p.state='idle';return true;}
   ctx.move(goal,true);
   if(p.rescue?.visitorExit389&&p.rescue.phase==='carry')syncPatient(w,p);

@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test,vi} from 'vitest';
 import {createWorld,applyCommand,stepWorld,validateWorld} from '../src/sim/index.ts';
 import * as workPlanner from '../src/sim/work-planner.ts';
@@ -12,7 +13,7 @@ test('food reach pending lets the actual Engine advance its admitted supplied cu
  // Declared unplayed scenario, not a campaign save or a fabricated played
  // edge. A real planner admits the initial frame; every measured processor
  // remains real except the explicit pending result of Engine's food search.
- const w=createWorld(42,32,32);expect(Number(w.schemaVersion)).toBe(300);
+ const w=createWorld(42,32,32);expect(w.schemaVersion).toBe(SCHEMA_VERSION);
  const pawn=w.pawns[0]!;
  for(const p of w.pawns){
   p.hunger=100;p.rest=100;p.recreation.level=100;p.schedule.fill('work');
@@ -21,12 +22,17 @@ test('food reach pending lets the actual Engine advance its admitted supplied cu
  for(const other of w.pawns.slice(1))expect(applyCommand(w,{type:'draft',pawnIds:[other.id],enabled:true}).ok).toBe(true);
  pawn.priorities.build=1;pawn.planCooldown=0;pawn.needCooldown=0;
  const target={x:pawn.x,z:pawn.z-1};
- expect(applyCommand(w,{type:'designate',kind:'wall',material:'wood',...target}).ok).toBe(true);
+ // Steel keeps this visit in the ordinary work owner. Wooden wall work has
+ // its own fine-tick FinishFrame visit before the macro needs phase.
+ expect(applyCommand(w,{type:'designate',kind:'wall',material:'steel',...target}).ok).toBe(true);
  const job=w.jobs.find(j=>j.kind==='wall'&&j.x===target.x&&j.z===target.z)!;
  expect(job).toBeDefined();
  // Canonical configured initial frame and owned material, using the same
  // original material allocator as existing construction scenario fixtures.
- job.construction='frame';addMaterial(w,'wood',requiredMaterial(job,'wood'),{type:'job',jobId:job.id},'wood');refreshStock(w);
+ job.construction='frame';addMaterial(w,'steel',requiredMaterial(job,'steel'),{type:'job',jobId:job.id},'steel');refreshStock(w);
+ // A prepared meal is eligible for the current diet. Generated raw food
+ // alone need not reach the navigation step of the ordinary food provider.
+ addMaterial(w,'food',1,{type:'ground',x:pawn.x,z:pawn.z},'survival-meal');refreshStock(w);
  expect(constructionSupplied(w,job)).toBe(true);expect(adjacent(pawn,job)).toBe(true);
  workPlanner.planWork(w,pawn,()=>blockedCells(w),new Set<number>(),{remaining:8,pairs:32768});
  expect(pawn.jobId).toBe(job.id);expect(job.reservedBy).toBe(pawn.id);expect(job.status).toBe('active');

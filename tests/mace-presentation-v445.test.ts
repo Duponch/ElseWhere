@@ -29,12 +29,12 @@ function fixture(){const w=deconstructionCamp();w.pawns=[w.pawns[0]!];w.piles=[]
 const weapon=(w:World,item:WeaponItem):MaterialPile=>({id:w.nextId++,item,kind:'weapon',quantity:1,owner:{type:'equipment',pawnId:w.pawns[0]!.id},weapon:newWeaponState(item)});
 const armor=(w:World):MaterialPile=>({id:w.nextId++,item:'steel-plate-armor',kind:'apparel',quantity:1,owner:{type:'apparel',pawnId:w.pawns[0]!.id},apparel:newApparelState('steel-plate-armor')});
 
-test('six material piles and cargo ranges reuse one original mace family while ordinary rigs keep their old exact counts',()=>{
- expect(WEAPON_VISUALS).toHaveLength(4);expect(RESIDENT_WEAPON_VISUALS269.filter(v=>v.dye===MACE_DYE269)).toHaveLength(1);
+test('six material piles and cargo ranges reuse one original mace family while ordinary rigs keep their exact counts',()=>{
+ expect(WEAPON_VISUALS).toHaveLength(15);expect(RESIDENT_WEAPON_VISUALS269.filter(v=>v.dye===MACE_DYE269)).toHaveLength(1);
  const plain=pawnGeometry(),oldArmor=pawnGeometry(true),mace=pawnGeometry(false,true),both=pawnGeometry(true,true),cargo=cargoGeometry();
  try{
-  expect(plain.getAttribute('position').count).toBe(3190);expect(oldArmor.getAttribute('position').count).toBe(3720);
-  expect(mace.getAttribute('position').count).toBe(3190+216);expect(both.getAttribute('position').count).toBe(3720+216);
+  expect(plain.getAttribute('position').count).toBe(6048);expect(oldArmor.getAttribute('position').count).toBe(6540);
+  expect(mace.getAttribute('position').count).toBe(6048+216);expect(both.getAttribute('position').count).toBe(6540+216);
   const dye=both.getAttribute('dye'),normal=both.getAttribute('normal');let family=0;
   for(let i=0;i<dye.count;i++)if(dye.getX(i)===MACE_DYE269){family++;expect(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))).toBeCloseTo(1,5);}
   expect(family).toBe(216);expect(Math.max(...both.index!.array)).toBeLessThan(dye.count);
@@ -42,7 +42,7 @@ test('six material piles and cargo ranges reuse one original mace family while o
   const shapes=MACE_ITEMS_269.map(item=>{
    const model=itemGeometry(item,1);expect(model).toHaveLength(6);expect(ranges[itemCargoKind(item)]!.count).toBe(216);
    expect(weaponVisual(item)!.dye).toBe(MACE_DYE269);expect(weaponVisual(item)!.parts[0]!.color).toBe(maceColor269(item));
-   expect(modelIconUrl(`item-${item}`)).toBe(`/assets/ui/elsewhere/pictograms-20261107/item-${item}.svg`);return model.map(({color,...part})=>part);
+   expect(modelIconUrl(`item-${item}`)).toBe(`/assets/ui/elsewhere/pictograms-20261107/item-${item}.svg`);return model.map(({color,surfaceDesign,...part})=>part);
   });
   for(const shape of shapes)expect(shape).toEqual(shapes[0]);
   expect(new Set(MACE_ITEMS_269.map(item=>weaponVisual(item)!.parts[0]!.color)).size).toBe(6);
@@ -69,7 +69,7 @@ test.each([['mace','armor'],['armor','mace']] as const)('first %s then %s extend
    for(const [name,attribute]of shared)expect(extended.getAttribute(name),name).toBe(attribute);
    expect(actor.material).toBe(material);expect(layer.group.children).toHaveLength(children);expect([...disposals.values()]).toEqual(geometries.map(()=>0));
   }
-  const complete=layer.feedbackSource!;expect(complete.getAttribute('position').count).toBe(3936);
+  const complete=layer.feedbackSource!;expect(complete.getAttribute('position').count).toBe(4610);
   for(const item of MACE_ITEMS_269){w.piles=w.piles.filter(p=>p.owner.type!=='equipment');w.piles.push(weapon(w,item));layer.update(w,1,false);expect(layer.feedbackSource).toBe(complete);}
   w.piles=[];layer.update(w,1,false);expect(layer.feedbackSource).toBe(complete);
  }finally{layer.dispose();}
@@ -87,7 +87,7 @@ test('confirmed material/tool codes are exact and cached activity never changes 
     p.melee={order:null,strike:{atCore:w.tick*10,untilCore:w.tick*10+Math.round(120*material.cooldownMultiplier),targetId:null,tool:tool as NonNullable<NonNullable<typeof p.melee>['strike']>['tool'],outcome:'miss'}};
     const before=structuredClone(w);layer.update(w,1,false);expect(g.getAttribute('aMotion').getY(0)).toBe(activity);
     const pose=g.getAttribute('aMotion').getZ(0);expect(pose).toBe(8);
-    const root={x:0,y:0,z:0,yaw:0},clock=w.tick/6+.125;samplePawnRig(cache,0,g,root,clock,clock);
+    const root={x:0,y:0,z:0,yaw:0},clock=g.getAttribute('aMotion').getW(0);samplePawnRig(cache,0,g,root,clock,clock);
     expect(cache.get(0,4,2)).toBe(activity);expect(cache.get(0,3,3)).toBeCloseTo(1,5);
     const rows=Array.from({length:16},(_,j)=>Array.from({length:4},(_,k)=>cache.get(0,j+8,k)));
     g.getAttribute('aMotion').setY(0,0);samplePawnRig(cache,0,g,root,clock,clock);
@@ -133,8 +133,8 @@ test('the actual confirmed timeline/frame path preserves head and handle activit
  const camera=new OrthographicCamera(-22.5,22.5,22.5,-22.5,.1,1000);camera.position.set(0,20,20);camera.lookAt(0,0,0);camera.updateProjectionMatrix();
  w.piles=[weapon(w,'steel-mace')];let now=0;
  try{
-  for(const enabled of [false,true])for(const [tool,activity]of [['steel-mace-head',6],['steel-mace-handle',7],['left-fist',0]] as const){
-   detail.setSettings({enabled,nearPixels:96,farPixels:0,middleHz:12});
+  for(const [enabled,farPixels] of [[false,0],[true,0],[true,24]] as const)for(const [tool,activity]of [['steel-mace-head',6],['steel-mace-handle',7],['left-fist',0]] as const){
+   detail.setSettings({enabled,nearPixels:96,farPixels,middleHz:12});
    p.melee={order:null,strike:{atCore:w.tick*10,untilCore:w.tick*10+120,targetId:null,tool,outcome:'miss'}};
    const before=structuredClone(w);layer.update(w,1,now===0);const g=layer.feedbackSource!;
    expect(g.getAttribute('aMotion').getY(0)).toBe(activity);
@@ -142,8 +142,8 @@ test('the actual confirmed timeline/frame path preserves head and handle activit
    layer.time.value=timeline.tick/6;layer.updateTravel(w,timeline);
    expect(g.getAttribute('aMotion').getY(0)).toBe(activity);expect(g.getAttribute('aMotion').getZ(0)).toBe(8);
    detail.beginFrame(now,camera,720,timeline.tick);layer.presentAnimations();
-   expect(layer.animationCache.get(0,1,3)).toBe(enabled?1:0);
-   if(enabled)expect(layer.animationCache.get(0,4,2)).toBe(activity);
+   expect(layer.animationCache.get(0,1,3)).toBe(farPixels?1:0);
+   if(farPixels)expect(layer.animationCache.get(0,4,2)).toBe(activity);
    now+=100;timeline.advance(now);layer.updateTravel(w,timeline);detail.beginFrame(now,camera,720,timeline.tick);layer.presentAnimations();
    expect(g.getAttribute('aMotion').getY(0)).toBe(activity);expect(w).toEqual(before);now+=100;
   }

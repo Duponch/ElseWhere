@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { expect,test } from 'vitest';
-import { stepWorld } from '../src/sim/engine.ts';
+import { applyCommand,stepWorld } from '../src/sim/engine.ts';
 import { updatePawnHealth } from '../src/sim/health.ts';
 import { advanceHumanAges,biologicalYears,chronologicalYears,HUMAN_YEAR_TICKS,humanAgeImmunityFactor,initialHumanAge } from '../src/sim/human-age.ts';
 import { assessMedical,createMedicalRecord } from '../src/sim/injury-state.ts';
@@ -9,7 +10,7 @@ import { acquireFlu } from '../src/sim/flu-state.ts';
 import { pawnBody } from '../src/sim/health-rules.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { medicalCamp } from './scenarios/health.ts';
-import { withoutFutureHelmetPolicy } from './scenarios/legacy-skills.ts';
+import type { World } from '../src/sim/types.ts';
 
 test('new human ages are adult, deterministic and advance only with confirmed ticks',()=>{
   const world=medicalCamp(2),[a,b]=world.pawns,random=world.rng;
@@ -90,8 +91,9 @@ test('chronic-only projections match the full medical path and react to in-place
   record.bloodLoss=0;record.heatstroke=400_000_000;
   expect(pawnBody(pawn)).toEqual(full());
   delete record.heatstroke;
+  expect(applyCommand(world,{type:'draft',pawnIds:[pawn.id],enabled:true}).ok).toBe(true);
   const rng=world.rng;
-  world.tick++;updatePawnHealth(world,pawn);
+  stepWorld(world);
   expect(world.rng).toBe(rng);
   expect(record.tick).toBe(world.tick);
   expect(validateWorld(world)).toEqual([]);
@@ -115,12 +117,10 @@ test('age affects existing infection and flu immunity through the Core age curve
 });
 
 test('V135 migration validates first, gives neutral adult age and never fabricates illness',()=>{
-  const current=medicalCamp(2),previous=structuredClone(current) as typeof current;
-  previous.schemaVersion=135 as typeof previous.schemaVersion;
-  delete previous.breakdown;
-  withoutFutureHelmetPolicy(previous);
-  previous.apparelPolicies=previous.apparelPolicies?.map(policy=>({...policy,allowedItems:policy.allowedItems.filter(item=>item!=='recon-helmet')}));
-  for(const pawn of previous.pawns)delete pawn.age;
+  const source=readFileSync(new URL('../public/test-saves/v134/mots-gentils.json',import.meta.url),'utf8');
+  const previous=JSON.parse(source) as World;
+  expect(previous.schemaVersion).toBe(134);
+  Object.assign(previous,{schemaVersion:135});
   const rng=previous.rng,oldTick=previous.tick;
   const forged=structuredClone(previous);
   forged.pawns[0]!.age=initialHumanAge(forged.seed,forged.pawns[0]!.id);
@@ -130,6 +130,7 @@ test('V135 migration validates first, gives neutral adult age and never fabricat
   badHealth.pawns[0]!.health!.ageAilments=['frail'];
   expect(()=>deserializeWorld(JSON.stringify(badHealth))).toThrow(/Invalid version 135 save/);
   const loaded=deserializeWorld(JSON.stringify(previous));
+  expect(loaded).toEqual(deserializeWorld(source));
   expect(loaded.pawns.map(p=>p.age)).toEqual(previous.pawns.map(()=>({biologicalTicks:30*HUMAN_YEAR_TICKS,chronologicalTicks:30*HUMAN_YEAR_TICKS})));
   expect(loaded.pawns.every(p=>!p.health?.ageAilments)).toBe(true);
   expect(loaded.rng).toBe(rng);expect(loaded.tick).toBe(oldTick);

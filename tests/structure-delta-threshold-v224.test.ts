@@ -1,5 +1,6 @@
 import { expect,test } from 'vitest';
 import { SnapshotEncoder,SnapshotDecoder,type SnapshotMessage } from '../src/bridge/snapshots.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import type { Structure,World } from '../src/sim/types.ts';
 import { deconstructionCamp,fixtureBuilding } from './scenarios/deconstruction.ts';
 
@@ -17,7 +18,8 @@ function receiver(decoder:SnapshotDecoder,world:World) {
   return (packet:SnapshotMessage<true>):World=>{
     const result=decoder.adopt(structuredClone(packet));
     expect(result.status).toBe('applied');if(result.status!=='applied')throw Error(JSON.stringify(result));
-    expect(result.world).toStrictEqual(world);expect(JSON.stringify(result.world)).toBe(JSON.stringify(world));
+    const expected=campaignPresentation(world);
+    expect(result.world).toStrictEqual(expected);expect(JSON.stringify(result.world)).toBe(JSON.stringify(expected));
     for(const old of frames)expect(old.actual).toStrictEqual(old.expected);
     frames.push({actual:result.world,expected:structuredClone(result.world)});
     return result.world;

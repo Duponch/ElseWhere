@@ -16,7 +16,9 @@ import {planetTile} from '../src/sim/planet-geography-256.ts';
 import {planetCostContext,planetEdgeCost} from '../src/sim/planet-navigation.ts';
 import {buildNativeInspector,setNativeInspectorTab} from '../src/ui3d/native-inspector.ts';
 import type {NativeUiActions,NativeUiState} from '../src/ui3d/native-contract.ts';
-import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
 import {SCHEMA_VERSION,type Pawn,type World} from '../src/sim/types.ts';
 
 vi.mock('../src/ui/pawn-portrait', () => ({portraitDataUrl:()=>'data:image/svg+xml,%3Csvg/%3E',portraitExpressionOf:()=>'awake'}));
@@ -244,16 +246,19 @@ test('nothing changes below 359: no need, no thought, the same draws',()=>{
 });
 
 test('migration 358 → 359 by number only: every pawn starts at Core\'s initial level 1, nothing retroactive',()=>{
- const current=createScenarioWorld(42,64,'crashlanded');stepWorld(current,60);
- // The step 358 → 359 changes only the number of a save without the need.
- for(const p of current.pawns)delete p.outdoors359;
- const plain=serializeWorld(current);
- expect(serializeWorld(deserializeWorld(asOldSchema(plain,358)))).toBe(asNumberOnly(plain,358));
+ const archived=gunzipSync(readFileSync(new URL('./fixtures/legacy-outdoors-358.json.gz',import.meta.url))).toString();
+ const source=JSON.parse(archived);
+ expect(source.schemaVersion).toBe(358);
+ const migrated=deserializeWorld(archived);
+ expect(serializeWorld(migrated)).toBe(serializeWorld(numberOnlyWorld(source)));
  // A 359 save with a lowered need loses it when relabelled 358.
- current.pawns[0]!.outdoors359=f(.35);expect(validateWorld(current)).toEqual([]);
- const json=serializeWorld(current),old=asOldSchema(json,358),raw=JSON.parse(old);
+ const next={...structuredClone(source),schemaVersion:359};next.pawns[0].outdoors359=f(.35);
+ const json=JSON.stringify(next);
+ expect(deserializeWorld(json).pawns[0]!.outdoors359).toBe(f(.35));
+ const old=asOldSchema(json,358),raw=JSON.parse(old);
  expect(raw.schemaVersion).toBe(358);expect(raw.pawns.every((p:Record<string,unknown>)=>!('outdoors359' in p))).toBe(true);
- const migrated=deserializeWorld(old);expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+ expect(serializeWorld(deserializeWorld(old))).toBe(serializeWorld(migrated));
+ expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
  for(const p of migrated.pawns){expect(p.outdoors359).toBeUndefined();expect(outdoorsLevel359(p)).toBe(1);expect(thought(migrated,p)).toBeUndefined();}
  // A 358 save cannot carry the 359 need.
  const r=JSON.parse(old);r.pawns[0].outdoors359=.5;

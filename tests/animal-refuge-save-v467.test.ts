@@ -1,5 +1,8 @@
 import {expect,test} from 'vitest';
 import {animalHaulingCamp459} from './scenarios/animal-hauling-v459.ts';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 import {initialWorldRegistry,registeredMapId} from '../src/sim/world-map-context.ts';
 import {registeredMapPresentation} from '../src/sim/world-map-presentation.ts';
 import {validAnimalThermalRefugeField288,validAnimalThermalRefugeHistoricalTransport288,validAnimalThermalRefugeWorld288} from '../src/sim/animal-thermal-refuge-save-288.ts';
@@ -91,9 +94,16 @@ test('a nonlocal flyer original cannot retain its prior local task',()=>{
 });
 
 test('strict287 migration changes only the number and rejects a future task before migration',()=>{
- const f=camp(),old=structuredClone(f.world);Object.assign(old,{schemaVersion:287});const raw=JSON.stringify(old);
- expect(validateCampaignSchema287(old)).toEqual([]);expect(deserializeWorld(raw)).toEqual({...old,schemaVersion:SCHEMA_VERSION});expect(JSON.stringify(old)).toBe(raw);
- Object.assign(old.wildlife!.animals[0]!,{animalThermalRefuge288:waiting(f)});expect(validateCampaignSchema287(old).length).toBeGreaterThan(0);expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
+ // Real schema 287 camp from c27eba33, before refuge activity existed.
+ const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-refuge-287.json.gz',import.meta.url))).toString('utf8');
+ const old=JSON.parse(raw);
+ expect(old.schemaVersion).toBe(287);
+ expect(validateCampaignSchema287(old)).toEqual([]);
+ const migrated=deserializeWorld(raw);expect(migrated).toEqual(numberOnlyWorld(old));expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+ const animal=old.wildlife.animals[0];
+ expect(animal.species).toBe('labrador-retriever');expect(migrated.wildlife!.animals[0]!.animalThermalRefuge288).toBeUndefined();
+ animal.animalThermalRefuge288={mapId:old.worldMaps.rootMapId,target:{x:animal.x,z:animal.z},phase:'wait',startedAtCore:old.tick*10};
+ expect(validateCampaignSchema287(old).length).toBeGreaterThan(0);expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
 });
 
 test('whole RAW Snapshot and resident keep the same awake wait and both refuse an invalid map',()=>{

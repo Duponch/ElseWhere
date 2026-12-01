@@ -203,7 +203,7 @@ test('the real Misc lottery: an incident at the head of the record is a hundred 
   expect(head/free).toBeLessThan(.02);
   // A population incident in the record leaves the other group's shares alone.
   expect(share('self-tame',['refugee-pod'])).toBeCloseTo(share('self-tame',[]),12);
-});
+},180_000); // Three fixed-seed series of 200,000 real Core lottery draws.
 
 test('big threats: the absent tickets carry their factor, the raid none',()=>{
   const n=200000,base=BIG_THREATS_328.reduce((s,r)=>s+r.weight,0);

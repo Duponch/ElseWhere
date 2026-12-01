@@ -39,7 +39,25 @@ test('complete kinds stay category-only, a partial kind whitelists every selecte
   selected.add('rice');
   expect(storageTreePermissions(selected).items).toEqual({wood:true,silver:true,rice:true});
   setStorageNode(food,selected,true);
+  // Core puts hops under plant matter, while the saved food kind also owns
+  // that ingredient. Selecting Aliments must leave that separate leaf out.
+  const partial=storageTreePermissions(selected);
+  expect(storageTreeSelection(partial.filters,partial.items)).toEqual(selected);
+  expect(selected.has('hops')).toBe(false);expect(partial.items).toBeDefined();
+  selected.add('hops');
   expect(storageTreePermissions(selected).items).toBeUndefined();
+});
+test('Core raw foods and the persona core remain individually searchable and survive policy roundtrip',()=>{
+  const eggs=storageSearchNodes('Œufs fécondés');
+  expect(eggs.has('duck-egg-fertilized')).toBe(true);
+  expect(eggs.has('duck-egg-unfertilized')).toBe(false);
+  expect(storageSearchNodes('gelée').has('insect-jelly')).toBe(true);
+  expect(storageSearchNodes('champignons').has('raw-fungus')).toBe(true);
+  expect(storageSearchNodes('viandes crues').has('megaspider-meat')).toBe(true);
+  expect(storageSearchNodes('Cœur').has('ai-core')).toBe(true);
+  const selected=new Set(['duck-egg-fertilized','insect-jelly','megaspider-meat','raw-fungus','ai-core'] as const);
+  const policy=storageTreePermissions(selected);
+  expect(storageTreeSelection(policy.filters,policy.items)).toEqual(selected);
 });
 test('search reveals matching ancestry, accepts accents and cannot mutate permissions',()=>{
   const selected=storageTreeSelection({wood:true,food:true,corpse:true});

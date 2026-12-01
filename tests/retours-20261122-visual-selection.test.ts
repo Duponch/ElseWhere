@@ -94,22 +94,25 @@ describe('item 11 · bushes keep the shrub drawn before the Gouache/Origami rede
 describe('item 12 · an item lying on a seat is drawn on the seat',()=>{
   test('chair, armchair, couch and end table cells lift the pile to their top, in front of the backrest',()=>{
     const world=bareWorld(12);
-    const chair=structure(world,'dining-chair',2,2,0),turned=structure(world,'dining-chair',4,2,1),armchair=structure(world,'armchair',6,2,2),table=structure(world,'end-table',8,2,0);
+    const chair=structure(world,'dining-chair',2,2,0),turned=structure(world,'dining-chair',4,2,1),armchair=structure(world,'armchair',6,2,2),table=structure(world,'end-table',8,2,0),couch=structure(world,'couch',10,2,0);
     const surfaces=pileSurfaces(world),at=(s:Structure)=>surfaces.get(s.z*world.width+s.x)!;
     expect(at(chair)).toMatchObject({y:WORLD_SCALE.stoolHeight,scaleHeight:true});expect(at(chair).z).toBeCloseTo(.03,12);expect(at(chair).x).toBeCloseTo(0,12);
     expect(at(turned).x).toBeCloseTo(.03,12);expect(at(turned).z).toBeCloseTo(0,12);
     expect(at(armchair).y).toBe(WORLD_SCALE.stoolHeight);expect(at(armchair).z).toBeCloseTo(-.08,12);
     expect(at(table).y).toBe(WORLD_SCALE.tableHeight);
-    // The chunk's lowest part now starts on the seat top instead of the floor.
-    const placed=pileParts([{x:2,z:2,kind:'chunk',item:'limestone-chunk',quantity:1,supplied:false,surface:at(chair)}]);
-    const ground=pileParts([{x:2,z:2,kind:'chunk',item:'limestone-chunk',quantity:1,supplied:false}]);
-    const bottom=(parts:typeof placed)=>Math.min(...parts.map(p=>p.y-(p.sy??1)/2));
-    expect(placed.length).toBeGreaterThan(0);expect(bottom(placed)).toBeGreaterThan(bottom(ground)+WORLD_SCALE.stoolHeight-.05);
+    for(const seat of [chair,turned,armchair,couch]){
+      const pile={x:seat.x,z:seat.z,kind:'chunk',item:'limestone-chunk',quantity:1,supplied:false} as const;
+      const surface=at(seat),ground=pileParts([pile]),placed=pileParts([{...pile,surface}]);
+      const bottom=(parts:typeof placed)=>Math.min(...parts.map(p=>p.y-(p.sy??1)/2));
+      expect(surface).toMatchObject({y:WORLD_SCALE.stoolHeight,scale:.55,scaleHeight:true});
+      expect(placed).toHaveLength(ground.length);expect(placed.length).toBeGreaterThan(0);
+      expect(bottom(placed)).toBeCloseTo(WORLD_SCALE.stoolHeight+bottom(ground)*.55,12);
+    }
   });
 });
 
 describe('item 10 · the muffalo coat is RimWorld\'s pale blue-grey in both styles',()=>{
-  test('the product muffalo replaces only the dark buffalo coat, with a resident pigment',()=>{
+  test('the product muffalo uses the resident blue-grey pigment with continuous torso and horns',()=>{
     const source=buildOrigamiAnimalReference('buffalo'),product=buildOrigamiAnimalPresentation('buffalo');
     try{
       const keys=(root:THREE.Object3D)=>new Set(meshes(root).map(m=>m.material.userData.referencePaintKey as string));
@@ -119,7 +122,11 @@ describe('item 10 · the muffalo coat is RimWorld\'s pale blue-grey in both styl
       expect(coat.color.getHexString()).toBe('97a9ac');expect(coat.userData.referencePaintIndex).toBe(silver);
       expect(GAME_REQUIRED_VIRTUAL_IDS78).toContain(silver);
       expect(product.userData.presentationCorrections).toEqual(['muffalo-blue-grey-coat']);
-      expect(meshes(product).length).toBe(meshes(source).length);
+      const names=(root:THREE.Object3D)=>meshes(root).map(mesh=>mesh.name);
+      const sourceNames=names(source),productNames=names(product);
+      expect(sourceNames.filter(name=>name==='hindquarters'||name==='hornTip')).toEqual(['hindquarters','hornTip','hornTip']);
+      expect(productNames).toEqual(sourceNames.filter(name=>name!=='hindquarters'&&name!=='hornTip'));
+      expect(productNames.filter(name=>name==='hornSweep')).toHaveLength(2);
       // The compiled game rig carries the same profile on its coat vertices.
       const g=origamiAnimalPresentationGeometry(1,'muffalo',false)!,paint=g.getAttribute('animalPaint');
       const profiles=new Set<number>();for(let i=0;i<paint.count;i++)profiles.add(paint.getW(i));

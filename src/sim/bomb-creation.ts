@@ -5,17 +5,20 @@ import { reconcileTemperature } from './temperature.ts';
 import type { BombInstigatorKey } from './mini-turret-state.ts';
 import type { Structure,World } from './types.ts';
 import { miniTurretExplosive } from './bomb-eligibility.ts';
+import { addBombDangerSource,removeBombDangerSource } from './bomb-danger-sources.ts';
 export { miniTurretExplosive } from './bomb-eligibility.ts';
 
 export function startTurretWick(w:World,s:Structure,core:number,instigatorKey?:BombInstigatorKey):void {
   if(w.schemaVersion<193||s.kind!=='mini-turret'&&s.kind!=='autocannon-turret'&&s.kind!=='uranium-slug-turret'||!s.turret||s.turret.wick||!miniTurretExplosive(s.id)||!w.structures.includes(s))return;
   if(!Number.isSafeInteger(core+BOMB_WICK_CORE))throw new RangeError('Bomb wick clock exhausted');
   s.turret.wick={startedAtCore:core,endCore:core+BOMB_WICK_CORE,...instigatorKey?{instigatorKey}:{}};
+  addBombDangerSource(w,s);
 }
 /** ID was reserved with the source destruction and its salvage before mutation.
  * Source has already left the map. No new loss, fuel or RNG is fabricated here. */
 export function registerBombWave(w:World,source:Structure,id:number,core:number,instigatorKey?:BombInstigatorKey):MiniTurretBombWave {
   if(w.structures.includes(source))throw new Error('Bomb source must be retired before capture');
+  removeBombDangerSource(w,source);
   const center={x:source.x,z:source.z},heavy=source.kind==='autocannon-turret'||source.kind==='uranium-slug-turret',cells=captureBombCells(w,center,heavy?5.9:undefined);
   // Schema 357: TrapIED_* CompExplosive, Bomb or Flame; Flame pushes 15 heat per cell.
   const ied=isIedSchema357(w.schemaVersion)&&isIedTrapKind357(source.kind)?IED_TRAPS_357[source.kind].damage:undefined;

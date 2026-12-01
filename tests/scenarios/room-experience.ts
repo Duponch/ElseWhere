@@ -2,11 +2,13 @@ import {createWorld} from '../../src/sim/engine.ts';
 import {newDoorState} from '../../src/sim/door-rules.ts';
 import {sowDaylily} from '../../src/sim/flower-pot.ts';
 import {refreshStock} from '../../src/sim/materials.ts';
+import {initializeDeclaredFixtureTick297} from './initial-core-clock-v492.ts';
 import type {World} from '../../src/sim/types.ts';
 
 /** Prepared physical room for V103 checks and discovery. No progression is implied. */
 export function roomExperienceCamp():World {
-  const w=createWorld(103,32,32);w.tick=2000;
+  const w=createWorld(103,32,32);initializeDeclaredFixtureTick297(w,2000);
+  w.deterioration!.lastTick=w.tick;if(w.fires)w.fires.clockCore=w.tick*10;
   w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.piles=[];w.jobs=[];w.structures=[];w.stockpiles=[];
   w.pawns=w.pawns.slice(0,1);const p=w.pawns[0]!;
   Object.assign(p,{x:17,z:15,hunger:100,rest:100});

@@ -1,4 +1,5 @@
 import {nativeStageDouble} from './native-stage-double';
+import {NativeGlobe} from '../src/ui3d/NativeGlobe';
 import {describe,expect,it,vi} from 'vitest';
 import type {NativeControl,NativePage,NativeRow} from '../src/ui3d/native-contract';
 import {layoutNativePage,type NativeRect,type TextMeasure} from '../src/ui3d/native-layout';
@@ -59,21 +60,24 @@ describe('new front windows use bounded regions and the same action authorities'
     expect(box.actions[0]!.x+box.actions.at(-1)!.x+NATIVE_CREATION.buttonWidth).toBe(box.width);
   });
   it('does not let a zoomed globe acquire pointer input over the dossier or footer',()=>{
-    const page=cases[3]!,viewport={width:1440,height:900},box=layoutNativePage(page,viewport,true,measure),probe=vi.fn(()=>27),pick=vi.fn();
-    const stage=Object.assign(nativeStageDouble(),{page,pageBox:box,globe:{visible:true,probe,pick},
+    const page=cases[3]!,viewport={width:1440,height:900},box=layoutNativePage(page,viewport,true,measure),probe=vi.fn(()=>27),onSelect=vi.fn();
+    const globe=Object.assign(Object.create(NativeGlobe.prototype),{probe,onSelect,setSelected:vi.fn()});
+    Object.defineProperty(globe,'visible',{value:true});
+    const stage=Object.assign(nativeStageDouble(),{page,pageBox:box,globe,
       pointer:{set:vi.fn()},raycaster:{setFromCamera:vi.fn()},camera:{updateWorldMatrix:vi.fn()},invalidate:vi.fn(),...viewport,displayScale:1});
     const r=box.regions.details!,g=box.visualRect!;
     expect(stage.globeHit(box.x+r.x+r.width/2,box.y+r.y+r.height/2)).toBeNull();expect(stage.globeHit(box.x+box.actions[0]!.x+20,box.y+box.header+box.actions[0]!.y+12)).toBeNull();expect(probe).not.toHaveBeenCalled();
     const edge=box.x+g.x+g.width,y=box.y+g.y+g.height/2;
     expect(stage.globeHit(edge-1,y)).toBe(27);expect(probe).toHaveBeenCalledOnce();
     const release=(x:number)=>{
-      stage.globeDrag={pointerId:1,startX:edge-1,startY:y};
-      stage.pointerUp({pointerId:1,clientX:x,clientY:y,preventDefault:vi.fn(),stopImmediatePropagation:vi.fn()});
+      stage.globeDrag={kind:'setup',pointerId:1,startX:edge-1,startY:y,x:edge-1,y,began:false};
+      stage.pointerUp({pointerId:1,button:0,clientX:x,clientY:y,preventDefault:vi.fn(),stopImmediatePropagation:vi.fn()});
     };
-    release(edge+1);expect(pick).not.toHaveBeenCalled();
-    probe.mockReturnValueOnce(-1);
-    release(edge-1);expect(pick).not.toHaveBeenCalled();
-    release(edge-1);expect(pick).toHaveBeenCalledExactlyOnceWith(stage.raycaster);
+    release(edge+1);expect(onSelect).not.toHaveBeenCalled();
+    probe.mockReturnValue(-1);
+    release(edge-1);expect(onSelect).not.toHaveBeenCalled();
+    probe.mockReturnValue(27);
+    release(edge-1);expect(onSelect).toHaveBeenCalledExactlyOnceWith(27);
   });
   it('pans the pregame Bio independently of catalogue, clamps to real content and leaves existing layouts alone',()=>{
     // Test the stage's actual scroll owner without constructing a renderer or a GPU.

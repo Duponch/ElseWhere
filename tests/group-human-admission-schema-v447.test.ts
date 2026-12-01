@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest';
 import {validGroupAdmission257,validGroupHumanPreparation257} from '../src/sim/group-human-admission-257.ts';
 import type {PreparingGroup} from '../src/sim/group-capture.ts';
-import type {World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 
 /** Bounded reference-only guard fixture, with no played caravan or campaign
  * claim. The actual acquired259 campaign migration is covered separately by
@@ -12,17 +12,17 @@ function preparation(){
  return {w,g,prep:g.humanPreparation!};
 }
 
-test('literal admission revisions survive the closed schema family through272 without promoting old formations',()=>{
- for(let version=257;version<=272;version++){
+test('literal admission revisions survive the closed schema family without promoting old formations',()=>{
+ for(let version=257;version<=SCHEMA_VERSION;version++){
   expect(validGroupAdmission257({revision:1},version),String(version)).toBe(true);
   expect(validGroupAdmission257({revision:2},version),String(version)).toBe(version>=259);
   expect(validGroupAdmission257(undefined,version)).toBe(true);
  }
- for(const version of [256,278,270.5,NaN])for(const revision of [1,2])expect(validGroupAdmission257({revision},version)).toBe(false);
+ for(const version of [256,SCHEMA_VERSION+1,270.5,NaN])for(const revision of [1,2])expect(validGroupAdmission257({revision},version)).toBe(false);
 });
 
 test('admission remains strict plain data and never reads accessors',()=>{
- for(const version of [269,270,271,272]){
+ for(const version of [269,270,271,272,SCHEMA_VERSION]){
   let reads=0;const accessor=Object.defineProperty({},'revision',{enumerable:true,get(){reads++;throw Error('not data');}});
   for(const value of [null,{revision:3},{revision:2,extra:true},{revision:undefined},Object.assign(Object.create({revision:2}),{}),accessor])expect(validGroupAdmission257(value,version)).toBe(false);
   expect(reads).toBe(0);
@@ -31,8 +31,8 @@ test('admission remains strict plain data and never reads accessors',()=>{
 
 test('number-only continuation retains the same preparation references and closed rejection boundaries',()=>{
  const {w,g,prep}=preparation(),before=JSON.stringify(g);
- for(const version of [259,260,261,262,263,264,265,266,267,268,269,270,271,272])expect(validGroupHumanPreparation257(prep,w,g,version,true),String(version)).toBe(true);
- for(const version of [256,278,270.5,NaN])expect(validGroupHumanPreparation257(prep,w,g,version,true)).toBe(false);
+ for(let version=259;version<=SCHEMA_VERSION;version++)expect(validGroupHumanPreparation257(prep,w,g,version,true),String(version)).toBe(true);
+ for(const version of [256,SCHEMA_VERSION+1,270.5,NaN])expect(validGroupHumanPreparation257(prep,w,g,version,true)).toBe(false);
  for(const value of [
   {...prep,releaseIds:[11,11]},
   {...prep,releaseIds:[13]},

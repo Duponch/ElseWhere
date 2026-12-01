@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {shipReactorWorkshop275} from './scenarios/ship-reactor-v451.ts';
 import {SHIP_CASKET_CONTENT_277} from '../src/sim/ship-casket-content-277.ts';
@@ -67,7 +68,7 @@ test('full footprint support and roof plus nearby real interaction cells are rec
 
 test('paid recipe, industrial skill and fixed material stay versioned without quality or active power',()=>{
  const {w,c}=fixture();expect(constructionRecipe(c)).toMatchObject({ingredients:SHIP_CASKET_CONTENT_277.ingredients,work:800,coreWork:8000});expect(constructionSkillRequired(c.kind)).toBe(8);
- expect(validConstructionMaterial(c.kind,'steel',277)).toBe(true);expect(validConstructionMaterial(c.kind,'steel',276)).toBe(false);expect(validConstructionMaterial(c.kind,'steel',278)).toBe(false);expect(validConstructionMaterial(c.kind,'wood',277)).toBe(false);
+ expect(validConstructionMaterial(c.kind,'steel',277)).toBe(true);expect(validConstructionMaterial(c.kind,'steel',276)).toBe(false);expect(validConstructionMaterial(c.kind,'steel',278)).toBe(true);expect(validConstructionMaterial(c.kind,'steel',SCHEMA_VERSION+1)).toBe(false);expect(validConstructionMaterial(c.kind,'wood',277)).toBe(false);
  expect(powerWatts(c,w)).toBe(0);expect(isFlickable(c.kind)).toBe(false);
 });
 

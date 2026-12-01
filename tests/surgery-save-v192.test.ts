@@ -1,15 +1,17 @@
 import { expect,test } from 'vitest';
-import { withoutMiningSkill, withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {numberOnlyWorld} from './scenarios/old-schema';
 import { medicalCamp } from './scenarios/health.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { createMedicalRecord } from '../src/sim/injury-state.ts';
 import { HUMAN_YEAR_TICKS } from '../src/sim/human-age.ts';
 import { administerAnesthetic } from '../src/sim/anesthetic.ts';
 import { reconcilePawnHealth } from '../src/sim/health.ts';
-import { applyCommand } from '../src/sim/engine.ts';
+import { applyCommand,stepWorld } from '../src/sim/engine.ts';
 import { validateWorld,serializeWorld,deserializeWorld } from '../src/sim/serialization.ts';
 import { validSurgeryRequestShape,validSurgeryTaskShape,validateSurgeries } from '../src/sim/surgery-save.ts';
-import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
+import type {World} from '../src/sim/types.ts';
 
 /** Prepared operation snapshots. End-to-end routes/admin belong to root's chain. */
 function snapshot(phase:'pickup'|'approach'|'work'='pickup'):World {
@@ -58,12 +60,24 @@ test('a real queued construction order and its priority intent preserve an admin
   expect(applyCommand(w,{type:'designate',kind:'grave',x:14,z:14})).toEqual({ok:true});
   const job=w.jobs.at(-1)!,task=structuredClone(doctor.surgery),request=structuredClone(patient.surgeryRequest),health=structuredClone(patient.health);
   expect(applyCommand(w,{type:'order-job',pawnId:doctor.id,jobId:job.id,queue:true})).toEqual({ok:true});
-  expect(doctor.orders).toEqual({active:null,queue:[job.id]});
-  expect(doctor.priorityWork).toEqual({cell:{x:14,z:14},work:'build',startedAt:w.tick});
+  expect(doctor.orders).toEqual({active:null,queue:[]});
+  expect(doctor.orderedQueue378).toEqual([{type:'order-job',pawnId:doctor.id,jobId:job.id,queue:false}]);
+  expect(doctor.priorityWork).toBeUndefined();
   expect(doctor.surgery).toEqual(task);expect(patient.surgeryRequest).toEqual(request);expect(patient.health).toEqual(health);
-  expect(doctor.jobId).toBeNull();expect(job.reservedBy).toBe(doctor.id);
+  expect(doctor.jobId).toBeNull();expect(job.reservedBy).toBeNull();
   expect(validateSurgeries(w,179)).toEqual([]);expect(validateWorld(w)).toEqual([]);
-  expect(deserializeWorld(serializeWorld(w))).toEqual(w);
+  const saved=serializeWorld(w),copy=deserializeWorld(saved),enqueuedAt=w.tick;
+  expect(copy).toEqual(w);
+  for(let n=0;n<800&&doctor.jobId!==job.id;n++){
+    stepWorld(w);
+    if(doctor.surgery)expect(job.reservedBy).toBeNull();
+  }
+  expect(doctor.surgery).toBeUndefined();
+  expect(doctor.jobId).toBe(job.id);expect(job.reservedBy).toBe(doctor.id);
+  expect(doctor.priorityWork).toEqual({cell:{x:14,z:14},work:'build',startedAt:w.tick});
+  expect(doctor.orderedQueue378).toBeUndefined();
+  stepWorld(copy,w.tick-enqueuedAt);
+  expect(serializeWorld(copy)).toBe(serializeWorld(w));
 });
 test('full bindings refuse patient/bed/contact/cargo conflicts and work without the real condition',()=>{
   for(const mutate of [
@@ -96,9 +110,10 @@ test('exclusive service and quantitative source reservations include surgery wit
   expect(validateSurgeries(w,179)).toContain('Surgery conflicts with a patient or bedside reservation.');
 });
 test('178 is validated before a version-only migration and every future surgery field is refused',()=>{
-  const base=medicalCamp(2);for(const p of base.pawns)p.health=createMedicalRecord(base.tick);
-  const old=withoutTelevisionRecreation(withoutMiningSkill(structuredClone(base)));(old as {schemaVersion:number}).schemaVersion=(withoutTelevisionRecreation(old),178);
-  const loaded=deserializeWorld(JSON.stringify(old));expect(loaded).toEqual(withMigratedTelevisionRecreation({...old,schemaVersion:SCHEMA_VERSION}));
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-surgery-178.json.gz',import.meta.url))).toString('utf8');
+  const old=JSON.parse(raw);
+  expect(old.schemaVersion).toBe(178);
+  expect(deserializeWorld(raw)).toEqual(numberOnlyWorld(old));
   for(const field of ['surgeryRequest','surgery','anesthetic'] as const){
     const bad=structuredClone(old),valid=snapshot('work');
     if(field==='anesthetic')bad.pawns[0]!.health!.anesthetic=valid.pawns[1]!.health!.anesthetic;

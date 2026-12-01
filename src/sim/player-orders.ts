@@ -363,7 +363,7 @@ export function reconcileOrders(world:World):void {
     orders.queue=orders.queue.filter(id=>{
       if(typeof id!=='number') {
         const station=isCookingOrder(id)?structureById(world,id.cooking.stationId):undefined;
-        const work=isCookingOrder(id)?station?taskWork(id.cooking,world):undefined:haulingWork(id.destination);
+        const work=isCookingOrder(id)?station?taskWork(id.cooking,station):undefined:haulingWork(id.destination);
         const reason=(work?backgroundWorkRefusal(pawn,work):undefined)??(isCookingOrder(id)?queuedCookingReason(world,id,pawn):queuedHaulReason(world,id,pawn));
         if(reason){world.events.push({tick:world.tick,type:'command',message:`${pawn.name} : livraison abandonnée. ${reason}`});if(world.events.length>80)world.events.shift();}
         return !reason;

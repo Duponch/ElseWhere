@@ -5,6 +5,7 @@ import {shipCasketParts277,SHIP_CASKET_MODEL_BOUNDS_277} from '../src/render/shi
 import {shipCasketRect277} from '../src/sim/ship-casket-geometry-277';
 import {electricalParts} from '../src/render/electrical-parts';
 import {buildFurniture} from '../src/render/FurnitureLayer';
+import {decorateFurniturePlacements} from '../src/render/furniture-surface-design';
 import {constructionPreviewParts} from '../src/render/construction-preview-parts';
 import {StructurePresentationSignature} from '../src/render/presentation-signatures';
 import {ConfirmedStructurePresentationSignature} from '../src/render/ConfirmedStructurePresentationSignature';
@@ -28,8 +29,11 @@ test.each([0,1,2,3] as const)('original spatial model and plan share the true tw
   const rx=Math.abs(Math.cos(p.ry??0))*(p.sx??1)/2+Math.abs(Math.sin(p.ry??0))*(p.sz??1)/2,rz=Math.abs(Math.sin(p.ry??0))*(p.sx??1)/2+Math.abs(Math.cos(p.ry??0))*(p.sz??1)/2;
   expect(p.x-rx).toBeGreaterThanOrEqual(r.x-.5-1e-12);expect(p.x+rx).toBeLessThanOrEqual(r.x+r.width-.5+1e-12);expect(p.z-rz).toBeGreaterThanOrEqual(r.z-.5-1e-12);expect(p.z+rz).toBeLessThanOrEqual(r.z+r.depth-.5+1e-12);expect(p.y+(p.sy??1)/2).toBeLessThanOrEqual(SHIP_CASKET_MODEL_BOUNDS_277.height+1e-12);
  }
- expect(electricalParts(w)).toEqual(parts);const preview=constructionPreviewParts(w,[{kind:casket.kind,x:casket.x,z:casket.z,orientation,material:'steel'}]);expect(preview.boxes.map(shape)).toEqual(parts.map(shape));
- const calls=new Map<string,Placement[]>();buildFurniture(w,new THREE.Group(),false,{set:(_g:THREE.Group,n:string,p:Placement[])=>calls.set(n,p)} as unknown as BoxBatches);expect(calls.get('furniture')).toEqual(parts);expect(w).toEqual(before);
+ expect(electricalParts(w)).toEqual(parts);
+ const decorated=decorateFurniturePlacements(w,parts.map(p=>({...p})));
+ expect(decorated.some(p=>p.surfaceDesign!==undefined)).toBe(true);
+ const preview=constructionPreviewParts(w,[{kind:casket.kind,x:casket.x,z:casket.z,orientation,material:'steel'}]);expect(preview.boxes.map(shape)).toEqual(decorated.map(shape));
+ const calls=new Map<string,Placement[]>();buildFurniture(w,new THREE.Group(),false,{set:(_g:THREE.Group,n:string,p:Placement[])=>calls.set(n,p)} as unknown as BoxBatches);expect(calls.get('furniture')).toEqual(decorated);expect(w).toEqual(before);
 });
 test('occupancy alone changes the lid and both signature paths; unrelated holder clocks do not rebuild geometry',()=>{
  const {w,casket,actor}=shipCasketServiceCamp277(),raw=new StructurePresentationSignature(),confirmed=new ConfirmedStructurePresentationSignature(),empty=raw.read(w.structures,'',''),emptyParts=shipCasketParts277(casket);expect(confirmed.readConfirmed(w.structures,'','')).toBe(empty);

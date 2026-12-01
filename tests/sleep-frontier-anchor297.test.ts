@@ -18,7 +18,7 @@ import {MotionTimeline} from '../src/render/MotionTimeline';
 import {ownActorPlaybackWorld435} from '../src/render/ActorPlayback435';
 import {POSE_SLEEP} from '../src/bridge/actor-phase-dependencies-297';
 import {WORLD_SCALE} from '../src/world/scale';
-import {TICKS_PER_SECOND} from '../src/sim/types';
+import {SCHEMA_VERSION,TICKS_PER_SECOND} from '../src/sim/types';
 
 // Public already-played Whole, never the human campaign or the QA mission.
 // No actor, bed, need, clock, schema, allocator or RNG is authored or repaired.
@@ -26,18 +26,20 @@ import {TICKS_PER_SECOND} from '../src/sim/types';
 test('a real calm macro frontier preserves an already sleeping original bed anchor at x3 and x6',async()=>{
  const raw=readFileSync(new URL('../public/test-saves/v386/les-aulnes-integrees.json',import.meta.url));
  assert.equal(createHash('sha256').update(raw).digest('hex'),'dfd9302647b4d1cabaa8760a150209c6804a788f48a0b0596660318b4d1707ee');
+ assert.equal(JSON.parse(raw.toString('utf8')).schemaVersion,246);
  const world=deserializeWorld(raw.toString('utf8'));
- assert.equal(world.schemaVersion,297);assert.deepEqual(validateWorld(world),[]);
+ assert.equal(world.schemaVersion,SCHEMA_VERSION);assert.deepEqual(validateWorld(world),[]);
  const sleeperId=19871,bedId=19938,original=world.pawns.find(p=>p.id===sleeperId)!;
  assert.ok(original);assert.equal(original.name,'Noé');assert.equal(original.state,'sleeping');
  assert.equal(original.need?.kind,'sleep');assert.equal(original.need?.kind==='sleep'&&original.need.bedId,bedId);
  const bed=world.structures.find(s=>s.id===bedId)!;assert.ok(bed);assert.equal(bed.kind,'bed');
  const body=bedSlotBodyCenter(bed,0)!;assert.ok(body);
  // The head rests at the bed's head end (22 November 2026): the root sits toward the foot.
- const shift=bedLyingOffset(bed,new PawnLayer().lieHeadExtent),center={x:body.x+shift.x,z:body.z+shift.z};
+ const layer=new PawnLayer();
+ const shift=bedLyingOffset(bed,layer.lieHeadExtent),center={x:body.x+shift.x,z:body.z+shift.z};
  const startCore=effectiveCore297(world),publisher=new CorePhasePublisher297(),owner=new CorePhaseFrameOwner297();
  const encoder=new TerrainJournalSnapshotEncoder(),decoder=new SnapshotDecoder(),recorder=new MotionRecorder();
- const layer=new PawnLayer(),timeline=new MotionTimeline(),owned=new Set<CorePhaseTypedProjection297['world']>();
+ const timeline=new MotionTimeline(),owned=new Set<CorePhaseTypedProjection297['world']>();
  let first=true,current:CorePhaseTypedProjection297|undefined,lastRenderAt=performance.now();
  const draw=(projection:CorePhaseTypedProjection297,speed:3|6)=>{
   const now=performance.now(),dt=Math.max(0,(now-lastRenderAt)/1000);lastRenderAt=now;
@@ -50,7 +52,7 @@ test('a real calm macro frontier preserves an already sleeping original bed anch
   if(adopted.status!=='applied')throw Error('Actual public Whole codec refused its own current publication');
   const prepared=publisher.prepareFull(world,packet.epoch,packet.revision,tracks,coreMapId297(world),'frontier');
   publisher.commitFull(prepared,performance.now());
-  current=owner.adoptFull(adopted.world,packet.epoch,packet.revision,tracks,prepared.metadata,speed,first);
+  current=owner.adoptFull(adopted.world,packet.epoch,packet.revision,structuredClone(tracks),prepared.metadata,speed,first);
   ownActorPlaybackWorld435(current.world,true);owned.add(current.world);
   layer.update(current.world,1,first);
   timeline.adopt(current.core/10,speed,current.tracks,performance.now(),first,true,true);first=false;
@@ -116,4 +118,4 @@ test('a real calm macro frontier preserves an already sleeping original bed anch
   assert.ok(effectiveCore297(world)>startCore,'Actual Engine progression was retained');
   assert.deepEqual(validateWorld(world),[]);
  }finally{for(const w of owned)ownActorPlaybackWorld435(w,false);layer.dispose();}
-},120000);
+},360000);

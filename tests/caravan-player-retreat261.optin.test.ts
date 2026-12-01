@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {test,expect,vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -77,7 +78,7 @@ opt('acquired736: real incident producer→Battlefield→individual edge exits, 
 },120_000);
 
 opt('retreat refuses the acquired ordinary Camp without changing a single admitted byte',()=>{const {root}=input(),run=runtime(root),raw=serializeCampaign(root);expect(applyCommand(root,{type:'group-start',retreat261:true,originMapId:1,memberIds:[7],sources:[],destination:0},run).ok).toBe(false);expect(serializeCampaign(root)).toBe(raw);expect(validateWorld(root)).toEqual([]);});
-test('retreat command marker is closed261 only and rejects own undefined, duplicate members or an invented field',()=>{const c={type:'group-start',retreat261:true,originMapId:2,memberIds:[7],sources:[],destination:0};expect(validGroupCommand(c,261)).toBe(true);for(const version of [259,260,262])expect(validGroupCommand(c,version)).toBe(false);expect(validGroupCommand({...c,retreat261:undefined},261)).toBe(false);expect(validGroupCommand({...c,memberIds:[7,7]},261)).toBe(false);expect(validGroupCommand({...c,won:true},261)).toBe(false);});
+test('retreat command marker starts in 261 and rejects future versions, own undefined, duplicate members or an invented field',()=>{const c={type:'group-start',retreat261:true,originMapId:2,memberIds:[7],sources:[],destination:0};for(const version of [261,262,SCHEMA_VERSION])expect(validGroupCommand(c,version)).toBe(true);for(const version of [259,260,SCHEMA_VERSION+1])expect(validGroupCommand(c,version)).toBe(false);expect(validGroupCommand({...c,retreat261:undefined},261)).toBe(false);expect(validGroupCommand({...c,memberIds:[7,7]},261)).toBe(false);expect(validGroupCommand({...c,won:true},261)).toBe(false);});
 opt('old260 rejects a future retreat marker before neutral migration; source bytes stay immutable',()=>{const {raw,path}=input(),bad=JSON.parse(raw);bad.retreat261={revision:1};expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();expect(sha(readFileSync(path,'utf8'))).toBe(INPUT_SHA);});
 
 // Invalid envelope probes only; no World, actor or persistent intent admitted.

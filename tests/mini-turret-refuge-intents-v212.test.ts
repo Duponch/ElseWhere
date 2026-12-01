@@ -1,6 +1,8 @@
 import { expect,test } from 'vitest';
+import { isDeepStrictEqual } from 'node:util';
 import { SnapshotDecoder,SnapshotEncoder,type SnapshotMessage } from '../src/bridge/snapshots.ts';
-import { applyCommand,stepWorld } from '../src/sim/engine.ts';
+import { advanceWorldCore297,applyCommand,stepWorld } from '../src/sim/engine.ts';
+import { effectiveCore297 } from '../src/sim/core-phase-297.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { applyStructureExternalDamage } from '../src/sim/bomb-system.ts';
 import { miniTurretExplosive } from '../src/sim/bomb-eligibility.ts';
@@ -88,19 +90,42 @@ test.each(cases)('%s keeps its interrupted mandate while a real fuse gives the r
   expect(edge).toBeDefined();expect(edge).not.toBeNull();expect(p.moveCooldown).toBeGreaterThan(0);expect(p.path.length).toBeGreaterThan(0);
   expect(validateWorld(w)).toEqual([]);
   const source=installSource(w,p),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
+  function checkPublication(packet:SnapshotMessage):void {
+    const shown=adopt(decoder,packet);
+    const full=structuredClone(new SnapshotEncoder().encode(w,0,1));
+    expect(shown).toEqual(adopt(new SnapshotDecoder(),full));
+    expect(shown.pawns.find(q=>q.id===p.id)).toEqual(p);
+    expect(shown.structures.find(s=>s.id===source.id)).toEqual(w.structures.find(s=>s.id===source.id));
+    expect(shown.bombWaves).toEqual(w.bombWaves);
+  }
   function frontier(checkpoint=false):void {
     expect(validateWorld(w),`World ${kind} at ${w.tick}`).toEqual([]);
-    expect(adopt(decoder,structuredClone(encoder.encode(w,0,1,checkpoint)))).toEqual(w);
+    checkPublication(structuredClone(encoder.encode(w,0,1,checkpoint)));
   }
   expect(source.damage).toBeUndefined();expect(source.turret!.wick).toBeUndefined();
-  expect(applyStructureExternalDamage(w,source,80,80,'bullet',w.rng,w.tick*10)).toBe(true);
+  // Attach the physical continuation before lighting the real wick.
+  advanceWorldCore297(w);
+  expect(p.motion).toEqual(edge);
+  expect(applyStructureExternalDamage(w,source,80,80,'bullet',w.rng,effectiveCore297(w))).toBe(true);
   expect(source.turret!.wick).toBeDefined();frontier(true);
   let peer=deserializeWorld(serializeWorld(w));
+  const continued=new Map<number,number>();
   for(let n=0;n<16&&!p.bombRefuge;n++){
-    stepWorld(w);stepWorld(peer);expect(peer).toEqual(w);frontier();
+    stepWorld(w);stepWorld(peer);
+    const keys=Object.keys(w) as (keyof World)[];
+    const changed=keys.filter(key=>!isDeepStrictEqual(w[key],peer[key]));
+    expect(changed,JSON.stringify({
+      changed,
+      tick:w.tick,phase:w.phaseCore297,
+      before:{x:p.x,z:p.z,m:p.motion,refuge:p.bombRefuge},
+      after:peer.pawns.filter(q=>q.id===p.id).map(q=>({x:q.x,z:q.z,m:q.motion,refuge:q.bombRefuge})),
+    })).toEqual([]);
+    expect(peer).toEqual(w);frontier();
+    if(p.motion&&p.motion.start>=edge!.end)continued.set(p.motion.start,p.motion.end);
     if(w.tick<edge!.end){expect(p.motion).toEqual(edge);expect(p.bombRefuge).toBeUndefined();}
   }
-  expect(p.bombRefuge).toBeDefined();expect(w.tick).toBeGreaterThanOrEqual(edge!.end);
+  expect(p.bombRefuge,JSON.stringify({continued:[...continued],firstEnd:edge!.end,fuse:source.turret!.wick?.endCore,tick:w.tick})).toBeDefined();
+  expect(w.tick).toBeGreaterThanOrEqual(edge!.end);
   expect(p.path.length).toBeGreaterThan(0);expect(p.path.at(-1)).toEqual(p.bombRefuge!.target);
   expect(p.bombRefuge!.target).not.toEqual(oldTarget);expect(destination(p,kind)).toEqual(oldTarget);
   expect(p.melee?.order).toBeUndefined();expect(p.shooting?.order).toBeUndefined();frontier(true);
@@ -117,7 +142,7 @@ test.each(cases)('%s keeps its interrupted mandate while a real fuse gives the r
   expect(validateBombRefuges(forged)).toContain('Bomb refuge route misses its target.');
   expect(validateWorld(forged)).toContain(error);expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow();
   const good=structuredClone(encoder.encode(w,0,1,true)),bad=structuredClone(good);forgeRoute(bad.world.pawns.find(q=>q.id===p.id)!);
-  expect(decoder.adopt(bad)).toMatchObject({status:'resync',reason:'Refuge ou danger Bomb incohérent.'});expect(adopt(decoder,good)).toEqual(w);
+  expect(decoder.adopt(bad)).toMatchObject({status:'resync',reason:'Refuge ou danger Bomb incohérent.'});checkPublication(good);
   if(kind==='tactics'){
     const inactive=structuredClone(w),actor=inactive.pawns.find(q=>q.id===p.id)!;resetTactics(actor);
     expect(validateWorld(inactive)).toEqual([]);expect(deserializeWorld(serializeWorld(inactive))).toEqual(inactive);

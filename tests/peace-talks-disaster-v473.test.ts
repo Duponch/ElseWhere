@@ -1,5 +1,6 @@
-import {expect,test,vi} from 'vitest';
+import {beforeAll,expect,test,vi} from 'vitest';
 import {peaceTalksCamp473} from './scenarios/peace-talks-v473.ts';
+import {prepareTradeRequestBaseline462,TRADE_REQUEST_PREPARATION_TIMEOUT} from './scenarios/trade-requests-v462.ts';
 import {peaceDiplomat293,peaceOutcome293} from '../src/sim/peace-talks-rules-293.ts';
 import {preparePeaceTalksResolution293} from '../src/sim/peace-talks-runtime-293.ts';
 import {prepareActualBattlefieldEntry261,type BattlefieldEntry261} from '../src/sim/caravan-battlefield-entry-261.ts';
@@ -12,6 +13,10 @@ import * as serialization from '../src/sim/serialization.ts';
 import {validPeaceTalksBindings293} from '../src/sim/peace-talks-save-293.ts';
 import {validCaravanRaidProvenance261} from '../src/sim/caravan-raid-save-261.ts';
 import {writeTestFileSync,testOutputPath} from './test-output.ts';
+
+// The first migration revalidates the original two-map campaign before any
+// scenario starts. The cases below still reload and check their own owners.
+beforeAll(()=>{prepareTradeRequestBaseline462();},TRADE_REQUEST_PREPARATION_TIMEOUT);
 
 function pending(){
  const {w,groupId,siteId}=peaceTalksCamp473(),record=w.worldGroups!.groups.find(r=>r.state.id===groupId)!,g=record.state;

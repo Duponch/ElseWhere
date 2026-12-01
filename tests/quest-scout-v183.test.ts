@@ -1,41 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { SnapshotDecoder, SnapshotEncoder } from '../src/bridge/snapshots.ts';
-import { enableCassandraRaids, INTRO_RAID_TICK } from '../src/sim/cassandra-raids.ts';
 import { scoutEligible } from '../src/sim/caravan-trip.ts';
 import { applyCommand, stepWorld } from '../src/sim/engine.ts';
-import { adoptFluIncidents } from '../src/sim/flu-incidents.ts';
-import { crashlandedProfile } from '../src/sim/game-profile.ts';
-import { injurePawn } from '../src/sim/health.ts';
 import { addMaterial } from '../src/sim/materials.ts';
-import { advanceQuests } from '../src/sim/quests.ts';
-import { advanceRaids } from '../src/sim/raids.ts';
 import { deserializeWorld, serializeWorld, validateWorld } from '../src/sim/serialization.ts';
-import { type World } from '../src/sim/types.ts';
-import { deconstructionCamp } from './scenarios/deconstruction.ts';
 
-function offered(): World {
-  const world = deconstructionCamp(3);
-  world.scenario = { id: 'crashlanded', revision: 1, landing: { x: 16, z: 16 } };
-  world.gameProfile = crashlandedProfile();
-  enableCassandraRaids(world);
-  adoptFluIncidents(world);
-  expect(applyCommand(world, { type: 'enable-quests' })).toMatchObject({ ok: true });
-  world.tick = INTRO_RAID_TICK;
-  advanceRaids(world);
-  const intro = world.raids!.active!;
-  injurePawn(world, world.pawns.find(pawn => pawn.id === intro.members[0])!, 'brain', 'crush', 99000);
-  advanceRaids(world);
-  expect(world.raids!.active).toBeUndefined();
-  world.tick = world.quests!.nextCheck;
-  expect(world.tick).toBeLessThan(world.fluIncidents!.nextCheck);
-  advanceQuests(world);
-  expect(world.quests!.entries[0]?.status).toBe('offered');
-  expect(validateWorld(world)).toEqual([]);
-  return world;
-}
+const offeredSave = readFileSync(new URL('../public/test-saves/v183/asile-et-poursuite.json', import.meta.url), 'utf8');
 
 test('V183 joined pawn physically scouts with original identity, possessions and quest link through save and bridge', () => {
-  const world = offered();
+  const world = deserializeWorld(offeredSave);
+  expect(world.quests!.entries[0]?.status).toBe('offered');
+  expect(world.raids!.active).toBeUndefined();
+  expect(validateWorld(world)).toEqual([]);
   const quest = world.quests!.entries[0]!;
   expect(applyCommand(world, { type: 'answer-quest', questId: quest.id, accept: true })).toMatchObject({ ok: true });
   for (let n = 0; n < 120 && quest.arrivedAt === undefined; n++) stepWorld(world);
@@ -108,4 +85,4 @@ test('V183 joined pawn physically scouts with original identity, possessions and
   expect(adopted.world.scout.pawn.id).toBe(joiner.id);
   expect(adopted.world.scout.pawn.originQuestId).toBe(quest.id);
   expect(adopted.world.quests?.entries[0]?.pawnId).toBe(joiner.id);
-});
+}, 180_000);

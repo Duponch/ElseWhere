@@ -11,13 +11,25 @@ import {exhaustedCarrier} from './scenarios/interrupted-cargo.ts';
 import {addMaterial,refreshStock} from '../src/sim/materials.ts';
 import type {AbandonedMapContents} from '../src/sim/world-map-state.ts';
 import type {World} from '../src/sim/types.ts';
-const shape=(w:World,a:AbandonedMapContents)=>{expect(validLostArchiveShape(a,w.tick,w.nextId)).toBe(true);for(const key of ['map','shared','tiles','structures','jobs','resources','archives'])expect(a).not.toHaveProperty(key);};
+const shape=(w:World,a:AbandonedMapContents)=>{expect(validLostArchiveShape(a,w.tick,w.nextId,w.schemaVersion,w)).toBe(true);for(const key of ['map','shared','tiles','structures','jobs','resources','archives'])expect(a).not.toHaveProperty(key);};
 // A direct transition unit attaches only its result to exercise the dedicated owner guard.
 const ownerGuard=(w:World,a:AbandonedMapContents)=>{shape(w,a);w.worldGroups!.abandonedContents.push(a);expect(validateLostArchives(w,new Map(),new Set())).toEqual([]);};
 
 test('real root abandonment promotes originals, loses ground, keeps only compact owners and refuses re-entry',()=>{
  const w=registryCamp(),other=preparedMap(w),source=registeredMap(w,0)!,people=source.pawns.slice(),ages=people.map(p=>p.age),bodies=people.map(p=>p.health),shirts=source.piles.filter(i=>i.owner.type==='apparel'),ground=source.piles.filter(i=>i.owner.type==='ground').reduce((n,i)=>n+i.quantity,0),otherTiles=other.tiles,tick=w.tick,rng=w.rng,nextId=w.nextId;
+ const patient=people[0]!;
+ patient.traits=['chemical-interest'];patient.chemicalDesire392=.25;
+ patient.colonyOptimism392={stage:'hope',ageCore:450};
+ expect(validateWorld(w)).toEqual([]);
  const initial=campaignPhysicalCaptures(w).flatMap(c=>[...c.owners.byId.keys()]).sort((a,b)=>a-b);command(w,{type:'map-abandon',mapId:0,confirm:true});const a=w.worldGroups!.abandonedContents[0]!;
+ const frozenPatient=a.humans.find(h=>h.id===patient.id)?.pawn;
+ expect(frozenPatient?.chemicalDesire392).toBe(.25);
+ expect(frozenPatient?.colonyOptimism392).toEqual({stage:'optimism',ageCore:0});
+ const badArchive=structuredClone(a),badPatient=badArchive.humans.find(h=>h.id===patient.id)!.pawn!;
+ badPatient.chemicalDesire392=-1;
+ expect(validLostArchiveShape(badArchive,w.tick,w.nextId,w.schemaVersion,w)).toBe(false);
+ badPatient.chemicalDesire392=.25;badPatient.colonyOptimism392!.ageCore=-150;
+ expect(validLostArchiveShape(badArchive,w.tick,w.nextId,w.schemaVersion,w)).toBe(false);
  expect([w.tick,w.rng,w.nextId]).toEqual([tick,rng,nextId]);expect(w.worldMaps!.rootMapId).toBe(1);expect(registeredMap(w,1)!.tiles).toBe(otherTiles);shape(w,a);expect(a.humans.map(h=>h.pawn)).toEqual(people);for(let i=0;i<people.length;i++){expect(a.humans[i]!.pawn).toBe(people[i]);expect(people[i]!.age).toBe(ages[i]);expect(people[i]!.health).toBe(bodies[i]);expect(people[i]!.orders).toEqual({active:null,queue:[]});expect(people[i]!.bedId).toBeNull();}for(const shirt of shirts)expect(a.humans.flatMap(h=>h.items)).toContain(shirt);
  expect(Object.values(a.lost.items).reduce((n,q)=>n+(q??0),0)).toBe(ground);expect(campaignPhysicalCaptures(w).flatMap(c=>[...c.owners.byId.keys()]).sort((a,b)=>a-b)).toEqual(initial);expect(captureLostOwners(w).local).toEqual([]);expect(validateWorld(w)).toEqual([]);
  const text=serializeCampaign(w),copy=deserializeCampaign(text);if(!hasLoadedRoot(copy))throw Error('The remaining actual map must still be loaded');expect(serializeCampaign(copy)).toBe(text);const frozen=JSON.stringify(copy.worldGroups!.abandonedContents);stepWorld(copy,2);expect(JSON.stringify(copy.worldGroups!.abandonedContents)).toBe(frozen);expect(applyCommand(copy,{type:'map-view',mapId:0}).ok).toBe(false);expect(applyCommand(copy,{type:'map-settle',mapId:0}).ok).toBe(false);expect(validateWorld(copy)).toEqual([]);
@@ -43,6 +55,6 @@ test('animal Rescue keeps the original held animal and all other living animals,
 });
 
 test('compact guards reject old full-map owners, malformed personal records, duplicate holders and getters before reads',()=>{
- const w=registryCamp();preparedMap(w);command(w,{type:'map-abandon',mapId:0,confirm:true});const text=serializeCampaign(w),a=w.worldGroups!.abandonedContents[0]!;for(const mutate of [(v:any)=>v.map={tiles:[]},(v:any)=>v.humans[0].pawn.hunger=-1,(v:any)=>v.humans[0].pawn.jobs=[],(v:any)=>v.animals=null,(v:any)=>v.lost.items.wood=-1]){const bad=JSON.parse(text);mutate(bad.worldGroups.abandonedContents[0]);expect(validateWorld(bad).length).toBeGreaterThan(0);expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();}
- const duplicate=JSON.parse(text);duplicate.worldGroups.abandonedContents[0].humans.push(duplicate.worldGroups.abandonedContents[0].humans[0]);expect(validateWorld(duplicate).length).toBeGreaterThan(0);let reads=0;const getter=structuredClone(a);Object.defineProperty(getter.humans[0]!.pawn!,'hunger',{enumerable:true,get(){reads++;return 100;}});expect(validLostArchiveShape(getter,w.tick,w.nextId)).toBe(false);expect(reads).toBe(0);expect(serializeCampaign(w)).toBe(text);
+ const w=registryCamp();preparedMap(w);expect(validateWorld(w)).toEqual([]);command(w,{type:'map-abandon',mapId:0,confirm:true});expect(validateWorld(w)).toEqual([]);const text=serializeCampaign(w),a=w.worldGroups!.abandonedContents[0]!;for(const mutate of [(v:any)=>v.map={tiles:[]},(v:any)=>v.humans[0].pawn.hunger=-1,(v:any)=>v.humans[0].pawn.jobs=[],(v:any)=>v.animals=null,(v:any)=>v.lost.items.wood=-1]){const bad=JSON.parse(text);mutate(bad.worldGroups.abandonedContents[0]);expect(validateWorld(bad).length).toBeGreaterThan(0);expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();}
+ const duplicate=JSON.parse(text);duplicate.worldGroups.abandonedContents[0].humans.push(duplicate.worldGroups.abandonedContents[0].humans[0]);expect(validateWorld(duplicate).length).toBeGreaterThan(0);let reads=0;const getter=structuredClone(a);Object.defineProperty(getter.humans[0]!.pawn!,'hunger',{enumerable:true,get(){reads++;return 100;}});expect(validLostArchiveShape(getter,w.tick,w.nextId,w.schemaVersion,w)).toBe(false);expect(reads).toBe(0);expect(serializeCampaign(w)).toBe(text);
 });

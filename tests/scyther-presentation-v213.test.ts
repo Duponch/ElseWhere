@@ -41,10 +41,10 @@ test('mechanical geometry is absent from an empty scene, then shares confirmed e
   layer.reset();expect(layer.group.children).toHaveLength(0);layer.dispose();
 });
 
-test('confirmed mechanical contact and death are physical presentation phases with no human or animal voice and no replay on load',()=>{
+test.each([['hit','weapon.melee-mech'],['miss','weapon.melee-miss'],['dodge','weapon.melee-miss']] as const)('a confirmed scyther %s and death have no human or animal voice and no replay on load', (outcome,cue)=>{
   const {world,actor}=scytherCamp(),changes=new PresentationChanges(),audio=new AudioCueRecorder();changes.capture(world);audio.capture(world);
-  actor.melee={order:null,strike:{targetId:world.pawns[0]!.id,atCore:world.tick*10,untilCore:world.tick*10+120,tool:'left-blade-cut',outcome:'miss'}};
-  expect(changes.capture(world)).toBe(true);audio.capture(world);expect(audio.drain().map(c=>c.kind)).toEqual(['weapon.melee']);
+  actor.melee={order:null,strike:{targetId:world.pawns[0]!.id,atCore:world.tick*10,untilCore:world.tick*10+120,tool:'left-blade-cut',outcome}};
+  expect(changes.capture(world)).toBe(true);audio.capture(world);expect(audio.drain().map(c=>c.kind)).toEqual([cue]);
   const loaded=new AudioCueRecorder();loaded.capture(structuredClone(world));expect(loaded.drain()).toEqual([]);
   delete actor.melee;producedScytherCorpse(world,actor);expect(changes.capture(world)).toBe(true);audio.capture(world);
   expect(audio.drain().some(c=>c.kind.startsWith('human.')||c.kind.startsWith('animal.')||c.kind==='ui.colonist-death')).toBe(false);

@@ -940,7 +940,10 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
     if(pawn.haul?.whole)errors.push(...validateFurnitureHaul(world,pawn));
     if (pawn.haul && !pawn.haul.whole&&!pawn.haul.constructionBatch379&&!pawn.haul.haulOpportunity379) {
       const haul = pawn.haul;
-      if (pawn.priorities[haulingWork(haul.destination)] === 0 && !(version>=18&&pawn.orders.active==='haul')) errors.push('Pawn hauling with disabled work.');
+      const work=haulingWork(haul.destination);
+      // A saved smithy fuel delivery can have been admitted under Crafting.
+      const disabled=work==='smith'?pawn.priorities.craft===0&&(pawn.priorities.smith??0)===0:pawn.priorities[work]===0;
+      if (disabled && !(version>=18&&pawn.orders.active==='haul')) errors.push('Pawn hauling with disabled work.');
       if (haul.sourcePileId >= world.nextId) errors.push('Invalid source identity.');
       const pile = pileById.get(haul.phase === 'pickup' ? haul.sourcePileId : haul.carryPileId!);
       if(haul.destination.type==='stockpile'&&haul.destination.forHunting&&(pile?.kind!=='corpse'||haul.quantity!==1||haul.whole))errors.push('Hunting can only haul one corpse.');

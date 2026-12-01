@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {validGeographicCreationSize262,validGeographicCreationSeason262,geographicCreationSizeWarns262,validGeographicMapDimension262} from '../src/sim/geographic-creation-options-262';
 import {WeightedSearch} from '../src/sim/weighted-search';
@@ -15,10 +16,11 @@ test('only the actual creation capacity and four configured seasons plus Auto ar
  expect(['auto','spring','summer','fall','winter'].every(validGeographicCreationSeason262)).toBe(true);for(const s of ['permanent-summer','permanent-winter','Winter',undefined])expect(validGeographicCreationSeason262(s)).toBe(false);
 });
 
-test('only262 widens actual admission while all historical250 limits and the existing prospective400 helper remain literal',()=>{
+test('schema 262 widens admission while earlier 250 limits and the separate 400 helper remain literal',()=>{
  for(const size of [275,300,325]){
   expect(validMapDimension(size)).toBe(false);expect(validGeographicMapDimension262(size,262)).toBe(true);
-  for(const version of [255,256,259,260,261,263])expect(validGeographicMapDimension262(size,version)).toBe(false);
+  for(const version of [255,256,259,260,261,SCHEMA_VERSION+1])expect(validGeographicMapDimension262(size,version)).toBe(false);
+  for(const version of [263,SCHEMA_VERSION])expect(validGeographicMapDimension262(size,version)).toBe(true);
   const header={seed:7,width:size,height:size};expect(validGroupMapContext(header,0,262)).toBe(true);expect(validGroupMapContext(header,0,261)).toBe(false);
  }
  expect(validMapDimensionForSchema(400,256)).toBe(true);expect(validMapDimensionForSchema(401,262)).toBe(false);

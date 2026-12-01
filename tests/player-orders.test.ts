@@ -1,10 +1,10 @@
 import { SCHEMA_VERSION } from '../src/sim/types';
-import { withoutPawnSkills } from './scenarios/legacy-skills';
-import { withoutV37LightWork } from './scenarios/legacy-light-work';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import { expect, test } from 'vitest';
 import { createWorld, applyCommand, stepWorld, refreshStock, addGroundMaterial, serializeWorld, deserializeWorld, validateWorld } from '../src/sim/index';
 import { queryOrderOptions } from '../src/sim/player-orders';
+import {validatePlayerOrders} from '../src/sim/player-orders-save';
 import { startTravel } from '../src/sim/movement';
 import { rotAge } from '../src/sim/food-preservation';
 import type { World } from '../src/sim/types';
@@ -71,7 +71,9 @@ test('Shift waits for ingestion, accepted orders survive priority zero, explicit
   expect(applyCommand(w,{type:'clear-orders',pawnId:p.id}).ok).toBe(true);expect(p.orders).toEqual({active:null,queue:[]});expect(w.jobs.every(j=>j.reservedBy===null)).toBe(true);
   p.priorities.gather=1;expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:job.id,queue:false}).ok).toBe(true);
   expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:w.jobs[0]!.id,queue:true}).ok).toBe(true);p.collapsePending=true;p.rest=0;p.restZeroTicks=150;
-  ticks(w,8);expect(p.orders).toEqual({active:null,queue:[]});expect(p.need).toMatchObject({kind:'sleep'});expect(w.jobs.every(j=>j.reservedBy===null)).toBe(true);
+  const asleep=()=>p.need?.kind==='sleep';
+  for(let n=0;n<40&&!asleep();n++)ticks(w,1);
+  expect(p.need).toMatchObject({kind:'sleep'});expect(p.orders).toEqual({active:null,queue:[]});expect(w.jobs.every(j=>j.reservedBy===null)).toBe(true);
 });
 
 test('queue loses an access, clear-orders preserves designations, construction cannot skip delivery, V16 migration is strict',()=>{
@@ -96,13 +98,21 @@ test('queue loses an access, clear-orders preserves designations, construction c
   expect(queryOrderOptions(fresh,actor.id,c!,true)[0]!.enabled).toBe(false);expect(queryOrderOptions(fresh,actor.id,c!)[0]!.enabled).toBe(true);
   expect(applyCommand(fresh,{type:'order-job',pawnId:actor.id,jobId:c!.id,queue:false}).ok).toBe(true);expect(actor.orders).toEqual({active:c!.id,queue:[]});expect(b!.reservedBy).toBeNull();
   applyCommand(fresh,{type:'clear-orders',pawnId:actor.id});
-  const raw=JSON.parse(serializeWorld(fresh));delete raw.deepResources;delete raw.orbital;withoutPredatorFoodPolicies(raw);(raw.schemaVersion=16,withoutPawnSkills(raw));withoutV37LightWork(raw);for(const a of raw.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete raw.deconstructed;delete raw.packed;for(const a of raw.pawns)delete a.orders;
-  // Explicit V16 fixture projection; strict future-key refusals stay tested separately.
-  for(const j of raw.jobs)delete j.plantTarget;
-  const migrated=deserializeWorld(JSON.stringify(raw));expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.pawns[0]!.orders).toEqual({active:null,queue:[]});
+  // Two real designations in the V16 engine at 137a65a1.
+  const legacy=gunzipSync(readFileSync(new URL('./fixtures/legacy-player-orders-16.json.gz',import.meta.url))).toString('utf8');
+  const raw=JSON.parse(legacy);
+  expect(raw.schemaVersion).toBe(16);expect(raw.pawns[0].orders).toBeUndefined();
+  const migrated=deserializeWorld(legacy);
+  expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.pawns[0]!.orders).toEqual({active:null,queue:[]});
+  expect(migrated.jobs.map(j=>j.id)).toEqual(raw.jobs.map((j:{id:number})=>j.id));
   raw.pawns[0].orders={active:null,queue:[]};expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow(/version 16/);
-  const corrupt=JSON.parse(serializeWorld(migrated));corrupt.pawns[0].orders.queue=[fresh.jobs[0]!.id,fresh.jobs[0]!.id];expect(()=>deserializeWorld(JSON.stringify(corrupt))).toThrow(/order/);
+  const corrupt=JSON.parse(serializeWorld(migrated)),id=migrated.jobs[0]!.id;
+  corrupt.pawns[0].orders.queue=[id,id];
+  expect(validatePlayerOrders(corrupt,SCHEMA_VERSION)).toContain('Duplicate queued order reservation.');
+  expect(()=>deserializeWorld(JSON.stringify(corrupt))).toThrow();
   for(const orders of [null,[],{active:'oops',queue:[]},{active:null,queue:Array(33).fill(1)},{active:null,queue:null},{active:null,queue:[-1]}]) {
-    corrupt.pawns[0].orders=orders;expect(()=>deserializeWorld(JSON.stringify(corrupt))).toThrow(/order/);
+    corrupt.pawns[0].orders=orders;
+    expect(validatePlayerOrders(corrupt,SCHEMA_VERSION)).toContain('Invalid player order state.');
+    expect(()=>deserializeWorld(JSON.stringify(corrupt))).toThrow();
   }
 });

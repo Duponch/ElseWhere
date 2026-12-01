@@ -1,6 +1,8 @@
-import { withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import { withoutTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import {asNumberOnly} from './scenarios/old-schema';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {expect,test} from 'vitest';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld} from '../src/sim/index.ts';
@@ -36,7 +38,11 @@ test('Core chain needs Fabrication, a powered high-tech desk and a powered analy
   expect(ADVANCED_FABRICATION_RESEARCH_COST).toBe(4_000_000_000);
   expect(PRODUCTION_RECIPES['make-advanced-component']).toMatchObject({station:'fabrication-bench',units:34,workTicks:1000,outputUnits:1});
   expect(ADVANCED_COMPONENT_REQUIREMENTS).toEqual({component:1,steel:20,plasteel:10,gold:3,skill:8});
-  expect(stationRecipes(w.structures.find(s=>s.kind==='fabrication-bench')!)).toEqual(['make-component','make-advanced-component','make-recon-helmet']);
+  expect(stationRecipes(w.structures.find(s=>s.kind==='fabrication-bench')!)).toEqual([
+    'make-component','make-advanced-component','make-recon-helmet','make-recon-armor',
+    'make-bionic-leg','make-bionic-eye','make-bionic-heart','make-bionic-arm','make-bionic-spine',
+    'make-bionic-stomach','make-bionic-ear','make-bionic-tongue','make-bionic-jaw',
+  ]);
   delete w.research!.advancedFabrication;
   expect(selectResearch(w,'advanced-fabrication')).toMatchObject({ok:true});
   delete w.research!.fabrication;
@@ -178,11 +184,14 @@ test('four partial input stacks leave no adjacent cell; the new workpiece rests 
 });
 
 test('V138 migration is neutral and rejects V139 research, bill, task and typed work before upgrading',()=>{
-  const old=deserializeWorld(readFileSync('public/test-saves/v123/industrie.json','utf8'));
-  delete old.breakdown;
-  (old as {schemaVersion:number}).schemaVersion=(withoutTelevisionRecreation(old),138);
-  const before=structuredClone(old),migrated=deserializeWorld(JSON.stringify(old));
-  expect(migrated).toEqual(withMigratedTelevisionRecreation({...before,schemaVersion:SCHEMA_VERSION,breakdown:newBreakdownCalendar(old.seed,old.tick)}));
+  // Conversion de la scène Industrie avec le moteur 138 (Git af848d29).
+  const text=gunzipSync(readFileSync(new URL('./fixtures/legacy-fabrication-138.json.gz',import.meta.url))).toString('utf8');
+  const old=JSON.parse(text) as World;
+  expect(old.schemaVersion).toBe(138);expect(old.breakdown).toBeUndefined();
+  const migrated=deserializeWorld(text);
+  expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(serializeWorld(migrated)).toBe(asNumberOnly(text,138));
+  expect(migrated.breakdown).toEqual(newBreakdownCalendar(old.seed,old.tick));
   const futureResearch=structuredClone(old);futureResearch.research!.advancedFabrication={points:ADVANCED_FABRICATION_RESEARCH_COST,completedAt:futureResearch.tick};
   expect(()=>deserializeWorld(JSON.stringify(futureResearch))).toThrow('Invalid version 138 save');
   const futureBill=structuredClone(old);futureBill.structures.find(s=>s.kind==='fabrication-bench')!.bills!.push({...futureBill.structures.find(s=>s.kind==='fabrication-bench')!.bills![0]!,id:futureBill.nextId++,recipe:'make-advanced-component',filters:{component:true,steel:true,plasteel:true,gold:true}});

@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {miningCamp} from './scenarios/mining.ts';
 import {selectResearch,projectProgress,researchCost,researchPrerequisite,researchStationUsable,needsHighTechBench,needsResearchAnalyzer,readProjectProgress,processResearch,shipEngineUnlocked276,type ResearchProject} from '../src/sim/research.ts';
@@ -52,12 +53,12 @@ test('prospective motor namespace is closed on275 and278, including false and un
  const {w}=fixture();finish(w,'ship-basics');expect(validShipResearchTransport275(w,275)).toBe(true);
  for(const value of [undefined,false,{points:0}]){
   const state={...w.research,shipEngine:value};
-  expect(validShipEngineResearchDomain276(state,275,w.tick)).toBe(false);expect(validShipEngineResearchDomain276(state,278,w.tick)).toBe(false);
+  expect(validShipEngineResearchDomain276(state,275,w.tick)).toBe(false);expect(validShipEngineResearchDomain276(state,SCHEMA_VERSION+1,w.tick)).toBe(false);
   expect(validShipEngineResearchDomain276(state,276,w.tick)).toBe(value!==undefined&&value!==false);
  }
  expect(validShipEngineResearchDomain276({...w.research,project:'ship-engine'},276,w.tick)).toBe(false);
  const old=structuredClone(w);Object.assign(old,{schemaVersion:275});expect(selectResearch(old,'ship-engine').ok).toBe(false);expect(architectToolAvailable(old,'ship-beam')).toBe(false);
- const future=structuredClone(w);Object.assign(future,{schemaVersion:278});expect(selectResearch(future,'ship-engine').ok).toBe(false);expect(architectToolAvailable(future,'ship-engine')).toBe(false);
+ const future=structuredClone(w);Object.assign(future,{schemaVersion:SCHEMA_VERSION+1});expect(selectResearch(future,'ship-engine').ok).toBe(false);expect(architectToolAvailable(future,'ship-engine')).toBe(false);
  let reads=0;const getter={...w.research};Object.defineProperty(getter,'shipEngine',{enumerable:true,get(){reads++;throw Error('Forbidden getter');}});
  expect(validShipEngineResearchDomain276(getter,276,w.tick)).toBe(false);expect(reads).toBe(0);
 });

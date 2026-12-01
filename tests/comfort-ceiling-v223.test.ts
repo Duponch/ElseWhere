@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {stepWorld} from '../src/sim/engine.ts';
+import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {bedComfort,comfortForStructure,seatComfort} from '../src/sim/furniture-stats.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {TICKS_PER_DAY,type Structure} from '../src/sim/types.ts';
@@ -39,10 +39,13 @@ test('a real TV viewer on a legendary armchair stays capped and loses comfort at
   const television=world.structures.find(s=>s.kind==='tube-television')!;
   const oldSeat=world.structures.find(s=>s.kind==='stool')!;
   const seat:Structure={...oldSeat,kind:'armchair',material:'cloth',quality:'legendary'};
-  world.structures[world.structures.indexOf(oldSeat)]=seat;
-  Object.assign(pawn,{x:seat.x,z:seat.z,state:'recreating',comfort:99.99});
-  pawn.recreation.task={activity:'watch-television',buildingId:television.id,seatId:seat.id,
-    target:{x:seat.x,z:seat.z},phase:'active',elapsed:1};
+  world.structures=world.structures.map(s=>s===oldSeat?seat:s);
+  pawn.recreation.level=10;
+  expect(applyCommand(world,{type:'schedule-replace',pawnId:pawn.id,assignments:Array(24).fill('recreation')}).ok).toBe(true);
+  for(let i=0;i<1000&&pawn.recreation.task?.phase!=='active';i++)stepWorld(world);
+  expect(pawn.recreation.task).toMatchObject({activity:'watch-television',buildingId:television.id,seatId:seat.id,phase:'active'});
+  expect(pawn).toMatchObject({x:seat.x,z:seat.z,state:'recreating'});
+  pawn.comfort=99.99;
   expect(validateWorld(world)).toEqual([]);
   expect(seatComfort(seat)).toBeCloseTo(1.36);
   updateWellbeing(world,pawn);expect(pawn.comfort).toBe(100);

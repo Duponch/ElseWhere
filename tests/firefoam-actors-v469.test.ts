@@ -1,3 +1,4 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {animalHaulingCamp459} from './scenarios/animal-hauling-v459.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
@@ -35,9 +36,9 @@ test('prepared physical custody excludes a held animal or mechanical patient fro
 
 test('scalar protection starts at290 and closes future schemas without manufacturing absent state',()=>{
  const r={coveredInFirefoam290:foam()};expect(validCoveredInFirefoamField290(r,290)).toBe(true);
- for(const v of [1,194,256,289,294,290.5,NaN])expect(validCoveredInFirefoamField290(r,v)).toBe(false);
- for(const v of [290,291,292,293])expect(validCoveredInFirefoamField290(r,v)).toBe(true);
- expect(validCoveredInFirefoamField290({},289)).toBe(true);expect(validCoveredInFirefoamField290({},290)).toBe(true);expect(validCoveredInFirefoamField290({},294)).toBe(false);
+ for(const v of [1,194,256,289,SCHEMA_VERSION+1,290.5,NaN])expect(validCoveredInFirefoamField290(r,v)).toBe(false);
+ for(const v of [290,291,292,293,294,SCHEMA_VERSION])expect(validCoveredInFirefoamField290(r,v)).toBe(true);
+ expect(validCoveredInFirefoamField290({},289)).toBe(true);expect(validCoveredInFirefoamField290({},290)).toBe(true);expect(validCoveredInFirefoamField290({},SCHEMA_VERSION+1)).toBe(false);
  for(const remainingCore of [0,-1,901,.5,NaN,Infinity])expect(validCoveredInFirefoamState290({remainingCore})).toBe(false);
  for(const remainingCore of [1,10,899,900])expect(validCoveredInFirefoamState290({remainingCore})).toBe(true);
 });

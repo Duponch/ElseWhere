@@ -16,8 +16,8 @@ import {ensureCommercialPost} from '../src/sim/commercial-post.ts';
 import {createMedicalRecord,addResolvedInjury,medicalStatus} from '../src/sim/injury-state.ts';
 import {BLOOD_UNIT} from '../src/sim/injury-rules.ts';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
-import {groupProvisionsWorkshopV391} from './scenarios/group-provisions-v391.ts';
 import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {registeredMap,withWorldGroup,commitWorldGroupContext} from '../src/sim/world-map-context.ts';
 import {GroupCampaignRuntime256} from '../src/sim/group-campaign-runtime-256.ts';
@@ -25,6 +25,9 @@ import {GroupCaravanPhysical256} from '../src/sim/group-caravan-physical-256.ts'
 import {createGroupCampaignGeometry256} from '../src/sim/group-campaign-geometry-256.ts';
 import type {GroupState} from '../src/sim/group-state.ts';
 import {SCHEMA_VERSION,type World,type Command} from '../src/sim/types.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
+import {extendApparelPolicies308,extendApparelPolicies312} from '../src/sim/apparel-policy.ts';
+import {grantFoundationalResearch382} from '../src/sim/foundational-research-382.ts';
 const raw=(v:unknown)=>v as Record<string,unknown>;
 const runtimes=new WeakMap<World,GroupCampaignRuntime256>();
 function runtime(w:World){if(!w.worldMaps)return;let value=runtimes.get(w);if(!value){value=new GroupCampaignRuntime256(createGroupCampaignGeometry256(w),new GroupCaravanPhysical256());value.bootstrap(w);runtimes.set(w,value);}return value;}
@@ -41,9 +44,11 @@ const until=(w:World,done:()=>boolean,max=2400)=>{for(let i=0;i<max&&!done();i++
 /** Authored pre255 atelier, not a current formation amputated after creation.
  * Cold load below strictly validates its historical scalar and whole source. */
 function camp(historical=false,version=253){
- const f=groupProvisionsWorkshopV391(),w=f.world;
- Object.assign(w,{schemaVersion:version});delete w.worldMaps;delete w.worldGroups;delete w.wildlife;
- for(const pawn of w.pawns)if(pawn.mental)delete pawn.mental.wander;
+ const bytes=readFileSync(new URL('./fixtures/legacy-freight-camp-253.json.gz',import.meta.url));
+ const f: {world:World;memberIds:number[];rationId:number;destination:number}=JSON.parse(gunzipSync(bytes).toString('utf8'));
+ expect(f.world.schemaVersion).toBe(253);
+ const w:World=version===252?JSON.parse(asOldSchema(JSON.stringify(f.world),252)):f.world;
+ delete w.wildlife;
  for(const pawn of w.pawns){pawn.foodPolicyId=w.foodPolicies[1]!.id;pawn.hunger=pawn.rest=100;}
  addMaterial(w,'wood',30,{type:'ground',x:3,z:5},'wood');const wood=w.piles.at(-1)!;wood.damage=7;
  addMaterial(w,'steel',20,{type:'ground',x:5,z:5},'steel');const steel=w.piles.at(-1)!;
@@ -54,7 +59,12 @@ function camp(historical=false,version=253){
  * migration under test. RAW deserialization is the real strict cold boundary. */
 function literalMigration(old:World,current:World){
  expect(current.schemaVersion).toBe(SCHEMA_VERSION);expect(current).not.toHaveProperty('group');expect(current).not.toHaveProperty('secondarySite');
- for(const key of Object.keys(old))if(!['schemaVersion','group','groupLosses','civilianPost','secondarySite'].includes(key))expect(raw(current)[key],key).toEqual(raw(old)[key]);
+ const apparel=structuredClone(old.apparelPolicies);
+ extendApparelPolicies308(apparel);extendApparelPolicies312(apparel);
+ expect(current.apparelPolicies).toEqual(apparel);
+ const research=structuredClone(old.research);grantFoundationalResearch382(research);
+ expect(current.research).toEqual(research);
+ for(const key of Object.keys(old))if(!['schemaVersion','group','groupLosses','civilianPost','secondarySite','apparelPolicies','research'].includes(key))expect(raw(current)[key],key).toEqual(raw(old)[key]);
  expect(current.worldGroups!.losses).toEqual(old.groupLosses??[]);
  if(old.group){expect(current.worldGroups!.groups).toHaveLength(1);expect(current.worldGroups!.groups[0]!.state).toEqual(old.group);expect(current.worldGroups!.groups[0]!.originMapId).toBe(0);}
  else expect(current.worldGroups!.groups).toHaveLength(0);

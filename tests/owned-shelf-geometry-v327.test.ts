@@ -5,13 +5,9 @@ import {shelfAt,storageAt,newShelfStorage,shelfStorageCells} from '../src/sim/sh
 import {createGroundCapacityReader,groundCapacity} from '../src/sim/ground-placement.ts';
 import {ingredientPlaceFree,componentWorkpiecePlaceFree,cookingSpot,newCookingBill} from '../src/sim/cooking-bills.ts';
 import {validateCooking,validBiofuelProductionTransport} from '../src/sim/cooking-save.ts';
-import {applyCommand} from '../src/sim/index.ts';
-import {addGroundMaterial} from '../src/sim/materials.ts';
-import {planCookingOrder} from '../src/sim/player-cooking.ts';
-import type {CookingOrder} from '../src/sim/order-types.ts';
 import type {Cell,MaterialPile,Structure,World} from '../src/sim/types.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
-import {biofuelCamp} from './helpers/biofuel-v283.ts';
+import {preparedStagingTask} from './helpers/staging-validation-task.ts';
 
 // Stable ordinary structure geometry is owned during one adoption. These
 // tests do not grant the optimized queries to mutable RAW callers.
@@ -178,19 +174,6 @@ test('fresh adoptions see moved, removed and packed shelves while old reader kee
   expect(oldReader.storageAt!(cells[1]!)).toEqual(storageAt(w,cells[1]!));expect(w).toEqual(before);
 });
 
-// Reuse the same real bill/proposal fixture as staging-validation-v287. Only
-// the local task assignment is prepared; fixture APIs and validations stay real.
-function preparedTask(){
-  const {world:w,refineryId}=biofuelCamp(),p=w.pawns[0]!;
-  for(const pawn of w.pawns)pawn.priorities.haul=0;
-  p.priorities.craft=1;addGroundMaterial(w,'wood',70,{x:8,z:11},'wood');
-  expect(applyCommand(w,{type:'bill-add',structureId:refineryId,recipe:'chemfuel-from-wood'}).ok).toBe(true);
-  const station=w.structures.find(s=>s.id===refineryId)!;station.bills![0]!.destination='drop';
-  const proposal=planCookingOrder(w,p,refineryId),order=proposal.order as CookingOrder;
-  expect(order?.cooking.ingredients).toHaveLength(7);
-  p.cooking=structuredClone(order.cooking);p.orders.active='cook';
-  return {w,p,c:p.cooking,station};
-}
 function equalValidation(w:World):string[]{
   const before=structuredClone(w),raw=validateCooking(w,w.schemaVersion,new Set());
   expect(validateCooking(w,w.schemaVersion,new Set(),true,true,createOwnedValidationGeometry(w))).toEqual(raw);
@@ -200,7 +183,7 @@ function equalValidation(w:World):string[]{
 }
 
 test('recipe errors, repeated staging portions, shelf output and live capacities equal RAW',()=>{
-  const {w,p,c,station}=preparedTask(),cell=c.ingredients[0]!.cell;
+  const {w,p,c,station}=preparedStagingTask(),cell=c.ingredients[0]!.cell;
   expect(equalValidation(w)).toEqual([]);
   c.ingredients[1]!.cell={...cell};c.ingredients[4]!.cell={...cell};
   expect(equalValidation(w)).toEqual([]);
@@ -230,7 +213,7 @@ test('recipe errors, repeated staging portions, shelf output and live capacities
   expect(equalValidation(w)).toContain('Invalid cooking output reservation.');
   // The existing advanced-component interruption fixture exercises the
   // componentWorkpiecePlaceFree fallback and its distinct distance-two reach.
-  const interrupted=preparedTask(),bench:Structure={id:interrupted.w.nextId++,kind:'fabrication-bench',x:16,z:8,
+  const interrupted=preparedStagingTask(),bench:Structure={id:interrupted.w.nextId++,kind:'fabrication-bench',x:16,z:8,
     orientation:0,footprint:'standard',material:'steel',bills:[]};
   const bill=newCookingBill(interrupted.w.nextId++,'make-advanced-component');bench.bills!.push(bill);interrupted.w.structures.push(bench);
   const spot=cookingSpot(bench),workCell={x:bench.x+1,z:bench.z};

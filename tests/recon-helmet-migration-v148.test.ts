@@ -1,17 +1,19 @@
-import { withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
 import {readFileSync} from 'node:fs';
 import {expect,test} from 'vitest';
 import {deserializeWorld,validateWorld} from '../src/sim/index.ts';
 import {newApparelState} from '../src/sim/apparel-rules.ts';
 import {newCookingBill} from '../src/sim/cooking-bills.ts';
 import {researchCost} from '../src/sim/research.ts';
+import {newBreakdownCalendar} from '../src/sim/breakdowns.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import type {World} from '../src/sim/types.ts';
 
 const historical=()=>JSON.parse(readFileSync('public/test-saves/v139/industrie-avancee.json','utf8')) as World;
 const declared144=():World=>{
-  const old=deserializeWorld(JSON.stringify(historical()));
-  (old as {schemaVersion:number}).schemaVersion=(withoutTelevisionRecreation(old),144);
+  const old=historical();
+  expect(old.schemaVersion).toBe(139);
+  // The actual 139→141→143 transitions change only the number. The next one adds this calendar.
+  Object.assign(old,{schemaVersion:144,breakdown:newBreakdownCalendar(old.seed,old.tick)});
   return old;
 };
 
@@ -24,7 +26,8 @@ test('V139 and valid V144 migration preserve ownership, policies, research, work
   expect(migrated.piles.some(p=>p.item==='recon-helmet'||p.item==='unfinished-recon-helmet')).toBe(false);
   expect(migrated.apparelPolicies?.every(p=>!p.allowedItems.includes('recon-helmet'))).toBe(true);
   const old=declared144(),resumed=deserializeWorld(JSON.stringify(old));
-  expect(resumed).toEqual(withMigratedTelevisionRecreation({...old,schemaVersion:SCHEMA_VERSION}));
+  expect(resumed).toEqual(deserializeWorld(JSON.stringify({...old,schemaVersion:148})));
+  expect(resumed).toEqual(migrated);
 });
 
 test('a V144 file rejects future research, item, policy, bill and unfinished work before migrating',()=>{
@@ -33,7 +36,7 @@ test('a V144 file rejects future research, item, policy, bill and unfinished wor
   expect(()=>deserializeWorld(JSON.stringify(research))).toThrow();
 
   const item=declared144();
-  item.piles.push({id:item.nextId++,kind:'apparel',item:'recon-helmet',quantity:1,owner:{type:'ground',x:12,z:12},apparel:newApparelState('recon-helmet')});
+  item.piles.push({id:item.nextId++,kind:'apparel',item:'recon-helmet',quantity:1,owner:{type:'ground',x:12,z:12},apparel:newApparelState('recon-helmet',undefined,148)});
   expect(()=>deserializeWorld(JSON.stringify(item))).toThrow();
 
   const policy=declared144();

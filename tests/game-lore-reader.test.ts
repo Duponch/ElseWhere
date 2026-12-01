@@ -90,9 +90,11 @@ describe('game lore reader',()=>{
   expect([...groups].sort()).toEqual(['descriptions/animaux','descriptions/batiments','descriptions/cultures','descriptions/objets','descriptions/plantes-sauvages',
    'factions/titres-de-chef','factions/types','histoires/adulte-base','histoires/enfance-base','lieux/milieux','personnes/roles','recits/scenarios','traits/traits']);
   expect(new Set(ids).size).toBe(ids.length);
-  // Adapted mappings (a goat that becomes an ibex) never lend the game's text: the ibex reads Core's Ibex.
-  expect(gameLoreTargets().find(target=>target.id==='descriptions/animaux/ibex')?.defName).toBe('Ibex');
-  expect(gameLoreTargets().some(target=>target.defName==='Goat')).toBe(false);
+  const animals=gameLoreTargets().filter(target=>target.id.startsWith('descriptions/animaux/'));
+  for(const [species,defName] of [['ibex','Ibex'],['goat','Goat'],['pig','Pig'],['thrumbo','Thrumbo']]){
+    expect(animals.find(target=>target.id===`descriptions/animaux/${species}`)?.defName).toBe(defName);
+    expect(animals.filter(target=>target.defName===defName).map(target=>target.id)).toEqual([`descriptions/animaux/${species}`]);
+  }
  });
 
  it('reads the same folder held in memory (Node tools), as readGameLore',()=>{

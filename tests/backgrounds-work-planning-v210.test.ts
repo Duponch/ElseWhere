@@ -125,8 +125,8 @@ test('forced general haul is revalidated before pickup and releases its source c
   addGroundMaterial(w,'wood',12,{x:p.x,z:p.z});const source=w.piles[0]!;
   expect(applyCommand(w,{type:'stockpile',x:20,z:16,enabled:true,capacity:75,priority:3,filters:{wood:true,food:false}}).ok).toBe(true);
   const proposal=planHaulOrder(w,p,{type:'pile',pileId:source.id});expect(proposal.task).toBeDefined();
-  expect(proposal.task!.quantity).toBe(10); // One real trip is capped at CARRY_CAPACITY; the source still owns twelve.
-  startHaulOrder(p,proposal.task!,proposal.path!);expect(reservedSource(w,source.id)).toBe(10);background(p,'researcher');
+  expect(proposal.task!.quantity).toBe(12);
+  startHaulOrder(p,proposal.task!,proposal.path!);expect(reservedSource(w,source.id)).toBe(12);background(p,'researcher');
   processHaul(w,p,()=>{throw new Error('No movement before provider refusal.');},()=>{});
   expect(p.haul).toBeNull();expect(p.orders.active).toBeNull();expect(reservedSource(w,source.id)).toBe(0);
   expect(source.quantity).toBe(12);expect(source.owner).toEqual({type:'ground',x:p.x,z:p.z});
@@ -147,7 +147,9 @@ test('forbidden cooking cannot acquire ingredients and an admitted waiting recip
   expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:w.jobs[0]!.id,queue:false}).ok).toBe(true);
   expect(applyCommand(w,{type:'order-cook',pawnId:p.id,structureId:station.id,queue:true}).ok).toBe(true);
   expect(reservedSource(w,source.id)).toBe(10);releaseWork(w,p);background(p,'merchant');
-  expect(planCookingOrder(w,p,station.id).reason).toContain('Incapacité');
+  expect(backgroundWorkRefusal(p,'cook')).toContain('Incapacité');
+  expect(planCookingOrder(w,p,station.id)).toMatchObject({reason:'Métier désactivé dans le tableau Travail.'});
+  expect(planCookingOrder(w,p,station.id).order).toBeUndefined();
   advanceOrders(w,p,()=>{throw new Error('No queued recipe search for an incapable cook.');},{remaining:8,pairs:32768});
   expect(p.orders.queue).toEqual([]);expect(p.cooking).toBeNull();expect(reservedSource(w,source.id)).toBe(0);expect(source.quantity).toBe(10);
 });

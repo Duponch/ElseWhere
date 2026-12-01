@@ -26,7 +26,7 @@ test('intrinsic profiles require their actual mechanical source and normal quali
   expect(()=>registerWorldProjectile(w,flight,'excellent',relations,w.rng,w.tick*10,'lancer-gun')).toThrow(/mechanical emission owner/);
   expect(w).toEqual(before);
   const shot=registerWorldProjectile(w,flight,'normal',relations,w.rng,w.tick*10,'lancer-gun');
-  expect(shot.flight.launcherKey).toBe(`mech:${m.id}`);expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
+  expect(shot.flight.launcherKey).toBe(`mech:${m.id}`);const errors=validateWorld(w);expect(errors,errors.join(' | ')).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
 });
 
 test('typed mechanical friends agree in full and batched captures and change real interception policy without aliasing human IDs',()=>{
@@ -42,7 +42,7 @@ test('typed mechanical friends agree in full and batched captures and change rea
   prepareRangedDecision(w,m);
   for(let i=0;i<30&&!w.projectiles?.length;i++)stepWorld(w);
   expect(w.projectiles![0]!.relations.friendlyTargetKeys).toEqual([`mech:${m.id}`,key].sort());
-  expect(w.projectiles![0]!.relations.friendlyPawnIds).toEqual([]);expect(validateWorld(w)).toEqual([]);
+  expect(w.projectiles![0]!.relations.friendlyPawnIds).toEqual([]);const errors=validateWorld(w);expect(errors,errors.join(' | ')).toEqual([]);
   expect(deserializeWorld(serializeWorld(w))).toEqual(w);
 });
 
@@ -73,5 +73,5 @@ test.each(['lancer','pikeman'] as const)('%s carcass traverses source, carried i
   expect({source,held,placed,replayed}).toEqual({source:true,held:true,placed:true,replayed:true});expect(work).toBeGreaterThanOrEqual(89);
   expect(w.mechSalvage).toEqual({completed:1,steel:15});expect(bill.target).toBe(0);
   expect(w.piles.some(p=>p.id===m.id)).toBe(false);expect(w.piles.filter(p=>p.item==='steel').reduce((n,p)=>n+p.quantity,0)).toBe(15);
-  expect(w.piles.some(p=>p.kind==='weapon'&&p.item.includes(kind))).toBe(false);expect(validateWorld(w)).toEqual([]);
+  expect(w.piles.some(p=>p.kind==='weapon'&&p.item.includes(kind))).toBe(false);const errors=validateWorld(w);expect(errors,errors.join(' | ')).toEqual([]);
 });

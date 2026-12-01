@@ -12,6 +12,10 @@ function projection(w:World){const shown=registeredMapPresentation(w);if(!shown|
 function localFormation(){
  const {world:w,foodId}=commercialCamp(16);stepWorld(w);
  expect(applyCommand(w,{type:'planet-adopt'}).ok).toBe(true);
+ const food=w.piles.find(p=>p.id===foodId)!.owner;
+ if(food.type!=='ground')throw Error('The original caravan supplies must be on the map.');
+ const cell={x:food.x,z:food.z};
+ expect(applyCommand(w,{type:'area',action:'home',from:cell,to:cell}).ok).toBe(true);
  const originMapId=actualPlanetOrigin(w),members=w.pawns.slice(0,2);
  expect(applyCommand(w,{type:'group-start',originMapId,memberIds:members.map(p=>p.id),destination:legacyPlanet(w).civilianTile,sources:[{pileId:foodId,quantity:4}]}).ok).toBe(true);
  expect(validateWorld(w)).toEqual([]);

@@ -1,10 +1,9 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import { SCHEMA_VERSION } from '../src/sim/types';
-import { withoutPawnSkills, withMigratedSkills } from './scenarios/legacy-skills';
 import { OCCUPANCY } from '../src/sim/occupancy';
 import { groundCapacity, storageCapacity } from '../src/sim/ground-placement';
 import { requiredMaterial } from '../src/sim/construction-materials';
-import { jobDuration } from '../src/sim/farming';
 import { queryArea } from '../src/sim/designation';
 import { pileSurfaces } from '../src/render/pile-surfaces';
 import { WORLD_SCALE } from '../src/world/scale';
@@ -12,10 +11,13 @@ import { expect, test } from 'vitest';
 import { createWorld, applyCommand, addGroundMaterial, refreshStock, stepWorld, serializeWorld, deserializeWorld, validateWorld } from '../src/sim/index';
 import { blockedCells, reachableCells, routeToCell } from '../src/sim/pathfinding';
 import { startTravel } from '../src/sim/movement';
+import { advanceWorldCore297 } from '../src/sim/engine';
 import { constructionObstruction, constructionObstructions, constructionSiteFree } from '../src/sim/construction-rules';
 import { constructionCandidates } from '../src/sim/construction-planner';
 import { rotAge } from '../src/sim/food-preservation';
 import type { World } from '../src/sim/types';
+
+const historicalConstruction=(name:string)=>JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/'+name+'.json.gz',import.meta.url))).toString());
 
 function camp(count=1) {
   const w=createWorld(42,32,32);expect(w.pawns.map(p=>p.moveCooldown),JSON.stringify(w.pawns)).toEqual([0,0,0]);w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.piles=[];w.jobs=[];w.structures=[];w.pawns=w.pawns.slice(0,count);
@@ -70,20 +72,35 @@ test('plant clearing respects a rotated footprint, saves mid-cut, and transport-
 });
 
 test('plans and frames remain traversable with calibrated edge delay, completion protects active corners, and V15 migration is strict',()=>{
-  const w=camp(2);expect(applyCommand(w,{type:'designate',kind:'wall',x:11,z:10}).ok).toBe(true);const job=w.jobs[0]!;
+  const w=camp(2),[builder,passer]=w.pawns;
+  Object.assign(passer!,{x:10,z:10});passer!.priorities.build=0;
+  expect(applyCommand(w,{type:'draft',pawnIds:[passer!.id],enabled:true}).ok).toBe(true);
+  expect(applyCommand(w,{type:'designate',kind:'wall',x:11,z:10}).ok).toBe(true);const job=w.jobs[0]!;
   addGroundMaterial(w,'wood',5,{x:7,z:10},'wood');until(w,()=>job.construction==='frame');
   const path=reachableCells(w,{x:10,z:10},blockedCells(w),new Set());expect(path.costs[331]).toBe(1467);expect(routeToCell(w,{x:11,z:10},path)).toEqual([{x:11,z:10}]);
   const entrant=camp();Object.assign(entrant.pawns[0]!,{x:10,z:10});entrant.jobs=[{...structuredClone(job),id:entrant.nextId++,reservedBy:null,status:'pending',progress:0,escrow:{wood:0,food:0}}];
-  startTravel(entrant,entrant.pawns[0]!,{x:11,z:10});expect(entrant.pawns[0]!.motion!.end-entrant.pawns[0]!.motion!.start).toBeCloseTo(3/.8+1.4,9);
+  expect(startTravel(entrant,entrant.pawns[0]!,{x:11,z:10})).toBe(true);
+  const invoice=entrant.pawns[0]!.motion!;
+  expect(invoice).toMatchObject({coreMove297:true,speedFactor:.8,terrainDelay:1.4});
+  expect(invoice.end-invoice.start).toBeCloseTo(6/(4.6*.8)+1.4,9);
   const mid=deserializeWorld(serializeWorld(entrant));expect(mid.pawns[0]!.motion!.terrainDelay).toBe(1.4);
-  const builder=w.pawns[0]!,passer=w.pawns[1]!;
-  for(const p of w.pawns){p.jobId=null;p.path=[];p.haul=null;p.state='idle';p.motion=null;p.moveCooldown=0;p.needCooldown=0;}
-  Object.assign(builder,{x:12,z:10,jobId:job.id,state:'working'});Object.assign(job,{progress:jobDuration(w,job)-1,reservedBy:builder.id,status:'active'});
-  Object.assign(passer,{x:10,z:10,priorities: {handle:0,clean:0,firefight:0,warden:0,basic:3,hunt:0,research:0, patient:0,bedrest:0,doctor:0,art:0,craft:2,mine:2,build:0,haul:0,gather:0,grow:0,cook:0}});startTravel(w,passer,{x:11,z:11});
-  expect(constructionSiteFree(w,job,builder.id)).toBe(false);stepWorld(w);expect(w.structures).toHaveLength(0);expect(validateWorld(w)).toEqual([]);
+  // Keep the control one physical tick ahead to locate the actual completion boundary.
+  const control=deserializeWorld(serializeWorld(w));
+  for(let i=0;i<2000&&!control.structures.length;i++){
+    advanceWorldCore297(control);
+    if(!control.structures.length)advanceWorldCore297(w);
+  }
+  expect(control.structures).toMatchObject([{kind:'wall',x:11,z:10}]);
+  expect(w.jobs).toContain(job);expect(job.frameWork301!.done).toBeGreaterThan(0);
+  expect(job.reservedBy).toBe(builder!.id);
+  expect(startTravel(w,passer!,{x:11,z:11})).toBe(true);
+  expect(constructionSiteFree(w,job,builder!.id)).toBe(false);stepWorld(w);expect(w.structures).toHaveLength(0);
+  const problems=validateWorld(w);expect(problems,problems.join('\n')).toEqual([]);
   until(w,()=>w.structures.length===1);expect(passer).toMatchObject({x:11,z:11});
-  const old=camp();applyCommand(old,{type:'designate',kind:'wall',x:12,z:10});const raw=JSON.parse(serializeWorld(old));(raw.schemaVersion=15,withoutPawnSkills(raw));for(const a of raw.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete raw.deconstructed;delete raw.packed;for(const pawn of raw.pawns)delete pawn.orders;raw.jobs.forEach((j:any)=>{delete j.construction;delete j.material;});
-  const loaded=deserializeWorld(JSON.stringify(raw));expect(loaded.jobs[0]!.construction).toBe('blueprint');expect(loaded.rng).toBe(old.rng);expect(loaded.pawns).toEqual(withMigratedSkills(old).pawns);
+  const raw=historicalConstruction('legacy-construction-plan-15');expect(raw.schemaVersion).toBe(15);
+  const loaded=deserializeWorld(JSON.stringify(raw)),next={...raw,schemaVersion:16,jobs:[{...raw.jobs[0],construction:'blueprint'}]};
+  expect(loaded.jobs[0]!.construction).toBe('blueprint');expect(loaded.rng).toBe(raw.rng);
+  expect(serializeWorld(loaded)).toBe(serializeWorld(deserializeWorld(JSON.stringify(next))));
   raw.pawns[0].x=12;raw.pawns[0].z=10;expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow(/version 15/);
   const invalid=JSON.parse(serializeWorld(loaded));invalid.jobs[0].construction='finished';expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow(/phase/);
   const rock=deserializeWorld(serializeWorld(loaded));rock.resources.push({id:rock.nextId++,kind:'rock',x:12,z:10,amount:1});
@@ -139,13 +156,14 @@ test('construction profiles preserve compatible stacks, clear incompatible ones,
 test('replacing storage with a blueprint releases active and queued deliveries atomically, preserves other zone cells, and migrates old furniture contents',()=>{
   for(const kind of ['wall','campfire','stool'] as const) {
     const w=camp(2),p=w.pawns[0]!;for(const q of w.pawns)q.priorities={handle:0,clean:0,firefight:0,warden:0,basic:3,hunt:0,research:0, patient:0,bedrest:0,doctor:0,art:0,craft:2,mine:2,build:0,haul:0,gather:0,grow:0,cook:0};p.priorities.haul=1;
-    addGroundMaterial(w,'food',30,{x:10,z:10},'rice');const pile=w.piles[0]!;
+    addGroundMaterial(w,'food',15,{x:10,z:10},'rice');
+    addGroundMaterial(w,'food',15,{x:10,z:11},'rice');
     expect(applyCommand(w,{type:'area',action:'stockpile',from:{x:15,z:10},to:{x:16,z:10}}).ok).toBe(true);
-    for(const queue of [false,true])expect(applyCommand(w,{type:'order-haul',pawnId:p.id,target:{type:'pile',pileId:pile.id},queue}).ok).toBe(true);
+    for(const [i,pile] of w.piles.entries())expect(applyCommand(w,{type:'order-haul',pawnId:p.id,target:{type:'pile',pileId:pile.id},queue:i>0}).ok).toBe(true);
     until(w,()=>p.haul?.phase==='deliver');const held=w.piles.find(p=>p.owner.type==='pawn')!,age=rotAge(held,w.tick),zones=structuredClone(w.stockpiles);
     const crowded=JSON.parse(serializeWorld(w)) as World;
     const occupied=new Set(crowded.piles.filter(p=>p.owner.type==='ground').map(p=>p.owner.type==='ground'?p.owner.z*crowded.width+p.owner.x:-1));
-    for(let i=0;i<crowded.width*crowded.height;i++)if(!occupied.has(i)){const reserved=i===15+10*crowded.width;crowded.piles.push({id:crowded.nextId++,kind:reserved?'food':'wood',item:reserved?'rice':'wood',quantity:reserved?55:75,owner:{type:'ground',x:i%crowded.width,z:Math.floor(i/crowded.width)},...(reserved?{rot:{progress:0,atTick:crowded.tick}}:{})});}
+    for(let i=0;i<crowded.width*crowded.height;i++)if(!occupied.has(i)){const reserved=i===15+10*crowded.width;crowded.piles.push({id:crowded.nextId++,kind:reserved?'food':'wood',item:reserved?'rice':'wood',quantity:reserved?45:75,owner:{type:'ground',x:i%crowded.width,z:Math.floor(i/crowded.width)},...(reserved?{rot:{progress:0,atTick:crowded.tick}}:{})});}
     refreshStock(crowded);const crowdedRaw=serializeWorld(crowded);
     if(kind!=='stool'){expect(applyCommand(crowded,{type:'designate',kind,x:15,z:10}).ok).toBe(false);expect(serializeWorld(crowded)).toBe(crowdedRaw);}
     const failed=serializeWorld(w);expect(applyCommand(w,{type:'designate',kind,x:-1,z:10}).ok).toBe(false);expect(serializeWorld(w)).toBe(failed);
@@ -155,17 +173,20 @@ test('replacing storage with a blueprint releases active and queued deliveries a
     expect(w.stock.food).toBe(30);expect(w.stockpiles.some(z=>z.x===16)).toBe(true);expect(w.stockpiles.some(z=>z.x===15)).toBe(kind!=='wall');
     expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   }
-  const legacy=camp();legacy.structures.push({id:legacy.nextId++,kind:'bed',x:12,z:10,orientation:1,footprint:'standard'});
-  addGroundMaterial(legacy,'food',10,{x:7,z:10},'rice');const id=legacy.piles[0]!.id;
-  legacy.piles[0]!.owner={type:'ground',x:13,z:10};const raw=JSON.parse(JSON.stringify(legacy));((raw.schemaVersion=20,withoutResearch(raw)),withoutPawnSkills(raw));for(const a of raw.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete raw.deconstructed;delete raw.packed;
-  const migrated=deserializeWorld(JSON.stringify(raw));expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.stock.food).toBe(10);expect(migrated.piles[0]!.id).toBe(id);expect(migrated.piles[0]!.rot).toEqual(legacy.piles[0]!.rot);
-  expect(migrated.piles[0]!.owner).not.toMatchObject({x:13,z:10});expect(migrated.pawns).toEqual(withMigratedSkills(legacy).pawns);expect(validateWorld(migrated)).toEqual([]);
+  const raw=historicalConstruction('legacy-construction-bed-20'),id=raw.piles[0].id;
+  expect(raw.schemaVersion).toBe(20);expect(raw.piles[0].owner).toEqual({type:'ground',x:13,z:10});
+  const migrated=deserializeWorld(JSON.stringify(raw));expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.stock.food).toBe(10);
+  expect(migrated.piles[0]).toMatchObject({id,item:raw.piles[0].item,quantity:10});
+  expect(migrated.piles[0]!.owner).not.toMatchObject({x:13,z:10});
+  const relocated=structuredClone(raw);relocated.schemaVersion=21;relocated.piles[0].owner=migrated.piles[0]!.owner;
+  expect(serializeWorld(migrated)).toBe(serializeWorld(deserializeWorld(JSON.stringify(relocated))));
+  expect(validateWorld(migrated)).toEqual([]);
   const full=structuredClone(raw);const used=new Set(full.piles.filter((p:any)=>p.owner.type==='ground').map((p:any)=>p.owner.z*full.width+p.owner.x));
   for(let i=0;i<full.width*full.height;i++)if(!used.has(i))full.piles.push({id:full.nextId++,kind:'wood',item:'wood',quantity:75,owner:{type:'ground',x:i%full.width,z:Math.floor(i/full.width)}});
   refreshStock(full);expect(()=>deserializeWorld(JSON.stringify(full))).toThrow(/No ground cell/);
   expect(groundCapacity(migrated,{x:13,z:10},'rice')).toBe(0);
   const invalid=JSON.parse(serializeWorld(migrated));invalid.stockpiles.push({id:invalid.nextId++,x:12,z:10,filters:{wood:true,food:true},priority:2,capacity:75});expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow();
-  const oldOverlap=JSON.parse(serializeWorld(migrated));(oldOverlap.schemaVersion=20,withoutPawnSkills(oldOverlap));for(const a of oldOverlap.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete oldOverlap.deconstructed;delete oldOverlap.packed;oldOverlap.structures[0].kind='stool';oldOverlap.stockpiles.push({id:oldOverlap.nextId++,x:12,z:10,filters:{wood:true,food:true},priority:2,capacity:75});expect(()=>deserializeWorld(JSON.stringify(oldOverlap))).toThrow(/version 20/);
+  const oldOverlap=structuredClone(raw);oldOverlap.structures[0].kind='stool';oldOverlap.stockpiles.push({id:oldOverlap.nextId++,x:12,z:10,filters:{wood:true,food:true},priority:2,capacity:75});expect(()=>deserializeWorld(JSON.stringify(oldOverlap))).toThrow(/version 20/);
   // Zone compatibility is symmetric: painting after a plan/building uses the
   // same footprint, while plants and compatible furniture remain paintable.
   const field=camp();field.pawns[0]!.priorities.build=0;
@@ -174,10 +195,10 @@ test('replacing storage with a blueprint releases active and queued deliveries a
   expect(applyCommand(field,{type:'designate',kind:'bed',x:12,z:10,orientation:1}).ok).toBe(true);
   expect(field.growingZones).toEqual([{...zone,cells:[334]}]);expect(validateWorld(field)).toEqual([]);
   expect(applyCommand(field,{type:'area',action:'growing',from:{x:12,z:10},to:{x:13,z:10}}).ok).toBe(false);
-  delete field.jobs[0]!.material; // Historical V20 blueprint retains its old recipe after migration.
-  const oldField=JSON.parse(serializeWorld(field));(oldField.schemaVersion=20,withoutPawnSkills(oldField));for(const a of oldField.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete oldField.deconstructed;delete oldField.packed;oldField.growingZones=[zone];
-  const newField=deserializeWorld(JSON.stringify(oldField));expect(newField).toEqual(withMigratedSkills(field));
-  (oldField.schemaVersion=21,withoutPawnSkills(oldField));for(const a of oldField.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete oldField.deconstructed;delete oldField.packed;expect(()=>deserializeWorld(JSON.stringify(oldField))).toThrow(/Growing zone overlaps/);
+  const oldField=historicalConstruction('legacy-construction-field-20');expect(oldField.growingZones[0].cells).toEqual([332,333,334]);
+  const newField=deserializeWorld(JSON.stringify(oldField)),clean={...oldField,schemaVersion:21,growingZones:[{...oldField.growingZones[0],cells:[334]}]};
+  expect(serializeWorld(newField)).toBe(serializeWorld(deserializeWorld(JSON.stringify(clean))));
+  expect(()=>deserializeWorld(JSON.stringify({...oldField,schemaVersion:21}))).toThrow(/Growing zone overlaps/);
   expect(applyCommand(field,{type:'cancel',x:12,z:10}).ok).toBe(true);expect(field.growingZones[0]!.cells).toEqual([334]);
   for(const kind of ['wall','bed','table','stool','campfire','horseshoes'] as const) {
     const f=camp();f.structures.push({id:f.nextId++,kind,x:12,z:10,orientation:1,footprint:'standard'});

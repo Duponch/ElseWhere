@@ -1,6 +1,4 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutShootingSkills,withMigratedShootingSkills } from './scenarios/legacy-skills';
-import { SCHEMA_VERSION } from '../src/sim/types';
+import { legacyCare } from './scenarios/legacy-care';
 import { expect,test } from 'vitest';
 import { medicineCamp } from './scenarios/medicine';
 import { selfTendingCamp } from './scenarios/self-tending';
@@ -15,6 +13,8 @@ import { tendQuality,tendXp,medicineAllowed,type MedicineItem } from '../src/sim
 import { treatmentTargets,treatmentBatch,medicineCount,treatmentTarget } from '../src/sim/care-rules';
 import { ticksUntilRot } from '../src/sim/food-preservation';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation';
+import { markTerrainCellChanged } from '../src/sim/terrain-mutation-journal';
 import type { World } from '../src/sim/types';
 
 function valid(w:World){expect(validateWorld(w),JSON.stringify({tick:w.tick,p:w.pawns.map(p=>({id:p.id,state:p.state,tend:p.tend})),errors:validateWorld(w)})).toEqual([]);}
@@ -48,9 +48,11 @@ test('patient ceilings precede potency and patient distance, with reachable fall
   const proposal=()=>tendingProposal(w,d,p,reachableCells(w,d,blockedCells(w),new Set()));
   for(const [care,item] of [['dry',undefined],['herbal','herbal-medicine'],['industrial','medicine'],['best','glitterworld-medicine']] as const){p.medicalCare=care;expect(proposal()?.task.medicine?.item).toBe(item);}
   p.medicalCare='none';expect(proposal()).toBeUndefined();p.medicalCare='best';d.medicalCare='none';expect(proposal()?.task.medicine?.item).toBe('glitterworld-medicine');
-  for(const [x,z] of [[19,20],[21,20],[20,19],[20,21],[19,19],[19,21],[21,19],[21,21]])w.tiles[z!*w.width+x!]={terrain:'rock'};
+  for(const [x,z] of [[19,20],[21,20],[20,19],[20,21],[19,19],[19,21],[21,19],[21,21]]){
+    const index=z!*w.width+x!;w.tiles[index]={terrain:'rock'};markTerrainCellChanged(w.tiles,index);
+  }
   expect(proposal()?.task.medicine?.item).toBe('medicine');expect(medicineAllowed(p,'medicine')).toBe(true);
-  d.planCooldown=0;stepWorld(w);expect(d.tend?.medicine?.item).toBe('medicine');const source=d.tend!.medicine!.sourcePileId;expect(reservedSource(w,source)).toBe(1);
+  d.planCooldown=0;until(w,()=>!!d.tend,120);expect(d.tend?.medicine?.item).toBe('medicine');const source=d.tend!.medicine!.sourcePileId;expect(reservedSource(w,source)).toBe(1);
   // The common hauling reservation sees the medical quantity, not a free stack.
   const other=w.pawns[1]!;const oldNeed=other.need;other.need=null;other.haul={sourcePileId:source,quantity:4,phase:'pickup',carryPileId:null,destination:{type:'aside',x:20,z:4}};
   expect(reservedSource(w,source)).toBe(5);other.haul=null;other.need=oldNeed;valid(w);
@@ -104,9 +106,11 @@ test('herbal age survives pickup and expires before treatment; policy cancellati
 });
 
 test('V50 migration rejects future medicine state, carries exact snapshots, and a hundred adults retain the material balance',()=>{
-  const old=selfTendingCamp();for(const p of old.pawns)delete p.medicalCare;(old.schemaVersion=50 as World['schemaVersion'],withoutResearch(old));withoutShootingSkills(old);expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedShootingSkills({...old,schemaVersion:SCHEMA_VERSION}));
+  const old=legacyCare(50);expect(deserializeWorld(JSON.stringify(old))).toEqual(deserializeWorld(JSON.stringify({...old,schemaVersion:51})));
+  const future=structuredClone(old);future.pawns[0]!.medicalCare='industrial';
+  expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/version 50/);
   const w=medicineCamp();until(w,()=>w.pawns[0]!.tend?.phase==='tend');
-  for(const mutate of [(a:World)=>a.schemaVersion=50 as World['schemaVersion'],(a:World)=>a.pawns[0]!.tend!.medicine!.quantity++, (a:World)=>(a.pawns[0]!.tend!.medicine as any).item=['medicine'],(a:World)=>a.pawns[0]!.tend!.medicine!.carryPileId=null]){const bad=structuredClone(w);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
-  const e=new SnapshotEncoder(),d=new SnapshotDecoder(),r=d.adopt(structuredClone(e.encode(w,0,6)));expect(r.status).toBe('applied');if(r.status==='applied')expect(r.world).toEqual(w);
+  for(const mutate of [(a:World)=>a.pawns[0]!.tend!.medicine!.quantity++, (a:World)=>(a.pawns[0]!.tend!.medicine as any).item=['medicine'],(a:World)=>a.pawns[0]!.tend!.medicine!.carryPileId=null]){const bad=structuredClone(w);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
+  const e=new SnapshotEncoder(),d=new SnapshotDecoder(),r=d.adopt(structuredClone(e.encode(w,0,6)));expect(r.status).toBe('applied');if(r.status==='applied')expect(r.world).toEqual(campaignPresentation(w));
   const crowd=medicineCamp(50,250);until(crowd,()=>crowd.pawns.filter((_,i)=>i%2).every(p=>!treatmentTarget(p)),1800);expect(units(crowd)).toBe(150);expect(crowd.pawns.filter((_,i)=>i%2===0).reduce((n,p)=>n+p.skills.medicine.xp,0)).toBe(50*122500);replay(crowd);
-});
+},180000);

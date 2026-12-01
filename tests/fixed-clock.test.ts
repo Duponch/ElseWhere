@@ -42,11 +42,13 @@ test('human, cargo, selection and animal poses retain their edge through the sha
   expect(meshes.filter(mesh=>mesh.geometry.hasAttribute('aTransferCargo'))).toHaveLength(1);
   const position=(geometry:THREE.BufferGeometry,clock:number):number=>{
     const from=geometry.getAttribute('aFrom'),to=geometry.getAttribute('aTo'),times=geometry.getAttribute('aTravel');
-    const alpha=(clock-times.getX(0))/(times.getY(0)-times.getX(0));
+    const alpha=times.getY(0)>times.getX(0)?(clock-times.getX(0))/(times.getY(0)-times.getX(0)):1;
     return from.getX(0)+(to.getX(0)-from.getX(0))*alpha;
   };
   for(const tick of [1023.5,1023.75,1024,1024.25,1024.5]) {
-    timeline.tick=tick;people.updateTravel(world,timeline);wildlife.update(world,timeline);
+    // At ×6 the physical pose goes directly to the confirmed root. The
+    // attached meshes share its rigid endpoints after spring evaluation.
+    timeline.tick=tick;people.updateTravel(world,timeline,1/60,6);wildlife.update(world,timeline,false,undefined,undefined,1/60,6);
     expect(people.travelTime.value).toBe(wildlife.travelTime.value);
     for(const mesh of attached) {
       expect(mesh.geometry.getAttribute('aTravel')).toBe(meshes[0]!.geometry.getAttribute('aTravel'));
@@ -57,9 +59,9 @@ test('human, cargo, selection and animal poses retain their edge through the sha
   // Same Core instant on both rigs, on either side of a 1024-local-tick rebase.
   const strike={targetId:world.pawns[1]!.id,atCore:10239,untilCore:10359,tool:'head' as const,outcome:'miss' as const};
   delete pawn.motion;delete animal.motion;pawn.state=animal.state='idle';pawn.melee={order:null,strike};animal.strike={...strike};
-  timeline.tracks.clear();people.update(world,1,false);
+  timeline.tracks.clear();people.update(world,1,true);
   for(const tick of [1023.9,1024,1024.25]) {
-    timeline.tick=tick;people.updateTravel(world,timeline);wildlife.update(world,timeline);
+    timeline.tick=tick;people.updateTravel(world,timeline,1/60,6);wildlife.update(world,timeline,false,undefined,undefined,1/60,6);
     const humanAt=meshes[0]!.geometry.getAttribute('aMotion').getW(0),animalAt=(wildlife.mesh.children[0] as THREE.Mesh).geometry.getAttribute('aAnimal').getW(0);
     // Both uniforms/attributes reach the GPU as float32. Within the 1024-tick
     // window (~171 s), one ULP is at most 2^-16 seconds, not an arbitrary 5 µs.

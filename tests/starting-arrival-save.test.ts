@@ -1,4 +1,6 @@
 import {expect,test} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {createScenarioWorld} from '../src/sim/new-game.ts';
 import {createStartingCandidateRoster,startingPartyFromRoster} from '../src/sim/starting-candidates.ts';
 import {generateStartingWorld,resolveStartingSite,startingSiteChoices} from '../src/sim/starting-world.ts';
@@ -12,6 +14,7 @@ import {validStartingArrivalShape,validateStartingArrivalOwners} from '../src/si
 import {validSiteClimate} from '../src/sim/site-climate-save.ts';
 import type {StartingArrivalPending} from '../src/sim/starting-arrival-state.ts';
 import type {World} from '../src/sim/types.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 
 const choice={version:1 as const,seed:333,tile:startingSiteChoices(generateStartingWorld(333))[0]!};
 const site=resolveStartingSite(choice),party=startingPartyFromRoster(335,createStartingCandidateRoster(335));
@@ -26,7 +29,7 @@ test('pending owners, frozen clinic and selected relationships survive an exact 
   w.relationships={links:[{kind:'lover',aId:Math.min(ids[0]!,ids[1]!),bId:Math.max(ids[0]!,ids[1]!),recordedAt:0}]};
   for(const target of [0,14,15,26,27,28]){
     stepWorld(w,target-w.tick);
-    expect(validateWorld(w)).toEqual([]);
+    const errors=validateWorld(w);expect(errors,`tick ${target} : ${errors.join('; ')}`).toEqual([]);
     const saved=serializeWorld(w),restored=deserializeWorld(saved);
     expect(restored).toEqual(w);expect(hashWorld(restored)).toBe(hashWorld(w));
     expect(restored.rng).toBe(w.rng);expect(serializeWorld(restored)).toBe(saved);
@@ -102,10 +105,12 @@ test('opened receipt owns no records and cannot contain capsules, early ticks or
 });
 
 test('version 230 migrates strictly and neutrally; revision9 climate stays valid without invented arrival',()=>{
-  const w=prepared();stepWorld(w,27);delete w.startingArrival;w.scenario!.revision=9;
-  const old={...w,schemaVersion:230},before=structuredClone(old),restored=deserializeWorld(JSON.stringify(old));
-  expect(restored).toEqual({...before,schemaVersion:231});expect(restored.startingArrival).toBeUndefined();
-  expect(validSiteClimate(old.climate,230,old as unknown as World)).toBe(true);
+  // Before capsules, the actual schema 230 engine started these people on the map.
+  const bytes=readFileSync(new URL('./fixtures/legacy-starting-climate-230.json.gz',import.meta.url));
+  const raw=gunzipSync(bytes).toString('utf8'),old:World=JSON.parse(raw),restored=deserializeWorld(raw);
+  expect(old.schemaVersion).toBe(230);expect(old.scenario?.revision).toBe(9);
+  expect(restored).toEqual(numberOnlyWorld(JSON.parse(raw)));expect(restored.startingArrival).toBeUndefined();
+  expect(validSiteClimate(old.climate,230,old)).toBe(true);
   expect(()=>deserializeWorld(JSON.stringify({...old,rng:0}))).toThrow();
   const pending=prepared();
   for(const version of [1,229,230])expect(()=>deserializeWorld(JSON.stringify({...pending,schemaVersion:version}))).toThrow();

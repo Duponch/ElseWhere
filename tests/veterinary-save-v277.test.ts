@@ -1,24 +1,17 @@
 import {expect,test} from 'vitest';
-import {domesticColony} from './scenarios/domestic-colony.ts';
+import {declaredAnimalClinicPatient,historicalAnimalClinic} from './scenarios/animal-clinic-save.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {validVeterinaryCareTransport,validateDomesticAnimals} from '../src/sim/domestic-save.ts';
 import {veterinaryCareSpeciesAllowed} from '../src/sim/veterinary-rules.ts';
-import {createMedicalRecord,addResolvedInjury} from '../src/sim/injury-state.ts';
 import {addMaterial,refreshStock,reservedSource} from '../src/sim/materials.ts';
-import {enableBiomeWildlife} from '../src/sim/wildlife.ts';
-import {adultAgeTicks} from '../src/sim/animal-life.ts';
 import {medicineClaims} from '../src/sim/medicine-logistics.ts';
 import type {AnimalSpeciesId} from '../src/sim/animal-species.ts';
-import {SCHEMA_VERSION,type Pawn,type World} from '../src/sim/types.ts';
+import type {Pawn,World} from '../src/sim/types.ts';
 
 function care(species:AnimalSpeciesId='deer',phase:'pickup'|'approach'|'treat'='pickup'){
-  const w=domesticColony(),a=w.wildlife!.animals[1]!,doctor=w.pawns[0]!;
-  delete w.wildlife;enableBiomeWildlife(w,'temperate-forest');w.wildlife!.animals=[a];
-  a.species=species;a.sex='male';a.ageTicks=adultAgeTicks(species);a.state='sleeping';a.path=[];
-  a.health={...createMedicalRecord(w.tick),body:species};
-  addResolvedInjury(a.health,'left-front-leg','cut',900,()=>.999999);
-  a.domestic={since:w.tick,care:'industrial',tameness:5,nextDecay:w.tick+45000,...(species==='muffalo'?{productFullness:0}:{})};
+  const {w,a,doctor}=declaredAnimalClinicPatient(species,'industrial');
   w.piles=[];addMaterial(w,'medicine',3,{type:'ground',x:10,z:11},'medicine');refreshStock(w);
   const pile=w.piles[0]!;doctor.x=10;doctor.z=12;doctor.path=[];doctor.state=phase==='treat'?'working':'moving';
   doctor.animalCare={animalId:a.id,spot:{x:10,z:12},phase,progress:0,...(phase==='treat'?{duration:60}:{}),
@@ -27,17 +20,10 @@ function care(species:AnimalSpeciesId='deer',phase:'pickup'|'approach'|'treat'='
   return {w,a,doctor,pile};
 }
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
-function historical211(w:World):World {
-  w.schemaVersion=211 as World['schemaVersion'];
-  // V217 paste and V316 kibble are prospective permissions, absent in211.
-  for(const policy of w.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='nutrient-paste-meal'&&item!=='kibble');
-  for(const cell of w.stockpiles)delete cell.zoneId;
-  return w;
-}
 
 test.each(['hare','deer','gazelle','muffalo','dromedary'] as const)('%s care keeps its real anatomy, dose and identity through save and Decoder',species=>{
-  const {w,a,doctor}=care(species);
-  expect(validateWorld(w)).toEqual([]);expect(validVeterinaryCareTransport(w,212)).toBe(true);
+  const {w,a,doctor}=care(species),errors=validateWorld(w);
+  expect(errors,errors.join(' ')).toEqual([]);expect(validVeterinaryCareTransport(w,212)).toBe(true);
   expect(deserializeWorld(serializeWorld(w))).toEqual(w);const view=checkpoint(w);
   expect(view.status).toBe('applied');if(view.status!=='applied')throw Error('Missing snapshot');
   expect(view.world.wildlife!.animals[0]!.health!.body).toBe(species);
@@ -45,15 +31,14 @@ test.each(['hare','deer','gazelle','muffalo','dromedary'] as const)('%s care kee
 });
 
 test('211 migration is neutral and preserves historical hare intent and private RNG',()=>{
-  const w=historical211(care('hare').w),before=structuredClone(w),expected=structuredClone(w);
-  // Intermediate217 extends only these untouched initial diets; no medicine,
-  // animal, task or random stream is changed by the veterinary migration.
-  expected.schemaVersion=SCHEMA_VERSION;
-  for(const policy of expected.foodPolicies.slice(0,3))policy.allowed.push('nutrient-paste-meal');
+  const {w,doctor}=historicalAnimalClinic(211,'hare'),before=JSON.stringify(w);
   expect(validVeterinaryCareTransport(w,211)).toBe(true);
-  expect(deserializeWorld(JSON.stringify(w))).toEqual(expected);expect(w).toEqual(before);
+  const loaded=deserializeWorld(before);expect(loaded).toEqual(numberOnlyWorld(JSON.parse(before)));expect(JSON.stringify(w)).toBe(before);
+  expect(loaded.pawns[0]!.animalCare).toEqual(doctor.animalCare);expect(loaded.rng).toBe(w.rng);
   for(const species of ['deer','gazelle','muffalo','dromedary'] as const){
-    const v=historical211(care(species).w);
+    const {w:v,a,doctor:healer,pile}=historicalAnimalClinic(211,species);
+    expect(deserializeWorld(JSON.stringify(v)).pawns[0]!.animalCare).toBeUndefined();
+    healer.state='moving';healer.animalCare={...doctor.animalCare!,animalId:a.id,medicine:{...doctor.animalCare!.medicine!,sourcePileId:pile.id}};
     expect(validVeterinaryCareTransport(v,211)).toBe(false);expect(checkpoint(v).status).toBe('resync');expect(()=>deserializeWorld(JSON.stringify(v))).toThrow();
   }
 });
