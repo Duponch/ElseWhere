@@ -116,6 +116,7 @@ export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=isUltratech
   if(p.item==='dye'||p.item==='ambrosia')return version>=382?50:0;
   if(p.item==='reinforced-barrel')return version>=404&&p.kind==='component'?75:0;
   if(isUltratechArtifact411(p.item))return version>=411&&p.kind==='artifact'?ULTRATECH_ARTIFACTS_411[p.item].hitPoints:0;
+  if(p.item==='skull')return version>=416&&p.kind==='artifact'?100:0;
   if(isPsychicPulser405(p.item))return version>=405&&p.kind==='artifact'?80:0;
   if(isSpecializedShell404(p.item))return version>=404&&p.kind==='shell'?60:0;
   if(isShellItem357(p.item))return isIedSchema357(version)&&p.kind==='shell'?SHELL_FACTS_357.maxHitPoints:0;  // Schema 358: Core DevilstrandCloth MaxHitPoints 100.

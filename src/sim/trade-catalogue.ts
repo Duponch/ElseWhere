@@ -102,6 +102,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
     const def=UTILITY_APPAREL_416[item];
     return [item,gear(def.value,def.hp,true,false)];
   })),
+  skull:value(5),
   'shield-belt':gear(389.4,100,true),
   'psychic-foil-helmet':gear(250,80,false),
   'marine-armor':gear(2036,340,false),'marine-helmet':gear(635.6,150,false),

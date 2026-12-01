@@ -111,6 +111,7 @@ export function rwsItemCondition(ctx:ImportContext,t:RwsThing,item:ItemId):{cond
   if(damage>0)condition.damage=damage;
   if(t.hp>hp)adaptations.push('Points de vie limités au maximum de cet objet dans Elsewhere.');
  }
+ if(item==='skull'&&listItems(t.node,'sources').length)adaptations.push('Les noms d’origine du crâne restent hors modèle.');
  return {condition,adaptations};
 }
 

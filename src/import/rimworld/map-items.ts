@@ -40,7 +40,7 @@ const items:Record<string,Item>={
  MechSerumHealer:i('healer-mech-serum'),MechSerumResurrector:ix('Sérum de résurrection : absent.'),
  TechprofSubpersonaCore:i('techprof-subpersona-core'),
  ActiveDropPodMechanoid:ix('Capsule mécanoïde active : propriétaire de livraison non représenté.'),
- Skull:ix('Crâne humain conservé : objet absent.'),TornadoGenerator:ix('Générateur de tornade : absent.'),
+ Skull:i('skull'),TornadoGenerator:ix('Générateur de tornade : absent.'),
  OrbitalTargeterBombardment:ix('Artefact de ciblage orbital : absent.'),OrbitalTargeterPowerBeam:ix('Artefact de ciblage orbital : absent.'),
  ArchotechArm:i('archotech-arm'),ArchotechEye:i('archotech-eye'),ArchotechLeg:i('archotech-leg'),
  BionicJaw:i('bionic-jaw'),BionicTongue:i('bionic-tongue'),DeathAcidifier:ix('Implant de désintégration à la mort : absent.'),

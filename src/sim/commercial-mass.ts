@@ -88,6 +88,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(item.endsWith('-cloth-mask')&&version<394)return undefined;
   if(item.endsWith('-tuque')&&version<245)return undefined;
   if(item==='psychic-foil-helmet')return version>=408?1000:undefined;
+  if(item==='skull')return version>=416?1500:undefined;
   if(isUtilityApparel416(item))return version>=416?UTILITY_APPAREL_416[item].mass:undefined;
   if(item==='shield-belt')return version>=396?3000:undefined;
   const fixed=FIXED[item];if(fixed!==undefined)return fixed;

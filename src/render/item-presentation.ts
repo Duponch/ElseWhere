@@ -5,7 +5,7 @@ import {isBreachAxe402,breachAxeMaterial402} from '../sim/breach-axe-402';
 import {isCoreDrug395} from '../sim/core-drugs-395';
 import {eggSpeciesForItem256} from '../sim/animal-egg-content-v256';
 import {ANIMAL_MEAT_ITEMS_256} from '../sim/animal-items-v256';
-import {treeCargoKind,treeVisualParts,type TreeVisualTraits} from './tree-presentation';
+import {TREE_CARGO_START,TREE_CARGO_LIMIT,treeCargoKind,treeVisualParts,type TreeVisualTraits} from './tree-presentation';
 import {ITEM_DEFINITIONS,type ItemId} from '../sim/items';
 import {blockParts} from './block-presentation';
 import {chunkParts} from './chunk-presentation';
@@ -15,8 +15,7 @@ import type {Placement} from './primitives';
 
 /** Schema 353: a carried cowboy or bowler hat (or its workpiece) shows the
  * cloth tuque's cargo model; on the ground it keeps its own shape and colour.
- * The resident cargo geometry gains no vertex and every older item keeps its
- * cargo kind (new kinds would also reach the tree cargo kinds at 600). */
+ * Sharing the template avoids allocating additional resident vertices. */
 const MARINE_CARGO:Readonly<Partial<Record<ItemId,ItemId>>>=Object.freeze({
  'shield-belt':'flak-vest','unfinished-shield-belt':'flak-vest',
  'marine-armor':'recon-armor','marine-helmet':'recon-helmet',
@@ -58,7 +57,10 @@ export const EXACT_CARGO_GROUPS_383:readonly (readonly ItemId[])[]=Object.freeze
 ] as const);
 const allCargoItems=Object.keys(ITEM_DEFINITIONS) as ItemId[];
 const historicalVisualIds=allCargoItems.filter(id=>!id.endsWith('-corpse')&&(sharedHatCargo353(id)??id)===id).sort();
-const historicalKinds=new Map(historicalVisualIds.map((item,ordinal)=>[item,200+ordinal] as const));
+const historicalKinds=new Map(historicalVisualIds.map((item,ordinal)=>{
+  const kind=200+ordinal;
+  return [item,kind<TREE_CARGO_START?kind:kind+TREE_CARGO_LIMIT-TREE_CARGO_START] as const;
+}));
 const exactCargoAliases=new Map<ItemId,ItemId>();for(const group of EXACT_CARGO_GROUPS_383)for(const item of group.slice(1))exactCargoAliases.set(item,group[0]!);
 /** Explicit visual order, independent of save IDs and insertion order. */
 export const ITEM_VISUAL_IDS:readonly ItemId[]=Object.freeze(historicalVisualIds.filter(id=>!exactCargoAliases.has(id)));
@@ -267,6 +269,11 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
   }else if(item==='chemfuel'){
     box(0,.16,0,.30,.30,.28);box(.07,.33,-.07,.08,.07,.09,0x687c60);
     for(const x of [-.10,.02])box(x,.35,.03,.035,.08,.045,0x596e5b);box(-.04,.40,.03,.15,.025,.045,0x596e5b);
+  }else if(item==='skull'){
+    box(0,.154,-.025,.24,.20,.25,color);
+    box(0,.072,.077,.18,.11,.14,0xe7dcbf);
+    for(const x of [-.060,.060])box(x,.142,.112,.061,.041,.013,0x6a6255);
+    box(0,.064,.148,.108,.015,.013,0x9b8b73);
   }else if(definition.kind==='neurotrainer'||definition.kind==='artifact'){
     box(0,.05,0,.36,.095,.25,0x556d6c);
     box(0,.107,0,.32,.024,.21);

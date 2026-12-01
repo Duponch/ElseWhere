@@ -3,15 +3,18 @@ import type {Placement} from './primitives';
 
 export type TreeVisualTraits=Readonly<Pick<Resource,'species'|'growth'>> & {readonly blight?:boolean|Resource['blight']};
 const SPECIES=[undefined,'oak','pine','birch','poplar','drago'] as const;
+const TREE_CARGO_PER_PHASE=SPECIES.length*5;
+export const TREE_CARGO_START=600;
+export const TREE_CARGO_LIMIT=TREE_CARGO_START+2*TREE_CARGO_PER_PHASE;
 const colors={oak:0x57754d,pine:0x47684c,birch:0x8fa467,poplar:0x849752,drago:0x728966};
 export const treeGrowthStep=(tree:TreeVisualTraits|undefined):number=>!tree?.species?4:Math.ceil(Math.max(0,Math.min(1,tree.growth??1))*4);
 const speciesIndex=(tree:TreeVisualTraits|undefined)=>Math.max(0,SPECIES.findIndex(s=>s===tree?.species));
 /** Presentation IDs only; no resource/wrapper identity or gameplay kind. */
-export const treeCargoKind=(tree?:TreeVisualTraits):number=>600+speciesIndex(tree)*5+treeGrowthStep(tree)+(tree?.blight?30:0);
+export const treeCargoKind=(tree?:TreeVisualTraits):number=>TREE_CARGO_START+speciesIndex(tree)*5+treeGrowthStep(tree)+(tree?.blight?TREE_CARGO_PER_PHASE:0);
 export const TREE_CARGO_MODELS=Object.freeze([false,true].flatMap(blight=>SPECIES.flatMap((species,index)=>
   Array.from({length:index===0?1:5},(_,ordinal)=>{
     const step=index===0?4:ordinal,traits=Object.freeze({species,growth:step/4,...blight?{blight:true}:{}} as TreeVisualTraits);
-    return Object.freeze({kind:600+index*5+step+(blight?30:0),traits});
+    return Object.freeze({kind:TREE_CARGO_START+index*5+step+(blight?TREE_CARGO_PER_PHASE:0),traits});
   }))));
 
 /** Same species proportions and four growth steps as the resident forest.

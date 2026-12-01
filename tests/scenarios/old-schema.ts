@@ -73,7 +73,7 @@ function strip(value:unknown,version:number):void {
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
   if(version<416){
-    const future=(item:unknown)=>isUtilityApparel416(item)||isPackWorkpiece416(item);
+    const future=(item:unknown)=>item==='skull'||isUtilityApparel416(item)||isPackWorkpiece416(item);
     delete o.charges416;delete o.psychicShockUntil416;delete o.smokepopBelt;
     if(o.project==='smokepop-belt')o.project=null;
     if(o.utilityApparelJob416){delete o.utilityApparelJob416;o.path=[];o.state='idle';}
