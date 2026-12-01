@@ -10,6 +10,7 @@ import { newApparelState,type ApparelItem } from './apparel-rules.ts';
 import { newWeaponState,type WeaponItem } from './equipment-rules.ts';
 import { validSchedule } from './schedule.ts';
 import { RECREATION_KINDS } from './recreation-rules.ts';
+import { isTraitLinks362,wimpRecordMatches362 } from './trait-links-362.ts';
 import type { ColonyOptimism392 } from './colony-optimism-392.ts';
 import type { NumericMembershipSink } from './numeric-membership.ts';
 import type { World } from './types.ts';
@@ -101,11 +102,13 @@ function freshPawn(p:Record<string,unknown>,world:World,version:number):boolean 
   const tolerance=joy.tolerance,bored=joy.bored;
   if(!keys(tolerance,RECREATION_KINDS)||!keys(bored,RECREATION_KINDS)
     ||RECREATION_KINDS.some(k=>tolerance[k]!==0||bored[k]!==false))return false;
+  const supportsWimp=isTraitLinks362(version);
   if(p.health!==undefined){
     const h=p.health;
-    if(!object(h)||Object.keys(h).some(k=>!['tick','nextInjuryId','injuries','missing','bloodLoss','ageAilments'].includes(k))
+    if(!object(h)||Object.keys(h).some(k=>!['tick','nextInjuryId','injuries','missing','bloodLoss','ageAilments'].includes(k)&&!(k==='wimp362'&&supportsWimp))
       ||h.tick!==0||h.nextInjuryId!==1||h.bloodLoss!==0||!empty(h.injuries)||!empty(h.missing))return false;
   }
+  if(supportsWimp&&!wimpRecordMatches362(p))return false;
   // The personal tick, not world.tick, validates skills, initial ailments and
   // memory clocks. No temporary Pawn is inserted in a map population.
   if(validatePawnRecordShape(p,world,version,0).length!==0)return false;
