@@ -9,7 +9,8 @@ import {ORIGAMI_HUMAN_BIND} from '../src/render/origami/human-geometry';
 
 function origamiPawn():THREE.InstancedBufferGeometry {
   const context=new GraphicsStyleContext();context.preferences.style='origami';
-  return withGraphicsStyle(context,()=>pawnGeometry(true,true,true,true));
+  try{return withGraphicsStyle(context,()=>pawnGeometry(true,true,true,true));}
+  finally{context.dispose();}
 }
 
 describe('Origami animals retain the resident simulation-facing rig',()=>{
@@ -82,6 +83,8 @@ describe('Origami pawn geometry preserves appearance and tool attachment',()=>{
       let count=0;for(let i=0;i<dye.count;i++)if(dye.getX(i)===tag){count++;expect(bone.getX(i)).toBe(3);expect(pivot.getX(i)).toBeCloseTo(ORIGAMI_HUMAN_BIND.shoulderX);expect(pivot.getY(i)).toBeCloseTo(ORIGAMI_HUMAN_BIND.shoulderY);}
       expect(count).toBeGreaterThan(0);
     }
-    plain.dispose();folded.userData.origamiLines.dispose();folded.userData.origamiWear.dispose();folded.dispose();
+    expect(folded.userData.origamiWear).toBeUndefined();
+    expect(folded.userData.origamiLines).toBeUndefined();
+    plain.dispose();folded.dispose();
   });
 });
