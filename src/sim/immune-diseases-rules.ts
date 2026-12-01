@@ -1,5 +1,5 @@
 import { immunityGainSpeed } from './infection-rules.ts';
-import { IMMUNE_DISEASE_KINDS,type ImmuneDiseaseKind,type ImmuneDiseaseState } from './immune-diseases-types.ts';
+import { IMMUNE_DISEASE_KINDS,isAnimalImmuneDisease420,type ImmuneDiseaseKind,type ImmuneDiseaseState } from './immune-diseases-types.ts';
 import type { MedicalContext,MedicalRecord } from './injury-types.ts';
 
 export const IMMUNE_DISEASE_UNIT=1_000_000_000;
@@ -10,11 +10,14 @@ export const IMMUNE_DISEASE_TEND_OVERLAP_CORE=7_500;
 export const IMMUNE_DISEASE_DEFINITIONS=Object.freeze({
   malaria:Object.freeze({severityPerDay:.3702,severityPerDayImmune:-.7297,immunityPerDay:.3145,immunityPerDayNotSick:-.03,tendedPerDay:.232,lifeThreateningAt:910_000_000}),
   plague:Object.freeze({severityPerDay:.666,severityPerDayImmune:-.333,immunityPerDay:.5224,immunityPerDayNotSick:-.02,tendedPerDay:.3628,lifeThreateningAt:900_000_000}),
+  // Core InfectionBase variants keep their independent ImmunityRecords.
+  'animal-flu':Object.freeze({severityPerDay:.2488,severityPerDayImmune:-.4947,immunityPerDay:.2614,immunityPerDayNotSick:-.06,tendedPerDay:.1105,lifeThreateningAt:833_000_000}),
+  'animal-plague':Object.freeze({severityPerDay:.666,severityPerDayImmune:-.333,immunityPerDay:.6092,immunityPerDayNotSick:-.02,tendedPerDay:.4254,lifeThreateningAt:900_000_000}),
   // Core SleepingSickness: slow, long tends (32 h + 3 h overlap).
   'sleeping-sickness':Object.freeze({severityPerDay:.12,severityPerDayImmune:-.176,immunityPerDay:.1,immunityPerDayNotSick:-.02,tendedPerDay:.07,lifeThreateningAt:875_000_000}),
 });
 /** Core TendTicksFull per disease: (base + 3 h overlap) x 2500. */
-export const immuneDiseaseTendCore=(kind:ImmuneDiseaseKind):number=>kind==='sleeping-sickness'?87_500:IMMUNE_DISEASE_TEND_DURATION_CORE;
+export const immuneDiseaseTendCore=(kind:ImmuneDiseaseKind):number=>isAnimalImmuneDisease420(kind)?127_500:kind==='sleeping-sickness'?87_500:IMMUNE_DISEASE_TEND_DURATION_CORE;
 export interface ImmuneDiseaseModifiers {
   pain:number;consciousnessOffset:number;consciousnessMax:number;
   manipulationOffset:number;breathingOffset:number;bloodFiltrationOffset:number;
@@ -22,6 +25,7 @@ export interface ImmuneDiseaseModifiers {
 const NONE:ImmuneDiseaseModifiers=Object.freeze({pain:0,consciousnessOffset:0,consciousnessMax:Infinity,manipulationOffset:0,breathingOffset:0,bloodFiltrationOffset:0});
 export function immuneDiseaseStage(kind:ImmuneDiseaseKind,severity:number):'none'|'minor'|'major'|'extreme'|'critical' {
   if(severity<=0)return 'none';
+  if(kind==='animal-flu')return severity>=833_000_000?'extreme':severity>=666_000_000?'major':'minor';
   if(kind==='sleeping-sickness')return severity>=875_000_000?'critical':severity>=625_000_000?'extreme':severity>=437_500_000?'major':'minor';
   return kind==='malaria'?(severity>=910_000_000?'critical':severity>=780_000_000?'major':'minor'):
     severity>=900_000_000?'critical':severity>=800_000_000?'extreme':severity>=600_000_000?'major':'minor';
@@ -32,7 +36,11 @@ export function immuneDiseaseModifiers(record:MedicalRecord):ImmuneDiseaseModifi
   let pain=0,consciousnessOffset=0,consciousnessMax=Infinity,manipulationOffset=0,breathingOffset=0,bloodFiltrationOffset=0;
   for(const kind of IMMUNE_DISEASE_KINDS){
     const stage=immuneDiseaseStage(kind,record.immuneDiseases[kind]?.severity??0);if(stage==='none')continue;
-    if(kind==='sleeping-sickness'){
+    if(kind==='animal-flu'){
+      if(stage==='extreme'){pain+=.05;consciousnessOffset-=.15;manipulationOffset-=.2;breathingOffset-=.2;}
+      else if(stage==='major'){consciousnessOffset-=.1;manipulationOffset-=.1;breathingOffset-=.15;}
+      else{consciousnessOffset-=.05;manipulationOffset-=.05;breathingOffset-=.1;}
+    }else if(kind==='sleeping-sickness'){
       const s=record.immuneDiseases[kind]!.severity;
       if(s>=937_500_000){pain+=.15;consciousnessMax=Math.min(consciousnessMax,.1);manipulationOffset-=.2;}
       else if(s>=875_000_000){pain+=.1;consciousnessOffset-=.2;manipulationOffset-=.2;}

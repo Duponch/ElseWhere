@@ -12,8 +12,9 @@ export function validFluIncidents(world:World,version:number):boolean {
   // Schema 347: the Tutor has no disease comp; the clock is born at its handover.
   if(version<127||!world.gameProfile||world.gameProfile.storyteller==='tutor')return raw===undefined;
   const first=fluFirstCheck382(world);
-  if(!object(raw)||Object.keys(raw).length!==(Object.hasOwn(raw,'immuneDiseases')?8:7)||!Object.keys(raw).every(key=>
-    ['profile','rng','nextCheck','checks','fluDraws','episodes','cases',...(version>=207?['immuneDiseases']:[])].includes(key)))return false;
+  if(!object(raw)||Object.keys(raw).length!==(7+Number(Object.hasOwn(raw,'immuneDiseases'))+Number(Object.hasOwn(raw,'animalRng420')))||!Object.keys(raw).every(key=>
+    ['profile','rng','nextCheck','checks','fluDraws','episodes','cases',...(version>=207?['immuneDiseases']:[]),...(version>=420?['animalRng420']:[])].includes(key)))return false;
+  if(Object.hasOwn(raw,'animalRng420')&&!integer(raw.animalRng420,1,0xffffffff))return false;
   if(Object.hasOwn(raw,'immuneDiseases')){
     const extension=raw.immuneDiseases;
     if(version<207||!object(extension)||Object.keys(extension).length!==5||!Object.keys(extension).every(key=>

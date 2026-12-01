@@ -1,3 +1,5 @@
+import {IMMUNE_DISEASE_TEND_OVERLAP_CORE,IMMUNE_DISEASE_UNIT,immuneDiseaseTendCore} from '../../sim/immune-diseases-rules.ts';
+import {validImmuneDiseases} from '../../sim/immune-diseases-save.ts';
 import {gestationProgress399} from '../../sim/animal-gestation-399.ts';
 /** Import the owners that the existing animal simulation already knows.
  * Reference-dependent records are attached only after every local pawn has
@@ -131,6 +133,26 @@ export function importAnimalHealth(ctx:ImportContext,t:RwsThing,a:WildAnimal,opt
  for(const h of all){
   const cls=h.attrs?.Class,def=text(h,'def')??'?';
   if(cls==='Hediff_MissingPart'||def==='BloodLoss'&&loss!==undefined&&loss>0&&loss<=1||allowDeath&&def==='ExecutionCut')continue;
+  if(ctx.w.schemaVersion>=420&&(def==='Animal_Flu'||def==='Animal_Plague')){
+   const kind=def==='Animal_Flu'?'animal-flu':'animal-plague',severity=num(h,'severity'),previous=record.immuneDiseases;
+   const immunityRow=listItems(t.node,'healthTracker/immunity/imList').find(row=>text(row,'hediffDef')===def);
+   const immunity=num(immunityRow,'immunity')??0,quality=num(h,'tendQuality'),remaining=num(h,'tendTicksLeft')??0;
+   const duration=immuneDiseaseTendCore(kind);
+   if(severity!==undefined&&severity>0&&severity<=1&&!previous?.[kind]){
+    const born=bornAt(ctx,h),episode={bornAt:born,severity:Math.round(severity*IMMUNE_DISEASE_UNIT),immunity:Math.round(immunity*IMMUNE_DISEASE_UNIT),luck:1_000_000};
+    const dress=quality!==undefined&&remaining>0&&remaining<duration+IMMUNE_DISEASE_TEND_OVERLAP_CORE
+      ?{quality:Math.round(quality*1000),expiresAtCore:Math.max(born*10+duration,record.tick*10+remaining)}:undefined;
+    record.immuneDiseases={...previous,[kind]:{...episode,...dress?{tend:dress}:{}}};
+    if(validImmuneDiseases(record.immuneDiseases,record,ctx.w.schemaVersion)&&admittedHealth(ctx,a,allowDeath)){
+     ctx.notes.def('health',t.def+': '+def,'adapted',kind,'Gravité, immunité et soin repris au front clinique.');
+     continue;
+    }
+    if(previous)record.immuneDiseases=previous;else delete record.immuneDiseases;
+    delete record.death;if(allowDeath)reconcileMedicalDeath(record);
+   }
+   ctx.notes.def('health',t.def+': '+def,'dropped',undefined,'Épisode immunitaire incompatible avec le dossier source.');
+   continue;
+  }
   // Existing scalar clinical owners and native old-age conditions use the
   // same anatomy as animal wounds. Never substitute a guessed body part.
   if(['Heatstroke','Hypothermia','Malnutrition','CryptosleepSickness'].includes(def)||Object.hasOwn(ANIMAL_AGE_CONDITION_DEFINITIONS_256,def)){

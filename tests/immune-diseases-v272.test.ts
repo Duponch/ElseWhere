@@ -1,3 +1,5 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
+import {validImmuneDiseases} from '../src/sim/immune-diseases-save.ts';
 import {expect,test} from 'vitest';
 import {assessBody} from '../src/sim/body-capacities.ts';
 import {advanceMedical} from '../src/sim/injury-evolution.ts';
@@ -160,4 +162,21 @@ test('medical batching and resumed primitive episodes preserve every physiologic
   advanceMedical(batched,80,context,noRandom);for(let i=0;i<80;i++)advanceMedical(stepped,1,context,noRandom);
   expect(batched).toEqual(stepped);const resumed=JSON.parse(JSON.stringify(batched)) as MedicalRecord;
   advanceMedical(batched,37,context,noRandom);advanceMedical(resumed,37,context,noRandom);expect(resumed).toEqual(batched);
+});
+
+test('Core animal flu and plague have independent immunity, long tending and lethal thresholds',()=>{
+  const record=patient('animal-flu',834_000_000);
+  expect(acquireImmuneDisease(record,'animal-plague',1_000_000)).toBe(true);
+  expect(immuneDiseaseModifiers(record)).toMatchObject({pain:.25,breathingOffset:-.2});
+  expect(tendImmuneDisease(record,'animal-flu',800)).toBe(true);
+  expect(record.immuneDiseases!['animal-flu']!.tend).toEqual({quality:800,expiresAtCore:127_500});
+  expect(immuneDiseaseNextTendCore(record.immuneDiseases!['animal-flu']!)).toBe(120_001);
+  expect(validImmuneDiseases(record.immuneDiseases,record,SCHEMA_VERSION)).toBe(true);
+  expect(validImmuneDiseases(record.immuneDiseases,record,419)).toBe(false);
+  advanceMedical(record,20,context,noRandom);
+  expect(record.immuneDiseases!['animal-flu']!.severity).toBe(834_534_667);
+  expect(record.immuneDiseases!['animal-plague']!.severity).toBe(3_220_000);
+  record.immuneDiseases!['animal-plague']!.severity=IMMUNE_DISEASE_UNIT;
+  reconcileMedicalDeath(record);
+  expect(record.death).toEqual({tick:20,cause:'animal-plague'});
 });

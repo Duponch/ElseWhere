@@ -72,7 +72,7 @@ export interface MedicalRecord {
   malnutrition?:number;
   infections?:InfectionState;
   /** An unrecorded date uses the observation tick for the frozen clinical record. */
-  death?:{tick:number;cause:'execution'|'blood-loss'|'vital-failure'|'trauma'|'heatstroke'|'hypothermia'|'downed'|'infection'|'malnutrition'|'flu'|'malaria'|'plague'|'sleeping-sickness'|'heart-artery-blockage'|'heart-attack'|'toxic-buildup'|'drug-overdose'|'scaria'|'unrecorded'|'resurrection-psychosis';dateUnrecorded391?:true};
+  death?:{tick:number;cause:'execution'|'blood-loss'|'vital-failure'|'trauma'|'heatstroke'|'hypothermia'|'downed'|'infection'|'malnutrition'|'flu'|'malaria'|'plague'|'sleeping-sickness'|'animal-flu'|'animal-plague'|'heart-artery-blockage'|'heart-attack'|'toxic-buildup'|'drug-overdose'|'scaria'|'unrecorded'|'resurrection-psychosis';dateUnrecorded391?:true};
 }
 export interface MedicalContext {
   /** Civil endpoint of this unsuspended interval; never includes a held gap. */

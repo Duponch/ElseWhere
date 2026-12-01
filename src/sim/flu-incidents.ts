@@ -8,7 +8,10 @@ import { acquireFlu } from './flu-state.ts';
 import { acquireImmuneDisease } from './immune-diseases-state.ts';
 import { acquireParasite306,isParasites306,PARASITE_LABELS306,type ParasiteKind306 } from './parasites-306.ts';
 import { acquireMechanite307,isMechanites307,MECHANITE_LABELS307,type MechaniteKind307 } from './mechanites-307.ts';
-import type { ImmuneDiseaseKind } from './immune-diseases-types.ts';
+import {animalBodySize} from './animal-life.ts';
+import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
+import {advanceAnimalHealth,reconcileAnimalHealth} from './wildlife-health.ts';
+import type { AnimalImmuneDiseaseKind420,HumanImmuneDiseaseKind } from './immune-diseases-types.ts';
 import { createMedicalRecord } from './injury-state.ts';
 import { reconcilePawnHealth,updatePawnHealth } from './health.ts';
 import { TICKS_PER_DAY,type Pawn,type World } from './types.ts';
@@ -40,6 +43,8 @@ export interface FluIncidentCalendar {
   cases:number;
   /** V207 prospective extension; never shares the historical Flu victim RNG. */
   immuneDiseases?:ImmuneDiseaseIncidentCalendar;
+  /** Core's independent DiseaseAnimal opportunity, absent in older saves. */
+  animalRng420?:number;
 }
 export interface ImmuneDiseaseIncidentCalendar {
   adoptedAt:number;
@@ -118,9 +123,51 @@ export function resolveFluIncident(world:World,state:FluIncidentCalendar=world.f
   return acquired;
 }
 
+/** Core IncidentWorker_DiseaseAnimal: only the colony's spawned animals
+ * enter the victim pool. Immunity remains specific to the selected Def. */
+export function resolveAnimalImmuneDisease420(world:World,kind:AnimalImmuneDiseaseKind420,draw:()=>number):number {
+  if(world.schemaVersion<420)return 0;
+  const domestic=(world.wildlife?.animals??[]).filter(a=>a.domestic&&!a.health?.death&&a.state!=='dead');
+  if(!domestic.length)return 0;
+  // Core picks one race, weighted by the sum of its current body sizes.
+  const races=new Map<typeof domestic[number]['species'],number>();
+  let total=0;
+  for(const a of domestic){
+    const size=animalBodySize(a);
+    races.set(a.species,(races.get(a.species)??0)+size);
+    total+=size;
+  }
+  let ticket=draw()*total,race=domestic[0]!.species;
+  for(const [species,weight] of races){
+    race=species;ticket-=weight;if(ticket<0)break;
+  }
+  const candidates=domestic.filter(a=>a.species===race);
+  const min=coreRound(candidates.length*.3),max=coreRound(candidates.length*.7);
+  const count=Math.max(1,min+Math.floor(draw()*(max-min+1)));
+  let acquired=0;
+  for(let i=0;i<count;i++){
+    const j=i+Math.floor(draw()*(candidates.length-i));
+    [candidates[i],candidates[j]]=[candidates[j]!,candidates[i]!];
+    const animal=candidates[i]!;
+    if(animal.health&&animal.health.tick<world.tick)advanceAnimalHealth(world,animal);
+    const previous=animal.health?.immuneDiseases?.[kind];
+    if(animal.health?.death||previous?.severity||draw()>=Math.max(0,1-(previous?.immunity??0)/600_000_000))continue;
+    const record=animal.health??=createAnimalMedicalRecord256(world,animal);
+    if(acquireImmuneDisease(record,kind,1_000_000)){
+      reconcileAnimalHealth(world,animal);acquired++;
+    }
+  }
+  if(acquired){
+    const label=kind==='animal-flu'?'Grippe animale':'Peste animale';
+    emit(world,`${label} : ${acquired} ${acquired===1?'animal atteint':'animaux atteints'}.`);
+    journalLetter352(world,'negative',label);
+  }
+  return acquired;
+}
+
 /** The existing DiseaseHuman opportunity selected one new implemented type.
  * Victim sampling/admission/luck consume only the prospective extension. */
-export function resolveImmuneDiseaseIncident(world:World,kind:ImmuneDiseaseKind,
+export function resolveImmuneDiseaseIncident(world:World,kind:HumanImmuneDiseaseKind,
   state:ImmuneDiseaseIncidentCalendar|undefined=world.fluIncidents?.immuneDiseases):number {
   if(world.schemaVersion<207||!state||kind==='sleeping-sickness'&&Number(world.schemaVersion)<309)return 0;
   if(kind==='malaria'){
@@ -235,7 +282,17 @@ export function advanceFluIncidents(world:World):void {
   const site=world.site;
   const biome=site?.revision===3?BIOME_DISEASE_FACTS_256[site.biome]:BIOMES[site?.biome??'temperate-forest'];
   const mtbTicks=biome.mtbDays*diseaseIntervalFactor382(world)*TICKS_PER_DAY;
-  if(random(state)>=-Math.expm1(-FLU_CHECK_INTERVAL/mtbTicks))return;
+  const probability=-Math.expm1(-FLU_CHECK_INTERVAL/mtbTicks);
+  if(world.schemaVersion>=420&&world.wildlife?.animals.length){
+    const animalStream={rng:state.animalRng420??((world.seed^0x420ad5ea)>>>0||1)};
+    if(random(animalStream)<probability){
+      const habitat=site?.biome??'temperate-forest';
+      const plagueWeight=habitat==='tundra'||habitat==='cold-bog'||habitat==='ice-sheet'||habitat==='sea-ice'||habitat==='desert'||habitat==='extreme-desert'?80:100;
+      resolveAnimalImmuneDisease420(world,random(animalStream)*(100+plagueWeight)<100?'animal-flu':'animal-plague',()=>random(animalStream));
+    }
+    state.animalRng420=animalStream.rng;
+  }
+  if(random(state)>=probability)return;
   if(site?.revision===3){
     const selected=biomeDiseaseChoice256(site.biome,random(state));
     if(selected==='Disease_Flu'){state.fluDraws++;resolveFluIncident(world,state);}

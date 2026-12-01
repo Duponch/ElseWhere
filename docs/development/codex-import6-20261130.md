@@ -1206,7 +1206,16 @@ La dernière perte Monde de Yes est une cause de décès absente du dossier Core
 - **Coût estimé.** La veste réutilise la géométrie portée et le lot d’objets du blouson. Le raccordement du vaisseau ajoute une recherche des réacteurs lors de l’import de cette carte. Aucun parcours d’image ni appel GPU supplémentaire.
 - **Limite.** La perte Monde dans Yes est une cause de décès absente de la sauvegarde. `Pawn_HealthTracker.ExposeData` sérialise l’état mort et les affections, sans enregistrer la cause générale.
 
-Relevé des trois témoins entre 419 et 420 après l’étape Monde, repris/adaptés/perdus.
+### Santé
+
+- **Grippe et peste animales.** Les defs `Animal_Flu` et `Animal_Plague` de GeneratedSave sont distinctes des maladies humaines. Chacune garde sa gravité, son immunité, ses soins et ses seuils de capacité. `HediffComp_Immunizable` et `HediffComp_TendDuration` donnent les rythmes d’évolution et 48 heures entre soins, avec les trois heures de chevauchement Core. Les deux épisodes du témoin sont repris avec le dossier du patient.
+- **Incidents natifs.** `StorytellerComp_Disease` donne un tirage propre à la catégorie animale au contrôle de 1 000 ticks Core. `IncidentWorker_DiseaseAnimal` sélectionne une espèce selon la taille corporelle cumulée et tire le nombre de malades dans la plage de 30 à 70 %. Les maladies se soignent par le parcours vétérinaire et suivent la clinique existante. Les nouveaux tirages d’incidents concernent les cartes. Une échéance de soin déjà active conserve son immunité et sa progression dans le dossier hors carte.
+- **Vérification et coût.** Typage vert. Fragments synthétiques pour la durée du soin, les symptômes, le décès, le choix du troupeau et la relecture. Requalification finale à 600 ticks pour les trois témoins, avec relectures exactes, contrat, transport et anniversaire. Un tirage indépendant au contrôle de maladie si des animaux sont présents. Le parcours des animaux n’a lieu que si le tirage ouvre un incident. Aucune charge GPU ni passe d’affichage ajoutée.
+- **Restent.** GeneratedSave perd encore l’infection précédant la scaria. Ses 14 objets perdus se répartissent par paires entre capsules mécanoïdes, viande humaine et cuir humain, viande d’alphacastor, deux types de cibleurs orbitaux et générateur de tornade. Les capsules du témoin ont un conteneur nul et restent inertes dans `ActiveTransporter.Tick`. Les huit causes terminales de Yes restent indéterminées. La reprise simultanée des cartes secondaires et les étapes restantes de transport en capsule restent ouvertes.
+
+Les vérifications Architecte et celles des nouveaux pictogrammes passent. Les échecs des contrôles généraux de pictogrammes, des anciens oracles de vêtements et de la fin de vomissement du paludisme ont aussi été reproduits sur `1828d569`.
+
+Relevé complet des trois témoins entre 419 et 420, repris/adaptés/perdus.
 
 | Famille | Yes | Test | GeneratedSave |
 |---|---:|---:|---:|
@@ -1231,14 +1240,14 @@ Relevé des trois témoins entre 419 et 420 après l’étape Monde, repris/adap
 | Traits | 25/0/0 | 7/0/0 | 63/0/0 |
 | Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
 | Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
-| Santé | 273/13/8 | 7/1/0 | 29/8/3 |
+| Santé | 273/13/8 | 7/1/0 | 29/8/3 → 29/10/1 |
 | Animaux | 689/26/0 | 159/3/0 | 3/0/0 |
 | Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
 | Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
 | Production | 27/12/1 | 0/0/0 | 145/71/3 → 146/71/2 |
 | Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
-| Tâches en cours | 0/12/0 | 0/3/0 | 0/24/5 |
-| Réservations | 0/28/4 | 0/2/0 | 0/39/12 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/24/5 → 0/25/4 |
+| Réservations | 0/28/4 | 0/2/0 | 0/39/12 → 0/40/11 |
 | Social | 432/4/1 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 220/752/0 | 87/5/0 | 55/65/0 |

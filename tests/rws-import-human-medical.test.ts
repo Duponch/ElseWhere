@@ -131,3 +131,19 @@ it('forgets an actual individual memory and filters only situational thoughts de
  const thoughts=['memory-test','hungry','tired','uncomfortable','luxurious','ugly-environment','recreation-starved','minor-pain','environment-dark','sick','psychic-soothe','aurora','passionate-work','toxic-fallout','camp-expectations','difficulty-mood'].map((id,i)=>({id,kind:i===0?'memory' as const:'situation' as const,label:'test',description:'test',offset:1}));
  const selected=alzheimerMoodThoughts382(p,thoughts);expect(selected).toContain(thoughts[0]);expect(selected.some(t=>t.offset===0)).toBe(true);expect(selected.find(t=>t.id==='difficulty-mood')?.offset).toBe(1);expect(alzheimerMoodThoughts382(p,thoughts)).toEqual(selected);
 });
+
+it('keeps the actual Core animal variant and its immunity component on the saved patient',()=>{
+ const save=readRwsSave(fixture),node=save.maps[0]!.things.find(t=>t.id==='Human2')!.node;
+ const effects=at(node,'healthTracker/hediffSet/hediffs')!;
+ effects.children.push(parseXml(condition('Animal_Flu','<severity>0.0472</severity>')));
+ effects.children.push(parseXml(condition('Animal_Plague','<severity>0.107</severity>')));
+ at(node,'healthTracker')!.children.push(parseXml('<immunity><imList><li><hediffDef>Animal_Flu</hediffDef><immunity>0.15</immunity></li></imList></immunity>'));
+ const converted=convertRwsSave(save,{planet:false});
+ const world=deserializeWorld(serializeWorld(converted.world)),p=world.pawns.find(q=>q.id===converted.thingIds.get('Human2'))!;
+ expect(p.health?.immuneDiseases).toMatchObject({
+  'animal-flu':{severity:47_200_000,immunity:150_000_000},
+  'animal-plague':{severity:107_000_000,immunity:0},
+ });
+ expect(p.health?.immuneDiseases?.plague).toBeUndefined();
+ expect(p.health?.flu).toBeUndefined();
+});

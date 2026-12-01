@@ -104,7 +104,7 @@ const MALNUTRITION_EXTREME=.8*MALNUTRITION_UNIT;     // Malnutrition 0.8
 const TEMPERATURE_EXTREME=.62*HEAT_UNIT;             // Heatstroke, Hypothermia 0.62
 const INFECTION_EXTREME=780_000_000;                 // WoundInfection 0.78
 const FLU_EXTREME=833_000_000;                       // Flu 0.833
-const IMMUNE_LABELS={malaria:'paludisme',plague:'peste','sleeping-sickness':'maladie du sommeil'} as const;
+const IMMUNE_LABELS={malaria:'paludisme',plague:'peste','sleeping-sickness':'maladie du sommeil','animal-flu':'grippe animale','animal-plague':'peste animale'} as const;
 export function lifeThreateningConditions(health:MedicalRecord):{labels:string[];limb:boolean} {
   const labels:string[]=[];let limb=false;
   if(health.bloodLoss>=BLOOD_LOSS_EXTREME)labels.push('perte de sang');

@@ -5,7 +5,7 @@ import type { MedicalContext,MedicalRecord } from './injury-types.ts';
 
 /** All severity changes and lethal thresholds precede immunity gains. */
 export function advanceImmuneDiseases(record:MedicalRecord,context:MedicalContext):void {
-  const states=record.immuneDiseases;if(!states||record.death||record.body)return;
+  const states=record.immuneDiseases;if(!states||record.death)return;
   for(const kind of IMMUNE_DISEASE_KINDS){
     const state=states[kind];if(!state)continue;
     if(state.severity&&record.tick>state.bornAt&&record.tick%IMMUNE_DISEASE_INTERVAL===context.phase%IMMUNE_DISEASE_INTERVAL){

@@ -97,7 +97,7 @@ export function importTerminalHumanMedical(ctx:ImportContext,p:Pawn,node:XmlNode
  p.health=current;p.state=downed?(medicalStatus(current)==='downed'?'downed':'idle'):'dead';p.path=[];p.moveCooldown=0;p.orders={active:null,queue:[]};p.jobId=null;p.need=null;p.haul=null;p.cooking=null;p.recreation.task=null;p.bedId=null;delete p.bedSlot;delete p.medicalSleep;
  p.restZeroTicks=0;p.collapsePending=false;
  if(!downed)notes.def('health','Cause de décès terminale',current.death!.cause==='unrecorded'?'dropped':'adapted',
-  current.death!.cause==='unrecorded'?undefined:current.death!.cause,current.death!.cause==='unrecorded'?'Décès confirmé sans cause représentable.':'Cause déduite des lésions enregistrées, par les règles d’Elsewhere.');
+  current.death!.cause==='unrecorded'?undefined:current.death!.cause,current.death!.cause==='unrecorded'?'Décès confirmé sans cause enregistrée par Pawn_HealthTracker.ExposeData.':'Cause déduite des lésions enregistrées, par les règles d’Elsewhere.',1,'source');
  else notes.def('health','État à terre',p.state==='downed'?'exact':'adapted',p.state,'État clinique déduit des blessures réelles dans le modèle actuel ; pas d’incapacité inventée.');
  return true;
 }

@@ -1,3 +1,4 @@
+import {immuneDiseasesNeedRest} from './immune-diseases-state.ts';
 import {animalConditionMedicalRest256} from './animal-condition-care-256.ts';
 import {isAnimalSpecies256} from './animal-core-v256.ts';
 import type { AnimalSpeciesId } from './animal-species.ts';
@@ -16,6 +17,6 @@ export function veterinaryCareSpeciesAllowed(species:AnimalSpeciesId,version:num
 /** Core medical rest includes healing tended wounds and nonimmune infections,
  * even when no new pansement is due. Permanent scars do not require rest. */
 export function veterinaryNeedsRest(record:MedicalRecord):boolean {
-  return !record.death&&(animalConditionMedicalRest256(record)||record.injuries.some(i=>i.scar?.pain===undefined)||
+  return !record.death&&(animalConditionMedicalRest256(record)||record.immuneDiseases&&immuneDiseasesNeedRest(record)||record.injuries.some(i=>i.scar?.pain===undefined)||
     record.missing.some(m=>freshMissing(record,m))||infectionNeedsRest(record));
 }

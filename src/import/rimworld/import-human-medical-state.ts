@@ -36,7 +36,7 @@ import {isDropped,lookup} from './mapping.ts';
 import {PENOXYCYLINE_DECREMENTS_337,PENOXYCYLINE_FACTS_337} from '../../sim/penoxycyline-337.ts';
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
 
-const immune:Readonly<Record<string,ImmuneDiseaseKind>>={Malaria:'malaria',Plague:'plague',SleepingSickness:'sleeping-sickness'};
+const immune:Readonly<Record<string,ImmuneDiseaseKind>>={Malaria:'malaria',Plague:'plague',SleepingSickness:'sleeping-sickness',Animal_Flu:'animal-flu',Animal_Plague:'animal-plague'};
 const mechanites:Readonly<Record<string,MechaniteKind307>>={FibrousMechanites:'fibrous-mechanites',SensoryMechanites:'sensory-mechanites'};
 const parasites:Readonly<Record<string,ParasiteKind306>>={GutWorms:'gut-worms',MuscleParasites:'muscle-parasites'};
 const ageConditions=ANIMAL_AGE_CONDITION_DEFINITIONS_256;

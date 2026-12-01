@@ -16,6 +16,8 @@ import { infectionTargets,tendInfection,captureInfectionTendRoom } from './infec
 import { infectionRoomFactor } from './infection-room.ts';
 import { freshMissing,injuryBleed,tendInjury,tendMissingPart } from './injury-state.ts';
 import { HP_UNIT,injuryPartRules } from './injury-rules.ts';
+import {isAnimalImmuneDisease420} from './immune-diseases-types.ts';
+import {immuneDiseaseTargets,tendImmuneDisease} from './immune-diseases-state.ts';
 import { healthRandom } from './health.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
@@ -61,6 +63,7 @@ export function animalCareTargets(a:WildAnimal):ActualAnimalTreatment256[] {
   for(const m of h.missing)if(modelHasPart(model,m.part)&&freshMissing(h,m))
     list.push({part:m.part,priority:model.byId[m.part].hp*.12*rules[m.part].bleed*1.5,severity:HP_UNIT});
   for(const i of infectionTargets(h))list.push({infectionId:i.infectionId,priority:i.priority,severity:i.severity});
+  if(h.immuneDiseases)list.push(...immuneDiseaseTargets(h));
   list.push(...animalConditionCareTargets256(h));
   return list.sort((x,y)=>y.priority-x.priority||y.severity-x.severity);
 }
@@ -167,6 +170,7 @@ export function processAnimalCare(w:World,doctor:Pawn,ctx:AnimalCareContext,ligh
         roomFactor??=infectionRoomFactor(w,patient);captureInfectionTendRoom(record,target.injuryId,roomFactor);
       }
     }else if(target.infectionId!==undefined)tendInfection(record,target.infectionId,tendQuality(quality,healthRandom(w),false,item));
+    else if(isAnimalImmuneDisease420(target.disease))tendImmuneDisease(record,target.disease,tendQuality(quality,healthRandom(w),false,item));
     else if(target.part!==undefined)tendMissingPart(record,target.part);
   }
   consumeMedicine(w,task);reconcileAnimalHealth(w,patient);

@@ -77,6 +77,12 @@ function strip(value:unknown,version:number):void {
     const futureFlak=(item:unknown)=>item==='flak-jacket'||item==='unfinished-flak-jacket';
     delete o['flak-jacket'];
     delete o['unfinished-flak-jacket'];
+    delete o.animalRng420;
+    if(o.immuneDiseases&&typeof o.immuneDiseases==='object'){
+      const diseases=o.immuneDiseases as Record<string,unknown>;
+      delete diseases['animal-flu'];delete diseases['animal-plague'];
+      if(!Object.keys(diseases).length)delete o.immuneDiseases;
+    }
     if(Array.isArray(o.piles))o.piles=o.piles.filter(p=>!futureFlak(p?.item));
     if(Array.isArray(o.items))o.items=o.items.filter(p=>!futureFlak(p?.item));
     if(Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>!futureFlak(item));

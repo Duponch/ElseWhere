@@ -3,7 +3,7 @@ import { biomeDiseaseChoice256 } from './biome-disease-facts-256.ts';
 import { acquireFlu } from './flu-state.ts';
 import { reconcilePawnHealth,updatePawnHealth } from './health.ts';
 import { acquireImmuneDisease } from './immune-diseases-state.ts';
-import type { ImmuneDiseaseKind } from './immune-diseases-types.ts';
+import type { HumanImmuneDiseaseKind } from './immune-diseases-types.ts';
 import { createMedicalRecord } from './injury-state.ts';
 import { actors352,journalLetter352 } from './letter-producers-352.ts';
 import { acquireMechanite307,MECHANITE_LABELS307,type MechaniteKind307 } from './mechanites-307.ts';
@@ -30,7 +30,7 @@ function stream(seed:number,id:number,tick:number):()=>number {
   n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);let state=((n^(n>>>16))>>>0)||1;
   return ()=>{state^=state<<13;state>>>=0;state^=state>>>17;state^=state<<5;state>>>=0;return state/0x100000000;};
 }
-type Choice={kind:'flu'}|{kind:'immune';disease:ImmuneDiseaseKind}|{kind:'parasite';disease:ParasiteKind306}|{kind:'mechanite';disease:MechaniteKind307};
+type Choice={kind:'flu'}|{kind:'immune';disease:HumanImmuneDiseaseKind}|{kind:'parasite';disease:ParasiteKind306}|{kind:'mechanite';disease:MechaniteKind307};
 function chooseDisease(world:World,roll:number):Choice|undefined {
   const site=world.site;
   if(site?.revision===3){
@@ -47,7 +47,7 @@ function chooseDisease(world:World,roll:number):Choice|undefined {
   if(ticket<300&&biome==='temperate-forest')return {kind:'immune',disease:'malaria'};
   return undefined;
 }
-const LABEL:Record<ImmuneDiseaseKind,string>={malaria:'Paludisme',plague:'Peste','sleeping-sickness':'Maladie du sommeil'};
+const LABEL:Record<HumanImmuneDiseaseKind,string>={malaria:'Paludisme',plague:'Peste','sleeping-sickness':'Maladie du sommeil'};
 export function advanceSicklyDisease361(world:World,pawn:Pawn):void {
   if((world.tick+pawn.id)%CHECK_LOCAL_TICKS!==0||pawn.state==='dead')return;
   const mtb=sicklyMtbDays(pawn);if(!mtb)return;

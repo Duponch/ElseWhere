@@ -1,3 +1,5 @@
+import {resolveAnimalImmuneDisease420} from '../src/sim/flu-incidents.ts';
+import {immuneDiseaseTargets} from '../src/sim/immune-diseases-state.ts';
 import {describe,expect,it} from 'vitest';
 import {createWorld,applyCommand} from '../src/sim/engine.ts';
 import {validateAnimalPens} from '../src/sim/animal-pens-save.ts';
@@ -88,4 +90,17 @@ describe('Core animal rules added at 407',()=>{
     expect(validateWildlife(world,407,new Set())).toEqual([]);
     expect(validateWildlife(world,406,new Set())).toContain('Invalid animal mating.');
   });
+});
+
+it('an actual Core animal disease incident chooses one herd and creates treatable physical episodes',()=>{
+ const world=createWorld(42015,16,16);
+ const goat=animal(world,'goat'),muffalo=animal(world,'muffalo'),wild=animal(world,'muffalo');
+ delete wild.domestic;
+ world.wildlife={profile:'temperate-hares-v1',rng:1,animals:[goat,muffalo,wild],eatenItems:0,eatenNutrition:0,eatenPlants:0};
+ const rolls=[.99,0,0,0];
+ expect(resolveAnimalImmuneDisease420(world,'animal-plague',()=>rolls.shift()!)).toBe(1);
+ expect(rolls).toEqual([]);
+ expect(goat.health).toBeUndefined();
+ expect(wild.health).toBeUndefined();
+ expect(immuneDiseaseTargets(muffalo.health!)).toEqual([{disease:'animal-plague',priority:.025,severity:1}]);
 });
