@@ -2,10 +2,26 @@ import {expect,it} from 'vitest';
 import {adultAgeTicks} from '../src/sim/animal-life.ts';
 import {constructionRecipe} from '../src/sim/construction-materials.ts';
 import {newDoorState} from '../src/sim/door-rules.ts';
+import {applyCommand,validateWorld} from '../src/sim/index.ts';
+import {placementMaterial} from '../src/ui/construction-controls.ts';
 import {createAnimalNavigationReader,moveAnimal} from '../src/sim/wildlife-navigation.ts';
 import type {Structure} from '../src/sim/types.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
 import {medicalCamp} from './scenarios/health.ts';
+import {deconstructionCamp} from './scenarios/deconstruction.ts';
+
+it('Architecte places its real flap blueprint in cloth or leather with an exact 25-unit bill of materials',()=>{
+  const w=deconstructionCamp(0);
+  const textile=placementMaterial('animal-flap','wood'),leather=placementMaterial('animal-flap','foxfur');
+  expect(textile).toBe('cloth');expect(leather).toBe('foxfur');
+  for(const [x,material] of [[12,textile],[14,leather]] as const){
+    expect(applyCommand(w,{type:'designate',kind:'animal-flap',x,z:12,material}).ok).toBe(true);
+    const job=w.jobs.find(j=>j.x===x)!;
+    expect(job).toMatchObject({kind:'animal-flap',construction:'blueprint',material});
+    expect(constructionRecipe(job).ingredients).toEqual([{item:material,quantity:25}]);
+  }
+  expect(validateWorld(w)).toEqual([]);
+});
 
 it('allows a domestic roamer to operate a closed flap and wait for the real opening',()=>{
   const w=medicalCamp();
