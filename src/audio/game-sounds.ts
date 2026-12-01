@@ -163,7 +163,7 @@ const PRODUCTION: Readonly<Record<string, string>> = {
   'make-penoxycyline': 'crafting.drug', 'make-penoxycyline-bulk': 'crafting.drug',
   'make-component': 'crafting.machining', 'make-advanced-component': 'crafting.machining', 'make-recon-armor': 'crafting.machining',
   'make-marine-armor':'crafting.machining','make-marine-helmet':'crafting.machining',
-  'make-recon-helmet': 'crafting.machining', 'make-flak-vest': 'crafting.machining', 'make-flak-pants': 'crafting.machining',
+  'make-recon-helmet': 'crafting.machining', 'make-flak-vest': 'crafting.machining', 'make-flak-jacket': 'crafting.machining', 'make-flak-pants': 'crafting.machining',
   'make-flak-helmet': 'crafting.machining',
   'make-spear': 'crafting.smith', 'make-longsword': 'crafting.smith', 'make-mace': 'crafting.smith', 'make-plasteel-knife': 'crafting.smith',
   'make-plate-armor': 'crafting.smith', 'make-simple-helmet': 'crafting.smith', 'make-prosthetic-arm': 'crafting.smith',

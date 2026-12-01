@@ -41,7 +41,7 @@ const FIXED:Readonly<Partial<Record<ItemId,number>>>=Object.freeze({
   'elephant-tusk':1800,'thrumbo-horn':3000,revolver:1400,'bolt-action-rifle':3500,'plasteel-knife':500,'emp-launcher':3400,'short-bow':800,'pump-shotgun':3400,'recurve-bow':BOW_FACTS_326['recurve-bow'].massGrams,greatbow:BOW_FACTS_326.greatbow.massGrams,pila:BOW_FACTS_326.pila.massGrams,autopistol:BLOWBACK_FACTS_340.autopistol.massGrams,'machine-pistol':BLOWBACK_FACTS_340['machine-pistol'].massGrams,'chain-shotgun':GUNS_FACTS_342['chain-shotgun'].massGrams,'heavy-smg':GUNS_FACTS_342['heavy-smg'].massGrams,lmg:GUNS_FACTS_342.lmg.massGrams,'assault-rifle':GUNS_FACTS_342['assault-rifle'].massGrams,'sniper-rifle':GUNS_FACTS_342['sniper-rifle'].massGrams,
   'shell-high-explosive':1250,'shell-incendiary':1250,'shell-emp':1250,'shell-smoke':1250,'shell-firefoam':1250,'shell-antigrain':1250,'reinforced-barrel':10000,
   'marine-armor':12000,'marine-helmet':1500,
-  'flak-vest':4000,'flak-helmet':1200,'flak-pants':4000,'plasteel-flak-helmet':1200,'recon-helmet':1000,'recon-armor':9000,uranium:1000,
+  'flak-vest':4000,'flak-jacket':7000,'flak-helmet':1200,'flak-pants':4000,'plasteel-flak-helmet':1200,'recon-helmet':1000,'recon-armor':9000,uranium:1000,
 });
 // Core Mass: BasicShirt 0.25 kg, Jacket 1.7 kg (schema 312).
 // Core Mass: CowboyHat and BowlerHat 0.14 kg (schema 353).

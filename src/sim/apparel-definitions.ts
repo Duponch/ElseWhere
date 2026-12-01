@@ -134,7 +134,7 @@ const HAT_SET353=new Set<unknown>(HAT_ITEMS353);
 export const isHatItem353=(value:unknown):value is HatItem353=>HAT_SET353.has(value);
 /** Core SocialImpact offsets while worn: cowboy +0.10, bowler +0.15. */
 export const HAT_SOCIAL_IMPACT353:Readonly<Record<HatFamily353,number>>=Object.freeze({'cowboy-hat':.1,'bowler-hat':.15,hood:.2});
-export type ApparelItem=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'|'war-veil'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|DevilstrandBaseApparel358|SpecialApparelItem383|'flak-vest'|'flak-helmet'|'recon-helmet'|'shield-belt'|'marine-armor'|'marine-helmet'|'psychic-foil-helmet'|'recon-armor'|'flak-pants'|'plasteel-flak-helmet'|SmithingApparel267|ClothMaskItem|TribalHeaddressItem400|WarVeil402|UtilityApparel416;
+export type ApparelItem=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'|'war-veil'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|DevilstrandBaseApparel358|SpecialApparelItem383|'flak-vest'|'flak-helmet'|'recon-helmet'|'shield-belt'|'marine-armor'|'marine-helmet'|'psychic-foil-helmet'|'recon-armor'|'flak-pants'|'flak-jacket'|'plasteel-flak-helmet'|SmithingApparel267|ClothMaskItem|TribalHeaddressItem400|WarVeil402|UtilityApparel416;
 /** Existing cloth ids stay canonical so old saves and reservations retain identity. */
 export const APPAREL:Readonly<Record<ApparelItem,ApparelDefinition>> = Object.freeze({
   ...SMITHING_APPAREL_DEFINITIONS267,
@@ -178,6 +178,7 @@ export const APPAREL:Readonly<Record<ApparelItem,ApparelDefinition>> = Object.fr
   'cloth-parka': textileDefinition('parka','cloth'),
   'light-leather-parka': textileDefinition('parka','light-leather'),
   'flak-vest': Object.freeze({label:'Gilet pare-balles',hitPoints:200,equipTicks:30,color:0x626d65,coverage:apparelCoverage(['middle'],['torso','neck']),ratings:Object.freeze({sharp:1,blunt:.36,heat:.27}),moveOffset:-.12,coldInsulation:1,heatInsulation:0}),
+  'flak-jacket':Object.freeze({label:'Veste pare-éclats',family:'jacket',hitPoints:200,equipTicks:30,color:0x707070,coverage:apparelCoverage(['shell'],['torso','neck','shoulders','arms']),ratings:Object.freeze({sharp:.55,blunt:.08,heat:.10}),moveOffset:-.12,coldInsulation:14.4,heatInsulation:3}),
   'flak-pants':Object.freeze({label:'Pantalon pare-balles',hitPoints:200,equipTicks:30,color:0x707070,coverage:apparelCoverage(['skin','middle'],['legs']),ratings:Object.freeze({sharp:.55,blunt:.08,heat:.10}),moveOffset:-.12,coldInsulation:3.5,heatInsulation:1}),
   // 120 * Plasteel2.8, then MaxHitPoints round-to-five above200 =335.
   'plasteel-flak-helmet':Object.freeze({label:'Casque pare-balles en plastacier',hitPoints:335,equipTicks:9,color:0xa0b2b5,coverage:apparelCoverage(['headgear'],['upper-head']),ratings:Object.freeze({sharp:Math.fround(Math.fround(1.14)*Math.fround(.7)),blunt:Math.fround(Math.fround(.55)*Math.fround(.7)),heat:Math.fround(Math.fround(.65)*Math.fround(.7))}),moveOffset:0,coldInsulation:Math.fround(Math.fround(3)*Math.fround(.15)),heatInsulation:0}),

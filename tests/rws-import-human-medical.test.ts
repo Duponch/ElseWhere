@@ -40,7 +40,7 @@ it('retains the Core alcohol need and conditions when the original has no Beer r
  const result=convertRwsSave(save,{planet:false}),id=result.thingIds.get('Human2');
  const world=deserializeWorld(serializeWorld(result.world)),p=world.pawns.find(q=>q.id===id)!;
  expect(p.health?.alcohol).toMatchObject({lastDoseTick:null,dosesToday:0,tolerance:Math.fround(.15),addiction:{need:Math.fround(.4),severity:Math.fround(.26)}});
- expect(validAlcoholHeader265(p.health,SCHEMA_VERSION-1)).toBe(false);
+ expect(validAlcoholHeader265(p.health,418)).toBe(false);
  expect([...result.notes.tallies.get('pawn-state')!.values()]).toContainEqual(expect.objectContaining({def:'Besoin : Chemical_Alcohol',status:'exact'}));
  const dose=ingestAlcoholDose265(p.health!,1,world.tick,()=>.99);
  expect(dose).toMatchObject({lastDoseTick:world.tick,dosesToday:1});

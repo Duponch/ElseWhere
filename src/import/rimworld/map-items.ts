@@ -130,7 +130,7 @@ export const APPAREL_MAP:Readonly<Record<string,DefMapping<ApparelSpec>>>={
  Apparel_PlateArmor:exact({armor:'plate-armor'}),Apparel_SimpleHelmet:exact({armor:'simple-helmet'}),
  Apparel_FlakVest:exact({item:'flak-vest'}),Apparel_FlakPants:exact({item:'flak-pants'}),Apparel_AdvancedHelmet:exact({item:'flak-helmet'}),
  Apparel_ArmorRecon:exact({item:'recon-armor'}),Apparel_ArmorHelmetRecon:exact({item:'recon-helmet'}),
- Apparel_FlakJacket:adapt({item:'flak-vest'},'Veste pare-éclats : devient un gilet pare-éclats.'),
+ Apparel_FlakJacket:exact({item:'flak-jacket'}),
  Apparel_Robe:ap('robe'),Apparel_Cape:drop('Cape : absente.'),Apparel_TribalHeaddress:exact({family:'tribal-headdress'}),
  Apparel_FirefoampopPack:exact({item:'firefoam-pack'}),Apparel_PsychicInsanityLance:exact({item:'psychic-insanity-lance'}),Apparel_PsychicShockLance:exact({item:'psychic-shock-lance'}),
  Apparel_ShieldBelt:exact({item:'shield-belt'}),Apparel_SmokepopBelt:exact({item:'smokepop-belt'}),

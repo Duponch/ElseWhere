@@ -1194,3 +1194,51 @@ Le contrat des trois témoins, le transport, le contrôle d’anniversaire et le
 Les trois échecs de `native-layout-density` se reproduisent avant les lots 30 et 31, sur `81a0f289` et `4a4100bc`, puis sur le main de départ `8ae9339c`. Deux assertions mesurent 500 × 430 au lieu de 700 × 620. La troisième relève un écart de trois pixels dans la dernière ligne. Les deux échecs de prise d’inventaire d’`alcohol-transport-v441` se reproduisent aussi sur ce main.
 
 La dernière perte Monde de Yes est une cause de décès absente du dossier Core. Les deux et quatre pertes Monde de Test et GeneratedSave concernent les vestes pare-éclats des personnes hors carte. Le gilet de remplacement entre en conflit avec le gilet d’origine quand les deux vêtements sont portés ensemble. Les 14 objets de GeneratedSave, ses trois autres affections, les huit causes de décès de Yes et les capsules de transport restent ouverts.
+
+
+## Lot codex-import33 · schéma 420
+
+### Propriétaires du monde
+
+- **Veste pare-éclats.** L’import assimilait `Apparel_FlakJacket` au gilet. Les deux pièces occupaient alors la même couche et empêchaient le transfert complet du personnage. `ApparelUtility.CanWearTogether` et les defs Core distinguent la couche extérieure de la veste et la couche intermédiaire du gilet. La veste couvre le torse, le cou, les épaules et les bras. Elle se fabrique à la table d’usinage avec 50 tissus, 70 aciers et un composant, après la recherche Armure pare-balles, avec Artisanat 4. Le chantier conserve l’auteur et le travail en cours. Les factures historiques de destruction et de fonte gardent leurs filtres d’origine.
+- **Vaisseau visité.** Quand l’import a converti la carte du vaisseau, le parent `EscapeShip` garde sa case et référence cette carte et le réacteur identifié par `EscapeShipComp.PostMapGenerate` et `Building_ShipReactor.ExposeData`. Le chargement conserve les bâtiments présents. Les cartes secondaires restent à composer avec tous leurs propriétaires.
+- **Qualification.** Fabrication, relecture en cours de travail, port simultané, factures anciennes et carte visitée testés sur fragments synthétiques. Les trois témoins passent le contrat, le transport, le contrôle d’anniversaire et les deux relectures à 600 ticks. GeneratedSave reste qualifié en mode développeur. La facture de veste porte à 110 le nombre de factures à recherche incomplète. Les originaux sont intacts. Chrome/WebGPU muet montre la veste et le gilet dans la fiche Matériel.
+- **Coût estimé.** La veste réutilise la géométrie portée et le lot d’objets du blouson. Le raccordement du vaisseau ajoute une recherche des réacteurs lors de l’import de cette carte. Aucun parcours d’image ni appel GPU supplémentaire.
+- **Limite.** La perte Monde dans Yes est une cause de décès absente de la sauvegarde. `Pawn_HealthTracker.ExposeData` sérialise l’état mort et les affections, sans enregistrer la cause générale.
+
+Relevé des trois témoins entre 419 et 420 après l’étape Monde, repris/adaptés/perdus.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 363/30/1 → 364/29/1 | 174/19/2 → 178/19/0 | 232/39/4 → 240/39/0 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2183/15/0 | 436/6/0 | 3314/27/0 |
+| État des bâtiments | 34/0/0 | 6/0/0 | 15/1/0 |
+| Objets et piles | 3458/13/1 | 3914/1/0 | 5392/42/14 |
+| Vêtements | 321/4/0 | 11/0/0 | 138/5/0 → 140/3/0 |
+| Armes | 33/1/0 | 3/0/0 | 65/7/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 29/8/3 |
+| Animaux | 689/26/0 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
+| Production | 27/12/1 | 0/0/0 | 145/71/3 → 146/71/2 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/24/5 |
+| Réservations | 0/28/4 | 0/2/0 | 0/39/12 |
+| Social | 432/4/1 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/752/0 | 87/5/0 | 55/65/0 |

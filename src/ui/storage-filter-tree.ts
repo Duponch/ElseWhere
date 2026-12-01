@@ -60,9 +60,9 @@ export const STORAGE_FILTER_TREE:readonly StorageFilterNode[]=[
   branch('apparel','Vêtements',[
     branch('armor','Armures',[
       branch('armor-headgear','Casques',leaves(id=>id==='flak-helmet'||id==='recon-helmet'||id==='marine-helmet')),
-      ...leaves(id=>id==='flak-vest'||id==='recon-armor'||id==='marine-armor'),
+      ...leaves(id=>id==='flak-vest'||id==='flak-jacket'||id==='recon-armor'||id==='marine-armor'),
     ]),
-    branch('apparel-misc','Divers',leaves((id,k)=>k==='apparel'&&id!=='recon-armor'&&id!=='flak-vest'&&id!=='flak-helmet'&&id!=='recon-helmet'&&id!=='marine-helmet'&&id!=='marine-armor')),
+    branch('apparel-misc','Divers',leaves((id,k)=>k==='apparel'&&id!=='recon-armor'&&id!=='flak-vest'&&id!=='flak-jacket'&&id!=='flak-helmet'&&id!=='recon-helmet'&&id!=='marine-helmet'&&id!=='marine-armor')),
   ]),
   branch('buildings','Constructions',[{id:'furniture',label:'Constructions emballées',item:'furniture'}]),
   branch('chunks','Morceaux',[

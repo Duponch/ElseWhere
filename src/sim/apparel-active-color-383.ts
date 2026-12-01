@@ -45,7 +45,7 @@ const OPTIONS:Readonly<Record<string,readonly ColorOption383[]>>=Object.freeze({
  'cloth-parka':jacket,'cloth-jacket':jacket,
  'cloth-duster':[gray(10,.33),gray(10,.65),[30,.4,.3,.15],range(6,.3,.5),range(2,.5,1)],
  'cloth-cowboy-hat':cowboy,'cloth-bowler-hat':cowboy,'cloth-tuque':[gray(10,.33),gray(10,.65),range(6,.3,.5),gray(10,.9)],
- 'flak-vest':[gray(1,.33),gray(1,.65),range(.5,.3,.5)],'flak-pants':[gray(1,.44),gray(1,.62)],
+ 'flak-vest':[gray(1,.33),gray(1,.65),range(.5,.3,.5)],'flak-pants':[gray(1,.44),gray(1,.62)],'flak-jacket':[gray(1,.44),gray(1,.62)],
  'recon-armor':recon,'recon-helmet':recon,'marine-armor':recon,'marine-helmet':recon,
 });
 const f=Math.fround;

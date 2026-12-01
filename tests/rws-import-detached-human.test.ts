@@ -62,7 +62,7 @@ it('keeps a frozen animal under the ancient casket and releases the same origina
  expect(animal).toMatchObject({id:ctx.thingIds.get('Megascarab905'),species:'megascarab',ageTicks:12000,ageCoreRemainder:3});
  expect(w.wildlife!.animals).not.toContain(animal);
  expect(validateAncientCasketRecord256(holder,w)).toEqual([]);
- expect(validateAncientCasketRecord256(holder,{...w,schemaVersion:SCHEMA_VERSION-1} as typeof w)).toContain('Invalid or future suspended ancient casket animal.');
+ expect(validateAncientCasketRecord256(holder,{...w,schemaVersion:418} as unknown as typeof w)).toContain('Invalid or future suspended ancient casket animal.');
  const state=structuredClone(holder.casket),awake=state.animals[0]!,decision=awake.nextDecision;
  expect(prepareAncientResumeClock256(state,w.tick+600,SCHEMA_VERSION).commit()).toBe(true);
  expect(awake).toMatchObject({ageTicks:12000,nextDecision:decision+600});

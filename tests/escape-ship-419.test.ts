@@ -1,7 +1,13 @@
+import {readFileSync} from 'node:fs';
+import {ImportContext} from '../src/import/rimworld/convert.ts';
+import {importRwsWorldQuests} from '../src/import/rimworld/import-world-quests.ts';
+import {readRwsSave,readThing} from '../src/import/rimworld/rws-save.ts';
+import {ImportNotes} from '../src/import/rimworld/notes.ts';
+import {parseXml} from '../src/import/rimworld/xml.ts';
 import {beforeAll,expect,it} from 'vitest';
 import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 import {generateEscapeShip419} from '../src/sim/escape-ship-map-419.ts';
-import {newEscapeShipSite419,notifyEscapeShipLaunched419,offerEscapeShip419} from '../src/sim/escape-ship-site-419.ts';
+import {ESCAPE_SHIP_SCHEMA_419,newEscapeShipSite419,notifyEscapeShipLaunched419,offerEscapeShip419} from '../src/sim/escape-ship-site-419.ts';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random.ts';
 import {indexShipParts276,readShipAssembly276} from '../src/sim/ship-part-reader-276.ts';
 import {applyCommand} from '../src/sim/engine.ts';
@@ -60,7 +66,7 @@ it('retains the undated EscapeShip across disk saves and strictly rejects it in 
   const target={kind:'visit-site',siteId:site.id} as const;
   expect(worldTargetAccess263(home,target,site.tile).ok).toBe(true);
   expect(serializeCampaign(deserializeCampaign(saved))).toBe(saved);
-  const previous=SCHEMA_VERSION-1;
+  const previous=ESCAPE_SHIP_SCHEMA_419-1;
   expect(()=>deserializeCampaign(saved.replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${previous}`))).toThrow(/Invalid escape ship owner/);
   for(const distance of [1,2,3]){
     const version=SCHEMA_VERSION-distance,old=asOldSchema(saved,version);
@@ -138,4 +144,27 @@ it('visits the world object through the real generation transaction and retains 
   expect(site.escapeShip419?.outcome?.kind).toBe('fail');
   flushRegisteredMap(map);
   expect(validateWorld(home)).toEqual([]);
+});
+
+it('binds the already imported ship map to the marked Core reactor without resetting its local owners',()=>{
+  const home=deserializeCampaign(raw) as World,tile=home.planet!.homeTile;
+  delete home.startingArrival;
+  if(home.scenario?.id==='crashlanded'&&home.scenario.revision===10)home.scenario={...home.scenario,revision:9};
+  home.resources=[];home.piles=[];refreshStock(home);
+  const {reactorId}=generateEscapeShip419(home,[],new WorldGenerationRandom(225));
+  const source=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8')),playerFaction='Faction_1';
+  const thing=readThing(parseXml('<thing><def>Ship_Reactor</def><id>Reactor3</id><charlonsReactor>True</charlonsReactor></thing>'));
+  const map={...source.maps[0]!,parent:'WorldObject_44',things:[thing]};
+  const world={grid:null,node:parseXml(`<world><worldObjects><worldObjects><li Class="EscapeShip">
+    <ID>44</ID><def>EscapeShip</def><tile>${tile}</tile><faction>${playerFaction}</faction><creationGameTicks>0</creationGameTicks>
+  </li></worldObjects></worldObjects></world>`)};
+  const ctx=new ImportContext({...source,playerFaction,world,maps:[map]},map,home,new ImportNotes(),true,new Map([[playerFaction,home.worldFactions!.playerFactionId]]));
+  ctx.thingIds.set(thing.id,reactorId);
+  const owners=home.structures.slice();
+  importRwsWorldQuests(ctx);
+  expect(home.worldSites263!.entries).toContainEqual(expect.objectContaining({mapId:0,escapeShip419:{reactorId}}));
+  expect(home.worldMaps!.sites[0]).toMatchObject({kind:'quest-site',id:0,target263:{kind:'quest-site',siteId:1}});
+  expect(home.structures).toEqual(owners);
+  const encoded=serializeCampaign(home);
+  expect(serializeCampaign(deserializeCampaign(encoded))).toBe(encoded);
 });

@@ -124,6 +124,7 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'cloth-parka':Object.freeze({label:'Parka en tissu',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   'light-leather-parka':Object.freeze({label:'Parka en cuir léger',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0xad8a61}),
   'flak-vest':Object.freeze({label:'Gilet pare-balles',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x626d65}),
+  'flak-jacket':Object.freeze({label:'Veste pare-éclats',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x707070}),
   'flak-pants':Object.freeze({label:'Pantalon pare-balles',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x707070}),
   'plasteel-flak-helmet':Object.freeze({label:'Casque pare-balles en plastacier',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0xa0b2b5}),
   'flak-helmet':Object.freeze({label:'Casque pare-balles',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x626d65}),
@@ -223,6 +224,7 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'unfinished-robe':Object.freeze({label:'Robe inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   'unfinished-bowler-hat':Object.freeze({label:'Chapeau melon inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   // Schema 375: workpiece of the Core flak pants recipe (flak-pants-375.ts).
+  'unfinished-flak-jacket':Object.freeze({label:'Veste pare-éclats inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x707070}),
   'unfinished-flak-pants':Object.freeze({label:'Pantalon pare-balles inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x707070}),
 } as const);
 export type ItemId = keyof typeof ITEM_DEFINITIONS;

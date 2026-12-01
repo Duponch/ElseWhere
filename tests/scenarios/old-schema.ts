@@ -73,6 +73,16 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<420){
+    const futureFlak=(item:unknown)=>item==='flak-jacket'||item==='unfinished-flak-jacket';
+    delete o['flak-jacket'];
+    delete o['unfinished-flak-jacket'];
+    if(Array.isArray(o.piles))o.piles=o.piles.filter(p=>!futureFlak(p?.item));
+    if(Array.isArray(o.items))o.items=o.items.filter(p=>!futureFlak(p?.item));
+    if(Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>!futureFlak(item));
+    if(Array.isArray(o.bills))o.bills=o.bills.filter(bill=>bill?.recipe!=='make-flak-jacket');
+    if((o.cooking as {recipe?:unknown}|undefined)?.recipe==='make-flak-jacket'){o.cooking=null;o.path=[];o.state='idle';}
+  }
   if(version<419){
     if(Array.isArray(o.entries))o.entries=o.entries.filter(entry=>!entry?.escapeShip419);
     if(o.revision===1&&Object.hasOwn(o,'contentsKnown')&&Array.isArray(o.animals))o.animals=[];

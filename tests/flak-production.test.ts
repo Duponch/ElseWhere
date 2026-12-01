@@ -1,20 +1,20 @@
 import {expect,test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld} from '../src/sim/index.ts';
-import {newCookingBill,billWanted,countedProducts} from '../src/sim/cooking-bills.ts';
+import {newCookingBill,validBillSettings,billWanted,countedProducts} from '../src/sim/cooking-bills.ts';
 import {beginFlakWork,validFlakWorkShape} from '../src/sim/flak-work.ts';
 import {validFlakIngredients} from '../src/sim/machining.ts';
 import {FLAK_REQUIREMENTS} from '../src/sim/production-recipes.ts';
 import {CLOTHING_RESEARCH_COST,FLAK_ARMOR_RESEARCH_COST,MACHINING_RESEARCH_COST,PLATE_ARMOR_RESEARCH_COST,SMITHING_RESEARCH_COST,selectResearch} from '../src/sim/research.ts';
 import {validateResearch} from '../src/sim/research-save.ts';
-import {addGroundMaterial,refreshStock} from '../src/sim/materials.ts';
+import {addGroundMaterial,addMaterial,refreshStock} from '../src/sim/materials.ts';
 import {newPowerState} from '../src/sim/power-rules.ts';
 import {createMachiningFixture} from './scenarios/machining-v101.ts';
 import type {CookingIngredient} from '../src/sim/cooking-types.ts';
-import type {Command,MaterialPile,Structure,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Command,type MaterialPile,type Structure,type World} from '../src/sim/types.ts';
 
 const amount=(w:World,item:string)=>w.piles.filter(p=>p.item===item).reduce((sum,p)=>sum+p.quantity,0);
-const command=(w:World,c:Command)=>{const result=applyCommand(w,c);expect(result,JSON.stringify(c)).toMatchObject({ok:true});};
+const command=(w:World,c:Command)=>{const result=applyCommand(w,c);expect(result,JSON.stringify({command:c,result})).toMatchObject({ok:true});};
 function prepared():{world:World;station:Structure} {
   const {world,pawn}=createMachiningFixture();
   // The fixture factory already migrates to the current schema.
@@ -130,4 +130,31 @@ test('the prepared V109 discovery save really makes its pending vest without cha
   expect(amount(world,'cloth')).toBe(0);expect(amount(world,'steel')).toBe(30);expect(amount(world,'component')).toBe(4);
   expect(world.pawns.find(p=>p.name==='Ada')!.skills.crafting!.xp).toBeGreaterThan(-6200);
   expect(validateWorld(world)).toEqual([]);
+});
+
+test('Core flak jacket is crafted at machining, worn over a vest and admitted only at its schema',()=>{
+  const {world,station}=prepared(),author=world.pawns[0]!;
+  addMaterial(world,'apparel',1,{type:'apparel',pawnId:author.id},'flak-vest');
+  const vest=world.piles.find(p=>p.item==='flak-vest')!;
+  addGroundMaterial(world,'textile',20,{x:9,z:13},'cloth');
+  command(world,{type:'bill-add',structureId:station.id,recipe:'make-flak-jacket'});
+  const bill=station.bills![0]!;
+  command(world,{type:'bill-update',structureId:station.id,billId:bill.id,settings:{...bill,destination:'drop'}});
+  advance(world,()=>world.piles.some(p=>p.flakWork?.recipe==='make-flak-jacket'&&p.flakWork.progress>0),1300);
+  const piece=world.piles.find(p=>p.item==='unfinished-flak-jacket')!;
+  expect(piece.flakWork?.parts.map(p=>[p.item,p.quantity])).toEqual(expect.arrayContaining([['cloth',50],['steel',70],['component',1]]));
+  expect(serializeWorld(deserializeWorld(serializeWorld(world)))).toBe(serializeWorld(world));
+  advance(world,()=>world.piles.some(p=>p.item==='flak-jacket'&&p.owner.type==='ground'),1900);
+  const jacket=world.piles.find(p=>p.item==='flak-jacket'&&p.owner.type==='ground')!;
+  command(world,{type:'order-equipment',pawnId:author.id,itemId:jacket.id,action:'wear',queue:false});
+  advance(world,()=>jacket.owner.type==='apparel',250);
+  expect(vest.owner).toEqual({type:'apparel',pawnId:author.id});
+  expect(validateWorld(world)).toEqual([]);
+  expect(validBillSettings(bill,'make-flak-jacket',SCHEMA_VERSION-1)).toBe(false);
+  for(const recipe of ['burn-apparel','destroy-apparel','smelt-apparel'] as const){
+    const old=newCookingBill(1,recipe,SCHEMA_VERSION-1);
+    expect(old.filters).not.toHaveProperty('flak-jacket');
+    expect(validBillSettings(old,recipe,SCHEMA_VERSION-1)).toBe(true);
+    expect(validBillSettings(old,recipe,SCHEMA_VERSION)).toBe(true);
+  }
 });

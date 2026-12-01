@@ -159,7 +159,7 @@ export function pileFlammability(p:Pick<MaterialPile,'kind'|'item'>):number {
   if(p.kind==='plant')return .8;
   if(p.item==='recon-armor'||p.item==='marine-armor'||p.item==='marine-helmet')return .4;
   if(p.item==='plasteel-flak-helmet')return 0;
-  if(p.item==='flak-pants')return .6;
+  if(p.item==='flak-pants'||p.item==='flak-jacket')return .6;
   if(p.kind==='apparel')return (p.item==='flak-vest'||p.item==='flak-helmet')?.6:1.2;
   if(p.kind==='mech-corpse')return 0;
   if(p.kind==='weapon')return p.item==='elephant-tusk'?.9:p.item==='thrumbo-horn'?.4:p.item==='plasteel-knife'?0:.5;if(p.kind==='corpse')return .7;if(p.kind==='food')return p.item==='chocolate'?1:p.item==='pemmican'?.6:p.item==='hay'?1.5:1;
