@@ -50,15 +50,16 @@ it('preserves actual native human hediffs, Core comp random factors and anatomic
  expect(validateWorld(c.world)).toEqual([]);
 });
 
-it('imports a real wound infection, immunity and anesthesia; refuses whole-body debug hediffs or a missing food source',()=>{
+it('imports wound infection, immunity, anesthesia and a systemic Alzheimer condition',()=>{
  const save=readRwsSave(fixture),node=save.maps[0]!.things.find(t=>t.id==='Human2')!.node,list=at(node,'healthTracker/hediffSet/hediffs')!;
  at(node,'healthTracker')!.children.push(parseXml('<immunity><imList><li><hediffDef>WoundInfection</hediffDef><source>WoundInfection</source><immunity>0.12997891</immunity></li></imList></immunity>'));
  for(const r of [condition('WoundInfection',`${part(0)}<severity>0.14374347</severity><tickAdded>348000</tickAdded><ageTicks>12000</ageTicks><tendTicksLeft>34501</tendTicksLeft><tendQuality>0.992565989</tendQuality>`),condition('Anesthetic','<severity>0.73333335</severity><tickAdded>340000</tickAdded><ageTicks>20000</ageTicks><ticksToDisappear>70000</ticksToDisappear>'),condition('Alzheimers','<severity>0.00159999763</severity><tickAdded>345000</tickAdded>'),condition('FoodPoisoning','<severity>0.2</severity><tickAdded>359000</tickAdded>')])list.children.push(parseXml(r));
  const c=convertRwsSave(save,{planet:false}),p=c.world.pawns.find(q=>q.id===c.thingIds.get('Human2'))!;
  expect(p.health?.infections).toMatchObject({immunity:129978910,cases:[{part:'torso',bornAt:34800,severity:143743470,tend:{quality:993,expiresAtCore:394501}}]});
  expect(p.health?.anesthetic).toEqual({bornAt:34000/10*10,expiresAtCore:430000,severity:733333334,remainder:2});
- expect(p.health?.animalAgeConditions?.cases.some(x=>x.kind==='Alzheimers')??false).toBe(false);expect(p.health?.foodPoisoning).toBeUndefined();
- const notes=[...(c.notes.tallies.get('health')?.values()??[])];expect(notes.some(x=>x.def==='Alzheimers'&&x.status==='dropped')).toBe(true);expect(notes.some(x=>x.def==='FoodPoisoning'&&x.status==='dropped')).toBe(true);
+ // Core Hediff.ExposeData leaves Part null when the source has no body site.
+ expect(p.health?.animalAgeConditions?.cases).toContainEqual(expect.objectContaining({kind:'Alzheimers',part:null}));expect(p.health?.foodPoisoning).toBeUndefined();
+ const notes=[...(c.notes.tallies.get('health')?.values()??[])];expect(notes.some(x=>x.def==='Alzheimers'&&x.status!=='dropped')).toBe(true);expect(notes.some(x=>x.def==='FoodPoisoning'&&x.status==='dropped')).toBe(true);
  expect(validateWorld(c.world)).toEqual([]);
 });
 

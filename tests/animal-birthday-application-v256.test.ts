@@ -27,7 +27,7 @@ describe('actual Core birthday part application256',()=>{
   const h=record();h.animalAgeConditions={revision:1,nextId:Number.MAX_SAFE_INTEGER-1,cases:[]};const before=JSON.stringify(h),rng=stream([]);expect(()=>tryApplyAnimalAgeCondition256(h,'Cataract',rng)).toThrow('identities exhausted');expect(JSON.stringify(h)).toBe(before);expect(rng.count).toBe(0);
  });
  it('creates the real carcinoma mode and two factors on a live original part',()=>{
-  const h=record(),rng=stream([0,0,0,0,0]);expect(tryApplyAnimalAgeCondition256(h,'Carcinoma',rng).status).toBe('applied');const c=h.animalAgeConditions!.cases[0]!;expect(c.noPain).toBe(true);expect(c.growth).toEqual({mode:0,growingFactor:Math.fround(.45),remissionFactor:Math.fround(.7)});expect(c.tend).toEqual({ticksLeft:-1,quality:0,totalQuality:0});expect(rng.count).toBe(5);expect(valid(h)).toBe(true);expect(c.part.startsWith('a256-Bird-16')).toBe(false);
+  const h=record(),rng=stream([0,0,0,0,0]);expect(tryApplyAnimalAgeCondition256(h,'Carcinoma',rng).status).toBe('applied');const c=h.animalAgeConditions!.cases[0]!;expect(c.noPain).toBe(true);expect(c.growth).toEqual({mode:0,growingFactor:Math.fround(.45),remissionFactor:Math.fround(.7)});expect(c.tend).toEqual({ticksLeft:-1,quality:0,totalQuality:0});expect(rng.count).toBe(5);expect(valid(h)).toBe(true);expect(c.part?.startsWith('a256-Bird-16')).toBe(false);
  });
  it('simulates past blockage severity and avoids the first life-threatening stage exactly',()=>{
   const h=record(),rng=stream([.5,.5]);expect(tryApplyAnimalAgeCondition256(h,'HeartArteryBlockage',rng).status).toBe('applied');const c=h.animalAgeConditions!.cases[0]!;simulateAnimalBirthdaySeverity256(c,50*3600000,1,stream([1]),true);expect(c.severity).toBe(.75);expect(valid(h)).toBe(true);

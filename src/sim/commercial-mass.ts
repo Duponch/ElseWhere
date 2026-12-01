@@ -18,7 +18,7 @@ import {isUltratechArtifact411,ULTRATECH_ARTIFACTS_411} from './ultratech-artifa
 import {RESURRECTION_FACTS_417,RESURRECTION_SERUM_417} from './resurrection-content-417.ts';
 import {isPsychicPulser405} from './psychic-pulser-content-405.ts';
 import {isArchotechPart411} from './archotech-parts-411.ts';
-import {isMedicalPart405} from './medical-parts-405.ts';
+import {isMedicalPart405,medicalPartAvailable405} from './medical-parts-405.ts';
 import {isBionicItem383,isProstheticItem273,PROSTHETIC_DEFINITIONS_273} from './prosthetic-content-273.ts';
 import {isLongswordItem270} from './longsword-content-270.ts';
 import {isSpearItem272} from './spear-content-272.ts';
@@ -63,7 +63,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(isUltratechArtifact411(item))return version>=411?ULTRATECH_ARTIFACTS_411[item].mass:undefined;
   if(isPsychicPulser405(item))return version>=405?500:undefined;
   if(item==='unfinished-prosthetic')return isSchema273OrLater(version)?23400:undefined;
-  if(isProstheticItem273(item))return isSchema273OrLater(version)&&(!isBionicItem383(item)||version>=383)&&(!isMedicalPart405(item)||version>=405)&&(!isArchotechPart411(item)||version>=411)?PROSTHETIC_DEFINITIONS_273[item].massGrams:undefined;
+  if(isProstheticItem273(item))return isSchema273OrLater(version)&&(!isBionicItem383(item)||version>=383)&&(!isMedicalPart405(item)||medicalPartAvailable405(item,version))&&(!isArchotechPart411(item)||version>=411)?PROSTHETIC_DEFINITIONS_273[item].massGrams:undefined;
   if(isSpearItem272(item))return version>=272?2000:undefined;
   if(isLongswordItem270(item))return version>=270?2000:undefined;
   if(isNeolithicWeapon403(item))return version>=403?neolithicWeapon403(item).mass:undefined;

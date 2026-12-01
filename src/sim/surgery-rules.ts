@@ -10,7 +10,7 @@ import { MEDICINES,type MedicineItem } from './medicine-rules.ts';
 import { XP_SCALE } from './skills.ts';
 import { SURGICAL_LIMBS,isSurgicalLimb } from './surgery-anatomy.ts';
 import type { Pawn } from './types.ts';
-import {isMedicalPart405,organForSite405,type OrganSite405} from './medical-parts-405.ts';
+import {medicalPartAvailable405,organForSite405,type OrganSite405} from './medical-parts-405.ts';
 import {prisonBreakActive} from './prison-break-state.ts';
 import {artificialPartAvailable273} from './artificial-parts-rules.ts';
 import { artificialPartInstallReason,artificialPartRemovalReason273 } from './artificial-parts.ts';
@@ -53,7 +53,7 @@ export function surgeryRequestReason(patient:Pawn,part:unknown,options:SurgeryPa
 }
 
 export function surgeryInstallRequestReason(patient:Pawn,part:unknown,implant:unknown,options:Pick<SurgeryPatientOptions,'version'|'allowAnesthetic'>={}):string|undefined {
-  const medical=isMedicalPart405(implant)&&(options.version??SCHEMA_VERSION)>=405;
+  const medical=medicalPartAvailable405(implant,options.version??SCHEMA_VERSION);
   if(patient.prisoner){if(!(medical&&secureCaptive405(patient))&&!isTherapeuticCaptiveSurgery280(patient,part,{version:options.version??SCHEMA_VERSION,implant}))return 'Ce captif adulte doit être détenu et la partie sélectionnée doit être réellement manquante pour cette pose thérapeutique.';}
   else if(!isColonist(patient)||patient.visitor||patient.raid||patient.podRescue)return 'Cette opération est réservée aux colons adultes libres.';
   if(patient.age&&biologicalYears(patient.age)<(medical?3:18))return 'Le patient est trop jeune pour cette opération.';

@@ -3,6 +3,7 @@ import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {addGroundMaterial,reservedSource} from '../src/sim/materials.ts';
 import {afterResurrection417,advanceResurrectionEffects417} from '../src/sim/resurrection-effects-417.ts';
 import {RESURRECTION_SERUM_417} from '../src/sim/resurrection-content-417.ts';
+import {UTILITY_APPAREL_SCHEMA_416} from '../src/sim/utility-apparel-content-416.ts';
 import {addResolvedInjury,createMedicalRecord,assessMedical} from '../src/sim/injury-state.ts';
 import {createAnimalMedicalRecord256} from '../src/sim/animal-clinical-age-v256.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
@@ -50,7 +51,7 @@ describe('Core resurrector serum',()=>{
     expect(applyCommand(world,order).ok).toBe(false);
     corpse.rot=fresh;
     const raw=serializeWorld(world);
-    expect(()=>deserializeWorld(raw.replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${SCHEMA_VERSION-1}`))).toThrow(/historical|416/);
+    expect(()=>deserializeWorld(raw.replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${UTILITY_APPAREL_SCHEMA_416}`))).toThrow(/historical|416/);
   });
   it('applies the movement penalty and clears the timed sickness on its own clinical clock',()=>{
     const record=createMedicalRecord(100);

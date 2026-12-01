@@ -8,6 +8,7 @@ import {addMaterial,addGroundMaterial,refreshStock} from '../src/sim/materials.t
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {createMedicalRecord,assessMedical,partMissing,medicalPain} from '../src/sim/injury-state.ts';
 import {HP_UNIT} from '../src/sim/injury-rules.ts';
+import {injurePawn} from '../src/sim/health.ts';
 import {lyingPatient} from '../src/sim/care-access.ts';
 import {meleeTools} from '../src/sim/melee-statistics.ts';
 import {orbitalTechHediff338} from '../src/sim/orbital-trade-338.ts';
@@ -18,6 +19,9 @@ import {surgeryCamp} from './helpers/surgery-v192.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 import {SCHEMA_VERSION,type Command,type Structure,type World} from '../src/sim/types.ts';
+import {DEATH_ACIDIFIER_SCHEMA_418} from '../src/sim/medical-parts-405.ts';
+import {buildNativeInspector,setNativeInspectorTab} from '../src/ui3d/native-inspector.ts';
+import type {NativeUiActions,NativeUiState} from '../src/ui3d/native-contract.ts';
 
 const roundTrip=(w:World)=>{
   const raw=serializeWorld(w),copy=deserializeWorld(raw);
@@ -37,6 +41,69 @@ function operatingCamp(){
   patient.health=createMedicalRecord(w.tick);doctor.skills.medicine.level=20;
   return {w,patient,doctor};
 }
+
+it('stocks the Core acidifier in its existing draw slot and installs it without replacing the torso',()=>{
+  const {w,patient,doctor}=operatingCamp();
+  w.rng=13;
+  addMaterial(w,'prosthesis',1,{type:'ground',x:13,z:5},'death-acidifier');
+  command(w,{type:'surgery-install',pawnId:patient.id,part:'torso',implant:'death-acidifier'});
+  until(w,()=>lyingPatient(patient));command(w,{type:'priority',pawnId:doctor.id,work:'doctor',value:1});
+  until(w,()=>doctor.surgery?.phase==='work');
+  until(w,()=>!doctor.surgery);
+  expect(patient.health?.artificialParts).toContainEqual(expect.objectContaining({kind:'death-acidifier',part:'torso'}));
+  expect(partMissing(patient.health!,'heart')).toBe(false);
+  expect(w.piles.some(p=>p.item==='death-acidifier')).toBe(false);
+  const beforeSchema=DEATH_ACIDIFIER_SCHEMA_418-1;
+  expect(()=>deserializeWorld(serializeWorld(w).replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${beforeSchema}`))).toThrow(/historical|417/);
+  let sold=false;
+  for(let seed=10;seed<100;seed++){
+    const before={rng:Math.imul(seed,1013904223)>>>0},after={...before};
+    const old=orbitalTechHediff338(before,beforeSchema),current=orbitalTechHediff338(after,SCHEMA_VERSION);
+    expect(current.filter(i=>i!=='death-acidifier')).toEqual(old);
+    expect(after.rng).toBe(before.rng);
+    sold||=current.includes('death-acidifier');
+  }
+  expect(sold).toBe(true);
+},20000);
+
+it('dissolves gear in contact with an acidifier on death and preserves other owners and the corpse',()=>{
+  const w=medicalCamp(2),[patient,other]=w.pawns;
+  patient!.health=createMedicalRecord(w.tick);
+  expect(installArtificialPart(patient!.health,'torso','death-acidifier')).toBe(true);
+  expect(installArtificialPart(patient!.health,'left-eye','bionic-eye')).toBe(true);
+  addMaterial(w,'weapon',1,{type:'equipment',pawnId:patient!.id},'revolver');
+  addMaterial(w,'apparel',1,{type:'apparel',pawnId:patient!.id},'cloth-tshirt');
+  addMaterial(w,'weapon',1,{type:'equipment',pawnId:other!.id},'revolver');
+  injurePawn(w,patient!,'brain','cut',100*HP_UNIT);
+  expect(patient!.state).toBe('dead');
+  expect(w.piles.some(p=>(p.owner.type==='equipment'||p.owner.type==='apparel')&&p.owner.pawnId===patient!.id)).toBe(false);
+  expect(w.piles.some(p=>p.owner.type==='equipment'&&p.owner.pawnId===other!.id)).toBe(true);
+  expect(w.destroyed?.items).toMatchObject({revolver:1,'cloth-tshirt':1});
+  const burns=patient!.health.injuries.filter(i=>i.kind==='burn');
+  expect(burns.length).toBeGreaterThanOrEqual(3);
+  expect(burns.length).toBeLessThanOrEqual(6);
+  stepWorld(w);
+  expect(w.piles.some(p=>p.humanCorpse?.pawnId===patient!.id)).toBe(true);
+  roundTrip(w);
+});
+
+it('groups installed implants by anatomical site in the native health card',()=>{
+  const world=medicalCamp(),pawn=world.pawns[0]!,record=pawn.health=createMedicalRecord(world.tick);
+  expect(installArtificialPart(record,'torso','death-acidifier')).toBe(true);
+  expect(installArtificialPart(record,'brain','joywire')).toBe(true);
+  expect(installArtificialPart(record,'brain','painstopper')).toBe(true);
+  const state:NativeUiState={world,epoch:1,panel:null,category:'structure',tool:'select',orientation:0,selectedPawnIds:[pawn.id],
+    selectedObjects:[],constructionMaterial:'wood',creationStorage:{priority:3,filters:{wood:true,food:true}},speed:0,hasGame:true,busy:false,saves:[]};
+  const noop=()=>{};
+  const actions:NativeUiActions={command:async()=>({ok:true}),panel:noop,category:noop,tool:noop,selectPawn:noop,speed:noop,rotate:noop,
+    material:noop,creationStorage:noop,front:noop,save:noop,exportSave:noop,showPage:noop,refresh:noop,readState:()=>state};
+  setNativeInspectorTab('health');
+  const card=buildNativeInspector(state,actions)?.rows?.find(r=>r.card?.type==='health')?.card;
+  expect(card?.type).toBe('health');
+  if(card?.type!=='health')return;
+  expect(card.entries.find(row=>row.id==='torso')?.items.map(item=>item.label)).toEqual(['Implant de dissolution']);
+  expect(card.entries.find(row=>row.id==='brain')?.items).toHaveLength(2);
+});
 
 it('migrates 404 by number, rejects future parts there, and fills only existing orbital draw slots',()=>{
   const w=medicalCamp(),old=asOldSchema(serializeWorld(w),404);

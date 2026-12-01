@@ -57,24 +57,24 @@ function immunity(node:XmlNode,def:string):number {
 /** The native model and the saved Core hediff share these exact component
  * values. For debugging hediffs placed on the whole body, do not invent an
  * organ to satisfy the anatomical owner. */
-function ageCondition(h:MedicalRecord,row:XmlNode,kind:AnimalAgeConditionKind256,bornAt:number,age:number):{represented:boolean;exact:boolean;why?:string} {
- const part=partOf(row),severity=num(row,'severity'),d=ageConditions[kind];
+function ageCondition(h:MedicalRecord,row:XmlNode,kind:AnimalAgeConditionKind256,bornAt:number,age:number,version:number):{represented:boolean;exact:boolean;why?:string} {
+ const anatomical=at(row,'part'),part=partOf(row)??(version>=418&&(!anatomical||anatomical.attrs?.IsNull==='True')?null:undefined),severity=num(row,'severity'),d=ageConditions[kind];
  if(!h.humanHealthScale&&(kind==='BadBack'||kind==='Frail')){
   const value=kind==='BadBack'?'bad-back':'frail';if(!(h.ageAilments??=[]).includes(value))h.ageAilments.push(value);
   return {represented:true,exact:false,why:'Ancien propriétaire clinique conservé ; dossier anatomique natif indisponible.'};
  }
- if(!part||severity===undefined||severity<d.min||severity>d.max||!Number.isSafeInteger(age)||age<0)return {represented:false,exact:false,why:'Condition anatomique sans partie ou sévérité native admissible.'};
+ if(part===undefined||severity===undefined||severity<d.min||severity>d.max||!Number.isSafeInteger(age)||age<0)return {represented:false,exact:false,why:'Condition anatomique sans partie ou sévérité native admissible.'};
  const ageCore=Math.min(age,(h.tick-bornAt)*10+10);
  const c:AnimalAgeConditionCase256={id:h.animalAgeConditions?.nextId??1,kind,part,bornAt,ageCore,severity:f(severity),noPain:text(row,'noPain')==='True'};
  if(kind==='Asthma'||kind==='Carcinoma')c.tend={ticksLeft:num(row,'tendTicksLeft')??-1,quality:f(num(row,'tendQuality')??0),totalQuality:f(num(row,'totalTendQuality')??0)};
  if(kind==='Carcinoma'){
   const modes:Readonly<Record<string,0|1|2>>={Growing:0,Stable:1,Remission:2},mode=modes[text(row,'growthMode')??'Growing'];
-  const growing=num(row,'severityPerDayGrowingRandomFactor'),remission=num(row,'severityPerDayRemissionRandomFactor');
+  const growing=num(row,'severityPerDayGrowingRandomFactor')??(version>=418?1:undefined),remission=num(row,'severityPerDayRemissionRandomFactor')??(version>=418?1:undefined);
   if(mode===undefined||growing===undefined||remission===undefined)return {represented:false,exact:false,why:'Facteurs réels de croissance/rémission non enregistrés.'};
   c.growth={mode,growingFactor:f(growing),remissionFactor:f(remission)};
  }
  if(kind==='HeartArteryBlockage'){
-  const factor=num(row,'severityPerDayNotImmuneRandomFactor');if(factor===undefined)return {represented:false,exact:false,why:'Facteur de progression natif manquant.'};c.severityFactor=f(factor);
+  const factor=num(row,'severityPerDayNotImmuneRandomFactor')??(version>=418?1:undefined);if(factor===undefined)return {represented:false,exact:false,why:'Facteur de progression natif manquant.'};c.severityFactor=f(factor);
  }
  if(kind==='HeartAttack'){
   const factor=num(row,'intervalFactor');if(factor===undefined)return {represented:false,exact:false,why:'Intervalle clinique aléatoire source absent.'};c.intervalFactor=f(factor);
@@ -133,7 +133,7 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
    const receipt={remainingCore,initialCore,noiseSeed};
    if(validCryptosleepSicknessState256(receipt)){h.cryptosleepSickness=receipt;represented=true;}
   }else if(Object.hasOwn(ageConditions,def)){
-   const result=ageCondition(h,row,def as AnimalAgeConditionKind256,bornAt,age);({represented,exact,why}=result);
+   const result=ageCondition(h,row,def as AnimalAgeConditionKind256,bornAt,age,w.schemaVersion);({represented,exact,why}=result);
   }else if(def==='AmbrosiaTolerance'||def==='AmbrosiaHigh'||def==='AmbrosiaAddiction'){
    const sourceBirth=num(row,'tickAdded'),key=def==='AmbrosiaHigh'?'high':def==='AmbrosiaTolerance'?'tolerance':'addiction',need=key==='addiction'?savedCoreNeedLevel392(items(node,'needs/needs').find(n=>text(n,'def')==='Chemical_Ambrosia'),w.schemaVersion):undefined;
    if(w.schemaVersion>=(key==='addiction'?383:382)&&sourceBirth!==undefined&&Number.isSafeInteger(sourceBirth)&&sourceBirth>=0&&sourceBirth<=observed&&Number.isSafeInteger(age)&&age>=0&&severity!==undefined&&severity>0&&severity<=1&&!h.ambrosia382?.[key]&&(key!=='addiction'||need!==undefined&&need>=0&&need<=1)){

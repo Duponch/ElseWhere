@@ -76,7 +76,7 @@ export function worstSerumCondition411(health:MedicalRecord):Cure411|undefined {
  if(health.toxicBuildup?.severity)offer(health.toxicBuildup.severity>=800_000_000?0:6,999,()=>{delete health.toxicBuildup;});
  for(const entry of health.animalAgeConditions?.cases??[]){
   const lethal=entry.kind==='HeartAttack',dangerous=lethal||entry.kind==='Carcinoma';
-  offer(lethal?0:dangerous?6:7,coverage(entry.part),()=>{
+  offer(lethal?0:dangerous?6:7,coverage(entry.part??undefined),()=>{
    health.animalAgeConditions!.cases=health.animalAgeConditions!.cases.filter(c=>c!==entry);
   });
  }

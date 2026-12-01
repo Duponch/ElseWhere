@@ -1,4 +1,4 @@
-import {isUtilityApparel416,isPackApparel416,UTILITY_APPAREL_416} from './utility-apparel-content-416.ts';
+import {isUtilityApparel416,validUtilityApparelCharges416} from './utility-apparel-content-416.ts';
 import {isPatchleather403} from './special-textiles-383.ts';
 import {isNewGarment402} from './apparel-definitions.ts';
 import {validShieldState396} from './shield-belt-content-396.ts';
@@ -50,8 +50,7 @@ export function validApparelShape(p:Record<string,unknown>,version:number):boole
   const item=p.item as ApparelItem,definition=APPAREL[item];
   if(version<416&&isUtilityApparel416(item)||version<408&&item==='psychic-foil-helmet'||version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))return false;
   if(isUtilityApparel416(item)
-    ?typeof a.charges416!=='number'||!Number.isInteger(a.charges416)||a.charges416<0||a.charges416>UTILITY_APPAREL_416[item].charges
-      ||!isPackApparel416(item)&&(a.charges416===0||a.quality!=='normal')
+    ?!validUtilityApparelCharges416(item,a.quality,a.charges416)
     :Object.hasOwn(a,'charges416'))return false;
   if(item==='shield-belt'?(version<396||typeof a.quality!=='string'||!(WEAPON_QUALITIES as readonly string[]).includes(a.quality)||!validShieldState396(a.shield396,a.quality as typeof WEAPON_QUALITIES[number])):Object.hasOwn(a,'shield396'))return false;
   if(!validStartingApparelColor256(a,item,version)||!validActiveApparelColor383(a,version))return false;

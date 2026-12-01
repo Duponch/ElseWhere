@@ -1,3 +1,4 @@
+import {retireAcidifierOffMap418} from './death-acidifier-418.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {foodPoisonFactor347,profileInfectionFactor347} from './game-profile.ts';
@@ -266,7 +267,10 @@ export function advanceGroupPersonalFrontier(w:World,prospective?:GroupPersonalF
     infectionChanceFactor:profileInfectionFactor347(w),mood:{people,expectation,difficultyMood:colonistMoodOffset(w,g.members[0]!),...Number(w.schemaVersion)>=313?{schemaVersion:Number(w.schemaVersion),despawned313:true}:{}},lostThoughts:p=>lostThoughts(w,p,people),joyToleranceFall:(expectation?.joyToleranceDropPerDay??.18)*100/6000,random,notice});
   if(!result)return;
   if(result.deceased.length){
-    for(const p of result.deceased)markCorpseWornApparel284(g.items,p,w.schemaVersion);
+    for(const p of result.deceased){
+      g.items=retireAcidifierOffMap418(p,g.items,w.schemaVersion,random);
+      markCorpseWornApparel284(g.items,p,w.schemaVersion);
+    }
     const dead=new Set(result.deceased.map(p=>p.id));
     const actualAway=g;
     if(w.schemaVersion>=256&&g.reorganization&&g.members.some(p=>!dead.has(p.id)&&(g.admission?.revision!==2||groupPlayerOwner256(p))))for(const p of result.deceased)stripTerminalCaravanMember256(w,g,p.id);

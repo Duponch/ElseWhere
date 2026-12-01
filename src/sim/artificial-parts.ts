@@ -1,5 +1,5 @@
 import {chemicalDamageOffsets397,removeChemicalDamageWithin397} from './drug-complications-397.ts';
-import {isBrainImplant405,isOrgan405} from './medical-parts-405.ts';
+import {isNonReplacingImplant405,isOrgan405} from './medical-parts-405.ts';
 import { BODY_INDEX,BODY_PARTS,HUMAN_BODY } from './body-definition.ts';
 import {HUMAN_MODEL} from './body-model.ts';
 import {removeAnimalConditionsWithin256} from './animal-age-condition-state-256.ts';
@@ -50,9 +50,9 @@ export function artificialPartInstallReason(record:MedicalRecord|undefined,part:
   if(record.death)return 'Cette personne est décédée.';
   if(!Number.isSafeInteger(record.tick)||record.tick<0)return 'Horloge médicale invalide.';
   if(!isArtificialPartKind(kind)||!isArtificialPartSite(part)||!ARTIFICIAL_PARTS[kind].sites.includes(part))return 'Cette prothèse ne correspond pas à cette partie du corps.';
+  if(isNonReplacingImplant405(kind))return partMissing(record,part)||record.artificialParts?.some(p=>p.part===part&&p.kind===kind)?'La partie naturelle doit être présente et cet implant ne peut pas être posé deux fois.':undefined;
   const parent=BODY_PARTS[part].parent;
   if(!parent||partMissing(record,parent)||artificialPartCovering(record,parent))return 'Le parent naturel de cette partie doit être présent.';
-  if(isBrainImplant405(kind))return partMissing(record,part)||record.artificialParts?.some(p=>p.part===part&&p.kind===kind)?'Le cerveau doit être présent et cet implant ne peut pas être posé deux fois.':undefined;
   if(isOrgan405(kind)&&!partMissing(record,part)&&cleanNaturalOrgan405(record,part))return 'Cet organe naturel est sain.';
   if(record.artificialParts?.some(p=>p.part===part&&p.kind===kind)&&!record.injuries.some(i=>i.part===part)&&!record.infections?.cases.some(c=>c.part===part))return 'Cette même prothèse est déjà installée sans affection directe à remplacer.';
   const checked={...record};reconcileMedicalDeath(checked);if(checked.death)return 'Cette personne est décédée.';
@@ -60,7 +60,7 @@ export function artificialPartInstallReason(record:MedicalRecord|undefined,part:
 }
 export function installArtificialPart(record:MedicalRecord,part:unknown,kind:unknown):boolean {
   if(artificialPartInstallReason(record,part,kind)||!isArtificialPartSite(part)||!isArtificialPartKind(kind))return false;
-  if(isBrainImplant405(kind)){
+  if(isNonReplacingImplant405(kind)){
     (record.artificialParts??=[]).push({part,kind,installedAt:record.tick});
     record.artificialParts.sort((a,b)=>BODY_INDEX[a.part]-BODY_INDEX[b.part]);
     return true;
@@ -92,7 +92,7 @@ function commitArtificialPart(record:MedicalRecord,part:import('./artificial-par
 }
 export function artificialPartRemovalReason273(record:MedicalRecord|undefined,part:unknown,kind?:unknown):string|undefined {
   if(!record||record.body!==undefined||record.death)return 'Aucune prothèse retirable sur un corps humain vivant.';
-  if(kind==='joywire')return 'Le fil de joie ne dispose pas d’une opération de retrait.';
+  if(kind==='joywire'||part==='torso')return 'Cet implant ne dispose pas d’une opération de retrait.';
   if(!isArtificialPartSite(part)||!record.artificialParts?.some(p=>p.part===part&&(kind===undefined||p.kind===kind)))return 'La prothèse installée a changé ou est absente.';
   const checked={...record};reconcileMedicalDeath(checked);return checked.death?'Cette personne est décédée.':undefined;
 }

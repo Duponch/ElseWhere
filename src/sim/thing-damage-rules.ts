@@ -19,7 +19,7 @@ import {isUltratechArtifact411,ULTRATECH_ARTIFACTS_411} from './ultratech-artifa
 import {RESURRECTION_FACTS_417,RESURRECTION_SERUM_417} from './resurrection-content-417.ts';
 import {isPsychicPulser405} from './psychic-pulser-content-405.ts';
 import {isArchotechPart411} from './archotech-parts-411.ts';
-import {isMedicalPart405} from './medical-parts-405.ts';
+import {isMedicalPart405,medicalPartAvailable405} from './medical-parts-405.ts';
 import {isBionicItem383,isProstheticItem273} from './prosthetic-content-273.ts';
 import {isLongswordItem270,longswordMaterial270,LONGSWORD_DEFINITIONS_270} from './longsword-content-270.ts';
 import {isSpearItem272,spearMaterial272,SPEAR_DEFINITIONS_272} from './spear-content-272.ts';
@@ -101,7 +101,7 @@ export const structureFlammability=(s:Pick<Structure,'kind'|'material'|'ancientB
 export const structureLeavesResources=(s:Pick<Structure,'kind'>)=>isAncientMonumentKind256(s.kind)|| (BUILDINGS[s.kind]?.[2]??false);
 export const resourceMaxHp=(r:Pick<Resource,'kind'|'species'>)=>floraDefinition(r)?.hitPoints??(r.kind==='healroot'?60:r.kind==='tree'?200:r.kind==='berries'?120:r.kind==='corn'?150:r.kind==='tinctoria'?100:r.kind==='rock'?0:85);
 export const resourceFlammability=(r:Pick<Resource,'kind'|'species'>)=>floraDefinition(r)?.flammability??(r.kind==='rock'?0:r.kind==='tree'?.8:r.kind==='haygrass'?1.3:1);
-export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=p.item===RESURRECTION_SERUM_417?417:isUltratechArtifact411(p.item)||isArchotechPart411(p.item)?411:isPsychicPulser405(p.item)?405:isSpecializedShell404(p.item)||p.item==='reinforced-barrel'?404:p.kind==='neurotrainer'?400:p.item==='chocolate'?394:p.item==='thrumbofur'?382:isSpecialTextileMaterial383(p.item)||isSpecialApparel383(p.item)?383:isShellItem357(p.item)?357:p.item==='devilstrand'?358:p.item==='ai-core'?298:p.item==='novel'?295:p.item==='textbook'||p.item==='schematic'?391:isMedicalPart405(p.item)?405:isBionicItem383(p.item)?383:isProstheticItem273(p.item)?273:isSmithingApparel267(p.item)?267:193):number {
+export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=p.item==='death-acidifier'?418:p.item===RESURRECTION_SERUM_417?417:isUltratechArtifact411(p.item)||isArchotechPart411(p.item)?411:isPsychicPulser405(p.item)?405:isSpecializedShell404(p.item)||p.item==='reinforced-barrel'?404:p.kind==='neurotrainer'?400:p.item==='chocolate'?394:p.item==='thrumbofur'?382:isSpecialTextileMaterial383(p.item)||isSpecialApparel383(p.item)?383:isShellItem357(p.item)?357:p.item==='devilstrand'?358:p.item==='ai-core'?298:p.item==='novel'?295:p.item==='textbook'||p.item==='schematic'?391:isMedicalPart405(p.item)?405:isBionicItem383(p.item)?383:isProstheticItem273(p.item)?273:isSmithingApparel267(p.item)?267:193):number {
   if(p.item==='chocolate')return version>=394&&p.kind==='food'?60:0;
   if(isSpecialTextileMaterial383(p.item))return (version>=(p.item==='thrumbofur'?382:383))&&p.kind==='textile'?SPECIAL_TEXTILE_FACTS_383[p.item].maxHitPoints:0;
   if(isSpecialApparel383(p.item))return (version>=383)&&p.kind==='apparel'?APPAREL[p.item].hitPoints:0;
@@ -109,7 +109,7 @@ export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=p.item===RE
   if(p.item==='ai-core')return isSchema298OrLater(version)&&p.kind==='ai-core'?AI_CORE_CONTENT_298.maxHitPoints:0;
   if(p.item==='textbook'||p.item==='schematic')return version>=391&&p.kind==='book'?NOVEL_MAX_HIT_POINTS_295:0;
   if(p.item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)))&&p.kind==='book'?NOVEL_MAX_HIT_POINTS_295:0;
-  if(isProstheticItem273(p.item))return isSchema273OrLater(version)&&(!isBionicItem383(p.item)||version>=383)&&(!isMedicalPart405(p.item)||version>=405)&&(!isArchotechPart411(p.item)||version>=411)&&p.kind==='prosthesis'?50:0;
+  if(isProstheticItem273(p.item))return isSchema273OrLater(version)&&(!isBionicItem383(p.item)||version>=383)&&(!isMedicalPart405(p.item)||medicalPartAvailable405(p.item,version))&&(!isArchotechPart411(p.item)||version>=411)&&p.kind==='prosthesis'?50:0;
   if(isSmithingApparel267(p.item))return version>=267&&p.kind==='apparel'?APPAREL[p.item].hitPoints:0;
   if(version<256&&(p.item==='flak-pants'||p.item==='plasteel-flak-helmet'))return 0;
   if(p.item==='slag-steel-chunk')return version>=256?300:0;

@@ -43,7 +43,7 @@ const items:Record<string,Item>={
  Skull:i('skull'),TornadoGenerator:ix('Générateur de tornade : absent.'),
  OrbitalTargeterBombardment:ix('Artefact de ciblage orbital : absent.'),OrbitalTargeterPowerBeam:ix('Artefact de ciblage orbital : absent.'),
  ArchotechArm:i('archotech-arm'),ArchotechEye:i('archotech-eye'),ArchotechLeg:i('archotech-leg'),
- BionicJaw:i('bionic-jaw'),BionicTongue:i('bionic-tongue'),DeathAcidifier:ix('Implant de désintégration à la mort : absent.'),
+ BionicJaw:i('bionic-jaw'),BionicTongue:i('bionic-tongue'),DeathAcidifier:i('death-acidifier'),
  SimpleProstheticHeart:i('simple-prosthetic-heart'),Heart:i('heart'),Kidney:i('kidney'),Liver:i('liver'),Lung:i('lung'),
  Luciferium:i('luciferium'),Flake:i('flake'),Yayo:i('yayo'),GoJuice:i('go-juice'),
  WakeUp:i('wake-up'),PsychiteTea:i('psychite-tea'),SmokeleafJoint:i('smokeleaf-joint'),

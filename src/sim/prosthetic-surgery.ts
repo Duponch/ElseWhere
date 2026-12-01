@@ -8,7 +8,7 @@ import { workPriority } from './work-types.ts';
 import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
 import { surgeryRequestReason,medicalSurgerySpeed,surgerySuccessChance,surgeryBaseXp } from './surgery-rules.ts';
 import { useInspiration360 } from './inspirations-360.ts';
-import {isBrainImplant405,organForSite405} from './medical-parts-405.ts';
+import {isNonReplacingImplant405,organForSite405} from './medical-parts-405.ts';
 import { ARTIFICIAL_PARTS,cleanNaturalOrgan405,installArtificialPart } from './artificial-parts.ts';
 import {artificialPartAvailable273} from './artificial-parts-rules.ts';
 import {isProstheticItem273} from './prosthetic-content-273.ts';
@@ -82,7 +82,7 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
   if(!task.consumedMedicine){
     const item=implantIngredientsReady(w,d,p,task);
     if(!item||!canAdministerAnesthetic(p.health!)){release(w,d);return;}
-    if(isProstheticItem273(task.implant)&&!isBrainImplant405(task.implant)&&!planArtificialRestitution273(w,p,task.part,task.ingredients,w.schemaVersion>=405)){reportRestitutionBlocked273(w,p,context);release(w,d);return;}
+    if(isProstheticItem273(task.implant)&&!isNonReplacingImplant405(task.implant)&&!planArtificialRestitution273(w,p,task.part,task.ingredients,w.schemaVersion>=405)){reportRestitutionBlocked273(w,p,context);release(w,d);return;}
     // Clinical, ownership and capacity guards precede the anesthesia draw.
     // Historical wood consumes its full ledger here; industrial inputs retain
     // the actual piece and second dose until the final recipe toil.
@@ -93,7 +93,7 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
     context.event(`${d.name} anesthésie ${p.name} et commence la pose de la prothèse.`);
   }
   const gained=10*medicalSurgerySpeed(d,doctorGlow()),finishing=task.progress+gained>=ARTIFICIAL_PARTS[task.implant].work;
-  const restitution=isProstheticItem273(task.implant)&&!isBrainImplant405(task.implant)&&finishing?planArtificialRestitution273(w,p,task.part,task.ingredients,w.schemaVersion>=405):[];
+  const restitution=isProstheticItem273(task.implant)&&!isNonReplacingImplant405(task.implant)&&finishing?planArtificialRestitution273(w,p,task.part,task.ingredients,w.schemaVersion>=405):[];
   // Local transactional adaptation: prove every return before final dose/piece
   // consumption, outcome RNG or anatomy. A blocked finish retains valid work.
   if(!restitution){reportRestitutionBlocked273(w,p,context);return;}

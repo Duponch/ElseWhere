@@ -8,7 +8,7 @@ import {applyPsychicLance417} from '../src/sim/psychic-lance-targets-417.ts';
 import {apparelAppearance} from '../src/render/character-apparel.ts';
 import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 import type {Mechanoid} from '../src/sim/mechanoid-state.ts';
-import type {UtilityApparel416} from '../src/sim/utility-apparel-content-416.ts';
+import {UTILITY_APPAREL_SCHEMA_416,type UtilityApparel416} from '../src/sim/utility-apparel-content-416.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {animalHaulingCamp459} from './scenarios/animal-hauling-v459.ts';
 import {medicalCamp} from './scenarios/health.ts';
@@ -45,7 +45,7 @@ describe('Core utility continuation',()=>{
     addGroundMaterial(w,'chemfuel',15,p,'chemfuel');
     expect(applyCommand(w,{type:'utility-reload',pawnId:p.id,itemId:pack.id}).ok).toBe(true);
     const raw=serializeWorld(w);
-    expect(()=>deserializeWorld(raw.replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${SCHEMA_VERSION-1}`))).toThrow(/416/);
+    expect(()=>deserializeWorld(raw.replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${UTILITY_APPAREL_SCHEMA_416}`))).toThrow(/416/);
   });
   it('carries four distinct utility codes in the existing appearance projection',()=>{
     const w=medicalCamp(4);

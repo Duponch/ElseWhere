@@ -19,10 +19,11 @@ describe('Adult hand pictogram catalogue',()=>{
     expect(readFileSync(new URL('../public/assets/ui/elsewhere/pictograms-20261107/'+id+'.svg',import.meta.url),'utf8'),id).toBe(artwork+'\n');
   }
  });
- it('ships the authored resurrector serum pictogram',()=>{
-  const id='item-resurrector-mech-serum';
-  expect(pictoSvg(id)).toBeDefined();
-  expect(readFileSync(new URL('../public/assets/ui/elsewhere/pictograms-20261107/'+id+'.svg',import.meta.url),'utf8')).toBe(pictoSvg(id)+'\n');
+ it('ships the authored resurrector serum and death acidifier pictograms',()=>{
+  for(const id of ['item-resurrector-mech-serum','item-death-acidifier']){
+   expect(pictoSvg(id)).toBeDefined();
+   expect(readFileSync(new URL('../public/assets/ui/elsewhere/pictograms-20261107/'+id+'.svg',import.meta.url),'utf8')).toBe(pictoSvg(id)+'\n');
+  }
  });
  it('keeps useful variants distinguishable in monochrome',()=>{
   const ink=(id:string)=>pictoArtwork(id)!.strokes.map(s=>s.points);

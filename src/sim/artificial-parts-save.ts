@@ -1,4 +1,4 @@
-import {isBrainImplant405,isOrgan405} from './medical-parts-405.ts';
+import {isNonReplacingImplant405,isOrgan405} from './medical-parts-405.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 /** Prospective direct tumor loss reuses MissingPart, never an installed prosthesis. */
@@ -26,16 +26,16 @@ export function validArtificialParts(record:MedicalRecord,version:number,human=t
     if(!object(part)||Reflect.ownKeys(part).length!==3||Object.keys(part).some(k=>!['part','kind','installedAt'].includes(k))
       ||!artificialPartAvailable273(part.kind,version)||!isArtificialPartSite(part.part)||!ARTIFICIAL_PARTS[part.kind].sites.includes(part.part)
       ||!integer(part.installedAt,0,record.tick)||isOrgan405(part.kind))return false;
-    const site=isBrainImplant405(part.kind)?part.kind:part.part;
+    const site=isNonReplacingImplant405(part.kind)?part.kind:part.part;
     if(sites.has(site))return false;
     sites.add(site);
-    if(isBrainImplant405(part.kind)){
+    if(isNonReplacingImplant405(part.kind)){
       if(record.missing.some(m=>isWithinPart(part.part,m.part,HUMAN_MODEL)))return false;
       continue;
     }
     if(part.kind==='bionic-stomach'&&record.parasites306?.['gut-worms']||part.kind==='bionic-spine'&&record.ageAilments?.includes('bad-back'))return false;
     if(parts.some(other=>other!==part&&(!object(other)||!isArtificialPartSite(other.part)
-      ||isWithinPart(part.part,other.part,HUMAN_MODEL)||isWithinPart(other.part,part.part,HUMAN_MODEL)))
+      ||!isNonReplacingImplant405(other.kind)&&(isWithinPart(part.part,other.part,HUMAN_MODEL)||isWithinPart(other.part,part.part,HUMAN_MODEL))))
       ||record.missing.some(m=>isWithinPart(part.part,m.part,HUMAN_MODEL))
       ||record.injuries.some(i=>i.part===part.part?Object.hasOwn(i,'scar')||Object.hasOwn(i,'infection'):isWithinPart(i.part,part.part,HUMAN_MODEL))
       ||record.infections?.cases.some(i=>!object(i)||i.part!==null&&(!modelHasPart(HUMAN_MODEL,i.part)||isWithinPart(i.part,part.part,HUMAN_MODEL))))return false;

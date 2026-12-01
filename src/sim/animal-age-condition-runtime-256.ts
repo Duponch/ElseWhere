@@ -48,7 +48,7 @@ export function advanceAnimalAgeConditionInterval256(record:AnimalAgeMedical256,
   if(c.kind==='Alzheimers'&&bindings.forgetHumanMemory&&hash(400)&&animalConditionMtbEvent256(c.severity>=f(.8)?1:c.severity>=f(.5)?2:c.severity>=f(.2)?4:7,400,random))bindings.forgetHumanMemory();
   // Real animals have neither skills nor a Mood memory tracker. The primary
   // SkillDecay/forget-memory branches therefore perform no mutation/draw here.
-  if(stage.destroyPart)bindings.destroyPart(c.part,atCore);
+  if(stage.destroyPart&&c.part!==null)bindings.destroyPart(c.part,atCore);
   if(!record.animalAgeConditions.cases.includes(c)){bindings.reconcileHealth(atCore);continue;}
   if(c.kind==='HeartAttack'&&hash(Math.trunc(f(5000*f(c.intervalFactor!)))))c.severity=Math.max(0,Math.min(1,f(c.severity+random.float(f(-.4),f(.6)))));
   let adjustment=0;

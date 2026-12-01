@@ -20,7 +20,7 @@ import {isUltratechArtifact411} from './ultratech-artifacts-411.ts';
 import {RESURRECTION_SERUM_417} from './resurrection-content-417.ts';
 import {isPsychicPulser405} from './psychic-pulser-content-405.ts';
 import {isArchotechPart411} from './archotech-parts-411.ts';
-import {isMedicalPart405} from './medical-parts-405.ts';
+import {isMedicalPart405,medicalPartAvailable405} from './medical-parts-405.ts';
 import {isBionicItem383,isProstheticItem273} from './prosthetic-content-273.ts';
 import {isSchema272OrLater} from './schema-compatibility-257.ts';
 import {isSchema269OrLater,isSchema270OrLater} from './schema-compatibility-257.ts';
@@ -75,7 +75,7 @@ export function validatePileRecordShape(item:Record<string,unknown>,world:Pick<W
  if(isUltratechArtifact411(item.item)&&(version<411||item.kind!=='artifact'||item.quantity!==1))return ['Invalid or future ultratech artifact.'];
  if(item.item===RESURRECTION_SERUM_417&&(version<417||item.kind!=='artifact'))return ['Invalid or future resurrector serum.'];
  if(version<405&&(isPsychicPulser405(item.item)||item.kind==='artifact'))return ['Future psychic artifact.'];
- if(version<411&&isArchotechPart411(item.item)||version<405&&isMedicalPart405(item.item)||version<383&&isBionicItem383(item.item)||!isSchema273OrLater(version)&&(isProstheticItem273(item.item)||item.item==='unfinished-prosthetic'||Object.hasOwn(item,'prostheticWork273')))return ['Future industrial prosthetics.'];
+ if(version<411&&isArchotechPart411(item.item)||isMedicalPart405(item.item)&&!medicalPartAvailable405(item.item,version)||version<383&&isBionicItem383(item.item)||!isSchema273OrLater(version)&&(isProstheticItem273(item.item)||item.item==='unfinished-prosthetic'||Object.hasOwn(item,'prostheticWork273')))return ['Future industrial prosthetics.'];
  if(!validProstheticWorkShape273(item,version))errors.push('Invalid prosthetic work.');
  if(!isSchema272OrLater(version)&&(isSpearItem272(item.item)||item.item==='unfinished-spear'))return ['Future spear catalogue.'];
  if(futureMortarItem404(item.item,version))return ['Future mortar stock.'];

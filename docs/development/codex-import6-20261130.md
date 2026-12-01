@@ -1089,3 +1089,51 @@ Les trois témoins passent le contrat, 600 ticks et les deux relectures exactes.
 | Social | 432/4/1 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 220/751/1 | 87/5/0 | 55/65/0 |
+
+## Lot codex-import31 · schéma 418
+
+### Objets et santé
+
+- **Implant de dissolution.** Les deux objets `DeathAcidifier` manquaient au catalogue. Le marchand exotique orbital remplit maintenant le créneau Core déjà réservé dans son tirage. `Recipe_InstallImplant` pose l’implant au torse sans retirer de partie. D’après `HediffComp_DissolveGearOnDeath`, le décès détruit les vêtements et les armes équipés, conserve l’inventaire et ajoute des brûlures à la dépouille. Sur carte, le décès dépose aussi du mucus. Les groupes et les personnes du monde appliquent la dissolution chez le propriétaire réel. Le rendu de l’objet et la fiche de santé réutilisent leurs lots. L’effet spécial de fumée et son audio restent ouverts.
+- **Affections générales.** Une affection Core sans partie anatomique pouvait être rejetée à la lecture de l’XML comme si son identifiant anatomique était invalide. Asthme, carcinome, obstruction artérielle et Alzheimer reprennent leur évolution. Les valeurs par défaut de `HediffComp_Immunizable` et de `HediffComp_GrowthMode` s’appliquent lorsque les facteurs sont omis. Les effets qui exigent une partie s’appliquent aux dossiers qui en portent une. Les causes terminales de Yes restent inconnues dans la source.
+- **Fiche Santé.** Elle utilisait l’identifiant complet d’une prothèse pour retrouver sa partie anatomique. Le regroupement fonctionne pour les membres artificiels et plusieurs implants au même endroit. Un test passe par l’inspecteur natif avec trois implants répartis sur deux parties.
+- **Factures et coût.** Le contrôle des vêtements à détruire partage la validation des charges avec leur catalogue. Les suites des vêtements, de leur destruction et des capsules passent, ainsi que les témoins historiques des schémas 415 à 417 et les trois suites Architecte. Le chargeur valide d’abord le schéma 417 et migre par le numéro seul. La dissolution parcourt les possessions à l’événement de décès. La clinique partage sa passe existante et ne crée aucun compteur. Le chemin de rendu n’ajoute ni traitement par image ni appel de dessin. Coût estimé par lecture des chemins.
+
+Le typage et les tests ciblés passent. Les captures Chrome WebGPU muettes montrent la même fiche avant et après pose. Trois assertions de disposition des panneaux Bio et Besoins restent en échec dans `native-layout-density`. Les trois témoins passent le contrat, le transport, le contrôle d’anniversaire et 600 ticks. Les deux relectures sont exactes et les sources sont intactes. GeneratedSave reste qualifié en mode développeur. Les flèches comparent le schéma 417 au schéma 418, dans l’ordre repris/adaptés/perdus.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 362/27/5 | 174/19/2 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2183/15/0 | 436/6/0 | 3314/27/0 |
+| État des bâtiments | 34/0/0 | 6/0/0 | 15/1/0 |
+| Objets et piles | 3458/13/1 | 3914/1/0 | 5390/42/16 â†’ 5392/42/14 |
+| Vêtements | 321/4/0 | 11/0/0 | 138/5/0 |
+| Armes | 33/1/0 | 3/0/0 | 65/7/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 26/7/7 â†’ 29/8/3 |
+| Animaux | 689/26/0 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
+| Production | 27/12/1 | 0/0/0 | 145/71/3 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/24/5 |
+| Réservations | 0/28/4 | 0/2/0 | 0/39/12 |
+| Social | 432/4/1 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/751/1 | 87/5/0 | 55/65/0 |
+
+Les pertes encore ouvertes de GeneratedSave comprennent les capsules mécanoïdes actives, les deux produits humains, la viande d’alphacastor, les deux cibleurs orbitaux et le générateur de tornade, avec deux occurrences par type. Les trois affections distinctes encore perdues sont `Animal_Flu`, `Animal_Plague` et `ScariaInfection`. Les autres propriétaires du monde, dont `EscapeShip`, et les capsules de transport restent à traiter.

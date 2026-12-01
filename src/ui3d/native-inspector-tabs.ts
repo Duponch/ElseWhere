@@ -104,7 +104,7 @@ export function healthEntries(rows: readonly NativeRow[], lookup: {
       add(injury.part, { id: row.id, label: row.value ?? row.label, count: 1, bleeding: injury.bleeding, tended: injury.tended, hint: hint || row.label });
     } else if ((match = row.id.match(/^missing-(.+)$/))) {
       add(match[1], { id: row.id, label: row.value ?? 'Partie perdue', count: 1, ink: NATIVE_INK.red, bleeding: false, tended: !!lookup.missing(match[1]!)?.tended, hint: hint || row.label });
-    } else if ((match = row.id.match(/^artificial-(.+)$/))) {
+    } else if ((match = row.id.match(/^artificial-([^:]+):/))) {
       add(match[1], { id: row.id, label: row.value ?? row.label, count: 1, bleeding: false, tended: false, hint: hint || row.label });
     } else if ((match = row.id.match(/^infection-(\d+)$/))) {
       add(lookup.infectionPart(Number(match[1])), { id: row.id, label: `Infection${row.meter ? ` (${row.meter.label ?? ''})` : ''}`, count: 1, bleeding: false, tended: false, hint: hint || row.label });

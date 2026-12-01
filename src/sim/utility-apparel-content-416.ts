@@ -11,6 +11,9 @@ export type PackApparel416='firefoam-pack'|'smokepop-belt';
 export const UTILITY_ITEMS_416=Object.keys(UTILITY_APPAREL_416) as UtilityApparel416[];
 export const isUtilityApparel416=(item:unknown):item is UtilityApparel416=>typeof item==='string'&&Object.hasOwn(UTILITY_APPAREL_416,item);
 export const isPackApparel416=(item:unknown):item is PackApparel416=>item==='firefoam-pack'||item==='smokepop-belt';
+export const validUtilityApparelCharges416=(item:UtilityApparel416,quality:unknown,charges:unknown):boolean=>
+  typeof charges==='number'&&Number.isInteger(charges)&&charges>=0&&charges<=UTILITY_APPAREL_416[item].charges&&
+  (isPackApparel416(item)||charges>0&&quality==='normal');
 export const isPackRecipe416=(recipe:unknown):recipe is `make-${PackApparel416}`=>recipe==='make-firefoam-pack'||recipe==='make-smokepop-belt';
 export const isPackWorkpiece416=(item:unknown):boolean=>item==='unfinished-firefoam-pack'||item==='unfinished-smokepop-belt';
 export const PACK_FOAM_REQUIREMENTS_416={steel:20,component:1,chemfuel:30,skill:3} as const;

@@ -1,4 +1,5 @@
 import {isDoubleBedKind} from './bed-kinds.ts';
+import {activatesDeathAcidifier418,burnAcidifierBody418,dissolveDeathAcidifierGear418} from './death-acidifier-418.ts';
 import {superImmune361} from './traits.ts';
 import {isPenoxycyline337} from './penoxycyline-337.ts';
 import {deathLetter352} from './letter-producers-352.ts';
@@ -79,6 +80,10 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
         if(status==='dead'){
           if(world.schemaVersion>=256){delete pawn.mapBed;pawn.bedId=null;delete pawn.bedSlot;}
         if(world.structures.some(b=>b.id===pawn.bedId&&(isDoubleBedKind(b.kind)||b.kind==='sleeping-spot'))||(world.packed??[]).some(pack=>pack.building.id===pawn.bedId&&isDoubleBedKind(pack.building.kind))){pawn.bedId=null;delete pawn.bedSlot;}
+        if(activatesDeathAcidifier418(pawn,world.schemaVersion)){
+          burnAcidifierBody418(pawn,()=>healthRandom(world));
+          dissolveDeathAcidifierGear418(world,pawn);
+        }
         markCorpseWornApparel284(world.piles,pawn,world.schemaVersion);
         if(pawn.visitor&&visitorDeathSource)notifyVisitorDeath389(world,pawn,visitorDeathSource);
         delete pawn.surgeryRequest;notifyPawnDeath(world,pawn);notifyBillWorkerUnavailable283(world,pawn.id);

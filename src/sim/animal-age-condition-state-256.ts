@@ -8,7 +8,7 @@ import {isAnimalSpecies256} from './animal-core-v256.ts';
 import {ANIMAL_AGE_CONDITION_DEFINITIONS_256 as definitions,animalConditionStage256,type AnimalAgeConditionKind256} from './animal-age-condition-data-256.ts';
 export interface AnimalConditionTend256 {ticksLeft:number;quality:number;totalQuality:number}
 export interface AnimalAgeConditionCase256 {
- id:number;kind:AnimalAgeConditionKind256;part:BodyPartId;bornAt:number;ageCore:number;severity:number;noPain:boolean;
+ id:number;kind:AnimalAgeConditionKind256;part:BodyPartId|null;bornAt:number;ageCore:number;severity:number;noPain:boolean;
  growth?:{mode:0|1|2;growingFactor:number;remissionFactor:number};
  severityFactor?:number;tend?:AnimalConditionTend256;intervalFactor?:number;
  /** Product integer milli-XP representation only; human Dementia actual comp. */
@@ -34,11 +34,16 @@ export function validAnimalAgeConditions256(value:unknown,version:number,animal:
   // These local disorders have a fixed part-efficiency offset. Their stored
   // state does not rely on the native age scale that governs new episodes.
   const staticHuman=version>=406&&model.kind==='human'&&(kind==='HearingLoss'||kind==='Cataract');
-  if(restricted&&!staticHuman&&kind!=='Dementia'&&kind!=='Carcinoma')return false;
+  const systemic=version>=418&&raw.part===null;
+  if(restricted&&!staticHuman&&!systemic&&kind!=='Dementia'&&kind!=='Carcinoma')return false;
   const keys=['id','kind','part','bornAt','ageCore','severity','noPain',...(model.kind==='human'&&kind==='Dementia'?['skillDecayRemainders']:[]),...(kind==='Carcinoma'?['growth','tend']:kind==='Asthma'?['tend']:kind==='HeartArteryBlockage'?['severityFactor']:kind==='HeartAttack'?['intervalFactor']:[])];
-  if(!fields(raw,keys)||!integer(raw.id,1)||raw.id>=state.nextId||ids.has(raw.id)||typeof raw.part!=='string'||!Object.hasOwn(model.byId,raw.part)||!integer(raw.bornAt)||raw.bornAt>tick||!integer(raw.ageCore)||raw.ageCore>(tick-raw.bornAt)*10+10||typeof raw.noPain!=='boolean')return false;
-  const part=raw.part as BodyPartId,def=definitions[kind],nativeRow=nativeRows.find(row=>row.part===part);
-  if(!nativeRow||lost(part)||def.part!==undefined&&nativeRow.defId!==def.part||def.anyLive&&!nativeRow.alive||!real(raw.severity,def.min,def.max))return false;
+  if(!fields(raw,keys)||!integer(raw.id,1)||raw.id>=state.nextId||ids.has(raw.id)||!systemic&&(typeof raw.part!=='string'||!Object.hasOwn(model.byId,raw.part))||!integer(raw.bornAt)||raw.bornAt>tick||!integer(raw.ageCore)||raw.ageCore>(tick-raw.bornAt)*10+10||typeof raw.noPain!=='boolean')return false;
+  const part=raw.part as BodyPartId|null,def=definitions[kind];
+  if(part!==null){
+   const nativeRow=nativeRows.find(row=>row.part===part);
+   if(!nativeRow||lost(part)||def.part!==undefined&&nativeRow.defId!==def.part||def.anyLive&&!nativeRow.alive)return false;
+  }
+  if(!real(raw.severity,def.min,def.max))return false;
   const key=kind+':'+part;if(parts.has(key))return false;parts.add(key);ids.add(raw.id);
   if(model.kind==='human'&&kind==='Dementia'){const remainders=raw.skillDecayRemainders;if(!plain(remainders)||Reflect.ownKeys(remainders).some(k=>typeof k!=='string'||!['construction','medicine','shooting','melee','mining','plants','animals','artistic','cooking','intellectual','crafting','social'].includes(k)||!Object.hasOwn(Object.getOwnPropertyDescriptor(remainders,k)!,'value')||Object.getOwnPropertyDescriptor(remainders,k)!.enumerable!==true||!real(remainders[k],0,1)||remainders[k]===1))return false;}
   if(kind==='Carcinoma'){if(!fields(raw.growth,['mode','growingFactor','remissionFactor'])||!Number.isInteger(raw.growth.mode)||![0,1,2].includes(Number(raw.growth.mode))||!real(raw.growth.growingFactor,.45,1.65)||!real(raw.growth.remissionFactor,.7,1.5))return false;}
@@ -57,6 +62,6 @@ const NO_EFFECTS=Object.freeze({pain:0,moving:0,manipulation:0,talking:0,hearing
 export function animalAgeConditionEffects256(record:AnimalAgeMedical256){
  if(!record.animalAgeConditions?.cases.length)return NO_EFFECTS;
  const partOffsets:{part:BodyPartId;offset:number}[]=[],out={pain:0,moving:0,manipulation:0,talking:0,hearing:0,consciousnessFactor:1,consciousnessMax:Infinity,partOffsets};
- for(const c of record.animalAgeConditions?.cases??[]){const stage=animalConditionStage256(c.kind,c.severity);if(stage.partOffset)partOffsets.push({part:c.part,offset:f(stage.partOffset)});if(!c.noPain)out.pain=f(out.pain+f(stage.pain??0));out.moving=f(out.moving+f(stage.moving??0));out.manipulation=f(out.manipulation+f(stage.manipulation??0));out.talking=f(out.talking+f(stage.talking??0));out.hearing=f(out.hearing+f(stage.hearing??0));out.consciousnessFactor=f(out.consciousnessFactor*f(stage.consciousnessFactor??1));out.consciousnessMax=Math.min(out.consciousnessMax,stage.consciousnessMax??Infinity);}
+ for(const c of record.animalAgeConditions?.cases??[]){const stage=animalConditionStage256(c.kind,c.severity);if(stage.partOffset&&c.part!==null)partOffsets.push({part:c.part,offset:f(stage.partOffset)});if(!c.noPain)out.pain=f(out.pain+f(stage.pain??0));out.moving=f(out.moving+f(stage.moving??0));out.manipulation=f(out.manipulation+f(stage.manipulation??0));out.talking=f(out.talking+f(stage.talking??0));out.hearing=f(out.hearing+f(stage.hearing??0));out.consciousnessFactor=f(out.consciousnessFactor*f(stage.consciousnessFactor??1));out.consciousnessMax=Math.min(out.consciousnessMax,stage.consciousnessMax??Infinity);}
  return out;
 }

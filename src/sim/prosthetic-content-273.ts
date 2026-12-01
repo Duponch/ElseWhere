@@ -51,7 +51,7 @@ export const isProstheticItem273=(v:unknown):v is ProstheticItem273=>typeof v===
 export const isProstheticRecipe273=(v:unknown):v is ProstheticRecipe273=>industrialRecipes.has(v);
 export const prostheticProduct273=(recipe:ProstheticRecipe273):ProstheticItem273=>recipe.slice(5) as ProstheticItem273;
 const MEDICAL_ITEM_DEFS_405=Object.fromEntries(MEDICAL_ITEMS_405.map(id=>[id,{
- label:MEDICAL_PARTS_405[id].label,kind:'prosthesis' as const,stackLimit:1,nutrition:0,maxIngest:0,color:0xb4b4ad,
+ label:MEDICAL_PARTS_405[id].label,kind:'prosthesis' as const,stackLimit:1,nutrition:0,maxIngest:0,color:id==='death-acidifier'?0xbda976:0xb4b4ad,
 }])) as Record<MedicalPart405,{label:string;kind:'prosthesis';stackLimit:number;nutrition:number;maxIngest:number;color:number}>;
 export const PROSTHETIC_ITEM_DEFINITIONS_273=Object.freeze({
  ...MEDICAL_ITEM_DEFS_405,

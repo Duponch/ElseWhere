@@ -73,6 +73,19 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<418){
+    delete o['death-acidifier'];
+    if(Array.isArray(o.piles))o.piles=o.piles.filter(p=>p?.item!=='death-acidifier');
+    if(Array.isArray(o.items))o.items=o.items.filter(p=>p?.item!=='death-acidifier');
+    if(Array.isArray(o.artificialParts)){
+      o.artificialParts=o.artificialParts.filter(p=>p?.kind!=='death-acidifier');
+      if(!(o.artificialParts as unknown[]).length)delete o.artificialParts;
+    }
+    if((o.surgeryRequest as {implant?:unknown}|undefined)?.implant==='death-acidifier')delete o.surgeryRequest;
+    if((o.surgery as {implant?:unknown}|undefined)?.implant==='death-acidifier'){delete o.surgery;o.path=[];o.state='idle';}
+    const conditions=o.animalAgeConditions as {cases?:{part:unknown}[]}|undefined;
+    if(Array.isArray(conditions?.cases))conditions.cases=conditions.cases.filter(c=>c.part!==null);
+  }
   if(version<417){
     delete o['resurrector-mech-serum'];
     delete o.resurrection417;

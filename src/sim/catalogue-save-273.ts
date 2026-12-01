@@ -11,7 +11,8 @@ const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const TOKENS=new Set<string>([...PROSTHETIC_ITEMS_273,...PROSTHETIC_RECIPES_273,'prosthesis','unfinished-prosthetic','prostheticWork273','prosthetics','removeArtificial273','surgery-remove-prosthetic']);
 const BIONIC_TOKENS383=new Set<string>([...BIONIC_ITEMS_383,...BIONIC_RECIPES_383,'bionics']);
 const MEDICAL_TOKENS_405=new Set<string>([...MEDICAL_ITEMS_405,...MEDICAL_RECIPES_405,'harvest405','surgery-harvest',...PULSER_ITEMS_405,'use-pulser','artifact']);
-const FUTURE_RESURRECTION_417=new Set<string>([RESURRECTION_SERUM_417,'resurrect-417','resurrection417']);
+const FUTURE_IMPLANT_418=new Set<string>(['death-acidifier']);
+const FUTURE_RESURRECTION_417=new Set<string>([RESURRECTION_SERUM_417,'resurrect-417','resurrection417',...FUTURE_IMPLANT_418]);
 const ULTRATECH_TOKENS_411=new Set<string>([...ULTRATECH_ARTIFACT_ITEMS_411,...ARCHOTECH_ITEMS_411,'use-artifact411',...FUTURE_RESURRECTION_417]);
 const FUTURE_MEDICAL_405=new Set([...MEDICAL_TOKENS_405,...ULTRATECH_TOKENS_411]);
 const ALL_TOKENS=new Set([...TOKENS,...BIONIC_TOKENS383,...FUTURE_MEDICAL_405]);
@@ -34,18 +35,18 @@ function historical(v:unknown,tokens:Set<string>):boolean {
 }
 export function validProstheticCatalogueDomains273(value:unknown,version:number):boolean {
  try{
-  if(isSchema273OrLater(version)&&version>=417)return true;
+  if(isSchema273OrLater(version)&&version>=418)return true;
   if(!Number.isSafeInteger(version)||version<1||version>275&&!isSchema273OrLater(version))return false;
-  const tokens=version>=411?FUTURE_RESURRECTION_417:version>=405?ULTRATECH_TOKENS_411:version>=383?FUTURE_MEDICAL_405:isSchema273OrLater(version)?FUTURE_BIONICS:ALL_TOKENS;
+  const tokens=version>=417?FUTURE_IMPLANT_418:version>=411?FUTURE_RESURRECTION_417:version>=405?ULTRATECH_TOKENS_411:version>=383?FUTURE_MEDICAL_405:isSchema273OrLater(version)?FUTURE_BIONICS:ALL_TOKENS;
   return !record(value)||DOMAINS.every(k=>historical(value[k],tokens));
  }catch{return false;}
 }
 /** File, full/checkpoint and delta boundaries include retained/off-map owners. */
 export function validProstheticHistoricalTransport273(value:unknown,version:number):boolean {
  try{
-  if(isSchema273OrLater(version)&&version>=417)return true;
+  if(isSchema273OrLater(version)&&version>=418)return true;
   if(!Number.isSafeInteger(version)||version<1||version>275&&!isSchema273OrLater(version))return false;
-  const tokens=version>=411?FUTURE_RESURRECTION_417:version>=405?ULTRATECH_TOKENS_411:version>=383?FUTURE_MEDICAL_405:isSchema273OrLater(version)?FUTURE_BIONICS:ALL_TOKENS;
+  const tokens=version>=417?FUTURE_IMPLANT_418:version>=411?FUTURE_RESURRECTION_417:version>=405?ULTRATECH_TOKENS_411:version>=383?FUTURE_MEDICAL_405:isSchema273OrLater(version)?FUTURE_BIONICS:ALL_TOKENS;
   if(!record(value))return true;
   const w=record(value.world)?value.world:value;
   if(!validProstheticCatalogueDomains273(w,version))return false;

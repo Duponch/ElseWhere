@@ -3,6 +3,7 @@ import {validApparelProvenance284} from './apparel-provenance-284.ts';
 import {validStartingApparelColor256} from './starting-apparel-color-256.ts';
 import {validActiveApparelColor383} from './apparel-active-color-383.ts';
 import {validShieldState396} from './shield-belt-content-396.ts';
+import {isUtilityApparel416,validUtilityApparelCharges416} from './utility-apparel-content-416.ts';
 import {WEAPON_LABELS,WEAPON_QUALITIES,isWeaponItem,weaponMaxHitPoints,type WeaponItem} from './equipment-rules.ts';
 import {CORE_DRUG_ITEMS_395} from './core-drugs-395.ts';
 import {pileDamage,pileMaxHp} from './thing-damage-rules.ts';
@@ -20,7 +21,9 @@ function burnApparelIngredientAllowed(bill:CookingBill,pile:MaterialPile):boolea
   if(bill.recipe!=='burn-apparel'||!validSmeltFilter(bill.smeltFilter)||!isApparelItem(pile.item)
     ||!BURNABLE_APPAREL.has(pile.item)||pile.kind!=='apparel'||pile.quantity!==1||bill.filters[pile.item]!==true
     ||!pile.apparel||pile.apparel.forbidden!==undefined)return false;
-  const state=pile.apparel,definition=APPAREL[pile.item],quality=WEAPON_QUALITIES.indexOf(state.quality);
+  const item=pile.item,state=pile.apparel,definition=APPAREL[item],quality=WEAPON_QUALITIES.indexOf(state.quality);
+  const utility=isUtilityApparel416(item);
+  if(utility&&!validUtilityApparelCharges416(item,state.quality,state.charges416))return false;
   if(!Number.isInteger(state.hitPoints)||state.hitPoints<=0||state.hitPoints>definition.hitPoints||quality<0
     ||state.material!==undefined&&state.material!==definition.material||state.forced!==undefined&&state.forced!==true)return false;
   for(const key of Object.keys(state)){
@@ -28,7 +31,8 @@ function burnApparelIngredientAllowed(bill:CookingBill,pile:MaterialPile):boolea
     if(key==='corpseWear284'&&validApparelProvenance284(state,SCHEMA_VERSION)
       ||key==='birthColor'&&validStartingApparelColor256(state,pile.item,SCHEMA_VERSION)
       ||key==='activeColor383'&&validActiveApparelColor383(state,SCHEMA_VERSION)
-      ||key==='shield396'&&pile.item==='shield-belt'&&validShieldState396(state.shield396,state.quality))continue;
+      ||key==='shield396'&&pile.item==='shield-belt'&&validShieldState396(state.shield396,state.quality)
+      ||key==='charges416'&&utility)continue;
     return false;
   }
   const hp=smeltingHitPointsPercent(state.hitPoints,definition.hitPoints),filter=bill.smeltFilter;

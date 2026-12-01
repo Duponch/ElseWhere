@@ -163,7 +163,7 @@ export function importHealth(ctx:ImportContext,p:Pawn,node:XmlNode,wimp:boolean)
  // Added parts (prostheses) and the sites they replace.
  const covered=new Set<BodyPartId>();
  for(const h of hediffs){
-  const def=text(h,'def')??'',implant=def==='Joywire'||def==='Painstopper';
+  const def=text(h,'def')??'',implant=def==='Joywire'||def==='Painstopper'||def==='DeathAcidifier';
   if(h.attrs?.Class!=='Hediff_AddedPart'&&!(implant&&h.attrs?.Class==='Hediff_Implant'))continue;
   const part=partOf(h),m=lookup(ADDED_PART_MAP,def);
   if(!m||isDropped(m)){notes.def('health',def,m?'dropped':'unknown',undefined,m&&isDropped(m)?`${m.drop} La partie redevient naturelle.`:'Partie artificielle inconnue.');if(part)covered.add(part);continue;}
