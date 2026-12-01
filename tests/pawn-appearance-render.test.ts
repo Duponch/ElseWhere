@@ -10,7 +10,9 @@ import {HAIR_PARTS,BEARD_PARTS,HAIR_MASKS} from '../src/render/pawn-appearance-s
 import {portraitDataUrl,portraitExpressionOf,portraitCacheSize} from '../src/ui/pawn-portrait';
 import {apparelAppearance,OPEN_HEADGEAR_HAIR,visibleHairMask} from '../src/render/character-apparel';
 import {HUMAN_REFERENCE_SCALE,origamiHumanParts} from '../src/render/origami/human-geometry';
-import {HUMAN_CHEST_RISE,fitHumanBindPoint,humanTorsoFraction} from '../src/render/human-bind-fit';
+import {HUMAN_CHEST_PEAK_X,HUMAN_CHEST_RISE,HUMAN_CHEST_STEPS,HUMAN_CHEST_Y,fitHumanBindPoint,humanTorsoFraction} from '../src/render/human-bind-fit';
+import {HumanModels} from '../src/render/models/HumanModels';
+import {assertHalfUvFaceStrokeHeaders} from '../src/render/surfaces/FaceStrokeTable';
 import {humanHairFitTag} from '../src/render/human-headgear-fit';
 import {BODY_PROPORTIONS} from '../src/render/pawn-appearance-shape';
 
@@ -117,12 +119,13 @@ test('open headgear retains the fitted original hairline and locks; bare heads k
   }finally{for(const p of parts)p.geometry.dispose();}
 });
 
-test('only the female front advances, with the original bind pivot and paint diagonal',()=>{
+test('paired female chest crests share the original rig and fit inside every outer layer',()=>{
   const geometry=pawnGeometry(true),position=geometry.getAttribute('position'),fit=geometry.getAttribute('bindPivot');
   const ranges=geometry.userData.origamiHumanParts as {id:string;start:number;count:number;bone:number;dye:number}[];
   const point=(i:number):[number,number,number]=>[position.getX(i),position.getY(i),position.getZ(i)];
   try{
     const fitted=ranges.filter(p=>Array.from({length:p.count},(_,i)=>fit.getW(p.start+i)).some(v=>v>0));
+    const clearances=new Map<string,number>();
     expect(fitted.map(p=>p.id).sort()).toEqual([
       'apparel-duster-left','apparel-duster-right','apparel-flak-vest','apparel-parka-coat',
       'apparel-plate-breast','apparel-plate-plackart','apparel-recon-body','apparel-recon-breastplate','reference-torso',
@@ -130,14 +133,17 @@ test('only the female front advances, with the original bind pivot and paint dia
     for(const range of fitted){
       const indices=Array.from({length:range.count},(_,i)=>range.start+i).filter(i=>fit.getW(i));
       expect(range.bone).toBe(0);
-      expect(indices).toHaveLength(/duster|breastplate|plackart/.test(range.id)?14:4);
+      const front=indices.filter(i=>geometry.getAttribute('normal').getZ(i)>.9);
+      expect(front.length,range.id).toBeGreaterThan(6);
+      expect(front.length%3,range.id).toBe(0);
       for(const [shoulder,waist] of BODY_PROPORTIONS)for(const i of indices){
         const original=point(i),coefficient=fit.getW(i);
         const male=fitHumanBindPoint(original,coefficient,shoulder-waist,false,false,HUMAN_REFERENCE_SCALE);
         const female=fitHumanBindPoint(original,coefficient,shoulder-waist,true,false,HUMAN_REFERENCE_SCALE);
         expect(male[2]).toBe(original[2]);
         expect(female.slice(0,2)).toEqual(male.slice(0,2));
-        expect(female[2]-male[2]).toBeCloseTo(HUMAN_CHEST_RISE*HUMAN_REFERENCE_SCALE,7);
+        const bins=Math.floor(coefficient/2);
+        expect(female[2]-male[2]).toBeCloseTo(bins/HUMAN_CHEST_STEPS*HUMAN_CHEST_RISE*HUMAN_REFERENCE_SCALE,7);
       }
     }
     for(const [shoulder,waist,,depth] of BODY_PROPORTIONS){
@@ -154,6 +160,9 @@ test('only the female front advances, with the original bind pivot and paint dia
           if(hit)return hit.z;
         }
       };
+      const crest=HUMAN_CHEST_PEAK_X*HUMAN_REFERENCE_SCALE*(waist+(shoulder-waist)*humanTorsoFraction(HUMAN_CHEST_Y));
+      const center=frontDepth('reference-torso',0,HUMAN_CHEST_Y*HUMAN_REFERENCE_SCALE)!;
+      for(const side of [-1,1])expect(frontDepth('reference-torso',side*crest,HUMAN_CHEST_Y*HUMAN_REFERENCE_SCALE)!-center).toBeGreaterThan(.045);
       const layers=[
         ['apparel-flak-vest','reference-torso'],['apparel-parka-coat','reference-torso'],
         ['apparel-duster-left','apparel-flak-vest'],['apparel-duster-right','apparel-flak-vest'],
@@ -163,10 +172,23 @@ test('only the female front advances, with the original bind pivot and paint dia
       for(const [outer,inner] of layers)for(let x=-.24;x<=.24;x+=.012)for(let y=.90;y<=1.12;y+=.011){
         const outerZ=frontDepth(outer!,x*HUMAN_REFERENCE_SCALE,y*HUMAN_REFERENCE_SCALE);
         const innerZ=frontDepth(inner!,x*HUMAN_REFERENCE_SCALE,y*HUMAN_REFERENCE_SCALE);
-        if(outerZ!==undefined&&innerZ!==undefined)expect(outerZ-innerZ,`${outer}/${inner} @ ${x.toFixed(2)},${y.toFixed(2)}`).toBeGreaterThan(.001);
+        const key=`${outer}/${inner}`;
+        if(outerZ!==undefined&&innerZ!==undefined)clearances.set(key,Math.min(clearances.get(key)??Infinity,outerZ-innerZ));
       }
     }
+    expect(clearances.size).toBe(8);
+    expect([...clearances].filter(([,margin])=>margin<=.001)).toEqual([]);
   }finally{geometry.dispose();}
+});
+
+test('the retessellated chest keeps the resident paint header domain',()=>{
+  const models=new HumanModels();
+  try{
+    for(const enabled of [false,true]){
+      const {strokes}=models.get({smithing:enabled,mace:enabled,longsword:enabled,spear:enabled,hats353:enabled});
+      expect(assertHalfUvFaceStrokeHeaders(strokes).halfFaces).toBeGreaterThan(0);
+    }
+  }finally{models.dispose();}
 });
 
 test('one resident head contains open, shut and crossed eye geometry without a new vertex stream',()=>{

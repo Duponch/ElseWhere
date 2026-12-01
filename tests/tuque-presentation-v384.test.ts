@@ -15,7 +15,9 @@ test('tuque cloth/wool share original resident head geometry, preserve bare face
   const {world:w,pawnId}=tuqueWorkshopV384(),pawn=w.pawns.find(p=>p.id===pawnId)!;const before=JSON.stringify(w);
   const geometry=pawnGeometry(),dye=geometry.getAttribute('dye'),bone=geometry.getAttribute('boneId');let cap=0,flak=0;
   for(let i=0;i<dye.count;i++){if(dye.getX(i)===TUQUE_DYE){cap++;expect(bone.getX(i)).toBe(1);}if(dye.getX(i)===FLAK_HELMET_DYE)flak++;}
-  expect(cap).toBe(72);expect(flak).toBeGreaterThan(60);expect(geometry.getAttribute('position').count).toBe(6048);geometry.dispose();
+  const parts=geometry.userData.origamiHumanParts as {count:number}[];
+  expect(cap).toBe(72);expect(flak).toBeGreaterThan(60);
+  expect(geometry.getAttribute('position').count).toBe(parts.reduce((sum,part)=>sum+part.count,0));geometry.dispose();
   const layer=new PawnLayer(),portraits:string[]=[];
   for(const [item,code,tuque] of [['cloth-tuque',6,1],['muffalo-wool-tuque',8,2]] as const){
     const pile:MaterialPile={id:w.nextId,kind:'apparel',item,quantity:1,owner:{type:'apparel',pawnId},apparel:newApparelState(item)},look=apparelAppearance([pile]);

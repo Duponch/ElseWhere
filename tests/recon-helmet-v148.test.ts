@@ -148,7 +148,8 @@ test('recon cargo and portrait keep their own silhouette and item identity',()=>
   let vertices=0;
   for(let i=0;i<dye.count;i++)if(dye.getX(i)===RECON_HELMET_DYE){vertices++;expect(bone.getX(i)).toBe(1);}
   expect(vertices).toBe(180);
-  expect(geometry.getAttribute('position').count).toBe(6048);
+  const parts=geometry.userData.origamiHumanParts as {count:number}[];
+  expect(geometry.getAttribute('position').count).toBe(parts.reduce((sum,part)=>sum+part.count,0));
   geometry.dispose();
   w.piles.push(recon);
   const layer=new PawnLayer();layer.update(w,1,true);

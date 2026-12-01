@@ -77,7 +77,7 @@ import {faceStrokeHalfUvVertexHeaders,createFaceStrokeNode,attachFaceStrokeGpuRe
 import {createPreparedAffineStrokeNode} from './surfaces/AffineStrokeKernel';
 import {ActorAtlasOwner,actorPoseIsRigid} from './origami/baked/actors/ActorAtlasOwner';
 import {applySharedPaintSurface,type SharedPaintSurfaceOptions} from './surfaces/SharedPaintSurface';
-import { Fn, If, attribute, cos, float, instanceIndex, mix, positionLocal, sin, uint, uniform, renderGroup,uv,vec2,vec3,vec4, varying } from 'three/tsl';
+import { Fn, If, attribute, cos, float, instanceIndex, mix, normalFlat, normalView, positionLocal, sin, uint, uniform, renderGroup,uv,vec2,vec3,vec4, varying } from 'three/tsl';
 import { TICKS_PER_SECOND,type MaterialPile,type Pawn,type World,type Job,type Structure } from '../sim/types';
 import { isDiningSeat,seatAt,seatCells,isDiningTable } from '../sim/dining';
 import {targetBuildingPlayerUse263} from '../sim/world-target-building-263';
@@ -933,6 +933,12 @@ export class PawnLayer {
     const originalPosition=this.faceMaskedPosition(makeOriginalPosition(),originalPose,originalMotion.z,
       sin(this.time.add(originalMotion.w.mul(1.97))).greaterThan(.994));
     mat.positionNode=Fn(()=>{const result=vec3(0).toVar();If(this.animationCache.cached(),()=>{result.assign(this.cachedPawnPosition());}).Else(()=>{result.assign(originalPosition);});return result;})();
+    // Sculpted chest triangles use their geometric normal after the same
+    // pose as the body. The paint relief remains relative to that normal.
+    const chestNormal=this.referenceRig?varying(attribute('bindPivot','vec4').w.greaterThan(0)
+      .and(attribute('aShape','vec4').y.greaterThanEqual(6)).select(float(1),float(0)),'v_chestMorphed')
+      .greaterThan(.001).select(normalFlat,normalView):undefined;
+    if(chestNormal)mat.normalNode=chestNormal;
     const origamiProfiles=humanReferencePaintProfiles();
     // Resolve the metadata lookup once in the vertex stage. Passing its one
     // constant-per-part ID with the existing traits keeps bumpMap's three
@@ -1068,7 +1074,7 @@ export class PawnLayer {
         return prepared?(body:THREE.Node<'vec3'>)=>createPreparedAffineStrokeNode(body,{...common,owner:prepared}):(body:THREE.Node<'vec3'>)=>createFaceStrokeNode(body,{...common,table,width:context.edgeWidth,irregularity:context.strokeImperfection});
       };
       this.humanPastelFromSample=sample=>baseColor.mul(humanPastelShade(sample));
-      bodySurfaceOptions={context,base:baseColor,pastel:baseColor.mul(humanPastelShade(humanTailoringSample(this.surfaceTexture))),faceUv,profile:origamiTraits.w,includeGeneric:false,personalizedGouacheTransform:paint=>paint.mul(humanTailoringSample(this.surfaceTexture).g),gouacheTransform:transformPaint,stroke:buildStroke()};applySharedPaintSurface(textured,bodySurfaceOptions);
+      bodySurfaceOptions={context,base:baseColor,pastel:baseColor.mul(humanPastelShade(humanTailoringSample(this.surfaceTexture))),faceUv,profile:origamiTraits.w,includeGeneric:false,surfaceNormal:chestNormal,personalizedGouacheTransform:paint=>paint.mul(humanTailoringSample(this.surfaceTexture).g),gouacheTransform:transformPaint,stroke:buildStroke()};applySharedPaintSurface(textured,bodySurfaceOptions);
       this.humanBodyBakeOptions=surfacePosition=>({...bodySurfaceOptions!,surfacePosition,stroke:buildStroke(surfacePosition,true)});
       this.refreshHumanBodySurface=()=>{bodySurfaceOptions={...bodySurfaceOptions!,stroke:buildStroke()};for(const material of[this.texturedMaterial,this.nativeTexturedMaterial])if(material){applySharedPaintSurface(material,bodySurfaceOptions);material.needsUpdate=true;}};
     }
@@ -1081,6 +1087,7 @@ export class PawnLayer {
     nativeTextured.positionNode = nativePlain.positionNode;
     nativePlain.colorNode = baseColor;
     nativeTextured.colorNode = textured.colorNode;
+    if(chestNormal)nativePlain.normalNode=chestNormal;
     nativeTextured.normalNode=textured.normalNode;
     if(bodySurfaceOptions)applySharedPaintSurface(nativeTextured,bodySurfaceOptions);
     for(const bodyMaterial of [mat,textured,nativePlain,nativeTextured]){bodyMaterial.roughness=.88;bodyMaterial.metalness=.02;}

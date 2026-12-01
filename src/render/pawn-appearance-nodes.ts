@@ -7,7 +7,7 @@ import {WORK_TOOL} from './origami/work-tools';
 import {HUMAN_LIMB_VISUALS} from './human-anatomy-presentation';
 import {ORIGAMI_HUMAN_BIND,HUMAN_REFERENCE_SCALE} from './origami/human-geometry';
 import {ORIGAMI_NOSE_DYE} from './origami/human-reference';
-import {HUMAN_CHEST_RISE} from './human-bind-fit';
+import {HUMAN_CHEST_RISE,HUMAN_CHEST_STEPS} from './human-bind-fit';
 import {HUMAN_OPEN_HEADGEAR_RIMS,HUMAN_HAIR_FITS,HUMAN_HAIR_SIDE_FIT,HUMAN_HAIR_LONG_SIDE_FIT,HUMAN_HAIR_SEAM_OVERLAP,HUMAN_HAIR_MIN_BAND_HEIGHT,HUMAN_HAIR_SIDE_HEM_WIDTH,HUMAN_HAIR_SIDE_HEM_DEPTH} from './human-headgear-fit';
 
 /** Original CPU aliases remain inspectable; the Origami shader spends one
@@ -57,8 +57,9 @@ export function pawnMorph(point:Node<'vec3'>,origami=false,traits?:{bone:Node<'f
     const fitted=result.toVar(),fit=attribute('bindPivot','vec4').w,headgear=attribute('aEquipment','vec4').z.toUint().bitAnd(uint(14));
     If(fit.notEqual(0),()=>{
       If(fit.greaterThan(0),()=>{
-        fitted.x.addAssign(fit.sub(1).mul(shoulder.sub(waist)));
-        If(shape.y.greaterThanEqual(6),()=>{fitted.z.addAssign(HUMAN_CHEST_RISE*HUMAN_REFERENCE_SCALE);});
+        const rise=fit.mul(.5).floor();
+        fitted.x.addAssign(fit.sub(rise.mul(2)).sub(1).mul(shoulder.sub(waist)));
+        If(shape.y.greaterThanEqual(6),()=>{fitted.z.addAssign(rise.mul(HUMAN_CHEST_RISE*HUMAN_REFERENCE_SCALE/HUMAN_CHEST_STEPS));});
       }).ElseIf(headgear.notEqual(uint(0)).and(headgear.notEqual(uint(4))),()=>{
         // Same authored underside/opening as the CPU portrait and atlas fit.
         const scale=HUMAN_REFERENCE_SCALE;

@@ -7,7 +7,7 @@ import {buildOrigamiHumanReference,humanBox,humanVerticalPrism,HUMAN_REFERENCE_B
 import {registerReferencePaintProfile} from './reference-profiles';
 import {createReferenceEdgeGeometry,createPhysicalEdgeWearGeometry} from './reference-edges';
 import {WORK_TOOL} from './work-tools';
-import {HUMAN_CHEST_Y,humanTorsoFraction} from '../human-bind-fit';
+import {HUMAN_CHEST_LOWER_Y,HUMAN_CHEST_PEAK_X,HUMAN_CHEST_UPPER_Y,HUMAN_CHEST_Y,humanChestRise,humanTorsoFraction} from '../human-bind-fit';
 import {HUMAN_HEADGEAR_CLEARANCE,HUMAN_OPEN_HEADGEAR_RIMS,HUMAN_HAIR_BOXES,HUMAN_HAIR_SWEEP_SLOPE,humanHairFitTag} from '../human-headgear-fit';
 
 /** A uniform change of model units, never a remapping of the old anatomy. */
@@ -88,7 +88,7 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
     for(const [index,roll]of [-Math.PI/4,Math.PI/4].entries())box(`identity-${name}-dead-eye-${index}`,[.07,.015,.03],[side*.09,1.44,.182+index*.001],1,head,62,P.charcoal,0x1a1917,roll);
     // Leave the centre and collar open. The shell's faces sit beyond the
     // middle layer in depth and above the shirt shoulder, including its cap.
-    prism(`apparel-duster-${name}`,[.126,.35,.16,.40,.724],[side*.19,.841,.022],0,hip,ORIGAMI_DUSTER_DYE,P.outerwear);
+    prism(`apparel-duster-${name}`,[.126,.35,.16,.40,.724],[side*.19,.841,.095],0,hip,ORIGAMI_DUSTER_DYE,P.outerwear);
   }
   if(includeUtility417){
     box('apparel-utility-shell',[.29,.34,.15],[0,1.00,-.272],0,hip,WORN_UTILITY_DYE_417,P.steel,0xae7a62);
@@ -109,7 +109,7 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
   box('apparel-recon-faceguard',[.18,.13,.045],[0,1.36,.205],1,head,-8,P.steel,0x536a74);
   for(const side of [-1,1])box(`apparel-recon-cheek-${side}`,[.06,.21,.27],[side*.20,1.40,.02],1,head,-8,P.steel,0x637c84);
   prism('apparel-recon-body',[.55,.39,.55,.40,.546],[0,.925,0],0,hip,ORIGAMI_RECON_ARMOR_DYE,P.outerwear,APPAREL['recon-armor'].color);
-  box('apparel-recon-breastplate',[.20,.26,.045],[0,.99,.21],0,hip,ORIGAMI_RECON_ARMOR_DYE,P.steel,0x536a74);
+  box('apparel-recon-breastplate',[.20,.26,.045],[0,.99,.235],0,hip,ORIGAMI_RECON_ARMOR_DYE,P.steel,0x536a74);
   for(const side of [-1,1]){
     const arm=side<0?2:3,leg=side<0?4:5,calf=side<0?6:7,pivot:HumanPoint=[side*.32,1.12,0],legPivot:HumanPoint=[side*.13,.56,0];
     box(`apparel-recon-shoulder-${side}`,[.20,.14,.32],[side*.32,1.137,0],arm,pivot,ORIGAMI_RECON_ARMOR_DYE,P.outerwear,APPAREL['recon-armor'].color,-side*.2);
@@ -122,7 +122,7 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
   for(const side of [-1,1])box(`apparel-parka-hood-${side}`,[.07,.40,.28],[side*.225,1.46,-.015],1,head,-6,P.outerwear);
   if(includeSmithing){
     prism('apparel-plate-breast',[.56,.41,.55,.40,.559],[0,.923,0],0,hip,-11,P.steel);
-    box('apparel-plate-plackart',[.14,.30,.045],[0,.96,.22],0,hip,-11,P.steel);
+    box('apparel-plate-plackart',[.14,.30,.045],[0,.96,.24],0,hip,-11,P.steel);
     prism('apparel-plate-collar',[.30,.28,.32,.30,.07],[0,1.22,0],0,hip,-11,P.steel);
     for(const side of [-1,1]){
       const arm=side<0?2:3,leg=side<0?4:5,calf=side<0?6:7,pivot:HumanPoint=[side*.32,1.12,0],legPivot:HumanPoint=[side*.13,.56,0];
@@ -197,8 +197,8 @@ const chestParts=new Set([
 const chestEdgeParts=new Set(['apparel-duster-left','apparel-duster-right','apparel-recon-breastplate','apparel-plate-plackart']);
 const HUMAN_VERTEX_STRIDE=18;
 
-/** Split the front diagonal at chest height. Lapels and the raised armour
- * plates also need their edges to follow the layer underneath. */
+/** Cut the front at the two crests, sternum and taper lines. Apply the same
+ * profile to cloth, lapels and armour using the actual bind coordinates. */
 function fitChestFace(data:number[],start:number,fitFrontEdges:boolean):void {
   const stride=HUMAN_VERTEX_STRIDE,triangles:number[][][]=[],corners:number[][]=[];
   for(let i=start;i<data.length;i+=stride*3){
@@ -208,31 +208,58 @@ function fitChestFace(data:number[],start:number,fitFrontEdges:boolean):void {
   }
   const samePoint=(a:number[],b:number[])=>a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2];
   const front=(p:number[])=>corners.some(v=>samePoint(p,v));
-  const sourceY=(p:number[])=>p[1]!/HUMAN_REFERENCE_SCALE;
-  const split=(p0:number[],p1:number[])=>{
-    const [a,b]=p0[1]!<p1[1]!?[p0,p1]:[p1,p0];
-    const ay=sourceY(a),by=sourceY(b);
-    const t=(HUMAN_CHEST_Y-ay)/(by-ay);
-    const p=a.map((value,i)=>value+(b[i]!-value)*t);
-    p[15]=1+a[0]!*(1-t)*humanTorsoFraction(ay)+b[0]!*t*humanTorsoFraction(by)-p[0]!*humanTorsoFraction(sourceY(p));
-    return p;
-  };
+  type Point={values:number[];torsoX:number;front:boolean};
+  const scale=HUMAN_REFERENCE_SCALE,planesY=[HUMAN_CHEST_LOWER_Y,HUMAN_CHEST_Y,HUMAN_CHEST_UPPER_Y];
+  const planesX=[-HUMAN_CHEST_PEAK_X,0,HUMAN_CHEST_PEAK_X];
+  const torsoX=(values:number[])=>values[0]!*humanTorsoFraction(values[1]!/scale);
+  function cut(polygons:Point[][],axis:0|1,plane:number):Point[][] {
+    const line=plane*scale,epsilon=1e-8,next:Point[][]=[];
+    for(const polygon of polygons){
+      if(!polygon.some(p=>p.values[axis]!<line-epsilon)||!polygon.some(p=>p.values[axis]!>line+epsilon)){
+        next.push(polygon);continue;
+      }
+      const lower:Point[]=[],upper:Point[]=[];
+      for(const [i,a] of polygon.entries()){
+        const b=polygon[(i+1)%polygon.length]!,da=a.values[axis]!-line,db=b.values[axis]!-line;
+        if(da<=epsilon)lower.push(a);
+        if(da>=-epsilon)upper.push(a);
+        if(!((da< -epsilon&&db>epsilon)||(da>epsilon&&db< -epsilon)))continue;
+        const t=da/(da-db);
+        const point={values:a.values.map((value,k)=>value+(b.values[k]!-value)*t),
+          torsoX:a.torsoX+(b.torsoX-a.torsoX)*t,front:a.front&&b.front};
+        point.values[axis]=line;lower.push(point);upper.push(point);
+      }
+      next.push(lower,upper);
+    }
+    return next;
+  }
   data.length=start;
-  for(const triangle of triangles){
-    const crosses=(a:number[],b:number[])=>front(a)&&front(b)&&(sourceY(a)<HUMAN_CHEST_Y)!==(sourceY(b)<HUMAN_CHEST_Y);
-    const cuts=triangle.map((a,i)=>{
-      const b=triangle[(i+1)%3]!;
-      return crosses(a,b)&&(fitFrontEdges||a[0]!*b[0]!<0)?split(a,b):undefined;
-    });
-    const corner=triangle.findIndex((_,i)=>cuts[i]&&cuts[(i+2)%3]);
-    if(corner>=0){
-      const a=triangle[corner]!,b=triangle[(corner+1)%3]!,c=triangle[(corner+2)%3]!,ab=cuts[corner]!,ac=cuts[(corner+2)%3]!;
-      data.push(...a,...ab,...ac,...ab,...b,...c,...ab,...c,...ac);
-    }else{
-      const edge=cuts.findIndex(Boolean);
-      if(edge<0){data.push(...triangle.flat());continue;}
-      const a=triangle[edge]!,b=triangle[(edge+1)%3]!,c=triangle[(edge+2)%3]!,ab=cuts[edge]!;
-      data.push(...a,...ab,...c,...ab,...b,...c);
+  for(const [index,triangle] of triangles.entries()){
+    const face=triangle.map(values=>({values,torsoX:torsoX(values),front:front(values)}));
+    const frontFace=face.every(p=>p.front);
+    // Both halves of a side quad must share their exact subdivision. Cutting
+    // just the half with the forward edge leaves a T-junction across its UV.
+    const sideFit=fitFrontEdges&&(face.some(p=>p.front)||triangles[index^1]?.some(front));
+    if(!frontFace&&!sideFit){data.push(...triangle.flat());continue;}
+    let polygons=[face];
+    for(const plane of planesY)polygons=cut(polygons,1,plane);
+    for(const plane of planesX)polygons=cut(polygons,0,plane);
+    const vertex=(p:Point)=>{
+      const values=p.values.slice();
+      const rise=p.front?humanChestRise(values[0]!/scale,values[1]!/scale):0;
+      values[15]=1+p.torsoX-torsoX(values)+2*rise;
+      return values;
+    };
+    for(const polygon of polygons){
+      const a=vertex(polygon[0]!);
+      for(let i=1;i<polygon.length-1;i++){
+        const b=vertex(polygon[i]!),c=vertex(polygon[i+1]!);
+        const area=(b[0]!-a[0]!)*(c[1]!-a[1]!)-(b[1]!-a[1]!)*(c[0]!-a[0]!);
+        // A cut coinciding with the authored diagonal can leave a zero-area
+        // wedge. It has no surface, UV chart or geometric normal to submit.
+        if(frontFace&&Math.abs(area)<1e-10)continue;
+        data.push(...a,...b,...c);
+      }
     }
   }
 }

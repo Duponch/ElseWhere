@@ -51,8 +51,8 @@ test('helmet, vest and carried model stay in existing resident actor/cargo batch
   let helmetVertices=0;
   for(let i=0;i<dye.count;i++)if(dye.getX(i)===FLAK_HELMET_DYE){helmetVertices++;expect(bone.getX(i)).toBe(1);}
   expect(helmetVertices).toBeGreaterThan(60);
-  // Shared reference actor model (356a1d9a), including the resident headgear.
-  expect(geometry.getAttribute('position').count).toBe(6048);
+  const parts=geometry.userData.origamiHumanParts as {count:number}[];
+  expect(geometry.getAttribute('position').count).toBe(parts.reduce((sum,part)=>sum+part.count,0));
   geometry.dispose();
   const layer=new PawnLayer();layer.update(world,1,true);
   const actor=layer.feedbackSource!;

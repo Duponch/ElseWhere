@@ -37,6 +37,8 @@ export interface SharedPaintSurfaceOptions {
  /** Preparation-only rasterizers retain the real post-morph 3D surface here
   * while their clip positions address an atlas. Ordinary draws use view space. */
  readonly surfacePosition?:THREE.Node<'vec3'>;
+ /** Optional post-morph geometric normal for the painted surface. */
+ readonly surfaceNormal?:THREE.Node<'vec3'>;
  /** Optional exact coverage in the actual face domain. Pigment/paper RGB and
   * their original UVs remain unchanged; bump probes query their shifted UV. */
  readonly coverage?:(faceUv:THREE.Node<'vec2'>,faceProfile:THREE.Node<'float'>,probe?:'x'|'y')=>THREE.Node<'float'>;
@@ -87,7 +89,7 @@ export function paintColorForEncoding(context:GraphicsStyleContext,pastel:THREE.
  * same surface family and the original source height response. */
 function configureSharedPaintSurface(material:THREE.NodeMaterial,options:SharedPaintSurfaceOptions):void{
  material.vertexColors=false;
- if(!options.context){material.colorNode=options.pastel;return;}
+ if(!options.context){material.colorNode=options.pastel;if(options.surfaceNormal)material.normalNode=options.surfaceNormal;return;}
  const context=options.context,inputs=paintInputs(options),painted=surfaceColor(options,inputs);
  material.colorNode=paintColorForEncoding(context,options.pastel,painted);
  if(context.reliefEnabled){
@@ -98,10 +100,10 @@ function configureSharedPaintSurface(material:THREE.NodeMaterial,options:SharedP
   const mask=faceMaskAt(options,inputs.raw,metric),maskX=faceMaskAt(options,inputs.raw.add(inputs.raw.dFdx()),metric),maskY=faceMaskAt(options,inputs.raw.add(inputs.raw.dFdy()),metric);
   const sample=context.facePaintNode(pigment,mask,inputs.ids.x,inputs.ids.y,true,true,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(mask,inputs.ids.y)),dx=applyPhysicalPaintMetric(inputs.raw.dFdx(),metric,density),dy=applyPhysicalPaintMetric(inputs.raw.dFdy(),metric,density),
    hx=context.faceHeightNode(pigment.add(dx),maskX,inputs.ids.x,inputs.ids.y,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(maskX,inputs.ids.y,'x')),hy=context.faceHeightNode(pigment.add(dy),maskY,inputs.ids.x,inputs.ids.y,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(maskY,inputs.ids.y,'y'));
-  const bumped=referencePaintBumpNormal(sample.a,hx,hy,context.impasto.mul(.035));
-  material.normalNode=Fn(()=>{const result=vec3(normalView).toVar();If(context.surfaceEncoding.greaterThan(float(0)),()=>{result.assign(bumped);});return result;})();
+  const normal=options.surfaceNormal??normalView,bumped=referencePaintBumpNormal(sample.a,hx,hy,context.impasto.mul(.035),normal);
+  material.normalNode=Fn(()=>{const result=vec3(normal).toVar();If(context.surfaceEncoding.greaterThan(float(0)),()=>{result.assign(bumped);});return result;})();
   installGlobalReliefLod(material,context.reliefLod!);
- }else{material.normalNode=null;Reflect.set(material,'normalMap',null);Reflect.set(material,'bumpMap',null);}
+ }else{material.normalNode=options.surfaceNormal??null;Reflect.set(material,'normalMap',null);Reflect.set(material,'bumpMap',null);}
 }
 
 const installed=new WeakMap<THREE.NodeMaterial,{options:SharedPaintSurfaceOptions;release:()=>void}>();

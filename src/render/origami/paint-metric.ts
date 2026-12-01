@@ -53,10 +53,10 @@ export function applyPhysicalPaintMetric(uv:Node<'vec2'>,metric:Node<'vec3'>,den
 
 /** Pinned Three r186 forward-height response, with explicit samples so the
  * surface metric is shared rather than rebuilt inside isolated UV contexts. */
-export function referencePaintBumpNormal(h0:Node<'float'>,hx:Node<'float'>,hy:Node<'float'>,scale:Node<'float'>):Node<'vec3'> {
+export function referencePaintBumpNormal(h0:Node<'float'>,hx:Node<'float'>,hy:Node<'float'>,scale:Node<'float'>,normal=normalView):Node<'vec3'> {
   return Fn(()=>{
     const dH=vec2(hx.sub(h0),hy.sub(h0)).mul(scale).toVar();
-    const sx=positionView.dFdx().normalize(),sy=positionView.dFdy().normalize(),n=normalView;
+    const sx=positionView.dFdx().normalize(),sy=positionView.dFdy().normalize(),n=normal;
     const r1=sy.cross(n),r2=n.cross(sx),det=sx.dot(r1).mul(faceDirection);
     const gradient=det.sign().mul(dH.x.mul(r1).add(dH.y.mul(r2)));
     return det.abs().mul(n).sub(gradient).normalize();
