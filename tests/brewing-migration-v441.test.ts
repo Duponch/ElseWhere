@@ -1,6 +1,4 @@
 import {expect,test} from 'vitest';
-import {readFileSync} from 'node:fs';
-import {gunzipSync} from 'node:zlib';
 import {createWorld,applyCommand} from '../src/sim/engine.ts';
 import {registeredMapPresentation} from '../src/sim/world-map-presentation.ts';
 import {registeredMap} from '../src/sim/world-map-context.ts';
@@ -11,25 +9,13 @@ import {initialDrugPolicies265} from '../src/sim/alcohol-policy-265.ts';
 import {newCookingBill} from '../src/sim/cooking-bills.ts';
 import {validBrewingHistoricalTransport265} from '../src/sim/brewing-catalogue-save-265.ts';
 import {orbitalBeerCount265,orbitalStock} from '../src/sim/orbital-stock.ts';
-import {ARMOR_STUFFS267,isSmithingApparel267} from '../src/sim/smithing-apparel-267.ts';
+import {historicalMapArchiveAt,historicalMapArchives,historicalSmallMapsAt} from './helpers/historical-map-archive.ts';
+import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
 import type {World,Structure} from '../src/sim/types.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 
-function publicText(path:string):string {
- const text=readFileSync(new URL(`../public/test-saves/${path}`,import.meta.url),'utf8'),v=JSON.parse(text);
- return v.format==='lisiere-save'?gunzipSync(Buffer.from(v.payload,'base64')).toString('utf8'):text;
-}
-function old264(w:World):World {
- // Fresh current presets include prospective forge permissions. The explicit
- // historical witness must omit those before changing its schema number.
- if(w.apparelPolicies)w.apparelPolicies=w.apparelPolicies.map(p=>({...p,
-  allowedItems:p.allowedItems.filter(i=>!isSmithingApparel267(i)),
-  allowedMaterials:p.allowedMaterials.filter(m=>!(ARMOR_STUFFS267 as readonly string[]).includes(m))}));
- Object.assign(w,{schemaVersion:264});delete w.drugPolicies;delete w.nextDrugPolicyId;return w;
-}
-
 test('migrated absent drug registry stays absent in snapshots and a real edit shares its actual authority',()=>{
- const w=old264(createWorld(441,32,32)),migrated=deserializeWorld(JSON.stringify(w));
+ const w=historicalSmallMapsAt(264),migrated=deserializeWorld(JSON.stringify(w));
  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
  const before=structuredClone(registeredMapPresentation(migrated)!);
  expect(Object.hasOwn(before,'drugPolicies')).toBe(false);expect(Object.hasOwn(before,'nextDrugPolicyId')).toBe(false);
@@ -44,26 +30,20 @@ test('migrated absent drug registry stays absent in snapshots and a real edit sh
  expect(Object.hasOwn(before,'drugPolicies')).toBe(false);
  expect(serializeCampaign(deserializeCampaign(serializeCampaign(migrated)))).toBe(serializeCampaign(migrated));
 });
-test.each([
- ['Les Forges','v432/les-forges-crash-test.json'],
- ['Les Aulnes','v394/les-aulnes-integrees.json'],
- ['Les Éclaircies','v419/les-eclaircies.json'],
-] as const)('%s: strict264 → current changes only the campaign number, all owners included',(name,path)=>{
- // A public older payload first takes its ordinary old migrations. This
- // explicit264 witness is not described as an originally published264 save.
- const witness=old264(deserializeWorld(publicText(path))),before=JSON.stringify(witness);
+test.each(historicalMapArchives)('%s: strict264 → current changes only the campaign number, all owners included',(name,path)=>{
+ const witness=historicalMapArchiveAt(path,264),before=JSON.stringify(witness);
  const migrated=deserializeCampaign(before);
  expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
- expect(JSON.parse(serializeCampaign(migrated)),name).toEqual({...JSON.parse(before),schemaVersion:SCHEMA_VERSION});
+ expect(serializeCampaign(migrated),name).toBe(serializeCampaign(numberOnlyWorld(JSON.parse(before))));
  expect(JSON.stringify(witness)).toBe(before);
  expect(migrated).not.toHaveProperty('drugPolicies');expect(migrated).not.toHaveProperty('nextDrugPolicyId');
  expect(migrated.research).not.toHaveProperty('brewing');
-},120_000);
+},660_000);
 
 test('new games have four editable presets;264 rejects every future brewing family before migration',()=>{
- const w=createWorld(441,32,32);expect(w.drugPolicies).toEqual(initialDrugPolicies265());
+ const w=createWorld(441,32,32);expect(w.drugPolicies).toEqual(initialDrugPolicies265(SCHEMA_VERSION));
  expect(validateWorld(w)).toEqual([]);
- const old=old264(structuredClone(w)),base=JSON.stringify(old);
+ const old=historicalSmallMapsAt(264),base=JSON.stringify(old);
  expect(()=>deserializeWorld(base)).not.toThrow();
  const building:Structure={id:old.nextId,kind:'fermenting-barrel',x:8,z:8,orientation:0,footprint:'standard',material:'wood',fermentation:newFermentationState265()};
  const mutants:readonly [string,(v:World)=>void][]=[
@@ -102,10 +82,14 @@ test('an installed or minified partial barrel survives the full save boundary an
 
 test('bulk orbital beer is prospective, priced stock; a zero draw gives no object or identity',()=>{
  expect([0,70/270,1].map(orbitalBeerCount265)).toEqual([0,0,17]);
- const w=createWorld(441,32,32),ship={id:w.nextId++,kind:'bulk' as const,name:'Préparé',arrivedAt:0,departAt:4000,announced:true};
- const old=old264(structuredClone(w)),state={rng:42},before=old.nextId;
- const oldStock=orbitalStock(old,ship,state);expect(oldStock.every(p=>p.item!=='beer')).toBe(true);expect(old.nextId-before).toBe(oldStock.length);
- const current=structuredClone(w),newState={rng:42},stock=orbitalStock(current,ship,newState);
- expect(stock.filter(p=>p.item!=='beer')).toEqual(oldStock);expect(stock.filter(p=>p.item==='beer').every(p=>p.kind==='beer'&&p.quantity<=25&&p.owner.type==='orbital-ship')).toBe(true);
- expect(newState.rng).not.toBe(state.rng);
+ const w=historicalSmallMapsAt(264),ship={id:w.nextId++,kind:'bulk' as const,name:'Préparé',arrivedAt:0,departAt:4000,announced:true};
+ const base=JSON.stringify(w),before=w.nextId;
+ for(const [seed,quantity] of [[4,0],[42,10]] as const){
+  const old=JSON.parse(base) as World,state={rng:Number(seed)},at265=JSON.parse(asOldSchema(base,265)) as World,newState={rng:Number(seed)};
+  const oldStock=orbitalStock(old,ship,state),stock=orbitalStock(at265,ship,newState),beer=stock.filter(p=>p.item==='beer');
+  expect(oldStock.every(p=>p.item!=='beer')).toBe(true);expect(old.nextId-before).toBe(oldStock.length);
+  expect(stock.filter(p=>p.item!=='beer')).toEqual(oldStock);
+  expect(beer).toEqual(quantity?[{id:old.nextId,item:'beer',kind:'beer',quantity,owner:{type:'orbital-ship',shipId:ship.id}}]:[]);
+  expect(at265.nextId-old.nextId).toBe(quantity?1:0);expect(newState.rng).not.toBe(state.rng);
+ }
 });

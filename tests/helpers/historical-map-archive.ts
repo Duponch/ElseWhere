@@ -17,7 +17,7 @@ export const historicalMapArchives=[
 /** Reconstruct a predecessor before applying any later migration. Between
  * these three archives and the requested schemas, only 251→252 and 254→255
  * add data. Both use the production constructors. */
-export function historicalMapArchiveAt(path:string,version:263|266|267|268|269|270|271|272):World {
+export function historicalMapArchiveAt(path:string,version:263|264|266|267|268|269|270|271|272):World {
  const stored=readFileSync(new URL(`../../public/test-saves/${path}`,import.meta.url),'utf8');
  const envelope=JSON.parse(stored);
  let world:World=envelope;
@@ -43,7 +43,7 @@ export function historicalSmallMaps253():World {
  return world;
 }
 
-export function historicalSmallMapsAt(version:255|263|266|267|268|269|270|271|272|279):World {
+export function historicalSmallMapsAt(version:255|263|264|266|267|268|269|270|271|272|279):World {
  const world=historicalSmallMaps253();
  Object.assign(world,{schemaVersion:255});migrateWorldRegistry(world);
  Object.assign(world,{schemaVersion:version});return world;
