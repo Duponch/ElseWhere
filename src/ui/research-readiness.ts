@@ -44,7 +44,7 @@ const minimumSchema:Partial<Record<ResearchProject,number>>={
   electricity:382,'passive-cooler':382,
   'penoxycyline-production':337,'carpet-making':355,ieds:357,devilstrand:358,
   'blowback-operation':340,'recurve-bow':326,greatbow:326,
-  'transport-pods':409,'flatscreen-television':413,'moisture-pump':413,
+  'transport-pods':409,'flatscreen-television':413,'moisture-pump':413,'watermill-generator':414,'rocket-swarm-turret':414,
   'long-range-mineral-scanner':298,'ship-computer':298,'ship-sensors':298,
   'tree-sowing':291,'ship-cryptosleep':277,'ship-engine':276,
   'ship-basics':275,'ship-reactor':275,prosthetics:273,cryptosleep:271,'long-blades':270,brewing:265,'geothermal-power':264,pemmican:248,'biofuel-refining':218,'nutrient-paste':217,'deep-drilling':215,'ground-scanner':215,

@@ -10,6 +10,7 @@ import type {Tool} from '../src/ui/layout';
 import {toolDefinitions} from '../src/ui3d/native-catalog.ts';
 import { researchProjects } from '../src/ui/research-projects';
 import { deconstructionCamp,fixtureBuilding } from './scenarios/deconstruction';
+import { watermillWaterCells414 } from '../src/sim/watermill-content-414';
 
 const constructionTools=toolDefinitions.filter(tool=>tool.category!=='orders'&&tool.category!=='zones');
 // Core hides these two build designators above the Neolithic tech level.
@@ -57,6 +58,13 @@ function engineAdmission(world:World,tool:Tool):CommandResult {
     world.geysers={revision:1,atTick:world.tick,items:[{id:world.nextId++,x:10,z:10,ticksUntilSpray:500,sprayTicksLeft:0}]};
     try{return canDesignate(world,command(world,tool));}
     finally{if(site)world.site=site;else delete world.site;if(geysers)world.geysers=geysers;else delete world.geysers;world.nextId=nextId;}
+  }
+  if(tool==='watermill-generator'){
+    // Declared shallow river under the five wheel cells, restored after the query.
+    const cells=watermillWaterCells414({x:8,z:8,orientation:0}),saved=cells.map(c=>world.tiles[c.z*world.width+c.x]);
+    for(const c of cells)world.tiles[c.z*world.width+c.x]={terrain:'river-shallow'};
+    try{return canDesignate(world,command(world,tool));}
+    finally{cells.forEach((c,i)=>{world.tiles[c.z*world.width+c.x]=saved[i]!;});}
   }
   return canDesignate(world,command(world,tool));
 }

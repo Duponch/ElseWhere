@@ -79,7 +79,7 @@ test('V357 direct historical schemas preserve the exact explicit selection gates
     ['tube-television',190],['packaged-survival-meals',188],['hospital-bed',187],['autodoors',143],
     ['bionics',383],['cocoa',395],['marine-armor',393],['shield-belts',396],
     ['psychite-refining',395],['psychoid-brewing',397],['wake-up-production',397],
-    ['mortars',401],['foam-turret',406],['autocannon-turret',406],['transport-pods',409],['uranium-slug-turret',410],['flatscreen-television',413],['moisture-pump',413]];
+    ['mortars',401],['foam-turret',406],['autocannon-turret',406],['transport-pods',409],['uranium-slug-turret',410],['flatscreen-television',413],['moisture-pump',413],['watermill-generator',414],['rocket-swarm-turret',414]];
   for(const [id,schema] of gates){
     const w=camp();fixtureBuilding(w,'research-bench',8,8);remaining(w,id);
     if(id==='vitals-monitor'){advanced(w);analyzer(w);}
