@@ -3,7 +3,7 @@ import {buildNativeWorld,setNativeWorldTab} from '../src/ui3d/native-world';
 import {layoutNativePage} from '../src/ui3d/native-layout';
 import type {NativeControl,NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-contract';
 import {groupSourceChoices} from '../src/sim/group-authority';
-import {registryCamp} from './helpers/world-maps-v255';
+import {command as applyWorldCommand,markCaravanSourceAtHome,registryCamp} from './helpers/world-maps-v255';
 import type {MaterialPile} from '../src/sim/types';
 
 /** Declared initial UI fixture: extra finite ration piles, no loading, trip or
@@ -13,6 +13,7 @@ function fixture(extra=35){
   const world=registryCamp();
   for(let i=0;i<extra;i++)world.piles.push({id:world.nextId++,kind:'food',item:'survival-meal',quantity:10,
     owner:{type:'ground',x:2+i%8,z:21+Math.floor(i/8)}} satisfies MaterialPile);
+  for(const pile of world.piles)if(pile.owner.type==='ground')markCaravanSourceAtHome(world,pile);
   const all=groupSourceChoices(world),destination=world.planet!.civilianTile;
   let page:NativePage;
   const state:NativeUiState={world,panel:'world',category:'orders',tool:'select',orientation:0,selectedPawnIds:[],selectedObjects:[],
@@ -102,11 +103,20 @@ test('source information remains readable through native hints and its painted l
   }
 });
 
-test('paging does not discard a selected source that became forbidden and the ordinary preview still refuses it',async()=>{
+test('paging preserves a temporarily inaccessible source and the ordinary preview still refuses it',async()=>{
   const f=fixture(),chosen=f.all[0]!.pile;await f.click('group-formation-open');await f.click(`formation-person-${f.world.pawns[0]!.id}-toggle`);
-  await f.commit('formation-destination',String(f.destination));await f.commit(`formation-pile-${chosen.id}`,'3');chosen.forbidden=true;
+  await f.commit('formation-destination',String(f.destination));await f.commit(`formation-pile-${chosen.id}`,'3');
+  if(chosen.owner.type!=='ground')throw Error('Missing ground source');
+  const {x,z}=chosen.owner;
+  applyWorldCommand(f.world,{type:'area',action:'forbid',from:{x,z},to:{x,z}});
+  await f.click('formation-sources-next');await f.click('formation-sources-previous');
+  expect(chosen.forbidden).toBe(true);expect(f.row(`formation-pile-${chosen.id}`).input?.value).toBe('3');
+  expect(f.row('formation-draft-preview').value).toBe('Choix admissibles');
+  applyWorldCommand(f.world,{type:'area',action:'remove-home',from:{x,z},to:{x,z}});
   const before=JSON.stringify(f.world);await f.click('formation-sources-next');await f.click('formation-sources-previous');
-  expect(f.row(`formation-pile-${chosen.id}`).input?.value).toBe('3');expect(f.row(`formation-pile-${chosen.id}`).hint).toContain('interdit');
-  expect(f.row('formation-draft-preview').value).toBe('source-or-carrier-capacity');expect(f.row(`formation-pile-${chosen.id}`).hint).toMatch(/interdit/i);await expect(f.click('formation-preview')).rejects.toThrow('source-or-carrier-capacity');
+  expect(f.visible().some(row=>row.id===`formation-pile-${chosen.id}`)).toBe(false);
+  expect(f.row('formation-draft-preview').value).toBe('source-or-carrier-capacity');await expect(f.click('formation-preview')).rejects.toThrow('source-or-carrier-capacity');
   expect(f.command).not.toHaveBeenCalled();expect(JSON.stringify(f.world)).toBe(before);
+  markCaravanSourceAtHome(f.world,chosen);await f.click('formation-sources-next');await f.click('formation-sources-previous');
+  expect(f.row(`formation-pile-${chosen.id}`).input?.value).toBe('3');expect(f.row('formation-draft-preview').value).toBe('Choix admissibles');
 });
