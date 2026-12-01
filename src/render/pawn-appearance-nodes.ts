@@ -8,7 +8,8 @@ import {HUMAN_LIMB_VISUALS} from './human-anatomy-presentation';
 import {ORIGAMI_HUMAN_BIND,HUMAN_REFERENCE_SCALE} from './origami/human-geometry';
 import {ORIGAMI_NOSE_DYE} from './origami/human-reference';
 import {HUMAN_CHEST_RISE,HUMAN_CHEST_STEPS} from './human-bind-fit';
-import {HUMAN_OPEN_HEADGEAR_RIMS,HUMAN_HAIR_FITS,HUMAN_HAIR_SIDE_FIT,HUMAN_HAIR_LONG_SIDE_FIT,HUMAN_HAIR_SEAM_OVERLAP,HUMAN_HAIR_MIN_BAND_HEIGHT,HUMAN_HAIR_SIDE_HEM_WIDTH,HUMAN_HAIR_SIDE_HEM_DEPTH} from './human-headgear-fit';
+import {HUMAN_HAIR_SIDE_FIT,HUMAN_HAIR_LONG_SIDE_FIT,HUMAN_HAIR_MIN_BAND_HEIGHT,HUMAN_HAIR_SIDE_HEM_WIDTH,HUMAN_HAIR_SIDE_HEM_DEPTH} from './human-headgear-fit';
+import {humanHeadgearFitNodes} from './human-headgear-fit-nodes';
 
 /** Original CPU aliases remain inspectable; the Origami shader spends one
  * vertex location on both traits, keeping real UVs within the device limit. */
@@ -63,9 +64,8 @@ export function pawnMorph(point:Node<'vec3'>,origami=false,traits?:{bone:Node<'f
       }).ElseIf(headgear.notEqual(uint(0)).and(headgear.notEqual(uint(4))),()=>{
         // Same authored underside/opening as the CPU portrait and atlas fit.
         const scale=HUMAN_REFERENCE_SCALE;
-        const rim=HUMAN_OPEN_HEADGEAR_RIMS.reduce<Node<'vec4'>>((value,row)=>headgear.equal(uint(row.code)).select(
-          vec4(row.y+HUMAN_HAIR_SEAM_OVERLAP,row.halfX,row.back,row.front),value),vec4(0)).mul(scale).toVar();
-        const lock=HUMAN_HAIR_FITS.reduce<Node<'vec4'>>((value,row)=>fit.equal(row.fit).select(vec4(row.bottom,row.top,row.back,row.crop?1:0),value),vec4(0)).mul(scale).toVar();
+        const table=humanHeadgearFitNodes(headgear,fit);
+        const rim=table.rim.mul(scale).toVar(),lock=table.lock.mul(scale).toVar();
         const along=fitted.y.sub(lock.x).div(lock.y.sub(lock.x)).clamp(0,1).toVar();
         const bottom=lock.w.greaterThan(0).select(lock.x.min(rim.x.sub(HUMAN_HAIR_MIN_BAND_HEIGHT*scale)),lock.x);
         fitted.y.assign(mix(bottom,rim.x,along));

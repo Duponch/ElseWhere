@@ -55,6 +55,18 @@ export const HUMAN_HAIR_FITS=Object.freeze([
   lock(HUMAN_HAIR_BACK_FIT,1),lock(HUMAN_HAIR_SIDE_FIT,4,true),
   lock(HUMAN_HAIR_LONG_BACK_FIT,6),lock(HUMAN_HAIR_LONG_SIDE_FIT,8,true),
 ]);
+
+/** Cold immutable shader metadata: actual even headgear codes index the first
+ * domain, negative bind tags index the second. Neutral padded rows keep both
+ * domains directly addressable without a select chain or a frame-time writer. */
+export function packHumanHeadgearFitRows():{rows:Float32Array;rimRows:number;lockRows:number} {
+  const rimRows=Math.max(...HUMAN_OPEN_HEADGEAR_RIMS.map(row=>row.code>>>1))+1;
+  const lockRows=Math.max(...HUMAN_HAIR_FITS.map(row=>-row.fit))+1;
+  const rows=new Float32Array((rimRows+lockRows)*4);
+  for(const row of HUMAN_OPEN_HEADGEAR_RIMS)rows.set([row.y+HUMAN_HAIR_SEAM_OVERLAP,row.halfX,row.back,row.front],(row.code>>>1)*4);
+  for(const row of HUMAN_HAIR_FITS)rows.set([row.bottom,row.top,row.back,row.crop?1:0],(rimRows-row.fit)*4);
+  return {rows,rimRows,lockRows};
+}
 export function humanHairFitTag(dye:number):number {
   if(dye===100)return HUMAN_HAIR_CROP_FIT;
   if(dye===102)return HUMAN_HAIR_FRINGE_FIT;

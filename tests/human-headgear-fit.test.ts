@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import {origamiHumanParts,HUMAN_REFERENCE_SCALE as S} from '../src/render/origami/human-geometry';
 import {pawnGeometry} from '../src/render/pawn-geometry';
 import {fitHumanBindPoint} from '../src/render/human-bind-fit';
-import {humanHairFitTag,HUMAN_HAIR_MIN_BAND_HEIGHT,HUMAN_HAIR_SEAM_OVERLAP} from '../src/render/human-headgear-fit';
+import {humanHairFitTag,HUMAN_HAIR_MIN_BAND_HEIGHT,HUMAN_HAIR_SEAM_OVERLAP,HUMAN_OPEN_HEADGEAR_RIMS,HUMAN_HAIR_FITS,packHumanHeadgearFitRows} from '../src/render/human-headgear-fit';
 import {apparelAppearance,apparelHeadgearCode,visibleHairMask} from '../src/render/character-apparel';
 import {HAIR_MASKS} from '../src/render/pawn-appearance-shape';
 import {HEAD_TYPES,HAIR_STYLES,type PawnAppearance} from '../src/sim/pawn-appearance';
@@ -22,6 +22,24 @@ const caps=[
   [14,'apparel-bowler-brim','apparel-bowler-crown'],
 ] as const;
 const worn=(item:ApparelItem)=>apparelAppearance([{id:7,kind:'apparel',item,quantity:1,owner:{type:'apparel',pawnId:1},apparel:newApparelState(item)} as MaterialPile]);
+
+test('packed hair metadata addresses the exact original float constants with one bounded static buffer',()=>{
+  const {rows,rimRows,lockRows}=packHumanHeadgearFitRows();
+  expect(rimRows).toBe(Math.max(...HUMAN_OPEN_HEADGEAR_RIMS.map(row=>row.code/2))+1);
+  expect(lockRows).toBe(Math.max(...HUMAN_HAIR_FITS.map(row=>-row.fit))+1);
+  expect(rows.byteLength).toBe((rimRows+lockRows)*4*Float32Array.BYTES_PER_ELEMENT);
+  expect(rows.byteLength).toBeLessThanOrEqual(256);
+  const occupied=new Set<number>();
+  for(const row of HUMAN_OPEN_HEADGEAR_RIMS){
+    const index=row.code>>>1;occupied.add(index);
+    expect(Array.from(rows.subarray(index*4,index*4+4))).toEqual([row.y+HUMAN_HAIR_SEAM_OVERLAP,row.halfX,row.back,row.front].map(Math.fround));
+  }
+  for(const row of HUMAN_HAIR_FITS){
+    const index=rimRows-row.fit;occupied.add(index);
+    expect(Array.from(rows.subarray(index*4,index*4+4))).toEqual([row.bottom,row.top,row.back,row.crop?1:0].map(Math.fround));
+  }
+  for(let index=0;index<rimRows+lockRows;index++)if(!occupied.has(index))expect(Array.from(rows.subarray(index*4,index*4+4))).toEqual([0,0,0,0]);
+});
 
 test('every open rim fits all retained hairstyle pieces at its actual underside and morphed inner opening',()=>{
   const parts=origamiHumanParts(true,false,false,false,true);
