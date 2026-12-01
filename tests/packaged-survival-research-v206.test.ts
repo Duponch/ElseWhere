@@ -5,17 +5,22 @@ import { cookingSpot } from '../src/sim/cooking-bills.ts';
 import type { CookingTask } from '../src/sim/cooking-types.ts';
 import { addGroundMaterial,refreshStock } from '../src/sim/materials.ts';
 import { validPackagedSurvivalState } from '../src/sim/packaged-survival-save.ts';
-import {withoutFodderDefaults,withoutPredatorDefaults} from './scenarios/legacy-skills.ts';
+import {asOldSchema,numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 import { planCookingOrder } from '../src/sim/player-cooking.ts';
 import { productionWorkTotal } from '../src/sim/production-recipes.ts';
 import { MICROELECTRONICS_RESEARCH_COST,PACKAGED_SURVIVAL_MEALS_RESEARCH_COST,packagedSurvivalMealsUnlocked,processResearch,researchCost,researchPrerequisite,researchStationUsable } from '../src/sim/research.ts';
 import { validateResearch } from '../src/sim/research-save.ts';
-import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
-import { preparePackagedSurvivalDemo } from '../scripts/create-packaged-survival-v206-test-save.ts';
+import { registeredMapPresentation } from '../src/sim/world-map-presentation.ts';
+import type { World } from '../src/sim/types.ts';
 import { packagedSurvivalCamp } from './scenarios/packaged-survival-v206.ts';
 
 const packet=(encoder:SnapshotEncoder,w:World,checkpoint=false)=>structuredClone(encoder.encode(w,0,1,checkpoint));
 const progress=(w:World)=>w.research!.packagedSurvivalMeals!;
+const demo=new URL('../public/test-saves/v206/repas-survie.json',import.meta.url);
+const preparePackagedSurvivalDemo=()=>deserializeWorld(readHistoricalSave(demo));
+function exactProjection(actual:World,world:World){
+  const expected=registeredMapPresentation(world);expect(expected).toBeDefined();expect(actual).toEqual(expected);
+}
 function start(w:World):void {
   expect(applyCommand(w,{type:'research-project',project:'packaged-survival-meals'})).toMatchObject({ok:true});
   expect(applyCommand(w,{type:'priority',pawnId:w.pawns[0]!.id,work:'research',value:1})).toMatchObject({ok:true});
@@ -79,14 +84,10 @@ test('a prepared advanced desk requires actual power and releases its research t
 });
 
 test('strict 187 migration preserves existing acquired rations and rejects every future research key before granting anything',()=>{
-  const w=preparePackagedSurvivalDemo();delete w.research!.packagedSurvivalMeals;
-  addGroundMaterial(w,'food',2,{x:21,z:21},'survival-meal');refreshStock(w);
-  const old=withoutPredatorDefaults(withoutFodderDefaults(JSON.parse(serializeWorld(w))));old.schemaVersion=187;
-  for(const pawn of old.pawns){delete pawn.recreation.tolerance.television;delete pawn.recreation.bored.television;}
+  const old=JSON.parse(asOldSchema(readHistoricalSave(demo),187)) as World;delete old.research!.packagedSurvivalMeals;
+  addGroundMaterial(old,'food',2,{x:21,z:21},'survival-meal');refreshStock(old);
   const serialized=JSON.stringify(old),loaded=deserializeWorld(serialized);
-  // V282 extends the untouched historical meals-only policy; the other
-  // prepared policies are customized by the pre-predator fixture helper.
-  expect(loaded).toEqual({...old,schemaVersion:SCHEMA_VERSION,foodPolicies:old.foodPolicies.map((policy:World['foodPolicies'][number])=>policy.id===2?{...policy,allowed:[...policy.allowed,'nutrient-paste-meal']}:policy),pawns:old.pawns.map((pawn:World['pawns'][number])=>({...pawn,recreation:{...pawn.recreation,tolerance:{...pawn.recreation.tolerance,television:0},bored:{...pawn.recreation.bored,television:false}}}))});expect(loaded.research!.packagedSurvivalMeals).toBeUndefined();
+  expect(loaded).toEqual(numberOnlyWorld(JSON.parse(serialized)));expect(loaded.research!.packagedSurvivalMeals).toBeUndefined();
   expect(loaded.piles.filter(p=>p.item==='survival-meal').map(p=>p.quantity)).toEqual([2]);
   expect(JSON.stringify(old)).toBe(serialized);
   for(const change of [
@@ -130,14 +131,18 @@ test('incomplete, active and future completion records are refused without repai
 });
 
 test('numeric queued job orders remain valid beside incomplete packaged research in saves and bridge frames',()=>{
-  const w=preparePackagedSurvivalDemo(),p=w.pawns[0]!;
-  start(w);stepWorld(w);expect(p.research).toBeDefined();
-  w.resources.push({id:w.nextId++,kind:'tree',x:20,z:20,amount:12});
+  const w=preparePackagedSurvivalDemo(),[researcher,p]=w.pawns;
+  start(w);stepWorld(w);expect(researcher!.research).toBeDefined();
+  w.resources.push({id:w.nextId++,kind:'tree',x:20,z:20,amount:12},{id:w.nextId++,kind:'tree',x:21,z:20,amount:12});
+  if(!p)throw Error('Missing second worker');
   expect(applyCommand(w,{type:'priority',pawnId:p.id,work:'gather',value:1})).toMatchObject({ok:true});
   expect(applyCommand(w,{type:'designate',kind:'chop',x:20,z:20})).toMatchObject({ok:true});
+  const active=w.jobs.at(-1)!;
+  expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:active.id,queue:false})).toMatchObject({ok:true});
+  expect(applyCommand(w,{type:'designate',kind:'chop',x:21,z:20})).toMatchObject({ok:true});
   const job=w.jobs.at(-1)!;
   expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:job.id,queue:true})).toMatchObject({ok:true});
-  expect(p.orders.queue).toContain(job.id);
+  expect(p.orders).toEqual({active:active.id,queue:[job.id]});expect(researcher!.research).toBeDefined();
   expect(validateWorld(w)).toEqual([]);expect(validPackagedSurvivalState(w,188)).toBe(true);
   expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
@@ -167,10 +172,10 @@ test('research checkpoints and same-tick deltas reject corruption atomically whi
   }
   const adopted=decoder.adopt(delta);expect(adopted.status).toBe('applied');
   if(adopted.status!=='applied')throw Error('Valid research delta refused after corruption.');
-  expect(adopted.world).toEqual(w);expect(first.world).toEqual(frozen);
+  exactProjection(adopted.world,w);expect(first.world).toEqual(frozen);
   const active=structuredClone(adopted.world);until(w,()=>packagedSurvivalMealsUnlocked(w));
   const done=decoder.adopt(packet(encoder,w));expect(done.status).toBe('applied');
-  if(done.status==='applied')expect(done.world).toEqual(w);
+  if(done.status==='applied')exactProjection(done.world,w);
   expect(adopted.world).toEqual(active);
   expect(new SnapshotDecoder().adopt(packet(encoder,w,true)).status).toBe('applied');
 });
@@ -217,7 +222,7 @@ test('packaged production envelopes reject wrong quotas, stations, phases and pr
       if(bad.kind==='checkpoint')expect(new SnapshotDecoder().adopt(bad).status).toBe('resync');
     }
     const next=decoder.adopt(delta);expect(next.status).toBe('applied');
-    if(next.status==='applied')expect(next.world).toEqual(source);
+    if(next.status==='applied')exactProjection(next.world,source);
     expect(first.world).toEqual(frozen);
   }
 });
