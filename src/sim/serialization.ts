@@ -1927,8 +1927,12 @@ function deserializeCampaignObserved(serialized: string): CampaignState {
     // No old exposure, damage, random draw, item or owner is reconstructed.
     input.schemaVersion=252;
     input.deterioration=createDeteriorationState(Number(input.seed),Number(input.tick));
-    if(record(input.secondarySite)&&record(input.secondarySite.map))
-      input.secondarySite.map.deterioration=createDeteriorationState(Number(input.secondarySite.map.seed),Number(input.tick));
+    if(record(input.secondarySite)&&record(input.secondarySite.map)){
+      const map=input.secondarySite.map;
+      // Earlier guards may have read a context for the original map record.
+      // Replacing that record exposes its new local clock to the V252 guard.
+      input.secondarySite.map={...map,deterioration:createDeteriorationState(Number(map.seed),Number(input.tick))};
+    }
   }
   if(record(input)&&input.schemaVersion===252){
     const old=(migrationStep(chain,252)?validateCampaignSchema(input,252):[]);if(old.length)throw new Error('Invalid version252 save: '+old.join(' '));

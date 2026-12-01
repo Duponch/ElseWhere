@@ -1,4 +1,3 @@
-import {createDeteriorationState} from '../src/sim/deterioration-content.ts';
 import {expect,test} from 'vitest';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {validBurnApparelHistoricalTransport,validBurnApparelTransport} from '../src/sim/burn-apparel-save.ts';
@@ -6,12 +5,19 @@ import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {newCookingBill,cookingSpot} from '../src/sim/cooking-bills.ts';
 import {PRODUCTION_WORK_SCALE} from '../src/sim/production-recipes.ts';
 import {addMaterial,refreshStock} from '../src/sim/materials.ts';
-import {SCHEMA_VERSION,type World,type Structure} from '../src/sim/types.ts';
+import type {World,Structure} from '../src/sim/types.ts';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import {equipmentCamp} from './scenarios/equipment.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
-import {preparedCassandraExpedition} from './scenarios/secondary-incidents-v379.ts';
+import {historicalSmallMaps253} from './helpers/historical-map-archive.ts';
+import {asOldSchema,numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
-const as250=(w:World)=>{(w as {schemaVersion:number}).schemaVersion=250;delete w.deterioration;if(w.secondarySite)delete w.secondarySite.map.deterioration;return w;};
+function historical250():World {
+ const world=historicalSmallMaps253();
+ // Only V252 adds a field between these released formats.
+ delete world.deterioration;delete world.secondarySite!.map.deterioration;
+ return JSON.parse(asOldSchema(JSON.stringify(world),250));
+}
 /** Declared save-boundary states, not a claimed played production chronology. */
 function prepared(stage:'source'|'held'|'placed'='source'){
  const w=equipmentCamp(1),p=w.pawns[0]!;w.piles=[];p.priorities.haul=1;p.priorities.cook=0;
@@ -33,7 +39,7 @@ test.each(['source','held','placed'] as const)('251 whole apparel at %s keeps or
  const {w,p,pile}=prepared(stage),before=JSON.stringify(w);
  expect(validBurnApparelTransport(w)).toBe(true);expect(validateWorld(w)).toEqual([]);
  expect(deserializeWorld(serializeWorld(w))).toEqual(w);
- const adopted=checkpoint(w);expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(w);
+ const adopted=checkpoint(w);expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
  expect(JSON.stringify(w)).toBe(before);expect(p.priorities.cook).toBe(0);expect(pile.quantity).toBe(1);
 });
 
@@ -47,8 +53,8 @@ test('a prepared queued whole-input reservation survives; duplicate queues and h
 });
 
 test('250 validates both original maps then migrates only the version; inactive corruption is not repaired',()=>{
- const {w}=preparedCassandraExpedition();as250(w);const before=JSON.stringify(w);
- const next=deserializeWorld(before);const expected={...w,schemaVersion:SCHEMA_VERSION,deterioration:createDeteriorationState(w.seed,w.tick),secondarySite:{...w.secondarySite!,map:{...w.secondarySite!.map,deterioration:createDeteriorationState(w.secondarySite!.map.seed,w.tick)}}};expect(next).toEqual(expected);expect(JSON.stringify(w)).toBe(before);
+ const w=historical250(),before=JSON.stringify(w);
+ expect(deserializeWorld(before)).toEqual(numberOnlyWorld(JSON.parse(before)));expect(JSON.stringify(w)).toBe(before);
  const bad=structuredClone(w);bad.secondarySite!.map.pawns[0]!.orders.queue='bad' as never;
  expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
 });
@@ -63,10 +69,10 @@ test('250 refuses the future recipe in bills, tasks, queues, packs, archives, in
   w=>w.visitors={departed:[{pawn:{cooking:{recipe:'burn-apparel'}}}]},
   w=>w.groupLosses=[{pawn:{orders:{queue:[{cooking:{recipe:'burn-apparel'}}]}}}],
  ];
- for(const probe of probes){const w=as250(equipmentCamp(1));probe(w);const before=JSON.stringify(w);
+ for(const probe of probes){const w=historical250();probe(w);const before=JSON.stringify(w);
   expect(validBurnApparelHistoricalTransport(w,250)).toBe(false);expect(()=>deserializeWorld(before)).toThrow(/apparel-burning/i);expect(JSON.stringify(w)).toBe(before);
  }
- const {w}=preparedCassandraExpedition();as250(w);(w.secondarySite!.map.structures as unknown as any[]).push({bills:[{recipe:'burn-apparel'}]});
+ const w=historical250();(w.secondarySite!.map.structures as unknown as any[]).push({bills:[{recipe:'burn-apparel'}]});
  expect(()=>deserializeWorld(JSON.stringify(w))).toThrow(/apparel-burning/i);
  expect(validBurnApparelHistoricalTransport({world:{schemaVersion:250},structures:{upserted:[{bills:[{recipe:'burn-apparel'}]}]}},250)).toBe(false);
 });
@@ -97,7 +103,10 @@ test('current input/output/filter/owner corruption refuses before saving or adop
 });
 
 test('old full/delta future markers refuse without replacing the last adopted owner graph',()=>{
- const w=as250(equipmentCamp(1));if(w.fires)w.fires.clockCore=w.tick*10;
+ // Original single-map V250 from 1823bc0a, before apparel burning.
+ const raw=readHistoricalSave(new URL('./fixtures/legacy-burn-apparel-250.json.gz',import.meta.url));
+ const w=JSON.parse(raw) as World;
+ expect(w.schemaVersion).toBe(250);expect(deserializeWorld(raw)).toEqual(numberOnlyWorld(JSON.parse(raw)));
  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
  const full=structuredClone(encoder.encode(w,0,0));const first=decoder.adopt(full);expect(first.status).toBe('applied');
  if(first.status!=='applied')throw Error('Expected baseline adoption');const before=JSON.stringify(first.world);
@@ -107,5 +116,5 @@ test('old full/delta future markers refuse without replacing the last adopted ow
  const sparse=structuredClone(delta) as unknown as Record<string,any>;delete sparse.world.structures;
  sparse.structures={upserted:[{bills:[{recipe:'burn-apparel'}]}],removed:[]};
  expect(decoder.adopt(sparse as never).status).toBe('resync');expect(JSON.stringify(first.world)).toBe(before);
- const last=decoder.adopt(delta);expect(last.status).toBe('applied');if(last.status==='applied')expect(last.world).toEqual(w);
+ const last=decoder.adopt(delta);expect(last.status).toBe('applied');if(last.status==='applied')expect(last.world).toEqual(campaignPresentation(w));
 });
