@@ -141,7 +141,7 @@ export function processAnimalTraining282(w:World,p:Pawn,task:AnimalTrainingTask2
  if(++task.progress<duration)return;
  task.progress=0;
  if(feeding){
-  const consumed=food!,risk={item:consumed.item,...consumed.foodPoison?{foodPoison:{...consumed.foodPoison}}:{}};
+  const consumed=food!,risk={item:consumed.item,...consumed.foodPoison?{foodPoison:{...consumed.foodPoison}}:{}} as const;
   markPileContentWrite379(consumed).quantity-=task.feedUnits;markPileContentWrite379(task).quantity-=task.feedUnits;
   if(!consumed.quantity){splicePileEntries(w.piles,w.piles.indexOf(consumed),1);task.carryPileId=null;}
   a.food=Math.min(animalNutritionMax(a),a.food+task.feedUnits*ITEM_DEFINITIONS[consumed.item].nutrition/100);

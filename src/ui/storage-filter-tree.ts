@@ -79,7 +79,7 @@ export const STORAGE_FILTER_TREE:readonly StorageFilterNode[]=[
 const searchText=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
 const catalogueIndex=new WeakMap<StorageFilterNode,{leaves:readonly StorageLeafId[];label:string;id:string}>();
 function indexCatalogueLeaves(node:StorageFilterNode):readonly StorageLeafId[] {
-  const leaves=Object.freeze(node.item?[node.item]:(node.children??[]).flatMap(indexCatalogueLeaves));
+  const leaves=Object.freeze<StorageLeafId[]>(node.item?[node.item]:(node.children??[]).flatMap(indexCatalogueLeaves));
   catalogueIndex.set(node,{leaves,label:searchText(node.label),id:searchText(node.id)});
   return leaves;
 }

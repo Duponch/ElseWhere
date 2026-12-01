@@ -1,3 +1,5 @@
+import {parseXml} from '../src/import/rimworld/xml.ts';
+import {readThing} from '../src/import/rimworld/rws-save.ts';
 import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 import {convertRwsSave} from '../src/import/rimworld/convert.ts';
@@ -10,7 +12,7 @@ import {productionResearchUnlocked,validFlakIngredients} from '../src/sim/machin
 import {projectProgress,researchCost,selectResearch} from '../src/sim/research.ts';
 import {newPowerState} from '../src/sim/power-rules.ts';
 import {SCHEMA_VERSION,type Structure,type World} from '../src/sim/types.ts';
-import {isUtilityApparel416,UTILITY_APPAREL_SCHEMA_416,type UtilityApparel416} from '../src/sim/utility-apparel-content-416.ts';
+import {ORBITAL_POWER_BEAM_421,isUtilityApparel416,UTILITY_APPAREL_SCHEMA_416,type UtilityApparel416} from '../src/sim/utility-apparel-content-416.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {createMachiningFixture} from './scenarios/machining-v101.ts';
@@ -134,4 +136,42 @@ describe('Core utility apparel',()=>{
     expect(product()?.apparel).toMatchObject({charges416:3,hitPoints:100});
     checked(w);
   });
+});
+
+it('casts a Core orbital power beam on a cell and saves both the warmup and the active strike',()=>{
+ let w=map();
+ const itemId=wear(w,ORBITAL_POWER_BEAM_421),pawnId=w.pawns[0]!.id,targetCell={x:22,z:22};
+ addGroundMaterial(w,'wood',50,targetCell,'wood');
+ const wood=w.piles.find(p=>p.item==='wood'&&p.owner.type==='ground'&&p.owner.x===targetCell.x&&p.owner.z===targetCell.z)!;
+ const command={type:'utility-use',pawnId,itemId,targetCell} as const;
+ expect(applyCommand(w,command).ok).toBe(false);
+ draft(w);
+ expect(applyCommand(w,command).ok).toBe(true);
+ w=checked(w);
+ expect(w.pawns[0]!.utilityApparelJob416).toMatchObject({kind:'orbital-beam-421',target:targetCell});
+ stepWorld(w,19);
+ expect(w.piles.find(p=>p.id===itemId)).toBeUndefined();
+ expect(w.fires?.orbitalBeams421?.[0]).toMatchObject({...targetCell,instigatorKey:`pawn:${pawnId}`});
+ const restored=checked(w);
+ stepWorld(restored,10);stepWorld(w,10);
+ expect(serializeWorld(restored)).toBe(serializeWorld(w));
+ stepWorld(w,60);
+ expect(w.piles.find(p=>p.id===wood.id)).toBeUndefined();
+ expect(w.fires?.orbitalBeams421).toBeUndefined();
+ expect(validateWorld(w)).toEqual([]);
+});
+
+it('imports Core orbital apparel and accepts an old destroy bill without the new item',()=>{
+ const source=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8')),map=source.maps[0]!;
+ map.things.push(readThing(parseXml('<thing Class="Apparel"><def>OrbitalTargeterPowerBeam</def><id>Beam10</id><pos>(3,0,3)</pos><remainingCharges>1</remainingCharges></thing>')));
+ const converted=convertRwsSave(source,{planet:false}),world=checked(converted.world);
+ expect(world.piles.find(p=>p.id===converted.thingIds.get('Beam10'))).toMatchObject({item:ORBITAL_POWER_BEAM_421,quantity:1,apparel:{charges416:1}});
+ const oldVersion=SCHEMA_VERSION-1;
+ for(const recipe of ['burn-apparel','destroy-apparel','smelt-apparel'] as const){
+  const old=newCookingBill(1,recipe,oldVersion);
+  expect(old.filters).not.toHaveProperty(ORBITAL_POWER_BEAM_421);
+  expect(validBillSettings(old,recipe,SCHEMA_VERSION)).toBe(true);
+ }
+ const clean=serializeWorld(world);
+ expect(()=>deserializeWorld(clean.replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${oldVersion}`))).toThrow();
 });

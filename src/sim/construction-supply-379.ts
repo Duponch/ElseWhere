@@ -9,7 +9,7 @@ import type {Reachability} from './pathfinding.ts';
 import type {Job,Pawn,World} from './types.ts';
 
 export function constructionMissingLabel379(world:World,job:Job):string {
-  return constructionRecipe(job).ingredients.map(c=>({item:c.item,quantity:Math.max(0,c.quantity-deliveredMaterial(world,job,c.item))}))
+  return constructionRecipe(job).ingredients.map(c=>({...c,quantity:Math.max(0,c.quantity-deliveredMaterial(world,job,c.item))}))
     .filter(c=>c.quantity>0).map(c=>`${c.quantity} ${ITEM_DEFINITIONS[c.item].label}`).join(' + ');
 }
 /** Read only after real admission found no trip. Explain the exact required

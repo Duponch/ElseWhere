@@ -1,3 +1,4 @@
+import type {ORBITAL_POWER_BEAM_421} from './utility-apparel-content-416.ts';
 /** Core ArtifactBase and its two psychic pulser ThingDefs. */
 export const PSYCHIC_PULSERS_405={
   'psychic-animal-pulser':{label:'Pulsateur psychique animal',market:700,color:0x899a75},
@@ -12,11 +13,12 @@ export const PULSER_DEFINITIONS_405=Object.fromEntries(PULSER_ITEMS_405.map(item
 }])) as Record<PsychicPulser405,{label:string;kind:'artifact';color:number;stackLimit:number;nutrition:number;maxIngest:number}>;
 
 /** The two represented Things keep their places alongside Core's two lances. */
-type PsychicLance416='psychic-shock-lance'|'psychic-insanity-lance';
-export function drawPulserStock405(draw:()=>number,min:number,max:number,version:number): (PsychicPulser405|PsychicLance416)[] {
-  const remaining:(PsychicPulser405|PsychicLance416|null)[]=[...PULSER_ITEMS_405,
+type ExoticUtility='psychic-shock-lance'|'psychic-insanity-lance'|typeof ORBITAL_POWER_BEAM_421;
+export function drawPulserStock405(draw:()=>number,min:number,max:number,version:number): (PsychicPulser405|ExoticUtility)[] {
+  const remaining:(PsychicPulser405|ExoticUtility|null)[]=[...PULSER_ITEMS_405,
     version>=416?'psychic-shock-lance':null,version>=416?'psychic-insanity-lance':null];
-  const stock:(PsychicPulser405|PsychicLance416)[]=[];
+  if(version>=421)remaining.push('orbital-power-beam-targeter');
+  const stock:(PsychicPulser405|ExoticUtility)[]=[];
   for(let count=min+Math.floor(draw()*(max-min+1));count>0&&remaining.length;count--){
     const [item]=remaining.splice(Math.floor(draw()*remaining.length),1);
     if(item)stock.push(item);

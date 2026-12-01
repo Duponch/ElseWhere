@@ -27,7 +27,7 @@ function scene(species:AnimalSpeciesId='hare',size=16){
   refreshStock(w);return {w,a};
 }
 function pile(w:World,item:ItemId,x=4,z=2,quantity=75):MaterialPile{
-  const p={id:w.nextId++,kind:ITEM_DEFINITIONS[item].kind,item,quantity,owner:{type:'ground' as const,x,z}};w.piles.push(p);return p;
+  const p:MaterialPile={id:w.nextId++,kind:ITEM_DEFINITIONS[item].kind,item,quantity,owner:{type:'ground' as const,x,z}};w.piles.push(p);return p;
 }
 const reach=(w:World,p:Pawn)=>reachableCells(w,p,blockedCells(w),new Set());
 

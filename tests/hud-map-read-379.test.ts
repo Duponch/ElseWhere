@@ -29,7 +29,7 @@ it('one adopted HUD pile pass preserves independent stock, owner, food and portr
  const f=animalHaulingCamp459(),w=f.world,p=f.handler,a=f.animal;
  w.site={revision:3,tileId:0,mapSeed:w.seed,biome:'temperate-forest',hilliness:'flat',river:'none',stones:['granite','marble'],coastAngle:null,mutatorCode:0};w.exploration={revision:1};
  for(const tile of w.tiles)tile.fogged=true;
- const owner=(kind:MaterialPile['kind'],item:ItemId,quantity:number,owner:MaterialPile['owner'])=>{const pile={id:w.nextId++,kind,item,quantity,owner};w.piles.push(pile);return pile;};
+ const owner=(kind:MaterialPile['kind'],item:ItemId,quantity:number,owner:MaterialPile['owner'])=>{const pile:MaterialPile={id:w.nextId++,kind,item,quantity,owner};w.piles.push(pile);return pile;};
  const ground=owner('wood','wood',9,{type:'ground',x:8,z:8});delete w.tiles[8+8*w.width]!.fogged;
  owner('wood','wood',0,{type:'ground',x:8,z:8});owner('wood','wood',-2,{type:'ground',x:8,z:8});
  owner('food','berries',3,{type:'pawn',pawnId:p.id});owner('food','hay',17,{type:'pawn',pawnId:p.id});

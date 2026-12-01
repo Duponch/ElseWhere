@@ -1260,3 +1260,46 @@ Relevé complet des trois témoins entre 419 et 420, repris/adaptés/perdus.
 - L’import séparait la carte secondaire de son parent `EscapeShip`. Il recompose désormais les cartes de vaisseaux référencées par `mapInfo/parent`, avec le même réacteur marqué par `EscapeShipComp`, les personnages, les biens et un allocateur commun. Les relations sont lues après la publication des cartes. Les propriétaires et le registre sont validés ensemble avant adoption.
 - Le fragment synthétique charge un réacteur, 17 unités d’or et leur colon sur une seconde carte, puis conserve l’état au rechargement. Typage et 21 tests ciblés verts. Le travail supplémentaire a lieu à l’import et aucun chemin de rendu ne change.
 - Les trois témoins n’ont chacun qu’une carte. Les cartes secondaires des autres parents et les dimensions atypiques restent soumises aux limites du registre. La dernière perte Monde de Yes est la cause d’un décès hors carte. Le dossier clinique sérialisé par Core et les journaux du témoin ne donnent pas cette cause.
+
+### Objets portés · schéma 421
+
+Le cibleur du rayon orbital Core garde sa charge unique, son prix exotique et son port à la ceinture. La visée mobilisée vérifie la portée et la ligne de vue, puis le rayon suit les 180 ticks de préparation et les 600 ticks d’effet lus dans `Verb_PowerBeam` et `PowerBeam`. Les cellules sont pondérées dans un rayon de 15 cases. Les quatre impacts par tick utilisent les écritures de feu et dégâts existantes. L’état d’un rayon persiste entre deux sauvegardes. Une facture au schéma 420 conserve ses filtres à la migration.
+
+Deux occurrences de GeneratedSave sont reprises comme vêtements utilitaires. Les trois témoins passent le contrat, l’anniversaire, le transport et les relectures à 600 ticks avec leurs sources intactes. En charge, le rayon réutilise un index des objets touchés et reconstruit sa vue après une disparition. Le chemin dormant n’ajoute qu’un test dans le système de feu. Le port et le sol utilisent les lots existants. Les captures Chrome/WebGPU muettes montrent la commande de visée et les impacts. Les 72 tests ciblés couvrent notamment les trois schémas antérieurs, les factures et le pictogramme.
+
+Relevé intermédiaire 420 → 421, repris / adaptés / perdus.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 364/29/1 | 178/19/0 | 240/39/0 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2183/15/0 | 436/6/0 | 3314/27/0 |
+| État des bâtiments | 34/0/0 | 6/0/0 | 15/1/0 |
+| Objets et piles | 3458/13/1 | 3914/1/0 | 5392/42/14 → 5392/42/12 |
+| Vêtements | 321/4/0 | 11/0/0 | 140/3/0 → 142/3/0 |
+| Armes | 33/1/0 | 3/0/0 | 65/7/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 29/10/1 |
+| Animaux | 689/26/0 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
+| Production | 27/12/1 | 0/0/0 | 146/71/2 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/25/4 |
+| Réservations | 0/28/4 | 0/2/0 | 0/40/11 |
+| Social | 432/4/1 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/752/0 | 87/5/0 | 55/65/0 |

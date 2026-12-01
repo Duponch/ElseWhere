@@ -1,3 +1,4 @@
+import {BEAM_DURATION_CORE_421} from './orbital-power-beam-421.ts';
 import {isIedSchema357,isShellItem357} from './ied-traps-357.ts';
 import {unavailableEcologyItem} from './cave-products-256.ts';
 import { ITEM_DEFINITIONS,V219_ITEM_IDS } from './items.ts';
@@ -29,7 +30,15 @@ export function validateThingDamage(w:World,version:number):string[] {
 export function validateFires(w:World,version:number,ids?:Set<number>):string[] {
   const errors:string[]=[],s=w.fires,now=w.tick*10;
   if(s===undefined){if(w.pawns.some(p=>p.burning||p.firefighting)||w.wildlife?.animals.some(a=>a.burning))errors.push('Fire activity without fire state.');return errors;}
-  if(version<87||!object(s)||!keys(s,['rng','clockCore','items','embers','batteryWicks','ledger'])||!int(s.rng,1,0xffffffff)||s.clockCore!==now||!Array.isArray(s.items)||s.items.length>w.width*w.height+w.pawns.length+(w.wildlife?.animals.length??0)||!Array.isArray(s.embers)||!Array.isArray(s.batteryWicks))return ['Invalid fire state.'];
+  if(version<87||!object(s)||!keys(s,['rng','clockCore','items','embers','batteryWicks','ledger',...(version>=421?['orbitalBeams421']:[])])||!int(s.rng,1,0xffffffff)||s.clockCore!==now||!Array.isArray(s.items)||s.items.length>w.width*w.height+w.pawns.length+(w.wildlife?.animals.length??0)||!Array.isArray(s.embers)||!Array.isArray(s.batteryWicks))return ['Invalid fire state.'];
+  if(Object.hasOwn(s,'orbitalBeams421')){
+    const strikes=s.orbitalBeams421;
+    if(version<421||!Array.isArray(strikes)||!strikes.length||strikes.length>w.width*w.height||!strikes.every(beam=>
+      object(beam)&&keys(beam,['x','z','firedAtCore','instigatorKey'])&&cell(w,beam,false)
+      &&int(beam.firedAtCore,Math.max(0,now-BEAM_DURATION_CORE_421+1),now+(w.phaseCore297??0))
+      &&typeof beam.instigatorKey==='string'&&/^pawn:[1-9]\d*$/.test(beam.instigatorKey)
+      &&int(Number(beam.instigatorKey.slice(5)),1,w.nextId-1)))return ['Invalid orbital beam ownership.'];
+  }
   const ownIds=new Set<number>(),ground=new Set<number>(),pawns=new Set<number>(),animals=new Set<number>();
   const identity=(id:unknown)=>{if(!int(id,1,w.nextId-1)||ownIds.has(id)||ids?.has(id)){errors.push('Invalid or duplicate fire identity.');return;}ownIds.add(id);ids?.add(id);};
   for(const f of s.items){

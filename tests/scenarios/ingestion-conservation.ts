@@ -103,7 +103,7 @@ const ingestionProbe=vi.hoisted(()=>({world:null as World|null,records:[] as Ing
     // Capture the actual mental kind at physical ingestion; confused-wander
     // remains ordinary consumption. Only food-binge is impulsive below.
     const before=task?.kind==='eat'&&portion?.owner.type==='pawn'&&portion.owner.pawnId===pawn.id&&portion.quantity===task.quantity
-      ?{tick:world.tick,pawnId:pawn.id,portionId:portion.id,item:portion.item,quantity:portion.quantity,source:'self' as const,mentalKind:pawn.mental?.crisis?.kind??null}:null;
+      ?{tick:world.tick,pawnId:pawn.id,portionId:portion.id,item:portion.item,quantity:portion.quantity,source:'self' as const,mentalKind:pawn.mental?.crisis?.kind??null} as const:null;
     actual.processEating(...args);
     if(before&&pawn.need!==task&&!world.piles.some(p=>p.id===before.portionId)){
       expect(pawn.need).toBeNull();

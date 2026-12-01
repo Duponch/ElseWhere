@@ -277,7 +277,7 @@ export function processHandling(w:World,p:Pawn,ctx:HandlingContext):void {
   task.progress=0;
   if(feeding) {
     const consumed=food!;
-    const foodRisk={item:consumed.item,...consumed.foodPoison?{foodPoison:{...consumed.foodPoison}}:{}};
+    const foodRisk={item:consumed.item,...consumed.foodPoison?{foodPoison:{...consumed.foodPoison}}:{}} as const;
     const units=handlingFeedUnits(a.species,consumed.item);
     markPileContentWrite379(consumed).quantity-=units;markPileContentWrite379(task).quantity-=units;
     if(!consumed.quantity){splicePileEntries(w.piles,w.piles.indexOf(consumed),1);task.carryPileId=null;}

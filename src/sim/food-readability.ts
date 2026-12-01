@@ -23,7 +23,7 @@ function excluded(w:World,p:Pawn):boolean {
   ||!!w.commercialTrip&&'pawnId' in w.commercialTrip&&w.commercialTrip.pawnId===p.id;
 }
 interface Bucket {items:Set<FoodItemId>;count:number}
-const bucket=():Bucket=>({items:new Set(),count:0});
+const bucket=():Bucket=>({items:new Set<FoodItemId>(),count:0});
 
 /** Pure, deliberately incomplete presentation reading of one confirmed map.
  * No reachability, prison topology, reservation, paste production or allocation

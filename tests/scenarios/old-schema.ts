@@ -73,6 +73,18 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<421){
+    const futureOrbital=(item:unknown)=>item==='orbital-power-beam-targeter';
+    delete o['orbital-power-beam-targeter'];
+    delete o.orbitalBeams421;
+    if(Array.isArray(o.piles))o.piles=o.piles.filter(p=>!futureOrbital(p?.item));
+    if(Array.isArray(o.items))o.items=o.items.filter(p=>!futureOrbital(p?.item));
+    if(Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>!futureOrbital(item));
+    if((o.utilityApparelJob416 as {kind?:string}|undefined)?.kind==='orbital-beam-421'){
+      delete o.utilityApparelJob416;
+      o.state='idle';
+    }
+  }
   if(version<420){
     const futureFlak=(item:unknown)=>item==='flak-jacket'||item==='unfinished-flak-jacket';
     delete o['flak-jacket'];

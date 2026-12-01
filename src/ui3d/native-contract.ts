@@ -261,7 +261,7 @@ export interface NativeUiActions {
   selectPawn:(id:number)=>void;
   toggleFollowPawn?:(id:number)=>void;
   /** Core equipment/melee target gizmos, distinct from a contextual attack. */
-  targetUtility416?:(pawnId:number,itemId:number,target?:'corpse')=>void;
+  targetUtility416?:(pawnId:number,itemId:number,target?:'corpse'|'cell')=>void;
   targetMortar?:(structureId:number)=>void;
   targetAttack?:(mode:'shoot'|'melee')=>void;
   speed:(speed:number)=>void|Promise<unknown>;

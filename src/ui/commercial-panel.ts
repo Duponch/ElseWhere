@@ -50,7 +50,7 @@ export function commercialSaleCommand(w:World,lines:CommercialBuyLine[],shownQuo
 export function commercialCargoSources(w:World) {
   const reserved=reservedSourcesByPile(w);
   return w.piles.filter(p=>p.owner.type==='ground'&&(p.item==='cloth'||p.item==='muffalo-wool'))
-    .map(p=>({pileId:p.id,item:p.item,quantity:p.quantity,reserved:reserved.get(p.id)??0,available:Math.max(0,p.quantity-(reserved.get(p.id)??0)),cell:p.owner.type==='ground'?`${p.owner.x}, ${p.owner.z}`:''}));
+    .map(p=>({pileId:p.id,item:p.item,quantity:p.quantity,reserved:reserved.get(p.id)??0,available:Math.max(0,p.quantity-(reserved.get(p.id)??0)),cell:p.owner.type==='ground'?`${p.owner.x}, ${p.owner.z}`:''} as const));
 }
 
 /** The same revalidation used by the confirm button; a stale quote never sends

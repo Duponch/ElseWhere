@@ -15,7 +15,7 @@ export interface FireEmber {id:number;from:Cell;to:Cell;impactCore:number}
 export interface BurningReaction {phase:'panic'|'extinguish';remainingCore:number;target?:Cell}
 export interface FirefightingTask {fireId:number;forced:boolean;phase:'approach'|'beat';cooldownCore:number;spentCore:number}
 export interface FireLedger {items:Partial<Record<ItemId,number>>;resources:Partial<Record<ResourceKind,number>>;structures:number;extinguished:number;ignitions:number;batteryEnergyLost:number;fuelTicksLost:number;fuelTicksBurned:number;woodPotentialLost:number}
-export interface FireState {rng:number;clockCore:number;items:FireRecord[];embers:FireEmber[];batteryWicks:{structureId:number;endCore:number}[];ledger:FireLedger}
+export interface FireState {orbitalBeams421?:import('./orbital-power-beam-421.ts').OrbitalBeam421[];rng:number;clockCore:number;items:FireRecord[];embers:FireEmber[];batteryWicks:{structureId:number;endCore:number}[];ledger:FireLedger}
 export const emptyFireLedger=():FireLedger=>({items:{},resources:{},structures:0,extinguished:0,ignitions:0,batteryEnergyLost:0,fuelTicksLost:0,fuelTicksBurned:0,woodPotentialLost:0});
 export function ensureFireState(world:World):FireState {
   return world.fires??={rng:((world.seed^0x47a19e3d)>>>0)||1,clockCore:world.tick*10,items:[],embers:[],batteryWicks:[],ledger:emptyFireLedger()};

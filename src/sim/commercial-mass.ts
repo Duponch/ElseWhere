@@ -1,4 +1,4 @@
-import {isUtilityApparel416,UTILITY_APPAREL_416} from './utility-apparel-content-416.ts';
+import {ORBITAL_POWER_BEAM_421,isUtilityApparel416,UTILITY_APPAREL_416} from './utility-apparel-content-416.ts';
 import {isNewGarment402} from './apparel-definitions.ts';
 import {futureMortarItem404} from './mortar-shells-404.ts';
 import {isNeolithicWeapon403,neolithicWeapon403} from './neolithic-weapons-403.ts';
@@ -91,7 +91,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(item.endsWith('-tuque')&&version<245)return undefined;
   if(item==='psychic-foil-helmet')return version>=408?1000:undefined;
   if(item==='skull')return version>=416?1500:undefined;
-  if(isUtilityApparel416(item))return version>=416?UTILITY_APPAREL_416[item].mass:undefined;
+  if(isUtilityApparel416(item))return version>=(item===ORBITAL_POWER_BEAM_421?421:416)?UTILITY_APPAREL_416[item].mass:undefined;
   if(item==='shield-belt')return version>=396?3000:undefined;
   const fixed=FIXED[item];if(fixed!==undefined)return fixed;
   if(!isApparelItem(item))return undefined;

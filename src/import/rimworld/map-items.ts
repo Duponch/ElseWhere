@@ -10,9 +10,9 @@ import type {FilthKind} from '../../sim/filth-rules.ts';
 import type {GapOrigin} from './gap-origin.ts';
 
 type Item=DefMapping<ItemId>;
-const i=(id:ItemId):Item=>exact(id);
-const ia=(id:ItemId,why:string):Item=>adapt(id,why);
-const ix=(why:string):Item=>drop(why);
+const i=(id:ItemId):Item=>exact<ItemId>(id);
+const ia=(id:ItemId,why:string):Item=>adapt<ItemId>(id,why);
+const ix=(why:string):Item=>drop<ItemId>(why);
 const items:Record<string,Item>={
  WoodLog:i('wood'),Steel:i('steel'),Plasteel:i('plasteel'),Uranium:i('uranium'),Jade:i('jade'),Gold:i('gold'),Silver:i('silver'),
  ComponentIndustrial:i('component'),ComponentSpacer:i('advanced-component'),Chemfuel:i('chemfuel'),Neutroamine:i('neutroamine'),
@@ -41,7 +41,7 @@ const items:Record<string,Item>={
  TechprofSubpersonaCore:i('techprof-subpersona-core'),
  ActiveDropPodMechanoid:ix('Capsule mécanoïde active : propriétaire de livraison non représenté.'),
  Skull:i('skull'),TornadoGenerator:ix('Générateur de tornade : absent.'),
- OrbitalTargeterBombardment:ix('Artefact de ciblage orbital : absent.'),OrbitalTargeterPowerBeam:ix('Artefact de ciblage orbital : absent.'),
+ OrbitalTargeterBombardment:ix('Artefact de ciblage orbital : absent.'),
  ArchotechArm:i('archotech-arm'),ArchotechEye:i('archotech-eye'),ArchotechLeg:i('archotech-leg'),
  BionicJaw:i('bionic-jaw'),BionicTongue:i('bionic-tongue'),DeathAcidifier:i('death-acidifier'),
  SimpleProstheticHeart:i('simple-prosthetic-heart'),Heart:i('heart'),Kidney:i('kidney'),Liver:i('liver'),Lung:i('lung'),
@@ -132,7 +132,7 @@ export const APPAREL_MAP:Readonly<Record<string,DefMapping<ApparelSpec>>>={
  Apparel_ArmorRecon:exact({item:'recon-armor'}),Apparel_ArmorHelmetRecon:exact({item:'recon-helmet'}),
  Apparel_FlakJacket:exact({item:'flak-jacket'}),
  Apparel_Robe:ap('robe'),Apparel_Cape:drop('Cape : absente.'),Apparel_TribalHeaddress:exact({family:'tribal-headdress'}),
- Apparel_FirefoampopPack:exact({item:'firefoam-pack'}),Apparel_PsychicInsanityLance:exact({item:'psychic-insanity-lance'}),Apparel_PsychicShockLance:exact({item:'psychic-shock-lance'}),
+ OrbitalTargeterPowerBeam:exact({item:'orbital-power-beam-targeter'}),Apparel_FirefoampopPack:exact({item:'firefoam-pack'}),Apparel_PsychicInsanityLance:exact({item:'psychic-insanity-lance'}),Apparel_PsychicShockLance:exact({item:'psychic-shock-lance'}),
  Apparel_ShieldBelt:exact({item:'shield-belt'}),Apparel_SmokepopBelt:exact({item:'smokepop-belt'}),
  Apparel_WarVeil:ap('war-veil'),Apparel_WarMask:exact({item:'wood-war-mask'}),Apparel_Gunlink:drop('Gunlink : absent.'),
  Apparel_PsychicFoilHelmet:exact({item:'psychic-foil-helmet'}),

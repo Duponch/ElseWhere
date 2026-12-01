@@ -1,3 +1,4 @@
+import {BEAM_DURATION_CORE_421,BEAM_PULSES_PER_TICK_421,drawOrbitalBeamCell421} from './orbital-power-beam-421.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {landedStartingPods256,damageStartingPod256} from './starting-pod-damage-256.ts';
@@ -13,7 +14,7 @@ import { damagePile,damageResource,damageStructure } from './thing-damage.ts';
 import { structureFlammability,structureMaxHp,resourceMaxHp,pileMaxHp } from './thing-damage-rules.ts';
 import { interruptWork } from './interrupted-cargo.ts';
 import { batteryWattDays,drainBatteryWattDays } from './power-battery.ts';
-import { attachFireChance,ensureFireState,fireRandom,fireRound,fireDamage,fireSpreadInterval,firePosition,groundFire,FIRE_COMPLEX_CORE,FIRE_MIN_SIZE,FIRE_MAX_SIZE,FIRE_PULSE_CORE,type FireRecord } from './fire-rules.ts';
+import { attachFireChance,ensureFireState,fireRandom,fireRound,fireDamage,fireSpreadInterval,firePosition,groundFire,FIRE_COMPLEX_CORE,FIRE_MIN_SIZE,FIRE_MAX_SIZE,FIRE_PULSE_CORE,type FireRecord,type FireState } from './fire-rules.ts';
 import type { Cell,World } from './types.ts';
 import type { ThermalLayout } from './thermal-topology.ts';
 import type {BombInstigatorKey} from './mini-turret-state.ts';
@@ -172,6 +173,71 @@ export function applyFlameWaveCell(w:World,c:Cell,core:number,affected:Set<strin
   return changed;
 }
 
+export function startOrbitalPowerBeam421(w:World,center:Cell,pawnId:number,core:number):boolean {
+  if(w.schemaVersion<421||!Number.isInteger(center.x)||!Number.isInteger(center.z)||
+    center.x<0||center.z<0||center.x>=w.width||center.z>=w.height||
+    (w.fires?.orbitalBeams421?.length??0)>=w.width*w.height)return false;
+  (ensureFireState(w).orbitalBeams421??=[]).push({...center,firedAtCore:core,instigatorKey:`pawn:${pawnId}`});
+  return true;
+}
+
+/** A Core Beam damages each original in a weighted sampled cell, even when
+ * the terrain or an object refuses ignition. Use one occupancy view until a
+ * physical writer destroys or displaces a target. */
+function advanceOrbitalBeams421(w:World,state:FireState,now:number):boolean {
+  const beams=state.orbitalBeams421!;
+  const draw=()=>fireRandom(state);
+  type Actor=World['pawns'][number]|NonNullable<World['wildlife']>['animals'][number]|NonNullable<World['mechanoids']>[number];
+  const actors=new Map<number,Actor[]>();
+  for(const a of [...w.pawns,...w.wildlife?.animals??[],...w.mechanoids??[]]){
+    if(a.state==='dead')continue;
+    const i=a.z*w.width+a.x,old=actors.get(i);
+    if(old)old.push(a);else actors.set(i,[a]);
+  }
+  let content=new FireContent(w),structural=false;
+  for(let core=state.clockCore+1;core<=now;core++){
+    for(const beam of beams){
+      if(core<=beam.firedAtCore||core>beam.firedAtCore+BEAM_DURATION_CORE_421)continue;
+      for(let hit=0;hit<BEAM_PULSES_PER_TICK_421;hit++){
+        const i=drawOrbitalBeamCell421(beam,w.width,w.height,draw),c={x:i%w.width,z:Math.floor(i/w.width)};
+        const size=.1+.825*draw();
+        if(content.chance(c)>0)createFire(w,c,size,core);
+        let damagedOwner=false;
+        for(const target of content.allTargets(c)){
+          if(target.kind==='structure'){
+            if(structureMaxHp(target.value)<=0)continue;
+            const count=w.structures.length+w.packed.length,amount=65+Math.floor(36*draw());
+            damageStructure(w,target.value,amount,'fire',w.rng,{core,rawAmount:amount,instigatorKey:beam.instigatorKey});
+            if(w.structures.length+w.packed.length!==count)structural=damagedOwner=true;
+          }else if(target.kind==='resource'){
+            if(resourceMaxHp(target.value)<=0)continue;
+            const count=w.resources.length;
+            damageResource(w,target.value,65+Math.floor(36*draw()));
+            damagedOwner ||= w.resources.length!==count;
+          }else{
+            if(pileMaxHp(target.value,w.schemaVersion)<=0)continue;
+            const count=w.piles.length,corpse=target.value.kind==='corpse'||target.value.kind==='mech-corpse';
+            damagePile(w,target.value,corpse?5+Math.floor(6*draw()):65+Math.floor(36*draw()));
+            damagedOwner ||= w.piles.length!==count;
+          }
+        }
+        for(const a of actors.get(i)??[]){
+          if(a.state==='dead')continue;
+          const before=w.piles.length,amount=65+Math.floor(36*draw());
+          if('mechKind'in a)burnMechanoid(w,a,amount,core);
+          else if('species'in a)burnAnimal(w,a,amount);
+          else burnPawn(w,a,amount);
+          damagedOwner ||= w.piles.length!==before;
+        }
+        if(damagedOwner)content=new FireContent(w);
+      }
+    }
+  }
+  state.orbitalBeams421=beams.filter(beam=>now<beam.firedAtCore+BEAM_DURATION_CORE_421);
+  if(!state.orbitalBeams421.length)delete state.orbitalBeams421;
+  return structural;
+}
+
 /** Called once before actors, after the climate/room update. */
 export function advanceFires(w:World,weather:{rainRate:number},initialLayout:ThermalLayout):void {
   if(w.schemaVersion<87)return;
@@ -187,6 +253,7 @@ export function advanceFires(w:World,weather:{rainRate:number},initialLayout:The
   }
   const state=w.fires;if(!state)return;
   if(now<state.clockCore)throw new Error('Fire clock moved backwards');if(now===state.clockCore)return;
+  if(state.orbitalBeams421&&advanceOrbitalBeams421(w,state,now)){layout=reconcileTemperature(w);content=undefined;}
   reconcileFires(w);
   for(const ember of [...state.embers])if(ember.impactCore<=now){if(view().line(ember.from,ember.to)&&view().chance(ember.to)>0)createFire(w,ember.to,.1,ember.impactCore);state.embers=state.embers.filter(e=>e!==ember);}
   for(const f of [...state.items])while(state.items.includes(f)&&f.nextPulseCore<=now){

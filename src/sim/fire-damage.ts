@@ -39,7 +39,7 @@ export function burnPawn(world:World,pawn:Pawn,amount:number):boolean {
   updatePawnHealth(world,pawn);if(pawn.health?.death)return false;
   const state=ensureFireState(world),random=()=>fireRandom(state);
   const record=structuredClone(pawn.health??createMedicalRecord(world.tick));
-  const worn=world.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===pawn.id).map(p=>({id:p.id,item:p.item,quantity:p.quantity}));
+  const worn=world.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===pawn.id).map(p=>({id:p.id,item:p.item,quantity:p.quantity} as const));
   const guard=apparelProtection(world,pawn,'heat',0,random),penetrated=localizedBurn(record,amount,random,guard.protect,incomingDamageFactor361(pawn));guard.commit();
   for(const p of worn)if(!world.piles.some(i=>i.id===p.id))state.ledger.items[p.item]=(state.ledger.items[p.item]??0)+p.quantity;
   pawn.health=record;reconcilePawnHealth(world,pawn,undefined,true);

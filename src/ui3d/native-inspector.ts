@@ -1,4 +1,4 @@
-import {isUtilityApparel416,isPackApparel416,UTILITY_APPAREL_416} from '../sim/utility-apparel-content-416.ts';
+import {ORBITAL_POWER_BEAM_421,isUtilityApparel416,isPackApparel416,UTILITY_APPAREL_416} from '../sim/utility-apparel-content-416.ts';
 import {masteredReleaseAnimals415} from '../sim/animal-defense-415.ts';
 import {ROCKET_SWARM_414} from '../sim/rocket-swarm-content-414.ts';
 import {moistureRadius413} from '../sim/moisture-pump-content-413.ts';
@@ -558,7 +558,7 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
       const pack=isPackApparel416(piece.item),usable=!!remaining&&(piece.item==='firefoam-pack'||!!pawn.draft);
       const title=piece.item==='firefoam-pack'?'Projeter':piece.item==='smokepop-belt'?'Déployer':'Viser';
       const use=pack?command(`utility-use-${piece.id}`,title,{type:'utility-use',pawnId:pawn.id,itemId:piece.id},!usable)
-        :control(`utility-use-${piece.id}`,title,()=>owner.targetUtility416?.(pawn.id,piece.id),!usable);
+        :control(`utility-use-${piece.id}`,title,()=>owner.targetUtility416?.(pawn.id,piece.id,piece.item===ORBITAL_POWER_BEAM_421?'cell':undefined),!usable);
       const action=busy?.itemId===piece.id?command('utility-cancel','Annuler',{type:'utility-cancel',pawnId:pawn.id}):use;
       extras.push({id:`utility-${piece.id}`,label:`${def.label} · ${remaining}/${def.charges}`,control:action,hint:'Charges disponibles. Les lances exigent un colon mobilisé.'});
       if(pack&&!busy&&remaining<def.charges)extras.push({id:`reload-${piece.id}`,label:`Chimiocarburant ×${'chemfuel'in def?def.chemfuel:0}`,

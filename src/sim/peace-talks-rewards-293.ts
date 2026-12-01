@@ -36,7 +36,7 @@ export function draftPeaceTriumph293(input:{group:AwayGroup;factionDef:WorldFact
  if(maximum<1)return no('Aucun paquet physique admissible.');
  const quantity=1+Math.floor(draw()*maximum),value=unit*quantity;
  let gold=Math.floor((budget-value)/10);if(value+gold*10<500)gold++;if(gold<1)return no('Le complément physique est absent.');
- const lines=[{item:primary,quantity},{item:'gold' as const,quantity:gold}],items:MaterialPile[]=[],delivered:PeaceTalksDelivered293[]=[];
+ const lines:Pick<MaterialPile,'item'|'quantity'>[]=[{item:primary,quantity},{item:'gold',quantity:gold}],items:MaterialPile[]=[],delivered:PeaceTalksDelivered293[]=[];
  let nextId=input.nextId,marketValue=0,massGrams=0,shadow=captureProspectiveGroupMass256(g,input.version)!;
  for(const line of lines){let left=line.quantity;while(left>0){
   if(items.length>=16||!Number.isSafeInteger(nextId+1))return no('Trop de piles de cadeau.');

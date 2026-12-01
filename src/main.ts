@@ -2089,16 +2089,27 @@ function selectPawns(gesture:SelectionGesture,focus=false,focusId?:number) {
   if(!nativeUi)rebuildInspector(); renderState();
 }
 let mortarTarget404:number|undefined;
-let utilityTarget416:{pawnId:number;itemId:number;target?:'corpse'}|undefined;
+let utilityTarget416:{pawnId:number;itemId:number;target?:'corpse'|'cell'}|undefined;
 function pickUtilityTarget416(targetId:number|undefined):void {
   const pending=utilityTarget416;utilityTarget416=undefined;
-  if(pending&&targetId!==undefined)void attempt(()=>client.command({type:'utility-use',pawnId:pending.pawnId,itemId:pending.itemId,targetId}));
+  if(pending&&targetId!==undefined){
+    const {pawnId,itemId}=pending;
+    if(pending.target==='cell'){
+      const point=snapshot?.pawns.find(p=>p.id===targetId)??snapshot?.wildlife?.animals.find(a=>a.id===targetId)??snapshot?.mechanoids?.find(m=>m.id===targetId);
+      if(point)void attempt(()=>client.command({type:'utility-use',pawnId,itemId,targetCell:{x:point.x,z:point.z}}));
+    }else void attempt(()=>client.command({type:'utility-use',pawnId,itemId,targetId}));
+  }
   renderState();
 }
 function pickCell(x: number, z: number, preferred?: MapObjectSelection, shift=false) {
   if (!snapshot || replacingWorld || frontMenu.isOpen()) return;
   if(utilityTarget416){
-    if(utilityTarget416.target==='corpse'){
+    if(utilityTarget416.target==='cell'){
+      const {pawnId,itemId}=utilityTarget416;
+      utilityTarget416=undefined;
+      void attempt(()=>client.command({type:'utility-use',pawnId,itemId,targetCell:{x,z}}));
+      renderState();
+    }else if(utilityTarget416.target==='corpse'){
       const body=snapshot.piles.find(p=>(p.corpse||p.humanCorpse)&&p.owner.type==='ground'&&p.owner.x===x&&p.owner.z===z&&(preferred?.kind!=='pile'||p.id===preferred.id));
       pickUtilityTarget416(body?.id);
     }else pickUtilityTarget416([...snapshot.pawns,...snapshot.wildlife?.animals??[],...snapshot.mechanoids??[]].find(p=>p.x===x&&p.z===z)?.id);

@@ -191,7 +191,7 @@ export function mountStorageControls(parent:HTMLElement,settings:StorageControlS
   const element=document.createElement('section');element.className='storage-core-controls';element.setAttribute('aria-label','Réglages du stockage');
   const prefix=`storage-controls-${++storageControlSerial}`;
   const events=new AbortController(),listen=(node:HTMLElement,event:string,callback:()=>void)=>node.addEventListener(event,callback,{signal:events.signal});
-  let selected:Set<StorageLeafId>=new Set(),disposed=false;
+  let selected=new Set<StorageLeafId>(),disposed=false;
   let lastIncomingSettingsKey:string|undefined;
   const priorityLabel=document.createElement('label'),priority=document.createElement('select');
   priorityLabel.className='storage-core-priority';priorityLabel.append(document.createTextNode('Priorité'),priority);element.append(priorityLabel);
