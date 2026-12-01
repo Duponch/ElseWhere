@@ -197,6 +197,13 @@ const spearVisuals272=new Map(SPEAR_ITEMS_272.map(item=>[item,{item,equipment:sp
 // silhouette until a sparse, equipped-only render owner can be added without
 // increasing every pawn geometry/shader with a rarely held weapon.
 const hornVisual382={item:'thrumbo-horn',equipment:3,cargo:71,dye:-5,parts:THRUMBO_HORN_PARTS} as const;
+const elephantTuskVisual412={item:'elephant-tusk',equipment:3,cargo:71,dye:-5,parts:[
+  {size:[.19,.12,.11],center:[-.19,-.02,0],color:0xc9b998},
+  {size:[.17,.09,.09],center:[-.02,-.024,0],color:0xd9cdae},
+  {size:[.16,.06,.062],center:[.128,-.003,0],color:0xe9dbc0},
+  {size:[.13,.037,.04],center:[.25,.031,0],color:0xeee2ca},
+  {size:[.073,.022,.023],center:[.336,.057,0],color:0xf1e8d5},
+]} as const;
 // Worn and carried variants use existing rig and cargo geometry. Ground boxes
 // retain each new weapon's own outline without adding resident pawn vertices.
 const firearmVisuals401={
@@ -274,6 +281,6 @@ function neolithicVisual403(item:NeolithicWeapon403){
   const ikwa=[shaft,{size:[.35,.12,.040],center:[.30,0,0],color},{size:[.14,.065,.037],center:[.54,0,0],color}] as const;
   return {item,equipment:pose.equipment,cargo:0,dye:pose.dye,parts:family==='club'?club:family==='gladius'?gladius:ikwa} as const;
 }
-const weaponVisualByItem=new Map<string,typeof WEAPON_VISUALS[number]|typeof firearmVisuals401[keyof typeof firearmVisuals401]|ReturnType<typeof ordnanceVisual402>|ReturnType<typeof breachAxeVisual402>|ReturnType<typeof neolithicVisual403>>(
- [...WEAPON_VISUALS,...Object.values(firearmVisuals401),...ORDNANCE_ITEMS_402.map(ordnanceVisual402),...BREACH_AXES_402.map(breachAxeVisual402),...NEOLITHIC_WEAPONS_403.map(neolithicVisual403)].map(visual=>[visual.item,visual]));
+const weaponVisualByItem=new Map<string,typeof WEAPON_VISUALS[number]|typeof elephantTuskVisual412|typeof firearmVisuals401[keyof typeof firearmVisuals401]|ReturnType<typeof ordnanceVisual402>|ReturnType<typeof breachAxeVisual402>|ReturnType<typeof neolithicVisual403>>(
+ [...WEAPON_VISUALS,elephantTuskVisual412,...Object.values(firearmVisuals401),...ORDNANCE_ITEMS_402.map(ordnanceVisual402),...BREACH_AXES_402.map(breachAxeVisual402),...NEOLITHIC_WEAPONS_403.map(neolithicVisual403)].map(visual=>[visual.item,visual]));
 export const weaponVisual=(item:string|undefined)=>item==='thrumbo-horn'?hornVisual382:item==='pila'?spearVisuals272.get('wood-spear'):isSpearItem272(item)?spearVisuals272.get(item):isLongswordItem270(item)?longswordVisuals270.get(item):isMaceItem269(item)?maceVisuals269.get(item):item===undefined?undefined:weaponVisualByItem.get(item);

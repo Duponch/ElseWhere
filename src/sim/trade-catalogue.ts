@@ -76,7 +76,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   // Schema 358: Core DevilstrandCloth MarketValue 5.5 (Textiles, no visitor stock generator).
   devilstrand:value(5.5,false),
   // Core meat base and Leather_Thrumbo's actual textile market price.
-  'goat-meat':value(2),'thrumbo-meat':value(2),thrumbofur:value(14),'thrumbo-horn':value(800,false,{healthAffectsPrice:true,maxHitPoints:150}),
+  'goat-meat':value(2),'thrumbo-meat':value(2),thrumbofur:value(14),'elephant-tusk':value(80,false,{healthAffectsPrice:true,maxHitPoints:150}),'thrumbo-horn':value(800,false,{healthAffectsPrice:true,maxHitPoints:150}),
   hops:value(1.3,false),wort:value(2.5,false,{playerCanBuy:false,playerCanSell:false}),beer:value(12,false,{maxHitPoints:50}),
   pemmican:value(1.4),
   ...Object.fromEntries(CORE_DRUG_ITEMS_395.map(item=>[item,value(CORE_DRUGS_395[item].market,false,{maxHitPoints:50})])),

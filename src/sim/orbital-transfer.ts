@@ -20,7 +20,9 @@ export function orbitalTake(w:World,id:number,quantity:number,owner:MaterialOwne
   let part=pile;
   if(quantity!==pile.quantity){
     if(w.piles.length>=32768||!Number.isSafeInteger(w.nextId+1))return false;
-    markPileContentWrite379(pile).quantity-=quantity;part={...pile,id:w.nextId++,quantity,owner:{...pile.owner},...copyPileCondition(pile)};appendPileEntries(w.piles,part);
+    markPileContentWrite379(pile).quantity-=quantity;
+    part={...pile,id:w.nextId++,quantity,owner:{...pile.owner},...copyPileCondition(pile),...pile.weapon?{weapon:{...pile.weapon}}:{}};
+    appendPileEntries(w.piles,part);
   }
   if(owner.type==='ground')return transferPile(w,part,owner);
   assignPileOwner(part,{...owner});delete markPileContentWrite379(part).haulRequested;

@@ -51,6 +51,7 @@ const clothing338=(item:ItemId):boolean=>isOrdinaryApparel279(item)||isSmithingA
 /** Trader-side handling, both directions unless `side` is the player's sale
  * of a BuyExpensiveSimple item. */
 export function orbitalWillTrade338(kind:OrbitalKind,item:ItemId,side:'buy'|'sell',version=Number.MAX_SAFE_INTEGER):boolean {
+ if(item==='elephant-tusk')return version>=412&&kind==='exotic';
  if(version>=398&&drugStockCategory398(item))return item!=='ambrosia'||side==='sell';
  if(isPsychicPulser405(item))return version>=405&&kind==='exotic';
  if(isMedicalPart405(item))return version>=405&&(kind==='exotic'||side==='sell');
@@ -101,7 +102,7 @@ export function orbitalTechHediff338(state:{rng:number},version=338):ItemId[] {
 export function orbitalItemRefusal338(pile:MaterialPile,side:'buy'|'sell',tick:number,kind:OrbitalKind,version=Number.MAX_SAFE_INTEGER):string|undefined {
  const e=tradeCatalogueEntry(pile.item);
  if(!e||pile.quantity<=0||ticksUntilRot(pile,tick)<=0)return 'Objet indisponible ou sans profil commercial.';
- if(pile.kind==='weapon'||pile.unfinished||pile.corpse||pile.humanCorpse||pile.mechCorpse||pile.kind==='apparel'&&!clothing338(pile.item))return 'Ce profil orbital ne commerce pas cet objet.';
+ if(pile.kind==='weapon'&&pile.item!=='elephant-tusk'||pile.unfinished||pile.corpse||pile.humanCorpse||pile.mechCorpse||pile.kind==='apparel'&&!clothing338(pile.item))return 'Ce profil orbital ne commerce pas cet objet.';
  const opened=OPENED_338.has(pile.item);
  if(side==='sell'&&!e.playerCanSell&&!opened||side==='buy'&&!e.playerCanBuy&&!opened)return 'Cet objet ne peut pas être échangé dans ce sens.';
  // Core TradeUtility.PlayerSellableNow: apparel worn by a corpse.

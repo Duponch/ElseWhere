@@ -23,7 +23,8 @@ function take(w:World,id:number,quantity:number):MaterialPile|null {
   if(quantity===pile.quantity)return pile;
   if(w.piles.length>=32768||!Number.isSafeInteger(w.nextId+1))return null;
   markPileContentWrite379(pile).quantity-=quantity;
-  const part={...pile,id:w.nextId++,quantity,owner:{...pile.owner},...copyPileCondition(pile)};appendPileEntries(w.piles,part);return part;
+  const part={...pile,id:w.nextId++,quantity,owner:{...pile.owner},...copyPileCondition(pile),...pile.weapon?{weapon:{...pile.weapon}}:{}};
+  appendPileEntries(w.piles,part);return part;
 }
 function move(w:World,id:number,quantity:number,owner:MaterialOwner):boolean {
   const part=take(w,id,quantity);if(!part)return false;

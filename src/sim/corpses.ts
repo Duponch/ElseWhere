@@ -1,4 +1,5 @@
 import {appendPileEntries} from './pile-identity-directory.ts';
+import {nativeAnimalAnatomy256} from './native-animal-anatomy-256.ts';
 import {noteBondedAnimalDeaths350} from './mood-pool-memories-350.ts';
 import {toxicCorpseRot256} from './toxic-victim-256.ts';
 import {planAnimalBodyRetirement256} from './animal-body-retirement-256.ts';
@@ -56,6 +57,11 @@ const thrumboHornParts=animalToolParts256('QuadrupedAnimalWithHoovesAndHorn','Ho
 export function thrumboHornFromCorpse382(c:CorpseState|undefined):number {
  if(c?.species!=='thrumbo'||(c.growthTracker?trackedAnimalLifeStage256(c.species,c.growthTracker).definition!=='AnimalAdult':c.ageTicks<adultAgeTicks(c.species)))return 0;
  return thrumboHornParts.filter(part=>!corpsePartAbsent(c,part)).length;
+}
+/** Core adult Elephant butcherBodyPart produces one Thing per intact tusk. */
+export function elephantTusksFromCorpse412(c:CorpseState|undefined):number {
+ if(c?.species!=='elephant'||(c.growthTracker?trackedAnimalLifeStage256(c.species,c.growthTracker).definition!=='AnimalAdult':c.ageTicks<adultAgeTicks(c.species)))return 0;
+ return animalToolParts256(nativeAnimalAnatomy256('elephant').body,'TuskAttackTool').filter(part=>!corpsePartAbsent(c,part)).length;
 }
 
 function thermalAnchor(rot:RotState,tick:number,rate:number):RotState {

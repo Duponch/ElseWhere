@@ -796,3 +796,53 @@ Comptage repris/adaptés/perdus. Les flèches indiquent le passage du schéma 41
 | Social | 432/3/3 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 220/750/2 → 220/751/1 | 87/5/0 | 55/65/0 |
+
+## Reprise import25 · schéma 412
+
+- **Rassemblements.** Les deux emplacements du Core étaient écartés. Le lieu de fête prend la priorité sur les points de rencontre. Le déclenchement du mariage tient compte du lien, de l’âge des fiançailles et de l’accès au lieu. Après l’attente de 5 000 ticks Core, les vœux demandent 2 500 ticks de présence sur deux cases voisines. Le lien devient conjoint, les souvenirs et le récit sont enregistrés, puis la réception dure 7 500 ticks. Références `RCellFinder.TryFindMarriageSite`, `Pawn_RelationsTracker.Tick_CheckStartMarriageCeremony`, `JobDriver_MarryAdjacentPawn` et `LordJob_Joinable_MarriageCeremony`.
+- **Prospection.** La recherche existait déjà. Le scanner construit demande 200 acier, six composants et deux avancés, Construction 8 et 700 W. Un chercheur doit atteindre le poste à ciel ouvert. Il choisit parmi les sept minerais Core et trouve un gisement après un tirage à quatre jours moyens ou la garantie à huit jours de travail pondéré. Le gisement expire après 30 jours sans visite. Une visite ouvre une carte dont le minerai se trouve dans des roches exploitables. Le composant importé reprend sa cible et son avancement. Sources `CompLongRangeMineralScanner`, `CompScanner`, `WorkGiver_OperateScanner`, `Script_LongRangeMineralScannerLump.xml`, `PreciousLump.xml`.
+- **Pièges spécialisés.** Les quatre définitions manquantes sont constructibles avec la recherche EEI et leurs munitions respectives. IEM à 10,9 cases, fumée à 8,6, mousse à 9,9, antigrain à 14,9 avec affaiblissement selon la distance et départs de feu. La mèche, la reconstruction et les décharges passent par les systèmes existants. Sources `Buildings_Security.xml` et `Building_TrapExplosive.SpringSub`.
+- **Défenses et fret.** Le dépeçage d’un éléphant adulte produit une défense pour chaque partie encore présente. Chacune vaut 80, pèse 1,8 kg et a 150 points de vie. Une pile peut atteindre dix unités. Équiper une défense retire une unité et préserve le reste de la pile. L’objet a ses trois attaques Core et rejoint le stock exotique sans changer les tirages des anciens schémas. GeneratedSave en reprend une sur place et deux à proximité. Les deux canons renforcés en inventaire hors carte de Yes conservent désormais leur propriétaire avec leur masse de transport de 10 kg. Références `Pawn.ButcherProducts`, `Items_Exotic.xml`, `Races_Animal_CowGroup.xml`, `TraderKinds_Caravan.xml` et `TraderKinds_Orbital.xml`.
+- **Santé.** La brûlure de faisceau est une blessure distincte. Elle reprend la partie, la gravité et les soins enregistrés. La douleur par point de gravité est de 0,0125 et le coefficient de saignement de 0,06. Deux blessures sur la même partie demeurent distinctes. Elles cicatrisent dans le système de soins existant. Référence `Hediff_Injury` et la définition `BeamWound` dans `Hediffs_Local_Injuries.xml`.
+- **Compatibilité et coût.** Validation stricte du schéma 411 avant migration par le numéro. Les emplacements et la machine utilisent les lots de rendu existants. Les fiançailles sont indexées lorsque le graphe change. Les calculs de trajet du rassemblement se font au départ et pendant une cérémonie active. La prospection réutilise la décision de forage. La recherche d’une case du globe et la génération du gisement se font à la découverte et à la visite. La décharge spécialisée réutilise les effets du mortier. Les défenses ajoutent un modèle de pile au lot existant et réemploient la silhouette de tenue du couteau. Les calculs de quantité et de points de vie se font lors d’une transaction sur une pile. Estimation d’après les chemins d’exécution, sans nouveau traitement CPU par image ni appel de dessin dédié.
+- **Vérification.** Parcours natif préparé dans Les Éclaircies. Scanner hors tension refusé, trajet jusqu’au poste, découverte, arrivée en capsule, 20 roches de jade sur une carte 250 × 250, 32 unités extraites à la pioche et relecture stricte avec le même voyageur. Typage et suites ciblées, dont le rejeu de la cérémonie pendant les vœux et les migrations 409 à 411. Les deux échecs de `equipment.test.ts` ont été reproduits sur `29e1139b`, avant les défenses. Yes, Test et GeneratedSave ont chacun passé 600 ticks, le contrat, le transport et la relecture stricte. GeneratedSave reste en mode test explicite. Les témoins privés sont intacts.
+- **Limites.** La cérémonie réemploie le déplacement des fêtes et leur sélection locale d’invités. Les variantes de demande et le changement de nom restent partiels. Le délai Core de 11 jours sur une carte de prospection ouverte et la distribution des menaces restent à reprendre, ainsi que le cratère antigrain et le dépôt de mousse aux voisines des cellules de bordure. Le tir orbital à l’origine possible d’une brûlure de faisceau reste à implémenter. Six bâtiments restent perdus dans GeneratedSave, à raison d’un chacun. Le poste de télévision à écran plat, la pompe à humidité, la porte ouvragée, la torche murale, le lance-roquettes en essaim et le moulin à eau figurent bien dans `Data/Core`. Restent aussi les aptitudes animales de libération et de sauvetage, les quatre types d’utilitaires portés de GeneratedSave, la carte et la quête `EscapeShip`, ainsi que les comportements ouverts des capsules.
+
+Comptage repris/adaptés/perdus. Les flèches indiquent le passage du schéma 411 au 412.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 356/27/10 → 358/27/8 | 173/19/3 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2181/15/2 → 2183/15/0 | 436/6/0 | 3301/27/13 → 3308/27/6 |
+| État des bâtiments | 34/0/0 | 6/0/0 | 13/0/0 |
+| Objets et piles | 3458/13/1 | 3914/1/0 | 5390/36/25 → 5385/41/22 |
+| Vêtements | 321/4/0 | 11/0/0 | 128/5/8 |
+| Armes | 33/1/0 | 3/0/0 | 64/5/0 → 65/7/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 25/6/9 → 26/6/8 |
+| Animaux | 681/26/8 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
+| Production | 26/13/1 | 0/0/0 | 143/71/5 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/23/6 |
+| Réservations | 0/28/4 | 0/2/0 | 0/38/13 |
+| Social | 432/3/3 → 432/4/1 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/751/1 | 87/5/0 | 55/65/0 |
+
+Parmi les 22 objets perdus de GeneratedSave, les sérums de résurrection et les crânes sont les deux groupes de trois. L’extraction du crâne est réservée à Ideology dans Core. Les huit pertes d’animaux de Yes se répartissent entre libération et sauvetage, quatre chacune. Les pertes de monde de GeneratedSave se répartissent entre huit contenus de capsules antiques et quatre objets portés par des personnes hors carte. Celles de Yes comprennent le vaisseau et sept entrées de personnes ou de leur contenu. Les trois pertes de Test sont également liées à des personnes hors carte.

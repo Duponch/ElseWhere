@@ -150,6 +150,7 @@ export const ITEM_DEFINITIONS = Object.freeze({
   pila:Object.freeze({label:'Pila',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:BOW_FACTS_326.pila.color}),
   greatbow:Object.freeze({label:'Grand arc',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:BOW_FACTS_326.greatbow.color}),
   'plasteel-knife':Object.freeze({label:'Couteau en plastacier',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:0xa0b2b5}),
+  'elephant-tusk':Object.freeze({label:'Défense d’éléphant',kind:'weapon',stackLimit:10,nutrition:0,maxIngest:0,color:0xdfd7bd}),
   'thrumbo-horn':Object.freeze({label:'Corne de thrumbo',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:0xe2dccb}),
   revolver:Object.freeze({label:'Revolver',kind:'weapon',stackLimit:1,nutrition:0,maxIngest:0,color:0x606b72}),
   'herbal-medicine':Object.freeze({label:'Remède à base de plantes',kind:'medicine',stackLimit:25,nutrition:0,maxIngest:0,color:0x7d985c}),

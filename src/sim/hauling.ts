@@ -46,16 +46,18 @@ export function processHaul(world: World, pawn: Pawn, move: (target: Cell, allow
     if (!nearby(pawn, source.owner)) { move(source.owner, true); return; }
     if(Number(world.schemaVersion)>=379){markPileContentWrite379(task).quantity=Math.min(task.quantity,carryStackLimit379(world,pawn,source.item),Math.max(0,source.quantity-reservedSource(world,source.id,pawn.id)));if(task.quantity<1){releaseWork(world,pawn);return;}}
     const aiCore298=source.kind==='ai-core'||source.item==='ai-core';
+    const singleWeapon=source.kind==='weapon'&&source.item!=='elephant-tusk';
     if(aiCore298&&(!validAiCorePile298(source,world.schemaVersion)||task.quantity!==1)){releaseWork(world,pawn);return;}
-    if (!aiCore298&&source.kind!=='book'&&source.kind!=='plant'&&source.kind!=='corpse'&&source.kind!=='mech-corpse'&&source.kind!=='unfinished'&&source.kind!=='weapon'&&source.kind!=='apparel'&&(!Number.isSafeInteger(world.nextId + 1) || (source.quantity > task.quantity && world.piles.length >= 32768))) { releaseWork(world, pawn); return; }
+    if (!aiCore298&&source.kind!=='book'&&source.kind!=='plant'&&source.kind!=='corpse'&&source.kind!=='mech-corpse'&&source.kind!=='unfinished'&&!singleWeapon&&source.kind!=='apparel'&&(!Number.isSafeInteger(world.nextId + 1) || (source.quantity > task.quantity && world.piles.length >= 32768))) { releaseWork(world, pawn); return; }
     task.pickupCell={x:source.owner.x,z:source.owner.z};
-    if(aiCore298||source.kind==='book'||source.kind==='plant'||source.kind==='corpse'||source.kind==='mech-corpse'||source.kind==='unfinished'||source.kind==='weapon'||source.kind==='apparel'){
+    if(aiCore298||source.kind==='book'||source.kind==='plant'||source.kind==='corpse'||source.kind==='mech-corpse'||source.kind==='unfinished'||singleWeapon||source.kind==='apparel'||source.item==='elephant-tusk'&&source.quantity===task.quantity){
       assignPileOwner(source,{type:'pawn',pawnId:pawn.id});task.carryPileId=source.id;task.phase='deliver';pawn.path=[];pawn.planCooldown=0;pawn.state='working';return;
     }
     markPileContentWrite379(source).quantity -= task.quantity;
     if (!source.quantity) splicePileEntries(world.piles,world.piles.indexOf(source), 1);
     const carryId = world.nextId++;
-    appendPileEntries(world.piles,{ id: carryId, kind: source.kind, item: source.item, quantity: task.quantity, owner: { type: 'pawn', pawnId: pawn.id }, ...copyPileCondition(source) });
+    appendPileEntries(world.piles,{ id: carryId, kind: source.kind, item: source.item, quantity: task.quantity, owner: { type: 'pawn', pawnId: pawn.id }, ...copyPileCondition(source),
+      ...source.item==='elephant-tusk'&&source.weapon?{weapon:{...source.weapon}}:{} });
     task.carryPileId = carryId; task.phase = 'deliver'; pawn.path = []; pawn.planCooldown = 0; pawn.state = 'working'; planNextHaulOpportunity379(world,pawn); return;
   }
   const target = destinationCell(world, task.destination);

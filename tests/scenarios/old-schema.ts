@@ -71,6 +71,20 @@ function strip(value:unknown,version:number):void {
   const o=value as Record<string,unknown>;
   if(version<412){
     const newTrap=(kind:unknown)=>kind==='ied-emp'||kind==='ied-smoke'||kind==='ied-firefoam'||kind==='ied-antigrain';
+    const newCargo=(p:World['piles'][number])=>p.item==='elephant-tusk'||p.item==='reinforced-barrel'&&p.owner.type==='inventory';
+    if(Array.isArray(o.piles)){
+      const removedCargo=new Set((o.piles as World['piles']).filter(newCargo).map(p=>p.id));
+      if(removedCargo.size){
+        o.piles=(o.piles as World['piles']).filter(p=>!removedCargo.has(p.id));
+        for(const p of (o.pawns??[]) as World['pawns']){
+          if(p.equipmentTask&&removedCargo.has(p.equipmentTask.itemId)){delete p.equipmentTask;p.path=[];p.state='idle';}
+          if(p.droppedWeaponId!==undefined&&removedCargo.has(p.droppedWeaponId))delete p.droppedWeaponId;
+        }
+      }
+    }
+    if(Array.isArray(o.items))o.items=o.items.filter(p=>!p||typeof p!=='object'||!('owner' in p)||!newCargo(p as World['piles'][number]));
+    delete o['elephant-tusk'];
+    if(Array.isArray(o.injuries))o.injuries=o.injuries.filter(i=>(i as {kind?:unknown}).kind!=='beam-wound');
     if(Array.isArray(o.structures)){
       const scanners=new Set((o.structures as World['structures']).filter(s=>s.kind==='long-range-scanner').map(s=>s.id));
       o.structures=(o.structures as World['structures']).filter(s=>!['marriage-spot','party-spot','long-range-scanner'].includes(s.kind)&&!newTrap(s.kind));

@@ -125,6 +125,12 @@ export function materialCanFit(world: World, kind: MaterialKind, quantity: numbe
   return world.piles.length + needed <= 32768 && Number.isSafeInteger(world.nextId + needed);
 }
 
+function mergeTuskCondition(target:MaterialPile,quantity:number,hitPoints:number):void {
+  if(target.item!=='elephant-tusk'||!target.weapon||quantity<=0)return;
+  const average=Math.round((target.weapon.hitPoints*target.quantity+hitPoints*quantity)/(target.quantity+quantity));
+  if(average!==target.weapon.hitPoints)markPileContentWrite379(target).weapon={...target.weapon,hitPoints:average};
+}
+
 export function addMaterial(world: World, kind: MaterialKind, quantity: number, owner: MaterialOwner, item: ItemId = legacyItem(kind),condition:Pick<MaterialPile,'egg'|'eggForbidden'>={}): void {
   if((kind==='ai-core'||item==='ai-core')&&(!isSchema298OrLater(world.schemaVersion)||kind!=='ai-core'||item!=='ai-core'))throw Error('AI cores require their current singleton content domain.');
   if(kind==='book'||item==='novel'||isStudyBookItem391(item))throw new Error('A Novel requires an original generated book.');
@@ -147,6 +153,7 @@ export function addMaterial(world: World, kind: MaterialKind, quantity: number, 
     if (pile.item !== item || !sameOwner(pile.owner, owner)||!canMergeEggPile256(pile,condition)) continue;
     const moved = Math.min(limit - pile.quantity, quantity);
     mergePileEgg256(pile,moved,condition.egg);mergePileContamination(pile,moved);mergeThingDamage(pile,moved,0,pileMaxHp(pile,world.schemaVersion));mergeRot(pile, moved, 0, world.tick);
+    mergeTuskCondition(pile,moved,150);
     markPileContentWrite379(pile).quantity += moved; quantity -= moved;
   }
   while (quantity > 0) {
@@ -193,13 +200,19 @@ export function transferPile(world:World,pile:MaterialPile,owner:MaterialOwner):
     let remaining=pile.quantity;
     for(const target of world.piles)if(target!==pile&&target.item===pile.item&&sameOwner(target.owner,owner)&&canMergeEggPile256(target,pile)){
       const moved=Math.min(remaining,ITEM_DEFINITIONS[pile.item].stackLimit-target.quantity);if(moved<=0)continue;
-      mergePileEgg256(target,moved,pile.egg);mergePileContamination(target,moved,pile.foodPoison);mergeThingDamage(target,moved,pile.damage,pileMaxHp(target,world.schemaVersion));mergeRot(target,moved,rotAge(pile,world.tick),world.tick);markPileContentWrite379(target).quantity+=moved;remaining-=moved;if(!remaining)break;
+      mergePileEgg256(target,moved,pile.egg);mergePileContamination(target,moved,pile.foodPoison);mergeThingDamage(target,moved,pile.damage,pileMaxHp(target,world.schemaVersion));mergeRot(target,moved,rotAge(pile,world.tick),world.tick);
+      if(pile.weapon)mergeTuskCondition(target,moved,pile.weapon.hitPoints);
+      markPileContentWrite379(target).quantity+=moved;remaining-=moved;if(!remaining)break;
     }
     if(remaining){markPileContentWrite379(pile).quantity=remaining;assignPileOwner(pile,{...owner});}else removeIdentity(world.piles,pile);
     refreshStock(world);return true;
   }
   const target=world.piles.find(p=>p!==pile&&p.item===pile.item&&sameOwner(p.owner,owner)&&canMergeEggPile256(p,pile)&&p.quantity+pile.quantity<=ITEM_DEFINITIONS[pile.item].stackLimit);
-  if(target){mergePileEgg256(target,pile.quantity,pile.egg);mergePileContamination(target,pile.quantity,pile.foodPoison);mergeThingDamage(target,pile.quantity,pile.damage,pileMaxHp(target,world.schemaVersion));mergeRot(target,pile.quantity,rotAge(pile,world.tick),world.tick);markPileContentWrite379(target).quantity+=pile.quantity;removeIdentity(world.piles,pile);}else assignPileOwner(pile,{...owner});
+  if(target){
+    mergePileEgg256(target,pile.quantity,pile.egg);mergePileContamination(target,pile.quantity,pile.foodPoison);mergeThingDamage(target,pile.quantity,pile.damage,pileMaxHp(target,world.schemaVersion));mergeRot(target,pile.quantity,rotAge(pile,world.tick),world.tick);
+    if(pile.weapon)mergeTuskCondition(target,pile.quantity,pile.weapon.hitPoints);
+    markPileContentWrite379(target).quantity+=pile.quantity;removeIdentity(world.piles,pile);
+  }else assignPileOwner(pile,{...owner});
   refreshStock(world);return true;
 }
 /** Split only the delivered fraction. The held source identity and its states survive. */
@@ -212,8 +225,13 @@ export function depositMaterialPart(world:World,source:MaterialPile,cell:Cell,qu
   const residual=targets.reduce((n,p)=>n+ITEM_DEFINITIONS[source.item].stackLimit-p.quantity,0),needed=Math.ceil(Math.max(0,quantity-residual)/ITEM_DEFINITIONS[source.item].stackLimit);
   if(world.piles.length+needed>32768||!Number.isSafeInteger(world.nextId+needed))return false;
   let remaining=quantity;
-  for(const target of targets){const moved=Math.min(remaining,ITEM_DEFINITIONS[source.item].stackLimit-target.quantity);mergePileEgg256(target,moved,source.egg);mergePileContamination(target,moved,source.foodPoison);mergeThingDamage(target,moved,source.damage,pileMaxHp(target,world.schemaVersion));mergeRot(target,moved,rotAge(source,world.tick),world.tick);markPileContentWrite379(target).quantity+=moved;remaining-=moved;if(!remaining)break;}
-  while(remaining){const moved=Math.min(remaining,ITEM_DEFINITIONS[source.item].stackLimit);appendPileEntries(world.piles,{...source,...copyPileCondition(source),id:world.nextId++,quantity:moved,owner:{type:'ground',x:cell.x,z:cell.z}});remaining-=moved;}
+  for(const target of targets){
+    const moved=Math.min(remaining,ITEM_DEFINITIONS[source.item].stackLimit-target.quantity);
+    mergePileEgg256(target,moved,source.egg);mergePileContamination(target,moved,source.foodPoison);mergeThingDamage(target,moved,source.damage,pileMaxHp(target,world.schemaVersion));mergeRot(target,moved,rotAge(source,world.tick),world.tick);
+    if(source.weapon)mergeTuskCondition(target,moved,source.weapon.hitPoints);
+    markPileContentWrite379(target).quantity+=moved;remaining-=moved;if(!remaining)break;
+  }
+  while(remaining){const moved=Math.min(remaining,ITEM_DEFINITIONS[source.item].stackLimit);appendPileEntries(world.piles,{...source,...copyPileCondition(source),...source.weapon?{weapon:{...source.weapon}}:{},id:world.nextId++,quantity:moved,owner:{type:'ground',x:cell.x,z:cell.z}});remaining-=moved;}
   markPileContentWrite379(source).quantity-=quantity;refreshStock(world);return true;
 }
 function physicalReservedSource(world: World, pileId: number, exceptPawn?: number, exceptTreeJob?:number,exceptPawns?:ReadonlySet<number>): number {

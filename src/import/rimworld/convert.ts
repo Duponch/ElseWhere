@@ -58,7 +58,9 @@ import {isFueledBuilding,newBuildingFuel} from '../../sim/fuel.ts';
 import {stationRecipes} from '../../sim/production-recipes.ts';
 import {newShelfStorage,isShelfKind} from '../../sim/shelf-storage.ts';
 import {isBookcaseKind383} from '../../sim/bookcase-383.ts';
-import {groundCapacity,groundPilesAt} from '../../sim/ground-placement.ts';
+import {groundCapacity,groundPilesAt,nearbyGround} from '../../sim/ground-placement.ts';
+import {appendPileEntries} from '../../sim/pile-identity-directory.ts';
+import {validTradeInventoryCustody} from '../../sim/trade-save.ts';
 import {initialGrave} from '../../sim/burial.ts';
 import {PEN_ANIMALS,animalPenAt,invalidateAnimalPens,penAnimalsForVersion} from '../../sim/animal-pens.ts';
 import {createFlowerPotState} from '../../sim/flower-pot.ts';
@@ -486,6 +488,25 @@ export function placeGear(ctx:ImportContext,t:RwsThing,owner:MaterialPile['owner
  const {w,notes}=ctx,isApparel=Object.hasOwn(APPAREL_MAP,t.def),family=isApparel?'apparel':'weapons';notes.countBefore(family);
  const resolved=isApparel?resolveApparel(t):resolveWeapon(t);
  if('drop' in resolved){notes.def(family,t.def,resolved.status,undefined,resolved.drop);return undefined;}
+ if(resolved.item==='elephant-tusk'){
+  const quantity=Math.max(1,Math.trunc(t.stack)),max=owner.type==='equipment'?1:10;
+  const hitPoints=Math.min(150,Math.max(1,Math.round(t.hp??150)));
+  const pile:MaterialPile={id:w.nextId,kind:'weapon',item:'elephant-tusk',quantity,owner:{...owner},weapon:{hitPoints,quality:'normal'}};
+  if(quantity>max||w.piles.length>=32768||!Number.isSafeInteger(w.nextId+1)||!validTradeInventoryCustody(w,pile,w.schemaVersion)){
+   notes.def(family,t.def,'dropped',pile.item,'Quantité ou propriétaire de la pile de défenses non admissible.');return;
+  }
+  if(owner.type==='ground'&&t.forbidden)pile.weapon!.forbidden=true;
+  let displaced=false;
+  if(owner.type==='ground'){
+   const free=(c:Cell)=>!groundPilesAt(w,c).length&&groundCapacity(w,c,pile)>=quantity;
+   const cell=free(owner)?owner:nearbyGround(w,owner).find(free);
+   if(cell){displaced=cell.x!==owner.x||cell.z!==owner.z;pile.owner={type:'ground',x:cell.x,z:cell.z};}
+   else{notes.def(family,t.def,'dropped',pile.item,'Aucune place pour la pile de défenses.');return;}
+  }
+  w.nextId++;appendPileEntries(w.piles,pile);ctx.thingIds.set(t.id,pile.id);notes.countAfter(family);
+  notes.def(family,t.def,displaced?'adapted':'exact',pile.item,displaced?'Pile déplacée vers une case disponible.':undefined);
+  return pile;
+ }
  // ResourceVerbBase horns stack in Core. Our weapon owner is individual;
  // preserve the actual count as distinct objects, with reported adaptation.
  const quantity=t.def==='ThrumboHorn'&&owner.type!=='equipment'&&owner.type!=='apparel'?t.stack:1;

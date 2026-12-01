@@ -34,15 +34,16 @@ export function exoticHyperweaveStock383(draw:()=>number,orbital:boolean):number
 
 /** Equal-weight Core ExoticMisc draws, without replacement. Entries with no
  * local item still occupy a draw. Hyperweave and luciferium have custom ranges. */
-export function exoticStock400(draw:()=>number,orbital:boolean):{hyperweave:number;trainers:{item:NeurotrainerItem400;quantity:number}[]} {
+export function exoticStock400(draw:()=>number,orbital:boolean,version=400):{hyperweave:number;tusks?:number;trainers:{item:NeurotrainerItem400;quantity:number}[]} {
  const remaining=['hyperweave','thrumbo-horn','elephant-tusk','triple-rocket','doomsday-rocket',...orbital?[]:['luciferium'],...NEUROTRAINER_ITEMS_400];
- const count=orbital?3+Math.floor(draw()*3):3,result:{hyperweave:number;trainers:{item:NeurotrainerItem400;quantity:number}[]}={hyperweave:0,trainers:[]};
+ const count=orbital?3+Math.floor(draw()*3):3,result:{hyperweave:number;tusks?:number;trainers:{item:NeurotrainerItem400;quantity:number}[]}={hyperweave:0,trainers:[]};
  for(let i=0;i<count;i++){
   const picked=remaining.splice(Math.floor(draw()*remaining.length),1)[0]!;
   if(picked==='hyperweave')result.hyperweave=(orbital?50:40)+Math.floor(draw()*(orbital?151:81));
   else {
    const quantity=orbital?1+Math.floor(draw()*2):1;
    if(picked==='luciferium')draw();
+   if(picked==='elephant-tusk'&&version>=412)result.tusks=quantity;
    if(picked.startsWith('neurotrainer-'))result.trainers.push({item:picked as NeurotrainerItem400,quantity});
   }
  }

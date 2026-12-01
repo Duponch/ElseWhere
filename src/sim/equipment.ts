@@ -3,7 +3,7 @@ import {learnDirectSkill} from './skills.ts';
 import {neutralLossPlan} from './destruction-losses.ts';
 import {isColonist} from './affiliation.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
-import {pileById,filterPileEntries} from './pile-identity-directory.ts';
+import {pileById,filterPileEntries,appendPileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {orderedTargetClaimed378} from './order-types.ts';
 import {isLongswordItem270} from './longsword-content-270.ts';
@@ -16,7 +16,7 @@ import { apparelReason,processApparel } from './apparel.ts';
 import { equippedWeapon,weaponLabel,type EquipmentAction,type EquipmentCommand } from './equipment-rules.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
 import { carrierOf } from './rescue-state.ts';
-import { refreshStock,reservedSource } from './materials.ts';
+import { refreshStock,reservedSource,transferPile } from './materials.ts';
 import { groundCapacity,nearbyGround } from './ground-placement.ts';
 import { adjacent,blockedCells,reachableCells,routeToJob,type Reachability } from './pathfinding.ts';
 import { planCommandDrops,releaseWork } from './work-release.ts';
@@ -130,11 +130,21 @@ export function reconcileEquipmentTasks(world:World):void {
 /** At contact the new gun leaves the floor and the old gun can use that freed
  * cell. Preflight both owners against the same view, then commit without IDs/RNG. */
 function exchange(world:World,pawn:Pawn,pile:MaterialPile):boolean {
-  const old=equippedWeapon(world,pawn),view=old?{...world,piles:world.piles.filter(p=>p!==pile)}:world;
-  const drop=old?nearbyGround(view,pawn).find(c=>groundCapacity(view,c,old.item,pawn.id)>=1):undefined;
+  const split=pile.item==='elephant-tusk'&&pile.quantity>1;
+  if(split&&(world.piles.length>=32768||!Number.isSafeInteger(world.nextId+1)))return false;
+  const old=equippedWeapon(world,pawn),view=old&&!split?{...world,piles:world.piles.filter(p=>p!==pile)}:world;
+  const drop=old?nearbyGround(view,pawn).find(c=>groundCapacity(view,c,old.item,pawn.id)>=1
+    &&(old.item!=='elephant-tusk'||!view.piles.some(p=>p.owner.type==='ground'&&p.owner.x===c.x&&p.owner.z===c.z))):undefined;
   if(old&&!drop)return false;
   if(old){assignPileOwner(old,{type:'ground',...drop!});delete markPileContentWrite379(old.weapon!).forbidden;}
-  assignPileOwner(pile,{type:'equipment',pawnId:pawn.id});if(pawn.draft)delete pawn.draft.holdFire;delete markPileContentWrite379(pile.weapon!).forbidden;delete pawn.droppedWeaponId;return true;
+  if(split){
+    markPileContentWrite379(pile).quantity--;
+    appendPileEntries(world.piles,{...pile,id:world.nextId++,quantity:1,owner:{type:'equipment',pawnId:pawn.id},weapon:{hitPoints:pile.weapon!.hitPoints,quality:'normal'}});
+  }else{
+    assignPileOwner(pile,{type:'equipment',pawnId:pawn.id});
+    delete markPileContentWrite379(pile.weapon!).forbidden;
+  }
+  if(pawn.draft)delete pawn.draft.holdFire;delete pawn.droppedWeaponId;return true;
 }
 export function processEquipment(world:World,pawn:Pawn,context:NeedContext):void {
   const task=pawn.equipmentTask;if(!task)return;
@@ -177,7 +187,16 @@ export function processEquipment(world:World,pawn:Pawn,context:NeedContext):void
   pawn.path=[];pawn.state='working';task.progress++;
   if(task.progress<3)return; // Core DropEquipment: 30 ticks, independent of skill.
   const drop=nearbyGround(world,pawn).find(c=>groundCapacity(world,c,pile!.item,pawn.id)>=1);
-  if(drop){assignPileOwner(pile!,{type:'ground',...drop});markPileContentWrite379(pile!.weapon!).forbidden=true;announce(world,`${pawn.name} dépose ${weaponLabel(pile!)}.`);}
+  if(drop){
+    if(pile!.item==='elephant-tusk'){
+      const weapon=pile!.weapon!;
+      markPileContentWrite379(weapon).forbidden=true;
+      if(!transferPile(world,pile!,{type:'ground',...drop})){delete markPileContentWrite379(weapon).forbidden;release(world,pawn);return;}
+    }else{
+      assignPileOwner(pile!,{type:'ground',...drop});markPileContentWrite379(pile!.weapon!).forbidden=true;
+    }
+    announce(world,`${pawn.name} dépose ${weaponLabel(pile!)}.`);
+  }
   else announce(world,`${pawn.name} garde son arme : aucun dépôt disponible.`);
   release(world,pawn);
 }

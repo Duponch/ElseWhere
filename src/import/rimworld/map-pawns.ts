@@ -125,7 +125,7 @@ export const INJURY_MAP:Readonly<Record<string,DefMapping<InjuryKind>>>={
  Bite:exact('bite'),Stab:exact('stab'),Gunshot:exact('gunshot'),Crush:exact('crush'),Crack:exact('crack'),Bruise:exact('bruise'),Burn:exact('burn'),
  Shredded:exact('shredded'),Frostbite:drop('Gelure : blessure réservée à d’autres personnes dans Elsewhere.'),
  ChemicalBurn:adapt('burn','Brûlure chimique : devient une brûlure.'),ElectricalBurn:adapt('burn','Brûlure électrique : devient une brûlure.'),
- Blunt:adapt('bruise','Contusion : devient un bleu.'),BeamWound:drop('Blessure de faisceau : absente.'),
+ Blunt:adapt('bruise','Contusion : devient un bleu.'),BeamWound:exact('beam-wound'),
 };
 export const ADDED_PART_MAP:Readonly<Record<string,DefMapping<ArtificialPartKind>>>={
  PegLeg:exact('peg-leg'),WoodenFoot:exact('wooden-foot'),WoodenHand:exact('wooden-hand'),SimpleProstheticLeg:exact('prosthetic-leg'),SimpleProstheticArm:exact('prosthetic-arm'),

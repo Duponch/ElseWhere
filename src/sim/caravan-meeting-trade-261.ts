@@ -57,7 +57,11 @@ export function prepareMeetingTrade261(root:CampaignState,record:WorldGroupRecor
   const current=projected(original);if(quantity<1||quantity>current.quantity||!from.includes(original))return false;
   let moved:MaterialPile;
   if(quantity===current.quantity){from.splice(from.indexOf(original),1);updates.set(original,{quantity:current.quantity,owner:{type:'inventory',pawnId}});moved=original;}
-  else{if(!Number.isSafeInteger(nextId+1))return false;updates.set(original,{quantity:current.quantity-quantity,owner:current.owner});moved={...current,id:nextId++,quantity,owner:{type:'inventory',pawnId},...copyPileCondition(current)};}
+  else{
+    if(!Number.isSafeInteger(nextId+1))return false;
+    updates.set(original,{quantity:current.quantity-quantity,owner:current.owner});
+    moved={...current,id:nextId++,quantity,owner:{type:'inventory',pawnId},...copyPileCondition(current),...current.weapon?{weapon:{...current.weapon}}:{}};
+  }
   to.push(moved);effect.push({...current,quantity,owner:{type:'inventory',pawnId}});return true;
  };
  for(const l of lines){const buying=l.quantity>0,from=buying?foreign:player,to=buying?player:foreign,i=from.find(i=>i.id===l.pileId);if(!i||!move(from,to,i,Math.abs(l.quantity),buying?receiver.id:p.traderId,buying?received:sent))return fail('Un transfert de bien réel ne peut pas être préparé.');}

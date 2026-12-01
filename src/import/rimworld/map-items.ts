@@ -34,7 +34,7 @@ const items:Record<string,Item>={
  MealSurvivalPack:i('survival-meal'),Hay:i('hay'),RawBerries:i('berries'),RawRice:i('rice'),RawPotatoes:i('potato'),RawCorn:i('corn'),RawAgave:i('agave-fruit'),
  RawFungus:i('raw-fungus'),RawHops:i('hops'),Milk:i('milk'),InsectJelly:i('insect-jelly'),Pemmican:i('pemmican'),Kibble:i('kibble'),
  Chocolate:i('chocolate'),Ambrosia:i('ambrosia'),Dye:ia('dye','Teinture conservée ; travaux de peinture non modélisés.'),ReinforcedBarrel:i('reinforced-barrel'),
- ThrumboHorn:i('thrumbo-horn'),ElephantTusk:ix('Défense d’éléphant : absente.'),InsectJellyBottle:ix('Absent.'),
+ ThrumboHorn:i('thrumbo-horn'),ElephantTusk:i('elephant-tusk'),InsectJellyBottle:ix('Absent.'),
  Novel:i('novel'),TextBook:i('textbook'),Textbook:i('textbook'),Schematic:i('schematic'),
 
  MechSerumHealer:i('healer-mech-serum'),MechSerumResurrector:ix('Sérum de résurrection : absent.'),
@@ -146,7 +146,7 @@ export const WEAPON_MAP:Readonly<Record<string,DefMapping<WeaponSpec>>>={
  Gun_Autopistol:exact({item:'autopistol'}),Gun_MachinePistol:exact({item:'machine-pistol'}),Gun_ChainShotgun:exact({item:'chain-shotgun'}),
  Gun_HeavySMG:exact({item:'heavy-smg'}),Gun_LMG:exact({item:'lmg'}),Gun_AssaultRifle:exact({item:'assault-rifle'}),Gun_SniperRifle:exact({item:'sniper-rifle'}),
  Gun_EmpLauncher:exact({item:'emp-launcher'}),Bow_Short:exact({item:'short-bow'}),Bow_Recurve:exact({item:'recurve-bow'}),Bow_Great:exact({item:'greatbow'}),
- ThrumboHorn:exact({item:'thrumbo-horn'}),
+ ElephantTusk:exact({item:'elephant-tusk'}),ThrumboHorn:exact({item:'thrumbo-horn'}),
  MeleeWeapon_Mace:exact({family:'mace'}),MeleeWeapon_LongSword:exact({family:'longsword'}),MeleeWeapon_Spear:exact({family:'spear'}),
  MeleeWeapon_Knife:adapt({item:'plasteel-knife'},'Couteau : devient le couteau en plastacier (seul couteau d’Elsewhere).'),
  MeleeWeapon_Club:exact({family:'club'}),MeleeWeapon_Ikwa:exact({family:'ikwa'}),
