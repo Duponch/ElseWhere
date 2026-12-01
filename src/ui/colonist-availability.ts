@@ -46,6 +46,7 @@ export function readColonistAvailability(world:World):ColonistAvailability {
   const pawnIds=world.pawns.filter(isLocallyControllableColonist).map(p=>p.id).sort((a,b)=>a-b);
   if(pawnIds.length)return {kind:'available',pawnIds};
   const contained:number[]=[],local:LocalColonistAvailability[]=[],away:AwayColonistAvailability[]=[],deaths:ConfirmedColonistDeath[]=[],suspended:SuspendedColonistAvailability[]=[];
+  const registered=world.campaignMap?.revision===2?world.campaignMap:undefined;
   let caskets:Map<Pawn,Pick<SuspendedColonistAvailability,'owner'|'casketId'>>|undefined;
   const suspendedPlace=(pawn:Pawn)=>{
     if(!caskets){
@@ -80,7 +81,12 @@ export function readColonistAvailability(world:World):ColonistAvailability {
       away.push({id:pawn.id,name:pawn.name,owner,phase});
     }
     return true;
-  });
+  },registered?{losses:registered.groupLosses}:undefined);
+  // Travellers have original members in the campaign's group rows. Gathering
+  // and unloading rows refer to people already counted on the map.
+  if(registered?.groups)for(const {state} of registered.groups)if('members' in state)
+    for(const pawn of state.members)if(isColonist(pawn)&&alive(pawn))
+      away.push({id:pawn.id,name:pawn.name,owner:'group-away',phase:state.phase});
   if(contained.length)return {kind:'arriving',pawnIds:contained.sort((a,b)=>a-b)};
   return {kind:'unavailable',local:local.sort(byId),away:away.sort(byId),deaths:deaths.sort(byId),...suspended.length?{suspended:suspended.sort(byId)}:{}};
 }
