@@ -13,7 +13,8 @@ import {ObjectResourceBinder} from './object-bound-nodes';
 import type {AffineStrokeOwner} from './surfaces/AffineStrokeOwner';
 import {PawnTweener297} from './PawnTweener297';
 import {sampleAnimalRig} from './actor-animation-sampling';
-import {ANIMAL_APPENDAGE,ANIMAL_POSTURE_DOWNED,animalGesture,animalIdleProfile,downedWigglePhase,type AnimalIdleProfile} from './actor-idle-gestures';
+import {ANIMAL_APPENDAGE,ANIMAL_POSTURE_DOWNED,animalGesture,animalIdleProfile,evaluateAnimalGesture,downedWigglePhase,type AnimalIdleProfile} from './actor-idle-gestures';
+import type {CargoBodyPose} from './origami/animal-cargo-back';
 import {TSL_GESTURE_OPS,gestureNode,tslNode} from './actor-idle-gestures-tsl';
 import * as THREE from 'three/webgpu';
 import {currentGraphicsStyle,withGraphicsStyle,GraphicsStyleContext} from './graphics-style';
@@ -763,6 +764,21 @@ class SpeciesRig {
     const g=this.mesh.geometry;
     return this.animationCache.presentedRoot(slot,g.getAttribute('aFrom'),g.getAttribute('aTo'),g.getAttribute('aTravel'),this.travelTime.value,this.blend.value)??sampleActorRoot(g.getAttribute('aFrom'),g.getAttribute('aTo'),g.getAttribute('aTravel'),slot,this.travelTime.value,this.blend.value);
   }
+  cpuCargoPoseForId(id:number,result:CargoBodyPose):CargoBodyPose|undefined {
+    const slot=this.actorSlots.get(id),root=this.cpuPoseForId(id);if(slot===undefined||!root)return;
+    const g=this.mesh.geometry,state=g.getAttribute('aAnimal'),moving=state.getX(slot),eating=state.getY(slot),posture=state.getZ(slot),seed=state.getW(slot),cache=this.animationCache;
+    result.x=root.x;result.y=root.y;result.z=root.z;result.yaw=root.yaw;result.resting=posture>.5;
+    if(cache.cpuClock(slot,'time')!==undefined){
+      result.roll=Math.atan2(cache.get(slot,5,3),cache.get(slot,5,2));result.breath=cache.get(slot,6,2);result.wiggle=Math.atan2(cache.get(slot,6,1),cache.get(slot,6,0));result.bob=cache.get(slot,3,0)+cache.get(slot,3,1);
+    }else{
+      // Near actors have no retained sample. Mirror their original shader at
+      // the same clocks; only actual cargo carriers call this scalar reader.
+      const time=this.time.value,from=g.getAttribute('aFrom'),phase=seed+Math.hypot(root.x-from.getX(slot),root.z-from.getZ(slot))*this.gaitRate;
+      const gesture=evaluateAnimalGesture(moving,eating,posture,seed,g.getAttribute('aCarrier').getX(slot),time,this.travelTime.value,this.idle);
+      result.roll=gesture.roll;result.breath=gesture.breath;result.wiggle=gesture.wiggle;result.bob=Math.abs(Math.sin(phase))*.08*moving+(moving<.5&&eating<.5&&posture<.5?Math.sin(time+seed)*.006:0);
+    }
+    return result;
+  }
   presentAnimations(pawns?:PawnLayer):void {
     const g=this.mesh.geometry,from=g.getAttribute('aFrom'),to=g.getAttribute('aTo'),travel=g.getAttribute('aTravel');
     if(!this.animationCache.prepareOriginalOnly())for(let i=0;i<this.animals.length;i++){
@@ -843,6 +859,7 @@ export class WildlifeLayer {
   setSelected(ids:ReadonlySet<number>):void {this.selected=ids;for(const rig of this.activeRigs)rig.setSelected(ids);}
   forEachPose(visit:(id:number,species:string,x:number,y:number,z:number,height:number,radius:number)=>void):void {for(const rig of this.activeRigs)rig.forEachPose(visit);}
   cpuPoseForId(id:number){for(const rig of this.activeRigs){const pose=rig.cpuPoseForId(id);if(pose)return pose;}}
+  cpuCargoPoseForId(id:number,result:CargoBodyPose){for(const rig of this.activeRigs){const pose=rig.cpuCargoPoseForId(id,result);if(pose)return pose;}}
   presentedPose(id:number){return this.cpuPoseForId(id);}
   update(world:World,timeline:MotionTimeline|undefined,reset=false,pawns?:PawnLayer,actorScene?:CoreActorScene297,dt297=0,speed297=0,strikeRosters?:ConfirmedStrikeRosters):void {
     if(this.source!==world){

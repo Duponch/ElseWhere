@@ -18,11 +18,11 @@ import {attribute} from 'three/tsl';
 import {OwnedStrokeModel} from './surfaces/OwnedStrokeModel';
 import {MutableFaceStrokeBank,type FaceStrokeBankRegion} from './surfaces/MutableFaceStrokeBank';
 import {naturalStroke,SURFACE_STROKE_FACE} from './surfaces/NaturalSurfaceModels';
-import {bestiaryAnimalCargoBack,bestiaryAnimalCargoTorso} from './origami/bestiary-registry';
-import {compiledCargoBackPoint,fitAnimalCargoBack,type CompiledAnimalCargoBack} from './origami/animal-cargo-back';
+import {commonAnimalCargoBack,commonAnimalCargoTorso} from './origami/animal-geometry';
+import {ANIMAL_CARGO_CLEARANCE,compiledCargoBackPoint,posedCargoBackPoint,fitAnimalCargoBack,type CompiledAnimalCargoBack,type CargoBodyPose} from './origami/animal-cargo-back';
 
 type CargoMesh=THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshLambertNodeMaterial>;
-type Member={animal:WildAnimal;scale:number;back:Back|CompiledAnimalCargoBack;shown?:boolean;last?:readonly [number,number,number,number,boolean]};
+type Member={animal:WildAnimal;scale:number;back:Back|CompiledAnimalCargoBack;shown?:boolean;last?:readonly [number,number,number,number,number]};
 type Batch={mesh:CargoMesh;model:OwnedStrokeModel;region:FaceStrokeBankRegion;capacity:number;members:Member[];width:number;depth:number;backs:Map<string,CompiledAnimalCargoBack>};
 type Back={y:number;z:number;width:number;depth:number;bodyCenter:number;restFloor:number};
 /** Read-only presentation projection. Tests/previews can supply the actual
@@ -76,6 +76,7 @@ export class AnimalCargoLayer282 {
  private readonly batches=new Map<string,Batch>();
  private readonly bodyScale=new WildlifeBodyScale();
  private readonly object=new THREE.Object3D();
+ private readonly cargoPose:CargoBodyPose={x:0,y:0,z:0,yaw:0,resting:false,roll:0,breath:0,wiggle:0,bob:0};
  private active:Batch[]=[];
  private readonly warmup:Batch;
  constructor(configure?:(m:THREE.NodeMaterial)=>void){
@@ -98,7 +99,7 @@ export class AnimalCargoLayer282 {
  }
  private referenceBack(batch:Batch,species:string):CompiledAnimalCargoBack|undefined {
   const cached=batch.backs.get(species);if(cached)return cached;
-  const base=bestiaryAnimalCargoBack(species),torso=bestiaryAnimalCargoTorso(species);if(!base||!torso)return;
+  const base=commonAnimalCargoBack(species),torso=commonAnimalCargoTorso(species);if(!base||!torso)return;
   const fitted=fitAnimalCargoBack(base,torso,batch.width,batch.depth);if(!fitted)return;
   batch.backs.set(species,fitted);this.stats.attachmentBuilds++;return fitted;
  }
@@ -109,11 +110,23 @@ export class AnimalCargoLayer282 {
   this.active=[];this.stats.activeCargo=0;
   if(isSchema282OrLater(world.schemaVersion)){
    const carriers=new Map<number,WildAnimal>();
-   for(const animal of world.wildlife?.animals??[]){const task=animal.haul;if(animal.domestic&&animal.state!=='dead'&&task&&task.phase!=='pickup'&&task.carryPileId!==null)carriers.set(task.carryPileId,animal);}
+   for(const animal of world.wildlife?.animals??[]){
+    if(animal.state!=='dead'&&(animal.domestic||animal.traderCarrier390))carriers.set(animal.id,animal);
+   }
+   const cargo=new Map<number,MaterialPile>();
    // No all-piles lookup is repeated by present(), and ownership is checked
-   // against both the original actor and its confirmed task reference.
+   // against the original actor. Haul cargo takes precedence over the
+   // representative stack of a laden caravan animal.
    for(const pile of world.piles){
-    const animal=carriers.get(pile.id);if(!animal||pile.owner.type!=='inventory'||pile.owner.pawnId!==animal.id||pile.quantity<=0)continue;
+    if(pile.owner.type!=='inventory'||pile.quantity<=0)continue;
+    const animal=carriers.get(pile.owner.pawnId);if(!animal)continue;
+    const task=animal.haul,carried=task&&task.phase!=='pickup'?task.carryPileId:undefined;
+    if(carried!==undefined&&pile.id!==carried)continue;
+    const previous=cargo.get(animal.id);
+    if(!previous||pile.id<previous.id)cargo.set(animal.id,pile);
+   }
+   for(const [id,pile] of cargo){
+    const animal=carriers.get(id)!;
     const key=`${pile.item}:${pile.quantity}:${pile.item==='minified-tree'?treeCargoKind(pile.innerResource):0}`;
     let batch=this.batches.get(key);
     if(!batch){const geometry=carriedGeometry(pile.item,pile.quantity,pile.innerResource);if(!geometry.getAttribute('position').count){geometry.dispose();continue;}
@@ -140,25 +153,27 @@ export class AnimalCargoLayer282 {
   for(const [key,batch] of this.batches){if(this.batches.size<=64)break;if(!batch.members.length){this.disposeBatch(batch);this.batches.delete(key);}}
   this.stats.activeBatches=this.active.length;
  }
- present(wildlife:Pick<WildlifeLayer,'cpuPoseForId'>):boolean {
+ present(wildlife:Pick<WildlifeLayer,'cpuPoseForId'>&Partial<Pick<WildlifeLayer,'cpuCargoPoseForId'>>):boolean {
   let changed=false;
   for(const batch of this.active){
    let dirty=false;
    batch.members.forEach((member,i)=>{
-    const {animal,scale,back}=member,pose=wildlife.cpuPoseForId(animal.id),last=member.last;
+    const {animal,scale,back}=member,bodyPose=wildlife.cpuCargoPoseForId?.(animal.id,this.cargoPose),pose=bodyPose??wildlife.cpuPoseForId(animal.id),last=member.last;
     if(!pose){if(member.shown!==false){this.object.scale.setScalar(0);this.object.updateMatrix();batch.mesh.setMatrixAt(i,this.object.matrix);member.shown=false;dirty=true;}return;}
-    const resting=animal.state==='downed'||animal.state==='sleeping',growth=this.bodyScale.read(animal);
+    const resting=bodyPose?.resting??(animal.state==='downed'||animal.state==='sleeping'),growth=this.bodyScale.read(animal),yaw=pose.yaw+(bodyPose?.wiggle??0),roll=(resting?Math.PI/2:0)+(bodyPose?.roll??0);
     let px:number,py:number,pz:number;
     if(isCompiledBack(back)){
-     compiledCargoBackPoint(back,pose,growth,resting,this.object.position);px=this.object.position.x;py=this.object.position.y;pz=this.object.position.z;
+     if(bodyPose)posedCargoBackPoint(back,bodyPose,growth,this.object.position);
+     else compiledCargoBackPoint(back,pose,growth,resting,this.object.position,ANIMAL_CARGO_CLEARANCE);
+     px=this.object.position.x;py=this.object.position.y;pz=this.object.position.z;
     }else{
-     // Keep Default and the protected eleven-reference attachment arithmetic.
+     // Unavailable presentation models retain their historical fallback.
      const c=Math.cos(pose.yaw),s=Math.sin(pose.yaw),x=resting?(back.bodyCenter-back.y-.025)*growth:0,z=back.z*growth;
      px=pose.x+x*c+z*s;py=pose.y+(resting?back.restFloor:back.y+.025)*growth;pz=pose.z+z*c-x*s;
     }
-    if(member.shown&&last&&last[0]===px&&last[1]===py&&last[2]===pz&&last[3]===pose.yaw&&last[4]===resting)return;
-    this.object.position.set(px,py,pz);this.object.rotation.set(0,pose.yaw,resting?Math.PI/2:0);this.object.scale.setScalar(scale);this.object.updateMatrix();
-    batch.mesh.setMatrixAt(i,this.object.matrix);member.shown=true;member.last=[px,py,pz,pose.yaw,resting];dirty=true;this.stats.matrixUploads++;
+    if(member.shown&&last&&last[0]===px&&last[1]===py&&last[2]===pz&&last[3]===yaw&&last[4]===roll)return;
+    this.object.position.set(px,py,pz);this.object.rotation.set(0,yaw,roll);this.object.scale.setScalar(scale);this.object.updateMatrix();
+    batch.mesh.setMatrixAt(i,this.object.matrix);member.shown=true;member.last=[px,py,pz,yaw,roll];dirty=true;this.stats.matrixUploads++;
    });
    if(dirty){batch.mesh.instanceMatrix.needsUpdate=true;changed=true;}
    if(!batch.mesh.visible){batch.mesh.visible=true;changed=true;}

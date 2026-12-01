@@ -66,6 +66,17 @@ export function deriveAnimalCargoBack(input:AnimalCargoBackInput):AnimalCargoBac
  return{x,y:top,z,width,depth,bodyCenter:input.bodyCenter,restFloor:.025-body.min.x,supportTriangles,footprintScale};
 }
 export interface CargoRootPose {readonly x:number;readonly y:number;readonly z:number;readonly yaw:number}
+/** Read-only trunk coefficients from the exact resident rig streams/cache. */
+export interface CargoBodyPose {x:number;y:number;z:number;yaw:number;resting:boolean;roll:number;breath:number;wiggle:number;bob:number}
+export const ANIMAL_CARGO_CLEARANCE=.006;
+/** Trunk order matches SpeciesRig: shake, lying breath/quarter-roll, downed
+ * turn, vertical gait/idle motion, growth and root yaw. The package stays rigid. */
+export function posedCargoBackPoint(back:CompiledAnimalCargoBack,pose:CargoBodyPose,growth:number,target:THREE.Vector3):THREE.Vector3 {
+ let x=back[0],y=back[1]+ANIMAL_CARGO_CLEARANCE,z=back[2];
+ const rc=Math.cos(pose.roll),rs=Math.sin(pose.roll),rx=x,ry=y-back[5];x=rx*rc-ry*rs;y=rx*rs+ry*rc+back[5];
+ if(pose.resting){const restingX=x*(1+pose.breath);x=back[5]-y;y=restingX+back[6];const wx=x,wc=Math.cos(pose.wiggle),ws=Math.sin(pose.wiggle);x=wx*wc+z*ws;z=z*wc-wx*ws;}
+ const c=Math.cos(pose.yaw),s=Math.sin(pose.yaw);return target.set(pose.x+(x*c+z*s)*growth,pose.y+(y+pose.bob)*growth,pose.z+(z*c-x*s)*growth);
+}
 /** Same upright -> resting affine transform as SpeciesRig, then growth/yaw
  * once. Unlike the current layer's formula this also handles nonzero torso X. */
 export function cargoBackPoint(back:Pick<AnimalCargoBack,'x'|'y'|'z'|'bodyCenter'|'restFloor'>,pose:CargoRootPose,growth:number,resting:boolean,clearance=.025,target=new THREE.Vector3()):THREE.Vector3 {

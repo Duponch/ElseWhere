@@ -14,6 +14,8 @@ import {appendagePivot} from './bestiary-geometry';
 import {applySpeciesCoat} from './species-coats';
 import {extendAnimalNeck,isAnimalNeckBase} from './animal-silhouette-neck';
 import {ANIMAL_APPENDAGE} from '../actor-idle-gestures';
+import {deriveAnimalCargoBack,cargoBackMetadata,type CompiledAnimalCargoBack} from './animal-cargo-back';
+import {bestiaryAnimalCargoBack,bestiaryAnimalCargoTorso} from './bestiary-registry';
 import {BESTIARY_ANIMAL_SPECIES,bestiaryAnimalGeometry,bestiaryAnimalBodyCenter,bestiaryAnimalReferenceInfo,bestiaryAnimalCachedWearBytes,type OrigamiAnimalReferenceInfo} from './bestiary-registry';
 
 /** Existing clinical and gameplay identities select exact reference artwork.
@@ -32,7 +34,7 @@ export function origamiAnimalReferenceInfo(species:string):OrigamiAnimalReferenc
 
 type RefMesh=THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
 interface CompiledStream {vertices:Float32Array;paintUV:Float32Array}
-interface CompiledAnimal extends CompiledStream {bodyCenter:number;reference:OrigamiAnimalReference;parts:number;referenceScale:number;referenceFloor:number;lines:CompiledStream;wear?:CompiledStream;wearBase?:Float32Array;wearDirections?:Float32Array}
+interface CompiledAnimal extends CompiledStream {bodyCenter:number;reference:OrigamiAnimalReference;parts:number;referenceScale:number;referenceFloor:number;lines:CompiledStream;wear?:CompiledStream;wearBase?:Float32Array;wearDirections?:Float32Array;cargo?:{back:CompiledAnimalCargoBack;torso:Float32Array}}
 const compiledAnimals=new Map<string,CompiledAnimal>();
 const ORIGIN=new THREE.Vector3();
 
@@ -108,6 +110,15 @@ function streamGeometry(stream:CompiledStream,mutable=false):THREE.InstancedBuff
 }
 
 export function origamiAnimalBodyCenter(species:string):number|undefined {return ORIGAMI_ANIMAL_REFERENCES[species]?(compiledAnimals.get(`${species}:canonical`)??compileAnimal(species,false,false))?.bodyCenter:bestiaryAnimalBodyCenter(species);}
+
+/** Same immutable presentation triangles as the resident animal, including the
+ * original fox/dog references. Never infer their back from legacy body rings. */
+export function commonAnimalCargoBack(species:string):CompiledAnimalCargoBack|undefined {
+ species=animalPresentationSpecies403(species);return ORIGAMI_ANIMAL_REFERENCES[species]?(compiledAnimals.get(`${species}:presentation`)??compileAnimal(species,true,false))?.cargo?.back:bestiaryAnimalCargoBack(species);
+}
+export function commonAnimalCargoTorso(species:string):Float32Array|undefined {
+ species=animalPresentationSpecies403(species);return ORIGAMI_ANIMAL_REFERENCES[species]?(compiledAnimals.get(`${species}:presentation`)??compileAnimal(species,true,false))?.cargo?.torso:bestiaryAnimalCargoTorso(species);
+}
 
 /** Read-only qualification of dedicated cached wear storage, not total app RAM
  * or a driver allocation. Runtime owners may still hold an earlier live rig. */
@@ -190,7 +201,7 @@ function compileAnimal(species:string,presentation=false,includeWear=true):Compi
   // the resident aBiology.x continues to own growth and body size effects.
   const scale=trunk.size[2]/referenceLength,bounds=new THREE.Box3().setFromObject(root),floor=bounds.min.y;
   const convert=(p:THREE.Vector3)=>p.set(-p.z*scale,(p.y-floor)*scale,p.x*scale);
-  const data:number[]=[],paintUV:number[]=[],lineData:number[]=[],lineUV:number[]=[],wearData:number[]=[],wearUV:number[]=[],wearBase:number[]=[],wearDirections:number[]=[],point=new THREE.Vector3(),normal=new THREE.Vector3(),center=new THREE.Vector3(),matrix=new THREE.Matrix3();
+  const data:number[]=[],cargoTorso:number[]=[],paintUV:number[]=[],lineData:number[]=[],lineUV:number[]=[],wearData:number[]=[],wearUV:number[]=[],wearBase:number[]=[],wearDirections:number[]=[],point=new THREE.Vector3(),normal=new THREE.Vector3(),center=new THREE.Vector3(),matrix=new THREE.Matrix3();
   const legs=root.userData.legs as THREE.Object3D[],head=root.userData.headGroup as THREE.Object3D;
   const headPivot=convert(head.getWorldPosition(new THREE.Vector3()));
   // Idle gestures: the tail turns about its root (actor-idle-gestures.ts).
@@ -233,6 +244,7 @@ function compileAnimal(species:string,presentation=false,includeWear=true):Compi
       const fixed=convertVertex();
       normal.fromBufferAttribute(n,i).applyNormalMatrix(matrix);normal.set(-normal.z,normal.y,normal.x);
       data.push(point.x,point.y,point.z,normal.x,normal.y,normal.z,color.r,color.g,color.b,profile,fixed?0:bone,bit,region,mark,pivot.x,pivot.y,pivot.z);
+      if(bone===0&&!tail&&(owner==='torso'||owner==='hump'))cargoTorso.push(point.x,point.y,point.z);
       paintUV.push(uv.getX(i),uv.getY(i));
     }
     const edges=createReferenceEdgeGeometry(mesh.geometry,mesh.userData.referenceEdgeAngle as number,includeWear);
@@ -279,7 +291,14 @@ function compileAnimal(species:string,presentation=false,includeWear=true):Compi
   root.traverse(object=>{if(object instanceof THREE.Mesh){const mesh=object as RefMesh;mesh.geometry.dispose();}});
   // A later zero→positive pipeline rebuild compiles its new wear, but retains
   // only one immutable body/line allocation for this exact presentation recipe.
-  const compiled={vertices:other?.vertices??new Float32Array(data),paintUV:other?.paintUV??new Float32Array(paintUV),bodyCenter,reference,parts:count,referenceScale:scale,referenceFloor:floor,
+  const vertices=other?.vertices??new Float32Array(data);let cargo=other?.cargo;
+  if(!other&&cargoTorso.length){
+    const torso=new Float32Array(cargoTorso),torsoBounds=new THREE.Box3(),bodyBounds=new THREE.Box3();
+    for(let i=0;i<vertices.length;i+=17)bodyBounds.expandByPoint(point.set(vertices[i]!,vertices[i+1]!,vertices[i+2]!));
+    for(let i=0;i<torso.length;i+=3)torsoBounds.expandByPoint(point.set(torso[i]!,torso[i+1]!,torso[i+2]!));
+    const back=deriveAnimalCargoBack({torsoTriangles:torso,torsoBounds,bodyBounds,bodyCenter});if(back)cargo={back:cargoBackMetadata(back),torso};
+  }
+  const compiled={vertices,paintUV:other?.paintUV??new Float32Array(paintUV),bodyCenter,reference,parts:count,referenceScale:scale,referenceFloor:floor,...cargo?{cargo}:{},
     lines:other?.lines??{vertices:new Float32Array(lineData),paintUV:new Float32Array(lineUV)},...(includeWear?{wear:{vertices:new Float32Array(wearData),paintUV:new Float32Array(wearUV)},wearBase:new Float32Array(wearBase),wearDirections:new Float32Array(wearDirections)}:{})};
   compiledAnimals.set(cacheKey,compiled);return compiled;
 }

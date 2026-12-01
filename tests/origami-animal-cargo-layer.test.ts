@@ -13,8 +13,8 @@ import type {WildAnimal} from '../src/sim/wildlife-state';
 import type {AnimalSpeciesId} from '../src/sim/animal-species';
 import {adultAgeTicks} from '../src/sim/animal-life';
 import {WildlifeBodyScale} from '../src/render/wildlife-frame-state';
-import {bestiaryAnimalCargoBack,bestiaryAnimalCargoTorso} from '../src/render/origami/bestiary-registry';
-import {fitAnimalCargoBack} from '../src/render/origami/animal-cargo-back';
+import {commonAnimalCargoBack,commonAnimalCargoTorso} from '../src/render/origami/animal-geometry';
+import {ANIMAL_CARGO_CLEARANCE,fitAnimalCargoBack,type CargoBodyPose} from '../src/render/origami/animal-cargo-back';
 import {animalCoreProfile,animalParts} from '../src/render/animal-shape';
 
 function actor(species:AnimalSpeciesId):WildAnimal{return{id:271,species,sex:'female',ageTicks:adultAgeTicks(species)*2,food:1,rest:1,state:'idle',path:[],x:4,z:7,nextDecision:100,domestic:{since:0,care:'best',tameness:1,nextDecay:500},haul:{phase:'holding',carryPileId:812,sinceCore:17}};}
@@ -24,19 +24,20 @@ function mesh(layer:AnimalCargoLayer282){const body=layer.group.children.find((o
 function matrixClose(actual:THREE.Matrix4,expected:THREE.Matrix4){for(let i=0;i<16;i++)expect(Math.abs(actual.elements[i]!-expected.elements[i]!),`matrix component${i}`).toBeLessThan(2e-6);}
 
 describe('real animal cargo batch attachment, typed record projection without simulation',()=>{
- it('matches common-model bind roll/growth/yaw and item footprint in both styles while protected carriers keep historical matrices',()=>{
+ it('matches actual common-model bind roll/growth/yaw and item footprint for reference and bestiary carriers in both styles',()=>{
   const point=new THREE.Vector3(),rotation=new THREE.Quaternion(),scale=new THREE.Vector3(),actual=new THREE.Matrix4(),expected=new THREE.Matrix4(),bodyScale=new WildlifeBodyScale();
-  for(const style of ['default','origami'] as const)for(const species of ['cougar','megasloth','labrador-retriever','elephant'] as const){
+  for(const style of ['default','origami'] as const)for(const species of ['cougar','megasloth','red-fox','labrador-retriever','husky','yorkshire-terrier','elephant'] as const){
    const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style}),layer=withGraphicsStyle(context,()=>new AnimalCargoLayer282()),animal=actor(species);
    try{
     for(const growth of [1,.57])for(const resting of [false,true]){
      animal.state=resting?'sleeping':'idle';animal.growthTracker={revision:1,value:Math.fround(growth),nextCheckCore:growth===1?null:240};const records=snapshot(animal),before=JSON.stringify(records);layer.update(records);layer.present({cpuPoseForId:()=>pose});const body=mesh(layer);body.getMatrixAt(0,actual);
-     const base=bestiaryAnimalCargoBack(species),torso=base?bestiaryAnimalCargoTorso(species):undefined,size=bodyScale.read(animal),bounds=body.geometry.boundingBox!,batchWidth=Math.max(.001,bounds.max.x-bounds.min.x),batchDepth=Math.max(.001,bounds.max.z-bounds.min.z),back=base&&torso?fitAnimalCargoBack(base,torso,batchWidth,batchDepth):undefined;
+     const base=commonAnimalCargoBack(species),torso=base?commonAnimalCargoTorso(species):undefined,size=bodyScale.read(animal),bounds=body.geometry.boundingBox!,batchWidth=Math.max(.001,bounds.max.x-bounds.min.x),batchDepth=Math.max(.001,bounds.max.z-bounds.min.z),back=base&&torso?fitAnimalCargoBack(base,torso,batchWidth,batchDepth):undefined;
+     expect(back,species+' has actual presentation support').toBeDefined();
      let x=0,y:number,z:number,width:number,depth:number;
      if(back){
       // Independent affine matrix: start at the real compiled back, roll it
       // around the SpeciesRig trunk centre, then apply growth and root yaw.
-      point.set(back[0],back[1]+.025,back[2]);if(resting)point.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.PI/2)).add(new THREE.Vector3(back[5],back[6],0));width=back[3];depth=back[4];
+      point.set(back[0],back[1]+ANIMAL_CARGO_CLEARANCE,back[2]);if(resting)point.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.PI/2)).add(new THREE.Vector3(back[5],back[6],0));width=back[3];depth=back[4];
      }else{
       const rings=animalCoreProfile(species).rings.filter(r=>r.headWeight===0),ring=rings.reduce((a,b)=>Math.abs(a.z)<Math.abs(b.z)?a:b),bodyCenter=animalParts(species)[0]!.center[1],restFloor=.025+Math.max(...rings.map(r=>r.halfWidth));
       x=resting?bodyCenter-ring.top-.025:0;y=resting?restFloor:ring.top+.025;z=ring.z;width=ring.halfWidth*1.8;depth=Math.max(.15,(Math.max(...rings.map(r=>r.z))-Math.min(...rings.map(r=>r.z)))*.6);point.set(x,y,z);
@@ -48,6 +49,25 @@ describe('real animal cargo batch attachment, typed record projection without si
    }finally{layer.dispose();context.dispose();}
   }
  });
+ it('keeps the actual package underside on the sampled trunk through gait, eating, lying and downed poses without rebuilding resident geometry',()=>{
+  for(const species of ['red-fox','labrador-retriever'] as const){
+   const animal=actor(species),records=snapshot(animal),layer=new AnimalCargoLayer282();records.piles[0]!.kind='food';records.piles[0]!.item='survival-meal';records.piles[0]!.quantity=1;
+   try{
+    layer.update(records);const batch=layer.group.children.find((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh&&o.name.endsWith('survival-meal'));if(!batch)throw Error('Real package missing');
+    const bounds=batch.geometry.boundingBox!,base=commonAnimalCargoBack(species)!,back=fitAnimalCargoBack(base,commonAnimalCargoTorso(species)!,bounds.max.x-bounds.min.x,bounds.max.z-bounds.min.z)!;
+    expect(bounds.min.y).toBe(0);const geometry=batch.geometry,builds=layer.stats.geometryBuilds;
+    for(const motion of [{bob:.073,roll:0,breath:0,wiggle:0,resting:false},{bob:0,roll:0,breath:0,wiggle:0,resting:false},{bob:0,roll:0,breath:.032,wiggle:0,resting:true},{bob:0,roll:.11,breath:.045,wiggle:-.19,resting:true}]){
+     const trunk:CargoBodyPose={...pose,...motion},before=JSON.stringify(records),point=new THREE.Vector3(back[0],back[1]+ANIMAL_CARGO_CLEARANCE,back[2]);
+     point.sub(new THREE.Vector3(0,back[5],0)).applyAxisAngle(new THREE.Vector3(0,0,1),trunk.roll).add(new THREE.Vector3(0,back[5],0));
+     if(trunk.resting){point.x*=1+trunk.breath;point.applyAxisAngle(new THREE.Vector3(0,0,1),Math.PI/2).add(new THREE.Vector3(back[5],back[6],0)).applyAxisAngle(new THREE.Vector3(0,1,0),trunk.wiggle);}
+     point.y+=trunk.bob;const growth=new WildlifeBodyScale().read(animal);point.multiplyScalar(growth).applyAxisAngle(new THREE.Vector3(0,1,0),pose.yaw).add(new THREE.Vector3(pose.x,pose.y,pose.z));
+     layer.present({cpuPoseForId:()=>pose,cpuCargoPoseForId:(_id,target)=>Object.assign(target,trunk)});const matrix=new THREE.Matrix4();batch.getMatrixAt(0,matrix);expect(new THREE.Vector3().setFromMatrixPosition(matrix).distanceTo(point)).toBeLessThan(2e-6);
+     const fit=growth*Math.min(1,back[3]/(bounds.max.x-bounds.min.x),back[4]/(bounds.max.z-bounds.min.z)),expected=new THREE.Matrix4().compose(point,new THREE.Quaternion().setFromEuler(new THREE.Euler(0,pose.yaw+trunk.wiggle,(trunk.resting?Math.PI/2:0)+trunk.roll)),new THREE.Vector3().setScalar(fit));matrixClose(matrix,expected);
+     expect(batch.geometry).toBe(geometry);expect(layer.stats.geometryBuilds).toBe(builds);expect(JSON.stringify(records)).toBe(before);
+    }
+   }finally{layer.dispose();}
+  }
+ });
  it('retains true inventory/haul guards and restores compile counts without creating cargo for unrelated holders',()=>{
   const animal=actor('cougar'),records=snapshot(animal),layer=new AnimalCargoLayer282();
   try{
@@ -55,6 +75,16 @@ describe('real animal cargo batch attachment, typed record projection without si
    records.piles[0]!.owner={type:'inventory',pawnId:animal.id};layer.update(records);expect(layer.stats.activeCargo).toBe(1);layer.present({cpuPoseForId:()=>pose});const batch=mesh(layer);expect(batch.count).toBe(1);
    const restore=layer.prepareForCompile();restore();expect(batch.count).toBe(1);
    animal.state='dead';layer.update(records);expect(layer.stats.activeCargo).toBe(0);expect(batch.count).toBe(0);
+  }finally{layer.dispose();}
+ });
+ it('renders one representative caravan stack from the animal’s actual inventory',()=>{
+  const animal=actor('labrador-retriever'),records=snapshot(animal),layer=new AnimalCargoLayer282();
+  delete animal.haul;
+  records.piles.push({...records.piles[0]!,id:813});
+  try{
+   layer.update(records);layer.present({cpuPoseForId:()=>pose});expect(mesh(layer).count).toBe(1);
+   expect(layer.stats.activeCargo).toBe(1);
+   delete animal.domestic;layer.update(records);expect(layer.stats.activeCargo).toBe(0);
   }finally{layer.dispose();}
  });
  it('caches each species/variant independently and keeps fitted attachments through batch capacity growth and handoffs',()=>{
