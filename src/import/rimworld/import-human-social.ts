@@ -1,3 +1,4 @@
+import type {World} from '../../sim/types.ts';
 /** Restore actual social and mood records, under the current clock model.
  * A map starts at its adopted local tick, not the source campaign's absolute
  * tick; records requiring an absolute departure date cannot always encode
@@ -6,7 +7,7 @@
 import type {Pawn,Memory} from '../../sim/types.ts';
 import {TICKS_PER_DAY} from '../../sim/types.ts';
 import type {ImportContext} from './convert.ts';
-import {referencedThingId,readThing,type RwsThing} from './rws-save.ts';
+import {referencedThingId,readThing,type RwsThing,type RwsMap} from './rws-save.ts';
 import {items,num,text} from './xml.ts';
 import type {XmlNode} from './xml.ts';
 import {socialSeed,socialMemoryDuration,memoryOffset,INSULT_MOOD_DURATION,type SocialKind,type SocialMemory,type SocialMoodKind383} from '../../sim/social-state.ts';
@@ -158,16 +159,26 @@ function importMemories(ctx:ImportContext,h:Human,humanIds:ReadonlySet<number>):
  if(!p.social.memories.length)delete p.social;else if(w.schemaVersion>=383)p.social.memories.sort((a,b)=>(a.sourceMemoryOrdinal383??-1)-(b.sourceMemoryOrdinal383??-1));
 }
 
-export function importHumanSocial(ctx:ImportContext,humans:readonly Human[]):void {
+export function peopleOnRwsMap(ctx:ImportContext,map:RwsMap,w:World):Human[] {
+ const pawns=new Map(w.pawns.map(p=>[p.id,p]));
+ return map.things.flatMap(thing=>{
+  if(thing.cls!=='Pawn'||thing.def!=='Human')return [];
+  const pawn=pawns.get(ctx.thingIds.get(thing.id)??-1);
+  return pawn?[{thing,pawn}]:[];
+ });
+}
+
+export function importHumanSocial(ctx:ImportContext,humans:readonly Human[],secondary:readonly {source:RwsMap;world:World}[]=[]):void {
  // Only actual source-mapped originals participate. Generated external
  // placeholders must not receive a fictional relationship merely because
  // their label resembles a reference.
  const owners=new Map<number,Pawn>();
  for(const row of ctx.w.worldPawns?.owners??[])if(row.kind==='human')owners.set(row.actor.id,row.actor);
  const leaders=new Map((ctx.w.worldFactions?.leaders??[]).map(l=>[l.pawn.id,l.pawn]));
- const local=new Map(ctx.w.pawns.filter(p=>p.state==='dead'||p.health?.death).map(p=>[p.id,p]));
+ const maps=[{source:ctx.map,world:ctx.w},...secondary];
+ const local=new Map(maps.flatMap(m=>m.world.pawns.filter(p=>p.state==='dead'||p.health?.death).map(p=>[p.id,p] as const)));
  const held=new Map<number,Pawn>();
- for(const s of ctx.w.structures){
+ for(const {world} of maps)for(const s of world.structures){
   for(const p of s.casket?.humans??[])held.set(p.id,p);
   if(s.cryptosleep?.human)held.set(s.cryptosleep.human.id,s.cryptosleep.human);
   const occupant=s.shipCryptosleep277?.occupant;if(occupant?.kind==='human')held.set(occupant.pawn.id,occupant.pawn);
@@ -179,8 +190,9 @@ export function importHumanSocial(ctx:ImportContext,humans:readonly Human[]):voi
   if(text(row,'def')==='Human')buried.push(readThing(row,'Pawn'));
   else if(row.attrs?.Class==='Corpse')nested(row);
  }};
- for(const thing of ctx.map.things){if(thing.cls==='Corpse'||['Grave','Sarcophagus','AncientCryptosleepCasket','CryptosleepCasket','Ship_CryptosleepCasket'].includes(thing.def))nested(thing.node);}
- const seen=new Set(humans.map(h=>h.pawn.id));
+ for(const {source} of maps)for(const thing of source.things){if(thing.cls==='Corpse'||['Grave','Sarcophagus','AncientCryptosleepCasket','CryptosleepCasket','Ship_CryptosleepCasket'].includes(thing.def))nested(thing.node);}
+ const secondaryHumans=secondary.flatMap(({source,world})=>peopleOnRwsMap(ctx,source,world));
+ const present=[...humans,...secondaryHumans],seen=new Set(present.map(h=>h.pawn.id));
  const external:Human[]=[],externalMemories:Human[]=[];
  for(const thing of [...sourceWorldHumans(ctx).map(r=>r.thing),...buried]){
   const id=ctx.thingIds.get(thing.id),p=id===undefined?undefined:owners.get(id)??leaders.get(id)??local.get(id)??held.get(id);
@@ -190,7 +202,7 @@ export function importHumanSocial(ctx:ImportContext,humans:readonly Human[]):voi
   // admit social/memory fields. Its relationship graph can still refer to it.
   if(owners.has(p.id)&&p.state!=='dead'&&!p.health?.death)externalMemories.push(h);
  }
- const all=[...humans,...external],ids=new Set(all.map(h=>h.pawn.id));
+ const all=[...present,...external],ids=new Set(all.map(h=>h.pawn.id));
  importRelationships(ctx,all,ids);
- for(const h of [...humans,...externalMemories])importMemories(ctx,h,ids);
+ for(const h of [...present,...externalMemories])importMemories(ctx,h,ids);
 }

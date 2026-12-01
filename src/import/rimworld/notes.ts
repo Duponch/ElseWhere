@@ -32,6 +32,15 @@ export class ImportNotes {
  lost(family:Family,text:string):void {this.messages.push({family,kind:'lost',text});}
  countBefore(family:Family,n=1):void {this.before.set(family,(this.before.get(family)??0)+n);}
  countAfter(family:Family,n=1):void {this.after.set(family,(this.after.get(family)??0)+n);}
+ /** Publish a physically admitted map's report alongside the main one. */
+ merge(source:ImportNotes):void {
+  for(const [family,table] of source.tallies)for(const row of table.values())
+   this.def(family,row.def,row.status,row.to,row.note,row.count,row.origin);
+  for(const [family,count] of source.before)this.countBefore(family,count);
+  for(const [family,count] of source.after)this.countAfter(family,count);
+  this.messages.push(...source.messages);
+  this.warnings.push(...source.warnings);
+ }
  /** Totals per status for a family. */
  summary(family:Family):Record<MappingStatus,number> {
   const out:Record<MappingStatus,number>={exact:0,adapted:0,dropped:0,unknown:0};

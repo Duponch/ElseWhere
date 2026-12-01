@@ -1,5 +1,6 @@
+import {shortHashTable} from '../src/import/rimworld/short-hash.ts';
 import {readFileSync} from 'node:fs';
-import {ImportContext} from '../src/import/rimworld/convert.ts';
+import {ImportContext,planSecondaryEscapeShip} from '../src/import/rimworld/convert.ts';
 import {importRwsWorldQuests} from '../src/import/rimworld/import-world-quests.ts';
 import {readRwsSave,readThing} from '../src/import/rimworld/rws-save.ts';
 import {ImportNotes} from '../src/import/rimworld/notes.ts';
@@ -167,4 +168,36 @@ it('binds the already imported ship map to the marked Core reactor without reset
   expect(home.structures).toEqual(owners);
   const encoded=serializeCampaign(home);
   expect(serializeCampaign(deserializeCampaign(encoded))).toBe(encoded);
+});
+
+it('imports a secondary visited EscapeShip and preserves its reactor, cargo and parent across save/load',()=>{
+ const home=deserializeCampaign(raw) as World,p=home.planet!;
+ const tile=planetTile(p,p.homeTile)!.neighbours.find(id=>{
+  const terrain=planetTile(p,id)!;
+  return terrain.biome!=='ocean'&&terrain.biome!=='lake'&&terrain.hilliness!=='impassable'
+   &&!home.worldFactions!.settlements.some(s=>s.tile===id);
+ })!;
+ const source=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8')),playerFaction='Faction_1';
+ const thing=readThing(parseXml(`<thing><def>Ship_Reactor</def><id>Reactor3</id><faction>${playerFaction}</faction>
+  <pos>(100,0,100)</pos><charlonsReactor>True</charlonsReactor></thing>`));
+ const gold=readThing(parseXml('<thing><def>Gold</def><id>Gold5</id><pos>(94,0,92)</pos><stackCount>17</stackCount></thing>'));
+ const grids={terrainUnder:null,terrainFoundation:null,color:null,roofs:null,snow:null,fog:null,compressedThings:null,
+  terrainTop:new Uint16Array(home.width*home.height).fill(shortHashTable(['Soil']).keys().next().value!)};
+ const human={...source.maps[0]!.things.find(t=>t.id==='Human2')!,faction:playerFaction,pos:{x:94,z:93}};
+ const map={...source.maps[0]!,index:1,width:home.width,height:home.height,grids,parent:'WorldObject_44',things:[thing,gold,human],areas:[],zones:[]};
+ const world={grid:null,node:parseXml(`<world><worldObjects><worldObjects><li Class="EscapeShip">
+   <ID>44</ID><def>EscapeShip</def><tile>${tile}</tile><faction>${playerFaction}</faction><creationGameTicks>0</creationGameTicks>
+ </li></worldObjects></worldObjects></world>`)};
+ const ctx=new ImportContext({...source,playerFaction,world,maps:[source.maps[0]!,map]},source.maps[0]!,home,new ImportNotes(),true,new Map([[playerFaction,home.worldFactions!.playerFactionId]]));
+ const originalBuildings=home.structures.slice();
+ const adopted=importRwsWorldQuests(ctx,planSecondaryEscapeShip);
+ expect(adopted,[...ctx.notes.messages.map(m=>m.text),...[...ctx.notes.tallies.get('world')?.values()??[]].map(row=>row.note)].join(' | ')).toEqual(new Set(['WorldObject_44']));
+ const reactorId=ctx.thingIds.get(thing.id);
+ expect(home.worldSites263!.entries).toContainEqual(expect.objectContaining({mapId:1,escapeShip419:{reactorId}}));
+ expect(home.structures).toEqual(originalBuildings);
+ const encoded=serializeCampaign(home),restored=deserializeCampaign(encoded);
+ expect(serializeCampaign(restored)).toBe(encoded);
+ expect(registeredMap(restored,1)?.structures).toEqual([expect.objectContaining({kind:'ship-reactor',id:reactorId})]);
+ expect(registeredMap(restored,1)?.piles).toContainEqual(expect.objectContaining({item:'gold',quantity:17,id:ctx.thingIds.get(gold.id)}));
+ expect(registeredMap(restored,1)?.pawns).toContainEqual(expect.objectContaining({id:ctx.thingIds.get(human.id)}));
 });

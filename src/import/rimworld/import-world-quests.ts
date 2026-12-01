@@ -136,7 +136,21 @@ function expiration(q:XmlNode|undefined,node:XmlNode):number|undefined {
  return text(timer,'state')==='Enabled'&&integer(enable)&&integer(delay)&&delay>0?enable+delay:undefined;
 }
 
-function importSite(ctx:ImportContext,node:XmlNode,q:XmlNode|undefined):{site?:WorldSite263;visitedMap?:WorldMapRecord;reason?:string} {
+export interface SecondaryShipPlan {commit():void}
+type SecondaryShipImporter=(ctx:ImportContext,parent:string,site:ItemStash263)=>SecondaryShipPlan|undefined;
+export function bindImportedEscapeShip(ctx:ImportContext,site:ItemStash263,map:Pick<WorldMapRecord,'id'|'createdAt'>):WorldMapRecord|undefined {
+ const {w}=ctx;
+ if(!w.worldFactions||!site.escapeShip419)return;
+ // EscapeShipComp.PostMapGenerate marks exactly the actual reactor.
+ const marked=ctx.map.things.filter(t=>t.def==='Ship_Reactor'&&text(t.node,'charlonsReactor')==='True');
+ const reactorId=marked.length===1?ctx.thingIds.get(marked[0]!.id):undefined;
+ if(reactorId===undefined||!w.structures.some(s=>s.kind==='ship-reactor'&&s.id===reactorId))return;
+ site.mapId=map.id;site.factionId=w.worldFactions.playerFactionId;site.escapeShip419.reactorId=reactorId;
+ return {id:map.id,tile:site.tile,kind:'quest-site',createdAt:map.createdAt,visit:null,
+  encounters261:{revision:1},target263:{revision:1,kind:'quest-site',siteId:site.id,retained:{passStory:false,next:null,destination:null}}};
+}
+
+function importSite(ctx:ImportContext,node:XmlNode,q:XmlNode|undefined,secondary?:SecondaryShipImporter):{site?:WorldSite263;visitedMap?:WorldMapRecord;secondary?:SecondaryShipPlan;reason?:string} {
  const {w}=ctx,registry=w.worldSites263!,def=text(node,'def'),parts=items(node,'parts'),stash=parts.find(p=>text(p,'def')==='ItemStash');
  const bandit=w.schemaVersion>=411&&parts.some(p=>text(p,'def')==='BanditCamp');
  const escapeShip=w.schemaVersion>=419&&def==='EscapeShip';
@@ -149,23 +163,25 @@ function importSite(ctx:ImportContext,node:XmlNode,q:XmlNode|undefined):{site?:W
  if(onTile&&!importedShipMap||w.worldFactions?.settlements.some(s=>s.tile===tile)||registry.entries.some(s=>s.tile===tile&&!('closed'in s&&s.closed)))return {reason:'La case appartient déjà à un autre propriétaire du monde.'};
  if(escapeShip){
   const site=newEscapeShipSite419(registry.nextId,tile,pastCore(ctx,createdRaw),w.tick*10);
-  let visitedMap:WorldMapRecord|undefined;
-  const faction=text(node,'faction');
-  if(faction&&faction!=='null'){
-   if(!importedShipMap||!w.worldFactions)return {reason:'Vaisseau déjà visité : sa carte locale et ses propriétaires doivent être repris ensemble.'};
-   // Core EscapeShipComp.PostMapGenerate marks exactly the actual reactor.
-   const marked=ctx.map.things.filter(t=>t.def==='Ship_Reactor'&&text(t.node,'charlonsReactor')==='True');
-   const reactorId=marked.length===1?ctx.thingIds.get(marked[0]!.id):undefined;
-   if(reactorId===undefined||!w.structures.some(s=>s.kind==='ship-reactor'&&s.id===reactorId))return {reason:'Le réacteur marqué du vaisseau visité manque sur la carte importée.'};
-   site.mapId=importedShipMap.id;site.factionId=w.worldFactions.playerFactionId;site.escapeShip419!.reactorId=reactorId;
-   visitedMap={id:importedShipMap.id,tile,kind:'quest-site',createdAt:importedShipMap.createdAt,visit:null,
-    encounters261:{revision:1},target263:{revision:1,kind:'quest-site',siteId:site.id,retained:{passStory:false,next:null,destination:null}}};
-  }
   const comps=items(node,'comps'),saved=comps.find(c=>c.attrs?.Class?.endsWith('EnterCooldownComp'));
   const end=num(saved,'endTick'),remaining=num(saved,'ticksLeft');
   const until=end||((remaining??0)>0?ctx.save.ticksGame+remaining!:undefined);
   if(until!==undefined&&sourceCore(ctx,until)>effectiveCore297(w))site.enterCooldownUntilCore=sourceCore(ctx,until);
-  return {site,visitedMap};
+  const faction=text(node,'faction');
+  if(faction&&faction!=='null'){
+   const visitedMap=importedShipMap?bindImportedEscapeShip(ctx,site,importedShipMap):undefined;
+   if(visitedMap)return {site,visitedMap};
+   if(faction===ctx.save.playerFaction&&secondary){
+    try{
+     const plan=secondary(ctx,`WorldObject_${num(node,'ID')}`,site);
+     if(plan)return {site,secondary:plan};
+    }catch(error){
+     return {reason:`Carte du vaisseau visité refusée : ${error instanceof Error?error.message:String(error)}`};
+    }
+   }
+   return {reason:'Vaisseau déjà visité : sa carte locale et son réacteur marqué doivent être repris ensemble.'};
+  }
+  return {site};
  }
  if(expiryRaw===undefined||sourceCore(ctx,expiryRaw)<=effectiveCore297(w))return {reason:'Délai de mission vivant introuvable ou déjà expiré.'};
  const createdAtCore=pastCore(ctx,createdRaw),expiresAtCore=sourceCore(ctx,expiryRaw),id=registry.nextId;
@@ -300,21 +316,22 @@ function retainClosedQuest408(ctx:ImportContext,q:XmlNode,id:number,root:string,
  return true;
 }
 
-export function importRwsWorldQuests(ctx:ImportContext):void {
+export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipImporter):Set<string> {
  importFactionSnapshot(ctx);
  const {w,notes}=ctx,quests=sourceQuests(ctx),nodes=sourceWorldObjects(ctx).filter(n=>text(n,'def')!=='Settlement');
- const restored=new Set<number>(),objectReasons=new Map<string,string>();
+ const restored=new Set<number>(),objectReasons=new Map<string,string>(),recovered=new Set<string>();
  if(w.planet&&w.worldFactions&&ctx.factionIds){
   const old=w.worldSites263;w.worldSites263={revision:1,nextId:1,entries:[],...old?.quest?{quest:old.quest}:{}};
   importQuestCalendar(ctx,quests);
   for(const n of nodes){
    notes.countBefore('world');const sourceId=num(n,'ID')??0,sourceRef=`WorldObject_${sourceId}`,q=quests.find(q=>text(partOfClass(q,'QuestPart_SpawnWorldObject'),'worldObject')===sourceRef);
-   const candidate=importSite(ctx,n,q);
+   const candidate=importSite(ctx,n,q,secondary);
    if(candidate.site){const state=w.worldSites263,entry=candidate.site,next={...state,nextId:state.nextId+1,entries:[...state.entries,entry]};
     const map=candidate.visitedMap,maps=w.worldMaps;
     const visitedMaps=map&&maps?{...maps,sites:maps.sites.map(s=>s.id===map.id?map:s)}:undefined;
-    const errors=validateWorldSites263(next,visitedMaps?{...w,worldMaps:visitedMaps}:w,new Set(),effectiveCore297(w));
+    const errors=candidate.secondary?[]:validateWorldSites263(next,visitedMaps?{...w,worldMaps:visitedMaps}:w,new Set(),effectiveCore297(w));
     if(!errors.length){
+     if(candidate.secondary){candidate.secondary.commit();recovered.add(sourceRef);}
      if(visitedMaps){
       w.worldMaps!.sites=visitedMaps.sites;
       // The discarded generator's Crashlanded scaffold belongs to settlements.
@@ -323,7 +340,7 @@ export function importRwsWorldQuests(ctx:ImportContext):void {
      state.entries.push(entry);state.nextId++;notes.countAfter('world');
      const ship=entry.kind==='item-stash'&&entry.escapeShip419;
      notes.def('world',`${text(n,'def')} #${sourceId}`,'adapted',ship?'vaisseau d’évasion':entry.kind,
-      map?'Même carte et réacteur déjà marqué, repris sans régénération.':ship?'Même case et vaisseau sans échéance. Carte générée lors de la visite.':`Même case ${entry.tile} et délai. ${entry.kind==='item-stash'?'Contenu réel repris ; génération future de la carte et titre de quête encore adaptés.':''}`);
+      map||candidate.secondary?'Même carte et réacteur déjà marqué, repris sans régénération.':ship?'Même case et vaisseau sans échéance. Carte générée lors de la visite.':`Même case ${entry.tile} et délai. ${entry.kind==='item-stash'?'Contenu réel repris ; génération future de la carte et titre de quête encore adaptés.':''}`);
      if(q)restored.add(questId(q));continue;
     }
     candidate.reason=`Validation de l’objet du monde : ${errors[0]}`;
@@ -351,4 +368,5 @@ export function importRwsWorldQuests(ctx:ImportContext):void {
   const reason=ended?`Quête historique (${outcome}) : reçu complet (propriétaires, récompenses ou site d’origine) non conservé par Core après nettoyage ; aucun faux historique produit.`:tradeError??(destination&&objectReasons.get(destination)||'Type ou état de quête sans propriétaire complet dans Elsewhere.');
   notes.def('history',`Quête ${id} : ${name}`,'dropped',root,reason,1,!ended&&root==='TradeRequest'?(!requested||quantity===undefined?'source':requestFamily?'importer':'both'):undefined);
  }
+ return recovered;
 }

@@ -1,3 +1,17 @@
+import {emptyGeographicLandscape256} from '../../sim/generation.ts';
+import {geographicLocalSite256} from '../../sim/site-geographic-256.ts';
+import {captureLocalMap,registeredMap,sharedCampaignData} from '../../sim/world-map-context.ts';
+import {initializeGeographicRenewal262} from '../../sim/geographic-renewal-state-262.ts';
+import {initializeActualWildFlora256} from '../../sim/wild-plant-actual-runtime-256.ts';
+import {initializeGeographicSnowSurface256} from '../../sim/snow-surface.ts';
+import {ensureFireState} from '../../sim/fire-rules.ts';
+import {adoptFluIncidents} from '../../sim/flu-incidents.ts';
+import {validateWorld} from '../../sim/serialization.ts';
+import {newCorePathBudget297} from '../../sim/core-path-budget-297.ts';
+import {createDeteriorationState} from '../../sim/deterioration-content.ts';
+import {newBreakdownCalendar} from '../../sim/breakdowns.ts';
+import {createApparelWearCalendar} from '../../sim/apparel-renewal.ts';
+import type {ItemStash263} from '../../sim/world-sites-state-263.ts';
 import {isWallAttachment} from '../../sim/wall-torch-413.ts';
 import {isIedTrapKind357} from '../../sim/ied-traps-357.ts';
 import type {WeaponItem} from '../../sim/equipment-rules.ts';
@@ -32,7 +46,7 @@ import {importMineableCondition,importPlantCondition,importPottedDaylily,importS
 import {importCoreHistory407} from './import-history-407.ts';
 import {importHistory} from './convert-history.ts';
 import {adoptRwsClock,finalizeRwsClock,reportRwsLifetimeLimits} from './import-clock.ts';
-import {importRwsWorldQuests} from './import-world-quests.ts';
+import {bindImportedEscapeShip,importRwsWorldQuests,type SecondaryShipPlan} from './import-world-quests.ts';
 import {importActiveJobs} from './import-active-jobs.ts';
 import {mapWithRescuePassengers418} from './import-rescue-418.ts';
 import {importRwsDesignations} from './import-designations.ts';
@@ -41,8 +55,8 @@ import {importAnimalJobs} from './import-animal-jobs.ts';
 import {importAnimalDesignations} from './import-animal-jobs.ts';
 import {importRwsCorpses} from './import-corpses.ts';
 import {importRwsMechanoids} from './convert-mechanoids.ts';
-import {importWorldPeople} from './import-world-people.ts';
-import {importHumanSocial} from './import-human-social.ts';
+import {importLocalHumanHolders,importWorldPeople} from './import-world-people.ts';
+import {importHumanSocial,peopleOnRwsMap} from './import-human-social.ts';
 import {importProductionBills,importHaulDesignations,importUnfinishedWorks} from './convert-production.ts';
 import {importConstructionPlans} from './convert-construction.ts';
 import {importAllowedAreas} from './convert-allowed-areas.ts';
@@ -112,6 +126,7 @@ export interface RwsConversion {world:World;notes:ImportNotes;planetMode:'save'|
 
 export class ImportContext {
  readonly thingIds=new Map<string,number>();
+ secondarySources?:Map<number,RwsMap>;
  readonly blocked=new Set<number>();
  readonly pendingChunks:{cell:number;def:string}[]=[];
  readonly coordinates:RwsLocalCoordinates;
@@ -127,10 +142,6 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  const compatibility=saveCompatibility(save);
  if(!compatibility.ok)throw Error(compatibility.reasons.join(' '));
  const notes=new ImportNotes(),map=mapWithRescuePassengers418(save.maps[0]!);
- if(save.maps.length>1){
-  notes.lost('world',`${save.maps.length-1} cartes supplémentaires (camps, sites) : seule la carte de la colonie est importée.`);
-  notes.def('world','Cartes secondaires','dropped',undefined,'ElseWhere possède un registre multicarte ; l’importeur RWS ne compose pas encore les cartes et leurs propriétaires secondaires.',save.maps.length-1,'importer');
- }
  const stage=options.onStage??(()=>{});
  const base=createBaseWorld(save,notes,{planet:options.planet??true,onStage:stage,...options.names?{names:options.names}:{}}),w=base.world;
  const ctx=new ImportContext(save,map,w,notes,base.planetMode!=='none',base.planet?.factionIds);
@@ -138,20 +149,36 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  adoptRwsClock(ctx);
  importCalendar(ctx);
  orientGeneratedImportBase(w,ctx.coordinates);
+ loadRwsLocalMap(ctx,stage,true);
+ const recovered=importRwsWorldQuests(ctx,planSecondaryEscapeShip);
+ if(save.maps.length>1){
+  const secondary=[...ctx.secondarySources??[]].flatMap(([id,source])=>{
+   const world=registeredMap(w,id);return world?[{source,world}]:[];
+  });
+  importHumanSocial(ctx,peopleOnRwsMap(ctx,map,w),secondary);
+ }
+ const missing=save.maps.slice(1).filter(map=>!recovered.has(map.parent??'')).length;
+ if(missing){
+  notes.lost('world',`${missing} cartes secondaires restent à composer.`);
+  notes.def('world','Cartes secondaires','dropped',undefined,'Parent ou contenu local sans représentation multicarte.',missing,'importer');
+ }
+ resumeRwsLocalMap(ctx);
+ reportRwsLifetimeLimits(ctx);
+ return {world:w,notes,planetMode:base.planetMode,thingIds:ctx.thingIds};
+}
+
+function loadRwsLocalMap(ctx:ImportContext,stage:(stage:RwsConvertStage)=>void,primary:boolean):void {
+ const {w,map}=ctx;
  stage('terrain');importTerrain(ctx);
  stage('buildings');importBuildings(ctx);
+ if(!primary)initializeGeographicSnowSurface256(w);
  importSnow(ctx);
  stage('plants');importPlants(ctx);
  stage('people');importPeople(ctx);
  importRwsCorpses(ctx);
  importTransportPods410(ctx);
- importWorldPeople(ctx);
- const localHumans=map.things.flatMap(thing=>{
-  if(thing.cls!=='Pawn'||thing.def!=='Human')return [];
-  const id=ctx.thingIds.get(thing.id),pawn=w.pawns.find(p=>p.id===id);
-  return pawn?[{thing,pawn}]:[];
- });
- importHumanSocial(ctx,localHumans);
+ if(primary)importWorldPeople(ctx);else importLocalHumanHolders(ctx);
+ if(primary&&ctx.save.maps.length===1)importHumanSocial(ctx,peopleOnRwsMap(ctx,map,w));
  importRwsMechanoids(ctx);
  importRwsHiveOwners(ctx);
  importDeferredBuildingState(ctx);
@@ -161,7 +188,7 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  importRwsCarried(ctx);
  stage('zones');importZones(ctx);
  importAllowedAreas(ctx);
- stage('research');importResearch(ctx);
+ if(primary){stage('research');importResearch(ctx);}
  importProductionBills(ctx);
  importHaulDesignations(ctx);
  importUnfinishedWorks(ctx);
@@ -169,22 +196,74 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  importRwsDesignations(ctx);
  importDeepResources(ctx);
  importWeather(ctx);
- importHistory(ctx);
- importCoreHistory407(ctx);
+ if(primary){importHistory(ctx);importCoreHistory407(ctx);}
  stage('finish');finalize(ctx);
  importThermalTemperatures(ctx);
- finalizeRwsClock(ctx);
- importRwsWorldQuests(ctx);
- const conversion:RwsConversion={world:w,notes,planetMode:base.planetMode,thingIds:ctx.thingIds};
+ if(primary)finalizeRwsClock(ctx);
+}
+
+function resumeRwsLocalMap(ctx:ImportContext):void {
  importAnimalDesignations(ctx);
  importActiveJobs(ctx);
  importAnimalJobs(ctx);
  auditImportedReservations(ctx);
- reportRwsLifetimeLimits(ctx);
- // These normal command APIs restore the source intent, not new player
- // actions. Their temporary command log must not masquerade as history.
- w.events=[];
- return conversion;
+ // Normal command APIs restore source intent without adding history.
+ ctx.w.events=[];
+}
+
+/** Stage just the actual source map. The geographic definition is borrowed
+ * from the campaign, while local Things share one prospective id frontier. */
+export function planSecondaryEscapeShip(ctx:ImportContext,parent:string,site:ItemStash263):SecondaryShipPlan|undefined {
+ const {w,save,factionIds}=ctx,maps=w.worldMaps,planet=w.planet;
+ if(!maps||planet?.revision!==3||!w.worldSites263)return;
+ const source=save.maps.slice(1).filter(map=>map.parent===parent);
+ if(source.length!==1)return;
+ const map=mapWithRescuePassengers418(source[0]!);
+ if(!map.grids.terrainTop||map.width!==maps.mapSize.width||map.height!==maps.mapSize.height)return;
+ // No geographic/Thing generation: the source terrain and list of Things
+ // are the physical originals. Local subsystems are attached before recovery.
+ const geographic=geographicLocalSite256(planet,site.tile),seed=geographic.mapSeed>>>0;
+ const {planet:_,worldMaps:__,...mutable}=sharedCampaignData(w);
+ const shared=structuredClone(mutable);
+ const local=Object.assign(emptyGeographicLandscape256(seed,map.width,map.height),shared,{planet});
+ local.worldMaps={...maps,sites:[...maps.sites]};
+ local.corePathBudget297=newCorePathBudget297(w.tick);
+ local.deterioration=createDeteriorationState(seed,w.tick);
+ local.breakdown=newBreakdownCalendar(seed,w.tick);
+ local.apparelWear=createApparelWearCalendar(w.tick,(seed^0x0a77e1)>>>0);
+ local.site=geographic;
+ local.exploration={revision:1};
+ local.roadInfo={revision:1,edgeCells:[]};
+ local.climate=createGeographicSiteClimate256(planet,site.tile,{tick:w.tick,calendarOrigin:maps.calendarOrigin,schemaVersion:w.schemaVersion});
+ const stageNotes=new ImportNotes(),secondary=new ImportContext(save,map,local,stageNotes,true,factionIds);
+ clearLocalContent(secondary);
+ adoptWind(local);ensureFireState(local);adoptFluIncidents(local);
+ loadRwsLocalMap(secondary,()=>{},false);
+ for(const id of secondary.thingIds.keys())if(ctx.thingIds.has(id))return;
+ local.wildlife??={profile:'geographic-fauna-v3',rng:((seed^0x784caf31)>>>0)||1,animals:[],eatenPlants:0,eatenNutrition:0,eatenItems:0};
+ initializeGeographicRenewal262(local);
+ initializeActualWildFlora256(local);
+ const shell={id:maps.nextMapId,tile:site.tile,createdAt:w.tick};
+ const record=bindImportedEscapeShip(secondary,site,shell);
+ if(!record)return;
+ resumeRwsLocalMap(secondary);
+ record.map=captureLocalMap(local);
+ const nextMaps={...local.worldMaps,sites:[...maps.sites,record],nextMapId:record.id+1};
+ const registry=w.worldSites263;
+ const candidate={...w,...sharedCampaignData(local),worldMaps:nextMaps,
+  worldSites263:{...registry,entries:[...registry.entries,site],nextId:site.id+1}};
+ const errors=validateWorld(candidate);
+ if(errors.length){
+  ctx.notes.lost('world',`Carte du vaisseau visité refusée : ${errors[0]}`);
+  return;
+ }
+ return {commit(){
+  const {worldSites263:_,...accepted}=sharedCampaignData(local);
+  Object.assign(w,accepted,{worldMaps:nextMaps});
+  for(const [id,target] of secondary.thingIds)ctx.thingIds.set(id,target);
+  (ctx.secondarySources??=new Map()).set(record.id,map);
+  ctx.notes.merge(stageNotes);
+ }};
 }
 
 // ---- Emptying the generated local map ----------------------------------------------

@@ -57,7 +57,7 @@ export function isolated(ctx:ImportContext):ImportContext {
  return new ImportContext(ctx.save,ctx.map,w,new ImportNotes(),ctx.geographic,ctx.factionIds);
 }
 function mergeNotes(target:ImportNotes,source:ImportNotes):void {
- for(const table of source.tallies.values())for(const row of table.values())target.def('world',`Personne hors carte : ${row.def}`,row.status,row.to,row.note,row.count);
+ for(const table of source.tallies.values())for(const row of table.values())target.def('world',`Personne hors carte : ${row.def}`,row.status,row.to,row.note,row.count,row.origin);
 }
 function projectHuman(ctx:ImportContext,t:RwsThing,template:Pawn,leader:boolean,terminalAt?:number,terminalCore?:number,hasPhysicalCorpseOwner=false,dateUnrecorded=false):Pawn|undefined {
  const {w}=ctx,node=t.node,n=name(node);
@@ -382,6 +382,10 @@ function importUnlocatedHumans(ctx:ImportContext,rows:readonly WorldSourceHuman[
 
 /** Capture real holders before resolving social endpoints. Source bodies
  * already adopted by the corpse transaction must not become a second owner. */
+export function importLocalHumanHolders(ctx:ImportContext):void {
+ importHeldPeople(ctx,sourceWorldHumans(ctx),new Set());
+}
+
 export function importWorldPeople(ctx:ImportContext):void {
  const rows=sourceWorldHumans(ctx),adopted=new Set<string>();
  importHeldPeople(ctx,rows,adopted);importLeaders(ctx,rows,adopted);importStartingLeftBehind(ctx,rows,adopted);

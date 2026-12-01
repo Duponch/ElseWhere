@@ -1251,3 +1251,12 @@ Relevé complet des trois témoins entre 419 et 420, repris/adaptés/perdus.
 | Social | 432/4/1 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 220/752/0 | 87/5/0 | 55/65/0 |
+
+
+## Lot codex-import34
+
+### Cartes des vaisseaux visités
+
+- L’import séparait la carte secondaire de son parent `EscapeShip`. Il recompose désormais les cartes de vaisseaux référencées par `mapInfo/parent`, avec le même réacteur marqué par `EscapeShipComp`, les personnages, les biens et un allocateur commun. Les relations sont lues après la publication des cartes. Les propriétaires et le registre sont validés ensemble avant adoption.
+- Le fragment synthétique charge un réacteur, 17 unités d’or et leur colon sur une seconde carte, puis conserve l’état au rechargement. Typage et 21 tests ciblés verts. Le travail supplémentaire a lieu à l’import et aucun chemin de rendu ne change.
+- Les trois témoins n’ont chacun qu’une carte. Les cartes secondaires des autres parents et les dimensions atypiques restent soumises aux limites du registre. La dernière perte Monde de Yes est la cause d’un décès hors carte. Le dossier clinique sérialisé par Core et les journaux du témoin ne donnent pas cette cause.
