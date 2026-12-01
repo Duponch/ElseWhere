@@ -32,12 +32,12 @@ test.each(['lancer','pikeman'] as const)('%s aims at its actual post without a n
 });
 
 test('a new firing post reports atomically without navigation quota, then traverses a real edge before aiming',()=>{
-  const {w,m,victim}=rangedMechanoidCamp();Object.assign(victim,{x:90,z:48});Object.assign(w.pawns[1]!,{x:90,z:51});
+  const {w,m,victim}=rangedMechanoidCamp('lancer',1,90,51);
   const before=structuredClone(w);prepareRangedDecision(w,m,0);expect(w).toEqual(before);
   const budget=prepareRangedDecision(w,m);expect(budget.remaining).toBe(0);
   expect(m.ranged?.order?.targetKey).toBe(`pawn:${victim.id}`);expect(m.ranged?.stance).toBeNull();
   expect(m.motion?.from).toEqual({x:44,z:48});expect(m.motion!.end).toBeGreaterThan(w.tick);expect(m.path.length).toBeGreaterThan(0);
-  expect(validateWorld(w)).toEqual([]);const copy=deserializeWorld(serializeWorld(w));let aimed=false;
+  const errors=validateWorld(w);expect(errors,errors.join(' ')).toEqual([]);const copy=deserializeWorld(serializeWorld(w));let aimed=false;
   for(let i=0;i<100&&!aimed;i++){stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);
     aimed=m.ranged?.stance?.phase==='warmup';if(aimed)expect(m.motion!.end).toBeLessThanOrEqual(m.ranged!.stance!.startedAtCore/10);}
   expect(aimed).toBe(true);expect(w.projectiles).toBeUndefined();
@@ -50,13 +50,15 @@ test('a real minor impact keeps aim, stun suspends its remaining Core clock, and
   const impact=damageMechanoidWithBullet(w,m,{damage:1,part:'lancer-brain'},core,1);
   expect(impact?.selected).toBe('lancer-brain');expect(m.health?.body).toBe('lancer');
   expect(m.ranged?.stance).toMatchObject({phase:'warmup',remainingCore:remaining});
-  delayMechanoidImpact(w,m,core,true);expect(m.stun?.untilCore).toBe(core+45);expect(validateWorld(w)).toEqual([]);
+  delayMechanoidImpact(w,m,core,true);expect(m.stun?.untilCore).toBe(core+120);expect(validateWorld(w)).toEqual([]);
   const copy=deserializeWorld(serializeWorld(w));
-  for(let i=0;i<3;i++){stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);
+  for(let i=0;i<11;i++){stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);
     expect(m.ranged?.stance).toMatchObject({phase:'warmup',remainingCore:remaining,lastAdvancedAtCore:w.tick*10});}
   const once=structuredClone(w);advanceMechanoidCombat(w,m,w.tick*10);expect(w).toEqual(once);
+  stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);
+  expect(m.ranged?.stance).toMatchObject({phase:'warmup',remainingCore:remaining-1,lastAdvancedAtCore:core+120});
   for(let i=0;i<20&&!w.projectiles?.length;i++){stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);}
-  expect(w.projectiles![0]!.emittedAtCore).toBe(start+102+44);
+  expect(w.projectiles![0]!.emittedAtCore).toBe(start+102+119);
 });
 
 test('an adjacent person alone does not disable the gun, but their actual missed melee attempt produces the threat',()=>{
