@@ -9,10 +9,12 @@ import {addGroundMaterial} from '../src/sim/materials.ts';
 import {validShelfTransport} from '../src/sim/shelf-save.ts';
 import {groundCapacity} from '../src/sim/ground-placement.ts';
 import {groundMaxStacks,storageCellById} from '../src/sim/shelf-storage.ts';
-import {SCHEMA_VERSION,type Cell,type StockpileCell,type World} from '../src/sim/types.ts';
+import type {Cell,StockpileCell,World} from '../src/sim/types.ts';
 import {shelfZoneCamp,shelfZone,acceptShelfZone,untilShelfZone,exactShelfZone} from './scenarios/shelf-zone-v361.ts';
 import {visitorTradeFixture} from './scenarios/visitors.ts';
 import {visitorGroupDanger} from '../src/sim/visitors.ts';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
+import {asOldSchema,numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
 // Prepared physical boundaries, not a qualification of the V360 campaign.
 // This differential owner mirrors the existing geometry lifecycle; it grants
@@ -73,7 +75,7 @@ test('V361 real blueprint/frame/finished states preserve payment, physical item 
     for(const Decoder of [SnapshotDecoder,GeometryDecoder]){
       const decoder=new Decoder(),encoder=new SnapshotEncoder({structureDelta:true,minimumStructures:0});
       const first=applied(decoder,encoder.encode(state.w,0,1,true)),before=structuredClone(first);
-      expect(applied(decoder,encoder.encode(state.w,0,1))).toEqual(state.w);expect(first).toEqual(before);
+      expect(applied(decoder,encoder.encode(state.w,0,1))).toEqual(campaignPresentation(state.w));expect(first).toEqual(before);
     }
   }
 });
@@ -95,7 +97,7 @@ test.each(['blueprint','frame','finished','install'] as const)('V361 corrupt sto
       expect(bad.kind).toBe(transport==='checkpoint'?'checkpoint':'delta');
       if(transport==='sparse'&&bad.kind==='delta')expect(bad.structures).toEqual({removed:[],upserted:[]});
       expect(decoder.adopt(bad).status).toBe('resync');expect(first).toEqual(before);
-      expect(applied(decoder,correct)).toEqual(w);expect(first).toEqual(before);
+      expect(applied(decoder,correct)).toEqual(campaignPresentation(w));expect(first).toEqual(before);
     }
   }
 });
@@ -108,19 +110,22 @@ test('V361 a real packed shelf and install blueprint preserve identity, inactive
   expect(groundMaxStacks(w,installed.target)).toBe(1);expect(validShelfTransport(w)).toBe(true);
   const encoder=new SnapshotEncoder({structureDelta:true,minimumStructures:0}),decoder=new GeometryDecoder(),first=applied(decoder,encoder.encode(w,0,1,true)),before=structuredClone(first);
   untilShelfZone(w,()=>w.packed.some(p=>p.building.id===s.id&&p.owner.type==='pawn'),300);exactShelfZone(w);
-  expect(applied(decoder,encoder.encode(w,0,1))).toEqual(w);expect(first).toEqual(before);
+  expect(applied(decoder,encoder.encode(w,0,1))).toEqual(campaignPresentation(w));expect(first).toEqual(before);
   const restored=deserializeWorld(serializeWorld(w));
   for(let n=0;n<300&&w.jobs.some(j=>j.kind==='install');n++){stepWorld(w);stepWorld(restored);expect(restored).toEqual(w);}
   expect(w.jobs.some(j=>j.kind==='install')).toBe(false);const installedShelf=w.structures.find(b=>b.id===s.id)!;
   expect(installedShelf).toMatchObject({...installed.target,orientation:1});expect(installedShelf.shelf).toEqual(original.shelf);expect(w.packed).toEqual([]);
-  exactShelfZone(w);expect(applied(decoder,encoder.encode(w,0,1))).toEqual(w);expect(first).toEqual(before);
+  exactShelfZone(w);expect(applied(decoder,encoder.encode(w,0,1))).toEqual(campaignPresentation(w));expect(first).toEqual(before);
 });
 
 test('V361 paid shelf229 resumes neutrally; shelf228 future content remains rejected before migration',()=>{
-  const {finished}=constructionStages(),w=finished.w,legacy={...structuredClone(w),schemaVersion:229},before=structuredClone(legacy);
-  expect(deserializeWorld(JSON.stringify(legacy))).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(legacy).toEqual(before);
-  const future={...structuredClone(w),schemaVersion:228};expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/shelf/i);
-  expect(new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(future as World,0,1,true))).status).toBe('resync');
+  const text=readHistoricalSave(new URL('./fixtures/legacy-paid-shelf-229.json.gz',import.meta.url));
+  const legacy=JSON.parse(text),migrated=deserializeWorld(text);
+  expect(legacy.schemaVersion).toBe(229);expect(migrated).toEqual(numberOnlyWorld(legacy));
+  expect(migrated.structures.find(s=>s.kind==='small-shelf')).toEqual(legacy.structures.find((s:World['structures'][number])=>s.kind==='small-shelf'));
+  expect(migrated.piles.some(p=>p.item==='wood')).toBe(false);expect(JSON.stringify(legacy)).toBe(text);
+  const future=asOldSchema(text,228);expect(()=>deserializeWorld(future)).toThrow(/shelf/i);
+  expect(new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(JSON.parse(future) as World,0,1,true))).status).toBe('resync');
 });
 
 test('V361 shelf metadata cannot be exported as trader inventory or gain active capacity through an archive',()=>{
@@ -132,6 +137,6 @@ test('V361 shelf metadata cannot be exported as trader inventory or gain active 
   expect(validShelfTransport(bad)).toBe(false);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/shelf/i);expect(bad).toEqual(before);
   const decoder=new SnapshotDecoder(),encoder=new SnapshotEncoder(),first=applied(decoder,encoder.encode(w,0,1,true)),held=structuredClone(first);
   const correct=structuredClone(encoder.encode(w,0,1,true)),packet=structuredClone(correct);Object.assign(packet,{world:bad});
-  expect(decoder.adopt(packet).status).toBe('resync');expect(first).toEqual(held);expect(applied(decoder,correct)).toEqual(w);
+  expect(decoder.adopt(packet).status).toBe('resync');expect(first).toEqual(held);expect(applied(decoder,correct)).toEqual(campaignPresentation(w));
   for(const id of building.shelf!.cells)expect(storageCellById(w,id)).toBeUndefined();
 });
