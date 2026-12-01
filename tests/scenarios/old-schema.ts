@@ -71,6 +71,23 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<414){
+    const research=o.research as World['research'];
+    const removingProject=research?.project==='watermill-generator';
+    if(research){delete research.watermillGenerator;if(removingProject)research.project=null;}
+    const mills=new Set<number>();
+    if(Array.isArray(o.structures)){
+      o.structures=(o.structures as World['structures']).filter(s=>{
+        if(s.kind!=='watermill-generator')return true;
+        mills.add(s.id);return false;
+      });
+      for(const s of o.structures as World['structures'])if(s.power?.parentId&&mills.has(s.power.parentId)){
+        s.power.parentId=null;s.power.on=false;
+      }
+    }
+    if(Array.isArray(o.jobs))o.jobs=(o.jobs as World['jobs']).filter(j=>j.kind!=='watermill-generator'&&j.deconstruction?.kind!=='watermill-generator'&&j.fixBreakdown?.kind!=='watermill-generator'&&!(j.repair&&mills.has(j.repair.structureId)));
+    if(removingProject)for(const p of (o.pawns??[]) as World['pawns'])if(p.research){delete p.research;p.path=[];p.state='idle';}
+  }
   if(version<413){
     const newBuilding=(kind:unknown)=>kind==='wall-torch'||kind==='moisture-pump'||kind==='flatscreen-television';
     const research=o.research as World['research'];

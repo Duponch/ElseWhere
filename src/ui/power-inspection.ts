@@ -97,6 +97,10 @@ export function powerInspection(world: World, structure: Structure, compact=fals
     detail='Transmission électrique passive · aucune consommation propre';
   } else if (structure.kind === 'geothermal-generator') {
     detail=geothermalPowerInspection(world,structure);
+  } else if (structure.kind==='watermill-generator') {
+    const output=powerWatts(structure,world);
+    const state=structure.breakdown?'En panne':output===330?'Débit partagé':output>0?'Eau courante':'Roue à l’arrêt';
+    detail=`${state} · Production ${watts(output)} / 1 100 W`;
   } else if (structure.kind === 'solar-generator') {
     const open = solarUnroofedCells(world, structure);
     const light = annualNaturalLight(world);

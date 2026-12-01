@@ -36,7 +36,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   column:'Light',urn:'Light','stele-large':'Medium','stele-grand':'Heavy',sarcophagus:'Light',
   'ancient-road-barrier':'Light','ancient-road-lamp':'Light',
   'ship-chunk':'Light',
-  'moisture-pump':'Light','torch-lamp':'Light','wall-torch':'Light',
+  'watermill-generator':'Heavy','moisture-pump':'Light','torch-lamp':'Light','wall-torch':'Light',
   'bedroll':'Light',
   'bed':'Light',
   'double-bed':'Light',

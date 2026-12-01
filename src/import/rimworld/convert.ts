@@ -291,7 +291,7 @@ function describeTerrain(spec:TerrainSpec|undefined):string|undefined {
 }
 
 // ---- Buildings ------------------------------------------------------------------------
-const BLOCKING=new Set<StructureKind>(['wall','door','autodoor','fence','fence-gate','sandbags','barricade']);
+const BLOCKING=new Set<StructureKind>(['watermill-generator','wall','door','autodoor','fence','fence-gate','sandbags','barricade']);
 function importBuildings(ctx:ImportContext):void {
  const {map,w,notes}=ctx,occupied=new Map<number,Structure>(),attachments=new Map<number,Structure[]>();
  importNaturalGeysers(ctx);
@@ -318,7 +318,7 @@ function importBuildings(ctx:ImportContext):void {
   if(cells.some(c=>{
    if(!ctx.inside(c))return true;
    const i=ctx.index(c),other=occupied.get(i),tile=w.tiles[i]!;
-   return tile.terrain==='rock'||isWaterTerrain(tile.terrain)&&!tile.bridge||!!other&&(isWallAttachment(spec.kind)||isWallAttachment(other.kind)?sharesConstructionLayer(other.kind,s.kind,w.schemaVersion,other.orientation,s.orientation):!isConduitKind(spec.kind)&&!isConduitKind(other.kind))||isWallAttachment(spec.kind)&&(attachments.get(i)?.some(a=>sharesConstructionLayer(a.kind,s.kind,w.schemaVersion,a.orientation,s.orientation))??false);
+   return tile.terrain==='rock'||spec.kind!=='watermill-generator'&&isWaterTerrain(tile.terrain)&&!tile.bridge||!!other&&(isWallAttachment(spec.kind)||isWallAttachment(other.kind)?sharesConstructionLayer(other.kind,s.kind,w.schemaVersion,other.orientation,s.orientation):!isConduitKind(spec.kind)&&!isConduitKind(other.kind))||isWallAttachment(spec.kind)&&(attachments.get(i)?.some(a=>sharesConstructionLayer(a.kind,s.kind,w.schemaVersion,a.orientation,s.orientation))??false);
   })){
    notes.def('buildings',t.def,'dropped',spec.kind,isWallAttachment(spec.kind)?'Applique murale : cellule pleine, terrain incompatible ou face déjà occupée.':'Emplacement occupé ou sur roche/eau dans Elsewhere.');continue;
   }

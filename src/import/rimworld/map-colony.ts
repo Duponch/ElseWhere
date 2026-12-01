@@ -22,7 +22,7 @@ export const RESEARCH_MAP:Readonly<Record<string,DefMapping<ResearchProject>>>={
  Cocoa:r('cocoa'),ColoredLights:none('Lumières colorées : absentes.'),Mortars:r('mortars'),FoamTurret:r('foam-turret'),
  TransportPod:r('transport-pods'),ShieldBelt:r('shield-belts'),HeavyTurrets:r('autocannon-turret'),SniperTurret:r('uranium-slug-turret'),
  Bionics:r('bionics'),PsychoidBrewing:r('psychoid-brewing'),PsychiteRefining:r('psychite-refining'),
- WakeUpProduction:r('wake-up-production'),GoJuiceProduction:r('go-juice-production'),WatermillGenerator:none('Moulin à eau : absent.'),SmokepopBelt:none('Ceinture fumigène : absente.'),
+ WakeUpProduction:r('wake-up-production'),GoJuiceProduction:r('go-juice-production'),WatermillGenerator:r('watermill-generator'),SmokepopBelt:none('Ceinture fumigène : absente.'),
  FlatscreenTelevision:r('flatscreen-television'),MoisturePump:r('moisture-pump'),MultibarrelWeapons:r('multibarrel-weapons'),
  PoweredArmor:r('marine-armor'),ChargedShot:r('charged-shot'),RocketswarmLauncher:none('Lance-roquettes : absent.'),
  Mortar:none('Mortiers : absents.'),

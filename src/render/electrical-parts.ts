@@ -87,6 +87,17 @@ export function electricalParts(world:World,cutaway=false,subjects:readonly Stru
         {targetId:s.id,x:s.x,z:s.z,y:WORLD_SCALE.lampHeight+.08,sx:.9,sy:.16,sz:.72,color:0xabb9a2},
         {targetId:s.id,x:s.x,z:s.z,y:WORLD_SCALE.lampHeight+.18,sx:.74,sy:.05,sz:.56,color:0x7d9085});
       for(const z of [-.2,.2])out.push({targetId:s.id,x:s.x,z:s.z+z,y:WORLD_SCALE.lampHeight-.015,sx:.76,sy:.055,sz:.12,color:on?0xf3f1cc:0x879287});
+    } else if(s.kind==='watermill-generator') {
+      const direction=[[0,1],[1,0],[0,-1],[-1,0]][s.orientation]!,[dx,dz]=direction,ry=s.orientation*Math.PI/2;
+      const part=(side:number,along:number,y:number,sx:number,sy:number,sz:number,color:number)=>
+        out.push({targetId:s.id,x:s.x+side*dz!+along*dx!,z:s.z-side*dx!+along*dz!,y,sx,sy,sz,color,ry});
+      part(0,-.7,.11,4.5,.22,2.7,0x726856);
+      part(0,-.75,.71,2.45,1.2,1.55,0xb38b65);
+      part(0,-.75,1.36,2.67,.11,1.81,0x768980);
+      for(const side of [-2,2])part(side,1.35,.49,.28,.96,2.15,0x8b6d50);
+      part(0,2.37,1.08,4.12,.19,.19,0x647671);
+      for(const along of [1.71,2.42,3.10])part(0,along,.73,3.82,.20,.25,0xc0a37a);
+      part(0,2.41,1.54,3.57,.14,.26,0xa1825f);
     } else if(s.kind==='moisture-pump') {
       out.push({targetId:s.id,x:s.x,z:s.z,y:.08,sx:.68,sy:.16,sz:.68,color:0x736c59},
         {targetId:s.id,x:s.x,z:s.z,y:.34,sx:.44,sy:.44,sz:.42,color:0x758e85},

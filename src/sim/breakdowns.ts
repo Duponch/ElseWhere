@@ -12,10 +12,10 @@ import type { Job,Pawn,Structure,StructureKind,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 
 /** Core 1.6.4871: CompBreakdownable, as present on shipped buildings. */
-const KINDS:ReadonlySet<StructureKind>=new Set(['electric-smithy','geothermal-generator','electric-crematorium','electric-smelter','biofuel-refinery','chemfuel-generator','nutrient-paste-dispenser','orbital-beacon','comms-console','long-range-scanner','ground-scanner','mini-turret','autodoor','wood-generator','wind-turbine','battery','solar-generator','electric-tailor-bench','machining-table','electric-stove','fabrication-bench','heater','cooler']);
+const KINDS:ReadonlySet<StructureKind>=new Set(['electric-smithy','watermill-generator','geothermal-generator','electric-crematorium','electric-smelter','biofuel-refinery','chemfuel-generator','nutrient-paste-dispenser','orbital-beacon','comms-console','long-range-scanner','ground-scanner','mini-turret','autodoor','wood-generator','wind-turbine','battery','solar-generator','electric-tailor-bench','machining-table','electric-stove','fabrication-bench','heater','cooler']);
 /** Existing plants retain their historical eligibility. The geothermal trader
  * is verified on current Core: its actual PowerOn gates the failure check. */
-const REQUIRES_POWER:ReadonlySet<StructureKind>=new Set(['electric-smithy','geothermal-generator','electric-crematorium','electric-smelter','biofuel-refinery','nutrient-paste-dispenser','orbital-beacon','comms-console','long-range-scanner','ground-scanner','mini-turret','autodoor','electric-tailor-bench','machining-table','electric-stove','fabrication-bench','heater','cooler']);
+const REQUIRES_POWER:ReadonlySet<StructureKind>=new Set(['electric-smithy','watermill-generator','geothermal-generator','electric-crematorium','electric-smelter','biofuel-refinery','nutrient-paste-dispenser','orbital-beacon','comms-console','long-range-scanner','ground-scanner','mini-turret','autodoor','electric-tailor-bench','machining-table','electric-stove','fabrication-bench','heater','cooler']);
 export const BREAKDOWN_CHECK_CORE_TICKS=1041;
 export const BREAKDOWN_MTB_CORE_TICKS=13_680_000;
 export const BREAKDOWN_FIX_TICKS=100;

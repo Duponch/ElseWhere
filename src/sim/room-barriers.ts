@@ -3,7 +3,7 @@ import {isRoomDoor} from './door-rules.ts';
 import {footprintCells} from './definitions.ts';
 import type {Cell,Structure} from './types.ts';
 
-const volume=(kind:Structure['kind']):boolean=>kind==='electric-crematorium'||isShipPartKind276(kind)||kind==='geothermal-generator';
+const volume=(kind:Structure['kind']):boolean=>kind==='electric-crematorium'||isShipPartKind276(kind)||kind==='geothermal-generator'||kind==='watermill-generator';
 
 /** Enclosure/light barriers, not movement, roof or thermal classification.
  * Shared by exhaustive RoomTopologyCache and its confirmed sparse observer. */
