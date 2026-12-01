@@ -1,4 +1,3 @@
-import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {validAnimalTrainingField282} from '../src/sim/animal-training-save-282.ts';
 import {readFileSync} from 'node:fs';
 import {expect,test} from 'vitest';
