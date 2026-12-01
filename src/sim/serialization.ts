@@ -118,7 +118,7 @@ import {validateCampaignSharedFields} from './campaign-shared-save.ts';
 import {emptyCampaignOwner} from './world-map-owners.ts';
 import {brandCampaignContext} from './world-map-context.ts';
 import {validWorldMapHistorical,validateRegisteredCampaign} from './world-map-save.ts';
-import {migrateWorldRegistry,hasLoadedRoot} from './world-map-context.ts';
+import {migrateWorldRegistry,hasLoadedRoot,registeredCampaign} from './world-map-context.ts';
 import type {CampaignState} from './world-map-state.ts';
 import {isWetTerrain} from './shallow-water.ts';
 import {validGroupFreightHistoricalTransport} from './group-freight-save.ts';
@@ -815,9 +815,14 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!errors.length&&!world.worldMaps)errors.push(...registerPodFlights409(world,version,ids));
   if(!errors.length&&isSchema256Or257(version))errors.push(...validateActualStartingPetLinks256(commercialWorld));
   if(!errors.length)errors.push(...registerAncientCasketThingIds256(world,ids),...validateAncientOpeningOwners256(world),...registerCryptosleepThingIds271(world,ids),...validateCryptosleepTasks271(world),...registerShipCasketThingIds277(world,ids),...validateShipCasketTasks277(world));
-  if(!errors.length&&version>=56)errors.push(...validateShooting(world,version,ids));
+  // Current post stock belongs to the campaign and is registered once in the
+  // global save census. It still occupies IDs when local combat checks a
+  // target that has left the map or been destroyed.
+  const posts=commercialWorld.worldMaps?registeredCampaign(commercialWorld).worldGroups?.posts:undefined;
+  const combatTargetIds=posts?.length?{has:(id:number)=>ids.has(id)||posts.some(post=>post.state.stock.some(pile=>pile.id===id))}:ids;
+  if(!errors.length&&version>=56)errors.push(...validateShooting(world,version,combatTargetIds));
   if(!errors.length&&(world.raids?.mechActive||world.raids?.extraMechActive261?.length))errors.push(...validateMechanoidRaids(world,version,ids));
-  if(!errors.length)for(const mech of world.mechanoids??[])errors.push(...validateMechanoidRanged(world,mech,version,ids));
+  if(!errors.length)for(const mech of world.mechanoids??[])errors.push(...validateMechanoidRanged(world,mech,version,combatTargetIds));
   if(!errors.length&&relationshipContext)errors.push(...validateRelationshipWorld(commercialWorld,version));
   if(!errors.length)errors.push(...validateProjectiles(world,version,ids));
   if(!validBlindSmoke402(world,version))errors.push('Invalid or future blind smoke.');
