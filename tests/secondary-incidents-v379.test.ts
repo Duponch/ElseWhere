@@ -1,7 +1,7 @@
 import {legacyCampaignMap} from './helpers/legacy-fixture-guards.ts';
-import {createDeteriorationState} from '../src/sim/deterioration-content.ts';
 import {expect,test} from 'vitest';
-import {preparedCassandraExpedition,incidentCommand} from './scenarios/secondary-incidents-v379.ts';
+import {preparedHistoricalCassandraExpedition as preparedCassandraExpedition,incidentCommand} from './scenarios/secondary-incidents-v379.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 import {adoptSecondaryIncidents} from '../src/sim/secondary-incidents.ts';
 import {secondaryContext,flushSecondaryContext} from '../src/sim/secondary-site-context.ts';
 import {campaignPresentation,validCampaignPresentation} from '../src/sim/secondary-site-presentation.ts';
@@ -22,7 +22,7 @@ import {readStatusAlerts} from '../src/ui/status-alerts.ts';
 import {TICKS_PER_DAY,SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 
 const snapshot=(w:World)=>{const packet=structuredClone(new SnapshotEncoder().encode(campaignPresentation(w),0,0,true));if(packet.kind!=='checkpoint')throw Error('Expected full checkpoint');return packet;};
-const replay=(w:World)=>{const restored=deserializeWorld(serializeWorld(w));stepWorld(w,7);stepWorld(restored,7);expect(serializeWorld(restored)).toBe(serializeWorld(w));};
+const replay=(w:World)=>{const first=deserializeWorld(w.schemaVersion===SCHEMA_VERSION?serializeWorld(w):JSON.stringify(w)),restored=deserializeWorld(serializeWorld(first));stepWorld(first,7);stepWorld(restored,7);expect(serializeWorld(restored)).toBe(serializeWorld(first));};
 function preparedRaid(w:World){
   const sites=raidEntries(w,379,1);expect(sites).not.toBeNull();
   const raid=createRaidGroup(w,{count:1,sites:sites!,random:{rng:w.raids!.rng}});expect(raid).not.toBeNull();return raid!;
@@ -36,7 +36,7 @@ test('V379 real Cassandra entry adopts no secondary intro, preserves common auth
   const saved=JSON.stringify([local.raids,local.visitors]);adoptSecondaryIncidents(local);adoptSecondaryIncidents(w);
   expect(JSON.stringify([local.raids,local.visitors])).toBe(saved);expect(JSON.stringify(w.raids)).toBe(home);
   expect(w.rng).toBe(rng);expect(w.nextId).toBe(nextId);expect(local.raids!.mechanoid!.ranged).toBeDefined();
-  expect(validateWorld(w)).toEqual([]);replay(w);
+  expect(validateWorld(deserializeWorld(JSON.stringify(w)))).toEqual([]);replay(w);
 });
 
 test.each([100,1_000_000])('V379 late day%s adoption jumps directly past begun windows without simulation RNG/actor draws',day=>{
@@ -57,13 +57,10 @@ test.each([100,1_000_000])('V379 late day%s adoption jumps directly past begun w
 });
 
 test('V379 strict241 validates both real maps, migrates neutrally and adopts only when play resumes',()=>{
-  const {w}=preparedCassandraExpedition(),old=JSON.parse(serializeWorld(w));old.schemaVersion=241;
-  delete old.secondarySite.map.raids;delete old.secondarySite.map.visitors;delete old.deterioration;delete old.secondarySite.map.deterioration;
-  // Genuine241 policies predate pemmican248 and tuques245; keep recon241.
-  for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter((id:string)=>id!=='pemmican');
-  for(const policy of old.apparelPolicies)policy.allowedItems=policy.allowedItems.filter((id:string)=>id!=='cloth-tuque'&&id!=='muffalo-wool-tuque');
-  const restored=deserializeWorld(JSON.stringify(old));expect(restored).toEqual({...old,schemaVersion:SCHEMA_VERSION,deterioration:createDeteriorationState(old.seed,old.tick),secondarySite:{...old.secondarySite,map:{...old.secondarySite.map,deterioration:createDeteriorationState(old.secondarySite.map.seed,old.tick)}}});
-  expect(restored.secondarySite!.map.raids).toBeUndefined();expect(restored.secondarySite!.map.visitors).toBeUndefined();
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-secondary-incidents-241.json.gz',import.meta.url)),old=JSON.parse(raw);
+  expect(old.schemaVersion).toBe(241);
+  const restored=deserializeWorld(raw);expect(serializeWorld(restored)).toBe(serializeWorld(numberOnlyWorld(old)));
+  expect(secondaryContext(restored)!.raids).toBeUndefined();expect(secondaryContext(restored)!.visitors).toBeUndefined();
   for(const map of ['home','secondary'] as const){
     const bad=structuredClone(old),target=map==='home'?bad:bad.secondarySite.map;
     target.tiles[0]={terrain:'future-incident-terrain'};expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
@@ -78,7 +75,7 @@ test('V379 real raid admissions share IDs, stay physical on their maps, publish 
   const {w,local}=preparedCassandraExpedition();const remote=preparedRaid(local),home=preparedRaid(w);flushSecondaryContext(w);
   const all=[...w.pawns,...local.pawns,...w.piles,...local.piles].map(p=>p.id);expect(new Set(all).size).toBe(all.length);
   expect(w.pawns.some(p=>remote.members.includes(p.id))).toBe(false);expect(local.pawns.some(p=>home.members.includes(p.id))).toBe(false);
-  expect(validateWorld(w)).toEqual([]);incidentCommand(w,{type:'secondary-view',site:'home'});
+  expect(validateWorld(deserializeWorld(JSON.stringify(w)))).toEqual([]);incidentCommand(w,{type:'secondary-view',site:'home'});
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),packet=structuredClone(encoder.encode(campaignPresentation(w),0,0,true));
   if(packet.kind!=='checkpoint')throw Error('Expected full checkpoint');
   expect(decoder.adopt(packet).status).toBe('applied');expect(packet.world.pawns.some(p=>p.id===remote.members[0])).toBe(false);
@@ -93,8 +90,8 @@ test('V379 real raid admissions share IDs, stay physical on their maps, publish 
 });
 
 test('V379 failed entry is atomic; empty-map real opportunities are consumed without people or possessions',()=>{
-  const {w,local}=preparedCassandraExpedition(),before=serializeWorld(w),id=w.nextId,rng=w.rng;
-  expect(createRaidGroup(local,{count:1,sites:[{x:16,z:16}],random:{rng:379}})).toBeNull();expect(serializeWorld(w)).toBe(before);
+  const {w,local}=preparedCassandraExpedition(),before=JSON.stringify(w),id=w.nextId,rng=w.rng;
+  expect(createRaidGroup(local,{count:1,sites:[{x:16,z:16}],random:{rng:379}})).toBeNull();flushSecondaryContext(w);expect(JSON.stringify(w)).toBe(before);
   expect(createMechanoidRaid(local,{budget:150,roster:['scyther']},{rng:379},[{x:16,z:16}])).toBeNull();expect(w.nextId).toBe(id);expect(w.rng).toBe(rng);
   const due=local.raids!.cassandra!.pending[0]!;w.tick=due;local.pawns=[];local.piles=[];
   const pending=JSON.stringify(local.raids!.cassandra!.pending),visitor=local.visitors!,opportunity=visitor.visitor;if(!opportunity)throw Error('Actual visitor opportunity required');const visitorDue=opportunity.pending[0]!;

@@ -70,7 +70,8 @@ test('manual wear already travelling retains its task, reservation and edge, the
 test('selected secondary map is the only target, same-tick incremental snapshot carries the clear, and off-map id refuses',()=>{
   const {w}=preparedCassandraExpedition(),local=secondaryContext(w)!,homePawn=w.pawns[0]!,pawn=local.pawns[0]!;
   const home=garment(w,'cloth-tuque',{type:'apparel',pawnId:homePawn.id},true),piece=garment(local,'cloth-tuque',{type:'apparel',pawnId:pawn.id},true);flushSecondaryContext(w);
-  expect(applyCommand(w,{type:'secondary-view',site:'secondary'}).ok).toBe(true);
+  const site=w.worldMaps!.sites.find(site=>site.kind==='legacy-site')!;
+  expect(applyCommand(w,{type:'map-view',mapId:site.id}).ok).toBe(true);
   const e=new SnapshotEncoder(),d=new SnapshotDecoder();expect(d.adopt(structuredClone(e.encode(campaignPresentation(w),0,0))).status).toBe('applied');
   const homeBefore=JSON.stringify({pawns:w.pawns,piles:w.piles,tiles:w.tiles});expect(clear(w,homePawn.id).ok).toBe(false);expect(home.apparel!.forced).toBe(true);
   expect(clear(w,pawn.id).ok).toBe(true);expect(piece.apparel!.forced).toBeUndefined();expect(JSON.stringify({pawns:w.pawns,piles:w.piles,tiles:w.tiles})).toBe(homeBefore);
