@@ -39,7 +39,7 @@ export interface ResearchReadiness {
 }
 /** The explicit version gates in selectResearch, without invoking a command. */
 const minimumSchema:Partial<Record<ResearchProject,number>>={
-  bionics:383,'marine-armor':393,cocoa:395,'shield-belts':396,
+  'smokepop-belt':416,bionics:383,'marine-armor':393,cocoa:395,'shield-belts':396,
   'psychite-refining':395,'go-juice-production':395,'psychoid-brewing':397,'wake-up-production':397,
   electricity:382,'passive-cooler':382,
   'penoxycyline-production':337,'carpet-making':355,ieds:357,devilstrand:358,

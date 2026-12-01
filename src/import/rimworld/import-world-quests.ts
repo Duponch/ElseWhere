@@ -1,3 +1,4 @@
+import {importUtilityCharges416} from './convert-items.ts';
 /** Authoritative saved world Sites, not newly generated quest rewards. The
  * ownership record stores the actual source Thing and timeout exactly where
  * the existing Site model can hold them. Historical quest cards that have
@@ -93,6 +94,7 @@ function draftGoods(ctx:ImportContext,owner:QuestGoodsOwner,t:RwsThing,firstId=c
   if(weapon)condition.weapon=newWeaponState(item as Parameters<typeof newWeaponState>[0]);
   const state=condition.apparel??condition.weapon;if(!state)return undefined;
   if(t.quality)state.quality=QUALITY_MAP[t.quality]??'normal';
+  importUtilityCharges416(t,item,condition.apparel);
   if(t.hp!==undefined)state.hitPoints=clamp(Math.round(t.hp),1,state.hitPoints);
   if(owner.type==='trade-request284'&&condition.apparel&&text(t.node,'colorActive')==='True'){
    const color=parseActiveApparelColor383(text(t.node,'color'));if(!color)return undefined;

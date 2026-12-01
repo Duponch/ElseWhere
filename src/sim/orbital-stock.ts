@@ -1,3 +1,5 @@
+import {newApparelState} from './apparel-rules.ts';
+import {isUtilityApparel416} from './utility-apparel-content-416.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {generateNovelBook295,generateStudyBook391} from './book-state-295.ts';
 import { ITEM_DEFINITIONS,type ItemId } from './items.ts';
@@ -86,8 +88,9 @@ export function orbitalStock(w:World,ship:OrbitalShip,state:Pick<OrbitalState,'r
   }
   if(w.schemaVersion>=405&&ship.kind==='exotic'){
     const artifacts={rng:((state.rng^0x6c53a405)>>>0)||1};
-    for(const item of drawPulserStock405(()=>orbitalRandom(artifacts),2,4))
-      result.push({id:w.nextId++,item,kind:'artifact',quantity:1,owner:{type:'orbital-ship',shipId:ship.id}});
+    for(const item of drawPulserStock405(()=>orbitalRandom(artifacts),2,4,w.schemaVersion))
+      result.push({id:w.nextId++,item,kind:ITEM_DEFINITIONS[item].kind,quantity:1,owner:{type:'orbital-ship',shipId:ship.id},
+        ...isUtilityApparel416(item)?{apparel:newApparelState(item,undefined,w.schemaVersion)}:{}});
   }
   if(w.schemaVersion>=398)for(const {item,quantity:total} of orbitalDrugStock398(ship.kind,state)){
     const definition=ITEM_DEFINITIONS[item];

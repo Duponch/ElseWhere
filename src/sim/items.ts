@@ -1,3 +1,4 @@
+import {UTILITY_ITEMS_416,UTILITY_APPAREL_416,type UtilityApparel416} from './utility-apparel-content-416.ts';
 import {NEOLITHIC_WEAPONS_403,neolithicWeapon403,type NeolithicWeapon403} from './neolithic-weapons-403.ts';
 import {BREACH_AXE_ITEMS_402} from './breach-axe-402.ts';
 import {ORDNANCE_402,ORDNANCE_ITEMS_402,type Ordnance402} from './ordnance-402.ts';
@@ -124,6 +125,12 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'flak-pants':Object.freeze({label:'Pantalon pare-balles',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x707070}),
   'plasteel-flak-helmet':Object.freeze({label:'Casque pare-balles en plastacier',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0xa0b2b5}),
   'flak-helmet':Object.freeze({label:'Casque pare-balles',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x626d65}),
+  ...Object.fromEntries(UTILITY_ITEMS_416.map(item=>{
+    const def=UTILITY_APPAREL_416[item];
+    return [item,Object.freeze({label:def.label,kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:def.color})];
+  })) as Record<UtilityApparel416,{label:string;kind:'apparel';stackLimit:number;nutrition:number;maxIngest:number;color:number}>,
+  'unfinished-firefoam-pack':Object.freeze({label:'Sac de mousse inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xaf7655}),
+  'unfinished-smokepop-belt':Object.freeze({label:'Ceinture fumigène inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x85859c}),
   'shield-belt':Object.freeze({label:'Ceinture bouclier',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x757b70}),
   'unfinished-shield-belt':Object.freeze({label:'Ceinture bouclier inachevée',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0x757b70}),
   'marine-armor':Object.freeze({label:'Armure marine',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x7e8d79}),

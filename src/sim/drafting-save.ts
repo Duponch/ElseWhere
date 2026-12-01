@@ -21,7 +21,7 @@ export function validateDrafting(world:World,onlyPawnIds?:ReadonlySet<number>):s
   const rocketOperators=rocketOperators415(world);
   for(const p of world.pawns)if(p.draft) {
     if(onlyPawnIds&&!onlyPawnIds.has(p.id))continue;
-    const operating=rocketOperators?.has(p.id);
+    const operating=rocketOperators?.has(p.id)||!!p.utilityApparelJob416;
     const d=p.draft,sleep=p.need?.kind==='sleep'&&p.need.phase==='sleep'&&p.need.bedId===null;
     const service=draftTurretService(world,p),refuge=world.schemaVersion>=193&&!!p.bombRefuge;
     const clinical=world.schemaVersion>=233&&p.tend?.drafted===true;

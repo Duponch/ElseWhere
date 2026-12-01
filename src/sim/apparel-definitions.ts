@@ -1,3 +1,4 @@
+import {UTILITY_ITEMS_416,UTILITY_APPAREL_416,type UtilityApparel416} from './utility-apparel-content-416.ts';
 /** Pure item/coverage/stat definitions. Keep catalogue initialization independent of medical, work and production runtime cycles. */
 import {apparelCoverage,type ApparelCoverage,type ArmorRatings} from './armor.ts';
 import {SMITHING_APPAREL_DEFINITIONS267,type SmithingApparel267,type ArmorStuff267} from './smithing-apparel-267.ts';
@@ -133,7 +134,7 @@ const HAT_SET353=new Set<unknown>(HAT_ITEMS353);
 export const isHatItem353=(value:unknown):value is HatItem353=>HAT_SET353.has(value);
 /** Core SocialImpact offsets while worn: cowboy +0.10, bowler +0.15. */
 export const HAT_SOCIAL_IMPACT353:Readonly<Record<HatFamily353,number>>=Object.freeze({'cowboy-hat':.1,'bowler-hat':.15,hood:.2});
-export type ApparelItem=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'|'war-veil'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|DevilstrandBaseApparel358|SpecialApparelItem383|'flak-vest'|'flak-helmet'|'recon-helmet'|'shield-belt'|'marine-armor'|'marine-helmet'|'psychic-foil-helmet'|'recon-armor'|'flak-pants'|'plasteel-flak-helmet'|SmithingApparel267|ClothMaskItem|TribalHeaddressItem400|WarVeil402;
+export type ApparelItem=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'|'war-veil'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|DevilstrandBaseApparel358|SpecialApparelItem383|'flak-vest'|'flak-helmet'|'recon-helmet'|'shield-belt'|'marine-armor'|'marine-helmet'|'psychic-foil-helmet'|'recon-armor'|'flak-pants'|'plasteel-flak-helmet'|SmithingApparel267|ClothMaskItem|TribalHeaddressItem400|WarVeil402|UtilityApparel416;
 /** Existing cloth ids stay canonical so old saves and reservations retain identity. */
 export const APPAREL:Readonly<Record<ApparelItem,ApparelDefinition>> = Object.freeze({
   ...SMITHING_APPAREL_DEFINITIONS267,
@@ -184,6 +185,10 @@ export const APPAREL:Readonly<Record<ApparelItem,ApparelDefinition>> = Object.fr
   // metallic stuff: Steel armor .90/.45/.60 times the helmet's .70 factor.
   'flak-helmet': Object.freeze({label:'Casque pare-balles',hitPoints:120,equipTicks:9,color:0x697579,coverage:apparelCoverage(['headgear'],['upper-head']),ratings:Object.freeze({sharp:.63,blunt:.315,heat:.42}),moveOffset:0,coldInsulation:.45,heatInsulation:0}),
   // Core 1.6 Apparel_ArmorHelmetRecon: FullHead, Overhead, fixed ratings.
+  ...Object.fromEntries(UTILITY_ITEMS_416.map(item=>{
+    const def=UTILITY_APPAREL_416[item];
+    return [item,Object.freeze({label:def.label,hitPoints:def.hp,equipTicks:def.equip,color:def.color,coverage:apparelCoverage(['belt'],['waist']),ratings:Object.freeze({sharp:0,blunt:0,heat:0}),moveOffset:0,coldInsulation:0,heatInsulation:0})];
+  })) as Record<UtilityApparel416,ApparelDefinition>,
   'shield-belt':Object.freeze({label:'Ceinture bouclier',hitPoints:100,equipTicks:12,color:0x757b70,coverage:apparelCoverage(['belt'],['waist']),ratings:Object.freeze({sharp:0,blunt:0,heat:0}),moveOffset:0,coldInsulation:0,heatInsulation:0}),
   'marine-armor':Object.freeze({label:'Armure marine',hitPoints:340,equipTicks:84,color:0x7e8d79,coverage:apparelCoverage(['middle','shell'],['torso','neck','shoulders','arms','legs']),ratings:Object.freeze({sharp:1.06,blunt:.45,heat:.54}),moveOffset:-.25,coldInsulation:68,heatInsulation:10}),
   // Core Apparel_Headgear, Apparel_PsychicFoilHelmet (HatBase).
@@ -206,7 +211,7 @@ type GarmentItemDefinition312={readonly label:string;readonly kind:'apparel';rea
 export const GARMENT_ITEM_DEFINITIONS312=Object.freeze(Object.fromEntries(GARMENT_ITEMS312.map(item=>[item,Object.freeze({label:APPAREL[item].label,kind:'apparel' as const,stackLimit:1 as const,nutrition:0 as const,maxIngest:0 as const,color:APPAREL[item].color})]))) as Readonly<Record<GarmentItem312,GarmentItemDefinition312>>;
 type HatItemDefinition353={readonly label:string;readonly kind:'apparel';readonly stackLimit:1;readonly nutrition:0;readonly maxIngest:0;readonly color:number};
 export const GARMENT_ITEMS_402=Object.fromEntries(Object.keys(APPAREL).filter(isNewGarment402).map(key=>{
-  const item=key as Robe402|WarVeil402;
+  const item=key as Robe402|WarVeil402|UtilityApparel416;
   return [item,{label:APPAREL[item].label,kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:APPAREL[item].color}];
 })) as Record<Robe402|WarVeil402,HatItemDefinition353>;
 export const CLOTH_MASK_ITEM_DEFINITIONS=Object.freeze(Object.fromEntries(CLOTH_MASK_ITEMS.map(item=>[item,Object.freeze({label:APPAREL[item].label,kind:'apparel' as const,stackLimit:1 as const,nutrition:0 as const,maxIngest:0 as const,color:APPAREL[item].color})]))) as Readonly<Record<ClothMaskItem,HatItemDefinition353>>;

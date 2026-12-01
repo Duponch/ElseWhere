@@ -988,3 +988,48 @@ Comptage repris/adaptés/perdus, identique aux schémas 414 et 415.
 | Social | 432/4/1 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 220/751/1 | 87/5/0 | 55/65/0 |
+
+## Reprise import29 · schéma 416
+
+- **Utilitaires portés.** Les quatre définitions de `Data/Core` occupent la ceinture. Le sac projette la mousse à 4,9 cases, éteint les feux et couvre les acteurs. La ceinture mobilisée déploie trois écrans de fumée. Le rechargement au contact dure 60 ticks Core, avec 30 unités de chimiocarburant pour le sac et 10 pour la ceinture. Les deux recettes d’usinage demandent Fabrication 3 et 3 600 unités de travail Core. La recherche fumigène coûte 300 points après Usinage et Vêtements complexes.
+- **Lances.** Deux charges, portée 41,9, visibilité vérifiée et amorçage de 132 ticks Core. La lance de choc plafonne la conscience à 10 % pendant 7 500 ticks. L’autre déclenche la crise de rage. Les deux suivent le risque Core de brûlure du cerveau (30 %, 1 à 5 PV) et la pénalité diplomatique d’un usage nuisible. L’objet disparaît à la dernière charge. Les lances peuvent arriver dans le stock d’artefacts des marchands exotiques. Les charges et les ordres en cours survivent à la relecture. Comparé à `Verb_SmokePop`, `Verb_FirefoamPop`, `Verb_CastTargetEffectLances`, `CompTargetEffect_PsychicShock`, `CompTargetEffect_Berserk`, `CompTargetEffect_BrainDamageChance`, `CompApparelReloadable` et `JobDriver_Reload` dans Core 1.6.4871.
+- **Vérification.** Typage, essais de fabrication, de rechargement et d’amorçage, import d’extraits synthétiques, migrations 413 à 415 et suites de l’Architecte. La migration 415 → 416 vérifie le 415 puis change le seul numéro. Relecture et 600 ticks sur les trois témoins, originaux inchangés. GeneratedSave conserve deux factures d’usinage supplémentaires sous leurs vrais verrous de recherche. Quatre captures Chrome/WebGPU muettes, avec une activation réelle de la mousse dans l’onglet Matériel. Les nouveaux SVG correspondent exactement à `pictoSvg`. Deux cas globaux de `picto-artwork.test.ts` échouent sur des pictogrammes antérieurs, dont `psychite-refining` absent de la base.
+- **Coût et limites.** Le rayon et les cibles sont calculés sur commande. Un ordre actif réutilise la navigation et les réservations existantes. Le contrôle de conscience ajoute une lecture dans l’évaluation médicale. Aucune passe par image ni nouvel appel de dessin. Les nouveaux modèles au sol utilisent le lot des objets. Restent la silhouette portée, l’usage automatique par l’IA, les cibles non humaines et le rassemblement du combustible réparti entre plusieurs piles.
+- **Suite.** Le sérum de résurrection et le crâne restent les objets les plus fréquents parmi les pertes de GeneratedSave, avec trois exemplaires chacun. Les autres objets, les états cliniques, la reprise des sauvetages en cours dans le Core, le site `EscapeShip`, les autres propriétaires du monde et les capsules restent ouverts.
+
+Comptage repris/adaptés/perdus. Les flèches indiquent le passage du schéma 415 au schéma 416.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 358/27/8 → 362/27/5 | 173/19/3 → 174/19/2 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2183/15/0 | 436/6/0 | 3314/27/0 |
+| État des bâtiments | 34/0/0 | 6/0/0 | 15/1/0 |
+| Objets et piles | 3458/13/1 | 3914/1/0 | 5385/41/22 |
+| Vêtements | 321/4/0 | 11/0/0 | 128/5/8 → 138/5/0 |
+| Armes | 33/1/0 | 3/0/0 | 65/7/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 26/6/8 |
+| Animaux | 689/26/0 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
+| Production | 26/13/1 | 0/0/0 | 143/71/5 → 145/71/3 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/23/6 |
+| Réservations | 0/28/4 | 0/2/0 | 0/38/13 |
+| Social | 432/4/1 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/751/1 | 87/5/0 | 55/65/0 |

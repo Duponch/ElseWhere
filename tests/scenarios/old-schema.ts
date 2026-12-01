@@ -1,3 +1,4 @@
+import {isUtilityApparel416,isPackWorkpiece416,isPackRecipe416} from '../../src/sim/utility-apparel-content-416.ts';
 import {LEGACY_TRAIT_IDS} from '../../src/sim/traits.ts';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -71,6 +72,19 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<416){
+    const future=(item:unknown)=>isUtilityApparel416(item)||isPackWorkpiece416(item);
+    delete o.charges416;delete o.psychicShockUntil416;delete o.smokepopBelt;
+    if(o.project==='smokepop-belt')o.project=null;
+    if(o.utilityApparelJob416){delete o.utilityApparelJob416;o.path=[];o.state='idle';}
+    for(const key of ['allowedItems','allowed'])if(Array.isArray(o[key]))o[key]=o[key].filter(item=>!future(item));
+    for(const key of ['items','piles','cargo','inventory'])if(Array.isArray(o[key]))o[key]=o[key].filter(p=>!future((p as {item?:unknown})?.item));
+    if(Array.isArray(o.bills))o.bills=o.bills.filter(bill=>!isPackRecipe416((bill as {recipe?:unknown})?.recipe));
+    if(o.cooking&&isPackRecipe416((o.cooking as {recipe?:unknown}).recipe)){o.cooking=null;o.path=[];o.state='idle';}
+    for(const key of ['filters','items','bought','sold'])if(o[key]&&typeof o[key]==='object'&&!Array.isArray(o[key]))
+      for(const item of Object.keys(o[key]))if(future(item))delete (o[key] as Record<string,unknown>)[item];
+    for(const item of Object.keys(o))if(future(item))delete o[item];
+  }
   if(version<415){
     delete o.animalsReleased415;delete o.petRescues415;
     if(Object.hasOwn(o,'defendMaster415')){delete o.defendMaster415;o.path=[];if(o.state==='moving')o.state='idle';}

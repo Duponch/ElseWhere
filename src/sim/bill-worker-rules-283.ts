@@ -59,7 +59,7 @@ const recipeSkills:Readonly<Record<ProductionRecipe,ProductionRecipeSkill283|nul
  'make-flak-pants':'crafting',
  'make-flak-helmet':'crafting',
  'make-recon-armor':'crafting',
- 'make-shield-belt':'crafting',
+ 'make-shield-belt':'crafting','make-firefoam-pack':'crafting','make-smokepop-belt':'crafting',
  'make-marine-armor':'crafting',
  'make-marine-helmet':'crafting',
  'make-recon-helmet':'crafting',

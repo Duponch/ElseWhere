@@ -35,6 +35,9 @@ function affectVisitor384(w:World,p:Pawn,requested:(before:number)=>number,reaso
  w.events.push({tick:w.tick,type:'command',message:`Relations avec ${faction.name} : ${before} → ${relation.goodwill} (${reason}).`});
  if(w.events.length>80)w.events.splice(0,w.events.length-80);
 }
+export function notifyHarmfulPsychicUse416(w:World,p:Pawn):void {
+ if(w.schemaVersion>=416)affectVisitor384(w,p,()=>-200,'utilisation d’une lance psychique');
+}
 export function notifyOrganViolation405(w:World,patient:Pawn):void {
  if(w.schemaVersion>=405)affectVisitor384(w,patient,()=>-70,'prélèvement d’organe',true);
 }

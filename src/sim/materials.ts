@@ -1,3 +1,4 @@
+import {isPackApparel416,UTILITY_APPAREL_416} from './utility-apparel-content-416.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {startWearingShield396,stopWearingShield396} from './shield-belt-396.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -410,6 +411,10 @@ export function reservedSourcesByPile(world: World, exceptPawn?: number): Readon
   }
   for (const pawn of candidates?.people??world.pawns) {
     if (pawn.id !== exceptPawn) {
+      if(pawn.utilityApparelJob416?.kind==='reload'){
+        const apparel=pileById(world,pawn.utilityApparelJob416.itemId);
+        if(apparel&&isPackApparel416(apparel.item))add(pawn.utilityApparelJob416.fuelId,UTILITY_APPAREL_416[apparel.item].chemfuel);
+      }
       if(pawn.recreation.task?.activity==='read'&&pawn.recreation.task.stage==='pickup')add(pawn.recreation.task.bookId,1);
       if (pawn.burial?.phase === 'pickup' && pawn.burial.corpseId !== undefined) add(pawn.burial.corpseId, 1);
       if (pawn.hunting) add(pawn.hunting.animalId, 1);

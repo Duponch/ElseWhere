@@ -1,3 +1,4 @@
+import {isUtilityApparel416,isPackApparel416,UTILITY_APPAREL_416} from '../sim/utility-apparel-content-416.ts';
 import {masteredReleaseAnimals415} from '../sim/animal-defense-415.ts';
 import {ROCKET_SWARM_414} from '../sim/rocket-swarm-content-414.ts';
 import {moistureRadius413} from '../sim/moisture-pump-content-413.ts';
@@ -547,6 +548,18 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
     if (pawn.rescue?.phase === 'carry') carried('carried-rescue', pawn.rescue.capture ? 'Personne capturée transportée' : 'Personne secourue transportée', world.pawns.find(patient => patient.id === pawn.rescue?.patientId)?.name);
     if (pawn.animalRescue?.phase === 'carry') carried('carried-animal', 'Animal secouru transporté', String(pawn.animalRescue.animalId));
     const extras: GearSpec['extras'][number][] = [];
+    if(canOrder)for(const piece of pieces){
+      if(!isUtilityApparel416(piece.item))continue;
+      const def=UTILITY_APPAREL_416[piece.item],remaining=piece.apparel?.charges416??0,busy=pawn.utilityApparelJob416;
+      const pack=isPackApparel416(piece.item),usable=!!remaining&&(piece.item==='firefoam-pack'||!!pawn.draft);
+      const title=piece.item==='firefoam-pack'?'Projeter':piece.item==='smokepop-belt'?'Déployer':'Viser';
+      const use=pack?command(`utility-use-${piece.id}`,title,{type:'utility-use',pawnId:pawn.id,itemId:piece.id},!usable)
+        :control(`utility-use-${piece.id}`,title,()=>owner.targetUtility416?.(pawn.id,piece.id),!usable);
+      const action=busy?.itemId===piece.id?command('utility-cancel','Annuler',{type:'utility-cancel',pawnId:pawn.id}):use;
+      extras.push({id:`utility-${piece.id}`,label:`${def.label} · ${remaining}/${def.charges}`,control:action,hint:'Charges disponibles. Les lances exigent un colon mobilisé.'});
+      if(pack&&!busy&&remaining<def.charges)extras.push({id:`reload-${piece.id}`,label:`Chimiocarburant ×${'chemfuel'in def?def.chemfuel:0}`,
+        control:command(`utility-reload-${piece.id}`,'Recharger',{type:'utility-reload',pawnId:pawn.id,itemId:piece.id}),hint:'Le colon rejoint le combustible et remplit le réservoir.'});
+    }
     if (pawn.droppedWeaponId !== undefined) { if (colonist) extras.push({ id: 'lost-weapon', label: `Arme perdue (${pawn.droppedWeaponId})`, control: command('forget-weapon', 'Oublier', { type: 'forget-weapon', pawnId: pawn.id }), hint: 'Oublier cette arme perdue : le colon ne la cherchera plus.' }); else carried('lost-weapon', 'Arme perdue', String(pawn.droppedWeaponId)); }
     if (colonist && alive) extras.push({ id: 'clear-forced', label: 'Tenue imposée', control: command('clear-forced-apparel', 'Effacer', { type: 'apparel-clear-forced', pawnId: pawn.id }), hint: 'Effacer les obligations de tenue : le colon choisit à nouveau ses vêtements.' });
     const carriedMass = commercialMass(world, pawn), armor = overallArmor(pieces);

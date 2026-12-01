@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 415 as const;
+export const SCHEMA_VERSION = 416 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -164,6 +164,7 @@ export interface Pawn extends Cell { animalsReleased415?:true; /** Schema 351: t
   shooting?:import('./shooting-state.ts').ShootingState;
   stagger?:import('./stagger.ts').StaggerState;
   draft?:import('./drafting-rules.ts').DraftState;
+  utilityApparelJob416?:import('./utility-apparel-416.ts').UtilityApparelJob416;
   equipmentTask?:import('./equipment-rules.ts').EquipmentTask;
   equipmentDropPending?:true;
   droppedWeaponId?:number;
@@ -397,6 +398,7 @@ export type Command = import('./long-range-scanner-412.ts').ScannerTargetCommand
   | import('./rocket-swarm-414.ts').RocketSwarmCommand414
   | import('./mortar-404.ts').MortarCommand404
   | import('./mini-turret-state.ts').TurretCommand
+  | import('./utility-apparel-416.ts').UtilityApparelCommand416
   | import('./animal-defense-415.ts').ReleaseTrainedAnimals415
   | import('./animal-master-follow-407.ts').AnimalMasterFollow407
   | import('./pen-settings-407.ts').PenCommand407

@@ -1,3 +1,4 @@
+import {isPackApparel416,isUtilityApparel416,UTILITY_APPAREL_416} from './utility-apparel-content-416.ts';
 import {MINIGUN_MOVE_OFFSET_401} from './firearms-401.ts';
 import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {pileIndex,pileIndexMismatch,verifyPileIndex} from './pile-index.ts';
@@ -12,6 +13,7 @@ import type {ItemId} from './items.ts';
 import {SCHEMA_VERSION,type MaterialPile,type Pawn,type World} from './types.ts';
 
 export interface ApparelState {
+  charges416?:number;
   shield396?:import('./shield-belt-content-396.ts').ShieldBeltState396;
   /** False is a documented new birth; true is corpse wear; absence stays unknown. */
   corpseWear284?:boolean;
@@ -65,9 +67,14 @@ export const apparelDefinition=(pile:MaterialPile):ApparelDefinition=>APPAREL[pi
 export const apparelMaterial=(pile:Pick<MaterialPile,'item'|'apparel'>):ApparelMaterial|undefined=>pile.apparel?.material??APPAREL[pile.item as ApparelItem]?.material;
 export const apparelFamily=(item:ApparelItem):ApparelFamily|undefined=>APPAREL[item].family;
 export const wornApparel=(world:World,pawn:Pawn):MaterialPile[]=>world.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===pawn.id);
-export const apparelLabel=(pile:MaterialPile):string=>`${apparelDefinition(pile).label} (${QUALITY_LABELS[pile.apparel!.quality]})`;
+export const apparelLabel=(pile:MaterialPile):string=>{
+  const label=apparelDefinition(pile).label;
+  return isUtilityApparel416(pile.item)&&!isPackApparel416(pile.item)?label:`${label} (${QUALITY_LABELS[pile.apparel!.quality]})`;
+};
 export const newApparelState=(item:ApparelItem,material:ApparelMaterial|undefined=APPAREL[item].material,version:number=SCHEMA_VERSION,atCore?:number):ApparelState=>({
-  quality:'normal',hitPoints:APPAREL[item].hitPoints,...item==='shield-belt'&&version>=396?{shield396:{energy:0,resetTicks:0,...atCore===undefined?{}:{atCore}}}:{},...material===undefined?{}:{material},...isSchema284OrLater(version)?{corpseWear284:false}:{},
+  quality:'normal',hitPoints:APPAREL[item].hitPoints,
+  ...version>=416&&isUtilityApparel416(item)?{charges416:UTILITY_APPAREL_416[item].charges}:{},
+  ...item==='shield-belt'&&version>=396?{shield396:{energy:0,resetTicks:0,...atCore===undefined?{}:{atCore}}}:{},...material===undefined?{}:{material},...isSchema284OrLater(version)?{corpseWear284:false}:{},
 });
 export const hasApparelParts=(pawn:Pawn,pile:MaterialPile):boolean=>apparelDefinition(pile).coverage.parts.some(p=>!pawn.health||!partMissing(pawn.health,p));
 export const conflictsWith=(a:MaterialPile,b:MaterialPile):boolean=>!apparelCompatible(apparelDefinition(a).coverage,apparelDefinition(b).coverage);

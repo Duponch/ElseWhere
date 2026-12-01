@@ -1,3 +1,4 @@
+import {isPackRecipe416} from './utility-apparel-content-416.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import { allowedAreaAllows,allowedAreaWorkAllowed } from './allowed-area-state.ts';
 import { isFlakPantsSchema375 } from './flak-pants-375.ts';
@@ -33,7 +34,7 @@ export function beginFlakWork(world:World,pawn:Pawn):MaterialPile|null {
     if(ingredient.quantity!==1||ingredient.stage!=='placed'||existing?.item!==workpiece||existing.owner.type!=='ground'||!existing.flakWork||existing.flakWork.recipe!==recipe||existing.flakWork.authorId!==pawn.id||existing.flakWork.billId!==undefined&&existing.flakWork.billId!==task.billId)return null;
     existing.flakWork.billId=task.billId;return existing;
   }
-  const totals:Record<FlakMaterial,number>={cloth:0,steel:0,component:0,plasteel:0,'advanced-component':0,uranium:0},used=new Map<number,{item:FlakMaterial;quantity:number}>();
+  const totals:Record<FlakMaterial,number>={cloth:0,steel:0,component:0,chemfuel:0,plasteel:0,'advanced-component':0,uranium:0},used=new Map<number,{item:FlakMaterial;quantity:number}>();
   if(!task.ingredients.length)return null;
   for(const ingredient of task.ingredients){
     if(ingredient.stage!=='placed'||!needed.includes(ingredient.item as FlakMaterial)||!integer(ingredient.quantity,1))return null;
@@ -60,7 +61,7 @@ export function beginFlakWork(world:World,pawn:Pawn):MaterialPile|null {
 export function cancelFlakWork(world:World,itemId:number):CommandResult {
   const pile=world.piles.find(p=>p.id===itemId);
   if(!pile?.flakWork||pile.item!==flakWorkpiece(pile.flakWork.recipe)||pile.owner.type!=='ground')return {ok:false,code:'missing-target',reason:'Armure inachevée introuvable au sol.'};
-  const random={rng:world.rng},refund:Record<FlakMaterial,number>={cloth:0,steel:0,component:0,plasteel:0,'advanced-component':0,uranium:0};
+  const random={rng:world.rng},refund:Record<FlakMaterial,number>={cloth:0,steel:0,component:0,chemfuel:0,plasteel:0,'advanced-component':0,uranium:0};
   for(const part of pile.flakWork.parts){
     const raw=part.quantity*.75,whole=Math.floor(raw);
     refund[part.item]+=whole+(raw>whole&&healthRandom(random)<raw-whole?1:0);
@@ -92,10 +93,10 @@ export function detachMissingFlakBills(world:World):void {
 export function validFlakWorkShape(p:Record<string,unknown>,version:number):boolean {
   if(!isArmorWorkpiece(p.item))return p.flakWork===undefined;
   const work=p.flakWork,owner=p.owner;
-  if(version<109||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!['ground','pawn'].includes(String(owner.type))||!record(work)||!isFlakRecipe(work.recipe)||version<141&&work.recipe==='make-flak-helmet'||version<148&&work.recipe==='make-recon-helmet'||version<241&&work.recipe==='make-recon-armor'||!isFlakPantsSchema375(version)&&work.recipe==='make-flak-pants'||p.item!==flakWorkpiece(work.recipe))return false;
+  if(version<109||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!['ground','pawn'].includes(String(owner.type))||!record(work)||!isFlakRecipe(work.recipe)||version<416&&isPackRecipe416(work.recipe)||version<141&&work.recipe==='make-flak-helmet'||version<148&&work.recipe==='make-recon-helmet'||version<241&&work.recipe==='make-recon-armor'||!isFlakPantsSchema375(version)&&work.recipe==='make-flak-pants'||p.item!==flakWorkpiece(work.recipe))return false;
   if(Object.keys(work).some(k=>!['recipe','authorId','progress','parts','billId'].includes(k))||!integer(work.authorId,1)||!integer(work.progress,0,productionWorkTotal(work.recipe))||work.billId!==undefined&&!integer(work.billId,1)||!Array.isArray(work.parts)||work.parts.length<flakMaterials(work.recipe).length||work.parts.length>PRODUCTION_RECIPES[work.recipe].units)return false;
   const recipe=work.recipe as FlakRecipe;
-  const totals:Record<FlakMaterial,number>={cloth:0,steel:0,component:0,plasteel:0,'advanced-component':0,uranium:0},needed=flakMaterials(recipe);
+  const totals:Record<FlakMaterial,number>={cloth:0,steel:0,component:0,chemfuel:0,plasteel:0,'advanced-component':0,uranium:0},needed=flakMaterials(recipe);
   for(const part of work.parts){
     if(!record(part)||Object.keys(part).some(k=>!['item','quantity'].includes(k))||!needed.includes(part.item as FlakMaterial)||!integer(part.quantity,1,75))return false;
     totals[part.item as FlakMaterial]+=part.quantity as number;

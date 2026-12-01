@@ -1,3 +1,5 @@
+import {newApparelState} from './apparel-rules.ts';
+import {isUtilityApparel416} from './utility-apparel-content-416.ts';
 import {NEUROTRAINER_ITEMS_400} from './neurotrainers-400.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {freshRot} from './food-preservation.ts';
@@ -208,7 +210,8 @@ export function generateCaravanStock332(seed:number,pawnId:number,nextId:number,
     while(quantity>0){
       if(!Number.isSafeInteger(nextId+1))throw new RangeError('Caravan stock identity overflow.');
       const part=Math.min(quantity,definition.stackLimit),pile:MaterialPile={id:nextId++,kind:definition.kind,item,quantity:part,owner:{type:'inventory',pawnId},...freshRot(item,tick)};
-      if(quality){const condition={quality,hitPoints:tradeCatalogueEntry(item)!.maxHitPoints};if(definition.kind==='weapon')markPileContentWrite379(pile).weapon=condition;else markPileContentWrite379(pile).apparel={...condition,material:APPAREL[item as keyof typeof APPAREL].material,corpseWear284:false};}
+      if(isUtilityApparel416(item))pile.apparel=newApparelState(item,undefined,version);
+      else if(quality){const condition={quality,hitPoints:tradeCatalogueEntry(item)!.maxHitPoints};if(definition.kind==='weapon')markPileContentWrite379(pile).weapon=condition;else markPileContentWrite379(pile).apparel={...condition,material:APPAREL[item as keyof typeof APPAREL].material,corpseWear284:false};}
       piles.push(pile);quantity-=part;
     }
   };
@@ -244,7 +247,7 @@ export function generateCaravanStock332(seed:number,pawnId:number,nextId:number,
   }
   if(version>=405&&kind==='outlander-exotic'){
     const artifacts={rng:((state.rng^0x6c53a405)>>>0)||1};
-    for(const item of drawPulserStock405(()=>random(artifacts),2,2))add(item,1);
+    for(const item of drawPulserStock405(()=>random(artifacts),2,2,version))add(item,1);
   }
   if(version>=397&&kind==='outlander-exotic')add('luciferium',integer(state,7,25));
   if(version>=398&&kind==='outlander-slaver')for(const {item,quantity} of drawDrugStock398(()=>random(state),2,4,600,1000))add(item,quantity);
@@ -254,7 +257,7 @@ export function generateCaravanStock332(seed:number,pawnId:number,nextId:number,
  * StockGenerator.HandlesThingDef). Garments already pass the visitor rules. */
 const DEALS=new Map<string,ReadonlySet<ItemId>>();
 export function caravanDealsIn332(kind:CaravanTraderKind332,version=Number.MAX_SAFE_INTEGER):ReadonlySet<ItemId> {
-  const key=`${kind}:${version>=412?412:version>=405?405:version>=404?404:version>=398?398:version>=397?397:version>=383?383:0}`;let set=DEALS.get(key);if(set)return set;
+  const key=`${kind}:${version>=416?416:version>=412?412:version>=405?405:version>=404?404:version>=398?398:version>=397?397:version>=383?383:0}`;let set=DEALS.get(key);if(set)return set;
   const items=new Set<ItemId>();
   for(const g of CARAVAN_TRADER_KINDS_332[kind].stock){
     if(g.kind==='single'||g.kind==='price')items.add(g.item);
@@ -270,6 +273,7 @@ export function caravanDealsIn332(kind:CaravanTraderKind332,version=Number.MAX_S
   if(version>=383&&kind==='outlander-exotic')items.add('hyperweave');
   if(version>=397&&kind==='outlander-exotic')items.add('luciferium');
   if(version>=405&&kind==='outlander-exotic')for(const item of PULSER_ITEMS_405)items.add(item);
+  if(version>=416&&kind==='outlander-exotic'){items.add('psychic-shock-lance');items.add('psychic-insanity-lance');}
   if(version>=412&&kind==='outlander-exotic')items.add('elephant-tusk');
   if(version>=400&&kind==='outlander-exotic')for(const item of NEUROTRAINER_ITEMS_400)items.add(item);
   if(version>=398&&(kind==='outlander-slaver'||kind==='outlander-bulk'))

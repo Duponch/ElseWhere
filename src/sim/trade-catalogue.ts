@@ -1,3 +1,4 @@
+import {UTILITY_ITEMS_416,UTILITY_APPAREL_416} from './utility-apparel-content-416.ts';
 import {ULTRATECH_ARTIFACT_ITEMS_411,ULTRATECH_ARTIFACTS_411} from './ultratech-artifacts-411.ts';
 import {PULSER_ITEMS_405,PSYCHIC_PULSERS_405} from './psychic-pulser-content-405.ts';
 import {ARCHOTECH_ITEMS_411,ARCHOTECH_PARTS_411} from './archotech-parts-411.ts';
@@ -97,6 +98,10 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   'granite-blocks':value(.9,false,{playerCanSell:false}),'limestone-blocks':value(.9,false,{playerCanSell:false}),
   'marble-blocks':value(.9,false,{playerCanSell:false}),'sandstone-blocks':value(.9,false,{playerCanSell:false}),'slate-blocks':value(.9,false,{playerCanSell:false}),
   // Core ingredient value plus WorkToMake × .0036.
+  ...Object.fromEntries(UTILITY_ITEMS_416.map(item=>{
+    const def=UTILITY_APPAREL_416[item];
+    return [item,gear(def.value,def.hp,true,false)];
+  })),
   'shield-belt':gear(389.4,100,true),
   'psychic-foil-helmet':gear(250,80,false),
   'marine-armor':gear(2036,340,false),'marine-helmet':gear(635.6,150,false),

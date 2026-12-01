@@ -1,3 +1,4 @@
+import {stopUtilityApparel416} from './utility-apparel-416.ts';
 import {stopOperatingRockets415} from './rocket-swarm-414.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {releaseIdleWander300} from './idle-wander-300.ts';
@@ -208,6 +209,7 @@ export function releaseWork(world:World,pawn:Pawn,plan?:DropPlan,ownerLoss=false
 export function releaseAssignments(world:World,pawn:Pawn,despawning=false,ownerLoss=despawning):void {
   if((Number(world.schemaVersion)===292||(Number(world.schemaVersion)===293||Number(world.schemaVersion)===294||Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion)))))&&(pawn.recreation.task?.activity==='party'||world.party292?.active?.members.some(m=>m.pawnId===pawn.id)||ownerLoss&&world.party292?.active?.organizerId===pawn.id))preparePartyRelease292(world,new Set([pawn.id]),{death:!!pawn.health?.death,finish:ownerLoss&&world.party292?.active?.organizerId===pawn.id}).commit();
   if(isSchema285OrLater(world.schemaVersion)&&pawn.coupleTask285)prepareCoupleRelease285(world,new Set([pawn.id])).commit();
+  if(pawn.utilityApparelJob416)stopUtilityApparel416(pawn);
   stopOperatingRockets415(world,pawn.id);
   releaseAllowedAreaReturn(pawn);
   releaseAnimalRescue(world,pawn);

@@ -112,6 +112,12 @@ export function withdrawalMentalPlan398(world:World,pawn:Pawn,kind:WithdrawalMen
   const binge=chooseWithdrawalBinge398(world,pawn,kind==='drug-binge-social'?'social':'hard',random);
   if(binge)return {...base,kind:'drug-binge',withdrawalBinge398:binge};
 }
+export function startPsychicBerserk416(world:World,pawn:Pawn):boolean {
+  const crisis=withdrawalMentalPlan398(world,pawn,'berserk',()=>healthRandom(world));
+  if(!crisis)return false;
+  if(pawn.state==='sleeping'){pawn.need=null;pawn.state='idle';}
+  return commitBreak(world,pawn,crisis,world.rng,'Lance de folie psychique');
+}
 export function commitWithdrawalMental398(world:World,pawn:Pawn,crisis:MentalCrisis,chemical:Chemical395):void {
   if(pawn.state!=='downed'&&pawn.state!=='dead'&&!pawn.mental?.crisis&&!moodFrozen(pawn))
     commitBreak(world,pawn,crisis,world.rng,withdrawalLabels398[chemical]);

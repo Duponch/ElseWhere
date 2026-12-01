@@ -1,3 +1,4 @@
+import {isPackRecipe416} from './utility-apparel-content-416.ts';
 import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
 import {isShellRecipe401,validShellIngredients401} from './shell-production-401.ts';
 import {isDrugRecipe395,drugRecipeInVersion395,validDrugIngredients395} from './core-drugs-395.ts';
@@ -202,7 +203,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   if(task.progress<total){
     if(culinary||mechanical||medicine||coreDrug){if(!Number.isSafeInteger((task.workTicks??0)+1)||((task.workTicks??0)+1)>Math.floor(Number.MAX_SAFE_INTEGER/1000))return;task.workTicks=(task.workTicks??0)+1;}
     if(shell){pawn.skills.crafting??={...craftingSkill(pawn)};learnSkill(pawn.skills.crafting,1000,pawn);}
-    const speed=prosthetic||shell||patchleather?biofuelProductionSpeed(pawn):smithing?biofuelProductionSpeed(pawn):brewing?brewingSpeed265(pawn):burningApparel?isSmelterDisposal(task.recipe)?smeltingSpeed(pawn):cremationSpeed(pawn):cremation?cremationSpeed(pawn):smelting?smeltingSpeed(pawn):biofuel?biofuelProductionSpeed(pawn):medicine||coreDrug?medicineProductionSpeed(pawn):mechanical?mechSalvageSpeed(pawn):task.recipe==='butcher-creature'?butcherySpeed(pawn):culinary?cookingSpeed(pawn,world.schemaVersion):1;
+    const speed=prosthetic||shell||patchleather||isPackRecipe416(task.recipe)?biofuelProductionSpeed(pawn):smithing?biofuelProductionSpeed(pawn):brewing?brewingSpeed265(pawn):burningApparel?isSmelterDisposal(task.recipe)?smeltingSpeed(pawn):cremationSpeed(pawn):cremation?cremationSpeed(pawn):smelting?smeltingSpeed(pawn):biofuel?biofuelProductionSpeed(pawn):medicine||coreDrug?medicineProductionSpeed(pawn):mechanical?mechSalvageSpeed(pawn):task.recipe==='butcher-creature'?butcherySpeed(pawn):culinary?cookingSpeed(pawn,world.schemaVersion):1;
     const fraction=medicine||biofuel?1:consumeCookingFuel(station);if(!medicine&&!biofuel)applyCookingHeat(world,station,fraction);
     task.progress=Math.min(total,task.progress+Math.round(context.workRate(station,pawn)*speed*PRODUCTION_WORK_SCALE*fraction));
   }

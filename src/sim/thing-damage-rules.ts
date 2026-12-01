@@ -1,3 +1,4 @@
+import {isUtilityApparel416} from './utility-apparel-content-416.ts';
 import {ornateDoorHitPoints414} from './ornate-door-414.ts';
 import {isNeolithicWeapon403,neolithicWeapon403} from './neolithic-weapons-403.ts';
 import {isBreachAxe402,breachAxeStuff402} from './breach-axe-402.ts';
@@ -132,7 +133,7 @@ export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=isUltratech
 }
 export function pileFlammability(p:Pick<MaterialPile,'kind'|'item'>):number {
   if(isUltratechArtifact411(p.item))return .2;
-  if(p.item==='shield-belt'||p.item==='psychic-foil-helmet')return .4;
+  if(isUtilityApparel416(p.item)||p.item==='shield-belt'||p.item==='psychic-foil-helmet')return .4;
   if(isSpecialTextileMaterial383(p.item))return SPECIAL_TEXTILE_FACTS_383[p.item].flammability;
   if(isSpecialApparel383(p.item))return SPECIAL_TEXTILE_FACTS_383[APPAREL[p.item].material as keyof typeof SPECIAL_TEXTILE_FACTS_383].flammability;
   if(p.item==='dye'||p.item==='ambrosia')return 1;

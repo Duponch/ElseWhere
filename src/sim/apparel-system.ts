@@ -1,3 +1,4 @@
+import {isUtilityApparel416} from './utility-apparel-content-416.ts';
 import {splicePileEntries} from './pile-identity-directory.ts';
 import {isStrip351} from './strip-state-351.ts';
 import { storageAt,storageCellAccepts } from './shelf-storage.ts';
@@ -48,7 +49,7 @@ export function applyClearForcedApparel(world:World,command:ClearForcedApparelCo
 export function advanceWorldApparelWear(world:World):void {
   if(world.schemaVersion<90||!world.apparelWear||world.tick<world.apparelWear.nextWearAt)return;
   const living=new Set(world.pawns.filter(p=>p.state!=='dead').map(p=>p.id));
-  const worn=world.piles.filter(p=>p.owner.type==='apparel'&&living.has(p.owner.pawnId)&&p.item!=='shield-belt'&&p.apparel).map(p=>({id:p.id,apparel:p.apparel!}));
+  const worn=world.piles.filter(p=>p.owner.type==='apparel'&&living.has(p.owner.pawnId)&&p.item!=='shield-belt'&&!isUtilityApparel416(p.item)&&p.apparel).map(p=>({id:p.id,apparel:p.apparel!}));
   const result=advanceApparelWear(world.apparelWear,world.tick,worn);world.apparelWear=result.calendar;
   for(const change of result.changes){const pile=world.piles.find(p=>p.id===change.id&&p.owner.type==='apparel'&&p.apparel);if(!pile)continue;
     pile.apparel!.hitPoints=change.remaining;if(!change.destroyed)continue;

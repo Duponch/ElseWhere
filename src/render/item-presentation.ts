@@ -1,3 +1,4 @@
+import {isUtilityApparel416} from '../sim/utility-apparel-content-416.ts';
 import {isMortarShell404,MORTAR_BARREL_404} from '../sim/mortar-shells-404';
 import {isNeolithicWeapon403,neolithicWeapon403} from '../sim/neolithic-weapons-403';
 import {isBreachAxe402,breachAxeMaterial402} from '../sim/breach-axe-402';
@@ -30,7 +31,7 @@ const plainLeatherCargo403=(item:ItemId):ItemId=>{
   const plain=item.replace('patchleather-','plainleather-') as ItemId;
   return sharedHatCargo353(plain)??plain;
 };
-const sharedHatCargo353=(id:ItemId):ItemId|undefined=>FIREARM_CARGO_401[id]??(id==='psychic-foil-helmet'?'flak-helmet':id==='patchleather'?'plainleather':id.startsWith('patchleather-')?plainLeatherCargo403(id):id==='wood-war-mask'||id==='unfinished-war-mask'?'cloth-tuque':id==='unfinished-neolithic-weapon'?'unfinished-mace':isNeolithicWeapon403(id)?neolithicWeapon403(id).family==='club'?'wood-mace':neolithicWeapon403(id).family==='gladius'?'steel-longsword':'steel-spear':isBreachAxe402(id)?`${breachAxeMaterial402(id)}-mace`:id==='unfinished-breach-axe'?'unfinished-mace':id.startsWith('psychic-')||id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-war-veil')||id==='unfinished-war-veil')?'cloth-tuque':(id.endsWith('-robe')||id==='unfinished-robe')?'cloth-duster':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':isMortarShell404(id)&&id!=='shell-high-explosive'?'shell-high-explosive':id===MORTAR_BARREL_404?'steel':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id)));
+const sharedHatCargo353=(id:ItemId):ItemId|undefined=>FIREARM_CARGO_401[id]??(id==='psychic-foil-helmet'?'flak-helmet':id==='patchleather'?'plainleather':id.startsWith('patchleather-')?plainLeatherCargo403(id):id==='wood-war-mask'||id==='unfinished-war-mask'?'cloth-tuque':id==='unfinished-neolithic-weapon'?'unfinished-mace':isNeolithicWeapon403(id)?neolithicWeapon403(id).family==='club'?'wood-mace':neolithicWeapon403(id).family==='gladius'?'steel-longsword':'steel-spear':isBreachAxe402(id)?`${breachAxeMaterial402(id)}-mace`:id==='unfinished-breach-axe'?'unfinished-mace':(id.startsWith('psychic-')&&!isUtilityApparel416(id))||id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-war-veil')||id==='unfinished-war-veil')?'cloth-tuque':(id.endsWith('-robe')||id==='unfinished-robe')?'cloth-duster':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':isMortarShell404(id)&&id!=='shell-high-explosive'?'shell-high-explosive':id===MORTAR_BARREL_404?'steel':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id)));
 /** Schema 358: carried devilstrand and its garments show the cloth bolt and the
  * cloth garment of the same family (hats above: the cloth tuque). The resident
  * cargo geometry has 72 vertices of headroom, too few for new models, and every
@@ -220,6 +221,15 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
     add('item-helmet',0,.15,0,.39,.30,.37,color);add('item-disc',0,.04,.01,.46,.025,.40,color);box(0,.18,.13,.025,.18,.10,0xb6bba7);
   }else if(definition.kind==='apparel'||/^unfinished-(shirt|pants|tribalwear|duster|parka|tuque|flak|recon|marine|shield-belt|cowboy-hat|bowler-hat|hood|tribal-headdress|cloth-mask|robe|war-veil|war-mask)/.test(item)){
     if(item==='psychic-foil-helmet'){add('item-helmet',0,.135,0,.37,.22,.33,color);add('item-disc',0,.038,0,.39,.042,.35,0x59666e);return centreItemParts(parts);}
+    if(item==='firefoam-pack'||item==='unfinished-firefoam-pack'){
+      box(0,.12,0,.24,.22,.33,color);box(0,.125,0,.28,.10,.39,0xd7b887);box(.10,.25,.07,.07,.05,.14,0x645f52);return centreItemParts(parts);
+    }
+    if(item==='smokepop-belt'||item==='unfinished-smokepop-belt'){
+      box(0,.04,0,.4,.06,.24,0x6d665c);box(.05,.101,.03,.20,.09,.16,color);box(.05,.16,.03,.13,.025,.11,0xbbb5b1);return centreItemParts(parts);
+    }
+    if(item==='psychic-shock-lance'||item==='psychic-insanity-lance'){
+      box(0,.056,0,.105,.08,.42,color);box(0,.10,.13,.118,.053,.12,0xd6c6d1);box(0,.105,-.095,.079,.03,.09,0x574b55);return centreItemParts(parts);
+    }
     if(item.endsWith('shield-belt')){box(0,.047,0,.35,.07,.29,color);box(0,.099,.04,.15,.045,.15,0x82ab99);return centreItemParts(parts);}
     if(item==='wood-war-mask'||item==='unfinished-war-mask'||item.endsWith('cloth-mask')||item.endsWith('war-veil')){box(0,.05,0,.33,.075,.23,color);box(0,.075,0,.24,.04,.22,color);return centreItemParts(parts);}
     if(item.endsWith('tuque')){add('item-helmet',0,.15,0,.36,.27,.34);add('item-disc',0,.045,0,.41,.07,.38);return centreItemParts(parts);}

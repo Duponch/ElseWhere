@@ -215,6 +215,8 @@ function clinicalRows(pawn:Pawn):ClinicalRow[]{
       {label:'Traitement',value:treatment},
     ]}};
   });
+  if(health.psychicShockUntil416)rows.push({partId:'brain',part:'Cerveau',description:'Choc psychique',bleeding:false,
+    tooltip:{title:'Choc psychique',body:'La conscience est plafonnée à 10 % pendant le choc.',rows:[{label:'Durée restante',value:`${Math.ceil((health.psychicShockUntil416-health.tick)/6)} s`}]}});
   for(const missing of health.missing)if(!artificialPartCovering(health,missing.part))rows.push({partId:missing.part,part:BODY_PARTS[missing.part].label,description:'Partie perdue',bleeding:freshMissing(health,missing),tooltip:{title:'Partie perdue',body:'La partie et ses descendants ne contribuent plus aux capacités du corps.',rows:[{label:'Traitement',value:missing.tended?'Plaie soignée':freshMissing(health,missing)?'Plaie fraîche non soignée':'Plaie fermée'}]}});
   if(pawn.body?.consumedParts382)for(const m of pawn.body.consumedParts382)rows.push({partId:m.part,part:BODY_PARTS[m.part].label,description:'Partie consommée après le décès',bleeding:false,tooltip:healthPartTooltip(pawn,m.part)});
   for(const added of health.artificialParts??[]){const rule=ARTIFICIAL_PARTS[added.kind];rows.push({partId:added.part,part:BODY_PARTS[added.part].label,description:rule.label,bleeding:false,tooltip:{title:rule.label,body:'Cette partie a été remplacée par une prothèse. Sa fonction et les affections ou lésions présentes déterminent ses capacités.',rows:[{label:'Efficacité de la partie',value:percent(rule.efficiency)},{label:'Type',value:isProstheticItem273(added.kind)?'Prothèse industrielle':'Bois'}]}});}

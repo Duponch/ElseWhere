@@ -27,7 +27,7 @@ import {RwsLocalCoordinates,placeRwsFootprint,orientGeneratedImportBase} from '.
 import {importNaturalGeysers,admitImportedStructureOwner,importBuildingSnapshot,restoreImportedPowerState,importDeferredBuildingState} from './convert-building-state.ts';
 import {importPeople} from './convert-pawns.ts';
 import {importTransportPods410} from './import-transport-pods-410.ts';
-import {placeRwsMaterial,placeRwsPacked,importRwsFilth,importRwsEggBoxContents,importRwsCarried,importRwsGearExtras} from './convert-items.ts';
+import {placeRwsMaterial,placeRwsPacked,importRwsFilth,importRwsEggBoxContents,importRwsCarried,importRwsGearExtras,importUtilityCharges416} from './convert-items.ts';
 import {importMineableCondition,importPlantCondition,importPottedDaylily,importSnow,importDeepResources,importWeather,importThermalTemperatures} from './convert-environment.ts';
 import {importCoreHistory407} from './import-history-407.ts';
 import {importHistory} from './convert-history.ts';
@@ -528,6 +528,7 @@ export function placeGear(ctx:ImportContext,t:RwsThing,owner:MaterialPile['owner
  const state=pile.apparel??pile.weapon;
  if(state){if(quality)state.quality=quality;if(t.hp!==undefined){const max=state.hitPoints;state.hitPoints=Math.max(1,Math.min(max,Math.round(t.hp)));}}
  if(quantity>1)for(const horn of w.piles.slice(before)){if(horn.item!=='thrumbo-horn'||!horn.weapon)continue;horn.weapon.hitPoints=pile.weapon!.hitPoints;if(t.forbidden&&horn.owner.type==='ground')setMaterialForbidden256(horn,true);}
+ importUtilityCharges416(t,pile.item,pile.apparel);
  if(pile.item==='shield-belt'&&pile.apparel&&w.schemaVersion>=396){
   const atCore=ctx.save.ticksGame,resetTicks=Math.max(0,Math.min(SHIELD_BELT_396.resetTicks,Math.trunc(num(t.node,'ticksToReset')??0)));
   const energy=resetTicks?0:Math.fround(Math.max(0,Math.min(maxShieldEnergy396(pile.apparel.quality),num(t.node,'energy')??0)));

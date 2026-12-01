@@ -1,3 +1,4 @@
+import {isUtilityApparel416,isPackApparel416,UTILITY_APPAREL_416} from '../../sim/utility-apparel-content-416.ts';
 /** Cold import admission for real saved items. Unlike addMaterial (production,
  * which merges stacks and starts fresh clocks), preserve each source owner's
  * stack and condition independently, including ordinary inventory stacks. */
@@ -55,6 +56,13 @@ const pendingEggParents=new WeakMap<ImportContext,PendingEggParents[]>();
 /** Existing apparel supports a limited native tint palette. Preserve the
  * saved pigment only if the actual source active color fits that model.
  * A custom dye color or alpha is not a legal native palette entry. */
+export function importUtilityCharges416(t:RwsThing,item:unknown,apparel:MaterialPile['apparel']):void {
+ if(!apparel||!isUtilityApparel416(item))return;
+ const maximum=UTILITY_APPAREL_416[item].charges,remaining=num(t.node,'remainingCharges'),pack=isPackApparel416(item);
+ if(!pack)apparel.quality='normal';
+ if(remaining!==undefined&&Number.isInteger(remaining)&&remaining>=0&&remaining<=maximum&&(remaining>0||pack))apparel.charges416=remaining;
+}
+
 export function importRwsGearExtras(ctx:ImportContext,t:RwsThing,pile:MaterialPile):void {
  if(!pile.apparel||text(t.node,'colorActive')!=='True')return;
  if(ctx.w.schemaVersion>=383){

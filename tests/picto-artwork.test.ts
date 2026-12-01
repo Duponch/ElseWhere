@@ -11,6 +11,14 @@ describe('Adult hand pictogram catalogue',()=>{
   const missing=[...toolDefinitions.map(x=>x.id),...researchProjects.map(x=>x.id),...Object.keys(ITEM_DEFINITIONS).map(x=>'item-'+x),...PICTOGRAM_IDS].filter(id=>!pictoArtwork(id));
   expect(missing, missing.join(', ')).toEqual([]);
  });
+ it('ships exact hand-authored pictograms for utility apparel and its workpieces',()=>{
+  const ids=['smokepop-belt','item-firefoam-pack','item-smokepop-belt','item-psychic-shock-lance','item-psychic-insanity-lance','item-unfinished-firefoam-pack','item-unfinished-smokepop-belt'];
+  for(const id of ids){
+    const artwork=pictoSvg(id);
+    expect(artwork,id).toBeDefined();
+    expect(readFileSync(new URL('../public/assets/ui/elsewhere/pictograms-20261107/'+id+'.svg',import.meta.url),'utf8'),id).toBe(artwork+'\n');
+  }
+ });
  it('keeps useful variants distinguishable in monochrome',()=>{
   const ink=(id:string)=>pictoArtwork(id)!.strokes.map(s=>s.points);
   for(const pair of [['bed','double-bed'],['door','autodoor'],['heater','cooler'],['table','table-long'],['table','table-square'],['shelf','small-shelf'],['wind-turbine','wood-generator'],['faune','animaux'],['recherches','drug-lab'],['ground-scanner','orbital-beacon'],['item-steel-longsword','item-steel-spear'],['item-plasteel-knife','item-steel-longsword'],['item-survival-meal','item-simple-meal'],['item-nutrient-paste-meal','item-simple-meal'],['item-ambrosia','item-berries'],['item-novel','item-textbook'],['item-textbook','item-schematic']])expect(ink(pair[0]!)).not.toEqual(ink(pair[1]!));

@@ -136,9 +136,9 @@ const contracts:Record<string,{developerTest?:boolean;exact:Partial<Census>;mini
   minimum:{animals:60,structures:436,filth:2517,plants:27834,plantAge:27820,archives:1}
  },
  '6ea7c4dd0b78eabe97629909344b82f918b3ae10c9b0bba54c3b123a743c992a':{
-  // The source contains exactly one of each of the nine Make_Bionic* bills;
-  // they become additional locked test receipts, not research unlocks.
-  exact:{site:55885,core:12068,pawns:29,daylilies:1,penoxyStacks:[150,150,150],completedResearch:7,concreteOnSoftSand:206,developerFloors:0,developerBills:0,billsBeforeResearch:107,bionicBillsBeforeResearch:9,marineBillsBeforeResearch:2,mechs:1,casketHumans:6},
+  // The nine bionic bills and the two newly mapped Core machining bills
+  // (Firefoam / SmokepopBelt) each retain their real research lock.
+  exact:{site:55885,core:12068,pawns:29,daylilies:1,penoxyStacks:[150,150,150],completedResearch:7,concreteOnSoftSand:206,developerFloors:0,developerBills:0,billsBeforeResearch:109,bionicBillsBeforeResearch:9,marineBillsBeforeResearch:2,mechs:1,casketHumans:6},
   minimum:{structures:3295,plants:11,piles:1564,filth:3812,bills:131,workpieces:3,archives:13}
  }
 };

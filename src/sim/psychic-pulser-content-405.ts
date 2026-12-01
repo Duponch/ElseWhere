@@ -12,8 +12,11 @@ export const PULSER_DEFINITIONS_405=Object.fromEntries(PULSER_ITEMS_405.map(item
 }])) as Record<PsychicPulser405,{label:string;kind:'artifact';color:number;stackLimit:number;nutrition:number;maxIngest:number}>;
 
 /** The two represented Things keep their places alongside Core's two lances. */
-export function drawPulserStock405(draw:()=>number,min:number,max:number):PsychicPulser405[] {
-  const remaining:(PsychicPulser405|null)[]=[...PULSER_ITEMS_405,null,null],stock:PsychicPulser405[]=[];
+type PsychicLance416='psychic-shock-lance'|'psychic-insanity-lance';
+export function drawPulserStock405(draw:()=>number,min:number,max:number,version:number): (PsychicPulser405|PsychicLance416)[] {
+  const remaining:(PsychicPulser405|PsychicLance416|null)[]=[...PULSER_ITEMS_405,
+    version>=416?'psychic-shock-lance':null,version>=416?'psychic-insanity-lance':null];
+  const stock:(PsychicPulser405|PsychicLance416)[]=[];
   for(let count=min+Math.floor(draw()*(max-min+1));count>0&&remaining.length;count--){
     const [item]=remaining.splice(Math.floor(draw()*remaining.length),1);
     if(item)stock.push(item);

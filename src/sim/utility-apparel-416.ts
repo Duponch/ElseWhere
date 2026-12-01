@@ -1,0 +1,221 @@
+import {isColonist} from './affiliation.ts';
+import {blindSmokeOnLine402,saturateBlindSmoke402} from './blind-smoke-402.ts';
+import {captureBombCells} from './bomb-cells.ts';
+import {violentWorkRefusal} from './colonist-backgrounds.ts';
+import {findShotLine} from './combat-space.ts';
+import {captureWorldShotGrid} from './combat-world.ts';
+import {effectiveCore297} from './core-phase-297.ts';
+import {addFilth} from './filth.ts';
+import {applyFirefoamActor290} from './firefoam-actor-290.ts';
+import {extinguishFire} from './fire.ts';
+import {firePosition} from './fire-rules.ts';
+import {healthRandom,injurePawn,reconcilePawnHealth} from './health.ts';
+import {createMedicalRecord} from './injury-state.ts';
+import {HP_UNIT} from './injury-rules.ts';
+import {pileCell,refreshStock,reservedSourcesByPile} from './materials.ts';
+import {startPsychicBerserk416} from './mental-break.ts';
+import {cancelMelee} from './melee-state.ts';
+import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
+import {blockedCells,reachableCells,routeToBestCellByCostAndLength,workNeighbours} from './pathfinding.ts';
+import {pileById,splicePileEntries} from './pile-identity-directory.ts';
+import {wornPiles} from './pile-index.ts';
+import {clearQueuedOrders} from './player-orders.ts';
+import {psychicSensitivityWithFoil408} from './psychic-foil-408.ts';
+import {carrierOf} from './rescue-state.ts';
+import {cancelShooting} from './shooting-state.ts';
+import {LANCE_RANGE_416,LANCE_WARMUP_CORE_416,PACK_RADIUS_416,PACK_RELOAD_CORE_416,PSYCHIC_SHOCK_CORE_416,UTILITY_APPAREL_416,isPackApparel416,isUtilityApparel416,type UtilityApparel416} from './utility-apparel-content-416.ts';
+import {notifyHarmfulPsychicUse416} from './visitor-hostility-384.ts';
+import {planPawnDrops,releaseWork} from './work-release.ts';
+import type {NeedContext} from './needs.ts';
+import type {Cell,CommandResult,MaterialPile,Pawn,World} from './types.ts';
+
+export type UtilityApparelCommand416=
+  |{type:'utility-use';pawnId:number;itemId:number;targetId?:number}
+  |{type:'utility-reload';pawnId:number;itemId:number}
+  |{type:'utility-cancel';pawnId:number};
+export type UtilityApparelJob416=
+  |{kind:'lance';itemId:number;targetId:number;endCore:number}
+  |{kind:'reload';itemId:number;fuelId:number;contact:Cell;endCore?:number};
+
+const fail=(reason:string):CommandResult=>({ok:false,reason});
+const distanceSquared=(a:Cell,b:Cell)=>(a.x-b.x)**2+(a.z-b.z)**2;
+const capable=(p:Pawn)=>p.state!=='dead'&&p.state!=='downed'&&!p.medicalSleep&&!p.mental?.crisis&&
+  p.cryptosleepHeldAt271===undefined&&p.shipCryptosleepHeldAt277===undefined&&!p.prisoner;
+const worn=(w:World,p:Pawn,id:number)=>{
+  const pile=pileById(w,id);
+  return pile&&pile.apparel&&pile.owner.type==='apparel'&&pile.owner.pawnId===p.id&&isUtilityApparel416(pile.item)?pile:undefined;
+};
+
+export function stopUtilityApparel416(p:Pawn):void {
+  if(!p.utilityApparelJob416)return;
+  delete p.utilityApparelJob416;
+  p.path=[];
+  if(p.state==='working'||p.state==='moving')p.state='idle';
+}
+
+function spendCharge(w:World,pile:MaterialPile):void {
+  const a=markPileContentWrite379(pile.apparel!);
+  a.charges416!--;
+  if(a.charges416===0&&!isPackApparel416(pile.item)){
+    splicePileEntries(w.piles,w.piles.indexOf(pile),1);
+    refreshStock(w);
+  }
+}
+
+function burst(w:World,p:Pawn,pile:MaterialPile):void {
+  const center=p,grid=captureWorldShotGrid(w,{minX:p.x-5,minZ:p.z-5,maxX:p.x+5,maxZ:p.z+5});
+  const primary=captureBombCells(w,center,PACK_RADIUS_416,true);
+  const exposed=primary.filter(i=>!grid.blocksSight(i%w.width,Math.floor(i/w.width)));
+  if(pile.item==='smokepop-belt'){
+    for(const i of exposed)saturateBlindSmoke402(w,i);
+  }else{
+    const affected=new Set(primary);
+    for(const i of exposed){
+      const x=i%w.width,z=Math.floor(i/w.width);
+      addFilth(w,{x,z},'firefoam',3);
+      for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
+        const nx=x+dx,nz=z+dz;
+        if(nx>=0&&nx<w.width&&nz>=0&&nz<w.height)affected.add(nz*w.width+nx);
+      }
+    }
+    const hit=(c:Cell)=>affected.has(c.z*w.width+c.x);
+    for(const fire of [...w.fires?.items??[]]){
+      const c=firePosition(w,fire);
+      if(c&&hit(c))extinguishFire(w,fire.id,999999);
+    }
+    for(const target of w.pawns)if(hit(target))applyFirefoamActor290(w,`pawn:${target.id}`);
+    for(const target of w.wildlife?.animals??[])if(hit(target))applyFirefoamActor290(w,`animal:${target.id}`);
+    for(const target of w.mechanoids??[])if(hit(target))applyFirefoamActor290(w,`mech:${target.id}`);
+  }
+  spendCharge(w,pile);
+}
+
+function lanceTarget(w:World,p:Pawn,id:number):Pawn|undefined {
+  const target=w.pawns.find(candidate=>candidate.id===id);
+  if(!target||target===p||target.state==='dead'||target.state==='downed'||target.cryptosleepHeldAt271!==undefined||
+    target.shipCryptosleepHeldAt277!==undefined||carrierOf(w,target.id)||distanceSquared(p,target)>LANCE_RANGE_416**2||
+    psychicSensitivityWithFoil408(target,w.schemaVersion,wornPiles(w,target.id))<=0||
+    blindSmokeOnLine402(w,p,target))return;
+  const grid=captureWorldShotGrid(w,{minX:Math.min(p.x,target.x)-2,minZ:Math.min(p.z,target.z)-2,maxX:Math.max(p.x,target.x)+2,maxZ:Math.max(p.z,target.z)+2});
+  return findShotLine(grid,p,{cell:target,leans:true},LANCE_RANGE_416).ok?target:undefined;
+}
+
+function applyLance(w:World,pile:MaterialPile,target:Pawn):void {
+  if(pile.item==='psychic-insanity-lance')startPsychicBerserk416(w,target);
+  else{
+    const health=target.health??=createMedicalRecord(w.tick);
+    health.psychicShockUntil416=health.tick+PSYCHIC_SHOCK_CORE_416/10;
+    reconcilePawnHealth(w,target);
+  }
+  if(target.state!=='dead'&&healthRandom(w)<.3)injurePawn(w,target,'brain','burn',HP_UNIT*(1+Math.floor(healthRandom(w)*5)));
+  notifyHarmfulPsychicUse416(w,target);
+  spendCharge(w,pile);
+}
+
+function reloadFuel(w:World,p:Pawn,id:number,quantity:number,reserved=reservedSourcesByPile(w,p.id)):MaterialPile|undefined {
+  const pile=pileById(w,id);
+  if(!pile||pile.item!=='chemfuel'||pile.forbidden||pile.owner.type!=='ground'&&
+    (!(pile.owner.type==='inventory'||pile.owner.type==='pawn')||pile.owner.pawnId!==p.id))return;
+  return pile.quantity-(reserved.get(id)??0)>=quantity?pile:undefined;
+}
+
+function reserveReload(w:World,p:Pawn,pile:MaterialPile,item:Extract<UtilityApparel416,'firefoam-pack'|'smokepop-belt'>):UtilityApparelJob416|undefined {
+  const quantity=UTILITY_APPAREL_416[item].chemfuel,grid=blockedCells(w),reserved=reservedSourcesByPile(w,p.id);
+  const candidates=w.piles.filter(stack=>stack.item==='chemfuel'&&reloadFuel(w,p,stack.id,quantity,reserved))
+    .map(stack=>({stack,cell:pileCell(w,stack)})).filter((entry):entry is {stack:MaterialPile;cell:Cell}=>!!entry.cell);
+  candidates.sort((a,b)=>distanceSquared(p,a.cell)-distanceSquared(p,b.cell)||a.stack.id-b.stack.id);
+  for(const {stack,cell} of candidates){
+    if(w.pawns.some(other=>other!==p&&other.utilityApparelJob416?.kind==='reload'&&other.utilityApparelJob416.fuelId===stack.id))continue;
+    const goals=[cell,...workNeighbours(cell)].filter(c=>c.x>=0&&c.z>=0&&c.x<w.width&&c.z<w.height&&!grid[c.z*w.width+c.x]);
+    const route=routeToBestCellByCostAndLength(w,goals,reachableCells(w,p,grid,new Set(),new Set(goals.map(c=>c.z*w.width+c.x))));
+    if(route)return {kind:'reload',itemId:pile.id,fuelId:stack.id,contact:route.at(-1)??{x:p.x,z:p.z}};
+  }
+}
+
+export function applyUtilityApparel416(w:World,c:UtilityApparelCommand416):CommandResult {
+  const p=w.pawns.find(pawn=>pawn.id===c.pawnId);
+  if(w.schemaVersion<416||!p||!isColonist(p))return fail('Colon indisponible.');
+  if(c.type==='utility-cancel'){stopUtilityApparel416(p);return {ok:true};}
+  if(!capable(p)||carrierOf(w,p.id))return fail('Ce colon ne peut pas employer son équipement.');
+  const pile=worn(w,p,c.itemId);
+  if(!pile)return fail('Le colon ne porte plus cet équipement.');
+  const item=pile.item as UtilityApparel416,charges=pile.apparel!.charges416!;
+  if(c.type==='utility-use'&&isPackApparel416(item)){
+    if(!charges||item==='smokepop-belt'&&!p.draft)return fail('La charge ou la mobilisation manque.');
+    burst(w,p,pile);return {ok:true};
+  }
+  let task:UtilityApparelJob416|undefined;
+  if(c.type==='utility-reload'){
+    if(!isPackApparel416(item)||charges>=UTILITY_APPAREL_416[item].charges)return fail('Cet équipement ne se recharge pas ou est plein.');
+    task=reserveReload(w,p,pile,item);
+    if(!task)return fail('Pas assez de chimiocarburant accessible.');
+  }else{
+    if(!p.draft||!charges||violentWorkRefusal(p)||!Number.isSafeInteger(c.targetId)||!lanceTarget(w,p,c.targetId!))return fail('Cible psychique hors de portée, cachée ou immunisée.');
+    task={kind:'lance',itemId:pile.id,targetId:c.targetId!,endCore:effectiveCore297(w)+LANCE_WARMUP_CORE_416};
+  }
+  const drops=planPawnDrops(w,new Set([p.id]));
+  if(!drops||!releaseWork(w,p,drops))return fail('Le colon ne peut pas libérer son activité.');
+  clearQueuedOrders(w,p);cancelShooting(p);cancelMelee(p);
+  if(p.draft){p.draft.target=null;p.draft.queue=[];p.draft.lastActiveTick=w.tick;}
+  p.path=[];p.utilityApparelJob416=task;p.state=task.kind==='reload'?'moving':'working';
+  return {ok:true};
+}
+
+export function processUtilityApparel416(w:World,p:Pawn,context:NeedContext):boolean {
+  const task=p.utilityApparelJob416;
+  if(!task)return false;
+  const pile=worn(w,p,task.itemId);
+  if(!pile||!capable(p)){stopUtilityApparel416(p);return false;}
+  const item=pile.item as UtilityApparel416,core=effectiveCore297(w);
+  if(task.kind==='reload'){
+    if(!isPackApparel416(item)){stopUtilityApparel416(p);return false;}
+    const facts=UTILITY_APPAREL_416[item],fuel=reloadFuel(w,p,task.fuelId,facts.chemfuel),cell=fuel&&pileCell(w,fuel);
+    if(!fuel||!cell||distanceSquared(cell,task.contact)>1||pile.apparel!.charges416===facts.charges){
+      stopUtilityApparel416(p);return false;
+    }
+    if(distanceSquared(p,cell)>1){delete task.endCore;context.move(task.contact,true);return true;}
+    task.endCore??=core+PACK_RELOAD_CORE_416;
+    if(core>=task.endCore){
+      markPileContentWrite379(fuel).quantity-=facts.chemfuel;
+      if(!fuel.quantity)splicePileEntries(w.piles,w.piles.indexOf(fuel),1);
+      markPileContentWrite379(pile.apparel!).charges416=facts.charges;
+      refreshStock(w);stopUtilityApparel416(p);return true;
+    }
+  }else{
+    if(!p.draft||!pile.apparel!.charges416){stopUtilityApparel416(p);return false;}
+    if(core>=task.endCore){
+      const target=lanceTarget(w,p,task.targetId);
+      if(target)applyLance(w,pile,target);
+      stopUtilityApparel416(p);return true;
+    }
+  }
+  if(p.draft)p.draft.lastActiveTick=w.tick;
+  p.state='working';
+  return true;
+}
+
+export function validUtilityApparelJobs416(w:World,version:number):boolean {
+  const fuelIds=new Set<number>(),core=w.tick*10;
+  for(const p of w.pawns){
+    if(!Object.hasOwn(p,'utilityApparelJob416'))continue;
+    const task=p.utilityApparelJob416;
+    if(version<416||!task||!isColonist(p)||!capable(p)||!Number.isSafeInteger(task.itemId)||
+      p.state!=='moving'&&p.state!=='working'||p.orders.active!==null||p.orders.queue.length||
+      p.draft&&(p.draft.target!==null||p.draft.queue.length)||p.shooting||p.melee)return false;
+    const item=worn(w,p,task.itemId);
+    if(!item||!isUtilityApparel416(item.item))return false;
+    const end=task.endCore;
+    if(task.kind==='reload'){
+      const fuel=pileById(w,task.fuelId),c=task.contact;
+      if(!isPackApparel416(item.item)||!Number.isSafeInteger(task.fuelId)||fuelIds.has(task.fuelId)||
+        !fuel||fuel.item!=='chemfuel'||fuel.owner.type!=='ground'&&(!(fuel.owner.type==='pawn'||fuel.owner.type==='inventory')||fuel.owner.pawnId!==p.id)||
+        !c||Object.keys(c).length!==2||!Number.isInteger(c.x)||!Number.isInteger(c.z)||c.x<0||c.z<0||c.x>=w.width||c.z>=w.height||
+        end!==undefined&&(!Number.isSafeInteger(end)||end<=core||end>core+PACK_RELOAD_CORE_416)||
+        Object.keys(task).some(k=>!['kind','itemId','fuelId','contact','endCore'].includes(k)))return false;
+      fuelIds.add(task.fuelId);
+    }else if(task.kind!=='lance'||isPackApparel416(item.item)||!p.draft||!Number.isSafeInteger(task.targetId)||
+      task.targetId===p.id||task.targetId<=0||task.targetId>=w.nextId||typeof end!=='number'||!Number.isSafeInteger(end)||
+      end<=core||end>core+LANCE_WARMUP_CORE_416||Object.keys(task).length!==4)return false;
+  }
+  return true;
+}

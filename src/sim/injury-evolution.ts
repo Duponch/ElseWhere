@@ -52,6 +52,7 @@ export function advanceMedical(record:MedicalRecord,ticks:number,context:Medical
   // All local medical periods divide60. Moving the hash phase retains their
   // civil cadence while conditions/deadlines keep the active clinical clock.
   if(offset)context={...context,phase:((context.phase-offset)%HEAL_INTERVAL+HEAL_INTERVAL)%HEAL_INTERVAL};
+  if(record.psychicShockUntil416!==undefined&&record.tick+ticks>=record.psychicShockUntil416)delete record.psychicShockUntil416;
   const activeDrugs=hasActiveCoreDrugs395(record.drugs395);
   if((record.alcohol||activeDrugs)&&(!context.alcoholOwner||!Number.isSafeInteger(context.alcoholOwner.id)||context.alcoholOwner.id<1||typeof context.alcoholOwner.spawned!=='boolean'||typeof context.alcoholOwner.awake!=='boolean'))throw Error('Alcohol clinical interval requires its actual original owner');
   if((record.toxicBuildup||context.toxicFallout294)&&(!context.toxicOwner||!Number.isSafeInteger(context.toxicOwner.id)||context.toxicOwner.id<1||typeof context.toxicOwner.spawned!=='boolean'||typeof context.toxicOwner.awake!=='boolean'))throw Error('Toxic clinical interval requires its actual original owner');
