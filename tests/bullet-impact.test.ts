@@ -1,5 +1,4 @@
-import {withoutFodderDefaults} from './scenarios/legacy-skills';
-import { withoutShootingSkills,withMigratedShootingSkills } from './scenarios/legacy-skills';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 import { expect,test } from 'vitest';
 import { BODY_COVERAGE,BODY_INDEX,BODY_PARTS,HUMAN_BODY,type BodyPartId } from '../src/sim/body-definition';
 import { resolveUnarmoredBullet,selectBulletPart } from '../src/sim/bullet-impact';
@@ -10,7 +9,8 @@ import { validateMedicalRecord } from '../src/sim/injury-validation';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization';
 import { stepWorld } from '../src/sim/engine';
 import { healthRandom } from '../src/sim/health';
-import { SCHEMA_VERSION } from '../src/sim/types';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
+import {createDeteriorationState} from '../src/sim/deterioration-content.ts';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
 import { medicalCamp,medicalCarrier } from './scenarios/health';
 import { careCamp } from './scenarios/care';
@@ -85,7 +85,7 @@ test('world impact, snapshot and physical care preserve the new lesions through 
   const w=careCamp(),patient=w.pawns[1]!,doctor=w.pawns[0]!;delete patient.health;
   damageUnarmoredPawnWithBullet(w,patient,{part:'left-lung',damage:4});
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
-  const snap=decoder.adopt(structuredClone(encoder.encode(w,0,0)));expect(snap.status).toBe('applied');if(snap.status==='applied')expect(snap.world).toEqual(w);
+  const snap=decoder.adopt(structuredClone(encoder.encode(w,0,0)));expect(snap.status).toBe('applied');if(snap.status==='applied')expect(snap.world).toEqual(campaignPresentation(w));
   const clone=deserializeWorld(serializeWorld(w));let tending=false,travelling=false;
   for(let i=0;i<1200&&patient.health!.injuries.some(h=>h.tended===undefined);i++) {
     stepWorld(w);stepWorld(clone);tending||=doctor.tend?.phase==='tend';travelling||=doctor.tend?.phase==='approach';
@@ -93,18 +93,30 @@ test('world impact, snapshot and physical care preserve the new lesions through 
   }
   expect(travelling&&tending).toBe(true);expect(patient.health!.injuries).toHaveLength(2);expect(patient.health!.injuries.every(h=>h.kind==='gunshot'&&h.tended!==undefined)).toBe(true);
   expect(doctor.skills.medicine.xp).toBeGreaterThan(0);expect(medicalBleed(patient.health!)).toBe(0);expect(clone).toEqual(w);expect(validateWorld(w)).toEqual([]);
-  const post=decoder.adopt(structuredClone(encoder.encode(w,1,0)));expect(post.status).toBe('applied');if(post.status==='applied')expect(post.world).toEqual(w);
+  const post=decoder.adopt(structuredClone(encoder.encode(w,1,0)));expect(post.status).toBe('applied');if(post.status==='applied')expect(post.world).toEqual(campaignPresentation(w));
 });
 
-test('V53 migration is strict and injury-free; incapacity preserves captured movement and cargo at the impact tick',()=>{
-  const old=medicalCamp();(old as {schemaVersion:number}).schemaVersion=53;withoutShootingSkills(old);
-  expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedShootingSkills({...old,schemaVersion:SCHEMA_VERSION}));
-  const w=medicalCarrier(),p=w.pawns[0]!,motion=structuredClone(p.motion),cargo=w.piles.filter(s=>s.owner.type==='pawn'&&s.owner.pawnId===p.id).map(s=>({id:s.id,quantity:s.quantity,item:s.item}));
+test('V53 migration is strict and injury-free; incapacity stops the committed edge and preserves blocked cargo',()=>{
+  // Original V53 engine at 66b3279a, before the gunshot record.
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-gunshot-53.json.gz',import.meta.url));
+  const old=JSON.parse(legacy),migrated=deserializeWorld(legacy);
+  expect(old.schemaVersion).toBe(53);expect(migrated).toEqual(numberOnlyWorld(old));
+  expect(migrated.pawns.every(p=>!p.health?.injuries.some(i=>i.kind==='gunshot'))).toBe(true);
+  const w=medicalCarrier(),p=w.pawns[0]!;
+  w.deterioration=createDeteriorationState(w.seed,w.tick);
+  for(let i=0;i<8&&(p.motion?.end??0)<=w.tick;i++)stepWorld(w);
+  expect(p.motion?.end).toBeGreaterThan(w.tick);
+  const motion=structuredClone(p.motion),cargo=w.piles.filter(s=>s.owner.type==='pawn'&&s.owner.pawnId===p.id).map(s=>({id:s.id,quantity:s.quantity,item:s.item}));
+  expect(cargo).toHaveLength(1);
   damageUnarmoredPawnWithBullet(w,p,{part:'left-leg',damage:100});damageUnarmoredPawnWithBullet(w,p,{part:'right-leg',damage:100});
-  expect(p.state).toBe('downed');expect(p.motion).toEqual(motion);expect(p.path).toEqual([]);expect(p.jobId).toBeNull();
-  expect(w.piles.filter(s=>s.owner.type==='pawn'&&s.owner.pawnId===p.id).map(s=>({id:s.id,quantity:s.quantity,item:s.item}))).toEqual(cargo);expect(validateWorld(w)).toEqual([]);
+  // The Core pather abandons the unfinished step at the pawn's actual cell.
+  expect(p.state).toBe('downed');expect(p.motion).toBeUndefined();
+  expect({x:p.x,z:p.z}).toEqual(motion!.from);expect(p.path).toEqual([]);expect(p.jobId).toBeNull();
+  expect(w.piles.filter(s=>s.owner.type==='pawn'&&s.owner.pawnId===p.id).map(s=>({id:s.id,quantity:s.quantity,item:s.item}))).toEqual(cargo);
+  const errors=validateWorld(w);expect(errors,errors.join(' ')).toEqual([]);
   const copy=deserializeWorld(serializeWorld(w));stepWorld(w,40);stepWorld(copy,40);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);
-  const smuggled=withoutFodderDefaults(medicalCamp());damageUnarmoredPawnWithBullet(smuggled,smuggled.pawns[0]!,{part:'torso',damage:2});(smuggled as {schemaVersion:number}).schemaVersion=53;
+  damageUnarmoredPawnWithBullet(migrated,migrated.pawns[0]!,{part:'torso',damage:2});
+  const smuggled=structuredClone(old);smuggled.pawns[0].health=migrated.pawns[0]!.health;
   expect(()=>deserializeWorld(JSON.stringify(smuggled))).toThrow(/Invalid version 53/);
   const malformed=structuredClone(old);malformed.pawns[0]!.hunger=NaN;expect(()=>deserializeWorld(JSON.stringify(malformed))).toThrow(/Invalid version 53/);
   const failure=medicalCamp(),target=failure.pawns[0]!;target.health=createMedicalRecord(failure.tick);target.health.nextInjuryId=Number.MAX_SAFE_INTEGER;
