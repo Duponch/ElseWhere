@@ -14,11 +14,14 @@ import {registerWorldProjectile} from '../src/sim/projectile-system.ts';
 import {rangedWeaponProfile} from '../src/sim/ranged-statistics.ts';
 import {validShootingShape} from '../src/sim/shooting-save.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import {SCHEMA_VERSION,type MaterialPile,type World} from '../src/sim/types.ts';
+import {advanceWorldCore297} from '../src/sim/engine.ts';
+import {effectiveCore297} from '../src/sim/core-phase-297.ts';
+import type {MaterialPile,World} from '../src/sim/types.ts';
 import type {Mechanoid} from '../src/sim/mechanoid-state.ts';
 import {validateWildlife} from '../src/sim/wildlife-save.ts';
 import {animalCombatCamp} from './scenarios/animal-combat.ts';
 import {medicalCamp} from './scenarios/health.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
 function camp(){const w=medicalCamp();delete w.pawns[0]!.health;return w;}
 function weapon(w:World):MaterialPile {
@@ -38,11 +41,13 @@ function wave(w:World):MiniTurretBombWave {
 }
 
 test('schema207 migrates neutrally; an obtained EMP weapon requires208 but no fabrication research',()=>{
-  const old=historicalCustomFoodPolicies(camp());old.schemaVersion=207 as World['schemaVersion'];
-  expect(deserializeWorld(JSON.stringify(old))).toEqual({...old,schemaVersion:SCHEMA_VERSION});
+  // Original V207 at 712163fd, before EMP weapon state.
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-emp-207.json.gz',import.meta.url));
+  const old=JSON.parse(legacy);
+  expect(old.schemaVersion).toBe(207);expect(deserializeWorld(legacy)).toEqual(numberOnlyWorld(old));
   const w=historicalCustomFoodPolicies(camp()),pile=weapon(w);expect(validWeaponShape(pile as never,208)).toBe(true);expect(validWeaponShape(pile as never,207)).toBe(false);
   expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
-  w.schemaVersion=207 as World['schemaVersion'];expect(()=>deserializeWorld(JSON.stringify(w))).toThrow('Invalid version 207 save');
+  old.piles.push({...pile,id:old.nextId++});expect(()=>deserializeWorld(JSON.stringify(old))).toThrow('Invalid version 207 save');
 });
 
 test('the unfinished EMP recipe has its own prospective boundary and exact ingredient totals',()=>{
@@ -90,14 +95,14 @@ test('EMP geometry is bounded and malformed neighboring entries return errors wi
 });
 
 test('a retained live projectile must match EMP quality, owner, impact clock and cell exactly',()=>{
-  const w=camp(),core=w.tick*10,pawn=w.pawns[0]!;
+  const w=camp(),core=w.tick*10+10,pawn=w.pawns[0]!;
+  while(effectiveCore297(w)<core-1)advanceWorldCore297(w);
   const p=registerWorldProjectile(w,createBulletFlight({origin:{x:5.5,z:5.5},destination:{x:5.7,z:5.5},launcherKey:`pawn:${pawn.id}`,
     equipmentKey:null,intendedKey:null,usedKey:null,flags:7,preventFriendlyFire:false,speedPerCoreTick:.4}),
     'normal',{friendlyPawnIds:[pawn.id],friendlyFireFactor:.4},w.rng,core-1,'emp-launcher');
-  p.flight.completed=true;p.flight.remainingCoreTicks=0;p.advancedAtCore=core;
-  p.arrival={kind:'impact',targetKey:null,point:{x:5.7,z:5.5},coreTick:1,effect:'ground'};
-  w.bombWaves=[{id:w.nextId++,sourceId:p.id,instigatorKey:`pawn:${pawn.id}`,center:{x:5,z:5},startedAtCore:core,advancedAtCore:core,
-    cells:[5*w.width+5],nextCell:0,damagedThingKeys:[],emp:{quality:'normal'}}];
+  expect(advanceWorldCore297(w).core).toBe(core);
+  expect(p.arrival).toMatchObject({kind:'impact',effect:'ground'});
+  expect(w.bombWaves?.[0]).toMatchObject({sourceId:p.id,startedAtCore:core,nextCell:0});
   const errors:string[]=[];validateBombWaves(w,errors,new Set([...w.pawns.map(p=>p.id),p.id]));expect(errors).toEqual([]);
   for(const mutate of [
     (v:World)=>{v.bombWaves![0]!.emp!.quality='legendary';},
@@ -140,7 +145,7 @@ test('EMP recovery pauses belong only to mechanical208 strikes with an exact bou
   const animals=animalCombatCamp(),a=animals.wildlife!.animals[0]!;
   a.strike={targetId:animals.pawns[0]!.id,atCore:animals.tick*10,untilCore:animals.tick*10+120,tool:'teeth',outcome:'miss',
     empPause:{ticks:0,lastAtCore:animals.tick*10}} as typeof a.strike;
-  expect(validateWildlife(animals,208,new Set())).toContain('Invalid animal melee recovery.');
+  expect(validateWildlife(animals,animals.schemaVersion,new Set())).toContain('Invalid animal melee recovery.');
 });
 
 test('device disabling permits refreshed duration but rejects stale, unsupported and future owners',()=>{
