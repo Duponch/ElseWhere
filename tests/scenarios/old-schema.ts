@@ -286,7 +286,8 @@ export function stripFutureContent(value:unknown,version:number):void {
 /** Bytes emitted by a released historical engine. Leave the received fields
  * intact so the real historical validator and migration see the same input. */
 export function readHistoricalSave(file:URL):string {
-  return gunzipSync(readFileSync(file)).toString('utf8');
+  const contents=readFileSync(file);
+  return (file.pathname.endsWith('.gz')?gunzipSync(contents):contents).toString('utf8');
 }
 
 /** The reference for a number-only migration step from `version`: the same
