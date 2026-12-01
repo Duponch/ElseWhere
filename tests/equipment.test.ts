@@ -1,5 +1,4 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutShootingSkills,withMigratedShootingSkills } from './scenarios/legacy-skills';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 import { SCHEMA_VERSION } from '../src/sim/types';
 import { expect,test } from 'vitest';
 import { equipmentCamp } from './scenarios/equipment';
@@ -10,6 +9,7 @@ import { equippedWeapon } from '../src/sim/equipment-rules';
 import { addMaterial,reservedSource } from '../src/sim/materials';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import type { World,Pawn } from '../src/sim/types';
 
 function valid(w:World){expect(validateWorld(w),JSON.stringify({tick:w.tick,errors:validateWorld(w),p:w.pawns.map(p=>({id:p.id,state:p.state,task:p.equipmentTask}))})).toEqual([]);}
@@ -21,19 +21,29 @@ function equip(w:World,p=w.pawns[0]!){expect(order(w,p).ok).toBe(true);until(w,(
 test('equipment moves to contact, atomically swaps unique weapons and keeps queued work and cargo separate',()=>{
   const w=equipmentCamp(),p=w.pawns[0]!,q=w.pawns[1]!,gun=w.piles[0]!;gun.weapon={quality:'excellent',hitPoints:37};
   const next=w.nextId,rng=w.rng;
-  expect(order(w).ok).toBe(true);expect(reservedSource(w,gun.id)).toBe(1);expect(order(w,q).ok).toBe(false);expect(gun.owner.type).toBe('ground');valid(w);replay(w,3);
-  expect(gun.owner.type).toBe('ground');until(w,()=>!!equippedWeapon(w,p));expect(Math.max(Math.abs(p.x-12),Math.abs(p.z-5))).toBeLessThanOrEqual(1);
-  expect(w.nextId).toBe(next);expect(w.rng).toBe(rng);expect(gun.weapon).toEqual({quality:'excellent',hitPoints:37});
+  expect(order(w).ok).toBe(true);expect(reservedSource(w,gun.id)).toBe(1);expect(order(w,q).ok).toBe(false);expect(w.rng).toBe(rng);
+  expect(gun.owner.type).toBe('ground');valid(w);replay(w,3);
+  let rngBeforeContact=w.rng;
+  expect(gun.owner.type).toBe('ground');
+  until(w,()=>{
+    if(equippedWeapon(w,p))return true;
+    rngBeforeContact=w.rng;
+    return false;
+  });
+  expect(Math.max(Math.abs(p.x-12),Math.abs(p.z-5))).toBeLessThanOrEqual(1);
+  expect(w.nextId).toBe(next);expect(w.rng).toBe(rngBeforeContact);expect(gun.weapon).toEqual({quality:'excellent',hitPoints:37});
   addMaterial(w,'weapon',1,{type:'ground',x:20,z:8},'revolver');const second=w.piles.at(-1)!;
   w.resources.push({id:w.nextId++,kind:'tree',x:22,z:8,amount:10});p.priorities.gather=1;
   expect(applyCommand(w,{type:'designate',kind:'chop',x:22,z:8}).ok).toBe(true);const job=w.jobs.at(-1)!;
   expect(order(w,p,second.id).ok).toBe(true);expect(equippedWeapon(w,p)?.id).toBe(gun.id);
   expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:job.id,queue:true}).ok).toBe(true);replay(w,3);
   until(w,()=>equippedWeapon(w,p)?.id===second.id);expect(gun.owner.type).toBe('ground');expect(gun.weapon).toEqual({quality:'excellent',hitPoints:37});
-  expect(p.orders.queue.includes(job.id)||p.jobId===job.id).toBe(true);valid(w);replay(w,4);
+  expect(p.orders.queue.includes(job.id)||p.jobId===job.id||
+    p.orderedQueue378?.some(order=>order.type==='order-job'&&order.jobId===job.id)).toBe(true);valid(w);replay(w,4);
   p.priorities.haul=1;expect(applyCommand(w,{type:'stockpile',enabled:true,x:24,z:12,filters:{wood:false,food:false,weapon:true}}).ok).toBe(true);
   expect(applyCommand(w,{type:'order-haul',pawnId:p.id,target:{type:'pile',pileId:gun.id},queue:true}).ok).toBe(true);
-  expect(order(w,p,gun.id).ok).toBe(true);expect(p.orders.queue).toHaveLength(0);until(w,()=>equippedWeapon(w,p)?.id===gun.id);valid(w);
+  expect(order(w,p,gun.id).ok).toBe(true);expect(p.orders.queue).toHaveLength(0);
+  expect(p.orderedQueue378).toBeUndefined();until(w,()=>equippedWeapon(w,p)?.id===gun.id);valid(w);
 });
 
 test('drop has a saved delay, cancellation never duplicates, permission and shared haul reservations revalidate',()=>{
@@ -65,17 +75,20 @@ test('incapacity drops and remembers the primary, bed retains it, saturated grou
 });
 
 test('schema 52 strictly separates ownership, metadata, old saves and snapshot continuation',()=>{
-  const w=equipmentCamp();valid(w);const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();expect(decoder.adopt(encoder.encode(w,0,1))).toMatchObject({status:'applied',world:w});
-  equip(w);expect(decoder.adopt(encoder.encode(w,0,1))).toMatchObject({status:'applied',world:w});replay(w,3);
+  const w=equipmentCamp();valid(w);const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();expect(decoder.adopt(encoder.encode(w,0,1))).toMatchObject({status:'applied',world:campaignPresentation(w)});
+  equip(w);expect(decoder.adopt(encoder.encode(w,0,1))).toMatchObject({status:'applied',world:campaignPresentation(w)});replay(w,3);
   const invalid=(mutate:(a:World)=>void)=>{const a=structuredClone(w);mutate(a);expect(()=>deserializeWorld(JSON.stringify(a))).toThrow();};
   invalid(a=>{a.piles[0]!.weapon!.quality='invalid' as any;});invalid(a=>{a.piles[0]!.weapon!.hitPoints=101;});invalid(a=>{a.piles[0]!.quantity=2;});
   invalid(a=>{a.piles.push({...structuredClone(a.piles[0]!),id:a.nextId++});});invalid(a=>{a.pawns[0]!.equipmentTask={itemId:a.piles[0]!.id,action:'drop',progress:3};});
   invalid(a=>{a.piles[0]!.owner={type:'equipment',pawnId:999999};});invalid(a=>{(a as any).schemaVersion=51;});
   invalid(a=>{expect(applyCommand(a,{type:'designate',kind:'wall',x:20,z:20}).ok).toBe(true);a.piles[0]!.owner={type:'job',jobId:a.jobs.at(-1)!.id};});
-  const old=equipmentCamp();old.piles=[];
-  // Omit only the future default permission before claiming the old equipment schema.
-  for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='pemmican');
-  ((old as any).schemaVersion=51,withoutResearch(old));withoutShootingSkills(old);expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedShootingSkills({...old,schemaVersion:SCHEMA_VERSION}));
+  // Original V51 engine from eb3c77c6, before shooting skills and equipment.
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-equipment-51.json.gz',import.meta.url));
+  const old=JSON.parse(legacy);
+  expect(old.schemaVersion).toBe(51);
+  const migrated=deserializeWorld(legacy);
+  expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(migrated).toEqual(numberOnlyWorld(old));
   (old.pawns[0] as any).equipmentDropPending=true;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 51/);
 });
 

@@ -7,6 +7,7 @@ import { BATTERY_ENERGY_SCALE,batteryQuanta } from '../src/sim/power-battery.ts'
 import { newBuildingFuel,burnFuel } from '../src/sim/fuel.ts';
 import { advanceTurretOwner,turretOperational } from '../src/sim/mini-turret.ts';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization.ts';
+import {stepWorld} from '../src/sim/engine.ts';
 import { BATTERIES_RESEARCH_COST } from '../src/sim/research.ts';
 import { miningCamp } from './scenarios/mining.ts';
 import { miniTurretCamp,campTurret,miniTurretQueries } from './scenarios/mini-turret-v212.ts';
@@ -23,7 +24,7 @@ function building(w:World,kind:StructureKind,x:number,z:number):Structure {
   if(kind==='wind-turbine')s.wind={autoCut:false,updateCounter:0,cachedWatts:1000};
   w.structures.push(s);return s;
 }
-function ticks(w:World,n:number):void {for(let i=0;i<n;i++){w.tick++;advancePower(w);advanceEmp(w);}}
+function ticks(w:World,n:number):void {stepWorld(w,n);}
 
 test.each(['wood-generator','solar-generator','wind-turbine'] as const)('%s output is zero only during EMP while switch, connection and fuel are retained',kind=>{
   const w=camp(),s=building(w,kind,10,10),power=structuredClone(s.power),core=w.tick*10;

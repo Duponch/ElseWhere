@@ -1,4 +1,6 @@
 import {LEGACY_TRAIT_IDS} from '../../src/sim/traits.ts';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {isCoreBackstoryId370} from '../../src/sim/core-backstories-370.ts';
 import {isTextileApparelItem308,isTextileMaterial308} from '../../src/sim/textile-apparel-308.ts';
 import {isGarmentItem312,isHatItem353} from '../../src/sim/apparel-definitions.ts';
@@ -9,7 +11,7 @@ import {unavailableEcologyItem} from '../../src/sim/cave-products-256.ts';
 import {createDefaultApparelPolicyRegistry} from '../../src/sim/apparel-policy.ts';
 import {initialFoodPolicies} from '../../src/sim/food-policy.ts';
 import {deserializeWorld,serializeWorld} from '../../src/sim/serialization.ts';
-import type {World} from '../../src/sim/types.ts';
+import {SCHEMA_VERSION,type World} from '../../src/sim/types.ts';
 const FIRST_DAYS_KINDS_343=['slept-in-cold','slept-in-heat','slept-outside','slept-on-ground','soaking-wet','darkness'];
 const TRAIT_LINK_IDS_362:readonly string[]=['undergrounder','tortured-artist','wimp'];
 const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bonded-animal-died','bonded-animal-lost'];
@@ -307,7 +309,14 @@ export function stripFutureContent(value:unknown,version:number):void {
   // Schema 349: the lessons' record of a tutorial game.
   if(version<349&&value&&typeof value==='object'&&!Array.isArray(value)){const tutorial=((value as Record<string,{tutorial347?:Record<string,unknown>}>).gameProfile)?.tutorial347;if(tutorial)delete tutorial.lessons349;}
   // The same domain walk includes future local services and catalogue defaults.
-  if(version<413)strip(value,version);
+  if(version<SCHEMA_VERSION)strip(value,version);
+}
+
+/** Bytes emitted by a released historical engine. Leave the received fields
+ * intact so the real historical validator and migration see the same input. */
+export function readHistoricalSave(file:URL):string {
+  const contents=readFileSync(file);
+  return (file.pathname.endsWith('.gz')?gunzipSync(contents):contents).toString('utf8');
 }
 
 /** The reference for a number-only migration step from `version`: the same

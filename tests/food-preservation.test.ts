@@ -1,5 +1,4 @@
-import { withoutPawnSkills } from './scenarios/legacy-skills';
-import { stripV120 } from './scenarios/strip-v120';
+import {readHistoricalSave} from './scenarios/old-schema.ts';
 import { expect, test } from 'vitest';
 import { applyCommand, createWorld, deserializeWorld, serializeWorld, stepWorld, validateWorld } from '../src/sim/index';
 import { addGroundMaterial, addMaterial, refreshStock, transferPile } from '../src/sim/materials';
@@ -7,7 +6,7 @@ import { ROT_DAYS, rotAge, rotRateAtTemperature, ticksUntilRot } from '../src/si
 import { foodScore, pileFoodScore } from '../src/sim/food-selection';
 import { TICKS_PER_DAY, type MaterialPile, type World } from '../src/sim/types';
 import { SnapshotDecoder, SnapshotEncoder } from '../src/bridge/snapshots';
-import { withoutPostV10Fields } from './scenarios/legacy-save';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import { foodAccount } from './scenarios/colony-player';
 
 function field(size=16):World {
@@ -99,15 +98,16 @@ test('four, fourteen and forty days; stable snapshots, expiry batches, migration
   const clocks=w.piles.map(p=>p.rot&&{...p.rot});checked(w,23999);expect(w.piles.map(p=>p.rot)).toEqual(clocks);
   const saved=serializeWorld(w);const resumed=deserializeWorld(saved);checked(w);checked(resumed);expect(resumed).toEqual(w);
   expect(w.spoiled).toEqual({berries:0,rice:0,'simple-meal':3});expect(w.piles).toHaveLength(4);
-  const adopted=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(w);
+  const adopted=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
   expect(checkpoint.world.piles).toHaveLength(5); // Adoption did not rewrite a former frame.
   checked(w,60000);expect(w.spoiled.berries).toBe(3);checked(w,100000);checked(w,56000);
   expect(w.tick).toBe(240000);expect(w.spoiled.rice).toBe(3);expect(w.piles.map(p=>p.item)).toEqual(['survival-meal','legacy-portion']);expect(foodAccount(w)).toBe(15);
-  const old=stripV120(withoutPostV10Fields(JSON.parse(saved)));
-  // The played current-world calendar did not exist in the claimed V10 fixture.
-  delete old.orbital;delete old.deepResources;
-  (old.schemaVersion=10,withoutPawnSkills(old));for(const a of old.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete old.deconstructed;delete old.packed;
-  const migrated=deserializeWorld(JSON.stringify(old));expect(migrated.tick).toBe(23999);
+  // The same five real piles played in the V10 engine at 6a63671c.
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-food-age-10.json.gz',import.meta.url));
+  const old=JSON.parse(legacy);
+  expect(old.schemaVersion).toBe(10);expect(old.piles.every((p:MaterialPile)=>p.rot===undefined)).toBe(true);
+  const migrated=deserializeWorld(legacy);expect(migrated.tick).toBe(23999);
+  expect(migrated.piles.filter(p=>p.rot)).toHaveLength(3);
   expect(migrated.piles.filter(p=>p.rot).every(p=>rotAge(p,migrated.tick)===0)).toBe(true);
   expect(migrated.piles.map(p=>[p.id,p.item,p.quantity,p.owner])).toEqual(old.piles.map((p:MaterialPile)=>[p.id,p.item,p.quantity,p.owner]));
   for(const rot of [undefined,null,{}, {progress:-1,atTick:0},{progress:0,atTick:24000},{progress:24000,atTick:23999},{progress:1,atTick:0},{progress:NaN,atTick:0},{progress:0,atTick:0,extra:1}]) {
@@ -117,4 +117,4 @@ test('four, fourteen and forty days; stable snapshots, expiry batches, migration
   const mass=field(32);mass.pawns=[];for(let z=0;z<16;z++)for(let x=0;x<16;x++)addGroundMaterial(mass,'food',10,{x,z},'simple-meal');
   mass.piles.forEach(p=>expiresIn(mass,p,1));checked(mass);expect(mass.piles).toEqual([]);expect(mass.spoiled['simple-meal']).toBe(2560);expect(mass.events.filter(e=>e.tick===mass.tick)).toHaveLength(1);
   expect(ticksUntilRot(migrated.piles[0]!,migrated.tick)).toBe(24000);
-});
+},180_000); // The uninterrupted forty-day replay advances 240,000 real ticks.

@@ -4,6 +4,7 @@ import { barrierHp,barrierMaxHp } from '../src/sim/barriers.ts';
 import { COMPLEX_FURNITURE_RESEARCH_COST } from '../src/sim/research.ts';
 import { SCHEMA_VERSION,type Structure,type World } from '../src/sim/types.ts';
 import { deconstructionCamp,fixtureBuilding } from './scenarios/deconstruction.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
 function sacks():World {
   const w=deconstructionCamp();
@@ -25,45 +26,48 @@ function until(w:World,done:()=>boolean):void {
   expect(done()).toBe(true);expect(validateWorld(w)).toEqual([]);
 }
 const raw=(w:World)=>JSON.parse(serializeWorld(w));
-function as188(v:ReturnType<typeof raw>){v.schemaVersion=188;for(const p of v.pawns){delete p.recreation.tolerance.television;delete p.recreation.bored.television;}return v;}
+const legacy188=()=>readHistoricalSave(new URL('./fixtures/legacy-upholstery-188.json.gz',import.meta.url));
 
 test('strict 188 migration preserves the entire legacy world and does not invent textile losses',()=>{
-  const original=armchair(),source=as188(raw(original));
-  const retained=JSON.stringify(source),loaded=deserializeWorld(retained);
-  expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);expect(loaded).toEqual(original);
+  // Prepared upholstery saved by the original V188 engine (eb8cebb8).
+  const retained=legacy188(),source=JSON.parse(retained),loaded=deserializeWorld(retained);
+  expect(source.schemaVersion).toBe(188);
+  expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);expect(loaded).toEqual(numberOnlyWorld(source));
   expect(loaded.deconstructed.lostTextiles).toBeUndefined();
   expect(Object.hasOwn(loaded.deconstructed,'lostTextiles')).toBe(false);
   expect(loaded.rng).toBe(source.rng);expect(loaded.nextId).toBe(source.nextId);
-  expect(JSON.stringify(source)).toBe(retained);
+  expect(source).toEqual(JSON.parse(retained));
   expect(deserializeWorld(serializeWorld(loaded))).toEqual(loaded);
 });
 
 test('188 refuses future sandbag structures, plans, removal targets, packages and textile ledger before migration',()=>{
-  const cases:Array<{label:string;value:ReturnType<typeof raw>}>=[];
-  cases.push({label:'installed sandbags',value:raw(sacks())});
-  const planned=deconstructionCamp();
-  expect(applyCommand(planned,{type:'designate',kind:'sandbags',x:22,z:20}).ok).toBe(true);
-  cases.push({label:'sandbag blueprint',value:raw(planned)});
-  const removal=armchair();
-  expect(applyCommand(removal,{type:'designate',kind:'deconstruct',x:17,z:16}).ok).toBe(true);
-  const futureRemoval=raw(removal);futureRemoval.jobs[0].deconstruction.kind='sandbags';
-  cases.push({label:'isolated future removal target',value:futureRemoval});
-  const transfer=armchair();expect(applyCommand(transfer,{type:'designate',kind:'uninstall',x:17,z:16}).ok).toBe(true);
-  const futureTransfer=raw(transfer);futureTransfer.jobs[0].furniture.kind='sandbags';
-  cases.push({label:'isolated future transfer payload',value:futureTransfer});
-  const packed=raw(sacks());packed.packed=[{building:packed.structures.pop(),owner:{type:'ground',x:17,z:16}}];
-  cases.push({label:'forbidden sandbag package',value:packed});
-  for(const lostTextiles of [{cloth:3},{'light-leather':4},{}]){
-    const value=raw(armchair());value.deconstructed.lostTextiles=lostTextiles;
-    cases.push({label:`future textile ledger ${JSON.stringify(lostTextiles)}`,value});
-  }
-  const damagedLegacy=raw(armchair());damagedLegacy.pawns[0].id=0;
-  cases.push({label:'invalid preexisting 188 pawn',value:damagedLegacy});
-  for(const {label,value} of cases){
-    as188(value);const retained=JSON.stringify(value);
+  const bytes=legacy188();
+  const testForgery=(label:string,change:(v:ReturnType<typeof raw>)=>void)=>{
+    const value=JSON.parse(bytes);change(value);const retained=JSON.stringify(value);
     expect(()=>deserializeWorld(retained),label).toThrow(/version 188/);
     expect(JSON.stringify(value),label).toBe(retained);
+  };
+  const sandbag=sacks().structures[0]!;
+  testForgery('installed sandbags',v=>v.structures.push({...sandbag,id:v.nextId++,x:22,z:20}));
+  const planned=deconstructionCamp();
+  expect(applyCommand(planned,{type:'designate',kind:'sandbags',x:22,z:20}).ok).toBe(true);
+  testForgery('sandbag blueprint',v=>v.jobs.push({...planned.jobs[0],id:v.nextId++}));
+  for(const kind of ['deconstruct','uninstall'] as const){
+    const current=deserializeWorld(bytes);
+    expect(applyCommand(current,{type:'designate',kind,x:17,z:16}).ok).toBe(true);
+    const job=raw(current).jobs[0];
+    testForgery(`isolated future ${kind} target`,v=>{
+      (job.deconstruction??job.furniture).kind='sandbags';
+      v.jobs.push({...job,id:v.nextId++});
+    });
   }
+  testForgery('forbidden sandbag package',v=>v.packed.push({
+    building:{...sandbag,id:v.nextId++},owner:{type:'ground',x:17,z:16},
+  }));
+  for(const lostTextiles of [{cloth:3},{'light-leather':4},{}]){
+    testForgery(`future textile ledger ${JSON.stringify(lostTextiles)}`,v=>{v.deconstructed.lostTextiles=lostTextiles;});
+  }
+  testForgery('invalid preexisting 188 pawn',v=>{v.pawns[0].id=0;});
 });
 
 test('sandbag persistence requires cloth, orientation zero, standard footprint and damage strictly below 300 without quality',()=>{
@@ -104,8 +108,7 @@ test('sandbag plans and removal payloads reject incompatible orientation/materia
 });
 
 test('only prospective physical deconstruction of migrated upholstery adds known cloth losses, with deterministic saved continuation',()=>{
-  const legacy=as188(raw(armchair()));
-  const w=deserializeWorld(JSON.stringify(legacy)),historical=structuredClone(w.deconstructed);
+  const w=deserializeWorld(legacy188()),historical=structuredClone(w.deconstructed);
   expect(applyCommand(w,{type:'designate',kind:'deconstruct',x:17,z:16}).ok).toBe(true);
   expect(w.deconstructed).toEqual(historical);expect(w.piles).toEqual([]);
   until(w,()=>(w.jobs[0]?.progress??0)>0);const saved=serializeWorld(w),copy=deserializeWorld(saved),start=w.tick;

@@ -77,9 +77,11 @@ test('worn, portrait and carried presentation distinguish all textile families a
   expect(apparelAppearance([piece('cloth-shirt'),piece('light-leather-duster'),piece('flak-vest')])).toMatchObject({silhouette:3,color:0xad8a61,vest:true});
   expect(apparelAppearance([piece('cloth-parka'),piece('flak-vest')])).toMatchObject({silhouette:4,color:0xd8c8a2,vest:false});
   expect(Object.keys(APPAREL_CARGO).sort()).toEqual(Object.keys(APPAREL).sort());
+  for(const item of Object.keys(APPAREL) as ApparelItem[])
+    expect(itemCargoKind(item),item).toBeGreaterThan(0);
   expect(Object.keys(APPAREL_CARGO).filter(item=>item.startsWith('foxfur-')).sort()).toEqual([
-    'foxfur-bowler-hat','foxfur-cowboy-hat','foxfur-duster','foxfur-jacket','foxfur-pants',
-    'foxfur-parka','foxfur-shirt','foxfur-tribalwear','foxfur-tshirt',
+    'foxfur-bowler-hat','foxfur-cowboy-hat','foxfur-duster','foxfur-hood','foxfur-jacket','foxfur-pants',
+    'foxfur-parka','foxfur-robe','foxfur-shirt','foxfur-tribalwear','foxfur-tshirt',
   ]);
   const legacyMaterials=['cloth','light-leather','plainleather','bluefur','camelhide','muffalo-wool','foxfur'];
   const legacyClothes=legacyMaterials.flatMap(material=>['tribalwear','shirt','pants','duster','parka']

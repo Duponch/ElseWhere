@@ -3,12 +3,13 @@ import { empForcedMissRadius,emitEmpProjectile } from '../src/sim/emp-emission.t
 import { emitRevolverBullet,type BulletEmissionInput } from '../src/sim/bullet-emission.ts';
 import { rangedWeaponProfile } from '../src/sim/ranged-statistics.ts';
 import { createBulletFlight } from '../src/sim/bullet-flight.ts';
-import { registerWorldProjectile,advanceWorldProjectiles } from '../src/sim/projectile-system.ts';
-import { advanceWorldCombat } from '../src/sim/combat-system.ts';
+import { registerWorldProjectile } from '../src/sim/projectile-system.ts';
 import { applyShootingCommand } from '../src/sim/shooting.ts';
 import { validateBombWaves } from '../src/sim/bomb-state.ts';
 import { startEmpExplosion,advanceBombWave } from '../src/sim/bomb-system.ts';
 import { validateWorld,serializeWorld,deserializeWorld } from '../src/sim/serialization.ts';
+import {advanceWorldCore297,stepWorld} from '../src/sim/engine.ts';
+import {effectiveCore297} from '../src/sim/core-phase-297.ts';
 import { addMaterial } from '../src/sim/materials.ts';
 import { captureWorldShotGrid } from '../src/sim/combat-world.ts';
 import { shotAim,shotCover } from '../src/sim/combat-report.ts';
@@ -40,7 +41,7 @@ test('EMP profile and forced radius retain quality, distance thresholds and cent
 test('a real aimed EMP emits at 210 Core, pauses through save and neutralises without physical damage',()=>{
   const {w,pawn,m}=camp();expect(applyShootingCommand(w,{type:'shoot',pawnIds:[pawn.id],targetId:m.id})).toEqual({ok:true});
   const start=w.tick,health=structuredClone(m.health);let copy=deserializeWorld(serializeWorld(w));
-  for(let i=1;i<=24;i++){w.tick++;copy.tick++;advanceWorldCombat(w);advanceWorldCombat(copy);expect(copy).toEqual(w);
+  for(let i=1;i<=24;i++){stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);
     if(i===20)expect(w.projectiles).toBeUndefined();
     if(i===21){expect(w.projectiles?.[0]?.weaponItem).toBe('emp-launcher');expect(w.projectiles?.[0]?.emittedAtCore).toBe(start*10+210);}
   }
@@ -54,17 +55,19 @@ test('physical EMP landing creates a saveable cross-cell wave and never Bullet d
   const flight=createBulletFlight({launcherKey:`pawn:${pawn.id}`,equipmentKey:`pile:${w.piles[0]!.id}`,intendedKey:`pawn:${target.id}`,usedKey:`pawn:${target.id}`,flags:7,preventFriendlyFire:false,
     origin:{x:target.x+.4,z:target.z+.5},destination:{x:target.x+.5,z:target.z+.5},speedPerCoreTick:.4});
   const p=registerWorldProjectile(w,flight,'normal',{friendlyPawnIds:[],friendlyFireFactor:1},w.rng,w.tick*10,'emp-launcher');
-  w.tick++;advanceWorldProjectiles(w);expect(p.arrival?.effect).toBe('pawn');expect(target.health).toEqual(beforeHealth);expect(tree).not.toHaveProperty('damage');expect(pile).not.toHaveProperty('damage');expect(target.stun).toBeUndefined();expect(w.fires).toBeUndefined();
+  stepWorld(w);expect(p.arrival?.effect).toBe('pawn');expect(target.health).toEqual(beforeHealth);expect(tree).not.toHaveProperty('damage');expect(pile).not.toHaveProperty('damage');expect(target.stun).toBeUndefined();expect(w.fires).toBeUndefined();
   const wave=w.bombWaves![0]!;expect(wave.emp).toEqual({quality:'normal'});expect(wave.cells).toHaveLength(5);expect(wave.nextCell).toBe(5);
   const errors:string[]=[];validateBombWaves(w,errors);expect(errors).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
 });
 test('EMP wave born at final Core resumes once from its captured source and refuses duplicate allocation',()=>{
-  const {w,pawn,m}=camp(),core=w.tick*10;
+  const {w,pawn,m}=camp(),core=w.tick*10+10;
+  while(effectiveCore297(w)<core-1)advanceWorldCore297(w);
   const flight=createBulletFlight({launcherKey:`pawn:${pawn.id}`,equipmentKey:`pile:${w.piles[0]!.id}`,intendedKey:`mech:${m.id}`,usedKey:`mech:${m.id}`,flags:7,preventFriendlyFire:false,
     origin:{x:m.x+.4,z:m.z+.5},destination:{x:m.x+.5,z:m.z+.5},speedPerCoreTick:.4});
-  const p=registerWorldProjectile(w,flight,'normal',{friendlyPawnIds:[],friendlyFireFactor:1},w.rng,core-1,'emp-launcher');advanceWorldProjectiles(w);
+  const p=registerWorldProjectile(w,flight,'normal',{friendlyPawnIds:[],friendlyFireFactor:1},w.rng,core-1,'emp-launcher');
+  expect(advanceWorldCore297(w).core).toBe(core);
   const wave=w.bombWaves![0]!;expect(wave.nextCell).toBe(0);expect(startEmpExplosion(w,p,core)).toBe(false);
-  expect(validateWorld(w)).toEqual([]);const copy=deserializeWorld(serializeWorld(w));w.tick++;copy.tick++;advanceWorldCombat(w);advanceWorldCombat(copy);expect(copy).toEqual(w);
+  expect(validateWorld(w)).toEqual([]);const copy=deserializeWorld(serializeWorld(w));stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);
   expect(m.emp).toBeDefined();const effect=structuredClone(m.emp);expect(advanceBombWave(w,wave,w.tick*10)).toBe(false);expect(m.emp).toEqual(effect);
 });
 test('automatic hunting does not select the harmless EMP launcher',()=>{

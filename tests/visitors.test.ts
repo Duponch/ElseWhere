@@ -7,21 +7,8 @@ import { visitorAtEdge,visitorArrival } from '../src/sim/visitor-navigation.ts';
 import { rotAge } from '../src/sim/food-preservation.ts';
 import { visitorTradeFixture } from './scenarios/visitors.ts';
 import { deconstructionCamp,fixtureBuilding } from './scenarios/deconstruction.ts';
-import { SCHEMA_VERSION, type World } from '../src/sim/types.ts';
-import { withoutFutureHelmetPolicy, withoutPlantsSkill, withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
-import { withoutPredatorFoodPolicies,withoutPredatorApparelPolicies } from './scenarios/legacy-save.ts';
-
-/** Historical visitor fixtures retain people, possessions, IDs, RNG and visit
- * clocks. These later, inactive agendas did not exist before 215/216. Never
- * apply this preparation to a poisoned future-field refusal input. */
-function withoutLaterVisitorAgendas(w:World):World {
-  expect(w.orbital?.ships??[]).toEqual([]);expect(w.orbital?.pending??[]).toEqual([]);
-  expect(w.pawns.some(p=>p.orbitalTrade||p.deepWork)).toBe(false);
-  // Current defaults list the V378 suit; declared pre-216 registries did not.
-  // Prepare before poisoning any refusal fixture; no validator is relaxed.
-  if(w.apparelPolicies)w.apparelPolicies=w.apparelPolicies.map(policy=>({...policy,allowedItems:policy.allowedItems.filter(item=>item!=='recon-armor')}));
-  delete w.orbital;delete w.deepResources;return w;
-}
+import type {World} from '../src/sim/types.ts';
+import {asOldSchema,readHistoricalSave} from './scenarios/old-schema.ts';
 function replay(w:World,ticks:number):void {
   expect(validateWorld(w)).toEqual([]);const clone=deserializeWorld(serializeWorld(w));
   stepWorld(w,ticks);stepWorld(clone,ticks);expect(serializeWorld(clone)).toBe(serializeWorld(w));
@@ -64,28 +51,30 @@ test('arrival starts the strictly elapsed halt, then genuine border departure fr
   expect(visitorAtEdge(w,d.pawn)).toBe(true);expect(d.pawn.health).toEqual(p.health);expect(d.items.map(i=>i.id)).toEqual(owned);expect(w.visitors!.groups).toHaveLength(0);
   const frozen=JSON.stringify(d);replay(w,30);expect(JSON.stringify(w.visitors!.departed[0])).toBe(frozen);
   expect(d.pawn.appearance).toEqual(p.appearance);expect(d.pawn.appearance).toBeDefined();
-  const legacy=withoutLaterVisitorAgendas(withoutPredatorApparelPolicies(withoutPredatorFoodPolicies(structuredClone(w)))) as any;
-  legacy.schemaVersion=(withoutTelevisionRecreation(legacy),135);
-  for(const policy of legacy.foodPolicies)policy.allowed=policy.allowed.filter((item:string)=>item!=='fine-meal'&&item!=='lavish-meal'&&item!=='vegetarian-fine-meal'&&item!=='carnivore-fine-meal'&&item!=='vegetarian-lavish-meal'&&item!=='carnivore-lavish-meal');
-  delete legacy.breakdown;
-  withoutFutureHelmetPolicy(legacy);
-  for(const policy of legacy.apparelPolicies??[])policy.allowedItems=policy.allowedItems.filter((item:string)=>item!=='recon-helmet');
-  for(const pawn of [...legacy.pawns,...legacy.visitors.departed.map((entry:any)=>entry.pawn)]){delete pawn.background;delete pawn.age;if(pawn.health)delete pawn.health.ageAilments;}
-  const migrated=deserializeWorld(JSON.stringify(legacy));
-  expect(migrated.visitors!.departed[0]!.pawn.age).toEqual({biologicalTicks:10_800_000,chronologicalTicks:10_800_000});
+  // Prepared departures at the entry edge, using the original writers at
+  // 0bbe6aef and 5b7a94ce. V135's frozen shape omits the neutral social
+  // recreation slots that its living-pawn factory had already started adding.
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-visitor-departure-135.json.gz',import.meta.url));
+  const v135=JSON.parse(legacy) as World;
+  const oldDeparture=v135.visitors!.departed[0]!;
+  expect(v135.schemaVersion).toBe(135);expect(oldDeparture.pawn.age).toBeUndefined();
+  const migrated=deserializeWorld(legacy);
+  const migratedDeparture=migrated.visitors!.departed[0]!;
+  expect(migratedDeparture.pawn.age).toEqual({biologicalTicks:10_800_000,chronologicalTicks:10_800_000});
+  expect(migratedDeparture.tick).toBe(oldDeparture.tick);
+  expect(migratedDeparture.items.map(i=>[i.id,i.item,i.quantity,i.owner])).toEqual(oldDeparture.items.map(i=>[i.id,i.item,i.quantity,i.owner]));
   expect(validateWorld(migrated)).toEqual([]);
-  const v150=withoutLaterVisitorAgendas(withoutPredatorApparelPolicies(withoutPredatorFoodPolicies(structuredClone(w))));
-  (v150 as {schemaVersion:number}).schemaVersion=(withoutTelevisionRecreation(v150),150);
-  for(const pawn of [...v150.pawns,...v150.visitors!.departed.map(entry=>entry.pawn)])delete pawn.background;
-  withoutPlantsSkill(v150);
-  for(const policy of v150.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='fine-meal'&&item!=='lavish-meal'&&item!=='vegetarian-fine-meal'&&item!=='carnivore-fine-meal'&&item!=='vegetarian-lavish-meal'&&item!=='carnivore-lavish-meal');
-  expect(deserializeWorld(JSON.stringify(v150))).toEqual(withMigratedTelevisionRecreation({...v150,schemaVersion:SCHEMA_VERSION}));
+  const legacyFood=readHistoricalSave(new URL('./fixtures/legacy-visitor-departure-150.json.gz',import.meta.url));
+  const v150=JSON.parse(legacyFood) as World,departure=v150.visitors!.departed[0]!;
+  expect(v150.schemaVersion).toBe(150);
+  // The next released schema was 152.
+  expect(deserializeWorld(legacyFood)).toEqual(deserializeWorld(asOldSchema(legacyFood,152)));
   const futureMemory=structuredClone(v150);
-  futureMemory.visitors!.departed[0]!.pawn.memories.push({kind:'ate-fine-meal',expiresAt:d.tick+100});
+  futureMemory.visitors!.departed[0]!.pawn.memories.push({kind:'ate-fine-meal',expiresAt:departure.tick+100});
   expect(()=>deserializeWorld(JSON.stringify(futureMemory))).toThrow(/Invalid version 150 save/);
   const futurePossession=structuredClone(v150),exportedFood=futurePossession.visitors!.departed[0]!.items.find(item=>item.kind==='food');
   expect(exportedFood).toBeDefined();
-  exportedFood!.item='fine-meal';exportedFood!.rot={progress:0,atTick:d.tick};
+  exportedFood!.item='fine-meal';exportedFood!.rot={progress:0,atTick:departure.tick};
   expect(()=>deserializeWorld(JSON.stringify(futurePossession))).toThrow(/Invalid version 150 save/);
   const badAppearance=structuredClone(w);badAppearance.visitors!.departed[0]!.pawn.appearance!.hairColor=-1;
   expect(()=>deserializeWorld(JSON.stringify(badAppearance))).toThrow('Invalid frozen visitor departure');

@@ -1,12 +1,10 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutPawnSkills, withMigratedSkills } from './scenarios/legacy-skills';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 import { expect, test } from 'vitest';
 import { applyCommand, stepWorld } from '../src/sim/engine';
 import { addGroundMaterial, addMaterial, refreshStock } from '../src/sim/materials';
 import { serializeWorld, deserializeWorld, validateWorld } from '../src/sim/serialization';
 import { constructionMaterials,constructionRecipe } from '../src/sim/construction-materials';
 import { newDoorState, doorOpenness, doorOpenTicks, doorOrientation } from '../src/sim/door-rules';
-import { updateDoors } from '../src/sim/doors';
 import { startTravel } from '../src/sim/movement';
 import { blockedCells, canStep, reachableCells, routeToCell, cellIndex } from '../src/sim/pathfinding';
 import { candidateAccess } from '../src/sim/candidate-access';
@@ -21,7 +19,7 @@ function until(w:World,predicate:()=>boolean,limit=5000):void {
   for(let i=0;i<limit&&!predicate();i++){stepWorld(w);if(i%50===0)expect(validateWorld(w)).toEqual([]);}
   expect(predicate(),JSON.stringify({tick:w.tick,pawns:w.pawns,jobs:w.jobs,structures:w.structures})).toBe(true);
 }
-function tickTravel(w:World):void {w.tick++;for(const p of w.pawns)p.moveCooldown=Math.max(0,(p.motion?.end??0)-w.tick);updateDoors(w);}
+function tickTravel(w:World):void {stepWorld(w);}
 
 test('seven material doors build from delivered items, retain policy/save state and deconstruct without becoming furniture',()=>{
   for(const material of constructionMaterials('door')) {
@@ -51,12 +49,16 @@ test('opening waits before travel; concurrent bodies, items, hold and forbid pre
   for(const material of ['wood','steel','granite-blocks'] as const) {
     const w=deconstructionCamp(2),s=door(w,material),p=w.pawns[0]!,other=w.pawns[1]!;
     p.x=15;p.z=16;other.x=16;other.z=15;
+    expect(applyCommand(w,{type:'draft',pawnIds:[p.id,other.id],enabled:true}).ok).toBe(true);
     expect(doorOpenTicks(s)).toBe(material==='wood'?3.8:material==='steel'?4.5:10);
     expect(startTravel(w,p,s)).toBe(false);expect(p.x).toBe(15);expect(p.motion).toBeFalsy();
     const began=w.tick;
     for(let t=1;t<Math.ceil(doorOpenTicks(s));t++){tickTravel(w);expect(startTravel(w,p,s)).toBe(false);expect(startTravel(w,other,s)).toBe(false);}
     tickTravel(w);expect(startTravel(w,p,s)).toBe(true);expect(startTravel(w,other,s)).toBe(true);
-    expect(p.motion!.start).toBeGreaterThanOrEqual(began+doorOpenTicks(s));expect(p.motion!.end-p.motion!.start).toBe(3/.8);
+    expect(p.motion!.start).toBeGreaterThanOrEqual(began+doorOpenTicks(s));
+    const crossing=p.motion!;
+    expect(crossing.coreMove297).toBe(true);
+    expect(crossing.end-crossing.start).toBeCloseTo(60/(4.6*(crossing.speedFactor??1))/10+(crossing.terrainDelay??0),8);
     expect(applyCommand(w,{type:'door-policy',structureId:s.id,setting:'forbidden',value:true}).ok).toBe(true);
     expect(validateWorld(w)).toEqual([]);const saved=serializeWorld(w),copy=deserializeWorld(saved);expect(copy).toEqual(w);
     for(let i=0;i<4;i++)tickTravel(w);
@@ -97,18 +99,10 @@ test('a sleeping colonist crosses a real closed corridor door; navigation, solid
   const pin={x:14,z:16},thrower={x:19,z:16};expect(clearThrow(open,pin,thrower)).toBe(false);expect(clearThrow(open,pin,thrower,recreationSpace(open))).toBe(false);
   open.structures[0]!.door!.open=true;expect(clearThrow(open,pin,thrower)).toBe(true);expect(clearThrow(open,pin,thrower,recreationSpace(open))).toBe(true);
   const path=routeToCell(open,{x:16,z:15},reachableCells(open,{x:15,z:16},blockedCells(open),new Set()));expect(path?.length).toBe(2);
-  const legacy=deconstructionCamp();
-  // Declare the old permission set before serializing it. Migration must not
-  // grant the later pemmican default to this historical policy.
-  for(const policy of legacy.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='pemmican');delete legacy.spoiled.pemmican;
-  // Mental state first exists in V65; the current constructor's wander state
-  // cannot be claimed by V33, and its neutral migration must not recreate it.
-  for(const pawn of legacy.pawns)delete pawn.mental;
-  const old=JSON.parse(serializeWorld(legacy));((old.schemaVersion=33,withoutResearch(old)),withoutPawnSkills(old));
-  // The existing legacy-skill fixture predates the registry and deterioration
-  // domains too. Omit only their later defaults before injecting refusals.
-  delete old.worldMaps;delete old.worldGroups;delete old.deterioration;
-  expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedSkills(legacy));
+  // Original V33 before the first physical door (7b68a29e).
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-doors-33.json.gz',import.meta.url));
+  const old=JSON.parse(legacy);
+  expect(old.schemaVersion).toBe(33);expect(deserializeWorld(legacy)).toEqual(numberOnlyWorld(old));
   const futureMental=structuredClone(old);futureMental.pawns[0].mental={below:[0,0,0],cooldown:0,catharsis:[]};expect(()=>deserializeWorld(JSON.stringify(futureMental))).toThrow(/Invalid mental state/);
   const futureFood=structuredClone(old);futureFood.foodPolicies[0].allowed.push('red-fox-meat');expect(()=>deserializeWorld(JSON.stringify(futureFood))).toThrow('version 33');
   const future=structuredClone(old);future.structures.push({...s,id:future.nextId++});expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/version 33/);

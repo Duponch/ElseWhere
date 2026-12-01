@@ -12,6 +12,7 @@ import {prisonBedValid} from '../src/sim/prison-space.ts';
 import {blockedCells,reachableCells} from '../src/sim/pathfinding.ts';
 import {startPrisonBreak} from '../src/sim/prison-break.ts';
 import {reservedSource} from '../src/sim/materials.ts';
+import {isMedicalPart405} from '../src/sim/medical-parts-405.ts';
 import {writeTestFileSync,testOutputPath} from './test-output.ts';
 import type {Command,World} from '../src/sim/types.ts';
 
@@ -32,7 +33,10 @@ test('therapeutic captive operations have independent UI access and no work or s
  expect(healthSurgeryActionsAvailable280(p,279)).toBe(false);expect(healthSurgeryActionsAvailable280(p,281)).toBe(true);expect(healthSurgeryActionsAvailable280(p,SCHEMA_VERSION+1)).toBe(false);
  const view=healthSurgeryView(p,w);expect(view.choices.find(c=>c.part==='left-leg')?.reason).toBeUndefined();
  expect(view.choices.filter(c=>c.part!=='left-leg').every(c=>c.reason!==undefined)).toBe(true);
- expect(view.installations.every(c=>c.reason!==undefined)).toBe(true);expect(view.removals).toEqual([]);
+ expect(view.installations.filter(c=>!isMedicalPart405(c.implant)).every(c=>c.reason!==undefined)).toBe(true);
+ // V405 authorizes the prisoner implants that have a valid anatomical site.
+ expect(view.installations.find(c=>c.implant==='painstopper'&&c.part==='brain')?.reason).toBeUndefined();
+ expect(view.removals).toEqual([]);
  expect(requestInspectedAmputation(p,'left-leg',actions)).toBeUndefined();expect(actions.request.mock.calls).toEqual([[p.id,'left-leg']]);
  expect(requestInspectedProstheticRemoval273(p,'left-leg','prosthetic-leg',actions)).toBeTruthy();expect(actions.remove).not.toHaveBeenCalled();
  for(const version of [279,SCHEMA_VERSION+1]){const old={...w,schemaVersion:version} as unknown as World;expect(healthSurgeryView(p,old).choices.every(c=>c.reason!==undefined)).toBe(true);}

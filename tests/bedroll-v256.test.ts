@@ -15,19 +15,22 @@ import {captureGroupMass} from '../src/sim/group-capture.ts';
 import {emptyGroupLedger} from '../src/sim/group-loading.ts';
 import {ITEM_DEFINITIONS} from '../src/sim/items.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
-import {registryCamp,preparedMap} from './helpers/world-maps-v255.ts';
-import {registeredMapForValidation,registeredMap,flushRegisteredMap} from '../src/sim/world-map-context.ts';
-import {serializeCampaign,deserializeCampaign} from '../src/sim/serialization.ts';
+import {historicalSmallMapsAt} from './helpers/historical-map-archive.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
+import {deserializeCampaign} from '../src/sim/serialization.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import type {World,Structure} from '../src/sim/types.ts';
 import type {PackedFurniture} from '../src/sim/furniture-rules.ts';
 const building=(id:number,material:Structure['material']='cloth'):Structure=>({id,kind:'bedroll',x:15,z:17,orientation:0,footprint:'standard',material,quality:'normal'});
 function until(w:World,done:()=>boolean,limit=1600){for(let n=0;n<limit&&!done();n++)stepWorld(w);expect(done(),JSON.stringify({tick:w.tick,jobs:w.jobs,packed:w.packed})).toBe(true);expect(validateWorld(w)).toEqual([]);}
 
-test('all22 real soft materials have paid40-unit recipes and their distinct HP/fire factors; old furniture admission stays literal',()=>{
- expect(FURNITURE_TRAVEL.bedroll).toEqual({delay:1.4,stand:true,repeat:true});// Schema 358 adds devilstrand, admitted from 358 only.
- expect(BEDROLL_MATERIALS_256).toHaveLength(23);expect(BEDROLL_MATERIALS_256.at(-1)).toBe('devilstrand');expect(constructionMaterials('bedroll')).toEqual(BEDROLL_MATERIALS_256);
- for(const material of BEDROLL_MATERIALS_256){const b=building(5,material),factor=BEDROLL_TEXTILES_256[material];const since=material==='devilstrand'?358:256;expect(validConstructionMaterial('bedroll',material,since)).toBe(true);expect(validConstructionMaterial('bedroll',material,since-1)).toBe(false);expect(constructionRecipe(b)).toMatchObject({ingredients:[{item:material,quantity:40}],work:60,coreWork:600});expect(structureMaxHp(b)).toBe(Math.round(75*factor.hitPointsFactor));expect(structureFlammability(b)).toBe(factor.flammabilityFactor);}
+test('all soft materials have paid 40-unit recipes and their distinct HP/fire factors; old furniture admission stays literal',()=>{
+ expect(FURNITURE_TRAVEL.bedroll).toEqual({delay:1.4,stand:true,repeat:true});
+ const additions:Partial<Record<Structure['material'] & string,number>>={devilstrand:358,synthread:383,hyperweave:383,thrumbofur:383,patchleather:403};
+ expect(BEDROLL_MATERIALS_256.filter(material=>!Object.hasOwn(additions,material))).toHaveLength(22);
+ expect(BEDROLL_MATERIALS_256).toEqual(expect.arrayContaining(Object.keys(additions)));
+ expect(constructionMaterials('bedroll')).toEqual(BEDROLL_MATERIALS_256);
+ for(const material of BEDROLL_MATERIALS_256){const b=building(5,material),factor=BEDROLL_TEXTILES_256[material];const since=additions[material]??256;expect(validConstructionMaterial('bedroll',material,since)).toBe(true);expect(validConstructionMaterial('bedroll',material,since-1)).toBe(false);expect(constructionRecipe(b)).toMatchObject({ingredients:[{item:material,quantity:40}],work:60,coreWork:600});const hp=75*factor.hitPointsFactor;expect(structureMaxHp(b)).toBe(hp>200?Math.round(hp/5)*5:Math.round(hp));expect(structureFlammability(b)).toBe(factor.flammabilityFactor);}
  expect(validConstructionMaterial('armchair','rhinoceros-leather',255)).toBe(false);const b=building(5);expect(bedComfort(b)).toBe(.68);expect(bedRestEffectiveness(b)).toBe(.95);expect(bedImmunityFactor(b)).toBe(1.05);expect(bedHealPerDay(b)).toBe(4);
 });
 
@@ -41,11 +44,11 @@ test('construction consumes real cloth and physical minification/reinstallation 
 });
 
 test('255 rejects bedroll on either real map before neutral256 migration and Decoder keeps its previous confirmed world',()=>{
- const w=registryCamp();preparedMap(w);const raw=JSON.parse(serializeCampaign(w));raw.schemaVersion=255;
- // A literal pre256 preparation does not own future wander/fauna components.
- for(const map of [raw,...raw.worldMaps.sites.filter((s:any)=>s.map).map((s:any)=>s.map)]){for(const pawn of map.pawns)if(pawn.mental)delete pawn.mental.wander;delete map.wildlife;}
- const before=JSON.stringify(raw);expect(()=>deserializeCampaign(before)).not.toThrow();expect(JSON.stringify(raw)).toBe(before);
- for(const mapId of [0,1]){const bad=JSON.parse(before),target=mapId===0?bad:bad.worldMaps.sites.find((s:any)=>s.id===mapId).map;target.structures.push(building(bad.nextId++));expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();}
+ // The preserved two-map V253 camp goes through the V255 registry migration.
+ const raw=historicalSmallMapsAt(255),before=JSON.stringify(raw),w=deserializeWorld(before);
+ expect(w).toEqual(numberOnlyWorld(JSON.parse(before)));expect(JSON.stringify(raw)).toBe(before);
+ const second=raw.worldMaps!.sites.find(s=>s.map)!;
+ for(const mapId of [raw.worldMaps!.rootMapId,second.id]){const bad=JSON.parse(before),target=mapId===raw.worldMaps!.rootMapId?bad:bad.worldMaps.sites.find((s:any)=>s.id===mapId).map;target.structures.push(building(bad.nextId++));expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow(/version.?255/i);}
  const enc=new SnapshotEncoder(),dec=new SnapshotDecoder(),packet=structuredClone(enc.encode(w,0,1));const accepted=dec.adopt(packet);expect(accepted.status,JSON.stringify(accepted)).toBe('applied');if(accepted.status!=='applied'||packet.kind!=='checkpoint')throw Error('Expected real checkpoint');const frozen=structuredClone(accepted.world),badSnapshot=structuredClone(packet);badSnapshot.revision++;Object.assign(badSnapshot.world,{schemaVersion:255});badSnapshot.world.structures.push(building(badSnapshot.world.nextId++));expect(dec.adopt(badSnapshot).status).toBe('resync');expect(accepted.world).toEqual(frozen);
 });
 

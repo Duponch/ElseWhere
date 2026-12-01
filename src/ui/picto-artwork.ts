@@ -216,6 +216,79 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
  case 'barricade':d.path('M 7 24 L 58 19 L 59 49 L 8 54 Z',P.wood);d.line([[9,35],[57,31]],2,P.paper);d.line([[17,23],[18,53],[12,51],[12,24]],4,P.ink);d.line([[49,20],[50,50],[55,49],[54,20]],4,P.ink);break;
  case 'spike-trap':d.rect(7,41,49,10,P.wood);for(const x of[12,27,42])d.shape([[x,41],[x+6,12],[x+12,41]],P.silver);break;
  case 'mini-turret':d.rect(15,49,35,6,P.stone);d.shape([[25,49],[25,34],[39,34],[42,49]],P.stone);d.rect(17,24,28,12,P.sage);d.rect(42,24,17,6,P.darkBlue);d.ellipse(25,30,3,3,P.ochre);d.line([[27,24],[23,17]],2);break;
+ case 'animal-flap':
+  d.shape([[12,54],[12,14],[53,16],[53,54],[45,54],[45,23],[20,23],[20,54]],P.wood);
+  d.shape([[21,25],[44,26],[44,49],[21,53]],'#c6a889');
+  for(const x of [25,30,35,40])d.line([[x,29],[x,48]],1.3,'#87674e');
+  break;
+ case 'caravan-packing-spot':
+  d.shape([[8,48],[32,36],[56,48],[32,61]],'#ded5aa');
+  d.path('M 18 45 L 18 19 L 35 22 L 28 28 L 36 35 L 18 34',P.sage);
+  d.path('M 38 43 C 47 33 52 45 44 48 C 37 51 35 43 38 43',null);
+  break;
+ case 'marriage-spot':
+  d.shape([[8,45],[32,33],[56,45],[32,57]],'#ded5aa');
+  d.ellipse(26,28,8,7,P.ochre);d.ellipse(38,28,8,7,'#e5bf74');
+  d.ellipse(26,28,4,3.8,P.paper,1.3);d.ellipse(38,28,4,3.8,P.paper,1.3);
+  break;
+ case 'party-spot':
+  d.shape([[8,45],[32,33],[56,45],[32,57]],'#ded5aa');
+  d.path('M 13 19 Q 32 29 51 17',null,2);
+  d.shape([[16,21],[25,24],[19,34]],P.red);
+  d.shape([[27,25],[36,25],[32,35]],P.ochre);
+  d.shape([[39,24],[48,19],[47,31]],P.sage);
+  break;
+ case 'long-range-scanner':
+  d.shape([[9,52],[53,48],[58,57],[8,58]],P.stone);
+  d.path('M 22 51 L 35 31 L 44 49',null,3.8);
+  d.path('M 12 14 Q 32 32 52 12 Q 48 36 32 39 Q 17 37 12 14 Z',P.blue);
+  d.line([[32,31],[38,16]],2);d.ellipse(39,14,3,3,P.ochre);
+  d.path('M 44 7 Q 51 7 55 15',null,1.9,P.green);
+  break;
+ case 'pod-launcher':
+  d.shape([[12,49],[54,49],[58,56],[8,56]],P.stone);
+  d.shape([[24,49],[24,16],[31,9],[41,14],[42,49]],'#a5a89b');
+  d.shape([[27,21],[37,20],[37,42],[27,43]],P.green);
+  d.shape([[22,44],[13,42],[15,25],[26,25]],P.ochre);
+  d.shape([[45,42],[55,41],[53,24],[41,24]],P.ochre);
+  break;
+ case 'transport-pod':
+  d.shape([[17,53],[19,23],[32,9],[46,23],[48,53],[41,58],[23,58]],'#a5a89b');
+  d.shape([[24,25],[32,17],[41,26],[39,44],[26,44]],P.blue);
+  d.path('M 18 41 L 11 51 L 17 53 M 47 40 L 54 51 L 48 53 M 26 49 L 39 49');
+  break;
+ case 'mortar':
+  d.shape([[12,51],[49,50],[55,56],[8,56]],'#8a9385');
+  d.path('M 22 50 L 32 25 L 40 49 M 34 34 L 20 40',null,4);
+  d.shape([[29,43],[20,38],[37,10],[48,16]],'#7d9188');
+  d.shape([[35,10],[49,17],[53,12],[38,4]],'#b5ac97');
+  break;
+ case 'foam-turret':case 'autocannon-turret':case 'uranium-slug-turret':
+  d.shape([[11,48],[51,48],[57,57],[7,57]],P.stone);
+  d.shape([[20,48],[24,29],[41,29],[45,48]],P.sage);
+  d.shape([[14,19],[38,18],[44,35],[16,36]],id==='foam-turret'?'#cae0d9':P.green);
+  if(id==='foam-turret'){
+   d.shape([[36,25],[48,25],[53,21],[53,34],[48,30],[36,30]],P.blue);
+   d.path('M 55 18 L 59 16 M 56 26 L 61 26 M 55 34 L 59 36',null,1.8,P.blue);
+  }else if(id==='autocannon-turret'){
+   d.rect(39,19,19,5,P.darkBlue);d.rect(41,28,17,5,P.darkBlue);
+   d.rect(19,22,6,8,P.ochre);
+  }else{
+   d.shape([[36,21],[61,20],[61,27],[40,28]],P.darkBlue);
+   d.shape([[22,22],[28,30],[19,30]],P.ochre);
+  }
+  break;
+ case 'ied-emp':case 'ied-smoke':case 'ied-firefoam':case 'ied-antigrain':
+  d.shape([[7,48],[54,46],[58,55],[8,55]],P.wood);
+  d.shape([[21,45],[21,25],[29,11],[39,13],[49,26],[49,45]],
+   id==='ied-emp'?'#b2d8d6':id==='ied-smoke'?'#b5a8bf':id==='ied-firefoam'?'#c8dcd4':'#c3976d');
+  d.shape([[12,41],[52,41],[54,48],[13,49]],P.stone);
+  if(id==='ied-emp')d.path('M 37 18 L 30 30 L 38 30 L 31 42',null,2.6,P.darkBlue);
+  else if(id==='ied-smoke')d.path('M 36 21 C 30 23 40 26 34 30 Q 30 33 40 35 M 43 18 Q 37 23 43 29',null,2,P.plum);
+  else if(id==='ied-firefoam'){
+   d.ellipse(36,35,4,4,P.paper,1.4);d.ellipse(40,24,3,3,P.paper,1.4);d.ellipse(30,28,2,2,P.paper,1.4);
+  }else d.shape([[37,17],[39,25],[47,26],[40,31],[41,40],[36,34],[29,38],[32,30],[27,24],[35,25]],P.ochre);
+  break;
  case 'bed':case 'double-bed':case 'hospital-bed':case 'sleeping-spot':case 'animal-sleeping-spot':case 'bedroll':case 'double-sleeping-spot':case 'double-bedroll':bed(d,id);break;
  // Schema 374: the egg box, an open wooden crate lined with straw and three eggs.
  case 'egg-box':d.path('M 8 30 L 56 30 L 52 56 L 12 56 Z',P.wood);d.line([[10,43],[54,43]],1.4);d.line([[22,30],[20,56]],1.2);d.line([[42,30],[44,56]],1.2);d.path('M 9 30 Q 15 25 20 29 Q 26 24 32 28 Q 38 24 44 29 Q 50 25 55 30',P.ochre,1.4);d.path('M 15 28 C 14 20 18 13 22 13 C 27 13 30 20 29 28 Q 22 32 15 28 Z',P.paper);d.path('M 26 27 C 25 17 29 9 33 9 C 38 9 41 17 40 27 Q 33 31 26 27 Z',P.paper);d.path('M 37 28 C 36 20 40 14 44 14 C 48 14 51 20 50 28 Q 43 32 37 28 Z',P.paper);break;

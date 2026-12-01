@@ -7,8 +7,9 @@ import {newPowerState} from '../src/sim/power-rules.ts';
 import {advancePower,reconcilePower} from '../src/sim/power.ts';
 import {AUTODOORS_RESEARCH_COST,BATTERIES_RESEARCH_COST} from '../src/sim/research.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
-import {withoutFutureFineMealPolicy} from './scenarios/legacy-skills.ts';
-import {withoutPredatorApparelPolicies,withoutPredatorFoodPolicies} from './scenarios/legacy-save.ts';
+import {readHistoricalSave} from './scenarios/old-schema.ts';
+import {initializeDeclaredFixtureTick297} from './scenarios/initial-core-clock-v492.ts';
+import {createDeteriorationState} from '../src/sim/deterioration-content.ts';
 import {fixturePower} from './scenarios/power.ts';
 import {SCHEMA_VERSION,type Structure,type StructureKind,type World} from '../src/sim/types.ts';
 
@@ -92,13 +93,15 @@ test('a forced breakdown is distinct from HP damage and battery energy is actual
 });
 
 test('a broken powered autodoor remains traversable at manual speed despite available network power',()=>{
-  const w=deconstructionCamp(),source=fixturePower(w,'wood-generator',12,16);
+  const w=deconstructionCamp();
+  initializeDeclaredFixtureTick297(w,2000);w.deterioration=createDeteriorationState(w.seed,w.tick);
+  const source=fixturePower(w,'wood-generator',12,16);
   w.research??={project:null,points:0};
   w.research.autodoors={points:AUTODOORS_RESEARCH_COST,completedAt:0};
   const door:Structure={id:w.nextId++,kind:'autodoor',material:'steel',x:16,z:16,orientation:0,footprint:'standard',power:newPowerState('autodoor'),door:newDoorState(w.tick)};
   door.door!.duration=doorOpenTicks(door);
   w.structures.push(door);
-  w.tick=2000;w.breakdown=newBreakdownCalendar(w.seed,w.tick);reconcilePower(w);
+  w.breakdown=newBreakdownCalendar(w.seed,w.tick);reconcilePower(w);
   expect(door.power!.parentId).toBe(source.id);
   door.power!.on=true;
   const powered=doorOpenTicks(door);
@@ -106,7 +109,7 @@ test('a broken powered autodoor remains traversable at manual speed despite avai
   expect(doorOpenTicks(door)).toBe(powered*4);
   expect(door.door?.forbidden).toBe(false);
   expect(door.power!.parentId).toBe(source.id);
-  for(let i=0;i<50;i++){w.tick++;advancePower(w);}
+  stepWorld(w,50);
   expect(door.power!.on).toBe(false);
   expect(doorOpenTicks(door)).toBe(powered*4);
   expect(validateWorld(w)).toEqual([]);
@@ -189,13 +192,12 @@ test('interrupting after delivery returns the same component and restarts work f
 });
 
 test('V143 migration is prospective and strict; malformed V144 breakdown states are rejected',()=>{
-  const current=deconstructionCamp(),old=structuredClone(current);
-  withoutPredatorApparelPolicies(withoutPredatorFoodPolicies(withoutFutureFineMealPolicy(old)));
-  (old as {schemaVersion:number}).schemaVersion=143;
-  delete old.breakdown;
-  old.apparelPolicies=old.apparelPolicies?.map(policy=>({...policy,allowedItems:policy.allowedItems.filter(item=>item!=='recon-helmet')}));
+  // Original V143 from b3a6a85d, before the mechanical calendar.
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-breakdowns-143.json.gz',import.meta.url));
+  const old=JSON.parse(legacy);
+  expect(old.schemaVersion).toBe(143);expect(old.breakdown).toBeUndefined();
   const priorRng=old.rng,priorNextId=old.nextId;
-  const migrated=deserializeWorld(JSON.stringify(old));
+  const migrated=deserializeWorld(legacy);
   expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
   expect(migrated.breakdown).toBeDefined();
   expect(migrated.structures.some(s=>!!s.breakdown)).toBe(false);
@@ -206,7 +208,7 @@ test('V143 migration is prospective and strict; malformed V144 breakdown states 
   expect(validateWorld(migrated)).toEqual([]);
 
   const future=structuredClone(old);
-  future.breakdown=structuredClone(current.breakdown);
+  future.breakdown=structuredClone(migrated.breakdown);
   expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/Invalid version 143 save/);
   const foreign=structuredClone(migrated);
   const wall:Structure={id:foreign.nextId++,kind:'wall',material:'wood',x:4,z:4,orientation:0,footprint:'standard',breakdown:{brokenAt:0}};

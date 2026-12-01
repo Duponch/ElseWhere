@@ -1,7 +1,7 @@
 import { expect,test,vi } from 'vitest';
 import * as backgrounds from '../src/sim/colonist-backgrounds';
 import { createMedicalRecord } from '../src/sim/injury-state';
-import { researchCost,type ResearchProject,type ResearchProgress } from '../src/sim/research';
+import { projectProgress,researchCost,type ResearchProject } from '../src/sim/research';
 import { structureMaxHp } from '../src/sim/thing-damage-rules';
 import type { Job,Structure,World } from '../src/sim/types';
 import { captureResearchStationIssues,readResearchReadiness } from '../src/ui/research-readiness';
@@ -15,14 +15,8 @@ function camp(count=3):World {
 }
 function completed(w:World):void {
   w.research={project:null,points:0};
-  for(const project of researchProjects){
-    const progress:ResearchProgress={points:researchCost(project.id),completedAt:0};
-    if(project.id==='complex-clothing')Object.assign(w.research,progress);
-    else {
-      const key=project.id==='tree-sowing'?'treeSowing291':project.id.replace(/-([a-z])/g,(_,letter:string)=>letter.toUpperCase());
-      (w.research as unknown as Record<string,unknown>)[key]=progress;
-    }
-  }
+  for(const project of researchProjects)
+    Object.assign(projectProgress(w.research,project.id),{points:researchCost(project.id),completedAt:0});
 }
 function remaining(w:World,...ids:ResearchProject[]):void {
   completed(w);
@@ -82,7 +76,10 @@ test('V357 an unfinished project with unfinished prerequisites is distinct from 
 test('V357 direct historical schemas preserve the exact explicit selection gates',()=>{
   const gates:[ResearchProject,number][]=[['biofuel-refining',218],['nutrient-paste',217],['deep-drilling',215],['ground-scanner',215],
     ['sterile-materials',211],['vitals-monitor',211],['drug-production',206],['medicine-production',206],['hydroponics',203],['gun-turrets',193],
-    ['tube-television',190],['packaged-survival-meals',188],['hospital-bed',187],['autodoors',143]];
+    ['tube-television',190],['packaged-survival-meals',188],['hospital-bed',187],['autodoors',143],
+    ['bionics',383],['cocoa',395],['marine-armor',393],['shield-belts',396],
+    ['psychite-refining',395],['psychoid-brewing',397],['wake-up-production',397],
+    ['mortars',401],['foam-turret',406],['autocannon-turret',406],['transport-pods',409],['uranium-slug-turret',410]];
   for(const [id,schema] of gates){
     const w=camp();fixtureBuilding(w,'research-bench',8,8);remaining(w,id);
     if(id==='vitals-monitor'){advanced(w);analyzer(w);}

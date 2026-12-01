@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest';
 import {deconstructionCamp,fixtureBuilding} from './scenarios/deconstruction.ts';
 import {medicalCamp,controlledInjury} from './scenarios/health.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 import {reorganizationCamp256} from './helpers/group-reorganization-v256.ts';
 import {preparedMap,registryCamp} from './helpers/world-maps-v255.ts';
 import {newCookingBill} from '../src/sim/cooking-bills.ts';
@@ -204,10 +205,15 @@ test('Vanish retains a known player human without clinical death or kidnapping a
 
 test('strict282 migration offers no worker policy and current full save keeps a real named reference exactly',()=>{
  const w=deconstructionCamp(2),s=station(w);expect(validateWorld(w)).toEqual([]);
- const old=JSON.parse(serializeWorld(w));old.schemaVersion=282;const text=JSON.stringify(old),copy=deserializeWorld(text);
- expect(JSON.parse(serializeWorld(copy))).toEqual({...old,schemaVersion:SCHEMA_VERSION});expect(first(copy.structures.find(p=>p.id===s.id)!).worker).toBeUndefined();
+ // Original V282 engine from 8b273027, with an ordinary cooking bill.
+ const text=readHistoricalSave(new URL('./fixtures/legacy-bill-worker-282.json.gz',import.meta.url));
+ const old=JSON.parse(text),copy=deserializeWorld(text);
+ expect(old.schemaVersion).toBe(282);
+ expect(copy).toEqual(numberOnlyWorld(old));
+ const oldStation=old.structures.find((p:Structure)=>p.kind==='campfire');
+ expect(first(copy.structures.find(p=>p.id===oldStation.id)!).worker).toBeUndefined();
  first(s).worker=policy(w.pawns[0]!.id);expect(validateWorld(w)).toEqual([]);const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
- old.structures.find((p:Structure)=>p.id===s.id).bills[0].worker=policy(null);expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/worker/i);
+ oldStation.bills[0].worker=policy(null);expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/worker/i);
 });
 
 test.each([false,true])('public and resident checkpoint/delta retain the same worker and refuse a same-revision wrong human transaction (checkpoint=%s)',checkpoint=>{

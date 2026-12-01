@@ -1,12 +1,16 @@
 import { expect,test } from 'vitest';
-import { createWorld } from '../src/sim/index.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { campTurret,miniTurretCamp } from './scenarios/mini-turret-v212.ts';
-import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
+import type {World} from '../src/sim/types.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
 test('strict192 migration advances only version, preserves all owners and refuses future state before migration',()=>{
-  const old=createWorld(73,32,32);Object.assign(old,{schemaVersion:192});const bytes=JSON.stringify(old);
-  expect(deserializeWorld(bytes)).toEqual({...old,schemaVersion:SCHEMA_VERSION});expect(JSON.stringify(old)).toBe(bytes);
+  // V192 engine from dc01f2fb, one schema before the turret.
+  const bytes=readHistoricalSave(new URL('./fixtures/legacy-mini-turret-192.json.gz',import.meta.url));
+  const old=JSON.parse(bytes);
+  expect(old.schemaVersion).toBe(192);
+  expect(deserializeWorld(bytes)).toEqual(numberOnlyWorld(old));
+  expect(old).toEqual(JSON.parse(bytes));
   const changes:Array<(w:World)=>void>=[
     w=>{w.pawns[0]!.bombRefuge={sourceId:1,target:{x:1,z:1},endCore:240};},
     w=>{w.research={project:null,points:0,gunTurrets:{points:0}};},

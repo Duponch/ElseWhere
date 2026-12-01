@@ -1,11 +1,8 @@
 import {packStartingApparelTint256,startingApparelTintHex256} from '../sim/starting-apparel-color-256';
 import {activeApparelColorHex383} from '../sim/apparel-active-color-383';
-import {GARMENT_ITEMS_402,type WarVeil402,type Robe402,CLOTH_MASK_ITEMS,type ClothMaskItem,GARMENT_ITEMS312,TRIBAL_HEADDRESS_ITEMS_400,type TribalHeaddressItem400,HOOD_ITEMS_399,type HoodItem399,HAT_ITEMS353,DEVILSTRAND_BASE_APPAREL_358,type GarmentItem312,type HatItem353,type DevilstrandBaseApparel358} from '../sim/apparel-definitions';
 import { APPAREL,apparelLabel,type ApparelItem } from '../sim/apparel-rules';
 import {isSmithingApparel267} from '../sim/smithing-apparel-267';
 import {itemCargoKind} from './item-presentation';
-import {TEXTILE_APPAREL_ITEMS308,type TextileApparelItem308} from '../sim/textile-apparel-308';
-import {SPECIAL_APPAREL_ITEMS_383,type SpecialApparelItem383} from '../sim/special-textiles-383';
 import type { World,MaterialPile } from '../sim/types';
 import {TSHIRT_PAINT_OUTFIT} from './human-tailoring';
 
@@ -70,22 +67,8 @@ export function apparelHeadgearCode(look:ReturnType<typeof apparelAppearance>):n
 export const SIMPLE_HELMET_ITEMS267=['steel-simple-helmet','plasteel-simple-helmet','uranium-simple-helmet','silver-simple-helmet','gold-simple-helmet'] as const;
 export const SIMPLE_HELMET_COLORS267=Object.freeze(SIMPLE_HELMET_ITEMS267.map(item=>APPAREL[item].color));
 export const APPAREL_CARGO:Readonly<Record<ApparelItem,number>>=Object.freeze({
-  'wood-war-mask':itemCargoKind('wood-war-mask'),
-  'psychic-foil-helmet':itemCargoKind('psychic-foil-helmet'),
-  ...Object.fromEntries((Object.keys(GARMENT_ITEMS_402) as (WarVeil402|Robe402)[]).map(item=>[item,itemCargoKind(item)])) as Record<WarVeil402|Robe402,number>,
-  ...Object.fromEntries(SPECIAL_APPAREL_ITEMS_383.map(item=>[item,itemCargoKind(item)])) as Record<SpecialApparelItem383,number>,
-  ...Object.fromEntries(TEXTILE_APPAREL_ITEMS308.map(item=>[item,itemCargoKind(item)])) as Record<TextileApparelItem308,number>,
-  ...Object.fromEntries(GARMENT_ITEMS312.map(item=>[item,itemCargoKind(item)])) as Record<GarmentItem312,number>,
-  ...Object.fromEntries(CLOTH_MASK_ITEMS.map(item=>[item,itemCargoKind(item)])) as Record<ClothMaskItem,number>,
-  ...Object.fromEntries(TRIBAL_HEADDRESS_ITEMS_400.map(item=>[item,itemCargoKind(item)])) as Record<TribalHeaddressItem400,number>,
-  ...Object.fromEntries(HOOD_ITEMS_399.map(item=>[item,itemCargoKind(item)])) as Record<HoodItem399,number>,
-  ...Object.fromEntries(HAT_ITEMS353.map(item=>[item,itemCargoKind(item)])) as Record<HatItem353,number>,
-  ...Object.fromEntries(DEVILSTRAND_BASE_APPAREL_358.map(item=>[item,itemCargoKind(item)])) as Record<DevilstrandBaseApparel358,number>,
-  'wood-plate-armor':itemCargoKind('wood-plate-armor'),'steel-plate-armor':itemCargoKind('steel-plate-armor'),
-  'plasteel-plate-armor':itemCargoKind('plasteel-plate-armor'),'uranium-plate-armor':itemCargoKind('uranium-plate-armor'),
-  'silver-plate-armor':itemCargoKind('silver-plate-armor'),'gold-plate-armor':itemCargoKind('gold-plate-armor'),
-  'steel-simple-helmet':itemCargoKind('steel-simple-helmet'),'plasteel-simple-helmet':itemCargoKind('plasteel-simple-helmet'),
-  'uranium-simple-helmet':itemCargoKind('uranium-simple-helmet'),'silver-simple-helmet':itemCargoKind('silver-simple-helmet'),'gold-simple-helmet':itemCargoKind('gold-simple-helmet'),
+  ...Object.fromEntries((Object.keys(APPAREL) as ApparelItem[]).map(item=>[item,itemCargoKind(item)])) as Record<ApparelItem,number>,
+  // Keep the legacy identifiers for the historical presentation contracts.
   'foxfur-tribalwear':76,'foxfur-shirt':77,'foxfur-pants':78,'foxfur-duster':79,'foxfur-parka':80,
   'plainleather-tribalwear':39,
   'plainleather-shirt':40,
@@ -109,8 +92,6 @@ export const APPAREL_CARGO:Readonly<Record<ApparelItem,number>>=Object.freeze({
   'muffalo-wool-parka':58,
   'flak-helmet':59,
   'flak-pants':84,'plasteel-flak-helmet':85,
-  'shield-belt':itemCargoKind('shield-belt'),
-  'marine-armor':itemCargoKind('marine-armor'),'marine-helmet':itemCargoKind('marine-helmet'),
   'recon-helmet':72,'recon-armor':81,'cloth-tuque':82,'muffalo-wool-tuque':83,
   'cloth-shirt':22,'flak-vest':23,'cloth-tribalwear':26,'light-leather-shirt':31,'light-leather-tribalwear':32,
   'cloth-pants':33,'light-leather-pants':34,'cloth-duster':35,'light-leather-duster':36,'cloth-parka':37,'light-leather-parka':38,

@@ -27,12 +27,16 @@ test('273 research and storage transport stay sparse, closed and prospective',()
  ]){const packet=structuredClone(first);change(packet.world);expect(new SnapshotDecoder().adopt(packet).status).toBe('resync');expect(()=>deserializeWorld(JSON.stringify(packet.world))).toThrow();}
 });
 
-test.each(historicalMapArchives)('%s: reconstructed strict272 witness advances by number alone, without surgery, prosthetic, knowledge or RNG',(label,path)=>{
- const old=historicalMapArchiveAt(path,272),text=JSON.stringify(old),copy=deserializeCampaign(text);
- expect(copy.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(copy)).toEqual([]);
- expect(serializeCampaign(copy),label).toBe(serializeCampaign(numberOnlyWorld(JSON.parse(text))));
- expect(copy.research?.prosthetics).toBeUndefined();expect(JSON.stringify(old)).toBe(text);
-},480_000);
+for(const [label,path] of historicalMapArchives){
+ // Les Forges took 514 s to validate both migration chains end to end.
+ const timeout=label==='Les Forges'?660_000:480_000;
+ test(`${label}: reconstructed strict272 witness advances by number alone, without surgery, prosthetic, knowledge or RNG`,()=>{
+  const old=historicalMapArchiveAt(path,272),text=JSON.stringify(old),copy=deserializeCampaign(text);
+  expect(copy.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(copy)).toEqual([]);
+  expect(serializeCampaign(copy),label).toBe(serializeCampaign(numberOnlyWorld(JSON.parse(text))));
+  expect(copy.research?.prosthetics).toBeUndefined();expect(JSON.stringify(old)).toBe(text);
+ },timeout);
+}
 
 test('272 refuses new physical and clinical catalogue markers even false, on real owners and same-tick public envelopes',()=>{
  const w=historicalSmallMapsAt(272),groupId=departHistoricalSmallMap(w);

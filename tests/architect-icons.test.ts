@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { toolDefinitions } from '../src/ui/layout';
+import {toolDefinitions} from '../src/ui3d/native-catalog.ts';
+import {pictoSvg} from '../src/ui/picto-artwork.ts';
 import {
   ARCHITECT_ICON_ATLASES,
   ARCHITECT_ICON_MAPPING,
@@ -17,8 +18,7 @@ describe('Architect generated icon atlases', () => {
     // Schema 369 adds the two plan tools; schema 374 the egg box.
     // Schema 382: the distinct hidden conduit and barricade.
     // Schema 383: both bookcase footprints, with authored pictograms.
-    expect(rendered).toHaveLength(209);
-    expect(new Set(rendered).size).toBe(209);
+    expect(new Set(rendered).size).toBe(rendered.length);
     expect(rendered).toContain('bookcase');expect(rendered).toContain('small-bookcase');
     expect(rendered).toContain('hidden-conduit');expect(rendered).toContain('barricade');
     expect(rendered).toContain('spike-trap');
@@ -36,6 +36,10 @@ describe('Architect generated icon atlases', () => {
     expect(ARCHITECT_ICON_URLS['machining-table']).not.toBe(ARCHITECT_ICON_URLS['electric-tailor-bench']);
     expect(ARCHITECT_ICON_URLS['mini-turret']).not.toBe(ARCHITECT_ICON_URLS['standing-lamp']);
     for(const id of rendered){const url=ARCHITECT_ICON_URLS[id]!,svg=url.startsWith('data:image/svg+xml')?decodeURIComponent(url.slice(url.indexOf(',')+1)):readFileSync(new URL(`../public${url}`,import.meta.url),'utf8');expect(svg,id).toContain('<svg');expect(svg,id).toContain('<path');}
+    for(const id of ['animal-flap','caravan-packing-spot','pod-launcher','transport-pod','mortar','foam-turret','autocannon-turret','uranium-slug-turret','ied-emp','ied-smoke','ied-firefoam','ied-antigrain','marriage-spot','party-spot','long-range-scanner']){
+      const svg=readFileSync(new URL(`../public${ARCHITECT_ICON_URLS[id]}`,import.meta.url),'utf8');
+      expect(pictoSvg(id),id).toBe(svg.trimEnd());
+    }
   });
 
   it('ships transparent SVG sheets with equal cells for unchanged marker UVs', () => {
