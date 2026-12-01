@@ -36,7 +36,7 @@ describe('Architect generated icon atlases', () => {
     expect(ARCHITECT_ICON_URLS['machining-table']).not.toBe(ARCHITECT_ICON_URLS['electric-tailor-bench']);
     expect(ARCHITECT_ICON_URLS['mini-turret']).not.toBe(ARCHITECT_ICON_URLS['standing-lamp']);
     for(const id of rendered){const url=ARCHITECT_ICON_URLS[id]!,svg=url.startsWith('data:image/svg+xml')?decodeURIComponent(url.slice(url.indexOf(',')+1)):readFileSync(new URL(`../public${url}`,import.meta.url),'utf8');expect(svg,id).toContain('<svg');expect(svg,id).toContain('<path');}
-    for(const id of ['animal-flap','caravan-packing-spot','pod-launcher','transport-pod','mortar','foam-turret','autocannon-turret','uranium-slug-turret','ied-emp','ied-smoke','ied-firefoam','ied-antigrain','marriage-spot','party-spot','long-range-scanner']){
+    for(const id of ['animal-flap','caravan-packing-spot','pod-launcher','transport-pod','mortar','foam-turret','autocannon-turret','uranium-slug-turret','ied-emp','ied-smoke','ied-firefoam','ied-antigrain','marriage-spot','party-spot','long-range-scanner','wall-torch','moisture-pump','flatscreen-television']){
       const svg=readFileSync(new URL(`../public${ARCHITECT_ICON_URLS[id]}`,import.meta.url),'utf8');
       expect(pictoSvg(id),id).toBe(svg.trimEnd());
     }

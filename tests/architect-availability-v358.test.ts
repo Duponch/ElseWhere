@@ -39,7 +39,7 @@ function command(world:World,tool:Tool):DesignateCommand {
     Object.assign(fixtureBuilding(world,'ship-beam',8,7),{material:'steel',orientation:1});
   if(tool==='transport-pod')
     Object.assign(fixtureBuilding(world,'pod-launcher',9,8),{material:'steel'});
-  if(tool==='wall-lamp')
+  if(tool==='wall-lamp'||tool==='wall-torch')
     Object.assign(fixtureBuilding(world,'wall',8,9),{material:'wood'});
   if(tool==='build-bridge'||tool==='remove-bridge')world.tiles[8*world.width+8]={terrain:'marsh',...(tool==='remove-bridge'?{bridge:true}:{})};
   if(tool==='hopper')Object.assign(fixtureBuilding(world,'nutrient-paste-dispenser',10,8),{material:'steel',power:{on:true,parentId:null}});
