@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { createWorld } from '../src/sim/index';
 import type { NativePage, NativeUiActions, NativeUiState } from '../src/ui3d/native-contract';
 import { buildNativeInspector, setNativeInspectorTab } from '../src/ui3d/native-inspector';
-import { layoutNativePage, wrapNativeText, type TextMeasure } from '../src/ui3d/native-layout';
+import { layoutNativePage, NATIVE_TAB_CARD_PAD, wrapNativeText, type TextMeasure } from '../src/ui3d/native-layout';
+import type {NeedBarSpec} from '../src/ui3d/native-tab-needs';
 
 // Portrait pixels are a separate renderer service; these tests exercise the real
 // confirmed inspector model and its pixel layout without building a 3D portrait.
@@ -28,66 +29,64 @@ function inspector(tab: 'bio' | 'needs') {
   return { page: buildNativeInspector(state, actions)!, world, pawn };
 }
 
-describe('native V480 dossier uses stable bounds without dropping information density', () => {
-  it('keeps Bio at 700 × 620 with all twelve skill meters visible at the revised type scale', () => {
+describe('native inspector density at the Core tab dimensions', () => {
+  it('keeps all twelve Bio skill meters visible in both viewports', () => {
     const { page } = inspector('bio');
-    expect([page.width, page.height]).toEqual([700, 620]);
+    expect(page.inspectTab).toMatchObject({id:'bio',width:514,height:489,margin:17});
     const boxes = viewports.map(viewport => layoutNativePage(page, viewport, false, measure));
-    expect([boxes[0]!.width,boxes[0]!.height]).toEqual([700,620]);
-    expect([boxes[1]!.width,boxes[1]!.height,boxes[1]!.contentHeight]).toEqual([boxes[0]!.width,boxes[0]!.height,boxes[0]!.contentHeight]);
-    for (const box of boxes) {
-      expect(box.header).toBe(40);expect(box.body.height).toBe(426);
-      expect(box.inspectorParts).toBeDefined();expect(box.inspectorParts!.sheet.height).toBe(box.header+box.body.height+8);
-      expect(box.inspectorParts!.tabs.y).toBeGreaterThanOrEqual(box.inspectorParts!.sheet.height+4);
-      expect(box.inspectorParts!.summary.y).toBeGreaterThanOrEqual(box.inspectorParts!.tabs.y+box.inspectorParts!.tabs.height+4);
-      expect(box.height).toBeLessThanOrEqual(686);
-      const skills = box.rows.filter(entry => entry.row.id.startsWith('skill-'));
-      expect(skills.map(entry => entry.row.id)).toEqual([
-        'skill-shooting', 'skill-melee', 'skill-construction', 'skill-mining', 'skill-cooking', 'skill-plants',
-        'skill-animals', 'skill-crafting', 'skill-artistic', 'skill-medicine', 'skill-social', 'skill-intellectual',
+    for(const box of boxes){
+      const {sheet,tabs,summary}=box.inspectorParts!;
+      expect([sheet.width,sheet.height]).toEqual([514,489]);
+      expect(tabs.y).toBe(sheet.y+sheet.height);
+      expect(summary.y).toBe(tabs.y+tabs.height);
+      const card=box.rows.find(entry=>entry.row.id==='bio-card')!.bio!;
+      expect(card.overflow).toBe(false);
+      expect(card.skills.map(skill=>skill.item.id)).toEqual([
+        'skill-shooting','skill-melee','skill-construction','skill-mining','skill-cooking','skill-plants',
+        'skill-animals','skill-crafting','skill-artistic','skill-medicine','skill-social','skill-intellectual',
       ]);
-      expect(skills.every(entry => entry.row.column === 1)).toBe(true);
-      expect(box.rows.some(entry => entry.row.column === 0)).toBe(true);
-      const left = box.rows.find(entry => entry.row.column === 0)!;
-      for (const skill of skills) {
-        expect(skill.x).toBeGreaterThan(left.x + left.width);
-        expect(skill.top).toBeGreaterThanOrEqual(0);
-        expect(skill.top + skill.height).toBeLessThanOrEqual(box.body.height);
-        expect(skill.row.meter?.max).toBe(20);
-        expect(skill.row.meter?.secondary).toBeDefined();
-        expect(skill.row.hint).toContain('Expérience du niveau');
+      for(const skill of card.skills){
+        expect(skill.row.x).toBeGreaterThanOrEqual(card.left.x+card.left.width);
+        expect(skill.row.y).toBeGreaterThanOrEqual(card.columnsTop);
+        expect(skill.row.y+skill.row.height).toBeLessThanOrEqual(card.height);
+        expect(skill.bar).toBeDefined();
+        expect(skill.fill).toBe(Math.max(.01,skill.item.level/20));
+        expect(skill.item.hint).toContain('Expérience du niveau');
       }
     }
+    expect(boxes[1]!.contentHeight).toBe(boxes[0]!.contentHeight);
   });
 
-  it('keeps Needs on the same 700 × 620 sheet as Bio without losing its values, meters or tooltips', () => {
+  it('keeps Needs bars, values and tooltips in their own card at either viewport width', () => {
     const { page } = inspector('needs');
-    expect([page.width, page.height]).toEqual([700, 620]);
-    const [ordinary, wide] = viewports.map(viewport => layoutNativePage(page, viewport, false, measure));
-    expect(ordinary!.width).toBe(700); expect(ordinary!.height).toBe(620);
-    expect([wide!.width, wide!.height, wide!.contentHeight]).toEqual([ordinary!.width, ordinary!.height, ordinary!.contentHeight]);
-    expect(page.rows.find(row => row.id === 'need-hunger')?.column).toBe(0);
-    expect(page.rows.find(row => row.id === 'need-mood')?.column).toBe(1);
-    expect(page.rows.filter(row => row.id.startsWith('need-') || row.id === 'recreation-level').every(row => row.meter)).toBe(true);
-    expect(ordinary!.rows.map(entry => entry.row.id)).toEqual(page.rows.map(row=>row.id));
-    for(const entry of ordinary!.rows)expect(entry.row).toMatchObject(page.rows.find(row=>row.id===entry.row.id)!);
-    for(const viewport of viewports){
-      const box=layoutNativePage(page,viewport,false,measure);
-      expect(box.body.height).toBe(426);
-      const needs=box.rows.filter(entry=>entry.row.id.startsWith('need-')||entry.row.id==='recreation-level');
-      expect(needs.every(entry=>entry.top+entry.height<=box.body.height)).toBe(true);
-      for(const entry of box.rows)if(entry.row.id!=='pawn-tabs'){
-        expect(entry.top).toBeGreaterThanOrEqual(0);
-        expect(entry.top+entry.height).toBeLessThanOrEqual(box.contentHeight);
-        expect(entry.row).toBe(page.rows.find(row=>row.id===entry.row.id));
+    expect(page.inspectTab).toMatchObject({id:'needs',width:580,height:520});
+    const row=page.rows.find(row=>row.card?.type==='needs')!;
+    const spec=row.card!;
+    if(spec.type!=='needs'||!spec.mood)throw Error('Missing colonist needs and mood');
+    const needs:readonly NeedBarSpec[]=[...spec.needs,spec.mood];
+    const boxes=viewports.map(viewport=>layoutNativePage(page,viewport,false,measure));
+    for(const box of boxes){
+      const entry=box.rows.find(entry=>entry.row===row)!,card=entry.card!,parts=box.inspectorParts!;
+      expect([parts.sheet.width,parts.sheet.height]).toEqual([580+NATIVE_TAB_CARD_PAD*2,card.height+NATIVE_TAB_CARD_PAD*2]);
+      expect(entry.top+entry.height).toBeLessThanOrEqual(box.body.height);
+      expect(box.regions.navigation).toEqual({...parts.tabs,contentHeight:parts.tabs.height});
+      const bars=card.items.filter(item=>item.k==='bar');
+      expect(spec.needs.map(need=>need.id)).toEqual(expect.arrayContaining(['need-hunger','recreation-level']));
+      expect(bars.map(bar=>bar.fill)).toEqual(needs.map(need=>need.level));
+      for(const need of needs){
+        const target=card.targets.find(t=>t.id===(need===spec.mood?need.id:'need:'+need.id))!;
+        expect(target.hint).toBe(need.hint);
+        expect(target.y+target.h).toBeLessThanOrEqual(card.height);
+        if(need===spec.mood)expect(target.x).toBe(225);else expect(target.x).toBe(0);
       }
-      expect(box.rows.find(entry=>entry.row.id==='pawn-tabs')?.row.region).toBe('navigation');
-      expect(box.regions.navigation).toEqual({...box.inspectorParts!.tabs,contentHeight:box.inspectorParts!.tabs.height});
       for(const action of box.actions){
-        expect(action.y+box.header).toBeGreaterThanOrEqual(box.inspectorParts!.actions.y);
-        expect(action.y+box.header+action.height).toBeLessThanOrEqual(box.height);
+        const y=action.y+box.header;
+        const lane=action.control.id==='inspect-tab-close'?parts.sheet:action.control.id==='inspect-info'?parts.summary:parts.actions;
+        expect(y).toBeGreaterThanOrEqual(lane.y);
+        expect(y+action.height).toBeLessThanOrEqual(lane.y+lane.height);
       }
     }
+    expect(boxes[1]!.contentHeight).toBe(boxes[0]!.contentHeight);
   });
 
   it('retains every long content row and its full extent across partial scroll positions', () => {
@@ -97,7 +96,8 @@ describe('native V480 dossier uses stable bounds without dropping information de
     const box = layoutNativePage(page, viewports[0], false, measure);
     expect(box.rows.map(entry => entry.row)).toEqual(rows);
     expect(box.contentHeight).toBeGreaterThan(box.body.height);
-    expect(box.rows.at(-1)!.top + box.rows.at(-1)!.height).toBe(box.contentHeight);
+    const gap=box.rows[1]!.top-box.rows[0]!.height;
+    expect(box.rows.at(-1)!.top + box.rows.at(-1)!.height + gap).toBe(box.contentHeight);
     for (const entry of box.rows) {
       expect(entry.detailLines.join(' ')).toBe(entry.row.detail);
       expect(entry.top + entry.height).toBeLessThanOrEqual(box.contentHeight);
@@ -108,7 +108,7 @@ describe('native V480 dossier uses stable bounds without dropping information de
     expect(visible[0]!.top).toBeLessThan(partialScroll);
     expect(visible.at(-1)!.top + visible.at(-1)!.height).toBeGreaterThan(partialScroll + box.body.height);
     const maxScroll = box.contentHeight - box.body.height, last = box.rows.at(-1)!;
-    expect(last.top + last.height - maxScroll).toBeCloseTo(box.body.height);
+    expect(last.top + last.height - maxScroll).toBeCloseTo(box.body.height-gap);
     expect(last.top - maxScroll).toBeLessThan(box.body.height);
     expect(box.rows).toHaveLength(60);
   });
