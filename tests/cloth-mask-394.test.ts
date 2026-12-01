@@ -19,6 +19,13 @@ test('projects the worn mask color without replacing hair bits or widening the r
  const item='hyperweave-cloth-mask',piece:MaterialPile={id:10,kind:'apparel',item,quantity:1,owner:{type:'apparel',pawnId:1},apparel:newApparelState(item)};
  expect(apparelAppearance().maskColor).toBeUndefined();
  expect(apparelAppearance([piece]).maskColor).toBe(APPAREL[item].color);
+ // Core 1.6 Apparel_ClothMask, Apparel_WarMask and Apparel_WarVeil all declare
+ // renderSkipFlags None: each mask is painted while the beard stays drawn.
+ for(const worn of ['cloth-war-veil','wood-war-mask'] as const){
+   const veil:MaterialPile={id:11,kind:'apparel',item:worn,quantity:1,owner:{type:'apparel',pawnId:1},apparel:newApparelState(worn)};
+   expect(apparelAppearance([veil]).maskColor,worn).toBe(APPAREL[worn].color);
+   expect(apparelAppearance([veil]),worn).not.toHaveProperty('maskHidesBeard');
+ }
  for(const hair of Object.values(HAIR_MASKS)){
    expect(hairAndClothMask396(hair,undefined)).toBe(hair);
    for(const color of [0,0xffffff,APPAREL[item].color]){

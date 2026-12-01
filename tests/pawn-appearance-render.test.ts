@@ -8,7 +8,7 @@ import {appearanceOf,HAIR_STYLES} from '../src/sim/pawn-appearance';
 import {appearanceShape} from '../src/render/pawn-appearance-shape';
 import {HAIR_PARTS,BEARD_PARTS,HAIR_MASKS} from '../src/render/pawn-appearance-shape';
 import {portraitDataUrl,portraitExpressionOf,portraitCacheSize} from '../src/ui/pawn-portrait';
-import {apparelAppearance,visibleHairMask} from '../src/render/character-apparel';
+import {apparelAppearance,OPEN_HEADGEAR_HAIR,visibleHairMask} from '../src/render/character-apparel';
 import {HUMAN_REFERENCE_SCALE,origamiHumanParts} from '../src/render/origami/human-geometry';
 import {HUMAN_CHEST_RISE,HUMAN_HAIR_BACK_FIT,HUMAN_HAIR_SIDE_FIT,fitHumanBindPoint,humanTorsoFraction} from '../src/render/human-bind-fit';
 import {BODY_PROPORTIONS} from '../src/render/pawn-appearance-shape';
@@ -98,7 +98,7 @@ test('all hair identities have mirrored outlines except the intentional side swe
   }finally{for(const part of parts)part.geometry.dispose();}
 });
 
-test('open headgear retains only the low locks and trims them below the original rims',()=>{
+test('open headgear keeps the nape, sides and long locks and trims them below the original rims',()=>{
   const parts=origamiHumanParts(true,false,false,false,true);
   try{
     const caps=['apparel-flak-rim','apparel-tuque-cuff','apparel-simple-rim','apparel-cowboy-brim','apparel-bowler-brim'];
@@ -107,12 +107,12 @@ test('open headgear retains only the low locks and trims them below the original
       expect(visibleHairMask(raw,0),name).toBe(raw);
       expect(visibleHairMask(raw,4),name).toBe(0);
       expect(visibleHairMask(raw,0,true),name).toBe(0);
-      for(const code of [2,6,8,10,12,14])expect(visibleHairMask(raw,code),name).toBe(['long','wavy','tails'].includes(name)?832:0);
+      for(const code of [2,6,8,10,12,14])expect(visibleHairMask(raw,code),name).toBe(raw&OPEN_HEADGEAR_HAIR);
     }
-    for(const index of [6,8,9]){
+    for(const index of [1,4,5,6,8,9]){
       const lock=part(`identity-hair-${index}`),positions=lock.geometry.getAttribute('position'),scale=HUMAN_REFERENCE_SCALE;
       const points=Array.from({length:positions.count},(_,i)=>[0,1,2].map(k=>(positions.getComponent(i,k)+lock.at[k]!)*scale) as [number,number,number]);
-      const fit=index===6?HUMAN_HAIR_BACK_FIT:HUMAN_HAIR_SIDE_FIT;
+      const fit=index===1||index===6?HUMAN_HAIR_BACK_FIT:HUMAN_HAIR_SIDE_FIT;
       const covered=points.map(p=>fitHumanBindPoint(p,fit,0,false,true,scale));
       for(const id of caps){
         const rim=part(id),y=rim.geometry.getAttribute('position');

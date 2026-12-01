@@ -1595,7 +1595,8 @@ export class PawnLayer {
       const hood=headgear===0&&look.silhouette===4&&!look.jacket;
       const hairMask=this.referenceRig?visibleHairMask(variant[2],headgear,hood):variant[2];
       const bodyStage=humanCorpseVisualStage(world,pawn,body),maskColor=look.reconHelmet||bodyStage>1?undefined:look.maskColor;
-      const beard=maskColor===undefined?variant[3]:0;
+      // Core hides the beard only under FullHead headgear without skip flags (recon, marine).
+      const beard=headgear===4?0:variant[3];
       shape.setXYZW(index,packHumanShape(variant[0],bodyStage,humanLimbVisualMask(pawn)),variant[1],hairAndClothMask396(hairMask,maskColor),beard);
       scratchColor.setHex(look.color??(isColonist(pawn)?pawnBaseColor(pawn.id):pawn.visitor&&!world.visitors?.groups.find(g=>g.id===pawn.visitor!.group)?.hostile?0x77958f:0xb74736));
       if(pawn.state==='dead')scratchColor.setHex(0x73756c);

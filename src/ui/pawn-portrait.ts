@@ -166,7 +166,7 @@ function portraitUvTransform(uv:Face['uv'],points:readonly (readonly[number,numb
 
 function makeSvg(appearance: PawnAppearance, look: ApparelLook, weaponItem: string | undefined, expression:PortraitExpression,limbMask:number): string {
   const [body,head,hair,beard]=appearanceShape(appearance,look.marine),headgear=apparelHeadgearCode(look);
-  const variant=[body,head,visibleHairMask(hair,headgear,headgear===0&&look.silhouette===4&&!look.jacket),beard] as const;
+  const variant=[body,head,visibleHairMask(hair,headgear,headgear===0&&look.silhouette===4&&!look.jacket),headgear===4?0:beard] as const;
   const [shoulder,waist]=wornBodyProportions(body)!;
   const weaponDye = weaponVisual(weaponItem)?.dye;
   const polygons: { z: number; art: string }[] = [];

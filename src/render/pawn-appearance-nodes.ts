@@ -68,7 +68,10 @@ export function pawnMorph(point:Node<'vec3'>,origami=false,traits?:{bone:Node<'f
         // Expand the original nose faces into a fitted lower-face panel.
         fitted.x.mulAssign(4.9);
         fitted.y.assign(fitted.y.sub(1.41*scale).mul(1.45).add(1.35*scale));
-        fitted.z.assign(fitted.z.sub(.19*scale).mul(.44).add(.197*scale));
+        // Core draws the mask apparel layer above the beard. A visible beard
+        // (low five bits of aShape.w) reaches z≈.26: the panel then sits just in front.
+        const bearded=shape.w.toUint().bitAnd(uint(31)).notEqual(uint(0));
+        fitted.z.assign(fitted.z.sub(.19*scale).mul(.44).add(bearded.select(float(.272*scale),float(.197*scale))));
       });
     });
     return fitted;

@@ -260,7 +260,7 @@ export function origamiHumanGeometry(includeSmithing=false,includeMace=false,inc
   const append=(target:number[],source:THREE.BufferGeometry,part:OrigamiHumanPart,base?:number[],expand?:number[])=>{
     const start=target.length;
     const position=source.getAttribute('position'),normal=source.getAttribute('normal'),uv=source.getAttribute('uv'),tint=new THREE.Color(part.color),c=Math.cos(part.roll??0),s=Math.sin(part.roll??0);
-    const fit=part.dye===106?HUMAN_HAIR_BACK_FIT:part.dye===108||part.dye===109?HUMAN_HAIR_SIDE_FIT:0;
+    const fit=part.dye===101||part.dye===106?HUMAN_HAIR_BACK_FIT:part.dye===104||part.dye===105||part.dye===108||part.dye===109?HUMAN_HAIR_SIDE_FIT:0;
     const omit=source===part.geometry?buriedFace(part):undefined;
     const authoredBase=source.userData.basePosArray as Float32Array|undefined,authoredExpand=source.userData.expandDirArray as Float32Array|undefined;
     for(let i=0;i<position.count;i++){

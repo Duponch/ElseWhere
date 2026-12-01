@@ -10,10 +10,13 @@ import {TSHIRT_PAINT_OUTFIT} from './human-tailoring';
 const activeColor383=(p:MaterialPile|undefined)=>p?.apparel?.activeColor383?activeApparelColorHex383(p.apparel.activeColor383):undefined;
 const garmentColor=(p:MaterialPile|undefined)=>p?activeColor383(p)??APPAREL[p.item as ApparelItem].color:undefined;
 
+export const OPEN_HEADGEAR_HAIR=(1<<1)|(1<<4)|(1<<5)|(1<<6)|(1<<8)|(1<<9);
 export function visibleHairMask(hair:number,headgear:number,hood=false):number {
   if(hood||headgear===4)return 0;
-  // Every open rim retains the three pieces authored entirely below it.
-  return headgear===0?hair:hair&((1<<6)|(1<<8)|(1<<9));
+  // An open hat or helmet keeps every lock that hangs below its rim: nape (1),
+  // short sides (4, 5), long back (6) and long sides (8, 9). Their tops are
+  // clamped under the rim by the hair fit; crown, fringe, bun and volume stay inside.
+  return headgear===0?hair:hair&OPEN_HEADGEAR_HAIR;
 }
 
 const shieldProjections396=new WeakMap<ReadonlyMap<number,readonly MaterialPile[]>,MaterialPile[]>();
@@ -36,6 +39,8 @@ export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
   const utility417=utility?WORN_UTILITY_CODES_417[utility.item as keyof typeof WORN_UTILITY_CODES_417]:undefined;
   const family=(name:string)=>pieces.find(p=>APPAREL[p.item as ApparelItem]?.family===name);
   const tuque=pieces.find(p=>{const f=APPAREL[p.item as ApparelItem]?.family;return f==='tuque'||f==='hood'||f==='tribal-headdress'||f==='war-veil';}),vest=pieces.find(p=>p.item==='flak-vest');
+  // Core 1.6: the cloth mask, war mask and war veil all declare renderSkipFlags
+  // None, so the beard stays drawn and the mask is painted in front of it.
   const mask=family('cloth-mask')??pieces.find(p=>p.item==='wood-war-mask'||APPAREL[p.item as ApparelItem]?.family==='war-veil');
   const hat=family('cowboy-hat')??family('bowler-hat');
   const shirt=family('shirt')??family('tshirt'),tribal=family('tribalwear'),pants=pieces.find(p=>p.item==='flak-pants')??family('pants'),outer=family('duster')??family('parka')??family('jacket')??family('robe');

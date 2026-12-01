@@ -119,7 +119,7 @@ function pawnSection(context:GraphicsStyleContext,id:string,label:string,rows:Hu
     const tint=packPawnPigment(new THREE.Color(row.tint)),skin=new THREE.Color(row.skin),hair=new THREE.Color(row.hair);
     write(geometry,'aTint',index,[tint,tint,packPawnPigment(new THREE.Color(PANTS[Math.floor(row.pants)]??PANTS[0]))]);write(geometry,'aSkin',index,skin.toArray());write(geometry,'aHairBlood',index,[hair.r,hair.g,hair.b,0]);
     const headgear=row.flags&14,hood=headgear===0&&row.silhouette===4&&(row.flags&JACKET_FLAG)===0;
-    write(geometry,'aShape',index,[row.body+row.stage*10,row.head,visibleHairMask(row.hairMask,headgear,hood),row.beardMask+(row.palette??0)*32]);
+    write(geometry,'aShape',index,[row.body+row.stage*10,row.head,visibleHairMask(row.hairMask,headgear,hood),(headgear===4?0:row.beardMask)+(row.palette??0)*32]);
     write(geometry,'aEquipment',index,[row.weapon,row.silhouette,row.flags,packPawnPigment(new THREE.Color(row.hat??APPAREL['flak-helmet'].color))]);
     const bounds=new THREE.Box3(new THREE.Vector3(x-1.6,-.05,z-1.8),new THREE.Vector3(x+1.6,2.9,z+1.8));
     items.push(item(row.id,row.label,humanStatus(),bounds,[row.note,'Modèle partagé par les textures Pastel et Gouache ; cadrage large pour voir aussi les accessoires.'].filter(Boolean).join(' ')));
