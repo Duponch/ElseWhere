@@ -1,10 +1,9 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
-import { stripV120 } from './scenarios/strip-v120';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 import { expect,test } from 'vitest';
-import { equipmentCamp } from './scenarios/equipment';
 import { controlledInjury } from './scenarios/health';
 import { applyCommand,stepWorld,createWorld } from '../src/sim/engine';
+import {processEquipment} from '../src/sim/equipment';
+import {releaseWork} from '../src/sim/work-release';
 import { addMaterial,reservedSource } from '../src/sim/materials';
 import { apparelMoveFactor,wornApparel,armorPiece } from '../src/sim/apparel-rules';
 import { apparelProtection } from '../src/sim/apparel-protection';
@@ -15,6 +14,7 @@ import { healthRandom } from '../src/sim/health';
 import { createMedicalRecord } from '../src/sim/injury-state';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import { apparelProjection,apparelAppearance } from '../src/render/character-apparel';
 import { SCHEMA_VERSION } from '../src/sim/types';
 import type { World,MaterialPile } from '../src/sim/types';
@@ -27,14 +27,22 @@ function replay(w:World,n=1){const c=deserializeWorld(serializeWorld(w));stepWor
 function wear(w:World,pile:MaterialPile){expect(order(w,pile).ok).toBe(true);until(w,()=>pile.owner.type==='apparel');}
 
 test('physical wardrobe: reserved approach, timed dressing, independent layers, GPU/portrait projection and strict saved continuation',()=>{
-  const w=apparelCamp(),p=w.pawns[0]!,vest=w.piles[0]!,shirt=w.piles[1]!,rng=w.rng,next=w.nextId;
+  const w=apparelCamp(),p=w.pawns[0]!,vest=w.piles[0]!,shirt=w.piles[1]!;
   vest.apparel!.quality='excellent';vest.apparel!.hitPoints=71;
+  const unworn=structuredClone(vest.apparel!);
   expect(order(w,vest).ok).toBe(true);expect(reservedSource(w,vest.id)).toBe(1);expect(order(w,vest,'wear',w.pawns[1]!).ok).toBe(false);replay(w,4);
   until(w,()=>p.equipmentTask?.progress===1);expect(vest.owner.type).toBe('ground');expect(p.equipmentTask!.duration).toBe(30);replay(w,15);expect(vest.owner.type).toBe('ground');
-  until(w,()=>vest.owner.type==='apparel');expect(vest.apparel).toEqual({quality:'excellent',hitPoints:71,forced:true});expect(w.rng).toBe(rng);expect(w.nextId).toBe(next);
+  until(w,()=>p.equipmentTask?.progress===29);
+  const completion=deserializeWorld(serializeWorld(w)),worker=completion.pawns[0]!,rng=completion.rng,next=completion.nextId;
+  processEquipment(completion,worker,{move:()=>{throw Error('Dressing completion requested a new path');},search:()=>null,
+    release:()=>releaseWork(completion,worker),event:()=>{}});
+  expect(completion.piles[0]!.owner).toEqual({type:'apparel',pawnId:p.id});
+  expect(completion.piles[0]!.apparel).toEqual({...unworn,forced:true});
+  expect(completion.rng).toBe(rng);expect(completion.nextId).toBe(next);
+  until(w,()=>vest.owner.type==='apparel');expect(vest.apparel).toEqual({...unworn,forced:true});
   expect(apparelMoveFactor(w,p)).toBeCloseTo(4.48/4.6);wear(w,shirt);expect(wornApparel(w,p)).toHaveLength(2);
   const look=apparelAppearance(apparelProjection(w).get(p.id));expect(look).toMatchObject({shirt:true,vest:true,signature:'cloth-shirt flak-vest'});
-  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();expect(decoder.adopt(encoder.encode(w,0,1))).toMatchObject({status:'applied',world:w});replay(w,3);
+  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();expect(decoder.adopt(encoder.encode(w,0,1))).toMatchObject({status:'applied',world:campaignPresentation(w)});replay(w,3);
   expect(order(w,vest,'remove').ok).toBe(true);replay(w,29);expect(vest.owner.type).toBe('apparel');stepWorld(w);expect(vest.owner.type).toBe('ground');expect(vest.apparel!.forbidden).toBe(true);expect(apparelMoveFactor(w,p)).toBe(1);valid(w);
 });
 
@@ -58,13 +66,16 @@ test('full ground rejects removal without deletion, injury interruption retains 
 });
 
 test('strict V62 migration invents no clothing; V63 rejects impossible owners, metadata, conflicts, phases and future fields',()=>{
-  const old=withoutPredatorFoodPolicies(stripV120(equipmentCamp(1)));
-  // A current default food permission is not part of this declared schema62 witness.
-  for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='pemmican');
-  ((old as any).schemaVersion=62,withoutResearch(old));const migrated=deserializeWorld(JSON.stringify(old));expect(migrated).toEqual(stripV120(withMigratedResearch({...old,schemaVersion:SCHEMA_VERSION})));
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-teaching-camp-62.json.gz',import.meta.url));
+  const old=JSON.parse(legacy),migrated=deserializeWorld(legacy);
+  expect(old.schemaVersion).toBe(62);expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(migrated).toEqual(numberOnlyWorld(old));
+  expect(migrated.piles.some(p=>p.kind==='apparel')).toBe(false);
   const w=apparelCamp(1),vest=w.piles[0]!;wear(w,vest);
   const invalid=(mutate:(v:World)=>void)=>{const v=structuredClone(w);mutate(v);expect(()=>deserializeWorld(JSON.stringify(v))).toThrow();};
-  invalid(v=>{(v as any).schemaVersion=62;});invalid(v=>{v.piles[0]!.quantity=2;});invalid(v=>{v.piles[0]!.apparel!.hitPoints=201;});invalid(v=>{v.piles[0]!.apparel!.quality='unknown' as any;});
+  old.piles.push({id:old.nextId++,kind:'apparel',item:'flak-vest',quantity:1,owner:{type:'ground',x:3,z:3},apparel:{quality:'normal',hitPoints:200}});
+  expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/62/);
+  invalid(v=>{v.piles[0]!.quantity=2;});invalid(v=>{v.piles[0]!.apparel!.hitPoints=201;});invalid(v=>{v.piles[0]!.apparel!.quality='unknown' as any;});
   invalid(v=>{v.piles[0]!.owner={type:'equipment',pawnId:v.pawns[0]!.id};});invalid(v=>{v.piles[0]!.owner={type:'apparel',pawnId:999999};});invalid(v=>{v.piles[0]!.apparel!.forbidden=true;});
   invalid(v=>{v.piles.push({...structuredClone(v.piles[0]!),id:v.nextId++});});invalid(v=>{order(v,v.piles[0]!,'remove');v.pawns[0]!.equipmentTask!.duration=60;});
   const distant=apparelCamp(1);expect(order(distant,distant.piles[0]!).ok).toBe(true);distant.pawns[0]!.equipmentTask!.progress=1;distant.pawns[0]!.state='working';distant.pawns[0]!.path=[];expect(()=>deserializeWorld(JSON.stringify(distant))).toThrow(/contact/);
