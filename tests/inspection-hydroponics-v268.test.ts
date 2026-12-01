@@ -12,7 +12,7 @@ const basin=(power:Structure['power']={on:true,parentId:5}):Structure=>({id:10,k
 
 test('hydroponic choices match the implemented Core crops with the Hydroponic tag, including a zero basin ID',()=>{
   expect(growingCultureChoices({})).toContain('corn');
-  expect(growingCultureChoices({basinId:0})).toEqual(['rice','potato','cotton','healroot','hops','tinctoria']);
+  expect(growingCultureChoices({basinId:0})).toEqual(['rice','potato','cotton','healroot','hops','tinctoria','psychoid','smokeleaf']);
 });
 
 test('the inspection keeps fertility when power fails and describes progressive irreversible damage',()=>{
