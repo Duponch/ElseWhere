@@ -1,3 +1,4 @@
+import {validDrainedBridge413} from './moisture-pump-content-413.ts';
 import {validCollapsedRock256,excavatedCollapsedRock256,admittedRoofTerrain256} from './collapsed-rocks-256.ts';
 import type {Tile} from './types.ts';
 import {terrainBridgeable256} from './natural-terrain-runtime-256.ts';
@@ -14,7 +15,7 @@ export const isBridgeJob=(j:Pick<Job,'kind'>):boolean=>j.kind==='build-bridge'||
 export function validBridgeTile(tile:{terrain?:unknown;floor?:unknown;snowDepth?:unknown;bridge?:unknown;collapsedRock?:unknown},version:number):boolean {
   if(!validCollapsedRock256(tile,version,Number.MAX_SAFE_INTEGER,v=>admittedRoofTerrain256(v,version)))return false;
   if(tile.collapsedRock)tile=excavatedCollapsedRock256(tile as Tile);
-  return !Object.hasOwn(tile,'bridge')||version>=BRIDGE_SCHEMA_VERSION&&tile.bridge===true&&terrainBridgeable256(tile.terrain,version)&&tile.floor===undefined;
+  return !Object.hasOwn(tile,'bridge')||version>=BRIDGE_SCHEMA_VERSION&&tile.bridge===true&&(terrainBridgeable256(tile.terrain,version)||validDrainedBridge413(tile.terrain,version))&&tile.floor===undefined;
 }
 
 /** Core1.6.4871 resolved terrainAffordanceNeeded. Stuff replaces it ONLY for
@@ -35,7 +36,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   column:'Light',urn:'Light','stele-large':'Medium','stele-grand':'Heavy',sarcophagus:'Light',
   'ancient-road-barrier':'Light','ancient-road-lamp':'Light',
   'ship-chunk':'Light',
-  'torch-lamp':'Light','wall-torch':'Light',
+  'moisture-pump':'Light','torch-lamp':'Light','wall-torch':'Light',
   'bedroll':'Light',
   'bed':'Light',
   'double-bed':'Light',

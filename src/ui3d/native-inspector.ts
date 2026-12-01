@@ -1,3 +1,4 @@
+import {moistureRadius413} from '../sim/moisture-pump-content-413.ts';
 import {artDescription408} from '../sim/art-tales-408.ts';
 import {adjustedCount} from './native-quantity';
 import {MEDICAL_PARTS_405,isOrgan405,type OrganSite405} from '../sim/medical-parts-405';
@@ -922,6 +923,10 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     }));
     if (use && (structure.kind === 'heater' || structure.kind === 'cooler')) rows.push({ id: 'climate-target', label: 'Température de consigne', value: String(structure.heater?.target ?? structure.cooler?.target), controls: ([-10, -1, 1, 10, null] as const).map(offset => command(`climate-${offset}`, offset === null ? 'Réinitialiser' : signed(offset), structure.kind === 'heater' ? { type: 'heater-adjust', structureId: structure.id, offset } : { type: 'cooler-adjust', structureId: structure.id, offset })) });
     const power = powerInspection(world, structure); if (power) rows.push(row('power-details', 'Énergie et fonctionnement', undefined, power));
+    if(structure.kind==='moisture-pump'&&structure.moistureProgress413!==undefined){
+      const days=(structure.moistureProgress413/60000).toFixed(1),radius=moistureRadius413(structure.moistureProgress413).toFixed(1);
+      rows.push(row('moisture-radius','Rayon asséché',`${radius} cases`,`${days} jours alimentés`));
+    }
     if(use&&structure.kind==='long-range-scanner'){
       const current=structure.deepScanner?.target412??'gold';
       const choices=SCAN_ORES_412.map(ore=>command('scan-ore-'+ore,scanOreLabel412(ore),{type:'scanner-target412',structureId:structure.id,ore}));

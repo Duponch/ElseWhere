@@ -352,6 +352,12 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  if(kind==='heater')s.heater=newHeaterState();
  if(kind==='cooler')s.cooler=newCoolerState();
  if(kind==='vent')s.vent=newVentState();
+ if(kind==='moisture-pump'){
+  const progress=num(t.node,'progressTicks')??0;
+  s.moistureProgress413=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.trunc(progress)));
+  const exact=progress===s.moistureProgress413;
+  ctx.notes.def('building-state','MoisturePump',exact?'exact':'adapted','moisture-pump',exact?undefined:'Durée de pompage ramenée à la plage admissible.');
+ }
  if(kind==='wind-turbine')s.wind=newWindTurbineState();
  if(kind==='mini-turret'||kind==='autocannon-turret'||kind==='uranium-slug-turret')s.turret=newMiniTurretState(kind);
  if(kind==='foam-turret')s.foamTurret406=newFoamTurret406();

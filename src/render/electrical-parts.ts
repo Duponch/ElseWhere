@@ -87,6 +87,12 @@ export function electricalParts(world:World,cutaway=false,subjects:readonly Stru
         {targetId:s.id,x:s.x,z:s.z,y:WORLD_SCALE.lampHeight+.08,sx:.9,sy:.16,sz:.72,color:0xabb9a2},
         {targetId:s.id,x:s.x,z:s.z,y:WORLD_SCALE.lampHeight+.18,sx:.74,sy:.05,sz:.56,color:0x7d9085});
       for(const z of [-.2,.2])out.push({targetId:s.id,x:s.x,z:s.z+z,y:WORLD_SCALE.lampHeight-.015,sx:.76,sy:.055,sz:.12,color:on?0xf3f1cc:0x879287});
+    } else if(s.kind==='moisture-pump') {
+      out.push({targetId:s.id,x:s.x,z:s.z,y:.08,sx:.68,sy:.16,sz:.68,color:0x736c59},
+        {targetId:s.id,x:s.x,z:s.z,y:.34,sx:.44,sy:.44,sz:.42,color:0x758e85},
+        {targetId:s.id,x:s.x,z:s.z,y:.63,sx:.25,sy:.18,sz:.25,color:0xabc0a9},
+        {targetId:s.id,x:s.x+.21,z:s.z-.23,y:.31,sx:.16,sy:.45,sz:.15,color:0x968575},
+        {targetId:s.id,x:s.x,z:s.z+.22,y:.4,sx:.13,sy:.11,sz:.052,color:on?0xd4b567:0x696b5b});
     } else if(s.kind==='wall-torch') {
       const direction=[[0,1],[1,0],[0,-1],[-1,0]][s.orientation]!;
       const [dx,dz]=direction,ry=s.orientation*Math.PI/2,y=WORLD_SCALE.lampHeight+.35;

@@ -50,7 +50,7 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  TrapIED_Smoke:b('ied-smoke'),TrapIED_Firefoam:b('ied-firefoam'),TrapIED_AntigrainWarhead:b('ied-antigrain'),
  VitalsMonitor:b('vitals-monitor'),Grave:b('grave',1,2),Sarcophagus:b('sarcophagus',1,2),CryptosleepCasket:b('cryptosleep-casket',1,2),
  CommsConsole:b('comms-console',3,2),OrbitalTradeBeacon:b('orbital-beacon'),DeepDrill:b('deep-drill'),GroundPenetratingScanner:b('ground-scanner',3,3),
- LongRangeMineralScanner:b('long-range-scanner',3,3),HydroponicsBasin:b('hydroponics-basin',1,4),MoisturePump:x('Pompe à humidité : absente.'),
+ LongRangeMineralScanner:b('long-range-scanner',3,3),HydroponicsBasin:b('hydroponics-basin',1,4),MoisturePump:b('moisture-pump'),
  Ship_Beam:b('ship-beam',2,6),Ship_CryptosleepCasket:b('ship-cryptosleep-casket',1,2),
  Ship_ComputerCore:b('ship-computer',2,2),Ship_Reactor:b('ship-reactor',6,7),
  Ship_Engine:b('ship-engine',3,4),Ship_SensorCluster:b('ship-sensors',2,2),

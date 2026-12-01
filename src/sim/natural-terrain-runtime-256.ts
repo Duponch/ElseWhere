@@ -1,3 +1,4 @@
+import {validDrainedBridge413} from './moisture-pump-content-413.ts';
 import {isAncientGeneratedFloor256} from './ancient-generated-floor-state-256.ts';
 /** Pure adaptation of the actual17 Core terrain definitions. No terrain
  * rewrite, map scan, owner, cadence or generic terrain registry is introduced. */
@@ -25,7 +26,7 @@ export function terrainExtraDeterioration256(tile:Pick<Tile,'terrain'|'floor'|'b
 export function terrainSupportsAffordance256(tile:Pick<Tile,'terrain'|'bridge'|'floor'>&Partial<Pick<Tile,'mineable'>>,need:TerrainAffordance256,w:TerrainRuntimeMetadata256):boolean {
  if(!terrainAvailable256(tile.terrain,w.schemaVersion??255))return false;
  if(isAncientGeneratedFloor256(tile.floor))return (w.schemaVersion??255)>=256&&terrainRetainsFloor(tile,w)&&FLOOR_AFFORDANCES.includes(need);
- if(tile.bridge)return terrainBridgeable256(tile.terrain,w.schemaVersion??255)&&(need==='Walkable'||need==='Light');
+ if(tile.bridge)return (terrainBridgeable256(tile.terrain,w.schemaVersion??255)||validDrainedBridge413(tile.terrain,w.schemaVersion??255))&&(need==='Walkable'||need==='Light');
  if(tile.floor==='broken-asphalt')return (w.schemaVersion??255)>=256&&['Walkable','Light','Medium','Heavy'].includes(need);
  if(tile.terrain==='packed-dirt'&&!tile.floor)return PACKED_DIRT_256.affordances.includes(need);
  if(!terrainHasProspectiveRules256(tile.terrain,w))return tile.terrain!=='marsh'&&tile.terrain!=='water-shallow';

@@ -20,6 +20,7 @@ test('builds a working wood torch only on a supported face, with its own Core co
  w.structures.push({id:w.nextId++,kind:'wall',x:at.x,z:at.z+1,orientation:0,footprint:'standard',material:'wood'});
  expect(applyCommand(w,command).ok).toBe(true);
  expect(constructionRecipe(w.jobs.at(-1)!)).toEqual({ingredients:[{item:'wood',quantity:15}],work:10,coreWork:100});
+ expect(deserializeWorld(serializeWorld(w)).jobs.some(j=>j.kind==='wall-torch')).toBe(true);
  expect(sharesConstructionLayer('wall-torch','wall-lamp',SCHEMA_VERSION,0,0)).toBe(true);
  expect(sharesConstructionLayer('wall-torch','wall-lamp',SCHEMA_VERSION,0,1)).toBe(false);
  for(let i=0;i<500&&!w.structures.some(s=>s.kind==='wall-torch');i++)stepWorld(w);

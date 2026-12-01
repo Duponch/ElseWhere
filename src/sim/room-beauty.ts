@@ -76,6 +76,7 @@ export function structureBeauty(structure:BeautyStructure,version:number=SCHEMA_
   if(structure.kind==='spike-trap')return -18;
   if(isIedTrapKind357(structure.kind))return IED_COMMON_357.beauty;
   if(structure.kind==='mini-turret')return -20;
+  if(structure.kind==='moisture-pump')return -8;
   if(structure.kind==='tube-television')return 0;
   // Schema 355 ToolCabinet: no Beauty stat and steel is a fixed cost, not its stuff.
   if(structure.kind==='tool-cabinet')return 0;

@@ -115,6 +115,7 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'foam-turret': def(30,1800,'pass-through',{steel:70,component:3,chemfuel:140}),
   mortar: def(-20,2000,'pass-through',{steel:50,component:6,barrel:1}),
   'mini-turret': def(0, 1800, 'pass-through', {steel:100,component:3}),
+  'moisture-pump':def(-8,1500,'pass-through',{steel:75,component:4}),
   'wall-torch': def(0, 100, 'standable', {wood:15}),
   'tube-television': def(0, 10000, 'pass-through', {steel:80,component:4}),
   telescope: def(0, 0, 'pass-through', {steel:50,component:1}),
