@@ -13,7 +13,7 @@ import {GroupCaravanPhysical256} from '../src/sim/group-caravan-physical-256.ts'
 import {createGroupCampaignGeometry256} from '../src/sim/group-campaign-geometry-256.ts';
 import {initialWorldRegistry} from '../src/sim/world-map-context.ts';
 import {SCHEMA_VERSION,type Structure} from '../src/sim/types.ts';
-import {asOldSchema} from './scenarios/old-schema.ts';
+import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
 
 function camp(){
   const world=createWorld(438,20,20),pawn=world.pawns[0]!;
@@ -72,8 +72,8 @@ describe('Core transport pods',()=>{
 
   it('uses the reflected port, Core recipes and research and a number-only 408 migration',()=>{
     const world=createWorld(438,20,20);
-    const current=serializeWorld(world),old=current.replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":408');
-    expect(serializeWorld(deserializeWorld(old))).toBe(current);
+    const old=asOldSchema(serializeWorld(world),408);
+    expect(serializeWorld(deserializeWorld(old))).toBe(serializeWorld(numberOnlyWorld(JSON.parse(old))));
     const {launcher,pod,cell}=camp();
     expect(cell).toEqual({x:11,z:8});
     expect(footprintCells(launcher)).toEqual([{x:10,z:8},{x:10,z:7}]);
