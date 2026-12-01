@@ -4,6 +4,7 @@ import { BoxBatches } from '../src/render/BoxBatches';
 import { BoxMesh } from '../src/render/BoxMesh';
 import { MiniTurretLayer,miniTurretShortAngle } from '../src/render/MiniTurretLayer';
 import { miniTurretFacing,miniTurretTopPartsForStructure } from '../src/render/mini-turret-parts';
+import { createTurretCastGeometry } from '../src/render/turret-cast-geometry';
 import { miniTurretView } from '../src/sim/mini-turret-presentation';
 import { campTurret,miniTurretCamp } from './scenarios/mini-turret-v212';
 
@@ -22,6 +23,24 @@ function angle(mesh:BoxMesh,index=0):number {
 test('a crossing at ±pi takes the short turn in either direction',()=>{
   expect(miniTurretShortAngle(Math.PI-.02,-Math.PI+.03)).toBeCloseTo(.05);
   expect(miniTurretShortAngle(-Math.PI+.03,Math.PI-.02)).toBeCloseTo(-.05);
+});
+
+test('one indexed casting preserves every planar face, with shared corners and centreless caps',()=>{
+  const geometry=createTurretCastGeometry(),position=geometry.getAttribute('position'),normal=geometry.getAttribute('normal');
+  try{
+    const sideDirections=new Set<string>();
+    for(let i=0;i<normal.count;i++)if(normal.getY(i)===0)sideDirections.add(`${normal.getX(i)},${normal.getZ(i)}`);
+    const sides=sideDirections.size,index=geometry.getIndex()!;
+    expect(sides).toBe(8);
+    expect(position.count).toBe(sides*4+sides*2);
+    expect(index.count/3).toBe(sides*2+(sides-2)*2);
+    const a=new Vector3(),b=new Vector3(),c=new Vector3(),facing=new Vector3();
+    for(let i=0;i<index.count;i+=3){
+      a.fromBufferAttribute(position,index.getX(i));b.fromBufferAttribute(position,index.getX(i+1));
+      c.fromBufferAttribute(position,index.getX(i+2));facing.fromBufferAttribute(normal,index.getX(i));
+      expect(b.sub(a).cross(c.sub(a)).normalize().dot(facing)).toBeCloseTo(1,6);
+    }
+  }finally{geometry.dispose();}
 });
 
 test('retargeting changes only resident matrices until pause settles, without touching the World',()=>{
