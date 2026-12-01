@@ -99,6 +99,7 @@ export function savedCoreNeedLevel392(need:XmlNode|undefined,version:number):num
 
 export function importHumanNeeds(ctx:ImportContext,p:Pawn,node:XmlNode,detached=false):void {
  const {notes,w}=ctx;
+ if(w.schemaVersion>=415&&text(node,'playerSettings/animalsReleased')==='True')p.animalsReleased415=true;
  const care=text(node,'playerSettings/medCare');
  if(care&&careMap[care]){p.medicalCare=careMap[care];notes.def('policies',`Soins : ${care}`,'exact',p.medicalCare);}
  else if(care)notes.def('policies',`Soins : ${care}`,'dropped',undefined,'Politique médicale inconnue.');

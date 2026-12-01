@@ -155,7 +155,7 @@ function updateMoodMentalBreak(world:World,pawn:Pawn,budget?:SearchBudget):void 
   if(m?.cooldown&&!moodFrozen(pawn))m.cooldown--;
   // The arrested person's current interval stays clinical, while no new
   // mental job can replace the body owned by the actual carrier.
-  if(world.schemaVersion>=213&&carrierOf(world,pawn.id)?.rescue?.arrest)return;
+  if(world.schemaVersion>=213){const carrier=carrierOf(world,pawn.id);if(carrier&&'name'in carrier&&carrier.rescue?.arrest)return;}
   const alcohol=pawn.health?.alcohol;
   if(alcohol?.bingeRequestedAt!==undefined){
     if(alcohol.bingeRequestedAt<(world.tick-1)*10||pawn.mental?.crisis||moodFrozen(pawn)||pawn.state==='downed')delete alcohol.bingeRequestedAt;

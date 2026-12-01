@@ -127,7 +127,7 @@ export interface PersonalMoodContext {
 function localToxicFalloutThought294(world:World,pawn:Pawn):MoodThought|undefined {
   if(!toxicFalloutActive294(world)||!world.pawns.includes(pawn)||pawn.cryptosleepHeldAt271!==undefined||pawn.shipCryptosleepHeldAt277!==undefined)return;
   const holder=carrierOf(world,pawn.id)??pawn;
-  if(!world.pawns.includes(holder))return;
+  if('name'in holder?!world.pawns.includes(holder):!world.wildlife?.animals.includes(holder))return;
   const position=holder.motion&&holder.motion.end>world.tick?holder.motion.from:holder;
   return isRoofed(world,position.z*world.width+position.x)?undefined:toxicFallout294;
 }

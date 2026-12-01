@@ -1,3 +1,4 @@
+import {animalDefenseTarget415} from './animal-defense-415.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {hiveAttackTarget256,advanceHiveStructureMelee256} from './cave-hive-lord-256.ts';
 import {notifyDuckFlightJob256} from './duck-flight-runtime-256.ts';
@@ -109,14 +110,15 @@ export function advanceAnimalMelee(w:World,a:WildAnimal,core:number,blocked:()=>
   if(a.retaliation&&core>=a.retaliation.untilCore){delete a.retaliation;a.path=[];}
   if(advanceHiveStructureMelee256(w,a,core,blocked))return true;
   const duty=hiveAttackTarget256(w,a);
-  const hunt=a.predation,target=m?animalManhunterTarget(w,a):hunt?animalPredationTarget(w,a,core):a.threat?animalMeleeTarget(w,a,core,grid()):duty;
+  const defense=animalDefenseTarget415(w,a);
+  const hunt=a.predation,target=m?animalManhunterTarget(w,a):hunt?animalPredationTarget(w,a,core):a.threat?animalMeleeTarget(w,a,core,grid()):defense??duty;
   if(!target){
     if(!hunt){if(a.threat||a.retaliation)a.path=[];delete a.threat;delete a.retaliation;}
     return false;
   }
   if(a.strike||a.stun&&a.stun.untilCore>core||(a.motion?.end??0)>core/10)return false;
   if((hunt||m)&&(target.motion?.end??0)>core/10)return false;
-  if(!hunt&&!m&&!duty&&(!a.retaliation||core>=a.retaliation.untilCore)){notifyDuckFlightJob256(w,a,'AttackMelee',()=>wildlifeRandom(w.wildlife!));a.retaliation={targetId:target.id,untilCore:core+200};}
+  if(!hunt&&!m&&!duty&&!defense&&(!a.retaliation||core>=a.retaliation.untilCore)){notifyDuckFlightJob256(w,a,'AttackMelee',()=>wildlifeRandom(w.wildlife!));a.retaliation={targetId:target.id,untilCore:core+200};}
   if(!meleeContact(w,a,target,blocked()))return false;
   const state={rng:w.rng},tool=chooseMeleeTool(animalMeleeTools(a,w.schemaVersion),()=>healthRandom(state));
   if(!tool){if(hunt)cancelAnimalPredation(w,a);return false;}

@@ -941,3 +941,50 @@ Comptage repris/adaptés/perdus. Les flèches indiquent le passage du schéma 41
 | Social | 432/4/1 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 220/751/1 | 87/5/0 | 55/65/0 |
+
+## Reprise import28 · schéma 415
+
+- **Tourelle lance-roquettes.** L’ordre choisit un colon apte et réserve la tourelle. Le trajet jusqu’au contact est sauvegardé. Les 60 ticks d’amorçage commencent à l’arrivée. La destruction ou le démontage libère l’opérateur. Références Core 1.6.4871 : `CompInteractableRocketswarmLauncher` et `JobDriver_InteractThing`.
+- **Défense du maître.** `Release` déclenche le bouton du maître mobilisé. Le rayon de défense passe de 5 à 50 cases tant que l’ordre est actif et l’animal suit son maître. La menace de mêlée récente contre le maître est prioritaire. Le rappel annule la poursuite et préserve le propriétaire. Références : `Pawn_PlayerSettings`, `ThinkNode_ConditionalShouldFollowMaster`, `JobGiver_AIDefendMaster` et `JobGiver_AIDefendPawn`.
+- **Sauvetage.** `Rescue` cherche un blessé de la colonie à 75 cases, avec une zone libre de menace à 25 cases. Il réserve le blessé et un couchage accessible, effectue la prise en charge au contact puis porte l’original jusqu’au couchage. Le transport reprend après relecture et libère son blessé si le couchage disparaît. Références : `Animal.xml`, `JobGiver_RescueNearby`, `HealthAIUtility.CanRescueNow` et `JobDriver_TakeToBed`. Le ciblage suit les règles d’hostilité et de navigation d’Elsewhere. L’import conserve le drapeau du maître. Les missions de sauvetage Core déjà entamées restent à reprendre à l’import.
+- **Couchage.** Les deux échecs de `human-sleeping-spot.test.ts` ont été reproduits sur `c7dad8c3`, au schéma 413. Les tests comparent le World de la fixture à l’enveloppe de campagne projetée par le décodeur. Le test et la projection restent tels quels.
+- **Vérification.** Typecheck, 117 tests ciblés et migrations 412 à 414. La migration 414 → 415 ne change que le numéro après validation du 414. Relecture et 600 ticks sur les trois témoins, originaux inchangés. Les compteurs de conversion restent identiques. Trois captures muettes sous Chrome/WebGPU sur une colonie synthétique préparée. Le contrôle `animal-care` du panneau animal échoue aussi sur `c7dad8c3`.
+- **Coût.** Estimation par chemin. Les réservations humaines lisent uniquement l’index des tourelles et les secours actifs. Les décisions de défense et de sauvetage utilisent le budget de chemins existant. L’arête du blessé est projetée uniquement s’il est porté. Aucun maillage ni draw call ajouté.
+- **Suite.** `Apparel_Packs.xml` et `Apparel_Utility.xml` de `Data/Core` confirment les quatre utilitaires portés, deux exemplaires de chaque dans GeneratedSave. Le sac de mousse a une charge et prend 30 unités de chimiocarburant pour la retrouver. La ceinture fumigène a trois charges et prend 10 unités pour les retrouver. Les lances ont deux charges sans recharge. L’usage, les deux recettes perdues et l’état des charges restent à reprendre. Les objets les plus fréquents sont ensuite le sérum de résurrection et le crâne (trois de chaque dans GeneratedSave). Les états cliniques, le site `EscapeShip` et sa quête dans Yes, les autres propriétaires du monde et les capsules restent ouverts.
+
+Comptage repris/adaptés/perdus, identique aux schémas 414 et 415.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 358/27/8 | 173/19/3 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2183/15/0 | 436/6/0 | 3314/27/0 |
+| État des bâtiments | 34/0/0 | 6/0/0 | 15/1/0 |
+| Objets et piles | 3458/13/1 | 3914/1/0 | 5385/41/22 |
+| Vêtements | 321/4/0 | 11/0/0 | 128/5/8 |
+| Armes | 33/1/0 | 3/0/0 | 65/7/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 26/6/8 |
+| Animaux | 689/26/0 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
+| Production | 26/13/1 | 0/0/0 | 143/71/5 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/23/6 |
+| Réservations | 0/28/4 | 0/2/0 | 0/38/13 |
+| Social | 432/4/1 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/751/1 | 87/5/0 | 55/65/0 |

@@ -84,7 +84,8 @@ const auroraThought305:MoodThought={id:'aurora',label:'Aurore',offset:AURORA_MOO
 export function localAuroraThought305(world:World,pawn:Pawn):MoodThought|undefined {
   if(!auroraActive305(world)||!world.pawns.includes(pawn)||pawn.cryptosleepHeldAt271!==undefined||pawn.shipCryptosleepHeldAt277!==undefined)return;
   if(pawnBody(pawn).capacities.sight<=0)return;
-  const holder=carrierOf(world,pawn.id)??pawn;if(!world.pawns.includes(holder))return;
+  const holder=carrierOf(world,pawn.id)??pawn;
+  if('name'in holder?!world.pawns.includes(holder):!world.wildlife?.animals.includes(holder))return;
   const position=holder.motion&&holder.motion.end>world.tick?holder.motion.from:holder;
   return isRoofed(world,position.z*world.width+position.x)?undefined:auroraThought305;
 }

@@ -84,6 +84,33 @@ test('accepts a partly spent imported launcher without refilling it',()=>{
   expect(world.structures.find(s=>s.kind===kind)).toMatchObject({damage:16,rocketSwarm414:{},fuel:{ticks:36000,autoRefuel:false}});
 });
 
+test('a selected colonist walks into contact and arms the reserved launcher after reloading',()=>{
+  let w=medicalCamp(1,48);
+  w.resources=[];w.structures=[];w.piles=[];w.jobs=[];
+  const s=launcher(w,12,12);
+  appendStructureEntries(w,s,{id:w.nextId++,kind:'wood-generator',footprint:'standard',orientation:0,material:'steel',
+    power:newPowerState('wood-generator'),fuel:{...newBuildingFuel('wood-generator'),ticks:45000,autoRefuel:false},x:7,z:12});
+  reconcilePower(w);s.power!.on=true;
+  const p=w.pawns[0]!;
+  Object.assign(p,{x:12,z:22,path:[],state:'idle'});delete p.motion;
+  const fire={type:'rocket-swarm-fire',structureId:s.id,target:{x:27,z:12}} as const;
+  expect(applyCommand(w,{...fire,pawnId:9999}).ok).toBe(false);
+  expect(applyCommand(w,{...fire,pawnId:p.id}).ok).toBe(true);
+  expect(s.rocketSwarm414?.order).toMatchObject({operatorId:p.id,approach415:{x:12,z:14},nextCore:0});
+  expect(w.projectiles??[]).toHaveLength(0);
+  const travelling=serializeWorld(w);
+  expect(()=>deserializeWorld(travelling.replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":414'))).toThrow(/414/);
+  w=deserializeWorld(travelling);
+  const live=w.structures.find(q=>q.id===s.id)!,operator=w.pawns[0]!;
+  for(let i=0;i<120&&live.rocketSwarm414?.order?.approach415;i++)stepWorld(w);
+  expect(operator).toMatchObject({x:12,z:14});
+  expect(live.rocketSwarm414?.order).toMatchObject({operatorId:p.id,fired:0});
+  expect(live.rocketSwarm414?.order?.approach415).toBeUndefined();
+  expect(live.fuel?.burned).toBe(0);
+  stepWorld(w,7);
+  expect(live.fuel?.burned).toBeGreaterThan(0);
+});
+
 test('a vulnerable launcher saves its 240-tick wick and explodes in the 6.9-cell wave',()=>{
   let w=medicalCamp(0,40);
   while(!rocketswarmExplosive414(w.nextId))w.nextId++;

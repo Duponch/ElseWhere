@@ -71,6 +71,26 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<415){
+    delete o.animalsReleased415;delete o.petRescues415;
+    if(Object.hasOwn(o,'defendMaster415')){delete o.defendMaster415;o.path=[];if(o.state==='moving')o.state='idle';}
+    if(Array.isArray(o.pawns)){
+      const pawns=o.pawns as World['pawns'];
+      const wildlife=o.wildlife as World['wildlife'];
+      for(const task of wildlife?.petRescues415??[])if(task.kind==='human'&&task.phase==='carry'){
+        const patient=pawns.find(p=>p.id===task.patientId);
+        if(patient){patient.motion=null;patient.moveCooldown=0;}
+      }
+      for(const s of (o.structures??[]) as World['structures']){
+        const order=s.rocketSwarm414?.order;
+        if(order?.operatorId===undefined||(!order.approach415&&version>=414))continue;
+        const operator=pawns.find(p=>p.id===order.operatorId);
+        if(operator){operator.path=[];if(operator.state==='moving'||operator.state==='working')operator.state='idle';}
+      }
+    }
+    const swarm=o.rocketSwarm414 as import('../../src/sim/rocket-swarm-414.ts').RocketSwarm414|undefined;
+    if(swarm?.order?.approach415)delete swarm.order;
+  }
   if(version<414){
     const research=o.research as World['research'];
     const training=o.training as import('../../src/sim/animal-training-state-282.ts').AnimalTrainingState282|undefined;

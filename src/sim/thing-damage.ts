@@ -238,6 +238,8 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   if(plan.rubble){world.filth=plan.rubble.filth;world.nextId=plan.rubble.nextId;}
   commitShelfRemoval(world,plan.shelfRemoval);
   podRelease?.commit();
+  if(s.rocketSwarm414?.order?.operatorId!==undefined)retireRocketOperator415(world,s);
+  if(world.wildlife?.petRescues415)retirePetRescueBed415(world,s.id);
   world.structures=world.structures.filter(b=>b!==s);world.packed=world.packed.filter(p=>p!==packed);
   bedOwnership?.commit();
   for(const p of world.pawns)if(p.bombRefuge?.sourceId===s.id){
@@ -283,3 +285,5 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   for(const p of world.pawns)if(p.firefoamTask290?.structureId===s.id)reconcileFirefoamManual290(world,p);
   commitRemovedFogBlocker256(world,fogRemoval);notifyShipRootDestruction298(world,s);return true;
 }
+import {retireRocketOperator415} from './rocket-swarm-414.ts';
+import {retirePetRescueBed415} from './animal-rescue-ledger-415.ts';

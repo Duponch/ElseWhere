@@ -1,3 +1,4 @@
+import {petRescuerOf415} from './animal-rescue-ledger-415.ts';
 import {syncShipCasketPassenger277} from './ship-casket-carry-277.ts';
 import {groupAnimalClaimed256,groupAnimalCarrier256,syncGroupCarriedAnimals256,syncAllGroupCarriedAnimals256} from './group-animal-formation-256.ts';
 import {orderedTargetClaimed378} from './order-types.ts';
@@ -38,7 +39,7 @@ export function animalClaimed(w:World,id:number,exceptPawn?:number):boolean {
   const candidates=animalServiceDecisionCandidates379(w);
   const result=animalClaimedFrom(w,id,exceptPawn,candidates);
   if(candidates&&verifyTerrainWriteCaches&&result!==animalClaimedFrom(w,id,exceptPawn))throw Error('Animal claim differs from live decision roster');
-  return result;
+  return result||!!petRescuerOf415(w,id,'animal',false,exceptPawn);
 }
 /** By precedence: a ship casket carrier, then an animal rescuer carrying it,
  * then a caravan group handler; the first in pawn order within each. One pass

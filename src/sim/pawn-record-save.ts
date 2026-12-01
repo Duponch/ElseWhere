@@ -1,3 +1,4 @@
+import {mirroredHumanPetMotion415} from './animal-rescue-ledger-415.ts';
 import {aimingFactorOf361} from './shooting-traits-361.ts';
 import {validPawnIdentity378} from './pawn-identity-state-378.ts';
 import {validOrderedQueuePawn378} from './ordered-queue-378.ts';
@@ -110,6 +111,7 @@ export function validateAwayPawnRecordShape(item:Record<string,unknown>,context:
 export function validateShipCasketPawnShape277(item:Record<string,unknown>,world:World,version:number,heldAt:number,casketId:number,coreNow297?:number):string[] {return pawnRecordShape(item,world,version,heldAt,false,undefined,undefined,{casketId,heldAt},isCorePhysicalSchema297(version)?coreNow297??heldAt*10:undefined);}
 export function validateRetainedShipCasketPawnShape277(item:Record<string,unknown>,context:PawnRecordContext,version:number,heldAt:number,casketId:number,coreNow297?:number):string[] {return pawnRecordShape(item,context,version,heldAt,true,undefined,undefined,{casketId,heldAt,retained:true},isCorePhysicalSchema297(version)?coreNow297??heldAt*10:undefined);}
 function pawnRecordShape(item:Record<string,unknown>,world:PawnRecordContext,version:number,validationTick:number,detached:boolean,awayAreaIds?:ReadonlySet<number>,heldPlayer271?:{casketId:number;heldAt:number;retained?:true},heldShip277?:{casketId:number;heldAt:number;retained?:true},coreNow297?:number):string[] {
+  if(Object.hasOwn(item,'animalsReleased415')&&(version<415||item.animalsReleased415!==true))return ['Invalid or future trained-animal release.'];
   if(!validPawnIdentity378(item,version,validationTick))return ['Invalid or future actual Pawn identity.'];
   if(!validConstructionMarkers379(item,version)||!validConstructionBatchShape379(item,version)||!validHaulOpportunityShape379(item,version)||!validConstructionTransport379({pawns:[item]},version))return ['Invalid or future construction fields on actual Pawn owner.'];
   if(!validOrderedQueuePawn378(item,version)||(detached||heldPlayer271||heldShip277)&&'orderedQueue378' in item)return ['Invalid or future personal order queue for its actual Pawn owner.'];
@@ -221,7 +223,9 @@ function pawnRecordShape(item:Record<string,unknown>,world:PawnRecordContext,ver
   if(version>=6 && item.motion!=null) {
     const m=item.motion;
     if(!record(m)||'stop297'in m||!record(m.from)||!record(m.to)||!coord(m.from)||!coord(m.to)||typeof m.start!=='number'||typeof m.end!=='number'||!Number.isFinite(m.start)||!Number.isFinite(m.end)||m.start<0||m.start>physicalLocalNow297||m.to.x!==item.x||m.to.z!==item.z||Math.max(Math.abs((m.to.x as number)-(m.from.x as number)),Math.abs((m.to.z as number)-(m.from.z as number)))!==1) errors.push('Invalid travel segment.');
-    else if(!validCapturedCoreMove297(m,version)||!validStunIntervals(m.stuns,version,m.start as number,validationTick,coreNow297)||!validSlowIntervals(m.stagger,version,m.start as number,validationTick,coreNow297)||(m.speedFactor!==undefined&&(version<37||typeof m.speedFactor!=='number'||!Number.isFinite(m.speedFactor)||m.speedFactor<(version>=87?MIN_PAWN_SPEED_V87:version>=86?MIN_PAWN_SPEED_V86:version>=65?.128*((4.6-.12)/4.6)/2:version>=63?.128*((4.6-.12)/4.6):version>=45?.128:.8)||m.speedFactor>maxPawnSpeedFactor307(version)))||!validCapturedTravelDelay(m.terrainDelay,version)||Math.abs(m.end-travelEnd(m as unknown as TravelSegment))>1e-7 || Math.abs((item.moveCooldown as number)-Math.max(0,m.end-physicalLocalNow297))>1e-7) errors.push('Inconsistent travel duration.');
+    else if((version<415||detached||heldPlayer271||heldShip277||!mirroredHumanPetMotion415(world as World,item.id,m))
+      &&(!validCapturedCoreMove297(m,version)||!validStunIntervals(m.stuns,version,m.start as number,validationTick,coreNow297)||!validSlowIntervals(m.stagger,version,m.start as number,validationTick,coreNow297)||(m.speedFactor!==undefined&&(version<37||typeof m.speedFactor!=='number'||!Number.isFinite(m.speedFactor)||m.speedFactor<(version>=87?MIN_PAWN_SPEED_V87:version>=86?MIN_PAWN_SPEED_V86:version>=65?.128*((4.6-.12)/4.6)/2:version>=63?.128*((4.6-.12)/4.6):version>=45?.128:.8)||m.speedFactor>maxPawnSpeedFactor307(version)))||!validCapturedTravelDelay(m.terrainDelay,version)||Math.abs(m.end-travelEnd(m as unknown as TravelSegment))>1e-7)
+      ||Math.abs((item.moveCooldown as number)-Math.max(0,m.end-physicalLocalNow297))>1e-7)errors.push('Inconsistent travel duration.');
   }
   const haul = item.haul;
   if(record(haul)&&record(haul.destination)&&!validCraftingFuelDestination269(haul.destination,version))errors.push('Invalid or future crafting refuel purpose.');

@@ -1,3 +1,4 @@
+import {petRescueBedClaimed415} from './animal-rescue-ledger-415.ts';
 import {isSchema287OrLater} from './schema-compatibility-257.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {claimLocalActorBed256,forgetLocalActorBed256,forgetLocalBedOwners256,localBedClaimAvailable256,type ActualActorBeds256,captureActorBeds256} from './actor-bed-local-256.ts';
@@ -51,6 +52,7 @@ export function createAnimalSpotRead379(w:World):AnimalSpotRead379 {
  };
 }
 export function animalSpotAvailable(w:World,s:Structure,a:WildAnimal,exceptPawn?:number,bedOwners?:BedCapture,read?:AnimalSpotRead379):boolean {
+  if(petRescueBedClaimed415(w,s.id,exceptPawn))return false;
   if(w.schemaVersion<221||s.kind!=='animal-sleeping-spot'||!a.domestic||a.state==='dead'||a.health?.death
     ||!veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)||!canStandAt(w,s)||(read?read.claimed(s,a,exceptPawn):animalSpotClaimed(w,s.id,a.id,exceptPawn)))return false;
   if(s.medical&&(a.domestic.care==='none'||a.domestic.slaughter||!(a.state==='downed'||a.health&&veterinaryNeedsRest(a.health))))return false;

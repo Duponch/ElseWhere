@@ -1,3 +1,4 @@
+import {masteredReleaseAnimals415} from '../sim/animal-defense-415.ts';
 import {ROCKET_SWARM_414} from '../sim/rocket-swarm-content-414.ts';
 import {moistureRadius413} from '../sim/moisture-pump-content-413.ts';
 import {artDescription408} from '../sim/art-tales-408.ts';
@@ -617,6 +618,12 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
     { ...command('clear-orders', 'Effacer les ordres', { type: 'clear-orders', pawnId: pawn.id }), icon: 'clear-orders' }, { ...control('manage-work', 'Travail', () => owner.panel('work')), icon: 'manage-work' });
   // Schema 351: Designator_Strip is a reverse designator of the selected pawn or corpse.
   const strip351 = stripInspectorAction351(world, pawn.id); if (strip351) actions.push(command('strip-designate', strip351.label, strip351.command));
+  const releasedAnimals=masteredReleaseAnimals415(world,pawn);
+  if(colonist&&alive&&(releasedAnimals.length||pawn.draft&&pawn.animalsReleased415)){
+    const count=releasedAnimals.filter(a=>a.training?.followDrafted407).length;
+    actions.push({...command('release-trained-animals',pawn.animalsReleased415?'Rappeler les animaux':'Lâcher les animaux ('+count+')',
+      {type:'release-trained-animals',pawnId:pawn.id,enabled:!pawn.animalsReleased415},!pawn.animalsReleased415&&count===0),icon:'target-melee'});
+  }
   if (colonist && alive && stop && fire) actions.push({ ...command('draft-stop', 'Stop', stop), icon: 'clear-orders' }, { ...command('fire-at-will', fire.type === 'fire-at-will' && fire.enabled ? 'Feu à volonté' : 'Cesser le feu', fire), icon: 'fire-at-will' });
   if(colonist&&alive&&stop&&owner.targetAttack){
     const fighters=draftedPawns(group),ranged=fighters.some(p=>isRangedWeaponItem(equippedWeapon(world,p)?.item));
@@ -944,7 +951,11 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
       const {order,cooldownUntilCore}=structure.rocketSwarm414;
       const cooling=Math.max(0,(cooldownUntilCore??0)-world.tick*10);
       rows.push(row('rocket-swarm-stock','Roquettes',((structure.fuel?.ticks??0)/ROCKET_SWARM_414.fuelPerShot).toFixed(1)+' / 12'));
-      if(order?.operatorId!==undefined)rows.push({id:'rocket-swarm-fire',label:'Amorçage',controls:[command('rocket-swarm-cancel','Annuler',{type:'rocket-swarm-cancel',structureId:structure.id})]});
+      if(order?.operatorId!==undefined){
+        const operator=world.pawns.find(p=>p.id===order.operatorId);
+        rows.push(row('rocket-swarm-status',order.approach415?'En approche':'Amorçage',operator?.name??'Colon'),
+          {id:'rocket-swarm-fire',label:'Ordre',controls:[command('rocket-swarm-cancel','Annuler',{type:'rocket-swarm-cancel',structureId:structure.id})]});
+      }
       else if(order)rows.push(row('rocket-swarm-fire','Salve',order.fired+' / 12'));
       else if(cooling)rows.push(row('rocket-swarm-cooling','Refroidissement',Math.ceil(cooling/60)+' s'));
       else if(use&&structure.fuel?.ticks===ROCKET_SWARM_414.capacity)

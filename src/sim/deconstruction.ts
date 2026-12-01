@@ -107,6 +107,8 @@ export function finishDeconstruction(world: World, pawn: Pawn, job: Job): boolea
   if(!commitGraveRelease(world,structure,graveRelease))return false;
   if(!linked.commit())throw Error('Admitted linked shelf deconstruction changed during grave release');
   commitShelfRemoval(world,shelfRemoval);
+  if(structure.rocketSwarm414?.order?.operatorId!==undefined)retireRocketOperator415(world,structure);
+  if(world.wildlife?.petRescues415)retirePetRescueBed415(world,structure.id);
   world.structures = structures; world.jobs = jobs; world.rng = rng;
   if(job.wallDoor296)retireWallDoorWork296(world,job);
   bedOwnership?.commit();
@@ -141,3 +143,5 @@ export function finishDeconstruction(world: World, pawn: Pawn, job: Job): boolea
   notifyShipRootDestruction298(world,structure);
   return true;
 }
+import {retireRocketOperator415} from './rocket-swarm-414.ts';
+import {retirePetRescueBed415} from './animal-rescue-ledger-415.ts';

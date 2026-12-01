@@ -493,7 +493,8 @@ export function moveAnimal(world:World,a:WildAnimal,step:AnimalStep,moving=1,geo
   if(!step(a,next)){a.path=[];delete a.meal;a.state='idle';a.nextDecision=world.tick+10;return false;}
   if(step.openFlaps?.has(next.z*world.width+next.x)&&!readyAnimalHaulDoorEntry282(world,a,next))return false;
   const flight=duckFlightMoveFactor256(world,a),species=actualAnimalProfile256(a);
-  const jog=roped377||!!(a.meal||a.flee||a.retaliation||a.predation||a.manhunter||a.burning||a.haul&&a.haul.phase!=='holding'||a.animalThermalRefuge288?.phase==='travel'||a.eggLay||a.mating||a.animalAreaReturn287||a.hiveJob?.kind==='maintain'||a.hiveJob?.kind==='attack');
+  const jog=roped377||!!(a.meal||a.flee||a.retaliation||a.predation||a.manhunter||a.burning||a.haul&&a.haul.phase!=='holding'||a.animalThermalRefuge288?.phase==='travel'||a.eggLay||a.mating||a.animalAreaReturn287||a.hiveJob?.kind==='maintain'||a.hiveJob?.kind==='attack'
+    ||a.defendMaster415!==undefined||world.wildlife?.petRescues415?.some(task=>task.animalId===a.id));
   const weather=weatherMoveFactor(world,a),stage=actualAnimalMoveSpeedFactor256(a);
   const terrain=furnitureDelay(world,a,next,duckTerrainOverride256(world,a),geometry);
   // Continue only the same immediately completed physical interval. A later

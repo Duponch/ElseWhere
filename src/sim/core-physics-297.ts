@@ -50,7 +50,7 @@ export function createCorePhysics297(world:World) {
   const captureOwners=()=>{
     const people=world.pawns.filter(p=>p.shooting||p.melee),targets=new Set(people.map(p=>p.melee?.order?.targetId));
     const animalTargets=new Set(world.wildlife?.animals.flatMap(a=>a.predation?[a.predation.targetId]:[])??[]);
-    const shooters=[...people,...(world.mechanoids?.filter(m=>m.melee||m.ranged||m.stun||m.emp||m.stagger)??[]),...(world.wildlife?.animals.filter(a=>a.predation||a.manhunter||a.threat||a.strike||a.retaliation||a.stun||targets.has(a.id)||animalTargets.has(a.id))??[])];
+    const shooters=[...people,...(world.mechanoids?.filter(m=>m.melee||m.ranged||m.stun||m.emp||m.stagger)??[]),...(world.wildlife?.animals.filter(a=>a.predation||a.manhunter||a.threat||a.strike||a.retaliation||a.defendMaster415!==undefined||a.stun||targets.has(a.id)||animalTargets.has(a.id))??[])];
     // Shared kind index (array order kept); the live fields are filtered here.
     const poppers=structuresOfKind(world,'firefoam-popper').filter(s=>s.firefoam290),turrets=(world.schemaVersion>=406?filteredStructures(world,'gun-turrets-406',s=>isGunTurret406(s.kind)):structuresOfKind(world,'mini-turret')).filter(s=>s.turret);
     const caskets=filteredStructures(world,'core-wick-caskets',isWickCasket).filter(s=>s.casketWick);

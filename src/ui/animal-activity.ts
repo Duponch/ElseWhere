@@ -7,6 +7,10 @@ const labels:Readonly<Record<WildAnimal['state'],string>>={idle:'Se repose',movi
 /** Shared activity for the list and inspector, published from confirmed state. */
 export function animalActivity(world:World,animal:WildAnimal,quotaTargets?:ReadonlySet<number>):string {
   if(animal.state==='dead')return labels[animal.state];
+  const task=world.wildlife?.petRescues415?.find(r=>r.animalId===animal.id||r.kind==='animal'&&r.patientId===animal.id);
+  if(task?.animalId===animal.id)return task.phase==='carry'?'Porte un blessé':'Rejoint un blessé';
+  if(task?.phase==='carry')return 'Porté vers un couchage';
+  if(animal.defendMaster415!==undefined)return 'Défend son maître';
   const rescuer=world.pawns.find(p=>p.animalRescue?.animalId===animal.id);
   if(rescuer)return `${rescuer.animalRescue!.phase==='carry'?'Porté vers un couchage':'Secours en approche'} · ${rescuer.name}`;
   if(animal.domestic?.release364){

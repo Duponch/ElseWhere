@@ -88,7 +88,7 @@ const LINE_RULES:Record<string,number|'row'>={
   'power-details':2,'brewing-details':2,'egg-box-content':3,'tool-cabinet-links':2,'resource-growth':4,
   'corpse-stage':'row','equipment-permission-state':'row','egg-permission-state':'row','pen-region':'row','special-crop-species':'row','growing-size':'row',
   'plan-size':'row','plan-total':'row','plan-color':'row','packed-label':'row','packed-quality':'row','job-kind':'row','job-state':'row','job-worker':'row','job-materials':'row',
-  'turret-target':'row','ied-trap-effect':'row','ied-trap-wick':'row','firefoam-spec':'row','firefoam-wick':'row','special-ship-fixed':'row','special-ship-transmitter':'row',
+  'turret-target':'row','rocket-swarm-status':'row','ied-trap-effect':'row','ied-trap-wick':'row','firefoam-spec':'row','firefoam-wick':'row','special-ship-fixed':'row','special-ship-transmitter':'row',
 };
 /** The hit points gauge and the inspect lines of an object's dossier rows. */
 export function objectPaneParts(rows:readonly NativeRow[]):{gauges:PaneGauge[];lines:PaneLine[]} {

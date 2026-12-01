@@ -1,3 +1,4 @@
+import {petRescueBedClaimed415} from './animal-rescue-ledger-415.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
 import {targetBuildingPlayerUse263} from './world-target-building-263.ts';
 import { isBedKind } from './bed-kinds.ts';
@@ -18,7 +19,7 @@ export const medicalBedPreference=(bed:Structure):number=>bed.medical?(bed.kind=
 
 export type MedicalBedCommand={type:'medical-bed';bedId:number;enabled:boolean};
 export function rescueBedAvailable(world:World,bed:Structure,patient:Pawn,carrierId:number,capture=false,slot?:BedSlot):boolean {
-  if(!targetBuildingPlayerUse263(world,bed))return false;
+  if(!targetBuildingPlayerUse263(world,bed)||petRescueBedClaimed415(world,bed.id,carrierId,slot))return false;
   if(world.schemaVersion>=256&&isBedKind(bed.kind)&&!bed.medical&&!localBedClaimAvailable256(world,bed,patient,isDoubleBedKind(bed.kind)?(slot??pawnBedSlot(patient,bed)):undefined))return false;
   if(isDoubleBedKind(bed.kind)){
     const place=slot??pawnBedSlot(patient,bed);

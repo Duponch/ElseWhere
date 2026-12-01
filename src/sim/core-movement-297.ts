@@ -1,3 +1,4 @@
+import {mirrorPetRescue415,petRescues415,petRescuerOf415} from './animal-rescue-ledger-415.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
 import {markActorRecordSource297} from './actor-record-source-297.ts';
 import {roofCells} from './roof-rules.ts';
@@ -72,7 +73,8 @@ export function createCoreMovement297(world:World){
    // This physical pass moves existing owners and may release them; it never
    // assigns a new human rescue/casket/kidnap task. Re-read the live mandates
    // of possible carriers, captured in pawn order for this advance only.
-   const readCarrier=createPhysicalHumanCarrierReader(world);
+   const readHumanCarrier=createPhysicalHumanCarrierReader(world);
+   const readCarrier=(id:number)=>readHumanCarrier(id)??petRescuerOf415(world,id,'human',true);
    const touchPassengers=(carrier:World['pawns'][number])=>{
     passengers??=captureCorePassengers297(world);
     for(const mirror of passengers.get(carrier.id)??[]){if(Object.hasOwn(mirror,'moveCooldown'))mirror.moveCooldown=carrier.moveCooldown;if(!changed.includes(mirror.id))changed.push(mirror.id);
@@ -109,7 +111,8 @@ export function createCoreMovement297(world:World){
     // extended after an impact, command, retirement or ownership transfer.
     if(pawn.state!=='moving'&&!pawn.draft)continue;
     // Combat retains its own approach and recovery before a queued drafted move.
-    const tactical=!!pawn.draft&&!pawn.shooting&&!pawn.melee&&!pawn.openCasket&&!isForcedConsuming(pawn)&&!isDraftedTending(pawn)&&!isDraftedRescue(world,pawn)&&!isDraftedEquipment346(world,pawn);
+    const tactical=!!pawn.draft&&!pawn.shooting&&!pawn.melee&&!pawn.openCasket&&!isForcedConsuming(pawn)&&!isDraftedTending(pawn)&&!isDraftedRescue(world,pawn)&&!isDraftedEquipment346(world,pawn)
+      &&(pawn.draft.target!==null||!pawn.path.length||!isRocketOperator415(world,pawn.id));
     const target=pawn.draft?.target,tacticalActive=tactical&&(pawn.draft!.queue.length>0||!!target&&(target.x!==pawn.x||target.z!==pawn.z)||before>0);
     if(!pawn.path.length&&!tacticalActive)continue;
     if(medicallyStopped(pawn)||isStunned(pawn,core)||readCarrier(pawn.id))continue;
@@ -132,6 +135,11 @@ export function createCoreMovement297(world:World){
     if(m!==pawn.motion||x!==pawn.x||z!==pawn.z){if(!changed.includes(pawn.id))changed.push(pawn.id);keepMotion(pawn.id);touchPassengers(pawn);changedCells=true;}
    }}finally{closeThreatCandidates();}
    const animal=animals.advance();for(const id of animal.actorsChanged){if(!changed.includes(id))changed.push(id);keepMotion(id);}
+   const rescues=petRescues415(world);
+   if(rescues)for(const task of rescues){
+    const id=mirrorPetRescue415(world,task,now);
+    if(id!==undefined){if(!changed.includes(id))changed.push(id);keepMotion(id);changedCells=true;}
+   }
    changedCells||=animal.changedCells;requiresFull||=animal.requiresFull;deferredChange297||=animal.deferredChange297;
    const doors=advancePhysicalDoors297(world);if(doors.topologyChanged)animals.invalidate();
    // Re-entering an open door or extending its close deadline changes nothing
@@ -144,3 +152,4 @@ export function createCoreMovement297(world:World){
   }
  };
 }
+import {isRocketOperator415} from './rocket-swarm-414.ts';

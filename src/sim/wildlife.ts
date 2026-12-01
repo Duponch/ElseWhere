@@ -1,3 +1,6 @@
+import {processPetRescue415,reconcilePetRescues415} from './animal-pet-rescue-415.ts';
+import {petRescuerOf415} from './animal-rescue-ledger-415.ts';
+import {processMasterDefense415} from './animal-defense-415.ts';
 import {followMaster407} from './animal-master-follow-407.ts';
 import { finishCarrierDepartures390, processCarrier390 } from './visitor-carriers-390.ts';
 import {advanceRopes377,isLeadSchema377} from './animal-leading-377.ts';
@@ -272,7 +275,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     a.rest=Math.max(0,Math.min(1,a.rest+(a.state==='sleeping'?.0003809524*.8:-.00015833333*(a.rest<.01?.6:a.rest<.14?.3:a.rest<.28?.7:1))));
     if(isSchema287OrLater(Number(world.schemaVersion))&&a.animalAreaReturn287)reconcileAnimalAreaTasks287(world,a,readArea(a));
     // Transport owns position only: life, health, bleeding and needs still advance.
-    if(world.schemaVersion>=221&&readCarrier(a.id))continue;
+    if(world.schemaVersion>=221&&(readCarrier(a.id)||petRescuerOf415(world,a.id,'animal',true)))continue;
     hauling.recover(a);
     if(!isCorePhysicalSchema297(world.schemaVersion)&&a.filthFeet&&a.motion&&a.motion.end>world.tick-1&&a.motion.end<=world.tick)recordShipCasketFilthMovement277(world,a);
     if(a.exitFlight)continue;
@@ -290,6 +293,10 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     if(a.burning&&processBurningAnimal(world,a,{free:c=>getNav(a).free(c),route:goals=>{if(searches>=1)return null;searches++;return getNav(a).route(a,goals);},move:()=>{moveAnimal(world,a,getNav(a).step,body.capacities.moving,getNav(a).geometry);}}))continue;
     if(a.manhunter&&processAnimalManhunter(world,a,getNav(a),getPhysical(),()=>{if(searches>=1)return false;searches++;return true;},()=>animalDoorPassingNavigation(world,a,structureNavigation.read())))continue;
     if(moveAnimalMelee(world,a,()=>getNav(a),getPhysical,getShot))continue;
+    if(!a.stun&&a.defendMaster415!==undefined&&processMasterDefense415(world,a,{
+      blocked:getPhysical,takeSearch:takeHaulSearch,route:target=>getNav(a).route(a,neighbours(target)),
+      move:()=>{const nav=getNav(a);moveAnimal(world,a,nav.step,body.capacities.moving,nav.geometry);},
+    }))continue;
     if(a.stun)continue;
     if(a.traderCarrier390&&!a.flee){
       processCarrier390(world,a,getNav,body.capacities.moving,takeHaulSearch,()=> (carrierDepartures??=new Set()).add(a.id));
@@ -363,6 +370,11 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     if((Number(world.schemaVersion)===288||(Number(world.schemaVersion)===289||(Number(world.schemaVersion)===290||(Number(world.schemaVersion)===291||(Number(world.schemaVersion)===292||(Number(world.schemaVersion)===293||(Number(world.schemaVersion)===294||(Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion)))))))))))&&(a.animalThermalRefuge288||Math.max(a.health?.heatstroke??0,a.health?.hypothermia??0)>=HEAT_SERIOUS)&&processAnimalThermalRefuge288(world,a,{nav:getNav(a),air:animalAir,policy:readArea(a),takeSearch:takeHaulSearch,
       interruptHaul:()=>{interruptAnimalHaul282(world,a);hauling.invalidate();},startJob:()=>notifyDuckFlightJob256(world,a,'other',()=>wildlifeRandom(s)),
       move:()=>{moveAnimal(world,a,getNav(a).step,body.capacities.moving,getNav(a).geometry);}}))continue;
+    if(world.schemaVersion>=415&&(a.training?.rescue?.learned||world.wildlife?.petRescues415?.length)
+      &&processPetRescue415(world,a,{
+        takeSearch:takeHaulSearch,route:(from,cells,rank)=>getNav(a).route(from,cells,rank),
+        move:()=>{const nav=getNav(a);moveAnimal(world,a,nav.step,body.capacities.moving,nav.geometry);},
+      },!medicalRest))continue;
     if(!medicalRest&&rest())continue;
     if(a.state==='sleeping') {
       if(medicalRest&&a.food>=nutrition*.45&&!a.sleepUntilCore&&getNav(a).free(a))continue;
@@ -458,6 +470,9 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     if(processHiveWander256(world,a,n,()=>{if(searches>=1)return false;searches++;return true;}))continue;
     // Schema 350: a tame animal may go and nuzzle a colonist (before hauling, as in Core).
     if(!medicalRest&&!a.haul&&!a.confusion&&processNuzzle350(world,a,{policy:readArea(a),takeSearch:takeHaulSearch,route:goals=>n.route(a,goals),random:()=>wildlifeRandom(s)}))continue;
+    if(world.schemaVersion>=415&&!medicalRest&&!a.confusion&&(a.training?.followDrafted407||a.training?.followFieldwork407)
+      &&processMasterDefense415(world,a,{blocked:getPhysical,takeSearch:takeHaulSearch,route:target=>n.route(a,neighbours(target)),
+        move:()=>{moveAnimal(world,a,n.step,body.capacities.moving,n.geometry);}}))continue;
     if(!medicalRest&&!a.confusion&&(a.training?.followDrafted407||a.training?.followFieldwork407)
       &&followMaster407(world,a,insideArea,takeHaulSearch,goals=>n.route(a,goals)))continue;
     if(!medicalRest&&animalHaulAvailable282(world,a,night)&&hauling.start(a,n,takeHaulSearch))continue;
@@ -481,6 +496,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
   if(carrierDepartures)finishCarrierDepartures390(world,carrierDepartures);
   if(retiredDucks.size)s.animals=s.animals.filter(a=>!retiredDucks.has(a.id));
   finishAnimalExits(world,departures);
+  if(s.petRescues415)reconcilePetRescues415(world);
   commitDuckFlyExits256(world);advanceDuckFlyers256(world,duckFlyerServices);
 }
 
@@ -497,7 +513,7 @@ export function captureAnimalPathGuards297(world:World):AnimalPathGuards297 {
 /** Same external owners as the wildlife pass, with actual Core comparisons
  * for physical recovery. No job transition, search, quota or RNG is run. */
 export function animalPathContinuationAllowed297(world:World,a:WildAnimal,core:number,c:AnimalPathGuards297):boolean {
- if(a.state!=='moving'||!a.path.length||a.health?.death||a.exitFlight||animalCarrier(world,a.id)
+ if(a.state!=='moving'||!a.path.length||a.health?.death||a.exitFlight||animalCarrier(world,a.id)||petRescuerOf415(world,a.id,'animal',true)
   ||a.stun&&a.stun.untilCore>core||a.strike&&a.strike.untilCore>core||a.manhunter?.exhausted
   ||a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined)return false;
  const body=animalBody(a);if(!body.movingCapable||!body.canBeAwake||body.painShock||body.vitalFailure)return false;
@@ -517,7 +533,8 @@ export function animalPathContinuationAllowed297(world:World,a:WildAnimal,core:n
  if(a.haul&&a.haul.phase!=='holding'&&!animalHaulAvailable282(world,a,c.night))return false;
  // Specialized routes were admitted before the generic pen fallback. Keep
  // this separation: allowed-area costs are not a strict corridor wall.
- const special=!!(roped377||group||a.burning||a.flee||a.threat||a.retaliation||a.manhunter||a.predation||a.exiting||a.animalRest||a.eggLay||a.confusion||a.hiveJob||a.animalAreaReturn287||a.animalThermalRefuge288||a.haul&&a.haul.phase!=='holding');
+ const special=!!(roped377||group||a.burning||a.flee||a.threat||a.retaliation||a.manhunter||a.predation||a.exiting||a.animalRest||a.eggLay||a.confusion||a.hiveJob||a.animalAreaReturn287||a.animalThermalRefuge288||a.haul&&a.haul.phase!=='holding'
+   ||a.defendMaster415!==undefined||world.wildlife?.petRescues415?.some(task=>task.animalId===a.id));
  if(!special){if(animalFalloutNextStepBlocked294(world,a))return false;const pen=grazingPen(world,a),next=a.path[0]!;if(pen&&!pen.has(next.z*world.width+next.x))return false;}
  return true;
 }

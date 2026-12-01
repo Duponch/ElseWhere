@@ -1,3 +1,5 @@
+import {petRescuerOf415} from './animal-rescue-ledger-415.ts';
+import type {WildAnimal} from './wildlife-state.ts';
 import {syncShipCasketPassenger277} from './ship-casket-carry-277.ts';
 import {orderedTargetClaimant378} from './order-types.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
@@ -51,10 +53,10 @@ export function humanCarrierCandidates(pawns:readonly Pawn[]):readonly Pawn[] {
   for(let i=0;i<pawns.length;i++){const p=pawns[i]!;if(p.rescue||p.cryptosleepTask||p.shipCasketTask277||p.raid?.kidnap261){candidates.push(p);indices.push(i);}}
   entry={revision:scope.revision,length:pawns.length,pawns:candidates,indices};scope.entries.set(pawns,entry);return candidates;
 }
-export function carrierOf(world:World,patientId:number):Pawn|undefined {
+export function carrierOf(world:World,patientId:number):Pawn|WildAnimal|undefined {
   const answer=carrierFrom(world,patientId,humanCarrierCandidates(world.pawns));
   if(carrierScope&&verifyHumanCarrierCache&&answer!==carrierFrom(world,patientId))throw Error('Unmarked human carrier task creation within the simulation scope');
-  return answer;
+  return answer??petRescuerOf415(world,patientId,'human',true);
 }
 function carrierFrom(world:World,patientId:number,pawns:readonly Pawn[]=world.pawns):Pawn|undefined {
   let shipCasket:Pawn|undefined,kidnapper:Pawn|undefined;
@@ -75,7 +77,7 @@ export function createPhysicalHumanCarrierReader(world:World):(patientId:number)
   const candidates=world.pawns.filter(p=>p.rescue||p.cryptosleepTask||p.shipCasketTask277||p.raid?.kidnap261);
   return patientId=>carrierFrom(world,patientId,candidates);
 }
-export const rescueClaim=(world:World,patientId:number,except?:number):Pawn|undefined=>world.pawns.find(p=>p.id!==except&&(p.rescue?.patientId===patientId||p.cryptosleepTask?.action==='carry'&&p.cryptosleepTask.patientId===patientId||p.id===patientId&&p.cryptosleepTask?.action==='enter'||p.shipCasketTask277?.action==='carry'&&p.shipCasketTask277.patient?.kind==='human'&&p.shipCasketTask277.patient.id===patientId||p.id===patientId&&p.shipCasketTask277?.action==='enter'))??orderedTargetClaimant378(world,'pawn',patientId,except);
+export const rescueClaim=(world:World,patientId:number,except?:number):Pawn|WildAnimal|undefined=>world.pawns.find(p=>p.id!==except&&(p.rescue?.patientId===patientId||p.cryptosleepTask?.action==='carry'&&p.cryptosleepTask.patientId===patientId||p.id===patientId&&p.cryptosleepTask?.action==='enter'||p.shipCasketTask277?.action==='carry'&&p.shipCasketTask277.patient?.kind==='human'&&p.shipCasketTask277.patient.id===patientId||p.id===patientId&&p.shipCasketTask277?.action==='enter'))??petRescuerOf415(world,patientId,'human',false,except)??orderedTargetClaimant378(world,'pawn',patientId,except);
 export function syncPatient(world:World,carrier:Pawn):void {
   syncShipCasketPassenger277(world,carrier);
   syncKidnappedPatient261(world,carrier);
