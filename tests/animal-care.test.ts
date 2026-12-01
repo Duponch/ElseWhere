@@ -2,7 +2,12 @@ import {expect,test} from 'vitest';
 import {animalCombatCamp} from './scenarios/animal-combat.ts';
 import {animalCareInProgress,animalCareProposal,animalCareTargets,animalCareWanted,
   applyAnimalCarePolicy,processAnimalCare,startAnimalCare} from '../src/sim/animal-care.ts';
-import {createMedicalRecord,addResolvedInjury} from '../src/sim/injury-state.ts';
+import {addResolvedInjury} from '../src/sim/injury-state.ts';
+import {createAnimalMedicalRecord256} from '../src/sim/animal-clinical-age-v256.ts';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297.ts';
+import {enableWildlife} from '../src/sim/wildlife.ts';
+import {advanceLocalTrackedAnimalAge379} from '../src/sim/animal-growth-runtime-256.ts';
+import {animalPartId256} from '../src/sim/animal-anatomy-v256.ts';
 import {addMaterial,reservedSource} from '../src/sim/materials.ts';
 import {blockedCells,reachableCells} from '../src/sim/pathfinding.ts';
 import {releaseWork} from '../src/sim/work-release.ts';
@@ -12,14 +17,17 @@ import type {NeedContext} from '../src/sim/needs.ts';
 import type {Pawn,World} from '../src/sim/types.ts';
 
 function fixture(){
-  const w=animalCombatCamp(),a=w.wildlife!.animals[0]!,doctor=w.pawns[0]!;
+  const w=animalCombatCamp(),doctor=w.pawns[0]!;
+  delete w.wildlife;enableWildlife(w,1);
+  const a=w.wildlife!.animals[0]!;
   for(const p of w.pawns){delete p.draft;p.priorities.doctor=0;}
   doctor.priorities.doctor=1;doctor.x=7;doctor.z=10;
   a.x=10;a.z=10;a.state='sleeping';
   a.domestic={since:w.tick,care:'industrial',tameness:5,nextDecay:w.tick+45000};
-  a.health={...createMedicalRecord(w.tick),body:'hare'};
-  addResolvedInjury(a.health,'left-front-paw','cut',1000,()=>.999999);
-  addResolvedInjury(a.health,'right-front-paw','cut',1000,()=>.999999);
+  a.health=createAnimalMedicalRecord256(w,a);
+  const body='QuadrupedAnimalWithPawsAndTail';
+  addResolvedInjury(a.health,animalPartId256(body,21),'cut',1000,()=>.999999);
+  addResolvedInjury(a.health,animalPartId256(body,23),'cut',1000,()=>.999999);
   return {w,a,doctor};
 }
 function reach(w:World,p:Pawn){return reachableCells(w,p,blockedCells(w),new Set());}
@@ -28,7 +36,13 @@ function context(w:World,p:Pawn):NeedContext&{candidates:()=>ReturnType<typeof r
     move:(cell)=>{p.x=cell.x;p.z=cell.z;},release:()=>releaseWork(w,p),event:()=>{}};
 }
 function medicineUnits(w:World){return w.piles.reduce((n,p)=>n+(p.kind==='medicine'?p.quantity:0),0);}
-function run(w:World,p:Pawn,count=400){const ctx=context(w,p);for(let i=0;i<count&&p.animalCare;i++){w.tick++;processAnimalCare(w,p,ctx,()=>1);}}
+function careTick(w:World,p:Pawn,ctx:ReturnType<typeof context>){
+  w.tick++;w.corePathBudget297=newCorePathBudget297(w.tick);w.deterioration!.lastTick=w.tick;
+  const animal=w.wildlife!.animals[0]!;
+  if(!advanceLocalTrackedAnimalAge379(animal,w.tick*10,()=>1))animal.ageTicks++;
+  processAnimalCare(w,p,ctx,()=>1);
+}
+function run(w:World,p:Pawn,count=400){const ctx=context(w,p);for(let i=0;i<count&&p.animalCare;i++)careTick(w,p,ctx);}
 
 test('only an owned, lying hare with veterinary need is eligible; paw anatomy is not human',()=>{
   const {w,a,doctor}=fixture();
@@ -60,7 +74,7 @@ test('medicine is reserved, physically carried and consumed once; treatment awar
   expect(reservedSource(w,source.id)).toBe(1);
   expect(animalCareProposal(w,w.pawns[1]!,reach(w,w.pawns[1]!))).toBeUndefined();
   const ctx=context(w,doctor);
-  w.tick++;processAnimalCare(w,doctor,ctx,()=>1);
+  careTick(w,doctor,ctx);
   expect(doctor.animalCare?.phase).toBe('approach');
   expect(medicineUnits(w)).toBe(3);
   expect(w.piles.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===doctor.id&&p.kind==='medicine')).toBe(true);
@@ -81,7 +95,7 @@ test('policy interruption returns the same carried medicine, then dry care resum
   addMaterial(w,'medicine',2,{type:'ground',x:6,z:10},'medicine');
   startAnimalCare(doctor,animalCareProposal(w,doctor,reach(w,doctor))!);
   const ctx=context(w,doctor);
-  w.tick++;processAnimalCare(w,doctor,ctx,()=>1);
+  careTick(w,doctor,ctx);
   const rng=w.rng,xp=doctor.skills.medicine.xp;
   expect(medicineUnits(w)).toBe(2);
   expect(applyAnimalCarePolicy(w,{animalId:a.id,care:'dry'}).ok).toBe(true);
@@ -103,7 +117,7 @@ test('the animal remains free on a doctor route and still yields to danger durin
   startAnimalCare(doctor,animalCareProposal(w,doctor,reach(w,doctor))!);
   expect(animalCareInProgress(w,a)).toBe(false);
   const ctx=context(w,doctor);
-  for(let i=0;i<12&&doctor.animalCare?.phase!=='treat';i++){w.tick++;processAnimalCare(w,doctor,ctx,()=>1);}
+  for(let i=0;i<12&&doctor.animalCare?.phase!=='treat';i++)careTick(w,doctor,ctx);
   expect(doctor.animalCare?.phase).toBe('treat');
   expect(animalCareInProgress(w,a)).toBe(true);
   doctor.moveCooldown=1;expect(animalCareInProgress(w,a)).toBe(false);doctor.moveCooldown=0;
@@ -132,7 +146,7 @@ test('a policy change on saturated ground keeps carried medicine in emergency ca
   const {w,a,doctor}=fixture();
   addMaterial(w,'medicine',2,{type:'ground',x:6,z:10},'medicine');
   startAnimalCare(doctor,animalCareProposal(w,doctor,reach(w,doctor))!);
-  w.tick++;processAnimalCare(w,doctor,context(w,doctor),()=>1);
+  careTick(w,doctor,context(w,doctor));
   const held=w.piles.find(p=>p.kind==='medicine'&&p.owner.type==='pawn')!;
   for(let z=0;z<w.height;z++)for(let x=0;x<w.width;x++){
     if(w.piles.some(p=>p.owner.type==='ground'&&p.owner.x===x&&p.owner.z===z))continue;
