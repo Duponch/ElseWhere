@@ -5,6 +5,7 @@ import type { AnimalSpeciesId } from './animal-species.ts';
 import { footprintCells } from './definitions.ts';
 import { isPassageDoor } from './door-rules.ts';
 import { filteredStructures,structureMembershipToken,structuresOfKind} from './structure-navigation.ts';
+import {campaignAuthority} from './secondary-site-context.ts';
 import type { Cell, Structure, World } from './types.ts';
 
 export const PEN_ANIMALS:readonly AnimalSpeciesId[] = Object.freeze(['deer','gazelle','muffalo','dromedary',...PEN_ANIMALS_256]);
@@ -47,7 +48,11 @@ const passage=(s:Structure):boolean=>isPassageDoor(s.kind)&&s.kind!=='animal-fla
 
 /** Mutators call this when a barrier changes within a tick; idle ticks reuse
  * the previously flooded regions after one cheap structural signature. */
-export function invalidateAnimalPens(world:World):void { caches.delete(world); }
+export function invalidateAnimalPens(world:World):void {
+  caches.delete(world);
+  const campaign=campaignAuthority(world);
+  if(campaign!==world)caches.delete(campaign);
+}
 
 const penSignatureInput=(s:Structure):boolean=>isShipPartKind276(s.kind)||s.kind==='geothermal-generator'||s.kind==='wall'||s.kind==='cooler'||s.kind==='vent'||(s.kind==='fence'||s.kind==='barricade')||passage(s)||s.kind==='pen-marker';
 const holdOpen=(s:Structure):number=>s.door?.holdOpen&&s.door.open?1:0;
@@ -55,7 +60,11 @@ const holdOpen=(s:Structure):number=>s.door?.holdOpen&&s.door.open?1:0;
  * and marker, by id and cell) and the held-open state that opens a passage. A
  * reader of successive published Worlds (the alert list) compares them to
  * reuse the regions instead of flooding the map again. */
-export {penSignatureInput as isPenRegionInput,holdOpen as penHoldOpen};
+export {penSignatureInput as isPenRegionInput};
+export function penPassageState(s:Structure):number {
+  const door=s.door;
+  return door?(door.holdOpen&&door.open?1:0)+(door.forbidden?2:0):0;
+}
 /** Whether the pen flood stops at this cell's terrain (rock or water). */
 export const penTerrainBlocked=(world:Pick<World,'tiles'>,i:number):boolean=>!terrainPassable(world as World,i);
 /* The signature reads only immutable facts (id, kind, position) of the

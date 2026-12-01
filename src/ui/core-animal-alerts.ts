@@ -1,4 +1,4 @@
-import {isPenRegionInput,penAnimalsForVersion,penHoldOpen,penRegion,penTerrainBlocked,type PenRegion} from '../sim/animal-pens';
+import {isPenRegionInput,penAnimalsForVersion,penPassageState,penRegion,penTerrainBlocked,type PenRegion} from '../sim/animal-pens';
 import {animalSpecies,type AnimalSpeciesId} from '../sim/animal-species';
 import {malnutritionRate} from '../sim/malnutrition';
 import {workPriority} from '../sim/work-types';
@@ -27,7 +27,7 @@ interface PenMemo {
   facts:number[];
   /** The array they were read from, its membership witnesses (the structure
    * index contract: membership changes alter length, first or last), and its
-   * passages, whose held-open state is the only mutable input. */
+   * passages, whose held-open and forbidden states are the mutable inputs. */
   structures:readonly Structure[];count:number;first:Structure|undefined;last:Structure|undefined;
   passages:Structure[];holds:number[];markers:Structure[];
   tiles:World['tiles'];width:number;height:number;
@@ -44,12 +44,12 @@ function sameTerrain(previous:World['tiles'],world:World):boolean {
 /** Every pen marker of the map with its region (undefined on a blocked cell).
  * The regions depend only on the barrier facts and the blocking terrain, so
  * they are reused while both stay the same: an unchanged structures array
- * needs only its passages' held-open states checked, a new array one pass
+ * needs only its passages' states checked, a new array one pass
  * over its structures. Markers are always read from the current World. */
 export function readPenViews(world:World):PenView[] {
   const memo=penMemo,source=world.structures;
   if(memo&&memo.structures===source&&memo.count===source.length&&memo.first===source[0]&&memo.last===source[source.length-1]
-    &&memo.width===world.width&&memo.height===world.height&&memo.tiles===world.tiles&&memo.passages.every((s,i)=>penHoldOpen(s)===memo.holds[i]))
+    &&memo.width===world.width&&memo.height===world.height&&memo.tiles===world.tiles&&memo.passages.every((s,i)=>penPassageState(s)===memo.holds[i]))
     return memo.markers.map(marker=>({marker,region:memo.regions.get(marker.id)}));
   // One pass: markers, passages and region inputs, compared with the memo's.
   // While they match, the memo's facts are kept and nothing is copied.
@@ -58,7 +58,7 @@ export function readPenViews(world:World):PenView[] {
   for(const s of source){
     if(!isPenRegionInput(s))continue;
     if(s.kind==='pen-marker')markers.push(s);
-    const hold=penHoldOpen(s);
+    const hold=penPassageState(s);
     if(s.door){passages.push(s);holds.push(hold);}
     if(!facts&&(previous![k]!==s.id||previous![k+1]!==s.x||previous![k+2]!==s.z||previous![k+3]!==hold))facts=previous!.slice(0,k);
     if(facts)facts.push(s.id,s.x,s.z,hold);

@@ -6,8 +6,8 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import {refreshStock} from '../src/sim/materials.ts';
 import {damageStructure} from '../src/sim/thing-damage.ts';
 import {structureMaxHp} from '../src/sim/thing-damage-rules.ts';
-import {legacyHumanAge} from '../src/sim/human-age.ts';
-import { withoutFutureFineMealPolicy, withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import {readPenViews} from '../src/ui/core-animal-alerts.ts';
+import {asOldSchema,readHistoricalSave} from './scenarios/old-schema.ts';
 import type {Structure,World} from '../src/sim/types.ts';
 
 function fencedWorld(){
@@ -37,10 +37,15 @@ test('physical pen is closed and accessible through its gate; policy and breach 
   expect(animalPenAt(world,6,6)?.markerId).toBe(marker.id);
   expect(penAccessCells(world,marker.id)).toContainEqual({x:5,z:6});
   expect(JSON.stringify(world)).toBe(original);
+  const displayed=()=>readPenViews(world).find(view=>view.marker.id===marker.id)?.region;
+  expect(displayed()?.accessible).toBe(true);
   expect(applyCommand(world,{type:'door-policy',structureId:gate.id,setting:'forbidden',value:true}).ok).toBe(true);
-  expect(penRegion(world,marker.id)?.accessible).toBe(false);
+  expect(penRegion(world,marker.id)).toMatchObject({closed:true,accessible:false});
+  expect(displayed()).toMatchObject({closed:true,accessible:false});
+  expect(penAccessCells(world,marker.id)).toEqual([]);
   expect(applyCommand(world,{type:'door-policy',structureId:gate.id,setting:'forbidden',value:false}).ok).toBe(true);
   expect(penRegion(world,marker.id)?.accessible).toBe(true);
+  expect(displayed()?.accessible).toBe(true);
   gate.door!.holdOpen=true;gate.door!.open=true;invalidateAnimalPens(world);
   expect(penRegion(world,marker.id)?.closed).toBe(false);
   gate.door!.holdOpen=false;gate.door!.open=false;invalidateAnimalPens(world);
@@ -51,7 +56,7 @@ test('physical pen is closed and accessible through its gate; policy and breach 
 test('marker species choice is atomic, persisted, and old saves migrate without invented pens',()=>{
   const {world,marker}=fencedWorld();
   expect(validateWorld(world)).toEqual([]);
-  const before=serializeWorld(world);
+  expect(deserializeWorld(serializeWorld(world))).toEqual(world);
   expect(applyCommand(world,{type:'pen-species',markerId:marker.id,species:'muffalo',accepted:false}).ok).toBe(true);
   expect(marker.pen!.accepted).not.toContain('muffalo');
   const after=serializeWorld(world);
@@ -59,26 +64,12 @@ test('marker species choice is atomic, persisted, and old saves migrate without 
   const failed=applyCommand(world,{type:'pen-species',markerId:999999,species:'deer',accepted:false});
   expect(failed.ok).toBe(false);
   expect(serializeWorld(world)).toBe(after);
-  const historical=JSON.parse(before) as World;
-  withoutFutureFineMealPolicy(historical);
-  historical.structures=[];historical.schemaVersion=(withoutTelevisionRecreation(historical),109) as never;
-  delete historical.breakdown;
-  for(const pawn of historical.pawns){
-    delete pawn.age;
-    delete (pawn.recreation.tolerance as Partial<typeof pawn.recreation.tolerance>).cerebral;
-    delete (pawn.recreation.bored as Partial<typeof pawn.recreation.bored>).cerebral;
-    delete (pawn.recreation.tolerance as Partial<typeof pawn.recreation.tolerance>).social;
-    delete (pawn.recreation.bored as Partial<typeof pawn.recreation.bored>).social;
-  }
-  for(const departure of historical.visitors?.departed??[])delete departure.pawn.age;
-  for(const policy of historical.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='milk');
-  historical.apparelPolicies=(historical.apparelPolicies??[]).map(policy=>({...policy,
-    allowedItems:policy.allowedItems.filter(item=>!item.startsWith('muffalo-wool-')&&item!=='flak-helmet'&&item!=='recon-helmet'),
-    allowedMaterials:policy.allowedMaterials.filter(material=>material!=='muffalo-wool')}));
-  const migrated=deserializeWorld(JSON.stringify(historical));
-  expect(migrated).toEqual(withMigratedTelevisionRecreation({...historical,schemaVersion:world.schemaVersion,breakdown:world.breakdown,pawns:historical.pawns.map(pawn=>({...pawn,age:legacyHumanAge(),recreation:{
-    ...pawn.recreation,tolerance:{...pawn.recreation.tolerance,cerebral:0,social:0},bored:{...pawn.recreation.bored,cerebral:false,social:false}
-  }}))}));
+  // Original V109 from e510f58f, before the first pen marker.
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-pens-109.json.gz',import.meta.url));
+  const historical=JSON.parse(legacy),migrated=deserializeWorld(legacy);
+  expect(historical.schemaVersion).toBe(109);
+  // The next released schema was 119.
+  expect(migrated).toEqual(deserializeWorld(asOldSchema(legacy,119)));
   expect(migrated.structures).toEqual([]);
 });
 
