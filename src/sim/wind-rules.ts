@@ -53,8 +53,8 @@ export function windIntensity(w:World):number {
   const base=baseWindIntensity(state.seed,(w.tick-state.originTick)*10),value=offset>0?offset+(base-.04)/(2-.04)*(2*factor-offset):base*factor;
   intensityCache.set(w,{seed:state.seed,tick:w.tick,origin:state.originTick,factor,offset,value});return value;
 }
-export function windPowerOutput(w:World,s:Structure,view?:WindObstructionView):number {
+export function windPowerOutput(w:World,s:Structure,view?:WindObstructionView,gust=0):number {
   if(s.kind!=='wind-turbine')return 0;
   const count=(view??new WindObstructionView(w)).cells(s).length;
-  return WIND_RATED_OUTPUT*Math.min(1.5,windIntensity(w))*Math.max(0,1-count*.2);
+  return WIND_RATED_OUTPUT*Math.min(1.5,windIntensity(w)+gust)*Math.max(0,1-count*.2);
 }

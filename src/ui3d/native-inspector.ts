@@ -1,4 +1,4 @@
-import {ORBITAL_POWER_BEAM_421,isUtilityApparel416,isPackApparel416,UTILITY_APPAREL_416} from '../sim/utility-apparel-content-416.ts';
+import {isOrbitalTargeter421,isUtilityApparel416,isPackApparel416,UTILITY_APPAREL_416} from '../sim/utility-apparel-content-416.ts';
 import {masteredReleaseAnimals415} from '../sim/animal-defense-415.ts';
 import {ROCKET_SWARM_414} from '../sim/rocket-swarm-content-414.ts';
 import {moistureRadius413} from '../sim/moisture-pump-content-413.ts';
@@ -487,7 +487,7 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
     const records = bodyRows(health);
     if(pawn.body?.consumedParts382)for(const m of pawn.body.consumedParts382)records.push(row(`missing-${m.part}`,BODY_PARTS[m.part].label,'Partie consommée après le décès','Absence physique observée ; le dossier clinique reste arrêté au moment du décès.'));
     for (const injury of health?.injuries ?? []) { const entry = records.find(entry => entry.id === `injury-${injury.id}`); if (entry) entry.hint = `${entry.hint ?? ''} · ${tooltipText(healthPartTooltip(pawn, injury.part))} · Saignement ${pct(injuryBleed(health!, injury))}/jour.`; }
-    const clinical = pawn.state === 'dead' ? 'Décédé · Dossier conservé' : pawn.state === 'downed' ? 'À terre' : health?.flu?.severity || health?.immuneDiseases?.malaria?.severity || health?.immuneDiseases?.plague?.severity || health?.immuneDiseases?.['sleeping-sickness']?.severity || health?.immuneDiseases?.['animal-flu']?.severity || health?.immuneDiseases?.['animal-plague']?.severity || health?.parasites306 || health?.mechanites307 || (health?.cryptosleepSickness?.remainingCore ?? 0) > 0 ? 'Malade' : 'Mobile';
+    const clinical = pawn.state === 'dead' ? 'Décédé · Dossier conservé' : pawn.state === 'downed' ? 'À terre' : health?.flu?.severity || health?.immuneDiseases?.malaria?.severity || health?.immuneDiseases?.plague?.severity || health?.immuneDiseases?.['sleeping-sickness']?.severity || health?.immuneDiseases?.['animal-flu']?.severity || health?.immuneDiseases?.['animal-plague']?.severity || health?.immuneDiseases?.['scaria-infection']?.severity || health?.scaria261 || health?.parasites306 || health?.mechanites307 || (health?.cryptosleepSickness?.remainingCore ?? 0) > 0 ? 'Malade' : 'Mobile';
     const settings: HealthSettingSpec[] = [];
     if (careful) {
       const food = choices('medical-food', 'Régime alimentaire', pawn.foodPolicyId, world.foodPolicies.map(policy => policy.id), policyId => send({ type: 'food-policy-assign', pawnId: pawn.id, policyId }), id => world.foodPolicies.find(policy => policy.id === id)?.name ?? String(id)).controls![0]!;
@@ -558,7 +558,7 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
       const pack=isPackApparel416(piece.item),usable=!!remaining&&(piece.item==='firefoam-pack'||!!pawn.draft);
       const title=piece.item==='firefoam-pack'?'Projeter':piece.item==='smokepop-belt'?'Déployer':'Viser';
       const use=pack?command(`utility-use-${piece.id}`,title,{type:'utility-use',pawnId:pawn.id,itemId:piece.id},!usable)
-        :control(`utility-use-${piece.id}`,title,()=>owner.targetUtility416?.(pawn.id,piece.id,piece.item===ORBITAL_POWER_BEAM_421?'cell':undefined),!usable);
+        :control(`utility-use-${piece.id}`,title,()=>owner.targetUtility416?.(pawn.id,piece.id,isOrbitalTargeter421(piece.item)?'cell':undefined),!usable);
       const action=busy?.itemId===piece.id?command('utility-cancel','Annuler',{type:'utility-cancel',pawnId:pawn.id}):use;
       extras.push({id:`utility-${piece.id}`,label:`${def.label} · ${remaining}/${def.charges}`,control:action,hint:'Charges disponibles. Les lances exigent un colon mobilisé.'});
       if(pack&&!busy&&remaining<def.charges)extras.push({id:`reload-${piece.id}`,label:`Chimiocarburant ×${'chemfuel'in def?def.chemfuel:0}`,

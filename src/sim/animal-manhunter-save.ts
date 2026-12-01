@@ -39,7 +39,7 @@ export function validAnimalManhunter(w:BoundaryWorld,version:number,a:WildAnimal
     ||!int(m.startedAtCore,0,core)||!int(m.rng,1,0xffffffff)
     ||!int(m.zeroRestTicks,0,core-m.startedAtCore+150)||m.zeroRestTicks%150!==0
     ||Object.hasOwn(m,'psychic417')&&(m.psychic417!==true||m.permanent261||m.exhausted||m.zeroRestTicks!==0||core-m.startedAtCore>=60000)
-    ||Object.hasOwn(m,'medical417')&&(m.medical417!==true||m.psychic417||m.permanent261)
+    ||Object.hasOwn(m,'medical417')&&(m.medical417!==true||m.psychic417||m.permanent261&&(version<421||!a.health?.scaria261))
     ||a.domestic&&!m.psychic417&&!m.medical417||a.meal||a.predation||a.exiting||a.flee||a.threat||a.retaliation||a.mating||a.taming&&Number(version)<348
     ||!['idle','moving','sleeping',...(m.permanent261?['downed']:[])].includes(a.state))return false;
   if(m.exhausted!==undefined&&(m.exhausted!==true||m.zeroRestTicks<=1000||a.rest>=.0001||a.path.length||m.targetId!==undefined||m.door!==undefined))return false;

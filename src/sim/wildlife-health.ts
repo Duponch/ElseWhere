@@ -46,7 +46,7 @@ export const animalBody=(a:WildAnimal)=>{
 export function reconcileAnimalHealth(w:World,a:WildAnimal):void {
   if(!a.health)return;
   if(a.health.death&&isAnimalSpecies256(a.species))a.ageTicks=a.health.tick-a.health.animalBirthTick!;
-  const status=medicalStatus(a.health);if(status==='dead'){commitToxicDeath256(a.health,()=>healthRandom(w));commitScariaDeath261(a.health,scariaRotChance347(w),()=>healthRandom(w));if(a.health.scaria261)a.corpseRot=scariaCorpseRot261(a.health,a.corpseRot??{progress:0,atTick:w.tick});}
+  const status=medicalStatus(a.health);if(status==='dead'){commitToxicDeath256(a.health,()=>healthRandom(w));commitScariaDeath261(a.health,scariaRotChance347(w)??(w.schemaVersion>=421?0:undefined),()=>healthRandom(w));if(a.health.scaria261)a.corpseRot=scariaCorpseRot261(a.health,a.corpseRot??{progress:0,atTick:w.tick});}
   if(w.schemaVersion>=256&&status==='dead'){if(a.state!=='dead'){detachHiveInsect256(w,a);const wasSpawned=!animalCarrier(w,a.id);dropAnimalContentsOnDeath256(w,a,wasSpawned);cancelAnimalLocalGroupIntents256(w,a.id);}delete a.mapBed;if(a.domestic)delete a.domestic.bedId;}
   if(status!=='mobile') {
     delete a.animalThermalRefuge288;

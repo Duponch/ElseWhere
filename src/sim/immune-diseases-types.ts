@@ -6,7 +6,7 @@ export type HumanImmuneDiseaseKind=typeof HUMAN_IMMUNE_DISEASE_KINDS[number];
 export const ANIMAL_IMMUNE_DISEASE_KINDS_420=['animal-flu','animal-plague'] as const;
 export type AnimalImmuneDiseaseKind420=typeof ANIMAL_IMMUNE_DISEASE_KINDS_420[number];
 export const isAnimalImmuneDisease420=(kind:unknown):kind is AnimalImmuneDiseaseKind420=>kind==='animal-flu'||kind==='animal-plague';
-export const IMMUNE_DISEASE_KINDS=[...HUMAN_IMMUNE_DISEASE_KINDS,...ANIMAL_IMMUNE_DISEASE_KINDS_420] as const;
+export const IMMUNE_DISEASE_KINDS=[...HUMAN_IMMUNE_DISEASE_KINDS,...ANIMAL_IMMUNE_DISEASE_KINDS_420,'scaria-infection'] as const;
 export type ImmuneDiseaseKind=typeof IMMUNE_DISEASE_KINDS[number];
 /** V207 human systemic episode; severity and immunity are billionths. */
 export interface ImmuneDiseaseState {

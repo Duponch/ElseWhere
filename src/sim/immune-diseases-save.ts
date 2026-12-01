@@ -10,7 +10,8 @@ const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).
  * vomiting episode remain valid after severity reaches zero. */
 export function validImmuneDiseases(value:unknown,record:MedicalRecord,version:number):boolean {
   if(value===undefined)return true;
-  if(version<207||!object(value)||!Object.keys(value).length||!keys(value,IMMUNE_DISEASE_KINDS.filter(kind=>isAnimalImmuneDisease420(kind)?version>=420:!record.body&&(kind!=='sleeping-sickness'||version>=309))))return false;
+  if(version<207||!object(value)||!Object.keys(value).length||!keys(value,IMMUNE_DISEASE_KINDS.filter(kind=>
+    kind==='scaria-infection'?version>=421:isAnimalImmuneDisease420(kind)?version>=420:!record.body&&(kind!=='sleeping-sickness'||version>=309))))return false;
   for(const kind of Object.keys(value) as (typeof IMMUNE_DISEASE_KINDS[number])[]){
     const state=value[kind];
     if(!object(state)||!keys(state,['bornAt','severity','immunity','luck','tend',...(kind==='malaria'?['vomit']:[])])

@@ -119,6 +119,13 @@ export function startPsychicBerserk416(world:World,pawn:Pawn):boolean {
   if(pawn.state==='sleeping'){pawn.need=null;pawn.state='idle';}
   return commitBreak(world,pawn,crisis,world.rng,'Lance de folie psychique');
 }
+export function startScariaBerserk421(world:World,pawn:Pawn):boolean {
+  const crisis=withdrawalMentalPlan398(world,pawn,'berserk',()=>healthRandom(world));
+  if(crisis?.kind!=='berserk')return false;
+  crisis.scaria421=true;
+  if(pawn.state==='sleeping'){pawn.need=null;pawn.state='idle';}
+  return commitBreak(world,pawn,crisis,world.rng,'Infection de scaria');
+}
 export function commitWithdrawalMental398(world:World,pawn:Pawn,crisis:MentalCrisis,chemical:Chemical395):void {
   if(pawn.state!=='downed'&&pawn.state!=='dead'&&!pawn.mental?.crisis&&!moodFrozen(pawn))
     commitBreak(world,pawn,crisis,world.rng,withdrawalLabels398[chemical]);
@@ -176,6 +183,7 @@ function updateMoodMentalBreak(world:World,pawn:Pawn,budget?:SearchBudget):void 
   if(m?.crisis) {
     // Schema 350: Wander_Psychotic has no recoverFromSleep.
     if(pawn.state==='downed'||moodFrozen(pawn)&&!crisisKeptAsleep350(pawn)){finishMentalBreak(world,pawn);return;}
+    if(m.crisis.kind==='berserk'&&m.crisis.scaria421)return;
     if(isMoodPoolCrisis350(m.crisis.kind)&&!maintainInsultingSpree350(world,pawn,budget))return;
     if((world.tick+pawn.id)%3===0) {
       m.crisis.age+=30;

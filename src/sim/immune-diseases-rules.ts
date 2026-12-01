@@ -13,6 +13,8 @@ export const IMMUNE_DISEASE_DEFINITIONS=Object.freeze({
   // Core InfectionBase variants keep their independent ImmunityRecords.
   'animal-flu':Object.freeze({severityPerDay:.2488,severityPerDayImmune:-.4947,immunityPerDay:.2614,immunityPerDayNotSick:-.06,tendedPerDay:.1105,lifeThreateningAt:833_000_000}),
   'animal-plague':Object.freeze({severityPerDay:.666,severityPerDayImmune:-.333,immunityPerDay:.6092,immunityPerDayNotSick:-.02,tendedPerDay:.4254,lifeThreateningAt:900_000_000}),
+  // ScariaInfection inherits WoundInfection's progression and treatment.
+  'scaria-infection':Object.freeze({severityPerDay:.84,severityPerDayImmune:-.7,immunityPerDay:.6441,immunityPerDayNotSick:-.4,tendedPerDay:.53,lifeThreateningAt:780_000_000}),
   // Core SleepingSickness: slow, long tends (32 h + 3 h overlap).
   'sleeping-sickness':Object.freeze({severityPerDay:.12,severityPerDayImmune:-.176,immunityPerDay:.1,immunityPerDayNotSick:-.02,tendedPerDay:.07,lifeThreateningAt:875_000_000}),
 });
@@ -25,6 +27,7 @@ export interface ImmuneDiseaseModifiers {
 const NONE:ImmuneDiseaseModifiers=Object.freeze({pain:0,consciousnessOffset:0,consciousnessMax:Infinity,manipulationOffset:0,breathingOffset:0,bloodFiltrationOffset:0});
 export function immuneDiseaseStage(kind:ImmuneDiseaseKind,severity:number):'none'|'minor'|'major'|'extreme'|'critical' {
   if(severity<=0)return 'none';
+  if(kind==='scaria-infection')return severity>=780_000_000?'extreme':severity>=330_000_000?'major':'minor';
   if(kind==='animal-flu')return severity>=833_000_000?'extreme':severity>=666_000_000?'major':'minor';
   if(kind==='sleeping-sickness')return severity>=875_000_000?'critical':severity>=625_000_000?'extreme':severity>=437_500_000?'major':'minor';
   return kind==='malaria'?(severity>=910_000_000?'critical':severity>=780_000_000?'major':'minor'):
@@ -36,7 +39,9 @@ export function immuneDiseaseModifiers(record:MedicalRecord):ImmuneDiseaseModifi
   let pain=0,consciousnessOffset=0,consciousnessMax=Infinity,manipulationOffset=0,breathingOffset=0,bloodFiltrationOffset=0;
   for(const kind of IMMUNE_DISEASE_KINDS){
     const stage=immuneDiseaseStage(kind,record.immuneDiseases[kind]?.severity??0);if(stage==='none')continue;
-    if(kind==='animal-flu'){
+    if(kind==='scaria-infection'){
+      pain+=stage==='extreme'?.12:stage==='major'?.08:.05;
+    }else if(kind==='animal-flu'){
       if(stage==='extreme'){pain+=.05;consciousnessOffset-=.15;manipulationOffset-=.2;breathingOffset-=.2;}
       else if(stage==='major'){consciousnessOffset-=.1;manipulationOffset-=.1;breathingOffset-=.15;}
       else{consciousnessOffset-=.05;manipulationOffset-=.05;breathingOffset-=.1;}

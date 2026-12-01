@@ -1,3 +1,4 @@
+import {isOrbitalTargeter421} from './utility-apparel-content-416.ts';
 import {SCHEMA_VERSION} from './types.ts';
 import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {plainWorldPawnData256} from './world-pawn-save-256.ts';
@@ -29,8 +30,8 @@ export interface TradeRequestsValidationContext284 {
  maps?:readonly {id:number;tile:number|null}[];tradeRequests284?:unknown;
 }
 
-function manifest(value:unknown,nextId:number):value is TradeRewardThing284 {
- if(!record(value)||!keys(value,['id','item','quantity'],['quality'])||!int(value.id,1,nextId-1)||typeof value.item!=='string'||!own(ITEM_DEFINITIONS,value.item))return false;
+function manifest(value:unknown,nextId:number,version:number):value is TradeRewardThing284 {
+ if(!record(value)||!keys(value,['id','item','quantity'],['quality'])||!int(value.id,1,nextId-1)||typeof value.item!=='string'||version<421&&isOrbitalTargeter421(value.item)||!own(ITEM_DEFINITIONS,value.item))return false;
  const def=ITEM_DEFINITIONS[value.item as keyof typeof ITEM_DEFINITIONS],qualified=def.kind==='weapon'||def.kind==='apparel';
  return int(value.quantity,1,def.stackLimit)&&(qualified?own(value,'quality')&&WEAPON_QUALITIES.includes(value.quality as typeof WEAPON_QUALITIES[number]):!own(value,'quality'));
 }
@@ -76,7 +77,7 @@ function entry(value:unknown,root:TradeRequestsValidationContext284,nextRequestI
  for(const option of r.options){
   if(!record(option)||!keys(option,['id','goodwill','original','items'])||!int(option.id,1,3)||optionIds.has(option.id)||!int(option.goodwill,0,50)||!dense(option.original,TRADE_REQUEST_MAX_REWARD_STACKS_284)||!dense(option.items,TRADE_REQUEST_MAX_REWARD_STACKS_284)||!option.original.length&&!option.goodwill)return 'Invalid trade reward option.';
   optionIds.add(option.id);
-  for(const thing of option.original){if(!manifest(thing,root.nextId)||manifests.has(thing.id))return 'Invalid or repeated trade reward original manifest.';manifests.add(thing.id);original.set(thing.id,{optionId:option.id,thing});}
+  for(const thing of option.original){if(!manifest(thing,root.nextId,root.schemaVersion)||manifests.has(thing.id))return 'Invalid or repeated trade reward original manifest.';manifests.add(thing.id);original.set(thing.id,{optionId:option.id,thing});}
   const shouldHold=r.status==='offered'||r.status==='accepted'&&option.id===r.selectedOptionId;
   if(shouldHold?option.items.length!==option.original.length:option.items.length!==0)return 'Trade reward holder differs from the selected lifecycle.';
   for(const raw of option.items){
@@ -90,7 +91,7 @@ function entry(value:unknown,root:TradeRequestsValidationContext284,nextRequestI
  if(accepted&&!optionIds.has(r.selectedOptionId!))return 'Selected trade reward option is absent.';
  const cleaned=new Set<number>();
  for(const c of r.cleanup){
-  if(!record(c)||!keys(c,['id','item','quantity','optionId','atCore','reason'],['quality'])||!manifest({id:c.id,item:c.item,quantity:c.quantity,...own(c,'quality')?{quality:c.quality}:{}},root.nextId)||!int(c.optionId,1,3)||!savedClock(c.atCore,r.offeredAtCore,core)||cleaned.has(c.id))return 'Invalid trade reward cleanup receipt.';
+  if(!record(c)||!keys(c,['id','item','quantity','optionId','atCore','reason'],['quality'])||!manifest({id:c.id,item:c.item,quantity:c.quantity,...own(c,'quality')?{quality:c.quality}:{}},root.nextId,root.schemaVersion)||!int(c.optionId,1,3)||!savedClock(c.atCore,r.offeredAtCore,core)||cleaned.has(c.id))return 'Invalid trade reward cleanup receipt.';
   const source=original.get(c.id);if(!source||source.optionId!==c.optionId||!sameTradeRewardManifest284(c,source.thing))return 'Cleanup differs from the actual reward manifest.';
   const notChosen=accepted&&c.optionId!==r.selectedOptionId;
   if(notChosen?c.reason!=='not-chosen'||c.atCore!==r.acceptedAtCore:!closed||r.status==='succeeded'||c.reason!==r.closed!.reason||c.atCore!==r.closed!.atCore)return 'Trade reward cleanup cause or time differs from its transition.';
@@ -104,7 +105,7 @@ function entry(value:unknown,root:TradeRequestsValidationContext284,nextRequestI
   const sources=new Set<number>(),consumedIds=new Set<number>();let total=0;
   for(const c of f.consumed){if(!record(c)||!keys(c,['sourceId','id','item','quantity'])||!int(c.sourceId,1,root.nextId-1)||!int(c.id,1,root.nextId-1)||sources.has(c.sourceId)||consumedIds.has(c.id)||!content.items.includes(c.item)||!int(c.quantity,1,ITEM_DEFINITIONS[c.item]?.stackLimit??0))return 'Invalid consumed trade inventory receipt.';sources.add(c.sourceId);consumedIds.add(c.id);total+=c.quantity;if(!Number.isSafeInteger(total))return 'Trade consumed quantity overflow.';}
   if(total!==r.quantity)return 'Consumed trade quantity differs from the contract.';
-  for(const d of f.delivered){if(!record(d)||!keys(d,['id','item','quantity','pawnId'],['quality'])||!manifest({id:d.id,item:d.item,quantity:d.quantity,...own(d,'quality')?{quality:d.quality}:{}},root.nextId)||!int(d.pawnId,1,root.nextId-1)||delivered.has(d.id))return 'Invalid delivered trade reward receipt.';const source=original.get(d.id);if(!source||source.optionId!==r.selectedOptionId||!sameTradeRewardManifest284(d,source.thing))return 'Delivered reward differs from the chosen original.';delivered.add(d.id);}
+  for(const d of f.delivered){if(!record(d)||!keys(d,['id','item','quantity','pawnId'],['quality'])||!manifest({id:d.id,item:d.item,quantity:d.quantity,...own(d,'quality')?{quality:d.quality}:{}},root.nextId,root.schemaVersion)||!int(d.pawnId,1,root.nextId-1)||delivered.has(d.id))return 'Invalid delivered trade reward receipt.';const source=original.get(d.id);if(!source||source.optionId!==r.selectedOptionId||!sameTradeRewardManifest284(d,source.thing))return 'Delivered reward differs from the chosen original.';delivered.add(d.id);}
  }
  for(const [id,{optionId}]of original){const expected=r.status==='offered'||r.status==='accepted'&&optionId===r.selectedOptionId?'held':r.status==='succeeded'&&optionId===r.selectedOptionId?'delivered':'cleaned';if(Number(held.has(id))+Number(cleaned.has(id))+Number(delivered.has(id))!==1||(expected==='held'?!held.has(id):expected==='delivered'?!delivered.has(id):!cleaned.has(id)))return 'An original trade reward is missing or accounted for twice.';}
  return undefined;

@@ -1,3 +1,5 @@
+import {BOMBARDMENT_END_CORE_421,BOMBARDMENT_FIRES_421,BOMBARDMENT_IMPACTS_421} from './orbital-bombardment-421.ts';
+import {TORNADO_FADE_CORE_421,TORNADO_MAX_CORE_421,TORNADO_MIN_CORE_421} from './tornado-state-421.ts';
 import {BEAM_DURATION_CORE_421} from './orbital-power-beam-421.ts';
 import {isIedSchema357,isShellItem357} from './ied-traps-357.ts';
 import {unavailableEcologyItem} from './cave-products-256.ts';
@@ -30,7 +32,35 @@ export function validateThingDamage(w:World,version:number):string[] {
 export function validateFires(w:World,version:number,ids?:Set<number>):string[] {
   const errors:string[]=[],s=w.fires,now=w.tick*10;
   if(s===undefined){if(w.pawns.some(p=>p.burning||p.firefighting)||w.wildlife?.animals.some(a=>a.burning))errors.push('Fire activity without fire state.');return errors;}
-  if(version<87||!object(s)||!keys(s,['rng','clockCore','items','embers','batteryWicks','ledger',...(version>=421?['orbitalBeams421']:[])])||!int(s.rng,1,0xffffffff)||s.clockCore!==now||!Array.isArray(s.items)||s.items.length>w.width*w.height+w.pawns.length+(w.wildlife?.animals.length??0)||!Array.isArray(s.embers)||!Array.isArray(s.batteryWicks))return ['Invalid fire state.'];
+  if(version<87||!object(s)||!keys(s,['rng','clockCore','items','embers','batteryWicks','ledger',...(version>=421?['orbitalBeams421','orbitalBombardments421','tornadoes421']:[])])||!int(s.rng,1,0xffffffff)||s.clockCore!==now||!Array.isArray(s.items)||s.items.length>w.width*w.height+w.pawns.length+(w.wildlife?.animals.length??0)||!Array.isArray(s.embers)||!Array.isArray(s.batteryWicks))return ['Invalid fire state.'];
+  if(Object.hasOwn(s,'tornadoes421')){
+    const tornadoes=s.tornadoes421,core=now+(w.phaseCore297??0);
+    if(!Array.isArray(tornadoes)||!tornadoes.length||tornadoes.length>64||Object.keys(tornadoes).length!==tornadoes.length)return ['Invalid tornado collection.'];
+    let prior=0;
+    for(const t of tornadoes){
+      if(!object(t)||!keys(t,['id','x','z','direction','createdAtCore','untilCore','fadeAtCore'])||
+        !int(t.id,prior+1,w.nextId-1)||ids?.has(t.id)||!finite(t.x,0,w.width)||t.x>=w.width||!finite(t.z,0,w.height)||t.z>=w.height||
+        !finite(t.direction,-1e6,1e6)||!int(t.createdAtCore,0,core)||!int(t.untilCore,t.createdAtCore+TORNADO_MIN_CORE_421,t.createdAtCore+TORNADO_MAX_CORE_421)||
+        (Object.hasOwn(t,'fadeAtCore')?!int(t.fadeAtCore,Math.max(t.createdAtCore+1,core-TORNADO_FADE_CORE_421+1),Math.min(core,t.untilCore)):core>=t.untilCore))
+        return ['Invalid tornado clock or owner.'];
+      ids?.add(t.id);prior=t.id;
+    }
+  }
+  if(Object.hasOwn(s,'orbitalBombardments421')){
+    const strikes=s.orbitalBombardments421;
+    if(!Array.isArray(strikes)||!strikes.length||strikes.length>w.width*w.height||Object.keys(strikes).length!==strikes.length)return ['Invalid orbital bombardments.'];
+    let prior=0;
+    for(const strike of strikes){
+      if(!object(strike)||!cell(w,strike,false)||!keys(strike,['id','x','z','firedAtCore','instigatorKey','impactCells','ignitionCells'])||
+        !int(strike.id,prior+1,w.nextId-1)||ids?.has(strike.id)||!int(strike.firedAtCore,Math.max(0,now-BOMBARDMENT_END_CORE_421+1),now)||
+        typeof strike.instigatorKey!=='string'||!/^pawn:[1-9]\d*$/.test(strike.instigatorKey)||!int(Number(strike.instigatorKey.slice(5)),1,strike.id-1))
+        return ['Invalid orbital bombardment.'];
+      const targets=(value:unknown,count:number,radius:number)=>Array.isArray(value)&&value.length===count&&Object.keys(value).length===count&&
+        value.every(i=>int(i,0,w.width*w.height-1)&&Math.hypot(i%w.width-strike.x,Math.floor(i/w.width)-strike.z)<=radius);
+      if(!targets(strike.impactCells,BOMBARDMENT_IMPACTS_421,15)||!targets(strike.ignitionCells,BOMBARDMENT_FIRES_421,25))return ['Invalid orbital targets.'];
+      ids?.add(strike.id);prior=strike.id;
+    }
+  }
   if(Object.hasOwn(s,'orbitalBeams421')){
     const strikes=s.orbitalBeams421;
     if(version<421||!Array.isArray(strikes)||!strikes.length||strikes.length>w.width*w.height||!strikes.every(beam=>

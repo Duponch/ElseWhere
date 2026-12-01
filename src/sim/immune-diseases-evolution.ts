@@ -10,6 +10,10 @@ export function advanceImmuneDiseases(record:MedicalRecord,context:MedicalContex
     const state=states[kind];if(!state)continue;
     if(state.severity&&record.tick>state.bornAt&&record.tick%IMMUNE_DISEASE_INTERVAL===context.phase%IMMUNE_DISEASE_INTERVAL){
       state.severity=Math.max(0,Math.min(IMMUNE_DISEASE_UNIT,state.severity+Math.round(immuneDiseaseSeverityPerDay(kind,state,record.tick)*IMMUNE_DISEASE_UNIT/300)));
+      if(kind==='scaria-infection'&&state.severity===IMMUNE_DISEASE_UNIT){
+        record.scaria261??={manhunterCore:-999999};
+        state.severity=0;
+      }
       if(!state.severity)delete state.tend;
       reconcileMedicalDeath(record);if(record.death)return;
     }

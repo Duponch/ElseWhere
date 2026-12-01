@@ -6,6 +6,7 @@ import {geyserCells256} from '../sim/local-geyser-state-256';
 import type {GeyserWorld256} from '../sim/local-geyser-state-256';
 import {ordnance402} from '../sim/ordnance-402';
 import {bombDetonationCore,bombWaveRadius} from '../sim/bomb-state';
+import {tornadoFade421} from '../sim/tornado-state-421';
 import {actualBombWick256} from '../sim/ancient-casket-explosive-state-256';
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cross, float, mix, positionLocal, sin, smoothstep, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
@@ -222,12 +223,13 @@ export class StructureVfxLayer {
       if(s.emp&&s.emp.untilCore>world.tick*10)tokens.push(`${s.id}:emp:${s.emp.untilCore}`);
     }
     for(const wave of world.firefoam290?.waves??[])tokens.push(`firefoam-wave:${wave.id}:${wave.nextCell}`);
+    for(const t of world.fires?.tornadoes421??[])tokens.push(`tornado:${t.id}:${t.x}:${t.z}:${world.tick}`);
     for(const p of world.projectiles??[])if(p.weaponItem==='mini-turret-gun'&&Math.ceil(p.emittedAtCore/10)===world.tick)tokens.push(`turret-shot:${p.id}`);
     if(world.blindSmoke402)for(const [cell,density] of Object.entries(world.blindSmoke402))tokens.push(`blind-smoke:${cell}:${Math.ceil(density/32)}`);
     for(const wave of world.bombWaves??[])if(Math.ceil(bombDetonationCore(wave)/10)===world.tick){
       if(wave.mortarShell404==='shell-smoke')continue;
       if(wave.emp||wave.ordnance402?.weapon==='emp-grenades'||wave.mortarShell404==='shell-emp'){tokens.push(`emp-flash:${wave.id}`);continue;}
-      const radius=wave.animalDeath||wave.casketExplosion||wave.ied357||wave.ordnance402||wave.mortarShell404||wave.autocannon406?bombWaveRadius(wave):wave.shortCircuit?.radius;
+      const radius=wave.animalDeath||wave.casketExplosion||wave.ied357||wave.ordnance402||wave.mortarShell404||wave.autocannon406||wave.orbitalRadius421?bombWaveRadius(wave):wave.shortCircuit?.radius;
       const flame=!!wave.animalDeath||!!wave.casketExplosion||wave.shortCircuit?.damage==='flame'||wave.ied357?.damage==='flame'||!!wave.ordnance402?.fireBurst||ordnance402(wave.ordnance402?.weapon)?.damage==='flame';
       tokens.push(radius===undefined?`bomb-flash:${wave.id}`:`bomb-flash:${wave.id}:${radius}:${flame}`);
     }
@@ -249,6 +251,15 @@ export class StructureVfxLayer {
           size:size*(.53+phase(id,i+41)*.94),opacityBias,rise:rise*(.78+shape*.42)});
       }
     };
+    for(const t of world.fires?.tornadoes421??[]){
+      tokens.push(`tornado:${t.id}:${t.x}:${t.z}:${world.tick}`);
+      const fade=tornadoFade421(t,world.tick*10+(world.phaseCore297??0));
+      for(let band=0;band<6;band++){
+        const angle=world.tick*.19+t.id+band*1.7,radius=.18+band*.23;
+        const x=t.x+Math.cos(angle)*radius,z=t.z+Math.sin(angle)*radius;
+        puff(x,.2+band*.45,z,t.id+band,.45+band*.13,fade*.9-.6,.85,3);
+      }
+    }
     const harvested=harvestedGeyserIds264(world);
     for(const g of world.geysers?.items??[]){const spraying=g.sprayTicksLeft>0&&!harvested.has(g.id);tokens.push(`geyser:${g.id}:${g.x}:${g.z}:${spraying}:${knownSpawnedThing256(world,geyserCells256(world.width,g))}`);if(spraying&&knownSpawnedThing256(world,geyserCells256(world.width,g)))puff(g.x+.5,.16,g.z+.5,g.id,.48,0,1.32,10);}
     const h=WORLD_SCALE.stonecutterHeight;
@@ -388,7 +399,7 @@ export class StructureVfxLayer {
     for(const wave of world.bombWaves??[])if(Math.ceil(bombDetonationCore(wave)/10)===world.tick){
       if(wave.mortarShell404==='shell-smoke')continue;
       if(wave.emp||wave.ordnance402?.weapon==='emp-grenades'||wave.mortarShell404==='shell-emp'){tokens.push(`emp-flash:${wave.id}`);glow.push({x:wave.center.x,y:.68,z:wave.center.z,sx:1.5,sy:.45,sz:1.5,ry:0,color:0x8cefff});continue;}
-      const radius=wave.animalDeath||wave.casketExplosion||wave.ied357||wave.ordnance402||wave.mortarShell404||wave.autocannon406?bombWaveRadius(wave):wave.shortCircuit?.radius,scale=radius===undefined?1:Math.max(.5,Math.min(3,radius/3.9));
+      const radius=wave.animalDeath||wave.casketExplosion||wave.ied357||wave.ordnance402||wave.mortarShell404||wave.autocannon406||wave.orbitalRadius421?bombWaveRadius(wave):wave.shortCircuit?.radius,scale=radius===undefined?1:Math.max(.5,Math.min(3,radius/3.9));
       const flame=!!wave.animalDeath||!!wave.casketExplosion||wave.shortCircuit?.damage==='flame'||wave.ied357?.damage==='flame'||!!wave.ordnance402?.fireBurst||ordnance402(wave.ordnance402?.weapon)?.damage==='flame';
       tokens.push(radius===undefined?`bomb-flash:${wave.id}`:`bomb-flash:${wave.id}:${radius}:${flame}`);glow.push({x:wave.center.x,y:.68,z:wave.center.z,sx:.95*scale,sy:1.1*scale,sz:.95*scale,ry:0,color:wave.mortarShell404==='shell-firefoam'?0xc3e9dc:flame?0xffb35b:0xffe7b4});
     }

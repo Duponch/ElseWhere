@@ -1,4 +1,6 @@
 import {autoSmokeAtImpact417} from './utility-apparel-416.ts';
+import {advanceOrbitalBombardments421} from './fire.ts';
+import {advanceTornadoes421} from './tornado-421.ts';
 import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {landedStartingPods256,damageStartingPod256} from './starting-pod-damage-256.ts';
@@ -85,6 +87,8 @@ export function createCoreProjectileStepper297(world:World) {
       fixedStructures=world.structures;fixedResources=world.resources;refresh();afterImpact?.();};
     if(beforeCore?.(core)){if(fixedStructures!==world.structures||fixedResources!==world.resources)batch=undefined;
       fixedStructures=world.structures;fixedResources=world.resources;refresh();}
+    if(world.fires?.orbitalBombardments421&&advanceOrbitalBombardments421(world,world.fires,core))requiresFull=true;
+    if(world.fires?.tornadoes421&&advanceTornadoes421(world,core))impact();
     const events=[...(world.projectiles??[]),...(world.bombWaves??[])].sort((a,b)=>a.id-b.id);
     for(const event of events) {
     if('cells' in event){const before=event.advancedAtCore;advanceBombWave(world,event,core,neutralScene,impact);if(event.advancedAtCore!==before)requiresFull=true;continue;}

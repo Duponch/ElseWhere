@@ -59,6 +59,15 @@ export function startMortarExplosion404(w:World,p:WorldProjectile,core:number):v
     nextCell:0,damagedThingKeys:[],...p.rocketSwarm414?{rocketSwarm414:true}:{mortarShell404:shell!}};
   (w.bombWaves??=[]).push(wave);
 }
+export function startOrbitalBombWave421(w:World,sourceId:number,instigatorKey:BombInstigatorKey,center:{x:number;z:number},radius:number,core:number):boolean {
+  if(!Number.isSafeInteger(w.nextId+1)||(w.bombWaves?.length??0)>=w.width*w.height)return false;
+  const cells=captureBombCells(w,center,radius,true);
+  (w.bombWaves??=[]).push({id:w.nextId++,sourceId,instigatorKey,center,orbitalRadius421:radius,
+    startedAtCore:core,advancedAtCore:core,cells,nextCell:0,damagedThingKeys:[]});
+  const layout=reconcileTemperature(w),region=w.thermal?.regions[layout.indices[center.z*w.width+center.x]!];
+  if(region)region.temperature=Math.min(1000,region.temperature+5*cells.length/region.cells.length);
+  return true;
+}
 export function startOrdnanceExplosion402(w:World,p:WorldProjectile,core:number):void {
   if(w.schemaVersion<402||!isOrdnance402(p.weaponItem)||p.arrival?.kind!=='impact'||p.advancedAtCore!==core)
     throw new RangeError('Invalid ordnance impact');

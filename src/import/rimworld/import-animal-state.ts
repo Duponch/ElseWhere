@@ -133,8 +133,8 @@ export function importAnimalHealth(ctx:ImportContext,t:RwsThing,a:WildAnimal,opt
  for(const h of all){
   const cls=h.attrs?.Class,def=text(h,'def')??'?';
   if(cls==='Hediff_MissingPart'||def==='BloodLoss'&&loss!==undefined&&loss>0&&loss<=1||allowDeath&&def==='ExecutionCut')continue;
-  if(ctx.w.schemaVersion>=420&&(def==='Animal_Flu'||def==='Animal_Plague')){
-   const kind=def==='Animal_Flu'?'animal-flu':'animal-plague',severity=num(h,'severity'),previous=record.immuneDiseases;
+  if(ctx.w.schemaVersion>=420&&(def==='Animal_Flu'||def==='Animal_Plague'||def==='ScariaInfection'&&ctx.w.schemaVersion>=421)){
+   const kind=def==='Animal_Flu'?'animal-flu':def==='Animal_Plague'?'animal-plague':'scaria-infection',severity=num(h,'severity')??(def==='ScariaInfection'?.001:undefined),previous=record.immuneDiseases;
    const immunityRow=listItems(t.node,'healthTracker/immunity/imList').find(row=>text(row,'hediffDef')===def);
    const immunity=num(immunityRow,'immunity')??0,quality=num(h,'tendQuality'),remaining=num(h,'tendTicksLeft')??0;
    const duration=immuneDiseaseTendCore(kind);

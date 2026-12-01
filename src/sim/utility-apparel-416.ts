@@ -1,4 +1,5 @@
-import {startOrbitalPowerBeam421} from './fire.ts';
+import {startOrbitalBombardment421,startOrbitalPowerBeam421} from './fire.ts';
+import {startTornado421} from './tornado-421.ts';
 import {applyPsychicLance417,eligiblePsychicTarget417} from './psychic-lance-targets-417.ts';
 import {combatCell297,combatTarget,isPawnTarget,type LivingTarget} from './combat-target.ts';
 import {structureById} from './structure-navigation.ts';
@@ -32,7 +33,7 @@ import {clearQueuedOrders} from './player-orders.ts';
 import {psychicSensitivityWithFoil408} from './psychic-foil-408.ts';
 import {carrierOf} from './rescue-state.ts';
 import {cancelShooting} from './shooting-state.ts';
-import {ORBITAL_POWER_BEAM_421,LANCE_RANGE_416,LANCE_WARMUP_CORE_416,PACK_RADIUS_416,PACK_RELOAD_CORE_416,PSYCHIC_SHOCK_CORE_416,UTILITY_APPAREL_416,isPackApparel416,isUtilityApparel416,type UtilityApparel416} from './utility-apparel-content-416.ts';
+import {ORBITAL_BOMBARDMENT_421,isOrbitalTargeter421,LANCE_RANGE_416,LANCE_WARMUP_CORE_416,PACK_RADIUS_416,PACK_RELOAD_CORE_416,PSYCHIC_SHOCK_CORE_416,UTILITY_APPAREL_416,isPackApparel416,isUtilityApparel416,type UtilityApparel416} from './utility-apparel-content-416.ts';
 import {notifyHarmfulPsychicUse416} from './visitor-hostility-384.ts';
 import {planPawnDrops,releaseWork} from './work-release.ts';
 import type {NeedContext} from './needs.ts';
@@ -45,7 +46,7 @@ export type UtilityApparelCommand416=
 export type UtilityApparelJob416=
   |UtilityReload417
   |ResurrectionJob417
-  |{kind:'orbital-beam-421';itemId:number;target:Cell;endCore:number}
+  |{kind:'orbital-target-421';itemId:number;target:Cell;endCore:number}
   |{kind:'lance';itemId:number;targetId:number;endCore:number}
   |{kind:'reload';itemId:number;fuelId:number;contact:Cell;endCore?:number};
 
@@ -225,9 +226,9 @@ export function applyUtilityApparel416(w:World,c:UtilityApparelCommand416):Comma
       if(!isPackApparel416(item)||charges>=UTILITY_APPAREL_416[item].charges)return fail('Cet équipement ne se recharge pas ou est plein.');
       task=w.schemaVersion>=417?reserveReload417(w,p,pile.id,item):reserveReload(w,p,pile,item);
       if(!task)return fail('Pas assez de chimiocarburant accessible.');
-    }else if(item===ORBITAL_POWER_BEAM_421){
+    }else if(isOrbitalTargeter421(item)){
       if(w.schemaVersion<421||!p.draft||!charges||violentWorkRefusal(p)||!orbitalAim421(w,p,c.targetCell)||!orbitalLine421(w,p,c.targetCell))return fail('Cible orbitale hors de portée ou colon indisponible.');
-      task={kind:'orbital-beam-421',itemId:pile.id,target:{x:c.targetCell.x,z:c.targetCell.z},endCore:effectiveCore297(w)+BEAM_WARMUP_CORE_421};
+      task={kind:'orbital-target-421',itemId:pile.id,target:{x:c.targetCell.x,z:c.targetCell.z},endCore:effectiveCore297(w)+BEAM_WARMUP_CORE_421};
     }else{
       if(!p.draft||!charges||violentWorkRefusal(p)||!Number.isSafeInteger(c.targetId)||!lanceTarget(w,p,c.targetId!))return fail('Cible psychique hors de portée, cachée ou immunisée.');
       task={kind:'lance',itemId:pile.id,targetId:c.targetId!,endCore:effectiveCore297(w)+LANCE_WARMUP_CORE_416};
@@ -238,7 +239,7 @@ export function applyUtilityApparel416(w:World,c:UtilityApparelCommand416):Comma
   if(task.kind==='resurrect-417')delete markPileContentWrite379(pileById(w,task.itemId)!).forbidden;
   clearQueuedOrders(w,p);cancelShooting(p);cancelMelee(p);
   if(p.draft){p.draft.target=null;p.draft.queue=[];p.draft.lastActiveTick=w.tick;}
-  p.path=[];p.utilityApparelJob416=task;p.state=task.kind==='lance'||task.kind==='orbital-beam-421'?'working':'moving';
+  p.path=[];p.utilityApparelJob416=task;p.state=task.kind==='lance'||task.kind==='orbital-target-421'?'working':'moving';
   return {ok:true};
 }
 
@@ -277,12 +278,13 @@ export function processUtilityApparel416(w:World,p:Pawn,context:NeedContext):boo
       markPileContentWrite379(pile.apparel!).charges416=facts.charges;
       refreshStock(w);stopUtilityApparel416(p);return true;
     }
-  }else if(task.kind==='orbital-beam-421'){
+  }else if(task.kind==='orbital-target-421'){
     if(!p.draft||!pile.apparel!.charges416||!orbitalAim421(w,p,task.target)){
       stopUtilityApparel416(p);return false;
     }
     if(core>=task.endCore){
-      if(orbitalLine421(w,p,task.target)&&startOrbitalPowerBeam421(w,task.target,p.id,core))spendCharge(w,pile);
+      const strike=pile.item==='tornado-generator'?startTornado421:pile.item===ORBITAL_BOMBARDMENT_421?startOrbitalBombardment421:startOrbitalPowerBeam421;
+      if(orbitalLine421(w,p,task.target)&&strike(w,task.target,p.id,core))spendCharge(w,pile);
       stopUtilityApparel416(p);return true;
     }
   }else{
@@ -329,11 +331,11 @@ export function validUtilityApparelJobs416(w:World,version:number):boolean {
         end!==undefined&&(!Number.isSafeInteger(end)||end<=core||end>core+PACK_RELOAD_CORE_416)||
         Object.keys(task).some(k=>!['kind','itemId','fuelId','contact','endCore'].includes(k)))return false;
       fuelIds.add(task.fuelId);
-    }else if(task.kind==='orbital-beam-421'){
-      if(version<421||item.item!==ORBITAL_POWER_BEAM_421||!p.draft||item.apparel?.charges416!==1||
+    }else if(task.kind==='orbital-target-421'){
+      if(version<421||!isOrbitalTargeter421(item.item)||!p.draft||item.apparel?.charges416!==1||
         !orbitalAim421(w,p,task.target)||Object.keys(task.target).length!==2||Object.keys(task).length!==4||
         typeof end!=='number'||!Number.isSafeInteger(end)||end<=core||end>core+(w.phaseCore297??0)+BEAM_WARMUP_CORE_421)return false;
-    }else if(task.kind!=='lance'||item.item===ORBITAL_POWER_BEAM_421||isPackApparel416(item.item)||!p.draft||!Number.isSafeInteger(task.targetId)||
+    }else if(task.kind!=='lance'||isOrbitalTargeter421(item.item)||isPackApparel416(item.item)||!p.draft||!Number.isSafeInteger(task.targetId)||
       task.targetId===p.id||task.targetId<=0||task.targetId>=w.nextId||typeof end!=='number'||!Number.isSafeInteger(end)||
       end<=core||end>core+LANCE_WARMUP_CORE_416||Object.keys(task).length!==4)return false;
   }

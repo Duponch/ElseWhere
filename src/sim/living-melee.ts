@@ -72,6 +72,13 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
     const input=isMechanoidTarget(target)?{...structuredClone(record),tick:w.tick}:record;
     const natural=isAnimalTarget(target)&&w.schemaVersion>=321?naturalArmor321(target):undefined;
     const impact=resolveUnarmoredMelee(input,{damage:isPawnTarget(target)?toughDamage361(target,damage):damage,kind:tool.kind},random,isMechanoidTarget(target)?mechanoidProtection(category,tool.penetration,random,target.mechKind):natural?naturalArmorProtection321(natural,category,tool.penetration,random):protection?.protect,w.schemaVersion>=324,w.schemaVersion>=382);
+    if(w.schemaVersion>=421&&attacker.health?.scaria261&&(tool.kind==='bite'||tool.kind==='scratch'||tool.kind==='toxic-bite')){
+      for(const wound of impact.record.injuries){
+        if(!wound.infection||wound.kind!=='bite'&&wound.kind!=='scratch')continue;
+        if(wound.id>=record.nextInjuryId||record.injuries.find(i=>i.id===wound.id)?.severity!==wound.severity)
+          wound.infection.scaria421=true;
+      }
+    }
     if(w.schemaVersion>=256&&tool.kind==='toxic-bite'&&!isMechanoidTarget(target)){applyToxicBite256(impact.record,impact.totalDamageDealt,isAnimalTarget(target)?animalBodySize(target):1,toxicResistance256(target),random,!!options.huntingForFood);reconcileMedicalDeath(impact.record);}
     protection?.commit();injured=impact.layers.length>0;stun=impact.stun;
     if(isAnimalTarget(target)){

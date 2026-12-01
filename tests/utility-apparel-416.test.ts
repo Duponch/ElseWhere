@@ -1,3 +1,5 @@
+import {draftTradeRequestRewards284} from '../src/sim/trade-request-rewards-284.ts';
+import {drawPulserStock405} from '../src/sim/psychic-pulser-content-405.ts';
 import {parseXml} from '../src/import/rimworld/xml.ts';
 import {readThing} from '../src/import/rimworld/rws-save.ts';
 import {readFileSync} from 'node:fs';
@@ -148,7 +150,7 @@ it('casts a Core orbital power beam on a cell and saves both the warmup and the 
  draft(w);
  expect(applyCommand(w,command).ok).toBe(true);
  w=checked(w);
- expect(w.pawns[0]!.utilityApparelJob416).toMatchObject({kind:'orbital-beam-421',target:targetCell});
+ expect(w.pawns[0]!.utilityApparelJob416).toMatchObject({kind:'orbital-target-421',target:targetCell});
  stepWorld(w,19);
  expect(w.piles.find(p=>p.id===itemId)).toBeUndefined();
  expect(w.fires?.orbitalBeams421?.[0]).toMatchObject({...targetCell,instigatorKey:`pawn:${pawnId}`});
@@ -161,17 +163,80 @@ it('casts a Core orbital power beam on a cell and saves both the warmup and the 
  expect(validateWorld(w)).toEqual([]);
 });
 
+it('resumes a single-use bombardment through its timed waves',()=>{
+ let w=map();
+ const itemId=wear(w,'orbital-bombardment-targeter'),pawnId=w.pawns[0]!.id,targetCell={x:22,z:22};
+ draft(w);
+ expect(applyCommand(w,{type:'utility-use',pawnId,itemId,targetCell}).ok).toBe(true);
+ stepWorld(w,18);
+ expect(w.piles.some(p=>p.id===itemId)).toBe(false);
+ const attack=w.fires?.orbitalBombardments421?.[0];
+ expect(attack?.impactCells.length).toBe(27);
+ expect(attack?.ignitionCells.length).toBe(27);
+ w=checked(w);
+ const before=w.nextId;
+ stepWorld(w,12);
+ expect(w.nextId).toBeGreaterThan(before);
+ const wave=w.bombWaves?.find(b=>b.orbitalRadius421!==undefined);
+ expect(wave?.startedAtCore).toBe(attack!.firedAtCore+119);
+ expect(wave!.orbitalRadius421).toBeGreaterThanOrEqual(6);
+ expect(wave!.orbitalRadius421).toBeLessThan(8);
+ w=checked(w);
+ stepWorld(w,60);
+ expect(w.fires?.orbitalBombardments421).toBeUndefined();
+ expect(w.bombWaves).toBeUndefined();
+ checked(w);
+});
+
+it('replays a moving tornado with real damage and its original Core tale',()=>{
+ let w=map();
+ const itemId=wear(w,'tornado-generator'),pawnId=w.pawns[0]!.id,targetCell={x:22,z:22};
+ addGroundMaterial(w,'wood',40,targetCell,'wood');
+ const stack=w.piles.find(p=>p.item==='wood'&&p.owner.type==='ground'&&p.owner.x===22&&p.owner.z===22)!;
+ draft(w);
+ expect(applyCommand(w,{type:'utility-use',pawnId,itemId,targetCell}).ok).toBe(true);
+ stepWorld(w,18);
+ expect(w.piles.some(p=>p.id===itemId)).toBe(false);
+ expect(w.history407?.tales.at(-1)?.def).toBe('TornadoFromItem');
+ const tornado=w.fires!.tornadoes421![0]!;
+ expect(tornado).toMatchObject({x:22.5,z:22.5});
+ const replay=checked(w);
+ stepWorld(w,8);stepWorld(replay,8);
+ expect(serializeWorld(replay)).toBe(serializeWorld(w));
+ expect(w.fires?.tornadoes421?.[0]).not.toMatchObject({x:22.5,z:22.5});
+ expect(w.piles.find(p=>p.id===stack.id)?.damage??100).toBeGreaterThan(0);
+ const restored=checked(w);
+ stepWorld(restored,120);
+ expect(validateWorld(restored)).toEqual([]);
+});
+
 it('imports Core orbital apparel and accepts an old destroy bill without the new item',()=>{
  const source=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8')),map=source.maps[0]!;
  map.things.push(readThing(parseXml('<thing Class="Apparel"><def>OrbitalTargeterPowerBeam</def><id>Beam10</id><pos>(3,0,3)</pos><remainingCharges>1</remainingCharges></thing>')));
  const converted=convertRwsSave(source,{planet:false}),world=checked(converted.world);
  expect(world.piles.find(p=>p.id===converted.thingIds.get('Beam10'))).toMatchObject({item:ORBITAL_POWER_BEAM_421,quantity:1,apparel:{charges416:1}});
- const oldVersion=SCHEMA_VERSION-1;
+ const oldVersion=420;
  for(const recipe of ['burn-apparel','destroy-apparel','smelt-apparel'] as const){
   const old=newCookingBill(1,recipe,oldVersion);
   expect(old.filters).not.toHaveProperty(ORBITAL_POWER_BEAM_421);
+  expect(old.filters).not.toHaveProperty('orbital-bombardment-targeter');
+  expect(old.filters).not.toHaveProperty('tornado-generator');
   expect(validBillSettings(old,recipe,SCHEMA_VERSION)).toBe(true);
  }
  const clean=serializeWorld(world);
  expect(()=>deserializeWorld(clean.replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${oldVersion}`))).toThrow();
+});
+
+it('sources the Sellable orbital utilities from standard rewards with their original charge',()=>{
+ const devices=[ORBITAL_POWER_BEAM_421,'orbital-bombardment-targeter','tornado-generator'];
+ const rewards=(version:number)=>Array.from({length:80},(_,i)=>draftTradeRequestRewards284({
+  requestId:1,family:'shirt',budget:1200,goodwill:80,allowGoodwill:false,nextId:1,tick:0,
+  rng:Math.imul(i+1,0x9e3779b1)>>>0,schemaVersion:version,
+ })?.options.flatMap(o=>o.items)??[]).flat();
+ const current=rewards(SCHEMA_VERSION),historical=rewards(420),stock=drawPulserStock405(()=>.5,20,20,SCHEMA_VERSION);
+ for(const item of devices){
+  expect(current.find(p=>p.item===item)?.apparel?.charges416).toBe(1);
+  expect(historical.some(p=>p.item===item)).toBe(false);
+  expect(stock).not.toContain(item);
+ }
 });

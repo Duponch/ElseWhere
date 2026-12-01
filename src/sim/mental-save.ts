@@ -35,7 +35,9 @@ export function validMentalShape(value:unknown,version:number,tick:number,width:
       &&bingeChemicals398.includes(binge.chemical as BingeChemical398)&&['any','social','hard'].includes(String(binge.category));
   }
   if(c.kind==='tantrum')return keys(c,[...base,'targetId','targetSinceCore','attempted','nextTargetCore'])&&(c.targetId===null||integer(c.targetId,1))&&integer(c.targetSinceCore,0,tick*10)&&typeof c.attempted==='boolean'&&integer(c.nextTargetCore,0,tick*10+500);
-  if(c.kind==='berserk')return keys(c,[...base,'targetId','jobUntilCore'])&&(c.targetId===null||integer(c.targetId,1))&&(c.jobUntilCore===null||integer(c.jobUntilCore,0,tick*10+900))&&(c.targetId===null)===(c.jobUntilCore===null);
+  if(c.kind==='berserk')return keys(c,[...base,'targetId','jobUntilCore',...version>=421?['scaria421']:[]])
+    &&(!Object.hasOwn(c,'scaria421')||c.scaria421===true&&c.notMood362===true)
+    &&(c.targetId===null||integer(c.targetId,1))&&(c.jobUntilCore===null||integer(c.jobUntilCore,0,tick*10+900))&&(c.targetId===null)===(c.jobUntilCore===null);
   if(c.kind==='murderous-rage')return keys(c,[...base,'targetId','nextCheckCore'])&&integer(c.targetId,1)&&integer(c.nextCheckCore,0,tick*10+120);
   // Schema 350: the own room's bed cell; a spree's target and its two Core clocks.
   if(c.kind==='wander-own-room')return keys(c,[...base,'root'])&&object(c.root)&&keys(c.root,['x','z'])&&integer(c.root.x,0,width-1)&&integer(c.root.z,0,height-1);
@@ -64,6 +66,7 @@ export function validateMental(world:World,version:number):string[] {
     if(!isColonist(p)&&!withdrawal&&!(version>=256&&m.wander&&(!m.crisis||m.crisis.kind==='confused-wander'))||!validMentalShape(m,version,world.tick,world.width,world.height)){errors.push('Invalid mental state.');continue;}
     const c=m.crisis;if(!c)continue;
     const aggressive=isAggressiveMentalCrisis(c);
+    if(c.kind==='berserk'&&c.scaria421&&!p.health?.scaria261)errors.push('Scaria crisis without its clinical condition.');
     // Schema 350: the own room and the sprees are colonists' breaks; a spree's target is a person.
     if((c.kind==='wander-own-room'||c.kind==='insulting-spree'||c.kind==='targeted-insulting-spree')&&(p.prisoner&&!isColonist(p)||p.visitor||p.podRescue||p.raid))errors.push('Invalid mood break owner.');
     if((c.kind==='insulting-spree'||c.kind==='targeted-insulting-spree')&&c.insultTargetId!==null&&(c.insultTargetId===p.id||!world.pawns.some(t=>t.id===c.insultTargetId)))errors.push('Invalid insult target.');

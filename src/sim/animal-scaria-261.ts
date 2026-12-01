@@ -23,10 +23,9 @@ export function permanentManhunterTarget261(w:World,id:number|undefined):LivingT
  const a=w.wildlife?.animals.find(a=>a.id===id);return a?.domestic&&passFences.has(a.species)&&a.state!=='dead'&&a.state!=='downed'&&!a.health?.death&&!animalCarrier(w,a.id)?a:undefined;
 }
 const plain=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype&&Reflect.ownKeys(v).every(k=>{const d=Object.getOwnPropertyDescriptor(v,k)!;return typeof k==='string'&&d.enumerable&&Object.hasOwn(d,'value');});
-/** Prospective animal-only clinical field; other records never gain it. */
-export function validScariaRecord261(raw:unknown,version:number,animal:boolean):boolean {
+export function validScariaRecord261(raw:unknown,version:number,animal:boolean,mechanical=false):boolean {
  if(!raw||typeof raw!=='object')return false;const d=Object.getOwnPropertyDescriptor(raw,'scaria261');if(!d)return !('scaria261'in raw);
- if((version!==261&&(Number(version)!==262&&!isSchema263OrLater(Number(version))))||!animal||!d.enumerable||!Object.hasOwn(d,'value')||!plain(d.value))return false;
+ if((version!==261&&(Number(version)!==262&&!isSchema263OrLater(Number(version))))||mechanical||!animal&&version<421||!d.enumerable||!Object.hasOwn(d,'value')||!plain(d.value))return false;
  const s=d.value,h=raw as MedicalRecord,keys=Reflect.ownKeys(s);
  return keys.length===(Object.hasOwn(s,'deathRot')?2:1)&&Object.hasOwn(s,'manhunterCore')&&(s.manhunterCore===-999999||typeof s.manhunterCore==='number'&&Number.isSafeInteger(s.manhunterCore)&&s.manhunterCore>=0&&s.manhunterCore<=h.tick*10)&&(h.death?typeof s.deathRot==='boolean':!Object.hasOwn(s,'deathRot'));
 }
@@ -51,10 +50,11 @@ export function commitScariaDeath261(h:MedicalRecord,chance:number|undefined,dra
 }
 export function advanceAnimalScaria261(w:World,a:WildAnimal):void {
  if((Number(w.schemaVersion)!==261&&(Number(w.schemaVersion)!==262&&!isSchema263OrLater(Number(w.schemaVersion))))||!a.health?.scaria261||a.health.death)return;
+ if(w.schemaVersion>=421&&a.domestic&&!a.manhunter)startAnimalManhunter(w,a,undefined,true,false,'medical');
  const s=a.health.scaria261,permanent=a.manhunter?.permanent261===true;
  if(!(s.manhunterCore>0&&permanent&&(w.tick-(medicalCivilTick271(a.health)-a.health.tick))*10-s.manhunterCore>300000)){advanceScariaRecord261(a.health,w.tick*10,permanent);return;}
  const record=structuredClone(a.health);advanceScariaRecord261(record,w.tick*10,a.manhunter?.permanent261===true);
- if(record.death){const death=planAnimalDeathExplosion256(w,a,record);commitScariaDeath261(record,scariaRotChance347(w),()=>healthRandom(w));death.commit();}
+ if(record.death){const death=planAnimalDeathExplosion256(w,a,record);commitScariaDeath261(record,scariaRotChance347(w)??(w.schemaVersion>=421?0:undefined),()=>healthRandom(w));death.commit();}
  a.health=record;
 }
 export function scariaCorpseRot261(h:MedicalRecord|undefined,rot:{progress:number;atTick:number;rate?:number}):typeof rot {return h?.scaria261?.deathRot?{...rot,progress:Math.max(rot.progress,15000)}:rot;}

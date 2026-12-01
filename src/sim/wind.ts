@@ -1,4 +1,6 @@
 import { resourceAt } from './farming.ts';
+import {effectiveCore297} from './core-phase-297.ts';
+import {tornadoFade421} from './tornado-state-421.ts';
 import {structureFamily379} from './structure-family-379.ts';
 import { WindObstructionView,windClearance,windPowerOutput } from './wind-rules.ts';
 import type { Cell,CommandResult,World } from './types.ts';
@@ -17,10 +19,15 @@ export function setWindAutoCut(w:World,id:number,enabled:unknown):CommandResult 
  * never trees; clearance is not improved until their real removal. */
 export function advanceWind(w:World,designateChop:(cell:Cell)=>void):void {
   let obstacles:WindObstructionView|undefined;
+  let gust:number|undefined;
   for(const s of structureFamily379(w,'wind-turbines',kind=>kind==='wind-turbine')){
     const state=s.wind;if(s.kind!=='wind-turbine'||!state)continue;
     if(!s.power?.on){state.cachedWatts=0;}
-    else if(++state.updateCounter>=25){state.updateCounter=0;obstacles??=new WindObstructionView(w);state.cachedWatts=Math.round(windPowerOutput(w,s,obstacles));}
+    else if(++state.updateCounter>=25){
+      state.updateCounter=0;obstacles??=new WindObstructionView(w);
+      gust??=w.fires?.tornadoes421?.reduce((wind,t)=>wind+5*tornadoFade421(t,effectiveCore297(w)),0)??0;
+      state.cachedWatts=Math.round(windPowerOutput(w,s,obstacles,gust));
+    }
     if(!state.autoCut||(w.tick+s.id)%200!==0)continue;
     for(const cell of windClearance(s)){
       if(cell.x<0||cell.z<0||cell.x>=w.width||cell.z>=w.height)continue;

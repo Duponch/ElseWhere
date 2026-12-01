@@ -14,4 +14,4 @@ export interface InfectionState {
   /** Retained even after every case and residual immunity have disappeared. */
   nextId:number; cases:Infection[]; immunity:number;
 }
-export interface InfectionRisk {dueCore:number;roomFactor:number}
+export interface InfectionRisk {dueCore:number;roomFactor:number;scaria421?:true}

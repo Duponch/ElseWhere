@@ -17,10 +17,11 @@ import {toxicFalloutDue294,toxicFalloutExposure294,adoptFalloutClinicalMind294} 
 import {cancelCryptosleepVomit256} from './cryptosleep-sickness-256.ts';
 import { notifyColonyLoss } from './colony-economy.ts';
 import { finishMentalBreak } from './mental-state.ts';
-import {commitWithdrawalMental398,withdrawalMentalPlan398} from './mental-break.ts';
+import {commitWithdrawalMental398,startScariaBerserk421,withdrawalMentalPlan398} from './mental-break.ts';
+import {advanceScariaRecord261,commitScariaDeath261} from './animal-scaria-261.ts';
 import type {MentalCrisis} from './mental-state.ts';
 import type {Chemical395,WithdrawalMentalOffer398} from './drug-clinical-395.ts';
-import { playerInfectionFactor } from './game-profile.ts';
+import { playerInfectionFactor,scariaRotChance347 } from './game-profile.ts';
 import { resetTactics } from './tactics-state.ts';
 import { carrierOf } from './rescue-state.ts';
 import { dropIncapacitatedEquipment } from './equipment-state.ts';
@@ -57,7 +58,10 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
     pawn.health.death={tick:medicalCivilTick271(pawn.health),cause:'downed'};
     status='dead';
   }
-  if(status==='dead')commitToxicDeath256(pawn.health,()=>healthRandom(world));
+  if(status==='dead'){
+    commitToxicDeath256(pawn.health,()=>healthRandom(world));
+    if(pawn.health.scaria261)commitScariaDeath261(pawn.health,scariaRotChance347(world)??0,()=>healthRandom(world));
+  }
   if(status!=='mobile') {
     if(isCorePhysicalSchema297(Number(world.schemaVersion))&&pawn.state!==status)stopCapturedTravel297(world,pawn);
     if(pawn.state!==status||status==='dead'||!body.canBeAwake)cancelAlcoholSpatial265(pawn.health);
@@ -145,6 +149,11 @@ export function updatePawnHealth(world:World,pawn:Pawn,retainTravellingCargo=fal
       Object.assign(actualPawn,pawn);world.rng=privateRandom!.rng;pawn=actualPawn;
     }
     conditionFrontier?.commit();
+    if(record.scaria261&&!record.death){
+      if(!pawn.mental?.crisis&&equippedMedicalStatus402(world,pawn)==='mobile')startScariaBerserk421(world,pawn);
+      const crisis=pawn.mental?.crisis;
+      advanceScariaRecord261(record,world.tick*10,crisis?.kind==='berserk'&&crisis.scaria421===true);
+    }
     if(withdrawal&&!record.death&&equippedMedicalStatus402(world,pawn)==='mobile')commitWithdrawalMental398(world,pawn,withdrawal.crisis,withdrawal.chemical);
     for(const infection of record.infections?.cases??[])if(infection.id>=nextInfection)announce(world,`${pawn.name} souffre d’une infection : consultez Santé et organisez des soins réguliers.`);
   }

@@ -273,7 +273,7 @@ export function caravanDealsIn332(kind:CaravanTraderKind332,version=Number.MAX_S
   if(version>=383&&kind==='outlander-exotic')items.add('hyperweave');
   if(version>=397&&kind==='outlander-exotic')items.add('luciferium');
   if(version>=405&&kind==='outlander-exotic')for(const item of PULSER_ITEMS_405)items.add(item);
-  if(version>=421&&kind==='outlander-exotic')items.add('orbital-power-beam-targeter');
+  if(version>=421&&kind==='outlander-exotic'){items.add('orbital-power-beam-targeter');items.add('orbital-bombardment-targeter');items.add('tornado-generator');}
   if(version>=416&&kind==='outlander-exotic'){items.add('psychic-shock-lance');items.add('psychic-insanity-lance');}
   if(version>=412&&kind==='outlander-exotic')items.add('elephant-tusk');
   if(version>=400&&kind==='outlander-exotic')for(const item of NEUROTRAINER_ITEMS_400)items.add(item);

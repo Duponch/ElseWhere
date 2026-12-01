@@ -2,6 +2,7 @@ import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendPileEntries,filterPileEntries,pileById} from './pile-identity-directory.ts';
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {toxicCorpseRot256} from './toxic-victim-256.ts';
+import {scariaCorpseRot261} from './animal-scaria-261.ts';
 import {prepareLinkedShelfRetirement286} from './linked-storage-lifecycle-286.ts';
 import { constructionRecipe,type ConstructionMaterial } from './construction-materials.ts';
 import { corpseStage } from './corpses.ts';
@@ -47,7 +48,7 @@ function anchor(rot:RotState,tick:number,rate:number):RotState {
   if(rate===1)delete next.rate;else next.rate=rate;return next;
 }
 function observe(w:World,p:Pawn,view:TemperatureView):HumanBodyState {
-  p.body??={observedAt:w.tick,rot:toxicCorpseRot256(p.health,{progress:0,atTick:w.tick})};
+  p.body??={observedAt:w.tick,rot:scariaCorpseRot261(p.health,toxicCorpseRot256(p.health,{progress:0,atTick:w.tick}))};
   if(p.body.rot)p.body.rot=anchor(p.body.rot,w.tick,rotRateAtTemperature(view.at(w,p)));
   return p.body;
 }

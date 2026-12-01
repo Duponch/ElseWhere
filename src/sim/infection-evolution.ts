@@ -1,5 +1,6 @@
 import type { MedicalContext,MedicalRandom,MedicalRecord } from './injury-types.ts';
 import { assessMedical,reconcileMedicalDeath } from './injury-state.ts';
+import {acquireImmuneDisease} from './immune-diseases-state.ts';
 import { INFECTION_INITIAL,INFECTION_INTERVAL,INFECTION_UNIT,infectionAcquisitionFactor,infectionContractAllowed,infectionImmunityPerDay,infectionLuck,infectionSeverityPerDay } from './infection-rules.ts';
 
 /** Once per local medical tick. Wound clocks are observed at the first local
@@ -10,8 +11,13 @@ export function advanceInfections(record:MedicalRecord,context:MedicalContext,ra
     const factor=infectionAcquisitionFactor(injury)*(context.infectionChanceFactor??1),allowed=infectionContractAllowed(record,injury.part);
     // Even rejection closes the original exposure. Healed wounds disappear
     // with their clocks; an acquired condition no longer depends on its wound.
+    const scaria=injury.infection.scaria421;
     delete injury.infection;
     if(!allowed||random()>=factor)continue;
+    if(scaria){
+      acquireImmuneDisease(record,'scaria-infection',infectionLuck(context.infectionSeed??0,injury.id));
+      continue;
+    }
     const state=record.infections??={nextId:1,cases:[],immunity:0};
     const id=state.nextId++;
     state.cases.push({id,part:injury.part,bornAt:record.tick,severity:INFECTION_INITIAL,luck:infectionLuck(context.infectionSeed??0,id)});

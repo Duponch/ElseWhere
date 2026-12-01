@@ -7,7 +7,7 @@ import type { MedicalRecord } from './injury-types.ts';
 export function acquireImmuneDisease(record:MedicalRecord,kind:ImmuneDiseaseKind,luck:number):boolean {
   if(!IMMUNE_DISEASE_KINDS.includes(kind)||!Number.isSafeInteger(luck)||luck<800_000||luck>1_200_000)throw new Error('Invalid immune disease acquisition');
   const previous=record.immuneDiseases?.[kind];
-  if(record.death||record.body&&!isAnimalImmuneDisease420(kind)||previous?.severity||previous?.vomit||(previous?.immunity??0)>=600_000_000)return false;
+  if(record.death||record.body&&!isAnimalImmuneDisease420(kind)&&kind!=='scaria-infection'||previous?.severity||previous?.vomit||(previous?.immunity??0)>=600_000_000)return false;
   const state:ImmuneDiseaseState={bornAt:record.tick,severity:IMMUNE_DISEASE_INITIAL,immunity:previous?.immunity??0,luck};
   (record.immuneDiseases??={})[kind]=state;return true;
 }

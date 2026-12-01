@@ -1,11 +1,13 @@
 import {BEAM_DURATION_CORE_421,BEAM_PULSES_PER_TICK_421,drawOrbitalBeamCell421} from './orbital-power-beam-421.ts';
+import {BOMBARDMENT_END_CORE_421,BOMBARDMENT_FIRES_421,BOMBARDMENT_IMPACT_CORE_421,BOMBARDMENT_IMPACTS_421,BOMBARDMENT_INTERVAL_CORE_421,BOMBARDMENT_WARMUP_CORE_421,bombardmentTargets421} from './orbital-bombardment-421.ts';
+import {startOrbitalBombWave421} from './bomb-system.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {landedStartingPods256,damageStartingPod256} from './starting-pod-damage-256.ts';
 import {terrainExtinguishesFire256} from './natural-terrain-runtime-256.ts';
 import {destroyBridge} from './bridge.ts';
 import { footprintCells } from './definitions.ts';
-import { isRoofed } from './roof-rules.ts';
+import { isRoofed,roofKindAt } from './roof-rules.ts';
 import { isRoomDoor } from './door-rules.ts';
 import { reconcileTemperature } from './temperature.ts';
 import { FireContent,targetFlammability,type FireTarget } from './fire-content.ts';
@@ -179,6 +181,43 @@ export function startOrbitalPowerBeam421(w:World,center:Cell,pawnId:number,core:
     (w.fires?.orbitalBeams421?.length??0)>=w.width*w.height)return false;
   (ensureFireState(w).orbitalBeams421??=[]).push({...center,firedAtCore:core,instigatorKey:`pawn:${pawnId}`});
   return true;
+}
+
+export function startOrbitalBombardment421(w:World,center:Cell,pawnId:number,core:number):boolean {
+  if(w.schemaVersion<421||!Number.isInteger(center.x)||!Number.isInteger(center.z)||
+    center.x<0||center.z<0||center.x>=w.width||center.z>=w.height||
+    !Number.isSafeInteger(w.nextId+1)||(w.fires?.orbitalBombardments421?.length??0)>=w.width*w.height)return false;
+  const state=ensureFireState(w),draw=()=>fireRandom(state);
+  (state.orbitalBombardments421??=[]).push({...center,id:w.nextId++,firedAtCore:core,instigatorKey:`pawn:${pawnId}`,
+    impactCells:bombardmentTargets421(center,w.width,w.height,15,true,BOMBARDMENT_IMPACTS_421,draw),
+    ignitionCells:bombardmentTargets421(center,w.width,w.height,25,false,BOMBARDMENT_FIRES_421,draw)});
+  return true;
+}
+
+export function advanceOrbitalBombardments421(w:World,state:FireState,core:number):boolean {
+  const strikes=state.orbitalBombardments421!,cell=(i:number)=>({x:i%w.width,z:Math.floor(i/w.width)});
+  let changed=false,expired=false,content:FireContent|undefined;
+  for(const strike of strikes){
+    const firstFire=strike.firedAtCore+BOMBARDMENT_WARMUP_CORE_421+1;
+    if(core<firstFire)continue;
+    if(core>=strike.firedAtCore+BOMBARDMENT_END_CORE_421){expired=true;continue;}
+    const first=firstFire+(20-(firstFire+strike.id)%20)%20;
+    const impact=core-strike.firedAtCore-BOMBARDMENT_IMPACT_CORE_421;
+    if(impact>=0&&impact%BOMBARDMENT_INTERVAL_CORE_421===0){
+      const index=strike.impactCells[impact/BOMBARDMENT_INTERVAL_CORE_421]!;
+      changed=startOrbitalBombWave421(w,strike.id,strike.instigatorKey,cell(index),6+2*fireRandom(state),core)||changed;
+    }
+    if(core>=first&&(core-first)%20===0){
+      const index=strike.ignitionCells[(core-first)/20]!,target=cell(index);
+      if(roofKindAt(w,index)!=='natural-thick'&&(content??=new FireContent(w)).chance(target)>0)
+        changed=!!createFire(w,target,.1+.825*fireRandom(state),core)||changed;
+    }
+  }
+  if(expired){
+    state.orbitalBombardments421=strikes.filter(strike=>core<strike.firedAtCore+BOMBARDMENT_END_CORE_421);
+    if(!state.orbitalBombardments421.length)delete state.orbitalBombardments421;
+  }
+  return changed||expired;
 }
 
 /** A Core Beam damages each original in a weighted sampled cell, even when

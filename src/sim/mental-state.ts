@@ -12,7 +12,7 @@ interface CrisisBase { age:number;target:Cell|null;waitUntil:number;
 export type AggressiveCrisisKind='tantrum'|'berserk'|'murderous-rage';
 export type AggressiveCrisis=
   | (CrisisBase&{kind:'tantrum';targetId:number|null;targetSinceCore:number;attempted:boolean;nextTargetCore:number})
-  | (CrisisBase&{kind:'berserk';targetId:number|null;jobUntilCore:number|null})
+  | (CrisisBase&{kind:'berserk';targetId:number|null;jobUntilCore:number|null;scaria421?:true})
   | (CrisisBase&{kind:'murderous-rage';targetId:number;nextCheckCore:number});
 /** Schema 350 (mental-breaks-350): psychotic wander, hiding in one's room
  * around its bed's cell, and the two insulting sprees. */

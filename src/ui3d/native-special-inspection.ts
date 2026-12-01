@@ -122,7 +122,10 @@ export function nativeClinicalConditionRows(health: MedicalRecord | undefined, s
     if (state.vomit) rows.push(row(`${id}-vomit`, 'Épisode de vomissement en cours'));
   };
   if (health.flu) episode('flu', 'Grippe', health.flu, FLU_UNIT);
-  for (const [kind, state] of Object.entries(health.immuneDiseases ?? {})) if (state) episode(kind, kind === 'malaria' ? 'Paludisme' : kind === 'plague' ? 'Peste' : kind === 'animal-flu' ? 'Grippe animale' : kind === 'animal-plague' ? 'Peste animale' : 'Maladie du sommeil', state, IMMUNE_DISEASE_UNIT);
+  if (health.scaria261) rows.push(row('scaria', 'Scaria', health.scaria261.manhunterCore > 0
+    ? `Épuisement dans ${(Math.max(0, health.scaria261.manhunterCore + 300_000 - health.tick * 10) / 60_000).toFixed(1)} j`
+    : 'Infection déclarée'));
+  for (const [kind, state] of Object.entries(health.immuneDiseases ?? {})) if (state) episode(kind, kind === 'malaria' ? 'Paludisme' : kind === 'plague' ? 'Peste' : kind === 'animal-flu' ? 'Grippe animale' : kind === 'animal-plague' ? 'Peste animale' : kind === 'scaria-infection' ? 'Infection de scaria' : 'Maladie du sommeil', state, IMMUNE_DISEASE_UNIT);
   for (const [kind, state] of Object.entries(health.parasites306 ?? {})) if (state) {
     const left = state.tend ? Math.max(0, state.tend.expiresAtCore - clock) : 0;
     rows.push(row(`${kind}-cure`, kind === 'gut-worms' ? 'Vers intestinaux' : 'Parasites musculaires', `Guérison ${percent(state.totalTend / 3000)}`, `${kind === 'gut-worms' ? 'Faim deux fois plus rapide' : 'Fatigue deux fois plus rapide, manipulation et déplacement −30 points'} · douleur +20 % · ${left > 0 ? `soin de qualité ${percent(state.tend!.quality / 1000)}, ${(left / 2500).toFixed(1)} h restantes` : 'aucun soin actif'}${suspended ? ' · Horloge suspendue' : ''}`));

@@ -1274,7 +1274,15 @@ Deux occurrences de GeneratedSave sont reprises comme vêtements utilitaires. Le
 - Sur une carte conservée, le placement privilégie la pièce visée et cherche à proximité selon `DropCellFinder`. Les toits minces peuvent être traversés. Les toits épais, l’eau et le brouillard écartent une case. La simulation emploie son tirage déterministe et livre le manifeste du groupe ensemble. Les capsules individuelles, les effets propres à chacune et l’arrivée aérienne sur les cartes de site nouvellement générées restent adaptés.
 - Les trois témoins n’ont aucun vol actif. Leurs empreintes de conversion, relectures et sondes restent identiques après 600 ticks. Les fragments synthétiques couvrent le portage rechargé, le manifeste importé (passager par référence et 17 unités d’or), la conservation en cas de refus et l’arrivée sous un toit mince. Le travail de recherche est borné au chargement demandé et à l’arrivée. L’animation de portage et les lots GPU sont réutilisés.
 
-Relevé intermédiaire 420 → 421, repris / adaptés / perdus.
+### Infection de scaria et autres artefacts
+
+- `ScariaInfection` a sa propre immunité et son propre soin. Le modèle reprend les vitesses héritées de `WoundInfection`, les trois paliers de douleur et de seuil de crise, et la transformation à 100 % en scaria. Les morsures et griffures contaminées propagent ce type d’exposition. La crise humaine dure jusqu’à interruption ou épuisement. Les animaux de faction emploient l’état permanent existant. La chirurgie de guérison et les infections simultanées par partie anatomique restent à raccorder.
+- Le cibleur de bombardement et le générateur de tornade sont des utilitaires à charge unique. Les trois utilitaires orbitaux du lot sont obtenus comme récompenses et peuvent être revendus à un marchand exotique. `TradeabilityUtility` et `StockGenerator_Tag` excluent leur apparition en stock marchand. Les filtres des factures plus anciennes restent valides.
+- Selon `Verb_Bombardment` et `Bombardment`, la préparation au sol conduit à des impacts espacés de 18 ticks Core, de rayon 6 à 8, et à des feux dans le voisinage. Les 27 impacts dont la chute aboutit avant la fin de la frappe utilisent les vagues existantes. `Verb_Spawn` et `Tornado` donnent la durée, la dérive au bruit de Perlin, les dégâts de proximité et à distance, la perte des toits construits et la contribution au vent. La tornade garde sa position et ses horloges au rechargement. Sa poussière réutilise le lot de particules, avec 18 instances par tornade active et aucun appel de dessin supplémentaire. La trajectoire et les tirages restent propres au référentiel d’Elsewhere.
+- Au repos, le bombardement et la tornade vérifient seulement la présence de leur état au sous-pas physique. Les recherches, les dégâts et les changements de toit restent conditionnés par une action. Les boucles cliniques n’entrent dans le nouveau cas que pour les dossiers concernés. Aucun calcul de suivi n’est ajouté à la boucle d’image.
+- Le dernier passage complet de 600 ticks des trois témoins inclut le bombardement et la scaria. La qualification suivante a été interrompue au seuil de 2 Gio sur C:. La tornade est vérifiée par un fragment synthétique, les tests de jeu natif et la relecture. Le décompte ci-dessous s’arrête au dernier passage complet. Les deux générateurs identifiés dans GeneratedSave doivent encore être confirmés sur le témoin après cette dernière modification.
+
+Relevé intermédiaire 420 → 421, repris / adaptés / perdus. Les sources sont intactes.
 
 | Famille | Yes | Test | GeneratedSave |
 |---|---:|---:|---:|
@@ -1291,22 +1299,24 @@ Relevé intermédiaire 420 → 421, repris / adaptés / perdus.
 | État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
 | Bâtiments | 2183/15/0 | 436/6/0 | 3314/27/0 |
 | État des bâtiments | 34/0/0 | 6/0/0 | 15/1/0 |
-| Objets et piles | 3458/13/1 | 3914/1/0 | 5392/42/14 → 5392/42/12 |
-| Vêtements | 321/4/0 | 11/0/0 | 140/3/0 → 142/3/0 |
+| Objets et piles | 3458/13/1 | 3914/1/0 | 5392/42/14 → 5392/42/10 |
+| Vêtements | 321/4/0 | 11/0/0 | 140/3/0 → 144/3/0 |
 | Armes | 33/1/0 | 3/0/0 | 65/7/0 |
 | Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
 | État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
 | Traits | 25/0/0 | 7/0/0 | 63/0/0 |
 | Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
 | Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
-| Santé | 273/13/8 | 7/1/0 | 29/10/1 |
+| Santé | 273/13/8 | 7/1/0 | 29/10/1 → 29/11/0 |
 | Animaux | 689/26/0 | 159/3/0 | 3/0/0 |
 | Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
 | Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
 | Production | 27/12/1 | 0/0/0 | 146/71/2 |
 | Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
-| Tâches en cours | 0/12/0 | 0/3/0 | 0/25/4 |
-| Réservations | 0/28/4 | 0/2/0 | 0/40/11 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/25/4 → 0/26/3 |
+| Réservations | 0/28/4 | 0/2/0 | 0/40/11 → 0/41/10 |
 | Social | 432/4/1 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 220/752/0 | 87/5/0 | 55/65/0 |
+
+GeneratedSave contient encore deux exemplaires de chacun de ces cinq types au dernier relevé. Les deux capsules mécanoïdes actives n’ont aucun manifeste sérialisé. Le cuir et la viande humains exigent le dépeçage et ses conséquences, avec traçabilité dans les plats et les vêtements. La viande d’alphacastor requiert l’espèce et son alimentation. Le générateur de tornade est raccordé depuis ce relevé. Les causes terminales de Yes restent absentes des dossiers et journaux source vérifiés.

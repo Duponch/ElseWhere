@@ -216,10 +216,15 @@ function traitSum(pawn:TraitBearer|undefined,key:'workSpeed'|'moveSpeed'|'meleeH
 export const globalLearningFactor=(pawn:TraitBearer):number=>1+(pawn.traits?.reduce((sum,id)=>sum+TRAITS[id].learning,0)??0);
 /** Core MentalBreakThreshold: base 0.35 plus offsets, clamped to [0.01, 0.50].
  * No pre-361 trait set reaches either bound. */
-export const minorBreakThreshold=(pawn:TraitBearer):number=>Math.max(1,Math.min(50,35+(pawn.traits?.reduce((sum,id)=>sum+TRAITS[id].breakOffset,0)??0)));
+type BreakThresholdPawn=TraitBearer&Pick<Pawn,'health'>;
+export const minorBreakThreshold=(pawn:BreakThresholdPawn):number=>{
+  const scaria=pawn.health?.immuneDiseases?.['scaria-infection']?.severity??0;
+  const offset=scaria>=780_000_000?8:scaria>=330_000_000?4:scaria>0?2:0;
+  return Math.max(1,Math.min(50,35+offset+(pawn.traits?.reduce((sum,id)=>sum+TRAITS[id].breakOffset,0)??0)));
+};
 /** Core derives major/extreme from the modified minor threshold. Do not add the
  * trait offset separately to all three historical 35/20/5 boundaries. */
-export function breakThresholds(pawn:TraitBearer):readonly [number,number,number] {
+export function breakThresholds(pawn:BreakThresholdPawn):readonly [number,number,number] {
   const minor=minorBreakThreshold(pawn);return [minor,minor*4/7,minor/7];
 }
 /** Core WorkSpeedGlobal from traits: base 1 plus offsets (min 0.3). Exactly 1

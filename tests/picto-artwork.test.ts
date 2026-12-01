@@ -31,10 +31,11 @@ describe('Adult hand pictogram catalogue',()=>{
     expect(readFileSync('public/assets/ui/elsewhere/pictograms-20261107/'+id+'.svg','utf8'),id).toBe(pictoSvg(id)+'\n');
   }
  });
- it('ships the authored orbital power beam targeter',()=>{
-  const id='item-orbital-power-beam-targeter';
-  expect(pictoSvg(id),id).toBeDefined();
-  expect(readFileSync('public/assets/ui/elsewhere/pictograms-20261107/'+id+'.svg','utf8')).toBe(pictoSvg(id)+'\n');
+ it('ships the authored orbital targeters',()=>{
+  for(const id of ['item-orbital-power-beam-targeter','item-orbital-bombardment-targeter','item-tornado-generator']){
+    expect(pictoSvg(id),id).toBeDefined();
+    expect(readFileSync('public/assets/ui/elsewhere/pictograms-20261107/'+id+'.svg','utf8'),id).toBe(pictoSvg(id)+'\n');
+  }
  });
  it('keeps useful variants distinguishable in monochrome',()=>{
   const ink=(id:string)=>pictoArtwork(id)!.strokes.map(s=>s.points);

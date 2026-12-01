@@ -250,3 +250,20 @@ export function hitSkyfallerRoof256(world:World,cell:Cell,atCore:number):boolean
   reconcileRoofJobs(draft);return projection.finish().adopt();
  }catch{return false;}
 }
+
+/** Core Tornado removes constructed roof only, then reevaluates adjacent
+ * support in one transaction. Thin natural roof is left at its owner. */
+export function collapseTornadoRoofs421(world:World,cells:Cell[],core:number):boolean {
+ const projection=roofCollapseProjection256(world),draft=projection.view,state=draft.roofing!;
+ const removed=new Set(cells.map(c=>roofIndex(world,c)));
+ for(const i of removed)damageNaturalRoofCell256(draft,i,false,core);
+ if(state.natural){
+  setNaturalRoofCoverage256(draft,state.constructed.filter(i=>!removed.has(i)),state.natural.thin,state.natural.thick);
+  for(const cell of cells)executeNaturalRoofSupport256(draft,true,cell);
+ }else{
+  setConstructedRoofs(draft,state.constructed.filter(i=>!removed.has(i)));
+  reconcileRoofSupport(draft,true);
+ }
+ reconcileRoofJobs(draft);
+ return projection.finish().adopt();
+}

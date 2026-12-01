@@ -36,7 +36,7 @@ import {isDropped,lookup} from './mapping.ts';
 import {PENOXYCYLINE_DECREMENTS_337,PENOXYCYLINE_FACTS_337} from '../../sim/penoxycyline-337.ts';
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
 
-const immune:Readonly<Record<string,ImmuneDiseaseKind>>={Malaria:'malaria',Plague:'plague',SleepingSickness:'sleeping-sickness',Animal_Flu:'animal-flu',Animal_Plague:'animal-plague'};
+const immune:Readonly<Record<string,ImmuneDiseaseKind>>={Malaria:'malaria',Plague:'plague',SleepingSickness:'sleeping-sickness',Animal_Flu:'animal-flu',Animal_Plague:'animal-plague',ScariaInfection:'scaria-infection'};
 const mechanites:Readonly<Record<string,MechaniteKind307>>={FibrousMechanites:'fibrous-mechanites',SensoryMechanites:'sensory-mechanites'};
 const parasites:Readonly<Record<string,ParasiteKind306>>={GutWorms:'gut-worms',MuscleParasites:'muscle-parasites'};
 const ageConditions=ANIMAL_AGE_CONDITION_DEFINITIONS_256;
@@ -124,7 +124,7 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
   const def=text(row,'def')??'';if(!isStoredHumanMedicalDef(def))continue;
   const h=p.health;if(!h)continue;
   const prev:MedicalRecord=structuredClone(h),state=p.state,now=h.tick*10,observed=options?.sourceLimitCore??effectiveCore297(w);
-  const age=num(row,'ageTicks')??0,bornAt=sourceBorn(row,h.tick),severity=num(row,'severity');
+  const age=num(row,'ageTicks')??0,bornAt=sourceBorn(row,h.tick),severity=num(row,'severity')??(def==='ScariaInfection'?.001:undefined);
   let exact=severity===undefined||severity>=0&&severity<=1,represented=false,why:string|undefined;
   const tend=(duration:number,overlap:number,min=duration)=>{const quality=num(row,'tendQuality'),remaining=num(row,'tendTicksLeft')??0;if(quality===undefined||remaining<=0)return undefined;
    const source=observed+remaining,expiresAtCore=Math.min(now+duration+overlap-1,Math.max(bornAt*10+min,Math.round(source)));

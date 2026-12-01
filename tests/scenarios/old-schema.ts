@@ -74,9 +74,26 @@ function strip(value:unknown,version:number):void {
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
   if(version<421){
-    const futureOrbital=(item:unknown)=>item==='orbital-power-beam-targeter';
+    const futureOrbital=(item:unknown)=>item==='orbital-power-beam-targeter'||item==='orbital-bombardment-targeter'||item==='tornado-generator';
+    const diseases=o.immuneDiseases as Record<string,unknown>|undefined;
+    if(diseases&&Object.hasOwn(diseases,'scaria-infection')){
+      delete diseases['scaria-infection'];
+      if(!Object.keys(diseases).length)delete o.immuneDiseases;
+    }
+    if(o.body===undefined)delete o.scaria261;
+    delete o.scaria421;
+    const manhunter=o.manhunter as {medical417?:true;permanent261?:true}|undefined;
+    if(manhunter?.medical417&&manhunter.permanent261)delete o.manhunter;
     delete o['orbital-power-beam-targeter'];
+    delete o['orbital-bombardment-targeter'];
     delete o.orbitalBeams421;
+    delete o.orbitalBombardments421;
+    delete o.tornadoes421;
+    delete o['tornado-generator'];
+    if(Array.isArray(o.bombWaves)){
+      const retained=o.bombWaves.filter(wave=>wave?.orbitalRadius421===undefined);
+      if(retained.length)o.bombWaves=retained;else delete o.bombWaves;
+    }
     if(Array.isArray(o.podLoadOrders410)){
       const retained=o.podLoadOrders410.filter(line=>line?.kind!=='animal');
       if(retained.length)o.podLoadOrders410=retained;else delete o.podLoadOrders410;
@@ -89,7 +106,7 @@ function strip(value:unknown,version:number):void {
     if(Array.isArray(o.piles))o.piles=o.piles.filter(p=>!futureOrbital(p?.item));
     if(Array.isArray(o.items))o.items=o.items.filter(p=>!futureOrbital(p?.item));
     if(Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>!futureOrbital(item));
-    if((o.utilityApparelJob416 as {kind?:string}|undefined)?.kind==='orbital-beam-421'){
+    if((o.utilityApparelJob416 as {kind?:string}|undefined)?.kind==='orbital-target-421'){
       delete o.utilityApparelJob416;
       o.state='idle';
     }
