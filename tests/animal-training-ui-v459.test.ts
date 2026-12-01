@@ -6,7 +6,7 @@ import {animalInspectorView,createAnimalInspector,updateAnimalInspector} from '.
 import {updateAnimalsPanel} from '../src/ui/animals-panel.ts';
 import {animalActivity} from '../src/ui/animal-activity.ts';
 import {actionProgress} from '../src/render/action-feedback.ts';
-import type {Command,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Command,type World} from '../src/sim/types.ts';
 
 /** Narrow DOM port, like the neighboring UI tests: there is no JSDOM package.
  * It parses the real authored scaffold, never reproduces its controls or
@@ -99,8 +99,8 @@ test('opening the real inspector exposes training and unrestricted-area limits w
  expect(element(ui.root,'[data-animal-training="haul"]').checked).toBe(false);
  expect(element(ui.root,'[data-animal-training-progress="haul"]').textContent).toContain('0 / 7 · À apprendre');
  expect(element(ui.root,'[data-animal-training-prerequisites="haul"]').textContent).toContain('Obéissance 0/3');
- expect(element(ui.root,'[data-animal-content="training"]').textContent).toContain('Zone de l’animal : Sans restriction');
- expect(element(ui.root,'[data-animal-content="training"]').textContent).toContain('Les aires animales ne se règlent pas encore ici');
+ // Since 287 the Core allowed area is selected from Info for roaming animals.
+ expect(element(ui.root,'[data-animal-content="training"]').textContent).toContain('La zone autorisée se règle dans Info');
  expect(element(ui.root,'[data-animal-content="training"]').textContent).not.toMatch(/schéma|migration|prototype/i);
  expect(ui.sent).toEqual([]);expect(f.animal.training).toBeUndefined();expect(JSON.stringify(f.world)).toBe(before);
 });
@@ -135,7 +135,7 @@ test('the list sends the actual local animal ID, keeps confirmed state and remov
 
 test('historical and future views hide prospective training, and read-only current controls stay disabled',()=>{
  const ui=inspector();element(ui.root,'[data-animal-tab="training"]').click();
- for(const version of [281,283]){
+ for(const version of [281,SCHEMA_VERSION+1]){
   const view={...ui.world,schemaVersion:version} as unknown as World,before=JSON.stringify(view);
   expect(updateAnimalInspector(ui.root as unknown as HTMLElement,view,ui.animalId)).toBe(true);
   expect(element(ui.root,'[data-animal-tab="training"]').hidden).toBe(true);expect(ui.root.dataset.animalInspectorTab).toBe('info');

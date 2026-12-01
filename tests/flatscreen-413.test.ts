@@ -9,8 +9,10 @@ import {powerDemand} from '../src/sim/power-rules.ts';
 import {needsHighTechBench,researchCost,selectResearch} from '../src/sim/research.ts';
 import {isTelevisionCell,televisionGain,televisionWatchCells,tvActive} from '../src/sim/television-recreation.ts';
 import {recreationSiteValid} from '../src/sim/recreation-space.ts';
+import {processPatientRest} from '../src/sim/patient-rest.ts';
+import {appendStructureEntries} from '../src/sim/structure-navigation.ts';
 import {SCHEMA_VERSION,type Structure} from '../src/sim/types.ts';
-import {medicalCamp} from './scenarios/health.ts';
+import {controlledInjury,medicalCamp} from './scenarios/health.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 
 const kind='flatscreen-television' as const;
@@ -61,4 +63,26 @@ test('imports the original two-cell flatscreen through the strict current owner'
  expect(screen).toMatchObject({orientation:1,damage:16,material:'steel'});
  expect(footprintCells(screen)).toHaveLength(2);
  expect(deserializeWorld(serializeWorld(world)).schemaVersion).toBe(SCHEMA_VERSION);
+});
+
+test('a patient watches a powered set ahead of the bed without giving up the bed',()=>{
+ const w=medicalCamp(1,32),p=w.pawns[0]!;
+ const bed:Structure={id:w.nextId++,kind:'hospital-bed',x:10,z:10,orientation:0,footprint:'standard',medical:true,material:'steel'};
+ const tv:Structure={id:w.nextId++,kind,x:10,z:17,orientation:0,footprint:'standard',material:'steel',power:{on:true,parentId:null}};
+ w.structures=[];appendStructureEntries(w,bed,tv);
+ Object.assign(p,{x:10,z:10,state:'resting',path:[],priorities:{...p.priorities,bedrest:1},
+  need:{kind:'sleep',phase:'sleep',target:{x:10,z:10},bedId:bed.id,medical:'bedrest'}});
+ controlledInjury(w,p,'left-arm',5000);
+ p.recreation.level=10;
+ const context={release:()=>false,search:()=>null,move:()=>{throw Error('The patient left the bed');},event:()=>{}};
+ expect(processPatientRest(w,p,context)).toBe(true);
+ expect(p.recreation.level).toBeGreaterThan(10);
+ expect(p).toMatchObject({state:'resting',need:{bedId:bed.id,medical:'bedrest'}});
+ const watched=p.recreation.level;
+ tv.power!.on=false;
+ expect(processPatientRest(w,p,context)).toBe(true);
+ expect(p.recreation.level).toBe(watched);
+ tv.power!.on=true;bed.orientation=2;
+ expect(processPatientRest(w,p,context)).toBe(true);
+ expect(p.recreation.level).toBe(watched);
 });

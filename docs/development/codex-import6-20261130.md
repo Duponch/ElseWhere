@@ -892,3 +892,52 @@ Comptage repris/adaptés/perdus. Les flèches indiquent le passage du schéma 41
 | Social | 432/4/1 | 17/0/0 | 122/9/0 |
 | Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
 | Historique | 220/751/1 | 87/5/0 | 55/65/0 |
+
+## Reprise import27 · schéma 414
+
+- **Moulin à eau.** Le catalogue ignorait le bâtiment du Core. La recherche et la construction utilisent son emprise 5 × 6, six appuis lourds et cinq cases d’eau courante. Il fournit 1 100 W, 330 W si un moulin allié partage le débit, et 0 W si la roue ne touche plus le courant. Les écritures de terrain invalident le résultat sans scrutation périodique. Les pièces statiques restent dans le lot de mobilier.
+- **Porte ouvragée.** Les deux cases du Core partagent un propriétaire, une animation, les autorisations et le contrôle de l’obstruction. La recherche, les matériaux, le travail, les dégâts et l’état ouvert sont conservés. Le remplacement de deux murs existants et le son spécifique de fermeture restent à traiter. Les feuilles réutilisent le dessin et l’animation des portes.
+- **Lance-roquettes.** Le bâtiment de 150 W reprend les douze roquettes du réservoir au lieu d’ignorer le propriétaire. Une activation manuelle de 60 ticks lance la salve dans le circuit commun des projectiles et des explosions. Le rechargement au combustible attend la fin des 7 500 ticks de refroidissement. La salve et le délai survivent à la sauvegarde. La tourelle peut elle-même exploser après allumage de sa mèche. Il faut actuellement amener le colon à pied à proximité avant de choisir la cible. La reconstruction d’un ordre RimWorld en cours et l’apparence orientée de la tête restent ouvertes.
+- **Dressage.** `Release` et `Rescue` proviennent des deux entrées jusque-là ignorées de la table Core. Étapes, acquisition, intention et horloge de décroissance sont reprises. Les leçons natives reprennent Obéissance comme prérequis commun. Au délai, un seul apprentissage décroît parmi ceux qui ne servent plus de prérequis. L’attaque sur ordre et le sauvetage autonome d’un blessé par l’animal restent à relier à leurs actions.
+- **Télévision depuis le lit.** Le repos médical permet désormais au patient éveillé de se divertir depuis son lit quand un poste alimenté est dans la même pièce, visible et du côté où le lit fait face. Elsewhere conserve l’occupation et le travail médical, et applique le gain du poste au loisir existant. La participation des patients ne réserve pas de place de spectateur supplémentaire.
+- **Références.** Définitions `Data/Core` et code local 1.6.4871. `CompPowerPlantWater` et `PlaceWorker_WatermillGenerator`, `Building_MultiTileDoor` et `PlaceWorker_MultiCellDoor`, `Building_TurretRocket`, `CompInteractableRocketswarmLauncher`, `Verb_LaunchProjectile` et `VerbUtility`, `Pawn_TrainingTracker`, `JoyGiver_WatchBuilding`, `JoyGiver_InteractBuilding` et `WatchBuildingUtility`.
+- **Vérification.** Typecheck et tests ciblés, dont migrations strictes 411 à 413. Les trois témoins passent sur 600 ticks, avec aller-retour strict et fichiers source inchangés. GeneratedSave reste qualifié en mode test explicite. Chrome/WebGPU muet sur une copie préparée des Éclaircies, quatre captures dont la berge avant pose, zéro erreur. Deux assertions du test voisin `human-sleeping-spot.test.ts` échouent sur les champs de l’enveloppe de campagne ajoutés par la relecture.
+- **Coût.** Estimation par chemin. Le moulin lit son résultat indexé et la porte lit le même état pour ses deux cases. La tourelle n’entre dans la file physique que pendant les ordres ou mèches actifs et tire dans le circuit commun. Les modèles rejoignent les lots existants, sans nouveau draw call ni travail CPU par image. Le tirage du dressage intervient uniquement à l’échéance quand plusieurs feuilles sont admissibles. Seuls les patients éveillés et en repos médical peuvent déclencher une recherche parmi les postes indexés.
+- **Suite.** Les quatre utilitaires Core manquants de GeneratedSave sont le sac de mousse, la ceinture fumigène et les deux lances psychiques, deux exemplaires de chaque. Suivent les objets et piles, les états cliniques, `EscapeShip` et les autres propriétaires du monde, puis les capsules.
+
+Comptage repris/adaptés/perdus. Les flèches indiquent le passage du schéma 413 au schéma 414.
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 358/27/8 | 173/19/3 | 232/31/12 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2183/15/0 | 436/6/0 | 3311/27/3 → 3314/27/0 |
+| État des bâtiments | 34/0/0 | 6/0/0 | 14/1/0 → 15/1/0 |
+| Objets et piles | 3458/13/1 | 3914/1/0 | 5385/41/22 |
+| Vêtements | 321/4/0 | 11/0/0 | 128/5/8 |
+| Armes | 33/1/0 | 3/0/0 | 65/7/0 |
+| Personnes | 13/0/1 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 14/9/1 | 6/0/0 | 46/9/3 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 26/6/8 |
+| Animaux | 681/26/8 → 689/26/0 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 54/0/1 | 8/0/0 | 7/0/0 |
+| Production | 26/13/1 | 0/0/0 | 143/71/5 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/23/6 |
+| Réservations | 0/28/4 | 0/2/0 | 0/38/13 |
+| Social | 432/4/1 | 17/0/0 | 122/9/0 |
+| Politiques | 33/14/0 | 11/14/0 | 63/14/0 |
+| Historique | 220/751/1 | 87/5/0 | 55/65/0 |

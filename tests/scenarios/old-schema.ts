@@ -73,6 +73,8 @@ function strip(value:unknown,version:number):void {
   const o=value as Record<string,unknown>;
   if(version<414){
     const research=o.research as World['research'];
+    const training=o.training as import('../../src/sim/animal-training-state-282.ts').AnimalTrainingState282|undefined;
+    if(training&&typeof training==='object'){delete training.release;delete training.rescue;}
     const newBuilding=(kind:unknown)=>kind==='watermill-generator'||kind==='ornate-door'||kind==='rocket-swarm-turret';
     const removingProject=research?.project==='watermill-generator'||research?.project==='rocket-swarm-turret';
     if(research){delete research.watermillGenerator;delete research.rocketSwarmTurret;if(removingProject)research.project=null;}
@@ -86,10 +88,36 @@ function strip(value:unknown,version:number):void {
         s.power.parentId=null;s.power.on=false;
       }
     }
-    if(Array.isArray(o.jobs))o.jobs=(o.jobs as World['jobs']).filter(j=>!newBuilding(j.kind)&&!newBuilding(j.deconstruction?.kind)&&!newBuilding(j.fixBreakdown?.kind)&&!(j.repair&&removed.has(j.repair.structureId)));
-    if(Array.isArray(o.projectiles))o.projectiles=(o.projectiles as NonNullable<World['projectiles']>).filter(p=>!p.rocketSwarm414);
-    if(Array.isArray(o.bombWaves))o.bombWaves=(o.bombWaves as NonNullable<World['bombWaves']>).filter(p=>!p.rocketSwarm414&&!p.rocketTurret414);
-    if(removingProject)for(const p of (o.pawns??[]) as World['pawns'])if(p.research){delete p.research;p.path=[];p.state='idle';}
+    if(Array.isArray(o.jobs))o.jobs=(o.jobs as World['jobs']).filter(j=>!newBuilding(j.kind)&&!newBuilding(j.deconstruction?.kind)&&!newBuilding(j.fixBreakdown?.kind)&&!newBuilding(j.flick?.kind)&&!(j.repair&&removed.has(j.repair.structureId)));
+    if(Array.isArray(o.projectiles)){
+      const projectiles=(o.projectiles as NonNullable<World['projectiles']>).filter(p=>!p.rocketSwarm414);
+      if(projectiles.length)o.projectiles=projectiles;else delete o.projectiles;
+    }
+    if(Array.isArray(o.bombWaves)){
+      const waves=(o.bombWaves as NonNullable<World['bombWaves']>).filter(p=>{
+        if(p.rocketTurret414)removed.add(p.sourceId);
+        return !p.rocketSwarm414&&!p.rocketTurret414;
+      });
+      if(waves.length)o.bombWaves=waves;else delete o.bombWaves;
+    }
+    const destroyed=o.destroyed as {lost?:Record<string,number>}|undefined;
+    if(destroyed?.lost)delete destroyed.lost.chemfuel;
+    for(const p of (Array.isArray(o.pawns)?o.pawns:[]) as World['pawns']){
+      const drop=(id:number|null)=>{
+        const pile=(o.piles as World['piles']|undefined)?.find(q=>q.id===id);
+        if(pile)pile.owner={type:'ground',x:p.x,z:p.z};
+      };
+      if(p.bombRefuge&&removed.has(p.bombRefuge.sourceId)){delete p.bombRefuge;p.path=[];p.state='idle';}
+      if(removingProject&&p.research){delete p.research;p.path=[];p.state='idle';}
+      const task=p.animalHandling;
+      if(task?.kind==='train'&&(task.trainable==='release'||task.trainable==='rescue')){
+        drop(task.carryPileId);delete p.animalHandling;p.path=[];p.state='idle';
+      }
+      if(p.haul?.destination.type==='fuel'&&removed.has(p.haul.destination.structureId)){
+        drop(p.haul.carryPileId);p.haul=null;p.path=[];p.state='idle';if(p.orders.active==='haul')p.orders.active=null;
+      }
+      if(p.orders)p.orders.queue=p.orders.queue.filter(item=>typeof item==='number'||!('destination'in item)||item.destination.type!=='fuel'||!removed.has(item.destination.structureId));
+    }
   }
   if(version<413){
     const newBuilding=(kind:unknown)=>kind==='wall-torch'||kind==='moisture-pump'||kind==='flatscreen-television';

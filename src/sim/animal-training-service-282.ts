@@ -1,3 +1,4 @@
+import {ANIMAL_TRAINING_LABELS_282,isAnimalTrainingSkill282,isNewAnimalTrainable414} from './animal-training-state-282.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {pileById,appendPileEntries,splicePileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -134,7 +135,7 @@ export function processAnimalTraining282(w:World,p:Pawn,task:AnimalTrainingTask2
   const success=healthRandom(w)<animalTrainingChance282(p,a,w.schemaVersion);
   if(!completeAnimalTraining282(w,a,task.trainable,success,p.id)){stop();return;}
   task.finalStartedCore=w.tick*10;
-  ctx.event(`${p.name} ${success?'a réussi':'n’a pas réussi'} la leçon ${task.trainable==='haul'?'de transport':task.trainable==='obedience'?'d’obéissance':'d’apprivoisement'} de ${a.id}.`);
+  ctx.event(`${p.name} ${success?'a réussi':'n’a pas réussi'} la leçon « ${ANIMAL_TRAINING_LABELS_282[task.trainable]} » de ${a.id}.`);
  }
  const duration=task.step===5?ANIMAL_TRAINING_FINAL_TICKS_282:feeding?animalTrainingStepTicks282(task,a,food!.item):ANIMAL_TRAINING_CHAT_TICKS_282;
  if(++task.progress<duration)return;
@@ -162,7 +163,7 @@ export function validAnimalTrainingService282(w:World,p:Pawn,version:number):boo
  const t=raw as AnimalTrainingTask282,a=w.wildlife?.animals.find(a=>a.id===t.animalId),int=(x:unknown,lo:number,hi=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&Number(x)>=lo&&Number(x)<=hi;
  const feedCeiling=maxFeedUnits282();
  if(p.surgery||p.trade||p.orbitalTrade||p.deepWork||p.brewing||p.cryptosleepTask||p.shipCasketTask277||p.allowedAreaReturn||p.raid||p.podRescue)return false;
- if(!a?.domestic||!a.training||!int(t.animalId,1,w.nextId-1)||!['tameness','obedience','haul'].includes(t.trainable)
+ if(!a?.domestic||!a.training||!int(t.animalId,1,w.nextId-1)||!isAnimalTrainingSkill282(t.trainable)||version<414&&isNewAnimalTrainable414(t.trainable)
   ||!['pickup','approach','interact'].includes(t.phase)||!int(t.sourcePileId,1,w.nextId-1)||!int(t.feedUnits,1,feedCeiling)
   ||!int(t.step,0,5)||!int(t.progress,0)||!int(t.quantity,0,feedCeiling*2)||t.quantity!==t.feedUnits*(t.step<3?2:t.step<5?1:0)
   ||t.phase==='pickup'&&(t.step!==0||t.progress!==0||t.carryPileId!==null)||t.phase==='approach'&&t.progress!==0)return false;

@@ -97,5 +97,8 @@ test('a vulnerable launcher saves its 240-tick wick and explodes in the 6.9-cell
   const wave=w.bombWaves?.find(q=>q.sourceId===s.id)!;
   expect(wave.rocketTurret414).toBe(true);
   expect(bombWaveRadius(wave)).toBe(6.9);
-  expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
+  const saved=serializeWorld(w);
+  expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
+  const old=asOldSchema(saved,413);
+  expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":413',`"schemaVersion":${SCHEMA_VERSION}`));
 });

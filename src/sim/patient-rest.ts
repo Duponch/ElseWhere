@@ -18,6 +18,7 @@ import { releaseWork } from './work-release.ts';
 import type { NeedContext } from './needs.ts';
 import type { BedSlot,Cell,Pawn,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
+import {watchTelevisionDuringCare414} from './medical-television-414.ts';
 
 export interface PatientRestProposal {work:'patient'|'bedrest';bedId:number;path:Cell[];bedSlot?:BedSlot}
 
@@ -84,7 +85,9 @@ export function processPatientRest(world:World,pawn:Pawn,context:NeedContext):bo
     if(pawn.health&&pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
     task.phase='sleep';context.event(`${pawn.name} s'allonge pour ${task.medical==='patient'?'recevoir des soins':'récupérer de son état de santé'}.`);
   }
-  pawn.path=[];pawn.state='resting';advanceRoomRest(world,pawn);return true;
+  pawn.path=[];pawn.state='resting';advanceRoomRest(world,pawn);
+  watchTelevisionDuringCare414(world,pawn,bed,context.recreationTopology);
+  return true;
 }
 export function reconcilePatientRest(world:World):void {
   for(const p of world.pawns)if(p.need?.kind==='sleep'&&p.need.medical){

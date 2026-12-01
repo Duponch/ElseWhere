@@ -1,3 +1,5 @@
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
+import {validAnimalTrainingField282} from '../src/sim/animal-training-save-282.ts';
 import {readFileSync} from 'node:fs';
 import {expect,test} from 'vitest';
 import {animalHaulingCamp459} from './scenarios/animal-hauling-v459.ts';
@@ -220,7 +222,32 @@ test('local carry is bounded by volume, current body and each real stack limit, 
   expect(animalCarryLimit282(a,'survival-meal')).toBe(10);expect(animalCarryLimit282(a,'cloth-shirt')).toBe(1);
   const husky:WildAnimal={...structuredClone(a),species:'husky'};expect(animalCarryLimit282(husky,'wood')).toBe(64);
   a.state='downed';expect(animalCarryLimit282(a,'silver')).toBe(0);
-  expect(ANIMAL_TRAINING_STEPS_282).toEqual({tameness:5,obedience:3,haul:7});
+  // Core Trainables.xml gives Release and Rescue two steps each.
+  expect(ANIMAL_TRAINING_STEPS_282).toEqual({tameness:5,obedience:3,haul:7,release:2,rescue:2});
   expect(ANIMAL_TRAINING_CONVERSATION_CORE_282).toBe(270);expect(ANIMAL_TRAINING_FINAL_CORE_282).toBe(100);
   expect(ANIMAL_HAUL_CHECK_CORE_282).toBe(2500);expect(ANIMAL_HAUL_CHANCE_282).toBe(2/3);
+});
+
+test('rescue, release and haul are independent Core leaves and decay one at a time',()=>{
+ const f=animalHaulingCamp459(),a=f.animal,w=f.world;
+ wanted(f,'release');wanted(f,'rescue');
+ const state=a.training!;
+ expect(state.obedience?.wanted).toBe(true);
+ expect(state.haul?.wanted).toBe(false);
+ state.obedience={steps:3,learned:true,wanted:true};
+ state.release={steps:2,learned:true,wanted:true};
+ state.rescue={steps:2,learned:true,wanted:true};
+ state.haul={steps:7,learned:true,wanted:false};
+ expect(validAnimalTrainingField282(a,SCHEMA_VERSION,w.tick,w.nextId)).toBe(true);
+ expect(validAnimalTrainingField282(a,413,w.tick,w.nextId)).toBe(false);
+ state.nextDecayCore=w.tick*10;
+ do {w.tick++;}while(w.tick%25!==a.id%25);
+ state.lastLocalCore=(w.tick-1)*10;
+ const result=advanceAnimalTraining282(w,a);
+ expect(['release','rescue','haul']).toContain(result.decayed);
+ expect(state.release.steps+state.rescue.steps+state.haul.steps).toBe(10);
+ expect(state.obedience.steps).toBe(3);
+ wanted(f,'release',false);
+ expect(state.rescue.wanted).toBe(true);
+ expect(a.training?.release?.learned).toBe(true);
 });

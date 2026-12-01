@@ -103,6 +103,8 @@ describe('native animal state from RimWorld',()=>{
   const husky=byId('Husky1');
   expect(readAnimalTraining282(husky,'obedience')).toMatchObject({steps:3,learned:true,wanted:true});
   expect(readAnimalTraining282(husky,'haul')).toMatchObject({steps:7,learned:true,wanted:true});
+  expect(readAnimalTraining282(husky,'release')).toEqual({steps:2,learned:true,wanted:true,maxSteps:2});
+  expect(readAnimalTraining282(husky,'rescue')).toEqual({steps:2,learned:true,wanted:true,maxSteps:2});
   const bruno=conversion.thingIds.get('Human2');
   expect(husky.training?.masterId).toBe(bruno);expect(husky.startingPet?.bondedPawnId).toBe(bruno);
   const carryId=conversion.thingIds.get('WoodLog991'),pile=conversion.world.piles.find(p=>p.id===carryId);

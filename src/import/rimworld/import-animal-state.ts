@@ -259,14 +259,17 @@ function importTraining(ctx:ImportContext,t:RwsThing,a:WildAnimal,masterId:numbe
   return {steps:count,learned:count===max||count>0&&learned[index]===true,wanted:wants[index]??learned[index]??false};
  };
  const tameness=progress(4,ANIMAL_TRAINING_STEPS_282.tameness),obedience=progress(0,ANIMAL_TRAINING_STEPS_282.obedience),haul=progress(3,ANIMAL_TRAINING_STEPS_282.haul);
+ const release=progress(1,ANIMAL_TRAINING_STEPS_282.release),rescue=progress(2,ANIMAL_TRAINING_STEPS_282.rescue);
  if(d&&tameness.steps>0)d.tameness=tameness.steps;
- const period=animalTrainingDecayPeriodCore282(a),countDecay=num(training,'countDecayFrom'),now=ctx.w.tick*10;
+ const period=animalTrainingDecayPeriodCore282(a),countDecay=num(training,'countDecayFrom')??0,now=ctx.w.tick*10;
  if(period!==undefined&&(d||tameness.wanted||obedience.steps||obedience.wanted||haul.steps||haul.wanted||masterId!==undefined)){
-  const elapsed=countDecay===undefined?0:Math.max(0,ctx.save.ticksGame-countDecay),core=effectiveCore297(ctx.w);
+  const elapsed=Math.max(0,ctx.save.ticksGame-countDecay),core=effectiveCore297(ctx.w);
   const drafted=ctx.w.schemaVersion>=407&&bool(text(t.node,'playerSettings/followDrafted')),
         fieldwork=ctx.w.schemaVersion>=407&&bool(text(t.node,'playerSettings/followFieldwork'));
   a.training={revision:1,sinceCore:(d?.since??pastLocal(ctx,countDecay))*10,lastLocalCore:now,nextDecayCore:Math.max(0,Math.min(now+period,core+period-elapsed)),
-    tamenessWanted:tameness.wanted||(!wants.length&&!!d),obedience,haul,...masterId!==undefined?{masterId}:{},
+    tamenessWanted:tameness.wanted||(!wants.length&&!!d),obedience,haul,
+    ...(ctx.w.schemaVersion>=414&&(release.steps>0||release.wanted)?{release}:{}),
+    ...(ctx.w.schemaVersion>=414&&(rescue.steps>0||rescue.wanted)?{rescue}:{}),...masterId!==undefined?{masterId}:{},
     ...drafted?{followDrafted407:true}:{},...fieldwork?{followFieldwork407:true}:{}};
   if(!validAnimalTrainingField282(a,ctx.w.schemaVersion,ctx.w.tick,ctx.w.nextId,{actualHuman:id=>ctx.w.pawns.find(p=>p.id===id)})){
    delete a.training;ctx.notes.def('animals',t.def+': dressage','dropped',undefined,'Progression refusée pour ce profil animal.');
@@ -276,7 +279,13 @@ function importTraining(ctx:ImportContext,t:RwsThing,a:WildAnimal,masterId:numbe
   a.startingPet={revision:1,name,bondedPawnId:bondedId,obedience:{steps:3,wanted:true},...masterId===bondedId?{masterId}:{}};
  }else if(bondedId!==undefined)ctx.notes.def('animals',t.def+': lien','dropped',undefined,'Lien sans nom ou obéissance complète non représentable.');
  if(masterId!==undefined&&!a.training?.masterId&&!a.startingPet?.masterId)ctx.notes.def('animals',t.def+': maître','dropped',undefined,'Maître non représentable pour ce profil.');
- for(const [idx,label] of [[1,'libération'],[2,'sauvetage']] as const)if(learned[idx]||wants[idx]||steps[idx]>0)ctx.notes.def('animals',t.def+': '+label,'dropped',undefined,'Aptitude non prise en charge dans Elsewhere.',1,'model');
+ for(const [idx,key,label] of [[1,'release','libération'],[2,'rescue','sauvetage']] as const){
+  if(!learned[idx]&&!wants[idx]&&!(steps[idx]>0))continue;
+  const retained=a.training?.[key];
+  const exact=retained&&steps[idx]===retained.steps&&learned[idx]===retained.learned&&wants[idx]===retained.wanted;
+  ctx.notes.def('animals',t.def+': '+label,retained?exact?'exact':'adapted':'dropped',retained?label:undefined,
+   !retained?'Progression refusée pour ce profil animal.':exact?'':'Étape ou intention absente du XML.');
+ }
  if(bool(text(t.node,'playerSettings/followDrafted'))||bool(text(t.node,'playerSettings/followFieldwork'))){
   const retained=a.training?.followDrafted407||a.training?.followFieldwork407;
   ctx.notes.def('animals',t.def+': suivi du maître',retained?(masterId===undefined?'adapted':'exact'):'dropped',retained?'suivi en mobilisation / travail de terrain':undefined,

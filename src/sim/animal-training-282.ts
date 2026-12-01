@@ -1,3 +1,4 @@
+import {healthRandom} from './health.ts';
 import {isSchema287OrLater} from './schema-compatibility-257.ts';
 import {animalCore256,isAnimalSpecies256} from './animal-core-v256.ts';
 import {PEN_ANIMALS_256} from './animal-domestic-v256.ts';
@@ -7,7 +8,7 @@ import {ITEM_DEFINITIONS,type ItemId} from './items.ts';
 import {isSchema282OrLater} from './schema-compatibility-257.ts';
 import type {CommandResult,World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
-import {ANIMAL_TRAINING_SKILLS_282,ANIMAL_TRAINING_STEPS_282,ANIMAL_TRAINING_INTERVAL_CORE_282,ANIMAL_TRAINING_MIN_BODY_SIZE_282,isAnimalTrainingSkill282,type AnimalTrainingSkill282,type AnimalTrainingRead282,type AnimalTrainingState282,type AnimalTrainingAdvance282} from './animal-training-state-282.ts';
+import {ANIMAL_TRAINING_SKILLS_282,ANIMAL_TRAINING_SKILLS_414,isNewAnimalTrainable414,ANIMAL_TRAINING_STEPS_282,ANIMAL_TRAINING_INTERVAL_CORE_282,ANIMAL_TRAINING_MIN_BODY_SIZE_282,isAnimalTrainingSkill282,type AnimalTrainingSkill282,type AnimalTrainingRead282,type AnimalTrainingState282,type AnimalTrainingAdvance282} from './animal-training-state-282.ts';
 
 export {ANIMAL_TRAINING_SKILLS_282,ANIMAL_TRAINING_LABELS_282,ANIMAL_TRAINING_STEPS_282,ANIMAL_TRAINING_INTERVAL_CORE_282,ANIMAL_TRAINING_RARE_CORE_282,ANIMAL_TRAINING_CONVERSATION_CORE_282,ANIMAL_TRAINING_FINAL_CORE_282,ANIMAL_HAUL_CHECK_CORE_282,ANIMAL_HAUL_CHANCE_282,ANIMAL_TRAINING_MIN_BODY_SIZE_282,isAnimalTrainingSkill282} from './animal-training-state-282.ts';
 export type {AnimalTrainingSkill282,AnimalTrainable282,AnimalTrainingState282,AnimalTrainingProgress282,AnimalTrainingRead282,AnimalTrainingAdvance282} from './animal-training-state-282.ts';
@@ -37,13 +38,13 @@ export function readAnimalTraining282(a:WildAnimal,skill:AnimalTrainingSkill282)
  * command producer below resolves the actual local original by ID. */
 export function trainingRefusal282(w:{schemaVersion:number},a:WildAnimal,skill:AnimalTrainingSkill282):string|undefined {
  if(!isSchema282OrLater(w.schemaVersion))return 'Ce dressage exige une sauvegarde actuelle.';
- if(!isAnimalTrainingSkill282(skill))return 'Aptitude animale inconnue.';
+ if(!isAnimalTrainingSkill282(skill)||w.schemaVersion<414&&isNewAnimalTrainable414(skill))return 'Aptitude animale inconnue.';
  if(!a.domestic)return 'Cet animal n’appartient pas à la colonie.';
  if(a.state==='dead')return 'Cet animal est mort.';
  if(a.shipCryptosleepHeldAt277!==undefined)return 'Cet animal est dans un caisson.';
  if(!isAnimalSpecies256(a.species))return skill==='tameness'&&a.species==='hare'?undefined:'Ce profil historique ne dispose pas de cette voie de dressage.';
  const intelligence=animalCore256(a.species).race.trainability;
- if(skill==='obedience'&&intelligence!=='Intermediate'&&intelligence!=='Advanced'||skill==='haul'&&intelligence!=='Advanced')return 'La trainabilité de cette espèce ne permet pas cette aptitude.';
+ if((skill==='obedience'||skill==='release')&&intelligence!=='Intermediate'&&intelligence!=='Advanced'||(skill==='haul'||skill==='rescue')&&intelligence!=='Advanced')return 'La trainabilité de cette espèce ne permet pas cette aptitude.';
  if(animalBodySize(a)<ANIMAL_TRAINING_MIN_BODY_SIZE_282[skill])return 'Cet animal est encore trop petit pour cette aptitude.';
 }
 
@@ -64,15 +65,15 @@ export function setAnimalTrainingWanted282(w:World,animalId:number,skill:AnimalT
    obedience:{steps:obedience.steps,learned:obedience.learned,wanted:obedience.wanted},haul:{steps:haul.steps,learned:haul.learned,wanted:haul.wanted},
    ...(lastAttempt===undefined?{}:{lastAttemptCore:lastAttempt*10}),...(a.startingPet?.masterId===undefined?{}:{masterId:a.startingPet.masterId})};
  }
- // Work on a fresh shape until all intent changes are known; acquired steps
- // are untouched. The dependency chain is fixed and bounded to three skills.
- const obedience=readAnimalTraining282(a,'obedience'),haul=readAnimalTraining282(a,'haul');
- const next:AnimalTrainingState282={...state,
-  obedience:{steps:obedience.steps,learned:obedience.learned,wanted:obedience.wanted},
-  haul:{steps:haul.steps,learned:haul.learned,wanted:haul.wanted}};
- const index=ANIMAL_TRAINING_SKILLS_282.indexOf(skill);
- for(let i=0;i<ANIMAL_TRAINING_SKILLS_282.length;i++)if(wanted?i<=index:i>=index){
-  const entry=ANIMAL_TRAINING_SKILLS_282[i]!;if(entry==='tameness')next.tamenessWanted=wanted;else next[entry]!.wanted=wanted;
+ // Obedience is the common parent of the three independent skills.
+ const next={...state};
+ const skills=w.schemaVersion>=414?ANIMAL_TRAINING_SKILLS_414:ANIMAL_TRAINING_SKILLS_282;
+ for(const entry of skills){
+  const current=readAnimalTraining282(a,entry);
+  const related=entry===skill||(wanted?entry==='tameness'||entry==='obedience'&&skill!=='tameness':skill==='tameness'||skill==='obedience'&&entry!=='tameness');
+  if(entry==='tameness'){if(related)next.tamenessWanted=wanted;}
+  else if(related||entry==='obedience'||entry==='haul'||state[entry])
+   next[entry]={steps:current.steps,learned:current.learned,wanted:related?wanted:current.wanted};
  }
  a.training=next;return {ok:true,affected:1};
 }
@@ -88,9 +89,9 @@ function lessonAvailable(w:World,a:WildAnimal):boolean {
  * still be learned AND maintained to its full steps before a new lesson. */
 export function nextTrainable282(w:World,a:WildAnimal):AnimalTrainingSkill282|undefined {
  if(!lessonAvailable(w,a))return;
- for(const skill of ANIMAL_TRAINING_SKILLS_282){
+ for(const skill of w.schemaVersion>=414?ANIMAL_TRAINING_SKILLS_414:ANIMAL_TRAINING_SKILLS_282){
   const state=readAnimalTraining282(a,skill);if(!state.wanted||state.steps>=state.maxSteps||trainingRefusal282(w,a,skill))continue;
-  if(skill==='obedience'&&!full(a,'tameness')||skill==='haul'&&(!full(a,'tameness')||!full(a,'obedience')))continue;
+  if(skill==='obedience'&&!full(a,'tameness')||skill!=='tameness'&&skill!=='obedience'&&(!full(a,'tameness')||!full(a,'obedience')))continue;
   return skill;
  }
 }
@@ -128,9 +129,13 @@ export function advanceAnimalTraining282(w:World,a:WildAnimal):AnimalTrainingAdv
  if(w.tick%25!==a.id%25)return unchanged();
  if(!a.domestic){state.nextDecayCore=now+period;return unchanged();}
  if(now<state.nextDecayCore)return unchanged();
- // Only one leaf exists in this delivered chain. Unimplemented native
- // trainables are not invented, and no unrelated global RNG is consumed.
- const leaf:AnimalTrainingSkill282=readAnimalTraining282(a,'haul').steps>0?'haul':readAnimalTraining282(a,'obedience').steps>0?'obedience':'tameness';
+ // Core chooses a skill with progress that is not a prerequisite of
+ // another skill with progress. Before 414 there was at most one leaf.
+ let leaf:AnimalTrainingSkill282=readAnimalTraining282(a,'haul').steps>0?'haul':readAnimalTraining282(a,'obedience').steps>0?'obedience':'tameness';
+ if(w.schemaVersion>=414&&((state.release?.steps??0)>0||(state.rescue?.steps??0)>0)){
+  const leaves=(['release','rescue','haul'] as const).filter(skill=>(state[skill]?.steps??0)>0);
+  leaf=leaves.length===1?leaves[0]!:leaves[Math.floor(healthRandom(w)*leaves.length)]!;
+ }
  state.nextDecayCore=now+period;
  if(leaf==='tameness'){
   const exempt=isAnimalSpecies256(a.species)?animalCore256(a.species).stats.Wildness<=f(.101)||PEN_ANIMALS_256.includes(a.species):false;
