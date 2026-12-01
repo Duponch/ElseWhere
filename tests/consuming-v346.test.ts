@@ -6,6 +6,7 @@ import {pawnBody} from '../src/sim/health-rules';
 import {BLOOD_UNIT} from '../src/sim/injury-rules';
 import {fixtureBuilding} from './scenarios/deconstruction';
 import {exhaustedCarrier} from './scenarios/interrupted-cargo';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {addMaterial,refreshStock} from '../src/sim/materials';
 import {newShelfStorage} from '../src/sim/shelf-storage';
@@ -13,6 +14,7 @@ import {consumeReason,consumeProposal,consumeWarnings,isForcedConsuming} from '.
 import {rotAge} from '../src/sim/food-preservation';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import type {Command,World} from '../src/sim/types';
 
 // Declared feature fixtures, never evidence of natural-colony food production.
@@ -25,7 +27,7 @@ function scene(drafted=false,shelf=false){
   if(drafted)expect(applyCommand(w,{type:'draft',pawnIds:[p.id],enabled:true}).ok).toBe(true);valid(w);return w;
 }
 const eat=(w:World):Command=>({type:'order-consume',pawnId:w.pawns[0]!.id,pileId:w.piles[0]!.id,queue:false});
-function valid(w:World){expect(validateWorld(w)).toEqual([]);}
+function valid(w:World){const errors=validateWorld(w);expect(errors,errors.join(' ')).toEqual([]);}
 function accept(w:World){expect(applyCommand(w,eat(w)).ok).toBe(true);valid(w);}
 function until(w:World,done:()=>boolean,max=450){for(let i=0;i<max&&!done();i++)stepWorld(w);expect(done()).toBe(true);valid(w);}
 function replay(w:World,ticks=3){const r=deserializeWorld(serializeWorld(w));expect(r).toEqual(w);stepWorld(w,ticks);stepWorld(r,ticks);expect(r).toEqual(w);valid(w);}
@@ -109,8 +111,11 @@ test('V346 the civil command retains ordinary dining; a distant chair is reached
 });
 
 test('V346 schema233 migration preserves every ordinary value and rejects future forced markers before migration',()=>{
-  const w=scene();w.pawns[0]!.hunger=20;w.pawns[0]!.foodPolicyId=1;until(w,()=>w.pawns[0]!.need?.kind==='eat'&&w.pawns[0]!.need.phase==='ingest');expect(record(w.pawns[0]!.need!)).not.toHaveProperty('forced');w.schemaVersion=233 as World['schemaVersion'];expect(deserializeWorld(JSON.stringify(w))).toEqual({...w,schemaVersion:234});
-  const forced=scene(true);accept(forced);forced.schemaVersion=233 as World['schemaVersion'];expect(()=>deserializeWorld(JSON.stringify(forced))).toThrow();
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-ingestion-233.json.gz',import.meta.url)),old=JSON.parse(legacy);
+  expect(old.schemaVersion).toBe(233);expect(old.pawns[0].need).toMatchObject({kind:'eat',phase:'ingest'});
+  expect(old.pawns[0].need).not.toHaveProperty('forced');expect(deserializeWorld(legacy)).toEqual(numberOnlyWorld(old));
+  const forced=structuredClone(old);forced.pawns[0].need.forced=true;forced.pawns[0].orders.active='consume';
+  expect(()=>deserializeWorld(JSON.stringify(forced))).toThrow(/Invalid/);
 });
 const malformed:{name:string;change:(w:World)=>void}[]=[
   {name:'false marker',change:w=>{record(w.pawns[0]!.need!).forced=false;}},
@@ -140,13 +145,13 @@ test.each([true,false])('V346 Decoder checkpoint=%s rejects a forged missing mar
   accept(w);const good=structuredClone(encoder.encode(w,0,1,checkpoint)),bad=structuredClone(good);delete record(bad.world.pawns[0]!.need!).forced;
   expect(decoder.adopt(bad).status).toBe('resync');expect(first.world).toEqual(frozen);
   const packedPickup=structuredClone(good);packedPickup.world.structures=packedPickup.world.structures.filter(s=>s.id!==bed.id);packedPickup.world.packed.push({building:structuredClone(bed),owner:{type:'pawn',pawnId:w.pawns[0]!.id}});
-  expect(decoder.adopt(packedPickup).status).toBe('resync');expect(first.world).toEqual(frozen);const retry=decoder.adopt(good);expect(retry.status).toBe('applied');if(retry.status==='applied')expect(retry.world).toEqual(w);
+  expect(decoder.adopt(packedPickup).status).toBe('resync');expect(first.world).toEqual(frozen);const retry=decoder.adopt(good);expect(retry.status).toBe('applied');if(retry.status==='applied')expect(retry.world).toEqual(campaignPresentation(w));
   const retained=retry.status==='applied'?structuredClone(retry.world):undefined;until(w,()=>w.pawns[0]!.need?.kind==='eat'&&w.pawns[0]!.need.phase==='ingest');const ingestPacket=structuredClone(encoder.encode(w,0,1,checkpoint)),wrongCargo=structuredClone(ingestPacket);
   const task=wrongCargo.world.pawns[0]!.need;if(task?.kind!=='eat')throw Error('Missing physical eating task');task.quantity++;
   expect(decoder.adopt(wrongCargo).status).toBe('resync');if(retry.status==='applied')expect(retry.world).toEqual(retained);
   const packedHeld=structuredClone(ingestPacket);packedHeld.world.structures=packedHeld.world.structures.filter(s=>s.id!==bed.id);packedHeld.world.packed.push({building:structuredClone(bed),owner:{type:'pawn',pawnId:w.pawns[0]!.id}});
   expect(decoder.adopt(packedHeld).status).toBe('resync');if(retry.status==='applied')expect(retry.world).toEqual(retained);
-  const next=decoder.adopt(ingestPacket);expect(next.status).toBe('applied');if(next.status==='applied')expect(next.world).toEqual(w);
+  const next=decoder.adopt(ingestPacket);expect(next.status).toBe('applied');if(next.status==='applied')expect(next.world).toEqual(campaignPresentation(w));
 });
 function civilHeldEdge(){
   const w=scene(),p=w.pawns[0]!;p.priorities.haul=1;fixtureBuilding(w,'table-square',14,8);fixtureBuilding(w,'stool',13,8);
@@ -158,10 +163,10 @@ test('V346 clearing a civil held meal on an edge retains physical custody until 
   const route=[edge.from,edge.to,...p.path];expect(route.some((c,i)=>i>0&&Math.abs(c.x-route[i-1]!.x)===1&&Math.abs(c.z-route[i-1]!.z)===1)).toBe(true);
   // A real diagonal from the route is legal in save and RAW transport.
   replay(w,0);const decoder=new SnapshotDecoder(),encoder=new SnapshotEncoder(),snapshot=decoder.adopt(structuredClone(encoder.encode(w,0,1,true)));
-  expect(snapshot.status).toBe('applied');if(snapshot.status==='applied')expect(snapshot.world).toEqual(w);
+  expect(snapshot.status).toBe('applied');if(snapshot.status==='applied')expect(snapshot.world).toEqual(campaignPresentation(w));
   expect(applyCommand(w,{type:'clear-orders',pawnId:p.id}).ok).toBe(true);expect(p.need).toBeNull();expect(p.orders).toEqual({active:null,queue:[]});
   expect(p.motion).toEqual(edge);expect(p.interruptedCargo).toBe(true);expect(cargo.owner).toEqual({type:'pawn',pawnId:p.id});valid(w);replay(w,0);
-  const delta=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(delta.status).toBe('applied');if(delta.status==='applied')expect(delta.world).toEqual(w);
+  const delta=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(delta.status).toBe('applied');if(delta.status==='applied')expect(delta.world).toEqual(campaignPresentation(w));
   while(w.tick<edge.end){expect(cargo.owner).toEqual({type:'pawn',pawnId:p.id});stepWorld(w);if(w.tick<edge.end)expect(p.motion).toEqual(edge);}
   until(w,()=>cargo.owner.type==='ground');expect(cargo.quantity).toBe(14);expect(w.piles.find(v=>v.id===cargoId)).toBe(cargo);
   expect(cargo.owner).toEqual({type:'ground',x:edge.to.x,z:edge.to.z});expect(p.interruptedCargo).toBeUndefined();expect(p.hunger).toBeLessThanOrEqual(hunger);expect(p.memories).toEqual(memories);replay(w);
@@ -183,16 +188,23 @@ test.each(draftForgeries)('V346 forced draft %s is rejected by save and RAW/delt
       if(cause==='false hold fire')record(draft).holdFire=false;
     }
     expect(()=>deserializeWorld(JSON.stringify(badSave))).toThrow();expect(decoder.adopt(bad).status).toBe('resync');expect(baseline.world).toEqual(previous);
-    const retry=decoder.adopt(good);expect(retry.status).toBe('applied');if(retry.status==='applied')expect(retry.world).toEqual(w);
+    const retry=decoder.adopt(good);expect(retry.status).toBe('applied');if(retry.status==='applied')expect(retry.world).toEqual(campaignPresentation(w));
   }
 });
-test.each(['missing hands','blood-loss downing'] as const)('V346 physiology %s interrupts the civil held edge without dropping ahead of the body',cause=>{
+test.each(['missing hands','blood-loss downing'] as const)('V346 physiology %s interrupts the civil held meal without dropping ahead of the body',cause=>{
   const w=civilHeldEdge(),p=w.pawns[0]!,cargo=held(w)!,cargoId=cargo.id,edge=structuredClone(p.motion)!,hunger=p.hunger,memories=structuredClone(p.memories);
   if(cause==='missing hands'){
     controlledInjury(w,p,'left-hand',30000,'bruise');controlledInjury(w,p,'right-hand',30000,'bruise');
     expect(pawnBody(p).capacities.manipulation).toBe(0);expect(p.state).not.toBe('downed');
   }else{
     controlledInjury(w,p,'left-arm',1000,'bruise');p.health!.bloodLoss=BLOOD_UNIT*.61;reconcilePawnHealth(w,p);expect(p.state).toBe('downed');
+    // Core incapacity stops the pather and drops possessions at the committed
+    // cell. The captured destination was still a future cell.
+    expect(p.motion).toBeUndefined();expect({x:p.x,z:p.z}).toEqual(edge.from);
+    expect(p.need).toBeNull();expect(p.orders.active).toBeNull();
+    expect(w.piles.find(v=>v.id===cargoId)).toBe(cargo);expect(cargo.quantity).toBe(14);
+    expect(cargo.owner).toEqual({type:'ground',...edge.from});
+    expect(p.hunger).toBe(hunger);expect(p.memories).toEqual(memories);valid(w);replay(w,2);return;
   }
   expect(p.motion).toEqual(edge);expect(p.need).toBeNull();expect(p.orders.active).toBeNull();expect(p.interruptedCargo).toBe(true);expect(cargo.owner).toEqual({type:'pawn',pawnId:p.id});valid(w);replay(w,0);
   while(w.tick<edge.end){expect(cargo.owner).toEqual({type:'pawn',pawnId:p.id});stepWorld(w);if(w.tick<edge.end)expect(p.motion).toEqual(edge);}
