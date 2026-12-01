@@ -2,7 +2,7 @@ import {expect,test} from 'vitest';
 import {Color} from 'three/webgpu';
 import {createWorld} from '../src/sim/engine';
 import {APPAREL,newApparelState} from '../src/sim/apparel-rules';
-import {SMITHING_APPAREL_ITEMS267,ARMOR_STUFFS267} from '../src/sim/smithing-apparel-267';
+import {SMITHING_APPAREL_ITEMS267,ARMOR_STUFFS267,WAR_MASK_403} from '../src/sim/smithing-apparel-267';
 import {appearanceOf} from '../src/sim/pawn-appearance';
 import {apparelAppearance,SIMPLE_HELMET_ITEMS267} from '../src/render/character-apparel';
 import {pawnGeometry,PLATE_ARMOR_DYE,SIMPLE_HELMET_DYE,FLAK_HELMET_DYE,RECON_ARMOR_DYE,TUQUE_DYE} from '../src/render/pawn-geometry';
@@ -36,13 +36,14 @@ test('an open shell retains a genuine Middle vest and independent shirt, shell a
  }finally{layer.dispose();}
 });
 
-test('all eleven worn armor variants keep material pigment and distinct original silhouettes',()=>{
- for(const item of SMITHING_APPAREL_ITEMS267){const look=apparelAppearance([piece(10,1,item)]);
+test('all worn plate and simple helmet variants keep material pigment and distinct original silhouettes',()=>{
+ const solidArmor=SMITHING_APPAREL_ITEMS267.filter(item=>item!==WAR_MASK_403);
+ for(const item of solidArmor){const look=apparelAppearance([piece(10,1,item)]);
   if(item.endsWith('-plate-armor'))expect(look).toMatchObject({plateArmor:true,silhouette:6,color:APPAREL[item].color,vest:false,helmet:false});
   else expect(look).toMatchObject({simpleHelmet:true,helmet:true,reconHelmet:false,tuque:0,simpleHelmetColor:APPAREL[item].color,simpleHelmetMaterial:SIMPLE_HELMET_ITEMS267.indexOf(item as typeof SIMPLE_HELMET_ITEMS267[number])+1});
   expect(itemCargoKind(item)).toBeGreaterThanOrEqual(200);
  }
- const armorKinds=SMITHING_APPAREL_ITEMS267.map(itemCargoKind);
+ const armorKinds=solidArmor.map(itemCargoKind);
  expect(new Set(armorKinds).size).toBe(armorKinds.length);
  const originalEquipment=['flak-helmet','recon-helmet','recon-armor','cloth-tuque','muffalo-wool-tuque'] as const;
  expect(new Set(originalEquipment.map(itemCargoKind)).size).toBe(originalEquipment.length);
@@ -50,6 +51,19 @@ test('all eleven worn armor variants keep material pigment and distinct original
  const residents=new Set(ITEM_VISUAL_IDS.map(itemCargoKind));
  expect(residents.size).toBe(ITEM_VISUAL_IDS.length);
  for(const item of Object.keys(APPAREL) as ApparelItem[])expect(residents.has(itemCargoKind(item)),item).toBe(true);
+});
+
+test('the war mask uses the common face rig without admitting plate and helmet geometry',()=>{
+ const w=createWorld(443,32,32),pawn=w.pawns[0]!,layer=new PawnLayer();
+ w.pawns=[pawn];w.piles=[];
+ try{
+  layer.update(w,1,true);const common=layer.feedbackSource!;
+  const mask=piece(w.nextId++,pawn.id,WAR_MASK_403);w.piles=[mask];
+  expect(apparelAppearance([mask])).toMatchObject({maskColor:APPAREL[WAR_MASK_403].color,helmet:false,plateArmor:false});
+  layer.update(w,1,false);
+  expect(layer.feedbackSource).toBe(common);
+  expect(itemCargoKind(WAR_MASK_403)).toBe(itemCargoKind('cloth-tuque'));
+ }finally{layer.dispose();}
 });
 
 test('plate limbs and open simple helmet share the existing rigid bones, finite normals and index buffer',()=>{

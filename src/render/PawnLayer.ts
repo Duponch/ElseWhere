@@ -8,7 +8,7 @@ import type {CoreActorScene297,CoreHumanPose297} from '../bridge/core-phase-proj
 import {PawnTweener297} from './PawnTweener297';
 import {ActorPlayback435,ActorSpringWork435,isActorPlaybackWorld435} from './ActorPlayback435';
 import {readSnapshotChanges} from '../bridge/snapshot-changes';
-import {isSmithingApparel267} from '../sim/smithing-apparel-267';
+import {isSmithingApparel267,WAR_MASK_403} from '../sim/smithing-apparel-267';
 import {isHatItem353} from '../sim/apparel-definitions';
 import {groupHumanCarryPairs257} from '../sim/group-human-admission-257.ts';
 import {arrivalRotationYaw256} from '../sim/arrival-rotation-256';
@@ -1429,7 +1429,7 @@ export class PawnLayer {
     if(!prepared){
       if(!smithing||!hats353||!utility417)for(const pieces of apparel.values()){
         for(const {item} of pieces){
-          smithing ||= isSmithingApparel267(item);
+          smithing ||= item!==WAR_MASK_403&&isSmithingApparel267(item);
           hats353 ||= isHatItem353(item);
           utility417 ||= Object.hasOwn(WORN_UTILITY_CODES_417,item);
         }
