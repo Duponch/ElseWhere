@@ -2,6 +2,9 @@ export interface AnimalGestation {fatherId:number;progress:number;coreProgress39
 export const gestationProgress399=(severity:number,duration:number):number=>Math.floor(severity*duration);
 
 export function keepCoreGestation399(pregnancy:AnimalGestation,duration:number,factor:number):boolean {
+  // With no growth, preserve an old integer clock until there is an actual
+  // advance. Converting its ratio to float can floor it one tick backwards.
+  if(factor===0)return pregnancy.progress===duration;
   const current=pregnancy.coreProgress399??Math.fround(pregnancy.progress/duration);
   const gain=Math.fround(Math.fround(factor/Math.fround(duration*10))*10);
   const next=Math.min(1,Math.fround(current+gain));
