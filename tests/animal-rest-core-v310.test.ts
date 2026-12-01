@@ -18,7 +18,7 @@ function camp(){
   Object.assign(pawn,{x:4,z:4});Object.assign(animal,{x:12,z:8,path:[],nextDecision:world.tick,food:animalNutritionMax(animal)*.99,rest:.2,state:'idle'});
   delete animal.motion;animal.domestic={since:world.tick,care:'herbal',tameness:5,nextDecay:world.tick+45000,lastTraining:world.tick};
   const spot:Structure={id:world.nextId++,kind:'animal-sleeping-spot',x:14,z:8,orientation:0,footprint:'standard'};world.structures.push(spot);
-  refreshStock(world);expect(validateWorld(world)).toEqual([]);return {world,pawn,animal,spot};
+  refreshStock(world);const errors=validateWorld(world);expect(errors,errors.join(' ')).toEqual([]);return {world,pawn,animal,spot};
 }
 function until(w:World,predicate:()=>boolean,max=100){for(let i=0;i<max&&!predicate();i++)stepWorld(w,1);expect(predicate()).toBe(true);}
 function restDecision(w:World,a:WildAnimal,medicalRest=false){
