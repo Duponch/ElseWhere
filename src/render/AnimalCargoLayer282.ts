@@ -13,6 +13,7 @@ import {createSurfaceMaterial} from './SurfaceMaterials';
 import {treeCargoKind} from './tree-presentation';
 import {WildlifeBodyScale} from './wildlife-frame-state';
 import type {WildlifeLayer} from './WildlifeLayer';
+import type {AnimalCargoPresentationToken} from './animal-cargo-render-inputs';
 import {currentGraphicsStyle} from './graphics-style';
 import {attribute} from 'three/tsl';
 import {OwnedStrokeModel} from './surfaces/OwnedStrokeModel';
@@ -22,7 +23,7 @@ import {commonAnimalCargoBack,commonAnimalCargoTorso} from './origami/animal-geo
 import {ANIMAL_CARGO_CLEARANCE,compiledCargoBackPoint,posedCargoBackPoint,fitAnimalCargoBack,type CompiledAnimalCargoBack,type CargoBodyPose} from './origami/animal-cargo-back';
 
 type CargoMesh=THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshLambertNodeMaterial>;
-type Member={animal:WildAnimal;scale:number;back:Back|CompiledAnimalCargoBack;shown?:boolean;last?:readonly [number,number,number,number,number]};
+type Member={animal:WildAnimal;scale:number;back:Back|CompiledAnimalCargoBack;shown?:boolean;last?:readonly [number,number,number,number,number];source?:AnimalCargoPresentationToken;sourceRevision?:number};
 type Batch={mesh:CargoMesh;model:OwnedStrokeModel;region:FaceStrokeBankRegion;capacity:number;members:Member[];width:number;depth:number;backs:Map<string,CompiledAnimalCargoBack>};
 type Back={y:number;z:number;width:number;depth:number;bodyCenter:number;restFloor:number};
 /** Read-only presentation projection. Tests/previews can supply the actual
@@ -153,11 +154,16 @@ export class AnimalCargoLayer282 {
   for(const [key,batch] of this.batches){if(this.batches.size<=64)break;if(!batch.members.length){this.disposeBatch(batch);this.batches.delete(key);}}
   this.stats.activeBatches=this.active.length;
  }
- present(wildlife:Pick<WildlifeLayer,'cpuPoseForId'>&Partial<Pick<WildlifeLayer,'cpuCargoPoseForId'>>):boolean {
+ present(wildlife:Pick<WildlifeLayer,'cpuPoseForId'>&Partial<Pick<WildlifeLayer,'cpuCargoPoseForId'|'cargoPresentationTokenForId'>>):boolean {
   let changed=false;
   for(const batch of this.active){
    let dirty=false;
    batch.members.forEach((member,i)=>{
+    const source=wildlife.cargoPresentationTokenForId?.(member.animal.id);
+    // The body has already published its rendered inputs this frame. Equality
+    // skips root/gesture/attachment sampling, including repeated paused RAFs.
+    if(source&&member.shown!==undefined&&member.source===source&&member.sourceRevision===source.revision)return;
+    member.source=source;member.sourceRevision=source?.revision;
     const {animal,scale,back}=member,bodyPose=wildlife.cpuCargoPoseForId?.(animal.id,this.cargoPose),pose=bodyPose??wildlife.cpuPoseForId(animal.id),last=member.last;
     if(!pose){if(member.shown!==false){this.object.scale.setScalar(0);this.object.updateMatrix();batch.mesh.setMatrixAt(i,this.object.matrix);member.shown=false;dirty=true;}return;}
     const resting=bodyPose?.resting??(animal.state==='downed'||animal.state==='sleeping'),growth=this.bodyScale.read(animal),yaw=pose.yaw+(bodyPose?.wiggle??0),roll=(resting?Math.PI/2:0)+(bodyPose?.roll??0);

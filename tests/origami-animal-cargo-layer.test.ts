@@ -16,6 +16,7 @@ import {WildlifeBodyScale} from '../src/render/wildlife-frame-state';
 import {commonAnimalCargoBack,commonAnimalCargoTorso} from '../src/render/origami/animal-geometry';
 import {ANIMAL_CARGO_CLEARANCE,fitAnimalCargoBack,type CargoBodyPose} from '../src/render/origami/animal-cargo-back';
 import {animalCoreProfile,animalParts} from '../src/render/animal-shape';
+import {AnimalCargoRenderInputs} from '../src/render/animal-cargo-render-inputs';
 
 function actor(species:AnimalSpeciesId):WildAnimal{return{id:271,species,sex:'female',ageTicks:adultAgeTicks(species)*2,food:1,rest:1,state:'idle',path:[],x:4,z:7,nextDecision:100,domestic:{since:0,care:'best',tameness:1,nextDecay:500},haul:{phase:'holding',carryPileId:812,sinceCore:17}};}
 function snapshot(animal:WildAnimal):AnimalCargoSnapshot282{return{schemaVersion:SCHEMA_VERSION,wildlife:{profile:'geographic-fauna-v3',rng:17892,animals:[animal],eatenPlants:0,eatenNutrition:0,eatenItems:0},piles:[{id:812,kind:'wood',item:'wood',quantity:8,owner:{type:'inventory',pawnId:animal.id}}]};}
@@ -24,6 +25,22 @@ function mesh(layer:AnimalCargoLayer282){const body=layer.group.children.find((o
 function matrixClose(actual:THREE.Matrix4,expected:THREE.Matrix4){for(let i=0;i<16;i++)expect(Math.abs(actual.elements[i]!-expected.elements[i]!),`matrix component${i}`).toBeLessThan(2e-6);}
 
 describe('real animal cargo batch attachment, typed record projection without simulation',()=>{
+ it('skips all carrier pose sampling for an unchanged rendered token and resumes on clock, posture or LOD publication',()=>{
+  const animal=actor('red-fox'),records=snapshot(animal),layer=new AnimalCargoLayer282(),token={revision:1};
+  const trunk:CargoBodyPose={...pose,resting:false,roll:0,breath:0,wiggle:0,bob:.03};
+  const root=vi.fn(()=>pose),sample=vi.fn((_id:number,target:CargoBodyPose)=>Object.assign(target,trunk));
+  const wildlife={cpuPoseForId:root,cpuCargoPoseForId:sample,cargoPresentationTokenForId:()=>token};
+  try{
+   layer.update(records);expect(layer.present(wildlife)).toBe(true);expect(sample).toHaveBeenCalledTimes(1);const uploads=layer.stats.matrixUploads;
+   for(let frame=0;frame<20;frame++)expect(layer.present(wildlife)).toBe(false);
+   expect(sample).toHaveBeenCalledTimes(1);expect(root).not.toHaveBeenCalled();expect(layer.stats.matrixUploads).toBe(uploads);
+   trunk.bob=.07;token.revision++;expect(layer.present(wildlife)).toBe(true);expect(sample).toHaveBeenCalledTimes(2);
+   trunk.resting=true;trunk.breath=.025;token.revision++;expect(layer.present(wildlife)).toBe(true);expect(sample).toHaveBeenCalledTimes(3);
+   // A retained/near publication may change the source but keep its matrix.
+   token.revision++;expect(layer.present(wildlife)).toBe(false);expect(sample).toHaveBeenCalledTimes(4);expect(layer.present(wildlife)).toBe(false);expect(sample).toHaveBeenCalledTimes(4);
+   layer.update(records);layer.present(wildlife);expect(sample).toHaveBeenCalledTimes(5);
+  }finally{layer.dispose();}
+ });
  it('matches actual common-model bind roll/growth/yaw and item footprint for reference and bestiary carriers in both styles',()=>{
   const point=new THREE.Vector3(),rotation=new THREE.Quaternion(),scale=new THREE.Vector3(),actual=new THREE.Matrix4(),expected=new THREE.Matrix4(),bodyScale=new WildlifeBodyScale();
   for(const style of ['default','origami'] as const)for(const species of ['cougar','megasloth','red-fox','labrador-retriever','husky','yorkshire-terrier','elephant'] as const){
@@ -96,5 +113,26 @@ describe('real animal cargo batch attachment, typed record projection without si
    records.piles[0]!.quantity=16;layer.update(records);layer.present({cpuPoseForId:()=>pose});expect(layer.stats.attachmentBuilds).toBe(3);expect(layer.stats.geometryBuilds).toBe(2);
    records.piles[0]!.quantity=8;layer.update(records);layer.present({cpuPoseForId:()=>pose});expect(layer.stats.attachmentBuilds).toBe(3);expect(mesh(layer).count).toBe(2);
   }finally{layer.dispose();context.dispose();}
+ });
+});
+
+describe('resident animal cargo render inputs',()=>{
+ it('compares scalar clock values and uploaded stream/cache identities and versions rather than RAF or uniform publication',()=>{
+  const geometry=new THREE.BufferGeometry(),buffer=new THREE.InstancedInterleavedBuffer(new Float32Array(24),24),names=['aFrom','aTo','aTravel','aAnimal','aCarrier','aScale'];
+  names.forEach((name,i)=>geometry.setAttribute(name,new THREE.InterleavedBufferAttribute(buffer,name==='aScale'?1:4,i*4)));
+  const texture=new THREE.Texture(),otherTexture=new THREE.Texture(),inputs=new AnimalCargoRenderInputs();
+  const read=(time=.6,travel=3,blend=1,revision=9,g=geometry,t=texture)=>inputs.read(g,t,time,travel,blend,revision);
+  try{
+   const token=read(),initial=token.revision;
+   for(let frame=0;frame<30;frame++)expect(read(.6,3,1).revision).toBe(initial);
+   expect(read()).toBe(token);expect(read(.7).revision).toBe(initial+1);expect(read(.7).revision).toBe(initial+1);
+   expect(read(.7,3.01).revision).toBe(initial+2);expect(read(.7,3.01,.5).revision).toBe(initial+3);
+   // Equal numerical versions on a replacement cache still revoke the token.
+   const beforeReplacement=token.revision;expect(otherTexture.version).toBe(texture.version);expect(read(.7,3.01,.5,9,geometry,otherTexture).revision).toBe(beforeReplacement+1);
+   otherTexture.needsUpdate=true;expect(read(.7,3.01,.5,9,geometry,otherTexture).revision).toBe(beforeReplacement+2);
+   buffer.needsUpdate=true;expect(read(.7,3.01,.5,9,geometry,otherTexture).revision).toBe(beforeReplacement+3);
+   const version=token.revision;geometry.setAttribute('aAnimal',new THREE.BufferAttribute(new Float32Array(4),4));expect(read(.7,3.01,.5,9,geometry,otherTexture).revision).toBe(version+1);
+   const replaced=geometry.clone();try{expect(read(.7,3.01,.5,9,replaced,otherTexture).revision).toBe(version+2);expect(read(.7,3.01,.5,10,replaced,otherTexture).revision).toBe(version+3);}finally{replaced.dispose();}
+  }finally{geometry.dispose();texture.dispose();otherTexture.dispose();}
  });
 });
