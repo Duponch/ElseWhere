@@ -1,5 +1,7 @@
 import { createMedicalRecord,addResolvedInjury,reconcileMedicalDeath } from '../src/sim/injury-state';
 import { reconcileAnimalHealth } from '../src/sim/wildlife-health';
+import { createAnimalMedicalRecord256 } from '../src/sim/animal-clinical-age-v256';
+import { animalPartId256 } from '../src/sim/animal-anatomy-v256';
 import { reconcilePawnHealth } from '../src/sim/health';
 import { BLOOD_UNIT } from '../src/sim/injury-rules';
 import { considerFlee,threatQueries } from '../src/sim/threats';
@@ -12,11 +14,17 @@ import { blockedCells } from '../src/sim/pathfinding';
 import { applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
 import { huntingCamp } from './scenarios/hunting';
 import { addMaterial,refreshStock } from '../src/sim/materials';
+import { startingPawn } from '../src/sim/starting-pawns';
 import type { World,Command,Structure } from '../src/sim/types';
 
-function command(w:World,c:Command){expect(applyCommand(w,c),JSON.stringify(c)).toMatchObject({ok:true});expect(validateWorld(w)).toEqual([]);}
+function valid(w:World){const errors=validateWorld(w);expect(errors,errors.join(' ')).toEqual([]);}
+function command(w:World,c:Command){expect(applyCommand(w,c),JSON.stringify(c)).toMatchObject({ok:true});valid(w);}
 function until(w:World,predicate:()=>boolean,max=3000){for(let i=0;i<max&&!predicate();i++){stepWorld(w);expect(validateWorld(w),JSON.stringify({tick:w.tick,pawns:w.pawns.map(p=>({id:p.id,state:p.state,hunt:p.hunting,shoot:p.shooting,haul:p.haul})),animals:w.wildlife?.animals.map(a=>({id:a.id,state:a.state,x:a.x,z:a.z}))})).toEqual([]);}expect(predicate(),`condition at ${w.tick}`).toBe(true);}
 const units=(w:World,item:string)=>w.piles.filter(p=>p.item===item).reduce((n,p)=>n+p.quantity,0);
+function addOpponent(w:World,x:number,z:number){
+  const enemy=startingPawn(w.nextId++,'Menace',x,z,0,55,w.seed,w.tick,w.schemaVersion);
+  enemy.faction='outlaws';w.pawns.push(enemy);return enemy;
+}
 
 test('bounded hunting decisions preserve the full-map oracle at range, lean corners and map edges',()=>{
   const fullCapture=shotCapture.captureWorldShotGrid;
@@ -68,9 +76,13 @@ test('hunt permissions, cancellation and exclusive target reservations preserve 
 
 
 test('downed prey needs eighteen real contact ticks; recovery, cancellation, incapacity and natural death remain distinct',()=>{
+  const leftFrontLeg=animalPartId256('QuadrupedAnimalWithPawsAndTail',20);
+  const rightFrontLeg=animalPartId256('QuadrupedAnimalWithPawsAndTail',22);
+  const leftRearLeg=animalPartId256('QuadrupedAnimalWithPawsAndTail',24);
   const make=()=>{
     const w=huntingCamp(),p=w.pawns[0]!,a=w.wildlife!.animals[0]!;p.x=9;p.z=10;
-    a.health={...createMedicalRecord(w.tick),body:'hare',bloodLoss:BLOOD_UNIT*.7};addResolvedInjury(a.health,'left-rear-leg','cut',1000,()=>.99);reconcileAnimalHealth(w,a);expect(a.state).toBe('downed');
+    a.health=createAnimalMedicalRecord256(w,a);a.health.bloodLoss=BLOOD_UNIT*.7;
+    addResolvedInjury(a.health,leftRearLeg,'cut',1000,()=>.99);reconcileAnimalHealth(w,a);expect(a.state).toBe('downed');
     command(w,{type:'hunt',animalId:a.id,enabled:true});until(w,()=>p.hunting?.phase==='finish'&&p.hunting.progress===1);return {w,p,a};
   };
   const {w,p,a}=make();stepWorld(w,8);expect(p.hunting?.progress).toBe(9);expect(a.health!.death).toBeUndefined();const saved=serializeWorld(w),copy=deserializeWorld(saved);
@@ -81,9 +93,11 @@ test('downed prey needs eighteen real contact ticks; recovery, cancellation, inc
   const canceled=make();command(canceled.w,{type:'hunt',animalId:canceled.a.id,enabled:false});stepWorld(canceled.w,25);expect(canceled.p.hunting).toBeUndefined();expect(canceled.a.health!.death).toBeUndefined();expect(canceled.a.health!.injuries.some(i=>i.kind==='execution-cut')).toBe(false);
   const stopped=make();stopped.p.health={...createMedicalRecord(stopped.w.tick),bloodLoss:BLOOD_UNIT*.7};reconcilePawnHealth(stopped.w,stopped.p);stepWorld(stopped.w,25);expect(stopped.p.hunting).toBeUndefined();expect(stopped.p.state).toBe('downed');expect(stopped.a.health!.death).toBeUndefined();expect(validateWorld(stopped.w)).toEqual([]);
   const natural=make();natural.a.health!.bloodLoss=BLOOD_UNIT;reconcileMedicalDeath(natural.a.health!);reconcileAnimalHealth(natural.w,natural.a);stepWorld(natural.w);expect(natural.w.piles.find(i=>i.id===natural.a.id)?.corpse!.health.death?.cause).toBe('blood-loss');expect(validateWorld(natural.w)).toEqual([]);
-  const trauma=huntingCamp(),h=trauma.pawns[0]!,prey=trauma.wildlife!.animals[0]!;h.x=9;h.z=10;prey.health={...createMedicalRecord(trauma.tick),body:'hare'};
-  for(const [part,damage] of [['torso',15000],['neck',7000],['left-rear-leg',1000],['left-front-leg',7000],['right-front-leg',7000],['head',9000],['skull',7500],['left-ear',3000],['right-ear',3000]] as const)addResolvedInjury(prey.health,part,'bruise',damage,()=>.99);
-  reconcileAnimalHealth(trauma,prey);expect(prey.state).toBe('downed');command(trauma,{type:'hunt',animalId:prey.id,enabled:true});until(trauma,()=>trauma.piles.some(i=>i.id===prey.id));expect(trauma.piles.find(i=>i.id===prey.id)!.corpse!.health.death?.cause).toBe('trauma');expect(validateWorld(trauma)).toEqual([]);
+  const trauma=huntingCamp(),h=trauma.pawns[0]!,prey=trauma.wildlife!.animals[0]!;h.x=9;h.z=10;prey.health=createAnimalMedicalRecord256(trauma,prey);
+  for(const [part,damage] of [['torso',15000],['neck',7000],[leftRearLeg,1000],[leftFrontLeg,7000],[rightFrontLeg,7000],['head',9000],['skull',7500],['left-ear',3000],['right-ear',3000]] as const)addResolvedInjury(prey.health,part,'bruise',damage,()=>.99);
+  reconcileAnimalHealth(trauma,prey);expect(prey.state).toBe('downed');command(trauma,{type:'hunt',animalId:prey.id,enabled:true});
+  until(trauma,()=>h.hunting?.progress===17);expect(prey.health.death).toBeUndefined();stepWorld(trauma);
+  expect(trauma.piles.find(i=>i.id===prey.id)!.corpse!.health.death?.cause).toBe('trauma');valid(trauma);
 });
 
 test('civilian hunting yields to hunger, sleep and danger, without overlapping recreation or recalling fired bullets',()=>{
@@ -96,15 +110,15 @@ test('civilian hunting yields to hunger, sleep and danger, without overlapping r
   stepWorld(food.w);expect(food.p.need?.kind).toBe('eat');expect(food.p.hunting).toBeUndefined();expect(units(food.w,'simple-meal')).toBe(1);expect(validateWorld(food.w)).toEqual([]);
   for(const fired of [false,true]){
     const {w,p}=aiming();if(fired)until(w,()=>!!w.projectiles?.length);
-    const enemy=structuredClone(w.pawns[1]!);enemy.id=w.nextId++;enemy.name='Menace';enemy.faction='outlaws';enemy.x=p.x+1;enemy.z=p.z;w.pawns.push(enemy);
+    addOpponent(w,p.x+1,p.z);
     const projectiles=structuredClone(w.projectiles),rng=w.rng,cooldown=p.shooting?.stance?.phase==='cooldown'?structuredClone(p.shooting.stance):undefined;
     p.hostilityResponse='ignore';considerFlee(w,p,threatQueries(w));expect(p.flee).toBeUndefined();expect(p.hunting).toBeDefined();delete p.hostilityResponse;
     considerFlee(w,p,threatQueries(w));expect(p.flee).toBeDefined();expect(p.hunting).toBeUndefined();expect(p.shooting?.order??null).toBeNull();expect(w.projectiles).toEqual(projectiles);expect(w.rng).toBe(rng);
     if(cooldown)expect(p.shooting?.stance).toEqual(cooldown);else expect(p.shooting).toBeUndefined();
-    expect(validateWorld(w)).toEqual([]);const copy=deserializeWorld(serializeWorld(w));stepWorld(w,10);stepWorld(copy,10);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);
+    valid(w);const copy=deserializeWorld(serializeWorld(w));stepWorld(w,10);stepWorld(copy,10);expect(copy).toEqual(w);valid(w);
   }
   const attack=aiming();attack.p.hostilityResponse='attack';
   considerAutomaticCombat(attack.w,attack.p,{remaining:4,pairs:32768});expect(attack.p.hunting).toBeDefined();
-  const enemy=structuredClone(attack.w.pawns[1]!);enemy.id=attack.w.nextId++;enemy.name='Menace';enemy.faction='outlaws';enemy.x=attack.p.x;enemy.z=attack.p.z+4;attack.w.pawns.push(enemy);
+  const enemy=addOpponent(attack.w,attack.p.x,attack.p.z+4);
   considerAutomaticCombat(attack.w,attack.p,{remaining:4,pairs:32768});expect(attack.p.hunting).toBeUndefined();expect(attack.p.shooting?.order).toMatchObject({targetId:enemy.id,auto:{kind:'response'}});expect(validateWorld(attack.w)).toEqual([]);
 });

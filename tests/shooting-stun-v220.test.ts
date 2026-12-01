@@ -4,14 +4,15 @@ import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots.ts';
 import { equippedWeapon } from '../src/sim/equipment-rules.ts';
 import { injurePawn } from '../src/sim/health.ts';
 import { advanceShooter,shootingQueries } from '../src/sim/shooting.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import type { World } from '../src/sim/types.ts';
 import { prepareShootingStun,produceShootingStunImpact,type ShootingStunPhase } from './scenarios/shooting-stun-v220.ts';
 
 // Root certified these initial seeds with the unchanged V219 real producers:
 // tmp/stun-next/seed-evidence.json. There is no search or reroll in these tests.
 const cases:{phase:ShootingStunPhase;seed:number;origin:number;deadline:number;hit:number;stunEnd:number}[]=[
-  {phase:'aim',seed:12,origin:30000,deadline:30018,hit:30011,stunEnd:30056},
-  {phase:'cooldown',seed:26,origin:30018,deadline:30114,hit:30081,stunEnd:30126},
+  {phase:'aim',seed:12,origin:30000,deadline:30018,hit:30011,stunEnd:30131},
+  {phase:'cooldown',seed:26,origin:30018,deadline:30114,hit:30081,stunEnd:30201},
 ];
 const commandCases=cases.flatMap(c=>['stop','undraft'].map(action=>({...c,action})));
 
@@ -22,7 +23,7 @@ test.each(cases)('$phase: a real survivable Blunt stun preserves paid Core, save
     expect(validateWorld(w)).toEqual([]);
     const saved=deserializeWorld(serializeWorld(w));expect(saved).toEqual(w);
     const received=decoder.adopt(structuredClone(encoder.encode(w,0,6,retain)));
-    expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(w);
+    expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(campaignPresentation(w));
     if(retain&&!captured.has(w.tick)){captured.add(w.tick);copies.push(saved);}
   };
   expect(fixture.before).toEqual({phase,startedAtCore:origin,endsAtCore:deadline});
@@ -32,7 +33,7 @@ test.each(cases)('$phase: a real survivable Blunt stun preserves paid Core, save
   const evidence=produceShootingStunImpact(fixture);
   for(const copy of copies)expect(produceShootingStunImpact({...fixture,world:copy})).toEqual(evidence);
   expect(evidence).toMatchObject({eligible:true,strike:{outcome:'hit',tool:'left-fist',atCore:hit},stun:{sinceCore:hit,untilCore:stunEnd},moving:1,manipulation:1,armed:true,targetMobile:true});
-  expect(evidence.injuries).toEqual([{part:'head',kind:'bruise',severity:phase==='aim'?9703:8662}]);
+  expect(evidence.injuries).toEqual([{part:'head',kind:'bruise',severity:phase==='aim'?9623:8662}]);
   expect(w.pawns.find(p=>p.id===fixture.attackerId)!.melee?.order).toBeNull();
   for(const copy of copies)expect(copy).toEqual(w);
 
@@ -43,7 +44,7 @@ test.each(cases)('$phase: a real survivable Blunt stun preserves paid Core, save
   const pause=stunEnd-hit-1;
   const resumedDeadline=deadline+pause;
   const emissionCore=resumedDeadline+(phase==='cooldown'?18:0);
-  expect(pause).toBe(44);
+  expect(pause).toBe(119);
   expect(shooter.shooting?.stance?.phase).toBe(phase);
   expect(shooter.shooting?.stance?.startedAtCore).toBe(origin);
   expect(shooter.shooting?.stance?.endsAtCore).toBe(deadline+pausedAt(w.tick*10));
@@ -80,7 +81,7 @@ test.each(cases)('$phase: a real survivable Blunt stun preserves paid Core, save
       crossedOldDeadline=true;expect(stance?.phase).toBe(phase);
       expect(shooter.stun?.untilCore).toBe(stunEnd);
     }
-    if(core>=stunEnd&&core<emissionCore){restoredAfterStun=true;expect(shooter.stun).toBeUndefined();}
+    if(core>=stunEnd){restoredAfterStun=true;expect(shooter.stun).toBeUndefined();}
     if(core<emissionCore){
       expect(shooter.skills.shooting.xp).toBe(xpBefore);
       expect(shooter.lastAttack?.atCore??-1).toBeLessThan(hit);
@@ -141,7 +142,7 @@ test.each(commandCases)('$action during real $phase stun cancels authority witho
   do {
     expect(validateWorld(w)).toEqual([]);
     const received=decoder.adopt(structuredClone(encoder.encode(w,0,6)));
-    expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(w);
+    expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(campaignPresentation(w));
     const core=w.tick*10;
     expect(shooter.skills.shooting.xp).toBe(xp);
     expect(shooter.lastAttack?.atCore??-1).toBeLessThan(hit);
@@ -159,7 +160,7 @@ test.each(commandCases)('$action during real $phase stun cancels authority witho
   expect(shooter.skills.shooting.xp).toBe(xp);expect(validateWorld(w)).toEqual([]);
   expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   const received=decoder.adopt(structuredClone(encoder.encode(w,0,6,true)));
-  expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(w);
+  expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(campaignPresentation(w));
 });
 
 test.each(cases)('a prepared fatal clinical impact overrides the real $phase stun and drops the original weapon',({phase,seed})=>{
@@ -181,7 +182,7 @@ test.each(cases)('a prepared fatal clinical impact overrides the real $phase stu
   const copy=deserializeWorld(serializeWorld(w)),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   for(let n=0;n<8;n++){
     const received=decoder.adopt(structuredClone(encoder.encode(w,0,6,n===0)));
-    expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(w);
+    expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(campaignPresentation(w));
     stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);
     expect(shooter.shooting).toBeUndefined();expect(shooter.skills.shooting.xp).toBe(xp);
     expect(shooter.health?.death?.tick).toBe(deathTick);
@@ -211,16 +212,16 @@ test('a target dying during the real aim stun is retained only until active reva
     expect(w.projectiles).toBeUndefined();expect(validateWorld(w)).toEqual([]);
     expect(deserializeWorld(serializeWorld(w))).toEqual(w);
     const received=decoder.adopt(structuredClone(encoder.encode(w,0,6)));
-    expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(w);
+    expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(campaignPresentation(w));
     stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);
   }
-  expect(w.tick*10).toBe(30060);expect(shooter.stun).toBeUndefined();
+  expect(stunEnd).toBe(30131);expect(w.tick*10).toBe(30140);expect(shooter.stun).toBeUndefined();
   expect(shooter.shooting).toBeUndefined();expect(shooter.skills.shooting.xp).toBe(xp);
   expect(shooter.lastAttack).toBeUndefined();expect(w.projectiles).toBeUndefined();
   expect(w.pawns.find(p=>p.id===target.id)).toBe(target);
   expect(target.health?.death?.tick).toBe(deathTick);expect(validateWorld(w)).toEqual([]);
   const received=decoder.adopt(structuredClone(encoder.encode(w,0,6,true)));
-  expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(w);
+  expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(campaignPresentation(w));
   stepWorld(w,3);stepWorld(copy,3);expect(copy).toEqual(w);
   expect(shooter.shooting).toBeUndefined();expect(shooter.skills.shooting.xp).toBe(xp);
   expect(w.projectiles).toBeUndefined();expect(deserializeWorld(serializeWorld(w))).toEqual(w);

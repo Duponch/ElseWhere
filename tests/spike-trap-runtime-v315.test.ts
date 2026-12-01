@@ -1,5 +1,8 @@
 import { expect,test } from 'vitest';
-import { applySpikeTrapSwitch,reconcileSpikeTrapContacts,spikeTrapWindow,trySpringSpikeTrap } from '../src/sim/spike-traps.ts';
+import { applySpikeTrapSwitch,reconcileSpikeTrapContacts,spikeTrapWindow,trySpringSpikeTrap,type SpikeTrapWindow } from '../src/sim/spike-traps.ts';
+import { spikeTrapWindow297 } from '../src/sim/spike-traps-297.ts';
+import { effectiveCore297 } from '../src/sim/core-phase-297.ts';
+import { newCorePathBudget297 } from '../src/sim/core-path-budget-297.ts';
 import { rebuildSpikeTrap } from '../src/sim/spike-trap-rebuild.ts';
 import { initialSpikeTrapState,spikeTrapPhysicalCell,spikeTrapTargetKey } from '../src/sim/spike-trap-state.ts';
 import { planSpikeTrapImpact } from '../src/sim/spike-trap-impact.ts';
@@ -31,50 +34,57 @@ function camp(count=1){
   const s:Structure={id:w.nextId++,kind:'spike-trap',x:16,z:16,orientation:0,footprint:'standard',material:'wood',spikeTrap:initialSpikeTrapState(w,{x:16,z:16})};
   w.structures.push(s);refreshStock(w);return {w,p:w.pawns[0]!,s};
 }
-function updateCooldowns(w:World){for(const p of w.pawns)p.moveCooldown=Math.max(0,(p.motion?.end??w.tick)-w.tick);}
+function fixtureCore(w:World,core:number){
+  const tick=Math.floor(core/10),now=core/10;
+  if(tick!==w.tick)w.corePathBudget297=newCorePathBudget297(tick);
+  w.tick=tick;w.phaseCore297=core%10;
+  for(const p of w.pawns)p.moveCooldown=Math.max(0,(p.motion?.end??now)-now);
+}
+function advanceContact(w:World,contacts:SpikeTrapWindow|undefined):boolean{
+  const core=effectiveCore297(w)+1;
+  fixtureCore(w,core);
+  return contacts?.advance(core)??false;
+}
 /** Runs only the actual sparse Core contact window, with no decision, physiology
  * or additional random producer hidden in the helper. */
 function window(w:World){
-  const value=spikeTrapWindow(w);let changed=false;
-  if(value)for(let core=(w.tick-1)*10+1;core<=w.tick*10;core++)changed=value.advance(core)||changed;
-  updateCooldowns(w);return changed;
+  const contacts=spikeTrapWindow297(w,effectiveCore297(w));
+  for(let n=0;n<10;n++)advanceContact(w,contacts);
 }
-function arrive(w:World,p:Pawn){expect(Number.isFinite(p.motion?.end)).toBe(true);while(p.motion!.end>w.tick){w.tick++;window(w);}expect(p.motion!.end<=w.tick).toBe(true);}
+function arrive(w:World,p:Pawn){expect(Number.isFinite(p.motion?.end)).toBe(true);while(p.motion!.end>w.tick)window(w);expect(p.motion!.end<=w.tick).toBe(true);}
 
 test('real entering edge cannot trigger before its paid end; the arrival commits damage and one whole structural loss',()=>{
   const {w,p,s}=camp();s.material='steel';p.faction='outlaws';p.x=s.x-1;p.state='moving';w.rng=1;
   const id=p.id,nextId=w.nextId,health=structuredClone(p.health),rng=w.rng;
   expect(startTravel(w,p,s)).toBe(true);const end=p.motion!.end;
   expect(Number.isFinite(end)).toBe(true);
-  while(w.tick<Math.ceil(end)){
-    w.tick++;const contacts=spikeTrapWindow(w)!;
-    for(let core=(w.tick-1)*10+1;core<=w.tick*10;core++){
-      const changed=contacts.advance(core);
-      if(core<Math.ceil(end*10)){
-        expect(changed).toBe(false);expect(w.structures).toContain(s);expect(p.health).toEqual(health);expect(w.rng).toBe(rng);expect(s.spikeTrap!.touching).toEqual([]);
-      }else if(changed){expect(core).toBe(Math.ceil(end*10));break;}
-    }
-    updateCooldowns(w);
+  const contacts=spikeTrapWindow297(w,effectiveCore297(w))!;
+  for(let core=effectiveCore297(w)+1;core<=Math.ceil(end)*10;core++){
+    const changed=advanceContact(w,contacts);
+    if(core<Math.ceil(end*10)){
+      expect(changed).toBe(false);expect(w.structures).toContain(s);expect(p.health).toEqual(health);expect(w.rng).toBe(rng);expect(s.spikeTrap!.touching).toEqual([]);
+    }else expect(changed).toBe(core===Math.ceil(end*10));
   }
   expect(w.structures).not.toContain(s);expect(w.pawns.find(a=>a.id===id)).toBe(p);expect(w.nextId).toBe(nextId);
   expect(p.health!.injuries.length+p.health!.missing.length).toBeGreaterThan(0);
   expect(w.rng).not.toBe(rng);expect(w.destroyed?.count).toBe(1);expect(w.destroyed?.lost.steel).toBe(45);expect(w.piles).toEqual([]);expect(w.jobs).toEqual([]);
   // A fall or death is allowed; the original person/record is still authoritative.
-  expect(p.health!.tick).toBe(w.tick);expect(trySpringSpikeTrap(w,s,spikeTrapTargetKey(p),w.tick*10)).toBe(false);
+  expect(p.health!.tick).toBe(Math.floor(Math.ceil(end*10)/10));expect(trySpringSpikeTrap(w,s,spikeTrapTargetKey(p),w.tick*10)).toBe(false);
 });
 test('a failed known contact draws once, survives reload while departing, then draws once on real re-entry',()=>{
   const {w,p,s}=camp();p.x=s.x;p.z=s.z;w.rng=0xdeadbeef;
   const expected={rng:w.rng};expect(healthRandom(expected)).toBeGreaterThanOrEqual(.005);
   expect(trySpringSpikeTrap(w,s,spikeTrapTargetKey(p),w.tick*10)).toBe(false);expect(w.rng).toBe(expected.rng);expect(s.spikeTrap!.touching).toEqual([spikeTrapTargetKey(p)]);
   p.draft={lastActiveTick:w.tick,target:null,queue:[]};expect(startTravel(w,p,{x:s.x+1,z:s.z})).toBe(true);p.state='moving';
-  w.tick++;window(w);expect(s.spikeTrap!.touching).toEqual([spikeTrapTargetKey(p)]);expect(w.rng).toBe(expected.rng);
+  window(w);expect(s.spikeTrap!.touching).toEqual([spikeTrapTargetKey(p)]);expect(w.rng).toBe(expected.rng);
   expect(validateWorld(w)).toEqual([]);const copy=deserializeWorld(serializeWorld(w)),q=copy.pawns[0]!,t=copy.structures[0]!;
-  expect(copy).toEqual(w);window(copy);expect(copy.rng).toBe(expected.rng);expect(t.spikeTrap!.touching).toEqual(s.spikeTrap!.touching);
-  while(p.motion!.end>w.tick){w.tick++;copy.tick++;window(w);window(copy);expect(copy).toEqual(w);}
+  expect(copy).toEqual(w);spikeTrapWindow(copy)!.visit(q);
+  expect(copy).toEqual(w);expect(copy.rng).toBe(expected.rng);expect(t.spikeTrap!.touching).toEqual(s.spikeTrap!.touching);
+  while(p.motion!.end>w.tick){window(w);window(copy);expect(copy).toEqual(w);}
   expect(s.spikeTrap!.touching).toEqual([]);expect(w.rng).toBe(expected.rng);
   expect(healthRandom(expected)).toBeGreaterThanOrEqual(.005);
   expect(startTravel(w,p,s)).toBe(true);expect(startTravel(copy,q,t)).toBe(true);
-  while(p.motion!.end>w.tick){w.tick++;copy.tick++;window(w);window(copy);expect(copy).toEqual(w);}
+  while(p.motion!.end>w.tick){window(w);window(copy);expect(copy).toEqual(w);}
   expect(w.rng).toBe(expected.rng);expect(s.spikeTrap!.touching).toEqual([spikeTrapTargetKey(p)]);
   // A second decision visit is at the current physical time; replaying this
   // tick's earlier Core times would manufacture a departure and another entry.
@@ -83,13 +93,13 @@ test('a failed known contact draws once, survives reload while departing, then d
 test('a known neutral has exact zero chance, records contact and never consumes random state while remaining',()=>{
   const {w,p,s}=camp();p.faction='outlanders';p.x=s.x;p.z=s.z;w.rng=1;const before=structuredClone(p.health);
   expect(trySpringSpikeTrap(w,s,spikeTrapTargetKey(p),w.tick*10)).toBe(false);
-  for(let i=0;i<3;i++){w.tick++;window(w);reconcileSpikeTrapContacts(w);expect(w.rng).toBe(1);}
+  for(let i=0;i<3;i++){window(w);reconcileSpikeTrapContacts(w);expect(w.rng).toBe(1);}
   expect(s.spikeTrap!.touching).toEqual([spikeTrapTargetKey(p)]);expect(p.health).toEqual(before);expect(w.structures).toContain(s);
 });
 
 test('the before-decision visit records a paid arrival before a new edge replaces its original segment',()=>{
   const {w,p,s}=camp();p.faction='outlanders';p.x=s.x-1;expect(startTravel(w,p,s)).toBe(true);
-  w.tick=Math.ceil(p.motion!.end);updateCooldowns(w);const contacts=spikeTrapWindow(w)!,rng=w.rng;
+  fixtureCore(w,Math.ceil(p.motion!.end)*10);const contacts=spikeTrapWindow(w)!,rng=w.rng;
   expect(contacts.visit(p)).toBe(false);expect(s.spikeTrap!.touching).toEqual([spikeTrapTargetKey(p)]);expect(w.rng).toBe(rng);
   expect(startTravel(w,p,{x:s.x+1,z:s.z})).toBe(true);expect(p.motion!.from).toEqual({x:s.x,z:s.z});
   contacts.refresh();
@@ -98,20 +108,23 @@ test('the before-decision visit records a paid arrival before a new edge replace
 });
 test.each([.005,.025,.095])('a short remaining edge fraction %s contacts only at the first paid Core tick',fraction=>{
   const {w,p,s}=camp();p.faction='outlanders';p.x=s.x;p.z=s.z;p.state='moving';
-  const end=w.tick-fraction;p.motion={from:{x:s.x-1,z:s.z},to:{x:s.x,z:s.z},start:end-7,end,speedFactor:1,terrainDelay:4};
-  const contacts=spikeTrapWindow(w)!,rng=w.rng,due=Math.ceil(end*10);
-  for(let core=(w.tick-1)*10+1;core<=w.tick*10;core++){
-    expect(contacts.advance(core)).toBe(false);expect(s.spikeTrap!.touching).toEqual(core<due?[]:[spikeTrapTargetKey(p)]);expect(w.rng).toBe(rng);
+  const end=w.tick+1-fraction,finish=(w.tick+1)*10;
+  p.motion={from:{x:s.x-1,z:s.z},to:{x:s.x,z:s.z},start:end-7,end,speedFactor:1,terrainDelay:4};
+  const contacts=spikeTrapWindow297(w,effectiveCore297(w))!,rng=w.rng,due=Math.ceil(end*10);
+  for(let core=effectiveCore297(w)+1;core<=finish;core++){
+    expect(advanceContact(w,contacts)).toBe(core===due);
+    expect(s.spikeTrap!.touching).toEqual(core<due?[]:[spikeTrapTargetKey(p)]);expect(w.rng).toBe(rng);
   }
-  contacts.refresh();expect(contacts.advance(w.tick*10+1)).toBe(false);expect(w.rng).toBe(rng);
+  contacts.refresh();expect(advanceContact(w,contacts)).toBe(false);expect(w.rng).toBe(rng);
 });
 test('real bullet stagger refresh discards an earlier queued arrival and contact waits for the extended edge',()=>{
   const {w,p,s}=camp();p.faction='outlanders';p.x=s.x-1;p.state='moving';expect(startTravel(w,p,s)).toBe(true);
-  const original=structuredClone(p.motion!);w.tick=Math.ceil(original.end);updateCooldowns(w);
-  const contacts=spikeTrapWindow(w)!,core=(w.tick-1)*10+1,rng=w.rng;
-  expect(contacts.advance(core)).toBe(false);expect(s.spikeTrap!.touching).toEqual([]);
+  const original=structuredClone(p.motion!),finish=Math.ceil(original.end)*10;
+  fixtureCore(w,finish-10);
+  const contacts=spikeTrapWindow297(w,effectiveCore297(w))!,core=effectiveCore297(w)+1,rng=w.rng;
+  expect(advanceContact(w,contacts)).toBe(false);expect(s.spikeTrap!.touching).toEqual([]);
   applyBulletStagger(w,p,core,1);expect(p.motion!.end).toBeGreaterThan(original.end);contacts.refresh();
-  for(let at=core+1;at<=w.tick*10;at++){expect(contacts.advance(at)).toBe(false);expect(s.spikeTrap!.touching).toEqual([]);expect(w.rng).toBe(rng);}
+  for(let at=core+1;at<=finish;at++){expect(advanceContact(w,contacts)).toBe(false);expect(s.spikeTrap!.touching).toEqual([]);expect(w.rng).toBe(rng);}
   expect(spikeTrapPhysicalCell(p,w.tick*10)).toEqual(original.from);arrive(w,p);
   expect(s.spikeTrap!.touching).toEqual([spikeTrapTargetKey(p)]);expect(w.rng).toBe(rng);expect(p.motion!.from).toEqual(original.from);
 });

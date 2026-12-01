@@ -3,8 +3,8 @@ import { expect, test } from 'vitest';
 import { SnapshotDecoder, SnapshotEncoder, readSnapshotChanges, type SnapshotMessage } from '../src/bridge/snapshots.ts';
 import { NumericMembership, type NumericMembershipWriter } from '../src/sim/numeric-membership.ts';
 import { createWorld, applyCommand } from '../src/sim/engine.ts';
-import { createScenarioWorld } from '../src/sim/new-game.ts';
 import { validateWorld, serializeWorld, deserializeWorld } from '../src/sim/serialization.ts';
+import { registeredMapPresentation } from '../src/sim/world-map-presentation.ts';
 import { validateMechanoids } from '../src/sim/mechanoid-save.ts';
 import { registerGroupThingIds } from '../src/sim/group-namespace-save.ts';
 import { validateProjectiles } from '../src/sim/projectile-save.ts';
@@ -18,7 +18,8 @@ import { miniTurretExplosive } from '../src/sim/bomb-creation.ts';
 import { applyStructureExternalDamage } from '../src/sim/bomb-system.ts';
 import { scytherCamp } from './scenarios/scyther-v213.ts';
 import { miniTurretCamp, campTurret } from './scenarios/mini-turret-v212.ts';
-import type { Pawn, World } from '../src/sim/types.ts';
+import { asOldSchema,numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema.ts';
+import { SCHEMA_VERSION,type Pawn,type World } from '../src/sim/types.ts';
 
 const raw = (value: object): Record<string, unknown> => value as unknown as Record<string, unknown>;
 type Writer = (world: World, ids: NumericMembershipWriter) => string[];
@@ -48,19 +49,19 @@ function mechanical(): Fixture {
   return { world, ownedIds: [actor.id], write: (w, ids) => validateMechanoids(w, w.schemaVersion, ids),
     corrupt: message => occupyZone(message, actor.id), refusal: 'Identité, cible ou déplacement mécanique invalide.' };
 }
+function legacyCamp():World {
+  // The public 196 globe witness predates the map registry and the two
+  // intervening migrations preserve its bytes apart from the version.
+  const file=new URL('../public/test-saves/v216/globe-voyage.json',import.meta.url);
+  return JSON.parse(asOldSchema(readHistoricalSave(file),198)) as World;
+}
 function group(): Fixture {
-  const world = createScenarioWorld(216, 32, 'crashlanded');
-  for (const pawn of world.pawns) {
-    delete pawn.health; delete pawn.background; delete pawn.traits;
-    pawn.hunger = 95; pawn.rest = 95; pawn.recreation.level = 100;
-    pawn.apparelAutomation = false; pawn.schedule.fill('work');
-    for (const key of Object.keys(pawn.priorities) as (keyof Pawn['priorities'])[]) pawn.priorities[key] = 0;
-  }
+  const world = legacyCamp();
   const members = world.pawns.slice(0, 2);
   addMaterial(world, 'food', members.length, { type: 'inventory', pawnId: members[0]!.id }, 'survival-meal');
-  expect(applyCommand(world, { type: 'planet-adopt' }).ok).toBe(true);
-  expect(applyCommand(world, { type: 'group-start', memberIds: members.map(p => p.id),
-    destination: legacyPlanet(world).civilianTile, sources: [] }).ok).toBe(true);
+  const adopt=applyCommand(world,{type:'planet-adopt'});expect(adopt.ok,adopt.reason).toBe(true);
+  const depart=applyCommand(world,{type:'group-start',memberIds:members.map(p=>p.id),destination:legacyPlanet(world).civilianTile,sources:[]});
+  expect(depart.ok,depart.reason).toBe(true);
   const formation = world.group;
   if (!formation || !('exits' in formation)) throw Error('Real group formation missing');
   // Only the final exit frontier is authored. The departure producer transfers
@@ -110,8 +111,19 @@ function bomb(withProjectile = false): Fixture {
 const fixtures = [ ['mechanical', mechanical], ['group', group], ['projectile', ballistic], ['Bomb', bomb] ] as const;
 
 function strict(world: World): void {
-  expect(validateWorld(world)).toEqual([]);
-  expect(deserializeWorld(serializeWorld(world))).toStrictEqual(world);
+  if(world.schemaVersion===SCHEMA_VERSION){
+    expect(validateWorld(world)).toEqual([]);
+    expect(deserializeWorld(serializeWorld(world))).toStrictEqual(world);
+  }else{
+    const text=JSON.stringify(world),migrated=deserializeWorld(text);
+    expect(serializeWorld(migrated)).toBe(serializeWorld(numberOnlyWorld(JSON.parse(text))));
+    const old=world.group;
+    if(!old||!('members' in old))throw Error('Missing historical off-map owners');
+    const group=migrated.worldGroups?.groups.find(row=>row.state.id===old.id)?.state;
+    if(!group||!('members' in group))throw Error('Missing registered off-map owners');
+    expect(group.members.map(p=>p.id)).toEqual(old.members.map(p=>p.id));
+    expect(group.items).toMatchObject(old.items);expect(group.route).toEqual(old.route);
+  }
 }
 function submit(decoder: SnapshotDecoder, input: SnapshotMessage): ReturnType<SnapshotDecoder['adopt']> {
   const before = structuredClone(input), result = decoder.adopt(input);
@@ -119,9 +131,10 @@ function submit(decoder: SnapshotDecoder, input: SnapshotMessage): ReturnType<Sn
   return result;
 }
 function accept(decoder: SnapshotDecoder, input: SnapshotMessage, world: World): World {
-  const result = submit(decoder, input); expect(result.status).toBe('applied');
+  const result = submit(decoder, input); expect(result.status,result.status==='resync'?result.reason:undefined).toBe('applied');
   if (result.status !== 'applied') throw Error(JSON.stringify(result));
-  expect(result.world).toStrictEqual(world); expect(result.world.rng).toBe(world.rng);
+  const view=world.worldMaps?registeredMapPresentation(world):world;
+  expect(view).toBeDefined();expect(result.world).toEqual(view);expect(result.world.rng).toBe(world.rng);
   return result.world;
 }
 
@@ -181,7 +194,9 @@ test('historical raw owner IDs stay permissive without relationship context, the
   // Parser compatibility only: these deliberately malformed zone IDs are not
   // claimed to satisfy the complete save/domain guard.
   for (const value of ['3', undefined, { legacyOwner: true }]) {
-    const { world } = mechanical();
+    const world=legacyCamp();
+    world.mechanoids=[{id:world.nextId++,mechKind:'scyther',x:18,z:16,state:'idle',heading:0,path:[],moveCooldown:0,planCooldown:0}];
+    expect(()=>deserializeWorld(JSON.stringify(world))).not.toThrow();
     expect(Object.hasOwn(world, 'relationships')).toBe(false); expect(Object.hasOwn(world, 'planet')).toBe(false);
     const encoder = new SnapshotEncoder(), decoder = new SnapshotDecoder();
     const clean = structuredClone(encoder.encode(world, 0, 0)), input = structuredClone(clean);

@@ -115,7 +115,9 @@ export function createCoreMovement297(world:World){
       &&(pawn.draft.target!==null||!pawn.path.length||!isRocketOperator415(world,pawn.id));
     const target=pawn.draft?.target,tacticalActive=tactical&&(pawn.draft!.queue.length>0||!!target&&(target.x!==pawn.x||target.z!==pawn.z)||before>0);
     if(!pawn.path.length&&!tacticalActive)continue;
-    if(medicallyStopped(pawn)||isStunned(pawn,core)||readCarrier(pawn.id))continue;
+    // Let the already captured edge finish. An exhausted actor may not
+    // begin a second edge while waiting for the macro owner to lay them down.
+    if(pawn.collapsePending||medicallyStopped(pawn)||isStunned(pawn,core)||readCarrier(pawn.id))continue;
     if(dangerSources.size&&bombRefugeTakesTravel(world,pawn,core,dangerSources))continue;
     const x=pawn.x,z=pawn.z,m=pawn.motion;
     if(tactical)processDraft(world,pawn,grid,budget,readLight);

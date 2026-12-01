@@ -1,4 +1,6 @@
 import { emptyLandscape } from './generation.ts';
+import { isCorePhysicalSchema297 } from './physical-schema-297.ts';
+import { createDeteriorationState } from './deterioration-content.ts';
 import type { ValidatePodRescueDeparture } from './pod-rescue-save.ts';
 import type { World } from './types.ts';
 
@@ -14,8 +16,14 @@ export function createPodDepartureValidator(validate:(world:unknown)=>string[]):
       return ['Invalid historical pod rescue food policy identity.'];
     // Civilians cannot acquire packed furniture through the delivered loop.
     if(departure.packed?.length)return ['Civilian pod rescue cannot export packed furniture.'];
-    base??=emptyLandscape(world.seed,world.width,world.height);
-    if(!base.tiles.length)base.tiles=Array.from({length:world.width*world.height},()=>({terrain:'grass'}));
+    if(!base){
+      base=emptyLandscape(world.seed,world.width,world.height);
+      base.tiles=Array.from({length:world.width*world.height},()=>({terrain:'grass'}));
+      // The factory describes a live map at tick zero. The archive has
+      // neither a pathfinding owner nor that map's clock or policy registry.
+      delete base.corePathBudget297;delete base.phaseCore297;delete base.deterioration;
+      delete base.drugPolicies;delete base.nextDrugPolicyId;
+    }
     const pawn={...p};delete pawn.podRescue;
     // V208 deliberately preserves frozen archives. Like visitor validation,
     // an archive may omit this later family. Materialize its neutral defaults
@@ -25,6 +33,10 @@ export function createPodDepartureValidator(validate:(world:unknown)=>string[]):
       &&!Object.hasOwn(pawn.recreation.tolerance,'television')&&!Object.hasOwn(pawn.recreation.bored,'television'))
       pawn.recreation={...pawn.recreation,tolerance:{...pawn.recreation.tolerance,television:0},bored:{...pawn.recreation.bored,television:false}};
     const view:World={...base,schemaVersion:version as World['schemaVersion'],tick:departure.tick,nextId:world.nextId,
+      ...isCorePhysicalSchema297(version)?{phaseCore297:0}:{},
+      ...version>=252?{deterioration:createDeteriorationState(world.seed,departure.tick)}:{},
+      ...version>=265?{drugPolicies:world.drugPolicies,nextDrugPolicyId:world.nextDrugPolicyId}:{},
+      apparelPolicies:world.apparelPolicies,nextApparelPolicyId:world.nextApparelPolicyId,
       // Retained assignments resolve against the real current definitions.
       // This view neither advances nor rewrites the archived original Pawn.
       ...Object.hasOwn(world,'allowedAreas')?{allowedAreas:world.allowedAreas}:{},

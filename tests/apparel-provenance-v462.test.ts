@@ -12,7 +12,8 @@ import {reconcilePawnHealth} from '../src/sim/health.ts';
 import {advanceGroupPersonalFrontier} from '../src/sim/group-driver.ts';
 import {withWorldGroup} from '../src/sim/world-map-context.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import type {MaterialPile,Pawn,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type MaterialPile,type Pawn,type World} from '../src/sim/types.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 
 /** Real small clinical fixture; garments below are prepared by the existing
  * material producer, not a claim of played tailoring or wearing commands. */
@@ -22,26 +23,29 @@ function garment(w:World,p:Pawn,item:ApparelItem,owner:MaterialPile['owner']={ty
 }
 const record=(v:unknown)=>v as Record<string,unknown>;
 
-test('only a documented284 birth has a clean proof, including the existing actual material producer',()=>{
+test('birth since 284 has a clean proof, including the actual material producer',()=>{
  expect(newApparelState('cloth-shirt').corpseWear284).toBe(false);
- for(const version of [63,90,256,279,283,285])expect(Object.hasOwn(newApparelState('cloth-shirt',undefined,version),'corpseWear284'),`version ${version}`).toBe(false);
+ for(const version of [63,90,256,279,283,SCHEMA_VERSION+1])expect(Object.hasOwn(newApparelState('cloth-shirt',undefined,version),'corpseWear284'),`version ${version}`).toBe(false);
+ for(const version of [284,285,SCHEMA_VERSION])expect(newApparelState('cloth-shirt',undefined,version).corpseWear284).toBe(false);
  const w=camp(),p=w.pawns[0]!,id=w.nextId,rng=w.rng;
  const born=garment(w,p,'cloth-shirt');expect(born.id).toBe(id);expect(born.apparel!.corpseWear284).toBe(false);expect(w.rng).toBe(rng);expect(w.nextId).toBe(id+1);
  // Prepared historical World version, never a serializer writing an old save.
- const old=structuredClone(w);Object.defineProperty(old,'schemaVersion',{value:283,enumerable:true,writable:true,configurable:true});old.piles=[];
+ const old:World=JSON.parse(asOldSchema(JSON.stringify(w),283));old.piles=[];
  const oldBorn=garment(old,old.pawns[0]!,'cloth-shirt');expect(Object.hasOwn(oldBorn.apparel!,'corpseWear284')).toBe(false);
 });
 
 test('the field guard rejects old/future, own undefined, accessors, inherited and nonenumerable proofs without reading a getter',()=>{
  const w=camp(),piece=garment(w,w.pawns[0]!,'cloth-shirt'),apparel=piece.apparel!;
- expect(validApparelProvenance284(apparel,284)).toBe(true);expect(validApparelShape(record(piece),284)).toBe(true);
- for(const version of [283,285]){expect(validApparelProvenance284(apparel,version)).toBe(false);expect(validApparelShape(record(piece),version)).toBe(false);}
+ for(const version of [284,285,SCHEMA_VERSION]){expect(validApparelProvenance284(apparel,version)).toBe(true);expect(validApparelShape(record(piece),version)).toBe(true);}
+ for(const version of [283,SCHEMA_VERSION+1]){expect(validApparelProvenance284(apparel,version)).toBe(false);expect(validApparelShape(record(piece),version)).toBe(false);}
  for(const value of [undefined,null,0,'false']){const a={...apparel,corpseWear284:value};expect(validApparelProvenance284(a,284)).toBe(false);expect(validApparelShape({...record(piece),apparel:a},284)).toBe(false);}
  let reads=0;const accessor={...apparel};Object.defineProperty(accessor,'corpseWear284',{enumerable:true,get(){reads++;return false;}});
  expect(validApparelProvenance284(accessor,284)).toBe(false);expect(validApparelShape({...record(piece),apparel:accessor},284)).toBe(false);expect(reads).toBe(0);
  const hidden={...apparel};Object.defineProperty(hidden,'corpseWear284',{value:false,enumerable:false});expect(validApparelProvenance284(hidden,284)).toBe(false);
  const inherited=Object.assign(Object.create({corpseWear284:false}),{quality:'normal',hitPoints:100,material:'cloth'});expect(validApparelProvenance284(inherited,284)).toBe(false);
- const unknown={...apparel};delete unknown.corpseWear284;expect(validApparelProvenance284(unknown,284)).toBe(true);expect(validApparelProvenance284(unknown,283)).toBe(true);expect(validApparelProvenance284(unknown,285)).toBe(false);
+ const unknown={...apparel};delete unknown.corpseWear284;
+ for(const version of [283,284,285,SCHEMA_VERSION])expect(validApparelProvenance284(unknown,version)).toBe(true);
+ expect(validApparelProvenance284(unknown,SCHEMA_VERSION+1)).toBe(false);
 });
 
 test('historical RAW and projection fences refuse future provenance before migration without mutating the actual World',()=>{
@@ -52,7 +56,8 @@ test('historical RAW and projection fences refuse future provenance before migra
   expect(validApparelProvenanceHistoricalTransport284(bad,283)).toBe(false);
   expect(validApparelProvenanceHistoricalTransport284({world:w,piles:bad.piles},283)).toBe(false);
  }
- expect(validApparelProvenanceHistoricalTransport284(w,285)).toBe(false);expect(validApparelProvenanceHistoricalTransport284(w,284)).toBe(true);
+ expect(validApparelProvenanceHistoricalTransport284(w,SCHEMA_VERSION+1)).toBe(false);
+ for(const version of [284,285,SCHEMA_VERSION])expect(validApparelProvenanceHistoricalTransport284(w,version)).toBe(true);
  expect(JSON.stringify(w)).toBe(before);expect(w.rng).toBe(rng);expect(Object.hasOwn(piece.apparel!,'corpseWear284')).toBe(false);
 });
 
@@ -86,13 +91,14 @@ test('unknown, clean and corpse-worn physical items retain their distinct states
  expect(JSON.stringify(w)).toBe(before);expect(w.rng).toBe(rng);
 });
 
-test('reward-holder apparel is admitted only by the284 shape, independently of real custody authority',()=>{
+test('reward-holder apparel is admitted from 284 by its shape, independently of real custody authority',()=>{
  const w=camp(),piece=garment(w,w.pawns[0]!,'cloth-shirt'),held={...piece,owner:{type:'trade-request284',requestId:1,optionId:1}};
- expect(validApparelShape(record(held),284)).toBe(true);expect(validApparelShape(record(held),283)).toBe(false);expect(validApparelShape(record(held),285)).toBe(false);
+ for(const version of [284,285,SCHEMA_VERSION])expect(validApparelShape(record(held),version)).toBe(true);
+ for(const version of [283,SCHEMA_VERSION+1])expect(validApparelShape(record(held),version)).toBe(false);
  // This shape test does not install a fake quest holder or assert owner validity.
 });
 
-test.each(['flak-vest','flak-helmet','recon-helmet'] as const)('%s has current284 RAW inventory custody without opening historical283 or future285',item=>{
+test.each(['flak-vest','flak-helmet','recon-helmet'] as const)('%s has RAW inventory custody from 284 with closed old and future versions',item=>{
  const w=camp(),piece=garment(w,w.pawns[0]!,item,{type:'inventory',pawnId:w.pawns[0]!.id});
  expect(validApparelShape(record(piece),284)).toBe(true);
  expect(validatePileRecordShape(record(piece),w,284)).toEqual([]);
@@ -102,7 +108,8 @@ test.each(['flak-vest','flak-helmet','recon-helmet'] as const)('%s has current28
  // independently of the historical future-field fence.
  const historical={...raw,apparel:{...piece.apparel!}};delete historical.apparel.corpseWear284;
  expect(validApparelShape(historical,283)).toBe(false);expect(validatePileRecordShape(historical,w,283)).toContain('Invalid apparel state for schema.');
- expect(validApparelShape(raw,285)).toBe(false);expect(validApparelShape(historical,285)).toBe(false);
+ for(const version of [285,SCHEMA_VERSION]){expect(validApparelShape(raw,version)).toBe(true);expect(validApparelShape(historical,version)).toBe(true);}
+ expect(validApparelShape(raw,SCHEMA_VERSION+1)).toBe(false);expect(validApparelShape(historical,SCHEMA_VERSION+1)).toBe(false);
  const ground={...historical,owner:{type:'ground',x:w.pawns[0]!.x,z:w.pawns[0]!.z}};
  expect(validApparelShape(ground,283)).toBe(true);
 });

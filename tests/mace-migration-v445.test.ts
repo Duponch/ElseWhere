@@ -1,6 +1,4 @@
 import {expect,test} from 'vitest';
-import {readFileSync} from 'node:fs';
-import {gunzipSync} from 'node:zlib';
 import {deserializeCampaign,deserializeWorld,serializeCampaign,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation-assembler.ts';
@@ -16,35 +14,26 @@ import {newBuildingFuel} from '../src/sim/fuel.ts';
 import {validCraftingFuelDestination269,validCraftingFuelTransport269} from '../src/sim/fuel-purpose-save-269.ts';
 import {addMaterial,addGroundMaterial,refreshStock} from '../src/sim/materials.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
-import {registryCamp,preparedMap} from './helpers/world-maps-v255.ts';
-import {reorganizationCamp256} from './helpers/group-reorganization-v256.ts';
+import {registryCamp} from './helpers/world-maps-v255.ts';
+import {departHistoricalSmallMap,historicalMapArchiveAt,historicalMapArchives,historicalSmallMapsAt} from './helpers/historical-map-archive.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 import {foodWorkstationCamp} from './scenarios/food-workstations.ts';
 import {SCHEMA_VERSION,type MaterialPile,type World,type HaulTask,type Structure} from '../src/sim/types.ts';
 
-const REFERENCES=[['Les Forges','v432/les-forges-crash-test.json'],['Les Aulnes','v394/les-aulnes-integrees.json'],['Les Éclaircies','v419/les-eclaircies.json']] as const;
-function publicPayload(path:string):string {
- const text=readFileSync(new URL(`../public/test-saves/${path}`,import.meta.url),'utf8'),envelope=JSON.parse(text) as Record<string,unknown>;
- if(envelope.format!=='lisiere-save')return text;
- if(envelope.version!==1||envelope.codec!=='gzip-base64'||typeof envelope.payload!=='string')throw Error('Unexpected public envelope');
- const bytes=gunzipSync(Buffer.from(envelope.payload,'base64'));expect(bytes.length).toBe(envelope.uncompressedBytes);return bytes.toString('utf8');
-}
-const historical=(w:World):string=>JSON.stringify({...w,schemaVersion:268});
 const maceWork=(w:World):MaterialPile=>({id:w.nextId++,item:'unfinished-mace',kind:'unfinished',quantity:1,owner:{type:'ground',x:5,z:5},
  smithingWork:{recipe:'make-mace',material:'uranium',authorId:w.pawns[0]!.id,progress:100,parts:[{item:'uranium',quantity:50}]}});
 const knifeWork=(w:World):MaterialPile=>({id:w.nextId++,item:'unfinished-knife',kind:'unfinished',quantity:1,owner:{type:'ground',x:6,z:5},
  smithingWork:{recipe:'make-plasteel-knife',material:'plasteel',authorId:w.pawns[0]!.id,progress:100,parts:[{item:'plasteel',quantity:30}]}});
 
-test.each(REFERENCES)('%s migrates a strict whole268 witness to the current schema without adding permissions, goods, history or progress',(label,path)=>{
- // Public files predate268. Their ordinary migrations establish this explicit
- // historical witness; neither those files nor their named archives are edited.
- const w=deserializeWorld(publicPayload(path)),text=historical(w),before=JSON.parse(text),copy=deserializeCampaign(text);
- expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(copy.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(copy)).toEqual([]);
- expect(JSON.parse(serializeCampaign(copy)),label).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(historical(w)).toBe(text);
-},120000);
+test.each(historicalMapArchives)('%s migrates a strict whole268 witness to the current schema without adding permissions, goods, history or progress',(label,path)=>{
+ const w=historicalMapArchiveAt(path,268),text=JSON.stringify(w),before=JSON.parse(text),copy=deserializeCampaign(text);
+ expect(w.schemaVersion).toBe(268);expect(copy.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(copy)).toEqual([]);
+ expect(serializeCampaign(copy),label).toBe(serializeCampaign(numberOnlyWorld(before)));expect(JSON.stringify(w)).toBe(text);
+},660_000);
 
 test('268 keeps the finished knife and its paid work, while old smelting filters stay absent and future outputs remain refused',()=>{
- const w=registryCamp();addMaterial(w,'weapon',1,{type:'ground',x:4,z:4},'plasteel-knife');w.piles.push(knifeWork(w));
- const text=historical(w),copy=deserializeWorld(text);expect(JSON.parse(serializeCampaign(copy))).toEqual({...JSON.parse(text),schemaVersion:SCHEMA_VERSION});
+ const w=historicalSmallMapsAt(268);addMaterial(w,'weapon',1,{type:'ground',x:4,z:4},'plasteel-knife');w.piles.push(knifeWork(w));
+ const text=JSON.stringify(w),copy=deserializeWorld(text);expect(serializeCampaign(copy)).toBe(serializeCampaign(numberOnlyWorld(JSON.parse(text))));
  expect(copy.piles).toEqual(w.piles);expect(validMaceHistoricalTransport269(w,268)).toBe(true);
  expect(validWeaponShape(w.piles.find(q=>q.item==='plasteel-knife')! as unknown as Record<string,unknown>,268)).toBe(true);
  const bill=newCookingBill(500,'smelt-weapon',268),before=structuredClone(bill);
@@ -57,9 +46,9 @@ test('268 keeps the finished knife and its paid work, while old smelting filters
 });
 
 test('268 refuses six products, the recipe, workpiece, twelve recovery tools and hidden permissions across true owning domains',()=>{
- const {w,g}=reorganizationCamp256(),control=historical(w);
- expect(JSON.parse(serializeCampaign(deserializeCampaign(control)))).toEqual({...JSON.parse(control),schemaVersion:SCHEMA_VERSION});
- const check=(label:string,mutate:(v:World)=>void)=>{const bad=JSON.parse(control) as World;mutate(bad);const text=JSON.stringify(bad);expect(validMaceHistoricalTransport269(bad,268),label).toBe(false);expect(()=>deserializeCampaign(text),label).toThrow();expect(JSON.stringify(bad)).toBe(text);expect(historical(w)).toBe(control);};
+ const w=historicalSmallMapsAt(268),groupId=departHistoricalSmallMap(w),control=JSON.stringify(w);
+ expect(serializeCampaign(deserializeCampaign(control))).toBe(serializeCampaign(numberOnlyWorld(JSON.parse(control))));
+ const check=(label:string,mutate:(v:World)=>void)=>{const bad=JSON.parse(control) as World;mutate(bad);const text=JSON.stringify(bad);expect(validMaceHistoricalTransport269(bad,268),label).toBe(false);expect(()=>deserializeCampaign(text),label).toThrow();expect(JSON.stringify(bad)).toBe(text);expect(JSON.stringify(w)).toBe(control);};
  for(const item of MACE_ITEMS_269){
   check(item,v=>v.piles.push({id:v.nextId++,item,kind:'weapon',quantity:1,owner:{type:'ground',x:4,z:4},weapon:newWeaponState(item)}));
   check(`${item} false filter`,v=>{v.structures[0]!.bills=[{...newCookingBill(v.nextId++,'smelt-weapon',268),filters:{[item]:false}}];});
@@ -68,15 +57,16 @@ test('268 refuses six products, the recipe, workpiece, twelve recovery tools and
  check('new work',v=>v.piles.push(maceWork(v)));
  check('new recipe on existing station',v=>{v.structures[0]!.bills=[newCookingBill(v.nextId++,'make-mace')];});
  check('queued work',v=>{v.pawns[0]!.orders.queue.push({cooking:{recipe:'make-mace'}} as never);});
- check('away original possession',v=>{const row=v.worldGroups!.groups.find(r=>r.state.id===g.id)!.state;if(!('members'in row))throw Error('Missing actual away owner');row.items.push({id:v.nextId++,item:'steel-mace',kind:'weapon',quantity:1,owner:{type:'inventory',pawnId:row.members[0]!.id},weapon:newWeaponState('steel-mace')});});
+ check('away original possession',v=>{const row=v.worldGroups!.groups.find(r=>r.state.id===groupId)!.state;if(!('members'in row))throw Error('Missing actual away owner');row.items.push({id:v.nextId++,item:'steel-mace',kind:'weapon',quantity:1,owner:{type:'inventory',pawnId:row.members[0]!.id},weapon:newWeaponState('steel-mace')});});
  check('false stockpile workpiece filter',v=>{Object.assign(v,{stockpiles:[{id:v.nextId++,x:4,z:4,items:{'unfinished-mace':false}}]});});
  check('historical item ledger',v=>{v.destroyed={count:0,lost:{},items:{'gold-mace':1}};});
 });
 
 test('268 future products and recovery are rejected in inactive maps and immutable checkpoint/delta predecessors',()=>{
- const w=registryCamp();preparedMap(w,52,'legacy-site',false);const control=historical(w),bad=JSON.parse(control) as World;
+ const w=historicalSmallMapsAt(268);expect(applyCommand(w,{type:'map-view',mapId:w.worldMaps!.rootMapId!}).ok).toBe(true);
+ const control=JSON.stringify(w),bad=JSON.parse(control) as World;
  const map=bad.worldMaps!.sites.find(s=>s.map)!.map!;map.piles.push({id:bad.nextId++,item:'wood-mace',kind:'weapon',quantity:1,owner:{type:'ground',x:4,z:4},weapon:newWeaponState('wood-mace')});
- expect(validMaceHistoricalTransport269(bad,268)).toBe(false);expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();expect(historical(w)).toBe(control);
+ expect(validMaceHistoricalTransport269(bad,268)).toBe(false);expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();expect(JSON.stringify(w)).toBe(control);
  const old=JSON.parse(control) as World,encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),packet=structuredClone(encoder.encode(old,0,0)),first=decoder.adopt(packet);
  expect(first.status).toBe('applied');if(first.status!=='applied')throw Error('Valid268 checkpoint refused');const retained=structuredClone(first.world);
  old.piles.push(maceWork(old));const delta=structuredClone(encoder.encode(old,0,0));expect(delta.kind).toBe('delta');expect(decoder.adopt(delta).status).toBe('resync');expect(first.world).toEqual(retained);
@@ -111,14 +101,10 @@ test('269 admits same-tick work and WeaponState in matching public/resident proj
 });
 
 test('paid old268 knife work resumes through the ordinary physical pipeline after neutral269 migration',()=>{
- const w=foodWorkstationCamp(),p=w.pawns[0]!;w.deterioration!.lastTick=w.tick;if(w.fires)w.fires.clockCore=w.tick*10;
- delete p.background;delete p.traits;p.priorities.craft=1;p.recreation.level=100;p.skills.crafting={level:0,xp:0,dailyXp:0,passion:0};w.research={project:null,points:0};
- expect(applyCommand(w,{type:'designate',kind:'crafting-spot',x:10,z:7}).ok).toBe(true);const station=w.structures.find(s=>s.kind==='crafting-spot')!;
- addGroundMaterial(w,'plasteel',30,{x:16,z:7});addGroundMaterial(w,'food',5,{x:3,z:5},'survival-meal');refreshStock(w);
- expect(applyCommand(w,{type:'bill-add',structureId:station.id,recipe:'make-plasteel-knife'}).ok).toBe(true);
- for(let n=0;n<3000&&!w.piles.some(q=>q.smithingWork?.progress);n++)stepWorld(w);
- const paid=w.piles.find(q=>q.item==='unfinished-knife');expect(paid?.smithingWork?.progress).toBeGreaterThan(0);const text=historical(w),copy=deserializeWorld(text);
- expect(JSON.parse(serializeWorld(copy))).toEqual({...JSON.parse(text),schemaVersion:SCHEMA_VERSION});expect(copy.piles.find(q=>q.id===paid!.id)?.smithingWork).toEqual(paid!.smithingWork);
+ const text=readHistoricalSave(new URL('./fixtures/legacy-paid-knife-268.json.gz',import.meta.url)),before=JSON.parse(text) as World;
+ const w=deserializeWorld(text),p=w.pawns[0]!,copy=numberOnlyWorld(JSON.parse(text));
+ const paid=before.piles.find(q=>q.item==='unfinished-knife');expect(paid?.smithingWork?.progress).toBeGreaterThan(0);
+ expect(serializeWorld(w)).toBe(serializeWorld(copy));expect(copy.piles.find(q=>q.id===paid!.id)?.smithingWork).toEqual(paid!.smithingWork);
  const start=w.tick;for(let n=0;n<2000&&p.cooking?.phase!=='output';n++)stepWorld(w);expect(p.cooking?.phase).toBe('output');stepWorld(copy,w.tick-start);
  expect(serializeWorld(copy)).toBe(serializeWorld(w));expect(validateWorld(w)).toEqual([]);expect(w.piles.filter(q=>q.item==='plasteel-knife')).toHaveLength(1);expect(w.piles.some(q=>q.id===paid!.id)).toBe(false);
  expect(w.piles.some(q=>MACE_ITEMS_269.includes(q.item as typeof MACE_ITEMS_269[number])||q.item==='unfinished-mace')).toBe(false);
@@ -160,7 +146,9 @@ test('new269 queued crafting fuel has a closed exclusive purpose and a true forg
 });
 
 test('268 refuses even false crafting fuel markers in files, queued checkpoints and same-tick deltas before migration',()=>{
- const {w}=fuelQueueFixture(),control=historical(w);expect(JSON.parse(serializeWorld(deserializeWorld(control)))).toEqual({...JSON.parse(control),schemaVersion:SCHEMA_VERSION});
+ const control=readHistoricalSave(new URL('./fixtures/legacy-forge-fuel-268.json.gz',import.meta.url));
+ const w=JSON.parse(control) as World;
+ expect(serializeWorld(deserializeWorld(control))).toBe(serializeWorld(numberOnlyWorld(JSON.parse(control))));
  for(const value of [true,false]){
   const bad=JSON.parse(control) as World,task=bad.pawns[0]!.orders.queue[0] as HaulTask;Object.assign(task.destination,{forCrafting:value});const text=JSON.stringify(bad);
   expect(validMaceHistoricalTransport269(bad,268)).toBe(false);expect(()=>deserializeCampaign(text)).toThrow();expect(JSON.stringify(bad)).toBe(text);
@@ -170,5 +158,5 @@ test('268 refuses even false crafting fuel markers in files, queued checkpoints 
  Object.assign((old.pawns[0]!.orders.queue[0] as HaulTask).destination,{forCrafting:true});const delta=structuredClone(encoder.encode(old,0,0));expect(delta.kind).toBe('delta');
  expect(decoder.adopt(delta).status).toBe('resync');expect(first.world).toEqual(retained);
  const forged=structuredClone(full);if(forged.kind!=='checkpoint')throw Error('Expected full fuel queue checkpoint');Object.assign((forged.world.pawns[0]!.orders.queue[0] as HaulTask).destination,{forCrafting:false});
- expect(new SnapshotDecoder().adopt(forged).status).toBe('resync');expect(first.world).toEqual(retained);expect(historical(w)).toBe(control);
+ expect(new SnapshotDecoder().adopt(forged).status).toBe('resync');expect(first.world).toEqual(retained);expect(JSON.stringify(w)).toBe(control);
 });

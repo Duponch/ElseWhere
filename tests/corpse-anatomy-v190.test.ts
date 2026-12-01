@@ -1,25 +1,24 @@
 import { expect,test } from 'vitest';
-import { animalCombatCamp } from './scenarios/animal-combat';
+import { deserializeWorld } from '../src/sim/index';
+import { readHistoricalSave } from './scenarios/old-schema';
+import { createAnimalMedicalRecord256 } from '../src/sim/animal-clinical-age-v256';
 import { ANIMAL_SPECIES_IDS,type AnimalSpeciesId } from '../src/sim/animal-species';
 import { adultAgeTicks,bodySizeAtAge } from '../src/sim/animal-life';
 import { animalBodyModel } from '../src/sim/body-model';
-import { createMedicalRecord } from '../src/sim/injury-state';
-import { BLOOD_UNIT } from '../src/sim/injury-rules';
-import { advanceCorpses,corpseFresh,corpseYield,type CorpseState } from '../src/sim/corpses';
+import { corpseFresh,corpseYield,type CorpseState } from '../src/sim/corpses';
 import { corpsePartAbsent,corpseCoverage,corpsePartNutrition,selectCorpsePart,projectCorpseConsumption,validCorpseConsumption } from '../src/sim/corpse-anatomy';
 import { validateCorpses,validCorpseShape } from '../src/sim/corpse-save';
-import { reconcileAnimalHealth } from '../src/sim/wildlife-health';
-import type { MaterialPile } from '../src/sim/types';
+import { SCHEMA_VERSION,type MaterialPile,type World } from '../src/sim/types';
 
-/** Start with the real death-to-pile transition. Anatomical tests below project
- * an internal transaction; they do not claim a remote ingestion or nutrition. */
+// The schema-178 engine (c4d69e5a) materialized the hare's body from a
+// declared fatal blood loss in animalCombatCamp and validated the save.
+const historicalBody=new URL('./fixtures/legacy-corpse-anatomy-178.json.gz',import.meta.url);
+
 function fixture(){
-  const world=animalCombatCamp();world.piles=[];
-  const animal=world.wildlife!.animals[0]!;
-  animal.health={...createMedicalRecord(world.tick),body:animal.species,bloodLoss:BLOOD_UNIT,death:{tick:world.tick,cause:'blood-loss'}};
-  reconcileAnimalHealth(world,animal);advanceCorpses(world);
-  const pile=world.piles.find(p=>p.id===animal.id)!;
-  expect(pile.corpse).toBeDefined();expect(validateCorpses(world,178)).toEqual([]);
+  const world=JSON.parse(readHistoricalSave(historicalBody)) as World;
+  expect(Number(world.schemaVersion)).toBe(178);
+  const pile=world.piles.find(p=>p.item==='hare-corpse')!;
+  expect(pile.corpse?.health.death).toEqual({cause:'blood-loss',tick:world.tick});expect(validateCorpses(world,178)).toEqual([]);
   return {world,pile,body:pile.corpse!};
 }
 const curve=(raw:number)=>raw<=5?raw*14/5:raw<=40?14+(raw-5)*26/35:raw;
@@ -38,12 +37,11 @@ test('natural subtree nutrition counts descendants once, preserves historical yi
   expect(corpsePartAbsent(body,'left-front-leg')).toBe(false);
   expect(corpsePartNutrition(body,'left-front-paw')).toBe(0);
   expect(corpseCoverage(body)).toBeCloseTo(1-.07*.15,12);
-  for(const species of ANIMAL_SPECIES_IDS){
-    const c:CorpseState={...history,species,ageTicks:adultAgeTicks(species),health:{...history.health,body:species}};
-    for(const age of [0,adultAgeTicks(species)]){
-      c.ageTicks=age;
-      expect(corpsePartNutrition(c,'torso')).toBeCloseTo(5.2*bodySizeAtAge(species,age),12);
-    }
+  for(const species of ANIMAL_SPECIES_IDS)for(const ageTicks of [0,adultAgeTicks(species)]){
+    const health=createAnimalMedicalRecord256({tick:history.health.tick,schemaVersion:SCHEMA_VERSION},{species,ageTicks});
+    health.bloodLoss=history.health.bloodLoss;health.death=history.health.death;
+    const c:CorpseState={...history,species,ageTicks,health};
+    expect(corpsePartNutrition(c,'torso'),`${species} aged ${ageTicks}`).toBeCloseTo(5.2*bodySizeAtAge(species,ageTicks),12);
   }
   const legacy={...history} as CorpseState;delete (legacy as {ageTicks?:number}).ageTicks;
   expect(corpsePartNutrition(legacy,'torso')).toBeCloseTo(1.04,12);
@@ -112,6 +110,8 @@ test('future butchery ignores wounds in consumed subtrees while preserving other
 
 test('consumption saves validate canonical external roots and dates strictly, with historical absence retained',()=>{
   const {world,pile,body}=fixture(),tick=world.tick;
+  const migrated=deserializeWorld(readHistoricalSave(historicalBody)).piles.find(p=>p.id===pile.id);
+  expect(migrated?.corpse).toEqual(body);
   expect(shape(pile,177)).toBe(true);
   const legacy=structuredClone(pile);delete (legacy.corpse as {ageTicks?:number}).ageTicks;
   expect(shape(legacy,79)).toBe(true);

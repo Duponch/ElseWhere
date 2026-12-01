@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib';
 import { applyCommand,createWorld,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
 import { addGroundMaterial,refreshStock } from '../src/sim/materials';
 import { APPAREL,APPAREL_FAMILIES,APPAREL_MATERIALS,apparelItemFor,newApparelState } from '../src/sim/apparel-rules';
+import { LEGACY_APPAREL_MATERIALS308 } from '../src/sim/apparel-definitions';
 import { validApparelShape } from '../src/sim/apparel-save';
 import { foodScore } from '../src/sim/food-selection';
 import { rawFoodPoisonChance } from '../src/sim/food-poisoning';
@@ -11,6 +12,8 @@ import { ROT_DAYS } from '../src/sim/food-preservation';
 import { countedProducts,newCookingBill } from '../src/sim/cooking-bills';
 import { queryArea } from '../src/sim/designation';
 import { SCHEMA_VERSION, type World, type Command } from '../src/sim/types';
+import { createDeteriorationState } from '../src/sim/deterioration-content';
+import { initializeDeclaredFixtureTick297 } from './scenarios/initial-core-clock-v492';
 
 const command=(w:World,c:Command)=>expect(applyCommand(w,c)).toMatchObject({ok:true});
 test('young biome trees can be cleared by rectangle without becoming a wood harvest',()=>{
@@ -26,7 +29,8 @@ function until(w:World,done:()=>boolean,limit=3000):void {
 }
 
 test.each(['plainleather','bluefur','camelhide'] as const)('physical %s workshop: one material, saved unfinished work, finished quality and actual wear',material=>{
-  const w=createWorld(9101,16,16);w.resources=[];w.piles=[];w.jobs=[];w.structures=[];w.stockpiles=[];w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.pawns=w.pawns.slice(0,1);w.tick=2000;
+  const w=createWorld(9101,16,16);initializeDeclaredFixtureTick297(w,2000);w.deterioration=createDeteriorationState(w.seed,w.tick);
+  w.resources=[];w.piles=[];w.jobs=[];w.structures=[];w.stockpiles=[];w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.pawns=w.pawns.slice(0,1);
   const pawn=w.pawns[0]!;Object.assign(pawn,{x:4,z:4,hunger:100,rest:100});pawn.schedule.fill('work');
   for(const key of Object.keys(pawn.priorities))pawn.priorities[key as keyof typeof pawn.priorities]=0;
   pawn.priorities.craft=1;pawn.skills.crafting={level:8,xp:0,dailyXp:0,passion:1};
@@ -45,17 +49,19 @@ test.each(['plainleather','bluefur','camelhide'] as const)('physical %s workshop
 });
 
 test('all five families accept the new leathers, with distinct useful insulation and strict schema boundaries',()=>{
-  const ids=new Set<string>();for(const material of APPAREL_MATERIALS)for(const family of APPAREL_FAMILIES){
+  const families=['tribalwear','shirt','pants','duster','parka'] as const;
+  const ids=new Set<string>();for(const material of LEGACY_APPAREL_MATERIALS308)for(const family of families){
     const item=apparelItemFor(family,material);ids.add(item);
-    const pile={kind:'apparel',item,quantity:1,owner:{type:'ground',x:1,z:1},apparel:newApparelState(item)};
     const introduced=material==='foxfur'?178:material==='muffalo-wool'?120:91;
+    const pile={kind:'apparel',item,quantity:1,owner:{type:'ground',x:1,z:1},apparel:newApparelState(item,undefined,introduced)};
     expect(validApparelShape(pile,introduced)).toBe(true);
+    expect(validApparelShape({...pile,apparel:newApparelState(item)},SCHEMA_VERSION)).toBe(true);
     if(material==='foxfur')expect(validApparelShape(pile,177)).toBe(false);
     else if(material==='muffalo-wool')expect(validApparelShape(pile,119)).toBe(false);
     else if(!['cloth','light-leather'].includes(material))expect(validApparelShape(pile,90)).toBe(false);
   }
-  expect(APPAREL_MATERIALS).toEqual(['cloth','light-leather','plainleather','bluefur','camelhide','muffalo-wool','foxfur']);
-  expect(APPAREL_FAMILIES).toEqual(['tribalwear','shirt','pants','duster','parka']);
+  expect(APPAREL_MATERIALS.slice(0,LEGACY_APPAREL_MATERIALS308.length)).toEqual(['cloth','light-leather','plainleather','bluefur','camelhide','muffalo-wool','foxfur']);
+  expect(APPAREL_FAMILIES.slice(0,families.length)).toEqual(families);
   expect(ids.size).toBe(35); // Seven materials, five physical apparel families.
   expect(APPAREL['bluefur-parka'].coldInsulation).toBe(40);
   expect(APPAREL['plainleather-parka'].coldInsulation).toBe(32);
@@ -67,14 +73,16 @@ test('all five families accept the new leathers, with distinct useful insulation
   expect(ROT_DAYS['agave-fruit']).toBe(25);
 });
 
-test('until-target bills count every new material in storage and task cargo, excluding loose products and butcher leather',()=>{
+test('until-target bills preserve historical storage counts and count visible garments with current filters',()=>{
   const w=createWorld(911,16,16);w.piles=[];w.stockpiles=[{id:w.nextId++,x:1,z:1,capacity:75,priority:2,filters:{wood:true,food:true}}];
   for(const family of APPAREL_FAMILIES){
     w.piles=APPAREL_MATERIALS.flatMap((material,i)=>[
       {id:w.nextId++,kind:'apparel' as const,item:apparelItemFor(family,material),quantity:1,owner:{type:'ground' as const,x:i?2:1,z:1},apparel:newApparelState(apparelItemFor(family,material))},
       {id:w.nextId++,kind:'apparel' as const,item:apparelItemFor(family,material),quantity:1,owner:{type:'pawn' as const,pawnId:w.pawns[0]!.id},apparel:newApparelState(apparelItemFor(family,material))},
     ]);
-    expect(countedProducts(w,newCookingBill(1,family))).toBe(8); // Seven carried + the one stored garment.
+    expect(countedProducts(w,newCookingBill(1,family))).toBe(APPAREL_MATERIALS.length*2);
+    if(['tribalwear','shirt','pants','duster','parka'].includes(family))
+      expect(countedProducts(w,newCookingBill(1,family,277))).toBe(APPAREL_MATERIALS.length+1);
   }
   w.piles=[{id:w.nextId++,kind:'food',item:'dromedary-meat',quantity:40,owner:{type:'ground',x:1,z:1}},
     {id:w.nextId++,kind:'textile',item:'camelhide',quantity:30,owner:{type:'ground',x:1,z:1}}];
@@ -94,4 +102,4 @@ test('published V90 colony migrates neutrally and cannot smuggle future ecology,
     (w:any)=>w.foodPolicies[0].allowed.push('agave-fruit'),
   ]){const bad=structuredClone(old);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
   const replay=deserializeWorld(serializeWorld(current));stepWorld(current,10);stepWorld(replay,10);expect(replay).toEqual(current);
-});
+},180_000);

@@ -1,10 +1,12 @@
 import {expect,test} from 'vitest';
 import {medicalCamp,controlledInjury} from './scenarios/health';
 import {careCamp} from './scenarios/care';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 import {rescueCamp} from './scenarios/rescue';
 import {fixtureBuilding} from './scenarios/deconstruction';
 import {initialRecreation} from '../src/sim/recreation-rules';
 import {urgentTreatment} from '../src/sim/care-rules';
+import {bedInteractionCells336} from '../src/sim/care-access';
 import {canStandAt} from '../src/sim/furniture-travel';
 import {serviceCell} from '../src/sim/service-reservations';
 import {applyCommand,stepWorld} from '../src/sim/engine';
@@ -12,6 +14,7 @@ import {reconcilePawnHealth} from '../src/sim/health';
 import {BLOOD_UNIT} from '../src/sim/injury-rules';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import {SCHEMA_VERSION,type World,type Command} from '../src/sim/types';
 
 // Prepared feature cases; neither these worlds nor their outcomes certify V342 recovery.
@@ -75,7 +78,8 @@ test.each(refusals)('V343 refuses $name atomically with an explicit reason',({ch
 // domain stays strict; validate its literal before neutral migration, and
 // compare raw records because serializeWorld only exports the current schema.
 test.each(['outlanders','outlaws'] as const)('V343 historical236 still refuses unadmitted %s atomically',faction=>{
-  const w=field();w.schemaVersion=236 as World['schemaVersion'];w.pawns[1]!.faction=faction;
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-drafted-patient-236.json.gz',import.meta.url));
+  const w=JSON.parse(raw) as World;expect(w.schemaVersion).toBe(236);w.pawns[1]!.faction=faction;
   const before=JSON.stringify(w);expect(validateWorld(deserializeWorld(before))).toEqual([]);
   const result=applyCommand(w,command(w));expect(result.ok).toBe(false);
   if(!result.ok)expect(result.reason?.length??0).toBeGreaterThan(0);expect(JSON.stringify(w)).toBe(before);
@@ -106,7 +110,8 @@ test.each(interruptions)('V343 %s interrupts elapsed treatment without quality o
   if(cause==='move')applyCommand(w,{type:'draft-move',pawnIds:[d.id],target:{x:4,z:9},queue:false});
   if(cause==='clear')applyCommand(w,{type:'clear-orders',pawnId:d.id});
   if(cause==='None care')applyCommand(w,{type:'medical-policy',pawnId:p.id,enabled:false});
-  stepWorld(w);expect(d.tend).toBeUndefined();expect(d.skills.medicine.xp).toBe(0);expect(w.rng).toBe(rng);expect(p.health!.injuries.every(i=>i.tended===undefined)).toBe(true);
+  expect(w.rng).toBe(rng);
+  stepWorld(w);expect(d.tend).toBeUndefined();expect(d.skills.medicine.xp).toBe(0);expect(p.health!.injuries.every(i=>i.tended===undefined)).toBe(true);
   expect(p.health!.missing).toEqual(missing);valid(w);replay(w,2);
 });
 
@@ -144,9 +149,10 @@ test.each(malformed)('V343 save rejects $name before accepting any repaired stat
 test('V343 approach/work retain every service value at the current schema; schema232 migration is neutral',()=>{
   expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(233);const w=field();accept(w);replay(w,1);until(w,()=>w.pawns[0]!.tend?.phase==='tend');replay(w,2);
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),result=decoder.adopt(structuredClone(encoder.encode(w,0,1,true)));
-  expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
-  const old=careCamp();until(old,()=>old.pawns[0]!.tend?.phase==='tend');old.schemaVersion=232 as World['schemaVersion'];
-  expect(deserializeWorld(JSON.stringify(old))).toEqual({...old,schemaVersion:SCHEMA_VERSION});
+  expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-tend-232.json.gz',import.meta.url)),old=JSON.parse(legacy);
+  expect(old.schemaVersion).toBe(232);expect(old.pawns[0].tend.phase).toBe('tend');
+  expect(deserializeWorld(legacy)).toEqual(numberOnlyWorld(old));
 });
 test.each(['absent draft owner','duplicate claim','medicine mandate'] as const)('V343 Decoder refuses %s atomically and retries the same valid revision',cause=>{
   const w=field(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
@@ -157,7 +163,7 @@ test.each(['absent draft owner','duplicate claim','medicine mandate'] as const)(
   if(cause==='medicine mandate')raw(transport.pawns[0]!.tend!).useMedicine=true;
   if(cause==='duplicate claim'){const b=transport.pawns[2]!,d=transport.pawns[0]!;b.draft=structuredClone(d.draft);b.tend=structuredClone(d.tend);b.orders.active='tend';b.state='moving';}
   expect(decoder.adopt(bad).status).toBe('resync');expect(first.world).toEqual(frozen);
-  const retry=decoder.adopt(good);expect(retry.status).toBe('applied');if(retry.status==='applied')expect(retry.world).toEqual(w);
+  const retry=decoder.adopt(good);expect(retry.status).toBe('applied');if(retry.status==='applied')expect(retry.world).toEqual(campaignPresentation(w));
 });
 /** A valid save boundary after urgency appears, before the leisure processor
  * releases its still-owned bedside cell. Never erase the visit to grant care. */
@@ -169,9 +175,10 @@ function urgentVisit(blockOthers=false){
   const occupied={x:patient!.x-1,z:patient!.z};Object.assign(visitor!,{x:occupied.x,z:occupied.z,state:'recreating',path:[],motion:null,moveCooldown:0});
   visitor!.schedule.fill('recreation');visitor!.recreation=initialRecreation(10);
   visitor!.recreation.task={activity:'visit-sick',target:occupied,buildingId:null,patientId:patient!.id,phase:'active',elapsed:1};
-  if(blockOthers)for(const [dx,dz]of[[1,0],[0,1],[0,-1]]){
-    const cell={x:patient!.x+dx!,z:patient!.z+dz!};if(canStandAt(w,cell))w.tiles[cell.z*w.width+cell.x]={terrain:'rock',stone:'granite'};
-    expect(canStandAt(w,cell)).toBe(false);
+  if(blockOthers){
+    const cells=bedInteractionCells336(w,patient!)!;expect(cells).toContainEqual(occupied);
+    for(const cell of cells)if(cell.x!==occupied.x||cell.z!==occupied.z)w.tiles[cell.z*w.width+cell.x]={terrain:'rock',stone:'granite'};
+    expect(cells.filter(cell=>canStandAt(w,cell))).toEqual([occupied]);
   }
   expect(serviceCell(visitor!)).toEqual(occupied);valid(w);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   return {w,doctor:doctor!,patient:patient!,visitor:visitor!,occupied};
@@ -194,8 +201,8 @@ test('V343 urgent sick visit retains the cheapest bedside claim; field care take
   expect(previous.status).toBe('applied');if(previous.status!=='applied')throw Error('The valid RAW baseline was not adopted.');
   for(const [decoder,good]of [[deltaDecoder,delta],[rawDecoder,rawPacket]] as const){
     const forged=structuredClone(good);forgeVisitCollision(forged.world as World,occupied);
-    expect(decoder.adopt(forged).status).toBe('resync');expect(first.world).toEqual(frozen);expect(previous.world).toEqual(baseline);
-    const retry=decoder.adopt(good);expect(retry.status).toBe('applied');if(retry.status==='applied')expect(retry.world).toEqual(w);
+    expect(decoder.adopt(forged).status).toBe('resync');expect(first.world).toEqual(frozen);expect(previous.world).toEqual(campaignPresentation(baseline));
+    const retry=decoder.adopt(good);expect(retry.status).toBe('applied');if(retry.status==='applied')expect(retry.world).toEqual(campaignPresentation(w));
   }
   const bad=structuredClone(w);forgeVisitCollision(bad,occupied);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
 });
@@ -209,5 +216,5 @@ test('V343 sole bedside visit blocks a field command atomically until one actual
   expect(doctor.skills.medicine.xp).toBe(0);expect(w.pawns[1]!.health!.injuries.every(i=>i.tended===undefined)).toBe(true);
   accept(w);expect(doctor.tend!.spot).toEqual(occupied);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   const result=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,0,true)));
-  expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+  expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
 });

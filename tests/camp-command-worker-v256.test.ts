@@ -17,7 +17,7 @@ vi.mock('../src/sim/group-campaign-geometry-256',()=>({createGroupCampaignGeomet
 vi.mock('../src/sim/planet-route-256',()=>({preparePlanetNavigation256:()=>{}}));
 vi.mock('../src/sim/group-camp-entry-256',()=>({prepareActualSettlementEntry257:function*(){h.settlement();try{yield {phase:'shrines750'};yield {phase:'hives1120'};return {status:'ready',commit:h.commit};}finally{h.discard();}},prepareActualCampEntry256:function*(){try{yield {phase:'plants900',completed:1,total:2};yield {phase:'animals1200'};return {status:'ready',commit:h.commit};}finally{h.discard();}}}));
 vi.mock('../src/sim/world-map-authority',()=>({groupEntryActions:()=>({camp:{ok:true},settle:{ok:true}}),validWorldMapCommand:()=>true}));
-vi.mock('../src/sim/world-map-context',()=>({registeredCampaign:(v:unknown)=>v,selectedRegisteredMap:()=>h.root}));
+vi.mock('../src/sim/world-map-context',()=>({registeredCampaign:(v:unknown)=>v,selectedRegisteredMap:()=>h.root,registeredMaps:()=>[h.root]}));
 vi.mock('../src/sim/world-map-options',()=>({configureSettlementLimit:()=>{},validSettlementLimit:()=>true}));
 vi.mock('../src/sim/world-map-presentation',()=>({campaignOnlySummary:()=>({})}));
 vi.mock('../src/sim/secondary-site-context',()=>({selectedMap:(v:unknown)=>v}));
@@ -31,7 +31,12 @@ vi.mock('../src/bridge/fixed-clock',()=>({FixedClock:class{private reserved=0;re
 vi.mock('../src/bridge/snapshots',()=>({SnapshotEncoder:class{discardDraftPreview(){}encode(world:unknown,_ms:number,speed:number){return {type:'snapshot',epoch:1,revision:++h.revision,world,speed};}}}));
 vi.mock('../src/bridge/motion-tracks',()=>({MotionRecorder:class{reset(){}capture(){}snapshot(){return [];}}}));
 vi.mock('../src/bridge/presentation-changes',()=>({PresentationChanges:class{capture(){return false;}}}));
-vi.mock('../src/bridge/audio-cues',()=>({AudioCueRecorder:class{reset(){}capture(){}drain(){return [];}}}));
+vi.mock('../src/bridge/audio-cues',()=>({AudioCueRecorder:class{
+ reset(){}
+ capture(){}
+ preparePublication297(){return {cues:[]};}
+ commitPublication297(){}
+}}));
 function send(request:Request){h.scope.onmessage!({data:request} as MessageEvent<Request>);}
 const replies=(id:number)=>h.sent.filter((m):m is Extract<Response,{type:'reply'}>=>m.type==='reply'&&m.id===id);
 const command=()=>send({id:20,type:'command',command:{type:'group-enter',groupId:7,mode:'camp'}});
@@ -40,7 +45,7 @@ afterEach(()=>{vi.clearAllTimers();vi.useRealTimers();vi.unstubAllGlobals();});
 describe('ordered Camp worker',()=>{
  it('a refused final entry preserves source fields and leaves speed zero',async()=>{
   h.commit.mockReturnValueOnce({ok:false,reason:'Actual entry refused'});command();await vi.advanceTimersByTimeAsync(30);
-  expect(replies(20)[0]).toMatchObject({ok:false,outcome:'refused',reason:'Actual entry refused'});expect(h.root.worldMaps.sites).toHaveLength(0);expect(h.root.rng).toBe(17);expect(h.root.nextId).toBe(30);expect(h.step).not.toHaveBeenCalled();
+  expect(replies(20)[0],JSON.stringify(h.sent)).toMatchObject({ok:false,outcome:'refused',reason:'Actual entry refused'});expect(h.root.worldMaps.sites).toHaveLength(0);expect(h.root.rng).toBe(17);expect(h.root.nextId).toBe(30);expect(h.step).not.toHaveBeenCalled();
  });
 
  it('publishes pause, yields, commits once and publishes before final ACK',async()=>{

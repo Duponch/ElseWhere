@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest';
 import {writeTestFileSync} from './test-output.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
+import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {foodWorkstationCamp} from './scenarios/food-workstations.ts';
 import {fixturePower} from './scenarios/power.ts';
@@ -44,6 +45,28 @@ function prepared(kind:'fueled-smithy'|'machining-table'):{w:World;s:Structure} 
  command(w,{type:'stockpile',enabled:true,x:23,z:6,filters:{wood:false,food:false,apparel:true}});
  return {w,s};
 }
+
+test('forge refuelling saves both sides of a complementary wood pickup before delivering the combined stack',()=>{
+ const {w,s}=prepared('fueled-smithy'),p=w.pawns[0]!;
+ addGroundMaterial(w,'wood',10,{x:4,z:6});addGroundMaterial(w,'wood',15,{x:7,z:6});
+ addGroundMaterial(w,'steel',40,{x:16,z:7});refreshStock(w);
+ command(w,{type:'bill-add',structureId:s.id,recipe:'make-simple-helmet'});
+ until(w,()=>!!p.haul?.haulOpportunity379,500);
+ expect(p.haul).toMatchObject({phase:'pickup',quantity:25,destination:{type:'fuel',structureId:s.id,forCrafting:true}});
+ const task=p.haul!,cargo=w.piles.find(q=>q.id===task.carryPileId)!,second=w.piles.find(q=>q.id===task.sourcePileId)!;
+ expect(cargo.owner).toEqual({type:'pawn',pawnId:p.id});expect(cargo.quantity+second.quantity).toBe(25);
+ if(second.owner.type!=='ground')throw Error('Missing ground wood');const {x,z}=second.owner;
+ expect(s.fuel!.ticks).toBe(0);
+ const resumed=roundTrip(w),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
+ expect(decoder.adopt(structuredClone(encoder.encode(w,0,0))).status).toBe('applied');
+ until(w,()=>p.haul?.phase==='deliver',500);
+ expect(w.piles).not.toContain(second);expect(cargo.quantity).toBe(25);
+ expect(p.haul?.pickupCell).toEqual({x,z});expect(s.fuel!.ticks).toBe(0);
+ expect(decoder.adopt(structuredClone(encoder.encode(w,0,0))).status).toBe('applied');
+ until(w,()=>s.fuel!.ticks>0,500);stepWorld(resumed,w.tick-resumed.tick);
+ expect(s.fuel!.ticks).toBe(25*FUEL_UNIT_TICKS);expect(w.piles).not.toContain(cargo);
+ expect(serializeWorld(resumed)).toBe(serializeWorld(w));
+});
 
 test('finite wood is really hauled into a fueled smithy; the same plate work resumes, finishes once and reaches storage',()=>{
  const {w,s}=prepared('fueled-smithy'),p=w.pawns[0]!,initial=500;

@@ -12,76 +12,79 @@ import { isCookingOrder } from '../src/sim/order-types.ts';
 import { validLavishMealIngredients } from '../src/sim/production-recipes.ts';
 import { deserializeWorld, serializeWorld, validateWorld } from '../src/sim/serialization.ts';
 import { validateTrade } from '../src/sim/trade-save.ts';
-import { SCHEMA_VERSION, type World } from '../src/sim/types.ts';
+import type { World } from '../src/sim/types.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import { foodWorkstationCamp, fixtureFoodStation } from './scenarios/food-workstations.ts';
-import { visitorTradeFixture } from './scenarios/visitors.ts';
-import { withoutPlantsSkill, withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
-import {withoutPredatorFoodPolicies,withoutPredatorApparelPolicies} from './scenarios/legacy-save.ts';
+import { asOldSchema,readHistoricalSave } from './scenarios/old-schema.ts';
 
-function declared152(count=1): World {
-  const world=medicalCamp(count);
-  for(const policy of world.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='lavish-meal'&&item!=='vegetarian-fine-meal'&&item!=='carnivore-fine-meal'&&item!=='vegetarian-lavish-meal'&&item!=='carnivore-lavish-meal');
-  withoutPlantsSkill(world);
-  withoutPredatorFoodPolicies(world);withoutPredatorApparelPolicies(world);
-  (world as {schemaVersion:number}).schemaVersion=(withoutTelevisionRecreation(world),152);
-  return world;
+const historicalDeparture=new URL('./fixtures/legacy-visitor-departure-150.json.gz',import.meta.url);
+function historicalLavish(phase:'queued'|'working'):string {
+  // Both states were issued by the original schema-154 engine (b623db7b).
+  return readHistoricalSave(new URL(`./fixtures/legacy-lavish-${phase}-154.json.gz`,import.meta.url));
 }
-function rejectedV152(change:(world:World)=>void):void {
-  const world=declared152();change(world);
-  expect(()=>deserializeWorld(JSON.stringify(world))).toThrow(/Invalid version 152 save/);
+function declared152(): World {
+  return JSON.parse(asOldSchema(readHistoricalSave(historicalDeparture),152)) as World;
+}
+function rejectedV152(...changes:((world:World)=>void)[]):void {
+  const control=declared152();expect(()=>deserializeWorld(JSON.stringify(control))).not.toThrow();
+  for(const change of changes){
+    const world=structuredClone(control);change(world);
+    expect(()=>deserializeWorld(JSON.stringify(world))).toThrow(/Invalid version 152 save/);
+  }
 }
 
 test('V152 to V154 changes only schema version and preserves deterministic continuation',()=>{
-  const old=declared152(),before=structuredClone(old);
-  const loaded=deserializeWorld(JSON.stringify(old));
-  expect(loaded).toEqual(withMigratedTelevisionRecreation({...before,schemaVersion:SCHEMA_VERSION}));
-  expect(old).toEqual(before);
-  expect(loaded.foodPolicies).toEqual(before.foodPolicies);
-  expect(loaded.spoiled).toEqual(before.spoiled);
-  expect(loaded.rng).toBe(before.rng);
+  const old=declared152(),bytes=JSON.stringify(old);
+  const loaded=deserializeWorld(bytes),reference=deserializeWorld(asOldSchema(bytes,154));
+  expect(loaded).toEqual(reference);expect(JSON.stringify(old)).toBe(bytes);
+  expect(loaded.foodPolicies).toEqual(old.foodPolicies);
+  expect(loaded.spoiled).toEqual(old.spoiled);
+  expect(loaded.rng).toBe(old.rng);
   expect(validateWorld(loaded)).toEqual([]);
-  Object.assign(before,withMigratedTelevisionRecreation({...before,schemaVersion:SCHEMA_VERSION}));
-  stepWorld(loaded,60);stepWorld(before,60);
-  expect(loaded).toEqual(before);
+  stepWorld(loaded,60);stepWorld(reference,60);
+  expect(loaded).toEqual(reference);
 });
 
 test('declared V152 rejects lavish meals in piles, storage, policies and spoilage',()=>{
-  rejectedV152(w=>{addGroundMaterial(w,'food',1,{x:3,z:3},'lavish-meal');});
-  rejectedV152(w=>{w.foodPolicies[0]!.allowed.push('lavish-meal');});
-  rejectedV152(w=>{w.spoiled['lavish-meal']=1;});
-  rejectedV152(w=>{
-    expect(applyCommand(w,{type:'stockpile',enabled:true,x:3,z:3,capacity:10,filters:{wood:false,food:true}}).ok).toBe(true);
-    w.stockpiles[0]!.items={'lavish-meal':true};
-  });
-  rejectedV152(w=>{
-    addGroundMaterial(w,'food',1,{x:3,z:3},'lavish-meal');
-    w.piles.find(p=>p.item==='lavish-meal')!.foodPoison={fraction:.25,cause:'filthy-kitchen'};
-  });
+  rejectedV152(
+    w=>{addGroundMaterial(w,'food',1,{x:3,z:3},'lavish-meal');},
+    w=>{w.foodPolicies[0]!.allowed.push('lavish-meal');},
+    w=>{w.spoiled['lavish-meal']=1;},
+    w=>{
+      expect(applyCommand(w,{type:'stockpile',enabled:true,x:3,z:3,capacity:10,filters:{wood:false,food:true}}).ok).toBe(true);
+      w.stockpiles[0]!.items={'lavish-meal':true};
+    },
+    w=>{
+      addGroundMaterial(w,'food',1,{x:3,z:3},'lavish-meal');
+      w.piles.find(p=>p.item==='lavish-meal')!.foodPoison={fraction:.25,cause:'filthy-kitchen'};
+    },
+  );
 });
 
 test('declared V152 rejects future memory, illness, bill and product filter on built or packed stoves',()=>{
-  rejectedV152(w=>{w.pawns[0]!.memories.push({kind:'ate-lavish-meal',expiresAt:w.tick+100});});
-  rejectedV152(w=>{
-    const pawn=w.pawns[0]!;pawn.health=createMedicalRecord(w.tick);
-    pawn.health.foodPoisoning=exposeFoodPoisoning(undefined,'filthy-kitchen','lavish-meal',w.tick);
-  });
-  rejectedV152(w=>{
-    const stove=fixtureFoodStation(w,'fueled-stove');
-    stove.bills!.push(newCookingBill(w.nextId++,'lavish-meal'));
-  });
-  rejectedV152(w=>{
-    const stove=fixtureFoodStation(w,'fueled-stove');
-    const bill=newCookingBill(w.nextId++,'simple-meal');
-    (bill.filters as Record<string,boolean>)['lavish-meal']=true;
-    stove.bills!.push(bill);
-  });
-  rejectedV152(w=>{
-    const stove=fixtureFoodStation(w,'fueled-stove');
-    w.structures=w.structures.filter(s=>s!==stove);
-    w.packed.push({building:stove,owner:{type:'ground',x:stove.x,z:stove.z}});
-    stove.bills!.push(newCookingBill(w.nextId++,'lavish-meal'));
-  });
+  rejectedV152(
+    w=>{w.pawns[0]!.memories.push({kind:'ate-lavish-meal',expiresAt:w.tick+100});},
+    w=>{
+      const pawn=w.pawns[0]!;pawn.health=createMedicalRecord(w.tick);
+      pawn.health.foodPoisoning=exposeFoodPoisoning(undefined,'filthy-kitchen','lavish-meal',w.tick);
+    },
+    w=>{
+      const stove=fixtureFoodStation(w,'fueled-stove');
+      stove.bills!.push(newCookingBill(w.nextId++,'lavish-meal',154));
+    },
+    w=>{
+      const stove=fixtureFoodStation(w,'fueled-stove');
+      const bill=newCookingBill(w.nextId++,'simple-meal',152);
+      (bill.filters as Record<string,boolean>)['lavish-meal']=true;
+      stove.bills!.push(bill);
+    },
+    w=>{
+      const stove=fixtureFoodStation(w,'fueled-stove');
+      w.structures=w.structures.filter(s=>s!==stove);
+      w.packed.push({building:stove,owner:{type:'ground',x:stove.x,z:stove.z}});
+      stove.bills!.push(newCookingBill(w.nextId++,'lavish-meal',154));
+    },
+  );
 });
 
 test('V154 meal pile, age and contamination round-trip without retroactive spoilage',()=>{
@@ -159,8 +162,9 @@ test('fire and trade ledgers reject future meal identities before their schema',
   expect(validateTrade(world,150)).toContain('Invalid trade item totals.');
   expect(validateTrade(world,150)).toContain('Invalid traded line.');
   rejectedV152(w=>{ensureFireState(w).ledger.items['lavish-meal']=1;});
-  const old=declared152(2);
+  const old=declared152();
   old.trade=structuredClone(world.trade);
+  Object.assign(old.trade.recent[0]!,{tick:old.tick,negotiatorId:old.pawns[0]!.id,traderId:old.pawns[1]!.id});
   old.trade.sold={'lavish-meal':1};old.trade.recent[0]!.lines=[{item:'lavish-meal',quantity:-1,unitPrice:10}];
   expect(validateTrade(old,154)).toEqual([]);
   expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/Invalid version 152 save/);
@@ -178,27 +182,26 @@ test('a queued physical lavish order survives save and V152 rejects its future r
   pawn.orders.queue.push(proposal.order);
   expect(validateWorld(world)).toEqual([]);
   expect(deserializeWorld(serializeWorld(world))).toEqual(world);
-  const old=withoutPredatorApparelPolicies(withoutPredatorFoodPolicies(withoutPlantsSkill(structuredClone(world))));for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='lavish-meal'&&item!=='vegetarian-fine-meal'&&item!=='carnivore-fine-meal'&&item!=='vegetarian-lavish-meal'&&item!=='carnivore-lavish-meal');
-  (old as {schemaVersion:number}).schemaVersion=(withoutTelevisionRecreation(old),152);
-  expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/Invalid version 152 save/);
+  const receipt=historicalLavish('queued'),past=deserializeWorld(receipt);
+  const historicalOrder=past.pawns[0]!.orders.queue[0]!;
+  expect(isCookingOrder(historicalOrder)&&historicalOrder.cooking.recipe).toBe('lavish-meal');
+  expect(validCookingOrder(historicalOrder,past)).toBe(true);
+  const old=asOldSchema(receipt,152);
+  expect(validCookingOrder(historicalOrder,JSON.parse(old))).toBe(false);
+  expect(()=>deserializeWorld(old)).toThrow(/Invalid version 152 save/);
 });
 
 test('declared V152 rejects a lavish memory and possession in a frozen visitor archive',()=>{
-  const {world,traderId}=visitorTradeFixture();
-  for(let i=0;i<3500&&!world.visitors?.departed.some(d=>d.pawn.id===traderId);i++)stepWorld(world);
-  const departure=world.visitors!.departed.find(d=>d.pawn.id===traderId)!;
+  const old=declared152(),bytes=JSON.stringify(old),departure=old.visitors!.departed[0]!;
   expect(departure).toBeDefined();
-  const old=withoutPredatorApparelPolicies(withoutPredatorFoodPolicies(withoutPlantsSkill(structuredClone(world))));for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='lavish-meal'&&item!=='vegetarian-fine-meal'&&item!=='carnivore-fine-meal'&&item!=='vegetarian-lavish-meal'&&item!=='carnivore-lavish-meal');
-  for(const archive of old.visitors!.departed)delete archive.pawn.background;
-  (old as {schemaVersion:number}).schemaVersion=(withoutTelevisionRecreation(old),152);
-  expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedTelevisionRecreation({...old,schemaVersion:SCHEMA_VERSION}));
+  expect(deserializeWorld(bytes)).toEqual(deserializeWorld(asOldSchema(bytes,154)));
   const withMemory=structuredClone(old);
   withMemory.visitors!.departed[0]!.pawn.memories.push({kind:'ate-lavish-meal',expiresAt:departure.tick+100});
-  expect(validateWorld(withMigratedTelevisionRecreation({...withMemory,schemaVersion:SCHEMA_VERSION}))).toEqual([]);
+  expect(validateWorld(deserializeWorld(asOldSchema(JSON.stringify(withMemory),154)))).toEqual([]);
   expect(()=>deserializeWorld(JSON.stringify(withMemory))).toThrow(/Invalid version 152 save/);
   const withFood=structuredClone(old),food=withFood.visitors!.departed[0]!.items.find(item=>item.kind==='food')!;
   expect(food).toBeDefined();food.item='lavish-meal';food.quantity=1;food.rot={progress:0,atTick:departure.tick};
-  expect(validateWorld(withMigratedTelevisionRecreation({...withFood,schemaVersion:SCHEMA_VERSION}))).toEqual([]);
+  expect(validateWorld(deserializeWorld(asOldSchema(JSON.stringify(withFood),154)))).toEqual([]);
   expect(()=>deserializeWorld(JSON.stringify(withFood))).toThrow(/Invalid version 152 save/);
 });
 
@@ -215,9 +218,10 @@ test('a physically reserved lavish task is continuable and forbidden in a declar
   expect(validateWorld(world)).toEqual([]);
   const continued=deserializeWorld(serializeWorld(world));
   stepWorld(world,30);stepWorld(continued,30);expect(continued).toEqual(world);
-  const old=withoutPredatorApparelPolicies(withoutPredatorFoodPolicies(withoutPlantsSkill(structuredClone(world))));for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='lavish-meal'&&item!=='vegetarian-fine-meal'&&item!=='carnivore-fine-meal'&&item!=='vegetarian-lavish-meal'&&item!=='carnivore-lavish-meal');
-  (old as {schemaVersion:number}).schemaVersion=(withoutTelevisionRecreation(old),152);
-  expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/Invalid version 152 save/);
+  const receipt=historicalLavish('working'),past=deserializeWorld(receipt);
+  expect(past.pawns[0]!.cooking).toMatchObject({phase:'work',recipe:'lavish-meal'});
+  expect(validLavishMealIngredients(past.pawns[0]!.cooking!.ingredients)).toBe(true);
+  expect(()=>deserializeWorld(asOldSchema(receipt,152))).toThrow(/Invalid version 152 save/);
   for(let i=0;i<800&&pawn.cooking?.phase!=='output';i++)stepWorld(world);
   expect(pawn.cooking?.phase).toBe('output');
   expect(validateWorld(world)).toEqual([]);

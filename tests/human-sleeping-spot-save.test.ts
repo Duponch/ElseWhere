@@ -1,22 +1,28 @@
 import { expect,test } from 'vitest';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { validHumanSleepingSpotProvenance,validHumanSleepingSpotTransport } from '../src/sim/human-sleeping-spot-save.ts';
-import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
+import { type Structure,type World } from '../src/sim/types.ts';
 import { applyCommand,stepWorld } from '../src/sim/engine.ts';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
+import { registeredMapPresentation } from '../src/sim/world-map-presentation.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { BLOOD_UNIT } from '../src/sim/injury-rules.ts';
-import {createDeteriorationState} from '../src/sim/deterioration-content.ts';
 import { reconcilePawnHealth } from '../src/sim/health.ts';
 import { reconcilePrisoners } from '../src/sim/prisoners.ts';
 import { prisonBedValid } from '../src/sim/prison-space.ts';
 import { damageStructure,structureMaxHp } from '../src/sim/thing-damage.ts';
 import { sleepingSpotFrame,medicalSpotFrame,surgerySpotFrame,rescueSpotFrame } from './helpers/human-sleeping-spot-persistence.ts';
+import { asOldSchema,numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema.ts';
 
 function exact(w:World){
   const before=structuredClone(w);expect(validHumanSleepingSpotTransport(w)).toBe(true);expect(validateWorld(w)).toEqual([]);
   expect(deserializeWorld(serializeWorld(w))).toEqual(w);expect(w).toEqual(before);
+}
+function exactProjection(actual:World,expected:World){
+  const view=registeredMapPresentation(expected);
+  expect(view).toBeDefined();expect(actual).toEqual(view);
+  expect(actual).not.toHaveProperty('worldMaps');expect(actual).not.toHaveProperty('worldGroups');
 }
 test.each([0,1,2,3] as const)('232 oriented spot %s preserves its single original owner and exact head',orientation=>exact(sleepingSpotFrame(orientation).w));
 test.each([false,true])('232 real medical resting admission preserves clinical record and prison role=%s',prison=>exact(medicalSpotFrame(prison).w));
@@ -36,7 +42,7 @@ test.each([false,true])('actual prison breach preserves the installed downed pat
   candidate.state='moving';candidate.x=9;candidate.path=[{x:spot.x,z:spot.z}];
   if(candidate.need?.kind==='sleep')candidate.need.phase='travel';
   expect(decoder.adopt(forged).status).toBe('resync');expect(first.world).toEqual(previous);
-  const accepted=decoder.adopt(correct);expect(accepted.status).toBe('applied');if(accepted.status==='applied')expect(accepted.world).toEqual(w);
+  const accepted=decoder.adopt(correct);expect(accepted.status).toBe('applied');if(accepted.status==='applied')exactProjection(accepted.world,w);
   for(const forge of [
     (bad:World)=>{delete bad.structures.find(s=>s.id===spot.id)!.medical;},
     (bad:World)=>{bad.pawns.find(q=>q.id===p.id)!.z++;},
@@ -66,21 +72,19 @@ test('actual assigned travel, sleep deadline and room observation survive file a
   if(p.need?.kind!=='sleep'||!p.need.roomRest)throw Error('actual sleep did not create observation');
   const deadline=p.need.roomRest.nextAt;stepWorld(w,deadline-w.tick);
   expect(p.need).toMatchObject({kind:'sleep',phase:'sleep',roomRest:{applied:true}});expect(p.roomMemories?.some(m=>m.kind==='bedroom')).toBe(true);exact(w);
-  const adopted=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(w);
+  const adopted=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')exactProjection(adopted.world,w);
   const bad=structuredClone(w);if(bad.pawns[0]!.need?.kind==='sleep')bad.pawns[0]!.need.roomRest!.nextAt=bad.tick;
   expect(validHumanSleepingSpotTransport(bad)).toBe(false);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
 });
-// These generated old witnesses predate future catalogue permissions and the
-// prospective252 clock; preserve genuine fields before testing old admission.
-function pre232Witness(w:World){
-  delete w.deterioration;
-  for(const p of w.foodPolicies??[])p.allowed=p.allowed.filter(id=>id!=='pemmican');
-  if(w.apparelPolicies)w.apparelPolicies=w.apparelPolicies.map(p=>({...p,allowedItems:p.allowedItems.filter(id=>!['cloth-tuque','muffalo-wool-tuque','recon-armor'].includes(id))}));
-  return w;
-}
+const historicalCamp=new URL('./fixtures/legacy-starting-climate-230.json.gz',import.meta.url);
+
 test('231 strict neutral migration preserves the historical bed and adds only schema/prospective clock',()=>{
-  const w=medicalCamp(),bed=fixtureBuilding(w,'bed',16,16);w.pawns[0]!.bedId=bed.id;w.schemaVersion=231 as World['schemaVersion'];pre232Witness(w);
-  const before=structuredClone(w);expect(deserializeWorld(JSON.stringify(w))).toEqual({...before,schemaVersion:SCHEMA_VERSION,deterioration:createDeteriorationState(before.seed,before.tick)});expect(w).toEqual(before);
+  const w=JSON.parse(asOldSchema(readHistoricalSave(historicalCamp),231)) as World;
+  const bed=fixtureBuilding(w,'bed',13,16),person=w.pawns[0]!;person.bedId=bed.id;
+  const text=JSON.stringify(w),loaded=deserializeWorld(text);
+  expect(serializeWorld(loaded)).toBe(serializeWorld(numberOnlyWorld(JSON.parse(text))));expect(JSON.stringify(w)).toBe(text);
+  expect(loaded.pawns.find(p=>p.id===person.id)?.bedId).toBe(bed.id);
+  expect(loaded.structures.filter(s=>s.id===bed.id)).toEqual([bed]);
   w.pawns[0]!.bedId=w.nextId+1;expect(()=>deserializeWorld(JSON.stringify(w))).toThrow('Invalid version 231 save');
 });
 const shapeForges:Array<[string,(f:ReturnType<typeof sleepingSpotFrame>)=>void]>=[
@@ -102,7 +106,12 @@ test.each(shapeForges)('232 file refuses %s without repairing caller state',(nam
   expect(validHumanSleepingSpotTransport(f.w),name).toBe(false);expect(()=>deserializeWorld(JSON.stringify(f.w))).toThrow();expect(f.w).toEqual(before);
 });
 test.each([1,230,231])('schema %s refuses future spot even before its historical migration',version=>{
-  const f=sleepingSpotFrame();f.w.schemaVersion=version as World['schemaVersion'];pre232Witness(f.w);expect(()=>deserializeWorld(JSON.stringify(f.w))).toThrow('Future human sleeping spot');
+  const text=version===1?JSON.stringify({schemaVersion:1,tick:0,pawns:[],jobs:[],structures:[]}):asOldSchema(readHistoricalSave(historicalCamp),version);
+  const past=JSON.parse(text) as {nextId?:number;structures:Structure[]};
+  if(version===1)expect(()=>deserializeWorld(text)).toThrow('Invalid legacy save');else expect(()=>deserializeWorld(text)).not.toThrow();
+  const id=past.nextId??1;if(past.nextId!==undefined)past.nextId++;
+  past.structures.push({id,kind:'sleeping-spot',x:16,z:16,orientation:0,footprint:'standard'});
+  expect(()=>deserializeWorld(JSON.stringify(past))).toThrow('Future human sleeping spot');
 });
 test.each(['kind','furniture','deconstruction','flick','repair','fixBreakdown','packed','pile','visitor-archive','pod-archive','group-item'] as const)
 ('provenance refuses spot hidden in %s before any migration',route=>{

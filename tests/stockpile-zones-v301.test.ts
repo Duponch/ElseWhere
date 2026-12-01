@@ -10,9 +10,15 @@ import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serial
 import { ITEM_DEFINITIONS } from '../src/sim/items.ts';
 import { TICKS_PER_DAY,type Command,type MaterialPile,type World } from '../src/sim/types.ts';
 import { refreshStock } from '../src/sim/materials.ts';
+import { createDeteriorationState } from '../src/sim/deterioration-content.ts';
 import { deconstructionCamp } from './scenarios/deconstruction.ts';
+import { initializeDeclaredFixtureTick297 } from './scenarios/initial-core-clock-v492.ts';
 
-function camp():World {const w=deconstructionCamp(1);w.tick=2000;w.stockpiles=[];w.growingZones=[];return w;}
+function camp():World {
+  const w=deconstructionCamp(1);
+  initializeDeclaredFixtureTick297(w,2000);w.deterioration=createDeteriorationState(w.seed,w.tick);
+  w.stockpiles=[];w.growingZones=[];return w;
+}
 function command(w:World,c:Command):void {expect(applyCommand(w,c),JSON.stringify(c)).toMatchObject({ok:true});}
 function stockpile(w:World,x=4,to=7,z=4):number {
   command(w,{type:'area',action:'stockpile',from:{x,z},to:{x:to,z},filters:{wood:true,food:false},priority:2});

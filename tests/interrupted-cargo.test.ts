@@ -1,9 +1,6 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutMedicalWork } from './scenarios/legacy-skills';
 import { expect,test } from 'vitest';
 import { applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index';
 import { addMaterial,refreshStock } from '../src/sim/materials';
-import { expireFood } from '../src/sim/food-expiration';
 import { ROT_DAYS,rotAge } from '../src/sim/food-preservation';
 import { TICKS_PER_DAY,type World } from '../src/sim/types';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots';
@@ -11,8 +8,10 @@ import { PresentationChanges } from '../src/bridge/presentation-changes';
 import { clearQueuedOrders } from '../src/sim/player-orders';
 import { dropRetainingIdentity,groundCapacity,groundPile,nearbyGround } from '../src/sim/ground-placement';
 import { furnitureDropCell } from '../src/sim/furniture-transfer';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation';
 import { foodAccount,woodAccount } from './scenarios/colony-player';
 import { carrierWithHelper,exhaustedCarrier } from './scenarios/interrupted-cargo';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
 
 function checked(w:World,ticks=1):void {stepWorld(w,ticks);expect(validateWorld(w),`tick ${w.tick}`).toEqual([]);}
 
@@ -54,7 +53,8 @@ test('a meal is not eaten by an exhausted actor; its age and expiry survive pass
   const total=foodAccount(w),age=rotAge(held,w.tick),hunger=p.hunger;expect(validateWorld(w)).toEqual([]);checked(w);
   expect(p.need).toMatchObject({kind:'sleep'});expect(p.interruptedCargo).toBe(true);expect(p.hunger).toBeLessThan(hunger);expect(rotAge(held,w.tick)).toBe(age+1);
   const resumed=deserializeWorld(serializeWorld(w));checked(w,28);checked(resumed,28);expect(resumed).toEqual(w);expect(p.interruptedCargo).toBe(true);
-  w.tick++;expireFood(w);refreshStock(w);expect(validateWorld(w)).toEqual([]);expect(p.interruptedCargo).toBeUndefined();expect(p.need).toMatchObject({kind:'sleep'});
+  checked(w);checked(resumed);expect(resumed).toEqual(w);
+  expect(p.interruptedCargo).toBeUndefined();expect(p.need).toMatchObject({kind:'sleep'});
   expect(w.piles.some(q=>q.id===held.id)).toBe(false);expect(w.spoiled['simple-meal']).toBe(1);expect(foodAccount(w)).toBe(total);
 });
 
@@ -83,12 +83,11 @@ test('interrupted production frees station and staged ingredients without finish
 });
 
 test('schema 43 is checked before migration; passive ownership cannot hide illegal work, movement, duplicate objects or missing cargo',()=>{
-  const initial=exhaustedCarrier(),legacy=JSON.parse(serializeWorld(initial));(legacy.schemaVersion=43,withoutResearch(legacy));withoutMedicalWork(legacy);
-  // Explicit V43 fixture projection: V235 plant target keys did not exist.
-  for(const j of legacy.jobs)delete j.plantTarget;
-  const expected={...initial,stockpiles:initial.stockpiles.map(s=>({...s,zoneId:s.zoneId??s.id})),jobs:initial.jobs.map(j=>{const old={...j};delete old.plantTarget;return old;}),pawns:initial.pawns.map(p=>({...p,skills:{...p.skills,shooting:{level:8,xp:0,dailyXp:0,passion:0},medicine:{level:8,xp:0,dailyXp:0,passion:0}},priorities:{...p.priorities,doctor:1,patient:1,bedrest:3}}))};
-  for(const p of expected.pawns)delete p.medicalCare;
-  expect(deserializeWorld(JSON.stringify(legacy))).toEqual(withMigratedResearch(expected));
+  const initial=exhaustedCarrier(),bytes=readHistoricalSave(new URL('./fixtures/legacy-hauler-43.json.gz',import.meta.url));
+  const legacy=JSON.parse(bytes),migrated=deserializeWorld(bytes),carrier=migrated.pawns[0]!;
+  expect(legacy.schemaVersion).toBe(43);expect(migrated).toEqual(numberOnlyWorld(legacy));
+  expect(carrier.haul).toMatchObject({phase:'deliver',quantity:10});
+  expect(migrated.piles.find(p=>p.id===carrier.haul!.carryPileId)).toMatchObject({item:'steel',quantity:10,owner:{type:'pawn',pawnId:carrier.id}});
   legacy.pawns[0].interruptedCargo=true;expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow(/version 43/);
   checked(initial);const saved=serializeWorld(initial);expect(deserializeWorld(saved)).toEqual(initial);
   for(const mutate of [(w:World)=>{w.pawns[0]!.interruptedCargo=false as true;},(w:World)=>{w.pawns[0]!.interruptedCargo=null as unknown as true;},(w:World)=>{w.piles=w.piles.filter(q=>q.owner.type!=='pawn');refreshStock(w);},(w:World)=>{w.pawns[0]!.state='working';},(w:World)=>{w.pawns[0]!.path=[{x:3,z:2}];},(w:World)=>{w.pawns[0]!.orders.active='haul';},(w:World)=>{addMaterial(w,'food',1,{type:'pawn',pawnId:w.pawns[0]!.id},'survival-meal');refreshStock(w);},(w:World)=>{delete w.pawns[0]!.interruptedCargo;}]) {
@@ -98,18 +97,27 @@ test('schema 43 is checked before migration; passive ownership cannot hide illeg
   const first=decoder.adopt(structuredClone(encoder.encode(initial,0,1,true)));expect(first).toBeTruthy();expect(phases.capture(initial)).toBe(true);expect(phases.capture(structuredClone(initial))).toBe(false);
   // Marker-only changes must publish even when pose and ownership stay stable.
   const presentation=structuredClone(initial);delete presentation.pawns[0]!.interruptedCargo;expect(phases.capture(presentation)).toBe(true);
-  checked(initial,20);const adoption=decoder.adopt(structuredClone(encoder.encode(initial,0,6)));expect(adoption.status).toBe('applied');if(adoption.status==='applied')expect(adoption.world).toEqual(initial);
+  checked(initial,20);const adoption=decoder.adopt(structuredClone(encoder.encode(initial,0,6)));expect(adoption.status).toBe('applied');if(adoption.status==='applied')expect(adoption.world).toEqual(campaignPresentation(initial));
 });
 
 test('exhaustion during a captured edge waits for its physical arrival, then stops before another edge or delivery',()=>{
   const w=exhaustedCarrier(),p=w.pawns[0]!;p.rest=50;p.collapsePending=false;p.restZeroTicks=0;
   for(let i=0;i<100&&p.moveCooldown===0;i++)checked(w);
   expect(p.moveCooldown).toBeGreaterThan(0);const edge=structuredClone(p.motion)!;p.rest=0;p.collapsePending=true;p.restZeroTicks=200;
+  const cargo=structuredClone(w.piles.find(v=>v.owner.type==='pawn'&&v.owner.pawnId===p.id)!);
   const resumed=deserializeWorld(serializeWorld(w));
   while(w.tick<Math.ceil(edge.end)){
     checked(w);checked(resumed);expect(resumed).toEqual(w);
     if(w.tick<edge.end){expect(p.motion).toEqual(edge);expect(p.state).toBe('moving');expect(p.interruptedCargo).toBeUndefined();}
   }
+  if(p.need===null){
+    // In a physical world the macro pass observing the arrival may run one
+    // tick later. It cannot start a second edge or deliver the old cargo.
+    expect(p.motion).toEqual(edge);expect(p).toMatchObject(edge.to);
+    expect(w.piles.find(v=>v.id===cargo.id)).toEqual(cargo);
+    checked(w);checked(resumed);expect(resumed).toEqual(w);
+  }
+  expect(p).toMatchObject(edge.to);expect(w.piles.find(v=>v.id===cargo.id)).toEqual(cargo);
   expect(p.need).toMatchObject({kind:'sleep',phase:'sleep',target:{x:p.x,z:p.z}});expect(p.interruptedCargo).toBe(true);expect(p.motion).toEqual(edge);expect(p.haul).toBeNull();
 });
 

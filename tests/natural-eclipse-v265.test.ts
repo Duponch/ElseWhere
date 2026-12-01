@@ -11,6 +11,7 @@ import {checkpointEclipseGrowth} from '../src/sim/eclipse';
 import {resolveSelectedEclipse} from '../src/sim/cassandra-misc';
 import {floraSize} from '../src/render/flora-presentation';
 import {DETERIORATION_INTERVAL} from '../src/sim/deterioration-content';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import type {World} from '../src/sim/types';
 
@@ -30,6 +31,7 @@ function fixture(geographic=false):World {
 }
 function setTick(world:World,tick:number):void {
   world.tick=tick;
+  world.corePathBudget297=newCorePathBudget297(tick);
   // Numerical query jumps do not execute deterioration. Keep its unrelated
   // post-tick clock admissible, exactly as the other natural query fixtures;
   // no RNG draw, goods aging or played scheduler step is claimed here.

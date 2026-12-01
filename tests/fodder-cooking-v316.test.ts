@@ -16,9 +16,10 @@ import {addGroundMaterial,refreshStock,reservedSource} from '../src/sim/material
 import {releaseWork} from '../src/sim/work-release.ts';
 import {ticksUntilRot} from '../src/sim/food-preservation.ts';
 import {foodCanCarryPoison} from '../src/sim/food-poisoning.ts';
+import {ITEM_DEFINITIONS} from '../src/sim/items.ts';
 import type {CookingOrder} from '../src/sim/order-types.ts';
 import type {ProductionIngredient} from '../src/sim/production-recipes.ts';
-import type {Structure,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Structure,type World} from '../src/sim/types.ts';
 import {foodWorkstationCamp,fixtureFoodStation} from './scenarios/food-workstations.ts';
 
 const RECIPE='make-kibble' as const;
@@ -95,8 +96,7 @@ test('same-category substitutions, over/under quotas, invalid units and prepared
 test('creation has schema227 and no research, power, or skill prerequisite; all new inputs are explicit bill filters',()=>{
   const {w,s}=scene(),p=w.pawns[0]!,bill=s.bills![0]!;p.skills.cooking!.level=0;
   expect(productionResearchUnlocked(w,RECIPE)).toBe(true);expect(productionWorkerQualified(p,RECIPE)).toBe(true);
-  // Schema 353 adds eggs and insect jelly: the historical checks use a 352 bill's filters.
-  const historical={...bill,filters:newCookingBill(bill.id,RECIPE,352).filters};
+  const historical=newCookingBill(bill.id,RECIPE,227);
   expect(validBillSettings(historical,RECIPE,227)).toBe(true);expect(validBillSettings(historical,RECIPE,226)).toBe(false);
   // Core defaultIngredientFilter: fertilized eggs and insect jelly start refused.
   expect(KIBBLE_INPUTS.every(i=>bill.filters[i]===cookingDefaultAllowed353(i))).toBe(true);
@@ -106,13 +106,15 @@ test('creation has schema227 and no research, power, or skill prerequisite; all 
   expect(validKibbleProductionTransport(old,226)).toBe(false);
 });
 
-test('proposal leaves stock unchanged, reserves four physical ten-unit trips, and rejects competing source claims',()=>{
+test('proposal leaves stock unchanged, reserves both full ingredient quotas, and rejects competing source claims',()=>{
   const {w,s}=scene(),p=w.pawns[0]!;inputs(w);const before=serializeWorld(w),proposal=planCookingOrder(w,p,s.id),order=proposal.order as CookingOrder;
-  expect(proposal.label).toBe('Fabriquer des croquettes');expect(order.cooking.ingredients).toHaveLength(4);
-  expect(order.cooking.ingredients.every(i=>i.quantity===10&&i.stage==='source')).toBe(true);
+  expect(proposal.label).toBe('Fabriquer des croquettes');expect(order.cooking.ingredients).toHaveLength(2);
+  expect(order.cooking.ingredients.map(i=>[i.item,i.quantity,i.stage]).sort()).toEqual([['hay',20,'source'],['milk',20,'source']]);
   expect(validKibbleIngredients(order.cooking.ingredients)).toBe(true);expect(validCookingOrder(order,w)).toBe(true);
   expect(serializeWorld(w)).toBe(before);p.orders.queue.push(order);
-  expect(reservedSource(w,order.cooking.ingredients[0]!.pileId)).toBe(20);expect(validKibbleProductionTransport(w,227)).toBe(true);
+  for(const part of order.cooking.ingredients)expect(reservedSource(w,part.pileId)).toBe(part.quantity);
+  expect(validKibbleProductionTransport(w,SCHEMA_VERSION)).toBe(true);
+  expect(validKibbleProductionTransport(w,227)).toBe(false);
   expect(queuedCookingReason(w,order,p)).toBeUndefined();expect(planCookingOrder(w,p,s.id).order).toBeUndefined();
   expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
 });
@@ -175,14 +177,14 @@ test('runtime rejects forged same-category quotas before consuming or advancing 
 
 test('queued/save transport rejects wrong quotas, source radius, stale ingredients, oversized trips and wrong station',()=>{
   const {w,s}=scene(),p=w.pawns[0]!;inputs(w);const order=planCookingOrder(w,p,s.id).order as CookingOrder;p.orders.queue.push(order);
-  expect(validKibbleProductionTransport(w,227)).toBe(true);
+  expect(validKibbleProductionTransport(w,SCHEMA_VERSION)).toBe(true);
   const changed=structuredClone(w),bad=changed.pawns[0]!.orders.queue[0] as CookingOrder;bad.cooking.ingredients[0]!.quantity=9;
-  expect(validCookingOrder(bad,changed)).toBe(false);expect(validKibbleProductionTransport(changed,227)).toBe(false);
-  const radius=structuredClone(w);radius.structures[0]!.bills![0]!.radius=1;expect(validKibbleProductionTransport(radius,227)).toBe(false);
-  const stale=structuredClone(w),milk=stale.piles.find(i=>i.item==='milk')!;milk.rot={progress:14*6000,atTick:stale.tick};expect(validKibbleProductionTransport(stale,227)).toBe(false);
+  expect(validCookingOrder(bad,changed)).toBe(false);expect(validKibbleProductionTransport(changed,SCHEMA_VERSION)).toBe(false);
+  const radius=structuredClone(w);radius.structures[0]!.bills![0]!.radius=1;expect(validKibbleProductionTransport(radius,SCHEMA_VERSION)).toBe(false);
+  const stale=structuredClone(w),milk=stale.piles.find(i=>i.item==='milk')!;milk.rot={progress:14*6000,atTick:stale.tick};expect(validKibbleProductionTransport(stale,SCHEMA_VERSION)).toBe(false);
   const oversize=structuredClone(w),big=oversize.pawns[0]!.orders.queue[0] as CookingOrder;
-  big.cooking.ingredients[0]!.quantity=20;big.cooking.ingredients.splice(1,1);expect(validCookingOrder(big,oversize)).toBe(false);
-  const station=structuredClone(w);station.structures[0]!.kind='campfire';expect(validKibbleProductionTransport(station,227)).toBe(false);
+  const first=big.cooking.ingredients[0]!;first.quantity=ITEM_DEFINITIONS[first.item].stackLimit+1;expect(validCookingOrder(big,oversize)).toBe(false);
+  const station=structuredClone(w);station.structures[0]!.kind='campfire';expect(validKibbleProductionTransport(station,SCHEMA_VERSION)).toBe(false);
 });
 
 test('queued freshness is rechecked at acceptance, so an expired pile releases the proposal without making croquettes',()=>{

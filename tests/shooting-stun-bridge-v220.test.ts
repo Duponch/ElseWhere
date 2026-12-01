@@ -1,4 +1,6 @@
-import {historicalCustomFoodPolicies} from './scenarios/legacy-skills';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
+import {registeredMapPresentation} from '../src/sim/world-map-presentation.ts';
+import {registeredMap} from '../src/sim/world-map-context.ts';
 import {expect,test} from 'vitest';
 import {SnapshotDecoder,SnapshotEncoder,type SnapshotMessage} from '../src/bridge/snapshots.ts';
 import {PresentationChanges} from '../src/bridge/presentation-changes.ts';
@@ -12,6 +14,7 @@ import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 import type {ShootingStance} from '../src/sim/shooting-state.ts';
 import {prepareShootingStun,produceShootingStunImpact,type ShootingStunPhase} from './scenarios/shooting-stun-v220.ts';
 
+function publicWorld(w:World):World {return w.worldMaps?registeredMapPresentation(w)!:w;}
 function adopt(decoder:SnapshotDecoder,packet:SnapshotMessage):World {
   const result=decoder.adopt(packet);if(result.status!=='applied')throw Error(JSON.stringify(result));return result.world;
 }
@@ -49,26 +52,20 @@ test.each([false,true])('real aim/cooldown clocks reject corruptions and preserv
       expect(decoder.adopt(bad)).toMatchObject({status:'resync',reason:clockRefusal});
       expect(confirmed).toEqual(frozen);
     }
-    const resumed=deserializeWorld(serializeWorld(w));expect(adopt(decoder,good)).toEqual(w);
+    const resumed=deserializeWorld(serializeWorld(w));expect(adopt(decoder,good)).toEqual(publicWorld(w));
     stepWorld(w,2);stepWorld(resumed,2);expect(resumed).toEqual(w);
-    expect(adopt(decoder,structuredClone(encoder.encode(w,0,6)))).toEqual(w);
+    expect(adopt(decoder,structuredClone(encoder.encode(w,0,6)))).toEqual(publicWorld(w));
     expect(confirmed).toEqual(frozen);
   }
 });
 
 test.each([false,true])('197 migration preserves the original stance/order and rejects own future clock before atomic retry (checkpoint=%s)',checkpoint=>{
   for(const phase of ['aim','cooldown'] as const){
-    const {world:w,shooterId}=prepareShootingStun(phase==='aim'?12:26,phase);historicalCustomFoodPolicies(w);
-    for(const pawn of w.pawns)if(pawn.shooting?.stance)delete pawn.shooting.stance.clock;
-    // The modern prepared steps have only initialized these future calendars.
-    // No real ship, cargo, discovery or operator is removed to claim schema197.
-    expect(w.orbital?.ships??[]).toEqual([]);expect(w.orbital?.pending??[]).toEqual([]);
-    expect(w.deepResources?.discoveries??0).toBe(0);expect(w.deepResources?.cells??[]).toEqual([]);
-    expect(w.pawns.some(p=>p.orbitalTrade||p.deepWork)).toBe(false);
-    delete w.orbital;delete w.deepResources;
-    (w as {schemaVersion:number}).schemaVersion=197;
-    const original=JSON.stringify(w.pawns.find(p=>p.id===shooterId)!.shooting),migrated=deserializeWorld(JSON.stringify(w));
-    expect(migrated).toEqual({...w,schemaVersion:SCHEMA_VERSION});
+    // The complete aim/recovery came from the original schema-197 engine.
+    const text=readHistoricalSave(new URL(`./fixtures/legacy-shooting-${phase}-197.json.gz`,import.meta.url));
+    const w=JSON.parse(text) as World,shooterId=w.pawns[0]!.id;
+    const original=JSON.stringify(w.pawns[0]!.shooting),migrated=deserializeWorld(text);
+    expect(migrated).toEqual(numberOnlyWorld(JSON.parse(text)));
     expect(JSON.stringify(migrated.pawns.find(p=>p.id===shooterId)!.shooting)).toBe(original);
     const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),confirmed=adopt(decoder,structuredClone(encoder.encode(w,0,6)));
     const frozen=structuredClone(confirmed),good=structuredClone(encoder.encode(w,0,6,checkpoint));
@@ -79,7 +76,7 @@ test.each([false,true])('197 migration preserves the original stance/order and r
       expect(decoder.adopt(bad)).toMatchObject({status:'resync',reason:clockRefusal});expect(confirmed).toEqual(frozen);
       if(future!==undefined){const forged=structuredClone(w);forged.pawns.find(p=>p.id===shooterId)!.shooting=structuredClone(shooting);expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow();}
     }
-    expect(adopt(decoder,good)).toEqual(w);
+    expect(adopt(decoder,good)).toEqual(publicWorld(w));
     // Number-only migration is followed by real prospective advancement.
     stepWorld(migrated);expect(migrated.pawns.find(p=>p.id===shooterId)!.shooting?.stance?.clock).toBeDefined();
     expect(validateWorld(migrated)).toEqual([]);
@@ -90,8 +87,9 @@ test.each([false,true])('AimStunned retains hard mandates and rejects nonliving 
   const {w,p,fixture}=produced('aim');
   // Prepare the actual finite post owner through its stock producer; no travel,
   // admission or exchange is claimed. Its IDs are outside the map pile array.
-  expect(ensureCommercialPost(w)).toBe(true);expect(validateWorld(w)).toEqual([]);
-  const stock=w.civilianPost!.stock[0]!;
+  const map=registeredMap(w,w.worldMaps!.selectedMapId!)!;
+  expect(ensureCommercialPost(map)).toBe(true);expect(validateWorld(w)).toEqual([]);
+  const stock=map.civilianPost!.stock[0]!;
   expect(w.piles.some(i=>i.id===stock.id)).toBe(false);
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),confirmed=adopt(decoder,structuredClone(encoder.encode(w,0,6)));
   const frozen=structuredClone(confirmed),good=structuredClone(encoder.encode(w,0,6,checkpoint));
@@ -99,8 +97,8 @@ test.each([false,true])('AimStunned retains hard mandates and rejects nonliving 
     const bad=structuredClone(good),pawn=bad.world.pawns.find(q=>q.id===p.id)!;
     pawn.shooting!.order!.targetId=targetId;
     const forged=structuredClone(w);forged.pawns.find(q=>q.id===p.id)!.shooting=structuredClone(pawn.shooting);
-    expect(()=>serializeWorld(forged)).toThrow();
-    expect(decoder.adopt(bad)).toMatchObject({status:'resync',reason:authorityRefusal});expect(confirmed).toEqual(frozen);
+    expect(decoder.adopt(bad),`target ${targetId}`).toMatchObject({status:'resync',reason:authorityRefusal});expect(confirmed).toEqual(frozen);
+    expect(()=>serializeWorld(forged),`target ${targetId}; weapon ${fixture.weaponId}; post ${stock.id}; unallocated ${w.nextId}`).toThrow();
   }
   const unauthorized=structuredClone(good);delete unauthorized.world.pawns.find(q=>q.id===p.id)!.draft;
   expect(decoder.adopt(unauthorized)).toMatchObject({status:'resync',reason:authorityRefusal});expect(confirmed).toEqual(frozen);
@@ -110,12 +108,12 @@ test.each([false,true])('AimStunned retains hard mandates and rejects nonliving 
   // The prisoner record is well formed; only its retained shooting mandate is
   // illegal. AimStunned cannot convert that into an autonomous NPC permission.
   expect(decoder.adopt(prisoner)).toMatchObject({status:'resync',reason:authorityRefusal});expect(confirmed).toEqual(frozen);
-  expect(adopt(decoder,good)).toEqual(w);
+  expect(adopt(decoder,good)).toEqual(publicWorld(w));
   const beforeRng=w.rng,xp=p.skills.shooting.xp;
   expect(applyCommand(w,{type:'draft',pawnIds:[p.id],enabled:false}).ok).toBe(true);
   expect(p.shooting).toBeUndefined();expect(p.stun).toBeDefined();
   expect(w.rng).toBe(beforeRng);expect(p.skills.shooting.xp).toBe(xp);
-  expect(validateWorld(w)).toEqual([]);expect(adopt(decoder,structuredClone(encoder.encode(w,0,6)))).toEqual(w);
+  expect(validateWorld(w)).toEqual([]);expect(adopt(decoder,structuredClone(encoder.encode(w,0,6)))).toEqual(publicWorld(w));
 });
 
 test('a late refusal and a refused replacement retain clocks, epoch and indices; cooldown cancellation retains its real recovery',()=>{
@@ -129,8 +127,8 @@ test('a late refusal and a refused replacement retain clocks, epoch and indices;
   replacement.epoch=retry.epoch+1;goodReplacement.epoch=replacement.epoch;
   replacement.world.pawns.find(q=>q.id===p.id)!.shooting!.stance!.clock!.pausedCore++;
   expect(decoder.adopt(replacement)).toMatchObject({status:'resync',reason:clockRefusal});
-  expect(adopt(decoder,retry)).toEqual(w);expect(confirmed).toEqual(frozen);
-  expect(adopt(decoder,goodReplacement)).toEqual(w);
+  expect(adopt(decoder,retry)).toEqual(publicWorld(w));expect(confirmed).toEqual(frozen);
+  expect(adopt(decoder,goodReplacement)).toEqual(publicWorld(w));
   // This encoder belongs to the replacement epoch too; subsequent deltas keep
   // that epoch and the refused checkpoint consumed no accepted revision.
   const afterReplacement=new SnapshotEncoder();adopt(decoder,{...structuredClone(afterReplacement.encode(w,0,6)),epoch:goodReplacement.epoch+1});
@@ -139,7 +137,7 @@ test('a late refusal and a refused replacement retain clocks, epoch and indices;
   expect(p.shooting!.order).toBeNull();expect(p.shooting!.stance).toEqual(before);expect(w.rng).toBe(rng);
   const resumed=deserializeWorld(serializeWorld(w));stepWorld(w);stepWorld(resumed);expect(resumed).toEqual(w);
   const next=structuredClone(afterReplacement.encode(w,0,6));next.epoch=goodReplacement.epoch+1;
-  expect(adopt(decoder,next)).toEqual(w);expect(validateShooting(w)).toEqual([]);
+  expect(adopt(decoder,next)).toEqual(publicWorld(w));expect(validateShooting(w)).toEqual([]);
 });
 
 test('presentation ignores continuous clock payment but publishes real suspension, cancellation and emission boundaries',()=>{

@@ -8,10 +8,14 @@ import type {Command} from '../src/sim/types';
 import {applyCommand} from '../src/sim/index';
 import {serializeCampaign} from '../src/sim/serialization';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation';
-import {registryCamp} from './helpers/world-maps-v255';
+import {markCaravanSourceAtHome,registryCamp} from './helpers/world-maps-v255';
 
 function fixture(){
- const root=registryCamp(),view=campaignPresentation(root);let page:NativePage;
+ const root=registryCamp();
+ const food=root.piles.find(p=>p.owner.type==='ground'&&p.item==='survival-meal'&&p.quantity>=8);
+ if(!food)throw Error('Missing prepared caravan food');
+ markCaravanSourceAtHome(root,food);
+ const {id:foodId,item:foodItem}=food,view=campaignPresentation(root);let page:NativePage;
  const base:NativeUiState={world:view,panel:'world',category:'orders',tool:'select',orientation:0,selectedPawnIds:[],selectedObjects:[],constructionMaterial:'wood',creationStorage:{filters:{wood:true,food:true},priority:0},speed:0,hasGame:true,busy:false,saves:[]};
  let live={...base},captured={...base},dispatch:(command:Command)=>Promise<unknown>=async command=>applyCommand(root,command);
  const command=vi.fn((value:Command)=>dispatch(value)),refresh=vi.fn(),exported:string[]=[];
@@ -27,8 +31,11 @@ function fixture(){
  const input=async(id:string,value:string)=>{const field=row(id).input;expect(field).toBeDefined();expect(await field!.onCommit(value)).not.toBe(false);};
  async function confirm(){
   await click('group-formation-open');expect(page.id).toBe('formation');const person=page.rows.find(r=>r.id.startsWith('formation-person-')&&r.controls?.some(c=>!c.disabled));expect(person).toBeDefined();const memberId=Number(person!.id.slice('formation-person-'.length));await click('formation-person-'+memberId+'-toggle');await input('formation-destination','52');
-  const food=root.piles.find(p=>p.owner.type==='ground'&&p.item==='survival-meal'&&p.quantity>=8);expect(food).toBeDefined();await input('formation-pile-'+food!.id,'8');expect(row('formation-draft-preview').value).toBe('Choix admissibles');await click('formation-preview');expect(page.id).toBe('formation-confirm');expect(control('formation-commit')).toBeDefined();
-  return {type:'group-start' as const,originMapId:0,memberIds:[memberId],sources:[{pileId:food!.id,quantity:8}],animalIds:[],packedIds:[],destination:52};
+  const filter=control('formation-item-filter').select;
+  expect(filter?.options.some(option=>option.value===foodItem)).toBe(true);
+  filter!.onChange(foodItem);
+  await input('formation-pile-'+foodId,'8');expect(row('formation-draft-preview').value).toBe('Choix admissibles');await click('formation-preview');expect(page.id).toBe('formation-confirm');expect(control('formation-commit')).toBeDefined();
+  return {type:'group-start' as const,originMapId:0,memberIds:[memberId],sources:[{pileId:foodId,quantity:8}],animalIds:[],packedIds:[],destination:52};
  }
  return {root,actions,command,refresh,exported,confirm,row,control,click,input,get page(){return page;},get captured(){return captured;},get live(){return live;},
   flags(snapshot:Pick<NativeUiState,'busy'> & Partial<Pick<NativeUiState,'fault'>>,current:Pick<NativeUiState,'busy'> & Partial<Pick<NativeUiState,'fault'>>){captured={...base,...snapshot};live={...base,...current};syncNativeWorldState(captured,actions);},

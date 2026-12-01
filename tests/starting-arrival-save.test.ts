@@ -17,10 +17,22 @@ import type {World} from '../src/sim/types.ts';
 import {numberOnlyWorld} from './scenarios/old-schema.ts';
 
 const choice={version:1 as const,seed:333,tile:startingSiteChoices(generateStartingWorld(333))[0]!};
-const site=resolveStartingSite(choice),party=startingPartyFromRoster(335,createStartingCandidateRoster(335));
-const prepared=()=>createScenarioWorld(site.seed,32,'crashlanded',site.site,party,choice);
+const site=resolveStartingSite(choice);
+const prepared=(seed=335)=>createScenarioWorld(site.seed,32,'crashlanded',site.site,startingPartyFromRoster(seed,createStartingCandidateRoster(seed)),choice);
 const arrival=(w:World)=>w.startingArrival as StartingArrivalPending;
 const loose=(w:World)=>arrival(w).pods.flatMap(p=>p.items).find(p=>p.owner.type==='starting-pod')!;
+
+test('a born wimp keeps the matching clinical marker while contained in the original capsule',()=>{
+  const w=prepared(337),pawn=arrival(w).pods.map(pod=>pod.pawn).find(p=>p.traits?.includes('wimp'));
+  expect(pawn?.health?.wimp362).toBe(true);
+  expect(validateStartingArrivalOwners(w)).toEqual([]);
+  expect(arrival(deserializeWorld(serializeWorld(w))).pods.find(pod=>pod.pawn.id===pawn!.id)?.pawn).toEqual(pawn);
+  for(const marker of [false,undefined]){
+    const invalid=structuredClone(w),p=arrival(invalid).pods.find(pod=>pod.pawn.id===pawn!.id)!.pawn;
+    if(marker===undefined)delete p.health!.wimp362;else Object.assign(p.health!,{wimp362:marker});
+    expect(validateStartingArrivalOwners(invalid)).toContain('Invalid initial contained person or duplicate arrival identity.');
+  }
+});
 
 test('pending owners, frozen clinic and selected relationships survive an exact save at each arrival boundary',()=>{
   const w=prepared(),p=arrival(w).pods[0]!.pawn;

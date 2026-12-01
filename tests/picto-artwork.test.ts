@@ -30,10 +30,24 @@ describe('Adult hand pictogram catalogue',()=>{
   for(const pair of [['bed','double-bed'],['door','autodoor'],['heater','cooler'],['table','table-long'],['table','table-square'],['shelf','small-shelf'],['wind-turbine','wood-generator'],['faune','animaux'],['recherches','drug-lab'],['ground-scanner','orbital-beacon'],['item-steel-longsword','item-steel-spear'],['item-plasteel-knife','item-steel-longsword'],['item-survival-meal','item-simple-meal'],['item-nutrient-paste-meal','item-simple-meal'],['item-ambrosia','item-berries'],['item-novel','item-textbook'],['item-textbook','item-schematic']])expect(ink(pair[0]!)).not.toEqual(ink(pair[1]!));
  });
  it('uses each weapon material pigment instead of painting wooden blades as metal',()=>{
-  for(const family of ['longsword','spear','mace'])for(const material of ['wood','steel','gold']){
+  for(const family of ['longsword','spear','mace','club','gladius','ikwa'])for(const material of ['wood','steel','gold']){
    const id=`${material}-${family}`,definition=ITEM_DEFINITIONS[id as keyof typeof ITEM_DEFINITIONS];
    const pigment='#'+definition.color.toString(16).padStart(6,'0');
    expect(pictoArtwork('item-'+id)!.strokes.some(s=>s.fill===pigment),id).toBe(true);
+  }
+ });
+ it('distinguishes the new catalogue subjects at the silhouette level',()=>{
+  const families=[
+   ['psychite-refining','go-juice-production','psychoid-brewing','wake-up-production'],
+   ['rocket-swarm-turret','mortars','watermill-generator','transport-pods'],
+   ['item-psychic-animal-pulser','item-psychic-soothe-pulser','item-techprof-subpersona-core','item-healer-mech-serum'],
+   ['item-heart','item-lung','item-kidney','item-liver','item-simple-prosthetic-heart'],
+   ['item-steel-breach-axe','item-steel-gladius','item-steel-ikwa','item-steel-club','item-pila'],
+   ['item-cloth-hood','item-cloth-tribal-headdress','item-cloth-cloth-mask','item-cloth-war-veil'],
+  ];
+  for(const ids of families){
+   const silhouettes=ids.map(id=>JSON.stringify(pictoArtwork(id)!.strokes[0]!.points));
+   expect(new Set(silhouettes).size,ids.join(', ')).toBe(ids.length);
   }
  });
  it('delivers every item, tool and research URL as authored SVG',()=>{
@@ -43,6 +57,7 @@ describe('Adult hand pictogram catalogue',()=>{
      ? decodeURIComponent(url.slice(inline.length))
      : readFileSync(new URL('../public'+url,import.meta.url),'utf8');
    expect(svg,id).toContain(`data-pictogram="${id}"`);expect(svg,id).toContain('data-art="adult-hand-20261107"');expect(svg,id).toContain('<path');
+   expect(svg.trimEnd(),id).toBe(pictoSvg(id));
   }
  });
  it('exports transparent deterministic vector ink with finite, bounded coordinates',()=>{

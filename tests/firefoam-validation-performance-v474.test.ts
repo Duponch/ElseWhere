@@ -12,7 +12,7 @@ import {firefoamManualCamp469} from './scenarios/firefoam-v469.ts';
  * The two transport cases alone reuse the existing complete manual fixture.
  * No command, step, timer benchmark, extra pipeline or gameplay gain is added. */
 function local():World {
- return {schemaVersion:SCHEMA_VERSION,tick:2000,nextId:100,width:8,height:8,
+ return {schemaVersion:SCHEMA_VERSION,tick:2000,phaseCore297:0,nextId:100,width:8,height:8,
   pawns:[],structures:[],jobs:[],packed:[],resources:[],piles:[],stockpiles:[],growingZones:[]} as unknown as World;
 }
 const coat=(remainingCore=900)=>({health:{coveredInFirefoam290:{remainingCore}}});

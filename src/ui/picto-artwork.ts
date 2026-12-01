@@ -1,5 +1,6 @@
 import {ITEM_DEFINITIONS} from '../sim/items';
 import {isCarpetFloor355,carpetColor355} from '../sim/carpet-355';
+import {drawCatalogueArtwork} from './picto-catalogue-artwork';
 
 /** One original drawing per semantic symbol, shared by Canvas, SVG and atlases.
  * Coordinates are authored, not randomly displaced at paint time. Slightly
@@ -9,6 +10,7 @@ type Point=readonly [number,number];
 interface Stroke {readonly points:readonly Point[];readonly fill:string|null;readonly closed:boolean;readonly width:number;readonly color:string}
 export interface PictoArtwork {readonly id:string;readonly strokes:readonly Stroke[]}
 const P={ink:'#44392f',paper:'#f4ead4',sage:'#91a27b',green:'#637f61',blue:'#7d9fa9',darkBlue:'#496b7a',ochre:'#d2a153',wood:'#b48a60',red:'#c85a42',stone:'#a6a69c',silver:'#bdc6c4',plum:'#9e8098'};
+export type PictoPalette=typeof P;
 const cache=new Map<string,PictoArtwork|null>();
 const urls=new Map<string,string>();
 const aliases:Readonly<Record<string,string>>={
@@ -36,7 +38,7 @@ export function pictoSemanticId(id:string):string {
  for(const prefix of ['tool-','category-','map-dock:','tab:','menu-','page:','research-node-'])if(key.startsWith(prefix)&&key!=='tool-cabinet'){key=key.slice(prefix.length).replace(/-select$/,'');break;}
  return key;
 }
-class Drawing {
+export class Drawing {
  readonly strokes:Stroke[]=[];
  shape(points:readonly Point[],fill:string|null=null,closed=true,width=1.8,color=P.ink){this.strokes.push({points,fill,closed,width,color});}
  line(points:readonly Point[],width=1.8,color=P.ink){this.shape(points,null,false,width,color);}
@@ -72,6 +74,17 @@ function animal(d:Drawing,id:string,color=P.wood){
  const bird=/hen|chicken|duck|turkey|ostrich|emu|cassowary|goose/.test(id),rabbit=/hare|rabbit/.test(id),elephant=/elephant/.test(id),snake=/cobra|snake/.test(id),turtle=/tortoise/.test(id);
  if(snake){d.path('M 13 47 C 3 33 53 44 47 28 C 42 16 20 29 25 17 Q 32 7 45 16',null,8,P.green);d.ellipse(45,15,8,5,P.sage);d.ellipse(48,14,1,1,P.ink,0);return;}
  if(turtle){d.ellipse(32,35,21,16,P.sage);d.line([[18,31],[29,24],[41,29],[41,41],[28,46],[18,39],[18,31]],1.5,P.green);d.ellipse(55,37,6,5,P.sage);for(const[x,y]of[[16,48],[43,49],[16,22],[42,22]])d.ellipse(x!,y!,4,3,P.sage);return;}
+ if(id.includes('chicken')){
+  d.path('M 9 23 Q 23 25 27 35 Q 33 33 38 25 Q 39 15 48 16 Q 56 19 52 28 L 47 35 Q 47 51 30 51 Q 14 49 9 23 Z',color);
+  d.path('M 41 17 Q 37 10 43 9 Q 45 4 49 10 Q 55 9 51 17 Z',P.red);
+  d.shape([[51,20],[60,24],[51,26]],P.ochre);d.ellipse(48,21,1.3,1.3,P.ink,0);
+  d.line([[27,50],[26,57],[21,57]]);d.line([[36,50],[37,57],[43,57]]);return;
+ }
+ if(id.includes('goose')){
+  d.path('M 8 34 Q 25 40 36 32 Q 41 26 40 16 Q 38 8 47 7 Q 55 8 54 14 Q 49 17 49 27 Q 52 44 38 50 Q 21 55 8 34 Z',color);
+  d.shape([[53,10],[61,12],[54,16]],P.ochre);d.ellipse(49,11,1.3,1.3,P.ink,0);
+  d.path('M 16 41 Q 31 50 40 40',null,1.5);d.line([[29,50],[28,57],[21,57]]);d.line([[38,50],[38,57],[45,57]]);return;
+ }
  if(bird){d.ellipse(29,37,19,14,color);d.path('M 38 32 Q 37 17 46 14 Q 55 12 54 22 L 48 39 Z',color);d.shape([[54,19],[62,23],[53,25]],P.ochre);d.line([[25,50],[24,58],[19,58]]);d.line([[37,50],[38,57],[43,57]]);d.path('M 15 37 Q 26 49 35 35',null,1.5);d.ellipse(49,19,1.2,1.2,P.ink,0);return;}
  if(elephant){d.path('M 8 40 L 8 25 Q 12 13 33 19 Q 52 14 56 27 L 56 49 Q 52 55 48 49 L 48 34 L 44 50 L 36 50 L 36 42 L 21 42 L 21 52 L 13 52 L 13 40 Z',color);d.ellipse(41,28,9,12,P.stone);d.ellipse(52,25,1.2,1.2,P.ink,0);return;}
  d.path('M 10 38 Q 4 24 23 25 L 36 27 L 42 18 L 53 20 L 58 30 L 50 36 L 48 50 L 41 50 L 40 39 L 24 39 L 22 51 L 15 51 L 14 39 Z',color);d.path('M 12 30 Q 2 22 5 17',null,2.2);d.ellipse(50,26,1.1,1.1,P.ink,0);
@@ -93,14 +106,16 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
   item=true;color='#'+definition.color.toString(16).padStart(6,'0');id=key;
   unfinished=id.startsWith('unfinished-');if(unfinished){id=id.slice(11);if(id==='gun')id='revolver';if(id==='prosthetic')id='prosthetic-arm';if(id==='component')id='component';if(id==='bow')id='unfinished-bow';}
   if(/-meat$/.test(id))id='meat';else if(/-corpse$/.test(id)){animal(d,id,color);d.line([[44,6],[55,17]],2.2,P.red);d.line([[44,17],[55,6]],2.2,P.red);id='drawn';}
+  else if(/^(chicken|goose)-egg-/.test(id))id=id.slice(0,id.indexOf('-egg-')+4);
   else if(/-egg(?:-(?:un)?fertilized)?$/.test(id)||id==='egg')id='egg';
-  else if(/-(tshirt|shirt|jacket|tribalwear|parka|pants|duster|tuque|cowboy-hat|bowler-hat|plate-armor|simple-helmet|flak-helmet)$/.test(id))id=id.match(/-(tshirt|shirt|jacket|tribalwear|parka|pants|duster|tuque|cowboy-hat|bowler-hat|plate-armor|simple-helmet|flak-helmet)$/)![1]!;
+  else if(/-(tshirt|shirt|jacket|tribalwear|parka|pants|duster|tuque|cowboy-hat|bowler-hat|plate-armor|simple-helmet|flak-helmet|hood|tribal-headdress|cloth-mask|robe|war-veil|war-mask)$/.test(id))id=id.match(/-(tshirt|shirt|jacket|tribalwear|parka|pants|duster|tuque|cowboy-hat|bowler-hat|plate-armor|simple-helmet|flak-helmet|hood|tribal-headdress|cloth-mask|robe|war-veil|war-mask)$/)![1]!;
   else if(/-wool$/.test(id))id='wool';else if(/leather|fur|camelhide/.test(id))id='leather';
   // Schema 358: the devilstrand fabric is a folded bolt like cloth, in its red.
   else if(id==='devilstrand'||id==='synthread'||id==='hyperweave')id='cloth';
   else if(/-blocks$/.test(id))id='blocks';else if(/-chunk$/.test(id))id='chunk';
-  else if(/^shell-/.test(id))id='shell';
+  else if(/^shell-/.test(id)&&!/^shell-(emp|smoke|firefoam|antigrain)$/.test(id))id='shell';
   else if(/meal/.test(id))id='meal';else if(/longsword$/.test(id))id='longsword';else if(/spear$/.test(id))id='spear';else if(/mace$/.test(id))id='mace';
+  else id=id.match(/-(breach-axe|club|gladius|ikwa)$/)?.[1]??id;
  }
  if(/^(resource|crop)-/.test(id))id=id.replace(/^(resource|crop)-/,'plant:');
  const remove=id.endsWith('-remove');if(remove)id=id.slice(0,-7);
@@ -531,7 +546,7 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
   // All existing animal-derived textiles/food are handled above. Extra future
   // content must get an explicit symbol before it can enter the generated set.
   if(item&&/^(?:animal|corpse|mech-corpse)$/.test(String(ITEM_DEFINITIONS[original.slice(5) as keyof typeof ITEM_DEFINITIONS]?.kind)))animal(d,original,color);
-  else {cache.set(original,null);return;}
+  else if(!drawCatalogueArtwork(d,id,item?color:undefined,P)){cache.set(original,null);return;}
  }
  if(remove){d.ellipse(49,49,11,11,P.paper,1.8,P.red);d.line([[44,44],[54,54]],2.6,P.red);d.line([[44,54],[54,44]],2.6,P.red);}
  if(unfinished){d.ellipse(49,49,10,10,P.paper);d.line([[49,43],[49,49],[54,52]],1.8,P.wood);}

@@ -2,6 +2,8 @@ import {describe,expect,it} from 'vitest';
 import type {NativeControl,NativePage,NativeRow} from '../src/ui3d/native-contract';
 import {flowNativeControls,layoutNativePage,NATIVE_UI,type NativeRect,type TextMeasure} from '../src/ui3d/native-layout';
 import {ARCHITECT_WINDOW} from '../src/ui3d/native-float-menu';
+import {NATIVE_BIO_SIZE} from '../src/ui3d/native-bio-card';
+import {NATIVE_INPUT} from '../src/ui3d/native-ui-scale';
 
 const measure:TextMeasure=(text,size)=>Array.from(text).reduce((width,letter)=>width+(/\s/.test(letter)?.3:/[ilI.,:;!]/.test(letter)?.3:.54)*size,0);
 const control=(id:string,label=id):NativeControl=>({id,label,onActivate:()=>{}});
@@ -33,16 +35,16 @@ describe('native UI structure retained with the revised V480 proportions',()=>{
     expect(new Set(row.controls.map(button=>button.width)).size).toBe(1);
     expect(row.controls.every(button=>button.height===42&&button.y===row.top+3)).toBe(true);
     expect(row.controls[0]!.x).toBe(row.x+104);
-    expect(row.controls.at(-1)!.x+row.controls.at(-1)!.width).toBeCloseTo(row.x+row.width-142);
+    expect(row.controls.at(-1)!.x+row.controls.at(-1)!.width).toBeCloseTo(row.x+row.width-192);
   });
 
   it('retains input side actions on the right and keeps symbolic actions small',()=>{
     const controls=[control('less','−'),control('more','+')];
     const box=layout({id:'editor',title:'Réglages',rows:[{id:'quantity',label:'Quantité',controls,input:{value:'12',onCommit:()=>{}}}]});
     const row=box.rows[0]!;expect(row.controls.map(button=>button.control)).toEqual(controls);
-    expect(row.controls.every(button=>button.height===26&&button.width===26)).toBe(true);
-    expect(row.controls[0]!.x).toBeGreaterThan(row.x+row.labelWidth+70);
-    expect(row.controls.at(-1)!.x+row.controls.at(-1)!.width).toBe(row.x+row.width);
+    expect(row.controls.every(button=>button.height===NATIVE_INPUT.freeHeight&&button.width===NATIVE_INPUT.freeHeight)).toBe(true);
+    expect(row.controls[0]!.x).toBeGreaterThan(row.inputRect!.x+row.inputRect!.width);
+    for(const button of row.controls)inside({x:row.x,y:row.top,width:row.width,height:row.height},button);
     const arrows=flowNativeControls([control('left','↶'),control('right','↷')],{x:0,y:0,width:100,height:0},measure);
     expect(arrows.height).toBe(NATIVE_UI.button);expect(arrows.controls.map(button=>button.width)).toEqual([32,32]);
   });
@@ -117,37 +119,47 @@ describe('native UI structure retained with the revised V480 proportions',()=>{
 
   it('keeps all twelve Bio meters visible above the separated inspector tabs and footer',()=>{
     const rows:NativeRow[]=[{id:'pawn-tabs',label:'',compact:true,controls:['Journal','Matériel','Social','Bio','Besoins','Santé'].map(label=>control(label))},
-      {id:'identity',label:'Une personne',column:0},{id:'heading-bio-skills',label:'Compétences',emphasis:'heading',column:1},
-      ...Array.from({length:12},(_,i)=>({id:'skill-'+i,label:'Compétence '+i,column:1 as const,meter:{value:12,max:20,secondary:{value:50,max:100}}}))];
-    const page:NativePage={id:'inspect-pawn-bio',title:'Ada',subtitle:'Bio',portrait:{url:'data:,',label:'Ada'},layout:'inspector',width:514,height:489,columnRatio:.48,rows,actions:[control('draft','Mobiliser'),control('clear','Effacer les ordres'),control('work','Travail')]};
-    const box=layout(page),parts=box.inspectorParts!;expect([box.width,box.height]).toEqual([700,620]);
-    expect(box.header).toBe(40);expect(box.body.height).toBe(426);expect(parts.sheet).toEqual({x:0,y:0,width:700,height:474});
-    expect(parts.tabs.y).toBe(478);expect(parts.summary.y).toBe(516);expect(parts.summary.width).toBe(240);expect(parts.actions.width).toBe(420);
-    expect(parts.summary.y).toBe(parts.actions.y);expect(parts.summary.height).toBe(104);
+      {id:'bio-card',label:'',bio:{description:{label:'Une personne',hint:''},stories:[],traits:[],incapable:[],
+        skills:Array.from({length:12},(_,i)=>({id:'skill-'+i,label:'Compétence '+i,level:12,passion:1,disabled:false,hint:''}))}}];
+    const margin=NATIVE_BIO_SIZE.tabMargin;
+    const tab={id:'bio',width:NATIVE_BIO_SIZE.width+margin*2,height:NATIVE_BIO_SIZE.height+margin*2,margin};
+    const page:NativePage={id:'inspect-pawn-bio',title:'Ada',subtitle:'Bio',portrait:{url:'data:,',label:'Ada'},layout:'inspector',inspectTab:tab,rows,actions:[control('draft','Mobiliser'),control('clear','Effacer les ordres'),control('work','Travail')]};
+    const box=layout(page),parts=box.inspectorParts!;
+    expect([box.width,box.height]).toEqual([681,tab.height+195]);
+    expect(box.header).toBe(tab.margin);expect(box.body.height).toBe(tab.height-2*tab.margin);
+    expect(parts.sheet).toEqual({x:0,y:0,width:tab.width,height:tab.height});
+    expect(parts.tabs).toEqual({x:0,y:tab.height,width:432,height:30});
+    expect(parts.summary).toEqual({x:0,y:tab.height+30,width:432,height:165});
     expect(box.regions.navigation).toEqual({...parts.tabs,contentHeight:parts.tabs.height});
     const tabs=box.rows.find(row=>row.row.id==='pawn-tabs')!;
     expect(tabs.row).toMatchObject(rows[0]!);expect(tabs.row.region).toBe('navigation');expect(tabs.top+box.header).toBe(parts.tabs.y);
     for(const button of tabs.controls)inside(parts.tabs,{...button,y:button.y+box.header});
-    expect(box.rows.filter(row=>row.row.id.startsWith('skill-')).every(row=>row.top+row.height<=box.body.height)).toBe(true);
+    const card=box.rows.find(row=>row.row.id==='bio-card')!;
+    expect(card.bio!.skills).toHaveLength(12);
+    for(const skill of card.bio!.skills){
+      expect(skill.bar).toBeDefined();
+      expect(card.top+skill.bar!.y+skill.bar!.height).toBeLessThanOrEqual(box.body.height);
+    }
     expect(box.actions.map(button=>button.control)).toEqual(page.actions);
-    expect(box.actions[0]!.y).toBe(box.actions[1]!.y);expect(box.actions[2]!.y).toBeGreaterThan(box.actions[0]!.y);
-    for(const button of box.actions)inside(parts.actions,{...button,y:button.y+box.header});
-    expect(box.actions.every(button=>button.width<=205)).toBe(true);expect(box.height).toBeLessThanOrEqual(686);
+    for(const [index,button] of box.actions.entries()){
+      expect(button).toMatchObject({width:75,height:75,x:446+80*index,y:box.height-box.header-89});
+      inside(parts.actions,{...button,y:button.y+box.header});
+    }
   });
 
-  it('wraps long footer actions into two columns while all pawn tabs keep one fixed V480 body budget',()=>{
+  it('keeps long gizmo labels in fixed tiles while each tab retains its own scroll budget',()=>{
     const wideMeasure:TextMeasure=(text,size)=>Array.from(text).length*size*8/13;
     const actions=[control('draft','Mobiliser'),control('clear','Effacer tous les ordres de cette personne'),control('work','Travail')];
     const tabs:NativeRow={id:'pawn-tabs',label:'',controls:['Journal','Matériel','Social','Bio','Besoins','Santé'].map(label=>control(label))};
-    const bio:NativePage={id:'inspect-pawn-bio',title:'Ada',subtitle:'Bio',portrait:{url:'data:,',label:'Ada'},layout:'inspector',width:514,height:489,rows:[tabs,{id:'facts',label:'Dossier'}],actions};
+    const bio:NativePage={id:'inspect-pawn-bio',title:'Ada',subtitle:'Bio',portrait:{url:'data:,',label:'Ada'},layout:'inspector',inspectTab:{id:'bio',width:480,height:455,margin:17},rows:[tabs,{id:'facts',label:'Dossier'}],actions};
     const box=layoutNativePage(bio,viewport,false,wideMeasure),parts=box.inspectorParts!;
-    expect(box.actions[1]!.height).toBe(42);expect(box.actions[2]!.y-box.actions[0]!.y).toBe(50);
-    expect(box.actions[2]!.width).toBeLessThan(box.actions[1]!.width);
+    expect(box.actions.map(button=>[button.width,button.height])).toEqual([[75,75],[75,75],[75,75]]);
+    expect(box.actions.map(button=>button.x)).toEqual([446,526,606]);
     for(const button of box.actions)inside(parts.actions,{...button,y:button.y+box.header});
     for(const[width,height,bound]of[[580,520,717],[630,430,627]] as const){
-      const page:NativePage={...bio,id:'inspect-pawn-other',subtitle:undefined,width,height,rows:[tabs,...Array.from({length:30},(_,i)=>({id:'fact-'+i,label:'Information '+i}))]};
+      const page:NativePage={...bio,id:'inspect-pawn-other',subtitle:undefined,inspectTab:{id:'other',width,height,margin:10},rows:[tabs,...Array.from({length:30},(_,i)=>({id:'fact-'+i,label:'Information '+i}))]};
       const other=layout(page),navigation=other.rows.find(row=>row.row.id==='pawn-tabs')!;
-      expect(other.body.height).toBe(426);expect(other.height).toBe(620);expect(other.height).toBeLessThanOrEqual(bound);expect(navigation.height).toBe(34);
+      expect(other.body.height).toBe(height-20);expect(other.height).toBe(height+195);expect(other.height).toBeLessThanOrEqual(bound);expect(navigation.height).toBe(30);
       expect(other.rows.filter(row=>row.row.id!=='pawn-tabs').map(row=>row.row)).toEqual(page.rows.slice(1));
       expect(other.contentHeight).toBeGreaterThan(other.body.height);
     }
@@ -158,7 +170,7 @@ describe('native UI structure retained with the revised V480 proportions',()=>{
     const box=layout({id:'long',title:'Dossier',layout:'inspector',width:514,height:489,rows,actions:[control('one','Choisir'),control('two','Retour')]});
     expect(box.inspectorParts).toBeUndefined();
     expect(box.rows.map(row=>row.row)).toEqual(rows);expect(box.contentHeight).toBeGreaterThan(box.body.height);
-    expect(box.rows.at(-1)!.top+box.rows.at(-1)!.height).toBe(box.contentHeight);
+    expect(box.rows.at(-1)!.top+box.rows.at(-1)!.height+3).toBe(box.contentHeight);
     for(const action of box.actions)expect(action.y+action.height+box.header).toBeLessThanOrEqual(box.height-4);
     expect(box.actions.at(-1)!.x+box.actions.at(-1)!.width).toBeLessThan(box.width-100);
   });

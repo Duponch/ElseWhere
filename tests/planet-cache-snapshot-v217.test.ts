@@ -13,6 +13,8 @@ import { validWorldProjectile } from '../src/sim/projectile-save.ts';
 import { projectileProfile } from '../src/sim/ranged-statistics.ts';
 import type { LegacyPlanetState, PlanetTile } from '../src/sim/planet-state.ts';
 import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
+import { markCaravanSourceAtHome } from './helpers/world-maps-v255.ts';
+import { readHistoricalSave } from './scenarios/old-schema.ts';
 
 // Observe the actual full guard, without replacing any verdict. The frozen
 // V216 comparison belongs to the external A/B runner, not a tmp import in CI.
@@ -28,7 +30,7 @@ vi.mock('../src/sim/planet-save.ts', async importOriginal => {
 const DOMAIN_REFUSAL = 'Planète, groupe ou pertes incohérents.';
 const GROUP_OWNER_REFUSAL = 'Provenance de couchage au sol humain invalide ou future.';
 const GEOGRAPHY_REFUSAL = 'La géographie confirmée a changé sans remplacement.';
-const SCHEMA_REFUSAL = 'Version de schéma du snapshot invalide.';
+const SCHEMA_REFUSAL = 'Invalid or future personal orders transport.';
 function preparedPlanet(): LegacyPlanetWorld {
   const { world } = commercialCamp();
   stepWorld(world); // Bring the older camp's real incident clocks current.
@@ -162,6 +164,7 @@ test.each([false, true])('real group allocation advances the counter without wea
   const world = preparedPlanet(), encoder = new SnapshotEncoder(), decoder = new SnapshotDecoder();
   const before = adopt(decoder, packet(encoder, world)), frozen = structuredClone(before);
   const food = world.piles.find(p => p.item === 'survival-meal')!;
+  markCaravanSourceAtHome(world,food);
   const counter = legacyPlanet(world).nextGroupId;
   expect(applyCommand(world, { type: 'group-start', originMapId:actualPlanetOrigin(world), memberIds: world.pawns.slice(0, 2).map(p => p.id),
     destination: legacyPlanet(world).civilianTile, sources: [{ pileId: food.id, quantity: 4 }] }).ok).toBe(true);
@@ -193,7 +196,7 @@ test.each([false, true])('late refusal preserves epoch, revision, indexes and th
     flight: createBulletFlight({ launcherKey: `structure:${world.pawns[0]!.id}`, equipmentKey: null, intendedKey: null, usedKey: null, flags: 7, preventFriendlyFire: false,
       origin: { x: 1.5, z: 1.5 }, destination: { x: 10.5, z: 1.5 }, speedPerCoreTick: projectileProfile('mini-turret-gun', 'normal')!.projectileTilesPerCoreTick }),
     relations: { friendlyPawnIds: [], friendlyFireFactor: .4 }, arrival: null }];
-  expect(validWorldProjectile(danglingLauncher.world.projectiles[0], danglingLauncher.world, danglingLauncher.world.schemaVersion)).toBe(true);
+  expect(validWorldProjectile(danglingLauncher.world.projectiles[0], danglingLauncher.world, danglingLauncher.world.schemaVersion,core)).toBe(true);
   refuse(decoder, danglingLauncher, 'Balle ou canon lanceur invalide.');
   const late = structuredClone(retry);
   late.world.relationships = { links: [{ kind: 'sibling', aId: late.world.pawns[0]!.id, bId: late.world.nextId, recordedAt: late.world.tick }] };
@@ -308,22 +311,8 @@ test.each([false, true])('replacement, true absence, fresh adoption and historic
   expect(applyCommand(empty, { type: 'planet-adopt' }).ok).toBe(true);
   fullValidation.calls = 0; expect(adopt(decoder, packet(encoder, empty, checkpoint))).toEqual(projection(empty)); expect(fullValidation.calls).toBe(1);
   expect(empty.rng).toBe(rng); expect(empty.tick).toBe(tick); expect(emptyFrame).toEqual(emptyFrozen); expect(before).toEqual(frozen);
-  const historical = createWorld(42, 16, 16); raw(historical).schemaVersion = 195;
-  // This synthetic pre196 packet cannot carry the real future255 registries.
-  delete historical.worldMaps;delete historical.worldGroups;
-  // This synthetic schema195 witness also predates the map clock from252.
-  delete raw(historical).deterioration;
-  // The current factory also installs the prospective256 wander companion.
-  // This synthetic195 packet predates it; preserve the older mental state.
-  for(const pawn of historical.pawns)if(pawn.mental)delete pawn.mental.wander;
-  // This is a prepared transport fixture, not a genuine old save. The current
-  // generator now initializes V227 food policy/ledger keys; a V195 packet
-  // must omit those future fields before exercising planetary admission.
-  for(const policy of historical.foodPolicies??[])policy.allowed=policy.allowed.filter(item=>item!=='kibble'&&item!=='nutrient-paste-meal'&&item!=='pemmican');
-  // Only default permissions are removed from this synthetic pre-content witness.
-  // Actual historical files remain immutable and retain their separate corpus.
-  if(historical.apparelPolicies)historical.apparelPolicies=historical.apparelPolicies.map(policy=>({...policy,allowedItems:policy.allowedItems.filter(item=>!['cloth-tuque','muffalo-wool-tuque','recon-armor','recon-helmet'].includes(item))}));
-  if(historical.spoiled){delete raw(historical.spoiled).hay;delete raw(historical.spoiled).kibble;delete raw(historical.spoiled)['nutrient-paste-meal'];}
+  const historical:World=JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-camp-195.json.gz',import.meta.url)));
+  expect(historical.schemaVersion).toBe(195);
   const historicalFrame = adopt(decoder, packet(encoder, historical)), historicalFrozen = structuredClone(historicalFrame);
   const historicalRetry = packet(encoder, historical, checkpoint);
   for (const key of ['planet', 'group', 'groupLosses']) {

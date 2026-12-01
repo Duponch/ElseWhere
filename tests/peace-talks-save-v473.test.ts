@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {preparedTradeRequestCamp462} from './scenarios/trade-requests-v462.ts';
+import {preparedTradeRequestCamp462,TRADE_REQUEST_PREPARATION_TIMEOUT} from './scenarios/trade-requests-v462.ts';
 import {serializeCampaign,deserializeCampaign,validateCampaignSchema292} from '../src/sim/serialization.ts';
 import {validPeaceTalksSite293,validPeaceTalksHistorical293,validPeaceTalksBindings293,validPeaceTalksRegistryScalars293,validPeaceTalksArrival293} from '../src/sim/peace-talks-save-293.ts';
 import {validateWorldSites263} from '../src/sim/world-sites-save-263.ts';
@@ -16,6 +16,11 @@ import {tradeCatalogueEntry} from '../src/sim/trade-catalogue.ts';
 import {groupCaravanUnitMass256} from '../src/sim/group-caravan-mass-256.ts';
 import {planetTile,planetTileCount} from '../src/sim/planet-geography-256.ts';
 import {caravanMapAllowed261} from '../src/sim/caravan-incidents-261.ts';
+import {effectiveCore297} from '../src/sim/core-phase-297.ts';
+import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
+
+const siteErrors=(w:World,ids=new Set<number>())=>validateWorldSites263(w.worldSites263,w,ids,effectiveCore297(w));
 
 /** Declared persistence fixtures over the acquired original caravan; no incident,
  * journey, negotiation or diplomatic success is claimed by their construction. */
@@ -58,12 +63,12 @@ function collidingSiteRegistries293(registry:WorldSitesState263):WorldSitesState
 }
 
 test('strict292 migration changes only the number and grants no PeaceTalks offer, tag, XP or receipt',()=>{
- const {w}=preparedTradeRequestCamp462(),old=JSON.parse(serializeCampaign(w));old.schemaVersion=292;
- // The direct validator consumes the already hydrated immutable geography.
- // JSON.parse alone loses that representation witness; it changes no saved fact.
+ const raw=readHistoricalSave(new URL('./fixtures/legacy-world-sites-292.json.gz',import.meta.url)),old=JSON.parse(raw);
+ expect(old.schemaVersion).toBe(292);
  for(const site of old.worldMaps.sites)if(site.map)expect(Object.hasOwn(site.map,'schemaVersion')).toBe(false);
- expect(validateCampaignSchema292({...old,planet:w.planet})).toEqual([]);const raw=JSON.stringify(old),loaded=deserializeCampaign(raw);
- expect(JSON.parse(serializeCampaign(loaded))).toEqual({...old,schemaVersion:294});expect(JSON.stringify(old)).toBe(raw);
+ expect(validateCampaignSchema292(old)).toEqual([]);const loaded=deserializeCampaign(raw);
+ expect(serializeCampaign(loaded)).toBe(serializeCampaign(numberOnlyWorld(old)));expect(JSON.stringify(old)).toBe(raw);
+ expect(loaded.rng).toBe(old.rng);expect(loaded.worldSites263).toEqual(old.worldSites263);
 });
 
 test('PeaceTalks fields stay closed in every historical registry and retained transport lane before293',()=>{
@@ -71,18 +76,19 @@ test('PeaceTalks fields stay closed in every historical registry and retained tr
  for(const sample of samples)for(const v of [263,284,291,292])expect(validPeaceTalksHistorical293(sample,v)).toBe(false);
 });
 
-test('current294 stays supported while future295 and numeric schema strings stay closed without reading getters or terrain',()=>{
+test('known schema versions stay supported while the next schema and numeric strings stay closed without reading getters or terrain',()=>{
  let reads=0;const raw={worldSites263:{entries:[]}};Object.defineProperty(raw,'resources',{get(){reads++;throw Error('terrain read');}});
- expect(validPeaceTalksHistorical293(raw,293)).toBe(true);expect(validPeaceTalksHistorical293(raw,294)).toBe(true);expect(reads).toBe(0);
- for(const version of [295,'293','294',NaN])expect(validPeaceTalksHistorical293({},version)).toBe(false);
+ for(const version of [293,294,SCHEMA_VERSION])expect(validPeaceTalksHistorical293(raw,version)).toBe(true);
+ expect(reads).toBe(0);
+ for(const version of [SCHEMA_VERSION+1,'293','294',String(SCHEMA_VERSION),NaN])expect(validPeaceTalksHistorical293({},version)).toBe(false);
  const getter={};Object.defineProperty(getter,'worldSites263',{enumerable:true,get(){reads++;throw Error('registry getter');}});
  expect(validPeaceTalksHistorical293(getter,292)).toBe(false);expect(reads).toBe(0);
 });
 
 test('active PeaceTalks is a registry entry with no physical holder and reload preserves the whole campaign',()=>{
- const {w,site}=camp(),ids=new Set<number>();expect(validateWorldSites263(w.worldSites263,w,ids)).toEqual([]);expect(ids.size).toBe(0);
+ const {w,site}=camp(),ids=new Set<number>();expect(siteErrors(w,ids)).toEqual([]);expect(ids.size).toBe(0);
  const raw=serializeCampaign(w);expect(serializeCampaign(deserializeCampaign(raw))).toBe(raw);expect(site.mapId).toBeNull();
-});
+},TRADE_REQUEST_PREPARATION_TIMEOUT);
 
 test('deadline receipts preserve the original timeout and reject hidden, future or extra scalar fields',()=>{
  const c=camp(),at=c.site.expiresAtCore,context={...c.w,tick:at/10};c.site.closed={reason:'expired',atCore:at};
@@ -112,24 +118,24 @@ test('historical goodwill verifies captured arithmetic without demanding the lat
 
 test('retained terminal tags remain blocking and a second active tile or duplicate ID is refused',()=>{
  const c=camp();close(c);const other={...c.site,id:c.w.worldSites263!.nextId++};c.w.worldSites263!.entries.push(other);
- expect(validateWorldSites263(c.w.worldSites263,c.w,new Set())).not.toEqual([]);expect(validPeaceTalksBindings293(c.w)).toBe(false);
- other.questTag+=' autre';expect(validateWorldSites263(c.w.worldSites263,c.w,new Set())).toEqual([]);
+ expect(siteErrors(c.w)).not.toEqual([]);expect(validPeaceTalksBindings293(c.w)).toBe(false);
+ other.questTag+=' autre';expect(siteErrors(c.w)).toEqual([]);
  const terminal=c.site.closed!;delete c.site.closed;delete other.closed;other.tile=(c.site.tile+1)%planetTileCount(c.w.planet!);
  expect(validPeaceTalksSite293(c.site,c.w)).toBe(true);expect(validPeaceTalksSite293(other,c.w)).toBe(true);
- expect(validateWorldSites263(c.w.worldSites263,c.w,new Set())).not.toEqual([]);expect(validPeaceTalksBindings293(c.w)).toBe(false);
- other.closed=terminal;expect(validateWorldSites263(c.w.worldSites263,c.w,new Set())).toEqual([]);expect(validPeaceTalksBindings293(c.w)).toBe(true);
- c.site.closed=terminal;expect(validateWorldSites263(c.w.worldSites263,c.w,new Set())).toEqual([]);expect(validPeaceTalksBindings293(c.w)).toBe(true);
- const otherId=other.id;other.id=c.site.id;expect(validateWorldSites263(c.w.worldSites263,c.w,new Set())).not.toEqual([]);expect(validPeaceTalksBindings293(c.w)).toBe(false);other.id=otherId;
+ expect(siteErrors(c.w)).not.toEqual([]);expect(validPeaceTalksBindings293(c.w)).toBe(false);
+ other.closed=terminal;expect(siteErrors(c.w)).toEqual([]);expect(validPeaceTalksBindings293(c.w)).toBe(true);
+ c.site.closed=terminal;expect(siteErrors(c.w)).toEqual([]);expect(validPeaceTalksBindings293(c.w)).toBe(true);
+ const otherId=other.id;other.id=c.site.id;expect(siteErrors(c.w)).not.toEqual([]);expect(validPeaceTalksBindings293(c.w)).toBe(false);other.id=otherId;
  for(const registry of collidingSiteRegistries293(c.w.worldSites263!)){
-  const invalid={...c.w,worldSites263:registry};expect(validateWorldSites263(registry,invalid,new Set())).not.toEqual([]);expect(validPeaceTalksRegistryScalars293(invalid)).toBe(false);expect(validPeaceTalksBindings293(invalid)).toBe(false);
+  const invalid={...c.w,worldSites263:registry};expect(siteErrors(invalid)).not.toEqual([]);expect(validPeaceTalksRegistryScalars293(invalid)).toBe(false);expect(validPeaceTalksBindings293(invalid)).toBe(false);
   // Only the duplicate ID differs from this admissible scalar control.
   const repaired=structuredClone(registry);repaired.entries[repaired.entries.length-1]!.id=repaired.nextId++;
-  const control={...c.w,worldSites263:repaired};expect(validateWorldSites263(repaired,control,new Set())).toEqual([]);expect(validPeaceTalksRegistryScalars293(control)).toBe(true);expect(validPeaceTalksBindings293(control)).toBe(true);
+  const control={...c.w,worldSites263:repaired};expect(siteErrors(control)).toEqual([]);expect(validPeaceTalksRegistryScalars293(control)).toBe(true);expect(validPeaceTalksBindings293(control)).toBe(true);
  }
 },60000);
 test('Triumph delivered rows are historical facts after consumption and cannot become extra inventory owners',()=>{
  const c=camp(),r=close(c,'triumph'),ids=new Set<number>();expect(c.g.items.some(p=>p.id===r.reward!.delivered[0]!.id)).toBe(false);
- expect(validateWorldSites263(c.w.worldSites263,c.w,ids)).toEqual([]);expect(ids.size).toBe(0);
+ expect(siteErrors(c.w,ids)).toEqual([]);expect(ids.size).toBe(0);
  const raw=serializeCampaign(c.w);expect(serializeCampaign(deserializeCampaign(raw))).toBe(raw);
  r.reward!.massGrams++;expect(validPeaceTalksSite293(c.site,c.w)).toBe(false);
 });

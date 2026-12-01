@@ -20,6 +20,7 @@ import {createPlantLife} from '../../src/sim/plant-life.ts';
 import {PLANT_DEFINITIONS} from '../../src/sim/plants.ts';
 import {resolveSelectedToxicFallout294} from '../../src/sim/toxic-fallout-incident-294.ts';
 import {TOXIC_FALLOUT_DOSE_INTERVAL294} from '../../src/sim/toxic-fallout-state-294.ts';
+import {initializeDeclaredFixtureTick297} from './initial-core-clock-v492.ts';
 import {TICKS_PER_DAY,type World,type Command,type Cell,type Resource,type Structure} from '../../src/sim/types.ts';
 
 export const FALLOUT_PREPARED_DAY481=60*TICKS_PER_DAY;
@@ -29,7 +30,8 @@ export const FALLOUT_PREPARED_DAY481=60*TICKS_PER_DAY;
  * Shared by Node, ordinary browser import and tests; no vitest dependency. */
 export function makeFalloutColony481(size=32):World {
  const w=createWorld(481,size,size);w.pawns=[];w.resources=[];w.piles=[];w.jobs=[];w.structures=[];w.stockpiles=[];w.growingZones=[];refreshStock(w);
- w.gameProfile=crashlandedProfile();w.tick=FALLOUT_PREPARED_DAY481-1;w.scenario={id:'crashlanded',revision:8,landing:{x:4,z:4}};w.site=resolveSite(w.seed,{hilliness:'flat',biome:'boreal-forest'});
+ initializeDeclaredFixtureTick297(w,FALLOUT_PREPARED_DAY481-1);
+ w.gameProfile=crashlandedProfile();w.scenario={id:'crashlanded',revision:8,landing:{x:4,z:4}};w.site=resolveSite(w.seed,{hilliness:'flat',biome:'boreal-forest'});
  w.deterioration=createDeteriorationState(w.seed,w.tick);w.breakdown=newBreakdownCalendar(w.seed,w.tick);w.apparelWear=createApparelWearCalendar(w.tick,(w.seed^0x0a77e1)>>>0);
  if(w.site.revision===2)initializeWildFlora(w,w.site);
  enableCassandraRaids(w,true);adoptFluIncidents(w);adoptSiteClimate(w);adoptMiscIncidents(w);return w;

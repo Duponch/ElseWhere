@@ -10,7 +10,7 @@ import {adultAgeTicks} from '../src/sim/animal-life.ts';
 import {travelEnd,type TravelSegment} from '../src/sim/travel-timing.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation-assembler.ts';
-import type {World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
 
 const originalHare={species:'hare'} as Pick<WildAnimal,'species'|'growthTracker'>;
@@ -27,7 +27,7 @@ function oldEdge():TravelSegment {
  * all records are declared before the first authoritative Core advance. */
 function declared(capped:boolean):{world:World;animal:WildAnimal} {
  const world=deconstructionCamp(1,32);
- expect([world.schemaVersion,world.tick,world.phaseCore297]).toEqual([298,0,0]);
+ expect([world.schemaVersion,world.tick,world.phaseCore297]).toEqual([SCHEMA_VERSION,0,0]);
  enableWildlife(world,0);
  const animal:WildAnimal={id:world.nextId++,species:'hare',sex:'female',ageTicks:adultAgeTicks('hare'),
   x:5,z:5,food:.1,rest:1,state:'moving',path:[],nextDecision:100,motion:capped?paidCapEdge():oldEdge()};
@@ -42,7 +42,7 @@ function seven(world:World):void {
  expect(world.rng).toBe(rng);expect(world.nextId).toBe(nextId);expect(world.wildlife!.rng).toBe(animalRng);
 }
 
-test('prospective paid450 animal codec extends to current298; the literal historical envelope remains admitted',()=>{
+test('prospective paid450 animal codec remains admitted from 298 through the current schema',()=>{
  const prospective=paidCapEdge(),legacy=oldEdge(),before=JSON.stringify([prospective,legacy]);
  expect(prospective.end).toBe(45);expect(legacy.end).toBe(3.2);
  expect(validWildlifeMotionTiming(0,296,originalHare,prospective)).toBe(false);
@@ -50,7 +50,8 @@ test('prospective paid450 animal codec extends to current298; the literal histor
  expect(validWildlifeMotionTiming(0,298,originalHare,prospective)).toBe(false);
  for(const version of [87,256,263,296])expect(validWildlifeMotionTiming(0,version,originalHare,legacy)).toBe(true);
  expect(validWildlifeMotionTiming(0,298,originalHare,legacy,7)).toBe(true);
- expect(validWildlifeMotionTiming(0,299,originalHare,prospective,7)).toBe(false);
+ expect(validWildlifeMotionTiming(0,SCHEMA_VERSION,originalHare,prospective,7)).toBe(true);
+ expect(validWildlifeMotionTiming(0,SCHEMA_VERSION+1,originalHare,prospective,7)).toBe(false);
  expect(JSON.stringify([prospective,legacy])).toBe(before);
 });
 
@@ -64,7 +65,7 @@ test('active prospective animal edge at real phase7 saves/reloads and preserves 
  expect(serializeWorld(loaded)).toBe(serializeWorld(world));expect(animal.motion).toEqual(edge);
 });
 
-test('active historical animal edge is not converted or repriced by current297 whole save/reload at phase7',()=>{
+test('active historical animal edge is not converted or repriced on current whole save/reload at phase7',()=>{
  const {world,animal}=declared(false),edge=structuredClone(animal.motion);seven(world);
  const raw=serializeWorld(world),loaded=deserializeWorld(raw);
  expect(serializeWorld(loaded)).toBe(raw);expect(animal.motion).toEqual(edge);

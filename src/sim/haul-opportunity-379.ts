@@ -88,5 +88,5 @@ export function processHaulOpportunity379(w:World,p:Pawn,move:(target:Cell,allow
  const quantity=Math.min(t.haulOpportunity379.quantity,Math.max(0,carryStackLimit379(w,p,carry.item)-carry.quantity));if(quantity<=0){deliverHeld(w,p,t);return;}
  mergePileEgg256(carry,quantity,source.egg);mergePileContamination(carry,quantity,source.foodPoison);mergeThingDamage(carry,quantity,source.damage,pileMaxHp(carry,w.schemaVersion));mergeRot(carry,quantity,rotAge(source,w.tick),w.tick);
  markPileContentWrite379(carry).quantity+=quantity;markPileContentWrite379(source).quantity-=quantity;if(!source.quantity)splicePileEntries(w.piles,w.piles.indexOf(source),1);
- t.pickupCell={...cell};deliverHeld(w,p,t);refreshStock(w);planNextHaulOpportunity379(w,p);
+ t.pickupCell={x:cell.x,z:cell.z};deliverHeld(w,p,t);refreshStock(w);planNextHaulOpportunity379(w,p);
 }

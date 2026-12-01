@@ -1,13 +1,12 @@
-import {legacyPlanet} from './helpers/legacy-fixture-guards.ts';
 import {expect,test} from 'vitest';
 import {readColonistAvailability,isLocallyControllableColonist,type ColonistAvailability} from '../src/ui/colonist-availability';
+import {readAvailabilityStatusAlerts} from '../src/ui/status-alerts';
 import {draftablePawns} from '../src/ui/drafting-controls';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {createScenarioWorld} from '../src/sim/new-game';
 import {createStartingCandidateRoster,startingPartyFromRoster} from '../src/sim/starting-candidates';
 import {generateStartingWorld,resolveStartingSite,startingSiteChoices} from '../src/sim/starting-world';
 import {addMaterial} from '../src/sim/materials';
-import {tryGroupDeparture} from '../src/sim/group-driver';
 import {createMedicalRecord,addResolvedInjury,medicalStatus} from '../src/sim/injury-state';
 import {reconcilePawnHealth} from '../src/sim/health';
 import {BLOOD_UNIT} from '../src/sim/injury-rules';
@@ -17,8 +16,11 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import {SnapshotDecoder,SnapshotEncoder,type SnapshotValidationContext} from '../src/bridge/snapshots';
 import {createOwnedValidationGeometry} from '../src/sim/owned-validation-geometry';
 import {PowerParentValidationCache} from '../src/sim/power-parent-validation';
+import {postFor} from '../src/sim/world-map-context';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import {medicalCamp,controlledInjury} from './scenarios/health';
 import {commercialCamp} from './helpers/commercial-v193';
+import {away,harness,group as groupState} from './helpers/group-admission-v412';
 import type {Pawn,World} from '../src/sim/types';
 
 // The one-adoption query context used by the closed MAIN consumer. Public
@@ -35,9 +37,9 @@ function unavailable(w:World):Extract<ColonistAvailability,{kind:'unavailable'}>
   if(result.kind!=='unavailable')throw Error('Expected unavailable projection');return result;
 }
 function checkpoint(w:World):World {
-  expect(validateWorld(w)).toEqual([]);
-  const before=serializeWorld(w),projection=readColonistAvailability(w),resumed=deserializeWorld(before);
-  expect(serializeWorld(w)).toBe(before);expect(resumed).toEqual(w);expect(readColonistAvailability(resumed)).toEqual(projection);
+  const errors=validateWorld(w);expect(errors,errors.join(' ')).toEqual([]);
+  const before=serializeWorld(w),projection=readColonistAvailability(campaignPresentation(w)),resumed=deserializeWorld(before);
+  expect(serializeWorld(resumed)).toBe(before);expect(resumed).toEqual(w);expect(readColonistAvailability(campaignPresentation(resumed))).toEqual(projection);
   const adopted=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
   expect(adopted.status,adopted.status==='resync'?adopted.reason:adopted.status).toBe('applied');if(adopted.status==='applied')expect(readColonistAvailability(adopted.world)).toEqual(projection);
   return resumed;
@@ -180,7 +182,11 @@ test.each(['RAW','MAIN'] as const)('%s: a real orbital-only commercial visit reg
   const visit=w.commercialTrip;if(visit?.phase!=='at-post')throw Error('Expected real commercial visit');
   // This exercises strict orbital identity admission without the separate
   // relationship branch, including the prospective runtime orbital adoption.
-  expect(w.orbital).toBeDefined();expect(w.civilianPost!.stock.length).toBeGreaterThan(0);
+  const site=w.worldMaps!.sites.find(s=>s.id===w.worldMaps!.rootMapId)!;
+  const post=postFor(w,site);
+  expect(w.orbital).toBeDefined();expect(post?.stock.length).toBeGreaterThan(0);
+  expect(w.worldGroups!.posts).toHaveLength(1);
+  expect(campaignPresentation(w).civilianPost).toEqual(post);
   for(const field of ['planet','relationships','group','groupLosses'] as const)expect(Object.hasOwn(w,field)).toBe(false);
   for(const p of [...w.pawns,visit.pawn]){
     expect(Object.hasOwn(p,'romanceMemories')).toBe(false);expect(Object.hasOwn(p,'familyBereavement')).toBe(false);
@@ -210,62 +216,77 @@ test.each(['RAW','MAIN'] as const)('%s: a real orbital-only commercial visit reg
   const goodBefore=structuredClone(good),recovered=decoder.adopt(good);
   expect(recovered.status,recovered.status==='resync'?recovered.reason:recovered.status).toBe('applied');
   if(recovered.status!=='applied')throw Error('Expected recovery at the same refused revision');
-  expect(recovered.world).toEqual(w);expect(readColonistAvailability(recovered.world)).toEqual(projection);
+  expect(recovered.world).toEqual(campaignPresentation(w));expect(readColonistAvailability(recovered.world)).toEqual(projection);
   expect(good).toEqual(goodBefore);expect(held).toEqual(heldBefore);
 });
 
 function departedGroup(){
-  const w=createScenarioWorld(337,32,'crashlanded');
-  for(const p of w.pawns){delete p.health;delete p.background;delete p.traits;p.hunger=95;p.rest=95;p.recreation.level=100;p.apparelAutomation=false;p.schedule.fill('work');
+  const f=harness(),{w,map}=f;
+  for(const p of map.pawns){delete p.health;delete p.background;delete p.traits;p.hunger=95;p.rest=95;p.recreation.level=100;p.apparelAutomation=false;p.schedule.fill('work');
     for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;}
   // Admission and departure both require a capable resident. Incapacitate
   // that resident only after the original travellers actually leave.
-  const originals=w.pawns.slice(0,2);addMaterial(w,'food',originals.length,{type:'inventory',pawnId:originals[0]!.id},'survival-meal');
-  expect(applyCommand(w,{type:'planet-adopt'}).ok).toBe(true);
-  expect(applyCommand(w,{type:'group-start',memberIds:originals.map(p=>p.id),destination:legacyPlanet(w).civilianTile,sources:[]}).ok).toBe(true);
+  const originals=map.pawns.slice(0,2);
+  addMaterial(map,'silver',7,{type:'inventory',pawnId:originals[0]!.id},'silver');
+  const baggage=map.piles.find(p=>p.item==='silver'&&p.owner.type==='inventory'&&p.owner.pawnId===originals[0]!.id)!;
+  const id=f.start(originals);
   expect(readColonistAvailability(w)).toEqual({kind:'available',pawnIds:w.pawns.map(p=>p.id).sort((a,b)=>a-b)});
   const blockedPreparation=structuredClone(w);disableLocals(blockedPreparation);
-  expect(unavailable(blockedPreparation).local).toHaveLength(w.pawns.length);expect(unavailable(blockedPreparation).away).toEqual([]);
-  const forming=w.group;if(!forming||!('exits' in forming))throw Error('Expected real group intent');forming.phase='leaving';
-  // Prepare only the final movement frontier; the actual producer transfers
-  // original actors and possessions, not a copied off-map test roster.
-  for(const exit of forming.exits){const p=w.pawns.find(p=>p.id===exit.pawnId)!;if(!exit.cell)throw Error('Expected legal exit');
-    p.x=exit.cell.x;p.z=exit.cell.z;p.state='idle';p.path=[];p.moveCooldown=0;p.planCooldown=0;delete p.motion;}
-  tryGroupDeparture(w);const group=w.group;if(!group||!('members' in group))throw Error('Expected atomic departure');
-  group.phase='at-site';group.tile=legacyPlanet(w).civilianTile;group.destination=group.tile;group.route=[group.tile];group.segment=null;group.stop={kind:'at-site'};
+  const blockedView=campaignPresentation(blockedPreparation);
+  expect(unavailable(blockedView).local).toHaveLength(w.pawns.length);expect(unavailable(blockedView).away).toEqual([]);
+  f.until(()=>groupState(f,id).phase==='at-site',5000);
+  const group=away(f,id);
   disableLocals(w);
-  return {w,group,originals};
+  expect(group.items).toContain(baggage);
+  return {...f,id,group,originals,baggage};
 }
 
 test('group formation references become real original owners, including a stopped living traveller',()=>{
-  const {w,group,originals}=departedGroup();
+  const {w,id,group,originals,command}=departedGroup();
   for(const p of originals)expect(group.members.find(q=>q.id===p.id)).toBe(p);
-  expect(unavailable(w).away).toEqual(originals.map(p=>({...identity(p),owner:'group-away',phase:'at-site'})));checkpoint(w);
-  expect(applyCommand(w,{type:'group-pause',paused:true}).ok).toBe(true);
+  const view=campaignPresentation(w);
+  expect(unavailable(view).away).toEqual(originals.map(p=>({...identity(p),owner:'group-away',phase:'at-site'})));checkpoint(w);
+  expect(readAvailabilityStatusAlerts(view).filter(row=>row.key.startsWith('availability-away:')).map(row=>row.key))
+    .toEqual(originals.map(p=>`availability-away:${p.id}`));
+  command({type:'group-pause',groupId:id,paused:true});
   expect(group.stop).toEqual({kind:'at-site'});
-  expect(unavailable(w).away).toHaveLength(originals.length);expect(unavailable(w).deaths).toEqual([]);checkpoint(w);
+  expect(unavailable(campaignPresentation(w)).away).toHaveLength(originals.length);
+  expect(unavailable(campaignPresentation(w)).deaths).toEqual([]);checkpoint(w);
 });
 
 test('actual group entry transfers originals back to map; unloading contains references only',()=>{
-  const {w,group,originals}=departedGroup();
-  // Prepare the arrival frontier; this is not certification of a played route.
-  group.phase='awaiting-entry';group.tile=legacyPlanet(w).homeTile;group.destination=group.tile;
-  group.route=[group.tile];group.stop={kind:'awaiting-entry'};
-  expect(unavailable(w).away.map(p=>p.phase)).toEqual(originals.map(()=>'awaiting-entry'));checkpoint(w);
-  stepWorld(w);expect(w.group?.phase).toBe('unloading');
-  for(const p of originals)expect(w.pawns.find(q=>q.id===p.id)).toBe(p);
+  const f=departedGroup(),{w,map,id,originals,command,baggage}=f;
+  const border=map.tiles.flatMap((tile,index)=>{
+    const x=index%map.width,z=Math.floor(index/map.width);
+    return x===0||x===map.width-1||z===0||z===map.height-1?[{tile,index}]:[];
+  });
+  // The actual return finder must wait while all edge cells are blocked.
+  for(const {index} of border)map.tiles[index]={terrain:'rock',stone:'granite'};
+  command({type:'group-route',groupId:id,destination:w.planet!.homeTile});
+  f.until(()=>w.worldGroups!.groups.some(g=>g.state.id===id&&g.state.phase==='awaiting-entry'),5000);
+  expect(unavailable(campaignPresentation(w)).away.map(p=>p.phase)).toEqual(originals.map(()=>'awaiting-entry'));checkpoint(w);
+  expect(away(f,id).items.find(p=>p.id===baggage.id)?.owner).toEqual({type:'inventory',pawnId:originals[0]!.id});
+  expect(w.worldMaps!.sites.find(s=>s.id===w.worldMaps!.rootMapId)?.kind).toBe('settlement');
+  for(const {index,tile} of border)map.tiles[index]=tile;
+  command({type:'group-enter',groupId:id,mode:'visit'});
+  const unloading=w.worldGroups!.groups.find(g=>g.state.id===id)?.state;
+  expect(unloading,JSON.stringify({owner:baggage.owner,events:w.worldGroups!.events.slice(-2)}))
+    .toMatchObject({phase:'unloading',pendingPileIds:expect.arrayContaining([baggage.id])});
+  expect(map.piles).toContain(baggage);
+  for(const p of originals)expect(map.pawns.find(q=>q.id===p.id)).toBe(p);
   expect(readColonistAvailability(w)).toEqual({kind:'available',pawnIds:originals.map(p=>p.id).sort((a,b)=>a-b)});checkpoint(w);
   const blockedUnload=structuredClone(w);disableLocals(blockedUnload);
-  expect(unavailable(blockedUnload).local).toHaveLength(w.pawns.length);expect(unavailable(blockedUnload).away).toEqual([]);
+  const blockedView=campaignPresentation(blockedUnload);
+  expect(unavailable(blockedView).local).toHaveLength(w.pawns.length);expect(unavailable(blockedView).away).toEqual([]);
 });
 
 test('a real clinical loss transfers the original from living group to terminal without ending the other travellers',()=>{
-  const {w,group,originals}=departedGroup(),p=originals[0]!;
+  const f=departedGroup(),{w,group,originals}=f,p=originals[0]!;
   p.health=createMedicalRecord(w.tick);addResolvedInjury(p.health,'right-hand','cut',6000,()=>.999999);
   p.health.bloodLoss=BLOOD_UNIT-1;p.medicalCare='none';const status=medicalStatus(p.health);p.state=status==='mobile'?'idle':status;
-  until(w,()=>!!w.groupLosses?.some(loss=>loss.pawn.id===p.id),6);
-  const loss=w.groupLosses!.find(l=>l.pawn.id===p.id)!;expect(loss.pawn).toBe(p);expect(group.members).not.toContain(p);
-  const view=unavailable(w);expect(view.deaths).toEqual([{...identity(p),owner:'group-loss',deathAt:p.health.death!.tick}]);
+  f.until(()=>w.worldGroups!.losses.some(loss=>loss.pawn.id===p.id),6);
+  const loss=w.worldGroups!.losses.find(l=>l.pawn.id===p.id)!;expect(loss.pawn).toBe(p);expect(group.members).not.toContain(p);
+  const view=unavailable(campaignPresentation(w));expect(view.deaths).toEqual([{...identity(p),owner:'group-loss',deathAt:p.health.death!.tick}]);
   expect(view.away.map(q=>q.id)).toEqual(originals.slice(1).map(q=>q.id));checkpoint(w);
 });
 
