@@ -11,11 +11,15 @@ const percentage=(value:number)=>`${Math.round(Math.max(0,Math.min(1,value))*100
 /** Snapshot projection: neither discovers reserves nor promises that an
  * assigned worker has already reached the interaction cell. */
 export function deepDrillingInspection(world:World,structure:Structure):string {
-  if(structure.kind!=='deep-drill'&&structure.kind!=='ground-scanner')return '';
+  if(structure.kind!=='deep-drill'&&structure.kind!=='ground-scanner'&&structure.kind!=='long-range-scanner')return '';
   const powered=powerWatts(structure,world)<0;
   const state=structure.breakdown?'En panne':structure.power?.switchOn===false?'Arrêt manuel':powered?'Alimenté':'Sans alimentation';
   const worker=world.pawns.find(p=>p.deepWork?.structureId===structure.id);
   const work=worker?` · ${worker.name} ${deepWorkInProgress(world,structure.id)?'travaille au contact':'rejoint le poste'}`:' · en attente d’un travailleur disponible et d’un accès';
+  if(structure.kind==='long-range-scanner'){
+    const roofed=footprintCells(structure).some(c=>isRoofed(world,c.z*world.width+c.x));
+    return `${state} · 700 W · ${roofed?'Bloqué par un toit':'À ciel ouvert'}${work} · Découverte garantie à huit jours de travail effectif : ${percentage((structure.deepScanner?.daysWorking??0)/8)}`;
+  }
   if(structure.kind==='ground-scanner'){
     const roofed=footprintCells(structure).some(c=>isRoofed(world,c.z*world.width+c.x));
     return `${state} · 700 W · ${!deepBedrock(world)?'Absence de socle rocheux':roofed?'Scanner bloqué : une partie de son empreinte est sous toit':'Empreinte sans toit'}${work}`+

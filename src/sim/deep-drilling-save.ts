@@ -3,13 +3,14 @@ import { isColonist } from './affiliation.ts';
 import { deepWorkSpot } from './deep-drilling-rules.ts';
 import { serviceCell } from './service-reservations.ts';
 import { deepResourceKindAvailable } from './deep-resources.ts';
+import {isScanOre412} from './long-range-scanner-412.ts';
 import type { World } from './types.ts';
 
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 const finite=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 const keys=(v:Record<string,unknown>,required:string[],optional:string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
-const kinds=['deep-drill','ground-scanner'];
+const kinds=['deep-drill','ground-scanner','long-range-scanner'];
 
 /** One transport/file contract for acquired reserves, building work and real
  * operator claims. Temporary power, light and roof conditions reconcile in play. */
@@ -47,9 +48,11 @@ export function validDeepDrillingTransport(w:World|Pick<World,'tick'|'width'|'he
           ||drill.lastUsedAt!==undefined&&!int(drill.lastUsedAt,0,tick))return false;
       }
       if(Object.hasOwn(s,'deepScanner')){
-        if(s.kind!=='ground-scanner'||!obj(scanner)||!keys(scanner,['daysWorking'],['lastScanAt','lastUserSpeed'])
-          ||!finite(scanner.daysWorking,0,6.01)||scanner.lastScanAt!==undefined&&!int(scanner.lastScanAt,0,tick)
+        const longRange=s.kind==='long-range-scanner';
+        if((longRange?version<412:s.kind!=='ground-scanner')||!obj(scanner)||!keys(scanner,['daysWorking'],['lastScanAt','lastUserSpeed',...longRange?['target412']:[]])
+          ||!finite(scanner.daysWorking,0,longRange?8.01:6.01)||scanner.lastScanAt!==undefined&&!int(scanner.lastScanAt,0,tick)
           ||scanner.lastUserSpeed!==undefined&&!finite(scanner.lastUserSpeed,.1,100)
+          ||'target412'in scanner&&!isScanOre412(scanner.target412)
           ||(scanner.lastScanAt===undefined)!==(scanner.lastUserSpeed===undefined))return false;
       }
     }
@@ -57,12 +60,11 @@ export function validDeepDrillingTransport(w:World|Pick<World,'tick'|'width'|'he
     const claimed=new Set<number>(),spots=new Set<number>();
     for(const p of local!.pawns){
       if(!Object.hasOwn(p,'deepWork'))continue;
-      if(!local!.deepResources)return false;
       const t:unknown=p.deepWork;
       if(!obj(t)||!keys(t,['structureId','spot','kind'])||!int(t.structureId,1,w.nextId-1)||!['drill','scan'].includes(String(t.kind))
         ||!obj(t.spot)||!keys(t.spot,['x','z'])||!int(t.spot.x,0,w.width-1)||!int(t.spot.z,0,w.height-1))return false;
       const s=local!.structures.find(s=>s.id===t.structureId),spot=t.spot.z*w.width+t.spot.x;
-      if(!s||s.kind!==(t.kind==='drill'?'deep-drill':'ground-scanner')||claimed.has(s.id)||spots.has(spot))return false;
+      if(!s||(s.kind==='long-range-scanner'?version<412||t.kind!=='scan':!local!.deepResources||s.kind!==(t.kind==='drill'?'deep-drill':'ground-scanner'))||claimed.has(s.id)||spots.has(spot))return false;
       const expected=deepWorkSpot(s);
       if(expected.x!==t.spot.x||expected.z!==t.spot.z||p.state==='working'&&(p.x!==t.spot.x||p.z!==t.spot.z||p.path.length||p.moveCooldown>0||(p.motion?.end??0)>w.tick))return false;
       // Match the file reader's active-service census. Admission reservations

@@ -15,10 +15,12 @@ import { interruptWork } from './interrupted-cargo.ts';
 import type { NeedContext } from './needs.ts';
 import type { Cell,Pawn,Structure,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
+import {healthRandom} from './health.ts';
+import {discoverMineralSite412,scanOreLabel412} from './long-range-scanner-412.ts';
 
 export interface DeepWorkProposal {task:DeepWorkTask;path:Cell[]}
 export function deepWorkWanted(world:World,pawn:Pawn):boolean {
-  return world.schemaVersion>=215&&!!world.deepResources&&world.structures.some(s=>(s.kind==='deep-drill'||s.kind==='ground-scanner')&&!deepWorkReason(world,pawn,s));
+  return world.schemaVersion>=215&&!!(world.deepResources||world.schemaVersion>=412&&world.worldSites263)&&world.structures.some(s=>(s.kind==='deep-drill'||s.kind==='ground-scanner'||s.kind==='long-range-scanner')&&!deepWorkReason(world,pawn,s));
 }
 export function deepWorkProposal(world:World,pawn:Pawn,s:Structure,reach:Reachability):DeepWorkProposal|undefined {
   if(deepWorkReason(world,pawn,s))return;
@@ -63,15 +65,20 @@ function drillTick(world:World,pawn:Pawn,s:Structure,light:number):boolean {
 }
 function scannerTick(world:World,pawn:Pawn,s:Structure,light:number,ctx:NeedContext):void {
   const state=s.deepScanner??={daysWorking:0},speed=Math.fround(deepResearchSpeed(pawn,light));
+  const longRange=s.kind==='long-range-scanner',mtb=longRange?4:3,guaranteed=longRange?8:6;
   state.lastScanAt=world.tick;state.lastUserSpeed=speed;
   for(let sub=0;sub<10;sub++){
     state.daysWorking=Math.fround(state.daysWorking+Math.fround(speed/60000));
     const core=(world.tick-1)*10+sub+1;
     if((core+s.id)%59!==0)continue;
-    const resources=world.deepResources!,roll=deepRandom(resources),chance=Math.fround(59/Math.fround(Math.fround(3/speed)*60000));
-    if(roll<chance||state.daysWorking>=6){
-      const found=discoverDeepDeposit(world);state.daysWorking=0;
-      if(found)ctx.event(`${pawn.name} a découvert un gisement souterrain.`);
+    const roll=longRange?healthRandom(world):deepRandom(world.deepResources!);
+    const chance=longRange?-Math.expm1(-59*speed/(mtb*60000)):Math.fround(59/Math.fround(Math.fround(mtb/speed)*60000));
+    if(roll<chance||state.daysWorking>=guaranteed){
+      state.daysWorking=0;
+      if(longRange){
+        const ore=state.target412??'gold';
+        if(discoverMineralSite412(world,ore))ctx.event(`${pawn.name} a localisé un gisement ${scanOreLabel412(ore)} sur le globe.`);
+      }else if(discoverDeepDeposit(world))ctx.event(`${pawn.name} a découvert un gisement souterrain.`);
     }
   }
   pawn.skills.intellectual??={...intellectualSkill(pawn)};learnSkill(pawn.skills.intellectual,350,pawn);

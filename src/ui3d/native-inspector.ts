@@ -19,6 +19,7 @@ import type { MedicalRecord } from '../sim/injury-types';
 import type { CookingBill, BillSettings } from '../sim/cooking-types';
 import type { BillWorkerOptions283 } from '../sim/bill-worker-state-283';
 import { mapObjectActions, mapObjectGroupActions, requestedPowerToggle } from '../ui/map-object-actions';
+import {SCAN_ORES_412,scanOreLabel412} from '../sim/long-range-scanner-412';
 import { mapObjectsAt, mapObjectExists, type MapObjectSelection } from '../ui/map-object-selection';
 import { selectedMapJob296 } from '../ui/wall-door-selection-296';
 import {constructionMaterialLines,constructionMaterialLabel,constructionThingLabel} from '../ui/construction-material-presentation';
@@ -921,6 +922,11 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     }));
     if (use && (structure.kind === 'heater' || structure.kind === 'cooler')) rows.push({ id: 'climate-target', label: 'Température de consigne', value: String(structure.heater?.target ?? structure.cooler?.target), controls: ([-10, -1, 1, 10, null] as const).map(offset => command(`climate-${offset}`, offset === null ? 'Réinitialiser' : signed(offset), structure.kind === 'heater' ? { type: 'heater-adjust', structureId: structure.id, offset } : { type: 'cooler-adjust', structureId: structure.id, offset })) });
     const power = powerInspection(world, structure); if (power) rows.push(row('power-details', 'Énergie et fonctionnement', undefined, power));
+    if(use&&structure.kind==='long-range-scanner'){
+      const current=structure.deepScanner?.target412??'gold';
+      const choices=SCAN_ORES_412.map(ore=>command('scan-ore-'+ore,scanOreLabel412(ore),{type:'scanner-target412',structureId:structure.id,ore}));
+      rows.push({id:'scanner-target',label:'Minerai recherché',controls:[selectOf('scanner-target','Choisir un minerai',scanOreLabel412(current),choices,false)]});
+    }
     const brewing = brewingInspection265(world, structure); if (brewing) rows.push(row('brewing-details', 'Brassage et fermentation', undefined, brewing));
     const eggBox = eggBoxInspection374Text(world, structure); if (eggBox) rows.push(row('egg-box-content', 'Boîte à œufs', undefined, eggBox));
     const facilities = toolCabinetInspection355(world, structure); if (facilities) rows.push(row('tool-cabinet-links', structure.kind === 'tool-cabinet' ? 'Établis liés' : 'Installations liées', undefined, facilities));

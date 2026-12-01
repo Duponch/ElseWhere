@@ -6,6 +6,7 @@ import {generateItemStashStorage400263,ITEM_STASH_STORAGE_SEED_PART_263} from '.
 import {populateWorldTargetDefenders263} from './world-target-defence-263.ts';
 import {prepareSettlementInhabitants263} from './settlement-inhabitants-263.ts';
 import {constructSiteOutpost400263,type SiteOutpostBuilt263} from './world-site-outpost-263.ts';
+import {generateMineralLump412} from './mineral-site-412.ts';
 import type {World} from './types.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {AncientRect256} from './local-ancient-placement-256.ts';
@@ -33,7 +34,7 @@ export function constructWorldTarget400263(w:World,target:WorldTargetConstructio
  if(target.kind==='quest-site'){
   const site=w.worldSites263!.entries.find(s=>s.id===target.siteId)!;
   if(site.kind!=='item-stash')throw Error('Actual Site kind changed');
-  const storage=generateItemStashStorage400263(w,target.factionId,usedRects,random);
+  const storage=site.mineral412?generateMineralLump412(w,site.mineral412,usedRects,random):generateItemStashStorage400263(w,target.factionId,usedRects,random);
   return {context:target,storage,inhabitantIds:[]};
  }
  const settlement=w.worldFactions!.settlements.find(s=>s.id===target.settlementId)!,old=settlement.attack263;

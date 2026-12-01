@@ -1,4 +1,5 @@
 import {validatePackedFurnitureRecords} from './furniture-transfer-save.ts';
+import {isScanOre412} from './long-range-scanner-412.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {validAiCoreInformationReceipt298} from './faction-comms-save-298.ts';
@@ -43,7 +44,8 @@ export function validateWorldSites263(value:unknown,root:WorldSitesValidationCon
  if(!factions||!root.planet)return ['Site authority requires the actual faction and planet registries.'];
  for(const raw of sites.entries){
   const paid=record(raw)&&'aiCoreInformation298'in raw;
-  if(!record(raw)||!keys(raw,['id','tile','factionId','createdAtCore','mapId','kind'],['enterCooldownUntilCore','sourceSettlementId','expiresAtCore','heldAtCore','items','threat','closed','questTag','aiCoreInformation298','bandit411'])||!int(raw.id,1,sites.nextId-1)||ids.has(raw.id)||!int(raw.tile,0,planetTileCount(root.planet)-1)||!int(raw.createdAtCore,0,core)||raw.createdAtCore%10&&!paid||raw.factionId!==null&&(!int(raw.factionId,1)||!factions.factions.some(f=>f.id===raw.factionId))||raw.mapId!==null&&!int(raw.mapId)||Object.hasOwn(raw,'enterCooldownUntilCore')&&!int(raw.enterCooldownUntilCore,0))return ['Invalid263 world Site header.'];
+  if(!record(raw)||!keys(raw,['id','tile','factionId','createdAtCore','mapId','kind'],['enterCooldownUntilCore','sourceSettlementId','expiresAtCore','heldAtCore','items','threat','closed','questTag','aiCoreInformation298','bandit411','mineral412'])||!int(raw.id,1,sites.nextId-1)||ids.has(raw.id)||!int(raw.tile,0,planetTileCount(root.planet)-1)||!int(raw.createdAtCore,0,core)||raw.createdAtCore%10&&!paid||raw.factionId!==null&&(!int(raw.factionId,1)||!factions.factions.some(f=>f.id===raw.factionId))||raw.mapId!==null&&!int(raw.mapId)||Object.hasOwn(raw,'enterCooldownUntilCore')&&!int(raw.enterCooldownUntilCore,0))return ['Invalid263 world Site header.'];
+  if('mineral412'in raw&&(root.schemaVersion<412||raw.kind!=='item-stash'||!isScanOre412(raw.mineral412)||paid||'bandit411'in raw))return ['Invalid mineral prospect.'];
   if(paid&&(raw.kind!=='item-stash'||!validAiCoreInformationReceipt298(raw,root.schemaVersion,root.nextId,root.tick,core)))return ['Invalid paid AI information receipt.'];
   ids.add(raw.id);
   if(raw.kind==='peace-talks'){
@@ -52,7 +54,7 @@ export function validateWorldSites263(value:unknown,root:WorldSitesValidationCon
   }else if(raw.kind==='destroyed-settlement'){
    if(!keys(raw,['id','tile','factionId','createdAtCore','mapId','kind','sourceSettlementId'],['enterCooldownUntilCore'])||!int(raw.factionId,1)||!int(raw.sourceSettlementId,1)||factions.settlements.some(s=>s.id===raw.sourceSettlementId))return ['Invalid destroyed foreign settlement.'];
   }else if(raw.kind==='item-stash'){
-   if(!keys(raw,['id','tile','factionId','createdAtCore','mapId','kind','expiresAtCore','heldAtCore','items','threat'],['enterCooldownUntilCore','closed','aiCoreInformation298','bandit411'])||raw.expiresAtCore!==null&&!int(raw.expiresAtCore,Number(raw.createdAtCore)+1)||!int(raw.heldAtCore,Number(raw.createdAtCore),core)||raw.heldAtCore%10&&!paid||!Array.isArray(raw.items)||raw.items.length>64||!record(raw.threat))return ['Invalid ItemStash holder.'];
+   if(!keys(raw,['id','tile','factionId','createdAtCore','mapId','kind','expiresAtCore','heldAtCore','items','threat'],['enterCooldownUntilCore','closed','aiCoreInformation298','bandit411','mineral412'])||raw.expiresAtCore!==null&&!int(raw.expiresAtCore,Number(raw.createdAtCore)+1)||!int(raw.heldAtCore,Number(raw.createdAtCore),core)||raw.heldAtCore%10&&!paid||!Array.isArray(raw.items)||raw.items.length>64||'mineral412'in raw&&raw.items.length||!record(raw.threat))return ['Invalid ItemStash holder.'];
    if(paid){const receipt=raw.aiCoreInformation298 as unknown as import('./faction-comms-state-298.ts').AiCoreInformationReceipt298;
     if(raw.heldAtCore!==raw.createdAtCore||raw.mapId===null&&!Object.hasOwn(raw,'closed')&&(raw.items.length!==1||!record(raw.items[0])||raw.items[0].id!==receipt.coreId||raw.items[0].item!=='ai-core'||raw.items[0].kind!=='ai-core'||raw.items[0].quantity!==1))return ['Paid unvisited Site must own its single actual AI original.'];
    }

@@ -70,7 +70,15 @@ function strip(value:unknown,version:number):void {
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
   if(version<412){
-    if(Array.isArray(o.structures))o.structures=o.structures.filter(s=>!['marriage-spot','party-spot'].includes(String((s as {kind?:unknown}).kind)));
+    if(Array.isArray(o.structures)){
+      const scanners=new Set((o.structures as World['structures']).filter(s=>s.kind==='long-range-scanner').map(s=>s.id));
+      o.structures=o.structures.filter(s=>!['marriage-spot','party-spot','long-range-scanner'].includes(String((s as {kind?:unknown}).kind)));
+      for(const p of (o.pawns??[]) as World['pawns'])if(p.deepWork&&scanners.has(p.deepWork.structureId)){
+        delete p.deepWork;p.path=[];p.state='idle';
+      }
+    }
+    if(Array.isArray(o.jobs))o.jobs=o.jobs.filter(j=>(j as {kind?:unknown}).kind!=='long-range-scanner');
+    if(Array.isArray(o.entries))o.entries=o.entries.filter(e=>!(e as {mineral412?:unknown})?.mineral412);
     if(Array.isArray(o.links))o.links=o.links.filter(l=>(l as {kind?:unknown}).kind!=='fiance');
     if(Array.isArray(o.romanceMemories)){
       o.romanceMemories=o.romanceMemories.filter(m=>!['newlywed','wedding-guest'].includes(String((m as {kind?:unknown}).kind)));

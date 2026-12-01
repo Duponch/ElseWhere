@@ -5,7 +5,7 @@ import {FLOOR_KINDS,FLOOR_DEFINITIONS,flooringRecipe} from '../sim/flooring';
 /** Native catalogue: definitions only, with no legacy layout dependency. */
 /** Match the construction workbench's established production order. */
 export const productionToolOrder:readonly string[]=[
-  'hydroponics-basin','deep-drill','ground-scanner','orbital-beacon',
+  'hydroponics-basin','deep-drill','ground-scanner','long-range-scanner','orbital-beacon',
   'comms-console','nutrient-paste-dispenser','hopper','research-bench',
   'tailor-bench','fueled-smithy','electric-smithy','brewery','fermenting-barrel','drug-lab',
   'electric-crematorium','electric-smelter','biofuel-refinery','art-bench',
@@ -123,6 +123,7 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id: 'campfire', title: 'Feu de camp', hint: 'combustible initial inclus · brûle 10 bois par jour', key: '', category: 'temperature' },
   {id:'hydroponics-basin',title:'Bac hydroponique',hint:'1 × 4 · 100 acier + 1 composant · Construction 4 · recherche Hydroponie · 70 W continus · fertilité 280 % · riz, pommes de terre, coton ou racine médicinale · lumière et température nécessaires · sans courant, les plantes dépérissent · Q / E pour tourner',key:'',category:'production'},
   {id:'deep-drill',title:'Foreuse profonde',hint:'1 × 1 · 100 acier + 2 composants · Construction 4 · Forage profond · 200 W · travail Minage au contact · réserves souterraines finies · scanner alimenté pour voir les gisements · Q / E pour tourner',key:'',category:'production'},
+  {id:'long-range-scanner',title:'Scanner minéral à longue portée',hint:'3 × 3 · 200 acier + 6 composants + 2 composants avancés · Construction 8 · 700 W · à ciel ouvert · découvre des gisements sur le globe',key:'',category:'production'},
   {id:'ground-scanner',title:'Scanner de sol',hint:'3 × 3 · 150 acier + 4 composants + 1 composant avancé · Construction 8 · Scanner de sol · 700 W · aucune case sous toit · travail Recherche au contact · découvre des gisements, sans créer de stock au sol · Q / E pour tourner',key:'',category:'production'},
   {id:'orbital-beacon',title:'Balise orbitale',hint:'1 × 1 fixe · 40 acier + 1 composant · Microélectronique · 40 W · couverture 7,9 cases sans traverser les portes, murs ou roche · biens et argent au sol · peut fonctionner sous toit',key:'',category:'production'},
   {id:'comms-console',title:'Console de communication',hint:'3 × 2 · 120 acier + 4 composants · Construction 5 · Microélectronique · 200 W · négociateur au contact et balise alimentée · vaisseaux de passage à stock fini · Q / E pour tourner',key:'',category:'production'},

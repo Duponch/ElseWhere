@@ -50,6 +50,7 @@ export const START_STRUCTURE_PHYSICS_256={
  "orbital-beacon":{"defId":"OrbitalTradeBeacon","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "comms-console":{"defId":"CommsConsole","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "deep-drill":{"defId":"DeepDrill","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
+ "long-range-scanner":{"defId":"LongRangeMineralScanner","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "ground-scanner":{"defId":"GroundPenetratingScanner","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "vitals-monitor":{"defId":"VitalsMonitor","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "drug-lab":{"defId":"DrugLab","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},

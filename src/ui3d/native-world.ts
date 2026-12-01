@@ -606,6 +606,11 @@ export function focusNativePaidAiSite298(siteId:number):void {
  if(!input.planet||!planetTile(input.planet,site.tile))throw Error('La case réelle de cette cache est indisponible.');
  tab='maps';nativeWorldChooseTile(site.tile);
 }
+export function focusNativeMineralSite412(siteId:number):void {
+ const input=source(),site=input.worldSites263?.entries.find(s=>s.id===siteId);
+ if(site?.kind!=='item-stash'||!site.mineral412||!input.planet||!planetTile(input.planet,site.tile))throw Error('Le gisement n’est plus dans ce dossier.');
+ tab='maps';nativeWorldChooseTile(site.tile);
+}
 function mapRows(inspected=selectedTile):NativeRow[]{
  const input=source(),registry=readMapRegistryState(input),rows:NativeRow[]=[];
  if(registry){rows.push(r('world-map-count','Cartes',`${registry.settlements} colonie(s) · plafond ${registry.maxSettlements}`,`${registry.maps.length} cartes conservées. Afficher une carte ne déplace personne.`));for(const map of registry.maps)rows.push(r(`map-${map.id}`,map.name,`${map.people} personne${map.people===1?'':'s'} · ${mapDisplayName({id:map.id,kind:map.kind,tile:null})}`,map.campPressure?`Prochain raid du camp dans ${days(map.campPressure.raidAtCore-input.tick*10)} · ${map.campPressure.raidsSent} raids déjà envoyés${map.campPressure.alert?' · alerte active':''}`:undefined,[

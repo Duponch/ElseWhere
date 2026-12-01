@@ -29,7 +29,7 @@ export function prepareItemStashTransfer263(root:CampaignState,source:ItemStash2
  // retain their literal path; the complete generation/RAW namespace stays required.
  if(paidCurrent&&!plainWorldPawnData256(source))return null;
  const registry=root.worldSites263,entries=registry?.entries,items=source.items,originals=items.slice(),piles=map.piles,localItems=piles.slice();
- if(!isSchema263OrLater(Number(root.schemaVersion))||!isSchema263OrLater(Number(map.schemaVersion))||!registry||!entries?.includes(source)||source.closed||source.mapId!==null||source.expiresAtCore===null||source.expiresAtCore<=atCore||!items.length&&!source.bandit411||map.tick!==root.tick||!Number.isSafeInteger(mapId)||mapId<0)return null;
+ if(!isSchema263OrLater(Number(root.schemaVersion))||!isSchema263OrLater(Number(map.schemaVersion))||!registry||!entries?.includes(source)||source.closed||source.mapId!==null||source.expiresAtCore===null||source.expiresAtCore<=atCore||!items.length&&!source.bandit411&&!source.mineral412||map.tick!==root.tick||!Number.isSafeInteger(mapId)||mapId<0)return null;
  if(originals.some(p=>p.owner.type!=='world-site263'||p.owner.siteId!==source.id))return null;
  const capturedNextId=root.nextId;
  // Local PILE collision check, not a replacement for campaign identity admission.

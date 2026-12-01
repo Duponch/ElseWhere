@@ -1,6 +1,7 @@
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {worldTargetActions263} from '../sim/world-target-access-263';
+import {scanOreLabel412} from '../sim/long-range-scanner-412';
 import type {World} from '../sim/types';
 import type {WorldSite263,WorldEntryTarget263} from '../sim/world-sites-state-263';
 import type {PeaceTalksArrival293} from '../sim/peace-talks-state-293';
@@ -11,7 +12,8 @@ export function worldSiteLabel263(site:WorldSite263,atCore:number):string {
  if(site.kind==='destroyed-settlement')return 'Établissement en ruines';
  if(site.kind==='peace-talks')return `Pourparlers · expire dans ${(Math.max(0,site.expiresAtCore-atCore)/60000).toLocaleString('fr-FR',{maximumFractionDigits:1})} j`;
  const remaining=site.expiresAtCore===null?null:Math.max(0,site.expiresAtCore-atCore);
- return `Réserve d’objets${remaining===null?'':` · expire dans ${(remaining/60000).toLocaleString('fr-FR',{maximumFractionDigits:1})} j`}`;
+ const label=site.mineral412?'Gisement · '+scanOreLabel412(site.mineral412):'Réserve d’objets';
+ return `${label}${remaining===null?'':` · expire dans ${(remaining/60000).toLocaleString('fr-FR',{maximumFractionDigits:1})} j`}`;
 }
 export interface WorldTargetChoice263 {key:string;label:string;target:WorldEntryTarget263|PeaceTalksArrival293;ok:boolean;reason?:string;confirmAttack:boolean}
 /** The same product admission reads the real target; this view adds labels and

@@ -51,6 +51,7 @@ export const OCCUPANCY = Object.freeze({
   'orbital-beacon':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
   'comms-console':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'deep-drill':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
+  'long-range-scanner':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'ground-scanner':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'vitals-monitor':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'drug-lab':Object.freeze({clearItems:false,items:true,zones:false,store:false}),

@@ -223,7 +223,7 @@ function idleWait(j:JobContext):Outcome {
 
 function deepWork(j:JobContext):Outcome {
  const {ctx,p,job,toil,def}=j,s=stationAt(ctx,text(job,'targetA'));
- if(!s||s.kind!==(def==='OperateDeepDrill'?'deep-drill':'ground-scanner')||toil!==0&&toil!==1)return reject('Installation ou stade de travail profond absent.');
+ if(!s||(def==='OperateDeepDrill'?s.kind!=='deep-drill':s.kind!=='ground-scanner'&&s.kind!=='long-range-scanner')||toil!==0&&toil!==1)return reject('Installation ou stade de travail de prospection absent.');
  const reason=deepWorkReason(ctx.w,p,s);if(reason)return reject(reason);
  const spot=deepWorkSpot(s);p.deepWork={structureId:s.id,spot,kind:s.kind==='deep-drill'?'drill':'scan'};
  if(toil===1&&same(p,spot))working(p);else moving(p);return accept(toil===1&&!same(p,spot)?'Place de travail recalculée par la géométrie locale.':undefined);
@@ -311,7 +311,7 @@ export function importActiveJobs(ctx:ImportContext):void {
    case 'LayDown':result=sleeping(j);break;
    case 'Clean':result=cleaning(j);break;
    case 'Wait_Wander':result=idleWait(j);break;
-   case 'OperateDeepDrill':case 'UseGroundPenetratingScanner':result=deepWork(j);break;
+   case 'OperateDeepDrill':case 'OperateScanner':case 'UseGroundPenetratingScanner':result=deepWork(j);break;
    case 'DoBill':result=production(j);break;
    default: result=reject('Type ou stade du JobDriver Core non traduit.');
   }

@@ -101,7 +101,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   'machining-table':'Medium',
   'drug-lab':'Medium',
   'wind-turbine':'Heavy',
-  'ground-scanner':'Heavy',
+  'long-range-scanner':'Heavy','ground-scanner':'Heavy',
   'electric-crematorium':'Heavy',
   'electric-smelter':'Heavy',
   'biofuel-refinery':'Heavy',

@@ -64,6 +64,7 @@ import {isNaturalTerrain256,NATURAL_TERRAIN_DEFINITIONS_256} from './local-terra
 import {footprintCells} from './definitions.ts';
 import {reconcilePower} from './power.ts';
 import {constructWorldTarget400263,constructWorldSiteOutpost400263,worldTargetConstructionReason263,worldTargetSeedPart263,type WorldTargetConstruction263,type WorldTargetGenerated263} from './world-target-construction-263.ts';
+import {PRECIOUS_LUMP_SEED_412} from './mineral-site-412.ts';
 import { structuresOfKind } from './structure-navigation.ts';
 
 /** Actual observed03 order/index. Indices sort equal orders; SeedPart ordinal
@@ -169,7 +170,18 @@ function* assembleArrivalMap257(input:ArrivalMapInputs257,settlement:boolean,tar
   const stream=(seedPart:number)=>new WorldGenerationRandom(localGenerationStepSeed(description.mapSeed,seedPart,0));
   steps.push({phase,random:composition.random.postTerrain});
   phase='roads390';yield {phase};const roads=populateGeographicRoads256(w,usedRects,input.angular);if((settlement||target263)&&roads.edges.cells!==null)working.edgeContext={width:size,height:size,edgeCells:[...roads.edges.cells]};steps.push({phase});
-  if(target263){phase=target263.kind==='foreign-settlement'?'Settlement400':'ItemStash400';yield {phase};const targetRandom=stream(worldTargetSeedPart263(target263));worldTarget263=constructWorldTarget400263(w,target263,usedRects,targetRandom);steps.push({phase,random:targetRandom.state});if(target263.kind==='foreign-settlement'){phase='SettlementPower401';yield {phase};const powerRandom=stream(1186199651);reconcilePower(w);steps.push({phase,random:powerRandom.state});}}
+  if(target263){
+   const site=target263.kind==='quest-site'?w.worldSites263?.entries.find(s=>s.id===target263.siteId):undefined;
+   const mineral=site?.kind==='item-stash'&&site.mineral412;
+   phase=target263.kind==='foreign-settlement'?'Settlement400':mineral?'PreciousLump':'ItemStash400';
+   yield {phase};
+   const targetRandom=stream(mineral?PRECIOUS_LUMP_SEED_412:worldTargetSeedPart263(target263));
+   worldTarget263=constructWorldTarget400263(w,target263,usedRects,targetRandom);steps.push({phase,random:targetRandom.state});
+   if(target263.kind==='foreign-settlement'){
+    phase='SettlementPower401';yield {phase};
+    const powerRandom=stream(1186199651);reconcilePower(w);steps.push({phase,random:powerRandom.state});
+   }
+  }
   if(worldTarget263?.context.kind==='quest-site'){
    const siteId=worldTarget263.context.siteId,site=w.worldSites263!.entries.find(s=>s.id===siteId)!;
    if(site.kind!=='item-stash')throw Error('Actual quest Site kind changed');

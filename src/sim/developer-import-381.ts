@@ -18,7 +18,7 @@ export const DEV_BUILDING_RESEARCH381:Readonly<Partial<Record<StructureKind,Rese
  'hi-tech-research-bench':'microelectronics','orbital-beacon':'microelectronics','comms-console':'microelectronics',
  'multi-analyzer':'multi-analyzer','fabrication-bench':'fabrication',autodoor:'autodoors','mini-turret':'gun-turrets',
  'tube-television':'tube-television','hospital-bed':'hospital-bed','vitals-monitor':'vitals-monitor',
- 'deep-drill':'deep-drilling','ground-scanner':'ground-scanner','geothermal-generator':'geothermal-power',
+ 'deep-drill':'deep-drilling','long-range-scanner':'long-range-mineral-scanner','ground-scanner':'ground-scanner','geothermal-generator':'geothermal-power',
  'tailor-bench':'complex-clothing','electric-tailor-bench':'complex-clothing',
 });
 export interface DevConcreteCell381 {index:number;terrain:'sand'|'soft-sand';floor:'ancient-concrete'}

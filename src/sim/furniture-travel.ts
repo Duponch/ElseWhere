@@ -69,6 +69,7 @@ export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:numb
   'orbital-beacon':{delay:1.4,stand:false,repeat:false},
   'comms-console':{delay:5,stand:false,repeat:true},
   'deep-drill':{delay:5,stand:false,repeat:true},
+  'long-range-scanner':{delay:5,stand:false,repeat:true},
   'ground-scanner':{delay:5,stand:false,repeat:true},
   'vitals-monitor':{delay:.5,stand:false,repeat:true},
   'hydroponics-basin':{delay:3,stand:false,repeat:true},

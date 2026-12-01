@@ -67,6 +67,7 @@ const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
   'orbital-beacon':[75,.5,false],
   'comms-console':[250,.6,true],
   'deep-drill':[300,.5,true],
+  'long-range-scanner':[250,.5,false],
   'ground-scanner':[200,.5,false],
   'vitals-monitor':[100,.7,true],
   'drug-lab':[120,1,true],

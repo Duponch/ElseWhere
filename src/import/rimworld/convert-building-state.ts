@@ -14,6 +14,8 @@ import {PowerTopologyCache,validPowerParent} from '../../sim/power-topology.ts';
 import {doorMotionTicks,DOOR_CLOSE_DELAY} from '../../sim/door-rules.ts';
 import {breakdownEligible} from '../../sim/breakdowns.ts';
 import {deepSeed} from '../../sim/deep-resources.ts';
+import {isScanOre412} from '../../sim/long-range-scanner-412.ts';
+import {ORE_MINEABLE_DEFS_256} from '../../sim/local-mineable-owner-256.ts';
 import {createGeothermalState264,geothermalGeyser264} from '../../sim/geothermal-state-264.ts';
 import {isAncientNeutralKind256} from '../../sim/ancient-monument-runtime-256.ts';
 import {newCryptosleepHolder271} from '../../sim/cryptosleep-state-271.ts';
@@ -171,10 +173,13 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
    notes.adapted('buildings',`${t.def} : progression reprise, générateur aléatoire de rendement recréé.`);
   }
  }
- if(s.kind==='ground-scanner'){
+ if(s.kind==='ground-scanner'||s.kind==='long-range-scanner'){
   const days=saved('daysWorkingSinceLastFinding'),speed=saved('lastUserSpeed'),stamp=savedDate(ctx,saved('lastScanTick'));
-  if(days!==undefined||stamp!==undefined){
-   s.deepScanner={daysWorking:clamp(days??0,0,6.01)};
+  const longRange=s.kind==='long-range-scanner',sourceTarget=longRange?text(t.node,'targetMineable'):undefined;
+  const target=sourceTarget&&Object.keys(ORE_MINEABLE_DEFS_256).find(k=>isScanOre412(k)&&ORE_MINEABLE_DEFS_256[k]===sourceTarget);
+  if(days!==undefined||stamp!==undefined||target){
+   s.deepScanner={daysWorking:clamp(days??0,0,longRange?8.01:6.01)};
+   if(isScanOre412(target))s.deepScanner.target412=target;
    if(stamp!==undefined&&speed!==undefined&&speed>=.1&&speed<=100){s.deepScanner.lastScanAt=stamp;s.deepScanner.lastUserSpeed=speed;}
   }
  }

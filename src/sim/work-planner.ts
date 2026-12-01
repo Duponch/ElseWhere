@@ -826,7 +826,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
    }
    case 28:{
   if(deepWorking()&&(reachableBy('Drill')||reachableBy('GroundPenetratingScan')))for(const station of world.structures){
-    if(station.kind!=='deep-drill'&&station.kind!=='ground-scanner')continue;
+    if(station.kind!=='deep-drill'&&station.kind!=='ground-scanner'&&station.kind!=='long-range-scanner')continue;
     const priority=workPriority(pawn,station.kind==='deep-drill'?'mine':'research'),rank=station.kind==='deep-drill'?1.2:10;
     if(priority<=0||best&&(priority>best.priority||!rim&&priority===best.priority&&rank>best.rank))continue;
     const proposal=deepWorkProposal(world,pawn,station,candidateReach!);if(!proposal)continue;

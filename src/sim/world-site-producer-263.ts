@@ -13,7 +13,7 @@ import type {CampaignState} from './world-map-state.ts';
 import type {ItemStash263,ItemStashThreat263} from './world-sites-state-263.ts';
 /** Actual reachable surface distance7..27 from a real player home. One
  * uniform draw over candidates, no favorable retry or new geography seed. */
-export function siteTile263(root:CampaignState,homeTile:number,draw:()=>number):number|undefined {
+export function siteTile263(root:CampaignState,homeTile:number,draw:()=>number,preferCloser=false):number|undefined {
  if(root.planet?.revision!==3)return;
  const surface=planetGeography256(root.planet).surface,tiles=surface.tiles,distances=new Int16Array(tiles.length).fill(-1),queue=[homeTile],candidates:number[]=[];
  const occupied=new Set([...(root.worldMaps?.sites??[]).map(s=>s.tile),...root.worldFactions!.settlements.map(s=>s.tile),...root.worldSites263!.entries.filter(s=>!('closed'in s)||!s.closed).map(s=>s.tile),...(root.worldMaps?.retired??[]).filter(s=>s.markerUntilCore!==undefined&&s.markerUntilCore>root.tick*10).map(s=>s.tile)]);
@@ -21,7 +21,12 @@ export function siteTile263(root:CampaignState,homeTile:number,draw:()=>number):
  for(let head=0;head<queue.length;head++){const id=queue[head]!,d=distances[id]!,tile=tiles[id]!;if(d>=7&&!occupied.has(id)&&worldBiomeCanSettle(tile.biome)&&tile.hilliness!=='impassable')candidates.push(id);if(d===27)continue;
   for(const next of tile.neighbours){const t=tiles[next]!;if(distances[next]!==-1||!worldBiomeCanSettle(t.biome)||t.hilliness==='impassable')continue;distances[next]=d+1;queue.push(next);}
  }
- return candidates.length?candidates[Math.floor(draw()*candidates.length)]:undefined;
+ if(!candidates.length)return;
+ if(!preferCloser)return candidates[Math.floor(draw()*candidates.length)];
+ const weight=(tile:number)=>1-(distances[tile]!-7)/20.01;
+ let roll=draw()*candidates.reduce((sum,tile)=>sum+weight(tile),0);
+ for(const tile of candidates){roll-=weight(tile);if(roll<=0)return tile;}
+ return candidates.at(-1);
 }
 /** Declared incident stimulus calls this SAME producer as the natural
  * calendar. It supplies real threat points, never a Site/pending/actor list.

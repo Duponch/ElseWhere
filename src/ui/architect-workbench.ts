@@ -19,7 +19,7 @@ const CATEGORY_ICONS: Readonly<Record<string, string>> = {
   ship: modelIconUrl('ship-reactor'),
 };
 const PRODUCTION_ORDER = [
-  'hydroponics-basin', 'deep-drill', 'ground-scanner', 'orbital-beacon',
+  'hydroponics-basin', 'deep-drill', 'ground-scanner', 'long-range-scanner', 'orbital-beacon',
   'comms-console', 'nutrient-paste-dispenser', 'hopper', 'research-bench',
   'tailor-bench', 'fueled-smithy', 'electric-smithy', 'brewery', 'fermenting-barrel', 'drug-lab', 'electric-crematorium', 'electric-smelter', 'biofuel-refinery', 'art-bench',
   'machining-table', 'hi-tech-research-bench', 'multi-analyzer', 'fabrication-bench',

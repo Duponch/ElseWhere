@@ -71,7 +71,7 @@ export function structureBeauty(structure:BeautyStructure,version:number=SCHEMA_
   if(structure.kind==='geothermal-generator')return -30;
   if(structure.kind==='chemfuel-generator')return -20;
   if(structure.kind==='deep-drill')return -25;
-  if(structure.kind==='ground-scanner')return -8;
+  if((structure.kind==='ground-scanner'||structure.kind==='long-range-scanner'))return -8;
   // Fixed electronics are not stuffed furniture; steel is ingredient provenance.
   if(structure.kind==='spike-trap')return -18;
   if(isIedTrapKind357(structure.kind))return IED_COMMON_357.beauty;
