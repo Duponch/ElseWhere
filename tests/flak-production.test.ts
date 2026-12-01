@@ -150,11 +150,13 @@ test('Core flak jacket is crafted at machining, worn over a vest and admitted on
   advance(world,()=>jacket.owner.type==='apparel',250);
   expect(vest.owner).toEqual({type:'apparel',pawnId:author.id});
   expect(validateWorld(world)).toEqual([]);
-  expect(validBillSettings(bill,'make-flak-jacket',SCHEMA_VERSION-1)).toBe(false);
+  // The jacket arrives at schema 420: one schema earlier, its bill and filters do not exist.
+  const beforeJacket=420-1;
+  expect(validBillSettings(bill,'make-flak-jacket',beforeJacket)).toBe(false);
   for(const recipe of ['burn-apparel','destroy-apparel','smelt-apparel'] as const){
-    const old=newCookingBill(1,recipe,SCHEMA_VERSION-1);
+    const old=newCookingBill(1,recipe,beforeJacket);
     expect(old.filters).not.toHaveProperty('flak-jacket');
-    expect(validBillSettings(old,recipe,SCHEMA_VERSION-1)).toBe(true);
+    expect(validBillSettings(old,recipe,beforeJacket)).toBe(true);
     expect(validBillSettings(old,recipe,SCHEMA_VERSION)).toBe(true);
   }
 });
