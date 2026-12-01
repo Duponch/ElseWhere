@@ -8,12 +8,14 @@ import { material } from './primitives';
 import { FILTH_SURFACE_OFFSET, type FilthSurface } from './surface-height';
 import {FilthPresentationPieces} from './filth-presentation-pieces';
 import {markResidentAttributeRange} from './resident-attribute-range';
+import {GroundFilthTint} from './GroundFilthTint';
 
 /** Flat alpha decals: one resident draw for all six species and all thicknesses.
  * No per-frame work, per-stain material, billboard or simulation randomness. */
 export class FilthLayer {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshStandardNodeMaterial>;
   private readonly atlas: THREE.DataTexture;
+  readonly groundTint:GroundFilthTint;
   private capacity = 16;
   private revision = 0;
   private readonly presentation=new FilthPresentationPieces();
@@ -24,6 +26,7 @@ export class FilthLayer {
     this.atlas.colorSpace = THREE.SRGBColorSpace;
     this.atlas.magFilter = THREE.LinearFilter; this.atlas.minFilter = THREE.LinearMipmapLinearFilter;
     this.atlas.generateMipmaps = true; this.atlas.needsUpdate = true;
+    this.groundTint=new GroundFilthTint(this.atlas);
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, -.5, .5, 0, -.5, .5, 0, .5, -.5, 0, .5], 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
@@ -65,14 +68,16 @@ export class FilthLayer {
    * Standalone callers without a surface retain the historical .071 height. */
   update(items: readonly FilthRecord[], reset = false, surface?: FilthSurface): void {
     const frame=this.presentation.read(items,reset,surface);
-    this.apply(frame);
+    this.apply(frame,surface?.width,surface?.height);
   }
   /** Only the closed scene application calls this. The presentation owner
    * obtains its own exact predecessor suffix, rather than trusting a flag. */
   updateWorld(world:World,reset=false):void {
-    this.apply(this.presentation.readWorld(world,reset));
+    this.apply(this.presentation.readWorld(world,reset),world.width,world.height);
   }
-  private apply(frame:ReturnType<FilthPresentationPieces['read']>):void {
+  private apply(frame:ReturnType<FilthPresentationPieces['read']>,width?:number,height?:number):void {
+    if(width!==undefined&&height!==undefined)this.groundTint.update(frame,width,height);
+    else this.groundTint.update({blocks:[],changed:frame.changed},0,0);
     if(!frame.changed)return;
     this.revision++;
     const count=frame.count,resized=count>this.capacity;
@@ -106,5 +111,5 @@ export class FilthLayer {
     this.mesh.visible = true; this.mesh.geometry.instanceCount = 1;
     return () => { if (this.revision === revision) { this.mesh.visible = false; this.mesh.geometry.instanceCount = 0; } };
   }
-  dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.atlas.dispose(); }
+  dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.groundTint.dispose(); this.atlas.dispose(); }
 }

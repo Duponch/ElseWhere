@@ -17,6 +17,7 @@ import type {GroundSurfaceTint} from './GroundSurfaceTint';
 import type { AnimationDetail } from './AnimationDetail';
 import { NaturalAnimationCache, NaturalPhasePalette } from './natural-animation-cache';
 import {GrassCoverDraw379} from './GrassCoverDraw379';
+import type {GroundFilthTint} from './GroundFilthTint';
 
 /** AntSystem-inspired GPU blades, indexed by stable world cell and slot.
  * This is scenery: no Resource, job, save or simulation RNG. Four vertices/two
@@ -268,7 +269,8 @@ export class GpuGroundGrassLayer {
 
   constructor(configure?: (material: THREE.MeshLambertNodeMaterial) => void,
     private readonly maxTextureDimension = Infinity, private readonly onUnsupported: (message: string) => void = () => {},surfaceTint?:GroundSurfaceTint,
-    groundedConfigure?:(material:THREE.MeshLambertNodeMaterial,root:THREE.Node)=>void,private readonly detail?:AnimationDetail) {
+    groundedConfigure?:(material:THREE.MeshLambertNodeMaterial,root:THREE.Node)=>void,private readonly detail?:AnimationDetail,
+    private readonly groundFilthTint?:GroundFilthTint) {
     if(detail)this.middlePalette=new NaturalPhasePalette();
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.magFilter = this.map.minFilter = THREE.NearestFilter;
@@ -321,7 +323,11 @@ export class GpuGroundGrassLayer {
       If(this.texturesEnabled.greaterThan(0).and(this.terrainPaintPresent.greaterThan(0)).and(exposed), () => {
         groundColour.assign(this.terrainPaint.sample(at).level(float(0)).rgb);
       });
-      If(this.texturesEnabled.greaterThan(0).and(this.bloodPresent.greaterThan(0)).and(exposed).and(sampled.a.lessThan(1)), () => {
+      // Reuse every actual ground decal's RGB/alpha at the authored root. The
+      // shared directory is adopted with FilthLayer, never scanned per frame;
+      // zones keep their existing post-lighting composition below.
+      if(this.groundFilthTint)groundColour.assign(this.groundFilthTint.shade(groundColour,root,this.texturesEnabled.greaterThan(0).and(exposed)));
+      else If(this.texturesEnabled.greaterThan(0).and(this.bloodPresent.greaterThan(0)).and(exposed).and(sampled.a.lessThan(1)), () => {
         const rootSlot = uint(slot);
         const word = uint(textureLoad(this.bloodMap, vec2(cellX.mul(GRASS_BLOOD_WORDS).add(float(rootSlot.div(uint(16)))), cellZ)).r);
         const pigment = word.shiftRight(rootSlot.mod(uint(16)).mul(uint(2))).bitAnd(uint(3));
@@ -424,7 +430,9 @@ export class GpuGroundGrassLayer {
       ? readSceneResourceFrame(sceneFrame, world, this.previousWorld)?.rockCoverEdits : undefined;
     const unknownResourceFrame = sceneFrame !== undefined && resourceEdits === undefined;
     const biome = world.site?.biome;
-    const bloodAdoption = this.blood.adopt(world.filth?.items ?? [], world.width, world.height);
+    // The scene shares the exact filth pigment directory. Standalone tools
+    // retain their historical packed-blood contract without a FilthLayer.
+    const bloodAdoption = this.groundFilthTint?{cells:[],changed:false,resized:false}:this.blood.adopt(world.filth?.items ?? [], world.width, world.height);
     const bloodChanges = bloodAdoption.cells;
     this.bloodPresent.value = this.blood.cells.size > 0 ? 1 : 0;
     if (bloodAdoption.resized) {

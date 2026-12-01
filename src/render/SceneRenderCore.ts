@@ -1036,7 +1036,7 @@ export class SceneRenderCore {
     return new GpuGroundGrassLayer(this.environmentLighting.configure, this.textureDimensionLimit, message => {
       this.compatibilityWarning = message;
       this.onCompatibilityWarning(message);
-    },this.surfaceTint,this.environmentLighting.configureGrounded,this.animationDetail);
+    },this.surfaceTint,this.environmentLighting.configureGrounded,this.animationDetail,this.hygiene.filth.groundTint);
   }
 
   /** Admissions continue under their original guards while RAF is absent. */
