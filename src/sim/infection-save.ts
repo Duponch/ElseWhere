@@ -14,7 +14,7 @@ export function validInfections(record:MedicalRecord,model:BodyModel,allowed:boo
   for(const wound of record.injuries){
     const risk:unknown=wound.infection;if(risk===undefined)continue;
     if(!allowed||!object(risk)||!keys(risk,['dueCore','roomFactor'])||!baseInjuryInfectionChance(wound.kind)
-      ||wound.kind==='burn'&&!allowBurn||wound.kind==='stab'&&(!allowStab||version<226)||wound.kind==='scratch'&&version<382||wound.kind==='shredded'&&version<402
+      ||wound.kind==='burn'&&!allowBurn||wound.kind==='stab'&&(!allowStab||version<226)
       ||injuryPartRules(model)[wound.part].solid||!integer(risk.dueCore,record.death?1:now+1,wound.bornAt*10+45000)
       ||!integer(risk.roomFactor,200,1000)||wound.tended===undefined&&risk.roomFactor!==1000)return false;
     // The injury writer refreshes bornAt when a wound merges, keeping the first exposure.
