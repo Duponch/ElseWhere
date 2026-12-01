@@ -64,7 +64,7 @@ test('an actual ranged warmup keeps aim and its remaining duration across EMP, d
 });
 
 test('EMP suspends the exact committed edge and keeps its route and elapsed position',()=>{
-  const {w,m,victim}=rangedMechanoidCamp();Object.assign(victim,{x:90,z:48});Object.assign(w.pawns[1]!,{x:90,z:51});
+  const {w,m}=rangedMechanoidCamp('lancer',1,90,51);
   prepareRangedDecision(w,m);stepWorld(w);
   expect(m.motion!.end).toBeGreaterThan(w.tick);
   const before=structuredClone(m.motion!),path=structuredClone(m.path),core=w.tick*10;
@@ -74,12 +74,13 @@ test('EMP suspends the exact committed edge and keeps its route and elapsed posi
   const stopped=travelPieces(m.motion!).find(p=>p.start===w.tick&&p.end===(core+1500)/10)!;
   expect(stopped.fromFraction).toBeCloseTo((w.tick-before.start)/(before.end-before.start),8);
   expect(stopped.toFraction).toBe(stopped.fromFraction);
-  expect(validateWorld(w)).toEqual([]);const peer=deserializeWorld(serializeWorld(w));
+  const errors=validateWorld(w);
+  expect(errors,errors.join(' ')).toEqual([]);const peer=deserializeWorld(serializeWorld(w));
   stepWorld(w,3);stepWorld(peer,3);expect(peer).toEqual(w);expect(m.path).toEqual(path);
 });
 
 test('death interrupts EMP suspension without losing adaptation, the elapsed edge or the existing 45-Core interval',()=>{
-  const {w,m,victim}=rangedMechanoidCamp();Object.assign(victim,{x:90,z:48});Object.assign(w.pawns[1]!,{x:90,z:51});
+  const {w,m}=rangedMechanoidCamp('lancer',1,90,51);
   prepareRangedDecision(w,m);stepWorld(w);const core=w.tick*10;
   delayMechanoidImpact(w,m,core,true);const historical=m.stun!.untilCore;
   expect(applyEmpEffect(w,m,50,core)).toBe(true);

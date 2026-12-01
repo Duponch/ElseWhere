@@ -8,8 +8,8 @@ import type { World } from '../../src/sim/types.ts';
 /** Authored positions, kind and staging roster, before any route/aim/shot.
  * The authentic new-game clocks and initial personal pass come from V213's
  * preparation. No clinical state or combat consequence is injected. */
-export function rangedMechanoidCamp(kind:RangedMechanoidKind='lancer',seed=1){
-  const {w,m,victim}=mechanoidCombatCamp(60);m.mechKind=kind;w.rng=seed;
+export function rangedMechanoidCamp(kind:RangedMechanoidKind='lancer',seed=1,colonistX=60,secondColonistZ=50){
+  const {w,m,victim}=mechanoidCombatCamp(colonistX,secondColonistZ);m.mechKind=kind;w.rng=seed;
   w.raids!.mechActive!.composition={budget:kind==='lancer'?190:110,roster:[kind]};
   return {w,m,victim};
 }
