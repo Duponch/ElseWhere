@@ -26,7 +26,7 @@ function facts(union:ActorPartUnionIndex,count:number){return {residentVertices:
 test('records bounded real-factory submission counts without claiming GPU invocations or elapsed performance',()=>{
  const records:unknown[]=[];
  for(const [label,rows]of [['3-common',common(3)],['45-common',common(45)],['45-diverse-catalogue',diverse(45)],['45-all-stable-gates-worst',allGates(45)]] as const){
-  const body=origamiHumanGeometry(true,true,true,true),staticIndex=indexExactStaticVertices(body),brush=createRigBrushGeometry(body),wear=body.userData.origamiWear as THREE.InstancedBufferGeometry,stream=owners(rows),reader=new HumanPartUnionReader();
+  const body=origamiHumanGeometry(true,true,true,true,true,true,false,true),staticIndex=indexExactStaticVertices(body),brush=createRigBrushGeometry(body),wear=body.userData.origamiWear as THREE.InstancedBufferGeometry,stream=owners(rows),reader=new HumanPartUnionReader();
   const families=[body,brush,wear].map(g=>new ActorPartUnionIndex(g,'human'));
   try{
    const state=reader.read(stream,rows.length);for(const union of families)union.reconcile(state);const repeated=reader.read(stream,rows.length);for(const union of families)expect(union.reconcile(repeated)).toBe(false);

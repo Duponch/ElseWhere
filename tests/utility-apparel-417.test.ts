@@ -6,6 +6,9 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import {autoFirefoam417,autoSmokeAtImpact417} from '../src/sim/utility-apparel-416.ts';
 import {applyPsychicLance417} from '../src/sim/psychic-lance-targets-417.ts';
 import {apparelAppearance} from '../src/render/character-apparel.ts';
+import {PawnLayer} from '../src/render/PawnLayer.ts';
+import {WORN_UTILITY_SCALE_417} from '../src/render/pawn-apparel-bits.ts';
+import {pawnGeometry} from '../src/render/pawn-geometry.ts';
 import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 import type {Mechanoid} from '../src/sim/mechanoid-state.ts';
 import {UTILITY_APPAREL_SCHEMA_416,type UtilityApparel416} from '../src/sim/utility-apparel-content-416.ts';
@@ -51,6 +54,32 @@ describe('Core utility continuation',()=>{
     const w=medicalCamp(4);
     const items=['firefoam-pack','smokepop-belt','psychic-shock-lance','psychic-insanity-lance'] as const;
     expect(items.map((item,i)=>apparelAppearance([wear(w,item,i)]).utility417)).toEqual([1,2,3,4]);
+  });
+  it('extends the resident rig once a utility is worn, retaining its instanced streams',()=>{
+    const w=medicalCamp(),layer=new PawnLayer(),plain=pawnGeometry();
+    try{
+      expect(plain.getAttribute('position').count).toBe(6048);
+      layer.update(w,1,true);
+      const base=layer.feedbackSource!,streams=['aFrom','aTravel','aEquipment'];
+      const pack=wear(w,'firefoam-pack');
+      pack.owner={type:'ground',x:6,z:6};
+      layer.update(w,1,false);
+      expect(layer.feedbackSource).toBe(base);
+
+      pack.owner={type:'apparel',pawnId:w.pawns[0]!.id};
+      layer.update(w,1,false);
+      const extended=layer.feedbackSource!;
+      expect(extended).not.toBe(base);
+      for(const name of streams)expect(extended.getAttribute(name)).toBe(base.getAttribute(name));
+      expect(extended.getAttribute('position').count-base.getAttribute('position').count).toBe(48);
+      const equipment=extended.getAttribute('aEquipment');
+      expect(equipment.getY(0)%1).toBe(1/WORN_UTILITY_SCALE_417);
+
+      pack.owner={type:'ground',x:6,z:6};
+      layer.update(w,1,false);
+      expect(layer.feedbackSource).toBe(extended);
+      expect(equipment.getY(0)%1).toBe(0);
+    }finally{plain.dispose();layer.dispose();}
   });
   it('AI foam follows the hash interval and the human player keeps the decision',()=>{
     const w=medicalCamp(2),[player,guest]=w.pawns;
