@@ -1,5 +1,4 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutShootingSkills,withMigratedShootingSkills } from './scenarios/legacy-skills';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 import { startTravel } from '../src/sim/movement';
 import { expect,test } from 'vitest';
 import { equipmentCamp } from './scenarios/equipment';
@@ -13,6 +12,7 @@ import { addMaterial,refreshStock,reservedSource } from '../src/sim/materials';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
 import { PresentationChanges } from '../src/bridge/presentation-changes';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import { AUTO_UNDRAFT_TICKS } from '../src/sim/drafting-rules';
 import type { Cell,World,Command } from '../src/sim/types';
 
@@ -56,7 +56,8 @@ test('saturated ground retains cargo through tactical movement, interruption and
   const clear=medicalCarrier(),actor=clear.pawns[0]!;clear.piles=clear.piles.filter(i=>i.owner.type==='pawn');refreshStock(clear);
   const flying=clear.piles[0]!,identity=structuredClone(flying);expect(startTravel(clear,actor,{x:3,z:3})).toBe(true);valid(clear);
   const edge=structuredClone(actor.motion);draft(clear,true,[actor.id]);expect(flying.owner).toEqual({type:'pawn',pawnId:actor.id});expect(actor.motion).toEqual(edge);
-  replay(clear,1);expect(flying).toEqual(identity);command(clear,{type:'draft-stop',pawnIds:[actor.id]});draft(clear,false,[actor.id]);replay(clear,1);expect(flying.owner.type).toBe('pawn');
+  replay(clear,1);expect(flying).toEqual(identity);draft(clear,false,[actor.id]);replay(clear,1);
+  expect(actor.motion).toEqual(edge);expect(flying.owner.type).toBe('pawn');
   until(clear,()=>actor.moveCooldown===0);expect(flying.owner.type).toBe('ground');expect(flying.owner).toEqual({type:'ground',x:actor.x,z:actor.z});
   const w=medicalCarrier(),p=w.pawns[0]!;const held=w.piles.find(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)!;expect(held).toBeDefined();
   const occupied=new Set(w.piles.filter(i=>i.owner.type==='ground').map(i=>i.owner.type==='ground'?i.owner.z*w.width+i.owner.x:-1));
@@ -86,11 +87,13 @@ test('needs persist, exhaustion physically sleeps, idle auto-undraft is saved, a
 });
 
 test('V53 strict migration, malformed mode rejection, continuation and discrete bridge phases',()=>{
-  const w=equipmentCamp(1),old=structuredClone(w);((old as any).schemaVersion=52,withoutResearch(old));withoutShootingSkills(old);expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedShootingSkills(w));
-  (old.pawns[0] as any).draft={lastActiveTick:old.tick,target:null,queue:[]};expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 52/);
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-teaching-camp-52.json.gz',import.meta.url)),old=JSON.parse(legacy);
+  expect(old.schemaVersion).toBe(52);expect(deserializeWorld(legacy)).toEqual(numberOnlyWorld(old));
+  old.pawns[0].draft={lastActiveTick:old.tick,target:null,queue:[]};expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/52/);
+  const w=equipmentCamp(1);
   draft(w);move(w,{x:15,z:14});stepWorld(w);valid(w);
   const observer=new PresentationChanges();expect(observer.capture(w)).toBe(true);const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();dec.adopt(enc.encode(w,0,1));
-  move(w,{x:20,z:15},true);expect(observer.capture(w)).toBe(true);expect(dec.adopt(enc.encode(w,0,1))).toMatchObject({status:'applied',world:w});replay(w,5);
+  move(w,{x:20,z:15},true);expect(observer.capture(w)).toBe(true);expect(dec.adopt(enc.encode(w,0,1))).toMatchObject({status:'applied',world:campaignPresentation(w)});replay(w,5);
   for(const mutate of [(a:World)=>{a.pawns[0]!.draft!.lastActiveTick=a.tick+1;}, (a:World)=>{a.pawns[0]!.draft!.queue=[{x:-1,z:0}];},(a:World)=>{a.pawns[0]!.draft!.target=null;},(a:World)=>{a.pawns[0]!.draft!.queue=null as any;}]){
     const bad=structuredClone(w);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
   }

@@ -1,8 +1,8 @@
 import {registeredMapPresentation} from '../src/sim/world-map-presentation';
 import {createDeteriorationState} from '../src/sim/deterioration-content';
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
+import {readHistoricalSave} from './scenarios/old-schema';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 import { SCHEMA_VERSION } from '../src/sim/types';
-import { withoutCare } from './scenarios/legacy-skills';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld } from '../src/sim/engine';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization';
@@ -73,7 +73,10 @@ test('interruption, recovery, death and no-manipulation release the one carried 
     if(cause==='bed-lost')w.structures=[];
     // End-of-tick reconciliation is also exercised for asynchronous world changes.
     if(a!.rescue)stepWorld(w);
-    expect(a!.rescue,cause).toBeUndefined();expect({x:p!.x,z:p!.z}).toEqual(location);expect(p!.motion).toEqual(edge);expect(w.pawns).toHaveLength(2);
+    expect(a!.rescue,cause).toBeUndefined();
+    // Losing the rescuer's pather stops both bodies at the last committed cell.
+    expect({x:p!.x,z:p!.z},cause).toEqual(cause==='collapse'?edge!.from:location);
+    expect(p!.motion,cause).toEqual(cause==='collapse'?null:edge);expect(w.pawns).toHaveLength(2);
     a!.priorities.doctor=0;resume(w,30);if(cause==='death')expect(p!.state).toBe('dead');
   }
   const recovering=rescueCamp();recovering.pawns[1]!.health!.missing=[];recovering.pawns[1]!.health!.bloodLoss=.601*BLOOD_UNIT;
@@ -88,13 +91,16 @@ test('automatic rescue remains disabled at doctor priority zero',()=>{
 
 test('doctor priority, direct-order persistence and malformed rescue/medical saves are explicit',()=>{
   const w=rescueCamp(),[a,p]=w.pawns;a!.priorities.doctor=0;
-  expect(applyCommand(w,{type:'order-rescue',pawnId:a!.id,patientId:p!.id,queue:true}).ok).toBe(false);expect(order(w).ok).toBe(true);
+  expect(applyCommand(w,{type:'order-rescue',pawnId:a!.id,patientId:p!.id,queue:true}).ok).toBe(true);
+  expect(a!.rescue?.patientId).toBe(p!.id);expect(a!.orders.active).toBe('rescue');
   expect(a!.priorities.doctor).toBe(0);
   expect(applyCommand(w,{type:'priority',pawnId:a!.id,work:'doctor',value:0}).ok).toBe(true);expect(a!.rescue).toBeDefined();resume(w,1);until(w,()=>a!.rescue?.phase==='carry');
   const corruptions=[(v:World)=>v.pawns[0]!.rescue!.patientId=v.pawns[0]!.id,(v:World)=>v.pawns[1]!.x++,(v:World)=>v.pawns[0]!.rescue!.bedId=99999,(v:World)=>v.structures[0]!.kind='table',(v:World)=>v.pawns[1]!.bedId=v.structures[0]!.id,(v:World)=>v.pawns[0]!.orders.active=null];
   for(const mutate of corruptions){const bad=structuredClone(w);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
-  const old=rescueCamp();old.structures=[];old.pawns.splice(1);(old.schemaVersion=45 as typeof old.schemaVersion,withoutResearch(old));withoutCare(old);delete old.worldMaps;delete old.worldGroups;delete old.deterioration;delete old.spoiled.pemmican;for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='pemmican');delete (old.pawns[0]!.priorities as Partial<typeof a.priorities>).doctor;
-  const migrated=deserializeWorld(JSON.stringify(old));expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.pawns[0]!.priorities.doctor).toBe(1);expect(migrated.pawns[0]!.rescue).toBeUndefined();
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-teaching-camp-45.json.gz',import.meta.url)),old=JSON.parse(legacy);
+  expect(old.schemaVersion).toBe(45);
+  const migrated=deserializeWorld(legacy);expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(migrated.pawns.map(pawn=>[pawn.priorities.doctor,pawn.rescue])).toEqual(old.pawns.map(()=>[1,undefined]));
   const future=structuredClone(old);future.pawns[0]!.priorities.doctor=1;expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/priority/);
   releaseWork(w,a!);valid(w);
   const regular=rescueCamp();delete regular.structures[0]!.medical;expect(order(regular).ok).toBe(true);
@@ -103,12 +109,12 @@ test('doctor priority, direct-order persistence and malformed rescue/medical sav
 });
 
 test('pickup and interruption anchor the old healing posture before the medical clock changes context',()=>{
-  const w=rescueCamp(),[a,p]=w.pawns;w.tick+=p!.id%60-1;w.deterioration=createDeteriorationState(w.seed,w.tick);p!.health!.tick=w.tick;
+  const w=rescueCamp(),[a,p]=w.pawns;w.tick+=p!.id%60-1;w.deterioration=createDeteriorationState(w.seed,w.tick);w.corePathBudget297=newCorePathBudget297(w.tick);p!.health!.tick=w.tick;
   controlledInjury(w,p!,'left-arm',1000);a!.x=p!.x;a!.z=p!.z;expect(order(w).ok).toBe(true);
-  const bruise=p!.health!.injuries[0]!;w.tick++;
+  const bruise=p!.health!.injuries[0]!;w.tick++;w.corePathBudget297=newCorePathBudget297(w.tick);
   processRescue(w,a!,{move:()=>{},search:()=>null,release:()=>releaseWork(w,a!),event:()=>{}});
   expect(a!.rescue?.phase).toBe('carry');expect(bruise.severity).toBe(880);expect(p!.health!.tick).toBe(w.tick);valid(w);
-  w.tick+=60;w.deterioration=createDeteriorationState(w.seed,w.tick);p!.health!.tick=w.tick-1;releaseWork(w,a!);
+  w.tick+=60;w.deterioration=createDeteriorationState(w.seed,w.tick);w.corePathBudget297=newCorePathBudget297(w.tick);p!.health!.tick=w.tick-1;releaseWork(w,a!);
   expect(bruise.severity).toBe(800);expect(p!.health!.tick).toBe(w.tick);valid(w);
 });
 
