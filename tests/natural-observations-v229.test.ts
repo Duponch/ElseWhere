@@ -1,3 +1,6 @@
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
+import {DETERIORATION_INTERVAL} from '../src/sim/deterioration-content';
 import {expect,test} from 'vitest';
 import {NaturalDirtyContractOracle} from './scenarios/natural-dirty-contract-v233';
 import {SnapshotDecoder,SnapshotEncoder,type SnapshotMessage} from '../src/bridge/snapshots';
@@ -29,6 +32,8 @@ function camp():World {
 }
 function clock(world:World,tick:number):void {
   world.tick=tick;
+  world.corePathBudget297=newCorePathBudget297(tick);
+  if(world.deterioration)world.deterioration.lastTick=tick-tick%DETERIORATION_INTERVAL;
   for(const r of world.resources)if(r.plantLife){
     r.plantLife.nextCheck=tick+(r.id-tick%PLANT_LIFE_INTERVAL+PLANT_LIFE_INTERVAL)%PLANT_LIFE_INTERVAL+1;
     r.plantLife.age=Math.max(0,r.plantLife.nextCheck-PLANT_LIFE_INTERVAL-r.plantLife.since);
@@ -48,7 +53,7 @@ function harness(world:World){
     const before=structuredClone(input),result=decoder.adopt(input);
     if(result.status!=='applied')throw Error(JSON.stringify(result));
     expect(input).toStrictEqual(before);
-    expect(result.world).toStrictEqual(world);return result.world;
+    expect(result.world).toStrictEqual(campaignPresentation(world));return result.world;
   };
   const send=(checkpoint=false)=>accept(packet(checkpoint));
   const read=(next:World,reset=false,immutable=true)=>{
