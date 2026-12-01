@@ -171,8 +171,15 @@ test('a refused final hit keeps ore, contribution, IDs and PRNG while actual wor
 test('real order, travel, cancellation and saved continuation conserve contact XP and partial ore contribution',()=>{
   const f=fixture();delete f.pawn.skills.mining;f.pawn.x=5;
   expect(applyCommand(f.world,{type:'order-job',pawnId:f.pawn.id,jobId:f.job.id,queue:false}).ok).toBe(true);
-  stepWorld(f.world,8);expect(f.pawn.skills.mining).toBeUndefined();
-  for(let i=0;i<70&&f.world.tiles[f.index]!.miningDamage===undefined;i++)stepWorld(f.world);
+  expect(f.pawn.skills.mining).toBeUndefined();
+  let travelled=false;
+  for(let i=0;i<78&&f.world.tiles[f.index]!.miningDamage===undefined;i++){
+    if((f.pawn.motion?.end??0)>f.world.tick){
+      travelled=true;expect(f.pawn.skills.mining).toBeUndefined();
+    }
+    stepWorld(f.world);
+  }
+  expect(travelled).toBe(true);
   expect(f.world.tiles[f.index]!.miningDamage).toBe(80);
   expect(f.world.tiles[f.index]!.miningYield).toBeCloseTo(80/1500,12);
   const copy=deserializeWorld(serializeWorld(f.world));stepWorld(f.world,17);stepWorld(copy,17);
