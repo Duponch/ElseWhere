@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {stripFutureContent} from './scenarios/old-schema.ts';
+import {numberOnlyWorld,readHistoricalSave,stripFutureContent} from './scenarios/old-schema.ts';
 import {createWorld,refreshStock,stepWorld} from '../src/sim/index.ts';
 import {adoptMiscIncidents} from '../src/sim/cassandra-misc.ts';
 import {validMiscIncidents} from '../src/sim/cassandra-misc-save.ts';
@@ -19,6 +19,7 @@ import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation-assembler.ts';
 import {validToxicFalloutTransport294} from '../src/sim/toxic-fallout-transport-294.ts';
 import {medicalCamp} from './scenarios/health.ts';
+import {initializeDeclaredFixtureTick297} from './scenarios/initial-core-clock-v492.ts';
 import {createMedicalRecord,reconcileMedicalDeath} from '../src/sim/injury-state.ts';
 import {commitToxicDeath256} from '../src/sim/toxic-buildup-256.ts';
 import {reconcilePawnHealth} from '../src/sim/health.ts';
@@ -30,6 +31,7 @@ import {validCampaignSummary} from '../src/sim/world-map-projection-save.ts';
 import {groupWorld} from '../src/sim/world-map-authority.ts';
 import {validateCampaignSharedFields} from '../src/sim/campaign-shared-save.ts';
 import {createDefaultApparelPolicyRegistry} from '../src/sim/apparel-policy.ts';
+import {initialFoodPolicies} from '../src/sim/food-policy.ts';
 import {SCHEMA_VERSION,TICKS_PER_DAY,type World} from '../src/sim/types.ts';
 import type {ToxicFalloutCalendar294} from '../src/sim/toxic-fallout-state-294.ts';
 import * as compatibility from '../src/sim/schema-compatibility-257.ts';
@@ -43,7 +45,8 @@ const active=():ToxicFalloutCalendar294=>({adoptedAt:first-1,count:1,lastStart:f
  * no60day played campaign or past incident/environmental effects are claimed. */
 function colony():World {
  const w=createWorld(481,32,32);w.pawns=[];w.resources=[];w.piles=[];w.jobs=[];w.structures=[];w.stockpiles=[];w.growingZones=[];refreshStock(w);
- w.gameProfile=crashlandedProfile();w.tick=first-1;w.scenario={id:'crashlanded',revision:8,landing:{x:4,z:4}};w.site=resolveSite(w.seed,{hilliness:'flat',biome:'boreal-forest'});
+ initializeDeclaredFixtureTick297(w,first-1);
+ w.gameProfile=crashlandedProfile();w.scenario={id:'crashlanded',revision:8,landing:{x:4,z:4}};w.site=resolveSite(w.seed,{hilliness:'flat',biome:'boreal-forest'});
  w.deterioration=createDeteriorationState(w.seed,w.tick);w.breakdown=newBreakdownCalendar(w.seed,w.tick);w.apparelWear=createApparelWearCalendar(w.tick,(w.seed^0x0a77e1)>>>0);
  if(w.site.revision===2)initializeWildFlora(w,w.site);
  // This fixture begins at day60: use the existing prospective calendar,
@@ -66,10 +69,11 @@ function creditedCorpse(){
 }
 
 test('293 complete campaign migration changes only the number and offers no condition or random draw',()=>{
- const w=colony(),old=JSON.parse(serializeWorld(w));old.schemaVersion=293;stripFutureContent(old,293);
- expect(validateCampaignSchema293(old)).toEqual([]);const before=JSON.stringify(old),restored=deserializeWorld(before);
- expect(JSON.parse(serializeWorld(restored))).toEqual({...old,schemaVersion:SCHEMA_VERSION});expect(JSON.stringify(old)).toBe(before);
- expect(restored.miscIncidents!.toxicFallout).toBeUndefined();expect(restored.miscIncidents!.rng).toBe(w.miscIncidents!.rng);expect(restored.rng).toBe(w.rng);
+ const before=readHistoricalSave(new URL('./fixtures/legacy-misc-293.json.gz',import.meta.url)),old=JSON.parse(before);
+ expect(old.schemaVersion).toBe(293);expect(validateCampaignSchema293(old)).toEqual([]);
+ const restored=deserializeWorld(before);
+ expect(serializeWorld(restored)).toBe(serializeWorld(numberOnlyWorld(old)));expect(JSON.stringify(old)).toBe(before);
+ expect(restored.miscIncidents!.toxicFallout).toBeUndefined();expect(restored.miscIncidents!.rng).toBe(old.miscIncidents.rng);expect(restored.rng).toBe(old.rng);
  stepWorld(restored,0);expect(restored.miscIncidents!.toxicFallout).toBeUndefined();
  stepWorld(restored,1);expect(restored.miscIncidents!.toxicFallout?.adoptedAt).toBe(restored.tick);
 });
@@ -84,13 +88,17 @@ test('293 full validation refuses a current condition before migration and leave
  expect(validateCampaignSchema293(old).length).toBeGreaterThan(0);expect(()=>deserializeWorld(before)).toThrow(/ToxicFallout/);expect(JSON.stringify(old)).toBe(before);
 });
 
-test.each([293,297])('ToxicFallout state never opens the historical or future schema %s',version=>{
+test.each([293,SCHEMA_VERSION+1])('ToxicFallout state never opens the historical or future schema %s',version=>{
  expect(validToxicFalloutCalendar294(active(),version,context,parent)).toBe(false);
  expect(validToxicFalloutHistoricalTransport294({world:{...context,miscIncidents:{...parent,toxicFallout:active()}}},version)).toBe(false);
 });
 
-test('all supported schema-family helpers include294/295/296 while preserving closed297 admission',()=>{
- for(const guard of Object.values(compatibility)){expect(guard(294)).toBe(true);expect(guard(295)).toBe(true);expect(guard(296)).toBe(true);expect(guard(297)).toBe(false);expect(guard(0)).toBe(false);}
+test('all supported schema-family helpers include294/295/296 and close the next unsupported schema',()=>{
+ for(const [name,guard] of Object.entries(compatibility)){
+  const minimum=Number(name.match(/^isSchema(\d+)/)![1]);
+  for(const version of [294,295,296,SCHEMA_VERSION])expect(guard(version),`${name} ${version}`).toBe(version>=minimum);
+  expect(guard(SCHEMA_VERSION+1),name).toBe(false);expect(guard(0),name).toBe(false);
+ }
  expect(validToxicFalloutCalendar294(active(),296,context,parent)).toBe(true);
  expect(validToxicFalloutHistoricalTransport294({world:{...context,miscIncidents:{...parent,toxicFallout:active()}}},296)).toBe(true);
 });
@@ -187,7 +195,7 @@ test('corpse age credit is exact, historical-closed and cannot replace ordinary 
  const rot={progress:310,atTick:100,fallout294:300};expect(validCorpseRot(rot,100,90,294)).toBe(true);
  expect(validCorpseRot({progress:300,atTick:100,fallout294:300},100,100,294)).toBe(true);
  expect(validCorpseRot({progress:300300,atTick:100,fallout294:300300},100,90,294)).toBe(false);
- expect(validCorpseRot(rot,100,90,293)).toBe(false);expect(validCorpseRot(rot,100,90,295)).toBe(true);expect(validCorpseRot(rot,100,90,296)).toBe(true);expect(validCorpseRot(rot,100,90,297)).toBe(false);
+ expect(validCorpseRot(rot,100,90,293)).toBe(false);expect(validCorpseRot(rot,100,90,295)).toBe(true);expect(validCorpseRot(rot,100,90,296)).toBe(true);expect(validCorpseRot(rot,100,90,SCHEMA_VERSION)).toBe(true);expect(validCorpseRot(rot,100,90,SCHEMA_VERSION+1)).toBe(false);
  expect(validCorpseRot({...rot,progress:311},100,90,294)).toBe(false);expect(validCorpseRot({...rot,progress:299},100,90,294)).toBe(false);
  for(const credit of [0,-300,299,301,.3,NaN,Infinity,undefined])expect(validCorpseRot({...rot,fallout294:credit},100,90,294)).toBe(false);
  expect(validToxicFalloutRotCredit294(rot,294,false)).toBe(false);
@@ -300,6 +308,7 @@ test('schema264 still refuses the two prospective policy fields in a campaign su
  // fixture instead uses its native pre267 catalogue, preserving the same two
  // initial policy IDs, labels, quality ranges and hit-point thresholds.
  Object.assign(withoutPolicies,createDefaultApparelPolicyRegistry(true,true,true,true,false,false,false));
+ Object.assign(withoutPolicies,{foodPolicies:initialFoodPolicies(true,true,true,true,true,true,true,true,true,true,264),research:{project:null,points:0}});
  const view264=groupWorld(withoutPolicies as unknown as typeof summary,null),shared264=view264?validateCampaignSharedFields(view264):['No campaign-only264 view'];
  expect(validCampaignSummary(withoutPolicies),JSON.stringify({shared264,researchKeys:Object.keys(view264?.research??{}),keys:Object.keys(withoutPolicies)})).toBe(true);
  const historical={...withoutPolicies,drugPolicies:summary.drugPolicies,nextDrugPolicyId:summary.nextDrugPolicyId};
