@@ -32,7 +32,7 @@ function roundTrip(w:World):World {const saved=serializeWorld(w),loaded=deserial
 function prepared(kind:'fueled-smithy'|'machining-table'):{w:World;s:Structure} {
  const w=foodWorkstationCamp(),p=w.pawns[0]!;
  w.deterioration!.lastTick=w.tick;if(w.fires)w.fires.clockCore=w.tick*10;
- delete p.background;delete p.traits;p.priorities.craft=1;p.recreation.level=100;
+ delete p.background;delete p.traits;p.priorities.craft=0;p.priorities.smith=1;p.recreation.level=100;
  p.skills.crafting={level:7,xp:0,dailyXp:0,passion:0};
  w.research={project:null,points:researchCost('complex-clothing'),completedAt:1000,
   smithing:{points:researchCost('smithing'),completedAt:1001},plateArmor:{points:researchCost('plate-armor'),completedAt:1002}};
@@ -52,9 +52,18 @@ test('finite wood is really hauled into a fueled smithy; the same plate work res
  addGroundMaterial(w,'wood',initial,{x:16,z:7});refreshStock(w);
  expect(s.fuel!.ticks).toBe(0);command(w,{type:'bill-add',structureId:s.id,recipe:'make-plate-armor'});
  const b=s.bills![0]!;command(w,{type:'bill-update',structureId:s.id,billId:b.id,settings:{...b,filters:{wood:true,steel:false,plasteel:false,uranium:false,silver:false,gold:false}}});
- until(w,()=>!!p.cooking?.ingredients.some(i=>i.stage==='held'));
- const held=w.piles.find(q=>q.owner.type==='pawn'&&q.owner.pawnId===p.id)!;
- expect(held).toMatchObject({item:'wood',quantity:10});expect(Math.abs(p.x-p.cooking!.actionCell.x)+Math.abs(p.z-p.cooking!.actionCell.z)).toBeLessThanOrEqual(1);
+ until(w,()=>p.cooking?.ingredients.some(i=>i.stage==='source')===true);
+ const ingredients=p.cooking!.ingredients,first=ingredients.find(i=>i.stage==='source')!;
+ const source=w.piles.find(q=>q.id===first.pileId)!;
+ expect(source.owner.type).toBe('ground');
+ if(source.owner.type!=='ground')throw Error('Missing ground wood');
+ const pickup={...source.owner},quantity=Math.min(source.quantity,75);
+ expect(ingredients.reduce((n,i)=>n+i.quantity,0)).toBe(170);
+ expect(first.quantity).toBe(quantity);
+ until(w,()=>first.stage==='held');
+ const held=w.piles.find(q=>q.id===first.pileId)!;
+ expect(held).toMatchObject({item:'wood',quantity,owner:{type:'pawn',pawnId:p.id}});
+ expect(Math.abs(p.x-pickup.x)+Math.abs(p.z-pickup.z)).toBeLessThanOrEqual(1);
  expect(p.moveCooldown).toBe(0);expect(p.motion?.end??0).toBeLessThanOrEqual(w.tick);
  const carrying=roundTrip(w);
  until(w,()=>w.piles.some(q=>q.smithingWork?.progress&&q.smithingWork.recipe==='make-plate-armor'));
@@ -65,7 +74,7 @@ test('finite wood is really hauled into a fueled smithy; the same plate work res
  expect(units(w,'wood')+170+(s.fuel!.ticks+s.fuel!.burned)/FUEL_UNIT_TICKS).toBe(initial);
  writeTestFileSync('tmp/forge-v443/ui-plate-working.json',serializeWorld(w));
  writeTestFileSync('tmp/forge-v443/ui-plate-working.meta.json',JSON.stringify({prepared:'Finite500wood, five survival meals, research and skilled worker; real refuelling, haul and work follow.',tick:w.tick,pawnId:p.id,stationId:s.id,workpieceId:workId,progress:u.progress,station:{x:s.x,z:s.z},worker:{x:p.x,z:p.z},storedOutput:{x:23,z:6}},null,2));
- const paid=u.progress;command(w,{type:'priority',pawnId:p.id,work:'craft',value:0});
+ const paid=u.progress;command(w,{type:'priority',pawnId:p.id,work:'smith',value:0});
  stepWorld(w,5);expect(w.piles.find(q=>q.id===workId)!.smithingWork!.progress).toBe(paid);
  const cancelled=roundTrip(w),cancelledReplay=roundTrip(w),beforeRefund=units(w,'wood');
  command(cancelled,{type:'cancel-unfinished',itemId:workId});command(cancelledReplay,{type:'cancel-unfinished',itemId:workId});
@@ -74,7 +83,7 @@ test('finite wood is really hauled into a fueled smithy; the same plate work res
  expect(refund).toBeGreaterThanOrEqual(u.parts.reduce((n,v)=>n+Math.floor(v.quantity*.75),0));expect(refund).toBeLessThanOrEqual(u.parts.reduce((n,v)=>n+Math.ceil(v.quantity*.75),0));
  expect(cancelled.piles.some(q=>q.id===workId)).toBe(false);expect(units(cancelled,'wood-plate-armor')).toBe(0);
  const interrupted=roundTrip(w);
- command(w,{type:'priority',pawnId:p.id,work:'craft',value:1});command(interrupted,{type:'priority',pawnId:p.id,work:'craft',value:1});
+ command(w,{type:'priority',pawnId:p.id,work:'smith',value:1});command(interrupted,{type:'priority',pawnId:p.id,work:'smith',value:1});
  until(w,()=>p.cooking?.phase==='output'&&w.piles.some(q=>q.item==='wood-plate-armor'));
  stepWorld(interrupted,w.tick-interrupted.tick);expect(serializeWorld(interrupted)).toBe(serializeWorld(w));
  const product=w.piles.find(q=>q.item==='wood-plate-armor')!,productId=product.id,quality=product.apparel!.quality;
