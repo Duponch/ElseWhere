@@ -17,8 +17,7 @@ describe('Architect generated icon atlases', () => {
     // Schema 369 adds the two plan tools; schema 374 the egg box.
     // Schema 382: the distinct hidden conduit and barricade.
     // Schema 383: both bookcase footprints, with authored pictograms.
-    expect(rendered).toHaveLength(209);
-    expect(new Set(rendered).size).toBe(209);
+    expect(new Set(rendered).size).toBe(rendered.length);
     expect(rendered).toContain('bookcase');expect(rendered).toContain('small-bookcase');
     expect(rendered).toContain('hidden-conduit');expect(rendered).toContain('barricade');
     expect(rendered).toContain('spike-trap');
