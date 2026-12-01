@@ -14,6 +14,8 @@ import { applyCommand,stepWorld } from '../src/sim/engine.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { releaseWork } from '../src/sim/work-release.ts';
 import { advanceWildlife } from '../src/sim/wildlife.ts';
+import {advanceLocalTrackedAnimalAge379} from '../src/sim/animal-growth-runtime-256.ts';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297.ts';
 import type { AnimalSpeciesId } from '../src/sim/animal-species.ts';
 import type { NeedContext } from '../src/sim/needs.ts';
 import type { Pawn,World } from '../src/sim/types.ts';
@@ -34,7 +36,16 @@ function pickup(w:World,d:Pawn){
   processAnimalFeeding(w,d,context(w,d));expect(d.animalFeed?.phase).toBe('deliver');
 }
 function atPatient(w:World,d:Pawn){const spot=d.animalFeed!.spot;d.x=spot.x;d.z=spot.z;d.path=[];d.motion=null;d.moveCooldown=0;}
-function finish(w:World,d:Pawn){atPatient(w,d);for(let i=0;i<ANIMAL_FEED_TICKS&&d.animalFeed;i++){w.tick++;processAnimalFeeding(w,d,context(w,d));}expect(d.animalFeed).toBeUndefined();}
+function finish(w:World,d:Pawn){
+  atPatient(w,d);
+  const patient=w.wildlife!.animals.find(animal=>animal.id===d.animalFeed!.animalId)!;
+  for(let i=0;i<ANIMAL_FEED_TICKS&&d.animalFeed;i++){
+    w.tick++;w.corePathBudget297=newCorePathBudget297(w.tick);w.deterioration!.lastTick=w.tick;
+    if(!advanceLocalTrackedAnimalAge379(patient,w.tick*10,()=>1))patient.ageTicks++;
+    processAnimalFeeding(w,d,context(w,d));
+  }
+  expect(d.animalFeed).toBeUndefined();
+}
 const foodUnits=(w:World)=>w.piles.reduce((n,p)=>n+(p.kind==='food'?p.quantity:0),0);
 
 test('the five owned veterinary species eat a physical ration, preserving anatomy and giving no Medicine XP',()=>{
