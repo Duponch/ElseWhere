@@ -66,8 +66,9 @@ describe('prospective native-seven profiles and real food conservation boundarie
   const admitted=JSON.stringify(raw);raw.food+=.001;const excess=JSON.stringify(raw);
   expect(validCaravanAnimalRecord256(raw,context)).toBe(false);expect(JSON.stringify(raw)).toBe(excess);
   raw.food=a.food;expect(JSON.stringify(raw)).toBe(admitted);
-  const historical=structuredClone(a);delete historical.growthTracker;delete historical.ageCoreRemainder;delete historical.health;
-  historical.food=animalSpecies('muffalo').nutrition;expect(validCaravanAnimalRecord256(historical,context)).toBe(true);
+  const {id,species,sex,x,z,rest,state,path,nextDecision,ageTicks}=a;
+  const historical={id,species,sex,x,z,rest,state,path:[...path],nextDecision,ageTicks,food:animalSpecies('muffalo').nutrition};
+  expect(validCaravanAnimalRecord256(historical,context)).toBe(true);
   historical.food=a.food;expect(validCaravanAnimalRecord256(historical,context)).toBe(false);
  });
  it('retains the real producer kibble49 reservation and physical target through RAW transport',()=>{
