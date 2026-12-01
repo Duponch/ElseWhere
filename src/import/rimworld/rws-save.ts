@@ -50,7 +50,7 @@ export interface RwsSave {
  readonly playerFaction?:string;
 }
 
-const parseCell=(value:string|undefined):RwsCell|null=>{
+export const parseCell=(value:string|undefined):RwsCell|null=>{
  if(!value)return null;const m=/\(\s*(-?\d+)\s*,\s*-?\d+\s*,\s*(-?\d+)\s*\)/.exec(value);return m?{x:Number(m[1]),z:Number(m[2])}:null;
 };
 export function parseSize(value:string|undefined):{width:number;height:number}|null {

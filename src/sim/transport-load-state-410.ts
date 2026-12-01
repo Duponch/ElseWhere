@@ -2,10 +2,11 @@ import type {World} from './types.ts';
 
 export type PodLoadOrder410=
   |{podId:number;kind:'item';id:number;remaining:number}
-  |{podId:number;kind:'human';id:number;walking?:true};
+  |{podId:number;kind:'human';id:number;walking?:true}
+  |{podId:number;kind:'animal';id:number};
 
 export type PodLoadCommand410=
-  |{type:'pod-queue410';podId:number;target:{kind:'item'|'human';id:number};quantity?:number}
+  |{type:'pod-queue410';podId:number;target:{kind:'item'|'human'|'animal';id:number};quantity?:number}
   |{type:'pod-cancel-load410';podId:number};
 
 export function removePodLoadOrder410(world:World,line:PodLoadOrder410):void {

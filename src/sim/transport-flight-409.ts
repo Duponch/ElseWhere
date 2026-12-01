@@ -60,9 +60,9 @@ export function podDistance409(planet:PlanetState,from:number,to:number,limit=PO
 
 /** TravellingTransporters traverses 0.00025 radians per Core tick. The local
  * leaving and opening phases use the existing time scale. */
-export function podTravelMacroTicks409(planet:PlanetState,from:number,to:number):number {
+export function podTravelMacroTicks409(planet:PlanetState,from:number,to:number,traveled=0):number {
   const a=planetTile(planet,from)!.center,b=planetTile(planet,to)!.center;
   const cosine=(a[0]*b[0]+a[1]*b[1]+a[2]*b[2])/(Math.hypot(...a)*Math.hypot(...b));
   const arc=Math.acos(Math.max(-1,Math.min(1,cosine)));
-  return Math.max(1,Math.ceil(arc/.00025/10));
+  return Math.max(1,Math.ceil((1-traveled)*arc/.00025/10));
 }

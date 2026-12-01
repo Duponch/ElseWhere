@@ -149,9 +149,11 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  adoptRwsClock(ctx);
  importCalendar(ctx);
  orientGeneratedImportBase(w,ctx.coordinates);
- loadRwsLocalMap(ctx,stage,true);
+ const flightOwners=listItems(save.world?.node,'worldObjects/worldObjects').some(n=>text(n,'def')==='TravellingTransporters');
+ loadRwsLocalMap(ctx,stage,true,flightOwners);
  const recovered=importRwsWorldQuests(ctx,planSecondaryEscapeShip);
- if(save.maps.length>1){
+ if(flightOwners)importWorldPeople(ctx);
+ if(save.maps.length>1||flightOwners){
   const secondary=[...ctx.secondarySources??[]].flatMap(([id,source])=>{
    const world=registeredMap(w,id);return world?[{source,world}]:[];
   });
@@ -167,7 +169,7 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  return {world:w,notes,planetMode:base.planetMode,thingIds:ctx.thingIds};
 }
 
-function loadRwsLocalMap(ctx:ImportContext,stage:(stage:RwsConvertStage)=>void,primary:boolean):void {
+function loadRwsLocalMap(ctx:ImportContext,stage:(stage:RwsConvertStage)=>void,primary:boolean,deferWorldPeople=false):void {
  const {w,map}=ctx;
  stage('terrain');importTerrain(ctx);
  stage('buildings');importBuildings(ctx);
@@ -177,8 +179,8 @@ function loadRwsLocalMap(ctx:ImportContext,stage:(stage:RwsConvertStage)=>void,p
  stage('people');importPeople(ctx);
  importRwsCorpses(ctx);
  importTransportPods410(ctx);
- if(primary)importWorldPeople(ctx);else importLocalHumanHolders(ctx);
- if(primary&&ctx.save.maps.length===1)importHumanSocial(ctx,peopleOnRwsMap(ctx,map,w));
+ if(!primary)importLocalHumanHolders(ctx);else if(!deferWorldPeople)importWorldPeople(ctx);
+ if(primary&&!deferWorldPeople&&ctx.save.maps.length===1)importHumanSocial(ctx,peopleOnRwsMap(ctx,map,w));
  importRwsMechanoids(ctx);
  importRwsHiveOwners(ctx);
  importDeferredBuildingState(ctx);

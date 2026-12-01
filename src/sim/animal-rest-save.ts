@@ -31,8 +31,8 @@ export function sameAnimalCarrierEdge(a:TravelSegment|undefined,b:TravelSegment|
     &&(a.stuns?.length??0)===(b.stuns?.length??0)&&(!a.stuns||a.stuns.every((s,i)=>s.start===b.stuns![i].start&&s.end===b.stuns![i].end));
 }
 export function validAnimalRescueShape(v:unknown,version:number):boolean {
-  return version>=221&&object(v)&&keys(v,['animalId','spotId','phase'],version>=223?['forced']:[])
-    &&(!Object.hasOwn(v,'forced')||v.forced===true)&&id(v.animalId)&&id(v.spotId)&&(v.phase==='approach'||v.phase==='carry');
+  return version>=221&&object(v)&&keys(v,['animalId','spotId','phase'],[...(version>=223?['forced']:[]),...(version>=421?['transportPod421']:[])])
+    &&(!Object.hasOwn(v,'forced')||v.forced===true)&&(!Object.hasOwn(v,'transportPod421')||v.transportPod421===true&&v.forced===undefined)&&id(v.animalId)&&id(v.spotId)&&(v.phase==='approach'||v.phase==='carry');
 }
 /** A released patient retains the admitted human segment without a synthetic
  * provenance flag. The owned-animal envelope also covers recovery before the
@@ -108,6 +108,19 @@ export function validateAnimalRest(w:World,version:number):string[] {
     const t=p.animalRescue;
     if(!validAnimalRescueShape(t,version)){errors.push('Invalid or future animal rescue task.');continue;}
     const a=w.wildlife?.animals.find(a=>a.id===t!.animalId),spot=w.structures.find(s=>s.id===t!.spotId);
+    if(t!.transportPod421){
+      if(!actorExclusive(w,p)||!a?.domestic||a.state==='dead'||a.health?.death||a.domestic.slaughter||spot?.kind!=='transport-pod'
+        ||patients.has(t!.animalId)||!w.podLoadOrders410?.some(o=>o.kind==='animal'&&o.id===a.id&&o.podId===spot.id))
+        errors.push('Invalid animal transport carrier.');
+      patients.add(t!.animalId);
+      if(t!.phase==='carry'&&a){
+        if(!same(a,p)||!sameAnimalCarrierEdge(a.motion,p.motion)||a.motion&&!validAnimalCarrierMotion(w,a,version)||a.path.length||a.meal||a.mating)
+          errors.push('Carried transport animal does not share the carrier.');
+        const end=p.path.at(-1);
+        if(end&&spot&&(Math.abs(end.x-spot.x)>1||Math.abs(end.z-spot.z)>1))errors.push('Animal transport path misses its pod.');
+      }
+      continue;
+    }
     if(!actorExclusive(w,p)||!a||!aliveOwned(a,version)||a.state!=='downed'||a.domestic!.slaughter||a.animalRest||!spot||spot.kind!=='animal-sleeping-spot'
       ||spot.medical&&a.domestic!.care==='none'||!spot.medical&&a.domestic!.bedId!==spot.id
       ||patients.has(t!.animalId)||spots.has(t!.spotId)||animalClaimed(w,t!.animalId,p.id)||animalSpotClaimed(w,t!.spotId,a?.id,p.id))errors.push('Invalid or duplicate animal rescue owner.');

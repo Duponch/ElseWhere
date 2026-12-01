@@ -7,6 +7,7 @@ import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
 import { medicalWorkRefusal,pawnBody } from './health-rules.ts';
 import { workPriority } from './work-types.ts';
 import { carrierOf } from './rescue-state.ts';
+import {processPodAnimalLoad421,reconcilePodAnimalLoad421} from './transport-freight-410.ts';
 import { animalClaimed,releaseAnimalRescue,syncCarriedAnimals,type AnimalRescueTask } from './animal-rest-state.ts';
 import { animalSpotAvailable,animalRestingSpot,createAnimalSpotRead379 } from './animal-rest.ts';
 import { veterinaryCareSpeciesAllowed } from './veterinary-rules.ts';
@@ -100,12 +101,14 @@ export function reconcileAnimalRescues(w:World,carrier?:Pawn):void {
   if(w.schemaVersion<221)return;
   for(const p of carrier?[carrier]:w.pawns){
     const t=p.animalRescue;if(!t)continue;
+    if(t.transportPod421){reconcilePodAnimalLoad421(w,p);continue;}
     const a=animalById379(w,t.animalId),s=structureById(w,t.spotId);
     if(!allowedAreaServicesAllowed(w,p)||reason(w,p,a,!!t.forced)||!s||!a||!animalSpotAvailable(w,s,a,p.id))releaseAnimalRescue(w,p);
   }
 }
 export function processAnimalRescue(w:World,p:Pawn,ctx:NeedContext):void {
   const t=p.animalRescue;if(!t)return;
+  if(t.transportPod421){processPodAnimalLoad421(w,p,ctx);return;}
   const a=animalById379(w,t.animalId),s=structureById(w,t.spotId);
   if(a&&!a.health?.death&&a.health&&a.health.tick<w.tick)advanceAnimalHealth(w,a);
   if(!allowedAreaServicesAllowed(w,p)||reason(w,p,a,!!t.forced)||!s||!a||!animalSpotAvailable(w,s,a,p.id)){releaseAnimalRescue(w,p);return;}

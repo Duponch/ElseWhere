@@ -1,3 +1,11 @@
+import {adultAgeTicks} from '../src/sim/animal-life.ts';
+import {readFileSync} from 'node:fs';
+import {ImportContext} from '../src/import/rimworld/convert.ts';
+import {importPodFlight421} from '../src/import/rimworld/import-pod-flights-421.ts';
+import {ImportNotes} from '../src/import/rimworld/notes.ts';
+import {readRwsSave} from '../src/import/rimworld/rws-save.ts';
+import {parseXml} from '../src/import/rimworld/xml.ts';
+import type {WildAnimal} from '../src/sim/wildlife-state.ts';
 import {describe,expect,it} from 'vitest';
 import {createWorld,applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld} from '../src/sim/index.ts';
 import {constructionRecipe,constructionSkillRequired} from '../src/sim/construction-materials.ts';
@@ -6,7 +14,8 @@ import {newBuildingFuel,FUEL_UNIT_TICKS} from '../src/sim/fuel.ts';
 import {addMaterial} from '../src/sim/materials.ts';
 import {generatePlanet,planetHomeInput} from '../src/sim/planet-generation.ts';
 import {podLauncherPort409} from '../src/sim/transport-pod-content-409.ts';
-import {podDistance409,podFuelCost409} from '../src/sim/transport-flight-409.ts';
+import {podDistance409,podFuelCost409,podTravelMacroTicks409} from '../src/sim/transport-flight-409.ts';
+import {roofKindAt} from '../src/sim/roof-rules.ts';
 import {researchParentProjects} from '../src/sim/research-prerequisites.ts';
 import {GroupCampaignRuntime256} from '../src/sim/group-campaign-runtime-256.ts';
 import {GroupCaravanPhysical256} from '../src/sim/group-caravan-physical-256.ts';
@@ -32,6 +41,67 @@ function camp(){
 }
 
 describe('Core transport pods',()=>{
+  it('imports a Core flight with a referenced passenger and deep cargo, atomically',()=>{
+    const {world}=camp(),planet=world.planet!,tile=planet.homeTile,faction='Faction_1';
+    const fixture=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8'));
+    const map={...fixture.maps[0]!,width:world.width,height:world.height,parent:'WorldObject_3'};
+    const game=parseXml(`<game><world><worldPawns><pawnsAlive><li>
+      <def>Human</def><id>Human54</id><faction>${faction}</faction>
+      <name><first>Lou</first><last>Dupin</last></name>
+      <ageTracker><ageBiologicalTicks>90000000</ageBiologicalTicks></ageTracker>
+    </li></pawnsAlive></worldPawns></world></game>`);
+    const context=new ImportContext({...fixture,playerFaction:faction,game,maps:[map]},map,world,new ImportNotes(),true);
+    const flightSource=(def:string)=>parseXml(`<li Class="TravellingTransporters">
+      <def>TravellingTransporters</def><faction>${faction}</faction><initialTile>${tile},0</initialTile>
+      <destinationTile>${tile},0</destinationTile><traveledPct>0.625</traveledPct>
+      <arrivalAction Class="TransportersArrivalAction_LandInSpecificCell">
+        <mapParent>WorldObject_3</mapParent><cell>(14,0,5)</cell>
+      </arrivalAction><pods><li><innerContainer><innerList>
+        <li><def>${def}</def><id>Cargo54</id><stackCount>17</stackCount></li>
+      </innerList></innerContainer><savePawnsWithReferenceMode>True</savePawnsWithReferenceMode>
+      <tmpSavedPawns><li>Thing_Human54</li></tmpSavedPawns></li></pods>
+    </li>`);
+    const next=world.nextId;
+    expect(importPodFlight421(context,flightSource('UnknownSyntheticDef'))).toMatch(/fret/);
+    expect(world.nextId).toBe(next);
+    expect(context.thingIds.size).toBe(0);
+    expect(importPodFlight421(context,flightSource('Gold'))).toBeUndefined();
+    const flight=world.podFlights409![0]!,id=context.thingIds.get('Human54');
+    expect(flight.arrival).toEqual({kind:'land',tile,cell:{x:14,z:14}});
+    expect(flight.arrivesAt-world.tick).toBe(podTravelMacroTicks409(planet,tile,tile,0.625)+11);
+    expect(flight.contents.people[0]).toMatchObject({id});
+    expect(world.pawns.some(p=>p.id===id)).toBe(false);
+    const save=serializeWorld(world),restored=deserializeWorld(save);
+    expect(serializeWorld(restored)).toBe(save);
+    stepWorld(restored,flight.arrivesAt-world.tick);
+    expect(restored.podFlights409).toBeUndefined();
+    expect(restored.pawns.find(p=>p.id===id)).toBeDefined();
+    expect(restored.piles.find(p=>p.id===context.thingIds.get('Cargo54'))).toMatchObject({item:'gold',quantity:17});
+    expect(validateWorld(restored)).toEqual([]);
+  });
+
+  it('resumes an animal carried by a hauler before boarding a linked pod',()=>{
+    const {world,pod,pawn}=camp();
+    world.pawns=[pawn];pawn.x=7;pawn.z=5;pawn.priorities.haul=1;
+    const goat:WildAnimal={id:world.nextId++,species:'goat',sex:'male',ageTicks:adultAgeTicks('goat'),x:3,z:4,
+      food:.5,rest:1,nextDecision:world.tick+100,path:[],state:'idle',
+      domestic:{since:world.tick,care:'herbal',tameness:5,nextDecay:world.tick+4500}};
+    world.wildlife={profile:'temperate-hares-v1',rng:1,animals:[goat],eatenPlants:0,eatenNutrition:0,eatenItems:0};
+    expect(validateWorld(world)).toEqual([]);
+    expect(applyCommand(world,{type:'pod-queue410',podId:pod.id,target:{kind:'animal',id:goat.id}}).ok).toBe(true);
+    for(let i=0;i<240&&pawn.animalRescue?.phase!=='carry';i++)stepWorld(world);
+    expect(pawn.animalRescue).toMatchObject({phase:'carry',animalId:goat.id,spotId:pod.id,transportPod421:true});
+    expect(goat).toMatchObject({x:pawn.x,z:pawn.z});
+    const save=serializeWorld(world),restored=deserializeWorld(save);
+    expect(serializeWorld(restored)).toBe(save);
+    expect(()=>deserializeWorld(save.replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":420'))).toThrow();
+    for(let i=0;i<280&&restored.podLoadOrders410;i++)stepWorld(restored);
+    expect(restored.podLoadOrders410).toBeUndefined();
+    expect(restored.wildlife?.animals).toEqual([]);
+    expect(restored.structures.find(s=>s.id===pod.id)?.podContents409?.animals).toMatchObject([{id:goat.id,species:'goat'}]);
+    expect(validateWorld(restored)).toEqual([]);
+  });
+
   it('resumes a real pickup and delivery after loading the queued order from disk',()=>{
     const {world,pod,pawn}=camp();
     world.pawns=[pawn];pawn.x=6;pawn.z=5;pawn.priorities.haul=1;
@@ -110,7 +180,8 @@ describe('Core transport pods',()=>{
     expect(flight.contents.people.map(p=>p.id)).toEqual([pawn.id]);
     stepWorld(loaded,flight.arrivesAt-loaded.tick);
     expect(loaded.podFlights409).toBeUndefined();
-    expect(loaded.pawns.find(p=>p.id===pawn.id)).toMatchObject({x:14,z:14});
+    const passenger=loaded.pawns.find(p=>p.id===pawn.id)!;
+    expect(Math.hypot(passenger.x-14,passenger.z-14)).toBeLessThanOrEqual(5);
     expect(loaded.piles.find(p=>p.id===hat.id)?.owner).toEqual({type:'apparel',pawnId:pawn.id});
     expect(loaded.piles.find(p=>p.id===originalId)).toMatchObject({quantity:2,owner:{type:'ground'}});
     expect(validateWorld(loaded)).toEqual([]);
@@ -123,6 +194,25 @@ describe('Core transport pods',()=>{
     expect(podDistance409(planet,home,nearby)).toBe(1);
     expect(podFuelCost409(1)).toBe(2.25);
     expect(podFuelCost409(66)).toBe(148.5);
+  });
+
+  it('lands in the selected room through thin roof while avoiding thick roof',()=>{
+    const {world,pod,launcher,pawn}=camp(),tile=world.planet!.homeTile;
+    const inside={x:15,z:14},thick={x:14,z:14};
+    for(let z=13;z<=15;z++)for(let x=13;x<=16;x++){
+      if(z===14&&(x===14||x===15))continue;
+      world.structures.push({id:world.nextId++,kind:'wall',x,z,material:'wood',orientation:0,footprint:'standard'});
+    }
+    const index=(c:{x:number;z:number})=>c.z*world.width+c.x;
+    world.roofing={constructed:[],build:[],remove:[],cursor:0,natural:{thin:[index(inside)],thick:[index(thick)]}};
+    expect(applyCommand(world,{type:'pod-load409',podId:pod.id,pawnId:pawn.id,target:{kind:'human',id:pawn.id}}).ok).toBe(true);
+    launcher.fuel!.ticks=150*FUEL_UNIT_TICKS;
+    expect(applyCommand(world,{type:'pod-launch409',podIds:[pod.id],arrival:{kind:'land',tile,cell:thick}}).ok).toBe(true);
+    const flight=world.podFlights409![0]!;
+    stepWorld(world,flight.arrivesAt-world.tick);
+    expect(world.podFlights409).toBeUndefined();
+    expect(world.pawns.find(p=>p.id===pawn.id)).toMatchObject(inside);
+    expect(roofKindAt(world,index(inside))).toBeUndefined();
   });
 
   it('creates a registered caravan with the original carried owner at the destination',()=>{

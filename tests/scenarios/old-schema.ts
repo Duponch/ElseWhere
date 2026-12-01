@@ -77,6 +77,15 @@ function strip(value:unknown,version:number):void {
     const futureOrbital=(item:unknown)=>item==='orbital-power-beam-targeter';
     delete o['orbital-power-beam-targeter'];
     delete o.orbitalBeams421;
+    if(Array.isArray(o.podLoadOrders410)){
+      const retained=o.podLoadOrders410.filter(line=>line?.kind!=='animal');
+      if(retained.length)o.podLoadOrders410=retained;else delete o.podLoadOrders410;
+    }
+    if((o.animalRescue as {transportPod421?:unknown}|undefined)?.transportPod421===true){
+      delete o.animalRescue;
+      o.state='idle';
+      o.path=[];
+    }
     if(Array.isArray(o.piles))o.piles=o.piles.filter(p=>!futureOrbital(p?.item));
     if(Array.isArray(o.items))o.items=o.items.filter(p=>!futureOrbital(p?.item));
     if(Array.isArray(o.allowedItems))o.allowedItems=o.allowedItems.filter(item=>!futureOrbital(item));

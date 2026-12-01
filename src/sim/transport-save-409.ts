@@ -43,7 +43,7 @@ function registerPayload409(data:unknown,world:World,version:number,ids:NumericM
   }
   const animalIds=new Set<number>();
   for(const a of payload.animals){
-    if(!register(a)||!a.domestic||a.state!=='idle'||!Array.isArray(a.path)||a.path.length||a.haul||a.motion||a.flight)return false;
+    if(!register(a)||!a.domestic||a.state!=='idle'&&(version<421||a.state!=='downed')||!Array.isArray(a.path)||a.path.length||a.haul||a.motion||a.flight)return false;
     animalIds.add(a.id);
   }
   if(animalIds.size){
@@ -78,6 +78,9 @@ export function registerLocalPods409(world:World,version:number,ids:NumericMembe
       sources.add(key);
       if(o.kind==='item'){
         if(!integer(o.remaining,1,32768)||!fields(o,['kind','podId','id','remaining']))return ['Invalid transport freight quantity.'];
+      }else if(o.kind==='animal'){
+        if(version<421||!fields(o,['kind','podId','id'])||!world.wildlife?.animals.some(a=>a.id===o.id&&a.domestic&&a.state!=='dead'))
+          return ['Invalid or future transport animal order.'];
       }else if(o.kind!=='human'||!fields(o,['kind','podId','id','walking'])||Object.hasOwn(o,'walking')&&o.walking!==true)
         return ['Invalid transport passenger order.'];
     }

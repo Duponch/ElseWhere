@@ -376,6 +376,7 @@ function podLoadPage409(scope:Scope,podId:number,page=0):void {
   const people=workers(world),queued=world.podLoadOrders410??[];
   const passengerIds=new Set(queued.filter(l=>l.kind==='human').map(l=>l.id));
   const itemIds=new Set(queued.filter(l=>l.kind==='item').map(l=>l.id));
+  const animalIds=new Set(queued.filter(l=>l.kind==='animal').map(l=>l.id));
   const localQueue=queued.filter(l=>l.podId===podId);
   const rows:NativeRow[]=people.filter(p=>!passengerIds.has(p.id)).map(p=>({id:`pod-board-${p.id}`,label:p.name,
     controls:[button(`pod-board-${p.id}`,'Embarquer',async()=>{
@@ -383,6 +384,15 @@ function podLoadPage409(scope:Scope,podId:number,page=0):void {
       await send({type:'pod-queue410',podId,target:{kind:'human',id:p.id}});
       podLoadPage409(scope,podId);
     })]}));
+  if(world.schemaVersion>=421)for(const animal of world.wildlife?.animals??[]){
+    if(!animal.domestic||animal.domestic.slaughter||animal.state==='dead'||animal.traderCarrier390||animalIds.has(animal.id))continue;
+    rows.push({id:`pod-animal-${animal.id}`,label:animalSpecies(animal.species).label,
+      controls:[button(`pod-animal-${animal.id}`,'Charger l’animal',async()=>{
+        assertScope(scope);
+        await send({type:'pod-queue410',podId,target:{kind:'animal',id:animal.id}});
+        podLoadPage409(scope,podId);
+      })]});
+  }
   const piles=world.piles.filter(p=>p.owner.type==='ground'&&!itemIds.has(p.id)&&!p.forbidden&&!p.apparel?.forbidden
     &&p.kind!=='corpse'&&p.kind!=='mech-corpse'&&p.kind!=='plant'&&p.kind!=='unfinished');
   const pages=Math.max(1,Math.ceil(piles.length/30));page=Math.min(page,pages-1);

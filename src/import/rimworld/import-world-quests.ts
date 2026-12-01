@@ -1,6 +1,7 @@
 import type {WorldMapRecord} from '../../sim/world-map-state.ts';
 import {newEscapeShipSite419} from '../../sim/escape-ship-site-419.ts';
 import {importUtilityCharges416} from './convert-items.ts';
+import {importPodFlight421} from './import-pod-flights-421.ts';
 /** Authoritative saved world Sites, not newly generated quest rewards. The
  * ownership record stores the actual source Thing and timeout exactly where
  * the existing Site model can hold them. Historical quest cards that have
@@ -323,7 +324,9 @@ export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipI
  if(w.planet&&w.worldFactions&&ctx.factionIds){
   const old=w.worldSites263;w.worldSites263={revision:1,nextId:1,entries:[],...old?.quest?{quest:old.quest}:{}};
   importQuestCalendar(ctx,quests);
+  const flights=nodes.filter(n=>text(n,'def')==='TravellingTransporters');
   for(const n of nodes){
+   if(text(n,'def')==='TravellingTransporters')continue;
    notes.countBefore('world');const sourceId=num(n,'ID')??0,sourceRef=`WorldObject_${sourceId}`,q=quests.find(q=>text(partOfClass(q,'QuestPart_SpawnWorldObject'),'worldObject')===sourceRef);
    const candidate=importSite(ctx,n,q,secondary);
    if(candidate.site){const state=w.worldSites263,entry=candidate.site,next={...state,nextId:state.nextId+1,entries:[...state.entries,entry]};
@@ -347,6 +350,15 @@ export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipI
    }
    const caravan=n.attrs?.Class==='Caravan'||text(n,'def')==='Caravan';
    const reason=caravan?'ElseWhere possède les groupes de caravane, mais leurs membres, fret et itinéraires RWS ne sont pas encore composés par l’importeur.':candidate.reason??'Type d’objet du monde non pris en charge.';objectReasons.set(sourceRef,reason);notes.def('world',`${text(n,'def')} #${sourceId}`,'dropped',undefined,reason,1,caravan?'importer':undefined);
+  }
+  for(const n of flights){
+   notes.countBefore('world');
+   const def=`TravellingTransporters #${num(n,'ID')??0}`,reason=importPodFlight421(ctx,n);
+   if(reason)notes.def('world',def,'dropped',undefined,reason,1,'importer');
+   else{
+    notes.countAfter('world');
+    notes.def('world',def,'adapted','capsules en vol','Propriétaires, destination et durée restante repris. Manifestes du groupe réunis.');
+   }
   }
  }else for(const n of nodes){notes.countBefore('world');notes.def('world',`${text(n,'def')} #${num(n,'ID')??0}`,'dropped',undefined,'Planète exacte requise pour importer les objets du monde.');}
  for(const q of quests){

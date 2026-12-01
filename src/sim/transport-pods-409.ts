@@ -1,4 +1,7 @@
 import {isColonist} from './affiliation.ts';
+import {effectiveCore297} from './core-phase-297.ts';
+import {hitSkyfallerRoof256} from './roofing.ts';
+import {podImpactCell421} from './transport-landing-421.ts';
 import {trackedAnimalBodySize256} from './animal-growth-runtime-256.ts';
 import {ANIMAL_SPECIES} from './animal-species.ts';
 import {captureStandability} from './furniture-travel.ts';
@@ -51,7 +54,7 @@ export function podMass409(contents:PodContents409,version:number):number|undefi
 export function freeHandler409(pawn:Pawn):boolean {
   return isColonist(pawn)&&!pawn.prisoner&&!pawn.visitor&&!pawn.draft&&!pawn.moveCooldown
     &&(pawn.state==='idle'||pawn.state==='moving')&&!pawn.path.length&&pawn.jobId===null&&!pawn.haul&&!pawn.need
-    &&!pawn.cooking&&!pawn.research&&!pawn.deepWork&&!pawn.equipmentTask&&!pawn.animalHandling&&!pawn.rescue
+    &&!pawn.cooking&&!pawn.research&&!pawn.deepWork&&!pawn.equipmentTask&&!pawn.animalHandling&&!pawn.animalRescue&&!pawn.rescue
     &&!pawn.surgery&&!pawn.cleaning&&!pawn.recreation.task&&!pawn.interruptedCargo&&!pawn.mental?.crisis
     &&pawn.orders.active===null&&pawn.orders.queue.length===0;
 }
@@ -65,10 +68,12 @@ function podAlreadyOwned409(world:World,id:number):MaterialPile[] {
 function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load409'}>,fromQueue=false):CommandResult {
   const pod=world.structures.find(s=>s.id===command.podId&&s.kind==='transport-pod');
   const actor=world.pawns.find(p=>p.id===command.pawnId);
-  if(!pod||!targetBuildingPlayerUse263(world,pod)||!launcherAtPod409(world,pod)||!actor||!freeHandler409(actor)||!touch(actor,pod))
+  const carriedOrder=world.schemaVersion>=421&&fromQueue&&command.target?.kind==='animal'&&actor?.animalRescue?.transportPod421===true
+    &&actor.animalRescue.phase==='carry'&&actor.animalRescue.animalId===command.target.id&&actor.animalRescue.spotId===command.podId;
+  if(!pod||!targetBuildingPlayerUse263(world,pod)||!launcherAtPod409(world,pod)||!actor||!carriedOrder&&!freeHandler409(actor)||!touch(actor,pod))
     return fail('Un colon disponible doit être au contact de la capsule reliée.');
   if(!fromQueue&&world.podLoadOrders410?.some(o=>o.podId===pod.id))return fail('Terminez ou annulez le chargement déjà demandé.');
-  if(world.podLoadOrders410&&world.pawns.some(p=>p.haul?.destination.type==='transport-pod410'&&p.haul.destination.structureId===pod.id))
+  if(!carriedOrder&&world.podLoadOrders410&&world.pawns.some(p=>p.haul?.destination.type==='transport-pod410'&&p.haul.destination.structureId===pod.id))
     return fail('Un chargement est en cours dans cette capsule.');
   const payload=pod.podContents409??emptyPodContents409();
   const {kind,id}=command.target??{};
@@ -81,8 +86,8 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
     carried={people:[actor],animals:[],piles:podAlreadyOwned409(world,actor.id)};
   }else if(kind==='animal'){
     const animal=world.wildlife?.animals.find(a=>a.id===id);
-    if(!animal?.domestic||animal.traderCarrier390||animal.state==='dead'||animal.state==='downed'||animal.state==='sleeping'
-      ||animal.flight||animal.exitFlight||animal.burning||animal.motion||animal.haul||animal.mating||animal.eggLay
+    if(!animal?.domestic||animal.traderCarrier390||animal.state==='dead'||(!carriedOrder&&(animal.state==='downed'||animal.state==='sleeping'))
+      ||animal.flight||animal.exitFlight||animal.burning||animal.motion&&!carriedOrder||animal.haul||animal.mating||animal.eggLay
       ||!touch(animal,actor)||!touch(animal,pod)||world.wildlife?.animals.some(a=>a.mating?.femaleId===id))
       return fail('L’animal apprivoisé doit être disponible au contact.');
     carried={people:[],animals:[animal],piles:podAlreadyOwned409(world,id)};
@@ -114,7 +119,9 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
   }
   const animal=carried.animals[0];
   if(animal){
-    animal.state='idle';animal.path=[];delete animal.meal;delete animal.animalRest;delete animal.wander;
+    if(!carriedOrder||animal.state!=='downed')animal.state='idle';
+    if(carriedOrder&&animal.domestic?.bedId!==undefined)rememberLocalActorBedDeparture256(world,animal);
+    animal.path=[];delete animal.motion;delete animal.meal;delete animal.animalRest;delete animal.wander;
     world.wildlife!.animals=world.wildlife!.animals.filter(a=>a!==animal);
   }
   if(!whole&&source){markPileContentWrite379(source).quantity-=carried.piles[0]!.quantity;world.nextId++;}
@@ -125,6 +132,17 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
   pod.podContents409={people:[...payload.people,...carried.people],animals:[...payload.animals,...carried.animals],piles:[...payload.piles,...carried.piles]};
   refreshStock(world);
   return ok;
+}
+
+export function canFitPodAnimal421(world:World,pod:Structure,animal:WildAnimal):boolean {
+  const cargo=podMass409(pod.podContents409??emptyPodContents409(),world.schemaVersion);
+  const added=podMass409({people:[],animals:[animal],piles:podAlreadyOwned409(world,animal.id)},world.schemaVersion);
+  return cargo!==undefined&&added!==undefined&&cargo+added<=POD_MASS_GRAMS_409
+    &&!world.packed.some(p=>p.owner.type==='inventory'&&p.owner.pawnId===animal.id);
+}
+
+export function boardCarriedAnimal421(world:World,pawn:Pawn,pod:Structure,animal:WildAnimal):CommandResult {
+  return load409(world,{type:'pod-load409',podId:pod.id,pawnId:pawn.id,target:{kind:'animal',id:animal.id}},true);
 }
 
 export function boardTransportPerson410(world:World,pawn:Pawn,pod:Structure):CommandResult {
@@ -234,7 +252,9 @@ function validArrivalChoice409(root:CampaignState,arrival:PodArrival409,contents
   if(!root.planet||!groupDestinationValid(root.planet,arrival.tile))return false;
   if(arrival.kind!=='land')return validPodWorldArrival409(root,arrival,contents);
   const world=landingMap409(root,arrival.tile);
-  return !!world&&(!arrival.cell||visibleLandingCell409(world,arrival.cell))&&podPayloadCount409(contents)>0;
+  return !!world&&(!arrival.cell||(world.schemaVersion>=421
+    ?inBounds(world,arrival.cell)&&!world.tiles[arrival.cell.z*world.width+arrival.cell.x]!.fogged
+    :visibleLandingCell409(world,arrival.cell)))&&podPayloadCount409(contents)>0;
 }
 
 function launch409(world:World,podIds:readonly number[],arrival:PodArrival409):CommandResult {
@@ -309,9 +329,12 @@ export function advancePodFlights409(root:CampaignState):void {
       flights.splice(i,1);continue;
     }
     if(arrival.kind==='land'&&map){
-      const cell=arrival.cell??{x:Math.floor(map.width/2),z:Math.floor(map.height/2)};
-      const drop=prepareDrop409(map,flight.contents,cell,flight.originTile!==arrival.tile);
-      if(drop){drop.commit();flights.splice(i,1);continue;}
+      const anchor=arrival.cell??{x:Math.floor(map.width/2),z:Math.floor(map.height/2)};
+      const cell=map.schemaVersion>=421?podImpactCell421(map,anchor,flight.id):anchor;
+      const drop=cell?prepareDrop409(map,flight.contents,cell,flight.originTile!==arrival.tile):undefined;
+      if(drop&&(map.schemaVersion<421||hitSkyfallerRoof256(map,cell!,effectiveCore297(map)))){
+        drop.commit();flights.splice(i,1);continue;
+      }
     }
     flight.retryAt=root.tick+30;
   }

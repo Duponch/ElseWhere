@@ -550,7 +550,7 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
     if (pawn.cryptosleepTask?.action === 'carry' && ['carry', 'closing'].includes(pawn.cryptosleepTask.phase)) carried('carried-cryptosleep-patient', 'Patient porté vers un caisson', world.pawns.find(patient => patient.id === pawn.cryptosleepTask?.patientId)?.name ?? 'Patient confirmé');
     if (pawn.shipCasketTask277?.action === 'carry' && ['carry', 'closing'].includes(pawn.shipCasketTask277.phase)) carried('carried-spatial-patient', 'Occupant porté vers un caisson spatial', pawn.shipCasketTask277.patient ? `${pawn.shipCasketTask277.patient.kind === 'human' ? 'Personne' : pawn.shipCasketTask277.patient.kind === 'animal' ? 'Animal' : 'Mécanoïde'} ${pawn.shipCasketTask277.patient.id}` : undefined);
     if (pawn.rescue?.phase === 'carry') carried('carried-rescue', pawn.rescue.capture ? 'Personne capturée transportée' : 'Personne secourue transportée', world.pawns.find(patient => patient.id === pawn.rescue?.patientId)?.name);
-    if (pawn.animalRescue?.phase === 'carry') carried('carried-animal', 'Animal secouru transporté', String(pawn.animalRescue.animalId));
+    if (pawn.animalRescue?.phase === 'carry') carried('carried-animal', pawn.animalRescue.transportPod421 ? 'Animal à embarquer' : 'Animal secouru transporté', String(pawn.animalRescue.animalId));
     const extras: GearSpec['extras'][number][] = [];
     if(canOrder)for(const piece of pieces){
       if(!isUtilityApparel416(piece.item))continue;

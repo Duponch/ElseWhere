@@ -1,3 +1,7 @@
+import {medicalWorkRefusal} from './health-rules.ts';
+import {animalById379} from './animal-identity-directory-379.ts';
+import {animalClaimed,releaseAnimalRescue,syncCarriedAnimals} from './animal-rest-state.ts';
+import type {WildAnimal} from './wildlife-state.ts';
 import {isColonist} from './affiliation.ts';
 import {carryStackLimit379} from './carry-quantity-379.ts';
 import {groupCaravanUnitMass256} from './group-caravan-mass-256.ts';
@@ -11,7 +15,7 @@ import {structureById} from './structure-navigation.ts';
 import {targetBuildingPlayerUse263} from './world-target-building-263.ts';
 import {launcherAtPod409,POD_MASS_GRAMS_409} from './transport-pod-content-409.ts';
 import {emptyPodContents409} from './transport-flight-409.ts';
-import {boardTransportPerson410,freeHandler409,podMass409} from './transport-pods-409.ts';
+import {boardCarriedAnimal421,boardTransportPerson410,canFitPodAnimal421,freeHandler409,podMass409} from './transport-pods-409.ts';
 import {removePodLoadOrder410,type PodLoadCommand410,type PodLoadOrder410} from './transport-load-state-410.ts';
 import {deconstructionReserved} from './deconstruction-rules.ts';
 import {releaseIdleWander300} from './idle-wander-300.ts';
@@ -53,7 +57,7 @@ export function applyPodLoadCommand410(w:World,c:PodLoadCommand410):CommandResul
   if(c.type==='pod-cancel-load410'){
     const orders=w.podLoadOrders410?.filter(o=>o.podId===c.podId);
     if(!orders?.length)return fail('Aucun chargement demandé pour cette capsule.');
-    if(w.pawns.some(p=>p.haul?.destination.type==='transport-pod410'&&p.haul.destination.structureId===c.podId))
+    if(w.pawns.some(p=>p.haul?.destination.type==='transport-pod410'&&p.haul.destination.structureId===c.podId||p.animalRescue?.transportPod421&&p.animalRescue.spotId===c.podId))
       return fail('Un transport est engagé. Attendez son dépôt ou interrompez le porteur.');
     for(const o of orders)removePodLoadOrder410(w,o);
     return ok;
@@ -76,9 +80,53 @@ export function applyPodLoadCommand410(w:World,c:PodLoadCommand410):CommandResul
     if(!p||p.state==='dead'||p.state==='downed'||p.prisoner||!isColonist(p))return fail('Ce passager ne peut pas rejoindre la capsule.');
     releaseIdleWander300(p);
     line={podId:pod.id,kind,id};
+  }else if(kind==='animal'&&w.schemaVersion>=421){
+    const a=animalById379(w,id);
+    if(!boardableAnimal421(a)||!canFitPodAnimal421(w,pod,a))return fail('Animal absent ou charge excessive pour la capsule.');
+    line={podId:pod.id,kind,id};
   }else return fail('Cible de chargement invalide.');
   (w.podLoadOrders410??=[]).push(line);
   return ok;
+}
+
+function boardableAnimal421(a:WildAnimal|undefined):a is WildAnimal {
+  return !!a?.domestic&&!a.domestic.slaughter&&!a.traderCarrier390&&a.state!=='dead'&&!a.health?.death&&!a.flight&&!a.exitFlight;
+}
+
+function animalLoadTarget421(w:World,p:Pawn):{animal:WildAnimal;pod:Structure;order:PodLoadOrder410}|undefined {
+  const task=p.animalRescue;
+  if(!task?.transportPod421||!freeForAnimalLoad421(p))return;
+  const order=w.podLoadOrders410?.find(o=>o.kind==='animal'&&o.id===task.animalId&&o.podId===task.spotId);
+  const animal=animalById379(w,task.animalId),pod=usablePod410(w,task.spotId);
+  if(!order||!boardableAnimal421(animal)||!pod||animal.burning||!canFitPodAnimal421(w,pod,animal))return;
+  return {animal,pod,order};
+}
+
+function freeForAnimalLoad421(p:Pawn):boolean {
+  return isColonist(p)&&!p.prisoner&&!p.draft&&p.state!=='dead'&&p.state!=='downed'&&!p.medicalSleep&&!p.burning&&!p.mental?.crisis&&!medicalWorkRefusal(p);
+}
+
+export function reconcilePodAnimalLoad421(w:World,p:Pawn):void {
+  if(!animalLoadTarget421(w,p))releaseAnimalRescue(w,p);
+}
+
+export function processPodAnimalLoad421(w:World,p:Pawn,context:NeedContext):void {
+  const target=animalLoadTarget421(w,p);
+  if(!target){releaseAnimalRescue(w,p);return;}
+  const task=p.animalRescue!,{animal,pod,order}=target;
+  if((p.motion?.end??0)>w.tick||p.moveCooldown>0)return;
+  p.state='moving';
+  if(task.phase==='approach'){
+    if(!touch(p,animal)){context.move(animal,false);return;}
+    if((animal.motion?.end??0)>w.tick||animal.haul||animal.mating||animal.eggLay)return;
+    delete animal.animalThermalRefuge288;delete animal.animalRest;delete animal.meal;delete animal.wander;delete animal.exiting;
+    if(animal.state!=='downed')animal.state='idle';
+    animal.path=[];task.phase='carry';p.path=[];syncCarriedAnimals(w,p);
+  }
+  if(!touch(p,pod)){context.move(pod,false);syncCarriedAnimals(w,p);return;}
+  p.path=[];syncCarriedAnimals(w,p);
+  if(boardCarriedAnimal421(w,p,pod,animal).ok)removePodLoadOrder410(w,order);
+  releaseAnimalRescue(w,p);
 }
 
 function hasApproach410(w:World,c:Cell,context:NeedContext):boolean {
@@ -110,6 +158,14 @@ export function processPodLoading410(w:World,p:Pawn,context:NeedContext,passenge
   }
   if(passengers||!freeHandler409(p)||workPriority(p,'haul')===0)return false;
   for(const order of orders){
+    if(order.kind==='animal'){
+      const a=animalById379(w,order.id),pod=usablePod410(w,order.podId);
+      if(!freeForAnimalLoad421(p)||!boardableAnimal421(a)||!pod||a.haul||a.mating||a.eggLay||a.burning||animalClaimed(w,a.id)||!canFitPodAnimal421(w,pod,a))continue;
+      if(!touch(p,a)&&!hasApproach410(w,a,context))continue;
+      p.animalRescue={animalId:a.id,spotId:pod.id,phase:'approach',transportPod421:true};
+      p.state='moving';
+      return true;
+    }
     if(order.kind!=='item')continue;
     const d:Destination410={type:'transport-pod410',structureId:order.podId,loadSourceId:order.id};
     const pile=pileById(w,order.id);
@@ -145,7 +201,8 @@ export function reconcilePodLoadOrders410(w:World):void {
   for(const order of orders.slice()){
     const outstanding=order.kind==='human'
       ?w.pawns.some(p=>p.id===order.id&&p.state!=='dead')
-      :!!pileById(w,order.id)||w.pawns.some(p=>p.haul?.destination.type==='transport-pod410'
+      :order.kind==='animal'?boardableAnimal421(animalById379(w,order.id)):
+        !!pileById(w,order.id)||w.pawns.some(p=>p.haul?.destination.type==='transport-pod410'
         &&p.haul.destination.loadSourceId===order.id&&p.haul.destination.structureId===order.podId);
     if(!outstanding||!structureById(w,order.podId))removePodLoadOrder410(w,order);
   }

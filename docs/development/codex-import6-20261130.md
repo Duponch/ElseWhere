@@ -1267,6 +1267,13 @@ Le cibleur du rayon orbital Core garde sa charge unique, son prix exotique et so
 
 Deux occurrences de GeneratedSave sont reprises comme vêtements utilitaires. Les trois témoins passent le contrat, l’anniversaire, le transport et les relectures à 600 ticks avec leurs sources intactes. En charge, le rayon réutilise un index des objets touchés et reconstruit sa vue après une disparition. Le chemin dormant n’ajoute qu’un test dans le système de feu. Le port et le sol utilisent les lots existants. Les captures Chrome/WebGPU muettes montrent la commande de visée et les impacts. Les 72 tests ciblés couvrent notamment les trois schémas antérieurs, les factures et le pictogramme.
 
+### Capsules de transport
+
+- `WorkGiver_LoadTransporters` et `JobDriver_HaulToTransporter` font intervenir un porteur pour les animaux. La commande de chargement crée une réservation. Le porteur rejoint l’animal et le dépose dans une capsule reliée, avec ses biens. Le trajet en cours reprend au rechargement. Une masse excessive ou une capsule devenue indisponible laisse l’animal sur la carte.
+- `TravellingTransporters.ExposeData` garde la progression et les actions d’arrivée. L’import reprend le fret direct et les références aux passagers, puis calcule le temps restant sans redébiter le carburant. Le premier périmètre couvre la formation d’une caravane et l’arrivée à une case d’une carte conservée. Le registre publie le manifeste entier après validation. Les arrivées par navette, les actions d’arrivée non représentées et les groupes aux délais d’ouverture différents restent hors de ce périmètre.
+- Sur une carte conservée, le placement privilégie la pièce visée et cherche à proximité selon `DropCellFinder`. Les toits minces peuvent être traversés. Les toits épais, l’eau et le brouillard écartent une case. La simulation emploie son tirage déterministe et livre le manifeste du groupe ensemble. Les capsules individuelles, les effets propres à chacune et l’arrivée aérienne sur les cartes de site nouvellement générées restent adaptés.
+- Les trois témoins n’ont aucun vol actif. Leurs empreintes de conversion, relectures et sondes restent identiques après 600 ticks. Les fragments synthétiques couvrent le portage rechargé, le manifeste importé (passager par référence et 17 unités d’or), la conservation en cas de refus et l’arrivée sous un toit mince. Le travail de recherche est borné au chargement demandé et à l’arrivée. L’animation de portage et les lots GPU sont réutilisés.
+
 Relevé intermédiaire 420 → 421, repris / adaptés / perdus.
 
 | Famille | Yes | Test | GeneratedSave |

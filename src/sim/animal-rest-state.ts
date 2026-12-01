@@ -8,7 +8,7 @@ import {animalById379} from './animal-identity-directory-379.ts';
 import {animalServiceDecisionCandidates379} from './source-reservation-candidates-379.ts';
 import type { Pawn,World } from './types.ts';
 
-export interface AnimalRescueTask {animalId:number;spotId:number;phase:'approach'|'carry';forced?:true}
+export interface AnimalRescueTask {animalId:number;spotId:number;phase:'approach'|'carry';forced?:true;transportPod421?:true}
 export interface AnimalRestTask {spotId:number;phase:'travel'|'sleep'}
 
 /** Pure ownership queries shared by runtime and transport guards. */
