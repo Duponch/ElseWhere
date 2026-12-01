@@ -19,9 +19,11 @@ const first=()=>{const f=deteriorationWorkshopV396();return {...f,w:f.world,pile
 function due(w:World){w.tick=w.deterioration!.lastTick+25;if(w.fires)w.fires.clockCore=w.tick*10;}
 function until(w:World,done:()=>boolean,max=600){for(let i=0;i<max&&!done();i++)stepWorld(w);expect(done()).toBe(true);expect(validateWorld(w)).toEqual([]);}
 
-test('closed ten-material scope reuses Core HP and rates; wrong owners and finished goods stay outside',()=>{
+test('historical materials retain Core HP and rates; damage still needs an exposed ground owner',()=>{
  const {w,pile}=first();const expected={wood:[150,.5],cloth:[80,4],'muffalo-wool':[90,3.4],'light-leather':[60,2],plainleather:[60,2],bluefur:[60,2],camelhide:[60,2],foxfur:[60,2],component:[70,2],'advanced-component':[70,2]};
- expect(Object.keys(DETERIORATION_RATES)).toHaveLength(10);
+ expect(Object.keys(DETERIORATION_RATES)).toEqual(expect.arrayContaining(Object.keys(expected)));
+ for(const [item,rate] of Object.entries(DETERIORATION_RATES))
+  expect(Number.isFinite(rate)&&rate>=0,item).toBe(true);
  for(const [item,[hp,rate]] of Object.entries(expected)){const p={...pile,item:item as ItemId,kind:ITEM_DEFINITIONS[item as ItemId].kind};expect(pileMaxHp(p)).toBe(hp);expect(deteriorationExposure(w,p).baseRate).toBe(rate);}
  for(const item of ['steel','granite-blocks','rice','cloth-shirt','herbal-medicine','chemfuel','human-corpse'] as const)expect(deteriorationExposure(w,{...pile,item,kind:ITEM_DEFINITIONS[item].kind}).status).toBe('out-of-scope');
  for(const owner of [{type:'pawn',pawnId:w.pawns[0]!.id},{type:'job',jobId:123},{type:'inventory',pawnId:w.pawns[0]!.id}] as const)expect(deteriorationExposure(w,{...pile,owner}).status).toBe('not-ground');
@@ -52,11 +54,14 @@ test('actual thermal regions distinguish outdoor canopy, enclosed roof, roof hol
 });
 
 test('one prospective 25-tick Bernoulli hit changes only real damage and private stream; no duplicate or backlog',()=>{
- const {w,pile}=first(),rng=w.rng,clock=w.deterioration!,layout=thermalLayout(w);
+ const {w,pile,initial}=first(),rng=w.rng,clock=w.deterioration!,layout=thermalLayout(w);
  expect(DETERIORATION_INTERVAL).toBe(25);expect(advanceDeterioration(w,layout)).toBe(false);expect(pile.damage).toBeUndefined();
  w.tick++;if(w.fires)w.fires.clockCore=w.tick*10;expect(advanceDeterioration(w,layout)).toBe(true);expect(pile.damage).toBe(1);expect(w.rng).toBe(rng);expect(clock.rng).not.toBe(1);expect(clock.lastTick).toBe(w.tick);
  const before=JSON.stringify(w);expect(advanceDeterioration(w,layout)).toBe(false);expect(JSON.stringify(w)).toBe(before);
- expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
+ const played=deserializeWorld(initial);stepWorld(played);
+ expect(played.tick).toBe(w.tick);expect(played.deterioration).toEqual(clock);
+ expect(played.piles.find(p=>p.id===pile.id)).toEqual(pile);
+ expect(validateWorld(played)).toEqual([]);expect(deserializeWorld(serializeWorld(played))).toEqual(played);
  const skipped=structuredClone(w);skipped.tick+=26;expect(()=>advanceDeterioration(skipped,layout)).toThrow(/interval.*skipped/i);expect(skipped.piles.find(p=>p.id===pile.id)!.damage).toBe(1);
 });
 
@@ -87,14 +92,18 @@ test('destruction of one reserved source preserves the other real cooking cargo 
  const {world:w,refineryId}=biofuelCamp(),p=w.pawns[0]!,station=w.structures.find(s=>s.id===refineryId)!;
  if(w.fires)w.fires.clockCore=w.tick*10;p.priorities.craft=1;
  const bill=newCookingBill(w.nextId++,'chemfuel-from-wood');station.bills=[bill];
- addMaterial(w,'wood',70,{type:'ground',x:8,z:11},'wood');const source=w.piles.at(-1)!;refreshStock(w);
+ addMaterial(w,'wood',35,{type:'ground',x:8,z:11},'wood');
+ addMaterial(w,'wood',35,{type:'ground',x:9,z:11},'wood');refreshStock(w);
  expect(applyCommand(w,{type:'order-cook',pawnId:p.id,structureId:station.id,queue:false}).ok).toBe(true);
  until(w,()=>p.cooking?.ingredients.some(i=>i.stage==='held')===true&&(p.motion?.end??0)>w.tick);
  const held=w.piles.find(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)!,motion=structuredClone(p.motion),meta=structuredClone(held),fire=structuredClone(w.fires);
- expect(held.id).not.toBe(source.id);expect(held.quantity).toBe(10);
+ const reserved=p.cooking!.ingredients.find(i=>i.stage==='source')!;
+ const source=w.piles.find(i=>i.id===reserved.pileId)!;
+ expect(reserved.quantity).toBe(35);expect(source.quantity).toBe(35);
+ expect(held.id).not.toBe(source.id);expect(held.quantity).toBe(35);
  source.damage=149; // Declared one-HP destruction boundary after the actual cargo edge exists.
  expect(damagePile(w,source,1,'deterioration',w.piles.indexOf(source))).toBe(true);expect(p.cooking).toBeNull();expect(p.interruptedCargo).toBe(true);expect(p.motion).toEqual(motion);expect(held).toEqual(meta);expect(w.fires).toEqual(fire);
  expect(validateWorld(w)).toEqual([]);const copy=deserializeWorld(serializeWorld(w));expect(copy).toEqual(w);
  const cp=copy.pawns.find(q=>q.id===p.id)!;until(w,()=>!p.interruptedCargo);until(copy,()=>!cp.interruptedCargo);expect(copy).toEqual(w);expect(w.piles.find(i=>i.id===held.id)!.owner.type).toBe('ground');
- expect(w.destroyed?.items?.wood).toBe(60);
+ expect(w.destroyed?.items?.wood).toBe(35);
 });
