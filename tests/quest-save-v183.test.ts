@@ -1,24 +1,18 @@
-import {legacySite} from './helpers/legacy-fixture-guards.ts';
 import { expect, test } from 'vitest';
-import { withoutMiningSkill, withoutPredatorDefaults, withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
 import { enableQuests } from '../src/sim/quests.ts';
 import { validateQuests } from '../src/sim/quest-save.ts';
 import { validateRaids } from '../src/sim/raid-save.ts';
-import { raidEntries } from '../src/sim/raid-space.ts';
-import { createRaidGroup } from '../src/sim/raid-spawn.ts';
-import { createScenarioWorld } from '../src/sim/new-game.ts';
-import { enableBiomeWildlife } from '../src/sim/wildlife.ts';
 import { crashlandedProfile } from '../src/sim/game-profile.ts';
 import { enableCassandraRaids } from '../src/sim/cassandra-raids.ts';
 import { adoptFluIncidents } from '../src/sim/flu-incidents.ts';
 import { deserializeWorld, serializeWorld, validateWorld } from '../src/sim/serialization.ts';
-import { startingPawn } from '../src/sim/starting-pawns.ts';
-import { newApparelState } from '../src/sim/apparel-rules.ts';
+import { applyCommand, stepWorld } from '../src/sim/engine.ts';
 import { injurePawn } from '../src/sim/health.ts';
 import { advanceRaids } from '../src/sim/raids.ts';
 import type { JoinerQuest } from '../src/sim/quest-state.ts';
-import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
+import type {World} from '../src/sim/types.ts';
 import { deconstructionCamp } from './scenarios/deconstruction.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
 test('malformed JSON dates are rejected without coercing objects or throwing from validation',()=>{
   for(const field of ['offeredAt','acceptedAt','arrivedAt','raidAt','endedAt']){
@@ -45,8 +39,7 @@ test('quest delay and phase reject JSON strings, arrays and objects without coer
   }
 });
 
-/** A prepared save witness: these tests verify persistence and references,
- * while the quest timeline tests exercise the actual admission transitions. */
+/** Prepare only the offer. Then play admissions on the real campaign clock. */
 function offered(): World {
   const w = deconstructionCamp(3);
   w.scenario = { id: 'crashlanded', revision: 1, landing: { x: 16, z: 16 } };
@@ -59,44 +52,40 @@ function offered(): World {
   return w;
 }
 
-function joined(): World {
+function accepted(): World {
   const w = offered(), q = w.quests!.entries[0]!;
-  q.status = 'accepted'; q.acceptedAt = 0;
-  w.tick = 60;
-  const entry = { x: 0, z: 16 };
-  const p = startingPawn(w.nextId++, q.name, entry.x, entry.z, q.profile, 55, w.seed, w.tick);
-  p.hunger = 75; p.rest = 80; p.foodPolicyId = w.foodPolicies[0]!.id; p.originQuestId = q.id;
-  w.pawns.push(p);
-  w.piles.push({ id: w.nextId++, kind: 'apparel', item: 'cloth-shirt', quantity: 1,
-    owner: { type: 'apparel', pawnId: p.id }, apparel: newApparelState('cloth-shirt') });
-  q.arrivedAt = w.tick; q.pawnId = p.id; q.entry = entry;
+  expect(applyCommand(w,{type:'answer-quest',questId:q.id,accept:true}).ok).toBe(true);
+  expect(q).toMatchObject({status:'accepted',acceptedAt:0});
+  return w;
+}
+
+function joined(): World {
+  const w = accepted(), q = w.quests!.entries[0]!;
+  stepWorld(w,q.joinDelay);
+  expect(q.arrivedAt).toBe(60);
+  const joiner=w.pawns.find(p=>p.id===q.pawnId);
+  expect(joiner).toMatchObject({originQuestId:q.id,name:q.name,...q.entry});
+  expect(w.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===q.pawnId))
+    .toMatchObject([{item:'cloth-shirt',quantity:1}]);
   return w;
 }
 
 function pursued(): World {
   const w = joined(), q = w.quests!.entries[0]!;
-  w.tick = 200;
-  const sites = raidEntries(w, 1, 1, q.entry);
-  expect(sites).not.toBeNull();
-  const group = createRaidGroup(w, { count: 1, sites: sites!, random: { rng: 1 },
-    composition: { budget: 35, roster: ['drifter'] }, preserveCalendarRng: true });
-  expect(group).not.toBeNull();
-  group!.originQuestId = q.id;
-  q.raidAt = w.tick; q.raidGroupId = group!.id;
+  stepWorld(w,q.raidDelay-w.tick);
+  expect(q.raidAt).toBe(200);
+  expect(w.raids!.active).toMatchObject({id:q.raidGroupId,originQuestId:q.id});
   return w;
 }
 
 test('schema 171 migrates without a quest and rejects either future quest field', () => {
-  const current = createScenarioWorld(42, 32, 'crashlanded');
-  const old = withoutPredatorDefaults(withoutTelevisionRecreation(withoutMiningSkill(structuredClone(current))));
-  (old as unknown as Record<string, unknown>).schemaVersion = 171;
-  // The declared historical starters predate recorded personal backgrounds.
-  for(const pawn of old.pawns)delete pawn.background;
-  if(old.raids)delete old.raids.mechanoid;
-  // Prepare the historical ecological profile before any future quest field.
-  delete old.wildlife;
-  enableBiomeWildlife(old, legacySite(old).biome);
-  expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedTelevisionRecreation({...old,schemaVersion:SCHEMA_VERSION}));
+  // Both archives were emitted by the V171 engine (0e61ada9).
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-asylum-171.json.gz',import.meta.url));
+  const old=JSON.parse(raw);
+  expect(old.schemaVersion).toBe(171);
+  const migrated=deserializeWorld(raw);
+  expect(migrated).toEqual(numberOnlyWorld(old));
+  expect(migrated.quests).toBeUndefined();
 
   const injected = structuredClone(old);
   injected.quests = offered().quests;
@@ -105,21 +94,19 @@ test('schema 171 migrates without a quest and rejects either future quest field'
   futurePawn.pawns[0]!.originQuestId = 1;
   expect(() => deserializeWorld(JSON.stringify(futurePawn))).toThrow(/version 171/);
 
-  const linked = pursued();
-  // Only the quest-era raid context is examined by these versioned guards.
-  delete linked.raids!.mechanoid;
-  expect(validateRaids(linked, 172, new Set())).toEqual([]);
-  expect(validateRaids(linked, 171, new Set())).toContain('Invalid active raid group.');
-
-  const oldRaid = structuredClone(old);
-  const sites = raidEntries(oldRaid, 1, 1)!;
-  const group = createRaidGroup(oldRaid, { count: 1, sites, random: { rng: 1 } })!;
-  // The current actor factory adds Mining; this declared historical actor did
-  // not have that profile. Validate the neutral base before injecting origin.
-  withoutTelevisionRecreation(withoutMiningSkill(oldRaid));
-  expect(deserializeWorld(JSON.stringify(oldRaid))).toEqual(withMigratedTelevisionRecreation({...oldRaid,schemaVersion:SCHEMA_VERSION}));
-  group.originQuestId = 1;
+  const raidText=readHistoricalSave(new URL('./fixtures/legacy-asylum-raid-171.json.gz',import.meta.url));
+  const oldRaid=JSON.parse(raidText);
+  expect(oldRaid.schemaVersion).toBe(171);
+  expect(deserializeWorld(raidText)).toEqual(numberOnlyWorld(oldRaid));
+  expect(validateRaids(oldRaid,171,new Set())).toEqual([]);
+  oldRaid.raids.active.originQuestId=1;
+  expect(validateRaids(oldRaid,171,new Set())).toContain('Invalid active raid group.');
   expect(() => deserializeWorld(JSON.stringify(oldRaid))).toThrow(/version 171/);
+
+  const linked=structuredClone(oldRaid);
+  linked.quests=offered().quests;
+  linked.raids.active.composition={budget:35,roster:['drifter']};
+  expect(validateRaids(linked,172,new Set())).toEqual([]);
 });
 
 test('each prepared phase saves with one joined person and an independent physical pursuit', () => {
@@ -127,10 +114,9 @@ test('each prepared phase saves with one joined person and an independent physic
   expect(validateWorld(offer)).toEqual([]);
   expect(deserializeWorld(serializeWorld(offer))).toEqual(offer);
 
-  const accepted = structuredClone(offer), q = accepted.quests!.entries[0]!;
-  q.status = 'accepted'; q.acceptedAt = 0;
-  expect(validateWorld(accepted)).toEqual([]);
-  expect(deserializeWorld(serializeWorld(accepted))).toEqual(accepted);
+  const response = accepted();
+  expect(validateWorld(response)).toEqual([]);
+  expect(deserializeWorld(serializeWorld(response))).toEqual(response);
 
   const arrival = joined();
   expect(validateWorld(arrival)).toEqual([]);
@@ -144,9 +130,8 @@ test('each prepared phase saves with one joined person and an independent physic
   expect(raid.raids!.cassandra!.pending).toEqual(offer.raids!.cassandra!.pending);
   expect(raid.raids!.rng).toBe(offer.raids!.rng);
 
-  raid.tick = 260;
-  raid.quests!.entries[0]!.status = 'concluded';
-  raid.quests!.entries[0]!.endedAt = 260;
+  stepWorld(raid,60);
+  expect(raid.quests!.entries[0]).toMatchObject({status:'concluded',endedAt:260});
   expect(validateWorld(raid)).toEqual([]);
   expect(deserializeWorld(serializeWorld(raid))).toEqual(raid);
 });
@@ -201,11 +186,13 @@ test('history preserves distinct joiner identities and terminal refusal or expir
   expect(validateQuests(empty, 172)).toContain('Quest serial and history disagree.');
 
   const refused = offered(), q = refused.quests!.entries[0]!;
-  q.status = 'refused'; q.endedAt = 0;
+  expect(applyCommand(refused,{type:'answer-quest',questId:q.id,accept:false}).ok).toBe(true);
+  expect(q).toMatchObject({status:'refused',endedAt:0});
   expect(validateWorld(refused)).toEqual([]);
   expect(refused.pawns).toHaveLength(3);
   const expired = offered(), e = expired.quests!.entries[0]!;
-  expired.tick = 1800; e.status = 'expired'; e.endedAt = 1800;
+  stepWorld(expired,e.expiresAt);
+  expect(e).toMatchObject({status:'expired',endedAt:1800});
   expect(validateWorld(expired)).toEqual([]);
   expect(expired.pawns).toHaveLength(3);
 
