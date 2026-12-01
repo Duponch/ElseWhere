@@ -11,10 +11,14 @@ import type { CookingBill,SmeltFilter } from './cooking-types.ts';
 import type { MaterialPile,Pawn } from './types.ts';
 import { isSmeltingRecipe,SMELTING_WEAPONS } from './smelting-content.ts';
 import {APPAREL} from './apparel-definitions.ts';
+import {validApparelProvenance284} from './apparel-provenance-284.ts';
+import {validStartingApparelColor256} from './starting-apparel-color-256.ts';
+import {validActiveApparelColor383} from './apparel-active-color-383.ts';
 import {isSmithingApparel267,smithingApparelStuff267,smithingApparelUnits267,type SmithingApparel267} from './smithing-apparel-267.ts';
 export { isSmeltingRecipe,SMELTING_WORK_TICKS,SMELTING_MAX_OUTPUT,SMELTING_WEAPONS,SMELTING_APPAREL_INPUTS267,SMELTING_APPAREL_MAX_OUTPUT267,smeltingProduct,type SmeltingRecipe } from './smelting-content.ts';
 
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const ORDINARY_SMELT_APPAREL_FIELDS=new Set(['quality','hitPoints','material','forbidden','forced']);
 export function validSmeltFilter(value:unknown):value is SmeltFilter {
   if(!record(value)||Object.keys(value).some(k=>!['hpMin','hpMax','qualityMin','qualityMax'].includes(k))
     ||!['hpMin','hpMax','qualityMin','qualityMax'].every(k=>Object.hasOwn(value,k)))return false;
@@ -33,10 +37,16 @@ export function smeltingIngredientAllowed(bill:CookingBill,pile:MaterialPile):bo
   if(bill.recipe==='smelt-apparel'){
     if(!validSmeltFilter(bill.smeltFilter)||!materialAllowedForPlayer256(pile)||!isSmithingApparel267(pile.item)||smithingApparelStuff267(pile.item)==='wood'
       ||pile.kind!=='apparel'||pile.quantity!==1||bill.filters[pile.item]!==true||!record(pile.apparel)||pile.weapon!==undefined
-      ||pile.apparel.material!==undefined||pile.apparel.forbidden!==undefined||pile.apparel.forced!==undefined
-      ||Object.keys(pile.apparel).some(k=>!['quality','hitPoints','material','forbidden','forced'].includes(k)))return false;
+      ||pile.apparel.material!==undefined||pile.apparel.forbidden!==undefined||pile.apparel.forced!==undefined)return false;
     const a=pile.apparel,max=APPAREL[pile.item].hitPoints,quality=WEAPON_QUALITIES.indexOf(a.quality);
     if(!Number.isInteger(a.hitPoints)||a.hitPoints<=0||a.hitPoints>max||quality<0)return false;
+    for(const key of Object.keys(a)){
+      if(ORDINARY_SMELT_APPAREL_FIELDS.has(key)
+        ||key==='corpseWear284'&&validApparelProvenance284(a,SCHEMA_VERSION)
+        ||key==='birthColor'&&validStartingApparelColor256(a,pile.item,SCHEMA_VERSION)
+        ||key==='activeColor383'&&validActiveApparelColor383(a,SCHEMA_VERSION))continue;
+      return false;
+    }
     const hp=smeltingHitPointsPercent(a.hitPoints,max),filter=bill.smeltFilter;
     return hp>=filter.hpMin&&hp<=filter.hpMax&&quality>=WEAPON_QUALITIES.indexOf(filter.qualityMin)&&quality<=WEAPON_QUALITIES.indexOf(filter.qualityMax);
   }

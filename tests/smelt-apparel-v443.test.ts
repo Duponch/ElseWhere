@@ -24,7 +24,7 @@ import type {ProductionContext} from '../src/sim/production-output.ts';
 /** Finite prepared current camp, supplies and powered/fueled station. Nothing
  * has been collected, processed, worn, consumed or travelled before the test. */
 function camp(item:SmithingApparel267='gold-plate-armor',burn=false){
- const w=deconstructionCamp(2);w.stockpiles=[];w.packed=[];w.events=[];
+ const w=deconstructionCamp(burn?1:2);w.stockpiles=[];w.packed=[];w.events=[];
  for(const p of w.pawns){for(const work of Object.keys(p.priorities) as WorkType[])p.priorities[work]=0;p.apparelAutomation=false;p.recreation.level=100;p.mood=90;delete p.background;delete p.traits;}
  const p=w.pawns[0]!;p.priorities.craft=burn?0:1;p.priorities.haul=1;p.skills.crafting={level:0,xp:0,dailyXp:0,passion:0};p.x=5;p.z=10;
  const bill=newCookingBill(w.nextId++,burn?'burn-apparel':'smelt-apparel');bill.filters[item]=true;bill.destination='drop';
@@ -56,6 +56,10 @@ test('recovery admits only the actual Stuff, one whole garment, explicit filters
   if(wood){expect(()=>smeltingYield(item,()=>0)).toThrow();continue;}
   const normal=smeltingYield(item,()=>.9);garment.apparel!.quality='legendary';garment.apparel!.hitPoints=1;
   expect(smeltingIngredientAllowed(smelt,garment)).toBe(true);expect(smeltingYield(item,()=>.9)).toBe(normal);
+  garment.apparel!.corpseWear284=true;garment.apparel!.activeColor383={r:.5,g:.25,b:.5,a:1};
+  expect(smeltingIngredientAllowed(smelt,garment)).toBe(true);expect(smeltingYield(item,()=>.9)).toBe(normal);
+  garment.apparel!.activeColor383.a=2;
+  expect(smeltingIngredientAllowed(smelt,garment)).toBe(false);garment.apparel!.activeColor383.a=1;
   garment.apparel!.forbidden=true;expect(smeltingIngredientAllowed(smelt,garment)).toBe(false);delete garment.apparel!.forbidden;
   smelt.smeltFilter!.hpMin=50;expect(smeltingIngredientAllowed(smelt,garment)).toBe(false);
   expect(APPAREL[item].hitPoints).toBeGreaterThan(garment.apparel!.hitPoints);
