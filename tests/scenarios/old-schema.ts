@@ -70,14 +70,17 @@ function strip(value:unknown,version:number):void {
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
   if(version<412){
+    const newTrap=(kind:unknown)=>kind==='ied-emp'||kind==='ied-smoke'||kind==='ied-firefoam'||kind==='ied-antigrain';
     if(Array.isArray(o.structures)){
       const scanners=new Set((o.structures as World['structures']).filter(s=>s.kind==='long-range-scanner').map(s=>s.id));
-      o.structures=o.structures.filter(s=>!['marriage-spot','party-spot','long-range-scanner'].includes(String((s as {kind?:unknown}).kind)));
+      o.structures=(o.structures as World['structures']).filter(s=>!['marriage-spot','party-spot','long-range-scanner'].includes(s.kind)&&!newTrap(s.kind));
       for(const p of (o.pawns??[]) as World['pawns'])if(p.deepWork&&scanners.has(p.deepWork.structureId)){
         delete p.deepWork;p.path=[];p.state='idle';
       }
     }
-    if(Array.isArray(o.jobs))o.jobs=o.jobs.filter(j=>(j as {kind?:unknown}).kind!=='long-range-scanner');
+    if(Array.isArray(o.jobs))o.jobs=(o.jobs as World['jobs']).filter(j=>j.kind!=='long-range-scanner'&&!newTrap(j.furniture?.kind??j.deconstruction?.kind??j.kind));
+    if(Array.isArray(o.packed))o.packed=(o.packed as World['packed']).filter(p=>!newTrap(p.building.kind));
+    if(Array.isArray(o.bombWaves))o.bombWaves=o.bombWaves.filter(b=>!(b as {ied357?:{special412?:unknown}}).ied357?.special412);
     if(Array.isArray(o.entries))o.entries=o.entries.filter(e=>!(e as {mineral412?:unknown})?.mineral412);
     if(Array.isArray(o.links))o.links=o.links.filter(l=>(l as {kind?:unknown}).kind!=='fiance');
     if(Array.isArray(o.romanceMemories)){

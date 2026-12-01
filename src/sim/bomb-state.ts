@@ -1,3 +1,4 @@
+import {IED_SPECIAL_412,isIedSpecial412,type IedSpecial412} from './ied-special-412.ts';
 import {isMortarShell404,MORTAR_SHELLS_404,type MortarShell404} from './mortar-shells-404.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -25,12 +26,12 @@ export interface MiniTurretBombWave {
   animalDeath?:AnimalDeathExplosion256;
   casketExplosion?:AncientCasketExplosion256;
   /** Schema 357: an IED trap detonation, Bomb or Flame over radius 3.9. */
-  ied357?:{damage:'bomb'|'flame'};
+  ied357?:{damage:'bomb'|'flame'}|{damage:'bomb'|'emp'|'smoke'|'foam';special412:IedSpecial412};
   mortarShell404?:MortarShell404;
   autocannon406?:true;
   ordnance402?:{weapon:Ordnance402;quality:WeaponQuality;fireBurst?:1|2|3};
 }
-export const bombWaveRadius=(wave:MiniTurretBombWave):number=>wave.autocannon406?5.9:wave.mortarShell404?MORTAR_SHELLS_404[wave.mortarShell404].radius:wave.ordnance402?
+export const bombWaveRadius=(wave:MiniTurretBombWave):number=>wave.ied357&&'special412'in wave.ied357?IED_SPECIAL_412[wave.ied357.special412].radius:wave.autocannon406?5.9:wave.mortarShell404?MORTAR_SHELLS_404[wave.mortarShell404].radius:wave.ordnance402?
   wave.ordnance402.fireBurst?3.9:ORDNANCE_402[wave.ordnance402.weapon].radius:
   wave.casketExplosion?ANCIENT_CASKET_FLAME_RADIUS_256:wave.animalDeath?animalDeathExplosionRadius256(wave.animalDeath):wave.emp?1.1:wave.shortCircuit?.radius??BOMB_RADIUS;
 export const bombDetonationCore=(wave:MiniTurretBombWave):number=>wave.startedAtCore+(wave.ordnance402?ORDNANCE_402[wave.ordnance402.weapon].fuse:0);
@@ -57,7 +58,8 @@ export function validBombWaveShape(value:unknown,version=193,coreNow297?:number)
   }
   if(Object.hasOwn(value,'ied357')){
     const d=Object.getOwnPropertyDescriptor(value,'ied357'),v=d?.value as Record<string,unknown>|undefined;
-    if(version<357||!d?.enumerable||!Object.hasOwn(d,'value')||!object(v)||Object.getPrototypeOf(v)!==Object.prototype||Reflect.ownKeys(v).length!==1||v.damage!=='bomb'&&v.damage!=='flame'
+    if(version<357||!d?.enumerable||!Object.hasOwn(d,'value')||!object(v)||Object.getPrototypeOf(v)!==Object.prototype
+      ||('special412'in v?version<412||Reflect.ownKeys(v).length!==2||!isIedSpecial412(v.special412)||v.damage!==IED_SPECIAL_412[v.special412].damage:Reflect.ownKeys(v).length!==1||v.damage!=='bomb'&&v.damage!=='flame')
       ||['shortCircuit','emp','animalDeath','casketExplosion'].some(k=>Object.hasOwn(value,k)))return false;
   }
   if(Object.hasOwn(value,'casketExplosion')){
@@ -86,7 +88,7 @@ export function validBombWaveShape(value:unknown,version=193,coreNow297?:number)
   const c=value.center;
   return integer(value.id,1)&&integer(value.sourceId,1,Number(value.id)-1)&&(!Object.hasOwn(value,'instigatorKey')||bombInstigatorKey(value.instigatorKey,version)&&Number(value.instigatorKey.slice(value.instigatorKey.indexOf(':')+1))<Number(value.id))
     &&object(c)&&keys(c,['x','z'])&&integer(c.x)&&integer(c.z)&&integer(value.startedAtCore)&&integer(value.advancedAtCore,Number(value.startedAtCore))
-    &&Array.isArray(value.cells)&&value.cells.length>0&&value.cells.length<=(value.emp?9:variant||ordnance||mortar?961:81)&&value.cells.every(i=>integer(i))&&new Set(value.cells).size===value.cells.length
+    &&Array.isArray(value.cells)&&value.cells.length>0&&value.cells.length<=(value.emp?9:variant||ordnance||mortar||object(value.ied357)&&'special412'in value.ied357?961:81)&&value.cells.every(i=>integer(i))&&new Set(value.cells).size===value.cells.length
     &&integer(value.nextCell,0,value.cells.length)&&Array.isArray(value.damagedThingKeys)&&value.damagedThingKeys.length<=131072
     &&value.damagedThingKeys.every(k=>bombThingKey(k,version))&&new Set(value.damagedThingKeys).size===value.damagedThingKeys.length
     &&(!value.emp&&!value.animalDeath&&!value.casketExplosion&&!value.ied357&&!ordnance&&!mortar||dense(value.cells)&&dense(value.damagedThingKeys));

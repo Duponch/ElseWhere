@@ -1,3 +1,4 @@
+import {isIedTrapKind357} from '../../sim/ied-traps-357.ts';
 import type {WeaponItem} from '../../sim/equipment-rules.ts';
 import {maxShieldEnergy396,SHIELD_BELT_396} from '../../sim/shield-belt-content-396.ts';
 import {isConduitKind} from '../../sim/conduit-kinds-382.ts';
@@ -364,7 +365,7 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  if(kind==='pen-marker')s.pen={accepted:[...penAnimalsForVersion(w.schemaVersion)]};
  if(kind==='flower-pot')s.flower=createFlowerPotState();
  if(kind==='fermenting-barrel')s.fermentation=newFermentationState265();
- if(kind==='spike-trap'||kind==='ied-high-explosive'||kind==='ied-incendiary')s.spikeTrap=initialSpikeTrapState(w,s);
+ if(kind==='spike-trap'||isIedTrapKind357(kind))s.spikeTrap=initialSpikeTrapState(w,s);
  if(isFueledBuilding(kind))s.fuel=newBuildingFuel(kind);
  if(stationRecipes(s).length||kind==='campfire')s.bills=[];
  if(isPassageDoor(kind))s.door=builtDoorState(w,s);

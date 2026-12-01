@@ -1,3 +1,4 @@
+import {isIedTrapKind357} from './ied-traps-357.ts';
 import {woodWallTouch301} from './wall-frame-kind-301.ts';
 import {captureOrderedWorkClaims378,orderedJobClaimed378} from './ordered-work-claims-378.ts';
 import {constructionJobAllowed379} from './construction-state-379.ts';
@@ -616,7 +617,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
       if(destination.destination.type==='hopper'&&!hopperAccepts(pile.item))return;
       // A trap leaves items in place. Its replacement still requires a real
       // pickup and delivery, including salvage lying on the blueprint cell.
-      if (sameCell(pile.owner, destination.target) && !(world.schemaVersion>=226 && destination.destination.type==='job' && ((destination.target as Job).kind==='spike-trap'||(destination.target as Job).kind==='ied-high-explosive'||(destination.target as Job).kind==='ied-incendiary'))) return;
+      if (sameCell(pile.owner, destination.target) && !(world.schemaVersion>=226 && destination.destination.type==='job' && ((destination.target as Job).kind==='spike-trap'||isIedTrapKind357((destination.target as Job).kind)))) return;
       let available = facts.available;
       if (facts.sourceAdmits && facts.excess > 0 && destination.destination.type === 'stockpile') available = Math.min(available, facts.outboundExcess);
       if (available <= 0) return;

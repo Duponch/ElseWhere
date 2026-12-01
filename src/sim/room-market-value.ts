@@ -1,5 +1,6 @@
 import {CARPET_FLOORS_355,type CarpetFloor355} from './carpet-355.ts';
 import {SHELL_FACTS_357} from './ied-traps-357.ts';
+import {MORTAR_SHELLS_404} from './mortar-shells-404.ts';
 import {SHIP_COMPUTER_CONTENT_298,SHIP_SENSORS_CONTENT_298} from './ship-computer-sensors-content-298.ts';
 import {AI_CORE_CONTENT_298} from './ai-core-content-298.ts';
 import {SHIP_CASKET_CONTENT_277} from './ship-casket-content-277.ts';
@@ -67,7 +68,7 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
  'firefoam-popper':def(0,1500,'pass-through',{steel:75,component:1}),
  'tool-cabinet':def(0,1800,'pass-through',{steel:200}),
  'egg-box':def(20,2000,'standable'),
- 'ied-high-explosive':def(0,1400,'standable',{shells:2}),'ied-incendiary':def(0,1400,'standable',{shells:2}),
+ 'ied-high-explosive':def(0,1400,'standable',{shells:2}),'ied-incendiary':def(0,1400,'standable',{shells:2}),'ied-emp':def(0,1400,'standable',{shells:2}),'ied-smoke':def(0,1400,'standable',{shells:2}),'ied-firefoam':def(0,1400,'standable',{shells:2}),'ied-antigrain':def(0,1400,'standable',{shells:1}),
  'ship-cryptosleep-casket':def(0,SHIP_CASKET_CONTENT_277.coreWork,'pass-through',Object.fromEntries(SHIP_CASKET_CONTENT_277.ingredients.map(c=>[c.item,c.quantity]))),
  'ship-computer':def(0,SHIP_COMPUTER_CONTENT_298.coreWork,'impassable',Object.fromEntries(SHIP_COMPUTER_CONTENT_298.ingredients.map(c=>[c.item,c.quantity]))),
  'ship-sensors':def(0,SHIP_SENSORS_CONTENT_298.coreWork,'impassable',Object.fromEntries(SHIP_SENSORS_CONTENT_298.ingredients.map(c=>[c.item,c.quantity]))),
@@ -218,7 +219,7 @@ export function structureRoomMarketValue(structure: Structure): number {
   if(d.aiCore)fixedValue+=d.aiCore*AI_CORE_CONTENT_298.baseMarketValue;
   if(d.cloth)fixedValue+=d.cloth*MATERIAL_VALUE.cloth;
   if(d.chemfuel)fixedValue+=d.chemfuel*2.3;
-  if(d.shells)fixedValue+=d.shells*SHELL_FACTS_357.marketValue;
+  if(d.shells)fixedValue+=d.shells*(structure.kind==='ied-antigrain'?MORTAR_SHELLS_404['shell-antigrain'].market:SHELL_FACTS_357.marketValue);
   const work = isSculptureKind(structure.kind)&&isSculptureMaterial(material)
     ? sculptureWorkToMakeCore(structure.kind,material)
     : d.work * (factors?.workFactor ?? 1) + (factors?.workOffset ?? 0);

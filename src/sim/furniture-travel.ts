@@ -57,7 +57,7 @@ export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:numb
   // Schema 374 EggBox: Standable, pathCost 10, pathCostIgnoreRepeat default.
   'egg-box':{delay:1,stand:true,repeat:true},
   'spike-trap':{delay:0,stand:true,repeat:false},
-  'ied-high-explosive':{delay:0,stand:true,repeat:false},'ied-incendiary':{delay:0,stand:true,repeat:false},
+  'ied-high-explosive':{delay:0,stand:true,repeat:false},'ied-incendiary':{delay:0,stand:true,repeat:false},'ied-emp':{delay:0,stand:true,repeat:false},'ied-smoke':{delay:0,stand:true,repeat:false},'ied-firefoam':{delay:0,stand:true,repeat:false},'ied-antigrain':{delay:0,stand:true,repeat:false},
   'double-bed':{delay:4.2,stand:false,repeat:true},
   'electric-crematorium':{delay:0,stand:false,repeat:false},
   'electric-smelter':{delay:5,stand:false,repeat:true},

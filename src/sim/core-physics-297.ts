@@ -1,4 +1,4 @@
-import {isIedSchema357} from './ied-traps-357.ts';
+import {isIedSchema357,isIedTrapKind357} from './ied-traps-357.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {detectFirefoam290,advanceFirefoamWick290} from './firefoam-290.ts';
 import {mechRaidGroups261} from './mechanical-raid-groups-261.ts';
@@ -54,7 +54,7 @@ export function createCorePhysics297(world:World) {
     const poppers=structuresOfKind(world,'firefoam-popper').filter(s=>s.firefoam290),turrets=(world.schemaVersion>=406?filteredStructures(world,'gun-turrets-406',s=>isGunTurret406(s.kind)):structuresOfKind(world,'mini-turret')).filter(s=>s.turret);
     const caskets=filteredStructures(world,'core-wick-caskets',isWickCasket).filter(s=>s.casketWick);
     // Schema 357: an IED trap owns a Core slot only while its wick burns.
-    const ieds=isIedSchema357(world.schemaVersion)?[...structuresOfKind(world,'ied-high-explosive'),...structuresOfKind(world,'ied-incendiary')].filter(s=>s.iedWick357):[];
+    const ieds=isIedSchema357(world.schemaVersion)?filteredStructures(world,'core-ied-traps',s=>isIedTrapKind357(s.kind)).filter(s=>s.iedWick357):[];
     const owners=[...shooters.map(pawn=>({id:pawn.id,pawn})),...[...turrets,...caskets,...poppers,...ieds].map(structure=>({id:structure.id,structure}))];
     if(world.schemaVersion>=404)for(const structure of structuresOfKind(world,'mortar'))
       if(structure.mortar404?.order)owners.push({id:structure.id,structure});

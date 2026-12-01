@@ -1,4 +1,5 @@
 import { IED_TRAPS_357,isIedSchema357,isIedTrapKind357 } from './ied-traps-357.ts';
+import {IED_SPECIAL_412,isIedSpecial412} from './ied-special-412.ts';
 import { BOMB_WICK_CORE,type MiniTurretBombWave } from './bomb-state.ts';
 import { captureBombCells } from './bomb-cells.ts';
 import { reconcileTemperature } from './temperature.ts';
@@ -19,13 +20,18 @@ export function startTurretWick(w:World,s:Structure,core:number,instigatorKey?:B
 export function registerBombWave(w:World,source:Structure,id:number,core:number,instigatorKey?:BombInstigatorKey):MiniTurretBombWave {
   if(w.structures.includes(source))throw new Error('Bomb source must be retired before capture');
   removeBombDangerSource(w,source);
-  const center={x:source.x,z:source.z},heavy=source.kind==='autocannon-turret'||source.kind==='uranium-slug-turret',cells=captureBombCells(w,center,heavy?5.9:undefined);
+  const special=w.schemaVersion>=412&&isIedSpecial412(source.kind)?source.kind:undefined;
+  const center={x:source.x,z:source.z},heavy=source.kind==='autocannon-turret'||source.kind==='uranium-slug-turret';
+  const cells=captureBombCells(w,center,special?IED_SPECIAL_412[special].radius:heavy?5.9:undefined,!!special);
   // Schema 357: TrapIED_* CompExplosive, Bomb or Flame; Flame pushes 15 heat per cell.
   const ied=isIedSchema357(w.schemaVersion)&&isIedTrapKind357(source.kind)?IED_TRAPS_357[source.kind].damage:undefined;
-  const wave:MiniTurretBombWave={id,sourceId:source.id,...instigatorKey?{instigatorKey}:{},center,startedAtCore:core,advancedAtCore:core,cells,nextCell:0,damagedThingKeys:[],...heavy?{autocannon406:true as const}:{},...ied?{ied357:{damage:ied}}:{}};
+  const wave:MiniTurretBombWave={id,sourceId:source.id,...instigatorKey?{instigatorKey}:{},center,startedAtCore:core,advancedAtCore:core,cells,nextCell:0,damagedThingKeys:[],...heavy?{autocannon406:true as const}:{},
+   ...special?{ied357:{damage:IED_SPECIAL_412[special].damage,special412:special}}:ied==='bomb'||ied==='flame'?{ied357:{damage:ied}}:{}};
   (w.bombWaves??=[]).push(wave);w.bombWaves.sort((a,b)=>a.id-b.id);
   for(const p of w.pawns)if(p.bombRefuge?.sourceId===source.id)p.bombRefuge.endCore=Math.min(p.bombRefuge.endCore,core);
-  const layout=reconcileTemperature(w),region=w.thermal?.regions[layout.indices[center.z*w.width+center.x]!];
-  if(region)region.temperature=Math.min(1000,region.temperature+(ied==='flame'?15:5)*cells.length/region.cells.length);
+  if(!special||special==='ied-antigrain'){
+   const layout=reconcileTemperature(w),region=w.thermal?.regions[layout.indices[center.z*w.width+center.x]!];
+   if(region)region.temperature=Math.min(1000,region.temperature+(ied==='flame'?15:5)*cells.length/region.cells.length);
+  }
   return wave;
 }

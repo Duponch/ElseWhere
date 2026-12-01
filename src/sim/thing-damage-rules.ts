@@ -54,7 +54,7 @@ const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
   shelf:[100,1,true],'small-shelf':[50,1,true],bookcase:[100,1,true],'small-bookcase':[50,1,true],
   'spike-trap':[40,1,true],
   // Schema 357 TrapIEDBase: 40 HP, Flammability 1, leaveResourcesWhenKilled false.
-  'ied-high-explosive':[40,1,false],'ied-incendiary':[40,1,false],
+  'ied-high-explosive':[40,1,false],'ied-incendiary':[40,1,false],'ied-emp':[40,1,false],'ied-smoke':[40,1,false],'ied-firefoam':[40,1,false],'ied-antigrain':[40,1,false],
   'electric-crematorium':[300,1,true],
   bedroll:[75,1,true],
   'double-bed':[200,1,true],

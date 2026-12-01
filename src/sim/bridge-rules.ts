@@ -70,7 +70,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   'billiards-table':'Medium',
   'tube-television':'Light',telescope:'Light',
   'spike-trap':'Light',
-  'ied-high-explosive':'Light','ied-incendiary':'Light',
+  'ied-high-explosive':'Light','ied-incendiary':'Light','ied-emp':'Light','ied-smoke':'Light','ied-firefoam':'Light','ied-antigrain':'Light',
   'sandbags':'Light','barricade':'Stuff',
   'small-sculpture':'Light',
   'large-sculpture':'Light',

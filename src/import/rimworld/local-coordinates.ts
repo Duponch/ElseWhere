@@ -45,7 +45,7 @@ const FIXED_IMPORT_ORIENTATION=new Set<StructureKind>([
  'small-sculpture','large-sculpture','table-large','poker-table','hoopstone-ring','horseshoes',
  'power-conduit','hidden-conduit','power-switch','wood-generator','chemfuel-generator','solar-generator','geothermal-generator',
  'standing-lamp','sun-lamp','torch-lamp','heater','passive-cooler','firefoam-popper','mini-turret',
- 'orbital-beacon','multi-analyzer','spike-trap','ied-high-explosive','ied-incendiary','campfire','hopper','butcher-spot','crafting-spot',
+ 'orbital-beacon','multi-analyzer','spike-trap','ied-high-explosive','ied-incendiary','ied-emp','ied-smoke','ied-firefoam','ied-antigrain','campfire','hopper','butcher-spot','crafting-spot',
  'transport-pod','caravan-packing-spot','party-spot','egg-box','column','urn','stele-large','stele-grand','ship-chunk','insect-hive','glow-pod','ancient-road-lamp','ship-computer','ship-sensors'
 ]);
 const cellKey=(c:Cell)=>`${c.x},${c.z}`;

@@ -1,6 +1,8 @@
 import type { BombInstigatorKey,TurretWick } from './mini-turret-state.ts';
 import type {ItemId} from './items.ts';
 import type { Structure,World } from './types.ts';
+import {IED_SPECIAL_412,IED_SPECIAL_KINDS_412,isIedSpecial412,type IedSpecial412} from './ied-special-412.ts';
+import type {MortarShell404} from './mortar-shells-404.ts';
 
 /** Schema 357: Core RimWorld 1.6 IED traps and the IEDs research.
  *
@@ -40,8 +42,10 @@ export const IED_SCHEMA_357=357;
 export const isIedSchema357=(version:unknown):boolean=>typeof version==='number'&&Number.isSafeInteger(version)&&version>=IED_SCHEMA_357;
 
 export const IED_TRAP_KINDS_357=['ied-high-explosive','ied-incendiary'] as const;
-export type IedTrapKind357=typeof IED_TRAP_KINDS_357[number];
-export const isIedTrapKind357=(value:unknown):value is IedTrapKind357=>value==='ied-high-explosive'||value==='ied-incendiary';
+export type IedTrapKind357=typeof IED_TRAP_KINDS_357[number]|IedSpecial412;
+export const isIedTrapKind357=(value:unknown):value is IedTrapKind357=>value==='ied-high-explosive'||value==='ied-incendiary'||isIedSpecial412(value);
+export const iedAvailable=(kind:unknown,version:number):kind is IedTrapKind357=>
+ isIedSchema357(version)&&isIedTrapKind357(kind)&&(!isIedSpecial412(kind)||version>=412);
 
 export const SHELL_ITEMS_357=['shell-high-explosive','shell-incendiary'] as const;
 export type ShellItem357=typeof SHELL_ITEMS_357[number];
@@ -56,11 +60,14 @@ export const IED_COMMON_357=Object.freeze({
   peacefulWildAnimalFactor:.25,springChance:1,
 });
 export interface IedTrapFacts357 {
-  readonly kind:IedTrapKind357;readonly defName:string;readonly label:string;readonly shell:ShellItem357;
-  /** CompProperties_Explosive.explosiveDamageType: Bomb or Flame. */
-  readonly damage:'bomb'|'flame';readonly description:string;
+  readonly kind:IedTrapKind357;readonly defName:string;readonly label:string;readonly shell:MortarShell404;
+  readonly damage:'bomb'|'flame'|'emp'|'smoke'|'foam';readonly description:string;
 }
 export const IED_TRAPS_357:Readonly<Record<IedTrapKind357,IedTrapFacts357>>=Object.freeze({
+  'ied-emp':{...IED_SPECIAL_412['ied-emp'],kind:'ied-emp',description:'Met hors service temporairement les appareils sensibles aux IEM.'},
+  'ied-smoke':{...IED_SPECIAL_412['ied-smoke'],kind:'ied-smoke',description:'Remplit la zone de fumée aveuglante.'},
+  'ied-firefoam':{...IED_SPECIAL_412['ied-firefoam'],kind:'ied-firefoam',description:'Éteint les incendies et couvre la zone de mousse.'},
+  'ied-antigrain':{...IED_SPECIAL_412['ied-antigrain'],kind:'ied-antigrain',description:'L’ogive provoque une explosion dont la force décroît avec la distance.'},
   'ied-high-explosive':Object.freeze({kind:'ied-high-explosive',defName:'TrapIED_HighExplosive',label:'Piège EEI explosif',shell:'shell-high-explosive',damage:'bomb',
     description:'Deux obus explosifs reliés à un déclencheur, dissimulés dans le sol. Explose au contact ou sous une balle, dans un rayon de 3,9 cases.'}),
   'ied-incendiary':Object.freeze({kind:'ied-incendiary',defName:'TrapIED_Incendiary',label:'Piège EEI incendiaire',shell:'shell-incendiary',damage:'flame',
@@ -83,7 +90,8 @@ export const isTrapKind357=(kind:unknown):boolean=>kind==='spike-trap'||isIedTra
  * kinds (empty before 357, so older worlds see exactly the spike traps). */
 export function trapStructures357(world:World,ofKind:(kind:Structure['kind'])=>readonly Structure[]):readonly Structure[] {
   const spikes=ofKind('spike-trap');
-  if(!isIedSchema357(world.schemaVersion)||!ofKind('ied-high-explosive').length&&!ofKind('ied-incendiary').length)return spikes;
+  if(!isIedSchema357(world.schemaVersion)||!ofKind('ied-high-explosive').length&&!ofKind('ied-incendiary').length
+    &&(world.schemaVersion<412||!IED_SPECIAL_KINDS_412.some(kind=>ofKind(kind).length)))return spikes;
   return world.structures.filter(s=>isTrapKind357(s.kind));
 }
 
@@ -103,7 +111,7 @@ const instigator=(v:unknown,nextId:number):v is BombInstigatorKey=>typeof v==='s
 export function validIedWickField357(owner:Record<string,unknown>,version:number,nextId:number,core?:number):boolean {
   if(!Object.hasOwn(owner,'iedWick357'))return true;
   const d=Object.getOwnPropertyDescriptor(owner,'iedWick357');
-  if(!isIedSchema357(version)||!isIedTrapKind357(owner.kind)||!d?.enumerable||!Object.hasOwn(d,'value'))return false;
+  if(!iedAvailable(owner.kind,version)||!d?.enumerable||!Object.hasOwn(d,'value'))return false;
   const w=d.value as Record<string,unknown>;
   if(!w||typeof w!=='object'||Array.isArray(w)||Object.getPrototypeOf(w)!==Object.prototype||!Object.keys(w).every(k=>['startedAtCore','endCore','instigatorKey'].includes(k)))return false;
   if(!integer(w.startedAtCore)||!integer(w.endCore)||w.endCore-w.startedAtCore<IED_COMMON_357.wickCore-1||w.endCore-w.startedAtCore>IED_COMMON_357.wickCore)return false;

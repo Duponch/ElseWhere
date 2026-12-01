@@ -1,3 +1,4 @@
+import {isIedSpecial412} from './ied-special-412.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import type {ItemId} from './items.ts';
 import type {PackedFurniture} from './furniture-rules.ts';
@@ -30,6 +31,7 @@ export function groupPackedMassGrams258(pack:PackedFurniture,version:number):num
  // Schema 365 Couch Mass 70.
  if(pack.building.kind==='couch')return version>=365?70000:undefined;
  // Schema 357 TrapIEDBase Mass 2.
+ if(isIedSpecial412(pack.building.kind))return version>=412?2000:undefined;
  if(pack.building.kind==='ied-high-explosive'||pack.building.kind==='ied-incendiary')return version>=357?2000:undefined;
  if(pack.building.kind==='brewery'||pack.building.kind==='fermenting-barrel')return version>=265?(pack.building.kind==='brewery'?20000:10000):undefined;
  return version>=258?PACKS[pack.building.kind]:version>=256&&pack.building.kind==='bedroll'?2500:undefined;
