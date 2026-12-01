@@ -15,12 +15,17 @@ import { BLOOD_UNIT } from '../src/sim/injury-rules.ts';
 import { reconcilePawnHealth } from '../src/sim/health.ts';
 import { reconcileAnimalHealth } from '../src/sim/wildlife-health.ts';
 import { enableWildlife } from '../src/sim/wildlife.ts';
+import { constructFreshInitialWildAnimal256 } from '../src/sim/initial-animal-constructor-256.ts';
+import { INITIAL_ANIMAL_FACTS_256 } from '../src/sim/initial-animal-data-256.ts';
+import { WorldGenerationRandom } from '../src/sim/world-generation-random.ts';
+import { createAnimalMedicalRecord256 } from '../src/sim/animal-clinical-age-v256.ts';
 import { advanceHumanCorpses } from '../src/sim/human-corpses.ts';
 import { initialGrave } from '../src/sim/burial.ts';
 import { canStandAt } from '../src/sim/furniture-travel.ts';
 import { allowedAreaAllows } from '../src/sim/allowed-area-state.ts';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import { biofuelCamp } from './helpers/biofuel-v283.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import type { CookingOrder } from '../src/sim/order-types.ts';
@@ -40,21 +45,25 @@ function camp(human=false){
     Object.assign(other,{x:8,z:11});other.health=createMedicalRecord(w.tick);other.health.bloodLoss=BLOOD_UNIT;reconcileMedicalDeath(other.health);reconcilePawnHealth(w,other);advanceHumanCorpses(w);
     corpse=w.piles.find(q=>q.humanCorpse?.pawnId===other.id)!;
   }else{
-    delete w.wildlife;w.resources.push({id:w.nextId++,kind:'berries',x:8,z:11,amount:10,growth:1,growthTick:w.tick});enableWildlife(w,1);
-    const animal=w.wildlife!.animals[0]!;Object.assign(animal,{x:8,z:11,path:[],motion:undefined});
-    animal.health={...createMedicalRecord(w.tick),body:'hare',bloodLoss:BLOOD_UNIT,death:{tick:w.tick,cause:'blood-loss'}};
+    delete w.wildlife;enableWildlife(w,0);
+    const born=constructFreshInitialWildAnimal256({fact:INITIAL_ANIMAL_FACTS_256.Hare,id:w.nextId++,cell:{x:8,z:11},tick:w.tick,random:new WorldGenerationRandom(w.seed)});
+    if(born.status!=='ready')throw Error(born.reason);
+    const animal=born.animal;w.wildlife!.animals.push(animal);
+    animal.health??=createAnimalMedicalRecord256(w,animal);
+    animal.health.bloodLoss=BLOOD_UNIT;reconcileMedicalDeath(animal.health);
     reconcileAnimalHealth(w,animal);advanceCorpses(w);w.resources=[];corpse=w.piles.find(q=>q.corpse?.animalId===animal.id)!;bill.filters['hare-corpse']=true;
   }
   refreshStock(w);return {w,p,other,station,bill,corpse};
 }
 function until(w:World,done:()=>boolean,max=800){for(let i=0;i<max&&!done();i++)stepWorld(w);expect(done(),`Cremation transition at ${w.tick}`).toBe(true);expect(validateWorld(w)).toEqual([]);}
-function roundTrip(w:World){expect(validateWorld(w)).toEqual([]);const copy=deserializeWorld(serializeWorld(w));expect(copy).toEqual(w);const decoded=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));expect(decoded.status).toBe('applied');if(decoded.status==='applied')expect(decoded.world).toEqual(w);return copy;}
+function roundTrip(w:World){expect(validateWorld(w)).toEqual([]);const copy=deserializeWorld(serializeWorld(w));expect(copy).toEqual(w);const decoded=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));expect(decoded.status).toBe('applied');if(decoded.status==='applied')expect(decoded.world).toEqual(campaignPresentation(w));return copy;}
 function context(w:World,p:Pawn):ProductionContext{return {search:()=>null,move:()=>{throw new Error('Expected a completed physical arrival.');},release:()=>releaseWork(w,p),event:()=>{},workRate:()=>1};}
 function staged(){const scene=camp();until(scene.w,()=>scene.p.cooking?.ingredients[0]?.stage==='placed'&&scene.p.x===scene.p.cooking.spot.x&&scene.p.z===scene.p.cooking.spot.z&&(scene.p.motion?.end??0)<=scene.w.tick);expect(scene.p.cooking!.progress).toBe(0);return scene;}
 
 test('cremation uses Transport with no minimum skill or product, and Transport0 refuses a direct order',()=>{
-  const {w,p,station,bill}=camp();expect(stationWork(station)).toBe('haul');expect(recipeHasProducts(bill.recipe)).toBe(false);
-  const proposal=planCookingOrder(w,p,station.id);expect(proposal.label).toBe('Incinérer une dépouille');expect(taskWork((proposal.order as CookingOrder).cooking)).toBe('haul');
+  const {w,p,station,bill,corpse}=camp();expect(stationWork(station)).toBe('haul');expect(recipeHasProducts(bill.recipe)).toBe(false);
+  expect(cremationIngredientAllowed(w,bill,corpse),JSON.stringify(validateWorld(w))).toBe(true);
+  const proposal=planCookingOrder(w,p,station.id);expect(proposal.order,proposal.reason).toBeDefined();expect(proposal.label).toBe('Incinérer une dépouille');expect(taskWork((proposal.order as CookingOrder).cooking)).toBe('haul');
   p.priorities.haul=0;p.priorities.craft=1;p.skills.crafting!.level=20;expect(planCookingOrder(w,p,station.id).order).toBeUndefined();
   p.priorities.haul=1;station.power!.on=false;expect(planCookingOrder(w,p,station.id).reason).toContain('250 W');expect(queryCookingBillStatus(w,station,bill).code).toBe('no-power');
 });
