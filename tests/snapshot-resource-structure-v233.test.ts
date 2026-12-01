@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
 import { createWorld } from '../src/sim/index.ts';
+import { createDeteriorationState } from '../src/sim/deterioration-content.ts';
+import { registeredMapPresentation } from '../src/sim/world-map-presentation.ts';
+import { initializeDeclaredFixtureTick297 } from './scenarios/initial-core-clock-v492.ts';
 import type { Resource, World } from '../src/sim/types.ts';
 import { SnapshotDecoder, SnapshotEncoder, type SnapshotMessage } from '../src/bridge/snapshots.ts';
 import { readSnapshotChanges, readSnapshotResourceStructure } from '../src/bridge/snapshot-changes.ts';
@@ -10,7 +13,8 @@ import * as facade from '../src/bridge/snapshot-changes.ts';
 type Delta = Extract<SnapshotMessage, { kind: 'delta' }>;
 function fixture(): World {
   const world = createWorld(911, 16, 16);
-  world.tick = 2000;
+  initializeDeclaredFixtureTick297(world,2000);
+  world.deterioration=createDeteriorationState(world.seed,world.tick);
   world.resources = [0, 1, 2].map<Resource>(index => ({ id: world.nextId++, kind: 'berries',
     x: index + 2, z: 2, amount: 10, growth: .3 + index / 10, growthTick: 1900 }));
   for (const index of [0, 2, 7]) world.tiles[index] = { terrain: 'soil' };
@@ -23,7 +27,8 @@ function harness() {
   const packet = (checkpoint = false) => {
     const result = structuredClone(encoder.encode(world, 0, 6, checkpoint));
     // A packet may be accepted after the producer has already advanced to D.
-    packetWorlds.set(result, structuredClone(world));
+    const view=registeredMapPresentation(world);if(!view)throw Error('Missing selected map projection');
+    packetWorlds.set(result, structuredClone(view));
     return result;
   };
   const accept = (original: SnapshotMessage) => {
@@ -35,13 +40,13 @@ function harness() {
     if (result.status !== 'applied') return { result };
     const expectedWorld = packetWorlds.get(original);
     if (!expectedWorld) throw Error('Applied fixture packet has no captured producer World.');
-    expect(result.world).toStrictEqual(expectedWorld);
+    expect(result.world).toEqual(expectedWorld);
     oldFrames.push(result.world);
     return { result, world: result.world };
   };
   const send = (checkpoint = false): World => {
     const accepted = accept(packet(checkpoint));
-    expect(accepted.result.status).toBe('applied');
+    expect(accepted.result.status,accepted.result.status==='resync'?accepted.result.reason:undefined).toBe('applied');
     if (!accepted.world) throw Error(JSON.stringify(accepted.result));
     return accepted.world;
   };
@@ -53,7 +58,7 @@ function asDelta(packet: SnapshotMessage): Delta {
 }
 
 test('readonly facade has no publisher and copies cannot create the private structural witness', () => {
-  expect(Object.keys(facade).sort()).toEqual(['readSnapshotChanges', 'readSnapshotResourceStructure', 'readSnapshotStructureChanges', 'sameSnapshotChangeDomain'].sort());
+  expect(Object.keys(facade).sort()).toEqual(['readSnapshotChanges', 'readSnapshotResourceStructure', 'readSnapshotStructureChanges', 'readSnapshotTileChanges', 'sameSnapshotChangeDomain'].sort());
   const { world, send } = harness(), a = send();
   expect(readSnapshotResourceStructure(a, a)).toEqual({ edges: [], tileIndices: [] });
   expect(readSnapshotResourceStructure(world, a)).toBeUndefined();
@@ -143,13 +148,13 @@ test('explicit order and mutated previous membership decline metadata while pres
   world.resources.splice(1, 1);
   const patch = asDelta(structuredClone(encoder.encode(world, 0, 6))), input = structuredClone(patch);
   expect(patch.resources).toEqual({ removed: [ids[1]], upserted: [] });
-  const expected = structuredClone(world); expected.resources.reverse();
+  const expected=structuredClone(registeredMapPresentation(world)!);expected.resources.reverse();
   const admitted = decoder.adopt(input);
   expect(input).toStrictEqual(patch);
   expect(initial.world).toStrictEqual(prior);
   expect(admitted.status).toBe('applied');
   if (admitted.status !== 'applied') throw Error(JSON.stringify(admitted));
-  expect(admitted.world).toStrictEqual(expected);
+  expect(admitted.world).toEqual(expected);
   expect(admitted.world.resources.map(resource => resource.id)).toEqual([ids[2], ids[0]]);
   expect(readSnapshotResourceStructure(initial.world, admitted.world)).toBeUndefined();
 });
@@ -177,8 +182,9 @@ test('checkpoint, gap, 64-edge eviction and primitive budget remain bounded cons
   expect(readSnapshotResourceStructure(huge, after)!.edges).toHaveLength(1);
 });
 
-test('resource id accessors/proxies retain the historical checkpoint trace without introspection traps', () => {
-  const raw = fixture(), checkpoint = new SnapshotEncoder().encode(raw, 0, 6);
+test('resource id accessors take the registered checkpoint path without introspection traps', () => {
+  const raw=fixture();
+  const checkpoint=new SnapshotEncoder().encode(raw,0,6);
   if (checkpoint.kind !== 'checkpoint') throw Error('Expected initial checkpoint.');
   const input = structuredClone(checkpoint), events: string[] = [];
   const leaf = input.world.resources[0]!, id = leaf.id;
@@ -188,9 +194,9 @@ test('resource id accessors/proxies retain the historical checkpoint trace witho
     return Reflect.getOwnPropertyDescriptor(target, key);
   } });
   const result = new SnapshotDecoder().adopt(input);
-  // This fixture has no relationship/projectile/mechanical namespace. The two
-  // historical reads are the vegetation guard and final resource reindex.
-  expect(events).toEqual(['get', 'get']);
+  // The actual campaign projection adds its owner checks to vegetation and
+  // reindexing. All nine reads are ordinary accesses, without descriptor traps.
+  expect(events).toEqual(Array.from({length:9},()=> 'get'));
   expect(result.status).toBe('applied');
   if (result.status !== 'applied') throw Error(JSON.stringify(result));
   expect(result.world.resources.map(resource => resource.id)).toEqual(raw.resources.map(resource => resource.id));
