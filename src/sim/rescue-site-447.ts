@@ -11,6 +11,7 @@ import {drawStartingHumanAge446} from './starting-candidate-age-446.ts';
 import {birthFactionDef370,backstoryFiltersFor370,drawAdmittedCoreBackground370} from './core-backstory-draw-370.ts';
 import {assignOfferedBackground} from './background-generation.ts';
 import {giveBornTraits361} from './trait-generation-361.ts';
+import {createPawnAppearance} from './pawn-appearance.ts';
 import {bindBornHumanFaction259} from './world-affiliation-259.ts';
 import {createPrisonerState} from './prisoner-state.ts';
 import {newApparelState} from './apparel-rules.ts';
@@ -80,19 +81,18 @@ export function prepareRescueSite447(root:CampaignState,kind:RescueRoot447,point
    factionId=chosen.id;threat={kind:selected,factionId,points:threatPoints};
   }else threat={kind:selected,points:threatPoints};
  }
- const available=factions.factions.filter(f=>f.id!==factions.playerFactionId&&!f.hidden&&!f.lifecycle259?.defeated&&WORLD_FACTION_DEFINITIONS_256[f.def].humanlike);
- let personFaction:number|null=kind==='prisoner-joiner'?factionId:null;
- if(kind==='downed-refugee'&&random.chance(.6)){
-  const preferred=available.filter(f=>WORLD_FACTION_TECH_LEVEL_259[f.def]>=3);
-  personFaction=random.randomElement(preferred.length?preferred:available)?.id??null;
- }
+ // The Core DownedRefugee root leaves refugeeFactionChance unset.
+ // Its SitePartWorker consequently requests zero chance of a faction, and
+ // Rand.Chance(0) consumes no draw. The prisoner belongs to its captor.
+ const personFaction=kind==='prisoner-joiner'?factionId:null;
  const name=random.randomElement(ARRIVAL_NAMES)!,profile=random.range(0,3) as 0|1|2;
  const pawn=startingPawn(nextId,name,0,0,profile,55,maps.campaignSeed,tick,root.schemaVersion);
  const sex=random.value<.5?'male':'female';
  const age=drawStartingHumanAge446({float:(a,b)=>random.rangeFloat(a,b),value:()=>random.value,integer:(a,b)=>random.range(a,b)},'crashlanded',5500+Math.floor(tick/360000),kind==='downed-refugee'?1:.1);
  const factionDef=personFaction===null?birthFactionDef370(home,()=>random.value,'random',undefined):factions.factions.find(f=>f.id===personFaction)!.def;
  const background=drawAdmittedCoreBackground370(()=>random.value,age.biologicalTicks,backstoryFiltersFor370(kind==='downed-refugee'?'SpaceRefugee':'Slave',factionDef));
- assignOfferedBackground(pawn,{age,background},maps.campaignSeed,tick,root.schemaVersion);if(pawn.appearance)pawn.appearance.sex=sex;
+ pawn.appearance=createPawnAppearance(maps.campaignSeed,pawn.id,name,sex);
+ assignOfferedBackground(pawn,{age,background},maps.campaignSeed,tick,root.schemaVersion);
  giveBornTraits361(home,pawn);pawn.faction=personFaction===null?'outlanders':WORLD_FACTION_DEFINITIONS_256[factions.factions.find(f=>f.id===personFaction)!.def].permanentEnemy?'outlaws':'outlanders';
  if(!bindBornHumanFaction259(home,pawn,personFaction))return no('Actual rescue human faction binding refused');
  pawn.foodPolicyId=home.foodPolicies[0]!.id;pawn.apparelPolicyId=home.apparelPolicies?.[0]?.id??1;

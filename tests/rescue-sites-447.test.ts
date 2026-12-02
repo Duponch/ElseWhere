@@ -11,6 +11,7 @@ import {prepareRescueSite447,type RescueRoot447} from '../src/sim/rescue-site-44
 import {captureRescueSiteHumans447} from '../src/sim/rescue-site-owners-447.ts';
 import {validateRescueSite447} from '../src/sim/rescue-site-save-447.ts';
 import {prepareItemStashTransfer263} from '../src/sim/world-site-holder-263.ts';
+import {stepWorld} from '../src/sim/engine.ts';
 import {applyOfferHelp447,processOfferHelp447,validOfferHelpPawn447} from '../src/sim/offer-help-447.ts';
 import {medicalBleed,assessMedical} from '../src/sim/injury-state.ts';
 import {medicalCamp} from './scenarios/health.ts';
@@ -18,6 +19,7 @@ import {VerseRand} from '../src/sim/verse-rand.ts';
 import {questGenerationRandom447} from '../src/sim/quest-generation-random-447.ts';
 import {draftItemStashGoods263} from '../src/sim/world-site-goods-263.ts';
 import {releaseWork} from '../src/sim/work-release.ts';
+import {hostileTo,playerCombatFaction} from '../src/sim/affiliation.ts';
 import type {World} from '../src/sim/types.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
@@ -40,7 +42,11 @@ test.each(['downed-refugee','prisoner-joiner'] as const)('native %s holds its or
  const {root,site}=birth(kind),q=site.rescue447!,held=q.held!;
  expect(captureRescueSiteHumans447(root)?.byId.get(q.pawnId)?.pawn).toBe(held.pawn);
  expect(root.pawns.some(p=>p.id===held.pawn.id)).toBe(false);
- if(kind==='downed-refugee'){expect(held.pawn.state).toBe('downed');expect(medicalBleed(held.pawn.health!)).toBe(0);expect(assessMedical(held.pawn.health!).movingCapable).toBe(false);}
+ if(kind==='downed-refugee'){
+  expect(held.pawn.worldAffiliation259?.factionId).toBeNull();
+  expect(hostileTo(playerCombatFaction,held.pawn,root)).toBe(false);
+  expect(held.pawn.state).toBe('downed');expect(medicalBleed(held.pawn.health!)).toBe(0);expect(assessMedical(held.pawn.health!).movingCapable).toBe(false);
+ }
  else {expect(held.pawn.worldAffiliation259?.hostFactionId).toBe(site.factionId);expect(held.pawn.prisoner).toBeDefined();}
  expect(validateWorld(root)).toEqual([]);
  const saved=serializeCampaign(root);expect(serializeCampaign(deserializeCampaign(saved))).toBe(saved);
@@ -71,6 +77,25 @@ test('real holder transfer and help retain the person, clothing and untreated in
 test('447 actor mandate is rejected in446 even with otherwise valid integers',()=>{
  const raw={offerHelp447:{siteId:1,patientId:2}};
  expect(validOfferHelpPawn447(raw,SCHEMA_VERSION,10,false)).toBe(true);expect(validOfferHelpPawn447(raw,446,10,false)).toBe(false);expect(validOfferHelpPawn447(raw,SCHEMA_VERSION,10,true)).toBe(false);
+});
+test('an unvisited refugee survives the site expiry with original possessions and healed temporary injuries',()=>{
+ const {root,site}=birth('downed-refugee'),original=site.rescue447!.held!,pawn=original.pawn;
+ expect(pawn.health!.injuries.some(injury=>injury.scar?.pain===undefined)).toBe(true);
+ site.expiresAtCore=(root.tick+1)*10;
+ stepWorld(root);
+ expect(site.closed?.reason).toBe('expired');
+ expect(site.rescue447!.held).toBeUndefined();
+ const owner=root.worldPawns!.owners.find(row=>row.actor===pawn);
+ expect(owner?.items[0]).toBe(original.items[0]);
+ expect(owner?.mode).toBe('active');
+ expect(owner?.heldAtCore259).toBe(root.tick*10);
+ expect(owner?.originMapId).toBeNull();
+ expect(owner?.originUnrecorded391).toBe(true);
+ expect(pawn.health!.injuries.every(injury=>injury.scar?.pain!==undefined)).toBe(true);
+ expect(assessMedical(pawn.health!).movingCapable).toBe(true);
+ expect(pawn.state).toBe('idle');
+ expect(validateWorld(root)).toEqual([]);
+ const saved=serializeCampaign(root);expect(serializeCampaign(deserializeCampaign(saved))).toBe(saved);
 });
 test('content draws share the selected quest frontier, while historical content retains its private frontier',()=>{
  const random=new VerseRand(318777),before=random.state;
