@@ -273,3 +273,46 @@ La première reprise corrige les oracles des schémas 251, 274, 295 et 296. Le s
 
 Le lit emballé conserve les deux références suspendues. Les alias locaux sont vides en transit puis retrouvent leurs places à l’installation, après relecture exacte. Les contrôles des relations et du tireur comparent les messages publics à la projection officielle. Les forgeries conservent leurs contrôles de refus et d’atomicité. Les témoins 57 et 194 proviennent de `a45192d2` et `5d235ce6`. La reprise joue 24 cas verts, avec deux cas encore rouges concernant le secours après le réveil de la réserve et l’âge du groupe historique d’Évasion.
 
+
+## Groupes 22 et 23
+
+Le passage initial atteint 644 fichiers et 4 558 cas. Il relève 168 échecs et 44 cas ignorés. Les groupes 22 et 23 ajoutent les 32 échecs suivants.
+
+| Groupe | Fichier | Cas en échec au premier passage |
+| --- | --- | --- |
+| 22 | `fire` | firefighting is real ranked work, acts on home fires and forced orders reach fires outside home |
+| 22 | `fire` | extinguishing a shared target releases approaching firefighters without losing their captured edge |
+| 22 | `fire` | new building damage is repaired by construction without material duplication |
+| 22 | `fire` | fatal structure damage places retained cargo and salvage in one atomic floor plan |
+| 22 | `fire` | external plant death releases only its clearance claim and preserves construction, queues and a captured edge |
+| 22 | `fire` | burn attachment, outside injuries, bleeding, self-extinction and animal reaction persist |
+| 22 | `fire` | strict fire/HP migration rejects old burns and malformed phases or duplicate identities |
+| 22 | `fire` | fire heats a real enclosed volume and its perceived costs do not change physical furniture delay |
+| 22 | `fauna-diversity` | six adult species retain Core-derived needs, anatomy, attacks and products without changing the hare profile |
+| 22 | `fauna-diversity` | renewal is a saved prospective group arrival and does not reproduce or immediately refill after a loss |
+| 22 | `fauna-diversity` | a driven dromedary chain survives work save, splits products, cooks ten meat and feeds the butcher |
+| 22 | `feeding` | physical feeding reserves, splits, carries and ingests only at bedside, preserving every phase on save |
+| 22 | `feeding` | shared doctors and sources cannot double reserve; malformed phases and V47 claims are rejected |
+| 22 | `fault-visual-stop298` | actual stopped scene redraws without advancing poses, queues, clocks or visibility adoption |
+| 22 | `fault-visual-stop298` | actual menu pause does not send a request to an already stopped simulation |
+| 22 | `fault-visual-stop298` | actual menu pause rechecks a fault occurring while the previous transition settles |
+| 22 | `fault-visual-stop298` | actual fault while temporarily suspended cannot revive revoked presentation on the next frame |
+| 22 | `fine-meal-persistence-v152` | V150 to V152 is neutral for policies, spoilage, memories, tasks and PRNG |
+| 22 | `fine-meal-persistence-v152` | declared V150 rejects a future meal in piles, stockpile filters, policies and spoilage |
+| 22 | `fine-meal-persistence-v152` | declared V150 rejects future memories, illness, active bills and packed bills |
+| 23 | `fixed-tree-world-admission` | actual mid-frame application defers a new named model before drawing, then resumes only the latest World and OR(reset) |
+| 23 | `fixed-tree-world-admission` | real Core P/G/P keeps the fixed material created for the first Pastel frame and never rebakes its cached Gouache bank |
+| 23 | `fixed-tree-world-admission` | closing during the actual admission job drains its pending prepare before any producer or renderer teardown |
+| 23 | `firefoam-manual-v469` | task and command guards reject hidden, inherited, accessor, symbol, undefined and future fields without invoking getters |
+| 23 | `firefoam-ui-v469` | installed current controls are pure and historical/future or removed devices hide |
+| 23 | `firefoam-ui-v469` | manual options are absent from older or future worlds and unrelated cells |
+| 23 | `firefoam-ui-v469` | research projection and construction visibility require the prospective completed research |
+| 23 | `flatscreen-413` | a patient watches a powered set ahead of the bed without giving up the bed |
+| 23 | `flashstorm-save-v184` | a valid version 172 save migrates neutrally and a forged same-tick bridge delta is rejected atomically |
+| 23 | `flooring` | historical floor recipes keep independent material/work/skill requirements and real research gates |
+| 23 | `flashstorm-demo-v184` | V184 prepared public scene resolves a real introductory Misc ticket only after resume |
+| 23 | `flashstorm-demo-v184` | V184 prepared scene serves a physical lightning attempt and resumes the same world |
+
+Un défaut de produit explique six échecs du feu. La lecture d’un export par alias constant pendant le chargement circulaire capturait une fonction de toiture avant son initialisation. La correction utilise la liaison vivante du module et conserve les mêmes appels lors du calcul de lumière. Cinq des six cas passent dès la première reprise. Le sixième atteint ensuite sa fixture de secours nocturne, dont le budget de trajet n’était pas calé sur l’heure annoncée.
+
+Les témoins des schémas 47, 86, 150 et 172 proviennent de `31504b8a`, `65fa08c9`, `5b7a94ce` et `1411a1db`. Les reprises des soins, des repas raffinés, des diffuseurs et des recettes de sols passent. Les contrôles d’état physique et de migration de la foudre passent sur le vrai schéma 172. Le scénario historique de l’orage sec exige une reprise à part, avec validation intégrale du témoin public. L’admission du même groupe d’arbres demande encore deux préparations au lieu d’une. Ce dernier diagnostic relève du rendu et son assertion reste intacte.
