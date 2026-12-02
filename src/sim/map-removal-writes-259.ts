@@ -14,7 +14,19 @@ export function sealRemovalOriginal259(value:object,areas:readonly MapRemovalWri
  for(const w of [...areas,...beds])if(w.value&&typeof w.value==='object')todo.push(w.value);
  while(todo.length){const owner=todo.pop()!;if(seen.has(owner))continue;seen.add(owner);const keys=Reflect.ownKeys(owner),descriptors=keys.map(k=>{const d=Object.getOwnPropertyDescriptor(owner,k)!;if(!Object.hasOwn(d,'value'))throw Error('Actual removal source must be data-only');return d;});links.push({owner,keys,descriptors});for(const d of descriptors)if(d.value&&typeof d.value==='object')todo.push(d.value);}
  return phase=>{const writes=phase===0?[]:phase===1?areas:[...areas,...beds],byObject=new Map<object,Map<string,MapRemovalWrite259>>();for(const w of writes){let fields=byObject.get(w.object);if(!fields){fields=new Map();byObject.set(w.object,fields);}fields.set(w.key,w);}
-  return links.every(({owner,keys,descriptors})=>{const fields=byObject.get(owner),expected=keys.filter(k=>!(typeof k==='string'&&fields?.get(k)?.present===false));for(const [key,w] of fields??[])if(w.present&&!expected.includes(key))expected.push(key);const actual=Reflect.ownKeys(owner);if(actual.length!==expected.length||actual.some((k,i)=>k!==expected[i]))return false;
-   return expected.every(k=>{const d=Object.getOwnPropertyDescriptor(owner,k)!,w=typeof k==='string'?fields?.get(k):undefined;if(w)return Object.hasOwn(d,'value')&&d.enumerable===true&&Object.is(d.value,w.value);const before=descriptors[keys.indexOf(k)]!;return Object.hasOwn(d,'value')&&d.enumerable===before.enumerable&&d.writable===before.writable&&d.configurable===before.configurable&&Object.is(d.value,before.value);});});
+  return links.every(({owner,keys,descriptors})=>{const fields=byObject.get(owner);
+   if(!fields){
+    // Both directories were captured in Reflect.ownKeys order. After the
+    // exact key-order check the ordinal already identifies each descriptor,
+    // including every element of long zone arrays.
+    const actual=Reflect.ownKeys(owner);
+    if(actual.length!==keys.length||actual.some((key,i)=>key!==keys[i]))return false;
+    return keys.every((key,i)=>sameRemovalDescriptor(Object.getOwnPropertyDescriptor(owner,key)!,descriptors[i]!));
+   }
+   const expected=keys.filter(k=>!(typeof k==='string'&&fields.get(k)?.present===false));for(const [key,w] of fields)if(w.present&&!expected.includes(key))expected.push(key);const actual=Reflect.ownKeys(owner);if(actual.length!==expected.length||actual.some((k,i)=>k!==expected[i]))return false;
+   return expected.every(k=>{const d=Object.getOwnPropertyDescriptor(owner,k)!,w=typeof k==='string'?fields.get(k):undefined;if(w)return Object.hasOwn(d,'value')&&d.enumerable===true&&Object.is(d.value,w.value);return sameRemovalDescriptor(d,descriptors[keys.indexOf(k)]!);});});
  };
+}
+function sameRemovalDescriptor(actual:PropertyDescriptor,before:PropertyDescriptor):boolean {
+ return Object.hasOwn(actual,'value')&&actual.enumerable===before.enumerable&&actual.writable===before.writable&&actual.configurable===before.configurable&&Object.is(actual.value,before.value);
 }
