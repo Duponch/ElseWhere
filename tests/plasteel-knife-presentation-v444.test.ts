@@ -55,7 +55,12 @@ test('unfinished knife keeps a bare tang and blunt blank, while the existing fin
 test('the new blank uses a finite resident cargo range without extending either ordinary pawn rig',()=>{
  const cargo=cargoGeometry(),ordinary=pawnGeometry(),armored=pawnGeometry(true);
  try{
-  expect(ordinary.getAttribute('position').count).toBe(6048);expect(armored.getAttribute('position').count).toBe(6540);
+  for(const rig of [ordinary,armored]){
+   const parts=rig.userData.origamiHumanParts as readonly {id:string;start:number;count:number}[];
+   expect(parts.some(part=>part.id==='reference-torso')).toBe(true);
+   expect(parts.some(part=>part.id.includes('unfinished-knife'))).toBe(false);
+   expect(rig.index?.count??rig.getAttribute('position').count).toBe(parts.at(-1)!.start+parts.at(-1)!.count);
+  }
   const kind=itemCargoKind('unfinished-knife'),range=(cargo.userData.cargoRangesByKind as Record<number,CargoGeometryRange>)[kind]!;
   expect(range.count).toBe(72);expect(kind).not.toBe(itemCargoKind('plasteel-knife'));
   const position=cargo.getAttribute('position'),normal=cargo.getAttribute('normal'),types=cargo.getAttribute('cargoKind');

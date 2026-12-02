@@ -17,6 +17,7 @@ vi.mock('../src/render/origami/reference-resident-paint-library',async original=
 import {GraphicsStyleContext,withGraphicsStyle} from '../src/render/graphics-style';
 import {DEFAULT_GRAPHICS_STYLE_PREFERENCES} from '../src/ui3d/native-preferences';
 import {CropLayer} from '../src/render/CropLayer';
+import {RESIDENT_CROP_KINDS} from '../src/render/flora-presentation';
 import {TimberCladdingLayer,timberCladdingParts} from '../src/render/TimberCladdingLayer';
 import {RoofLayer} from '../src/render/RoofLayer';
 import {createStylizedSurfaceTexture} from '../src/render/stylized-surfaces';
@@ -37,7 +38,8 @@ test('actual crop growth/tint and writer transitions retain canonical IDs; leafl
  const h=crop(),world=field(),o=owner(h.layer),index=new SceneResourceIndex();
  try{
   h.layer.update(world,true);const b=batches(h.layer).find(b=>b.kind==='rice')!,geometry=b.mesh.geometry,a=geometry.getAttribute('preparedSurfaceVariant') as THREE.InstancedBufferAttribute,material=b.mesh.material,ids=Array.from(a.array),version=a.version,calls=o.calls,registered=o.registrations;
-  expect(o.variants).toHaveLength(12);expect([...o.contributions.get(b)!]).toHaveLength(1);
+  expect(o.variants.map(variant=>variant.model.key)).toEqual(RESIDENT_CROP_KINDS.flatMap(kind=>[`resident-crop:${kind}`,`resident-crop:${kind}`]));
+  expect([...o.contributions.get(b)!]).toHaveLength(1);
   world.resources[0]!.growth=.9;expect(infectCrop(world,world.resources[1]!,433)).toBe(true);h.layer.update(world,false);
   expect(a.version).toBe(version);expect(Array.from(a.array)).toEqual(ids);expect(o.calls).toBe(calls);expect(o.registrations).toBe(registered);
   // Unprepared immutable reader, then actual resident-column publication.
@@ -55,7 +57,7 @@ test('real crop capacity growth preserves sparse variant IDs and stays within ei
  try{
   h.layer.update(world,false);const b=batches(h.layer).find(b=>b.kind==='rice')!,first=b.mesh.geometry.getAttribute('preparedSurfaceVariant').getX(0);world.resources[0]!.plantLife={since:world.tick,age:0,darkTicks:0,nextCheck:1,leaflessAt:world.tick};h.layer.update(world,false);const leaf=b.mesh.geometry.getAttribute('preparedSurfaceVariant').getX(0);expect(leaf).not.toBe(first);
   for(let i=3;i<140;i++)world.resources.push({id:world.nextId++,kind:'rice',x:2+i%12,z:2+Math.floor(i/12),amount:8,growth:.3,growthTick:world.tick});h.layer.update(world,false,true);
-  const a=b.mesh.geometry.getAttribute('preparedSurfaceVariant');expect(a.count).toBeGreaterThanOrEqual(140);expect(a.getX(0)).toBe(leaf);expect(a.getX(139)).toBe(first);expect(o.variants).toHaveLength(12);
+  const a=b.mesh.geometry.getAttribute('preparedSurfaceVariant');expect(a.count).toBeGreaterThanOrEqual(140);expect(a.getX(0)).toBe(leaf);expect(a.getX(139)).toBe(first);expect(o.variants).toHaveLength(RESIDENT_CROP_KINDS.length*2);
   const buffers=new Set<unknown>();for(const attribute of Object.values(b.mesh.geometry.attributes))buffers.add(attribute instanceof THREE.InterleavedBufferAttribute?attribute.data:attribute);buffers.add(b.mesh.instanceMatrix);buffers.add(b.mesh.instanceColor);expect(buffers.size).toBeLessThanOrEqual(8);
  }finally{h.dispose();}
 });
