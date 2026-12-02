@@ -1,5 +1,47 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf13`
+
+Départ `263e49cd`. Le calendrier de simulation, les bancs Worker et WASM et la comparaison avec RimWorld sont consignés dans [l’étude du tic par tic](etude-tic-par-tic-20261202.md). Le prototype est isolé sur `codex-tick-study`. Les données brutes de cette session sont sous `tmp/perf-20261202/perf13/`.
+
+### Pertes de périphérique WebGPU
+
+Les journaux de perf12 signalent `DXGI_ERROR_DEVICE_HUNG` (`0x887A0006`) à la lecture de la raison du retrait D3D12, puis `DXGI_ERROR_DEVICE_REMOVED` (`0x887A0005`) lors d’une allocation. La reprise utilise le client normal, Chrome 158.0.8127.89, AMD RX 5700 XT (pilote 32.0.21045.29003), 1 440 × 1 000, une instance Chrome et une carte ouverte à la fois, cadence de rafraîchissement par défaut. Les fenêtres des Forges à ×6 suivent l’ordre A/B sur 12 s puis B/A sur 36 s. A observe `GPUDevice.lost`, B compte aussi les créations et destructions de ressources. Les quatre fenêtres arrivent à leur terme sans perte. Les deux fenêtres de 36 s progressent chacune d’environ 980 tics locaux.
+
+| Relevé en jeu, sur les fenêtres de 36 s | Mesure |
+|---|---:|
+| Mémoire dédiée du processus GPU Chrome, A puis B | 892–977 / 938–979 Mio |
+| Mémoire partagée du même processus, A puis B | 72–86 / 78–85 Mio |
+| Tampons WebGPU, B, début → fin | 306,3 → 311,3 Mio |
+| Textures hors ombres, B, début → fin | 244,9 → 246,7 Mio |
+| Textures d’ombres, B | 64,0 Mio |
+| Bundles créés depuis le chargement, B, début → fin | 841 → 1 295 |
+
+Les tailles WebGPU proviennent des descripteurs des objets créés moins les destructions explicites. Le pilote peut recycler ces ressources, et le comptage inclut les périphériques de l’interface et de la scène. Les bundles n’exposent pas de taille GPU. Leurs créations augmentent pendant la fenêtre alors que le compteur Windows oscille. La perte historique reste inexpliquée. Cette série ne permet ni d’isoler une fuite ni d’attribuer l’incident au seul banc, et aucun correctif de rendu n’a été retenu. Données `gpu-loss.jsonl`, `gpu-process-memory.jsonl` et `gpu-summary.json`.
+
+### Reprise des publications calmes
+
+La phase physique et la publication du `World` ont encore deux chemins d’adoption. `deliverCorePhase297` applique la projection physique et émet ses sons. `deliverSnapshot` actualise le `World` validé, utilisé aussi par la sélection et les panneaux. Le codec résident sait déjà transporter les lignes d’acteurs et de ressources par identifiant. Les tâches sont encore un champ auxiliaire repris comme un bloc après comparaison de la valeur. Le calcul de l’aspect des plantes doit combiner le journal des écritures avec les échéances qui peuvent changer une plante intacte. Les compteurs de vie demeurent une colonne distincte de l’apparence.
+
+La migration doit faire avancer ces révisions dans la transaction d’adoption qui possède le `World`, puis adresser les lecteurs du rendu et de l’interface avec les mêmes changements. Les deux chemins doivent partager un ordre d’admission et un réancrage par Full quand une révision manque. Une phase physique plus riche qui laisse les panneaux sur le dernier `World` n’autorise pas d’allongement de cadence. Le chemin actuel ne contient pas encore ce raccordement et la cadence de cette branche reste celle de `263e49cd`.
+
+### Yes à ×1, images lentes sur 30 secondes
+
+Trois fenêtres de 30 s après cinq secondes de chauffe, dans la même instance Chrome, trois chargements de la même sauvegarde et même pose de caméra. Mode normal, WebGPU, 1 440 × 1 000, son et musique coupés, limite logicielle de cadence désactivée. Le banc associe à chaque intervalle RAF le travail exécuté depuis le rappel précédent. Les mesures suivantes utilisent une seule version du client.
+
+| Mesure | Fenêtre 1 | Fenêtre 2 | Fenêtre 3 |
+|---|---:|---:|---:|
+| Images/s | 221,1 | 181,9 | 201,3 |
+| p95 / p99 RAF, ms | 7,9 / 21,4 | 10,2 / 26,2 | 9,3 / 25,7 |
+| p95 hors adoption d’un Full, ms | 7,2 | 9,1 | 8,5 |
+| Intervalles de plus de 50 ms | 8 | 13 | 9 |
+| `renderScene` / callback RAF, moyennes en ms | 2,84 / 3,78 | 3,43 / 4,59 | 3,07 / 4,12 |
+| `renderScene` parmi les 5 % d’intervalles les plus longs, ms | 4,23 | 5,98 | 5,22 |
+| Adoption / application parmi ces mêmes intervalles, moyennes en ms | 2,99 / 1,29 | 3,71 / 1,87 | 3,25 / 1,48 |
+| Part de ces intervalles avec Full | 23,7 % | 22,8 % | 18,8 % |
+
+Le rendu occupe environ 75 % du callback moyen. Les Fulls coûtent davantage au voisinage des rappels lents et leur suppression seule laisserait le p95 observé hors Full au-dessus de 5 ms. Le banc mesure le travail attribué sur le fil principal et le délai entre rappels. Attribuer le délai restant exige une trace du planificateur et du GPU. Données `yes30-*.json` et `summary-yes30.json`.
+
 ## Schéma 446 · `codex-perf12`
 
 Départ `ed24ec89`. Sauvegarde Yes importée à zéro tick, sans planète. Les Forges utilisent le témoin public de 80 colons sur 250 × 250. Mesures dans une instance Chrome WebGPU en mode normal à 1 440 × 1 000, son et musique coupés. La première trace dure 36 s par carte et inclut le coût du profileur. Les fichiers bruts sont sous `tmp/perf-20261202/perf12/`.
