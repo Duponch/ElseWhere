@@ -6,7 +6,7 @@ Les six premiers groupes ont terminé 168 fichiers et exécuté 1 262 tests, don
 
 Les 19 cas ont repassé leurs contrôles ciblés. Ils relèvent des fixtures et des oracles. Les gardes du produit continuent à valider le schéma historique avant chaque migration et à refuser des objets ou des champs hors de leur domaine.
 
-Le septième groupe relève 14 échecs de cas et un délai de préparation dépassé qui empêche cinq cas de s’exécuter. Le huitième relève 12 échecs et le neuvième en relève huit. Les neuf groupes représentent 252 fichiers et 1 976 cas. Des 53 cas initialement en échec, 52 sont vérifiés en reprise ciblée. Le trait Douillet, relevé pendant le rejeu hors groupes, passe aussi. Le deuil et Les Aulnes passent leurs 19 contrôles, dont les cinq bloqués à la préparation. Il reste à rejouer la double migration des Forges.
+Le septième groupe relève 14 échecs de cas et un délai de préparation dépassé qui empêche cinq cas de s’exécuter. Le huitième relève 12 échecs et le neuvième en relève huit. Les neuf groupes représentent 252 fichiers et 1 976 cas. Les 53 cas initialement en échec sont tous vérifiés en reprise ciblée. Le trait Douillet, relevé pendant le rejeu hors groupes, passe aussi. Le deuil et Les Aulnes passent leurs 19 contrôles, dont les cinq bloqués à la préparation.
 
 ## Fixtures et catalogues historiques de vêtements
 
@@ -123,7 +123,7 @@ La scène V181 est épinglée à son empreinte publiée. Le test compare la sauv
 - `bereavement-demo-v181` · V181 public scene preserves its prepared provenance, ownership and a living patient until the real medical tick
 - `bereavement-demo-v181` · V181 one real world step causes blood-loss death, directed thoughts, body identity and exact resumed continuation
 
-La double migration 264 des Forges a pris 672 s. Le délai de cette comparaison couvre désormais 780 s. Les deux autres colonies ont terminé en 322 s et 429 s. Chaque étape, les propriétaires et le résultat sérialisé restent vérifiés.
+La double migration 264 des Forges a pris 672 s au premier passage. Le délai de cette comparaison couvre désormais 780 s. Le rejeu passe en 611 s. Les deux autres colonies ont terminé en 322 s et 429 s dès le premier passage. Chaque étape, les propriétaires et le résultat sérialisé restent vérifiés.
 
 - `brewing-migration-v441` · Les Forges: strict264 → current changes only the campaign number, all owners included
 - `animal-training-save-v459` · future283 cannot enter a RAW world or either fresh public reader

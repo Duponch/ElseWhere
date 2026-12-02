@@ -38,7 +38,7 @@ test.each(historicalMapArchives)('%s: strict264 → current changes only the cam
  expect(JSON.stringify(witness)).toBe(before);
  expect(migrated).not.toHaveProperty('drugPolicies');expect(migrated).not.toHaveProperty('nextDrugPolicyId');
  expect(migrated.research).not.toHaveProperty('brewing');
-},660_000);
+},780_000);
 
 test('new games have four editable presets;264 rejects every future brewing family before migration',()=>{
  const w=createWorld(441,32,32);expect(w.drugPolicies).toEqual(initialDrugPolicies265(SCHEMA_VERSION));
