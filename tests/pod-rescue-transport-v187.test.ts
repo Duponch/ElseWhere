@@ -1,16 +1,15 @@
 import { expect,test } from 'vitest';
-import { withoutMiningSkill, withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import { PresentationChanges } from '../src/bridge/presentation-changes.ts';
 import { applyCommand,stepWorld } from '../src/sim/engine.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { resolveSelectedPodRescue } from '../src/sim/pod-rescue.ts';
 import { createMedicalRecord } from '../src/sim/injury-state.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import type { World } from '../src/sim/types.ts';
-import { SCHEMA_VERSION } from '../src/sim/types.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
-import { withoutPredatorFoodPolicies,withoutPredatorApparelPolicies } from './scenarios/legacy-save.ts';
+import { numberOnlyWorld, readHistoricalSave } from './scenarios/old-schema.ts';
 
 function valid(w:World):void {expect(validateWorld(w),JSON.stringify({tick:w.tick,errors:validateWorld(w)})).toEqual([]);}
 function until(w:World,done:()=>boolean,max=800):void {
@@ -42,12 +41,9 @@ function departure() {
 }
 
 test('schema 174 is validated before a neutral migration; pod world and pawn fields cannot be smuggled into it',()=>{
-  const old=withoutTelevisionRecreation(withoutMiningSkill(withoutPredatorApparelPolicies(withoutPredatorFoodPolicies(medicalCamp()))));old.schemaVersion=(withoutTelevisionRecreation(old),174) as World['schemaVersion'];const before=structuredClone(old);
-  const migrated=deserializeWorld(JSON.stringify(old));
-  const expected=withMigratedTelevisionRecreation({...before,schemaVersion:SCHEMA_VERSION});
-  // The unchanged 217 migration recognizes the historical meals-only profile.
-  expected.foodPolicies.find(policy=>policy.id===2)!.allowed.push('nutrient-paste-meal');
-  expect(migrated).toEqual(expected);expect(old).toEqual(before);
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema174.json.gz',import.meta.url));
+  const old=JSON.parse(raw) as World,before=structuredClone(old),migrated=deserializeWorld(raw);
+  expect(migrated).toEqual(numberOnlyWorld(old as unknown as Record<string,unknown>));expect(old).toEqual(before);
   expect(migrated.podRescues).toBeUndefined();expect(migrated.pawns.every(p=>p.podRescue===undefined)).toBe(true);
   const pending=staged().w.podRescues!;
   for(const change of [
@@ -103,7 +99,7 @@ test('cheap snapshot decoding rejects incoherent pod deltas atomically and retai
     c=>{c.pawns.find(p=>p.podRescue)!.draft={lastActiveTick:c.tick,target:null,queue:[]};},
   ];
   for(const mutate of mutations){const invalid=structuredClone(delta);mutate(invalid.world as World);expect(dec.adopt(invalid).status).toBe('resync');expect(initial.world).toEqual(frozen);}
-  const adopted=dec.adopt(delta);expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(w);
+  const adopted=dec.adopt(delta);expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
   expect(initial.world).toEqual(frozen);
   const archived=departure().w,archiveEnc=new SnapshotEncoder(),archiveDec=new SnapshotDecoder();
   expect(archiveDec.adopt(structuredClone(archiveEnc.encode(archived,0,6))).status).toBe('applied');
