@@ -21,12 +21,13 @@ export interface PreparedStrokeDescriptor {
 interface Entry {
  readonly table:FaceStrokeData;readonly descriptor:PreparedStrokeDescriptor;
  owner:AffineStrokeOwner|undefined;mode:'prepared'|'source';full:boolean;
- readonly dirty:Set<number>;revision:number;stageBytes:number;refused?:string;
+ readonly dirty:Set<number>;retired:boolean;revision:number;stageBytes:number;refused?:string;
 }
 const consumers=new WeakMap<FaceStrokeData,Set<PreparedFaceStrokes>>();
 /** Producer lifecycle/mutation notifications. They retain no models globally:
  * the key is weak, and each context unregisters its borrowed table explicitly. */
 export function refreshPreparedFaceStrokes(table:FaceStrokeData,faces?:readonly number[]):void{for(const manager of consumers.get(table)??[])manager.refresh(table,faces);}
+export function retirePreparedStrokeFaces(table:FaceStrokeData,faces:readonly number[]):void{for(const manager of consumers.get(table)??[])manager.retireFaces(table,faces);}
 export function releasePreparedFaceStrokes(table:FaceStrokeData,geometries:Iterable<THREE.BufferGeometry>):void{const actual=[...new Set(geometries)];for(const manager of [...(consumers.get(table)??[])])manager.release(table,actual);}
 export interface PreparedStrokeCanonical extends FaceStrokeData {preparedStrokeDescriptor?():PreparedStrokeDescriptor}
 const settings=(preferences:Readonly<GraphicsStylePreferences>):StrokeSettings=>normalizedStrokeSettings({width:preferences.edgeWidth,irregularity:preferences.strokeImperfection});
@@ -54,7 +55,7 @@ export class PreparedFaceStrokes {
   descriptor={...(table as PreparedStrokeCanonical).preparedStrokeDescriptor?.(),...descriptor};
   table.assertCurrent();let entry:Entry;const revision=descriptor.revision??(()=>String(table.buffer.id)),source=linearCanonicalStencil(table,{faceIds:descriptor.faceIds??(()=>Array.from({length:table.faceCount},(_,face)=>face)),revision,isLinear:descriptor.isLinear??(()=>true),interiorCircle:descriptor.interiorCircle});
   const headroom=this.limits.maxPreparedOwnedBytes-this.ownedBytes(),owner=headroom>=16?new AffineStrokeOwner(source,{maxBindingBytes:128*1024*1024,maxOwnedBytes:headroom,maxStageBytes:Math.min(32*1024*1024,this.limits.maxStageBytes)}):undefined;
-  entry={table,descriptor,owner,mode:'prepared',full:false,dirty:new Set(),revision:0,stageBytes:0};
+  entry={table,descriptor,owner,mode:'prepared',full:false,dirty:new Set(),retired:false,revision:0,stageBytes:0};
   let stage:AffineStage|undefined;
   try{if(!owner)throw new AffineAdmissionRefusal('No prepared storage reservation remains in this context');stage=owner.stageAll(settings(this.preferences()));if(this.stageQuota()+stage.stats.cpuBytes>this.limits.maxStageBytes)throw new AffineAdmissionRefusal('Prepared stroke settings-stage reservation exceeds context budget');stage.publish();stage.commit();entry.stageBytes=stage.stats.cpuBytes;}
   catch(error){if(!(error instanceof AffineAdmissionRefusal)){try{owner?.dispose();}catch(cleanup){throw new AggregateError([error,cleanup],'Initial prepared stroke admission cleanup failed');}throw error;}entry.mode='source';entry.refused=error.message;stage?.dispose();stage=undefined;owner?.dispose();entry.owner=undefined;}
@@ -67,6 +68,16 @@ export class PreparedFaceStrokes {
   this.assertCurrent();const entry=this.entries.get(table);if(!entry)return;
   if(faces!==undefined&&!faces.length)return;
   entry.revision++;if(faces===undefined){entry.full=true;entry.dirty.clear();}else if(!entry.full)for(const face of faces){if(!Number.isSafeInteger(face)||face<0)throw Error('Actual finite dirty face IDs required');entry.dirty.add(face);}
+  this.pending=true;this.serial++;this.registry.invalidate();
+ }
+ /** A released region has no remaining draw addresses, and releases never
+  * relocate a surviving header or edge. Keep its writes out of this stage. */
+ retireFaces(table:FaceStrokeData,faces:readonly number[]):void{
+  this.assertCurrent();const entry=this.entries.get(table);if(!entry||!faces.length)return;
+  // Shrinking a Source table may make a previously refused admission fit.
+  if(entry.mode==='source'){this.refresh(table);return;}
+  for(const face of faces)entry.dirty.delete(face);
+  entry.retired=true;entry.revision++;
   this.pending=true;this.serial++;this.registry.invalidate();
  }
  private ownedBytes():number{let bytes=0;for(const entry of this.entries.values())bytes+=(entry.owner?.cpuBytes??0);for(const entry of this.pendingRelease)bytes+=(entry.owner?.cpuBytes??0);return bytes;}
@@ -86,7 +97,7 @@ export class PreparedFaceStrokes {
     // Source settings uniforms already update normally; there is no hidden
     // kernel retry on every texture/settings switch.
     if(entry.mode==='source'&&!entry.full&&!entry.dirty.size)continue;
-    if(!settingsChanged&&!entry.full&&!entry.dirty.size)continue;
+    if(!settingsChanged&&!entry.full&&!entry.dirty.size&&!entry.retired)continue;
     const row:{entry:Entry;stage?:AffineStage;before:Entry['mode'];next:Entry['mode'];refused?:string;revision:number}={entry,before:entry.mode,next:'prepared',revision:entry.revision};rows.push(row);
     try{
      // This limit includes every other live/retired prepared allocation.
@@ -102,7 +113,7 @@ export class PreparedFaceStrokes {
   this.staged=true;
   const assertStage=()=>{this.assertCurrent();assertCurrent();if(disposed||committed||this.serial!==serial||rows.some(row=>row.entry.revision!==row.revision))throw Error('Prepared stroke stage superseded by an actual producer mutation');};
   const rollback=()=>{if(!published||committed)return;const errors:unknown[]=[];for(const row of [...rows].reverse()){try{row.stage?.rollback();}catch(error){errors.push(error);}if(row.entry.mode!==row.before){row.entry.mode=row.before;try{row.entry.descriptor.onRepresentationChange?.();}catch(error){errors.push(error);}}}this.publishedSettings=oldSettings;published=false;if(errors.length)throw new AggregateError(errors,'Global affine rollback failed');};
-  return{publish:()=>{assertStage();if(published)throw Error('Prepared strokes already published');published=true;try{for(const row of rows){row.stage?.publish();const changed=row.entry.mode!==row.next;row.entry.mode=row.next;if(changed||row.next==='source')row.entry.descriptor.onRepresentationChange?.();}this.publishedSettings=targetKey;}catch(error){try{rollback();}catch(cleanup){throw new AggregateError([error,cleanup],'Global affine publication rollback failed');}throw error;}},commit:()=>{assertStage();if(!published)throw Error('Cannot commit unpublished prepared strokes');for(const row of rows)row.stage?.commit();committed=true;for(const row of rows){row.entry.full=false;row.entry.dirty.clear();row.entry.refused=row.refused;if(row.next==='source')row.entry.stageBytes=0;else if(row.stage?.stats.kind==='full')row.entry.stageBytes=row.stage.stats.cpuBytes;}this.pending=false;},rollback,dispose:()=>{if(disposed)return;const errors:unknown[]=[];try{rollback();}catch(error){errors.push(error);}for(const row of rows)try{row.stage?.dispose();}catch(error){errors.push(error);}if(errors.length)throw new AggregateError(errors,'Global affine stage settlement failed');disposed=true;this.staged=false;}};
+  return{publish:()=>{assertStage();if(published)throw Error('Prepared strokes already published');published=true;try{for(const row of rows){row.stage?.publish();const changed=row.entry.mode!==row.next;row.entry.mode=row.next;if(changed||row.next==='source')row.entry.descriptor.onRepresentationChange?.();}this.publishedSettings=targetKey;}catch(error){try{rollback();}catch(cleanup){throw new AggregateError([error,cleanup],'Global affine publication rollback failed');}throw error;}},commit:()=>{assertStage();if(!published)throw Error('Cannot commit unpublished prepared strokes');for(const row of rows)row.stage?.commit();committed=true;for(const row of rows){row.entry.full=false;row.entry.dirty.clear();row.entry.retired=false;row.entry.refused=row.refused;if(row.next==='source')row.entry.stageBytes=0;else if(row.stage?.stats.kind==='full')row.entry.stageBytes=row.stage.stats.cpuBytes;}this.pending=false;},rollback,dispose:()=>{if(disposed)return;const errors:unknown[]=[];try{rollback();}catch(error){errors.push(error);}for(const row of rows)try{row.stage?.dispose();}catch(error){errors.push(error);}if(errors.length)throw new AggregateError(errors,'Global affine stage settlement failed');disposed=true;this.staged=false;}};
  }
  attachGpuRetirement(table:FaceStrokeData,geometries:Iterable<THREE.BufferGeometry>):void{this.assertCurrent();this.entries.get(table)?.owner?.attachGpuRetirement(geometries);}
  /** Terminal producer ownership only. Attach to actual initialized geometry

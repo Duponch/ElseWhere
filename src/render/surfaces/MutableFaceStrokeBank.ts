@@ -9,7 +9,7 @@
 import * as THREE from 'three/webgpu';
 import {storage} from 'three/tsl';
 import type {FaceStrokeData} from './FaceStrokeTable';
-import {refreshPreparedFaceStrokes,releasePreparedFaceStrokes,type PreparedStrokeDescriptor} from './PreparedFaceStrokes';
+import {refreshPreparedFaceStrokes,releasePreparedFaceStrokes,retirePreparedStrokeFaces,type PreparedStrokeDescriptor} from './PreparedFaceStrokes';
 
 export interface FaceStrokeBankRegion {readonly faceOffset:number;readonly rowStart:number;readonly rows:number;release():void}
 type Free={first:number;count:number};
@@ -37,7 +37,7 @@ export class MutableFaceStrokeBank implements FaceStrokeData {
   this.data.set(table.values,first*4);for(let face=0;face<table.faceCount;face++)this.data[first*4+face*8]=table.values[face*8]!+first;
   const preparedFaces=Object.freeze(Array.from({length:table.faceCount},(_,face)=>first/2+face));this.preparedRegions.set(first,preparedFaces);this.preparedRevision++;refreshPreparedFaceStrokes(this,preparedFaces);
   const edgeCount=table.edgeCount;this.attribute.addUpdateRange(first*4,rows*4);this.attribute.needsUpdate=true;this.edges+=edgeCount;this.maximumEdges=Math.max(this.maximumEdges,table.maxEdgesPerFace);this.regions++;let released=false;
-  return{faceOffset:first/2,rowStart:first,rows,release:()=>{if(released)return;released=true;if(this.closed)return;this.preparedRegions.delete(first);this.preparedRevision++;refreshPreparedFaceStrokes(this);this.edges-=edgeCount;this.regions--;this.free.push({first,count:rows});this.mergeFree();}};
+  return{faceOffset:first/2,rowStart:first,rows,release:()=>{if(released)return;released=true;if(this.closed)return;this.preparedRegions.delete(first);this.preparedRevision++;retirePreparedStrokeFaces(this,preparedFaces);this.edges-=edgeCount;this.regions--;this.free.push({first,count:rows});this.mergeFree();}};
  }
  snapshot(){return{regions:this.regions,capacityRows:this.capacityPeak,cpuBytes:this.cpuBytes,allocatedGpuUpperBoundBytes:this.allocatedGpuUpperBoundBytes,gpuLifetime:this.gpuLifetime};}
  dispose():void{if(this.closed)return;releasePreparedFaceStrokes(this,[]);this.closed=true;this.free=[];this.preparedRegions.clear();this.preparedPublisher=undefined;this.node.dispose();}

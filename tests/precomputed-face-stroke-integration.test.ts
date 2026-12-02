@@ -34,7 +34,17 @@ test('real sparse mutable natural regions use actual headers and queued publicat
  try{
   expect(second.faceOffset).toBeGreaterThan(tables[0]!.faceCount);expect(owner.snapshot().counters.dirtyPreparations).toBe(0);const initial=owner.buffer;settlePreparedStrokes(context);expect(owner.buffer).not.toBe(initial);expect(context.preparedStrokes.ownedStorage435()).toEqual([owner.buffer]);const data=owner.buffer.array as Float32Array,canonical=bank.values;
   for(const[offset,count]of [[first.faceOffset,tables[0]!.faceCount],[second.faceOffset,tables[1]!.faceCount]])for(let face=0;face<count!;face++)expect(words(data.subarray((offset!+face)*8,(offset!+face)*8+8))).toEqual(words(canonical.subarray((offset!+face)*8,(offset!+face)*8+8)));
-  expect(owner.snapshot().counters.preparedFaces).toBe(tables[0]!.faceCount+tables[1]!.faceCount);const pending=context.preparedStrokes.stage({preferences:{...context.preferences,edgeWidth:2}},()=>{}),third=bank.publish(tables[1]!);expect(()=>pending.publish()).toThrow(/superseded/);pending.dispose();third.release();settlePreparedStrokes(context);first.release();second.release();bank.dispose();expect(context.preparedStrokes.snapshot().entries).toBe(0);expect(context.preparedStrokes.ownedStorage435()).toEqual([]);expect(()=>owner.assertCurrent()).toThrow(/retired/);
+  const faces=tables[0]!.faceCount+tables[1]!.faceCount;
+  expect(owner.snapshot().counters.preparedFaces).toBe(faces);
+  const pending=context.preparedStrokes.stage({preferences:{...context.preferences,edgeWidth:2}},()=>{}),third=bank.publish(tables[1]!);
+  expect(()=>pending.publish()).toThrow(/superseded/);pending.dispose();third.release();settlePreparedStrokes(context);
+  expect(owner.snapshot().counters.preparedFaces).toBe(faces);
+  const survivor=(owner.buffer.array as Float32Array).slice(second.rowStart*4,(second.rowStart+second.rows)*4);
+  first.release();const replacement=bank.publish(tables[0]!);settlePreparedStrokes(context);
+  expect(replacement.rowStart).toBe(first.rowStart);
+  expect(owner.snapshot().counters.preparedFaces).toBe(faces+tables[0]!.faceCount);
+  expect(words((owner.buffer.array as Float32Array).slice(second.rowStart*4,(second.rowStart+second.rows)*4))).toEqual(words(survivor));
+  replacement.release();second.release();bank.dispose();expect(context.preparedStrokes.snapshot().entries).toBe(0);expect(context.preparedStrokes.ownedStorage435()).toEqual([]);expect(()=>owner.assertCurrent()).toThrow(/retired/);
  }finally{bank.dispose();tables.forEach(table=>table.dispose());sources.forEach(source=>source.dispose());context.dispose();}
 });
 
