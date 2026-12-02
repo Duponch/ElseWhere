@@ -9,6 +9,7 @@ import { ValidationIdentityContext } from '../src/sim/validation-identities.ts';
 import type { GrowingZone,Structure,World } from '../src/sim/types.ts';
 import { orbitalCamp } from './helpers/orbital-v281.ts';
 import { deconstructionCamp } from './scenarios/deconstruction.ts';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
 
 function hydroFixture(){
   const w=deconstructionCamp(0,24);w.stockpiles=[];w.growingZones=[];
@@ -101,7 +102,7 @@ test('standalone calls retain repeated getter reads and observe in-place identit
 test('a refused identity delta does not retain captured membership or damage an older accepted view',()=>{
   const {world:w,shipId}=orbitalCamp(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   const first=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(first.status).toBe('applied');if(first.status!=='applied')throw Error('checkpoint');
-  const held=structuredClone(first.world);w.tick++;
+  const held=structuredClone(first.world);setDeclaredSubsystemTick297(w,w.tick+1);
   const good=structuredClone(encoder.encode(w,0,6)),bad=structuredClone(good);
   bad.world.growingZones.push({id:shipId,cells:[33],plant:'rice',allowSow:true,allowCut:true});
   expect(decoder.adopt(bad).status).toBe('resync');expect(decoder.adopt(good).status).toBe('applied');expect(first.world).toEqual(held);

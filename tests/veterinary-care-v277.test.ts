@@ -20,6 +20,7 @@ import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serial
 import type { AnimalSpeciesId } from '../src/sim/animal-species.ts';
 import type { AnimalCareContext } from '../src/sim/animal-care.ts';
 import type { Pawn,World } from '../src/sim/types.ts';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
 
 function camp(species:AnimalSpeciesId='muffalo'){
   const fixture=herdCareCamp(species),w=fixture.world;
@@ -34,7 +35,7 @@ const medicineUnits=(w:World)=>w.piles.reduce((n,p)=>n+(p.kind==='medicine'?p.qu
 function advanceCare(w:World,p:Pawn,until:'pickup'|'approach'|'treat'|'done'='done'){
   const ctx=context(w,p);
   for(let i=0;i<180&&p.animalCare&&(until==='done'||p.animalCare.phase!==until);i++){
-    w.tick++;processAnimalCare(w,p,ctx,()=>1);
+    setDeclaredSubsystemTick297(w,w.tick+1);processAnimalCare(w,p,ctx,()=>1);
   }
 }
 
