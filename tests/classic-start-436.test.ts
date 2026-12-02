@@ -18,7 +18,7 @@ function drain<T>(iterator:Generator<unknown,T,void>):T {
 }
 
 for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
- const profile=CLASSIC_STARTS_436[id],roster=createStartingCandidateRoster(343017);
+ const profile=CLASSIC_STARTS_436[id],roster=createStartingCandidateRoster(343017,{scenario:id});
  test(`${id} conserve les huit dossiers et le vrai mode d’arrivée`,()=>{
   const selection=startingOriginalRequestFromRoster256(343017,roster,id);
   expect(selection.selected).toHaveLength(profile.count);
