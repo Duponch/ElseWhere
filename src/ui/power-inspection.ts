@@ -71,7 +71,7 @@ export function powerInspection(world: World, structure: Structure, compact=fals
   const group = connectedPowerGroups(world, topology).find(g => g.some(s => s.id === structure.id));
   const supply = group?.reduce((n, s) => n + Math.max(0, powerWatts(s, world)), 0) ?? 0;
   const used = group?.reduce((n, s) => n - Math.min(0, powerWatts(s, world)), 0) ?? 0;
-  const required = group?.reduce((n, s) => n + (s.power?.switchOn === false || s.breakdown || s.kind === 'sun-lamp' && !sunLampScheduled(world) ? 0 : powerDemand(s)), 0) ?? 0;
+  const required = group?.reduce((n, s) => n + (s.power?.switchOn === false || s.breakdown || s.kind === 'sun-lamp' && !sunLampScheduled(world) ? 0 : powerDemand(s,world)), 0) ?? 0;
   const batteries = group?.filter(s => s.battery) ?? [];
   const stored = batteries.reduce((n, s) => n + batteryWattDays(s.battery!), 0);
   let detail: string;
@@ -117,7 +117,7 @@ export function powerInspection(world: World, structure: Structure, compact=fals
   } else if (structure.kind === 'heater') {
     const temperature = temperatureAt(world, structure);
     const state = structure.breakdown ? 'En panne' : structure.power.switchOn === false ? 'Arrêt manuel' : !isPowerActive(structure) ? 'Sans alimentation' : structure.heater?.high ? 'Chauffage' : 'Veille';
-    detail = `Cible ${(structure.heater?.target ?? 21).toFixed(1)} °C · air ${temperature.toFixed(1)} °C · ${state} · demande ${watts(powerDemand(structure))} · chauffe l’air de la pièce fermée, sans refroidissement`;
+    detail = `Cible ${(structure.heater?.target ?? 21).toFixed(1)} °C · air ${temperature.toFixed(1)} °C · ${state} · demande ${watts(powerDemand(structure,world))} · chauffe l’air de la pièce fermée, sans refroidissement`;
   } else if (structure.kind === 'sun-lamp') {
     const scheduled = sunLampScheduled(world);
     const state = structure.breakdown ? 'En panne' : structure.power.switchOn === false ? 'Arrêt manuel' : !scheduled ? 'Repos des plantes (horaire)' : structure.power.parentId === null ? 'Non raccordée' : sunLampActive(world,structure) ? 'Allumée' : 'Alimentation en attente';
@@ -135,7 +135,7 @@ export function powerInspection(world: World, structure: Structure, compact=fals
     const state = structure.breakdown ? 'En panne' : off ? 'Arrêt manuel' : structure.kind === 'wood-generator'
       ? !structure.fuel?.ticks ? 'Sans combustible' : isPowerActive(structure) ? 'En marche' : 'Démarrage en attente'
       : structure.power.parentId === null ? 'Non raccordée' : isPowerActive(structure) ? 'Allumée' : 'Alimentation en attente';
-    detail = `${state} · ${structure.kind === 'wood-generator' ? `Production ${watts(Math.max(0, powerWatts(structure, world)))} · 22 bois/jour` : `Demande ${watts(powerDemand(structure))}`}`;
+    detail = `${state} · ${structure.kind === 'wood-generator' ? `Production ${watts(Math.max(0, powerWatts(structure, world)))} · 22 bois/jour` : `Demande ${watts(powerDemand(structure,world))}`}`;
     const parent = structure.power.parentId === null ? undefined : topology.sources.get(structure.power.parentId);
     if (parent) detail += ` · raccordée au réseau en ${parent.x}, ${parent.z}`;
   }

@@ -1,3 +1,4 @@
+import {ADVANCED_LIGHTS_LIMIT_430} from '../../sim/advanced-lights-430.ts';
 import {emptyGeographicLandscape256} from '../../sim/generation.ts';
 import {geographicLocalSite256} from '../../sim/site-geographic-256.ts';
 import {captureLocalMap,registeredMap,sharedCampaignData} from '../../sim/world-map-context.ts';
@@ -738,7 +739,7 @@ function importResearch(ctx:ImportContext):void {
    const record=projectProgress(w.research,project);
    if(complete){record.points=cost;record.completedAt=w.tick;}else record.points=Math.min(cost-1,scaled);
    done.add(project);changed=true;notes.countAfter('research');
-   notes.def('research',def,'exact',project+(complete?' (terminé)':' (en cours)'));
+   notes.def('research',def,project==='advanced-lights'?'adapted':'exact',project+(complete?' (terminé)':' (en cours)'),project==='advanced-lights'?ADVANCED_LIGHTS_LIMIT_430:undefined,1,project==='advanced-lights'?'model':undefined);
   }
  }
  for(const [project,{def}] of progress)if(!done.has(project))notes.def('research',def,'dropped',project,'Prérequis d’Elsewhere non terminés : progrès non repris.');

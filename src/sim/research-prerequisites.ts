@@ -31,7 +31,7 @@ const of=(visible:readonly ResearchParent[],hidden:readonly ResearchProject[]=[]
 
 /** Every project, from schema 340 on (see researchPrerequisitesAt). */
 export const RESEARCH_PREREQUISITES:Readonly<Record<ResearchProject,ResearchPrerequisites>>=Object.freeze({
-  electricity:none,'passive-cooler':none,
+  'advanced-lights':of(['electricity']),electricity:none,'passive-cooler':none,
   'complex-furniture':none,stonecutting:none,'complex-clothing':none,smithing:none,'drug-production':none,brewing:none,pemmican:none,
   cocoa:of(['tree-sowing']),'tree-sowing':none,'recurve-bow':none,devilstrand:none,'carpet-making':none,
   // Core PackagedSurvivalMeal: NutrientPaste (declared adaptation above).
@@ -104,7 +104,7 @@ export function researchParentProjects(project:ResearchProject,schemaVersion:num
 /** French labels of the parents, as the refusal and the research view name
  * them (the node titles of the research view use the same words). */
 export const RESEARCH_PARENT_LABELS:Readonly<Record<ResearchParent,string>>=Object.freeze({
-  electricity:'Électricité','passive-cooler':'Refroidisseur passif',
+  'advanced-lights':'Éclairage avancé',electricity:'Électricité','passive-cooler':'Refroidisseur passif',
   'complex-furniture':'Mobilier complexe',stonecutting:'Taille de pierre','complex-clothing':'Vêtements complexes',smithing:'Forge',
   cocoa:'Cacao','drug-production':'Production de drogues',brewing:'Brassage de bière',pemmican:'Pemmican','tree-sowing':'Semis d’arbres',
   'recurve-bow':'Arc recourbé',devilstrand:'Soie du diable','carpet-making':'Fabrication de tapis','packaged-survival-meals':'Repas de survie',
