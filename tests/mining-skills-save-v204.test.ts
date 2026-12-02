@@ -2,8 +2,9 @@ import { expect,test } from 'vitest';
 import { createWorld,deserializeWorld,serializeWorld,validateWorld,stepWorld,SCHEMA_VERSION } from '../src/sim/index.ts';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots.ts';
 import { TileSnapshotCache } from '../src/bridge/tile-snapshot-cache.ts';
+import { registeredMapPresentation } from '../src/sim/world-map-presentation.ts';
 import { miningSkill } from '../src/sim/mining-skills.ts';
-import { withoutMiningSkill, withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import { numberOnlyWorld, readHistoricalSave } from './scenarios/old-schema.ts';
 import { visitorTradeFixture } from './scenarios/visitors.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
@@ -12,13 +13,18 @@ import { createMedicalRecord } from '../src/sim/injury-state.ts';
 import { visitorAtEdge } from '../src/sim/visitor-navigation.ts';
 import type { Pawn,World } from '../src/sim/types.ts';
 
+function historicalMining(version:185|186,kind:'ordinary'|'visitor'|'pod'):World {
+  const file=version===185?'legacy-mining-schema185.json.gz':'legacy-mining-schema186.json.gz';
+  return JSON.parse(readHistoricalSave(new URL(`./fixtures/${file}`,import.meta.url)))[kind] as World;
+}
+
 test('185 is strictly validated before a neutral migration: damaged ore and captured stroke remain untouched',()=>{
-  const old=withoutTelevisionRecreation(withoutMiningSkill(createWorld(42,32,32)));
-  Object.assign(old,{schemaVersion:185});
-  old.tiles[0]={terrain:'rock',ore:'steel',miningDamage:1440};
+  const old=historicalMining(185,'ordinary');
   const encoded=JSON.stringify(old),migrated=deserializeWorld(encoded);
-  expect(migrated).toEqual(withMigratedTelevisionRecreation({...old,schemaVersion:SCHEMA_VERSION}));
+  const next=numberOnlyWorld(old as unknown as Record<string,unknown>);
+  expect(migrated).toEqual(next);
   expect(JSON.stringify(old)).toBe(encoded);
+  expect(migrated.tiles[0]).toMatchObject({terrain:'rock',ore:'steel',miningDamage:1440});
   expect(migrated.tiles[0]!.miningYield).toBeUndefined();
   expect(migrated.pawns.every(p=>p.skills.mining===undefined)).toBe(true);
   expect(miningSkill(migrated.pawns[0]!)).toEqual({level:8,xp:0,dailyXp:0,passion:0});
@@ -81,7 +87,7 @@ test('ore yield changes at the same tick are copied, encoded and removed indepen
 });
 
 test('legacy checkpoints and deltas reject future Mining keys, including own undefined, before replacing the base',()=>{
-  const old=withoutTelevisionRecreation(withoutMiningSkill(createWorld(42,32,32)));Object.assign(old,{schemaVersion:185});
+  const old=historicalMining(185,'ordinary');
   old.tiles[0]={terrain:'rock',ore:'steel',miningDamage:80};
   for(const change of [
     (w:any)=>{w.pawns[0].skills.mining=undefined;},
@@ -145,36 +151,27 @@ test.each(['visitor','pod'] as const)('%s departures preserve Mining profiles an
   const departed=miningArchiveWorld(kind);
   expect(archivedMiner(departed,kind).skills.mining).toBeDefined();
   expect(deserializeWorld(serializeWorld(departed))).toEqual(departed);
-  for(const version of [185,186] as const){
-    const world=structuredClone(departed);
+  for(const version of [185,186,SCHEMA_VERSION] as const){
+    const world=version===SCHEMA_VERSION?structuredClone(departed):historicalMining(version,kind);
     if(version===185){
-      // Historical preparation only; neither accepted nor rejected packets are
-      // sanitized. The generic helper does not cover civil pod archives.
-      withoutTelevisionRecreation(withoutMiningSkill(world));delete archivedMiner(world,kind).skills.mining;
-      // Current producers adopt V280 reserves and V264 pod origins. Neither
-      // field existed in the deliberate schema185 archive fixture.
-      delete world.deepResources;
-      for(const incident of world.podRescues?.incidents??[]){delete incident.origin;delete incident.decision;}
-      for(const archive of world.visitors?.departed??[])delete archive.pawn.background;
-      for(const archive of world.podRescues?.departed??[])delete archive.pawn.background;
-      Object.assign(world,{schemaVersion:185});
       expect(Object.hasOwn(archivedMiner(world,kind).skills,'mining')).toBe(false);
       const migrated=deserializeWorld(JSON.stringify(world));
-      expect(migrated).toEqual(withMigratedTelevisionRecreation({...world,schemaVersion:SCHEMA_VERSION}));
+      expect(migrated).toEqual(numberOnlyWorld(world as unknown as Record<string,unknown>));
       expect(Object.hasOwn(archivedMiner(migrated,kind).skills,'mining')).toBe(false);
       const frozen=JSON.stringify(archivedMiner(migrated,kind));
       expect(JSON.stringify(archivedMiner(deserializeWorld(serializeWorld(migrated)),kind))).toBe(frozen);
       stepWorld(migrated);
       expect(JSON.stringify(archivedMiner(migrated,kind))).toBe(frozen);
-    }
+    }else expect(archivedMiner(world,kind).skills.mining).toBeDefined();
     // The public validator accepts the current schema only; old packets are
     // checked through the strict deserializer before testing bridge transport.
     expect(validateWorld(deserializeWorld(JSON.stringify(world)))).toEqual([]);
     const archive=structuredClone(archivedMiner(world,kind)),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
+    const presentation=()=>version===SCHEMA_VERSION?registeredMapPresentation(world):world;
     let accepted=decoder.adopt(structuredClone(encoder.encode(world,0,1)));
     expect(accepted.status).toBe('applied');
     if(accepted.status!=='applied')throw Error('archive checkpoint rejected');
-    expect(accepted.world).toEqual(world);
+    expect(accepted.world).toEqual(presentation());
     const corruptions:Array<(pawn:Pawn)=>void>=version===185?[
       pawn=>{pawn.skills.mining={level:8,xp:0,dailyXp:0,passion:0};},
       pawn=>{Object.defineProperty(pawn.skills,'mining',{value:undefined,enumerable:true,configurable:true});},
@@ -199,7 +196,7 @@ test.each(['visitor','pod'] as const)('%s departures preserve Mining profiles an
       // valid packet is supplied; every earlier adopted world stays immutable.
       const repaired=decoder.adopt(correct);expect(repaired.status).toBe('applied');
       if(repaired.status!=='applied')throw Error('archive revision lost on refusal');
-      expect(repaired.world).toEqual(world);expect(previous).toEqual(frozen);
+      expect(repaired.world).toEqual(presentation());expect(previous).toEqual(frozen);
       accepted=repaired;
     }
   }

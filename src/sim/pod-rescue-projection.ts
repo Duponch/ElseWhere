@@ -35,7 +35,8 @@ export function createPodDepartureValidator(validate:(world:unknown)=>string[]):
     const view:World={...base,schemaVersion:version as World['schemaVersion'],tick:departure.tick,nextId:world.nextId,
       ...isCorePhysicalSchema297(version)?{phaseCore297:0}:{},
       ...version>=252?{deterioration:createDeteriorationState(world.seed,departure.tick)}:{},
-      ...version>=265?{drugPolicies:world.drugPolicies,nextDrugPolicyId:world.nextDrugPolicyId}:{},
+      ...version>=265&&(Object.hasOwn(world,'drugPolicies')||Object.hasOwn(world,'nextDrugPolicyId'))
+        ?{drugPolicies:world.drugPolicies,nextDrugPolicyId:world.nextDrugPolicyId}:{},
       apparelPolicies:world.apparelPolicies,nextApparelPolicyId:world.nextApparelPolicyId,
       // Retained assignments resolve against the real current definitions.
       // This view neither advances nor rewrites the archived original Pawn.
