@@ -62,9 +62,10 @@ describe('flak pants are made at the machining table as in Core (Apparel_FlakPan
     expect(FLAK_PANTS_SCHEMA_375).toBe(375);
     expect(PRODUCTION_RECIPES['make-flak-pants']).toMatchObject({label:'Pantalon pare-balles',station:'machining-table',work:'craft',inputs:['cloth','steel','component'],units:91,workTicks:900,outputUnits:1});
     expect(FLAK_PANTS_REQUIREMENTS).toEqual({cloth:30,steel:60,component:1,skill:4});
-    // Core displayPriority: flak vest 220, flak pants 230.
+    // Core displayPriority: flak vest 220, jacket 225, pants 230.
     const machining=stationRecipes({kind:'machining-table'});
-    expect(machining.indexOf('make-flak-pants')).toBe(machining.indexOf('make-flak-vest')+1);
+    const flak=machining.indexOf('make-flak-vest');
+    expect(machining.slice(flak,flak+3)).toEqual(['make-flak-vest','make-flak-jacket','make-flak-pants']);
     expect(stationRecipes({kind:'fabrication-bench'})).not.toContain('make-flak-pants');
     expect(flakWorkpiece('make-flak-pants')).toBe('unfinished-flak-pants');
     expect(ITEM_DEFINITIONS['unfinished-flak-pants']).toMatchObject({kind:'unfinished',stackLimit:1});
