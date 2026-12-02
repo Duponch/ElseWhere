@@ -1,5 +1,4 @@
 import {isAnimalBedKind440} from '../../sim/animal-bed-kinds-440.ts';
-import {PAINT_COLORS_438,isPaintColor438,paintableFloor438} from '../../sim/surface-paint-state-438.ts';
 import {emptyGeographicLandscape256} from '../../sim/generation.ts';
 import {geographicLocalSite256} from '../../sim/site-geographic-256.ts';
 import {captureLocalMap,registeredMap,sharedCampaignData} from '../../sim/world-map-context.ts';
@@ -53,6 +52,7 @@ import {bindImportedEscapeShip,importRwsWorldQuests,type SecondaryShipPlan} from
 import {importActiveJobs} from './import-active-jobs.ts';
 import {mapWithRescuePassengers418} from './import-rescue-418.ts';
 import {importRwsDesignations} from './import-designations.ts';
+import {PAINT_COLORS_438,isPaintColor438,paintableFloor438} from '../../sim/surface-paint-state-438.ts';
 import {auditImportedReservations} from './import-reservation-audit.ts';
 import {importAnimalJobs} from './import-animal-jobs.ts';
 import {importAnimalDesignations} from './import-animal-jobs.ts';
@@ -657,6 +657,7 @@ import {STONE_CLUB_STUFF_403} from '../../sim/neolithic-weapons-403.ts';
 const clubStone=(v:unknown):v is typeof STONE_CLUB_STUFF_403[number]=>STONE_CLUB_STUFF_403.some(item=>item===v);
 export function resolveWeapon(t:RwsThing):Resolved {
  if(t.def==='MeleeWeapon_Knife'&&t.stuff==='Plasteel')return {item:'plasteel-knife'};
+ if(t.def==='MeleeWeapon_Knife'&&t.stuff==='Jade')return {item:'jade-knife'};
  const m=lookup(WEAPON_MAP,t.def);if(!m)return {drop:'Arme inconnue.',status:'unknown'};if(isDropped(m))return {drop:m.drop,status:'dropped'};
  const notes:string[]=m.adapt?[m.adapt]:[];if('item' in m.to)return {item:m.to.item,...notes.length?{note:notes.join(' ')}:{}};
  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined;let metal=stuff&&!isDropped(stuff)?stuff.to.metal:undefined;

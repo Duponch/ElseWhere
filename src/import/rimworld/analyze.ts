@@ -42,6 +42,7 @@ function analyzeGear(notes:ImportNotes,t:RwsThing):boolean {
  }
  if(Object.hasOwn(WEAPON_MAP,t.def)){
   if(t.def==='MeleeWeapon_Knife'&&t.stuff==='Plasteel')tally(notes,'weapons',label,{to:'plasteel-knife'});
+  else if(t.def==='MeleeWeapon_Knife'&&t.stuff==='Jade')tally(notes,'weapons',label,{to:'jade-knife'});
   else{const m=lookup(WEAPON_MAP,t.def)!;tally(notes,'weapons',label,m,to=>'family' in to?to.family:to.item,1,mappingStatus(m)==='exact'?undefined:'model');}
   return true;
  }
