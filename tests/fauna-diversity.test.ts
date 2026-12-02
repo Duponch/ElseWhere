@@ -1,6 +1,6 @@
 import { expect,test } from 'vitest';
 import { applyCommand,createWorld,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index';
-import { ANIMAL_SPECIES,BIOME_FAUNA,animalSpecies,faunaBiome,selectBiomeSpecies } from '../src/sim/animal-species';
+import { ANIMAL_SPECIES,BIOME_FAUNA,animalSpecies,faunaBiome,isAnimalSpeciesInVersion,selectBiomeSpecies } from '../src/sim/animal-species';
 import { adultAgeTicks } from '../src/sim/animal-life';
 import { HARE_MODEL,animalBodyModel } from '../src/sim/body-model';
 import { createMedicalRecord } from '../src/sim/injury-state';
@@ -16,6 +16,7 @@ import { newCookingBill } from '../src/sim/cooking-bills';
 import { refreshStock } from '../src/sim/materials';
 import { finishAnimalMeal } from '../src/sim/wildlife-food';
 import { plantGrowth } from '../src/sim/plants';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
 import type { ProductionContext } from '../src/sim/production-output';
 import type { AnimalSpeciesId } from '../src/sim/animal-species';
 import type { MaterialPile,Structure,World } from '../src/sim/types';
@@ -34,7 +35,9 @@ function historicalBiomeWorld(seed:number):World {
   return w;
 }
 const legacyWildlife=(w:World):World=>({...w,wildlife:{...w.wildlife!,animals:w.wildlife!.animals.map(a=>{
-  const old={...a};delete (old as Partial<WildAnimal>).ageTicks;delete old.parents;delete old.pregnancy;delete old.mating;return old;
+  const old={...a};delete (old as Partial<WildAnimal>).ageTicks;delete old.parents;delete old.pregnancy;delete old.mating;delete old.growthTracker;delete old.ageCoreRemainder;
+  if(old.wander?.job)throw Error('Historical renewal projection requires no started modern wander job');
+  delete old.wander;return old;
 })}});
 function until(w:World,done:()=>boolean,max=3500):void {
   for(let i=0;i<max&&!done();i++){stepWorld(w);expect(validateWorld(w),`tick ${w.tick}`).toEqual([]);}
@@ -43,7 +46,7 @@ function until(w:World,done:()=>boolean,max=3500):void {
 
 test('six adult species retain Core-derived needs, anatomy, attacks and products without changing the hare profile',()=>{
   const historical=['hare','snow-hare','deer','muffalo','gazelle','dromedary'] as const;
-  expect(Object.keys(ANIMAL_SPECIES)).toEqual([...historical,'red-fox']);
+  expect(Object.keys(ANIMAL_SPECIES).filter(id=>isAnimalSpeciesInVersion(id,178)).sort()).toEqual([...historical,'red-fox'].sort());
   for(const [index,species] of historical.entries()){
     expect(animalSpecies(species)).toMatchObject({nutrition:[.2,.2,1.2,2.4,.7,2.1][index],foodPerDay:[.18,.18,.32,.86,.24,.86][index],combatPower:[33,33,50,100,40,90][index]});
     expect(animalSpecies(species).predator).toBeUndefined();
@@ -98,6 +101,7 @@ test('renewal is a saved prospective group arrival and does not reproduce or imm
   expect(s.population).toMatchObject({checks:1,arrivals:1,nextCheck:w.tick+ANIMAL_POPULATION_CHECK_TICKS});
   expect(s.animals.length).toBeGreaterThan(0);expect(s.animals.every(a=>a.species==='hare')).toBe(true);
   const count=s.animals.length;advanceWildlife(w);expect(s.animals).toHaveLength(count);expect(s.population!.checks).toBe(1);
+  const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
   expect(validateWildlife(legacyWildlife(w),91,new Set())).toEqual([]);
 });
 
@@ -154,7 +158,7 @@ test('large butchery preflights and splits every physical output below its stack
 });
 
 test('a driven dromedary chain survives work save, splits products, cooks ten meat and feeds the butcher',()=>{
-  let w=createWorld(91005,16,16);w.tick=2000;w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.jobs=[];w.piles=[];w.structures=[];w.stockpiles=[];delete w.wildlife;
+  let w=createWorld(91005,16,16);setDeclaredSubsystemTick297(w,2000);w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.jobs=[];w.piles=[];w.structures=[];w.stockpiles=[];delete w.wildlife;
   w.pawns=w.pawns.slice(0,1);let pawn=w.pawns[0]!;Object.assign(pawn,{x:3,z:4,hunger:100,rest:100});pawn.schedule.fill('work');
   for(const key of Object.keys(pawn.priorities))pawn.priorities[key as keyof typeof pawn.priorities]=0;
   pawn.priorities.cook=1;pawn.skills.cooking={level:8,xp:0,dailyXp:0,passion:1};

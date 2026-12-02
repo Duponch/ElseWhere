@@ -7,6 +7,7 @@ import {addGroundMaterial,refreshStock} from '../src/sim/materials.ts';
 import {TICKS_PER_DAY,type Command,type World} from '../src/sim/types.ts';
 import {foodWorkstationCamp} from './scenarios/food-workstations.ts';
 import {feedingCamp} from './scenarios/feeding.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
 function camp():World {
   const w=foodWorkstationCamp(),p=w.pawns[0]!;delete p.background;delete p.traits;p.hunger=20;return w;
@@ -111,11 +112,10 @@ test('completed human kibble ingestion makes one difficulty-scaled risk draw and
 });
 
 test('a valid schema-226 diet migrates neutrally and keeps kibble prospective after ordinary ticks and reload',()=>{
-  const w=camp();for(const policy of w.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='kibble');
-  addGroundMaterial(w,'food',20,{x:5,z:4},'rice');
-  const old=JSON.parse(serializeWorld(w));old.schemaVersion=226;
-  const migrated=deserializeWorld(JSON.stringify(old));
-  expect({...JSON.parse(serializeWorld(migrated)),schemaVersion:226}).toEqual(old);
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-fodder-diet-schema226.json.gz',import.meta.url));
+  const old=JSON.parse(raw);expect(old.schemaVersion).toBe(226);
+  const migrated=deserializeWorld(raw);
+  expect(serializeWorld(migrated)).toBe(serializeWorld(numberOnlyWorld(old)));
   expect(migrated.foodPolicies).toEqual(old.foodPolicies);
   const resumed=deserializeWorld(serializeWorld(migrated));stepWorld(migrated,17);stepWorld(resumed,17);
   expect(serializeWorld(resumed)).toBe(serializeWorld(migrated));expect(selected(migrated)).toBe('rice');
