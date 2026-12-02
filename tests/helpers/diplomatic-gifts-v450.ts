@@ -1,10 +1,10 @@
-import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {deserializeCampaign,validateWorld} from '../../src/sim/serialization.ts';
 import {withWorldGroup} from '../../src/sim/world-map-context.ts';
 import {arriveGeographicGroupPost256} from '../../src/sim/group-geographic-post-256.ts';
 import {withGroupExchange} from '../../src/sim/group-reorganization-balance.ts';
 import type {MaterialPile,World} from '../../src/sim/types.ts';
+import {readArchivedTestRun} from '../test-output.ts';
 
 export const GIFT_CAMP_SOURCE274='tmp/test-runs/caravan-owners-v414-departure-expiry01-2026-10-17T19-08-08.417Z-26072/artifacts/caravan-owners-v259/actual259-paused2905-before-abandon-refusal.json';
 export const GIFT_CAMP_SOURCE_SHA274='5ff387667bb3933d4b3957c65dd9516c4c3470e13d3c888b2a917878f9778525';
@@ -13,7 +13,7 @@ export const GIFT_CAMP_PREPARATION274='Acquired geographic campaign259/tick2905.
 /** No Vitest/browser dependency and no tick is played. A declared control
  * state reuses the acquired actual geography and exclusive original owners. */
 export function preparedGiftCamp274():{w:World;groupId:number;clothId:number;woolId:number;factionId:number;postId:number;settlementId:number} {
- const raw=readFileSync(GIFT_CAMP_SOURCE274,'utf8');if(createHash('sha256').update(raw).digest('hex')!==GIFT_CAMP_SOURCE_SHA274)throw Error('Acquired gift preparation source changed');
+ const raw=readArchivedTestRun(GIFT_CAMP_SOURCE274);if(createHash('sha256').update(raw).digest('hex')!==GIFT_CAMP_SOURCE_SHA274)throw Error('Acquired gift preparation source changed');
  const campaign=deserializeCampaign(raw);if(!('pawns'in campaign))throw Error('Gift preparation requires the acquired loaded map');const w=campaign;
  const record=w.worldGroups?.groups.find(r=>r.state.id===5);if(!record||!('members'in record.state)||record.localMapId!==null||record.pending261)throw Error('Original acquired caravan5 unavailable');
  const g=record.state,donor=g.members.find(p=>p.id===7);if(!donor||!g.reorganization)throw Error('Original Léonie/reorganization absent');
