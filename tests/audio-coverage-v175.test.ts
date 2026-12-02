@@ -73,7 +73,8 @@ test('real projectile arrivals sound once by physical effect', () => {
     recorder.capture(world); expect(recorder.drain()).toEqual([]);
     const heard = captureTicks(world, recorder, () => !!projectile.arrival, 12);
     expect(projectile.arrival?.effect).toBe(effect);
-    expect(heard.filter(kind => kind === `weapon.impact-${effect === 'pawn' ? 'flesh' : effect}`)).toHaveLength(1);
+    const sound=effect==='barrier'?'combat.impact-wood':effect==='pawn'?'weapon.impact-flesh':'weapon.impact-ground';
+    expect(heard.filter(kind=>kind===sound)).toHaveLength(1);
     recorder.capture(world); expect(recorder.drain()).toEqual([]);
     recorder.reset(); recorder.capture(world); expect(recorder.drain()).toEqual([]);
   }
