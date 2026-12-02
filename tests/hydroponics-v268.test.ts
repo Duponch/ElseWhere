@@ -16,9 +16,10 @@ import { damageStructure,resourceMaxHp } from '../src/sim/thing-damage.ts';
 import type { GrowingZone,Job,Orientation,Resource,Structure,World } from '../src/sim/types.ts';
 import { healrootCamp } from './helpers/healroot-domestic-v195.ts';
 import { fixturePower } from './scenarios/power.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 
 function fixture(on=true,orientation:Orientation=0) {
-  const w=healrootCamp(32),p=w.pawns[0]!;w.tick=2000;
+  const w=healrootCamp(32,1,2000),p=w.pawns[0]!;
   w.research??={points:0,project:null};w.research.project=null;
   w.research.hydroponics={points:HYDROPONICS_RESEARCH_COST,completedAt:w.tick};
   const source=fixturePower(w,'wood-generator',12,4);
@@ -36,7 +37,10 @@ function job(w:World,zone:GrowingZone,kind:Job['kind']='sow',cell=zone.cells[0]!
   const j:Job={id:w.nextId++,kind,growingZoneId:zone.id,x:cell%w.width,z:Math.floor(cell/w.width),orientation:0,footprint:'standard',status:'pending',reservedBy:null,progress:0,escrow:{wood:0,food:0}};
   w.jobs.push(j);return j;
 }
-function phase(w:World,basin:Structure):void {w.tick+=(basin.id-w.tick%HYDROPONIC_ROT_INTERVAL+HYDROPONIC_ROT_INTERVAL)%HYDROPONIC_ROT_INTERVAL;}
+function phase(w:World,basin:Structure):void {
+  const interval=HYDROPONIC_ROT_INTERVAL,delay=(basin.id-w.tick%interval+interval)%interval;
+  setDeclaredSubsystemTick297(w,w.tick+delay);
+}
 function until(w:World,done:()=>boolean,limit=240):void {
   for(let n=0;n<limit&&!done();n++)stepWorld(w);
   expect(done(),JSON.stringify({tick:w.tick,jobs:w.jobs,pawns:w.pawns.map(p=>({id:p.id,job:p.jobId,path:p.path}))})).toBe(true);

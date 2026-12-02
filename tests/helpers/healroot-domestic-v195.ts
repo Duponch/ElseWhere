@@ -6,8 +6,8 @@ import type { Resource,World } from '../../src/sim/types.ts';
 
 /** Neutral prepared field, not a claim of an elapsed natural growing season.
  * Sowing, movement, harvesting and medicine transfer are left to real actions. */
-export function healrootCamp(size=16,count=1):World {
-  const world=medicalCamp(count,size);
+export function healrootCamp(size=16,count=1,tick=3000):World {
+  const world=medicalCamp(count,size,tick);
   world.resources=[];world.piles=[];world.jobs=[];world.structures=[];world.packed=[];
   world.stockpiles=[];world.growingZones=[];world.growingCursor=0;
   if(world.wildlife)world.wildlife.animals=[];

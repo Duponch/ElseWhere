@@ -15,6 +15,8 @@ import { updatePlantTemperatures } from '../src/sim/thermal-plants.ts';
 import type { Command,Pawn,Resource,Structure,World } from '../src/sim/types.ts';
 import { deconstructionCamp } from './scenarios/deconstruction.ts';
 import { fixturePower } from './scenarios/power.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
+import { asOldSchema } from './scenarios/old-schema.ts';
 
 function command(w:World,c:Command):void {expect(applyCommand(w,c),JSON.stringify(c)).toMatchObject({ok:true});}
 function valid(w:World):void {const errors=validateWorld(w);expect(errors,JSON.stringify({tick:w.tick,errors})).toEqual([]);}
@@ -32,7 +34,7 @@ function crop(w:World,x:number,z:number):Resource {
 /** Prepared physical room and fueled connected generators. Actual power startup,
  * switch work, construction, sowing and growth are advanced by stepWorld. */
 function greenhouse(kind:'sun-lamp'|'standing-lamp'='sun-lamp',climate=true) {
-  const w=deconstructionCamp(1),p=w.pawns[0]!;w.tick=2000;w.stockpiles=[];w.packed=[];w.growingZones=[];
+  const w=deconstructionCamp(1),p=w.pawns[0]!;setDeclaredSubsystemTick297(w,2000);w.stockpiles=[];w.packed=[];w.growingZones=[];
   p.x=8;p.z=7;p.hunger=p.rest=100;p.recreation.level=100;p.apparelAutomation=false;p.schedule.fill('work');
   for(const work of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[work]=0;
   for(let z=2;z<=12;z++)for(let x=2;x<=12;x++)if(x===2||x===12||z===2||z===12)
@@ -115,22 +117,32 @@ test('real wall construction cuts horticultural coverage without rewinding eithe
 });
 
 test('temperature changes and civil adoption settle artificial growth before changing the interval source',()=>{
-  const fixture=greenhouse('sun-lamp',false),{w,left}=fixture;start(fixture);stepWorld(w,50);
+  const fixture=greenhouse('sun-lamp',false);
+  fixture.w.pawns=[];start(fixture);stepWorld(fixture.w,50);
+  // Observe only the thermal subsystem from a fresh owner at the declared
+  // hash slots. The normal tick loop never skips those elapsed intervals.
+  const w=deserializeWorld(serializeWorld(fixture.w)),left=w.resources.find(plant=>plant.id===fixture.left.id)!;
+  const nextSample=()=>{
+    const slot=Math.floor((left.id%2000)/10),remaining=(slot-(w.tick%200)+200)%200;
+    setDeclaredSubsystemTick297(w,w.tick+(remaining||200));
+  };
   let layout=reconcileTemperature(w);const room=layout.indices[left.z*w.width+left.x]!;
+  nextSample();
   const acquired=plantGrowth(w,left);w.thermal!.regions[room]!.temperature=3;updatePlantTemperatures(w,layout);
   expect(left.growth).toBe(acquired);expect(left.growthThermalFactor).toBe(.5);
-  const anchor=w.tick;w.tick+=20;
+  const anchor=w.tick;setDeclaredSubsystemTick297(w,anchor+20);
   const cooled=acquired+fullOracle(w,anchor,w.tick)*.5/(PLANT_DEFINITIONS.rice.growDays*6000);
   expect(plantGrowth(w,left)).toBeCloseTo(cooled,12);
   expect(adoptSiteClimate(w)).toBe(true);expect(plantGrowth(w,left)).toBeCloseTo(cooled,12);
   expect(left.plantLife).toMatchObject({since:w.tick,age:0,darkTicks:0});
-  expect(left.growthTick).toBe(w.tick);layout=reconcileTemperature(w);w.thermal!.regions[room]!.temperature=21;
+  expect(left.growthTick).toBe(w.tick);nextSample();layout=reconcileTemperature(w);w.thermal!.regions[room]!.temperature=21;
   updatePlantTemperatures(w,layout);expect(left.growthThermalFactor).toBeUndefined();
   const saved=deserializeWorld(serializeWorld(w));stepWorld(w,30);stepWorld(saved,30);expect(saved).toEqual(w);valid(w);
 });
 
 test('stable reconciliation avoids plant visits and historical maps avoid resolving the light reader; primitive roof edits remain observable',()=>{
-  const historical=deconstructionCamp(0);historical.tick=2000;const plain=crop(historical,4,4);
+  const historical:World=JSON.parse(asOldSchema(JSON.stringify(deconstructionCamp(0)),189));
+  historical.tick=2000;const plain=crop(historical,4,4);
   const outdoor=crop(historical,6,4);
   historical.roofing={constructed:[4*historical.width+4],build:[],remove:[],cursor:0};
   reconcilePlantLighting(historical,()=>{throw new Error('Historical map should not request a light flood');});
