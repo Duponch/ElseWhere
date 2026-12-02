@@ -43,7 +43,7 @@ function atPickup(scene:ReturnType<typeof visitorCareScene>){const {w,doctor,pat
  });
 
  const rejected=[
- {name:'queued request',change:(_s:ReturnType<typeof visitorCareScene>)=>true},
+ {name:'queued request without a bed',change:(s:ReturnType<typeof visitorCareScene>)=>{s.w.structures=[];return true;}},
   {name:'no bed',change:(s:ReturnType<typeof visitorCareScene>)=>{s.w.structures=[];}},
  {name:'dead patient',change:(s:ReturnType<typeof visitorCareScene>)=>{controlledInjury(s.w,s.patient,'heart',15000,'cut');}},
  {name:'moving healthy patient',change:(s:ReturnType<typeof visitorCareScene>)=>{s.patient.health!.bloodLoss=0;reconcilePawnHealth(s.w,s.patient);}},
@@ -76,7 +76,11 @@ function atPickup(scene:ReturnType<typeof visitorCareScene>){const {w,doctor,pat
  untilVisitorCare(w,()=>doctor.tend?.phase==='pickup'&&doctor.tend.medicine!==undefined,100);expect(doctor.tend!.medicine!.sourcePileId).toBe(colonyMedicineId);expect(colonySource).toMatchObject({quantity:3,owner:{type:'ground',x:8,z:11}});untilVisitorCare(w,()=>doctor.tend?.medicine?.carryPileId!==null&&doctor.tend?.medicine?.carryPileId!==undefined,40);const cargo=doctor.tend!.medicine!,carry=w.piles.find(p=>p.id===cargo.carryPileId)!;expect(carry).toMatchObject({item:'medicine',quantity:1,owner:{type:'pawn',pawnId:doctor.id}});expect(carry.id).not.toBe(colonyMedicineId);expect(colonySource.quantity).toBe(2);expect(w.piles.find(p=>p.id===personalMedicineId)).toEqual(medicine);replay(w);
  untilVisitorCare(w,()=>doctor.skills.medicine.xp>0,120);expect(w.piles.some(p=>p.id===carry.id)).toBe(false);expect(patient.health!.injuries.some(i=>i.tended!==undefined)).toBe(true);expect(w.piles.filter(p=>p.item==='medicine'&&p.id!==personalMedicineId).reduce((n,p)=>n+p.quantity,0)).toBe(2);expect(patient.faction).toBe('outlanders');expect(patient.prisoner).toBeUndefined();expect(patient.podRescue).toBeUndefined();
  untilVisitorCare(w,()=>patient.state==='resting'&&medicalRestNeeded(patient),350);expect(patient.need).toMatchObject({kind:'sleep',phase:'sleep',bedId:bed.id,medical:'bedrest'});expect(w.visitors!.departed.some(d=>d.pawn.id===patient.id)).toBe(false);expect(personalVisitorPiles(w,patient.id)).toEqual(personal);replay(w,3);
- untilVisitorCare(w,()=>!w.pawns.includes(patient),1000);const archive=w.visitors!.departed.find(d=>d.pawn.id===patient.id)!;expect(archive).toBeDefined();expect(archive.group).toBe(group);expect(archive.pawn.faction).toBe('outlanders');expect(archive.pawn.prisoner).toBeUndefined();expect(archive.pawn.podRescue).toBeUndefined();expect(archive.pawn.visitor).toMatchObject({group,role,phase:'leaving',medicalGuestAt:admission});expect(personalVisitorPiles({...w,piles:archive.items},patient.id)).toEqual(personal);expect(treatmentTarget(archive.pawn)).toBeUndefined();expect(medicalRestNeeded(archive.pawn)).toBe(false);const frozen=structuredClone(archive);replay(w,6);expect(w.visitors!.departed.find(d=>d.pawn.id===patient.id)).toEqual(frozen);
+ const visit=w.visitors!.groups.find(g=>g.id===group)!;
+ untilVisitorCare(w,()=>visit.arrivedAt!==null,1000);
+ const firstDeparture=visit.arrivedAt!+Math.floor(visit.durationCore/10)+1;
+ untilVisitorCare(w,()=>!w.pawns.includes(patient),Math.max(0,firstDeparture-w.tick)+1000);
+ const archive=w.visitors!.departed.find(d=>d.pawn.id===patient.id)!;expect(archive).toBeDefined();expect(w.tick).toBeGreaterThanOrEqual(firstDeparture);expect(archive.group).toBe(group);expect(archive.pawn.faction).toBe('outlanders');expect(archive.pawn.prisoner).toBeUndefined();expect(archive.pawn.podRescue).toBeUndefined();expect(archive.pawn.visitor).toMatchObject({group,role,phase:'leaving',medicalGuestAt:admission});expect(personalVisitorPiles({...w,piles:archive.items},patient.id)).toEqual(personal);expect(treatmentTarget(archive.pawn)).toBeUndefined();expect(medicalRestNeeded(archive.pawn)).toBe(false);const frozen=structuredClone(archive);replay(w,6);expect(w.visitors!.departed.find(d=>d.pawn.id===patient.id)).toEqual(frozen);
  });
 
  test('V360 colonial work commands do not become available merely through visitor medical admission',()=>{
@@ -108,17 +112,22 @@ function atPickup(scene:ReturnType<typeof visitorCareScene>){const {w,doctor,pat
  test('V360 drafted Doctor0 physically rescues a neutral visitor, clears only old tactical intents and preserves draft authority',()=>{
  const s=visitorCareScene(),{w,doctor,otherDoctor,patient,bed}=s;doctor.background={childhood:'settlement-child',adulthood:'artisan'};doctor.priorities.doctor=0;Object.assign(otherDoctor,{x:20,z:20});const otherHealth=structuredClone(otherDoctor.health),personal=personalVisitorPiles(w,patient.id);
  expect(applyCommand(w,{type:'draft',pawnIds:[doctor.id],enabled:true}).ok).toBe(true);expect(applyCommand(w,{type:'draft-move',pawnIds:[doctor.id],target:{x:15,z:6},queue:false}).ok).toBe(true);expect(applyCommand(w,{type:'draft-move',pawnIds:[doctor.id],target:{x:15,z:7},queue:true}).ok).toBe(true);expect(doctor.draft!.queue).not.toEqual([]);
- let before=serializeWorld(w);expect(applyCommand(w,{type:'order-rescue',pawnId:doctor.id,patientId:patient.id,queue:true}).ok).toBe(false);expect(serializeWorld(w)).toBe(before);
- expect(applyCommand(w,{type:'melee',pawnIds:[doctor.id],targetId:otherDoctor.id}).ok).toBe(true);expect(doctor.melee?.order?.targetId).toBe(otherDoctor.id);expect(doctor.melee?.strike).toBeNull();before=serializeWorld(w);expect(applyCommand(w,{type:'order-rescue',pawnId:doctor.id,patientId:patient.id,queue:true}).ok).toBe(false);expect(serializeWorld(w)).toBe(before);
+ const queued={type:'order-rescue' as const,pawnId:doctor.id,patientId:patient.id,queue:true};
+ const draft=structuredClone(doctor.draft);
+ expect(applyCommand(w,queued).ok).toBe(true);expect(doctor.draft).toEqual(draft);expect(doctor.orderedQueue378).toEqual([{...queued,queue:false}]);expect(patient.visitor!.medicalGuestAt).toBeUndefined();
+ expect(applyCommand(w,{type:'melee',pawnIds:[doctor.id],targetId:otherDoctor.id}).ok).toBe(true);expect(doctor.melee?.order?.targetId).toBe(otherDoctor.id);expect(doctor.melee?.strike).toBeNull();
+ const meleeOrder=structuredClone(doctor.melee);
+ expect(applyCommand(w,queued).ok).toBe(true);expect(doctor.melee).toEqual(meleeOrder);expect(doctor.orderedQueue378).toEqual([{...queued,queue:false}]);expect(patient.visitor!.medicalGuestAt).toBeUndefined();
  expect(rescue(w,doctor,patient).ok).toBe(true);expect(doctor.draft).toMatchObject({target:null,queue:[]});expect(doctor.melee).toBeUndefined();expect(doctor.shooting).toBeUndefined();expect(doctor.orders.active).toBe('rescue');expect(patient.visitor!.medicalGuestAt).toBeUndefined();
- before=serializeWorld(w);expect(rescue(w,otherDoctor,patient).ok).toBe(false);expect(serializeWorld(w)).toBe(before);
+ const before=serializeWorld(w);expect(rescue(w,otherDoctor,patient).ok).toBe(false);expect(serializeWorld(w)).toBe(before);
  untilVisitorCare(w,()=>doctor.rescue?.phase==='carry',120);expect(patient.visitor!.medicalGuestAt).toBe(w.tick);expect(doctor.draft).toBeTruthy();expect(patient.motion).toEqual(doctor.motion);replay(w,2);
  untilVisitorCare(w,()=>doctor.rescue===undefined&&patient.need?.kind==='sleep'&&patient.need.bedId===bed.id,120);expect(doctor.draft).toBeTruthy();expect(doctor.orders.active).toBeNull();expect(doctor.melee).toBeUndefined();expect(otherDoctor.health).toEqual(otherHealth);expect(patient.faction).toBe('outlanders');expect(personalVisitorPiles(w,patient.id)).toEqual(personal);replay(w,2);
  });
 
  test('V360 cancellation of a real drafted rescue edge retains the admitted neutral patient instead of continuing or teleporting it',()=>{
- const s=visitorCareScene(),{w,doctor,patient}=s;doctor.priorities.doctor=0;expect(applyCommand(w,{type:'draft',pawnIds:[doctor.id],enabled:true}).ok).toBe(true);atPickup(s);const admission=patient.visitor!.medicalGuestAt,position={x:patient.x,z:patient.z},motion=structuredClone(patient.motion),personal=personalVisitorPiles(w,patient.id);
- expect(applyCommand(w,{type:'clear-orders',pawnId:doctor.id}).ok).toBe(true);expect(doctor.draft).toBeTruthy();expect(doctor.rescue).toBeUndefined();expect(doctor.orders.active).toBeNull();expect(patient.visitor!.medicalGuestAt).toBe(admission);expect({x:patient.x,z:patient.z}).toEqual(position);expect(patient.motion).toEqual(motion);expect(personalVisitorPiles(w,patient.id)).toEqual(personal);replay(w,8);expect(doctor.rescue).toBeUndefined();expect(wantsRescue(patient)).toBe(false);
+ const s=visitorCareScene(),{w,doctor,patient}=s;doctor.priorities.doctor=0;expect(applyCommand(w,{type:'draft',pawnIds:[doctor.id],enabled:true}).ok).toBe(true);atPickup(s);const admission=patient.visitor!.medicalGuestAt,motion=structuredClone(patient.motion!),personal=personalVisitorPiles(w,patient.id);
+ expect(motion.end).toBeGreaterThan(w.tick);expect({x:patient.x,z:patient.z}).toEqual(motion.to);
+ expect(applyCommand(w,{type:'clear-orders',pawnId:doctor.id}).ok).toBe(true);expect(doctor.draft).toBeTruthy();expect(doctor.rescue).toBeUndefined();expect(doctor.orders.active).toBeNull();expect(patient.visitor!.medicalGuestAt).toBe(admission);expect({x:patient.x,z:patient.z}).toEqual(motion.from);expect(patient.motion??null).toBeNull();expect(patient.moveCooldown).toBe(0);expect(personalVisitorPiles(w,patient.id)).toEqual(personal);replay(w,8);expect(doctor.rescue).toBeUndefined();expect(wantsRescue(patient)).toBe(false);
  });
 
  test('V360 actual hostile visit transition rejects rescue without overwriting the group or patient custody',()=>{
