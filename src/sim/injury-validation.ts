@@ -138,4 +138,4 @@ export function validateMedicalRecord(value:unknown,allowGunshot=true,allowBite=
 export const validateScytherMedicalRecord=(value:unknown,version=194):string|null=>
   validateMedicalRecord(value,true,true,false,false,false,false,false,false,true,true,false,version,false,true);
 export const validateMechanoidMedicalRecord=(value:unknown,version:number,kind:MechanoidKind):string|null=>
-  !isMechanoidKind(kind)?'Invalid mechanical body':validateMedicalRecord(value,true,true,false,false,false,false,false,false,true,true,false,version,false,kind);
+  !isMechanoidKind(kind)||kind==='centipede-burner'&&version<428?'Invalid mechanical body':validateMedicalRecord(value,true,true,false,false,false,false,false,false,true,true,false,version,false,kind);

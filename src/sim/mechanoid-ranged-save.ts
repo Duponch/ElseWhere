@@ -13,12 +13,12 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).every(k=>allowed.includes(k));
 const target=(v:unknown):v is string=>typeof v==='string'&&/^(pawn|animal|mech):[1-9]\d*$/.test(v)&&integer(Number(v.slice(v.indexOf(':')+1)),1);
-const clock=(kind:MechanoidKind,phase:'warmup'|'cooldown')=>kind==='lancer'?(phase==='warmup'?102:162):(phase==='warmup'?150:126);
+const clock=(kind:MechanoidKind,phase:'warmup'|'cooldown')=>kind==='centipede-burner'?(phase==='warmup'?75:504):kind==='lancer'?(phase==='warmup'?102:162):(phase==='warmup'?150:126);
 
 /** Busy clocks advance only in the combat owner; pauses cannot forge elapsed time. */
 export function validMechanoidRangedShape(value:unknown,kind:MechanoidKind,version:number,tick:number,coreNow297?:number):value is MechanoidRangedState {
  const physicalCoreNow297=validationCore297(version,tick,coreNow297);if(isCorePhysicalSchema297(version)&&!Number.isSafeInteger(physicalCoreNow297))return false;
-  if(version<197||!isMechanoidKind(kind)||kind==='scyther'||!integer(tick)||!integer(physicalCoreNow297)
+  if(version<197||kind==='centipede-burner'&&version<428||!isMechanoidKind(kind)||kind==='scyther'||!integer(tick)||!integer(physicalCoreNow297)
     ||!object(value)||!keys(value,['order','stance'])||value.order===null&&value.stance===null)return false;
   const core=physicalCoreNow297,o=value.order,s=value.stance;
   if(o!==null&&(!object(o)||!keys(o,['targetKey','admittedAtCore','jobUntilCore'])||!target(o.targetKey)

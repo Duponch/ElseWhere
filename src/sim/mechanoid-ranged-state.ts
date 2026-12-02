@@ -1,6 +1,6 @@
 import type { LivingTargetKey } from './combat-target.ts';
-export type RangedMechanoidKind='lancer'|'pikeman';
-export type IntrinsicMechGunId='lancer-gun'|'pikeman-gun';
+export type RangedMechanoidKind='lancer'|'pikeman'|'centipede-burner';
+export type IntrinsicMechGunId='lancer-gun'|'pikeman-gun'|'inferno-gun';
 export interface MechanoidRangedOrder {
   targetKey:LivingTargetKey;admittedAtCore:number;jobUntilCore:number;
 }

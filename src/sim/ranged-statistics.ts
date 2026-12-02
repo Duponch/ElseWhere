@@ -9,10 +9,10 @@ import { BLOWBACK_FACTS_340,type BlowbackRanged340,type RangedBurst340 } from '.
 import { GUNS_FACTS_342,GUNS_ITEMS_342,isGun342,type Gun342 } from './guns-342.ts';
 import {AUTOCANNON_PROFILE_406,URANIUM_TURRET_PROFILE_410} from './autocannon-406.ts';
 import { MINI_TURRET_PROFILE } from './mini-turret-profile.ts';
-import { LANCER_GUN_PROFILE,PIKEMAN_GUN_PROFILE } from './mechanoid-ranged-profile.ts';
+import { LANCER_GUN_PROFILE,PIKEMAN_GUN_PROFILE,INFERNO_GUN_PROFILE_428 } from './mechanoid-ranged-profile.ts';
 
 /** Projectile identity is broader than inventory/equipment ItemId. */
-export type ProjectileProfileId='revolver'|'bolt-action-rifle'|'emp-launcher'|'short-bow'|'pump-shotgun'|'recurve-bow'|'greatbow'|'autopistol'|'machine-pistol'|'chain-shotgun'|'heavy-smg'|'lmg'|'assault-rifle'|'sniper-rifle'|'mini-turret-gun'|'autocannon-turret-gun'|'uranium-slug-turret-gun'|'lancer-gun'|'pikeman-gun'|Ordnance402;
+export type ProjectileProfileId='revolver'|'bolt-action-rifle'|'emp-launcher'|'short-bow'|'pump-shotgun'|'recurve-bow'|'greatbow'|'autopistol'|'machine-pistol'|'chain-shotgun'|'heavy-smg'|'lmg'|'assault-rifle'|'sniper-rifle'|'mini-turret-gun'|'autocannon-turret-gun'|'uranium-slug-turret-gun'|'lancer-gun'|'pikeman-gun'|'inferno-gun'|Ordnance402;
 
 /** Data/units shared by the persistent shooting skill and attack producer. See the explicit
  * current/historical source decisions in research/ranged-statistics-reference. */
@@ -114,8 +114,8 @@ export function rangedWeaponProfile(item:unknown,quality:WeaponQuality):Revolver
 export function projectileProfile(item:unknown,quality:WeaponQuality):RevolverProfile|undefined {
   if(item==='uranium-slug-turret-gun')return quality==='normal'?URANIUM_TURRET_PROFILE_410:undefined;
   if(item==='autocannon-turret-gun')return quality==='normal'?AUTOCANNON_PROFILE_406:undefined;
-  if(item==='mini-turret-gun'||item==='lancer-gun'||item==='pikeman-gun')return quality==='normal'?
-    item==='mini-turret-gun'?MINI_TURRET_PROFILE:item==='lancer-gun'?LANCER_GUN_PROFILE:PIKEMAN_GUN_PROFILE:undefined;
+  if(item==='mini-turret-gun'||item==='lancer-gun'||item==='pikeman-gun'||item==='inferno-gun')return quality==='normal'?
+    item==='mini-turret-gun'?MINI_TURRET_PROFILE:item==='inferno-gun'?INFERNO_GUN_PROFILE_428:item==='lancer-gun'?LANCER_GUN_PROFILE:PIKEMAN_GUN_PROFILE:undefined;
   return rangedWeaponProfile(item,quality);
 }
 

@@ -22,7 +22,7 @@ export function validMechanoidComposition(value:unknown,ranged=false):value is M
   if(Object.keys(v).length!==2||!Object.hasOwn(v,'budget')||!Object.hasOwn(v,'roster')
     ||typeof budget!=='number'||!Number.isFinite(budget)||budget<(ranged?110:150)||budget>10000
     ||!Array.isArray(roster)||!roster.length||roster.length>90||Object.keys(roster).length!==roster.length
-    ||roster.some(k=>!isMechanoidKind(k)))return false;
+    ||roster.some(k=>!isMechanoidKind(k)||k==='centipede-burner'))return false;
   if(roster.every(k=>k==='scyther'))return budget>=150&&mechMaxPawnCost(budget)>=150&&roster.length===Math.floor(budget/150);
   if(!ranged||roster.some(k=>k==='scyther'))return false;
   const cap=mechMaxPawnCost(budget);let remaining=budget;

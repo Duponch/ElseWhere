@@ -13,8 +13,8 @@ export function registerWorldProjectile297(world:World,flight:BulletFlight,quali
   if(weaponItem==='uranium-slug-turret-gun'&&(world.schemaVersion<410||!world.structures.some(s=>s.kind==='uranium-slug-turret'&&s.turret&&flight.launcherKey===`structure:${s.id}`)))throw Error('Invalid uranium turret launcher.');
   if(weaponItem==='autocannon-turret-gun'&&(world.schemaVersion<406||!world.structures.some(s=>s.kind==='autocannon-turret'&&s.turret&&flight.launcherKey===`structure:${s.id}`)))throw Error('Invalid autocannon launcher.');
   if(weaponItem==='mini-turret-gun'&&!world.structures.some(s=>s.kind==='mini-turret'&&s.turret&&flight.launcherKey===`structure:${s.id}`&&s.id<world.nextId))throw new RangeError('Invalid intrinsic emission owner');
-  if((weaponItem==='lancer-gun'||weaponItem==='pikeman-gun')&&(world.schemaVersion<197||quality!=='normal'||flight.equipmentKey!==null
-    ||!world.mechanoids?.some(m=>m.mechKind===(weaponItem==='lancer-gun'?'lancer':'pikeman')&&m.state!=='dead'&&!m.health?.death
+  if((weaponItem==='lancer-gun'||weaponItem==='pikeman-gun'||weaponItem==='inferno-gun')&&(world.schemaVersion<197||weaponItem==='inferno-gun'&&world.schemaVersion<428||quality!=='normal'||flight.equipmentKey!==null
+    ||!world.mechanoids?.some(m=>m.mechKind===(weaponItem==='lancer-gun'?'lancer':weaponItem==='inferno-gun'?'centipede-burner':'pikeman')&&m.state!=='dead'&&!m.health?.death
       &&flight.launcherKey===`mech:${m.id}`&&m.id<world.nextId)))throw new RangeError('Invalid mechanical emission owner');
   const projectile:WorldProjectile={id:world.nextId,quality,...weaponItem!=='revolver'?{weaponItem}:{},emittedAtCore:at,advancedAtCore:at,flight:{...flight,origin:{...flight.origin},destination:{...flight.destination}},relations:{friendlyPawnIds:[...new Set(relations.friendlyPawnIds)].sort((a,b)=>a-b),friendlyFireFactor:relations.friendlyFireFactor,
     ...relations.friendlyTargetKeys!==undefined?{friendlyTargetKeys:[...new Set(relations.friendlyTargetKeys)].sort()}:{}},arrival:null};

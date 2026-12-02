@@ -17,6 +17,10 @@ import { structureById } from './structure-navigation.ts';
 
 /** The authored rig names its pieces independently of the medical namespace. */
 export function mechanoidPartIndex(kind:MechanoidKind,visualId:string):number {
+  if(kind==='centipede-burner'){
+    const mapped=visualId==='torso'?'thorax':visualId==='neck'?'head':visualId==='left-eye'?'left-sight-sensor':visualId==='right-eye'?'right-sight-sensor':visualId.includes('front')?visualId.startsWith('left')?'ring-3':'ring-4':visualId.includes('rear')?visualId.startsWith('left')?'ring-5':'ring-6':visualId;
+    return mechanoidBodyModel(kind).parts.findIndex(p=>p.id===`centipede-burner-${mapped}`);
+  }
   const id=visualId==='torso'?`${kind}-thorax`:visualId==='left-eye'?`${kind}-left-sight-sensor`:visualId==='right-eye'?`${kind}-right-sight-sensor`:`${kind}-${visualId}`;
   return mechanoidBodyModel(kind).parts.findIndex(part=>part.id===id);
 }

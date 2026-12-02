@@ -26,7 +26,7 @@ import {MORTAR_SHOT_ARC_404} from './mortar-shells-404.ts';
 import {startMortarExplosion404} from './bomb-system.ts';
 import {isOrdnance402,ordnance402} from './ordnance-402.ts';
 import {advanceBlindSmoke402} from './blind-smoke-402.ts';
-import { startOrdnanceExplosion402,advanceBombWave,applyStructureExternalDamage,startEmpExplosion } from './bomb-system.ts';
+import { startInfernoExplosion428,startOrdnanceExplosion402,advanceBombWave,applyStructureExternalDamage,startEmpExplosion } from './bomb-system.ts';
 import { damageResource,damagePile } from './thing-damage.ts';
 import { pileMaxHp,resourceMaxHp,structureMaxHp } from './thing-damage-rules.ts';
 import type {LivingTargetKey} from './combat-target.ts';
@@ -142,6 +142,7 @@ export function createCoreProjectileStepper297(world:World) {
       if(a.kind==='impact'){startMortarExplosion404(world,p,core);impact();}
       continue;
     }
+    if(p.weaponItem==='inferno-gun'){if(a.kind!=='exit'){startInfernoExplosion428(world,p,core);impact();}continue;}
     if(isOrdnance402(p.weaponItem)){
       if(a.kind!=='exit'){startOrdnanceExplosion402(world,p,core);impact();}
       continue;

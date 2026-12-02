@@ -49,6 +49,11 @@ export function mechanoidCombatBatch(w:World,getBlocked:NavigationGrid=()=>block
 export const readMechRaid=mechanicalDuty256;
 export function mechanoidMeleeTools(m:Mechanoid):MeleeTool[] {
   const tools:MeleeTool[]=[];
+  if(m.mechKind==='centipede-burner'){
+    tools.push({id:'head',damage:17,kind:'blunt',penetration:.255,cooldownCore:156,weight:17*1.255/2.6*.2});
+    if(mechaAssessment(m).capacities.manipulation>0)tools.push({id:'barrel',damage:11.7,kind:'blunt',penetration:.1755,cooldownCore:156,weight:11.7*1.1755/2.6});
+    return rankMeleeTools(tools);
+  }
   if(m.mechKind!=='scyther'){
     const model=mechanoidBodyModel(m.mechKind),record=m.health;
     const efficiencies=bodyEfficiencies({damage:record?.injuries.map(i=>({part:i.part,loss:i.severity/HP_UNIT}))??[],missing:record?.missing.map(p=>p.part)??[],pain:0},model);

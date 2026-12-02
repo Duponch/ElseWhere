@@ -20,6 +20,7 @@ export type MechanicalBody={mechKind:MechanoidKind;health?:MedicalRecord};
 const HEALTHY_MECHANICAL=Object.freeze({
   scyther:assessBody(HEALTHY_BODY_INPUT,mechanoidBodyModel('scyther')),
   lancer:assessBody(HEALTHY_BODY_INPUT,mechanoidBodyModel('lancer')),
+  'centipede-burner':assessBody(HEALTHY_BODY_INPUT,mechanoidBodyModel('centipede-burner')),
   pikeman:assessBody(HEALTHY_BODY_INPUT,mechanoidBodyModel('pikeman')),
 });
 function ownerModel(owner:MechanicalBody){

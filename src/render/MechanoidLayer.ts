@@ -209,7 +209,7 @@ class MechanicalRaceBatch {
       if(!stepping)this.gait.halt(actor.id,tick,GAIT_RATE);
       const strike=!fallen&&!traveling&&!actor.stun?actor.melee?.strike:undefined,tool=strike?.tool??'';
       rig.setXYZW(i,stepping?1:0,strike?coreTimeSeconds(strike.atCore,origin):0,strike?(strike.untilCore-strike.atCore)/60:0,fallen?1:0);
-      const attackBone=tool==='head'?9:tool.includes('left')?(this.kind==='pikeman'?3:1):tool.includes('right')?(this.kind==='pikeman'?4:2):0;
+      const attackBone=tool==='head'?9:tool.includes('left')?((this.kind==='pikeman'||this.kind==='centipede-burner')?3:1):tool.includes('right')?((this.kind==='pikeman'||this.kind==='centipede-burner')?4:2):0;
       gait.setXY(i,phase??0,strike?attackBone:actor.ranged?.stance?.phase==='warmup'?10:0);
       mask.setXY(i,...visualMask);carrierState.setXYZW(i,0,0,0,0);transfer.setXY(i,0,0);
     };
@@ -223,7 +223,7 @@ class MechanicalRaceBatch {
   forEachPose(visit:(id:number,x:number,y:number,z:number,height:number,radius:number,dead:boolean)=>void):void {
     if(!this.body)return;const g=this.body.geometry,from=g.getAttribute('aFrom'),to=g.getAttribute('aTo'),times=g.getAttribute('aTravel'),rig=g.getAttribute('aRig');
     this.records.forEach((actor,i)=>{if(actor.pile)return;const start=times.getX(i),end=times.getY(i),alpha=end>start?THREE.MathUtils.clamp((this.travelTime.value-start)/(end-start),0,1):this.blend.value;
-      const cached=this.animationCache.presentedRoot(i,from,to,times,this.travelTime.value,this.blend.value),fallen=rig.getW(i)>.5;visit(actor.id,cached?.x??THREE.MathUtils.lerp(from.getX(i),to.getX(i),alpha),cached?.y??travelHeight(from.getY(i),to.getY(i),THREE.MathUtils.lerp(times.getZ(i),Math.min(1,times.getW(i)),alpha)),cached?.z??THREE.MathUtils.lerp(from.getZ(i),to.getZ(i),alpha),fallen?1.30:this.kind==='pikeman'?1.36:this.kind==='lancer'?1.90:1.81,fallen?1.0:this.kind==='pikeman'?.88:.69,actor.state==='dead');});
+      const cached=this.animationCache.presentedRoot(i,from,to,times,this.travelTime.value,this.blend.value),fallen=rig.getW(i)>.5;visit(actor.id,cached?.x??THREE.MathUtils.lerp(from.getX(i),to.getX(i),alpha),cached?.y??travelHeight(from.getY(i),to.getY(i),THREE.MathUtils.lerp(times.getZ(i),Math.min(1,times.getW(i)),alpha)),cached?.z??THREE.MathUtils.lerp(from.getZ(i),to.getZ(i),alpha),fallen?1.30:(this.kind==='pikeman'||this.kind==='centipede-burner')?1.36:this.kind==='lancer'?1.90:1.81,fallen?1.0:(this.kind==='pikeman'||this.kind==='centipede-burner')?.88:.69,actor.state==='dead');});
   }
   presentAnimations(pawns?:PawnLayer):void {
     if(!this.body)return;const g=this.body.geometry,from=g.getAttribute('aFrom'),to=g.getAttribute('aTo'),travel=g.getAttribute('aTravel');

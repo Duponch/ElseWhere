@@ -32,7 +32,7 @@ import { ANIMAL_PRODUCT_ITEM_DEFINITIONS } from './animal-product-items.ts';
 
 /** Prospective V219 carcasses; historical bills and filters do not adopt them. */
 export const V219_ITEM_IDS=['lancer-corpse','pikeman-corpse'] as const;
-export const MECH_CORPSE_ITEMS=['scyther-corpse',...V219_ITEM_IDS] as const;
+export const MECH_CORPSE_ITEMS=['scyther-corpse',...V219_ITEM_IDS,'centipede-burner-corpse'] as const;
 export type MechCorpseItem=typeof MECH_CORPSE_ITEMS[number];
 
 /** Runtime content, not an exhaustive reference catalogue. Values and unresolved
@@ -88,6 +88,7 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'unfinished-tshirt':Object.freeze({label:'T-shirt inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   'unfinished-jacket':Object.freeze({label:'Blouson inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   ...ANIMAL_PRODUCT_ITEM_DEFINITIONS,
+  'centipede-burner-corpse':Object.freeze({label:'Carcasse de mille-pattes incendiaire',kind:'mech-corpse',stackLimit:1,nutrition:0,maxIngest:0,color:0x9a967e}),
   'scyther-corpse':Object.freeze({label:'Carcasse de Scyther',kind:'mech-corpse',stackLimit:1,nutrition:0,maxIngest:0,color:0x93a4a5}),
   'lancer-corpse':Object.freeze({label:'Carcasse de Lancier',kind:'mech-corpse',stackLimit:1,nutrition:0,maxIngest:0,color:0xa49d88}),
   'pikeman-corpse':Object.freeze({label:'Carcasse de Piquier',kind:'mech-corpse',stackLimit:1,nutrition:0,maxIngest:0,color:0x8d9f9c}),

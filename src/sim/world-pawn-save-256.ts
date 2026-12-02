@@ -96,7 +96,7 @@ export function validWorldPawnsEnvelope256(raw:object,version:number,nowCore:num
   if(row.startingPawnLeftBehind&&(row.kind!=='human'||row.keepForever!==true)||row.everColonist&&row.kind!=='human'||row.mode==='active'&&row.clockCore!==s.atCore)return false;
  }
  if(Object.hasOwn(s,'discardedMechanical259')){if((version!==259&&version!==260&&(version!==261&&(Number(version)!==262&&!isSchema263OrLater(Number(version)))))||!dense(s.discardedMechanical259,nextId))return false;for(const r of s.discardedMechanical259){
-  if(!object(r)||!exact(r,['id','mechKind','factionId','originMapId','enteredAtAbsCore','discardedAtCore'])||!int(r.id,1,nextId-1)||ids.has(r.id)||!isMechanoidKind(r.mechKind)||!int(r.factionId,1)||!int(r.originMapId)||!int(r.enteredAtAbsCore)||!int(r.discardedAtCore,0,isCorePhysicalSchema297(version)?nowCore:Number(s.atCore))||!isCorePhysicalSchema297(version)&&Number(r.discardedAtCore)%10)return false;ids.add(r.id);
+  if(!object(r)||!exact(r,['id','mechKind','factionId','originMapId','enteredAtAbsCore','discardedAtCore'])||!int(r.id,1,nextId-1)||ids.has(r.id)||!isMechanoidKind(r.mechKind)||version<428&&r.mechKind==='centipede-burner'||!int(r.factionId,1)||!int(r.originMapId)||!int(r.enteredAtAbsCore)||!int(r.discardedAtCore,0,isCorePhysicalSchema297(version)?nowCore:Number(s.atCore))||!isCorePhysicalSchema297(version)&&Number(r.discardedAtCore)%10)return false;ids.add(r.id);
  }}return validPhysicalWorldPawnOrder256(s as unknown as WorldPawnsState256,nextId);
 }
 /** All caller-owned originals and namespaces must already be enumerated. The

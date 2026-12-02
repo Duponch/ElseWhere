@@ -1,6 +1,7 @@
 import type {AnimalPartId256,AnimalBodyGroup256} from './animal-anatomy-v256.ts';
 /** Natural adult human body. Rules/provenance: docs/research/body-reference.md.
  * These IDs describe anatomy, not GPU bones, item IDs or mesh names. */
+export type CentipedePartId428=`centipede-burner-${'thorax'|'head'|'brain'|'smell-sensor'|'reactor'|'ring-2'|'ring-3'|'ring-4'|'ring-5'|'ring-6'|`${'left'|'right'}-${'sight-sensor'|'hearing-sensor'|'fluid-reprocessor'}`}`;
 type Side = 'left' | 'right';
 export type ScytherPartId = 'scyther-thorax'|'scyther-neck'|'scyther-head'|'scyther-brain'|'scyther-smell-sensor'|'scyther-reactor'
   | `scyther-${Side}-${'sight-sensor'|'hearing-sensor'|'shoulder'|'arm'|'blade'|'hand'|'pinky'|'middle-finger'|'index-finger'|'thumb'|'leg'|'foot'|'fluid-reprocessor'}`;
@@ -12,7 +13,7 @@ export type PikemanPartId='pikeman-thorax'|'pikeman-neck'|'pikeman-head'|'pikema
 type PairedPart = 'eye' | 'ear' | 'lung' | 'kidney' | 'shoulder' | 'clavicle' | 'arm' | 'humerus' | 'radius' | 'hand'
   | 'pinky' | 'ring-finger' | 'middle-finger' | 'index-finger' | 'thumb'
   | 'leg' | 'femur' | 'tibia' | 'foot' | 'little-toe' | 'fourth-toe' | 'middle-toe' | 'second-toe' | 'big-toe';
-export type BodyPartId = AnimalPartId256 | 'torso' | 'ribcage' | 'sternum' | 'pelvis' | 'spine' | 'stomach' | 'heart' | 'liver'
+export type BodyPartId = CentipedePartId428 | AnimalPartId256 | 'torso' | 'ribcage' | 'sternum' | 'pelvis' | 'spine' | 'stomach' | 'heart' | 'liver'
   | 'neck' | 'head' | 'skull' | 'brain' | 'nose' | 'jaw' | 'tongue' | 'waist' | 'hump' | `${Side}-${PairedPart}`
   | 'tail' | `${Side}-${'front'|'rear'}-${'leg'|'paw'|'hoof'}` | ScytherPartId | LancerPartId | PikemanPartId;
 export type BodyGroup = AnimalBodyGroup256 | 'torso' | 'neck' | 'upper-head' | 'full-head' | 'eyes' | 'mouth' | 'teeth'

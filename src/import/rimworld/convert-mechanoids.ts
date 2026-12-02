@@ -19,8 +19,8 @@ import {validateMechanoidMedicalRecord} from '../../sim/injury-validation.ts';
 import {actualMechanicalBirthFaction259} from '../../sim/mechanoid-world-faction-259.ts';
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
 
-export const RWS_MECH_KIND:Readonly<Record<string,MechanoidKind>>={Mech_Scyther:'scyther',Mech_Lancer:'lancer',Mech_Pikeman:'pikeman'};
-const rawBodies:Readonly<Record<MechanoidKind,string>>={scyther:'Scyther',lancer:'Lancer',pikeman:'Pikeman'};
+export const RWS_MECH_KIND:Readonly<Record<string,MechanoidKind>>={Mech_Scyther:'scyther',Mech_Lancer:'lancer',Mech_Pikeman:'pikeman',Mech_CentipedeBurner:'centipede-burner'};
+const rawBodies:Readonly<Record<MechanoidKind,string>>={scyther:'Scyther',lancer:'Lancer',pikeman:'Pikeman','centipede-burner':'MechanicalCentipede'};
 const ref=(s:string|undefined):string|undefined=>s?.replace(/^Thing_/, '');
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 
@@ -29,7 +29,7 @@ const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
  * parts use the same pre-order, including the Scyther's two blades. */
 export function coreMechanoidPart(kind:MechanoidKind,body:string|undefined,index:number|undefined):BodyPartId|undefined {
  if(body!==rawBodies[kind]||index===undefined||!Number.isInteger(index)||index<0)return undefined;
- return mechanoidBodyModel(kind).parts[index===5?6:index===6?5:index]?.id;
+ return mechanoidBodyModel(kind).parts[kind==='centipede-burner'?index:index===5?6:index===6?5:index]?.id;
 }
 
 function importMechHealth(ctx:ImportContext,t:RwsThing,m:Mechanoid):void {
@@ -108,7 +108,7 @@ export function importRwsMechanoids(ctx:ImportContext):void {
  for(const t of sources){
   notes.countBefore('colonists');
   const kind=RWS_MECH_KIND[t.def];
-  if(!kind){notes.def('colonists',t.def,'dropped',undefined,`Espèce mécanique ${t.def} absente du modèle d’Elsewhere.`);continue;}
+  if(!kind||kind==='centipede-burner'&&w.schemaVersion<428){notes.def('colonists',t.def,'dropped',undefined,`Espèce mécanique ${t.def} absente du modèle d’Elsewhere.`);continue;}
   if(!t.pos){notes.def('colonists',t.def,'dropped',kind,'Position du propriétaire mécanique absente.');continue;}
   const local=ctx.coordinates.cell(t.pos);
   if(!ctx.inside(local)||w.tiles[ctx.index(local)]?.terrain==='rock'){

@@ -10,7 +10,7 @@ export function validMechCorpseShape(value:unknown,version:number,tick:number):b
   const c=value.mechCorpse,o=value.owner;
   return version>=194&&value.kind==='mech-corpse'&&value.quantity===1
     &&object(c)&&Object.keys(c).every(k=>['mechKind','health','heading'].includes(k))&&isMechanoidKind(c.mechKind)
-    &&value.item===`${c.mechKind}-corpse`&&(version>=197||c.mechKind==='scyther')
+    &&(version>=428||c.mechKind!=='centipede-burner')&&value.item===`${c.mechKind}-corpse`&&(version>=197||c.mechKind==='scyther')
     &&validMechaMedicalRecord(c.health,tick,true,c.mechKind,version)
     &&(c.heading===undefined||typeof c.heading==='number'&&Number.isFinite(c.heading)&&Math.abs(c.heading)<=Math.PI*2)
     &&object(o)&&typeof o.type==='string'&&['ground','pawn'].includes(o.type)
@@ -18,6 +18,6 @@ export function validMechCorpseShape(value:unknown,version:number,tick:number):b
 }
 export function validMechSalvageLedger(w:World,version:number):boolean {
   const s=w.mechSalvage;
-  return s===undefined||version>=194&&object(s)&&Object.keys(s).length===2&&Number.isSafeInteger(s.completed)&&s.completed>0
-    &&Number.isSafeInteger(s.steel)&&s.steel>=0&&s.steel<=s.completed*23;
+  return s===undefined||version>=194&&object(s)&&Object.keys(s).every(k=>['completed','steel',...version>=428?['heavyCompleted428','plasteel428']:[]].includes(k))&&Number.isSafeInteger(s.completed)&&s.completed>0
+    &&Number.isSafeInteger(s.steel)&&s.steel>=0&&((s.heavyCompleted428===undefined&&s.plasteel428===undefined)?s.steel<=s.completed*23:version>=428&&Number.isSafeInteger(s.heavyCompleted428)&&Number(s.heavyCompleted428)>0&&Number(s.heavyCompleted428)<=s.completed&&Number.isSafeInteger(s.plasteel428)&&Number(s.plasteel428)>=0&&Number(s.plasteel428)<=Number(s.heavyCompleted428)*15&&s.steel<=(s.completed-Number(s.heavyCompleted428))*23+Number(s.heavyCompleted428)*45);
 }

@@ -1,3 +1,5 @@
+import {emitOrdnance402} from './emp-emission.ts';
+import type {BulletEmissionInput} from './bullet-emission.ts';
 import {blindSmokeOnLine402} from './blind-smoke-402.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297,effectiveLocal297} from './core-phase-297.ts';
@@ -52,8 +54,9 @@ export function mechanoidGunAvailable(w:World,m:Mechanoid,core:number,q:Mechanoi
 export function planMechanoidShot(w:World,m:Mechanoid,key:LivingTargetKey,q:MechanoidRangedQueries,
   stage:'admission'|'warmup'|'emission',core=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10) {
   const profile=mechanoidRangedProfile(m.mechKind),target=combatTargetByKey(w,key);
-  if(!profile||!target||!mechanoidEnemy(w,m,target)||distanceSquared(m,target)>72**2)return {reason:'Cible mécanique absente ou invalide.'} as const;
+  if(m.mechKind==='centipede-burner'&&w.schemaVersion<428||!profile||!target||!mechanoidEnemy(w,m,target)||distanceSquared(m,target)>72**2)return {reason:'Cible mécanique absente ou invalide.'} as const;
   if(stage!=='warmup'&&!mechanoidGunAvailable(w,m,core,q))return {reason:'Canon mécanique indisponible.'} as const;
+  if(m.mechKind==='centipede-burner'&&m.psychicBerserk417===undefined&&stage==='admission'&&(w.mechanoids??[]).some(friend=>friend!==m&&friend.state!=='dead'&&distanceSquared(friend,target)<9))return {reason:'Un alli\u00e9 m\u00e9canique est trop pr\u00e8s de la cible incendiaire.'} as const;
   if(!q.stands()(m))return {reason:'Poste de tir non stable.'} as const;
   const line=findShotLine(q.grid(),m,{cell:target,leans:!isAnimalTarget(target)&&!['downed','resting','sleeping'].includes(target.state)},profile.range);
   if(!line.ok)return {reason:line.reason==='range'?'Cible hors portée.':'Ligne de tir bloquée.'} as const;
@@ -174,9 +177,10 @@ export function advanceMechanoidRanged(w:World,m:Mechanoid,core:number,q:Mechano
     const report=shotAim({distance:line.distance,pawnAccuracy:shootingAccuracy(8,c.sight,c.manipulation).perCell,
       weaponAccuracy:profile.accuracy,targetSize:combatTargetSize(target,w.schemaVersion),standing:!['sleeping','resting','downed'].includes(target.state),
       weather:weatherShotFactor(w,m,target),blindSmoke:blindSmokeOnLine402(w,line.from,line.to)},cover.passChance);
-    const random={rng:w.rng},emission=emitRevolverBullet({grid:q.grid(),line,origin:{x:m.x+.5,z:m.z+.5},launcherKey:`mech:${m.id}`,equipmentKey:null,
+    const random={rng:w.rng},input:BulletEmissionInput={grid:q.grid(),line,origin:{x:m.x+.5,z:m.z+.5},launcherKey:`mech:${m.id}`,equipmentKey:null,
       target:{key:combatTargetKey(target),cell:target,full:false,canBenefitFromCover:true},aim:report,cover,profile,canHitOtherPawns:true,
-      preventFriendlyFire:false,coverAnchor:key=>q.targets().anchor(key)},()=>healthRandom(random));
+      preventFriendlyFire:false,coverAnchor:key=>q.targets().anchor(key)};
+    const emission=m.mechKind==='centipede-burner'?emitOrdnance402(input,()=>healthRandom(random),m,3.5):emitRevolverBullet(input,()=>healthRandom(random));
     registerWorldProjectile(w,emission.flight,'normal',{friendlyPawnIds:[],friendlyTargetKeys:(w.mechanoids??[]).filter(friend=>m.psychicBerserk417===undefined&&friend.psychicBerserk417===undefined).map(friend=>`mech:${friend.id}` as const),
       friendlyFireFactor:friendlyFireFactor(w)},random.rng,core,mechanoidGunId(m.mechKind)!);
   }

@@ -68,6 +68,13 @@ export function startOrbitalBombWave421(w:World,sourceId:number,instigatorKey:Bo
   if(region)region.temperature=Math.min(1000,region.temperature+5*cells.length/region.cells.length);
   return true;
 }
+export function startInfernoExplosion428(w:World,p:WorldProjectile,core:number):void {
+ if(w.schemaVersion<428||p.weaponItem!=='inferno-gun'||!w.projectiles?.includes(p)||p.arrival?.kind!=='impact'||p.advancedAtCore!==core||!Number.isSafeInteger(w.nextId+1)||(w.bombWaves?.length??0)>=w.width*w.height)throw Error('Invalid intrinsic inferno impact');
+ const center={x:Math.floor(p.arrival.point.x),z:Math.floor(p.arrival.point.z)};
+ const wave:MiniTurretBombWave={id:w.nextId,sourceId:p.id,instigatorKey:p.flight.launcherKey as BombInstigatorKey,center,startedAtCore:core,advancedAtCore:core,cells:captureBombCells(w,center,2.4,true),nextCell:0,damagedThingKeys:[],inferno428:true};
+ if(!validBombWaveShape(wave,w.schemaVersion))throw Error('Invalid inferno wave');
+ w.nextId++;(w.bombWaves??=[]).push(wave);
+}
 export function startOrdnanceExplosion402(w:World,p:WorldProjectile,core:number):void {
   if(w.schemaVersion<402||!isOrdnance402(p.weaponItem)||p.arrival?.kind!=='impact'||p.advancedAtCore!==core)
     throw new RangeError('Invalid ordnance impact');
@@ -161,9 +168,9 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,read
   const mortar=wave.mortarShell404&&MORTAR_SHELLS_404[wave.mortarShell404];
   const special=wave.ied357&&'special412'in wave.ied357?IED_SPECIAL_412[wave.ied357.special412]:undefined;
   const antigrain=wave.mortarShell404==='shell-antigrain'||special?.shell==='shell-antigrain';
-  const damage=ordnance?.fireBurst?'flame':facts?.damage??mortar?.damage??special?.damage;
+  const damage=wave.inferno428?'flame':ordnance?.fireBurst?'flame':facts?.damage??mortar?.damage??special?.damage;
   const profile=ordnance&&projectileProfile(ordnance.weapon,ordnance.quality);
-  const baseAmount=wave.rocketSwarm414?ROCKET_SWARM_414.damage:profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;
+  const baseAmount=wave.inferno428?10:wave.rocketSwarm414?ROCKET_SWARM_414.damage:profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;
   let local:ProjectileScene|undefined;const scene=()=>readScene?.()??(local??=captureWorldProjectileTargets(w).scene(new Set(),1));
   const affected=new Set(wave.damagedThingKeys);let changed=false;
   const invalidate=()=>{changed=true;local=undefined;afterImpact?.();};
@@ -214,7 +221,7 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,read
     if(wave.shortCircuit?.damage==='flame'||wave.animalDeath||wave.casketExplosion||wave.ied357?.damage==='flame'||damage==='flame') {
       const ignored=new Set(wave.casketExplosion?.ignoredThingKeys??[]);
       const allowed=new Set(snapshot.filter(t=>altitude(t.key)>=full&&!ignored.has(t.key)).map(t=>t.key.startsWith('packed:')?`structure:${idOf(t.key)}`:t.key));
-      if(applyFlameWaveCell(w,cell,core,affected,allowed,wave.casketExplosion||wave.ied357||ordnance?wave.instigatorKey:undefined,ordnance||mortar?amount:undefined))invalidate();
+      if(applyFlameWaveCell(w,cell,core,affected,allowed,wave.inferno428||wave.casketExplosion||wave.ied357||ordnance?wave.instigatorKey:undefined,wave.inferno428||ordnance||mortar?amount:undefined))invalidate();
       wave.nextCell++;continue;
     }
     const fireIds=(w.fires?.items??[]).filter(f=>{const p=firePosition(w,f);return p?.x===cell.x&&p.z===cell.z;}).map(f=>f.id);
