@@ -21,6 +21,7 @@ import {SCHEMA_VERSION,type World,type Command} from '../src/sim/types.ts';
 import {colonyWealth} from '../src/sim/colony-wealth.ts';
 import {refreshStock} from '../src/sim/materials.ts';
 import {structureRoomMarketValue} from '../src/sim/room-market-value.ts';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492.ts';
 
 const command=(w:World,c:Command)=>{const result=applyCommand(w,c);expect(result.ok,result.reason??JSON.stringify(c)).toBe(true);};
 const exact=(w:World)=>{const text=serializeWorld(w),copy=deserializeWorld(text);expect(serializeWorld(copy)).toBe(text);return copy;};
@@ -28,11 +29,11 @@ function until(w:World,done:()=>boolean,limit=500){for(let i=0;i<limit&&!done();
 /** Declared adults, full needs, zero work priorities, empty installed casket
  * and clear32² ground. No research/construction or clinical acquisition is
  * claimed. Entry, carry, closing, opening and cancellation are real services. */
-function camp(){
+function camp(casketPosition={x:14,z:10},patientPosition={x:8,z:12}){
  const w=deconstructionCamp(3),[actor,patient,helper]=w.pawns;w.jobs=[];w.piles=[];w.structures=[];w.packed=[];w.stockpiles=[];delete w.wildlife;delete w.arrivals;delete w.raids;
  for(const p of w.pawns){delete p.background;delete p.traits;delete p.health;p.hunger=100;p.rest=100;p.recreation.level=100;p.schedule.fill('work');p.bedId=null;for(const key of Object.keys(p.priorities) as (keyof typeof p.priorities)[])p.priorities[key]=0;}
- Object.assign(actor!,{x:4,z:10});Object.assign(patient!,{x:8,z:12});Object.assign(helper!,{x:20,z:10});
- const casket:PlayerCasket271={id:w.nextId++,kind:'cryptosleep-casket',x:14,z:10,orientation:0,footprint:'standard',material:'steel',cryptosleep:newCryptosleepHolder271(w.tick)};
+ Object.assign(actor!,{x:4,z:10});Object.assign(patient!,patientPosition);Object.assign(helper!,{x:20,z:10});
+ const casket:PlayerCasket271={id:w.nextId++,kind:'cryptosleep-casket',...casketPosition,orientation:0,footprint:'standard',material:'steel',cryptosleep:newCryptosleepHolder271(w.tick)};
  w.structures.push(casket);expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(w)).toEqual([]);return {w,actor:actor!,patient:patient!,helper:helper!,casket};
 }
 
@@ -65,13 +66,13 @@ test.each(['carry','closing'] as const)('stopping during%s keeps the original pa
 });
 
 test('a carried patient naturally recovering during500Core closing remains the same claimed local original until admission',()=>{
- const {w,actor,patient,casket}=camp();Object.assign(casket,{x:3,z:10});Object.assign(patient,{x:4,z:10});
+ const {w,actor,patient,casket}=camp({x:3,z:10},{x:4,z:10});
  // Declared valid near-threshold clinical fixture, not a played operation or
  // consumed dose. Exactly75real kernel pulses leave severity800000000; the
  // next pulse during closing restores consciousness without a forced edit.
  const phase=patient.id%20,start=(phase===0?1500:1480+phase)+1,record=createMedicalRecord(0);
  expect(administerAnesthetic(record,()=>.999999)).toBe(true);advanceMedical(record,start,{phase:patient.id%60,posture:'ground',starving:false,hunger:100,rest:100},()=>{throw Error('Prepared anesthetic cadence must not draw');});
- w.tick=start;w.deterioration!.lastTick=start;if(w.fires)w.fires.clockCore=start*10;patient.health=record;reconcilePawnHealth(w,patient);
+ setDeclaredSubsystemTick297(w,start);if(w.fires)w.fires.clockCore=start*10;patient.health=record;reconcilePawnHealth(w,patient);
  expect(anestheticStage(record.anesthetic!.severity)).toBe('sedated');expect(record.anesthetic!.severity).toBe(800_000_000);expect(patient.state).toBe('downed');expect(validateWorld(w)).toEqual([]);
  command(w,{type:'order-carry-cryptosleep',pawnId:actor.id,patientId:patient.id,casketId:casket.id});until(w,()=>actor.cryptosleepTask?.phase==='closing');const began=w.tick,resume=exact(w);
  let recovered=false;
@@ -111,7 +112,7 @@ test('contact helpers and task envelopes reject paused credit, skipped intervals
  expect(advanceCryptosleepContact271(t,10,true)).toBe('wait');expect(t).toMatchObject({phase:'closing',progressCore:0,lastWorkedAt:10});
  expect(advanceCryptosleepContact271(t,10,true)).toBe('wait');expect(t.progressCore).toBe(0);expect(advanceCryptosleepContact271(t,11,true)).toBe('wait');expect(t.progressCore).toBe(10);
  const before=structuredClone(t);expect(advanceCryptosleepContact271(t,13,true)).toBe('cancel');expect(t).toEqual(before);expect(advanceCryptosleepContact271(t,11,false)).toBe('cancel');expect(t).toEqual(before);
- expect(validCryptosleepTaskField271({cryptosleepTask:t},SCHEMA_VERSION,11,4)).toBe(true);expect(validCryptosleepTaskField271({cryptosleepTask:t},270,11,4)).toBe(false);expect(validCryptosleepTaskField271({cryptosleepTask:t},271,11,4)).toBe(true);expect(validCryptosleepTaskField271({cryptosleepTask:t},277,11,4)).toBe(false);
+ expect(validCryptosleepTaskField271({cryptosleepTask:t},SCHEMA_VERSION,11,4)).toBe(true);expect(validCryptosleepTaskField271({cryptosleepTask:t},270,11,4)).toBe(false);expect(validCryptosleepTaskField271({cryptosleepTask:t},271,11,4)).toBe(true);expect(validCryptosleepTaskField271({cryptosleepTask:t},277,11,4)).toBe(true);expect(validCryptosleepTaskField271({cryptosleepTask:t},SCHEMA_VERSION+1,11,4)).toBe(false);
  for(const change of [{progressCore:500},{progressCore:1},{lastWorkedAt:10},{action:'open'},{patientId:3},{phase:'pickup'}])expect(validCryptosleepTaskField271({cryptosleepTask:{...t,...change}},SCHEMA_VERSION,11,4)).toBe(false);
  expect(validCryptosleepTaskField271({cryptosleepTask:undefined},270,11,4)).toBe(false);
  const accessor=Object.defineProperty({...t},'action',{enumerable:true,get(){throw Error('Task accessor must not execute');}});

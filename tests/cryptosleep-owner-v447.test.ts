@@ -6,6 +6,7 @@ import {newWeaponState} from '../src/sim/equipment-rules';
 import {newApparelState} from '../src/sim/apparel-rules';
 import {newCryptosleepHolder271,type PlayerCasket271} from '../src/sim/cryptosleep-state-271';
 import {validateCryptosleepOwners271,registerCryptosleepThingIds271,validCryptosleepBuilding271} from '../src/sim/cryptosleep-owner-save-271';
+import {SCHEMA_VERSION} from '../src/sim/types';
 
 /** Owner-boundary fixture: original adult, bed, gear and inventory are prepared.
  * This does not claim paid construction, research or completion of entry. */
@@ -22,7 +23,7 @@ function contained(){
  c.cryptosleep.items=[
   {id:w.nextId++,kind:'wood',item:'wood',quantity:5,owner:{type:'inventory',pawnId:p.id}},
   {id:w.nextId++,kind:'weapon',item:'steel-longsword',quantity:1,owner:{type:'equipment',pawnId:p.id},weapon:newWeaponState('steel-longsword')},
-  {id:w.nextId++,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState('cloth-shirt')},
+  {id:w.nextId++,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState('cloth-shirt',undefined,271)},
  ];
  c.cryptosleep.packed=[{building:{id:w.nextId++,kind:'bed',x:7,z:8,orientation:0,footprint:'standard',material:'wood',quality:'normal'},owner:{type:'inventory',pawnId:p.id}}];
  w.structures.push(c);return {w,p,c,bed};
@@ -55,7 +56,8 @@ test('closed owner rejects active cargo, duplicate originals, wrong clinical mar
 });
 
 test('building header admits only the paid fixed definition and rejects future fields before reading accessors',()=>{
- const {w,c}=contained();expect(validCryptosleepBuilding271(c,271,w,w.tick)).toBe(true);expect(validCryptosleepBuilding271(c,272,w,w.tick)).toBe(true);expect(validCryptosleepBuilding271(c,278,w,w.tick)).toBe(false);
+ const {w,c}=contained();expect(validCryptosleepBuilding271(c,271,w,w.tick)).toBe(true);expect(validCryptosleepBuilding271(c,272,w,w.tick)).toBe(true);expect(validCryptosleepBuilding271(c,278,w,w.tick)).toBe(true);
+ expect(validCryptosleepBuilding271(c,SCHEMA_VERSION+1,w,w.tick)).toBe(false);
  expect(validCryptosleepBuilding271(c,270,w,w.tick)).toBe(false);
  for(const extra of [{power:{}},{fuel:{}},{quality:'normal'},{material:'wood'},{footprint:'legacy-single'},{damage:250},{factionId:undefined}])expect(validCryptosleepBuilding271({...c,...extra},271,w,w.tick)).toBe(false);
  let reads=0;const raw={...c};Object.defineProperty(raw,'material',{enumerable:true,get(){reads++;return 'steel';}});

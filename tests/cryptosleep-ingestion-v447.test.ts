@@ -49,7 +49,7 @@ test('local ingestion after resume owns an active clinical birth, civil notice a
 test('off-map ration ingestion after resume consumes its real item/mass once without a future clinical birth',()=>{
  const {w,p,h,g}=away(),meal={id:w.nextId++,kind:'food' as const,item:'survival-meal' as const,quantity:1,owner:{type:'inventory' as const,pawnId:p.id},foodPoison:{fraction:.5,cause:'incompetent-cook' as const}};
  g.items.push(meal);g.baseline.food=1;const notices:string[]=[];let draws=0;
- const result=advanceGroupIngestion(g,{tick:w.tick,schemaVersion:w.schemaVersion,foodPolicies:w.foodPolicies,foodPoisonFactor:1,random:()=>{draws++;return .1;},notice:(_p,message)=>notices.push(message)});
+ const result=advanceGroupIngestion(g,{tick:w.tick,coreAt299:g.lastPersonalTick*10,schemaVersion:w.schemaVersion,foodPolicies:w.foodPolicies,foodPoisonFactor:1,random:()=>{draws++;return .1;},notice:(_p,message)=>notices.push(message)});
  expect(g.members[0]).toBe(p);expect(g.items).toEqual([]);expect(g.ledger.foodConsumed).toBe(1);expect(result).toEqual({massRemovedGrams:300,removed:[{pawnId:p.id,grams:300}]});expect(draws).toBe(1);
  expect(h.foodPoisoning).toMatchObject({bornAt:3000,item:'survival-meal',cause:'incompetent-cook'});expect(p.hunger).toBe(100);expect(notices.filter(s=>s.includes('intoxication'))).toHaveLength(1);clinical(h);
  const restored=JSON.parse(JSON.stringify(h)) as MedicalRecord;expect(restored).toEqual(h);clinical(restored);
@@ -58,7 +58,7 @@ test('off-map ration ingestion after resume consumes its real item/mass once wit
 test('prospective foraged fruit ingestion after resume debits actual inventory and keeps its meal memory on civil time',()=>{
  const {w,p,h,g}=away(),fruit={id:w.nextId++,kind:'food' as const,item:'agave-fruit' as const,quantity:30,owner:{type:'inventory' as const,pawnId:p.id},...freshRot('agave-fruit',w.tick)};
  g.items.push(fruit);const owner:GroupFoodOwner256=Object.assign(g,{travel:{revision:1 as const,tickDelta:0,forage:newGroupForageRevision256(g.items)}});let draws=0;
- const result=ingestGroupFood256(w,owner,p,{random:()=>{draws++;return 0;},notice:()=>{}}),consumed=owner.travel!.forage.consumed['agave-fruit'];
+ const result=ingestGroupFood256(w,owner,p,{coreAt299:g.lastPersonalTick*10,random:()=>{draws++;return 0;},notice:()=>{}}),consumed=owner.travel!.forage.consumed['agave-fruit'];
  expect(consumed).toBeGreaterThan(0);expect(fruit.quantity).toBe(30-consumed);expect(result).toEqual({massRemovedGrams:consumed*30,removed:[{pawnId:p.id,grams:consumed*30}]});expect(owner.travel!.forage.gathered['agave-fruit']).toBe(0);expect(draws).toBe(1);
  expect(h.foodPoisoning).toMatchObject({bornAt:3000,cause:'dangerous-food',item:'agave-fruit'});expect(p.memories.find(m=>m.kind==='ate-raw-food')?.expiresAt).toBe(w.tick+6000);expect(medicalCivilTick271(h)).toBe(w.tick);clinical(h);
 });
