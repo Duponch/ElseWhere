@@ -12,6 +12,7 @@ import {ROT_DAYS} from '../src/sim/food-preservation';
 import {addMaterial} from '../src/sim/materials';
 import {deconstructionCamp} from './scenarios/deconstruction';
 import {pemmicanWorkshopV389} from './scenarios/pemmican-v389';
+import {asOldSchema} from './scenarios/old-schema';
 import {newCookingBill} from '../src/sim/cooking-bills';
 
 test('V389 original pemmican pile reuses bounded resident shapes and a separate original icon',()=>{
@@ -42,8 +43,8 @@ test('V389 research node reads actual integer micro-points, distinct placement a
   expect(researchProjects.filter(p=>p.x===node.x&&p.y===node.y)).toHaveLength(1);
   w.research={project:null,points:0,pemmican:{points:499*RESEARCH_SCALE}};
   expect(node.progress(w)!.points).toBe(499*RESEARCH_SCALE);expect(node.detail).toContain('Le lait est exclu');
-  const before=JSON.stringify(w),current=readResearchReadiness(w),old=structuredClone(w);Object.assign(old,{schemaVersion:247});
-  expect(readResearchReadiness(old).remainingCount).toBe(current.remainingCount-1);expect(JSON.stringify(w)).toBe(before);
+  const before=JSON.stringify(w),old=JSON.parse(asOldSchema(before,247)),withPemmican=JSON.parse(asOldSchema(before,248));
+  expect(readResearchReadiness(old).remainingCount).toBe(readResearchReadiness(withPemmican).remainingCount-1);expect(JSON.stringify(w)).toBe(before);
 });
 
 test('V389 add-menu hides unresearched recipes while preserving existing bills and their diagnostics',()=>{

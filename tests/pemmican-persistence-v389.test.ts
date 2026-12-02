@@ -6,22 +6,16 @@ import {validCookingOrder} from '../src/sim/player-cooking-save.ts';
 import {PEMMICAN_RESEARCH_COST} from '../src/sim/research.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {equipmentCamp} from './scenarios/equipment.ts';
-import {preparedCassandraExpedition} from './scenarios/secondary-incidents-v379.ts';
+import {preparedHistoricalCassandraExpedition} from './scenarios/secondary-incidents-v379.ts';
+import {asOldSchema,numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 import type {World} from '../src/sim/types.ts';
 
-/** Prepared old envelope: remove only new default permissions from a fresh
- * fixture. No historical fixture/file is rewritten by this test. */
-function historical(w:World):World {
-  (w as {schemaVersion:number}).schemaVersion=247;
-  for(const policy of w.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='pemmican');
-  if(w.research)delete w.research.pemmican;
-  for(const zone of w.stockpiles){delete (zone.filters as Record<string,unknown>).pemmican;if(zone.items)delete zone.items.pemmican;}
-  return w;
-}
+const historical=(json:string):World=>JSON.parse(asOldSchema(json,247));
+const historicalHome=()=>historical(readHistoricalSave(new URL('./fixtures/legacy-secondary-home-239.json.gz',import.meta.url)));
+const historicalExpedition=()=>historical(JSON.stringify(preparedHistoricalCassandraExpedition().w));
 test('247 migration preserves both maps, motion, policies and archives literally, granting only the schema number',()=>{
-  const {w}=preparedCassandraExpedition();historical(w);
-  const before=structuredClone(w),raw=JSON.stringify(w),next=deserializeWorld(raw);
-  expect(next).toEqual({...before,schemaVersion:248});expect(JSON.stringify(w)).toBe(raw);
+  const w=historicalExpedition(),raw=JSON.stringify(w),next=deserializeWorld(raw);
+  expect(next).toEqual(numberOnlyWorld(w as unknown as Record<string,unknown>));expect(JSON.stringify(w)).toBe(raw);
   expect(next.research?.pemmican).toBeUndefined();expect(validateWorld(next)).toEqual([]);
   expect(deserializeWorld(serializeWorld(next))).toEqual(next);
 });
@@ -38,10 +32,10 @@ test('future pemmican tokens refuse before old migration across item, policy, pr
     w=>w.pawns[0].health={foodPoisoning:{item:'pemmican'}},
   ];
   for(const probe of probes){
-    const w=historical(equipmentCamp(1));probe(w);const raw=JSON.stringify(w);
+    const w=historicalHome();probe(w);const raw=JSON.stringify(w);
     expect(()=>deserializeWorld(raw)).toThrow(/pemmican/i);expect(JSON.stringify(w)).toBe(raw);
   }
-  const {w}=preparedCassandraExpedition();historical(w);
+  const w=historicalExpedition();
   (w.secondarySite!.map.piles as unknown as Array<{item:string}>).push({item:'pemmican'});
   expect(()=>deserializeWorld(JSON.stringify(w))).toThrow(/pemmican/i);
 });
@@ -80,7 +74,7 @@ test('research progress is strict and queued pemmican keeps exact five-plus-five
 });
 
 test('old checkpoint and delta reject future records without changing the last adopted snapshot',()=>{
-  const w=historical(equipmentCamp(1)),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
+  const w=historicalHome(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   const first=structuredClone(encoder.encode(w,0,0)),accepted=decoder.adopt(first);expect(accepted.status).toBe('applied');
   if(accepted.status!=='applied')throw Error('Expected historical checkpoint');
   const before=structuredClone(accepted.world);
