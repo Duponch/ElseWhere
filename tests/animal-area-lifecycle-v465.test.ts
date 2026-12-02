@@ -2,7 +2,7 @@ import {BLOOD_UNIT} from '../src/sim/injury-rules.ts';
 import {reconcileMedicalDeath} from '../src/sim/injury-state.ts';
 import {validCorpseShape} from '../src/sim/corpse-save.ts';
 import {expect,test} from 'vitest';
-import {readFileSync} from 'node:fs';
+import {readArchivedTestRun} from './test-output.ts';
 import {createHash} from 'node:crypto';
 import {animalHaulingCamp459} from './scenarios/animal-hauling-v459.ts';
 import {registryCamp,preparedMap} from './helpers/world-maps-v255.ts';
@@ -91,16 +91,17 @@ test('geographic MapRemoved removes a ground corpse preference while transferrin
  // inventory is not currently represented; no such holder is manufactured.
  // Actual abandonment removes its reference before the body is truly lost,
  // while the acquired humans independently enter their real WorldPawns.
- const input=readFileSync(source,'utf8');expect(createHash('sha256').update(input).digest('hex')).toBe(sourceSHA);
+ const input=readArchivedTestRun(source);expect(createHash('sha256').update(input).digest('hex')).toBe(sourceSHA);
  const campaign=deserializeCampaign(input);if(!('pawns'in campaign))throw Error('The acquired loaded settlement is required');const root=campaign,map=registeredMap(root,1)!;
  expect(root.tick).toBe(736);expect(root.planet?.revision).toBe(3);expect(map.climate?.revision).toBe(4);expect(map.site?.revision).toBe(3);expect(root.worldMaps!.sites.find(s=>s.id===1)?.kind).toBe('camp');
  const animal=map.wildlife!.animals.find(a=>a.id===59485)!;expect(animal).toMatchObject({species:'hare',state:'idle'});expect(animal.health).toBeUndefined();
  const pawn=map.pawns.find(p=>p.id===7)!;expect(pawn.name).toBe('Milo');animal.domestic={since:map.tick,care:'herbal',tameness:5,nextDecay:map.tick+6000};const areaId=named(map,animal);
  animal.health=createAnimalMedicalRecord256(map,animal);animal.health.bloodLoss=BLOOD_UNIT;reconcileMedicalDeath(animal.health);expect(animal.health.death).toMatchObject({tick:map.tick,cause:'blood-loss'});reconcileAnimalHealth(map,animal);advanceCorpses(map);
  const body=map.piles.find(p=>p.id===animal.id)!;expect(body.corpse?.animalMapAreas287).toEqual({revision:1,assignments:[{mapId:1,choice:{kind:'allowed',areaId}}]});expect(map.wildlife!.animals).not.toContain(animal);
- expect(validCorpseShape(body as unknown as Record<string,unknown>,287)).toBe(true);
- const rejectedInventory={...body,owner:{type:'inventory',pawnId:pawn.id}};expect(validCorpseShape(rejectedInventory,287)).toBe(false);
- const withoutNewField=structuredClone(rejectedInventory);delete withoutNewField.corpse!.animalMapAreas287;expect(validCorpseShape(withoutNewField,287)).toBe(false);
+ expect(validCorpseShape(body as unknown as Record<string,unknown>,map.schemaVersion)).toBe(true);
+ expect(validCorpseShape(body as unknown as Record<string,unknown>,287)).toBe(false); // actual revival data belongs to 417 and later
+ const rejectedInventory={...body,owner:{type:'inventory',pawnId:pawn.id}};expect(validCorpseShape(rejectedInventory,map.schemaVersion)).toBe(false);
+ const withoutNewField=structuredClone(rejectedInventory);delete withoutNewField.corpse!.animalMapAreas287;expect(validCorpseShape(withoutNewField,map.schemaVersion)).toBe(false);
  expect(body.owner.type).toBe('ground');flushRegisteredMap(map);root.worldMaps!.selectedMapId=0;expect(validateWorld(root)).toEqual([]);
  const state=root.worldPawns!,before=JSON.stringify(root),preview=prepareMapRemoved259(root,map,1,false);expect(preview.ok,preview.ok?'':preview.reason).toBe(true);if(!preview.ok)throw Error(preview.reason);expect(preview.current()).toBe(true);expect(JSON.stringify(root)).toBe(before);
  const result=abandonRegisteredMap(root,1,true);expect(result.ok,result.reason).toBe(true);expect(root.worldPawns).toBe(state);

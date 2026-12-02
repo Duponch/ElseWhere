@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +44,22 @@ export function testOutputDirectory(directory: string): string {
   const output = path.dirname(testOutputPath(path.join(directory, '.directory')) as string);
   mkdirSync(output, { recursive: true });
   return output;
+}
+
+/** Use the immutable run in the current checkout or the primary checkout
+ * of a linked worktree. The caller still verifies the acquired input's hash. */
+export function readArchivedTestRun(file:string):string {
+  if(existsSync(file))return readFileSync(file,'utf8');
+  const git=path.resolve('.git');
+  if(statSync(git,{throwIfNoEntry:false})?.isFile()){
+    const pointer=/^gitdir: (.+)$/i.exec(readFileSync(git,'utf8').trim());
+    if(pointer){
+      const metadata=path.resolve(path.dirname(git),pointer[1]!);
+      const common=path.resolve(metadata,readFileSync(path.join(metadata,'commondir'),'utf8').trim());
+      return readFileSync(path.join(path.dirname(common),file),'utf8');
+    }
+  }
+  return readFileSync(file,'utf8');
 }
 
 export const writeTestFileSync: typeof writeFileSync = (file, data, options) =>
