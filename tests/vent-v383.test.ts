@@ -6,12 +6,15 @@ import {thermalLayout,reconcileTemperature} from '../src/sim/temperature.ts';
 import type {ThermalLayout} from '../src/sim/thermal-topology.ts';
 import {validateFurniture} from '../src/sim/furniture-transfer-save.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
-import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
+import type {World} from '../src/sim/types.ts';
 import {ventWorkshopV383,ventRoomWitnessV383} from './scenarios/vent-v383.ts';
-import {preparedCassandraExpedition} from './scenarios/secondary-incidents-v379.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
+import {selectedMap} from '../src/sim/secondary-site-context';
 
 function until(w:World,done:()=>boolean,limit=2200){for(let i=0;i<limit&&!done();i++)stepWorld(w);expect(done(),`tick${w.tick}: ${JSON.stringify(w.pawns.map(p=>({state:p.state,job:p.jobId})))}`).toBe(true);}
 const steel=(w:World)=>w.piles.filter(p=>p.item==='steel').reduce((n,p)=>n+p.quantity,0);
+const historical243=():World=>JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-vent-campaign-243.json.gz',import.meta.url)));
 
 test('ordinary paid construction, real service and interruption remain saveable without invented power or a package',()=>{
   const {w,pawnId,site}=ventWorkshopV383();expect(validateWorld(w)).toEqual([]);
@@ -64,8 +67,8 @@ test('occupied wall/door/blueprint placements refuse atomically and require ordi
 });
 
 test('strict243 migration is neutral on both maps and rejects future state, kind and packed/archive domains',()=>{
-  const {w}=preparedCassandraExpedition(),old=structuredClone(w);(old as {schemaVersion:number}).schemaVersion=243;
-  expect(deserializeWorld(JSON.stringify(old))).toEqual({...old,schemaVersion:SCHEMA_VERSION});
+  const old=historical243(),raw=JSON.stringify(old);
+  expect(old.schemaVersion).toBe(243);expect(deserializeWorld(raw)).toEqual(numberOnlyWorld(JSON.parse(raw)));
   for(const where of ['home','secondary'] as const)for(const field of ['kind','state'] as const){
     const bad=structuredClone(old),map=where==='home'?bad:bad.secondarySite!.map;
     map.structures.push({id:bad.nextId++,kind:field==='kind'?'vent':'wall',x:1,z:1,orientation:0,footprint:'standard',material:'steel',vent:{open:true}});
@@ -83,6 +86,11 @@ test('confirmed same-tick checkpoint/delta carries real aperture and rejects fut
   const w=ventRoomWitnessV383(),vent=w.structures.find(s=>s.kind==='vent')!,encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   expect(decoder.adopt(structuredClone(encoder.encode(w,0,0))).status).toBe('applied');vent.vent!.open=false;
   const delta=structuredClone(encoder.encode(w,0,0));expect(delta.kind).toBe('delta');const adopted=decoder.adopt(delta);expect(adopted.status).toBe('applied');if(adopted.status!=='applied')throw Error('Expected aperture delta');expect(adopted.world.structures.find(s=>s.id===vent.id)!.vent).toEqual({open:false});
-  const bad=structuredClone(new SnapshotEncoder().encode(w,0,0));(bad.world as {schemaVersion:number}).schemaVersion=243;expect(new SnapshotDecoder().adopt(bad).status).toBe('resync');
+  const old=historical243(),historicalEncoder=new SnapshotEncoder(),historicalDecoder=new SnapshotDecoder();
+  const first=historicalDecoder.adopt(structuredClone(historicalEncoder.encode(campaignPresentation(old),0,0)));
+  expect(first.status).toBe('applied');if(first.status!=='applied')throw Error('Historical vent base refused');
+  const oldState=structuredClone(first.world);selectedMap(old).structures.push({...vent,id:old.nextId++});
+  expect(historicalDecoder.adopt(structuredClone(historicalEncoder.encode(campaignPresentation(old),0,0))).status).toBe('resync');
+  expect(first.world).toEqual(oldState);
   const resumed=deserializeWorld(serializeWorld(w));expect(resumed).toEqual(w);
 });
