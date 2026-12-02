@@ -6,7 +6,7 @@ import { workPriority } from './work-types.ts';
 import {isTherapeuticCaptiveSurgery280} from './prisoner-surgery-rules-280.ts';
 import { isBedKind } from './bed-kinds.ts';
 import { bedSlotCell,pawnBedSlot,occupiedMedicalBed401 } from './bed-slots.ts';
-import { lyingBlocked } from './disturbance-state.ts';
+import { fallingAsleepBlocked,lyingBlocked } from './disturbance-state.ts';
 import { isAdmittedGuest } from './affiliation.ts';
 import { advanceRoomRest } from './room-experience.ts';
 import { treatmentTarget,medicalRestNeeded,urgentTreatment } from './care-rules.ts';
@@ -19,6 +19,7 @@ import type { NeedContext } from './needs.ts';
 import type { BedSlot,Cell,Pawn,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 import {watchTelevisionDuringCare414} from './medical-television-414.ts';
+import {offerBedTelevision447} from './bed-joy-447.ts';
 
 export interface PatientRestProposal {work:'patient'|'bedrest';bedId:number;path:Cell[];bedSlot?:BedSlot}
 
@@ -86,7 +87,9 @@ export function processPatientRest(world:World,pawn:Pawn,context:NeedContext):bo
     task.phase='sleep';context.event(`${pawn.name} s'allonge pour ${task.medical==='patient'?'recevoir des soins':'récupérer de son état de santé'}.`);
   }
   pawn.path=[];pawn.state='resting';advanceRoomRest(world,pawn);
-  watchTelevisionDuringCare414(world,pawn,bed,context.recreationTopology);
+  if(world.schemaVersion>=447){
+    if(pawn.rest>=75||pawn.hunger<=0||fallingAsleepBlocked(world,pawn))offerBedTelevision447(world,pawn,bed,context);
+  }else watchTelevisionDuringCare414(world,pawn,bed,context.recreationTopology);
   return true;
 }
 export function reconcilePatientRest(world:World):void {

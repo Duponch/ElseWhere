@@ -21,6 +21,7 @@ import { reservedServiceCells } from './service-reservations.ts';
 import type { NeedContext } from './needs.ts';
 import type { Cell, Pawn, World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
+import {offerBedTelevision447} from './bed-joy-447.ts';
 
 const same = (a: Cell, b: Cell): boolean => a.x === b.x && a.z === b.z;
 const NEED_INTERVAL = 20;
@@ -127,7 +128,13 @@ function continueSleepingAfterServices300(world:World,pawn:Pawn,context:NeedCont
     task.phase = 'sleep'; pawn.path = []; pawn.state = 'sleeping'; pawn.collapsePending = false; pawn.restZeroTicks = 0;
     advanceRoomRest(world,pawn);
     pawn.rest = Math.min(100, pawn.rest + (bed&&!isGroundSleepingSpotKind(bed.kind) ? BED_REST_PER_TICK * (bed.ancientBed409||bed.kind==='bedroll'||bed.kind==='hospital-bed'||isDoubleBedKind(bed.kind)?bedRestEffectiveness(bed):BUILDING_MATERIALS[bed.material??'wood'].restFactor) : GROUND_REST_PER_TICK)*humanRestGain398(pawn));
-    if (pawn.rest >= 100) { finishRoomRest(world,pawn);pawn.need = null; pawn.state = 'idle'; pawn.planCooldown = 0; pawn.needCooldown = 0; }
+    if (pawn.rest >= 100) {
+      if(bed&&world.schemaVersion>=447){
+        pawn.state='resting';
+        if(offerBedTelevision447(world,pawn,bed,context))return true;
+      }
+      finishRoomRest(world,pawn);pawn.need = null; pawn.state = 'idle'; pawn.planCooldown = 0; pawn.needCooldown = 0;
+    }
     return true;
   }
   return false;

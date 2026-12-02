@@ -2,7 +2,7 @@ import {isSchema300OrLater} from './schema-compatibility-257.ts';
 import {isSchema299OrLater} from './schema-compatibility-257.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
-import { allowedAreaRecreationAllowed } from './allowed-area-services.ts';
+import { allowedAreaRecreationAllowed,allowedAreaServicesAllowed } from './allowed-area-services.ts';
 import {readingAllowed295,readingAutoNeeds295} from './reading-state-295.ts';
 import {processReading295,selectAutomaticReading295} from './reading-runtime-295.ts';
 import {readingSourceAllowed295} from './reading-space-295.ts';
@@ -46,9 +46,25 @@ import type { Pawn, World } from './types.ts';
 import {fallingAsleepBlocked} from './disturbance-state.ts';
 import {televisionBedRest446} from './television-bed-state-446.ts';
 import {patientWork} from './patient-rest.ts';
+import {televisionBedPlace446} from './bed-television-446.ts';
 
 const labels: Record<RecreationActivity,string> = {'use-telescope':'observer au télescope',horseshoes: 'jouer aux fers à cheval', skygaze: 'observer le ciel', chess:'jouer aux échecs','social-relax':'se détendre ensemble','visit-sick':'rendre visite à un malade','watch-television':'regarder la télévision',party:'participer à la fête',read:'lire un roman',hoopstone:JOY_TABLE_BY_ACTIVITY_354.hoopstone.activityLabel,billiards:JOY_TABLE_BY_ACTIVITY_354.billiards.activityLabel,'game-of-ur':JOY_TABLE_BY_ACTIVITY_354['game-of-ur'].activityLabel,poker:JOY_TABLE_BY_ACTIVITY_354.poker.activityLabel,'view-art':'admirer une œuvre d’art'};
 const urgentDoctorCall=(world:World,pawn:Pawn):boolean=>urgentWorkEnabled(pawn,'doctor',world)&&world.pawns.some(p=>p!==pawn&&allowedAreaAllows(world,pawn,p)&&lyingPatient(p)&&urgentTreatment(p));
+
+/** Restore an ongoing care job at the same occupied bed, including after a
+ * television loses power. Doctor calls may still send this pawn elsewhere. */
+function resumeCareAfterTelevision447(world:World,pawn:Pawn,context:NeedContext):boolean {
+  if(world.schemaVersion<447)return false;
+  const place=televisionBedRest446(pawn);
+  if(!place)return false;
+  const medical=patientWork(pawn,world.schemaVersion),bed=structureById(world,place.bedId);
+  if(!medical||!bed||!allowedAreaServicesAllowed(world,pawn)||!televisionBedPlace446(world,pawn,bed,place.target))return false;
+  if(context.release()){
+    pawn.need={kind:'sleep',phase:'sleep',...place,medical};
+    pawn.state='resting';
+  }
+  return true;
+}
 /** Search shares the existing bounded navigation budget. No gain in transit,
  * no worker/cargo preemption just because the timetable recommends recreation. */
 export function processRecreation(world: World, pawn: Pawn, context: NeedContext, afterWork = false, provider:'ordinary'|'idle300'='ordinary'): boolean {
@@ -76,7 +92,10 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
       || joy.task.activity==='use-telescope'&&pawnBody(pawn).capacities.sight<=0
       || joy.task.activity==='watch-television'&&(world.schemaVersion<190||!isColonist(pawn)||!!pawn.prisoner||!!pawn.visitor||pawnBody(pawn).capacities.sight<=0||watchingInBed&&!pawnBody(pawn).canBeAwake)
       || (joy.task.activity==='social-relax'||joy.task.activity==='visit-sick')&&!canSocialize(world,pawn,true)
-      || !allowedAreaRecreationAllowed(world,pawn,joy.task)||!recreationSiteValid(world,joy.task,undefined,context.recreationTopology,television)) { context.release(); return false; }
+      || !allowedAreaRecreationAllowed(world,pawn,joy.task)||!recreationSiteValid(world,joy.task,undefined,context.recreationTopology,television)) {
+      if(watchingInBed&&world.schemaVersion>=447&&!urgentDoctorCall(world,pawn)&&resumeCareAfterTelevision447(world,pawn,context))return true;
+      context.release(); return false;
+    }
     const task=joy.task;
     if (task.phase==='travel') {
       // Schema 354: the billiards game clock (joyDuration since the game
@@ -120,7 +139,7 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
     const full=task.activity==='visit-sick'&&world.schemaVersion>=319?joy.level>99.99&&(visitPatient(world,task.patientId!,false)?.recreation.level??100)>99.99:joy.level>99.99;
     if(full||(task.activity==='billiards'?billiardsGameOver354(world,task):task.elapsed>=(task.activity==='visit-sick'?VISIT_SICK_DURATION:RECREATION_DURATION))) {
       context.event(`${pawn.name} termine son loisir : ${labels[task.activity]}.`);
-      context.release();
+      if(!watchingInBed||!resumeCareAfterTelevision447(world,pawn,context))context.release();
     }
     return true;
   }
