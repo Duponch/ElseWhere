@@ -7,6 +7,7 @@ import {ImportNotes} from '../src/import/rimworld/notes.ts';
 import type {ImportContext} from '../src/import/rimworld/convert.ts';
 import {importActiveJobs} from '../src/import/rimworld/import-active-jobs.ts';
 import {resumeImportedJobMovement446} from '../src/import/rimworld/import-job-movement-446.ts';
+import {readImportedChargedEdge,readImportedMovement} from '../src/import/rimworld/import-movement.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {cookingSpot} from '../src/sim/cooking-bills.ts';
@@ -43,4 +44,14 @@ it('retains a deep-work edge only when the original interaction target and path 
  expect(resumeImportedJobMovement446(ctx,p,parseXml(`<thing>${pather(ctx,next,'Thing_Scanner1','OnCell')}</thing>`))).toBeUndefined();expect(p).toEqual(before);
  expect(resumeImportedJobMovement446(ctx,p,parseXml(`<thing>${pather(ctx,next,raw(ctx,{x:20,z:18}),'InteractionCell')}</thing>`))).toBeUndefined();expect(p).toEqual(before);
  const rng=w.rng;expect(resumeImportedJobMovement446(ctx,p,parseXml(`<thing>${pather(ctx,next,'Thing_Scanner1','InteractionCell')}</thing>`))).toContain('coût restant');expect(p.motion).toMatchObject({from:{x:15,z:18},to:next,end:w.tick+.7});expect(p.path.at(-1)).toEqual(target);expect(w.rng).toBe(rng);
+});
+
+it('skips path work for a charged edge outside the human motor and runs the required fallback once',()=>{
+ const ctx=context(),p=ctx.w.pawns[0]!,from={x:p.x,z:p.z},next={x:p.x+1,z:p.z};
+ const raw=pather(ctx,next,'Thing_Target1','OnCell').replace('>20<','>1<').replace('>7<','>0.5<');
+ const node=parseXml(`<thing>${raw}</thing>`),calls:Cell[]=[];
+ const route=(cell:Cell)=>{calls.push(cell);return [next];};
+ expect(readImportedChargedEdge(ctx,p,node,route,()=>true)).toBeUndefined();expect(calls).toEqual([]);
+ expect(readImportedMovement(ctx,p,node,route,()=>true)).toMatchObject({...from,path:[next],moveCooldown:0});
+ expect(calls).toEqual([from]);
 });

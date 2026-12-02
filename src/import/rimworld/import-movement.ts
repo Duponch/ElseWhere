@@ -14,20 +14,27 @@ export interface ImportedMovement {x:number;z:number;path:Cell[];moveCooldown:nu
 /** Core persists a destination and one charged edge, never PawnPath's future
  * nodes. Rebuild that suffix from the retained edge when its clock fits the
  * human motor. This reader neither changes the actor nor consumes RNG. */
-export function readImportedMovement(ctx:ImportContext,p:Pawn,node:XmlNode|undefined,
- route:(from:Cell)=>Cell[]|null|undefined,edgeAllowed:(from:Cell,to:Cell)=>boolean):ImportedMovement|undefined {
+export function readImportedChargedEdge(ctx:ImportContext,p:Pawn,node:XmlNode|undefined,
+ route:(from:Cell)=>Cell[]|null|undefined,edgeAllowed:(from:Cell,to:Cell)=>boolean):ImportedMovement&{motion:TravelSegment}|undefined {
  const from={x:p.x,z:p.z},now=effectiveCore297(ctx.w),next=importedMovementCell(ctx,node,'pather/nextCell');
  const total=num(node,'pather/nextCellCostInitial'),left=num(node,'pather/nextCellCostLeft');
  if(at(node,'pather')&&text(node,'pather/moving')!=='False'&&next&&total!==undefined&&left!==undefined
    &&Number.isFinite(total)&&total>0&&total<=450&&left>0&&left<total
-   &&Math.max(Math.abs(next.x-from.x),Math.abs(next.z-from.z))===1&&edgeAllowed(from,next)){
+   &&Math.max(Math.abs(next.x-from.x),Math.abs(next.z-from.z))===1){
   const speedFactor=60/(HUMAN_MOVE_SPEED297*total)*(next.x!==from.x&&next.z!==from.z?CORE_MOVE_DIAGONAL297:1),
-   start=(now-(total-left))/10,end=(now+left)/10,path=route(next);
-  if(start>=0&&speedFactor>=MIN_PAWN_SPEED_V87&&speedFactor<=maxPawnSpeedFactor307(ctx.w.schemaVersion)&&path
-    &&Math.abs(coreMoveDuration297(from,next,speedFactor,0,false)-total/10)<1e-7)
+   start=(now-(total-left))/10,end=(now+left)/10;
+  if(start>=0&&speedFactor>=MIN_PAWN_SPEED_V87&&speedFactor<=maxPawnSpeedFactor307(ctx.w.schemaVersion)
+    &&Math.abs(coreMoveDuration297(from,next,speedFactor,0,false)-total/10)<1e-7&&edgeAllowed(from,next)){
+   const path=route(next);if(!path)return;
    return {...next,path,moveCooldown:left/10,motion:{from,to:next,start,end,speedFactor,coreMove297:true},
     detail:'Destination et coût restant du pas Core conservés; seule la suite du chemin, non sauvegardée par Core, est recalculée.'};
+  }
  }
+}
+export function readImportedMovement(ctx:ImportContext,p:Pawn,node:XmlNode|undefined,
+ route:(from:Cell)=>Cell[]|null|undefined,edgeAllowed:(from:Cell,to:Cell)=>boolean):ImportedMovement|undefined {
+ const edge=readImportedChargedEdge(ctx,p,node,route,edgeAllowed);if(edge)return edge;
+ const from={x:p.x,z:p.z};
  const path=route(from);if(!path)return;
  return {...from,path,moveCooldown:0,detail:'Destination conservée; chemin recalculé depuis la case source. Le pas Core partiel, absent ou incompatible avec le moteur humain, n’est pas repris.'};
 }
