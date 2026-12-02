@@ -1,5 +1,141 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 445 · attribution du lot Import 37 sur `codex-perf5`
+
+Le relevé repart de `c9bdcccd`. Les références sont `2cd681ab` pour 435 et `ae24c050` pour 445. Les deux imports natifs de Yes ont le même effectif et le même contenu hors numéro de schéma et remplacement d’un couchage par une boîte de couchage. La comparaison de code fournit le même JSON 435 aux deux clients et moteurs, puis 445 l’ouvre par sa migration réelle. Les Forges utilisent le même fichier public. Pour entrer dans la carte sur 445, le build applique le correctif d’atlas déjà intégré dans `6720ce32`.
+
+Les relevés historiques, faits séparément, baissaient aussi en pause de 378,71 à 304,24 images/s sur Yes et de 328,72 à 260,44 sur Les Forges. Aux Forges, le rapport entre le débit de rendu à ×6 et celui en pause était pratiquement identique (0,410 et 0,414). Ces fenêtres historiques seules ne permettent pas d’attribuer l’écart à Import 37.
+
+### Simulation seule, mêmes entrées
+
+Quatre paires A/B, B/A, A/B, B/A. Esbuild et le banc fermé existant, 60 macro-ticks de chauffe puis 240 mesurés. Chaque bras reproduit son état complet dans les quatre passages.
+
+| Témoin | 435 → 445, ms par macro-tick | Écart apparié |
+|---|---|---:|
+| Yes | 22,941 / 18,516 / 18,656 / 18,776 → 19,106 / 23,582 / 18,226 / 20,581 | −3,835 à +5,066 ms |
+| Les Forges | 28,254 / 26,919 / 28,417 / 28,580 → 29,858 / 32,593 / 26,776 / 28,386 | −1,641 à +5,674 ms |
+
+Cette première série alterne des gains et des pertes sur les deux cartes. L’écart de cadence historique est à distinguer du coût de simulation seul.
+
+Le relevé complémentaire alterne les moteurs dans un même processus après chauffe, à états et horizons appariés. Yes donne 21,319 → 21,779 ms en médiane sur 12 fenêtres de 20 macro-ticks, avec un écart apparié médian de +1,893 ms (−1,425 à +3,601). Les Forges donnent 33,497 → 39,363 ms sur 20 fenêtres de 30 macro-ticks, avec un écart apparié médian de +3,545 ms (−7,739 à +11,342). Les états sérialisés sont égaux après retrait des numéros de schéma, respectivement après 300 et 720 macro-ticks.
+
+Le banc du vrai Worker avec clonage et sans interface donne 22,084 → 20,621 et 21,147 → 20,647 macro-ticks/s aux Forges à ×6, soit −1,463 et −0,500. Cet écart sous Worker isolé dépend de la méthode de mesure et reste bien inférieur à la baisse historique de 6,0 macro-ticks/s observée entre deux passages Chrome séparés.
+
+### Client Chrome, même session
+
+Trois paires A/B, B/A, A/B. Une instance de Chrome WebGPU RDNA-1, contexte neuf entre passages, 1 440 × 1 000, audio coupé. La pause isole le rendu. Chaque fenêtre dure 8 s après échauffement. Les 18 vues fixes ont des empreintes de pixels identiques. Dans la première paire en pause les deux versions soumettent 70 appels et 707 424 triangles sur Yes, 69 appels et 1 476 641 triangles sur Les Forges.
+
+| Témoin | Images/s 435 → 445 | Écart apparié | RAF p95 435 → 445 | Front reçu 435 → 445 |
+|---|---|---:|---|---|
+| Yes, pause | 266,37 / 306,08 / 303,49 → 308,93 / 297,67 / 302,47 | −8,40 à +42,56 i/s | 4,8 / 3,7 / 3,9 → 3,7 / 4,2 / 4,0 ms | — |
+| Yes, ×1 | 180,03 / 191,12 / 192,51 → 181,36 / 195,75 / 196,22 | +1,34 à +4,63 i/s | 10,5 / 10,1 / 9,2 → 12,0 / 8,4 / 9,0 ms | 6,001 / 6,025 / 5,993 → 5,991 / 5,992 / 6,004 |
+| Les Forges, pause | 260,34 / 247,28 / 254,81 → 269,93 / 267,38 / 262,40 | +7,58 à +20,10 i/s | 4,5 / 4,6 / 4,8 → 4,2 / 4,2 / 4,4 ms | — |
+| Les Forges, ×6 | 103,50 / 97,14 / 103,29 → 105,91 / 100,35 / 104,87 | +1,58 à +3,20 i/s | 14,2 / 15,1 / 14,1 → 14,7 / 14,7 / 14,8 ms | 27,308 / 26,936 / 27,345 → 27,726 / 26,925 / 27,059 |
+
+Le front des Forges varie seulement de −0,286 à +0,418 macro-tick/s dans les paires. Le témoin 435 tourne lui aussi autour de 27 macro-ticks/s dans cette session. Les baisses historiques de 209 à 189 images/s sur Yes et de 33,4 à 27,4 macro-ticks/s aux Forges ne se reproduisent pas quand les versions partagent la session. Les causes précises de la variation entre sessions restent ouvertes. Les écarts appariés du p95 et les fenêtres de simulation seule sont conservés.
+
+### Séquence d’Import 37 et coût d’une peinture
+
+Les 18 commits de `4246e44d` à `033851c3` sont appliqués par cherry-pick individuel sur `2cd681ab`. Le résultat a exactement le même arbre que `ae24c050`. Le dépistage de tous les paliers, 35 + 100 macro-ticks par carte, est conservé dans les fichiers `step-*.json`. Sur Les Forges il va de 29,407 à 32,811 ms par macro-tick. Le dernier commit, limité à la documentation, donne 32,380 → 32,321 ms dans cette série. Ces passages uniques servent à choisir les paliers à rejouer.
+
+| Palier rejoué aux Forges | Écart apparié médian | Étendue | Paires plus rapides |
+|---|---:|---:|---:|
+| Deux copies du même moteur 445 | +1,911 ms | −5,284 à +9,680 ms | 5/20 |
+| Mégascreen, `452a1249` | +0,756 ms | −5,949 à +21,383 ms | 4/12 |
+| Consolidation des registres, `c1debbdc` | +5,358 ms | −19,057 à +14,959 ms | 3/12 |
+| Précalcul du coût des fraisiers, `bd1312c8` | +3,361 ms | −11,876 à +21,540 ms | 5/12 |
+
+Les paliers rejoués utilisent le même état en entrée, 60 macro-ticks de chauffe puis 12 fenêtres alternées de 20. Le contrôle 445/445 utilise 120 + 20 × 30 macro-ticks dans les mêmes conditions. Les états finaux des trois paliers sont égaux après le seul retrait du numéro de schéma. Les écarts changent de signe et recouvrent ceux du contrôle. La consolidation des registres mérite une vérification sous une charge plus régulière. Son écart ne suffit pas à lui attribuer le recul historique.
+
+Le couchage réimporté a aussi été isolé avec le même build 445, dans deux nouvelles paires Chrome à ×1. Le FPS évolue de 278,77 et 286,86 à 291,05 et 265,58 (−21,28 à +12,27 i/s), le RAF p95 de 6,7 et 6,2 à 6,0 et 6,8 ms. Les vues changent, comme prévu pour les deux meubles, et le débit reste dans la dispersion de cette série.
+
+Le build navigateur des deux paliers adjacents à la peinture retire, dans le banc seul, une déclaration en double du module de conversion. Le palier 438 reçoit le même correctif d’atlas de secours que le 445 de référence. Sur Yes sans écriture de peinture, deux paires du palier précédent et de `504cdb77` donnent 217,75 / 225,58 → 246,69 / 256,31 i/s. Les RAF p95 passent de 7,4 / 7,3 à 7,3 / 6,3 ms et les six vues sont identiques. Ce palier ne reproduit donc pas le recul historique. Le banc dédié ci-dessous mesure le coût quand la couleur change réellement.
+
+La peinture du sol de `504cdb77` réobservait la couleur dans le journal de cases puis relançait le générateur de sommets, la table de contours et les intervalles spatiaux. Le lot conserve désormais, avec la surface résidente, les plages de pigment produites par ses panneaux. Une peinture seule écrit les composantes de couleur concernées dans la géométrie et dans la copie résidente. La pose, le retrait ou le changement de type de sol reprend le générateur complet. Les panneaux gardent leur teinte alternée et le décapage relit leur teinte d’origine.
+
+| Témoin | Quatre cases modifiées par application, médianes de chaque passage A → B | Écart apparié |
+|---|---|---:|
+| Yes, 1 877 cases peinturables | 75,37 / 75,48 / 74,94 → 5,02 / 4,91 / 5,18 ms | −70,57 à −69,75 ms |
+| Les Forges, 5 413 cases peinturables | 311,43 / 315,76 / 288,27 → 5,80 / 5,71 / 5,89 ms | −310,05 à −282,39 ms |
+
+Trois paires alternées avec le vrai producteur de scène en Pastel, 12 applications mesurées après cinq d’échauffement par passage. Les tampons de positions, normales, couleurs et indices sont identiques octet pour octet. Avec `99331403`, les 23 tests ciblés et les 12 comparaisons de pixels après recoloration passent. Chrome WebGPU en mode normal a chargé les deux témoins et produit trois vues fixes par témoin en Pastel et en Gouache. Les fenêtres historiques mesuraient la cadence du jeu ordinaire. Le gain ci-dessus porte sur l’application d’une écriture de peinture.
+
+### Soumission visible et liaisons WebGPU
+
+Le prototype déclarait au registre la texture Pastel empruntée par le lot de ressources. Les refus « ressource non déclarée » passent de trois à zéro et environ deux appels par RAF passent à la réutilisation de commandes. Sur Yes, les envois de tampons partagés dans cette voie montent de 4,11 / 3,98 à 5,05 / 5,03 par RAF. Les douze vues fixes restent identiques.
+
+| Témoin | Images/s A → B | Écart apparié | RAF p95 A → B | Rendu CPU par RAF A → B |
+|---|---:|---:|---:|---:|
+| Yes, ×1 | 321,65 / 202,91 → 223,71 / 210,41 | −97,95 à +7,50 i/s | 5,0 / 8,0 → 7,3 / 7,6 ms | 2,036 / 3,133 → 2,822 / 3,003 ms |
+| Les Forges, ×6 | 108,77 / 107,12 → 102,61 / 99,17 | −7,96 à −6,16 i/s | 14,3 / 15,2 → 16,9 / 15,9 ms | 3,977 / 3,838 → 3,935 / 4,059 ms |
+
+Deux paires A/B puis B/A, sept secondes mesurées après chauffe. Le prototype est retiré après les deux reculs aux Forges. Les liaisons des lots aujourd’hui rejoués restent le premier poste visible à réduire dans le scénario de jeu ordinaire. Le profil de référence de 445 attribue 73 à 74 % du CPU des callbacks au rendu sur Yes.
+
+### Groupes de ressources à la publication
+
+Le prototype de réconciliation utilise les écritures des producteurs terrain, roche et ressources pour éviter de redécouvrir les groupes statiques lors d’un Full. Il retire bien 21 puis 20 réconciliations sur Yes (3,9 et 4,7 ms cumulées sur sept secondes). Aux Forges, où les ressources changent encore à chaque application mesurée, 9 / 10 réconciliations deviennent 8 / 9 et leur temps cumulé passe de 26,4 / 26,3 à 27,0 / 27,2 ms. Les douze vues fixes sont exactes.
+
+| Témoin | Images/s A → B | Écart apparié | RAF p95 A → B | Application d’un Full A → B |
+|---|---:|---:|---:|---:|
+| Yes, ×1 | 304,87 / 241,79 → 229,93 / 211,66 | −74,94 à −30,13 i/s | 5,3 / 7,5 → 7,5 / 8,2 ms | 9,675 / 13,168 → 13,288 / 13,368 ms |
+| Les Forges, ×6 | 114,79 / 111,23 → 101,57 / 112,01 | −13,22 à +0,78 i/s | 14,1 / 17,0 → 17,6 / 15,6 ms | 58,314 / 52,689 → 59,771 / 50,367 ms |
+
+Le prototype est retiré après les deux reculs sur Yes. Aux Forges, le poste de groupe est à traiter à l’intérieur des groupes effectivement touchés par le journal plutôt que sur le nombre de Fulls.
+
+### Scellement des acteurs
+
+L’essai de réemploi des preuves des suffixes de trajets natifs couvre 1 702 raccourcissements sur les 53 Fulls de Yes et 3 278 sur les 44 Fulls des Forges. Neuf paires à Fulls fixes reproduisent exactement les acteurs et donnent un écart médian apparié de +0,368 ms sur Yes (−19,906 à +3,143) et de −0,762 ms aux Forges (−26,988 à +9,469).
+
+Dans Chrome normal, le décodage par Full passe de 3,080 / 3,125 à 2,755 / 3,190 ms sur Yes et de 8,800 / 8,933 à 8,800 / 8,544 ms aux Forges. Sur Yes le p95 vaut 7,0 / 8,1 ms dans les deux bras. Aux Forges le p95 monte de 19,7 / 13,4 à 21,3 / 16,1 ms et le front passe de 28,36 / 27,25 à 26,74 / 26,68 macro-ticks/s. Le prototype est retiré. Le diff et les deux séries restent dans les données brutes.
+
+Le registre unifié place le témoin de provenance ordinaire avec le nombre d’occurrences et la profondeur du sous-arbre déjà vérifié. Chaque enfant rend ces trois faits ensemble. Le passage récursif évite le second accès faible par enfant et la seconde inscription par objet. Le contrôle des descripteurs, des prototypes, des limites, des cycles et du gel est commun avant/après.
+
+| Témoin | Décodage médian par Full A → B | Écart apparié médian et étendue | Paires plus rapides |
+|---|---:|---:|---:|
+| Yes | 3,830 → 3,570 ms | −0,243 ms, −1,236 à +0,556 | 8/13 |
+| Les Forges | 5,942 → 5,054 ms | −0,869 ms, −6,204 à +1,498 | 9/13 |
+
+Treize paires alternées dans un seul processus, mêmes Fulls enregistrés par le rejeu strict et clones préparés avant mesure. Le ramasse-miettes est appelé avant chaque passage. Chaque acteur décodé est comparé à l’oracle littéral avant les passages chronométrés et les 16 tests du lecteur et de ses preuves passent. Ces chiffres mesurent le lecteur seul.
+
+### Planification et faune
+
+Le profil Forges du banc empaqueté cumule 978,8 ms en inclusif dans la passe principale de faune pour 240 macro-ticks, dont 375,3 ms dans la promenade. Sur ce dernier poste, la reprise du calcul de chemin prend 125,8 ms, le choix de destination 99,4 ms et la préparation de la recherche 89,0 ms. Le profil Yes donne 1 122,7 ms de faune et 373,9 ms de promenade. Les règles de recherche, le tirage et le départage des chemins sont les prochains points à couvrir par un rejeu lors de toute optimisation de ce poste.
+
+Le prototype de classement des familles de travail conserve l’ordre par colon et relit les priorités effectives à chaque décision. Chaque carte donne cinq fenêtres plus rapides sur douze, avec sauvegardes intégrales identiques. Yes passe de 19,070 à 19,380 ms par macro-tick en médiane (écart apparié médian de +0,167, de −8,762 à +6,639). Les Forges passent de 28,066 à 28,973 ms (+1,605, de −6,759 à +14,959). Le prototype est retiré et son diff archivé dans les données brutes.
+
+### Rejeu strict au schéma 445
+
+Sur Yes, 596 messages, 53 Fulls et 531 phases sont identiques, jusqu’à la sauvegarde après 142 macro-ticks. Sur Les Forges, 800 messages, 44 Fulls et 561 phases sont identiques, jusqu’à la sauvegarde après 152 macro-ticks. Le rejeu utilise les vérifications d’adoption, de flore, de terrain, du journal des ressources, de l’index des piles et des porteurs. TypeScript et le build Pages passent. Les groupes Vitest sont exécutés avec un seul worker.
+
+### Qualification Chrome du candidat combiné
+
+Trois paires A/B, B/A, A/B de huit secondes après chauffe. A est `c9bdcccd` et B combine la peinture résidente et le registre de scellement unifié. Les 18 vues fixes sont exactes.
+
+| Témoin | Images/s A → B | RAF p95 A → B | Front reçu A → B |
+|---|---:|---:|---:|
+| Yes, ×1 | 257,55 / 230,27 / 268,65 → 219,90 / 213,35 / 257,46 | 6,2 / 8,3 / 6,3 → 7,3 / 7,7 / 6,1 ms | 5,995 / 6,006 / 5,992 → 6,015 / 5,989 / 5,987 |
+| Les Forges, ×6 | 109,42 / 117,35 / 113,73 → 106,49 / 110,17 / 113,95 | 15,0 / 14,2 / 15,7 → 16,9 / 15,8 / 14,6 ms | 28,130 / 26,754 / 29,057 → 26,930 / 26,596 / 27,628 |
+
+Le décodage des acteurs aux Forges passe de 8,760 / 8,327 / 7,858 à 7,182 / 6,764 / 7,050 ms par Full. L’adoption entière augmente de 1,17 à 2,65 ms par paire. Le Worker compilé est identique octet pour octet dans les trois builds, y compris le build peinture seule. Son temps médian par macro-tick aux Forges oscille néanmoins de 30,67 / 27,19 / 32,26 à 38,83 / 36,67 / 32,38 ms. Les résultats d’ensemble motivent l’isolation des deux changements.
+
+### Isolation et bilan livré
+
+Une seconde session Chrome permute A (`c9bdcccd`), M (peinture seule, `99331403`) et B (peinture et scellement, `ce9816de`). Chaque variante passe une fois en première, deuxième et troisième position. Même carte, mêmes vues et huit secondes mesurées après chauffe. La peinture seule donne des écarts de débit global de −42,26 à +31,47 i/s sur Yes et de −2,54 à +2,51 i/s aux Forges. Ses écarts de p95 vont de −0,2 à +0,7 ms sur Yes et de −1,3 à +1,6 ms aux Forges. La baisse systématique de Yes de la série précédente ne se reproduit pas isolément.
+
+| Témoin | Décodage des acteurs M → B par Full | Adoption complète M → B par Full | RAF p95 M → B |
+|---|---:|---:|---:|
+| Yes, ×1 | 3,044 / 2,900 / 2,388 → 2,520 / 2,552 / 2,384 ms | 13,687 / 12,073 / 11,479 → 11,361 / 12,161 / 12,835 ms | 7,7 / 6,8 / 5,9 → 6,6 / 6,8 / 7,1 ms |
+| Les Forges, ×6 | 8,890 / 10,370 / 9,256 → 8,780 / 8,370 / 7,100 ms | 56,489 / 55,267 / 59,111 → 53,167 / 53,489 / 54,667 ms | 15,0 / 14,9 / 16,6 → 14,9 / 13,9 / 13,7 ms |
+
+L’écart apparié du décodage est de −0,524 à −0,004 ms sur Yes et de −2,156 à −0,110 ms aux Forges. Celui de l’adoption complète aux Forges va de −4,444 à −1,778 ms, avec un p95 plus court dans les trois passages. Sur Yes le débit global M → B évolue de −44,03 à +20,43 i/s et le p95 de −1,1 à +1,2 ms. Le registre unifié est retenu pour le temps de décodage et d’adoption mesuré aux Forges.
+
+| Témoin | Images/s finales (B) | RAF p95 final | Front reçu final | Écart apparié de débit A → B |
+|---|---:|---:|---:|---:|
+| Yes, ×1 | 232,48 à 261,37 | 6,6 à 7,1 ms | 5,987 à 6,019 / 6 | −86,29 à +51,90 i/s |
+| Les Forges, ×6 | 110,67 à 129,32 | 13,7 à 14,9 ms | 26,712 à 27,418 / 36 | −3,02 à +11,81 i/s |
+
+Les dix-huit comparaisons de pixels A → B sont exactes. L’objectif de 5 ms au p95 sur Yes et le front de 36 macro-ticks/s aux Forges restent ouverts. Le prochain gain sur Yes se situe dans la préparation des objets visibles et les liaisons partagées. Aux Forges, l’application des groupes de ressources et l’expansion des chemins de promenade restent les deux postes à reprendre. Les séries, les empreintes et les prototypes retirés sont conservés dans `tmp/perf-20261202/perf5/`. L’empreinte du RWS source de Yes est inchangée. Les copies de travail, builds et imports temporaires du banc sont retirés après qualification, avec 21,3 Gio libres sur C:.
+
 ## Schéma 445 · reprise sur `codex-perf4`
 
 Le relevé repart de `ae24c050`. L’import de Yes au schéma 445 valide l’aller-retour, sans génération de planète ni tick joué. Le menu natif chargeait bien l’état des deux témoins, puis l’affichage s’arrêtait à la construction des atlas de pictogrammes. Le constructeur envoyait aussi les nouveaux marqueurs vectoriels vers l’atlas de l’Architecte. « Éjecter le combustible » a sa cellule dans l’atlas vectoriel et n’en a pas dans celui de l’Architecte.
