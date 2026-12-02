@@ -1,3 +1,4 @@
+import {importDelayedReward445} from './import-delayed-rewards-445.ts';
 import type {WorldMapRecord} from '../../sim/world-map-state.ts';
 import {newEscapeShipSite419} from '../../sim/escape-ship-site-419.ts';
 import {importUtilityCharges416} from './convert-items.ts';
@@ -364,6 +365,11 @@ export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipI
  for(const q of quests){
   const id=questId(q),root=text(q,'root')??'?',name=text(q,'name')??root,ended=text(q,'ended')==='True',outcome=text(q,'endOutcome')??'Indéterminé';
   notes.countBefore('history');
+  const delayedError=!ended&&root==='DelayedRewardDropPods'?importDelayedReward445(ctx,q):undefined;
+  if(!ended&&root==='DelayedRewardDropPods'&&!delayedError){
+   notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Délai Core, signaux et objets originaux repris. Capsules physiques à l’échéance ; placement local selon Elsewhere.');continue;
+  }
+
   if(restored.has(id)){notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Mission active et contenu physique repris ; le modèle ne porte pas les titres et textes de quête originaux.');continue;}
   const tradeError=!ended&&root==='TradeRequest'?importAcceptedTradeRequest(ctx,q):undefined;
   if(!ended&&root==='TradeRequest'&&!tradeError){
@@ -377,7 +383,7 @@ export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipI
   const request=partOfClass(q,'QuestPart_InitiateTradeRequest'),requested=text(request,'requestedThingDef'),quantity=num(request,'requestedCount');
   const requestedMapping=requested?lookup(ITEM_MAP,requested):undefined;
   const requestFamily=requestedMapping&&!isDropped(requestedMapping)?tradeRequestFamilyForItem284(requestedMapping.to):undefined;
-  const reason=ended?`Quête historique (${outcome}) : reçu complet (propriétaires, récompenses ou site d’origine) non conservé par Core après nettoyage ; aucun faux historique produit.`:tradeError??(destination&&objectReasons.get(destination)||'Type ou état de quête sans propriétaire complet dans Elsewhere.');
+  const reason=ended?`Quête historique (${outcome}) : reçu complet (propriétaires, récompenses ou site d’origine) non conservé par Core après nettoyage ; aucun faux historique produit.`:delayedError??tradeError??(destination&&objectReasons.get(destination)||'Type ou état de quête sans propriétaire complet dans Elsewhere.');
   notes.def('history',`Quête ${id} : ${name}`,'dropped',root,reason,1,!ended&&root==='TradeRequest'?(!requested||quantity===undefined?'source':requestFamily?'importer':'both'):undefined);
  }
  return recovered;

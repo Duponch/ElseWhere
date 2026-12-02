@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 444 as const;
+export const SCHEMA_VERSION = 445 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -345,6 +345,7 @@ export interface World {
   schemaVersion: typeof SCHEMA_VERSION;
   podLoadOrders410?:import('./transport-load-state-410.ts').PodLoadOrder410[];
   podFlights409?:import('./transport-flight-409.ts').PodFlight409[];
+  delayedRewards445?:import('./delayed-rewards-445.ts').DelayedRewards445;
   /** Prospective physical frontier; required by297 RAW, absent on older saves. */
   phaseCore297?: number;
   corePathBudget297?: {tick:number;remaining:number;pairs:number};

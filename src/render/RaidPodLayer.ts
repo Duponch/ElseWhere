@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { Fn,attribute,cos,float,mat4,normalLocal,positionLocal,sin,smoothstep,texture,transformNormal,uniform,uv,vec3 } from 'three/tsl';
 import type { World } from '../sim/types';
 import type { RaidPod333 } from '../sim/raid-arrival-333';
+import {delayedRewardPodsForMap445,REWARD_POD_LIMIT_445} from '../sim/delayed-rewards-445';
 import { BoxMesh } from './BoxMesh';
 import { material } from './primitives';
 import { capsulePaintUv, createMechanicalSurfaceTexture, mechanicalPaint, mechanicalSurfacePixels } from './mechanical-surface-art';
@@ -14,6 +15,7 @@ import {bindPersonalizedTexture} from './texture-personalization';
 
 /** At most one pod a raider: 10 000 points of the cheapest Core fighter. */
 export const RAID_POD_CAPACITY=300;
+const POD_CAPACITY_445=RAID_POD_CAPACITY+REWARD_POD_LIMIT_445;
 export const RAID_POD_PARTS=6;
 export const RAID_POD_HEIGHT=24;
 export const RAID_POD_OPENING_TICKS=3;
@@ -72,7 +74,7 @@ export class RaidPodLayer {
     }
     const paintedPanel=texture(this.paint,capsulePaintUv(RAID_POD_PARTS,mechanicalPaint.weathered)).rgb;
     this.painted.colorNode=attribute('boxColor','vec3').mul(paintedPanel);
-    const capacity=RAID_POD_CAPACITY*RAID_POD_PARTS;
+    const capacity=POD_CAPACITY_445*RAID_POD_PARTS;
     this.mesh=new BoxMesh(this.surfaceModel.geometry,this.painted,capacity);this.mesh.name='raid-drop-pods';
     this.mesh.castShadow=true; markShadowFamily(this.mesh, 'buildings');this.mesh.receiveShadow=true;
     this.place=new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4);
@@ -80,7 +82,7 @@ export class RaidPodLayer {
     const sides=new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
     this.mesh.geometry.setAttribute('raidPodPlace',this.place);this.mesh.geometry.setAttribute('raidPodClock',this.clock);this.mesh.geometry.setAttribute('raidPodLidSide',sides);
     const object=new THREE.Object3D(),color=new THREE.Color();
-    for(let pod=0;pod<RAID_POD_CAPACITY;pod++)PARTS.forEach(([x,y,z,sx,sy,sz,tint,side],part)=>{
+    for(let pod=0;pod<POD_CAPACITY_445;pod++)PARTS.forEach(([x,y,z,sx,sy,sz,tint,side],part)=>{
       const index=pod*RAID_POD_PARTS+part;
       object.position.set(x,y,z);object.scale.set(sx,sy,sz);object.updateMatrix();
       this.mesh.setMatrixAt(index,object.matrix);this.mesh.setColorAt(index,color.setHex(tint));sides.setX(index,side);
@@ -110,6 +112,10 @@ export class RaidPodLayer {
     const rows:RaidPod333[]=[],arrivedAt:number[]=[];
     for(const group of groups){const arrival=group.arrival333;
       for(const pod of arrival?.pods??[])if(pod.openedAtCore===undefined||world.tick<pod.openedAtCore/10+RAID_POD_OPENING_TICKS)if(rows.length<RAID_POD_CAPACITY){rows.push(pod);arrivedAt.push(arrival!.atCore);}}
+    const rewardIds=new Set<number>();
+    for(const pod of delayedRewardPodsForMap445(world))if(rows.length<POD_CAPACITY_445){
+      rows.push({...pod,pawnId:pod.id});arrivedAt.push(pod.dispatchedAtCore);rewardIds.add(pod.id);
+    }
     const key=rows.length?rows.map((p,i)=>`${arrivedAt[i]}:${p.pawnId}:${p.cell.x}:${p.cell.z}:${p.landAtCore}:${p.openedAtCore??-1}`).join('|'):'';
     if(key===this.key)return false;
     this.key=key;
@@ -120,10 +126,12 @@ export class RaidPodLayer {
     rows.forEach((pod,row)=>{
       const yaw=((pod.pawnId*2654435761)>>>0)/0x100000000*Math.PI*2;
       for(let part=0;part<RAID_POD_PARTS;part++){const i=row*RAID_POD_PARTS+part;
-        this.place.setXYZW(i,pod.cell.x,pod.cell.z,yaw,arrivedAt[row]!/10);this.clock.setXY(i,pod.landAtCore/10,pod.openedAtCore===undefined?-1:pod.openedAtCore/10);}
+        this.place.setXYZW(i,pod.cell.x,pod.cell.z,yaw,arrivedAt[row]!/10);this.clock.setXY(i,pod.landAtCore/10,pod.openedAtCore===undefined?-1:pod.openedAtCore/10);
+        this.mesh.setColorAt(i,new THREE.Color(rewardIds.has(pod.pawnId)?[0xb7c5be,0xd8b189,0xd8b189,0x687d82,0xe9ddc2,0xe9ddc2][part]!:PARTS[part]![6]));}
       this.mesh.boundingSphere.union(new THREE.Sphere(new THREE.Vector3(pod.cell.x,12.5,pod.cell.z),13.5));
     });
     this.place.needsUpdate=this.clock.needsUpdate=true;
+    this.mesh.colorBuffer.needsUpdate=true;
     this.mesh.activeCount=rows.length*RAID_POD_PARTS;
     return true;
   }

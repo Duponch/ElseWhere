@@ -92,6 +92,7 @@ function strip(value:unknown,version:number):void {
   }
   // Keep reciprocal fights of prisoners for strict old-schema rejection.
   // Keep prepared pursuits for strict old-schema rejection.
+  // Keep the delayed reward owner for strict old-schema rejection.
   // Schema 435 adds no strawberry defaults. Actual strawberry plants, zones,
   // and work are retained so the historical validator rejects the future crop.
   if(version<434){

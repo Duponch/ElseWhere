@@ -33,6 +33,7 @@ const SHARED_ACCESSORS:Readonly<Record<string,(r:SharedRoot)=>{get():unknown;set
  restRules:r=>({get:()=>r.restRules,set:value=>{r.restRules=value;}}),
  gameProfile:r=>({get:()=>r.gameProfile,set:value=>{r.gameProfile=value;}}),
  podFlights409:r=>({get:()=>r.podFlights409,set:value=>{r.podFlights409=value;}}),
+ delayedRewards445:r=>({get:()=>r.delayedRewards445,set:value=>{r.delayedRewards445=value;}}),
  worldIncidents:r=>({get:()=>r.worldIncidents,set:value=>{r.worldIncidents=value;}}),
  worldSites263:r=>({get:()=>r.worldSites263,set:value=>{r.worldSites263=value;}}),
  tradeRequests284:r=>({get:()=>r.tradeRequests284,set:value=>{r.tradeRequests284=value;}}),

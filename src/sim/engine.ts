@@ -1,3 +1,4 @@
+import {advanceDelayedRewards445} from './delayed-rewards-445.ts';
 import {applyFlowerPotPlant441} from './rose-441.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {applyServiceOrder439,processService439,reconcileService439} from './service-order-439.ts';
@@ -2104,6 +2105,7 @@ function advanceWorldCore297InScope(world:CampaignState,diagnostics?:import('./w
   for(const map of maps){advanceCoreMap297(map);flushRegisteredMap(map);}if(!root.worldMaps&&root.secondarySite)flushSecondaryContext(root);
  }
  const core=effectiveCore297(root);if(core!==previous+1)throw Error('Physical step did not commit exactly one Core');
+ const delayedRewardsChanged445=root.delayedRewards445?advanceDelayedRewards445(root):false;
  const results:AdvancedCoreMap297[]=[];
  const publishedMaps=boundary?actualCoreMaps297(root):maps;
  // Compare actual owner identities, not exposed map headers. A new/replaced,
@@ -2116,11 +2118,12 @@ function advanceWorldCore297InScope(world:CampaignState,diagnostics?:import('./w
    // Its first state is already at this frontier; it has played no earlier Core.
    result={core,actorsChanged:[],projectileEvents:{upserted:[],removed:[]},requiresFull:true,observerEffects297:{threatsChanged:true,audioChanged:true},strikeAudio297:[],shotAudio297:[]};
   }
-  const published={...result,mapId:!root.worldMaps&&root.secondarySite&&map!==root?1:registeredMapId(map)??0,world:map,requiresFull:boundary||result.requiresFull||!!result.deferredChange297||!!result.doorsMoved297?.length,requiresHardFull297:ownersChanged||result.requiresFull,deferredFull297:!!result.deferredChange297,doorsMoved297:result.doorsMoved297??[]};
+  const published={...result,mapId:!root.worldMaps&&root.secondarySite&&map!==root?1:registeredMapId(map)??0,world:map,requiresFull:boundary||delayedRewardsChanged445||result.requiresFull||!!result.deferredChange297||!!result.doorsMoved297?.length,requiresHardFull297:ownersChanged||result.requiresFull,deferredFull297:!!result.deferredChange297,doorsMoved297:result.doorsMoved297??[]};
   forwardPhysicalMotionSelection379(result,published,map,result.actorsChanged);results.push(published);
  }
  // Macro suffixes may create/retire owners or alter cover. Never retain their borrowed captures.
  if(boundary)invalidateCoreCampaign297(root,'macro');
+ else if(delayedRewardsChanged445)invalidateCoreCampaign297(root,'impact');
  return {core,localTickCompleted:boundary,maps:results};
 }
 

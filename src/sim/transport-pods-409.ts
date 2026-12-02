@@ -163,7 +163,7 @@ function visibleLandingCell409(world:World,cell:Cell):boolean {
 
 /** Plan every position before moving any owner. A blocked bed, animal cap
  * or packed floor leaves the entire landing manifest in the same holder. */
-function prepareDrop409(world:World,contents:PodContents409,anchor:Cell,fromOtherMap:boolean):{commit():void}|undefined {
+export function prepareDrop409(world:World,contents:PodContents409,anchor:Cell,fromOtherMap:boolean):{commit():void}|undefined {
   if(contents.animals.length&&(!world.wildlife||world.wildlife.animals.length+contents.animals.length>MAX_WILDLIFE))return;
   if(world.pawns.length+contents.people.length>256)return;
   const canStand=captureStandability(world),occupied=new Set<string>(),wholePiles=[...world.piles];
