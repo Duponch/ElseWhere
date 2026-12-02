@@ -259,16 +259,32 @@ it('retains the preceding carried ingredient when the bill already targets an op
  ctx.thingIds.set('Bill_CookMealSimple_1',bill.id);ctx.thingIds.set('Fire1',station.id);
  const held=pile(ctx,'RiceHeld',4,{type:'pawn',pawnId:p.id},'rice');
  const source=pile(ctx,'RiceNext',6,{type:'ground',x:13,z:17},'rice');
- p.interruptedCargo=true;p.priorities.cook=1;refreshStock(w);
- sourceJob(ctx,p,'<def>DoBill</def><targetA>Thing_Fire1</targetA><targetB>Thing_RiceNext</targetB><bill>Bill_CookMealSimple_1</bill><count>6</count>','<curToilIndex>4</curToilIndex>');
+ const from={x:16,z:17},next={x:15,z:17};
+ Object.assign(p,from);p.interruptedCargo=true;p.priorities.cook=1;refreshStock(w);
+ const before=serializeWorld(w);
+ expect(serializeWorld(deserializeWorld(asOldSchema(before,448)))).toBe(asNumberOnly(before,448));
+ sourceJob(ctx,p,'<def>DoBill</def><targetA>Thing_Fire1</targetA><targetB>Thing_RiceNext</targetB><bill>Bill_CookMealSimple_1</bill><count>6</count>',
+  '<curToilIndex>4</curToilIndex>',`<moving>True</moving><destination>Thing_RiceNext</destination><peMode>ClosestTouch</peMode><nextCell>${raw(ctx,next)}</nextCell><nextCellCostInitial>14</nextCellCostInitial><nextCellCostLeft>8</nextCellCostLeft>`);
  importActiveJobs(ctx);
  expect(p.cooking?.ingredients).toMatchObject([{pileId:held.id,quantity:4,stage:'held'},{pileId:source.id,quantity:6,stage:'source'}]);
- expect(p.interruptedCargo).toBeUndefined();expect(p.motion).toBeUndefined();check(ctx);
- const raw=serializeWorld(w),restored=deserializeWorld(raw);
- expect(serializeWorld(restored)).toBe(raw);
- for(let i=0;i<400&&!restored.piles.some(pile=>pile.item==='simple-meal');i++)stepWorld(restored);
+ expect(p.cooking?.pickupWithCargo449).toBe(source.id);
+ expect(p.interruptedCargo).toBeUndefined();expect(p.motion).toMatchObject({from,to:next});expect(p.moveCooldown).toBe(.8);check(ctx);
+ const encoded=serializeWorld(w),restored=deserializeWorld(encoded);
+ expect(serializeWorld(restored)).toBe(encoded);
+ expect(()=>deserializeWorld(asOldSchema(encoded,448))).toThrow(/bill pickup with cargo/);
+ const packet=new SnapshotEncoder().encode(w,0,1,true);
+ if(packet.kind!=='checkpoint')throw Error('Missing actual bill checkpoint');
+ expect(new SnapshotDecoder().adopt(structuredClone(packet)).status).toBe('applied');
+ const invalid=structuredClone(packet);invalid.world.pawns[0]!.cooking!.pickupWithCargo449=held.id;
+ expect(new SnapshotDecoder().adopt(invalid).status).toBe('resync');
+ for(let i=0;i<75&&p.cooking?.pickupWithCargo449!==undefined;i++){stepWorld(w);stepWorld(restored);}
+ expect(p.cooking?.ingredients).toMatchObject([{pileId:held.id,quantity:10,stage:'held'}]);
+ expect(held).toMatchObject({quantity:10,owner:{type:'pawn',pawnId:p.id}});
+ expect(w.piles.some(pile=>pile.id===source.id)).toBe(false);expect(serializeWorld(restored)).toBe(serializeWorld(w));
+ for(let i=0;i<400&&!restored.piles.some(pile=>pile.item==='simple-meal');i++){stepWorld(w);stepWorld(restored);}
  expect(restored.piles.filter(pile=>pile.item==='simple-meal').map(pile=>pile.quantity)).toEqual([1]);
  expect(restored.piles.some(pile=>pile.item==='rice')).toBe(false);expect(validateWorld(restored)).toEqual([]);
+ expect(serializeWorld(restored)).toBe(serializeWorld(w));
 });
 
 it('publishes a resumed smokeleaf bill with paid work while its ingredients travel to the local spot',()=>{

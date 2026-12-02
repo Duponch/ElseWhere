@@ -1,5 +1,6 @@
 import {smeltOrDestroyTotal433} from './smelt-or-destroy-content-433.ts';
 import {finishSmeltOrDestroy433} from './smelt-or-destroy-433.ts';
+import {processBillCargoPickup449} from './bill-cargo-pickup-449.ts';
 import {foodCanContainHumanMeat422} from './human-food-422.ts';
 import {isPackRecipe416} from './utility-apparel-content-416.ts';
 import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
@@ -157,6 +158,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   }
   const held=task.ingredients.find(i=>i.stage==='held');
   if(held) {
+    if(task.pickupWithCargo449!==undefined){processBillCargoPickup449(world,pawn,task,held,context.move);return;}
     if(pawn.x!==task.spot.x||pawn.z!==task.spot.z){context.move(task.spot,true);return;}
     const pile=pileById(world,held.pileId)!;
     task.actionCell={...held.cell};

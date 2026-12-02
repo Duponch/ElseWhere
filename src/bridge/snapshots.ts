@@ -168,6 +168,7 @@ import { validAutoSlaughterTransport } from '../sim/auto-slaughter-save.ts';
 import { validCremationTransport } from '../sim/cremation-save.ts';
 import { validFodderTransport } from '../sim/fodder-save.ts';
 import { validKibbleProductionTransport } from '../sim/cooking-save.ts';
+import {billCargoPickup449,validBillCargoPickupHeader449} from '../sim/bill-cargo-pickup-449.ts';
 import { validSpikeTrapTransport } from '../sim/spike-trap-save.ts';
 import { validSmeltingTransport } from '../sim/smelting-save.ts';
 import { validAllowedAreaTransport } from '../sim/allowed-area-save.ts';
@@ -1480,6 +1481,7 @@ export class SnapshotDecoder {
     if(!validBlindSmoke402(message.world,message.world.schemaVersion))return resync('Grille de fumée invalide.');
     if(Object.hasOwn(message.world,'bombWaves')&&(!Array.isArray(message.world.bombWaves)||message.world.bombWaves.some(w=>!validBombWaveShape(w,message.world.schemaVersion,isCorePhysicalSchema297(Number(message.world.schemaVersion))?effectiveCore297(message.world):undefined))))return resync('Forme de vague Bomb invalide.');
     let hasDraftedTend=false;const forcedConsumers:Pawn[]=[];
+    let billCargoPickups:Pawn[]|undefined;
     for(const pawn of message.world.pawns){
       if(!validCouplePawnShape285(pawn,message.world.schemaVersion,message.world.tick))return resync('Activité, horloge ou souvenir de couple invalide ou futur.');
       if(!validCryptosleepTaskField271(pawn,message.world.schemaVersion,message.world.tick,message.world.nextId)||Object.hasOwn(pawn,'cryptosleepHeldAt271')||!validShipCasketTaskField277(pawn,message.world.schemaVersion,message.world.tick,message.world.nextId)||Object.hasOwn(pawn,'shipCryptosleepHeldAt277'))return resync('Tâche ou propriétaire local de cryptosommeil invalide.');
@@ -1497,6 +1499,10 @@ export class SnapshotDecoder {
       if(hasForcedConsumptionDomain(pawn)){
         if(!validForcedConsumePawnShape(pawn,message.world.schemaVersion,message.world))return resync('Forme de consommation forcée invalide ou future.');
         forcedConsumers.push(pawn);
+      }
+      if(pawn.cooking&&typeof pawn.cooking==='object'&&'pickupWithCargo449' in pawn.cooking){
+        if(!validBillCargoPickupHeader449(pawn.cooking,message.world.schemaVersion,message.world.nextId))return resync('Prélèvement de facture avec cargaison invalide ou futur.');
+        (billCargoPickups??=[]).push(pawn);
       }
       if(!validChemicalDesire392(pawn as unknown as Record<string,unknown>,message.world.schemaVersion)||!validColonyOptimism392(pawn as unknown as Record<string,unknown>,message.world.schemaVersion))return resync('Invalid or future Core need or memory.');
       if(!validWorldAffiliationFields259(pawn as unknown as Record<string,unknown>,message.world.schemaVersion))return resync('Affiliation ou dossier captif futur/invalide.');
@@ -1764,6 +1770,10 @@ export class SnapshotDecoder {
     if(this.current&&message.epoch===this.epoch&&!validVisitorMedicalTransition(this.current,next))
       return resync('Admission médicale d’un visiteur réécrite dans cette partie.');
     if(forcedConsumers.length?!validForcedConsumeTransport(next,forcedConsumers):!validForcedConsumeOwners(next))return resync('Consommation forcée, propriétaire, source, contact ou réservation incohérents.');
+    if(billCargoPickups?.some(pawn=>{
+      const task=pawn.cooking!,held=Array.isArray(task.ingredients)?task.ingredients.filter(i=>i?.stage==='held'):[];
+      return held.length!==1||!billCargoPickup449(next,pawn,task,held[0],task.pickupWithCargo449!);
+    }))return resync('Source ou possession de prélèvement de facture incohérente.');
     if(!this.validateHumanSleepingSpotTransport(next,geometryReuse))return resync('Couchage au sol humain, propriétaire, rôle ou réservation physique invalide ou futur.');
     if(this.current&&message.epoch===this.epoch&&!validStartingArrivalTransition(this.current,next))
       return resync('Contenu ou transfert des capsules initiales réécrit dans cette partie.');

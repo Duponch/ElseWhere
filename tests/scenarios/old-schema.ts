@@ -121,6 +121,8 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  // Schema 449 resumes a real bill pickup with compatible cargo. Preserve
+  // that active reservation so the historical reader rejects it.
   // Schema 448 accepts the real Corunan hair and beard definitions. Keep those
   // values when relabelling a fixture so a historical reader rejects them.
   // Schema 447 rescue sites hold a real person and gear and may own an

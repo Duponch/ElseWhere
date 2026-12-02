@@ -3,6 +3,7 @@ import {bindImportedPaint438} from './import-paint-438.ts';
 import {bindImportedService439} from './import-service-jobs-439.ts';
 import {bindImportedTelevision446} from './import-television-446.ts';
 import {resumeImportedJobMovement446} from './import-job-movement-446.ts';
+import {billCargoPickup449} from '../../sim/bill-cargo-pickup-449.ts';
 /** Resume only jobs whose actual actor, target and present stage can be
  * expressed by the simulation. Core does not save the complete path; the
  * local motor will find its next route from the already imported cell. */
@@ -310,8 +311,12 @@ function production(j:JobContext):Outcome {
   if((phase==='work'||progress>0)&&(billWork(bill)==='cook'||recipe==='make-medicine'||recipe==='smash-mechanoid'||recipe==='shred-mechanoid'||isDrugRecipe395(recipe)))workTicks=work!==undefined&&work>=10?Math.floor(work/10):undefined;
  }
  const task:CookingTask={...recipe==='simple-meal'?{}:{recipe},stationId:s.id,billId:bill.id,spot,actionCell:actionCell??spot,phase,ingredients,progress,productId:null,storageId:null,...workTicks!==undefined?{workTicks}:{}};
+ if(w.schemaVersion>=449&&previousPickup&&targetB){
+  const pair=billCargoPickup449(w,p,task,ingredients.find(i=>i.stage==='held'),targetB.id);
+  if(pair){task.pickupWithCargo449=targetB.id;task.actionCell={x:pair.cell.x,z:pair.cell.z};}
+ }
  const result=guarded(p,()=>{p.cooking=task;if(ingredients.some(i=>i.stage==='held'))delete p.interruptedCargo;if(j.forced)p.orders.active='cook';if(phase==='work')working(p);else moving(p);},()=>validateCooking(w,w.schemaVersion,new Set()));
- return result.ok?accept(previousPickup?'Ingrédient déjà porté et prochain prélèvement repris. Le moteur livre la pile portée avant de repartir vers la source.':phase==='work'?'Progression et ingrédients déjà déposés conservés.':resumingWork?'Progression conservée pendant le trajet vers la place locale ou le déplacement physique des ingrédients.':'Quantités et propriétaires conservés; cases de dépôt compatibles réservées par le moteur, trajet recalculé.'):result;
+ return result.ok?accept(task.pickupWithCargo449!==undefined?'La collecte reprend vers la source réservée avec la pile déjà portée.':previousPickup?'Ingrédient déjà porté et prochain prélèvement repris. Le moteur livre la pile portée avant de repartir vers la source.':phase==='work'?'Progression et ingrédients déjà déposés conservés.':resumingWork?'Progression conservée pendant le trajet vers la place locale ou le déplacement physique des ingrédients.':'Quantités et propriétaires conservés; cases de dépôt compatibles réservées par le moteur, trajet recalculé.'):result;
 }
 
 /** Public hook, called after owners/absolute clock/final geometry. */

@@ -24,9 +24,7 @@ export function resumeImportedJobMovement446(ctx:ImportContext,p:Pawn,node:XmlNo
  else if(p.recreation.task?.phase==='travel'&&p.recreation.task.activity!=='watch-television'&&p.recreation.task.activity!=='read'){target=p.recreation.task.target;mode='OnCell';}
  else if(p.cooking?.phase==='gather'&&def==='DoBill'){
   const task=p.cooking,held=task.ingredients.find(i=>i.stage==='held'),source=task.ingredients.find(i=>i.stage==='source');
-  // The local motor delivers any held ingredient before its next pickup.
-  // Do not transplant Core's opportunistic collection edge onto that leg.
-  if(toil===4&&!held&&source&&source.pileId===currentIngredient){
+  if(toil===4&&source&&source.pileId===currentIngredient&&(!held||task.pickupWithCargo449===source.pileId)){
    const pile=ctx.w.piles.find(s=>s.id===source.pileId);if(pile?.owner.type!=='ground')return;
    target=pile.owner;thingId=pile.id;mode='ClosestTouch';
   }else if(toil===7&&held&&held.pileId===currentIngredient||toil===12&&task.ingredients.every(i=>i.stage==='placed')){

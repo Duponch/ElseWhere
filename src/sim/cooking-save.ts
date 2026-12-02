@@ -1,4 +1,5 @@
 import {smeltOrDestroyTotal433} from './smelt-or-destroy-content-433.ts';
+import {billCargoPickup449,validBillCargoPickupHeader449} from './bill-cargo-pickup-449.ts';
 import {isPackRecipe416} from './utility-apparel-content-416.ts';
 import {isOrdnanceRecipe402} from './ordnance-402.ts';
 import {isShellRecipe401,shellRecipeAvailable401,validShellIngredients401} from './shell-production-401.ts';
@@ -49,7 +50,7 @@ const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSa
 export function validateCooking(input:unknown,version:number,ids:Set<number>,memoizeStaging=false,indexStaging=false,geometry?:StagingGeometryReader,packedRecords?:readonly PackedFurniture[]):string[] {
   const w=input as World,errors:string[]=[];
   const cell=(v:unknown)=>record(v)&&Object.keys(v).every(key=>key==='x'||key==='z')&&int(v.x,0,w.width-1)&&int(v.z,0,w.height-1);
-  const taskKeys=new Set(['recipe','stationId','billId','spot','actionCell','phase','ingredients','progress','productId','storageId',...(version>=79?['workTicks']:[]),...(version>=32?['storageQuantity']:[])]);
+  const taskKeys=new Set(['recipe','stationId','billId','spot','actionCell','phase','ingredients','progress','productId','storageId',...(version>=79?['workTicks']:[]),...(version>=32?['storageQuantity']:[]),...(version>=449?['pickupWithCargo449']:[])]);
   const ingredientKeys=new Set(['pileId','item','quantity','stage','cell']);
   errors.push(...validateCookingBuildingRecords258(w,version,ids,packedRecords?packedRecords.map(p=>p.building):[...w.structures,...(version>=32?w.packed.map(p=>p.building):[])]));
   if(packedRecords)return errors;
@@ -59,6 +60,9 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
     if(!int(p.priorities.cook,0,4))errors.push('Invalid cooking priority.');
     if(p.cooking===null)continue;
     const c=p.cooking;
+    if(record(c)&&'pickupWithCargo449' in c&&!validBillCargoPickupHeader449(c,version,w.nextId)){
+      errors.push('Invalid or future bill pickup with cargo.');continue;
+    }
     if(c?.recipe==='grand-sculpture'&&version<427){errors.push('Future grand sculpture production.');continue;}
     if(isSmithingRecipe267(c?.recipe)&&(!smithingRecipeAvailable267(c.recipe,version)||!existingProductionAllowed(w,c.recipe)||c.phase!=='output'&&!productionWorkerQualified(p,c.recipe))){errors.push('Unavailable smithing production.');continue;}
     if(c?.recipe==='smelt-or-destroy'&&version<433){errors.push('Future mixed smelting production.');continue;}
@@ -156,6 +160,7 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
       if(isArtRecipe(c.recipe)&&!unfinished&&c.phase!=='interrupted'&&(new Set(c.ingredients.map(i=>i.item)).size!==1||!isArtMaterial(c.ingredients[0]?.item,version)))errors.push('Sculpture requires homogeneous material.');
       const held=c.ingredients.filter(i=>i.stage==='held');
       if(held.length>1||owned.length!==held.length||held.length&&owned[0]?.id!==held[0]?.pileId)errors.push('Invalid ingredient cargo.');
+      if(c.pickupWithCargo449!==undefined&&!billCargoPickup449(w,p,c,held[0],c.pickupWithCargo449))errors.push('Invalid reserved bill pickup with cargo.');
       // The Decoder may share pure geometry for equal cells in this one task.
       // File/raw callers retain every historical read; no cache outlives the task.
       const freeByCell=memoizeStaging?new Map<number,boolean>():undefined;

@@ -56,6 +56,8 @@ export interface CookingTask {
   billId:number;
   spot:Cell;
   actionCell:Cell;
+  /** The source reached with a compatible ingredient already in hand. */
+  pickupWithCargo449?:number;
   phase:'gather'|'work'|'output'|'interrupted';
   ingredients:CookingIngredient[];
   /** V36: integer neutral work units (10 000 per local work tick). */
