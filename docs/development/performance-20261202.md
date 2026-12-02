@@ -1,5 +1,98 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf6`
+
+Le relevé repart de `5ed1798d`, avec Import 38 intégré. Yes a été réimportée à zéro tick, sans planète. Les Forges utilisent le même témoin public. Deux fenêtres de référence à version identique A/A, huit secondes après chauffe, dans une instance Chrome WebGPU RDNA-1 à 1 440 × 1 000, audio coupé. Les six vues fixes de chaque carte sont identiques.
+
+| Témoin | Images/s | RAF p95 / p99 | Frames > 50 ms | Rendu CPU par RAF | Adoption / application par Full | Front reçu |
+|---|---:|---|---:|---:|---:|---:|
+| Yes, pause | 379,96 / 409,93 | 4,3 / 3,5 ms au p95 | — | 1,860 / 1,733 ms | — | — |
+| Yes, ×1 | 229,07 / 258,09 | 7,2 / 6,2 ms et 26,5 / 23,3 ms | 2 / 2 | 2,837 / 2,532 ms | 14,78 / 13,95 et 12,03 / 12,18 ms | 6,010 / 6,000 |
+| Les Forges, pause | 358,28 / 376,02 | 4,1 / 3,6 ms au p95 | — | 1,831 / 1,760 ms | — | — |
+| Les Forges, ×6 | 124,33 / 118,32 | 13,0 / 15,1 ms et 84,7 / 79,0 ms | 20 / 19 | 3,302 / 3,451 ms | 52,70 / 50,46 et 53,10 / 53,51 ms | 28,376 / 29,362 |
+
+Le rendu prend 76,0–76,3 % du CPU des callbacks sur Yes à ×1. Le rejeu des commandes visite environ 9,27 liaisons partagées par RAF, dont 4,11–4,12 demandent une mise à jour. Aux Forges, le Worker médian prend 28,65–30,74 ms par macro-tick. L’application des seuls groupes de ressources prend 4,71–6,11 ms par appel. Les deux fenêtres A/A établissent la dispersion de cette session.
+
+### Essai des liaisons de surface WebGPU
+
+Seize uniformes graphiques de style et de peinture sont regroupés sous une version que les producteurs avancent à chaque changement effectif. Sur Yes le nombre de visites passe de 9,21–9,32 à 16,44–16,65 par RAF. Les mises à jour effectives restent entre 4,09 et 4,15, car WebGPU les dédupliquait déjà. Trois paires A/B, B/A, A/B de huit secondes par témoin.
+
+| Témoin | Images/s A → B | RAF p95 A → B | Écart apparié du débit |
+|---|---|---|---|
+| Yes, ×1 | 261,91 / 248,75 / 231,78 → 248,42 / 258,88 / 245,53 | 6,1 / 6,9 / 7,2 → 6,1 / 6,4 / 6,7 ms | −13,49 à +13,75 images/s |
+| Les Forges, ×6 | 125,60 / 121,99 / 106,33 → 117,12 / 119,17 / 113,37 | 14,0 / 13,9 / 19,4 → 14,2 / 15,0 / 15,9 ms | −8,49 à +7,04 images/s |
+
+Le front des Forges passe de 27,375 / 27,911 / 26,989 à 27,205 / 28,185 / 27,564, avec des écarts de −0,169 à +0,575. L’adoption y coûte de 1,11 à 5,37 ms de plus par passage complet et l’application de 0,28 à 2,83 ms de plus. Les 18 comparaisons de pixels sont exactes. Prototype retiré.
+
+### Gestes sur Yes avant modification
+
+Quatre observations par geste, sur deux ouvertures du client normal. Le temps de confirmation couvre l’envoi de la commande et l’arrivée de son état dans le client. Le plus grand intervalle RAF observé pendant le geste couvre aussi les autres tâches qui s’y exécutent. Les scopes du rendu sont mesurés séparément. Yes ne contient ni arbre à désigner ni état de neige dans cet import. La sonde désigne donc de la roche et charge une copie temporaire de Yes, passée dans le validateur, avec l’en-tête de neige initialisé au tick du témoin.
+
+- Peindre et effacer 16 cases de la zone de foyer prend 648–741 ms jusqu’à confirmation. Le traitement graphique du monde coûte 8,7–12,2 ms. Le scellant récursif retrouve chaque clé avec une recherche linéaire dans le tableau de clés, notamment dans les zones qui restent intactes.
+- Poser une désignation minière donne 24,0–32,7 ms de maximum RAF, dont 0,2–0,5 ms dans son producteur. L’annulation a un passage isolé à 217,3 ms. Poser un plan de mur donne 42,6–64,0 ms de maximum RAF, dont 2,0–2,8 ms dans le producteur des chantiers. Son annulation donne 24,8–28,6 ms.
+- Changer le toit physique donne 84,1–149,3 ms de maximum RAF, dont 13,1–29,2 ms dans le calcul du toit. Un toit déjà plat ou absent ne mesure pas ce chemin. La qualification affiche le vrai toit et compare ses attributs de géométrie.
+- La neige donne 20,3–31,2 ms de maximum RAF, le feu 23,0–26,7 ms, la croissance 22,1–63,3 ms et l’empilement 20,8–27,7 ms. Le calque de feu prend 0,2–0,6 ms. Les ressources prennent 1,3–2,1 ms à la croissance. La première tentative de saleté sur sol extérieur est refusée par le jeu. La qualification utilise une case de plancher valide.
+
+### Scellement de la zone de foyer
+
+Le scellant compare l’ordre des clés propres puis lit les descripteurs des objets intacts à leurs rangs capturés. Il vérifie encore toutes les valeurs, les drapeaux et l’ordre des clés. Les chemins avec écritures déclarées gardent leurs attestations.
+
+| Événement | Confirmation A → B, moyenne de deux gestes par paire | Écart apparié |
+|---|---|---|
+| Tracer 16 cases | 691,65 / 701,25 / 643,25 → 215,05 / 204,35 / 215,55 ms | −496,90 à −427,70 ms |
+| Effacer 16 cases | 653,25 / 639,15 / 694,15 → 300,00 / 280,70 / 301,75 ms | −392,40 à −353,25 ms |
+
+Le maximum RAF moyen baisse de 116,0 à 147,2 ms au tracé. À l’effacement il augmente de 8,35 à 33,85 ms sur cette série. L’ordre A/M/B, M/B/A, B/A/M compare successivement le témoin, le scellant linéaire et un essai du calcul de distance des toits. Les neuf ouvertures produisent la même empreinte d’état et les mêmes pixels finaux. Les attributs géométriques du toit sont identiques lors de la dépose et de la pose.
+
+L’essai du calcul de distance préordonne les offsets des demi-cases. Il augmente le scope du toit de 0,8 à 8,3 ms à la dépose et de 1,1 à 3,1 ms à la pose dans les trois paires. Il est retiré.
+
+### Saleté sur plancher et toit physique
+
+Le producteur fournit à l’herbe la même liste ordonnée de taches au sol tant que ses pièces restent identiques. Une tache qui couvre seulement des surfaces surélevées actualise ses décalques. Le répertoire GPU d’herbe reste résident.
+
+| Événement, trois paires | Temps mesuré A → B | Écart apparié |
+|---|---|---|
+| Saleté sur plancher, répertoire d’herbe | 16,05 / 11,85 / 14,00 → 0,00 / 0,00 / 0,00 ms | −16,05 à −11,85 ms |
+| Saleté sur plancher, maximum RAF moyen | 277,65 / 40,15 / 284,80 → 164,10 / 154,40 / 161,55 ms | −123,25 à +114,25 ms |
+| Dépose du toit, calcul des contours par région | 3,70 / 4,00 / 4,10 → 3,60 / 3,90 / 3,70 ms | −0,40 à −0,10 ms |
+| Dépose du toit, calque complet | 21,50 / 22,30 / 22,00 → 24,10 / 23,10 / 26,10 ms | +0,80 à +4,10 ms |
+| Pose du toit, calque complet | 12,40 / 14,40 / 16,50 → 13,10 / 15,00 / 13,00 ms | −3,50 à +0,70 ms |
+
+Les versions des deux textures de saleté restent stables pendant les six gestes et leurs octets correspondent au témoin à chaque étape. Les neuf ouvertures produisent le même état, les mêmes pixels finaux et les mêmes attributs de toit. Le second prototype de toit remplace les tableaux par arête par des listes compactes et ordonnées. Le gain local à la dépose reste trop petit et la durée du calque monte dans les trois paires. Prototype retiré. Le poste principal est en amont du compilateur de contours.
+
+Les six passages du témoin avec toit affiché donnent les maxima RAF suivants pour les autres gestes. La désignation minière prend 18,8–25,9 ms, son annulation 23,7–229,3 ms. Le plan de mur prend 51,6–201,0 ms et son annulation 22,1–29,1 ms. Leur production graphique isolée prend respectivement 0,1–0,4 ms pour les marqueurs et 1,9–6,6 ms pour les plans. La neige prend 18,7–37,7 ms, la saleté 24,4–54,0 ms, le feu 25,3–63,3 ms, la croissance 20,7–79,1 ms et l’empilement 23,9–34,7 ms. Ces maxima englobent la confirmation et les tâches qui la suivent. Un gain de calque et la disparition d’un pic RAF sont deux résultats mesurés séparément.
+
+### Groupes de ressources et client en régime ordinaire
+
+Trois séries A/M/B, M/B/A et B/A/M de huit secondes par témoin. A est le schéma 446 initial, M les deux corrections de gestes retenues, B le candidat qui réutilise le répertoire d’identités du frame résident et ne construit sa table de secours qu’au premier redimensionnement qui la demande.
+
+Aux Forges le calque de ressources passe de 6,69 / 5,67 / 5,57 à 5,32 / 4,83 / 4,66 ms par appel entre M et B, soit −1,37 à −0,84 ms. La comparaison porte sur 9–12 appels par fenêtre. L’application graphique complète monte de 51,49 / 51,82 / 51,84 à 54,64 / 53,31 / 53,32 ms par passage, soit +1,48 à +3,15 ms. Chaque fenêtre B donne 1 à 3 images de plus au-delà de 50 ms. Le front reçu gagne 0,03 à 1,46 macro-tick/s dans cette série. Le prototype est retiré au vu de l’application complète et des images longues.
+
+Sur Yes, le calque de ressources a zéro appel dans ces fenêtres. Le débit M → B varie de −6,26 à +14,24 images/s et le p95 de −0,6 à +0,2 ms. Les Forges varient de −8,52 à +5,79 images/s. Les 18 comparaisons de pixels M → B sont exactes.
+
+| Témoin, corrections de gestes A → M | Images/s | RAF p95 | Front reçu |
+|---|---|---|---|
+| Yes, ×1 | 229,87 / 256,00 / 258,52 → 254,71 / 255,26 / 250,59 | 7,9 / 6,1 / 6,1 → 6,3 / 6,4 / 6,4 ms | 6,056 / 5,989 / 5,979 → 5,984 / 5,995 / 6,018 |
+| Les Forges, ×6 | 109,67 / 118,87 / 121,45 → 122,41 / 121,05 / 118,11 | 16,9 / 15,2 / 14,8 → 14,6 / 15,6 / 16,3 ms | 27,448 / 29,467 / 29,023 → 28,860 / 29,546 / 27,579 |
+
+Les écarts appariés A → M couvrent −7,93 à +24,84 images/s sur Yes et −3,34 à +12,74 aux Forges. Pour le front des Forges ils vont de −1,44 à +1,41 macro-tick/s. Le p99 final vaut 23,6–25,1 ms sur Yes et 62,8–92,1 ms aux Forges. Les images de plus de 50 ms passent de 2/2/2 à 2/3/2 sur Yes et de 16/21/21 à 17/19/18 aux Forges. Les 18 vues fixes A → M sont identiques pixel à pixel.
+
+### Faune et planification aux Forges
+
+Le banc de simulation empaqueté mesure 30,352 ms par macro-tick sur 240 macro-ticks après 60 de chauffe. La frontière macro en prend 90,01 % et son p95 vaut 49,19 ms. Le profil échantillonné attribue 1 065 ms à la passe faune, dont 401 ms aux promenades, et 867 ms à la planification humaine, dont 461 ms aux familles de travaux. Ces durées sont inclusives. Les chemins pondérés restent en tête à l’intérieur de la planification. La construction du masque de navigation représente 40 ms dans cette fenêtre. Deux essais portent sur la compilation à la visite des seuls voisinages modifiés réellement parcourus et sur la lecture par case des quantités de piles déjà indexées.
+
+Le masque paresseux calcule seulement 3 des 270 963 voisinages préparés aux Forges et 744 des 54 427 sur Yes. Aux Forges l’écart médian apparié vaut +2,542 ms par macro-tick (−11,155 à +16,026, 6 gains sur 16). Sur Yes il vaut +0,731 ms (−2,096 à +6,516, 3 gains sur 12). Les deux sauvegardes par témoin sont identiques octet pour octet après 484 et 310 macro-ticks respectivement. Prototype retiré.
+
+Le planificateur récupère les piles au sol dans l’index de la simulation et les additionne par case sur demande. Aux Forges, les médianes de bras passent de 36,956 à 38,886 ms et l’écart médian apparié vaut +2,938 ms (−14,876 à +11,062, 6 gains sur 16). Sur Yes elles passent de 22,722 à 23,483 ms et l’écart médian apparié vaut +0,851 ms (−1,821 à +4,517, 3 gains sur 12). Les sauvegardes de chaque paire d’horizons sont identiques. Prototype retiré.
+
+### Exactitude et postes restants
+
+- Rejeu strict à partir de `5ed1798d`, avec vérifications d’adoption, d’apparence naturelle, de terrain, du journal des ressources, des piles et des porteurs humains. Yes reproduit 596 messages, 53 publications complètes et 531 phases adoptées sur 142 macro-ticks, puis la sauvegarde `5e437c1744280644…`. Les Forges reproduisent 801 messages, 44 publications complètes et 561 phases adoptées sur 152 macro-ticks, puis la sauvegarde `83d778bdcd3a5a1b…`. Empreintes complètes et ordre des messages égaux.
+- Les 48 tests finaux des deux corrections passent, avec un worker par groupe. Typage TypeScript et build Pages réussis. L’unique échec des groupes exploratoires est reproduit avec le calque de ressources revenu à la version témoin. Le cas de recul d’abattage dans `scene-resource-index-v228.test.ts` soumet un arbre synthétique d’espèce `grass`, refusé par `FixedTreeCohorts`.
+- Sur Yes, la soumission et les liaisons restent en tête, avec un p95 de 6,3–6,4 ms pour une cible de 5 ms. Parmi les gestes, le toit physique et les pics RAF d’annulation de désignation et de pose de plan restent à expliquer. Aux Forges, le front final reste à 27,58–29,55 sur 36. L’application graphique complète prend 51,49–51,84 ms. La recherche de chemin reste le plus gros sous-poste de la planification, devant les agrégats de piles essayés ici.
+
+Les mesures brutes, les profils, les comparaisons et les diffs des prototypes retirés sont dans `tmp/perf-20261202/perf6/`. Les copies d’import et les builds de banc ont été retirés. L’empreinte du RWS original de Yes est identique après qualification. C: dispose de 20,68 Gio libres après nettoyage.
+
 ## Schéma 445 · attribution du lot Import 37 sur `codex-perf5`
 
 Le relevé repart de `c9bdcccd`. Les références sont `2cd681ab` pour 435 et `ae24c050` pour 445. Les deux imports natifs de Yes ont le même effectif et le même contenu hors numéro de schéma et remplacement d’un couchage par une boîte de couchage. La comparaison de code fournit le même JSON 435 aux deux clients et moteurs, puis 445 l’ouvre par sa migration réelle. Les Forges utilisent le même fichier public. Pour entrer dans la carte sur 445, le build applique le correctif d’atlas déjà intégré dans `6720ce32`.
