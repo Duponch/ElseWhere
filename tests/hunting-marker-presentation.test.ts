@@ -46,6 +46,37 @@ test('hunting marker grows with the resident pool and disappears when its actor 
  }finally{layer.dispose();}
 });
 
+test('native wildlife keeps resident bodies across roster changes and attaches only visible markers',()=>{
+ const {world,animals}=fixture(20),layer=new WildlifeLayer(undefined,undefined,undefined,true);
+ try{
+  expect(layer.mesh.children).toHaveLength(0);
+  layer.update(world,undefined,true);
+  const [body]=layer.mesh.children;
+  expect(layer.mesh.children).toHaveLength(1);expect(body?.name).toMatch(/^Wild hare /);
+  expect(layer.flames.children).toHaveLength(0);
+  const removed=vi.fn();body!.addEventListener('removed',removed);
+  const added=structuredClone(world);
+  added.wildlife!.animals.push({...animals[0]!,id:added.nextId++,species:'alpaca'});
+  added.hunting={targets:[animals[19]!.id],completed:0};
+  layer.update(added,undefined);
+  const marker=mesh(layer);
+  expect(marker.geometry.getAttribute('aFrom')).toBe((body as THREE.Mesh).geometry.getAttribute('aFrom'));
+  expect(layer.mesh.children.filter(child=>child.visible)).toHaveLength(3);
+  expect(removed).toHaveBeenCalledTimes(0);
+  const restore=layer.prepare('all');
+  const second=layer.prepare('all');
+  expect(layer.inactiveRigs().length).toBeGreaterThan(0);
+  expect(layer.flames.children.every(child=>child.visible)).toBe(true);
+  expect(layer.flames.children.length).toBeGreaterThan(2);
+  layer.update(structuredClone(world),undefined);
+  restore();
+  expect(layer.mesh.children.length).toBeGreaterThan(1);
+  second();
+  expect(layer.mesh.children).toEqual([body]);expect(layer.flames.children).toHaveLength(0);
+  expect(removed).toHaveBeenCalledTimes(0);
+ }finally{layer.dispose();}
+});
+
 test.each(['hare','alpaca'])('the %s marker keeps the body attribute identities across successive growths',species=>{
  const models=new AnimalModels(),style=new AnimalSlaughterMarkerStyle();
  const source=models.get(species).instantiate(16),body=new THREE.Mesh(source,new THREE.MeshBasicMaterial());

@@ -358,6 +358,7 @@ class SpeciesRig {
   private animals:VisualAnimal[]=[];
   private revision=0;
   private hasFireActors=false;
+  companionVisibilityChanged?:(mesh:THREE.Object3D)=>void;
   private surfaces:ReadonlyMap<number,number>=new Map();
   constructor(readonly travelTime:WildlifeLayer['travelTime'],readonly species:string,surfaceTexture:THREE.DataTexture,style:AnimalSlaughterMarkerStyle,private readonly animationDetail:AnimationDetail,configure:((m:THREE.MeshStandardNodeMaterial)=>void)|undefined,models:AnimalModels,programs:WildlifeBodyPrograms) {
     this.animationCache=new ActorAnimationCache(animationDetail);
@@ -492,7 +493,11 @@ class SpeciesRig {
     geometry.instanceCount=this.animals.length;
     if(!ids.size&&!this.selection.visible)return;
     let any=false,changed=false;this.animals.forEach((a,i)=>{const enabled=ids.has(a.id),value=enabled?1:0;if(flags.getX(i)!==value){flags.setX(i,value);changed=true;}any||=enabled;});
-    if(changed)flags.needsUpdate=true;this.selection.visible=any;
+    if(changed)flags.needsUpdate=true;this.setCompanionVisibility(this.selection,any);
+  }
+  private setCompanionVisibility(mesh:THREE.Object3D,visible:boolean):void {
+    if(mesh.visible===visible)return;
+    mesh.visible=visible;this.companionVisibilityChanged?.(mesh);
   }
   /** Read the same resident edges as the GPU, only on pointer gestures. */
   forEachPose(visit:(id:number,species:string,x:number,y:number,z:number,height:number,radius:number)=>void):void {
@@ -514,8 +519,8 @@ class SpeciesRig {
     const restoreUnions=this.origamiPartUnions.map(union=>union.prepareForCompile());
     g.instanceCount=Math.max(1,n);fire.instanceCount=Math.max(1,f);
     this.setOrigamiCount(g.instanceCount);
-    marker.instanceCount=Math.max(1,s);this.slaughter.visible=true;this.mesh.visible=true;this.flames.visible=true;
-    return ()=>{for(const restore of restoreUnions)restore();if(this.revision!==revision)return;g.instanceCount=n;this.setOrigamiCount(n);fire.instanceCount=f;marker.instanceCount=s;this.slaughter.visible=visible;this.mesh.visible=bodyVisible;this.flames.visible=fireVisible;};
+    marker.instanceCount=Math.max(1,s);this.setCompanionVisibility(this.slaughter,true);this.mesh.visible=true;this.setCompanionVisibility(this.flames,true);
+    return ()=>{for(const restore of restoreUnions)restore();if(this.revision!==revision)return;g.instanceCount=n;this.setOrigamiCount(n);fire.instanceCount=f;marker.instanceCount=s;this.setCompanionVisibility(this.slaughter,visible);this.mesh.visible=bodyVisible;this.setCompanionVisibility(this.flames,fireVisible);};
   }
   deactivate():void {
     this.revision++;this.source=undefined;this.animals=[];this.hasFireActors=false;this.playback435.clear();if(this.atlasPublishedCount){this.atlasPublishedCount=0;this.atlasRows.clear();this.bodyAtlas?.invalidate();}
@@ -541,7 +546,7 @@ class SpeciesRig {
     if(indices)for(const index of indices)update(index);else for(let i=0;i<this.animals.length;i++)update(i);
     if(indices&&!dirty)return;
     if(dirty)flags.needsUpdate=true;markers.instanceCount=this.animals.length;
-    let any=false;for(let i=0;i<this.animals.length&&!any;i++)any=flags.getX(i)>0;this.slaughter.visible=any;
+    let any=false;for(let i=0;i<this.animals.length&&!any;i++)any=flags.getX(i)>0;this.setCompanionVisibility(this.slaughter,any);
   }
   private ensureSpring297(count:number):void {
     if(count<=this.springCapacity297)return;const capacity=2**Math.ceil(Math.log2(Math.max(1,count)));
@@ -631,7 +636,7 @@ class SpeciesRig {
     });if(!animals.length)fireSize.setX(0,0);fireSize.needsUpdate=true;
     // Keep actor indices intact while omitting every trailing inactive slot.
     (this.flames.geometry as THREE.InstancedBufferGeometry).instanceCount=fireCount;
-    this.hasFireActors=fireCount>0;this.flames.visible=this.hasFireActors;
+    this.hasFireActors=fireCount>0;this.setCompanionVisibility(this.flames,this.hasFireActors);
     }
     const animals=this.animals;g.instanceCount=animals.length;this.setOrigamiCount(animals.length);let dirty=false,springDirty=false;
     const spring=isCorePhysicalSchema297(Number(world.schemaVersion));if(spring)this.ensureSpring297(animals.length);
@@ -823,6 +828,12 @@ export class WildlifeLayer {
   private rigs:SpeciesRig[];private source?:World;private surfaces:ReadonlyMap<number,number>=new Map();private pileSurface:ReadonlyMap<number,PileSurface>=new Map();private pileIdentities:ReadonlyMap<number,PileSurface>=new Map();private quotaTargets:ReadonlySet<number>=new Set();
   private huntTargets:ReadonlySet<number>=new Set();
   private activeRigs:SpeciesRig[]=[];
+  private readonly mountedRigs=new Set<SpeciesRig>();
+  private readonly childOrder=new Map<THREE.Object3D,number>();
+  private readonly rigPreparations=new Map<SpeciesRig,{count:number;restore:()=>void}>();
+  private prepareAllCount=0;
+  private clockTick=0;
+  private clockPawns:PawnLayer|undefined;
   private surfaceRevision=0;
   private surfaceClosed=false;
   private groups=new Map<string,VisualAnimal[]>();
@@ -830,7 +841,7 @@ export class WildlifeLayer {
   private selected:ReadonlySet<number>=new Set();
   private readonly meleeRecoil=new MeleeRecoilTracker();
   private readonly rigById=new Map<number,SpeciesRig>();
-  constructor(configure?:(m:THREE.MeshStandardNodeMaterial)=>void,loadTexture?:SceneTextureLoader,animationDetail=new AnimationDetail(),ownedGpuMatrices435=false){
+  constructor(configure?:(m:THREE.MeshStandardNodeMaterial)=>void,loadTexture?:SceneTextureLoader,animationDetail=new AnimationDetail(),private readonly ownedGpuMatrices435=false){
     this.mesh=ownedGpuMatrices435?new WorldCoordinateGroup():new THREE.Group();this.flames=ownedGpuMatrices435?new WorldCoordinateGroup():new THREE.Group();
     const graphics=currentGraphicsStyle();this.graphicsContext=graphics??new GraphicsStyleContext();this.ownsGraphicsContext=!graphics;
     for(const coat of Object.keys(this.surfaceTextures) as AnimalCoat[]){
@@ -840,7 +851,43 @@ export class WildlifeLayer {
     this.markerStyle=new AnimalSlaughterMarkerStyle(loadTexture);
     this.bodyPrograms=new WildlifeBodyPrograms(this.travelTime,animationDetail,configure,this.markerStyle);
     this.rigs=withGraphicsStyle(this.graphicsContext,()=>ANIMAL_SPECIES_IDS.filter(species=>animalPresentationSpecies403(species)===species).map(species=>new SpeciesRig(this.travelTime,species,this.surfaceTextures[animalCoat(species)],this.markerStyle,animationDetail,configure,this.models,this.bodyPrograms)));
-    for(const rig of this.rigs){this.mesh.add(rig.mesh,rig.selection,rig.slaughter);this.flames.add(rig.flames);rig.meleeRecoil=this.meleeRecoil;}
+    for(const [index,rig] of this.rigs.entries()){
+      this.childOrder.set(rig.mesh,index*3);this.childOrder.set(rig.selection,index*3+1);this.childOrder.set(rig.slaughter,index*3+2);
+      this.childOrder.set(rig.flames,index);rig.meleeRecoil=this.meleeRecoil;
+      if(ownedGpuMatrices435)rig.companionVisibilityChanged=child=>this.attachCompanion(rig,child);
+    }
+    if(!ownedGpuMatrices435)this.mountRigs(this.rigs);
+  }
+  /** Rigs remain resident when detached. A roster change admits only the new
+   * species and keeps the existing children, parent matrices and draw order. */
+  private mountRigs(rigs:readonly SpeciesRig[]):void {
+    const wanted=new Set(rigs);
+    for(const rig of this.mountedRigs)if(!wanted.has(rig)){
+      this.mesh.remove(rig.mesh,rig.selection,rig.slaughter);this.flames.remove(rig.flames);this.mountedRigs.delete(rig);
+    }
+    let added=false;
+    for(const rig of rigs)if(!this.mountedRigs.has(rig)){
+      this.mesh.add(rig.mesh);
+      if(!this.ownedGpuMatrices435||rig.selection.visible)this.mesh.add(rig.selection);
+      if(!this.ownedGpuMatrices435||rig.slaughter.visible)this.mesh.add(rig.slaughter);
+      if(!this.ownedGpuMatrices435||rig.flames.visible)this.flames.add(rig.flames);
+      this.mountedRigs.add(rig);added=true;
+    }
+    if(added){
+      const bySpecies=(a:THREE.Object3D,b:THREE.Object3D)=>this.childOrder.get(a)!-this.childOrder.get(b)!;
+      this.mesh.children.sort(bySpecies);this.flames.children.sort(bySpecies);
+    }
+  }
+  private attachCompanion(rig:SpeciesRig,child:THREE.Object3D):void {
+    if(!this.mountedRigs.has(rig))return;
+    const group=child===rig.flames?this.flames:this.mesh;
+    if(!child.visible){if(child.parent===group)group.remove(child);return;}
+    if(child.parent===group)return;
+    group.add(child);
+    const children=group.children,order=this.childOrder.get(child)!;
+    let slot=children.length-1;
+    while(slot>0&&this.childOrder.get(children[slot-1]!)!>order)slot--;
+    if(slot!==children.length-1){children.pop();children.splice(slot,0,child);}
   }
   /** Registers each confirmed melee hit on an animal once (attackers: humans,
    * animals and mechanoids) and wakes the settled root it pushes. */
@@ -876,21 +923,21 @@ export class WildlifeLayer {
       this.source=world;this.groups=wildlifePresentationGroups(world,pawns?pileId=>pawns.animalCorpseTransferCarrier(pileId):undefined);
       // Retain canonical species order for pointer iteration and submission.
       const active=this.rigs.filter(rig=>this.groups.has(rig.species));
-      if(active.length!==this.activeRigs.length||active.some((rig,i)=>rig!==this.activeRigs[i])){
-        this.surfaceRevision++;
-      }
+      const rosterChanged=active.length!==this.activeRigs.length||active.some((rig,i)=>rig!==this.activeRigs[i]);
+      if(rosterChanged)this.surfaceRevision++;
       for(const rig of active)rig.setSelected(this.selected);
       const present=new Set(active);for(const rig of this.activeRigs)if(!present.has(rig))rig.deactivate();
       this.activeRigs=active;
+      if(rosterChanged&&this.ownedGpuMatrices435&&!this.prepareAllCount)this.mountRigs(active);
       this.rigById.clear();for(const rig of active)for(const animal of this.groups.get(rig.species)!)this.rigById.set(animal.id,rig);
       this.surfaces=furnitureSurfaces(world);this.pileSurface=pileSurfaces(world);this.pileIdentities=pileIdentitySurfaces(world);this.quotaTargets=autoSlaughterTargets(world);this.huntTargets=new Set(world.hunting?.targets??[]);
       this.burning=new Map((world.fires?.items??[]).filter(f=>f.attachedAnimalId!==undefined).map(f=>[f.attachedAnimalId!,f.size]));
     }
     const tick=timeline?.tick??world.tick,origin=Math.floor(tick/1024)*1024;
     this.travelTime.value=localTimeSeconds(tick,origin);
-    // These scalar writes preserve each resident graph's independent clocks,
-    // including during compile preparation; only active rigs prepare actors.
-    for(const rig of this.rigs)rig.updateClock(tick,pawns);
+    this.clockTick=tick;this.clockPawns=pawns;
+    const clockRigs=this.ownedGpuMatrices435&&!this.prepareAllCount?this.activeRigs:this.rigs;
+    for(const rig of clockRigs)rig.updateClock(tick,pawns);
     if(isCorePhysicalSchema297(Number(world.schemaVersion))){const attackers=strikeRosters?.read(world,actorScene);if(!attackers||attackers.length)this.observeMeleeHits(world,actorScene,attackers);}
     for(const rig of this.activeRigs)rig.update(world,this.groups.get(rig.species)!,this.burning,timeline,this.surfaces,this.pileSurface,reset,pawns,this.quotaTargets,this.pileIdentities,actorScene,dt297,speed297,this.huntTargets);
   }
@@ -905,9 +952,35 @@ export class WildlifeLayer {
   presentAnimations(pawns?:PawnLayer):void {for(const rig of this.activeRigs)rig.presentAnimations(pawns);}
   /** Species present on the map are prepared behind the loading screen; the
    * others compile in the background afterwards (compileStandIn). */
-  prepare(scope:'all'|'active'='all'):()=>void{const rigs=scope==='all'?this.rigs:this.activeRigs,restores=rigs.map(r=>r.prepare());return()=>{for(const restore of restores)restore();};}
+  prepare(scope:'all'|'active'='all'):()=>void{
+    const all=scope==='all',rigs=all?this.rigs:this.activeRigs,restores:(()=>void)[]=[];
+    const releaseMounts=all&&this.ownedGpuMatrices435;
+    let restored=false;
+    const restore=()=>{
+      if(restored)return;restored=true;
+      try{for(const done of restores)done();}
+      finally{if(releaseMounts&&--this.prepareAllCount===0)this.mountRigs(this.activeRigs);}
+    };
+    if(releaseMounts)this.prepareAllCount++;
+    try{
+      if(releaseMounts&&this.prepareAllCount===1)this.mountRigs(this.rigs);
+      for(const rig of rigs){
+        if(releaseMounts)rig.updateClock(this.clockTick,this.clockPawns);
+        let held=this.rigPreparations.get(rig);
+        if(!held){held={count:0,restore:rig.prepare()};this.rigPreparations.set(rig,held);}
+        held.count++;
+        const preparation=held;
+        restores.push(()=>{if(--preparation.count===0){this.rigPreparations.delete(rig);preparation.restore();}});
+      }
+    }catch(error){restore();throw error;}
+    return restore;
+  }
   /** Rigs whose programs a load-time preparation did not cover. */
-  inactiveRigs():readonly SpeciesRig[]{const active=new Set(this.activeRigs);return this.rigs.filter(rig=>!active.has(rig));}
+  inactiveRigs():readonly SpeciesRig[]{
+    const active=new Set(this.activeRigs),inactive=this.rigs.filter(rig=>!active.has(rig));
+    if(this.ownedGpuMatrices435)for(const rig of inactive)rig.updateClock(this.clockTick,this.clockPawns);
+    return inactive;
+  }
   isActiveRig(rig:SpeciesRig):boolean{return this.activeRigs.includes(rig);}
   dispose():void{
     if(this.surfaceClosed)return;this.surfaceClosed=true;this.surfaceRevision++;
