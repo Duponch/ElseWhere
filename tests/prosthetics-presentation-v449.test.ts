@@ -3,6 +3,8 @@ import {createWorld} from '../src/sim/engine.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
 import {installArtificialPart} from '../src/sim/artificial-parts.ts';
 import {BIONIC_ITEMS_383,PROSTHETIC_ITEMS_273} from '../src/sim/prosthetic-content-273.ts';
+import {MEDICAL_ITEMS_405} from '../src/sim/medical-parts-405.ts';
+import {ARCHOTECH_ITEMS_411} from '../src/sim/archotech-parts-411.ts';
 import {itemGeometry,itemCargoKind} from '../src/render/item-presentation';
 import {pawnGeometry,cargoGeometry,type CargoGeometryRange} from '../src/render/pawn-geometry';
 import {humanLimbVisualMask} from '../src/render/human-anatomy-presentation';
@@ -19,7 +21,10 @@ import type {MaterialPile} from '../src/sim/types.ts';
 test('original prosthetic shapes reuse ground/cargo/portrait geometry and leave the ordinary human rig unchanged',()=>{
  const rig=pawnGeometry(),cargo=cargoGeometry();
  try{
-  expect(rig.getAttribute('position').count).toBe(6048);
+  const parts=rig.userData.origamiHumanParts as readonly {id:string;start:number;count:number}[];
+  expect(parts.some(part=>part.id==='reference-torso')).toBe(true);
+  expect(parts.some(part=>part.id.includes('prosthetic')||part.id.includes('bionic'))).toBe(false);
+  expect(rig.index?.count??rig.getAttribute('position').count).toBe(parts.at(-1)!.start+parts.at(-1)!.count);
   const ranges=cargo.userData.cargoRangesByKind as Record<number,CargoGeometryRange>,portraits=[];
   for(const item of [...PROSTHETIC_ITEMS_273,'unfinished-prosthetic'] as const){
    expect(itemGeometry(item)).toHaveLength(6);expect(itemGeometry(item)).toEqual(itemGeometry(item));
@@ -33,7 +38,7 @@ test('original prosthetic shapes reuse ground/cargo/portrait geometry and leave 
 
 test('storage and item information expose one physical prosthesis per item without weapon quality or fictitious clinical effects',()=>{
  const manufactured=STORAGE_FILTER_TREE.find(n=>n.id==='manufactured')!,branch=manufactured.children!.find(n=>n.id==='prostheses')!;
- expect(storageNodeLeaves(branch)).toEqual([...PROSTHETIC_ITEMS_273,...BIONIC_ITEMS_383]);
+ expect(storageNodeLeaves(branch)).toEqual([...MEDICAL_ITEMS_405,...ARCHOTECH_ITEMS_411,...PROSTHETIC_ITEMS_273,...BIONIC_ITEMS_383]);
  for(const item of PROSTHETIC_ITEMS_273){
   expect(STORAGE_LEAVES.filter(i=>i===item)).toHaveLength(1);
   const pile:MaterialPile={id:1,item,kind:'prosthesis',quantity:1,owner:{type:'ground',x:3,z:3}},info=itemInformation(pile);
