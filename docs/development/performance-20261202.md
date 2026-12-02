@@ -21,7 +21,9 @@ La même isolation permet de repérer des postes de coût en Chrome WebGPU AMD R
 
 À ×1 sur Yes, `renderScene` représente 73,5 % du temps des callbacks. Three passe 41,1 % des échantillons V8 dans `_renderObjectDirect` en inclusif et 14,3 % dans la mise à jour des bindings. L’attribution séparée par lot sur 120 images mesure 14,5 ms pour les roches (`MeshStandardNodeMaterial`, 624 appels), 14,1 ms pour le lot de piles arrondies `1:1` (`MeshLambertNodeMaterial`, 156 appels) et 9,6 ms pour les cultures (`MeshLambertNodeMaterial`, 360 appels). Ces trois lots ne transfèrent aucun attribut géométrique dans cette fenêtre. Le lot des particules (`SpriteNodeMaterial`) transfère 3 932 160 octets en 120 appels, soit exactement sa capacité entière à chaque dessin échantillonné.
 
-Sur Les Forges à ×6, le drain avant image représente 10,5 % des échantillons, dont 7,2 % d’adoption résidente. L’application de World représente 7,4 %, et la mise à jour des piles 4,7 % du profil total, phases comprises. Le front reçu atteint 29,8 ticks/s dans cette fenêtre. Les roches restent en tête de l’attribution par lot. Les parcours d’admission et d’application de publication n’ont pas été modifiés dans cette reprise.
+Sur Les Forges à ×6, le drain avant image représente 10,5 % des échantillons, dont 7,2 % d’adoption résidente. Sur les 843 ms attribuées à l’adoption, la préparation en prend 564, dont 253 dans `prepareChecked` et 147 dans le décodage des deux listes d’acteurs. L’application de World représente 7,4 %, et la mise à jour des piles 4,7 % du profil total, phases comprises. Dans l’application de World, le profil attribue 126 ms aux ressources et 67 ms aux piles. Le front reçu atteint 29,8 ticks/s dans cette fenêtre. Les roches restent en tête de l’attribution par lot.
+
+La sonde de commandes observe des lots opaques déjà rejoués. Parmi ceux qui repassent par le chemin natif sur Yes, elle relève une page de ressources qui échantillonne `Natural part paint` sans déclaration pour cette texture dans le registre du matériau. Le test Source existant documente une seconde cause indépendante de refus sur cette famille, le lecteur spécialisé de métadonnées. Ces chemins restent à qualifier avec les reçus natifs et les pixels.
 
 ## Particules · transferts à la version du tampon
 
@@ -35,6 +37,40 @@ Deux paires A/B alternées de 10 s à la vitesse testée sur chaque carte, en di
 | Les Forges ×6 | 21,491 [22,162 / 20,820] → 0,652 [0,640 / 0,663] | 105,0 [120,0 / 90,0] → 111,4 [119,2 / 103,6] | 13,6 / 22,1 → 14,0 / 16,2 | 31,23 / 26,25 → 30,63 / 26,26 |
 
 Le gain reproductible concerne les transferts (−99,6 % sur Yes, −97,0 % sur Les Forges). La sonde relève zéro octet renvoyé sous une version déjà transférée dans les quatre passages B. Les FPS et le p95 évoluent en sens opposés selon la paire. Le budget de 5 ms ne passe dans aucun relevé Yes. Les dix cas Vitest des particules passent. Les douze comparaisons de rendu à tick et angle identiques donnent 17,28 millions de pixels égaux. Les six scripts Worker des deux builds sont identiques bit à bit. Le correctif conserve les données publiées et la cadence du code de rendu.
+
+## Publications complètes · essai de réemploi de l’annuaire des acteurs
+
+Le candidat conserve l’annuaire d’identités et l’ordre du dernier paquet accepté pour les paquets dont seules les colonnes changent. Les paquets vides partagent les lignes figées après contrôle de la borne `nextId`. Les modifications de membres et d’ordre empruntent le chemin intégral. Les 15 tests ciblés d’admission et de projection passent sur le candidat, dont le refus d’une borne incohérente sur un paquet vide.
+
+Trois paires A/B alternées de 12 s par colonie, dans Chrome WebGPU avec le même isolement du catalogue. A inclut déjà le correctif des particules. Les valeurs sont des ms par Full, sauf le p95 par intervalle RAF.
+
+| Colonie | Adoption A → B | Application graphique A → B | RAF p95 A → B |
+|---|---|---|---|
+| Yes ×1 | 11,22 / 11,90 / 11,70 → 11,71 / 11,27 / 11,73 | 9,88 / 10,37 / 10,92 → 10,47 / 10,13 / 10,54 | 7,5 / 7,8 / 8,5 → 7,3 / 7,4 / 8,2 |
+| Les Forges ×6 | 45,88 / 47,31 / 44,21 → 48,61 / 51,88 / 46,48 | 44,75 / 45,74 / 47,52 → 47,89 / 50,66 / 45,60 | 16,7 / 13,4 / 14,9 → 16,2 / 17,4 / 13,6 |
+
+Sur Les Forges, le candidat prend de 2,27 à 4,57 ms de plus par adoption et le front moyen passe de 29,50 à 28,37 macro-ticks/s. Sur Yes l’adoption est stable à 11,61 → 11,57 ms de moyenne, avec un écart par paire de −0,63 à +0,48 ms. Les 18 comparaisons d’images à tick et angle identiques sont exactes (25,92 millions de pixels). La hausse de coût sur Les Forges conduit à retirer le candidat.
+
+Le rejeu strict sur les mêmes horizons compare 596 messages pour Yes (142 macro-ticks) et 785 pour Les Forges (152 macro-ticks). Les états d’acteurs adoptés concordent avec la reconstruction indépendante. Les flux ordonnés et les textes des deux sauvegardes sont identiques entre A et B. Le banc fixe `perf-actor-columns.ts` compare les mêmes 52 Fulls de Yes et 44 des Forges sur cinq paires. Pour le seul décodage des acteurs, la moyenne des médianes par passage donne 3,99 → 4,12 ms sur Yes (écarts appariés −0,44 à +0,91 ms) et 7,35 → 6,58 ms sur Les Forges (−2,49 à +0,31 ms). Le profil du client complet détermine le retrait. Le diff du prototype est conservé avec les traces.
+
+Les trois passages A de cette série donnent les totaux de la branche retenue, dans le client diagnostique. Yes tient 6,00 macro-ticks/s à ×1, avec 215,9 à 229,7 soumissions/s, un RAF p95 de 7,5 à 8,5 ms et deux intervalles de plus de 50 ms par passage. Les Forges tiennent 29,13 à 30,12 macro-ticks/s à ×6, avec 103,1 à 114,0 soumissions/s, un RAF p95 de 13,4 à 16,7 ms et 26 à 30 intervalles de plus de 50 ms. Les prochains postes d’admission sont la vérification des ressources et le scellement des champs d’acteurs. Côté scène, l’application des ressources puis les piles dominent parmi les sous-systèmes attribués.
+
+## Branche retenue · pause et trois vitesses
+
+Dernier relevé sur le même build diagnostique A. Une fenêtre de 10 s après 5 s d’échauffement par vitesse. Le débit du front compte les macro-ticks reçus, phases comprises. Les cibles sont 6, 18 et 36 macro-ticks/s. Les valeurs d’adoption et d’application sont moyennées par publication complète traitée.
+
+| Colonie | Vitesse | Soumissions/s | RAF/s | RAF p95 / p99, ms | Intervalles > 50 ms | CPU callback / rendu, ms | Front, macro-ticks/s | Adoption / application, ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Yes | Pause | 282,7 | 282,7 | 5,1 / 6,1 | 2 | 3,05 / 2,50 | 0 | — |
+| Yes | ×1 | 199,4 | 200,1 | 8,7 / 24,8 | 10 | 4,33 / 3,18 | 6,03 | 15,18 / 12,68 |
+| Yes | ×3 | 183,8 | 186,7 | 12,7 / 25,0 | 8 | 4,35 / 3,04 | 17,95 | 15,22 / 15,01 |
+| Yes | ×6 | 150,4 | 152,9 | 20,0 / 34,9 | 5 | 5,44 / 3,46 | 34,05 | 14,86 / 14,63 |
+| Les Forges | Pause | 324,6 | 324,6 | 4,4 / 5,3 | 1 | 2,53 / 2,04 | 0 | — |
+| Les Forges | ×1 | 173,1 | 173,4 | 11,3 / 40,1 | 8 | 4,81 / 3,18 | 6,01 | 22,50 / 26,52 |
+| Les Forges | ×3 | 126,2 | 126,7 | 15,5 / 61,2 | 22 | 6,18 / 3,58 | 17,63 | 32,73 / 42,29 |
+| Les Forges | ×6 | 124,6 | 125,0 | 13,4 / 77,5 | 21 | 6,33 / 3,58 | 33,54 | 51,82 / 47,30 |
+
+Ce dernier relevé montre la dispersion en charge sur Les Forges à ×6 (29 à 34 macro-ticks/s dans les passages de la branche retenue). Sur Yes, le front à ×3 atteint 17,95/18 sur cette fenêtre et le p95 à ×1 reste au-dessus de 5 ms. `summary-retained.json` conserve aussi le coût Worker reporté par les Fulls. Le banc simulation seule ci-dessous mesure le coût par macro-tick à charge fixe.
 
 ## Surcoût du schéma 430 sur Les Forges
 
