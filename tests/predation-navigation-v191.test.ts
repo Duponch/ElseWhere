@@ -71,7 +71,7 @@ function oracle(w: World, q: Query) {
   for (let i = 0; i < size; i++) {
     const t = w.tiles[i]!;
     blocked[i] = ['water', 'rock'].includes(t.terrain) ? 1 : 0;
-    floors[i] = t.floor ? t.floor === 'burned-wood' ? 33 : 0 : ['rough-stone', 'rich-soil', 'gravel'].includes(t.terrain) ? 67 : 0;
+    floors[i] = t.floor ? t.floor === 'burned-wood' ? 33 : 0 : ['rough-stone', 'rich-soil', 'gravel', 'grass', 'soil'].includes(t.terrain) ? 67 : 0;
     costs[i] = floors[i]!;
   }
   expect(w.jobs).toEqual([]); expect(w.site).toBeUndefined();
