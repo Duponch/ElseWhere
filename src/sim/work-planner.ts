@@ -50,7 +50,7 @@ import { deconstructionAvailable } from './deconstruction-rules.ts';
 import { startWallDoorWork296 } from './wall-door-state-296.ts';
 import { validSowingClearance } from './sowing-clearance.ts';
 import { sowingJobAllowed,startHarvestBatch429 } from './farming.ts';
-import {addHarvestQueueCells429} from './harvest-queue-429.ts';
+import {addHarvestJobQueueCells429} from './harvest-queue-429.ts';
 import { constructionCandidates } from './construction-planner.ts';
 import { haulReservations } from './haul-reservations.ts';
 import { asBuilder, ConstructionOccupancy, constructionHaulPriority, constructionObstructions, constructionSiteFree, isConstruction } from './construction-rules.ts';
@@ -315,8 +315,8 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   if (!world.jobs.length && !brewing() && !stripping() && !emptyingEggBox() && !deepWorking() && !handling() && !leading() && !gathering() && !vet() && !vetFeed() && !animalRescuing() && !cleaning() && !burying() && !fightingFire() && !warding() && !releasePatients().length && !selfCare() && !selfTreatment() && !tendable().length && !operations().length && !feedable().length && !patients().length && !researching() && !hunting() && !cooking() && !fires().length && !hoppers().length && !mayImproveFurnitureStorage(world) && !mayImproveStorage(world)) {pawn.planCooldown=PLAN_INTERVAL;return;}
   const blocked = getBlocked();
   const clearingCells=new Set<number>();
-  addHarvestQueueCells429(world,clearingCells);
   for(const job of world.jobs){
+    if(job.harvestQueue429)addHarvestJobQueueCells429(world,job,clearingCells);
     if(!job.clearance){
       if(world.schemaVersion<235||job.flowerPotId!==undefined||!(['cut','chop','harvest'].includes(job.kind)||job.tree?.kind==='extract'))continue;
       if(job.status!=='active'||job.reservedBy===null||!world.pawns.some(p=>p.id===job.reservedBy&&p.jobId===job.id))continue;

@@ -63,9 +63,7 @@ function invalidatePlantWork(world:World,r:Resource,removed=false):void {
 /** Snapshot-local job claims for repeated active-meal checks in one wildlife tick. */
 export function reservedPlantWorkCells(world:World):Set<number> {
   const cells=new Set<number>();
-  for(const job of world.jobs)if(job.reservedBy!==null&&['harvest','cut','sow'].includes(job.kind))
-    cells.add(job.z*world.width+job.x);
-  addHarvestQueueCells429(world,cells);
+  for(const job of world.jobs){if(job.reservedBy!==null&&['harvest','cut','sow'].includes(job.kind))cells.add(job.z*world.width+job.x);if(job.harvestQueue429)addHarvestJobQueueCells429(world,job,cells);}
   return cells;
 }
 function unclaimedPlant(world:World,r:Resource,except:number,workCells?:ReadonlySet<number>):boolean {
@@ -104,8 +102,7 @@ export function animalFoods(world:World,a:WildAnimal,readArea:(a:WildAnimal)=>An
   const claimedPlants=new Set<number>();
   for(const other of world.wildlife?.animals??[])if(other.id!==a.id&&other.meal?.kind==='plant')claimedPlants.add(other.meal.id);
   const reservedPlantCells=new Set<number>();
-  for(const job of world.jobs)if(job.reservedBy!==null&&(job.kind==='harvest'||job.kind==='cut'||job.kind==='sow'))reservedPlantCells.add(job.z*world.width+job.x);
-  addHarvestQueueCells429(world,reservedPlantCells);
+  for(const job of world.jobs){if(job.reservedBy!==null&&(job.kind==='harvest'||job.kind==='cut'||job.kind==='sow'))reservedPlantCells.add(job.z*world.width+job.x);if(job.harvestQueue429)addHarvestJobQueueCells429(world,job,reservedPlantCells);}
   if((animalPlantDiet256(a)||animalPlantDiet256(a,true))??!animalSpecies(a.species).predator)for(const entry of grazingCandidates(world)){
     const r=entry.r;
     // A partial graze earlier in this tick rewrites growth in place: re-read it.
@@ -183,4 +180,4 @@ export function finishAnimalMeal(world:World,a:WildAnimal,readArea?:(a:WildAnima
   delete a.meal;a.state='idle';a.nextDecision=world.tick;
   if(ingested)ingestFoodRisk(world,a,ingested,false);
 }
-import {addHarvestQueueCells429} from './harvest-queue-429.ts';
+import {addHarvestJobQueueCells429} from './harvest-queue-429.ts';

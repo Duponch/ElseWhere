@@ -1,11 +1,17 @@
 import type {Job,Resource,World} from './types.ts';
+import {closedResourceIdentityLookup} from './resource-mutation-journal.ts';
+import {terrainJournalReadOwner} from './terrain-read-scope.ts';
+
+type ResourceLookup429=Pick<ReadonlyMap<number,Resource>,'get'>;
 
 const resourceIndices=new WeakMap<Resource[],{length:number;byId:Map<number,Resource>}>();
 /** Resources retain identity/position while alive; structural writers replace
  * the resource array. Constructor pushes are detected by the length guard. */
-export function harvestResourcesById429(world:World):ReadonlyMap<number,Resource> {
+export function harvestResourcesById429(world:World):ResourceLookup429 {
+ const owner=terrainJournalReadOwner(),read=owner?closedResourceIdentityLookup(world.resources,owner):undefined;
+ if(read)return {get:read};
  let entry=resourceIndices.get(world.resources);
- if(!entry||entry.length!==world.resources.length){entry={length:world.resources.length,byId:new Map(world.resources.map(r=>[r.id,r]))};resourceIndices.set(world.resources,entry);}return entry.byId;
+ if(!entry||entry.length!==world.resources.length){const byId=new Map<number,Resource>();for(const r of world.resources)byId.set(r.id,r);entry={length:world.resources.length,byId};resourceIndices.set(world.resources,entry);}return entry.byId;
 }
 
 /** JobDriver_PlantWork keeps one owner and extracts successive real targets.
@@ -27,14 +33,16 @@ export function validHarvestQueueShape429(raw:Record<string,unknown>,version:num
 }
 
 /** Same synchronous reservation view as ordinary active plant jobs. */
-export function harvestQueueResources429(world:World,job:Job,byId?:ReadonlyMap<number,Resource>):Resource[] {
+export function harvestQueueResources429(world:World,job:Job,byId?:ResourceLookup429):Resource[] {
  if(!job.harvestQueue429||job.reservedBy===null)return [];
  const resources=byId??harvestResourcesById429(world);
  return job.harvestQueue429.flatMap(id=>{const r=resources.get(id);return r?[r]:[];});
 }
 
-export function addHarvestQueueCells429(world:World,cells:Set<number>):void {
- let ids:Set<number>|undefined;
- for(const j of world.jobs)if(j.reservedBy!==null&&j.harvestQueue429)for(const id of j.harvestQueue429)(ids??=new Set()).add(id);
- if(ids){const resources=harvestResourcesById429(world);for(const id of ids){const r=resources.get(id);if(r)cells.add(r.z*world.width+r.x);}}
+/** Called inside the consumer's existing jobs walk. No second jobs pass or
+ * intermediate ID set, including when the colony owns no Harvest batch. */
+export function addHarvestJobQueueCells429(world:World,job:Job,cells:Set<number>):void {
+ if(job.reservedBy===null||!job.harvestQueue429)return;
+ const resources=harvestResourcesById429(world);
+ for(const id of job.harvestQueue429){const r=resources.get(id);if(r)cells.add(r.z*world.width+r.x);}
 }

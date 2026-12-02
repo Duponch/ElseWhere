@@ -8,6 +8,9 @@ import {plantExecutionReserved,plantHarvestWorkCore} from '../src/sim/constructi
 import {reservedPlantWorkCells} from '../src/sim/wildlife-food.ts';
 import {releaseWork} from '../src/sim/work-release.ts';
 import {validPlantTargetShape} from '../src/sim/tree-transfer-save.ts';
+import {harvestQueueResources429,addHarvestJobQueueCells429} from '../src/sim/harvest-queue-429.ts';
+import {captureResourceJournal,markResourceArrayChanged,setResourceJournalVerification} from '../src/sim/resource-mutation-journal.ts';
+import {withJournalTerrainReadScope} from '../src/sim/terrain-read-scope.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {importActiveJobs} from '../src/import/rimworld/import-active-jobs.ts';
 import {auditImportedReservations} from '../src/import/rimworld/import-reservation-audit.ts';
@@ -104,4 +107,23 @@ it('rejects future, malformed, hidden, duplicated and detached queues without lo
  const detached=structuredClone(w);detached.jobs[0]!.status='pending';detached.jobs[0]!.reservedBy=null;detached.pawns[0]!.jobId=null;detached.pawns[0]!.state='idle';expect(validateWorld(detached)).not.toEqual([]);
  const plain=medicalCamp(),saved=serializeWorld(plain);expect(serializeWorld(deserializeWorld(asOldSchema(saved,428)))).toBe(asNumberOnly(saved,428));
  expect(jobDuration(w,job)).toBeGreaterThan(0);
+});
+
+it('keeps queue claims exact through closed journal removals and unknown-array fallback',()=>{
+ const {w,p,job,resources}=fixture();reserveHarvestQueue429(w,p,job,resources.slice(1).map(r=>r.id));
+ const owner={},cells=()=>{const out=new Set<number>();for(const j of w.jobs)addHarvestJobQueueCells429(w,j,out);return [...out];};
+ captureResourceJournal(w.resources);setResourceJournalVerification(true);
+ try{
+  expect(withJournalTerrainReadScope(owner,()=>harvestQueueResources429(w,job))).toEqual(resources.slice(1));
+  const before=w.resources,added:Resource={...resources[1]!,id:w.nextId++,x:25,z:25};w.resources=[resources[0]!,resources[2]!,added];
+  withJournalTerrainReadScope(owner,()=>markResourceArrayChanged(w,before,[added],[resources[1]!]));
+  expect(withJournalTerrainReadScope(owner,cells)).toEqual([resources[2]!.z*w.width+resources[2]!.x]);
+  expect(withJournalTerrainReadScope(owner,()=>harvestQueueResources429(w,job))).toEqual([resources[2]!]);
+  expect(withJournalTerrainReadScope(owner,cells)).toEqual(cells());checked(w);
+  // An unrelated public array replacement has no certified membership edit.
+  // Both readers must still observe the same surviving original identity.
+  w.resources=w.resources.map(r=>({...r}));
+  expect(withJournalTerrainReadScope(owner,cells)).toEqual(cells());
+  expect(withJournalTerrainReadScope(owner,()=>harvestQueueResources429(w,job))).toEqual([w.resources[1]!]);checked(w);
+ }finally{setResourceJournalVerification(false);}
 });

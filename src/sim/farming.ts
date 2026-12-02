@@ -1,5 +1,5 @@
 import {isConduitKind} from './conduit-kinds-382.ts';
-import {addHarvestQueueCells429,harvestResourcesById429,harvestQueueResources429} from './harvest-queue-429.ts';
+import {addHarvestJobQueueCells429,harvestResourcesById429,harvestQueueResources429} from './harvest-queue-429.ts';
 import {caveRadialPattern256} from './local-cave-radial-256.ts';
 import {RoomTopologyCache} from './room-topology.ts';
 import {plantHarvestWorkCore} from './construction-plants.ts';
@@ -181,16 +181,20 @@ function placedAndPlannedCells(world:World,planned:readonly Job[],placed:(s:Worl
   const fixed=structures;
   return {has:cell=>fixed.has(cell)||jobs.has(cell)};
 }
-function context(world: World, queriedCells?:readonly number[]): Context {
+function context(world: World, queriedCells?:readonly number[],lazyPoints=false): Context {
   const planned=world.jobs.filter(j => j.kind==='replant-tree'||j.kind==='install'||!isConduitKind(j.kind)&&j.kind in STRUCTURE_DEFINITIONS);
   // Placed footprints come from the shared structure index (same cells as
   // footprintCells/footprintContains); only planned jobs are scanned here.
   // Validation asks about at most five cells: point queries, no expansion.
   const geometry=captureStructureNavigation(world),cellOf=(i:number)=>({x:i%world.width,z:Math.floor(i/world.width)});
   const occupiedAt=(i:number,placed:(s:World['structures'][number])=>boolean)=>{const c=cellOf(i);return geometry.at(c).some(placed)||planned.some(j=>footprintContains(j,c));};
-  const fixed=queriedCells?new Set(queriedCells.filter(i=>occupiedAt(i,notConduit))):placedAndPlannedCells(world,planned,notConduit);
+  // One synchronous batch can ask about several cells more than once. Keep
+  // the exact point-query result only until that admission returns; unrelated
+  // cells, footprints and future decisions are never precomputed or retained.
+  const points=(placed:(s:World['structures'][number])=>boolean):CellSet=>{const values=new Map<number,boolean>();return {has:cell=>{let value=values.get(cell);if(value===undefined){value=occupiedAt(cell,placed);values.set(cell,value);}return value;}};};
+  const fixed=lazyPoints?points(notConduit):queriedCells?new Set(queriedCells.filter(i=>occupiedAt(i,notConduit))):placedAndPlannedCells(world,planned,notConduit);
   const hydroBlocked=world.growingZones.some(z=>z.basinId!==undefined)
-    ?(queriedCells?new Set(queriedCells.filter(i=>occupiedAt(i,notConduitOrBasin))):placedAndPlannedCells(world,planned,notConduitOrBasin)):undefined;
+    ?(lazyPoints?points(notConduitOrBasin):queriedCells?new Set(queriedCells.filter(i=>occupiedAt(i,notConduitOrBasin))):placedAndPlannedCells(world,planned,notConduitOrBasin)):undefined;
   let temperatures:TemperatureView|undefined,forestry:ReadonlySet<string>|undefined;
   return {
     resources: resourceCells(world),
@@ -274,15 +278,23 @@ export function growingJobValid(world: World, job: Job, shared?:Context): boolea
 
 /** Reserve a real automatic Harvest tail, without manufacturing player orders
  * or additional active jobs. Imported continuations use the same admission. */
-export function reserveHarvestQueue429(world:World,pawn:Pawn,head:Job,targets:readonly number[]):number[] {
- if(world.schemaVersion<429||head.kind!=='harvest'||head.status!=='active'||head.reservedBy!==pawn.id||pawn.jobId!==head.id||head.flowerPotId!==undefined||head.tree||head.clearance||pawn.orders.active===head.id)return [];
+export function reserveHarvestQueue429(world:World,pawn:Pawn,head:Job,targets:readonly number[],shared?:Context):number[] {
+ if(world.schemaVersion<429||!targets.length||head.kind!=='harvest'||head.status!=='active'||head.reservedBy!==pawn.id||pawn.jobId!==head.id||head.flowerPotId!==undefined||head.tree||head.clearance||pawn.orders.active===head.id)return [];
  const byId=harvestResourcesById429(world),policy=captureAllowedArea(world,pawn),claimed=new Set<number>();
  for(const a of world.wildlife?.animals??[])if(a.meal?.kind==='plant')claimed.add(a.meal.id);
- for(const j of world.jobs)if(j.id!==head.id&&j.reservedBy!==null){if(j.plantTarget)claimed.add(j.plantTarget.resourceId);else {const r=resourceAt(world,index(world,j));if(r)claimed.add(r.id);}for(const id of j.harvestQueue429??[])claimed.add(id);}
+ const jobsAt=new Map<number,Job[]>();
+ for(const j of world.jobs)if(j.id!==head.id){
+  const cell=index(world,j),local=jobsAt.get(cell);
+  if(local)local.push(j);else jobsAt.set(cell,[j]);
+  if(j.reservedBy!==null){if(j.plantTarget)claimed.add(j.plantTarget.resourceId);else {const r=resourceAt(world,cell);if(r)claimed.add(r.id);}for(const id of j.harvestQueue429??[])claimed.add(id);}
+ }
  const queuedOrders=new Set(world.pawns.flatMap(p=>p.orders.queue.filter((o):o is number=>typeof o==='number'))),accepted:number[]=[],remove=new Set<number>();
- const headRivals=world.jobs.filter(j=>j.id!==head.id&&j.x===head.x&&j.z===head.z);
- if(headRivals.some(j=>j.kind!=='harvest'||j.growingZoneId===undefined||j.reservedBy!==null||queuedOrders.has(j.id)))return [];
- for(const j of headRivals)remove.add(j.id);
+ const canReplace=(j:Job)=>j.kind==='harvest'&&j.growingZoneId!==undefined&&j.reservedBy===null&&!queuedOrders.has(j.id);
+ const headRivals=jobsAt.get(index(world,head));
+ if(headRivals){if(!headRivals.every(canReplace))return [];for(const j of headRivals)remove.add(j.id);}
+ // No world write occurs until admission ends. All targets observe exactly
+ // the same resources, structures, plans and sowing claims as separate reads.
+ const ctx=shared??context(world,undefined,true);
  const seen=new Set<number>([head.plantTarget?.resourceId??resourceAt(world,index(world,head))?.id??-1]);
  for(const id of targets.slice(0,39)){
   if(seen.has(id)||claimed.has(id))continue;seen.add(id);
@@ -290,10 +302,9 @@ export function reserveHarvestQueue429(world:World,pawn:Pawn,head:Job,targets:re
   const zone=growingZoneAt(world,index(world,r));
   const target:Job={...head,x:r.x,z:r.z,plantTarget:{resourceId:id},...zone?{growingZoneId:zone.id}:{}};
   if(!zone)delete target.growingZoneId;
-  if(!growingJobValid(world,target))continue;
-  const rivals=world.jobs.filter(j=>j.id!==head.id&&j.x===r.x&&j.z===r.z);
-  if(rivals.some(j=>j.kind!=='harvest'||j.growingZoneId===undefined||j.reservedBy!==null||queuedOrders.has(j.id)))continue;
-  for(const j of rivals)remove.add(j.id);
+  if(!growingJobValid(world,target,ctx))continue;
+  const rivals=jobsAt.get(index(world,r));
+  if(rivals){if(!rivals.every(canReplace))continue;for(const j of rivals)remove.add(j.id);}
   accepted.push(id);
  }
  if(accepted.length){const source=resourceAt(world,index(world,head));if(!head.plantTarget&&source)head.plantTarget={resourceId:source.id};head.harvestQueue429=accepted;if(remove.size)world.jobs=world.jobs.filter(j=>!remove.has(j.id));}
@@ -309,6 +320,7 @@ export function startHarvestBatch429(world:World,pawn:Pawn,head:Job):boolean {
  let cache=harvestRooms429.get(world);if(!cache){cache=new RoomTopologyCache();harvestRooms429.set(world,cache);}const rooms=cache.read(world),room=rooms.at(head.x,head.z);
  if(room?.kind!=='space')return false;
  const pattern=caveRadialPattern256(4).offsets,found:Resource[]=[];let work=0;
+ const ctx=context(world,undefined,true);
  const claimed=new Set<number>();for(const j of world.jobs)if(j.id!==head.id&&j.reservedBy!==null){if(j.plantTarget)claimed.add(j.plantTarget.resourceId);else{const r=resourceAt(world,index(world,j));if(r)claimed.add(r.id);}for(const id of j.harvestQueue429??[])claimed.add(id);}
  for(const a of world.wildlife?.animals??[])if(a.meal?.kind==='plant')claimed.add(a.meal.id);
  const policy=captureAllowedArea(world,pawn);
@@ -316,14 +328,14 @@ export function startHarvestBatch429(world:World,pawn:Pawn,head:Job):boolean {
   const [dx,dz]=pattern[i]!,x=first.x+dx,z=first.z-dz;if(x<0||z<0||x>=world.width||z>=world.height||rooms.at(x,z)!==room)continue;
   const r=resourceAt(world,z*world.width+x);if(!r||claimed.has(r.id)||!harvestable(world,r)||plantGrowth(world,r)<1||policy&&!allowedAreaAllows(world,pawn,r,policy))continue;
   const zone=growingZoneAt(world,index(world,r));if(r.id!==first.id&&(!zone||!sameGrowingPlant291(r,zone)))continue;
-  const target={...head,x,z,...zone?{growingZoneId:zone.id}:{}};if(!zone)delete target.growingZoneId;if(!growingJobValid(world,target))continue;
+  const target={...head,x,z,...zone?{growingZoneId:zone.id}:{}};if(!zone)delete target.growingZoneId;if(!growingJobValid(world,target,ctx))continue;
   work+=plantHarvestWorkCore(r);if(r.id!==first.id&&work>2400)break;found.push(r);
  }
  if(found.length<2||!found.some(r=>r.id===first.id))return false;
  if(found.length>=3)found.sort((a,b)=>(a.x-pawn.x)**2+(a.z-pawn.z)**2-((b.x-pawn.x)**2+(b.z-pawn.z)**2));
  const next=found[0]!,before={x:head.x,z:head.z,plantTarget:head.plantTarget,growingZoneId:head.growingZoneId};
  head.x=next.x;head.z=next.z;head.plantTarget={resourceId:next.id};head.growingZoneId=growingZoneAt(world,index(world,next))?.id;
- if(!reserveHarvestQueue429(world,pawn,head,found.slice(1).map(r=>r.id)).length){Object.assign(head,before);if(before.plantTarget===undefined)delete head.plantTarget;if(before.growingZoneId===undefined)delete head.growingZoneId;return false;}
+ if(!reserveHarvestQueue429(world,pawn,head,found.slice(1).map(r=>r.id),ctx).length){Object.assign(head,before);if(before.plantTarget===undefined)delete head.plantTarget;if(before.growingZoneId===undefined)delete head.growingZoneId;return false;}
  return next.id!==first.id;
 }
 
@@ -363,8 +375,8 @@ export function scheduleGrowing(world: World): void {
     world.jobs = world.jobs.filter(j => j.growingZoneId === undefined || j.reservedBy !== null);
     count = world.jobs.filter(j => j.growingZoneId !== undefined).length;
   }
-  const ctx = context(world), occupied = new Set(world.jobs.map(j => index(world, j)));
-  addHarvestQueueCells429(world,occupied);
+  const ctx = context(world), occupied = new Set<number>();
+  for(const job of world.jobs){occupied.add(index(world,job));if(job.harvestQueue429)addHarvestJobQueueCells429(world,job,occupied);}
   const budget = Math.min(FARM_SCAN_BUDGET, entries.length);
   for (let n = 0; n < budget && count < FARM_QUEUE_LIMIT; n++) {
     const { zone, cell } = entries[world.growingCursor % entries.length]!;
