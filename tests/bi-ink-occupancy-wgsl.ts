@@ -1,6 +1,6 @@
 /** A bounded oracle for these named production B/I kernels, not a WGSL parser
  * or GPU validation. Balanced lexical blocks preserve their actual scopes. */
-export interface BiInkProgramNames {bodyVariable:string;dxVariable:string;dyVariable:string;formatToken?:string;resultVariable?:string}
+export interface BiInkProgramNames {bodyVariable:string;dxVariable:string;dyVariable:string;formatToken?:string;resultVariable?:string;lightingBank?:string}
 type Block={start:number;end:number;parent:Block|undefined;condition?:string};
 type Call={kind:'textureSample'|'textureSampleGrad';at:number;end:number;args:string[];block:Block|undefined};
 const compact=(s:string)=>s.replace(/\s+/g,'');
@@ -12,7 +12,9 @@ export function inspectBiInkOccupancyProgram(source:string,names:BiInkProgramNam
  for(const m of code.matchAll(/\bif\s*\(/g)){const open=code.indexOf('(',m.index),end=close(code,open,'(',')'),next=code.slice(end+1).search(/\S/),brace=end+1+next,b=blocks.find(v=>v.start===brace);if(b)b.condition=code.slice(open+1,end);}
  const containing=(at:number)=>blocks.filter(b=>b.start<at&&b.end>at).at(-1),banks=[...code.matchAll(/\bvar(?:\s*<[^>]+>)?\s+(\w+)\s*:\s*texture_2d_array\s*<\s*f32\s*>/g)].map(m=>m[1]!);
  const calls:Call[]=[];for(const m of code.matchAll(/\b(textureSampleGrad|textureSample)\s*\(/g)){const start=code.indexOf('(',m.index),end=close(code,start,'(',')'),args=argumentsOf(code,start,end);if(banks.includes(args[0]!))calls.push({kind:m[1] as Call['kind'],at:m.index!,end,args,block:containing(m.index!)});}
- const errors:string[]=[];if(banks.length!==1)errors.push('Exactly one actual RGBA array bank required');const pastel=calls.filter(c=>c.kind==='textureSample'),grad=calls.filter(c=>c.kind==='textureSampleGrad');
+ const errors:string[]=[];if(banks.filter(name=>name!==names.lightingBank).length!==1)errors.push('Exactly one actual RGBA paint array bank required');
+ if(names.lightingBank&&(!banks.includes(names.lightingBank)||calls.some(c=>c.args[0]===names.lightingBank)))errors.push('Expected an independent explicit-LOD light map array');
+ const pastel=calls.filter(c=>c.kind==='textureSample'),grad=calls.filter(c=>c.kind==='textureSampleGrad');
  if(pastel.length!==1)errors.push('Exactly one implicit Pastel bank sample required');if(grad.length!==2)errors.push('Exactly one explicit Body and one explicit conditional Ink sample required');
  const gate=blocks.find(b=>b.condition&&compact(b.condition).includes(names.bodyVariable+'.w>0.0'));
  if(!gate)errors.push('Strict positive sampled Body occupancy gate absent');if(gate&&names.formatToken&&!compact(gate.condition!).includes(names.formatToken+'==1.0'))errors.push('Exact B/I format discriminator must participate in the same occupancy gate');
