@@ -1,5 +1,63 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf8`
+
+Départ `886897fc`. Yes réimportée à zéro tick, sans planète. Les Forges chargent le même témoin public. Les mesures Chrome emploient une seule instance WebGPU, en mode normal à 1 440 × 1 000, avec son et musique coupés. Chaque comparaison conserve les objets GPU, leurs matériaux, leurs attributs et leur ordre relatif.
+
+### Montage de la faune et objets sans dessin
+
+La première paire de la reprise du montage passe de 685 à 445 visites par image sur Yes, et de 6,8 à 5,4 ms au p95. Aux Forges le p95 passe de 15,3 à 13,8 ms. Les quatorze paires dans une même partie confirment un fait plus précis. La liste des espèces ne change dans aucune fenêtre sur les deux cartes. Hors bascule du banc, aucun objet de faune n’est remonté ou retiré. L’hypothèse d’un remontage répété aux Forges n’explique donc pas la dispersion observée. Le `renderScene` des fenêtres en jeu bouge de −0,87 à +0,83 ms sur Yes et de −0,58 à +1,69 ms aux Forges. Les fenêtres reçoivent des nombres différents de publications complètes et de phases, et leur cadence globale reste variable.
+
+Le montage natif ne retire que les espèces sorties du groupe et n’ajoute que les nouvelles. Les marqueurs de chasse, de sélection et les flammes suivent le producteur de leur visibilité. L’horloge des corps actifs est mise à jour en jeu, celle des espèces en réserve lors de leur préparation. Le curseur de construction, les fantômes posés et le diorama gardent leurs objets en réserve et ne montent que ceux qui dessinent. La préparation temporaire retrouve les objets nécessaires à la compilation et conserve les montages intervenus entre-temps.
+
+Une sonde reprend le vrai `_projectObject` dans une soumission native, à caméra et état identiques. Les listes ordonnées d’objets, géométries, matériaux et profondeurs coïncident (64 dessins sur Yes, 72 aux Forges). Vingt paires de 128 parcours isolent le coût de projection de la variabilité du Worker. Le signe négatif favorise le candidat.
+
+| Périmètre | Yes | Les Forges |
+|---|---:|---:|
+| Faune, médiane par parcours | 43 → 38 µs | 60 → 54 µs |
+| Faune, écarts appariés | −10,2 à +7,8 µs, 19 baisses sur 20 | −15,6 à −1,6 µs, 20 baisses sur 20 |
+| Fantômes et diorama, médiane par parcours | 37,5 → 36,7 µs | 53,9 → 51,6 µs |
+| Fantômes et diorama, écarts appariés | −10,2 à +7,0 µs, 13 baisses sur 20 | −18,8 à +2,3 µs, 10 baisses sur 20 |
+
+Sur Yes, la passe principale visite 464 → 260 → 227 objets par image, avec 65 dessins dans les trois relevés de cette série. La passe de couleur reste à quatre visites et quatre dessins. Les ombres appellent leur propre parcours avec le même montage. Sur les fenêtres en jeu de l’essai séparant les deux optimisations, le p95 de Yes passe de 7,05 à 5,70 ms avec les fantômes et le diorama après la faune. L’écart apparié va de −9,4 à +0,7 ms. Aux Forges il va de −51,7 à +26,0 ms et les médianes de rendu CPU restent autour de 3,25 ms. La baisse de travail dans la projection et le gain de cadence ne se mesurent pas avec la même stabilité.
+
+Le relevé normalisé par passe sur Yes donne 455 → 252 → 219 visites par passe d’ombre, avec 45 dessins. La passe de couleur effectue une visite par appel dans les trois cas. Les seize paires finales en jeu comparent le montage complet aux deux optimisations réunies dans la même partie.
+
+| Mesure médiane | Yes à ×1 | Les Forges à ×6 |
+|---|---:|---:|
+| Rendu CPU par RAF | 2,392 → 2,312 ms | 3,463 → 3,331 ms |
+| Écart apparié de rendu | −0,119 ms (−0,672 à +0,817), 12 baisses sur 16 | −0,184 ms (−0,994 à +0,484), 12 baisses sur 16 |
+| P95 RAF | 6,35 → 6,30 ms | 15,60 → 12,35 ms |
+| Écart apparié de p95 | −0,25 ms (−14,90 à +2,50) | −1,70 ms (−43,40 à +31,00) |
+| Débit graphique | 268,85 → 278,37 i/s | 128,72 → 139,88 i/s |
+
+### Publications complètes à ×6
+
+Le premier relevé natif des Forges compte 13 Fulls sur huit secondes, tous des deltas d’un ancrage existant. Six suivent la cadence calme, six viennent d’une dépendance non transportable par une phase et un autre déclencheur est observé. La cadence calme varie déjà de 250 à 1 000 ms et prend sa borne haute en saturation. Les barrières du terrain, des dépendances, des acteurs et des événements restent immédiates.
+
+Dans ce passage, une application graphique moyenne prend 49,1 ms et la préparation auxiliaire 27,6 ms. Les sous-sections du rejeu de 44 Fulls attribuent en moyenne 8,96 ms aux ressources, 7,51 ms aux acteurs, 3,28 ms au mouvement et 2,83 ms à la saleté. Ce périmètre de rejeu inclut le checkpoint initial. Le prototype d’annuaire d’acteurs conserve toutes les lignes et l’ordre exacts. Sur quatorze paires, il donne un écart médian de +0,011 ms (−0,632 à +1,277) sur Yes et de +0,523 ms (−1,036 à +2,405) aux Forges. Il est retiré.
+
+La sonde plus fine identifie `animalGroups` aux Forges et `animalCargo` sur Yes parmi les dépendances qui imposent un Full. Dans un passage complémentaire des Forges, cinq Fulls sur douze ont pour premier motif le seul champ de contact alimentaire (nature du repas, identifiant et cellule cible). Six sont calmes et un vient de l’observateur des changements discrets. Ces contacts peuvent changer avec un montage d’espèces stable. Les phases physiques animales ne portent actuellement aucun contact alimentaire. La règle de publication conserve sa cadence et ses barrières causales.
+
+En jeu, trois paires isolent un essai de réemploi des identités et signatures des ressources voisines d’une modification. Aux Forges `ResourceLayer.update` prend 4,60 / 4,52 / 5,84 → 4,95 / 5,44 / 4,38 ms par appel. Le débit graphique des Forges varie de −7,38 à −0,31 i/s. Sur Yes le calque ressources est appelé zéro fois dans ces fenêtres et le débit varie de −23,93 à −0,63 i/s. Le coût total d’application baisse aux Forges sur cette série, mais le calque ciblé donne des résultats contradictoires. Ces chiffres ne suffisent pas à retenir le candidat.
+
+Le contrôle complémentaire répète quatorze fois exactement le même changement de croissance dans une même partie en pause, en alternant les lecteurs du calque. La tinctoria de Yes et l’herbe médicinale des Forges produisent les mêmes pixels par geste. L’écart médian apparié du calque est nul sur les deux cartes, avec des extrêmes de −1,00 à +1,10 ms sur Yes et de −0,60 à +0,50 ms aux Forges. Le prototype est retiré.
+
+L’adoption réemploie le répertoire des positions de piles déjà validé pour vérifier les quantités portées et réservées. Une référence absente ou incohérente repasse par la recherche ordinaire. Les validateurs de sauvegarde et les autres lecteurs utilisent leur chemin habituel. Avec les 43 Fulls réels de Yes et les 44 des Forges rejoués, le contrôle des quantités donne les mêmes résultats sur chaque entrée et gagne dans les seize paires de chaque témoin.
+
+| Contrôle des quantités par Full, banc isolé | Yes | Les Forges |
+|---|---:|---:|
+| Médiane | 0,174 → 0,004 ms | 0,787 → 0,027 ms |
+| Écart apparié | −0,171 ms (−0,208 à −0,123) | −0,759 ms (−0,781 à −0,581) |
+
+La version des deux montages rend 252–278 i/s sur Yes dans les fenêtres de 6 s précédant l’indexation du contrôle des quantités. Le p95 est de 5,6–6,4 ms, le p99 de 20,6–23,2 ms et le front d’environ 6 macro-ticks/s. Il y a un ou deux intervalles supérieurs à 50 ms par fenêtre. Aux Forges, elle rend 118–132 i/s, avec un p95 de 12,7–13,5 ms, un p99 de 63,1–88,6 ms et 27,43–29,50 macro-ticks/s reçus sur 36. On compte 11 à 15 intervalles de plus de 50 ms. Les cibles de 5 ms sur Yes et du front ×6 restent ouvertes. Les publications complètes et la phase qui exige une dépendance animale restent les postes à reprendre.
+
+### Qualification finale
+
+Le rejeu strict retrouve les mêmes 596 messages dans le même ordre après 142 macro-ticks sur Yes et les mêmes 801 messages après 152 macro-ticks aux Forges. Les sauvegardes sont identiques octet pour octet. Les 18 prises à vue fixe comparent les deux montages retenus au départ et gardent les mêmes pixels. Les 85 tests ciblés réussissent avec un seul worker. Le cas « indexed tree lookup and expired pending fallback preserve reserved chopping recoil » échoue également sur le fichier de référence avec `Unknown actual named tree species`. Le typage et le build Pages local réussissent.
+
+Les mesures brutes sont dans `tmp/perf-20261202/perf8/`. Les comparaisons principales sont `summary-roster.json`, `summary-flora-windows.json`, `summary-flora-fulls.json`, `summary-pixels-final.json`, `summary-carry.json`, `summary-resource-actions.json` et `replay-final-*-compare.json`. L’empreinte du RWS original de Yes est identique après qualification. Les builds, captures privées de travail et imports temporaires sont retirés. C: dispose de 20,26 Gio libres après nettoyage.
+
 ## Schéma 446 · `codex-perf7`
 
 Le relevé repart de `90e5b92d`. Yes est réimportée à zéro tick, sans planète. Deux captures dans une seule instance Chrome WebGPU en mode normal, en pause, avec le toit affiché, à 1 440 × 1 000 et audio coupé. Les tâches du fil principal et le profil CPU à 1 ms sont alignés sur les bornes RAF et les marques de l’action. Les traces étroites déclarent zéro perte. Les deux premières captures larges dépassaient le plafond fixé et servent uniquement à documenter la reprise de la sonde.
