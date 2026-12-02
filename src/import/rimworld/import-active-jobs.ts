@@ -263,15 +263,22 @@ function production(j:JobContext):Outcome {
  const gatheredRefs=[text(job,'targetB'),...items(job,'targetQueueB').map(n=>text(n))];
  const gatheredQuantities=[num(job,'count'),...items(job,'countQueue').map(n=>Number(text(n)))];
  if(gatheredRefs.length!==gatheredQuantities.length)return reject('Compte d’ingrédients non identifiable.');
+ // The opportunistic pickup toil advances targetB/count before starting the
+ // next approach, while carryTracker still owns the preceding ingredient.
+ const carried=toil===4&&p.interruptedCargo&&targetB?.owner.type==='ground'
+  ?w.piles.find(pile=>pile.owner.type==='pawn'&&pile.owner.pawnId===p.id&&pile.item===targetB.item):undefined;
+ const previousPickup=carried&&![...gatheredRefs,...placed.map(i=>i.ref)].some(ref=>ownerId(ctx,ref)===carried.id)?carried:undefined;
  // After collecting, targetB still names the last deposited ingredient.
  // Only placedThings owns the inputs on the final approach to the bench.
- const entries=boundPiece?[{ref:text(job,'targetB'),quantity:1,placed:resumingWork||returningToStation}]:[...placed,...resumingWork||returningToStation?[]:gatheredRefs.map((ref,i)=>({ref,quantity:gatheredQuantities[i],placed:false}))];
+ const entries:{ref?:string;pile?:MaterialPile;quantity?:number;placed:boolean}[]=boundPiece
+  ?[{ref:text(job,'targetB'),quantity:1,placed:resumingWork||returningToStation}]
+  :[...placed,...previousPickup?[{pile:previousPickup,quantity:previousPickup.quantity,placed:false}]:[],...resumingWork||returningToStation?[]:gatheredRefs.map((ref,i)=>({ref,quantity:gatheredQuantities[i],placed:false}))];
  if(!entries.length)return reject('Ni ouvrage existant ni ingrédients placés identifiables.');
  const spot=cookingSpot(s);if(!canStandAt(w,spot))return reject('Place de travail inaccessible.');
  const ingredients:CookingIngredient[]=[],incoming=new Map<number,{item:string;quantity:number}>();
  let actionCell:Cell|undefined;
  for(const entry of entries){
-  const pile=pileAt(ctx,entry.ref);if(!pile)return reject('Ingrédient exact absent.');
+  const pile=entry.pile??pileAt(ctx,entry.ref);if(!pile)return reject('Ingrédient exact absent.');
   const held=pile.owner.type==='pawn'&&pile.owner.pawnId===p.id;
   const quantity=held&&!entry.placed?pile.quantity:entry.quantity;
   if(quantity===undefined||!Number.isSafeInteger(quantity)||quantity<=0)return reject('Quantité exacte absente.');
@@ -304,7 +311,7 @@ function production(j:JobContext):Outcome {
  }
  const task:CookingTask={...recipe==='simple-meal'?{}:{recipe},stationId:s.id,billId:bill.id,spot,actionCell:actionCell??spot,phase,ingredients,progress,productId:null,storageId:null,...workTicks!==undefined?{workTicks}:{}};
  const result=guarded(p,()=>{p.cooking=task;if(ingredients.some(i=>i.stage==='held'))delete p.interruptedCargo;if(j.forced)p.orders.active='cook';if(phase==='work')working(p);else moving(p);},()=>validateCooking(w,w.schemaVersion,new Set()));
- return result.ok?accept(phase==='work'?'Progression et ingrédients déjà déposés conservés.':resumingWork?'Progression conservée pendant le trajet vers la place locale ou le déplacement physique des ingrédients.':'Quantités et propriétaires conservés; cases de dépôt compatibles réservées par le moteur, trajet recalculé.'):result;
+ return result.ok?accept(previousPickup?'Ingrédient déjà porté et prochain prélèvement repris. Le moteur livre la pile portée avant de repartir vers la source.':phase==='work'?'Progression et ingrédients déjà déposés conservés.':resumingWork?'Progression conservée pendant le trajet vers la place locale ou le déplacement physique des ingrédients.':'Quantités et propriétaires conservés; cases de dépôt compatibles réservées par le moteur, trajet recalculé.'):result;
 }
 
 /** Public hook, called after owners/absolute clock/final geometry. */

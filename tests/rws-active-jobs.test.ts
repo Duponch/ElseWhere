@@ -253,6 +253,24 @@ it('uses the stack actually carried in a bill, including when Core retains a lar
  expect(p.interruptedCargo).toBeUndefined();check(ctx);
 });
 
+it('retains the preceding carried ingredient when the bill already targets an opportunistic pickup',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,station:Structure=fixtureBuilding(w,'campfire',17,16);
+ const bill=newCookingBill(w.nextId++,'simple-meal');bill.destination='drop';station.bills=[bill];
+ ctx.thingIds.set('Bill_CookMealSimple_1',bill.id);ctx.thingIds.set('Fire1',station.id);
+ const held=pile(ctx,'RiceHeld',4,{type:'pawn',pawnId:p.id},'rice');
+ const source=pile(ctx,'RiceNext',6,{type:'ground',x:13,z:17},'rice');
+ p.interruptedCargo=true;p.priorities.cook=1;refreshStock(w);
+ sourceJob(ctx,p,'<def>DoBill</def><targetA>Thing_Fire1</targetA><targetB>Thing_RiceNext</targetB><bill>Bill_CookMealSimple_1</bill><count>6</count>','<curToilIndex>4</curToilIndex>');
+ importActiveJobs(ctx);
+ expect(p.cooking?.ingredients).toMatchObject([{pileId:held.id,quantity:4,stage:'held'},{pileId:source.id,quantity:6,stage:'source'}]);
+ expect(p.interruptedCargo).toBeUndefined();expect(p.motion).toBeUndefined();check(ctx);
+ const raw=serializeWorld(w),restored=deserializeWorld(raw);
+ expect(serializeWorld(restored)).toBe(raw);
+ for(let i=0;i<400&&!restored.piles.some(pile=>pile.item==='simple-meal');i++)stepWorld(restored);
+ expect(restored.piles.filter(pile=>pile.item==='simple-meal').map(pile=>pile.quantity)).toEqual([1]);
+ expect(restored.piles.some(pile=>pile.item==='rice')).toBe(false);expect(validateWorld(restored)).toEqual([]);
+});
+
 it('publishes a resumed smokeleaf bill with paid work while its ingredients travel to the local spot',()=>{
  const ctx=context(),w=ctx.w,p=w.pawns[0]!,station:Structure=fixtureBuilding(w,'crafting-spot',17,16);
  p.priorities.craft=1;
