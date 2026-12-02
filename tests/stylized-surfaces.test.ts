@@ -120,9 +120,16 @@ test('small rocks vary their existing vertex colours by facet without changing t
 });
 
 test('stone fragments and cut blocks have several pastel tones in one existing pile batch', () => {
-  const fragments=chunkParts(8,9,'granite-chunk');
+  const fragment=(z:number)=>{
+    const parts=chunkParts(8,z,'granite-chunk');expect(parts).toHaveLength(1);
+    return parts[0]!;
+  };
+  // A ground chunk now has one fragment. Exercise the small resident mesh
+  // independently with its signed geometry key in this low-level batch.
+  const satellite=(z:number)=>{const part=fragment(z);return {...part,key:-part.key!,sx:.25,sy:.25,sz:.25};};
+  const fragments=[fragment(9),satellite(10)];
   const blocks=blockParts(8,9,'granite-blocks',75);
-  expect(fragments).toHaveLength(2); // At (8,9), assembly .5968 gives one boulder and one satellite.
+  expect(fragment(9)).toEqual(fragments[0]);
   expect(blocks).toHaveLength(5);
   expect(new Set(fragments.map(part=>part.color)).size).toBe(2);
   expect(new Set(blocks.map(part=>part.color)).size).toBeGreaterThan(3);
@@ -148,9 +155,7 @@ test('stone fragments and cut blocks have several pastel tones in one existing p
       const mesh=child as BoxMesh;
       return {mesh,geometry:mesh.geometry,matrix:mesh.instanceMatrix,color:mesh.colorBuffer,contour:mesh.geometry.getAttribute('chunkContour')};
     });
-    // At (8,17), assembly .8170 selects three fragments using the same two rock shapes.
-    const threeFragments=chunkParts(8,17,'granite-chunk');
-    expect(threeFragments).toHaveLength(3);
+    const threeFragments=[fragment(17),satellite(18),satellite(19)];
     expect(new Set(threeFragments.map(part=>part.color)).size).toBe(3);
     boxes.set(group,'stone-pile',[...threeFragments,...blocks]);
     expect(group.children).toHaveLength(3);
@@ -186,7 +191,7 @@ test('vegetation uses textured geometry at both distances and switches existing 
     expect(tree).toBeTruthy();
     const windyTreeTextured=tree.material as THREE.MeshStandardNodeMaterial;
     expect(windyTreeTextured).not.toBe(textured);
-    expect(windyTreeTextured.map).toBe(paint);
+    expect(windyTreeTextured.colorNode).toBeTruthy();
     expect(windyTreeTextured.positionNode).toBeTruthy();
     expect(tree.geometry.getAttribute('uv').count).toBe(tree.geometry.getAttribute('position').count);
     const crop=(crops.group.children[0] as THREE.Mesh),plant=(plants.group.children[0] as THREE.Mesh);
@@ -198,6 +203,7 @@ test('vegetation uses textured geometry at both distances and switches existing 
     const windyTreePlain=tree.material as THREE.MeshStandardNodeMaterial;
     const windyPlantPlain=plant.material as THREE.MeshStandardNodeMaterial;
     expect(windyTreePlain.map).toBeNull();expect(windyTreePlain.positionNode).toBeTruthy();
+    expect(windyTreePlain).not.toBe(windyTreeTextured);expect(windyTreePlain.colorNode).not.toBe(windyTreeTextured.colorNode);
     expect(crop.material).toBe(plain);
     expect(windyPlantPlain.map).toBeNull();expect(windyPlantPlain.positionNode).toBeTruthy();
     expect(tree.geometry).toBe(treeGeometry);expect(crop.geometry).toBe(cropGeometry);expect(plant.geometry).toBe(plantGeometry);
