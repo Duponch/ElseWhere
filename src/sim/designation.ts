@@ -1,3 +1,5 @@
+import {isCrater439} from './crater-data-439.ts';
+import {queryServiceArea439} from './service-order-area-439.ts';
 import {queryPaintArea438} from './surface-paint-438.ts';
 import {isPaintTool438} from './surface-paint-state-438.ts';
 import {queryMineVeinArea437} from './mine-vein-437.ts';
@@ -29,8 +31,8 @@ import {strokeBounds,validStrokeCells} from './designation-stroke.ts';
 import {isIedSchema357} from './ied-traps-357.ts';
 import { SCHEMA_VERSION,type AreaAction,type AreaCommand,type Cell,type CommandResult,type StorageSettings,type World } from './types.ts';
 
-const TREE = 1, BERRIES = 2, FIXED = 4, JOB = 8, STORAGE = 16, BLOCKED = 32, RIPE = 64, GROWING = 128, ZONE_BLOCKED = 256, GROW_BLOCKED = 512, DECONSTRUCTIBLE = 1024, ROCK = 2048, CHUNK = 4096, HAUL = 8192, PLANT_JOB = 16384;
-export const isAreaAction = (value: unknown): value is AreaAction => ['paint-building','paint-floor','remove-building-paint','remove-floor-paint','mine-vein','allow','forbid','strip','smooth-floor','build-bridge','remove-bridge','snow-clear','remove-snow-clear','lay-floor','remove-floor','home','remove-home','build-roof', 'remove-roof', 'ignore-roof', 'mine', 'haul-chunks', 'deconstruct', 'chop', 'harvest', 'cut', 'cancel', 'stockpile', 'remove-stockpile', 'growing', 'remove-growing','smooth-wall','smooth-surface', 'plan', 'remove-plan'].includes(value as string);
+const TREE = 1, BERRIES = 2, FIXED = 4, JOB = 8, STORAGE = 16, BLOCKED = 32, RIPE = 64, GROWING = 128, ZONE_BLOCKED = 256, GROW_BLOCKED = 512, DECONSTRUCTIBLE = 1024, ROCK = 2048, CHUNK = 4096, HAUL = 8192, PLANT_JOB = 16384, SERVICE = 32768;
+export const isAreaAction = (value: unknown): value is AreaAction => ['fill-in','open-container','paint-building','paint-floor','remove-building-paint','remove-floor-paint','mine-vein','allow','forbid','strip','smooth-floor','build-bridge','remove-bridge','snow-clear','remove-snow-clear','lay-floor','remove-floor','home','remove-home','build-roof', 'remove-roof', 'ignore-roof', 'mine', 'haul-chunks', 'deconstruct', 'chop', 'harvest', 'cut', 'cancel', 'stockpile', 'remove-stockpile', 'growing', 'remove-growing','smooth-wall','smooth-surface', 'plan', 'remove-plan'].includes(value as string);
 export interface AreaBounds { minX: number; maxX: number; minZ: number; maxZ: number }
 export interface AreaIndex { flags: Uint16Array }
 export type AreaQuery = { ok: false; reason: string; code: CommandResult['code'] }
@@ -65,11 +67,12 @@ export function buildAreaIndex(world: World): AreaIndex {
   // A plant or its work designation does not carve a hole in a zone. Rock
   // resources still obstruct both zone types; legacy schemas keep their rules.
   for (const resource of world.resources) flags[index(resource)]! |= (world.schemaVersion<219?ZONE_BLOCKED:resource.kind==='rock'?ZONE_BLOCKED|GROW_BLOCKED:0) | FIXED | (choppable(world,resource)?TREE:0) | (isPlant(resource)||world.schemaVersion>=235&&resource.kind==='tree' ? BERRIES | (harvestable(world, resource) ? RIPE : 0) : 0);
-  for (const structure of world.structures) for (const cell of footprintCells(structure)) flags[index(cell)]! |= DECONSTRUCTIBLE | FIXED | (occupancyOf(structure.kind)?.zones?0:ZONE_BLOCKED | GROW_BLOCKED);
+  for (const structure of world.structures) for (const cell of footprintCells(structure)) flags[index(cell)]! |= (isCrater439(structure.kind)?0:DECONSTRUCTIBLE) | FIXED | (occupancyOf(structure.kind)?.zones?0:ZONE_BLOCKED | GROW_BLOCKED);
   for(const job of world.jobs)if(job.furniture){const source=structureById(world,job.furniture!.structureId);if(source)for(const c of footprintCells(source))flags[index(c)]!|=JOB;}
   // Repair is automatic maintenance, not a cancellable designation. Its existing
   // barrier already supplies occupancy; it must not prevent deconstruction.
   for (const job of world.jobs.filter(j=>!isRoofJob(j)&&j.kind!=='repair'&&j.kind!=='fix-breakdown')) for (const cell of footprintCells(job)) flags[index(cell)]! |= JOB | (isPlantDesignationJob(job)?PLANT_JOB:0) | (job.kind==='deconstruct'||job.kind==='uninstall'||(world.schemaVersion>=219?occupancyOf(job.furniture?.kind??job.kind)?.zones!==false:occupancyOf(job.furniture?.kind??job.kind)?.zones)?0:ZONE_BLOCKED) | (occupancyOf(job.furniture?.kind??job.kind)?.zones===false?GROW_BLOCKED:0);
+  for(const d of world.service439??[]){const s=world.structures.find(s=>s.id===d.targetId);if(s)for(const c of footprintCells(s))flags[index(c)]!|=SERVICE;}
   for(const pack of world.packed??[])if(pack.owner.type==='ground'&&world.jobs.some(j=>j.furniture?.structureId===pack.building.id))flags[index(pack.owner)]!|=JOB;
   for (const storage of world.stockpiles) flags[index(storage)]! |= STORAGE;
   for (const pawn of world.pawns) {
@@ -90,6 +93,8 @@ export function queryArea(world: World, command: AreaCommand, index?: AreaIndex)
   if(command.cells!==undefined&&(command.action==='allow'||command.action==='forbid'||command.action==='strip'))
     return {ok:false,code:'invalid-command',reason:'Cet ordre exige un rectangle plein.'};
   if(command.action==='allow'||command.action==='forbid')return queryAreaMaterialPermission256(world,command);
+  if(command.action==='open-container'||command.action==='fill-in')return queryServiceArea439(world,command);
+  if(command.action==='mine-vein')return queryMineVeinArea437(world,command);
   if(command.action==='strip')return queryStripArea351(world,command);
   if(command.action==='plan'||command.action==='remove-plan')return queryPlanArea369(world,command);
   if((command.action==='snow-clear'||command.action==='remove-snow-clear')&&!world.snow)return {ok:false,code:'invalid-command',reason:'Cette partie historique ne simule pas de neige au sol.'};
@@ -141,7 +146,7 @@ export function queryArea(world: World, command: AreaCommand, index?: AreaIndex)
       : command.action === 'chop' ? (value & TREE) && !(value & (world.schemaVersion>=235?PLANT_JOB:JOB))
       : command.action === 'cut' ? (value & BERRIES) && !(value & (world.schemaVersion>=235?PLANT_JOB:JOB))
       : command.action === 'harvest' ? (value & RIPE) && !(value & (world.schemaVersion>=235?PLANT_JOB:JOB))
-        : command.action === 'cancel' ? value & (world.schemaVersion>=235?JOB|HAUL:JOB)
+        : command.action === 'cancel' ? value & (world.schemaVersion>=235?JOB|HAUL|SERVICE:JOB)
           : command.action === 'remove-growing' ? value & GROWING
           : command.action === 'growing' ? !(value & (BLOCKED | STORAGE | GROWING | GROW_BLOCKED))
           : command.action === 'remove-stockpile' ? value & STORAGE

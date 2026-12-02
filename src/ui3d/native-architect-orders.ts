@@ -8,9 +8,9 @@ const jobKinds={
  mine:['mine'],'mine-vein':['mine'],chop:['chop'],harvest:['harvest'],cut:['cut'],uninstall:['uninstall'],
  'smooth-surface':['smooth-floor','smooth-wall'],deconstruct:['deconstruct'],
 } as const satisfies Partial<Record<Tool,readonly JobKind[]>>;
-export type NativeBulkOrder='allow'|'forbid'|'cancel'|'strip'|'haul-chunks'|keyof typeof jobKinds;
+export type NativeBulkOrder='allow'|'forbid'|'cancel'|'strip'|'haul-chunks'|'open-container'|'fill-in'|keyof typeof jobKinds;
 export function hasBulkOrder(tool:Tool):tool is NativeBulkOrder{
- return tool==='allow'||tool==='forbid'||tool==='cancel'||tool==='strip'||tool==='haul-chunks'||Object.hasOwn(jobKinds,tool);
+ return tool==='fill-in'||tool==='open-container'||tool==='allow'||tool==='forbid'||tool==='cancel'||tool==='strip'||tool==='haul-chunks'||Object.hasOwn(jobKinds,tool);
 }
 /** Read only, on opening/accepting the menu. The Worker still validates each
  * actual owner and physical restitution through its existing commands. */
@@ -22,6 +22,7 @@ export function nativeBulkOrderCommands(world:World,tool:NativeBulkOrder):Comman
    &&!foggedCell256(world,owner.z*world.width+owner.x)
    &&materialAllowedForPlayer256(pile)===forbidden&&!materialPermissionRefusal256(world,pile,forbidden);
  }).map(pile=>({type:'material-forbid',pileId:pile.id,forbidden:tool==='forbid'}));
+ if(tool==='open-container'||tool==='fill-in')return (world.service439??[]).filter(d=>d.kind===(tool==='fill-in'?'fill-in':'open')).map(d=>({type:'service-order',...d,enabled:false}));
  const commands:Command[]=[],scheduled=new Set<number>();
  if(tool!=='strip'&&tool!=='haul-chunks'){
   const kinds:readonly JobKind[]|undefined=tool==='cancel'?undefined:jobKinds[tool];
@@ -37,6 +38,7 @@ export function nativeBulkOrderCommands(world:World,tool:NativeBulkOrder):Comman
  }
  if(tool==='cancel'||tool==='haul-chunks')for(const pile of world.piles)if(pile.kind==='chunk'&&pile.owner.type==='ground'&&pile.haulRequested)commands.push({type:'cancel-pile',pileId:pile.id});
  if(tool==='cancel')for(const animalId of world.hunting?.targets??[])commands.push({type:'hunt',animalId,enabled:false});
+ if(tool==='cancel')for(const d of world.service439??[])commands.push({type:'service-order',...d,enabled:false});
  if(tool==='cancel'||tool==='strip')for(const designation of world.strip351??[])commands.push({type:'strip-designate',targetId:designation.targetId,enabled:false});
  return commands;
 }

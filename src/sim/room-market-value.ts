@@ -65,6 +65,7 @@ const def = (stuff: number, work: number, passability: Passability,
  * inheriting a fictitious value. Historical untyped furniture keeps Core's
  * abstract-stuff estimate rather than receiving a fabricated material. */
 const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.freeze({
+ 'crater-small':{...def(0,0,'pass-through'),baseMarketValue:0},'crater-medium':{...def(0,0,'pass-through'),baseMarketValue:0},'crater-large':{...def(0,0,'pass-through'),baseMarketValue:0},
  'active-mech-drop-pod':{...def(0,0,'standable'),baseMarketValue:0},
  'firefoam-popper':def(0,1500,'pass-through',{steel:75,component:1}),
  'tool-cabinet':def(0,1800,'pass-through',{steel:200}),

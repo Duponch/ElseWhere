@@ -97,3 +97,22 @@ it('rejects MineVein on non-ore or conflicting saved orders without substituting
  expect(w.jobs).toHaveLength(1);expect(w.jobs[0]).toMatchObject({kind:'mine',...b});expect(w.jobs[0]!.mineVein).toBeUndefined();
  expect(ctx.notes.before.get('designations')).toBe(3);expect(ctx.notes.after.get('designations')).toBe(1);check(ctx);
 });
+
+it('imports generic Open and EjectFuel intentions without choosing an actor or changing contained originals',()=>{
+ const ctx=context(),w=ctx.w,generator=fixturePower(w,'wood-generator',20,20);
+ const casket:Structure={id:w.nextId++,kind:'ancient-cryptosleep-casket',x:24,z:20,orientation:0,footprint:'standard',factionId:null,casket:{revision:1,heldAt:w.tick,groupId:-1,contentsKnown:true,humans:[],animals:[],items:[]}};
+ const gold={id:w.nextId++,kind:'gold' as const,item:'gold' as const,quantity:10,owner:{type:'ancient-casket' as const,casketId:casket.id}};casket.casket!.items.push(gold);w.structures.push(casket);
+ source(ctx,'Generator','Generator1',generator.id);source(ctx,'CryptosleepCasketAncient','Casket1',casket.id);
+ const fuel=generator.fuel!.ticks;designs(ctx,target('EjectFuel','Thing_Generator1'),target('Open','Thing_Casket1'));
+ importRwsDesignations(ctx);
+ expect(w.service439).toEqual([{kind:'eject-fuel',targetId:generator.id},{kind:'open',targetId:casket.id}]);
+ expect(w.pawns.every(p=>!p.serviceTask439)).toBe(true);expect(generator.fuel!.ticks).toBe(fuel);expect(casket.casket!.items).toContain(gold);expect(w.piles).not.toContain(gold);
+ expect(ctx.notes.after.get('designations')).toBe(2);check(ctx);
+});
+
+it('imports FillIn only on the exact retained Crater owner, without turning terrain into a fake construction',()=>{
+ const ctx=context(),w=ctx.w,crater:Structure={id:w.nextId++,kind:'crater-medium',x:20,z:20,orientation:0,footprint:'standard'};w.structures.push(crater);
+ source(ctx,'CraterMedium','Crater1',crater.id);designs(ctx,target('FillIn','Thing_Crater1'),target('FillIn',raw(ctx,{x:10,z:10})));
+ importRwsDesignations(ctx);
+ expect(w.service439).toEqual([{kind:'fill-in',targetId:crater.id}]);expect(w.structures).toContain(crater);expect(w.jobs).toEqual([]);expect(ctx.notes.after.get('designations')).toBe(1);check(ctx);
+});

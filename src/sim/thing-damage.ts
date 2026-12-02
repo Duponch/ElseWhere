@@ -1,3 +1,4 @@
+import {isCrater439} from './crater-data-439.ts';
 import {notifyEscapeShipReactorRemoved419} from './escape-ship-site-419.ts';
 import {rocketswarmExplosive414} from './bomb-eligibility.ts';
 import {structureDamageChanged379} from './structure-family-379.ts';
@@ -165,6 +166,7 @@ import {podLauncherPort409} from './transport-pod-content-409.ts';
 export type StructureDamageCause='fire'|'melee'|'bullet'|'bomb'|'roof'|'roof-thick';
 export interface StructureDamageContext {core:number;rawAmount:number;instigatorKey?:BombInstigatorKey;detonate?:true;firefoamDetonate290?:true}
 export function damageStructure(world:World,s:Structure,amount:number,cause:StructureDamageCause='fire',rng=world.rng,external?:StructureDamageContext):boolean {
+  if(isCrater439(s.kind))return false;
   if(isPlayerCasket271(s))return damagePlayerCryptosleep271(world,s,amount,cause,rng,external);
   if(isShipCasket277(s))return damageShipCasket277(world,s,amount,cause,rng,external);
   if(s.kind==='insect-hive'||s.kind==='glow-pod')return damageCaveHiveProp256(world,s,amount,cause,rng,external);

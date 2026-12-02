@@ -1,6 +1,7 @@
 import type { StructureKind } from '../sim/types';
 
 export const buildingLabels: Readonly<Record<StructureKind, string>> = {
+  'crater-small':'Petit cratère','crater-medium':'Cratère moyen','crater-large':'Grand cratère',
   'active-mech-drop-pod':'Capsule m?cano?de active',
   telescope:'Télescope',
   'firefoam-popper':'Diffuseur de mousse anti-incendie',

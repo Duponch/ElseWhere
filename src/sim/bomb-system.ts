@@ -1,3 +1,4 @@
+import {spawnAntigrainCrater439} from './crater-439.ts';
 import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';
 import {MORTAR_SHELLS_404} from './mortar-shells-404.ts';
 import {applyFirefoamActor290,firefoamExposedActor290} from './firefoam-actor-290.ts';
@@ -58,6 +59,7 @@ export function startMortarExplosion404(w:World,p:WorldProjectile,core:number):v
     startedAtCore:core,advancedAtCore:core,cells:captureBombCells(w,center,p.rocketSwarm414?ROCKET_SWARM_414.radius:MORTAR_SHELLS_404[shell!].radius,true),
     nextCell:0,damagedThingKeys:[],...p.rocketSwarm414?{rocketSwarm414:true}:{mortarShell404:shell!}};
   (w.bombWaves??=[]).push(wave);
+  if(shell==='shell-antigrain')spawnAntigrainCrater439(w,center);
 }
 export function startOrbitalBombWave421(w:World,sourceId:number,instigatorKey:BombInstigatorKey,center:{x:number;z:number},radius:number,core:number):boolean {
   if(!Number.isSafeInteger(w.nextId+1)||(w.bombWaves?.length??0)>=w.width*w.height)return false;

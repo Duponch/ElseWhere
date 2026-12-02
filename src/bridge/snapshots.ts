@@ -1,3 +1,4 @@
+import {validServiceTransport439} from '../sim/service-order-state-439.ts';
 import {validSurfacePaintField438,paintableFloor438,isPaintColor438} from '../sim/surface-paint-state-438.ts';
 import {validHumanMealIngredient422} from '../sim/human-food-422.ts';
 import {validFrameOwners301} from '../sim/finish-frame-save-301.ts';
@@ -1387,6 +1388,7 @@ export class SnapshotDecoder {
     if(!validWorldPawnsEnvelope256(packet.world,packet.world.schemaVersion,effectiveCore297(packet.world),packet.world.nextId))return resync('Invalid or future WorldPawns header.');
     if(!validAnimalTrainingHistoricalTransport282(packet,packet.world.schemaVersion))return resync('Future animal training or hauling.');
     if(!validSmoothFloorsHistoricalTransport281(packet,packet.world.schemaVersion))return resync('Future natural stone smoothing.');
+    if(!validServiceTransport439(packet,packet.world.schemaVersion))return resync('Invalid or future service order.');
     if(!validSmoothWallsHistoricalTransport367(packet,packet.world.schemaVersion))return resync('Future natural wall smoothing.');
     if(!validPrisonerSurgeryHistoricalTransport280(packet,packet.world.schemaVersion))return resync('Future captive surgery.');
     if(!validApparelTradeHistoricalTransport279(packet,packet.world.schemaVersion))return resync('Future ordinary apparel inventory or trade.');

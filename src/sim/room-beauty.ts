@@ -1,3 +1,4 @@
+import {isCrater439} from './crater-data-439.ts';
 import {isJoyTableKind354,JOY_TABLES_354} from './joy-tables-354.ts';import {STRAW_MATTING_365,BURNED_STRAW_MATTING_365} from './straw-couch-365.ts';import {CARPET_FLOORS_355,CARPET_FACTS_355,BURNED_CARPET_FACTS_355,type CarpetFloor355} from './carpet-355.ts';
 import {isShipCasketKind277,SHIP_CASKET_CONTENT_277} from './ship-casket-content-277.ts';
 import {isIedTrapKind357,IED_COMMON_357} from './ied-traps-357.ts';
@@ -35,7 +36,7 @@ export const FLOOR_BEAUTY=Object.freeze({
   // Schema 365: StrawMatting Beauty -1, BurnedStrawMatting -6.
   'straw-matting':STRAW_MATTING_365.beauty,'burned-straw-matting':BURNED_STRAW_MATTING_365.beauty,
 } as const);
-export const FILTH_BEAUTY=Object.freeze({firefoam:-25,slime:-25,dirt:-15,trash:-15,blood:-30,ash:-10,vomit:-40,'corpse-bile':-50,'rock-rubble':-15,'building-rubble':-15,'animal-filth':-15,'amniotic-fluid':-30,sand:-15} as const);
+export const FILTH_BEAUTY=Object.freeze({firefoam:-25,slime:-25,dirt:-15,trash:-15,blood:-30,ash:-10,vomit:-40,'corpse-bile':-50,'rock-rubble':-15,'building-rubble':-15,'animal-filth':-15,'amniotic-fluid':-30,sand:-15,'loose-ground':-10} as const);
 export type BeautyBand='hideous'|'ugly'|'neutral'|'pretty'|'beautiful'|'very-beautiful'|'extremely-beautiful'|'unbelievably-beautiful';
 export const BEAUTY_BAND_LABEL:Readonly<Record<BeautyBand,string>>=Object.freeze({
   hideous:'hideuse',ugly:'laide',neutral:'neutre',pretty:'jolie',beautiful:'belle',
@@ -60,6 +61,7 @@ export function groundObjectBeauty(object:BeautyObject):number {return object.vi
 /** Schema 311: Core Beauty of power buildings that had none here. */
 const POWER_BEAUTY311:Readonly<Record<string,number>>=Object.freeze({'wind-turbine':-12,battery:-15,'wood-generator':-20,'power-conduit':-2,'hidden-conduit':0,'power-switch':-2});
 export function structureBeauty(structure:BeautyStructure,version:number=SCHEMA_VERSION):number {
+  if(isCrater439(structure.kind))return -20;
   const v311=Number(version)>=311;
   if(v311&&Object.hasOwn(POWER_BEAUTY311,structure.kind))return POWER_BEAUTY311[structure.kind]!;
   if(structure.kind==='firefoam-popper')return -8;

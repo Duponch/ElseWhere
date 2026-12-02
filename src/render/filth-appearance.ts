@@ -2,7 +2,7 @@ import { FILTH_KINDS, type FilthKind, type FilthRecord } from '../sim/filth-rule
 
 // Exactly 44 tiles for 11 kinds, no empty row or second draw call.
 export const FILTH_ATLAS = { tileSize: 128, columns: 11, rows: 4, variants: 4 } as const;
-export const BAKED_FILTH_KINDS=FILTH_KINDS.filter(kind=>kind!=='amniotic-fluid'&&kind!=='sand');
+export const BAKED_FILTH_KINDS=FILTH_KINDS.filter(kind=>kind!=='amniotic-fluid'&&kind!=='sand'&&kind!=='loose-ground');
 const colors: Record<typeof BAKED_FILTH_KINDS[number], readonly [number, number, number, number]> = {
   firefoam:[211,225,215,225],
   slime:[118,134,107,218],
@@ -23,7 +23,7 @@ const smooth = (v: number): number => { const t = Math.max(0, Math.min(1, v)); r
 /** One stable layer per physical thickness; thinning removes the last layer.
  * The atlas supplies the spread inside the existing decal bounds. */
 export function filthDecal(f: FilthRecord, layer: number) {
-  const style=f.kind==='amniotic-fluid'?'vomit':f.kind==='sand'?'dirt':f.kind;
+  const style=f.kind==='amniotic-fluid'?'vomit':f.kind==='sand'?'dirt':f.kind==='loose-ground'?'building-rubble':f.kind;
   const kind = BAKED_FILTH_KINDS.indexOf(style), seed = Math.imul(f.x, 73856093) ^ Math.imul(f.z, 19349663) ^ Math.imul(kind + 1, 83492791);
   const r = (i: number) => sample(seed, layer * 8 + i), size = f.kind === 'ash' ? 3 : 1;
   return { x: f.x + (r(0) - .5) * .9, z: f.z + (r(1) - .5) * .9,

@@ -21,7 +21,7 @@ const CHOP_ICON_HEIGHT_FRACTION = .72;
 export const DESIGNATION_ICON_KINDS = ['mine', 'chop', 'harvest', 'cut', 'extract-tree', 'replant-tree'] as const;
 export type DesignationIconKind = typeof DESIGNATION_ICON_KINDS[number];
 const ICON_INDEX: Readonly<Record<DesignationIconKind, number>> = { mine: 0, chop: 1, harvest: 2, cut: 3, 'extract-tree':80, 'replant-tree':81 };
-const EXTRA_ICON_KINDS = ['smooth-floor','smooth-wall','haul-chunks', 'deconstruct', 'uninstall', 'remove-floor', 'build-roof', 'remove-roof','paint-building','paint-floor','remove-building-paint','remove-floor-paint'] as const;
+const EXTRA_ICON_KINDS = ['smooth-floor','smooth-wall','haul-chunks', 'deconstruct', 'uninstall', 'remove-floor', 'build-roof', 'remove-roof','paint-building','paint-floor','remove-building-paint','remove-floor-paint','open-container','eject-fuel','fill-in'] as const;
 type MarkerKind = DesignationIconKind | typeof EXTRA_ICON_KINDS[number] | 'construction-forbidden';
 type MarkerTarget = { kind: MarkerKind; x: number; z: number };
 /** Core draws Area_BuildRoof/Area_NoRoof only from the SelectedUpdate of the
@@ -33,6 +33,7 @@ const isRoofMarker = (kind: MarkerKind): boolean => kind === 'build-roof' || kin
 export const hasDesignationPictogram = (kind: string): kind is MarkerKind => isIconDesignationKind(kind)
   || (EXTRA_ICON_KINDS as readonly string[]).includes(kind);
 function iconIndex(kind: MarkerKind): number {
+  if(kind==='fill-in')return 90;if(kind==='open-container')return 88;if(kind==='eject-fuel')return 89;
   if(kind==='paint-building')return 84;if(kind==='paint-floor')return 85;if(kind==='remove-building-paint')return 86;if(kind==='remove-floor-paint')return 87;
   if(kind==='construction-forbidden')return 83; // CompForbiddable uses the ordinary forbidden cross.
   // Core draws SmoothFloor and SmoothWall with the same SmoothSurface mark.
@@ -47,11 +48,11 @@ export const isIconDesignationKind = (kind: unknown): kind is DesignationIconKin
 
 /** Four resident vector slots; historical v304 assets are neither edited nor copied. */
 export const TREE_DESIGNATION_ATLAS_URL='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="768" height="96" viewBox="0 0 512 64">'+
-  ['extract-tree','replant-tree','smooth-floor','forbid','paint-building','paint-floor','remove-building-paint','remove-floor-paint'].map((kind,index)=>(kind==='forbid'?pictogramSvg('cancel').replaceAll('#ff6b5e','#c85a42').replaceAll('#262238','#261e18'):pictogramSvg(kind)).replace('<svg ',`<svg x="${index*64}" y="0" `).replace('width="96" height="96"','width="64" height="64"')).join('')+'</svg>');
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1056" height="96" viewBox="0 0 704 64">'+
+  ['extract-tree','replant-tree','smooth-floor','forbid','paint-building','paint-floor','remove-building-paint','remove-floor-paint','open-container','eject-fuel','fill-in'].map((kind,index)=>(kind==='forbid'?pictogramSvg('cancel').replaceAll('#ff6b5e','#c85a42').replaceAll('#262238','#261e18'):pictogramSvg(kind)).replace('<svg ',`<svg x="${index*64}" y="0" `).replace('width="96" height="96"','width="64" height="64"')).join('')+'</svg>');
 
 function treeFallbackAtlas():THREE.DataTexture {
-  const width=128,height=16,data=new Uint8Array(width*height*4);
+  const width=176,height=16,data=new Uint8Array(width*height*4);
   const pixel=(slot:number,x:number,y:number)=>{if(x<1||x>14||y<1||y>14)return;const at=(y*width+slot*16+x)*4;data[at]=slot===3?200:255;data[at+3]=255;data[at+1]=slot===3?90:255;data[at+2]=slot===3?66:255;};
   // Upright shovel and rooted sprout remain distinct even if SVG decoding fails.
   for(let y=3;y<=10;y++)for(let x=7;x<=8;x++)pixel(0,x,y);
@@ -62,7 +63,7 @@ function treeFallbackAtlas():THREE.DataTexture {
   for(let x=3;x<=12;x++)pixel(2,x,12);for(let i=0;i<6;i++){pixel(2,5+i,9-i);pixel(2,6+i,9-i);}
   // Same terracotta cross if SVG decoding fails; never a white traffic-sign disc.
   for(let y=3;y<=13;y++)for(let x=3;x<=13;x++)if(Math.abs(x-y)<=1||Math.abs(x+y-16)<=1)pixel(3,x,y);
-  for(let slot=4;slot<8;slot++)for(let y=3;y<13;y++){pixel(slot,5,y);pixel(slot,6,y);if(slot>=6)pixel(slot,14-y,y);}
+  for(let slot=4;slot<11;slot++)for(let y=3;y<13;y++){pixel(slot,5,y);pixel(slot,6,y);if(slot>=6)pixel(slot,14-y,y);}
   const map=new THREE.DataTexture(data,width,height,THREE.RGBAFormat,THREE.UnsignedByteType);
   map.minFilter=map.magFilter=THREE.LinearFilter;map.generateMipmaps=false;map.needsUpdate=true;return map;
 }
@@ -125,6 +126,7 @@ function committedTargets(world: World,intents?:ConfirmedIntentFields): MarkerTa
     }
   }
   for(const d of (intents?intents.paint438:world.paint438)??[]){const c=paintCell438(world,d);if(c)targets.push({kind:d.target==='building'?(d.color?'paint-building':'remove-building-paint'):(d.color?'paint-floor':'remove-floor-paint'),x:c.x,z:c.z});}
+  for(const d of (intents?intents.service439:world.service439)??[]){const s=world.structures.find(s=>s.id===d.targetId);if(s)targets.push({kind:d.kind==='fill-in'?'fill-in':d.kind==='open'?'open-container':'eject-fuel',x:s.x,z:s.z});}
   return targets;
 }
 
@@ -280,7 +282,7 @@ export class DesignationIconLayer {
       const cell = icon.sub(offset);
       return vec2(uv().x.add(cell.mod(6)).div(6), uv().y.add(cell.div(6).floor().negate().add(4)).div(5));
     };
-    const treeUv=vec2(uv().x.add(icon.sub(80)).div(8),uv().y);
+    const treeUv=vec2(uv().x.add(icon.sub(80)).div(11),uv().y);
     material.colorNode = icon.greaterThanEqual(80).select(this.treeNode.sample(treeUv),icon.lessThan(20).select(this.atlasNode.sample(atlasUv),
       icon.lessThan(50).select(this.architectNodes[0].sample(architectUv(20)), this.architectNodes[1].sample(architectUv(50)))));
     this.mesh = new THREE.Mesh(geometry, material);

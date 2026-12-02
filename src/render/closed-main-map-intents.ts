@@ -13,9 +13,9 @@ export interface ClosedMainMapIntentReader {
 }
 
 type Primitive = number|string|null;
-const GROUP={jobs:0,growing:1,stockpile:2,home:3,roof:4,snow:5,allowed:6,plans:7,routes:8,piles:9,paint:10} as const;
+const GROUP={jobs:0,growing:1,stockpile:2,home:3,roof:4,snow:5,allowed:6,plans:7,routes:8,piles:9,paint:10,service:11} as const;
 type IntentGroup=typeof GROUP[keyof typeof GROUP];
-const GROUP_COUNT=11;
+const GROUP_COUNT=12;
 
 // Keep this projection literal and ordered. It is called on a real primitive
 // change or conservative fallback, never on stable eligible MAIN captures.
@@ -26,6 +26,7 @@ function historicalSignature(world:World):string {
     world.stockpiles.map(cell=>[cell.id,cell.zoneId,cell.x,cell.z]),world.home,world.roofing?.build,world.roofing?.remove,
     world.piles.filter(p=>p.kind==='chunk'&&p.haulRequested).map(p=>[p.id,p.owner]),
     ...world.paint438?[world.paint438]:[],
+    ...world.service439?[world.service439]:[],
   ]);
 }
 
@@ -137,6 +138,7 @@ class MainMapIntentReader implements ClosedMainMapIntentReader {
       }
       if(Number(world.schemaVersion)>=379){if(job.forbidden379===true)this.put('forbidden379');if(future?.plan?.forbidden379===true)this.put('door-plan-forbidden379');}
     }
+    this.beginGroup(GROUP.service);if(world.service439){this.put(world.service439.length);for(const d of world.service439)if(!this.string(d.kind)||!this.number(d.targetId))return false;}
     this.beginGroup(GROUP.paint);if(world.paint438){this.put(world.paint438.length);for(const d of world.paint438)if(!this.string(d.target)||!this.number(d.id)||!this.optionalString(d.color))return false;}
     this.beginGroup(GROUP.growing);
     if(!Array.isArray(world.growingZones))return false;
@@ -235,6 +237,7 @@ class MainMapIntentReader implements ClosedMainMapIntentReader {
         home:changed(GROUP.home)?world.home:old!.home,
         snowClearArea:changed(GROUP.snow)?world.snowClearArea:old!.snowClearArea,
         allowedAreas:changed(GROUP.allowed)?world.allowedAreas:old!.allowedAreas,
+        service439:changed(GROUP.service)?world.service439:old!.service439,
         paint438:changed(GROUP.paint)?world.paint438:old!.paint438,
         plans369:changed(GROUP.plans)?world.plans369:old!.plans369,
         roofBuild:changed(GROUP.roof)?world.roofing?.build??[]:old!.roofBuild,

@@ -39,7 +39,7 @@ function wildlifeCandidates379(world:World):WildlifeCandidates379|undefined {
  for(const p of world.pawns){
   // Keep prospective owners even in a phase in which serviceCell returns
   // null. A couple release can restore a sleep task on the same actor.
-  if(p.coupleTask285||p.shipCasketTask277||p.cryptosleepTask||p.firefoamTask290||p.openCasket||p.need||p.feed
+  if(p.serviceTask439||p.coupleTask285||p.shipCasketTask277||p.cryptosleepTask||p.firefoamTask290||p.openCasket||p.need||p.feed
    ||factionCommsTask298(p)||p.orbitalTrade||p.brewing||p.deepWork||p.surgery||p.animalCare||p.animalFeed||p.ward
    ||p.research||p.tend||p.recreation?.task||p.cooking)service.push(p);
   if(p.animalRescue)animals.push(p);if(p.rescue)rescue.push(p);if(p.orders?.queue?.length)queued.push(p);
@@ -51,6 +51,7 @@ function wildlifeCandidates379(world:World):WildlifeCandidates379|undefined {
  * occupancy: a passer-by can cross any of these cells without claiming its use.
  * Sleeping/collapsing on the floor does not acquire furniture or a work spot. */
 export function serviceCell(pawn: Pawn,world?:Pick<World,'structures'>): Cell | null {
+  if(pawn.serviceTask439)return pawn.serviceTask439.spot;
   if(pawn.coupleTask285&&world){const bed=world.structures.find(s=>s.id===pawn.coupleTask285!.bedId&&isDoubleBedKind(s.kind));if(bed)return bedSlotCell(bed,pawn.coupleTask285.slot)??null;}
   if(pawn.shipCasketTask277&&world){const c=structureById(world,pawn.shipCasketTask277!.casketId);if(c&&isShipCasket277(c))return shipCasketInteraction277(c,c.orientation);}
   if(pawn.cryptosleepTask&&world){const c=structureById(world,pawn.cryptosleepTask!.casketId);if(c&&isPlayerCasket271(c))return cryptosleepInteraction271(c);}

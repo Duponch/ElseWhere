@@ -74,6 +74,7 @@ export const LOCAL_FIELDS=new Set([
  'banishedDepartures378',
   'corePathBudget297',
   'strip351',
+  'service439',
   'paint438',
   'plans369',
   'party292',

@@ -33,7 +33,7 @@ export function campfire(world: World, id: number): Structure | undefined {
 }
 /** Waiting refuels reserve the workstation as well as their fuel. */
 export function fuelStationReserved(world: World, id: number, exceptPawn?: number): boolean {
-  if(deconstructionReserved(world,id,exceptPawn))return true;
+  if(deconstructionReserved(world,id,exceptPawn)||world.pawns.some(p=>p.id!==exceptPawn&&p.serviceTask439?.targetId===id))return true;
   for(const p of world.pawns) {
     if(p.id!==exceptPawn&&(p.cooking?.stationId===id||p.haul?.destination.type==='fuel'&&p.haul.destination.structureId===id))return true;
     for(const task of p.orders?.queue??[])if(typeof task!=='number'&&(isCookingOrder(task)?task.cooking.stationId===id:task.destination.type==='fuel'&&task.destination.structureId===id))return true;
@@ -47,6 +47,7 @@ export function refuelUnitsRemaining409(kind:Structure['kind'],fuel:FuelState):n
 }
 export function fuelCapacity(world: World, id: number, exceptPawn?: number, forced=false): number {
   const fire=refuelable(world,id);
+  if(world.service439?.some(d=>d.kind==='eject-fuel'&&d.targetId===id))return 0;
   if (!fire?.fuel ||fire.rocketSwarm414&&(fire.rocketSwarm414.order||effectiveCore297(world)<(fire.rocketSwarm414.cooldownUntilCore??0))|| !forced&&(fire.power?.switchOn===false||world.jobs.some(j=>j.flick?.structureId===id)) || !forced&&!fire.fuel.autoRefuel || fuelStationReserved(world,id,exceptPawn)) return 0;
   // Whole physical fuel items only: never silently discard a fractional refill overflow.
   return Math.max(0,refuelUnitsRemaining409(fire.kind,fire.fuel)-reservedDestination(world,{type:'fuel',structureId:id},exceptPawn));

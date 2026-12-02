@@ -1,3 +1,4 @@
+import {serviceInspectionActions439} from '../ui/service-order-ui-439';
 import {smeltOrDestroyDescription433} from '../sim/smelt-or-destroy-content-433';
 import {advancedLightsUnlocked430} from '../sim/advanced-lights-430';
 import {colorLampPlayerUse434,lampColor434,lampHueSaturation434,lampColorFromHue434,lampDisplayColor434,lampTemperature434,LAMP_PRESETS_434} from '../sim/advanced-lights-434';
@@ -930,6 +931,7 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
   const paneTabs: PaneTab[] = []; paneSpec = { tabs: paneTabs };
   const actions = mapObjectActions(world, selected).map(action => action.command ? command(`object-action-${action.id}`, action.label, action.command,false,false,mapGizmoHint(action.id)) : control(`object-action-${action.id}`, action.label, () => action.placementPileId === undefined ? undefined : owner.replant?.(action.placementPileId), !owner.replant));
   actions.push(...lampActions434(world,objects));
+  if(structure)for(const action of serviceInspectionActions439(world,structure))actions.push(command(action.id,action.label,action.command));
   // Core BuildCopyCommandUtility: "Copier" selects the same construction and material.
   const selectedJob=selected.kind==='job'?selectedMapJob296(world,selected.id):undefined;
   const copy = structure ? buildCopy346(world, structure) : selectedJob ? buildCopyJob346(world,selectedJob) : undefined;
@@ -945,7 +947,8 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
   }
   if (structure) {
     const max = structureMaxHp(structure), use = targetBuildingPlayerUse263(world, structure);
-    rows.push(meterRow('structure-condition', 'Points de vie', Math.max(0, max - (structure.damage ?? 0)), max, undefined, `${Math.max(0, max - (structure.damage ?? 0))} / ${max}`), row('structure-orientation', 'Orientation', String(structure.orientation)));
+    if(max>0)rows.push(meterRow('structure-condition', 'Points de vie', Math.max(0, max - (structure.damage ?? 0)), max, undefined, `${Math.max(0, max - (structure.damage ?? 0))} / ${max}`));
+    rows.push(row('structure-orientation', 'Orientation', String(structure.orientation)));
     if (structure.material) rows.push(row('structure-material', 'Matériau', constructionMaterialLabel(structure.material)));
     if (structure.quality) rows.push(row('structure-quality', 'Qualité', structure.quality));
     const inscription=structure.art?.inscription391;

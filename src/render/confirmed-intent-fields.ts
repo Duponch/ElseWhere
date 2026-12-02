@@ -28,6 +28,7 @@ export interface ConfirmedIntentFields {
   readonly home:World['home'];
   readonly snowClearArea:World['snowClearArea'];
   readonly allowedAreas:World['allowedAreas'];
+  readonly service439?:World['service439'];
   readonly paint438?:World['paint438'];
   readonly plans369:World['plans369'];
   readonly roofBuild:readonly number[];

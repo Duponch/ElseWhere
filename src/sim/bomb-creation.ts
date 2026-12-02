@@ -1,3 +1,4 @@
+import {spawnAntigrainCrater439} from './crater-439.ts';
 import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';
 import { IED_TRAPS_357,isIedSchema357,isIedTrapKind357 } from './ied-traps-357.ts';
 import {IED_SPECIAL_412,isIedSpecial412} from './ied-special-412.ts';
@@ -35,5 +36,6 @@ export function registerBombWave(w:World,source:Structure,id:number,core:number,
    const layout=reconcileTemperature(w),region=w.thermal?.regions[layout.indices[center.z*w.width+center.x]!];
    if(region)region.temperature=Math.min(1000,region.temperature+(ied==='flame'?15:5)*cells.length/region.cells.length);
   }
+  if(special==='ied-antigrain')spawnAntigrainCrater439(w,center);
   return wave;
 }

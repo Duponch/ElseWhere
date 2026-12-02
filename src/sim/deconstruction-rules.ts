@@ -1,3 +1,4 @@
+import {isCrater439} from './crater-data-439.ts';
 import {ancientCasketRemovalRefusal256} from './ancient-casket-physical-256.ts';
 import {roadPropCanDeconstruct256} from './local-road-prop-ownership-256.ts';
 import { footprintContains, JOB_DURATION } from './definitions.ts';
@@ -9,10 +10,10 @@ import { promoteWallDoorManual296 } from './wall-door-runtime-296.ts';
 export interface DeconstructionTarget { structureId: number; kind: Structure['kind']; material?:ConstructionMaterial }
 /** Lost construction wood and retired fuel history are distinct ledger terms. */
 export interface DeconstructionLedger { lostHay365?:number; lostGold298?:number; lostJade382?:number; lostAiCores298?:number; lostPlasteel275?:number; lostAdvancedComponents271?:number; lostWort?:number; lostBeer?:number; count: number; lostWood: number; fuelTicks: number; lostSteel?:number; lostSilver?:number; lostUranium?:number; lostComponents?:number; lostBlocks?:Partial<Record<import('./building-materials.ts').BlockMaterial,number>>; lostTextiles?:Partial<Record<import('./building-materials.ts').UpholsteryMaterial,number>> }
-export const deconstructionAt = (world: World, cell: Cell & {targetId?:number}) => world.structures.find(s => (cell.targetId===undefined||s.id===cell.targetId)&&footprintContains(s, cell));
+export const deconstructionAt = (world: World, cell: Cell & {targetId?:number}) => world.structures.find(s => !isCrater439(s.kind)&&(cell.targetId===undefined||s.id===cell.targetId)&&footprintContains(s, cell));
 export const deconstructionTarget = (world: World, job: Job) => world.structures.find(s => s.id === job.deconstruction?.structureId);
 export function deconstructionReserved(world: World, id: number, exceptPawn?: number): boolean {
-  return world.pawns.some(p=>p.id!==exceptPawn&&p.paintTask438?.targets.some(d=>d.target==='building'&&d.id===id))||world.jobs.some(j => (j.deconstruction?.structureId??j.furniture?.structureId) === id && j.reservedBy !== null && j.reservedBy !== exceptPawn);
+  return world.pawns.some(p=>p.id!==exceptPawn&&(p.serviceTask439?.targetId===id||p.paintTask438?.targets.some(d=>d.target==='building'&&d.id===id)))||world.jobs.some(j => (j.deconstruction?.structureId??j.furniture?.structureId) === id && j.reservedBy !== null && j.reservedBy !== exceptPawn);
 }
 /** Reserve the object, not its owner's bed assignment or a table's eating surface.
  * A queued order may follow the same pawn's service; other users must finish first. */
@@ -25,7 +26,7 @@ export function deconstructionAvailable(world: World, job: Job, exceptPawn?: num
     if(p.need?.kind==='eat'&&p.need.paste?.dispenserId===id&&(p.need.phase==='pickup'||p.need.phase==='collect')
       ||p.feed?.paste?.dispenserId===id&&(p.feed.phase==='pickup'||p.feed.phase==='collect')
       ||p.haul?.destination.type==='hopper'&&p.haul.destination.structureId===id)return false;
-    if (p.cryptosleepTask?.casketId===id || p.brewing?.barrelId===id || p.haul?.destination.type==='fermenting-barrel'&&p.haul.destination.structureId===id || p.orbitalTrade?.consoleId===id || p.deepWork?.structureId===id || p.research?.stationId===id || p.rescue?.bedId===id || p.cooking?.stationId === id || p.haul?.destination.type === 'fuel' && p.haul.destination.structureId === id
+    if (p.serviceTask439?.targetId===id || p.cryptosleepTask?.casketId===id || p.brewing?.barrelId===id || p.haul?.destination.type==='fermenting-barrel'&&p.haul.destination.structureId===id || p.orbitalTrade?.consoleId===id || p.deepWork?.structureId===id || p.research?.stationId===id || p.rescue?.bedId===id || p.cooking?.stationId === id || p.haul?.destination.type === 'fuel' && p.haul.destination.structureId === id
       || p.need?.kind === 'sleep' && p.need.bedId === id || p.coupleTask285?.bedId===id || p.need?.kind === 'eat' && p.need.dining?.seatId === id
       || p.recreation.task?.buildingId === id || p.recreation.task?.seatId === id) return false;
     for (const order of p.orders.queue) if (typeof order !== 'number') {

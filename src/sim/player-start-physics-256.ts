@@ -4,6 +4,7 @@
 import type {StructureKind} from './types.ts';
 export interface StartThingPhysics256 {readonly defId:string;readonly passability:0|1|2;readonly edifice:boolean;readonly door:boolean;readonly fence:boolean;readonly fullFill:boolean}
 export const START_STRUCTURE_PHYSICS_256={
+ 'crater-small':{defId:'CraterSmall',passability:1,edifice:true,door:false,fence:false,fullFill:false},'crater-medium':{defId:'CraterMedium',passability:1,edifice:true,door:false,fence:false,fullFill:false},'crater-large':{defId:'CraterLarge',passability:1,edifice:true,door:false,fence:false,fullFill:false},
  // Schema 354 joy buildings (Buildings_Joy.xml): HoopstoneRing Standable, the three others PassThroughOnly.
  'hoopstone-ring':{defId:'HoopstoneRing',passability:0,edifice:true,door:false,fence:false,fullFill:false},
  'billiards-table':{defId:'BilliardsTable',passability:1,edifice:true,door:false,fence:false,fullFill:false},
