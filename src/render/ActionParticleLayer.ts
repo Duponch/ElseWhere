@@ -30,7 +30,7 @@ const TEXELS = 7;
 const sourceNames = ['aFrom', 'aTo', 'aTravel'] as const;
 type Stream = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 const versionOf = (attr: Stream | undefined) => attr ? attr instanceof THREE.InterleavedBufferAttribute ? attr.data.version : attr.version : -1;
-type ParticlePhase297={jobs?:ReadonlyMap<number,Job>;pileSource?:(id:number)=>number|undefined;base?:World;humans?:ReadonlySet<number>;piles?:ReadonlyMap<number,Readonly<MaterialPile>|null>;pawnSource?:(id:number)=>Pawn|undefined};
+type ParticlePhase297={jobs?:ReadonlyMap<number,Job>;pileSource?:(id:number)=>number|undefined;base?:World;humans?:ReadonlySet<number>;piles?:ReadonlyMap<number,Readonly<MaterialPile>|null>;pawnSource?:(id:number)=>Pawn|undefined;animals?:readonly Readonly<WildAnimal>[]};
 type ParticleSubject297={pawn:Pawn;job:Job|undefined;emitter:Emitter|undefined;pileIds:readonly number[];humanTarget:boolean};
 function particlePileIds297(pawn:Pawn):number[]{
  const need=pawn.need?.kind==='eat'?pawn.need:undefined;
@@ -122,6 +122,7 @@ export class ActionParticleLayer {
   private readonly records: THREE.InstancedInterleavedBuffer;
   private readonly bounds = new THREE.Sphere();
   private emitters: Emitter[] = [];
+  private humanEmitterCount = 0;
   private events: Emitter[] = [];
   private readonly memories = new Map<number, ActionParticleMemory>();
   private readonly seen = new Set<number>();
@@ -248,7 +249,22 @@ export class ActionParticleLayer {
       if(rows)rows[row]={pawn,job,emitter,pileIds:particlePileIds297(pawn),humanTarget:pawn.state==='working'&&(pawn.tend?.phase==='tend'||pawn.surgery?.phase==='work'||pawn.feed?.phase==='feed')};
     });
     if(!sparse)for (const id of this.memories.keys()) if (!this.seen.has(id)) this.memories.delete(id);
-    if (animals) for (const animal of world.wildlife?.animals ?? []) {
+    this.humanEmitterCount = this.emitters.length;
+    if (animals) this.appendAnimalEmitters(phase?.animals ?? world.wildlife?.animals ?? [], animals);
+    this.compareEmitters(previous);
+    if(rows)this.phaseSubjects297={base:sparse?base!:world,rows};
+  }
+
+  /** A meal phase updates steady emitters without replaying human events. */
+  adoptAnimalMeals(population: readonly Readonly<WildAnimal>[], animals: ActionParticleAnimals): void {
+    const previous = this.emitters;
+    this.emitters = previous.slice(0, this.humanEmitterCount);
+    this.appendAnimalEmitters(population, animals);
+    this.compareEmitters(previous);
+  }
+
+  private appendAnimalEmitters(population: readonly Readonly<WildAnimal>[], animals: ActionParticleAnimals): void {
+    for (const animal of population) {
       if (animal.state !== 'eating' && animal.state !== 'sleeping') continue;
       const choice = actionParticleForAnimal(animal);
       if (!choice) continue;
@@ -256,6 +272,9 @@ export class ActionParticleLayer {
       this.emitters.push({ action: actionParticleIndex(choice.action), choice, row: -1, seed: actorParticleSeed(animal.id), stroke: actorStrokeOffset(animal.id),
         pose: pose ? { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw } : { x: animal.x, y: 0, z: animal.z, yaw: 0 }, startTick: -1, endTick: 0 });
     }
+  }
+
+  private compareEmitters(previous: readonly Emitter[]): void {
     if (!this.dirty && previous.length === this.emitters.length) {
       for (let i = 0; i < previous.length; i++) {
         const a = previous[i]!, b = this.emitters[i]!;
@@ -264,7 +283,6 @@ export class ActionParticleLayer {
           || a.pose?.x !== b.pose?.x || a.pose?.y !== b.pose?.y || a.pose?.z !== b.pose?.z || a.pose?.yaw !== b.pose?.yaw) { this.dirty = true; break; }
       }
     } else this.dirty = true;
-    if(rows)this.phaseSubjects297={base:sparse?base!:world,rows};
   }
 
   /** Every frame: the clock, and records only when an actor pose or the

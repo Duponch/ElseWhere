@@ -1,7 +1,7 @@
 import {isDoubleBedKind} from '../sim/bed-kinds.ts';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {structureById} from '../sim/structure-navigation.ts';
-import type {World,Pawn,Job,MaterialPile,Resource,Structure} from '../sim/types';
+import type {World,Pawn,Job,MaterialPile,Resource,Structure,Cell} from '../sim/types';
 import {appearanceOf} from '../sim/pawn-appearance';
 import {appearanceShape} from '../render/pawn-appearance-shape';
 import {humanLimbVisualMask} from '../render/human-anatomy-presentation';
@@ -283,21 +283,22 @@ export function equalActorPhaseDependencies297(a:ActorPhaseDependencies297,b:Act
  * work contact (work pose, contact pose, reach, yaw), the animation pose, and
  * the carried pile (presented from the pile patch of the same packet). */
 const HUMAN_CONTACT_SLOT297=11,HUMAN_POSE_SLOT297=12,HUMAN_CARGO_SLOT297=17;
+const ANIMAL_MEAL_SLOT297=7;
+type AnimalMealDependency297=readonly [string,number,readonly [number,number]|null]|null;
+interface AnimalMealChange297 {id:number;target:Cell|null}
 /** Changes between two dependency captures that frontier patches can present:
- * `humans` lists the humans whose rows differ ONLY in their contact/animation
- * pose and/or carried pile, every other dependency (all other human slots,
- * animals, animal cargo, mechanical bodies, departures, carry pairs, map) being
- * exactly equal; `cargo` tells whether a carried pile changed. A pose change is
+ * `humans` lists contact, pose and carried-pile changes, `animalMeals` lists
+ * meal contacts, and `cargo` tells whether a carried pile changed. A pose change is
  * derived from the human's own record and its work target, so a pose patch
  * (complete record + Worker-computed contact) presents it; a cargo change is
  * presented with the pile patch of the same packet (the changed piles' current
  * records). `undefined` means some other dependency changed: the caller must
  * keep requesting a genuine Full. An empty list means no change. */
-export function patchableDependencyChanges297(a:ActorPhaseDependencies297,b:ActorPhaseDependencies297):{humans:number[];cargo:boolean}|undefined {
+export function patchableDependencyChanges297(a:ActorPhaseDependencies297,b:ActorPhaseDependencies297):{humans:number[];cargo:boolean;animalMeals?:AnimalMealChange297[]}|undefined {
  if(!a||!b||!ownedDependencies297.has(a)||!ownedDependencies297.has(b))return undefined;
  const x=a.data as Record<string,unknown>,y=b.data as Record<string,unknown>;
  const keys=Object.keys(x);if(keys.length!==Object.keys(y).length)return undefined;
- for(const key of keys)if(key!=='human'&&(!Object.hasOwn(y,key)||!equalOwnedDependencyValue297(x[key],y[key],true)))return undefined;
+ for(const key of keys)if(key!=='human'&&key!=='animalGroups'&&(!Object.hasOwn(y,key)||!equalOwnedDependencyValue297(x[key],y[key],true)))return undefined;
  const before=x.human,after=y.human;if(!Array.isArray(before)||!Array.isArray(after)||before.length!==after.length)return undefined;
  const humans:number[]=[];let cargo=false;
  for(let i=0;i<before.length;i++){
@@ -311,7 +312,27 @@ export function patchableDependencyChanges297(a:ActorPhaseDependencies297,b:Acto
   }
   if(changed)humans.push(p[0] as number);
  }
- return {humans,cargo};
+ const animalMeals:AnimalMealChange297[]=[];
+ if(x.animalGroups!==y.animalGroups){
+  // Both captures are owned. Only the contact slot may differ in a species row.
+  type Group=readonly [string,readonly (readonly unknown[])[]];
+  const old=x.animalGroups as readonly Group[],current=y.animalGroups as readonly Group[];
+  if(old.length!==current.length)return undefined;
+  for(let i=0;i<old.length;i++){
+   const prior=old[i]!,next=current[i]!;
+   if(prior===next)continue;
+   if(prior[0]!==next[0]||prior[1].length!==next[1].length)return undefined;
+   for(let j=0;j<prior[1].length;j++){
+    const p=prior[1][j]!,q=next[1][j]!;
+    if(p===q)continue;
+    if(p.length!==q.length)return undefined;
+    for(let slot=0;slot<p.length;slot++)if(slot!==ANIMAL_MEAL_SLOT297&&!equalOwnedDependencyValue297(p[slot],q[slot],true))return undefined;
+    const target=(q[ANIMAL_MEAL_SLOT297] as AnimalMealDependency297)?.[2];
+    animalMeals.push({id:q[0] as number,target:target?{x:target[0],z:target[1]}:null});
+   }
+  }
+ }
+ return animalMeals.length?{humans,cargo,animalMeals}:{humans,cargo};
 }
 /** Presentation equality of two material pile records: exact own-data
  * equality of every field except the rot clock (`rot`: progress, rate and

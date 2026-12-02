@@ -1,5 +1,31 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf9`
+
+Départ `d6ca49e5`. Yes est réimportée à zéro tick, sans planète. Les Forges utilisent le témoin public. Les mesures de cadence passent dans une seule session Chrome WebGPU en mode normal à 1 440 × 1 000, avec son et musique coupés. Les fenêtres de 10 s suivent 5 s d’échauffement et alternent A/B, B/A, A/B. Les écarts appariés sont donnés en B moins A.
+
+### Contacts alimentaires dans les phases
+
+La première trace des Forges compte 14 Fulls en 10 s à ×6. Le contact alimentaire en déclenche sept, la cadence calme six et l’observation des événements discrets un. L’application graphique prend 57,5 ms par Full dans cette fenêtre. Les ressources en prennent 7,4 ms quand leur calque est appelé, les colons 4,8 ms, les piles 3,3 ms et la faune 2,6 ms.
+
+La phase transporte le repas complet au changement de contact, avec la cellule résolue côté Worker ou une absence de cible explicite. Le lecteur vérifie l’identité et le rang sous l’ancrage, les valeurs et l’ordre des lignes. Le calque animal invalide la pose du rang concerné. Le calque des particules peut renouveler les émetteurs animaux sans rejouer les événements humains. Le prochain Full publie l’état complet comme auparavant. Les autres barrières causales conservent leur chemin.
+
+| Mesure | Yes ×1, A → B | Les Forges ×6, A → B |
+|---|---:|---:|
+| Fulls déclenchés par le repas, par fenêtre | 1 / 1 / 1 → 0 / 0 / 0 | 7 / 7 / 4 → 0 / 0 / 0 |
+| Applications complètes par fenêtre | 30 / 30 / 29 → 28 / 29 / 27 | 14 / 14 / 11 → 11 / 10 / 10 |
+| Temps cumulé d’application, ms par fenêtre | 310 / 366 / 339 → 298 / 343 / 340 | 722 / 729 / 737 → 662 / 555 / 589 |
+| Images/s | 226,7–272,1 → 236,4–251,4 | 92,3–109,0 → 108,9–127,4 |
+| Écart apparié, images/s | −35,6 à +17,8 | −0,1 à +27,6 |
+| P95 RAF, ms | 6,0–7,4 → 6,1–7,1 | 15,5–17,2 → 13,3–14,3 |
+| Écart apparié de p95, ms | −0,8 à +1,1 | −3,9 à −1,3 |
+| Front reçu, macro-ticks/s | 6,01–6,05 → 6,00–6,03 | 22,46–26,75 → 26,27–28,29 |
+| Écart apparié de front, macro-ticks/s | −0,05 à +0,01 | −0,49 à +4,95 |
+
+Aux Forges le temps cumulé d’application baisse dans les trois paires, de 60 à 173 ms sur 10 s. Le temps par Full varie de −8,2 à +8,5 ms selon la paire. La cadence calme émet neuf ou dix Fulls par fenêtre du candidat et l’observateur discret en impose encore un ou deux. Sur Yes le nombre de Fulls baisse et la dispersion du rendu recouvre les deux variantes. Les 18 prises à trois angles et à tick identique ont les mêmes pixels.
+
+Le rejeu du candidat retrouve strictement les 600 messages sur Yes et les 802 aux Forges, dans l’ordre et avec les mêmes empreintes. L’oracle indépendant vérifie neuf lignes de repas sur huit phases de Yes et deux lignes sur deux phases des Forges, de la source vivante jusqu’à la scène adoptée. Le passage A/B fixe les changements de vitesse aux mêmes valeurs Core et compare les sauvegardes octet pour octet après 135 macro-ticks sur Yes (Core 12 307 100) et 138 aux Forges (Core 4 730). Il retrouve aussi dans l’ordre les mêmes 105 et 592 événements audio. Le rejeu mixte historique changeait de vitesse selon le dernier Full, ce qui décale la frontière d’arrêt entre les variantes quand le transport change.
+
 ## Schéma 446 · `codex-perf8`
 
 Départ `886897fc`. Yes réimportée à zéro tick, sans planète. Les Forges chargent le même témoin public. Les mesures Chrome emploient une seule instance WebGPU, en mode normal à 1 440 × 1 000, avec son et musique coupés. Chaque comparaison conserve les objets GPU, leurs matériaux, leurs attributs et leur ordre relatif.

@@ -1,14 +1,14 @@
 import type {AudioCue} from './audio-cues';
 import {peekTerrainJournalCursor,type TerrainJournalCursor} from '../sim/terrain-mutation-journal';
 import {captureActorPhaseDependencies297,equalDependencyValue297,patchableDependencyChanges297,samePilePresentation297,humanWorkContact297,type ActorPhaseDependencies297} from './actor-phase-dependencies-297';
-import type {World,Pawn,MaterialPile} from '../sim/types';
+import type {World,Pawn,MaterialPile,Cell} from '../sim/types';
 import type {WildAnimal} from '../sim/wildlife-state';
 import type {Mechanoid} from '../sim/mechanoid-state';
 import type {PresentationSegment} from '../sim/travel-timing';
 import {changedMotionSlots,isSealedMotionHistory,ownedMotionPiece297,type PawnTrack} from './motion-tracks';
 import {effectiveCore297} from '../sim/core-phase-297';
 import {coreAnchor297,coreMapId297,validCoreAudioCues297} from './core-phase-data-297';
-import type {CoreActorProjection297,CorePhaseAnchor297,CorePhaseEnvelope297,CoreFullPhaseMetadata297,CoreProjectileEvents297,CoreProjectileTrace297,CoreMotionPatch297,CoreHumanPose297,CoreDoorPatch297,CorePilePatch297,CorePathKeep297} from './core-phase-projection-297';
+import type {CoreActorProjection297,CorePhaseAnchor297,CorePhaseEnvelope297,CoreFullPhaseMetadata297,CoreProjectileEvents297,CoreProjectileTrace297,CoreMotionPatch297,CoreHumanPose297,CoreDoorPatch297,CorePilePatch297,CorePathKeep297,CoreAnimalMeal297} from './core-phase-projection-297';
 import {structureById} from '../sim/structure-navigation';
 import {captureCoreActorFast297,captureCoreActorHeldPath297,frozenDataCopy297,sameCapturedActor297,withCapturedCoreActorPath297} from './core-frozen-copy-297';
 
@@ -92,6 +92,7 @@ export class CorePhasePublisher297 {
   * then adopts these dependencies as the new baseline; a Full clears both. */
  private readonly poseDirty297=new Set<number>();
  private pendingDependencies297:ActorPhaseDependencies297|undefined;
+ private readonly mealTargets297=new Map<number,Readonly<Cell>|null>();
  /** Frontier doors that opened or closed since the last publication. */
  private readonly doorDirty297=new Set<number>();
  /** Frontier pile records as the renderer holds them: copied when the Full is
@@ -107,7 +108,7 @@ export class CorePhasePublisher297 {
  /** For each sent row, the live path cell objects its path was copied from,
   * in the same order (see heldPathTail297). */
  private readonly sentPathCells297=new Map<number,unknown>();
- reset():void{this.pileBaseline297=undefined;this.pileDirty297=false;this.sentRows297.clear();this.sentPathCells297.clear();this.doorDirty297.clear();this.poseDirty297.clear();this.pendingDependencies297=undefined;this.state=undefined;this.dirtyActors.clear();this.retained.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.lastSentAt=-Infinity;this.sourceGeneration++;this.slots.clear();}
+ reset():void{this.pileBaseline297=undefined;this.pileDirty297=false;this.sentRows297.clear();this.sentPathCells297.clear();this.doorDirty297.clear();this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.state=undefined;this.dirtyActors.clear();this.retained.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.lastSentAt=-Infinity;this.sourceGeneration++;this.slots.clear();}
  get needsFull():boolean{return this.fullPending||this.quietFullPending||!this.state;}
  /** Quiet needs a new complete anchor at the logical tail. Only an explicitly
   * committed frontier anchor permits confirmed actors to cross a calm macro. */
@@ -141,11 +142,16 @@ export class CorePhasePublisher297 {
   }
   const dependencies=this.captureDependencies297(world,this.pendingDependencies297??before.dependencies);
   // Compared with the latest baseline, including patches not yet sent. Only
-  // contact/animation pose and carried-pile changes of existing humans can
-  // travel as frontier patches; anything else still requires a genuine Full.
+  // proven contact, pose and carried-pile changes of existing actors can travel
+  // as frontier patches. Other changes still require a genuine Full.
   const changes=patchableDependencyChanges297(this.pendingDependencies297??before.dependencies,dependencies);
   if(!changes||changes.cargo&&!this.pileBaseline297){this.requestFull();return;}
-  if(changes.humans.length){for(const id of changes.humans)this.poseDirty297.add(id);this.pendingDependencies297=dependencies;}
+  for(const meal of changes.animalMeals??[]){
+   if(this.slots.get(meal.id)?.kind!=='animal'){this.requestFull();return;}
+   this.mealTargets297.set(meal.id,meal.target);
+  }
+  if(changes.humans.length||changes.animalMeals)this.pendingDependencies297=dependencies;
+  for(const id of changes.humans)this.poseDirty297.add(id);
   if(changes.cargo)this.pileDirty297=true;
   for(const id of this.slots.keys())this.dirtyActors.add(id);
   this.macroActorProofPending297=false;this.sourceGeneration++;
@@ -238,7 +244,16 @@ export class CorePhasePublisher297 {
   if(before.actorMode297==='frontier')for(const id of [...this.doorDirty297].sort((a,b)=>a-b)){const s=structureById(world,id);if(s?.door)doors.push(frozenDataCopy297({id,door:s.door}) as CoreDoorPatch297);}
   const pilePreparation=before.actorMode297==='frontier'&&this.pileDirty297?this.preparePhasePiles297(world,this.pileBaseline297!):undefined;
   const piles=pilePreparation?.rows??[];
-  const motion=this.captureTracks(tracks),packet:CorePhaseEnvelope297=Object.freeze({type:before.actorMode297==='frontier'?'actor-frontier-297':'actor-phase-297',audioCues:frozenDataCopy297(audioCues),epoch:before.anchor.epoch,mapId:before.anchor.mapId,baseRevision:before.anchor.revision,phaseSeq:before.seq+1,nextId:world.nextId,fromCore:before.core,toCore:core,speed,actors:Object.freeze(rows),tracks:Object.freeze(motion.patches),projectiles:Object.freeze({upserted:Object.freeze([...this.fxUpserted.values()]),removed:Object.freeze([...this.fxRemoved])}),...poses.length?{poses297:Object.freeze(poses)}:{},...doors.length?{doors297:Object.freeze(doors)}:{},...piles.length?{piles297:Object.freeze(piles)}:{},...keeps.length?{paths297:Object.freeze(keeps)}:{}});
+  const meals:CoreAnimalMeal297[]=[];
+  if(frontier&&this.mealTargets297.size){
+   for(const [id,target] of this.mealTargets297){
+    const index=this.slots.get(id)!.index,animal=world.wildlife?.animals[index];
+    if(!animal||animal.id!==id)throw Error('Meal patch escaped its anchored slot');
+    meals.push(frozenDataCopy297({id,index,meal:animal.meal??null,target}));
+   }
+   meals.sort((a,b)=>a.id-b.id);
+  }
+  const motion=this.captureTracks(tracks),packet:CorePhaseEnvelope297=Object.freeze({type:before.actorMode297==='frontier'?'actor-frontier-297':'actor-phase-297',audioCues:frozenDataCopy297(audioCues),epoch:before.anchor.epoch,mapId:before.anchor.mapId,baseRevision:before.anchor.revision,phaseSeq:before.seq+1,nextId:world.nextId,fromCore:before.core,toCore:core,speed,actors:Object.freeze(rows),tracks:Object.freeze(motion.patches),projectiles:Object.freeze({upserted:Object.freeze([...this.fxUpserted.values()]),removed:Object.freeze([...this.fxRemoved])}),...poses.length?{poses297:Object.freeze(poses)}:{},...doors.length?{doors297:Object.freeze(doors)}:{},...piles.length?{piles297:Object.freeze(piles)}:{},...keeps.length?{paths297:Object.freeze(keeps)}:{},...meals.length?{meals297:Object.freeze(meals)}:{}});
   return{packet,before,generation,held,trackSource:tracks,pilePreparation,next:{anchor:before.anchor,core,seq:packet.phaseSeq,nextId:world.nextId,tracks:motion.next,...before.actorMode297?{actorMode297:before.actorMode297,dependencies:this.pendingDependencies297??before.dependencies,terrainCursor:before.terrainCursor}:{}}};
  }
  commitPhase(prepared:ReturnType<CorePhasePublisher297['preparePhase']>,sentAt:number):void {
@@ -249,7 +264,7 @@ export class CorePhasePublisher297 {
   // A pose patch replaces the renderer's whole record: without a row of the
   // same packet, nothing here matches the path it now holds.
   for(const pose of prepared.packet.poses297??[])if(!prepared.held.has(pose.id)){this.sentRows297.delete(pose.id);this.sentPathCells297.delete(pose.id);}
-  this.poseDirty297.clear();this.pendingDependencies297=undefined;this.doorDirty297.clear();
+  this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.doorDirty297.clear();
   const piles=prepared.packet.piles297;
   if(piles)applyPileUpdates297(this.pileBaseline297!,piles);
   prepared.pilePreparation?.commit?.();
@@ -320,7 +335,7 @@ export class CorePhasePublisher297 {
   this.retained.clear();for(const[id,t]of prepared.retained)this.retained.set(id,t);
   this.slots.clear();for(const kind of ['human','animal','mechanical'] as const)prepared.anchor.layout[kind].forEach((id,index)=>this.slots.set(id,{kind,index}));
   this.dirtyActors.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.sourceGeneration++;
-  this.poseDirty297.clear();this.pendingDependencies297=undefined;this.doorDirty297.clear();this.sentRows297.clear();this.sentPathCells297.clear();
+  this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.doorDirty297.clear();this.sentRows297.clear();this.sentPathCells297.clear();
   this.pileBaseline297=prepared.piles;
   if(this.pileBaseline297&&prepared.pilePreparation?.updates)applyPileUpdates297(this.pileBaseline297,prepared.pilePreparation.updates);
   prepared.pilePreparation?.commit?.();this.pileDirty297=false;

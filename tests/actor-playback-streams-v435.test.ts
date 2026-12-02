@@ -12,6 +12,8 @@ import {WorldCoordinateGroup} from '../src/render/WorldCoordinateGroup';
 import {CARGO_HANDOFF_TICKS} from '../src/render/cargo-handoff';
 import {itemCargoKind} from '../src/render/item-presentation';
 import {SCHEMA_VERSION,TICKS_PER_SECOND} from '../src/sim/types';
+import type {CoreActorScene297} from '../src/bridge/core-phase-projection-297';
+import type {WildAnimal} from '../src/sim/wildlife-state';
 
 const edge=(start=100,end=104):PresentationSegment=>({from:{x:10,z:10},to:{x:11,z:10},start,end});
 function fixture():World{
@@ -106,6 +108,29 @@ test('a living carried animal follows changed carrier streams on the same closed
   p.timeline.tracks.set(carrier.id,[{from:{x:11,z:10},to:{x:12,z:10},start:104,end:108}]);p.step(104.5);wildlife.update(world,p.timeline,false,p.layer);expectHumanEdge(p,11,12,104,108);
   for(const name of ['aFrom','aTo','aTravel'])expect(row(g,name)).toEqual(row(p.geometry,name));expect(JSON.stringify(world)).toBe(before);
  }finally{wildlife.dispose();p.layer.dispose();}
+});
+
+test('a meal-only phase redirects the resident animal while the Full keeps the old resource',()=>{
+ const world=fixture(),plant={id:world.nextId++,kind:'berries' as const,x:9,z:8,amount:10,growth:1,growthTick:world.tick};
+ const animal:WildAnimal={id:world.nextId++,species:'hare',sex:'female',ageTicks:100000,x:8,z:8,food:.2,rest:1,
+  state:'eating',path:[],nextDecision:200,meal:{kind:'plant',id:plant.id,quantity:1,progress:0}};
+ world.resources=[plant];world.wildlife={profile:'temperate-hares-v1',rng:43,animals:[animal],eatenPlants:0,eatenNutrition:0,eatenItems:0};
+ const wildlife=new WildlifeLayer(undefined,undefined,undefined,true),timeline=new MotionTimeline();ownActorPlaybackWorld435(world,true);
+ timeline.adopt(world.tick,1,[],0,true,true);
+ try{
+  wildlife.update(world,timeline,true);
+  const body=namedMesh(wildlife.mesh,'Wild hare — GPU rig').geometry.getAttribute('aTo');
+  expect(body.getW(0)).toBeCloseTo(Math.PI/2);
+  const scene:CoreActorScene297={core:world.tick*10+10,humans:world.pawns,animals:[animal],mechanical:[],
+   byId:{[animal.id]:{kind:'animal',index:0,actor:animal,mealTarget297:{x:8,z:9}}}};
+  wildlife.adoptPhase297(world,[0],scene);
+  timeline.tick=scene.core/10;
+  wildlife.update(world,timeline,false,undefined,scene,1/60,1);
+  timeline.tick+=3;
+  wildlife.update(world,timeline,false,undefined,scene,1/60,1);
+  expect(body.getW(0)).toBeCloseTo(0);
+  expect(world.resources[0]).toBe(plant);expect(plant.x).toBe(9);expect(plant.z).toBe(8);
+ }finally{wildlife.dispose();}
 });
 
 test('cargo release completes on the confirmed clock while its living carrier retains the same World',()=>{

@@ -12,9 +12,11 @@ import{deserializeCampaign,validateWorld,serializeCampaign}from'../src/sim/seria
 import{physicalVisibleCoreMap297,coreMapId297}from'../src/bridge/core-phase-data-297';
 import{TerrainJournalSnapshotEncoder}from'../src/bridge/terrain-journal-encoder';
 import{peekTerrainJournalCursor,markTerrainCellChanged,invalidateTerrainJournal,TERRAIN_JOURNAL_CAPACITY}from'../src/sim/terrain-mutation-journal';
+import{adultAgeTicks}from'../src/sim/animal-life';
+import type{World}from'../src/sim/types';
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
-function setup(doorAtCore?:number,frontier=true,enroll=true){
- const root=deserializeCampaign(prepared({doorAtCore}).raw);assert.ok('tiles' in root,'Prepared fixture must own its local map');const local=()=>physicalVisibleCoreMap297(root)!,p=new CorePhasePublisher297(),motion=new MotionRecorder(),owner=new CorePhaseFrameOwner297();motion.capture(local());
+function setup(doorAtCore?:number,frontier=true,enroll=true,seed?:(world:World)=>void){
+ const root=deserializeCampaign(prepared({doorAtCore}).raw);assert.ok('tiles' in root,'Prepared fixture must own its local map');const local=()=>physicalVisibleCoreMap297(root)!,p=new CorePhasePublisher297(),motion=new MotionRecorder(),owner=new CorePhaseFrameOwner297();seed?.(local());motion.capture(local());
  const encoder=new TerrainJournalSnapshotEncoder();if(enroll)encoder.encode(local(),0,6,true);
  const seeded=p.prepareFull(local(),1,1,motion.snapshot(),coreMapId297(local()),frontier?'frontier':undefined);p.commitFull(seeded,1000);
  const full=owner.adoptFull(structuredClone(local()),1,1,structuredClone(motion.snapshot()),seeded.metadata,6);
@@ -24,6 +26,38 @@ function setup(doorAtCore?:number,frontier=true,enroll=true){
  const realFull=(revision=2)=>{const packet=encoder.encode(local(),0,6);assert.ok(packet);return p.prepareFull(local(),1,revision,motion.snapshot(),coreMapId297(local()),frontier?'frontier':undefined);};
  return{root,local,p,motion,owner,seeded,fullWorld:full.world,step,encoder,realFull};
 }
+test('a meal frontier keeps the current target, including relocation, disappearance and clearing, under the same Full',()=>{
+ const h=setup(undefined,true,true,world=>{
+  world.wildlife={profile:'temperate-hares-v1',rng:1,eatenItems:0,eatenPlants:0,eatenNutrition:0,animals:[
+   {id:world.nextId++,species:'hare',sex:'female',ageTicks:adultAgeTicks('hare'),x:8,z:8,food:.5,rest:.8,state:'idle',path:[],nextDecision:100},
+  ]};
+  world.resources.push({id:world.nextId++,kind:'berries',x:9,z:8,amount:10,growth:1,growthTick:world.tick});
+ });
+ const world=h.local(),animal=world.wildlife!.animals[0]!,plant=world.resources[0]!;
+ const advance=()=>{for(let i=0;i<10;i++)h.step(false);};
+ const publish=()=>{
+  h.p.observeMacroActors297(world);assert.equal(h.p.canPublishActors297,true);
+  const tx=h.p.preparePhase(world,h.motion.snapshot(),6);
+  const row=tx.packet.meals297?.[0];assert.ok(row);assert.equal(row.id,animal.id);assert.equal(row.index,0);
+  assert.throws(()=>h.owner.prepare({...tx.packet,meals297:[{...row,index:1}]}),/meal patch/);
+  const adopted=h.owner.commit(h.owner.prepare(tx.packet));h.p.commitPhase(tx,1100+tx.packet.toCore);
+  assert.equal(adopted.world,h.fullWorld);
+  assert.equal(adopted.world.wildlife!.animals[0]!.meal,undefined);
+  const actor=adopted.actorScene.byId[animal.id];assert.ok(actor?.kind==='animal');
+  assert.equal(actor.actor,adopted.actorScene.animals[0]);
+  assert.deepEqual(actor.actor.meal,animal.meal);
+  assert.deepEqual(actor.mealTarget297,row.target);
+  return row.target;
+ };
+ advance();animal.state='eating';animal.meal={kind:'plant',id:plant.id,quantity:1,progress:0};
+ assert.deepEqual(publish(),{x:9,z:8});
+ advance();plant.x=8;plant.z=9;animal.state='eating';animal.meal={kind:'plant',id:plant.id,quantity:1,progress:0};
+ assert.deepEqual(publish(),{x:8,z:9});
+ advance();world.resources.length=0;animal.meal={kind:'plant',id:plant.id,quantity:1,progress:0};
+ assert.equal(publish(),null);
+ advance();delete animal.meal;animal.state='idle';
+ assert.equal(publish(),null);
+});
 test('a real macro needs an explicit post-suffix membership/dependency proof before any frontier can be prepared',()=>{
  const h=setup();for(let i=0;i<10;i++)h.step(false);assert.equal(effectiveCore297(h.root),10);assert.equal(h.p.canPublishActors297,false);assert.throws(()=>h.p.preparePhase(h.local(),h.motion.snapshot(),6),'Unproved postmacro capture cannot leak actors');
  const second=h.local().pawns[1]!,before=second.planCooldown;second.planCooldown=before===7?8:7;assert.deepEqual(validateWorld(h.root),[],'Controlled publisher-input mutation remains a genuine valid297 World');

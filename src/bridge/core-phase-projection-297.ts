@@ -26,7 +26,7 @@ export type CoreActorProjection297=
 export type CoreActorMode297='same-civil'|'frontier';
 export type CoreActorSceneRecord297=
  |{readonly kind:'human';readonly index:number;readonly actor:Readonly<Pawn>}
- |{readonly kind:'animal';readonly index:number;readonly actor:Readonly<WildAnimal>}
+ |{readonly kind:'animal';readonly index:number;readonly actor:Readonly<WildAnimal>;readonly mealTarget297?:Readonly<Cell>|null}
  |{readonly kind:'mechanical';readonly index:number;readonly actor:Readonly<Mechanoid>};
 export interface CoreActorScene297 {
  readonly core:number;
@@ -80,6 +80,14 @@ export interface CorePilePatch297 {
  readonly id:number;
  readonly pile:Readonly<World['piles'][number]>|null;
 }
+/** Frontier meal contact for an anchored animal. A null target explicitly
+ * records that the live World has no positioned target. */
+export interface CoreAnimalMeal297 {
+ readonly id:number;
+ readonly index:number;
+ readonly meal:Readonly<NonNullable<WildAnimal['meal']>>|null;
+ readonly target:Readonly<Cell>|null;
+}
 export interface CorePhaseEnvelopeFields297 {
  readonly audioCues:readonly AudioCue[];
  readonly epoch:number;
@@ -101,6 +109,8 @@ export interface CorePhaseEnvelopeFields297 {
  readonly piles297?:readonly CorePilePatch297[];
  /** Frontier only, present only when non-empty; ascending ids. */
  readonly paths297?:readonly CorePathKeep297[];
+ /** Frontier only, present only when non-empty; ascending ids. */
+ readonly meals297?:readonly CoreAnimalMeal297[];
 }
 /** Frontier path patch. The row of this actor in the same packet carries an
  * empty `path`: its real path is the last `keep` cells of the path the renderer
@@ -151,6 +161,8 @@ export interface CorePhaseTypedProjection297 {
  readonly doors297?:readonly CoreDoorPatch297[];
  /** Pile patches of this phase. */
  readonly piles297?:readonly CorePilePatch297[];
+ /** Meal patches of this phase (already applied to actorScene.animals). */
+ readonly meals297?:readonly CoreAnimalMeal297[];
 }
 /** Header transport only. Never stored in the saved World. */
 export interface CoreFullPhaseMetadata297 {

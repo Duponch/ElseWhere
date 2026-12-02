@@ -715,7 +715,11 @@ class SpeciesRig {
       const traveling=!!edge&&(active||a.state==='moving'&&(actorScene?actorScene.core/10:world.tick)<edge.end);
       const f=traveling?edge.from:a,t=traveling?edge.to:a;
       let yaw=edge?Math.atan2(edge.to.x-edge.from.x,edge.to.z-edge.from.z):arrivalRotationYaw256(a)??0;
-      if(!traveling&&a.meal){const m=a.meal,target=m.kind==='plant'?world.resources.find(r=>r.id===m.id):world.piles.find(p=>p.id===m.id)?.owner;if(target&&'x' in target&&(target.x!==a.x||target.z!==a.z))yaw=Math.atan2(target.x-a.x,target.z-a.z);}
+      if(!traveling&&a.meal){
+        const record=actorScene?.byId[a.id],mealTarget=record?.kind==='animal'?record.mealTarget297:undefined;
+        const m=a.meal,target=mealTarget!==undefined?mealTarget:m.kind==='plant'?world.resources.find(r=>r.id===m.id):world.piles.find(p=>p.id===m.id)?.owner;
+        if(target&&'x' in target&&(target.x!==a.x||target.z!==a.z))yaw=Math.atan2(target.x-a.x,target.z-a.z);
+      }
       if(!traveling&&(a.strike||a.threat||a.predation||a.manhunter?.targetId)){const targetId=a.strike?.targetId??a.threat?.targetId??a.predation?.targetId??a.manhunter?.door?.targetId??a.manhunter?.targetId;
         const target=a.strike?.structure??(actorScene&&targetId!==undefined?actorScene.byId[targetId]?.actor:undefined)??world.pawns.find(p=>p.id===targetId)??world.wildlife?.animals.find(p=>p.id===targetId)??world.structures.find(s=>s.id===a.manhunter?.door?.targetId);
         if(target&&(target.x!==a.x||target.z!==a.z))yaw=Math.atan2(target.x-a.x,target.z-a.z);}

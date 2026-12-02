@@ -578,6 +578,7 @@ export class SceneRenderCore {
   private appliedCore297=-Infinity;
   /** The authentic Full and confirmed physical records have distinct data frontiers. */
   private actorScene297:CoreActorScene297|undefined;
+  private animalMealsPatched297=false;
   private readonly strikeRosters = new ConfirmedStrikeRosters();
   /** Only the private native-lane receipt can enter this confirmed channel. */
   setCorePhase297(nativeInput:object):void {
@@ -611,7 +612,12 @@ export class SceneRenderCore {
     this.pendingCore297.splice(0,this.pendingCore297.length,...retained);
     if(!applicable.length)return;
     const last=applicable.at(-1)!,human=new Set<number>(),animal=new Set<number>(),mechanical=new Set<number>(),changedIds=new Set<number>();
-    for(const p of applicable)for(const row of p.actors){changedIds.add(row.id);(row.kind==='human'?human:row.kind==='animal'?animal:mechanical).add(row.index);}
+    let mealChanged=false;
+    for(const p of applicable){
+      for(const row of p.actors){changedIds.add(row.id);(row.kind==='human'?human:row.kind==='animal'?animal:mechanical).add(row.index);}
+      for(const row of p.meals297??[]){changedIds.add(row.id);animal.add(row.index);mealChanged=true;}
+    }
+    if(mealChanged)this.animalMealsPatched297=true;
     const world=this.world;if(!world||last.world!==world)throw Error('Actor frontier lost its presented authentic Full');
     const actors=last.actorScene;let posed=false,doored=false,piled=false;
     const poseChanges=new Map<number,CoreHumanPose297>(),doorChanges=new Map<number,CoreDoorPatch297['door']>(),pileChanges=new Map<number,CorePilePatch297['pile']>();
@@ -649,10 +655,14 @@ export class SceneRenderCore {
       const directory=this.applicationContext?.piles.viewDirectory297(view)??readResidentCollectionDirectory379(world,'piles');
       this.pawns.updatePhase297(world,view,poses,human,poseChanges,pileChanges,directory?.source,jobs?.byId);
       this.actionParticles.update(view,this.pawns.feedbackSource,this.wildlife,{jobs:jobs?.byId,pileSource:directory?.source,base:world,humans:human,piles:pileChanges,
-        pawnSource:jobs?id=>{const found=actors.byId[id];return found?.kind==='human'?found.actor:undefined;}:undefined});
+        pawnSource:jobs?id=>{const found=actors.byId[id];return found?.kind==='human'?found.actor:undefined;}:undefined,
+        animals:this.animalMealsPatched297?actors.animals:undefined});
       this.actionFeedback.updatePhase297(world,view,this.selectedPawns,this.pawns.feedbackSource!,!!this.confirmedIntents,human,pileChanges,jobs?.byId,this.applicationContext?.piles.viewDirectory297(view));
     },this.applicationContext?.readSupports);
-    else this.pawns.adoptPhase297(world,[...human],actors,changedIds);
+    else {
+      this.pawns.adoptPhase297(world,[...human],actors,changedIds);
+      if(mealChanged)this.actionParticles.adoptAnimalMeals(actors.animals,this.wildlife);
+    }
     this.wildlife.adoptPhase297(world,[...animal],actors,changedIds);this.mechanoids.adoptPhase297(world,[...mechanical],actors);
     this.actorScene297=actors;this.appliedCore297=last.core;this.confirmedPathDirty=true;
   }
@@ -1136,7 +1146,7 @@ export class SceneRenderCore {
   }
   private applyAdmittedWorld(world:World,resetPresentation=false,treePlan?:FixedTreeCohortPlan):void{
     const phase=this.coreFullInputs297.get(world),retainOpaque=canRetainOpaqueWorld435(this.world,world,this.appliedCoreAnchor297,phase?.anchor,!!this.applicationContext&&!!this.world&&this.immutableWorlds.has(this.world)&&this.immutableWorlds.has(world),resetPresentation);
-    this.appliedCoreAnchor297=phase?.anchor;this.appliedCore297=phase?.core??-Infinity;this.actorScene297=phase?.actorScene;
+    this.appliedCoreAnchor297=phase?.anchor;this.appliedCore297=phase?.core??-Infinity;this.actorScene297=phase?.actorScene;this.animalMealsPatched297=false;
     const calm=this.calmFullFrame297;if(calm&&phase?.anchor.epoch===calm.anchor.epoch&&phase.anchor.mapId===calm.anchor.mapId&&phase.anchor.revision>=calm.anchor.revision)this.calmFullFrame297=undefined;
     this.ownedOpaqueRevisions435?.setEnabled(!!this.applicationContext&&this.immutableWorlds.has(world));this.ownedOpaqueRevisions435?.adoptWorldContinuity435(retainOpaque);
     if(!this.immutableWorlds.has(world))this.applicationContext?.clear();

@@ -10,7 +10,7 @@ import {isOwnedResidentActorListInternal} from './resident-actors-section';
 import {hasOwnedResidentMotionCoreLimits297} from './resident-motion';
 import {isCapturedCoreData297} from './native-message-capture';
 import {coreAnchor297,coreInteger297,coreOwnRecord297,copyCoreData297,readCorePhaseData297,validCoreTrace297} from './core-phase-data-297';
-import {CORE_HUMAN_OPTIONAL297,CORE_ANIMAL_OPTIONAL297,CORE_MECH_OPTIONAL297,type CoreActorMode297,type CoreActorScene297,type CoreHumanPose297,type CoreActorSceneRecord297,type CorePhaseAnchor297,type CoreFullPhaseMetadata297,type CorePhaseTypedProjection297,type CoreActorProjection297,type CoreProjectileTrace297,type CorePathKeep297} from './core-phase-projection-297';
+import {CORE_HUMAN_OPTIONAL297,CORE_ANIMAL_OPTIONAL297,CORE_MECH_OPTIONAL297,type CoreActorMode297,type CoreActorScene297,type CoreHumanPose297,type CoreAnimalMeal297,type CoreActorSceneRecord297,type CorePhaseAnchor297,type CoreFullPhaseMetadata297,type CorePhaseTypedProjection297,type CoreActorProjection297,type CoreProjectileTrace297,type CorePathKeep297} from './core-phase-projection-297';
 
 type State={anchor:CorePhaseAnchor297;world:World;actorScene:CoreActorScene297;actorMode:CoreActorMode297;core:number;nextId:number;seq:number;tracks:PawnTrack[];trackSlots?:ReadonlyMap<number,number>;trace:Map<number,CoreProjectileTrace297>};
 export interface PreparedCoreFull297 {readonly previous:object|undefined;readonly projection:CorePhaseTypedProjection297;readonly owner:object}
@@ -90,7 +90,7 @@ export class CorePhaseFrameOwner297 {
   const input=readCorePhaseData297(raw,before.anchor,before.core,before.seq+1,before.nextId,new Set(before.trace.keys()),before.actorMode);
   const ownedInput=isCapturedCoreData297(input);
   const rows=this.expandPaths297(before.actorScene,input.actors,input.paths297);
-  const actorScene=this.patchActors(before.actorScene,rows,input.toCore,input.poses297);
+  const actorScene=this.patchActors(before.actorScene,rows,input.toCore,input.poses297,input.meals297);
   let trackSlots=ownedInput?before.trackSlots:undefined;
   const direct=trackSlots?(input.tracks.length?copyOwnedTrackRows297(before.tracks):before.tracks):undefined;
   if(!direct)trackSlots=undefined;
@@ -122,7 +122,7 @@ export class CorePhaseFrameOwner297 {
   // removed means physical SIM cleanup, never erasure of playable history.
   for(const[id,value]of trace)if(value.endCore<input.toCore-640)trace.delete(id);
   const next:State={anchor:before.anchor,world:before.world,actorScene,actorMode:before.actorMode,core:input.toCore,nextId:input.nextId,seq:input.phaseSeq,tracks,trackSlots,trace};
-  const projection:CorePhaseTypedProjection297=Object.freeze({kind:'phase',audioCues:input.audioCues,anchor:before.anchor,phaseSeq:input.phaseSeq,nextId:input.nextId,fromCore:input.fromCore,core:input.toCore,speed:input.speed,world:before.world,actorScene,actors:rows,tracks,projectiles:input.projectiles,...input.poses297?{poses297:input.poses297}:{},...input.doors297?{doors297:input.doors297}:{},...input.piles297?{piles297:input.piles297}:{}});
+  const projection:CorePhaseTypedProjection297=Object.freeze({kind:'phase',audioCues:input.audioCues,anchor:before.anchor,phaseSeq:input.phaseSeq,nextId:input.nextId,fromCore:input.fromCore,core:input.toCore,speed:input.speed,world:before.world,actorScene,actors:rows,tracks,projectiles:input.projectiles,...input.poses297?{poses297:input.poses297}:{},...input.doors297?{doors297:input.doors297}:{},...input.piles297?{piles297:input.piles297}:{},...input.meals297?{meals297:input.meals297}:{}});
   const result=Object.freeze({previous:before,projection,owner:this.identity});this.prepared.set(result,next);return result;
  }
  commit(prepared:PreparedCorePhase297):CorePhaseTypedProjection297 {
@@ -164,8 +164,8 @@ export class CorePhaseFrameOwner297 {
   * once and replace only changed entries; unchanged actor wrappers remain
   * owned by both scenes. Pose records supersede physical rows in this packet,
   * exactly as the former second scene-building pass did. */
- private patchActors(base:CoreActorScene297,changes:readonly CoreActorProjection297[],core:number,poses:readonly CoreHumanPose297[]|undefined):CoreActorScene297 {
-  if(changes.length===0&&!poses?.length)return Object.freeze({...base,core});
+ private patchActors(base:CoreActorScene297,changes:readonly CoreActorProjection297[],core:number,poses:readonly CoreHumanPose297[]|undefined,meals:readonly CoreAnimalMeal297[]|undefined):CoreActorScene297 {
+  if(changes.length===0&&!poses?.length&&!meals?.length)return Object.freeze({...base,core});
   let humans:Readonly<Pawn>[]|undefined,animals:Readonly<WildAnimal>[]|undefined,mechanical:Readonly<Mechanoid>[]|undefined;
   const byId:Record<number,CoreActorSceneRecord297>={...base.byId};
   for(const row of changes){const source=row.kind==='human'?(humans??base.humans)[row.index]:row.kind==='animal'?(animals??base.animals)[row.index]:(mechanical??base.mechanical)[row.index];
@@ -176,12 +176,23 @@ export class CorePhaseFrameOwner297 {
    for(const key of optionals)if(!Object.hasOwn(row.fields,key)&&Object.hasOwn(clone,key))delete clone[key];
    Object.freeze(clone);
    if(row.kind==='human'){const actor=clone as unknown as Readonly<Pawn>;(humans??=base.humans.slice())[row.index]=actor;byId[row.id]=Object.freeze({kind:row.kind,index:row.index,actor});}
-   else if(row.kind==='animal'){const actor=clone as unknown as Readonly<WildAnimal>;(animals??=base.animals.slice())[row.index]=actor;byId[row.id]=Object.freeze({kind:row.kind,index:row.index,actor});}
+   else if(row.kind==='animal'){
+    const actor=clone as unknown as Readonly<WildAnimal>,prior=base.byId[row.id];
+    (animals??=base.animals.slice())[row.index]=actor;
+    byId[row.id]=Object.freeze({kind:row.kind,index:row.index,actor,...prior?.kind==='animal'&&prior.mealTarget297!==undefined?{mealTarget297:prior.mealTarget297}:{}});
+   }
    else {const actor=clone as unknown as Readonly<Mechanoid>;(mechanical??=base.mechanical.slice())[row.index]=actor;byId[row.id]=Object.freeze({kind:row.kind,index:row.index,actor});}
   }
   for(const row of poses??[]){
    const source=(humans??base.humans)[row.index];if(!source||source.id!==row.id||row.actor.id!==row.id)throw Error('Pose patch escaped its anchored slot');
    (humans??=base.humans.slice())[row.index]=row.actor;byId[row.id]=Object.freeze({kind:'human',index:row.index,actor:row.actor});
+  }
+  for(const row of meals??[]){
+   const source=(animals??base.animals)[row.index];if(!source||source.id!==row.id)throw Error('Meal patch escaped its anchored slot');
+   const actor={...source,meal:row.meal??undefined};
+   if(!row.meal)delete actor.meal;
+   (animals??=base.animals.slice())[row.index]=Object.freeze(actor);
+   byId[row.id]=Object.freeze({kind:'animal',index:row.index,actor,mealTarget297:row.target});
   }
   return Object.freeze({core,humans:Object.freeze(humans??base.humans),animals:Object.freeze(animals??base.animals),mechanical:Object.freeze(mechanical??base.mechanical),byId:Object.freeze(byId)});
  }
