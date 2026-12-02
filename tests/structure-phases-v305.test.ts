@@ -13,9 +13,10 @@ import type {Structure,World} from '../src/sim/types';
 afterEach(()=>vi.restoreAllMocks());
 
 function literal(world:World):string {
-  return JSON.stringify(world.structures.map(s=>[s.id,s.x,s.z,s.medical,s.prisoner,s.emp,s.fuel? s.fuel.ticks>0:undefined,s.door?.changedAt,s.door?.open,s.power?.on,s.power?.parentId,s.power?.switchOn,
+  return JSON.stringify(world.structures.map(s=>[s.id,s.x,s.z,s.paint438,s.medical,s.prisoner,s.emp,s.fuel? s.fuel.ticks>0:undefined,s.door?.changedAt,s.door?.open,s.power?.on,s.power?.parentId,s.power?.switchOn,
     s.turret?[s.turret.ammoQ,s.turret.autoReload,s.turret.holdFire,s.turret.targetKey,!!s.turret.warmup,
-      s.turret.burst?.targetKey,!!s.turret.burst,s.turret.cooldownCore>0,s.turret.wick]:undefined]));
+      s.turret.burst?.targetKey,!!s.turret.burst,s.turret.cooldownCore>0,s.turret.wick]:undefined,
+    ...(s.lightColor?[s.lightColor.red,s.lightColor.green,s.lightColor.blue]:[])]));
 }
 function harness(){
   const world=deconstructionCamp();fixtureBuilding(world,'wall',4,4);fixtureBuilding(world,'bed',7,4);fixtureBuilding(world,'campfire',10,4);
