@@ -107,7 +107,7 @@ test('accepted trial waits for the same edge, consumes no trial draw and transfe
  h.toxicBuildup!.vomitRequestedAt=core;processToxicVomit256(h,tick+3,p.id,{...context,awake:false});expect(h.toxicBuildup!.vomitRequestedAt).toBeUndefined();expect(h.toxicBuildup!.vomit).toBeUndefined();
 });
 
-test('human and literal historical animal chronic cases use their carried model and same unique core; only human Dementia has milli-XP remainder',()=>{
+test('human and native animal chronic cases share the clinical core; legacy anatomy remains blocked and only human Dementia carries milli-XP',()=>{
  const {w,p}=scene();p.health=createMedicalRecord(w.tick);const r=animalClinicalRandom256(()=>.5);
  expect(tryApplyAnimalAgeCondition256(p.health,'Dementia',r).status).toBe('applied');expect(tryApplyAnimalAgeCondition256(p.health,'Carcinoma',r).status).toBe('applied');
  const model=medicalModel(p.health),brain=clinicalConditionPartFacts256(model).find(row=>row.defId==='Brain')!;
@@ -117,7 +117,13 @@ test('human and literal historical animal chronic cases use their carried model 
  advanceMedical(p.health,1,{phase:p.id%60,posture:'standing',starving:false},()=>.999,frontier);frontier.commit();
  expect(p.skills.melee.xp).toBeLessThan(startingXp);expect(p.health.animalAgeConditions!.cases[0]!.skillDecayRemainders!.melee).toBeGreaterThanOrEqual(0);expect(p.health.animalAgeConditions!.cases[0]!.skillDecayRemainders!.melee).toBeLessThan(1);
  const legacy={id:w.nextId++,species:'hare' as const,ageTicks:6000,sex:'male' as const,x:15,z:15,food:.2,rest:1,state:'idle' as const,path:[],nextDecision:w.tick};
- const h=createAnimalMedicalRecord256(w,legacy);expect(h.animalGrowth).toBeUndefined();expect(tryApplyAnimalAgeCondition256(h,'Dementia',r).status).toBe('applied');expect(h.animalAgeConditions!.cases[0]!.part).toBe('brain');expect(h.animalAgeConditions!.cases[0]!.skillDecayRemainders).toBeUndefined();expect(legacy).not.toHaveProperty('growthTracker');
+ const h=createAnimalMedicalRecord256(w,legacy);expect(h.animalGrowth).toBeUndefined();expect(tryApplyAnimalAgeCondition256(h,'Dementia',r)).toEqual({status:'blocked',reason:'legacy-anatomy'});expect(h.animalAgeConditions).toBeUndefined();expect(legacy).not.toHaveProperty('growthTracker');
+ const native=constructInitialWildAnimal256({fact:INITIAL_ANIMAL_FACTS_256.Cobra,id:w.nextId++,cell:{x:16,z:15},tick:w.tick,random:new WorldGenerationRandom(19),unspawnedAnimals:[]});
+ expect(native.status).toBe('ready');if(native.status!=='ready')throw Error('Missing native clinical owner');
+ const record=native.animal.health??createAnimalMedicalRecord256(w,native.animal);
+ expect(tryApplyAnimalAgeCondition256(record,'Dementia',r).status).toBe('applied');
+ expect(record.animalAgeConditions!.cases[0]!.part).toBe(clinicalConditionPartFacts256(medicalModel(record)).find(row=>row.defId==='Brain')!.part);
+ expect(record.animalAgeConditions!.cases[0]!.skillDecayRemainders).toBeUndefined();
 });
 
 test('strict255, accessor and nonspatial pending/episode guards preserve absence and do not run a getter',()=>{
