@@ -1,5 +1,59 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf15`
+
+Départ `b4ede5d8`. Yes est réimporté à zéro tic et sans planète. Les Forges gardent le témoin public de 80 colons. Les données de cette session sont sous `tmp/perf-20261202/perf15/`.
+
+### Révision commune aux sections résidentes
+
+Les publications calmes à ×6 peuvent porter une phase d’état. Son en-tête désigne la révision confirmée précédente, la révision suivante et leurs tics Core. L’allocateur est la première famille portée sous forme de delta propre à la phase. Une phase sans allocation reprend le compteur confirmé. Les ressources, les tâches et les données des acteurs empruntent leurs lecteurs existants dans la même transaction. Une tâche qui introduit un identifiant ne devient lisible qu’après validation de l’allocateur, du reste du monde et de l’ancrage physique.
+
+Le rejeu compare l’empreinte de chaque `World` admis, les messages reconstruits, l’ordre des événements audio et les octets de la sauvegarde. Sur Yes, après 134 macro-tics, les 45 mondes confirmés, 554 messages et 105 événements audio sont identiques. Aux Forges, après 135 macro-tics, les 39 mondes, 743 messages et 577 événements audio sont identiques. Cinq phases portent une écriture de l’allocateur dans chacun des deux rejeux. Un test rejette une tâche dont le nouvel identifiant n’est pas couvert, une section décalée et un refus tardif, puis vérifie la même révision réémise et ses pistes de mouvement. Données `strict-*-compare.json`.
+
+Cette tranche conserve la cadence et le réancrage actuels. Les besoins et les travaux empruntent encore les lignes d’acteurs et de tâches. Les variantes de tâche à champs imbriqués ainsi que les personnages du monde restent en données littérales. Pour espacer l’application graphique complète, il faut encore faire lire ces sections dans la phase sans relancer tous les consommateurs de l’ancrage physique. Le front de mouvement conserve aussi ses propres contraintes de disposition des acteurs et de monotonicité.
+
+| Chrome WebGPU à ×6, trois paires de 12 s | A → B |
+|---|---|
+| Yes, ancrages complets adoptés/s | 2,66 / 2,74 / 3,16 → 2,66 / 2,75 / 2,66 |
+| Yes, phases d’état reçues/s | 0 → 0,33 / 0,33 / 0,42 |
+| Yes, adoption, ms/ancrage | 18,53 / 19,05 / 15,07 → 19,46 / 18,85 / 17,08 |
+| Yes, application, ms/ancrage | 19,12 / 20,40 / 16,97 → 20,92 / 20,24 / 15,89 |
+| Yes, macro-tics/s | 30,71 / 28,49 / 35,39 → 30,91 / 31,57 / 34,14 |
+| Les Forges, ancrages complets adoptés/s | 0,92 / 1,00 / 0,99 → 1,00 / 0,91 / 1,00 |
+| Les Forges, phases d’état reçues/s | 0 → 0,83 / 0,83 / 0,83 |
+| Les Forges, adoption, ms/ancrage | 59,95 / 59,38 / 55,93 → 58,53 / 54,75 / 53,07 |
+| Les Forges, application, ms/ancrage | 67,32 / 76,35 / 56,26 → 57,07 / 62,17 / 57,88 |
+| Les Forges, macro-tics/s | 22,98 / 22,05 / 24,10 → 23,57 / 23,12 / 24,81 |
+
+Ordre A/B, B/A puis A/B dans le même Chrome, client normal, son et musique coupés. A est le départ et B associe la phase d’état aux signatures graphiques ci-dessous. Les ancrages complets incluent les phases d’état puisqu’elles empruntent encore le même chemin d’adoption et d’application. L’écart par paire d’application aux Forges va de −14,18 à +1,62 ms. La plage de débit des deux bras se recoupe et les mesures globales ne séparent pas les deux changements. Les dix-huit comparaisons de pixels à état et angle égaux concordent. Données `state-windows.json` et `state-{yes,forges}-*.json`.
+
+### Application graphique des sections inchangées
+
+La signature des désignations de toit est réutilisée quand le jeton de la section admise est identique. Pour les travaux, l’identité du lot privé scellé permet de garder toute la signature. Un lot modifié conserve la contribution de chaque ligne scellée réutilisée. Les travaux littéraux refont le calcul en un parcours, y compris les variantes dont la progression dépend d’autres données du monde.
+
+Douze paires en alternance sur les mêmes mondes confirmés donnent **112,1 → 80,6 µs** par signature de travaux sur Yes (écart par paire de −43,2 à −8,3 µs) et **149,2 → 103,6 µs** aux Forges (−70,1 à −37,6 µs). Aux Forges, trois des 39 révisions ont un lot privé de travaux. Sur Yes, le parcours littéral explique tout le gain mesuré. Ce banc mesure la signature seule. Données `strict-*-b.log`.
+
+Douze paires rejouent aussi la signature des toits à partir des états admis, avec la couverture déjà préparée comme dans le client. Yes passe de **59,4 à 25,6 µs** (−38,1 à −25,8 µs par paire, 25 réemplois sur 44 états). Les Forges passent de **21,85 à 0,67 µs** (−22,34 à −18,00 µs, 37 réemplois sur 38 états). Chaque chaîne produite est comparée à celle de départ. Le gain qualifié couvre ces deux signatures. L’ampleur du gain d’application complète reste indéterminée dans Chrome. Données `roof-*.log`.
+
+### Préparation des dessins visibles sur Yes
+
+L’échantillonnage Chrome est effectué à part des fenêtres de débit. À ×1, sur le bras de départ, `_renderObjectDirect` occupe 63,9 % du temps inclusif échantillonné dans `renderScene`, dont `updateForRender` représente 38,8 % de `renderScene`. La mise à jour des ombres représente 10,2 % et le parcours `_projectObject` 3,1 % du temps exclusif. Les durées inclusives se recouvrent.
+
+Le candidat laisse les dessins opaques déjà certifiés réutiliser un bundle WebGPU même quand le lot n’a qu’un dessin. Les cinq paires de Yes durent 30 s chacune et alternent A/B, B/A, A/B, B/A et A/B dans une même partie. La période de mesure commence après cinq secondes à vitesse stabilisée.
+
+| Yes ×1 | A → B |
+|---|---|
+| Dessins dispensés de préparation native par rendu | 8,93 / 9,17 / 9,39 / 9,19 / 9,08 → 11,23 / 11,23 / 11,26 / 11,25 / 11,21 |
+| CPU moyen de `renderScene`, ms | 2,88 / 3,17 / 2,86 / 2,89 / 3,02 → 2,75 / 2,88 / 2,83 / 3,00 / 3,23 |
+| p95 RAF, ms | 8,0 / 8,6 / 9,1 / 7,0 / 8,0 → 7,1 / 8,5 / 6,9 / 9,3 / 9,9 |
+| Images/s | 220,7 / 207,3 / 214,2 / 229,4 / 213,5 → 233,4 / 214,4 / 232,8 / 210,3 / 198,4 |
+
+L’écart par paire du p95 va de −2,2 à +2,3 ms. Le CPU de rendu varie de −0,29 à +0,21 ms par paire. Le candidat est écarté faute de gain reproductible sur Yes. L’objectif de 5 ms au p95 reste ouvert. Données `render-windows.json`, `render-*.cpuprofile` et `singleton-bundles-candidate.patch`.
+
+Aux Forges, cinq paires de 12 s donnent **16,0 / 42,8 / 34,9 / 24,1 / 22,4 → 11,8 / 17,0 / 15,5 / 34,7 / 8,6 ms** au p95. Le débit va de **26,72 / 22,13 / 25,12 / 19,11 / 23,37 → 33,57 / 26,47 / 26,72 / 22,64 / 36,19 macro-tics/s**. Ces fenêtres suivent une partie en cours. Leur cadence d’application varie entre 1,00 et 4,66 ancrages/s selon la fenêtre. Les pixels restent identiques aux trois angles de chaque colonie lors de la comparaison des deux chemins en pause. Aucune perte de périphérique WebGPU n’apparaît dans les journaux `*.gpu.jsonl`.
+
+Le typage et les 131 tests de 18 fichiers passent avec un seul worker Vitest. Le contrôle couvre les phases, les sections résidentes, les acteurs, les ressources et le cycle de vie du rendu. Le reste du temps d’application des Forges tient encore aux sections dont les consommateurs s’appuient sur le tic, les pistes et l’ancrage complet.
+
 ## Schéma 446 · `codex-perf14`
 
 Départ `54565ed1`. Témoin Yes réimporté à zéro tic et sans planète. Les Forges gardent le témoin public de 80 colons. Les données de la session sont sous `tmp/perf-20261202/perf14/`.
