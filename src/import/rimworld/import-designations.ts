@@ -1,6 +1,6 @@
 import {applyServiceOrder439} from '../../sim/service-order-439.ts';
-import {isPaintColor438} from '../../sim/surface-paint-state-438.ts';
 import {designateMineVeinCells437,veinOre437} from '../../sim/mine-vein-437.ts';
+import {foggedCell256} from '../../sim/exploration-state-256.ts';
 /** Import graphical player intentions, not guessed work or finished effects.
  * Core Designation.ExposeData writes def, target (a cell or Thing reference)
  * and colorDef. Plan.ExposeData instead saves actual plan groups since 1.6.
@@ -15,6 +15,7 @@ import {isGroundSleepingSpotKind} from '../../sim/bed-kinds.ts';
 import {actualDeviceSwitch,canFlickDevice} from '../../sim/power-flick.ts';
 import {isPlanColor369,addPlanCells369,validatePlans369,type Plan369,type PlanColor369} from '../../sim/plans-369.ts';
 import type {GapOrigin} from './gap-origin.ts';
+import {isPaintColor438} from '../../sim/surface-paint-state-438.ts';
 
 const CELL_ACTIONS:Readonly<Record<string,JobKind>>={Mine:'mine',SmoothFloor:'smooth-floor',SmoothWall:'smooth-wall',RemoveFloor:'remove-floor',RemoveFoundation:'remove-bridge'};
 const THING_ACTIONS:Readonly<Record<string,JobKind>>={CutPlant:'cut',HarvestPlant:'harvest',Deconstruct:'deconstruct',Uninstall:'uninstall'};
@@ -41,15 +42,6 @@ function missingSource(ctx:ImportContext,id:string|undefined):Outcome {
 
 function importDesignation(ctx:ImportContext,node:XmlNode,def:string):Outcome {
  const w=ctx.w,raw=text(node,'target');
- if(['PaintBuilding','PaintFloor','RemovePaintBuilding','RemovePaintFloor'].includes(def)){
-  const target=def.endsWith('Building')?'building':'floor',cell=target==='floor'?sourceCell(ctx,raw):undefined;
-  const id=target==='floor'?cell?ctx.index(cell):undefined:ctx.thingIds.get(referencedThingId(raw)??'');
-  if(id===undefined)return failure('Surface source absente.','source');
-  const color=def.startsWith('Paint')?text(node,'colorDef'):undefined;
-  if(def.startsWith('Paint')&&!isPaintColor438(color))return failure('Couleur de peinture source inconnue.','source');
-  return command(ctx,{type:'surface-paint',target,ids:[id],...isPaintColor438(color)?{color}:{}},def);
- }
-
  if(def==='Open'||def==='EjectFuel'||def==='FillIn'){
   const sourceId=referencedThingId(raw),targetId=sourceId?ctx.thingIds.get(sourceId):undefined;
   if(targetId===undefined)return missingSource(ctx,sourceId);
@@ -72,7 +64,6 @@ function importDesignation(ctx:ImportContext,node:XmlNode,def:string):Outcome {
   if(!Number.isSafeInteger(w.nextId+1))return failure('Limite des identités atteinte.');
   designateMineVeinCells437(w,[i]);return success('mine-vein');
  }
- const cellKind=Object.hasOwn(CELL_ACTIONS,def)?CELL_ACTIONS[def]:undefined;
  const cellKind=Object.hasOwn(CELL_ACTIONS,def)?CELL_ACTIONS[def]:undefined;
  if(cellKind){
   const cell=sourceCell(ctx,raw);if(!cell)return failure('Case source absente ou hors carte.','source');

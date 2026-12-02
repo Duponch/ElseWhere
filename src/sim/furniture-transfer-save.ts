@@ -1,5 +1,5 @@
-import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {validSurfacePaintField438,paintableBuilding438} from './surface-paint-state-438.ts';
+import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {validLampColor434} from './advanced-lights-434.ts';
 import {isIedSpecial412} from './ied-special-412.ts';
 import {isJoyTableKind354,JOY_TABLES_354} from './joy-tables-354.ts';

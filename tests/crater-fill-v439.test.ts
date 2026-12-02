@@ -11,6 +11,7 @@ import {structureRoomMarketValue} from '../src/sim/room-market-value.ts';
 import {structureMaxHp,damageStructure} from '../src/sim/thing-damage.ts';
 import {registerBombWave} from '../src/sim/bomb-creation.ts';
 import {craterParts439} from '../src/render/crater-parts-439.ts';
+import {RwsLocalCoordinates,placeRwsFootprint,coreOccupiedCells} from '../src/import/rimworld/local-coordinates.ts';
 import type {World,Structure} from '../src/sim/types.ts';
 
 function camp(){const w=deconstructionCamp();for(const p of w.pawns){delete p.background;delete p.traits;delete p.health;p.recreation.level=100;p.schedule.fill('work');for(const k of Object.keys(p.priorities)as (keyof typeof p.priorities)[])p.priorities[k]=0;p.priorities.build=1;}delete w.wildlife;delete w.arrivals;delete w.raids;return w;}
@@ -20,6 +21,8 @@ it.each(Object.keys(CRATERS_439)as CraterKind439[])('%s is a real inert physical
  const w=camp(),s=createCrater439(w,kind,{x:19,z:14})!,size=CRATERS_439[kind].size,cells=footprintCells(s);
  expect(cells).toHaveLength(size*size);expect(cells.every(c=>footprintContains(s,c))).toBe(true);expect(footprintContains(s,{x:s.x+size,z:s.z})).toBe(false);
  expect(cells.every(c=>!canStandAt(w,c))).toBe(true);expect(FURNITURE_TRAVEL[kind]).toEqual({delay:4.2,stand:false,repeat:true});
+ const coordinates=new RwsLocalCoordinates(32,32),placed=placeRwsFootprint(coordinates,kind,{x:10,z:10},0,[size,size])!;
+ expect(placed.orientation).toBe(0);expect(new Set(footprintCells({...s,...placed}).map(c=>c.x+','+c.z))).toEqual(new Set(coreOccupiedCells({x:10,z:10},0,[size,size]).map(c=>coordinates.cell(c)).map(c=>c.x+','+c.z)));
  expect(furnitureDelay(w,{x:s.x-1,z:s.z},{x:s.x,z:s.z})).toBe(4.2);
  expect(structureMaxHp(s)).toBe(0);expect(damageStructure(w,s,9999,'bullet')).toBe(false);expect(structureBeauty(s)).toBe(-20);expect(structureRoomMarketValue(s)).toBe(0);
  expect(applyCommand(w,{type:'designate',kind:'deconstruct',x:s.x,z:s.z}).ok).toBe(false);

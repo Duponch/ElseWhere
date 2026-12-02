@@ -131,7 +131,7 @@ export class ConfirmedStructurePresentationSignature {
       v[0] = s.id; v[1] = s.kind; v[2] = s.material; v[3] = s.x; v[4] = s.z;
       v[5] = s.orientation; v[6] = s.footprint; v[7] = s.medical; v[8] = s.grave?.corpseId;
       v[9] = !!plant; v[10] = plant ? plant.hitPoints > 0 : undefined;
-      v[11] = plant ? Math.floor(plant.growth * 4) : undefined;
+      v[11] = plant ? roseFlowerSignature441(plant)?`${Math.floor(plant.growth*4)}:rose`:Math.floor(plant.growth * 4) : undefined;
       v[12] = s.power?.on; v[13] = s.power?.parentId; v[14] = s.power?.switchOn;
       v[15] = s.breakdown?.brokenAt ?? ''; v[16] = fuel ? fuel.ticks > 0 : ''; v[17] = s.vent?.open;v[18]=s.kind==='cryptosleep-casket'?!!s.cryptosleep?.human:s.kind==='ship-cryptosleep-casket'?!!s.shipCryptosleep277?.occupant:undefined;v[19]=s.kind==='ship-reactor'?(s.shipReactor275?.state??'hibernating'):undefined;v[20]=s.prisoner;v[21]=s.lightColor?.red;v[22]=s.lightColor?.green;v[23]=s.lightColor?.blue;v[24]=s.paint438;
       if (!allScalars(v)) {

@@ -1,8 +1,8 @@
-import {isPaintColor438,paintableBuilding438} from '../../sim/surface-paint-state-438.ts';
 /** Physical state on the source building itself, not a generated replacement.
  * Elapsed Core times are rebased to the current local clock; references to
  * pawns/contents are deliberately handled by their real owner importers. */
 import {isColorLamp434,validLampColor434} from '../../sim/advanced-lights-434.ts';
+import {isPaintColor438,paintableBuilding438} from '../../sim/surface-paint-state-438.ts';
 import type {ImportContext} from './convert.ts';
 import type {RwsThing} from './rws-save.ts';
 import {child,items,num,text} from './xml.ts';
@@ -109,7 +109,6 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
   if(ctx.w.schemaVersion>=438&&isPaintColor438(paint)&&paintableBuilding438(s)){s.paint438=paint;ctx.notes.def('building-state','Peinture','exact',paint);}
   else ctx.notes.def('building-state','Peinture','dropped',undefined,'Couleur ou surface de peinture non représentée.');
  }
-
  if(ctx.w.schemaVersion>=434&&isColorLamp434(s.kind)){
   const raw=text(t.node,'glowColorOverride');
   if(raw){

@@ -1,6 +1,6 @@
 # Catalogue de contenu : couverture connue
 
-**Schéma 439 — services et cratères.** [Ouverture générique, éjection de combustible et comblement](../development/service-orders-439-20261202.md) : travail automatique aux contacts, conservation des cibles et contenus, import des trois désignations, trois tailles de cratères Core avec modèles originaux, création par explosion antigrain et salissure de sol meuble. Aucun contenu n’est accordé par migration ; qualification ciblée coordonnée avec l’intégrateur central.
+**Schéma 439 — services et cratères.** [Ouverture générique, éjection de combustible et comblement](../development/service-orders-439-20261202.md) : travail automatique aux contacts, conservation des cibles et contenus, import des trois désignations, trois tailles de cratères Core avec modèles originaux, création par explosion antigrain et salissure de sol meuble. Aucun contenu n’est accordé par migration ; vingt cas ciblés passent, sans parcours navigateur ni gain de performance annoncé.
 
 **Schéma 437 — filons.** [Miner le filon](../development/mine-vein-437-20261202.md) ajoute l’ordre aux sept minerais de surface existants : même minerai visible relié par les côtés, extension après extraction et révélation, annulation du groupe encore relié. Le travail de Minage, ses produits, son stockage et sa persistance restent ceux des objets existants. L’import conserve les cases de désignation enregistrées. Aucun minerai ni matériau nouveau n’est ajouté ; les deux suites ciblées passent, sans parcours navigateur ni gain de performance annoncé.
 
