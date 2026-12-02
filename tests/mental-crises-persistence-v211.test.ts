@@ -3,13 +3,13 @@ import { SnapshotDecoder, SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import { PresentationChanges } from '../src/bridge/presentation-changes.ts';
 import { applyCommand, stepWorld } from '../src/sim/engine.ts';
 import { addGroundMaterial } from '../src/sim/materials.ts';
-import { startBerserk, startFoodBinge, startMurderousRage, startSadWander, startTantrum } from '../src/sim/mental-break.ts';
+import { startBerserk,startMurderousRage,startTantrum } from '../src/sim/mental-break.ts';
 import { finishMentalBreak,isAggressiveMentalCrisis } from '../src/sim/mental-state.ts';
 import { deserializeWorld, serializeWorld, validateWorld } from '../src/sim/serialization.ts';
 import { SCHEMA_VERSION, type Pawn, type World } from '../src/sim/types.ts';
-import { visitorGroupDanger } from '../src/sim/visitors.ts';
-import { AGGRESSIVE_CRISIS_KINDS, crisisBuildings, makeCrisisPacifist, mentalCrisesCamp, type AggressiveCrisisKind } from './helpers/mental-crises-v211.ts';
-import { visitorTradeFixture } from './scenarios/visitors.ts';
+import { AGGRESSIVE_CRISIS_KINDS, crisisBuildings, mentalCrisesCamp, type AggressiveCrisisKind } from './helpers/mental-crises-v211.ts';
+import { registeredMapPresentation } from '../src/sim/world-map-presentation.ts';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
 
 const starters:Record<AggressiveCrisisKind,(world:World,pawn:Pawn)=>boolean>={tantrum:startTantrum,berserk:startBerserk,'murderous-rage':startMurderousRage};
 function camp():World {const world=mentalCrisesCamp();crisisBuildings(world);return world;}
@@ -17,32 +17,30 @@ function until(world:World,done:()=>boolean,limit=700):void {
   for(let i=0;i<limit&&!done();i++)stepWorld(world);
   expect(done(),`Missing crisis save boundary at tick ${world.tick}`).toBe(true);expect(validateWorld(world)).toEqual([]);
 }
-function previous191(source:World):World {
-  const old=structuredClone(source);(old as {schemaVersion:number}).schemaVersion=191;
-  return old;
-}
-function neutralMigration(source:World):void {
-  const old=previous191(source),saved=JSON.stringify(old),expected=structuredClone(old);
-  (expected as {schemaVersion:number}).schemaVersion=SCHEMA_VERSION;
-  expect(deserializeWorld(saved)).toEqual(expected);expect(JSON.stringify(old)).toBe(saved);
+function historicalCrises() {
+  return JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-crises-schema191.json.gz',import.meta.url))) as Record<'ordinary'|'sad-wander'|'food-binge'|'scout'|'visitors',World>;
 }
 
 test('strict191 migration changes only the number, preserving old episodes, biography data, off-map owners and frozen archives',()=>{
-  const ordinary=camp();makeCrisisPacifist(ordinary.pawns[0]!);neutralMigration(ordinary);
-  for(const start of [startSadWander,startFoodBinge]){
-    const world=camp();expect(start(world,world.pawns[0]!)).toBe(true);stepWorld(world,2);neutralMigration(world);
-    const old=previous191(world),loaded=deserializeWorld(JSON.stringify(old));
-    for(let i=0;i<24;i++){stepWorld(world);stepWorld(loaded);}expect(loaded).toEqual(world);
+  const examples=historicalCrises();
+  expect(examples.ordinary.pawns[0]!.background?.childhood).toBe('quiet-child');
+  expect(examples.scout.scout).toHaveProperty('pawn');
+  expect(examples.visitors.visitors!.departed.length).toBeGreaterThan(0);
+  for(const [kind,old] of Object.entries(examples)){
+    expect(Number(old.schemaVersion)).toBe(191);
+    const saved=JSON.stringify(old),loaded=deserializeWorld(saved),expected=numberOnlyWorld(old as unknown as Record<string,unknown>);
+    expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);expect(loaded).toEqual(expected);expect(JSON.stringify(old)).toBe(saved);
+    if(kind==='sad-wander'||kind==='food-binge'){
+      expect(old.pawns[0]!.mental?.crisis?.kind).toBe(kind);
+      stepWorld(loaded,24);stepWorld(expected,24);expect(loaded).toEqual(expected);
+    }
+    if(kind==='visitors'){
+      const archive=JSON.stringify(old.visitors!.departed);
+      expect(JSON.stringify(loaded.visitors!.departed)).toBe(archive);
+      stepWorld(loaded,3);expect(JSON.stringify(loaded.visitors!.departed)).toBe(archive);
+    }
   }
-  const scout=camp(),pawn=scout.pawns[0]!;makeCrisisPacifist(pawn);
-  addGroundMaterial(scout,'food',2,{x:pawn.x,z:pawn.z+1},'survival-meal');const food=scout.piles.find(p=>p.item==='survival-meal')!;
-  expect(applyCommand(scout,{type:'scout-start',pawnId:pawn.id,pileId:food.id,quantity:2}).ok).toBe(true);
-  until(scout,()=>!!scout.scout&&'pawn' in scout.scout);neutralMigration(scout);
-  const {world:visitors,traderId}=visitorTradeFixture();visitorGroupDanger(visitors,visitors.pawns.find(p=>p.id===traderId)!,'hostile');
-  until(visitors,()=>!visitors.pawns.some(p=>p.id===traderId),3500);
-  const old=previous191(visitors),archive=JSON.stringify(old.visitors!.departed),loaded=deserializeWorld(JSON.stringify(old));
-  expect(JSON.stringify(loaded.visitors!.departed)).toBe(archive);neutralMigration(visitors);stepWorld(loaded,3);expect(JSON.stringify(loaded.visitors!.departed)).toBe(archive);
-  const invalid=previous191(ordinary);invalid.rng=0;expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow(/version 191/);
+  const invalid=structuredClone(examples.ordinary);invalid.rng=0;expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow(/version 191/);
 });
 
 test('actual aggressive approach and attack recovery preserve target clocks, physical travel and RNG on exact continuation',()=>{
@@ -65,7 +63,9 @@ test('actual aggressive approach and attack recovery preserve target clocks, phy
 test('future kinds and ownership fields are refused under191; malformed current crises fail without throwing from guards',()=>{
   for(const kind of AGGRESSIVE_CRISIS_KINDS){
     const source=camp(),pawn=source.pawns[0]!;expect(starters[kind](source,pawn)).toBe(true);
-    const future=previous191(source);expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/version 191/);
+    const future=historicalCrises().ordinary;
+    future.pawns[0]!.mental={below:[0,0,0],cooldown:0,catharsis:[],crisis:structuredClone(pawn.mental!.crisis!)};
+    expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/version 191/);
     const cases:Array<(world:World)=>void>=[
       w=>{w.pawns[0]!.mental!.crisis!.age=-30;},
       w=>{Object.assign(w.pawns[0]!.mental!.crisis!,{kind:'future-crisis'});},
@@ -87,7 +87,7 @@ test('future kinds and ownership fields are refused under191; malformed current 
       expect(()=>deserializeWorld(before)).toThrow();expect(JSON.stringify(bad)).toBe(before);
     }
   }
-  const old=previous191(camp());old.pawns[0]!.meleeThreat={attackerId:old.pawns[1]!.id,atCore:old.tick*10};
+  const old=historicalCrises().ordinary;old.pawns[0]!.meleeThreat={attackerId:old.pawns[1]!.id,atCore:old.tick*10};
   expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 191/);
 });
 
@@ -121,7 +121,7 @@ test('checkpoint and same-tick delta adoption reject crisis corruption atomicall
   const delta=structuredClone(encoder.encode(world,0,1));expect(delta.kind).toBe('delta');
   const bad=structuredClone(delta);Object.assign(bad.world.pawns[0]!.mental!.crisis!,{attempted:'corrupt'});
   expect(decoder.adopt(bad).status).toBe('resync');expect(first.world).toEqual(frozen);
-  const repaired=decoder.adopt(delta);expect(repaired.status).toBe('applied');if(repaired.status==='applied')expect(repaired.world).toEqual(world);
+  const repaired=decoder.adopt(delta);expect(repaired.status).toBe('applied');if(repaired.status==='applied')expect(repaired.world).toEqual(registeredMapPresentation(world));
   expect(first.world).toEqual(frozen);
   const owner=structuredClone(encoder.encode(world,0,1,true));owner.world.pawns[1]!.meleeThreat={attackerId:world.pawns[1]!.id,atCore:world.tick*10};
   expect(new SnapshotDecoder().adopt(owner).status).toBe('resync');
