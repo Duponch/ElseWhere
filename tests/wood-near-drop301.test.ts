@@ -7,7 +7,7 @@ import {WoodNearDrop301} from '../src/sim/wood-near-drop-301.ts';
 function fixture(){
  const w=createWorld(1701,32,32);
  w.resources=[];w.structures=[];w.packed=[];w.piles=[];w.jobs=[];w.stockpiles=[];
- for(const t of w.tiles)t.terrain='soil';
+ w.tiles=w.tiles.map(t=>({...t,terrain:'soil'}));
  const frame:Job={id:w.nextId++,kind:'wall',material:'wood',construction:'frame',x:15,z:15,orientation:0,footprint:'standard',status:'pending',reservedBy:null,progress:0,escrow:{wood:5,food:0}};
  w.jobs.push(frame);
  const source:MaterialPile={id:w.nextId++,kind:'wood',item:'wood',quantity:5,owner:{type:'job',jobId:frame.id},forbidden:true};
@@ -34,7 +34,7 @@ test('a selectable plant origin is only Okay, so an ordinary neighbouring Perfec
  expect(chosen).not.toEqual({x:15,z:15});expect(near.quality(chosen,holder)).toBe(4);
 });
 test('Near keeps a real partial absorption when the only available cell fills, rather than reverting a failed full plan',()=>{
- const {w,frame,source}=fixture();for(const t of w.tiles)t.terrain='rock';w.tiles[15*w.width+15]!.terrain='soil';
+ const {w,frame,source}=fixture();w.tiles=w.tiles.map((t,index)=>({...t,terrain:index===15*w.width+15?'soil':'rock'}));
  const target=ground(w,15,15,74),holder=takeFrameWood301(w,frame,source,5);w.jobs=[];
  const result=new WoodNearDrop301(w,frame).drop(holder);
  expect(result).toEqual({success:false,transferred:1,remaining:4});
