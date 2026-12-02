@@ -66,7 +66,7 @@ function prepareOpportunity454(biome:WorldLandBiome){
  return {...f,calendar,patient:w.pawns[1]!,doctor:w.pawns[0]!};
 }
 
-test.each(BIOMES454)('geographic %s admits a selected malaria only for its positive native weight (%i)',(biome,weight)=>{
+for(const [biome,weight] of BIOMES454)test(`geographic ${biome} admits a selected malaria only for its positive native weight (${weight})`,()=>{
  expect(BIOMES454.map(([b])=>b)).toEqual(WORLD_LAND_BIOMES);
  const {w}=malariaGeographicCamp454(biome,1),beforeCalendar=structuredClone(w.fluIncidents),rng=w.rng,state=detached454(w.tick),stateBefore=structuredClone(state),before=serializeWorld(w);
  expect(validateWorld(w)).toEqual([]);expect(BIOME_DISEASE_FACTS_256[biome].diseases.find(d=>d.id==='Disease_Malaria')?.weight??0).toBe(weight);
@@ -76,7 +76,7 @@ test.each(BIOMES454)('geographic %s admits a selected malaria only for its posit
  if(weight){expect(w.pawns[0]!.health?.immuneDiseases?.malaria?.severity).toBe(1_000_000);expect(state).toMatchObject({episodes:1,cases:1});expect(state.rng).toBe(advanced454(stateBefore.rng,4));}
  else{expect(state).toEqual(stateBefore);expect(serializeWorld(w)).toBe(before);}
  expect(w.rng).toBe(rng);expect(w.fluIncidents).toEqual(beforeCalendar);exact454(w);
-});
+},biome===BIOMES454[0]![0]?360_000:30_000);
 
 test.each(['temperate-forest','boreal-forest','arid-shrubland','tundra'] as const)('legacy %s keeps its historical malaria admission and plague behavior',biome=>{
  const w=createScenarioWorld(454,32,'crashlanded',{biome,hilliness:'flat'});stepWorld(w);

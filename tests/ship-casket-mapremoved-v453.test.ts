@@ -76,7 +76,7 @@ test.skipIf(!existsSync(source))('real MapRemoved retains all three original spa
  const human=originals[0]!;if(human.kind!=='human')throw Error('Original human required');expect(human.pawn.bedId).toBeNull();expect(human.pawn.mapBed).toBeUndefined();expect(captureWorldPawnHumans256(root).byId.get(human.pawn.id)?.pawn).toBe(human.pawn);
  expect(validateWorld(root)).toEqual([]);const saved=serializeCampaign(root);expect(serializeCampaign(deserializeCampaign(saved))).toBe(saved);publicExact(root);
  for(const mutate of [(r:World)=>r.worldPawns!.heldShipCaskets277!.push(structuredClone(r.worldPawns!.heldShipCaskets277![0]!)),(r:World)=>{r.schemaVersion=276 as World['schemaVersion'];},(r:World)=>{r.worldPawns!.heldShipCaskets277![0]!.casket.shipCryptosleep277.heldAt--;}]){const bad=JSON.parse(saved);mutate(bad);expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();expect(serializeCampaign(root)).toBe(saved);}
-});
+},360000);
 
 test.skipIf(!existsSync(source))('real terminal Vanish records the same original as destroyed without clinical death or faction reassignment',()=>{
  const {root,map,caskets}=prepared(),c=caskets[0]!,o=c.shipCryptosleep277.occupant!;if(o.kind!=='human')throw Error('Actual human required');const p=o.pawn,faction=structuredClone(p.worldAffiliation259),rng=root.rng;

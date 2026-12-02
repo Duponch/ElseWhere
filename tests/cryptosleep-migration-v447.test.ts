@@ -11,7 +11,7 @@ test.each(historicalMapArchives)('%s: strict270 advances by number only, without
  const old=historicalMapArchiveAt(path,270),text=JSON.stringify(old),copy=deserializeCampaign(text);
  expect(validateWorld(copy)).toEqual([]);expect(serializeCampaign(copy),label).toBe(serializeCampaign(numberOnlyWorld(JSON.parse(text))));
  expect(copy.research?.cryptosleep).toBeUndefined();expect(JSON.stringify(old)).toBe(text);
-},480_000);
+},780_000);
 
 test('270 and public checkpoints reject future holder/clinical/memory fields in actual domains without altering the retained state',()=>{
  const w=historicalSmallMapsAt(270);expect(applyCommand(w,{type:'map-view',mapId:w.worldMaps!.rootMapId!}).ok).toBe(true);

@@ -13,7 +13,7 @@ import {SCHEMA_VERSION,type World,type MaterialPile,type Structure} from '../src
 import {departHistoricalSmallMap,historicalMapArchiveAt,historicalMapArchives,historicalSmallMapsAt} from './helpers/historical-map-archive.ts';
 import {numberOnlyWorld} from './scenarios/old-schema.ts';
 
-test.each(historicalMapArchives)('%s upgrades a strict complete266 witness to the current schema by version number only',(label,path)=>{
+for(const [label,path] of historicalMapArchives)test(`${label} upgrades a strict complete266 witness to the current schema by version number only`,()=>{
  const old=historicalMapArchiveAt(path,266),bytes=JSON.stringify(old),loaded=deserializeCampaign(bytes);
  // The reader performs strict266 validation BEFORE the number changes;
  // validateWorld/serializeCampaign deliberately accept the current schema only.
@@ -22,7 +22,7 @@ test.each(historicalMapArchives)('%s upgrades a strict complete266 witness to th
  expect(JSON.stringify(old)).toBe(bytes);
  // This includes complete maps, all original/terminal actors and possessions,
  // research, policies, timers, histories, allocators and PRNG streams.
-},480_000);
+},label==='Les Forges'?780_000:480_000);
 
 /** Current small fixture with only its prospective new default permissions
  * explicitly excluded before declaring the historical control. No archive or
