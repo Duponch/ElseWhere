@@ -1,4 +1,4 @@
-import {beforeAll,expect,test} from 'vitest';
+import {beforeAll,expect,test,vi} from 'vitest';
 import {generateGeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts';
 import {captureGeneratedGeography256} from '../src/sim/world-geography-owner-256.ts';
 import {createGeographicNewGame256} from '../src/sim/geographic-new-game-256.ts';
@@ -24,6 +24,9 @@ import {hostileTo,playerCombatFaction} from '../src/sim/affiliation.ts';
 import type {World} from '../src/sim/types.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
+import {buildNativePanel} from '../src/ui3d/native-panels.ts';
+import type {NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-contract.ts';
 
 function drain<T>(it:Generator<unknown,T,void>):T {for(;;){const next=it.next();if(next.done)return next.value;}}
 let raw:string;
@@ -60,6 +63,27 @@ test.each(['downed-refugee','prisoner-joiner'] as const)('native %s holds its or
  delete invalid.rescue447!.held;invalid.closed={atCore:invalid.createdAtCore,reason:'map-removed',lost:[]};
  invalid.rescue447!.spawnedAtCore=invalid.rescue447!.passedAtCore=invalid.createdAtCore;
  expect(validateRescueSite447(invalid,root,new Set(),root.tick*10)).toContain('Rescue Site original lacks its exclusive current owner.');
+});
+test.each(['downed-refugee','prisoner-joiner'] as const)('the %s dossier opens its actual globe tile without issuing an order',async kind=>{
+ const {root,site}=birth(kind),before=serializeCampaign(root);
+ const state:NativeUiState={world:campaignPresentation(root),epoch:site.id+(kind==='downed-refugee'?900:1900),publicationRevision:1,panel:'quests',category:'orders',
+  tool:'select',orientation:0,selectedPawnIds:[],selectedObjects:[],constructionMaterial:'wood',creationStorage:{priority:3,filters:{wood:true,food:true}},
+  speed:0,hasGame:true,busy:false,saves:[]};
+ let page:NativePage;const noop=()=>{},command=vi.fn(async()=>{});
+ const showPanel=(panel:NativeUiState['panel'])=>{state.panel=panel;page=buildNativePanel(state,actions)!;};
+ const actions:NativeUiActions={command,panel:showPanel,readState:()=>state,isCurrentPage:next=>next===page,showPage:next=>{page=next;},
+  refresh:noop,category:noop,tool:noop,selectPawn:noop,speed:noop,rotate:noop,material:noop,creationStorage:noop,front:noop,save:noop,exportSave:noop};
+ const click=async(id:string)=>{
+  const control=page.rows.flatMap(row=>row.controls??[]).find(control=>control.id===id);
+  expect(control?.disabled??false).toBe(false);expect(control,id).toBeDefined();await control!.onActivate();
+ };
+ showPanel('quests');await click('quests-tab-active');
+ const row=page!.rows.find(r=>r.id==='rescue-'+site.id);
+ expect(row?.label).toContain(site.rescue447!.name);expect(row?.value).toContain('Case '+site.tile);
+ await click('rescue-'+site.id+'-world');
+ expect(state.panel).toBe('world');expect(page!.id).toBe('world');
+ expect(page!.rows.find(r=>r.id==='world-selected-tile')?.label).toMatch(new RegExp(`^Case ${site.tile} · `));
+ expect(command).not.toHaveBeenCalled();expect(serializeCampaign(root)).toBe(before);
 });
 test('real holder transfer and help retain the person, clothing and untreated injuries; no remote or cancelled join',()=>{
  const {root,site}=birth('downed-refugee'),original=site.rescue447!.held!,pawn=original.pawn,items=original.items,health=JSON.stringify(pawn.health);

@@ -616,6 +616,13 @@ export function focusNativeEscapeShip419(siteId:number):void {
  if(site?.kind!=='item-stash'||!site.escapeShip419||site.closed||!input.planet||!planetTile(input.planet,site.tile))throw Error('Le vaisseau n’est plus disponible sur le globe.');
  tab='maps';nativeWorldChooseTile(site.tile);
 }
+export function focusNativeRescueSite447(siteId:number):boolean {
+ const input=source(),site=input.worldSites263?.entries.find(s=>s.id===siteId);
+ if(site?.kind!=='item-stash'||!site.rescue447||site.closed||site.rescue447.helpedAtCore!==undefined
+   ||(site.expiresAtCore===null?site.mapId===null:site.expiresAtCore<=effectiveCore297(input))
+   ||!input.planet||!planetTile(input.planet,site.tile))return false;
+ tab='maps';nativeWorldChooseTile(site.tile);return true;
+}
 function mapRows(inspected=selectedTile):NativeRow[]{
  const input=source(),registry=readMapRegistryState(input),rows:NativeRow[]=[];
  if(registry){rows.push(r('world-map-count','Cartes',`${registry.settlements} colonie(s) · plafond ${registry.maxSettlements}`,`${registry.maps.length} cartes conservées. Afficher une carte ne déplace personne.`));for(const map of registry.maps)rows.push(r(`map-${map.id}`,map.name,`${map.people} personne${map.people===1?'':'s'} · ${mapDisplayName({id:map.id,kind:map.kind,tile:null})}`,map.campPressure?`Prochain raid du camp dans ${days(map.campPressure.raidAtCore-input.tick*10)} · ${map.campPressure.raidsSent} raids déjà envoyés${map.campPressure.alert?' · alerte active':''}`:undefined,[

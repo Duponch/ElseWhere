@@ -14,7 +14,7 @@ import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {READING_POLICIES_295,effectiveReadingPolicy295} from '../sim/reading-state-295';
 import type {NativeUiState,NativeUiActions,NativePage,NativeRow,NativeControl,NativeGesture} from './native-contract';
 import {personalOrderCommands378} from '../ui/order-queue-378';
-import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaidAiSiteFacts298,focusNativePaidAiSite298,focusNativeMineralSite412,focusNativeEscapeShip419,focusNativeTradeRequestDestination,nativeTradeRequestVisitors} from './native-world';
+import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaidAiSiteFacts298,focusNativePaidAiSite298,focusNativeMineralSite412,focusNativeEscapeShip419,focusNativeRescueSite447,focusNativeTradeRequestDestination,nativeTradeRequestVisitors} from './native-world';
 import {scanOreLabel412} from '../sim/long-range-scanner-412';
 import {groupDisplayLabel} from '../ui/map-registry-adapter';
 import {effectiveCore297} from '../sim/core-phase-297';
@@ -976,6 +976,21 @@ function questsPanel(state:NativeUiState):NativePage {
  }
  for(const site of source.worldSites263?.entries??[]){
   if(site.kind==='peace-talks'){const facts=peaceTalksFacts293(source,site);add('peace-'+site.id,facts.active?'active':'history','Pourparlers diplomatiques',[{...row('peace-'+site.id,facts.title,facts.status,facts.destination+' '+facts.body,[narrativeButton('peace-'+site.id+'-world','Monde',()=>host?.panel('world'))]),presentation:'plain',compact:true}]);}
+  if(site.kind==='item-stash'&&site.rescue447){
+   const rescue=site.rescue447,id='rescue-'+site.id,helped=rescue.helpedAtCore!==undefined;
+   const title=rescue.kind==='downed-refugee'?'Signal de détresse':'Prisonnier à libérer';
+   const remaining=site.expiresAtCore===null?null:site.expiresAtCore-effectiveCore297(source);
+   const expired=remaining!==null&&remaining<=0;
+   const active=!helped&&!site.closed&&!expired;
+   const status=helped?'Secours apporté':site.closed?.reason==='expired'||!site.closed&&expired?'Délai écoulé':site.closed?'Site fermé':site.mapId===null?'Caravane à envoyer':'Secours à apporter sur place';
+   const detail=active?(remaining===null?'Proposez votre aide sur place.':'Échéance dans '+tradeDurationCore(remaining)+'. Atteignez le site et proposez votre aide.'):undefined;
+   const buttons=active&&source.planet?[narrativeButton(id+'-world','Inspecter sur le globe',async fresh=>{
+    const callbacks=host,anchor=narrativeIdentity(fresh);if(!callbacks)return;
+    await callbacks.panel('world');const now=callbacks.readState?.()??latest;
+    if(now?.panel==='world'&&narrativeIdentity(now)===anchor)focusNativeRescueSite447(site.id);
+   },{icon:'monde'})]:[];
+   add(id,active?'active':'history','Missions de secours',[{...row(id,title+' · '+rescue.name,'Case '+site.tile+' · '+status,detail,buttons),presentation:'plain',compact:true}]);
+  }
   if(site.kind==='item-stash'&&site.bandit411){
     const finished=site.bandit411.paidAtCore!==undefined,status=finished?'Récompense livrée':site.closed?'Commission close':site.mapId===null?'Camp à visiter':'Camp à neutraliser';
     add('bandit-'+site.id,finished||site.closed?'history':'active','Commissions de factions',[
