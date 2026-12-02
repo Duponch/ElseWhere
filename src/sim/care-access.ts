@@ -7,6 +7,7 @@ import type { Cell,Pawn,World } from './types.ts';
 import { footprintCells } from './definitions.ts';
 import { isRoomDoor } from './door-rules.ts';
 import { structureById } from './structure-navigation.ts';
+import {televisionBedRest446} from './television-bed-state-446.ts';
 
 const SIDE:readonly Cell[]=[{x:0,z:1},{x:1,z:0},{x:0,z:-1},{x:-1,z:0}];
 const BED_KINDS=new Set(['sleeping-spot','bedroll','bed','hospital-bed','double-bed','double-bedroll','double-sleeping-spot']);
@@ -22,7 +23,7 @@ const BED_KINDS=new Set(['sleeping-spot','bedroll','bed','hospital-bed','double-
  * is not lying in a bed. Lateral order follows the slot order of the bed
  * (Core's west is the side away from the second sleeping slot). */
 export function bedInteractionCells336(world:World,patient:Pawn):Cell[]|undefined {
-  const need=patient.need;if(need?.kind!=='sleep'||need.bedId===null)return;
+  const need=patient.need?.kind==='sleep'?patient.need:world.schemaVersion>=446?televisionBedRest446(patient):undefined;if(!need||need.bedId===null)return;
   const bed=structureById(world,need.bedId);if(!bed||!BED_KINDS.has(bed.kind))return;
   const footprint=footprintCells(bed),inBed=(c:Cell)=>footprint.some(f=>f.x===c.x&&f.z===c.z);
   const head=need.target;if(!inBed(head))return;
@@ -53,7 +54,7 @@ export function bedInteractionCells336(world:World,patient:Pawn):Cell[]|undefine
   return cells;
 }
 
-export const lyingPatient=(p:Pawn):boolean=>p.state!=='dead'&&p.moveCooldown===0&&p.need?.kind==='sleep'&&p.need.phase==='sleep'&&p.need.bedId!==null;
+export const lyingPatient=(p:Pawn):boolean=>p.state!=='dead'&&p.moveCooldown===0&&(p.need?.kind==='sleep'&&p.need.phase==='sleep'&&p.need.bedId!==null||!!televisionBedRest446(p));
 export const patientClaimed=(world:World,patientId:number,except:Pawn):boolean=>orderedTargetClaimed378(world,'pawn',patientId,except.id)||shipCasketPatientClaimed277(world,{kind:'human',id:patientId},except.id)||world.pawns.some(p=>p!==except&&(p.tend?.patientId===patientId||p.feed?.patientId===patientId||p.ward?.patientId===patientId||p.surgery?.patientId===patientId||p.rescue?.patientId===patientId||p.cryptosleepTask?.action==='carry'&&p.cryptosleepTask.patientId===patientId||p.id===patientId&&p.cryptosleepTask?.action==='enter'));
 /** Schema 339: Core goes to the bed's interaction cell for surgery
  * (JobDriver_DoBill, PathEndMode.InteractionCell on a pawn in bed) and the

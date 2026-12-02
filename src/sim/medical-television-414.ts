@@ -4,17 +4,18 @@ import {isRoomDoor} from './door-rules.ts';
 import {pawnBody} from './health-rules.ts';
 import {gainRecreation,RECREATION_GAIN} from './recreation-rules.ts';
 import {captureStructureNavigation,structuresOfKind} from './structure-navigation.ts';
-import {televisionGain,televisionSameRoom,tvActive} from './television-recreation.ts';
+import {isTelevisionCell,televisionGain,televisionSameRoom,tvActive} from './television-recreation.ts';
 import {targetBuildingPlayerUse263} from './world-target-building-263.ts';
 import type {RoomTopology} from './room-topology.ts';
 import type {Cell,Pawn,Structure,World} from './types.ts';
 
 const feet=[[0,1],[1,0],[0,-1],[-1,0]] as const;
 
-/** Core WatchBuildingUtility.CanWatchFromBed checks the bed's facing and
- * sight to the television's room. Standing viewing rectangles don't apply. */
+/** Core WatchBuildingUtility.CanWatchFromBed checks the ordinary viewing
+ * rectangle as well as bed facing, same room and line of sight. */
 export function canWatchTelevisionFromBed414(w:World,p:Cell,bed:Structure,tv:Structure,topology?:()=>RoomTopology):boolean {
   if(!tvActive(tv)||!targetBuildingPlayerUse263(w,tv)||w.tiles[tv.z*w.width+tv.x]?.fogged)return false;
+  if(w.schemaVersion>=446&&!isTelevisionCell(tv,p))return false;
   const [dx,dz]=feet[bed.orientation]!;
   if(!footprintCells(tv).some(c=>(c.x-p.x)*dx+(c.z-p.z)*dz>=0))return false;
   if(!televisionSameRoom(w,tv,p,topology))return false;

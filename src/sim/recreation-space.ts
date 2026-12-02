@@ -19,6 +19,7 @@ import { inBounds } from './pathfinding.ts';
 import { isRoomDoor } from './door-rules.ts';
 import {isTelevision} from './flatscreen-413.ts';
 import { isTelevisionCell,televisionSameRoom,tvActive,televisionCapacity } from './television-recreation.ts';
+import {bedTelevisionSiteValid446} from './bed-television-446.ts';
 import { captureRoomQuality } from './room-quality.ts';
 import type { RoomTopology } from './room-topology.ts';
 import type { Cell, Pawn, Structure, World } from './types.ts';
@@ -121,6 +122,10 @@ export function standableRecreationCell(world: World, cell: Cell, space?: Recrea
 }
 export function recreationSiteValid(world: World, task: RecreationTask, space?: RecreationSpace,readTopology?:()=>RoomTopology,television?:Structure): boolean {
   if(task.activity==='read')return readingTaskSiteValid295(world,task);
+  if(task.activity==='watch-television'&&task.televisionBedId446!==undefined){
+    const tv=television??structureById(world,task.buildingId),p=world.pawns.find(p=>p.recreation.task===task);
+    return !!tv&&!!p&&bedTelevisionSiteValid446(world,p,task,tv,space?.roomTopology??readTopology);
+  }
   if((toxicFalloutActive294(world)||volcanicWinterActive310(world))&&!isRoofed(world,roofIndex(world,task.target)))return false;
   if(task.activity==='party')return partyTaskSiteValid292(world,task,space?.roomTopology()??readTopology?.(),space?.standable);
   if(task.activity==='skygaze'&&isRoofed(world,roofIndex(world,task.target)))return false;

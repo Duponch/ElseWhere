@@ -1,6 +1,8 @@
 import {smeltOrDestroyTotal433} from '../../sim/smelt-or-destroy-content-433.ts';
 import {bindImportedPaint438} from './import-paint-438.ts';
 import {bindImportedService439} from './import-service-jobs-439.ts';
+import {bindImportedTelevision446} from './import-television-446.ts';
+import {resumeImportedJobMovement446} from './import-job-movement-446.ts';
 /** Resume only jobs whose actual actor, target and present stage can be
  * expressed by the simulation. Core does not save the complete path; the
  * local motor will find its next route from the already imported cell. */
@@ -167,7 +169,6 @@ function research(j:JobContext):Outcome {
 function recreation(j:JobContext):Outcome {
  const {ctx,p,job,driver,toil,def}=j,w=ctx.w,building=stationAt(ctx,text(job,'targetA')),target=parseCell(ctx,text(job,'targetB'));
  if(!building||!target||p.interruptedCargo)return reject('Jeu, place ou occupation originale indisponible.');
- if(def==='WatchTelevision'&&text(job,'targetC')&&text(job,'targetC')!=='null')return reject('Le travail de télévision couché relève du repos médical et de sa propre place de lit.');
  const activity=def==='WatchTelevision'?'watch-television':def==='Play_Chess'?'chess':'horseshoes',seat=activity==='chess'||activity==='watch-television'?w.structures.find(s=>isDiningSeat(s.kind)&&seatAt(s,target)):undefined;
  if(activity==='chess'&&!seat)return reject('Le siège exact de jeu d’échecs n’existe pas.');
  const ticks=num(driver,'ticksLeftThisToil');
@@ -316,9 +317,9 @@ export function importActiveJobs(ctx:ImportContext):void {
   if(!p||!isColonist(p)){notes.def('active-jobs',def,'dropped',undefined,'Acteur d’origine non repris.');continue;}
   let result:Outcome;
   const driver=at(t.node,'jobs/curDriver'),j={ctx,p,node:t.node,job,driver,def,toil:num(driver,'curToilIndex'),forced:text(job,'playerForced')==='True'};
-  if(p.state==='downed'&&def!=='LayDown'||p.state==='dead'||p.mental?.crisis||p.draft||p.jobId!==null||p.haul||p.cooking||p.need||p.research||p.recreation.task||p.cleaning||p.orders.active!==null||medicalWorkRefusal(p)&&def!=='LayDown')result=reject('Acteur déjà occupé, mobilisé ou incapable dans le modèle chargé.');
+  if(p.state==='downed'&&def!=='LayDown'||p.state==='dead'||p.mental?.crisis||p.draft||p.jobId!==null||p.haul||p.cooking||p.need||p.research||p.recreation.task||p.cleaning||p.orders.active!==null||medicalWorkRefusal(p)&&def!=='LayDown'&&!(def==='WatchTelevision'&&w.schemaVersion>=446))result=reject('Acteur déjà occupé, mobilisé ou incapable dans le modèle chargé.');
   else switch(def){
-   case 'Open':case 'EjectFuel':case 'FillIn':result=bindImportedService439(ctx,p,job,driver,def);break;
+   case 'Open':case 'EjectFuel':case 'FillIn':result=bindImportedService439(ctx,p,job,driver,def,t.node);break;
    case 'PaintBuilding':case 'PaintFloor':case 'RemovePaintBuilding':case 'RemovePaintFloor':result=bindImportedPaint438(ctx,p,job,driver,def);break;
    case 'Rescue': result=bindImportedRescue418(ctx,p,t.node,job,j.toil,j.forced);break;
    case 'HaulToCell': result=haul(j);break;
@@ -330,7 +331,8 @@ export function importActiveJobs(ctx:ImportContext):void {
     result=haul({...j,job:normalized});break;
    }
    case 'Research':result=research(j);break;
-   case 'WatchTelevision':case 'Play_Horseshoes':case 'Play_Chess':result=recreation(j);break;
+   case 'WatchTelevision':result=bindImportedTelevision446(ctx,p,t.node,job,driver);break;
+   case 'Play_Horseshoes':case 'Play_Chess':result=recreation(j);break;
    case 'Harvest':case 'Sow':case 'CutPlant':result=growing(j);break;
    case 'LayDown':result=sleeping(j);break;
    case 'Clean':result=cleaning(j);break;
@@ -339,7 +341,7 @@ export function importActiveJobs(ctx:ImportContext):void {
    case 'DoBill':result=production(j);break;
    default: result=reject('Type ou stade du JobDriver Core non traduit.');
   }
-  if(result.ok){notes.countAfter('active-jobs');notes.def('active-jobs',def,'adapted',def,result.detail??'Tâche reprise sur ses cibles réelles; chemin Core recalculé.');}
+  if(result.ok){const movement=resumeImportedJobMovement446(ctx,p,t.node);if(movement)result.detail=(result.detail?result.detail+' ':'')+movement;notes.countAfter('active-jobs');notes.def('active-jobs',def,'adapted',def,result.detail??'Tâche reprise sur ses cibles réelles; chemin Core recalculé.');}
   else {notes.def('active-jobs',def,'dropped',undefined,result.reason,1,result.origin);notes.lost('active-jobs',`${p.name} — ${def}: ${result.reason}`);}
   const queued=items(t.node,'jobs/jobQueue/jobs');if(queued.length)notes.lost('active-jobs',`${p.name} — ${queued.length} jobs en file Core, non transformés en ordres forcés.`);
  }

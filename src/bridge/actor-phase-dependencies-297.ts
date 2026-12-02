@@ -29,6 +29,7 @@ import {autoSlaughterTargets} from '../sim/auto-slaughter';
 import {isColonist} from '../sim/affiliation';
 import {frozenDataCopy297} from './core-frozen-copy-297';
 import type {ActorPileJoin379} from './actor-pile-join-379';
+import {televisionBedRest446} from '../sim/television-bed-state-446';
 
 export const POSE_SLEEP=18,POSE_DEAD=19,POSE_FIGHT_READY=22,READING_ACTIVITY295=14;
 export function seatedOnFurniture(pawn:Pawn):boolean {
@@ -51,7 +52,7 @@ export function workActivity(pawn:Pawn):number {
 export function animationPose(pawn:Pawn,workPose:number,smallMelee:boolean,seated:boolean,lyingAwake=false):number {
   if(pawn.state==='dead')return POSE_DEAD;
   if(pawn.state==='sleeping'||pawn.medicalSleep||anestheticStage(pawn.health?.anesthetic?.severity??0)==='sedated')return POSE_SLEEP;
-  if(lyingAwake)return 1;
+  if(lyingAwake||televisionBedRest446(pawn))return 1;
   if(pawn.health?.foodPoisoning?.vomit||pawn.health?.flu?.vomit||pawn.health?.immuneDiseases?.malaria?.vomit)return 10;
   if(pawn.stun&&!medicallyStopped(pawn))return 9;
   if(pawn.melee?.strike)return smallMelee?WORK_POSE.groundMelee:8;
@@ -188,8 +189,8 @@ function captureDependencies297(world:World,held?:ActorPhaseDependencies297,reso
  }
  const scale=new WildlifeBodyScale(),quotas=autoSlaughterTargets(world);
  const human=world.pawns.map(p=>{
-  const contact=humanWorkContact297(world,p,pawnsById,jobs,0,pileJoin?.byId),couple=coupleBed285(world,p),sleepId=p.need?.kind==='sleep'?p.need.bedId:null;
-  const bed=couple??((p.state==='sleeping'||p.state==='resting'||p.state==='downed')&&sleepId!==null?structureById(world,sleepId):undefined);
+  const contact=humanWorkContact297(world,p,pawnsById,jobs,0,pileJoin?.byId),couple=coupleBed285(world,p),viewing=televisionBedRest446(p),sleepId=p.need?.kind==='sleep'?p.need.bedId:viewing?.bedId??null;
+  const bed=couple??((!!viewing||p.state==='sleeping'||p.state==='resting'||p.state==='downed')&&sleepId!==null?structureById(world,sleepId):undefined);
   const slot=bed?pawnBedSlot(p,bed):undefined,seated=seatedOnFurniture(p),small=!!p.melee?.strike&&!!world.wildlife?.animals.some(a=>a.id===p.melee!.strike!.targetId&&a.species==='hare');
   const recreation=p.recreation.task,paste=pasteCollectionSource(p),identity=appearanceOf(p,world.seed),body=bodies.get(p.id),visitor=world.visitors?.groups.find(g=>g.id===p.visitor?.group);
   const dining=p.state==='eating'&&p.need?.kind==='eat'&&p.need.dining?adjacentTable(world,p):null;

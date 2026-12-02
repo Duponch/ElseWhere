@@ -1,5 +1,6 @@
 import {isBedKind,isDoubleBedKind,isGroundSleepingSpotKind,isBedrollKind} from '../sim/bed-kinds';
 import {bedSlotBodyCenter,bedSlotsCount} from '../sim/bed-slots';
+import {televisionBedRest446} from '../sim/television-bed-state-446';
 import {captureActorBeds256} from '../sim/actor-bed-local-256';
 import {registeredCampaign,registeredMapId} from '../sim/world-map-context';
 import {targetBuildingPlayerUse263} from '../sim/world-target-building-263';
@@ -35,7 +36,7 @@ export function captureBedOwners(world:World):ReadonlyMap<number,readonly BedOwn
 }
 
 function inOwnBed(pawn:Pawn,bed:Structure):boolean {
-  return (pawn.state==='sleeping'||pawn.state==='resting'||pawn.state==='downed')&&pawn.need?.kind==='sleep'&&pawn.need.phase==='sleep'&&pawn.need.bedId===bed.id;
+  return (pawn.state==='sleeping'||pawn.state==='resting'||pawn.state==='downed')&&pawn.need?.kind==='sleep'&&pawn.need.phase==='sleep'&&pawn.need.bedId===bed.id||televisionBedRest446(pawn)?.bedId===bed.id;
 }
 /** Core hides medical-bed owners and names whose owner is already lying in
  * that bed. 3D adaptation: anchor above each durable slot, stagger the two

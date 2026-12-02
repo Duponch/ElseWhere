@@ -43,6 +43,9 @@ import { pawnBody } from './health-rules.ts';
 import { cellIndex, routeToCell } from './pathfinding.ts';
 import type { NeedContext } from './needs.ts';
 import type { Pawn, World } from './types.ts';
+import {fallingAsleepBlocked} from './disturbance-state.ts';
+import {televisionBedRest446} from './television-bed-state-446.ts';
+import {patientWork} from './patient-rest.ts';
 
 const labels: Record<RecreationActivity,string> = {'use-telescope':'observer au télescope',horseshoes: 'jouer aux fers à cheval', skygaze: 'observer le ciel', chess:'jouer aux échecs','social-relax':'se détendre ensemble','visit-sick':'rendre visite à un malade','watch-television':'regarder la télévision',party:'participer à la fête',read:'lire un roman',hoopstone:JOY_TABLE_BY_ACTIVITY_354.hoopstone.activityLabel,billiards:JOY_TABLE_BY_ACTIVITY_354.billiards.activityLabel,'game-of-ur':JOY_TABLE_BY_ACTIVITY_354['game-of-ur'].activityLabel,poker:JOY_TABLE_BY_ACTIVITY_354.poker.activityLabel,'view-art':'admirer une œuvre d’art'};
 const urgentDoctorCall=(world:World,pawn:Pawn):boolean=>urgentWorkEnabled(pawn,'doctor',world)&&world.pawns.some(p=>p!==pawn&&allowedAreaAllows(world,pawn,p)&&lyingPatient(p)&&urgentTreatment(p));
@@ -60,12 +63,18 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
   if (joy.task) {
     const assignment=assignmentAt(world,pawn);
     const television=joy.task.activity==='watch-television'?structureById(world,joy.task.buildingId):undefined;
-    if (assignment==='work' || urgentMedicalTask(pawn,world) || urgentDoctorCall(world,pawn)
+    const watchingInBed=joy.task.activity==='watch-television'&&joy.task.televisionBedId446!==undefined;
+    if(watchingInBed&&joy.task.phase==='active'&&pawn.rest<75&&pawn.hunger>0&&!fallingAsleepBlocked(world,pawn)){
+      const bed=televisionBedRest446(pawn),medical=patientWork(pawn,world.schemaVersion);
+      if(context.release()&&bed){pawn.need={kind:'sleep',phase:'sleep',...bed,...medical?{medical}:{}};pawn.state=medical?'resting':'sleeping';if(medical)pawn.medicalSleep=true;}
+      return true;
+    }
+    if (assignment==='work'&&!watchingInBed || urgentMedicalTask(pawn,world) || urgentDoctorCall(world,pawn)
       || joy.task.activity==='visit-sick'&&world.pawns.some(p=>p.id===joy.task!.patientId&&urgentTreatment(p))
       || joy.task.activity==='chess'&&pawnBody(pawn).capacities.manipulation<=0
       || isJoyTableActivity354(joy.task.activity)&&!joyTableCapable354(pawn,joy.task.activity)
       || joy.task.activity==='use-telescope'&&pawnBody(pawn).capacities.sight<=0
-      || joy.task.activity==='watch-television'&&(world.schemaVersion<190||!isColonist(pawn)||!!pawn.prisoner||!!pawn.visitor||pawnBody(pawn).capacities.sight<=0)
+      || joy.task.activity==='watch-television'&&(world.schemaVersion<190||!isColonist(pawn)||!!pawn.prisoner||!!pawn.visitor||pawnBody(pawn).capacities.sight<=0||watchingInBed&&!pawnBody(pawn).canBeAwake)
       || (joy.task.activity==='social-relax'||joy.task.activity==='visit-sick')&&!canSocialize(world,pawn,true)
       || !allowedAreaRecreationAllowed(world,pawn,joy.task)||!recreationSiteValid(world,joy.task,undefined,context.recreationTopology,television)) { context.release(); return false; }
     const task=joy.task;
@@ -74,7 +83,7 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
       // started) keeps running while the player walks to the next shot.
       const between=task.activity==='billiards'&&task.since354!==undefined;
       if(between&&billiardsGameOver354(world,task)){context.event(`${pawn.name} termine son loisir : ${labels[task.activity]}.`);context.release();return true;}
-      if(pawn.x!==task.target.x||pawn.z!==task.target.z) {context.move(task.target,true);return true;}
+      if(pawn.x!==task.target.x||pawn.z!==task.target.z||task.activity==='watch-television'&&world.schemaVersion>=446&&(pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick)) {context.move(task.target,true);return true;}
       task.phase='active';pawn.path=[];pawn.state='recreating';
       if(!between)context.event(`${pawn.name} commence à ${labels[task.activity]}.`);
       if(task.activity==='billiards')task.since354??=world.tick;

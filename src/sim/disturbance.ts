@@ -4,18 +4,20 @@ import { updatePawnHealth } from './health.ts';
 import { impactSoundSpace } from './impact-sound.ts';
 import { carrierOf } from './rescue-state.ts';
 import type { Cell,Pawn,World } from './types.ts';
+import {televisionBedRest446} from './television-bed-state-446.ts';
 
-export const isLying=(p:Pawn):boolean=>p.state==='sleeping'||p.state==='resting'||p.state==='downed';
+export const isLying=(p:Pawn):boolean=>p.state==='sleeping'||p.state==='resting'||p.state==='downed'||!!televisionBedRest446(p);
 const asleep=(p:Pawn):boolean=>p.state==='sleeping'||!!p.medicalSleep;
 /** Only a resting service is released. A pending player queue, bed ownership,
  * captured edge, recovery and emergency cargo keep their identity and timing. */
 function wake(world:World,p:Pawn):boolean {
-  if(medicallyStopped(p)||carrierOf(world,p.id)||p.need?.kind!=='sleep'||p.need.phase!=='sleep')return false;
+  const viewing=world.schemaVersion>=446?televisionBedRest446(p):undefined;
+  if(medicallyStopped(p)||carrierOf(world,p.id)||!viewing&&(p.need?.kind!=='sleep'||p.need.phase!=='sleep'))return false;
   if(p.health&&p.health.tick<world.tick)updatePawnHealth(world,p);
   // Anchoring health can itself cause a fall/death: that also invalidates
   // projectile posture/ownership captures, even though no wake is possible.
   if(medicallyStopped(p))return true;
-  p.need=null;delete p.medicalSleep;p.state='idle';p.path=[];p.planCooldown=0;p.needCooldown=0;
+  p.need=null;if(viewing)p.recreation.task=null;delete p.medicalSleep;p.state='idle';p.path=[];p.planCooldown=0;p.needCooldown=0;
   world.events.push({tick:world.tick,type:'need',message:`${p.name} interrompt son repos après un impact.`});
   if(world.events.length>80)world.events.splice(0,world.events.length-80);
   return true;

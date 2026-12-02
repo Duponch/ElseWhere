@@ -41,7 +41,7 @@ it('requires powered viewing with same-room sight and a real free standing place
 });
 
 it('lets an awake patient see the megascreen from the occupied bed',()=>{
- const {w,s}=fixture(),p=w.pawns[0]!;p.x=10;p.z=6;s.power!.on=true;const bed:Structure={id:w.nextId++,kind:'hospital-bed',x:10,z:6,orientation:0,footprint:'standard',material:'steel'};w.structures.push(bed);p.recreation.level=10;p.recreation.bored.television=false;
+ const {w,s}=fixture(),p=w.pawns[0]!;p.x=10;p.z=6;s.orientation=2;s.power!.on=true;const bed:Structure={id:w.nextId++,kind:'hospital-bed',x:10,z:6,orientation:0,footprint:'standard',material:'steel'};w.structures.push(bed);p.recreation.level=10;p.recreation.bored.television=false;
  expect(canWatchTelevisionFromBed414(w,p,bed,s)).toBe(true);watchTelevisionDuringCare414(w,p,bed);expect(p.recreation.level).toBeGreaterThan(10);s.power!.on=false;const before=p.recreation.level;watchTelevisionDuringCare414(w,p,bed);expect(p.recreation.level).toBe(before);
 });
 

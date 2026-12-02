@@ -4,13 +4,15 @@ import { bedSlotCell,pawnBedSlot } from './bed-slots.ts';
 import { carrierOf } from './rescue-state.ts';
 import { activeVitalsMonitor } from './vitals-monitor.ts';
 import type { Pawn,Structure,World } from './types.ts';
+import {televisionBedRest446} from './television-bed-state-446.ts';
 
 /** Current physical service only. A reservation, journey or carried body is
  * not a bed use. Callers already resolving the carrier can supply that result. */
 export function currentMedicalBed(world:World,pawn:Pawn,carried=!!carrierOf(world,pawn.id)):Structure|undefined {
-  const need=pawn.need;
+  const viewing=world.schemaVersion>=446?televisionBedRest446(pawn):undefined;
+  const need=pawn.need?.kind==='sleep'&&pawn.need.phase==='sleep'?pawn.need:viewing;
   if(carried||pawn.state==='dead'||pawn.health?.death||pawn.moveCooldown!==0||pawn.motion&&pawn.motion.end>world.tick||
-    !['sleeping','resting','downed'].includes(pawn.state)||need?.kind!=='sleep'||need.phase!=='sleep'||need.bedId===null)return;
+    !viewing&&!['sleeping','resting','downed'].includes(pawn.state)||!need||need.bedId===null)return;
   return world.structures.find(bed=>{
     if(bed.id!==need.bedId||!isBedKind(bed.kind))return false;
     if(isDoubleBedKind(bed.kind)){

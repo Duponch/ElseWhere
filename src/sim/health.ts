@@ -41,6 +41,7 @@ import {markCorpseWornApparel284} from './apparel-provenance-284.ts';
 import { currentMedicalBed,bedHealPerDay,bedImmunityFactor } from './hospital-medical-stats.ts';
 import {coupleBed285} from './couple-bed-285.ts';
 import {medicalCivilTick271,medicalElapsedTicks271} from './suspended-human-clock-271.ts';
+import {televisionBedRest446} from './television-bed-state-446.ts';
 
 export function healthRandom(world:Pick<World,'rng'>):number {let n=world.rng;n^=n<<13;n^=n>>>17;n^=n<<5;world.rng=n>>>0;return world.rng/0x100000000;}
 function announce(world:World,message:string):void {world.events.push({tick:world.tick,type:'need',message});if(world.events.length>80)world.events.splice(0,world.events.length-80);}
@@ -75,6 +76,7 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
       const wasSleeping=pawn.state==='sleeping';
       const coupled=pawn.coupleTask285,physicalCoupleBed=isSchema285OrLater(world.schemaVersion)&&coupled&&!carrierOf(world,pawn.id)?coupleBed285(world,pawn):undefined;
       const bed=pawn.need?.kind==='sleep'&&pawn.need.phase==='sleep'&&pawn.need.bedId!==null?pawn.need
+        :world.schemaVersion>=446&&televisionBedRest446(pawn)?{kind:'sleep' as const,phase:'sleep' as const,...televisionBedRest446(pawn)!}
         :physicalCoupleBed&&coupled?{kind:'sleep' as const,phase:'sleep' as const,bedId:physicalCoupleBed.id,target:{x:pawn.x,z:pawn.z},
           ...coupled.roomRest?{roomRest:coupled.roomRest}:{},...coupled.medical?{medical:coupled.medical}:{}}:null;
       interruptWork(world,pawn,retainTravellingCargo);

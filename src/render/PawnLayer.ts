@@ -24,6 +24,7 @@ import {humanGesture,humanGestureCode,downedWigglePhase,HUMAN_GESTURE} from './a
 import {TSL_GESTURE_OPS,gestureNode,tslNode,tslBool} from './actor-idle-gestures-tsl';
 import { bedSlotBodyCenter,pawnBedSlot } from '../sim/bed-slots';
 import {coupleBed285} from '../sim/couple-bed-285';
+import {televisionBedRest446} from '../sim/television-bed-state-446';
 import {structureById} from '../sim/structure-navigation';
 import { corpseStage,CORPSE_ROT_TICKS,CORPSE_DESSICATION_TICKS } from '../sim/corpses';
 import { corpseVisualMask } from './corpse-presentation';
@@ -1527,12 +1528,12 @@ export class PawnLayer {
         yaw = from.w + Math.atan2(Math.sin(target - from.w), Math.cos(target - from.w));
       }
       if(pawn.state==='dead'&&!pawn.motion)yaw=initialYaw;
-      const bedId = pawn.need?.kind === 'sleep' ? pawn.need.bedId : null;
+      const viewingBed=televisionBedRest446(pawn),bedId = pawn.need?.kind === 'sleep' ? pawn.need.bedId : viewingBed?.bedId??null;
       if(pawn.feed?.phase==='feed'){const p=pawnsById.get(pawn.feed.patientId);if(p)yaw=Math.atan2(p.x-pawn.x,p.z-pawn.z);}
       if(pawn.tend?.phase==='tend'&&pawn.tend.patientId!==pawn.id){const p=pawnsById.get(pawn.tend.patientId);if(p)yaw=Math.atan2(p.x-pawn.x,p.z-pawn.z);}
       if(pawn.surgery?.phase==='work'){const p=pawnsById.get(pawn.surgery.patientId);if(p)yaw=Math.atan2(p.x-pawn.x,p.z-pawn.z);}
       const coupleBed=coupleBed285(world,pawn);
-      const bed = coupleBed??((pawn.state === 'sleeping'||pawn.state==='resting'||pawn.state==='downed') && bedId !== null ? findStructure(bedId) : undefined);
+      const bed = coupleBed??((!!viewingBed||pawn.state === 'sleeping'||pawn.state==='resting'||pawn.state==='downed') && bedId !== null ? findStructure(bedId) : undefined);
       const benchSeat=prepared?phaseBenchSeated297(prepared,pawn):benchSeated(world,pawn),seated=seatedOnFurniture(pawn)||benchSeat;
       let px = pawn.x, pz = pawn.z, py = seated||pawn.state==='eating'||pawn.state==='sleeping'||pawn.state==='resting'||medicallyStopped(pawn)?0:this.travelSurfaces.get(pawn.z*world.width+pawn.x)??0;
       const body=bodies.get(pawn.id);

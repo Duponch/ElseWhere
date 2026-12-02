@@ -74,7 +74,7 @@ export function validateRecreation(world: World, version: number): string[] {
       }
       continue;
     }
-    if(!record(task)||Object.keys(task).some(k=>!['activity','target','buildingId','seatId','patientId','phase','elapsed','partyStartedAtCore',...(version>=354&&task.activity==='billiards'?['shot354','since354']:[])].includes(k))
+    if(!record(task)||Object.keys(task).some(k=>!['activity','target','buildingId','seatId','patientId','phase','elapsed','partyStartedAtCore',...(version>=446&&task.activity==='watch-television'?['televisionBedId446']:[]),...(version>=354&&task.activity==='billiards'?['shot354','since354']:[])].includes(k))
       ||!['skygaze','horseshoes',...(version>=122?['chess']:[]),...(version>=124?['social-relax','visit-sick']:[]),...(version>=190?['watch-television']:[]),...(version>=396?['use-telescope']:[]),...(version>=354?JOY_TABLE_ACTIVITIES_354:[]),...(isViewArtSchema366(version)?['view-art']:[]),...((version===292||(version===293||version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))?['party']:[])].includes(task.activity as string)||!['travel','active'].includes(task.phase as string)
       ||!Number.isInteger(task.elapsed)||(task.elapsed as number)<0||(task.elapsed as number)>=(task.activity==='party'?1502:task.activity==='visit-sick'?VISIT_SICK_DURATION:RECREATION_DURATION)
       ||!record(task.target)||!Number.isInteger(task.target.x)||!Number.isInteger(task.target.z)
@@ -83,6 +83,7 @@ export function validateRecreation(world: World, version: number): string[] {
     if(pawn.jobId!==null||pawn.haul||pawn.cooking||pawn.need)errors.push('Recreation conflicts with another task.');
     if(task.seatId!==undefined&&(version<122||!['chess','social-relax','visit-sick',...(version>=190?['watch-television']:[]),...(version>=354?['game-of-ur','poker']:[])].includes(task.activity as string)||!Number.isSafeInteger(task.seatId)||Number(task.seatId)<1))errors.push('Invalid recreation seat.');
     if(task.patientId!==undefined&&(version<124||task.activity!=='visit-sick'||!Number.isSafeInteger(task.patientId)||Number(task.patientId)<1))errors.push('Invalid recreation patient.');
+    if('televisionBedId446' in task&&(version<446||task.activity!=='watch-television'||!Number.isSafeInteger(task.televisionBedId446)||Number(task.televisionBedId446)<1))errors.push('Invalid or future television bed.');
     // Schema 354: a billiards player walking to the next shot keeps the game clock.
     const billiardsWalk=version>=354&&task.activity==='billiards'&&task.phase==='travel'&&task.since354!==undefined;
     if(version>=354&&task.activity==='billiards'&&(!Number.isInteger(task.shot354)||Number(task.shot354)<0||Number(task.shot354)>=RECREATION_DURATION||task.phase==='travel'&&task.shot354!==0

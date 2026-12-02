@@ -5,6 +5,7 @@ import { isTelevisionCell,televisionCapacity } from './television-recreation.ts'
 import { RECREATION_DURATION } from './recreation-rules.ts';
 import type { Pawn,Structure,World } from './types.ts';
 import {developerResearchPlacement381} from './developer-import-381.ts';
+import {televisionBedPlace446} from './bed-television-446.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,min:number,max=Number.MAX_SAFE_INTEGER):boolean=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
@@ -71,7 +72,7 @@ export function validTelevisionTasks(w:World):boolean {
       places.set(cell,tvTask);
     }else if(tvTask)return false;
     if(!tvTask)continue;
-    if(!object(task)||Object.keys(task).some(k=>!['activity','target','buildingId','seatId','phase','elapsed'].includes(k))
+    if(!object(task)||Object.keys(task).some(k=>!['activity','target','buildingId','seatId','phase','elapsed',...(w.schemaVersion>=446?['televisionBedId446']:[])].includes(k))
       ||!integer(task.buildingId,1,w.nextId-1)||task.seatId!==undefined&&!integer(task.seatId,1,w.nextId-1)||!integer(task.elapsed,0,RECREATION_DURATION-1)
       ||!['travel','active'].includes(task.phase)||p.jobId!==null||p.haul||p.cooking||p.need
       ||p.research||p.hunting||p.feed||p.tend||p.surgery||p.rescue||p.burial||p.cleaning||p.animalHandling||p.animalCare||p.equipmentTask
@@ -79,7 +80,10 @@ export function validTelevisionTasks(w:World):boolean {
     const tv=w.structures.find(s=>s.id===task.buildingId&&isTelevision(s.kind)),seat=w.structures.find(s=>s.id===task.seatId&&isDiningSeat(s.kind));
     const seatKey=seat?.kind==='couch'?-1-(Number(task.target.z)*w.width+Number(task.target.x)):seat?.id;
     if(!tv||!isTelevisionCell(tv,task.target as {x:number;z:number}))return false;
-    if(task.seatId===undefined?tv.kind!=='flatscreen-television'&&tv.kind!=='megascreen-television':!seat||!seatAt(seat,task.target as {x:number;z:number})||seats.has(seatKey!))return false;
+    if(task.televisionBedId446!==undefined){
+      const bed=w.structures.find(s=>s.id===task.televisionBedId446);
+      if(!integer(task.televisionBedId446,1,w.nextId-1)||task.seatId!==undefined||!bed||!televisionBedPlace446(w,p,bed,task.target))return false;
+    }else if(task.seatId===undefined?tv.kind!=='flatscreen-television'&&tv.kind!=='megascreen-television':!seat||!seatAt(seat,task.target as {x:number;z:number})||seats.has(seatKey!))return false;
     if(task.phase==='travel'?(p.state!=='moving'||task.elapsed!==0):(p.state!=='recreating'||p.path.length>0||p.moveCooldown>0||p.x!==task.target.x||p.z!==task.target.z))return false;
     if(seatKey!==undefined)seats.add(seatKey);
     const count=(users.get(tv.id)??0)+1;if(count>televisionCapacity(tv.kind))return false;users.set(tv.id,count);

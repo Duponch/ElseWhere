@@ -11,6 +11,8 @@ export type RecreationActivity = 'skygaze' | 'horseshoes' | 'chess' | 'social-re
   /** Schema 366: JoyGiver_ViewArt, Meditative (the solitary kind). */
   | 'view-art' | 'use-telescope';
 export interface OrdinaryRecreationTask { activity: Exclude<RecreationActivity,'read'>; target: Cell; buildingId: number | null; seatId?: number; patientId?: number; partyStartedAtCore?:number; phase: 'travel' | 'active'; elapsed: number;
+  /** Core WatchBuilding targetC: actual bed, with target the sleeping slot. */
+  televisionBedId446?:number;
   /** Schema 354 billiards only: local ticks of the current shot (JobDriver_PlayBilliards ShotDuration)
    * and the tick the game began, its clock running through the walks between shots. */
   shot354?: number; since354?: number }
