@@ -28,6 +28,7 @@ function local(){
 test('a new collective group loads and departs with actual simple meals despite rejecting both scout provisions',()=>{
  const {w,map,p,command,until}=local(),health=p.health;
  command({type:'food-policy-update',policyId:p.foodPolicyId,name:'Repas simples seulement',allowed:['simple-meal']});
+ command({type:'area',action:'home',from:{x:13,z:23},to:{x:13,z:23}});
  addMaterial(map,'food',4,{type:'ground',x:13,z:23},'simple-meal');flushRegisteredMap(map);
  const food=map.piles.find(i=>i.item==='simple-meal'&&i.owner.type==='ground')!,sourceId=food.id,sourceQuantity=food.quantity;
  expect(validateWorld(w)).toEqual([]);expect(w.foodPolicies.find(r=>r.id===p.foodPolicyId)!.allowed).toEqual(['simple-meal']);

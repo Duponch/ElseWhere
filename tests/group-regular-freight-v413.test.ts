@@ -7,6 +7,7 @@ import {validAncientMonumentState256} from '../src/sim/ancient-monument-save-256
 import {validGlowPodPacked256} from '../src/sim/cave-glowpod-minification-256';
 import {validateFurniture} from '../src/sim/furniture-transfer-save';
 import {expect,test} from 'vitest';
+import {applyCommand} from '../src/sim/engine';
 import {deconstructionCamp,fixtureBuilding} from './scenarios/deconstruction';
 import {addMaterial} from '../src/sim/materials';
 import {emptyGroupLedger,previewGroupLoading,prepareGroupPickup,commitGroupPickup} from '../src/sim/group-loading';
@@ -35,6 +36,11 @@ function pile(w:World,item:ItemId,quantity:number,owner?:MaterialPile['owner']):
  const actual=owner??{type:'ground' as const,x:3+w.piles.length%8,z:5+Math.floor(w.piles.length/8)};
  addMaterial(w,ITEM_DEFINITIONS[item].kind,quantity,actual,item);return w.piles.at(-1)!;
 }
+function makeHomeSource(w:World,p:MaterialPile):void {
+ if(p.owner.type!=='ground')throw Error('Prepared source needs its real ground owner');
+ const cell={x:p.owner.x,z:p.owner.z};
+ expect(applyCommand(w,{type:'area',action:'home',from:cell,to:cell})).toMatchObject({ok:true});
+}
 function group(w:World):PreparingGroup {return {id:1,startedAt:w.tick,destination:1,phase:'loading',memberIds:w.pawns.map(p=>p.id),rendezvous:{x:3,z:4},meeting:[],manifest:[],cursor:0,exits:[],ledger:emptyGroupLedger(),freight:newGroupFreight(),travelPreparation:true};}
 function pack(w:World,kind:PackedFurniture['building']['kind'],owner:PackedFurniture['owner'],x=220):PackedFurniture {
  const building=fixtureBuilding(w,kind,x,17);w.structures=w.structures.filter(s=>s!==building);
@@ -50,14 +56,21 @@ test('existing regular goods use verified grams; previous contracts and excluded
 
 test('real preview admits medicines/components, applies the actual permission authority, and keeps source state unchanged',()=>{
  const w=camp(),a=pile(w,'medicine',2),b=pile(w,'advanced-component',3);setMaterialForbidden256(b,true);
+ makeHomeSource(w,a);
  const authority=groupFormationAuthority(w),before=JSON.stringify(w);
- expect(groupSourceChoices(w).find(p=>p.pile===a)?.available).toBe(2);expect(groupSourceChoices(w).find(p=>p.pile===b)?.reason).toContain('interdit');
+ expect(groupSourceChoices(w).find(p=>p.pile===a)?.available).toBe(2);expect(groupSourceChoices(w).some(p=>p.pile===b)).toBe(false);
  expect(previewGroupLoading(w,w.pawns.map(p=>p.id),[{pileId:b.id,quantity:1}],authority).kind).toBe('refused');
  expect(previewGroupLoading(w,w.pawns.map(p=>p.id),[{pileId:a.id,quantity:2}],authority).kind).toBe('ready');expect(JSON.stringify(w)).toBe(before);
+ makeHomeSource(w,b);
+ const selected=JSON.stringify(w);
+ expect(groupSourceChoices(w).find(p=>p.pile===b)?.available).toBe(3);
+ expect(previewGroupLoading(w,w.pawns.map(p=>p.id),[{pileId:b.id,quantity:1}],groupFormationAuthority(w)).kind).toBe('ready');
+ expect(JSON.stringify(w)).toBe(selected);
 });
 
 test('physical split pickups keep their receipt objects and final whole pickup keeps the original source ID',()=>{
  const w=camp();for(const p of w.pawns)pile(w,'steel',20,{type:'inventory',pawnId:p.id});const source=pile(w,'component',50),original=source.id;
+ makeHomeSource(w,source);
  const preview=previewGroupLoading(w,w.pawns.map(p=>p.id),[{pileId:source.id,quantity:50}],groupFormationAuthority(w));expect(preview.kind).toBe('ready');if(preview.kind!=='ready')throw Error('Missing actual loading preview');expect(preview.manifest.length).toBeGreaterThan(1);
  const g=group(w);g.manifest=preview.manifest;w.worldGroups!.groups.push({originMapId:w.worldMaps!.rootMapId!,localMapId:w.worldMaps!.rootMapId!,context:{seed:w.seed,width:w.width,height:w.height},state:g});
  withWorldGroup(w,g.id,local=>{while(g.cursor<g.manifest.length){const line=g.manifest[g.cursor]!,p=local.pawns.find(p=>p.id===line.carrierId)!;if(source.owner.type!=='ground')throw Error('Remaining source lost its actual ground owner');Object.assign(p,{x:source.owner.x-1,z:source.owner.z,path:[],moveCooldown:0});delete p.motion;
