@@ -10,13 +10,13 @@ import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation
 import {SCHEMA_VERSION,type Job,type World} from '../src/sim/types.ts';
 import {preparedMap} from './helpers/world-maps-v255.ts';
 import {smoothFloorCamp458} from './scenarios/smooth-floor-v458.ts';
-import {prisonerSurgeryCamp457} from './scenarios/prisoner-surgery-v457.ts';
+import {asOldSchema,numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
 type Camp=ReturnType<typeof smoothFloorCamp458>;
 const index=(c:Camp)=>c.cell.z*c.world.width+c.cell.x;
 const worker=(c:Camp)=>c.world.pawns.find(p=>p.id===c.workerId)!;
 const targetJob=(c:Camp)=>c.world.jobs.find(j=>j.kind==='smooth-floor'&&j.x===c.cell.x&&j.z===c.cell.z);
-const historical280=(w:World):World=>{const copy=structuredClone(w);Object.assign(copy,{schemaVersion:280});return copy;};
+const historical280=(phase:'before'|'excavated'|'surgery'):World=>JSON.parse(readHistoricalSave(new URL(`./fixtures/legacy-smooth-floor-280-${phase}.json.gz`,import.meta.url)));
 
 /** The common scenario starts BEFORE excavation, with finite property and no
  * favorable stream. Only ordinary commands/ticks below create both surfaces. */
@@ -64,29 +64,30 @@ function terrainCandidate(packet:SnapshotMessage,source:World,bad:World):Snapsho
 }
 
 test('valid280 BEFORE world migrates by number alone without mining, smoothing, job, inventory or random adoption',()=>{
- const c=smoothFloorCamp458(),old=historical280(c.world),raw=JSON.stringify(old),loaded=deserializeWorld(raw);
- expect(SCHEMA_VERSION).toBe(281);expect(validateWorld(loaded)).toEqual([]);
- expect(JSON.parse(serializeWorld(loaded))).toEqual({...old,schemaVersion:SCHEMA_VERSION});
- expect(loaded.tiles[index(c)]).toMatchObject({terrain:'rock',stone:c.stone});expect(loaded.jobs).toEqual([]);
+ const old=historical280('before'),raw=JSON.stringify(old),loaded=deserializeWorld(raw);
+ expect(validateWorld(loaded)).toEqual([]);
+ expect(loaded).toEqual(numberOnlyWorld(JSON.parse(raw)));
+ expect(loaded.tiles[14*old.width+14]).toMatchObject({terrain:'rock',stone:'granite'});expect(loaded.jobs).toEqual([]);
  expect(loaded.tick).toBe(old.tick);expect(loaded.rng).toBe(old.rng);expect(loaded.nextId).toBe(old.nextId);
  expect(JSON.stringify(old)).toBe(raw);publication(old);
 });
 
 test('real new intent and real completed terrain cannot enter280 before migration, including fresh public delta and sparse terrain owner lanes',()=>{
- const c=excavated(),w=c.world;Object.assign(w,{schemaVersion:280});const q=publication(w),retained=structuredClone(q.a.world),shown=structuredClone(q.b.world);
- // Only the real command runs under281. Keep this same World and its arrays
- // while testing the forbidden280 successor, so it is a genuine delta.
- Object.assign(w,{schemaVersion:281});const j=ordered(c);Object.assign(w,{schemaVersion:280});
- expect(validSmoothFloorsHistoricalTransport281(w,280)).toBe(false);expect(()=>deserializeWorld(JSON.stringify(w))).toThrow();
- rejectCheckpoint(structuredClone(new SnapshotEncoder().encode(w,0,0)),'future smooth mandate in280');
- const delta=structuredClone(q.encoder.encode(w,0,0));expect(delta.kind).toBe('delta');
+ const c=excavated(),w=c.world,old=historical280('excavated');
+ expect(old.tiles[index(c)]).toMatchObject({terrain:'rough-stone',stone:c.stone});
+ const q=publication(old),retained=structuredClone(q.a.world),shown=structuredClone(q.b.world);
+ const j=ordered(c),forged={...structuredClone(j),id:old.nextId++};old.jobs.push(forged);
+ expect(validSmoothFloorsHistoricalTransport281(old,280)).toBe(false);expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
+ rejectCheckpoint(structuredClone(new SnapshotEncoder().encode(old,0,0)),'future smooth mandate in280');
+ const delta=structuredClone(q.encoder.encode(old,0,0));expect(delta.kind).toBe('delta');
  expect(q.strict.adopt(structuredClone(delta)).status).toBe('resync');expect(q.resident.adopt(structuredClone(delta)).status).toBe('resync');
  expect(q.a.world).toEqual(retained);expect(q.b.world).toEqual(shown);
- const corrected=structuredClone(delta);corrected.world.jobs=corrected.world.jobs.filter(job=>job.id!==j.id);
+ const corrected=structuredClone(delta);corrected.world.jobs=corrected.world.jobs.filter(job=>job.id!==forged.id);
  expect(q.strict.adopt(structuredClone(corrected)).status).toBe('applied');expect(q.resident.adopt(corrected).status).toBe('applied');
  // The hostile candidates never delete the actual simulation's mandate.
- expect(targetJob(c)).toBe(j);Object.assign(w,{schemaVersion:281});worked(c);finished(c);
- const raw=serializeWorld(w),old=historical280(w),tile=structuredClone(w.tiles[index(c)]!);
+ expect(targetJob(c)).toBe(j);worked(c);finished(c);
+ const raw=serializeWorld(w),tile=structuredClone(w.tiles[index(c)]!);
+ old.jobs=old.jobs.filter(job=>job.id!==forged.id);old.tiles[index(c)]=tile;
  expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();expect(validSmoothFloorsHistoricalTransport281(old,280)).toBe(false);
  rejectCheckpoint(structuredClone(new SnapshotEncoder().encode(old,0,0)),'future completed smoothed terrain in280');
  // Pure sparse fences, derived from the played result. These fragments are
@@ -94,7 +95,7 @@ test('real new intent and real completed terrain cannot enter280 before migratio
  const lanes=[{tiles:[tile]},{worldMaps:{sites:[{map:{tiles:[tile]}}]}},
   {tiles:[{terrain:'rock',stone:c.stone,collapsedRock:{terrain:'smoothed-stone'}}]},
   {type:'snapshot',world:{schemaVersion:280},tiles:[[index(c),'smoothed-stone']] }];
- for(const lane of lanes){expect(validSmoothFloorsHistoricalTransport281(lane,280)).toBe(false);expect(validSmoothFloorsHistoricalTransport281(lane,281)).toBe(true);expect(validSmoothFloorsHistoricalTransport281(lane,282)).toBe(false);}
+ for(const lane of lanes){expect(validSmoothFloorsHistoricalTransport281(lane,280)).toBe(false);expect(validSmoothFloorsHistoricalTransport281(lane,281)).toBe(true);expect(validSmoothFloorsHistoricalTransport281(lane,SCHEMA_VERSION+1)).toBe(false);}
  expect(serializeWorld(w)).toBe(raw);
 });
 
@@ -149,12 +150,13 @@ test('real saved work and result survive both public readers; broken worker, pro
  expect(serializeWorld(w)).toBe(raw);
 });
 
-test('future282 cannot enter RAW, tile domain or fresh public checkpoint/delta, preserving the current world',()=>{
+test('the first unknown schema cannot enter RAW, tile domain or fresh public checkpoint/delta, preserving the current world',()=>{
  const c=smoothFloorCamp458(),w=c.world,q=publication(w),retained=structuredClone(q.a.world),shown=structuredClone(q.b.world),future=structuredClone(w);
- Object.assign(future,{schemaVersion:282});expect(validSmoothFloorWorld281(future)).toBe(false);expect(()=>deserializeWorld(JSON.stringify(future))).toThrow();
- expect(validSmoothFloorTile281({terrain:'smoothed-stone',stone:'granite'},282)).toBe(false);
- const full=structuredClone(q.packet);Object.assign(full.world,{schemaVersion:282});rejectCheckpoint(full,'future schema282');
- const good=structuredClone(q.encoder.encode(w,0,0)),bad=structuredClone(good);expect(good.kind).toBe('delta');Object.assign(bad.world,{schemaVersion:282});
+ const schemaVersion=SCHEMA_VERSION+1;
+ Object.assign(future,{schemaVersion});expect(validSmoothFloorWorld281(future)).toBe(false);expect(()=>deserializeWorld(JSON.stringify(future))).toThrow();
+ expect(validSmoothFloorTile281({terrain:'smoothed-stone',stone:'granite'},schemaVersion)).toBe(false);
+ const full=structuredClone(q.packet);Object.assign(full.world,{schemaVersion});rejectCheckpoint(full,'future schema');
+ const good=structuredClone(q.encoder.encode(w,0,0)),bad=structuredClone(good);expect(good.kind).toBe('delta');Object.assign(bad.world,{schemaVersion});
  expect(q.strict.adopt(structuredClone(bad)).status).toBe('resync');expect(q.resident.adopt(bad).status).toBe('resync');
  expect(q.a.world).toEqual(retained);expect(q.b.world).toEqual(shown);
  expect(q.strict.adopt(structuredClone(good)).status).toBe('applied');expect(q.resident.adopt(good).status).toBe('applied');
@@ -169,22 +171,20 @@ test('completed original stone remains authoritative on an inactive real map and
  const other=preparedMap(w,tile.id,'legacy-site',false),id=w.worldMaps!.sites.find(s=>s.map?.pawns===other.pawns)!.id;
  promoteRootMap(w,id);expect(applyCommand(w,{type:'map-view',mapId:id})).toEqual({ok:true});
  const original=registeredMapForValidation(w,0)!;expect(original.tiles[index(c)]).toMatchObject({terrain:'smoothed-stone',stone:c.stone});expect(validateWorld(w)).toEqual([]);
- const raw=serializeWorld(w);expect(serializeWorld(deserializeWorld(raw))).toBe(raw);expect(()=>deserializeWorld(JSON.stringify(historical280(w)))).toThrow();
+ const raw=serializeWorld(w);expect(serializeWorld(deserializeWorld(raw))).toBe(raw);
+ const historical=asOldSchema(raw,280);expect(validSmoothFloorsHistoricalTransport281(JSON.parse(historical),280)).toBe(false);expect(()=>deserializeWorld(historical)).toThrow();
  const bad=structuredClone(w);delete bad.worldMaps!.sites.find(s=>s.id===0)!.map!.tiles[index(c)]!.stone;
  expect(validateWorld(bad).length).toBeGreaterThan(0);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();expect(serializeWorld(w)).toBe(raw);
 });
 
 test('a real ongoing captive prosthesis service from280 migrates to281 by number alone with request, task, doses and anatomy unchanged',()=>{
- const c=prisonerSurgeryCamp457('missing-leg'),w=c.world,doctor=w.pawns.find(p=>p.id===c.doctorId)!;
- expect(validateWorld(w),JSON.stringify(c.preparation)).toEqual([]);
- expect(applyCommand(w,{type:'surgery-install',pawnId:c.patientId,part:'left-leg',implant:'prosthetic-leg'})).toEqual({ok:true});
- expect(applyCommand(w,{type:'priority',pawnId:c.doctorId,work:'doctor',value:1})).toEqual({ok:true});
- for(let n=0;n<700&&doctor.surgery?.phase!=='work';n++)stepWorld(w);
- expect(doctor.surgery?.phase).toBe('work');expect(validateWorld(w)).toEqual([]);
- const old=historical280(w),raw=JSON.stringify(old),loaded=deserializeWorld(raw);
- expect(JSON.parse(serializeWorld(loaded))).toEqual({...old,schemaVersion:281});expect(loaded.pawns.find(p=>p.id===c.doctorId)?.surgery).toEqual(doctor.surgery);
- expect(loaded.pawns.find(p=>p.id===c.patientId)?.surgeryRequest).toEqual(w.pawns.find(p=>p.id===c.patientId)?.surgeryRequest);
- expect(loaded.pawns.find(p=>p.id===c.patientId)?.health).toEqual(w.pawns.find(p=>p.id===c.patientId)?.health);
+ const old=historical280('surgery'),raw=JSON.stringify(old),loaded=deserializeWorld(raw);
+ const doctor=old.pawns.find(p=>p.surgery?.phase==='work')!,patient=old.pawns.find(p=>p.surgeryRequest?.implant==='prosthetic-leg')!;
+ expect(doctor.surgery?.phase).toBe('work');expect(patient.prisoner).toBeDefined();
+ expect(loaded).toEqual(numberOnlyWorld(JSON.parse(raw)));
+ expect(loaded.pawns.find(p=>p.id===doctor.id)?.surgery).toEqual(doctor.surgery);
+ expect(loaded.pawns.find(p=>p.id===patient.id)?.surgeryRequest).toEqual(patient.surgeryRequest);
+ expect(loaded.pawns.find(p=>p.id===patient.id)?.health).toEqual(patient.health);
  expect(loaded.rng).toBe(old.rng);expect(loaded.tick).toBe(old.tick);expect(loaded.nextId).toBe(old.nextId);expect(JSON.stringify(old)).toBe(raw);
  publication(old);publication(loaded);
 });

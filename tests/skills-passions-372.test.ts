@@ -1,6 +1,6 @@
 import {describe,expect,test,vi} from 'vitest';
 import {deserializeWorld,serializeWorld,stepWorld,validateWorld} from '../src/sim/index.ts';
-import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
+import {asOldSchema,numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 import {SCHEMA_VERSION,type Pawn} from '../src/sim/types.ts';
 import {AGE_SKILL_FACTOR_CURVE_372,AGE_SKILL_MAX_FACTOR_CURVE_372,LEVEL_FINAL_ADJUSTMENT_CURVE_372,LEVEL_RANDOM_CURVE_372,byCurve372,evaluateCurve372,generateCoreSkills372,isSkills372,roundToInt372,skillStream372,type CoreSkillBirth372} from '../src/sim/skill-generation-372.ts';
 import {BACKGROUND_SKILL_IDS,backgroundSkillRefusal,violentWorkRefusal,type BackgroundSkillId,type ColonistBackground} from '../src/sim/colonist-backgrounds.ts';
@@ -212,7 +212,8 @@ describe('saves',()=>{
     expect(serializeWorld(again)).toBe(serializeWorld(w));
   });
   test('371 migrates by its number only; nothing is regenerated',()=>{
-    const old=JSON.parse(asOldSchema(serializeWorld(game()),371)) as Record<string,unknown>,migrated=deserializeWorld(JSON.stringify(old));
+    const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema371-crashlanded.json.gz',import.meta.url));
+    const old=JSON.parse(raw) as Record<string,unknown>,migrated=deserializeWorld(raw);
     expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(serializeWorld(migrated)).toBe(serializeWorld(numberOnlyWorld(old)));
     expect((migrated.pawns.map(summary))).toEqual((old.pawns as Pawn[]).map(summary));
   });

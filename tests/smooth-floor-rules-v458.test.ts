@@ -12,7 +12,7 @@ import {initializeSnowSurface,setSnowDepth,snowDepthAt} from '../src/sim/snow-su
 import {addFilth} from '../src/sim/filth.ts';
 import {newDoorState} from '../src/sim/door-rules.ts';
 import {addMaterial} from '../src/sim/materials.ts';
-import type {World,Structure} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type World,type Structure} from '../src/sim/types.ts';
 
 /** Declared surface boundary only; the separate physical loop earns its rough
  * granite through real mining, never by using this preparation as its oracle. */
@@ -21,7 +21,8 @@ function rough(){const f=smoothFloorCamp458();f.world.tiles[f.cell.z*f.world.wid
 test.each(['granite','limestone','marble','sandstone','slate'] as const)('the %s substrate has closed prospective admission, with no materials or research',stone=>{
  const {w,cell}=rough();w.tiles[cell.z*w.width+cell.x]!.stone=stone;const before=JSON.stringify(w);
  expect(canDesignateSmoothFloor281(w,cell)).toEqual({ok:true});
- for(const version of [280,282])expect(canDesignateSmoothFloor281({...w,schemaVersion:version} as unknown as World,cell).ok).toBe(false);
+ for(const version of [280,SCHEMA_VERSION+1])expect(canDesignateSmoothFloor281({...w,schemaVersion:version} as unknown as World,cell).ok).toBe(false);
+ expect(canDesignateSmoothFloor281({...w,schemaVersion:282} as unknown as World,cell)).toEqual({ok:true});
  expect(canDesignateSmoothFloor281(w,{x:9,z:14}).ok).toBe(false);expect(canDesignateSmoothFloor281(w,{x:22,z:14}).ok).toBe(false);
  expect(JSON.stringify(w)).toBe(before);
 });
