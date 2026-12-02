@@ -90,6 +90,7 @@ function census(w:World,conversion:RwsConversion,save:RwsSave){
   workpieces:w.piles.filter(p=>p.kind==='unfinished').length,
   penoxyStacks:w.piles.filter(p=>p.item==='penoxycyline').map(p=>p.quantity).sort((a,b)=>a-b),
   completedResearch:w.research?Number(w.research.completedAt!==undefined)+Object.values(w.research).filter(v=>v&&typeof v==='object'&&'completedAt'in v&&v.completedAt!==undefined).length:0,
+  completedAdvancedLights:w.research?.advancedLights?.completedAt!==undefined,
   concreteOnSoftSand:w.tiles.filter(t=>t.terrain==='soft-sand'&&t.floor==='ancient-concrete').length,
   developerFloors:w.developerPlacements381?.floors.length??0,developerBills:w.developerPlacements381?.bills?.length??0,
   billsBeforeResearch:sum(w.structures,s=>s.bills?.filter(b=>!productionResearchUnlocked(w,b.recipe)).length??0),
@@ -127,7 +128,7 @@ type Census=ReturnType<typeof census>;
 const contracts:Record<string,{developerTest?:boolean;exact:Partial<Census>;minimum:Partial<Record<keyof Census,number>>}>={
  'bd9af6c8d0da9c9f29ff98ae2193f0ebb64f95614ec51021f6f5ae5fa2e952b3':{
   // The active BanditCamp, cache and undated EscapeShip each keep their own parent.
- developerTest:false,exact:{site:86845,core:12305756,domestic:101,animals:150,goats:16,pigs:9,thrumbos:1,pawns:12,daylilies:13,wallLamps:31,barricades:16,plants:21815,completedResearch:53,geothermal:2,batteries:[600,600,600],coolers:[-3,-3,-3,21],snow:35,pregnancy:14,fertilizedEggUnits:51,nativeHumans:12,sourceHumanIds:12,ambrosiaTolerance:1,ambrosiaPlants:20,tinctoriaPlants:4,smashedStumps:234,choppedStumps:35,burnedStumps:119,titles:10,bestMedical:12,stockCells:690,fieldCells:2060,casketHumans:1,worldSites:3,escapeShipSites:1,acceptedCoreRequests:1,acceptedBionicArms:2,heldMarineRewards:2,
+ developerTest:false,exact:{site:86845,core:12305756,domestic:101,animals:150,goats:16,pigs:9,thrumbos:1,pawns:12,daylilies:13,wallLamps:31,barricades:16,plants:21815,completedResearch:54,completedAdvancedLights:true,geothermal:2,batteries:[600,600,600],coolers:[-3,-3,-3,21],snow:35,pregnancy:14,fertilizedEggUnits:51,nativeHumans:12,sourceHumanIds:12,ambrosiaTolerance:1,ambrosiaPlants:20,tinctoriaPlants:4,smashedStumps:234,choppedStumps:35,burnedStumps:119,titles:10,bestMedical:12,stockCells:690,fieldCells:2060,casketHumans:1,worldSites:3,escapeShipSites:1,acceptedCoreRequests:1,acceptedBionicArms:2,heldMarineRewards:2,
    weather:{current:'clear',age:63152,duration:92110},deepCells:68,deepUnits:20265,deepSteelCells:58,deepSteelUnits:17265,deepUraniumCells:10,deepUraniumUnits:3000,hiddenConduits:138,ordinaryConduits:283,animalFilth:78,animalFilthThickness:112,bookcases:1,smallBookcases:2,bionicLegUnits:3,bionicEyeUnits:1,bionicHeartUnits:1},
   minimum:{animals:149,mechs:1,structures:2152,filth:1331,bills:29,packed:7,rockDamage:13,plantAge:21364,deadPeople:6,corpses:7,memories:394,relations:9,rotNonzero:257,archives:200,foodPolicies:6,apparelPolicies:5,drugPolicies:4}
  },
