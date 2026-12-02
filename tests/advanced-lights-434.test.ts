@@ -85,9 +85,11 @@ it('extends the real glow flood to radius24, preserving obstructions and source 
  expect(light[30*w.width+50]).toBeGreaterThan(0);expect(light[30*w.width+55]).toBe(0);
  s.lightColor={red:214,green:0,blue:0};expect(lightSources(w)[0]!.red).toBe(214);
  const field=new EnvironmentLightField();expect(field.update(w)).toBe(true);const color=field.colorData!,revision=field.revision;expect(color[1830*4]).toBe(255);expect(color[1830*4+2]).toBe(0);
+ const layers=field.textureData;expect(layers.subarray(0,color.length)).toEqual(field.data);expect(layers.subarray(color.length)).toEqual(color);
  expect(color[1830*4+3]).toBe(255);expect(color[(30*w.width+55)*4+3]).toBe(0);
  expect(field.update(w)).toBe(false);expect(field.colorData).toBe(color);expect(field.revision).toBe(revision);
  s.lightColor.blue=214;s.lightColor.red=0;expect(field.update(w)).toBe(true);expect(field.colorData![1830*4+2]).toBe(255);
+ expect(field.textureData).toBe(layers);expect(layers.subarray(color.length)).toEqual(field.colorData);
  delete s.lightColor;expect(field.update(w)).toBe(true);expect(field.colorData).toBeUndefined();
 });
 it('refreshes only the fixture parts and local light after changing its emitted color',()=>{

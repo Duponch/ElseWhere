@@ -1,4 +1,4 @@
-import {BufferAttribute,BufferGeometry,Camera,CustomBlending,LightShadow,MaterialReferenceNode,Mesh,Node,NodeMaterial,NodeMaterialObserver,Object3D,OrthographicCamera,PerspectiveCamera,ReferenceNode,RenderObjectRefreshType,REVISION,Scene,Texture,type NodeBuilder,type Renderer} from 'three/webgpu';
+import {BufferAttribute,BufferGeometry,Camera,CustomBlending,DataArrayTexture,LightShadow,MaterialReferenceNode,Mesh,Node,NodeMaterial,NodeMaterialObserver,Object3D,OrthographicCamera,PerspectiveCamera,ReferenceNode,RenderObjectRefreshType,REVISION,Scene,Texture,type NodeBuilder,type Renderer} from 'three/webgpu';
 import type {OwnedOpaqueProducer435} from './OwnedOpaqueRevisionRegistry435';
 import {compatibleOwnedOpaqueCompiled435} from './OwnedOpaqueCompiled435';
 import {createSourceOwnedRenderHook435,isSourceOwnedRenderHook435} from './SourceOwnedRenderHooks435';
@@ -99,7 +99,7 @@ export class OwnedOpaqueRevisions435 {
       return this.enabled&&this.preflightReady&&row!==undefined&&this.checkVisibleMesh435(mesh,row).commandEligible===true&&row.commandMaterial===material&&canPrepareSourceCommands435(mesh,mesh.geometry);
     },certify:draw=>this.certifyCommand(draw),complete:draw=>{if(draw435(draw))this.finish(draw.object,draw.scene,draw.camera,draw.material);}});
     for(const node of objectUniforms){this.fixedObjectUniforms.add(node);this.objectUniforms.add(node);}
-    for(const resource of resources){this.fixedResources.add(resource);this.addResource(resource);}
+    for(const resource of resources){this.fixedResources.add(resource);if(resource instanceof DataArrayTexture)this.arrayTextures.add(resource);this.addResource(resource);}
     this.invalidateResources();
   }
   invalidateResources():void {this.resourceEpoch++;this.commandEpoch++;this.commandSerial++;this.counts.resourceInvalidations++;}
@@ -221,6 +221,7 @@ export class OwnedOpaqueRevisions435 {
   /** Only constructor/publication/disposal writers call this. Stable draws never discover resources. */
   private synchronizeMaterialResources():void{
     const retained=new Set<Texture|BufferAttribute>([...this.fixedResources,...this.shadowResources,...this.sharedSurfaceTextures,...this.sharedSurfaceStorage]);this.arrayTextures.clear();this.sharedGroups.clear();this.objectUniforms.clear();for(const node of this.fixedObjectUniforms)this.objectUniforms.add(node);
+    for(const resource of this.fixedResources)if(resource instanceof DataArrayTexture)this.arrayTextures.add(resource);
     for(const texture of this.sharedSurfaceTextures)if(Reflect.get(texture,'isDataArrayTexture')===true||Reflect.get(texture,'isArrayTexture')===true)this.arrayTextures.add(texture);
     for(const {resources}of this.materialResources.values()){for(const node of resources.objectUniforms)this.objectUniforms.add(node);for(const value of resources.textures)retained.add(value);for(const value of resources.storage)retained.add(value);for(const value of resources.arrayTextures)this.arrayTextures.add(value);for(const group of resources.sharedGroups)this.sharedGroups.add(group);}
     for(const[value,row]of this.resources)if(!retained.has(value)){if(row.listener&&value instanceof Texture)value.removeEventListener('dispose',row.listener);this.resources.delete(value);this.textures.delete(value as Texture);this.storage.delete(value as BufferAttribute);}

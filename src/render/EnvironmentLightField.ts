@@ -16,8 +16,10 @@ export class EnvironmentLightField {
   private roofKey = '';
   width = 0;
   height = 0;
-  data = new Uint8Array(4);
+  private layers = new Uint8Array(8);
+  data = this.layers.subarray(0, 4);
   colorData:Uint8Array|undefined;
+  get textureData():Uint8Array{return this.layers;}
   revision = 0;
   /** Conservative bounds, including the filtering fringe and exposed faces. */
   readonly bounds = { minX: 1, minZ: 1, maxX: 0, maxZ: 0 };
@@ -30,8 +32,11 @@ export class EnvironmentLightField {
     // Opacity also feeds wall-side shading: it can change outside the lamps'
     // influence while LocalLightCache correctly keeps the same light array.
     if (this.width === world.width && this.height === world.height && this.previousLight === light && this.previousTopology===topology && this.roofKey === roofKey) return false;
-    const size = world.width * world.height;
-    if (this.width !== world.width || this.height !== world.height) this.data = new Uint8Array(size * 4);
+    const size = world.width * world.height, resized=this.width !== world.width || this.height !== world.height;
+    if (resized) {
+      this.layers=new Uint8Array(size*8);
+      this.data=this.layers.subarray(0,size*4);
+    }
     const data = this.data, bounds = this.bounds;
     bounds.minX = world.width; bounds.minZ = world.height; bounds.maxX = bounds.maxZ = -1;
     const include = (i: number) => {
@@ -50,7 +55,9 @@ export class EnvironmentLightField {
     }
     for (const i of roofs) { data[i * 4 + 1] = 255; include(i); }
     this.width = world.width; this.height = world.height;
-    this.colorData=this.lights.rgb;
+    const rgb=this.lights.rgb;
+    if(rgb&&(resized||rgb!==this.colorData))this.layers.set(rgb,size*4);
+    this.colorData=rgb;
     this.previousLight = light;this.previousTopology=topology; this.roofKey = roofKey; this.revision++;
     return true;
   }

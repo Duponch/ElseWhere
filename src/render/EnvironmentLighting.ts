@@ -1,5 +1,5 @@
 import {ExplorationMask256} from './ExplorationMask256';
-import { DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, Vector2, Vector4, type NodeMaterial, type Node } from 'three/webgpu';
+import { DataArrayTexture, LinearFilter, Vector2, Vector4, type NodeMaterial, type Node } from 'three/webgpu';
 import { Fn, If, diffuseColor, float, mix, normalWorldGeometry, output, positionWorld, renderGroup, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { World } from '../sim/types';
 import { WORLD_SCALE } from '../world/scale';
@@ -10,10 +10,10 @@ import { EnvironmentLightField } from './EnvironmentLightField';
  * These artistic coefficients never feed back into simulation light levels. */
 export class EnvironmentLighting {
   readonly exploration = new ExplorationMask256();
-  readonly map = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, RGBAFormat, UnsignedByteType);
-  readonly colorMap = new DataTexture(new Uint8Array([255,255,255,255]),1,1,RGBAFormat,UnsignedByteType);
+  // Two independently filtered layers use one texture binding. Their UV,
+  // byte domain and filtering remain the same for scalar and tinted light.
+  readonly map = new DataArrayTexture(new Uint8Array([0,0,0,255,255,255,255,255]),1,1,2);
   private readonly colored=uniform(0).setGroup(renderGroup);
-  private readonly colorSample=texture(this.colorMap);
   private readonly size = uniform(new Vector2(1, 1)).setGroup(renderGroup);
   private readonly bounds = uniform(new Vector4(1, 1, 0, 0)).setGroup(renderGroup);
   private readonly sample = texture(this.map);
@@ -29,12 +29,13 @@ export class EnvironmentLighting {
       .and(p.x.lessThanEqual(this.bounds.z)).and(p.z.lessThanEqual(this.bounds.w))
       .and(p.y.lessThan(WORLD_SCALE.wallHeight + .02)).and(ground?this.exploration.knownGround:float(1).equal(1)), () => {
       const centre = p.xz.add(.5).floor().add(.5).div(this.size);
-      const opaque = this.sample.sample(centre).level(float(0)).b;
+      const opaque = this.sample.sample(centre).depth(float(0)).level(float(0)).b;
       // Wall/door sides read the exposed adjacent cell, not the opaque centre.
       const q = p.xz.add(n.xz.mul(mix(.025, .55, opaque))).toVar();
       const cellUV = q.add(.5).floor().add(.5).div(this.size);
-      const roof = this.sample.sample(cellUV).level(float(0)).g;
-      const glow = this.sample.sample(q.add(.5).div(this.size)).level(float(0)).r;
+      const roof = this.sample.sample(cellUV).depth(float(0)).level(float(0)).g;
+      const glowUV=q.add(.5).div(this.size);
+      const glow = this.sample.sample(glowUV).depth(float(0)).level(float(0)).r;
       const within = q.x.greaterThanEqual(-.5).and(q.y.greaterThanEqual(-.5))
         .and(q.x.lessThan(this.size.x.sub(.5))).and(q.y.lessThan(this.size.y.sub(.5)));
       // Roof tops and canopies above house height retain the outdoor lighting.
@@ -45,7 +46,7 @@ export class EnvironmentLighting {
       const covered = exteriorRock?float(0):roof.mul(below), warm = glow.mul(below);
       const facets = n.y.abs().mul(.3).add(.7);
       const tint=vec3(1.35,.76,.32).toVar();
-      If(this.colored.equal(1),()=>{const color=this.colorSample.sample(q.add(.5).div(this.size)).level(float(0));tint.assign(mix(tint,color.rgb.mul(1.35),color.a));});
+      If(this.colored.equal(1),()=>{const color=this.sample.sample(glowUV).depth(float(1)).level(float(0));tint.assign(mix(tint,color.rgb.mul(1.35),color.a));});
       const fill = vec3(.11, .13, .18).mul(covered).add(tint.mul(warm)).mul(facets);
       result.assign(vec4(output.rgb.mul(mix(1, .12, covered)).add(diffuseColor.rgb.mul(fill)), output.a));
     });
@@ -55,8 +56,6 @@ export class EnvironmentLighting {
   constructor(readonly field = new EnvironmentLightField()) {
     this.map.minFilter = this.map.magFilter = LinearFilter;
     this.map.generateMipmaps = false; this.map.needsUpdate = true;
-    this.colorMap.minFilter=this.colorMap.magFilter=LinearFilter;
-    this.colorMap.generateMipmaps=false;this.colorMap.needsUpdate=true;
   }
   readonly configure = (material: NodeMaterial): void => {
     this.exploration.configure(material);
@@ -91,14 +90,15 @@ export class EnvironmentLighting {
   };
   update(world: World): void {
     if (!this.field.update(world)) return;
-    const { data, width, height } = this.field;
+    const { textureData: data, width, height, colorData } = this.field;
     // Texture identity and node graph stay stable across checkpoint dimensions.
     if (this.map.image.width !== width || this.map.image.height !== height) this.map.dispose();
-    this.map.image = { data, width, height }; this.size.value.set(width, height);
+    this.map.image = { data, width, height, depth:2 }; this.size.value.set(width, height);
     const b = this.field.bounds; this.bounds.value.set(b.minX, b.minZ, b.maxX, b.maxZ);
+    this.colored.value=colorData?1:0;
+    this.map.addLayerUpdate(0);
+    if(colorData)this.map.addLayerUpdate(1);
     this.map.needsUpdate = true;
-    const rgb=this.field.colorData;this.colored.value=rgb?1:0;
-    if(rgb){if(this.colorMap.image.width!==width||this.colorMap.image.height!==height)this.colorMap.dispose();this.colorMap.image={data:rgb,width,height};this.colorMap.needsUpdate=true;}
   }
-  dispose(): void { this.map.dispose();this.colorMap.dispose();this.exploration.dispose(); }
+  dispose(): void { this.map.dispose();this.exploration.dispose(); }
 }

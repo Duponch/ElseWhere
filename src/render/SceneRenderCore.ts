@@ -905,7 +905,7 @@ export class SceneRenderCore {
   protected pointerDown: { x: number; y: number; button: number; pointerId: number } | null = null;
 
   constructor(renderer: THREE.WebGPURenderer, groundGrassEnabled: boolean, protected readonly rendererLifetime: RendererLifetime, protected readonly hostPort:SceneRenderHostPort) {
-    this.renderer = renderer; this.ownedOpaqueRevisions435?.attach(renderer,this.scene,this.environmentLighting.exploration.ownedObjectUniforms435(),[this.environmentLighting.map,this.environmentLighting.colorMap,this.environmentLighting.exploration.map,this.staticPaint]); this.designations=new DesignationIconLayer(hostPort.loadTexture);
+    this.renderer = renderer; this.ownedOpaqueRevisions435?.attach(renderer,this.scene,this.environmentLighting.exploration.ownedObjectUniforms435(),[this.environmentLighting.map,this.environmentLighting.exploration.map,this.staticPaint]); this.designations=new DesignationIconLayer(hostPort.loadTexture);
     this.wildlife=new WildlifeLayer(this.environmentLighting.configure,hostPort.loadTexture,this.animationDetail,!!this.applicationContext);
     try {
     const lost = renderer.onDeviceLost.bind(renderer);

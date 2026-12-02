@@ -40,7 +40,8 @@ test('lighting presentation preserves the world and GPU resources through fuel, 
   for (const [width, height] of [[64, 32], [32, 64], [32, 32]]) {
     layer.update(createWorld(77, width!, height!));
     expect(map.image.width).toBe(width); expect(map.image.height).toBe(height);
-    expect(layer.map).toBe(map); expect(map.image.data!.length).toBe(width! * height! * 4);
+    expect(layer.map).toBe(map); expect(map.image.depth).toBe(2); expect(map.image.data!.length).toBe(width! * height! * 8);
+    expect(map.image.data).toBe(layer.field.textureData);expect(map.image.data!.subarray(0,width!*height!*4)).toEqual(layer.field.data);
     expect(layer.field.bounds.minX).toBeGreaterThan(layer.field.bounds.maxX);
   }
   expect(disposals).toBe(3); layer.configure(mat); expect(mat.outputNode).toBe(node);
