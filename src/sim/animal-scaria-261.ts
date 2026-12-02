@@ -12,7 +12,7 @@ import type {LivingTarget} from './combat-target.ts';
 import type {MedicalRecord} from './injury-types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import type {World} from './types.ts';
-export interface AnimalScaria261 {manhunterCore:number;deathRot?:boolean}
+export interface AnimalScaria261 {manhunterCore:number;deathRot?:boolean;cureRequested425?:true}
 const passFences=new Set<string>(CARAVAN_MANHUNTER_DATA_261.filter(r=>r.passesFences).map(r=>r.species));
 /** Permanent state shares Core Manhunter hostility: humanlikes, machines, and
  * human-faction animals that are not roamers. Wild animals stay non-targets. */
@@ -27,7 +27,7 @@ export function validScariaRecord261(raw:unknown,version:number,animal:boolean,m
  if(!raw||typeof raw!=='object')return false;const d=Object.getOwnPropertyDescriptor(raw,'scaria261');if(!d)return !('scaria261'in raw);
  if((version!==261&&(Number(version)!==262&&!isSchema263OrLater(Number(version))))||mechanical||!animal&&version<421||!d.enumerable||!Object.hasOwn(d,'value')||!plain(d.value))return false;
  const s=d.value,h=raw as MedicalRecord,keys=Reflect.ownKeys(s);
- return keys.length===(Object.hasOwn(s,'deathRot')?2:1)&&Object.hasOwn(s,'manhunterCore')&&(s.manhunterCore===-999999||typeof s.manhunterCore==='number'&&Number.isSafeInteger(s.manhunterCore)&&s.manhunterCore>=0&&s.manhunterCore<=h.tick*10)&&(h.death?typeof s.deathRot==='boolean':!Object.hasOwn(s,'deathRot'));
+ return keys.length===(Object.hasOwn(s,'deathRot')?2:1)+(Object.hasOwn(s,'cureRequested425')?1:0)&&(!Object.hasOwn(s,'cureRequested425')||version>=425&&animal&&s.cureRequested425===true)&&Object.hasOwn(s,'manhunterCore')&&(s.manhunterCore===-999999||typeof s.manhunterCore==='number'&&Number.isSafeInteger(s.manhunterCore)&&s.manhunterCore>=0&&s.manhunterCore<=h.tick*10)&&(h.death?typeof s.deathRot==='boolean':!Object.hasOwn(s,'deathRot'));
 }
 export function validPermanentManhunter261(a:WildAnimal,version:number):boolean {
  const m=a.manhunter;if(!m)return true;if(typeof m!=='object'||Array.isArray(m))return false;const d=Object.getOwnPropertyDescriptor(m,'permanent261');

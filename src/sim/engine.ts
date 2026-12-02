@@ -187,7 +187,7 @@ import { applyTaming,processHandling,advanceTameness } from './animal-handling.t
 import {setAnimalTrainingWanted282} from './animal-training-282.ts';
 import { designateSlaughter } from './animal-slaughter.ts';
 import { setAutoSlaughterPolicy } from './auto-slaughter.ts';
-import { applyAnimalCarePolicy,processAnimalCare } from './animal-care.ts';
+import { applyAnimalCarePolicy,applyAnimalScariaCure425,processAnimalCare } from './animal-care.ts';
 import { processAnimalFeeding,reconcileAnimalFeeding } from './animal-feeding.ts';
 import {cancelSmithingWork267,detachMissingSmithingBills267} from './smithing-work-267.ts';
 import {cancelFlakWork,detachMissingFlakBills} from './flak-work.ts';
@@ -965,7 +965,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='commercial-return')return applyCommercialReturn(world);
   if(command.type==='scout-start'||command.type==='scout-cancel'||command.type==='scout-unload')return applyScoutCommand(world,command);
   const actors='pawnIds' in command&&Array.isArray(command.pawnIds)?command.pawnIds:'pawnId' in command&&command.pawnId!==null?[command.pawnId]:[];
-  const captiveOperation280=isSchema280OrLater(world.schemaVersion)&&(['surgery-request','surgery-install','surgery-cancel'].includes(command.type)||world.schemaVersion>=405&&(command.type==='surgery-harvest'||command.type==='surgery-remove-prosthetic'&&command.implant==='painstopper'));
+  const captiveOperation280=isSchema280OrLater(world.schemaVersion)&&(['surgery-request','surgery-install','surgery-cancel'].includes(command.type)||world.schemaVersion>=405&&(command.type==='surgery-harvest'||command.type==='surgery-remove-prosthetic'&&command.implant==='painstopper')||world.schemaVersion>=425&&command.type==='surgery-cure-scaria');
   if(actors.some(id=>world.pawns.find(p=>p.id===id)?.prisoner)&&!['medical-care','medical-policy','food-policy-assign','drug-policy-assign'].includes(command.type)&&!captiveOperation280)return refusal('invalid-command','Une personne détenue ne reçoit pas d’ordres de colon. Utilisez son inspection de prison.');
   if(actors.some(id=>groupOnMapMember(world,id))&&(typeof command.type==='string'&&command.type.startsWith('order-')||['clear-orders','draft','draft-move','draft-stop','shoot','melee','clean-room'].includes(command.type)))return refusal('invalid-command','Terminez ou annulez la préparation du groupe avant de donner un autre ordre.');
   const scoutId=scoutOnMapId(world)??commercialOnMapId(world);
@@ -1069,7 +1069,8 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     reconcileDomesticWork(world);wakePlanners(world);return {ok:true};
   }
   if(command.type==='animal-care-policy')return applyAnimalCarePolicy(world,command);
-  if(command.type==='surgery-request'||command.type==='surgery-cancel'||command.type==='surgery-remove-prosthetic'||command.type==='surgery-harvest'||command.type==='surgery-install')return applySurgery(world,command);
+  if(command.type==='animal-cure-scaria')return applyAnimalScariaCure425(world,command);
+  if(command.type==='surgery-request'||command.type==='surgery-cancel'||command.type==='surgery-remove-prosthetic'||command.type==='surgery-harvest'||command.type==='surgery-install'||command.type==='surgery-cure-scaria')return applySurgery(world,command);
   if(command.type==='order-tend')return applyTending(world,command);
   if(command.type==='order-drafted-tend')return applyDraftedTending(world,command);
   if(command.type==='order-consume')return applyConsume(world,command);
@@ -1788,7 +1789,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(pawn.animalRescue){processAnimalRescue(world,pawn,needsContext);continue;}
       if(pawn.animalHandling){processHandling(world,pawn,handlingContext);continue;}
       if(pawn.animalFeed){processAnimalFeeding(world,pawn,needsContext);continue;}
-      if(pawn.animalCare){processAnimalCare(world,pawn,candidateContext,decisionWorkGlow);continue;}
+      if(pawn.animalCare){processAnimalCare(world,pawn,candidateContext,decisionWorkGlow,()=>getLight().lightAt(pawn),cell=>getLight().lightAt(cell));continue;}
       if(pawn.hunting){processHunting(world,pawn,candidateContext);continue;}
       if(pawn.burial){processBurial(world,pawn,needsContext);continue;}
       if(processCleaning(world,pawn,needsContext))continue;

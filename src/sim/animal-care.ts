@@ -1,3 +1,12 @@
+import {animalRestingSpot} from './animal-rest.ts';
+import {canAdministerAnesthetic,administerAnesthetic} from './anesthetic.ts';
+import {medicalSurgerySpeed,surgerySuccessChance,surgeryBaseXp} from './surgery-rules.ts';
+import {resolveSurgeryOutcome} from './surgery-outcomes.ts';
+import {recoverAnimalManhunter} from './animal-manhunter.ts';
+import {captureCleanliness} from './filth-room.ts';
+import {surgeryOutdoors} from './surgery-room.ts';
+import {useInspiration360} from './inspirations-360.ts';
+import {planImplantIngredients,validImplantTaskRelations,gatherImplantIngredient,implantIngredientsReady,consumeImplantAnestheticDose273,consumeImplantIngredients} from './surgery-ingredients.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {pileById,appendPileEntries,splicePileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -44,11 +53,15 @@ export type AnimalCareContext=NeedContext&{candidates:()=>Reachability|null;bloc
 
 /** The ordinary patient must belong to the colony and stay physically down.
  * The anatomy comes from the animal record, never a surrogate human Pawn. */
+export function animalScariaCureReady425(w:World,a:WildAnimal,doctor?:Pawn):boolean {
+ return w.schemaVersion>=425&&a.health?.scaria261?.cureRequested425===true&&!!a.domestic&&['industrial','best'].includes(a.domestic.care)&&a.state==='downed'&&!a.health.death&&!!animalRestingSpot(w,a)&&(!doctor||doctor.skills.medicine.level>=8);
+}
 function patientReady(w:World,a:WildAnimal,doctor?:Pawn):boolean {
-  return (!doctor||allowedAreaAllows(w,doctor,a))&&!a.manhunter&&veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)&&!!a.domestic&&a.domestic.care!=='none'&&
+  const cure=animalScariaCureReady425(w,a,doctor);
+  return (!doctor||allowedAreaAllows(w,doctor,a))&&(!a.manhunter||cure)&&veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)&&!!a.domestic&&a.domestic.care!=='none'&&
     (a.state==='downed'||a.state==='sleeping')&&(!a.motion||a.motion.end<=w.tick)&&
     (w.schemaVersion<212||!a.burning&&!a.flee&&!a.threat&&!a.retaliation&&!a.strike&&!a.stun&&!(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined))&&
-    !!a.health&&!a.health.death&&animalCareTargets(a).length>0&&
+    !!a.health&&!a.health.death&&(cure||animalCareTargets(a).length>0)&&
     !animalCarrier(w,a.id)&&!animalClaimed(w,a.id,doctor?.id);
 }
 function doctorReady(p:Pawn):boolean {
@@ -101,13 +114,17 @@ export function animalCareProposal(w:World,doctor:Pawn,reach:Reachability):Anima
     }
   if(!best)return;
   const task:AnimalCareTask={animalId:best.target.id,spot:best.spot,phase:'approach',progress:0};
+  if(animalScariaCureReady425(w,best.target,doctor)){
+    const planned=planImplantIngredients(w,doctor,best.target,task.spot,reach);if(!planned)return;
+    task.cureScaria425=true;task.workCore425=0;task.ingredients=planned.ingredients;task.phase='pickup';return {task,path:planned.path,target:best.target};
+  }
   return {task,path:reserveMedicine(w,doctor,best.target,task,reach)??best.path,target:best.target};
 }
 export function startAnimalCare(doctor:Pawn,proposal:AnimalCareProposal):void {
   doctor.animalCare=proposal.task;doctor.path=proposal.path;doctor.state='moving';doctor.planCooldown=0;
 }
 export function animalCareInProgress(w:World,a:WildAnimal):boolean {
-  if(a.manhunter||!veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)||!a.domestic||a.state!=='downed'&&a.state!=='sleeping'||a.burning||a.flee||a.threat||a.retaliation)return false;
+  if(a.manhunter&&!animalScariaCureReady425(w,a)||!veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)||!a.domestic||a.state!=='downed'&&a.state!=='sleeping'||a.burning||a.flee||a.threat||a.retaliation)return false;
   if(w.schemaVersion>=212&&(a.strike||a.stun||(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined)||a.health?.death||a.domestic.care==='none'||a.motion&&a.motion.end>w.tick))return false;
   return w.pawns.some(p=>p.animalCare?.animalId===a.id&&p.animalCare.phase==='treat'&&doctorReady(p)&&
     p.moveCooldown===0&&(!p.motion||p.motion.end<=w.tick)&&!p.path.length&&
@@ -115,6 +132,7 @@ export function animalCareInProgress(w:World,a:WildAnimal):boolean {
 }
 function taskValid(w:World,doctor:Pawn,a:WildAnimal,task:AnimalCareTask):boolean {
   if(!doctorReady(doctor)||!patientReady(w,a,doctor)||!canStandAt(w,task.spot)||!adjacent(task.spot,a))return false;
+  if(task.cureScaria425)return animalScariaCureReady425(w,a,doctor)&&validImplantTaskRelations(w,doctor,a,task);
   const m=task.medicine;if(!m)return task.phase!=='pickup';
   if(!medicineAllowed(a.domestic!.care,m.item))return false;
   const pile=w.piles.find(p=>p.id===(task.phase==='pickup'?m.sourcePileId:m.carryPileId));
@@ -140,12 +158,13 @@ function consumeMedicine(w:World,task:AnimalCareTask):void {
   markPileContentWrite379(pile).quantity--;markPileContentWrite379(m).quantity--;
   if(!pile.quantity){splicePileEntries(w.piles,w.piles.indexOf(pile),1);delete task.medicine;}
 }
-export function processAnimalCare(w:World,doctor:Pawn,ctx:AnimalCareContext,light:()=>number):void {
+export function processAnimalCare(w:World,doctor:Pawn,ctx:AnimalCareContext,light:()=>number,doctorGlow:()=>number=light,patientGlow:(cell:Cell)=>number=()=>1):void {
   if(!allowedAreaServicesAllowed(w,doctor)){releaseCare(w,doctor);return;}
   const task=doctor.animalCare;if(!task)return;
   const patient=w.wildlife?.animals.find(a=>a.id===task.animalId);
   if(patient?.health&&patient.health.tick<w.tick&&!patient.health.death)advanceAnimalHealth(w,patient);
   if(!patient||!taskValid(w,doctor,patient,task)){releaseCare(w,doctor);return;}
+  if(task.cureScaria425){processAnimalScariaCure425(w,doctor,patient,task,ctx,doctorGlow,patientGlow);return;}
   if(task.phase==='pickup'){pickup(w,doctor,task,ctx);return;}
   if(doctor.x!==task.spot.x||doctor.z!==task.spot.z){ctx.move(task.spot,true);return;}
   task.duration??=Math.max(1,Math.floor(600/medicalTendSpeed(doctor,light())));
@@ -170,7 +189,7 @@ export function processAnimalCare(w:World,doctor:Pawn,ctx:AnimalCareContext,ligh
         roomFactor??=infectionRoomFactor(w,patient);captureInfectionTendRoom(record,target.injuryId,roomFactor);
       }
     }else if(target.infectionId!==undefined)tendInfection(record,target.infectionId,tendQuality(quality,healthRandom(w),false,item));
-    else if(isAnimalImmuneDisease420(target.disease))tendImmuneDisease(record,target.disease,tendQuality(quality,healthRandom(w),false,item));
+    else if(isAnimalImmuneDisease420(target.disease)||target.disease==='scaria-infection')tendImmuneDisease(record,target.disease,tendQuality(quality,healthRandom(w),false,item));
     else if(target.part!==undefined)tendMissingPart(record,target.part);
   }
   consumeMedicine(w,task);reconcileAnimalHealth(w,patient);
@@ -187,4 +206,37 @@ export function applyAnimalCarePolicy(w:World,command:{animalId:number;care:Medi
   animal.domestic.care=command.care;
   for(const doctor of w.pawns)if(doctor.animalCare?.animalId===animal.id)interruptWork(w,doctor);
   return {ok:true};
+}
+
+/** The existing veterinary service owns reservations, cargo and interruption. */
+function processAnimalScariaCure425(w:World,doctor:Pawn,a:WildAnimal,task:AnimalCareTask,ctx:NeedContext,light:()=>number,patientGlow:(cell:Cell)=>number):void {
+ if(task.ingredients?.some(i=>i.stage!=='placed')){if(!gatherImplantIngredient(w,doctor,task,ctx))releaseCare(w,doctor);return;}
+ if(doctor.moveCooldown>0)return;
+ if(doctor.x!==task.spot.x||doctor.z!==task.spot.z){ctx.move(task.spot,true);return;}
+ if(!task.consumedMedicine){
+  const item=implantIngredientsReady(w,doctor,a,task);if(!item||!canAdministerAnesthetic(a.health!,true)){releaseCare(w,doctor);return;}
+  if(!administerAnesthetic(a.health!,()=>healthRandom(w),true)){releaseCare(w,doctor);return;}
+  consumeImplantAnestheticDose273(w,task);task.consumedMedicine=item;task.phase='treat';task.duration=4500;
+  reconcileAnimalHealth(w,a);
+ }
+ task.progress+=10*medicalSurgerySpeed(doctor,light());task.workCore425!+=10;doctor.state='working';doctor.path=[];
+ if(task.progress<4500)return;
+ learnSkill(doctor.skills.medicine,surgeryBaseXp(task.workCore425!),doctor);
+ const bed=animalRestingSpot(w,a)!;const capture=captureCleanliness(w);
+ const chance=surgerySuccessChance({doctor,medicine:task.consumedMedicine!,recipeFactor:1,patientGlow:patientGlow(bed),roomCleanliness:capture.cleanliness(bed),outdoors:surgeryOutdoors(w,bed,capture),inspired:useInspiration360(w,doctor,'surgery')});
+ consumeImplantIngredients(w,task);
+ const root=medicalModel(a.health!).parts.find(p=>p.parent===null)!.id;
+ const result=resolveSurgeryOutcome(a.health!,root,chance,()=>healthRandom(w),{animal425:true,wholeBody:true,nativeScratch382:true});a.health=result.record;
+ if(result.kind==='success'){delete a.health.scaria261;if(a.manhunter?.permanent261)recoverAnimalManhunter(w,a);}
+ else if(a.health.scaria261)delete a.health.scaria261.cureRequested425;
+ reconcileAnimalHealth(w,a);ctx.event(result.kind==='success'?`Scaria gu\u00e9rie pour l'animal ${a.id}.`:`L'op\u00e9ration de l'animal ${a.id} a \u00e9chou\u00e9 (${result.kind}).`);releaseCare(w,doctor);
+}
+export function applyAnimalScariaCure425(w:World,c:{animalId:number;enabled:boolean}):CommandResult {
+ const a=w.wildlife?.animals.find(a=>a.id===c.animalId);
+ if(w.schemaVersion<425||!a?.domestic||!a.health?.scaria261||a.state==='dead'||a.health.death)return {ok:false,code:'invalid-command',reason:'Animal atteint de scaria introuvable.'};
+ if(c.enabled&&a.state!=='downed')return {ok:false,code:'invalid-command',reason:'Le patient doit \u00eatre \u00e0 terre.'};
+ if(c.enabled===!!a.health.scaria261.cureRequested425)return {ok:true};
+ if(c.enabled)a.health.scaria261.cureRequested425=true;else delete a.health.scaria261.cureRequested425;
+ for(const doctor of w.pawns)if(doctor.animalCare?.animalId===a.id)releaseCare(w,doctor);
+ return {ok:true};
 }

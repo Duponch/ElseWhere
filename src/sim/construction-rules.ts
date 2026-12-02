@@ -275,7 +275,7 @@ export function constructionSiteFree(world: World, job: Job, workerId?: number, 
   // A shelf may retain ordinary floor items, but cannot acquire an engaged
   // exclusive ingredient staging cell while its owner is away gathering.
   if(isShelfKind(job.furniture?.kind??job.kind)&&world.pawns.some(p=>
-    [...(p.cooking&&p.cooking.phase!=='interrupted'?p.cooking.ingredients:[]),...(p.surgery?.ingredients??[])]
+    [...(p.cooking&&p.cooking.phase!=='interrupted'?p.cooking.ingredients:[]),...(p.surgery?.ingredients??[]),...(p.animalCare?.ingredients??[])]
       .some(i=>cells.some(c=>c.x===i.cell.x&&c.z===i.cell.z))))return false;
   if(isTrapKind357(job.furniture?.kind??job.kind)&&world.mechanoids?.some(a=>a.state!=='dead'&&cells.some(c=>{const m=a.motion;return a.x===c.x&&a.z===c.z||!!m&&m.end>world.tick&&c.x>=Math.min(m.from.x,m.to.x)&&c.x<=Math.max(m.from.x,m.to.x)&&c.z>=Math.min(m.from.z,m.to.z)&&c.z<=Math.max(m.from.z,m.to.z);})))return false;
   if(((job.kind==='ground-scanner'||job.kind==='long-range-scanner')||isTransportBuilding409(job.kind))&&cells.some(c=>isRoofed(world,c.z*world.width+c.x)))return false;

@@ -14,22 +14,27 @@ import {adjacent,routeToJob,type Reachability} from './pathfinding.ts';
 import {copyPileCondition} from './pile-condition.ts';
 import type {SurgicalIngredient,SurgeryTask} from './surgery-state.ts';
 import type {Cell,MaterialPile,Pawn,World} from './types.ts';
+import type {WildAnimal} from './wildlife-state.ts';
 import type {NeedContext} from './needs.ts';
 
+type IngredientTask425=Pick<SurgeryTask,'ingredients'|'consumedMedicine'|'medicine'|'implant'|'removeArtificial273'|'cureScaria425'|'spot'>&{phase:string};
+const cure=(p:Pawn|WildAnimal)=>'species'in p||p.surgeryRequest?.cureScaria425===true;
+const permitted=(p:Pawn|WildAnimal,item:MedicineItem)=>'species'in p?(p.domestic?.care==='best'||p.domestic?.care==='industrial'&&item==='medicine'):medicineAllowed(p,item);
 const near=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z||adjacent(a,b);
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 
 /** One plan reserves every dose and its physical staging cell. Two small stacks
  * are valid; no synthetic medicine, hidden escrow or inventory owner is used. */
-export function planImplantIngredients(w:World,doctor:Pawn,patient:Pawn,spot:Cell,reach:Reachability):{ingredients:SurgicalIngredient[];path:Cell[]}|undefined {
+export function planImplantIngredients(w:World,doctor:Pawn,patient:Pawn|WildAnimal,spot:Cell,reach:Reachability):{ingredients:SurgicalIngredient[];path:Cell[]}|undefined {
   const distance=(p:MaterialPile)=>p.owner.type==='ground'?(p.owner.x-patient.x)**2+(p.owner.z-patient.z)**2:Infinity;
   const sources=w.piles.filter(p=>materialAllowedForPlayer256(p)&&p.owner.type==='ground'&&allowedAreaAllows(w,doctor,p.owner)&&p.quantity>reservedSource(w,p.id)&&routeToJob(w,p.owner,reach,true));
   sources.sort((a,b)=>distance(a)-distance(b)||a.id-b.id);
-  const required=patient.surgeryRequest?.implant?artificialPartIngredient273(patient.surgeryRequest.implant):undefined;
+  const implant='species'in patient?undefined:patient.surgeryRequest?.implant;
+  const required=implant?artificialPartIngredient273(implant):undefined;
   const component=required?sources.find(p=>p.item===required):undefined;if(required&&!component)return;
   for(const item of (Object.keys(MEDICINES) as MedicineItem[]).sort((a,b)=>MEDICINES[b].potency-MEDICINES[a].potency)){
-    if(!medicineAllowed(patient,item))continue;
-    let needed=2;const selected:{pile:MaterialPile;quantity:number}[]=component?[{pile:component,quantity:1}]:[];
+    if(!permitted(patient,item)||cure(patient)&&item==='herbal-medicine')continue;
+    let needed=cure(patient)?3:2;const selected:{pile:MaterialPile;quantity:number}[]=component?[{pile:component,quantity:1}]:[];
     for(const pile of sources){
       if(pile.item!==item||medicineClaims(w,pile.id)>=10)continue;
       const quantity=Math.min(needed,pile.quantity-reservedSource(w,pile.id));if(quantity<=0)continue;
@@ -50,12 +55,12 @@ export function planImplantIngredients(w:World,doctor:Pawn,patient:Pawn,spot:Cel
 
 /** Shared runtime/save ownership check. Clinical eligibility and bedside
  * reservation remain the caller's responsibility. It performs no mutation. */
-export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|undefined,task:SurgeryTask):boolean {
-  if(!patient||!task.implant&&!task.removeArtificial273||task.medicine)return false;
+export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|WildAnimal|undefined,task:IngredientTask425):boolean {
+  if(!patient||!task.implant&&!task.removeArtificial273&&!task.cureScaria425||task.medicine)return false;
   const cargo=w.piles.filter(p=>p.owner.type==='pawn'&&p.owner.pawnId===doctor.id);
-  const retained=task.phase==='work'&&isProstheticItem273(task.implant);
-  if(task.phase==='work'&&!retained)return task.ingredients===undefined&&!!task.consumedMedicine&&medicineAllowed(patient,task.consumedMedicine)&&cargo.length===0;
-  if(retained? !task.consumedMedicine||!medicineAllowed(patient,task.consumedMedicine)||cargo.length!==0:task.consumedMedicine!==undefined)return false;
+  const retained=(task.phase==='work'||task.phase==='treat')&&(isProstheticItem273(task.implant)||task.cureScaria425===true);
+  if((task.phase==='work'||task.phase==='treat')&&!retained)return task.ingredients===undefined&&!!task.consumedMedicine&&permitted(patient,task.consumedMedicine)&&cargo.length===0;
+  if(retained? !task.consumedMedicine||!permitted(patient,task.consumedMedicine)||cargo.length!==0:task.consumedMedicine!==undefined)return false;
   if(!task.ingredients?.length)return false;
   if(task.ingredients.some(i=>shelfAt(w,i.cell)))return false;
   let held=0,open=false;const cells=new Set<string>();let medicine:MedicineItem|undefined,component=0,doses=0;const required=task.implant?artificialPartIngredient273(task.implant):undefined;
@@ -64,7 +69,7 @@ export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|undef
     if(cells.has(key)||same(i.cell,task.spot)||Math.abs(i.cell.x-task.spot.x)+Math.abs(i.cell.z-task.spot.z)>2)return false;
     cells.add(key);
     if(required&&i.item===required)component+=i.quantity;
-    else if(isMedicine(i.item)&&medicineAllowed(patient,i.item)){
+    else if(isMedicine(i.item)&&permitted(patient,i.item)&&(!task.cureScaria425||i.item!=='herbal-medicine')){
       if(medicine&&medicine!==i.item)return false;medicine=i.item;doses+=i.quantity;
     }else return false;
     if(i.stage==='placed'){if(open)return false;}else {if(i.stage==='held'&&open)return false;open=true;}
@@ -77,13 +82,13 @@ export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|undef
       if(i.stage==='source'&&(groundCapacity(w,i.cell,i.item,doctor.id)<i.quantity||groundPile(w,i.cell)))return false;
     }
   }
-  return component===(required?1:0)&&doses===(retained?1:2)&&(!retained||medicine===task.consumedMedicine)&&held<=1&&cargo.length===held
-    &&(task.phase==='work'?retained&&task.ingredients.every(i=>i.stage==='placed'):task.phase==='pickup'?held===0&&task.ingredients.some(i=>i.stage==='source'):task.phase==='approach'&&(held===1||task.ingredients.every(i=>i.stage==='placed')));
+  return component===(required?1:0)&&doses===(task.cureScaria425?retained?2:3:retained?1:2)&&(!retained||medicine===task.consumedMedicine)&&held<=1&&cargo.length===held
+    &&((task.phase==='work'||task.phase==='treat')?retained&&task.ingredients.every(i=>i.stage==='placed'):task.phase==='pickup'?held===0&&task.ingredients.some(i=>i.stage==='source'):task.phase==='approach'&&(held===1||task.ingredients.every(i=>i.stage==='placed')));
 }
 
 /** One existing carry owner at a time, with the same bounded split as cooking
  * and medical hauling. The provider handles conservative release on false. */
-export function gatherImplantIngredient(w:World,doctor:Pawn,task:SurgeryTask,context:NeedContext):boolean {
+export function gatherImplantIngredient(w:World,doctor:Pawn,task:IngredientTask425,context:NeedContext):boolean {
   const ingredient=task.ingredients?.find(i=>i.stage!=='placed');if(!ingredient)return true;
   if(!allowedAreaAllows(w,doctor,ingredient.cell))return false;
   const pile=pileById(w,ingredient.pileId);if(!pile)return false;
@@ -109,12 +114,12 @@ export function gatherImplantIngredient(w:World,doctor:Pawn,task:SurgeryTask,con
 }
 
 /** Preflight the whole staged ledger before the anesthesia RNG or any removal. */
-export function implantIngredientsReady(w:World,doctor:Pawn,patient:Pawn,task:SurgeryTask):MedicineItem|undefined {
+export function implantIngredientsReady(w:World,doctor:Pawn,patient:Pawn|WildAnimal,task:IngredientTask425):MedicineItem|undefined {
   if(!validImplantTaskRelations(w,doctor,patient,task)||!task.ingredients?.every(i=>i.stage==='placed'))return;
   const medicine=task.ingredients.find(i=>isMedicine(i.item))?.item;
   return medicine&&isMedicine(medicine)?medicine:undefined;
 }
-export function consumeImplantIngredients(w:World,task:SurgeryTask):void {
+export function consumeImplantIngredients(w:World,task:IngredientTask425):void {
   for(const i of task.ingredients!){
     const pile=pileById(w,i.pileId)!;markPileContentWrite379(pile).quantity-=i.quantity;
     if(!pile.quantity)splicePileEntries(w.piles,w.piles.indexOf(pile),1);
@@ -123,7 +128,7 @@ export function consumeImplantIngredients(w:World,task:SurgeryTask):void {
 }
 /** New industrial surgery consumes the first real dose at anesthesia. The
  * piece and the remaining dose stay physically staged until the final toil. */
-export function consumeImplantAnestheticDose273(w:World,task:SurgeryTask):void {
+export function consumeImplantAnestheticDose273(w:World,task:IngredientTask425):void {
   const i=task.ingredients!.find(i=>isMedicine(i.item))!,pile=pileById(w,i.pileId)!;
   markPileContentWrite379(pile).quantity--;markPileContentWrite379(i).quantity--;
   if(!pile.quantity)splicePileEntries(w.piles,w.piles.indexOf(pile),1);

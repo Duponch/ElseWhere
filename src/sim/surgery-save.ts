@@ -24,40 +24,42 @@ const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v===
 const keys=(v:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
 type Bounds=Pick<World,'tick'|'width'|'height'|'nextId'>;
 const validChoice=(v:Record<string,unknown>,version:number):boolean=>{
+ if(Object.hasOwn(v,'cureScaria425'))return version>=425&&v.cureScaria425===true&&v.part==='torso'&&!Object.hasOwn(v,'harvest405')&&!Object.hasOwn(v,'removeArtificial273')&&!Object.hasOwn(v,'implant');
  if(Object.hasOwn(v,'harvest405'))return version>=405&&v.harvest405===true&&!!organForSite405(v.part)&&!Object.hasOwn(v,'removeArtificial273')&&!Object.hasOwn(v,'implant');
  if(Object.hasOwn(v,'removeArtificial273'))return isSchema273OrLater(version)&&!Object.hasOwn(v,'implant')&&artificialPartAvailable273(v.removeArtificial273,version)&&isArtificialPartSite(v.part)&&ARTIFICIAL_PARTS[v.removeArtificial273].sites.includes(v.part);
  return Object.hasOwn(v,'implant')?artificialPartAvailable273(v.implant,version)&&isArtificialPartSite(v.part)&&ARTIFICIAL_PARTS[v.implant].sites.includes(v.part):isSurgicalLimb(v.part);
 };
 export function validSurgeryRequestShape(value:unknown,version:number,tick:number):boolean {
- return value===undefined||version>=179&&object(value)&&keys(value,['part','requestedAt'],[...version>=210?['implant']:[],...isSchema273OrLater(version)?['removeArtificial273']:[],...version>=405?['harvest405']:[]])&&validChoice(value,version)&&int(value.requestedAt,0,tick);
+ return value===undefined||version>=179&&object(value)&&keys(value,['part','requestedAt'],[...version>=210?['implant']:[],...isSchema273OrLater(version)?['removeArtificial273']:[],...version>=405?['harvest405']:[],...version>=425?['cureScaria425']:[]])&&validChoice(value,version)&&int(value.requestedAt,0,tick);
 }
 export function validSurgeryTaskShape(value:unknown,version:number,w:Bounds):boolean {
  if(value===undefined)return true;
- if(version<179||!object(value)||!keys(value,['patientId','part','bedId','spot','phase','progress','workCore'],['medicine','consumedMedicine',...version>=210?['implant','ingredients']:[],...isSchema273OrLater(version)?['removeArtificial273']:[],...version>=405?['harvest405']:[]])
+ if(version<179||!object(value)||!keys(value,['patientId','part','bedId','spot','phase','progress','workCore'],['medicine','consumedMedicine',...version>=210?['implant','ingredients']:[],...isSchema273OrLater(version)?['removeArtificial273']:[],...version>=405?['harvest405']:[],...version>=425?['cureScaria425']:[]])
   ||!int(value.patientId,1,w.nextId-1)||!int(value.bedId,1,w.nextId-1)||!validChoice(value,version)
   ||!object(value.spot)||!keys(value.spot,['x','z'])||!int(value.spot.x,0,w.width-1)||!int(value.spot.z,0,w.height-1)
   ||!['pickup','approach','work'].includes(String(value.phase))||typeof value.progress!=='number'||!Number.isFinite(value.progress)||value.progress<0
   ||!int(value.workCore)||value.workCore%10!==0)return false;
- const implant=isArtificialPartKind(value.implant)?value.implant:undefined,work=implant?ARTIFICIAL_PARTS[implant].work:surgeryWorkFor405(isArtificialPartKind(value.removeArtificial273)?value.removeArtificial273:undefined);
+ const implant=isArtificialPartKind(value.implant)?value.implant:undefined,work=implant?ARTIFICIAL_PARTS[implant].work:surgeryWorkFor405(isArtificialPartKind(value.removeArtificial273)?value.removeArtificial273:undefined,value.cureScaria425===true);
  if(value.progress>=work||value.workCore>work*10-10)return false;
  const worked=()=>Number(value.workCore)>=10&&isMedicine(value.consumedMedicine as never)&&Number(value.progress)+1e-7>=Number(value.workCore)*.1&&Number(value.progress)<=Number(value.workCore)*1.6+1e-7;
- if(implant){
+ if(implant||value.cureScaria425){
   if(Object.hasOwn(value,'medicine'))return false;
-  const retained=value.phase==='work'&&isProstheticItem273(implant);
+  const retained=value.phase==='work'&&(isProstheticItem273(implant)||value.cureScaria425===true);
   if(value.phase==='work'&&!retained)return !Object.hasOwn(value,'ingredients')&&worked();
   if(retained?!worked():Object.hasOwn(value,'consumedMedicine')||value.progress!==0||value.workCore!==0)return false;
-  if(!Array.isArray(value.ingredients)||value.ingredients.length<2||value.ingredients.length>3||Object.keys(value.ingredients).length!==value.ingredients.length)return false;
-  let component=0,doses=0,held=0,source=false,allPlaced=true,medicine:string|undefined;const ids=new Set<number>(),cells=new Set<number>(),required=artificialPartIngredient273(implant);
+  if(!Array.isArray(value.ingredients)||value.ingredients.length<(value.cureScaria425?1:2)||value.ingredients.length>3||Object.keys(value.ingredients).length!==value.ingredients.length)return false;
+  let component=0,doses=0,held=0,source=false,allPlaced=true,medicine:string|undefined;const ids=new Set<number>(),cells=new Set<number>(),required=implant?artificialPartIngredient273(implant):undefined;
   for(const i of value.ingredients){
    if(!object(i)||!keys(i,['pileId','item','quantity','stage','cell'])||!int(i.pileId,1,w.nextId-1)||ids.has(i.pileId)
-    ||i.item!==required&&!isMedicine(i.item as never)||!int(i.quantity,1,2)||!['source','held','placed'].includes(String(i.stage))
+    ||i.item!==required&&!isMedicine(i.item as never)||!int(i.quantity,1,value.cureScaria425?3:2)||!['source','held','placed'].includes(String(i.stage))
     ||!object(i.cell)||!keys(i.cell,['x','z'])||!int(i.cell.x,0,w.width-1)||!int(i.cell.z,0,w.height-1)
+    ||value.cureScaria425&&i.item==='herbal-medicine'
     ||Math.abs(i.cell.x-value.spot.x)+Math.abs(i.cell.z-value.spot.z)>2||i.cell.x===value.spot.x&&i.cell.z===value.spot.z)return false;
    const cell=i.cell.z*w.width+i.cell.x;if(cells.has(cell))return false;cells.add(cell);ids.add(i.pileId);
    if(i.stage==='held')held++;if(i.stage==='source')source=true;if(i.stage!=='placed')allPlaced=false;
    if(i.item===required)component+=i.quantity;else{if(medicine!==undefined&&medicine!==i.item)return false;medicine=String(i.item);doses+=i.quantity;}
   }
-  return component===1&&doses===(retained?1:2)&&(retained?allPlaced&&held===0&&medicine===value.consumedMedicine:value.phase==='approach'?held===1||allPlaced:held===0&&source);
+  return component===(implant?1:0)&&doses===(value.cureScaria425?retained?2:3:retained?1:2)&&(retained?allPlaced&&held===0&&medicine===value.consumedMedicine:value.phase==='approach'?held===1||allPlaced:held===0&&source);
  }
  if(Object.hasOwn(value,'ingredients'))return false;
  const m=value.medicine;
@@ -85,15 +87,15 @@ export function validateSurgeries(w:World,version:number,onlyBedIds?:ReadonlySet
     if(!validPawnSurgeryShape(p,version,w)){errors.push('Invalid or future surgery state.');continue;}
     if(p.surgeryRequest){
       const active=work.get(p.id),anesthetic=p.health?.anesthetic;
-      if(p.id===offMap||p.visitor||surgeryRequestReason(p,p.surgeryRequest.part,{version,...(active?{allowAnesthetic:true as const}:{}),...(p.surgeryRequest.implant?{implant:p.surgeryRequest.implant}:{}),...(p.surgeryRequest.removeArtificial273?{removeArtificial273:p.surgeryRequest.removeArtificial273}:{}),...p.surgeryRequest.harvest405?{harvest405:true as const}:{}})
+      if(p.id===offMap||p.visitor||surgeryRequestReason(p,p.surgeryRequest.part,{version,...(active?{allowAnesthetic:true as const}:{}),...(p.surgeryRequest.implant?{implant:p.surgeryRequest.implant}:{}),...(p.surgeryRequest.removeArtificial273?{removeArtificial273:p.surgeryRequest.removeArtificial273}:{}),...p.surgeryRequest.harvest405?{harvest405:true as const}:{},...p.surgeryRequest.cureScaria425?{cureScaria425:true as const}:{}})
         ||anesthetic&&(!active||anestheticCivilBornAt271(p.health!)!<p.surgeryRequest.requestedAt))errors.push('Invalid surgical patient request.');
     }
     const t=p.surgery;if(!t)continue;
     const patient=byId.get(t.patientId),bed=w.structures.find(b=>b.id===t.bedId&&isBedKind(b.kind));
     if(!isColonist(p)||p.prisoner||p.visitor||p.podRescue||p.id===offMap||medicalWorkRefusal(p)||p.priorities.doctor===0||p.orders.active!==null
-      ||p.draft||p.mental?.crisis||p.melee?.order||p.shooting?.order||t.implant&&p.skills.medicine.level<ARTIFICIAL_PARTS[t.implant].medicineSkill)errors.push('Invalid surgical doctor.');
+      ||p.draft||p.mental?.crisis||p.melee?.order||p.shooting?.order||t.cureScaria425&&p.skills.medicine.level<8||t.implant&&p.skills.medicine.level<ARTIFICIAL_PARTS[t.implant].medicineSkill)errors.push('Invalid surgical doctor.');
     if(!patient||patient===p||patient.id===offMap||!patient.surgeryRequest||patient.surgeryRequest.part!==t.part
-      ||patient.surgeryRequest.implant!==t.implant||patient.surgeryRequest.harvest405!==t.harvest405||patient.surgeryRequest.removeArtificial273!==t.removeArtificial273||surgeryRequestReason(patient,t.part,{version,...(t.phase==='work'?{allowAnesthetic:true as const}:{}),...(t.implant?{implant:t.implant}:{}),...(t.removeArtificial273?{removeArtificial273:t.removeArtificial273}:{}),...t.harvest405?{harvest405:true as const}:{}}))errors.push('Surgical task lacks an eligible matching patient.');
+      ||patient.surgeryRequest.implant!==t.implant||patient.surgeryRequest.harvest405!==t.harvest405||patient.surgeryRequest.cureScaria425!==t.cureScaria425||patient.surgeryRequest.removeArtificial273!==t.removeArtificial273||surgeryRequestReason(patient,t.part,{version,...(t.phase==='work'?{allowAnesthetic:true as const}:{}),...(t.implant?{implant:t.implant}:{}),...(t.removeArtificial273?{removeArtificial273:t.removeArtificial273}:{}),...t.harvest405?{harvest405:true as const}:{},...t.cureScaria425?{cureScaria425:true as const}:{}}))errors.push('Surgical task lacks an eligible matching patient.');
     if(patients.has(t.patientId))errors.push('Duplicate surgical patient reservation.');patients.add(t.patientId);
     if(!bed||isDoubleBedKind(bed.kind)||bed.prisoner&&(!isSchema280OrLater(version)||!patient?.prisoner)||!patient||!rescueBedAvailable(w,bed,patient,p.id)||!lyingPatient(patient)||patient.need?.kind!=='sleep'||patient.need.bedId!==bed.id||patient.x!==bed.x||patient.z!==bed.z
       ||!(bedServicePlace339(w,patient,t.spot)||(Math.abs(t.spot.x-bed.x)+Math.abs(t.spot.z-bed.z)===1&&canStandAt(w,t.spot))))errors.push('Surgical patient or bedside is not physically installed.');
@@ -103,10 +105,10 @@ export function validateSurgeries(w:World,version:number,onlyBedIds?:ReadonlySet
     // The engine suspends that provider while this physical service is active.
     if(p.jobId!==null||p.haul||p.cooking||p.need||p.recreation.task||p.tend||p.feed||p.rescue||p.ward||p.research||p.animalCare||p.animalHandling||p.equipmentTask||p.hunting||p.burial||p.cleaning||p.firefighting||p.interruptedCargo)errors.push('Surgery conflicts with another doctor activity.');
     if(t.phase==='work'){
-      if(t.implant&&isProstheticItem273(t.implant)&&(!patient||!validImplantTaskRelations(w,p,patient,t)))errors.push('Invalid retained industrial surgery inputs.');
+      if((t.implant&&isProstheticItem273(t.implant)||t.cureScaria425)&&(!patient||!validImplantTaskRelations(w,p,patient,t)))errors.push('Invalid retained industrial surgery inputs.');
       if(!patient?.health?.anesthetic||t.workCore>(patient.health.tick-patient.health.anesthetic.bornAt+1)*10||!medicineAllowed(patient,t.consumedMedicine!)||p.state!=='working'||p.moveCooldown!==0||p.motion&&p.motion.end>w.tick||p.path.length||p.x!==t.spot.x||p.z!==t.spot.z
         ||w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id))errors.push('Invalid administered surgery phase or cargo.');
-    }else if(t.implant){
+    }else if(t.implant||t.cureScaria425){
       if(p.state!=='moving'||!patient||!validImplantTaskRelations(w,p,patient,t))errors.push('Invalid wooden surgery ingredient ownership or staging.');
     }else{
       if(p.state!=='moving'||!patient||!medicineTaskValid(w,p,patient,t))errors.push('Invalid surgery medicine permission or phase.');

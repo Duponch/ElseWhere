@@ -1,3 +1,4 @@
+import {addScariaInfection425} from '../../sim/scaria-infections-425.ts';
 import {IMMUNE_DISEASE_TEND_OVERLAP_CORE,IMMUNE_DISEASE_UNIT,immuneDiseaseTendCore} from '../../sim/immune-diseases-rules.ts';
 import {validImmuneDiseases} from '../../sim/immune-diseases-save.ts';
 import {gestationProgress399} from '../../sim/animal-gestation-399.ts';
@@ -134,16 +135,17 @@ export function importAnimalHealth(ctx:ImportContext,t:RwsThing,a:WildAnimal,opt
   const cls=h.attrs?.Class,def=text(h,'def')??'?';
   if(cls==='Hediff_MissingPart'||def==='BloodLoss'&&loss!==undefined&&loss>0&&loss<=1||allowDeath&&def==='ExecutionCut')continue;
   if(ctx.w.schemaVersion>=420&&(def==='Animal_Flu'||def==='Animal_Plague'||def==='ScariaInfection'&&ctx.w.schemaVersion>=421)){
-   const kind=def==='Animal_Flu'?'animal-flu':def==='Animal_Plague'?'animal-plague':'scaria-infection',severity=num(h,'severity')??(def==='ScariaInfection'?.001:undefined),previous=record.immuneDiseases;
+   const kind=def==='Animal_Flu'?'animal-flu':def==='Animal_Plague'?'animal-plague':'scaria-infection',severity=num(h,'severity')??(def==='ScariaInfection'?.001:undefined),previous=record.immuneDiseases?structuredClone(record.immuneDiseases):undefined;
    const immunityRow=listItems(t.node,'healthTracker/immunity/imList').find(row=>text(row,'hediffDef')===def);
    const immunity=num(immunityRow,'immunity')??0,quality=num(h,'tendQuality'),remaining=num(h,'tendTicksLeft')??0;
    const duration=immuneDiseaseTendCore(kind);
-   if(severity!==undefined&&severity>0&&severity<=1&&!previous?.[kind]){
+   if(severity!==undefined&&severity>0&&severity<=1&&(!previous?.[kind]||kind==='scaria-infection'&&ctx.w.schemaVersion>=425)){
     const born=bornAt(ctx,h),episode={bornAt:born,severity:Math.round(severity*IMMUNE_DISEASE_UNIT),immunity:Math.round(immunity*IMMUNE_DISEASE_UNIT),luck:1_000_000};
     const dress=quality!==undefined&&remaining>0&&remaining<duration+IMMUNE_DISEASE_TEND_OVERLAP_CORE
       ?{quality:Math.round(quality*1000),expiresAtCore:Math.max(born*10+duration,record.tick*10+remaining)}:undefined;
-    record.immuneDiseases={...previous,[kind]:{...episode,...dress?{tend:dress}:{}}};
-    if(validImmuneDiseases(record.immuneDiseases,record,ctx.w.schemaVersion)&&admittedHealth(ctx,a,allowDeath)){
+    const local={...episode,...dress?{tend:dress}:{}};
+    const added=kind==='scaria-infection'&&ctx.w.schemaVersion>=425?addScariaInfection425(record,local,partOf(h)??null):(record.immuneDiseases={...previous,[kind]:local},true);
+    if(added&&validImmuneDiseases(record.immuneDiseases,record,ctx.w.schemaVersion)&&admittedHealth(ctx,a,allowDeath)){
      ctx.notes.def('health',t.def+': '+def,'adapted',kind,'Gravité, immunité et soin repris au front clinique.');
      continue;
     }

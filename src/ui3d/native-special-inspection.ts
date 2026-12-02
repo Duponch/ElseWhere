@@ -1,3 +1,5 @@
+import {medicalModel} from '../sim/body-model';
+import {immuneDiseaseEpisodes425} from '../sim/immune-diseases-types';
 import {ANIMAL_SPECIES} from '../sim/animal-species';
 import {itemTitle} from '../lore/lore-text';
 import {FUEL_UNIT_TICKS} from '../sim/fuel';
@@ -125,7 +127,7 @@ export function nativeClinicalConditionRows(health: MedicalRecord | undefined, s
   if (health.scaria261) rows.push(row('scaria', 'Scaria', health.scaria261.manhunterCore > 0
     ? `Épuisement dans ${(Math.max(0, health.scaria261.manhunterCore + 300_000 - health.tick * 10) / 60_000).toFixed(1)} j`
     : 'Infection déclarée'));
-  for (const [kind, state] of Object.entries(health.immuneDiseases ?? {})) if (state) episode(kind, kind === 'malaria' ? 'Paludisme' : kind === 'plague' ? 'Peste' : kind === 'animal-flu' ? 'Grippe animale' : kind === 'animal-plague' ? 'Peste animale' : kind === 'scaria-infection' ? 'Infection de scaria' : 'Maladie du sommeil', state, IMMUNE_DISEASE_UNIT);
+  for (const [kind, shared] of Object.entries(health.immuneDiseases ?? {})) if (shared) for(const [index,state] of immuneDiseaseEpisodes425(shared).entries()) episode(index?`${kind}-${index}`:kind, kind === 'malaria' ? 'Paludisme' : kind === 'plague' ? 'Peste' : kind === 'animal-flu' ? 'Grippe animale' : kind === 'animal-plague' ? 'Peste animale' : kind === 'scaria-infection' ? `Infection de scaria${state.part425?' ('+medicalModel(health).byId[state.part425].label+')':''}` : 'Maladie du sommeil', state, IMMUNE_DISEASE_UNIT);
   for (const [kind, state] of Object.entries(health.parasites306 ?? {})) if (state) {
     const left = state.tend ? Math.max(0, state.tend.expiresAtCore - clock) : 0;
     rows.push(row(`${kind}-cure`, kind === 'gut-worms' ? 'Vers intestinaux' : 'Parasites musculaires', `Guérison ${percent(state.totalTend / 3000)}`, `${kind === 'gut-worms' ? 'Faim deux fois plus rapide' : 'Fatigue deux fois plus rapide, manipulation et déplacement −30 points'} · douleur +20 % · ${left > 0 ? `soin de qualité ${percent(state.tend!.quality / 1000)}, ${(left / 2500).toFixed(1)} h restantes` : 'aucun soin actif'}${suspended ? ' · Horloge suspendue' : ''}`));

@@ -1,3 +1,4 @@
+import {addScariaInfection425} from './scaria-infections-425.ts';
 import type { MedicalContext,MedicalRandom,MedicalRecord } from './injury-types.ts';
 import { assessMedical,reconcileMedicalDeath } from './injury-state.ts';
 import {acquireImmuneDisease} from './immune-diseases-state.ts';
@@ -11,11 +12,12 @@ export function advanceInfections(record:MedicalRecord,context:MedicalContext,ra
     const factor=infectionAcquisitionFactor(injury)*(context.infectionChanceFactor??1),allowed=infectionContractAllowed(record,injury.part);
     // Even rejection closes the original exposure. Healed wounds disappear
     // with their clocks; an acquired condition no longer depends on its wound.
-    const scaria=injury.infection.scaria421;
+    const scaria=injury.infection.scaria421,shared=record.immuneDiseases?.['scaria-infection'];
     delete injury.infection;
     if(!allowed||random()>=factor)continue;
     if(scaria){
-      acquireImmuneDisease(record,'scaria-infection',infectionLuck(context.infectionSeed??0,injury.id));
+      if((context.schemaVersion??0)>=425)addScariaInfection425(record,{bornAt:record.tick,severity:INFECTION_INITIAL,immunity:shared?.immunity??0,luck:infectionLuck(context.infectionSeed??0,injury.id)},injury.part,true);
+      else acquireImmuneDisease(record,'scaria-infection',infectionLuck(context.infectionSeed??0,injury.id));
       continue;
     }
     const state=record.infections??={nextId:1,cases:[],immunity:0};

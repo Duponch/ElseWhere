@@ -1,0 +1,132 @@
+import {describe,expect,it} from 'vitest';
+import {addResolvedInjury,createMedicalRecord} from '../src/sim/injury-state.ts';
+import {advanceInfections} from '../src/sim/infection-evolution.ts';
+import {advanceImmuneDiseases} from '../src/sim/immune-diseases-evolution.ts';
+import {immuneDiseaseTargets,tendImmuneDisease} from '../src/sim/immune-diseases-state.ts';
+import {validImmuneDiseases} from '../src/sim/immune-diseases-save.ts';
+import {addScariaInfection425,removeScariaInfectionsWithin425} from '../src/sim/scaria-infections-425.ts';
+import {surgeryRequestReason,surgeryWorkFor405} from '../src/sim/surgery-rules.ts';
+import {validSurgeryRequestShape} from '../src/sim/surgery-save.ts';
+import {planImplantIngredients} from '../src/sim/surgery-ingredients.ts';
+import {blockedCells,reachableCells} from '../src/sim/pathfinding.ts';
+import {resolveSurgeryOutcome} from '../src/sim/surgery-outcomes.ts';
+import {medicalModel} from '../src/sim/body-model.ts';
+import {herdCareCamp} from './helpers/veterinary-v277.ts';
+import {surgeryCamp} from './helpers/surgery-v192.ts';
+import {applyCommand,stepWorld} from '../src/sim/engine.ts';
+import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
+import {reconcilePawnHealth} from '../src/sim/health.ts';
+import {reconcileAnimalHealth} from '../src/sim/wildlife-health.ts';
+import {startAnimalManhunter} from '../src/sim/animal-manhunter.ts';
+import {addMaterial,refreshStock} from '../src/sim/materials.ts';
+import {BLOOD_UNIT} from '../src/sim/injury-rules.ts';
+
+const context={schemaVersion:425,phase:0,posture:'standing' as const,starving:false};
+const episode=(severity=100_000_000)=>({bornAt:0,severity,immunity:0,luck:1_000_000});
+
+describe('Core scaria local cases and healing surgery',()=>{
+ it('admits two contaminated parts independently of ordinary wound infection, with shared immunity and separate tends',()=>{
+  const h=createMedicalRecord(0);
+  h.infections={nextId:2,immunity:0,cases:[{id:1,part:'torso',...episode()}]};
+  for(const part of ['left-arm','right-arm'] as const){
+   const wound=addResolvedInjury(h,part,'bite',12000,()=>.99)!;
+   wound.infection={dueCore:15000,roomFactor:1000,scaria421:true};
+  }
+  h.tick=1500;advanceInfections(h,context,()=>0);
+  const shared=h.immuneDiseases!['scaria-infection']!;
+  expect(shared.part425).toBe('left-arm');expect(shared.additional425).toHaveLength(1);
+  expect(shared.additional425![0]!.part425).toBe('right-arm');
+  expect(h.infections.cases).toHaveLength(1);
+  expect(immuneDiseaseTargets(h)).toHaveLength(2);
+  expect(tendImmuneDisease(h,'scaria-infection',800)).toBe(true);
+  expect(immuneDiseaseTargets(h)).toHaveLength(1);
+  expect(shared.additional425![0]!.tend).toBeUndefined();
+  expect(tendImmuneDisease(h,'scaria-infection',600)).toBe(true);
+  expect(immuneDiseaseTargets(h)).toHaveLength(0);
+  expect(validImmuneDiseases(h.immuneDiseases,h,425)).toBe(true);
+  expect(validImmuneDiseases(h.immuneDiseases,h,424)).toBe(false);
+  h.tick++;advanceImmuneDiseases(h,context);
+  expect(shared.additional425![0]!.immunity).toBe(shared.immunity);
+ });
+ it('severing a limb removes only its local case and retains shared immunity',()=>{
+  const h=createMedicalRecord(0);
+  addScariaInfection425(h,episode(),'left-arm');addScariaInfection425(h,episode(),'right-arm');
+  const shared=h.immuneDiseases!['scaria-infection']!;shared.immunity=300_000_000;shared.additional425![0]!.immunity=shared.immunity;
+  removeScariaInfectionsWithin425(h,'left-arm');
+  expect(shared.severity).toBe(0);expect(shared.additional425![0]!.severity).toBe(100_000_000);
+  expect(shared.immunity).toBe(300_000_000);expect(validImmuneDiseases(h.immuneDiseases,h,425)).toBe(true);
+ });
+ it('transforms only the completed local case and refuses duplicate parts or forged shared immunity',()=>{
+  const h=createMedicalRecord(0);
+  expect(addScariaInfection425(h,episode(),'left-arm')).toBe(true);
+  expect(addScariaInfection425(h,episode(),'left-arm')).toBe(false);
+  expect(addScariaInfection425(h,episode(),'left-arm',true)).toBe(true);
+  expect(h.immuneDiseases!['scaria-infection']!.severity).toBe(200_000_000);
+  expect(addScariaInfection425(h,episode(999_000_000),'right-arm')).toBe(true);
+  h.tick=20;advanceImmuneDiseases(h,context);
+  expect(h.scaria261).toEqual({manhunterCore:-999999});
+  expect(h.immuneDiseases!['scaria-infection']!.severity).toBeGreaterThan(0);
+  expect(h.immuneDiseases!['scaria-infection']!.additional425).toBeUndefined();
+  addScariaInfection425(h,episode(),'right-arm');h.immuneDiseases!['scaria-infection']!.additional425![0]!.immunity++;
+  expect(validImmuneDiseases(h.immuneDiseases,h,425)).toBe(false);
+ });
+ it('requires a downed patient, Medicine 8 recipe, three real nonherbal doses and 4500 work',()=>{
+  const c=surgeryCamp(),w=c.world,p=w.pawns.find(p=>p.id===c.patientId)!,doctor=w.pawns.find(p=>p.id===c.doctorId)!;
+  p.health!.scaria261={manhunterCore:-999999};
+  expect(surgeryRequestReason(p,'torso',{version:425,cureScaria425:true})).toBeDefined();
+  p.state='downed';expect(surgeryRequestReason(p,'torso',{version:425,cureScaria425:true})).toBeUndefined();
+  expect(surgeryRequestReason(p,'torso',{version:424,cureScaria425:true})).toBeDefined();
+  p.surgeryRequest={part:'torso',requestedAt:w.tick,cureScaria425:true};
+  expect(validSurgeryRequestShape(p.surgeryRequest,425,w.tick)).toBe(true);
+  expect(validSurgeryRequestShape(p.surgeryRequest,424,w.tick)).toBe(false);
+  const reach=reachableCells(w,doctor,blockedCells(w),new Set());
+  const plan=planImplantIngredients(w,doctor,p,{x:10,z:9},reach)!;
+  expect(plan.ingredients.reduce((n,i)=>n+i.quantity,0)).toBe(3);
+  w.piles.find(i=>i.id===c.sourceId)!.item='herbal-medicine';
+  expect(planImplantIngredients(w,doctor,p,{x:10,z:9},reach)).toBeUndefined();
+  expect(surgeryWorkFor405(undefined,true)).toBe(4500);
+ });
+ it('uses the animal actual anatomy for surgical failures and preserves the original record',()=>{
+  const {world}=herdCareCamp('muffalo'),a=world.wildlife!.animals[0]!,h=a.health!,before=structuredClone(h);
+  const root=medicalModel(h).parts.find(p=>p.parent===null)!.id;
+  const result=resolveSurgeryOutcome(h,root,0,()=>.6,{animal425:true,wholeBody:true,nativeScratch382:true});
+  expect(result.kind).toBe('minor');expect(result.hits.length).toBeGreaterThan(0);
+  expect(result.hits.every(hit=>!!medicalModel(h).byId[hit.part])).toBe(true);expect(h).toEqual(before);
+ });
+ it('collects and consumes the human cure inputs through the real service with a resumable work phase',()=>{
+  const c=surgeryCamp(),w=c.world,p=w.pawns.find(p=>p.id===c.patientId)!,doctor=w.pawns.find(p=>p.id===c.doctorId)!;
+  delete p.health!.infections;p.health!.bloodLoss=Math.round(BLOOD_UNIT*.7);p.health!.scaria261={manhunterCore:-999999};reconcilePawnHealth(w,p);
+  doctor.priorities.doctor=1;
+  expect(applyCommand(w,{type:'surgery-cure-scaria',pawnId:p.id,part:'torso'})).toEqual({ok:true});
+  for(let n=0;n<2000&&doctor.surgery?.phase!=='work';n++)stepWorld(w);
+  expect(doctor.surgery?.phase).toBe('work');expect(doctor.surgery?.cureScaria425).toBe(true);
+  expect(w.piles.filter(i=>i.kind==='medicine').reduce((n,i)=>n+i.quantity,0)).toBe(2);
+  const text=serializeWorld(w),copy=deserializeWorld(text);expect(serializeWorld(copy)).toBe(text);
+  expect(validateWorld(w)).toEqual([]);
+  for(let n=0;n<1000&&p.surgeryRequest;n++)stepWorld(w);
+  expect(p.surgeryRequest).toBeUndefined();expect(w.piles.filter(i=>i.kind==='medicine').reduce((n,i)=>n+i.quantity,0)).toBe(0);
+  expect(validateWorld(w)).toEqual([]);
+ });
+ it('cures a downed animal in its real medical spot, gathering split doses and reloading the surgical phase',()=>{
+  const c=herdCareCamp('muffalo'),w=c.world,a=w.wildlife!.animals[0]!,doctor=w.pawns[0]!;
+  a.health!.injuries=[];a.health!.scaria261={manhunterCore:-999999};
+  expect(startAnimalManhunter(w,a,w.tick*10,true,false,'medical')).toBe(true);
+  a.health!.bloodLoss=Math.round(BLOOD_UNIT*.7);reconcileAnimalHealth(w,a);
+  expect(a.state).toBe('downed');
+  expect(applyCommand(w,{type:'designate',kind:'animal-sleeping-spot',x:a.x,z:a.z})).toEqual({ok:true});
+  const spot=w.structures.find(s=>s.kind==='animal-sleeping-spot')!;spot.medical=true;
+  a.animalRest={spotId:spot.id,phase:'sleep'};
+  const source=w.piles.find(i=>i.id===c.sourceId)!;source.quantity=2;
+  addMaterial(w,'medicine',1,{type:'ground',x:4,z:9},'medicine');refreshStock(w);w.rng=2;
+  expect(applyCommand(w,{type:'animal-cure-scaria',animalId:a.id,enabled:true})).toEqual({ok:true});
+  for(let n=0;n<2000&&doctor.animalCare?.phase!=='treat';n++)stepWorld(w);
+  expect(doctor.animalCare?.cureScaria425).toBe(true);expect(doctor.animalCare?.phase).toBe('treat');
+  expect(doctor.animalCare?.ingredients?.reduce((n,i)=>n+i.quantity,0)).toBe(2);
+  const text=serializeWorld(w);expect(serializeWorld(deserializeWorld(text))).toBe(text);
+  expect(validateWorld(w)).toEqual([]);
+  for(let n=0;n<1000&&doctor.animalCare;n++)stepWorld(w);
+  expect(a.health!.scaria261).toBeUndefined();expect(a.manhunter).toBeUndefined();
+  expect(w.piles.filter(i=>i.kind==='medicine').reduce((n,i)=>n+i.quantity,0)).toBe(0);
+  expect(validateWorld(w)).toEqual([]);
+ });
+});

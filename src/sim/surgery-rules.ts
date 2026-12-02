@@ -23,8 +23,8 @@ import {isTherapeuticCaptiveSurgery280} from './prisoner-surgery-rules-280.ts';
 export const SURGERY_PARTS=SURGICAL_LIMBS;
 export const SURGERY_WORK=2000;
 export const surgeryBaseXp=(workedCoreTicks:number):number=>Math.round(workedCoreTicks*.1*16*XP_SCALE);
-export interface SurgeryPatientOptions {version?:number;allowAnesthetic?:true;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true}
-export const surgeryWorkFor405=(remove:ArtificialPartKind|undefined):number=>remove==='painstopper'?2500:SURGERY_WORK;
+export interface SurgeryPatientOptions {version?:number;allowAnesthetic?:true;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true}
+export const surgeryWorkFor405=(remove:ArtificialPartKind|undefined,cureScaria425=false):number=>cureScaria425?4500:remove==='painstopper'?2500:SURGERY_WORK;
 const secureCaptive405=(patient:Pawn)=>!!patient.prisoner&&!patient.prisoner.escape&&!prisonBreakActive(patient)&&patient.prisoner.releasedAt===undefined;
 function harvestRequestReason405(patient:Pawn,part:unknown,options:SurgeryPatientOptions):string|undefined {
   if((options.version??SCHEMA_VERSION)<405||!organForSite405(part))return 'Cet organe ne peut pas être prélevé.';
@@ -35,6 +35,13 @@ function harvestRequestReason405(patient:Pawn,part:unknown,options:SurgeryPatien
   return undefined;
 }
 export function surgeryRequestReason(patient:Pawn,part:unknown,options:SurgeryPatientOptions={}):string|undefined {
+  if(options.cureScaria425){
+    if((options.version??SCHEMA_VERSION)<425||part!=='torso')return 'Op\u00e9ration indisponible.';
+    if(!isColonist(patient)&&!secureCaptive405(patient)||patient.state==='dead'||!patient.health?.scaria261||patient.health.death)return 'Aucun patient d\u00e9tenu ou colon atteint de scaria.';
+    if(patient.state!=='downed')return 'Le patient atteint de scaria doit \u00eatre \u00e0 terre.';
+    if(patient.health.anesthetic&&!options.allowAnesthetic)return 'Attendre la disparition de l\u2019anesth\u00e9sie.';
+    return;
+  }
   if(options.harvest405===true)return harvestRequestReason405(patient,part,options);
   if(options.removeArtificial273!==undefined)return surgeryRemoveRequestReason273(patient,part,options.removeArtificial273,options);
   if(options.implant!==undefined)return surgeryInstallRequestReason(patient,part,options.implant,options);

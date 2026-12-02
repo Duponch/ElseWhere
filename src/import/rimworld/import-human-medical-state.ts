@@ -1,3 +1,4 @@
+import {addScariaInfection425} from '../../sim/scaria-infections-425.ts';
 /** Already implemented systemic clinical owners, imported from actual
  * RimWorld hediff and immunity records. Required EW-only clocks/parameters
  * have explicit adaptations; no disease is rolled or created speculatively. */
@@ -223,9 +224,10 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
      represented=validFlu(h,true,true);
     }else{
      const kind=immune[def]!,duration=immuneDiseaseTendCore(kind);
-     h.immuneDiseases??={};h.immuneDiseases[kind]=episode;
-     const dressing=tend(duration,IMMUNE_DISEASE_TEND_OVERLAP_CORE);if(value&&dressing)h.immuneDiseases[kind]!.tend=dressing;
-     represented=validImmuneDiseases(h.immuneDiseases,h,w.schemaVersion);
+     const dressing=tend(duration,IMMUNE_DISEASE_TEND_OVERLAP_CORE),local={...episode,...value&&dressing?{tend:dressing}:{}};
+     if(kind==='scaria-infection'&&w.schemaVersion>=425)represented=addScariaInfection425(h,local,partOf(row)??null);
+     else{h.immuneDiseases??={};h.immuneDiseases[kind]=local;represented=true;}
+     represented=represented&&validImmuneDiseases(h.immuneDiseases,h,w.schemaVersion);
     }
     exact=false;
    }else if(parasites[def]){

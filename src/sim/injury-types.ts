@@ -75,6 +75,7 @@ export interface MedicalRecord {
   death?:{tick:number;cause:'execution'|'blood-loss'|'vital-failure'|'trauma'|'heatstroke'|'hypothermia'|'downed'|'infection'|'malnutrition'|'flu'|'malaria'|'plague'|'sleeping-sickness'|'animal-flu'|'animal-plague'|'heart-artery-blockage'|'heart-attack'|'toxic-buildup'|'drug-overdose'|'scaria'|'unrecorded'|'resurrection-psychosis';dateUnrecorded391?:true};
 }
 export interface MedicalContext {
+  schemaVersion?:number;
   /** Civil endpoint of this unsuspended interval; never includes a held gap. */
   civilTick?:number;
   alcoholOwner?:import('./alcohol-clinical-265.ts').AlcoholOwner265;

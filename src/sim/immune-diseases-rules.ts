@@ -1,5 +1,5 @@
 import { immunityGainSpeed } from './infection-rules.ts';
-import { IMMUNE_DISEASE_KINDS,isAnimalImmuneDisease420,type ImmuneDiseaseKind,type ImmuneDiseaseState } from './immune-diseases-types.ts';
+import { IMMUNE_DISEASE_KINDS,immuneDiseaseEpisodes425,isAnimalImmuneDisease420,type ImmuneDiseaseKind,type ImmuneDiseaseState } from './immune-diseases-types.ts';
 import type { MedicalContext,MedicalRecord } from './injury-types.ts';
 
 export const IMMUNE_DISEASE_UNIT=1_000_000_000;
@@ -38,9 +38,10 @@ export function immuneDiseaseModifiers(record:MedicalRecord):ImmuneDiseaseModifi
   if(!record.immuneDiseases)return NONE;
   let pain=0,consciousnessOffset=0,consciousnessMax=Infinity,manipulationOffset=0,breathingOffset=0,bloodFiltrationOffset=0;
   for(const kind of IMMUNE_DISEASE_KINDS){
-    const stage=immuneDiseaseStage(kind,record.immuneDiseases[kind]?.severity??0);if(stage==='none')continue;
+    const state=record.immuneDiseases[kind];
+    const stage=immuneDiseaseStage(kind,kind==='scaria-infection'&&state?Math.max(...immuneDiseaseEpisodes425(state).map(s=>s.severity)):state?.severity??0);if(stage==='none')continue;
     if(kind==='scaria-infection'){
-      pain+=stage==='extreme'?.12:stage==='major'?.08:.05;
+      pain+=immuneDiseaseEpisodes425(record.immuneDiseases[kind]!).reduce((sum,s)=>sum+(s.severity<=0?0:s.severity>=780_000_000?.12:s.severity>=330_000_000?.08:.05),0);
     }else if(kind==='animal-flu'){
       if(stage==='extreme'){pain+=.05;consciousnessOffset-=.15;manipulationOffset-=.2;breathingOffset-=.2;}
       else if(stage==='major'){consciousnessOffset-=.1;manipulationOffset-=.1;breathingOffset-=.15;}
@@ -78,5 +79,6 @@ export function immuneDiseaseSeverityPerDay(kind:ImmuneDiseaseKind,state:ImmuneD
 }
 export function immuneDiseaseImmunityPerDay(record:MedicalRecord,kind:ImmuneDiseaseKind,context:MedicalContext,filtration=1):number {
   const state=record.immuneDiseases?.[kind],rule=IMMUNE_DISEASE_DEFINITIONS[kind];
-  return state?.severity?rule.immunityPerDay*immunityGainSpeed(record,context,filtration)*state.luck/1_000_000:rule.immunityPerDayNotSick;
+  const active=state&&immuneDiseaseEpisodes425(state).find(s=>s.severity>0);
+  return active?rule.immunityPerDay*immunityGainSpeed(record,context,filtration)*active.luck/1_000_000:rule.immunityPerDayNotSick;
 }

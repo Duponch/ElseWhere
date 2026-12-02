@@ -265,6 +265,7 @@ function physicalReservedSource(world: World, pileId: number, exceptPawn?: numbe
       if(pawn.animalCare?.phase==='pickup'&&pawn.animalCare.medicine?.sourcePileId===pileId)quantity+=pawn.animalCare.medicine.quantity;
       if(pawn.surgery?.phase==='pickup'&&pawn.surgery.medicine?.sourcePileId===pileId)quantity+=pawn.surgery.medicine.quantity;
       for(const i of pawn.surgery?.ingredients??[])if(i.pileId===pileId&&i.stage!=='held')quantity+=i.quantity;
+      if(pawn.animalCare?.ingredients)for(const i of pawn.animalCare.ingredients)if(i.pileId===pileId&&i.stage!=='held')quantity+=i.quantity;
       if(pawn.tend?.phase==='pickup'&&pawn.tend.medicine?.sourcePileId===pileId)quantity+=pawn.tend.medicine.quantity;
       if(pawn.need?.kind==='eat'&&pawn.need.phase==='pickup')for(const ingredient of pawn.need.paste?.ingredients??[])if(ingredient.pileId===pileId)quantity+=ingredient.quantity;
       if(pawn.feed?.phase==='pickup')for(const ingredient of pawn.feed.paste?.ingredients??[])if(ingredient.pileId===pileId)quantity+=ingredient.quantity;
@@ -367,6 +368,7 @@ export function createSourceReservationRead379(world:World,pileIds?:readonly num
     if(p.animalCare?.phase==='pickup'&&p.animalCare.medicine)add(p.animalCare.medicine.sourcePileId,p.animalCare.medicine.quantity);
     if(p.surgery?.phase==='pickup'&&p.surgery.medicine)add(p.surgery.medicine.sourcePileId,p.surgery.medicine.quantity);
     for(const i of p.surgery?.ingredients??[])if(i.stage!=='held')add(i.pileId,i.quantity);
+    if(p.animalCare?.ingredients)for(const i of p.animalCare.ingredients)if(i.stage!=='held')add(i.pileId,i.quantity);
     if(p.tend?.phase==='pickup'&&p.tend.medicine)add(p.tend.medicine.sourcePileId,p.tend.medicine.quantity);
     if(p.need?.kind==='eat'&&p.need.phase==='pickup')for(const i of p.need.paste?.ingredients??[])add(i.pileId,i.quantity);
     if(p.feed?.phase==='pickup')for(const i of p.feed.paste?.ingredients??[])add(i.pileId,i.quantity);
@@ -441,6 +443,7 @@ export function reservedSourcesByPile(world: World, exceptPawn?: number): Readon
       if (pawn.animalCare?.phase === 'pickup' && pawn.animalCare.medicine) add(pawn.animalCare.medicine.sourcePileId, pawn.animalCare.medicine.quantity);
       if (pawn.surgery?.phase === 'pickup' && pawn.surgery.medicine) add(pawn.surgery.medicine.sourcePileId, pawn.surgery.medicine.quantity);
       for(const i of pawn.surgery?.ingredients??[])if(i.stage!=='held')add(i.pileId,i.quantity);
+      if(pawn.animalCare?.ingredients)for(const i of pawn.animalCare.ingredients)if(i.stage!=='held')add(i.pileId,i.quantity);
       if (pawn.tend?.phase === 'pickup' && pawn.tend.medicine) add(pawn.tend.medicine.sourcePileId, pawn.tend.medicine.quantity);
       if(pawn.need?.kind==='eat'&&pawn.need.phase==='pickup')for(const ingredient of pawn.need.paste?.ingredients??[])add(ingredient.pileId,ingredient.quantity);
       if(pawn.feed?.phase==='pickup')for(const ingredient of pawn.feed.paste?.ingredients??[])add(ingredient.pileId,ingredient.quantity);

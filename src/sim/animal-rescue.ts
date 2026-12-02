@@ -45,7 +45,7 @@ function knownRescueReason(w:World,p:Pawn,a:WildAnimal,direct=false,targets?:Rea
   // the selected patient must not repeatedly acquire a new rescue at that spot.
   // The explicit manual designation remains blocking even during carriage.
   if(a.domestic.slaughter||p.animalRescue?.animalId!==a.id&&slaughterIntent(w,a,w.schemaVersion,targets)
-    ||a.manhunter||a.burning||a.flee||a.threat||a.retaliation||a.strike||a.stun||(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined))return 'Le secours est suspendu par l’abattage ou le danger.';
+    ||a.manhunter&&!(w.schemaVersion>=425&&a.health?.scaria261&&a.state==='downed')||a.burning||a.flee||a.threat||a.retaliation||a.strike||a.stun||(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined))return 'Le secours est suspendu par l’abattage ou le danger.';
   if(animalClaimed(w,a.id,p.id))return 'Un autre service a réservé cet animal.';
   return undefined;
 }

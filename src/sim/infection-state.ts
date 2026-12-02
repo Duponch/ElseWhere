@@ -1,3 +1,4 @@
+import {removeScariaInfectionsWithin425} from './scaria-infections-425.ts';
 import type { BodyPartId } from './body-definition.ts';
 import { medicalModel } from './body-model.ts';
 import { HP_UNIT,isWithinPart } from './injury-rules.ts';
@@ -13,6 +14,7 @@ export function initializeInfectionRisk(record:MedicalRecord,injury:Injury,rando
     Math.floor(random()*(INFECTION_DELAY_MAX_CORE-INFECTION_DELAY_MIN_CORE+1)),roomFactor:1000};
 }
 export function removeInfectionsWithin(record:MedicalRecord,part:BodyPartId):void {
+  removeScariaInfectionsWithin425(record,part);
   if(record.infections)record.infections.cases=record.infections.cases.filter(c=>c.part===null||!isWithinPart(c.part,part,medicalModel(record)));
 }
 export function captureInfectionTendRoom(record:MedicalRecord,injuryId:number,roomFactor:number):boolean {

@@ -61,6 +61,7 @@ export function allowedAreaServicesAllowed(world:World,pawn:Pawn):boolean {
   if(tend&&(!patient(tend.patientId)||tend.phase==='pickup'&&!source(tend.medicine?.sourcePileId)))return false;
   const feed=pawn.feed;
   if(feed&&(!patient(feed.patientId)||feed.phase==='pickup'&&(!source(feed.sourcePileId)||!paste(feed.paste))))return false;
+  if(pawn.animalCare?.ingredients?.some(i=>!cell(i.cell)||i.stage==='source'&&!source(i.pileId)))return false;
   const surgery=pawn.surgery;
   if(surgery){
     if(!patient(surgery.patientId))return false;

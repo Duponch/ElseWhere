@@ -94,7 +94,7 @@ export function reconcileAnimalRest(w:World):void {
     const s=structureById(w,t.spotId);
     const policy=a.state!=='downed'&&!services.carriedOrClaimed(a.id)?captureAnimalAreaPolicy287(w,a):undefined;
     if(s&&policy&&!policy.has(s.z*w.width+s.x)){clearRest(w,a);continue;}
-    if(!s||!animalSpotAvailable(w,s,a,undefined,undefined,spots)||services.carrier(a.id)||a.burning||a.flee||a.threat||a.retaliation||a.strike||a.manhunter||slaughterIntent(w,a,w.schemaVersion,targets)
+    if(!s||!animalSpotAvailable(w,s,a,undefined,undefined,spots)||services.carrier(a.id)||a.burning||a.flee||a.threat||a.retaliation||a.strike||a.manhunter&&!(w.schemaVersion>=425&&a.state==='downed'&&a.health?.scaria261)||slaughterIntent(w,a,w.schemaVersion,targets)
       ||t.phase==='travel'&&(a.state!=='moving'||services.claimed(a.id))
       ||t.phase==='sleep'&&(!same(s,a)||(a.motion?.end??0)>w.tick||!['sleeping','downed'].includes(a.state)))clearRest(w,a);
   }

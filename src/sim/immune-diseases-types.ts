@@ -10,6 +10,9 @@ export const IMMUNE_DISEASE_KINDS=[...HUMAN_IMMUNE_DISEASE_KINDS,...ANIMAL_IMMUN
 export type ImmuneDiseaseKind=typeof IMMUNE_DISEASE_KINDS[number];
 /** V207 human systemic episode; severity and immunity are billionths. */
 export interface ImmuneDiseaseState {
+  /** ScariaInfection is a local Hediff; all cases share the definition's immunity. */
+  part425?:import('./body-definition.ts').BodyPartId|null;
+  additional425?:ImmuneDiseaseState[];
   bornAt:number;
   severity:number;
   immunity:number;
@@ -19,3 +22,4 @@ export interface ImmuneDiseaseState {
   /** Malaria only; an admitted physical episode may outlive the disease. */
   vomit?:VomitState;
 }
+export const immuneDiseaseEpisodes425=(state:ImmuneDiseaseState):ImmuneDiseaseState[]=>state.additional425?[state,...state.additional425]:[state];

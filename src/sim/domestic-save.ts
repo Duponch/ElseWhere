@@ -1,3 +1,6 @@
+import {validSurgeryTaskShape} from './surgery-save.ts';
+import {validImplantTaskRelations} from './surgery-ingredients.ts';
+import {animalRestingSpot} from './animal-rest.ts';
 import {ROPE_STRETCH_WAIT377,ROPE_WORK_TICKS377,TRAIL_CELLS377} from './animal-leading-377.ts';
 import {validReleaseDesignation364,validReleaseWildTask364} from './execute-release-364.ts';
 import {isSchema277OrLater} from './schema-compatibility-257.ts';
@@ -90,14 +93,21 @@ function validVeterinaryTask(w:World,p:Pawn,version:number):boolean {
   try {
   const c:unknown=p.animalCare;
   if(c===undefined)return true;
-  if(!obj(c)||!keys(c,['animalId','spot','phase','progress'],['medicine','duration'])||!int(c.animalId,1,w.nextId-1))return false;
+  if(!obj(c)||!keys(c,['animalId','spot','phase','progress'],['medicine','duration',...version>=425?['cureScaria425','workCore425','ingredients','consumedMedicine']:[]])||!int(c.animalId,1,w.nextId-1))return false;
   const a=w.wildlife?.animals.find(a=>a.id===c.animalId);
   if(!a||!veterinaryCareSpeciesAllowed(a.species,version,a)||!validDomesticOwner(w,a,version)
     ||!obj(c.spot)||!keys(c.spot,['x','z'])||!int(c.spot.x,0,w.width-1)||!int(c.spot.z,0,w.height-1)
     ||!['pickup','approach','treat'].includes(String(c.phase))||!finite(c.progress,0)
+    ||(!c.cureScaria425&&(Object.hasOwn(c,'workCore425')||Object.hasOwn(c,'ingredients')||Object.hasOwn(c,'consumedMedicine')))
     ||(c.phase==='treat'?!finite(c.duration,1,6000)||Number(c.progress)>=Number(c.duration):c.duration!==undefined||c.progress!==0))return false;
   if(!isColonist(p)||p.prisoner||p.visitor||p.draft||p.mental?.crisis||p.interruptedCargo||p.need||p.haul||p.cooking||p.hunting||p.research||p.ward||p.feed||p.tend||p.surgery||p.rescue||p.animalRescue||p.equipmentTask||p.burial||p.cleaning||p.firefighting||p.jobId!==null||p.melee||p.flee||p.recreation.task||p.orders.active!==null||p.animalHandling||p.animalFeed||p.priorities.doctor===0||!['moving','working','idle'].includes(p.state))return false;
   if(w.pawns.some(other=>other!==p&&(other.animalRescue?.animalId===a.id||other.animalCare?.animalId===a.id||other.animalFeed?.animalId===a.id||other.animalHandling&&leadingClaimIds(other.animalHandling).includes(a.id))))return false;
+  if(c.cureScaria425!==undefined){
+    const bed=animalRestingSpot(w,a),task=p.animalCare!;
+    return version>=425&&c.cureScaria425===true&&p.skills.medicine.level>=8&&!!bed&&!!a.health?.scaria261?.cureRequested425&&a.state==='downed'&&
+      (c.phase==='treat'?c.duration===4500&&!!a.health.anesthetic:c.duration===undefined)&&
+      validSurgeryTaskShape({patientId:a.id,part:'torso',bedId:bed.id,spot:c.spot,phase:c.phase==='treat'?'work':c.phase,progress:c.progress,workCore:c.workCore425,cureScaria425:true,...task.ingredients?{ingredients:task.ingredients}:{},...task.consumedMedicine?{consumedMedicine:task.consumedMedicine}:{}},version,w)&&validImplantTaskRelations(w,p,a,task);
+  }
   const m=c.medicine;
   const held=w.piles.filter(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id);
   if(m===undefined)return c.phase!=='pickup'&&!held.length;

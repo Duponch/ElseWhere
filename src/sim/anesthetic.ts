@@ -39,11 +39,11 @@ export function anestheticModifiers(state:AnestheticState|undefined):AnestheticM
 
 /** Caller anchors health and owns the dose/PRNG transaction. Refusals happen
  * before drawing; an existing condition is never merged or re-administered. */
-export function canAdministerAnesthetic(record:MedicalRecord):boolean {
-  return !record.death&&record.body===undefined&&record.anesthetic===undefined&&Number.isSafeInteger(record.tick)&&record.tick>=0&&Number.isSafeInteger(record.tick*10+ANESTHETIC_DELAY_MAX_CORE);
+export function canAdministerAnesthetic(record:MedicalRecord,animal425=false):boolean {
+  return !record.death&&(record.body===undefined||animal425)&&record.anesthetic===undefined&&Number.isSafeInteger(record.tick)&&record.tick>=0&&Number.isSafeInteger(record.tick*10+ANESTHETIC_DELAY_MAX_CORE);
 }
-export function administerAnesthetic(record:MedicalRecord,random:MedicalRandom):boolean {
-  if(!canAdministerAnesthetic(record))return false;
+export function administerAnesthetic(record:MedicalRecord,random:MedicalRandom,animal425=false):boolean {
+  if(!canAdministerAnesthetic(record,animal425))return false;
   const draw=random();
   if(!Number.isFinite(draw)||draw<0||draw>=1)throw new Error('Invalid anesthetic random value');
   record.anesthetic={bornAt:record.tick,expiresAtCore:record.tick*10+ANESTHETIC_DELAY_MIN_CORE+

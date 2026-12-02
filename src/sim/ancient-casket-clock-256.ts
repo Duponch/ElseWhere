@@ -1,3 +1,4 @@
+import {immuneDiseaseEpisodes425} from './immune-diseases-types.ts';
 import {isSchema256Or257,isSchema271OrLater} from './schema-compatibility-257.ts';
 import {freshMissing,injuryBleed} from './injury-state.ts';
 import type {MedicalRecord} from './injury-types.ts';
@@ -16,7 +17,7 @@ function medical(writes:NumberWrite[],h:MedicalRecord|undefined,delta:number):vo
  if(!h||h.death)return;
  add(writes,h,'tick',delta);const core=delta*10;
  // These actual tend deadlines freeze; the physiological meters do not tick.
- for(const condition of [...(h.infections?.cases??[]),...(h.flu?[h.flu]:[]),...Object.values(h.immuneDiseases??{})])if(condition?.tend)add(writes,condition.tend,'expiresAtCore',core);
+ for(const condition of [...(h.infections?.cases??[]),...(h.flu?[h.flu]:[]),...Object.values(h.immuneDiseases??{}).flatMap(immuneDiseaseEpisodes425)])if(condition?.tend)add(writes,condition.tend,'expiresAtCore',core);
 }
 /** Real captured clinical owner: alive tick is heldAt; terminal tick is its
  * original death tick. No fallback to current map time is permitted. */
