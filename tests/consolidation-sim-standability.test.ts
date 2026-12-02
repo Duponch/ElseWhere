@@ -3,7 +3,7 @@ import { stepWorld } from '../src/sim/engine.ts';
 import { canStandAt, FURNITURE_TRAVEL } from '../src/sim/furniture-travel.ts';
 import { footprintCells } from '../src/sim/definitions.ts';
 import { horseshoeCells, recreationSiteValid, recreationSpace, standableRecreationCell } from '../src/sim/recreation-space.ts';
-import { newDoorState } from '../src/sim/door-rules.ts';
+import { isRoomDoor,newDoorState } from '../src/sim/door-rules.ts';
 import { newPowerState } from '../src/sim/power-rules.ts';
 import { refreshStock } from '../src/sim/materials.ts';
 import { validateWorld } from '../src/sim/serialization.ts';
@@ -18,7 +18,7 @@ test('recreation capture matches scalar stopping for every current furniture fam
   // Predicate fixtures intentionally isolate shapes; they do not claim playable
   // electrical/research state for each catalog item.
   for (const kind of Object.keys(FURNITURE_TRAVEL) as StructureKind[]) for (const orientation of [0,1,2,3] as const) {
-    const s = {id:w.nextId++,kind,x:16,z:16,orientation,footprint:'standard' as const,...(kind==='door'||kind==='autodoor'||kind==='fence-gate'?{door:newDoorState(w.tick)}:{})};
+    const s = {id:w.nextId++,kind,x:16,z:16,orientation,footprint:'standard' as const,...(isRoomDoor(kind)||kind==='fence-gate'?{door:newDoorState(w.tick)}:{})};
     if(isAncientMonumentKind256(kind)&&!ANCIENT_MONUMENT_DEFS_256[kind].rotatable&&orientation!==0){
       expect(()=>footprintCells(s),kind+'/'+orientation).toThrow('Invalid ancient orientation');
       continue;
