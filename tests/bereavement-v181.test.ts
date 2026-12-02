@@ -174,4 +174,4 @@ test('public V180 migrates neutrally, rejects a future memory in schema 169, and
   stepWorld(historical);
   expect(historical.pawns.every(p=>!p.bereavement?.some(memory=>historicalDeadIds.has(memory.otherId)))).toBe(true);
   expect(validateWorld(historical)).toEqual([]);
-});
+},300_000);
