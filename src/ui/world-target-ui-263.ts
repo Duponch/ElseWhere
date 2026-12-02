@@ -13,7 +13,7 @@ export function worldSiteLabel263(site:WorldSite263,atCore:number):string {
  if(site.kind==='peace-talks')return `Pourparlers · expire dans ${(Math.max(0,site.expiresAtCore-atCore)/60000).toLocaleString('fr-FR',{maximumFractionDigits:1})} j`;
  if(site.escapeShip419)return 'Vaisseau d’évasion';
  const remaining=site.expiresAtCore===null?null:Math.max(0,site.expiresAtCore-atCore);
- const label=site.mineral412?'Gisement · '+scanOreLabel412(site.mineral412):'Réserve d’objets';
+ const label=site.rescue447?`${site.rescue447.kind==='downed-refugee'?'Signal de détresse':'Prisonnier à libérer'} · ${site.rescue447.name}`:site.mineral412?'Gisement · '+scanOreLabel412(site.mineral412):'Réserve d’objets';
  return `${label}${remaining===null?'':` · expire dans ${(remaining/60000).toLocaleString('fr-FR',{maximumFractionDigits:1})} j`}`;
 }
 export interface WorldTargetChoice263 {key:string;label:string;target:WorldEntryTarget263|PeaceTalksArrival293;ok:boolean;reason?:string;confirmAttack:boolean}

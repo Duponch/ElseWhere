@@ -21,6 +21,7 @@ export type ItemStashThreat263={kind:'none'}
  |{kind:'outpost'|'turrets';factionId:number;points:number}
  |{kind:'manhunters'|'sleeping-mechanoids';points:number};
 export interface ItemStash263 extends WorldSiteHeader263 {
+ rescue447?:import('./rescue-site-447.ts').RescueSite447;
  kind:'item-stash';expiresAtCore:number|null;heldAtCore:number;items:MaterialPile[];
  aiCoreInformation298?:AiCoreInformationReceipt298;
  bandit411?:import('./bandit-camp-411.ts').BanditCamp411;

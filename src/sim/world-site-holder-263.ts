@@ -1,3 +1,4 @@
+import {prepareRescueSiteTransfer447,expireRescueSite447} from './rescue-site-holder-447.ts';
 import {advanceBanditCamp411,retireBanditPacks411} from './bandit-camp-411.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
@@ -29,7 +30,8 @@ export function prepareItemStashTransfer263(root:CampaignState,source:ItemStash2
  // retain their literal path; the complete generation/RAW namespace stays required.
  if(paidCurrent&&!plainWorldPawnData256(source))return null;
  const registry=root.worldSites263,entries=registry?.entries,items=source.items,originals=items.slice(),piles=map.piles,localItems=piles.slice();
- if(!isSchema263OrLater(Number(root.schemaVersion))||!isSchema263OrLater(Number(map.schemaVersion))||!registry||!entries?.includes(source)||source.closed||source.mapId!==null||!source.escapeShip419&&(source.expiresAtCore===null||source.expiresAtCore<=atCore)||!items.length&&!source.bandit411&&!source.mineral412&&!source.escapeShip419||map.tick!==root.tick||!Number.isSafeInteger(mapId)||mapId<0)return null;
+ if(!isSchema263OrLater(Number(root.schemaVersion))||!isSchema263OrLater(Number(map.schemaVersion))||!registry||!entries?.includes(source)||source.closed||source.mapId!==null||!source.escapeShip419&&(source.expiresAtCore===null||source.expiresAtCore<=atCore)||!items.length&&!source.bandit411&&!source.mineral412&&!source.escapeShip419&&!source.rescue447||map.tick!==root.tick||!Number.isSafeInteger(mapId)||mapId<0)return null;
+ const rescue=source.rescue447?prepareRescueSiteTransfer447(root,source,map,storage):undefined;if(source.rescue447&&!rescue)return null;
  const ship=source.escapeShip419,player=root.worldFactions?.playerFactionId;
  if(ship&&(!player||ship.reactorId!==undefined||!map.structures.some(s=>s.kind==='ship-reactor'&&s.id===escapeReactorId419)))return null;
  if(originals.some(p=>p.owner.type!=='world-site263'||p.owner.siteId!==source.id))return null;
@@ -51,9 +53,9 @@ export function prepareItemStashTransfer263(root:CampaignState,source:ItemStash2
  const owners=originals.map(p=>p.owner),rots=originals.map(p=>p.rot),before=JSON.stringify(source),tick=root.tick;
  const recipients=()=>['items','mapId','expiresAtCore'].every(k=>writable(source,k))&&(!ship||writable(ship,'reactorId')&&writable(source,'factionId'))&&arrayWritable(piles)&&originals.every(p=>writable(p,'owner')&&(!p.rot||writable(p,'rot'))&&(!paidCurrent||p.id!==paid!.coreId||writable(p,'forbidden')));
  let used=false;
- const current=()=>!used&&(!paidCurrent||frontierCore297(root)===atCore)&&plainWorldPawnData256(source)&&root.tick===tick&&root.worldSites263===registry&&registry.entries===entries&&entries.includes(source)&&source.items===items&&items.length===originals.length&&items.every((p,i)=>p===originals[i]&&p.owner===owners[i]&&p.rot===rots[i])&&JSON.stringify(source)===before&&map.piles===piles&&piles.length===localItems.length&&piles.every((p,i)=>p===localItems[i])&&paidOriginalCurrent()&&recipients();
+ const current=()=>!used&&(!rescue||rescue.current())&&(!paidCurrent||frontierCore297(root)===atCore)&&plainWorldPawnData256(source)&&root.tick===tick&&root.worldSites263===registry&&registry.entries===entries&&entries.includes(source)&&source.items===items&&items.length===originals.length&&items.every((p,i)=>p===originals[i]&&p.owner===owners[i]&&p.rot===rots[i])&&JSON.stringify(source)===before&&map.piles===piles&&piles.length===localItems.length&&piles.every((p,i)=>p===localItems[i])&&paidOriginalCurrent()&&recipients();
  if(!current())return null;
- return {current,commit(){if(!current())throw Error('Actual Site holder changed before its atomic map transfer');used=true;for(const p of placements){assignPileOwner(p.pile,p.owner);if(p.forbidden)markPileContentWrite379(p.pile).forbidden=true;if(p.rot)p.pile.rot=p.rot;}if(!source.bandit411){appendPileEntries(piles,...originals);source.items=[];}source.mapId=mapId;source.expiresAtCore=null;if(ship){ship.reactorId=escapeReactorId419!;source.factionId=player!;}}};
+ return {current,commit(){if(!current())throw Error('Actual Site holder changed before its atomic map transfer');used=true;rescue?.commit();for(const p of placements){assignPileOwner(p.pile,p.owner);if(p.forbidden)markPileContentWrite379(p.pile).forbidden=true;if(p.rot)p.pile.rot=p.rot;}if(!source.bandit411){appendPileEntries(piles,...originals);source.items=[];}source.mapId=mapId;source.expiresAtCore=null;if(ship){ship.reactorId=escapeReactorId419!;source.factionId=player!;}}};
 }
 /** TimeoutComp's object destruction is prohibited while a Map exists. The
  * closed receipt owns only scalar lost identities; no hidden physical stock.
@@ -64,6 +66,7 @@ export function expireWorldSites263(root:CampaignState):void {
  for(const entry of registry.entries){
   if(entry.kind==='item-stash'&&entry.bandit411)advanceBanditCamp411(root,entry);
   if(entry.kind!=='item-stash'||entry.closed||entry.mapId!==null||entry.expiresAtCore===null||entry.expiresAtCore>atCore)continue;
+  if(entry.rescue447&&!expireRescueSite447(root,entry))continue;
   retireBanditPacks411(entry);
   entry.closed={atCore,reason:'expired',lost:entry.items.map(p=>({id:p.id,item:p.item,quantity:p.quantity}))};entry.items=[];
  }

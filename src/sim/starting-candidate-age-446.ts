@@ -57,12 +57,12 @@ export function drawStartingBiologicalYears446(random:Pick<StartingAgeRandom446,
  * The supplied stream can be an actual captured Rand frontier. Preview uses
  * its private birth stream; it does not pretend to capture global PawnGenerator.
  * Core ticks are projected to local ticks once (at most nine ticks discarded). */
-export function drawStartingHumanAge446(random:StartingAgeRandom446,scenario:ClassicScenarioSelection436,currentYear=5500):HumanAge {
+export function drawStartingHumanAge446(random:StartingAgeRandom446,scenario:ClassicScenarioSelection436,currentYear=5500,cryptosleepCommonality:number=STARTING_PAWN_KINDS_446[startingPawnKind446(scenario)].cryptosleepCommonality):HumanAge {
  if(!Number.isSafeInteger(currentYear))throw Error('Invalid current year for human generation');
  const years=drawStartingBiologicalYears446(random),biologicalCore=Math.trunc(f(years*3600000));
  let extraYears=0;
  // This comparison consumes a draw even for the commonalities zero and one.
- if(random.value()<STARTING_PAWN_KINDS_446[startingPawnKind446(scenario)].cryptosleepCommonality){
+ if(random.value()<cryptosleepCommonality){
   const branch=random.value();
   extraYears=branch<f(.7)?random.integer(0,100):branch<f(.95)?random.integer(100,1000)
    :random.integer(1000,currentYear-2026-Math.floor(biologicalCore/3600000));

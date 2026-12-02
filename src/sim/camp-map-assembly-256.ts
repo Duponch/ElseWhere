@@ -173,10 +173,10 @@ function* assembleArrivalMap257(input:ArrivalMapInputs257,settlement:boolean,tar
   phase='roads390';yield {phase};const roads=populateGeographicRoads256(w,usedRects,input.angular);if((settlement||target263)&&roads.edges.cells!==null)working.edgeContext={width:size,height:size,edgeCells:[...roads.edges.cells]};steps.push({phase});
   if(target263){
    const site=target263.kind==='quest-site'?w.worldSites263?.entries.find(s=>s.id===target263.siteId):undefined;
-   const mineral=site?.kind==='item-stash'&&site.mineral412,escapeShip=site?.kind==='item-stash'&&site.escapeShip419;
-   phase=target263.kind==='foreign-settlement'?'Settlement400':escapeShip?'EscapeShip':mineral?'PreciousLump':'ItemStash400';
+   const mineral=site?.kind==='item-stash'&&site.mineral412,escapeShip=site?.kind==='item-stash'&&site.escapeShip419,rescue=site?.kind==='item-stash'&&site.rescue447;
+   phase=target263.kind==='foreign-settlement'?'Settlement400':escapeShip?'EscapeShip':rescue?rescue.kind==='downed-refugee'?'DownedRefugee':'PrisonerWillingToJoin':mineral?'PreciousLump':'ItemStash400';
    yield {phase};
-   const targetRandom=stream(escapeShip?ESCAPE_SHIP_SEED_419:mineral?PRECIOUS_LUMP_SEED_412:worldTargetSeedPart263(target263));
+   const targetRandom=stream(rescue?rescue.kind==='downed-refugee'?931842770:69356099:escapeShip?ESCAPE_SHIP_SEED_419:mineral?PRECIOUS_LUMP_SEED_412:worldTargetSeedPart263(target263));
    worldTarget263=constructWorldTarget400263(w,target263,usedRects,targetRandom);steps.push({phase,random:targetRandom.state});
    if(target263.kind==='foreign-settlement'){
     phase='SettlementPower401';yield {phase};

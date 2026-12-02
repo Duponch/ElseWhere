@@ -1,0 +1,74 @@
+import {beforeAll,expect,test} from 'vitest';
+import {generateGeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts';
+import {captureGeneratedGeography256} from '../src/sim/world-geography-owner-256.ts';
+import {createGeographicNewGame256} from '../src/sim/geographic-new-game-256.ts';
+import {ACTUAL_SHRINES_750_256} from '../src/sim/ancient-temple-orchestration-256.ts';
+import {createStartingCandidateRoster} from '../src/sim/starting-candidates.ts';
+import {startingOriginalRequestFromRoster256} from '../src/sim/starting-original-request-256.ts';
+import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
+import {deserializeCampaign,serializeCampaign,validateWorld} from '../src/sim/serialization.ts';
+import {prepareRescueSite447,type RescueRoot447} from '../src/sim/rescue-site-447.ts';
+import {captureRescueSiteHumans447} from '../src/sim/rescue-site-owners-447.ts';
+import {validateRescueSite447} from '../src/sim/rescue-site-save-447.ts';
+import {prepareItemStashTransfer263} from '../src/sim/world-site-holder-263.ts';
+import {applyOfferHelp447,processOfferHelp447,validOfferHelpPawn447} from '../src/sim/offer-help-447.ts';
+import {medicalBleed,assessMedical} from '../src/sim/injury-state.ts';
+import {medicalCamp} from './scenarios/health.ts';
+import {VerseRand} from '../src/sim/verse-rand.ts';
+import {questGenerationRandom447} from '../src/sim/quest-generation-random-447.ts';
+import {draftItemStashGoods263} from '../src/sim/world-site-goods-263.ts';
+import {releaseWork} from '../src/sim/work-release.ts';
+import type {World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
+
+function drain<T>(it:Generator<unknown,T,void>):T {for(;;){const next=it.next();if(next.done)return next.value;}}
+let raw:string;
+beforeAll(()=>{
+ const settings={...defaultWorldGenerationSettings(),rainfall:4 as const,temperature:2 as const};
+ const draft=drain(generateGeographicWorldDraft256({seed:'Camp2274 preview 256 🌲',settings,tick:0,nextThingId:1,playerDef:'PlayerColony',playerName:'Secours déclaré447'}));
+ const geography=captureGeneratedGeography256(draft),startingParty=startingOriginalRequestFromRoster256(343017,createStartingCandidateRoster(343017),'crashlanded');
+ const root=drain(createGeographicNewGame256({draft,geography,tile:27029,size:200,scenario:'crashlanded',startingParty},{shrines750:ACTUAL_SHRINES_750_256}));
+ root.worldSites263??={revision:1,nextId:1,entries:[]};raw=serializeCampaign(root);
+},180000);
+function birth(kind:RescueRoot447){
+ const root=deserializeCampaign(raw) as World,random=new VerseRand(318777),before=serializeCampaign(root),offer=prepareRescueSite447(root,kind,500,random);
+ if(!offer.ok)throw Error(offer.reason);
+ expect(serializeCampaign(root)).toBe(before);expect(offer.current()).toBe(true);offer.commit();return {root,site:offer.site};
+}
+test.each(['downed-refugee','prisoner-joiner'] as const)('native %s holds its original person and possessions through save, rejects 446 and duplicate ownership',kind=>{
+ const {root,site}=birth(kind),q=site.rescue447!,held=q.held!;
+ expect(captureRescueSiteHumans447(root).byId.get(q.pawnId)?.pawn).toBe(held.pawn);
+ expect(root.pawns.some(p=>p.id===held.pawn.id)).toBe(false);
+ if(kind==='downed-refugee'){expect(held.pawn.state).toBe('downed');expect(medicalBleed(held.pawn.health!)).toBe(0);expect(assessMedical(held.pawn.health!).movingCapable).toBe(false);}
+ else {expect(held.pawn.worldAffiliation259?.hostFactionId).toBe(site.factionId);expect(held.pawn.prisoner).toBeDefined();}
+ expect(validateWorld(root)).toEqual([]);
+ const saved=serializeCampaign(root);expect(serializeCampaign(deserializeCampaign(saved))).toBe(saved);
+ expect(()=>deserializeCampaign(asOldSchema(saved,446))).toThrow();
+ expect(validateRescueSite447(site,{...root,schemaVersion:446},new Set(),root.tick*10).length).toBeGreaterThan(0);
+ expect(validateRescueSite447(site,root,new Set([held.pawn.id]),root.tick*10)).toContain('Rescue human has two physical owners.');
+});
+test('real holder transfer and help retain the person, clothing and untreated injuries; no remote or cancelled join',()=>{
+ const {root,site}=birth('downed-refugee'),original=site.rescue447!.held!,pawn=original.pawn,items=original.items,health=JSON.stringify(pawn.health);
+ // Declared bounded admission map; not a normal geographic generator claim.
+ const map=medicalCamp(1,32,root.tick);map.schemaVersion=SCHEMA_VERSION;map.worldFactions=root.worldFactions;map.worldSites263=root.worldSites263;map.nextId=root.nextId;map.structures=[];map.resources=[];map.site={revision:3} as World['site'];map.tiles=map.tiles.map(()=>({terrain:'soil-natural'}));
+ const transfer=prepareItemStashTransfer263(root,site,map,1,{minX:14,minZ:14,maxX:18,maxZ:18});expect(transfer).not.toBeNull();
+ transfer!.commit();expect(site.rescue447!.held).toBeUndefined();expect(map.pawns.find(p=>p.id===pawn.id)).toBe(pawn);expect(map.piles.find(p=>p.id===items[0]!.id)).toBe(items[0]);
+ const actor=map.pawns[0]!;actor.x=2;actor.z=2;
+ expect(applyOfferHelp447(map,{pawnId:actor.id,patientId:pawn.id}).ok).toBe(true);
+ const moves:number[]=[],context={search:()=>null,move:()=>{moves.push(1);},release:()=>releaseWork(map,actor),event:()=>{}};
+ processOfferHelp447(map,actor,context);expect(moves).toHaveLength(1);expect(pawn.faction).not.toBe('colony');
+ expect(releaseWork(map,actor)).toBe(true);expect(actor.offerHelp447).toBeUndefined();processOfferHelp447(map,actor,context);expect(pawn.faction).not.toBe('colony');
+ actor.x=pawn.x-1;actor.z=pawn.z;expect(applyOfferHelp447(map,{pawnId:actor.id,patientId:pawn.id}).ok).toBe(true);processOfferHelp447(map,actor,context);
+ expect(pawn.faction).toBe('colony');expect(pawn.worldAffiliation259?.factionId).toBe(root.worldFactions!.playerFactionId);expect(JSON.stringify(pawn.health)).toBe(health);expect(map.piles.find(p=>p.id===items[0]!.id)).toBe(items[0]);expect(site.rescue447!.helperId).toBe(actor.id);
+});
+test('447 actor mandate is rejected in446 even with otherwise valid integers',()=>{
+ const raw={offerHelp447:{siteId:1,patientId:2}};
+ expect(validOfferHelpPawn447(raw,SCHEMA_VERSION,10,false)).toBe(true);expect(validOfferHelpPawn447(raw,446,10,false)).toBe(false);expect(validOfferHelpPawn447(raw,SCHEMA_VERSION,10,true)).toBe(false);
+});
+test('content draws share the selected quest frontier, while historical content retains its private frontier',()=>{
+ const random=new VerseRand(318777),before=random.state;
+ const a=draftItemStashGoods263(1,10,500,0,123,SCHEMA_VERSION,questGenerationRandom447(random));expect(a).not.toBeNull();expect(random.state.iterations).toBeGreaterThan(before.iterations);expect(a!.rng).toBe(123);
+ const replay=VerseRand.fromState(before),b=draftItemStashGoods263(1,10,500,0,123,SCHEMA_VERSION,questGenerationRandom447(replay));expect(b).toEqual(a);expect(replay.state).toEqual(random.state);
+ const old=draftItemStashGoods263(1,10,500,0,123,446);expect(old!.rng).not.toBe(123);
+});

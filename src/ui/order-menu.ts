@@ -1,3 +1,4 @@
+import {offerHelpOption447} from '../sim/offer-help-447';
 import {appendFirefoamOptions290} from './firefoam-controls-290';
 import {appendShipCasketOptions277} from './ship-casket-controls-277';
 import {appendCryptosleepOptions271} from './cryptosleep-controls-271';
@@ -173,6 +174,7 @@ export class OrderMenu {
     const content=document.createElement('div');
     if(policy.reason&&!tending&&!rescue)content.textContent=policy.reason;
     if(ids.size===1)appendShipCasketOptions277(content,world,[...ids][0]!,cell,queue,{close:()=>this.close(),send:c=>this.client.command(c),report:(m,e)=>this.report(m,e)},targetId);
+    if(ids.size===1){const actor=[...ids][0]!,help=offerHelpOption447(world,actor,targetId);if(help){const b=document.createElement('button');b.textContent=help.label;b.disabled=!help.enabled;b.onclick=()=>{this.close();void this.client.command({type:'order-offer-help447',pawnId:actor,patientId:targetId}).catch(error=>this.report(String(error),true));};content.append(b);}}
     if(rescue){
       const button=document.createElement('button');button.type='button';button.setAttribute('role','menuitem');button.dataset.orderRescue=String(rescue.patientId);
       button.textContent=rescue.enabled?rescue.label:`${rescue.label} — ${rescue.reason}`;button.disabled=!rescue.enabled;
@@ -267,6 +269,8 @@ export class OrderMenu {
             ? {type:'order-strip',pawnId:pawn.id,targetId:option.stripTargetId}
             : option.consumePileId!==undefined
             ? {type:'order-consume',pawnId:pawn.id,pileId:option.consumePileId,queue:false}
+            : option.offerHelpPatientId447!==undefined
+            ? {type:'order-offer-help447',pawnId:pawn.id,patientId:option.offerHelpPatientId447}
             : option.arrestPatientId!==undefined
             ? {type:'order-arrest',pawnId:pawn.id,patientId:option.arrestPatientId,queue:false}
             : option.capturePatientId!==undefined

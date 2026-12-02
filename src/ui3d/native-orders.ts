@@ -1,3 +1,4 @@
+import {offerHelpOption447} from '../sim/offer-help-447';
 import type {SimulationClient} from '../bridge/SimulationClient';
 import type {Cell, Command, Pawn, World} from '../sim/types';
 import {draftedOrdersActive346} from '../sim/drafted-orders-346';
@@ -73,9 +74,10 @@ export function cancelNativeOrderPage(): void {
 
 const errorText = (error: unknown): string => error instanceof Error ? error.message : String(error);
 const sameIds = (left: readonly number[], right: readonly number[]): boolean => left.length === right.length && [...left].sort((a, b) => a - b).every((id, index) => id === [...right].sort((a, b) => a - b)[index]);
-const optionKey = (option: OrderOption): string => JSON.stringify([option.jobId, option.openCasketId, option.stripTargetId, option.consumePileId, option.arrestPatientId, option.capturePatientId, option.equipmentItemId, option.equipmentAction, option.feedPatientId, option.tendPatientId, option.rescuePatientId, option.cookStationId, option.haulTarget,option.animalId,option.animalAction,option.animalRescueId]);
+const optionKey = (option: OrderOption): string => JSON.stringify([option.jobId,option.offerHelpPatientId447, option.openCasketId, option.stripTargetId, option.consumePileId, option.arrestPatientId, option.capturePatientId, option.equipmentItemId, option.equipmentAction, option.feedPatientId, option.tendPatientId, option.rescuePatientId, option.cookStationId, option.haulTarget,option.animalId,option.animalAction,option.animalRescueId]);
 
 function optionCommand(option: OrderOption, pawnId: number, queue: boolean): Command {
+  if(option.offerHelpPatientId447!==undefined)return {type:'order-offer-help447',pawnId,patientId:option.offerHelpPatientId447};
   if(option.animalId!==undefined&&option.animalAction)return {type:'order-animal-378',pawnId,animalId:option.animalId,action:option.animalAction,queue};
   if(option.animalRescueId!==undefined)return {type:'order-animal-rescue',pawnId,animalId:option.animalRescueId};
   if (option.openCasketId !== undefined) return {type: 'order-open-casket', pawnId, casketId: option.openCasketId};
@@ -98,7 +100,7 @@ function optionCommand(option: OrderOption, pawnId: number, queue: boolean): Com
 /** FloatMenuOption Priority from Core providers; ordinary WorkGiver orders
  * are Default, not sorted by their translated names or work-table priority. */
 function optionPriority(option:OrderOption):number {
-  if(option.rescuePatientId!==undefined||option.capturePatientId!==undefined||option.animalRescueId!==undefined)return Priority.RescueOrCapture;
+  if(option.offerHelpPatientId447!==undefined||option.rescuePatientId!==undefined||option.capturePatientId!==undefined||option.animalRescueId!==undefined)return Priority.RescueOrCapture;
   if(option.arrestPatientId!==undefined||option.openCasketId!==undefined||option.equipmentItemId!==undefined&&option.equipmentAction!=='drop')return Priority.High;
   return Priority.Default;
 }
@@ -259,6 +261,7 @@ export async function nativeOrderPage(
         return personalOrderCommands378(live,fresh.command,shift());
       }, 'Ordre de caisson spatial accepté.',undefined,option.command.type==='order-carry-ship-casket'?Priority.RescueOrCapture:Priority.High));
     }
+    if(tacticalIds.size===1){const actor=[...tacticalIds][0]!,help=offerHelpOption447(world,actor,targetId);if(help)rows.push(commandRow('offer-help447',help.label,help.enabled,help.reason,()=>({type:'order-offer-help447',pawnId:actor,patientId:targetId}),'Aide proposée au contact.',undefined,Priority.RescueOrCapture));}
     if (rescue) rows.push(commandRow('tactical-rescue', rescue.label, rescue.enabled, rescue.reason, live => {
       const fresh = tacticalRescuePolicy(live, tacticalIds, targetId, shift());
       if (!fresh?.enabled || fresh.pawnId === undefined) throw new Error(fresh?.reason ?? 'Secours indisponible.');

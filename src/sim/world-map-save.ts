@@ -1,3 +1,4 @@
+import {captureRescueSiteHumans447} from './rescue-site-owners-447.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {validCorePathBudget297} from './core-path-budget-297.ts';
@@ -111,7 +112,9 @@ export function validateRegisteredCampaign(raw:unknown,validateLocal:(local:Worl
  if(Object.hasOwn(root,'delayedRewards445'))errors.push(...registerDelayedRewards445(root,Number(root.schemaVersion),ids));
  for(const r of root.worldGroups!.groups)errors.push(...validatePendingEncounterOwners261(root,r,ids,humans));
  if(isSchema263OrLater(Number(root.schemaVersion))){const packs=[...root.worldMaps!.sites.flatMap(s=>registeredMapForValidation(root,s.id)!.packed),...root.worldGroups!.groups.flatMap(r=>'members'in r.state?r.state.packed??[]:[]),...root.worldPawns?.owners.flatMap(r=>r.packed)??[],...root.worldGroups!.abandonedContents.flatMap(a=>[...a.humans.flatMap(h=>h.packed),...a.animals.flatMap(h=>h.packed??[])])];for(const p of packs)if(targetBuilding263(root,p.building)&&p.building.factionId!==root.worldFactions?.playerFactionId)errors.push('Packed target building is not actually player-owned.');}
+ for(const slot of captureRescueSiteHumans447(root).slots)humans.add(slot.id);
  const known=new Map<number,import('./relationship-state.ts').RelationshipPerson>();for(const s of root.worldMaps!.sites)for(const [id,p] of captureHumanOwners(registeredMapForValidation(root,s.id)!,{},false).people)known.set(id,p);for(const view of global)for(const [id,p] of captureHumanOwners(view,{},false).people)known.set(id,p);for(const row of root.worldPawns?.owners??[])if(row.kind==='human'){humans.add(row.actor.id);known.set(row.actor.id,{id:row.actor.id,name:row.actor.name,status:row.actor.state==='dead'||row.actor.health?.death?'dead':'departed',...row.actor.health?.death?{deathAt:row.actor.health.death.tick}:{}});}
+ for(const [id,p] of captureRescueSiteHumans447(root).people)known.set(id,p);
  for(const slot of escaped?.slots??[]){if(humans.has(slot.id)||known.has(slot.id))errors.push('Escaped human has another actual campaign owner');else{humans.add(slot.id);known.set(slot.id,{id:slot.id,name:slot.name,status:'away'});}}
  for(const slot of heldCasketHumanSlots259(root.worldPawns)){humans.add(slot.id);known.set(slot.id,{id:slot.id,name:slot.name,status:slot.status,...slot.deathAt===undefined?{}:{deathAt:slot.deathAt}});}
  for(const r of root.worldGroups!.groups)for(const p of r.pending261?.people??[])known.set(p.id,{id:p.id,name:p.name,status:'away'});

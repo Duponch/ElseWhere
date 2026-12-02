@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 446 as const;
+export const SCHEMA_VERSION = 447 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -189,6 +189,7 @@ export interface Pawn extends Cell {serviceTask439?:import('./service-order-stat
   priorityWork?: import('./priority-work-state.ts').PriorityWork;
   /** A physical exit from furniture after interruption; retained across saves. */
   transitExit?: true;
+  offerHelp447?:import('./offer-help-447.ts').OfferHelpTask447;
   orders: import('./player-orders.ts').PlayerOrders;
   recreation: import('./recreation-rules.ts').RecreationNeed;
   foodPolicyId: number;
@@ -438,6 +439,7 @@ export type Command = import('./service-order-state-439.ts').ServiceCommand439 |
   | {type:'order-drafted-tend';pawnId:number;patientId:number;queue:false}
   | {type:'order-consume';pawnId:number;pileId:number;queue:false}
   | {type:'self-tend-policy';pawnId:number;enabled:boolean}
+  | {type:'order-offer-help447';pawnId:number;patientId:number}
   | {type:'order-rescue';pawnId:number;patientId:number;queue:boolean}
   | import('./doors.ts').DoorCommand
   | ({type:'install';structureId:number;orientation:Orientation} & Cell)

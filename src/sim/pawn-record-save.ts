@@ -1,3 +1,4 @@
+import {validOfferHelpPawn447,validOfferHelpBinding447} from './offer-help-447.ts';
 import {mirroredHumanPetMotion415} from './animal-rescue-ledger-415.ts';
 import {validPartialStorageHaulShape431} from './storage-haul-431.ts';
 import {aimingFactorOf361} from './shooting-traits-361.ts';
@@ -102,6 +103,7 @@ function validMealMemoryClock271(memory:Record<string,unknown>,version:number,ti
 
 export type PawnRecordContext=Pick<World,'width'|'height'|'tick'|'nextId'>&Partial<Pick<World,'worldFactions'|'phaseCore297'>>&{schemaVersion?:number};
 export function validatePawnRecordShape(item:Record<string,unknown>,world:World,version:number,validationTick=world.tick,heldPlayer271?:{casketId:number;heldAt:number},coreNow297?:number):string[] {
+ if(Object.hasOwn(item,'offerHelp447')&&(!validOfferHelpPawn447(item,version,world.nextId,false)||!validOfferHelpBinding447(world,item as unknown as import('./types.ts').Pawn)))return ['Invalid or future rescue help binding.'];
  const physical=isCorePhysicalSchema297(version)?(coreNow297??(arguments.length<=3?effectiveCore297(world):validationTick*10)):undefined;
  return pawnRecordShape(item,world,version,validationTick,false,undefined,heldPlayer271,undefined,physical);
 }
@@ -112,6 +114,7 @@ export function validateAwayPawnRecordShape(item:Record<string,unknown>,context:
 export function validateShipCasketPawnShape277(item:Record<string,unknown>,world:World,version:number,heldAt:number,casketId:number,coreNow297?:number):string[] {return pawnRecordShape(item,world,version,heldAt,false,undefined,undefined,{casketId,heldAt},isCorePhysicalSchema297(version)?coreNow297??heldAt*10:undefined);}
 export function validateRetainedShipCasketPawnShape277(item:Record<string,unknown>,context:PawnRecordContext,version:number,heldAt:number,casketId:number,coreNow297?:number):string[] {return pawnRecordShape(item,context,version,heldAt,true,undefined,undefined,{casketId,heldAt,retained:true},isCorePhysicalSchema297(version)?coreNow297??heldAt*10:undefined);}
 function pawnRecordShape(item:Record<string,unknown>,world:PawnRecordContext,version:number,validationTick:number,detached:boolean,awayAreaIds?:ReadonlySet<number>,heldPlayer271?:{casketId:number;heldAt:number;retained?:true},heldShip277?:{casketId:number;heldAt:number;retained?:true},coreNow297?:number):string[] {
+  if(!validOfferHelpPawn447(item,version,world.nextId,detached))return ['Invalid or future rescue help task.'];
   if(Object.hasOwn(item,'animalsReleased415')&&(version<415||item.animalsReleased415!==true))return ['Invalid or future trained-animal release.'];
   if(!validPawnIdentity378(item,version,validationTick))return ['Invalid or future actual Pawn identity.'];
   if(!validConstructionMarkers379(item,version)||!validConstructionBatchShape379(item,version)||!validHaulOpportunityShape379(item,version)||!validConstructionTransport379({pawns:[item]},version))return ['Invalid or future construction fields on actual Pawn owner.'];

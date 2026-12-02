@@ -1,3 +1,4 @@
+import {generateRescueSiteMap447} from './rescue-site-map-447.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {generateForeignBaseLoot263} from './world-site-goods-263.ts';
 import {draftForeignRoster261} from './caravan-foreign-roster-261.ts';
@@ -36,6 +37,7 @@ export function constructWorldTarget400263(w:World,target:WorldTargetConstructio
  if(target.kind==='quest-site'){
   const site=w.worldSites263!.entries.find(s=>s.id===target.siteId)!;
   if(site.kind!=='item-stash')throw Error('Actual Site kind changed');
+  if(site.rescue447)return {context:target,storage:generateRescueSiteMap447(w,site,usedRects,random),inhabitantIds:[]};
   if(site.escapeShip419){
    const ship=generateEscapeShip419(w,usedRects,random);
    return {context:target,storage:ship.storage,inhabitantIds:[],escapeReactorId419:ship.reactorId};

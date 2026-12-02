@@ -211,6 +211,7 @@ export function releaseAssignments(world:World,pawn:Pawn,despawning=false,ownerL
   if(isSchema285OrLater(world.schemaVersion)&&pawn.coupleTask285)prepareCoupleRelease285(world,new Set([pawn.id])).commit();
   if(pawn.utilityApparelJob416)stopUtilityApparel416(pawn);
   stopOperatingRockets415(world,pawn.id);
+  delete pawn.offerHelp447;
   releaseAllowedAreaReturn(pawn);
   releaseAnimalRescue(world,pawn);
   // Schema 364: an interrupted release carry drops the animal where it is.

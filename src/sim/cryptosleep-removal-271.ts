@@ -75,7 +75,7 @@ function legacyRemovalCell271(view:World,center:Cell):Cell|null {
 /** Core procedure on the represented human anatomy. The existing gameplay
  * word stream and integer injury kernel remain explicit adaptations; no
  * artificial downed flag, gratuitous anesthetic or fixed wound is installed. */
-export function cryptosleepDamageUntilDowned271(record:MedicalRecord,random:()=>number):{record:MedicalRecord;attempts:number} {
+export function cryptosleepDamageUntilDowned271(record:MedicalRecord,random:()=>number,allowBleedingWounds=true):{record:MedicalRecord;attempts:number} {
  let next=structuredClone(record),attempts=0;if(medicalStatus(next)!=='mobile')return {record:next,attempts};
  const model=medicalModel(next),absolute=(part:typeof model.parts[number])=>{let weight=part.coverage;for(let id=part.parent;id!==null;id=model.byId[id].parent)weight*=model.byId[id].coverage;return weight;};
  while(attempts<300&&medicalStatus(next)==='mobile'){
@@ -85,7 +85,7 @@ export function cryptosleepDamageUntilDowned271(record:MedicalRecord,random:()=>
   let roll=random()*total,part=choices.at(-1)!;for(const candidate of choices){roll-=absolute(candidate);if(roll<0){part=candidate;break;}}
   let maximum=round(remainingPartHealth(next,part.id)/HP_UNIT)-3;if(maximum<=0||maximum<8&&attempts<250)continue;
   if(attempts>275)maximum=1+Math.floor(random()*7);
-  const traits=medicalPartInjuryRule(next,part.id),violence=part.depth==='inside'?1:Math.floor(random()*5);
+  const traits=medicalPartInjuryRule(next,part.id),violence=part.depth==='inside'||!allowBleedingWounds&&traits.bleed>0?1:Math.floor(random()*5);
   const kind:InjuryKind=traits.solid?'crack':violence===0?'gunshot':violence===2?'stab':violence===3||violence===4?'cut':traits.skin?'bruise':'crush';
   const minimum=round(Math.fround(Math.fround(maximum)*Math.fround(.65))),damage=minimum+Math.floor(random()*(maximum-minimum+1));
   // WouldDie is a clinical-only prediction, not a second gameplay draw. The
