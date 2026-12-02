@@ -4,6 +4,7 @@ import {historicalResources} from './historical-dispatch';
 import {SceneRenderCore as CandidateCore} from '../../src/render/SceneRenderCore';
 import {NaturalResourcePresentation as Reference} from './NaturalResourcePresentation.reference';
 import {NaturalResourcePresentation as Candidate} from '../../src/render/NaturalResourcePresentation';
+import {PreparedNaturalPresentation} from '../../src/render/PreparedNaturalPresentation';
 import {SceneResourceIndex,readSceneResourceFrame,type SceneResourceFrame} from '../../src/render/scene-resource-index';
 import {PlantClusterLayer} from '../../src/render/PlantClusterLayer';
 import {ResourceLayer} from '../../src/render/ResourceLayer';
@@ -15,14 +16,16 @@ import {camp,clock,transport} from './fixtures';
 
 type Nature=Reference|Candidate;
 export type Owner={naturalPresentation:Nature;immutableWorlds:WeakSet<World>;plants:PlantClusterLayer;
-  resources:ResourceLayer;overview:OverviewLayer;index:SceneResourceIndex};
+  resources:ResourceLayer;overview:OverviewLayer;index:SceneResourceIndex;
+  preparedNaturalPresentation:PreparedNaturalPresentation;chunkRebuildBudget():number};
 type Dispatch=(this:Owner,w:World,reset:boolean,frame?:SceneResourceFrame)=>void;
 const dispatchA=historicalResources;
 const dispatchB=(CandidateCore.prototype as unknown as {updateResources:Dispatch}).updateResources;
 function owner(nature:Nature){
   const material=new THREE.MeshStandardNodeMaterial();material.userData.rendererOwned=true;
   const value:Owner={naturalPresentation:nature,immutableWorlds:new WeakSet(),plants:new PlantClusterLayer(material),
-    resources:new ResourceLayer(new THREE.Group(),material),overview:new OverviewLayer(),index:new SceneResourceIndex()};
+    resources:new ResourceLayer(new THREE.Group(),material),overview:new OverviewLayer(),index:new SceneResourceIndex(),
+    preparedNaturalPresentation:new PreparedNaturalPresentation(),chunkRebuildBudget:()=>Infinity};
   const dispose=()=>{value.plants.dispose();value.resources.dispose();value.overview.dispose();material.dispose();};
   return {value,dispose};
 }
@@ -143,12 +146,26 @@ test('mutable Core fallback keeps Nature then Plant then frame-check ordering an
   const observed=(dispatch:Dispatch,nature:Nature)=>{
     const o=owner(nature),tape:string[]=[];let tracing=false;
     const raw=camp(),world=new Proxy(raw,{get(t,key,receiver){if(tracing)tape.push('world.get:'+String(key));return Reflect.get(t,key,receiver);}});
-    const frame=o.value.index.adopt(world,true),read=nature.read,plant=o.value.plants.update;
-    nature.read=function(...args){if(tracing)tape.push('Nature.read');return Reflect.apply(read,this,args);};
-    o.value.plants.update=function(...args){if(tracing)tape.push('Plant.update');return Reflect.apply(plant,this,args);};
+    const frame=o.value.index.adopt(world,true),read=nature.read,plant=o.value.plants.update,resources=o.value.resources.update,overview=o.value.overview.update;
+    nature.read=function(...args){if(tracing)tape.push('Nature.read');try{return Reflect.apply(read,this,args);}finally{if(tracing)tape.push('Nature.done');}};
+    o.value.plants.update=function(...args){if(tracing)tape.push('Plant.update');try{return Reflect.apply(plant,this,args);}finally{if(tracing)tape.push('Plant.done');}};
+    o.value.resources.update=function(...args){if(tracing)tape.push('Resource.update');try{return Reflect.apply(resources,this,args);}finally{if(tracing)tape.push('Resource.done');}};
+    o.value.overview.update=function(...args){if(tracing)tape.push('Overview.update');try{return Reflect.apply(overview,this,args);}finally{if(tracing)tape.push('Overview.done');}};
     try{tracing=true;Reflect.apply(dispatch,o.value,[world,true,frame]);tracing=false;return {tape,state:state(o.value),changes:[...nature.changes]};}
     finally{tracing=false;o.dispose();}
   };
   const a=observed(dispatchA,new Reference()),b=observed(dispatchB,new Candidate());
-  expect(b).toStrictEqual(a);expect(a.tape.indexOf('Nature.read')).toBeLessThan(a.tape.indexOf('Plant.update'));
+  expect(b.state).toStrictEqual(a.state);expect(b.changes).toStrictEqual(a.changes);
+  // The resident appearance readers are memoized independently inside each
+  // layer. Compare exact proxy access at the actual dispatch boundaries.
+  const projection=(tape:string[])=>[
+    ...tape.slice(0,tape.indexOf('Nature.read')+1),
+    ...tape.slice(tape.indexOf('Nature.done'),tape.indexOf('Plant.update')+1),
+    ...tape.slice(tape.indexOf('Plant.done'),tape.indexOf('Resource.update')+1),
+    ...tape.slice(tape.indexOf('Resource.done'),tape.indexOf('Overview.update')+1),
+    ...tape.slice(tape.indexOf('Overview.done')),
+  ];
+  expect(projection(b.tape)).toStrictEqual(projection(a.tape));
+  expect(b.tape.indexOf('Nature.done')).toBeLessThan(b.tape.indexOf('Plant.update'));
+  expect(b.tape.length).toBeLessThan(a.tape.length);
 });
