@@ -17,15 +17,15 @@ import { architectToolAvailable } from '../src/ui/architect-availability';
 import {
   JOY_TABLES_354, JOY_TABLE_KINDS_354, joyTableGainFactor354, joyTableRing354, joyTableTechAllows354, type JoyTableKind354,
 } from '../src/sim/joy-tables-354';
-import { asOldSchema,asMigratedFrom357 } from './scenarios/old-schema';
+import { asOldSchema,numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
 import { initializeDeclaredFixtureTick297 } from './scenarios/initial-core-clock-v492';
 import { enclosedRoom } from './scenarios/cleanliness';
 import { SCHEMA_VERSION, type Pawn, type Structure, type World } from '../src/sim/types';
 
 const SLOW=60000;
 /** Open 40×40 grass map, Complex furniture done, pawns idle, fed and rested. */
-function open(seed=354,pawns=1):World {
-  const w=createWorld(seed,40,40);initializeDeclaredFixtureTick297(w,2000);
+function open(seed=354,pawns=1,w=createWorld(seed,40,40)):World {
+  initializeDeclaredFixtureTick297(w,2000);
   if(w.deterioration)w.deterioration.lastTick=w.tick;
   w.research={project:null,points:0,complexFurniture:{points:COMPLEX_FURNITURE_RESEARCH_COST,completedAt:0}};
   w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.piles=[];w.jobs=[];w.structures=[];
@@ -262,21 +262,21 @@ describe('schema 354 joy tables: Core 1.6 billiards, poker, hoopstone ring and G
  },SLOW);
 
  it('a colony without any of these buildings draws exactly as before; at 353 they are refused; 353 migrates by number only', () => {
-  const make=()=>{const w=open(77,2);place(w,'horseshoes',30,8);place(w,'chess-table',14,30,{quality:'normal'});place(w,'stool',13,30,{quality:'normal'});place(w,'stool',15,30,{quality:'normal'});
+  const original=readHistoricalSave(new URL('./fixtures/legacy-save-schema353.json.gz',import.meta.url));
+  const make=(version:353|354)=>{const w=open(77,2,JSON.parse(asOldSchema(original,version)));place(w,'horseshoes',30,8);place(w,'chess-table',14,30,{quality:'normal'});place(w,'stool',13,30,{quality:'normal'});place(w,'stool',15,30,{quality:'normal'});
    for(const p of w.pawns){bored(p,'dexterity');p.recreation.tolerance.cerebral=0;p.recreation.bored.cerebral=false;}return w;};
-  const now=make(),old=make();(old as {schemaVersion:number}).schemaVersion=353;
+  const now=make(354),old=make(353);
   for(let i=0;i<300;i++){stepWorld(now);stepWorld(old);}
   expect(now.pawns.some(p=>p.recreation.task)).toBe(true);
   const strip=(x:World)=>{const c=structuredClone(x) as Partial<World>;delete c.schemaVersion;return JSON.stringify(c);};
   expect(strip(old)).toBe(strip(now));
   // Migration 353 -> 354: number only.
-  const current=serializeWorld(now),migrated=deserializeWorld(asOldSchema(current,353));
+  const literal=JSON.stringify(old),migrated=deserializeWorld(literal);
   expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
-  // A new game's policies and tailoring bills also allow devilstrand (schema 358).
-  expect(serializeWorld(migrated)).toBe(asMigratedFrom357(current));
+  expect(migrated).toEqual(numberOnlyWorld(JSON.parse(literal)));
   // A 353 save holding a joy building, or a joy activity, is refused.
-  const withTable=open();place(withTable,'billiards-table',20,20,{quality:'normal'});
-  expect(()=>deserializeWorld(asOldSchema(serializeWorld(withTable),353))).toThrow();
-  expect(validateWorld(withTable)).toEqual([]);
+  const withTable=make(354);place(withTable,'billiards-table',20,20,{quality:'normal'});
+  expect(validateWorld(deserializeWorld(JSON.stringify(withTable)))).toEqual([]);
+  expect(()=>deserializeWorld(asOldSchema(JSON.stringify(withTable),353))).toThrow(/Invalid version353 save/);
  },SLOW);
 });
