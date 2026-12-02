@@ -1,8 +1,9 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {toolDefinitions} from '../src/ui3d/native-catalog';
 import {researchProjects} from '../src/ui/research-projects';
-import {drawHandPaintedIcon,MANAGEMENT_BUTTONS} from '../src/ui3d/prototype-art';
+import {drawHandPaintedIcon,MANAGEMENT_BUTTONS,PALETTE} from '../src/ui3d/prototype-art';
 import {drawNativeActionIcon,nativeActionIconKind} from '../src/ui3d/native-action-icons';
+import {drawPicto,pictoArtwork,pictoSemanticId} from '../src/ui/picto-artwork';
 
 /** An ink recorder only. It cannot allocate bitmaps/meshes, access a DOM, load
  * an image or impersonate a graphical pixel comparison. ROOT owns GPU checks. */
@@ -33,8 +34,14 @@ describe('native cardboard action pictograms · V479',()=>{
     const categories=['structure','floors','furniture','temperature','recreation','production','power','ship','orders','zones'];
     const ids=new Set([...toolDefinitions.map(tool=>tool.id),...researchProjects.map(project=>project.id),...categories]);
     for(const id of ids){
-      expect(nativeActionIconKind(id),id).not.toBe('fallback');
       const paint=stream(id);
+      const semantic=pictoSemanticId(id),authored=pictoArtwork(semantic);
+      const named=authored?semantic:nativeActionIconKind(id);
+      expect(named,id).not.toBe('fallback');
+      const reference=ink();
+      const color=semantic==='forbid'?PALETTE.terracotta:semantic==='allow'?PALETTE.pineDark:'#261e18';
+      expect(drawPicto(reference.ctx,named,48,37,24,color),id).toBe(true);
+      expect(paint.commands,id).toEqual(reference.commands);
       expect(drawCount(paint.commands),id).toBeGreaterThan(0);
       expect(paint.stack,id).toHaveLength(0);
       for(const command of paint.commands)for(const value of command)if(typeof value==='number')expect(Number.isFinite(value),id).toBe(true);

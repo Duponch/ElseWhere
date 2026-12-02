@@ -526,3 +526,11 @@ Le premier passage atteint 1036 fichiers et 7015 cas, dont 6690 verts, 276 éche
 | `mining-skills-save-v204` | pod departures preserve Mining profiles and reject corrupt checkpoint/delta archives atomically |
 | `misc-demo-v180` | V180 public refuge is sealed, physically supplied, and one real step resolves its introductory Cassandra ticket |
 | `misc-demo-v180` | V180 real warm ramp keeps roof air cooler and wood conserved across an exact saved continuation |
+
+## Groupe 38
+
+Le premier passage atteint 1064 fichiers et 7207 cas, dont 6880 verts, 277 échecs et 50 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `native-action-icons-v479` | has visible named artwork for every delivered tool, floor, category and research project |
