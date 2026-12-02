@@ -28,12 +28,16 @@ import {applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld} fr
 import {CLOTHING_RESEARCH_COST} from '../src/sim/research';
 import type {Structure,MaterialPile} from '../src/sim/types';
 
-it('admits each genuine material, all 29 garments, native HP rounding, thermal ratings and economic data',()=>{
+it('admits each genuine material and garment at its own schema, with native HP, thermal ratings and economic data',()=>{
  expect(SPECIAL_TEXTILE_FACTS_383.synthread).toMatchObject({marketValue:4,massGrams:25,maxHitPoints:150,flammability:.7,coldInsulation:22,heatInsulation:22});
  expect(SPECIAL_TEXTILE_FACTS_383.hyperweave).toMatchObject({marketValue:9,massGrams:38,maxHitPoints:200,armor:{sharp:2,blunt:.54,heat:2.88}});
  expect(SPECIAL_TEXTILE_FACTS_383.thrumbofur).toMatchObject({marketValue:14,massGrams:30,maxHitPoints:60,armor:{sharp:2.08,blunt:.36,heat:1.5}});
- // 29 garments of the four schema 383 textiles, plus the nine Core patchleather garments of schema 403.
- expect(SPECIAL_APPAREL_ITEMS_383.filter(item=>!item.startsWith('patchleather-'))).toHaveLength(29);expect(SPECIAL_APPAREL_ITEMS_383.filter(item=>item.startsWith('patchleather-'))).toHaveLength(9);
+ const gates={synthread:383,hyperweave:383,thrumbofur:383,patchleather:403,humanleather:422} as const;
+ const families=['tribalwear','shirt','pants','duster','parka','tshirt','jacket','cowboy-hat','bowler-hat'];
+ expect([...SPECIAL_APPAREL_ITEMS_383].sort()).toEqual([
+  ...Object.keys(gates).flatMap(material=>families.map(family=>`${material}-${family}`)),
+  'synthread-tuque','hyperweave-tuque',
+ ].sort());
  expect(APPAREL['synthread-parka'].hitPoints).toBe(235);expect(APPAREL['hyperweave-jacket'].hitPoints).toBe(385);expect(APPAREL['thrumbofur-parka'].hitPoints).toBe(360);
  expect(APPAREL['thrumbofur-parka'].coldInsulation).toBe(68);expect(APPAREL['hyperweave-duster'].ratings.sharp).toBeCloseTo(.6);
  expect(APPAREL_TRADE_279['hyperweave-duster'].baseMarketValue).toBeCloseTo(756);
@@ -41,10 +45,10 @@ it('admits each genuine material, all 29 garments, native HP rounding, thermal r
  for(const item of SPECIAL_APPAREL_ITEMS_383){
   const d=APPAREL[item],material=d.material!;expect(apparelItemFor(d.family!,material)).toBe(item);expect(tailoringMaterialAllowed(d.family!,material)).toBe(true);
   const pile={id:1,kind:'apparel',item,quantity:1,owner:{type:'ground',x:1,z:1},apparel:newApparelState(item)} as MaterialPile;
-  const since=item.startsWith('patchleather-')?403:383;
+  const since=gates[material as keyof typeof gates];
   expect(validApparelShape(pile as unknown as Record<string,unknown>,since)).toBe(true);expect(validApparelShape(pile as unknown as Record<string,unknown>,since-1)).toBe(false);
   expect(ITEM_DEFINITIONS[item].color).toBe(d.color);expect(pileMaxHp(pile)).toBe(d.hitPoints);expect(pileFlammability(pile)).toBe(SPECIAL_TEXTILE_FACTS_383[material as keyof typeof SPECIAL_TEXTILE_FACTS_383].flammability);
-  expect(commercialItemMassGrams(item,383)).toBeGreaterThan(0);expect(commercialItemMassGrams(item,382)).toBeUndefined();expect(DETERIORATION_RATES[item]).toBe(2);
+  expect(commercialItemMassGrams(item,since)).toBeGreaterThan(0);expect(commercialItemMassGrams(item,382)).toBeUndefined();expect(DETERIORATION_RATES[item]).toBe(2);
  }
  for(const item of ['synthread','hyperweave','thrumbofur'] as const){expect(ITEM_DEFINITIONS[item].stackLimit).toBe(75);expect(pileMaxHp({kind:'textile',item})).toBe(SPECIAL_TEXTILE_FACTS_383[item].maxHitPoints);expect(DETERIORATION_RATES[item]).toBe(SPECIAL_TEXTILE_FACTS_383[item].deteriorationRate);}
 });
