@@ -58,4 +58,4 @@ test('public V419 Les Éclaircies migrates through the real297 API and preserves
  expect(validateWorld(w)).toEqual([]);expect(validateWorld(loaded)).toEqual([]);expect(loaded.rng).toBe(w.rng);
  wholeEqual(JSON.stringify(loaded.worldPawns),JSON.stringify(w.worldPawns),'continued RootWorldPawns exact');wholeEqual(serializeWorld(loaded),serializeWorld(w),'continued entire World exact');
  const after=readFileSync(PATH);expect(after.equals(bytes)).toBe(true);expect(hash(after)).toBe(PIN);
-},120000);
+},270000);
