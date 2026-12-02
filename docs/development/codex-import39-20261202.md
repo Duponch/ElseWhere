@@ -1,0 +1,72 @@
+# Import 39 et reprise des règles Core
+
+Base `d1af9ebb`, Core 1.6.4871 sans extension. Le lot suit [le bilan d’import 38](codex-import38-20261202.md). Le passage de 446 valide d’abord le schéma historique, puis change le seul numéro. Les nouvelles données de site et les ordres d’aide déjà émis restent présents dans les fixtures renumérotées pour que le validateur historique les refuse.
+
+## Candidats au départ
+
+Les quatre scénarios génèrent le groupe actif puis les candidats de réserve à partir d’un même compteur Verse. Une nouvelle proposition repart après le dernier candidat produit. L’aperçu, le renommage et la création rejouent les bornes enregistrées par le sélecteur. Ce compteur est transitoire et la colonie provisoire utilisée par l’import conserve sa règle 445.
+
+Le double passage dans les initialiseurs de besoins, le tirage d’âge et l’intervalle d’initialisation qui le suit précèdent le choix de la tête et des biographies. Le choix de la tête utilise la graine privée de l’identité d’aperçu, les six formes éligibles dans l’ordre des defs et cinq propositions pondérées. Il laisse le flux de naissance intact. Le portrait annoncé est conservé quand la carte attribue l’identifiant définitif. Les biographies mélangées, les traits, la forme du corps, les compétences et les passions avancent le compteur partagé avec leurs canaux entiers ou flottants.
+
+La génération complète reste ouverte. `PawnBioAndNameGenerator` dispose de biographies fixes et de banques de noms. `PawnGenerator` ajoute la santé initiale détaillée puis les coiffures, les vêtements et les autres biens, et cherche les relations dans le monde déjà généré. Elsewhere conserve ses noms, ses profils de santé et d’équipement et son graphe de relations dans ces étapes. Les longueurs des intervalles de tirage adoptés ne suffisent donc pas à garantir la parité entière à graine égale.
+
+## Quêtes
+
+Le compteur Verse de l’occasion narrative suit désormais la sélection et la génération du dossier. Les producteurs des caches, des camps de bandits, des commandes commerciales et des pourparlers reçoivent le même tirage que le dossier de recrue poursuivie. L’état transmis change à la frontière de cette occasion, même lorsque la génération sélectionnée n’émet aucun dossier. Un RWS ne donne pas l’état de `Rand` global à cette étape.
+
+`DownedRefugee` et `PrisonerWillingToJoin` ont chacun un producteur natif. Le site possède la personne et ses biens jusqu’à la visite. La carte reçoit les mêmes identifiants. Le réfugié arrive à terre avec ses blessures. Le prisonnier a une faction geôlière et un emplacement de détention. L’ordre d’aide doit parvenir au contact avant que la personne rejoigne la colonie. La fin d’un site encore inoccupé passe la personne originale au registre du monde.
+
+La recherche de site, les contrôleurs de menaces et les distributions de récompense réemploient leurs représentations locales. Le demandeur, les biographies, les biens, les gardes et la génération de la prison ont encore des écarts. La neutralité d’un volontaire dont la faction d’origine est hostile reste à reprendre dans le combat local.
+
+## Trajets et télévision
+
+- `JobDriver_DoBill` reprend séparément l’approche d’un ingrédient, sa livraison au point d’interaction et le dernier déplacement vers l’établi. Le retour final vérifie les ingrédients effectivement posés, même si `targetB` désigne encore un objet consommé ou déplacé. Une collecte opportuniste pendant un transport reste une adaptation lorsque le modèle local ne peut reprendre le transport et la collecte dans le même ordre.
+- `JobDriver_PaintBuilding`, `JobDriver_PaintFloor` et les deux pilotes de décapage reprennent le pas engagé de collecte ou d’approche pour chaque surface retenue. Un compteur actif ne devient du travail que lorsque le personnage se trouve sur le bon toil. Le jeu source ne sérialise pas le suffixe du `PawnPath`. Le moteur recalcule ce suffixe et garde le repli local lorsqu’un déplacement source ne correspond plus à la géométrie convertie.
+- `Toils_LayDown`, `ThinkNode_Priority_GetJoy`, `JobGiver_GetJoyInBed` et `JoyGiver_WatchBuilding` déclenchent un vrai loisir au lit. La revue utilise un intervalle de 211 ticks Core déphasé par l’identité et observé au macro-tick. Le colon doit être éveillé et déjà allongé. La tâche réserve sa place, respecte le seuil de loisir, le planning, la capacité, l’alimentation et la visibilité du téléviseur et démarre sans crédit anticipé. La convalescence peut reprendre à la même place après l’arrêt du téléviseur. Dans le sommeil ordinaire, la revue intervient uniquement lorsque le réveil coïncide avec la fenêtre et que le lit est encore occupé. Les choix concurrents de prière et de méditation sont représentés dans le choix pondéré. Les activités correspondantes au lit restent à produire. L’accessibilité utilise le contact local du meuble et le tirage de loisir utilise la source de simulation existante.
+
+## Régressions graphiques déjà reproduites sur la base
+
+| Fichier et cas | Cause | Correction |
+| --- | --- | --- |
+| `pile-forbidden-marker` — `shelf identity levels keep their own pictogram anchors and retain the item height and scale` | Oracle de l’ancienne échelle inférieure à 1 | Taille au sol conservée et position vérifiée sur chacune des trois tablettes. |
+| `natural-scene-presentation/core` — `real Core dispatch retains F32/geometry/order/bounds/versions through cluster-crop edits and recovery` | Fixture privée incomplète | Owner raccordé au budget de reconstruction et au présentateur préparé réels. |
+| `natural-scene-presentation/core` — `frame invalidated after actual Plant update uses complete C without an extra Nature read or ghost` | Même fixture | Mêmes vérifications de lectures et de récupération. |
+| `natural-scene-presentation/core` — `own result discrimination tolerates inherited resources while preserving World extra changed` | Même fixture | Même comparaison d’état et de géométrie. |
+| `natural-scene-presentation/core` — `mutable Core fallback keeps Nature then Plant then frame-check ordering and Proxy reads` | Même fixture, puis oracle des lectures internes antérieures à la mémorisation | Ordre et lectures inter-couches comparés exactement, état et changements identiques, réduction des lectures internes vérifiée. |
+| `prepared-resource-resolved-surface` — `resolved Resource final surface keeps direct resident UV and no address SSBO in first Pastel/Gouache and real shadow CPU packing` | L’oracle assimilait la lumière du terrain à une seconde banque de peinture RGBA | Banque de lumière identifiée par sa texture effective. Banque, échantillonneur et lectures de peinture toujours contrôlés. |
+
+Les trois corrections portent sur les tests.
+
+## Témoins Steam
+
+Deux qualifications complètes du lot avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Le tableau donne les temps de lecture et conversion de la dernière passe.
+
+| Témoin | Lecture et conversion | Relectures | Anniversaire | Publications adoptées | Pertes déclarées |
+| --- | ---: | --- | --- | ---: | ---: |
+| Yes | 14,709 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
+| Test | 14,851 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
+| GeneratedSave, mode développeur | 9,283 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
+
+Les trois empreintes source sont identiques avant et après. Les causes terminales absentes des données Core de Yes restent indéterminables.
+
+## Mesures A/B
+
+Base `d1af9ebb`, Node 24.22.1, simulation fermée avec `scripts/perf-save-bench.ts` empaqueté par esbuild sans `--keep-names`. Yes joue 60 macro-ticks d’échauffement puis 240 mesurés dans chaque passage. Les Forges reprend le fichier public `v432`, avec 90 puis 360. L’import Yes inclut la lecture du XML et la conversion. Séries en paires alternées dans la même session sous la charge des autres travaux. Les crochets donnent les extrêmes observés.
+
+| Première série, avant garde des propriétaires vides | Base | Lot | Différence des médianes | Médiane des différences appariées |
+| --- | ---: | ---: | ---: | ---: |
+| Yes | 30,791 ms [29,396–31,734] | 31,319 ms [28,790–31,760] | +1,71 % | +0,128 ms |
+| Les Forges | 35,850 ms [33,887–37,072] | 34,645 ms [33,580–36,433] | −3,36 % | −0,689 ms |
+| Import Yes | 14,470 s [14,439–14,501] | 14,539 s [14,009–15,068] | +0,48 % | +0,069 s |
+
+Deux paires sur quatre sont plus rapides sur chacun des deux mondes. Une passe de qualification et de mesure supplémentaire suit le retrait des allocations à vide et le resserrement du contrôle des propriétaires de secours.
+
+Les exports de Yes de la première série ont le même contenu hors numéro de schéma. Ils conservent notamment la frontière d’identités à 68 039.
+
+| Série finale, ordre des paires inversé | Base | Lot | Différence des médianes | Médiane des différences appariées |
+| --- | ---: | ---: | ---: | ---: |
+| Yes | 30,016 ms [29,091–30,374] | 29,853 ms [28,208–30,873] | −0,54 % | −0,262 ms |
+| Les Forges | 34,930 ms [33,820–35,218] | 34,689 ms [33,689–35,956] | −0,69 % | −0,241 ms |
+| Import Yes | 14,256 s [14,107–14,404] | 13,890 s [13,099–14,681] | −2,57 % | −0,366 s |
+
+Yes est plus rapide dans deux des quatre paires finales et Les Forges dans trois. Les fourchettes se recouvrent. La série finale ne montre aucun ralentissement médian, et les deux séries ne suffisent pas à établir un gain stable. La conversion finale de Yes demeure identique hors numéro. Le coût CPU de Yes sur le banc correspond à 33,5 macro-ticks par seconde. Le rythme ×6 demanderait 36 macro-ticks par seconde avant même la présentation.
