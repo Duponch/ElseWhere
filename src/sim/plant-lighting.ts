@@ -1,5 +1,5 @@
 import { isPlant,plantGrowth } from './plants.ts';
-import { isRoofed,roofCoverage,roofIdentity,sameRoofIdentity,type RoofIdentity } from './roof-rules.ts';
+import { isRoofed,roofCoverage,roofIdentity as roofArrays,sameRoofIdentity as sameRoofArrays,type RoofIdentity } from './roof-rules.ts';
 import type { LightEnvironment,LightReader } from './light-environment.ts';
 import type { Resource,World } from './types.ts';
 import { structuresOfKind } from './structure-navigation.ts';
@@ -37,8 +37,6 @@ interface Binding {
 }
 type RoofArrays=RoofIdentity;
 const bindings=new WeakMap<World,Binding>();
-// Equal roof array identities prove an equal coverage (see roofIdentity).
-const roofArrays=roofIdentity,sameRoofArrays=sameRoofIdentity;
 /* Light regime under which each plant object was last reconciled (schema>=256).
  * A plant's regime depends only on its immutable cell, the roof coverage and
  * the artificial field; when those are unchanged a plant object already
