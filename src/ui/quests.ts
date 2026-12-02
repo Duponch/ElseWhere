@@ -93,14 +93,14 @@ export function createQuestUI(send:(command:Command)=>Promise<unknown>):{update:
     if(offer){
       const skills=offer.background?previewBackgroundSkills(offer.profile,offer.background):startingSkills(offer.profile);
       status.textContent=`${name} demande asile avant la fin de l’offre.`;
-      details.textContent=`Profil : ${backgroundSkillSummary(skills,offer)}. En l’accueillant, vous recevez ce colon et sa chemise ; un bandit au couteau le poursuit. Aucun butin n’est promis.`;
+      details.textContent=`Profil : ${backgroundSkillSummary(skills,offer)}. ${offer.coreThreat444?`Poursuite annoncée : ${describeJoinerThreat444(world,offer.coreThreat444)}.`:'En l’accueillant, vous recevez ce colon et sa chemise ; un bandit au couteau le poursuit.'} Aucun butin n’est promis.`;
       timing.textContent=`Répondez sous ${duration(offer.expiresAt-world.tick)}. Si vous acceptez, arrivée prévue dans ${duration(offer.joinDelay)} et poursuite dans ${duration(offer.raidDelay)} après votre réponse. Une bordure bloquée peut retarder ces entrées. Refuser ou laisser expirer n’a pas de pénalité.`;
     }else if(entry.status==='accepted'){
-      if(entry.raidGroupId!==undefined){status.textContent=`${name} a rejoint la colonie ; le bandit est apparu.`;timing.textContent=`La demande sera conclue dans ${duration((entry.raidAt??world.tick)+60-world.tick)}. Le combat peut continuer après sa conclusion, sans victoire déclarée par la quête.`;}
+      if(entry.raidGroupId!==undefined){status.textContent=`${name} a rejoint la colonie. ${entry.coreThreat444?'Le groupe est arrivé.':'Le bandit est apparu.'}`;timing.textContent=`La demande sera conclue dans ${duration((entry.raidAt??world.tick)+60-world.tick)}. Le combat peut continuer après sa conclusion, sans victoire déclarée par la quête.`;}
       else if(entry.arrivedAt!==undefined){
-        status.textContent=`${name} a rejoint la colonie. Le bandit annoncé n’est pas encore apparu.`;
+        status.textContent=`${name} a rejoint la colonie. ${entry.coreThreat444?'Le groupe annoncé n’est pas encore arrivé.':'Le bandit annoncé n’est pas encore apparu.'}`;
         const due=Math.max((entry.acceptedAt??world.tick)+entry.raidDelay,entry.arrivedAt+entry.raidDelay-entry.joinDelay);
-        timing.textContent=world.tick<due?`Poursuite prévue dans ${duration(due-world.tick)}. Préparez la défense.`:'Le bandit attend une bordure libre ou la fin de l’attaque en cours. La poursuite reste engagée.';
+        timing.textContent=world.tick<due?`Poursuite prévue dans ${duration(due-world.tick)}. Préparez la défense.`:entry.coreThreat444?'Le groupe attend une bordure libre ou la fin de l’attaque en cours. La poursuite reste engagée.':'Le bandit attend une bordure libre ou la fin de l’attaque en cours. La poursuite reste engagée.';
       }else{
         status.textContent=`${name} a été accueilli ; son arrivée reste attendue.`;
         const due=(entry.acceptedAt??world.tick)+entry.joinDelay;
@@ -127,3 +127,4 @@ export function createQuestUI(send:(command:Command)=>Promise<unknown>):{update:
   }
   return {update,updateCampaign};
 }
+import {describeJoinerThreat444} from '../sim/joiner-threat-444';

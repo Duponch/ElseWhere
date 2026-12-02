@@ -3,6 +3,9 @@ import { captureHumanOwners } from './human-owners.ts';
 import { validOfferedBackground } from './background-save.ts';
 import { validAnnouncedRelationshipShape } from './relationship-save.ts';
 import { QUEST_HISTORY_LIMIT, QUEST_OFFER_TICKS } from './quest-state.ts';
+import {joinerThreatFaction444} from './joiner-threat-444.ts';
+import {validComposition} from './raid-save.ts';
+import {RAID_MAKERS_331,isRaidMaker331} from './raid-factions-331.ts';
 import { TICKS_PER_DAY, type Pawn, type World } from './types.ts';
 
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -60,8 +63,20 @@ export function validateQuests(world: World, version: number): string[] {
     const terminal = raw.status === 'refused' || raw.status === 'expired' || raw.status === 'concluded';
     const hasArrival = raw.arrivedAt !== undefined || raw.pawnId !== undefined || raw.entry !== undefined;
     const hasRaid = raw.raidAt !== undefined || raw.raidGroupId !== undefined;
-    const fields = [...base, ...(version>=191&&raw.background!==undefined?['background','age']:[]), ...(version>=195&&raw.relationship!==undefined?['relationship']:[]), ...(accepted ? ['acceptedAt'] : []), ...(hasArrival ? ['arrivedAt', 'pawnId', 'entry'] : []),
+    const threat=raw.coreThreat444;
+    const fields = [...base, ...(version>=444&&Object.hasOwn(raw,'coreThreat444')?['coreThreat444']:[]), ...(version>=191&&raw.background!==undefined?['background','age']:[]), ...(version>=195&&raw.relationship!==undefined?['relationship']:[]), ...(accepted ? ['acceptedAt'] : []), ...(hasArrival ? ['arrivedAt', 'pawnId', 'entry'] : []),
       ...(hasRaid ? ['raidAt', 'raidGroupId'] : []), ...(terminal ? ['endedAt'] : [])];
+    if(Object.hasOwn(raw,'coreThreat444')){
+      const family=object(threat)&&integer(threat.factionId,1)?joinerThreatFaction444(world,threat.factionId):undefined;
+      if(version<444||!world.economy||!family||!object(threat)||!exact(threat,['entry','factionId','challenge','composition'])||
+         !edge(threat.entry,world)||!integer(threat.challenge,1,3)||!object(threat.composition)||!Array.isArray(threat.composition.roster)||
+         !validComposition(threat.composition,threat.composition.roster.length,version,true,true,true)||
+         (family==='pirate'?threat.composition.group331!==undefined:!isRaidMaker331(threat.composition.group331)||RAID_MAKERS_331[threat.composition.group331].family!==family)||
+         hasArrival&&(!object(raw.entry)||!object(threat.entry)||raw.entry.x!==threat.entry.x||raw.entry.z!==threat.entry.z)){
+        errors.push('Invalid prepared joiner threat or its walk-in spot.');
+        continue;
+      }
+    }
     if (!exact(raw, fields) || !validOfferedBackground(raw,version) || !validAnnouncedRelationshipShape(raw,world,version) || !integer(raw.offeredAt, state.adoptedAt, world.tick)
       || raw.expiresAt !== Number(raw.offeredAt) + QUEST_OFFER_TICKS || !integer(raw.expiresAt, 0)
       || typeof raw.name !== 'string' || !raw.name.trim() || raw.name.length > 48

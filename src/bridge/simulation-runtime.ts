@@ -441,7 +441,7 @@ async function handleWorldDraft256(request:DraftRequest256):Promise<void> {
   if(speed!==0&&world)throw Error('Mettez la partie en pause avant de créer une colonie.');
   requireDraftSite256(d,request.ticket.tile);d.ticket=undefined;d.creationId=request.id;creatingDraftColony=d;ownedCreation=d;
   const scenario=isClassicScenario436(d.request.player.scenario)?d.request.player.scenario:'crashlanded';
-  const owner=d.owner,draft=d.draft,nextThingId=draft.nextThingId,playerFactionId=draft.factions.playerFactionId,iterator=createGeographicNewGame256({draft,geography:owner,tile:request.ticket.tile,size:request.ticket.size,season:request.ticket.season,scenario,startingParty:request.startingParty,...d.request.player.scenario==='tutorial'?{tutorial:true as const}:{}},{shrines750:ACTUAL_SHRINES_750_256});
+  const owner=d.owner,draft=d.draft,nextThingId=draft.nextThingId,playerFactionId=draft.factions.playerFactionId,iterator=createGeographicNewGame256({draft,geography:owner,tile:request.ticket.tile,size:request.ticket.size,season:request.ticket.season,scenario,startingParty:request.startingParty,...d.request.player.scenario==='tutorial'?{tutorial:true as const}:{startQuests:true as const}},{shrines750:ACTUAL_SHRINES_750_256});
   let created:World|undefined,completed=false;
   try{
    for(;;){{const actualFault=readSimulationFault256();if(actualFault)throw Error(actualFault.reason);}if(heldWorldDraft!==d)throw Error('La création de la colonie a été annulée.');const result=iterator.next();if(result.done){created=result.value;completed=true;break;}send({type:'world-draft-progress',id:request.id,generation:d.generation,progress:result.value});await nextDraftTurn();}

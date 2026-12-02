@@ -1,6 +1,7 @@
 import type { Cell } from './types.ts';
 
 export interface JoinerQuest {
+  coreThreat444?:import('./joiner-threat-444.ts').JoinerThreat444;
   relationship?:import('./relationship-state.ts').OfferedRelationship;
   background?:import('./colonist-backgrounds.ts').ColonistBackground; age?:import('./human-age.ts').HumanAge;
   id:number; offeredAt:number; expiresAt:number; name:string; profile:0|1|2;

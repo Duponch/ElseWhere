@@ -91,6 +91,7 @@ function strip(value:unknown,version:number):void {
     if(Array.isArray(o.packed))o.packed=o.packed.filter(p=>p?.building?.kind!=='megascreen-television');
   }
   // Keep reciprocal fights of prisoners for strict old-schema rejection.
+  // Keep prepared pursuits for strict old-schema rejection.
   // Schema 435 adds no strawberry defaults. Actual strawberry plants, zones,
   // and work are retained so the historical validator rejects the future crop.
   if(version<434){

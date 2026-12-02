@@ -98,10 +98,12 @@ export function readNativeDomainAlerts(world: World, speed?: number): NativeDoma
     if (quest.status !== 'accepted') continue;
     let body: string;
     if (quest.raidGroupId !== undefined) {
-      body = `${quest.name} a rejoint la colonie ; le bandit est apparu. La demande sera conclue dans ${timeLeft((quest.raidAt ?? world.tick) + 60 - world.tick)}. Le combat peut continuer après sa conclusion, sans victoire déclarée par la quête.`;
+      body = `${quest.name} a rejoint la colonie ; ${quest.coreThreat444?'le groupe est arrivé':'le bandit est apparu'}. La demande sera conclue dans ${timeLeft((quest.raidAt ?? world.tick) + 60 - world.tick)}. Le combat peut continuer après sa conclusion, sans victoire déclarée par la quête.`;
     } else if (quest.arrivedAt !== undefined) {
       const due = Math.max((quest.acceptedAt ?? world.tick) + quest.raidDelay, quest.arrivedAt + quest.raidDelay - quest.joinDelay);
-      body = `${quest.name} a rejoint la colonie. Le bandit annoncé n’est pas encore apparu. ${world.tick < due ? `Poursuite prévue dans ${timeLeft(due - world.tick)}. Préparez la défense.` : 'Le bandit attend une bordure libre ou la fin de l’attaque en cours. La poursuite reste engagée.'}`;
+      const expected=quest.coreThreat444?'Le groupe annoncé n’est pas encore arrivé.':'Le bandit annoncé n’est pas encore apparu.';
+      const blocked=quest.coreThreat444?'Le groupe attend une bordure libre ou la fin de l’attaque en cours. La poursuite reste engagée.':'Le bandit attend une bordure libre ou la fin de l’attaque en cours. La poursuite reste engagée.';
+      body = `${quest.name} a rejoint la colonie. ${expected} ${world.tick < due ? `Poursuite prévue dans ${timeLeft(due - world.tick)}. Préparez la défense.` : blocked}`;
     } else {
       const due = (quest.acceptedAt ?? world.tick) + quest.joinDelay;
       body = `${quest.name} a été accueilli ; son arrivée reste attendue. ${world.tick < due ? `Arrivée prévue dans ${timeLeft(due - world.tick)}. Préparez nourriture et couchage.` : 'Une bordure libre manque encore pour son arrivée. L’asile reste engagé.'}`;
@@ -211,7 +213,7 @@ export function readQuestExpiresSoon(world: World): NativeDomainAlert | undefine
     if (quest.status !== 'offered' || !soon(left)) continue;
     const skills = quest.background ? previewBackgroundSkills(quest.profile, quest.background) : startingSkills(quest.profile);
     consider({leftCore: left, appearedCore: quest.offeredAt * 10, name: `Demande d’asile de ${quest.name}`, action: {kind: 'quests', questId: quest.id},
-      body: `${quest.name} demande asile. Profil : ${backgroundSkillSummary(skills, quest)}. En l’accueillant, vous recevez ce colon et sa chemise ; un bandit au couteau le poursuit. Aucun butin n’est promis. Si vous acceptez, arrivée prévue dans ${timeLeft(quest.joinDelay)} et poursuite dans ${timeLeft(quest.raidDelay)} après votre réponse. Une bordure bloquée peut retarder ces entrées. Refuser ou laisser expirer n’a pas de pénalité.`});
+      body: `${quest.name} demande asile. Profil : ${backgroundSkillSummary(skills, quest)}. ${quest.coreThreat444?`Poursuite annoncée : ${describeJoinerThreat444(world,quest.coreThreat444)}.`:'En l’accueillant, vous recevez ce colon et sa chemise ; un bandit au couteau le poursuit.'} Aucun butin n’est promis. Si vous acceptez, arrivée prévue dans ${timeLeft(quest.joinDelay)} et poursuite dans ${timeLeft(quest.raidDelay)} après votre réponse. Une bordure bloquée peut retarder ces entrées. Refuser ou laisser expirer n’a pas de pénalité.`});
   }
   for (const request of world.tradeRequests284?.entries ?? []) {
     const left = request.offerExpiresAtCore - world.tick * 10;
@@ -227,3 +229,4 @@ export function readQuestExpiresSoon(world: World): NativeDomainAlert | undefine
   const body = `« ${offer.name} » attend votre réponse et expire dans ${left}. ${offer.body} Ouvrez Quêtes pour l’accepter ou la laisser passer.`;
   return {key: 'domain:quest-expires-soon', text: `Offre expirant dans ${left}`, title, body, tooltip: {title, body}, severity: 'warning', priority: 'high', action: offer.action, targets: []};
 }
+import {describeJoinerThreat444} from '../sim/joiner-threat-444';

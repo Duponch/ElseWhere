@@ -16,6 +16,8 @@ import { createRaidGroup } from './raid-spawn.ts';
 import { startingPawn } from './starting-pawns.ts';
 import { QUEST_HISTORY_LIMIT,QUEST_OFFER_TICKS,QUEST_RETRY_TICKS,type JoinerQuest,type QuestCommand } from './quest-state.ts';
 import { TICKS_PER_DAY,type CommandResult,type World } from './types.ts';
+import {describeJoinerThreat444,joinerThreatFaction444,planJoinerThreat444} from './joiner-threat-444.ts';
+import {bindBornHumanFaction259} from './world-affiliation-259.ts';
 
 export const questsSupported=(w:World):boolean=>storytellerIncidents347(w)&&w.raids?.profile==='cassandra-raids-v1';
 const offMap=(w:World)=>w.scout&&(w.scout.phase==='travelling'||w.scout.phase==='awaiting-entry')?w.scout:w.commercialTrip&&'pawn' in w.commercialTrip?w.commercialTrip:undefined;
@@ -48,7 +50,8 @@ export function applyQuestCommand(w:World,c:QuestCommand):CommandResult {
   if(c.accept){
     if(!questsSupported(w)||liveCount(w)>=12||!admission(w)||!arrivalEntry(w,s.rng))return {ok:false,code:'occupied',reason:'Aucune entrée accessible ou capacité pour accueillir cette personne.'};
     q.status='accepted';q.acceptedAt=w.tick;
-    log(w,`Asile accepté pour ${q.name} : une personne puis un bandit au couteau arriveront au bord de la carte.`);
+    log(w,q.coreThreat444?`Asile accepté pour ${q.name}. La recrue arrivera par la bordure, suivie par ${describeJoinerThreat444(w,q.coreThreat444)}.`
+      :`Asile accepté pour ${q.name} : une personne puis un bandit au couteau arriveront au bord de la carte.`);
   }else{q.status='refused';q.endedAt=w.tick;log(w,`L'offre d'asile de ${q.name} a été refusée. Aucune poursuite n'est engagée.`);}
   resolveDecisionLetter352(w,'asylum',q.id,c.accept?'accepted':'rejected');
   return {ok:true};
@@ -56,8 +59,10 @@ export function applyQuestCommand(w:World,c:QuestCommand):CommandResult {
 function arrive(w:World,q:JoinerQuest):void {
   const s=w.quests!;
   if(!admission(w))return;
-  const entry=arrivalEntry(w,s.rng);if(!entry)return;
+  const entry=q.coreThreat444?.entry??arrivalEntry(w,s.rng);if(!entry)return;
+  if(q.coreThreat444&&(!raidEntries(w,s.rng,1,entry)?.some(c=>c.x===entry.x&&c.z===entry.z)))return;
   const p=startingPawn(w.nextId,q.name,entry.x,entry.z,q.profile,55,w.seed,w.tick,w.schemaVersion);
+  if(q.coreThreat444&&(!w.worldFactions||!bindBornHumanFaction259(w,p,w.worldFactions.playerFactionId)))return;
   assignOfferedBackground(p,q,w.seed,w.tick,w.schemaVersion);giveBornTraits361(w,p);
   if(initializesWorkLikeCore302(w.schemaVersion))enableAndInitializeWork(p);
   p.hunger=75;p.rest=80;p.foodPolicyId=w.foodPolicies[0]!.id;p.originQuestId=q.id;
@@ -71,12 +76,15 @@ function arrive(w:World,q:JoinerQuest):void {
 }
 function pursue(w:World,q:JoinerQuest):void {
   if(w.raids?.active)return;
-  const s=w.quests!,sites=raidEntries(w,s.rng,1,q.entry);if(!sites)return;
+  const s=w.quests!,threat=q.coreThreat444,count=threat?.composition.roster.length??1,sites=raidEntries(w,s.rng,count,q.entry);if(!sites)return;
   const random={rng:s.rng};
-  const group=createRaidGroup(w,{count:1,sites,random,composition:{budget:35,roster:['drifter']},preserveCalendarRng:true});
+  const family=threat?joinerThreatFaction444(w,threat.factionId):undefined;
+  if(threat&&!family)return;
+  const group=createRaidGroup(w,{count,sites,random,composition:threat?.composition??{budget:35,roster:['drifter']},preserveCalendarRng:true,
+    ...threat&&family?{faction331:{factionId:threat.factionId,family},walkInNow347:true as const}:{}});
   if(!group)return;
   group.originQuestId=q.id;s.rng=random.rng;q.raidAt=w.tick;q.raidGroupId=group.id;
-  log(w,`Poursuite de ${q.name} : le bandit annoncé est entré près de sa bordure d'arrivée.`);
+  log(w,threat?`Poursuite de ${q.name}. Le groupe annoncé arrive par la même bordure.`:`Poursuite de ${q.name} : le bandit annoncé est entré près de sa bordure d'arrivée.`);
 }
 /** Only actual admissions capture connectivity. Waiting keeps its committed
  * plan and retries on the same persisted phase clock, once per hundred ticks. */
@@ -100,9 +108,13 @@ export function advanceQuests(w:World):void {
   }
   // Schema 370: the joiner is a SpaceRefugee without a faction (Core's quest).
   const background=w.schemaVersion>=191?offeredBornBackground(w,w.seed^0x210a511,s.serial+1,{kind:'SpaceRefugee',faction:'random'}):undefined;
-  const plans=background?relationshipOfferCandidates(w,background.age):[],random={rng:s.rng},q:JoinerQuest={id:s.serial+1,offeredAt:w.tick,expiresAt:w.tick+QUEST_OFFER_TICKS,
+  const plans=background?relationshipOfferCandidates(w,background.age):[],random={rng:s.rng};
+  const geographic=w.schemaVersion>=444&&w.site?.revision===3&&!!w.worldFactions;
+  const coreThreat444=geographic?planJoinerThreat444(w,random):undefined;
+  if(geographic&&!coreThreat444){s.nextCheck=w.tick+QUEST_RETRY_TICKS;return;}
+  const q:JoinerQuest={id:s.serial+1,offeredAt:w.tick,expiresAt:w.tick+QUEST_OFFER_TICKS,
     name:ARRIVAL_NAMES[Math.floor(arrivalRandom(random)*ARRIVAL_NAMES.length)]!,profile:Math.floor(arrivalRandom(random)*3) as 0|1|2,
-    joinDelay:60+Math.floor(arrivalRandom(random)*61),raidDelay:Math.round((1800+Math.floor(arrivalRandom(random)*601))/250)*25,status:'offered',...background};
+    joinDelay:60+Math.floor(arrivalRandom(random)*61),raidDelay:Math.round((1800+Math.floor(arrivalRandom(random)*601))/250)*25,status:'offered',...background,...coreThreat444?{coreThreat444}:{}};
   if(s.entries.length>=QUEST_HISTORY_LIMIT){
     const pinned=[w.raids?.active?.originQuestId,w.raids?.last?.originQuestId];
     const old=s.entries.findIndex(q=>!pinned.includes(q.id));
@@ -111,7 +123,11 @@ export function advanceQuests(w:World):void {
   }
   const relationship=chooseOfferedRelationship(plans,random);if(relationship)q.relationship=relationship;
   s.rng=random.rng;s.serial=q.id;s.entries.push(q);s.nextCheck=w.tick+8*TICKS_PER_DAY;
-  log(w,`${q.name} demande asile : un bandit armé d'un couteau le poursuit. Décidez dans Quêtes.`);
-  sendLetter352(w,{cls:'new-quest',title:`Demande d’asile : ${q.name}`,text:isChoiceLetterSchema(w.schemaVersion)?`${q.name} demande asile. Si vous l’accueillez, un bandit armé d’un couteau le suivra jusqu’à la colonie.`:w.events.at(-1)!.message,
+  const pursuit=coreThreat444?describeJoinerThreat444(w,coreThreat444):null;
+  log(w,pursuit?`${q.name} demande asile. La poursuite annoncée comprend ${pursuit}. Décidez dans Quêtes.`
+    :`${q.name} demande asile : un bandit armé d'un couteau le poursuit. Décidez dans Quêtes.`);
+  const invitation=pursuit?`${q.name} demande asile. Si vous l’accueillez, le groupe suivant arrivera à la colonie : ${pursuit}.`
+    :`${q.name} demande asile. Si vous l’accueillez, un bandit armé d’un couteau le suivra jusqu’à la colonie.`;
+  sendLetter352(w,{cls:'new-quest',title:`Demande d’asile : ${q.name}`,text:isChoiceLetterSchema(w.schemaVersion)?invitation:w.events.at(-1)!.message,
     offer:{kind:'asylum',id:q.id,expiresAt:q.expiresAt}});
 }

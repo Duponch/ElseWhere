@@ -20,6 +20,7 @@ import {describeWorldSite,localGenerationStepSeed} from './world-site-geography.
 import {geographicPlanetClimateDefinition256} from './site-climate.ts';
 import {validStartingOriginalRequest256,type StartingOriginalRequest256} from './starting-original-request-256.ts';
 import {isClassicScenario436,type ClassicScenarioSelection436} from './classic-start-436.ts';
+import {enableQuests} from './quests.ts';
 import {prepareStartingOriginalDraft256} from './starting-original-draft-256.ts';
 import {wakeUnfoggedTempleMechs256} from './temple-mech-duty-256.ts';
 import {attachStartingOriginalRoster256,requireOriginalStartingWorld256,type StartingOriginalRoster256} from './starting-original-roster-256.ts';
@@ -65,6 +66,9 @@ const BASE_STEPS=new Set(['ElevationFertility','MutatorPostElevationFertility','
 export const BASE_PLAYER_GENERATION_ORDER_256=Object.freeze(CORE_4871_GEN_STEP_DEFS.filter(row=>BASE_STEPS.has(row.defName)).sort((a,b)=>a.order-b.order||a.index-b.index));
 const EXPECTED=['ElevationFertility','MutatorPostElevationFertility','RocksFromGrid','Terrain','MutatorPostTerrain','Roads','MutatorCriticalStructures','MutatorNonCriticalStructures','ScatterShrines','ScatterRuinsSimple','FindPlayerStartSpot','ScenParts','Plants','SteamGeysers','RockChunks','CaveHives','Snow','Animals','Fog','MutatorFinal'];
 export interface GeographicNewGameInput256 {draft:GeographicWorldDraft256;geography:CampaignGeography256;tile:number;size:GeographicCreationSize262;season?:GeographicCreationSeason262;scenario:ClassicScenarioSelection436;startingParty:StartingParty|StartingOriginalRequest256;
+ /** Confirmed native colony creation. Terrain reconstruction for an import
+  * supplies its own historical incident state. */
+ startQuests?:true;
  /** Schema 347: Core "Learn to play" (scenario Tutorial, child of Crashlanded;
   * storyteller Tutor at Easy). */
  tutorial?:true}
@@ -83,6 +87,7 @@ export function requireGeographicNewGameInputs256(input:GeographicNewGameInput25
  if(!input||!validGeographicCreationSize262(input.size)||input.season!==undefined&&!validGeographicCreationSeason262(input.season)||input.scenario!=='crashlanded'&&!isClassicScenario436(input.scenario)||!validStartingOriginalRequest256(input.startingParty))throw Error('The actual eight-entry original roster is required, never a three-entry preview');
  const selection='scenario436'in input.startingParty?input.startingParty.scenario436:'crashlanded';
  if(selection!==input.scenario)throw Error('The starting roster belongs to another scenario');
+ if(input.startQuests!==undefined&&(input.startQuests!==true||input.tutorial))throw Error('Invalid original colony quest calendar request');
  if(input.tutorial!==undefined&&(input.tutorial!==true||input.scenario!=='crashlanded'||!isSchema347OrLater(SCHEMA_VERSION)))throw Error('Unknown tutorial request');
  const {draft,geography,tile}=input;
  if(!draft||draft.revision!==1||!isCampaignGeography256(geography)||geography.surface!==draft.surface||geography.roads!==draft.roads||draft.factions.generatedAt!==0||!Number.isSafeInteger(draft.nextThingId)||draft.nextThingId<1||!Number.isSafeInteger(tile)||tile<0||tile>=geography.surface.tiles.length)throw Error('Actual confirmed geographic draft/owner/frontier required');
@@ -180,6 +185,7 @@ export function* createGeographicNewGame256(input:GeographicNewGameInput256,bind
  w.worldMaps.generationRuntime=finishMapGenerationRuntime256(runtimeBirth,working);w.worldMaps.nextLordId=lordIds.nextId;w.worldMaps.nextAncientCasketGroupId=casketGroupIds.nextId;
  // Schema 343: CrashedTogether and NewColonyOptimism to the three originals in their pods.
  giveCrashlandedStartThoughts343(w,roster.selected.map(e=>e.pawn),roster.classic!=='lost-tribe');
+ if(w.schemaVersion>=444&&input.startQuests)enableQuests(w);
  requireOriginalStartingWorld256(w,request);
  if(w.planet!==planet||w.worldFactions!==draft.factions||w.tick!==0||w.nextId<roster.nextId||w.worldPawns!==roster.worldPawns||w.planet.geography!==geography.definition)throw Error('Actual new-game owner/clock frontier changed');
  const errors=validateWorld(w);if(errors.length)throw Error('Actual Base_Player candidate refused: '+errors.join(' '));

@@ -1,0 +1,49 @@
+import {isColonist} from './affiliation.ts';
+import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
+import {arrivalEntry} from './arrival-entry.ts';
+import {threatModifiers382} from './game-profile.ts';
+import {chooseRaidComposition331,RAID_FAMILY_BY_DEF_331,RAID_FAMILY_MIN_POINTS_331,type RaidFamily331} from './raid-factions-331.ts';
+import {raidRandom,type RaidComposition} from './raid-state.ts';
+import {chooseRaidComposition} from './raids.ts';
+import {computeThreatPoints,summaryHealthPercent} from './threat-points.ts';
+import {WORLD_FACTION_DEFINITIONS_256} from './world-faction-catalog.ts';
+import {TICKS_PER_DAY,type Cell,type World} from './types.ts';
+
+export interface JoinerThreat444 {entry:Cell;factionId:number;challenge:1|2|3;composition:RaidComposition}
+
+/** Core Util_RandomizePointsChallengeRating and QuestNode_GetFaction, evaluated
+ * once when the offer is born. The letter and eventual raid use this receipt. */
+export function planJoinerThreat444(world:World,random:{rng:number}):JoinerThreat444|undefined {
+ const registry=world.worldFactions,economy=world.economy;
+ if(!registry||!economy)return;
+ const colonists=world.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&!p.prisoner&&!p.visitor);
+ const points=computeThreatPoints({timeFactorWholeDays:true,animalPoints:homeAnimalThreatPoints329(world),
+  knownWealth:economy.wealth.knownStorytellerWealth,freeColonists:colonists.length,
+  colonistHealthSum:colonists.reduce((n,p)=>n+(p.health?summaryHealthPercent(p.health):1),0),
+  elapsedDays:world.tick/TICKS_PER_DAY,adaptationDays:economy.adaptationDays,seedBucket:Math.floor(world.tick/250),difficulty:threatModifiers382(world)}).points;
+ const draw=raidRandom(random),challenge=draw<.60?1:draw<.85?2:3;
+ const entry=arrivalEntry(world,Math.floor(raidRandom(random)*0x100000000));
+ if(!entry)return;
+ const candidates=registry.factions.flatMap(f=>{
+  const definition=WORLD_FACTION_DEFINITIONS_256[f.def],family=RAID_FAMILY_BY_DEF_331[f.def];
+  return definition.permanentEnemy&&!definition.hidden&&!f.lifecycle259?.defeated&&!f.lifecycle259?.temporary&&family&&family!=='mechanoid'
+   ?[{factionId:f.id,family}]:[];
+ });
+ if(!candidates.length)return;
+ const {factionId,family}=candidates[Math.floor(raidRandom(random)*candidates.length)]!;
+ const budget=Math.min(10000,Math.max(RAID_FAMILY_MIN_POINTS_331[family],Math.fround(points*challenge)));
+ const composition=family==='pirate'?chooseRaidComposition(budget,random):chooseRaidComposition331(budget,family,random);
+ return {entry,factionId,challenge,composition};
+}
+
+export function joinerThreatFaction444(world:World,id:number):RaidFamily331|undefined {
+ const faction=world.worldFactions?.factions.find(f=>f.id===id);
+ if(!faction)return;
+ const definition=WORLD_FACTION_DEFINITIONS_256[faction.def],family=RAID_FAMILY_BY_DEF_331[faction.def];
+ if(definition.permanentEnemy&&!definition.hidden&&family!=='mechanoid')return family;
+}
+
+export function describeJoinerThreat444(world:Pick<World,'worldFactions'>,threat:JoinerThreat444):string {
+ const count=threat.composition.roster.length,name=world.worldFactions?.factions.find(f=>f.id===threat.factionId)?.name??'la faction ennemie';
+ return `${count} ${count===1?'assaillant':'assaillants'} de ${name}`;
+}

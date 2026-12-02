@@ -927,7 +927,9 @@ function questsPanel(state:NativeUiState):NativePage {
     const stories=backgroundInspectionRows(quest);if(stories.length)target.push(narrativeFact('quest-'+id+'-background','Parcours',stories.map(story=>story.phase+' : '+story.label).join(' · ')));
     const skills=quest.background?previewBackgroundSkills(quest.profile,quest.background):startingSkills(quest.profile);
     target.push(narrativeFact('quest-'+id+'-skills','Compétences proposées',backgroundSkillSummary(skills,quest)),
-     narrativeFact('quest-'+id+'-consequences','Engagement',quest.status==='offered'?'Un colon et sa chemise ; un bandit au couteau le poursuit. Aucun butin promis. Refuser ou laisser expirer ne crée aucune pénalité.':'Préparez nourriture, couchage et défense. La poursuite engagée ne peut plus être annulée.'));
+     narrativeFact('quest-'+id+'-consequences','Engagement',quest.status==='offered'
+      ?quest.coreThreat444?`Poursuite annoncée : ${describeJoinerThreat444(world,quest.coreThreat444)}. Aucun butin promis.`:'Un colon et sa chemise ; un bandit au couteau le poursuit. Aucun butin promis. Refuser ou laisser expirer ne crée aucune pénalité.'
+      :'Préparez nourriture, couchage et défense. La poursuite engagée ne peut plus être annulée.'));
    }
    add('quest-'+id,quest.status==='offered'?'available':quest.status==='accepted'?'active':'history','Asile et poursuite',target);
   }
@@ -1159,3 +1161,4 @@ export function buildNativePanel(state:NativeUiState,actions:NativeUiActions):Na
 export function selectNativeQuest(id:string):void{
  narrativeView.questSelected=id;narrativeView.questSelectionExplicit=true;narrativeView.questSearch='';
 }
+import {describeJoinerThreat444} from '../sim/joiner-threat-444';
