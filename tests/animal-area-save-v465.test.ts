@@ -13,7 +13,8 @@ import {registeredMapPresentation} from '../src/sim/world-map-presentation.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation-assembler.ts';
 import type {AnimalMapAreas287} from '../src/sim/animal-area-state-287.ts';
-import type {World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
+import {asOldSchema,numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
 // The existing finite32² colony and its one fresh-constructor Labrador are
 // authored initial conditions. No played taming, trip or area command is claimed.
@@ -38,7 +39,8 @@ test('prospective fields distinguish literal absence, empty acquired dictionary,
  const state={animalMapAreas287:dictionary(),animalAreaReturn287:{mapId:0,target:{x:1,z:2}}};expect(validAnimalAreaField287(state,287,100,true)).toBe(true);expect(validAnimalAreaField287(state,287,100,false)).toBe(false);
  const sparse:unknown[]=[];sparse.length=1;expect(validAnimalAreaField287({animalMapAreas287:{revision:1,assignments:sparse}},287,100)).toBe(false);
  expect(validAnimalAreaField287({animalMapAreas287:{revision:1,assignments:[...dictionary().assignments,...dictionary().assignments]}},287,100)).toBe(false);
- expect(validAnimalAreaField287({},288,100)).toBe(false);
+ expect(validAnimalAreaField287({},288,100)).toBe(true);
+ expect(validAnimalAreaField287({},SCHEMA_VERSION+1,100)).toBe(false);
 });
 
 test('historical custody fences refuse future ownundefined, inherited fields and accessors without reading them',()=>{
@@ -46,7 +48,8 @@ test('historical custody fences refuse future ownundefined, inherited fields and
  for(const record of [{animalMapAreas287:undefined},Object.create({animalAreaReturn287:undefined}),accessor]){
   for(const envelope of [{wildlife:{animals:[record]}},{worldGroups:{abandonedContents:[{animals:[{animal:record}]}]}},{worldPawns:{heldShipCaskets277:[{casket:{shipCryptosleep277:{occupant:{kind:'animal',animal:record}}}}]}}])expect(validAnimalAreaHistoricalTransport287(envelope,286)).toBe(false);
  }
- expect(reads).toBe(0);expect(validAnimalAreaHistoricalTransport287({events:[{message:'animalMapAreas287'}]},286)).toBe(true);expect(validAnimalAreaHistoricalTransport287({},288)).toBe(false);
+ expect(reads).toBe(0);expect(validAnimalAreaHistoricalTransport287({events:[{message:'animalMapAreas287'}]},286)).toBe(true);
+ expect(validAnimalAreaHistoricalTransport287({},288)).toBe(true);expect(validAnimalAreaHistoricalTransport287({},SCHEMA_VERSION+1)).toBe(false);
 });
 
 test('actual assignment is pure until admission and retains its empty acquired dictionary after unrestricted',()=>{
@@ -104,8 +107,11 @@ test('the real animal body producer preserves only a copied dictionary on the sa
 });
 
 test('strict286 migration changes the number only; a new field under286 refuses before migration',()=>{
- const f=camp(),old=structuredClone(f.world);Object.assign(old,{schemaVersion:286});const raw=JSON.stringify(old);
- expect(validateCampaignSchema286(old)).toEqual([]);const loaded=deserializeWorld(raw);expect(loaded).toEqual({...old,schemaVersion:287});expect(loaded.wildlife!.animals[0]).not.toHaveProperty('animalMapAreas287');expect(JSON.stringify(old)).toBe(raw);
+ // The archived Labrador has no area choice or in-flight return. These absent
+ // fields give it the same valid body under 286, before the tested migration.
+ const archive=readHistoricalSave(new URL('./fixtures/legacy-refuge-287.json.gz',import.meta.url));
+ const raw=asOldSchema(archive,286),old=JSON.parse(raw) as World&Record<string,unknown>;
+ expect(validateCampaignSchema286(old)).toEqual([]);const loaded=deserializeWorld(raw);expect(loaded).toEqual(numberOnlyWorld(old));expect(loaded.wildlife!.animals[0]).not.toHaveProperty('animalMapAreas287');expect(JSON.stringify(old)).toBe(raw);
  Object.assign(old.wildlife!.animals[0]!,{animalMapAreas287:dictionary()});expect(validateCampaignSchema286(old).length).toBeGreaterThan(0);expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
 });
 

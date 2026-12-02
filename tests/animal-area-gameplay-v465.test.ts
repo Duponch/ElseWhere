@@ -42,11 +42,13 @@ function trained(f:ReturnType<typeof camp>){
 }
 
 test('all represented species resolve to area or pen profiles independently of Haul',()=>{
- expect(ANIMAL_SPECIES_IDS.filter(supportsAnimalAreas287)).toHaveLength(33);
- expect(ANIMAL_SPECIES_IDS.filter(s=>!supportsAnimalAreas287(s))).toHaveLength(23);
+ const speciesWithAreas=ANIMAL_SPECIES_IDS.filter(supportsAnimalAreas287);
+ expect(speciesWithAreas).toHaveLength(33);
+ expect(ANIMAL_SPECIES_IDS.filter(s=>!supportsAnimalAreas287(s))).toHaveLength(ANIMAL_SPECIES_IDS.length-speciesWithAreas.length);
  expect(supportsAnimalAreas287('cat')).toBe(true);expect(supportsAnimalAreas287('thrumbo')).toBe(true);
  expect(supportsAnimalAreas287('muffalo')).toBe(false);
  expect(supportsAnimalAreas287('goat')).toBe(false);expect(supportsAnimalAreas287('pig')).toBe(false);
+ expect(supportsAnimalAreas287('alphabeaver')).toBe(false);
 });
 
 test('canonical Home survives its empty effect; fresh same-tick reads observe in-place cells without mutation',()=>{
