@@ -180,6 +180,6 @@ export function validHumanAge(value:unknown,version:number,native?:NativeHumanId
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const age=value as Record<string,unknown>;
   return Object.keys(age).length===2&&Object.hasOwn(age,'biologicalTicks')&&Object.hasOwn(age,'chronologicalTicks')&&
-    Number.isSafeInteger(age.biologicalTicks)&&Number(age.biologicalTicks)>=(native?13:18)*HUMAN_YEAR_TICKS&&
+    Number.isSafeInteger(age.biologicalTicks)&&Number(age.biologicalTicks)>=(native?13:version>=446?14:18)*HUMAN_YEAR_TICKS&&
     Number.isSafeInteger(age.chronologicalTicks)&&Number(age.chronologicalTicks)>=Number(age.biologicalTicks);
 }

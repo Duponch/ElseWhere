@@ -614,7 +614,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
         const name=value.trim();if(!validStartingCandidateName(name))throw Error('Le nom doit contenir 1 à 80 caractères, sans caractères de contrôle.');
         roster=roster.map(candidate=>candidate.serial===descriptor.serial?{...candidate,nameOverride:name}:candidate);
       },'text',80);
-      identity.controls=[{...control(`reroll-${descriptor.serial}`,'↻',()=>{if(live(descriptor.serial,descriptor.generation)){roster=rerollStartingCandidateForRoster(teamSeed,roster,descriptor.serial,{capableOfViolence:tutorial});if(tutorial)options.tutorialLessons?.notify('RandomizePawn');}}),hint:'Renouveler ce candidat : les sept autres profils et leur ordre sont conservés.'}];
+      identity.controls=[{...control(`reroll-${descriptor.serial}`,'↻',()=>{if(live(descriptor.serial,descriptor.generation)){roster=rerollStartingCandidateForRoster(teamSeed,roster,descriptor.serial,{capableOfViolence:tutorial,scenario:classicScenario});if(tutorial)options.tutorialLessons?.notify('RandomizePawn');}}),hint:'Renouveler ce candidat : les sept autres profils et leur ordre sont conservés.'}];
       // The name field and Core's Randomize button sit in the card's name zone (below).
       rows.push({id:'candidate-actions',region:'details',label:'',compact:true,controls:[
         {...control(`promote-${descriptor.serial}`,selected?'Laisser sur place':'Choisir pour le départ',()=>{if(live(descriptor.serial,descriptor.generation))reorder(descriptor.serial,roster.findIndex(candidate=>candidate.serial===descriptor.serial)<count?count:count-1);}),hint:selected?'Le candidat suivant rejoint le départ.':'La dernière personne choisie passe dans les réserves.'},
@@ -883,7 +883,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
     if (page === 'scenario') return { id: '', title: 'Scénario', rows: [
       ...(['crashlanded',...Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]] as const).map(id=>({
         id:`scenario-${id}`,label:SCENARIOS[id].label,detail:SCENARIOS[id].description,
-        controls:[control(id,classicScenario===id?'Choisi':'Choisir',()=>{classicScenario=id;invalidateDraft();},false,classicScenario===id)],
+        controls:[control(id,classicScenario===id?'Choisi':'Choisir',()=>{if(classicScenario!==id){classicScenario=id;roster=createStartingCandidateRoster(teamSeed,{capableOfViolence:tutorial,scenario:id});inspected=roster[0]!.serial;}invalidateDraft();},false,classicScenario===id)],
       })),
       { id: 'supplies', label: 'Vos provisions', value: 'Bois 300 · Acier 450 · Composants 30 · Rations 50 · Médicaments 30 · Argent 800' },
       { id: 'equipment', label: 'Équipement', value: 'Fusil à verrou · Revolver · Couteau en plastacier · Gilet, pantalon et casque pare-balles · Chemises en tissu' },

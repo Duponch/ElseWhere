@@ -8,7 +8,8 @@ import { assignBackground,assignBornBackground,generateBackground } from './back
 import { giveCoreSkills372,isSkills372,skillStream372 } from './skill-generation-372.ts';
 import { FACTION_BACKSTORY_FILTERS_370,backstoryStream370,drawCoreBackground370,isBackstories370 } from './core-backstory-draw-370.ts';
 import { BACKGROUND_SKILL_IDS,backgroundSkillRefusal,backgroundWorkRefusal,violentWorkRefusal } from './colonist-backgrounds.ts';
-import { HUMAN_YEAR_TICKS,crashlandedHumanAge } from './human-age.ts';
+import { HUMAN_YEAR_TICKS,crashlandedHumanAge,initialHumanAilments } from './human-age.ts';
+import {drawStartingHumanAge446} from './starting-candidate-age-446.ts';
 import { generateStartingCandidateRelationships } from './relationship-generation.ts';
 import type { RelationshipState } from './relationship-state.ts';
 import type { PawnSkills,SkillRecord } from './skills.ts';
@@ -78,22 +79,35 @@ function requireDescriptor(descriptor:StartingCandidateDescriptor):void {
 
 /** Core StartingPawnUtility.DefaultStartingPawnRequest: in the tutorial every
  * starting or optional pawn is generated with mustBeCapableOfViolence. */
-export interface StartingCandidateRules {capableOfViolence?:boolean}
+export interface StartingCandidateRules {capableOfViolence?:boolean;scenario?:ClassicScenarioSelection436}
 /** PawnGenerator's own retry: a person who refuses violent work is not born;
  * the next generation of the same entry is tried instead (bounded). */
 function admitted(seed:number,descriptor:StartingCandidateDescriptor,rules:StartingCandidateRules):StartingCandidateDescriptor {
+  if(SCHEMA_VERSION>=446&&rules.capableOfViolence){
+    let current=descriptor;
+    // GenerateNewPawnInternal never relaxes MustBeCapableOfViolence: its
+    // 70/100-attempt escape hatches concern scenario checks and validators.
+    for(let attempt=0;attempt<120;attempt++){
+      if(violentWorkRefusal(previewStartingCandidate(seed,current,undefined,rules.scenario))===undefined)return current;
+      if(attempt<119)current=rerollStartingCandidate(current);
+    }
+    throw Error('Aucun candidat capable de violence après 120 essais.');
+  }
   let current=descriptor;
-  for(let attempt=0;rules.capableOfViolence&&attempt<100&&violentWorkRefusal(previewStartingCandidate(seed,current))!==undefined;attempt++)current=rerollStartingCandidate(current);
+  for(let attempt=0;rules.capableOfViolence&&attempt<100&&violentWorkRefusal(previewStartingCandidate(seed,current,undefined,rules.scenario))!==undefined;attempt++)current=rerollStartingCandidate(current);
   return current;
 }
 export function createStartingCandidateRoster(seed:number,rules:StartingCandidateRules={}):StartingCandidateDescriptor[] {
   requireSeed(seed);
-  const roster=Array.from({length:STARTING_CANDIDATE_COUNT},(_,i)=>admitted(seed,{serial:i+1,generation:0},rules));
+  const scenario=rules.scenario??'crashlanded',count=classicStartCount436(scenario);
+  // Core generates the selected group until covered, then adds reserves.
+  const roster=Array.from({length:count},(_,i)=>admitted(seed,{serial:i+1,generation:0},rules));
   // The first birth plus at most twenty whole-team renewals mirrors Core's
   // bounded starter-generation check. Reserves are not repeatedly regenerated.
-  for(let attempt=0;attempt<20&&startingPartyMissingWork(seed,roster.slice(0,STARTING_PARTY_COUNT)).length;attempt++){
-    for(let index=0;index<STARTING_PARTY_COUNT;index++)roster[index]=admitted(seed,rerollStartingCandidate(roster[index]!),rules);
+  for(let attempt=0;attempt<20&&startingPartyMissingWork(seed,roster,scenario).length;attempt++){
+    for(let index=0;index<count;index++)roster[index]=admitted(seed,rerollStartingCandidate(roster[index]!),rules);
   }
+  for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(admitted(seed,{serial:index+1,generation:0},rules));
   return roster;
 }
 /** A new person replaces this entry. Moving an entry does not change its
@@ -114,7 +128,8 @@ export function rerollStartingCandidateForRoster(seed:number,roster:readonly Sta
   if(index<0)throw new Error('Le candidat à renouveler est absent de la liste.');
   for(let attempt=0;attempt<21;attempt++){
     result[index]=admitted(seed,rerollStartingCandidate(result[index]!),rules);
-    if(!startingPartyMissingWork(seed,result.slice(0,STARTING_PARTY_COUNT)).length)break;
+    const scenario=rules.scenario??'crashlanded';
+    if(!startingPartyMissingWork(seed,result.slice(0,classicStartCount436(scenario)),scenario).length)break;
   }
   return result;
 }
@@ -149,7 +164,15 @@ function generateStartingCandidate(seed:number,descriptor:StartingCandidateDescr
   // Name is a separately editable label. Use the birth label for the visual
   // hash so a rename cannot create a different person on final materialization.
   if(descriptor.nameOverride!==undefined)pawn.name=descriptor.nameOverride;
-  pawn.age=crashlandedHumanAge(birthSeed,identity,pawn.age!);
+  if(version>=446){
+    pawn.age=drawStartingHumanAge446(new WorldGenerationRandom(birthSeed),scenario);
+    // The existing age-condition model remains an adaptation, but it must
+    // read this person's actual newly drawn age rather than the old age draw.
+    const ailments=initialHumanAilments(birthSeed,identity,pawn.age);
+    if(pawn.health?.ageAilments)delete pawn.health.ageAilments;
+    if(ailments.length)(pawn.health??=createMedicalRecord(0)).ageAilments=ailments;
+    else if(pawn.health)delete pawn.health;
+  }else pawn.age=crashlandedHumanAge(birthSeed,identity,pawn.age!);
   // Schema 372: Core's GenerateSkills replaces the local birth levels below
   // (their private draws are then simply not read).
   const core372=isSkills372(version);
@@ -211,6 +234,10 @@ export function previewStartingCandidate(seed:number,descriptor:StartingCandidat
  if(scenario==='lost-tribe'){
   const random=new WorldGenerationRandom(combineWorldSeed(seed,combineWorldSeed(descriptor.serial,descriptor.generation)));
   if(random.value()<.5){pawn.health??=createMedicalRecord(0);pawn.health.malnutrition=Math.round(random.float(.2,.4)*MALNUTRITION_UNIT);}
+  // ScenPart_PawnModifier also checks its chance in Notify_PawnGenerated,
+  // even when ForcedHediff's post-generation hook is empty. SetNeedLevel
+  // follows it in XML order; a chance of one itself consumes no draw.
+  if(version>=446)random.value();
   pawn.hunger=random.float(0,.1)*100;
  }
  return pawn;

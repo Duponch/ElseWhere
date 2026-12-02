@@ -1,5 +1,5 @@
 import { expect,test } from 'vitest';
-import { BACKGROUND_ADULT_MIN_TICKS,BACKGROUND_SKILL_IDS,adulthoodDefinition,backgroundSkillRefusal,backgroundWorkRefusal,childhoodDefinition,validBackground } from '../src/sim/colonist-backgrounds.ts';
+import { BACKGROUND_ADULT_MIN_TICKS,BACKGROUND_SKILL_IDS,adulthoodDefinition,backgroundSkillRefusal,backgroundWorkRefusal,childhoodDefinition,validBackground,type BackgroundSkillId } from '../src/sim/colonist-backgrounds.ts';
 import { biologicalYears,validHumanAge } from '../src/sim/human-age.ts';
 import { AGE_SKILL_MAX_FACTOR_CURVE_372,LEVEL_FINAL_ADJUSTMENT_CURVE_372,evaluateCurve372,roundToInt372 } from '../src/sim/skill-generation-372.ts';
 import { createScenarioWorld } from '../src/sim/new-game.ts';
@@ -10,10 +10,45 @@ import { createStartingCandidateRoster,materializeStartingCandidate,previewStart
   validStartingCandidateDescriptor,validStartingCandidateName,validStartingParty,type StartingCandidateDescriptor,type StartingParty } from '../src/sim/starting-candidates.ts';
 import { startingTraits } from '../src/sim/traits.ts';
 import { TRAITS,validTraits } from '../src/sim/traits.ts';
-import { SCHEMA_VERSION,type Pawn } from '../src/sim/types.ts';
+import { SCHEMA_VERSION,type Pawn,type WorkType,type World } from '../src/sim/types.ts';
 
 const personal=(pawn:Pawn)=>{const {id:_id,x:_x,z:_z,...profile}=pawn;return profile;};
 const party=(seed=333)=>startingPartyFromRoster(seed,createStartingCandidateRoster(seed));
+
+/** Creation adds state owned by the colony/map, independently of the birth
+ * advertised in the chooser. Compare every remaining field, including health,
+ * needs, skills, passions, traits and all future birth fields by default. */
+const birthProfile=(pawn:Pawn)=>{const {priorities:_priorities,mental:_mental,social:_social,colonyOptimism392:_optimism,...profile}=personal(pawn);return profile;};
+// Core WorkTypes.xml: optional types in definition order and relevant skills.
+// This oracle checks the selection boundary rather than calling the initializer.
+const optionalWork=[['doctor',['medicine']],['warden',['social']],['handle',['animals']],['cook',['cooking']],
+ ['hunt',['shooting','animals']],['build',['construction']],['grow',['plants']],['mine',['mining']],
+ ['gather',['plants']],['smith',['crafting']],['tailor',['crafting']],['art',['artistic']],['craft',['crafting']],['research',['intellectual']]] as const satisfies readonly (readonly [WorkType,readonly BackgroundSkillId[]])[];
+const alwaysWork=['firefight','patient','bedrest','basic','haul','clean'] as const;
+function assertStartedProfiles(world:World,advertised:readonly Pawn[]):void {
+ expect(world.pawns.map(birthProfile)).toEqual(advertised.map(birthProfile));
+ for(const pawn of world.pawns){
+  expect(pawn.mental).toEqual({below:[0,0,0],cooldown:0,catharsis:[],wander:{revision:1,nextMoveOrderIsWait:true}});
+  expect(pawn.colonyOptimism392).toEqual({stage:'optimism',ageCore:0});
+  expect(pawn.social).toEqual({rng:(Math.imul(world.seed^0x6a09e667,1664525)^Math.imul(pawn.id,1013904223))>>>0||1,
+   memories:world.pawns.filter(other=>other!==pawn).map(other=>({otherId:other.id,kind:'crashed-together',at:0,offset:25}))});
+  expect(Object.keys(pawn.priorities).sort()).toEqual([...alwaysWork,...optionalWork.map(([work])=>work)].sort());
+  for(const [work,priority] of Object.entries(pawn.priorities)){
+   expect([0,3]).toContain(priority);
+   if(backgroundWorkRefusal(pawn,work as WorkType))expect(priority).toBe(0);
+  }
+  for(const work of alwaysWork)expect(pawn.priorities[work]).toBe(backgroundWorkRefusal(pawn,work)?0:3);
+  const eligible=optionalWork.map(([work,skills],order)=>({work,order,
+   score:skills.reduce((sum,skill)=>sum+(backgroundSkillRefusal(pawn,skill)?0:pawn.skills[skill]!.level),0)/skills.length}))
+   .filter(({work})=>!backgroundWorkRefusal(pawn,work));
+  const enabled=eligible.filter(({work})=>pawn.priorities[work]===3),disabled=eligible.filter(({work})=>pawn.priorities[work]===0);
+  expect(enabled).toHaveLength(Math.min(6,eligible.length));
+  for(const active of enabled)for(const inactive of disabled){
+   expect(active.score).toBeGreaterThanOrEqual(inactive.score);
+   if(active.score===inactive.score)expect(active.order).toBeLessThan(inactive.order);
+  }
+ }
+}
 
 test('the ordered eight-person roster chooses its first three; moving a reserve preserves the actual person',()=>{
   const seed=333,roster=createStartingCandidateRoster(seed),before=structuredClone(roster),reserve=roster[7]!;
@@ -53,7 +88,7 @@ test('prospective profiles have all twelve skills, compatible biographies and pa
   const stories=new Set<string>(),traits=new Set<string>(),ages=new Set<number>();
   for(let index=0;index<64;index++){
     const seed=Math.imul(index+1,0x9e3779b1)>>>0,pawn=previewStartingCandidate(seed,{serial:index%8+1,generation:Math.floor(index/8)});
-    expect(validHumanAge(pawn.age,229)).toBe(true);expect(validBackground(pawn.background,SCHEMA_VERSION,pawn.age)).toBe(true);
+    expect(validHumanAge(pawn.age,SCHEMA_VERSION)).toBe(true);expect(validBackground(pawn.background,SCHEMA_VERSION,pawn.age)).toBe(true);
     expect(validSkills(pawn.skills,0,229)).toBe(true);expect(validTraits(pawn.traits,SCHEMA_VERSION)).toBe(true);
     expect(validatePawnAppearance(pawn.appearance)).toEqual([]);
     expect(Object.keys(pawn.skills).sort()).toEqual([...BACKGROUND_SKILL_IDS,'lastResetTick'].sort());
@@ -95,7 +130,7 @@ test('new-world allocation publishes the selected previews, keeps terrain/stock/
   selected.selected[0]={...selected.selected[0],nameOverride:'Dernier devient premier'};
   const preview=previewStartingParty(selected.seed,selected.selected),before=structuredClone(selected);
   const legacy=createScenarioWorld(42,32,'crashlanded'),world=createScenarioWorld(42,32,'crashlanded',undefined,selected);
-  expect(world.pawns.map(personal)).toEqual(preview.pawns.map(personal));
+  assertStartedProfiles(world,preview.pawns);
   expect(world.rng).toBe(legacy.rng);expect(world.nextId).toBe(legacy.nextId);
   expect(world.tiles).toEqual(legacy.tiles);expect(world.resources).toEqual(legacy.resources);
   expect(world.piles).toEqual(legacy.piles);expect(world.wildlife).toEqual(legacy.wildlife);
@@ -108,10 +143,10 @@ test('new-world allocation publishes the selected previews, keeps terrain/stock/
 });
 
 test('the independent candidate seed preserves people when map seed or dimensions change',()=>{
-  const selected=party(76122),shown=previewStartingParty(selected.seed,selected.selected).pawns.map(personal);
+  const selected=party(76122),shown=previewStartingParty(selected.seed,selected.selected).pawns;
   for(const [seed,size] of [[42,32],[93,32],[42,48]] as const){
     const world=createScenarioWorld(seed,size,'crashlanded',undefined,selected);
-    expect(world.pawns.map(personal)).toEqual(shown);expect(validateWorld(world)).toEqual([]);
+    assertStartedProfiles(world,shown);expect(validateWorld(world)).toEqual([]);
   }
 });
 
@@ -206,7 +241,7 @@ test('a manually selected incapacitated team reports actual work gaps without ch
   expect(startingPartyMissingWork(seed,selected.selected)).toContain('firefight');
   expect(previewStartingParty(seed,selected.selected)).toEqual(before);
   const world=createScenarioWorld(42,32,'crashlanded',undefined,selected);
-  expect(world.pawns.map(personal)).toEqual(before.pawns.map(personal));
+  assertStartedProfiles(world,before.pawns);
   expect(validateWorld(world)).toEqual([]);expect(deserializeWorld(serializeWorld(world))).toEqual(world);
 });
 
