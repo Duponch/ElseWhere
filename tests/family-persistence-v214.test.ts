@@ -44,7 +44,7 @@ test('authentic public194 save migrates by version alone, without relations, mem
   }
 });
 
-test.each(['self', 'unknown', 'structure', 'cycle', 'three-parents', 'partner-conflict', 'noncanonical'] as const)(
+test.each(['self', 'unknown', 'structure', 'cycle', 'three-parents', 'pair-conflict', 'noncanonical'] as const)(
   'whole save rejects %s graph and runtime refuses without changing the owner', fault => {
     const w = medicalCamp(6), ids = w.pawns.map(p => p.id), tick = w.tick;
     const structure = fixtureBuilding(w, 'wall', 2, 2);
@@ -54,7 +54,7 @@ test.each(['self', 'unknown', 'structure', 'cycle', 'three-parents', 'partner-co
     else if (fault === 'structure') links = [pair('parent', ids[0]!, structure.id, tick)];
     else if (fault === 'cycle') links = [pair('parent', ids[0]!, ids[1]!, tick), pair('parent', ids[1]!, ids[0]!, tick)];
     else if (fault === 'three-parents') links = [1, 2, 3].map(i => pair('parent', ids[0]!, ids[i]!, tick));
-    else if (fault === 'partner-conflict') links = [pair('lover', ids[0]!, ids[1]!, tick), pair('lover', ids[0]!, ids[2]!, tick)];
+    else if (fault === 'pair-conflict') links = [pair('lover', ids[0]!, ids[1]!, tick), pair('spouse', ids[0]!, ids[1]!, tick)];
     else links = [{ kind: 'sibling', aId: ids[1]!, bId: ids[0]!, recordedAt: tick }];
     const corrupt = structuredClone(w); corrupt.relationships = { links };
     expect(() => serializeWorld(corrupt)).toThrow();

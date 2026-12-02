@@ -14,6 +14,8 @@ import {initialFoodPolicies} from '../../src/sim/food-policy.ts';
 import {deserializeWorld,serializeWorld} from '../../src/sim/serialization.ts';
 import {medicalStatus} from '../../src/sim/injury-state.ts';
 import {SCHEMA_VERSION,type World} from '../../src/sim/types.ts';
+import {captureHumanOwners} from '../../src/sim/human-owners.ts';
+import {CONCURRENT_PARTNER_VERSION,isLivingRelationshipPerson} from '../../src/sim/relationship-state.ts';
 const FIRST_DAYS_KINDS_343=['slept-in-cold','slept-in-heat','slept-outside','slept-on-ground','soaking-wet','darkness'];
 const TRAIT_LINK_IDS_362:readonly string[]=['undergrounder','tortured-artist','wimp'];
 const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bonded-animal-died','bonded-animal-lost'];
@@ -494,6 +496,24 @@ export const asMigratedFrom352=(current:string):string=>serializeWorld(deseriali
 export const asMigratedFrom357=(current:string):string=>serializeWorld(deserializeWorld(asOldSchema(current,357)));
 /** Same as asOldSchema on a parsed save or an in-memory world (mutated). */
 export function stripFutureContent(value:unknown,version:number):void {
+  if(version<CONCURRENT_PARTNER_VERSION&&value&&typeof value==='object'&&!Array.isArray(value)){
+    const world=value as World;
+    if(world.relationships?.links.length&&Array.isArray(world.pawns)&&Array.isArray(world.structures)){
+      const {people,pawnOwners}=captureHumanOwners({...world,schemaVersion:SCHEMA_VERSION}),occupied=new Set<number>();
+      world.relationships.links=world.relationships.links.filter(link=>{
+        if(link.kind!=='lover'&&link.kind!=='fiance'&&link.kind!=='spouse')return true;
+        if(!isLivingRelationshipPerson(people.get(link.aId))||!isLivingRelationshipPerson(people.get(link.bId)))return true;
+        if(occupied.has(link.aId)||occupied.has(link.bId))return false;
+        occupied.add(link.aId);occupied.add(link.bId);return true;
+      });
+      const pair=(a:number,b:number)=>`${Math.min(a,b)}:${Math.max(a,b)}`;
+      const allowed=new Set(world.relationships.links.filter(link=>link.kind==='lover'||link.kind==='spouse').map(link=>pair(link.aId,link.bId)));
+      for(const row of pawnOwners){
+        const pawn=row.pawn,task=pawn?.coupleTask285;
+        if(pawn&&task&&!allowed.has(pair(pawn.id,task.otherId))){delete pawn.coupleTask285;pawn.path=[];pawn.state='idle';}
+      }
+    }
+  }
   if(version<344&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).simpleWorkTab344;
   // Schema 352: the campaign's letters, their stack and archive.
   if(version<352&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).letters352;

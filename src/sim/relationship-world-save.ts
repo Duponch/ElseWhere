@@ -28,7 +28,7 @@ export function validateRelationshipWorldForSnapshot(world:World,version:number,
   try {
     const people = readOwners().people;
     const knownHumanIds=owners.some(o=>(hasCoupleFields285(o.pawn)||hasPartyMemoryField292(o.pawn)))?new Set(people.keys()):undefined,
-      map=owners.some(o=>o.local&&'coupleTask285'in o.pawn)?captureCoupleMapContext285(world):undefined;
+      map=owners.some(o=>o.local&&'coupleTask285'in o.pawn)?captureCoupleMapContext285(world,version):undefined;
     validateRelationships(world.relationships, { tick: world.tick, nextId: world.nextId, people }, version, errors);
     for (const offer of offers) {
       if (!validAnnouncedRelationship(offer, world, version, people)) errors.push('Invalid offered human relationship.');

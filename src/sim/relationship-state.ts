@@ -1,5 +1,6 @@
 // Pure relationship graph: no imports from World, social, health or presentation.
 export const RELATIONSHIP_VERSION = 195;
+export const CONCURRENT_PARTNER_VERSION = 432;
 export const MAX_RELATIONSHIP_LINKS = 32768; // Local safety cap, not a Core population rule.
 export const RELATIONSHIP_KINDS = ['parent', 'sibling', 'lover', 'fiance', 'spouse', 'ex-lover', 'ex-spouse'] as const;
 export type RelationshipKind = typeof RELATIONSHIP_KINDS[number];
@@ -178,7 +179,9 @@ export function closestFamilyRelation(index: RelationshipIndex, observerId: numb
 export function isLivingRelationshipPerson(person?: RelationshipPerson): boolean {
   return person?.status === 'present' || person?.status === 'away';
 }
-/** A removed/dead historical partner is retained in the graph but does not forbid a new living couple. */
+/** An existence query for generation/admission, not an exclusive partner.
+ * Core can retain multiple direct love partners. Removed/dead historical
+ * partners stay in the graph but do not count as living in this query. */
 export function livingPartnerId(index: RelationshipIndex, people: RelationshipPeople, personId: number): number | undefined {
   if (!isLivingRelationshipPerson(people.get(personId))) return undefined;
   for (const link of index.links) {

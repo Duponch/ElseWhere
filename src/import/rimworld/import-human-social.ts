@@ -52,8 +52,8 @@ function importRelationships(ctx:ImportContext,humans:readonly Human[],humanIds:
   const at=num(row,'startTicks')??0;
   candidates.push({link:{kind,aId,bId,recordedAt:Math.max(0,Math.min(w.tick,Math.floor(at/10)))},def,at});
  }
- // Retain kinship first, then the most recent actual active partner when
- // Core has multiple living partners (the current EW graph allows one).
+ // Retain kinship first, then actual active relationships. Core can retain
+ // several living partners; each direct pair is admitted independently.
  const weight=(l:RelationshipLink)=>l.kind==='parent'||l.kind==='sibling'?0:l.kind==='lover'||l.kind==='fiance'||l.kind==='spouse'?1:2;
  candidates.sort((a,b)=>weight(a.link)-weight(b.link)||b.at-a.at||relationshipLinkCompare(a.link,b.link));
  // Base generation can create links between the placeholder starters. Those
@@ -65,10 +65,7 @@ function importRelationships(ctx:ImportContext,humans:readonly Human[],humanIds:
   if(validateRelationships({links:next},{tick:w.tick,nextId:w.nextId,people},w.schemaVersion,errs)){
    links.push(link);notes.def('social',`Relation : ${def}`,at===link.recordedAt*10?'exact':'adapted',link.kind,at===link.recordedAt*10?undefined:'Horodatage arrondi au tick local.');
   }else {
-   const partners=errs.includes('Human has contradictory living partners.');
-   notes.def('social',`Relation : ${def}`,'dropped',link.kind,partners
-    ?'Core conserve les relations directes sérialisées. Elsewhere représente un seul partenaire vivant par personne.'
-    :`Graphe actuel incompatible : ${errs[0]??'invariant'}`,1,partners?'model':undefined);
+   notes.def('social',`Relation : ${def}`,'dropped',link.kind,`Graphe actuel incompatible : ${errs[0]??'invariant'}`);
   }
  }
  if(links.length)w.relationships={links:links.sort(relationshipLinkCompare)};

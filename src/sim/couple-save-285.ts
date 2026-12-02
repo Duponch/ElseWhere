@@ -1,5 +1,6 @@
 import {isDoubleBedKind} from './bed-kinds.ts';
 import {SCHEMA_VERSION} from './types.ts';
+import {CONCURRENT_PARTNER_VERSION} from './relationship-state.ts';
 import {validPartyMemoryField292} from './party-memories-292.ts';
 import {isSchema285OrLater} from './schema-compatibility-257.ts';
 import {bedSlotCell} from './bed-slots.ts';
@@ -65,10 +66,10 @@ export interface CoupleMapContext285 {
 }
 /** One local index per actual map; never captures a campaign or repairs data.
  * Global bed-owner/exclusivity guards remain the enclosing reader's authority. */
-export function captureCoupleMapContext285(map:Pick<World,'pawns'|'structures'|'relationships'>):CoupleMapContext285 {
+export function captureCoupleMapContext285(map:Pick<World,'pawns'|'structures'|'relationships'>,version:number=SCHEMA_VERSION):CoupleMapContext285 {
  const pawns=new Map(map.pawns.map(p=>[p.id,p])),structures=new Map(map.structures.map(s=>[s.id,s]));
  const partners=new Map<number,Set<number>>();
- for(const link of map.relationships?.links??[])if(link.kind==='lover'||link.kind==='spouse'){
+ for(const link of map.relationships?.links??[])if(link.kind==='lover'||version>=CONCURRENT_PARTNER_VERSION&&link.kind==='fiance'||link.kind==='spouse'){
   for(const [a,b] of [[link.aId,link.bId],[link.bId,link.aId]] as const){const ids=partners.get(a)??new Set<number>();ids.add(b);partners.set(a,ids);}
  }
  return {pawns,structures,partners,valid:pawns.size===map.pawns.length&&structures.size===map.structures.length};

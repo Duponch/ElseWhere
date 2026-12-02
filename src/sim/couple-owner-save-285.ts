@@ -80,7 +80,7 @@ export function validCoupleProjection285(w:World,readOwners?:()=>HumanOwnershipC
   for(const loss of metadata?.groupLosses??[])add(loss.pawn,loss.tick);
   if(!valid)return false;if(!rows.length)return true;
   const owners=readOwners?.()??captureHumanOwners(w),knownHumanIds=new Set(owners.people.keys());
-  const map=rows.some(r=>r.local&&'coupleTask285'in r.pawn)?captureCoupleMapContext285(w):undefined;
+  const map=rows.some(r=>r.local&&'coupleTask285'in r.pawn)?captureCoupleMapContext285(w,w.schemaVersion):undefined;
   return rows.every(r=>validCouplePawnContext285(r.pawn,{version:w.schemaVersion,tick:r.tick,civilTick:r.civilTick,nextId:w.nextId,knownHumanIds,...r.local&&map?{map}:{}}));
  }catch{return false;}
 }

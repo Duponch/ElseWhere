@@ -70,7 +70,7 @@ export function hospitalPatientThought350(w:World,p:Pawn):MoodThought|undefined 
 }
 
 /* OpinionOfMyLover (Thoughts_Situation_Social, Thought_OpinionOfMyLover):
- * the most liked living lover or spouse, a colonist; mood 0.1 × opinion, at
+ * the most liked living lover, fiancé or spouse, a colonist; mood 0.1 × opinion, at
  * least 1 in magnitude, none at opinion 0. Adaptation: the partner must be on
  * the same map (an away partner is not read). */
 export function opinionOfLoverThought350(w:World,p:Pawn):MoodThought|undefined {
@@ -78,7 +78,7 @@ export function opinionOfLoverThought350(w:World,p:Pawn):MoodThought|undefined {
  const links=w.relationships?.links;if(!links?.length)return;
  let best:{other:Pawn;spouse:boolean;opinion:number}|undefined;
  for(const l of links){
-  if(l.kind!=='lover'&&l.kind!=='spouse'||l.aId!==p.id&&l.bId!==p.id)continue;
+  if(l.kind!=='lover'&&l.kind!=='fiance'&&l.kind!=='spouse'||l.aId!==p.id&&l.bId!==p.id)continue;
   const otherId=l.aId===p.id?l.bId:l.aId,other=w.pawns.find(q=>q.id===otherId);
   if(!other||other.state==='dead'||other.health?.death)continue;
   const opinion=opinionOf(p,other.id,w.tick,w);
