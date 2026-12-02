@@ -370,6 +370,7 @@ import {applyPawnIdentityCommand378,processBanishedPawn378,finalizeBanishedDepar
 import {applyConstructionForbid379,stopForbiddenConstructionExecutions379} from './construction-forbid-379.ts';
 import {reconcileConstructionBatches379} from './construction-batch-379.ts';
 import {reconcileHaulOpportunities379} from './haul-opportunity-379.ts';
+import {reconcileBillCargoPermissions449} from './bill-cargo-pickup-449.ts';
 import { gatherResource, clearingDuration, clearingKind,plantWorkGrowthFactor256 } from './gathering.ts';
 import { wallBlueprintForDoor, planBlueprintDoorReplacement, retireWallBlueprint } from './construction-replacement.ts';
 import { wallDoorTarget296, wallDoorRemoval296, canAttachWallDoor296, attachWallDoor296, promoteWallDoorManual296 } from './wall-door-runtime-296.ts';
@@ -874,11 +875,11 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(isSchema287OrLater(Number(world.schemaVersion))&&command?.type==='animal-area-assign')return applyAnimalAreaAssignmentCommand287(world,command);
   if(isSchema287OrLater(Number(world.schemaVersion))&&(command?.type==='allowed-area-create'||command?.type==='allowed-area-settings'||command?.type==='allowed-area-paint'||command?.type==='allowed-area-delete'||command?.type==='assign-allowed-area')){const result=applyAnimalAwareAreaCommand287(world,command);if(result.ok){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);}return result;}
   if(command&&typeof command==='object'&&hiddenExplorationCommandTarget256(world,command))return refusal('missing-target','Cette cible n’est pas connue sur la carte actuelle.');
-  if(command.type==='material-forbid'){const result=applyMaterialPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);reconcileOrders(world);wakePlanners(world);}return result;}
-  if(command.type==='area'&&(command.action==='allow'||command.action==='forbid')){const result=applyAreaMaterialPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);reconcileOrders(world);wakePlanners(world);}return result;}
+  if(command.type==='material-forbid'){const result=applyMaterialPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);if(command.forbidden&&world.schemaVersion>=449)reconcileBillCargoPermissions449(world);reconcileOrders(world);wakePlanners(world);}return result;}
+  if(command.type==='area'&&(command.action==='allow'||command.action==='forbid')){const result=applyAreaMaterialPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);if(command.action==='forbid'&&world.schemaVersion>=449)reconcileBillCargoPermissions449(world);reconcileOrders(world);wakePlanners(world);}return result;}
   if(command.type==='area'&&isPaintTool438(command.action))return applyPaintArea438(world,command);
   if(command.type==='area'&&command.action==='strip')return command.cells===undefined?applyStripArea351(world,command):refusal('invalid-command','Cet ordre exige un rectangle plein.');
-  if(command.type==='egg-forbid'){const result=applyEggPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileHaulOpportunities379(world);reconcileOrders(world);wakePlanners(world);}return result;}
+  if(command.type==='egg-forbid'){const result=applyEggPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileHaulOpportunities379(world);if(command.forbidden&&world.schemaVersion>=449)reconcileBillCargoPermissions449(world);reconcileOrders(world);wakePlanners(world);}return result;}
   if(command.type==='map-view'||command.type==='map-settle'||command.type==='map-abandon'||command.type==='group-select'||command.type==='group-enter')return refusal('invalid-command','Une commande de campagne valide est requise.');
   // Filter editing changes campaign metadata only. Ordinary due checks own
   // future clothing actions; no task/thermal reconciliation is triggered here.

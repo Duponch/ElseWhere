@@ -272,11 +272,22 @@ it('retains the preceding carried ingredient when the bill already targets an op
  const encoded=serializeWorld(w),restored=deserializeWorld(encoded);
  expect(serializeWorld(restored)).toBe(encoded);
  expect(()=>deserializeWorld(asOldSchema(encoded,448))).toThrow(/bill pickup with cargo/);
- const packet=new SnapshotEncoder().encode(w,0,1,true);
+ const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
+ const packet=encoder.encode(w,0,1,true);
  if(packet.kind!=='checkpoint')throw Error('Missing actual bill checkpoint');
- expect(new SnapshotDecoder().adopt(structuredClone(packet)).status).toBe('applied');
+ expect(decoder.adopt(structuredClone(packet)).status).toBe('applied');
  const invalid=structuredClone(packet);invalid.world.pawns[0]!.cooking!.pickupWithCargo449=held.id;
  expect(new SnapshotDecoder().adopt(invalid).status).toBe('resync');
+ const cancelled=deserializeWorld(encoded),carrier=cancelled.pawns[0]!;
+ expect(applyCommand(cancelled,{type:'material-forbid',pileId:source.id,forbidden:true}).ok).toBe(true);
+ expect(carrier.cooking).toBeNull();expect(carrier.motion).toEqual(p.motion);
+ expect(cancelled.piles.find(pile=>pile.id===source.id)).toMatchObject({quantity:6,forbidden:true});
+ expect(cancelled.piles.find(pile=>pile.id===held.id)).toMatchObject({quantity:4,owner:{type:'pawn',pawnId:p.id}});
+ expect(deserializeWorld(serializeWorld(cancelled))).toEqual(cancelled);
+ stepWorld(w);stepWorld(restored);
+ const delta=encoder.encode(w,0,1);expect(delta.kind).toBe('delta');
+ const adopted=decoder.adopt(structuredClone(delta));
+ expect(adopted).toMatchObject({status:'applied',world:{pawns:[{cooking:{pickupWithCargo449:source.id}}]}});
  for(let i=0;i<75&&p.cooking?.pickupWithCargo449!==undefined;i++){stepWorld(w);stepWorld(restored);}
  expect(p.cooking?.ingredients).toMatchObject([{pileId:held.id,quantity:10,stage:'held'}]);
  expect(held).toMatchObject({quantity:10,owner:{type:'pawn',pawnId:p.id}});

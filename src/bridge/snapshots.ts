@@ -1481,7 +1481,7 @@ export class SnapshotDecoder {
     if(!validBlindSmoke402(message.world,message.world.schemaVersion))return resync('Grille de fumée invalide.');
     if(Object.hasOwn(message.world,'bombWaves')&&(!Array.isArray(message.world.bombWaves)||message.world.bombWaves.some(w=>!validBombWaveShape(w,message.world.schemaVersion,isCorePhysicalSchema297(Number(message.world.schemaVersion))?effectiveCore297(message.world):undefined))))return resync('Forme de vague Bomb invalide.');
     let hasDraftedTend=false;const forcedConsumers:Pawn[]=[];
-    let billCargoPickups:Pawn[]|undefined;
+    let billCargoPickups:Pawn[]|undefined,readBillPile:((id:number)=>MaterialPile|undefined)|undefined;
     for(const pawn of message.world.pawns){
       if(!validCouplePawnShape285(pawn,message.world.schemaVersion,message.world.tick))return resync('Activité, horloge ou souvenir de couple invalide ou futur.');
       if(!validCryptosleepTaskField271(pawn,message.world.schemaVersion,message.world.tick,message.world.nextId)||Object.hasOwn(pawn,'cryptosleepHeldAt271')||!validShipCasketTaskField277(pawn,message.world.schemaVersion,message.world.tick,message.world.nextId)||Object.hasOwn(pawn,'shipCryptosleepHeldAt277'))return resync('Tâche ou propriétaire local de cryptosommeil invalide.');
@@ -1500,8 +1500,9 @@ export class SnapshotDecoder {
         if(!validForcedConsumePawnShape(pawn,message.world.schemaVersion,message.world))return resync('Forme de consommation forcée invalide ou future.');
         forcedConsumers.push(pawn);
       }
-      if(pawn.cooking&&typeof pawn.cooking==='object'&&'pickupWithCargo449' in pawn.cooking){
-        if(!validBillCargoPickupHeader449(pawn.cooking,message.world.schemaVersion,message.world.nextId))return resync('Prélèvement de facture avec cargaison invalide ou futur.');
+      const cooking=pawn.cooking;
+      if(cooking&&typeof cooking==='object'&&'pickupWithCargo449' in cooking){
+        if(!validBillCargoPickupHeader449(cooking,message.world.schemaVersion,message.world.nextId))return resync('Prélèvement de facture avec cargaison invalide ou futur.');
         (billCargoPickups??=[]).push(pawn);
       }
       if(!validChemicalDesire392(pawn as unknown as Record<string,unknown>,message.world.schemaVersion)||!validColonyOptimism392(pawn as unknown as Record<string,unknown>,message.world.schemaVersion))return resync('Invalid or future Core need or memory.');
@@ -1560,7 +1561,21 @@ export class SnapshotDecoder {
       if(message.world.tiles.some(t=>!validMineableTile256(t,message.world.schemaVersion,message.world.site?.revision===3,message.world.nextId)))return resync('Invalid full Mineable owner.');
       if(validateExploration256(message.world,message.world.schemaVersion).length)return resync('Invalid full exploration cells.');
       if (message.world.tiles.length !== message.world.width * message.world.height) return resync('Dimensions du checkpoint invalides.');
-      if(!Array.isArray(message.world.piles)||message.world.piles.some(pile=>!validPile(pile,message.world)))return resync('Pile de checkpoint invalide.');
+      if(!Array.isArray(message.world.piles))return resync('Pile de checkpoint invalide.');
+      if(billCargoPickups){
+        const wanted=new Set<number>(),found=new Map<number,MaterialPile>();
+        for(const pawn of billCargoPickups){
+          const task=pawn.cooking!;wanted.add(task.pickupWithCargo449!);
+          const held=Array.isArray(task.ingredients)?task.ingredients.find(i=>i?.stage==='held'):undefined;
+          if(held)wanted.add(held.pileId);
+        }
+        if(message.world.piles.some(pile=>{
+          if(!validPile(pile,message.world))return true;
+          if(wanted.has(pile.id)&&!found.has(pile.id))found.set(pile.id,pile);
+          return false;
+        }))return resync('Pile de checkpoint invalide.');
+        readBillPile=id=>found.get(id);
+      }else if(message.world.piles.some(pile=>!validPile(pile,message.world)))return resync('Pile de checkpoint invalide.');
       next = message.world.worldPawns?.nativeOrder?{...message.world}:message.world;
     } else {
       const previous = this.current;
@@ -1724,7 +1739,9 @@ export class SnapshotDecoder {
           for(const [id,pile] of patches)piles[this.pileSlots.get(id)!]=pile;
         }
         reindexPiles=!sparse;
+        if(billCargoPickups&&byId)readBillPile=id=>byId.get(id);
       }
+      if(billCargoPickups&&!readBillPile)readBillPile=id=>piles[this.pileSlots.get(id)??-1];
       // Keep the checkpoint's property order for exact JSON/save comparisons.
       next = { ...previous, ...message.world, tiles, resources, piles };
       // DynamicWorld is a complete replacement, not a partial field patch.
@@ -1772,7 +1789,7 @@ export class SnapshotDecoder {
     if(forcedConsumers.length?!validForcedConsumeTransport(next,forcedConsumers):!validForcedConsumeOwners(next))return resync('Consommation forcée, propriétaire, source, contact ou réservation incohérents.');
     if(billCargoPickups?.some(pawn=>{
       const task=pawn.cooking!,held=Array.isArray(task.ingredients)?task.ingredients.filter(i=>i?.stage==='held'):[];
-      return held.length!==1||!billCargoPickup449(next,pawn,task,held[0],task.pickupWithCargo449!);
+      return held.length!==1||!billCargoPickup449(next,pawn,task,held[0],task.pickupWithCargo449!,readBillPile);
     }))return resync('Source ou possession de prélèvement de facture incohérente.');
     if(!this.validateHumanSleepingSpotTransport(next,geometryReuse))return resync('Couchage au sol humain, propriétaire, rôle ou réservation physique invalide ou futur.');
     if(this.current&&message.epoch===this.epoch&&!validStartingArrivalTransition(this.current,next))
