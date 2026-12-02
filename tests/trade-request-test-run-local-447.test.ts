@@ -13,6 +13,8 @@ import {stackLetters352,validLetters352} from '../src/sim/letters-352.ts';
 import {naturalQuestHit446} from '../src/sim/natural-quests-446.ts';
 import {advanceWorldSites263} from '../src/sim/world-sites-runtime-263.ts';
 import {newQuestCalendar263} from '../src/sim/world-quest-calendar-263.ts';
+import {preparePeaceTalksBirth293,testPeaceTalks447} from '../src/sim/peace-talks-producer-293.ts';
+import {questGenerationRandom447} from '../src/sim/quest-generation-random-447.ts';
 
 /** Local economy and actual geography on the existing bounded 92-tile
  * component. These tests do not admit a full geographic campaign. */
@@ -54,7 +56,7 @@ test('the natural quest letter opens the actual request produced in the shared s
   root.piles.push({id:root.nextId++,item:'silver',kind:'silver',quantity,owner:{type:'ground',x:cell%root.width,z:Math.floor(cell/root.width)}});left-=quantity;
  }
  delete root.economy;adoptColonyEconomy(root);
- const seed=318778,hit=naturalQuestHit446(seed,3,1)!;
+ const seed=318785,hit=naturalQuestHit446(seed,3,1)!;
  root.tick=hit/10;
  expect(root.pawns.length+root.economy!.wealth.knownStorytellerWealth*.0001).toBeGreaterThan(8);
  expect(testTradeRequest447(root,new VerseRand(seed))).toBe(true);
@@ -70,4 +72,31 @@ test('the natural quest letter opens the actual request produced in the shared s
  const created=root.tradeRequests284!.entries[0]!;
  expect(stackLetters352(root.letters352).at(-1)?.offer).toEqual({kind:'trade-request',id:created.id});
  expect(validLetters352(root as unknown as Record<string,unknown>,root.schemaVersion)).toBe(true);
+});
+
+test('peace talks TestRun spends the map, faction and site draws before Run spends its own duration',()=>{
+ const {baseWorld:root}=createWorldUiModels();
+ initialWorldRegistry(root);root.worldSites263={revision:1,nextId:1,entries:[]};
+ const random=new VerseRand(4115),draws=questGenerationRandom447(random),initial=JSON.stringify(root);
+ expect(testPeaceTalks447(root,draws)).toBe(false);
+ expect(random.state.iterations).toBe(1);expect(JSON.stringify(root)).toBe(initial);
+
+ const factions=root.worldFactions!,faction=factions.factions.find(row=>row.def==='OutlanderCivil')!;
+ const a=Math.min(faction.id,factions.playerFactionId),b=Math.max(faction.id,factions.playerFactionId);
+ const relation=factions.relations.find(row=>row.aId===a&&row.bId===b)!;
+ relation.goodwill=-80;relation.kind='hostile';
+ const before=JSON.stringify(root);
+ expect(testPeaceTalks447(root,draws)).toBe(true);
+ expect(random.state.iterations).toBe(4);expect(JSON.stringify(root)).toBe(before);
+
+ const prepared=preparePeaceTalksBirth293(root,draws);
+ if(!prepared.ok)throw Error(prepared.reason);
+ const oracle=new VerseRand(4115);
+ for(let i=0;i<7;i++)oracle.range(0,1);
+ const days=oracle.rangeInclusive(12,28);
+ expect(random.state).toEqual(oracle.state);
+ expect(prepared.site).toMatchObject({factionId:faction.id,expiresAtCore:days*60000});
+ expect(JSON.stringify(root)).toBe(before);
+ prepared.commit();expect(root.worldSites263!.entries).toEqual([prepared.site]);
+ expect(root.worldSites263!.nextId).toBe(2);
 });

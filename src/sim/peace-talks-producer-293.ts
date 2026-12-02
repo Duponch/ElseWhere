@@ -7,6 +7,8 @@ import {worldNaturalGoodwill274} from './world-diplomacy-274.ts';
 import {registeredMap} from './world-map-context.ts';
 import {currentPrisoner259} from './world-affiliation-259.ts';
 import {caravanMapAllowed261} from './caravan-incidents-261.ts';
+import {isColonist} from './affiliation.ts';
+import type {QuestGenerationRandom447} from './quest-generation-random-447.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {PeaceTalksSite293} from './peace-talks-state-293.ts';
 
@@ -27,12 +29,13 @@ function candidateTiles(root:CampaignState,homeTile:number):number[] {
  }
  return candidates;
 }
-/** One prospective birth, shared by the actual calendar and declared incident
- * stimulus. Preparation consumes no source RNG, ID, tag or opportunity. */
-export function preparePeaceTalksBirth293(root:CampaignState,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447):{ok:false;reason:string}|{ok:true;site:PeaceTalksSite293;current():boolean;commit():void} {
- const registry=root.worldSites263,maps=root.worldMaps,factions=root.worldFactions,planet=root.planet,groups=root.worldGroups,tick=root.tick,rng=root.rng,nextId=root.nextId;
- const home=maps?.sites.find(s=>s.kind==='settlement'&&s.tile!==null);
- if((Number(root.schemaVersion)!==293&&(Number(root.schemaVersion)!==294&&(Number(root.schemaVersion)!==295&&(Number(root.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(root.schemaVersion))))))||!registry||!maps||!factions||!home||home.tile===null||!registeredMap(root,home.id)||planet?.revision!==3||registry.entries.length>=4096||!Number.isSafeInteger(registry.nextId+1))return no('Les pourparlers exigent un foyer et les registres géographiques actuels.');
+function selectPeaceTalks293(root:CampaignState,legacyRandom:{rng:number},questRandom?:QuestGenerationRandom447){
+ const registry=root.worldSites263,maps=root.worldMaps,factions=root.worldFactions,groups=root.worldGroups;
+ if(!registry||!maps||!factions||root.planet?.revision!==3||registry.entries.length>=4096||!Number.isSafeInteger(registry.nextId+1))return no('Les pourparlers exigent les registres géographiques actuels.');
+ const homes=maps.sites.filter(site=>site.kind==='settlement'&&site.tile!==null);
+ const eligibleHomes=questRandom?homes.filter(site=>registeredMap(root,site.id)?.pawns.some(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&p.state!=='dead'&&!p.health?.death)):homes;
+ const home=questRandom&&eligibleHomes.length?eligibleHomes[questRandom.integer(0,eligibleHomes.length)]:eligibleHomes[0];
+ if(!home||home.tile===null||!registeredMap(root,home.id))return no('Les pourparlers exigent un foyer habité.');
  const candidates=factions.factions.filter(faction=>{
   const def=WORLD_FACTION_DEFINITIONS_256[faction.def],leader=factions.leaders.find(l=>l.factionId===faction.id&&l.pawn.id===faction.leaderOwnerId),relation=factions.relations.find(r=>r.aId===Math.min(faction.id,factions.playerFactionId)&&r.bId===Math.max(faction.id,factions.playerFactionId));
   if(faction.id===factions.playerFactionId||def.player||def.hidden||faction.hidden||!def.humanlike||def.permanentEnemy||faction.lifecycle259?.defeated||faction.lifecycle259?.temporary||worldNaturalGoodwill274(faction)===undefined||relation?.kind!=='hostile'||!leader||leader.pawn.state==='dead'||leader.pawn.health?.death||currentPrisoner259(leader.pawn))return false;
@@ -41,9 +44,30 @@ export function preparePeaceTalksBirth293(root:CampaignState,questRandom?:import
   return !registry.entries.some(s=>s.kind==='peace-talks'&&(s.questTag===tag||!s.closed&&s.factionId===faction.id));
  });
  if(!candidates.length)return no('Aucune faction hostile admissible sans pourparlers conservés.');
+ const chosenFaction=questRandom?candidates[questRandom.integer(0,candidates.length)]:undefined;
  const tiles=candidateTiles(root,home.tile);if(!tiles.length)return no('Aucun lieu accessible libre à distance5..13 du foyer.');
- const random={rng},draw=()=>questRandom?questRandom.draw():healthRandom(random),faction=candidates[Math.floor(draw()*candidates.length)]!,tile=tiles[Math.floor(draw()*tiles.length)]!;
- const durationDays=questRandom?questRandom.integerInclusive(12,28):12+Math.floor(17*draw());
+ const faction=chosenFaction??candidates[Math.floor(healthRandom(legacyRandom)*candidates.length)]!;
+ // The existing navigation supplies the candidate tiles. Core FastTileFinder
+ // collects its own list in parallel; the draw here keeps Core's integer channel.
+ const tile=tiles[questRandom?questRandom.integer(0,tiles.length):Math.floor(healthRandom(legacyRandom)*tiles.length)]!;
+ return {ok:true as const,registry,maps,factions,groups,faction,tile};
+}
+
+/** TestRun selects from the same real owners, without allocating a site or
+ * drawing the duration, even when the storyteller subsequently gives it zero weight. */
+export function testPeaceTalks447(root:CampaignState,random:QuestGenerationRandom447):boolean {
+ return root.schemaVersion>=447&&selectPeaceTalks293(root,{rng:root.rng},random).ok;
+}
+
+/** One prospective birth, shared by the actual calendar and declared incident
+ * stimulus. Preparation consumes no source RNG, ID, tag or opportunity. */
+export function preparePeaceTalksBirth293(root:CampaignState,questRandom?:QuestGenerationRandom447):{ok:false;reason:string}|{ok:true;site:PeaceTalksSite293;current():boolean;commit():void} {
+ const version=Number(root.schemaVersion),planet=root.planet,tick=root.tick,rng=root.rng,nextId=root.nextId;
+ if(version!==293&&version!==294&&version!==295&&version!==296&&!isCorePhysicalSchema297(version))return no('Pourparlers indisponibles pour ce schéma.');
+ const random={rng},selection=selectPeaceTalks293(root,random,questRandom);
+ if(!selection.ok)return selection;
+ const {registry,maps,factions,groups,faction,tile}=selection;
+ const durationDays=questRandom?questRandom.integerInclusive(12,28):12+Math.floor(17*healthRandom(random));
  const expiresAtCore=tick*10+durationDays*60000;
  if(!Number.isSafeInteger(expiresAtCore))return no('Le délai des pourparlers dépasse l’horloge sûre.');
  const site:PeaceTalksSite293={kind:'peace-talks',id:registry.nextId,tile,factionId:faction.id,createdAtCore:tick*10,expiresAtCore,mapId:null,questTag:'PeaceTalks_'+faction.name};

@@ -10,7 +10,7 @@ import {isColonist} from './affiliation.ts';
 import {computeThreatPoints,summaryHealthPercent} from './threat-points.ts';
 import {storytellerIncidents347,threatModifiers382} from './game-profile.ts';
 import {newQuestCalendar263,advanceQuestPopulation263,advanceWorldQuestCalendar263,notifyItemStashBorn263,notifyTradeRequestBorn284,notifyPeaceTalksBorn293} from './world-quest-calendar-263.ts';
-import {preparePeaceTalksBirth293} from './peace-talks-producer-293.ts';
+import {preparePeaceTalksBirth293,testPeaceTalks447} from './peace-talks-producer-293.ts';
 import {prepareTradeRequestBirth284} from './trade-request-producer-284.ts';
 import {logTradeRequest284} from './trade-request-runtime-284.ts';
 import {prepareBanditCamp411} from './bandit-camp-411.ts';
@@ -53,7 +53,7 @@ export function advanceWorldSites263(root:CampaignState):void {
   const canRun=(key:NaturalQuest446):boolean=>{
    if(key==='pursued-joiner')return canRunPursuedJoiner446(home);
    if(key==='trade-request')return root.schemaVersion>=447?testTradeRequest447(root,random):prepareTradeRequestBirth284(root).ok;
-   if(key==='peace-talks')return preparePeaceTalksBirth293(root).ok;
+   if(key==='peace-talks')return root.schemaVersion>=447?testPeaceTalks447(root,questGenerationRandom447(random)):preparePeaceTalksBirth293(root).ok;
    if(key==='bandit-camp')return !!prepareBanditCamp411(root,points,(tile,draw)=>siteTile263(root,tile,draw));
    if(key==='item-stash')return prepareItemStashBirth263(root,points).ok;
    if(root.schemaVersion>=447&&(key==='prisoner-joiner'||key==='downed-refugee'))return rescueSiteCandidates447(root,key);
