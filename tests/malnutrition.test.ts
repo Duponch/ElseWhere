@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { expect,test } from 'vitest';
 import { MALNUTRITION_UNIT,malnutritionModifiers,malnutritionRate,malnutritionStage } from '../src/sim/malnutrition';
 import { advanceMedical } from '../src/sim/injury-evolution';
@@ -8,6 +6,7 @@ import { validateMedicalRecord } from '../src/sim/injury-validation';
 import { injurePawn,reconcilePawnHealth,updatePawnHealth } from '../src/sim/health';
 import { advanceHeatExposure } from '../src/sim/heat-exposure';
 import { advanceAnimalHealth } from '../src/sim/wildlife-health';
+import { advanceAnimalAges256 } from '../src/sim/animal-clinical-age-v256';
 import { animalCombatCamp } from './scenarios/animal-combat';
 import { applyCommand,stepWorld } from '../src/sim/engine';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization';
@@ -15,8 +14,9 @@ import { addMaterial,refreshStock } from '../src/sim/materials';
 import { moodThoughts } from '../src/sim/mood';
 import { medicalCamp } from './scenarios/health';
 import { fixtureBuilding } from './scenarios/deconstruction';
-import { SCHEMA_VERSION,type World } from '../src/sim/types';
-import { withMigratedBasic } from './scenarios/legacy-skills';
+import type { World } from '../src/sim/types';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492';
 
 const random=()=>{throw new Error('Malnutrition must not draw mutable randomness');};
 function valid(w:World){expect(validateWorld(w)).toEqual([]);}
@@ -49,7 +49,7 @@ test('empty food causes a real condition; policy and ingestion govern recovery w
 test('first injury or thermal exposure cannot consume or duplicate the due hunger pulse',()=>{
   for(const exposure of ['heat','injury'] as const){
     const w=medicalCamp(),p=w.pawns[0]!;p.hunger=0;delete p.health;
-    while(w.tick%30!==p.id%30)w.tick++;
+    setDeclaredSubsystemTick297(w,w.tick+(p.id%30-w.tick%30+30)%30);
     if(exposure==='heat')advanceHeatExposure(w,p,()=>100);else injurePawn(w,p,'torso','bruise',1000);
     expect(w.pawns[0]!.health?.malnutrition).toBe(malnutritionRate(p.id));
     updatePawnHealth(w,p);expect(w.pawns[0]!.health?.malnutrition).toBe(malnutritionRate(p.id));
@@ -59,11 +59,14 @@ test('first injury or thermal exposure cannot consume or duplicate the due hunge
 
 test('a hungry hare shares the phased condition and recovers without a human body',()=>{
   const w=animalCombatCamp(),a=w.wildlife!.animals[0]!;a.food=0;
-  while(w.tick%15!==a.id%15)w.tick++;
+  setDeclaredSubsystemTick297(w,w.tick+(a.id%15-w.tick%15+15)%15);
   advanceAnimalHealth(w,a);expect(a.health?.body).toBe('hare');expect(a.health?.malnutrition).toBe(malnutritionRate(a.id));
   advanceAnimalHealth(w,a);expect(a.health?.malnutrition).toBe(malnutritionRate(a.id));
   const restored=deserializeWorld(serializeWorld(w));a.food=.2;restored.wildlife!.animals[0]!.food=.2;
-  w.tick+=15;restored.tick+=15;advanceAnimalHealth(w,a);advanceAnimalHealth(restored,restored.wildlife!.animals[0]!);
+  for(const world of [w,restored])for(let n=0;n<15;n++){
+    setDeclaredSubsystemTick297(world,world.tick+1);advanceAnimalAges256(world);
+  }
+  advanceAnimalHealth(w,a);advanceAnimalHealth(restored,restored.wildlife!.animals[0]!);
   expect(restored).toEqual(w);expect(a.health?.malnutrition).toBeUndefined();valid(w);
 });
 
@@ -79,9 +82,11 @@ test('severe hunger uses physical bedside feeding, frees incapacity and conserve
 });
 
 test('genuine V83 save migrates neutrally; new disease and invalid severity cannot hide in old schemas',()=>{
-  const old=JSON.parse(gunzipSync(readFileSync('tests/fixtures/scenario-v83.json.gz')).toString()),migrated=deserializeWorld(JSON.stringify(old));
+  const original=readHistoricalSave(new URL('./fixtures/legacy-save-schema83.json.gz',import.meta.url));
+  const old=JSON.parse(original),migrated=deserializeWorld(original);
   expect(old.schemaVersion).toBe(83);expect(old.pawns.every((p:any)=>p.priorities.basic===undefined)).toBe(true);
-  expect(migrated).toEqual(withMigratedBasic({...old,schemaVersion:SCHEMA_VERSION}));valid(migrated);
+  expect(migrated).toEqual(numberOnlyWorld(old));valid(migrated);
+  expect(migrated.pawns.every(p=>p.health?.malnutrition===undefined)).toBe(true);
   for(const severity of [0,-1,.5,1000000001]){const c=structuredClone(migrated);c.pawns[0]!.health={...createMedicalRecord(c.tick),malnutrition:severity};expect(validateWorld(c).length).toBeGreaterThan(0);}
   const forged=structuredClone(old);forged.pawns[0].health={...createMedicalRecord(old.tick),malnutrition:1};expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow(/version 83/);
   replay(migrated,3);

@@ -1,7 +1,4 @@
-import { withoutResearch,withMigratedResearch,withoutV90,withMigratedV90 } from './scenarios/legacy-skills';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
-import { SCHEMA_VERSION } from '../src/sim/types';
-import { withoutMedicalWork } from './scenarios/legacy-skills';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld } from '../src/sim/engine';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization';
@@ -14,6 +11,7 @@ import { refreshStock } from '../src/sim/materials';
 import { processEating } from '../src/sim/eating';
 import { workProgress } from '../src/sim/work-progress';
 import { fixtureBuilding } from './scenarios/deconstruction';
+import { finishRoofJob,scheduleRoofs } from '../src/sim/roofing';
 import { medicalCamp,medicalCarrier,controlledInjury,roofAccidentCamp } from './scenarios/health';
 import type { World } from '../src/sim/types';
 
@@ -23,25 +21,34 @@ function until(w:World,done:()=>boolean,max=2000){for(let i=0;i<max&&!done();i++
 
 test('real roof support removal injures the worker and bystander, voluntary removal is harmless, replay keeps hits and job cleanup',()=>{
   for(const action of ['deconstruct','remove-roof'] as const){
-    const w=roofAccidentCamp(),p=w.pawns[0]!,before=w.rng;
+    const w=roofAccidentCamp(),p=w.pawns[0]!,bystander=w.pawns[1]!;
+    expect(applyCommand(w,{type:'draft',pawnIds:[bystander.id],enabled:true}).ok).toBe(true);
+    const before=w.rng;
     const command=action==='deconstruct'?{type:'designate' as const,kind:action,x:14,z:16}:{type:'area' as const,action,from:{x:13,z:16},to:{x:14,z:17}};
-    expect(applyCommand(w,command).ok).toBe(true);valid(w);continueExactly(w,1);const saved=serializeWorld(w);
+    expect(applyCommand(w,command).ok).toBe(true);valid(w);
+    if(action==='remove-roof'){
+      const observed=deserializeWorld(serializeWorld(w));scheduleRoofs(observed);
+      const job=observed.jobs.find(j=>j.kind==='remove-roof');expect(job).toBeDefined();
+      finishRoofJob(observed,job!);expect(observed.rng).toBe(before);
+    }
+    continueExactly(w,1);const saved=serializeWorld(w);
     until(w,()=>w.roofing!.constructed.length===0);const copy=deserializeWorld(saved);stepWorld(copy,w.tick-copy.tick);expect(copy).toEqual(w);
     if(action==='deconstruct'){
       expect(w.pawns.every(p=>!!p.health)).toBe(true);expect(w.rng).not.toBe(before);expect(w.jobs).toEqual([]);
       for(const actor of w.pawns){expect(actor.health!.injuries.length+actor.health!.missing.length).toBeGreaterThan(0);expect(actor.jobId).toBeNull();}
       expect(w.deconstructed.count).toBe(1);expect(p.state).toBe('dead');
-    }else {expect(w.pawns.every(p=>!p.health)).toBe(true);expect(w.rng).toBe(before);expect(w.structures).toHaveLength(1);}
+    }else {expect(w.pawns.every(p=>!p.health)).toBe(true);expect(w.structures).toHaveLength(1);}
     expect(p.state).not.toBe('working');continueExactly(w,120);
   }
 });
 
-test('incapacity during a captured edge releases tasks immediately, conserves undroppable cargo and allows another actor to clear the floor',()=>{
+test('incapacity stops at the last paid cell, releases tasks, and retains cargo until another actor clears the floor',()=>{
   for(const fatal of [false,true]){
     const w=medicalCarrier(),p=w.pawns[0]!,helper=w.pawns[1]!,held=w.piles.find(q=>q.owner.type==='pawn')!;
-    startTravel(w,p,{x:3,z:2});const edge=structuredClone(p.motion);valid(w);
+    expect(startTravel(w,p,{x:3,z:2})).toBe(true);const edge=structuredClone(p.motion!);valid(w);
     if(fatal)controlledInjury(w,p,'heart',15000);else {controlledInjury(w,p,'left-leg',30000);controlledInjury(w,p,'right-leg',30000);}
-    expect(p.state).toBe(fatal?'dead':'downed');expect(p.motion).toEqual(edge);expect(p.haul).toBeNull();expect(p.orders).toEqual({active:null,queue:[]});expect(p.interruptedCargo).toBe(true);
+    expect(p.state).toBe(fatal?'dead':'downed');expect(p.motion).toBeUndefined();expect(p).toMatchObject(edge.from);
+    expect(p.haul).toBeNull();expect(p.orders).toEqual({active:null,queue:[]});expect(p.interruptedCargo).toBe(true);
     expect(startTravel(w,p,{x:4,z:2})).toBe(false);expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:w.jobs[0]!.id,queue:false}).ok).toBe(false);
     const deathNeeds={hunger:p.hunger,rest:p.rest};continueExactly(w,12);expect(p.moveCooldown).toBe(0);expect(p.interruptedCargo).toBe(true);
     const source=w.piles.find(q=>q.owner.type==='ground'&&q.owner.x===2&&q.owner.z===3)!;
@@ -55,7 +62,8 @@ test('incapacity during a captured edge releases tasks immediately, conserves un
 test('capacities scale future edges, real work and ingestion; captured edges and saved fractions survive injury changes',()=>{
   const w=medicalCamp(),p=w.pawns[0]!;controlledInjury(w,p,'left-leg',15000);controlledInjury(w,p,'left-hand',10000);
   const c=pawnBody(p).capacities;expect(c.moving).toBeLessThan(1);expect(c.manipulation).toBeLessThan(1);
-  startTravel(w,p,{x:p.x+1,z:p.z+1});const captured=structuredClone(p.motion!);expect(captured.end-captured.start).toBeCloseTo(3*Math.SQRT2/c.moving,9);
+  expect(startTravel(w,p,{x:p.x+1,z:p.z+1})).toBe(true);const captured=structuredClone(p.motion!);
+  expect(captured.end-captured.start).toBeCloseTo(6*1.41421/(4.6*c.moving)+.2,9);
   controlledInjury(w,p,'right-leg',1000);expect(p.motion).toEqual(captured);continueExactly(w,20);
   expect(physicalWorkFactor(p,'build')).toBeCloseTo(pawnBody(p).capacities.manipulation,9);
   controlledInjury(w,p,'left-eye',5000);expect(physicalWorkFactor(p,'build')).toBeGreaterThan(physicalWorkFactor(p,'mine'));
@@ -80,7 +88,11 @@ test('blood loss, recovery, true sleep and irreversible death respect world time
 });
 
 test('strict V44 migration adds no injury; malformed records, clock, states and activity are rejected before replacement',()=>{
-  const w=medicalCamp(),p=w.pawns[0]!;const old=withoutPredatorFoodPolicies(withoutV90(structuredClone(w)));(old.schemaVersion=44 as typeof old.schemaVersion,withoutResearch(old));withoutMedicalWork(old);const migrated=deserializeWorld(JSON.stringify(old));const expected=withMigratedV90({...old,schemaVersion:SCHEMA_VERSION,pawns:old.pawns.map(p=>({...p,skills:{...p.skills,melee:{level:8,xp:0,dailyXp:0,passion:0},shooting:{level:8,xp:0,dailyXp:0,passion:0},medicine:{level:8,xp:0,dailyXp:0,passion:0}},priorities:{...p.priorities,clean:3,firefight:1,warden:3,basic:3,doctor:1,patient:1,bedrest:3,research:3,hunt:0}}))});expect(migrated).toEqual(expected);
+  const w=medicalCamp(),p=w.pawns[0]!;
+  const original=readHistoricalSave(new URL('./fixtures/legacy-light-mining-44.json.gz',import.meta.url));
+  const old=JSON.parse(original),migrated=deserializeWorld(original);
+  expect(old.schemaVersion).toBe(44);expect(migrated).toEqual(numberOnlyWorld(old));
+  expect(migrated.pawns.every(actor=>actor.health===undefined)).toBe(true);
   controlledInjury(w,p,'left-leg',30000);controlledInjury(w,p,'right-leg',30000);valid(w);
   const edits=[(q:World)=>q.pawns[0]!.health!.tick--,(q:World)=>q.pawns[0]!.state='idle',(q:World)=>q.pawns[0]!.health!.missing.push({...q.pawns[0]!.health!.missing[0]!}),(q:World)=>{q.pawns[0]!.health=undefined;},(q:World)=>{q.schemaVersion=44 as typeof q.schemaVersion;}];
   for(const edit of edits){const bad=structuredClone(w);edit(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
