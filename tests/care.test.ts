@@ -1,6 +1,4 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutShootingSkills,withMigratedShootingSkills } from './scenarios/legacy-skills';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
+import { readHistoricalSave } from './scenarios/old-schema.ts';
 import { SCHEMA_VERSION } from '../src/sim/types';
 import { expect,test } from 'vitest';
 import { careCamp } from './scenarios/care';
@@ -12,6 +10,8 @@ import { medicalBleed } from '../src/sim/injury-state';
 import { dryTendQuality,medicalTendQuality,medicalTendSpeed,treatmentTarget } from '../src/sim/care-rules';
 import { releaseWork } from '../src/sim/work-release';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
+import { applyTending } from '../src/sim/tending.ts';
 import type { World } from '../src/sim/types';
 
 function valid(w:World){expect(validateWorld(w),JSON.stringify({tick:w.tick,p:w.pawns.map(p=>({id:p.id,state:p.state,need:p.need,tend:p.tend})),errors:validateWorld(w)})).toEqual([]);}
@@ -38,7 +38,7 @@ test('patient travels, reserves a medical bed, lies awake then sleeps; treatment
   until(w,()=>d.tend?.phase==='tend');expect(Math.abs(d.x-p.x)+Math.abs(d.z-p.z)).toBe(1);replay(w,10);
   until(w,()=>!treatmentTarget(p));expect(d.skills.medicine.xp).toBe(175000);expect(d.tend).toBeUndefined();
   until(w,()=>p.state==='resting'&&p.need?.kind==='sleep'&&p.need.medical==='bedrest');p.rest=50;stepWorld(w,2);expect(p.medicalSleep).toBe(true);expect(p.rest).toBeGreaterThan(50);replay(w);
-  const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();const adopted=dec.adopt(structuredClone(enc.encode(w,0,6)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(w);
+  const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();const adopted=dec.adopt(structuredClone(enc.encode(w,0,6)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
   // Ordinary sleep must not hide the clinic from an injured, tired patient.
   const night=careCamp(),sleeper=night.pawns[1]!;sleeper.rest=40;sleeper.schedule.fill('sleep');
   until(night,()=>sleeper.state==='resting');expect(sleeper.need).toMatchObject({bedId:night.structures[0]!.id,medical:'patient'});replay(night);
@@ -68,8 +68,9 @@ test('bedside claims, interrupted duration, care policy, death and lost access c
 test('rescue leads to physical treatment of fresh amputations; disabled/forced work and policy stay explicit',()=>{
   const w=rescueCamp(),d=w.pawns[0]!,p=w.pawns[1]!;until(w,()=>p.need?.kind==='sleep');d.priorities.doctor=0;
   expect(applyCommand(w,{type:'order-tend',pawnId:d.id,patientId:p.id,queue:false}).ok).toBe(false);d.priorities.doctor=1;
-  expect(applyCommand(w,{type:'order-tend',pawnId:d.id,patientId:p.id,queue:true}).ok).toBe(false);
-  expect(applyCommand(w,{type:'order-tend',pawnId:d.id,patientId:p.id,queue:false}).ok).toBe(true);
+  expect(applyTending(w,{pawnId:d.id,patientId:p.id,queue:true}).ok).toBe(false);
+  expect(applyCommand(w,{type:'order-tend',pawnId:d.id,patientId:p.id,queue:true}).ok).toBe(true);
+  until(w,()=>d.orders.active==='tend');
   expect(applyCommand(w,{type:'priority',pawnId:d.id,work:'doctor',value:0}).ok).toBe(true);expect(d.orders.active).toBe('tend');
   until(w,()=>p.health!.missing.every(m=>m.tended));expect(p.health!.missing).toHaveLength(2);expect(medicalBleed(p.health!)).toBe(0);expect(p.state).toBe('downed');replay(w);
   // Becoming incapacitated in a voluntarily chosen bed must not trigger a
@@ -87,7 +88,7 @@ test('strict V46 migration and relational rejects preserve continuing treatment 
   for(const mutate of [(v:World)=>v.pawns[0]!.tend!.patientId=v.pawns[0]!.id,(v:World)=>v.pawns[0]!.tend!.progress=9000,(v:World)=>v.pawns[0]!.tend!.spot.x++,(v:World)=>v.pawns[1]!.careDisabled=true]){const bad=structuredClone(w);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
   const healthy=structuredClone(w);delete healthy.pawns[0]!.tend;healthy.pawns[0]!.state='idle';delete healthy.pawns[1]!.health;
   expect(validateWorld(healthy)).toContain('Medical rest without an eligible condition.');
-  const old=withoutPredatorFoodPolicies(careCamp());for(const p of old.pawns){delete (p.skills as Partial<typeof p.skills>).medicine;delete (p.priorities as Partial<typeof p.priorities>).patient;delete (p.priorities as Partial<typeof p.priorities>).bedrest;}(old.schemaVersion=46 as World['schemaVersion'],withoutResearch(old));withoutShootingSkills(old);
-  const upgraded=deserializeWorld(JSON.stringify(old));expect(upgraded.schemaVersion).toBe(SCHEMA_VERSION);expect(upgraded.pawns[0]!.skills.medicine).toEqual({level:8,xp:0,dailyXp:0,passion:0});expect(upgraded.pawns[0]!.priorities.patient).toBe(1);expect(upgraded.pawns[0]!.priorities.bedrest).toBe(3);
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema46.json.gz',import.meta.url)),old=JSON.parse(raw) as World;
+  const upgraded=deserializeWorld(raw);expect(upgraded.schemaVersion).toBe(SCHEMA_VERSION);expect(upgraded.pawns[0]!.skills.medicine).toEqual({level:8,xp:0,dailyXp:0,passion:0});expect(upgraded.pawns[0]!.priorities.patient).toBe(1);expect(upgraded.pawns[0]!.priorities.bedrest).toBe(3);
   const bad=structuredClone(old);bad.pawns[0]!.careDisabled=true;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();releaseWork(w,w.pawns[0]!);valid(w);
 });
