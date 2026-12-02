@@ -5,6 +5,7 @@ import {crashlandedProfile} from '../src/sim/game-profile';
 import {enableCassandraRaids} from '../src/sim/cassandra-raids';
 import {adoptFluIncidents} from '../src/sim/flu-incidents';
 import {deconstructionCamp} from './scenarios/deconstruction';
+import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema';
 import {advanceQuests,enableQuests} from '../src/sim/quests';
 import {isLetter352,retireMapDecisionLetters352,stackLetters352,validLetters352} from '../src/sim/letters-352';
 import {buildNativeLetterDialog,decisionLetterCommand} from '../src/ui3d/native-letter-dialog';
@@ -37,8 +38,7 @@ describe('retained native windows',()=>{
 
 it('validates schema 386 before the number-only migration and grants no letter choices retroactively',()=>{
  const {world,letter}=asylum();
- const future=JSON.parse(serializeWorld(world));
- future.schemaVersion=386;
+ const future=JSON.parse(asOldSchema(serializeWorld(world),386));
  expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/Invalid version386 save:.*letters/);
 
  const oldLetter=future.letters352.archive[future.letters352.archive.findIndex((entry:{id:number})=>entry.id===letter.id)];
@@ -46,7 +46,8 @@ it('validates schema 386 before the number-only migration and grants no letter c
  delete oldLetter.mapId;
  const migrated=deserializeWorld(JSON.stringify(future));
  expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
- expect(JSON.parse(serializeWorld(migrated))).toEqual({...future,schemaVersion:SCHEMA_VERSION});
+ expect(serializeWorld(migrated)).toEqual(serializeWorld(numberOnlyWorld(future)));
+ expect(migrated.letters352!.archive.find(entry=>entry.id===letter.id)).toEqual(oldLetter);
 });
 
 describe('letters with an actual decision',()=>{
