@@ -3,6 +3,7 @@ import {Fn,If,Loop,float,mix,texture,uniform,vec2,vec3} from 'three/tsl';
 import {FILTH_ATLAS} from './filth-appearance';
 import type {FilthPresentationPiece} from './filth-presentation-pieces';
 
+const wordsPerPiece=12;
 /** A spatial directory of the existing decal pieces, never a blade census.
  * Records keep the same F32 pose/shape/clip and draw order as FilthLayer. The
  * atlas itself is shared, so the root reads its actual pigment and soft edge. */
@@ -52,29 +53,42 @@ export class GroundFilthTint {
   }
   update(ground:readonly (readonly FilthPresentationPiece[])[],width:number,height:number):void {
     if(this.width===width&&this.height===height&&(this.ground===ground||!this.ground.length&&!ground.length))return;
-    const buckets=new Map<number,number[]>(),values:number[]=[];
+    let pieceCount=0;
+    for(const pieces of ground)pieceCount+=pieces.length;
+    const buckets=new Map<number,number[]>(),values=new Float32Array(pieceCount*wordsPerPiece);
+    let offset=0,references=0;
     let minX=width,minZ=height,maxX=-1,maxZ=-1;
     for(const pieces of ground)for(const {decal:d,patch:p} of pieces){
-      const record=values.length/12,angle=Math.fround(d.rotation);
-      values.push(Math.fround(d.x),Math.fround(d.z),Math.cos(angle),Math.sin(angle),Math.fround(d.width),Math.fround(d.height),d.tile,Number(d.flip),p.minX,p.minZ,p.maxX,p.maxZ);
+      const start=offset,angle=Math.fround(d.rotation);
+      values[offset++]=d.x;values[offset++]=d.z;
+      values[offset++]=Math.cos(angle);values[offset++]=Math.sin(angle);
+      values[offset++]=d.width;values[offset++]=d.height;values[offset++]=d.tile;values[offset++]=Number(d.flip);
+      values[offset++]=p.minX;values[offset++]=p.minZ;values[offset++]=p.maxX;values[offset++]=p.maxZ;
       const west=Math.max(0,Math.floor(p.minX+.5)),east=Math.min(width-1,Math.floor(p.maxX+.5));
       const north=Math.max(0,Math.floor(p.minZ+.5)),south=Math.min(height-1,Math.floor(p.maxZ+.5));
       for(let z=north;z<=south;z++)for(let x=west;x<=east;x++){
-        const cell=z*width+x,list=buckets.get(cell);if(list)list.push(record);else buckets.set(cell,[record]);
+        const cell=z*width+x,list=buckets.get(cell);if(list)list.push(start);else buckets.set(cell,[start]);
+        references++;
         minX=Math.min(minX,x);minZ=Math.min(minZ,z);maxX=Math.max(maxX,x);maxZ=Math.max(maxZ,z);
       }
     }
     let coverageChanged=buckets.size!==this.coveredCells.size;
     if(!coverageChanged)for(const cell of buckets.keys())if(!this.coveredCells.has(cell)){coverageChanged=true;break;}
     if(coverageChanged)this.coveredCells=new Set(buckets.keys());
-    const present=buckets.size>0,w=present?maxX-minX+1:1,h=present?maxZ-minZ+1:1,index=new Float32Array(w*h*4),ordered:number[]=[];
+    const present=buckets.size>0,w=present?maxX-minX+1:1,h=present?maxZ-minZ+1:1,index=new Float32Array(w*h*4);
+    // Store directly in the final texture order. Three adjacent texels per
+    // piece; rows never split a record, and unused tail texels remain zero.
+    const texels=references*3,rw=Math.min(1023,Math.max(3,texels)),rh=Math.max(1,Math.ceil(texels/rw));
+    const records=new Float32Array(rw*rh*4);
+    offset=0;
     for(const [cell,list]of buckets){
       const at=((Math.floor(cell/width)-minZ)*w+cell%width-minX)*4;
-      index[at]=ordered.length/12;index[at+1]=list.length;
-      for(const record of list)for(let c=0;c<12;c++)ordered.push(values[record*12+c]!);
+      index[at]=offset/wordsPerPiece;index[at+1]=list.length;
+      for(const start of list){
+        const end=start+wordsPerPiece;
+        for(let word=start;word<end;word++)records[offset++]=values[word]!;
+      }
     }
-    // Three adjacent texels per piece; rows never split a record.
-    const rw=Math.min(1023,Math.max(3,ordered.length/4)),rh=Math.max(1,Math.ceil(ordered.length/4/rw)),records=new Float32Array(rw*rh*4);records.set(ordered);
     const update=(map:THREE.DataTexture,data:Float32Array,w:number,h:number)=>{
       if(map.image.width!==w||map.image.height!==h)map.dispose();map.image={data,width:w,height:h};map.needsUpdate=true;
     };

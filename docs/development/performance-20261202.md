@@ -26,6 +26,19 @@ Aux Forges le temps cumulé d’application baisse dans les trois paires, de 60 
 
 Le rejeu du candidat retrouve strictement les 600 messages sur Yes et les 802 aux Forges, dans l’ordre et avec les mêmes empreintes. L’oracle indépendant vérifie neuf lignes de repas sur huit phases de Yes et deux lignes sur deux phases des Forges, de la source vivante jusqu’à la scène adoptée. Le passage A/B fixe les changements de vitesse aux mêmes valeurs Core et compare les sauvegardes octet pour octet après 135 macro-ticks sur Yes (Core 12 307 100) et 138 aux Forges (Core 4 730). Il retrouve aussi dans l’ordre les mêmes 105 et 592 événements audio. Le rejeu mixte historique changeait de vitesse selon le dernier Full, ce qui décale la frontière d’arrêt entre les variantes quand le transport change.
 
+### Application graphique des Fulls
+
+Sur 24 Fulls des Forges, la sonde attribue 8,23 ms aux ressources et 7,63 ms aux sols et à la saleté, devant les colons (3,88 ms), la préparation de la scène (3,52 ms), les piles (3,44 ms) et les pages statiques (3,02 ms). Le profil V8 attribue 113 ms en propre à la reconstruction de l’annuaire de saleté sur la fenêtre. La tentative de rétention des pages a réemployé 70 pages sur 96 aux Forges. Pour le compilateur seul, les 12 paires donnent un écart médian de +0,1 ms (−3,9 à +11,5 ms). L’essai a été retiré.
+
+L’annuaire de saleté prépare maintenant les douze mots de chaque tache en Float32 et écrit les références dans la texture finale sans construire un tableau intermédiaire de valeurs dispersées. L’ordre dans chaque case, les dimensions, le rembourrage et tous les octets des deux textures coïncident sur les entrées réelles rejouées. Les six vues fixes coïncident aussi. La compaction est encore complète lorsque l’ensemble des taches au sol change.
+
+| Mesure locale du calque, médianes A → B | Yes ×1 | Les Forges ×6 |
+|---|---:|---:|
+| Entrées réelles rejouées par paire, ms | 5,55 → 2,50 | 5,60 → 4,20 |
+| Écart apparié, ms | −2,70 (−5,70 à +4,20), 30 baisses sur 32 | −1,40 (−7,90 à +1,00), 29 baisses sur 31 |
+| Appels alternés en jeu, ms | 4,70 → 2,75 | 5,30 → 4,10 |
+| Écart en jeu, ms | −1,80 (−13,80 à +1,30), 21 baisses sur 22 | −1,50 (−6,50 à +1,60), 14 baisses sur 15 |
+
 ## Schéma 446 · `codex-perf8`
 
 Départ `886897fc`. Yes réimportée à zéro tick, sans planète. Les Forges chargent le même témoin public. Les mesures Chrome emploient une seule instance WebGPU, en mode normal à 1 440 × 1 000, avec son et musique coupés. Chaque comparaison conserve les objets GPU, leurs matériaux, leurs attributs et leur ordre relatif.
