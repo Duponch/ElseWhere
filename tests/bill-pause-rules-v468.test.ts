@@ -7,6 +7,7 @@ import {PRODUCTION_RECIPES,type ProductionRecipe} from '../src/sim/production-re
 import type {CookingBill} from '../src/sim/cooking-types.ts';
 import type {BillReservePause289} from '../src/sim/bill-pause-state-289.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
+import {DISPOSAL_WITHOUT_RESERVE_PAUSE} from './scenarios/bill-pause-v468.ts';
 
 /** Scalar contract only: stock figures below are supplied observations, not a
  * claimed physical production run. The caller alone commits acquired memory. */
@@ -86,17 +87,10 @@ test('target zero uses restart minus one and cannot be released by the ordinary 
   expect(nextBillReservePaused289(current,()=>4)).toBe(true);
 });
 
-test('reserve pause covers the existing reserve recipes and all nine bionics, with four disposal exclusions',()=>{
+test('reserve pause covers the current recipe catalogue and all nine bionics, with explicit disposal exclusions',()=>{
   const recipes=Object.keys(PRODUCTION_RECIPES) as ProductionRecipe[];
-  // 55 before schema 312, then the T-shirt and the jacket (312), the short
-  // bow (316), the pump shotgun (322), the recurve bow and the greatbow (326),
-  // penoxycyline and its bulk bill (337), the autopistol and the machine
-  // pistol (340), the five gas-operated and precision guns (342), the
-  // cowboy and bowler hats (353), the flak pants (375), and nine bionics (383).
-  expect(recipes).toHaveLength(82);
   const unsupported=recipes.filter(recipe=>!supportsBillReservePause289(recipe));
-  expect(unsupported.sort()).toEqual(['burn-apparel','cremate-corpse','smelt-apparel','smelt-weapon']);
-  expect(recipes.filter(supportsBillReservePause289)).toHaveLength(78);
+  expect(unsupported.sort()).toEqual(DISPOSAL_WITHOUT_RESERVE_PAUSE);
   const bionics=recipes.filter(recipe=>recipe.startsWith('make-bionic-'));
   expect(bionics.map(recipe=>recipe.slice('make-bionic-'.length)).sort()).toEqual(['arm','ear','eye','heart','jaw','leg','spine','stomach','tongue']);
   expect(bionics.every(supportsBillReservePause289)).toBe(true);

@@ -3,6 +3,11 @@ import {applyCommand} from '../../src/sim/engine.ts';
 import {addGroundMaterial,refreshStock} from '../../src/sim/materials.ts';
 import type {Command} from '../../src/sim/types.ts';
 
+export const DISPOSAL_WITHOUT_RESERVE_PAUSE=[
+  'burn-apparel','burn-drugs','burn-weapon','cremate-corpse','destroy-apparel','destroy-weapon',
+  'smelt-apparel','smelt-or-destroy','smelt-weapon',
+] as const;
+
 export const BILL_PAUSE_PREPARATION468='Declared32square control kitchen at tick2000 with its initial deterioration frontier2000, same constructor-born adult Cooking10, cleared grass terrain, finished fueled stove with12000finite fuel ticks,140finite rice and2food stockpile cells. Initial needs are prepared by the existing fixture. No cooked meal, acquired pause, progress, output, hunger change or RNG is supplied after play. Actual gathering/work/output, direct ingestion and reserve transitions follow the engine; this is not a naturally developed colony or paid stove construction.';
 export function billPauseKitchen468(policy=true){
   const w=foodWorkstationCamp(),pawn=w.pawns[0]!,station=fixtureFoodStation(w,'fueled-stove');

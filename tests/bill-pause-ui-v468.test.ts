@@ -5,6 +5,7 @@ import {newCookingBill} from '../src/sim/cooking-bills.ts';
 import {PRODUCTION_RECIPES,type ProductionRecipe} from '../src/sim/production-recipes.ts';
 import {SCHEMA_VERSION,type Command,type Structure,type World} from '../src/sim/types.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
+import {DISPOSAL_WITHOUT_RESERVE_PAUSE} from './scenarios/bill-pause-v468.ts';
 
 /** Small DOM port shared in shape with the existing bill UI fixtures. These
  * checks concern independent drafts and confirmed publications; native pointer
@@ -65,7 +66,7 @@ test('pause controls are prospective, pure, and visible only for current until b
   for(const schemaVersion of [289,SCHEMA_VERSION]){f.update({...f.w,schemaVersion} as unknown as World);expect(f.pause!.hidden).toBe(false);}
   f.update();for(const mode of ['times','forever'] as const){f.bill.mode=mode;f.update();expect(f.pause!.hidden).toBe(true);}
   f.bill.mode='until';f.update();expect(f.pause!.hidden).toBe(false);
-  const excluded=new Set(['smelt-weapon','smelt-apparel','cremate-corpse','burn-apparel']);
+  const excluded=new Set<ProductionRecipe>(DISPOSAL_WITHOUT_RESERVE_PAUSE);
   for(const recipe of Object.keys(PRODUCTION_RECIPES) as ProductionRecipe[]){
     const bill=newCookingBill(1,recipe);bill.mode='until';
     const control=billPauseControls289(2,bill,()=>{}),node=control.element as unknown as UiNode468;
