@@ -178,7 +178,7 @@ function pawnRecordShape(item:Record<string,unknown>,world:PawnRecordContext,ver
   if(version>=85?!integer(basic,0,4):basic!==undefined)errors.push('Invalid basic work priority for schema.');
   if(!validDisturbance(item.disturbance,version,validationTick,coreNow297))errors.push('Invalid disturbance for schema.');
   if(!validTradeShape(item,version,input as unknown as World))errors.push('Invalid trade task for schema.');
-  if(item.appearance!==undefined){if(version<109)errors.push('Future pawn appearance in older save.');else errors.push(...validatePawnAppearance(item.appearance));}
+  if(item.appearance!==undefined){if(version<109)errors.push('Future pawn appearance in older save.');else errors.push(...validatePawnAppearance(item.appearance,version));}
   if(!validVisitorShape(item,version,input as unknown as World))errors.push('Invalid visitor for schema.');
   if(!validHuntingTask(item.hunting,version,validationTick))errors.push('Invalid hunting task for schema.');
   if(!validTacticsShape(item.tactics,version,input as unknown as World))errors.push('Invalid tactics shape for schema.');

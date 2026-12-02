@@ -3,7 +3,7 @@ import type {Pawn} from '../../sim/types.ts';
 import type {XmlNode} from './xml.ts';
 import {at,items,text,num} from './xml.ts';
 import type {ImportContext} from './convert.ts';
-import {HAIR_STYLES,BEARD_STYLES,SKIN_COLORS,HAIR_COLORS} from '../../sim/pawn-appearance.ts';
+import {LEGACY_HAIR_STYLES,LEGACY_BEARD_STYLES,SKIN_COLORS,HAIR_COLORS} from '../../sim/pawn-appearance.ts';
 import {validNativeHumanIdentity256,validHumanAgeForPawn256,type NativeHumanIdentity256} from '../../sim/native-human-identity-256.ts';
 import {nativeHumanHealthScaleForCore256} from '../../sim/native-human-clinical-scale-256.ts';
 import {ancientHumanNameLabel256} from '../../sim/ancient-human-name-256.ts';
@@ -67,11 +67,11 @@ export function importHumanAppearance(ctx:ImportContext,p:Pawn,node:XmlNode):voi
  if(head&&head!==a.headType)notes.def('pawn-state',`Visage : ${head}`,'adapted',a.headType);
  const hair=text(node,'story/hairDef');
  if(hair){
-  const found=HAIR_STYLES.find(h=>h.id===hair);
+  const found=LEGACY_HAIR_STYLES.find(h=>h.id===hair);
   if(found){a.hair=found.id;notes.def('pawn-state',`Cheveux : ${hair}`,'exact',hair);}
   else notes.def('pawn-state',`Cheveux : ${hair}`,'adapted',a.hair,'Coiffure absente du catalogue : apparence de repli.');
  }
- const b=text(node,'style/beardDef')??'NoBeard',beard=BEARD_STYLES.find(row=>row.id===b&&(!female||row.id==='NoBeard'));
+ const b=text(node,'style/beardDef')??'NoBeard',beard=LEGACY_BEARD_STYLES.find(row=>row.id===b&&(!female||row.id==='NoBeard'));
  // The save's distinction between no beard and no saved override is Core's
  // default NoBeard, never the generated beard of an unrelated starting pawn.
  a.beard=beard?.id??'NoBeard';

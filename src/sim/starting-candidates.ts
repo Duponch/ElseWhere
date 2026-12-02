@@ -104,7 +104,7 @@ function admitted(seed:number,descriptor:StartingCandidateDescriptor,rules:Start
 }
 export function createStartingCandidateRoster(seed:number,rules:StartingCandidateRules={},version:number=SCHEMA_VERSION):StartingCandidateDescriptor[] {
   requireSeed(seed);
-  if(version>=447)return createStreamRoster447(seed,rules);
+  if(version>=447)return createStreamRoster447(seed,rules,version);
   const scenario=rules.scenario??'crashlanded',count=classicStartCount436(scenario);
   // Core generates the selected group until covered, then adds reserves.
   const roster=Array.from({length:count},(_,i)=>admitted(seed,{serial:i+1,generation:0},rules,version));
@@ -118,10 +118,10 @@ export function createStartingCandidateRoster(seed:number,rules:StartingCandidat
 }
 /** One actual stream generates the chosen team, whole-team renewals, then
  * reserves. Each descriptor captures the boundary of its own admitted birth. */
-function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,generation:number,rules:StartingCandidateRules):StartingCandidateDescriptor {
+function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,generation:number,rules:StartingCandidateRules,version:number=SCHEMA_VERSION):StartingCandidateDescriptor {
  const scenario=rules.scenario??'crashlanded';
  for(let attempt=0;attempt<120;attempt++){
-  const birthCounter447=random.state.counter,pawn=drawStartingCandidate447(random,serial,scenario,NAMES);
+  const birthCounter447=random.state.counter,pawn=drawStartingCandidate447(random,serial,scenario,NAMES,version);
   if(random.state.counter<=birthCounter447)throw Error('La limite du flux des candidats est atteinte.');
   if(!rules.capableOfViolence||violentWorkRefusal(pawn)===undefined)return {serial,generation,birthCounter447};
   if(generation===0xffffffff)throw Error('La limite de renouvellement de ce candidat est atteinte.');
@@ -129,12 +129,12 @@ function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,gener
  }
  throw Error('Aucun candidat capable de violence après 120 essais.');
 }
-function createStreamRoster447(seed:number,rules:StartingCandidateRules):StartingCandidateDescriptor[] {
+function createStreamRoster447(seed:number,rules:StartingCandidateRules,version:number):StartingCandidateDescriptor[] {
  const random=new WorldGenerationRandom(seed),scenario=rules.scenario??'crashlanded',count=classicStartCount436(scenario);
- const roster=Array.from({length:count},(_,index)=>nextStreamCandidate447(random,index+1,0,rules));
- for(let attempt=0;attempt<20&&startingPartyMissingWork(seed,roster,scenario,447).length;attempt++)
-  for(let index=0;index<count;index++)roster[index]=nextStreamCandidate447(random,index+1,roster[index]!.generation+1,rules);
- for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules));
+ const roster=Array.from({length:count},(_,index)=>nextStreamCandidate447(random,index+1,0,rules,version));
+ for(let attempt=0;attempt<20&&startingPartyMissingWork(seed,roster,scenario,version).length;attempt++)
+  for(let index=0;index<count;index++)roster[index]=nextStreamCandidate447(random,index+1,roster[index]!.generation+1,rules,version);
+ for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules,version));
  return roster;
 }
 /** Independently addressed renewal (legacy/programmatic callers). A captured
@@ -169,7 +169,7 @@ export function rerollStartingCandidateForRoster(seed:number,roster:readonly Sta
     for(let attempt=0;attempt<21;attempt++){
       if(result[index]!.generation===0xffffffff)throw Error('La limite de renouvellement de ce candidat est atteinte.');
       result[index]=nextStreamCandidate447(random,serial,result[index]!.generation+1,rules);
-      if(!startingPartyMissingWork(seed,result.slice(0,classicStartCount436(scenario)),scenario,447).length)break;
+      if(!startingPartyMissingWork(seed,result.slice(0,classicStartCount436(scenario)),scenario,SCHEMA_VERSION).length)break;
     }
     return result;
   }
@@ -209,7 +209,7 @@ function generateStartingCandidate(seed:number,descriptor:StartingCandidateDescr
   const identity=descriptor.serial,birthSeed=hash(seed,identity,descriptor.generation,0x333b17),draw=(salt:number)=>hash(seed,identity,descriptor.generation,salt)/0x100000000;
   if(version>=447){
     const random=descriptor.birthCounter447===undefined?new WorldGenerationRandom(birthSeed):WorldGenerationRandom.fromState({seed,counter:descriptor.birthCounter447});
-    const pawn=drawStartingCandidate447(random,identity,scenario,NAMES);
+    const pawn=drawStartingCandidate447(random,identity,scenario,NAMES,version);
     if(descriptor.nameOverride!==undefined)pawn.name=descriptor.nameOverride;
     return pawn;
   }

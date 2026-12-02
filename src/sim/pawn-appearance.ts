@@ -1,4 +1,4 @@
-import type { Pawn } from './types.ts';
+import { SCHEMA_VERSION,type Pawn } from './types.ts';
 
 /** Persisted visual identity. Sex is a drawing choice, not a biological or gameplay field. */
 export interface PawnAppearance {
@@ -38,7 +38,7 @@ export const HEAD_TYPES = [
 export type HeadTypeId = typeof HEAD_TYPES[number]['id'];
 
 /** The 26 Core Urban hair defs available to a non-Ideology PlayerColony. Shapes are local interpretations. */
-export const HAIR_STYLES = [
+export const LEGACY_HAIR_STYLES = [
   { id: 'Lackland', shape: 'short' }, { id: 'Revolt', shape: 'swept' },
   { id: 'Pigtails', shape: 'tails' }, { id: 'Afro', shape: 'afro' },
   { id: 'Burgundy', shape: 'swept' }, { id: 'Troubadour', shape: 'long' },
@@ -53,11 +53,20 @@ export const HAIR_STYLES = [
   { id: 'Rockstar', shape: 'long' }, { id: 'Snazzy', shape: 'swept' },
   { id: 'Shaved', shape: 'shaved' }, { id: 'Mohawk', shape: 'mohawk' },
 ] as const;
+/** Additional Corunan choices. Both renderers use the shared original shapes. */
+export const HAIR_STYLES = [...LEGACY_HAIR_STYLES,
+  {id:'ShaveTopBraid',shape:'bun'}, {id:'BraidedKnot',shape:'bun'},
+  {id:'Keeper',shape:'swept'}, {id:'Primal',shape:'messy'},
+  {id:'Warden',shape:'short'}, {id:'Elder',shape:'fringe'},
+  {id:'Locks',shape:'long'}, {id:'Savage',shape:'wavy'},
+  {id:'Sticky',shape:'long'}, {id:'Tuft',shape:'mohawk'},
+  {id:'ScorpionTail',shape:'tails'},
+] as const;
 export type HairId = typeof HAIR_STYLES[number]['id'];
 export type HairShape = typeof HAIR_STYLES[number]['shape'];
 
 /** Core beard defs with Urban or Rural tags, plus NoBeard. */
-export const BEARD_STYLES = [
+export const LEGACY_BEARD_STYLES = [
   { id: 'NoBeard', shape: 'none', weight: 10 },
   { id: 'Boxed', shape: 'full', weight: .3 },
   { id: 'Circle', shape: 'goatee', weight: .3 },
@@ -77,6 +86,12 @@ export const BEARD_STYLES = [
   { id: 'Stubble', shape: 'stubble', weight: .3 },
   { id: 'VanDyke', shape: 'goatee', weight: .2 },
   { id: 'Wizard', shape: 'long', weight: .1 },
+] as const;
+export const BEARD_STYLES = [...LEGACY_BEARD_STYLES,
+  {id:'Bushy',shape:'full',weight:.3}, {id:'Norse',shape:'long',weight:.3},
+  {id:'BeardCurly',shape:'full',weight:.3}, {id:'StacheAndChops',shape:'chops',weight:.3},
+  {id:'Braided',shape:'long',weight:.3}, {id:'TriBraid',shape:'long',weight:.3},
+  {id:'Seer',shape:'long',weight:.3}, {id:'Urist',shape:'long',weight:.3},
 ] as const;
 export type BeardId = typeof BEARD_STYLES[number]['id'];
 export type BeardShape = typeof BEARD_STYLES[number]['shape'];
@@ -144,7 +159,7 @@ function generate(seed: number, id: number, name: string, varyBrightness: boolea
   const headType = heads[Math.floor(draw(2) * heads.length)]!.id;
   // No local adult backstory exists: Core's backstory-free branch chooses Thin or the sexed body.
   const bodyType = draw(3) < .5 ? 'Thin' : sex === 'male' ? 'Male' : 'Female';
-  const hair = HAIR_STYLES[Math.floor(draw(4) * HAIR_STYLES.length)]!.id;
+  const hair = LEGACY_HAIR_STYLES[Math.floor(draw(4) * LEGACY_HAIR_STYLES.length)]!.id;
   const melanin = draw(5);
   const skinColor = SKIN_COLORS.find(entry => melanin < entry.cumulative)!.color;
   // Core IsDarkSkin begins at the fourth melanin swatch; no age-dependent grey rule.
@@ -188,7 +203,7 @@ const KEYS = ['version', 'sex', 'bodyType', 'headType', 'hair', 'beard', 'skinCo
 const validColor = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffff;
 
 /** Empty array means the persisted profile is structurally valid. */
-export function validatePawnAppearance(value: unknown): string[] {
+export function validatePawnAppearance(value: unknown,version:number=SCHEMA_VERSION): string[] {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return ['appearance: object expected'];
   const a = value as Record<string, unknown>;
   const errors: string[] = [];
@@ -198,8 +213,10 @@ export function validatePawnAppearance(value: unknown): string[] {
   if (a.sex !== 'male' && a.sex !== 'female') errors.push('appearance.sex: invalid');
   if (!BODY_TYPES.some(body => body.id === a.bodyType)) errors.push('appearance.bodyType: invalid');
   if (!HEAD_TYPES.some(head => head.id === a.headType)) errors.push('appearance.headType: invalid');
-  if (!HAIR_STYLES.some(hair => hair.id === a.hair)) errors.push('appearance.hair: invalid');
-  if (!BEARD_STYLES.some(beard => beard.id === a.beard)) errors.push('appearance.beard: invalid');
+  const hairStyles=version>=448?HAIR_STYLES:LEGACY_HAIR_STYLES;
+  const beardStyles=version>=448?BEARD_STYLES:LEGACY_BEARD_STYLES;
+  if (!hairStyles.some(hair => hair.id === a.hair)) errors.push('appearance.hair: invalid');
+  if (!beardStyles.some(beard => beard.id === a.beard)) errors.push('appearance.beard: invalid');
   if (!validColor(a.skinColor)) errors.push('appearance.skinColor: invalid');
   if (!validColor(a.hairColor)) errors.push('appearance.hairColor: invalid');
   const head = HEAD_TYPES.find(h => h.id === a.headType);

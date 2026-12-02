@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { apparelAppearance } from '../src/render/character-apparel';
 import {
-  BEARD_STYLES, BODY_TYPES, HAIR_COLORS, HAIR_STYLES, HEAD_TYPES, SKIN_COLORS,
+  BEARD_STYLES, BODY_TYPES, HAIR_COLORS, HAIR_STYLES, LEGACY_HAIR_STYLES, HEAD_TYPES, SKIN_COLORS,
   appearanceOf, createPawnAppearance, fallbackPawnAppearance, validatePawnAppearance,
 } from '../src/sim/pawn-appearance';
 import { portraitCacheSize, portraitDataUrl } from '../src/ui/pawn-portrait';
@@ -12,7 +12,8 @@ describe('identité visuelle V109', () => {
     expect(HEAD_TYPES).toHaveLength(12);
     expect(HEAD_TYPES.filter(head => head.sex === 'male')).toHaveLength(6);
     expect(HEAD_TYPES.filter(head => head.sex === 'female')).toHaveLength(6);
-    expect(new Set(HAIR_STYLES.map(hair => hair.id)).size).toBe(26);
+    expect(new Set(LEGACY_HAIR_STYLES.map(hair => hair.id)).size).toBe(26);
+    expect(new Set(HAIR_STYLES.map(hair => hair.id)).size).toBe(HAIR_STYLES.length);
     expect(HAIR_STYLES.some(hair => hair.id === 'Shaved')).toBe(true);
     expect(BEARD_STYLES.some(beard => beard.id === 'Full')).toBe(true);
     expect(SKIN_COLORS.map(skin => skin.cumulative)).toEqual([.1,.25,.45,.58,.63,.75,.83,.9,1]);

@@ -11,11 +11,12 @@ import {selectStartingHead447} from './starting-head-447.ts';
 import {generateStartingAddictions447} from './starting-addictions-447.ts';
 import {drawStartingSkinColor447} from './starting-skin-color-447.ts';
 import {drawStartingHairColor447} from './starting-hair-color-447.ts';
+import {drawStartingStyles448} from './starting-styles-448.ts';
 import {startingPawn} from './starting-pawns.ts';
 import {bornWimpRecord362} from './wimp-record-362.ts';
 import {combineWorldSeed,type WorldGenerationRandom} from './world-generation-random.ts';
 import type {ClassicScenarioSelection436} from './classic-start-436.ts';
-import type {Pawn} from './types.ts';
+import {SCHEMA_VERSION,type Pawn} from './types.ts';
 
 /** New starts have an ACTUAL private roster counter, not a reconstruction of
  * the global Core world-generation frontier. The caller captures its boundary
@@ -27,7 +28,7 @@ import type {Pawn} from './types.ts';
  * this birth stream. Names, other portrait fields, age ailments and relations
  * remain the delivered adapted model; solid biographies, complete initial health and Core gear are not
  * claimed. In particular these omissions preclude a global Core RNG parity. */
-export function drawStartingCandidate447(random:WorldGenerationRandom,identity:number,scenario:ClassicScenarioSelection436,names:readonly string[]):Pawn {
+export function drawStartingCandidate447(random:WorldGenerationRandom,identity:number,scenario:ClassicScenarioSelection436,names:readonly string[],version:number=SCHEMA_VERSION):Pawn {
  const boundary=random.state;
  // The Need constructor and AddNeed each initialize the same need before
  // moving to the next definition. Player starters have both Rest and Joy.
@@ -70,6 +71,7 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
  const ailments=initialHumanAilments(birthSeed,identity,birth.age);
  if(ailments.length)(pawn.health??=createMedicalRecord(0)).ageAilments=ailments;
  generateStartingAddictions447(pawn,scenario,random);
+ if(version>=448)Object.assign(pawn.appearance,drawStartingStyles448(random,birth.sex,scenario==='lost-tribe'));
  if(scenario==='lost-tribe'){
   if(random.value()<.5){pawn.health??=createMedicalRecord(0);pawn.health.malnutrition=Math.round(random.float(.2,.4)*MALNUTRITION_UNIT);}
   // ForcedHediff's post-generation modifier still checks its chance. The

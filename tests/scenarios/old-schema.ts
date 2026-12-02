@@ -121,6 +121,8 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  // Schema 448 accepts the real Corunan hair and beard definitions. Keep those
+  // values when relabelling a fixture so a historical reader rejects them.
   // Schema 447 rescue sites hold a real person and gear and may own an
   // active OfferHelp job. Keep both records so an older schema rejects them.
   // Schema 446 retains real sleep groups, bed-viewing tasks, quest tickets
