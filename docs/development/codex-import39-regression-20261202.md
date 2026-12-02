@@ -918,3 +918,163 @@ Le premier passage atteint 1820 fichiers et 11975 cas, dont 11483 verts, 440 éc
 - La préparation sociale ne doit pas laisser le budget de chemin au tick précédent. Les deux fichiers sur la récréation et les conflits passent leurs contrôles de reprise. Le passage du voyageur exige une véritable réservation annulée par le service de couchage. Le fichier spatial reste en rejeu sur ce point et sur le passage historique d’un tas superposé du schéma 5 au 6.
 - L’arbre de stockage omettait 21 objets. L’arbre du produit reprend les catégories Core des aliments, des matières végétales, des drogues et des objets. Le contrôle vérifie la couverture de tout le catalogue et la conservation de la permission de chaque objet. Le comportement actuel de la scène historique est comparé sur les six objets, leurs cases, les réglages des deux zones et les affectations qui produisent le transport.
 - Les anciens cas géographiques rejouent un vrai scénario 82 à 32 × 32 et un vrai départ 229. La construction en bois du schéma 32 rejoue une sauvegarde produite pendant le travail. Ces trois reprises attendent leur résultat final.
+
+## Groupe 66
+
+Le premier passage atteint 1848 fichiers et 12169 cas, dont 11668 verts, 449 échecs et 52 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `structure-navigation-commit-v433` | a completed wall blocks the later colonist in the same engine tick after an earlier search warmed geometry |
+| `structure-navigation-commit-v433` | a real released carried patient springs a trap after geometry was read; the later route immediately loses its avoidance surcharge |
+| `structure-navigation-commit-v433` | the environment commit refreshes in-place fence→door membership without array or length changes |
+| `structure-navigation-commit-v433` | the environment commit refreshes in-place fence-gate→door membership without array or length changes |
+| `structure-phases-v305` | confirmed K recaptures ignore damage and fuel clocks while preserving a real medical phase |
+| `structure-phases-v305` | A to C is composed from C after D without changing retained graphs or exposing D values |
+| `structure-phases-v305` | no changed ordinal pays no tuple JSON; full, order, membership, copy, same World and clear re-read |
+| `stylized-surfaces` | stone fragments and cut blocks have several pastel tones in one existing pile batch |
+| `stylized-surfaces` | vegetation uses textured geometry at both distances and switches existing batches to plain materials |
+
+## Groupe 67
+
+Le premier passage atteint 1876 fichiers et 12295 cas, dont 11790 verts, 453 échecs et 52 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `temple-threats-v256` | Temple mechanical originals sleep outside the raid calendar and resume their closed format |
+| `temple-threats-v256` | the common melee decision spends no search while asleep and acquires actual contact after wake |
+| `temple-threats-v256` | the existing ranged admission accepts an awake Temple duty without borrowing mechActive |
+| `test-colony-library` | published catalogue keeps six V98 entries and lists the V101/V103/V104/V105/V106 demonstrations with exact bytes and valid migration |
+
+## Groupe 68
+
+Le premier passage atteint 1904 fichiers et 12514 cas, dont 11996 verts, 458 échecs et 60 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `torch-persistence-v390` | 248 validates both original maps before a neutral249 migration, preserving literal people, policies and paused continuation |
+| `torch-persistence-v390` | future torch kinds in jobs, structures, queued targets, archives, secondary maps and packet upserts refuse before migration |
+| `torch-persistence-v390` | Decoder rejects old future checkpoints and current invalid fuel deltas without changing the confirmed witness |
+| `trade-economy` | preplans finite inventory deterministically; missing categories never increase supported selection weights |
+| `trade-storage` | V87 retains its 75-unit policies on migration and refuses an out-of-version capacity before migration |
+
+## Groupe 69
+
+Le premier passage atteint 1932 fichiers et 12798 cas, dont 12271 verts, 467 échecs et 60 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `traits` | mood and nerves are independent: exact thresholds, no instant happiness, sleep freeze and real crisis above neutral threshold |
+| `traits` | strict neutral migration, conflicts/duplicates/unknowns, mutable copies and snapshots retain the exact personality |
+| `traits` | arrival traits are announced, persist in the letter, transfer once and leave old pending offers neutral |
+| `travel-entry-root-v256` | missing real caravan runtime refuses before clock, needs, incidents, owners or RNG can advance |
+| `tuque-persistence-v384` | new permissions and20-unit bill are prospective, research gated and versioned without touching old durations |
+| `tuque-persistence-v384` | 244 migration validates BOTH maps, preserves literal permissions and rejects every future tuque container |
+| `tuque-persistence-v384` | an old helmet action cannot inherit a tuque replacement duration and future snapshots resync without adoption |
+| `tutorial-start-checks` | a tutorial draws eight candidates who can all fight; other games draw as before |
+| `ui-item-information-v199` | nutrition is per consumed unit and supported mass explicitly belongs to commercial expeditions |
+
+## Groupe 70
+
+Le premier passage atteint 1960 fichiers et 13024 cas, dont 12469 verts, 495 échecs et 60 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `utility-apparel-416` | requires actual research, checks ingredients and strips new catalogue content from 415 |
+| `v90-persistence` | V89 is validated strictly, then receives only prospective V90 persistence |
+| `v90-persistence` | V90 rejects broken furniture, apparel calendars and policy references |
+| `v90-persistence` | Mobilier complexe is an independent 300-point project and Crashlanded revision 5 provenance |
+| `validation-identities-v287` | a refused identity delta does not retain captured membership or damage an older accepted view |
+| `validation-namespace-context` | RAW and non-strict query keep historical permissive owner IDs until strict context is enabled |
+| `validation-resource-reuse-context-v295` | growth-only and inherited sparse packets reuse facts and retain exact old Worlds |
+| `validation-resource-reuse-context-v295` | fresh clocks and owner identities are revalidated despite projection reuse, then recover atomically |
+| `validation-resource-reuse-context-v295` | invalid growth and throw do not publish a pending projection or corrupt subsequent reuse |
+| `vegetarian-fine-persistence-v155` | V154 to V155 changes only schema version and preserves deterministic continuation |
+| `vegetarian-fine-persistence-v155` | declared V154 rejects future piles, carried food, storage, policy, spoilage and illness |
+| `vegetarian-fine-persistence-v155` | declared V154 rejects future bills and filters on active and packed stoves |
+| `vegetarian-fine-persistence-v155` | fire and trade records reject future meal identities before V155 |
+| `vegetarian-fine-persistence-v155` | queued and active physical vegetarian tasks survive V155 and cannot appear in V154 |
+| `vegetarian-fine-persistence-v155` | declared V154 rejects a new meal in a frozen visitor possession |
+| `vent-v383` | strict243 migration is neutral on both maps and rejects future state, kind and packed/archive domains |
+| `veterinary-care-v277` | deer receives one physical dose for its own two anatomical wounds |
+| `veterinary-care-v277` | gazelle receives one physical dose for its own two anatomical wounds |
+| `veterinary-care-v277` | muffalo receives one physical dose for its own two anatomical wounds |
+| `veterinary-care-v277` | dromedary receives one physical dose for its own two anatomical wounds |
+| `veterinary-care-v277` | patient death during medicine transport releases the claim and preserves medicine on saturated ground |
+| `visitor-care-clinical-v360` | V360 rejected queued request has no invitation, drops, RNG, IDs or other command side effects |
+| `visitor-care-clinical-v360` | V360 actual deposit enables normal tending from colony medicine, clinical rest, then unchanged visitor departure |
+| `visitor-care-clinical-v360` | V360 drafted Doctor0 physically rescues a neutral visitor, clears only old tactical intents and preserves draft authority |
+| `visitor-care-clinical-v360` | V360 cancellation of a real drafted rescue edge retains the admitted neutral patient instead of continuing or teleporting it |
+| `visitor-carriers-390` | a downed carrier drops its exact stock and trade keeps the other carriers |
+| `visitor-carriers-390` | a dead carrier drops its exact stock and trade keeps the other carriers |
+| `visitor-carriers-390` | 389 migration changes the number alone and rejects prospective carrier ownership |
+
+## Groupe 71
+
+Le premier passage atteint 1988 fichiers et 13150 cas, dont 12588 verts, 502 échecs et 60 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `visitor-clothing-314` | visitors now carry every represented clothing family and stuff, with the same random draws as before |
+| `visitor-lord-389` | migration keeps the exact previous visit and rejects future lord duties on a 388 save |
+| `weather-incidents-save-v265` | actual ordinary tickets select the two new incidents once, without spending World RNG |
+| `weather-incidents-save-v265` | schema199 validates first and migrates neutrally; adoption waits for an ordinary played step |
+| `weather-incidents-save-v265` | strict snapshot rejection is atomic and a repaired checkpoint preserves old views |
+| `weather-incidents-save-v265` | both incidents resume and expire through real simulation steps with one end notification |
+| `wild-plant-generation-256` | V421 preserves eager tail read groups, tag rereads, empty strings and sparse tag semantics |
+
+## Groupe 72
+
+Le premier passage atteint 2016 fichiers et 13295 cas, dont 12728 verts, 507 échecs et 60 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `wildlife-reservations-v153` | ordered food proposals match the frozen pre-index oracle with active and queued claims |
+| `wood-near-drop301` | Near keeps a real partial absorption when the only available cell fills, rather than reverting a failed full plan |
+| `wooden-surgery-orchestration-v275` | real bed admission, wood and two-dose delivery, atomic administration and completion survive exact checkpoints |
+| `wooden-surgery-orchestration-v275` | hand and foot installations share the real provider and their own work amounts rather than an amputation result |
+| `wooden-surgery-orchestration-v275` | a completed failed installation spends the delivered materials, grants work XP and retains physical consequences without retry |
+
+## Groupe 73
+
+Le premier passage atteint 2044 fichiers et 13439 cas, dont 12843 verts, 525 échecs et 71 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `worker-pause-publication-v486` | pause confirms a played batch without duplicating its real last-tick audio or losing motion |
+| `worker-pause-publication-v486` | every explicitly requested intermediate presentation phase remains at its played tick before pause0 |
+| `worker-pause-publication-v486` | nonzero controls apply at the current point; the20ms wake funds only the later real batch |
+| `worker-pause-publication-v486` | a real regular first-step raid pause remains immediate and its urgent token survives a later manual pause |
+| `worker-pause-publication-v486` | pause-publication failure is unknown, preserves the played batch and stops later simulation work |
+| `world-factions-v256` | scalar stock extraction preserves legacy arrival output, freshness no-op and strict restock boundary |
+| `world-generation` | regional Core geology is persistent, coherent, independent of work RNG and strictly migrated |
+| `world-generation` | same seed reproduces every entity; rectangular boundary fixtures and saved edited maps remain valid |
+| `world-generation` | tutorial resources support a wall and stool even on tiny generated fixtures, including save during work |
+| `world-map-knowledge-v255` | removing the original map preserves only its validated filth witness through a plain away-owner view |
+| `world-map-registry-v255` | 254 validates both literal maps before neutral registry255 wrapping; future fields on either map refuse |
+| `world-map-registry-v255` | two actual formations reserve independently, refuse stolen sources/members and preserve cancellation cargo |
+| `world-map-registry-v255` | last original colony can be abandoned with a real departed caravan; mapless save/reload and settlement preserve owners |
+| `world-map-registry-v255` | legacy stocks stay distinct through migration and origin abandonment without a retrospective merge |
+| `world-map-registry-v255` | RAW local-group state is fully guarded and duplicate cargo identities never disappear behind metadata |
+| `world-map-transport-v255` | active local formations use actual owners and inactive formations are only bounded references |
+| `world-map-transport-v255` | physical camp-root promotion retains pre-tick episodes and reports a simultaneous new arrival once |
+| `world-map-transport-v255` | last-map campaign packet stays usable for actual caravan and post state, with no active map invented |
+
+## Groupe 74
+
+Le premier passage atteint 2072 fichiers et 13561 cas, dont 12958 verts, 527 échecs et 76 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `furniture-resident-presentation` | unaltered public Aulnes payload keeps the historical placements and their order within each zone, then three distinct pots patch exactly |
+| `geographic-resettlement-v257` | commit creates settlement directly, retains original people and exact RAW continuation |
+
+### Reprises des groupes 66 à 74
+
+- Le commerce exotique produisait des piles que ses propres gardes refusaient. Le 450 conserve les deux lances et leurs charges chez la caravane, puis les lances et défenses chez le vaisseau et dans sa livraison. La relecture du 449 reste stricte. Les 29 cas de la reprise du commerce, des utilitaires et des anciens vêtements passent.
+- Le contrôle de durée d’une ancienne tâche de casque échantillonnait des vêtements de schémas ultérieurs. Le vrai témoin 244 garde le casque actif à neuf ticks et refuse quatorze ticks. Les tâches modernes conservent leurs matériaux et leurs réservations.
+- Les oracles de publication distinguent l’ancienne absence de registre de la présence moderne de ses clefs. Le paquet qui remonte l’horloge est refusé avant la validation des plantes. Le contrôle distinct de croissance future et les contrôles d’identité gardent leur rejet exact.
+- Le dépôt de bois utilise un sol réellement remplacé dans la préparation du test. La seule case accessible absorbe une unité et laisse les quatre autres dans le contenant d’origine. La comparaison de flore sépare le catalogue 256 et l’arrivée du champignon de bois au 408.
+- Les opérations en bois atteignent leur vraie fin avant le tirage médical de contrôle. Les réussites réservent les bons membres. L’échec consomme les matériaux et conserve les conséquences physiques et l’expérience. Le test de soins des visiteurs a aussi identifié l’attente de rassemblement avant le début de la durée du séjour.
+- Les petites sauvegardes synthétiques historiques 26, 87, 89, 199, 244 et 254 proviennent respectivement des moteurs Git `870ddecd`, `d38906a6`, `4e144008`, `4c63e6a5`, `e147f81a` et `0f1a8cc1`. Elles servent de témoins de préparation et de migration sans reprendre de données privées.
+- Les huit cas de migration géothermique et les deux cas de construction géothermique passent. Le contrôle de mobilier des Aulnes a pris 164,270 secondes dans le premier passage avec un budget de 20 secondes. Son nouveau budget conserve tous les contrôles de placement, d’ordre et d’identité. Le contrôle de réinstallation attend le refus du service géographique avant hydratation.

@@ -26,6 +26,8 @@ Le contrôle `TestRun` de `TradeRequest` avance aussi ce compteur avant le calcu
 
 Les pourparlers partagent désormais ce flux dès le `TestRun`. Le foyer habité, la faction et le site utilisent trois tirages entiers dans cet ordre. Si aucune faction n’est admissible, le choix du foyer a déjà consommé son tirage. Le `Run` recommence la sélection et tire ensuite `randInt(12,28)` pour l’échéance. Le site civil assemble encore ses tuiles dans l’ordre de la navigation locale. `FastTileFinder.ComputeQueryJob` remplit sa liste Core par incréments atomiques depuis plusieurs fils. La correspondance exacte des tuiles à graine donnée reste ouverte. Les lettres des demandes commerciales et des pourparlers ouvrent leurs vrais dossiers.
 
+Les deux missions de secours figurent dans Quêtes. Leur dossier identifie la personne et la case, indique l’échéance et ouvre cette case dans Monde. Le globe reste une consultation. L’approche, la visite et l’aide utilisent les ordres habituels. Le résultat rejoint l’historique à l’aide apportée ou à la fermeture du site.
+
 `DownedRefugee` et `PrisonerWillingToJoin` ont chacun un producteur natif. Le site possède la personne et ses biens jusqu’à la visite. La carte reçoit les mêmes identifiants. Le réfugié arrive à terre avec ses blessures. Le script Core laisse la chance de faction absente et le producteur du site passe zéro à ce tirage, ce qui le laisse sans faction personnelle. Le prisonnier a une faction geôlière et un emplacement de détention. L’ordre d’aide doit parvenir au contact avant que la personne rejoigne la colonie. À l’échéance d’un site jamais visité, les blessures temporaires du réfugié guérissent. Il entre au registre du monde avec la réception de ses biens et sans carte d’origine. Un test joue cette échéance puis vérifie la relecture exacte.
 
 La recherche de site, les contrôleurs de menaces et les distributions de récompense réemploient leurs représentations locales. Le demandeur, les biographies, les biens, les gardes et la génération de la prison ont encore des écarts.
@@ -52,13 +54,13 @@ Les trois corrections portent sur les tests.
 
 ## Témoins Steam
 
-Onze qualifications complètes avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Le tableau donne le passage après la reprise des références mécaniques en caravane et de l’errance à l’effondrement. Les deux relectures et le contrat sont exacts sur les trois sources. La passe précédente avait mesuré 14,665 s sur Yes, 15,407 s sur Test et 8,395 s sur GeneratedSave.
+La qualification finale du schéma 450 utilise `qualify-rws-witnesses`. Chaque témoin joue 600 ticks locaux, avec contrôle régulier du monde, quatre publications et sonde native d’anniversaire. Les deux relectures sont exactes et le contrôle de contrat relève zéro erreur. Le passage 449 avait mesuré 14,916 s sur Yes, 15,943 s sur Test et 10,859 s sur GeneratedSave.
 
 | Témoin | Lecture et conversion | Relectures | Anniversaire | Publications adoptées | Pertes déclarées |
 | --- | ---: | --- | --- | ---: | ---: |
-| Yes | 14,916 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
-| Test | 15,943 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
-| GeneratedSave, mode développeur | 10,859 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
+| Yes | 11,639 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
+| Test | 10,588 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
+| GeneratedSave, mode développeur | 7,441 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
 
 Les trois empreintes source sont identiques avant et après et à celles des qualifications 447 et 448. Les empreintes de conversion intègrent le numéro du schéma. Les causes terminales absentes des données Core de Yes restent indéterminables.
 
@@ -184,11 +186,37 @@ Le contrôle suivant compare le moteur `85c5c512` à `d1af9ebb`. Les deux moteur
 
 L’écart apparié médian de temps CPU du fil vaut +0,330 ms sur Yes et −1,080 ms sur Les Forges. L’import Yes passe de 14,084 s [13,917–14,252] à 13,692 s [13,496–13,889]. Les paires et la dispersion laissent le seuil de débit de Yes non validé.
 
+Le rejeu avec la correction d’effondrement et les filtres de stockage (`0c458121` côté produit) reprend le même banc et les mêmes entrées. L’état intégral au terme des 720 macros coïncide à nouveau sur chaque monde, hors numéro de schéma.
+
+| Monde | Base médiane [étendue], ms par tick | Lot médiane [étendue], ms par tick | Différence appariée médiane [étendue], ms | Paires plus rapides |
+| --- | ---: | ---: | ---: | ---: |
+| Yes | 32,851 [24,424–42,758] | 27,977 [23,796–49,532] | −0,694 [−8,902 à +13,359] | 8/12 |
+| Les Forges | 46,406 [33,859–57,726] | 48,687 [37,983–55,539] | +2,350 [−10,672 à +16,522] | 4/12 |
+
+Le temps CPU du fil suit ces écarts appariés avec −0,650 ms sur Yes et +3,120 ms sur Les Forges. Les signes divergent de la série précédente. Le passage à ×3 et ×6 dans le client et le seuil d’absence de ralentissement restent à qualifier.
+
+La mesure finale oppose `d1af9ebb` au schéma 450 avec le même banc empaqueté par esbuild sans `--keep-names`. Les deux versions chargent les mêmes octets. L’ordre alterne B/A puis A/B dans un même processus, sur douze paires de 50 macros après 120 macros d’échauffement. Les deux états complets coïncident à la fin, hors numéro de schéma.
+
+| Monde | Base médiane [étendue], ms par tick | Lot médiane [étendue], ms par tick | Écart apparié médian [étendue], ms | Paires plus rapides |
+| --- | ---: | ---: | ---: | ---: |
+| Yes | 23,062 [18,931–28,901] | 23,175 [19,328–33,112] | +0,122 [−7,632 à +7,497] | 6/12 |
+| Les Forges | 37,346 [22,780–58,877] | 35,692 [23,668–45,593] | −1,421 [−16,896 à +12,898] | 7/12 |
+
+L’écart apparié médian du temps CPU du fil est de +0,630 ms sur Yes et de −1,560 ms sur Les Forges. La dispersion et les signes des séries précédentes laissent le seuil d’absence de ralentissement à vérifier.
+
+La lecture et conversion de Yes à froid donnent 12,837 s [10,830–12,869] sur la base et 11,741 s [10,767–12,887] sur le 450. L’ordre est A/B, B/A puis A/B, avec un processus neuf par import. L’écart apparié médian vaut −0,064 s [−1,096 à +0,018]. Les six conversions produisent le même prochain identifiant. Les deux états de la dernière paire sont identiques hors numéro de schéma.
+
 ## Sélection de régression
 
 Le [registre des échecs et de leurs corrections](codex-import39-regression-20261202.md) suit la couverture des fichiers et les reprises ciblées. Le contrôle des capsules accepte les valeurs de loisir du nouvel Atterrissage 447. Les six créations concernées passent leurs deux relectures et la reprise jusqu’à l’ouverture. Le catalogue de recettes autorise la viande humaine dès la création d’une facture de fourrage. Les deux Architectes affichent les coûts avec le matériau choisi. Les caissons ordinaires et spatiaux explosent au dernier tick de leur mèche à partir de leur dernier état admissible. L’éclairage des plantes lit les fonctions de toiture après leur initialisation. L’alphacastor utilise le masque `DendrovoreAnimal`, y compris les croquettes et les produits agricoles récoltés compatibles. Le seuil des anciens schémas reste en vigueur. Le typage complet passe.
 
 Le contrôle des mécanoïdes révèle un écart du produit après le départ réel d’une caravane. Le décodeur connaît les identités occupées mais la garde du tir historique ignorait le propriétaire collectif. La sauvegarde brute et la publication reconnaissent maintenant le vrai colon hors carte dans le refroidissement du tir. Un objet transporté ne peut prendre l’identité d’un ancien humain ou d’un mécanoïde. Les cas positif et forgés sont vérifiés en sauvegarde, en checkpoint et en delta. La page des règles affiche les 25 armes à distance de son catalogue et sa référence de portée pointe sur le calcul réellement utilisé.
+
+Lors d’un effondrement de fatigue, la tâche d’errance est libérée au tirage qui déclenche la chute. Le pas déjà engagé reste payé. Le rejeu préserve le sommeil involontaire, les messages et une sauvegarde relue à l’identique. Les filtres de stockage offrent une case aux 21 objets du catalogue qui manquaient dans l’arbre. Les huit contrôles vérifient les catégories, les intersections et les permissions après relecture.
+
+Le schéma 450 conserve le stock physique déjà généré par le commerce exotique. Les caravanes peuvent transporter les deux lances psychiques. Les vaisseaux exotiques peuvent les échanger et sauvegarder leurs défenses d’éléphant, avec leurs charges et leurs points de structure. Une lance fraîche reste à deux charges. Le vaisseau de vrac refuse cette marchandise. Le rejeu du vaisseau exotique confirme la sauvegarde et le checkpoint intégraux. Le lecteur valide strictement le 449 avant de changer son numéro. Une pièce de ce stock introduite dans le 449 est refusée.
+
+Le contrôleur d’un changement de tenue historique établit maintenant sa durée maximale à partir des vêtements admis par le schéma du fichier. Une ancienne tâche de casque ne peut hériter de la durée d’une capuche introduite ultérieurement. Une sauvegarde de test réellement construite en 244 accepte les neuf ticks du casque et refuse les quatorze ticks forgés.
 
 ## Présentation
 
