@@ -1,6 +1,6 @@
 # Régression du lot 39
 
-Le registre de `scripts/test-regression.mjs` comporte 2 185 fichiers, dont 2 179 au départ et six ajouts du lot. Les campagnes longues et les fichiers retirés restent dans leurs sélections habituelles. Les groupes tournent avec `--maxWorkers=1`.
+Le registre de `scripts/test-regression.mjs` comporte 2 190 fichiers, dont 2 179 au départ et onze ajouts du lot. Les campagnes longues et les fichiers retirés restent dans leurs sélections habituelles. Les groupes tournent avec `--maxWorkers=1`.
 
 Les six premiers groupes ont terminé 168 fichiers et exécuté 1 262 tests, dont 19 échecs. Les intitulés ci-dessous sont ceux du premier passage Vitest. Les trois contrôles graphiques demandés ont été rejoués séparément. Leurs six échecs initiaux et leurs corrections figurent dans [le bilan du lot](codex-import39-20261202.md#régressions-graphiques-déjà-reproduites-sur-la-base).
 
@@ -316,3 +316,11 @@ Le passage initial atteint 644 fichiers et 4 558 cas. Il relève 168 échecs e
 Un défaut de produit explique six échecs du feu. La lecture d’un export par alias constant pendant le chargement circulaire capturait une fonction de toiture avant son initialisation. La correction utilise la liaison vivante du module et conserve les mêmes appels lors du calcul de lumière. Cinq des six cas passent dès la première reprise. Le sixième atteint ensuite sa fixture de secours nocturne, dont le budget de trajet n’était pas calé sur l’heure annoncée.
 
 Les témoins des schémas 47, 86, 150 et 172 proviennent de `31504b8a`, `65fa08c9`, `5b7a94ce` et `1411a1db`. Les reprises des soins, des repas raffinés, des diffuseurs et des recettes de sols passent. Les contrôles d’état physique et de migration de la foudre passent sur le vrai schéma 172. Le scénario historique de l’orage sec exige une reprise à part, avec validation intégrale du témoin public. L’admission du même groupe d’arbres demande encore deux préparations au lieu d’une. Ce dernier diagnostic relève du rendu et son assertion reste intacte.
+## Groupe 24
+
+Le premier passage atteint 672 fichiers et 4 874 cas, dont 4 660 verts, 170 échecs et 44 ignorés. Sur les 316 cas du groupe 24, seuls les deux ci-dessous échouent. Les trois contrôles de cultures repris dans le lot 38 passent dans ce passage.
+
+- `fodder-animals-v316` · `alphabeaver has an explicit fodder diet and prospective admission`. Deux causes. Le foin hérite de `Plant` dans `RoughPlantBase`, absent du masque `DendrovoreAnimal`. L’oracle attend donc son refus. Core définit ce masque à `0x1A91` et autorise notamment `Tree` et `Kibble`. La simulation ne gardait que `Tree`. Le schéma 447 reprend le masque complet pendant que le lecteur historique conserve l’ancien comportement.
+- `fodder-food-v316` · `a valid schema-226 diet migrates neutrally and keeps kibble prospective after ordinary ticks and reload`. Le schéma 226 refuse le registre cartographique actuel avant d’atteindre la politique alimentaire recherchée. Le test utilise désormais l’atelier émis par le code `804c04c4`, puis compare l’étape 226 → 227 à un changement de numéro seul.
+
+Les reprises des groupes 22 à 24 valident le feu et ses coûts, les gardes de panne, le réveil de la réserve, le dromadaire, la télévision depuis le lit et les anciens régimes. La seconde reprise de six fichiers joue 117 cas verts, y compris les admissions et refus par aliment de l’alphacastor. Les reprises longues du scénario public d’orage et des archives de caisson restent à enregistrer. Le contrôle de provenance du caisson a pris 285,5 s en reprise isolée et doit être rejoué avec un budget adapté à cette archive.
