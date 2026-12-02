@@ -1,4 +1,4 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
+import { readHistoricalSave } from './scenarios/old-schema';
 import { SCHEMA_VERSION } from '../src/sim/types';
 import { damageBarrier } from '../src/sim/barriers';
 import { expect,test } from 'vitest';
@@ -29,7 +29,11 @@ test('real ground impact wakes a sleeper, retains rest and resumes the exact dea
   expect(p.state).not.toBe('sleeping');expect(p.need).toBeNull();expect(p.rest).toBeLessThanOrEqual(rest);
   expect(p.disturbance).toEqual({sleepUntilCore:(w.tick-1)*10+1001,lieUntilCore:0});
   expect(w.events.some(e=>e.message.includes('impact'))).toBe(true);resume(w,50);expect(sleepBlocked(w,p)).toBe(true);
-  run(w,55);expect(p.state).toBe('sleeping');const resumed=p.rest;run(w,10);expect(p.rest).toBeGreaterThan(resumed);
+  run(w,Math.floor((p.disturbance!.sleepUntilCore-1)/10)-w.tick);
+  expect(sleepBlocked(w,p)).toBe(true);expect(p.state).not.toBe('sleeping');
+  run(w,1);expect(sleepBlocked(w,p)).toBe(false);
+  for(let i=0;i<60&&p.state!=='sleeping';i++)run(w,1);
+  expect(p.state).toBe('sleeping');const resumed=p.rest;run(w,10);expect(p.rest).toBeGreaterThan(resumed);
 });
 
 test('noise uses hearing, strict radius, connected air and current doors, not a wall-crossing circle or line of sight',()=>{
@@ -89,11 +93,11 @@ test('downed patients never stand from noise or hits; harm wakes only sleeping N
   disturbanceEvents(w).damage(source,w.tick*10,true);
   expect(npc.need).toBeNull();expect(colonist.state).toBe('sleeping');expect(downed.state).toBe('downed');expect(downed.need).toEqual(before);
   disturbanceEvents(w).impact(downed,w.tick*10);expect(downed.state).toBe('downed');expect(downed.need).toEqual(before);resume(w,10);
-  const old=medicalCamp(),saved=JSON.parse(serializeWorld(old));(saved.schemaVersion=61,withoutResearch(saved));
-  const loaded=deserializeWorld(JSON.stringify(saved));expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);expect(loaded.pawns[0].disturbance).toBeUndefined();
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema61.json.gz',import.meta.url)),saved=JSON.parse(raw);
+  const loaded=deserializeWorld(raw);expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);expect(loaded.pawns[0].disturbance).toBeUndefined();
   saved.pawns[0].disturbance={sleepUntilCore:0,lieUntilCore:0};expect(()=>deserializeWorld(JSON.stringify(saved))).toThrow('version 61');
-  for(const value of [[],{},null,{sleepUntilCore:-1,lieUntilCore:0},{sleepUntilCore:0,lieUntilCore:old.tick*10+401},{sleepUntilCore:0,lieUntilCore:0,extra:true}]){
-    const bad=JSON.parse(serializeWorld(old));bad.pawns[0].disturbance=value;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
+  for(const value of [[],{},null,{sleepUntilCore:-1,lieUntilCore:0},{sleepUntilCore:0,lieUntilCore:loaded.tick*10+401},{sleepUntilCore:0,lieUntilCore:0,extra:true}]){
+    const bad=JSON.parse(serializeWorld(loaded));bad.pawns[0].disturbance=value;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
   }
 });
 

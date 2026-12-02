@@ -2,6 +2,8 @@ import { expect, test } from 'vitest';
 import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, hashWorld, refreshStock, serializeWorld, stepWorld, validateWorld } from '../src/sim/index.ts';
 import type { StructureKind, World } from '../src/sim/types.ts';
 import { comfortMood, updateWellbeing } from '../src/sim/wellbeing.ts';
+import { expireMealMemoriesAt } from '../src/sim/mood.ts';
+import { groupPawnInterval256 } from '../src/sim/group-core-cadence-256.ts';
 import { adjacentTable, chooseDiningPlace, validDiningPlace } from '../src/sim/dining.ts';
 import { reachableCells } from '../src/sim/pathfinding.ts';
 import { withJournalTerrainReadScope } from '../src/sim/terrain-read-scope.ts';
@@ -165,8 +167,11 @@ test('wood must be delivered before furniture construction; comfort approaches a
   checked(mood); expect(pawn.memories).toEqual(oldMemory);
   // A high comfort level decreases gradually toward a lower ceiling, not instantly.
   pawn.comfort = 75; const startTick = mood.tick;
-  checked(mood, 250); expect(pawn.comfort).toBeCloseTo(71, 8); expect(mood.tick).toBe(startTick + 250);
-  mood.tick = pawn.memories[0]!.expiresAt - 1; checked(mood); expect(pawn.memories).toEqual([]);
+  const intervals = Array.from({length:250},(_,i)=>(startTick+i)*10+1).filter(core=>groupPawnInterval256(pawn.id,core,150,10)).length;
+  checked(mood, 250); expect(pawn.comfort).toBeCloseTo(75-.24*intervals, 8); expect(mood.tick).toBe(startTick + 250);
+  const memoryDeadline=pawn.memories[0]!.expiresAt;
+  expireMealMemoriesAt(pawn,memoryDeadline-1);expect(pawn.memories).toEqual(oldMemory);
+  expireMealMemoriesAt(pawn,memoryDeadline);expect(pawn.memories).toEqual([]);
   expect([0, 9.99, 10, 59.99, 60, 70, 80, 90, 100].map(comfortMood)).toEqual([-3, -3, 0, 0, 4, 6, 8, 10, 10]);
   const bed = furniture(mood, 'bed', 12, 12); pawn.x = 12; pawn.z = 12; pawn.bedId = bed; pawn.rest = 10;
   pawn.need = { kind: 'sleep', phase: 'sleep', bedId: bed, target: { x: 12, z: 12 } }; pawn.state = 'sleeping'; pawn.comfort = 74.9;

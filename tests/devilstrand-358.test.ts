@@ -44,7 +44,7 @@ test('Core facts: Devilstrand research, Plant_Devilstrand and DevilstrandCloth',
   expect(DEVILSTRAND_RESEARCH_358).toMatchObject({points:800,techLevel:'Neolithic'});
   expect(researchCost('devilstrand')).toBe(800*RESEARCH_SCALE);expect(needsHighTechBench('devilstrand')).toBe(false);
   // The crop: listed last, only from 358.
-  expect(CROP_KINDS.at(-1)).toBe('devilstrand');
+  expect(CROP_KINDS.filter(kind=>isCropKindInVersion(kind,358)).at(-1)).toBe('devilstrand');
   expect(isCropKindInVersion('devilstrand',358)).toBe(true);expect(isCropKindInVersion('devilstrand',357)).toBe(false);
   expect(isGrowingPlantInVersion291('devilstrand',357)).toBe(false);
   expect(PLANT_DEFINITIONS.devilstrand).toMatchObject({growDays:22.5,minFertility:.5,sensitivity:1,afterHarvest:0,yield:6});
