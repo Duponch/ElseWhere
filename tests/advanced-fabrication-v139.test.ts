@@ -39,7 +39,8 @@ test('Core chain needs Fabrication, a powered high-tech desk and a powered analy
   expect(PRODUCTION_RECIPES['make-advanced-component']).toMatchObject({station:'fabrication-bench',units:34,workTicks:1000,outputUnits:1});
   expect(ADVANCED_COMPONENT_REQUIREMENTS).toEqual({component:1,steel:20,plasteel:10,gold:3,skill:8});
   expect(stationRecipes(w.structures.find(s=>s.kind==='fabrication-bench')!)).toEqual([
-    'make-component','make-advanced-component','make-recon-helmet','make-recon-armor',
+    'make-component','make-advanced-component','make-charge-rifle','make-charge-lance',
+    'make-recon-helmet','make-recon-armor','make-marine-helmet','make-marine-armor',
     'make-bionic-leg','make-bionic-eye','make-bionic-heart','make-bionic-arm','make-bionic-spine',
     'make-bionic-stomach','make-bionic-ear','make-bionic-tongue','make-bionic-jaw',
   ]);
