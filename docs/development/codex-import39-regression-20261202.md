@@ -1,6 +1,6 @@
 # Régression du lot 39
 
-Le registre de `scripts/test-regression.mjs` comporte 2 190 fichiers, dont 2 179 au départ et onze ajouts du lot. Les campagnes longues et les fichiers retirés restent dans leurs sélections habituelles. Les groupes tournent avec `--maxWorkers=1`.
+Le registre de `scripts/test-regression.mjs` comporte 2 191 fichiers, dont 2 179 au départ et douze ajouts du lot. Les campagnes longues et les fichiers retirés restent dans leurs sélections habituelles. Les groupes tournent avec `--maxWorkers=1`.
 
 Les six premiers groupes ont terminé 168 fichiers et exécuté 1 262 tests, dont 19 échecs. Les intitulés ci-dessous sont ceux du premier passage Vitest. Les trois contrôles graphiques demandés ont été rejoués séparément. Leurs six échecs initiaux et leurs corrections figurent dans [le bilan du lot](codex-import39-20261202.md#régressions-graphiques-déjà-reproduites-sur-la-base).
 
@@ -543,3 +543,238 @@ Le premier passage atteint 1092 fichiers et 7373 cas, dont 7044 verts, 279 éche
 | --- | --- |
 | `native-front-home-story-catalogue` | Home and Scenario keep distinct navigation controls, unavailable scenarios and the Options return path |
 | `native-info-card` | shows only species trainables and separates maintenance intent from acquired progress, without filling an invented journal |
+
+## Groupe 40
+
+Le premier passage atteint 1120 fichiers et 7533 cas, dont 7202 verts, 281 échecs et 50 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `native-pawn-identity-378` | shows pending movement/heterogeneous queues with player-facing names |
+| `native-pregame-setup-layout` | wide setup keeps all12 skills and8 names reachable at720px; portrait uses the right header space, not Bio padding |
+
+Deux oracles historiques sont corrigés. Le résumé suit le préfixe mobilité réservée avant la file générale. La création vérifie la vraie carte Bio, ses douze compétences et les huit noms visibles à 720 px, avec le portrait à droite. Les assertions portent sur les rectangles visibles.
+
+## Groupe 41
+
+Le premier passage atteint 1148 fichiers et 7754 cas, dont 7421 verts, 283 échecs et 50 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `native-thing-panes` | keeps every control of the old animal dossier reachable |
+| `native-windows-choices` | validates schema 386 before the number-only migration and grants no letter choices retroactively |
+
+Défaut produit corrigé dans la fiche animale : le tableau complet des cinq politiques vétérinaires atteint la carte Santé. Le test active successivement les cinq vraies commandes et vérifie leur effet dans le monde. L’oracle des lettres construit un vrai schéma 386 avec `asOldSchema`, refuse toujours la lettre future et conserve exactement l’archive historique. Reprise des groupes 40 et 41 sur les quatre fichiers, 29 cas verts.
+
+## Groupe 42
+
+Le premier passage atteint 1176 fichiers et 7881 cas, dont 7542 verts, 288 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `natural-rubble-presentation-256` | keeps six historical slots and allocates actual visible variants for both new rubble kinds |
+| `natural-terrain-movement-v256` | a declared8x8 real empty-landscape fixture separates physical movement, route perception and finished bridge/floor overrides |
+| `natural-scene-presentation/traces` | default mutable readScene and literal read preserve Proxy trace, values and current changes |
+| `natural-scene-presentation/traces` | holes and sentinel throws retain exact reads, partial changes and subsequent recovery |
+| `natural-scene-presentation/traces` | historical getter reentrance introduces no new scope, callback or mutable read behavior |
+
+## Groupe 43
+
+Le premier passage atteint 1204 fichiers et 8084 cas, dont 7743 verts, 290 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `navigation-budget` | goal-bounded floods retain the full-flood nearest food and exact path across ties, walls and unreachable goals |
+| `nutrient-paste-logistics-v282` | a kitchen without stockpile zones fills its hopper by ordinary hauling and resumes while carrying |
+
+Les coûts de trajet sont vérifiés en ticks Core pour un humain et en coûts fixes pour le champ anonyme. Celui-ci est comparé sur 120 cartes à un Dijkstra indépendant qui compte aussi le coût du gazon. Le porteur de trémie transporte la pile entière de la fixture. La reprise en main, la livraison et la relecture restent vérifiées. L’atlas de saleté vérifie ses 11 familles physiques, les trois alias de peinture et la présence réelle des deux types de gravats. Ces quatre fichiers passent. Les traces Proxy du groupe 42 conservent leurs assertions exactes en attendant l’analyse du lecteur de rendu.
+
+## Groupe 44
+
+Le premier passage atteint 1232 fichiers et 8317 cas, dont 7967 verts, 299 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `origami-bestiary-geometry` | covers all56 current species while distinguishing36 source recipes,9 adaptations and11 protected identities |
+| `origami-endpoint-color` | all P/K/M color samples execute before the first coverage If; neither endpoint nor fractional branch contains an implicit-derivative texture sample |
+| `origami-endpoint-color` | actual Standard retains nine executed P/K/M reads near and three far, and Default/explicit-zero preserve their existing strict guards |
+| `origami-endpoint-color` | real ResourceLayer construction selects endpoints only for its zero-relief painted body and wind clone |
+| `origami-extra-assets-contours` | extra Origami solids use real face-ribbon meshes with the body pose, masks and resident instance streams |
+| `origami-extra-assets-contours` | capsule ribbon width and irregularity change only model-space positions while retaining the source mesh and fade graph |
+| `origami-extra-assets-contours` | door capacity replacement rebinds brush instance streams and retires the obsolete ribbon geometry |
+| `origami-flora-props` | resource integration retains two opaque sources and four batched reference companions, masks, wind and growth |
+| `origami-flora-props` | physical grass retains one resident surface with a matching Origami brush companion |
+
+Le catalogue des modèles compare tous les résidents à la liste des espèces, avec les deux alias explicites poule/dindon et oie/canard. Le manifeste inclut l’alphacastor et la boucle contrôle la géométrie de chaque ajout. Les cinq cas du fichier passent.
+
+## Groupe 45
+
+Le premier passage atteint 1260 fichiers et 8413 cas, dont 8058 verts, 304 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `origami-opaque-elephant-atlas` | complete actual elephant fits2048 at256 density with all clinical/UV bits and all372 triangles retained |
+| `origami-reference-painter-edges` | keeps the original physical skirt arithmetic and triangle/UV emission |
+| `origami-relief-lod` | real Origami surface, ink and wear factories share one gate while Default and explicit zero admit none |
+| `origami-resource-contours` | empty crop painted bands share resident transforms and restore the public compile warmup counts |
+| `origami-resource-zero-wear` | a real zero-wear resource layer never creates wear materials, meshes or registrations |
+
+Les oracles de rendu vérifient les surfaces résidentes qui portent leur trait, l’usure indépendante, les repères source et joints anatomiques préservés de l’éléphant, et la couverture de papier dans le même canal. Les vérifications de visibilité, de croissance, de l’occupation réelle de leurs instances, de retrait de géométrie, de relâchement des ressources et de refus de l’usure désactivée restent actives. Les emplacements des lectures de hauteur et les retours arrière utilisent le vrai compilateur ou l’API native de préparation. Aucun code de rendu n’a été modifié.
+
+## Groupe 46
+
+Le premier passage atteint 1288 fichiers et 8595 cas, dont 8236 verts, 308 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `origami-zero-pipeline` | only style or an enabled-effect boundary requires a new display preparation |
+| `origami-zero-pipeline` | a rejected effect boundary cannot partially change preferences, uniforms or pending paint demand |
+| `origami-zero-pipeline` | zero relief removes height sampling while retaining RGB sampling, face masks and contour alpha sampling |
+| `owned-deterioration-structures` | membership/order edits, checkpoints and genuine two-map projections remain full structural boundaries |
+
+## Groupe 47
+
+Le premier passage atteint 1316 fichiers et 8794 cas, dont 8434 verts, 309 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `party-ui-v472` | V472 old and unknown future schema views stay closed |
+
+## Groupe 48
+
+Le premier passage atteint 1344 fichiers et 8963 cas, dont 8597 verts, 315 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `pawn-portrait-common-rig` | portraits project true common-rig triangles with Source nose/jaw/torso, distinct apparel/eyes and the real stowed EMP attachment in both styles |
+| `pemmican-persistence-v389` | 247 migration preserves both maps, motion, policies and archives literally, granting only the schema number |
+| `pemmican-persistence-v389` | future pemmican tokens refuse before old migration across item, policy, progress, recipe, archives and either map |
+| `pemmican-persistence-v389` | old checkpoint and delta reject future records without changing the last adopted snapshot |
+| `pemmican-presentation-v389` | V389 research node reads actual integer micro-points, distinct placement and schema admission |
+| `personal-orders-transport-378` | public rejects schema377 future fields and malformed378 data before adoption |
+
+## Groupe 49
+
+Le premier passage atteint 1372 fichiers et 9095 cas, dont 8724 verts, 320 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `planet-group-domain` | preserves physical contact, per-member meeting/exit cells and original collective owners |
+| `planet-group-domain` | redirects from the engaged boundary, retains its cost, and emits a single arrival after the zero checkpoint |
+| `planet-group-domain` | rests for the whole night even at100 or across95, resumes at06, and keeps the strict22/final-push boundaries |
+| `planet-validation-context-v217` | real group formation and physical departure retain all owner and conservation guards with an opaque planet context |
+| `plasteel-knife-presentation-v444` | the new blank uses a finite resident cargo range without extending either ordinary pawn rig |
+
+## Groupe 50
+
+Le premier passage atteint 1400 fichiers et 9234 cas, dont 8853 verts, 330 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `pod-rescue-demo-v187` | published capsule scene matches its explicit generator and manifest checksum, with no patient fabricated |
+| `pod-rescue-transport-v187` | schema 174 is validated before a neutral migration; pod world and pawn fields cannot be smuggled into it |
+| `pod-rescue-transport-v187` | cheap snapshot decoding rejects incoherent pod deltas atomically and retains the previous adopted state and revision |
+| `power-validation-v286` | each read detects parent removal or movement instead of preserving formerly valid connections |
+| `power-validation-v286` | a refused delta preserves its predecessor and the same valid packet remains admissible |
+| `power-validation-v286` | checkpoint replacement cannot inherit a previously accepted electrical parent |
+| `predation-navigation-v191` | weighted directed furniture/floor routes, open/closed door corners and fence permission match two independent references |
+| `predation-navigation-v191` | fresh captures observe obstacle and floor edits at the same tick while preserving World and both PRNGs |
+| `prepared-crop-timber-producers` | actual crop growth/tint and writer transitions retain canonical IDs; leafless, retirements and recycling update only actual demand |
+| `prepared-crop-timber-producers` | real crop capacity growth preserves sparse variant IDs and stays within eight actual vertex buffers |
+
+## Groupe 51
+
+Le premier passage atteint 1428 fichiers et 9420 cas, dont 9035 verts, 334 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `prison-break-save-v269` | breakout is prospective schema 204 and old saves migrate without adopting a history |
+| `prison-break-save-v269` | active and completed histories round trip without changing pawn, possessions or RNG |
+| `prison-break-save-v269` | a malformed active delta resyncs atomically and does not consume the valid revision |
+| `prison-break-v269` | saving before the next hash check preserves stream, activation and the played continuation |
+
+## Groupe 52
+
+Le premier passage atteint 1456 fichiers et 9572 cas, dont 9174 verts, 347 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `prosthetics-presentation-v449` | original prosthetic shapes reuse ground/cargo/portrait geometry and leave the ordinary human rig unchanged |
+| `prosthetics-presentation-v449` | storage and item information expose one physical prosthesis per item without weapon quality or fictitious clinical effects |
+| `pump-shotgun-322` | visitors may sell a pump shotgun or an EMP launcher from schema 322, with the same random draws |
+| `raids-v105` | a failed introductory opportunity does not make the first ordinary raid fixed |
+| `raids-v105` | intro is fixed; an adopted Cassandra occasion has priced physical raiders and saved roster |
+| `raids-v105` | minimum ordinary budget makes one physical melee drifter with knife durability |
+| `rain-electric-demo-v194` | a real first continuation adopts the stream, makes the Core97 contact and replays exactly after it |
+| `rain-electric-demo-v194` | the published forty-fourth scene matches its strict generated initial state and exact SHA |
+| `rain-electric-save-v194` | strict 180 migration stays neutral until actual resume, and forbids future rain state |
+| `rain-electric-save-v194` | schema 180 refuses a future tailoring switch or flick job independently of rain state |
+| `rain-electric-save-v194` | an old disconnected tailoring bench migrates neutrally and starts only after a real resumed tick |
+| `rain-electric-v194` | the installed catalogue properties, real activity, battery threshold and anchor roof remain distinct |
+| `ranged-mech-presentation-v219` | a real ranged expiry emits one existing shot cue at the mechanical origin and loading that record emits none |
+
+## Groupe 53
+
+Le premier passage atteint 1484 fichiers et 9725 cas, dont 9317 verts, 357 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `ranged-mech-ui-transport-v219` | both new corpses use their original identity/body and reject mismatched anatomy atomically in checkpoints and deltas |
+| `ranged-mech-ui-transport-v219` | 196 keeps Scyther legal but refuses ranged bodies, actors and own future corpse filters without adopting a revision |
+| `ranged-mech-ui-transport-v219` | historical cooldown cannot alias any collective member or item after its real physical departure |
+| `ranged-mech-ui-transport-v219` | inspector switches 32/30/20 actual rows, keeps literal target names and focusable reasons, and separates suspended Busy history |
+| `recreation-chess` | a colon delivers real wood and completes a chess-table construction job |
+| `recreation-chess` | two players use distinct adjacent seats; only active play gives joy and intellectual XP, and survives replay |
+| `recreation-chess` | seat destruction releases chess before a save and V121 migration adds no retroactive play |
+| `recreation-chess` | chess needs manipulation, stops on loss of both hands, and reports the real activity |
+| `recreation` | physical horseshoes: delivered construction, three reserved players, transit, interruption, occlusion and exact saves |
+| `recreation` | skygazing requires arrival; unavailable or boring activities give no joy; V123 migration adds no past joy |
+
+## Groupe 54
+
+Le premier passage atteint 1512 fichiers et 9877 cas, dont 9468 verts, 358 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `resident-resource-base-v431` | resident crop references preserve complete matrices, colors, slots and upload ranges through growth and actual blight |
+
+## Groupe 55
+
+Le premier passage atteint 1540 fichiers et 10034 cas, dont 9622 verts, 361 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `retours-20261122-visual-selection` | every species keeps baby < juvenile < adult, including the smaller Core goat and pig babies |
+| `retours-20261128-inspection` | finished shelf opens the unified storage layout with fixed settings/search and a separate catalogue, including narrow scroll |
+| `review-regressions-v349` | V349 expiry at the exact pile cap replaces one retired wrapper with one physically planned new stack atomically |
+
+## Reprises des groupes 49 à 55
+
+- Les verrous de caravane du contrôle planétaire V217 utilisent le vrai ordre de zone de foyer. Le contrôle distinct de l’ancien voyage collectif travaille sur des données antérieures au registre de campagnes.
+- Les capsules de secours et les évasions utilisent des sauvegardes produites respectivement aux schémas 174 et 203. Les contrôles conservent le refus de données futures, la propriété, l’horloge et l’identité complète après lecture. La réception des messages électriques et la récupération des prisonniers comparent la projection réellement publiée.
+- Les contrôles de terrain conservent une référence de coût indépendante, y compris la pénalité Core de l’herbe et du sol en poursuite. Les formes du couteau, des cultures et des arbres suivent le catalogue résident en contrôlant les plages et les formes utiles.
+- Les 17 contrôles pluie et appareils sont verts. L’atelier provient d’une stricte sauvegarde 180, le scénario publié garde son SHA et sa décharge à Core97, le catalogue des équipements conserve son ordre et chaque admissibilité est éprouvée. Le contrôle commercial du fusil à pompe compare les véritables catalogues 321 et 322, avec le même état aléatoire sur les deux bras.
+
+## Groupe 56
+
+Le premier passage atteint 1568 fichiers et 10173 cas, dont 9758 verts, 364 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `rocket-swarm-414` | a selected colonist walks into contact and arms the reserved launcher after reloading |
+| `room-commands-v329` | disposes old command owners on two Core OFF/ON cycles and ignores their delayed callbacks |
+| `room-market-value` | compte chaque sol construit, mais pas le naturel ou le bois brûlé |
+
+## Groupe 57
+
+Le premier passage atteint 1596 fichiers et 10399 cas, dont 9977 verts, 371 échecs et 51 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `rules-page` | names existing files, symbols, notes and related rules |
+| `rules-page` | copies the values of the code |
+| `rws-developer-import-381` | normal schemas and missing or falsified exception records are refused; 380 normal migration creates no marker |
+| `rws-developer-import-381` | a native existing bill runs before research, reloads mid-work, and cannot be added by command |
+| `sandbags-bridge-v207` | same-tick sandbag damage and destruction deltas retain old Worlds and refuse a corrupt late ledger atomically |
+| `sandbags-bridge-v207` | physical sandbag deconstruction publishes its prospective textile ledger and ground restitution without altering earlier frames |
+| `sandbags-bridge-v207` | corrupt sandbag checkpoint/delta structure, blueprint, removal, package and future 188 fields leave decoder revision intact |

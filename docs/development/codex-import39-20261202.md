@@ -6,13 +6,15 @@ Base `d1af9ebb`, Core 1.6.4871 sans extension. Le lot suit [le bilan d’import 
 
 Les quatre scénarios génèrent le groupe actif puis les candidats de réserve à partir d’un même compteur Verse. Une nouvelle proposition repart après le dernier candidat produit. L’aperçu, le renommage et la création rejouent les bornes enregistrées par le sélecteur. Ce compteur est transitoire et la colonie provisoire utilisée par l’import conserve sa règle 445.
 
-Le double passage dans les initialiseurs de besoins, le tirage d’âge et l’intervalle d’initialisation qui le suit précèdent le choix de la tête et des biographies. Le choix de la tête utilise la graine privée de l’identité d’aperçu, les six formes éligibles dans l’ordre des defs et cinq propositions pondérées. Il laisse le flux de naissance intact. Le portrait annoncé est conservé quand la carte attribue l’identifiant définitif. Les biographies mélangées, les traits, la forme du corps, les compétences et les passions avancent le compteur partagé avec leurs canaux entiers ou flottants. Entre le corps et les compétences, la mélanine utilise les neuf teintes Core déjà représentées, les seuils en simple précision et les deux tirages du jeu sans Biotech installé. La couleur des cheveux suit les 18 gènes, le filtre du teint, la variation de luminosité et le grisonnement après 40 ans. Le résultat est arrondi au plus proche dans la couleur RGB24 enregistrée. Une installation où Biotech est présent mais désactivé peut intercaler un sélecteur de conflits de gènes. Les coiffures et les barbes gardent la construction d’Elsewhere.
+Le double passage dans les initialiseurs de besoins, le tirage d’âge et l’intervalle d’initialisation qui le suit précèdent le choix de la tête et des biographies. Le choix de la tête utilise la graine privée de l’identité d’aperçu, les six formes éligibles dans l’ordre des defs et cinq propositions pondérées. Il laisse le flux de naissance intact. Le portrait annoncé est conservé quand la carte attribue l’identifiant définitif. Les biographies mélangées, les traits, la forme du corps, les compétences et les passions avancent le compteur partagé avec leurs canaux entiers ou flottants. Entre le corps et les compétences, la mélanine utilise les neuf teintes Core déjà représentées, les seuils en simple précision et les deux tirages du jeu sans Biotech installé. La couleur des cheveux suit les 18 gènes, le filtre du teint, la variation de luminosité et le grisonnement après 40 ans. Le résultat est arrondi au plus proche dans la couleur RGB24 enregistrée. Une installation où Biotech est présent mais désactivé peut intercaler un sélecteur de conflits de gènes.
 
 `PawnAddictionGenerator` utilise le même compteur juste après les compétences. Il applique la chance de la faction, les exclusions technologiques et l’abstinence, dans l’ordre des `ChemicalDef` installées. L’addiction, la tolérance et les complications du foie ou des reins passent par le dossier clinique existant. Six tests vérifient les frontières de probabilité, la séquence des tirages et le raccordement au constructeur des candidats.
 
 Le tirage des coiffures et des barbes reprend `PawnStyleItemChooser` après la santé et avant les modificateurs du scénario. Astropolitan emploie les 26 coiffures urbaines et les poids de barbes urbaines et rurales. Corunan emploie ses 12 coiffures et ses 10 choix de barbe. Une femme n’alloue aucun tirage de barbe en Core sans DLC. Les candidates et candidats partagent le même flux, avec accumulation en simple précision et ordre des définitions Core. Les nouveaux identifiants utilisent les formes originales communes aux deux styles graphiques. Le schéma 448 valide le 447 avant de ne changer que son numéro. Les styles tribaux ajoutés dans le 448 restent réservés aux nouvelles naissances de départ. Le lecteur RWS conserve sa sélection précédente.
 
-La génération complète reste ouverte. `PawnBioAndNameGenerator` dispose de biographies fixes et de banques de noms. `PawnGenerator` ajoute les affections de l’âge, de la technologie, les vêtements et les autres biens, et cherche les relations dans le monde déjà généré. Elsewhere conserve ses noms, ses profils de santé hors addictions, son équipement et son graphe de relations dans ces étapes. Les étapes adaptées déplacent encore le compteur global à graine égale.
+La génération complète reste ouverte. La lecture des TextAsset de l’installation 1.6.4871 donne 356 prénoms masculins, 312 féminins, 15 surnoms masculins, 11 féminins, 42 mixtes et 988 noms de famille dans les six listes `Names`. Le flux de biographies contient 16 435 occurrences ouvrantes `PawnBio` au comptage brut, avant les filtres de `SolidBioDatabase`. `GeneratePawnRelations` échantillonne des candidats parmi les personnes déjà générées, puis opère deux loteries pondérées. `GenerateInitialHediffs` tire les blessures ou pertes de membres par tranches d’un huitième de l’espérance de vie, parcourt les anniversaires simulés, puis peut ajouter des affections technologiques avant les addictions. Elsewhere conserve ses noms, ses profils de santé hors addictions, son équipement et son graphe de relations dans ces étapes. Ces adaptations déplacent le compteur à graine égale.
+
+Le contrôle des intervalles rejoue la version demandée par le constructeur. Une équipe préparée en 447 conserve ses bornes de naissance même après l’ajout des tirages de style dans le 448. La création native affiche les quatre départs dans le catalogue et reprend les quantités de `CLASSIC_STARTS_436` dans la fiche de chaque départ.
 
 ## Quêtes
 
@@ -22,15 +24,18 @@ Le contrôle `TestRun` de `TradeRequest` avance aussi ce compteur avant le calcu
 
 À la génération de la racine `TradeRequest` retenue, l’échéance d’acceptation précède une nouvelle sélection sur le même flux. Carte, établissement et produit utilisent des entiers, même quand un seul choix est admissible. Core poursuit la génération des récompenses si la durée de ce second trajet vaut −1. Elsewhere conserve les tirages de la préparation privée puis refuse le dossier, car le registre exige une durée positive. Les sélecteurs et les récompenses restent bornés par les catalogues et la navigation d’Elsewhere.
 
+Les pourparlers partagent désormais ce flux dès le `TestRun`. Le foyer habité, la faction et le site utilisent trois tirages entiers dans cet ordre. Si aucune faction n’est admissible, le choix du foyer a déjà consommé son tirage. Le `Run` recommence la sélection et tire ensuite `randInt(12,28)` pour l’échéance. Le site civil assemble encore ses tuiles dans l’ordre de la navigation locale. `FastTileFinder.ComputeQueryJob` remplit sa liste Core par incréments atomiques depuis plusieurs fils. La correspondance exacte des tuiles à graine donnée reste ouverte. Les lettres des demandes commerciales et des pourparlers ouvrent leurs vrais dossiers.
+
 `DownedRefugee` et `PrisonerWillingToJoin` ont chacun un producteur natif. Le site possède la personne et ses biens jusqu’à la visite. La carte reçoit les mêmes identifiants. Le réfugié arrive à terre avec ses blessures. Le script Core laisse la chance de faction absente et le producteur du site passe zéro à ce tirage, ce qui le laisse sans faction personnelle. Le prisonnier a une faction geôlière et un emplacement de détention. L’ordre d’aide doit parvenir au contact avant que la personne rejoigne la colonie. À l’échéance d’un site jamais visité, les blessures temporaires du réfugié guérissent. Il entre au registre du monde avec la réception de ses biens et sans carte d’origine. Un test joue cette échéance puis vérifie la relecture exacte.
 
 La recherche de site, les contrôleurs de menaces et les distributions de récompense réemploient leurs représentations locales. Le demandeur, les biographies, les biens, les gardes et la génération de la prison ont encore des écarts.
 
 ## Trajets et télévision
 
-- `JobDriver_DoBill` reprend séparément l’approche d’un ingrédient, sa livraison au point d’interaction et le dernier déplacement vers l’établi. Le retour final vérifie les ingrédients effectivement posés, même si `targetB` désigne encore un objet consommé ou déplacé. Pendant la collecte opportuniste, le stock déjà porté est conservé avec le prochain prélèvement même lorsque la source l’a retiré du manifeste du job. Le modèle local dépose le stock porté avant le prélèvement suivant. Le pas engagé vers la source n’est pas repris pour ce cas.
+- `JobDriver_DoBill` reprend séparément l’approche d’un ingrédient, sa livraison au point d’interaction et le dernier déplacement vers l’établi. Le retour final vérifie les ingrédients effectivement posés, même si `targetB` désigne encore un objet consommé ou déplacé. Au schéma 449, la collecte opportuniste compatible conserve le pas engagé vers la source et les deux réservations. Le colon fusionne le prélèvement à portée réelle dans l’original déjà porté. La capacité de portage du moment fixe la quantité prise. Le lecteur valide le 448 avant de changer son seul numéro. La suite du chemin et les dépôts maintiennent leur représentation locale. Les réservations que cette géométrie empêche de réunir conservent une livraison distincte.
 - `JobDriver_PaintBuilding`, `JobDriver_PaintFloor` et les deux pilotes de décapage reprennent le pas engagé de collecte ou d’approche pour chaque surface retenue. Un compteur actif ne devient du travail que lorsque le personnage se trouve sur le bon toil. Le jeu source ne sérialise pas le suffixe du `PawnPath`. Le moteur recalcule ce suffixe et garde le repli local lorsqu’un déplacement source ne correspond plus à la géométrie convertie.
-- `Toils_LayDown`, `ThinkNode_Priority_GetJoy`, `JobGiver_GetJoyInBed` et `JoyGiver_WatchBuilding` déclenchent un vrai loisir au lit. La revue utilise un intervalle de 211 ticks Core déphasé par l’identité et observé au macro-tick. Le colon doit être éveillé et déjà allongé. La tâche réserve sa place, respecte le seuil de loisir, le planning, la capacité, l’alimentation et la visibilité du téléviseur et démarre sans crédit anticipé. La convalescence peut reprendre à la même place après l’arrêt du téléviseur. Dans le sommeil ordinaire, la revue intervient uniquement lorsque le réveil coïncide avec la fenêtre et que le lit est encore occupé. Les choix concurrents de prière et de méditation sont représentés dans le choix pondéré. Les activités correspondantes au lit restent à produire. L’accessibilité utilise le contact local du meuble et le tirage de loisir utilise la source de simulation existante.
+- `Pawn_PathFollower.StartPath` remet à zéro le crédit de déplacement si la prochaine case porte une porte utilisable encore en cours d’ouverture et dont le délai réel dépasse 20 ticks Core. L’import applique cette séparation au pas déjà payé, y compris si son compteur sérialisé n’a encore rien consommé. Une porte ouverte ou déjà assez rapide conserve le crédit documenté.
+- `Toils_LayDown`, `ThinkNode_Priority_GetJoy`, `JobGiver_GetJoyInBed` et `JoyGiver_WatchBuilding` déclenchent un vrai loisir au lit. La revue utilise un intervalle de 211 ticks Core déphasé par l’identité et observé au macro-tick. Le colon doit être éveillé et déjà allongé. La tâche réserve sa place, respecte le seuil de loisir, le planning, la capacité, l’alimentation et la visibilité du téléviseur et démarre sans crédit anticipé. `GenClosest` exige une route vers la case du téléviseur en mode `OnCell`, vérifiée sans déplacer le colon. Une réservation de démontage exclut le meuble dès l’admission. La convalescence peut reprendre à la même place après l’arrêt du téléviseur. Dans le sommeil ordinaire, la revue intervient uniquement lorsque le réveil coïncide avec la fenêtre et que le lit est encore occupé. Les choix concurrents de prière et de méditation sont représentés dans le choix pondéré. Les activités correspondantes au lit restent à produire. Le tirage de loisir utilise la source de simulation existante.
 
 ## Régressions graphiques déjà reproduites sur la base
 
@@ -47,15 +52,15 @@ Les trois corrections portent sur les tests.
 
 ## Témoins Steam
 
-Sept qualifications complètes avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Les temps ci-dessous viennent de la passe au schéma 448.
+Dix qualifications complètes avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Le tableau donne le dernier passage, sur `30f1b3d5` et les reprises de tests qui le suivent. Les deux relectures et le contrat sont exacts sur les trois sources. La passe précédente avait mesuré 15,675 s sur Yes, 12,419 s sur Test et 8,246 s sur GeneratedSave.
 
 | Témoin | Lecture et conversion | Relectures | Anniversaire | Publications adoptées | Pertes déclarées |
 | --- | ---: | --- | --- | ---: | ---: |
-| Yes | 14,861 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
-| Test | 14,457 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
-| GeneratedSave, mode développeur | 10,485 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
+| Yes | 14,665 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
+| Test | 15,407 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
+| GeneratedSave, mode développeur | 8,395 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
 
-Les trois empreintes source sont identiques avant et après et à celles de la qualification 447. Les empreintes de conversion intègrent le numéro du schéma. Les causes terminales absentes des données Core de Yes restent indéterminables.
+Les trois empreintes source sont identiques avant et après et à celles des qualifications 447 et 448. Les empreintes de conversion intègrent le numéro du schéma. Les causes terminales absentes des données Core de Yes restent indéterminables.
 
 ## Mesures A/B
 
@@ -135,6 +140,40 @@ Les mêmes bancs esbuild sans `--keep-names` ont rejoué la base `d1af9ebb` et l
 | Yes, lecture et conversion | 14,455 s [14,429–14,481] | 14,313 s [14,306–14,320] | −0,98 % | −0,142 s |
 
 Trois des quatre paires sont favorables au lot sur chaque monde. Toutes les répétitions d’un même moteur donnent la même empreinte finale. Yes atteint 33,1 macros par seconde à la médiane mesurée. Le ×6 demande 36 macros par seconde avant publication et affichage.
+
+### Série longue du schéma 449
+
+La même série compare la base à la première version du trajet avec cargaison. Cette série précède le rejet à la commande d’interdiction et la lecture des piles par les index de publication.
+
+| Mesure | Base, médiane [étendue] | Lot, médiane [étendue] | Écart des médianes | Médiane des écarts appariés |
+| --- | ---: | ---: | ---: | ---: |
+| Yes, simulation | 27,845 ms [23,850–29,857] | 29,934 ms [27,950–31,508] | +7,50 % | +2,670 ms |
+| Les Forges, simulation | 33,159 ms [26,836–35,673] | 30,040 ms [28,002–33,255] | −9,40 % | −0,629 ms |
+| Yes, lecture et conversion | 13,699 s [13,082–14,317] | 14,214 s [13,613–14,815] | +3,76 % | +0,515 s |
+
+Les quatre paires de Yes sont plus lentes dans cette série. Deux des quatre paires des Forges sont plus rapides. L’import de Yes ne contient aucun prélèvement avec cargaison actif. La série dans un même processus compare aussi le coût de chaque paire et les états finaux sans leur numéro de schéma.
+
+La série finale du schéma 449 alterne les deux moteurs dans un même processus, après 120 macros de chauffe. Yes compte 24 paires de 20 macros et Les Forges en compte 18. Le moteur du lot inclut l’interdiction et la lecture du checkpoint ou du delta sans relire toutes les piles. À la fin de chaque série, les deux mondes sont identiques hors numéro de schéma.
+
+| Mesure | Base, médiane [étendue] | Lot, médiane [étendue] | Médiane des écarts appariés | Paires au bénéfice du lot |
+| --- | ---: | ---: | ---: | ---: |
+| Yes, temps mural | 30,869 ms [17,962–50,668] | 32,096 ms [18,436–48,705] | −0,218 ms | 13 / 24 |
+| Yes, temps CPU du fil | 30,850 ms [16,400–50,800] | 32,025 ms [17,950–45,300] | −0,400 ms | 13 / 24 |
+| Les Forges, temps mural | 38,957 ms [28,449–81,489] | 39,196 ms [32,388–79,603] | +2,536 ms | 7 / 18 |
+| Les Forges, temps CPU du fil | 37,900 ms [27,350–77,350] | 38,675 ms [32,800–79,700] | +3,125 ms | 7 / 18 |
+
+Le signe de l’écart change entre les deux séries. L’exigence de coût par tick reste à confirmer.
+
+La comparaison limitée à la fin du schéma 448 (`7d07eb47`) et au schéma 449 (`94735c37`) utilise les mêmes octets d’entrée dans les deux moteurs. Après 120 macros de chauffe, douze paires alternent des blocs de 50 macros dans un même processus. Les états finaux restent identiques hors numéro. La médiane appariée de Yes augmente de 1,025 ms au temps mural et de 1,100 ms au temps CPU du fil. Cinq paires sur douze favorisent le lot. Pour Les Forges, l’écart est de +6,263 ms au temps mural et +6,260 ms au temps CPU, avec trois paires favorables sur douze.
+
+| Mesure | Schéma 448, médiane [étendue] | Schéma 449, médiane [étendue] |
+| --- | ---: | ---: |
+| Yes, temps mural | 29,995 ms [21,701–43,952] | 32,061 ms [22,490–44,321] |
+| Yes, temps CPU du fil | 29,380 ms [21,260–43,440] | 31,560 ms [22,500–42,820] |
+| Les Forges, temps mural | 43,737 ms [32,600–52,359] | 49,190 ms [37,567–59,648] |
+| Les Forges, temps CPU du fil | 42,340 ms [32,500–51,240] | 48,290 ms [35,940–58,120] |
+
+Le débit requis reste non qualifié. Les écarts appariés de ce passage vont de −3,304 à +7,697 ms sur Yes et de −5,232 à +15,809 ms sur Les Forges. Aucun prélèvement avec cargaison n’est actif dans l’import de Yes.
 
 ## Sélection de régression
 
