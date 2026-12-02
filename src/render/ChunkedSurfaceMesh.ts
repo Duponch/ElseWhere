@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import {MutableFaceStrokeBank,type FaceStrokeBankRegion} from './surfaces/MutableFaceStrokeBank';
 import {SURFACE_STROKE_UV} from './surfaces/NaturalSurfaceModels';
 import {compileWorldSurfaceStrokes} from './surfaces/WorldSurfaceStrokes';
+import {markResidentAttributeRange} from './resident-attribute-range';
 
 /** Non-indexed triangle soup of one region: one entry per corner. */
 export interface SurfaceSoup {
@@ -51,6 +52,25 @@ export class ChunkedSurfaceMesh {
   get regions():number {return this.chunks.size;}
   has(key:number):boolean {return this.chunks.has(key);}
   keys():number[] {return [...this.chunks.keys()];}
+
+  /** Existing field storage in a settled region. Coordinates and contour
+   * certificates continue to belong to the unchanged regional writer. */
+  patchField(key:number,name:string,patches:readonly {first:number;values:Float32Array}[]):boolean {
+    if(!patches.length)return true;
+    const chunk=this.chunks.get(key),attribute=this.geometry.getAttribute(name);
+    const data=chunk?.data[name];
+    if(!chunk||this.relayout||!Object.hasOwn(this.fields,name)||!data||!(attribute instanceof THREE.BufferAttribute)||!(attribute.array instanceof Float32Array))return false;
+    const offset=chunk.start*3*attribute.itemSize;
+    if(offset+data.length>attribute.array.length||patches.some(({first,values})=>!Number.isSafeInteger(first)||first<0||first+values.length>data.length))return false;
+    let first=Infinity,last=0;
+    for(const patch of patches){
+      if(patch.values.every((value,i)=>Object.is(data[patch.first+i],value)))continue;
+      data.set(patch.values,patch.first);attribute.array.set(patch.values,offset+patch.first);
+      first=Math.min(first,patch.first);last=Math.max(last,patch.first+patch.values.length);
+    }
+    if(last>first)markResidentAttributeRange(attribute,offset+first,last-first);
+    return true;
+  }
 
   /** Corner data with contour addresses, for a soup and its bank offset. */
   static data(soup:SurfaceSoup,fields:Readonly<Record<string,number>>,faceOffset:number):Record<string,Float32Array> {

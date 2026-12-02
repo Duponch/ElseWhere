@@ -19,11 +19,21 @@ export type FloorSurfaceKind=FloorKind|'bridge';
 const seamlessFloor=(floor:FloorSurfaceKind):boolean=>floor.startsWith('carpet-')||floor==='burned-carpet'||floor==='ancient-concrete'||floor==='broken-asphalt';
 const FIELDS={normal:3,color:3} as const;
 type P=readonly[number,number,number];
-export interface FloorSurfaceSoup extends SurfaceSoup {readonly ranges:SpatialInstanceRange379[];partsCount:number}
+export interface FloorSurfaceSoup extends SurfaceSoup {
+ readonly ranges:SpatialInstanceRange379[];
+ readonly paintLayout:{width:number;height:number;panels:Map<number,readonly number[]>};
+ partsCount:number;
+}
+
+function floorTint(tint:THREE.Color,part:Placement,x:number,z:number,panel:number,shaded:boolean):void{
+ tint.setHex(part.color??0xffffff);
+ // Colour of the same authored panel in both the full writer and paint edits.
+ if(shaded)tint.multiplyScalar(((x+z+panel)&1)===0?1.03:.97);
+}
 
 /** The pigment domain is the map plane, including along an authored joint. */
 export function floorSurfaceSoup(width:number,height:number,floors:ReadonlyMap<number,FloorSurfaceKind>,parts:(floor:FloorSurfaceKind,x:number,z:number)=>readonly Placement[]):FloorSurfaceSoup {
- const soup:FloorSurfaceSoup={...emptySurfaceSoup(Object.keys(FIELDS)),ranges:[],partsCount:0};
+ const soup:FloorSurfaceSoup={...emptySurfaceSoup(Object.keys(FIELDS)),ranges:[],paintLayout:{width,height,panels:new Map()},partsCount:0};
  const normal=soup.fields.normal!,color=soup.fields.color!;
  const tint=new THREE.Color();
  type Cell={i:number;x:number;z:number;floor:FloorSurfaceKind};
@@ -56,16 +66,14 @@ export function floorSurfaceSoup(width:number,height:number,floors:ReadonlyMap<n
    const {i,x,z,floor}=cell,seamless=seamlessFloor(floor);
    let family=families.get(floor);
    if(family===undefined){family=families.size;families.set(floor,family);}
+   const offsets=[color.length];
    for(const [panel,p] of parts(floor,x,z).entries()){
     soup.partsCount++;
     const sx=p.sx??1,sy=p.sy??1,sz=p.sz??1;
     const w=p.x-sx/2,e=p.x+sx/2,n=p.z-sz/2,s=p.z+sz/2;
     const top=p.y+sy/2,bottom=p.y-sy/2;
     const seam=seamless?family:nextJoint++;
-    tint.setHex(p.color??0xffffff);
-    // Pastel has no ink outline. A small pigment shift makes the authored
-    // boards and slabs readable there, with no fragment or draw added.
-    if(!seamless&&floor!=='bridge')tint.multiplyScalar(((x+z+panel)&1)===0?1.03:.97);
+    floorTint(tint,p,x,z,panel,!seamless&&floor!=='bridge');
     const corners=[[w,top,n],[e,top,n],[e,top,s],[w,top,s]] as const;
     quad(corners,[0,1,0],seam);
     // A tessellated deck only exposes its outer sides. Inset flagstones and
@@ -84,7 +92,9 @@ export function floorSurfaceSoup(width:number,height:number,floors:ReadonlyMap<n
     }
     // A bridge has air/water below its deck. Keep the underside for low views.
     if(floor==='bridge')quad([[w,bottom,n],[e,bottom,n],[e,bottom,s],[w,bottom,s]],[0,-1,0],seam);
+    offsets.push(color.length);
    }
+   soup.paintLayout.panels.set(i,offsets);
   }
   const bounds=new THREE.Box3(),point=new THREE.Vector3();
   for(let v=first;v<soup.position.length;v+=3)bounds.expandByPoint(point.set(Math.fround(soup.position[v]!),Math.fround(soup.position[v+1]!),Math.fround(soup.position[v+2]!)));
@@ -103,6 +113,7 @@ export class FloorSurfaceLayer {
  private readonly plain=createSurfaceMaterial('diffuse',0xffffff);
  private readonly pastel=this.context?.pastelStone??createStylizedSurfaceTexture('stone');
  private spatial:SpatialInstanceRanges379|undefined;
+ private paintLayout:FloorSurfaceSoup['paintLayout']|undefined;
  private warm:THREE.BufferGeometry|undefined;
  private enabled=true;
  constructor(configure?:(material:THREE.NodeMaterial)=>void){
@@ -118,6 +129,7 @@ export class FloorSurfaceLayer {
  }
  setTexturesEnabled(enabled:boolean):void{if(this.enabled===enabled)return;this.enabled=enabled;this.mesh.material=enabled?this.painted:this.plain;}
  update(soup:FloorSurfaceSoup,confirmed=false):void{
+  this.paintLayout=undefined;
   const bounds=new THREE.Box3();
   for(const range of soup.ranges)bounds.union(range.bounds);
   this.surface.setBounds(bounds.getBoundingSphere(new THREE.Sphere()));
@@ -136,6 +148,26 @@ export class FloorSurfaceLayer {
   geometry.setDrawRange(0,count);
   if(confirmed&&soup.partsCount>=256&&soup.ranges.length>=2){this.spatial??=new SpatialInstanceRanges379(this.mesh,'indices');this.spatial.setRanges(soup.ranges);}
   else{this.spatial?.dispose();this.spatial=undefined;}
+  this.paintLayout=soup.paintLayout;
+ }
+ updatePaint(width:number,height:number,changed:readonly number[],floors:ReadonlyMap<number,FloorSurfaceKind>,parts:(floor:FloorSurfaceKind,x:number,z:number)=>readonly Placement[]):boolean{
+  const layout=this.paintLayout;
+  if(!layout||layout.width!==width||layout.height!==height||this.mesh.geometry!==this.surface.geometry)return false;
+  const tint=new THREE.Color(),patches:{first:number;values:Float32Array}[]=[];
+  for(const id of changed){
+   const floor=floors.get(id);if(!floor)continue;
+   const offsets=layout.panels.get(id);if(!offsets)return false;
+   const x=id%width,z=Math.floor(id/width),pieces=parts(floor,x,z);
+   if(pieces.length+1!==offsets.length)return false;
+   const shaded=!seamlessFloor(floor)&&floor!=='bridge';
+   const first=offsets[0]!,values=new Float32Array(offsets.at(-1)!-first);
+   for(let panel=0;panel<pieces.length;panel++){
+    floorTint(tint,pieces[panel]!,x,z,panel,shaded);
+    for(let at=offsets[panel]!-first;at<offsets[panel+1]!-first;at+=3){values[at]=tint.r;values[at+1]=tint.g;values[at+2]=tint.b;}
+   }
+   patches.push({first,values});
+  }
+  return this.surface.patchField(0,'color',patches);
  }
  prepareForCompile():()=>void{
   if(this.surface.triangles||this.warm)return()=>{};

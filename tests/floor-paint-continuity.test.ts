@@ -1,8 +1,10 @@
 import {expect,test} from 'vitest';
+import {BufferAttribute} from 'three/webgpu';
 import {floorSurfaceSoup,FloorSurfaceLayer,type FloorSurfaceKind} from '../src/render/FloorSurfaceLayer';
-import {floorPartsForKind} from '../src/render/HygieneLayer';
+import {floorPartsForKind,paintFloorParts438} from '../src/render/HygieneLayer';
 import {bridgePartsForCell} from '../src/render/bridge-parts';
 import {FLOOR_SURFACE_Y} from '../src/render/surface-height';
+import type {PaintColor438} from '../src/sim/surface-paint-state-438';
 
 const parts=(floor:FloorSurfaceKind,x:number,z:number)=>floor==='bridge'?bridgePartsForCell(x,z):floorPartsForKind(floor,x,z);
 test('a carpet field has no cell sides, no cell contour partitions and a shared world pigment domain',()=>{
@@ -87,5 +89,31 @@ test('floor edits reuse the resident identity index without drawing its spare ca
   floors.clear();
   adopt();
   expect(layer.mesh.visible).toBe(false);
+ }finally{layer.dispose();}
+});
+
+test('paint and stripping write exactly the full writer colours with the old mesh and contour addresses',()=>{
+ const floors=new Map<number,FloorSurfaceKind>([[31,'wood-planks'],[32,'granite-flagstone'],[96,'bridge']]);
+ const paints=new Map<number,PaintColor438>();
+ const colored=(floor:FloorSurfaceKind,x:number,z:number)=>paintFloorParts438(parts(floor,x,z),paints.get(z*64+x));
+ const layer=new FloorSurfaceLayer();
+ try{
+  layer.update(floorSurfaceSoup(64,2,floors,colored),true);
+  const geometry=layer.mesh.geometry,index=geometry.index,color=geometry.getAttribute('color');
+  if(!(color instanceof BufferAttribute))throw Error('Missing resident color attribute');
+  const fixed=Object.entries(geometry.attributes).filter(([name])=>name!=='color').map(([name,value])=>{
+   if(!(value instanceof BufferAttribute))throw Error('Missing resident attribute '+name);
+   return {name,value,version:value.version};
+  });
+  for(const paint of ['Structure_Blue','Structure_Red',undefined] as const){
+   for(const id of [31,96]){if(paint===undefined)paints.delete(id);else paints.set(id,paint);}
+   expect(layer.updatePaint(64,2,[31,96],floors,colored)).toBe(true);
+   const expected=floorSurfaceSoup(64,2,floors,colored).fields.color!;
+   expect(color.array.slice(0,expected.length)).toEqual(Float32Array.from(expected));
+   expect(layer.mesh.geometry).toBe(geometry);expect(geometry.index).toBe(index);
+   for(const {name,value,version} of fixed){expect(geometry.getAttribute(name)).toBe(value);expect(value.version).toBe(version);}
+  }
+  const version=color.version;expect(layer.updatePaint(64,2,[31],floors,colored)).toBe(true);expect(color.version).toBe(version);
+  expect(layer.updatePaint(32,4,[31],floors,colored)).toBe(false);
  }finally{layer.dispose();}
 });
