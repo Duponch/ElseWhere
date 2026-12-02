@@ -18,6 +18,7 @@ import { updatePlantTemperatures } from '../src/sim/thermal-plants.ts';
 import { TICKS_PER_DAY,type World } from '../src/sim/types.ts';
 import { plantClimateFixture } from './scenarios/plant-climate.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 
 /** Choose a real climate phase rather than mocking the season calculation. */
 function season(world:World,predicate:(temperature:number)=>boolean,dayFraction=.5):void {
@@ -135,20 +136,27 @@ test('a naturally selected cold interval saves and resumes its ramp and end exac
   const world=createWorld(265,32,32);
   world.pawns=[];world.resources=[];world.piles=[];world.jobs=[];world.structures=[];
   world.stockpiles=[];world.growingZones=[];refreshStock(world);
-  world.gameProfile=crashlandedProfile();world.tick=MISC_FIRST_CHECK-1;
+  world.gameProfile=crashlandedProfile();setDeclaredSubsystemTick297(world,MISC_FIRST_CHECK-1);
   world.scenario={id:'crashlanded',revision:8,landing:{x:4,z:4}};
   world.site=resolveSite(world.seed,{hilliness:'flat',biome:'boreal-forest'});
   if(world.site.revision===2)initializeWildFlora(world,world.site);
   enableCassandraRaids(world);adoptFluIncidents(world);adoptSiteClimate(world);adoptMiscIncidents(world);adoptWeatherIncidents(world);
-  const state=world.miscIncidents!;state.rng=11;
-  const rng=world.rng;world.tick=MISC_FIRST_CHECK;advanceMiscIncidents(world);
+  const state=world.miscIncidents!,rng=world.rng;
+  setDeclaredSubsystemTick297(world,MISC_FIRST_CHECK);
+  expect(eligibleColdSnap(world)).toBe(true);
+  // Select a prepared opportunity with today's real incident weights.
+  const seed=Array.from({length:256},(_,index)=>index+1).find(candidate=>{
+    const probe=structuredClone(world);probe.miscIncidents!.rng=candidate;advanceMiscIncidents(probe);
+    return probe.miscIncidents!.weather?.coldSnap!==undefined;
+  });
+  expect(seed).toBeDefined();state.rng=seed!;advanceMiscIncidents(world);
   expect(state.weather!.coldSnap).toBeDefined();expect(state.opportunities).toBe(1);expect(world.rng).toBe(rng);
   const interval=structuredClone(state.weather!.coldSnap!);
   expect(interval.end-interval.start).toBeGreaterThanOrEqual(9000);
   expect(interval.end-interval.start).toBeLessThan(21000);
   const resumed=deserializeWorld(serializeWorld(world));expect(resumed).toEqual(world);
   for(const tick of [interval.start+600,interval.start+1200,interval.end-600,interval.end]) {
-    world.tick=tick;resumed.tick=tick;advanceMiscIncidents(world);advanceMiscIncidents(resumed);
+    setDeclaredSubsystemTick297(world,tick);setDeclaredSubsystemTick297(resumed,tick);advanceMiscIncidents(world);advanceMiscIncidents(resumed);
     expect(resumed).toEqual(world);expect(coldSnapOffset(resumed)).toBe(coldSnapOffset(world));
   }
   expect(state.weather!.coldSnap).toBeUndefined();expect(state.weather!.coldSnaps).toBe(1);
