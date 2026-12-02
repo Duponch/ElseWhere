@@ -10,7 +10,7 @@ import {BLOOD_UNIT} from '../src/sim/injury-rules.ts';
 import {reconcileAnimalHealth} from '../src/sim/wildlife-health.ts';
 import {animalHaulingCamp459} from './scenarios/animal-hauling-v459.ts';
 import {controlledInjury} from './scenarios/health.ts';
-import {asOldSchema} from './scenarios/old-schema.ts';
+import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
 
 function trainedCamp(){
   const f=animalHaulingCamp459(),{animal,handler,world}=f;
@@ -56,9 +56,11 @@ test('a trained rescuer carries the original person into a real bed and resumes 
   expect(validateWorld(w),JSON.stringify({tick:w.tick,phase:w.phaseCore297,delay:patient.moveCooldown,
     patient:patient.motion,animal:animal.motion,exact:mirroredHumanPetMotion415(w,patient.id,patient.motion)})).toEqual([]);
   const carried=serializeWorld(w);
-  expect(()=>deserializeWorld(carried.replace(/"schemaVersion":\d+/,'"schemaVersion":414'))).toThrow(/414/);
   const historical=asOldSchema(carried,414);
-  expect(serializeWorld(deserializeWorld(historical))).toBe(historical.replace('"schemaVersion":414',`"schemaVersion":${SCHEMA_VERSION}`));
+  expect(serializeWorld(deserializeWorld(historical))).toBe(asNumberOnly(historical,414));
+  const future=JSON.parse(historical);
+  future.wildlife.petRescues415=structuredClone(w.wildlife!.petRescues415);
+  expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/414/);
   const interrupted=deserializeWorld(carried),lostBed=interrupted.structures.find(s=>s.id===bedId)!;
   expect(damageStructure(interrupted,lostBed,100000,'bomb')).toBe(true);
   expect(interrupted.wildlife?.petRescues415).toBeUndefined();
