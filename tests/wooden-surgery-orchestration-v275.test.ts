@@ -22,6 +22,20 @@ function replay(w:World,ticks=1){
   for(let i=0;i<ticks;i++){stepWorld(w);stepWorld(resumed);valid(w);valid(resumed);}
   expect(resumed).toEqual(w);
 }
+function finishWithClinicalDraw(c:Camp,outcome:'success'|'failure'){
+  const w=c.world,doctor=actor(w,c.doctorId);
+  for(let n=0;n<1500&&doctor.surgery?.phase==='work';n++){
+    const next=structuredClone(w);stepWorld(next);
+    if(actor(next,c.doctorId).surgery){stepWorld(w);continue;}
+    // Choose only the draw at the native completion boundary. Earlier
+    // navigation, anesthesia and work retain the run's ordinary stream.
+    w.rng=outcome==='success'?1:15872;
+    const replayed=deserializeWorld(serializeWorld(w));stepWorld(w);stepWorld(replayed);
+    expect(replayed).toEqual(w);expect(doctor.surgery).toBeUndefined();valid(w);
+    return;
+  }
+  throw Error('The active operation never reached completion');
+}
 function admitted(c:Camp){
   expect(applyCommand(c.world,{type:'surgery-install',pawnId:c.patientId,part:c.part,implant:c.implant})).toEqual({ok:true});
   until(c.world,()=>lyingPatient(actor(c.world,c.patientId)));
@@ -62,7 +76,7 @@ test('real bed admission, wood and two-dose delivery, atomic administration and 
   expect(validImplantTaskRelations(w,doctor,patient,doctor.surgery!)).toBe(true);replay(w);
   until(w,()=>doctor.surgery?.phase==='work');expect(units(w,'wood')).toBe(0);expect(units(w,'medicine')).toBe(1);
   expect(doctor.surgery!.ingredients).toBeUndefined();replay(w,3);
-  until(w,()=>doctor.surgery===undefined);
+  finishWithClinicalDraw(c,'success');
   expect(patient.health!.artificialParts).toEqual([{part:c.part,kind:c.implant,installedAt:w.tick}]);
   expect(patient.surgeryRequest).toBeUndefined();expect(patient.health!.anesthetic).toBeDefined();
   expect(doctor.skills.medicine.xp).toBeGreaterThan(0);expect(units(w,'medicine')).toBe(1);replay(w,3);
@@ -160,7 +174,7 @@ test('hand and foot installations share the real provider and their own work amo
   for(const [implant,part] of [['wooden-hand','right-hand'],['wooden-foot','left-foot']] as const){
     const c=woodenSurgeryCamp(implant,part),w=c.world,doctor=actor(w,c.doctorId),patient=actor(w,c.patientId);
     doctor.skills.medicine.level=20;working(c);replay(w,2);
-    until(w,()=>doctor.surgery===undefined);
+    finishWithClinicalDraw(c,'success');
     expect(patient.health!.artificialParts).toEqual([{part,kind:implant,installedAt:w.tick}]);
     expect(patient.health!.missing.some(m=>m.part===part)).toBe(false);
     expect(patient.health!.missing.every(m=>m.nonFresh===true)).toBe(true);
@@ -170,9 +184,9 @@ test('hand and foot installations share the real provider and their own work amo
 });
 
 test('a completed failed installation spends the delivered materials, grants work XP and retains physical consequences without retry',()=>{
-  const c=woodenSurgeryCamp(),w=c.world;w.rng=1; // Prepared failing stream before clinical draws.
+  const c=woodenSurgeryCamp(),w=c.world;
   working(c);const doctor=actor(w,c.doctorId),patient=actor(w,c.patientId),bornAt=patient.health!.anesthetic!.bornAt;
-  until(w,()=>doctor.surgery===undefined);
+  finishWithClinicalDraw(c,'failure');
   expect(w.events.some(e=>e.message.includes('prothèse')&&e.message.includes('échoué'))).toBe(true);
   expect(patient.health!.artificialParts).toBeUndefined();expect(patient.health!.injuries.length).toBeGreaterThan(0);
   expect(patient.health!.anesthetic).toMatchObject({bornAt});expect(patient.surgeryRequest).toBeUndefined();
