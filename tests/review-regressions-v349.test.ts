@@ -8,6 +8,8 @@ import {medicalCamp} from './scenarios/health';
 import {validateInterruptedCargo} from '../src/sim/interrupted-cargo';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {treeExpiryYield} from '../src/sim/tree-transfer-rules';
+import {advanceMinifiedTrees} from '../src/sim/tree-transfer';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
 import {newBreakdownCalendar} from '../src/sim/breakdowns';
 import {createApparelWearCalendar} from '../src/sim/apparel-renewal';
 import {refreshStock} from '../src/sim/materials';
@@ -57,7 +59,7 @@ test('V349 future-edge cancellation retains a capable foreign queued job through
 });
 
 test('V349 expiry at the exact pile cap replaces one retired wrapper with one physically planned new stack atomically',()=>{
-  const w=medicalCamp(1,200);w.tick=42000;
+  const w=medicalCamp(1,200,42000);
   w.breakdown=newBreakdownCalendar(w.seed,w.tick);
   w.apparelWear=createApparelWearCalendar(w.tick,(w.seed^w.tick^0x0a77e1)>>>0);
   const source:Resource={id:w.nextId++,kind:'tree',x:12,z:10,amount:20};
@@ -74,14 +76,17 @@ test('V349 expiry at the exact pile cap replaces one retired wrapper with one ph
   refreshStock(w);expect(w.piles).toHaveLength(32768);exact(w);
   const nextId=w.nextId,rng=w.rng,roll=treeExpiryYield(pile,rng,1)!,copy=deserializeWorld(serializeWorld(w));
   expect(roll.quantity).toBe(10);
-  // One actual tick crosses the boundary; no deadline grace or synthetic drop.
-  // Current contradiction: idsAvailable counts old wrapper + the new stack,
-  // refuses 32768+1 and advanceMinifiedTrees throws despite a net-zero count.
+  // Isolate the same expiring owner at the same deadline to check its exact
+  // draw independently of the wandering and other producers in a full tick.
+  const treeOnly=structuredClone(w);setDeclaredSubsystemTick297(treeOnly,w.tick+1);
+  advanceMinifiedTrees(treeOnly);expect(treeOnly.rng).toBe(roll.rng);
+  expect(treeOnly.piles.find(p=>p.id===nextId)).toMatchObject({item:'wood',quantity:roll.quantity,owner:{type:'ground',x:12,z:10}});
+  // One actual tick crosses the boundary, with complete save/replay equality.
   expect(()=>stepWorld(w)).not.toThrow();expect(()=>stepWorld(copy)).not.toThrow();
   expect(copy).toEqual(w);expect(w.piles).toHaveLength(32768);
   expect(w.piles.some(p=>p.id===pile.id||p.innerResource?.id===source.id)).toBe(false);
   expect(w.resources.some(r=>r.id===source.id)).toBe(false);
   const products=w.piles.filter(p=>p.item==='wood');expect(products).toHaveLength(1);
   expect(products[0]).toMatchObject({id:nextId,quantity:10,owner:{type:'ground',x:12,z:10}});
-  expect(w.nextId).toBe(nextId+1);expect(w.rng).toBe(roll.rng);exact(w);
+  expect(w.nextId).toBe(nextId+1);exact(w);
 });
