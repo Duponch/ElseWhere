@@ -47,7 +47,7 @@ test('presence, insertion, reorder, clear and unsupported raw arithmetic never c
   s.flower={...s.flower!,plant:{...s.flower!.plant!,growth:.75}};read();expect(b.flowerChanges()).toBeUndefined();
 });
 
-test('public signature preserves getter order and coercion/throw identity against the literal historical reader',()=>{
+test('public signature preserves historical getter order followed by the current structure fields',()=>{
   const create=()=>{
     const trace:string[]=[],raw=pot(500),plant=raw.flower!.plant!;
     const proxyPlant=new Proxy(plant,{get(t,k,r){trace.push(`plant:${String(k)}`);return Reflect.get(t,k,r);}});
@@ -58,6 +58,12 @@ test('public signature preserves getter order and coercion/throw identity agains
   const left=create(),right=create(),a=new Reference(),b=new StructurePresentationSignature();
   for(const reset of [false,false,true]){
     left.trace.length=right.trace.length=0;expect(b.read(right.structures,'d','p',reset)).toBe(a.read(left.structures,'d','p',reset));
-    expect(right.trace).toEqual(left.trace);
+    const newFieldsAt=left.trace.lastIndexOf('structure:breakdown')+1;
+    expect(newFieldsAt).toBeGreaterThan(0);
+    // The historical reader has no casket occupancy, ship reactor state,
+    // prisoner assignment or three channels of structure lighting.
+    expect(right.trace).toEqual([...left.trace.slice(0,newFieldsAt),
+      'structure:kind','structure:kind','structure:kind','structure:prisoner',
+      'structure:lightColor','structure:lightColor','structure:lightColor',...left.trace.slice(newFieldsAt)]);
   }
 });
