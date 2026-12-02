@@ -1,13 +1,16 @@
 import {expect,test} from 'vitest';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
+import type {World} from '../src/sim/types.ts';
 import {validDeathThoughtsShape,validDeathThoughtsPawnShape,validDeathThoughtsTransport} from '../src/sim/death-thoughts-save.ts';
 import {DEATH_THOUGHT_KINDS_364,DEATH_THOUGHT_RULES} from '../src/sim/death-thoughts-rules.ts';
 import type {DeathThoughtKind,DeathThoughtMemory} from '../src/sim/death-thoughts-state.ts';
 import {exitVisitor} from '../src/sim/visitors.ts';
 import {visitorTradeFixture} from './scenarios/visitors.ts';
 import {medicalCamp,controlledInjury} from './scenarios/health.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
+
+const schema208=new URL('./fixtures/legacy-save-schema208.json.gz',import.meta.url);
 
 function thoughtCamp(){
   const w=medicalCamp(2),[observer,deceased]=w.pawns;
@@ -17,9 +20,9 @@ function thoughtCamp(){
 }
 
 test('schema208 migration is neutral and invents no perceived death or corpse exposure',()=>{
-  const old=medicalCamp(2);old.schemaVersion=208 as World['schemaVersion'];
-  const before=structuredClone(old),loaded=deserializeWorld(JSON.stringify(old));
-  expect(loaded).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(old).toEqual(before);
+  const raw=readHistoricalSave(schema208),old=JSON.parse(raw) as World,loaded=deserializeWorld(raw);
+  expect(serializeWorld(loaded)).toBe(serializeWorld(numberOnlyWorld(JSON.parse(raw))));
+  expect(JSON.stringify(old)).toBe(raw);
   expect(loaded.pawns.every(p=>!Object.hasOwn(p,'deathThoughts'))).toBe(true);
 });
 
@@ -60,7 +63,8 @@ test('raw shapes reject missing, extra, nonfinite, sparse and future-schema deat
   expect(validDeathThoughtsShape([row],208,3000)).toBe(false);
   expect(validDeathThoughtsPawnShape({deathThoughts:undefined},209,3000)).toBe(false);
   expect(validDeathThoughtsPawnShape({deathThoughts:undefined},208,3000)).toBe(false);
-  const old=thoughtCamp();old.schemaVersion=208 as World['schemaVersion'];
+  const old=JSON.parse(readHistoricalSave(schema208)) as World;
+  old.pawns[0]!.deathThoughts=[{kind:'colonist-died',otherId:old.pawns[1]!.id,at:old.tick}];
   expect(()=>deserializeWorld(JSON.stringify(old))).toThrow('Invalid version 208 save');
 });
 
