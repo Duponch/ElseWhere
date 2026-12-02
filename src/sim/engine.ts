@@ -126,7 +126,7 @@ import {advanceAncientShrineWarnings256} from './ancient-shrine-warning-256.ts';
 import {finishArrivalFacing256} from './arrival-rotation-256.ts';
 import {ancientRepairTarget256,ancientRepairContact256} from './ancient-monument-runtime-256.ts';
 import {isAncientMonumentKind256,ANCIENT_MONUMENT_KINDS_256} from './ancient-monument-props-256.ts';
-import {claimRoadProp256,roadPropCanDeconstruct256} from './local-road-prop-ownership-256.ts';
+import {claimRoadProp256,roadPropCanClaim256,roadPropCanDeconstruct256,roadPropPlayerFaction256} from './local-road-prop-ownership-256.ts';
 import {foggedCell256} from './exploration-state-256.ts';
 import {blindMineDesignation256} from './exploration-visibility-256.ts';
 import {hiddenExplorationCommandTarget256} from './exploration-command-targets-256.ts';
@@ -772,7 +772,8 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
   if(target?.podContents409)return refusal('occupied','Déchargez la capsule avant de la retirer.');
   if(target&&command.kind==='deconstruct'&&!roadPropCanDeconstruct256(world,target))return refusal('invalid-command','Ce vestige ne peut pas être déconstruit par cette faction.');
   if(target&&world.jobs.some(j=>j.furniture?.structureId===target.id))return refusal('occupied','Ce meuble a déjà un ordre de déplacement.');
-  if(target&&command.kind==='uninstall'&&!targetBuildingPlayerUse263(world,target))return refusal('invalid-command','Ce meuble doit être réellement revendiqué avant sa minification.');
+  if(target&&command.kind==='uninstall'&&!targetBuildingPlayerUse263(world,target)
+    &&!(target.factionId===null&&roadPropCanClaim256(world,target)))return refusal('invalid-command','Cette faction ne peut pas démonter ce meuble.');
   if(target&&command.kind==='uninstall'&&developerLockedBillsAt381(world,target))return refusal('invalid-command','Retirez les factures de test verrouillées ou terminez leur recherche avant de désinstaller cet établi.');
   if(command.kind==='uninstall'&&(!minifiable(target!.kind)||target!.kind==='flower-pot'&&!flowerPotCanUninstall(target!.flower??createFlowerPotState())))return refusal('incompatible-resource','Coupez la plante avant de désinstaller ce pot.');
   const cells = footprintCells(target??command);
@@ -1306,6 +1307,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     const source=deconstructionAt(world,command)!;
     const maintenance=world.jobs.find(j=>j.fixBreakdown?.structureId===source.id);
     if(maintenance&&!retireBreakdownJob(world,maintenance))return refusal('occupied','Pas de place pour restituer le composant de réparation.');
+    if(source.factionId===null&&roadPropCanClaim256(world,source))source.factionId=roadPropPlayerFaction256(world)!;
     designateUninstall(world,source);wakePlanners(world);return {ok:true};
   }
   if(command.kind==='deconstruct') {

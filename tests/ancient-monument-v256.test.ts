@@ -61,12 +61,18 @@ test('automatic hauling discovers a sarcophagus when it is the only available wo
  until(w,()=>actor.burial?.phase==='carry');expect(actor.burial!.bodyPawnId).toBe(body.id);
  until(w,()=>s.grave!.corpseId===body.body!.pileId);expect(w.piles.find(p=>p.id===body.body!.pileId)!.owner).toEqual({type:'grave',graveId:s.id});
 });
-test('neutral ruined tables keep faction and original through minification and strict historical guards',()=>{
+test('ruined tables keep their original through minification and strict historical guards',()=>{
  for(const kind of ['table','table-square'] as const){
   const w=deconstructionCamp(),table=fixtureBuilding(w,kind,14,16) as Structure;table.material='steel';table.factionId=null;table.damage=3;
   expect(validLocalRoadPropPackedBuilding256(table,255)).toBe(false);expect(validLocalRoadPropPackedBuilding256(table,256)).toBe(true);
+  // This local teaching camp has no faction registry that can claim a
+  // faction-aware table. Exercise the ordinary owned fixture after refusal.
+  if(kind==='table'){
+    expect(applyCommand(w,{type:'designate',kind:'uninstall',x:14,z:16}).ok).toBe(false);
+    expect(table.factionId).toBe(null);expect(w.jobs).toEqual([]);delete table.factionId;
+  }
   expect(applyCommand(w,{type:'designate',kind:'uninstall',x:14,z:16}).ok).toBe(true);until(w,()=>w.packed.length===1);expect(w.packed[0]!.building).toBe(table);
   const saved=serializeWorld(w),loaded=deserializeWorld(saved);expect(serializeWorld(loaded)).toBe(saved);
-  expect(applyCommand(w,{type:'install',structureId:table.id,x:23,z:20,orientation:0}).ok).toBe(true);until(w,()=>!w.packed.length);expect(w.structures.find(s=>s.id===table.id)).toBe(table);expect(table.factionId).toBe(null);
+  expect(applyCommand(w,{type:'install',structureId:table.id,x:23,z:20,orientation:0}).ok).toBe(true);until(w,()=>!w.packed.length);expect(w.structures.find(s=>s.id===table.id)).toBe(table);expect(table.factionId).toBe(kind==='table'?undefined:null);
  }
 });

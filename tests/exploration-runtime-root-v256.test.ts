@@ -32,6 +32,18 @@ function fixture(){const w=prepareGeographicPhysicalMap256(input).world;delete w
  floodUnfog256(w,16*32+15,captureActualFogPhysical256(w));return {w,p};
 }
 const pending=(w:World,x:number,z:number):Job=>({id:w.nextId++,kind:'mine',x,z,orientation:0,footprint:'standard',status:'pending',reservedBy:null,progress:0,escrow:{wood:0,food:0}});
+test('dismantling claims a neutral table on designation and refuses a foreign table',()=>{
+ const {w}=fixture(),factions=w.worldFactions!;
+ const table={id:w.nextId++,kind:'table' as const,x:13,z:16,orientation:0 as const,footprint:'standard' as const,material:'steel' as const,factionId:null as number|null};
+ w.structures.push(table);
+ const command={type:'designate' as const,kind:'uninstall' as const,x:table.x,z:table.z};
+ const other=factions.factions.find(f=>f.id!==factions.playerFactionId)!;
+ table.factionId=other.id;const nextId=w.nextId,rng=w.rng;
+ expect(applyCommand(w,command).ok).toBe(false);expect(table.factionId).toBe(other.id);expect(w.nextId).toBe(nextId);expect(w.rng).toBe(rng);
+ table.factionId=null;expect(canDesignate(w,command).ok).toBe(true);expect(table.factionId).toBeNull();
+ expect(applyCommand(w,command).ok).toBe(true);expect(table.factionId).toBe(factions.playerFactionId);
+ expect(w.jobs.find(j=>j.kind==='uninstall')?.furniture?.structureId).toBe(table.id);
+});
 test('actual door threshold reveals the other side and retires a blind empty Mine through normal cancellation',()=>{
  const {w,p}=fixture();w.tiles[16*32+16]={terrain:'soil-natural',fogged:true};
  const door={id:w.nextId++,kind:'door' as const,x:16,z:16,orientation:0 as const,footprint:'standard' as const,material:'wood' as const,door:newDoorState(0)};w.structures.push(door);
