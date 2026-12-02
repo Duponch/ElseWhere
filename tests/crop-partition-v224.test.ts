@@ -1,23 +1,38 @@
 import { expect, test } from 'vitest';
-import { MeshStandardNodeMaterial, type InstancedMesh } from 'three/webgpu';
+import { Matrix4,MeshStandardNodeMaterial,Sphere,type InstancedMesh } from 'three/webgpu';
 import { CropLayer } from '../src/render/CropLayer';
-import { CropLayer as ReferenceCropLayer } from './scenarios/crop-layer-baseline-v224';
+import { CropLayer as ReferenceCropLayer,V224_RESIDENT_CROP_KINDS } from './scenarios/crop-layer-baseline-v224';
+import { RESIDENT_CROP_KINDS } from '../src/render/flora-presentation';
 import { createWorld } from '../src/sim/index';
 import type { Resource, World } from '../src/sim/types';
 
-type ObservedBatch={slots:Map<number,number>;free:number[];used:number;mesh:InstancedMesh};
+type ObservedBatch={kind:string;slots:Map<number,number>;free:number[];used:number;mesh:InstancedMesh};
 type ObservedLayer={batches:ObservedBatch[]};
+const historical=new Set<string>(V224_RESIDENT_CROP_KINDS);
+const observeBatches=(layer:CropLayer|ReferenceCropLayer)=>(layer as unknown as ObservedLayer).batches;
 const observe=(layer:CropLayer|ReferenceCropLayer)=>{
-  const batches=(layer as unknown as ObservedLayer).batches;
-  return batches.map(batch=>({
+  return observeBatches(layer).filter(batch=>historical.has(batch.kind)).map(batch=>({
+    kind:batch.kind,
     slots:[...batch.slots],free:batch.free.slice(),used:batch.used,
     count:batch.mesh.count,capacity:batch.mesh.instanceMatrix.count,
     matrices:Array.from(batch.mesh.instanceMatrix.array),colors:Array.from(batch.mesh.instanceColor!.array),
     matrixVersion:batch.mesh.instanceMatrix.version,colorVersion:batch.mesh.instanceColor!.version,
     matrixRanges:batch.mesh.instanceMatrix.updateRanges,colorRanges:batch.mesh.instanceColor!.updateRanges,
-    bounds:batch.mesh.boundingSphere?{center:batch.mesh.boundingSphere.center.toArray(),radius:batch.mesh.boundingSphere.radius}:null,
   }));
 };
+function verifyResidentBatches(layer:CropLayer):void {
+  expect(observeBatches(layer).map(batch=>batch.kind)).toEqual(RESIDENT_CROP_KINDS.filter(kind=>kind!=='haygrass'&&kind!=='devilstrand'));
+  for(const batch of observeBatches(layer).filter(batch=>!historical.has(batch.kind))){expect(batch.mesh.count).toBe(0);expect(batch.slots.size).toBe(0);}
+  for(const {mesh,kind} of observeBatches(layer)){
+    const expected=new Sphere(),matrix=new Matrix4(),instance=new Sphere();
+    mesh.geometry.computeBoundingSphere();
+    for(let index=0;index<mesh.count;index++){
+      mesh.getMatrixAt(index,matrix);
+      expected.union(instance.copy(mesh.geometry.boundingSphere!).applyMatrix4(matrix));
+    }
+    expect(mesh.boundingSphere,kind).toEqual(expected);
+  }
+}
 function camp():World {
   const world=createWorld(224,32,32);
   world.tick=0;world.tiles=world.tiles.map(()=>({terrain:'grass'}));world.resources=[];
@@ -37,8 +52,8 @@ test('one crop partition preserves four-filter slots, matrices, colors, upload r
   const update=(reset=false)=>{
     const before=structuredClone(world);
     reference.update(world,reset);candidate.update(world,reset);
-    expect(world).toStrictEqual(before);expect(observe(candidate)).toEqual(observe(reference));
-    for(let i=0;i<4;i++)expect((candidate.group.children[i] as InstancedMesh).material).toBe((reference.group.children[i] as InstancedMesh).material);
+    expect(world).toStrictEqual(before);expect(observe(candidate)).toEqual(observe(reference));verifyResidentBatches(candidate);
+    for(let i=0;i<V224_RESIDENT_CROP_KINDS.length;i++)expect(observeBatches(candidate)[i]!.mesh.material).toBe(observeBatches(reference)[i]!.mesh.material);
   };
   try {
     update(true);
@@ -66,8 +81,8 @@ test('crop warmup restoration keeps an intervening real update and identical ret
     const restoreReference=reference.prepareForCompile(),restoreCandidate=candidate.prepareForCompile();
     expect(observe(candidate)).toEqual(observe(reference));
     reference.update(world,true);candidate.update(world,true);
-    restoreReference();restoreCandidate();expect(observe(candidate)).toEqual(observe(reference));
+    restoreReference();restoreCandidate();expect(observe(candidate)).toEqual(observe(reference));verifyResidentBatches(candidate);
     const restoreReferenceAgain=reference.prepareForCompile(),restoreCandidateAgain=candidate.prepareForCompile();
-    restoreReferenceAgain();restoreCandidateAgain();expect(observe(candidate)).toEqual(observe(reference));
+    restoreReferenceAgain();restoreCandidateAgain();expect(observe(candidate)).toEqual(observe(reference));verifyResidentBatches(candidate);
   } finally {reference.dispose();candidate.dispose();material.dispose();}
 });
