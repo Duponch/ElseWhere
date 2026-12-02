@@ -8,6 +8,10 @@ import { scareAnimal } from '../src/sim/wildlife-health';
 import { finishAnimalExits,stopExitTargeting } from '../src/sim/wildlife-exit';
 import { meleeRecoveryCore } from '../src/sim/melee-statistics';
 import type { World } from '../src/sim/types';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297.ts';
+import {advanceAnimalAges256} from '../src/sim/animal-clinical-age-v256.ts';
+import {advanceDeterioration} from '../src/sim/deterioration.ts';
+import {thermalLayout} from '../src/sim/temperature.ts';
 
 function fixture(){
   const w=createWorld(186,16,16);w.tiles=w.tiles.map(()=>({terrain:'grass'}));
@@ -17,7 +21,16 @@ function fixture(){
   const a=w.wildlife!.animals[0]!;a.x=4;a.z=4;a.food=0;a.rest=1;a.nextDecision=0;
   return {w,a};
 }
-function advance(w:World,n=1){for(let i=0;i<n;i++){w.tick++;advanceWildlife(w);refreshStock(w);expect(validateWorld(w),`tick ${w.tick}`).toEqual([]);}}
+// This subsystem driver owns the macro boundary. As in the full engine, a new
+// macro opens its own path budget; leaving the previous tick's owner is invalid.
+// Biological age advances before wildlife health, and the independent ground
+// deterioration calendar also receives every real local tick. Neither is a
+// save-time repair; committed motion/clinical records are never rebased here.
+function advance(w:World,n=1){for(let i=0;i<n;i++){
+  expect(w.phaseCore297).toBe(0);w.tick++;w.corePathBudget297=newCorePathBudget297(w.tick);
+  advanceAnimalAges256(w);advanceDeterioration(w,thermalLayout(w));
+  advanceWildlife(w);refreshStock(w);expect(validateWorld(w),`tick ${w.tick}`).toEqual([]);
+}}
 function until(w:World,predicate:()=>boolean,n=600){for(let i=0;i<n&&!predicate();i++)advance(w);expect(predicate()).toBe(true);}
 const wall=(w:World,x:number,z:number)=>w.structures.push({id:w.nextId++,kind:'wall',x,z,orientation:0,footprint:'standard'});
 
@@ -61,7 +74,7 @@ test('new food cancels exit at a check; an added obstacle cannot teleport the an
   expect(a.path).toEqual([]);expect(w.wildlife!.animals).toContain(a);
   addGroundMaterial(w,'food',10,{x:14,z:14},'rice');refreshStock(w);const pile=w.piles[0]!;
   until(w,()=>a.meal?.id===pile.id);
-  expect(a.exiting).toBeUndefined();expect(a.food).toBe(0);expect(w.wildlife!.exitedAnimals).toBeUndefined();
+  expect(a.meal?.quantity).toBe(4);expect(a.exiting).toBeUndefined();expect(a.food).toBe(0);expect(w.wildlife!.exitedAnimals).toBeUndefined();
 });
 
 test('sleep, ownership and danger suppress exit without discarding captured motion',()=>{

@@ -21,6 +21,7 @@ import { animalNutritionMax } from './animal-life.ts';
 import { grazingResult,plantNutrition } from './biome-flora.ts';
 import { penRegion } from './animal-pens.ts';
 import {captureAnimalAreaPolicy287,type AnimalAreaPolicy287} from './animal-area-policy-287.ts';
+import {roundToInt} from './verse-rand.ts';
 
 /** A closed pen bounds actual food candidates; it never supplies nutrition. */
 export function grazingPen(world:World,a:WildAnimal):ReadonlySet<number>|undefined {
@@ -96,6 +97,7 @@ function grazingCandidates(world:World):readonly GrazingCandidate[] {
 export function animalFoods(world:World,a:WildAnimal,readArea:(a:WildAnimal)=>AnimalAreaPolicy287|undefined=a=>captureAnimalAreaPolicy287(world,a)):AnimalFood[] {
   const result:AnimalFood[]=[];
   const capacity=animalNutritionMax(a);
+  const nutritionWanted=world.schemaVersion>=446?Math.fround(Math.fround(capacity)-Math.fround(a.food)):undefined;
   const pen=grazingPen(world,a),policy=readArea(a),inside=(c:Cell)=>!policy||policy.has(c.z*world.width+c.x);
   // A food search can inspect thousands of plants. Collect competing claims
   // once for this decision instead of walking every animal and job per plant.
@@ -118,7 +120,12 @@ export function animalFoods(world:World,a:WildAnimal,readArea:(a:WildAnimal)=>An
     if(p.corpse){if(available===1)result.push({id:p.id,kind:'pile',x:p.owner.x,z:p.owner.z,quantity:1});continue;}
     if(available>0&&nutrition>0){
       const preference=animalFoodPreference(p.item);
-      result.push({id:p.id,kind:'pile',x:p.owner.x,z:p.owner.z,quantity:Math.min(available,preference?ITEM_DEFINITIONS[p.item].maxIngest:Infinity,Math.max(1,Math.ceil((capacity-a.food)/nutrition))),...(preference?{preference}:{})});
+      // Core StackCountForNutrition rounds single-precision servings to the
+      // nearest integer. A float32 capacity of 0.2 is exactly four rice units.
+      const portions=nutritionWanted===undefined?Math.ceil((capacity-a.food)/nutrition):roundToInt(Math.fround(nutritionWanted/Math.fround(nutrition)));
+      const limit=ITEM_DEFINITIONS[p.item].maxIngest;
+      const maxIngest=nutritionWanted===undefined?(preference?limit:Infinity):limit>0?limit:Infinity;
+      result.push({id:p.id,kind:'pile',x:p.owner.x,z:p.owner.z,quantity:Math.min(available,maxIngest,Math.max(1,portions)),...(preference?{preference}:{})});
     }
   }
   return result;
