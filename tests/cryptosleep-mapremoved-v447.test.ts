@@ -22,8 +22,10 @@ import {researchCost,CRYPTOSLEEP_RESEARCH_COST271} from '../src/sim/research.ts'
 import {terrainSupportsAffordance256} from '../src/sim/natural-terrain-runtime-256.ts';
 import {footprintCells} from '../src/sim/definitions.ts';
 import {registeredMapPresentation} from '../src/sim/world-map-presentation.ts';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
-import type {MaterialPile,Structure,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type MaterialPile,type Structure,type World} from '../src/sim/types.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
 const acquired='tmp/test-runs/caravan-owners-v414-departure-expiry01-2026-10-17T19-08-08.417Z-26072/artifacts/caravan-owners-v259/actual259-paused2905-before-abandon-refusal.json';
 const sha='5ff387667bb3933d4b3957c65dd9516c4c3470e13d3c888b2a917878f9778525';
@@ -73,21 +75,23 @@ function containedTree(){
  expect(validateWorld(f.root)).toEqual([]);return {...f,tree,source};
 }
 function publicExact(root:ReturnType<typeof prepared>['root']){
- const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),view=registeredMapPresentation(root)!;
+ const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),view=campaignPresentation(root);
  const first=decoder.adopt(structuredClone(encoder.encode(root,0,0,true)));expect(first.status).toBe('applied');if(first.status==='applied')expect(first.world).toEqual(view);
  const delta=encoder.encode(root,0,0);expect(delta.kind).toBe('delta');const second=decoder.adopt(structuredClone(delta));expect(second.status).toBe('applied');if(second.status==='applied')expect(second.world).toEqual(view);
 }
 
 test('strict271 continues the same original casket and contained tree into272 by number only, through save and public transport',()=>{
- const {root,c,p,tree,source}=containedTree(),saved=serializeCampaign(root);
- const original={...JSON.parse(saved),schemaVersion:271},old=JSON.stringify(original);
- const copy=deserializeCampaign(old);if(!('pawns'in copy))throw Error('The actual acquired colony must remain loaded');
+ const old=readHistoricalSave(new URL('./fixtures/legacy-save-schema271.json.gz',import.meta.url));
+ const original=JSON.parse(old) as World,c=original.structures.find(isPlayerCasket271)!;
+ const p=c.cryptosleep.human!,tree=c.cryptosleep.items.find(i=>i.kind==='plant')!,source=tree.innerResource!;
+ const copy=deserializeCampaign(old);if(!('pawns'in copy))throw Error('The historical colony must remain loaded');
+ const saved=serializeCampaign(numberOnlyWorld(JSON.parse(old)));
  expect(serializeCampaign(copy)).toBe(saved);expect(JSON.stringify(original)).toBe(old);
  const holder=registeredMap(copy,0)!.structures.find(isPlayerCasket271)!;
  expect(holder.id).toBe(c.id);expect(holder.cryptosleep.human?.id).toBe(p.id);
  const plant=holder.cryptosleep.items.find(i=>i.id===tree.id)!;
  expect(plant.innerResource?.id).toBe(source.id);expect(plant.plantPack).toEqual(tree.plantPack);
- publicExact(copy);expect(serializeCampaign(root)).toBe(saved);
+ publicExact(copy);expect(serializeCampaign(copy)).toBe(saved);
 });
 function refuseTreeCollision(root:ReturnType<typeof prepared>['root'],retained:boolean,treeId:number,innerId:number){
  const view=registeredMapPresentation(root)!,other=view.resources.find(r=>r.id!==innerId&&(r.id-innerId)%PLANT_LIFE_INTERVAL===0);
@@ -126,7 +130,7 @@ test('a player holder cannot be detached by an unbranded/stale permit or collect
 });
 
 test('retained player-holder provenance, marker, namespace and closed schema reject forged records without manufacturing lost owners',()=>{
- const {root}=abandon(),saved=serializeCampaign(root);expect(validWorldPawnsEnvelope256(root,271,root.tick*10,root.nextId)).toBe(true);
+ const {root}=abandon(),saved=serializeCampaign(root);expect(validWorldPawnsEnvelope256(root,SCHEMA_VERSION,root.tick*10,root.nextId)).toBe(true);
  for(const change of ['wrong-origin','future-registration','wrong-marker','duplicate-holder','wrong-owner','local-bed','future-schema'] as const){
   const bad=JSON.parse(saved),entry=bad.worldPawns.heldPlayerCaskets271[0],holder=entry.casket.cryptosleep;
   if(change==='wrong-origin')entry.originMapId=bad.worldMaps.nextMapId;
@@ -138,7 +142,7 @@ test('retained player-holder provenance, marker, namespace and closed schema rej
   else bad.schemaVersion=270;
   expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();expect(serializeCampaign(root)).toBe(saved);
  }
-});
+},420000);
 
 test('a tree solely inside an actual local player holder has one registered original through RAW, full and delta adoption',()=>{
  const {root,map,c,tree,source}=containedTree(),counts=new Map<number,number>(),ids=new Set([...map.pawns,...map.piles,...map.resources,...map.structures,...map.jobs,...map.stockpiles,...map.packed.map(p=>p.building)].map(v=>v.id));

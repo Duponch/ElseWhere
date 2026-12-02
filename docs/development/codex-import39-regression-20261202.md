@@ -325,6 +325,8 @@ Le premier passage atteint 672 fichiers et 4 874 cas, dont 4 660 verts, 170 
 
 Les reprises des groupes 22 à 24 valident le feu et ses coûts, les gardes de panne, le réveil de la réserve, le dromadaire, la télévision depuis le lit et les anciens régimes. La seconde reprise de six fichiers joue 117 cas verts, y compris les admissions et refus par aliment de l’alphacastor. Les reprises longues du scénario public d’orage et des archives de caisson restent à enregistrer. Le contrôle de provenance du caisson a pris 285,5 s en reprise isolée et doit être rejoué avec un budget adapté à cette archive.
 
+La reprise isolée de la provenance du caisson conservé après retrait de carte passe en 266,5 s. Elle vérifie les sept refus sur l’archive réelle et conserve l’état d’origine.
+
 ## Groupe 25
 
 Le premier passage atteint 700 fichiers et 5 023 cas, dont 4 799 verts, 180 échecs et 44 ignorés. Le groupe 25 a pris 1 524 s, principalement sur les migrations d’archives de forge. Il relève les dix cas ci-dessous.
