@@ -1,4 +1,5 @@
 import { addMaterial,refreshStock } from '../../src/sim/materials.ts';
+import { selectedRegisteredMap } from '../../src/sim/world-map-context.ts';
 import { medicalCamp } from '../scenarios/health.ts';
 import type { MaterialPile,World } from '../../src/sim/types.ts';
 
@@ -17,6 +18,12 @@ export function commercialCamp(size=16):{world:World;pawnId:number;foodId:number
 }
 export function commercialContents(world:World):MaterialPile[] {
   const s=world.commercialTrip;return s&&'items' in s?[...world.piles,...s.items]:world.piles;
+}
+export function commercialLocal(world:World):World {
+  if(!world.worldMaps)return world;
+  const local=selectedRegisteredMap(world);
+  if(!local)throw Error('Missing local owner for the commercial visit');
+  return local;
 }
 export function commercialItemTotal(world:World,item:MaterialPile['item']):number {
   return commercialContents(world).filter(i=>i.item===item).reduce((n,i)=>n+i.quantity,0);

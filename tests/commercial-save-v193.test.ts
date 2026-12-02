@@ -1,9 +1,8 @@
 import { expect,test } from 'vitest';
-import { withoutFodderDefaults,withoutMiningSkill, withoutTelevisionRecreation,withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import { asNumberOnly, readHistoricalSave } from './scenarios/old-schema.ts';
 import { applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld,SCHEMA_VERSION } from '../src/sim/index.ts';
 import { validateCommercialRegistry } from '../src/sim/commercial-save.ts';
-import { adoptPasteFoodPolicies } from '../src/sim/food-policy-save.ts';
-import { commercialCamp } from './helpers/commercial-v193.ts';
+import { commercialCamp, commercialLocal } from './helpers/commercial-v193.ts';
 import type { World } from '../src/sim/types.ts';
 
 function prepared():World {
@@ -14,11 +13,9 @@ function atPost():World {
   expect(w.commercialTrip?.phase).toBe('at-post');return w;
 }
 test('strict schema179 migrates neutrally and refuses either future commercial field even when the future container is empty',()=>{
-  const {world}=commercialCamp(),old=withoutFodderDefaults(withoutTelevisionRecreation(withoutMiningSkill(JSON.parse(serializeWorld(world)))));old.schemaVersion=(withoutTelevisionRecreation(old),179);
-  for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter((item:string)=>item!=='nutrient-paste-meal');
-  const before=structuredClone(old),expected=withMigratedTelevisionRecreation(old);adoptPasteFoodPolicies(expected);
-  const restored=deserializeWorld(JSON.stringify(old));expect(restored.schemaVersion).toBe(SCHEMA_VERSION);
-  expect({...restored,schemaVersion:179}).toEqual(expected);expect(old).toEqual(before);expect(restored.commercialTrip).toBeUndefined();expect(restored.civilianPost).toBeUndefined();
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema179.json.gz',import.meta.url)),old=JSON.parse(raw) as World;
+  const restored=deserializeWorld(raw);expect(restored.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(serializeWorld(restored)).toBe(asNumberOnly(raw,179));expect(restored.commercialTrip).toBeUndefined();expect(restored.civilianPost).toBeUndefined();
   for(const field of ['commercialTrip','civilianPost'])expect(()=>deserializeWorld(JSON.stringify({...old,[field]:{}}))).toThrow(/Invalid version 179/);
 });
 test('malformed arbitrary containers and owners are rejected before projecting without exceptions',()=>{
@@ -50,9 +47,9 @@ test('clock, ownership, money and post stock identity corruption refuse off-map 
     (v:World)=>{if(v.commercialTrip?.phase==='at-post')v.commercialTrip.consumed++;},
     (v:World)=>{if(v.commercialTrip?.phase==='at-post')v.commercialTrip.bought.medicine=1;},
     (v:World)=>{if(v.commercialTrip?.phase==='at-post')v.pawns.push(structuredClone(v.commercialTrip.pawn));},
-    (v:World)=>{if(v.commercialTrip?.phase==='at-post')v.civilianPost!.stock[0]!.id=v.commercialTrip.items[0]!.id;},
-    (v:World)=>{v.civilianPost!.stock[0]!.id=v.pawns[0]!.id;},
+    (v:World)=>{if(v.commercialTrip?.phase==='at-post')commercialLocal(v).civilianPost!.stock[0]!.id=v.commercialTrip.items[0]!.id;},
+    (v:World)=>{commercialLocal(v).civilianPost!.stock[0]!.id=v.pawns[0]!.id;},
   ];
-  for(const mutate of mutations){const invalid=structuredClone(w);mutate(invalid);expect(validateWorld(invalid)).not.toEqual([]);expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow();}
+  for(const mutate of mutations){const invalid=deserializeWorld(before);mutate(invalid);expect(validateWorld(invalid)).not.toEqual([]);expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow();}
   expect(serializeWorld(w)).toBe(before);
 });

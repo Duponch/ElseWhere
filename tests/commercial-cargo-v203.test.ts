@@ -1,9 +1,9 @@
 import { expect,test } from 'vitest';
 import { applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index.ts';
 import { applyCommercialPreparation,previewCommercialLoading } from '../src/sim/commercial-loading.ts';
-import { applyCommercialSell,quoteCommercialSell } from '../src/sim/commercial-post.ts';
+import { quoteCommercialSell } from '../src/sim/commercial-post.ts';
 import { addMaterial,reservedSource,reservedSourcesByPile } from '../src/sim/materials.ts';
-import { commercialCamp,commercialContents } from './helpers/commercial-v193.ts';
+import { commercialCamp,commercialContents,commercialLocal } from './helpers/commercial-v193.ts';
 import type { World } from '../src/sim/types.ts';
 
 function camp(){
@@ -29,8 +29,8 @@ test('V203 zero-money expedition reserves textiles, takes them at real contact a
   const t=w.commercialTrip;if(t?.phase!=='at-post')throw Error('Missing visit');
   expect(w.pawns.some(i=>i.id===pawnId)).toBe(false);expect(w.piles.some(i=>i.id===clothId||i.id===woolId)).toBe(false);
   expect(t).toMatchObject({cargo:{cloth:75,'muffalo-wool':60},sold:{cloth:0,'muffalo-wool':0},silverEarned:0});
-  const lines=[{pileId:clothId,quantity:60},{pileId:woolId,quantity:40}],q=quoteCommercialSell(w,lines);if(!q.ok)throw Error(q.reason);
-  expect(applyCommercialSell(w,{type:'commercial-sell',lines,quote:q.signature})).toEqual({ok:true});expect(validateWorld(w)).toEqual([]);
+  const lines=[{pileId:clothId,quantity:60},{pileId:woolId,quantity:40}],q=quoteCommercialSell(commercialLocal(w),lines);if(!q.ok)throw Error(q.reason);
+  expect(applyCommand(w,{type:'commercial-sell',lines,quote:q.signature})).toEqual({ok:true});expect(validateWorld(w)).toEqual([]);
   const resumed=deserializeWorld(serializeWorld(w));expect(serializeWorld(resumed)).toBe(serializeWorld(w));
   expect(applyCommand(w,{type:'commercial-return'}).ok).toBe(true);expect(applyCommand(resumed,{type:'commercial-return'}).ok).toBe(true);
   until(w,()=>w.commercialTrip?.phase==='unloading');until(resumed,()=>resumed.commercialTrip?.phase==='unloading');expect(serializeWorld(resumed)).toBe(serializeWorld(w));
