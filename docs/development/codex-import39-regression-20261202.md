@@ -534,3 +534,12 @@ Le premier passage atteint 1064 fichiers et 7207 cas, dont 6880 verts, 277 éche
 | Fichier | Cas en échec au premier passage |
 | --- | --- |
 | `native-action-icons-v479` | has visible named artwork for every delivered tool, floor, category and research project |
+
+## Groupe 39
+
+Le premier passage atteint 1092 fichiers et 7373 cas, dont 7044 verts, 279 échecs et 50 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `native-front-home-story-catalogue` | Home and Scenario keep distinct navigation controls, unavailable scenarios and the Options return path |
+| `native-info-card` | shows only species trainables and separates maintenance intent from acquired progress, without filling an invented journal |
