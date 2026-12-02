@@ -36,11 +36,11 @@ test('a failed display preparation restores preferences, uniforms and pending pa
   for(const patch of [{impasto:0},{wear:0},{style:'default' as const}]){
    const failure=new Error('Échec de compilation du candidat');
    const compile=vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(undefined);
-   const reportFailure=vi.fn(),scene=Object.assign(Object.create(SceneRenderCore.prototype) as SceneRenderCore,{
+   const reportFailure=vi.fn(),scene=Object.assign(Object.create(SceneRenderCore.prototype),{
     graphicsStyle:context,sharedSurfaceEpoch:0,backend:'WebGL2',cancelGraphicsMeasurement:vi.fn(),
     uploadSharedSurfaceAssets:vi.fn(),stageCoordinatedSurfaces:vi.fn(async()=>undefined),
     preparePresentationResources:compile,finishSurfacePreparation:vi.fn(async()=>undefined),queuePausedTreeTextures:vi.fn(),reportFailure,
-   });
+   }) as SceneRenderCore;
    await expect(scene.setGraphicsStyleParameters({...preferences,...patch})).rejects.toBe(failure);
    expect(compile).toHaveBeenCalledTimes(2);expect(reportFailure).not.toHaveBeenCalled();
    expect(context.preferences).toEqual(preferences);expect(context.paintResidency()).toEqual(paint);

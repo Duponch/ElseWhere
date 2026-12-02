@@ -61,6 +61,7 @@ function inspect(material:THREE.NodeMaterial,resourceAttributes=false){
   const count=geometry.getAttribute('position').count,color=new Float32Array(count*3),paint=new Float32Array(count*4),root=new Float32Array(count*3),basis=new Float32Array(count*4);
   for(let i=0;i<count;i++){color.set([.6,.4,.2],i*3);paint.set([.6,.4,.2,1],i*4);root.set([0,0,.62],i*3);basis.set([0,1,0,1],i*4);}
   geometry.setAttribute('color',new THREE.BufferAttribute(color,3));geometry.setAttribute('origamiPaint',new THREE.BufferAttribute(paint,4));geometry.setAttribute('windRoot',new THREE.BufferAttribute(root,3));geometry.setAttribute('windBasis',new THREE.BufferAttribute(basis,4));
+  geometry.setAttribute('surfaceUv',new THREE.BufferAttribute(new Float32Array(count*4),4));
  }
  const mesh=new THREE.Mesh(geometry,material),scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-3,3,2,-2,.1,100),sun=new THREE.DirectionalLight(0xffffff,3),hemisphere=new THREE.HemisphereLight(0xffffff,0x808080,2);scene.add(mesh,sun,hemisphere);camera.position.set(3,4,6);camera.lookAt(0,0,0);camera.updateMatrixWorld();scene.updateMatrixWorld(true);
  try{const builder=new Builder(mesh,renderer);builder.scene=scene;builder.camera=camera;builder.material=material;builder.lightsNode=new THREE.LightsNode().setLights([sun,hemisphere]);builder.build();expect(init).not.toHaveBeenCalled();expect(Reflect.get(renderer,'_initialized')).toBe(false);return{shader:builder.fragmentShader,bindings:builder.getBindings().flatMap(group=>group.bindings)};}
@@ -95,18 +96,18 @@ test('actual color-only WGSL calls all original transfer functions only inside f
  }finally{material.dispose();flush.mockRestore();context.dispose();}
 });
 
-test('all P/K/M color samples execute before the first coverage If; neither endpoint nor fractional branch contains an implicit-derivative texture sample',()=>{
+test('all pigment and paper/coverage samples execute before the first coverage If',()=>{
  const {context,flush}=inertContext(),material=basic(context);
  try{
   const storage=context.debugPaintStorage(),{shader,bindings}=inspect(material),chain=endpointChain(shader);
-  expect(storage.banks.map(bank=>samples(shader,bindings,bank.texture).length)).toEqual([2,1,1,1,1,1,1,1]);expect(samples(shader,bindings,storage.paper.texture)).toHaveLength(1);expect(samples(shader,bindings,storage.coverage.texture)).toHaveLength(1);
+  expect(storage.banks.map(bank=>samples(shader,bindings,bank.texture).length)).toEqual([2,1,1,1,1,1,1,1]);expect(samples(shader,bindings,storage.paper.texture)).toHaveLength(1);expect(samples(shader,bindings,storage.coverage.texture)).toHaveLength(0);
   for(const{texture}of[...storage.banks,storage.paper,storage.coverage])for(const sample of samples(shader,bindings,texture))expect(sample.index).toBeLessThan(chain.start);
   expect(shader.slice(chain.start,chain.end)).not.toMatch(/\btexture(?:Sample(?:Bias|Grad|Level)?|Load)\s*\(/);
   expect(shader.slice(chain.start,chain.one.start)).toMatch(/==\s*1(?:\.0)?\b/);expect(shader.slice(chain.one.end,chain.zero.start)).toMatch(/==\s*0(?:\.0)?\b/);
  }finally{material.dispose();flush.mockRestore();context.dispose();}
 });
 
-test('actual Standard retains nine executed P/K/M reads near and three far, and Default/explicit-zero preserve their existing strict guards',()=>{
+test('actual Standard keeps both extra relief probes inside the distance gate and explicit zero allocates none',()=>{
  const positive=inertContext(1),zero=inertContext(0),ordinary=new GraphicsStyleContext({...defaults,style:'default',impasto:0,wear:0}),materials:THREE.NodeMaterial[]=[];
  try{
   for(const{context}of[positive,zero]){
@@ -115,11 +116,15 @@ test('actual Standard retains nine executed P/K/M reads near and three far, and 
     expect(shader).not.toContain('origamiEndpointCoverage');
     const match=/if\s*\([^;{]*origamiGlobalReliefEnabled[^;{]*\)\s*\{/.exec(shader);expect(match).not.toBeNull();const gate=blockAt(shader,match!.index+match![0].lastIndexOf('{')),outside=shader.slice(0,gate.start)+shader.slice(gate.end);
     expect(storage.banks.map(bank=>samples(outside,bindings,bank.texture).length)).toEqual([2,1,1,1,1,1,1,1]);expect(storage.banks.map(bank=>samples(gate.text,bindings,bank.texture).length)).toEqual([4,2,2,2,2,2,2,2]);
-    for(const{texture}of[storage.paper,storage.coverage]){expect(samples(outside,bindings,texture)).toHaveLength(1);expect(samples(gate.text,bindings,texture)).toHaveLength(2);}
+    expect(samples(outside,bindings,storage.paper.texture)).toHaveLength(1);expect(samples(gate.text,bindings,storage.paper.texture)).toHaveLength(2);
+    expect(samples(shader,bindings,storage.coverage.texture)).toHaveLength(0);
+    const height=Reflect.get(context,'paperHeightArray') as THREE.Texture;
+    expect(samples(outside,bindings,height)).toHaveLength(1);expect(samples(gate.text,bindings,height)).toHaveLength(2);
    }else{
     expect(shader).toContain('origamiEndpointCoverage');
     expect(shader).not.toContain('origamiGlobalReliefEnabled');expect(material.normalNode).toBeNull();expect(material.normalMap).toBeNull();expect(material.bumpMap).toBeNull();expect(context.reliefLod).toBeUndefined();expect(Reflect.get(context,'edgeMaps')).toBeUndefined();
-    expect(storage.banks.map(bank=>samples(shader,bindings,bank.texture).length)).toEqual([2,1,1,1,1,1,1,1]);expect(samples(shader,bindings,storage.paper.texture)).toHaveLength(1);expect(samples(shader,bindings,storage.coverage.texture)).toHaveLength(1);
+    expect(storage.banks.map(bank=>samples(shader,bindings,bank.texture).length)).toEqual([2,1,1,1,1,1,1,1]);expect(samples(shader,bindings,storage.paper.texture)).toHaveLength(1);expect(samples(shader,bindings,storage.coverage.texture)).toHaveLength(0);
+    expect(Reflect.get(context,'paperHeightArray')).toBeUndefined();
    }
   }
   const plain=new THREE.MeshStandardNodeMaterial(),unchanged=vec3(.2,.3,.4);materials.push(plain);plain.colorNode=unchanged;applyOrigamiSurface(plain,vec3(1),undefined,ordinary);expect(plain.colorNode).toBe(unchanged);expect(Reflect.get(ordinary,'colorArray')).toBeUndefined();expect(ordinary.reliefLod).toBeUndefined();expect(ordinary.wearEnabled).toBe(false);expect(()=>ordinary.createWearMaterial(null)).toThrow('Disabled');
@@ -134,31 +139,37 @@ test('unselected zero-relief surfaces retain the original compositor without end
  }finally{material.dispose();flush.mockRestore();context.dispose();}
 });
 
-test('real ResourceLayer construction selects endpoints only for its zero-relief painted body and wind clone',()=>{
+test('real ResourceLayer Source keeps shared paint, wind and the strict zero-relief boundary',()=>{
  for(const setting of[{style:'origami',impasto:0},{style:'origami',impasto:1},{style:'default',impasto:0}] as const){
   const entry=setting.style==='origami'?inertContext(setting.impasto):(()=>{const context=new GraphicsStyleContext({...defaults,style:'default',impasto:0,wear:0});return{context,flush:vi.spyOn(context,'flushPaint').mockImplementation(()=>{})};})(),{context,flush}=entry;
   const sourcePlain=new THREE.MeshLambertNodeMaterial({flatShading:true}),sourcePaint=new THREE.MeshStandardNodeMaterial({flatShading:true}),group=new THREE.Group();
   let layer:ResourceLayer|undefined;
   try{
    layer=withGraphicsStyle(context,()=>new ResourceLayer(group,sourcePlain,sourcePaint));
-   const[plain,painted,windPlain,windPainted]=layer.compiledMaterials435();
-   expect(windPainted!.colorNode).toBe(painted!.colorNode);expect(windPlain!.colorNode).toBe(plain!.colorNode);
-   for(const[variant,material]of[['plain',plain!],['painted',painted!],['windPlain',windPlain!],['windPainted',windPainted!]] as const){
-    const {shader}=inspect(material,true),selected=setting.style==='origami'&&setting.impasto===0&&(variant==='painted'||variant==='windPainted');
-    if(selected){
-     // Actual builder output from the constructor's private body materials.
-     // Removing ResourceLayer's opt-in makes this branch fail, even though
-     // all standalone compositor contracts above could still succeed.
-     const chain=endpointChain(shader);expect(chain.one.text).toContain('origamiEndpointPigment');expect(chain.zero.text).toContain('origamiEndpointPaper');
-     expect(chain.partial.text.match(/sRGBTransferOETF\s*\(/g)).toHaveLength(2);expect(chain.partial.text.match(/sRGBTransferEOTF\s*\(/g)).toHaveLength(1);
-    }else expect(shader).not.toContain('origamiEndpoint');
-    if(setting.impasto===0){expect(material.normalNode).toBeNull();expect(shader).not.toContain('origamiGlobalReliefEnabled');}
-    else if(variant==='painted'||variant==='windPainted')expect(material.normalNode).not.toBeNull();
+   const source=Reflect.get(layer,'bodyTextured') as THREE.NodeMaterial;
+   const resident=Reflect.get(layer,'windTextured') as THREE.NodeMaterial;
+   expect(layer.compiledMaterials435()).toContain(source);expect(layer.compiledMaterials435()).toContain(resident);
+   expect(source.positionNode).not.toBeNull();expect(resident.positionNode).toBe(source.positionNode);
+   expect(source.colorNode).not.toBeNull();
+   const {shader,bindings}=inspect(source,true);
+   expect(context.surfaceEncoding.value).toBe(setting.style==='origami'?1:0);
+   if(setting.impasto===0){
+    const chain=endpointChain(shader);
+    expect(chain.one.text).toContain('origamiEndpointPigment');expect(chain.zero.text).toContain('origamiEndpointPaper');
+    expect(source.normalNode).toBeNull();expect(shader).not.toContain('origamiGlobalReliefEnabled');
+    expect(Reflect.get(context,'paperHeightArray')).toBeUndefined();
+   }else{
+    expect(shader).not.toContain('origamiEndpoint');
+    expect(source.normalNode).not.toBeNull();
+    const height=Reflect.get(context,'paperHeightArray') as THREE.Texture;
+    expect(samples(shader,bindings,height)).toHaveLength(4);
    }
    expect(context.wearEnabled).toBe(false);expect(Reflect.get(layer,'wearPlain')).toBeUndefined();expect(Reflect.get(layer,'wearWind')).toBeUndefined();
    if(setting.impasto===0)expect(context.reliefLod).toBeUndefined();else expect(context.reliefLod).toBeDefined();
-   if(setting.style==='default'){expect(Reflect.get(context,'colorArray')).toBeUndefined();expect(Reflect.get(context,'edgeMaps')).toBeUndefined();expect(flush).not.toHaveBeenCalled();}
-   else{const edge=Reflect.get(context,'edgeMaps') as {bump?:THREE.Texture;color?:THREE.Texture};expect(edge.bump).toBeUndefined();expect(edge.color).toBeUndefined();}
+   // The live selector also keeps its prepared Gouache bindings in Pastel.
+   expect(Reflect.get(context,'colorArray')).toBeInstanceOf(THREE.DataArrayTexture);
+   const edge=Reflect.get(context,'edgeMaps') as {bump?:THREE.Texture;color?:THREE.Texture}|undefined;
+   expect(edge?.bump).toBeUndefined();expect(edge?.color).toBeUndefined();
   }finally{layer?.dispose();sourcePlain.dispose();sourcePaint.dispose();flush.mockRestore();context.dispose();}
  }
 });
