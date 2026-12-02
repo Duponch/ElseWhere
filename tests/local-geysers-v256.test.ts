@@ -11,6 +11,7 @@ import {mapObjectsAt,mapObjectExists} from '../src/ui/map-object-selection';
 import {mapObjectActions} from '../src/ui/map-object-actions';
 import {geyserInspection256} from '../src/ui/geyser-inspection-256';
 import {geyserParts256} from '../src/render/GeyserLayer256';
+import {appendStructureEntries} from '../src/sim/structure-navigation';
 /** Declared isolated physical-map fixtures. No generated geographic planet,
  * full-save legality or played acquisition is claimed by these source cases. */
 function physical(width=96):GeyserGenerationMap256{return {schemaVersion:256,site:{revision:3},width,height:width,tick:1792,nextId:1,tiles:Array.from({length:width*width},()=>({terrain:'soil-natural'})),structures:[],resources:[],piles:[],packed:[],jobs:[],roofing:{constructed:[],build:[],remove:[],cursor:0}};}
@@ -66,6 +67,18 @@ test('room eligibility distinguishes water/outdoor air from real Full footprint;
  const full=geyserFullCells256(w);expect(geyserHasRoom256(w,14*32+14,full)).toBe(false);expect(geyserHasRoom256(w,0,full)).toBe(true);expect(geyserHasRoom256(w,1,full)).toBe(false);
  const border=geyserAdjacentCells256(32,32,{x:14,z:14});expect(border).toHaveLength(12);expect(new Set(border).size).toBe(12);
  w.geysers!.items[0]!.ticksUntilSpray=0;w.geysers!.items[0]!.sprayTicksLeft=100;w.tick++;advanceLocalGeysers256(w,reconcileTemperature(w));expect(w.thermal).toBeUndefined();
+});
+test('geyser air retains its footprint after unrelated construction and sees a full footprint change',()=>{
+ const w=phase(),before=geyserFullCells256(w),cell=14*32+14;
+ appendStructureEntries(w,{id:20,kind:'door',x:14,z:14,orientation:0,footprint:'standard'});
+ expect(geyserFullCells256(w)).toBe(before);
+ expect(geyserHasRoom256(w,cell,before)).toBe(true);
+ appendStructureEntries(w,{id:21,kind:'nutrient-paste-dispenser',x:14,z:14,orientation:0,footprint:'standard'});
+ const blocked=geyserFullCells256(w);
+ expect(geyserHasRoom256(w,cell,blocked)).toBe(false);
+ expect(before.has(cell)).toBe(false);
+ w.structures=w.structures.filter(s=>s.id!==21);
+ expect(geyserHasRoom256(w,cell,geyserFullCells256(w))).toBe(true);
 });
 test('read-only natural selection uses real two-by-two identity, reveals no fogged owner, has no fake claim/build action',()=>{
  const w=phase();expect(mapObjectsAt(w,{x:15,z:15})).toContainEqual({kind:'geyser',id:1});expect(mapObjectActions(w,{kind:'geyser',id:1})).toEqual([]);expect(geyserInspection256(w,1)!.description).toContain('Traversable');
