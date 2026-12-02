@@ -78,6 +78,14 @@ function crashedTogetherOnly343(social:unknown):boolean {
   if(!object(social)||!keys(social,['rng','memories'])||!integer(social.rng,1,0xffffffff)||!Array.isArray(social.memories)||social.memories.length!==2)return false;
   return social.memories.every(m=>object(m)&&keys(m,['otherId','kind','at','offset'])&&m.kind==='crashed-together'&&m.at===0&&m.offset===25&&integer(m.otherId,1))&&new Set(social.memories.map(m=>(m as {otherId:number}).otherId)).size===2;
 }
+function initialJoyLevel(level:unknown,version:number):boolean {
+  if(level===55)return true;
+  if(version<447||typeof level!=='number')return false;
+  // The new birth draws one Core single in [0.5, 0.6] and stores it on the
+  // local percentage scale. A future value still fails the old envelope.
+  const fraction=Math.fround(level/100);
+  return fraction>=.5&&fraction<=Math.fround(.6)&&fraction*100===level;
+}
 const INITIAL_PAWN_KEYS=['id','name','x','z','appearance','age','health','medicalCare','skills','recreation','foodPolicyId',
   'apparelPolicyId','apparelAutomation','nextApparelCheckAt','schedule','restZeroTicks','collapsePending','hunger','rest','mood',
   'comfort','beauty','memories','orders','jobId','haul','cooking','need','bedId','needCooldown','state','priorities','path',
@@ -98,7 +106,7 @@ function freshPawn(p:Record<string,unknown>,world:World,version:number):boolean 
     if(!isSchema256Or257(version)||!object(m)||!keys(m,['below','cooldown','catharsis','wander'])||!Array.isArray(m.below)||m.below.length!==3||m.below.some(n=>n!==0)||m.cooldown!==0||!empty(m.catharsis)||!object(m.wander)||!keys(m.wander,['revision','nextMoveOrderIsWait'])||m.wander.revision!==1||m.wander.nextMoveOrderIsWait!==isSchema300OrLater(version))return false;
   }
   const joy=p.recreation;
-  if(!keys(joy,['level','tolerance','bored','task'])||joy.task!==null||joy.level!==55||!object(joy.tolerance)||!object(joy.bored))return false;
+  if(!keys(joy,['level','tolerance','bored','task'])||joy.task!==null||!initialJoyLevel(joy.level,version)||!object(joy.tolerance)||!object(joy.bored))return false;
   const tolerance=joy.tolerance,bored=joy.bored;
   if(!keys(tolerance,RECREATION_KINDS)||!keys(bored,RECREATION_KINDS)
     ||RECREATION_KINDS.some(k=>tolerance[k]!==0||bored[k]!==false))return false;

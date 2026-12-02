@@ -1,4 +1,5 @@
 import { BIOME_READINESS_CASES, biomeReadinessSite } from './scenarios/biome-readiness';
+import { asOldSchema } from './scenarios/old-schema.ts';
 import { createStartingCandidateRoster, startingPartyFromRoster } from '../src/sim/starting-candidates';
 import { faunaBiome } from '../src/sim/animal-species';
 import { validateWorld } from '../src/sim/serialization';
@@ -20,6 +21,7 @@ import { refreshStock } from '../src/sim/materials';
 import { applyPlantFrost,plantLeafless } from '../src/sim/plant-life';
 import { updatePlantTemperatures } from '../src/sim/thermal-plants';
 import { SCHEMA_VERSION, type Resource, type World } from '../src/sim/types';
+import { validateStartingArrivalOwners } from '../src/sim/starting-arrival-save.ts';
 
 const biomes=['temperate-forest','boreal-forest','arid-shrubland'] as const;
 
@@ -186,6 +188,12 @@ test.each(BIOME_READINESS_CASES)('V375 short biome $seed/$biome: deterministic g
   const pending = world.startingArrival;
   if (!pending || pending.profile !== 'crashlanded-pods-v1' || pending.phase === 'opened') throw Error('Expected actual legacy initial capsule custody');
   const original = structuredClone(pending), loose = structuredClone(world.piles);
+  expect(pending.pods.some(pod=>pod.pawn.recreation.level!==55)).toBe(true);
+  const old=JSON.parse(asOldSchema(initialText,446)) as World;
+  const forged=structuredClone(world);
+  if(forged.startingArrival?.profile!=='crashlanded-pods-v1'||forged.startingArrival.phase==='opened')throw Error('Missing living arrival owner');
+  forged.startingArrival.pods[0]!.pawn.recreation.level=52.125;
+  for(const candidate of [old,forged])expect(validateStartingArrivalOwners(candidate)).toEqual(['Invalid initial contained person or duplicate arrival identity.']);
   expect(world.pawns).toEqual([]);
   expect(pending.pods).toHaveLength(3);
   const resumed = deserializeWorld(initialText);
