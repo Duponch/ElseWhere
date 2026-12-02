@@ -17,14 +17,14 @@ function find(node:any,predicate:(n:any)=>boolean,out:any[]=[]):any[]{
 const pause=unique(mainAst.body.filter((n:any)=>n.type==='FunctionDeclaration'&&n.id?.name==='pauseForMenu'),'pauseForMenu');
 const fault=unique(find(mainAst,(n:any)=>n.type==='AssignmentExpression'&&n.left?.type==='MemberExpression'&&n.left.object?.name==='client'&&n.left.property?.name==='onFault'),'client.onFault');
 const klass=unique(sceneAst.body.flatMap((n:any)=>n.type==='ExportNamedDeclaration'&&n.declaration?[n.declaration]:[n]).filter((n:any)=>n.type==='ClassDeclaration'&&n.id?.name==='SceneRenderCore'),'SceneRenderCore');
-const methods=['stopPresentation','suspendUntilNextFrame','resumeAfterFrameStarvation','visibilityChanged','frame'].flatMap(name=>klass.body.body.filter((n:any)=>n.type==='MethodDefinition'&&n.key?.name===name).map((n:any)=>scene.slice(n.start,n.end)));
+const methods=['stopPresentation','cancelGraphicsMeasurement','deferDirtySharedSurfaces','suspendUntilNextFrame','resumeAfterFrameStarvation','visibilityChanged','frame'].flatMap(name=>klass.body.body.filter((n:any)=>n.type==='MethodDefinition'&&n.key?.name===name).map((n:any)=>scene.slice(n.start,n.end)));
 const ActualSceneMethods=new Function('return '+stripTypeScriptTypes('(class ActualSceneMethods{'+methods.join('\n')+'})',{mode:'transform'}))() as new()=>any;
 
 function mainHost(stopped:boolean,transition:Promise<void>=Promise.resolve(),refuseReadoption=true){
  const client={setSpeed:vi.fn(async()=>{}),onFault:undefined as undefined|(()=>void)};
  const renderer={cancelDesignation:vi.fn(),stopPresentation:vi.fn(),setWorld:vi.fn(()=>{if(refuseReadoption)throw Error('Revoked Native Full owner');})};
- const services={client,renderer,session:{markSimulationStopped:vi.fn()},groupUI:{setSimulationStopped:vi.fn()},frontMenu:{setHasGame:vi.fn()},audio:{reset:vi.fn()},orderMenu:{close:vi.fn()},updateIncident:vi.fn(),syncStorageButtons:vi.fn(),campaignState:()=>true,deferredResumeGuard:{capture:()=>1,allows:()=>true},stopped,transition};
- const text=`const{client,renderer,session,groupUI,frontMenu,audio,orderMenu,updateIncident,syncStorageButtons,campaignState,deferredResumeGuard}=d;
+ const services={client,renderer,nativeUi:false,session:{markSimulationStopped:vi.fn()},groupUI:{setSimulationStopped:vi.fn()},frontMenu:{setHasGame:vi.fn()},audio:{reset:vi.fn()},orderMenu:{close:vi.fn()},updateIncident:vi.fn(),syncStorageButtons:vi.fn(),campaignState:()=>true,deferredResumeGuard:{capture:()=>1,allows:()=>true},stopped,transition};
+ const text=`const{client,renderer,nativeUi,session,groupUI,frontMenu,audio,orderMenu,updateIncident,syncStorageButtons,campaignState,deferredResumeGuard}=d;
  let simulationStopped=d.stopped,currentSpeed=6,menuResumeSpeed;const menuTransition=d.transition;
  const snapshot=Object.freeze({displayOnly:true}),latestMotion=undefined,latestCoreFullInput297=Object.freeze({revoked:true});
  ${main.slice(pause.start,pause.end)}
@@ -47,7 +47,7 @@ test('actual stopped scene redraws without advancing poses, queues, clocks or vi
  const updateTravel=vi.fn(),presentAnimations=vi.fn(),pawns={blend:{value:.4},time:{value:3},updateTravel,presentAnimations};
  Object.assign(view,{disposed:false,fatalError:undefined,preparing:false,lastFrame:100,keys:new Set(['arrowleft']),
   renderer:{info:{reset:vi.fn()}},renderScene,pawns,timeline:{advance,tick:27},presentation:{take},setWorld:adopt,
-  frames:{reset:vi.fn()},animationDetail:{reset:vi.fn()},hostPort:{hidden:()=>false}});
+  frames:{reset:vi.fn()},animationDetail:{reset:vi.fn()},hostPort:{hidden:()=>false},graphicsStyle:{surfacePreparation:{dirty:false}}});
  Object.defineProperty(view,'received',{get(){throw Error('Stopped mode must not read a revoked reception');}});
  expect(typeof view.stopPresentation).toBe('function');view.stopPresentation();
  expect(()=>view.frame(1000)).not.toThrow();expect(()=>view.frame(2000)).not.toThrow();
@@ -90,7 +90,7 @@ test('actual fault while temporarily suspended cannot revive revoked presentatio
  const view=new ActualSceneMethods(),reset=vi.fn(),detailReset=vi.fn(),renderScene=vi.fn(),advance=vi.fn(),take=vi.fn(),adopt=vi.fn();
  Object.assign(view,{disposed:false,fatalError:undefined,preparing:false,presentationStopped:false,lastFrame:100,keys:new Set(['arrowleft']),
   frames:{reset},animationDetail:{reset:detailReset},hostPort:{hidden:()=>false},
-  renderer:{info:{reset:vi.fn()}},renderScene,timeline:{advance,tick:27},presentation:{take},setWorld:adopt});
+  renderer:{info:{reset:vi.fn()}},renderScene,timeline:{advance,tick:27},presentation:{take},setWorld:adopt,graphicsStyle:{surfacePreparation:{dirty:false}}});
  Object.defineProperty(view,'received',{get(){throw Error('Faulted suspension must not read a revoked Native reception');}});
  expect(typeof view.suspendUntilNextFrame).toBe('function');expect(typeof view.resumeAfterFrameStarvation).toBe('function');
  view.suspendUntilNextFrame();expect(view.presentationSuspendedUntilFrame325).toBe(true);
