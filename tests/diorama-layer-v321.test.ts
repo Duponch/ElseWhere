@@ -56,6 +56,27 @@ describe('optional static diorama ownership', () => {
     for (const spy of dispose) expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps hidden native scenery in reserve and restores compile membership after a newer view', async () => {
+    const load:SceneTextureLoader=(_url,done)=>{done(new Texture());};
+    const reference=new DioramaLayer(load),native=new DioramaLayer(load,undefined,true);
+    try{
+      for(const layer of [reference,native])layer.configure(32,48,false);
+      const residents=new Map(native.group.children.map(mesh=>[mesh.name,mesh]));
+      const camera=new PerspectiveCamera(38,1,.1,180),target=new Vector3(16,0,24);
+      camera.position.set(33,22,32);camera.lookAt(target);
+      const present=()=>{for(const layer of [reference,native])layer.present(camera,target,24);};
+      const expected=()=>reference.group.children.filter(mesh=>mesh.visible).map(mesh=>mesh.name);
+      present();expect(native.group.children.map(mesh=>mesh.name)).toEqual(expected());
+      expect(native.group.children.length).toBeLessThan(residents.size);
+      const restoreA=await reference.prepare(),restoreB=await native.prepare();
+      expect(native.group.children).toHaveLength(residents.size);
+      camera.position.set(45,34,2);camera.lookAt(target);present();
+      restoreA();restoreB();
+      expect(native.group.children.map(mesh=>mesh.name)).toEqual(expected());
+      for(const mesh of native.group.children)expect(mesh).toBe(residents.get(mesh.name));
+    }finally{reference.dispose();native.dispose();}
+  });
+
   it('disposes textures arriving after teardown without resurrecting the layer', async () => {
     const pending: ((texture: Texture) => void)[] = [];
     const layer = new DioramaLayer((_url, done) => { pending.push(done); });

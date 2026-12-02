@@ -6,6 +6,7 @@ import { DioramaOcclusion } from './diorama-occlusion';
 import { DioramaSkyMotion } from './diorama-sky';
 import { DioramaAtmosphere } from './diorama-atmosphere';
 import type {DioramaBiome} from './diorama-decor';
+import {attachVisibleChildren} from './resident-visible-children';
 
 const BOX_FACES = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1],
   [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]] as const;
@@ -22,6 +23,7 @@ export class DioramaLayer {
   private skyFront = -Infinity;
   private readonly sky;
   private parts: { spec: DioramaGeometryPart; mesh: THREE.Mesh }[] = [];
+  private readonly partMeshes:THREE.Mesh[]=[];
   private readonly plain;
   private readonly textured;
   private readonly textures: THREE.Texture[] = [];
@@ -38,12 +40,13 @@ export class DioramaLayer {
   private lastCoordinates = -1;
   private lastReversedDepth = false;
   private viewValid = false;
+  private viewRevision=0;
   private readonly nearCenter = new THREE.Vector3();
   private readonly corners = Array.from({ length: 8 }, () => new THREE.Vector3());
   private readonly clipA = Array.from({ length: 16 }, () => new THREE.Vector3());
   private readonly clipB = Array.from({ length: 16 }, () => new THREE.Vector3());
 
-  constructor(private readonly load: SceneTextureLoader, private readonly atmosphere = new DioramaAtmosphere()) {
+  constructor(private readonly load: SceneTextureLoader, private readonly atmosphere = new DioramaAtmosphere(),private readonly detachHidden=false) {
     this.sky = new DioramaSkyMotion(atmosphere);
     this.plain = this.materials();
     this.textured = this.materials();
@@ -115,7 +118,7 @@ export class DioramaLayer {
       // Cardboard uses authored contact shading. Giant scenery does not cast
       // game-scale shadows over the colony or expand its 2048² shadow budget.
       mesh.castShadow = false; mesh.receiveShadow = false;
-      this.parts.push({ spec, mesh }); this.group.add(mesh);
+      this.parts.push({ spec, mesh }); this.partMeshes.push(mesh);this.group.add(mesh);
     }
     this.occlusion.configure(geometry.parts);
   }
@@ -142,10 +145,16 @@ export class DioramaLayer {
 
   async prepare(): Promise<() => void> {
     if (this.texturesEnabled) await this.loadTextures();
-    const visibility = this.parts.map(({ mesh }) => mesh.visible);
+    const parts=this.parts,revision=this.viewRevision,visibility=parts.map(({ mesh }) => mesh.visible);
     for (const { spec, mesh } of this.parts) mesh.visible = this.boxVisible || spec.layer === 'table';
-    return () => { this.parts.forEach(({ mesh }, i) => { mesh.visible = visibility[i]!; }); this.viewValid = false; };
+    this.attachVisible();
+    return () => {
+      if(this.parts===parts&&this.viewRevision===revision)parts.forEach(({mesh},i)=>{mesh.visible=visibility[i]!;});
+      this.viewValid=false;this.attachVisible();
+    };
   }
+
+  private attachVisible():void {if(this.detachHidden)attachVisibleChildren(this.group,this.partMeshes);}
 
   /** Static world-space bounds, recomputed only for a camera change. A wall's
    * bounding sphere overlaps the colony even when its thin box is offscreen;
@@ -157,7 +166,7 @@ export class DioramaLayer {
       && this.lastReversedDepth === camera.reversedDepth) return;
     this.lastView.copy(camera.matrixWorld); this.lastProjection.copy(camera.projectionMatrix);
     this.lastCoordinates = camera.coordinateSystem; this.lastReversedDepth = camera.reversedDepth;
-    this.viewValid = true;
+    this.viewValid = true;this.viewRevision++;
     // Glued slides are viewed from the inside of the north wall. Suppress their
     // back view, including a camera entering the cardboard thickness. From the
     // interior, every ray toward playable ground stays in front of the slides,
@@ -188,6 +197,7 @@ export class DioramaLayer {
         if (!mesh.visible) hiddenSides |= upperSide;
       }
     }
+    this.attachVisible();
   }
 
   private intersectsBounds(box: THREE.Box3): boolean {
@@ -221,7 +231,7 @@ export class DioramaLayer {
     this.viewValid = false;
     this.occlusion.clear();
     for (const { mesh } of this.parts) mesh.geometry.dispose();
-    this.parts = []; this.group.clear();
+    this.parts = [];this.partMeshes.length=0;this.group.clear();
   }
 
   dispose(): void {

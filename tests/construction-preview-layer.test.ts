@@ -25,15 +25,21 @@ test('resident ghost models rotate, distinguish invalid placements and never alt
   } finally {layer.dispose();}
 });
 
-test('compile restoration preserves newer placement and growing buffers',()=>{
-  const world=createWorld(42,32,32),layer=new ConstructionPreviewLayer();
+test.each([false,true])('compile restoration preserves newer placement and growing buffers (sparse membership %s)',detachEmpty=>{
+  const world=createWorld(42,32,32),layer=new ConstructionPreviewLayer(false,detachEmpty);
   try {
-    const restore=layer.prepareForCompile();expect(layer.group.children.every(mesh=>mesh.visible)).toBe(true);
+    expect(layer.group.children).toHaveLength(detachEmpty?0:9);
+    const restore=layer.prepareForCompile();expect(layer.group.children).toHaveLength(9);expect(layer.group.children.every(mesh=>mesh.visible)).toBe(true);
     restore();expect(layer.group.children.every(mesh=>!mesh.visible)).toBe(true);
+    expect(layer.group.children).toHaveLength(detachEmpty?0:9);
     const obsolete=layer.prepareForCompile();
     layer.update(world,Array.from({length:20},(_,i)=>({kind:'dining-chair' as const,x:2+i,z:10,material:'wood' as const})),[],false);
     obsolete();
     const mesh=layer.group.children[0] as THREE.Mesh<THREE.InstancedBufferGeometry>;
     expect(mesh.geometry.instanceCount).toBe(120);expect(mesh.visible).toBe(true);expect(mesh.frustumCulled).toBe(true);
+    expect(layer.group.children).toHaveLength(detachEmpty?1:9);
+    layer.hide();expect(layer.group.children).toHaveLength(detachEmpty?0:9);
+    layer.update(world,[{kind:'dining-chair',x:3,z:10,material:'wood'}],[],false);
+    expect(layer.group.children[0]).toBe(mesh);
   }finally{layer.dispose();}
 });

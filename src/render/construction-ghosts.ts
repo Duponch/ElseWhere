@@ -37,7 +37,8 @@ const GHOST_CHANGE_REACH = 8;
  * never rebuilds them; a change of the placed set draws again only the ghosts
  * near the change (one furniture capture), the others keep their parts. */
 export class ConstructionGhosts {
-  readonly layer = new ConstructionPreviewLayer(true);
+  readonly layer:ConstructionPreviewLayer;
+  constructor(detachEmpty=false){this.layer=new ConstructionPreviewLayer(true,detachEmpty);}
   private signature = '';
   private entries = new Map<number, GhostEntry>();
   private cutaway: boolean | undefined;

@@ -10,6 +10,7 @@ import {createTurretCastGeometry} from './turret-cast-geometry';
 import type { Placement } from './primitives';
 import type { World } from '../sim/types';
 import {EMPTY_GROUND_OVERLAYS,GROUND_OVERLAY_RENDER_ORDER,groundOverlayRect,type GroundOverlayRect} from './ground-overlay-surfaces';
+import {attachVisibleChildren} from './resident-visible-children';
 
 const object = new THREE.Object3D(), color = new THREE.Color(), validTint = new THREE.Color(0x9de7c9), invalidTint = new THREE.Color(0xe46f58);
 type PreviewPlacement = Placement & { rx?: number; rz?: number; tint?: number };
@@ -35,7 +36,7 @@ export class ConstructionPreviewLayer {
   private previousWorld:World|undefined;
   private previousSignature='';
 
-  constructor(private readonly placed = false) {
+  constructor(private readonly placed = false,private readonly detachEmpty=false) {
     this.material = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: .48, depthWrite: false, depthTest: placed, vertexColors:true });
     configureBoxMaterial(this.material);
     this.group.name = placed ? 'Construction ghosts' : 'Construction ghost preview';
@@ -43,7 +44,8 @@ export class ConstructionPreviewLayer {
       const mesh = new BoxMesh(base, this.material, 32);
       if(base.hasAttribute('color'))mesh.geometry.setAttribute('color',base.getAttribute('color').clone());
       mesh.name = `${placed ? 'construction-placed-ghost' : 'construction-ghost'}-${i}`; mesh.renderOrder = GROUND_OVERLAY_RENDER_ORDER.ghost; mesh.activeCount = 0;
-      this.group.add(mesh); if (placed) this.targets.push({ tint: new InstanceTargetTint(), ids: [] }); return mesh;
+      if(!detachEmpty)this.group.add(mesh);
+      if (placed) this.targets.push({ tint: new InstanceTargetTint(), ids: [] }); return mesh;
     });
   }
 
@@ -88,6 +90,7 @@ export class ConstructionPreviewLayer {
       target.tint.setInstances(mesh.colorBuffer, target.ids);
       if (this.targetIds.size) target.tint.setTargets(this.targetIds);
     }
+    this.attachVisible();
   }
 
   /** Order preview (cancel rectangle): the ghosts of the targeted jobs. */
@@ -141,6 +144,7 @@ export class ConstructionPreviewLayer {
     }
     this.surfaces=surfaces.length?surfaces:EMPTY_GROUND_OVERLAYS;
     this.previousWorld=world;this.previousSignature=signature;
+    this.attachVisible();
   }
 
   /** Full planted silhouette from immutable source traits; no phantom Resource
@@ -161,8 +165,11 @@ export class ConstructionPreviewLayer {
       mesh.instanceMatrix.needsUpdate=true;mesh.colorBuffer.needsUpdate=true;mesh.computeBoundingSphere();
     }
     this.previousWorld=world;this.previousSignature=signature;
+    this.attachVisible();
   }
-  hide(): void { this.surfaces=EMPTY_GROUND_OVERLAYS;this.revision++;this.previousWorld=undefined;this.previousSignature='';this.placedParts=undefined; for (const mesh of this.meshes) mesh.activeCount = 0; }
+  hide(): void { this.surfaces=EMPTY_GROUND_OVERLAYS;this.revision++;this.previousWorld=undefined;this.previousSignature='';this.placedParts=undefined; for (const mesh of this.meshes) mesh.activeCount = 0;this.attachVisible(); }
+
+  private attachVisible():void {if(this.detachEmpty)attachVisibleChildren(this.group,this.meshes);}
 
   prepareForCompile(): () => void {
     const revision = this.revision;
@@ -176,6 +183,7 @@ export class ConstructionPreviewLayer {
       }
       mesh.visible = true; mesh.frustumCulled = false; return state;
     });
+    this.attachVisible();
     return () => {
       for (const state of snapshots) {
         const { mesh } = state; mesh.frustumCulled = state.culled;
@@ -184,6 +192,7 @@ export class ConstructionPreviewLayer {
         mesh.instanceMatrix.needsUpdate = true; mesh.colorBuffer.needsUpdate = true;
         mesh.activeCount = state.count; mesh.visible = state.visible; mesh.boundingSphere.copy(state.sphere);
       }
+      this.attachVisible();
     };
   }
 

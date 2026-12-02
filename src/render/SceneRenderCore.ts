@@ -800,9 +800,9 @@ export class SceneRenderCore {
   protected readonly turretRange=new RangeOutlineLayer();
   protected readonly facilityLinks=new FacilityLinkLayer();
   protected readonly mapOutline=new MapOutlineLayer();
-  protected readonly constructionPreview=new ConstructionPreviewLayer();
+  protected readonly constructionPreview=new ConstructionPreviewLayer(false,!!this.applicationContext);
   /** Ghosts of the placed constructions (blueprints and frames). */
-  protected readonly constructionGhosts=new ConstructionGhosts();
+  protected readonly constructionGhosts=new ConstructionGhosts(!!this.applicationContext);
   protected areaIndex: AreaIndex | undefined;
   private areaIndexWorld:World|undefined;
   private zoneQueryFrontier:World|undefined;
@@ -1595,7 +1595,7 @@ export class SceneRenderCore {
 
   private configureDiorama(): void {
     if ((!this.dioramaEnabled && !this.roomEnabled) || !this.world) return;
-    this.diorama ??= new DioramaLayer(this.hostPort.loadTexture,this.dioramaAtmosphere);
+    this.diorama ??= new DioramaLayer(this.hostPort.loadTexture,this.dioramaAtmosphere,!!this.applicationContext);
     this.diorama.configure(this.world.width, this.world.height, this.texturesEnabled,
       this.world.seed, this.world.site?.biome ?? 'temperate-forest');
     this.scene.add(this.diorama.group);
