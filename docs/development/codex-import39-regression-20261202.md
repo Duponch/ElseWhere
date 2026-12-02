@@ -489,3 +489,40 @@ Le premier passage atteint 980 fichiers et 6671 cas, dont 6369 verts, 253 échec
 | `marsh-v385` | all delivered supports and ordinary conduit/floors refuse atomically, growing is excluded while ground storage remains legal |
 | `marsh-v385` | 245 migration is literal on both maps and refuses future wet cells or malformed local authority before bump246 |
 | `marsh-v385` | wet perception follows the terrain/object maximum and historical pre-farming views have no optional-field crash |
+
+## Groupe 36
+
+Le premier passage atteint 1008 fichiers et 6845 cas, dont 6527 verts, 269 échecs et 49 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `medicine-production-v271` | one non-electric laboratory recipe has exact medical, chemical and textile quotas |
+| `melee` | V58 migration adds neutral melee skill only; old schemas reject new states and new injury kinds |
+| `mental-break` | break interrupts real work and active travel, releases orders, preserves the edge and rejects direct control atomically |
+| `mental-break` | duration, early sleep/downing, death and five diminishing catharses keep distinct outcomes and exact replay |
+| `mental-break` | strict V64 migration introduces no past exposure, corruption is rejected, continuation spans mid-wander and recovery |
+| `mental-break` | recovery interrupts a carried meal without loss, and a newly occupied wander stop is abandoned |
+| `mental-break` | wounded slow wander preserves captured speed after recovery and survives strict save continuation |
+| `mental-crises-drivers-v211` | Murder breaks a real blocking door before resuming its primary human pursuit |
+| `mental-crises-drivers-v211` | native Tantrum finishes its last fatal recovery before wandering and remains saveable through natural recovery |
+| `mental-crises-entry-v211` | sampled mood chooses the admitted intensity, preserves minor fallback and replays both extreme contents |
+| `mental-crises-entry-v211` | Core-age bounds and real sleep, downing and death have distinct recovery rewards without resurrecting work |
+| `mental-crises-persistence-v211` | strict191 migration changes only the number, preserving old episodes, biography data, off-map owners and frozen archives |
+| `mental-crises-persistence-v211` | future kinds and ownership fields are refused under191; malformed current crises fail without throwing from guards |
+| `mental-crises-persistence-v211` | checkpoint and same-tick delta adoption reject crisis corruption atomically and accept the corrected packet |
+| `mental-crises-presentation-v211` | confused-wander shares its actual label, refuses direct orders and keeps the recorded cause in the journal |
+| `milk-food-v120` | milk is an edible raw ingredient without a raw-meat thought |
+
+## Groupe 37
+
+Le premier passage atteint 1036 fichiers et 7015 cas, dont 6690 verts, 276 échecs et 49 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `mini-turret-driver-v212` | hold-fire cancels acquired warmup, but engaged burst survives policy and power loss then resumes exactly once |
+| `mining-skills-save-v204` | 185 is strictly validated before a neutral migration: damaged ore and captured stroke remain untouched |
+| `mining-skills-save-v204` | legacy checkpoints and deltas reject future Mining keys, including own undefined, before replacing the base |
+| `mining-skills-save-v204` | visitor departures preserve Mining profiles and reject corrupt checkpoint/delta archives atomically |
+| `mining-skills-save-v204` | pod departures preserve Mining profiles and reject corrupt checkpoint/delta archives atomically |
+| `misc-demo-v180` | V180 public refuge is sealed, physically supplied, and one real step resolves its introductory Cassandra ticket |
+| `misc-demo-v180` | V180 real warm ramp keeps roof air cooler and wood conserved across an exact saved continuation |
