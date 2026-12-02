@@ -4,6 +4,8 @@ import {reservedSource,reservedSourcesByPile} from '../src/sim/materials.ts';
 import {animalFoods} from '../src/sim/wildlife-food.ts';
 import {enableWildlife} from '../src/sim/wildlife.ts';
 import {legacyAnimalFoods} from '../scripts/benchmark-wildlife-reservations-v153.ts';
+import {withHistoricalVersion} from './scenarios/old-schema';
+import type {World} from '../src/sim/types';
 
 test('batched pile reservations reproduce the independent source oracle for every task and excluded actor',()=>{
   // A synthetic reservation inventory intentionally combines tasks which a
@@ -46,11 +48,15 @@ test('ordered food proposals match the frozen pre-index oracle with active and q
   enableWildlife(w,1);const a=w.wildlife!.animals[0]!;a.food=0;
   w.resources=[];w.piles=[];
   for(let i=0;i<12;i++)w.piles.push({id:w.nextId++,kind:'food',item:'rice',quantity:20,owner:{type:'ground',x:2+i,z:2}});
+  w.piles[0]!.quantity=13;
   p.orders.queue.push({sourcePileId:w.piles[0]!.id,quantity:6,phase:'pickup',carryPileId:null,destination:{type:'aside',x:1,z:1}});
   p.haul={sourcePileId:w.piles[0]!.id,quantity:5,phase:'pickup',carryPileId:null,destination:{type:'aside',x:1,z:1}};
   a.meal={kind:'pile',id:w.piles[1]!.id,quantity:7,progress:0};
   const before=JSON.stringify(w);
-  expect(animalFoods(w,a)).toEqual(legacyAnimalFoods(w,a));
-  expect(animalFoods(w,a).filter(f=>f.kind==='pile')).toHaveLength(12);
+  const historical=JSON.parse(withHistoricalVersion(w as unknown as Record<string,unknown>,153)) as World;
+  const original=historical.wildlife!.animals[0]!,legacy=legacyAnimalFoods(historical,original);
+  expect(animalFoods(historical,original)).toEqual(legacy);
+  expect(legacy).toHaveLength(12);expect(legacy[0]!.quantity).toBe(2);
+  expect(animalFoods(w,a)).toEqual(legacy.map((food,index)=>({...food,quantity:index===0?2:4})));
   expect(JSON.stringify(w)).toBe(before);
 });
