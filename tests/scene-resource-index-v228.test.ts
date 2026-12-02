@@ -193,8 +193,8 @@ test('indexed tree lookup and expired pending fallback preserve reserved choppin
   let tick=2;while(tick<20&&cycle(tick)===cycle(tick-1))tick++;expect(tick).toBeLessThan(20);w.tick=tick-1;
   const material=new THREE.MeshStandardNodeMaterial();material.userData.rendererOwned=true;
   const a=new ResourceLayer(new THREE.Group(),material),b=new ResourceLayer(new THREE.Group(),material),pending=new ResourceLayer(new THREE.Group(),material),index=new SceneResourceIndex();
-  // A non-rendered cluster tree shares the cell; the old renderer filtered it.
-  w.resources.push({id:w.nextId++,kind:'tree',species:'grass',x:tree.x,z:tree.z,amount:2});
+  // A real cluster plant shares the cell without owning the tree's recoil.
+  w.resources.push({id:w.nextId++,kind:'wild-plant',species:'grass',x:tree.x,z:tree.z,amount:2});
   try{
     const frame=index.adopt(w);a.update({...w,resources:w.resources.filter(built)},true);b.update(w,true,undefined,frame);pending.update(w,true,undefined,frame);
     await Promise.resolve();const next=structuredClone(w);next.tick++;next.jobs[0]!.progress=1;

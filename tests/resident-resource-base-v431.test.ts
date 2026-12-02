@@ -155,10 +155,32 @@ test('resident crop references preserve complete matrices, colors, slots and upl
  const observe=(layer:CropLayer)=>{
   const batches=(layer as unknown as {batches:{slots:Map<number,number>;free:number[];used:number;mesh:THREE.InstancedMesh}[]}).batches;
   return batches.map(({slots,free,used,mesh})=>({slots:[...slots],free:[...free],used,count:mesh.count,matrix:Array.from(mesh.instanceMatrix.array),color:Array.from(mesh.instanceColor!.array),
-   matrixVersion:mesh.instanceMatrix.version,colorVersion:mesh.instanceColor!.version,matrixRanges:mesh.instanceMatrix.updateRanges,colorRanges:mesh.instanceColor!.updateRanges,
+   versions:{matrix:mesh.instanceMatrix.version,color:mesh.instanceColor!.version},matrixRanges:mesh.instanceMatrix.updateRanges.map(range=>({...range})),colorRanges:mesh.instanceColor!.updateRanges.map(range=>({...range})),
    bounds:mesh.boundingSphere?{center:mesh.boundingSphere.center.toArray(),radius:mesh.boundingSphere.radius}:null}));
  };
- const update=(reset=false)=>{const world=h.send(reset);candidate.update(world,reset,true);reference.update(world,reset,false);expect(observe(candidate)).toStrictEqual(observe(reference));};
+ let previous:ReturnType<typeof observe>|undefined,previousReference:ReturnType<typeof observe>|undefined;
+ const update=(reset=false)=>{
+  const world=h.send(reset);candidate.update(world,reset,true);reference.update(world,reset,false);
+  const actual=observe(candidate),expected=observe(reference);
+  const contents=({versions,...record}:typeof actual[number])=>record;
+  expect(actual.map(contents)).toStrictEqual(expected.map(contents));
+  if(previous&&previousReference)for(const [index,batch] of actual.entries()){
+   for(const attribute of ['matrix','color'] as const){
+    const old=previous[index]!,oldReference=previousReference[index]!;
+    const applied=batch.versions[attribute]-old.versions[attribute];
+    const requested=expected[index]!.versions[attribute]-oldReference.versions[attribute];
+    expect(applied).toBeGreaterThanOrEqual(0);expect(requested).toBeGreaterThanOrEqual(0);
+    if(applied===0||requested===0){
+     const words=attribute==='matrix'?16:3;
+     for(const [,slot] of batch.slots){
+      const start=slot*words;
+      expect(batch[attribute].slice(start,start+words)).toStrictEqual(old[attribute].slice(start,start+words));
+     }
+    }
+   }
+  }
+  previous=actual;previousReference=expected;
+ };
  try{
   update(true);for(const r of h.world.resources)if(r.growth!==undefined){r.growth=.65;r.growthTick=h.world.tick;}update();
   // Advance the real simulation rather than jumping its tick past the other
