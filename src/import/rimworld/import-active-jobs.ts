@@ -1,5 +1,6 @@
-import {bindImportedPaint438} from './import-paint-438.ts';
 import {smeltOrDestroyTotal433} from '../../sim/smelt-or-destroy-content-433.ts';
+import {bindImportedPaint438} from './import-paint-438.ts';
+import {bindImportedService439} from './import-service-jobs-439.ts';
 /** Resume only jobs whose actual actor, target and present stage can be
  * expressed by the simulation. Core does not save the complete path; the
  * local motor will find its next route from the already imported cell. */
@@ -317,6 +318,7 @@ export function importActiveJobs(ctx:ImportContext):void {
   const driver=at(t.node,'jobs/curDriver'),j={ctx,p,node:t.node,job,driver,def,toil:num(driver,'curToilIndex'),forced:text(job,'playerForced')==='True'};
   if(p.state==='downed'&&def!=='LayDown'||p.state==='dead'||p.mental?.crisis||p.draft||p.jobId!==null||p.haul||p.cooking||p.need||p.research||p.recreation.task||p.cleaning||p.orders.active!==null||medicalWorkRefusal(p)&&def!=='LayDown')result=reject('Acteur déjà occupé, mobilisé ou incapable dans le modèle chargé.');
   else switch(def){
+   case 'Open':case 'EjectFuel':case 'FillIn':result=bindImportedService439(ctx,p,job,driver,def);break;
    case 'PaintBuilding':case 'PaintFloor':case 'RemovePaintBuilding':case 'RemovePaintFloor':result=bindImportedPaint438(ctx,p,job,driver,def);break;
    case 'Rescue': result=bindImportedRescue418(ctx,p,t.node,job,j.toil,j.forced);break;
    case 'HaulToCell': result=haul(j);break;

@@ -134,6 +134,10 @@ export function processService439(w:World,p:Pawn,ctx:NeedContext,light:()=>numbe
  if(t.lastWorkedAt!==w.tick-1){t.progressCore=0;t.lastWorkedAt=w.tick;return true;}
  t.lastWorkedAt=w.tick;t.progressCore+=t.kind==='fill-in'?17*constructionSpeed(p)*physicalWorkFactor(p,'build')*light():10;
  const total=t.kind==='fill-in'&&isCrater439(s.kind)?CRATERS_439[s.kind].work:t.kind==='open'?300:120;if(t.progressCore<total)return true;
+ // Imported waits retain individual Core ticks, including a final remainder
+ // shorter than our ten-Core interval. The completed-service guard owns the
+ // exact terminal value; never discard that last partial earned interval.
+ t.progressCore=total;
  const completed=t.kind==='fill-in'?fillCrater439(w,s,p):t.kind==='eject-fuel'?ejectFuelAtService439(w,s,p):openAtService(w,s);
  if(!completed){t.progressCore=total-10;return true;}
  ctx.event(t.kind==='fill-in'?`${p.name} a comblé le cratère.`:t.kind==='open'?`${p.name} a ouvert le contenant.`:`${p.name} a éjecté le combustible au sol.`);finish(w,p,t);return true;
