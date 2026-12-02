@@ -8,13 +8,16 @@ import {pasteCamp} from './helpers/nutrient-paste-v282.ts';
 
 test('a kitchen without stockpile zones fills its hopper by ordinary hauling and resumes while carrying',()=>{
   const {world:w,hopperId}=pasteCamp(),h=w.structures.find(s=>s.id===hopperId)!;
+  const source=w.piles.find(p=>p.item==='rice')!,quantity=source.quantity;
   expect(mayImproveStorage(w)).toBe(true);
   let carrier=w.pawns.find(p=>p.haul?.destination.type==='hopper'&&p.haul.phase==='deliver');
   for(let i=0;i<300&&!carrier;i++){stepWorld(w);carrier=w.pawns.find(p=>p.haul?.destination.type==='hopper'&&p.haul.phase==='deliver');}
-  expect(carrier?.haul?.quantity).toBe(10);expect(validateWorld(w)).toEqual([]);
+  expect(carrier?.haul?.quantity).toBe(quantity);
+  expect(w.piles.find(p=>p.id===carrier?.haul?.carryPileId)).toMatchObject({item:'rice',quantity,owner:{type:'pawn',pawnId:carrier!.id}});
+  expect(validateWorld(w)).toEqual([]);
   const resumed=deserializeWorld(serializeWorld(w));stepWorld(w,300);stepWorld(resumed,300);
   expect(resumed).toEqual(w);expect(validateWorld(w)).toEqual([]);
-  expect(w.piles.find(p=>p.owner.type==='ground'&&p.owner.x===h.x&&p.owner.z===h.z)?.quantity).toBe(12);
+  expect(w.piles.find(p=>p.owner.type==='ground'&&p.owner.x===h.x&&p.owner.z===h.z)?.quantity).toBe(quantity);
 });
 
 test('hopper priority does not take food already in an Important reserve',()=>{
