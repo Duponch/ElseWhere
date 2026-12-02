@@ -11,11 +11,12 @@ import { advanceQuests, enableQuests } from '../../src/sim/quests.ts';
 import { advanceRaids } from '../../src/sim/raids.ts';
 import { deconstructionCamp } from '../scenarios/deconstruction.ts';
 import { medicalCamp } from '../scenarios/health.ts';
+import { setDeclaredSubsystemTick297 } from '../scenarios/initial-core-clock-v492.ts';
 
 /** Prepared calendar boundary; the ordinary producer creates the actual offer. */
 export function backgroundArrivalWorld() {
   const world=deconstructionCamp(2);
-  enableArrivals(world);world.tick=world.arrivals!.nextCheck;advanceArrivals(world);
+  enableArrivals(world);setDeclaredSubsystemTick297(world,world.arrivals!.nextCheck);advanceArrivals(world);
   if(!world.arrivals!.pending)throw new Error('Expected the prepared arrival opportunity to produce an offer.');
   return world;
 }
@@ -26,11 +27,11 @@ export function backgroundQuestWorld() {
   const world=deconstructionCamp(3);
   world.scenario={id:'crashlanded',revision:1,landing:{x:16,z:16}};
   world.gameProfile=crashlandedProfile();enableCassandraRaids(world);adoptFluIncidents(world);enableQuests(world);
-  world.tick=INTRO_RAID_TICK;advanceRaids(world);
+  setDeclaredSubsystemTick297(world,INTRO_RAID_TICK);advanceRaids(world);
   const raider=world.pawns.find(p=>p.id===world.raids!.active?.members[0]);
   if(!raider)throw new Error('Expected the introductory raid.');
   injurePawn(world,raider,'brain','crush',99000);advanceRaids(world);
-  world.tick=world.quests!.nextCheck;advanceQuests(world);
+  setDeclaredSubsystemTick297(world,world.quests!.nextCheck);advanceQuests(world);
   if(world.quests!.entries[0]?.status!=='offered')throw new Error('Expected the prepared quest opportunity to produce an offer.');
   return world;
 }
@@ -47,7 +48,7 @@ export function backgroundNativeFixture() {
   assignBackground(builder,{childhood:'workshop-child',adulthood:'builder'});
   if(!applyCommand(world,{type:'designate',kind:'bed',material:'wood',x:21,z:12}).ok)throw new Error('Expected an admissible bed frame.');
   const job=world.jobs.at(-1)!;job.construction='frame';addMaterial(world,'wood',45,{type:'job',jobId:job.id});refreshStock(world);
-  enableArrivals(world);world.tick=world.arrivals!.nextCheck;advanceArrivals(world);
+  enableArrivals(world);setDeclaredSubsystemTick297(world,world.arrivals!.nextCheck);advanceArrivals(world);
   const offer=world.arrivals!.pending;if(!offer)throw new Error('Expected the arrival preview fixture.');
   offer.name='<i>Voyageuse</i> & libre';
   return {world,restrictedId:restricted.id,builderId:builder.id,jobId:job.id};

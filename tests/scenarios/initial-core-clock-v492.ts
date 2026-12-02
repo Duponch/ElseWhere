@@ -19,6 +19,15 @@ export function initializeDeclaredFixtureTick297(w:World,tick:number):void {
  if(!Number.isSafeInteger(tick)||tick<0)throw Error('Invalid declared initial tick');
  w.tick=tick;w.corePathBudget297=newCorePathBudget297(tick);
 }
+/** A fixture exercising a single subsystem at whole ticks supplies its clock
+ * and the idle clocks of the subsystems it does not run. It earns no work. */
+export function setDeclaredSubsystemTick297(w:World,tick:number):void {
+ if(!Number.isSafeInteger(tick)||tick<w.tick||w.phaseCore297!==undefined&&w.phaseCore297!==0)
+  throw Error('Expected a forward whole-tick subsystem observation');
+ if(tick!==w.tick&&w.corePathBudget297)w.corePathBudget297=newCorePathBudget297(tick);
+ if(w.deterioration)w.deterioration.lastTick=tick;
+ w.tick=tick;
+}
 /** Only the initial generated prototype is declared legacy, before its first
  * command or edge. A played/migrated297 World is never downgraded. All other
  * prospective metadata is refused rather than recursively erased. */
