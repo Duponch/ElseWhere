@@ -393,7 +393,11 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(o.allowed)&&typeof o.name==='string'&&Number.isSafeInteger(o.id))o.allowed=o.allowed.filter(id=>!unavailableEcologyItem(id,version));
   if(version<423&&typeof o.recipe==='string'&&o.filters&&typeof o.filters==='object'&&!Array.isArray(o.filters)){delete (o.filters as Record<string,unknown>)['alphabeaver-meat'];delete (o.filters as Record<string,unknown>)['alphabeaver-corpse'];}
   if(version<422){
-    if(Array.isArray(o.allowedItems)&&Array.isArray(o.allowedMaterials)){o.allowedItems=o.allowedItems.filter(i=>!isHumanLeather422(i));o.allowedMaterials=o.allowedMaterials.filter(m=>!isHumanLeather422(m));}
+    // Human leather did not exist before 422: remove it from every list the
+    // historical transport check reads (policies, storage, trade, losses).
+    for(const key of ['allowedItems','allowedMaterials'])if(Array.isArray(o[key]))o[key]=(o[key] as unknown[]).filter(i=>!isHumanLeather422(i));
+    for(const key of ['items','filters','bought','sold','lost','lostTextiles'])if(o[key]&&typeof o[key]==='object'&&!Array.isArray(o[key]))
+      for(const k of Object.keys(o[key] as object))if(isHumanLeather422(k))delete (o[key] as Record<string,unknown>)[k];
     if(typeof o.recipe==='string'&&o.filters&&typeof o.filters==='object'&&!Array.isArray(o.filters))for(const k of Object.keys(o.filters))if(isHumanButcheryItem422(k)||o.recipe==='butcher-creature'&&k==='human-corpse')delete (o.filters as Record<string,unknown>)[k];
   }
   // A custom title can be omitted; a real banishment/departure or queued
@@ -490,6 +494,21 @@ export function stripFutureContent(value:unknown,version:number):void {
   if(version<349&&value&&typeof value==='object'&&!Array.isArray(value)){const tutorial=((value as Record<string,{tutorial347?:Record<string,unknown>}>).gameProfile)?.tutorial347;if(tutorial)delete tutorial.lessons349;}
   // The same domain walk includes future local services and catalogue defaults.
   if(version<SCHEMA_VERSION)strip(value,version);
+}
+
+/** A current save renumbered to an older schema still lists human leather
+ * (schema 422) in its default filters and policies, and the historical
+ * textile check rejects it before any later rule. Drop just that material so
+ * a rejection test reaches the rule it actually checks. */
+export function withoutHumanLeather422(json:string):string {
+  const visit=(value:unknown):unknown=>{
+    if(Array.isArray(value))return value.filter(v=>!isHumanLeather422(v)).map(visit);
+    if(!value||typeof value!=='object')return value;
+    const o=value as Record<string,unknown>;
+    for(const key of Object.keys(o)){if(isHumanLeather422(key))delete o[key];else o[key]=visit(o[key]);}
+    return o;
+  };
+  return JSON.stringify(visit(JSON.parse(json)));
 }
 
 /** Bytes emitted by a released historical engine. Leave the received fields

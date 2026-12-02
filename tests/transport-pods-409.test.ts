@@ -22,7 +22,7 @@ import {GroupCaravanPhysical256} from '../src/sim/group-caravan-physical-256.ts'
 import {createGroupCampaignGeometry256} from '../src/sim/group-campaign-geometry-256.ts';
 import {initialWorldRegistry} from '../src/sim/world-map-context.ts';
 import {SCHEMA_VERSION,type Structure} from '../src/sim/types.ts';
-import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
+import {asOldSchema,numberOnlyWorld,withoutHumanLeather422} from './scenarios/old-schema.ts';
 
 function camp(){
   const world=createWorld(438,20,20),pawn=world.pawns[0]!;
@@ -111,7 +111,7 @@ describe('Core transport pods',()=>{
     for(let i=0;i<240&&pawn.haul?.phase!=='deliver';i++)stepWorld(world);
     expect(pawn.haul).toMatchObject({phase:'deliver',quantity:3,destination:{type:'transport-pod410',structureId:pod.id}});
     const actual=serializeWorld(world),restored=deserializeWorld(actual);
-    expect(()=>deserializeWorld(actual.replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":409'))).toThrow(/version409/);
+    expect(()=>deserializeWorld(withoutHumanLeather422(actual).replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":409'))).toThrow(/version409/);
     for(let i=0;i<240&&restored.podLoadOrders410;i++)stepWorld(restored);
     expect(restored.podLoadOrders410).toBeUndefined();
     expect(restored.structures.find(s=>s.id===pod.id)?.podContents409?.piles).toMatchObject([{item:'steel',quantity:3}]);
@@ -151,7 +151,7 @@ describe('Core transport pods',()=>{
     expect(constructionRecipe(pod)).toMatchObject({coreWork:1600,ingredients:[{item:'steel',quantity:60},{item:'component',quantity:1}]});
     expect(constructionSkillRequired(pod.kind)).toBe(6);
     expect(researchParentProjects('transport-pods',409)).toEqual(['microelectronics','biofuel-refining','machining']);
-    expect(()=>deserializeWorld(serializeWorld(camp().world).replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":408'))).toThrow(/version408/);
+    expect(()=>deserializeWorld(withoutHumanLeather422(serializeWorld(camp().world)).replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":408'))).toThrow(/version408/);
   });
 
   it('preserves a partial stack and a passenger with his original clothes through launch, reload and arrival',()=>{

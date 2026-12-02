@@ -16,6 +16,7 @@ import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {animalHaulingCamp459} from './scenarios/animal-hauling-v459.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {HUMAN_RIG_VERTICES} from './scenarios/human-rig-counts';
+import {withoutHumanLeather422} from './scenarios/old-schema.ts';
 
 function wear(w:World,item:UtilityApparel416,index=0) {
   const pawnId=w.pawns[index]!.id;
@@ -49,7 +50,7 @@ describe('Core utility continuation',()=>{
     addGroundMaterial(w,'chemfuel',15,p,'chemfuel');
     expect(applyCommand(w,{type:'utility-reload',pawnId:p.id,itemId:pack.id}).ok).toBe(true);
     const raw=serializeWorld(w);
-    expect(()=>deserializeWorld(raw.replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${UTILITY_APPAREL_SCHEMA_416}`))).toThrow(/416/);
+    expect(()=>deserializeWorld(withoutHumanLeather422(raw).replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${UTILITY_APPAREL_SCHEMA_416}`))).toThrow(/416/);
   });
   it('carries four distinct utility codes in the existing appearance projection',()=>{
     const w=medicalCamp(4);

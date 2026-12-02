@@ -29,7 +29,7 @@ import {createStartingCandidateRoster} from '../src/sim/starting-candidates.ts';
 import {startingOriginalRequestFromRoster256} from '../src/sim/starting-original-request-256.ts';
 import {planetTile} from '../src/sim/planet-geography-256.ts';
 import {medicalCamp} from './scenarios/health.ts';
-import {asOldSchema} from './scenarios/old-schema.ts';
+import {asOldSchema,withoutHumanLeather422} from './scenarios/old-schema.ts';
 import {startingPawn} from '../src/sim/starting-pawns.ts';
 import {addMaterial,refreshStock} from '../src/sim/materials.ts';
 import {emptyGroupLedger} from '../src/sim/group-loading.ts';
@@ -68,7 +68,7 @@ it('retains the undated EscapeShip across disk saves and strictly rejects it in 
   expect(worldTargetAccess263(home,target,site.tile).ok).toBe(true);
   expect(serializeCampaign(deserializeCampaign(saved))).toBe(saved);
   const previous=ESCAPE_SHIP_SCHEMA_419-1;
-  expect(()=>deserializeCampaign(saved.replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${previous}`))).toThrow(/Invalid escape ship owner/);
+  expect(()=>deserializeCampaign(withoutHumanLeather422(saved).replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${previous}`))).toThrow(/Invalid escape ship owner/);
   for(const distance of [1,2,3]){
     const version=SCHEMA_VERSION-distance,old=asOldSchema(saved,version);
     expect(serializeCampaign(deserializeCampaign(old))).toBe(old.replace(`"schemaVersion":${version}`,`"schemaVersion":${SCHEMA_VERSION}`));
