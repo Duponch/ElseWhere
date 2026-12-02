@@ -4,6 +4,7 @@ import {describe,it,expect} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {ANIMAL_SPECIES_IDS} from '../src/sim/animal-species';
 import {animalParts} from '../src/render/animal-shape';
+import {animalPresentationSpecies403} from '../src/render/wildlife-presentation-groups';
 import {corpseVisualPartBit} from '../src/render/corpse-presentation';
 import {animalCore256} from '../src/sim/animal-core-v256';
 import {CORE_ANIMAL_BODIES_256} from '../src/sim/animal-anatomy-data-v256';
@@ -14,6 +15,7 @@ import {createRigBrushGeometry} from '../src/render/origami/rig-brush';
 import {ORIGAMI_ANIMAL_SPECIES,ORIGAMI_ANIMAL_REFERENCES,origamiAnimalPresentationGeometry,origamiAnimalReferenceInfo} from '../src/render/origami/animal-geometry';
 import {createBestiaryReference} from '../src/render/origami/bestiary-reference.literal';
 import {BESTIARY_NEW_SPECIES} from '../src/render/origami/bestiary-geometry';
+import {BESTIARY_ADAPTATION_MANIFEST} from '../src/render/origami/bestiary-adaptations';
 import {referencePaintProfiles,PROTECTED_REFERENCE_PAINT_DESCRIPTORS} from '../src/render/origami/reference-profiles';
 import type {BestiaryFactory,BestiaryGroup,ThreeAPI} from '../src/render/origami/bestiary-types';
 
@@ -37,14 +39,18 @@ describe('additional bestiary joins the real resident species geometry',()=>{
   const source=createOriginal(THREE),port=createBestiaryReference(THREE);expect(Object.keys(BESTIARY_NEW_SPECIES)).toHaveLength(36);
   for(const id of Object.values(BESTIARY_NEW_SPECIES)){const a=source.build(id),b=port.build(id);try{expect(snapshot(b),id).toEqual(snapshot(a));}finally{disposeSource(a);disposeSource(b);}}
  });
- it('covers all56 current species while distinguishing36 source recipes,9 adaptations and11 protected identities',()=>{
-  expect([...ORIGAMI_ANIMAL_SPECIES].sort()).toEqual([...ANIMAL_SPECIES_IDS].sort());expect(new Set(ORIGAMI_ANIMAL_SPECIES).size).toBe(56);
+ it('covers every resident species model, including poultry aliases and alphabeaver',()=>{
+  expect(animalPresentationSpecies403('chicken')).toBe('turkey');expect(animalPresentationSpecies403('goose')).toBe('duck');
+  const residents=[...new Set(ANIMAL_SPECIES_IDS.map(animalPresentationSpecies403))].sort();
+  expect([...ORIGAMI_ANIMAL_SPECIES].sort()).toEqual(residents);
   expect(Object.keys(ORIGAMI_ANIMAL_REFERENCES)).toHaveLength(11);
   const kinds=ORIGAMI_ANIMAL_SPECIES.map(species=>origamiAnimalReferenceInfo(species)!.kind);
-  expect(kinds.filter(kind=>kind==='existing-reference')).toHaveLength(11);expect(kinds.filter(kind=>kind==='new-reference')).toHaveLength(36);expect(kinds.filter(kind=>kind==='explicit-adaptation')).toHaveLength(9);
-  for(const species of ['chicken','not-a-species']){expect(origamiAnimalReferenceInfo(species)).toBeUndefined();expect(origamiAnimalPresentationGeometry(1,species)).toBeUndefined();}
+  expect(kinds.filter(kind=>kind==='existing-reference')).toHaveLength(11);expect(kinds.filter(kind=>kind==='new-reference')).toHaveLength(36);
+  expect(ORIGAMI_ANIMAL_SPECIES.filter(species=>origamiAnimalReferenceInfo(species)!.kind==='explicit-adaptation').sort()).toEqual(Object.keys(BESTIARY_ADAPTATION_MANIFEST.species).sort());
+  expect(origamiAnimalReferenceInfo('alphabeaver')?.kind).toBe('explicit-adaptation');
+  for(const species of ['chicken','goose','not-a-species']){expect(origamiAnimalReferenceInfo(species)).toBeUndefined();expect(origamiAnimalPresentationGeometry(1,species)).toBeUndefined();}
  });
- it('binds45 new product assets to real native masks and bone sets, finite UVs and a shared33-float owner stream',()=>{
+ it('binds every added product asset to real native masks and bone sets, finite UVs and a shared33-float owner stream',()=>{
   for(const species of ORIGAMI_ANIMAL_SPECIES.filter(species=>!ORIGAMI_ANIMAL_REFERENCES[species])){
    const geometry=origamiAnimalPresentationGeometry(16,species)!;
    try{

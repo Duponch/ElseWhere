@@ -1,9 +1,15 @@
 import {it,expect} from 'vitest';
-import {createFilthAtlas,filthDecal,FILTH_ATLAS} from '../src/render/filth-appearance';
+import {BAKED_FILTH_KINDS,createFilthAtlas,filthDecal,FILTH_ATLAS} from '../src/render/filth-appearance';
 import {FILTH_KINDS,type FilthRecord} from '../src/sim/filth-rules';
 it('keeps six historical slots and allocates actual visible variants for both new rubble kinds',()=>{
  expect(FILTH_KINDS.slice(0,6)).toEqual(['dirt','trash','blood','ash','vomit','corpse-bile']);
- const atlas=createFilthAtlas();expect(atlas.height/FILTH_ATLAS.tileSize*FILTH_ATLAS.columns).toBeGreaterThanOrEqual(FILTH_KINDS.length*FILTH_ATLAS.variants);
+ const shared={ 'amniotic-fluid':'vomit',sand:'dirt','loose-ground':'building-rubble' } as const;
+ expect(BAKED_FILTH_KINDS).toEqual(FILTH_KINDS.filter(kind=>!Object.hasOwn(shared,kind)));
+ const atlas=createFilthAtlas();expect(atlas.height/FILTH_ATLAS.tileSize*FILTH_ATLAS.columns).toBe(BAKED_FILTH_KINDS.length*FILTH_ATLAS.variants);
+ for(const [kind,style] of Object.entries(shared)){
+  const filth:FilthRecord={id:1,x:10,z:10,kind:kind as keyof typeof shared,thickness:1,grownCore:0,expiresAfterCore:45*60000,nextCheckCore:1};
+  expect(filthDecal(filth,0)).toEqual(filthDecal({...filth,kind:style},0));
+ }
  for(const kind of ['rock-rubble','building-rubble'] as const){
   const f:FilthRecord={id:1,x:10,z:10,kind,thickness:1,grownCore:0,expiresAfterCore:45*60000,nextCheckCore:1},before=JSON.stringify(f),decal=filthDecal(f,0),tile=decal.tile;
   expect(tile).toBeGreaterThanOrEqual(24);expect(tile).toBeLessThan(32);let visible=0;
