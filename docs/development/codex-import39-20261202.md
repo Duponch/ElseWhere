@@ -74,3 +74,7 @@ Yes est plus rapide dans deux des quatre paires finales et Les Forges dans trois
 ## Sélection de régression
 
 Le [registre des échecs et de leurs corrections](codex-import39-regression-20261202.md) suit séparément la couverture des fichiers et les reprises ciblées. Les 19 échecs des six premiers groupes relèvent des fixtures et des oracles. Ils repassent, avec les contrôles historiques et de propriété maintenus. Le typage complet passe.
+
+## Présentation
+
+La sonde locale n’a pas pu joindre le serveur Vite. La version empaquetée, ouverte par Chrome avec musique et sons désactivés, a exécuté le minage et relevé 7 551 images, cinq sauts sur les données brutes et aucune roche occupée. La limite globale de 180 secondes a interrompu la sonde avant la fin de l’abattage. La présentation complète reste à qualifier.
