@@ -76,9 +76,14 @@ export class PathFrontier {
   }
   pop():number|undefined {
     if(!this.count)return undefined;
-    if(this.occupancy){const start=this.cursor%this.heads.length,next=this.successor(0,start)??this.successor(0,0)!;this.cursor+=(next-start+this.heads.length)%this.heads.length;}
-    else while(this.heads[this.cursor%this.heads.length]===-1)this.cursor++;
-    const bucket=this.cursor%this.heads.length,node=this.heads[bucket]!,next=this.next[node]!;
+    const length=this.heads.length,start=this.cursor%length;
+    let bucket=start;
+    if(this.occupancy)bucket=this.successor(0,start)??this.successor(0,0)!;
+    else while(this.heads[bucket]===-1){bucket++;if(bucket===length)bucket=0;}
+    // The scan stops at the first occupied bucket in circular order. Advance
+    // the absolute cursor once, without redoing the remainder on empty slots.
+    this.cursor+=bucket>=start?bucket-start:bucket+length-start;
+    const node=this.heads[bucket]!,next=this.next[node]!;
     this.heads[bucket]=next;if(next>=0)this.previous[next]=-1;else this.mark(bucket,false);this.buckets[node]=-1;this.count--;return node;
   }
 }
