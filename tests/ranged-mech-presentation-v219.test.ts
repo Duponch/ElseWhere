@@ -92,7 +92,7 @@ test('a real ranged expiry emits one existing shot cue at the mechanical origin 
     const audio=new AudioCueRecorder();audio.capture(world);
     advanceMechanoidRanged(world,actor,core,mechanoidRangedQueries(world,()=>captureWorldShotGrid(world)));
     expect(world.projectiles).toHaveLength(1);expect(world.projectiles![0]!.weaponItem).toBe(kind==='lancer'?'lancer-gun':'pikeman-gun');
-    audio.capture(world);expect(audio.drain()).toContainEqual(expect.objectContaining({kind:'weapon.gunshot',x:actor.x+.5,z:actor.z+.5}));
+    audio.capture(world);expect(audio.drain()).toEqual([expect.objectContaining({kind:kind==='lancer'?'weapon.shot-charge':'weapon.shot-needle',x:actor.x+.5,z:actor.z+.5})]);
     const loaded=new AudioCueRecorder();loaded.capture(structuredClone(world));expect(loaded.drain()).toEqual([]);
     audio.capture(world);expect(audio.drain()).toEqual([]);
   }
