@@ -10,6 +10,7 @@ import { carrierOf } from './rescue-state.ts';
 import { TICKS_PER_DAY, type Pawn, type World } from './types.ts';
 import { BUILDING_MATERIALS } from './building-materials.ts';
 import { bedRestEffectiveness } from './furniture-stats.ts';
+import { releaseIdleWander300 } from './idle-wander-300.ts';
 
 import { BED_REST_PER_TICK,GROUND_REST_PER_TICK,depletedHumanRest } from './human-need-rates.ts';
 import { parasiteRestFactor306 } from './parasites-306.ts';
@@ -62,4 +63,6 @@ export function updateRest(world: World, pawn: Pawn): void {
   let rng = world.rng; rng ^= rng << 13; rng ^= rng >>> 17; rng ^= rng << 5;
   world.rng = rng >>> 0;
   pawn.collapsePending = world.rng / 0x100000000 < probability;
+  // Keep the committed edge and release the remaining wander route.
+  if(pawn.collapsePending)releaseIdleWander300(pawn);
 }

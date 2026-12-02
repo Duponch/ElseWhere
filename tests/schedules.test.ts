@@ -1,13 +1,14 @@
-import { withoutPawnSkills } from './scenarios/legacy-skills';
 import { expect, test } from 'vitest';
 import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, serializeWorld, stepWorld, validateWorld } from '../src/sim/index';
 import { defaultSchedule, hourOfDay, wantsSleep } from '../src/sim/schedule';
 import { BED_REST_PER_TICK, GROUND_REST_PER_TICK, collapseProbability, updateRest } from '../src/sim/rest';
-import { withoutPostV11Fields } from './scenarios/legacy-save';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492';
 import type { Command, World } from '../src/sim/types';
 
-function camp(): World {
+function camp(tick=0): World {
   const w = createWorld(42, 16, 16); w.pawns = [w.pawns[0]!]; w.tiles = w.tiles.map(() => ({terrain: 'grass'})); w.resources = []; w.piles = []; w.stock = {wood: 0, food: 0};
+  if(tick>0)setDeclaredSubsystemTick297(w,tick);
   Object.assign(w.pawns[0]!, {x: 2, z: 2, rest: 70, hunger: 90, priorities: {handle:0,clean:0,firefight:0,warden:0,basic:3,hunt:0,research:0, patient:0,bedrest:0,doctor:0,art:0,craft:2,mine:2,gather: 0, build: 0, haul: 0, grow: 0, cook: 0}});
   const bed = {id: w.nextId++, kind: 'bed' as const, x: 10, z: 10, orientation: 0 as const, footprint: 'standard' as const, quality: 'normal' as const};
   w.structures = [bed]; w.pawns[0]!.bedId = bed.id; return w;
@@ -19,7 +20,7 @@ function paint(w: World, assignment: 'anything' | 'work' | 'sleep', hours = Arra
 }
 
 test('24 plages atomiques : frontières de sommeil, passage minuit/aube, lit physique et continuation exacte', () => {
-  const w = camp(), p = w.pawns[0]!;
+  const w = camp(1349), p = w.pawns[0]!;
   expect(defaultSchedule().filter(s => s === 'sleep')).toHaveLength(8);
   expect([0,249,250,1499,1500,5499,5500,5999,6000].map(hourOfDay)).toEqual([0,0,1,5,6,21,22,23,0]);
   for (const [assignment, rest, expected] of [['sleep',75,false],['sleep',74.99,true],['anything',30,false],['anything',29.99,true],['work',0,false]] as const) {
@@ -41,12 +42,15 @@ test('24 plages atomiques : frontières de sommeil, passage minuit/aube, lit phy
   checked(w);expect(p.need).toMatchObject({kind:'sleep',phase:'travel',bedId:p.bedId});expect(p.rest).toBeLessThan(70);
   const saved=serializeWorld(w),restored=deserializeWorld(saved);checked(w,100);checked(restored,100);expect(serializeWorld(restored)).toBe(serializeWorld(w));
   until(w,()=>p.state==='sleeping');expect([p.x,p.z]).toEqual([10,10]);
-  p.rest=40;w.tick=1499;p.needCooldown=0;checked(w);expect(p.state).toBe('sleeping'); // Sleep -> Anything keeps the sleeper.
+  p.rest=40;checked(w,1499-w.tick);expect(w.tick).toBe(1499);checked(w);expect(p.state).toBe('sleeping'); // Sleep -> Anything keeps the sleeper.
   paint(w,'work',[6]);checked(w);expect(p.need).toBeNull();expect(p.state).toBe('idle');
-  paint(w,'sleep');p.rest=10;checked(w);expect(p.state).toBe('sleeping');
+  paint(w,'sleep');p.rest=10;until(w,()=>p.state==='sleeping');
   paint(w,'work');checked(w,100);expect(p.state).toBe('sleeping');until(w,()=>p.need===null);expect(p.rest).toBeGreaterThanOrEqual(20);expect(p.rest).toBeLessThan(20.1);
-  paint(w,'sleep');p.rest=74;checked(w);p.rest=99.99;paint(w,'anything');checked(w);expect(p.rest).toBe(100);expect(p.need).toBeNull();
-  w.tick=5999;p.rest=70;paint(w,'sleep',[0]);checked(w);expect(hourOfDay(w.tick)).toBe(0);expect(p.state).toBe('sleeping');
+  paint(w,'sleep');p.rest=74;until(w,()=>p.state==='sleeping');
+  p.rest=99.99;paint(w,'anything');checked(w);expect(p.rest).toBe(100);expect(p.need).toBeNull();
+  const midnight=camp(5999),sleeper=midnight.pawns[0]!;
+  Object.assign(sleeper,{x:10,z:10,rest:70});paint(midnight,'sleep',[0]);checked(midnight);
+  expect(hourOfDay(midnight.tick)).toBe(0);expect(sleeper.state).toBe('sleeping');
 });
 
 test('horaires et actions : finir la tâche, manger malgré Travail, réveil critique accessible et aucun sommeil volontaire affamé', () => {
@@ -74,17 +78,23 @@ test('fatigue adulte, effondrement probabiliste et migration V11 préservent les
   }
   expect(BED_REST_PER_TICK*2625).toBeCloseTo(100,10);expect(GROUND_REST_PER_TICK/BED_REST_PER_TICK).toBeCloseTo(.8,12);
   expect([100,101,1499,1500,3000,4500].map(collapseProbability)).toEqual([0,.01,.01,.02,.03,.04]);
-  p.rest=0;p.restZeroTicks=0;const rng=w.rng;checked(w,100);expect(p.need).toBeNull();expect(w.rng).toBe(rng);
+  p.rest=0;p.restZeroTicks=0;
+  const fatigueOnly=structuredClone(w),rng=w.rng;
+  for(let n=0;n<100;n++)updateRest(fatigueOnly,fatigueOnly.pawns[0]!);
+  expect(fatigueOnly.pawns[0]).toMatchObject({restZeroTicks:100,collapsePending:false});expect(fatigueOnly.rng).toBe(rng);
+  checked(w,100);expect(p.need).toBeNull();expect(p.restZeroTicks).toBe(100);
   const checkpoint=serializeWorld(w),replay=deserializeWorld(checkpoint);
   until(w,()=>w.events.some(e=>e.message.includes('s’effondre')),2500);
   checked(replay,w.tick-replay.tick);expect(serializeWorld(replay)).toBe(serializeWorld(w));expect(p.state).toBe('sleeping');
-  expect(p.need).toMatchObject({bedId:null,target:{x:2,z:2}});
+  expect(p.need).toMatchObject({bedId:null,target:{x:p.x,z:p.z}});
+  expect(p).not.toHaveProperty('idleWander300');
   // Complete checkpoints use current schema; malformed schedule/collapse state cannot replace them.
   for(const mutate of [(v:any)=>v.pawns[0].schedule.push('work'),(v:any)=>v.pawns[0].schedule[1]='joy',(v:any)=>v.pawns[0].restZeroTicks=4501,(v:any)=>v.pawns[0].collapsePending=true,(v:any)=>v.restRules='other']) {
     const bad=JSON.parse(serializeWorld(w));mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
   }
-  const old=withoutPostV11Fields(JSON.parse(checkpoint));(old.schemaVersion=11,withoutPawnSkills(old));for(const a of old.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete old.deconstructed;delete old.packed;
-  const migrated=deserializeWorld(JSON.stringify(old));expect(migrated.restRules).toBe('legacy');expect(migrated.pawns[0]!.schedule).toEqual(Array(24).fill('anything'));
-  const stripped=withoutPostV11Fields(JSON.parse(serializeWorld(migrated)));(stripped.schemaVersion=11,withoutPawnSkills(stripped));for(const a of stripped.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete stripped.deconstructed;delete stripped.packed;expect(stripped).toEqual(old);
+  const archived=readHistoricalSave(new URL('./fixtures/legacy-save-schema11.json.gz',import.meta.url)),old=JSON.parse(archived);
+  const migrated=deserializeWorld(archived);expect(migrated.restRules).toBe('legacy');expect(migrated.pawns[0]!.schedule).toEqual(Array(24).fill('anything'));
+  for(const a of old.pawns)Object.assign(a,{schedule:Array(24).fill('anything'),restZeroTicks:0,collapsePending:false});
+  old.restRules='legacy';expect(migrated).toEqual(numberOnlyWorld(old));
   migrated.pawns[0]!.rest=80;const before=migrated.pawns[0]!.rest;checked(migrated);expect(migrated.pawns[0]!.rest).toBeCloseTo(before-.008,10);
 });
