@@ -137,9 +137,9 @@ function varyHairColor(color: number, factor: number): number {
   return (scaled[0]! << 16) | (scaled[1]! << 8) | scaled[2]!;
 }
 
-function generate(seed: number, id: number, name: string, varyBrightness: boolean): PawnAppearance {
+function generate(seed: number, id: number, name: string, varyBrightness: boolean, fixedSex?:PawnAppearance['sex']): PawnAppearance {
   const draw = (salt: number) => hash(seed, id, name, salt);
-  const sex = draw(1) < .5 ? 'male' : 'female';
+  const sex = fixedSex??(draw(1) < .5 ? 'male' : 'female');
   const heads = HEAD_TYPES.filter(head => head.sex === sex);
   const headType = heads[Math.floor(draw(2) * heads.length)]!.id;
   // No local adult backstory exists: Core's backstory-free branch chooses Thin or the sexed body.
@@ -160,8 +160,8 @@ function generate(seed: number, id: number, name: string, varyBrightness: boolea
   return { version: 1, sex, bodyType, headType, hair, beard, skinColor, hairColor };
 }
 
-export function createPawnAppearance(seed: number, id: number, name: string): PawnAppearance {
-  return generate(seed, id, name, true);
+export function createPawnAppearance(seed: number, id: number, name: string, sex?:PawnAppearance['sex']): PawnAppearance {
+  return generate(seed, id, name, true, sex);
 }
 
 /** Legacy visual projection only; historical Pawn records are not rewritten. */

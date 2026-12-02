@@ -9,7 +9,8 @@ import { giveCoreSkills372,isSkills372,skillStream372 } from './skill-generation
 import { FACTION_BACKSTORY_FILTERS_370,backstoryStream370,drawCoreBackground370,isBackstories370 } from './core-backstory-draw-370.ts';
 import { BACKGROUND_SKILL_IDS,backgroundSkillRefusal,backgroundWorkRefusal,violentWorkRefusal } from './colonist-backgrounds.ts';
 import { HUMAN_YEAR_TICKS,crashlandedHumanAge,initialHumanAilments } from './human-age.ts';
-import {drawStartingHumanAge446} from './starting-candidate-age-446.ts';
+import {drawStartingHumanBasics446,startingPawnRequest446} from './starting-candidate-age-446.ts';
+import {createPawnAppearance} from './pawn-appearance.ts';
 import { generateStartingCandidateRelationships } from './relationship-generation.ts';
 import type { RelationshipState } from './relationship-state.ts';
 import type { PawnSkills,SkillRecord } from './skills.ts';
@@ -83,7 +84,7 @@ export interface StartingCandidateRules {capableOfViolence?:boolean;scenario?:Cl
 /** PawnGenerator's own retry: a person who refuses violent work is not born;
  * the next generation of the same entry is tried instead (bounded). */
 function admitted(seed:number,descriptor:StartingCandidateDescriptor,rules:StartingCandidateRules,version:number=SCHEMA_VERSION):StartingCandidateDescriptor {
-  if(version>=446&&rules.capableOfViolence){
+  if(version>=446&&startingPawnRequest446(rules.scenario??'crashlanded',rules.capableOfViolence).mustBeCapableOfViolence){
     let current=descriptor;
     // GenerateNewPawnInternal never relaxes MustBeCapableOfViolence: its
     // 70/100-attempt escape hatches concern scenario checks and validators.
@@ -165,7 +166,9 @@ function generateStartingCandidate(seed:number,descriptor:StartingCandidateDescr
   // hash so a rename cannot create a different person on final materialization.
   if(descriptor.nameOverride!==undefined)pawn.name=descriptor.nameOverride;
   if(version>=446){
-    pawn.age=drawStartingHumanAge446(new WorldGenerationRandom(birthSeed),scenario);
+    const birth=drawStartingHumanBasics446(new WorldGenerationRandom(birthSeed),scenario);
+    pawn.appearance=createPawnAppearance(birthSeed,identity,originalName,birth.sex);
+    pawn.age=birth.age;
     // The existing age-condition model remains an adaptation, but it must
     // read this person's actual newly drawn age rather than the old age draw.
     const ailments=initialHumanAilments(birthSeed,identity,pawn.age);

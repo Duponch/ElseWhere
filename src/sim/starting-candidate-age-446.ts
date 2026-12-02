@@ -69,3 +69,10 @@ export function drawStartingHumanAge446(random:StartingAgeRandom446,scenario:Cla
  }
  return {biologicalTicks:Math.floor(biologicalCore/10),chronologicalTicks:Math.floor((biologicalCore+extraYears*3600000)/10)};
 }
+
+/** These two draws are consecutive for the Core starter request and Human
+ * race, which have no forced gender. Remaining portrait fields are local. */
+export function drawStartingHumanBasics446(random:StartingAgeRandom446,scenario:ClassicScenarioSelection436):{sex:'male'|'female';age:HumanAge} {
+ const sex=random.value()<.5?'male':'female';
+ return {sex,age:drawStartingHumanAge446(random,scenario)};
+}

@@ -1,10 +1,11 @@
 import {expect,test} from 'vitest';
-import {drawStartingBiologicalYears446,drawStartingHumanAge446,startingPawnRequest446,type StartingAgeRandom446} from '../src/sim/starting-candidate-age-446.ts';
+import {drawStartingBiologicalYears446,drawStartingHumanAge446,drawStartingHumanBasics446,startingPawnRequest446,type StartingAgeRandom446} from '../src/sim/starting-candidate-age-446.ts';
 import {createStartingCandidateRoster,materializeStartingCandidate,previewStartingCandidate,rerollStartingCandidateForRoster,startingPartyMissingWork} from '../src/sim/starting-candidates.ts';
 import {classicStartCount436,type ClassicScenarioSelection436} from '../src/sim/classic-start-436.ts';
 import {HUMAN_YEAR_TICKS,validHumanAge} from '../src/sim/human-age.ts';
 import {WorldGenerationRandom,combineWorldSeed} from '../src/sim/world-generation-random.ts';
 import {MALNUTRITION_UNIT} from '../src/sim/malnutrition.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 
 const scenarios:readonly ClassicScenarioSelection436[]=['crashlanded','lost-tribe','rich-explorer','naked-brutality'];
 test('Core-only requests use actual player PawnKinds and preserve the default starter permissions',()=>{
@@ -45,18 +46,24 @@ test('chronological age consumes the kind chance and the exact integer cryptosle
  expect(later.calls.at(-1)).toBe('integer:1000:3451');
 });
 
+test('the Human request consumes the sex draw before the biological and chronological age draws',()=>{
+ const random=ageRandom([.5,.1],0),birth=drawStartingHumanBasics446(random,'lost-tribe');
+ expect(birth.sex).toBe('female');expect(birth.age.biologicalTicks).toBe(30*HUMAN_YEAR_TICKS);
+ expect(random.calls).toEqual(['value','float:0:9220','float:0:100','value']);
+});
+
 test('new candidates use the Core curve, preserve tribal chronological age and retain historical births',()=>{
  let young=false;
  for(let index=0;index<96;index++){
   const descriptor={serial:index%8+1,generation:Math.floor(index/8)},seed=Math.imul(index+1,0x9e3779b1)>>>0;
-  const pawn=previewStartingCandidate(seed,descriptor,446,'lost-tribe'),old=previewStartingCandidate(seed,descriptor,445,'lost-tribe');
-  expect(validHumanAge(pawn.age,446)).toBe(true);expect(validHumanAge(old.age,445)).toBe(true);
+  const pawn=previewStartingCandidate(seed,descriptor,SCHEMA_VERSION,'lost-tribe'),old=previewStartingCandidate(seed,descriptor,445,'lost-tribe');
+  expect(validHumanAge(pawn.age,SCHEMA_VERSION)).toBe(true);expect(validHumanAge(old.age,445)).toBe(true);
   expect(pawn.age!.biologicalTicks).toBeGreaterThanOrEqual(14*HUMAN_YEAR_TICKS);
   expect(pawn.age!.biologicalTicks).toBeLessThanOrEqual(100*HUMAN_YEAR_TICKS);
   expect(pawn.age!.chronologicalTicks).toBe(pawn.age!.biologicalTicks);
   expect(old.age!.biologicalTicks).toBeGreaterThanOrEqual(18*HUMAN_YEAR_TICKS);
   young ||= pawn.age!.biologicalTicks<18*HUMAN_YEAR_TICKS;
-  const {mental:_mental,...materialized}=materializeStartingCandidate(seed,descriptor,900,2,3,446,'lost-tribe');
+  const {mental:_mental,...materialized}=materializeStartingCandidate(seed,descriptor,900,2,3,SCHEMA_VERSION,'lost-tribe');
   expect(materialized).toEqual({...pawn,id:900,x:2,z:3});
  }
  expect(young).toBe(true);
@@ -66,7 +73,7 @@ test('tribal post-generation chance is consumed before the food-level modifier',
  const seed=343017,descriptor={serial:2,generation:5},random=new WorldGenerationRandom(combineWorldSeed(seed,combineWorldSeed(descriptor.serial,descriptor.generation)));
  const hasMalnutrition=random.value()<.5,severity=hasMalnutrition?Math.round(random.float(.2,.4)*MALNUTRITION_UNIT):undefined;
  random.value();const hunger=random.float(0,.1)*100;
- const pawn=previewStartingCandidate(seed,descriptor,446,'lost-tribe');
+ const pawn=previewStartingCandidate(seed,descriptor,SCHEMA_VERSION,'lost-tribe');
  expect(pawn.health?.malnutrition).toBe(severity);expect(pawn.hunger).toBe(hunger);
 });
 
