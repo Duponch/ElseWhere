@@ -14,6 +14,7 @@ import { advanceWildFlora, validateWildFlora } from '../src/sim/wild-flora';
 import { animalFoods, animalMealTarget } from '../src/sim/wildlife-food';
 import type { Resource, World } from '../src/sim/types';
 import type { WildAnimal } from '../src/sim/wildlife-state';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492';
 
 const newWorld = (biome: 'temperate-forest' | 'boreal-forest' | 'arid-shrubland') =>
   createScenarioWorld(42, 64, 'crashlanded', { hilliness: 'small-hills', biome });
@@ -78,7 +79,9 @@ test('animals graze wild healroot from 65% growth while other plants retain thei
   expect(animalFoods(world, animal).filter(food => food.kind === 'plant').map(food => food.id)).toEqual([grass.id]);
   animal.meal = { kind: 'plant', id: plant.id, quantity: 1, progress: 0 };
   expect(animalMealTarget(world, animal)).toBeUndefined();
-  plant.growth = .65;
+  // The grazing frontier captures plant growth once at a given local tick.
+  setDeclaredSubsystemTick297(world,world.tick+1);
+  plant.growth = .65;plant.growthTick=world.tick;
   expect(animalFoods(world, animal).some(food => food.id === plant.id)).toBe(true);
   expect(animalMealTarget(world, animal)).toMatchObject({ x: plant.x, z: plant.z });
   expect(animalFoods(world, animal).some(food => food.id === dose.id)).toBe(false);

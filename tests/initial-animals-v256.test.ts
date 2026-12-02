@@ -35,7 +35,10 @@ test('IEnumerable selection keeps zero-weight endpoint draws and never removes C
  const rows=[{fact:F.Hare,commonality:1,weight:1},{fact:F.Cobra,commonality:1,weight:0}];let calls=0;
  expect(selectInitialAnimalTicket256(rows,{float:(_min,max)=>{calls++;return max;}})?.fact.defId).toBe('Cobra');expect(calls).toBe(1);
  expect(selectInitialAnimalTicket256([{fact:F.Cobra,commonality:2,weight:2}],{float:()=>{throw Error('single positive has no draw');}})?.fact.defId).toBe('Cobra');
- const r=new Endpoints();expect(constructInitialWildAnimal256({fact:F.Cobra,id:701,cell:{x:8,z:9},tick:0,random:r,unspawnedAnimals:[]}).status).toBe('blocked');expect(r.calls).toEqual([]);
+ const r=new Endpoints(),result=constructInitialWildAnimal256({fact:F.Cobra,id:701,cell:{x:8,z:9},tick:0,random:r,unspawnedAnimals:[]});
+ expect(result.status).toBe('ready');if(result.status!=='ready')throw Error('Missing native Cobra owner');
+ expect(result.animal).toMatchObject({id:701,species:'cobra',x:8,z:9,sex:'female'});
+ expect(r.calls).toEqual(['value','float','float','float','float','value','float','float','value','integer','float','float','value']);
 });
 test('density is computed from the actual seasonal share, with native empty 0/0 kept transient',()=>{
  expect(initialAnimalTargetWeight256(62500,2,5,10)).toEqual({density:1,weight:6.25});expect(initialAnimalTargetWeight256(62500,2,0,10)).toEqual({density:0,weight:0});
