@@ -198,7 +198,7 @@ export function furnitureSurfaceDesign(item:Placement,kind:Structure['kind'],mat
   if(kind==='vent'||kind==='passive-cooler')return vertical?grille:0;
   if(kind==='tube-television'||kind==='vitals-monitor')return vertical&&sz<.035?screen:vertical?metal:0;
   if(kind==='ancient-cryptosleep-casket'||kind==='cryptosleep-casket'||kind==='ship-cryptosleep-casket')return casket;
-  if(kind==='grave'||kind==='sarcophagus'||kind==='stele-large'||kind==='stele-grand'||kind==='small-sculpture'||kind==='large-sculpture'||kind==='urn'||kind==='column')return vertical?carving:0;
+  if(kind==='grave'||kind==='sarcophagus'||kind==='stele-large'||kind==='stele-grand'||kind==='small-sculpture'||kind==='large-sculpture'||kind==='grand-sculpture'||kind==='urn'||kind==='column')return vertical?carving:0;
   if(kind==='egg-box')return vertical?panel:top?shelf:0;
   if(kind==='fermenting-barrel')return vertical?panel:top?tabletop:0;
   if(kind==='hydroponics-basin'||kind==='hopper')return top?worktop:vertical?metal:0;

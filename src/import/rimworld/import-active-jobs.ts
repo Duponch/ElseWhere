@@ -266,13 +266,13 @@ function production(j:JobContext):Outcome {
   if(quantity===undefined||!Number.isSafeInteger(quantity)||quantity<=0)return reject('Quantité exacte absente.');
   if(!held&&(pile.owner.type!=='ground'||pile.forbidden||pile.quantity-reservedSource(w,pile.id)<quantity))return reject('Quantité ou possession de l’ingrédient non conforme.');
   if(!boundPiece&&!PRODUCTION_RECIPES[recipe].inputs.includes(pile.item as ProductionIngredient))return reject('Ingrédient Core non accepté par cette recette Elsewhere.');
-  const legalPlace=(c:Cell)=>ctx.inside(c)&&(pile.item==='unfinished-component'?componentWorkpiecePlaceFree(w,c,spot,recipe,s):ingredientWithinReach(c,spot,s)&&ingredientPlaceFree(w,c,spot,recipe,s));
+  const legalPlace=(c:Cell)=>ctx.inside(c)&&(pile.item==='unfinished-component'?componentWorkpiecePlaceFree(w,c,spot,recipe,s):ingredientWithinReach(c,spot,s,recipe)&&ingredientPlaceFree(w,c,spot,recipe,s));
   if(entry.placed&&pile.owner.type==='ground'&&legalPlace(pile.owner)){
    ingredients.push({pileId:pile.id,item:pile.item as ProductionIngredient,quantity,stage:'placed',cell:{x:pile.owner.x,z:pile.owner.z}});continue;
   }
   if(entry.placed&&pile.owner.type!=='ground')return reject('Le dépôt Core ne correspond pas à une pile au sol.');
   const sourceDestination=held?parseCell(ctx,text(job,'targetC')):undefined;
-  const candidates=[...sourceDestination?[sourceDestination]:[],{x:s.x,z:s.z},spot,...footprintCells(s),{x:spot.x+1,z:spot.z},{x:spot.x-1,z:spot.z},{x:spot.x,z:spot.z+1},{x:spot.x,z:spot.z-1}];
+  const candidates=[...recipe==='grand-sculpture'?[-1,1].flatMap(x=>[-1,1].map(z=>({x:spot.x+x,z:spot.z+z}))):[],...sourceDestination?[sourceDestination]:[],{x:s.x,z:s.z},spot,...footprintCells(s),{x:spot.x+1,z:spot.z},{x:spot.x-1,z:spot.z},{x:spot.x,z:spot.z+1},{x:spot.x,z:spot.z-1}];
   const cell=candidates.find(c=>{if(!legalPlace(c))return false;const old=incoming.get(ctx.index(c));return (!old||old.item===pile.item)&&groundCapacity(w,c,pile,p.id)>=quantity+(old?.quantity??0);});
   if(!cell)return reject('Réservation réelle impossible dans la géométrie de dépôt de l’établi.');
   const old=incoming.get(ctx.index(cell));incoming.set(ctx.index(cell),{item:pile.item,quantity:(old?.quantity??0)+quantity});

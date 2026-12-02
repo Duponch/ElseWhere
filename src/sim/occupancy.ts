@@ -81,6 +81,7 @@ export const OCCUPANCY = Object.freeze({
   'hi-tech-research-bench':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'multi-analyzer':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'small-sculpture':Object.freeze({clearItems:true,items:false,zones:false,store:false}),
+  'grand-sculpture':Object.freeze({clearItems:true,items:false,zones:false,store:false}),
   'large-sculpture':Object.freeze({clearItems:true,items:false,zones:false,store:false}),
   grave:Object.freeze({clearItems:true,items:false,zones:false,store:false}),
   'lay-floor':Object.freeze({clearItems:false,items:true,zones:true,store:true}),

@@ -74,7 +74,7 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_Penoxycyline:'make-penoxycyline',Make_PenoxycylineBulk:'make-penoxycyline-bulk',
  Make_ComponentIndustrial:'make-component',Make_ComponentSpacer:'make-advanced-component',
  Make_MedicineIndustrial:'make-medicine',Make_MedicineIndustrialBulk:'make-medicine',
- Make_SculptureSmall:'small-sculpture',Make_SculptureLarge:'large-sculpture',
+ Make_SculptureGrand:'grand-sculpture',Make_SculptureSmall:'small-sculpture',Make_SculptureLarge:'large-sculpture',
  Make_Wort:'brew-wort',Make_ChemfuelFromWood:'chemfuel-from-wood',Make_ChemfuelFromOrganics:'chemfuel-from-organics',
  ExtractMetalFromSlag:'smelt-slag',SmeltWeapon:'smelt-weapon',SmeltApparel:'smelt-apparel',
  CremateCorpse:'cremate-corpse',BurnApparel:'burn-apparel',DestroyApparel:'destroy-apparel',DestroyWeapon:'destroy-weapon',BurnWeapon:'burn-weapon',BurnDrugs:'burn-drugs',
@@ -88,7 +88,7 @@ const variableRecipes=new Set<ProductionRecipe>([
  'fine-meal','cook-fine-meal-bulk','vegetarian-fine-meal','cook-vegetarian-fine-meal-bulk','carnivore-fine-meal',
  'cook-carnivore-fine-meal-bulk','lavish-meal','cook-lavish-meal-bulk','vegetarian-lavish-meal','cook-vegetarian-lavish-meal-bulk',
  'cook-carnivore-lavish-meal','cook-carnivore-lavish-meal-bulk','cook-survival-meal','stone-blocks',
- 'small-sculpture','large-sculpture','chemfuel-from-organics','smelt-slag','smelt-weapon','smelt-apparel','cremate-corpse','burn-apparel',
+ 'small-sculpture','large-sculpture','grand-sculpture','chemfuel-from-organics','smelt-slag','smelt-weapon','smelt-apparel','cremate-corpse','burn-apparel',
  'make-flak-helmet','make-plate-armor','make-simple-helmet','make-plasteel-knife','make-mace','make-longsword','make-spear','make-short-bow','make-recurve-bow','make-greatbow','make-pila'
 ]);
 const fixedExtras:Partial<Record<ProductionRecipe,readonly string[]>>={'make-flak-helmet':['component','plasteel']};

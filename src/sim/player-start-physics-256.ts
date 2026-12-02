@@ -75,6 +75,7 @@ export const START_STRUCTURE_PHYSICS_256={
  "barricade":{"defId":"Barricade","passability":1,"edifice":true,"door":false,"fence":true,"fullFill":false},
  "art-bench":{"defId":"TableSculpting","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "small-sculpture":{"defId":"SculptureSmall","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
+ "grand-sculpture":{"defId":"SculptureGrand","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "large-sculpture":{"defId":"SculptureLarge","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "machining-table":{"defId":"TableMachining","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "fabrication-bench":{"defId":"FabricationBench","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},

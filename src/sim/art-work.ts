@@ -21,7 +21,7 @@ export interface ArtWork {
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const integer = (value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): boolean => Number.isSafeInteger(value) && Number(value) >= min && Number(value) <= max;
-const artUnits = (recipe: ArtRecipe): number => recipe === 'small-sculpture' ? 50 : 100;
+const artUnits = (recipe: ArtRecipe): number => recipe === 'small-sculpture' ? 50 : recipe === 'large-sculpture' ? 100 : 400;
 
 /** Incorporate the exact staged material only after a home for the workpiece is proved. */
 export function beginArtWork(world: World, pawn: Pawn): MaterialPile | null {
@@ -101,7 +101,7 @@ export function detachMissingArtBills(world: World): void {
 export function validArtWorkShape(p: Record<string, unknown>, version: number): boolean {
   if (p.item !== 'unfinished-sculpture') return p.artWork === undefined;
   const work = p.artWork, owner = p.owner;
-  if (version < 104 || p.kind !== 'unfinished' || p.quantity !== 1 || !record(owner)
+  if (version < 104 || version<427&&record(p.artWork)&&p.artWork.recipe==='grand-sculpture' || p.kind !== 'unfinished' || p.quantity !== 1 || !record(owner)
     || !['ground','pawn'].includes(String(owner.type)) || !record(work) || !isArtRecipe(work.recipe)) return false;
   if (Object.keys(work).some(k => !['recipe','authorId','progress','material','parts','billId'].includes(k))
     || !integer(work.authorId,1) || !isArtMaterial(work.material,version)

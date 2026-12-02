@@ -9,12 +9,13 @@ export function artParts(world:World):Placement[] {
   const parts:Placement[]=[];
   for(const structure of world.structures){
     const kind=structure.kind;
-    if(kind!=='art-bench'&&kind!=='small-sculpture'&&kind!=='large-sculpture')continue;
+    if(kind!=='art-bench'&&kind!=='small-sculpture'&&kind!=='large-sculpture'&&kind!=='grand-sculpture')continue;
     const {x,z,id}=structure,ry=structure.orientation*Math.PI/2,cos=Math.cos(ry),sin=Math.sin(ry);
     const stone=buildingMaterialColor(structure.material,0x9b7e58)??0x9b7e58;
     const trim=shade(stone,.7);
+    const scale=kind==='grand-sculpture'?1.65:1,offset=kind==='grand-sculpture'?.5:0;
     const add=(localX:number,y:number,localZ:number,sx:number,sy:number,sz:number,color=stone):void=>{
-      parts.push({targetId:structure.id,key:id,x:x+localX*cos+localZ*sin,y,z:z+localZ*cos-localX*sin,sx,sy,sz,ry,color});
+      parts.push({targetId:structure.id,key:id,x:x+offset+scale*(localX*cos+localZ*sin),y:y*scale,z:z+offset+scale*(localZ*cos-localX*sin),sx:sx*scale,sy:sy*scale,sz:sz*scale,ry,color});
     };
     if(kind==='art-bench'){
       const height=WORLD_SCALE.stonecutterHeight,width=WORLD_SCALE.stonecutterWidth,depth=WORLD_SCALE.stonecutterDepth;
@@ -29,7 +30,7 @@ export function artParts(world:World):Placement[] {
       add(.82,height+.045,-.16,.42,.08,.13,trim);
       continue;
     }
-    const large=kind==='large-sculpture';
+    const large=kind==='large-sculpture'||kind==='grand-sculpture';
     add(0,.09,0,large?.81:.68,.18,large?.81:.68,trim);
     add(0,large?.24:.21,0,large?.64:.51,.13,large?.64:.51,stone);
     if(!large){

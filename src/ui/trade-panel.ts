@@ -68,11 +68,11 @@ export function createTradeUI(send:(c:Command)=>Promise<unknown>,pause:()=>Promi
       }
       for(const g of stock.artGoods){
         const b=g.packed.building,kind=b.kind;
-        if(kind!=='small-sculpture'&&kind!=='large-sculpture'&&kind!=='telescope')continue;
+        if(kind!=='small-sculpture'&&kind!=='large-sculpture'&&kind!=='grand-sculpture'&&kind!=='telescope')continue;
         const tr=document.createElement('tr'),name=document.createElement('td'),side=document.createElement('td'),available=document.createElement('td'),price=document.createElement('td'),quantity=document.createElement('td');
         const max=kind==='telescope'?75:isSculptureMaterial(b.material)?sculptureMaxHitPoints(kind,b.material):0;
         const author=w.pawns.find(a=>a.id===b.art?.authorId)?.name??`#${b.art?.authorId??'?'}`;
-        name.textContent=`${kind==='small-sculpture'?'Petite sculpture':'Grande sculpture'} · ${b.material?ITEM_DEFINITIONS[b.material].label:'matière inconnue'} · ${b.quality??'normal'} · ${max-(b.damage??0)}/${max} PV · ${author}`;
+        name.textContent=`${kind==='small-sculpture'?'Petite sculpture':kind==='grand-sculpture'?'Sculpture monumentale':'Grande sculpture'} · ${b.material?ITEM_DEFINITIONS[b.material].label:'matière inconnue'} · ${b.quality??'normal'} · ${max-(b.damage??0)}/${max} PV · ${author}`;
         if(kind==='telescope')name.textContent='Télescope';
         side.textContent=g.side==='buy'?'Acheter':'Vendre';available.textContent='1';price.textContent=g.unitPrice.toFixed(2);
         const key=`packed:${b.id}`,input=document.createElement('input');input.type='number';input.min='0';input.max='1';input.step='1';input.value=String(Math.abs(quantities.get(key)??0));input.dataset.packed=String(b.id);input.dataset.side=g.side;input.setAttribute('aria-label',`${side.textContent} ${name.textContent}`);

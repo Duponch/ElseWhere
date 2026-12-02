@@ -51,7 +51,7 @@ const recipeSkills:Readonly<Record<ProductionRecipe,ProductionRecipeSkill283|nul
  'chemfuel-from-organics':null,
  'make-medicine':'intellectual',
  'small-sculpture':'artistic',
- 'large-sculpture':'artistic',
+ 'large-sculpture':'artistic','grand-sculpture':'artistic',
  'make-revolver':'crafting',
  'make-bolt-action-rifle':'crafting',
  'make-emp-launcher':'crafting',

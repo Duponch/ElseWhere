@@ -429,7 +429,7 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  }
  const quality=t.quality?QUALITY_MAP[t.quality]:undefined;
  if(QUALITY_KINDS.has(kind))s.quality=quality??'normal';
- if(kind==='small-sculpture'||kind==='large-sculpture'){s.quality=quality??'normal';s.orientation=0;}
+ if(kind==='small-sculpture'||kind==='large-sculpture'||kind==='grand-sculpture'){s.quality=quality??'normal';s.orientation=0;}
  if(isElectrical(kind))s.power=newPowerState(kind);
  if(kind==='battery')s.battery=newBatteryState();
  if(kind==='heater')s.heater=newHeaterState();

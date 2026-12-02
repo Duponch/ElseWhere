@@ -58,6 +58,7 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
     if(!int(p.priorities.cook,0,4))errors.push('Invalid cooking priority.');
     if(p.cooking===null)continue;
     const c=p.cooking;
+    if(c?.recipe==='grand-sculpture'&&version<427){errors.push('Future grand sculpture production.');continue;}
     if(isSmithingRecipe267(c?.recipe)&&(!smithingRecipeAvailable267(c.recipe,version)||!existingProductionAllowed(w,c.recipe)||c.phase!=='output'&&!productionWorkerQualified(p,c.recipe))){errors.push('Unavailable smithing production.');continue;}
     if(c?.recipe==='smelt-apparel'&&!isSchema267OrLater(version)){errors.push('Future apparel smelting production.');continue;}
     if(c?.recipe==='brew-wort'&&version<265){errors.push('Future wort production.');continue;}
@@ -79,7 +80,7 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
     if(medicine&&c.phase==='work'&&c.workTicks===undefined)errors.push('Missing medicine work duration.');
     if(c.storageQuantity!==undefined&&(version<32||c.recipe!=='make-patchleather'&&c.recipe!=='brew-wort'&&!isKibbleRecipe(c.recipe)&&!isPemmicanRecipe(c.recipe)&&!isSmeltingRecipe(c.recipe)&&!isBiofuelRecipe(c.recipe)&&!isMechSalvageRecipe(c.recipe)&&c.recipe!=='stone-blocks'&&c.recipe!=='butcher-creature'&&c.recipe!=='cook-simple-meal-bulk'&&c.recipe!=='cook-fine-meal-bulk'&&c.recipe!=='cook-vegetarian-fine-meal-bulk'&&c.recipe!=='cook-carnivore-fine-meal-bulk'&&c.recipe!=='cook-lavish-meal-bulk'&&c.recipe!=='cook-vegetarian-lavish-meal-bulk'&&c.recipe!=='cook-carnivore-lavish-meal-bulk'||c.phase!=='output'||c.storageId===null||!int(c.storageQuantity,1,recipe.outputUnits)))errors.push('Invalid production output quantity.');
     if(!record(c)||!int(c.stationId,1)||!int(c.billId,1)||!cell(c.spot)||!cell(c.actionCell)||!['gather','work','output',...(version>=11?['interrupted']:[])].includes(c.phase as string)
-      ||!int(c.progress,0,version>=36?(isArtRecipe(c.recipe)?artWorkTotal(c.recipe,'granite-blocks'):productionWorkTotal(taskRecipe(c))):legacyProductionTicks(taskRecipe(c)))||!(c.productId===null||int(c.productId,1,w.nextId-1))||!(c.storageId===null||int(c.storageId,1,w.nextId-1))
+      ||!int(c.progress,0,version>=36?(isArtRecipe(c.recipe)?artWorkTotal(c.recipe,c.recipe==='grand-sculpture'?'jade':'granite-blocks'):productionWorkTotal(taskRecipe(c))):legacyProductionTicks(taskRecipe(c)))||!(c.productId===null||int(c.productId,1,w.nextId-1))||!(c.storageId===null||int(c.storageId,1,w.nextId-1))
       ||!Array.isArray(c.ingredients)||c.ingredients.length>recipe.units) {errors.push('Invalid cooking task.');continue;}
     if(version<197&&c.ingredients.some(i=>record(i)&&V219_ITEM_IDS.some(item=>item===i.item)))errors.push('Future mechanical carcass ingredient.');
     for(const i of c.ingredients)if(!record(i)||Object.keys(i).some(key=>!ingredientKeys.has(key))||!int(i.pileId,1,w.nextId-1)||!int(i.quantity,1,c.recipe==='burn-drugs'?ITEM_DEFINITIONS[i.item as keyof typeof ITEM_DEFINITIONS]?.stackLimit??0:recipe.units)||!(recipe.inputs.includes(i.item as ProductionIngredient)&&(version>=178||!V190_ITEM_IDS.includes(String(i.item)))&&(version>=120||!V120_ANIMAL_PRODUCT_ITEMS.includes(String(i.item)))&&(version>=91||!V91_ITEM_IDS.includes(String(i.item)))&&(version>=79||i.item!=='hare-meat'&&i.item!=='hare-corpse')&&(version>=84||i.item!=='potato'&&i.item!=='corn')&&(version>=353||!isCookingAnimalProduct353(i.item))||isSmithingRecipe267(c.recipe)&&smithingRecipeAvailable267(c.recipe,version)&&i.item===smithingWorkpiece267(c.recipe)&&i.quantity===1||isSchema273OrLater(version)&&isProstheticRecipe273(c.recipe)&&c.ingredients.length===1&&i.item==='unfinished-prosthetic'&&i.quantity===1||isTailoring(c.recipe)&&i.item===unfinishedItem(c.recipe)&&i.quantity===1||version>=101&&isGunRecipe(c.recipe)&&i.item==='unfinished-gun'&&i.quantity===1||version>=104&&isArtRecipe(c.recipe)&&i.item==='unfinished-sculpture'&&i.quantity===1||isFlakRecipe(c.recipe)&&version>=(isPackRecipe416(c.recipe)?416:c.recipe==='make-shield-belt'?396:isMarineRecipe(c.recipe)?393:c.recipe==='make-recon-armor'?241:c.recipe==='make-recon-helmet'?148:c.recipe==='make-flak-helmet'?141:109)&&i.item===flakWorkpiece(c.recipe)&&i.quantity===1||version>=123&&isComponentRecipe(c.recipe)&&i.item==='unfinished-component'&&i.quantity===1)||!['source','held','placed'].includes(i.stage as string)||!cell(i.cell))errors.push('Invalid recipe ingredient reservation.');
@@ -186,7 +187,7 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
           if(pile.owner.type!=='ground'||reservedSource(w,pile.id)>pile.quantity)errors.push('Invalid ground ingredient reservation.');
           if(i.stage==='placed'&&pile.owner.type==='ground'&&(pile.owner.x!==i.cell.x||pile.owner.z!==i.cell.z))errors.push('Ingredient not placed at workstation.');
         }
-        if(!(unfinishedComponent&&placeFree(i.cell)||ingredientWithinReach(i.cell,spot,station))||c.phase!=='interrupted'&&((staging?.shelfAt?staging.shelfAt(i.cell):shelfAt(w,i.cell))!==undefined||c.recipe!==undefined&&!placeFree(i.cell)))errors.push('Ingredient staging beyond work reach.');
+        if(!(unfinishedComponent&&placeFree(i.cell)||ingredientWithinReach(i.cell,spot,station,taskRecipe(c)))||c.phase!=='interrupted'&&((staging?.shelfAt?staging.shelfAt(i.cell):shelfAt(w,i.cell))!==undefined||c.recipe!==undefined&&!placeFree(i.cell)))errors.push('Ingredient staging beyond work reach.');
         if(i.stage!=='placed'&&c.phase!=='interrupted') {
           const key=i.cell.z*w.width+i.cell.x,prior=incoming.get(key);
           if(prior&&prior.item!==i.item)errors.push('Mixed ingredient staging reservation.');
@@ -224,7 +225,7 @@ export function validBiofuelProductionTransport(w:World,version:number,memoizeSt
         if(!pile||pile.item!==part.item||pile.owner.type!=='ground'||!bill.filters[part.item]||reservedSource(w,pile.id)>pile.quantity
           ||(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2
           ||c.recipe==='chemfuel-from-organics'&&ticksUntilRot(pile,w.tick)<=0
-          ||!ingredientWithinReach(part.cell,spot,station)||!ingredientPlaceFree(w,part.cell,spot,c.recipe!,station,geometry))return false;
+          ||!ingredientWithinReach(part.cell,spot,station,taskRecipe(c))||!ingredientPlaceFree(w,part.cell,spot,c.recipe!,station,geometry))return false;
         if(part.stage==='placed'){
           if(pile.owner.x!==part.cell.x||pile.owner.z!==part.cell.z)return false;
         }else{
@@ -267,7 +268,7 @@ export function validKibbleProductionTransport(w:World,version:number,memoizeSta
         const pile=w.piles.find(p=>p.id===part.pileId);
         if(!pile||pile.item!==part.item||pile.owner.type!=='ground'||!bill.filters[part.item]||reservedSource(w,pile.id)>pile.quantity
           ||(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2||ticksUntilRot(pile,w.tick)<=0
-          ||!ingredientWithinReach(part.cell,spot,station)||!ingredientPlaceFree(w,part.cell,spot,c.recipe!,station,geometry))return false;
+          ||!ingredientWithinReach(part.cell,spot,station,taskRecipe(c))||!ingredientPlaceFree(w,part.cell,spot,c.recipe!,station,geometry))return false;
         if(part.stage==='placed'){
           if(pile.owner.x!==part.cell.x||pile.owner.z!==part.cell.z)return false;
         }else{

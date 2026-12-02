@@ -129,7 +129,7 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'drug-lab': def(50, 3500, 'pass-through', {steel:75,component:6}),
   'art-bench': def(75, 2500, 'pass-through', {steel:50}),
   'small-sculpture': def(50, 18000, 'pass-through', {}, true),
-  'large-sculpture': def(100, 30000, 'pass-through', {}, true),
+  'large-sculpture': def(100, 30000, 'pass-through', {}, true),'grand-sculpture':def(400,105000,'pass-through',{},true),
   'machining-table': def(0, 3000, 'pass-through', {steel:150,component:5}),
   'fabrication-bench': def(0, 5000, 'pass-through', {steel:200,component:12,'advanced-component':2}),
   'hi-tech-research-bench': def(0, 5000, 'pass-through', {steel:250,component:10}),

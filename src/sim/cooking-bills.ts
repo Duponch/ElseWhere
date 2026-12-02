@@ -61,6 +61,7 @@ export function newCookingBill(id:number,recipe:ProductionRecipe='simple-meal',v
     ...(isSchema278OrLater(version)&&isApparelCountRecipe278(recipe)?{apparelCount:newApparelCountFilter278(version)}:{})};
 }
 export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-meal',version:number=SCHEMA_VERSION):value is BillSettings {
+  if(recipe==='grand-sculpture'&&version<427)return false;
   if(isProstheticRecipe273(recipe)&&!prostheticRecipeAvailable273(recipe,version))return false;
   if(isSmithingRecipe267(recipe)&&!smithingRecipeAvailable267(recipe,version)||recipe==='smelt-apparel'&&!isSchema267OrLater(version))return false;
   if(recipe==='brew-wort'&&version<265)return false;
@@ -161,11 +162,18 @@ export function cookingPlaceFree(world:World,cell:Cell,geometry?:StagingGeometry
     &&![...world.jobs,...world.structures].some(s=>(s.kind==='wall'||s.kind==='cooler'||s.kind==='table')&&footprintCells(s).some(c=>c.x===cell.x&&c.z===cell.z));
 }
 
-export const ingredientWithinReach=(cell:Cell,spot:Cell,station?:Structure):boolean=>station&&isFoodWorkstation(station.kind)?footprintContains(station,cell):Math.abs(cell.x-spot.x)+Math.abs(cell.z-spot.z)<=1;
+export const ingredientWithinReach=(cell:Cell,spot:Cell,station?:Structure,recipe?:ProductionRecipe):boolean=>recipe==='grand-sculpture'?Math.max(Math.abs(cell.x-spot.x),Math.abs(cell.z-spot.z))<=1:station&&isFoodWorkstation(station.kind)?footprintContains(station,cell):Math.abs(cell.x-spot.x)+Math.abs(cell.z-spot.z)<=1;
 /** New food benches stage on their three physical surface cells. Historical
  * stations keep their existing adjacent staging and continuation unchanged. */
 export function ingredientPlaceFree(world:World,cell:Cell,spot:Cell,recipe:ProductionRecipe,station?:Structure,geometry?:StagingGeometryReader):boolean {
   if(geometry?.shelfAt?geometry.shelfAt(cell):shelfAt(world,cell))return false;
+  // The 400-unit recipe needs at least six ordinary 75-unit stacks. Its
+  // complete neighbouring ring is actual staging space, including diagonals;
+  // every pile is still carried to and checked at that physical cell.
+  if(recipe==='grand-sculpture')return world.schemaVersion>=427&&(cell.x!==spot.x||cell.z!==spot.z)&&ingredientWithinReach(cell,spot,station,recipe)
+    &&cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height
+    &&!['water','rock'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain)
+    &&!(geometry?geometry.hasResource(cell):world.resources.some(r=>r.x===cell.x&&r.z===cell.z))&&(geometry?geometry.groundAllows(cell):groundOccupancyAllows(world,cell));
   if(station&&isFoodWorkstation(station.kind))return ingredientWithinReach(cell,spot,station)
     &&cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height
     &&!['water','rock'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain)

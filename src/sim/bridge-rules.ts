@@ -75,7 +75,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   'ied-high-explosive':'Light','ied-incendiary':'Light','ied-emp':'Light','ied-smoke':'Light','ied-firefoam':'Light','ied-antigrain':'Light',
   'sandbags':'Light','barricade':'Stuff',
   'small-sculpture':'Light',
-  'large-sculpture':'Light',
+  'large-sculpture':'Light','grand-sculpture':'Light',
   'hopper':'Light',
   'orbital-beacon':'Light',
   'deep-drill':'Light',

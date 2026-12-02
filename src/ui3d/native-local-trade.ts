@@ -137,10 +137,10 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
           label:'Télescope',detail:`${75-(building.damage??0)}/75 PV`});
         continue;
       }
-      if (kind !== 'small-sculpture' && kind !== 'large-sculpture') continue;
+      if (kind !== 'small-sculpture' && kind !== 'large-sculpture' && kind !== 'grand-sculpture') continue;
       const max = isSculptureMaterial(building.material) ? sculptureMaxHitPoints(kind, building.material) : 0;
       result.push({ key: `packed:${building.id}`, id: building.id, packed: true, side: good.side, available: 1, unitPrice: good.unitPrice,icon:kind,
-        label: `${kind === 'small-sculpture' ? 'Petite sculpture' : 'Grande sculpture'} · ${building.material ? ITEM_DEFINITIONS[building.material].label : 'Matière inconnue'} · ${building.quality ?? 'normal'}`,
+        label: `${kind === 'small-sculpture' ? 'Petite sculpture' : kind==='grand-sculpture'?'Sculpture monumentale':'Grande sculpture'} · ${building.material ? ITEM_DEFINITIONS[building.material].label : 'Matière inconnue'} · ${building.quality ?? 'normal'}`,
         detail: `${max - (building.damage ?? 0)}/${max} PV · Auteur ${building.art?.inscription391?.author ?? (building.art?.authorId === undefined ? 'inconnu' : world.pawns.find(pawn => pawn.id === building.art?.authorId)?.name ?? `#${building.art.authorId}`)} · Objet ${building.id}` });
     }
     for(const {animal,unitPrice} of localStock?.animalGoods??[])result.push({

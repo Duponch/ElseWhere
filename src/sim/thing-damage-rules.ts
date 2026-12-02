@@ -84,13 +84,13 @@ const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
   'fueled-stove':[180,1,true],'electric-stove':[180,1,true],'tailor-bench':[180,1,true],'research-bench':[250,1,true],
   'machining-table':[180,1,true],
   'fabrication-bench':[300,1,true],'hi-tech-research-bench':[250,1,true],'multi-analyzer':[200,1,true],
-  'art-bench':[180,1,true],'small-sculpture':[90,1,true],'large-sculpture':[150,1,true],
+  'art-bench':[180,1,true],'small-sculpture':[90,1,true],'large-sculpture':[150,1,true],'grand-sculpture':[300,1,true],
   'electric-tailor-bench':[180,1,true],'table-square':[100,1,true],'table-long':[125,1,true],'table-large':[175,1,true],'double-bedroll':[100,1,true],'wall-lamp':[35,1,false],'dining-chair':[75,1,true],armchair:[120,1,true],couch:[160,1,true],'end-table':[60,1,true],dresser:[100,1,true],'flower-pot':[40,1,true],
   'wood-generator':[300,1,true],'standing-lamp':[50,1,false],'sun-lamp':[50,1,false],cooler:[100,.7,true],vent:[100,1,true],battery:[100,1,true],
   'power-conduit':[80,.7,false],'hidden-conduit':[100,0,false],'power-switch':[120,.5,false],'solar-generator':[300,.7,true],heater:[100,.5,true],'wind-turbine':[150,.5,true],
 };
 const STUFF_HP:Readonly<Record<string,number>>={wood:.65,steel:1,jade:.5,'granite-blocks':1.7,'limestone-blocks':1.55,'marble-blocks':1.2,'sandstone-blocks':1.4,'slate-blocks':1.3};
-const STUFF_BUILDINGS=new Set(['egg-box','shelf','small-shelf','bookcase','small-bookcase','spike-trap','electric-crematorium','double-bed','drug-lab','fence','fence-gate','pen-marker','wall','door','autodoor','bedroll','bed','hospital-bed','table','table-square','table-long','table-large','double-bedroll','stool','dining-chair','end-table','dresser','flower-pot','horseshoes','chess-table','hoopstone-ring','billiards-table','game-of-ur-board','poker-table','stonecutter','butcher-table','fueled-stove','electric-stove','tailor-bench','electric-tailor-bench','research-bench','art-bench','small-sculpture','large-sculpture']);
+const STUFF_BUILDINGS=new Set(['egg-box','shelf','small-shelf','bookcase','small-bookcase','spike-trap','electric-crematorium','double-bed','drug-lab','fence','fence-gate','pen-marker','wall','door','autodoor','bedroll','bed','hospital-bed','table','table-square','table-long','table-large','double-bedroll','stool','dining-chair','end-table','dresser','flower-pot','horseshoes','chess-table','hoopstone-ring','billiards-table','game-of-ur-board','poker-table','stonecutter','butcher-table','fueled-stove','electric-stove','tailor-bench','electric-tailor-bench','research-bench','art-bench','small-sculpture','large-sculpture','grand-sculpture']);
 /** Schema 311: Core MaxHitPoints of eight buildings whose table value was
  * wrong before (Fence, FenceGate, PenMarker, Table2x4c, DiningChair,
  * EndTable, Dresser, PlantPot). Older schemas keep validating with theirs. */

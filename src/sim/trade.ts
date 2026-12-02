@@ -91,7 +91,7 @@ export function applyTrade(w:World,c:TradeCommand):CommandResult {
       receipt.lines.push({packedId:b.id,kind,damage:b.damage??0,quantity,unitPrice:good.unitPrice});
       continue;
     }
-    if(kind!=='small-sculpture'&&kind!=='large-sculpture'||!b.material||!b.quality||!b.art)return fail('Sculpture invalide.');
+    if(kind!=='small-sculpture'&&kind!=='large-sculpture'&&kind!=='grand-sculpture'||!b.material||!b.quality||!b.art)return fail('Sculpture invalide.');
     const target=quantity>0?(ledger.artBought??={}):(ledger.artSold??={});target[kind]=(target[kind]??0)+1;
     receipt.lines.push({packedId:b.id,kind,material:b.material as import('./art-rules.ts').ArtMaterial,quality:b.quality,damage:b.damage??0,art:{...b.art},quantity,unitPrice:good.unitPrice});
   }

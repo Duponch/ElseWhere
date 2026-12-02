@@ -42,6 +42,6 @@ export function completeArtProduction(world: World,pawn: Pawn,task: CookingTask,
   pawn.path = [];
   pawn.planCooldown = 0;
   if (bill.mode === 'times') bill.target = Math.max(0,bill.target-1);
-  context.event(`${pawn.name} a achevé une ${work.recipe === 'small-sculpture' ? 'petite' : 'grande'} sculpture.`);
+  context.event(`${pawn.name} a achevé une ${work.recipe === 'small-sculpture' ? 'petite' : work.recipe==='grand-sculpture'?'monumentale':'grande'} sculpture.`);
   return true;
 }

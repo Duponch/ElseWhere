@@ -13,7 +13,7 @@ export function validateArtObjects(world:World,version:number):string[] {
       continue;
     }
     const a=s.art;
-    if(version<104||!isArtMaterial(s.material,version)||!isFurnitureQuality(s.quality)||s.orientation!==0||s.footprint!=='standard'
+    if(version<104||s.kind==='grand-sculpture'&&version<427||!isArtMaterial(s.material,version)||!isFurnitureQuality(s.quality)||s.orientation!==0||s.footprint!=='standard'
       ||!validArtProvenance(a,version,world.tick,world.nextId)
       ||a.authorId!==undefined&&!world.pawns.some(p=>p.id===a.authorId))
       errors.push('Invalid sculpture provenance, material or quality.');

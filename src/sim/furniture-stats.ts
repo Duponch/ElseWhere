@@ -97,6 +97,7 @@ export const QUALITY_REST:Readonly<Record<FurnitureQuality,number>>=Object.freez
 /** Core 1.6.4871 sculpture recipes. WorkToMake is distinct from the work
  * needed to build a structure on the map. */
 export const SCULPTURE_DEFINITIONS=Object.freeze({
+  'grand-sculpture':Object.freeze({stuff:400,coreWorkToMake:105000,maxHitPoints:300,beauty:400}),
   'small-sculpture':Object.freeze({stuff:50,coreWorkToMake:18000,maxHitPoints:90,beauty:50}),
   'large-sculpture':Object.freeze({stuff:100,coreWorkToMake:30000,maxHitPoints:150,beauty:100}),
 });

@@ -24,7 +24,7 @@ const aliases:Readonly<Record<string,string>>={
  'fueled-stove':'wood-stove','electric-stove':'electric-stove','butcher-table':'butcher','butcher-spot':'butcher-spot','crafting-spot':'crafting','machining-table':'machining','fabrication-bench':'fabrication',
  'fueled-smithy':'smithy','electric-smithy':'electric-smithy','hydroponics-basin':'hydroponics','firefoam-popper':'foam','electric-crematorium':'crematorium','electric-smelter':'smelter','nutrient-paste-dispenser':'paste-dispenser',
  'orbital-beacon':'beacon','comms-console':'computer','ground-scanner':'radar','multi-analyzer':'analyzer','deep-drill':'drill','biofuel-refinery':'refinery',
- 'wood-planks':'planks','smooth-floor':'smooth','flower-pot':'flower-pot','small-sculpture':'sculpture','large-sculpture':'large-sculpture',
+ 'wood-planks':'planks','smooth-floor':'smooth','flower-pot':'flower-pot','small-sculpture':'sculpture','large-sculpture':'large-sculpture','grand-sculpture':'large-sculpture',
  'small-shelf':'small-shelf',horseshoe:'horseshoes','animal-bed':'animal-sleeping-spot','medical-bed':'hospital-bed',
  sword:'longsword',gun:'revolver',cross:'medicine',shirt:'shirt',limb:'prosthetic-leg',paint:'palette',food:'meal',pot:'cooking-pot',drop:'chemfuel',flag:'factions',sensors:'ship-sensors',
  'rotate-left':'rotate-left','rotate-right':'rotate-right','clear-orders':'cancel','manage-work':'travail','toggle-draft':'shield',mobilize:'shield','target-shot':'target','target-melee':'longsword','fire-at-will':'revolver',
