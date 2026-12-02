@@ -54,6 +54,22 @@ Relancer la passe locale à chaque tic coûterait, en extrapolant sa part actuel
 
 À la largeur réellement observée aux Forges, toute cette opération représente moins de **0,01 %** du temps de simulation par tic, même si on la compte à chaque tic. La collecte mémoire représente environ **1,4 %** du temps CPU profilé sur Yes et **2,6 %** aux Forges. Le profil de la passe locale et la mesure des publications chiffrent des coûts d’architecture distincts. La part qui disparaîtrait avec un autre langage sur l’ensemble de la simulation reste inconnue. Ce noyau ne justifie pas une réécriture WASM. Les gros calculs à données résidentes pourraient faire l’objet d’un essai séparé si un profil futur les désigne.
 
+### Complément perf14 — recherche pondérée en Rust/WASM
+
+Le banc capture les vraies recherches de `WeightedSearch` et leurs reprises pendant 100 tics locaux. Il échantillonne par taille initiale et rejoue 54 recherches sur Yes et 62 aux Forges. Les parents, les coûts en double et les cases résolues correspondent octet pour octet après chacun des 387 appels rejoués. Les objectifs groupés ou calculés par prédicat sont hors du port. Aucun appel de ces types n’a été observé dans les deux fenêtres. Huit répétitions alternées des quatre méthodes sous Node/V8. Voici les grosses recherches, qui représentent 80 % du CPU observé dans ce solveur sur Yes et 77 % aux Forges.
+
+| Millisecondes par recherche et ses reprises, médiane (min–max) | Yes | Les Forges |
+|---|---:|---:|
+| Solveur JS existant, sur les entrées capturées | 8,54 (7,41–9,77) | 4,01 (3,62–5,24) |
+| JS sur colonnes denses déjà résidentes | 5,10 (4,45–5,24) | 2,25 (1,84–3,96) |
+| Rust/WASM sur les mêmes colonnes déjà résidentes | 2,76 (2,39–2,90) | 1,27 (1,13–1,29) |
+| Rust/WASM avec copie des entrées et sorties | 10,59 (9,70–11,61) | 1,67 (1,52–2,83) |
+| Construction des colonnes depuis les lecteurs vivants, moyenne à ajouter | 12,61 | 15,92 |
+
+Au total, le remplacement direct coûte environ **23,2 ms sur Yes et 17,6 ms aux Forges** pour ce groupe de recherches. Les copies aux reprises pèsent surtout sur Yes. Préparer les colonnes pèse sur les deux cartes. Une fois les colonnes déjà résidentes, le port gagne encore contre le JS dense dans les huit paires. L’écart va de −2,71 à −1,69 ms sur Yes et de −2,69 à −0,71 ms aux Forges. Le passage au même format dense améliore aussi le JS.
+
+Si l’on pondère les tailles par le CPU capturé, puis applique la différence entre les deux implémentations denses à tout le poste « chemins » du profil, le gain imputable au choix du moteur d’exécution et à son port serait d’environ **4,0 % du tic local sur Yes et 7,4 % aux Forges**, dans le scénario favorable où les données et les résultats restent résidents. Ce calcul est une extrapolation, qui inclut les différences d’implémentation du port. Même un solveur gratuit ne pourrait retirer que 7,4 % et 14,2 % des deux profils. Les mesures placent la résidence des données avant un éventuel portage de la simulation. Outils isolés sur `codex-tick-study` et données dans `tmp/perf-20261202/perf14/path-*-matched.json`.
+
 ## Effort et options
 
 | Option | Coût et résultat attendu |

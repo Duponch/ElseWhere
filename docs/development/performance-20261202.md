@@ -1,5 +1,59 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf14`
+
+Départ `54565ed1`. Témoin Yes réimporté à zéro tic et sans planète. Les Forges gardent le témoin public de 80 colons. Les données de la session sont sous `tmp/perf-20261202/perf14/`.
+
+### Publications calmes aux Forges
+
+Le transport des publications résidentes encode déjà les ressources, les tâches et les acteurs par lignes. Il prescrit un prédécesseur commun à toutes ces sections. À l’inverse, la phase physique référence la disposition des acteurs et le `World` du dernier ancrage. Son lecteur peut faire avancer les pistes, les contacts de travail, les portes, les piles et les repas. Il laisse les champs dont dépendent les validations croisées et les panneaux sur ce dernier `World`.
+
+Une tâche peut introduire un identifiant et référencer à la fois un acteur, un objet ou une plante. L’état d’une carte et les transferts de personnes affectent l’ancrage lui-même. Émettre ou adopter ces sections indépendamment du même prédécesseur permettrait à un lecteur de voir une référence avant son propriétaire ou après son retrait. La durée maximale actuelle du Full calme est conservée. Le passage des besoins, tâches, végétation et données de campagne aux phases reste ouvert. Le prochain changement doit faire avancer ensemble les sections résidentes et leurs lecteurs, puis démontrer au rejeu que chaque révision reconstitue exactement le `World` confirmé.
+
+Le rejeu courant des Forges compare 29 publications successives dans le scénario mixte. Les besoins, tâches et personnages du monde changent chacun dans 25 publications, et 25 envoient un delta de ressources. L’allocateur change dans 21. Espacer les Fulls avec le transport actuel laisserait donc des données absentes du front physique. Données `audit-forges-fields.json`.
+
+### Compteurs de vie des plantes
+
+Le candidat de perf12 est repris sur le Worker fixe. Le triplet de vie contient uniquement l’âge, le compteur d’obscurité et la prochaine vérification. Il n’oblige plus à relire l’aspect, dont l’échéance et les vraies écritures restent prises en compte. Le nouveau test exerce un triplet sur la frontière exacte de changement des feuilles, puis une modification effective de cette frontière.
+
+| Trois paires Chrome de 12 s, ordre A/B, B/A puis A/B | A → B |
+|---|---|
+| Les Forges ×6, Fulls adoptés/s | 1,00 / 0,91 / 1,00 → 0,91 / 0,91 / 1,00 |
+| Les Forges ×6, adoption par Full, ms | 56,34 / 54,89 / 57,63 → 58,30 / 61,90 / 54,07 |
+| Les Forges ×6, application par Full, ms | 60,66 / 62,79 / 63,43 → 63,33 / 63,28 / 60,55 |
+| Les Forges ×6, macro-tics/s | 25,05 / 22,77 / 24,75 → 19,19 / 20,00 / 24,18 |
+| Yes ×1, p95 RAF, ms | 12,5 / 12,7 / 8,4 → 12,5 / 8,3 / 8,4 |
+
+Deux paires complémentaires de 12 s sur Yes à ×6 donnent **30,04 / 31,73 → 31,90 / 32,32 macro-tics/s**. Les Fulls adoptés/s passent de 2,66 / 2,75 à 2,83 / 2,83. L’adoption passe de 18,49 / 18,86 à 17,39 / 18,58 ms par Full et l’application de 19,42 / 18,49 à 18,91 / 18,67 ms.
+
+Les 24 comparaisons à trois angles et même état donnent des pixels identiques. Les fenêtres aux Forges perdent 0,57 à 5,86 macro-tics/s. La politique de publication et le calcul des règles sont identiques dans les deux builds. Cette série ne montre aucun gain du front aux Forges. Données `plants-windows.json`, `plants-fast-windows.json` et `plants-*.json`.
+
+À charge fixe, les trois paires rejouent les mêmes cinq Fulls à ×6 aux Forges par bras. Le lecteur d’aspect passe de 18,90 / 19,39 / 19,90 à 18,69 / 16,80 / 19,82 ms par Full, soit −2,59 à −0,08 ms. Sur les 17 Fulls à ×1 sur Yes par bras, l’écart va de −0,50 à +0,34 ms. Le changement est retenu pour cette préparation et sa preuve d’exactitude. Le coût total du client doit encore être qualifié séparément. Données `scope-summary.json` et `natural-*.log`.
+
+### Application des travaux physiques
+
+La passe physique ne calcule plus les plans, les silhouettes de démolition et les teintes qui appartiennent à la passe des intentions confirmées. Elle produit les marques de cadres, leur progression et les identifiants actifs en un parcours. Le lecteur public `buildJobMarkers` conserve sa passe complète.
+
+Les mêmes publications adoptées sont rejouées en A/B/B/A. La préparation des marques passe de 143,5 à 8,4 µs en médiane sur 42 publications Yes, avec un écart par état de −154,3 à −42,2 µs. Aux Forges, 38 publications donnent 154,3 → 16,2 µs et des écarts de −171,3 à −87,7 µs. Ce sont les coûts de cette passe quand la scène la déclenche. Le banc ne mesure pas un gain de même ampleur sur l’application complète. Le test des marqueurs confirmés compare les lots écrits au lecteur complet. Données `scope-summary.json`.
+
+### Exactitude des publications
+
+Les rejeux stricts relisent les mêmes 554 messages et 105 événements audio sur Yes après 134 macro-tics, et les mêmes 743 messages et 577 événements audio aux Forges après 135 macro-tics. Les sauvegardes sont identiques octet pour octet. Les vérifications d’adoption, des apparences naturelles, des journaux terrain et ressources, de l’index des piles et des porteurs humains sont actives. Données `strict-*-compare.json`.
+
+### Rendu des lots spatiaux
+
+Le candidat conserve le produit projection × vue × monde lorsque les trois matrices d’entrée sont inchangées. Les offsets des commandes indirectes restent identiques. Le banc permute les deux chemins dans une colonie déjà chargée, sur la même incidence de caméra, en A/B, B/A puis A/B, avec la limite logicielle de cadence désactivée. Les tics continuent à avancer entre les fenêtres. La preuve pixel compare les deux chemins dans le même état en pause à trois angles, avant les mesures.
+
+| Yes ×1, trois paires de 30 s | A → B |
+|---|---|
+| Produits matriciels par rendu | 5,35 / 5,23 / 5,24 → 0,58 / 0,57 / 0,62 |
+| CPU moyen de `renderScene`, ms | 3,36 / 2,97 / 3,10 → 3,30 / 3,18 / 3,50 |
+| p95 RAF, ms | 10,1 / 8,5 / 7,7 → 8,3 / 8,5 / 13,2 |
+
+Le p95 de Yes varie de −1,8 à +5,5 ms et le CPU moyen de rendu de −0,06 à +0,40 ms par paire. Aux Forges à ×6, trois paires de 12 s retirent aussi environ quatre produits matriciels sur cinq. Leur p95 va de 22,9 / 37,3 / 46,8 à 15,7 / 16,0 / 37,0 ms et leur CPU de rendu varie de −0,42 à +0,46 ms par paire. Les six comparaisons de pixels à état et angle égaux sont exactes. Le candidat est écarté faute de gain reproductible sur Yes. Données `render-windows.json`, `render-{yes,forges}-*.json` et `spatial-matrices-candidate.patch`.
+
+Le contrôle TypeScript et 84 tests ciblés passent en petits groupes avec un seul worker. Aucune perte de périphérique WebGPU n’est apparue dans les fenêtres de perf14. La sonde conserve chaque seconde les tailles déclarées des tampons, textures et ombres, et le nombre de bundles créés, dans les journaux `*.gpu.jsonl`.
+
 ## Schéma 446 · `codex-perf13`
 
 Départ `263e49cd`. Le calendrier de simulation, les bancs Worker et WASM et la comparaison avec RimWorld sont consignés dans [l’étude du tic par tic](etude-tic-par-tic-20261202.md). Le prototype est isolé sur `codex-tick-study`. Les données brutes de cette session sont sous `tmp/perf-20261202/perf13/`.
