@@ -1,3 +1,5 @@
+import {animalRestingSpot} from './animal-rest.ts';
+import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import { detachCarrier390 } from './visitor-carriers-390.ts';
 import {markActorMotionSource297} from './actor-motion-source-297.ts';
 import {scariaRotChance347} from './game-profile.ts';
@@ -78,8 +80,9 @@ export function advanceAnimalHealth(w:World,a:WildAnimal,thermal?:AnimalThermalO
   if(a.sleepUntilCore!==undefined&&a.sleepUntilCore<=w.tick*10)delete a.sleepUntilCore;
   if(a.health?.death||!a.health&&!thermal)return;
   const lying=(!a.motion||a.motion.end<=w.tick)&&['sleeping','downed'].includes(a.state)&&!(w.schemaVersion>=221&&readCarrier(a.id));
+  const bed=lying&&w.schemaVersion>=440?animalRestingSpot(w,a):undefined,bedFurniture=bed&&isAnimalFurnitureKind440(bed.kind)?bed:undefined;
   const conditionFrontier=a.health?localAnimalConditionFrontier256(w,a,a.health,()=>healthRandom(w)):undefined;
-  if(a.health)advanceMedical(a.health,medicalElapsedTicks271(a.health,w.tick),{phase:a.id%60,toxicOwner:{id:a.id,spawned:!readCarrier(a.id),awake:a.state!=='sleeping'&&!a.stun},cryptosleepSicknessSpawned:!readCarrier(a.id),posture:lying?'ground':'standing',starving:a.food<=0,malnutritionRate:w.schemaVersion>=84?malnutritionRate(a.id):undefined,
+  if(a.health)advanceMedical(a.health,medicalElapsedTicks271(a.health,w.tick),{phase:a.id%60,toxicOwner:{id:a.id,spawned:!readCarrier(a.id),awake:a.state!=='sleeping'&&!a.stun},cryptosleepSicknessSpawned:!readCarrier(a.id),posture:bedFurniture?'bed':lying?'ground':'standing',...(bedFurniture?{bedHealPerDay:4 as const,bedImmunityFactor:bedFurniture.kind==='animal-bed'?1.07 as const:1.05 as const}:{}),starving:a.food<=0,malnutritionRate:w.schemaVersion>=84?malnutritionRate(a.id):undefined,
     hunger:a.food/animalNutritionMax(a)*100,rest:a.rest*100,restingBonus:lying&&a.state==='sleeping',schemaVersion:w.schemaVersion,infectionSeed:(w.seed^Math.imul(a.id,0x9e3779b1))>>>0},()=>healthRandom(w),conditionFrontier);
   if(thermal){const record=applyAnimalThermal466(w,a,a.health,thermal);if(record)a.health=record;}
   conditionFrontier?.commit();reconcileAnimalHealth(w,a);
@@ -158,8 +161,9 @@ function advanceExplosiveAnimalHealth256(w:World,a:WildAnimal,privateActor:boole
  if(a.state==='dead'||a.health?.death)return;
  let record=privateActor?(outcome.health??(fallout?createAnimalMedicalRecord256(w,a,Math.max(0,w.tick-1)):undefined)):a.health?structuredClone(a.health):a.food<=0?createAnimalMedicalRecord256(w,a,Math.max(0,w.tick-1)):undefined;if(!record&&!thermal)return;
  const lying=(!a.motion||a.motion.end<=w.tick)&&['sleeping','downed'].includes(a.state)&&!readCarrier(a.id),random={rng:w.rng};
+ const bed=lying&&w.schemaVersion>=440?animalRestingSpot(w,a):undefined,bedFurniture=bed&&isAnimalFurnitureKind440(bed.kind)?bed:undefined;
  const conditionFrontier=record?localAnimalConditionFrontier256(w,a,record,()=>healthRandom(random)):undefined;
- if(record)advanceMedical(record,medicalElapsedTicks271(record,w.tick),{phase:a.id%60,toxicOwner:{id:a.id,spawned:!readCarrier(a.id),awake:a.state!=='sleeping'&&!a.stun},...(fallout?{toxicFallout294:fallout}:{}),cryptosleepSicknessSpawned:!readCarrier(a.id),posture:lying?'ground':'standing',starving:a.food<=0,malnutritionRate:malnutritionRate(a.id),hunger:a.food/animalNutritionMax(a)*100,rest:a.rest*100,restingBonus:lying&&a.state==='sleeping',schemaVersion:w.schemaVersion,infectionSeed:(w.seed^Math.imul(a.id,0x9e3779b1))>>>0},()=>healthRandom(random),conditionFrontier);
+ if(record)advanceMedical(record,medicalElapsedTicks271(record,w.tick),{phase:a.id%60,toxicOwner:{id:a.id,spawned:!readCarrier(a.id),awake:a.state!=='sleeping'&&!a.stun},...(fallout?{toxicFallout294:fallout}:{}),cryptosleepSicknessSpawned:!readCarrier(a.id),posture:bedFurniture?'bed':lying?'ground':'standing',...(bedFurniture?{bedHealPerDay:4 as const,bedImmunityFactor:bedFurniture.kind==='animal-bed'?1.07 as const:1.05 as const}:{}),starving:a.food<=0,malnutritionRate:malnutritionRate(a.id),hunger:a.food/animalNutritionMax(a)*100,rest:a.rest*100,restingBonus:lying&&a.state==='sleeping',schemaVersion:w.schemaVersion,infectionSeed:(w.seed^Math.imul(a.id,0x9e3779b1))>>>0},()=>healthRandom(random),conditionFrontier);
  if(thermal)record=applyAnimalThermal466(w,a,record,thermal);
  if(!record){if(staged&&!privateActor)expire();return;}
  const death=planAnimalDeathExplosion256(w,a,record,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10,thermal!==undefined);

@@ -317,9 +317,9 @@ export function animalNavigation(world:World,allowClosedGate=false,fencePassable
     const xSide={x:to.x,z:a.z},zSide={x:a.x,z:to.z};
     return haulPoint(a,xSide,false)&&haulPoint(a,zSide,false)&&!corners.has(xSide.z*width+xSide.x)&&!corners.has(zSide.z*width+zSide.x);
   };
-  function findRoute(a:Cell,goals:Cell[],exitFallback=false,rank?:(c:Cell)=>number):{kind:'food'|'exit';path:Cell[]}|undefined {
+  function findRoute(a:Cell,goals:Cell[],exitFallback=false,rank?:(c:Cell)=>number,goalFree=free):{kind:'food'|'exit';path:Cell[]}|undefined {
     failedRoute=undefined;
-    const policy=area(a),cells=freeGoalCells(goals,world.width,world.height,free,policy),indices=new Set(cells.map(c=>c.z*world.width+c.x));
+    const policy=area(a),cells=freeGoalCells(goals,world.width,world.height,goalFree,policy),indices=new Set(cells.map(c=>c.z*world.width+c.x));
     if(!indices.size&&!exitFallback)return;
     const edges:Cell[]=[];
     if(exitFallback){
@@ -429,7 +429,7 @@ export function animalNavigation(world:World,allowClosedGate=false,fencePassable
     wanderSearch(a:Cell){
       const policy=area(a),n=animalNavigationCosts(world,a,override,geometry),search=new WeightedSearch(width,world.height,a.z*width+a.x,routeGrid(),scaleNavigationCosts(n.costs,3),n.repeaters,scaleNavigationCosts(n.floors,3),corners,policy?.costs);
       return {canReach(c:Cell){if(!inBounds(world,c.x,c.z)||!free(c)||policy&&!policy.has(c.z*width+c.x))return false;const i=c.z*width+c.x;return hasReachableCell(search.advance(new Set([i])),i);},pathTo(c:Cell){if(!inBounds(world,c.x,c.z)||!free(c)||policy&&!policy.has(c.z*width+c.x))return;const i=c.z*width+c.x,reach=search.advance(new Set([i]));return hasReachableCell(reach,i)?routeToCell(world,c,reach)??undefined:undefined;}};
-    },occupy:(c:Cell)=>inBounds(world,c.x,c.z)&&!blockedAt(c.z*width+c.x),step,route:(a:Cell,goals:Cell[],rank?:(c:Cell)=>number)=>findRoute(a,goals,false,rank)?.path,
+    },restRoute:(a:Cell,goals:Cell[],rank?:(c:Cell)=>number)=>findRoute(a,goals,false,rank,c=>inBounds(world,c.x,c.z)&&!blockedAt(c.z*width+c.x))?.path,occupy:(c:Cell)=>inBounds(world,c.x,c.z)&&!blockedAt(c.z*width+c.x),step,route:(a:Cell,goals:Cell[],rank?:(c:Cell)=>number)=>findRoute(a,goals,false,rank)?.path,
     humanPursuitRoute(a:Cell,targets:readonly (Cell&{id:number})[],physical:Uint8Array,retainFirst=false):{path:Cell[];targetId:number}|undefined {
       const groups=targets.map(target=>{
         const contacts:Cell[]=[];

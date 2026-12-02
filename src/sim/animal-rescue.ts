@@ -1,3 +1,5 @@
+import {animalBedPreference440} from './animal-beds-440.ts';
+import {animalBeds440,animalBedFits440,isAnimalFurnitureKind440} from './animal-beds-440.ts';
 import {cancelToxicVomit256} from './toxic-buildup-256.ts';
 import {claimLocalActorBed256,captureActorBeds256} from './actor-bed-local-256.ts';
 import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
@@ -66,27 +68,27 @@ function enemyNear(w:World,p:Pawn,a:WildAnimal):boolean {
     ||!!w.mechanoids?.some(m=>!['dead','downed'].includes(m.state)&&near(m));
 }
 export function animalRescueWanted(w:World,p:Pawn,targets?:ReadonlySet<number>):boolean {
-  if(!animalRescueActorReady(w,p)||!structuresOfKind(w,'animal-sleeping-spot').some(s=>allowedAreaAllows(w,p,s)))return false;
+  if(!animalRescueActorReady(w,p)||!animalBeds440(w).some(s=>allowedAreaAllows(w,p,s)))return false;
   const selected=targets??autoSlaughterTargets(w);
   return !!w.wildlife?.animals.some(a=>!knownRescueReason(w,p,a,false,selected)&&!enemyNear(w,p,a));
 }
 function proposalFor(w:World,p:Pawn,reach:Reachability,a:WildAnimal,direct=false,targets?:ReadonlySet<number>,known=false):AnimalRescueProposal|undefined {
   if((known?knownRescueReason(w,p,a,direct,targets):reason(w,p,a,direct,targets))||!direct&&enemyNear(w,p,a))return;
   const path=slaughterContact(w,p,a)?[]:routeToJob(w,a,reach,false);if(!path)return;
-  const rank=(s:Structure)=>s.medical?0:a.domestic?.bedId===s.id?1:2;
-  const candidates=structuresOfKind(w,'animal-sleeping-spot'),owned=terrainJournalReadOwner()!==undefined;
+  const rank=(s:Structure)=>w.schemaVersion>=440?animalBedPreference440(s,a):s.medical?0:a.domestic?.bedId===s.id?1:2;
+  const candidates=animalBeds440(w),owned=terrainJournalReadOwner()!==undefined;
   const spotRead=candidates.length>1&&owned?createAnimalSpotRead379(w):undefined;
   let beds:ReturnType<typeof captureActorBeds256>|undefined;
   const bedOwners=w.schemaVersion>=256?owned&&!verifyTerrainWriteCaches?()=>beds??=captureActorBeds256(w):captureActorBeds256(w):undefined;
-  // Only animal sleeping spots can be available (animalSpotAvailable): the
-  // kind index gives them in source order, instead of every structure.
+  // The resident bed family retains source order; availability reads the
+  // actual mutable owner, patient size and occupancy for this decision.
   const spots=candidates.filter(s=>allowedAreaAllows(w,p,s)&&animalSpotAvailable(w,s,a,p.id,bedOwners,spotRead)).sort((x,y)=>rank(x)-rank(y)
     ||(x.x-a.x)**2+(x.z-a.z)**2-((y.x-a.x)**2+(y.z-a.z)**2)||x.id-y.id);
   for(const spot of spots)if(routeToCell(w,spot,reach))return {task:{animalId:a.id,spotId:spot.id,phase:'approach'},path,target:a};
 }
 export function animalRescueProposal(w:World,p:Pawn,reach:Reachability):AnimalRescueProposal|undefined {
   const targets=autoSlaughterTargets(w);
-  if(!animalRescueActorReady(w,p)||!structuresOfKind(w,'animal-sleeping-spot').some(s=>allowedAreaAllows(w,p,s)))return;
+  if(!animalRescueActorReady(w,p)||!animalBeds440(w).some(s=>allowedAreaAllows(w,p,s)))return;
   // Only owned downed originals can pass knownRescueReason. Restrict the
   // original deterministic ordering before any expensive approach routes.
   const animals=(w.wildlife?.animals??[]).filter(a=>!!a.domestic&&a.state==='downed'&&!a.health?.death).sort((x,y)=>(x.x-p.x)**2+(x.z-p.z)**2-((y.x-p.x)**2+(y.z-p.z)**2)||x.id-y.id);

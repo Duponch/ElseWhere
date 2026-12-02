@@ -1,3 +1,5 @@
+import {animalBedFits440} from '../../sim/animal-beds-440.ts';
+import {isAnimalBedKind440} from '../../sim/animal-bed-kinds-440.ts';
 import {addScariaInfection425} from '../../sim/scaria-infections-425.ts';
 import {IMMUNE_DISEASE_TEND_OVERLAP_CORE,IMMUNE_DISEASE_UNIT,immuneDiseaseTendCore} from '../../sim/immune-diseases-rules.ts';
 import {validImmuneDiseases} from '../../sim/immune-diseases-save.ts';
@@ -357,7 +359,7 @@ export function finalizeImportedAnimals(ctx:ImportContext,animals:readonly Impor
   }
   if(a.domestic){
    const bedRef=referencedThingId(text(t.node,'ownership/ownedBed')),bedId=bedRef?ctx.thingIds.get(bedRef):undefined;
-   if(bedId!==undefined&&w.structures.some(s=>s.id===bedId&&s.kind==='animal-sleeping-spot'&&!s.medical)&&!beds.has(bedId)){
+   if(bedId!==undefined&&w.structures.some(s=>s.id===bedId&&isAnimalBedKind440(s.kind)&&animalBedFits440(s,a)&&!s.medical)&&!beds.has(bedId)){
     a.domestic.bedId=bedId;beds.add(bedId);
    }else if(bedRef)ctx.notes.def('animals',t.def+': couchage','dropped',undefined,'Couchage normal compatible et libre non importé.');
   }

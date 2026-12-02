@@ -1,3 +1,6 @@
+import {animalBedPreference440} from './animal-beds-440.ts';
+import {animalBeds440,animalBedFits440,isAnimalFurnitureKind440} from './animal-beds-440.ts';
+import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {petRescueBedClaimed415} from './animal-rescue-ledger-415.ts';
 import {isSchema287OrLater} from './schema-compatibility-257.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -53,8 +56,8 @@ export function createAnimalSpotRead379(w:World):AnimalSpotRead379 {
 }
 export function animalSpotAvailable(w:World,s:Structure,a:WildAnimal,exceptPawn?:number,bedOwners?:BedCapture,read?:AnimalSpotRead379):boolean {
   if(petRescueBedClaimed415(w,s.id,exceptPawn))return false;
-  if(w.schemaVersion<221||s.kind!=='animal-sleeping-spot'||!a.domestic||a.state==='dead'||a.health?.death
-    ||!veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)||!canStandAt(w,s)||(read?read.claimed(s,a,exceptPawn):animalSpotClaimed(w,s.id,a.id,exceptPawn)))return false;
+  if(w.schemaVersion<221||!isAnimalBedKind440(s.kind)||!a.domestic||a.state==='dead'||a.health?.death
+    ||!animalBedFits440(s,a)||(s.kind!=='animal-sleeping-spot'&&w.schemaVersion<440)||!veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)||!canStandAt(w,s,undefined,isAnimalFurnitureKind440(s.kind)?s.id:undefined)||(read?read.claimed(s,a,exceptPawn):animalSpotClaimed(w,s.id,a.id,exceptPawn)))return false;
   if(s.medical&&(a.domestic.care==='none'||a.domestic.slaughter||!(a.state==='downed'||a.health&&veterinaryNeedsRest(a.health))))return false;
   if(!s.medical&&((read?read.foreignBed(s,a):w.wildlife?.animals.some(other=>other!==a&&other.domestic?.bedId===s.id))||!localBedClaimAvailable256(w,s,a,undefined,bedOwners??read?.beds)))return false;
   return !(read?read.occupiedAnimal(s,a):w.wildlife?.animals.some(other=>other!==a&&same(other,s)))
@@ -62,7 +65,7 @@ export function animalSpotAvailable(w:World,s:Structure,a:WildAnimal,exceptPawn?
 }
 export function animalRestingSpot(w:World,a:WildAnimal):Structure|undefined {
   if(w.schemaVersion<221||a.animalRest?.phase!=='sleep'||(a.motion?.end??0)>w.tick)return;
-  return structuresOfKind(w,'animal-sleeping-spot').find(s=>s.id===a.animalRest!.spotId&&same(s,a));
+  return animalBeds440(w).find(s=>s.id===a.animalRest!.spotId&&same(s,a));
 }
 function clearRest(w:World,a:WildAnimal):void {
   if(!a.animalRest)return;
@@ -87,8 +90,8 @@ export function reconcileAnimalRest(w:World):void {
     if(a.domestic?.bedId!==undefined){
      // The reconciliation itself changes aliases/tasks only, not structures
      // or bed roles. All assigned animals share the same exact spot membership.
-     const valid=()=>owned?(ordinaryBeds??=new Set(structuresOfKind(w,'animal-sleeping-spot').filter(s=>!s.medical).map(s=>s.id))).has(a.domestic!.bedId!):structuresOfKind(w,'animal-sleeping-spot').some(s=>s.id===a.domestic!.bedId&&!s.medical);
-     if(a.state==='dead'||a.health?.death||!valid())forgetLocalActorBed256(w,a);}
+     const valid=()=>owned?(ordinaryBeds??=new Set(animalBeds440(w).filter(s=>!s.medical).map(s=>s.id))).has(a.domestic!.bedId!):animalBeds440(w).some(s=>s.id===a.domestic!.bedId&&!s.medical);
+     if(a.state==='dead'||a.health?.death||!valid()||!animalBedFits440(structureById(w,a.domestic.bedId)!,a))forgetLocalActorBed256(w,a);}
     const t=a.animalRest;if(!t)continue;
     services??=createAnimalServiceReadPass379(w);spots??=createAnimalSpotRead379(w);
     const s=structureById(w,t.spotId);
@@ -127,13 +130,13 @@ export function processAnimalRest(w:World,a:WildAnimal,ctx:AnimalRestContext):bo
   const replaceAreaReturn=isSchema287OrLater(Number(w.schemaVersion))&&ctx.medicalRest&&!!a.animalAreaReturn287;
   const replaceThermal=(Number(w.schemaVersion)===288||(Number(w.schemaVersion)===289||(Number(w.schemaVersion)===290||(Number(w.schemaVersion)===291||(Number(w.schemaVersion)===292||(Number(w.schemaVersion)===293||(Number(w.schemaVersion)===294||(Number(w.schemaVersion)===295||(Number(w.schemaVersion)===296||isCorePhysicalSchema297(Number(w.schemaVersion)))))))))))&&ctx.medicalRest&&!!a.animalThermalRefuge288;
   if(!wanted||a.meal||a.path.length&&!replaceAreaReturn&&!replaceThermal||a.nextDecision>w.tick&&!replaceThermal)return false;
-  const rank=(s:Structure)=>s.medical?0:a.domestic?.bedId===s.id?1:2;
-  const candidates=structuresOfKind(w,'animal-sleeping-spot');if(!candidates.length)return false;
+  const rank=(s:Structure)=>w.schemaVersion>=440?animalBedPreference440(s,a):s.medical?0:a.domestic?.bedId===s.id?1:2;
+  const candidates=animalBeds440(w);if(!candidates.length)return false;
   const spotRead=candidates.length>1&&terrainJournalReadOwner()!==undefined?createAnimalSpotRead379(w):undefined;
   let beds:ActualActorBeds256|undefined;
   const bedOwners=w.schemaVersion>=256?terrainJournalReadOwner()!==undefined&&!verifyTerrainWriteCaches?()=>beds??=captureActorBeds256(w):captureActorBeds256(w):undefined;
-  // Only animal sleeping spots can be available (animalSpotAvailable): the
-  // kind index gives them in source order, instead of every structure.
+  // The resident bed family retains source order; availability reads the
+  // actual mutable owner, patient size and occupancy for this decision.
   const spots=candidates.filter(s=>inside(s)&&animalSpotAvailable(w,s,a,undefined,bedOwners,spotRead)&&ctx.free(s)).sort((x,y)=>rank(x)-rank(y)
     ||(x.x-a.x)**2+(x.z-a.z)**2-((y.x-a.x)**2+(y.z-a.z)**2)||x.id-y.id);
   // One flood finds all available ranks, including a fallback if medical is unreachable.

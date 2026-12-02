@@ -1,3 +1,4 @@
+import {isAnimalBedKind440} from '../../sim/animal-bed-kinds-440.ts';
 import {bedSlotCell,pawnBedSlot} from '../../sim/bed-slots.ts';
 import {isDoubleBedKind} from '../../sim/bed-kinds.ts';
 import {rescueBedAvailable} from '../../sim/medical-beds.ts';
@@ -56,7 +57,7 @@ export function bindImportedRescue418(ctx:ImportContext,actor:Pawn,node:XmlNode,
       if(!cell)return refused('Case du lit de sauvetage non représentée.');
       dest=cell;
     }else if(!rescueBedAvailable(w,bed,human,actor.id))return refused('Le lit de sauvetage original n’est plus disponible.');
-  }else if(bed.kind!=='animal-sleeping-spot'||!animal?.domestic)return refused('Couchage animal ou propriété du patient incompatible.');
+  }else if(!isAnimalBedKind440(bed.kind)||!animal?.domestic)return refused('Couchage animal ou propriété du patient incompatible.');
   const grid=blockedCells(w),stops=new Set([dest.z*w.width+dest.x]),pickup=carry?undefined:interactionGoals(w,[patient]);
   const reach=reachableCells(w,actor,grid,new Set(),undefined,pickup?[pickup,stops]:[stops]);
   if(!hasReachableCell(reach,dest.z*w.width+dest.x)||pickup&&![...pickup].some(i=>hasReachableCell(reach,i)))

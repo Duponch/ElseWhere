@@ -1,3 +1,6 @@
+import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
+import {animalRestingSpot} from './animal-rest.ts';
+import {bedRestEffectiveness} from './furniture-stats.ts';
 import {processPetRescue415,reconcilePetRescues415} from './animal-pet-rescue-415.ts';
 import {petRescuerOf415} from './animal-rescue-ledger-415.ts';
 import {processMasterDefense415} from './animal-defense-415.ts';
@@ -274,7 +277,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     const nutrition=animalNutritionMax(a);
     const wantFood=a.confusion?.05:species.predator?.3:.45,urgent=species.predator?.12:.18,hungry=species.predator?.24:.36;
     a.food=Math.max(0,a.food-animalFoodPerDay(a)/6000*malnutritionModifiers(a.health?.malnutrition).hungerFactor*(a.food<nutrition*urgent?.25:a.food<nutrition*hungry?.5:1));
-    a.rest=Math.max(0,Math.min(1,a.rest+(a.state==='sleeping'?.0003809524*.8:-.00015833333*(a.rest<.01?.6:a.rest<.14?.3:a.rest<.28?.7:1))));
+    a.rest=Math.max(0,Math.min(1,a.rest+(a.state==='sleeping'?.0003809524*(world.schemaVersion>=440&&a.animalRest?bedRestEffectiveness(animalRestingSpot(world,a)??{kind:'sleeping-spot'}):.8):-.00015833333*(a.rest<.01?.6:a.rest<.14?.3:a.rest<.28?.7:1))));
     if(isSchema287OrLater(Number(world.schemaVersion))&&a.animalAreaReturn287)reconcileAnimalAreaTasks287(world,a,readArea(a));
     // Transport owns position only: life, health, bleeding and needs still advance.
     if(world.schemaVersion>=221&&(readCarrier(a.id)||petRescuerOf415(world,a.id,'animal',true)))continue;
@@ -365,8 +368,8 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
       let pen:ReturnType<typeof grazingPen>,penRead=false;
       const inside=(c:Cell)=>{if(!penRead){pen=grazingPen(world,a);penRead=true;}return !pen||pen.has(c.z*world.width+c.x);};
       return processAnimalRest(world,a,{medicalRest,night,nutrition,readArea,carriedOrClaimed:services.carriedOrClaimed,
-        free:c=>inside(c)&&getNav(a).free(c),step:(from,to)=>inside(to)&&getNav(a).step(from,to),
-        route:(goals,rank)=>{if(searches>=1)return null;searches++;return getNav(a).route(a,goals.filter(inside),rank);},
+        free:c=>inside(c)&&('kind' in c&&isAnimalFurnitureKind440(c.kind)?getNav(a).occupy(c):getNav(a).free(c)),step:(from,to)=>inside(to)&&getNav(a).step(from,to),
+        route:(goals,rank)=>{if(searches>=1)return null;searches++;return getNav(a).restRoute(a,goals.filter(inside),rank);},
         move:()=>{moveAnimal(world,a,getNav(a).step,body.capacities.moving,getNav(a).geometry);}});
     };
     if(medicalRest&&rest())continue;

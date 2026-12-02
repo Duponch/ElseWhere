@@ -80,6 +80,8 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id: 'fence', title: 'Clôture', hint: 'cliquer ou tracer une ligne droite · limite physique pour les herbivores errants', key: '', category: 'structure' },
   { id: 'fence-gate', title: 'Portillon', hint: 'accès nécessaire pour conduire les animaux dans un enclos', key: '', category: 'structure' },
   { id: 'pen-marker', title: 'Marqueur d’enclos', hint: 'désigne un enclos pour les herbivores errants', key: '', category: 'structure' },
+  {id:'animal-sleeping-box',title:'Caisse de couchage pour animal',hint:'25 matériaux rigides · 1 × 1 · Taille corporelle maximale 0,55 · Repos 93 % · sans recherche',key:'',category:'furniture'},
+  {id:'animal-bed',title:'Lit pour animal',hint:'40 textiles ou cuirs · 1 × 1 · Toute taille · Repos 100 % · sans recherche',key:'',category:'furniture'},
   {id:'animal-sleeping-spot',title:'Couchage animal',hint:'Emplacement de couchage animal · Gratuit et immédiat · 1 × 1 traversable · sommeil ou secours · usage médical dans son inspection',key:'',category:'furniture'},
   {id:'sleeping-spot',title:'Couchage au sol',hint:'Gratuit et immédiat · 1 × 2 traversable · une personne · affectation, usage médical ou prison dans son inspection · Q / E pour tourner',key:'',category:'furniture'},
   {id:'bedroll',title:'Sac de couchage',hint:'1 × 2 · déplaçable après minification · une personne · Q / E pour tourner',key:'',category:'furniture'},

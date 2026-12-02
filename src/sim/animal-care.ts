@@ -1,3 +1,4 @@
+import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {animalRestingSpot} from './animal-rest.ts';
 import {canAdministerAnesthetic,administerAnesthetic} from './anesthetic.ts';
 import {medicalSurgerySpeed,surgerySuccessChance,surgeryBaseXp} from './surgery-rules.ts';
@@ -223,7 +224,7 @@ function processAnimalScariaCure425(w:World,doctor:Pawn,a:WildAnimal,task:Animal
  if(task.progress<4500)return;
  learnSkill(doctor.skills.medicine,surgeryBaseXp(task.workCore425!),doctor);
  const bed=animalRestingSpot(w,a)!;const capture=captureCleanliness(w);
- const chance=surgerySuccessChance({doctor,medicine:task.consumedMedicine!,recipeFactor:1,patientGlow:patientGlow(bed),roomCleanliness:capture.cleanliness(bed),outdoors:surgeryOutdoors(w,bed,capture),inspired:useInspiration360(w,doctor,'surgery')});
+ const chance=surgerySuccessChance({doctor,medicine:task.consumedMedicine!,recipeFactor:1,...(w.schemaVersion>=440?{bedSurgeryFactor:isAnimalFurnitureKind440(bed.kind)?1:.7,bedQuality:bed.quality}:{}),patientGlow:patientGlow(bed),roomCleanliness:capture.cleanliness(bed),outdoors:surgeryOutdoors(w,bed,capture),inspired:useInspiration360(w,doctor,'surgery')});
  consumeImplantIngredients(w,task);
  const root=medicalModel(a.health!).parts.find(p=>p.parent===null)!.id;
  const result=resolveSurgeryOutcome(a.health!,root,chance,()=>healthRandom(w),{animal425:true,wholeBody:true,nativeScratch382:true});a.health=result.record;

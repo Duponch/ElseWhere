@@ -47,6 +47,8 @@ export const START_STRUCTURE_PHYSICS_256={
  "double-bed":{"defId":"DoubleBed","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "electric-smelter":{"defId":"ElectricSmelter","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "sleeping-spot":{"defId":"SleepingSpot","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
+ "animal-sleeping-box":{"defId":"AnimalSleepingBox","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
+ "animal-bed":{"defId":"AnimalBed","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "animal-sleeping-spot":{"defId":"AnimalSleepingSpot","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "biofuel-refinery":{"defId":"BiofuelRefinery","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "geothermal-generator":{"defId":"GeothermalGenerator","passability":2,"edifice":true,"door":false,"fence":false,"fullFill":true},

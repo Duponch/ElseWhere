@@ -96,6 +96,7 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'double-bed':def(85,1500,'pass-through',{},true),
   'sleeping-spot':def(0,0,'standable'),
   'animal-sleeping-spot':def(0,0,'standable'),
+  'animal-sleeping-box':def(25,180,'pass-through',{},true),'animal-bed':def(40,400,'pass-through',{},true),
   'electric-smelter':def(0,3500,'pass-through',{steel:170,component:2}),
   'biofuel-refinery':def(0,2000,'pass-through',{steel:150,component:3}),
   'geothermal-generator':def(0,12000,'impassable',{steel:340,component:8}),
@@ -220,7 +221,7 @@ export function structureRoomMarketValue(structure: Structure): number {
   if(structure.kind==='telescope')return 350;
   const d = coreDef(structure.kind);
   const material = d.stuff && structure.material ? structure.material : undefined;
-  const barricade=structure.kind==='barricade'||isBookcaseKind383(structure.kind)?barricadeStuff382(material):undefined;
+  const barricade=structure.kind==='animal-sleeping-box'||structure.kind==='barricade'||isBookcaseKind383(structure.kind)?barricadeStuff382(material):undefined;
   const factors = (structure.kind==='animal-flap'||structure.kind==='foam-turret')&&material?BUILDING_MATERIALS[material]:barricade?{workFactor:barricade.work,workOffset:barricade.offset}:material ? FURNITURE_MATERIALS[material as keyof typeof FURNITURE_MATERIALS] : undefined;
   if (material && !factors) throw new RangeError(`Unmapped building material: ${material}`);
   const stuffValue = d.stuff * (material ? MATERIAL_VALUE[material] : UNKNOWN_STUFF_VALUE);

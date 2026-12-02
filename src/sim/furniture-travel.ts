@@ -40,6 +40,7 @@ export function terrainTravelDelay(world:World,index:number):number {
 export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:number;stand:boolean;repeat:boolean}>>>=Object.freeze({
  'crater-small':{delay:4.2,stand:false,repeat:true},'crater-medium':{delay:4.2,stand:false,repeat:true},'crater-large':{delay:4.2,stand:false,repeat:true},
   // Schema 354, Buildings_Joy pathCost: hoopstone 14 (Standable), Game of Ur 14, billiards and poker 42.
+  'animal-sleeping-box':{delay:1.4,stand:false,repeat:true},'animal-bed':{delay:1.4,stand:false,repeat:true},
   'active-mech-drop-pod':{delay:0,stand:true,repeat:false},
   telescope:{delay:3,stand:false,repeat:true},
   'hoopstone-ring':{delay:1.4,stand:true,repeat:false},'game-of-ur-board':{delay:1.4,stand:false,repeat:true},
@@ -139,11 +140,11 @@ export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:numb
   'hospital-bed':{delay:4.2,stand:false,repeat:true},campfire:{delay:4.2,stand:false,repeat:true},
   stool:{delay:3,stand:true,repeat:true},'dining-chair':{delay:3,stand:true,repeat:true},armchair:{delay:3,stand:true,repeat:true},couch:{delay:3,stand:true,repeat:true},'end-table':{delay:3,stand:false,repeat:true},dresser:{delay:5,stand:false,repeat:true},'flower-pot':{delay:3,stand:false,repeat:true},horseshoes:{delay:1.4,stand:true,repeat:false},
 });
-export function canStandAt(world:World,cell:Cell,geometry?:StructureNavigationGeometry):boolean {
+export function canStandAt(world:World,cell:Cell,geometry?:StructureNavigationGeometry,ignore?:number):boolean {
   const version=world.schemaVersion;
   geometry??=captureStructureNavigation(world);
   if(!Number.isInteger(cell.x)||!Number.isInteger(cell.z)||cell.x<0||cell.z<0||cell.x>=world.width||cell.z>=world.height||['rock','water'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain))return false;
-  for(const s of geometry?.at(cell)??world.structures)if((geometry||footprintContains(s,cell))&&(version<22?s.kind==='wall'||s.kind==='table':!FURNITURE_TRAVEL[s.kind].stand))return false;
+  for(const s of geometry?.at(cell)??world.structures)if(s.id!==ignore&&(geometry||footprintContains(s,cell))&&(version<22?s.kind==='wall'||s.kind==='table':!FURNITURE_TRAVEL[s.kind].stand))return false;
   if(version>=28){
     // The cell is an in-map integer cell here: the pile index answers in a step.
     const index=pileIndex(world),indexed=index?!!(index.groundFacts[cell.z*world.width+cell.x]!&PILE_CHUNK):undefined;

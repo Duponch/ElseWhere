@@ -1,3 +1,4 @@
+import {isAnimalBedKind440} from '../../sim/animal-bed-kinds-440.ts';
 import {PAINT_COLORS_438,isPaintColor438,paintableFloor438} from '../../sim/surface-paint-state-438.ts';
 import {emptyGeographicLandscape256} from '../../sim/generation.ts';
 import {geographicLocalSite256} from '../../sim/site-geographic-256.ts';
@@ -427,7 +428,7 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  // Material from stuff, validated by Elsewhere's own rules.
  const allowed=constructionMaterials(kind);
  if(allowed.length){
-  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined,raw=(kind==='ornate-door'||kind==='barricade'||kind==='animal-flap'||kind==='foam-turret'||isBookcaseKind383(kind))&&t.stuff?lookup(ITEM_MAP,t.stuff):undefined,wanted=raw&&!isDropped(raw)&&validConstructionMaterial(kind,raw.to,w.schemaVersion)?raw.to as ConstructionMaterial:stuff&&!isDropped(stuff)?stuff.to.construction:undefined;
+  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined,raw=(kind==='animal-sleeping-box'||kind==='ornate-door'||kind==='barricade'||kind==='animal-flap'||kind==='foam-turret'||isBookcaseKind383(kind))&&t.stuff?lookup(ITEM_MAP,t.stuff):undefined,wanted=raw&&!isDropped(raw)&&validConstructionMaterial(kind,raw.to,w.schemaVersion)?raw.to as ConstructionMaterial:stuff&&!isDropped(stuff)?stuff.to.construction:undefined;
   let material:ConstructionMaterial|undefined=wanted&&validConstructionMaterial(kind,wanted,w.schemaVersion)?wanted:undefined;
   if(!material){material=allowed.find(m=>validConstructionMaterial(kind,m,w.schemaVersion));if(t.stuff&&material)ctx.notes.def('buildings',`${t.def} (${t.stuff})`,'adapted',`${kind} en ${material}`,'Matière non admise pour ce bâtiment dans Elsewhere : matière par défaut.');}
   if(material)s.material=material;
@@ -473,8 +474,8 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
   delete s.quality;
   if(ctx.geographic&&t.faction!==ctx.save.playerFaction)s.factionId=null;
  }
- if(isBedKind(kind)||kind==='animal-sleeping-spot'){
-  const prisoner=kind!=='animal-sleeping-spot'&&text(t.node,'forOwnerType')==='Prisoner',medical=text(t.node,'medical')==='True';
+ if(isBedKind(kind)||isAnimalBedKind440(kind)){
+  const prisoner=!isAnimalBedKind440(kind)&&text(t.node,'forOwnerType')==='Prisoner',medical=text(t.node,'medical')==='True';
   if(prisoner||medical){
    const supported=!isDoubleBedKind(kind);
    if(supported&&prisoner)s.prisoner=true;
@@ -490,7 +491,7 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  importArt391(ctx,t,s);
  return s;
 }
-const QUALITY_KINDS=new Set<StructureKind>(['bed','hospital-bed','double-bed','bedroll','sarcophagus','table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot','chess-table','billiards-table','game-of-ur-board','poker-table','table-large','double-bedroll','couch']);
+const QUALITY_KINDS=new Set<StructureKind>(['animal-sleeping-box','animal-bed','bed','hospital-bed','double-bed','bedroll','sarcophagus','table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot','chess-table','billiards-table','game-of-ur-board','poker-table','table-large','double-bedroll','couch']);
 
 // ---- Plants -----------------------------------------------------------------------------
 function importPlants(ctx:ImportContext):void {

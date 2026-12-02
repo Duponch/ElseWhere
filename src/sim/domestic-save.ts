@@ -1,3 +1,4 @@
+import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {validSurgeryTaskShape} from './surgery-save.ts';
 import {validImplantTaskRelations} from './surgery-ingredients.ts';
 import {animalRestingSpot} from './animal-rest.ts';
@@ -51,7 +52,7 @@ function validDomesticOwner(w:Pick<World,'tick'|'nextId'>&Partial<Pick<World,'st
     &&(version>=120?(productForVersion(a,version)?finite(d.productFullness,0,1):d.productFullness===undefined):d.productFullness===undefined)
     &&(!Object.hasOwn(d,'slaughter')||version>=220&&d.slaughter===true)
     &&validReleaseDesignation364(d,version)
-    &&(!Object.hasOwn(d,'bedId')||version>=221&&int(d.bedId,1,w.nextId-1)&&!!w.structures?.some(s=>s.id===d.bedId&&s.kind==='animal-sleeping-spot'&&!s.medical))
+    &&(!Object.hasOwn(d,'bedId')||version>=221&&int(d.bedId,1,w.nextId-1)&&!!w.structures?.some(s=>s.id===d.bedId&&isAnimalBedKind440(s.kind)&&!s.medical))
     &&(d.penMarkerId===undefined||version>=119&&livestock(a)&&int(d.penMarkerId,1,w.nextId-1)&&!!w.structures?.find(s=>s.id===d.penMarkerId&&s.kind==='pen-marker'&&s.pen?.accepted.includes(a.species)));
 }
 

@@ -79,6 +79,12 @@ function strip(value:unknown,version:number):void {
   if(version<436&&o.richExplorerGrant436===true){delete o.richExplorerGrant436;delete o.gunTurrets;}
   // Concrete services and craters remain in invalid historical fixtures.
   if(version<438)delete o.paint438;
+  if(version<440){
+    const later=(kind:unknown)=>kind==='animal-sleeping-box'||kind==='animal-bed';
+    if(Array.isArray(o.structures))o.structures=o.structures.filter(s=>!later(s?.kind));
+    if(Array.isArray(o.jobs))o.jobs=o.jobs.filter(j=>!later(j?.kind));
+    if(Array.isArray(o.packed))o.packed=o.packed.filter(p=>!later(p?.building?.kind));
+  }
   // Schema 435 adds no strawberry defaults. Actual strawberry plants, zones,
   // and work are retained so the historical validator rejects the future crop.
   if(version<434){

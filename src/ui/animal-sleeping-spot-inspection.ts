@@ -1,9 +1,10 @@
+import {isAnimalBedKind440} from '../sim/animal-bed-kinds-440';
 import { animalSpecies } from '../sim/animal-species';
 import type { Command,Structure,World } from '../sim/types';
 
 export function updateAnimalSpotControls(root:HTMLElement,world:World,spot:Structure|undefined,send:(command:Command)=>void):void {
   let container=root.querySelector<HTMLElement>('[data-animal-spot]');
-  if(spot?.kind!=='animal-sleeping-spot'){container?.remove();return;}
+  if(!spot||!isAnimalBedKind440(spot.kind)){container?.remove();return;}
   if(!container){
     container=document.createElement('section');container.className='animal-spot-controls';
     container.innerHTML='<label><input type="checkbox" data-animal-spot-medical> Usage médical</label><p data-animal-spot-occupancy></p>';

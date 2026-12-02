@@ -42,7 +42,7 @@ export function coreOccupiedCells(pos:Cell,rot:number,size:readonly [number,numb
  * only fixed structures without a directional interaction cell use zero. */
 const FIXED_IMPORT_ORIENTATION=new Set<StructureKind>([
  'crater-small','crater-medium','crater-large',
- 'wall','door','autodoor','fence','fence-gate','pen-marker','sandbags','barricade','animal-sleeping-spot','flower-pot',
+ 'wall','door','autodoor','fence','fence-gate','pen-marker','sandbags','barricade','animal-sleeping-spot','animal-sleeping-box','animal-bed','flower-pot',
  'small-sculpture','large-sculpture','grand-sculpture','table-large','poker-table','hoopstone-ring','horseshoes',
  'power-conduit','hidden-conduit','power-switch','wood-generator','chemfuel-generator','solar-generator','geothermal-generator',
  'moisture-pump','flood-light','standing-lamp','sun-lamp','torch-lamp','heater','passive-cooler','firefoam-popper','mini-turret',

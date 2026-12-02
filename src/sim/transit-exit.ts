@@ -25,6 +25,12 @@ export function leaveTransitCell(world:World,pawn:Pawn,getBlocked:NavigationGrid
     const target=subject&&'kind' in subject&&isDoubleBedKind(subject.kind)&&pawn.rescue.bedSlot!==undefined?bedSlotCell(subject,pawn.rescue.bedSlot):subject;
     if(target?.x===pawn.x&&target.z===pawn.z){delete pawn.transitExit;return false;}
   }
+  if(world.schemaVersion>=440&&pawn.animalRescue?.phase==='carry'&&!pawn.animalRescue.transportPod421){
+    const bed=structureById(world,pawn.animalRescue.spotId);
+    // TakeToBed finishes its paid OnCell visit before the carrier leaves the
+    // PassThroughOnly bed, just as the existing human rescue service does.
+    if(bed?.x===pawn.x&&bed.z===pawn.z){delete pawn.transitExit;return false;}
+  }
   if(canStandAt(world,pawn,budget.structureGeometry?.())){
     if(pawn.transitExit&&!pawn.draft?.target&&!pawn.need&&!pawn.haul&&!pawn.cooking&&pawn.jobId===null&&!pawn.recreation.task){pawn.path=[];pawn.state='idle';}
     delete pawn.transitExit;return false;

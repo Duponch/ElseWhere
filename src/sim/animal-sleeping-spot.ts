@@ -1,3 +1,4 @@
+import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {appendStructureEntries} from './structure-navigation.ts';
 import {claimLocalActorBed256} from './actor-bed-local-256.ts';
 import {isWetTerrain} from './shallow-water.ts';
@@ -39,7 +40,7 @@ export function removeAnimalSpot(world:World,spot:Structure):void {
 export function applyAnimalSpotMedical(world:World,c:{type:'animal-spot-medical';spotId:number;enabled:boolean}):CommandResult {
   if(world.schemaVersion<221||!Number.isSafeInteger(c.spotId)||typeof c.enabled!=='boolean'||Object.keys(c).some(k=>!['type','spotId','enabled'].includes(k)))
     return {ok:false,code:'invalid-command',reason:'Usage médical invalide.'};
-  const spot=world.structures.find(s=>s.id===c.spotId&&s.kind==='animal-sleeping-spot');
+  const spot=world.structures.find(s=>s.id===c.spotId&&isAnimalBedKind440(s.kind));
   if(!spot)return {ok:false,code:'missing-target',reason:'Emplacement animal introuvable.'};
   if(!!spot.medical===c.enabled)return {ok:true};
   const occupant=world.wildlife?.animals.find(a=>a.animalRest?.spotId===spot.id&&a.animalRest.phase==='sleep');

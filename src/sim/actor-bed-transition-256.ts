@@ -1,3 +1,4 @@
+import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import type {ReformDeparture260} from './group-reform-departure-260.ts';
 /** Prepare while the true bed original is still owned. Commit only with its
  * physical pack/install/destruction transaction. No speculative clone escapes
@@ -12,7 +13,7 @@ import {isBedKind} from './bed-kinds.ts';
 import {removalWritesMutable259,sealRemovalOriginal259,type MapRemovalWrite259} from './map-removal-writes-259.ts';
 export interface BedOwnershipCommit256 {commit():void;removalWrites259?:readonly MapRemovalWrite259[];current?():boolean}
 export function prepareBedOwnershipTransition256(w:World,bed:Structure,mode:'pack'|'install'|'destroy'):BedOwnershipCommit256|undefined {
- if(w.schemaVersion<256||!isBedKind(bed.kind)&&bed.kind!=='animal-sleeping-spot')return;
+ if(w.schemaVersion<256||!isBedKind(bed.kind)&&!isAnimalBedKind440(bed.kind))return;
  const capture=captureActorBeds256(registeredCampaign(w)),mapId=registeredMapId(w),actual=capture.refs.find(r=>r.id===bed.id);
  if(mapId===undefined||!actual)throw Error('Bed transition has no actual original');
  const spawned=w.structures.includes(bed),packed=w.packed.some(p=>p.building===bed);
@@ -32,7 +33,7 @@ export function prepareRemovedMapBeds256(root:CampaignState,map:World,mapId:numb
   // These are precisely forgetActorBedClaims/unclaimDetachedActorBed writes.
   for(const a of affected){writes.push({object:a,key:'mapBed',present:false});if('species'in a){if(a.domestic){writes.push({object:a.domestic,key:'bedId',present:false});if(a.shipCryptosleepHeldAt277!==undefined)writes.push({object:a.domestic,key:'penMarkerId',present:false});}}else writes.push({object:a,key:'bedId',present:true,value:null},{object:a,key:'bedSlot',present:false});}
   const stamps=writes.map(w=>Object.getOwnPropertyDescriptor(w.object,w.key)),packs=map.packed.slice(),packOwners=map.packed.map(p=>p.owner),structures=map.structures.slice();
-  const nested=stamps.flatMap(d=>d?.value&&typeof d.value==='object'?[sealRemovalOriginal259(d.value,[],[])]:[]),packSeals=packs.map(p=>sealRemovalOriginal259(p,[],[])),bedSeals=structures.filter(s=>isBedKind(s.kind)||s.kind==='animal-sleeping-spot').map(s=>sealRemovalOriginal259(s,[],[]));
+  const nested=stamps.flatMap(d=>d?.value&&typeof d.value==='object'?[sealRemovalOriginal259(d.value,[],[])]:[]),packSeals=packs.map(p=>sealRemovalOriginal259(p,[],[])),bedSeals=structures.filter(s=>isBedKind(s.kind)||isAnimalBedKind440(s.kind)).map(s=>sealRemovalOriginal259(s,[],[]));
   const mutable=()=>removalWritesMutable259(writes),current=()=>mutable()&&nested.every(check=>check(0))&&packSeals.every(check=>check(0))&&bedSeals.every(check=>check(0))&&writes.every((w,i)=>{const d=Object.getOwnPropertyDescriptor(w.object,w.key),before=stamps[i];return !!d===!!before&&(!d||Object.hasOwn(d,'value')&&Object.is(d.value,before!.value));})&&map.packed.length===packs.length&&map.packed.every((p,i)=>p===packs[i]&&p.owner===packOwners[i])&&map.structures.length===structures.length&&map.structures.every((s,i)=>s===structures[i]);
   if(!current())throw Error('Actual removed-map bed recipients are not mutable');
   return {removalWrites259:writes,current,commit(){if(!mutable())throw Error('Removed-map bed recipients became immutable');const actual=actualBedReferences256(mapId,map.structures,map.packed.filter(p=>p.owner.type==='ground'||!kept(p.owner.pawnId))).map(r=>r.id);if(actual.length!==lostIds.length||actual.some((id,i)=>id!==lostIds[i]))throw Error('Removed-map bed losses differ from preflight');forgetActorBedClaims256(capture.actors,lost);for(const actor of left){unclaimDetachedActorBed256(actor);if('species'in actor&&actor.shipCryptosleepHeldAt277!==undefined&&actor.domestic)delete actor.domestic.penMarkerId;}}};

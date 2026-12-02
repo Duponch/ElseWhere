@@ -1,3 +1,5 @@
+import {animalBeds440,animalBedFits440,isAnimalFurnitureKind440} from './animal-beds-440.ts';
+import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {activeThreat,hostileTo,isColonist} from './affiliation.ts';
 import {animalById379} from './animal-identity-directory-379.ts';
 import {animalClaimed} from './animal-rest-state.ts';
@@ -49,7 +51,7 @@ function safePickup(w:World,p:Patient):boolean {
 
 function destinations(w:World,a:WildAnimal,p:Patient):Destination[] {
   const candidates:Destination[]=human(p)?w.structures.flatMap(b=>rescueBedPlaces(w,b,p,a.id).map(place=>({bed:b,cell:place.cell,slot:place.bedSlot})))
-    :structuresOfKind(w,'animal-sleeping-spot').flatMap(b=>animalSpotAvailable(w,b,p,a.id)?[{bed:b,cell:{x:b.x,z:b.z}}]:[]);
+    :animalBeds440(w).flatMap(b=>animalSpotAvailable(w,b,p,a.id)?[{bed:b,cell:{x:b.x,z:b.z}}]:[]);
   return candidates.sort((u,v)=>medicalBedPreference(u.bed)-medicalBedPreference(v.bed)
     ||distance(p,u.cell)-distance(p,v.cell)||u.bed.id-v.bed.id||(u.slot??0)-(v.slot??0));
 }
@@ -161,7 +163,7 @@ export function validPetRescues415(w:World,version:number):boolean {
     const a=animalById379(w,task.animalId),p=task.kind==='human'?w.pawns.find(q=>q.id===task.patientId):animalById379(w,task.patientId);
     const bed=structureById(w,task.bedId),slot=task.slot;
     if(!a||!p||!bed||!a.domestic||!readAnimalTraining282(a,'rescue').learned
-      ||(human(p)?!isBedKind(bed.kind):bed.kind!=='animal-sleeping-spot')||(slot!==undefined&&slot!==0&&slot!==1)
+      ||(human(p)?!isBedKind(bed.kind):!isAnimalBedKind440(bed.kind))||(slot!==undefined&&slot!==0&&slot!==1)
       ||isDoubleBedKind(bed.kind)!==(slot===0||slot===1)
       ||slot===undefined&&Object.hasOwn(task,'slot')||task.phase==='carry'&&!same(a,p))return false;
     const key=bed.id+':'+(slot??0);if(beds.has(key))return false;

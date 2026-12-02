@@ -1,3 +1,5 @@
+import {animalBedFits440} from '../../sim/animal-beds-440.ts';
+import {isAnimalBedKind440} from '../../sim/animal-bed-kinds-440.ts';
 import type {ImportContext} from './convert.ts';
 import {num,text,items,type XmlNode} from './xml.ts';
 import {readThing,referencedThingId} from './rws-save.ts';
@@ -131,7 +133,7 @@ export function importAnimalJobs(ctx:ImportContext):void {
   if(job==='LayDown'){
    if(!bool(text(n,'jobs/curDriver/asleep'))){failure(job,'Repos en approche ou en phase non dormante.');continue;}
    const spotId=ref(n,'jobs/curJob/targetA'),spot=spotId!==undefined?w.structures.find(s=>s.id===spotId):undefined,
-    validSpot=spot&&spot.kind==='animal-sleeping-spot'&&same(a,spot)&&!!a.domestic&&!slaughterIntent(w,a)&&
+    validSpot=spot&&isAnimalBedKind440(spot.kind)&&animalBedFits440(spot,a)&&same(a,spot)&&!!a.domestic&&!slaughterIntent(w,a)&&
       (spot.medical?a.domestic.care!=='none':a.domestic.bedId===spot.id)&&!sleepingSpots.has(spot.id);
    a.state='sleeping';a.path=[];
    if(validSpot){a.animalRest={spotId:spot.id,phase:'sleep'};sleepingSpots.add(spot.id);success(job);}

@@ -1,3 +1,4 @@
+import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {isBedKind,isDoubleBedKind} from './bed-kinds.ts';
 import {structureFamily379} from './structure-family-379.ts';
 import {captureShipCasketAnimals277} from './ship-casket-state-277.ts';
@@ -26,7 +27,7 @@ export interface ActualActorBeds256 {
 const isAnimal=(a:BedActor256):a is WildAnimal&BedActor256=>'species' in a;
 const localId=(a:BedActor256):number|null=>isAnimal(a)?a.domestic?.bedId??null:a.bedId;
 const localSlot=(a:BedActor256):0|1|undefined=>isAnimal(a)?undefined:a.bedSlot;
-const actualBedKind=(kind:Structure['kind'])=>kind==='animal-sleeping-spot'||isBedKind(kind);
+const actualBedKind=(kind:Structure['kind'])=>isAnimalBedKind440(kind)||isBedKind(kind);
 function alias(a:BedActor256,id:number|null,slot?:0|1):void {
  if(isAnimal(a)){
   if(!a.domestic){if(id!==null)throw Error('Animal bed claim lacks real player settings');return;}
@@ -56,7 +57,7 @@ export function captureActorBeds256(input:CampaignState):ActualActorBeds256 {
   // Only an actual bed produces reference metadata. Avoid making two
   // temporary arrays per ordinary (non-bed) structure and copying the ref.
   if(!actualBedKind(b.kind))return;
-  const ref:ActualBedReference256={id:b.id,mapId,animal:b.kind==='animal-sleeping-spot',slots:isDoubleBedKind(b.kind)?2:1};
+  const ref:ActualBedReference256={id:b.id,mapId,animal:isAnimalBedKind440(b.kind),slots:isDoubleBedKind(b.kind)?2:1};
   identity(b.id,b);
   if(beds.has(b)){if(beds.get(b)!==mapId||bedSources.get(b)!==source)throw Error('Bed original has two physical owners');return;}
   beds.set(b,mapId);bedSources.set(b,source);refs.push(ref);

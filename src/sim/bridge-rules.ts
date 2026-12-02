@@ -57,7 +57,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   'dresser':'Light',
   'flower-pot':'Light',
   'sleeping-spot':'Light',
-  'animal-sleeping-spot':'Light',
+  'animal-sleeping-spot':'Light','animal-sleeping-box':'Light','animal-bed':'Light',
   'marriage-spot':'Light','party-spot':'Light','caravan-packing-spot':'Light','crafting-spot':'Light',
   'butcher-spot':'Light',
   'power-conduit':'Light','hidden-conduit':'Light',

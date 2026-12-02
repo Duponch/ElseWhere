@@ -1,3 +1,5 @@
+import {animalBedFits440} from './animal-beds-440.ts';
+import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {isConduitKind} from './conduit-kinds-382.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297,effectiveLocal297,validationCore297} from './core-phase-297.ts';
@@ -89,14 +91,14 @@ export function validateAnimalRest(w:World,version:number):string[] {
   for(const a of w.wildlife?.animals??[]){
     if(a.domestic&&Object.hasOwn(a.domestic,'bedId')){
       const target=w.structures.find(s=>s.id===a.domestic!.bedId);
-      if(version<221||!id(a.domestic.bedId,w.nextId-1)||!aliveOwned(a,version)||!target||target.kind!=='animal-sleeping-spot'||target.medical||assignments.has(target.id))errors.push('Invalid or duplicate normal animal sleeping assignment.');
+      if(version<221||!id(a.domestic.bedId,w.nextId-1)||!aliveOwned(a,version)||!target||!isAnimalBedKind440(target.kind)||!animalBedFits440(target,a)||target.medical||assignments.has(target.id))errors.push('Invalid or duplicate normal animal sleeping assignment.');
       if(target)assignments.add(target.id);
     }
     if(!Object.hasOwn(a,'animalRest'))continue;
     const t:unknown=a.animalRest;
     if(version<221||!object(t)||!keys(t,['spotId','phase'])||!id(t.spotId,w.nextId-1)||!['travel','sleep'].includes(String(t.phase))){errors.push('Invalid or future animal rest task.');continue;}
     const spot=w.structures.find(s=>s.id===t.spotId);
-    if(!aliveOwned(a,version)||slaughterIntent(w,a,version,slaughterTargets)||!spot||spot.kind!=='animal-sleeping-spot'
+    if(!aliveOwned(a,version)||slaughterIntent(w,a,version,slaughterTargets)||!spot||!isAnimalBedKind440(spot.kind)||!animalBedFits440(spot,a)
       ||a.meal||a.mating||a.exiting||(spot.medical?a.domestic?.care==='none':a.domestic?.bedId!==t.spotId))errors.push('Invalid animal rest ownership.');
     if(!spot)continue;
     if(spots.has(spot.id))errors.push('Animal sleeping place occupied twice.');spots.add(spot.id);
@@ -121,7 +123,7 @@ export function validateAnimalRest(w:World,version:number):string[] {
       }
       continue;
     }
-    if(!actorExclusive(w,p)||!a||!aliveOwned(a,version)||a.state!=='downed'||a.domestic!.slaughter||a.animalRest||!spot||spot.kind!=='animal-sleeping-spot'
+    if(!actorExclusive(w,p)||!a||!aliveOwned(a,version)||a.state!=='downed'||a.domestic!.slaughter||a.animalRest||!spot||!isAnimalBedKind440(spot.kind)||!animalBedFits440(spot,a)
       ||spot.medical&&a.domestic!.care==='none'||!spot.medical&&a.domestic!.bedId!==spot.id
       ||patients.has(t!.animalId)||spots.has(t!.spotId)||animalClaimed(w,t!.animalId,p.id)||animalSpotClaimed(w,t!.spotId,a?.id,p.id))errors.push('Invalid or duplicate animal rescue owner.');
     patients.add(t!.animalId);spots.add(t!.spotId);

@@ -1,3 +1,4 @@
+import {isAnimalBedKind440} from '../sim/animal-bed-kinds-440';
 import {medicalModel} from '../sim/body-model';
 import {immuneDiseaseEpisodes425} from '../sim/immune-diseases-types';
 import {ANIMAL_SPECIES} from '../sim/animal-species';
@@ -223,7 +224,7 @@ function gravePolicyRows(world: World, grave: Structure, scope: Scope): NativeRo
   return rows;
 }
 function bedPolicyRows(world: World, bed: Structure, scope: Scope): NativeRow[] {
-  if (bed.kind === 'animal-sleeping-spot') {
+  if (isAnimalBedKind440(bed.kind)) {
     const occupant = world.wildlife?.animals.find(animal => animal.animalRest?.spotId === bed.id && animal.animalRest.phase === 'sleep'), claimant = world.wildlife?.animals.find(animal => animal.domestic?.bedId === bed.id), carrier = world.pawns.find(pawn => pawn.animalRescue?.spotId === bed.id);
     return [toggle('animal-spot-medical', 'Couchage animal médical', !!bed.medical, async enabled => { assertScope(scope); await send({ type: 'animal-spot-medical', spotId: bed.id, enabled }); }), row('animal-spot-occupant', 'Occupation', occupant ? `${animalSpecies(occupant.species).label} ${occupant.id}` : carrier ? `Secours en cours · ${carrier.name}` : claimant ? `Attribué à ${animalSpecies(claimant.species).label} ${claimant.id}` : 'Disponible')];
   }
