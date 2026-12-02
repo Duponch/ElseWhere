@@ -96,8 +96,21 @@ export class SceneResidentResourceMembership379 {
    chunksFor:(changes,additional)=>{
     const affected=new Set(additional);if(changes)for(const [id]of changes){const old=oldKeys.get(id),key=this.captures.get(id)?.key;if(old!==undefined)affected.add(old);if(key!==undefined)affected.add(key);}else{for(const key of this.chunks.keys())affected.add(key);for(const key of oldKeys.values())affected.add(key);}
     const emptiedKeys:string[]=[],chunks:{key:string;resources:readonly Resource[];first:number}[]=[];
-    for(const key of affected){const ids=this.chunks.get(key);if(!ids?.size){emptiedKeys.push(key);continue;}const ordinals=[...ids].map(id=>source(id)).filter((value):value is number=>value!==undefined).sort((a,b)=>a-b);if(ordinals.length!==ids.size)return;
-     chunks.push({key,resources:Object.freeze(ordinals.map(at=>world.resources[at]!)),first:ordinals[0]!});}
+    for(const key of affected){
+     const ids=this.chunks.get(key);if(!ids?.size){emptiedKeys.push(key);continue;}
+     const ordinals=new Array<number>(ids.size);let index=0,ordered=true;
+     // Most memberships retain their source order. A move or reinsert can
+     // break it, so check the current ordinals before skipping the sort.
+     for(const id of ids){const at=source(id);if(at===undefined)continue;
+      if(index&&at<ordinals[index-1]!)ordered=false;
+      ordinals[index++]=at;
+     }
+     if(index!==ordinals.length)return;
+     if(!ordered)ordinals.sort((a,b)=>a-b);
+     const resources=new Array<Resource>(ordinals.length);
+     for(let i=0;i<ordinals.length;i++)resources[i]=world.resources[ordinals[i]!]!;
+     chunks.push({key,resources:Object.freeze(resources),first:ordinals[0]!});
+    }
     chunks.sort((a,b)=>a.first-b.first);return Object.freeze({emptiedKeys:Object.freeze(emptiedKeys),changedChunks:Object.freeze(chunks.map(({key,resources})=>Object.freeze({key,resources})))});
    }};
  }
