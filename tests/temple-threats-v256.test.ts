@@ -20,14 +20,18 @@ import {enabledHivePoints256,createFunctionalHiveInsect256} from '../src/sim/tem
 import type {World} from '../src/sim/types.ts';
 import type {ActualHive256} from '../src/sim/cave-hive-state-256.ts';
 import type {HiveRuntimeFrontier256} from '../src/sim/cave-hive-runtime-256.ts';
+import {withHistoricalVersion} from './scenarios/old-schema';
+import {effectiveCore297} from '../src/sim/core-phase-297';
 
 /** Small prepared physical fixtures for isolated owners and transitions. The
  * planet marker is deliberately partial: these are never factory/RAW-world,
  * native observer, full snapshot or seed-parity certificates. */
-function fixture():World {
- const w=emptyGeographicLandscape256(991,32,32);w.tiles=Array.from({length:1024},()=>({terrain:'soil-natural'}));w.nextId=100;
+function fixture(version?:256):World {
+ const seed=emptyGeographicLandscape256(991,32,32);
+ const w=version?JSON.parse(withHistoricalVersion(seed as unknown as Record<string,unknown>,version)) as World:seed;
+ w.tiles=Array.from({length:1024},()=>({terrain:'soil-natural'}));w.nextId=100;
  w.site={revision:3,tileId:0,mapSeed:991,biome:'temperate-forest',hilliness:'flat',river:'none',stones:['granite','slate'],coastAngle:null,mutatorCode:0};
- w.planet={revision:3} as World['planet'];w.campaignMap={revision:2,nextLordId:100} as World['campaignMap'];
+ w.planet={revision:3} as World['planet'];w.campaignMap={revision:2,nextLordId:100,groups:[]} as unknown as World['campaignMap'];
  w.worldFactions={revision:1,contentModel:'original-faction-content-v1',generatedAt:0,playerFactionId:1,nextFactionId:9,nextSettlementId:1,relations:[],settlements:[],leaders:[],factions:[
   {id:7,def:'Insect',hidden:true,name:'Insectes préparés',randomKey:7,colorFromSpectrum:0,leaderOwnerId:null},
   {id:8,def:'Mechanoid',hidden:true,name:'Mécanoïdes préparés',randomKey:8,colorFromSpectrum:0,leaderOwnerId:null}]};
@@ -40,11 +44,13 @@ function templeHive(w:World){const own=owners();spawnFunctionalTempleThreat256(w
 function commit(w:World,context:HiveRuntimeFrontier256){const p=planActualHiveRuntime256(w,context);if(p.status!=='ready')throw Error(p.reason);expect(p.commit()).toBe(true);}
 
 test('Temple mechanical originals sleep outside the raid calendar and resume their closed format',()=>{
- const w=fixture(),o=owners();spawnFunctionalTempleThreat256(w,rectangle,{kind:'mechs',count:5},new WorldGenerationRandom(441),o);
+ const w=fixture(256),o=owners();spawnFunctionalTempleThreat256(w,rectangle,{kind:'mechs',count:5},new WorldGenerationRandom(441),o);
  expect(w.mechanoids).toHaveLength(5);expect(o.lordIds.nextId).toBe(1);expect(w.nextId).toBe(105);expect(w.raids).toBeUndefined();
  expect(w.mechanoids!.every(m=>m.temple?.group===0&&m.temple.awakeAtCore===null&&!m.raid&&!activeCombatThreat(m))).toBe(true);
  for(const m of w.mechanoids!){expect(['scyther','lancer','pikeman']).toContain(m.mechKind);expect(validMechanoidShape(JSON.parse(JSON.stringify(m)),256,0)).toBe(true);expect(validMechanoidShape(m,255,0)).toBe(false);expect(mechanicalDuty256(w,m)).toBeUndefined();}
  expect(validateMechanoids(w)).toEqual([]);
+ const current=fixture();spawnFunctionalTempleThreat256(current,rectangle,{kind:'mechs',count:5},new WorldGenerationRandom(441),owners());
+ for(const m of current.mechanoids!){expect(validMechanoidShape(m,current.schemaVersion,0,undefined,effectiveCore297(current))).toBe(true);expect(validMechanoidShape(m,256,0)).toBe(false);}
 });
 
 test('real reveal wakes every member exactly once, retaining IDs and leaving raid opportunities alone',()=>{
