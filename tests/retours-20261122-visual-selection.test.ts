@@ -8,7 +8,7 @@ import type {Resource,Structure,World} from '../src/sim/types';
 import {pawnShortName} from '../src/ui/pawn-short-name';
 import {animalStageDrawScale,animalStageIndex} from '../src/render/animal-stage-scale';
 import {WildlifeBodyScale} from '../src/render/wildlife-frame-state';
-import {ANIMAL_SPECIES_IDS} from '../src/sim/animal-species';
+import {ANIMAL_SPECIES,ANIMAL_SPECIES_IDS} from '../src/sim/animal-species';
 import {adultAgeTicks,juvenileAgeTicks} from '../src/sim/animal-life';
 import {ReferenceFloraLibrary} from '../src/render/origami/resource-flora';
 import {appendFlora,type FloraParts} from '../src/render/flora-presentation';
@@ -56,7 +56,8 @@ describe('item 9 · baby animals use Core drawSize per life stage',()=>{
     expect(animalStageDrawScale('duck',0)).toBeCloseTo(.45/.87,12);
   });
   test('every species keeps baby < juvenile < adult, including the smaller Core goat and pig babies',()=>{
-    expect(ANIMAL_SPECIES_IDS).toHaveLength(56);
+    expect(new Set(ANIMAL_SPECIES_IDS)).toEqual(new Set(Object.keys(ANIMAL_SPECIES)));
+    expect(new Set(ANIMAL_SPECIES_IDS).size).toBe(ANIMAL_SPECIES_IDS.length);
     for(const species of ANIMAL_SPECIES_IDS){
       const baby=animalStageDrawScale(species,0),juvenile=animalStageDrawScale(species,juvenileAgeTicks(species)),adult=animalStageDrawScale(species,adultAgeTicks(species));
       expect(adult,species).toBe(1);expect(baby,species).toBeLessThan(juvenile);expect(juvenile,species).toBeLessThan(1);
