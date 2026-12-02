@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import { newCookingBill } from '../src/sim/cooking-bills.ts';
 import { applyCommand } from '../src/sim/engine.ts';
 import { validCookingOrder } from '../src/sim/player-cooking-save.ts';
@@ -7,18 +9,15 @@ import { createMedicalRecord } from '../src/sim/injury-state.ts';
 import { addGroundMaterial } from '../src/sim/materials.ts';
 import { deserializeWorld, serializeWorld, validateWorld } from '../src/sim/serialization.ts';
 import { stepWorld } from '../src/sim/engine.ts';
-import { SCHEMA_VERSION, type World } from '../src/sim/types.ts';
+import type {World} from '../src/sim/types.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import { fixtureFoodStation } from './scenarios/food-workstations.ts';
-import { withoutPlantsSkill, withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
-import {withoutPredatorFoodPolicies,withoutPredatorApparelPolicies} from './scenarios/legacy-save.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 
 function declared150():World {
-  const world=medicalCamp();
-  for(const policy of world.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='fine-meal'&&item!=='lavish-meal'&&item!=='vegetarian-fine-meal'&&item!=='carnivore-fine-meal'&&item!=='vegetarian-lavish-meal'&&item!=='carnivore-lavish-meal');
-  withoutPlantsSkill(world);
-  withoutPredatorFoodPolicies(world);withoutPredatorApparelPolicies(world);
-  (world as {schemaVersion:number}).schemaVersion=(withoutTelevisionRecreation(world),150);
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-save-schema150.json.gz',import.meta.url))).toString('utf8');
+  const world=JSON.parse(raw) as World;
+  expect(world.schemaVersion).toBe(150);
   return world;
 }
 function rejected(change:(world:World)=>void):void {
@@ -29,15 +28,15 @@ function rejected(change:(world:World)=>void):void {
 test('V150 to V152 is neutral for policies, spoilage, memories, tasks and PRNG',()=>{
   const old=declared150(),before=structuredClone(old);
   const loaded=deserializeWorld(JSON.stringify(old));
-  expect(loaded).toEqual(withMigratedTelevisionRecreation({...before,schemaVersion:SCHEMA_VERSION}));
+  const control=deserializeWorld(asOldSchema(JSON.stringify(before),152));
+  expect(loaded).toEqual(control);
   expect(old).toEqual(before);
   expect(loaded.foodPolicies).toEqual(before.foodPolicies);
   expect(loaded.spoiled).toEqual(before.spoiled);
   expect(loaded.rng).toBe(before.rng);
   expect(validateWorld(loaded)).toEqual([]);
-  Object.assign(before,withMigratedTelevisionRecreation({...before,schemaVersion:SCHEMA_VERSION}));
-  stepWorld(loaded,60);stepWorld(before,60);
-  expect(loaded).toEqual(before);
+  stepWorld(loaded,60);stepWorld(control,60);
+  expect(loaded).toEqual(control);
 });
 
 test('declared V150 rejects a future meal in piles, stockpile filters, policies and spoilage',()=>{

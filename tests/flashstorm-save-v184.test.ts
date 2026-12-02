@@ -1,6 +1,6 @@
-import {legacySite} from './helpers/legacy-fixture-guards.ts';
 import { expect,test } from 'vitest';
-import { withoutMiningSkill, withoutPredatorDefaults, withoutTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import { createWorld } from '../src/sim/engine.ts';
 import { crashlandedProfile } from '../src/sim/game-profile.ts';
 import { adoptMiscIncidents,MISC_INTRO_TICK } from '../src/sim/cassandra-misc.ts';
@@ -8,10 +8,11 @@ import { adoptWeather } from '../src/sim/weather.ts';
 import { advanceFlashstorm,resolveSelectedFlashstorm } from '../src/sim/flashstorm.ts';
 import { validFlashstorm } from '../src/sim/flashstorm-save.ts';
 import { deserializeWorld,serializeWorld } from '../src/sim/serialization.ts';
-import { createScenarioWorld } from '../src/sim/new-game.ts';
-import { enableBiomeWildlife } from '../src/sim/wildlife.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import type { World } from '../src/sim/types.ts';
+
+const historical172=()=>gunzipSync(readFileSync(new URL('./fixtures/legacy-save-schema172.json.gz',import.meta.url))).toString('utf8');
 
 function selected():World {
   const world=createWorld(184,32,32);
@@ -91,24 +92,14 @@ test('schema 172 and corrupted shapes cannot acquire an incident or future histo
   impossible.active!.strikes=3;impossible.totalStrikes=3;
   const elapsedParent=structuredClone(world);elapsedParent.weather!.lightningCount=3;
   expect(validFlashstorm(impossible,173,elapsedParent)).toBe(false);
-  const old=createWorld(184,32,32);
-  const source=JSON.parse(serializeWorld(old)) as Record<string,unknown>;
-  source.schemaVersion=(withoutTelevisionRecreation(source),172);source.flashstorm=good;
+  const source=JSON.parse(historical172());expect(source.schemaVersion).toBe(172);source.flashstorm=good;
   expect(()=>deserializeWorld(JSON.stringify(source))).toThrow();
 });
 
 test('a valid version 172 save migrates neutrally and a forged same-tick bridge delta is rejected atomically',()=>{
-  const old=createScenarioWorld(184,32,'crashlanded');
-  const legacy=withoutPredatorDefaults(withoutTelevisionRecreation(withoutMiningSkill(JSON.parse(serializeWorld(old))))) as Record<string,unknown>;
-  // The current scenario's prospective biographies are not a V172 field.
-  for(const pawn of (legacy as unknown as World).pawns)delete pawn.background;
-  if((legacy as unknown as World).raids)delete (legacy as unknown as World).raids!.mechanoid;
-  legacy.schemaVersion=(withoutTelevisionRecreation(legacy),172);
-  // Build the ecological profile under its own historical schema. A current
-  // v2 population must not masquerade as the old herbivore-only population.
-  const historical=legacy as unknown as World;
-  delete historical.wildlife;enableBiomeWildlife(historical,legacySite(historical).biome);
-  const migrated=deserializeWorld(JSON.stringify(legacy));
+  const raw=historical172();expect(JSON.parse(raw).schemaVersion).toBe(172);
+  const migrated=deserializeWorld(raw);
+  expect(serializeWorld(migrated)).toBe(serializeWorld(deserializeWorld(asOldSchema(raw,173))));
   expect(migrated.flashstorm).toBeUndefined();
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   const checkpoint=structuredClone(encoder.encode(migrated,0,0));

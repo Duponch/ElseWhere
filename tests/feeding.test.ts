@@ -1,7 +1,7 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutShootingSkills,withMigratedShootingSkills } from './scenarios/legacy-skills';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
-import { SCHEMA_VERSION } from '../src/sim/types';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {numberOnlyWorld} from './scenarios/old-schema';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import { expect,test } from 'vitest';
 import { feedingCamp } from './scenarios/feeding';
 import { careCamp } from './scenarios/care';
@@ -32,7 +32,7 @@ test('physical feeding reserves, splits, carries and ingests only at bedside, pr
   expect(held.owner).toEqual({type:'pawn',pawnId:d.id});expect(held.quantity).toBe(1);expect(held.item).toBe('simple-meal');expect(rotAge(held,w.tick)).toBe(rotAge(ground,w.tick));replay(w,2);
   until(w,()=>d.feed?.phase==='feed');expect(changes.capture(w)).toBe(true);expect(Math.abs(d.x-p.x)+Math.abs(d.z-p.z)).toBe(1);replay(w,10);
   while(d.feed!.progress<FEED_TICKS-1){stepWorld(w);valid(w);expect(food(w)).toBe(initial);expect(p.hunger).toBeLessThan(24);}
-  const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();const adopted=dec.adopt(structuredClone(enc.encode(w,0,6)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(w);
+  const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();const adopted=dec.adopt(structuredClone(enc.encode(w,0,6)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
   stepWorld(w);valid(w);expect(p.hunger).toBeGreaterThan(99);expect(food(w)).toBe(initial-1);expect(d.skills.medicine.xp).toBe(xp);expect(p.memories.some(m=>m.kind==='ate-without-table')).toBe(false);expect(d.feed).toBeUndefined();replay(w,10);
 });
 
@@ -75,13 +75,17 @@ test('shared doctors and sources cannot double reserve; malformed phases and V47
   expect(applyCommand(w,{type:'order-feed',pawnId:other.id,patientId:p.id,queue:false}).ok).toBe(false);
   expect(applyCommand(w,{type:'order-feed',pawnId:other.id,patientId:w.pawns[3]!.id,queue:false}).ok).toBe(false);
   controlledInjury(w,p,'left-arm',5000,'cut');expect(applyCommand(w,{type:'order-tend',pawnId:other.id,patientId:p.id,queue:false}).ok).toBe(false);
-  for(const mutate of [(v:World)=>v.pawns[0]!.feed!.quantity=2,(v:World)=>v.pawns[0]!.feed!.spot.x++,(v:World)=>v.pawns[0]!.feed!.progress=1,(v:World)=>v.pawns[0]!.feed!.patientId=d.id,(v:World)=>v.schemaVersion=47 as World['schemaVersion']]){const bad=structuredClone(w);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
+  for(const mutate of [(v:World)=>v.pawns[0]!.feed!.quantity=2,(v:World)=>v.pawns[0]!.feed!.spot={x:p.x,z:p.z},(v:World)=>v.pawns[0]!.feed!.progress=1,(v:World)=>v.pawns[0]!.feed!.patientId=d.id]){const bad=structuredClone(w);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
   until(w,()=>d.feed?.phase==='deliver');
   for(const phase of [['deliver'],{toString:()=> 'deliver'},null,0]){
     const bad=structuredClone(w);(bad.pawns[0]!.feed as unknown as Record<string,unknown>).phase=phase;
     expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
   }
-  replay(w,2);const old=withoutPredatorFoodPolicies(feedingCamp());for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='fine-meal'&&item!=='lavish-meal'&&item!=='vegetarian-fine-meal'&&item!=='carnivore-fine-meal');(old.schemaVersion=47 as World['schemaVersion'],withoutResearch(old));withoutShootingSkills(old);const migrated=deserializeWorld(JSON.stringify(old));expect(migrated).toEqual(withMigratedShootingSkills({...old,schemaVersion:SCHEMA_VERSION}));
+  replay(w,2);
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-save-schema47.json.gz',import.meta.url))).toString('utf8');
+  const old=JSON.parse(raw);expect(old.schemaVersion).toBe(47);
+  expect(deserializeWorld(raw)).toEqual(numberOnlyWorld(old));
+  old.pawns[0].feed=d.feed;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/Invalid version 47 save/);
 });
 
 test('raw food conserves a partial serving; involuntary cancellation can retain undroppable cargo without a stale patient claim',()=>{
