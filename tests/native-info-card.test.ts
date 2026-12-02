@@ -132,7 +132,9 @@ describe('information sheet — real selected entities',()=>{
     const f=animalHaulingCamp459(),world=f.world,animal=world.wildlife!.animals.find(entry=>entry.id===f.animalId)!;animal.ageTicks=adultAgeTicks(animal.species);
     animal.training={revision:1,sinceCore:world.tick*10,lastLocalCore:world.tick*10,nextDecayCore:(world.tick+100)*10,tamenessWanted:true,obedience:{steps:3,learned:true,wanted:false},haul:{steps:0,learned:false,wanted:false}};
     const ui=inspect(world,{selectedAnimalId:animal.id},'training');const card=row(ui.page,'tab-card').card;if(card?.type!=='training')throw Error('Training card missing');
-    expect(card.rows.map(entry=>[entry.id,entry.learned,entry.wanted])).toEqual([['training-obedience',true,false],['training-haul',false,false]]);expect(ui.page.inspectTab?.height).toBe(168);expect(card.lines.find(entry=>entry.id==='wildness')?.value).toBe(`${Math.round(animalWildness315(animal.species)*100)} %`);
+    expect(card.rows.map(entry=>[entry.id,entry.learned,entry.wanted])).toEqual([
+      ['training-obedience',true,false],['training-release',false,false],['training-rescue',false,false],['training-haul',false,false],
+    ]);expect(ui.page.inspectTab?.height).toBe(112+28*card.rows.length);expect(card.lines.find(entry=>entry.id==='wildness')?.value).toBe(`${Math.round(animalWildness315(animal.species)*100)} %`);
     await ui.click('pane-tab-journal');const log=row(ui.page,'tab-card').card;if(log?.type!=='log')throw Error('Log card missing');expect(log.lines).toEqual([]);expect(log.copy.disabled).toBe(true);expect(log.emptyText).toMatch(/Aucun journal individuel/);
     const other=animalRescueCamp(),restricted=inspect(other.world,{selectedAnimalId:other.sleeperId},'training');const limited=row(restricted.page,'tab-card').card;if(limited?.type!=='training')throw Error('Training card missing');expect(limited.rows).toEqual([]);expect(restricted.page.inspectTab?.height).toBe(112);
     expect(ui.actions.command).not.toHaveBeenCalled();
