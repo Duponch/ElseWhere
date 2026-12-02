@@ -16,7 +16,7 @@ export function preparedAffineInteriorCircleVertex(options:{readonly owner:Affin
  return varying(Fn(()=>{const result=vec3(0).toVar();If(options.enabled.greaterThan(0).and(options.opacity.greaterThan(0)),()=>{const header=options.owner.readRow(int(options.faceId).mul(HEADER_ROWS));If(header.y.greaterThan(0),()=>{result.assign(options.owner.readRow(int(header.x).add(8)).xyz);});});return result;})(),label).setInterpolation('flat','first');
 }
 export function queryPreparedAffineCoverage(options:AffineStrokeNodeOptions):THREE.Node<'vec4'> {
- options.owner.assertReady();const face=varying(options.faceId,'v_surfaceStrokeFace').setInterpolation('flat','first'),uv=Reflect.get(options.faceUv,'isVaryingNode')===true?options.faceUv:varying(options.faceUv,'v_surfaceStrokeUv'),read=options.owner.readRow;
+ options.owner.assertReady();const face=varying(options.faceId,'v_surfaceStrokeFace').setInterpolation('flat','first'),uv=options.faceUvInterpolated||Reflect.get(options.faceUv,'isVaryingNode')===true?options.faceUv:varying(options.faceUv,'v_surfaceStrokeUv'),read=options.owner.readRow;
  return Fn(()=>{
   const result=vec4(0).toVar();
   // This caller-supplied switch is uniform (texture encoding × line opacity).

@@ -15,6 +15,8 @@ export interface SharedPaintSurfaceOptions {
  /** Complete original Pastel color expression, including its original UV map. */
  readonly pastel:THREE.Node<'vec3'>;
  readonly faceUv?:THREE.Node<'vec2'>;
+ /** The UV components already travel in a producer's interpolated value. */
+ readonly faceUvInterpolated?:boolean;
  readonly profile?:THREE.Node<'float'>;
  /** The fixed game palette is admitted into bank0 before any dynamic human
   * pigments. Caller must use only those proven static virtual profiles. */
@@ -57,7 +59,7 @@ function faceMaskAt(options:SharedPaintSurfaceOptions,raw:THREE.Node<'vec2'>,met
  return flag===true?physical:flag.select(physical,raw);
 }
 function paintInputs(options:SharedPaintSurfaceOptions){
- const context=options.context!,suppliedUv=options.faceUv??uv(),raw=Reflect.get(suppliedUv,'isVaryingNode')===true?suppliedUv:varying(suppliedUv),resolved=options.profile?context.resolvedPaintIdsNode(options.profile):undefined,ids=resolved
+ const context=options.context!,suppliedUv=options.faceUv??uv(),raw=options.faceUvInterpolated||Reflect.get(suppliedUv,'isVaryingNode')===true?suppliedUv:varying(suppliedUv),resolved=options.profile?context.resolvedPaintIdsNode(options.profile):undefined,ids=resolved
   ?varying(Fn(()=>{const value=vec2(0).toVar();If(context.surfaceEncoding.greaterThan(0),()=>{value.assign(resolved);});return value;})()).setInterpolation('flat')
   :context.genericPaintIdsNode(true);
  const metric=physicalPaintMetric(raw,options.surfacePosition).toVar(),density=metric.x.mul(metric.z).max(1e-20).sqrt().reciprocal(),pigment=options.pigmentUv??applyPhysicalPaintMetric(raw,metric,density);

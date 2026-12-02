@@ -935,9 +935,12 @@ export class PawnLayer {
     mat.positionNode=Fn(()=>{const result=vec3(0).toVar();If(this.animationCache.cached(),()=>{result.assign(this.cachedPawnPosition());}).Else(()=>{result.assign(originalPosition);});return result;})();
     // Sculpted chest triangles use their geometric normal after the same
     // pose as the body. The paint relief remains relative to that normal.
-    const chestNormal=this.referenceRig?varying(attribute('bindPivot','vec4').w.greaterThan(0)
-      .and(attribute('aShape','vec4').y.greaterThanEqual(6)).select(float(1),float(0)),'v_chestMorphed')
-      .greaterThan(.001).select(normalFlat,normalView):undefined;
+    const chestMask=this.referenceRig?attribute('bindPivot','vec4').w.greaterThan(0)
+      .and(attribute('aShape','vec4').y.greaterThanEqual(6)).select(float(1),float(0)):undefined;
+    // UV and chest mask use the same perspective interpolation. Carry them
+    // in separate components of one slot, keeping every input unchanged.
+    const surfaceData=this.graphics&&chestMask?varying(vec3(attribute('origamiPaintUv','vec2'),chestMask),'v_pawnSurfaceUv'):undefined;
+    const chestNormal=chestMask?(surfaceData?.z??varying(chestMask,'v_chestMorphed')).greaterThan(.001).select(normalFlat,normalView):undefined;
     if(chestNormal)mat.normalNode=chestNormal;
     const origamiProfiles=humanReferencePaintProfiles();
     // Resolve the metadata lookup once in the vertex stage. Passing its one
@@ -1067,14 +1070,14 @@ export class PawnLayer {
         });
         return bodyBloodPigment(pigment,region,1,cloth.select(float(1),float(0)),attribute('aHairBlood','vec4').w,origamiBloodBind);
       })();
-      const context=this.graphics,faceUv=varying(attribute('origamiPaintUv','vec2'),'v_pawnSurfaceUv'),faceId=attribute('pawnRigTraits','vec4').w,table=this.humanStroke!;
+      const context=this.graphics,faceUv=surfaceData?.xy??varying(attribute('origamiPaintUv','vec2'),'v_pawnSurfaceUv'),faceId=attribute('pawnRigTraits','vec4').w,table=this.humanStroke!;
       const buildStroke=(surfacePosition?:THREE.Node<'vec3'>,canonical=false)=>{
         const prepared=canonical?undefined:context.preparedStrokes.acquire(table,{revision:()=>this.humanModel!.key,onRepresentationChange:()=>this.refreshHumanBodySurface?.()}),headerTable=prepared?.headerTable()??table,headers=faceStrokeHalfUvVertexHeaders({table:headerTable,faceId,enabled:context.surfaceEncoding.mul(context.lineOpacity),opacity:context.lineOpacity},'v_pawnStrokeHeaderPacked');
-        const common={faceId,headers,faceUv,surfacePosition,enabled:context.surfaceEncoding.mul(context.lineOpacity),opacity:context.lineOpacity,brushColor:context.brushColor.rgb,samplePigment:(u:THREE.Node<'vec2'>,x:THREE.Node<'vec2'>,y:THREE.Node<'vec2'>)=>context.sampleStrokePigment(u,x,y),sampleDry:(u:THREE.Node<'vec2'>,x:THREE.Node<'vec2'>,y:THREE.Node<'vec2'>)=>context.sampleStrokeDry(u,x,y)};
+        const common={faceId,headers,faceUv,faceUvInterpolated:!!surfaceData,surfacePosition,enabled:context.surfaceEncoding.mul(context.lineOpacity),opacity:context.lineOpacity,brushColor:context.brushColor.rgb,samplePigment:(u:THREE.Node<'vec2'>,x:THREE.Node<'vec2'>,y:THREE.Node<'vec2'>)=>context.sampleStrokePigment(u,x,y),sampleDry:(u:THREE.Node<'vec2'>,x:THREE.Node<'vec2'>,y:THREE.Node<'vec2'>)=>context.sampleStrokeDry(u,x,y)};
         return prepared?(body:THREE.Node<'vec3'>)=>createPreparedAffineStrokeNode(body,{...common,owner:prepared}):(body:THREE.Node<'vec3'>)=>createFaceStrokeNode(body,{...common,table,width:context.edgeWidth,irregularity:context.strokeImperfection});
       };
       this.humanPastelFromSample=sample=>baseColor.mul(humanPastelShade(sample));
-      bodySurfaceOptions={context,base:baseColor,pastel:baseColor.mul(humanPastelShade(humanTailoringSample(this.surfaceTexture))),faceUv,profile:origamiTraits.w,includeGeneric:false,surfaceNormal:chestNormal,personalizedGouacheTransform:paint=>paint.mul(humanTailoringSample(this.surfaceTexture).g),gouacheTransform:transformPaint,stroke:buildStroke()};applySharedPaintSurface(textured,bodySurfaceOptions);
+      bodySurfaceOptions={context,base:baseColor,pastel:baseColor.mul(humanPastelShade(humanTailoringSample(this.surfaceTexture))),faceUv,faceUvInterpolated:!!surfaceData,profile:origamiTraits.w,includeGeneric:false,surfaceNormal:chestNormal,personalizedGouacheTransform:paint=>paint.mul(humanTailoringSample(this.surfaceTexture).g),gouacheTransform:transformPaint,stroke:buildStroke()};applySharedPaintSurface(textured,bodySurfaceOptions);
       this.humanBodyBakeOptions=surfacePosition=>({...bodySurfaceOptions!,surfacePosition,stroke:buildStroke(surfacePosition,true)});
       this.refreshHumanBodySurface=()=>{bodySurfaceOptions={...bodySurfaceOptions!,stroke:buildStroke()};for(const material of[this.texturedMaterial,this.nativeTexturedMaterial])if(material){applySharedPaintSurface(material,bodySurfaceOptions);material.needsUpdate=true;}};
     }

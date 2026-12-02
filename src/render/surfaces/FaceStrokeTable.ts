@@ -192,6 +192,8 @@ export function queryFaceStrokeTable(table:FaceStrokeData,face:number,faceUv:rea
 
 export interface FaceStrokeNodeOptions {
  readonly table:FaceStrokeData;readonly faceId:THREE.Node<'float'>;readonly faceUv:THREE.Node<'vec2'>;
+ /** UV components that already use a producer's interpolated value. */
+ readonly faceUvInterpolated?:boolean;
  /** Optional bounded storage pagination. The logical ROW addresses, Source
   * records and all shader arithmetic are unchanged; no per-frame CPU lookup. */
  readonly readRow?:(row:THREE.Node<'int'>)=>THREE.Node<'vec4'>;
@@ -247,7 +249,7 @@ export function faceStrokeHalfUvVertexHeaders(options:Pick<FaceStrokeNodeOptions
 /** Premultiplied ink RGB + alpha. Derivatives execute before varying branches;
  * only thin painted regions fetch generic pigment and the dry-brush map. */
 export function queryFaceStrokeCoverage(options:FaceStrokeNodeOptions):THREE.Node<'vec4'> {
- options.table.assertCurrent();const face=varying(options.faceId,'v_surfaceStrokeFace').setInterpolation('flat','first'),uv=Reflect.get(options.faceUv,'isVaryingNode')===true?options.faceUv:varying(options.faceUv,'v_surfaceStrokeUv'),read=options.readRow??((row:THREE.Node<'int'>)=>options.table.node.element(row));
+ options.table.assertCurrent();const face=varying(options.faceId,'v_surfaceStrokeFace').setInterpolation('flat','first'),uv=options.faceUvInterpolated||Reflect.get(options.faceUv,'isVaryingNode')===true?options.faceUv:varying(options.faceUv,'v_surfaceStrokeUv'),read=options.readRow??((row:THREE.Node<'int'>)=>options.table.node.element(row));
  return Fn(()=>{
   const result=vec4(0).toVar();
   // This caller-supplied switch is uniform (texture encoding × line opacity).
