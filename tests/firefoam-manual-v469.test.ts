@@ -11,7 +11,7 @@ import {serializeWorld,deserializeWorld} from '../src/sim/serialization.ts';
 import {firefoamManualCamp469} from './scenarios/firefoam-v469.ts';
 import {createPrisonerState} from '../src/sim/prisoner-state.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
-import type {Command} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Command} from '../src/sim/types.ts';
 
 const task=(overrides:Partial<FirefoamManualTask290>={}):FirefoamManualTask290=>({structureId:2,phase:'approach',progressCore:0,lastWorkedAt:2000,...overrides});
 
@@ -106,8 +106,8 @@ test('task and command guards reject hidden, inherited, accessor, symbol, undefi
  for(const value of badTask)expect(validFirefoamManualTask290(value,290,2000,10)).toBe(false);
  expect(validFirefoamManualTask290(base,290,2000,10)).toBe(true);
  expect(validFirefoamManualTask290(task({phase:'use',progressCore:90}),290,2000,10)).toBe(true);
- for(const version of [289,294])expect(validFirefoamManualField290({firefoamTask290:base},version,2000,10)).toBe(false);
- for(const version of [290,291,292,293])expect(validFirefoamManualField290({firefoamTask290:base},version,2000,10)).toBe(true);
+ for(const version of [289,SCHEMA_VERSION+1])expect(validFirefoamManualField290({firefoamTask290:base},version,2000,10)).toBe(false);
+ for(const version of [290,291,292,293,294,SCHEMA_VERSION])expect(validFirefoamManualField290({firefoamTask290:base},version,2000,10)).toBe(true);
  expect(validFirefoamManualField290({},289,2000,10)).toBe(true);expect(validFirefoamManualField290({firefoamTask290:undefined},290,2000,10)).toBe(false);
  const inherited=Object.create({firefoamTask290:base});expect(validFirefoamManualField290(inherited,290,2000,10)).toBe(false);
  const command={type:'firefoam-trigger',pawnId:1,structureId:2};

@@ -1,7 +1,7 @@
 import { expect,test } from 'vitest';
 import { cleanlinessCamp } from './scenarios/cleanliness';
 import { applyCommand,stepWorld,validateWorld,serializeWorld,deserializeWorld,addGroundMaterial,refreshStock } from '../src/sim/index';
-import { FLOOR_KINDS,FLOOR_DEFINITIONS,removeFloor,burnFloor } from '../src/sim/flooring';
+import { FLOOR_KINDS,FLOOR_DEFINITIONS,floorAvailable,removeFloor,burnFloor } from '../src/sim/flooring';
 import { constructionRecipe } from '../src/sim/construction-materials';
 import { frameAt } from '../src/sim/construction-costs';
 import { canStandAt,navigationCosts,terrainTravelDelay } from '../src/sim/furniture-travel';
@@ -17,8 +17,9 @@ function removal(w:World,x:number,z:number):Job {return {id:w.nextId++,kind:'rem
 
 test('historical floor recipes keep independent material/work/skill requirements and real research gates',()=>{
   const w=cleanlinessCamp();
-  expect(FLOOR_KINDS).toHaveLength(8);
-  for(const floor of FLOOR_KINDS.filter(f=>f!=='sterile-tile')){const d=FLOOR_DEFINITIONS[floor],recipe=constructionRecipe({kind:'lay-floor',floor});expect(recipe.ingredients).toEqual([{item:d.item,quantity:floor==='wood-planks'?3:floor==='steel-tile'?7:4}]);expect(recipe.coreWork).toBe(floor==='wood-planks'?85:floor==='steel-tile'?800:1100);}
+  const historical=FLOOR_KINDS.filter(floor=>floorAvailable(floor,211));
+  expect(historical).toEqual(['wood-planks','granite-tile','limestone-tile','marble-tile','sandstone-tile','slate-tile','steel-tile','sterile-tile']);
+  for(const floor of historical.filter(f=>f!=='sterile-tile')){const d=FLOOR_DEFINITIONS[floor],recipe=constructionRecipe({kind:'lay-floor',floor});expect(recipe.ingredients).toEqual([{item:d.item,quantity:floor==='wood-planks'?3:floor==='steel-tile'?7:4}]);expect(recipe.coreWork).toBe(floor==='wood-planks'?85:floor==='steel-tile'?800:1100);}
   expect(applyCommand(w,{type:'designate',kind:'lay-floor',floor:'granite-tile',x:20,z:20}).ok).toBe(false);
   expect(applyCommand(w,{type:'designate',kind:'lay-floor',floor:'steel-tile',x:20,z:20}).ok).toBe(false);
   expect(applyCommand(w,{type:'designate',kind:'lay-floor',floor:'wood-planks',x:20,z:20}).ok).toBe(true);
