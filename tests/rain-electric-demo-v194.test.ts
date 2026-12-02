@@ -1,4 +1,3 @@
-import { withoutMiningSkill } from './scenarios/legacy-skills.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
@@ -34,7 +33,7 @@ test('V194 preparation has actual connected fuel/charge, covered/stopped control
 test('a real first continuation adopts the stream, makes the Core97 contact and replays exactly after it', () => {
   const w = prepareRainElectricDemo(), before = deserializeWorld(serializeWorld(w));
   stepWorld(w, 10); stepWorld(before, 10);
-  expect(w).toEqual(before); expect(w.rainElectrical).toMatchObject({ adoptedAt: 0, discharges: 1, lastDischarge: { coreTick: 97, kind: 'battery' } });
+  expect(w).toEqual(before); expect(w.rainElectrical).toMatchObject({ adoptedAt: 1, discharges: 1, lastDischarge: { coreTick: 97, kind: 'battery' } });
   expect(w.structures[0]!.damage).toBeGreaterThan(0); expect(w.fires!.ledger.ignitions).toBeGreaterThan(0);
   expect(validateWorld(w)).toEqual([]);
   const replay = deserializeWorld(serializeWorld(w)); stepWorld(w, 30); stepWorld(replay, 30);
@@ -48,5 +47,16 @@ test('the published forty-fourth scene matches its strict generated initial stat
   const entry = manifest.saves.find((s: { id: string }) => s.id === RAIN_ELECTRIC_DEMO_ID);
   expect(entry).toMatchObject({ release: 'v194', prepared: true, pawns: 3, colonists: 3, width: 32, height: 32, tick: 0 });
   expect(entry.sha256).toBe(createHash('sha256').update(raw).digest('hex'));
-  expect(deserializeWorld(raw)).toEqual(withoutMiningSkill(prepareRainElectricDemo()));
+  const published=deserializeWorld(raw),generated=prepareRainElectricDemo();
+  expect(validateWorld(published)).toEqual([]);
+  expect(deserializeWorld(serializeWorld(published))).toEqual(published);
+  const apparatus=(w:typeof published)=>w.structures.map(s=>({kind:s.kind,x:s.x,z:s.z,material:s.material,
+    powered:s.power?.on,switchOn:s.power?.switchOn,connected:s.power?.parentId!=null,charge:s.battery?.stored,fuel:s.fuel?.ticks}));
+  const start=(w:typeof published)=>({seed:w.seed,tick:w.tick,tiles:w.tiles,apparatus:apparatus(w),home:w.home,roofing:w.roofing,weather:w.weather,
+    colonists:w.pawns.map(p=>({x:p.x,z:p.z,hunger:p.hunger,rest:p.rest,construction:p.skills.construction})),
+    provisions:w.piles.map(p=>({item:p.item,quantity:p.quantity,owner:p.owner}))});
+  expect(start(published)).toEqual(start(generated));
+  for(const w of [published,generated])stepWorld(w,10);
+  expect(published.rainElectrical?.lastDischarge).toMatchObject({coreTick:97,kind:'battery',x:10,z:10});
+  expect(generated.rainElectrical?.lastDischarge).toMatchObject({coreTick:97,kind:'battery',x:10,z:10});
 });

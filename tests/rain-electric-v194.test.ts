@@ -85,7 +85,7 @@ test('covered and inactive candidates still count, without reroll after selectin
 
 test('the installed catalogue properties, real activity, battery threshold and anchor roof remain distinct',()=>{
   const world=rainElectricCamp();
-  expect(RAIN_ELECTRICAL_KINDS).toEqual(['mini-turret','battery','heater','electric-stove','electric-tailor-bench','machining-table','fabrication-bench','hi-tech-research-bench','multi-analyzer','sun-lamp','tube-television']);
+  expect(RAIN_ELECTRICAL_KINDS).toEqual(['megascreen-television','flatscreen-television','electric-smithy','electric-crematorium','electric-smelter','biofuel-refinery','nutrient-paste-dispenser','comms-console','vitals-monitor','mini-turret','battery','heater','electric-stove','electric-tailor-bench','machining-table','fabrication-bench','hi-tech-research-bench','multi-analyzer','sun-lamp','tube-television']);
   for(const kind of RAIN_ELECTRICAL_KINDS){const b=rainElectricBuilding(world,kind);expect(rainElectricalEligible(world,b)).toBe(true);}
   for(const kind of ['standing-lamp','cooler','autodoor','wood-generator','solar-generator','wind-turbine','power-conduit','power-switch'] as const){
     const b=rainElectricBuilding(world,kind);expect(isRainElectricalKind(kind)).toBe(false);expect(rainElectricalEligible(world,b)).toBe(false);

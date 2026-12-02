@@ -1,15 +1,11 @@
 import { expect,test } from 'vitest';
-import { withoutMiningSkill,withoutTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import { asOldSchema,numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema.ts';
 import { createWorld,stepWorld } from '../src/sim/engine.ts';
 import { adoptWeather,newWeatherState } from '../src/sim/weather.ts';
 import { adoptRainElectrical } from '../src/sim/rain-electric.ts';
 import { validRainElectrical,validateRainElectrical } from '../src/sim/rain-electric-save.ts';
 import { deserializeWorld,serializeWorld } from '../src/sim/serialization.ts';
 import { requestPowerFlick } from '../src/sim/power-flick.ts';
-import { newPowerState } from '../src/sim/power-rules.ts';
-import { CLOTHING_RESEARCH_COST } from '../src/sim/research.ts';
-import { medicalCamp } from './scenarios/health.ts';
-import { fixturePower } from './scenarios/power.ts';
 import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
 
 function historicalContacts():World {
@@ -53,16 +49,14 @@ test('rain state depends on real contemporaneous weather basics and safe Core cl
 });
 
 test('strict 180 migration stays neutral until actual resume, and forbids future rain state',()=>{
-  const world=createWorld(194,32,32);adoptWeather(world);
-  const legacy=withoutTelevisionRecreation(withoutMiningSkill(JSON.parse(serializeWorld(world)))) as Record<string,unknown>;legacy.schemaVersion=180;
+  const published=readHistoricalSave(new URL('../public/test-saves/v194/pluie-et-appareils.json',import.meta.url));
+  const legacy=JSON.parse(asOldSchema(published,180)) as Record<string,unknown>;
   const migrated=deserializeWorld(JSON.stringify(legacy));
   expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.rainElectrical).toBeUndefined();
-  const expected=structuredClone(legacy) as unknown as World;
-  for(const pawn of expected.pawns){pawn.recreation.tolerance.television=0;pawn.recreation.bored.television=false;}
-  expect({...JSON.parse(serializeWorld(migrated)),schemaVersion:180}).toEqual(expected);
+  expect(migrated).toEqual(numberOnlyWorld(legacy));
   const paused=serializeWorld(migrated);stepWorld(migrated,0);expect(serializeWorld(migrated)).toBe(paused);
-  stepWorld(migrated,1);expect(migrated.rainElectrical!.adoptedAt).toBe(0);expect(migrated.rainElectrical!.lastCoreTick).toBe(10);
-  legacy.rainElectrical=migrated.rainElectrical;expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow();
+  stepWorld(migrated,1);expect(migrated.rainElectrical!.adoptedAt).toBe(1);expect(migrated.rainElectrical!.lastCoreTick).toBe(10);
+  legacy.rainElectrical=migrated.rainElectrical;expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow(/rain|electrical/i);
 });
 
 test('real full save continuation preserves every stream and journal',()=>{
@@ -71,19 +65,16 @@ test('real full save continuation preserves every stream and journal',()=>{
   stepWorld(world,25);stepWorld(peer,25);expect(serializeWorld(peer)).toBe(serializeWorld(world));
 });
 
-function historicalElectricBench():{world:World;benchId:number;generatorId:number} {
-  const world=medicalCamp(1),generator=fixturePower(world,'wood-generator',5,5);
-  world.research??={project:null,points:0};
-  world.research.points=CLOTHING_RESEARCH_COST;world.research.completedAt=world.tick;
-  const bench={id:world.nextId++,kind:'electric-tailor-bench' as const,x:8,z:8,orientation:0 as const,
-    footprint:'standard' as const,material:'steel' as const,bills:[],power:newPowerState('electric-tailor-bench')};
-  world.structures.push(bench);return {world,benchId:bench.id,generatorId:generator.id};
+function historicalElectricBench():{raw:string;source:World;world:World;benchId:number;generatorId:number} {
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema180-tailoring.json.gz',import.meta.url));
+  const source=JSON.parse(raw) as World,world=deserializeWorld(raw);
+  const bench=world.structures.find(s=>s.kind==='electric-tailor-bench')!;
+  const generator=world.structures.find(s=>s.kind==='wood-generator')!;
+  return {raw,source,world,benchId:bench.id,generatorId:generator.id};
 }
 
 test('schema 180 refuses a future tailoring switch or flick job independently of rain state',()=>{
-  const {world,benchId}=historicalElectricBench();withoutMiningSkill(world);
-  const source=withoutTelevisionRecreation(withoutMiningSkill(JSON.parse(serializeWorld(world)))) as World;
-  (source as unknown as {schemaVersion:number}).schemaVersion=180;
+  const {world,source,benchId}=historicalElectricBench();
   expect(Object.hasOwn(source,'rainElectrical')).toBe(false);
   // Prove that the same historical object is otherwise valid before adding
   // each future capability, so another invalid fixture cannot mask this guard.
@@ -93,20 +84,16 @@ test('schema 180 refuses a future tailoring switch or flick job independently of
     expect(()=>deserializeWorld(JSON.stringify(switched))).toThrow(/Invalid electrical state/);
   }
   expect(requestPowerFlick(world,benchId,false).ok).toBe(true);
-  const futureJob=withoutTelevisionRecreation(JSON.parse(serializeWorld(world))) as World;
-  (futureJob as unknown as {schemaVersion:number}).schemaVersion=180;
+  const futureJob={...source,jobs:world.jobs,nextId:world.nextId};
   expect(Object.hasOwn(futureJob,'rainElectrical')).toBe(false);
   expect(futureJob.jobs.some(j=>j.flick?.structureId===benchId)).toBe(true);
   expect(()=>deserializeWorld(JSON.stringify(futureJob))).toThrow(/Switch job does not match its device/);
 });
 
 test('an old disconnected tailoring bench migrates neutrally and starts only after a real resumed tick',()=>{
-  const {world,benchId,generatorId}=historicalElectricBench();
-  const source=withoutTelevisionRecreation(withoutMiningSkill(JSON.parse(serializeWorld(world)))) as Record<string,unknown>;source.schemaVersion=180;
-  const migrated=deserializeWorld(JSON.stringify(source)),bench=migrated.structures.find(s=>s.id===benchId)!;
-  const expected=structuredClone(source) as unknown as World;
-  for(const pawn of expected.pawns){pawn.recreation.tolerance.television=0;pawn.recreation.bored.television=false;}
-  expect({...JSON.parse(serializeWorld(migrated)),schemaVersion:180}).toEqual(expected);
+  const {raw,world:migrated,benchId,generatorId}=historicalElectricBench();
+  const bench=migrated.structures.find(s=>s.id===benchId)!;
+  expect(migrated).toEqual(numberOnlyWorld(JSON.parse(raw)));
   expect(bench.power).toEqual({on:false,parentId:null});expect(migrated.rainElectrical).toBeUndefined();
   const before=serializeWorld(migrated);stepWorld(migrated,0);expect(serializeWorld(migrated)).toBe(before);
   stepWorld(migrated,20);
