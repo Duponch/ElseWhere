@@ -1,5 +1,5 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
+import {asNumberOnly,asOldSchema,readHistoricalSave} from './scenarios/old-schema.ts';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492.ts';
 import { SCHEMA_VERSION } from '../src/sim/types';
 import { expect,test } from 'vitest';
 import { createWorld,applyCommand,stepWorld } from '../src/sim/engine';
@@ -11,7 +11,7 @@ import { startingPawn } from '../src/sim/starting-pawns';
 import { TICKS_PER_DAY } from '../src/sim/types';
 
 function offer(seed=42) {
-  const w=createWorld(seed);enableArrivals(w);w.tick=w.arrivals!.nextCheck;advanceArrivals(w);
+  const w=createWorld(seed);enableArrivals(w);setDeclaredSubsystemTick297(w,w.arrivals!.nextCheck);advanceArrivals(w);
   expect(w.arrivals!.pending).toBeDefined();expect(validateWorld(w)).toEqual([]);return w;
 }
 test('arrival letter persists, accepts once at a reachable edge, retains policy and external clothing identity',()=>{
@@ -52,31 +52,33 @@ test('refusal has decreasing six-day memories, expiration is not refusal, no rep
   expect(applyCommand(w,{type:'answer-arrival',offerId:id,accept:false}).ok).toBe(true);
   expect(w.pawns).toHaveLength(count);expect(moodThoughts(w,p).find(t=>t.id==='denied-joining')).toMatchObject({offset:-3,expiresAt:w.tick+36000});
   const before=hashWorld(w);expect(applyCommand(w,{type:'answer-arrival',offerId:id,accept:false}).ok).toBe(false);expect(hashWorld(w)).toBe(before);
-  w.tick++;w.arrivals!.serial++;w.arrivals!.pending={id:id+1,openedAt:w.tick,expiresAt:w.tick+6000,name:'Sacha',profile:0};
+  stepWorld(w);w.arrivals!.serial++;w.arrivals!.pending={id:id+1,openedAt:w.tick,expiresAt:w.tick+6000,name:'Sacha',profile:0};
   expect(applyCommand(w,{type:'answer-arrival',offerId:id+1,accept:false}).ok).toBe(true);
   expect(moodThoughts(w,p).find(t=>t.id==='denied-joining')?.offset).toBe(-5.25);expect(validateWorld(w)).toEqual([]);
   for(let n=0;n<5;n++) {
-    w.tick++;const s=w.arrivals!;s.pending={id:++s.serial,openedAt:w.tick,expiresAt:w.tick+6000,name:'Robin',profile:1};
+    stepWorld(w);const s=w.arrivals!;s.pending={id:++s.serial,openedAt:w.tick,expiresAt:w.tick+6000,name:'Robin',profile:1};
     expect(applyCommand(w,{type:'answer-arrival',offerId:s.serial,accept:false}).ok).toBe(true);
   }
   expect(p.deniedJoining).toHaveLength(5);expect(moodThoughts(w,p).find(t=>t.id==='denied-joining')?.offset).toBeCloseTo(-3*(1-.75**5)/.25);expect(validateWorld(w)).toEqual([]);
-  const timed=offer(93),o=timed.arrivals!.pending!;timed.tick=o.expiresAt;
+  const timed=offer(93),o=timed.arrivals!.pending!;setDeclaredSubsystemTick297(timed,o.expiresAt);
   const atDeadline=hashWorld(timed);expect(applyCommand(timed,{type:'answer-arrival',offerId:o.id,accept:true}).ok).toBe(false);expect(hashWorld(timed)).toBe(atDeadline);
   advanceArrivals(timed);expect(timed.arrivals!.expired).toBe(1);expect(timed.pawns.every(p=>!p.deniedJoining)).toBe(true);expect(validateWorld(timed)).toEqual([]);
-  w.tick=p.deniedJoining!.at(-1)!;p.state='dead';expireMealMemories(w,p);expect(p.deniedJoining).toBeUndefined();
+  setDeclaredSubsystemTick297(w,p.deniedJoining!.at(-1)!);p.state='dead';expireMealMemories(w,p);expect(p.deniedJoining).toBeUndefined();
 });
 test('calendar cannot generate impossible or unlimited arrivals and does no per-tick navigation work',()=>{
   const w=createWorld(42);enableArrivals(w);const first=w.arrivals!.nextCheck;expect(first).toBeGreaterThanOrEqual(9000);expect(first).toBeLessThan(12000);
   for(let i=3;i<12;i++)w.pawns.push(startingPawn(w.nextId++,`P${i}`,16,16,i%3,55));
-  w.tick=first;advanceArrivals(w);expect(w.arrivals!.pending).toBeUndefined();expect(w.arrivals!.serial).toBe(0);
+  setDeclaredSubsystemTick297(w,first);advanceArrivals(w);expect(w.arrivals!.pending).toBeUndefined();expect(w.arrivals!.serial).toBe(0);
   const same=hashWorld(w);advanceArrivals(w);expect(hashWorld(w)).toBe(same);
   expect(w.arrivals!.nextCheck-w.tick).toBeGreaterThanOrEqual(4*TICKS_PER_DAY);
 });
 test('V65 migration is neutral, invalid old/current letters and memories fail before adoption',()=>{
-  const legacy=withoutPredatorFoodPolicies(JSON.parse(serializeWorld(createWorld())));(legacy.schemaVersion=65,withoutResearch(legacy));
-  const migrated=deserializeWorld(JSON.stringify(legacy));expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.arrivals).toBeUndefined();expect(migrated).toEqual(withMigratedResearch({...legacy,schemaVersion:SCHEMA_VERSION}));
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-save-schema65.json.gz',import.meta.url));
+  const migrated=deserializeWorld(legacy);expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.arrivals).toBeUndefined();expect(serializeWorld(migrated)).toBe(asNumberOnly(legacy,65));
   const good=offer();
-  for(const mutate of [(x:any)=>x.schemaVersion=65,(x:any)=>x.arrivals.pending.profile=3,(x:any)=>x.arrivals.accepted++, (x:any)=>x.arrivals.pending.expiresAt=x.tick,(x:any)=>x.arrivals.pending.name='<'.repeat(49),(x:any)=>x.arrivals.rng=0,(x:any)=>x.pawns[0].deniedJoining=[x.tick]]) {
+  const forged=JSON.parse(asOldSchema(legacy,65));forged.arrivals=structuredClone(good.arrivals);
+  expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow(/Invalid version 65 save/);
+  for(const mutate of [(x:any)=>x.arrivals.pending.profile=3,(x:any)=>x.arrivals.accepted++, (x:any)=>x.arrivals.pending.expiresAt=x.tick,(x:any)=>x.arrivals.pending.name='<'.repeat(49),(x:any)=>x.arrivals.rng=0,(x:any)=>x.pawns[0].deniedJoining=[x.tick]]) {
     const bad=JSON.parse(serializeWorld(good));mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
   }
   expect(applyCommand(migrated,{type:'enable-arrivals'}).ok).toBe(true);const before=hashWorld(migrated);expect(applyCommand(migrated,{type:'enable-arrivals'}).ok).toBe(true);expect(hashWorld(migrated)).toBe(before);
