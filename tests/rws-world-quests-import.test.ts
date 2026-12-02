@@ -32,6 +32,16 @@ function addWorldObject(ctx:ImportContext,id:number,tile:number,contents:string,
 const medicine='<li Class="Medicine"><def>MedicineUltratech</def><id>MedicineUltratech99</id><health>60</health><stackCount>1</stackCount></li>';
 
 describe('RWS original world quest/site owners',()=>{
+ it('retains the actual signed Core world cycle source separately from the private selection stream',()=>{
+  const ctx=context(),privateRng=ctx.w.worldSites263!.quest!.rng;
+  at(ctx.save.world!.node,'info')!.children.push(parseXml('<persistentRandomValue>-123456789</persistentRandomValue>'));
+  at(ctx.save.game,'tickManager')!.children.push(parseXml('<lastSettleTicks>1234</lastSettleTicks>'));
+  importRwsWorldQuests(ctx);
+  expect(ctx.w.worldSites263!.quest).toMatchObject({coreCycle446:{worldRandom:-123456789,settledAtCore:1234},rng:privateRng});
+  expect(ctx.w.worldSites263!.quest!.natural446).toBeUndefined();
+  expect(validateWorldSites263(ctx.w.worldSites263,ctx.w,new Set(),ctx.w.tick*10)).toEqual([]);
+  expect(validateWorldSites263(ctx.w.worldSites263,{...ctx.w,schemaVersion:445},new Set(),ctx.w.tick*10)).not.toEqual([]);
+ });
  it('retains the BanditCamp outpost, source deadline and both loose and packed fees as escrow',()=>{
   const ctx=context();addQuest(ctx,28,475,'OpportunitySite_BanditCamp');
   const q=at(ctx.save.game,'questManager/quests')!.children.at(-1)!;

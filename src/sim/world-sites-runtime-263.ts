@@ -17,7 +17,7 @@ import {offerEscapeShip419} from './escape-ship-site-419.ts';
 import type {World} from './types.ts';
 import type {CampaignState} from './world-map-state.ts';
 import {VerseRand} from './verse-rand.ts';
-import {chooseNaturalQuest446,naturalQuestOpportunity446,type NaturalQuest446} from './natural-quests-446.ts';
+import {chooseNaturalQuest446,naturalQuestOpportunity446,canAdoptNaturalQuest446,type NaturalQuest446} from './natural-quests-446.ts';
 import {canRunPursuedJoiner446,offerPursuedJoiner446} from './quests.ts';
 import {joinerEnemyFactions446} from './joiner-threat-444.ts';
 /** Real SIM only. Absence is preserved by every RAW migration/admission.
@@ -40,7 +40,7 @@ export function advanceWorldSites263(root:CampaignState):void {
  let selected:NaturalQuest446|null;
  // A previously recorded opportunity is resolved on its original calendar.
  // The prospective Core comp takes ownership only at the next cycle boundary.
- if(root.schemaVersion>=446&&(calendar.natural446||calendar.adoptedAtCore<=1000&&core<=1000||core%600000===0)){
+ if(root.schemaVersion>=446&&canAdoptNaturalQuest446(calendar,core)){
   if(!naturalQuestOpportunity446(calendar,core))return;
   if(!home||!people.length)return;
   const random=VerseRand.fromState(calendar.natural446!);

@@ -30,6 +30,7 @@ import {WORLD_FACTION_DEFINITIONS_256,type WorldFactionRelationKind256} from '..
 import type {ItemStash263,ItemStashThreat263,WorldSite263} from '../../sim/world-sites-state-263.ts';
 import {validateWorldSites263} from '../../sim/world-sites-save-263.ts';
 import {newQuestCalendar263} from '../../sim/world-quest-calendar-263.ts';
+import {readCoreQuestCycle446} from './import-quest-cycle-446.ts';
 import type {PeaceTalksSite293} from '../../sim/peace-talks-state-293.ts';
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
 import {newApparelState} from '../../sim/apparel-rules.ts';
@@ -286,6 +287,10 @@ function importQuestCalendar(ctx:ImportContext,quests:readonly XmlNode[]):void {
  if(!registry.quest)return;
  const core=w.tick*10,original=registry.quest;
  const state=newQuestCalendar263(core,w.seed,w.pawns.filter(p=>(p.faction??'colony')==='colony'&&!p.prisoner&&p.state!=='dead').map(p=>p.id));state.rng=original.rng;
+ if(w.schemaVersion>=446){
+  const source=readCoreQuestCycle446(ctx.save,core);
+  if(source){state.coreCycle446=source;notes.def('history','Graine des cycles mondiaux de quêtes Core','exact',String(source.worldRandom),'Valeur persistante signée du monde, même cible World et composant Core-only 20 ; les tirages de sélection restent privés.');}
+ }
  const kind=(q:XmlNode):string|undefined=>{const root=text(q,'root');return root==='OpportunitySite_ItemStash'?'item-stash':root==='TradeRequest'?'trade-request':root==='OpportunitySite_PeaceTalks'?'peace-talks':undefined;};
  const supported=quests.filter(q=>kind(q)!==undefined).sort((a,b)=>(num(a,'appearanceTick')??0)-(num(b,'appearanceTick')??0)||questId(a)-questId(b));
  state.siteOffers=supported.length;state.opportunities=supported.length;state.recent=supported.slice(-5).reverse().map(q=>kind(q)!);

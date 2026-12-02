@@ -1,3 +1,4 @@
+import {validCoreQuestCycle446,firstNaturalQuestCycle446} from './natural-quests-446.ts';
 import {validatePackedFurnitureRecords} from './furniture-transfer-save.ts';
 import {isScanOre412} from './long-range-scanner-412.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
@@ -22,9 +23,13 @@ const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const keys=(r:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>required.every(k=>Object.hasOwn(r,k))&&Object.keys(r).every(k=>required.includes(k)||optional.includes(k));
 function calendar(value:unknown,core:number,nextId:number,version:number):value is WorldQuestCalendar263 {
- if(!record(value)||!keys(value,['revision','adoptedAtCore','nextCheckCore','cycle','pendingCore','previousHitInterval','rng','opportunities','siteOffers','recent','populationAdaptationDays','populationAtCore','knownColonistIds'],version>=446?['natural446']:[]))return false;
+ if(!record(value)||!keys(value,['revision','adoptedAtCore','nextCheckCore','cycle','pendingCore','previousHitInterval','rng','opportunities','siteOffers','recent','populationAdaptationDays','populationAtCore','knownColonistIds'],version>=446?['natural446','coreCycle446']:[]))return false;
  const s=value;
- if(Object.hasOwn(s,'natural446')&&(!record(s.natural446)||!keys(s.natural446,['adoptedAtCore','seed','iterations','firstCycle'])||!int(s.natural446.adoptedAtCore,Number(s.adoptedAtCore),core)||s.natural446.adoptedAtCore%10!==0||!int(s.natural446.seed,0,0xffffffff)||!int(s.natural446.iterations,0,0xffffffff)||!int(s.natural446.firstCycle,Math.floor(Number(s.natural446.adoptedAtCore)/600000),Math.floor(Number(s.natural446.adoptedAtCore)/600000))||s.pendingCore!==null))return false;
+ if(Object.hasOwn(s,'coreCycle446')){
+  if(!validCoreQuestCycle446(s.coreCycle446,core))return false;
+  if(record(s.natural446)&&Number(s.natural446.adoptedAtCore)<s.coreCycle446.settledAtCore)return false;
+ }
+ if(Object.hasOwn(s,'natural446')&&(!record(s.natural446)||!keys(s.natural446,['adoptedAtCore','seed','iterations','firstCycle'])||!int(s.natural446.adoptedAtCore,Number(s.adoptedAtCore),core)||s.natural446.adoptedAtCore%10!==0||!int(s.natural446.seed,0,0xffffffff)||!int(s.natural446.iterations,0,0xffffffff)||!int(s.natural446.firstCycle,firstNaturalQuestCycle446(Number(s.natural446.adoptedAtCore),s.coreCycle446 as import('./natural-quests-446.ts').CoreQuestCycle446|undefined),firstNaturalQuestCycle446(Number(s.natural446.adoptedAtCore),s.coreCycle446 as import('./natural-quests-446.ts').CoreQuestCycle446|undefined))||s.pendingCore!==null))return false;
  return s.revision===1&&int(s.adoptedAtCore,0,core)&&s.adoptedAtCore%10===0&&int(s.nextCheckCore,core+1)&&s.nextCheckCore%1000===0&&s.nextCheckCore<=Math.floor(core/1000)*1000+1000&&int(s.cycle,0,Math.floor(core/600000))
   &&(s.pendingCore===null||int(s.pendingCore,core+1,(Number(s.cycle)+1)*600000-1)&&s.pendingCore%1000===0)
   &&int(s.previousHitInterval,-1000000,Math.floor(core/1000))&&int(s.rng,1,0xffffffff)&&int(s.opportunities)&&int(s.siteOffers,0,s.opportunities)

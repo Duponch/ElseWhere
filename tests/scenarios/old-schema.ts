@@ -75,8 +75,8 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
-  // Schema 446 retains real sleep groups, bed-viewing tasks and new quest
-  // tickets for historical rejection. None has a retroactive default.
+  // Schema 446 retains real sleep groups, bed-viewing tasks, quest tickets
+  // and Core cycle seeds for historical rejection. None has a retroactive default.
   // Keep the new pursuit plan and concrete pending reward owners for rejection.
   // MineVein has no default. Keep actual vein designations for historical rejection.
   if(version<436&&o.richExplorerGrant436===true){delete o.richExplorerGrant436;delete o.gunTurrets;}
