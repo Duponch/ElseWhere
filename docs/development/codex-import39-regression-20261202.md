@@ -8,6 +8,11 @@ Les 19 cas ont repassé leurs contrôles ciblés. Ils relèvent des fixtures et 
 
 Le septième groupe relève 14 échecs de cas et un délai de préparation dépassé qui empêche cinq cas de s’exécuter. Le huitième relève 12 échecs et le neuvième en relève huit. Les neuf groupes représentent 252 fichiers et 1 976 cas. Les 53 cas initialement en échec sont tous vérifiés en reprise ciblée. Le trait Douillet, relevé pendant le rejeu hors groupes, passe aussi. Le deuil et Les Aulnes passent leurs 19 contrôles, dont les cinq bloqués à la préparation.
 
+Le dixième groupe porte le relevé à 280 fichiers et 2 164 cas. Ses deux échecs du client de présentation passent en reprise ciblée. Le client de test passe par la construction normale et reçoit sa vraie réponse de vitesse sur son port de test. L’ordre du marqueur de trame, du traitement des admissions et de la présentation reste vérifié. Le filtre de report couvre les schémas physiques actuels.
+
+- `calm-full-next-frame297` · the actual Client getter includes a fresh ordinary request before its15s warning and clears after the real finishReply
+- `calm-full-next-frame297` · Main actual frame marker precedes FIFO drain and public setWorld keeps its old default
+
 ## Fixtures et catalogues historiques de vêtements
 
 Les 37 articles de la référence retrouvent leurs cinq familles et sept matières, plus les deux tuques. La couverture du catalogue actuel dérive de la définition des vêtements et garde le calcul de valeur historique à 5 673,78. Les témoins anciens projettent les seuls défauts de préparation modernes, en conservant les vraies possessions, les réglages de réserve et l’ancien reçu. La comparaison par numéro couvre toujours les cartes, le mobilier minifié et la caravane.

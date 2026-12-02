@@ -18,21 +18,27 @@ test('Core-future entries never become due through a frame gate alone',()=>{cons
 test('unsafe and negative markers fail before changing Queue contents',()=>{const q=new PresentationQueue(),a=world(20,'a');for(const frame of[-1,.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1]){expect(()=>q.push(a,20,frame)).toThrow();expect(()=>q.take(20,undefined,frame)).toThrow();expect(q.size).toBe(0);}});
 
 test('the actual Client getter includes a fresh ordinary request before its15s warning and clears after the real finishReply',async()=>{
- const pending=new Map(),posts:unknown[]=[],events:unknown[]=[];
- const client=Object.assign(Object.create(SimulationClient.prototype),{pending,nextId:1,stopped:false,fault:undefined,worker:{postMessage(value:unknown){posts.push(value);}},onRequestStatus:(value:unknown)=>events.push(value),onError(){}}) as any;
+ const posts:unknown[]=[],events:unknown[]=[];
+ const worker={onmessage:undefined as ((event:MessageEvent)=>void)|undefined,postMessage(value:unknown){posts.push(value);},terminate(){}};
+ class FixtureClient extends SimulationClient {protected override createWorker():Worker{return worker as unknown as Worker;}}
+ const client=new FixtureClient();client.onRequestStatus=value=>events.push(value);
  const getter=Object.getOwnPropertyDescriptor(SimulationClient.prototype,'hasPendingPresentationRequests')!;
  expect(getter.set).toBeUndefined();expect(client.hasPendingPresentationRequests).toBe(false);
- const promise=client.request({type:'speed',speed:1});const row=pending.get(1)!;
- try{expect(posts).toHaveLength(1);expect(row.waiting).toBeUndefined();expect(client.hasPendingPresentationRequests).toBe(true);expect(events).toHaveLength(0);
- row.reply={type:'reply',id:1,ok:true};client.finishReply(1,row);await promise;expect(pending.size).toBe(0);expect(client.hasPendingPresentationRequests).toBe(false);expect(events).toEqual([{id:1,type:'speed',state:'settled'}]);
- }finally{clearTimeout(row.timer);pending.clear();}
+ const promise=client.setSpeed(1);
+ try{
+  expect(posts).toEqual([expect.objectContaining({id:1,type:'speed',speed:1})]);
+  expect(client.hasPendingPresentationRequests).toBe(true);expect(events).toHaveLength(0);
+  worker.onmessage!({data:{type:'reply',id:1,ok:true}} as MessageEvent);
+  await promise;expect(client.hasPendingPresentationRequests).toBe(false);expect(events).toEqual([{id:1,type:'speed',state:'settled'}]);
+ }finally{const settlement=promise.catch(()=>{});client.stop();await settlement;}
 });
 
 test('Main actual frame marker precedes FIFO drain and public setWorld keeps its old default',()=>{
  const main=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8'),scene=readFileSync(new URL('../src/render/SceneRenderCore.ts',import.meta.url),'utf8');
- expect(main).toContain('this.beginPresentationFrame297();drainMainAdmissionsBeforeFrame();try{super.frame(now);}');
+ const frame=main.match(/protected override frame\(now:number\):void \{[^\n]+/)?.[0];
+ expect(frame).toMatch(/this\.beginPresentationFrame297\(\);drainMainAdmissionsBeforeFrame\(\);.*super\.frame\(/);
  expect(main).toContain('get hasPendingPresentationRequests(){return native.hasPendingPresentationRequests;}');
- expect(main).toContain('const deferCalmFull297=Number(world.schemaVersion)===297&&!replaced&&!speedChanged&&speed>0&&!client.hasPendingPresentationRequests;');
+ expect(main).toContain('const deferCalmFull297=isCorePhysicalSchema297(Number(world.schemaVersion))&&!replaced&&!speedChanged&&speed>0&&!client.hasPendingPresentationRequests;');
  expect(main).toContain('renderer?.setWorld(world,replaced,speed,motion,true,coreInput297,deferCalmFull297);');
  expect(scene).toContain('coreInput297?:object, deferCalmFull297 = false): void');
  expect(scene).toContain('if(!calm)this.releaseCalmFullFrame297();');
