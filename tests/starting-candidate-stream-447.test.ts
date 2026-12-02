@@ -82,6 +82,13 @@ test('materialization rejects distinct but overlapping birth intervals before al
  expect(()=>constructDeliveredStartingOriginalRoster256(request,{version:SCHEMA_VERSION,nextId:1007,factions,knownPeople:new Map(),knownThingIds:new Set(),context:{seed:123,width:250,height:250},absoluteCore:3600000})).toThrow(/overlap/);
  expect(factions).toEqual(before);
 });
+test('a historical roster validates its own interval lengths before later style draws',()=>{
+ const seed=343017,version=447,descriptors=createStartingCandidateRoster(seed,{},version);
+ const request=startingOriginalRequestFromRoster256(seed,descriptors);
+ const factions:WorldFactionRegistry256={revision:1,contentModel:'original-faction-content-v1',generatedAt:0,playerFactionId:11,nextFactionId:12,nextSettlementId:1,factions:[{id:11,def:'PlayerColony',hidden:false,name:'Prepared actual player',randomKey:1,colorFromSpectrum:0,leaderOwnerId:null}],relations:[],settlements:[],leaders:[]};
+ const originals=constructDeliveredStartingOriginalRoster256(request,{version,nextId:1007,factions,knownPeople:new Map(),knownThingIds:new Set(),context:{seed:123,width:250,height:250},absoluteCore:3600000});
+ expect(originals.all.map(entry=>entry.pawn.appearance)).toEqual(descriptors.map(entry=>previewStartingCandidate(seed,entry,version).appearance));
+});
 test('the shuffled biography sampler interleaves twenty integer proposals and nineteen reservoir draws',()=>{
  const calls:string[]=[];
  const random:StartingBirthRandom447={integer:(min,max)=>{calls.push(`integer:${min}:${max}`);return min;},value:()=>{calls.push('value');return 0;},float:(min,max)=>{calls.push(`float:${min}:${max}`);return min;}};
