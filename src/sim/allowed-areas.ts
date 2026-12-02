@@ -78,11 +78,16 @@ export function applyAllowedAreaCommand(world:World,input:unknown,hooks:AllowedA
   const deletePlan=hooks.prepareDelete?.(world,area.id);if(deletePlan===false)return refusal('Les détenteurs ne peuvent pas libérer cette zone.','occupied');
   const owners=captureHumanOwners(world).pawnOwners,affected=owners.filter(s=>s.pawn!.allowedAreaId===area.id).map(s=>s.pawn!);
   const nextAreas=areas.filter(a=>a!==area);
+  // The admitted deletion must release the local return while that owner is
+  // still present. Forgetting the Map reference also removes its alias and
+  // return metadata; afterwards clearReturn could no longer retire the future
+  // path/state. The already committed physical edge stays untouched.
+  for(const p of affected)clearReturn(p);
   // Deletion removes only this real map/area reference, including off-map owners.
   if(world.schemaVersion>=256)forgetMapArea(world,area.id);
   // Deletion makes every affected owner unlimited; no work becomes forbidden.
   if(nextAreas.length)world.allowedAreas=nextAreas;else delete world.allowedAreas;
-  for(const p of affected){delete p.allowedAreaId;clearReturn(p);}
+  for(const p of affected)delete p.allowedAreaId;
   hooks.reconcile?.(world,affected,undefined);hooks.commitDelete?.(world,deletePlan);return {ok:true,affected:affected.length};
 }
 const withoutReturn=(p:Pawn):Pawn=>{const next={...p};delete next.allowedAreaReturn;return next;};

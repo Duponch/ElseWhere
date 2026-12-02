@@ -22,7 +22,14 @@ test('unassigned and empty-area actors keep the exact ordinary continuation and 
   expect(applyCommand(w,{type:'assign-allowed-area',pawnId:w.pawns[0]!.id,areaId:id}).ok).toBe(true);
   // Assignment wakes the planner by design; compare from the same wake state.
   copy.pawns[0]!.planCooldown=w.pawns[0]!.planCooldown;copy.pawns[0]!.needCooldown=w.pawns[0]!.needCooldown;
-  tick(w,40);tick(copy,40);delete w.pawns[0]!.allowedAreaId;expect(w).toEqual(copy);
+  tick(w,40);tick(copy,40);
+  expect(w.pawns[0]!.allowedAreaId).toBe(id);
+  expect(w.pawns[0]!.mapAreas).toEqual({revision:1,assignments:[{mapId:0,areaId:id}]});
+  // The actual setting is retained even though this empty area's effective
+  // policy is unlimited. Every simulation field, including RNG and motion,
+  // must still match the unassigned control after removing only that setting.
+  const {allowedAreaId:_alias,mapAreas:_dictionary,...assigned}=w.pawns[0]!;
+  expect({...w,pawns:[assigned]}).toEqual(copy);
 });
 test('an idle colon returns physically, saves during the edge, and deleting the area keeps that edge',()=>{
   const w=camp(),p=w.pawns[0]!,id=area(w,{x:16,z:16});

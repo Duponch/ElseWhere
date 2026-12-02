@@ -6,6 +6,7 @@ import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import { deserializeWorld,serializeWorld } from '../src/sim/serialization.ts';
 import { startTravel } from '../src/sim/movement.ts';
 import { addMaterial } from '../src/sim/materials.ts';
+import {registeredMapPresentation} from '../src/sim/world-map-presentation.ts';
 import type { AllowedAreaCommand,World } from '../src/sim/types.ts';
 
 function prepared(){
@@ -13,7 +14,20 @@ function prepared(){
   return {w,p,area:w.allowedAreas![0]!};
 }
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
-function exact(w:World){expect(validAllowedAreaTransport(w,223)).toBe(true);expect(deserializeWorld(serializeWorld(w))).toEqual(w);const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);}
+function exact(w:World){
+  // These are current campaigns. The223 domain rejects the map-specific
+  // assignment dictionary introduced in256, including its retained empty form.
+  expect(validAllowedAreaTransport(w,w.schemaVersion),'current area transport').toBe(true);
+  expect(deserializeWorld(serializeWorld(w)),'exact current save round-trip').toEqual(w);
+  const result=checkpoint(w);expect(result.status,'same-tick checkpoint adoption').toBe('applied');
+  if(result.status==='applied'){
+    // Transport publishes the selected map and campaign metadata; the full
+    // campaign owner itself is conserved by the save assertion above.
+    expect(result.world,'same-tick checkpoint contents').toEqual(registeredMapPresentation(w));
+    expect(result.world.tick).toBe(w.tick);expect(result.world.phaseCore297).toBe(w.phaseCore297);
+    expect(result.world.allowedAreas).toEqual(w.allowedAreas);expect(result.world.pawns).toEqual(w.pawns);
+  }
+}
 
 test('create normalizes labels, chooses deterministic color and caps ten without consuming RNG',()=>{
   const w=medicalCamp(),rng=w.rng,id=w.nextId;
@@ -55,6 +69,21 @@ test('assignment interruption clears future return steps while preserving the sa
   expect(applyAllowedAreaCommand(w,{type:'assign-allowed-area',pawnId:p.id,areaId:null})?.ok).toBe(true);
   expect(p.allowedAreaReturn).toBeUndefined();expect(p.path).toEqual([]);expect(p.motion).toEqual(edge);expect({x:p.x,z:p.z}).toEqual(position);expect(w.rng).toBe(rng);exact(w);
 });
+
+test('deleting a live return preflights before retiring its future path and preserves the committed edge',()=>{
+  const {w,p,area}=prepared(),target={x:p.x+2,z:p.z},step={x:p.x+1,z:p.z};area.cells=[target.z*w.width+target.x];
+  expect(applyAllowedAreaCommand(w,{type:'assign-allowed-area',pawnId:p.id,areaId:area.id})?.ok).toBe(true);
+  p.allowedAreaReturn={target};p.state='moving';p.path=[target];
+  expect(startTravel(w,p,step)).toBe(true);
+  expect(validAllowedAreaTransport(w,w.schemaVersion)).toBe(true);
+  const edge=structuredClone(p.motion),before=structuredClone(w),rng=w.rng;
+  expect(applyAllowedAreaCommand(w,{type:'allowed-area-delete',areaId:area.id},{prepareDelete(){expect(w).toEqual(before);return false;}})?.ok).toBe(false);
+  expect(w).toEqual(before);
+  expect(applyAllowedAreaCommand(w,{type:'allowed-area-delete',areaId:area.id})?.ok).toBe(true);
+  expect(p.allowedAreaId).toBeUndefined();expect(p.allowedAreaReturn).toBeUndefined();expect(p.path).toEqual([]);
+  expect(p.state).toBe('idle');expect(p.motion).toEqual(edge);expect(p.moveCooldown).toBe(before.pawns[0]!.moveCooldown);
+  expect({x:p.x,z:p.z}).toEqual({x:before.pawns[0]!.x,z:before.pawns[0]!.z});expect(w.rng).toBe(rng);exact(w);
+});
 test('malformed commands with real actor and zone IDs refuse atomically before callbacks',()=>{
   const {w,p,area}=prepared();const commands:unknown[]=[
     {type:'allowed-area-create',label:''},{type:'allowed-area-create',label:7},{type:'allowed-area-create',extra:true},
@@ -75,5 +104,9 @@ test('choosing an empty area is unlimited, retained during draft, and deletion r
   expect(applyAllowedAreaCommand(w,{type:'assign-allowed-area',pawnId:p.id,areaId:area.id})?.ok).toBe(true);
   const before=structuredClone(w);expect(p.allowedAreaId).toBe(area.id);
   expect(applyAllowedAreaCommand(w,{type:'allowed-area-delete',areaId:area.id})?.ok).toBe(true);
-  delete before.allowedAreas;delete before.pawns[0]!.allowedAreaId;expect(w).toEqual(before);exact(w);
+  delete before.allowedAreas;delete before.pawns[0]!.allowedAreaId;
+  // Removal forgets this Map/area pair. It retains the person's dictionary,
+  // including an empty one, so another map's assignments could survive.
+  before.pawns[0]!.mapAreas={revision:1,assignments:[]};
+  expect(p.mapAreas).toEqual({revision:1,assignments:[]});expect(w).toEqual(before);exact(w);
 });
