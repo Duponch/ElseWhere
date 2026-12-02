@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {writeTestFileSync} from './test-output.ts';
 import {animalHaulingCamp459} from './scenarios/animal-hauling-v459.ts';
+import {stripFutureContent} from './scenarios/old-schema.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {registryCamp,preparedMap,command} from './helpers/world-maps-v255.ts';
 import {constructFreshInitialWildAnimal256} from '../src/sim/initial-animal-constructor-256.ts';
@@ -133,8 +134,11 @@ test('WorldPawn clinical admission differentiates the false insect cold from the
 test('a real thermal death keeps the same medical record and same-ID body through full serialization',()=>{
  const {world:w,animal:a}=animalHaulingCamp459(),h=conditions(w,a);h.heatstroke=HEAT_UNIT;reconcileMedicalDeath(h);reconcileAnimalHealth(w,a);
  expect(a.state).toBe('dead');exact(w);advanceCorpses(w);const body=w.piles.find(p=>p.id===a.id)!;
- expect(body.corpse!.health).toBe(h);expect(validCorpseShape(body as unknown as Record<string,unknown>,287)).toBe(true);
- for(const version of [286,SCHEMA_VERSION+1])expect(validCorpseShape(body as unknown as Record<string,unknown>,version)).toBe(false);
+ const current=body as unknown as Record<string,unknown>,historical=structuredClone(current);
+ stripFutureContent(historical,287);
+ expect(body.corpse!.health).toBe(h);expect(validCorpseShape(current,SCHEMA_VERSION)).toBe(true);
+ expect(validCorpseShape(historical,287)).toBe(true);expect(validCorpseShape(historical,286)).toBe(false);
+ expect(validCorpseShape(current,287)).toBe(false);expect(validCorpseShape(current,SCHEMA_VERSION+1)).toBe(false);
  exact(w);
 });
 

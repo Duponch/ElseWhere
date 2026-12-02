@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest';
 import {animalHaulingCamp459} from './scenarios/animal-hauling-v459.ts';
+import {stripFutureContent} from './scenarios/old-schema.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {initialWorldRegistry,registeredMapId} from '../src/sim/world-map-context.ts';
 import {createAnimalMedicalRecord256} from '../src/sim/animal-clinical-age-v256.ts';
@@ -139,8 +140,11 @@ test('the existing caravan guard rejects local refuge while preserving current28
 test('terminal real blood loss removes refuge before the same dossier becomes the actual same-ID body',()=>{
  const {world:w,animal:a}=camp(),record=a.health!;record.bloodLoss=BLOOD_UNIT;reconcileMedicalDeath(record);reconcileAnimalHealth(w,a);
  expect(a.animalThermalRefuge288).toBeUndefined();expect(a.state).toBe('dead');advanceCorpses(w);const body=w.piles.find(p=>p.id===a.id)!;
- expect(body.corpse?.health).toBe(record);expect(validCorpseShape(body as unknown as Record<string,unknown>,288)).toBe(true);
- const invalid=structuredClone(body) as unknown as {corpse:Record<string,unknown>};invalid.corpse.animalThermalRefuge288={mapId:0,target:{x:a.x,z:a.z},phase:'wait',startedAtCore:w.tick*10};
+ const current=body as unknown as Record<string,unknown>,old=structuredClone(current) as {corpse:Record<string,unknown>};
+ stripFutureContent(old,288);
+ expect(body.corpse?.health).toBe(record);expect(validCorpseShape(current,SCHEMA_VERSION)).toBe(true);
+ expect(validCorpseShape(current,288)).toBe(false);expect(validCorpseShape(old,288)).toBe(true);
+ const invalid=structuredClone(old);invalid.corpse.animalThermalRefuge288={mapId:0,target:{x:a.x,z:a.z},phase:'wait',startedAtCore:w.tick*10};
  expect(validCorpseShape(invalid as unknown as Record<string,unknown>,288)).toBe(false);
 });
 
