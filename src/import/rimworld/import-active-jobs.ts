@@ -2,6 +2,7 @@
  * expressed by the simulation. Core does not save the complete path; the
  * local motor will find its next route from the already imported cell. */
 import type {ImportContext} from './convert.ts';
+import type {GapOrigin} from './gap-origin.ts';
 import type {Cell,Job,Pawn,HaulDestination} from '../../sim/types.ts';
 import type {CookingIngredient,CookingTask} from '../../sim/cooking-types.ts';
 import type {ProductionIngredient} from '../../sim/production-recipes.ts';
@@ -12,6 +13,7 @@ import {storageCells,storageCellAccepts} from '../../sim/shelf-storage.ts';
 import {groundCapacity,storageCapacity} from '../../sim/ground-placement.ts';
 import {reservedSource} from '../../sim/materials.ts';
 import {fuelCapacity,fuelItem} from '../../sim/fuel.ts';
+import {hopperAccepts,hopperCapacity} from '../../sim/nutrient-paste.ts';
 import {cookingSpot,ingredientPlaceFree,ingredientWithinReach,componentWorkpiecePlaceFree} from '../../sim/cooking-bills.ts';
 import {existingProductionAllowed,productionWorkerQualified} from '../../sim/machining.ts';
 import {billWork,PRODUCTION_RECIPES,productionWorkTotal} from '../../sim/production-recipes.ts';
@@ -52,8 +54,8 @@ const ownerId=(ctx:ImportContext,ref:string|undefined)=>ref?ctx.thingIds.get(ref
 const pileAt=(ctx:ImportContext,ref:string|undefined)=>ctx.w.piles.find(p=>p.id===ownerId(ctx,ref));
 const stationAt=(ctx:ImportContext,ref:string|undefined)=>ctx.w.structures.find(s=>s.id===ownerId(ctx,ref));
 type JobContext={ctx:ImportContext;p:Pawn;node:XmlNode;job:XmlNode;driver:XmlNode|undefined;def:string;forced:boolean;toil:number|undefined};
-type Outcome={ok:true;detail?:string}|{ok:false;reason:string};
-const reject=(reason:string):Outcome=>({ok:false,reason});
+type Outcome={ok:true;detail?:string}|{ok:false;reason:string;origin?:GapOrigin};
+const reject=(reason:string,origin?:GapOrigin):Outcome=>({ok:false,reason,...origin?{origin}:{}});
 const accept=(detail?:string):Outcome=>({ok:true,...detail?{detail}:{}});
 const moving=(p:Pawn)=>{p.path=[];p.moveCooldown=0;p.state='moving';};
 const working=(p:Pawn)=>{p.path=[];p.moveCooldown=0;p.state='working';};
@@ -103,8 +105,14 @@ function haul(j:JobContext):Outcome {
   if(text(job,'haulMode')==='ToCellNonStorage'){
    destination={type:'aside',...target};capacity=asideCapacity(w,target,pile,p.id);
   }else{
+   // Core's CookFillHopper also issues HaulToCell/ToCellStorage. Hoppers
+   // own their ground stack through the native hopper destination, rather
+   // than appearing in Elsewhere's stockpile/shelf slot list.
+   const hopper=w.structures.find(s=>s.kind==='hopper'&&same(target,s));
    const zone=storageCells(w).find(s=>same(target,s));
-   if(zone&&storageCellAccepts(w,zone,pile)){
+   if(hopper&&hopperAccepts(pile.item)){
+    destination={type:'hopper',structureId:hopper.id};capacity=hopperCapacity(w,hopper.id,pile.item,p.id);
+   }else if(zone&&storageCellAccepts(w,zone,pile)){
     destination={type:'stockpile',stockpileId:zone.id};capacity=storageCapacity(w,zone,pile,p.id);
    }
   }
@@ -234,7 +242,10 @@ function production(j:JobContext):Outcome {
  const {ctx,p,job,toil}=j,w=ctx.w,s=stationAt(ctx,text(job,'targetA')),billId=ctx.thingIds.get(text(job,'bill')??''),bill=s?.bills?.find(b=>b.id===billId);
  if(!s||!bill)return reject('Établi/facture exacts absents.');
  const recipe=bill.recipe;
- if(bill.suspended||!existingProductionAllowed(w,recipe)||!productionWorkerQualified(p,recipe)||!j.forced&&!workPriority(p,billWork(bill,s)))return reject('Facture suspendue, inaccessible, ou qualification/priorité incompatible.');
+ if(bill.suspended)return reject('Facture source suspendue ou suspendue explicitement lors de la conversion de ses restrictions.','model');
+ if(!existingProductionAllowed(w,recipe))return reject('Recette existante encore verrouillée par ses prérequis locaux ; aucune recherche ni dérogation ajoutée.','model');
+ if(!productionWorkerQualified(p,recipe))return reject('Compétence effective de l’acteur inférieure au prérequis de la recette.','model');
+ if(!j.forced&&!workPriority(p,billWork(bill,s)))return reject('Priorité du travail de cette facture désactivée pour son acteur.','model');
  if(toil!==4&&toil!==7&&toil!==14)return reject('Stade de facture autre que collecte ou travail.');
  const targetB=pileAt(ctx,text(job,'targetB')),resumingWork=toil===14;
  const workpiece=targetB&&(targetB.unfinished??targetB.artWork??targetB.smithingWork??targetB.gunWork??targetB.flakWork??targetB.prostheticWork273??targetB.componentWork);
@@ -318,7 +329,7 @@ export function importActiveJobs(ctx:ImportContext):void {
    default: result=reject('Type ou stade du JobDriver Core non traduit.');
   }
   if(result.ok){notes.countAfter('active-jobs');notes.def('active-jobs',def,'adapted',def,result.detail??'Tâche reprise sur ses cibles réelles; chemin Core recalculé.');}
-  else {notes.def('active-jobs',def,'dropped',undefined,result.reason);notes.lost('active-jobs',`${p.name} — ${def}: ${result.reason}`);}
+  else {notes.def('active-jobs',def,'dropped',undefined,result.reason,1,result.origin);notes.lost('active-jobs',`${p.name} — ${def}: ${result.reason}`);}
   const queued=items(t.node,'jobs/jobQueue/jobs');if(queued.length)notes.lost('active-jobs',`${p.name} — ${queued.length} jobs en file Core, non transformés en ordres forcés.`);
  }
 }

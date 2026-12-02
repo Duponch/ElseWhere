@@ -9,6 +9,7 @@ import {ImportNotes} from '../src/import/rimworld/notes.ts';
 import type {ImportContext} from '../src/import/rimworld/convert.ts';
 import {medicalCamp,controlledInjury} from './scenarios/health.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
+import {asOldSchema,asNumberOnly} from './scenarios/old-schema.ts';
 import {applyCommand,stepWorld,refreshStock,validateWorld,serializeWorld,deserializeWorld} from '../src/sim/index';
 import {addMaterial} from '../src/sim/materials.ts';
 import {cookingSpot,newCookingBill,ingredientPlaceFree,ingredientWithinReach} from '../src/sim/cooking-bills.ts';
@@ -29,9 +30,9 @@ it('migrates a 399 colony by changing only the schema number',()=>{
  const w=context().w;
  w.apparelPolicies=w.apparelPolicies?.map(policy=>({...policy,allowedItems:policy.allowedItems.filter(item=>!item.endsWith('-tribal-headdress'))}));
  const save=serializeWorld(w);
- const old=save.replace('"schemaVersion":401','"schemaVersion":399');
+ const old=asOldSchema(save,399);
  expect(old).not.toBe(save);
- expect(serializeWorld(deserializeWorld(old))).toBe(save);
+ expect(serializeWorld(deserializeWorld(old))).toBe(asNumberOnly(save,399));
 });
 function sourceJob(ctx:ImportContext,p:Pawn,job:string,driver:string,pather='',mind=''){
  const id=`Human${p.id}`;ctx.thingIds.set(id,p.id);
@@ -70,6 +71,32 @@ it('keeps actual research station and elapsed work interval without fabricating 
  Object.assign(p,cookingSpot(station));
  sourceJob(ctx,p,'<def>Research</def><targetA>Thing_Bench1</targetA>','<curToilIndex>1</curToilIndex><ticksLeftThisToil>1504</ticksLeftThisToil>');
  importActiveJobs(ctx);expect(p.research).toMatchObject({stationId:station.id,spot:cookingSpot(station),worked:249});expect(p.state).toBe('working');expect(w.research).toEqual(previous);check(ctx);
+});
+
+it('resumes Core hopper filling as a real native haul and delivers its physical milk stack',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,hopper:Structure=fixtureBuilding(w,'hopper',17,16);hopper.material='steel';
+ p.priorities.haul=1;Object.assign(p,{x:12,z:17});
+ const source=pile(ctx,'Milk1',31,{type:'ground',x:13,z:17},'milk');
+ sourceJob(ctx,p,`<def>HaulToCell</def><targetA>Thing_Milk1</targetA><targetB>${raw(ctx,hopper)}</targetB><count>75</count><haulMode>ToCellStorage</haulMode><workGiverDef>CookFillHopper</workGiverDef>`,'<curToilIndex>4</curToilIndex>');
+ refreshStock(w);importActiveJobs(ctx);
+ expect(p.haul).toMatchObject({sourcePileId:source.id,quantity:31,phase:'pickup',destination:{type:'hopper',structureId:hopper.id}});
+ check(ctx);
+ const reloaded=deserializeWorld(serializeWorld(w));
+ for(let i=0;i<200&&reloaded.pawns[0]!.haul;i++)stepWorld(reloaded,1);
+ expect(reloaded.pawns[0]!.haul).toBeNull();
+ expect(reloaded.piles.filter(i=>i.item==='milk'&&i.owner.type==='ground'&&i.owner.x===hopper.x&&i.owner.z===hopper.z).reduce((sum,i)=>sum+i.quantity,0)).toBe(31);
+ expect(reloaded.piles.some(i=>i.item==='milk'&&i.owner.type==='pawn')).toBe(false);
+ expect(validateWorld(reloaded)).toEqual([]);
+});
+
+it('rejects hopper cargo that the native food filter does not admit',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,hopper:Structure=fixtureBuilding(w,'hopper',17,16);hopper.material='steel';
+ p.priorities.haul=1;
+ const source=pile(ctx,'Hay1',31,{type:'ground',x:13,z:17});
+ sourceJob(ctx,p,`<def>HaulToCell</def><targetA>Thing_Hay1</targetA><targetB>${raw(ctx,hopper)}</targetB><count>31</count><haulMode>ToCellStorage</haulMode>`,'<curToilIndex>4</curToilIndex>');
+ refreshStock(w);importActiveJobs(ctx);
+ expect(p.haul).toBeNull();expect(source.owner).toEqual({type:'ground',x:13,z:17});
+ expect(ctx.notes.summary('active-jobs').dropped).toBe(1);check(ctx);
 });
 
 it('resumes an opportunistic second pickup with the real stack already in hand',()=>{
@@ -149,7 +176,7 @@ it('returns to the local station with the paid recipe work intact and moves the 
  expect(p.cooking).toMatchObject({phase:'gather',progress,workTicks:8,ingredients:[{pileId:rice.id,quantity:10,stage:'source'}]});
  expect(rice.owner).toEqual({type:'ground',...cell});check(ctx);
  const save=serializeWorld(w),reloaded=deserializeWorld(save),actor=reloaded.pawns[0]!;
- expect(()=>deserializeWorld(save.replace('"schemaVersion":401','"schemaVersion":399'))).toThrow(/version399/);
+ expect(()=>deserializeWorld(asOldSchema(save,399))).toThrow(/version399/);
  for(let i=0;i<100&&actor.cooking?.phase==='gather';i++)stepWorld(reloaded,1);
  expect(actor.cooking).toMatchObject({phase:'work',workTicks:9});
  expect(actor.cooking!.progress).toBeGreaterThan(progress);

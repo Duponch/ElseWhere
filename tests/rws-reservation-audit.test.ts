@@ -82,4 +82,14 @@ describe('RimWorld reservation receipts are audited, not synthesized',()=>{
   expect(results[0]?.note).toContain('transport natif : 7');expect(results[3]?.note).toContain('Quantité native : 10');
   expect(results[5]?.status).toBe('dropped');
  });
+ it('matches the hopper cell and source to the same admitted native transport only',()=>{
+  const ctx=context(),{w}=ctx,p=w.pawns[0]!,hopper=w.nextId++,pile=w.nextId++,spot=ctx.coordinates.cell({x:4,z:5});
+  w.structures.push({id:hopper,kind:'hopper',...spot,orientation:0,footprint:'standard'});
+  actor(ctx,'Human','Human31','HaulToCell',61,p.id);ctx.thingIds.set('Milk33',pile);ctx.thingIds.set('Hopper34',hopper);
+  p.haul={sourcePileId:pile,quantity:7,phase:'pickup',destination:{type:'hopper',structureId:hopper},carryPileId:null};
+  sourceRows(ctx,[row('Human31',61,'Thing_Milk33'),row('Human31',61,'(4,0,5)'),row('Human31',61,'Thing_Hopper34'),row('Human31',61,'(5,0,5)')]);
+  auditImportedReservations(ctx);
+  expect(ctx.notes.summary('reservations')).toEqual({exact:0,adapted:3,dropped:1,unknown:0});
+  expect([...ctx.notes.tallies.get('reservations')!.values()].map(r=>r.to)).toEqual(['transport','trémie','transport',undefined]);
+ });
 });
