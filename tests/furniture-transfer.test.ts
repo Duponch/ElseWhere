@@ -1,7 +1,6 @@
 import {registeredMapPresentation} from '../src/sim/world-map-presentation';
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
 import { SCHEMA_VERSION } from '../src/sim/types';
-import { withoutPawnSkills } from './scenarios/legacy-skills';
+import { readHistoricalSave } from './scenarios/old-schema';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld,addGroundMaterial } from '../src/sim/index';
 import { releaseWork } from '../src/sim/work-release';
@@ -52,7 +51,12 @@ test('full floors and conflicting uses refuse atomically; migration and corrupt 
  const corrupted=JSON.parse(full);corrupted.packed[0].owner.pawnId=999999;expect(()=>deserializeWorld(JSON.stringify(corrupted))).toThrow();
  const duplicate=JSON.parse(full);duplicate.packed.push(duplicate.packed[0]);expect(()=>deserializeWorld(JSON.stringify(duplicate))).toThrow();
  const bad=JSON.parse(full);bad.jobs[0].furniture.structureId=wall.id;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
- const legacy=JSON.parse(before);((legacy.schemaVersion=24,withoutResearch(legacy)),withoutPawnSkills(legacy));for(const a of legacy.pawns){delete a.priorities.mine;delete a.priorities.craft;delete a.mental;}delete legacy.packed;delete legacy.worldMaps;delete legacy.worldGroups;delete legacy.deterioration;delete legacy.spoiled.pemmican;for(const policy of legacy.foodPolicies)policy.allowed=policy.allowed.filter((item:string)=>item!=='pemmican');const migrated=deserializeWorld(JSON.stringify(legacy));expect(migrated.packed).toEqual([]);expect(migrated.structures).toEqual(JSON.parse(before).structures);expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+ const original=readHistoricalSave(new URL('./fixtures/legacy-furniture-schema24.json.gz',import.meta.url));
+ const legacy=JSON.parse(original),migrated=deserializeWorld(original);
+ expect(legacy.schemaVersion).toBe(24);expect(legacy.structures.map((s:{kind:string})=>s.kind)).toEqual(['table','wall']);
+ expect(migrated.packed).toEqual([]);
+ expect(migrated.structures).toEqual([{...legacy.structures[0],quality:'normal'},legacy.structures[1]]);
+ expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
  legacy.packed=[];expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow();
 });
 
