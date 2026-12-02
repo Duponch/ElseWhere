@@ -33,7 +33,6 @@ import { material } from './primitives';
 import { pawnPresentationPose } from './pawn-presentation';
 import { headingAt,turnToward,TURN_TICKS,type TurnHeading } from './turn-presentation';
 import { TICKS_PER_SECOND,type World } from '../sim/types';
-import { MAX_WILDLIFE } from '../sim/wildlife-state';
 import type { MotionTimeline } from './MotionTimeline';
 import { furnitureSurfaces } from './furniture-motion';
 import { travelHeight } from './furniture-motion';
@@ -365,7 +364,9 @@ class SpeciesRig {
     this.gaitRate=animalGaitRadiansPerUnit(species);
     this.idle=animalIdleProfile(species,isAnimalSpecies256(species)?animalCore256(species).race.body:undefined,isAnimalSpecies256(species)?String(animalCore256(species).race.foodType):undefined);
     const graphics=currentGraphicsStyle();if(!graphics)throw Error('Animal surfaces require their actual scene texture context');this.origamiGraphics=graphics;
-    const model=models.get(species);this.sharedModel=model;const geometry=model.instantiate(isAnimalSpecies256(species)?16:MAX_WILDLIFE);
+    // The species rig already grows with its own roster. Reserving the entire
+    // map's wildlife capacity for legacy species enlarges every pose upload.
+    const model=models.get(species);this.sharedModel=model;const geometry=model.instantiate(16);
     geometry.userData.animationCache=this.animationCache;
     const part=geometry.getAttribute('animalPart');this.sampledBones=[...new Set(Array.from({length:part.count},(_,i)=>part.getX(i)))].sort((a,b)=>a-b);
     geometry.computeBoundingBox();

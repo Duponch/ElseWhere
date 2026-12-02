@@ -126,6 +126,33 @@ test('mechanical playback retains confirmed positions and fractions across the l
  }finally{machines.dispose();}
 });
 
+test('a legacy wildlife rig grows from the species roster and retains its capacity when the roster shrinks',()=>{
+ const seed=fixture();
+ const hares=Array.from({length:17},(_,index)=>({id:seed.nextId++,species:'hare' as const,sex:'female' as const,ageTicks:100000,x:1+index,z:10,food:.2,rest:1,state:'idle' as const,path:[],nextDecision:200}));
+ const world=(count:number):World=>({...seed,wildlife:{profile:'temperate-hares-v1',rng:43,animals:hares.slice(0,count),eatenPlants:0,eatenNutrition:0,eatenItems:0}});
+ const layer=new WildlifeLayer();
+ try{
+  layer.update(world(2),undefined,true);
+  const body=namedMesh(layer.mesh,'Wild hare — GPU rig');
+  const firstGeometry=body.geometry as THREE.InstancedBufferGeometry;
+  expect(firstGeometry.getAttribute('aFrom').count).toBe(16);
+  expect(firstGeometry.instanceCount).toBe(2);
+
+  const expanded=world(17),before=JSON.stringify(expanded);
+  layer.update(expanded,undefined);
+  const grown=body.geometry as THREE.InstancedBufferGeometry;
+  expect(grown).not.toBe(firstGeometry);
+  expect(grown.getAttribute('aFrom').count).toBe(32);
+  expect(grown.instanceCount).toBe(17);
+  for(let slot=0;slot<hares.length;slot++)expect(xyz(grown,'aFrom',slot)).toEqual([hares[slot]!.x,0,10]);
+  expect(JSON.stringify(expanded)).toBe(before);
+
+  layer.update(world(2),undefined);
+  expect(body.geometry).toBe(grown);
+  expect(grown.instanceCount).toBe(2);
+ }finally{layer.dispose();}
+});
+
 test('closed immutable histories schedule only real endpoint/dependency changes and preserve all physical actor stream bytes',()=>{
  const seed=fixture();seed.schemaVersion=SCHEMA_VERSION;seed.tick=108;const human=seed.pawns[0]!,stationary=structuredClone(human);stationary.id=seed.nextId++;Object.assign(stationary,{x:8,z:8,state:'idle',motion:null});seed.pawns.push(stationary);
  const hare={id:seed.nextId++,species:'hare' as const,sex:'female' as const,ageTicks:100000,x:11,z:10,food:.2,rest:1,state:'moving' as const,path:[],nextDecision:200,motion:edge()};

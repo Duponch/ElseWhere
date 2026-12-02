@@ -1,0 +1,120 @@
+# Performance du client et de la simulation — 2 décembre 2026
+
+Référence `8e768cd6`, branche `codex-perf1`. Yes provient de la sauvegarde Steam lue en place avec `scripts/import-rws.ts --ticks 0 --no-planet`. La carte importée est validée et son aller-retour de sauvegarde est exact. Elle contient 13 colons, 150 animaux, 2 184 structures et 2 264 piles. Les Forges est le témoin de stress versionné `public/test-saves/v432/les-forges-crash-test.json`.
+
+Le banc de publication du 25 novembre charge les sauvegardes par le parcours normal du client. Le routeur local Playwright sert les distributions gelées et les ressources du projet. Chrome 158.0.8127.89 utilise le backend WebGPU Three et l’adaptateur AMD RDNA-1, en 1 440 × 1 000, DPR 1, avec les réglages graphiques initiaux, le son et la musique désactivés. Le compositeur est configuré pour mesurer les soumissions au-delà de la fréquence de l’écran. Chaque fenêtre suit 5 s d’échauffement. Les ticks/s correspondent au front physique reçu, phases comprises, en macro-ticks de 10 ticks Core. Les données brutes et les adaptations locales des sondes sont sous `tmp/perf-20261202/`.
+
+## Premier relevé de Yes
+
+Relevé initial de 20 s par vitesse. Le témoin GPU trivial permet environ 4 550 RAF/s dans ce mode, tandis que l’onglet sans soumission est à 58 RAF/s. Les valeurs dans la partie mesurent donc les RAF et les soumissions du client, indépendamment de la fréquence de rafraîchissement physique. Le routage initial a omis le favicon. La route a été ajoutée aux passages suivants.
+
+| Vitesse | Soumissions/s | RAF/s | RAF p95 / p99, ms | Intervalles > 50 ms | Front physique, ticks/s |
+|---|---:|---:|---:|---:|---:|
+| Pause | 342,5 | 342,5 | 4,5 / 5,0 | 2 | 0 |
+| ×1 | 180,7 | 181,4 | 10,9 / 22,7 | 4 | 6,0 |
+| ×3 | 158,1 | 159,8 | 13,5 / 34,4 | 11 | 17,8 |
+| ×6 | 148,1 | 153,4 | 17,6 / 34,6 | 10 | 34,9 |
+
+À ×1, `renderScene` cumule 645 ms/s, soit 76 % du CPU mesuré dans les callbacks RAF. Le drain des admissions coûte 50 ms/s dont 37 ms/s dans le lecteur résident. L’application graphique coûte 31 ms/s et le HUD 16 ms/s. Le drain, l’adoption et l’application partagent des appels imbriqués. Ils sont détaillés séparément pour garder les périmètres lisibles.
+
+## Profil CPU et GPU de Yes
+
+Fenêtres diagnostiques distinctes, de 10 s. Le relevé à ×1 donne 219,6 RAF/s contre 181,4 dans le premier relevé et son p95 dépasse 5 ms dans les deux cas. Cette dispersion interdit de qualifier les 200 FPS stables avec un seul passage.
+
+| Vitesse | CPU callback, ms/RAF | CPU rendu, ms/soumission | GPU somme p50 / p95, ms | Plus longue passe GPU p50, ms | Passes GPU par image p50 | `stepMs` p50 / p95, ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Pause | 2,44 | 2,03 | 1,36 / 2,64 | 1,14 | 5 | — |
+| ×1 | 3,91 | 2,92 | 2,33 / 3,19 | 1,90 | 7 | 5 / 175 |
+| ×3 | 4,12 | 2,89 | 2,80 / 3,22 | 2,31 | 7 | 48,5 / 308,3 |
+| ×6 | 5,89 | 3,64 | 2,82 / 3,23 | 2,32 | 7 | 21,4 / 105,9 |
+
+À ×1, `_renderObjectDirect` pèse 41,5 % des échantillons V8 en temps inclusif, dont 13,1 % dans la mise à jour des bindings. Les écritures `writeBuffer` pèsent 3,85 % en propre, dont 1,89 point sous la mise à jour des attributs de géométrie. La projection native de la scène pèse 2,0 % et les matrices du monde 1,7 % en propre. À ×6 dans la passe diagnostique, l’adoption et l’application grimpent à 99 et 91 ms/s, et le rendu représente encore 61 % du CPU des callbacks.
+
+## Profil des Forges
+
+Fenêtres diagnostiques de 10 s avec profil CPU et échantillonnage des passes GPU. Les temps GPU sont la somme des timestamps de rendu de l’image échantillonnée. Les médianes de la plus longue passe représentent de 83 à 86 % de la médiane de cette somme. Les mesures de cadence de cette passe incluent le coût des sondes.
+
+| Vitesse | Soumissions/s | CPU callback, ms/RAF | GPU somme p50 / p95, ms | Plus longue passe GPU p50, ms | RAF p95 / p99, ms | > 50 ms | Front physique, ticks/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Pause | 286,0 | 2,83 | 1,69 / 3,13 | 1,46 | 5,8 / 6,6 | 2 | 0 |
+| ×1 | 163,7 | 5,05 | 3,09 / 3,89 | 2,56 | 13,4 / 41,7 | 10 | 6,08 |
+| ×3 | 95,1 | 7,52 | 3,29 / 3,95 | 2,77 | 32,6 / 111,3 | 33 | 18,15 |
+| ×6 | 107,7 | 7,22 | 3,30 / 3,87 | 2,78 | 17,0 / 88,6 | 29 | 28,59 |
+
+À ×1, `renderScene` occupe 65 % du temps des callbacks. Dans le profil V8, `_renderObjectDirect` pèse 32,5 % en temps inclusif, dont 10,4 % pour la mise à jour des bindings. Les écritures GPU `writeBuffer` représentent 3,3 % en propre, `updateMatrixWorld` 2,5 % et `_projectObject` 2,1 %. À ×6, le rendu reste à 53 % du CPU des callbacks. Sur une seconde, le drain coûte 103 ms dont 73 ms d’adoption, l’application graphique coûte 91 ms, le HUD 68 ms et la présentation des phases 57 ms. Le `stepMs` émis avec les publications estime le coût d’un macro-tick à partir de la salve Core en cours. Les médianes des salves échantillonnées sont 6 / 116 / 36,4 ms à ×1 / ×3 / ×6 (29 / 21 / 17 échantillons), avec une forte dispersion. Ce relevé est pondéré par les publications observées.
+
+## Coût des publications complètes sur le fil principal
+
+Fenêtres diagnostiques. Le temps de message comprend sa désérialisation. Pendant les deux fenêtres de pause, aucune publication complète n’a été observée après échauffement.
+
+| Colonie | Vitesse | Publications/s | Message, ms | Adoption, ms | Application graphique, ms |
+|---|---:|---:|---:|---:|---:|
+| Yes | ×1 | 3,66 | 1,40 | 11,51 | 10,44 |
+| Yes | ×3 | 3,36 | 1,57 | 15,94 | 16,49 |
+| Yes | ×6 | 5,68 | 1,96 | 17,51 | 16,64 |
+| Les Forges | ×1 | 2,88 | 1,14 | 19,52 | 27,91 |
+| Les Forges | ×3 | 2,09 | 2,68 | 41,79 | 45,54 |
+| Les Forges | ×6 | 1,66 | 2,48 | 43,99 | 54,56 |
+
+## Attribution des transferts avant modification
+
+Sur deux fenêtres séparées de 8 s à ×1, les flux intercalés des animaux représentent 196,7 des 244,1 Mo d’attributs transférés sur Yes (81 %) et 313,7 des 336,9 Mo sur Les Forges (93 %). Chaque correction d’une pose marque toute la capacité du tampon de l’espèce. Sur Yes le cerf, le lièvre et le mouflon cumulent 122,9 Mo à eux seuls. Les particules d’action représentent 45,1 Mo sur Yes, dont 45,0 Mo soumis plusieurs fois sous une même version. La première intervention vise les flux des animaux, premier poste dans les deux colonies. Le volume de transferts et sa part sont propres aux attributs géométriques de la sonde.
+
+## Prototype écarté · plages de lignes modifiées
+
+Trois paires A/B de 10 s à chaque vitesse. Les plages fusionnaient les écritures successives avant la soumission. Elles économisent de 86 à 88 % des octets de pose par image sur les deux cartes. Le trafic baisse dans chaque paire, le gain de cadence varie. Les tableaux donnent les médianes et les étendues des soumissions par seconde.
+
+| Colonie | Vitesse | Soumissions/s A → B | Kio de pose/image A → B | Front physique, ticks/s A → B |
+|---|---:|---:|---:|---:|
+| Yes | ×1 | 220,5 [185,5–255,2] → 232,2 [222,2–236,0] | 127,4 → 17,2 | 6,03 → 6,01 |
+| Yes | ×3 | 185,6 [181,3–186,4] → 197,6 [185,3–198,6] | 121,8 → 17,1 | 17,96 → 18,05 |
+| Yes | ×6 | 156,4 [155,0–173,7] → 151,9 [140,5–157,9] | 104,1 → 14,1 | 34,94 → 34,48 |
+| Les Forges | ×1 | 162,2 [158,5–195,7] → 175,9 [173,2–203,5] | 226,9 → 28,9 | 6,01 → 5,99 |
+| Les Forges | ×3 | 142,0 [132,2–156,1] → 114,0 [100,8–141,2] | 220,6 → 28,7 | 18,01 → 18,02 |
+| Les Forges | ×6 | 125,8 [119,2–133,7] → 117,3 [113,7–136,5] | 193,8 → 23,8 | 32,98 → 31,35 |
+
+Les Forges à ×3 ont des soumissions/s et un p95 moins bons dans deux paires sur trois. À ×6 le débit reçu baisse dans chaque paire. Cette variante a été retirée. Les traces et le diff isolé de l’essai restent sous `tmp/perf-20261202/`.
+
+## Réserves de pose dimensionnées par espèce
+
+Les espèces historiques démarraient avec la capacité maximale de la faune de toute la carte dans chaque lot. Elles partent désormais de 16 places, comme les autres espèces. Le chemin de croissance existant dimensionne ensuite chaque lot à la puissance de deux qui couvre son effectif. Les géométries, les attributs nommés, les matériaux et les ombres gardent le même mode de rendu. Le nombre d’instances dessinées reste l’effectif adopté. Réduire la capacité initiale borne les transferts existants sans calcul supplémentaire par image ni changement de cadence.
+
+Au chargement natif, les 168 flux directs de corps réservent 1 045 440 → 380 160 octets sur Yes (−63,6 %) et 1 045 440 → 424 512 sur Les Forges (−59,4 %). Pour les lots visibles, 154 176 → 59 136 et 242 880 → 67 584 octets. Les deux paires donnent les mêmes comptes. La comptabilité porte sur les tableaux d’instances de pose et exclut le reste de la mémoire GPU. Le test ciblé passe réellement de 16 à 32 places, compare chaque pose du lot agrandi et vérifie la descente de 17 à deux instances. Le groupe de quatre fichiers Vitest passe 20 tests sur 20 avec un worker.
+
+Deux paires A/C dans l’ordre A/C/A/C avec les deux cartes, 10 s mesurées à chaque vitesse. Les FPS correspondent aux soumissions. Les percentiles RAF et le nombre d’intervalles > 50 ms sont les médianes par fenêtre, avec les étendues détaillées dans `summary-compact-2.json`.
+
+| Colonie | Vitesse | Soumissions/s A → C | RAF p95 / p99, ms A → C | > 50 ms A → C | Front physique, ticks/s A → C | Kio de pose/image A → C |
+|---|---:|---:|---:|---:|---:|---:|
+| Yes | Pause | 357,7 [306,8–408,6] → 326,7 [323,6–329,8] | 3,9 / 5,0 → 4,5 / 5,3 | 1,5 → 1 | 0 → 0 | 0 → 0 |
+| Yes | ×1 | 238,1 [214,2–262,0] → 207,2 [201,4–213,0] | 7,5 / 19,9 → 8,7 / 22,0 | 2,5 → 3 | 6,02 → 6,02 | 126,5 → 53,3 |
+| Yes | ×3 | 186,9 [172,2–201,7] → 170,3 [164,3–176,3] | 12,3 / 24,8 → 15,8 / 30,1 | 6 → 6,5 | 18,00 → 17,95 | 122,6 → 52,0 |
+| Yes | ×6 | 153,2 [149,9–156,6] → 145,5 [143,0–148,0] | 19,0 / 36,5 → 21,2 / 38,1 | 7,5 → 9 | 33,84 → 34,73 | 99,2 → 44,8 |
+| Les Forges | Pause | 295,8 [288,3–303,4] → 289,0 [287,8–290,2] | 4,5 / 5,6 → 4,3 / 5,9 | 2 → 2 | 0 → 0 | 0 → 0 |
+| Les Forges | ×1 | 168,3 [164,9–171,7] → 156,9 [156,0–157,7] | 11,9 / 39,1 → 12,3 / 41,6 | 6 → 7 | 5,99 → 6,01 | 227,3 → 61,9 |
+| Les Forges | ×3 | 114,5 [111,1–117,9] → 108,4 [103,9–112,8] | 16,1 / 79,8 → 22,4 / 80,0 | 24,5 → 27 | 17,70 → 17,35 | 221,8 → 61,9 |
+| Les Forges | ×6 | 111,7 [109,9–113,4] → 115,9 [115,0–116,9] | 16,6 / 74,0 → 14,6 / 76,0 | 27 → 22 | 29,72 → 30,90 | 192,4 → 52,9 |
+
+Les réductions d’octets se répètent. À ×1 elles atteignent 57,9 % sur Yes et 72,8 % sur Les Forges. Les deux paires sont défavorables en soumissions à ×1 sur les deux cartes, dans une session où la pause de Yes varie de plus de 100 soumissions/s côté témoin. Les deux paires sont favorables en soumissions et p95 sur Les Forges à ×6. Le p99 des Forges à cette vitesse augmente, et le débit des deux variantes se recoupe. Une confirmation à ordre inversé isole le cas ×1 et contrôle les pixels natifs.
+
+La confirmation C/A de 15 s à ×1 donne 214,5 → 271,2 soumissions/s sur Yes et 158,9 → 164,6 sur Les Forges (toujours présentées A → C). Le p95 passe de 8,2 à 6,2 ms sur Yes et de 13,5 à 13,1 ms sur Les Forges. Les transferts passent de 119,0 à 53,0 et de 226,5 à 61,6 Kio/image. Les FPS à ×1 varient selon le passage. Le dimensionnement est retenu pour la baisse reproductible des réserves et des transferts sur les deux cartes, avec les preuves d’identité ci-dessous.
+
+**Bilan de cadence.** Sur Yes, C soumet en moyenne 201–271 images/s à ×1 et le p95 va de 6,2 à 9,7 ms. Le budget de 5 ms pour 200 FPS stables reste hors d’atteinte. Le front de Yes atteint 17,85–18,05 ticks/s à ×3 et 34,72–34,73 sur 36 à ×6. Les Forges atteint 16,63–18,06 ticks/s à ×3 et 29,25–32,55 à ×6, soit 81 à 90 % du débit demandé à cette dernière vitesse. Ces intervalles décrivent les passages mesurés dans le client, en caméra fixe sur les deux sauvegardes, avec le mode de compositeur indiqué plus haut.
+
+## Identité de l’état et des messages
+
+Les six scripts Worker des distributions A et C sont identiques octet pour octet. Le banc de rejeu mixte `publication-replay-record.ts` exécute deux fois le même Worker et le même lecteur d’admission, avec les vérifications exhaustives de terrain, des piles, des porteurs humains, de la flore et de l’adoption activées. `publication-replay-compare.mjs` confirme chaque message canonique dans l’ordre et le SHA-256 du texte intégral de sauvegarde.
+
+| Colonie | Macro-ticks confirmés | Messages | Fulls / phases adoptés | SHA-256 de la sauvegarde finale |
+|---|---:|---:|---:|---|
+| Yes | 135 | 549 | 48 / 489 | `12d8aa03eaab51feecae13de635f5863799003c01ffae0ac5ef7b4ba095ca04e` |
+| Les Forges | 140 | 730 | 41 / 518 | `d1b4b06447a355b9ba8886a7ec302338d7169d2f10adea3a954d4c4ace250347` |
+
+Le banc de simulation CPU empaqueté (`perf-save-bench.ts`, propriétaire fermé, 40 + 120 macro-ticks) mesure 16,24 ms par macro-tick sur Yes et 24,87 ms sur Les Forges. Les frontières macro cumulent respectivement 88,3 % et 89,9 % du temps de calcul. Leur p95 vaut 26,1 et 38,6 ms. Ces mesures isolent la simulation de l’encodage, du transport et du rendu. Le budget total à ×6 est de 27,8 ms par macro-tick. Sur Les Forges, il reste environ 2,9 ms en moyenne après la simulation isolée pour servir les autres tâches du Worker.
+
+L’oracle natif du 26 novembre, repris dans la confirmation, compare trois angles à tick et caméra identiques et répète deux fois chaque dessin. Les SHA-256 portent sur tous les octets RGBA du rendu monde. Les six comparaisons correspondent, soit 8 640 000 pixels entre A et C. Les huit passages A/C et les quatre passages de confirmation ont terminé sans erreur JavaScript. Le build Pages avec typage passe. Les données détaillées sont dans `summary-ab-3.json`, `summary-compact-2.json`, `confirm-summary.json`, les profils `*-a-profile.json` et les rejeux `replay-*-compare.log` sous `tmp/perf-20261202/`. Les sorties de profilage conservent les identifiants des passes GPU Three et les mesures brutes de chaque callback RAF.
+
+## Coûts prioritaires pour la suite
+
+- La préparation et la soumission des objets par Three dominent encore la boucle CPU du rendu. À ×1, la mise à jour des bindings représente 13,1 % des échantillons V8 sur Yes et 10,4 % sur Les Forges. Les passes les plus longues prennent à elles seules 1,9 et 2,6 ms en médiane sur GPU.
+- Sur Les Forges à ×6, chaque publication complète observée coûte environ 44 ms d’adoption résidente et 55 ms d’application graphique. Sur le même témoin, la frontière macro de la simulation approche à elle seule le budget ×6 et dépasse 38 ms au p95.
+- Les particules d’action sur Yes réexpédient 45,0 Mo d’attributs inchangés sur la fenêtre diagnostique de 8 s. Leur version existe déjà et permet d’isoler ce poste lors d’une prochaine mesure.
