@@ -113,6 +113,7 @@ export const OCCUPANCY = Object.freeze({
   'remove-roof': Object.freeze({clearItems:false,items:true,zones:true,store:true}),
   'wood-generator':Object.freeze({clearItems:true,items:false,zones:false,store:false}),
   'torch-lamp':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
+  'flood-light':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
   'standing-lamp':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
   'sun-lamp':Object.freeze({clearItems:false,items:true,zones:true,store:true}),
   'passive-cooler': Object.freeze({clearItems:true,items:false,zones:true,store:false}),

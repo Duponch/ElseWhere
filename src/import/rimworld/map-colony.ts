@@ -1,6 +1,5 @@
 /** Colony-wide families: research projects, zones and areas, storage
  * priorities, time. */
-import {ADVANCED_LIGHTS_LIMIT_430} from '../../sim/advanced-lights-430.ts';
 import {exact,adapt,drop,type DefMapping} from './mapping.ts';
 import type {ResearchProject} from '../../sim/research.ts';
 
@@ -20,7 +19,7 @@ export const RESEARCH_MAP:Readonly<Record<string,DefMapping<ResearchProject>>>={
  Cryptosleep:r('cryptosleep'),ReconArmor:r('recon-armor'),ShipBasics:r('ship-basics'),ShipCryptosleep:r('ship-cryptosleep'),ShipReactor:r('ship-reactor'),
  ShipEngine:r('ship-engine'),ShipComputerCore:r('ship-computer'),ShipSensorCluster:r('ship-sensors'),
  Electricity:r('electricity'),PassiveCooler:r('passive-cooler'),
- Cocoa:r('cocoa'),ColoredLights:adapt('advanced-lights',ADVANCED_LIGHTS_LIMIT_430),Mortars:r('mortars'),FoamTurret:r('foam-turret'),
+ Cocoa:r('cocoa'),ColoredLights:r('advanced-lights'),Mortars:r('mortars'),FoamTurret:r('foam-turret'),
  TransportPod:r('transport-pods'),ShieldBelt:r('shield-belts'),HeavyTurrets:r('autocannon-turret'),SniperTurret:r('uranium-slug-turret'),
  Bionics:r('bionics'),PsychoidBrewing:r('psychoid-brewing'),PsychiteRefining:r('psychite-refining'),
  WakeUpProduction:r('wake-up-production'),GoJuiceProduction:r('go-juice-production'),WatermillGenerator:r('watermill-generator'),SmokepopBelt:r('smokepop-belt'),

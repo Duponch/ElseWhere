@@ -7,7 +7,7 @@ import {readSnapshotStructureChanges} from '../bridge/snapshot-changes';
 function tuple(s:Structure):unknown[] {
   return [s.id,s.x,s.z,s.medical,s.prisoner,s.emp,s.fuel? s.fuel.ticks>0:undefined,s.door?.changedAt,s.door?.open,s.power?.on,s.power?.parentId,s.power?.switchOn,
     s.turret?[s.turret.ammoQ,s.turret.autoReload,s.turret.holdFire,s.turret.targetKey,!!s.turret.warmup,
-      s.turret.burst?.targetKey,!!s.turret.burst,s.turret.cooldownCore>0,s.turret.wick]:undefined];
+      s.turret.burst?.targetKey,!!s.turret.burst,s.turret.cooldownCore>0,s.turret.wick]:undefined,...(s.lightColor?[s.lightColor.red,s.lightColor.green,s.lightColor.blue]:[])];
 }
 
 /** A string projection inside the private closed MAIN observer only. The

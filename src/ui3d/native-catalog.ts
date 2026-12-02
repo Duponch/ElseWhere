@@ -122,6 +122,7 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   {id:'battery',title:'Batterie',hint:'1 × 2 · 600 Wj · rendement de charge 50 % · recherche Batteries · Q / E pour tourner',key:'',category:'power'},
   {id:'geothermal-generator',title:'Centrale géothermique',hint:'6 × 6 fixe · 340 acier + 8 composants · Construction 8 · 3 600 W constants sans combustible · placer le geyser sur les quatre cases centrales du plan · recherche Énergie géothermique',key:'',category:'power'},
   {id:'solar-generator',title:'Générateur solaire',hint:'4 × 4 · jusqu’à 1 700 W au soleil · sans toit · Construction 6 · recherche Panneaux solaires',key:'',category:'power'},
+  {id:'flood-light',title:'Projecteur',hint:'50 acier · 50 W après Éclairage avancé · rayon 24 · lumière et couleur réglables · usage extérieur',key:'',category:'furniture'},
   {id:'standing-lamp',title:'Lampe sur pied',hint:'30 W · raccordement à un réseau proche · n’éclaire que si alimentée',key:'',category:'furniture'},
   {id:'wall-lamp',title:'Applique murale',hint:'30 W · fixée à un mur ou à la roche, tournée vers lui · rayon 11 · 15 acier · Q / E pour tourner',key:'',category:'furniture'},
   {id:'sun-lamp',title:'Lampe horticole',hint:'2 900 W · cultures sous toit dans la zone éclairée · arrêt automatique la nuit · Survol : couverture prévue si alimentée',key:'',category:'furniture'},

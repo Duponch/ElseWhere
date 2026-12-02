@@ -63,6 +63,7 @@ export function structureBeauty(structure:BeautyStructure,version:number=SCHEMA_
   const v311=Number(version)>=311;
   if(v311&&Object.hasOwn(POWER_BEAUTY311,structure.kind))return POWER_BEAUTY311[structure.kind]!;
   if(structure.kind==='firefoam-popper')return -8;
+  if(structure.kind==='flood-light')return -5;
   if(isAncientMonumentKind256(structure.kind)){const m=isFurnitureMaterial(structure.material)?FURNITURE_MATERIALS[structure.material]:undefined,d=ANCIENT_MONUMENT_DEFS_256[structure.kind];if(v311)return coreBeauty311(d.beauty,furnitureBeautyFactor311(structure.material,version),m?.beautyOffset??0,d.quality?QUALITY_BEAUTY[furnitureQuality(structure.quality)]:1);return d.beauty*(m?.beautyFactor??1)*(d.quality?QUALITY_BEAUTY[furnitureQuality(structure.quality)]:1)+(m?.beautyOffset??0);}
   if(isShipCasketKind277(structure.kind))return SHIP_CASKET_CONTENT_277.beauty;
   if(isShipPartKind276(structure.kind))return 0; // Fixed inputs, no Stuff or Beauty override.

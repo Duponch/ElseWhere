@@ -74,14 +74,14 @@ it('rejects future, malformed and unearned research without changing historical 
   expect(validateResearch(w,w.schemaVersion)).not.toEqual([]);
 });
 
-it('imports ColoredLights progress as adapted and reports the missing color/floodlight features',()=>{
+it('imports ColoredLights progress as exact after the color and floodlight extension',()=>{
   const save=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8'));
   save.research.progress.set('Electricity',3200);save.research.progress.set('ColoredLights',300);
   const {world,notes}=convertRwsSave(save,{planet:false});
   expect(world.research!.advancedLights).toEqual({points:300*RESEARCH_SCALE,completedAt:world.tick});
   const row=[...notes.tallies.get('research')!.values()].find(r=>r.def==='ColoredLights')!;
-  expect(row.status).toBe('adapted');expect(row.origin).toBe('model');
-  expect(row.note).toMatch(/15 W/);expect(row.note).toMatch(/couleurs.*projecteur/);
+  expect(row.status).toBe('exact');expect(row.origin).toBeUndefined();
+  expect(row.note).toBeUndefined();
   expect(validateWorld(world)).toEqual([]);
   expect(coreResearchNodePosition('advanced-lights')).toEqual({x:NATIVE_RESEARCH.margin+6*NATIVE_RESEARCH.pitchX,y:NATIVE_RESEARCH.margin+2.7*NATIVE_RESEARCH.pitchY});
 });

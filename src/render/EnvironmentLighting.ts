@@ -11,6 +11,9 @@ import { EnvironmentLightField } from './EnvironmentLightField';
 export class EnvironmentLighting {
   readonly exploration = new ExplorationMask256();
   readonly map = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, RGBAFormat, UnsignedByteType);
+  readonly colorMap = new DataTexture(new Uint8Array([255,255,255,255]),1,1,RGBAFormat,UnsignedByteType);
+  private readonly colored=uniform(0).setGroup(renderGroup);
+  private readonly colorSample=texture(this.colorMap);
   private readonly size = uniform(new Vector2(1, 1)).setGroup(renderGroup);
   private readonly bounds = uniform(new Vector4(1, 1, 0, 0)).setGroup(renderGroup);
   private readonly sample = texture(this.map);
@@ -41,7 +44,9 @@ export class EnvironmentLighting {
       // scene shadows, but never shade its surface as an interior below itself.
       const covered = exteriorRock?float(0):roof.mul(below), warm = glow.mul(below);
       const facets = n.y.abs().mul(.3).add(.7);
-      const fill = vec3(.11, .13, .18).mul(covered).add(vec3(1.35, .76, .32).mul(warm)).mul(facets);
+      const tint=vec3(1.35,.76,.32).toVar();
+      If(this.colored.equal(1),()=>{const color=this.colorSample.sample(q.add(.5).div(this.size)).level(float(0));tint.assign(mix(tint,color.rgb.mul(1.35),color.a));});
+      const fill = vec3(.11, .13, .18).mul(covered).add(tint.mul(warm)).mul(facets);
       result.assign(vec4(output.rgb.mul(mix(1, .12, covered)).add(diffuseColor.rgb.mul(fill)), output.a));
     });
     return result;
@@ -50,6 +55,8 @@ export class EnvironmentLighting {
   constructor(readonly field = new EnvironmentLightField()) {
     this.map.minFilter = this.map.magFilter = LinearFilter;
     this.map.generateMipmaps = false; this.map.needsUpdate = true;
+    this.colorMap.minFilter=this.colorMap.magFilter=LinearFilter;
+    this.colorMap.generateMipmaps=false;this.colorMap.needsUpdate=true;
   }
   readonly configure = (material: NodeMaterial): void => {
     this.exploration.configure(material);
@@ -90,6 +97,8 @@ export class EnvironmentLighting {
     this.map.image = { data, width, height }; this.size.value.set(width, height);
     const b = this.field.bounds; this.bounds.value.set(b.minX, b.minZ, b.maxX, b.maxZ);
     this.map.needsUpdate = true;
+    const rgb=this.field.colorData;this.colored.value=rgb?1:0;
+    if(rgb){if(this.colorMap.image.width!==width||this.colorMap.image.height!==height)this.colorMap.dispose();this.colorMap.image={data:rgb,width,height};this.colorMap.needsUpdate=true;}
   }
-  dispose(): void { this.map.dispose();this.exploration.dispose(); }
+  dispose(): void { this.map.dispose();this.colorMap.dispose();this.exploration.dispose(); }
 }

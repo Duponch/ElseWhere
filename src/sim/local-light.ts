@@ -54,6 +54,10 @@ export class LocalLightCache {
   /* A source array whose emitters are those of the last build. The shared
    * source arrays are frozen, so the same array has the same emitters. */
   private sources?:readonly LightSource[];
+  /** Optional render-only RGB ratios; ordinary simulation reads keep their
+   * original scalar path and allocate no colour field. */
+  rgb:Uint8Array|undefined;
+  private captureRgb=false;
   rebuilds=0;
 
   private sameEmitters(sources:readonly LightSource[],mixed:boolean):boolean {
@@ -66,22 +70,23 @@ export class LocalLightCache {
     }
     return true;
   }
-  read(world:World,topology:RoomTopology,sources:readonly LightSource[]=lightSources(world)):Float32Array {
+  read(world:World,topology:RoomTopology,sources:readonly LightSource[]=lightSources(world),captureRgb=false):Float32Array {
     // A shared frozen source array identical to the last one has its emitters.
-    const known=sources===this.sources&&Object.isFrozen(sources);
+    const sameCapture=captureRgb===this.captureRgb,known=sameCapture&&sources===this.sources&&Object.isFrozen(sources);
     if(known&&this.topology===topology)return this.light;
-    const mixed=sources.some(s=>s.green>s.red||s.blue>s.red),sameKey=known||this.sameEmitters(sources,mixed);
+    const mixed=captureRgb||sources.some(s=>s.green>s.red||s.blue>s.red),sameKey=sameCapture&&(known||this.sameEmitters(sources,mixed));
     if(this.topology===topology&&sameKey){this.sources=sources;return this.light;}
     if(this.topology&&sameKey&&sameLightObstacles(sources,this.topology,topology)) {
       this.topology=topology;this.sources=sources;return this.light;
     }
     // Retain the original work area and heap ordering without a larger source.
-    const localRadius=sources.some(s=>s.radius>RADIUS)?14:RADIUS,SIDE=localRadius*2+1,AREA=SIDE*SIDE;
+    const localRadius=sources.reduce((radius,s)=>Math.max(radius,s.radius>RADIUS?Math.max(14,Math.ceil(s.radius)):RADIUS),RADIUS),SIDE=localRadius*2+1,AREA=SIDE*SIDE;
     const overlight=sources.some(s=>s.overlightRadius!==undefined)?new Uint8Array(world.width*world.height):undefined;
     const sum=new Uint16Array(world.width*world.height),green=mixed?new Uint16Array(world.width*world.height):undefined,
       blue=mixed?new Uint16Array(world.width*world.height):undefined,distance=new Uint16Array(AREA);
+    const rgb=captureRgb?new Uint8Array(sum.length*4):undefined;
     const blocked=(x:number,z:number)=>topology.at(x,z)?.kind!=='space';
-    for(const {cell:source,radius,red,green:sourceGreen,blue:sourceBlue,overlightRadius=0} of sources) {
+    for(const {cell:source,radius,red,green:sourceGreen,blue:sourceBlue,overlightRadius=0,colored} of sources) {
       distance.fill(65535);
       const sx=source%world.width,sz=Math.floor(source/world.width),root=localRadius*SIDE+localRadius;
       const heap:number[]=[];distance[root]=100;push(heap,100*AREA+root);
@@ -90,6 +95,9 @@ export class LocalLightCache {
         if(distance[local]!==cost)continue;
         const x=sx+local%SIDE-localRadius,z=sz+Math.floor(local/SIDE)-localRadius,index=z*world.width+x;
         const d=cost/100,attenuation=.6*(1-d/radius)+.4/(d*d);
+        // Alpha confines the new tint to a custom source's actual influence.
+        // Ordinary lamp areas keep the historical artistic warm response.
+        if(rgb&&colored&&Math.floor(Math.max(red,sourceGreen,sourceBlue)*attenuation)>0)rgb[index*4+3]=255;
         sum[index]=Math.min(255,sum[index]!+Math.floor(red*attenuation));
         green[index]=Math.min(255,green[index]!+Math.floor(sourceGreen*attenuation));
         blue[index]=Math.min(255,blue[index]!+Math.floor(sourceBlue*attenuation));
@@ -122,6 +130,10 @@ export class LocalLightCache {
     // Core keeps ordinary accumulated RGB capped at .5. A qualifying source
     // marks full light in this same flood, independently of other sources.
     if(overlight)for(let i=0;i<overlight.length;i++)if(overlight[i])light[i]=1;
+    this.captureRgb=captureRgb;this.rgb=rgb;
+    if(rgb&&green&&blue){
+      for(let i=0;i<sum.length;i++){const max=Math.max(sum[i]!,green[i]!,blue[i]!)||1;rgb[i*4]=Math.round(sum[i]!/max*255);rgb[i*4+1]=Math.round(green[i]!/max*255);rgb[i*4+2]=Math.round(blue[i]!/max*255);}
+    }
     this.topology=topology;this.emitters={mixed,values:sources.flatMap(s=>[s.cell,s.radius,s.red,s.green,s.blue,s.overlightRadius===undefined?0:1,s.overlightRadius??0])};this.light=light;this.sources=sources;this.rebuilds++;
     return light;
   }

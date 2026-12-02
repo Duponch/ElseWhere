@@ -44,7 +44,7 @@ const FIXED_IMPORT_ORIENTATION=new Set<StructureKind>([
  'wall','door','autodoor','fence','fence-gate','pen-marker','sandbags','barricade','animal-sleeping-spot','flower-pot',
  'small-sculpture','large-sculpture','grand-sculpture','table-large','poker-table','hoopstone-ring','horseshoes',
  'power-conduit','hidden-conduit','power-switch','wood-generator','chemfuel-generator','solar-generator','geothermal-generator',
- 'moisture-pump','standing-lamp','sun-lamp','torch-lamp','heater','passive-cooler','firefoam-popper','mini-turret',
+ 'moisture-pump','flood-light','standing-lamp','sun-lamp','torch-lamp','heater','passive-cooler','firefoam-popper','mini-turret',
  'orbital-beacon','multi-analyzer','spike-trap','ied-high-explosive','ied-incendiary','ied-emp','ied-smoke','ied-firefoam','ied-antigrain','hopper',
  'transport-pod','caravan-packing-spot','party-spot','egg-box','column','urn','stele-large','stele-grand','ship-chunk','insect-hive','glow-pod','ancient-road-lamp','ship-computer','ship-sensors'
 ]);

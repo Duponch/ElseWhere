@@ -2735,7 +2735,7 @@ export class NativeStage {
     const portrait=style==='candidate'&&control.portraitUrl?this.portraitImage(control.portraitUrl):undefined,portraitReady=!!portrait?.complete&&!!portrait.naturalWidth;
     const dark=nativeDarkInk();
     const plain=control.glyph||style==='radio'&&!control.disabled||(style==='option'||style==='history-row')&&!control.active&&!control.disabled;
-    const literalColor=dark&&control.color&&(control.id.startsWith('ui-theme-preset-')||control.id.startsWith('plan-color-')||control.id.startsWith('area-color-'));
+    const literalColor=dark&&control.color&&(control.id.startsWith('ui-theme-preset-')||control.id.startsWith('light-color-')||control.id.startsWith('plan-color-')||control.id.startsWith('area-color-'));
     const researchColor=dark&&node&&(node.searchMatch===false?PALETTE.kraftLight:node.state==='done'?NATIVE_INK.researchDone:node.state==='active'?NATIVE_INK.researchActive:node.state==='locked'?NATIVE_INK.researchLocked:PALETTE.sageMountain);
     const background=plain?PALETTE.creamPaper:control.disabled?PALETTE.kraftLight:control.active?PALETTE.ochre:
       dark?researchColor||(control.color&&!literalColor?mixUiColor(PALETTE.sageMountain,control.color,.20):control.color??PALETTE.sageMountain):

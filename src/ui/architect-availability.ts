@@ -12,7 +12,7 @@ import {foundationalBuildProject382} from '../sim/foundational-research-382.ts';
 /** Research requirements for ordinary construction, without installation's
  * exemptions. Furniture and floors keep their delivered definition as owner. */
 const BUILD_RESEARCH:Readonly<Partial<Record<Tool,ResearchProject>>>=Object.freeze({
-  'ship-computer':'ship-computer','ship-sensors':'ship-sensors',
+  'flood-light':'advanced-lights','ship-computer':'ship-computer','ship-sensors':'ship-sensors',
   'firefoam-popper':'firefoam','ship-cryptosleep-casket':'ship-cryptosleep','ship-beam':'ship-basics','ship-engine':'ship-engine',
   'ship-reactor':'ship-reactor','cryptosleep-casket':'cryptosleep',vent:'complex-furniture',autodoor:'autodoors','mini-turret':'gun-turrets',mortar:'mortars','pod-launcher':'transport-pods','transport-pod':'transport-pods','foam-turret':'foam-turret','autocannon-turret':'autocannon-turret','uranium-slug-turret':'uranium-slug-turret','vitals-monitor':'vitals-monitor',
   'rocket-swarm-turret':'rocket-swarm-turret','ornate-door':'complex-furniture','watermill-generator':'watermill-generator','flatscreen-television':'flatscreen-television','moisture-pump':'moisture-pump','tube-television':'tube-television',cooler:'air-conditioning',battery:'batteries',
@@ -32,7 +32,7 @@ const BUILD_RESEARCH:Readonly<Partial<Record<Tool,ResearchProject>>>=Object.free
 /** Existing command/material compatibility boundaries. These describe the
  * format, never the colony's stock, selected material, workers or terrain. */
 const MIN_SCHEMA:Readonly<Partial<Record<Tool,number>>>=Object.freeze({
-  allow:256,forbid:256,strip:351,'egg-box':374,plan:369,'remove-plan':369,couch:365,'straw-matting':365,'table-large':363,'double-bedroll':363,'double-sleeping-spot':363,'wall-lamp':363,
+  'flood-light':434,allow:256,forbid:256,strip:351,'egg-box':374,plan:369,'remove-plan':369,couch:365,'straw-matting':365,'table-large':363,'double-bedroll':363,'double-sleeping-spot':363,'wall-lamp':363,
   'hoopstone-ring':354,'billiards-table':354,'game-of-ur-board':354,'poker-table':354,'tool-cabinet':355,'ied-high-explosive':357,'ied-incendiary':357,'ied-emp':412,'ied-smoke':412,'ied-firefoam':412,'ied-antigrain':412,
   'ship-computer':298,'ship-sensors':298,
   'ship-cryptosleep-casket':277,'ship-beam':276,'ship-engine':276,

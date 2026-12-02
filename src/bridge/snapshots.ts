@@ -109,6 +109,7 @@ import {validExplorationHeader256,validExplorationTile256,validateExploration256
 import {validateDoors} from '../sim/door-save.ts';
 import {validBlindMineTransport256} from '../sim/mining-save.ts';
 import {validLocalRoadPropStructure256,validLocalRoadPropsState256} from '../sim/local-road-props-save-256.ts';
+import {validLampColor434} from '../sim/advanced-lights-434.ts';
 import {validGroupForageHistoricalTransport256} from '../sim/group-forage-save-256.ts';
 import {validCollapsedRock256,registerCollapsedRockIdentities256,admittedRoofTerrain256} from '../sim/collapsed-rocks-256.ts';
 import {validNaturalRoofState256} from '../sim/roof-save.ts';
@@ -811,6 +812,7 @@ function validStructurePatchEntry(value:unknown,world:Pick<World,'nextId'|'width
   if(!validAncientCasketBuilding256(value,world.schemaVersion,world,isCorePhysicalSchema297(Number(world.schemaVersion))?world.tick:undefined,isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveCore297(world):undefined)||!validCryptosleepBuilding271(value,world.schemaVersion,world,world.tick,isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveCore297(world):undefined))return false;
   const s=value as Structure;
   return Number.isSafeInteger(s.id)&&s.id>=1&&s.id<world.nextId
+    &&validLampColor434(s as unknown as Record<string,unknown>,world.schemaVersion)
     &&typeof s.kind==='string'&&Object.hasOwn(STRUCTURE_DEFINITIONS,s.kind)
     &&Number.isSafeInteger(s.x)&&s.x>=0&&s.x<world.width
     &&Number.isSafeInteger(s.z)&&s.z>=0&&s.z<world.height
@@ -1748,7 +1750,7 @@ export class SnapshotDecoder {
     if(!validTundraTransport(next,next.schemaVersion))return resync('Toundra, flore ou climat futur/incohérent.');
     if(validateAncientCasketPhysical256(next).length)return resync('Invalid actual casket physical owner.');
     if(!validCryptosleepResearchTransport271(next,next.schemaVersion)||!validCryptosleepTaskTransport271(next)||!validShipCasketTaskTransport277(next))return resync('Recherche, caisson ou service de cryptosommeil invalide.');
-    if(next.structures.some(s=>!validApparelReservesBuilding278(s,next.schemaVersion))||next.packed.some(p=>!validApparelReservesBuilding278(p.building,next.schemaVersion)))return resync('Réglages de réserve vestimentaire invalides ou futurs.');
+    if(next.structures.some(s=>!validApparelReservesBuilding278(s,next.schemaVersion)||!validLampColor434(s as unknown as Record<string,unknown>,next.schemaVersion))||next.packed.some(p=>!validApparelReservesBuilding278(p.building,next.schemaVersion)||!validLampColor434(p.building as unknown as Record<string,unknown>,next.schemaVersion)))return resync('Réglages de réserve vestimentaire ou couleur de lampe invalides ou futurs.');
     if(!validApparelTradeWorld279(next))return resync('Propriétaire vestimentaire commercial invalide.');
     if(validateBridgeTransport(next,next.schemaVersion,message.kind==='delta'?changedTileIndices:[]).length)return resync('Fondation future, chantier ou support invalide.');
     if(this.validateMarshTransport(next,message.kind==='delta'?changedTileIndices:[],resourceReuse,resourceBaseReuse).length)return resync('Marais futur, sans support ou fertile invalide.');

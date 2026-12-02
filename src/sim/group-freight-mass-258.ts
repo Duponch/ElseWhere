@@ -20,7 +20,7 @@ const PACKS:Readonly<Partial<Record<PackedFurniture['building']['kind'],number>>
  'hospital-bed':35000,table:5000,'table-square':10000,'table-long':20000,'table-large':22000,'double-bedroll':4500,'wall-lamp':2000,stool:3000,'dining-chair':5000,
  armchair:35000,couch:70000,'end-table':5000,dresser:15000,'flower-pot':2000,horseshoes:3000,'chess-table':5000,
  'hoopstone-ring':4000,'billiards-table':60000,'game-of-ur-board':2000,'poker-table':30000,
- stonecutter:20000,'standing-lamp':4000,'sun-lamp':4500,
+ stonecutter:20000,'flood-light':10000,'standing-lamp':4000,'sun-lamp':4500,
 });
 /** The original inner building supplies mass. No wrapper/quality/HP multiplier. */
 export function groupPackedMassGrams258(pack:PackedFurniture,version:number):number|undefined {

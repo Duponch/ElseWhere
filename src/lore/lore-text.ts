@@ -201,7 +201,7 @@ export const animalDescription=(species:string):string|undefined=>gameLoreText(`
 export const wildPlantTitle=(species:string,fallback:string):string=>loreText(`descriptions/plantes-sauvages/${species}`,'title',fallback);
 export const cropTitle=(kind:string,fallback:string):string=>loreText(`descriptions/cultures/${kind}`,'title',fallback);
 export const buildingTitle=(kind:string,fallback:string):string=>loreText(`descriptions/batiments/${kind}`,'title',fallback);
-export const buildingDescription=(kind:string):string|undefined=>gameLoreText(`descriptions/batiments/${kind}`,'description');
+export const buildingDescription=(kind:string):string|undefined=>gameLoreText(`descriptions/batiments/${kind}`,'description')??(kind==='flood-light'?'Un projecteur métallique sur pied pour éclairer les cours et les grands espaces. Sa lumière porte jusqu’à vingt-quatre cases ; sa teinte se règle après la recherche Éclairage avancé.':undefined);
 export const biomeTitle=(biome:string,fallback:string):string=>loreText(`lieux/milieux/${biome}`,'title',fallback);
 export const biomeDescription=(biome:string):string|undefined=>gameLoreText(`lieux/milieux/${biome}`,'description');
 export const roleTitle=(id:string,fallback:string):string=>loreText(`personnes/roles/${id}`,'title',fallback);

@@ -1,3 +1,4 @@
+import {lampColor434,lampDisplayColor434} from '../sim/advanced-lights-434';
 import {shipComputerSensorsParts298} from './ship-computer-sensors-parts298';
 import {shipCasketParts277} from './ship-casket-parts277';
 import {shipReactorParts275} from './ship-reactor-parts275';
@@ -124,18 +125,25 @@ export function electricalParts(world:World,cutaway=false,subjects:readonly Stru
         {targetId:s.id,x,z,y:y+.025,sx:.24,sy:.13,sz:.23,color:0x523d36,ry});
       if(s.fuel?.ticks)out.push({targetId:s.id,x,z,y:y+.18,sx:.19,sy:.22,sz:.17,color:0xe98b49,ry:ry+.32},
         {targetId:s.id,x:x+.027,z,y:y+.285,sx:.096,sy:.18,sz:.10,color:0xffcb71,ry});
+    } else if(s.kind==='flood-light') {
+      const bulb=on?(s.lightColor?lampDisplayColor434(lampColor434(s)):0xffdfa0):0x8a8d7e;
+      out.push({targetId:s.id,x:s.x,z:s.z,y:.06,sx:.68,sy:.12,sz:.68,color:0x5f6f6c},
+        {targetId:s.id,x:s.x,z:s.z,y:1.04,sx:.12,sy:2,sz:.12,color:0x758580},
+        {targetId:s.id,x:s.x,z:s.z,y:2.08,sx:.84,sy:.14,sz:.24,color:0x5f6f6c});
+      for(const dx of [-.35,.35])out.push({targetId:s.id,x:s.x+dx,z:s.z,y:2.25,sx:.6,sy:.35,sz:.29,color:0x536560},
+        {targetId:s.id,x:s.x+dx,z:s.z+.16,y:2.25,sx:.48,sy:.25,sz:.035,color:bulb});
     } else if(s.kind==='wall-lamp') {
       // Schema 363: a plate on the supporting wall face (0.9 cell towards it in
       // Core), a short arm and a warm shade; the light itself is the shared field.
       const d=[[0,1],[1,0],[0,-1],[-1,0]][s.orientation??0]!,ry=(s.orientation??0)*Math.PI/2,h=WORLD_SCALE.lampHeight+.35;
       out.push({targetId:s.id,x:s.x+d[0]!*.47,z:s.z+d[1]!*.47,y:h,sx:.26,sy:.34,sz:.05,color:0x5f6f6c,ry},
         {targetId:s.id,x:s.x+d[0]!*.36,z:s.z+d[1]!*.36,y:h+.02,sx:.06,sy:.06,sz:.2,color:0x758580,ry},
-        {targetId:s.id,x:s.x+d[0]!*.24,z:s.z+d[1]!*.24,y:h-.05,sx:.3,sy:.2,sz:.3,color:on?0xffdfa0:0x8a8d7e,ry},
+        {targetId:s.id,x:s.x+d[0]!*.24,z:s.z+d[1]!*.24,y:h-.05,sx:.3,sy:.2,sz:.3,color:on?(s.lightColor?lampDisplayColor434(lampColor434(s)):0xffdfa0):0x8a8d7e,ry},
         {targetId:s.id,x:s.x+d[0]!*.24,z:s.z+d[1]!*.24,y:h+.07,sx:.36,sy:.05,sz:.36,color:0x5f6f6c,ry});
     } else if(s.kind==='standing-lamp') {
       out.push({targetId:s.id,x:s.x,z:s.z,y:.05,sx:.44,sy:.1,sz:.44,color:0x5f6f6c},
         {targetId:s.id,x:s.x,z:s.z,y:WORLD_SCALE.lampHeight/2,sx:.08,sy:WORLD_SCALE.lampHeight,sz:.08,color:0x758580},
-        {targetId:s.id,x:s.x,z:s.z,y:WORLD_SCALE.lampHeight,sx:.4,sy:.24,sz:.4,color:on?0xffdfa0:0x8a8d7e},
+        {targetId:s.id,x:s.x,z:s.z,y:WORLD_SCALE.lampHeight,sx:.4,sy:.24,sz:.4,color:on?(s.lightColor?lampDisplayColor434(lampColor434(s)):0xffdfa0):0x8a8d7e},
         {targetId:s.id,x:s.x,z:s.z,y:WORLD_SCALE.lampHeight+.15,sx:.49,sy:.06,sz:.49,color:0x5f6f6c});
     } else if(s.kind==='wood-generator') {
       const x=s.x+.5,z=s.z+.5;

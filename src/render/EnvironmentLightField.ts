@@ -1,4 +1,4 @@
-import type {LightSource} from '../sim/light-sources';
+import {lightSources,type LightSource} from '../sim/light-sources';
 import {roofCoverage} from '../sim/roof-rules';
 import { LocalLightCache } from '../sim/local-light';
 import { RoomTopologyCache, type RoomTopology } from '../sim/room-topology';
@@ -17,13 +17,15 @@ export class EnvironmentLightField {
   width = 0;
   height = 0;
   data = new Uint8Array(4);
+  colorData:Uint8Array|undefined;
   revision = 0;
   /** Conservative bounds, including the filtering fringe and exposed faces. */
   readonly bounds = { minX: 1, minZ: 1, maxX: 0, maxZ: 0 };
 
   update(world: World): boolean {
     const candidate=this.prepared?.(world),prepared=candidate?.world===world?candidate:undefined;
-    const topology = prepared?.topology??this.rooms.read(world), light = this.lights.read(world, topology,prepared?.sources);
+    const topology = prepared?.topology??this.rooms.read(world),sources=prepared?.sources??lightSources(world);
+    const light = this.lights.read(world, topology,sources,sources.some(s=>s.colored===true));
     const roofs = prepared?.roofs??roofCoverage(world), roofKey = prepared?.roofKey??roofs.join(',');
     // Opacity also feeds wall-side shading: it can change outside the lamps'
     // influence while LocalLightCache correctly keeps the same light array.
@@ -48,6 +50,7 @@ export class EnvironmentLightField {
     }
     for (const i of roofs) { data[i * 4 + 1] = 255; include(i); }
     this.width = world.width; this.height = world.height;
+    this.colorData=this.lights.rgb;
     this.previousLight = light;this.previousTopology=topology; this.roofKey = roofKey; this.revision++;
     return true;
   }

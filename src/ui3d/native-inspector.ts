@@ -1,4 +1,6 @@
 import {smeltOrDestroyDescription433} from '../sim/smelt-or-destroy-content-433';
+import {advancedLightsUnlocked430} from '../sim/advanced-lights-430';
+import {colorLampPlayerUse434,lampColor434,lampHueSaturation434,lampColorFromHue434,lampDisplayColor434,lampTemperature434,LAMP_PRESETS_434} from '../sim/advanced-lights-434';
 import {isOrbitalTargeter421,isUtilityApparel416,isPackApparel416,UTILITY_APPAREL_416} from '../sim/utility-apparel-content-416.ts';
 import {masteredReleaseAnimals415} from '../sim/animal-defense-415.ts';
 import {ROCKET_SWARM_414} from '../sim/rocket-swarm-content-414.ts';
@@ -208,7 +210,8 @@ export function setNativeInspectorTab(value:string):void {
     &&!currentPaneSpec()?.tabs?.some(tab=>tab.id===value))return;
   resetInspectorDetails();activeTab=value==='none'?null:value;
 }
-let selectionKey = '', subpage: { kind: 'bills' | 'storage' | 'item' | 'anatomy' | 'info'; structureId?: number; billId?:number; stockpileId?: number; itemId?: number; pawnId?: number } | undefined;
+let selectionKey = '', subpage: { kind: 'light-color' | 'bills' | 'storage' | 'item' | 'anatomy' | 'info'; structureIds?:number[];hue?:number;saturation?:number;kelvin?:number;structureId?: number; billId?:number; stockpileId?: number; itemId?: number; pawnId?: number } | undefined;
+let lampClipboard434:{hue:number;saturation:number}|undefined;
 let infoSession:{anchor:string;target:NonNullable<typeof subpage>;view:NativeInfoView;page?:NativePage}|undefined;
 const billEdits = new Map<string, Promise<void>>();
 const storageEdits = new Map<string, Promise<unknown>>();
@@ -879,12 +882,40 @@ function objectDescription(world: World, selected: MapObjectSelection): string |
   if (selected.kind === 'pile') { const pile = world.piles.find(p => p.id === selected.id); return pile ? itemDescription(pile.item) : undefined; }
   return undefined;
 }
+function lampActions434(world:World,objects:readonly MapObjectSelection[]):NativeControl[] {
+  if(world.schemaVersion<434)return [];
+  const lamps=objects.flatMap(object=>{if(object.kind!=='structure')return [];const s=world.structures.find(s=>s.id===object.id);return s&&colorLampPlayerUse434(world,s)?[s]:[];});
+  if(!lamps.length)return [];
+  const unlocked=advancedLightsUnlocked430(world),first=lamps[0]!,ids=lamps.map(s=>s.id),hex='#'+lampDisplayColor434(lampColor434(first)).toString(16).padStart(6,'0');
+  const actions:NativeControl[]=[{...control('light-color-change','Couleur de lumière',()=>{subpage={kind:'light-color',structureIds:ids,...lampHueSaturation434(lampColor434(first))};},!unlocked,false,'Choisir la teinte et la saturation des lampes sélectionnées. Leur intensité reste identique.'),icon:'light-color',color:hex,disabledReason:unlocked?undefined:'La recherche Éclairage avancé est nécessaire.'}];
+  if(unlocked)actions.push({...control('light-color-copy','Copier la couleur',()=>{lampClipboard434=lampHueSaturation434(lampColor434(first));},false,false,'Copier la teinte et la saturation de cette lumière.'),icon:'light-color-copy',color:hex,hotKey:'Misc4'},
+    {...control('light-color-paste','Coller la couleur',()=>lampClipboard434&&send({type:'light-color',structureIds:ids,...lampClipboard434}),!lampClipboard434,false,'Appliquer la teinte et la saturation copiées à chaque lampe sélectionnée.'),icon:'light-color-paste',hotKey:'Misc5'});
+  return actions;
+}
+function lampColorPage434(world:World,target:NonNullable<typeof subpage>):NativePage|null {
+  const ids=target.structureIds??[],lamps=ids.map(id=>world.structures.find(s=>s.id===id));
+  if(!ids.length||!advancedLightsUnlocked430(world)||lamps.some(s=>!s||!colorLampPlayerUse434(world,s)))return null;
+  const valid=()=>subpage===target&&nativeInspectorSelectionKey(owner.readState?.()??latest)===selectionKey;
+  const close=()=>{if(valid()){subpage=undefined;repaint();}};
+  const choose=(hue:number,saturation:number)=>{if(valid()){target.hue=hue;target.saturation=saturation;repaint();}};
+  const hue=target.hue??0,saturation=target.saturation??0,preview=lampColorFromHue434(hue,saturation);
+  const rows:NativeRow[]=[{id:'light-color-preview',label:'Lumière choisie',controls:[{...control('light-color-preview','Aperçu',()=>undefined),color:'#'+lampDisplayColor434(preview).toString(16).padStart(6,'0')}]}];
+  for(let row=0;row<7;row++)rows.push({id:`light-color-presets-${row}`,label:'',compact:true,controls:LAMP_PRESETS_434.slice(row*8,row*8+8).map((preset,index)=>({
+    ...control(`light-color-preset-${row*8+index}`,preset.saturation===0?'Blanc':`${Math.round(preset.hue*360)}° · ${Math.round(preset.saturation*100)} %`,()=>choose(preset.hue,preset.saturation),false,hue===preset.hue&&saturation===preset.saturation),
+    color:'#'+lampDisplayColor434(lampColorFromHue434(preset.hue,preset.saturation)).toString(16).padStart(6,'0'),maxWidth:58}))});
+  for(const component of ['hue','saturation'] as const){const value=component==='hue'?hue:saturation,label=component==='hue'?'Teinte':'Saturation';rows.push({id:`light-color-${component}`,label,controls:[{...control(`light-color-${component}`,label,()=>undefined),kind:'slider',slider:{min:0,max:1,step:.001,value,format:x=>component==='hue'?`${Math.round(x*360)}°`:`${Math.round(x*100)} %`,update:x=>choose(component==='hue'?x:hue,component==='saturation'?x:saturation)}}]});}
+  rows.push({id:'light-color-temperature',label:'Température de lumière',controls:[{...control('light-color-temperature','Du chaud au froid',()=>undefined),kind:'slider',slider:{min:1000,max:40000,step:100,value:target.kelvin??6600,format:x=>`${Math.round(x)} K`,update:x=>{if(valid()){const c=lampTemperature434(x);target.kelvin=x;choose(c.hue,c.saturation);}}}}]});
+  const apply=async()=>{if(!valid())return;await send({type:'light-color',structureIds:ids,hue:target.hue??0,saturation:target.saturation??0});close();};
+  return {id:'light-color-picker',title:ids.length>1?`Couleur des ${ids.length} lampes`:'Couleur de lumière',layout:'dialog',modal:true,forcePause:true,width:680,rows,
+    actions:[control('light-color-default','Couleur d’origine',()=>{const c=lampHueSaturation434({red:214,green:148,blue:94});choose(c.hue,c.saturation);}),control('light-color-cancel','Annuler',close),control('light-color-apply','Appliquer',apply)],onClose:close,onAccept:apply};
+}
 function objectPage(world: World, objects: readonly MapObjectSelection[]): NativePage {
   const selected = objects[0]!, rows: NativeRow[] = [];
   if (objects.length > 1) {
     const counts = new Map<string, number>(); for (const object of objects) { const label = objectLabel(world, object); counts.set(label, (counts.get(label) ?? 0) + 1); }
     for (const [label, count] of counts) rows.push(row(`group-${rows.length}`, label, String(count)));
     const actions = mapObjectGroupActions(world, objects).map(action => control(`group-action-${action.id}`, `${action.label} (${action.commands.length})`, async () => { for (const value of action.commands) await send(value); },false,false,mapGizmoHint(action.id)));
+    actions.push(...lampActions434(world,objects));
     // Core InspectPaneUtility.AdjustedLabelFor: one definition label (items
     // without their count) or « Divers », then « x » and the summed stack count.
     let base: string | undefined, same = true, total = 0;
@@ -898,6 +929,7 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
   const structure = selected.kind === 'structure' ? world.structures.find(s => s.id === selected.id) : undefined;
   const paneTabs: PaneTab[] = []; paneSpec = { tabs: paneTabs };
   const actions = mapObjectActions(world, selected).map(action => action.command ? command(`object-action-${action.id}`, action.label, action.command,false,false,mapGizmoHint(action.id)) : control(`object-action-${action.id}`, action.label, () => action.placementPileId === undefined ? undefined : owner.replant?.(action.placementPileId), !owner.replant));
+  actions.push(...lampActions434(world,objects));
   // Core BuildCopyCommandUtility: "Copier" selects the same construction and material.
   const selectedJob=selected.kind==='job'?selectedMapJob296(world,selected.id):undefined;
   const copy = structure ? buildCopy346(world, structure) : selectedJob ? buildCopyJob346(world,selectedJob) : undefined;
@@ -1358,6 +1390,7 @@ function buildNativeInspectorPage(state: NativeUiState, actions: NativeUiActions
   if(identityDialog378&&nativeInspectorSelectionKey(state)!==selectionKey)resetInspectorDetails();
   if(identityDialog378){latest=state;owner=actions;return identityDialog378(state);}
   const target=subpage,world=state.world;
+  if(world&&target?.kind==='light-color'&&nativeInspectorSelectionKey(state)===selectionKey){latest=state;owner=actions;const page=lampColorPage434(world,target);if(page)return page;subpage=undefined;}
   if(world&&target?.kind==='bills'&&nativeInspectorSelectionKey(state)===selectionKey){
     latest=state;owner=actions;
     const structure=world.structures.find(s=>s.id===target.structureId),bill=structure?.bills?.find(b=>b.id===target.billId);

@@ -40,7 +40,7 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  WindTurbine:b('wind-turbine',7,2),GeothermalGenerator:b('geothermal-generator',6,6),
  WatermillGenerator:b('watermill-generator',5,6),
  StandingLamp:b('standing-lamp'),SunLamp:b('sun-lamp'),TorchLamp:b('torch-lamp'),WallLamp:b('wall-lamp'),
- FloodLight:a('standing-lamp','Projecteur : devient une lampe sur pied.'),
+ FloodLight:b('flood-light'),
  StandingLamp_Red:a('standing-lamp','Lampe colorée : devient une lampe ordinaire.'),StandingLamp_Green:a('standing-lamp','Lampe colorée : devient une lampe ordinaire.'),
  StandingLamp_Blue:a('standing-lamp','Lampe colorée : devient une lampe ordinaire.'),
  Heater:b('heater'),Cooler:b('cooler'),PassiveCooler:b('passive-cooler'),Vent:b('vent'),FirefoamPopper:b('firefoam-popper'),

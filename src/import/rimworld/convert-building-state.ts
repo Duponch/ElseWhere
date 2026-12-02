@@ -1,6 +1,7 @@
 /** Physical state on the source building itself, not a generated replacement.
  * Elapsed Core times are rebased to the current local clock; references to
  * pawns/contents are deliberately handled by their real owner importers. */
+import {isColorLamp434,validLampColor434} from '../../sim/advanced-lights-434.ts';
 import type {ImportContext} from './convert.ts';
 import type {RwsThing} from './rws-save.ts';
 import {child,items,num,text} from './xml.ts';
@@ -102,6 +103,16 @@ export function admitImportedStructureOwner(ctx:ImportContext,t:RwsThing,s:Struc
 /** Existing runtime states with bounded numerical formats. No forced change
  * to research, network wiring or operational availability is necessary. */
 export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure):void {
+ if(ctx.w.schemaVersion>=434&&isColorLamp434(s.kind)){
+  const raw=text(t.node,'glowColorOverride');
+  if(raw){
+   // ColorInt serializes four comma-separated integers without parentheses.
+   const channels=raw.match(/^(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*0$/);
+   const lightColor=channels?{red:Number(channels[1]),green:Number(channels[2]),blue:Number(channels[3])}:undefined;
+   if(lightColor&&validLampColor434({kind:s.kind,lightColor},ctx.w.schemaVersion)){s.lightColor=lightColor;ctx.notes.def('building-state','Couleur de lumière','exact','RGB et intensité de la lampe');}
+   else ctx.notes.def('building-state','Couleur de lumière','dropped',undefined,'La couleur sérialisée sort du domaine des canaux lumineux.');
+  }
+ }
  const saved=(key:string)=>num(t.node,key);
  const {w,notes}=ctx;
  if(s.battery){

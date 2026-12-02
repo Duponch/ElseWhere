@@ -61,7 +61,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   'butcher-spot':'Light',
   'power-conduit':'Light','hidden-conduit':'Light',
   'power-switch':'Light',
-  'standing-lamp':'Light',
+  'flood-light':'Light','standing-lamp':'Light',
   'sun-lamp':'Light',
   'heater':'Light',
   'passive-cooler':'Light',

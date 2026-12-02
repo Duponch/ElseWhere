@@ -103,6 +103,7 @@ export const START_STRUCTURE_PHYSICS_256={
  "crafting-spot":{"defId":"CraftingSpot","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "wood-generator":{"defId":"WoodFiredGenerator","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "sun-lamp":{"defId":"SunLamp","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
+ "flood-light":{"defId":"FloodLight","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "standing-lamp":{"defId":"StandingLamp","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "passive-cooler":{"defId":"PassiveCooler","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "door":{"defId":"Door","passability":0,"edifice":true,"door":true,"fence":false,"fullFill":true},

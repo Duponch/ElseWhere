@@ -13,7 +13,7 @@ export class PresentationChanges {
   protected readStructures(world:World):unknown {
     return world.structures.map(s=>[s.id,s.x,s.z,s.casketWick,s.firefoam290?.wick,s.medical,s.prisoner,s.emp,s.fuel? s.fuel.ticks>0:undefined,s.door?.changedAt,s.door?.open,s.power?.on,s.power?.parentId,s.power?.switchOn,
         s.turret?[s.turret.ammoQ,s.turret.autoReload,s.turret.holdFire,s.turret.targetKey,!!s.turret.warmup,
-          s.turret.burst?.targetKey,!!s.turret.burst,s.turret.cooldownCore>0,s.turret.wick]:undefined]);
+          s.turret.burst?.targetKey,!!s.turret.burst,s.turret.cooldownCore>0,s.turret.wick]:undefined,...(s.lightColor?[s.lightColor.red,s.lightColor.green,s.lightColor.blue]:[])]);
   }
   capture(world:World):boolean {
     // Canonical producers replace the links array. Serialize a new graph once,

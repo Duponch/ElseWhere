@@ -75,6 +75,12 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<434){
+    delete o.lightColor;
+    if(Array.isArray(o.structures))o.structures=o.structures.filter(s=>s?.kind!=='flood-light');
+    if(Array.isArray(o.jobs))o.jobs=o.jobs.filter(j=>j?.kind!=='flood-light');
+    if(Array.isArray(o.packed))o.packed=o.packed.filter(p=>p?.building?.kind!=='flood-light');
+  }
   // Future active and queued recipe work is deliberately kept for rejection.
   if(version<433&&Array.isArray(o.bills))o.bills=o.bills.filter(bill=>bill?.recipe!=='smelt-or-destroy');
   if(version<431){

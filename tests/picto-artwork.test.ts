@@ -7,6 +7,13 @@ import {researchProjects} from '../src/ui/research-projects';
 import {pictoArtwork,pictoSvg} from '../src/ui/picto-artwork';
 
 describe('Adult hand pictogram catalogue',()=>{
+ it('ships authored floodlight and lamp color command pictograms',()=>{
+  for(const id of ['flood-light','light-color','light-color-copy','light-color-paste']){
+   expect(pictoSvg(id),id).toBeDefined();
+   expect(readFileSync('public/assets/ui/elsewhere/pictograms-20261107/'+id+'.svg','utf8'),id).toBe(pictoSvg(id)+'\n');
+  }
+  expect(pictoArtwork('flood-light')!.strokes[0]!.points).not.toEqual(pictoArtwork('standing-lamp')!.strokes[0]!.points);
+ });
  it('has authored artwork for every delivered object, tool and UI pictogram',()=>{
   const missing=[...toolDefinitions.map(x=>x.id),...researchProjects.map(x=>x.id),...Object.keys(ITEM_DEFINITIONS).map(x=>'item-'+x),...PICTOGRAM_IDS].filter(id=>!pictoArtwork(id));
   expect(missing, missing.join(', ')).toEqual([]);
