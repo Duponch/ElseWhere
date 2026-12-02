@@ -156,6 +156,10 @@ test('cold replacement and absence produce independent proofs without replay, fu
 
 test('real group formation and physical departure retain all owner and conservation guards with an opaque planet context',()=>{
   const {world:w,foodId}=commercialCamp(16);
+  const place=w.piles.find(p=>p.id===foodId)!.owner;
+  if(place.type!=='ground')throw Error('Missing ground provision');
+  const cell={x:place.x,z:place.z};
+  expect(applyCommand(w,{type:'area',action:'home',from:cell,to:cell})).toEqual({ok:true,affected:1});
   for(const p of w.pawns){p.hunger=95;p.rest=95;p.state='idle';p.path=[];p.moveCooldown=0;delete p.motion;}
   expect(validateWorld(w)).toEqual([]);
   expect(applyCommand(w,{type:'planet-adopt'}).ok).toBe(true);
