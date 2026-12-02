@@ -14,9 +14,9 @@ La génération complète reste ouverte. `PawnBioAndNameGenerator` dispose de bi
 
 Le compteur Verse de l’occasion narrative suit désormais la sélection et la génération du dossier. Les producteurs des caches, des camps de bandits, des commandes commerciales et des pourparlers reçoivent le même tirage que le dossier de recrue poursuivie. L’état transmis change à la frontière de cette occasion, même lorsque la génération sélectionnée n’émet aucun dossier. Un RWS ne donne pas l’état de `Rand` global à cette étape.
 
-`DownedRefugee` et `PrisonerWillingToJoin` ont chacun un producteur natif. Le site possède la personne et ses biens jusqu’à la visite. La carte reçoit les mêmes identifiants. Le réfugié arrive à terre avec ses blessures. Le prisonnier a une faction geôlière et un emplacement de détention. L’ordre d’aide doit parvenir au contact avant que la personne rejoigne la colonie. La fin d’un site encore inoccupé passe la personne originale au registre du monde.
+`DownedRefugee` et `PrisonerWillingToJoin` ont chacun un producteur natif. Le site possède la personne et ses biens jusqu’à la visite. La carte reçoit les mêmes identifiants. Le réfugié arrive à terre avec ses blessures. Le script Core laisse la chance de faction absente et le producteur du site passe zéro à ce tirage, ce qui le laisse sans faction personnelle. Le prisonnier a une faction geôlière et un emplacement de détention. L’ordre d’aide doit parvenir au contact avant que la personne rejoigne la colonie. À l’échéance d’un site jamais visité, les blessures temporaires du réfugié guérissent. Il entre au registre du monde avec la réception de ses biens et sans carte d’origine. Un test joue cette échéance puis vérifie la relecture exacte.
 
-La recherche de site, les contrôleurs de menaces et les distributions de récompense réemploient leurs représentations locales. Le demandeur, les biographies, les biens, les gardes et la génération de la prison ont encore des écarts. La neutralité d’un volontaire dont la faction d’origine est hostile reste à reprendre dans le combat local.
+La recherche de site, les contrôleurs de menaces et les distributions de récompense réemploient leurs représentations locales. Le demandeur, les biographies, les biens, les gardes et la génération de la prison ont encore des écarts.
 
 ## Trajets et télévision
 
@@ -39,15 +39,15 @@ Les trois corrections portent sur les tests.
 
 ## Témoins Steam
 
-Deux qualifications complètes du lot avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Le tableau donne les temps de lecture et conversion de la dernière passe.
+Trois qualifications complètes du lot avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Le tableau donne les temps de lecture et conversion de la dernière passe, après les corrections de régression portant sur les capsules, le fourrage et l’Architecte.
 
 | Témoin | Lecture et conversion | Relectures | Anniversaire | Publications adoptées | Pertes déclarées |
 | --- | ---: | --- | --- | ---: | ---: |
-| Yes | 14,709 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
-| Test | 14,851 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
-| GeneratedSave, mode développeur | 9,283 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
+| Yes | 13,635 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
+| Test | 15,147 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
+| GeneratedSave, mode développeur | 10,601 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
 
-Les trois empreintes source sont identiques avant et après. Les causes terminales absentes des données Core de Yes restent indéterminables.
+Les trois empreintes source sont identiques avant et après. Les trois empreintes de conversion sont identiques à la passe précédente. Les causes terminales absentes des données Core de Yes restent indéterminables.
 
 ## Mesures A/B
 
@@ -75,7 +75,7 @@ La mesure précède la correction de la validation des capsules historiques. Ce 
 
 ## Sélection de régression
 
-Le [registre des échecs et de leurs corrections](codex-import39-regression-20261202.md) suit la couverture des fichiers et les reprises ciblées. Le groupe des biomes a relevé un défaut du produit à la sauvegarde du nouvel Atterrissage. Le contrôle des capsules historiques admet désormais les valeurs de loisir émises par le schéma 447. Les six créations concernées passent leurs deux relectures et la reprise jusqu’à l’ouverture. Le typage complet passe.
+Le [registre des échecs et de leurs corrections](codex-import39-regression-20261202.md) suit la couverture des fichiers et les reprises ciblées. Le groupe des biomes a relevé un défaut du produit à la sauvegarde du nouvel Atterrissage. Le contrôle des capsules historiques admet désormais les valeurs de loisir émises par le schéma 447. Les six créations concernées passent leurs deux relectures et la reprise jusqu’à l’ouverture. Le catalogue de recettes emploie le filtre Core du fourrage en autorisant la viande humaine dès la création de la facture. Les deux Architectes affichent les coûts avec le matériau choisi. Le typage complet passe.
 
 ## Présentation
 

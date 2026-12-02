@@ -164,4 +164,53 @@ L’équipe de chaque scénario est tirée dans le flux de ce scénario, comme d
 - `cobra-runtime-v256` · human and literal historical animal chronic cases use their carried model and same unique core; only human Dementia has milli-XP remainder
 - `component-fabrication-v123` · Core component bill needs 12 steel, Crafting 8, Fabrication research and a powered bench
 - `campaign-home-maintenance` · Campaign energy policy prioritizes actual device Home footprints in the committed V85 continuation
+
+## Groupe 14
+
+Les quatorze groupes couvrent 392 fichiers. Les huit nouveaux écarts concernent les ateliers, la pose, l’épuisement des identités, les portes et les libellés de matériaux. Les témoins 29 et 30 sont émis par `b752dce5` et `aa0ce3b9`. Le premier transporte la charpente de lit qui a réellement reçu ses huit bois. Les autres contrôles utilisent de vraies heures préparées et la recherche Taille de pierre. Les cratères gardent le contrôle de toute leur empreinte et passent par l’ordre de remblai. Les monuments fixes refusent les rotations interdites.
+
+Les gilets, vestes et pantalons pare-balles suivent les priorités Core 220, 225 et 230 dans cet ordre. Chaque porte de la fixture porte son état d’ouverture. Les infobulles de la barricade et de la caisse animale laissent l’Architecte donner les quantités avec le nom du matériau choisi.
+
+- `conformity-w8` · Core recipe facts: TableMachining, FlakArmor, Crafting 4, WorkToMake 9000, 30 cloth + 60 steel + 1 component
+- `consolidation-sim-identities` · identity exhaustion at final construction preserves delivered matter, RNG, frame and saveability
+- `consolidation-sim-identities` · the final allocatable identity finishes normally when the following nextId is still safe
+- `consolidation-sim-standability` · recreation capture matches scalar stopping for every current furniture family and orientation
+- `construction-material-presentation` · Architect selected card lists all actual quantities and the chosen named material
+- `construction-materials` · V29 keeps its eight-wood bed and existing work while V30 new beds require 45; future material and incompatible recipes are rejected
+- `construction-materials` · three-cell workshops require every mixed ingredient; all-steel cost is aggregated, progress beyond 119 and in-flight orders resume exactly
+- `construction-materials` · workshop rotations reject clipped sides and legacy shapes; mixed refunds preflight both types without mutation or RNG loss
+
+## Groupe 15
+
+Les quinze groupes couvrent 420 fichiers. Trois nouveaux cas échouent. La recette Core du fourrage exclut les œufs fécondés et la gelée d’insecte du filtre initial. Elle permet la viande humaine par sa catégorie alimentaire. Elsewhere y appliquait aussi l’exclusion initiale des repas. Les nouvelles factures de fourrage suivent leur propre filtre et les factures enregistrées gardent leurs sélections explicites. Le refus de la pila passe par la projection historique commune, qui retire le cuir humain plus récent avant d’atteindre son contrôle. L’oracle de cuisine sur 250 × 250 a pris 183,1 s avec sa migration complète et dispose de 240 s.
+
+- `cooking-hat-353` · Core cooks eggs and insect jelly as animal products: recipe filters, default bill filters and nutrition units
+- `core-catalogue-399` · schema 398 replays with a number-only migration and rejects future items
+- `cooking-service-reservations-v151` · cooking proposal matches the pre-hoist oracle for all workers on the 250² mixed save
+
+Sur les groupes 1 à 15, le premier passage a exécuté 2 966 cas dans 420 fichiers. Les 85 cas qui échouaient passent tous en rejeu ciblé. Les cinq cas des Aulnes qui avaient été interrompus par la préparation de leur témoin passent également. Les 25 autres cas ignorés relèvent des conditions d’activation de la sélection. Les corrections produit concernent le loisir en capsule, le filtre initial du fourrage et les coûts détaillés de l’Architecte. Les autres reprises corrigent les préparations des tests, leurs références historiques ou leurs délais mesurés.
+
+## Groupes 16 et 17
+
+La sélection atteint 476 fichiers et 3 321 cas. Ces deux groupes ont 14 échecs d’assertion ou de délai et un échec d’ouverture de témoin qui empêche huit cas de se lancer. Les Éclaircies demande 198,6 s pour les migrations intermédiaires et la continuation. Le camp 736 se trouve dans le dépôt principal et conserve son empreinte connue. Les fixtures de dépouille reprennent les horloges et l’anatomie des lièvres réellement générés. Les contrôles 78 et 79 utilisent les sauvegardes émises par `b7ab0b8f` et `ff0d779f`.
+
+- `core-public-eclaircies-v492` · public V419 Les Éclaircies migrates through the real297 API and preserves registered-map continuation across a phase7 save
+- `couple-cold-transactions-v463` · ouverture du Camp 736 avant les huit cas
+- `corpses` · corpse replacement waits for the physical fall and occupied floor, retaining identity, medical history and age
+- `corpses` · ordinary transport carries the whole corpse, reserves storage, retains identity and replays an interrupted pickup exactly
+- `corpses` · cold preserves anchored corpse age through ownership changes; rotting and desiccation never erase its body
+- `corpses` · butchery yield uses exact natural coverage and one nonpermanent-injury penalty before efficiency or rounding
+- `corpses` · corpse persistence refuses forged identities, live anatomy, duplicate representation, impossible age and pre-V79 fields
+- `corpses` · a hunter lifts a retained body at physical contact after its fall, including furniture and occupied floor, with exact continuation
+- `crop-blight-loop-v270` · a grower physically cuts a sick mature crop without XP or product, then sows a healthy replacement
+- `crop-blight-save-v270` · schema204 migration is neutral and rejects prospective infection before upgrading
+- `crop-blight-v270` · only explicitly grown cultivated crops admit blight; flora, sprouts and old schemas stay neutral
+- `crop-partition-v224` · one crop partition preserves four-filter slots, matrices, colors, upload ranges and bounds through an entire lifecycle
+- `crop-partition-v224` · crop warmup restoration keeps an intervening real update and identical retained slots
+- `cryptosleep-clinical-v447` · a wound acquired after one resume owns its clinical birth across a later hold, without rewriting old births or deadlines
+- `cryptosleep-clinical-v447` · existing and external event memories receive only their own suspended span, keeping factual dates
+
+La rose du jeu de base ne produit aucune récolte et échappe au fléau. Le riz historique provient de `3d91fac3`. Le contrôle du tirage de coupe démarre au vrai travail sur la plante. L’oracle V224 compare les quatre lots qu’il connaît et contrôle le lot de houblon dans le catalogue courant. Pour chaque lot, le volume englobant est recalculé avec la géométrie effectivement affichée. Le schéma 278 hérite bien des horloges de suspension. Le rejet d’un numéro en dehors de la plage s’exerce désormais au premier schéma futur.
+
+Les six cas de dépouilles et les sept cas du groupe 17 passent leurs rejeux ciblés. Ces corrections portent sur les tests. La qualification de la fermeture du nouveau site de secours a aussi révélé deux défauts du produit. Le portrait associait parfois une tête et un genre différents. Le registre du monde refusait les possessions et l’absence de carte d’origine du personnage. Le producteur crée le portrait à partir du genre tiré. La fermeture utilise les réceptions existantes pour transférer la personne et ses biens. Le test d’échéance et son export exact passent.
 - `animal-training-save-v459` · future283 cannot enter a RAW world or either fresh public reader
