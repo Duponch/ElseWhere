@@ -99,7 +99,11 @@ test('a selected colonist walks into contact and arms the reserved launcher afte
   expect(s.rocketSwarm414?.order).toMatchObject({operatorId:p.id,approach415:{x:12,z:14},nextCore:0});
   expect(w.projectiles??[]).toHaveLength(0);
   const travelling=serializeWorld(w);
-  expect(()=>deserializeWorld(travelling.replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":414'))).toThrow(/414/);
+  const historical=asOldSchema(travelling,414),future:World=JSON.parse(historical);
+  const oldLauncher=deserializeWorld(historical).structures.find(building=>building.id===s.id)!;
+  expect(oldLauncher.rocketSwarm414!.order?.approach415).toBeUndefined();
+  future.structures.find(building=>building.id===s.id)!.rocketSwarm414!.order=structuredClone(s.rocketSwarm414!.order!);
+  expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/414|rocket/i);
   w=deserializeWorld(travelling);
   const live=w.structures.find(q=>q.id===s.id)!,operator=w.pawns[0]!;
   for(let i=0;i<120&&live.rocketSwarm414?.order?.approach415;i++)stepWorld(w);
