@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest';
 import {deconstructionCamp,fixtureBuilding} from './scenarios/deconstruction.ts';
+import {asNumberOnly,readHistoricalSave} from './scenarios/old-schema.ts';
 import {registryCamp,preparedMap} from './helpers/world-maps-v255.ts';
 import {newCookingBill} from '../src/sim/cooking-bills.ts';
 import {validBillPauseBuilding289,validBillPauseHistoricalTransport289,validBillPauseWorld289} from '../src/sim/bill-pause-save-289.ts';
@@ -105,13 +106,14 @@ test('registered maps retain the same installed and packed memories without touc
 });
 
 test('strict288 migration changes only the number and never adds reserve settings or pause memory',()=>{
- const w=deconstructionCamp(2),s=station(w),old=JSON.parse(serializeWorld(w));old.schemaVersion=288;
+ const saved=readHistoricalSave(new URL('./fixtures/legacy-save-schema288.json.gz',import.meta.url));
+ const old=JSON.parse(saved) as World,s=old.structures.find(building=>building.kind==='campfire')!;
  expect(validateCampaignSchema288(old)).toEqual([]);
- const saved=JSON.stringify(old),copy=deserializeWorld(saved);
- expect(JSON.parse(serializeWorld(copy))).toEqual({...old,schemaVersion:SCHEMA_VERSION});
+ const copy=deserializeWorld(saved);
+ expect(serializeWorld(copy)).toBe(asNumberOnly(saved,288));
  expect(Object.hasOwn(first(copy.structures.find(b=>b.id===s.id)!),'reservePause')).toBe(false);
  expect(JSON.stringify(old)).toBe(saved);
- old.structures.find((b:Structure)=>b.id===s.id).bills[0].reservePause=pause();
+ first(s).reservePause=pause();
  expect(validateCampaignSchema288(old).length).toBeGreaterThan(0);expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/pause/i);
 });
 
