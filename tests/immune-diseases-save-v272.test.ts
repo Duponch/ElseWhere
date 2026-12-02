@@ -6,8 +6,9 @@ import {validImmuneDiseases} from '../src/sim/immune-diseases-save.ts';
 import {createMedicalRecord,reconcileMedicalDeath} from '../src/sim/injury-state.ts';
 import {validateMedicalRecord} from '../src/sim/injury-validation.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
+import type {World} from '../src/sim/types.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 
 function patient():World {
   const w=deconstructionCamp();w.growingZones=[];w.stockpiles=[];
@@ -30,9 +31,11 @@ test('two distinct diseases, tending and residual immunity roundtrip without ali
 });
 
 test('schema206 migration is neutral and rejects future fields before migration',()=>{
-  const old=deconstructionCamp();old.schemaVersion=206 as World['schemaVersion'];
-  expect(deserializeWorld(JSON.stringify(old))).toEqual({...old,schemaVersion:SCHEMA_VERSION});
-  const future=patient();future.schemaVersion=206 as World['schemaVersion'];
+  const original=readHistoricalSave(new URL('./fixtures/legacy-exotic-visit-206.json.gz',import.meta.url));
+  const old=JSON.parse(original);
+  expect(old.schemaVersion).toBe(206);expect(deserializeWorld(original)).toEqual(numberOnlyWorld(old));
+  const future=structuredClone(old);
+  future.pawns[0].health=createMedicalRecord(old.tick);acquireImmuneDisease(future.pawns[0].health,'malaria',900_000);
   expect(()=>deserializeWorld(JSON.stringify(future))).toThrow('Invalid version 206 save');
   expect(valid(future.pawns[0]!.health,206)).not.toBeNull();
 });

@@ -14,6 +14,7 @@ import { processPawnVomiting } from '../src/sim/food-hygiene.ts';
 import { validatePawnHealth } from '../src/sim/health-save.ts';
 import { stepWorld } from '../src/sim/engine.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 
 for(const kind of ['malaria','plague'] as const)test(`${kind}: an actual doctor carries one dose and resumes the saved treatment`,()=>{
   const w=medicineCamp(),doctor=w.pawns[0]!,patient=w.pawns[1]!;
@@ -99,7 +100,7 @@ test('the final physical episode removes exhausted malaria before the same-tick 
   const w=medicalCamp(),p=w.pawns[0]!;p.health=createMedicalRecord(w.tick);acquireImmuneDisease(p.health,'malaria',1_000_000);
   const state=p.health.immuneDiseases!.malaria!;state.severity=0;state.immunity=1;state.vomit={remainingCore:10,cell:{x:p.x,z:p.z}};
   advanceMedical(p.health,1,{phase:p.id%60,posture:'standing',starving:false,hunger:p.hunger,rest:p.rest},()=>{throw Error('Residual immunity drew RNG');});
-  w.tick++;expect(state.immunity).toBe(0);expect(state.vomit).toBeDefined();
+  setDeclaredSubsystemTick297(w,w.tick+1);expect(state.immunity).toBe(0);expect(state.vomit).toBeDefined();
   expect(processPawnVomiting(w,p)).toBe(true);expect(p.health.immuneDiseases).toBeUndefined();
   expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
 });
