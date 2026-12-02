@@ -45,13 +45,13 @@ Les trois corrections portent sur les tests.
 
 ## Témoins Steam
 
-Cinq qualifications complètes du lot avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Le tableau donne les temps de lecture et conversion de la dernière passe, après le correctif des mèches des caissons.
+Six qualifications complètes avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Le tableau donne les temps de lecture et conversion de la dernière passe, après la reprise du régime de l’alphacastor et des ingrédients déjà portés.
 
 | Témoin | Lecture et conversion | Relectures | Anniversaire | Publications adoptées | Pertes déclarées |
 | --- | ---: | --- | --- | ---: | ---: |
-| Yes | 13,890 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
-| Test | 15,000 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
-| GeneratedSave, mode développeur | 9,351 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
+| Yes | 13,688 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
+| Test | 14,101 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
+| GeneratedSave, mode développeur | 9,601 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
 
 Les trois empreintes source sont identiques avant et après. Les trois empreintes de conversion sont identiques à la passe précédente. Les causes terminales absentes des données Core de Yes restent indéterminables.
 
@@ -86,6 +86,41 @@ La série finale du tableau précède les corrections de régression. Le contrô
 | Import Yes | 14,439 s [14,438–14,439] | 14,464 s [14,426–14,501] | +0,17 % | +0,025 s |
 
 Trois des quatre paires sont plus rapides sur chaque monde dans cette série. L’écart d’import reste dans la dispersion des passages. L’export de Yes ne diffère de la base que par le numéro. Cette mesure précède le correctif de mise à feu des caissons. Cette transition n’est exécutée qu’à la destruction d’un caisson ou au terme de sa mèche. Le banc de confirmation atteint 33,0 macro-ticks par seconde sur Yes, sous le rythme de 36 du ×6.
+
+| Série après les dernières corrections de produit | Base | Lot | Différence des médianes | Médiane des différences appariées |
+| --- | ---: | ---: | ---: | ---: |
+| Yes | 30,523 ms [29,575–35,097] | 31,490 ms [30,986–31,650] | +3,17 % | +0,795 ms |
+| Les Forges | 27,943 ms [25,996–36,390] | 33,521 ms [26,941–34,396] | +19,96 % | +1,871 ms |
+| Import Yes | 14,242 s [14,238–14,246] | 13,046 s [11,306–14,787] | −8,40 % | −1,196 s |
+
+Yes est plus rapide dans une paire sur quatre et Les Forges dans deux. Sur Les Forges, la base à elle seule varie de 26,0 à 36,4 ms. L’écart de cette série appelle une nouvelle comparaison alternée sur 360 macros après 90 de chauffe, avec le temps CPU et une empreinte de l’état hors numéro de schéma.
+
+| Confirmation avant la garde de libération des secours | Base | Lot | Différence des médianes |
+| --- | ---: | ---: | ---: |
+| Yes, durée observée | 30,371 ms [24,987–33,543] | 32,588 ms [29,025–34,303] | +7,30 % |
+| Yes, CPU du processus | 46,810 ms [41,322–48,567] | 48,546 ms [45,008–50,956] | +3,71 % |
+| Les Forges, durée observée | 34,142 ms [34,072–34,270] | 33,877 ms [32,775–34,745] | −0,78 % |
+| Les Forges, CPU du processus | 50,497 ms [49,781–51,083] | 51,085 ms [49,697–52,558] | +1,16 % |
+
+Après 450 macros, les huit empreintes sont identiques sur chaque sauvegarde, hors numéro de schéma. Le profil de Yes n’isole aucun des nouveaux producteurs. La libération de travail faisait cependant une suppression de propriété même quand aucun ordre d’aide n’était actif. La garde supprime cet appel inutile et ses six tests de secours passent. Trois prélèvements avec profilage donnent 27,736 ms en base, 28,902 ms avant la garde et 28,645 ms avec la garde. Cette mesure sert au diagnostic du profil. La comparaison sans profileur relève aussi le temps CPU du fil de simulation.
+
+| Série avec la garde, six paires Yes et deux paires Forges | Base | Lot | Différence des médianes | Médiane des différences appariées |
+| --- | ---: | ---: | ---: | ---: |
+| Yes, durée observée | 30,306 ms [24,332–32,498] | 31,158 ms [25,118–31,826] | +2,81 % | +0,337 ms |
+| Yes, CPU du fil | 29,989 ms [24,133–31,208] | 30,014 ms [24,736–31,033] | +0,08 % | +0,150 ms |
+| Les Forges, durée observée | 33,748 ms [33,632–33,863] | 34,782 ms [32,742–36,821] | +3,06 % | +1,034 ms |
+| Les Forges, CPU du fil | 33,311 ms [33,289–33,333] | 34,135 ms [32,333–35,936] | +2,47 % | +0,824 ms |
+
+Les mêmes états sont obtenus hors numéro de schéma. Yes partage également ses six paires entre base et lot, en durée observée comme en CPU du fil. Les Forges partage les deux paires. Le banc a mesuré 360 macros par passage, après 120 de chauffe sur Yes et 90 sur Les Forges.
+
+| Paires rapprochées de 20 macros dans le même processus, ordre inversé une paire sur deux | Base | Lot | Médiane des différences appariées | Paires favorables |
+| --- | ---: | ---: | ---: | ---: |
+| Yes, durée observée | 32,309 ms [19,967–49,635] | 33,019 ms [15,660–50,130] | −0,833 ms | 15/24 |
+| Yes, CPU du fil | 32,375 ms [19,550–49,250] | 33,600 ms [15,600–49,250] | −0,750 ms | 14/24 |
+| Les Forges, durée observée | 40,908 ms [28,043–92,300] | 41,195 ms [28,127–76,864] | +0,245 ms | 8/18 |
+| Les Forges, CPU du fil | 40,600 ms [27,300–87,500] | 39,450 ms [26,600–76,550] | +0,375 ms | 8/18 |
+
+Ce contrôle rapproche chaque comparaison sous une charge changeante. Il utilise deux moteurs empaquetés avec la même boucle physique et deux états indépendants. Après 600 macros sur Yes et 480 sur Les Forges, l’état reste identique entre base et lot hors numéro de schéma. L’estimateur apparié favorise le lot sur Yes. Les durées absolues des séries longues et les paires des Forges laissent le budget de performance à confirmer. Le client à ×6 reste à qualifier.
 
 ## Sélection de régression
 
