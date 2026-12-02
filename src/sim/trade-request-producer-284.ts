@@ -8,7 +8,7 @@ import {geographicAverageTileSize256} from './planet-route-256.ts';
 import {previewTradeRequestItinerary284} from './group-travel-estimate.ts';
 import {TRADE_REQUEST_CONTENT_284} from './trade-request-content-284.ts';
 import {captureTradeRequestAvailability284} from './trade-request-accessibility-284.ts';
-import {captureTradeRequestWealth284,tradeRequestCountDraw284,tradeRequestQuantity284,tradeRequestRewardBudget284,tradeRequestDuration284} from './trade-request-rules-284.ts';
+import {captureTradeRequestWealth284,tradeRequestCountDraw284,tradeRequestQuantity284,tradeRequestRewardBudget284,tradeRequestDuration284,coreTradeRequestDuration447} from './trade-request-rules-284.ts';
 import {draftTradeRequestRewards284} from './trade-request-rewards-284.ts';
 import {roundTradeSilver} from './trade-prices.ts';
 import {TRADE_REQUEST_MAX_ENTRIES_284} from './trade-request-holder-284.ts';
@@ -24,6 +24,8 @@ export function prepareTradeRequestBirth284(root:CampaignState,questRandom?:impo
  const registry=root.tradeRequests284,maps=root.worldMaps,factions=root.worldFactions,planet=root.planet,tick=root.tick,nextId=root.nextId,rng=root.rng;
  const homeRow=maps?.sites.find(s=>s.kind==='settlement'&&s.tile!==null),home=homeRow&&registeredMap(root,homeRow.id);
  if(!isSchema284OrLater(root.schemaVersion)||!registry||!maps||!factions||planet?.revision!==3||!homeRow||homeRow.tile===null||!home||registry.entries.length>=TRADE_REQUEST_MAX_ENTRIES_284||!Number.isSafeInteger(registry.nextId+1))return no('La demande exige une colonie et les registres mondiaux réels.');
+ // InitializeQuestGen draws expireDaysRange before running the root nodes.
+ const acceptanceCore=questRandom?Math.trunc(Math.fround(questRandom.float(4,8)*60000)):undefined;
  const surface=planetGeography256(planet).surface,average=geographicAverageTileSize256(planet),center=surface.tiles[homeRow.tile]!.center;
  const candidates=factions.settlements.filter(s=>{
   const access=worldSettlementAccess256(factions,s.id),faction=factions.factions.find(f=>f.id===s.factionId),leader=factions.leaders.find(l=>l.factionId===s.factionId);
@@ -34,7 +36,8 @@ export function prepareTradeRequestBirth284(root:CampaignState,questRandom?:impo
  if(!candidates.length)return no('Aucun établissement réel disponible à proximité.');
  const random={rng},draw=()=>questRandom?questRandom.draw():healthRandom(random),settlement=candidates[Math.floor(draw()*candidates.length)]!,leader=factions.leaders.find(l=>l.factionId===settlement.factionId)!;
  const route=previewTradeRequestItinerary284(home,[homeRow.tile,settlement.tile]);if(!route.ok)return no(route.reason);
- const durationCore=tradeRequestDuration284(route.durationCore,draw());if(durationCore===undefined)return no('Le trajet impose plus de28jours pour cette demande.');
+ const durationCore=questRandom?coreTradeRequestDuration447(route.durationCore,questRandom.integerInclusive(12,28)):tradeRequestDuration284(route.durationCore,draw());
+ if(durationCore===undefined)return no('Le trajet impose plus de28jours pour cette demande.');
  const wealth=captureTradeRequestWealth284(home),availability=captureTradeRequestAvailability284(root,home),seed=maps.campaignSeed;
  const eligible=TRADE_REQUEST_CONTENT_284.map(def=>({def,quantity:tradeRequestQuantity284(def.baseMarketValue,wealth.value,tradeRequestCountDraw284(seed,tick*10,def.family))}))
   .filter(({def,quantity})=>{const a=availability.get(def.family);return a?.makeable&&a.potential>=quantity;});
@@ -44,7 +47,7 @@ export function prepareTradeRequestBirth284(root:CampaignState,questRandom?:impo
  const rewards=draftTradeRequestRewards284({requestId:id,family:chosen.def.family,budget,goodwill:access.goodwill,allowGoodwill:true,nextId,tick,rng:random.rng,schemaVersion:root.schemaVersion,...questRandom?{questRandom}:{}});if(!rewards)return no('Aucune récompense originale représentable.');
  random.rng=rewards.rng;
  const request:TradeRequest284={id,homeMapId:homeRow.id,settlementId:settlement.id,factionId:settlement.factionId,giverId:leader.pawn.id,tile:settlement.tile,settlementName:settlement.name,
-  offeredAtCore:tick*10,offerExpiresAtCore:tick*10+roundTradeSilver((4+4*draw())*60000),durationCore,
+  offeredAtCore:tick*10,offerExpiresAtCore:tick*10+(acceptanceCore??roundTradeSilver((4+4*draw())*60000)),durationCore,
   family:chosen.def.family,quantity:chosen.quantity,baseMarketValue:chosen.def.baseMarketValue,wealth,rewardBudget:budget,
   options:rewards.options,dismissed:false,status:'offered',cleanup:[]};
  const entries=registry.entries,entryRefs=entries.slice(),nextRequestId=registry.nextId,source=()=>JSON.stringify([home.pawns,home.piles,home.packed,home.structures,home.resources,home.tiles,home.research,factions,maps.sites.map(s=>[s.id,s.tile,s.kind,s.map]),root.worldGroups]);

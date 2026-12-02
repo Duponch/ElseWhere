@@ -41,6 +41,12 @@ export function tradeRequestDuration284(travelCore:number,draw:number):number|un
  const t=travelCore/TRADE_REQUEST_DAY_284,minDays=Math.ceil(Math.max(t+6,t*1.35));
  return minDays>28?undefined:Math.max(12+Math.floor(draw*17),minDays)*TRADE_REQUEST_DAY_284;
 }
+/** QuestNode_TradeRequest_RandomOfferDuration uses whole random days and a
+ * Single-precision travel estimate. The caller has already drawn the days. */
+export function coreTradeRequestDuration447(travelCore:number,days:number):number|undefined {
+ const f=Math.fround,t=f(f(travelCore)/TRADE_REQUEST_DAY_284),minimum=Math.ceil(Math.max(f(t+6),f(t*f(1.35))));
+ return minimum>28?undefined:Math.max(days,minimum)*TRADE_REQUEST_DAY_284;
+}
 export function tradeRequestGoodwill284(budget:number,current:number,draw:number):number {
  const exact=curve([[100,10],[500,15],[1000,20],[2000,35],[5000,50]],budget),floor=Math.floor(exact);
  return Math.max(1,Math.min(100-current,floor+(draw<exact-floor?1:0)));

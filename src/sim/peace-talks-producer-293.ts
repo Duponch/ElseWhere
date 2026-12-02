@@ -43,7 +43,8 @@ export function preparePeaceTalksBirth293(root:CampaignState,questRandom?:import
  if(!candidates.length)return no('Aucune faction hostile admissible sans pourparlers conservés.');
  const tiles=candidateTiles(root,home.tile);if(!tiles.length)return no('Aucun lieu accessible libre à distance5..13 du foyer.');
  const random={rng},draw=()=>questRandom?questRandom.draw():healthRandom(random),faction=candidates[Math.floor(draw()*candidates.length)]!,tile=tiles[Math.floor(draw()*tiles.length)]!;
- const expiresAtCore=tick*10+(12+Math.floor(17*draw()))*60000;
+ const durationDays=questRandom?questRandom.integerInclusive(12,28):12+Math.floor(17*draw());
+ const expiresAtCore=tick*10+durationDays*60000;
  if(!Number.isSafeInteger(expiresAtCore))return no('Le délai des pourparlers dépasse l’horloge sûre.');
  const site:PeaceTalksSite293={kind:'peace-talks',id:registry.nextId,tile,factionId:faction.id,createdAtCore:tick*10,expiresAtCore,mapId:null,questTag:'PeaceTalks_'+faction.name};
  const entries=registry.entries,refs=entries.slice(),nextSiteId=registry.nextId,sites=maps.sites,retired=maps.retired,factionRows=factions.factions,leaders=factions.leaders,relations=factions.relations,settlements=factions.settlements;

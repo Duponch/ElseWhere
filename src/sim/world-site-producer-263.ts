@@ -53,7 +53,8 @@ export function prepareItemStashBirth263(root:CampaignState,points:number,reques
   }
  }
  const goods=request?draftAiCoreSiteGoods298(registry.nextId,nextId,random.rng,Number(root.schemaVersion)):draftItemStashGoods263(registry.nextId,nextId,points,tick,random.rng,root.schemaVersion,questRandom);if(!goods)return {ok:false,reason:'Actual original reward producer refused'};random.rng=goods.rng;
- const expiresAtCore=atCore+(12+Math.floor(17*draw()))*60000;if(!Number.isSafeInteger(expiresAtCore))return {ok:false,reason:'Actual Site timeout exceeds the safe clock'};
+ const durationDays=questRandom?questRandom.integerInclusive(12,28):12+Math.floor(17*draw());
+ const expiresAtCore=atCore+durationDays*60000;if(!Number.isSafeInteger(expiresAtCore))return {ok:false,reason:'Actual Site timeout exceeds the safe clock'};
  const site:ItemStash263={kind:'item-stash',id:registry.nextId,tile,factionId,createdAtCore:atCore,mapId:null,expiresAtCore,heldAtCore:atCore,items:goods.items,threat};
  if(request){const receipt:AiCoreInformationReceipt298={revision:1,atCore,mapId:home.id,pawnId:request.pawnId,factionId:request.factionId,consoleId:request.consoleId,cost:1500,silver:request.silver.map(row=>({...row})),coreId:goods.items[0]!.id};site.aiCoreInformation298=receipt;}
  const requestStamp=request?JSON.stringify(request):null;

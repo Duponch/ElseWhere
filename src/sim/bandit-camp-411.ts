@@ -49,8 +49,9 @@ export function prepareBanditCamp411(root:CampaignState,points:number,chooseTile
  const reward=draftItemStashGoods263(id,root.nextId,threatPoints*1.75,root.tick,stream.rng,root.schemaVersion,questRandom);
  if(!reward)return;
  stream.rng=reward.rng;
+ const durationDays=questRandom?questRandom.integerInclusive(12,28):12+Math.floor(draw()*17);
  const site:ItemStash263={kind:'item-stash',id,tile,factionId,threat:{kind:'outpost',factionId,points:threatPoints},
-  createdAtCore:atCore,heldAtCore:atCore,expiresAtCore:atCore+(12+Math.floor(draw()*17))*60_000,mapId:null,items:reward.items,
+  createdAtCore:atCore,heldAtCore:atCore,expiresAtCore:atCore+durationDays*60_000,mapId:null,items:reward.items,
   bandit411:{requesterId:asker.id,rewardMapId:home.id}};
  return {site,commit(){root.rng=stream.rng;root.nextId=reward.nextId;registry.nextId++;registry.entries.push(site);}};
 }
