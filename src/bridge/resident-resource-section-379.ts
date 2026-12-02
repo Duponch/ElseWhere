@@ -227,8 +227,14 @@ export class ResidentResourceFrameOwner379 {
    }
    if(!draft)return;
    Object.freeze(draft.state);if(draft.indices)Object.freeze(draft.indices);
-   const sealEdge=(edge:ResourceStructureCandidate|undefined)=>{if(!edge)return;for(const rows of [edge.removed,edge.added,edge.updated]){for(const row of rows)Object.freeze(row);Object.freeze(rows);}Object.freeze(edge);};
-   sealEdge(draft.edge);sealEdge(draft.baseEdge);if(generation!==this.generation)return;
+   const sealChanges=(rows:readonly object[])=>{for(const row of rows)Object.freeze(row);Object.freeze(rows);};
+   if(draft.edge){
+    sealChanges(draft.edge.removed);sealChanges(draft.edge.added);sealChanges(draft.edge.updated);Object.freeze(draft.edge);
+    // Both journals use the same membership records. The base journal has
+    // its own value replacements, excluding growth and life-only changes.
+    if(draft.baseEdge&&draft.baseEdge!==draft.edge){sealChanges(draft.baseEdge.updated);Object.freeze(draft.baseEdge);}
+   }
+   if(generation!==this.generation)return;
    const prepared=Object.freeze({...draft,generation});this.drafts.add(prepared);return prepared;
   }catch{return;}
  }
@@ -277,9 +283,12 @@ export class ResidentResourceFrameOwner379 {
    const edge:ResourceStructureCandidate={beforeCount:old.length,afterCount:old.length,removed:[],added:[],updated},state:State={epoch:packet.epoch,revision:packet.revision,values:values===old?old:sealedList(values,before.maxId),slots:before.slots,maxId:before.maxId};
    return {previous,state,packet:{...packet,resources:restored} as SnapshotMessage<true>,indices,edge,baseEdge:{...edge,updated:baseUpdated}};
   }
-  const touched=new Set<number>(),removed:ResourceStructureCandidate['removed'][number][]=[],writes=new Map<number,Resource>();
+  const touched=new Set<number>(),removed:ResourceStructureCandidate['removed'][number][]=[],writes=new Map<number,Resource>(),appended:Resource[]=[];
   for(const id of gone){const slot=oldSlots.get(id);if(slot===undefined||touched.has(id))return;touched.add(id);removed.push({id,beforeOrdinal:slot});}
-  for(const row of decoded.values){if(touched.has(row.id))return;touched.add(row.id);writes.set(row.id,row);}
+  for(const row of decoded.values){
+   if(touched.has(row.id))return;touched.add(row.id);writes.set(row.id,row);
+   if(!order&&!oldSlots.has(row.id))appended.push(row);
+  }
   const read=(id:number)=>writes.get(id)??old[oldSlots.get(id)??-1];
   if(growth)for(let i=0;i<growth.length;i+=4){
    const id=growth[i]!,value=growth[i+1]!,tick=growth[i+2]!,factor=growth[i+3]!,prior=read(id);
@@ -293,18 +302,31 @@ export class ResidentResourceFrameOwner379 {
    const row={...prior,plantLife:Object.freeze({...prior.plantLife,age:life[i+1]!,darkTicks:life[i+2]!,nextCheck:life[i+3]!})};
    if(!validLifePatch379(prior,row,packet.world.schemaVersion,packet.world,lifeOwned))return;touched.add(id);writes.set(id,sealedRow(row));
   }
-  const sparse=!gone.length&&!order&&decoded.values.every(row=>oldSlots.has(row.id)),appended=order||sparse?[]:decoded.values.filter(row=>!oldSlots.has(row.id));let values:Resource[],slots:ReadonlyMap<number,number>;
+  let values:Resource[],slots:ReadonlyMap<number,number>;
   if(order){
    const byId=new Map<number,Resource>();for(const row of old)byId.set(row.id,row);for(const id of gone)byId.delete(id);for(const [id,row]of writes)byId.set(id,row);
    if(order.length!==byId.size||new Set(order).size!==order.length||order.some(id=>!byId.has(id)))return;values=residentOwnerArray379<Resource>();for(const id of order)values.push(byId.get(id)!);
-  }else if(sparse){values=writes.size?residentOwnerArraySlice379(old):old;for(const [id,row]of writes)values[oldSlots.get(id)!]=row;}
-  else values=nextResidentMembershipValues379(old,oldSlots,removed,writes,appended);
-  slots=sparse?before.slots:order?residentOrdinalSlots379(values):nextResidentOrdinalSlots379(before.slots,removed,appended,values);
+   slots=residentOrdinalSlots379(values);
+  }else{
+   values=nextResidentMembershipValues379(old,oldSlots,removed,writes,appended);
+   slots=nextResidentOrdinalSlots379(before.slots,removed,appended,values);
+  }
   const maxId=Math.max(before.maxId,decoded.maxId),state:State={epoch:packet.epoch,revision:packet.revision,values:values===old?old:sealedList(values,maxId),slots,maxId};
-  const edge:ResourceStructureCandidate|undefined=order?undefined:{beforeCount:old.length,afterCount:values.length,removed,
-   added:[...writes.keys()].filter(id=>!oldSlots.has(id)).map(id=>({id,afterOrdinal:slots.get(id)!})),updated:[...writes.keys()].filter(id=>oldSlots.has(id)).map(id=>({id,afterOrdinal:slots.get(id)!}))};
-  const baseEdge=edge?{...edge,updated:decoded.values.filter(row=>oldSlots.has(row.id)).map(row=>({id:row.id,afterOrdinal:slots.get(row.id)!}))}:undefined;
-  return {previous,state,packet:{...packet,resources:restored} as SnapshotMessage<true>,indices:sparse?[...touched].map(id=>slots.get(id)!):undefined,edge,baseEdge};
+  let edge:ResourceStructureCandidate|undefined,baseEdge:ResourceStructureCandidate|undefined;
+  if(!order){
+   const added:ResourceStructureCandidate['added'][number][]=[],updated:ResourceStructureCandidate['updated'][number][]=[],baseUpdated:ResourceStructureCandidate['updated'][number][]=[];
+   // The map's first keys are admitted full rows. The growth and life
+   // checks only admit existing identities, after those rows in order.
+   let ordinal=0;
+   for(const id of writes.keys()){
+    const full=ordinal++<decoded.values.length,afterOrdinal=slots.get(id)!;
+    if(full&&!oldSlots.has(id))added.push({id,afterOrdinal});
+    else{updated.push({id,afterOrdinal});if(full)baseUpdated.push({id,afterOrdinal});}
+   }
+   edge={beforeCount:old.length,afterCount:values.length,removed,added,updated};
+   baseEdge={...edge,updated:baseUpdated};
+  }
+  return {previous,state,packet:{...packet,resources:restored} as SnapshotMessage<true>,indices:undefined,edge,baseEdge};
  }
  canCommit(world:World,draft:PreparedResidentResources379):boolean {return this.drafts.has(draft)&&draft.generation===this.generation&&draft.previous===this.current&&world.resources===draft.state.values&&ownedLists.has(world.resources);}
  commit(world:World,draft:PreparedResidentResources379):void {if(!this.canCommit(world,draft))throw Error('Lost immutable resource predecessor');this.drafts.delete(draft);this.current=draft.state;}
