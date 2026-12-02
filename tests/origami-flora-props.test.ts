@@ -20,6 +20,7 @@ import { GraphicsStyleContext, withGraphicsStyle } from '../src/render/graphics-
 import { DEFAULT_GRAPHICS_STYLE_PREFERENCES } from '../src/ui3d/native-preferences';
 import { ResourceLayer } from '../src/render/ResourceLayer';
 import { PlantClusterLayer } from '../src/render/PlantClusterLayer';
+import { SURFACE_STROKE_FACE, SURFACE_STROKE_UV } from '../src/render/surfaces/NaturalSurfaceModels';
 import {createGroundCoverModels,groundCoverPanels} from '../src/render/wild-ground-cover';
 
 test('wild ground covers carry distinct folded silhouettes in the original crown budget',()=>{
@@ -145,7 +146,7 @@ test('requested-key geometry builds allocate only used assets without unbound ac
   finally { Object.values(assets).forEach(g => g?.dispose()); }
 });
 
-test('resource integration retains two opaque sources and four batched reference companions, masks, wind and growth', () => {
+test('resource integration retains two inked surfaces and two wear companions with masks, wind and growth', () => {
   const w = world(), r = plant('oak'); w.resources = [r];
   const context = new GraphicsStyleContext({ ...DEFAULT_GRAPHICS_STYLE_PREFERENCES, style: 'origami' });
   const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true }); material.userData.rendererOwned = true;
@@ -157,8 +158,8 @@ test('resource integration retains two opaque sources and four batched reference
     layer.update(w, true, undefined, undefined, appearance);
     const meshes = (group.children[0] as THREE.Group).children as (THREE.Mesh|THREE.LineSegments)[];
     const surfaces=meshes.filter(mesh=>!mesh.userData.referenceCompanion);
-    expect(surfaces).toHaveLength(2);expect(meshes).toHaveLength(6);
-    expect(meshes.filter(mesh=>mesh instanceof THREE.Mesh&&(mesh.material as THREE.NodeMaterial).userData.origamiBrush)).toHaveLength(2);
+    expect(surfaces).toHaveLength(2);expect(meshes).toHaveLength(4);
+    expect(meshes.filter(mesh=>mesh instanceof THREE.Mesh&&(mesh.material as THREE.NodeMaterial).userData.origamiBrush)).toHaveLength(0);
     expect(meshes.filter(mesh=>mesh.userData.referenceCompanion==='wear')).toHaveLength(2);
     const canopy = surfaces.find(mesh => mesh.name === 'tree-canopy')!;
     expect(canopy.geometry.drawRange.count).toBeGreaterThan(0);
@@ -169,10 +170,14 @@ test('resource integration retains two opaque sources and four batched reference
       // Original prism-face boundaries must survive chunk merging: cropping
       // them into a texture atlas interior would erase the kraft edge treatment.
       if(!mesh.userData.referenceCompanion){
-        const faceUvs = Array.from(mesh.geometry.getAttribute('uv').array);
-        expect(faceUvs).toContain(0); expect(faceUvs).toContain(1);
-      }
-      expect(mesh.geometry.getAttribute('origamiPaint').count).toBe(mesh.geometry.getAttribute('position').count);
+        const faceUvs=mesh.geometry.getAttribute('surfaceUv');
+        expect(faceUvs.count).toBe(mesh.geometry.getAttribute('position').count);
+        const uvs=Array.from({length:faceUvs.count},(_,i)=>[faceUvs.getX(i),faceUvs.getY(i)]).flat();
+        expect(uvs.every(value=>Number.isFinite(value)&&value>=0&&value<=1)).toBe(true);
+        expect(Math.max(...uvs)).toBeGreaterThan(Math.min(...uvs));
+        expect((mesh.material as THREE.NodeMaterial).colorNode).not.toBeNull();
+        expect(mesh.geometry.getAttribute('origamiPaint').count).toBe(mesh.geometry.getAttribute('position').count);
+      }else expect(mesh.geometry.getAttribute('uv').count).toBe(mesh.geometry.getAttribute('position').count);
     }
     const geometry = canopy.geometry, oldPositions = Array.from(geometry.getAttribute('position').array);
     r.growth = .5; layer.update(w, false, undefined, undefined, appearance);
@@ -186,19 +191,23 @@ test('resource integration retains two opaque sources and four batched reference
   } finally { layer.dispose(); material.dispose(); context.dispose(); }
 });
 
-test('physical grass retains one resident surface with a matching Origami brush companion', () => {
+test('physical grass keeps the same silhouette and carries Origami ink on its sole resident surface', () => {
   const context = new GraphicsStyleContext({ ...DEFAULT_GRAPHICS_STYLE_PREFERENCES, style: 'origami' });
   const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true });
   const folded = withGraphicsStyle(context, () => new PlantClusterLayer(material)), ordinary = new PlantClusterLayer(material);
   try {
-    expect(folded.group.children).toHaveLength(2); expect(ordinary.group.children).toHaveLength(1);
-    expect((folded.group.children[1] as THREE.Mesh).geometry.userData.origamiBrushPrebuilt).toBe(true);
+    expect(folded.group.children).toHaveLength(1); expect(ordinary.group.children).toHaveLength(1);
     const foldedGeometry = (folded.group.children[0] as THREE.Mesh).geometry;
     const ordinaryGeometry = (ordinary.group.children[0] as THREE.Mesh).geometry;
     foldedGeometry.computeBoundingBox(); ordinaryGeometry.computeBoundingBox();
-    expect(foldedGeometry.boundingBox!.max.y).toBeCloseTo(1, 7);
-    // Both appearances now share the authored silhouette; only Origami adds ink.
-    expect(Array.from(foldedGeometry.getAttribute('position').array)).toEqual(Array.from(ordinaryGeometry.getAttribute('position').array));
+    expect(foldedGeometry.boundingBox).toEqual(ordinaryGeometry.boundingBox);
+    const corners=(geometry:THREE.BufferGeometry)=>{
+      const position=geometry.getAttribute('position');
+      return Array.from({length:geometry.index?.count??position.count},(_,i)=>new THREE.Vector3().fromBufferAttribute(position,geometry.index?.getX(i)??i).toArray());
+    };
+    expect(corners(foldedGeometry)).toEqual(corners(ordinaryGeometry));
+    expect(foldedGeometry.getAttribute(SURFACE_STROKE_FACE).count).toBe(foldedGeometry.getAttribute('position').count);
+    expect(foldedGeometry.getAttribute(SURFACE_STROKE_UV).count).toBe(foldedGeometry.getAttribute('position').count);
   } finally { folded.dispose(); ordinary.dispose(); material.dispose(); context.dispose(); }
 });
 

@@ -30,7 +30,9 @@ test('portraits project true common-rig triangles with Source nose/jaw/torso, di
  const yaw=.24,pitch=.18,eye=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)),project=(p:V)=>[48+(p[0]*Math.cos(yaw)-p[2]*Math.sin(yaw))*91,9+(1.52-(p[1]*Math.cos(pitch)-(p[0]*Math.sin(yaw)+p[2]*Math.cos(yaw))*Math.sin(pitch)))*89].map(n=>Number(n.toFixed(2))).join(',');
  const triangles=(name:string,bone:number,place:(p:V,v:number)=>V=(p,v)=>{
    const [x,y,z]=shape(p,bone),fitWeight=fit.getW(v);
-   return [x+(fitWeight>0?(fitWeight-1)*.23:0),y,z];
+   // The high part of a positive fit word stores the chest rise. This male
+   // Hulk uses only the low diagonal correction, based on shoulder minus waist.
+   return [x+(fitWeight>0?(fitWeight%2-1)*(1.38-1.15):0),y,z];
  })=>{const part=ranges.find(p=>p.id===name);if(!part)throw Error('Actual part missing: '+name);const result:string[]=[];for(let at=part.start;at<part.start+part.count;at+=3){const p=[0,1,2].map(c=>{const v=draw?.getX(at+c)??at+c;return place([position.getX(v),position.getY(v),position.getZ(v)],v);});if(p.every(v=>v[1]<.54))continue;const a=new THREE.Vector3(...p[0]!),b=new THREE.Vector3(...p[1]!),c=new THREE.Vector3(...p[2]!);if(new THREE.Triangle(a,b,c).getNormal(new THREE.Vector3()).dot(eye)>0)result.push(p.map(project).join(' '));}expect(result.length,'No visible actual triangles for '+name).toBeGreaterThan(0);return result;};
  const basic=apparelAppearance(),defaultContext=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'default'}),origamiContext=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'origami',impasto:0,wear:0});
  try{
