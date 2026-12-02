@@ -925,10 +925,17 @@ export class SceneRenderCore {
       this.reportFailure(`Erreur du périphérique graphique : ${detail}`);
     };
     this.scene.matrixAutoUpdate = false;
-    // In the closed game presentation these are permanent identity-local
-    // containers. All placement is in child/instance transforms; a routine
-    // RAF must not dirty the world matrices of every resident chunk.
-    if(this.applicationContext)for(const group of [this.terrainGroup,this.resourceGroup,this.structureGroup,this.jobGroup,this.pileGroup,this.storageGroup])retainFixedLocalMatrix(group);
+    // Closed producers keep these local transforms for their whole lifetime.
+    // Doors, arrivals and overlays still update their moving descendants.
+    // Floor, filth and roof surfaces write world placement in their buffers.
+    if(this.applicationContext)for(const object of [
+      this.terrainGroup,this.resourceGroup,this.structureGroup,this.jobGroup,this.pileGroup,this.storageGroup,
+      this.hygiene.group,this.hygiene.filth.mesh,this.roofs.surface,...this.roofs.surface.children,this.roofs.areas,
+      this.doors.group,this.walls.group,this.crops.group,this.growing.group,this.allowedAreaLayer.group,
+      this.constructionPreview.group,this.constructionGhosts.group,this.recreationHints.group,this.actionFeedback.group,
+      this.structureVfx.group,this.podRescue.group,this.orbitalDelivery.group,this.startingArrival.group,this.raidPods.group,
+      this.animalCargo.group,this.wind.group,this.snowSurface.group,this.geysers.group,
+    ])retainFixedLocalMatrix(object);
     // WebGPU has selected its HDR/MSAA target before this public callback, but
     // has not begun the scene pass. Composing here avoids an intermediate screen
     // output transform while preserving room -> bundles -> objects draw order.
