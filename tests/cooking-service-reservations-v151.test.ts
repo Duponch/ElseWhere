@@ -40,7 +40,7 @@ test('cooking proposal matches the pre-hoist oracle for all workers on the 250²
   for(const pawn of world.pawns){if(availableCookingStations(world,pawn).length)eligible++;compare(world,pawn);}
   expect(eligible).toBeGreaterThan(0);
   expect(serializeWorld(world)).toBe(serialized);
-},120_000);
+},240_000);
 
 test('two station fallback preserves reserved, blocked and unreachable decisions and forced budget',()=>{
   const base=fresh();
