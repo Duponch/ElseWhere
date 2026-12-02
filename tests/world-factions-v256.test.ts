@@ -83,7 +83,7 @@ test('settlement stock draft requires real arrival and exact target; refusals al
 });
 
 test('scalar stock extraction preserves legacy arrival output, freshness no-op and strict restock boundary',()=>{
- const w=generateWorld(718,16,16);delete w.civilianPost;const base={seed:w.seed,tick:w.tick,nextId:w.nextId},draft=draftCommercialPostStock(base)!;
+ const w=generateWorld(718,16,16);delete w.civilianPost;const base={seed:w.seed,tick:w.tick,nextId:w.nextId,schemaVersion:w.schemaVersion},draft=draftCommercialPostStock(base)!;
  expect(ensureCommercialPost(w)).toBe(true);expect(w.civilianPost).toEqual(draft.post);expect(w.nextId).toBe(draft.nextId);
  const post=w.civilianPost!,next=w.nextId;Object.defineProperty(w,'civilianPost',{configurable:true,enumerable:true,get:()=>post,set(){throw Error('Fresh stock must not be committed again');}});
  expect(ensureCommercialPost(w)).toBe(true);expect(w.nextId).toBe(next);
