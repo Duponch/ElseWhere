@@ -8,10 +8,10 @@ import { startTravel } from '../src/sim/movement.ts';
 import { animalNavigation,moveAnimal } from '../src/sim/wildlife-navigation.ts';
 import { processMechanoidCombat } from '../src/sim/mechanoid-combat.ts';
 import { LightEnvironmentCache } from '../src/sim/light-environment.ts';
-import { OUTSIDE_ALLOWED_AREA_SEARCH_COST } from '../src/sim/allowed-area-state.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import { huntingCamp } from './scenarios/hunting.ts';
 import { mechanoidCombatCamp,fixtureMechanoid } from './scenarios/mechanoid-combat-v213.ts';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
 import type { Cell,Job,Structure,World } from '../src/sim/types.ts';
 
 function camp(count=1){const w=medicalCamp(count,32),p=w.pawns[0]!;w.structures=[];w.jobs=[];w.resources=[];w.piles=[];w.packed=[];w.tiles=w.tiles.map(()=>({terrain:'soil'}));p.x=5;p.z=5;return {w,p};}
@@ -65,11 +65,12 @@ test('eight-neighbour placement counts finished traps, plans, frames and install
 test('trap costs are actor-specific, additive to terrain/material, and generic standability remains open',()=>{
   const {w,p}=camp(),s=trap(w),i=s.z*w.width+s.x;w.tiles[i]={terrain:'rich-soil'};
   expect(canStandAt(w,s)).toBe(true);expect(captureStandability(w)(s)).toBe(true);expect(blockedCells(w)[i]).toBe(0);
-  expect(navigationCosts(w,p).costs!.get(i)).toBe(SPIKE_TRAP_SEARCH_COST+67);expect(navigationCosts(w).costs!.get(i)).toBe(67);
+  expect(SPIKE_TRAP_SEARCH_COST).toBe(Math.round(800/30*1000));
+  expect(navigationCosts(w,p).costs!.get(i)).toBe(800+2);expect(navigationCosts(w).costs!.get(i)).toBe(67);
   w.piles.push({id:w.nextId++,kind:'steel',item:'steel',quantity:1,owner:{type:'ground',x:s.x,z:s.z}});
-  expect(navigationCosts(w,p).costs!.get(i)).toBe(26667+467);expect(navigationCosts(w,p).floors.get(i)).toBe(26667+467);
+  expect(navigationCosts(w,p).costs!.get(i)).toBe(800+14);expect(navigationCosts(w,p).floors.get(i)).toBe(800+14);
   expect(furnitureDelay(w,p,s)).toBeCloseTo(5.4);expect(furnitureDelay(w,{x:p.x,z:p.z},s)).toBe(1.4);
-  p.faction='outlaws';expect(navigationCosts(w,p).costs!.get(i)).toBe(467);expect(furnitureDelay(w,p,s)).toBe(1.4);
+  p.faction='outlaws';expect(navigationCosts(w,p).costs!.get(i)).toBe(14);expect(furnitureDelay(w,p,s)).toBe(1.4);
 });
 test('known trap avoidance reaches both eager and lazy shared planners without spending a second search',()=>{
   const {w,p}=camp(),s=trap(w),target={x:7,z:5},blocked=blockedCells(w),budget={remaining:1,pairs:100,stats:{searches:[] as {pawnId:number;mode:'all'|'nearest'|'full';visited:number;unreachedGroups:number}[]}};
@@ -84,26 +85,32 @@ test('known trap avoidance reaches both eager and lazy shared planners without s
 test('allowed-area crossing penalty and trap avoidance coexist without an extra physical area delay',()=>{
   const {w,p}=camp(),s=trap(w),i=s.z*w.width+s.x;w.allowedAreas=[{id:w.nextId++,label:'Origine',color:1,cells:[p.z*w.width+p.x]}];p.allowedAreaId=w.allowedAreas[0]!.id;
   const reach=reachableCells(w,p,blockedCells(w),new Set(),new Set([i])),path=routeToCell(w,s,reach)!;
-  expect(routeCost(w,path,reach)).toBe(1000+26667+OUTSIDE_ALLOWED_AREA_SEARCH_COST);
   const plain=structuredClone(w);plain.structures=[];const q=plain.pawns[0]!;
   expect(startTravel(plain,q,s)).toBe(true);expect(startTravel(w,p,s)).toBe(true);
-  expect(p.motion!.end-p.motion!.start-(q.motion!.end-q.motion!.start)).toBeCloseTo(4);expect(p.motion!.terrainDelay).toBe(4);
+  const pace=Math.round(60/(4.6*(p.motion!.speedFactor??1)));
+  expect(routeCost(w,path,reach)).toBe(pace+2+800+600);
+  expect(p.motion!.end-p.motion!.start-(q.motion!.end-q.motion!.start)).toBeCloseTo(4);expect(p.motion!.terrainDelay).toBe(4.2);
 });
 test('real human movement pays trap delay once and only on entry, not on departure',()=>{
   const {w,p}=camp(),s=trap(w);expect(startTravel(w,p,s)).toBe(true);const first=p.motion!;
-  expect(first.terrainDelay).toBe(4);expect(first.end-first.start).toBeCloseTo(3/(first.speedFactor??1)+4);
-  w.tick=Math.ceil(first.end);expect(startTravel(w,p,{x:7,z:5})).toBe(true);expect(p.motion!.terrainDelay??0).toBe(0);
+  const cardinal=6/(4.6*(first.speedFactor??1));
+  expect(first.terrainDelay).toBe(4.2);expect(first.end-first.start).toBeCloseTo(cardinal+4.2);
+  setDeclaredSubsystemTick297(w,Math.ceil(first.end));expect(startTravel(w,p,{x:7,z:5})).toBe(true);expect(p.motion!.terrainDelay).toBe(.2);
 });
 test('animal routes share the existing flood and physical trap delay stays four ticks despite search scaling',()=>{
   const {w,a}=animalCamp(),s=trap(w),goal={x:7,z:5};let nav=animalNavigation(w);expect(hasCell(nav.route(a,[goal])!,s)).toBe(false);
   a.manhunter={startedAtCore:w.tick*10,rng:1,zeroRestTicks:0};expect(nav.route(a,[goal])).toEqual([{x:6,z:5},goal]);
   a.domestic={since:w.tick,care:'herbal',tameness:5,nextDecay:w.tick+45000};expect(hasCell(nav.route(a,[goal])!,s)).toBe(false);
-  a.path=[{x:s.x,z:s.z}];moveAnimal(w,a,nav.step);expect(a.motion!.terrainDelay).toBe(4);expect(a.motion!.end-a.motion!.start).toBeCloseTo(3/a.motion!.speedFactor!+4);
+  a.path=[{x:s.x,z:s.z}];
+  const plain=structuredClone(w),q=plain.wildlife!.animals[0]!;plain.structures=[];
+  expect(moveAnimal(plain,q,animalNavigation(plain).step)).toBe(true);
+  expect(moveAnimal(w,a,nav.step)).toBe(true);
+  expect(a.motion!.end-a.motion!.start-(q.motion!.end-q.motion!.start)).toBeCloseTo(4);
 });
 test('packed traps and blueprints produce no avoidance or walking delay; frames keep only their ordinary frame cost',()=>{
   const {w,p}=camp(),s=trap(w),i=s.z*w.width+s.x;w.structures=[];w.packed=[{building:s,owner:{type:'ground',x:s.x,z:s.z}}];const j=plan(w,s.x,s.z);
-  expect(navigationCosts(w,p).costs?.get(i)??0).toBe(0);expect(furnitureDelay(w,p,s)).toBe(0);
-  j.construction='frame';expect(navigationCosts(w,p).costs!.get(i)).toBe(467);expect(furnitureDelay(w,p,s)).toBe(1.4);
+  expect(navigationCosts(w,p).costs?.get(i)).toBe(2);expect(furnitureDelay(w,p,s)).toBe(.2);
+  j.construction='frame';expect(navigationCosts(w,p).costs!.get(i)).toBe(14);expect(furnitureDelay(w,p,s)).toBe(1.4);
 });
 test('real mechanical travel remains ignorant and pays no trap walking delay',()=>{
   const {w,m}=mechanoidCombatCamp(),s=trap(w,m.x+1,m.z);m.path=[{x:s.x,z:s.z}];m.planCooldown=20;

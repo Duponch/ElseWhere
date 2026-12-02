@@ -18,6 +18,9 @@ import { fixtureMechanoid } from './scenarios/mechanoid-combat-v213.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { reconcilePawnHealth } from '../src/sim/health.ts';
 import { validateMedicalRecord } from '../src/sim/injury-validation.ts';
+import {applyCommand,stepWorld} from '../src/sim/engine.ts';
+import {animalRescueCamp} from './helpers/animal-rescue-v310';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
 
 test.each<[ConstructionMaterial,number]>([
   ['wood',8],['steel',20],['sandstone-blocks',10],['granite-blocks',13],
@@ -96,8 +99,8 @@ test('stale RNG, changed claims and consumed plans cannot adopt a prepared impac
 });
 
 test('temporal health preparation happens only in the draft and matches the ordinary producer',()=>{
-  const w=medicalCamp(),p=w.pawns[0]!;controlledInjury(w,p,'left-arm',3000);w.tick++;
-  // This is the producer's pre-physiology phase, not a publishable checkpoint.
+  const w=medicalCamp(),p=w.pawns[0]!;controlledInjury(w,p,'left-arm',3000);setDeclaredSubsystemTick297(w,w.tick+1);
+  // The deferred clinical clock is still due, as at the producer's pre-physiology phase.
   const before=structuredClone(w),reference=structuredClone(w),r=reference.pawns[0]!,damage=8*(.8+.4*healthRandom(reference));
   updatePawnHealth(reference,r);
   let record=r.health!;for(let n=0;n<5&&!record.death;n++)record=resolveUnarmoredMelee(record,{damage,kind:'stab'},()=>healthRandom(reference)).record;
@@ -168,21 +171,21 @@ test('namespace, material, clock and independently carried patient refusals are 
 });
 
 test('carrier fall releases the same living animal and retains its captured edge',()=>{
-  const w=medicalCamp(),p=w.pawns[0]!;
-  w.resources.push({id:w.nextId++,kind:'berries',x:10,z:10,amount:10,growth:1,growthTick:w.tick});enableWildlife(w,1);const a=w.wildlife!.animals[0]!;
-  a.domestic={since:w.tick,care:'best',tameness:1,nextDecay:w.tick+600};
-  a.health={...createMedicalRecord(w.tick),body:a.species,bloodLoss:Math.round(BLOOD_UNIT*.7)};a.state='downed';
-  const spotId=w.nextId++;w.structures.push({id:spotId,kind:'animal-sleeping-spot',x:16,z:16,orientation:0,footprint:'standard',medical:true});
-  p.priorities.doctor=1;p.state='moving';
-  p.animalRescue={animalId:a.id,spotId,phase:'carry',forced:true};
-  p.motion={from:{x:p.x-1,z:p.z},to:{x:p.x,z:p.z},start:w.tick-1,end:w.tick+2};p.moveCooldown=2;
-  Object.assign(a,{x:p.x,z:p.z,motion:structuredClone(p.motion)});controlledInjury(w,p,'torso',34000);w.rng=1;
+  const {world:w,doctorId,animalId,medicalSpot}=animalRescueCamp();
+  const p=w.pawns.find(actor=>actor.id===doctorId)!,a=w.wildlife!.animals.find(animal=>animal.id===animalId)!;
+  w.structures.push({id:w.nextId++,kind:'animal-sleeping-spot',...medicalSpot,orientation:0,footprint:'standard',medical:true});
+  p.priorities.doctor=1;
+  expect(applyCommand(w,{type:'order-animal-rescue',pawnId:p.id,animalId}).ok).toBe(true);
+  for(let i=0;i<500&&(p.animalRescue?.phase!=='carry'||!p.motion||p.motion.end<=w.tick);i++)stepWorld(w);
+  expect(p.animalRescue?.phase).toBe('carry');expect(p.motion?.end).toBeGreaterThan(w.tick);
+  const piles=structuredClone(w.piles);
+  controlledInjury(w,p,'torso',34000);w.rng=1;
   expect(validateWorld(w)).toEqual([]);
   const before=serializeWorld(w);expect(planSpikeTrapImpact(w,combatTargetKey(a),'steel',w.tick*10)).toBeUndefined();
   expect(serializeWorld(w)).toBe(before);
   const plan=planSpikeTrapImpact(w,combatTargetKey(p),'steel',w.tick*10)!;expect(commitSpikeTrapImpact(w,plan)).toBe(true);
   expect(p.animalRescue).toBeUndefined();expect(w.wildlife!.animals[0]).toBe(a);expect(a.state).toBe('downed');
-  expect(a.motion).toEqual(p.motion);expect(a.path).toEqual([]);expect(w.piles).toEqual([]);
+  expect(a.motion).toEqual(p.motion);expect(a.path).toEqual([]);expect(w.piles).toEqual(piles);
   expect(validateWorld(w)).toEqual([]);
 });
 
