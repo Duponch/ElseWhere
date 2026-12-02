@@ -1,4 +1,5 @@
 import {beforeAll,expect,test} from 'vitest';
+import {withHistoricalVersion} from './scenarios/old-schema';
 import {generateGeographicWorldDraft256,type GeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts';
 import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
 import {captureGeneratedGeography256,type CampaignGeography256} from '../src/sim/world-geography-owner-256.ts';
@@ -94,5 +95,6 @@ test('commit creates settlement directly, retains original people and exact RAW 
  expect(f.w.nextId).toBeGreaterThan(before.nextId);expect(f.w.worldMaps!.sites.some(s=>s.kind==='camp')).toBe(false);expect(f.w.worldMaps!.retired.some(s=>s.kind==='camp')).toBe(false);expect(f.w.worldGroups!.groups).toHaveLength(0);
  flushRegisteredMap(map);const raw=serializeCampaign(f.w);expect(serializeCampaign(deserializeCampaign(raw))).toBe(raw);expect(entry.commit().ok).toBe(false);
  const missingBirth=JSON.parse(raw);delete missingBirth.worldMaps.sites[0].settledAt;expect(()=>deserializeCampaign(JSON.stringify(missingBirth))).toThrow();
- const old=JSON.parse(raw);old.schemaVersion=258;delete old.worldMaps.sites[0].settledAt;expect(()=>deserializeCampaign(JSON.stringify(old))).toThrow(/258/);
+ const old=JSON.parse(raw);delete old.worldMaps.sites[0].settledAt;
+ expect(()=>deserializeCampaign(withHistoricalVersion(old,258))).toThrow('Invalid or future geographic renewal before hydration.');
 },120000);
