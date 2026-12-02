@@ -20,6 +20,10 @@ import {PARTIAL_STORAGE_HAUL_VERSION} from '../src/sim/storage-haul-431.ts';
 import {footprintCells} from '../src/sim/definitions.ts';
 import type {Cell,MaterialPile,Pawn,Resource,Structure} from '../src/sim/types.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
+import {productionResearchUnlocked,existingProductionAllowed} from '../src/sim/machining.ts';
+import {smithingWorkTotal267} from '../src/sim/smithing-content-267.ts';
+import {auditImportedReservations} from '../src/import/rimworld/import-reservation-audit.ts';
+import {newPowerState} from '../src/sim/power-rules.ts';
 
 function context(count=1):ImportContext{
  const save=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8')),w=medicalCamp(count),coords=new RwsLocalCoordinates(w.width,w.height);
@@ -44,6 +48,34 @@ function pile(ctx:ImportContext,ref:string,quantity:number,owner:MaterialPile['o
  addMaterial(ctx.w,kind,quantity,owner,item);const p=ctx.w.piles.at(-1)!;ctx.thingIds.set(ref,p.id);return p;
 }
 const check=(ctx:ImportContext)=>{expect(validateWorld(ctx.w)).toEqual([]);expect(validateWorld(deserializeWorld(serializeWorld(ctx.w)))).toEqual([]);};
+
+it('resumes existing shell and breach-axe bills and their six source reservations without adding research',()=>{
+ const ctx=context(2),w=ctx.w,[a,b]=w.pawns;
+ w.research={project:null,points:0};
+ const shell:Structure=fixtureBuilding(w,'machining-table',17,12),smith:Structure=fixtureBuilding(w,'electric-smithy',17,18);
+ Object.assign(shell,{material:'steel',power:newPowerState('machining-table')});Object.assign(smith,{material:'steel',power:newPowerState('electric-smithy')});
+ const shellBill=newCookingBill(w.nextId++,'make-shell-high-explosive'),axeBill=newCookingBill(w.nextId++,'make-breach-axe');
+ shell.bills=[shellBill];smith.bills=[axeBill];
+ a!.priorities.craft=1;b!.priorities.smith=1;
+ for(const p of [a!,b!]){delete p.background;delete p.traits;p.skills.crafting={level:8,xp:0,dailyXp:0,passion:0};}
+ const shellSpot=cookingSpot(shell),smithSpot=cookingSpot(smith);
+ const steel=pile(ctx,'Steel1',15,{type:'ground',x:shellSpot.x-1,z:shellSpot.z},'steel','steel');
+ const chem=pile(ctx,'Fuel1',15,{type:'ground',x:10,z:13},'chemfuel','chemfuel');
+ const progress=smithingWorkTotal267('make-breach-axe','uranium')-7558222;
+ const work:MaterialPile={id:w.nextId++,item:'unfinished-breach-axe',kind:'unfinished',quantity:1,owner:{type:'ground',x:smithSpot.x-1,z:smithSpot.z},smithingWork:{recipe:'make-breach-axe',material:'uranium',authorId:b!.id,billId:axeBill.id,progress,parts:[{item:'uranium',quantity:50}]}};
+ w.piles.push(work);Object.assign(b!,smithSpot);
+ for(const [name,id] of [['Shell1',shell.id],['Smith1',smith.id],['Bill_Shell_1',shellBill.id],['Bill_Axe_2',axeBill.id],['Unfinished1',work.id]] as const)ctx.thingIds.set(name,id);
+ sourceJob(ctx,a!,`<def>DoBill</def><loadID>1</loadID><targetA>Thing_Shell1</targetA><targetB>Thing_Fuel1</targetB><bill>Bill_Shell_1</bill><count>15</count><placedThings><li><thing>Thing_Steel1</thing><count>15</count></li></placedThings>`,'<curToilIndex>4</curToilIndex>');
+ sourceJob(ctx,b!,'<def>DoBill</def><loadID>2</loadID><targetA>Thing_Smith1</targetA><targetB>Thing_Unfinished1</targetB><bill>Bill_Axe_2</bill><count>50</count>','<curToilIndex>14</curToilIndex><workLeft>7558.22168</workLeft>');
+ const receipts=[[a!,'Shell1',shellSpot,1,'Fuel1'],[b!,'Smith1',smithSpot,2,'Unfinished1']] as const;
+ ctx.map.node.children.push(...parseXml(`<map><reservationManager><reservations>${receipts.flatMap(([p,station,spot,job,ingredient])=>[station,raw(ctx,spot),ingredient].map(target=>`<li><claimant>Thing_Human${p.id}</claimant><target>${target.startsWith('(')?target:'Thing_'+target}</target><job>Job_${job}</job><maxPawns>1</maxPawns><stackCount>-1</stackCount></li>`)).join('')}</reservations></reservationManager></map>`).children);
+ const research=structuredClone(w.research);refreshStock(w);importActiveJobs(ctx);auditImportedReservations(ctx);
+ expect(productionResearchUnlocked(w,shellBill.recipe)).toBe(false);expect(productionResearchUnlocked(w,axeBill.recipe)).toBe(false);
+ const legacy=JSON.parse(asOldSchema(serializeWorld(w),430)) as typeof w;expect(existingProductionAllowed(legacy,shellBill.recipe)).toBe(false);
+ expect(a!.cooking).toMatchObject({billId:shellBill.id,phase:'gather',ingredients:[{pileId:steel.id,quantity:15,stage:'placed'},{pileId:chem.id,quantity:15,stage:'source'}]});
+ expect(b!.cooking).toMatchObject({billId:axeBill.id,phase:'work',progress,ingredients:[{pileId:work.id,quantity:1,stage:'placed'}]});
+ expect(w.research).toEqual(research);expect(ctx.notes.after.get('active-jobs')).toBe(2);expect(ctx.notes.after.get('reservations')).toBe(6);check(ctx);
+});
 
 it('restores actual haul pickup reservation and carried delivery, not the fictive future quota',()=>{
  const ctx=context(2),w=ctx.w,[a,b]=w.pawns;

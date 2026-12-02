@@ -1,3 +1,6 @@
+import {disposalIngredientAllowed,DISPOSAL_INPUTS} from './burn-apparel-rules.ts';
+import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
+import {isUtilityApparel416,isPackApparel416} from './utility-apparel-content-416.ts';
 import {GUNS_FACTS_342,isGun342} from './guns-342.ts';
 import {isLongswordItem270,longswordMaterial270,longswordUnits270} from './longsword-content-270.ts';
 import {isSpearItem272,spearMaterial272,spearUnits272} from './spear-content-272.ts';
@@ -33,6 +36,13 @@ export function smeltingHitPointsPercent(hitPoints:number,maxHitPoints:number):n
 }
 /** Ownership belongs to the caller: this same filter applies to ground and held stages. */
 export function smeltingIngredientAllowed(bill:CookingBill,pile:MaterialPile):boolean {
+  if(bill.recipe==='smelt-or-destroy'){
+    // ThingFilter ignores a quality range when the actual Thing has no
+    // CompQuality. Its normalized local state may still contain 'normal'.
+    const noQuality=isOrdnance402(pile.item)&&!ordnanceHasQuality402(pile.item)||isUtilityApparel416(pile.item)&&!isPackApparel416(pile.item);
+    return pile.item!=='elephant-tusk'&&disposalIngredientAllowed({...bill,recipe:pile.kind==='weapon'?'destroy-weapon':'destroy-apparel',
+      ...noQuality&&validSmeltFilter(bill.smeltFilter)?{smeltFilter:{...bill.smeltFilter,qualityMin:'awful',qualityMax:'legendary'}}:{}},pile);
+  }
   if(bill.recipe==='smelt-slag')return materialAllowedForPlayer256(pile)&&pile.item==='slag-steel-chunk'&&pile.kind==='chunk'&&pile.quantity===1&&bill.filters['slag-steel-chunk']===true&&pile.weapon===undefined&&pile.apparel===undefined&&pile.corpse===undefined&&(pile.damage===undefined||Number.isSafeInteger(pile.damage)&&pile.damage>=1&&pile.damage<300);
   if(bill.recipe==='smelt-apparel'){
     if(!validSmeltFilter(bill.smeltFilter)||!materialAllowedForPlayer256(pile)||!isSmithingApparel267(pile.item)||smithingApparelStuff267(pile.item)==='wood'
@@ -60,6 +70,7 @@ export function smeltingIngredientAllowed(bill:CookingBill,pile:MaterialPile):bo
   return hp>=filter.hpMin&&hp<=filter.hpMax&&quality>=WEAPON_QUALITIES.indexOf(filter.qualityMin)&&quality<=WEAPON_QUALITIES.indexOf(filter.qualityMax);
 }
 export function validSmeltingIngredients(parts:readonly {item:unknown;quantity:number}[],recipe:unknown='smelt-weapon'):boolean {
+  if(recipe==='smelt-or-destroy')return parts[0]?.item!=='elephant-tusk'&&parts.length===1&&parts[0]!.quantity===1&&[...DISPOSAL_INPUTS['destroy-weapon'],...DISPOSAL_INPUTS['destroy-apparel']].some(item=>item===parts[0]!.item);
   return parts.length===1&&parts[0]!.quantity===1&&(recipe==='smelt-slag'?parts[0]!.item==='slag-steel-chunk':recipe==='smelt-apparel'?isSmithingApparel267(parts[0]!.item)&&smithingApparelStuff267(parts[0]!.item)!=='wood':isWeaponItem(parts[0]!.item)&&SMELTING_WEAPONS.includes(parts[0]!.item));
 }
 /** Smelting has no skill or learning; delivered WorkSpeedGlobal remains neutral. */
@@ -80,6 +91,7 @@ export function smeltingYield(item:WeaponItem|SmithingApparel267,random:()=>numb
   return roundYield((isGun342(item)?GUNS_FACTS_342[item].steel:item==='bolt-action-rifle'||item==='pump-shotgun'?60:item==='emp-launcher'?75:item==='machine-pistol'?45:30)*.25,random);
 }
 export function validSmeltingProduct(item:unknown,quantity:unknown,recipe:unknown='smelt-weapon',version:number=SCHEMA_VERSION):boolean {
+  if(recipe==='smelt-or-destroy')return version>=433&&Number.isSafeInteger(quantity)&&Number(quantity)>=1&&Number(quantity)<=425&&['steel','plasteel','uranium','silver','gold'].includes(String(item));
   if(recipe==='smelt-apparel')return Number.isInteger(quantity)&&(['steel','plasteel','uranium'].includes(String(item))?[10,42,43].includes(Number(quantity)):['silver','gold'].includes(String(item))&&[100,425].includes(Number(quantity)));
   if(recipe==='smelt-slag')return item==='steel'&&typeof quantity==='number'&&Number.isInteger(quantity)&&quantity>=1&&quantity<=15;
   // Output can already have deposited a fraction into a partly filled stack.

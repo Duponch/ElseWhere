@@ -1,3 +1,4 @@
+import {smeltOrDestroyDescription433} from '../sim/smelt-or-destroy-content-433';
 import {isOrbitalTargeter421,isUtilityApparel416,isPackApparel416,UTILITY_APPAREL_416} from '../sim/utility-apparel-content-416.ts';
 import {masteredReleaseAnimals415} from '../sim/animal-defense-415.ts';
 import {ROCKET_SWARM_414} from '../sim/rocket-swarm-content-414.ts';
@@ -729,7 +730,8 @@ function billRows(world: World, structure: Structure, billId?:number): NativeRow
       ]});
       continue;
     }
-    rows.push(status,choices(`bill-mode-${bill.id}`, 'Répéter', bill.mode, ['smelt-weapon', 'smelt-apparel', 'cremate-corpse', 'burn-apparel'].includes(bill.recipe) ? ['times', 'forever'] as const : ['times', 'until', 'forever'] as const, mode => edit(settings => { settings.mode = mode; }), mode => ({ times: 'Faire X fois', until: 'Jusqu’à X en réserve', forever: 'Sans limite' })[mode]),
+    if(bill.recipe==='smelt-or-destroy')rows.push(row(`bill-description-${bill.id}`,'Fonte et destruction',smeltOrDestroyDescription433));
+    rows.push(status,choices(`bill-mode-${bill.id}`, 'Répéter', bill.mode, ['smelt-or-destroy','smelt-weapon', 'smelt-apparel', 'cremate-corpse', 'burn-apparel'].includes(bill.recipe) ? ['times', 'forever'] as const : ['times', 'until', 'forever'] as const, mode => edit(settings => { settings.mode = mode; }), mode => ({ times: 'Faire X fois', until: 'Jusqu’à X en réserve', forever: 'Sans limite' })[mode]),
       numberRow(`bill-target-${bill.id}`, 'Quantité', bill.target, 0, 9999, target => edit(settings => { settings.target = target; })),
       sliderRow(`bill-radius-${bill.id}`, 'Rayon des ingrédients depuis le poste', bill.radius, 0, 999, radius => edit(settings => { settings.radius = radius; })));
     for (const item of PRODUCTION_RECIPES[bill.recipe].inputs) rows.push(booleanRow(`bill-filter-${bill.id}-${item}`, ITEM_DEFINITIONS[item].label, bill.filters[item] === true, allowed => edit(settings => { settings.filters[item] = allowed; })));

@@ -71,7 +71,7 @@ import {isUltratechArtifact411,ULTRATECH_ARTIFACTS_411} from './ultratech-artifa
 import {applyUltratechArtifact411,artifactUseReason411} from './ultratech-artifact-use-411.ts';
 import {applyPsychicPulse405} from './psychic-pulsers-405.ts';
 import {isDisposalRecipe} from './burn-apparel-content.ts';
-const gearRecoveryRecipe=(recipe:unknown):boolean=>recipe==='smelt-weapon'||recipe==='smelt-apparel'||isDisposalRecipe(recipe);
+const gearRecoveryRecipe=(recipe:unknown):boolean=>recipe==='smelt-or-destroy'||recipe==='smelt-weapon'||recipe==='smelt-apparel'||isDisposalRecipe(recipe);
 function begin(pawn:Pawn,itemId:number,action:EquipmentAction,path:Cell[],automatic=false,duration?:number):void {
   pawn.equipmentTask={itemId,action,progress:0,...duration!==undefined?{duration}:{},...automatic?{automatic:true as const}:{}};
   if(action==='equip'||action==='drop')delete pawn.droppedWeaponId;pawn.path=path;pawn.state='moving';pawn.planCooldown=0;

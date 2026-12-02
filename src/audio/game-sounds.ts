@@ -159,7 +159,7 @@ export function constructionCue(job: { kind: string; material?: string; floor?: 
 const PRODUCTION: Readonly<Record<string, string>> = {
   'stone-blocks': 'crafting.stonecut', 'brew-wort': 'crafting.brew', 'cremate-corpse': 'crafting.cremate', 'burn-apparel': 'crafting.cremate',
   'chemfuel-from-wood': 'crafting.cremate', 'chemfuel-from-organics': 'crafting.cremate', 'smelt-slag': 'crafting.smelt',
-  'smelt-apparel': 'crafting.smelt', 'smelt-weapon': 'crafting.smelt', 'small-sculpture': 'crafting.sculpt', 'large-sculpture': 'crafting.sculpt','grand-sculpture':'crafting.sculpt',
+  'smelt-or-destroy':'crafting.smelt', 'smelt-apparel': 'crafting.smelt', 'smelt-weapon': 'crafting.smelt', 'small-sculpture': 'crafting.sculpt', 'large-sculpture': 'crafting.sculpt','grand-sculpture':'crafting.sculpt',
   'make-short-bow': 'crafting.bow', 'make-recurve-bow': 'crafting.bow', 'make-greatbow': 'crafting.bow', 'make-pila':'crafting.bow',
   'smash-mechanoid': 'crafting.mech', 'shred-mechanoid': 'crafting.mech',
   'make-penoxycyline': 'crafting.drug', 'make-penoxycyline-bulk': 'crafting.drug',

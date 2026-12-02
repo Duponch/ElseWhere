@@ -23,7 +23,7 @@ import { structureById } from './structure-navigation.ts';
 /** One indivisible input becomes one complete legal metal pile after preflight. */
 export function finishSmelting(world:World,pawn:Pawn,bill:CookingBill,context:ProductionContext):boolean {
   const task=pawn.cooking;
-  if(world.schemaVersion<222||!task||task.recipe==='smelt-apparel'&&world.schemaVersion<267||task.recipe==='smelt-slag'&&!isSchema256Or257(world.schemaVersion)||!isSmeltingRecipe(task.recipe)||task.phase!=='work'||task.progress!==productionWorkTotal(task.recipe)
+  if(world.schemaVersion<222||!task||task.recipe==='smelt-or-destroy'||task.recipe==='smelt-apparel'&&world.schemaVersion<267||task.recipe==='smelt-slag'&&!isSchema256Or257(world.schemaVersion)||!isSmeltingRecipe(task.recipe)||task.phase!=='work'||task.progress!==productionWorkTotal(task.recipe)
     ||!validSmeltingIngredients(task.ingredients,task.recipe)||task.ingredients[0]!.stage!=='placed'||(pawn.motion?.end??0)>world.tick||pawn.stun||pawn.draft
     ||pawn.state==='dead'||pawn.state==='downed'||pawnBody(pawn).capacities.manipulation<=0||backgroundWorkRefusal(pawn,'craft'))return false;
   const station=structureById(world,task.stationId),ingredient=task.ingredients[0]!,weapon=pileById(world,ingredient.pileId);

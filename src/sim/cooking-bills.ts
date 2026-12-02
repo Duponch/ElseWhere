@@ -1,3 +1,4 @@
+import {smeltOrDestroyDefault433} from './smelt-or-destroy-content-433.ts';
 import {isAlphabeaverItem423} from './alphabeaver-423.ts';
 import {isOrbitalTargeter421,isUtilityApparel416,isPackRecipe416} from './utility-apparel-content-416.ts';
 import {isShellRecipe401,shellRecipeAvailable401} from './shell-production-401.ts';
@@ -55,12 +56,13 @@ const humanButcheryInput=(recipe:ProductionRecipe,item:unknown)=>recipe==='butch
 export function newCookingBill(id:number,recipe:ProductionRecipe='simple-meal',version:number=SCHEMA_VERSION):CookingBill {
   const oldSmelting=recipe==='smelt-weapon'&&version<342;
   const inputs=PRODUCTION_RECIPES[recipe].inputs.filter(i=>(version>=422||!humanButcheryInput(recipe,i))&&(version>=416||!isUtilityApparel416(i))&&(version>=408||i!=='psychic-foil-helmet')&&(version>=403||i!=='wood-war-mask'&&!isNeolithicWeapon403(i))&&(version>=402||!isNewGarment402(i))&&(!oldSmelting||laterSmeltingGunVersion(i)<=version)&&(isSchema272OrLater(version)||!isSpearItem272(i))&&(version>=270||!isLongswordItem270(i))&&(version>=269||!isMaceItem269(i))&&(version>=267||!isSmithingProduct267(i))&&!unavailableEcologyItem(i,version)&&(version>=197||!V219_ITEM_IDS.some(future=>future===i))&&(version>=308||!isTailoring(recipe)||!isTextileMaterial308(i))&&(version>=353||!isCookingAnimalProduct353(i)&&!isHatItem353(i))&&(version>=358||!isDevilstrandItem358(i))&&(version>=383||!isTailoring(recipe)||!isSpecialTextileMaterial383(i)));
-  return {id,recipe,mode:'times',target:1,suspended:false,filters:Object.fromEntries(inputs.map(i=>[i,isCremationRecipe(recipe)?i==='human-corpse':isDisposalRecipe(recipe)?disposalDefaultAllowed(recipe,i):isSmithingRecipe267(recipe)?smithingInitialMaterial267(i as import('./smithing-content-267.ts').SmithingMaterial267,recipe):i!=='human-meat'&&!humanButcheryInput(recipe,i)&&(recipe==='smelt-slag'||!isSmeltingRecipe(recipe))&&!isDisposalRecipe(recipe)&&(recipe!=='chemfuel-from-organics'||(BIOFUEL_INITIAL_ORGANICS as readonly string[]).includes(i))&&cookingDefaultAllowed353(i)])),radius:999,destination:isCremationRecipe(recipe)||isDisposalRecipe(recipe)?'drop':'stockpile',
-    ...(recipe==='smelt-weapon'||recipe==='smelt-apparel'||isDisposalRecipe(recipe))?{smeltFilter:{hpMin:0,hpMax:100,qualityMin:'awful',qualityMax:'legendary'}}:{},
+  return {id,recipe,mode:'times',target:1,suspended:false,filters:Object.fromEntries(inputs.map(i=>[i,recipe==='smelt-or-destroy'?smeltOrDestroyDefault433(i):isCremationRecipe(recipe)?i==='human-corpse':isDisposalRecipe(recipe)?disposalDefaultAllowed(recipe,i):isSmithingRecipe267(recipe)?smithingInitialMaterial267(i as import('./smithing-content-267.ts').SmithingMaterial267,recipe):i!=='human-meat'&&!humanButcheryInput(recipe,i)&&(recipe==='smelt-slag'||!isSmeltingRecipe(recipe))&&!isDisposalRecipe(recipe)&&(recipe!=='chemfuel-from-organics'||(BIOFUEL_INITIAL_ORGANICS as readonly string[]).includes(i))&&cookingDefaultAllowed353(i)])),radius:999,destination:isCremationRecipe(recipe)||isDisposalRecipe(recipe)?'drop':'stockpile',
+    ...(recipe==='smelt-or-destroy'||recipe==='smelt-weapon'||recipe==='smelt-apparel'||isDisposalRecipe(recipe))?{smeltFilter:{hpMin:0,hpMax:100,qualityMin:'awful',qualityMax:'legendary'}}:{},
     ...isCremationRecipe(recipe)?{cremationFilter:{colonists:true,strangers:true,fresh:true,rotting:true,desiccated:true}}:{},
     ...(isSchema278OrLater(version)&&isApparelCountRecipe278(recipe)?{apparelCount:newApparelCountFilter278(version)}:{})};
 }
 export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-meal',version:number=SCHEMA_VERSION):value is BillSettings {
+  if(recipe==='smelt-or-destroy'&&version<433)return false;
   if(recipe==='grand-sculpture'&&version<427)return false;
   if(isProstheticRecipe273(recipe)&&!prostheticRecipeAvailable273(recipe,version))return false;
   if(isSmithingRecipe267(recipe)&&!smithingRecipeAvailable267(recipe,version)||recipe==='smelt-apparel'&&!isSchema267OrLater(version))return false;
@@ -104,7 +106,7 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   const apparelCount=Object.getOwnPropertyDescriptor(value,'apparelCount');
   if(!apparelCount&&'apparelCount'in value)return false;
   if(apparelCount&&(!isSchema278OrLater(version)||!isApparelCountRecipe278(recipe)||!Object.hasOwn(apparelCount,'value')||!apparelCount.enumerable||!validApparelCountFilter278(apparelCount.value,version)))return false;
-  const smelting=recipe==='smelt-weapon'||recipe==='smelt-apparel'||isDisposalRecipe(recipe);
+  const smelting=recipe==='smelt-or-destroy'||recipe==='smelt-weapon'||recipe==='smelt-apparel'||isDisposalRecipe(recipe);
   const cremation=isCremationRecipe(recipe);
   if(smelting?!Object.hasOwn(v,'smeltFilter')||!validSmeltFilter(v.smeltFilter):Object.hasOwn(v,'smeltFilter'))return false;
   if(cremation?!Object.hasOwn(v,'cremationFilter')||!validCremationFilter(v.cremationFilter):Object.hasOwn(v,'cremationFilter'))return false;

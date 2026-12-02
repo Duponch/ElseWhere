@@ -1,3 +1,4 @@
+import {smeltOrDestroyTotal433} from './smelt-or-destroy-content-433.ts';
 import {isPackRecipe416} from './utility-apparel-content-416.ts';
 import {isOrdnanceRecipe402} from './ordnance-402.ts';
 import {isShellRecipe401,shellRecipeAvailable401,validShellIngredients401} from './shell-production-401.ts';
@@ -60,6 +61,7 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
     const c=p.cooking;
     if(c?.recipe==='grand-sculpture'&&version<427){errors.push('Future grand sculpture production.');continue;}
     if(isSmithingRecipe267(c?.recipe)&&(!smithingRecipeAvailable267(c.recipe,version)||!existingProductionAllowed(w,c.recipe)||c.phase!=='output'&&!productionWorkerQualified(p,c.recipe))){errors.push('Unavailable smithing production.');continue;}
+    if(c?.recipe==='smelt-or-destroy'&&version<433){errors.push('Future mixed smelting production.');continue;}
     if(c?.recipe==='smelt-apparel'&&!isSchema267OrLater(version)){errors.push('Future apparel smelting production.');continue;}
     if(c?.recipe==='brew-wort'&&version<265){errors.push('Future wort production.');continue;}
     if(isDisposalRecipe(c?.recipe)&&(version<251||!['gather','work'].includes(c.phase)||c.productId!==null||c.storageId!==null||Object.hasOwn(c,'storageQuantity')||Object.hasOwn(c,'workTicks'))){errors.push('Invalid or future apparel-burning production.');continue;}
@@ -170,6 +172,7 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
         if(isCremationRecipe(c.recipe)&&(!pile||i.quantity!==1||!cremationIngredientAllowed(w,bill,pile)||i.stage==='source'&&pile.owner.type==='ground'&&(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2))errors.push('Invalid or filtered cremation corpse.');
         if(isDisposalRecipe(c.recipe)&&(!pile||i.quantity!==pile.quantity||!disposalIngredientAllowed(bill,pile)
           ||i.stage==='source'&&pile.owner.type==='ground'&&(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2))errors.push('Invalid or filtered apparel-burning input.');
+        if(c.recipe==='smelt-or-destroy'&&c.progress>smeltOrDestroyTotal433(i.item))errors.push('Mixed smelting progress exceeds actual input work.');
         if(isSmeltingRecipe(c.recipe)&&(!pile||i.quantity!==1||!smeltingIngredientAllowed(bill,pile)
           ||i.stage==='source'&&pile.owner.type==='ground'&&(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2))errors.push('Invalid or filtered smelting weapon.');
         if((c.recipe==='make-patchleather'||c.recipe==='brew-wort'||isKibbleRecipe(c.recipe)||isPemmicanRecipe(c.recipe)||isBiofuelRecipe(c.recipe))&&i.stage==='source'&&pile?.owner.type==='ground'&&(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2)errors.push('Biofuel ingredient outside bill radius.');

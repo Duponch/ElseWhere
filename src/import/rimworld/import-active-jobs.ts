@@ -288,8 +288,9 @@ function production(j:JobContext):Outcome {
  let phase:'gather'|'work'='gather',progress=0,workTicks:number|undefined;
  if(resumingWork){
   const remaining=num(j.driver,'workLeft')??0;
-  const done=boundPiece?workpiece.progress:Math.round(productionWorkTotal(recipe)-remaining*1000);
-  if(done<0||!boundPiece&&done>productionWorkTotal(recipe))return reject('Progression source au-delà du total local.');
+  const total=recipe==='smelt-or-destroy'?smeltOrDestroyTotal433(ingredients[0]?.item??''):productionWorkTotal(recipe);
+  const done=boundPiece?workpiece.progress:Math.round(total-remaining*1000);
+  if(done<0||!boundPiece&&done>total)return reject('Progression source au-delà du total local.');
   if(same(p,spot)&&ingredients.every(i=>i.stage==='placed'))phase='work';
   progress=phase==='work'||!boundPiece?done:0;
   const work=num(j.driver,'ticksSpentDoingRecipeWork');

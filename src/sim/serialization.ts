@@ -2139,6 +2139,7 @@ function deserializeCampaignObserved(serialized: string): CampaignState {
   if(record(input)&&input.schemaVersion===429){const old=(migrationStep(chain,429)?validateCampaignSchema(input,429):[]);if(old.length)throw new Error('Invalid version429 save: '+old.join(' '));input.schemaVersion=430;}
   if(record(input)&&input.schemaVersion===430){const old=(migrationStep(chain,430)?validateCampaignSchema(input,430):[]);if(old.length)throw new Error('Invalid version430 save: '+old.join(' '));input.schemaVersion=431;}
   if(record(input)&&input.schemaVersion===431){const old=(migrationStep(chain,431)?validateCampaignSchema(input,431):[]);if(old.length)throw new Error('Invalid version431 save: '+old.join(' '));input.schemaVersion=432;}
+  if(record(input)&&input.schemaVersion===432){const old=(migrationStep(chain,432)?validateCampaignSchema(input,432):[]);if(old.length)throw new Error('Invalid version432 save: '+old.join(' '));input.schemaVersion=433;}
   const errors = validateWorld(input); if (errors.length) throw new Error(`Invalid save: ${errors.join(' ')}`);
   const world = input as World;
   const resources=hasLoadedRoot(world)?world.resources:undefined;

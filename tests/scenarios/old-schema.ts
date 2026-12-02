@@ -75,6 +75,8 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  // Future active and queued recipe work is deliberately kept for rejection.
+  if(version<433&&Array.isArray(o.bills))o.bills=o.bills.filter(bill=>bill?.recipe!=='smelt-or-destroy');
   if(version<431){
     const haul=o.haul as {partialStorage431?:true}|undefined;
     if(haul?.partialStorage431&&version>=44){

@@ -1,3 +1,5 @@
+import {smeltOrDestroyTotal433} from './smelt-or-destroy-content-433.ts';
+import {finishSmeltOrDestroy433} from './smelt-or-destroy-433.ts';
 import {foodCanContainHumanMeat422} from './human-food-422.ts';
 import {isPackRecipe416} from './utility-apparel-content-416.ts';
 import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
@@ -122,7 +124,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   if(kibble&&!validKibbleIngredients(task.ingredients)){context.release();return;}
   if(medicine&&!validMedicineIngredients(taskRecipe(task),task.ingredients)){context.release();return;}
   if(biofuel&&!validBiofuelIngredients(taskRecipe(task),task.ingredients)){context.release();return;}
-  if(smelting&&(!validSmeltingIngredients(task.ingredients,task.recipe)||(task.recipe==='smelt-weapon'||task.recipe==='smelt-apparel')&&bill.mode==='until')){context.release();return;}
+  if(smelting&&(!validSmeltingIngredients(task.ingredients,task.recipe)||(task.recipe==='smelt-or-destroy'||task.recipe==='smelt-weapon'||task.recipe==='smelt-apparel')&&bill.mode==='until')){context.release();return;}
   if(burningApparel&&(!validDisposalIngredients(task.recipe as import('./burn-apparel-content.ts').DisposalRecipe,task.ingredients)||bill.mode==='until'||bill.destination!=='drop'||bill.mode==='times'&&bill.target<=0)){context.release();return;}
   if(cremation&&(!validCremationIngredients(task.ingredients)||bill.mode==='until'||bill.destination!=='drop'||bill.mode==='times'&&bill.target<=0)){context.release();return;}
   if((pemmican||task.recipe==='cook-survival-meal'||task.recipe==='cook-simple-meal-bulk'||task.recipe==='cook-fine-meal-bulk'||task.recipe==='cook-lavish-meal-bulk'||task.recipe==='vegetarian-fine-meal'||task.recipe==='cook-vegetarian-fine-meal-bulk'||task.recipe==='carnivore-fine-meal'||task.recipe==='cook-carnivore-fine-meal-bulk'||task.recipe==='vegetarian-lavish-meal'||task.recipe==='cook-vegetarian-lavish-meal-bulk'||task.recipe==='cook-carnivore-lavish-meal'||task.recipe==='cook-carnivore-lavish-meal-bulk')&&bill.recipe!==task.recipe){context.release();return;}
@@ -177,7 +179,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   }
   if(pawn.x!==task.spot.x||pawn.z!==task.spot.z){context.move(task.spot,true);return;}
   task.actionCell={x:station.x,z:station.z};
-  let total=productionWorkTotal(taskRecipe(task));
+  let total=task.recipe==='smelt-or-destroy'?smeltOrDestroyTotal433(task.ingredients[0]?.item??''):productionWorkTotal(taskRecipe(task));
   task.phase='work';pawn.state='working';pawn.path=[];
   const unfinished=isTailoring(task.recipe)?beginUnfinished(world,pawn):null;
   if(isTailoring(task.recipe)&&!unfinished){context.release();return;}
@@ -219,6 +221,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   if(task.progress<total)return;
   if(burningApparel){finishDisposal(world,pawn,bill,context);return;}
   if(cremation){finishCremation(world,pawn,bill,context);return;}
+  if(task.recipe==='smelt-or-destroy'){finishSmeltOrDestroy433(world,pawn,bill,context);return;}
   if(smelting){finishSmelting(world,pawn,bill,context);return;}
   if(art){completeArtProduction(world,pawn,task,context);return;}
   if(mechanical){finishMechSalvage(world,pawn,bill,context);return;}

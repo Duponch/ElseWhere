@@ -76,7 +76,7 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_MedicineIndustrial:'make-medicine',Make_MedicineIndustrialBulk:'make-medicine',
  Make_SculptureGrand:'grand-sculpture',Make_SculptureSmall:'small-sculpture',Make_SculptureLarge:'large-sculpture',
  Make_Wort:'brew-wort',Make_ChemfuelFromWood:'chemfuel-from-wood',Make_ChemfuelFromOrganics:'chemfuel-from-organics',
- ExtractMetalFromSlag:'smelt-slag',SmeltWeapon:'smelt-weapon',SmeltApparel:'smelt-apparel',
+ SmeltOrDestroyThing:'smelt-or-destroy',ExtractMetalFromSlag:'smelt-slag',SmeltWeapon:'smelt-weapon',SmeltApparel:'smelt-apparel',
  CremateCorpse:'cremate-corpse',BurnApparel:'burn-apparel',DestroyApparel:'destroy-apparel',DestroyWeapon:'destroy-weapon',BurnWeapon:'burn-weapon',BurnDrugs:'burn-drugs',
 };
 export const coreRecipe=(name:string|undefined):ProductionRecipe|undefined=>name&&Object.hasOwn(RECIPE_MAP,name)?RECIPE_MAP[name]:undefined;
@@ -88,7 +88,7 @@ const variableRecipes=new Set<ProductionRecipe>([
  'fine-meal','cook-fine-meal-bulk','vegetarian-fine-meal','cook-vegetarian-fine-meal-bulk','carnivore-fine-meal',
  'cook-carnivore-fine-meal-bulk','lavish-meal','cook-lavish-meal-bulk','vegetarian-lavish-meal','cook-vegetarian-lavish-meal-bulk',
  'cook-carnivore-lavish-meal','cook-carnivore-lavish-meal-bulk','cook-survival-meal','stone-blocks',
- 'small-sculpture','large-sculpture','grand-sculpture','chemfuel-from-organics','smelt-slag','smelt-weapon','smelt-apparel','cremate-corpse','burn-apparel',
+ 'small-sculpture','large-sculpture','grand-sculpture','chemfuel-from-organics','smelt-or-destroy','smelt-slag','smelt-weapon','smelt-apparel','cremate-corpse','burn-apparel',
  'make-flak-helmet','make-plate-armor','make-simple-helmet','make-plasteel-knife','make-mace','make-longsword','make-spear','make-short-bow','make-recurve-bow','make-greatbow','make-pila'
 ]);
 const fixedExtras:Partial<Record<ProductionRecipe,readonly string[]>>={'make-flak-helmet':['component','plasteel']};
@@ -109,7 +109,7 @@ export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:s
  const store=text(node,'storeMode')??'BestStockpile';
  bill.destination=store==='DropOnFloor'||bill.recipe==='cremate-corpse'||isDisposalRecipe(bill.recipe)?'drop':'stockpile';
  if(store!=='BestStockpile'&&store!=='DropOnFloor'||text(node,'storeGroup')||text(node,'includeGroup'))changes.push('Groupe de stockage/compteur spécifique absent.');
- if(bill.mode==='until'&&(['smelt-weapon','smelt-apparel','cremate-corpse'].includes(bill.recipe)||isDisposalRecipe(bill.recipe))){
+ if(bill.mode==='until'&&(['smelt-or-destroy','smelt-weapon','smelt-apparel','cremate-corpse'].includes(bill.recipe)||isDisposalRecipe(bill.recipe))){
   // Destruction orders have no persistent output reserve in the target.
   bill.mode='times';bill.suspended=true;changes.push('Cible de réserve incompatible : facture suspendue.');
  }

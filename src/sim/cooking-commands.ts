@@ -70,7 +70,7 @@ export function applyBillCommand(world:World,command:BillCommand,drops:DropPlan)
     bill.filters=Object.fromEntries(PRODUCTION_RECIPES[bill.recipe].inputs.filter(i=>s.filters[i]!==undefined).map(i=>[i,s.filters[i]]));
     bill.radius=s.radius;bill.destination=s.destination;
     if(Object.hasOwn(s,'apparelCount'))bill.apparelCount={...s.apparelCount!};else delete bill.apparelCount;
-    if(bill.recipe==='smelt-weapon'||bill.recipe==='smelt-apparel'||isDisposalRecipe(bill.recipe))bill.smeltFilter={...s.smeltFilter!};
+    if(bill.recipe==='smelt-or-destroy'||bill.recipe==='smelt-weapon'||bill.recipe==='smelt-apparel'||isDisposalRecipe(bill.recipe))bill.smeltFilter={...s.smeltFilter!};
     if(isCremationRecipe(bill.recipe))bill.cremationFilter={...s.cremationFilter!};
     adjustBillReserveTarget289(bill,oldTarget);reconcileBillReservePause289(world,bill);
   }

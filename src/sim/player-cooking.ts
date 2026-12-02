@@ -71,7 +71,7 @@ export function planCookingOrder(world:World,pawn:Pawn,stationId:number,access?:
   if(isDisposalRecipe(plan.task?.recipe))return {label:PRODUCTION_RECIPES[plan.task!.recipe!].label,order:{cooking:plan.task!},path:plan.path};
   if(station.kind==='drug-lab')return {label:'Fabriquer un médicament',order:{cooking:plan.task!},path:plan.path};
   if(station.kind==='biofuel-refinery')return {label:'Raffiner du biocarburant',order:{cooking:plan.task!},path:plan.path};
-  if(station.kind==='electric-smelter')return {label:plan.task?.recipe==='smelt-slag'?'Extraire l’acier d’une scorie':'Fondre une arme',order:{cooking:plan.task!},path:plan.path};
+  if(station.kind==='electric-smelter')return {label:plan.task?.recipe==='smelt-or-destroy'?'Fondre ou détruire un objet':plan.task?.recipe==='smelt-slag'?'Extraire l’acier d’une scorie':'Fondre une arme',order:{cooking:plan.task!},path:plan.path};
   if(station.kind==='electric-crematorium')return {label:'Incinérer une dépouille',order:{cooking:plan.task!},path:plan.path};
   if(isKibbleRecipe(plan.task?.recipe))return {label:'Fabriquer des croquettes',order:{cooking:plan.task!},path:plan.path};
   if(plan.task?.recipe==='make-spear')return {label:'Fabriquer une lance',order:{cooking:plan.task},path:plan.path};
@@ -119,7 +119,7 @@ export function queuedCookingReason(world:World,order:CookingOrder,pawn?:Pawn):s
     if(isCremationRecipe(bill.recipe)&&!canStandAt(view,i.cell))return 'Dépôt des ingrédients inaccessible.';
     if(isCremationRecipe(bill.recipe)&&(!pile||!cremationIngredientAllowed(view,bill,pile)||pile.humanCorpse&&burialClaim(view,pile.humanCorpse.pawnId,author?.id)))return 'Dépouille interdite par les filtres, indisponible ou réservée pour une inhumation.';
     if(isDisposalRecipe(bill.recipe)&&(!pile||!disposalIngredientAllowed(bill,pile)))return 'Vêtement interdit, non brûlable ou hors des filtres de type, état et qualité.';
-    if(isSmeltingRecipe(bill.recipe)&&(!pile||!smeltingIngredientAllowed(bill,pile)))return bill.recipe==='smelt-apparel'?'Armure interdite ou hors des filtres de type, état et qualité.':bill.recipe==='smelt-slag'?'Scorie interdite ou absente de la facture.':'Arme interdite ou hors des filtres de type, état et qualité de la facture.';
+    if(isSmeltingRecipe(bill.recipe)&&(!pile||!smeltingIngredientAllowed(bill,pile)))return bill.recipe==='smelt-or-destroy'?'Objet interdit ou hors des filtres de type, état et qualité.':bill.recipe==='smelt-apparel'?'Armure interdite ou hors des filtres de type, état et qualité.':bill.recipe==='smelt-slag'?'Scorie interdite ou absente de la facture.':'Arme interdite ou hors des filtres de type, état et qualité de la facture.';
     const work=pile?.prostheticWork273??pile?.smithingWork??pile?.artWork??pile?.gunWork??pile?.flakWork??pile?.componentWork??pile?.unfinished,bound=work?.billId===bill.id;
     const required=(sources.get(i.pileId)??0)+i.quantity;sources.set(i.pileId,required);
     if(!isCremationRecipe(bill.recipe)&&pile&&isAnimalCorpseItem(pile.item)&&!corpseFresh(pile,world.tick))return 'Dépouille pourrie, impropre à la boucherie.';

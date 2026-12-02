@@ -45,6 +45,7 @@ const recipeSkills:Readonly<Record<ProductionRecipe,ProductionRecipeSkill283|nul
  'make-plasteel-knife':'crafting',
  'make-plate-armor':'crafting',
  'make-simple-helmet':'crafting',
+ 'smelt-or-destroy':null,
  'smelt-apparel':null,
  'smelt-weapon':null,
  'chemfuel-from-wood':null,
