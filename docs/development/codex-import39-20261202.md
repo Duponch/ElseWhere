@@ -70,3 +70,7 @@ Les exports de Yes de la première série ont le même contenu hors numéro de s
 | Import Yes | 14,256 s [14,107–14,404] | 13,890 s [13,099–14,681] | −2,57 % | −0,366 s |
 
 Yes est plus rapide dans deux des quatre paires finales et Les Forges dans trois. Les fourchettes se recouvrent. La série finale ne montre aucun ralentissement médian, et les deux séries ne suffisent pas à établir un gain stable. La conversion finale de Yes demeure identique hors numéro. Le coût CPU de Yes sur le banc correspond à 33,5 macro-ticks par seconde. Le rythme ×6 demanderait 36 macro-ticks par seconde avant même la présentation.
+
+## Sélection de régression
+
+Le [registre des échecs et de leurs corrections](codex-import39-regression-20261202.md) suit séparément la couverture des fichiers et les reprises ciblées. Les 19 échecs des six premiers groupes relèvent des fixtures et des oracles. Ils repassent, avec les contrôles historiques et de propriété maintenus. Le typage complet passe.
