@@ -1,13 +1,12 @@
 import {expect,test} from 'vitest';
-import {isTextileApparelItem308} from '../src/sim/textile-apparel-308.ts';
-import {isGarmentItem312} from '../src/sim/apparel-definitions.ts';
-import {APPAREL_TRADE_ITEMS_279,isOrdinaryApparel279} from '../src/sim/apparel-trade-279.ts';
+import {isOrdinaryApparel279} from '../src/sim/apparel-trade-279.ts';
 import {validApparelShape} from '../src/sim/apparel-save.ts';
 import {newApparelState} from '../src/sim/apparel-rules.ts';
 import {validApparelTradeHistoricalTransport279,validApparelTradeWorld279} from '../src/sim/apparel-trade-save-279.ts';
 import {validTradeInventoryCustody} from '../src/sim/trade-save.ts';
 import {generateVisitorStock} from '../src/sim/trade-stock.ts';
 import {adoptColonyEconomy} from '../src/sim/colony-economy.ts';
+import {newCookingBill,validBillSettings} from '../src/sim/cooking-bills.ts';
 import {addMaterial} from '../src/sim/materials.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
@@ -17,12 +16,13 @@ import {visitorTradeFixture} from './scenarios/visitors.ts';
 import {apparelReserveWorkshop455} from './scenarios/apparel-reserves-v455.ts';
 import {shipCasketServiceCamp277} from './scenarios/ship-casket-service-v453.ts';
 import {registryCamp,preparedMap} from './helpers/world-maps-v255.ts';
-import type {MaterialPile,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type MaterialPile,type World} from '../src/sim/types.ts';
+import {asNumberOnly,asPreparedLegacyClockFixture,HISTORICAL_APPAREL_TRADE_279 as v279} from './scenarios/old-schema.ts';
 
 function garment279(w:World,pawnId:number,item:'cloth-parka'|'plainleather-shirt'='cloth-parka'):MaterialPile {
  const id=w.nextId;addMaterial(w,'apparel',1,{type:'inventory',pawnId},item);const pile=w.piles.find(p=>p.id===id);if(!pile)throw Error('Prepared physical garment missing');return pile;
 }
-function historical278(w:World):World {const old=structuredClone(w);Object.assign(old,{schemaVersion:278});return old;}
+function historical278(w:World):World {return JSON.parse(asPreparedLegacyClockFixture(serializeWorld(w),278)) as World;}
 function preparedVisitor279(){
  const f=visitorTradeFixture();
  // The historical helper prepares the opportunity date directly. This new
@@ -37,13 +37,12 @@ function public279(w:World){
  if(a.status!=='applied'||b.status!=='applied')throw Error('Original publication refused');expect(b.world).toEqual(a.world);return {encoder,strict,resident,packet,a,b};
 }
 
-test('all37 ordinary garments admit only279 inventory, preserving quantity, material, forced and existing body/ground rules',()=>{
- // The 37 products of schema 279; schemas 308 and 312 add garments that did not exist then.
- const v279=APPAREL_TRADE_ITEMS_279.filter(item=>!isTextileApparelItem308(item)&&!isGarmentItem312(item));
+test('all37 ordinary garments admit inventory from279, preserving quantity, material, forced and existing body/ground rules',()=>{
  expect(v279).toHaveLength(37);
  for(const item of v279){
-  const p={id:1,item,kind:'apparel',quantity:1,owner:{type:'inventory',pawnId:2},apparel:newApparelState(item)};
-  expect(validApparelShape(p,279),item).toBe(true);expect(validApparelShape(p,278),item).toBe(false);expect(validApparelShape(p,280),item).toBe(false);
+  const p={id:1,item,kind:'apparel',quantity:1,owner:{type:'inventory',pawnId:2},apparel:newApparelState(item,undefined,279)};
+  expect(validApparelShape(p,279),item).toBe(true);expect(validApparelShape(p,278),item).toBe(false);expect(validApparelShape(p,SCHEMA_VERSION),item).toBe(true);
+  expect(validApparelShape(p,SCHEMA_VERSION+1),item).toBe(false);
   expect(validApparelShape({...p,owner:{type:'ground',x:1,z:1}},278),item).toBe(true);
   for(const bad of [{...p,quantity:2},{...p,apparel:{...p.apparel,forced:true}},{...p,apparel:{...p.apparel,hitPoints:0}},
    {...p,apparel:{...p.apparel,material:'wood'}},{...p,owner:{type:'orbital-ship',shipId:2}},{...p,owner:{type:'orbital-cargo',deliveryId:2}}])expect(validApparelShape(bad,279),item).toBe(false);
@@ -66,8 +65,16 @@ test('valid278 migrates by number alone with reserve settings, sampled wealth an
  // saved unit price is factual; migration never requotes it with a new table.
  w.trade={count:1,silverPaid:18,silverReceived:0,forgone:0,bought:{medicine:1},sold:{},recent:[{tick:w.tick,negotiatorId:author.id,traderId:wearer.id,silver:18,forgone:0,lines:[{item:'medicine',quantity:1,unitPrice:18}]}]};
  expect(adoptColonyEconomy(w)).toBe(true);expect(validateWorld(w)).toEqual([]);
- const old=historical278(w),raw=JSON.stringify(old),copy=deserializeWorld(raw);
- expect(validateWorld(copy)).toEqual([]);expect(JSON.parse(serializeWorld(copy))).toEqual({...old,schemaVersion:279});
+ const old=historical278(w),station=old.structures.find(s=>s.bills?.some(b=>b.id===bill.id))!,original=station.bills![0]!;
+ const historicalBill=newCookingBill(original.id,'shirt',278);
+ for(const field of Object.keys(historicalBill.filters) as (keyof typeof original.filters)[]){
+  if(original.filters[field]!==undefined)historicalBill.filters[field]=original.filters[field];
+ }
+ Object.assign(historicalBill,{mode:original.mode,target:original.target,suspended:original.suspended,radius:original.radius,destination:original.destination,apparelCount:original.apparelCount});
+ expect(validBillSettings(historicalBill,'shirt',278)).toBe(true);
+ station.bills![0]=historicalBill;
+ const raw=JSON.stringify(old),copy=deserializeWorld(raw);
+ expect(validateWorld(copy)).toEqual([]);expect(serializeWorld(copy)).toBe(asNumberOnly(raw,278));
  expect(copy.trade).toEqual(old.trade);expect(copy.economy).toEqual(old.economy);expect(copy.structures.find(s=>s.bills?.some(b=>b.id===bill.id))!.bills![0]!.apparelCount).toEqual(bill.apparelCount);
  expect(copy.rng).toBe(old.rng);expect(copy.tick).toBe(old.tick);expect(copy.nextId).toBe(old.nextId);expect(JSON.stringify(old)).toBe(raw);
 });
@@ -78,7 +85,7 @@ test('partial historical owners, sparse upserts and new trade receipts are fence
   {worldMaps:{sites:[{map:{piles:[p]}}]}},{structures:[{shipCryptosleep277:{items:[p]}}]},
   {worldPawns:{owners:[{items:[p]}]}},{visitors:{departed:[{items:[p]}]}},{worldGroups:{groups:[{state:{items:[p]}}]}},
   {trade:{bought:{'cloth-parka':false}}},{trade:{recent:[{lines:[{item:'cloth-parka',quantity:-1,unitPrice:1}]}]}}];
- for(const raw of cases){expect(validApparelTradeHistoricalTransport279(raw,278)).toBe(false);expect(validApparelTradeHistoricalTransport279(raw,279)).toBe(true);expect(validApparelTradeHistoricalTransport279(raw,280)).toBe(false);}
+ for(const raw of cases){expect(validApparelTradeHistoricalTransport279(raw,278)).toBe(false);expect(validApparelTradeHistoricalTransport279(raw,279)).toBe(true);expect(validApparelTradeHistoricalTransport279(raw,SCHEMA_VERSION+1)).toBe(false);}
  expect(validApparelTradeHistoricalTransport279({piles:[{...p,owner:{type:'ground',x:2,z:2}}],trade:{sold:{'cloth-shirt':1,'cloth-tribalwear':1}}},278)).toBe(true);
  let reads=0;const getter={piles:[p]};Object.defineProperty(getter,'resources',{enumerable:true,get(){reads++;throw Error('No terrain traversal');}});expect(validApparelTradeHistoricalTransport279(getter,278)).toBe(false);expect(reads).toBe(0);
 });
@@ -137,8 +144,8 @@ test('the same human and ordinary inventory remain owned through real spatial cl
  expect(()=>deserializeWorld(JSON.stringify(historical278(w)))).toThrow();
 });
 
-test('future280 is refused by RAW, new custody guards and both public checkpoint readers',()=>{
- const {world:w,traderId}=preparedVisitor279();garment279(w,traderId);const q=public279(w),future=structuredClone(w);Object.assign(future,{schemaVersion:280});
- expect(validApparelTradeWorld279(future)).toBe(false);expect(()=>deserializeWorld(JSON.stringify(future))).toThrow();const full=structuredClone(q.packet);Object.assign(full.world,{schemaVersion:280});
+test('a future schema is refused by RAW, new custody guards and both public checkpoint readers',()=>{
+ const {world:w,traderId}=preparedVisitor279();garment279(w,traderId);const q=public279(w),future=structuredClone(w);Object.assign(future,{schemaVersion:SCHEMA_VERSION+1});
+ expect(validApparelTradeWorld279(future)).toBe(false);expect(()=>deserializeWorld(JSON.stringify(future))).toThrow();const full=structuredClone(q.packet);Object.assign(full.world,{schemaVersion:SCHEMA_VERSION+1});
  expect(new SnapshotDecoder().adopt(structuredClone(full)).status).toBe('resync');expect(new ResidentPresentationAssembler().adopt(full).status).toBe('resync');
 });

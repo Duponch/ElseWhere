@@ -12,7 +12,8 @@ import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation
 import {reorganizationCamp256} from './helpers/group-reorganization-v256.ts';
 import {preparedMap} from './helpers/world-maps-v255.ts';
 import type {CookingBill} from '../src/sim/cooking-types.ts';
-import type {Structure,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Structure,type World} from '../src/sim/types.ts';
+import {asNumberOnly,asPreparedLegacyClockFixture} from './scenarios/old-schema.ts';
 
 const DOMAINS=['installed','minified','caravan','inactive-map'] as const;
 type Domain=typeof DOMAINS[number];
@@ -40,25 +41,27 @@ function bill455(w:World,id:number):CookingBill {
   ...w.worldGroups!.groups.flatMap(r=>'members'in r.state?(r.state.packed??[]).map(p=>p.building):[])];
  const bill=buildings.flatMap(s=>s.bills??[]).find(b=>b.id===id);if(!bill)throw Error('Missing original prepared bill');return bill;
 }
-const old455=(w:World):World=>{const old=structuredClone(w);Object.assign(old,{schemaVersion:277});return old;};
+const old455=(w:World):World=>JSON.parse(asPreparedLegacyClockFixture(serializeWorld(w),277)) as World;
 function public455(w:World){
  const encoder=new SnapshotEncoder({structureDelta:true,minimumStructures:0}),strict=new SnapshotDecoder(),resident=new ResidentPresentationAssembler();
  const packet=structuredClone(encoder.encode(w,0,0)),a=strict.adopt(structuredClone(packet)),b=resident.adopt(structuredClone(packet));
- expect(a.status).toBe('applied');expect(b.status).toBe('applied');if(a.status!=='applied'||b.status!=='applied')throw Error('Valid original publication refused');
+ expect(a.status,a.status==='resync'?a.reason:'strict').toBe('applied');expect(b.status,b.status==='resync'?b.reason:'resident').toBe('applied');if(a.status!=='applied'||b.status!=='applied')throw Error('Valid original publication refused');
  expect(b.world).toEqual(a.world);return {encoder,strict,resident,packet,a,b};
 }
 
-test('278 extends every supported closed family while old capabilities and future279 stay distinct',()=>{
+test('278 extends the appropriate closed families and a future schema stays distinct',()=>{
  for(const [name,family]of Object.entries(schemas)){
-  expect(family(278),name).toBe(true);expect(family(279),name).toBe(false);expect(family('278'),name).toBe(false);expect(family(278.5),name).toBe(false);
-  expect(family(277),name).toBe(name!=='isSchema278OrLater');
+  const introduced=Number(name.match(/^isSchema(\d+)/)?.[1]);
+  expect(Number.isInteger(introduced),name).toBe(true);
+  expect(family(278),name).toBe(introduced<=278);expect(family(SCHEMA_VERSION+1),name).toBe(false);
+  expect(family('278'),name).toBe(false);expect(family(278.5),name).toBe(false);expect(family(277),name).toBe(introduced<=277);
  }
  expect(schemas.isSchema277OrLater(276)).toBe(false);expect(schemas.isSchema271OrLater(270)).toBe(false);
 });
 
 test('strict277 migrates every original map and minified/caravan bill by number alone without offering reserve filters',()=>{
  const {w,ids}=owners455(),before=old455(w),text=JSON.stringify(before),after=deserializeCampaign(text);
- expect(validateWorld(after)).toEqual([]);expect(JSON.parse(serializeCampaign(after))).toEqual({...before,schemaVersion:278});
+ expect(validateWorld(after)).toEqual([]);expect(serializeCampaign(after)).toBe(asNumberOnly(text,277));
  expect(JSON.stringify(before)).toBe(text);expect(after.tick).toBe(before.tick);expect(after.rng).toBe(before.rng);expect(after.nextId).toBe(before.nextId);
  for(const id of Object.values(ids))expect(Object.hasOwn(bill455(after as World,id),'apparelCount')).toBe(false);
  const oldBill=bill455(before,ids.installed);expect(validBillSettings(oldBill,'shirt',277)).toBe(true);expect(validBillSettings(oldBill,'shirt',278)).toBe(true);
@@ -78,7 +81,7 @@ test('historical sparse and retained namespaces reject own false/undefined and i
   {world:{schemaVersion:277},structures:{removed:[],upserted:[{bills:[{recipe:'shirt',apparelCount:value}]}]}},
   {worldPawns:{owners:[{packed:[{building:{bills:[{recipe:'shirt',apparelCount:value}]}}]}]}},
   {worldGroups:{abandonedContents:[{humans:[{packed:[{building:{bills:[{recipe:'shirt',apparelCount:value}]}}]}]}]}},
- ]){expect(validApparelReservesHistoricalTransport278(raw,277)).toBe(false);expect(validApparelReservesHistoricalTransport278(raw,278)).toBe(true);expect(validApparelReservesHistoricalTransport278(raw,279)).toBe(false);}
+ ]){expect(validApparelReservesHistoricalTransport278(raw,277)).toBe(false);expect(validApparelReservesHistoricalTransport278(raw,278)).toBe(true);expect(validApparelReservesHistoricalTransport278(raw,SCHEMA_VERSION+1)).toBe(false);}
  let reads=0;const terrain={structures:[{kind:'wall'}]};Object.defineProperty(terrain,'tiles',{enumerable:true,get(){reads++;throw Error('Terrain must not be read');}});
  expect(validApparelReservesHistoricalTransport278(terrain,277)).toBe(true);
  const getter=newCookingBill(1,'shirt',277);Object.defineProperty(getter,'apparelCount',{enumerable:true,get(){reads++;throw Error('Filter must not be read');}});
@@ -122,8 +125,8 @@ test('malformed278 reserve domains and wrong recipes are refused by RAW/checkpoi
  expect(validApparelReservesBuilding278({bills:[wrong]},278)).toBe(false);expect(validBillSettings(wrong,'simple-meal',278)).toBe(false);
 });
 
-test('future279 stays closed at RAW and both public checkpoint boundaries',()=>{
- const {w}=owners455(),p=public455(w),future={...w,schemaVersion:279};expect(()=>deserializeCampaign(JSON.stringify(future))).toThrow();
- const packet=structuredClone(p.packet);Object.assign(packet.world,{schemaVersion:279});
+test('a future schema stays closed at RAW and both public checkpoint boundaries',()=>{
+ const {w}=owners455(),p=public455(w),future={...w,schemaVersion:SCHEMA_VERSION+1};expect(()=>deserializeCampaign(JSON.stringify(future))).toThrow();
+ const packet=structuredClone(p.packet);Object.assign(packet.world,{schemaVersion:SCHEMA_VERSION+1});
  expect(new SnapshotDecoder().adopt(structuredClone(packet)).status).toBe('resync');expect(new ResidentPresentationAssembler().adopt(packet).status).toBe('resync');
 });

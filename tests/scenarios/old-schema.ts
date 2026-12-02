@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {isCoreBackstoryId370} from '../../src/sim/core-backstories-370.ts';
 import {isTextileApparelItem308,isTextileMaterial308} from '../../src/sim/textile-apparel-308.ts';
-import {isGarmentItem312,isHatItem353} from '../../src/sim/apparel-definitions.ts';
+import {isGarmentItem312,isHatItem353,LEGACY_APPAREL_MATERIALS308} from '../../src/sim/apparel-definitions.ts';
+import type {OrdinaryApparelItem279} from '../../src/sim/apparel-trade-279.ts';
 import {isCookingAnimalProduct353} from '../../src/sim/cooking-ingredients-353.ts';
 import {isDevilstrandItem358} from '../../src/sim/devilstrand-358.ts';
 import {isHumanLeather422,isSpecialApparel383,isSpecialTextileMaterial383,isFutureSpecialTextileItem383} from '../../src/sim/special-textiles-383.ts';
@@ -54,6 +55,36 @@ export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
   stripFutureContent(raw,version);
+  return JSON.stringify(raw);
+}
+
+/** Ordinary trade at its introduction: five families, seven original
+ * materials, and the two tuques already held by the old clothing catalogue. */
+export const HISTORICAL_APPAREL_TRADE_279:readonly OrdinaryApparelItem279[]=[
+  ...(['tribalwear','shirt','pants','duster','parka'] as const).flatMap(family=>LEGACY_APPAREL_MATERIALS308.map(material=>`${material}-${family}` as const)),
+  'cloth-tuque','muffalo-wool-tuque',
+];
+
+/** These fixture clocks are declared at a macro boundary, before any move
+ * is played. Leave later job, item and transport forgeries in place. */
+export function asPreparedLegacyClockFixture(json:string,version:277|278|281):string {
+  const raw=JSON.parse(asOldSchema(json,version)) as World;
+  const maps=[raw,...raw.worldMaps?.sites.flatMap(site=>site.map?[site.map]:[])??[],...raw.secondarySite?.map?[raw.secondarySite.map]:[]];
+  for(const owner of maps){
+    const map=owner as Pick<World,'pawns'|'phaseCore297'|'corePathBudget297'>;
+    if(map.phaseCore297!==undefined&&map.phaseCore297!==0||map.pawns.some(p=>p.motion!==undefined))throw Error('Historical fixture requires a declared whole tick');
+    delete map.phaseCore297;delete map.corePathBudget297;
+  }
+  const omitPreparedDefaults=(value:unknown):void=>{
+    if(!value||typeof value!=='object')return;
+    if(Array.isArray(value)){for(const entry of value)omitPreparedDefaults(entry);return;}
+    const data=value as Record<string,unknown>;
+    if(data.corpseWear284===false)delete data.corpseWear284;
+    const priorities=data.priorities as Record<string,unknown>|undefined;
+    if(priorities){delete priorities.smith;delete priorities.tailor;}
+    for(const [key,child] of Object.entries(data))if(key!=='tiles'&&key!=='resources'&&key!=='planet')omitPreparedDefaults(child);
+  };
+  omitPreparedDefaults(raw);
   return JSON.stringify(raw);
 }
 
