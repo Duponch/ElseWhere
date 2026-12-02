@@ -1,6 +1,6 @@
 # Régression du lot 39
 
-Le registre de `scripts/test-regression.mjs` comporte 2 184 fichiers avec les cinq ajouts du lot. Les campagnes longues et les fichiers retirés restent dans leurs sélections habituelles. Les groupes tournent avec `--maxWorkers=1`.
+Le registre de `scripts/test-regression.mjs` comporte 2 185 fichiers, dont 2 179 au départ et six ajouts du lot. Les campagnes longues et les fichiers retirés restent dans leurs sélections habituelles. Les groupes tournent avec `--maxWorkers=1`.
 
 Les six premiers groupes ont terminé 168 fichiers et exécuté 1 262 tests, dont 19 échecs. Les intitulés ci-dessous sont ceux du premier passage Vitest. Les trois contrôles graphiques demandés ont été rejoués séparément. Leurs six échecs initiaux et leurs corrections figurent dans [le bilan du lot](codex-import39-20261202.md#régressions-graphiques-déjà-reproduites-sur-la-base).
 
@@ -242,3 +242,34 @@ Les rejeux ciblés ont vérifié 14 des 17 cas. Pour le patient qui reprend cons
 
 Le rejeu joué des mèches a révélé un défaut du produit partagé par les caissons ordinaires et spatiaux. Leur validation de sauvegarde refuse à juste titre une mèche arrivée à échéance. Le tour physique qui retire le caisson peut vérifier le propriétaire à son dernier tick admissible, puis déclencher la détonation au tick exact. Les deux tests jouent tous les ticks jusqu’à cet instant. Le caisson ordinaire est aussi sauvegardé et rechargé à la dernière étape avant l’explosion. Les tests de la mise à feu et le typage passent.
 - `animal-training-save-v459` · future283 cannot enter a RAW world or either fresh public reader
+## Groupes 19 à 21
+
+Le premier passage atteint 588 fichiers et 4 173 cas. Il relève 136 échecs et 44 cas ignorés, toutes causes confondues. Les groupes 19 à 21 ajoutent les 20 échecs ci-dessous. Les onze fichiers de la première reprise passent, avec 87 cas joués et deux ignorés.
+
+| Groupe | Fichier | Cas en échec au premier passage |
+| --- | --- | --- |
+| 19 | `devilstrand-358` | Core facts: Devilstrand research, Plant_Devilstrand and DevilstrandCloth |
+| 19 | `diplomatic-gifts-migration-v450` | closed capability and command families continue274 and reject278 and old gift commands |
+| 19 | `dining` | wood must be delivered before furniture construction; comfort approaches a ceiling and meal memory expires without stacking |
+| 19 | `disturbance` | real ground impact wakes a sleeper, retains rest and resumes the exact deadline after load |
+| 19 | `disturbance` | downed patients never stand from noise or hits; harm wakes only sleeping NPC allies; strict V61 migration |
+| 19 | `deterioration-persistence-v396` | 252 exact local calendar and same-tick RNG change survive file/checkpoint/delta without main RNG mutation |
+| 19 | `deterioration-persistence-v396` | 251 original two-map validation precedes neutral prospective calendar adoption |
+| 19 | `deterioration-persistence-v396` | old RAW/full/delta, inactive-map and archive future clocks refuse before adoption without replacing the owner graph |
+| 19 | `deterioration-persistence-v396` | RAW251 schema has precedence over a misleading world envelope before future-field rejection |
+| 19 | `deterioration-persistence-v396` | two map-local clocks stay independent through pre-flush presentation and strict inactive validation |
+| 20 | `door-over-wall-save-v483` | authentic295 native reading campaign validates entirely and changes only its schema number |
+| 20 | `door-over-wall-save-v483` | all explicit closed schema families retain295 and296 and refuse297 |
+| 20 | `door-over-wall-save-v483` | wall-door shape refuses schema297 without enriching historical saves |
+| 20 | `double-bed-construction-v313` | two assignments remain attached to their places during physical packing, carried replay and rotated installation |
+| 21 | `escape-ship-419` | retains the undated EscapeShip across disk saves and strictly rejects it in the older schema |
+| 21 | `encounter` | autonomous sentry fires with real anatomy, hostile XP, captured relations and exact phase continuation |
+| 21 | `encounter` | new encounter is reproducible, opt-in and separated from strict V57 migration |
+| 21 | `encounter` | player encounter sleeping reserve → downed ally → defense → rescue/medicine and one day of recovery |
+| 21 | `family-ui-transport-v214` | the actual future offer announces one existing human and admission registers that exact link without a false family history |
+| 21 | `family-ui-transport-v214` | same-tick family packets validate the complete human and Thing namespace before atomic checkpoint or delta adoption |
+
+La première reprise corrige les oracles des schémas 251, 274, 295 et 296. Le schéma 251 provient de `a8e67a37`, avec un second témoin que le même code relit à partir de la campagne à deux cartes. La soie du diable conserve sa position dans le catalogue historique. Le confort suit les impulsions Core observées et la mémoire du repas garde sa frontière exacte. Le bruit bloquait le sommeil jusqu’à l’échéance enregistrée, et le test vérifie la reprise de l’ordonnanceur. Le témoin du schéma 61 vient de `d3f3bada`.
+
+Le lit emballé conserve les deux références suspendues. Les alias locaux sont vides en transit puis retrouvent leurs places à l’installation, après relecture exacte. Les contrôles des relations et du tireur comparent les messages publics à la projection officielle. Les forgeries conservent leurs contrôles de refus et d’atomicité. Les témoins 57 et 194 proviennent de `a45192d2` et `5d235ce6`. La reprise joue 24 cas verts, avec deux cas encore rouges concernant le secours après le réveil de la réserve et l’âge du groupe historique d’Évasion.
+
