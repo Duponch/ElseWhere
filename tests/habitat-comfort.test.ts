@@ -17,7 +17,11 @@ import { createWorld } from '../src/sim/engine';
 import { updateWellbeing } from '../src/sim/wellbeing';
 
 test('catalogue V90 keeps sourced recipes, material gates and non-inert quality factors',()=>{
-  expect(Object.keys(FURNITURE_DEFINITIONS)).toEqual(['bed','double-bed','hospital-bed','table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot','chess-table']);
+  expect(Object.keys(FURNITURE_DEFINITIONS).sort()).toEqual([
+    'animal-sleeping-box','animal-bed','shelf','small-shelf','bookcase','small-bookcase','bedroll',
+    'bed','double-bed','hospital-bed','table','stool','dining-chair','armchair','end-table','dresser',
+    'table-square','table-long','flower-pot','table-large','double-bedroll','couch','chess-table',
+  ].sort());
   expect(FURNITURE_DEFINITIONS['dining-chair']).toMatchObject({stuff:45,coreWork:8000,constructionSkill:4,beauty:8,comfort:.7});
   expect(FURNITURE_DEFINITIONS.armchair).toMatchObject({stuff:110,coreWork:14000,constructionSkill:5,beauty:4,comfort:.8});
   expect(FURNITURE_DEFINITIONS['table-square']).toMatchObject({width:2,depth:2,seats:8});
@@ -31,9 +35,12 @@ test('catalogue V90 keeps sourced recipes, material gates and non-inert quality 
   expect(furnitureMaxHitPoints('dresser','granite-blocks')).toBe(204);
   expect(FURNITURE_MATERIALS['marble-blocks']).toMatchObject({beautyOffset:1,workFactor:5.5,restFactor:.9});
   expect(QUALITY_BEAUTY).toEqual({awful:-.1,poor:.5,normal:1,good:2,excellent:3,masterwork:5,legendary:8});
-  expect(furnitureBeauty({kind:'dining-chair',material:'wood',quality:'awful'})).toBeCloseTo(-.8);
-  expect(furnitureBeauty({kind:'dresser',material:'marble-blocks',quality:'excellent'})).toBe(16);
-  expect(furnitureBeauty({kind:'flower-pot',material:'marble-blocks',quality:'legendary'})).toBe(1);
+  expect(furnitureBeauty({kind:'dining-chair',material:'wood',quality:'awful'},90)).toBeCloseTo(-.8);
+  expect(furnitureBeauty({kind:'dining-chair',material:'wood',quality:'awful'})).toBe(-1);
+  expect(furnitureBeauty({kind:'dresser',material:'marble-blocks',quality:'excellent'},90)).toBe(16);
+  expect(furnitureBeauty({kind:'dresser',material:'marble-blocks',quality:'excellent'})).toBe(23);
+  expect(furnitureBeauty({kind:'flower-pot',material:'marble-blocks',quality:'legendary'},90)).toBe(1);
+  expect(furnitureBeauty({kind:'flower-pot',material:'marble-blocks',quality:'legendary'})).toBe(8);
 });
 
 test('actual use comfort separates seats, bed facilities, need cap and rest',()=>{
