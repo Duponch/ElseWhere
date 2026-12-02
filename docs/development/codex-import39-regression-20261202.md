@@ -424,3 +424,42 @@ Le premier passage atteint 812 fichiers et 5585 cas, dont 5309 verts, 227 échec
 | `heatwave` | a heatstroke patient is physically rescued into a cooled medical bed and recovers without medicine |
 | `heatwave` | expedition builds and supplies a refuge, lives through a naturally scheduled heatwave, then resumes |
 | `hospital-bed-clinical-v205` | hospital surgery multiplies quality and environment once, requires physical admission and retains the operation across reload |
+
+## Groupe 30
+
+Le premier passage atteint 840 fichiers et 5797 cas, dont 5513 verts, 235 échecs et 49 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `hospital-bed-family-v205` | hospital roles, quality, damage and identity survive actual unpacking, interruption and reinstall |
+| `hydroponics-model-v268` | the ordinary crop instances gain only the support height and return to ground after removal |
+| `hydroponics-save-v268` | a basin and its own four-cell zone validate on infertile floored terrain in every orientation |
+| `hydroponics-save-v268` | schema 202 refuses future basin, linked-zone and research records before neutral migration |
+| `hydroponics-save-v268` | a rejected hydroponics delta preserves the accepted world and revision |
+| `hydroponics-v268` | a fatal building hit uses the committed removal path without producing a crop harvest |
+| `hydroponics-v268` | real contact sowing, harvesting and a saved continuation reuse the ordinary growing pipeline |
+| `hydroponics-v268` | saving during a switched-off interval preserves partial damage and the next rare phase exactly |
+
+## Groupe 31
+
+Le premier passage atteint 868 fichiers et 5951 cas, dont 5664 verts, 238 échecs et 49 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `immune-diseases-care-v272` | the final physical episode removes exhausted malaria before the same-tick snapshot |
+| `immune-diseases-save-v272` | schema206 migration is neutral and rejects future fields before migration |
+| `initial-animals-v256` | IEnumerable selection keeps zero-weight endpoint draws and never removes Cobra weight |
+
+## Groupe 32
+
+Le premier passage atteint 896 fichiers et 6116 cas, dont 5826 verts, 241 échecs et 49 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `inspection-hydroponics-v268` | hydroponic choices match the implemented Core crops with the Hydroponic tag, including a zero basin ID |
+| `inspection-wooden-prostheses-v275` | the six wooden sites use the real installation guard and dispatch intent without altering anatomy |
+| `joy-tables-354` | a colony without any of these buildings draws exactly as before; at 353 they are refused; 353 migrates by number only |
+
+## Groupe 33
+
+Les 188 cas sont verts, dont les producteurs et les pauses historiques des lettres. Le premier passage atteint 924 fichiers et 6 304 cas, dont 6 014 verts, 241 échecs et 49 ignorés. Les reprises ciblées sont comptées séparément.
