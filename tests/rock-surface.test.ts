@@ -68,17 +68,20 @@ test('continuous faceted cells: shared seams, winding, local excavation/restorat
   layer.update(world,true);expect(JSON.stringify(world)).toBe(before);
   const geometry=layer.mesh.geometry,position=geometry.getAttribute('position') as THREE.BufferAttribute,index=geometry.index,original=Array.from(index!.array).slice(0,geometry.drawRange.count);
   const textured=layer.mesh.material;
-  const localMaterials=()=>((layer.group.children[1] as THREE.Group).children as THREE.Mesh[]).map(mesh=>mesh.material);
+  const views=()=>((layer.group.children[1] as THREE.Group).children as THREE.Mesh[]);
+  const localMaterials=()=>views().map(mesh=>mesh.material);
+  const expectViewVisibility=()=>{for(const mesh of views())expect(mesh.visible).toBe(mesh.geometry.drawRange.count>0);};
   expect(textured).not.toBe(material);
   expect(geometry.getAttribute('uv')).toBeUndefined(); // position supplies painted coordinates without another buffer
-  expect(localMaterials()).toEqual([textured,textured]);
+  expect(localMaterials()).toEqual([textured,textured,textured]);
+  expectViewVisibility();
   layer.setTexturesEnabled(false);
   const plain=layer.mesh.material;
   expect(plain).not.toBe(material);expect(plain).not.toBe(textured);
-  expect(localMaterials()).toEqual([plain,plain]);
+  expect(localMaterials()).toEqual([plain,plain,plain]);
   layer.setTexturesEnabled(true);
   expect(layer.mesh.material).toBe(textured);
-  expect(localMaterials()).toEqual([textured,textured]);
+  expect(localMaterials()).toEqual([textured,textured,textured]);
   const vertices=Array.from(position.array);
   expect(position.usage).toBe(THREE.StaticDrawUsage);expect(index!.usage).toBe(THREE.StaticDrawUsage);
   const positionVersion=position.version;layer.update(world);expect(position.version).toBe(positionVersion);
@@ -102,7 +105,9 @@ test('continuous faceted cells: shared seams, winding, local excavation/restorat
   world.tiles=world.tiles.map((tile,i)=>i===15*32+15?{terrain:'rock'}:tile);layer.update(world);
   expect(Array.from(index!.array).slice(0,geometry.drawRange.count)).toEqual(original);
   world.tiles=world.tiles.map(()=>({terrain:'soil'}));layer.update(world);expect(geometry.drawRange.count).toBe(36);
+  expectViewVisibility();expect(views().filter(mesh=>mesh.visible)).toHaveLength(1);
   world.tiles=world.tiles.map((tile,i)=>i===0?{terrain:'rock'}:tile);layer.update(world);
+  expectViewVisibility();expect(views().filter(mesh=>mesh.visible)).toHaveLength(2);
   expect(layer.stats.indexCount).toBe(90);
   const active=Array.from(layer.mesh.geometry.index!.array).slice(0,layer.stats.indexCount);
   expect(active.every(i=>i>=0&&i<layer.mesh.geometry.getAttribute('position').count)).toBe(true);
