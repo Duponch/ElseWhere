@@ -1,6 +1,7 @@
 import {expect,test,vi} from 'vitest';
 import {createWorld,applyCommand} from '../src/sim/engine';
 import {newShelfStorage} from '../src/sim/shelf-storage';
+import {WEAPON_QUALITIES} from '../src/sim/equipment-rules';
 import type {Job,Structure,World} from '../src/sim/types';
 import {buildNativeInspector,resetNativeInspectorSession,setNativeInspectorTab} from '../src/ui3d/native-inspector';
 import {layoutNativePage} from '../src/ui3d/native-layout';
@@ -32,11 +33,16 @@ test('finished shelf opens the unified storage layout with fixed settings/search
  const geometry=()=>layoutNativePage(f.page,{width:1440,height:900},false,measure),box=geometry();
  expect(box.inspectorParts?.sheet.width).toBe(480);expect(box.regions.details).toBeDefined();expect(box.regions.toolbar).toBeDefined();expect(box.regions.catalogue).toBeDefined();
  const priority=box.rows.find(r=>r.row.id==='storage-priority')!,quality=box.rows.find(r=>r.row.id==='storage-quality')!;
- expect(priority.controls[0]!.y).toBe(priority.top);expect(quality.controls).toHaveLength(2);expect(quality.controls[0]!.y).toBe(quality.controls[1]!.y);expect(quality.controls[0]!.x+quality.controls[0]!.width).toBeLessThan(quality.controls[1]!.x);
+ expect(priority.controls[0]!.y).toBe(priority.top);expect(quality.controls).toHaveLength(1);
+ const range=quality.controls[0]!;
+ expect(range.control.kind).toBe('range');expect(range.y).toBeGreaterThan(quality.top);expect(range.y+range.height).toBeLessThanOrEqual(quality.top+quality.height);
+ expect(range.control.slider).toMatchObject({min:0,max:WEAPON_QUALITIES.length-1,step:1,value:[0,WEAPON_QUALITIES.length-1]});
  for(const r of box.rows.filter(r=>r.row.tree))expect(r.row.region).toBe('catalogue');
  const expand=page.rows.find(r=>r.tree?.branch&&!r.tree.expanded&&!r.controls?.[0]?.disabled)!.controls![0]!;await expand.onActivate();const after=geometry();
  expect(after.regions.details).toEqual(box.regions.details);expect(after.regions.toolbar).toEqual(box.regions.toolbar);expect(after.regions.catalogue!.contentHeight).toBeGreaterThan(box.regions.catalogue!.contentHeight);
  await f.page.rows.find(r=>r.id==='storage-priority')!.controls![0]!.select!.onChange('5');expect(s.shelf!.settings.priority).toBe(5);
+ await f.page.rows.find(r=>r.id==='storage-quality')!.controls![0]!.slider!.update(1,4);
+ expect(s.shelf!.settings.quality).toEqual({min:WEAPON_QUALITIES[1],max:WEAPON_QUALITIES[4]});
 });
 
 test('build copy is offered on a real plan and frame and preserves material without duplicating work',async()=>{
