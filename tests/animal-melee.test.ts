@@ -1,22 +1,20 @@
-import { withoutHunting,withMigratedHunting } from './scenarios/legacy-skills';
-import { stripV120 } from './scenarios/strip-v120';
-import { withoutPredatorFoodPolicies,withoutPredatorApparelPolicies } from './scenarios/legacy-save';
+import {asOldSchema,numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld,validateWorld,serializeWorld,deserializeWorld } from '../src/sim/index';
 import { animalCombatCamp } from './scenarios/animal-combat';
 import { animalMeleeTools,animalMeleeTarget } from '../src/sim/wildlife-melee';
 import { resolveUnarmoredMelee } from '../src/sim/melee-impact';
-import { createMedicalRecord,addResolvedInjury,assessMedical } from '../src/sim/injury-state';
+import { createMedicalRecord,addResolvedInjury,assessMedical,remainingPartHealth,partMissing } from '../src/sim/injury-state';
 import { delayAnimalImpact } from '../src/sim/wildlife-health';
 import { animalNavigation,moveAnimal } from '../src/sim/wildlife-navigation';
 import { travelPieces } from '../src/sim/travel-timing';
 
 const camp=()=>{const w=animalCombatCamp(),p=w.pawns[0]!;p.x=9;p.z=10;p.path=[];delete p.motion;p.moveCooldown=0;return w;};
 test('species melee anatomy, missing tools, scaled torso stun and armor-independent damage resolution',()=>{
-  const w=camp(),a=w.wildlife!.animals[0]!,r={...createMedicalRecord(w.tick),body:'hare' as const};
-  expect(animalMeleeTools(a).filter(t=>t.weight>0)).toMatchObject([{id:'teeth',damage:3.4,kind:'bite'}]);
-  a.health=r;addResolvedInjury(r,'jaw','bite',4000,()=>.99);
-  expect(animalMeleeTools(a).filter(t=>t.weight>0)).toMatchObject([{id:'head',damage:1.5}]);
+  const w=camp(),a=w.wildlife!.animals[0]!,r={...createMedicalRecord(w.tick),body:'hare' as const,animalGrowth:a.growthTracker!.value};
+  expect(animalMeleeTools(a).filter(t=>t.weight>0)).toMatchObject([{id:'animal256-tool-0-0',damage:3.4,kind:'bite'}]);
+  a.health=r;addResolvedInjury(r,'jaw','bite',remainingPartHealth(r,'jaw'),()=>.99);expect(partMissing(r,'jaw')).toBe(true);
+  expect(animalMeleeTools(a).filter(t=>t.weight>0)).toMatchObject([{id:'animal256-tool-1-0',damage:1.5}]);
   const fresh={...createMedicalRecord(w.tick),body:'hare' as const};
   expect(()=>resolveUnarmoredMelee(fresh,{damage:1,kind:'blunt',part:'left-hand'},()=>.9)).toThrow();
   const impact=resolveUnarmoredMelee(fresh,{damage:2,kind:'blunt',part:'head'},()=>.3);
@@ -62,7 +60,7 @@ test('brief retaliation pursues physically, expires at exact range/time boundari
 
 test('stun and stagger keep a captured diagonal continuous and block attacks while interrupted',()=>{
   const w=camp(),a=w.wildlife!.animals[0]!;a.path=[{x:11,z:11}];a.flee={danger:{x:9,z:10},until:w.tick+600};
-  moveAnimal(w,a,animalNavigation(w).step);w.tick++;
+  moveAnimal(w,a,animalNavigation(w).step);stepWorld(w);
   const old=structuredClone(a.motion!);delayAnimalImpact(a,w.tick*10,true);
   expect(a.motion!.start).toBe(old.start);expect(a.motion!.from).toEqual(old.from);
   const pieces=travelPieces(a.motion!);expect(pieces.some(p=>p.fromFraction===p.toFraction)).toBe(true);
@@ -72,12 +70,22 @@ test('stun and stagger keep a captured diagonal continuous and block attacks whi
 });
 
 test('V77 validation precedes neutral migration; corrupt ownership, timers and tools are refused',()=>{
-  const w=withoutPredatorFoodPolicies(camp()),a=w.wildlife!.animals[0]!,p=w.pawns[0]!,old=stripV120(structuredClone(w)) as any;old.schemaVersion=77;withoutHunting(old);
-  for(const animal of old.wildlife.animals){delete animal.ageTicks;delete animal.parents;delete animal.pregnancy;delete animal.mating;}
-  expect(deserializeWorld(JSON.stringify(old))).toEqual(withoutPredatorApparelPolicies(stripV120(withMigratedHunting(w))));
-  old.wildlife.animals[0].threat={targetId:p.id,harmedAtCore:w.tick*10};expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
-  applyCommand(w,{type:'melee',pawnIds:[p.id],targetId:a.id});
-  const legacyOrder=structuredClone(w) as any;legacyOrder.schemaVersion=77;expect(()=>deserializeWorld(JSON.stringify(legacyOrder))).toThrow();
+  // Released V71 people, plus V73's Research priority and the literal V77
+  // hare shape. No current campaign, growth or played Core owner is erased.
+  const archived=JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-tailoring-71.json.gz',import.meta.url))) as any;
+  expect(archived.schemaVersion).toBe(71);for(const pawn of archived.pawns)pawn.priorities.research=3;
+  Object.assign(archived.pawns[0],{x:9,z:10});
+  archived.wildlife={profile:'temperate-hares-v1',rng:(archived.seed^0x784caf31)>>>0||1,animals:[{id:archived.nextId++,species:'hare',sex:'female',x:10,z:10,food:.2,rest:1,state:'idle',path:[],nextDecision:archived.tick}],eatenPlants:0,eatenNutrition:0,eatenItems:0};
+  const old=JSON.parse(asOldSchema(JSON.stringify(archived),77));
+  const migrated=deserializeWorld(JSON.stringify(old));expect(migrated).toEqual(numberOnlyWorld(old));
+  expect(migrated.wildlife!.animals[0]!.threat).toBeUndefined();expect(migrated.wildlife!.animals[0]!.strike).toBeUndefined();
+  const legacyThreat=structuredClone(old);legacyThreat.wildlife.animals[0].threat={targetId:old.pawns[0].id,harmedAtCore:old.tick*10};
+  expect(()=>deserializeWorld(JSON.stringify(legacyThreat))).toThrow();
+  const legacyOrder=structuredClone(old);legacyOrder.pawns[0].draft={lastActiveTick:old.tick,target:null,queue:[]};legacyOrder.pawns[0].melee={order:{targetId:old.wildlife.animals[0].id,startedDowned:false},strike:null};
+  expect(()=>deserializeWorld(JSON.stringify(legacyOrder))).toThrow();
+  expect(()=>deserializeWorld(JSON.stringify({...legacyOrder,schemaVersion:78}))).not.toThrow();
+  const w=camp(),a=w.wildlife!.animals[0]!,p=w.pawns[0]!;
+  expect(applyCommand(w,{type:'melee',pawnIds:[p.id],targetId:a.id}).ok).toBe(true);
   a.threat={targetId:p.id,harmedAtCore:w.tick*10};
   for(const mutate of [(x:any)=>x.wildlife.animals[0].threat.targetId=a.id,(x:any)=>x.wildlife.animals[0].threat.harmedAtCore++,
     (x:any)=>x.wildlife.animals[0].threat.harmedAtCore-=401,(x:any)=>x.wildlife.animals[0].retaliation={targetId:p.id,untilCore:w.tick*10+201},
