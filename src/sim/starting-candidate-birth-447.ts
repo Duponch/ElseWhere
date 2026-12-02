@@ -8,6 +8,7 @@ import {coreSkillRecords372} from './skill-generation-372.ts';
 import {drawStartingHumanBasics446,startingPawnKind446} from './starting-candidate-age-446.ts';
 import {drawStartingShuffledBackground447,drawStartingTraits447} from './starting-bio-traits-447.ts';
 import {selectStartingHead447} from './starting-head-447.ts';
+import {generateStartingAddictions447} from './starting-addictions-447.ts';
 import {startingPawn} from './starting-pawns.ts';
 import {bornWimpRecord362} from './wimp-record-362.ts';
 import {combineWorldSeed,type WorldGenerationRandom} from './world-generation-random.ts';
@@ -20,7 +21,7 @@ import type {Pawn} from './types.ts';
  *
  * Core order delivered here: component needs, gender, age, initial needs,
  * private identity-seeded head, shuffled childhood/adulthood, name, traits,
- * body, skills, scenario modifiers. The head's nested stream does not advance
+ * body, skills, initial addictions, scenario modifiers. The head's nested stream does not advance
  * this birth stream. Names, other portrait fields, age ailments and relations
  * remain the delivered adapted model; solid biographies, complete initial health and Core gear are not
  * claimed. In particular these omissions preclude a global Core RNG parity. */
@@ -46,8 +47,6 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
  pawn.appearance=createPawnAppearance(birthSeed,identity,name,birth.sex);
  pawn.appearance.headType=headType;
  delete pawn.health;
- const ailments=initialHumanAilments(birthSeed,identity,birth.age);
- if(ailments.length)pawn.health={...createMedicalRecord(0),ageAilments:ailments};
  pawn.hunger=80;pawn.rest=rest;pawn.recreation=initialRecreation(joy);
  pawn.mood=50;pawn.comfort=50;pawn.beauty=50;
  const traits=drawStartingTraits447(random,birth.sex,Math.floor(birth.age.biologicalTicks/HUMAN_YEAR_TICKS),background);
@@ -58,6 +57,12 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
  else pawn.appearance.bodyType=random.value()<.5?'Thin':birth.sex==='female'?'Female':'Male';
  pawn.skills=coreSkillRecords372({draw:()=>random.value(),integer:(min,max)=>random.integer(min,max),ageYears:Math.floor(birth.age.biologicalTicks/HUMAN_YEAR_TICKS),background,traits,kind:startingPawnKind446(scenario)},-1);
  bornWimpRecord362(pawn,0);
+ // GenerateInitialHediffs follows skills/relations and precedes styles and
+ // scenario hooks. Old-age injuries and tech hediffs retain their explicitly
+ // adapted constructor; they do not consume replacement/padding draws.
+ const ailments=initialHumanAilments(birthSeed,identity,birth.age);
+ if(ailments.length)(pawn.health??=createMedicalRecord(0)).ageAilments=ailments;
+ generateStartingAddictions447(pawn,scenario,random);
  if(scenario==='lost-tribe'){
   if(random.value()<.5){pawn.health??=createMedicalRecord(0);pawn.health.malnutrition=Math.round(random.float(.2,.4)*MALNUTRITION_UNIT);}
   // ForcedHediff's post-generation modifier still checks its chance. The

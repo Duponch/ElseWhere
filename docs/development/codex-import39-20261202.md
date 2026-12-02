@@ -8,7 +8,9 @@ Les quatre scénarios génèrent le groupe actif puis les candidats de réserve 
 
 Le double passage dans les initialiseurs de besoins, le tirage d’âge et l’intervalle d’initialisation qui le suit précèdent le choix de la tête et des biographies. Le choix de la tête utilise la graine privée de l’identité d’aperçu, les six formes éligibles dans l’ordre des defs et cinq propositions pondérées. Il laisse le flux de naissance intact. Le portrait annoncé est conservé quand la carte attribue l’identifiant définitif. Les biographies mélangées, les traits, la forme du corps, les compétences et les passions avancent le compteur partagé avec leurs canaux entiers ou flottants.
 
-La génération complète reste ouverte. `PawnBioAndNameGenerator` dispose de biographies fixes et de banques de noms. `PawnGenerator` ajoute la santé initiale détaillée puis les coiffures, les vêtements et les autres biens, et cherche les relations dans le monde déjà généré. Elsewhere conserve ses noms, ses profils de santé et d’équipement et son graphe de relations dans ces étapes. Les longueurs des intervalles de tirage adoptés ne suffisent donc pas à garantir la parité entière à graine égale.
+`PawnAddictionGenerator` utilise le même compteur juste après les compétences. Il applique la chance de la faction, les exclusions technologiques et l’abstinence, dans l’ordre des `ChemicalDef` installées. L’addiction, la tolérance et les complications du foie ou des reins passent par le dossier clinique existant. Six tests vérifient les frontières de probabilité, la séquence des tirages et le raccordement au constructeur des candidats.
+
+La génération complète reste ouverte. `PawnBioAndNameGenerator` dispose de biographies fixes et de banques de noms. `PawnGenerator` ajoute les affections de l’âge et de la technologie puis les coiffures, les vêtements et les autres biens, et cherche les relations dans le monde déjà généré. Elsewhere conserve ses noms, ses profils de santé hors addictions, son équipement et son graphe de relations dans ces étapes. Les étapes adaptées déplacent encore le compteur global à graine égale.
 
 ## Quêtes
 
@@ -39,13 +41,13 @@ Les trois corrections portent sur les tests.
 
 ## Témoins Steam
 
-Trois qualifications complètes du lot avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Le tableau donne les temps de lecture et conversion de la dernière passe, après les corrections de régression portant sur les capsules, le fourrage et l’Architecte.
+Cinq qualifications complètes du lot avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Le tableau donne les temps de lecture et conversion de la dernière passe, après le correctif des mèches des caissons.
 
 | Témoin | Lecture et conversion | Relectures | Anniversaire | Publications adoptées | Pertes déclarées |
 | --- | ---: | --- | --- | ---: | ---: |
-| Yes | 13,635 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
-| Test | 15,147 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
-| GeneratedSave, mode développeur | 10,601 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
+| Yes | 13,890 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
+| Test | 15,000 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
+| GeneratedSave, mode développeur | 9,351 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
 
 Les trois empreintes source sont identiques avant et après. Les trois empreintes de conversion sont identiques à la passe précédente. Les causes terminales absentes des données Core de Yes restent indéterminables.
 
@@ -83,7 +85,7 @@ Trois des quatre paires sont plus rapides sur chaque monde dans cette série. L�
 
 ## Sélection de régression
 
-Le [registre des échecs et de leurs corrections](codex-import39-regression-20261202.md) suit la couverture des fichiers et les reprises ciblées. Le groupe des biomes a relevé un défaut du produit à la sauvegarde du nouvel Atterrissage. Le contrôle des capsules historiques admet désormais les valeurs de loisir émises par le schéma 447. Les six créations concernées passent leurs deux relectures et la reprise jusqu’à l’ouverture. Le catalogue de recettes emploie le filtre Core du fourrage en autorisant la viande humaine dès la création de la facture. Les deux Architectes affichent les coûts avec le matériau choisi. Le typage complet passe.
+Le [registre des échecs et de leurs corrections](codex-import39-regression-20261202.md) suit la couverture des fichiers et les reprises ciblées. Le groupe des biomes a relevé un défaut du produit à la sauvegarde du nouvel Atterrissage. Le contrôle des capsules historiques admet désormais les valeurs de loisir émises par le schéma 447. Les six créations concernées passent leurs deux relectures et la reprise jusqu’à l’ouverture. Le catalogue de recettes emploie le filtre Core du fourrage en autorisant la viande humaine dès la création de la facture. Les deux Architectes affichent les coûts avec le matériau choisi. Les caissons ordinaires et spatiaux explosent au dernier tick de leur mèche à partir de leur dernier état admissible. Le typage complet passe.
 
 ## Présentation
 
