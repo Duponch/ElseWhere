@@ -110,6 +110,9 @@ export function roundToInt372(x:number):number {
 export interface CoreSkillBirth372 {
   /** Sequential uniform [0,1) stream, private to this birth. */
   draw:()=>number;
+  /** Actual Verse integer channel when supplied by a sequential birth. Older
+   * private birth channels keep their historical float projection. */
+  integer?:(min:number,maxExclusive:number)=>number;
   /** Whole biological years. */
   ageYears:number;
   background:ColonistBackground;
@@ -122,7 +125,8 @@ const disabled=(birth:CoreSkillBirth372,skill:BackgroundSkillId):boolean=>backgr
 /** FinalLevelOfSkill for one skill (adult request). */
 function finalLevel(birth:CoreSkillBirth372,skill:BackgroundSkillId):number {
   const {draw}=birth;
-  let num=BASE_BY_CURVE.has(skill)?byCurve372(LEVEL_RANDOM_CURVE_372,draw):rangeInclusive(draw,0,4);
+  const integer=(min:number,max:number)=>birth.integer?birth.integer(min,max+1):rangeInclusive(draw,min,max);
+  let num=BASE_BY_CURVE.has(skill)?byCurve372(LEVEL_RANDOM_CURVE_372,draw):integer(0,4);
   const stories=[childhoodDefinition(birth.background.childhood),...birth.background.adulthood?[adulthoodDefinition(birth.background.adulthood)]:[]];
   for(const story of stories){const gain=story.gains[skill];if(gain!==undefined)num=f(num+f(gain*rangeFloat(draw,1,1.4)));}
   for(const id of birth.traits){const gain=TRAITS[id].skillGains?.[skill];if(gain!==undefined)num=f(num+gain);}
@@ -130,7 +134,7 @@ function finalLevel(birth:CoreSkillBirth372,skill:BackgroundSkillId):number {
   num=f(num*evaluateCurve372(AGE_SKILL_FACTOR_CURVE_372,birth.ageYears));
   num=evaluateCurve372(LEVEL_FINAL_ADJUSTMENT_CURVE_372,num);
   const range=birth.kind!==undefined&&Object.hasOwn(CORE_KIND_SKILL_RANGES_372,birth.kind)?CORE_KIND_SKILL_RANGES_372[birth.kind]![skill]:undefined;
-  if(range&&(num<range[0]||num>range[1]))num=rangeInclusive(draw,range[0],range[1]);
+  if(range&&(num<range[0]||num>range[1]))num=integer(range[0],range[1]);
   return Math.min(20,Math.max(0,roundToInt372(num)));
 }
 /** GenerateSkills: the levels in SkillDefs order, then the passions. */

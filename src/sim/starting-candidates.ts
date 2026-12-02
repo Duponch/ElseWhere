@@ -10,6 +10,7 @@ import { FACTION_BACKSTORY_FILTERS_370,backstoryStream370,drawCoreBackground370,
 import { BACKGROUND_SKILL_IDS,backgroundSkillRefusal,backgroundWorkRefusal,violentWorkRefusal } from './colonist-backgrounds.ts';
 import { HUMAN_YEAR_TICKS,crashlandedHumanAge,initialHumanAilments } from './human-age.ts';
 import {drawStartingHumanBasics446,startingPawnRequest446} from './starting-candidate-age-446.ts';
+import {drawStartingCandidate447} from './starting-candidate-birth-447.ts';
 import {createPawnAppearance} from './pawn-appearance.ts';
 import { generateStartingCandidateRelationships } from './relationship-generation.ts';
 import type { RelationshipState } from './relationship-state.ts';
@@ -35,6 +36,8 @@ export interface StartingCandidateDescriptor {
   serial:number;
   generation:number;
   nameOverride?:string;
+  /** Actual private roster boundary, transient chooser/request data only. */
+  birthCounter447?:number;
 }
 export interface StartingParty {
   version:1;
@@ -63,8 +66,9 @@ function validDescriptors(value:unknown,count:number):value is StartingCandidate
 }
 export const validStartingCandidateName=(value:unknown):value is string=>typeof value==='string'&&value.length>0&&value.length<=STARTING_CANDIDATE_NAME_MAX&&value.trim()===value&&!/[\u0000-\u001f\u007f-\u009f]/u.test(value);
 export function validStartingCandidateDescriptor(value:unknown):value is StartingCandidateDescriptor {
-  if(!object(value)||!exactKeys(value,['serial','generation'],['nameOverride'])
+  if(!object(value)||!exactKeys(value,['serial','generation'],['nameOverride','birthCounter447'])
     ||!Number.isInteger(value.serial)||Number(value.serial)<1||Number(value.serial)>STARTING_CANDIDATE_COUNT||!uint32(value.generation))return false;
+  if(Object.hasOwn(value,'birthCounter447')&&!uint32(value.birthCounter447))return false;
   return !Object.hasOwn(value,'nameOverride')||validStartingCandidateName(value.nameOverride);
 }
 function validSelection(value:unknown):value is StartingParty['selected'] {
@@ -100,6 +104,7 @@ function admitted(seed:number,descriptor:StartingCandidateDescriptor,rules:Start
 }
 export function createStartingCandidateRoster(seed:number,rules:StartingCandidateRules={},version:number=SCHEMA_VERSION):StartingCandidateDescriptor[] {
   requireSeed(seed);
+  if(version>=447)return createStreamRoster447(seed,rules);
   const scenario=rules.scenario??'crashlanded',count=classicStartCount436(scenario);
   // Core generates the selected group until covered, then adds reserves.
   const roster=Array.from({length:count},(_,i)=>admitted(seed,{serial:i+1,generation:0},rules,version));
@@ -111,8 +116,30 @@ export function createStartingCandidateRoster(seed:number,rules:StartingCandidat
   for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(admitted(seed,{serial:index+1,generation:0},rules,version));
   return roster;
 }
-/** A new person replaces this entry. Moving an entry does not change its
- * descriptor; editing its name does not change its generated appearance. */
+/** One actual stream generates the chosen team, whole-team renewals, then
+ * reserves. Each descriptor captures the boundary of its own admitted birth. */
+function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,generation:number,rules:StartingCandidateRules):StartingCandidateDescriptor {
+ const scenario=rules.scenario??'crashlanded';
+ for(let attempt=0;attempt<120;attempt++){
+  const birthCounter447=random.state.counter,pawn=drawStartingCandidate447(random,serial,scenario,NAMES);
+  if(random.state.counter<=birthCounter447)throw Error('La limite du flux des candidats est atteinte.');
+  if(!rules.capableOfViolence||violentWorkRefusal(pawn)===undefined)return {serial,generation,birthCounter447};
+  if(generation===0xffffffff)throw Error('La limite de renouvellement de ce candidat est atteinte.');
+  generation++;
+ }
+ throw Error('Aucun candidat capable de violence après 120 essais.');
+}
+function createStreamRoster447(seed:number,rules:StartingCandidateRules):StartingCandidateDescriptor[] {
+ const random=new WorldGenerationRandom(seed),scenario=rules.scenario??'crashlanded',count=classicStartCount436(scenario);
+ const roster=Array.from({length:count},(_,index)=>nextStreamCandidate447(random,index+1,0,rules));
+ for(let attempt=0;attempt<20&&startingPartyMissingWork(seed,roster,scenario,447).length;attempt++)
+  for(let index=0;index<count;index++)roster[index]=nextStreamCandidate447(random,index+1,roster[index]!.generation+1,rules);
+ for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules));
+ return roster;
+}
+/** Independently addressed renewal (legacy/programmatic callers). A captured
+ * roster needs rerollStartingCandidateForRoster, which owns its live counter.
+ * Moving an entry or editing its label never changes a birth boundary. */
 export function rerollStartingCandidate(descriptor:StartingCandidateDescriptor):StartingCandidateDescriptor {
   requireDescriptor(descriptor);
   if(descriptor.generation===0xffffffff)throw new Error('La limite de renouvellement de ce candidat est atteinte.');
@@ -127,6 +154,25 @@ export function rerollStartingCandidateForRoster(seed:number,roster:readonly Sta
   if(!validDescriptors(roster,STARTING_CANDIDATE_COUNT))throw new Error('La liste doit contenir huit candidats distincts.');
   const result=roster.map(d=>({...d})),index=result.findIndex(d=>d.serial===serial);
   if(index<0)throw new Error('Le candidat à renouveler est absent de la liste.');
+  if(roster.some(descriptor=>descriptor.birthCounter447!==undefined)&&!roster.every(descriptor=>descriptor.birthCounter447!==undefined))throw Error('Le flux doit appartenir aux huit candidats.');
+  if(SCHEMA_VERSION>=447&&roster.every(descriptor=>descriptor.birthCounter447!==undefined)){
+    const scenario=rules.scenario??'crashlanded';let frontier=0;
+    // The entire current roster owns the live frontier. Starting at the
+    // replaced slot's old end would reuse a reserve's already consumed birth.
+    for(const descriptor of roster){
+      const random=WorldGenerationRandom.fromState({seed,counter:descriptor.birthCounter447!});
+      drawStartingCandidate447(random,descriptor.serial,scenario,NAMES);
+      if(random.state.counter<=descriptor.birthCounter447!)throw Error('La limite du flux des candidats est atteinte.');
+      frontier=Math.max(frontier,random.state.counter);
+    }
+    const random=WorldGenerationRandom.fromState({seed,counter:frontier});
+    for(let attempt=0;attempt<21;attempt++){
+      if(result[index]!.generation===0xffffffff)throw Error('La limite de renouvellement de ce candidat est atteinte.');
+      result[index]=nextStreamCandidate447(random,serial,result[index]!.generation+1,rules);
+      if(!startingPartyMissingWork(seed,result.slice(0,classicStartCount436(scenario)),scenario,447).length)break;
+    }
+    return result;
+  }
   for(let attempt=0;attempt<21;attempt++){
     result[index]=admitted(seed,rerollStartingCandidate(result[index]!),rules);
     const scenario=rules.scenario??'crashlanded';
@@ -159,7 +205,14 @@ const TRAIT_IDS=LEGACY_TRAIT_IDS;
  * Schema 372: the skills and passions are Core's (skill-generation-372.ts). */
 function generateStartingCandidate(seed:number,descriptor:StartingCandidateDescriptor,version:number,scenario:ClassicScenarioSelection436):Pawn {
   requireSeed(seed);requireDescriptor(descriptor);
+  if(version<447&&descriptor.birthCounter447!==undefined)throw Error('Le flux des candidats est incompatible avec cet ancien modèle.');
   const identity=descriptor.serial,birthSeed=hash(seed,identity,descriptor.generation,0x333b17),draw=(salt:number)=>hash(seed,identity,descriptor.generation,salt)/0x100000000;
+  if(version>=447){
+    const random=descriptor.birthCounter447===undefined?new WorldGenerationRandom(birthSeed):WorldGenerationRandom.fromState({seed,counter:descriptor.birthCounter447});
+    const pawn=drawStartingCandidate447(random,identity,scenario,NAMES);
+    if(descriptor.nameOverride!==undefined)pawn.name=descriptor.nameOverride;
+    return pawn;
+  }
   const originalName=NAMES[Math.floor(draw(0x333a11)*NAMES.length)]!;
   const pawn=startingPawn(identity,originalName,0,0,0,55,birthSeed);
   // Name is a separately editable label. Use the birth label for the visual
@@ -234,7 +287,7 @@ function generateStartingCandidate(seed:number,descriptor:StartingCandidateDescr
 
 export function previewStartingCandidate(seed:number,descriptor:StartingCandidateDescriptor,version:number=SCHEMA_VERSION,scenario:ClassicScenarioSelection436='crashlanded'):Pawn {
  const pawn=generateStartingCandidate(seed,descriptor,version,scenario);
- if(scenario==='lost-tribe'){
+ if(version<447&&scenario==='lost-tribe'){
   const random=new WorldGenerationRandom(combineWorldSeed(seed,combineWorldSeed(descriptor.serial,descriptor.generation)));
   if(random.value()<.5){pawn.health??=createMedicalRecord(0);pawn.health.malnutrition=Math.round(random.float(.2,.4)*MALNUTRITION_UNIT);}
   // ScenPart_PawnModifier also checks its chance in Notify_PawnGenerated,

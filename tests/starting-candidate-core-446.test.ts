@@ -73,7 +73,7 @@ test('tribal post-generation chance is consumed before the food-level modifier',
  const seed=343017,descriptor={serial:2,generation:5},random=new WorldGenerationRandom(combineWorldSeed(seed,combineWorldSeed(descriptor.serial,descriptor.generation)));
  const hasMalnutrition=random.value()<.5,severity=hasMalnutrition?Math.round(random.float(.2,.4)*MALNUTRITION_UNIT):undefined;
  random.value();const hunger=random.float(0,.1)*100;
- const pawn=previewStartingCandidate(seed,descriptor,SCHEMA_VERSION,'lost-tribe');
+ const pawn=previewStartingCandidate(seed,descriptor,446,'lost-tribe');
  expect(pawn.health?.malnutrition).toBe(severity);expect(pawn.hunger).toBe(hunger);
 });
 

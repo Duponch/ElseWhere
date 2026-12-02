@@ -1,0 +1,68 @@
+import {FACTION_BACKSTORY_FILTERS_370,applyCoreBackstoryBody370} from './core-backstory-draw-370.ts';
+import {HUMAN_YEAR_TICKS,initialHumanAilments} from './human-age.ts';
+import {createMedicalRecord} from './injury-state.ts';
+import {MALNUTRITION_UNIT} from './malnutrition.ts';
+import {createPawnAppearance} from './pawn-appearance.ts';
+import {initialRecreation} from './recreation-rules.ts';
+import {coreSkillRecords372} from './skill-generation-372.ts';
+import {drawStartingHumanBasics446,startingPawnKind446} from './starting-candidate-age-446.ts';
+import {drawStartingShuffledBackground447,drawStartingTraits447} from './starting-bio-traits-447.ts';
+import {selectStartingHead447} from './starting-head-447.ts';
+import {startingPawn} from './starting-pawns.ts';
+import {bornWimpRecord362} from './wimp-record-362.ts';
+import {combineWorldSeed,type WorldGenerationRandom} from './world-generation-random.ts';
+import type {ClassicScenarioSelection436} from './classic-start-436.ts';
+import type {Pawn} from './types.ts';
+
+/** New starts have an ACTUAL private roster counter, not a reconstruction of
+ * the global Core world-generation frontier. The caller captures its boundary
+ * before birth and replays it for previews and final materialization.
+ *
+ * Core order delivered here: component needs, gender, age, initial needs,
+ * private identity-seeded head, shuffled childhood/adulthood, name, traits,
+ * body, skills, scenario modifiers. The head's nested stream does not advance
+ * this birth stream. Names, other portrait fields, age ailments and relations
+ * remain the delivered adapted model; solid biographies, complete initial health and Core gear are not
+ * claimed. In particular these omissions preclude a global Core RNG parity. */
+export function drawStartingCandidate447(random:WorldGenerationRandom,identity:number,scenario:ClassicScenarioSelection436,names:readonly string[]):Pawn {
+ const boundary=random.state;
+ // The Need constructor and AddNeed each initialize the same need before
+ // moving to the next definition. Player starters have both Rest and Joy.
+ random.float(.9,1);random.float(.9,1);random.float(.5,.6);random.float(.5,.6);
+ const birth=drawStartingHumanBasics446(random,scenario);
+ // GenerateRandomAge ends with the initial age-reversal interval draw even
+ // in Core. Demand storage and treatment are outside a Core-only colony.
+ random.integer(20,41);
+ const rest=random.float(.9,1)*100,joy=random.float(.5,.6)*100;
+ // Core chooses the head here, before biography and name. Its seeded nested
+ // state is independent of every draw before or after this exact call site.
+ const headType=selectStartingHead447(identity,birth.sex);
+ const background=drawStartingShuffledBackground447(random,birth.age.biologicalTicks,FACTION_BACKSTORY_FILTERS_370[scenario==='lost-tribe'?'PlayerTribe':'PlayerColony']!);
+ // Local translated name pool, chosen at the name stage. No Core name data.
+ const name=names[random.integer(0,names.length)]!;
+ const birthSeed=combineWorldSeed(boundary.seed,boundary.counter)>>>0;
+ const pawn=startingPawn(identity,name,0,0,0,joy,birthSeed);
+ pawn.age=birth.age;pawn.background=background;
+ pawn.appearance=createPawnAppearance(birthSeed,identity,name,birth.sex);
+ pawn.appearance.headType=headType;
+ delete pawn.health;
+ const ailments=initialHumanAilments(birthSeed,identity,birth.age);
+ if(ailments.length)pawn.health={...createMedicalRecord(0),ageAilments:ailments};
+ pawn.hunger=80;pawn.rest=rest;pawn.recreation=initialRecreation(joy);
+ pawn.mood=50;pawn.comfort=50;pawn.beauty=50;
+ const traits=drawStartingTraits447(random,birth.sex,Math.floor(birth.age.biologicalTicks/HUMAN_YEAR_TICKS),background);
+ if(traits.length)pawn.traits=traits;
+ // An adulthood's BodyTypeFor is authoritative and consumes no random value.
+ // Only the no-adulthood branch draws Thin versus the sexed body type.
+ if(background.adulthood)applyCoreBackstoryBody370(pawn);
+ else pawn.appearance.bodyType=random.value()<.5?'Thin':birth.sex==='female'?'Female':'Male';
+ pawn.skills=coreSkillRecords372({draw:()=>random.value(),integer:(min,max)=>random.integer(min,max),ageYears:Math.floor(birth.age.biologicalTicks/HUMAN_YEAR_TICKS),background,traits,kind:startingPawnKind446(scenario)},-1);
+ bornWimpRecord362(pawn,0);
+ if(scenario==='lost-tribe'){
+  if(random.value()<.5){pawn.health??=createMedicalRecord(0);pawn.health.malnutrition=Math.round(random.float(.2,.4)*MALNUTRITION_UNIT);}
+  // ForcedHediff's post-generation modifier still checks its chance. The
+  // following food modifier's chance of one does not consume another draw.
+  random.value();pawn.hunger=random.float(0,.1)*100;
+ }
+ return pawn;
+}

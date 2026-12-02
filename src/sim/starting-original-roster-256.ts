@@ -1,6 +1,8 @@
 import {bindBornHumanFaction259} from './world-affiliation-259.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
-import {materializeStartingCandidate,type StartingCandidateDescriptor} from './starting-candidates.ts';
+import {materializeStartingCandidate,STARTING_CANDIDATE_NAMES,type StartingCandidateDescriptor} from './starting-candidates.ts';
+import {drawStartingCandidate447} from './starting-candidate-birth-447.ts';
+import {WorldGenerationRandom} from './world-generation-random.ts';
 import {validStartingOriginalRequest256,type StartingOriginalRequest256} from './starting-original-request-256.ts';
 import {generateStartingCandidateRelationships} from './relationship-generation.ts';
 import {relationshipLinkCompare,type RelationshipState,type RelationshipPerson} from './relationship-state.ts';
@@ -26,7 +28,7 @@ const attachedWorlds=new WeakMap<World,StartingOriginalRoster256>();
 const owners=new WeakMap<StartingOriginalRoster256,RosterOwner256>();
 /** These are ACTUAL pre-map headers/owners from the world draft, not a local
  * World with fabricated cells. Caller owns the unpublished creation operation. */
-export interface StartingRosterBirthContext256 {version?:256|257|258|259|260|261|262|263|264|265|266|267|268|269|270|271|272|273|274|275|276|277|278|279|280|281|282|283|284|285|286|287|288|289|290|291|292|293|294|295|296|297|298|299|300|301|302|303|304|305|306|307|308|309|310|311|312|313|314|315|316|317|318|319|320|321|322|323|324|325|326|327|328|329|330|331|332|333|334|335|336|337|338|339|340|341|342|343|344|345|346|347|348|349|350|351|352|353|354|355|356|357|358|359|360|361|362|363|364|365|366|367|368|369|370|371|372|373|374|375|376|377|378|379|380|381|382|383|384|385|386|387|388|389|390|391|392|393|394|395|396|397|398|399|400|401|402|403|404|405|406|407|408|409|410|411|412|413|414|415|416|417|418|419|420|421|422|423|424|425|426|427|428|429 | 430 | 431 | 432 | 433 | 434 | 435 | 436 | 437 | 438 | 439 | 440 | 441 | 442 | 443 | 444 | 445 | 446;nextId:number;factions:WorldFactionRegistry256;relationships?:RelationshipState;knownPeople:ReadonlyMap<number,RelationshipPerson>;knownThingIds:ReadonlySet<number>;context:WorldGroupRecord['context'];absoluteCore:number}
+export interface StartingRosterBirthContext256 {version?:256|257|258|259|260|261|262|263|264|265|266|267|268|269|270|271|272|273|274|275|276|277|278|279|280|281|282|283|284|285|286|287|288|289|290|291|292|293|294|295|296|297|298|299|300|301|302|303|304|305|306|307|308|309|310|311|312|313|314|315|316|317|318|319|320|321|322|323|324|325|326|327|328|329|330|331|332|333|334|335|336|337|338|339|340|341|342|343|344|345|346|347|348|349|350|351|352|353|354|355|356|357|358|359|360|361|362|363|364|365|366|367|368|369|370|371|372|373|374|375|376|377|378|379|380|381|382|383|384|385|386|387|388|389|390|391|392|393|394|395|396|397|398|399|400|401|402|403|404|405|406|407|408|409|410|411|412|413|414|415|416|417|418|419|420|421|422|423|424|425|426|427|428|429 | 430 | 431 | 432 | 433 | 434 | 435 | 436 | 437 | 438 | 439 | 440 | 441 | 442 | 443 | 444 | 445 | 446 | 447;nextId:number;factions:WorldFactionRegistry256;relationships?:RelationshipState;knownPeople:ReadonlyMap<number,RelationshipPerson>;knownThingIds:ReadonlySet<number>;context:WorldGroupRecord['context'];absoluteCore:number}
 /** Adapted constructor, called ONCE per final chooser entry before terrain.
  * Hash birth channels are the existing delivered model. No Rand counter is
  * manufactured, and this is explicitly NOT the complete Core PawnGenerator. */
@@ -34,6 +36,14 @@ export function constructDeliveredStartingOriginalRoster256(request:StartingOrig
  if(!validStartingOriginalRequest256(request)||!Number.isSafeInteger(input.nextId)||input.nextId<1||!Number.isSafeInteger(input.nextId+8)||!Number.isSafeInteger(input.absoluteCore)||input.absoluteCore<0||!plainWorldPawnData256(input.context))throw Error('Invalid actual initial roster frontier');
  const version=input.version??256;
  const classic='scenario436'in request?request.scenario436:undefined;
+ if(version>=447&&request.roster.some(d=>d.birthCounter447!==undefined)){
+  const intervals=request.roster.map(descriptor=>{
+   const counter=descriptor.birthCounter447!,random=WorldGenerationRandom.fromState({seed:request.seed,counter});
+   drawStartingCandidate447(random,descriptor.serial,classic??'crashlanded',STARTING_CANDIDATE_NAMES);
+   return {start:counter,end:random.state.counter};
+  }).sort((a,b)=>a.start-b.start);
+  if(intervals.some((interval,index)=>interval.end<=interval.start||index>0&&interval.start<intervals[index-1]!.end))throw Error('Starting candidate random boundaries overlap');
+ }
  const player=input.factions.factions.find(f=>f.id===input.factions.playerFactionId);
  if(!player||player.def!==(classic?CLASSIC_STARTS_436[classic].faction:'PlayerColony'))throw Error('Actual starting faction does not match the scenario');
  const bySerial=new Map<number,StartingOriginal256>();let nextId=input.nextId;
