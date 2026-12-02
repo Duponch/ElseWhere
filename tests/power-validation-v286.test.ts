@@ -2,6 +2,9 @@ import { expect,test } from 'vitest';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import { validatePower } from '../src/sim/power-save.ts';
 import { PowerTopologyCache } from '../src/sim/power-topology.ts';
+import { PowerParentValidationCache,type PowerParentReader } from '../src/sim/power-parent-validation.ts';
+import { stepWorld } from '../src/sim/engine.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import { validBiofuelTransport } from '../src/sim/biofuel-save.ts';
 import { validNutrientPasteTransport } from '../src/sim/nutrient-paste-save.ts';
 import { validOrbitalTransport } from '../src/sim/orbital-save.ts';
@@ -11,7 +14,7 @@ import type { Structure,StructureKind,World } from '../src/sim/types.ts';
 import { biofuelCamp } from './helpers/biofuel-v283.ts';
 
 const kinds:StructureKind[]=['biofuel-refinery','chemfuel-generator','nutrient-paste-dispenser','orbital-beacon','comms-console','hydroponics-basin','vitals-monitor'];
-function guardResults(w:World,cache?:PowerTopologyCache){return [
+function guardResults(w:World,cache?:PowerParentReader){return [
   validBiofuelTransport(w,w.schemaVersion,cache),validNutrientPasteTransport(w,w.schemaVersion,cache),
   validOrbitalTransport(w,w.schemaVersion,cache),validateHydroponics(w,w.schemaVersion,cache),
   validHospitalSupportTransport(w,w.schemaVersion,cache),
@@ -28,7 +31,7 @@ test('one validation group retains all guards while sharing only unchanged elect
 
 test('each read detects parent removal or movement instead of preserving formerly valid connections',()=>{
   for(const change of ['remove','move'] as const){
-    const {world:w,refineryId,startGeneratorId}=biofuelCamp(),cache=new PowerTopologyCache();
+    const {world:w,refineryId,startGeneratorId}=biofuelCamp(),cache=new PowerParentValidationCache();
     const refinery=w.structures.find(s=>s.id===refineryId)!,parent=w.structures.find(s=>s.id===startGeneratorId)!;
     expect(validatePower(w,w.schemaVersion,'biofuel-refinery',cache)).toEqual([]);
     if(change==='remove')w.structures=w.structures.filter(s=>s!==parent);else {parent.x=27;parent.z=27;}
@@ -71,11 +74,11 @@ test('a refused delta preserves its predecessor and the same valid packet remain
   const {world:w,startGeneratorId}=biofuelCamp(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   const first=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(first.status).toBe('applied');
   if(first.status!=='applied')throw Error('checkpoint');const retained=structuredClone(first.world);
-  w.tick++;const packet=structuredClone(encoder.encode(w,0,6));expect(packet.kind).toBe('delta');
+  stepWorld(w);const packet=structuredClone(encoder.encode(w,0,6));expect(packet.kind).toBe('delta');
   const invalid=structuredClone(packet);invalid.world.structures=invalid.world.structures.filter(s=>s.id!==startGeneratorId);
   expect(decoder.adopt(invalid).status).toBe('resync');
   const good=decoder.adopt(packet);expect(good.status).toBe('applied');
-  if(good.status==='applied')expect(good.world).toEqual(w);
+  if(good.status==='applied')expect(good.world).toEqual(campaignPresentation(w));
   expect(first.world).toEqual(retained);
 });
 
@@ -88,7 +91,7 @@ test('checkpoint replacement cannot inherit a previously accepted electrical par
   parent.x=27;parent.z=27;
   expect(decoder.adopt(invalid).status).toBe('resync');
   const accepted=decoder.adopt(packet);expect(accepted.status).toBe('applied');
-  if(accepted.status==='applied')expect(accepted.world).toEqual(replacement);
+  if(accepted.status==='applied')expect(accepted.world).toEqual(campaignPresentation(replacement));
 });
 
 import { footprintCells } from '../src/sim/definitions.ts';
