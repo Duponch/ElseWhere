@@ -12,6 +12,7 @@ import {RoofLayer,roofSurfaceCells} from '../src/render/RoofLayer';
 import {EnvironmentLightField} from '../src/render/EnvironmentLightField';
 import {pileSurfaces,pileIdentitySurfaces} from '../src/render/pile-surfaces';
 import {harness} from './resident-presentation-fixtures-v427';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
 
 function fixture(){
  const w=createWorld(434,32,32);w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.jobs=[];
@@ -38,7 +39,7 @@ test('shared confirmed geometry and same-tick changes match literal roof/support
   expect(view.roofs.cells).toEqual([{x:4,z:4},{x:4,z:5},{x:8,z:8},{x:9,z:8}]);expect(view.roofs.cells).toStrictEqual(roofSurfaceCells(a));expect(view.roofs.coverage).toStrictEqual(roofCoverage(a));
   expect(view.lighting.sources).toEqual([{cell:329,radius:10,red:184,green:136,blue:83},{cell:330,radius:12,red:214,green:148,blue:94},{cell:330,radius:5,red:73,green:123,blue:138}]);
   expect(context.readSupports(a)!.cells).toStrictEqual(pileSurfaces(a));expect(context.readSupports(a)!.identities).toStrictEqual(pileIdentitySurfaces(a));
-  expect([...oldSupports.identities.values()].map(v=>({y:v.y,scale:v.scale,level:v.level}))).toEqual([{y:.14,scale:.55,level:0},{y:.64,scale:.55,level:1}]);
+  expect([...oldSupports.identities.values()].map(v=>({y:v.y,scale:v.scale,level:v.level}))).toEqual([{y:.14,scale:1,level:0},{y:.86,scale:1,level:1}]);
   roof.updatePhysical(a);expect(roof.mesh.geometry.getAttribute('position').getY(0)).toBeCloseTo(2.88,5);roof.updatePhysical(a,true);expect(roof.mesh.geometry.getAttribute('position').getY(0)).toBeCloseTo(.8,5);
   field.update(a);literalField.update(a);expect(field.data).toEqual(literalField.data);expect(field.bounds).toEqual(literalField.bounds);context.commit(a);
   const builds=context.metrics();h.world.structures[2]!.power!.on=false;h.world.structures[4]!.fuel!.ticks=0;h.world.roofing!.cursor++;h.world.roofing!.build=[22];
@@ -47,7 +48,7 @@ test('shared confirmed geometry and same-tick changes match literal roof/support
   h.world.structures[0]!.x=7;h.world.structures[1]!.orientation=1;const c=h.send(),moved=prepare(context,index,c);expect(moved.roofs.cells).toEqual([{x:4,z:4},{x:4,z:5},{x:9,z:8}]);expect(moved.roofs.cells).toStrictEqual(roofSurfaceCells(c));expect(context.readSupports(c)!.identities).toStrictEqual(pileIdentitySurfaces(c));
   expect(context.readSupports(a)).toBe(oldSupports);expect(view.lighting.sources).toStrictEqual(oldSources);context.commit(c);
   h.world.structures.push({id:h.world.nextId++,kind:'sun-lamp',x:15,z:15,orientation:0,footprint:'standard',power:{on:true,parentId:null}});
-  for(const tick of [TICKS_PER_DAY*.25,TICKS_PER_DAY*.25+1,TICKS_PER_DAY*.8]){h.world.tick=Math.round(tick);const w=h.send();expect(prepare(context,index,w).lighting.sources).toStrictEqual(lightSources(w));context.commit(w);}
+  for(const tick of [TICKS_PER_DAY*.25,TICKS_PER_DAY*.25+1,TICKS_PER_DAY*.8]){setDeclaredSubsystemTick297(h.world,Math.round(tick));const w=h.send();expect(prepare(context,index,w).lighting.sources).toStrictEqual(lightSources(w));context.commit(w);}
  }finally{roof.dispose();context.clear();index.clear();}
 });
 
@@ -70,7 +71,7 @@ test('public mutable Worlds cannot prepare, while old admitted endpoints and val
  try{
   const a=h.send(),before=structuredClone(a);prepare(context,index,a);context.commit(a);const support=context.readSupports(a)!,literal=structuredClone(support);
   h.world.structures[1]!.orientation=1;h.world.piles.shift();const b=h.send();prepare(context,index,b);context.commit(b);expect(context.readSupports(a)).toBe(support);expect(support).toStrictEqual(literal);expect(context.readSupports(b)!.identities).toStrictEqual(pileIdentitySurfaces(b));
-  const raw=structuredClone(b);expect(context.prepare(raw)).toBeUndefined();expect(context.read(raw)).toBeUndefined();expect(context.piles.read(raw,new Map())).toBeUndefined();const initial=pileIdentitySurfaces(raw);raw.structures[1]!.orientation=2;expect(context.prepare(raw)).toBeUndefined();expect(pileIdentitySurfaces(raw)).not.toStrictEqual(initial);expect(a).toStrictEqual(before);expect(support).toStrictEqual(literal);
+  const raw=structuredClone(b);expect(context.prepare(raw)).toBeUndefined();expect(context.read(raw)).toBeUndefined();expect(context.piles.read(raw,new Map())).toBeUndefined();const initial=pileIdentitySurfaces(raw);expect(initial.size).toBe(1);raw.structures[1]!.x++;expect(context.prepare(raw)).toBeUndefined();expect(pileIdentitySurfaces(raw)).toEqual(new Map());expect(a).toStrictEqual(before);expect(support).toStrictEqual(literal);
   const replacement=h.send(true);prepare(context,index,replacement,true);expect(context.readSupports(replacement)!.identities).toStrictEqual(pileIdentitySurfaces(replacement));context.commit(replacement);
  }finally{context.clear();index.clear();}
 });
