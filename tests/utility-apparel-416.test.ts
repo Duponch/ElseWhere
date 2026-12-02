@@ -100,10 +100,11 @@ describe('Core utility apparel',()=>{
     progress.points=researchCost('firefoam');progress.completedAt=w.tick;
     expect(productionResearchUnlocked(w,'make-firefoam-pack')).toBe(true);
     delete w.research;
-    wear(w,'firefoam-pack');
+    const itemId=wear(w,'firefoam-pack');
     const old=asOldSchema(serializeWorld(w),UTILITY_APPAREL_SCHEMA_416-1),loaded=deserializeWorld(old);
     expect(loaded.piles.some(p=>isUtilityApparel416(p.item))).toBe(false);
-    expect(()=>deserializeWorld(serializeWorld(w).replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${UTILITY_APPAREL_SCHEMA_416-1}`))).toThrow(/Invalid version/);
+    const forged=JSON.parse(old);forged.piles.push(structuredClone(w.piles.find(p=>p.id===itemId)!));
+    expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow(/Invalid version415 save: Future armor catalogue content/);
   });
   it('imports spent packs, partly used lances and the Core full-charge default',()=>{
     const base=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
