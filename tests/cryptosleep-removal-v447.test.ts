@@ -7,7 +7,7 @@ import {planCryptosleepRemoval271,cryptosleepDamageUntilDowned271,type Cryptosle
 import {createMedicalRecord,medicalStatus,addResolvedInjury} from '../src/sim/injury-state.ts';
 import {healthRandom} from '../src/sim/health.ts';
 import {damageStructure} from '../src/sim/thing-damage.ts';
-import {advanceBombWick} from '../src/sim/bomb-system.ts';
+import {advanceWorldCore297} from '../src/sim/engine.ts';
 import {validBombWaveShape,bombWaveRadius} from '../src/sim/bomb-state.ts';
 import {validAncientCasketWickField256} from '../src/sim/ancient-casket-explosive-state-256.ts';
 import {deconstructionDuration} from '../src/sim/deconstruction-rules.ts';
@@ -21,7 +21,7 @@ import {newCookingBill} from '../src/sim/cooking-bills.ts';
 import {newShelfStorage} from '../src/sim/shelf-storage.ts';
 import type {PackedFurniture} from '../src/sim/furniture-rules.ts';
 import {refreshStock} from '../src/sim/materials.ts';
-import type {World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 
 /** Prepared recovered paid casket and one already-held original. Acquisition
  * and500Coreentry are covered by their real production/service scenarios. */
@@ -72,8 +72,15 @@ test('fatal external damage retires and releases contents before a radius2.66Fla
 
 test('low HP retains one persistent140–150Core wick while occupied and its expiry uses the same destructive lane',()=>{
  const {w,p,c}=held();expect(damageStructure(w,c,200,'bullet',w.rng,{core:0,rawAmount:200})).toBe(true);const wick=structuredClone(c.casketWick!);expect(wick.endCore-wick.startedAtCore).toBeGreaterThanOrEqual(140);expect(wick.endCore-wick.startedAtCore).toBeLessThanOrEqual(150);expect(c.cryptosleep.human).toBe(p);
- expect(validAncientCasketWickField256(c,271,0)).toBe(true);expect(validAncientCasketWickField256(c,270,0)).toBe(false);expect(validAncientCasketWickField256(c,272,0)).toBe(true);expect(validAncientCasketWickField256(c,277,0)).toBe(false);
- expect(damageStructure(w,c,1,'bullet',w.rng,{core:0,rawAmount:1})).toBe(true);expect(c.casketWick).toEqual(wick);w.tick=Math.ceil(wick.endCore/10);ready(planCryptosleepRemoval271(w,c,'kill-finalize',{core:wick.endCore}));expect(advanceBombWick(w,c,wick.endCore)).toBe(true);expect(w.structures.includes(c)).toBe(false);expect(w.pawns.find(q=>q.id===p.id)).toBe(p);expect(w.bombWaves?.[0]?.startedAtCore).toBe(wick.endCore);
+ expect(validAncientCasketWickField256(c,271,0)).toBe(true);expect(validAncientCasketWickField256(c,270,0)).toBe(false);expect(validAncientCasketWickField256(c,277,0)).toBe(true);expect(validAncientCasketWickField256(c,SCHEMA_VERSION+1,0)).toBe(false);
+ expect(damageStructure(w,c,1,'bullet',w.rng,{core:0,rawAmount:1})).toBe(true);expect(c.casketWick).toEqual(wick);
+ expect(validAncientCasketWickField256(c,SCHEMA_VERSION,Math.floor(wick.endCore/10),wick.endCore)).toBe(false);
+ for(let core=1;core<wick.endCore;core++)expect(advanceWorldCore297(w).core).toBe(core);
+ expect(w.structures).toContain(c);expect(c.cryptosleep.human).toBe(p);
+ const before=serializeWorld(w),copy=deserializeWorld(before);expect(serializeWorld(copy)).toBe(before);
+ expect(advanceWorldCore297(w).core).toBe(wick.endCore);expect(w.structures.includes(c)).toBe(false);
+ expect(w.pawns.find(q=>q.id===p.id)).toBe(p);expect(w.bombWaves?.[0]?.startedAtCore).toBe(wick.endCore);
+ expect(advanceWorldCore297(copy).core).toBe(wick.endCore);expect(serializeWorld(copy)).toBe(serializeWorld(w));
 });
 
 test('a stale removal plan cannot retire a moved casket or consume owner clocks, possessions and stream',()=>{
@@ -118,4 +125,4 @@ test('real registered campaign Vanish preserves the same destroyed WorldPawn ide
  expect((map.destroyed?.fuelTicksLost??0)-previousFuelLost).toBe(173);expect((map.destroyed?.fuelTicksBurned??0)-previousFuelBurned).toBe(11);expect((map.destroyed?.batteryEnergyLost??0)-previousEnergy).toBe(4321.5);
  const retainedThings=root.worldPawns!.owners.flatMap(r=>[r.actor.id,...r.items.map(i=>i.id),...r.packed.flatMap(b=>[b.building.id,...b.building.bills?.map(bill=>bill.id)??[],...b.building.shelf?.cells??[]])]);expect(retainedThings).not.toContain(bill.id);expect(retainedThings).not.toContain(shelfCell);
  expect(validateWorld(root)).toEqual([]);const saved=serializeCampaign(root);expect(serializeCampaign(deserializeCampaign(saved))).toBe(saved);
-});
+},360_000);

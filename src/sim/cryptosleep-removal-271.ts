@@ -35,7 +35,7 @@ import {deconstructionAvailable,deconstructionDuration} from './deconstruction-r
 import {workProgress} from './work-progress.ts';
 import {captureBombCells} from './bomb-cells.ts';
 import {reconcileTemperature} from './temperature.ts';
-import {ANCIENT_CASKET_FLAME_RADIUS_256} from './ancient-casket-explosive-state-256.ts';
+import {ANCIENT_CASKET_FLAME_RADIUS_256,casketValidationCoreBeforeDetonation256} from './ancient-casket-explosive-state-256.ts';
 import {registeredCampaign,registeredMapId} from './world-map-context.ts';
 import {actualCampRemovalAbsCore256} from './world-pawn-map-removed-256.ts';
 import {preparePassedToWorld256} from './world-pawn-transition-256.ts';
@@ -131,7 +131,8 @@ function prepareVanish271(w:World,p:Pawn,draft:Pawn,items:readonly MaterialPile[
  * contents, then an optional Flame wave. Destruction never calls Open. */
 export function planCryptosleepRemoval271(w:World,s:Structure,mode:'deconstruct'|'kill-finalize'|'vanish',explosion?:{core:number;instigatorKey?:BombInstigatorKey},damageRng=w.rng):CryptosleepRemoval271 {
  const no=(reason:string):CryptosleepRemoval271=>({ok:false,reason});
- if(!isSchema271OrLater(w.schemaVersion)||!isPlayerCasket271(s)||!w.structures.includes(s)||!validCryptosleepBuilding271(s,w.schemaVersion,w,w.tick,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):undefined)||s.cryptosleep.heldAt>w.tick||!int(damageRng)||damageRng>0xffffffff)return no('Actual paid player casket required');
+ const headerCore=casketValidationCoreBeforeDetonation256(w,s,explosion?.core);
+ if(!isSchema271OrLater(w.schemaVersion)||!isPlayerCasket271(s)||!w.structures.includes(s)||!validCryptosleepBuilding271(s,w.schemaVersion,w,headerCore===undefined?w.tick:Math.floor(headerCore/10),headerCore)||s.cryptosleep.heldAt>w.tick||!int(damageRng)||damageRng>0xffffffff)return no('Actual paid player casket required');
  const c=s as PlayerCasket271,h=c.cryptosleep,p=h.human,tick=w.tick,heldItems=h.items,heldPacks=h.packed,itemMembers=[...h.items],packMembers=[...h.packed];
  const plannedCore297=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):undefined,physical297=plannedCore297===undefined?undefined:{version:297 as const,heldAtCore297:heldCore297(h,w.schemaVersion,h.heldAt),targetCore297:plannedCore297};
  if(explosion&&(mode!=='kill-finalize'||!int(explosion.core)||(isCorePhysicalSchema297(Number(w.schemaVersion))?explosion.core!==effectiveCore297(w):explosion.core<Math.max(0,(tick-1)*10)||explosion.core>tick*10)||(w.bombWaves?.length??0)>=w.width*w.height))return no('Actual Flame owner/clock/capacity unavailable');
@@ -211,7 +212,8 @@ export function planCryptosleepRemoval271(w:World,s:Structure,mode:'deconstruct'
 }
 
 export function damagePlayerCryptosleep271(w:World,s:Structure,amount:number,cause:StructureDamageCause,rng:number,external?:StructureDamageContext):boolean {
- if(!isSchema271OrLater(w.schemaVersion)||!isPlayerCasket271(s)||!w.structures.includes(s)||!validCryptosleepBuilding271(s,w.schemaVersion,w,w.tick,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):undefined)||s.cryptosleep.heldAt>w.tick||!int(amount)||amount===0||!int(rng)||rng>0xffffffff)return false;
+ const headerCore=casketValidationCoreBeforeDetonation256(w,s,external?.detonate?external.core:undefined);
+ if(!isSchema271OrLater(w.schemaVersion)||!isPlayerCasket271(s)||!w.structures.includes(s)||!validCryptosleepBuilding271(s,w.schemaVersion,w,headerCore===undefined?w.tick:Math.floor(headerCore/10),headerCore)||s.cryptosleep.heldAt>w.tick||!int(amount)||amount===0||!int(rng)||rng>0xffffffff)return false;
  const core=external?.core??(isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10);if(external&&(!Number.isFinite(external.rawAmount)||external.rawAmount<0||!int(core)||(isCorePhysicalSchema297(Number(w.schemaVersion))?core!==effectiveCore297(w):core<Math.max(0,(w.tick-1)*10)||core>w.tick*10)))return false;
  const before=s.damage??0,damage=before+amount;if(!int(damage)||!Number.isSafeInteger(core+150))return false;
  if(external?.detonate&&(!s.casketWick||s.casketWick.endCore>core))return false;

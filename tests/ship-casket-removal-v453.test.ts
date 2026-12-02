@@ -10,7 +10,7 @@ import {adultAgeTicks,animalNutritionMax} from '../src/sim/animal-life.ts';
 import {createMechaMedicalRecord} from '../src/sim/mechanoid-health.ts';
 import {actualMechanicalBirthFaction259} from '../src/sim/mechanoid-world-faction-259.ts';
 import {damageStructure} from '../src/sim/thing-damage.ts';
-import {advanceBombWick} from '../src/sim/bomb-system.ts';
+import {advanceWorldCore297} from '../src/sim/engine.ts';
 import {validBombWaveShape,bombWaveRadius} from '../src/sim/bomb-state.ts';
 import {validAncientCasketWickField256} from '../src/sim/ancient-casket-explosive-state-256.ts';
 import {deconstructionDuration} from '../src/sim/deconstruction-rules.ts';
@@ -74,7 +74,10 @@ test('the spatial wick starts at40 remaining HP, persists one140–150Core deadl
  const {w,c,actor}=held();expect(damageStructure(w,c,159,'bullet',w.rng,{core:0,rawAmount:159})).toBe(true);expect(c.casketWick).toBeUndefined();
  expect(damageStructure(w,c,1,'bullet',w.rng,{core:0,rawAmount:1})).toBe(true);const wick=structuredClone(c.casketWick)!;expect(wick.endCore).toBeGreaterThanOrEqual(140);expect(wick.endCore).toBeLessThanOrEqual(150);expect(validAncientCasketWickField256(c,277,0)).toBe(true);expect(validAncientCasketWickField256(c,276,0)).toBe(false);
  expect(validAncientCasketWickField256({...c,kind:'cryptosleep-casket'},277,0)).toBe(false);
- w.tick=Math.ceil(wick.endCore/10);expect(advanceBombWick(w,c,wick.endCore)).toBe(true);expect(w.pawns.find(p=>p.id===actor.id)).toBe(actor);const wave=w.bombWaves![0]!;
+ for(let core=1;core<wick.endCore;core++)expect(advanceWorldCore297(w).core).toBe(core);
+ expect(w.structures).toContain(c);expect(shipCasketActor277(c.shipCryptosleep277)).toBe(actor);
+ expect(advanceWorldCore297(w).core).toBe(wick.endCore);expect(w.structures).not.toContain(c);
+ expect(w.pawns.find(p=>p.id===actor.id)).toBe(actor);const wave=w.bombWaves![0]!;
  expect(wave.casketExplosion?.ship277).toBe(true);expect(wave.casketExplosion?.player271).toBeUndefined();expect(bombWaveRadius(wave)).toBe(Math.fround(2.66));expect(validBombWaveShape(wave,277)).toBe(true);expect(validBombWaveShape(wave,276)).toBe(false);expect(validBombWaveShape({...wave,casketExplosion:{...wave.casketExplosion,player271:true}},277)).toBe(false);
 });
 

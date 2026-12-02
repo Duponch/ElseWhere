@@ -1,5 +1,5 @@
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
-import {validationCore297} from './core-phase-297.ts';
+import {effectiveCore297,validationCore297} from './core-phase-297.ts';
 import {isSchema271OrLater} from './schema-compatibility-257.ts';
 import {isSchema277OrLater} from './schema-compatibility-257.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
@@ -28,6 +28,15 @@ export function validAncientCasketWickField256(owner:object,version:number,tick=
 }
 /** Borrowed by the existing ID-ordered combat/danger/render paths. */
 export const actualBombWick256=(s:Structure):TurretWick|undefined=>s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?s.casketWick:s.rocketSwarm414?.wick??s.turret?.wick;
+/** A due wick belongs to the physical step that removes its casket. Only
+ * that step can validate the original against its last admissible clock. */
+export function casketValidationCoreBeforeDetonation256(w:World,s:Structure,detonationCore?:number):number|undefined {
+ if(!isCorePhysicalSchema297(w.schemaVersion))return;
+ const core=effectiveCore297(w);
+ if(detonationCore!==core)return core;
+ const wick=Object.getOwnPropertyDescriptor(s,'casketWick')?.value;
+ return wick&&typeof wick==='object'&&Object.getOwnPropertyDescriptor(wick,'endCore')?.value===core?core-1:core;
+}
 export const actualBombSourceRadius256=(s:Structure):number=>s.kind==='rocket-swarm-turret'?ROCKET_SWARM_414.turretRadius:s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?ANCIENT_CASKET_FLAME_RADIUS_256:(s.kind==='autocannon-turret'||s.kind==='uranium-slug-turret')?5.9:3.9;
 /** No relation/typed-ID reconstruction: this is the still-owned original
  * needed by Ancient.PreApplyDamage's non-null Faction predicate. A removed

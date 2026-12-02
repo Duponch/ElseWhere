@@ -42,7 +42,7 @@ import {workProgress} from './work-progress.ts';
 import {captureBombCells} from './bomb-cells.ts';
 import {reconcileTemperature} from './temperature.ts';
 import {bombInstigatorKey} from './bomb-state.ts';
-import {ANCIENT_CASKET_FLAME_RADIUS_256} from './ancient-casket-explosive-state-256.ts';
+import {ANCIENT_CASKET_FLAME_RADIUS_256,casketValidationCoreBeforeDetonation256} from './ancient-casket-explosive-state-256.ts';
 import {registeredCampaign,registeredMapId} from './world-map-context.ts';
 import {actualCampRemovalAbsCore256} from './world-pawn-map-removed-256.ts';
 import {preparePassedToWorld256} from './world-pawn-transition-256.ts';
@@ -128,7 +128,8 @@ function prepareVanish277(w:World,original:ShipCasketOccupant277,occupant:ShipCa
  * contents, then an optional Flame wave. Destruction never calls Open. */
 export function planShipCasketRemoval277(w:World,s:Structure,mode:'deconstruct'|'kill-finalize'|'vanish',explosion?:{core:number;instigatorKey?:BombInstigatorKey},damageRng=w.rng):ShipCasketRemoval277 {
  const no=(reason:string):ShipCasketRemoval277=>({ok:false,reason});
- if(!['deconstruct','kill-finalize','vanish'].includes(mode)||!isSchema277OrLater(w.schemaVersion)||!isShipCasket277(s)||!w.structures.includes(s)||!validShipCasketBuilding277(s,w.schemaVersion,w,w.tick,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):undefined)||s.shipCryptosleep277.heldAt>w.tick||!int(damageRng)||damageRng>0xffffffff)return no('Actual paid spatial casket required');
+ const headerCore=casketValidationCoreBeforeDetonation256(w,s,explosion?.core);
+ if(!['deconstruct','kill-finalize','vanish'].includes(mode)||!isSchema277OrLater(w.schemaVersion)||!isShipCasket277(s)||!w.structures.includes(s)||!validShipCasketBuilding277(s,w.schemaVersion,w,headerCore===undefined?w.tick:Math.floor(headerCore/10),headerCore)||s.shipCryptosleep277.heldAt>w.tick||!int(damageRng)||damageRng>0xffffffff)return no('Actual paid spatial casket required');
  const c=s as ShipCasket277,h=c.shipCryptosleep277,occupant=h.occupant,p=shipCasketActor277(h),tick=w.tick,heldItems=h.items,heldPacks=h.packed,itemMembers=[...h.items],packMembers=[...h.packed];
  const plannedCore297=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):undefined,physical297=plannedCore297===undefined?undefined:{version:297 as const,heldAtCore297:heldCore297(h,w.schemaVersion,h.heldAt),targetCore297:plannedCore297};
  const validInstigator=(key:unknown)=>bombInstigatorKey(key,w.schemaVersion)&&Number(key.slice(key.indexOf(':')+1))<w.nextId;
@@ -230,7 +231,8 @@ export function planShipCasketRemoval277(w:World,s:Structure,mode:'deconstruct'|
 }
 
 export function damageShipCasket277(w:World,s:Structure,amount:number,cause:StructureDamageCause,rng:number,external?:StructureDamageContext):boolean {
- if(!isSchema277OrLater(w.schemaVersion)||!isShipCasket277(s)||!w.structures.includes(s)||!validShipCasketBuilding277(s,w.schemaVersion,w,w.tick,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):undefined)||s.shipCryptosleep277.heldAt>w.tick||!int(amount)||amount===0||!int(rng)||rng>0xffffffff)return false;
+ const headerCore=casketValidationCoreBeforeDetonation256(w,s,external?.detonate?external.core:undefined);
+ if(!isSchema277OrLater(w.schemaVersion)||!isShipCasket277(s)||!w.structures.includes(s)||!validShipCasketBuilding277(s,w.schemaVersion,w,headerCore===undefined?w.tick:Math.floor(headerCore/10),headerCore)||s.shipCryptosleep277.heldAt>w.tick||!int(amount)||amount===0||!int(rng)||rng>0xffffffff)return false;
  const core=external?.core??(isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10);if(external&&(!Number.isFinite(external.rawAmount)||external.rawAmount<0||!int(core)||(isCorePhysicalSchema297(Number(w.schemaVersion))?core!==effectiveCore297(w):core<Math.max(0,(w.tick-1)*10)||core>w.tick*10)||Object.hasOwn(external,'instigatorKey')&&(!bombInstigatorKey(external.instigatorKey,w.schemaVersion)||Number(external.instigatorKey.slice(external.instigatorKey.indexOf(':')+1))>=w.nextId)))return false;
  const max=SHIP_CASKET_CONTENT_277.maxHitPoints,before=s.damage??0,damage=before+amount;if(!int(damage)||!Number.isSafeInteger(core+150))return false;
  if(external?.detonate&&(!s.casketWick||s.casketWick.endCore>core))return false;
