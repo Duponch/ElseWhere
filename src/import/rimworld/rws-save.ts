@@ -97,7 +97,12 @@ function readWorldGrid(world:XmlNode):RwsWorldGrid|null {
   return Array.from(origins,(origin,i)=>({origin,neighbourIndex:a[i]!,def:defs[i]!}));
  };
  const mt=bytesAt(surface,'tileMutatorTiles'),md=bytesAt(surface,'tileMutatorDefs');
- const mutators=mt&&md?Array.from(readInt32Column(mt),(tile,i)=>({tile,def:readUint16Column(md)[i]!})):[];
+ const mutatorTiles=mt&&md?readInt32Column(mt):undefined;
+ let mutators:RwsWorldGrid['mutators']=[];
+ if(mutatorTiles?.length){
+  const defs=readUint16Column(md!);
+  mutators=Array.from(mutatorTiles,(tile,i)=>({tile,def:defs[i]!}));
+ }
  return {tiles,subdivisions:num(surface,'subdivisions')??0,viewAngle:num(surface,'viewAngle')??0,biome,elevation,hilliness:column8('tileHilliness'),temperature,
   rainfall:column16('tileRainfall'),swampiness,riverDistance:column8('tileRiverDistances'),rivers:links('tileRiver'),roads:links('tileRoad'),mutators};
 }

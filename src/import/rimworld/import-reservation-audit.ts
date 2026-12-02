@@ -9,6 +9,7 @@ import {at,items,text,type XmlNode} from './xml.ts';
 import {referencedThingId} from './rws-save.ts';
 import {storageCellById} from '../../sim/shelf-storage.ts';
 import {isDiningSeat,seatAt} from '../../sim/dining.ts';
+import {harvestResourcesById429} from '../../sim/harvest-queue-429.ts';
 
 type Target={id:number}|{cell:Cell};
 type Bound={kind:string;detail?:string};
@@ -67,7 +68,10 @@ function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
  if((def==='Harvest'||def==='Sow'||def==='CutPlant')&&p.jobId!==null){
   const j=w.jobs.find(j=>j.id===p.jobId&&j.reservedBy===p.id);
   if(j&&(def==='Harvest'?j.kind==='harvest':def==='Sow'?j.kind==='sow':j.kind==='chop'||j.kind==='cut')&&(idIs(target,j.plantTarget?.resourceId)||cellIs(target,j)))return {kind:'travail de culture'};
-  if(j&&def==='Harvest'&&j.kind==='harvest'&&j.harvestQueue429?.some(id=>{const r=w.resources.find(r=>r.id===id);return !!r&&(idIs(target,id)||cellIs(target,r));}))return {kind:'tournée automatique de récolte'};
+  if(j&&def==='Harvest'&&j.kind==='harvest'&&j.harvestQueue429){
+   const resources=harvestResourcesById429(w);
+   if(j.harvestQueue429.some(id=>{const r=resources.get(id);return !!r&&(idIs(target,id)||cellIs(target,r));}))return {kind:'tournée automatique de récolte'};
+  }
  }
  if(def==='Clean'&&p.cleaning?.targets.some(id=>idIs(target,id)))return {kind:'nettoyage'};
  if((def==='OperateDeepDrill'||def==='UseGroundPenetratingScanner')&&p.deepWork?.kind===(def==='OperateDeepDrill'?'drill':'scan')&&(idIs(target,p.deepWork.structureId)||cellIs(target,p.deepWork.spot)))return {kind:'travail souterrain'};

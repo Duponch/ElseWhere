@@ -51,8 +51,8 @@ const parseCell=(ctx:ImportContext,raw:string|undefined):Cell|undefined=>{
  if(!m)return;const p=ctx.coordinates.cell({x:Number(m[1]),z:Number(m[2])});return ctx.inside(p)?p:undefined;
 };
 const ownerId=(ctx:ImportContext,ref:string|undefined)=>ref?ctx.thingIds.get(referencedThingId(ref)??''):undefined;
-const pileAt=(ctx:ImportContext,ref:string|undefined)=>ctx.w.piles.find(p=>p.id===ownerId(ctx,ref));
-const stationAt=(ctx:ImportContext,ref:string|undefined)=>ctx.w.structures.find(s=>s.id===ownerId(ctx,ref));
+const pileAt=(ctx:ImportContext,ref:string|undefined)=>{const id=ownerId(ctx,ref);return id===undefined?undefined:ctx.w.piles.find(p=>p.id===id);};
+const stationAt=(ctx:ImportContext,ref:string|undefined)=>{const id=ownerId(ctx,ref);return id===undefined?undefined:ctx.w.structures.find(s=>s.id===id);};
 type JobContext={ctx:ImportContext;p:Pawn;node:XmlNode;job:XmlNode;driver:XmlNode|undefined;def:string;forced:boolean;toil:number|undefined};
 type Outcome={ok:true;detail?:string}|{ok:false;reason:string;origin?:GapOrigin};
 const reject=(reason:string,origin?:GapOrigin):Outcome=>({ok:false,reason,...origin?{origin}:{}});

@@ -28,18 +28,18 @@ export function parseXml(source:string):XmlNode {
  if(source.charCodeAt(0)===0xfeff)i=1;
  while(i<n){
   const lt=source.indexOf('<',i);
-  if(lt<0){if(stack.length&&source.slice(i).trim())stack.at(-1)!.text+=decodeEntities(source.slice(i));break;}
+  if(lt<0){if(stack.length){const tail=source.slice(i);if(tail.trim())stack[stack.length-1]!.text+=decodeEntities(tail);}break;}
   if(lt>i&&stack.length){
    // Indentation between child elements is skipped: the save never relies
    // on whitespace-only character data.
    let k=i;while(k<lt&&isSpace(source.charCodeAt(k)))k++;
-   if(k<lt)stack.at(-1)!.text+=decodeEntities(source.slice(i,lt));
+   if(k<lt)stack[stack.length-1]!.text+=decodeEntities(source.slice(i,lt));
   }
   const c=source.charCodeAt(lt+1);
   if(c===63){const end=source.indexOf('?>',lt+2);if(end<0)throw Error('Déclaration XML non fermée.');i=end+2;continue;}
   if(c===33){
    if(source.startsWith('<!--',lt)){const end=source.indexOf('-->',lt+4);if(end<0)throw Error('Commentaire XML non fermé.');i=end+3;continue;}
-   if(source.startsWith('<![CDATA[',lt)){const end=source.indexOf(']]>',lt+9);if(end<0)throw Error('Section CDATA non fermée.');if(stack.length)stack.at(-1)!.text+=source.slice(lt+9,end);i=end+3;continue;}
+   if(source.startsWith('<![CDATA[',lt)){const end=source.indexOf(']]>',lt+9);if(end<0)throw Error('Section CDATA non fermée.');if(stack.length)stack[stack.length-1]!.text+=source.slice(lt+9,end);i=end+3;continue;}
    const end=source.indexOf('>',lt+2);if(end<0)throw Error('Déclaration XML non fermée.');i=end+1;continue;
   }
   if(c===47){
@@ -65,7 +65,7 @@ export function parseXml(source:string):XmlNode {
    (attrs??={})[key]=decodeEntities(source.slice(k+1,close));j=close+1;
   }
   const node:XmlNode={name,attrs,children:[],text:''};
-  if(stack.length)stack.at(-1)!.children.push(node);else if(root)throw Error('Plusieurs racines XML.');else root=node;
+  if(stack.length)stack[stack.length-1]!.children.push(node);else if(root)throw Error('Plusieurs racines XML.');else root=node;
   if(!selfClosing)stack.push(node);
   i=j;
  }
@@ -83,6 +83,7 @@ export function children(node:XmlNode|undefined,name:string):XmlNode[] {
 }
 /** Slash path of child names, e.g. `story/childhood`. */
 export function at(node:XmlNode|undefined,path:string):XmlNode|undefined {
+ if(!path.includes('/'))return child(node,path);
  let current=node;for(const part of path.split('/')){current=child(current,part);if(!current)return undefined;}return current;
 }
 /** Trimmed text at a path, or undefined when absent, empty or `null`. */

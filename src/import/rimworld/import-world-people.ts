@@ -42,9 +42,16 @@ import {isPerishable,rotAge} from '../../sim/food-preservation.ts';
 import {captureRelationshipPeople} from '../../sim/relationship-namespace.ts';
 
 export interface WorldSourceHuman {thing:RwsThing;mode:'active'|'mothballed'|'dead'}
-export function sourceWorldHumans(ctx:ImportContext):WorldSourceHuman[] {
+const sourceHumansByContext=new WeakMap<ImportContext,readonly WorldSourceHuman[]>();
+export function sourceWorldHumans(ctx:ImportContext):readonly WorldSourceHuman[] {
+ const cached=sourceHumansByContext.get(ctx);if(cached)return cached;
  const world=at(ctx.save.game,'world/worldPawns');
- return ([['pawnsAlive','active'],['pawnsMothballed','mothballed'],['pawnsDead','dead']] as const).flatMap(([key,mode])=>items(world,key).filter(x=>text(x,'def')==='Human').map(x=>({thing:readThing(x,'Pawn'),mode})));
+ const humans:WorldSourceHuman[]=[];
+ for(const [key,mode] of [['pawnsAlive','active'],['pawnsMothballed','mothballed'],['pawnsDead','dead']] as const)
+  for(const node of items(world,key))if(text(node,'def')==='Human')humans.push({thing:readThing(node,'Pawn'),mode});
+ // Pod holders, detached people and social references share the immutable
+ // source rows for this conversion; a later conversion reads its own input.
+ sourceHumansByContext.set(ctx,humans);return humans;
 }
 const name=(n:XmlNode)=>{const first=text(n,'name/first'),nick=text(n,'name/nick'),last=text(n,'name/last');return (text(n,'name/name')??[first,nick&&nick!==first&&nick!==last?`« ${nick} »`:undefined,last].filter(Boolean).join(' ')).trim();};
 const idFromRef=(v:string|undefined):number|undefined=>v&&/_(\d+)$/.test(v)?Number(/_(\d+)$/.exec(v)![1]):undefined;
