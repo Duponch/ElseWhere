@@ -5,6 +5,7 @@ import { breakThresholds } from '../../src/sim/traits.ts';
 import type { Pawn, Structure, World } from '../../src/sim/types.ts';
 import { fixtureBuilding } from '../scenarios/deconstruction.ts';
 import { medicalCamp } from '../scenarios/health.ts';
+import { setDeclaredSubsystemTick297 } from '../scenarios/initial-core-clock-v492.ts';
 
 export type AggressiveCrisisKind='tantrum'|'berserk'|'murderous-rage';
 export const AGGRESSIVE_CRISIS_KINDS:readonly AggressiveCrisisKind[]=['tantrum','berserk','murderous-rage'];
@@ -34,7 +35,8 @@ export function exposeToCrisis(world:World,pawn:Pawn,kind:AggressiveCrisisKind,r
   const thresholds=breakThresholds(pawn),major=kind==='tantrum';
   pawn.mood=major?(thresholds[1]+thresholds[2])/2:0;
   const mental=mentalState(pawn);mental.below=major?[2100,2100,0]:[2100,2100,2100];mental.cooldown=0;
-  world.rng=rng;world.tick+=(1-(world.tick+pawn.id)%15+15)%15;
+  world.rng=rng;
+  setDeclaredSubsystemTick297(world,world.tick+(1-(world.tick+pawn.id)%15+15)%15);
 }
 
 /** Native preparation has a real tree/job, but no assigned work or episode.
@@ -46,9 +48,9 @@ export function mentalCrisesNativeFixture(kind:AggressiveCrisisKind,rng:number) 
   victim.x=18;defender.x=18;defender.z=14;defender.skills.melee.level=12;
   const buildingIds=crisisBuildings(world);
   const tree={id:world.nextId++,kind:'tree' as const,x:14,z:12,amount:12};world.resources.push(tree);
+  exposeToCrisis(world,aggressor,kind,rng);
   if(!applyCommand(world,{type:'designate',kind:'chop',x:tree.x,z:tree.z}).ok)throw new Error('Cannot prepare the unfinished crisis job.');
   const job=world.jobs.at(-1)!;aggressor.priorities.gather=1;
-  exposeToCrisis(world,aggressor,kind,rng);
   return {world,kind,aggressorId:aggressor.id,victimId:victim.id,defenderId:defender.id,jobId:job.id,buildingIds};
 }
 

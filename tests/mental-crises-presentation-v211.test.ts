@@ -13,15 +13,18 @@ import { pawnJournalRows } from '../src/ui/journal-inspection.ts';
 import { createMoodInspection, updateMoodInspection } from '../src/ui/mood-inspection.ts';
 import { crisisBuildings, mentalCrisesCamp } from './helpers/mental-crises-v211.ts';
 import { animalCombatCamp } from './scenarios/animal-combat.ts';
+import { constructHumanConditionMind256,startHumanConfusion256 } from '../src/sim/human-condition-mind-256.ts';
 
-const starters:Record<Exclude<MentalCrisisKind,MoodPoolCrisisKind350>,(world:World,pawn:Pawn)=>boolean>={
+const starters:Record<Exclude<MentalCrisisKind,MoodPoolCrisisKind350>|'confused-wander',(world:World,pawn:Pawn)=>boolean>={
   'sad-wander':startSadWander,'food-binge':startFoodBinge,tantrum:startTantrum,berserk:startBerserk,'murderous-rage':startMurderousRage,
   'drug-binge':(world,pawn)=>{addMaterial(world,'beer',1,{type:'ground',x:pawn.x+1,z:pawn.z},'beer');return startAlcoholBinge265(world,pawn);},
   // Schema 368: only a pyromaniac starts it.
   'fire-starting-spree':(world,pawn)=>{pawn.traits=['pyromaniac'];return startFireStartingSpree368(world,pawn);},
+  'confused-wander':(world,pawn)=>{constructHumanConditionMind256(pawn,world.schemaVersion);return startHumanConfusion256(pawn,world.tick,world);},
 };
 // The schema 350 breaks have their own presentation checks (mood-pool-350.test.ts).
-const kinds=(Object.keys(MENTAL_CRISIS_CATALOG) as MentalCrisisKind[]).filter((k):k is Exclude<MentalCrisisKind,MoodPoolCrisisKind350>=>!isMoodPoolCrisis350(k));
+const kinds=(Object.keys(MENTAL_CRISIS_CATALOG) as (MentalCrisisKind|'confused-wander')[])
+  .filter((k):k is keyof typeof starters=>k==='confused-wander'||!isMoodPoolCrisis350(k));
 function camp(){const world=mentalCrisesCamp();crisisBuildings(world);return world;}
 
 /** DOM double only for projection and focusability. Real keyboard delivery,
@@ -53,8 +56,9 @@ function panelWith(...selectors:string[]):ElementFixture {
 const html=(element:ElementFixture):HTMLElement=>element as unknown as HTMLElement;
 afterEach(()=>vi.unstubAllGlobals());
 
-test.each(kinds)('%s shares its actual label, refuses direct orders and keeps the recorded cause in the journal',kind=>{
+test.each(kinds)('%s shares its actual label, refuses direct orders and preserves its journal rules',kind=>{
   const world=camp(),pawn=world.pawns[0]!;pawn.name='<b>Élan</b> & rêve';
+  const initialJournal=pawnJournalRows(world,pawn);
   expect(starters[kind](world,pawn)).toBe(true);
   const before=JSON.stringify(world),view=mentalCrisisView(world,pawn);
   expect(view?.label).toBe(mentalCrisisLabel(kind));expect(mentalCrisisStatus(world,pawn)).toContain(view!.label);
@@ -66,8 +70,11 @@ test.each(kinds)('%s shares its actual label, refuses direct orders and keeps th
   const options=queryOrderOptions(world,pawn.id,{x:12,z:15},false);
   expect(options).toHaveLength(1);expect(options[0]).toMatchObject({label:view!.label,enabled:false});
   expect(options[0]!.reason).toContain(view!.label);
-  const event=world.events.at(-1)!;
-  expect(pawnJournalRows(world,pawn)[0]).toEqual({tick:event.tick,kind:'mental',text:event.message});
+  if(kind==='confused-wander')expect(pawnJournalRows(world,pawn)).toEqual(initialJournal);
+  else{
+    const event=world.events.at(-1)!;
+    expect(pawnJournalRows(world,pawn)[0]).toEqual({tick:event.tick,kind:'mental',text:event.message});
+  }
   expect(JSON.stringify(world)).toBe(before);
 });
 

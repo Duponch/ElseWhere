@@ -10,18 +10,24 @@ import type { Command, Pawn, World } from '../src/sim/types.ts';
 import { controlledInjury } from './scenarios/health.ts';
 import { recruitmentUiFixture } from './scenarios/prison-camp.ts';
 import { AGGRESSIVE_CRISIS_KINDS, crisisBuildings, exposeToCrisis, makeCrisisPacifist, mentalCrisesCamp, type AggressiveCrisisKind } from './helpers/mental-crises-v211.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 
 const starters:Record<AggressiveCrisisKind,(world:World,pawn:Pawn)=>boolean>={tantrum:startTantrum,berserk:startBerserk,'murderous-rage':startMurderousRage};
 function camp(count=3):World {const world=mentalCrisesCamp(count);crisisBuildings(world);return world;}
-function sample(world:World,pawn:Pawn):void {world.tick+=(15-(world.tick+pawn.id)%15)%15;updateMentalBreak(world,pawn);}
-function ageTick(world:World,pawn:Pawn):void {world.tick+=1+(3-(world.tick+1+pawn.id)%3)%3;updateMentalBreak(world,pawn);}
+function sample(world:World,pawn:Pawn):void {
+  setDeclaredSubsystemTick297(world,world.tick+(15-(world.tick+pawn.id)%15)%15);updateMentalBreak(world,pawn);
+}
+function ageTick(world:World,pawn:Pawn):void {
+  setDeclaredSubsystemTick297(world,world.tick+1+(3-(world.tick+1+pawn.id)%3)%3);updateMentalBreak(world,pawn);
+}
 
-test('sampled mood chooses the admitted intensity, preserves minor fallback and replays both extreme contents',()=>{
-  const major=camp(),p=major.pawns[0]!;exposeToCrisis(major,p,'tantrum',1);
+test('sampled mood chooses from the admitted Core intensity and replays both extreme contents',()=>{
+  const major=camp(),p=major.pawns[0]!;exposeToCrisis(major,p,'tantrum',49);
   const replay=deserializeWorld(serializeWorld(major));sample(major,p);sample(replay,replay.pawns[0]!);
   expect(p.mental?.crisis?.kind).toBe('tantrum');expect(replay).toEqual(major);expect(validateWorld(major)).toEqual([]);
-  const absent=mentalCrisesCamp();exposeToCrisis(absent,absent.pawns[0]!,'tantrum',1);sample(absent,absent.pawns[0]!);
-  expect(['sad-wander','food-binge']).toContain(absent.pawns[0]!.mental?.crisis?.kind);
+  const absent=mentalCrisesCamp();exposeToCrisis(absent,absent.pawns[0]!,'tantrum',49);
+  const other=deserializeWorld(serializeWorld(absent));sample(absent,absent.pawns[0]!);sample(other,other.pawns[0]!);
+  expect(absent.pawns[0]!.mental?.crisis?.kind).toBe('psychotic-wander');expect(other).toEqual(absent);
   const minor=camp(),minorPawn=minor.pawns[0]!;exposeToCrisis(minor,minorPawn,'tantrum',1);
   minorPawn.mood=25;mentalState(minorPawn).below=[2100,0,0];sample(minor,minorPawn);
   expect(['sad-wander','food-binge']).toContain(minorPawn.mental?.crisis?.kind);
