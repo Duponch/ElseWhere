@@ -1,5 +1,5 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { SCHEMA_VERSION } from '../src/sim/types';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
 import { expect,test } from 'vitest';
 import { createWorld,applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
 import { TRAITS,validTraits,startingTraits,arrivalTraits,initializeCampTraits,breakThresholds,globalLearningFactor } from '../src/sim/traits';
@@ -18,6 +18,7 @@ import { fixtureBuilding } from './scenarios/deconstruction';
 import type { World,Structure,Pawn } from '../src/sim/types';
 
 const mental=(p:Pawn)=>p.mental;
+const historical68=():{bare:string;pending:string}=>JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-traits-68.json.gz',import.meta.url)));
 function until(w:World,f:()=>boolean,limit=1000){for(let i=0;i<limit&&!f();i++)stepWorld(w);expect(f()).toBe(true);expect(validateWorld(w)).toEqual([]);}
 function replay(w:World,ticks=30){const copy=deserializeWorld(serializeWorld(w));stepWorld(w,ticks);stepWorld(copy,ticks);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);}
 
@@ -28,10 +29,10 @@ test('mood and nerves are independent: exact thresholds, no instant happiness, s
   p.traits=['optimist'];updateMood(w,p);expect(p.mood).toBeCloseTo(50+.048);p.state='sleeping';updateMood(w,p);expect(p.mood).toBeCloseTo(50+.048);p.state='idle';
   for(const [trait,minor] of [['steadfast',26],['nervous',43]] as const){p.traits=[trait];const thresholds=breakThresholds(p);expect(thresholds).toEqual([minor,minor*4/7,minor/7]);
     // Check strict inequality at every boundary without triggering randomness.
-    for(let level=0;level<3;level++)for(const delta of [0,-.00001]){delete p.mental;p.mood=thresholds[level]!+delta;w.tick+=15-(w.tick+p.id)%15;updateMentalBreak(w,p);expect(mental(p)?.below[level]??0).toBe(delta===0?0:150);}
+    for(let level=0;level<3;level++)for(const delta of [0,-.00001]){delete p.mental;p.mood=thresholds[level]!+delta;setDeclaredSubsystemTick297(w,w.tick+15-(w.tick+p.id)%15);updateMentalBreak(w,p);expect(mental(p)?.below[level]??0).toBe(delta===0?0:150);}
   }
   delete p.mental;p.traits=['nervous'];p.mood=40;const neutral=structuredClone(w);delete neutral.pawns[0]!.traits;
-  for(let i=0;i<30000&&!mental(p)?.crisis;i++){w.tick++;neutral.tick++;updateMentalBreak(w,p);updateMentalBreak(neutral,neutral.pawns[0]!);}
+  for(let i=0;i<30000&&!mental(p)?.crisis;i++){setDeclaredSubsystemTick297(w,w.tick+1);setDeclaredSubsystemTick297(neutral,neutral.tick+1);updateMentalBreak(w,p);updateMentalBreak(neutral,neutral.pawns[0]!);}
   expect(mental(p)?.crisis?.kind).toBe('sad-wander');expect(neutral.pawns[0]!.mental).toBeUndefined();expect(validateWorld(w)).toEqual([]);replay(w);
 });
 
@@ -80,21 +81,19 @@ test('strict neutral migration, conflicts/duplicates/unknowns, mutable copies an
   expect(w.pawns[0]!.traits).not.toBe(startingTraits(0));expect(Object.isFrozen(TRAITS.optimist)).toBe(true);
   for(const traits of [null,[],['optimist','pessimist'],['steadfast','nervous'],['fast-learner','slow-learner'],['optimist','optimist'],['__proto__'],['constructor'],['pyromane'],['optimist',42]]){const bad=structuredClone(w) as any;bad.pawns[0].traits=traits;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/traits/);}
   expect(validTraits(['optimist','steadfast','fast-learner'],69)).toBe(true);
-  const old=structuredClone(w) as any;(old.schemaVersion=68,withoutResearch(old));for(const p of old.pawns){delete p.traits;delete p.background;}
-  const migrated=deserializeWorld(JSON.stringify(old));expect(migrated).toEqual(withMigratedResearch({...old,schemaVersion:SCHEMA_VERSION}));expect(migrated.pawns.every(p=>p.traits===undefined)).toBe(true);
+  const {bare}=historical68(),old=JSON.parse(bare),migrated=deserializeWorld(bare);
+  expect(migrated).toEqual(numberOnlyWorld(old));expect(migrated.pawns.every(p=>p.traits===undefined)).toBe(true);
   old.pawns[0].traits=['optimist'];expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 68/);delete old.pawns[0].traits;old.pawns[0].skills.construction.dailyXp=23000000;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 68/);
   const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();dec.adopt(structuredClone(enc.encode(w,0,1)));stepWorld(w,10);const result=dec.adopt(structuredClone(enc.encode(w,0,6)));expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world.pawns).toEqual(w.pawns);replay(w,50);
 });
 
 test('arrival traits are announced, persist in the letter, transfer once and leave old pending offers neutral',()=>{
-  const w=createWorld(42);enableArrivals(w);w.tick=w.arrivals!.nextCheck;advanceArrivals(w);const offer=w.arrivals!.pending!;
+  const w=createWorld(42);enableArrivals(w);setDeclaredSubsystemTick297(w,w.arrivals!.nextCheck);advanceArrivals(w);const offer=w.arrivals!.pending!;
   // Schema 361: the offer announces Core traits drawn for the offered identity.
   expect(offer.traits).toEqual(offeredTraits361(w.seed,offer.id,offer.age,offer.background));const saved=serializeWorld(w),copy=deserializeWorld(saved);
   for(const world of [w,copy])expect(applyCommand(world,{type:'answer-arrival',offerId:offer.id,accept:true}).ok).toBe(true);
   expect(copy).toEqual(w);expect(w.pawns.at(-1)!.traits).toEqual(offer.traits);expect(w.pawns.at(-1)!.traits).not.toBe(offer.traits);replay(w);
-  const old=JSON.parse(saved);(old.schemaVersion=68,withoutResearch(old));
-  for(const p of old.pawns)delete p.background;
-  delete old.arrivals.pending.background;delete old.arrivals.pending.age;
+  const {pending}=historical68(),old=JSON.parse(pending);old.arrivals.pending.traits=['optimist'];
   expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 68/);delete old.arrivals.pending.traits;
   const migrated=deserializeWorld(JSON.stringify(old));expect(applyCommand(migrated,{type:'answer-arrival',offerId:offer.id,accept:true}).ok).toBe(true);expect(migrated.pawns.at(-1)!.traits).toBeUndefined();
   for(const traits of [['fast-learner','slow-learner'],['nope']]){const bad=JSON.parse(saved);bad.arrivals.pending.traits=traits;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/offer/);}
