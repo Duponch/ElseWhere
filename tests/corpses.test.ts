@@ -1,15 +1,17 @@
-import { withoutHunting } from './scenarios/legacy-skills';
-import { stripV120 } from './scenarios/strip-v120';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
+import { readHistoricalSave } from './scenarios/old-schema';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492';
 import { expect,test } from 'vitest';
 import { applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index';
-import { animalCombatCamp } from './scenarios/animal-combat';
+import { medicalCamp } from './scenarios/health';
 import { huntingCamp } from './scenarios/hunting';
 import { advanceCorpses,pickUpRetainedCorpse,corpseFresh,corpseStage,corpseYield,CORPSE_ROT_TICKS,CORPSE_DESSICATION_TICKS } from '../src/sim/corpses';
 import { validateCorpses,validCorpseShape } from '../src/sim/corpse-save';
-import { createMedicalRecord } from '../src/sim/injury-state';
+import { createAnimalMedicalRecord256 } from '../src/sim/animal-clinical-age-v256';
+import { animalToolParts256 } from '../src/sim/animal-anatomy-v256';
+import { medicalModel } from '../src/sim/body-model';
 import { BLOOD_UNIT } from '../src/sim/injury-rules';
 import { reconcileAnimalHealth } from '../src/sim/wildlife-health';
+import { enableWildlife } from '../src/sim/wildlife';
 import { moveAnimal,animalNavigation } from '../src/sim/wildlife-navigation';
 import { addMaterial,refreshStock,transferPile } from '../src/sim/materials';
 import { rotAge } from '../src/sim/food-preservation';
@@ -20,17 +22,18 @@ import { animalFoods,animalMealTarget } from '../src/sim/wildlife-food';
 import { validateFoodPolicies } from '../src/sim/food-policy-save';
 import type { World } from '../src/sim/types';
 
-function field(){const w=animalCombatCamp();w.piles=[];w.pawns=w.pawns.slice(0,1);w.stockpiles=[];w.resources=[];const p=w.pawns[0]!;
-  delete p.draft;delete p.shooting;Object.assign(p,{x:9,z:10,hunger:100,rest:100});for(const key of Object.keys(p.priorities))p.priorities[key as keyof typeof p.priorities]=0;
+function field(){const w=medicalCamp();w.resources=[{id:w.nextId++,kind:'berries',x:10,z:10,amount:10,growth:1,growthTick:w.tick}];
+  enableWildlife(w,1);Object.assign(w.wildlife!.animals[0]!,{x:10,z:10,food:.2,rest:1,nextDecision:w.tick+100});
+  w.resources=[];const p=w.pawns[0]!;Object.assign(p,{x:9,z:10,hunger:100,rest:100});
   p.schedule.fill('anything');refreshStock(w);return w;}
-function kill(w:World){const a=w.wildlife!.animals[0]!;a.health={...createMedicalRecord(w.tick),body:'hare',bloodLoss:BLOOD_UNIT,death:{tick:w.tick,cause:'blood-loss'}};reconcileAnimalHealth(w,a);return a;}
+function kill(w:World){const a=w.wildlife!.animals[0]!;a.health={...createAnimalMedicalRecord256(w,a),bloodLoss:BLOOD_UNIT,death:{tick:w.tick,cause:'blood-loss'}};reconcileAnimalHealth(w,a);return a;}
 function corpse(w:World){kill(w);advanceCorpses(w);return w.piles.find(p=>p.corpse)!;}
 
 test('corpse replacement waits for the physical fall and occupied floor, retaining identity, medical history and age',()=>{
   const w=field(),start=w.tick,a=w.wildlife!.animals[0]!;a.path=[{x:11,z:11}];moveAnimal(w,a,animalNavigation(w).step);const edge=structuredClone(a.motion!);kill(w);
   advanceCorpses(w);expect(w.piles).toEqual([]);expect(a.motion).toEqual(edge);expect(a.corpseRot).toEqual({progress:0,atTick:start});
   addMaterial(w,'wood',1,{type:'ground',x:a.x,z:a.z});const blocker=w.piles[0]!;
-  w.tick=Math.ceil(edge.end)+1;advanceCorpses(w);expect(w.wildlife!.animals).toContain(a);expect(w.piles).toEqual([blocker]);
+  setDeclaredSubsystemTick297(w,Math.ceil(edge.end)+1);advanceCorpses(w);expect(w.wildlife!.animals).toContain(a);expect(w.piles).toEqual([blocker]);
   const state=serializeWorld(w);expect(serializeWorld(deserializeWorld(state))).toBe(state);
   expect(transferPile(w,blocker,{type:'ground',x:12,z:11})).toBe(true);const next=w.nextId;advanceCorpses(w);
   const p=w.piles.find(p=>p.corpse)!;expect(p).toMatchObject({id:a.id,kind:'corpse',item:'hare-corpse',quantity:1,owner:{type:'ground',x:11,z:11},corpse:{animalId:a.id,health:a.health}});
@@ -41,7 +44,7 @@ test('corpse replacement waits for the physical fall and occupied floor, retaini
 test('ordinary transport carries the whole corpse, reserves storage, retains identity and replays an interrupted pickup exactly',()=>{
   for(const rotting of [false,true]){
   const w=field(),body=corpse(w),p=w.pawns[0]!,id=body.id;const snapshot=structuredClone(body.corpse);
-  if(rotting){w.tick+=CORPSE_ROT_TICKS;body.rot={progress:CORPSE_ROT_TICKS,atTick:w.tick};}
+  if(rotting){setDeclaredSubsystemTick297(w,w.tick+CORPSE_ROT_TICKS);body.rot={progress:CORPSE_ROT_TICKS,atTick:w.tick};}
   expect(applyCommand(w,{type:'stockpile',x:15,z:15,enabled:true,filters:{food:false,wood:false,corpse:true}}).ok).toBe(true);
   p.priorities.haul=1;stepWorld(w);expect(p.haul?.phase).toBe('deliver');expect(body.owner).toEqual({type:'pawn',pawnId:p.id});expect(body.id).toBe(id);expect(p.haul?.carryPileId).toBe(id);
   expect(validateWorld(w)).toEqual([]);const copy=deserializeWorld(serializeWorld(w));
@@ -60,8 +63,6 @@ test('cold preserves anchored corpse age through ownership changes; rotting and 
   w.tick=start+12000;expect(rotAge(p,w.tick)).toBe(3000);p.owner={type:'ground',x:12,z:12};updateFoodTemperatures(w);expect(p.rot).toEqual({progress:3000,atTick:start+12000});
   w.tick=start+12000+CORPSE_ROT_TICKS-3001;expect(corpseFresh(p,w.tick)).toBe(true);w.tick++;expect(corpseStage(p,w.tick)).toBe('rotting');expireFood(w);expect(w.piles).toContain(p);
   w.tick+=CORPSE_DESSICATION_TICKS-CORPSE_ROT_TICKS;expect(corpseStage(p,w.tick)).toBe('desiccated');expireFood(w);expect(w.piles).toContain(p);
-  const historical=structuredClone(w);delete (historical.piles.find(q=>q.corpse)!.corpse as {ageTicks?:number}).ageTicks;
-  expect(validateCorpses(historical,79)).toEqual([]);
   const held=field(),heldStart=held.tick,a=kill(held);addMaterial(held,'wood',1,{type:'ground',x:a.x,z:a.z});advanceCorpses(held);
   held.thermal={regions:[{cells:[a.z*held.width+a.x],temperature:-10}]};updateFoodTemperatures(held);expect(a.corpseRot?.rate).toBe(0);
   held.tick+=500;advanceCorpses(held);expect(a.corpseRot).toEqual({progress:0,atTick:heldStart,rate:0});expect(held.wildlife!.animals).toContain(a);
@@ -69,14 +70,16 @@ test('cold preserves anchored corpse age through ownership changes; rotting and 
 
 test('butchery yield uses exact natural coverage and one nonpermanent-injury penalty before efficiency or rounding',()=>{
   const w=field(),p=corpse(w),h=p.corpse!.health;
-  expect(corpseYield(p).meat).toBeCloseTo(31.0857142857,9);expect(corpseYield(p).leather).toBeCloseTo(16.2285714286,9);
+  const nativeSize=Math.fround(.2),yieldFrom=(raw:number)=>14+(raw-5)*26/35;
+  const meat=140*nativeSize,leather=40*nativeSize;
+  expect(corpseYield(p).meat).toBeCloseTo(yieldFrom(meat),9);expect(corpseYield(p).leather).toBeCloseTo(yieldFrom(leather),9);
   h.injuries.push({id:1,part:'torso',kind:'gunshot',severity:1000,bornAt:0});h.nextInjuryId=2;
-  expect(corpseYield(p).meat).toBeCloseTo(24.0137142857,9);expect(corpseYield(p).leather).toBeCloseTo(14.208,9);
-  h.injuries[0]!.scar={threshold:1000};expect(corpseYield(p).meat).toBeCloseTo(31.0857142857,9);
-  h.injuries=[];h.missing=[{part:'left-front-leg',bornAt:0}];const lost=corpseYield(p);expect(lost.meat).toBeCloseTo(14+(140*.2*.93-5)*26/35,9);
-  expect(lost.leather).toBeCloseTo(14+(40*.2*.93-5)*26/35,9);
-  const historical=structuredClone(w);delete (historical.piles.find(q=>q.corpse)!.corpse as {ageTicks?:number}).ageTicks;
-  expect(validateCorpses(historical,79)).toEqual([]);
+  expect(corpseYield(p).meat).toBeCloseTo(yieldFrom(meat*.66),9);expect(corpseYield(p).leather).toBeCloseTo(yieldFrom(leather*.66),9);
+  h.injuries[0]!.scar={threshold:1000};expect(corpseYield(p).meat).toBeCloseTo(yieldFrom(meat),9);
+  const [paw]=animalToolParts256('QuadrupedAnimalWithPawsAndTail','FrontLeftPaw');
+  const limb=medicalModel(h).byId[paw!]!.parent!;
+  h.injuries=[];h.missing=[{part:limb,bornAt:0}];const lost=corpseYield(p);expect(lost.meat).toBeCloseTo(yieldFrom(meat*.93),9);
+  expect(lost.leather).toBeCloseTo(yieldFrom(leather*.93),9);
 });
 
 test('corpse persistence refuses forged identities, live anatomy, duplicate representation, impossible age and pre-V79 fields',()=>{
@@ -88,11 +91,14 @@ test('corpse persistence refuses forged identities, live anatomy, duplicate repr
     const broken=JSON.parse(saved);change(broken);expect(validateWorld(broken).length).toBeGreaterThan(0);expect(()=>deserializeWorld(JSON.stringify(broken))).toThrow();
   }
   const meat=field();addMaterial(meat,'food',3,{type:'ground',x:14,z:14},'hare-meat');meat.tick+=12000;expireFood(meat);expect(meat.spoiled['hare-meat']).toBe(3);expect(meat.piles).toEqual([]);
-  const prior=withoutPredatorFoodPolicies(field());kill(prior);const old=stripV120(JSON.parse(JSON.stringify(prior)));old.schemaVersion=78;withoutHunting(old);
-  for(const pawn of old.pawns){delete pawn.recreation.tolerance.cerebral;delete pawn.recreation.bored.cerebral;delete pawn.recreation.tolerance.social;delete pawn.recreation.bored.social;}
-  for(const animal of old.wildlife.animals){delete animal.ageTicks;delete animal.parents;delete animal.pregnancy;delete animal.mating;}
-  const resumed=deserializeWorld(JSON.stringify(old));expect(resumed.piles).toEqual([]);expect(resumed.wildlife!.animals[0]!.corpseRot).toBeUndefined();
-  stepWorld(resumed);expect(resumed.wildlife!.animals).toEqual([]);expect(resumed.piles[0]).toMatchObject({kind:'corpse',rot:{progress:0,atTick:prior.tick+1}});
+  const legacyCorpse=JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-save-schema79.json.gz',import.meta.url))) as World;
+  expect(legacyCorpse.piles.filter(p=>p.kind==='corpse')).toHaveLength(1);
+  expect(validateCorpses(legacyCorpse,79)).toEqual([]);
+  const lastWithoutPiles=readHistoricalSave(new URL('./fixtures/legacy-save-schema78.json.gz',import.meta.url));
+  const old=JSON.parse(lastWithoutPiles),resumed=deserializeWorld(lastWithoutPiles);
+  expect(resumed.piles.some(p=>p.kind==='corpse')).toBe(false);expect(resumed.wildlife!.animals[0]!.corpseRot).toBeUndefined();
+  stepWorld(resumed);expect(resumed.wildlife!.animals).toEqual([]);
+  expect(resumed.piles.find(p=>p.kind==='corpse')).toMatchObject({kind:'corpse',rot:{progress:0,atTick:old.tick+1}});
   old.wildlife.animals[0].corpseRot={progress:0,atTick:0};expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
   delete old.wildlife.animals[0].corpseRot;old.stockpiles.push({id:old.nextId++,x:5,z:5,capacity:75,priority:2,filters:{food:false,wood:false,corpse:true}});
   expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 78/);
