@@ -1,4 +1,5 @@
 import {isUtilityApparel416,isPackWorkpiece416,isPackRecipe416} from '../../src/sim/utility-apparel-content-416.ts';
+import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from '../../src/sim/exotic-stock-cargo-450.ts';
 import {LEGACY_TRAIT_IDS} from '../../src/sim/traits.ts';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -121,6 +122,13 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<EXOTIC_STOCK_CARGO_SCHEMA_450){
+    const cargo=(pile:Partial<World['piles'][number]>|null)=>{
+      const owner=pile?.owner?.type,orbital=owner==='orbital-ship'||owner==='orbital-cargo';
+      return isPsychicLanceStock450(pile?.item)&&(owner==='inventory'||orbital)||orbital&&pile?.item==='elephant-tusk';
+    };
+    for(const key of ['piles','items','stock'])if(Array.isArray(o[key]))o[key]=o[key].filter(pile=>!cargo(pile));
+  }
   // Schema 449 resumes a real bill pickup with compatible cargo. Preserve
   // that active reservation so the historical reader rejects it.
   // Schema 448 accepts the real Corunan hair and beard definitions. Keep those

@@ -8,6 +8,11 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import {tradeGoods} from '../src/sim/trade-goods';
 import {arriveTraderCaravan332,enableVisitors,visitorGroupDanger} from '../src/sim/visitors';
 import {deconstructionCamp} from './scenarios/deconstruction';
+import {asOldSchema,numberOnlyWorld,withHistoricalVersion} from './scenarios/old-schema';
+import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from '../src/sim/exotic-stock-cargo-450';
+import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots';
+import {orbitalCamp} from './helpers/orbital-v281';
+import {orbitalItemRefusal338} from '../src/sim/orbital-trade-338';
 import type {MaterialPile} from '../src/sim/types';
 
 function caravan(multiple=false){
@@ -24,6 +29,38 @@ function caravan(multiple=false){
   throw Error('The prepared camp needs a caravan with the requested carriers.');
 }
 const holds=(pile:MaterialPile,id:number)=>pile.owner.type==='inventory'&&pile.owner.pawnId===id;
+
+test('real exotic storage preserves a charged psychic lance, its carrier and strict older admission',()=>{
+  const {w,group}=caravan(true),cargo=w.piles.find(p=>isPsychicLanceStock450(p.item)&&group.carrierIds390!.some(id=>holds(p,id)));
+  expect(cargo?.apparel).toMatchObject({charges416:2,hitPoints:80});
+  const saved=serializeWorld(w);expect(deserializeWorld(saved)).toEqual(w);
+  const admitted=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
+  expect(admitted.status).toBe('applied');if(admitted.status==='applied')expect(admitted.world.piles.find(p=>p.id===cargo?.id)).toEqual(cargo);
+  const preceding=EXOTIC_STOCK_CARGO_SCHEMA_450-1,old=asOldSchema(saved,preceding);
+  expect(deserializeWorld(old)).toEqual(numberOnlyWorld(JSON.parse(old)));
+  expect(()=>deserializeWorld(withHistoricalVersion(JSON.parse(saved),preceding))).toThrow(/apparel state for schema/i);
+  const forged=JSON.parse(saved);forged.piles.find((p:MaterialPile)=>p.id===cargo!.id).apparel.charges416=3;
+  expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow(/apparel state for schema/i);
+});
+
+test('the native exotic ship holds charged lances through save and publication',()=>{
+  const {world,shipId}=orbitalCamp('exotic');
+  const lances=world.piles.filter(p=>isPsychicLanceStock450(p.item));expect(lances.length).toBeGreaterThan(0);
+  const tusk=world.piles.find(p=>p.item==='elephant-tusk');
+  expect(tusk).toMatchObject({kind:'weapon',owner:{type:'orbital-ship',shipId},weapon:{hitPoints:150}});
+  for(const lance of lances){
+    expect(lance.owner).toEqual({type:'orbital-ship',shipId});expect(lance.apparel?.charges416).toBe(2);
+    expect(orbitalItemRefusal338(lance,'buy',world.tick,'exotic',world.schemaVersion)).toBeUndefined();
+    expect(orbitalItemRefusal338(lance,'buy',world.tick,'bulk',world.schemaVersion)).toBeDefined();
+  }
+  const saved=serializeWorld(world);expect(deserializeWorld(saved)).toEqual(world);
+  const preceding=EXOTIC_STOCK_CARGO_SCHEMA_450-1,old=asOldSchema(saved,preceding);
+  expect(deserializeWorld(old)).toEqual(numberOnlyWorld(JSON.parse(old)));
+  const forged=JSON.parse(old);forged.piles.push(tusk);
+  expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow(/Invalid orbital state, ownership or task/);
+  const published=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(world,0,1)));
+  expect(published.status).toBe('applied');if(published.status==='applied')expect(published.world.piles.filter(p=>isPsychicLanceStock450(p.item))).toEqual(lances);
+});
 
 for(const fate of ['downed','dead'] as const)test(`a ${fate} carrier drops its exact stock and trade keeps the other carriers`,()=>{
   const {w,group,trader}=caravan(true);
@@ -92,10 +129,9 @@ test('a group surrounded by impassable water has no destroyable exit',()=>{
 
 test('389 migration changes the number alone and rejects prospective carrier ownership',()=>{
   const w=deconstructionCamp(2,48);
-  const plain=JSON.parse(serializeWorld(w));
-  expect(JSON.parse(serializeWorld(deserializeWorld(JSON.stringify({...plain,schemaVersion:389}))))).toEqual(plain);
+  const plain=asOldSchema(serializeWorld(w),389);
+  expect(deserializeWorld(plain)).toEqual(numberOnlyWorld(JSON.parse(plain)));
   const {w:withCaravan}=caravan();
-  const future=JSON.parse(serializeWorld(withCaravan));
-  future.schemaVersion=389;
-  expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/version389/);
+  const future=asOldSchema(serializeWorld(withCaravan),389);
+  expect(()=>deserializeWorld(future)).toThrow(/version389/);
 });

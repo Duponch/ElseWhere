@@ -1,5 +1,6 @@
 import {isHumanLeather422} from './special-textiles-383.ts';
 import {isOrbitalTargeter421,isUtilityApparel416,validUtilityApparelCharges416} from './utility-apparel-content-416.ts';
+import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from './exotic-stock-cargo-450.ts';
 import {isPatchleather403} from './special-textiles-383.ts';
 import {isNewGarment402} from './apparel-definitions.ts';
 import {validShieldState396} from './shield-belt-content-396.ts';
@@ -51,6 +52,7 @@ export function validApparelShape(p:Record<string,unknown>,version:number):boole
   if(version<63||typeof p.item!=='string'||!Object.hasOwn(APPAREL,p.item)||!record(a))return false;
   if(!validApparelProvenance284(a,version))return false;
   const item=p.item as ApparelItem,definition=APPAREL[item];
+  const lanceCargo=version>=EXOTIC_STOCK_CARGO_SCHEMA_450&&isPsychicLanceStock450(item);
   if(version<422&&isHumanLeather422(item)||version<421&&isOrbitalTargeter421(item)||version<420&&item==='flak-jacket'||version<416&&isUtilityApparel416(item)||version<408&&item==='psychic-foil-helmet'||version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))return false;
   if(isUtilityApparel416(item)
     ?!validUtilityApparelCharges416(item,a.quality,a.charges416)
@@ -68,9 +70,9 @@ export function validApparelShape(p:Record<string,unknown>,version:number):boole
     // Ordinary garments gain inventory custody only in279; the three remaining
     // carried armor types join in284. Actual custodian and holder membership
     // remain the owning domain's responsibility.
-    &&!(a.forbidden===true&&a.forced===true)&&p.quantity===1&&record(p.owner)&&typeof p.owner.type==='string'&&['ground','pawn','apparel',...(isSchema279OrLater(version)&&isOrdinaryApparel279(item)||version>=421&&isOrbitalTargeter421(item)||version>=420&&item==='flak-jacket'||version>=241&&item==='recon-armor'||version>=408&&item==='psychic-foil-helmet'||version>=393&&(item==='marine-armor'||item==='marine-helmet')||version>=267&&isSmithingApparel267(item)||isSchema284OrLater(version)&&['flak-vest','flak-helmet','recon-helmet'].includes(item)?['inventory']:[]),...(version>=231?['starting-pod']:[]),...(isSchema284OrLater(version)?['trade-request284']:[]),
+    &&!(a.forbidden===true&&a.forced===true)&&p.quantity===1&&record(p.owner)&&typeof p.owner.type==='string'&&['ground','pawn','apparel',...(lanceCargo||isSchema279OrLater(version)&&isOrdinaryApparel279(item)||version>=421&&isOrbitalTargeter421(item)||version>=420&&item==='flak-jacket'||version>=241&&item==='recon-armor'||version>=408&&item==='psychic-foil-helmet'||version>=393&&(item==='marine-armor'||item==='marine-helmet')||version>=267&&isSmithingApparel267(item)||isSchema284OrLater(version)&&['flak-vest','flak-helmet','recon-helmet'].includes(item)?['inventory']:[]),...(version>=231?['starting-pod']:[]),...(isSchema284OrLater(version)?['trade-request284']:[]),
       // Schema 338: Orbital_BulkGoods stocks and buys Clothing-tagged garments.
-      ...(version>=338&&(isOrdinaryApparel279(item)||isSmithingApparel267(item))?['orbital-ship','orbital-cargo']:[])].includes(p.owner.type)
+      ...(version>=338&&(lanceCargo||isOrdinaryApparel279(item)||isSmithingApparel267(item))?['orbital-ship','orbital-cargo']:[])].includes(p.owner.type)
     &&(a.forced===undefined||p.owner.type==='apparel');
 }
 export function validateApparel(world:World,version:number=world.schemaVersion):string[] {

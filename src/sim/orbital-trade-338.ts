@@ -1,4 +1,5 @@
 import {isPsychicPulser405} from './psychic-pulser-content-405.ts';
+import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from './exotic-stock-cargo-450.ts';
 import {isMedicalPart405,medicalPartAvailable405} from './medical-parts-405.ts';
 import {isNeurotrainer400} from './neurotrainers-400.ts';
 import {isOrdinaryApparel279} from './apparel-trade-279.ts';
@@ -54,6 +55,7 @@ export function orbitalWillTrade338(kind:OrbitalKind,item:ItemId,side:'buy'|'sel
  if(item==='elephant-tusk')return version>=412&&kind==='exotic';
  if(version>=398&&drugStockCategory398(item))return item!=='ambrosia'||side==='sell';
  if(isPsychicPulser405(item))return version>=405&&kind==='exotic';
+ if(isPsychicLanceStock450(item))return version>=EXOTIC_STOCK_CARGO_SCHEMA_450&&kind==='exotic';
  if(isMedicalPart405(item))return medicalPartAvailable405(item,version)&&(kind==='exotic'||side==='sell');
  if(isNeurotrainer400(item))return version>=400&&(kind==='exotic'||side==='sell');
  if(item==='chocolate')return version>=394&&kind==='bulk';
@@ -103,7 +105,8 @@ export function orbitalTechHediff338(state:{rng:number},version=338):ItemId[] {
 export function orbitalItemRefusal338(pile:MaterialPile,side:'buy'|'sell',tick:number,kind:OrbitalKind,version=Number.MAX_SAFE_INTEGER):string|undefined {
  const e=tradeCatalogueEntry(pile.item);
  if(!e||pile.quantity<=0||ticksUntilRot(pile,tick)<=0)return 'Objet indisponible ou sans profil commercial.';
- if(pile.kind==='weapon'&&pile.item!=='elephant-tusk'||pile.unfinished||pile.corpse||pile.humanCorpse||pile.mechCorpse||pile.kind==='apparel'&&!clothing338(pile.item))return 'Ce profil orbital ne commerce pas cet objet.';
+ if(pile.kind==='weapon'&&pile.item!=='elephant-tusk'||pile.unfinished||pile.corpse||pile.humanCorpse||pile.mechCorpse
+   ||pile.kind==='apparel'&&!clothing338(pile.item)&&!(version>=EXOTIC_STOCK_CARGO_SCHEMA_450&&kind==='exotic'&&isPsychicLanceStock450(pile.item)))return 'Ce profil orbital ne commerce pas cet objet.';
  const opened=OPENED_338.has(pile.item);
  if(side==='sell'&&!e.playerCanSell&&!opened||side==='buy'&&!e.playerCanBuy&&!opened)return 'Cet objet ne peut pas être échangé dans ce sens.';
  // Core TradeUtility.PlayerSellableNow: apparel worn by a corpse.
