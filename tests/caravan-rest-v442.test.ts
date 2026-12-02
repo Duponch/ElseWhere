@@ -2,6 +2,8 @@ import {expect,test} from 'vitest';
 import {writeTestFileSync} from './test-output.ts';
 import {reorganizationCamp256} from './helpers/group-reorganization-v256.ts';
 import {harness} from './helpers/group-admission-v412.ts';
+import {departHistoricalSmallMap,historicalSmallMapsAt} from './helpers/historical-map-archive.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {serializeCampaign,deserializeWorld,deserializeCampaign,validateWorld} from '../src/sim/serialization.ts';
 import {GroupCampaignRuntime256} from '../src/sim/group-campaign-runtime-256.ts';
@@ -18,7 +20,6 @@ import {attachGeneratedAnimalGrowth256} from '../src/sim/animal-growth-runtime-2
 import {createAnimalMedicalRecord256} from '../src/sim/animal-clinical-age-v256.ts';
 import {validCaravanRestField266} from '../src/sim/caravan-rest-state-266.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
-import {ARMOR_STUFFS267,isSmithingApparel267} from '../src/sim/smithing-apparel-267.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import type {World,Pawn} from '../src/sim/types.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
@@ -144,17 +145,12 @@ test('actual mixed-caravan animal rest is earned, restored before needs150 and e
 });
 
 test('strict265 migrates the complete unmarked campaign by number only and rejects a future receipt on local or away owners',()=>{
- const f=prepared(),old=JSON.parse(serializeCampaign(f.w)) as World;
- // This synthetic265 witness predates forge permission presets; discard only
- // those newly introduced permissions before casting the historical schema.
- if(old.apparelPolicies)old.apparelPolicies=old.apparelPolicies.map(p=>({...p,
-  allowedItems:p.allowedItems.filter(i=>!isSmithingApparel267(i)),
-  allowedMaterials:p.allowedMaterials.filter(m=>!(ARMOR_STUFFS267 as readonly string[]).includes(m))}));
- Object.assign(old,{schemaVersion:265});const bytes=JSON.stringify(old),migrated=deserializeCampaign(bytes);
- expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(JSON.parse(serializeCampaign(migrated))).toEqual({...old,schemaVersion:SCHEMA_VERSION});
+ const old=historicalSmallMapsAt(265),groupId=departHistoricalSmallMap(old);
+ const bytes=JSON.stringify(old),migrated=deserializeCampaign(bytes);
+ expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(serializeCampaign(migrated)).toBe(serializeCampaign(numberOnlyWorld(JSON.parse(bytes))));
  expect(JSON.stringify(old)).toBe(bytes);
  for(const location of ['local','away'] as const){
-  const bad=JSON.parse(bytes) as World,p=location==='local'?bad.pawns[0]!:group(bad,f.g.id).members[0]!;
+  const bad=JSON.parse(bytes) as World,p=location==='local'?bad.pawns[0]!:group(bad,groupId).members[0]!;
   p.caravanRest={atCore:bad.tick*10,effectiveness:.8};const input=JSON.stringify(bad);
   expect(()=>deserializeCampaign(input),location).toThrow();expect(JSON.stringify(bad)).toBe(input);
  }

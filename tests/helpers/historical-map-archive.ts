@@ -43,7 +43,7 @@ export function historicalSmallMaps253():World {
  return world;
 }
 
-export function historicalSmallMapsAt(version:255|263|264|266|267|268|269|270|271|272|279):World {
+export function historicalSmallMapsAt(version:255|263|264|265|266|267|268|269|270|271|272|279):World {
  const world=historicalSmallMaps253();
  Object.assign(world,{schemaVersion:255});migrateWorldRegistry(world);
  Object.assign(world,{schemaVersion:version});return world;
