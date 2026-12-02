@@ -38,7 +38,7 @@ function birth(kind:RescueRoot447){
 }
 test.each(['downed-refugee','prisoner-joiner'] as const)('native %s holds its original person and possessions through save, rejects 446 and duplicate ownership',kind=>{
  const {root,site}=birth(kind),q=site.rescue447!,held=q.held!;
- expect(captureRescueSiteHumans447(root).byId.get(q.pawnId)?.pawn).toBe(held.pawn);
+ expect(captureRescueSiteHumans447(root)?.byId.get(q.pawnId)?.pawn).toBe(held.pawn);
  expect(root.pawns.some(p=>p.id===held.pawn.id)).toBe(false);
  if(kind==='downed-refugee'){expect(held.pawn.state).toBe('downed');expect(medicalBleed(held.pawn.health!)).toBe(0);expect(assessMedical(held.pawn.health!).movingCapable).toBe(false);}
  else {expect(held.pawn.worldAffiliation259?.hostFactionId).toBe(site.factionId);expect(held.pawn.prisoner).toBeDefined();}
@@ -47,6 +47,12 @@ test.each(['downed-refugee','prisoner-joiner'] as const)('native %s holds its or
  expect(()=>deserializeCampaign(asOldSchema(saved,446))).toThrow();
  expect(validateRescueSite447(site,{...root,schemaVersion:446},new Set(),root.tick*10).length).toBeGreaterThan(0);
  expect(validateRescueSite447(site,root,new Set([held.pawn.id]),root.tick*10)).toContain('Rescue human has two physical owners.');
+ const invalid=structuredClone(site),invalidPawn=invalid.rescue447!.held!.pawn as unknown as Record<string,unknown>;
+ delete invalidPawn.orders;
+ expect(validateRescueSite447(invalid,root,new Set(),root.tick*10)).toContain('Invalid held rescue human identity or local activity.');
+ delete invalid.rescue447!.held;invalid.closed=true;
+ invalid.rescue447!.spawnedAtCore=invalid.rescue447!.passedAtCore=invalid.createdAtCore;
+ expect(validateRescueSite447(invalid,root,new Set(),root.tick*10)).toContain('Rescue Site original lacks its exclusive current owner.');
 });
 test('real holder transfer and help retain the person, clothing and untreated injuries; no remote or cancelled join',()=>{
  const {root,site}=birth('downed-refugee'),original=site.rescue447!.held!,pawn=original.pawn,items=original.items,health=JSON.stringify(pawn.health);
