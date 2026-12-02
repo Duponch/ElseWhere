@@ -52,7 +52,7 @@ test('an installed battery has ordinary owners and saves before research, while 
 
 test('normal schemas and missing or falsified exception records are refused; 380 normal migration creates no marker',()=>{
  const {w,conversion,index}=prepared();
- const oldTest={...w,schemaVersion:384} as unknown as World;
+ const oldTest:World=JSON.parse(asOldSchema(serializeCampaignUnchecked(w),384));
  captureDeveloperImport381({...conversion,world:oldTest});
  expect(oldTest.developerPlacements381!.floors).toEqual([{index,terrain:'soft-sand',floor:'ancient-concrete'}]);
  const misindexed=structuredClone(oldTest);misindexed.developerPlacements381!.floors[0]!.index=index+1;
@@ -108,7 +108,8 @@ test('a native existing bill runs before research, reloads mid-work, and cannot 
  expect(w.developerTest381).toBeUndefined();
  expect(productionResearchUnlocked(w,bill.recipe)).toBe(false);
  expect(applyCommand(w,{type:'bill-add',structureId:station.id,recipe:bill.recipe}).ok).toBe(false);
- const old={...w,schemaVersion:387} as unknown as World;
+ const old:World=JSON.parse(asOldSchema(serializeCampaignUnchecked(w),387));
+ old.structures.find(s=>s.id===station.id)!.bills=[{...newCookingBill(bill.id,bill.recipe,old.schemaVersion),mode:'times',target:1}];
  expect(()=>deserializeWorld(serializeCampaignUnchecked(old))).toThrow('Invalid version387 save');
  captureDeveloperImport381({world:old,thingIds:new Map([['Station',station.id],['Bill',bill.id]]),notes:new ImportNotes(),planetMode:'none'});
  const oldRaw=serializeCampaignUnchecked(old);
