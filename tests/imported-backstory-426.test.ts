@@ -54,17 +54,23 @@ it('does not give a new young pawn an adulthood or a receipt',()=>{
   }
 });
 
-it('imports and reloads a serialized young Core adulthood without manufacturing its history',()=>{
+it.each([
+  age*10,
+  15*HUMAN_YEAR_TICKS*10+7,
+  20*HUMAN_YEAR_TICKS*10-1,
+])('imports the exact source-age receipt across native admission at Core age %i',coreAge=>{
   const save=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8'));
   const source=save.maps[0]!.things.find(t=>t.def==='Human'&&t.faction===save.playerFaction)!;
   const story=at(source.node,'story')!,ageTracker=at(source.node,'ageTracker')!;
   for(const [key,value] of [['childhood','CaveChild30'],['adulthood','Colonist97']] as const){
     const existing=at(story,key);if(existing)existing.text=value;else story.children.push(parseXml(`<${key}>${value}</${key}>`));
   }
-  at(ageTracker,'ageBiologicalTicks')!.text=String(age*10);
-  const {world,thingIds,notes}=convertRwsSave(save,{planet:false}),id=thingIds.get(source.id)!;
-  expect(world.pawns.find(p=>p.id===id)!.background).toEqual({childhood:'CaveChild30',adulthood:'Colonist97',
-    importedAdulthood426:{def:'Colonist97',biologicalTicks:age}});
+  at(ageTracker,'ageBiologicalTicks')!.text=String(coreAge);
+  const {world,thingIds,notes}=convertRwsSave(save,{planet:false}),id=thingIds.get(source.id)!,pawn=world.pawns.find(p=>p.id===id)!;
+  expect(pawn.nativeHuman).toBeDefined();
+  expect(pawn.age!.biologicalTicks).toBe(Math.floor(coreAge/10));
+  expect(pawn.background).toEqual({childhood:'CaveChild30',adulthood:'Colonist97',
+    importedAdulthood426:{def:'Colonist97',biologicalTicks:Math.floor(coreAge/10)}});
   expect([...notes.tallies.get('backstories')!.values()].find(t=>t.def==='Colonist97')).toMatchObject({status:'exact'});
   expect(validateWorld(world)).toEqual([]);
   stepWorld(world,2);const text=serializeWorld(world),loaded=deserializeWorld(text);

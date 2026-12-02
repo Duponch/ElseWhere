@@ -81,7 +81,7 @@ function projectHuman(ctx:ImportContext,t:RwsThing,template:Pawn,leader:boolean,
  if(traits.length)p.traits=traits;else delete p.traits;
  const fullIdentity=!leader||w.schemaVersion>=391;
  if(fullIdentity){
-  p.background=importedBackground426(text(node,'story/childhood'),text(node,'story/adulthood'),age,w.schemaVersion).background;
+  p.background=importedBackground426(text(node,'story/childhood'),text(node,'story/adulthood'),Math.floor(rawAge/10),w.schemaVersion).background;
  }
  for(const row of items(node,'skills/skills')){
   const id=SKILL_MAP[text(row,'def')??''];if(!id)continue;

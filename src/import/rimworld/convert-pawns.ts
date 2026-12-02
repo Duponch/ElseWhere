@@ -109,7 +109,10 @@ function importColonist(ctx:ImportContext,t:RwsThing,index:number):Pawn|undefine
  if(traits.length)p.traits=traits;
  // Backstories: the closest mechanical effects.
  const childDef=text(node,'story/childhood'),adultDef=text(node,'story/adulthood');
- const {choice,background}=importedBackground426(childDef,adultDef,biological,w.schemaVersion);
+ // Bind the receipt to the source clock, before the provisional adult-age
+ // clamp/rounding can be replaced by importHumanName's exact native age.
+ const storyAge=Math.floor((num(node,'ageTracker/ageBiologicalTicks')??0)/10);
+ const {choice,background}=importedBackground426(childDef,adultDef,storyAge,w.schemaVersion);
  p.background=background;
  if(childDef)notes.def('backstories',childDef,keptBackstory(childDef,choice.childhood)?'exact':'adapted',choice.childhood,keptBackstory(childDef,choice.childhood)?`Reprise telle quelle : « ${childhoodDefinition(choice.childhood).label} ».`:`Effets les plus proches (écart ${choice.childhoodDistance}) : « ${childhoodDefinition(choice.childhood).label} ».`);
  if(adultDef)notes.def('backstories',adultDef,!choice.adulthood?'dropped':keptBackstory(adultDef,choice.adulthood)?'exact':'adapted',choice.adulthood,!choice.adulthood?'Âge adulte non admis ici : seule l’enfance est reprise.':keptBackstory(adultDef,choice.adulthood)?`Reprise telle quelle : « ${adulthoodDefinition(choice.adulthood).label} ».`:`Effets les plus proches (écart ${choice.adulthoodDistance}) : « ${adulthoodDefinition(choice.adulthood).label} ».`);

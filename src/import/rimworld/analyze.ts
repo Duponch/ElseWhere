@@ -164,7 +164,7 @@ function analyzePawn(notes:ImportNotes,node:import('./xml.ts').XmlNode,race:stri
  tally(notes,'colonists','Colon',{to:'colon'});
  for(const tr of listItems(node,'story/traits/allTraits')){const def=text(tr,'def')??'',degree=num(tr,'degree');tally(notes,'traits',degree?`${def} (${degree})`:def,lookup(TRAIT_MAP,traitKey(def,degree)));}
  const child_=text(node,'story/childhood'),adult=text(node,'story/adulthood'),age=(num(node,'ageTracker/ageBiologicalTicks')??0)/10;
- const {choice}=importedBackground426(child_,adult,Math.round(age),SCHEMA_VERSION);
+ const {choice}=importedBackground426(child_,adult,Math.floor(age),SCHEMA_VERSION);
  if(child_)notes.def('backstories',child_,keptBackstory(child_,choice.childhood)?'exact':'adapted',choice.childhood,keptBackstory(child_,choice.childhood)?`« ${childhoodDefinition(choice.childhood).label} ».`:`« ${childhoodDefinition(choice.childhood).label} » (écart ${choice.childhoodDistance}).`);
  if(adult)notes.def('backstories',adult,!choice.adulthood?'dropped':keptBackstory(adult,choice.adulthood)?'exact':'adapted',choice.adulthood,!choice.adulthood?'Âge adulte non admis.':keptBackstory(adult,choice.adulthood)?`« ${adulthoodDefinition(choice.adulthood).label} ».`:`« ${adulthoodDefinition(choice.adulthood).label} » (écart ${choice.adulthoodDistance}).`);
  notes.def('skills','Niveaux, expérience et passions (12 compétences)','exact','compétences');
