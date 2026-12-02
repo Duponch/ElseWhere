@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {readFileSync} from 'node:fs';
+import {readArchivedTestRun} from './test-output.ts';
 import {createHash} from 'node:crypto';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {newShipCasketHolder277,shipCasketActor277,type ShipCasket277,type ShipCasketOccupant277} from '../src/sim/ship-casket-state-277.ts';
@@ -89,7 +89,7 @@ test('a literal old local world without a born WorldPawn registry refuses unplac
 });
 
 for(const kind of ['human','animal','mechanical'] as const)test(`${kind}: acquired registered campaign Vanish retains the same terminal WorldPawn and exact losses, with no invented death/corpse and exact reload`,()=>{
- const raw=readFileSync('tmp/test-runs/caravan-owners-v414-departure-expiry01-2026-10-17T19-08-08.417Z-26072/artifacts/caravan-owners-v259/actual259-paused2905-before-abandon-refusal.json','utf8');
+ const raw=readArchivedTestRun('tmp/test-runs/caravan-owners-v414-departure-expiry01-2026-10-17T19-08-08.417Z-26072/artifacts/caravan-owners-v259/actual259-paused2905-before-abandon-refusal.json');
  expect(createHash('sha256').update(raw).digest('hex')).toBe('5ff387667bb3933d4b3957c65dd9516c4c3470e13d3c888b2a917878f9778525');const root=deserializeCampaign(raw);if(!('pawns'in root))throw Error('Actual registered campaign required');const w=registeredMap(root,0)!;
  // Recovered spatial casket and an already-held living owner are DECLARED
  // fixture preparation on the acquired geography, not a newly played trip.

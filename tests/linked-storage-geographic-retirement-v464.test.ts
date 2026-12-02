@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest';
-import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {readArchivedTestRun} from './test-output.ts';
 import {deserializeCampaign,serializeCampaign,validateWorld} from '../src/sim/serialization.ts';
 import {registeredMap,flushRegisteredMap} from '../src/sim/world-map-context.ts';
 import {prepareLinkedStorageCommand286} from '../src/sim/linked-storage-plan-286.ts';
@@ -26,7 +26,7 @@ const sourceSHA='70dea3811dab70e7225cced4c715c8438b1d7aecec6aa173ac72eaa52115e69
  * travel, new person/faction, clinical correction or played link is claimed;
  * the real link plan and actual MapRemoved authority below are executed. */
 function prepared(){
- const raw=readFileSync(source,'utf8');expect(createHash('sha256').update(raw).digest('hex')).toBe(sourceSHA);
+ const raw=readArchivedTestRun(source);expect(createHash('sha256').update(raw).digest('hex')).toBe(sourceSHA);
  const root=deserializeCampaign(raw);if(!('pawns'in root))throw Error('Acquired loaded settlement required');
  const map=registeredMap(root,1)!;expect(root.tick).toBe(736);expect(root.schemaVersion).toBe(SCHEMA_VERSION);
  expect(root.planet?.revision).toBe(3);expect(map.climate?.revision).toBe(4);expect(map.site?.revision).toBe(3);

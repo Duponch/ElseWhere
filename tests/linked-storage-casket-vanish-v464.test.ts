@@ -1,5 +1,5 @@
 import {beforeAll,expect,test} from 'vitest';
-import {readFileSync} from 'node:fs';
+import {readArchivedTestRun} from './test-output.ts';
 import {createHash} from 'node:crypto';
 import {deserializeCampaign,serializeCampaign,validateWorld} from '../src/sim/serialization.ts';
 import {registeredMap,registeredMapId,flushRegisteredMap} from '../src/sim/world-map-context.ts';
@@ -23,7 +23,7 @@ import type {Cell,Pawn,Structure,World} from '../src/sim/types.ts';
 const source='tmp/test-runs/caravan-owners-v414-departure-expiry01-2026-10-17T19-08-08.417Z-26072/artifacts/caravan-owners-v259/actual259-paused2905-before-abandon-refusal.json';
 let baseline:string;
 beforeAll(()=>{
- const raw=readFileSync(source,'utf8');expect(createHash('sha256').update(raw).digest('hex')).toBe('5ff387667bb3933d4b3957c65dd9516c4c3470e13d3c888b2a917878f9778525');
+ const raw=readArchivedTestRun(source);expect(createHash('sha256').update(raw).digest('hex')).toBe('5ff387667bb3933d4b3957c65dd9516c4c3470e13d3c888b2a917878f9778525');
  // Acquire the old campaign once through its real strict migration, then use
  // exact current reloads for fixtures. structuredClone loses geography brands.
  // The fixed, two-map campaign must traverse the historical validators once.

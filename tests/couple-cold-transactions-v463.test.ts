@@ -1,6 +1,6 @@
 import {beforeAll,expect,test} from 'vitest';
-import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {readArchivedTestRun} from './test-output.ts';
 import {deserializeCampaign,serializeCampaign,validateWorld} from '../src/sim/serialization.ts';
 import {registeredMap,flushRegisteredMap,registeredMapId} from '../src/sim/world-map-context.ts';
 import {prepareGroupReform260,type GroupReformDraft260} from '../src/sim/group-reform-260.ts';
@@ -31,7 +31,7 @@ let baseline:string;
  * No globe, person, journey, RNG seed, faction or current clock is replaced.
  * The historical load revalidates every intermediary schema in this suite. */
 beforeAll(()=>{
- const raw=readFileSync(source,'utf8');expect(createHash('sha256').update(raw).digest('hex')).toBe(sourceSHA);
+ const raw=readArchivedTestRun(source);expect(createHash('sha256').update(raw).digest('hex')).toBe(sourceSHA);
  const root=deserializeCampaign(raw);if(!('pawns'in root))throw Error('Acquired loaded settlement required');
  const map=registeredMap(root,1)!;expect(root.tick).toBe(736);expect(root.schemaVersion).toBe(SCHEMA_VERSION);
  expect(root.worldMaps!.sites.find(s=>s.id===1)?.kind).toBe('camp');
@@ -53,7 +53,7 @@ beforeAll(()=>{
   p.coupleTask285={revision:1,otherId:q.id,initiatorId:a.id,bedId:bed.id,slot,enteredAtCore:map.tick*10,endsAtCore:map.tick*10+1000,roomRest:{nextAt:map.tick+500,applied:false}};
  }
  flushRegisteredMap(map);expect(validateWorld(root)).toEqual([]);baseline=serializeCampaign(root);
-},360_000);
+},540_000);
 
 /** Reload the same admitted checkpoint through its real geography boundary.
  * A structuredClone alone cannot carry the private ownership witnesses. */

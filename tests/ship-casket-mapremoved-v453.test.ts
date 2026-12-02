@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest';
 import {existsSync,readFileSync} from 'node:fs';
+import {archivedTestRunPath} from './test-output.ts';
 import {createHash} from 'node:crypto';
 import {deserializeCampaign,serializeCampaign,validateWorld} from '../src/sim/serialization.ts';
 import {registeredMap,flushRegisteredMap} from '../src/sim/world-map-context.ts';
@@ -24,7 +25,7 @@ import {planShipCasketRemoval277} from '../src/sim/ship-casket-removal-277.ts';
 import type {Mechanoid} from '../src/sim/mechanoid-state.ts';
 import type {World,Structure,MaterialPile} from '../src/sim/types.ts';
 
-const source='tmp/test-runs/caravan-owners-v414-departure-expiry01-2026-10-17T19-08-08.417Z-26072/artifacts/caravan-owners-v259/actual259-paused2905-before-abandon-refusal.json';
+const source=archivedTestRunPath('tmp/test-runs/caravan-owners-v414-departure-expiry01-2026-10-17T19-08-08.417Z-26072/artifacts/caravan-owners-v259/actual259-paused2905-before-abandon-refusal.json');
 const sha='5ff387667bb3933d4b3957c65dd9516c4c3470e13d3c888b2a917878f9778525';
 let preparedText:string|undefined;
 /** One previously acquired geographic two-map campaign. Boxing the existing

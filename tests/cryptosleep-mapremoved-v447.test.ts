@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {readFileSync} from 'node:fs';
+import {readArchivedTestRun} from './test-output.ts';
 import {createHash} from 'node:crypto';
 import {deserializeCampaign,serializeCampaign,validateWorld} from '../src/sim/serialization.ts';
 import {registeredMap,registeredMapId,flushRegisteredMap} from '../src/sim/world-map-context.ts';
@@ -34,7 +34,7 @@ let preparedText:string|undefined;
  * test claims no casket construction or500-Core admission acquisition. */
 function prepared(){
  if(!preparedText){
-  const raw=readFileSync(acquired,'utf8');expect(createHash('sha256').update(raw).digest('hex')).toBe(sha);
+  const raw=readArchivedTestRun(acquired);expect(createHash('sha256').update(raw).digest('hex')).toBe(sha);
   const root=deserializeCampaign(raw);if(!('pawns'in root))throw Error('Actual loaded settlement required');
   const map=registeredMap(root,0)!,p=map.pawns.find(q=>q.id===8)!;expect(p.name).toBe('Éloïse');
   const occupied=new Set([...map.structures.flatMap(footprintCells),...map.resources].map(v=>v.z*map.width+v.x));

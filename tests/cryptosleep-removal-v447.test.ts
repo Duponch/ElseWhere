@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {readFileSync} from 'node:fs';
+import {readArchivedTestRun} from './test-output.ts';
 import {createHash} from 'node:crypto';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {newCryptosleepHolder271,type PlayerCasket271} from '../src/sim/cryptosleep-state-271.ts';
@@ -87,7 +87,7 @@ test.each(['human','items','packed'] as const)('equal-value replacement of held%
 });
 
 test('real registered campaign Vanish preserves the same destroyed WorldPawn identity, destroys possessions exactly and reloads without inventing a corpse',()=>{
- const path='tmp/test-runs/caravan-owners-v414-departure-expiry01-2026-10-17T19-08-08.417Z-26072/artifacts/caravan-owners-v259/actual259-paused2905-before-abandon-refusal.json',raw=readFileSync(path,'utf8');
+ const path='tmp/test-runs/caravan-owners-v414-departure-expiry01-2026-10-17T19-08-08.417Z-26072/artifacts/caravan-owners-v259/actual259-paused2905-before-abandon-refusal.json',raw=readArchivedTestRun(path);
  expect(createHash('sha256').update(raw).digest('hex')).toBe('5ff387667bb3933d4b3957c65dd9516c4c3470e13d3c888b2a917878f9778525');
  const root=deserializeCampaign(raw);if(!('pawns'in root))throw Error('Actual loaded campaign required');const map=registeredMap(root,0)!,p=map.pawns.find(q=>q.id===8)!;
  // Owner-boundary preparation on the acquired campaign, with one recovered
