@@ -75,12 +75,13 @@ function resourceIdentity(resource:unknown):number|undefined {
  * are read now. Missing enrollment, duplicates, accessors, holes and custom
  * arrays refuse this lane; the caller retains its complete historical walk.
  * No public dependency capture calls this function or accepts this resolver. */
-export function closedResourceIdentityLookup(resources:readonly Resource[],owner:object):((id:number)=>Resource|undefined)|undefined {
+export function closedResourceIdentityLookup(resources:readonly Resource[],owner:object,enroll=true):((id:number)=>Resource|undefined)|undefined {
  const journal=journals.get(resources);
  if(!journal||journal.source!==resources||journal.length!==resources.length)return;
  try{if(Object.getPrototypeOf(resources)!==Array.prototype||resources[Symbol.iterator]!==Array.prototype[Symbol.iterator])return;}catch{return;}
  let identities=journal.identities;
  if(!identities||identities.owner!==owner){
+  if(!enroll)return;
   const byId=new Map<number,Resource>();
   for(let i=0;i<resources.length;i++){
    let slot:PropertyDescriptor|undefined;try{slot=Object.getOwnPropertyDescriptor(resources,String(i));}catch{return;}

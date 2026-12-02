@@ -1,5 +1,6 @@
 import { tryAddGroundMaterial } from './materials.ts';
-import {markResourceChanged,markResourceArrayChanged} from './resource-mutation-journal.ts';
+import {markResourceChanged,markResourceArrayChanged,closedResourceIdentityLookup} from './resource-mutation-journal.ts';
+import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
 import { cropProduct } from './crops.ts';
 import { FLORA_DEFINITIONS,PROSPECTIVE_PLANT_SPECIES_256 } from './biome-flora.ts';
@@ -35,7 +36,19 @@ export function gatherResource(world: World, resource: Resource, kind:'chop'|'ha
   const removed=!(kind==='harvest'&&(resource.species?FLORA_DEFINITIONS[resource.species].persistent:resource.kind==='berries'));
   let stump:Resource|undefined;
   if(!removed){resource.growth=AFTER_HARVEST_GROWTH;resource.growthTick=world.tick;markResourceChanged(world,resource);}
-  else {const beforeResources=world.resources;world.resources=world.resources.filter(r=>r.id!==resource.id);if(leavesStump){stump=treeStump382(world,resource,originalGrowth,'chopped-stump');world.resources.push(stump);}markResourceArrayChanged(world,beforeResources,stump?[stump]:[],[resource]);}
+  else {
+    const beforeResources=world.resources,owner=terrainJournalReadOwner();
+    const member=owner&&closedResourceIdentityLookup(beforeResources,owner,false)?.(resource.id)===resource;
+    // The resident identity directory certifies a single exact row. Keep the
+    // ordered replacement and journal commit while moving its survivors in
+    // native array operations, without invoking a callback for every plant.
+    const at=member?beforeResources.indexOf(resource):-1;
+    const next=at<0?beforeResources.filter(r=>r.id!==resource.id):beforeResources.slice();
+    if(at>=0)next.splice(at,1);
+    world.resources=next;
+    if(leavesStump){stump=treeStump382(world,resource,originalGrowth,'chopped-stump');next.push(stump);}
+    markResourceArrayChanged(world,beforeResources,stump?[stump]:[],[resource]);
+  }
   // A roof or construction worker can finish clearing after a separate chop
   // was designated. Only the successful producer keeps the yield; its rivals
   // and their actor/queue claims must disappear with the consumed resource.
