@@ -17,6 +17,29 @@ export function field():World {
  for(const [row,kind]of RESIDENT_CROP_KINDS.entries())for(let column=0;column<3;column++)world.resources.push({id:world.nextId++,kind,x:5+column,z:5+row,amount:8,growth:1,growthTick:world.tick});
  return world;
 }
+test('ordinary plant counters do not obscure a timed leaf change or a real visual edit',()=>{
+ const world=field();
+ const plant={id:world.nextId++,kind:'tree' as const,species:'oak' as const,x:2,z:2,amount:10,growth:1,growthTick:0,
+  plantLife:{since:0,age:0,darkTicks:0,leaflessAt:0,nextCheck:7000}};
+ world.resources.push(plant);
+ class FixedNatural extends WorkerNaturalAppearance {protected override skipsPlantLifeCounters=true;}
+ const encoder=new SnapshotEncoder({structureDelta:true,plantLifeDelta:true}),reference=new WorkerNaturalAppearance(),fixed=new FixedNatural();
+ const read=()=>{
+  const packet=encoder.encode(world,0,6),delta=fixed.capture(world,packet);
+  expect(delta).toStrictEqual(reference.capture(world,packet));
+  return {packet,delta};
+ };
+ read();
+ world.tick=5999;plant.plantLife.age+=1;plant.plantLife.darkTicks+=1;plant.plantLife.nextCheck+=1;
+ const quiet=read();
+ expect(quiet.packet.kind==='delta'&&quiet.packet.resources?.life).toEqual(new Float64Array([plant.id,1,1,7001]));
+ expect(quiet.delta.upsert).toStrictEqual([]);
+ world.tick=6000;plant.plantLife.nextCheck+=1;
+ expect(read().delta.upsert).toEqual([expect.objectContaining({id:plant.id,leafless:false})]);
+ world.tick++;plant.plantLife.leaflessAt=world.tick;
+ expect(read().delta.upsert).toEqual([expect.objectContaining({id:plant.id,leafless:true})]);
+});
+
 test('Worker crop numbers equal literal unrestricted readers, without quantization, mutation or RNG',()=>{
  const world=field(),encoder=new SnapshotEncoder({structureDelta:true}),producer=new WorkerNaturalAppearance();
  const model=new Map<number,{growth:number;leafless:boolean;blighted:boolean;supported:boolean}>();

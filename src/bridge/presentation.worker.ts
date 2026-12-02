@@ -82,6 +82,7 @@ function contextValue(world:World):Value|undefined {
  }catch{return;}
 }
 class EncoderNatural extends WorkerNaturalAppearance {
+ protected override skipsPlantLifeCounters=true;
  private allowed=false;
  protected override canReuseInputs():boolean{return this.allowed;}
  read(world:World,publication:SnapshotMessage<true>,allow:boolean){this.allowed=allow;try{return super.capture(world,publication);}finally{this.allowed=false;}}

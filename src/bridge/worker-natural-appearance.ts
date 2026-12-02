@@ -61,6 +61,9 @@ export class WorkerNaturalAppearance {
  private epoch=0;private revision=0;private tick=-1;private visit=0;
  clear():void {this.captures.clear();this.epoch=0;this.revision=0;this.tick=-1;this.visit=0;}
  protected canReuseInputs(_world:World,_publication:SnapshotMessage<true>):boolean{return false;}
+ /** Fixed snapshots prove that a life tuple changes only age, darkTicks and
+  * nextCheck. Leaflessness and growth still follow their existing deadlines. */
+ protected skipsPlantLifeCounters=false;
  capture(world:World,publication:SnapshotMessage<true>):TypedCropNaturalVisualDelta {
   const checkpoint=publication.kind==='checkpoint';
   if(!Number.isSafeInteger(publication.epoch)||publication.epoch<1||!Number.isSafeInteger(publication.revision)||publication.revision<1
@@ -78,12 +81,12 @@ export class WorkerNaturalAppearance {
    upsert:NaturalVisualUpsert[]=[],cropColumns=new CropVisualColumnWriter(world.resources.length),visit=++this.visit,
    physicalRemoved=!checkpoint&&publication.resources?.removed.length?new Set(publication.resources.removed):undefined;
   for(const id of physicalRemoved??[]){const before=this.captures.get(id);if(naturalCapture(before))removed.add(id);else if(before)cropRemoved.add(id);}
-  // Resources whose record changed in this publication (complete upserts,
-  // growth and plant-age tuples): their visual values are re-read at once.
+  // Complete records and growth changes can affect visuals immediately.
   const touched=new Set<number>(),changes=checkpoint?undefined:publication.resources;
   if(changes){
    for(const r of changes.upserted)touched.add(r.id);
-   for(const tuples of [changes.growth,changes.life])if(tuples)for(let i=0;i<tuples.length;i+=4)touched.add(tuples[i]!);
+   const life=this.skipsPlantLifeCounters?undefined:changes.life;
+   for(const tuples of [changes.growth,life])if(tuples)for(let i=0;i<tuples.length;i+=4)touched.add(tuples[i]!);
   }
   const growth=createPlantGrowthReader(world),supports=readHydroponicCells(world);
   let current:Resource,value:number|undefined;
