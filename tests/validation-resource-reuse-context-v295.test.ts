@@ -5,6 +5,8 @@ import {createOwnedValidationGeometry} from '../src/sim/owned-validation-geometr
 import {PowerParentValidationCache} from '../src/sim/power-parent-validation.ts';
 import type {World} from '../src/sim/types.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 
 // Emulates the closed MAIN lifecycle on private fixture data; this subclass
 // and its protected hook grant no authority to arbitrary public callers.
@@ -32,7 +34,7 @@ const facts=(query:QueryDecoder)=>{const context=current(query);return context.f
 test('growth-only and inherited sparse packets reuse facts and retain exact old Worlds',()=>{
   const w=fixture(),encoder=new SnapshotEncoder(),p=pair(),initial=p.read(clone(encoder.encode(w,0,6)));
   expect(initial.status).toBe('applied');const held=clone(initial),old=current(p.query),ids=facts(p.query);
-  w.tick=1;w.resources[0]!.growth=.6;w.resources[0]!.growthTick=1;
+  setDeclaredSubsystemTick297(w,1);w.resources[0]!.growth=.6;w.resources[0]!.growthTick=1;
   const changed=p.read(clone(encoder.encode(w,0,6)));expect(changed.status).toBe('applied');
   expect(current(p.query).reuse?.updated).toEqual([{id:w.resources[0]!.id,afterOrdinal:0}]);expect(facts(p.query)).toBe(ids);
   expect(p.read(clone(encoder.encode(w,0,6))).status).toBe('applied');expect(current(p.query).reuse?.updated).toEqual([]);expect(facts(p.query)).toBe(ids);
@@ -41,10 +43,12 @@ test('growth-only and inherited sparse packets reuse facts and retain exact old 
 
 test('fresh clocks and owner identities are revalidated despite projection reuse, then recover atomically',()=>{
   const w=fixture(),encoder=new SnapshotEncoder(),p=pair();expect(p.read(clone(encoder.encode(w,0,6))).status).toBe('applied');
-  w.tick=1;w.resources[0]!.growthTick=1;expect(p.read(clone(encoder.encode(w,0,6))).status).toBe('applied');const ids=facts(p.query),held=current(p.query),before=clone(held.world);
+  setDeclaredSubsystemTick297(w,1);w.resources[0]!.growthTick=1;expect(p.read(clone(encoder.encode(w,0,6))).status).toBe('applied');const ids=facts(p.query),held=current(p.query),before=clone(held.world);
   const packet=clone(encoder.encode(w,0,6));if(packet.kind!=='delta')throw Error('inherited delta fixture');
-  const bad=clone(packet);bad.world.tick=0;
-  expect(p.read(bad)).toEqual({status:'resync',reason:'État végétal ou identité commerciale invalide.'});expect(facts(p.query)).toBe(ids);
+  const bad=clone(packet);bad.world.tick=0;bad.world.corePathBudget297=newCorePathBudget297(0);
+  if(bad.world.deterioration)bad.world.deterioration.lastTick=0;
+  // An inherited packet cannot move the map clock backwards, even with its budget reset.
+  expect(p.read(bad)).toEqual({status:'resync',reason:'Signal et historique du réacteur stellaire invalides.'});expect(facts(p.query)).toBe(ids);
   expect(p.read(packet).status).toBe('applied');expect(facts(p.query)).toBe(ids);expect(held.world).toEqual(before);
   const collision=clone(encoder.encode(w,0,6));if(collision.kind!=='delta')throw Error('collision delta fixture');
   collision.world.growingZones=[{id:w.resources[0]!.id,plant:'rice',cells:[0],allowSow:true,allowCut:true}];collision.world.relationships={links:[]};
@@ -66,7 +70,7 @@ test('real tuple changes, remaps and checkpoints capture fresh indexes; skipped 
 
 test('invalid growth and throw do not publish a pending projection or corrupt subsequent reuse',()=>{
   const w=fixture(),encoder=new SnapshotEncoder(),p=pair();expect(p.read(clone(encoder.encode(w,0,6))).status).toBe('applied');const ids=facts(p.query),old=current(p.query),before=clone(old.world);
-  w.tick=1;w.resources[0]!.growth=.6;w.resources[0]!.growthTick=1;const packet=clone(encoder.encode(w,0,6));
+  setDeclaredSubsystemTick297(w,1);w.resources[0]!.growth=.6;w.resources[0]!.growthTick=1;const packet=clone(encoder.encode(w,0,6));
   if(packet.kind!=='delta'||!packet.resources?.growth)throw Error('growth fixture');
   const bad=clone(packet);bad.resources!.growth![2]=2;expect(p.read(bad)).toEqual({status:'resync',reason:'Delta de croissance invalide.'});
   const hostile=clone(packet);Object.defineProperty(hostile.world,'schemaVersion',{get(){throw Error('metadata read');}});

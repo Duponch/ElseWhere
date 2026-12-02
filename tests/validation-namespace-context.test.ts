@@ -30,7 +30,7 @@ function checkpoint(w:World):Checkpoint {
 const raw=(value:object):Record<string,unknown>=>value as unknown as Record<string,unknown>;
 const outcome=(read:()=>unknown):unknown=>{try{return read();}catch(e){return `${(e as Error).name}: ${(e as Error).message}`;}};
 function zone(packet:Checkpoint,id:unknown):void {
-  packet.world.growingZones.push({id:1,plant:'rice',cells:[0],allowSow:true,allowCut:true});
+  packet.world.growingZones.push({id:1,plant:'rice',cells:[packet.world.growingZones.length],allowSow:true,allowCut:true});
   raw(packet.world.growingZones.at(-1)!).id=id;
 }
 
@@ -45,7 +45,7 @@ test('strict Resource frontier and suffix preserve first motif, rejected revisio
   for(const mutate of mutations){
     const initial=checkpoint(fixture()),before=structuredClone(initial),a=new SnapshotDecoder(),b=new QueryDecoder();
     const heldA=a.adopt(structuredClone(initial)),heldB=b.adopt(structuredClone(initial));
-    expect(heldA.status).toBe('applied');expect(heldB).toEqual(heldA);const heldCopy=structuredClone(heldB);
+    expect(heldA.status,heldA.status==='resync'?heldA.reason:undefined).toBe('applied');expect(heldB).toEqual(heldA);const heldCopy=structuredClone(heldB);
     const bad=structuredClone(initial);bad.revision++;mutate(bad);const badCopy=structuredClone(bad);
     const refusal=b.adopt(bad);expect(refusal).toEqual(a.adopt(structuredClone(bad)));
     expect(refusal).toEqual({status:'resync',reason:relational});
@@ -64,10 +64,14 @@ test('RAW and non-strict query keep historical permissive owner IDs until strict
   // Parser compatibility only, matching the old non-strict growing-zone IDs.
   // These deliberately hostile records are not asserted to be valid saves.
   for(const id of ['3',undefined,{legacyOwner:true},NaN,-0]){
-    const clean=checkpoint(fixture(false)),packet=structuredClone(clean);zone(packet,id);zone(packet,id);
+    const clean=checkpoint(fixture(false));
+    // The historical RAW shape omits these optional owners. The modern
+    // encoder owns their keys even when their value is undefined.
+    delete clean.world.planet;delete clean.world.relationships;
+    const packet=structuredClone(clean);zone(packet,id);zone(packet,id);
     const a=new SnapshotDecoder(),b=new QueryDecoder(),packetCopy=structuredClone(packet);
     const heldA=a.adopt(structuredClone(packet)),heldB=b.adopt(structuredClone(packet));
-    expect(heldA.status).toBe('applied');expect(heldB).toEqual(heldA);const heldCopy=structuredClone(heldB);
+    expect(heldA.status,heldA.status==='resync'?heldA.reason:undefined).toBe('applied');expect(heldB).toEqual(heldA);const heldCopy=structuredClone(heldB);
     const strict=structuredClone(packet);strict.revision++;strict.world.relationships={links:[]};
     const refusal=b.adopt(structuredClone(strict));expect(refusal).toEqual(a.adopt(structuredClone(strict)));
     expect(refusal).toEqual({status:'resync',reason:relational});
