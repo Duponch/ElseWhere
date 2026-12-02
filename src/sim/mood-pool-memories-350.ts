@@ -48,6 +48,7 @@ export const MOOD_POOL_MEMORIES_350:Readonly<Record<MoodPoolMemoryKind350,MoodPo
  'colonist-banished-to-die':Object.freeze({label:'Colon banni vers une mort probable',offset:-6,duration:36000,stack:5,multiplier:1,perOther:true,description:'Un colon a été banni malgré un danger mortel. Six jours ; ce souvenir cesse si cette personne rejoint la colonie.'}),
 });
 const KINDS=Object.keys(MOOD_POOL_MEMORIES_350) as MoodPoolMemoryKind350[];
+const KIND_INDEX:Readonly<Record<string,number|undefined>>=Object.assign(Object.create(null),Object.fromEntries(KINDS.map((kind,index)=>[kind,index])));
 export const isMoodPoolMemory350=(kind:unknown):kind is MoodPoolMemoryKind350=>typeof kind==='string'&&Object.hasOwn(MOOD_POOL_MEMORIES_350,kind);
 /** A pool kind added after 350 is refused in an older save. */
 export const moodPoolKindInVersion=(kind:MoodPoolMemoryKind350,version:number):boolean=>kind.includes('butchered-human')||kind.startsWith('ate-human-')?version>=422:kind==='psychic-artifact-soothe'||kind.includes('harvested')?version>=405:kind==='colonist-banished'||kind==='colonist-banished-to-die'?version>=378:kind!=='bonded-animal-released'||version>=364;
@@ -73,19 +74,25 @@ export function gainMoodPoolMemory350(p:Pawn,kind:MoodPoolMemoryKind350,tick:num
 /** ThoughtHandler.MoodOffsetOfGroup: average offset × Σ multiplier^i; per-other
  * memories are separate groups, each at full value. */
 export function moodPoolMemoryThoughts350(memories:readonly RoomMemory[],tick:number,pawn?:Pawn,version=0,worn:readonly MaterialPile[]=[]):MoodThought[] {
- const thoughts:MoodThought[]=[],groups=new Map<MoodPoolMemoryKind350,RoomMemory[]>();
+ const thoughts:MoodThought[]=[];
+ let groups:Map<number,{count:number;expiresAt:number}>|undefined;
  for(const memory of memories){
-  if(!isMoodPoolMemory350(memory.kind)||memoryExpiry271(memory,memory.expiresAt)<=tick)continue;
-  const group=groups.get(memory.kind);
-  if(group)group.push(memory);else groups.set(memory.kind,[memory]);
+  if(typeof memory.kind!=='string')continue;
+  const index=KIND_INDEX[memory.kind];if(index===undefined)continue;
+  const expiresAt=memoryExpiry271(memory,memory.expiresAt);if(expiresAt<=tick)continue;
+  const group=(groups??=new Map()).get(index);
+  if(group){group.count++;group.expiresAt=Math.min(group.expiresAt,expiresAt);}
+  else groups.set(index,{count:1,expiresAt});
  }
- if(!groups.size)return thoughts;
- for(const kind of KINDS){
-  const active=groups.get(kind);if(!active)continue;
+ if(!groups)return thoughts;
+ // Keep the definition order of the published thoughts, even when the pawn
+ // acquired them in a different order.
+ for(const [index,active] of [...groups].sort(([a],[b])=>a-b)){
+  const kind=KINDS[index]!;
   const def=MOOD_POOL_MEMORIES_350[kind];let sum=0,factor=1;
-  for(let i=0;i<active.length;i++){sum+=factor;factor*=def.perOther?1:def.multiplier;}
-  thoughts.push({id:`mood350-${kind}`,label:active.length>1?`${def.label} ×${active.length}`:def.label,offset:def.offset*sum*(kind==='psychic-artifact-soothe'&&pawn?psychicSensitivityWithFoil408(pawn,version,worn):1),kind:'memory',
-   description:def.description,expiresAt:Math.min(...active.map(m=>memoryExpiry271(m,m.expiresAt)))});
+  for(let i=0;i<active.count;i++){sum+=factor;factor*=def.perOther?1:def.multiplier;}
+  thoughts.push({id:`mood350-${kind}`,label:active.count>1?`${def.label} ×${active.count}`:def.label,offset:def.offset*sum*(kind==='psychic-artifact-soothe'&&pawn?psychicSensitivityWithFoil408(pawn,version,worn):1),kind:'memory',
+   description:def.description,expiresAt:active.expiresAt});
  }
  return thoughts;
 }
