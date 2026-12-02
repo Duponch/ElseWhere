@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {stepWorld} from '../src/sim/index';
+import {applyCommand,stepWorld} from '../src/sim/index';
 import {createAnimalMedicalRecord256} from '../src/sim/animal-clinical-age-v256';
 import {visitorBreachPlan390} from '../src/sim/visitor-digging-390';
 import {reconcileAnimalHealth} from '../src/sim/wildlife-health';
@@ -13,6 +13,7 @@ import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from '../src/sim/e
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots';
 import {orbitalCamp} from './helpers/orbital-v281';
 import {orbitalItemRefusal338} from '../src/sim/orbital-trade-338';
+import {quoteOrbitalTrade} from '../src/sim/orbital-rules';
 import type {MaterialPile} from '../src/sim/types';
 
 function caravan(multiple=false){
@@ -60,6 +61,27 @@ test('the native exotic ship holds charged lances through save and publication',
   expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow(/Invalid orbital state, ownership or task/);
   const published=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(world,0,1)));
   expect(published.status).toBe('applied');if(published.status==='applied')expect(published.world.piles.filter(p=>isPsychicLanceStock450(p.item))).toEqual(lances);
+});
+
+test('a lance keeps its charges and a tusk its condition through paid orbital delivery',()=>{
+  const {world,shipId,negotiatorId,consoleId}=orbitalCamp('exotic');
+  const pawn=world.pawns.find(p=>p.id===negotiatorId)!;
+  const lance=world.piles.find(p=>isPsychicLanceStock450(p.item))!,tusk=world.piles.find(p=>p.item==='elephant-tusk')!;
+  expect(applyCommand(world,{type:'order-orbital-trade',pawnId:pawn.id,shipId,consoleId})).toEqual({ok:true});
+  for(let n=0;n<150&&pawn.orbitalTrade?.phase!=='ready';n++)stepWorld(world);
+  expect(pawn.orbitalTrade?.phase).toBe('ready');
+  const lines=[{pileId:lance.id,quantity:1},{pileId:tusk.id,quantity:1}];
+  const quote=quoteOrbitalTrade(world,pawn.id,shipId,lines);
+  if(!quote.ok)throw Error(quote.reason);
+  expect(applyCommand(world,{type:'orbital-trade-execute',pawnId:pawn.id,shipId,lines,quote:quote.signature,acceptShortfall:false})).toEqual({ok:true});
+  const delivery=world.orbital!.pending[0]!,saved=serializeWorld(world),reloaded=deserializeWorld(saved);
+  expect(reloaded).toEqual(world);
+  expect(world.piles.find(p=>p.id===lance.id)).toMatchObject({owner:{type:'orbital-cargo',deliveryId:delivery.id},apparel:{charges416:2}});
+  const remaining=delivery.openAt-world.tick;
+  stepWorld(world,remaining);stepWorld(reloaded,remaining);expect(reloaded).toEqual(world);
+  expect(world.orbital!.pending).toEqual([]);
+  expect(world.piles.find(p=>p.id===lance.id)).toMatchObject({owner:{type:'ground',...delivery.cell},apparel:{charges416:2,hitPoints:80}});
+  expect(world.piles.find(p=>p.item===tusk.item&&p.owner.type==='ground')).toMatchObject({quantity:1,weapon:{hitPoints:150}});
 });
 
 for(const fate of ['downed','dead'] as const)test(`a ${fate} carrier drops its exact stock and trade keeps the other carriers`,()=>{
