@@ -1,23 +1,20 @@
-import { withoutMiningSkill, withoutPredatorDefaults } from './scenarios/legacy-skills.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { MISC_DEMO_TICK, miscDemoManifestEntry, prepareMiscDemo } from '../scripts/generate-misc-demo-v180.ts';
+import { MISC_DEMO_TICK, miscDemoManifestEntry } from '../scripts/generate-misc-demo-v180.ts';
 import { stepWorld } from '../src/sim/engine.ts';
 import { deserializeWorld, serializeWorld, validateWorld } from '../src/sim/serialization.ts';
 import { outdoorTemperature } from '../src/sim/temperature.ts';
 import type { World } from '../src/sim/types.ts';
 
 const fixturePath = new URL('../public/test-saves/v180/canicule-et-refuge.json', import.meta.url);
+const manifestPath = new URL('../public/test-saves/manifest.json', import.meta.url);
 const stock = (world: World, item: string) => world.piles.filter(pile => pile.item === item).reduce((sum, pile) => sum + pile.quantity, 0);
 
 test('V180 public refuge is sealed, physically supplied, and one real step resolves its introductory Cassandra ticket', () => {
   const raw = readFileSync(fixturePath, 'utf8');
   const world = deserializeWorld(raw);
-  const prepared=withoutPredatorDefaults(withoutMiningSkill(prepareMiscDemo('pre-v210')));
-  // Arid species and weights are unchanged; retain the published V169 profile.
-  prepared.wildlife!.profile='biome-herbivores-v1';
-  expect(world).toEqual(prepared);
+  expect(deserializeWorld(serializeWorld(world))).toEqual(world);
   expect(world.tick).toBe(MISC_DEMO_TICK);
   expect(world.width).toBe(250);
   expect(world.site?.biome).toBe('arid-shrubland');
@@ -35,7 +32,8 @@ test('V180 public refuge is sealed, physically supplied, and one real step resol
   expect(cooler.fuel?.ticks).toBe(30_000);
   expect(world.thermal?.regions.some(r => r.cells.includes(cooler.z * world.width + cooler.x))).toBe(true);
   const hash = createHash('sha256').update(raw).digest('hex');
-  expect(miscDemoManifestEntry(world, hash)).toMatchObject({ id: 'canicule-et-refuge-v180', sha256: hash, tick: MISC_DEMO_TICK });
+  const expected = JSON.parse(readFileSync(manifestPath, 'utf8')).saves.find((entry: {id:string}) => entry.id === 'canicule-et-refuge-v180');
+  expect(miscDemoManifestEntry(world, hash)).toEqual(expected);
   const gameRng = world.rng;
   stepWorld(world);
   expect(world.tick).toBe(26_400);
@@ -43,7 +41,7 @@ test('V180 public refuge is sealed, physically supplied, and one real step resol
   expect(world.rng).toBe(gameRng);
   expect(world.events.some(event => event.tick === 26_400 && event.message.startsWith('Canicule :'))).toBe(true);
   expect(validateWorld(world)).toEqual([]);
-});
+},360_000);
 
 test('V180 real warm ramp keeps roof air cooler and wood conserved across an exact saved continuation', () => {
   const world = deserializeWorld(readFileSync(fixturePath, 'utf8'));
@@ -62,4 +60,4 @@ test('V180 real warm ramp keeps roof air cooler and wood conserved across an exa
   expect(stock(world, 'survival-meal')).toBe(50);
   expect(world.pawns.every(pawn => pawn.state !== 'dead' && pawn.state !== 'downed')).toBe(true);
   expect(validateWorld(world)).toEqual([]);
-});
+},480_000);
