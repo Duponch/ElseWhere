@@ -12,12 +12,12 @@ export const PARTIAL_STORAGE_HAUL_VERSION=431;
 export function validPartialStorageHaulShape431(task:Record<string,unknown>,version:number):boolean {
  const field=Object.getOwnPropertyDescriptor(task,'partialStorage431');if(!field)return true;
  const destination=task.destination as Partial<HaulDestination>|undefined;
- return version>=PARTIAL_STORAGE_HAUL_VERSION&&field.enumerable&&field.value===true&&task.phase==='deliver'&&Number.isSafeInteger(task.carryPileId)
+ return version>=PARTIAL_STORAGE_HAUL_VERSION&&field.enumerable===true&&field.value===true&&task.phase==='deliver'&&Number.isSafeInteger(task.carryPileId)
     &&destination?.type==='stockpile'&&!Object.hasOwn(destination,'forHunting')&&task.whole===undefined&&task.constructionBatch379===undefined
     &&task.haulOpportunity379===undefined&&task.eggBox374===undefined&&task.serviceProgress===undefined;
 }
 
-export const divisibleStorageStack431=(pile:MaterialPile):boolean=>ITEM_DEFINITIONS[pile.item].stackLimit>1;
+export const divisibleStorageStack431=(pile:MaterialPile):boolean=>(ITEM_DEFINITIONS[pile.item]?.stackLimit??0)>1;
 
 /** Core StoreUtility compares enabled groups by priority, then squared distance.
  * Within each group it may inspect a short random prefix before accepting a cell.
