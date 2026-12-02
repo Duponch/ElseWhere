@@ -11,8 +11,9 @@ import {readImportedChargedEdge,readImportedMovement} from '../src/import/rimwor
 import {medicalCamp} from './scenarios/health.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {cookingSpot} from '../src/sim/cooking-bills.ts';
+import {addMaterial} from '../src/sim/materials.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import {stepWorld} from '../src/sim/engine.ts';
+import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import type {Cell,Structure} from '../src/sim/types.ts';
 
 function context():ImportContext {
@@ -44,6 +45,47 @@ it('retains a deep-work edge only when the original interaction target and path 
  expect(resumeImportedJobMovement446(ctx,p,parseXml(`<thing>${pather(ctx,next,'Thing_Scanner1','OnCell')}</thing>`))).toBeUndefined();expect(p).toEqual(before);
  expect(resumeImportedJobMovement446(ctx,p,parseXml(`<thing>${pather(ctx,next,raw(ctx,{x:20,z:18}),'InteractionCell')}</thing>`))).toBeUndefined();expect(p).toEqual(before);
  const rng=w.rng;expect(resumeImportedJobMovement446(ctx,p,parseXml(`<thing>${pather(ctx,next,'Thing_Scanner1','InteractionCell')}</thing>`))).toContain('coût restant');expect(p.motion).toMatchObject({from:{x:15,z:18},to:next,end:w.tick+.7});expect(p.path.at(-1)).toEqual(target);expect(w.rng).toBe(rng);
+});
+
+it.each(['pickup','deliver'] as const)('retains the charged ClosestTouch step of HaulToCell during %s',phase=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,from={x:11,z:15},next={x:12,z:15},source={x:18,z:15},destination={x:23,z:15};
+ Object.assign(p,from);
+ expect(applyCommand(w,{type:'stockpile',...destination,enabled:true,filters:{wood:true,food:false}}).ok).toBe(true);
+ const pileId=w.nextId;
+ addMaterial(w,'wood',12,phase==='pickup'?{type:'ground',...source}:{type:'pawn',pawnId:p.id},'wood');
+ if(phase==='deliver')p.interruptedCargo=true;
+ ctx.thingIds.set('Wood1',pileId);ctx.thingIds.set('Human1',p.id);
+ const goal=phase==='pickup'?'Thing_Wood1':raw(ctx,destination);
+ const movement=pather(ctx,next,goal,'ClosestTouch');
+ const job=`<curJob><def>HaulToCell</def><targetA>Thing_Wood1</targetA><targetB>${raw(ctx,destination)}</targetB><count>12</count><haulMode>ToCellStorage</haulMode><playerForced>True</playerForced></curJob>`;
+ ctx.map.things.push(readThing(parseXml(`<thing Class="Pawn"><def>Human</def><id>Human1</id><jobs>${job}</jobs>${movement}</thing>`)));
+ importActiveJobs(ctx);expect(p.haul).toMatchObject({phase,sourcePileId:pileId,quantity:12});
+ expect(p.motion).toMatchObject({from,to:next,end:w.tick+.7,coreMove297:true});
+ const final=p.path.at(-1)!,point=phase==='pickup'?source:destination;
+ expect(Math.abs(final.x-point.x)+Math.abs(final.z-point.z)).toBe(1);check(ctx);
+ const copy=deserializeWorld(serializeWorld(w));stepWorld(w,4);stepWorld(copy,4);expect(copy).toEqual(w);
+});
+
+it('leaves a replacement haul destination without the original delivery edge',()=>{
+ const ctx=context(),p=ctx.w.pawns[0]!,pileId=ctx.w.nextId;
+ Object.assign(p,{x:11,z:15,state:'moving'});
+ addMaterial(ctx.w,'wood',12,{type:'pawn',pawnId:p.id},'wood');
+ p.haul={phase:'deliver',sourcePileId:pileId,carryPileId:pileId,quantity:12,destination:{type:'aside',x:25,z:15}};
+ const core=pather(ctx,{x:12,z:15},raw(ctx,{x:23,z:15}),'ClosestTouch');
+ const node=parseXml(`<thing><jobs><curJob><def>HaulToCell</def></curJob></jobs>${core}</thing>`),before=structuredClone(p);
+ expect(resumeImportedJobMovement446(ctx,p,node)).toBeUndefined();expect(p).toEqual(before);
+});
+
+it('retains the bill worker’s final approach only when the ingredients are already placed',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,spot={x:22,z:16},next={x:16,z:16},stationId=w.nextId++;
+ Object.assign(p,{x:15,z:16,state:'moving'});ctx.thingIds.set('Station1',stationId);
+ const ingredient={pileId:w.nextId++,item:'rice' as const,quantity:10,stage:'held' as 'held'|'placed',cell:spot};
+ p.cooking={stationId,billId:w.nextId++,spot,actionCell:spot,phase:'gather',ingredients:[ingredient],progress:0,productId:null,storageId:null};
+ const node=parseXml(`<thing><jobs><curJob><def>DoBill</def></curJob></jobs>${pather(ctx,next,'Thing_Station1','InteractionCell')}</thing>`);
+ expect(resumeImportedJobMovement446(ctx,p,node)).toBeUndefined();expect(p.motion).toBeUndefined();
+ ingredient.stage='placed';
+ expect(resumeImportedJobMovement446(ctx,p,node)).toContain('coût restant');
+ expect(p.motion).toMatchObject({to:next,end:w.tick+.7});expect(p.path.at(-1)).toEqual(spot);
 });
 
 it('skips path work for a charged edge outside the human motor and runs the required fallback once',()=>{
