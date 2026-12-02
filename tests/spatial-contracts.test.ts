@@ -1,7 +1,4 @@
-import { withoutResearch,withMigratedResearch,withoutV90 } from './scenarios/legacy-skills';
-import { withoutPawnSkills, withMigratedSkills } from './scenarios/legacy-skills';
 import { FixedClock } from '../src/bridge/fixed-clock';
-import { withoutPostV10Fields } from './scenarios/legacy-save';
 import { expect, test } from 'vitest';
 import { createWorld, addGroundMaterial, applyCommand, canDesignate, stepWorld, serializeWorld, deserializeWorld, validateWorld, refreshStock } from '../src/sim/index';
 import { blockedCells, canStep, reachableCells, routeToCell } from '../src/sim/pathfinding';
@@ -9,14 +6,10 @@ import { startTravel } from '../src/sim/movement';
 import { MotionTimeline } from '../src/render/MotionTimeline';
 import { storageCapacity } from '../src/sim/ground-placement';
 import { civilCrossingFixture } from './scenarios/civil-traffic';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492';
+import { numberOnlyWorld,readHistoricalSave,withHistoricalVersion } from './scenarios/old-schema';
 
-/** Fixture construction and independent migration expectation only: V13
- * policies retain their five historical foods, never later permissions. */
-function v13FoodPolicies<T extends {foodPolicies:{allowed:string[]}[]}>(world:T):T {
-  const historical=new Set(['berries','rice','simple-meal','survival-meal','legacy-portion']);
-  for(const policy of world.foodPolicies)policy.allowed=policy.allowed.filter(item=>historical.has(item));
-  return world;
-}
+const historicalCrossing=()=>JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-save-schema13-crossing.json.gz',import.meta.url)));
 
 test('eight-direction routes agree with an independent relaxation oracle and preserve geometric travel time',()=>{
   let seed=12345;
@@ -34,7 +27,7 @@ test('eight-direction routes agree with an independent relaxation oracle and pre
         const dx=j%16-i%16,dz=Math.floor(j/16)-Math.floor(i/16);
         if(blocks[j]||Math.max(Math.abs(dx),Math.abs(dz))!==1)continue;
         if(dx&&dz&&(blocks[i+dx]||blocks[i+dz*16]))continue;
-        const cost=oracle[i]!+(dx&&dz?1414:1000)+(frames.has(j)?467:0);
+        const cost=oracle[i]!+(dx&&dz?1414:1000)+(frames.has(j)?467:67);
         if(cost<oracle[j]!){oracle[j]=cost;changed=true;}
       }
       if(!changed)break;
@@ -44,19 +37,22 @@ test('eight-direction routes agree with an independent relaxation oracle and pre
       const path=routeToCell(w,{x:i%16,z:Math.floor(i/16)},found);
       if(!Number.isFinite(oracle[i])) {expect(path).toBeNull();continue;}
       let before={x:1,z:1},cost=0;
-      for(const cell of path!) {cost+=(cell.x!==before.x&&cell.z!==before.z?1414:1000)+(frames.has(cell.z*16+cell.x)?467:0);before=cell;}
+      for(const cell of path!) {cost+=(cell.x!==before.x&&cell.z!==before.z?1414:1000)+(frames.has(cell.z*16+cell.x)?467:67);before=cell;}
       expect(cost).toBe(oracle[i]);
     }
   }
-  const w=createWorld(1,16,16),p=w.pawns[0]!;w.piles=[];refreshStock(w);p.x=1;p.z=1;w.tick=10;
-  let previousEnd=10;
+  const w=createWorld(1,16,16),p=w.pawns[0]!;w.piles=[];w.structures=[];w.resources=[];w.tiles=w.tiles.map(()=>({terrain:'grass'}));refreshStock(w);p.x=1;p.z=1;
+  setDeclaredSubsystemTick297(w,10);
+  let previousEnd=10,totalCost=0;
   for(let i=0;i<8;i++) {
-    startTravel(w,p,{x:p.x+1,z:p.z+1});
+    expect(startTravel(w,p,{x:p.x+1,z:p.z+1})).toBe(true);
     expect(p.motion!.start).toBeCloseTo(previousEnd,9);
-    expect(Math.hypot(p.motion!.to.x-p.motion!.from.x,p.motion!.to.z-p.motion!.from.z)/(p.motion!.end-p.motion!.start)*10).toBeCloseTo(.8*10/3,3);
-    previousEnd=p.motion!.end;w.tick=Math.ceil(previousEnd);
+    expect(p.motion).toMatchObject({coreMove297:true,terrainDelay:.2});
+    const duration=6*1.41421/(4.6*(p.motion!.speedFactor??1))+.2;
+    expect(p.motion!.end-p.motion!.start).toBeCloseTo(duration,9);totalCost+=duration;
+    previousEnd=p.motion!.end;const nextCore=Math.ceil(previousEnd*10);w.tick=Math.floor(nextCore/10);w.phaseCore297=nextCore%10;
   }
-  expect(previousEnd-10).toBeCloseTo(8*3*Math.SQRT2/.8,9);
+  expect(previousEnd-10).toBeCloseTo(totalCost,9);
   const savedWorld=createWorld(5,16,16);savedWorld.tiles=savedWorld.tiles.map(()=>({terrain:'grass'}));savedWorld.resources=[];savedWorld.piles=[];refreshStock(savedWorld);savedWorld.pawns=savedWorld.pawns.slice(0,1);
   const actor=savedWorld.pawns[0]!;actor.x=1;actor.z=1;
   startTravel(savedWorld,actor,{x:2,z:2});
@@ -77,15 +73,15 @@ test('eight-direction routes agree with an independent relaxation oracle and pre
 
 test('civil crossing preserves beds, opposing cargo, every edge and exact continuation without pushing other actors',()=>{
   const w=civilCrossingFixture();expect(validateWorld(w)).toEqual([]);
-  const old=v13FoodPolicies(withoutV90(JSON.parse(serializeWorld(w))));(old.schemaVersion=13,withoutPawnSkills(old));for(const a of old.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete old.deconstructed;delete old.packed;for(const pawn of old.pawns)delete pawn.orders;
-  expect(deserializeWorld(JSON.stringify(old))).toEqual(v13FoodPolicies(withMigratedSkills(w))); // No rewritten positions, tasks or IDs; no future food permissions granted.
+  const old=historicalCrossing();
+  expect(deserializeWorld(JSON.stringify(old))).toEqual(numberOnlyWorld(old));
   const start=w.tick;let shared:string|undefined;
   const endings=new Map<number,number>();
   for(let i=0;i<55;i++) {
     stepWorld(w);expect(validateWorld(w),`crossing tick ${w.tick}`).toEqual([]);
     expect(w.pawns[2]).toMatchObject({x:8,z:8,state:'sleeping'});
     for(const p of w.pawns.slice(0,2))if(p.motion) {
-      expect(p.motion.end-p.motion.start).toBeCloseTo(3+(p.motion.terrainDelay??0),8);
+      expect(p.motion.end-p.motion.start).toBeCloseTo(6/(4.6*(p.motion.speedFactor??1))+(p.motion.terrainDelay??0),8);
       const end=endings.get(p.id);
       if(end!==undefined&&end!==p.motion.end)expect(p.motion.start).toBeCloseTo(end,8);
       endings.set(p.id,p.motion.end);
@@ -96,13 +92,18 @@ test('civil crossing preserves beds, opposing cargo, every edge and exact contin
   expect(w.pawns.map(p=>[p.x,p.z,p.state])).toEqual([[14,8,'sleeping'],[1,8,'sleeping'],[8,8,'sleeping']]);
   expect(new Set(w.pawns.map(p=>p.bedId)).size).toBe(3);
   const resumed=deserializeWorld(shared!);stepWorld(resumed,w.tick-resumed.tick);expect(resumed).toEqual(w);
-  const overlapV13=v13FoodPolicies(withoutV90(JSON.parse(shared!)));(overlapV13.schemaVersion=13,withoutPawnSkills(overlapV13));for(const a of overlapV13.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete overlapV13.deconstructed;delete overlapV13.packed;for(const pawn of overlapV13.pawns){delete pawn.orders;delete pawn.transitExit;if(pawn.motion?.terrainDelay){pawn.motion.end-=pawn.motion.terrainDelay;delete pawn.motion.terrainDelay;pawn.moveCooldown=Math.max(0,pawn.motion.end-overlapV13.tick);}}
+  const overlapV13=historicalCrossing(),overlap=JSON.parse(shared!);
+  for(const [i,pawn] of overlapV13.pawns.entries()){pawn.x=overlap.pawns[i].x;pawn.z=overlap.pawns[i].z;}
   expect(()=>deserializeWorld(JSON.stringify(overlapV13))).toThrow(/overlap/i);
   const duplicate=JSON.parse(serializeWorld(w));duplicate.pawns[0].bedId=duplicate.pawns[1].bedId;
   expect(()=>deserializeWorld(JSON.stringify(duplicate))).toThrow(/bed|sleep/i);
 
-  const haul=civilCrossingFixture();haul.structures=haul.structures.filter(s=>s.x===8);
-  haul.pawns.slice(0,2).forEach(p=>{p.bedId=null;p.rest=100;p.priorities.haul=1;});
+  const haul=civilCrossingFixture();
+  haul.pawns.slice(0,2).forEach(p=>{
+    expect(applyCommand(haul,{type:'assign-bed',bedId:p.bedId!,pawnId:null}).ok).toBe(true);
+    p.rest=100;p.priorities.haul=1;
+  });
+  haul.structures=haul.structures.filter(s=>s.x===8);
   addGroundMaterial(haul,'wood',10,{x:2,z:8},'wood');addGroundMaterial(haul,'food',10,{x:13,z:8},'rice');
   expect(applyCommand(haul,{type:'stockpile',enabled:true,x:14,z:8,filters:{wood:true,food:false}}).ok).toBe(true);
   expect(applyCommand(haul,{type:'stockpile',enabled:true,x:1,z:8,filters:{wood:false,food:true}}).ok).toBe(true);
@@ -118,7 +119,11 @@ test('civil crossing preserves beds, opposing cargo, every edge and exact contin
   }
   expect(quantity('wood',14)).toBe(10);expect(quantity('rice',1)).toBe(10);expect(carriedCrossing).toBeDefined();
   const cargoResume=deserializeWorld(carriedCrossing!);stepWorld(cargoResume,haul.tick-cargoResume.tick);expect(cargoResume).toEqual(haul);
-  const legacyEdge=v13FoodPolicies(withoutV90(JSON.parse(carriedCrossing!)));(legacyEdge.schemaVersion=13,withoutPawnSkills(legacyEdge));for(const a of legacyEdge.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete legacyEdge.deconstructed;delete legacyEdge.packed;for(const pawn of legacyEdge.pawns){delete pawn.orders;delete pawn.transitExit;if(pawn.motion?.terrainDelay){pawn.motion.end-=pawn.motion.terrainDelay;delete pawn.motion.terrainDelay;pawn.moveCooldown=Math.max(0,pawn.motion.end-legacyEdge.tick);}}
+  const legacyEdge=historicalCrossing(),crossing=JSON.parse(carriedCrossing!);
+  for(const [i,pawn] of legacyEdge.pawns.slice(0,2).entries()){
+    const {x,z,motion}=crossing.pawns[i];
+    Object.assign(pawn,{x,z,state:'moving',moveCooldown:2,motion:{from:motion.from,to:motion.to,start:legacyEdge.tick-1,end:legacyEdge.tick+2}});
+  }
   expect(()=>deserializeWorld(JSON.stringify(legacyEdge))).toThrow(/overlap/i);
 });
 
@@ -224,10 +229,12 @@ test('floor stacks enforce identity, reserved destination type, migration and at
   addGroundMaterial(w,'wood',75,zone);
   expect(w.piles.some(p=>p.owner.type==='ground'&&p.owner.x===zone.x&&p.owner.z===zone.z)).toBe(false);
   w.pawns[0]!.haul=null;
-  const old=JSON.parse(serializeWorld(w));((old.schemaVersion=5,withoutResearch(old)),withoutPawnSkills(old));for(const a of old.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete old.deconstructed;delete old.packed;withoutPostV10Fields(old);for(const p of old.pawns){delete p.cooking;delete p.priorities.cook;}old.piles[1].owner={...old.piles[0].owner};
+  const archive=readHistoricalSave(new URL('./fixtures/legacy-save-schema5.json.gz',import.meta.url)),old=JSON.parse(archive);
+  expect(old.schemaVersion).toBe(5);expect(deserializeWorld(archive).piles).toHaveLength(old.piles.length);
+  expect(old.piles.length).toBeGreaterThanOrEqual(2);old.piles[1].owner={...old.piles[0].owner};
   const migrated=deserializeWorld(JSON.stringify(old));
-  expect(migrated.piles.map(p=>[p.id,p.item,p.quantity])).toEqual(w.piles.map(p=>[p.id,p.item,p.quantity]));expect(validateWorld(migrated)).toEqual([]);
-  const impossible=JSON.parse(JSON.stringify(old));(impossible.schemaVersion=6,withoutPawnSkills(impossible));for(const a of impossible.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete impossible.deconstructed;delete impossible.packed;expect(()=>deserializeWorld(JSON.stringify(impossible))).toThrow(/floor cell/);
+  expect(migrated.piles.map(p=>[p.id,p.item,p.quantity])).toEqual(old.piles.map((p:{id:number;item:string;quantity:number})=>[p.id,p.item,p.quantity]));expect(validateWorld(migrated)).toEqual([]);
+  expect(()=>deserializeWorld(withHistoricalVersion(old,6))).toThrow(/floor cell/);
   // Full floor: failed production must leave its entire input/quantity intact.
   w.stockpiles=[];w.piles=[];for(let z=0;z<16;z++)for(let x=0;x<16;x++)w.piles.push({id:w.nextId++,item:'wood',kind:'wood',quantity:75,owner:{type:'ground',x,z}});refreshStock(w);
   const before=JSON.stringify(w);expect(()=>addGroundMaterial(w,'food',76,{x:8,z:8},'berries')).toThrow();expect(JSON.stringify(w)).toBe(before);

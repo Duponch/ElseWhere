@@ -635,7 +635,11 @@ export function readHistoricalSave(file:URL):string {
 export function asNumberOnly(current:string,version:number):string {
   return serializeWorld(deserializeWorld(asOldSchema(current,version+1)));
 }
+/** Use this for already historical data when testing only another version's admission. */
+export function withHistoricalVersion(old:Record<string,unknown>,version:number):string {
+  return JSON.stringify({...old,schemaVersion:version});
+}
 /** The same reference for a parsed old save already relabelled and stripped. */
 export function numberOnlyWorld(old:Record<string,unknown>):World {
-  return deserializeWorld(JSON.stringify({...old,schemaVersion:Number(old.schemaVersion)+1}));
+  return deserializeWorld(withHistoricalVersion(old,Number(old.schemaVersion)+1));
 }
