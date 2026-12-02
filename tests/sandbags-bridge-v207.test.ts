@@ -2,6 +2,7 @@ import { expect,test } from 'vitest';
 import { SnapshotDecoder,SnapshotEncoder,type SnapshotMessage } from '../src/bridge/snapshots.ts';
 import { applyCommand,stepWorld,validateWorld } from '../src/sim/index.ts';
 import { damageBarrier } from '../src/sim/barriers.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import type { Structure,World } from '../src/sim/types.ts';
 import { deconstructionCamp,fixtureBuilding } from './scenarios/deconstruction.ts';
 
@@ -21,7 +22,7 @@ test('same-tick sandbag damage and destruction deltas retain old Worlds and refu
   expect(damageBarrier(w,s,13)).toBe(true);expect(w.tick).toBe(tick);expect(validateWorld(w)).toEqual([]);
   const damaged=decoder.adopt(packet(encoder,w));expect(damaged.status).toBe('applied');
   if(damaged.status!=='applied')throw Error('same-tick damage delta');
-  expect(damaged.world).toEqual(w);expect(first.world).toEqual(frozen);
+  expect(damaged.world).toEqual(campaignPresentation(w));expect(first.world).toEqual(frozen);
   const damagedFrozen=structuredClone(damaged.world);
   expect(damageBarrier(w,s,300)).toBe(true);expect(w.tick).toBe(tick);expect(validateWorld(w)).toEqual([]);
   const removed=packet(encoder,w);expect(removed.kind).toBe('delta');
@@ -32,7 +33,7 @@ test('same-tick sandbag damage and destruction deltas retain old Worlds and refu
   expect(first.world).toEqual(frozen);expect(damaged.world).toEqual(damagedFrozen);
   const final=decoder.adopt(removed);expect(final.status).toBe('applied');
   if(final.status==='applied'){
-    expect(final.world).toEqual(w);expect(final.world.structures).toEqual([]);
+    expect(final.world).toEqual(campaignPresentation(w));expect(final.world.structures).toEqual([]);
     expect(final.world.destroyed?.lost.cloth!+final.world.piles.reduce((sum,p)=>sum+(p.item==='cloth'?p.quantity:0),0)).toBe(5);
     expect(final.world.deconstructed.lostTextiles).toBeUndefined();
   }
@@ -51,7 +52,7 @@ test('physical sandbag deconstruction publishes its prospective textile ledger a
   expect(w.structures).toEqual([]);expect(validateWorld(w)).toEqual([]);
   const next=decoder.adopt(packet(encoder,w));expect(next.status).toBe('applied');
   if(next.status==='applied'){
-    expect(next.world).toEqual(w);expect(next.world.deconstructed.count).toBe(1);
+    expect(next.world).toEqual(campaignPresentation(w));expect(next.world.deconstructed.count).toBe(1);
     const returned=next.world.piles.reduce((sum,p)=>sum+(p.item==='cloth'?p.quantity:0),0);
     expect([2,3]).toContain(returned);expect(returned+next.world.deconstructed.lostTextiles!.cloth!).toBe(5);
   }
@@ -95,7 +96,7 @@ test('corrupt sandbag checkpoint/delta structure, blueprint, removal, package an
     if(bad.kind==='checkpoint')expect(new SnapshotDecoder().adopt(bad).status,`fresh ${label}`).toBe('resync');
   }
   const next=decoder.adopt(delta);expect(next.status).toBe('applied');
-  if(next.status==='applied')expect(next.world).toEqual(w);
+  if(next.status==='applied')expect(next.world).toEqual(campaignPresentation(w));
   expect(first.world).toEqual(frozen);
 });
 
