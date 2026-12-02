@@ -1,5 +1,80 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf7`
+
+Le relevé repart de `90e5b92d`. Yes est réimportée à zéro tick, sans planète. Deux captures dans une seule instance Chrome WebGPU en mode normal, en pause, avec le toit affiché, à 1 440 × 1 000 et audio coupé. Les tâches du fil principal et le profil CPU à 1 ms sont alignés sur les bornes RAF et les marques de l’action. Les traces étroites déclarent zéro perte. Les deux premières captures larges dépassaient le plafond fixé et servent uniquement à documenter la reprise de la sonde.
+
+| Événement | Plus grand intervalle RAF observé | Travail dans l’intervalle |
+|---|---:|---|
+| Annulation de minage | 222,8–321,2 ms sur les occurrences longues | 218,9–315,4 ms dans un timer de préchauffage de panneaux. Jusqu’à 114,6 ms échantillonnées dans `copyExternalImageToTexture`, plus peinture du carton et construction du tableau Animaux. Le rendu de carte prend 2,6–3,9 ms. |
+| Plan de mur | 54,2–67,1 ms dans les traces | 20,4–26,5 ms échantillonnées dans la validation récursive des sections auxiliaires. Le producteur des plans prend 2,2–2,7 ms. Un passage complémentaire à 191,1 ms coïncide avec 189,2 ms de préchauffage du panneau Planning. |
+| Toit physique | 96,0 et 142,5 ms pour les deux images de calcul | Le calque prend 17,3 et 27,3 ms, dont 3,5 et 4,3 ms pour les contours régionaux. La préparation affine complète ajoute environ 47 à 50 ms échantillonnées. Le GC prend jusqu’à 19,6 ms. Une autre image à 275,8 ms contient surtout le timer du tableau Travail. |
+
+Sur la dépose et la pose du toit, la sonde directe attribue 54,4 et 51,0 ms à la préparation des coefficients. Elle reconstruit 13 326 et 13 248 faces, car retirer une région invalidait toute la table affine. Le census hors fenêtre chronométrée observe 714 visites d’objets et 71 soumissions par RAF sur Yes en pause. Le groupe de faune porte 171 enfants de corps et marqueurs et 57 enfants de flammes, avec 57 espèces préparées au total.
+
+### Corrections des gestes
+
+Trois paires A/B, B/A, A/B par colonie, dans une instance Chrome. Chaque fenêtre exécute deux annulations, deux poses de plan dans des cellules de stockage et une dépose suivie d’une pose de toit. Les mesures de geste ci-dessous sont les moyennes des deux occurrences de la paire, sauf le préchauffage qui donne son appel le plus long. L’état reçu, les pixels finaux et les attributs du toit sont identiques dans les six paires.
+
+| Mesure, en ms | Yes A → B | Les Forges A → B |
+|---|---|---|
+| Préchauffage de panneau, pire appel | 269,70 / 233,50 / 271,00 → 11,60 / 10,40 / 10,90 | 411,50 / 406,60 / 413,20 → 13,80 / 13,50 / 16,70 |
+| Annulation minière, maximum RAF | 166,35 / 23,80 / 159,75 → 25,55 / 22,50 / 40,40 | 253,55 / 203,30 / 174,20 → 32,25 / 33,30 / 33,20 |
+| Toit, préparation affine | 49,15 / 47,50 / 43,55 → 5,45 / 3,20 / 5,55 | 161,45 / 169,35 / 164,65 → 10,95 / 11,75 / 12,65 |
+| Toit, maximum RAF | 204,80 / 136,50 / 168,05 → 38,55 / 32,05 / 56,80 | 317,30 / 331,00 / 319,25 → 62,05 / 74,55 / 81,75 |
+| Plan, validation auxiliaire | 29,35 / 24,15 / 31,05 → 21,95 / 14,85 / 17,95 | 10,40 / 10,85 / 9,50 → 6,45 / 6,50 / 6,55 |
+| Plan, maximum RAF | 136,60 / 158,55 / 153,10 → 61,55 / 29,20 / 43,10 | 65,35 / 84,20 / 92,10 → 55,60 / 48,80 / 61,35 |
+
+- Le préchauffage peint et envoie les textures par tranches sur une fenêtre détachée, hors des confirmations en cours. Les fonds qui dépassent la limite de conservation participent à la mise en page préparée sans être peints puis jetés. Le pire appel gagne 223,1 à 260,1 ms sur Yes et 393,1 à 397,7 ms aux Forges.
+- Retirer une région de contours retire ses adresses de la préparation. Les coefficients déjà résidents des autres régions restent prêts. Remplacer la région prépare en moyenne 1 909 faces au lieu de 13 287 sur Yes et 3 712 au lieu de 51 098 aux Forges. Les plages mises à jour passent de 98 682 à 8 723 lignes et de 354 448 à 25 280. La préparation affine gagne 38,0 à 44,3 ms et 150,5 à 157,6 ms respectivement. Les changements de réglage gardent la préparation complète.
+- La validation des sections auxiliaires réemploie le répertoire des clés une fois contrôlé, avec un seul descripteur lu par clé. Elle garde le contrôle récursif des mêmes valeurs et dans le même ordre. La confirmation des plans gagne 7,4 à 13,1 ms dans cette étape sur Yes et 2,95 à 4,35 ms aux Forges.
+
+Sur Yes en mode normal, l’ouverture par clic de Travail, Planning, Assignations, Animaux et Faune donne les mêmes dimensions et octets de pixels pour les 1 311 éléments peints dans les deux versions.
+
+### Parcours des objets de scène
+
+La sonde compte séparément les visites de `_projectObject`, les soumissions et les dessins WebGPU. Les chiffres incluent les passes vers une cible, les ombres et la transformation de couleur. En jeu, la version de référence visite 622 à 662 objets par image sur Yes pour 84 à 88 dessins, et 1 357 à 1 528 aux Forges pour 110 à 123 dessins. Sur Yes, on observe 71 à 84 objets dessinés distincts et 24 à 33 objets dont le matériel, la matrice ou les attributs évoluent pendant le relevé. Les lots de terrain, les bâtiments et les plantes sont déjà résidents. Le groupe de paysage enregistre ses commandes en vue éloignée. En vue rapprochée, Three filtre les objets par caméra, y compris pour les ombres.
+
+Le candidat détache les objets des espèces absentes tout en conservant les ressources prêtes. Il réduit les enfants de la faune de 228 à 96 sur Yes et à 84 aux Forges. Les visites passent à 410–446 et à 1 050–1 127. La première paire sur Yes garde 84,67 dessins par image des deux côtés. Les autres relevés de dessins s’effectuent à des instants différents du jeu. Les 18 prises à vue fixe concordent pixel pour pixel.
+
+Trois paires sur des chargements neufs de 8 s donnent pour Yes un p95 de 4,8–6,7 → 4,8–5,5 ms (écart apparié de −1,9 à +0,7 ms) et 248–356 → 308–335 i/s (−48,8 à +86,2). Aux Forges, le rendu CPU prend 3,29–3,62 → 3,35–4,15 ms par RAF (−0,19 à +0,53 ms). Huit paires de 2 s alternées au sein d’une même partie confirment la variabilité. Sur Yes le temps médian de `renderScene` passe de 2,155 à 1,982 ms (−0,83 à +0,92 ms, 6 baisses sur 8). Aux Forges il passe de 3,617 à 3,724 ms (−0,31 à +0,53 ms, 4 baisses sur 8). Le débit médian y passe de 125,5 à 118,4 i/s. La réduction des visites est avérée. Le candidat est retiré faute de gain reproductible aux Forges. Les 5 ms au p95 sur Yes restent à tenir sur toute la série.
+
+### Recherches de chemin
+
+Sur 60 + 240 macro-ticks, la file de Dial parcourt 9,40 millions de cases vides aux Forges et 8,22 millions sur Yes dans ses grandes files. Les demandes de portée de la promenade visitent 59 483 cellules pondérées aux Forges et 254 147 sur Yes. Les chemins effectivement demandés visitent 97 247 et 64 783 cellules supplémentaires. Dans le profil des Forges, les appels à `advance` sous `routeToJob` dans la planification cumulent environ 148 ms, les trajets de promenade 119 ms et les requêtes de déplacement en cuisine, transport et tâches locales environ 104 ms.
+
+Deux candidats activent l’index des cases occupées de la file ou remplacent la portée des promenades par le graphe cardinal existant, avec un Dijkstra différé jusqu’à la demande de chemin. Les quatre variantes A, B (file), C (portée) et D (les deux) passent dans un processus par colonie, en 12 fenêtres permutées. Les quatre sauvegardes sont identiques pour chaque carte. La colonne donne l’écart médian apparié puis les extrêmes, en ms par macro-tick.
+
+| Candidat par rapport à A | Yes | Les Forges |
+|---|---:|---:|
+| B, file indexée | +0,33 (−4,65 à +3,54) | +1,94 (−9,35 à +20,02) |
+| C, portée cardinale | +0,04 (−2,95 à +5,79) | +3,48 (−9,05 à +38,19) |
+| D, les deux | +0,75 (−2,37 à +6,64) | +4,04 (−7,95 à +14,95) |
+
+Les deux candidats sont retirés. Dans les deux cartes, la même décision de promenade peut avancer la recherche pendant la sélection ou avancer plus tard pendant le calcul du chemin. La baisse des visites pendant la seule sélection ne prédit donc pas le gain total.
+
+Le troisième candidat emprunte des buffers existants pour recalculer la route d’un déplacement, reconstruit le même chemin avant de libérer le champ et évite la copie de grille lorsqu’aucun obstacle ne change. Deux séries alternées donnent les écarts suivants. Les sauvegardes sont identiques après 310 macro-ticks sur Yes et 484 aux Forges.
+
+| Série | Mesure | Yes | Les Forges |
+|---|---|---:|---:|
+| Banc sans sonde | Écart apparié par macro-tick | +0,83 ms (−2,25 à +1,77), 4 gains sur 12 | +0,74 ms (−11,73 à +13,31), 7 gains sur 16 |
+| Banc avec sonde | Écart apparié par macro-tick | +0,13 ms (−3,09 à +1,64), 6 gains sur 12 | +2,61 ms (−8,67 à +18,54), 5 gains sur 16 |
+| Banc avec sonde | Écart apparié par recherche de déplacement | −0,175 ms (−0,277 à +0,750), 10 gains sur 11 fenêtres avec recherches | −0,075 ms (−7,967 à +3,822), 10 gains sur 16 |
+
+Cette recherche intervient 19 fois sur Yes et 358 fois aux Forges dans les fenêtres chronométrées. Le candidat est retiré. Le travail évité lors d’une recherche est mesurable sur certaines fenêtres et le macro-tick complet ne présente aucun gain reproductible.
+
+### Client final et postes encore ouverts
+
+Les mesures A de la série de parcours utilisent les trois corrections retenues. Sur Yes à ×1, elles rendent 248–356 i/s et livrent 5,99–6,01 macro-ticks/s. Le p95 RAF va de 4,8 à 6,7 ms, le p99 de 18,7 à 24,9 ms, avec deux intervalles de plus de 50 ms dans chacune des trois fenêtres. `renderScene` prend 76–78 % du callback CPU pour 1,86 à 2,60 ms par RAF. Les traversées de scène et la préparation des dessins visibles restent les premiers postes courants. Le budget de 5 ms au p95 reste ouvert.
+
+Aux Forges à ×6, le client rend 117–124 i/s et reçoit 26,66–27,55 macro-ticks/s sur 36. Le p95 RAF est de 13,9–14,4 ms et le p99 de 66,8–76,7 ms. Les médianes de calcul Worker varient de 24,75 à 35,71 ms entre fenêtres. Sur les publications complètes, l’adoption prend 53,74–55,72 ms et l’application graphique 51,89–55,22 ms en moyenne par fenêtre. Ces deux coûts et le calcul des chemins pondérés restent les principaux postes du ×6. Le budget de 27,8 ms par macro-tick reste à tenir dans la durée.
+
+### Qualification finale
+
+Le rejeu strict compare `90e5b92d` aux trois corrections avec la vérification d’adoption, des caches de terrain et des journaux activée. Yes livre les mêmes 596 messages dans le même ordre après 142 macro-ticks. Les Forges livrent les mêmes 801 messages après 152 macro-ticks. Les sauvegardes sont identiques octet pour octet. Les 51 tests ciblés passent en quatre groupes avec un seul worker. Le typage et le build Pages local réussissent.
+
+Les mesures et empreintes brutes sont dans `tmp/perf-20261202/perf7/`. Les comparaisons principales sont `summary-gestures-qual.json`, `summary-ui-paint.json`, `render-census.json`, `summary-roster.json`, `path-options-*.json`, `travel-*.json` et `replay-final-*-compare.json`. L’empreinte du RWS original de Yes est identique après qualification. Les builds et les imports de travail sont retirés. C: dispose de 20,49 Gio libres après nettoyage.
+
 ## Schéma 446 · `codex-perf6`
 
 Le relevé repart de `5ed1798d`, avec Import 38 intégré. Yes a été réimportée à zéro tick, sans planète. Les Forges utilisent le même témoin public. Deux fenêtres de référence à version identique A/A, huit secondes après chauffe, dans une instance Chrome WebGPU RDNA-1 à 1 440 × 1 000, audio coupé. Les six vues fixes de chaque carte sont identiques.
