@@ -1,5 +1,102 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf11`
+
+Départ `9e0314db`. Yes est importée à zéro tick, sans planète. Les Forges utilisent le témoin public. Les mesures jouent dans une seule instance Chrome WebGPU en mode normal à 1 440 × 1 000, son et musique coupés. La trace CPU initiale dure 36 s après chauffe par témoin. Les comparaisons de cadence utilisent ensuite des fenêtres sans profileur.
+
+### Ce que publient les Fulls de cadence calme
+
+Les phases sont ancrées dans la population du dernier Full. Elles font avancer les acteurs, les segments de déplacement et les projectiles. Elles transportent les portes, les piles touchées, les contacts de travail ou de repas et les événements audio, selon les reçus de leurs producteurs. Les Fulls rapprochent l’état complet du front. Ils publient les dossiers non physiques des acteurs, dont les besoins, les comptes et les tâches, les mises à jour des plantes et des traces au sol, les structures et zones, le climat et l’état de campagne. Ils installent aussi l’ancrage suivant. Un changement de population, une rupture de dépendance ou un événement discret peut demander un Full indépendamment de la cadence.
+
+Aux Forges à ×6, la trace compte 34 Fulls de cadence calme sur 38 émissions. Le fil principal adopte 37 Fulls à 65,81 ms en moyenne et en applique 36 à 61,56 ms. Le Worker est à 25,94 ms par macro-tick en médiane et la fenêtre reçoit 29,2 macro-ticks/s. Sur Yes à ×1, le rendu prend 3,37 ms sur 4,42 ms par callback RAF. Les chiffres de la trace incluent le coût du profileur. Les reçus, événements et cadence de publication restent actifs pendant les essais.
+
+La lecture indépendante des 38 deltas du rejeu des Forges voit 34 changements des dossiers de faune et de colons, de la saleté, des travaux, des températures et de la météo, ainsi que 34 deltas de ressources et de piles. Le toit, la zone de maison, les zones de stockage et les objets emballés restent identiques dans cette séquence. La colonne des compteurs cible une section où les lignes changent réellement tandis que leur dessin peut rester identique. Ce lot conserve les Fulls de cadence et leurs ancrages.
+
+La trace des Forges attribue 179 ms à la préparation des traces au sol, dont 69 ms à la copie de leurs enregistrements et 26 ms à la lecture des valeurs avant copie. Beaucoup de lignes ne changent que `nextCheckCore`. Ce compteur ne contribue pas au dessin. L’essai transporte l’identité et le compteur seul lorsque la forme, l’ordre des clés et toutes les autres valeurs du record scalaire sont prouvés identiques. Le Main reconstruit la ligne complète dans le monde admis. Le jeton de dessin est conservé si l’ordre, les identités et les cinq valeurs visibles restent identiques. Le calque peut alors réutiliser ses pièces lorsque le journal des cases prouve aussi l’absence de changements de support. Le lecteur public et les cas mixtes conservent leurs vérifications.
+
+Trois paires Chrome de 12 s après chauffe, dans l’ordre A/B, B/A, A/B. A est `9e0314db`, B contient la colonne des compteurs et le jeton de dessin. Les autres candidats sont absents de ces builds. Les écarts donnés sont B moins A.
+
+| Mesure | Yes ×1, A → B | Les Forges ×6, A → B |
+|---|---:|---:|
+| Préparation de la saleté par Full, ms | 0,25 / 0,19 / 0,28 → 0,17 / 0,15 / 0,15 | 5,30 / 5,91 / 6,16 → 1,91 / 1,88 / 1,93 |
+| Préparation de la saleté par Full calme, ms | 0,27 / 0,21 / 0,31 → 0,17 / 0,16 / 0,16 | 6,17 / 6,46 / 6,68 → 2,03 / 2,03 / 2,09 |
+| Rélectures des pièces de saleté | 33 / 35 / 32 → 21 / 18 / 19 | 12 / 11 / 11 → 11 / 11 / 12 |
+| Coût de toute l’adoption par Full, écart apparié | −1,57 à +0,56 ms | −4,11 à +0,64 ms |
+| Coût de toute l’application par Full, écart apparié | −1,57 à +0,17 ms | −1,92 à +11,63 ms |
+| Images/s | 209,8–346,5 → 251,1–306,6 | 105,7–128,1 → 106,1–126,0 |
+| P95 RAF, ms | 4,9–8,0 → 5,6–6,6 | 13,2–15,0 → 12,8–14,0 |
+| Front, macro-ticks/s | 5,99–6,03 → 5,99–6,01 | 25,40–26,69 → 26,39–26,72 |
+
+Les Forges envoient 7 340 à 8 046 compteurs et 33 à 34 lignes complètes par fenêtre candidate, contre 7 417 à 8 256 lignes complètes pour A. Le gain de préparation est de 3,39 à 4,23 ms par Full et de 4,14 à 4,59 ms par Full calme. Les surfaces ou les traces changent encore à chaque application des Forges dans ces fenêtres. Le temps global d’application ne baisse pas de manière constante. Sur Yes le calque réemploie ses pièces 13, 15 et 17 fois selon la fenêtre. La cadence est inchangée. Les 18 prises à trois angles ont des pixels identiques. Données dans `summary-calm-filth.json` et `summary-calm.json`.
+
+### Profil long du Worker des Forges
+
+800 macro-ticks après 70 d’échauffement avec le banc empaqueté et le propriétaire fermé. Le banc instrumenté donne 33,76 ms en moyenne, 25,78 ms en médiane de frontière et 58,93 ms au p95. Les inclusifs ci-dessous soustraient les échantillons de recherche de chemin identifiés dans l’arbre. Les familles peuvent s’imbriquer.
+
+| Famille | Temps CPU inclusif | Échantillons hors recherche de chemin |
+|---|---:|---:|
+| Décisions de la faune | 4 043 ms | 2 942 ms |
+| Familles de planification | 1 472 ms | 1 237 ms |
+| Besoins | 1 013 ms | 1 013 ms |
+| Exécution des travaux | 966 ms | 966 ms |
+| Thermique et flore | 874 ms | 874 ms |
+
+Le comportement de la faune occupe 500 ms en propre, les évaluations médicales animales 85 ms et la préparation de la reproduction 120 ms inclusifs. La récolte des ressources prend 544 ms inclusifs et 251 ms en propre. Données dans `sim-forges.cpuprofile`, `sim-forges-scopes.json` et `sim-forges.json`.
+
+L’entretien de la faune garde le préfixe initial de population pendant les naissances, prépare les seules continuations et décisions de reproduction de la phase courante et ne construit l’annuaire des partenaires qu’en cas de continuation. Les animaux sans état de vol évitent la préparation de la réception d’un vol. La décision animale reprend le bilan médical déjà établi au point où le dossier d’un animal mobile vient d’être réconcilié. Les actes eux-mêmes et leur ordre restent identiques.
+
+La récolte utilise l’annuaire des identités déjà admis lorsqu’il désigne l’unique ligne exacte. La suppression remplace la collection dans le même ordre par copie native et conserve le même reçu de journal. Un appel public ou un répertoire inconnu retrouve le parcours exhaustif.
+
+Six répétitions des trois bras, avec inversion et rotation de l’ordre, par témoin. Les mesures portent sur 150 macro-ticks après 45 d’échauffement. Les deux optimisations sont isolées l’une de l’autre. Toutes les empreintes des sauvegardes sont identiques par témoin.
+
+| Poste isolé | Les Forges, médianes A → B | Les Forges, écarts appariés | Yes, médianes A → B | Yes, écarts appariés |
+|---|---:|---:|---:|---:|
+| Faune par macro-tick | 5,455 → 5,285 ms | −0,793 à +0,124 ms | 5,804 → 5,425 ms | −0,857 à +0,116 ms |
+| Préparation de la reproduction par macro-tick | 0,170 → 0,097 ms | −0,088 à −0,063 ms | 0,182 → 0,109 ms | −0,082 à −0,063 ms |
+| Récolte par appel | 2,337 → 1,458 ms | −1,195 à −0,451 ms | 1,330 → 1,467 ms | −0,219 à +0,679 ms |
+
+Le gain du chemin de récolte est observé sur les six fenêtres des Forges, avec 26 suppressions prises en charge par fenêtre. Yes ne réalise qu’une récolte par fenêtre. La médiane des écarts sur le temps global par macro-tick est de −0,218 ms pour la faune aux Forges (−4,473 à +0,851) et −0,858 ms sur Yes (−2,224 à +0,893). Pour la récolte, ces médianes sont de −0,563 ms aux Forges (−1,288 à +0,744) et −0,825 ms sur Yes (−4,071 à +2,055). Les amplitudes excluent une attribution stable des écarts globaux. Données dans `summary-sim-pairs.json` et `sim-pairs.json`.
+
+### Travail du graphe Three sur Yes
+
+Sur les 6 824 RAF de la trace initiale, `_projectObject` cumule environ 994 ms dans le rendu du monde, dont 256 ms de tests de frustum. La mise à jour des matrices d’objets cumule 630 ms (0,092 ms par RAF), le tri des listes 85 ms et les appels `updateNode` 116 ms. La préparation des liaisons, distincte du tri et des matrices, en prend 5 183 ms. Les conteneurs résidents des ressources, des piles et des acteurs disposent déjà d’un chemin de matrices qui conserve les sous-arbres prêts. Les mesures et comptes du test suivant portent sur les groupes de sols, traces, toits et portes.
+
+Le premier essai retient les matrices locales de six producteurs. Sur Yes, à chaque parcours monde, les compositions passent de 80 à 74 et les écritures monde de 82 à 75. Il reste 122 visites de matrices, 216 visites de la projection principale et 43 tests du frustum principal par parcours. Sur douze paires de 100 RAF, l’écart médian apparié du rendu CPU est de −0,050 ms (−0,600 à +0,450). Aux Forges il est de −0,075 ms (−0,550 à +0,700). Les six vues sont identiques. Données dans `summary-final-matrices.json`.
+
+Le second essai couvre 23 objets à transformée locale fixe. Les conteneurs restent à leur position de fabrication, et seuls leurs descendants changent de pose quand les producteurs l’exigent. Le candidat utilise le mécanisme existant de rétention locale et d’invalidation lors d’un rattachement. Sur Yes il fait passer les compositions locales de 79 à 56 et les écritures monde de 81 à 56 par image. La passe principale garde environ 215 objets visités et 43 tests de frustum. La base offre environ 81 objets au traitement des nœuds, dont 80 avec la même version de matériau que lors du traitement précédent. Cette version ne certifie pas la constance des uniformes eux-mêmes. La sonde compte environ 70 envois de liaisons par parcours en incluant les passes auxiliaires.
+
+Sur seize paires de 100 RAF, la médiane de l’écart CPU est de −0,100 ms sur Yes (−0,700 à +0,750, 11 baisses) et de −0,025 ms aux Forges (−1,300 à +1,300, 8 baisses). Aux Forges, les compositions locales passent de 329 à 306 et les écritures monde de 333 à 306. Les six vues sont identiques. Le travail de matrices effectivement retiré est mesuré. Les temps CPU restent dispersés. Données dans `summary-graph-matrices.json`.
+
+Le premier contrôle des builds confirme 79,67 → 56,37 compositions et 81,67 → 56,37 écritures monde sur Yes. Aux Forges les comptes sont 329 → 306 et 333 → 306. Les six vues ont les mêmes pixels. Les six binaires Worker sont identiques octet pour octet. Ce contrôle donne un p95 de 7,1 → 8,7 ms sur Yes à 210,9 → 211,1 images/s. Le p95 des Forges donne 15,5 → 15,3 ms. Données dans `matrix-*.json` et `matrix-worker.sha256`.
+
+Trois paires supplémentaires sur Yes donnent un p95 de 7,1 / 8,2 / 9,8 → 8,0 / 7,4 / 8,2 ms, avec une dispersion appariée de −1,6 à +0,9 ms. Le rendu CPU par callback varie de −0,521 à +0,365 ms. Les neuf vues comparées sont identiques. La hausse de p95 du premier contrôle ne se répète pas systématiquement. La rétention est conservée pour la réduction vérifiée des compositions et écritures de matrices. Données dans `summary-matrix-yes.json`.
+
+### Qualification finale dans le client
+
+Trois paires de 10 s sans profileur après chauffe, dans l’ordre A/B, B/A, A/B. A est `9e0314db`, B contient les trois optimisations de publication et simulation `bd7a4e3e`, `40ac613d` et `fe6dd41d`. Les diagnostics de matrices sont exécutés après les fenêtres de cadence. Les 18 prises à trois angles gardent les mêmes pixels à vue et tick identiques.
+
+| Mesure | A | B | Écart apparié B − A |
+|---|---:|---:|---:|
+| Yes ×1, images/s | 218,3 / 256,7 / 288,1 | 269,9 / 273,8 / 224,1 | −63,9 à +51,5 |
+| Yes ×1, p95 RAF (ms) | 7,3 / 6,4 / 5,6 | 6,3 / 5,9 / 7,5 | −1,0 à +1,9 |
+| Les Forges ×6, images/s | 100,4 / 110,3 / 97,4 | 121,5 / 118,0 / 121,1 | +7,7 à +23,7 |
+| Les Forges ×6, p95 RAF (ms) | 15,9 / 14,6 / 15,1 | 14,1 / 14,6 / 14,0 | −1,8 à 0,0 |
+| Les Forges ×6, p99 RAF (ms) | 92,2 / 84,4 / 95,8 | 68,6 / 71,0 / 71,6 | −24,2 à −13,4 |
+| Les Forges ×6, adoption par Full (ms) | 63,4 / 60,3 / 63,4 | 58,3 / 53,3 / 55,4 | −8,0 à −5,1 |
+| Les Forges ×6, application par Full (ms) | 60,6 / 58,4 / 55,8 | 57,6 / 53,8 / 58,0 | −4,7 à +2,2 |
+| Les Forges ×6, médiane Worker par macro-tick (ms) | 36,29 / 32,70 / 30,37 | 30,70 / 26,24 / 29,19 | −6,47 à −1,18 |
+| Les Forges ×6, front (macro-ticks/s) | 26,57 / 27,45 / 25,54 | 27,93 / 28,14 / 28,48 | +0,69 à +2,94 |
+
+Le front, l’adoption et le p99 des Forges s’améliorent dans les trois paires. Ces écarts portent sur le lot complet. Les sondes isolées mesurent les coûts réellement retirés dans chaque poste. Les cibles de 36 macro-ticks/s aux Forges et 5 ms de p95 sur Yes restent ouvertes. Données dans `summary-final.json` et `final-*.json`.
+
+### Contrats
+
+Les quatre petits groupes Vitest donnent 119 cas verts dans 16 fichiers, avec un Worker. Ils couvrent la saleté et ses supports, les ressources, la faune, les acteurs, les marqueurs et les phases. Les deux anciennes suites de reproduction v121 figurent dans `tests/retired-tests.txt` et sont écartées par la configuration standard. Le groupe complémentaire de 24 cas de saleté et reproduction passe, ainsi que les 36 cas de la reprise du groupe matrices, faune, acteurs et phases. Le typage et le build Pages passent.
+
+Le rejeu strict adopte les deux variantes sur la même horloge. L’oracle indépendant reconstruit chacun des mondes et développe les compteurs en lignes littérales avant comparaison. Yes retrouve 554 messages et 105 événements audio après 134 macro-ticks, Les Forges 743 messages et 577 événements après 135. Les sauvegardes sont identiques octet pour octet par témoin. Les vérifications d’adoption, des apparences naturelles, des journaux terrain et ressources, de l’index des piles et des porteurs humains sont actives. Données dans `replay-*-strict.json` et `replay-*-a/b.json`.
+
+L’empreinte SHA-256 du RWS privé est inchangée. Les builds temporaires, l’import local et le rapport privé ont été retirés. Les mesures et leurs scripts restent dans `tmp/perf-20261202/perf11/`. C: dispose de 17,90 Gio libres après nettoyage.
+
 ## Schéma 446 · `codex-perf10`
 
 ### Contrôle de perf9 sur Yes à ×1
