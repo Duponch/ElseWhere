@@ -778,3 +778,143 @@ Le premier passage atteint 1596 fichiers et 10399 cas, dont 9977 verts, 371 éch
 | `sandbags-bridge-v207` | same-tick sandbag damage and destruction deltas retain old Worlds and refuse a corrupt late ledger atomically |
 | `sandbags-bridge-v207` | physical sandbag deconstruction publishes its prospective textile ledger and ground restitution without altering earlier frames |
 | `sandbags-bridge-v207` | corrupt sandbag checkpoint/delta structure, blueprint, removal, package and future 188 fields leave decoder revision intact |
+
+## Groupe 58
+
+Le premier passage atteint 1624 fichiers et 10594 cas, dont 10162 verts, 380 échecs et 52 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `sandbags-navigation-v207` | pass-through cost42 and shared non-repetition preserve weighted route and a real saved travel segment |
+| `sandbags-production-v207` | deconstruction halves the actual textile recipe, records only prospective losses and refuses failed preflights |
+| `scenario-save` | V79 is validated before a neutral migration; unknown origins are never inferred |
+| `scene-application-context-v434` | shared confirmed geometry and same-tick changes match literal roof/support/source inputs and public light bytes |
+| `scene-application-context-v434` | public mutable Worlds cannot prepare, while old admitted endpoints and values remain exact across same-tick geometry changes |
+| `scene-resource-index-v228` | indexed tree lookup and expired pending fallback preserve reserved chopping recoil |
+| `schedules` | 24 plages atomiques : frontières de sommeil, passage minuit/aube, lit physique et continuation exacte |
+| `schedules` | fatigue adulte, effondrement probabiliste et migration V11 préservent les états et le rejeu |
+| `schema-379-save` | 378 migration changes only the version after its complete original validation |
+
+## Reprises des groupes 56 à 58
+
+- Les archives strictes 196 rétablissent les références de la Mante et de la caravane originelle. La garde des historiques de tir reconnaît désormais un humain déjà parti avec son groupe. Les sauvegardes et les messages refusent une identité de matériel employée comme acteur.
+- Le registre public des règles énumère 25 armes effectivement utilisables à distance. Le test retrouve la preuve de la portée de l’analyseur dans le calcul qui décide du lien.
+- Les messages de sac de sable continuent de rejeter chaque corruption avant d’adopter la bonne révision. La référence de l’état adopté vient de la vraie projection de la carte. La preuve du bois récupéré au plafond des piles conserve le vrai tick, le grand livre et la relecture. Le tirage du producteur est aussi contrôlé à l’instant exact de la péremption.
+- Les sols `AncientTile` et `AncientConcrete` ont un `MarketValue` nul dans `Data/Core/Defs/TerrainDefs/Terrain_Special.xml`. La fixture de la salle interactive emploie les réglages d’ombre normaux.
+
+## Groupe 59
+
+Le premier passage atteint 1652 fichiers et 10719 cas, dont 10283 verts, 384 échecs et 52 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `schema-386-migration` | 385 migrates by number only, without creating a queue or granting resources |
+| `schema-386-migration` | both import floor layers and an existing queue survive the schema 385 migration |
+| `scout-save-v182` | schema 170 migrates neutrally and rejects a future scout field before migration |
+| `scout-save-v182` | malformed loading owners are refused as validation errors before ordinary pile validation |
+
+## Groupe 60
+
+Le premier passage atteint 1680 fichiers et 10937 cas, dont 10497 verts, 388 échecs et 52 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `ship-casket-mapremoved-v453` | real MapRemoved retains all three original spatial holders, clears the real bed and preserves RAW/public owners |
+| `ship-casket-owners-v453` | one original holder rejects duplicate actors/local markers and old/future transport without a resource rescan |
+| `ship-casket-owners-v453` | lancer keeps a real human carrier edge through RAW/public and release, without changing autonomous or historical speed |
+| `ship-casket-owners-v453` | pikeman keeps a real human carrier edge through RAW/public and release, without changing autonomous or historical speed |
+
+## Groupe 61
+
+Le premier passage atteint 1708 fichiers et 11101 cas, dont 10650 verts, 399 échecs et 52 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `ship-reactor-construction-v451` | reactor pays four exact ingredients and rotates its native centered42-cell footprint without moving old shapes |
+| `ship-reactor-construction-v451` | both ship projects require real advanced bench and analyzer, preserve their own progress and close old/future formats |
+| `shooting` | command → preparation → real emission → medical impact, precise Core cadence and replay of every phase |
+| `shooting` | V55 migration is strict; current phase shape and skill cannot conceal invalid ownership or timing |
+| `short-bow-316` | visitors may sell a short bow from schema 316, with the same random draws |
+| `short-circuit-explosions-v266` | the captured LOS remains closed after a wall is destroyed by the Bomb wave |
+| `short-circuit-explosions-v266` | retired conduit provenance binds the report rather than a turret identity heuristic |
+| `short-circuit-explosions-v266` | mid-wave JSON continuation preserves every cursor, identity, fire draw and physical consequence |
+| `short-circuit-explosions-v266` | Flame uses mechanical Heat armor with zero penetration and retains the weapon RNG |
+| `silver-surface-v382` | strict242 migration preserves currency, deep silver and both maps without generating a surface vein |
+| `silver-surface-v382` | surface silver survives confirmed checkpoint/delta and historical future ore is rejected without replacing the current view |
+
+## Groupe 62
+
+Le premier passage atteint 1736 fichiers et 11346 cas, dont 10878 verts, 416 échecs et 52 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `site-save` | real V82 snapshot migrates without inventing a site, terrain, clock or new stock; future data is rejected before migration |
+| `site-save` | new site provenance, physical landing and both new soils survive continuation and snapshot patches |
+| `site-save` | site contracts reject missing/foreign provenance and natural floor costs agree with search without changing historical soils |
+| `site-soil` | site soils support physical sowing and harvest, distinct growth, strict old saves and exact continuation |
+| `skills-passions-372` | 371 migrates by its number only; nothing is regenerated |
+| `smelting-core-v311` | a power cut during held transport keeps the original weapon and leaves RNG and bill untouched |
+| `smelting-persistence-v311` | malformed weapon stage, condition, quantity, progress and forbidden state share file and Decoder refusal |
+| `smooth-floor-rules-v458` | the granite substrate has closed prospective admission, with no materials or research |
+| `smooth-floor-rules-v458` | the limestone substrate has closed prospective admission, with no materials or research |
+| `smooth-floor-rules-v458` | the marble substrate has closed prospective admission, with no materials or research |
+| `smooth-floor-rules-v458` | the sandstone substrate has closed prospective admission, with no materials or research |
+| `smooth-floor-rules-v458` | the slate substrate has closed prospective admission, with no materials or research |
+| `smooth-floor-save-v458` | valid280 BEFORE world migrates by number alone without mining, smoothing, job, inventory or random adoption |
+| `smooth-floor-save-v458` | real new intent and real completed terrain cannot enter280 before migration, including fresh public delta and sparse terrain owner lanes |
+| `smooth-floor-save-v458` | future282 cannot enter RAW, tile domain or fresh public checkpoint/delta, preserving the current world |
+| `smooth-floor-save-v458` | a real ongoing captive prosthesis service from280 migrates to281 by number alone with request, task, doses and anatomy unchanged |
+| `snow-surface-v376` | strict 238 migration leaves the snow domain absent and rejects future spellings |
+
+## Groupe 63
+
+Le premier passage atteint 1764 fichiers et 11489 cas, dont 11012 verts, 425 échecs et 52 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `social-conflict-migration-v125` | V124 social gathering migrates to V125 without invented disputes or fights |
+| `social-conflict-v125` | a reciprocal fight saves mid-combat and cancellation reconciles both markers on the next social pass |
+| `social-recreation-v124` | sick visit reserves a physical place and gives both people joy only after arrival |
+| `social-recreation-v124` | one table seat arbitrates social relaxation against a meal and disabling the point interrupts it |
+| `social-recreation-v124` | a patient leaving medical rest after the visitor acts remains saveable until the next tick cancels the visit |
+| `social-traits-demo-v134` | V134 catalog scene retains the authored personalities and a real directed exchange through replay |
+| `spatial-contracts` | eight-direction routes agree with an independent relaxation oracle and preserve geometric travel time |
+| `spatial-contracts` | civil crossing preserves beds, opposing cargo, every edge and exact continuation without pushing other actors |
+| `spatial-contracts` | floor stacks enforce identity, reserved destination type, migration and atomic refusal when no drop fits |
+
+## Groupe 64
+
+Le premier passage atteint 1792 fichiers et 11814 cas, dont 11329 verts, 433 échecs et 52 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `special-textiles-383` | admits each genuine material, all 29 garments, native HP rounding, thermal ratings and economic data |
+| `spike-trap-impact-v315` | temporal health preparation happens only in the draft and matches the ordinary producer |
+| `spike-trap-impact-v315` | carrier fall releases the same living animal and retains its captured edge |
+| `spike-trap-navigation-v315` | trap costs are actor-specific, additive to terrain/material, and generic standability remains open |
+| `spike-trap-navigation-v315` | allowed-area crossing penalty and trap avoidance coexist without an extra physical area delay |
+| `spike-trap-navigation-v315` | real human movement pays trap delay once and only on entry, not on departure |
+| `spike-trap-navigation-v315` | animal routes share the existing flood and physical trap delay stays four ticks despite search scaling |
+| `spike-trap-navigation-v315` | packed traps and blueprints produce no avoidance or walking delay; frames keep only their ordinary frame cost |
+
+## Groupe 65
+
+Le premier passage atteint 1820 fichiers et 11975 cas, dont 11483 verts, 440 échecs et 52 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `starting-world` | 229 migration validates before changing the schema and never invents prospective geography |
+| `starting-world` | snapshot admission preserves its confirmed world when a new climate is removed or contradicted |
+| `stone-buildings` | V32 migration preserves in-flight wood work and blocks; stone buildings and loss ledgers cannot hide in old saves |
+| `storage-condition-demo-v188` | published storage scene matches the generator and checksum with six ground objects and no completed task |
+| `storage-tree-ui-v301` | supported catalogue and packed furniture each have exactly one reachable permission |
+| `storage-tree-ui-v301` | empty and all permissions include the furniture domain without inventing an ItemId |
+| `storage-tree-ui-v301` | complete kinds stay category-only, a partial kind whitelists every selected kind |
+
+## Reprises des groupes 61 à 65
+
+- Les compétences 371, le lissage 280 et la neige de l’archive 238 repassent leurs 37 cas. Les sauvegardes 280 sont produites avec le moteur d’origine avant le minage, après excavation et pendant une chirurgie active. Elles conservent leurs interdictions et leur continuation. La scène de publication confirme aussi les deux niveaux des rayonnages et ses trois observations successives d’éclairage.
+- Le report d’ordres de fonte peut conserver du travail déjà payé pendant un retour au matériau depuis le schéma 400. La garde actuelle doit refuser le travail qui dépasse le total réel de la recette. Le tirage du passage avec la cargaison se compare à son état juste avant l’interruption réelle.
+- La préparation sociale ne doit pas laisser le budget de chemin au tick précédent. Les deux fichiers sur la récréation et les conflits passent leurs contrôles de reprise. Le passage du voyageur exige une véritable réservation annulée par le service de couchage. Le fichier spatial reste en rejeu sur ce point et sur le passage historique d’un tas superposé du schéma 5 au 6.
+- L’arbre de stockage omettait 21 objets. L’arbre du produit reprend les catégories Core des aliments, des matières végétales, des drogues et des objets. Le contrôle vérifie la couverture de tout le catalogue et la conservation de la permission de chaque objet. Le comportement actuel de la scène historique est comparé sur les six objets, leurs cases, les réglages des deux zones et les affectations qui produisent le transport.
+- Les anciens cas géographiques rejouent un vrai scénario 82 à 32 × 32 et un vrai départ 229. La construction en bois du schéma 32 rejoue une sauvegarde produite pendant le travail. Ces trois reprises attendent leur résultat final.

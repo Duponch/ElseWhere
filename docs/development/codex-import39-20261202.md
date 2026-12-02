@@ -52,13 +52,13 @@ Les trois corrections portent sur les tests.
 
 ## Témoins Steam
 
-Dix qualifications complètes avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Le tableau donne le dernier passage, sur `30f1b3d5` et les reprises de tests qui le suivent. Les deux relectures et le contrat sont exacts sur les trois sources. La passe précédente avait mesuré 15,675 s sur Yes, 12,419 s sur Test et 8,246 s sur GeneratedSave.
+Onze qualifications complètes avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Le tableau donne le passage après la reprise des références mécaniques en caravane et de l’errance à l’effondrement. Les deux relectures et le contrat sont exacts sur les trois sources. La passe précédente avait mesuré 14,665 s sur Yes, 15,407 s sur Test et 8,395 s sur GeneratedSave.
 
 | Témoin | Lecture et conversion | Relectures | Anniversaire | Publications adoptées | Pertes déclarées |
 | --- | ---: | --- | --- | ---: | ---: |
-| Yes | 14,665 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
-| Test | 15,407 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
-| GeneratedSave, mode développeur | 8,395 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
+| Yes | 14,916 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
+| Test | 15,943 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
+| GeneratedSave, mode développeur | 10,859 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
 
 Les trois empreintes source sont identiques avant et après et à celles des qualifications 447 et 448. Les empreintes de conversion intègrent le numéro du schéma. Les causes terminales absentes des données Core de Yes restent indéterminables.
 
@@ -175,9 +175,20 @@ La comparaison limitée à la fin du schéma 448 (`7d07eb47`) et au schéma 449 
 
 Le débit requis reste non qualifié. Les écarts appariés de ce passage vont de −3,304 à +7,697 ms sur Yes et de −5,232 à +15,809 ms sur Les Forges. Aucun prélèvement avec cargaison n’est actif dans l’import de Yes.
 
+Le contrôle suivant compare le moteur `85c5c512` à `d1af9ebb`. Les deux moteurs empaquetés avec esbuild sans `--keep-names` tournent dans le même processus, sur les mêmes octets d’entrée. Chaque bras chauffe pendant 120 macros, puis joue douze blocs de 50 macros en alternant l’ordre de chaque paire. Les empreintes des états finaux coïncident hors numéro. Les deux imports à froid par bras alternent séparément en ABBA sur la source Steam intacte.
+
+| Monde | Base médiane [étendue], ms par tick | Lot médiane [étendue], ms par tick | Différence appariée médiane [étendue], ms | Paires plus rapides |
+| --- | ---: | ---: | ---: | ---: |
+| Yes | 28,869 [19,988–39,111] | 27,341 [21,244–39,544] | +0,556 [−7,277 à +8,830] | 4/12 |
+| Les Forges | 47,866 [33,161–54,456] | 45,615 [32,572–52,218] | −0,669 [−16,759 à +6,221] | 6/12 |
+
+L’écart apparié médian de temps CPU du fil vaut +0,330 ms sur Yes et −1,080 ms sur Les Forges. L’import Yes passe de 14,084 s [13,917–14,252] à 13,692 s [13,496–13,889]. Les paires et la dispersion laissent le seuil de débit de Yes non validé.
+
 ## Sélection de régression
 
 Le [registre des échecs et de leurs corrections](codex-import39-regression-20261202.md) suit la couverture des fichiers et les reprises ciblées. Le contrôle des capsules accepte les valeurs de loisir du nouvel Atterrissage 447. Les six créations concernées passent leurs deux relectures et la reprise jusqu’à l’ouverture. Le catalogue de recettes autorise la viande humaine dès la création d’une facture de fourrage. Les deux Architectes affichent les coûts avec le matériau choisi. Les caissons ordinaires et spatiaux explosent au dernier tick de leur mèche à partir de leur dernier état admissible. L’éclairage des plantes lit les fonctions de toiture après leur initialisation. L’alphacastor utilise le masque `DendrovoreAnimal`, y compris les croquettes et les produits agricoles récoltés compatibles. Le seuil des anciens schémas reste en vigueur. Le typage complet passe.
+
+Le contrôle des mécanoïdes révèle un écart du produit après le départ réel d’une caravane. Le décodeur connaît les identités occupées mais la garde du tir historique ignorait le propriétaire collectif. La sauvegarde brute et la publication reconnaissent maintenant le vrai colon hors carte dans le refroidissement du tir. Un objet transporté ne peut prendre l’identité d’un ancien humain ou d’un mécanoïde. Les cas positif et forgés sont vérifiés en sauvegarde, en checkpoint et en delta. La page des règles affiche les 25 armes à distance de son catalogue et sa référence de portée pointe sur le calcul réellement utilisé.
 
 ## Présentation
 
