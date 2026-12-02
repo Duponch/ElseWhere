@@ -83,7 +83,7 @@ import { prepareShadowPipelines } from './shadow-preparation';
 import { PausedShadowCache } from './PausedShadowCache';
 import { installCommand } from '../sim/furniture-commands';
 import type { Structure } from '../sim/types';
-import { buildJobMarkers, ConfirmedJobMarkers,frameProgressTileCount } from './JobLayer';
+import { buildJobMarkers, ConfirmedJobMarkers,PhysicalJobSignature } from './JobLayer';
 import type { ClosedMainMapIntentReader } from './closed-main-map-intents';
 import {confirmedZoneSelectionCells,isIntentZoneSelection,type ConfirmedIntentFields} from './confirmed-intent-fields';
 import { travelHeight } from './furniture-motion';
@@ -880,6 +880,7 @@ export class SceneRenderCore {
   protected world: World | null = null;
   protected structureKey = '';
   protected jobKey = '';
+  private readonly jobSignature=new PhysicalJobSignature();
   protected designationKey = '';
   protected storageKey = '';
   protected readonly furniturePresentation = new FurniturePresentation();
@@ -1269,7 +1270,7 @@ export class SceneRenderCore {
     this.turretTops.update(world,this.structureGroup,this.boxes,resetPoses);
     // The displayed count, not a generic 5% work bucket, owns frame tiles.
     // Non-frame work doesn't change this batch at all.
-    const jobKey = world.jobs.filter(j=>j.kind!=='fix-breakdown').map((j) => `${j.id}:${j.kind}:${j.floor}:${j.material}:${j.x}:${j.z}:${j.orientation}:${j.footprint}:${j.status}:${j.construction}:${j.escrow.wood}:${frameProgressTileCount(world,j)}${j.wallDoor296?`:wall-door:${j.wallDoor296.manual}:${j.wallDoor296.plan?.id}:${j.wallDoor296.plan?.kind}:${j.wallDoor296.plan?.material}`:''}`).join('|');
+    const jobKey = this.jobSignature.read(world,this.immutableWorlds.has(world));
     const jobsChanged=jobKey!==this.jobKey||newMap||resetPoses;
     if (jobsChanged) { this.jobKey = jobKey; this.buildJobs(world); }
     // Chunk permissions and unscheduled roof intentions have no Job. Check

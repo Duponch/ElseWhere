@@ -11,6 +11,7 @@ import {setResourceJournalVerification} from '../src/sim/resource-mutation-journ
 import {applyCommand} from '../src/sim/index';
 import type {Job,World} from '../src/sim/types';
 import {fixture} from './resident-presentation-fixtures-v427';
+import {PhysicalJobSignature} from '../src/render/JobLayer';
 
 function add(w:World,x:number):Job {const j:Job={id:w.nextId++,kind:'wall',x,z:3,material:'wood',construction:'blueprint',orientation:0,footprint:'standard',status:'pending',reservedBy:null,progress:0,escrow:{wood:0,food:0}};w.jobs.push(j);return j;}
 function harness(){
@@ -42,6 +43,18 @@ test('ordinary jobs are exact ordered upserts and retain unchanged identities; t
  const gone=w.jobs[0]!.id;w.jobs.shift();const created=add(w,9);w.jobs.reverse();const c=h.send();expect(c.row.delta.jobs).toMatchObject({mode:'rows',removed:[gone],upserted:[created],order:w.jobs.map(j=>j.id)});
  expect(c.world.jobs[0]!.id).toBe(created.id);expect(a.world.jobs).toHaveLength(5);expect(a.world.thermal!.regions[0]!.temperature).toBe(0);
  w.thermal={regions:[{cells:[3,8],temperature:21}]};const reset=h.send();expect(reset.row.delta.thermal).toMatchObject({mode:'regions',reset:true,count:1});expect(reset.world.thermal).toStrictEqual(w.thermal);
+});
+
+test('the graphic signature reuses sealed rows but observes every public edit',()=>{
+ const h=harness(),signature=new PhysicalJobSignature(),a=h.send(true),before=signature.read(a.world,true);
+ expect(signature.read(h.send().world,true)).toBe(before);
+ const changed=h.w.jobs[0]!;changed.construction='frame';changed.progress=2;
+ const b=h.send().world,expected=signature.read(b,false);
+ expect(signature.read(b,true)).toBe(expected);expect(expected).not.toBe(before);
+ h.w.jobs.reverse();const reversed=h.send().world;
+ expect(signature.read(reversed,true)).toBe(signature.read(reversed,false));
+ const raw=structuredClone(reversed),publicBefore=signature.read(raw,true);
+ raw.jobs[0]!.status='active';expect(signature.read(raw,true)).not.toBe(publicBefore);
 });
 
 test('unknown nested Job shape, shared escrow, source mismatch and public capture keep literal graphs',()=>{

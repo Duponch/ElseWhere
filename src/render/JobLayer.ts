@@ -16,6 +16,7 @@ import { WORLD_SCALE } from '../world/scale';
 import { hasDesignationPictogram } from './DesignationIconLayer';
 import { buildingMaterialColor } from './building-material-color';
 import { constructionGhostSpec, type ConstructionGhosts } from './construction-ghosts';
+import {hasOwnedRetainedJobsShape379} from '../bridge/resident-full-retained-379';
 import type { ConstructionPreviewPlacement, ConstructionPreviewSpec } from './construction-preview-parts';
 
 /** Ghosts are produced from the World that owns their context (the physical
@@ -109,6 +110,32 @@ function readJobMarkerParts(jobs:readonly Job[],cutaway:boolean,physical?:World,
  * or a bridge. They are drawn by their ghost and never tint their cells. */
 function constructsSomething(job:Job):boolean {
   return job.kind==='lay-floor'||job.kind==='build-bridge'||job.kind==='install'||Object.hasOwn(STRUCTURE_DEFINITIONS,job.kind);
+}
+
+/** Ordinary retained jobs contain only scalars and a sealed escrow. Their
+ * construction progress cannot depend on a changing world object: furniture,
+ * trees and other context-dependent job records take the literal path. */
+export class PhysicalJobSignature {
+  private readonly rows=new WeakMap<Job,string>();
+  private list:readonly Job[]|undefined;
+  private signature='';
+
+  read(world:World,immutable:boolean):string {
+    const jobs=world.jobs,owned=immutable&&hasOwnedRetainedJobsShape379(jobs,world.nextId);
+    if(owned&&jobs===this.list)return this.signature;
+    let signature='',separator='';
+    for(const job of jobs){
+      if(job.kind==='fix-breakdown')continue;
+      let key=owned?this.rows.get(job):undefined;
+      if(key===undefined){
+        key=`${job.id}:${job.kind}:${job.floor}:${job.material}:${job.x}:${job.z}:${job.orientation}:${job.footprint}:${job.status}:${job.construction}:${job.escrow.wood}:${frameProgressTileCount(world,job)}${job.wallDoor296?`:wall-door:${job.wallDoor296.manual}:${job.wallDoor296.plan?.id}:${job.wallDoor296.plan?.kind}:${job.wallDoor296.plan?.material}`:''}`;
+        if(owned)this.rows.set(job,key);
+      }
+      signature+=separator+key;separator='|';
+    }
+    this.list=owned?jobs:undefined;this.signature=signature;
+    return signature;
+  }
 }
 
 function writeJobMarkers(parts:JobMarkerParts,group:THREE.Group,batches:BoxBatches,ghosts?:ConstructionGhosts,cutaway=false):void {
