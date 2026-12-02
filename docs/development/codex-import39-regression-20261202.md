@@ -323,9 +323,11 @@ Le premier passage atteint 672 fichiers et 4 874 cas, dont 4 660 verts, 170 
 - `fodder-animals-v316` · `alphabeaver has an explicit fodder diet and prospective admission`. Deux causes. Le foin hérite de `Plant` dans `RoughPlantBase`, absent du masque `DendrovoreAnimal`. L’oracle attend donc son refus. Core définit ce masque à `0x1A91` et autorise notamment `Tree` et `Kibble`. La simulation ne gardait que `Tree`. Le schéma 447 reprend le masque complet pendant que le lecteur historique conserve l’ancien comportement.
 - `fodder-food-v316` · `a valid schema-226 diet migrates neutrally and keeps kibble prospective after ordinary ticks and reload`. Le schéma 226 refuse le registre cartographique actuel avant d’atteindre la politique alimentaire recherchée. Le test utilise désormais l’atelier émis par le code `804c04c4`, puis compare l’étape 226 → 227 à un changement de numéro seul.
 
-Les reprises des groupes 22 à 24 valident le feu et ses coûts, les gardes de panne, le réveil de la réserve, le dromadaire, la télévision depuis le lit et les anciens régimes. La seconde reprise de six fichiers joue 117 cas verts, y compris les admissions et refus par aliment de l’alphacastor. Les reprises longues du scénario public d’orage et des archives de caisson restent à enregistrer. Le contrôle de provenance du caisson a pris 285,5 s en reprise isolée et doit être rejoué avec un budget adapté à cette archive.
+Les reprises des groupes 22 à 24 valident le feu et ses coûts, les gardes de panne, le réveil de la réserve, le dromadaire, la télévision depuis le lit et les anciens régimes. La seconde reprise de six fichiers joue 117 cas verts, y compris les admissions et refus par aliment de l’alphacastor.
 
 La reprise isolée de la provenance du caisson conservé après retrait de carte passe en 266,5 s. Elle vérifie les sept refus sur l’archive réelle et conserve l’état d’origine.
+
+Les deux tests d’orage sec passent en 312,9 s. Ils partent de la sauvegarde publique 173 dont l’empreinte est fixée, vérifient le corps intégral de la migration 173 → 174 et rejouent les impacts puis une relecture pendant l’incendie.
 
 ## Groupe 25
 
