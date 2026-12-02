@@ -1,3 +1,4 @@
+import {expandMinedVein437} from './mine-vein-437.ts';
 import {markTerrainCellChanged} from './terrain-mutation-journal.ts';
 import {effectiveMineableYield347} from './game-profile.ts';
 import {collapsedRockAt256,excavatedCollapsedRock256} from './collapsed-rocks-256.ts';
@@ -51,6 +52,8 @@ export function strikeMineable(world:World,pawn:Pawn|undefined,cell:import('./ty
     +Math.min(amount,maxHP-priorDamage)/maxHP*(pawn?miningYield(pawn,body):1))*1e15)/1e15):undefined;
   if(damage<maxHP){world.tiles[i]={...tile,miningDamage:damage,...contribution!==undefined?{miningYield:contribution}:{}};markTerrainCellChanged(world.tiles,i);return false;}
   if(collapsedRockAt256(tile)){const removed=prepareRemovedFogMineable256(world,i);world.tiles[i]=excavatedCollapsedRock256(tile);markTerrainCellChanged(world.tiles,i);invalidateAnimalPens(world);commitRemovedFogBlocker256(world,removed,jobId);return true;}
+  const vein=world.schemaVersion>=437&&jobId!==undefined&&(cell as Job).mineVein===true;
+  if(vein&&!Number.isSafeInteger(world.nextId+world.width*world.height+1))return false;
   let rng=world.rng;rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;rng>>>=0;
   // Preserve one local global draw per extraction, including integral yields.
   // Core's separate drop and rounding draws are explicitly adapted here.
@@ -75,5 +78,6 @@ export function strikeMineable(world:World,pawn:Pawn|undefined,cell:import('./ty
   world.tiles[i]=floor;markTerrainCellChanged(world.tiles,i);world.rng=rng;invalidateAnimalPens(world);
   if(quantity)addMaterial(world,kind,quantity,{type:'ground',x:cell.x,z:cell.z},item);
   commitRemovedFogBlocker256(world,removed,jobId);
+  if(vein)expandMinedVein437(world,cell,tile.ore);
   return true;
 }

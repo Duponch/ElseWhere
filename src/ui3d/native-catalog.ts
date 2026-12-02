@@ -42,6 +42,7 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   {id:'forbid',title:'Interdire',hint:'Cliquer ou tracer un rectangle pour interdire les objets au sol connus. Les plantes et bâtiments ne sont pas concernés.',key:'',category:'orders'},
   {id:'strip',title:'Dépouiller',hint:'Cliquer ou tracer un rectangle sur les corps, les personnes à terre et les prisonniers détenus. Un colon au Transport retire leurs vêtements, armes et inventaire au sol.',key:'',category:'orders'},
   { id:'mine',title:'Miner',hint:'Désigner les massifs à creuser. Les fragments restent au sol après extraction.',key:'L',category:'orders' },
+  {id:'mine-vein',title:'Miner le filon',hint:'Étendre le minage au minerai adjacent au fur et à mesure de sa découverte.',key:'',category:'orders'},
   { id:'haul-chunks',title:'Transporter',hint:'Désigner les fragments à ranger dans une réserve qui les accepte. Les autres objets sont transportés automatiquement selon les réglages de stockage et de travail.',key:'',category:'orders' },
   { id: 'chop', title: 'Abattre', hint: 'Cliquer ou tracer un rectangle sur les arbres à couper. Échap annule le tracé.', key: 'B', category: 'orders' },
   { id: 'harvest', title: 'Récolter', hint: 'Cliquer ou tracer un rectangle sur les plantes récoltables.', key: 'H', category: 'orders' },

@@ -1,3 +1,4 @@
+import {designateMineVeinCells437,veinOre437} from '../../sim/mine-vein-437.ts';
 /** Import graphical player intentions, not guessed work or finished effects.
  * Core Designation.ExposeData writes def, target (a cell or Thing reference)
  * and colorDef. Plan.ExposeData instead saves actual plan groups since 1.6.
@@ -16,7 +17,7 @@ import type {GapOrigin} from './gap-origin.ts';
 const CELL_ACTIONS:Readonly<Record<string,JobKind>>={Mine:'mine',SmoothFloor:'smooth-floor',SmoothWall:'smooth-wall',RemoveFloor:'remove-floor',RemoveFoundation:'remove-bridge'};
 const THING_ACTIONS:Readonly<Record<string,JobKind>>={CutPlant:'cut',HarvestPlant:'harvest',Deconstruct:'deconstruct',Uninstall:'uninstall'};
 const DELEGATED=new Set(['Haul','Hunt','Tame','Slaughter','ReleaseAnimalToWild']);
-const ABSENT:Readonly<Record<string,string>>={MineVein:'Extension automatique du filon non représentée.',PaintBuilding:'Peinture des bâtiments non représentée.',PaintFloor:'Peinture du sol non représentée.',RemovePaintBuilding:'Retrait de peinture du bâtiment non représenté.',RemovePaintFloor:'Retrait de peinture du sol non représenté.',Open:'Ordre d’ouverture générique sans acteur non représenté (les ordres de caisson actuels exigent une personne).',EjectFuel:'Ordre d’éjection du combustible non représenté.',ExtractSkull:'Ordre d’extraction de crâne non représenté.',FillIn:'Ordre de comblement non représenté.'};
+const ABSENT:Readonly<Record<string,string>>={PaintBuilding:'Peinture des bâtiments non représentée.',PaintFloor:'Peinture du sol non représentée.',RemovePaintBuilding:'Retrait de peinture du bâtiment non représenté.',RemovePaintFloor:'Retrait de peinture du sol non représenté.',Open:'Ordre d’ouverture générique sans acteur non représenté (les ordres de caisson actuels exigent une personne).',EjectFuel:'Ordre d’éjection du combustible non représenté.',ExtractSkull:'Ordre d’extraction de crâne non représenté.',FillIn:'Ordre de comblement non représenté.'};
 type Outcome={ok:true;to:string;note?:string}|{ok:false;reason:string;origin:GapOrigin};
 const failure=(reason:string,origin:GapOrigin='model'):Outcome=>({ok:false,reason,origin});
 const success=(to:string,note?:string):Outcome=>({ok:true,to,...note?{note}:{}});
@@ -38,6 +39,15 @@ function missingSource(ctx:ImportContext,id:string|undefined):Outcome {
 
 function importDesignation(ctx:ImportContext,node:XmlNode,def:string):Outcome {
  const w=ctx.w,raw=text(node,'target');
+ if(def==='MineVein'){
+  const cell=sourceCell(ctx,raw);if(!cell)return failure('Case source absente ou hors carte.','source');
+  const i=ctx.index(cell);
+  if(w.schemaVersion<437||!veinOre437(w.tiles[i])||foggedCell256(w,i))return failure('Le filon source ne vise pas un minerai découvert représenté.','source');
+  if(w.jobs.some(j=>j.x===cell.x&&j.z===cell.z&&(j.kind==='mine'||j.kind==='smooth-wall')))return failure('Désignations de roche incompatibles sur la même case.','source');
+  if(!Number.isSafeInteger(w.nextId+1))return failure('Limite des identités atteinte.');
+  designateMineVeinCells437(w,[i]);return success('mine-vein');
+ }
+ const cellKind=Object.hasOwn(CELL_ACTIONS,def)?CELL_ACTIONS[def]:undefined;
  const cellKind=Object.hasOwn(CELL_ACTIONS,def)?CELL_ACTIONS[def]:undefined;
  if(cellKind){
   const cell=sourceCell(ctx,raw);if(!cell)return failure('Case source absente ou hors carte.','source');

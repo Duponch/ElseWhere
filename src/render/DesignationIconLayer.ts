@@ -133,6 +133,7 @@ export function designationIconInstances(world: World, roofAreas = false): Desig
  * This presentation helper does not repeat or replace simulation eligibility.
  * Bounds and duplicates are rejected before converting linear cell indices. */
 function previewTargets(world: World, action: AreaAction, cells: readonly number[], committed?: readonly MarkerTarget[]): MarkerTarget[] {
+  if(action==='mine-vein')return previewTargets(world,'mine',cells,committed);
   // Schema 367: the surface tool marks a wall or a floor per cell.
   if(action==='smooth-surface')return cells.filter(cell=>Number.isSafeInteger(cell)&&cell>=0&&cell<world.width*world.height)
     .map(cell=>({kind:world.tiles[cell]!.terrain==='rock'?'smooth-wall' as const:'smooth-floor' as const,x:cell%world.width,z:Math.floor(cell/world.width)}));

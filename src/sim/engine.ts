@@ -1,3 +1,4 @@
+import {designateMineVeinCells437,contiguousMineVeinJobIds437} from './mine-vein-437.ts';
 import {autoFirefoam417,applyUtilityApparel416,cancelUtilityApparel417,processUtilityApparel416} from './utility-apparel-416.ts';
 import {changeTrainedAnimalsRelease415} from './animal-defense-415.ts';
 import {applyRocketSwarm414,processRocketOperator415,rocketOperators415,stopOperatingRockets415} from './rocket-swarm-414.ts';
@@ -512,11 +513,17 @@ function applyArea(world: World, command: AreaCommand, drops:DropPlan): CommandR
   const selection = queryArea(world, command);
   if (!selection.ok) return selection;
   if (!selection.cells.length) return refusal('missing-target', 'Aucune case compatible dans ce rectangle.');
+  if(command.action==='mine-vein'){
+    const existing=new Set(world.jobs.filter(j=>j.kind==='mine').map(j=>j.z*world.width+j.x)),needed=selection.cells.filter(i=>!existing.has(i)).length;
+    if(!Number.isSafeInteger(world.nextId+needed))return refusal('invalid-command','Limite des identités atteinte.');
+    const affected=designateMineVeinCells437(world,selection.cells);wakePlanners(world);refreshStock(world);
+    event(world,'command',`Filon : ${affected} case(s) désignée(s).`);return {ok:true,affected,skipped:selection.skipped};
+  }
   if(isSchema287OrLater(Number(world.schemaVersion))&&(command.action==='home'||command.action==='remove-home'))return applyAnimalHomeArea287(world,command,selection.cells,drops);
   if(command.action==='cancel'){
     const cells=new Set(selection.cells);
     const jobs=new Set(world.jobs.filter(j=>[...footprintCells(j),...furnitureSourceCells(world,j)].some(c=>cells.has(c.z*world.width+c.x))).flatMap(j=>j.wallDoor296?.plan?[j.id,j.wallDoor296.plan.id]:[j.id]));
-    const result=cancelIntentJobs(world,jobs);if(!result.ok)return result;
+    const result=cancelIntentJobs(world,contiguousMineVeinJobIds437(world,jobs));if(!result.ok)return result;
     const removed=clearPileHaulFlags(world,new Set(world.piles.filter(p=>p.owner.type==='ground'&&cells.has(p.owner.z*world.width+p.owner.x)).map(p=>p.id)));
     wakePlanners(world);refreshStock(world);return {ok:true,affected:jobs.size+removed,skipped:selection.skipped};
   }
@@ -1274,7 +1281,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='cancel'){
     const jobs=new Set(world.jobs.filter(j=>[...footprintCells(j),...furnitureSourceCells(world,j),...harvestQueueResources429(world,j)].some(c=>sameCell(c,command))).flatMap(j=>j.wallDoor296?.plan?[j.id,j.wallDoor296.plan.id]:[j.id]));
     if(!jobs.size)return refusal('missing-target','Aucun ordre a annuler ici.');
-    return cancelIntentJobs(world,jobs);
+    return cancelIntentJobs(world,contiguousMineVeinJobIds437(world,jobs));
   }
   const result = canDesignate(world, command);
   if (!result.ok) return result;

@@ -1,10 +1,11 @@
+import {contiguousMineVeinJobIds437} from '../sim/mine-vein-437';
 import {foggedCell256} from '../sim/exploration-state-256';
 import {materialAllowedForPlayer256,materialPermissionRefusal256} from '../sim/material-permission-256';
 import type {Command,JobKind,World} from '../sim/types';
 import type {Tool} from '../ui/layout';
 
 const jobKinds={
- mine:['mine'],chop:['chop'],harvest:['harvest'],cut:['cut'],uninstall:['uninstall'],
+ mine:['mine'],'mine-vein':['mine'],chop:['chop'],harvest:['harvest'],cut:['cut'],uninstall:['uninstall'],
  'smooth-surface':['smooth-floor','smooth-wall'],deconstruct:['deconstruct'],
 } as const satisfies Partial<Record<Tool,readonly JobKind[]>>;
 export type NativeBulkOrder='allow'|'forbid'|'cancel'|'strip'|'haul-chunks'|keyof typeof jobKinds;
@@ -21,13 +22,16 @@ export function nativeBulkOrderCommands(world:World,tool:NativeBulkOrder):Comman
    &&!foggedCell256(world,owner.z*world.width+owner.x)
    &&materialAllowedForPlayer256(pile)===forbidden&&!materialPermissionRefusal256(world,pile,forbidden);
  }).map(pile=>({type:'material-forbid',pileId:pile.id,forbidden:tool==='forbid'}));
- const commands:Command[]=[];
+ const commands:Command[]=[],scheduled=new Set<number>();
  if(tool!=='strip'&&tool!=='haul-chunks'){
   const kinds:readonly JobKind[]|undefined=tool==='cancel'?undefined:jobKinds[tool];
   for(const job of world.jobs){
+   if(scheduled.has(job.id))continue;
    // Roof/sowing/maintenance are automatic work in an area, not designations.
+   if(tool==='mine-vein'&&!job.mineVein)continue;
+   if(tool==='mine'&&job.mineVein)continue;
    if(kinds?!kinds.includes(job.kind):['repair','fix-breakdown','sow','build-roof','remove-roof'].includes(job.kind))continue;
-   if(!job.wallDoor296||job.wallDoor296.manual)commands.push({type:'cancel-job',jobId:job.id});
+   if(!job.wallDoor296||job.wallDoor296.manual){commands.push({type:'cancel-job',jobId:job.id});if(job.mineVein)for(const id of contiguousMineVeinJobIds437(world,new Set([job.id])))scheduled.add(id);}
    if(job.wallDoor296?.plan)commands.push({type:'cancel-job',jobId:job.wallDoor296.plan.id});
   }
  }

@@ -1,3 +1,4 @@
+import {queryMineVeinArea437} from './mine-vein-437.ts';
 import {isPenoxycyline337} from './penoxycyline-337.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import {queryAreaMaterialPermission256} from './area-material-permission-256.ts';
@@ -27,7 +28,7 @@ import {isIedSchema357} from './ied-traps-357.ts';
 import { SCHEMA_VERSION,type AreaAction,type AreaCommand,type Cell,type CommandResult,type StorageSettings,type World } from './types.ts';
 
 const TREE = 1, BERRIES = 2, FIXED = 4, JOB = 8, STORAGE = 16, BLOCKED = 32, RIPE = 64, GROWING = 128, ZONE_BLOCKED = 256, GROW_BLOCKED = 512, DECONSTRUCTIBLE = 1024, ROCK = 2048, CHUNK = 4096, HAUL = 8192, PLANT_JOB = 16384;
-export const isAreaAction = (value: unknown): value is AreaAction => ['allow','forbid','strip','smooth-floor','build-bridge','remove-bridge','snow-clear','remove-snow-clear','lay-floor','remove-floor','home','remove-home','build-roof', 'remove-roof', 'ignore-roof', 'mine', 'haul-chunks', 'deconstruct', 'chop', 'harvest', 'cut', 'cancel', 'stockpile', 'remove-stockpile', 'growing', 'remove-growing','smooth-wall','smooth-surface', 'plan', 'remove-plan'].includes(value as string);
+export const isAreaAction = (value: unknown): value is AreaAction => ['mine-vein','allow','forbid','strip','smooth-floor','build-bridge','remove-bridge','snow-clear','remove-snow-clear','lay-floor','remove-floor','home','remove-home','build-roof', 'remove-roof', 'ignore-roof', 'mine', 'haul-chunks', 'deconstruct', 'chop', 'harvest', 'cut', 'cancel', 'stockpile', 'remove-stockpile', 'growing', 'remove-growing','smooth-wall','smooth-surface', 'plan', 'remove-plan'].includes(value as string);
 export interface AreaBounds { minX: number; maxX: number; minZ: number; maxZ: number }
 export interface AreaIndex { flags: Uint16Array }
 export type AreaQuery = { ok: false; reason: string; code: CommandResult['code'] }

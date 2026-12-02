@@ -1,5 +1,7 @@
 # Catalogue de contenu : couverture connue
 
+**Schéma 437 — filons.** [Miner le filon](../development/mine-vein-437-20261202.md) ajoute l’ordre aux sept minerais de surface existants : même minerai visible relié par les côtés, extension après extraction et révélation, annulation du groupe encore relié. Le travail de Minage, ses produits, son stockage et sa persistance restent ceux des objets existants. L’import conserve les cases de désignation enregistrées. Aucun minerai ni matériau nouveau n’est ajouté ; les deux suites ciblées passent, sans parcours navigateur ni gain de performance annoncé.
+
 **31 octobre — schéma298 intégré :** [chaîne de victoire spatiale](../development/ship-victory298.md). Information payée en argent à une console réellement rejointe, cache géographique contenant un cœur d’IA à récupérer, recherches et constructions d’ordinateur/capteurs, départ vivant et archives rechargeables. Les recettes consomment les vrais objets et matières ; aucune recherche, IA ou progression offerte aux anciennes parties. Profil de menace adapté et limites explicites dans la note ; aucune campagne réelle gagnée ni clôture des six ensembles.
 
 **V483 locale qualifiée, schéma296, non publiée :** [Porte et autoporte sur mur fini](door-over-wall-v483.md). Plan indépendant, déconstruction réelle avec récupération/perte, case ouverte puis construction payée ; droits, réservations, toit et identités conservés. Pas un remplacement général de bâtiments. Production295 conservée ; aucun identifiant global clos.

@@ -75,3 +75,25 @@ it('resumes active harvest on its imported exact designation, without duplicatin
  ctx.thingIds.set('Human1',p.id);ctx.map.things.push(readThing(parseXml(`<thing Class="Pawn"><def>Human</def><id>Human1</id><jobs><curJob><def>Harvest</def><targetA>Thing_Rice1</targetA></curJob><curDriver><curToilIndex>5</curToilIndex><workDone>30.42</workDone></curDriver></jobs></thing>`)));
  importActiveJobs(ctx);expect(w.jobs).toHaveLength(1);expect(w.jobs[0]).toMatchObject({id,kind:'harvest',status:'active',reservedBy:p.id,progress:3,workRemainder:420});expect(p.jobId).toBe(id);expect(w.nextId).toBe(nextId);check(ctx);
 });
+
+it('imports only saved MineVein cells without expanding into adjacent ores during conversion',()=>{
+ const ctx=context(),w=ctx.w,a={x:18,z:18},b={x:19,z:18},undesignated={x:20,z:18};
+ for(const c of [a,b,undesignated])w.tiles[ctx.index(c)]={terrain:'rock',stone:'granite',ore:'steel'};
+ const rng=w.rng;designs(ctx,target('MineVein',raw(ctx,a)),target('MineVein',raw(ctx,b)));
+ importRwsDesignations(ctx);
+ expect(w.jobs.map(j=>({kind:j.kind,x:j.x,z:j.z,mineVein:j.mineVein,status:j.status,reservedBy:j.reservedBy}))).toEqual([
+  {kind:'mine',...a,mineVein:true,status:'pending',reservedBy:null},
+  {kind:'mine',...b,mineVein:true,status:'pending',reservedBy:null},
+ ]);
+ expect(w.rng).toBe(rng);expect(w.tiles[ctx.index(undesignated)]!.terrain).toBe('rock');
+ expect(ctx.notes.after.get('designations')).toBe(2);check(ctx);
+});
+
+it('rejects MineVein on non-ore or conflicting saved orders without substituting a nearby ore target',()=>{
+ const ctx=context(),w=ctx.w,a={x:18,z:18},b={x:19,z:18};
+ w.tiles[ctx.index(a)]={terrain:'rock',stone:'granite'};w.tiles[ctx.index(b)]={terrain:'rock',stone:'granite',ore:'gold'};
+ designs(ctx,target('MineVein',raw(ctx,a)),target('Mine',raw(ctx,b)),target('MineVein',raw(ctx,b)));
+ importRwsDesignations(ctx);
+ expect(w.jobs).toHaveLength(1);expect(w.jobs[0]).toMatchObject({kind:'mine',...b});expect(w.jobs[0]!.mineVein).toBeUndefined();
+ expect(ctx.notes.before.get('designations')).toBe(3);expect(ctx.notes.after.get('designations')).toBe(1);check(ctx);
+});

@@ -211,6 +211,7 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
   d.shape([[9,17],[30,10],[54,18],[54,47],[34,55],[10,47]],P.sage);d.line([[30,10],[33,54]],1.3);d.line([[10,32],[54,33]],1.3);for(const[x,y]of[[9,17],[54,18],[54,47],[10,47]])d.ellipse(x!,y!,2.2,2.2,P.ochre);break;
  case 'target':d.ellipse(31,33,21,21,P.paper);d.ellipse(31,33,11,11,P.red);d.line([[32,32],[54,11]],2.8);d.line([[46,11],[54,11],[54,19]],2.8);break;
  case 'mine':d.shape([[15,55],[10,51],[37,16],[43,20]],P.wood);d.path('M 7 19 Q 31 0 57 26 Q 44 20 35 20 L 30 25 L 24 21 Q 15 17 7 19 Z',P.silver);break;
+ case 'mine-vein':d.shape([[8,31],[13,13],[29,7],[49,13],[57,33],[46,53],[22,57],[7,44]],P.stone);d.line([[14,16],[28,26],[45,16]],2.6,P.ochre);d.line([[28,26],[24,43],[45,47]],2.6,P.ochre);d.shape([[13,53],[9,49],[35,18],[40,22]],P.wood);d.path('M 11 19 Q 32 6 52 28 Q 40 22 32 23 L 28 27 L 23 24 Q 17 20 11 19 Z',P.silver);break;
  case 'axe':d.shape([[14,56],[9,52],[37,9],[43,13]],P.wood);d.path('M 31 12 L 41 13 Q 48 11 55 8 Q 61 23 52 34 Q 44 29 36 28 Z',P.silver);d.path('M 54 11 Q 59 23 51 31',null,2,P.paper);break;
  case 'harvest':wheat(d,22,37);d.shape([[40,57],[35,54],[44,35],[49,38]],P.wood);d.path('M 44 37 C 23 27 31 5 53 8 C 37 10 37 25 50 30 Z',P.silver);break;
  case 'slaughter':d.shape([[12,55],[7,50],[25,30],[31,35]],P.wood);d.shape([[24,29],[46,7],[58,19],[38,40]],P.silver);d.ellipse(47,16,2,2,P.paper);break;

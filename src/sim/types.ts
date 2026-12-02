@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 436 as const;
+export const SCHEMA_VERSION = 437 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -59,7 +59,7 @@ export interface Memory { suspendedTicks?:number; sourceMemoryOrdinal383?:number
 export type NeedTask =
   | { kind: 'eat'; coreDrug395?:import('./core-drugs-395.ts').DrugIntake395; foodBinge299?:true; drugReason337?:'scheduled'; alcoholReason?:'joy'|'scheduled'|'addiction'|'ordered'|'binge'|'inventory'; ambrosiaReason383?:import('./ambrosia-ingestion-383.ts').AmbrosiaReason383; forced?:true; phase: 'pickup' | 'collect' | 'choose-spot' | 'travel' | 'ingest'; sourcePileId: number | null; paste?:import('./nutrient-paste.ts').PasteRequest; carryPileId: number | null; quantity: number; progress: number; workRemainder?:number; dining: DiningPlace | null }
   | { kind: 'sleep'; roomRest?:import('./room-experience.ts').RoomRest; medical?:'patient'|'bedrest'; phase: 'travel' | 'sleep'; bedId: number | null; target: Cell };
-export interface Job extends Cell { forbidden379?:true; tailorSteel379?:true; wallDoor296?:import('./wall-door-state-296.ts').WallDoorState296; frameDamage?:number;
+export interface Job extends Cell { mineVein?:true; forbidden379?:true; tailorSteel379?:true; wallDoor296?:import('./wall-door-state-296.ts').WallDoorState296; frameDamage?:number;
   /** Storage blueprint/Frame policy, copied to the completed real shelf. */
   storage380?:import('./shelf-storage.ts').ShelfStorageSettings;
   /** Real wood Wall Frame work only; absent history is captured at contact, never load. */
@@ -388,7 +388,7 @@ export interface World {
   logisticsCursor: number;
 }
 export type DesignateCommand = { type: 'designate'; kind: JobKind; targetId?:number; orientation?: Orientation; material?:import('./construction-materials.ts').ConstructionMaterial; floor?:import('./flooring.ts').FloorKind } & Cell;
-export type AreaAction = 'allow' | 'forbid' | 'strip' | 'smooth-floor' | 'build-bridge' | 'remove-bridge' | 'snow-clear' | 'remove-snow-clear' | 'lay-floor' | 'remove-floor' | 'home' | 'remove-home' | 'build-roof' | 'remove-roof' | 'ignore-roof' | 'mine' | 'haul-chunks' | 'deconstruct' | 'chop' | 'harvest' | 'cut' | 'cancel' | 'stockpile' | 'remove-stockpile' | 'growing' | 'remove-growing' | 'smooth-wall' | 'smooth-surface' | 'plan' | 'remove-plan';
+export type AreaAction = 'mine-vein' | 'allow' | 'forbid' | 'strip' | 'smooth-floor' | 'build-bridge' | 'remove-bridge' | 'snow-clear' | 'remove-snow-clear' | 'lay-floor' | 'remove-floor' | 'home' | 'remove-home' | 'build-roof' | 'remove-roof' | 'ignore-roof' | 'mine' | 'haul-chunks' | 'deconstruct' | 'chop' | 'harvest' | 'cut' | 'cancel' | 'stockpile' | 'remove-stockpile' | 'growing' | 'remove-growing' | 'smooth-wall' | 'smooth-surface' | 'plan' | 'remove-plan';
 export interface StorageSettings extends StorageConditions { items?:Partial<Record<ItemId,boolean>>; filters?: StorageFilters; priority?: number; capacity?: number }
 export type AreaCommand = StorageSettings & import('./designation-stroke.ts').DesignationStroke & { type: 'area'; action: AreaAction; targetZoneId?:number; floor?: import('./flooring.ts').FloorKind; /** Schema 369, Planifier only: the colour and the plan the tool holds. */ planColor369?: import('./plans-369.ts').PlanColor369; targetPlanId369?: number };
 export type BuildLineCommand = import('./designation-stroke.ts').DesignationStroke & { type: 'build-line'; kind: import('./construction-line.ts').StrokeBuildKind; material?: import('./construction-materials.ts').ConstructionMaterial };

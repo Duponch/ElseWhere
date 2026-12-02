@@ -1,3 +1,4 @@
+import {contiguousMineVeinJobIds437} from './mine-vein-437.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import { constructionHaulId } from './construction-rules.ts';
 import { footprintCells } from './definitions.ts';
@@ -84,7 +85,7 @@ export function applyDesignationCancel(world:World,command:Command):CommandResul
   const value=(command as unknown as Record<string,unknown>)[key];
   if(Object.keys(command).length!==2||!Number.isSafeInteger(value)||Number(value)<1)return fail('Cible d’annulation invalide.');
   const id=Number(value);
-  if(command.type==='cancel-job')return cancelIntentJobs(world,new Set([id]));
+  if(command.type==='cancel-job')return cancelIntentJobs(world,contiguousMineVeinJobIds437(world,new Set([id])));
   if(command.type==='cancel-resource'){
     const resource=world.resources.find(r=>r.id===id);if(!resource||resource.kind!=='tree'&&!isPlant(resource))return fail('Cette plante n’existe plus.','missing-target');
     const jobs=world.jobs.filter(j=>j.tree?.kind==='extract'&&j.tree.resourceId===id
