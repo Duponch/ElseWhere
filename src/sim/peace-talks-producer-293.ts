@@ -29,7 +29,7 @@ function candidateTiles(root:CampaignState,homeTile:number):number[] {
 }
 /** One prospective birth, shared by the actual calendar and declared incident
  * stimulus. Preparation consumes no source RNG, ID, tag or opportunity. */
-export function preparePeaceTalksBirth293(root:CampaignState):{ok:false;reason:string}|{ok:true;site:PeaceTalksSite293;current():boolean;commit():void} {
+export function preparePeaceTalksBirth293(root:CampaignState,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447):{ok:false;reason:string}|{ok:true;site:PeaceTalksSite293;current():boolean;commit():void} {
  const registry=root.worldSites263,maps=root.worldMaps,factions=root.worldFactions,planet=root.planet,groups=root.worldGroups,tick=root.tick,rng=root.rng,nextId=root.nextId;
  const home=maps?.sites.find(s=>s.kind==='settlement'&&s.tile!==null);
  if((Number(root.schemaVersion)!==293&&(Number(root.schemaVersion)!==294&&(Number(root.schemaVersion)!==295&&(Number(root.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(root.schemaVersion))))))||!registry||!maps||!factions||!home||home.tile===null||!registeredMap(root,home.id)||planet?.revision!==3||registry.entries.length>=4096||!Number.isSafeInteger(registry.nextId+1))return no('Les pourparlers exigent un foyer et les registres géographiques actuels.');
@@ -42,7 +42,7 @@ export function preparePeaceTalksBirth293(root:CampaignState):{ok:false;reason:s
  });
  if(!candidates.length)return no('Aucune faction hostile admissible sans pourparlers conservés.');
  const tiles=candidateTiles(root,home.tile);if(!tiles.length)return no('Aucun lieu accessible libre à distance5..13 du foyer.');
- const random={rng},draw=()=>healthRandom(random),faction=candidates[Math.floor(draw()*candidates.length)]!,tile=tiles[Math.floor(draw()*tiles.length)]!;
+ const random={rng},draw=()=>questRandom?questRandom.draw():healthRandom(random),faction=candidates[Math.floor(draw()*candidates.length)]!,tile=tiles[Math.floor(draw()*tiles.length)]!;
  const expiresAtCore=tick*10+(12+Math.floor(17*draw()))*60000;
  if(!Number.isSafeInteger(expiresAtCore))return no('Le délai des pourparlers dépasse l’horloge sûre.');
  const site:PeaceTalksSite293={kind:'peace-talks',id:registry.nextId,tile,factionId:faction.id,createdAtCore:tick*10,expiresAtCore,mapId:null,questTag:'PeaceTalks_'+faction.name};

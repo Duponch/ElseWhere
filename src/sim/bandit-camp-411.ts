@@ -29,7 +29,7 @@ export function retireBanditPacks411(site:ItemStash263):void {
  delete commission.packedRewards;
 }
 
-export function prepareBanditCamp411(root:CampaignState,points:number,chooseTile:(home:number,draw:()=>number)=>number|undefined):
+export function prepareBanditCamp411(root:CampaignState,points:number,chooseTile:(home:number,draw:()=>number)=>number|undefined,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447):
  {site:ItemStash263;commit():void}|undefined {
  const registry=root.worldSites263,factions=root.worldFactions,home=root.worldMaps?.sites.find(s=>s.kind==='settlement'&&s.tile!==null);
  if(root.schemaVersion<411||!registry||registry.entries.length>=256||!factions||!home||home.tile===null||points<350)return;
@@ -39,14 +39,14 @@ export function prepareBanditCamp411(root:CampaignState,points:number,chooseTile
  const enemies=actual.filter(f=>relation(f.id,player)==='hostile');
  const requests=actual.filter(f=>relation(f.id,player)!=='hostile'&&enemies.some(enemy=>relation(enemy.id,f.id)==='hostile'));
  if(!requests.length)return;
- const stream={rng:root.rng},draw=()=>healthRandom(stream);
+ const stream={rng:root.rng},draw=()=>questRandom?questRandom.draw():healthRandom(stream);
  const asker=requests[Math.floor(draw()*requests.length)]!;
  const foes=enemies.filter(enemy=>relation(enemy.id,asker.id)==='hostile');
  const factionId=foes[Math.floor(draw()*foes.length)]!.id,tile=chooseTile(home.tile,draw);
  if(tile===undefined)return;
  const id=registry.nextId,atCore=root.tick*10;
  const threatPoints=Math.min(10000,points*.6);
- const reward=draftItemStashGoods263(id,root.nextId,threatPoints*1.75,root.tick,stream.rng,root.schemaVersion);
+ const reward=draftItemStashGoods263(id,root.nextId,threatPoints*1.75,root.tick,stream.rng,root.schemaVersion,questRandom);
  if(!reward)return;
  stream.rng=reward.rng;
  const site:ItemStash263={kind:'item-stash',id,tile,factionId,threat:{kind:'outpost',factionId,points:threatPoints},

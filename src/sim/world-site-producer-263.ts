@@ -32,14 +32,14 @@ export function siteTile263(root:CampaignState,homeTile:number,draw:()=>number,p
  * calendar. It supplies real threat points, never a Site/pending/actor list.
  * Unsupported generated threat controllers retain their own selected ticket;
  * they are not silently converted to a peaceful Site. */
-export function prepareItemStashBirth263(root:CampaignState,points:number,request?:AiCoreSiteRequest298):{ok:false;reason:string}|{ok:true;site:ItemStash263;current():boolean;commit():void} {
+export function prepareItemStashBirth263(root:CampaignState,points:number,request?:AiCoreSiteRequest298,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447):{ok:false;reason:string}|{ok:true;site:ItemStash263;current():boolean;commit():void} {
  if(request!==undefined&&!validAiInformationIntent298(request,root))return {ok:false,reason:'Invalid prospective paid information intent'};
  const registry=root.worldSites263,maps=root.worldMaps,factions=root.worldFactions;
  const homeRecord=request?maps?.sites.find(s=>s.id===request.homeMapId&&s.kind==='settlement'&&s.tile!==null):maps?.sites.find(s=>s.kind==='settlement'&&s.tile!==null);
  const mono=!!request&&!maps&&request.homeMapId===0&&'tiles'in root&&Array.isArray(root.tiles)&&root.planet?.revision===3&&Number.isSafeInteger(root.planet.homeTile);
  const home=homeRecord??(mono?{id:0,tile:root.planet!.homeTile}:undefined),tick=root.tick,nextId=root.nextId,rng=root.rng,atCore=request?.atCore??root.tick*10;
  if(!isSchema263OrLater(Number(root.schemaVersion))||!registry||(!maps&&!mono)||!factions||!home||typeof home.tile!=='number'||!Number.isFinite(points)||points<0||points>10000||registry.entries.length>=4096||!Number.isSafeInteger(registry.nextId+1))return {ok:false,reason:'Actual263 home, Site registry and threat budget required'};
- const random={rng},draw=()=>healthRandom(random);
+ const random={rng},draw=()=>questRandom?questRandom.draw():healthRandom(random);
  const paidSelection=request?preparePaidAiSiteTile298(root,atCore,draw):undefined;
  if(paidSelection&&!paidSelection.ok)return paidSelection;
  const tile=paidSelection?.ok?paidSelection.tile:siteTile263(root,home.tile,draw);if(tile===undefined)return {ok:false,reason:'No actual reachable unoccupied Site tile at distance7..27'};
@@ -52,7 +52,7 @@ export function prepareItemStashBirth263(root:CampaignState,points:number,reques
    const chosen=selectCaravanFaction261(capture,'combat',points,draw);if(!chosen.ok)return chosen;factionId=chosen.factionId;threat={kind:kind as 'outpost'|'turrets',factionId,points};
   }
  }
- const goods=request?draftAiCoreSiteGoods298(registry.nextId,nextId,random.rng,Number(root.schemaVersion)):draftItemStashGoods263(registry.nextId,nextId,points,tick,random.rng,root.schemaVersion);if(!goods)return {ok:false,reason:'Actual original reward producer refused'};random.rng=goods.rng;
+ const goods=request?draftAiCoreSiteGoods298(registry.nextId,nextId,random.rng,Number(root.schemaVersion)):draftItemStashGoods263(registry.nextId,nextId,points,tick,random.rng,root.schemaVersion,questRandom);if(!goods)return {ok:false,reason:'Actual original reward producer refused'};random.rng=goods.rng;
  const expiresAtCore=atCore+(12+Math.floor(17*draw()))*60000;if(!Number.isSafeInteger(expiresAtCore))return {ok:false,reason:'Actual Site timeout exceeds the safe clock'};
  const site:ItemStash263={kind:'item-stash',id:registry.nextId,tile,factionId,createdAtCore:atCore,mapId:null,expiresAtCore,heldAtCore:atCore,items:goods.items,threat};
  if(request){const receipt:AiCoreInformationReceipt298={revision:1,atCore,mapId:home.id,pawnId:request.pawnId,factionId:request.factionId,consoleId:request.consoleId,cost:1500,silver:request.silver.map(row=>({...row})),coreId:goods.items[0]!.id};site.aiCoreInformation298=receipt;}

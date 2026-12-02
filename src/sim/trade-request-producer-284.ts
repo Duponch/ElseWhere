@@ -20,7 +20,7 @@ const no=(reason:string)=>({ok:false as const,reason});
 const writable=(v:object,key:string)=>Object.getOwnPropertyDescriptor(v,key)?.writable===true;
 /** Natural calendar and declared stimuli use the same producer. No fake
  * destination, stock, people, ingredients or favorable destination retry. */
-export function prepareTradeRequestBirth284(root:CampaignState):{ok:false;reason:string}|{ok:true;request:TradeRequest284;current():boolean;commit():void} {
+export function prepareTradeRequestBirth284(root:CampaignState,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447):{ok:false;reason:string}|{ok:true;request:TradeRequest284;current():boolean;commit():void} {
  const registry=root.tradeRequests284,maps=root.worldMaps,factions=root.worldFactions,planet=root.planet,tick=root.tick,nextId=root.nextId,rng=root.rng;
  const homeRow=maps?.sites.find(s=>s.kind==='settlement'&&s.tile!==null),home=homeRow&&registeredMap(root,homeRow.id);
  if(!isSchema284OrLater(root.schemaVersion)||!registry||!maps||!factions||planet?.revision!==3||!homeRow||homeRow.tile===null||!home||registry.entries.length>=TRADE_REQUEST_MAX_ENTRIES_284||!Number.isSafeInteger(registry.nextId+1))return no('La demande exige une colonie et les registres mondiaux réels.');
@@ -32,7 +32,7 @@ export function prepareTradeRequestBirth284(root:CampaignState):{ok:false;reason
    &&!registry.entries.some(q=>q.settlementId===s.id&&(q.status==='offered'||q.status==='accepted'));
  });
  if(!candidates.length)return no('Aucun établissement réel disponible à proximité.');
- const random={rng},draw=()=>healthRandom(random),settlement=candidates[Math.floor(draw()*candidates.length)]!,leader=factions.leaders.find(l=>l.factionId===settlement.factionId)!;
+ const random={rng},draw=()=>questRandom?questRandom.draw():healthRandom(random),settlement=candidates[Math.floor(draw()*candidates.length)]!,leader=factions.leaders.find(l=>l.factionId===settlement.factionId)!;
  const route=previewTradeRequestItinerary284(home,[homeRow.tile,settlement.tile]);if(!route.ok)return no(route.reason);
  const durationCore=tradeRequestDuration284(route.durationCore,draw());if(durationCore===undefined)return no('Le trajet impose plus de28jours pour cette demande.');
  const wealth=captureTradeRequestWealth284(home),availability=captureTradeRequestAvailability284(root,home),seed=maps.campaignSeed;
@@ -41,7 +41,7 @@ export function prepareTradeRequestBirth284(root:CampaignState):{ok:false;reason
  if(!eligible.length)return no('Aucun produit demandable dont le potentiel actuel suffise.');
  const chosen=eligible[Math.floor(draw()*eligible.length)]!,access=worldSettlementAccess256(factions,settlement.id);if(!access.ok)return no(access.reason);
  const budget=tradeRequestRewardBudget284(chosen.def.baseMarketValue,chosen.quantity,wealth.value,draw()),id=registry.nextId;
- const rewards=draftTradeRequestRewards284({requestId:id,family:chosen.def.family,budget,goodwill:access.goodwill,allowGoodwill:true,nextId,tick,rng:random.rng,schemaVersion:root.schemaVersion});if(!rewards)return no('Aucune récompense originale représentable.');
+ const rewards=draftTradeRequestRewards284({requestId:id,family:chosen.def.family,budget,goodwill:access.goodwill,allowGoodwill:true,nextId,tick,rng:random.rng,schemaVersion:root.schemaVersion,...questRandom?{questRandom}:{}});if(!rewards)return no('Aucune récompense originale représentable.');
  random.rng=rewards.rng;
  const request:TradeRequest284={id,homeMapId:homeRow.id,settlementId:settlement.id,factionId:settlement.factionId,giverId:leader.pawn.id,tile:settlement.tile,settlementName:settlement.name,
   offeredAtCore:tick*10,offerExpiresAtCore:tick*10+roundTradeSilver((4+4*draw())*60000),durationCore,

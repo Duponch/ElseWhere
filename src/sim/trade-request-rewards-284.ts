@@ -32,9 +32,9 @@ function make(item:ItemId,quantity:number,id:number,requestId:number,optionId:nu
 }
 /** Rejected alternatives never allocate a physical identity. All accepted
  * originals are created here once and retained through acceptance/load. */
-export function draftTradeRequestRewards284(input:{requestId:number;family:TradeRequestFamily284;budget:number;goodwill:number;allowGoodwill:boolean;nextId:number;tick:number;rng:number;schemaVersion?:number}):
+export function draftTradeRequestRewards284(input:{requestId:number;family:TradeRequestFamily284;budget:number;goodwill:number;allowGoodwill:boolean;nextId:number;tick:number;rng:number;schemaVersion?:number;questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447}):
  {options:TradeRewardOption284[];nextId:number;rng:number}|undefined {
- const budget=Math.max(250,input.budget),random={rng:input.rng},draw=()=>healthRandom(random),options:TradeRewardOption284[]=[],used=new Set<string>();let nextId=input.nextId;
+ const budget=Math.max(250,input.budget),random={rng:input.rng},draw=()=>input.questRandom?input.questRandom.draw():healthRandom(random),options:TradeRewardOption284[]=[],used=new Set<string>();let nextId=input.nextId;
  if(!Number.isFinite(budget)||budget>1000000||!Number.isSafeInteger(nextId)||nextId<1)return;
  if(input.allowGoodwill&&input.goodwill<=92){options.push({id:1,goodwill:tradeRequestGoodwill284(budget,input.goodwill,draw()),original:[],items:[]});used.add('goodwill');}
  const banned=tradeRequestContent284(input.family)!.items;
