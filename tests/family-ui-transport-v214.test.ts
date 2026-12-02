@@ -10,6 +10,9 @@ import { socialOpinionRows,socialLastText } from '../src/ui/social-inspection.ts
 import { moodInspectionView } from '../src/ui/mood-inspection.ts';
 import { SnapshotDecoder,SnapshotEncoder,type SnapshotMessage } from '../src/bridge/snapshots.ts';
 import { PresentationChanges } from '../src/bridge/presentation-changes.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import type { World } from '../src/sim/types.ts';
 
 function withArchivedParent():World{
@@ -44,7 +47,7 @@ test('the actual future offer announces one existing human and admission registe
   const restored=deserializeWorld(serializeWorld(w));expect(restored.arrivals!.pending!.relationship).toEqual(link);
   const decoder=new SnapshotDecoder(),encoder=new SnapshotEncoder(),confirmed=adopted(decoder,structuredClone(encoder.encode(w,0,0)));
   const good=structuredClone(encoder.encode(w,0,0,true)),missingAge=structuredClone(good);delete missingAge.world.arrivals!.pending!.age;delete missingAge.world.arrivals!.pending!.background;
-  expect(decoder.adopt(missingAge).status).toBe('resync');expect(confirmed).toEqual(w);expect(adopted(decoder,good)).toEqual(w);
+  expect(decoder.adopt(missingAge).status).toBe('resync');expect(confirmed).toEqual(campaignPresentation(w));expect(adopted(decoder,good)).toEqual(campaignPresentation(w));
   const nextId=w.nextId;expect(applyCommand(w,{type:'answer-arrival',offerId:offer.id,accept:true}).ok).toBe(true);
   const joined=w.pawns.at(-1)!;expect(joined.id).toBe(nextId);expect(joined.name).toBe(offer.name);
   const row=relationshipInspectionRows(w,joined).find(row=>row.id===link.otherId)!;expect(row.kinds).toContain(link.kind);expect(row.name).toBe(name);
@@ -68,9 +71,10 @@ test('same-tick family packets validate the complete human and Thing namespace b
       p=>{p.world.pawns[0]!.romanceMemories=[{otherId:w.piles[0]!.id,kind:'rebuffed-opinion',at:w.tick}];},
     ];
     for(const corrupt of corruptions){const bad=structuredClone(good);corrupt(bad);expect(decoder.adopt(bad).status).toBe('resync');expect(JSON.stringify(confirmed)).toBe(raw);}
-    expect(adopted(decoder,good)).toEqual(w);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
+    expect(adopted(decoder,good)).toEqual(campaignPresentation(w));expect(deserializeWorld(serializeWorld(w))).toEqual(w);
   }
-  const old=prepareFamilyDemo();delete old.relationships;(old as {schemaVersion:number}).schemaVersion=194;
+  const old=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/legacy-save-schema194.json.gz',import.meta.url))).toString('utf8')) as World;
+  expect(old.schemaVersion).toBe(194);expect(old).not.toHaveProperty('relationships');
   const packet=structuredClone(new SnapshotEncoder().encode(old,0,0));expect(new SnapshotDecoder().adopt(packet).status).toBe('applied');
   for(const forge of [(p:SnapshotMessage)=>Object.assign(p.world,{relationships:undefined}),
     (p:SnapshotMessage)=>Object.assign(p.world.pawns[0]!,{romanceMemories:undefined}),
