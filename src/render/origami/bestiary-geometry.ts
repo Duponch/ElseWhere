@@ -15,6 +15,7 @@ import {createReferenceEdgeGeometry} from './reference-edges';
 import {createRigBrushGeometry} from './rig-brush';
 import {deriveAnimalCargoBack,cargoBackMetadata} from './animal-cargo-back';
 import type {BestiaryGroup,BestiaryMesh,BestiaryMaterial,Triple} from './bestiary-types';
+import {BESTIARY_ADAPTATION_MANIFEST} from './bestiary-adaptations';
 import {ANIMAL_APPENDAGE} from '../actor-idle-gestures';
 
 export const BESTIARY_NEW_SPECIES:Readonly<Record<string,string>>=Object.freeze({
@@ -24,7 +25,6 @@ export const BESTIARY_NEW_SPECIES:Readonly<Record<string,string>>=Object.freeze(
  ostrich:'ostrich',emu:'emu',cassowary:'cassowary',turkey:'turkey',duck:'duck',tortoise:'tortoise',iguana:'iguana',cobra:'cobra',
  capybara:'capybara',chinchilla:'chinchilla',raccoon:'raccoon',squirrel:'squirrel','guinea-pig':'guinea_pig',
 });
-const ADAPTED_SPECIES=new Set(['alphabeaver','cat','megascarab','elk','arctic-fox','monkey','rat','arctic-wolf','goat','pig']);
 const LEG_DEFS=new Set(['Leg','InsectLeg','BirdLeg','TurtleLeg']);
 const FOOT_DEFS=new Set(['Paw','Hoof','Foot','Hand','BirdFoot','TurtleFoot','InsectClaw']);
 export interface NativeSourcePart {
@@ -46,7 +46,7 @@ export function convertBestiaryPoint(point:THREE.Vector3,plan:Pick<BestiaryCompi
 }
 
 export function describeBestiaryAnimal(species:string,root:BestiaryGroup):BestiaryCompilationPlan {
- if(!Object.hasOwn(BESTIARY_NEW_SPECIES,species)&&!ADAPTED_SPECIES.has(species))throw Error('Protected or unbound species cannot enter new compilation: '+species);
+ if(!Object.hasOwn(BESTIARY_NEW_SPECIES,species)&&!Object.hasOwn(BESTIARY_ADAPTATION_MANIFEST.species,species))throw Error('Protected or unbound species cannot enter new compilation: '+species);
  if(!isAnimalSpecies256(species))throw Error('No native game anatomy: '+species);
  const body=animalCore256(species).race.body,rows:readonly AnimalBodyFact256[]=CORE_ANIMAL_BODIES_256[body],nativeShape=animalParts(species);
  const nativeRoot=rows.find(row=>row.parent===null);if(!nativeRoot)throw Error('No native body root');
@@ -81,7 +81,7 @@ export function describeBestiaryAnimal(species:string,root:BestiaryGroup):Bestia
   const sided=/^(left|right)-(eye|ear|wing|tusk)$/.exec(role);
   if(sided){const def=sided[2][0].toUpperCase()+sided[2].slice(1);return rows.find(row=>row.defId===def&&row.side===sided[1])
    ??(sided[2]==='tusk'?rows.find(row=>row.defId==='AnimalJaw'):undefined)??(sided[2]==='wing'?nativeRoot:nativeHead);}
-  const defs:Readonly<Record<string,readonly string[]>>={head:[nativeHead.defId],neck:['Neck','TurtleNeck'],jaw:['AnimalJaw','SnakeMouth','TurtleBeak','InsectMouth','Beak'],beak:['Beak','TurtleBeak'],nose:['Nose','InsectNostril'],tail:['Tail'],horn:['Horn'],tusk:['Tusk'],pronotum:['Pronotum'],shell:['Shell','TurtleShell','Shell'],torso:[nativeRoot.defId]};
+  const defs:Readonly<Record<string,readonly string[]>>={head:[nativeHead.defId],neck:['Neck','TurtleNeck'],jaw:['AnimalJaw','SnakeMouth','TurtleBeak','InsectMouth','Beak'],teeth:['Teeth','AnimalJaw'],beak:['Beak','TurtleBeak'],nose:['Nose','InsectNostril'],tail:['Tail'],horn:['Horn'],tusk:['Tusk'],pronotum:['Pronotum'],shell:['Shell','TurtleShell','Shell'],torso:[nativeRoot.defId]};
   const wanted=defs[role]??(belongs(mesh,head)?[nativeHead.defId]:[nativeRoot.defId]);
   return rows.find(row=>wanted.includes(row.defId))??(belongs(mesh,head)?nativeHead:nativeRoot);
  };

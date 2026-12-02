@@ -8,6 +8,7 @@ import {WildlifeLayer} from '../src/render/WildlifeLayer';
 import {GraphicsStyleContext,withGraphicsStyle} from '../src/render/graphics-style';
 import {DEFAULT_GRAPHICS_STYLE_PREFERENCES} from '../src/ui3d/native-preferences';
 import {ANIMAL_SPECIES_IDS} from '../src/sim/animal-species';
+import {animalPresentationSpecies403} from '../src/render/wildlife-presentation-groups';
 import type {SceneTextureLoader} from '../src/render/scene-render-ports';
 import {ANIMAL_DESIGNATION_ATLAS_URL} from '../src/render/AnimalSlaughterMarker';
 
@@ -25,12 +26,17 @@ test.each(['default','origami'] as const)('new-game wildlife construction covers
  try{
   layer=withGraphicsStyle(context,()=>new WildlifeLayer(undefined,loadTexture));
   expect(loadTexture).toHaveBeenCalledTimes(1);
-  expect(layer.sharedSurfaceStatus().species.map(row=>row.species)).toEqual([...ANIMAL_SPECIES_IDS]);
-  expect(layer.mesh.children).toHaveLength(ANIMAL_SPECIES_IDS.length*3);
-  expect(layer.flames.children).toHaveLength(ANIMAL_SPECIES_IDS.length);
+  const ownedSpecies=ANIMAL_SPECIES_IDS.filter(species=>animalPresentationSpecies403(species)===species);
+  expect(layer.sharedSurfaceStatus().species.map(row=>row.species)).toEqual(ownedSpecies);
+  expect(layer.mesh.children).toHaveLength(ownedSpecies.length*3);
+  expect(layer.flames.children).toHaveLength(ownedSpecies.length);
   const rigs=Reflect.get(layer,'rigs') as {species:string;mesh:THREE.Mesh<THREE.InstancedBufferGeometry>;selection:THREE.Mesh;slaughter:THREE.Mesh;flames:THREE.Mesh}[];
-  expect(rigs.map(rig=>rig.species)).toEqual([...ANIMAL_SPECIES_IDS]);
-  for(const {species,mesh,selection,slaughter,flames} of rigs){
+  expect(rigs.map(rig=>rig.species)).toEqual(ownedSpecies);
+  const bySpecies=new Map(rigs.map(rig=>[rig.species,rig]));
+  for(const species of ANIMAL_SPECIES_IDS){
+   const rig=bySpecies.get(animalPresentationSpecies403(species));
+   if(!rig)throw Error(`Catalogue species without a resident model: ${species}`);
+   const {mesh,selection,slaughter,flames}=rig;
    expect(mesh,species).toBeInstanceOf(THREE.Mesh);
    for(const attached of [mesh,selection,slaughter])expect(layer.mesh.children,species).toContain(attached);
    expect(layer.flames.children,species).toContain(flames);

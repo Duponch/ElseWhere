@@ -5,6 +5,7 @@ import type * as Three from 'three/webgpu';
 import type {ThreeAPI,Triple,BestiaryMesh,BestiaryMaterial,BestiaryGroup,PartOptions,RegisterMaterial,CreatePart,BestiaryFactory} from './bestiary-types';
 import {createBestiaryReference} from './bestiary-reference.literal';
 import {addSurfaceEyes,referenceSurfaceHit} from './bestiary-presentation';
+import {connectedAnimalLoft} from './animal-presentation';
 export {ADAPTATION_SOURCE_KEYS,ADAPTATION_PAINT_DESCRIPTORS} from './bestiary-adaptation-paint';
 
 export const BESTIARY_ADAPTATION_MANIFEST=Object.freeze({
@@ -22,6 +23,7 @@ export const BESTIARY_ADAPTATION_MANIFEST=Object.freeze({
   'arctic-wolf':{parent:'timber_wolf',label:'Loup arctique',changes:['snow source palette','broader taller chest and longer legs','blunter long muzzle','closed triangular ears','full tail','surface-anchored eyes'],legs:4,antlers:0,bodyLength:1.518},
   goat:{parent:'ibex',label:'Chèvre',changes:['cream domestic coat','compact swept horns','ears and chin beard','raised short tail','surface-anchored eyes'],legs:4,antlers:0},
   pig:{parent:'boar',label:'Cochon',changes:['pink domestic coat','rounded head and flat snout without tusks','triangular ears','raised curled tail','surface-anchored eyes'],legs:4,antlers:0},
+  alphabeaver:{parent:'capybara',label:'Alphacastor',changes:['long low brown trunk','broad flat paddle tail','paired prominent incisors','small round ears','four source leg pivots','surface-anchored eyes'],legs:4,antlers:0,bodyLength:.84},
  }),
  bounds:'Each build records its actual full transformed Box3, head/leg/tail pivots and measured trunk X span. Nominal bodyLength values above describe the authored recipe, not gameplay size.',
  anatomy:'Visual ownership hints only. Insect six-leg order and monkey front-arm roles require mapping to existing clinical records during integration; no clinical member is added here.',
@@ -232,7 +234,39 @@ export function createBestiaryAdaptations(THREE:ThreeAPI,registerMaterial?:Regis
   chain(tail,[[0,0,0],[-.10,.02,0],[-.16,.09,0],[-.13,.16,0],[-.06,.15,0],[-.06,.09,0]],.045,coat,'tail','tail');
   root.userData.primaryMaterial=coat;return root;
  }
- const builders:Readonly<Record<BestiaryAdaptationId,()=>BestiaryGroup>>=Object.freeze({cat,megascarab,elk,'arctic-fox':arcticFox,monkey,rat,'arctic-wolf':arcticWolf,goat,pig});
+ function alphabeaver():BestiaryGroup{
+  const root=canonical.build('capybara'),coat=root.userData.primaryMaterial,trunk=body(root);
+  const hull=connectedAnimalLoft([
+   {point:[-.42,.23,0],width:.21,depth:.29},
+   {point:[-.25,.25,0],width:.33,depth:.44},
+   {point:[.21,.25,0],width:.32,depth:.42},
+   {point:[.42,.25,0],width:.22,depth:.30},
+  ]);
+  replaceGeometry(trunk,hull);hull.dispose();trunk.position.set(0,0,0);
+
+  const h=head(root);clear(h);h.position.set(.35,.29,0);
+  const skull=mesh(tapered(.30,.23,.31,.83,.80,-.02),coat,{pos:[.065,0,0]},'head','head');
+  h.add(skull,box([.15,.115,.22],coat,[.22,-.045,0],'muzzle','jaw'),box([.042,.05,.106],charcoal,[.30,-.032,0],'nose','nose'));
+  for(const side of [-1,1])h.add(box([.036,.075,.037],cream,[.302,-.101,side*.025],'incisor','teeth'));
+  roundEars(h,coat,0,.117,.127,.053);eyes(root,skull);
+  for(const leg of root.userData.legs){
+   leg.position.set(Math.sign(leg.position.x)*.235,.108,Math.sign(leg.position.z)*.147);
+   leg.scale.y*=.77;
+  }
+
+  const tail=tailOf(root);clear(tail);
+  if(tail.parent!==root)root.add(tail);
+  tail.position.set(-.39,.20,0);
+  tail.add(mesh(connectedAnimalLoft([
+   {point:[-.59,-.068,0],width:.035,depth:.125},
+   {point:[-.50,-.069,0],width:.055,depth:.30},
+   {point:[-.32,-.050,0],width:.063,depth:.34},
+   {point:[-.14,-.024,0],width:.058,depth:.24},
+   {point:[.015,0,0],width:.073,depth:.13},
+  ]),charcoal,{},'paddle-tail','tail'));
+  return root;
+ }
+ const builders:Readonly<Record<BestiaryAdaptationId,()=>BestiaryGroup>>=Object.freeze({cat,megascarab,elk,'arctic-fox':arcticFox,monkey,rat,'arctic-wolf':arcticWolf,goat,pig,alphabeaver});
  const admitted=(id:string):id is BestiaryAdaptationId=>Object.hasOwn(builders,id);
  return Object.freeze({ids:Object.freeze(Object.keys(builders)),materialRecords:canonical.materialRecords,manifest:BESTIARY_ADAPTATION_MANIFEST,
   build(id:string):BestiaryGroup{

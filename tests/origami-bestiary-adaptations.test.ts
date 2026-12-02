@@ -16,7 +16,7 @@ import type {AnimalBodyFact256} from '../src/sim/animal-anatomy-v256';
 import {bestiaryPaintProfile} from '../src/render/origami/reference-profiles';
 
 const ids=Object.keys(BESTIARY_ADAPTATION_MANIFEST.species) as BestiaryAdaptationId[];
-const expectedParents=['cougar','spelopede','caribou','fennec','raccoon','guinea_pig','timber_wolf','ibex','boar'];
+const expectedParents=['cougar','spelopede','caribou','fennec','raccoon','guinea_pig','timber_wolf','ibex','boar','capybara'];
 const protectedIds=['hare','snow-hare','deer','muffalo','gazelle','dromedary','red-fox','labrador-retriever','husky','yorkshire-terrier','elephant','fox','camel','dog','buffalo'];
 function meshes(root:THREE.Object3D):BestiaryMesh[]{const result:BestiaryMesh[]=[];root.traverse(object=>{if(object instanceof THREE.Mesh)result.push(object as BestiaryMesh);});return result;}
 function dispose(root:THREE.Object3D):void{for(const mesh of meshes(root))mesh.geometry.dispose();root.clear();}
@@ -42,7 +42,7 @@ function pointOnSurface(mesh:BestiaryMesh,point:THREE.Vector3):number{
 }
 interface PrivateContract {readonly name:string;run():void}
 const ADAPTATION_CONTRACTS:readonly PrivateContract[]=[
- {name:'all nine builders call only their declared new parent and reject every protected existing identity',run(){
+ {name:'all builders call only their declared new parent and reject every protected existing identity',run(){
   const reference=createBestiaryReference(THREE),called:string[]=[];
   const guarded:BestiaryFactory={ids:reference.ids,materialRecords:reference.materialRecords,build(id){called.push(id);expect(protectedIds).not.toContain(id);return reference.build(id);}};
   const factory=createBestiaryAdaptations(THREE,undefined,undefined,guarded);
@@ -98,14 +98,14 @@ const ADAPTATION_CONTRACTS:readonly PrivateContract[]=[
   const reference=createBestiaryReference(THREE,register),factory=createBestiaryAdaptations(THREE,undefined,undefined,reference),before=reference.materialRecords.map(row=>({key:row.key,color:row.material.color.getHex(),profile:row.material.userData.referencePaintIndex,config:JSON.stringify(row.config)}));
   const admittedMaterials=new Set(reference.materialRecords.map(row=>row.material)),descriptorKeys=new Set<string>(ADAPTATION_SOURCE_KEYS);
   try{
-   const selected=BESTIARY_PAINT_DESCRIPTORS.filter(row=>descriptorKeys.has(row.key));expect(ADAPTATION_PAINT_DESCRIPTORS).toHaveLength(13);ADAPTATION_PAINT_DESCRIPTORS.forEach((descriptor,index)=>expect(descriptor).toBe(selected[index]));
+   const selected=BESTIARY_PAINT_DESCRIPTORS.filter(row=>descriptorKeys.has(row.key));expect(ADAPTATION_PAINT_DESCRIPTORS).toHaveLength(descriptorKeys.size);ADAPTATION_PAINT_DESCRIPTORS.forEach((descriptor,index)=>expect(descriptor).toBe(selected[index]));
    for(const id of ids){const group=factory.build(id);try{for(const part of meshes(group)){expect(admittedMaterials.has(part.material)).toBe(true);const key=part.material.userData.referencePaintKey;if(typeof key!=='string')throw Error('Material profile provenance absent');expect(descriptorKeys.has(`best46:${key}`)).toBe(true);expect(Number.isInteger(part.material.userData.referencePaintIndex)).toBe(true);}
     if(id==='arctic-fox'||id==='arctic-wolf')expect(group.userData.primaryMaterial).toBe(reference.materialRecords.find(row=>row.key==='matSnowWhiteGouache')!.material);
    }finally{dispose(group);}}
    expect(reference.materialRecords.map(row=>({key:row.key,color:row.material.color.getHex(),profile:row.material.userData.referencePaintIndex,config:JSON.stringify(row.config)}))).toEqual(before);
   }finally{materials(reference);}
  }},
- {name:'all nine adaptations accept the separately corrected parent factory without stale source-eye indexing',run(){
+ {name:'all adaptations accept the separately corrected parent factory without stale source-eye indexing',run(){
   const literal=createBestiaryReference(THREE),corrected=createBestiaryPresentation(THREE,undefined,undefined,literal),factory=createBestiaryAdaptations(THREE,undefined,undefined,corrected);
   try{for(const id of ids){const root=factory.build(id);try{expect(root.userData.referenceEyeMeshes).toHaveLength(2);expect(root.userData.referenceAdaptation?.parent).toBe(BESTIARY_ADAPTATION_MANIFEST.species[id].parent);
    if(id==='rat'){const tail=root.userData.tailGroup;expect(tail?.parent).toBe(root);expect(tail?.position.toArray()).toEqual([-.36,.24,0]);}
@@ -113,15 +113,23 @@ const ADAPTATION_CONTRACTS:readonly PrivateContract[]=[
  }},
 ];
 
-describe('nine explicitly adapted bestiary species, actual product factories',()=>{
+describe('explicitly adapted bestiary species, actual product factories',()=>{
  for(const contract of ADAPTATION_CONTRACTS)it(contract.name,contract.run);
- it('compiles real native masks for all nine, preserving two monkey Arms and Legs plus six scarab limbs across body/brush/wear',()=>{
+ it('compiles real native masks, preserving two monkey Arms and Legs plus six scarab limbs across body/brush/wear',()=>{
   const source=createBestiaryReference(THREE),factory=createBestiaryAdaptations(THREE,undefined,undefined,source);
   try{for(const id of ids){const root=factory.build(id);let compiled:ReturnType<typeof compileBestiaryAnimalGeometry>|undefined;
    try{
     const plan=describeBestiaryAnimal(id,root),rows=CORE_ANIMAL_BODIES_256[animalCore256(id).race.body];
     expect(plan.sourceLimbCount).toBe(BESTIARY_ADAPTATION_MANIFEST.species[id].legs);expect(plan.nativeLimbCount).toBe(plan.sourceLimbCount);
     expect(plan.parts.filter(part=>part.eyeMark===0)).toHaveLength(2);
+    if(id==='alphabeaver'){
+     const tail=plan.parts.find(part=>part.mesh.name==='paddle-tail');
+     if(!tail)throw Error('Missing alphabeaver paddle tail');
+     const size=new THREE.Box3().setFromObject(tail.mesh).getSize(new THREE.Vector3());
+     expect(size.z).toBeGreaterThan(size.y*2);expect(rows[tail.nativeRecordIndex]?.defId).toBe('Tail');
+     const incisors=plan.parts.filter(part=>part.mesh.name==='incisor');
+     expect(incisors).toHaveLength(2);expect(incisors.map(part=>rows[part.nativeRecordIndex]?.defId)).toEqual(['AnimalJaw','AnimalJaw']);
+    }
     for(const part of plan.parts){
      expect(Number.isSafeInteger(part.maskBit)).toBe(true);expect(part.maskBit).toBeGreaterThan(0);expect(part.maskBit&(part.maskBit-1)).toBe(0);
      expect(part.nativePart).toBe(part.mesh.userData.referenceNativePart);expect(part.nativeRecordIndex).toBe(part.mesh.userData.referenceNativeRecordIndex);
