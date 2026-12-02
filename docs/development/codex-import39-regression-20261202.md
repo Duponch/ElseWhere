@@ -349,3 +349,78 @@ Le premier passage atteint 700 fichiers et 5 023 cas, dont 4 799 verts, 180 
 Le sélecteur partagé des deux interfaces proposait des cultures futures en ancienne version. Il lit désormais le catalogue compatible avec la version et le même filtre hydroponique que la simulation. Les attentes du schéma courant prennent en compte le psychoïde, le fumefeuille et la fraise. Les contrôles historiques de sylviculture utilisent le premier numéro futur et un témoin 290 émis par `53474721`. Le masque de guerre reste distinct des onze armures et casques historiques. La migration des Forges au schéma 266 a pris 653,7 s. Les Aulnes et les Éclaircies passent avec leurs budgets actuels.
 
 La reprise de la sylviculture et du catalogue d’armures joue 35 cas verts sur trois fichiers. Les Forges reste à rejouer avec le budget de 780 s propre à cette archive.
+
+## Groupe 26
+
+Le premier passage atteint 728 fichiers et 5139 cas, dont 4904 verts, 187 échecs et 48 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `furniture-transfer` | full floors and conflicting uses refuse atomically; migration and corrupt identity/carrier/target data remain strict |
+| `furniture-travel` | point queries keep complete rotated and historical footprints, job targets and conduit coexistence |
+| `furniture-travel` | furniture routes agree with an independent directed-cost oracle, repeat across different furniture, and retain exact timed edges |
+| `furniture-travel` | opposite loaded trips cross furniture, cancel in transit without teleport or loss, and migrate old edges strictly |
+| `geographic-continuation-v262` | the existing retreat intention continues exactly261\|262, while older and future command fields remain refused |
+| `geographic-continuation-v262` | retreat management tags remain old261 data and continue in262 without inventing a tag on absent envelopes |
+| `geographic-continuation-v262` | irregular climate permission is prospective262 only and absence stays literal |
+
+## Groupe 27
+
+Le premier passage atteint 756 fichiers et 5261 cas, dont 5015 verts, 198 échecs et 48 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `geographic-renewal-v262` | absent historical marker stays literal and saves refuse stale/future/accessor clocks on every original map |
+| `geographic-renewal-v262` | declared real successful chance births the chosen original group at actual entry cells, preserving goods and reservations |
+| `geographic-renewal-v262` | season and actual biome determine all commonalities; an empty/hostile season never aliases a species |
+| `geographic-renewal-v262` | actual resident capacity counts owned animals without counting them toward wild ecology or truncating the selected group |
+| `geographic-renewal-v262` | real edge gates refuse a roofed border and a solid border; no centre or dry-terrain substitute is created |
+| `geographic-renewal-v262` | marker and existing wildlife random stream continue exactly after JSON transport; a missing tick refuses instead of replaying |
+| `greenhouse-growth-v189` | powered crops grow under a real roof; physical flicks checkpoint the old interval and resume without catch-up |
+| `greenhouse-growth-v189` | ordinary glow remains insufficient for growth and darkness, while full glow resets exposure at the individual vital check |
+| `greenhouse-growth-v189` | real wall construction cuts horticultural coverage without rewinding either crop; an actual new sowing starts at its birth |
+| `greenhouse-growth-v189` | temperature changes and civil adoption settle artificial growth before changing the interval source |
+| `greenhouse-growth-v189` | stable reconciliation avoids plant visits and historical maps avoid resolving the light reader; primitive roof edits remain observable |
+
+## Groupe 28
+
+Le premier passage atteint 784 fichiers et 5433 cas, dont 5174 verts, 210 échecs et 49 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `group-admission-v412` | strict old256 validates two maps and both historical groups before the scalar257 migration; no admission history is grafted |
+| `group-mobile-food-v256` | a new collective group loads and departs with actual simple meals despite rejecting both scout provisions |
+| `group-physiology-trade` | a final ration comes from the actual other carrier and its exact mass delta, with atomic policy refusal |
+| `group-provisions-v391` | collective-only admission, actual pickup receipts and quantities retain ages and their separate counters |
+| `group-provisions-v391` | mixed off-map meals, exact save and real return/unloading close independent item conservation |
+| `group-provisions-v391` | expiry after a cold-owner boundary occurs before eating, removes real mass and resumes exactly without rejuvenation |
+| `group-provisions-v391` | formation refuses unavailable food atomically; already loaded expiry cancels without recreating other possessions |
+| `group-provisions-v391` | one poison draw per multi-unit meal and policy filtering reuse the existing off-map physiology kernel |
+| `group-provisions-v391` | clinical death captures remaining provisions only after expiry and terminal inventories remain frozen |
+| `group-regular-freight-v413` | real preview admits medicines/components, applies the actual permission authority, and keeps source state unchanged |
+| `group-regular-freight-v413` | physical split pickups keep their receipt objects and final whole pickup keeps the original source ID |
+| `group-regular-freight-v413` | strict257 migration gives no freight, receipt, owner or draw and rejects future revision2 before migration |
+
+## Groupe 29
+
+Le premier passage atteint 812 fichiers et 5585 cas, dont 5309 verts, 227 échecs et 49 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `group-world-v216` | two originals physically load, leave, trade at the finite post, resume identically and unload after their actual return |
+| `group-world-v216` | cancelling after a real pickup retains its original inventory and a later unload deposits it physically |
+| `group-world-v216` | cancellation during a captured movement edge preserves that edge and its exact saved continuation |
+| `group-world-v216` | 195 validates before the neutral migration chain and refuses future JSON owners without adoption |
+| `group-world-v216` | a diet used only by living travellers still refuses deletion |
+| `habitat-comfort` | catalogue V90 keeps sourced recipes, material gates and non-inert quality factors |
+| `healroot-v178` | animals graze wild healroot from 65% growth while other plants retain their 10% threshold |
+| `health-world` | real roof support removal injures the worker and bystander, voluntary removal is harmless, replay keeps hits and job cleanup |
+| `health-world` | incapacity during a captured edge releases tasks immediately, conserves undroppable cargo and allows another actor to clear the floor |
+| `health-world` | capacities scale future edges, real work and ingestion; captured edges and saved fractions survive injury changes |
+| `health-world` | strict V44 migration adds no injury; malformed records, clock, states and activity are rejected before replacement |
+| `heatwave` | heatwave envelope, independent calendar, strict migration and exact continuation across onset/end |
+| `heatwave` | uncooled exposure incapacitates without inventing wounds; real cooler reverses exposure and preserves fuel |
+| `heatwave` | civilian physically seeks a reachable cool room, resumes after recovery and revalidates a warmed destination |
+| `heatwave` | a heatstroke patient is physically rescued into a cooled medical bed and recovers without medicine |
+| `heatwave` | expedition builds and supplies a refuge, lives through a naturally scheduled heatwave, then resumes |
+| `hospital-bed-clinical-v205` | hospital surgery multiplies quality and environment once, requires physical admission and retains the operation across reload |
