@@ -11,23 +11,19 @@ import {tradingAtContact} from '../src/sim/trade-contact.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {rockInspection} from '../src/ui/geology-inspection.ts';
 import {modelIconUrl} from '../src/ui/pictograms.ts';
-import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
+import type {World} from '../src/sim/types.ts';
 import {miningCamp} from './scenarios/mining.ts';
 import {visitorTradeFixture} from './scenarios/visitors.ts';
-import {preparedCassandraExpedition} from './scenarios/secondary-incidents-v379.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
+import {selectedMap} from '../src/sim/secondary-site-context.ts';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 
 const silver=(w:World)=>w.piles.filter(p=>p.item==='silver');
 function until(w:World,done:()=>boolean,limit=2200):void {
   for(let i=0;i<limit&&!done();i++)stepWorld(w);
   expect(done(),`tick ${w.tick}: ${JSON.stringify(w.pawns.map(p=>({id:p.id,state:p.state})))}`).toBe(true);
 }
-function historical242(w:World):World {
-  const old=structuredClone(w);
-  // The fixture is newly generated today. Substitute only prospective surface
-  // ore before using it as a historical witness; monetary/deep silver stays.
-  for(const map of [old,old.secondarySite?.map])if(map)for(const tile of map.tiles)if(tile.ore==='silver')tile.ore='gold';
-  (old as {schemaVersion:number}).schemaVersion=242;return old;
-}
+const historical242=():World=>JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-secondary-incidents-242.json.gz',import.meta.url)));
 
 test('silver occupies its existing rare mineral occasions with no simulation RNG or ID allocation',()=>{
   expect(SITE_MINERALS.find(m=>m.id==='silver')).toEqual({id:'silver',weight:.1,min:4,max:12});
@@ -77,10 +73,11 @@ test('a prepared finite camp mines neutral40 silver, resumes damage exactly, the
 });
 
 test('strict242 migration preserves currency, deep silver and both maps without generating a surface vein',()=>{
-  const {w}=preparedCassandraExpedition();addGroundMaterial(w,'silver',40,{x:4,z:4},'silver');
-  adoptDeepResources(w);expect(addDeepDeposit(w,'silver',[{x:5,z:5}])).toBe(1);
-  const old=historical242(w),migrated=deserializeWorld(JSON.stringify(old));
-  expect(migrated).toEqual({...old,schemaVersion:SCHEMA_VERSION});
+  const old=historical242();addGroundMaterial(old,'silver',40,{x:4,z:4},'silver');
+  adoptDeepResources(old);expect(addDeepDeposit(old,'silver',[{x:5,z:5}])).toBe(1);
+  const migrated=deserializeWorld(JSON.stringify(old));
+  expect(migrated).toEqual(numberOnlyWorld(JSON.parse(JSON.stringify(old))));
+  expect(silver(migrated)).toEqual(silver(old));expect(migrated.deepResources).toEqual(old.deepResources);
   for(const where of ['home','secondary'] as const){
     const bad=structuredClone(old),map=where==='home'?bad:bad.secondarySite!.map;
     map.tiles[0]={terrain:'rock',stone:'granite',ore:'silver'};
@@ -98,9 +95,15 @@ test('surface silver survives confirmed checkpoint/delta and historical future o
   const adopted=decoder.adopt(delta);expect(adopted.status).toBe('applied');if(adopted.status!=='applied')throw Error('Expected delta');expect(adopted.world.tiles[cell]).toEqual(w.tiles[cell]);
   const checkpoint=structuredClone(new SnapshotEncoder().encode(w,0,1));(checkpoint.world as {schemaVersion:number}).schemaVersion=242;
   expect(new SnapshotDecoder().adopt(checkpoint).status).toBe('resync');
-  const old=historical242(miningCamp()),historicalEncoder=new SnapshotEncoder(),historicalDecoder=new SnapshotDecoder();
-  const base=structuredClone(historicalEncoder.encode(old,0,1)),shown=historicalDecoder.adopt(base);expect(shown.status).toBe('applied');if(shown.status!=='applied')throw Error('Historical checkpoint');const prior=structuredClone(shown.world.tiles[cell]);
-  old.tiles[cell]={terrain:'rock',stone:'granite',ore:'silver'};
-  expect(historicalDecoder.adopt(structuredClone(historicalEncoder.encode(old,0,1))).status).toBe('resync');
-  expect(shown.world.tiles[cell]).toEqual(prior);
+  const old=historical242(),historicalEncoder=new SnapshotEncoder(),historicalDecoder=new SnapshotDecoder();
+  const base=structuredClone(historicalEncoder.encode(campaignPresentation(old),0,1)),shown=historicalDecoder.adopt(base);
+  expect(shown.status,shown.status==='resync'?shown.reason:undefined).toBe('applied');if(shown.status!=='applied')throw Error('Historical checkpoint');
+  const original=structuredClone(shown.world.tiles[cell]),bad=structuredClone(base);
+  if(bad.kind!=='checkpoint')throw Error('Expected historical checkpoint');
+  bad.world.tiles[cell]={terrain:'rock',stone:'granite',ore:'silver'};
+  expect(new SnapshotDecoder().adopt(bad).status).toBe('resync');
+  selectedMap(old).tiles[cell]={terrain:'rock',stone:'granite',ore:'silver'};
+  const futureDelta=structuredClone(historicalEncoder.encode(campaignPresentation(old),0,1));expect(futureDelta.kind).toBe('delta');
+  expect(historicalDecoder.adopt(futureDelta).status).toBe('resync');
+  expect(shown.world.tiles[cell]).toEqual(original);
 });
