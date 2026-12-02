@@ -1,5 +1,6 @@
 import type { Command, GrowingZone,World } from '../sim/types';
-import { CROP_KINDS, type CropKind } from '../sim/crops';
+import { CROP_KINDS, isCropKindInVersion, type CropKind } from '../sim/crops';
+import {hydroponicCropAllowed} from '../sim/hydroponics.ts';
 import {FLORA_DEFINITIONS} from '../sim/biome-flora';
 import {forestNativeSpecies291,forestSowingChoices291,growingPlantLabel291,isForestrySpecies291,treeSowingUnlocked291,type GrowingPlant291} from '../sim/forestry-content-291';
 import {isSchema291OrLater} from '../sim/schema-compatibility-257.ts';
@@ -27,9 +28,9 @@ export const growingCultureHelp=(kind:GrowingPlant291,_world?:World):string=>{
 };
 /** Schema 358: devilstrand is listed once its research is complete (Core
  * Command_SetPlantToGrow.IsPlantAvailable), on the ground only. */
-const cropChoices=(world?:World):readonly CropKind[]=>CROP_KINDS.filter(kind=>(kind!=='rose'||!world||world.schemaVersion>=441)&&(kind!=='strawberry'||!world||world.schemaVersion>=435)&&(kind!=='tinctoria'||!world||world.schemaVersion>=382)&&(kind!=='devilstrand'||!!world&&devilstrandUnlocked358(world)));
+const cropChoices=(world?:World):readonly CropKind[]=>CROP_KINDS.filter(kind=>(!world||isCropKindInVersion(kind,world.schemaVersion))&&(kind!=='devilstrand'||!!world&&devilstrandUnlocked358(world)));
 export const growingCultureChoices=(zone:Pick<GrowingZone,'basinId'>,world?:World):readonly GrowingPlant291[]=>
-  zone.basinId===undefined?[...cropChoices(world),...(world?forestSowingChoices291(world):[])]:CROP_KINDS.filter(kind=>kind!=='rose'&&kind!=='corn'&&kind!=='haygrass'&&kind!=='devilstrand'&&(kind!=='strawberry'||!world||world.schemaVersion>=435)&&(kind!=='tinctoria'||!world||world.schemaVersion>=382));
+  zone.basinId===undefined?[...cropChoices(world),...(world?forestSowingChoices291(world):[])]:cropChoices(world).filter(hydroponicCropAllowed);
 
 export function growingControls(zone: GrowingZone, send: (command: Command) => void,world?:World): HTMLElement {
   const panel = document.createElement('div'); panel.className = 'storage-settings';

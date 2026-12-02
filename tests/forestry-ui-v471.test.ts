@@ -59,9 +59,10 @@ test('unresearched, historical, unknown-biome and context-free controls retain t
 test('hydroponic choices never offer trees, including after research in a forest biome',()=>{
   const {world,zone}=fixture();zone.basinId=99;
   const inherited=['rice','potato','cotton','healroot','hops'];
+  const current=[...inherited,'tinctoria','psychoid','smokeleaf','strawberry'];
   expect(growingCultureChoices(zone,world)).toEqual(inherited);
-  world.schemaVersion=SCHEMA_VERSION;expect(growingCultureChoices(zone,world)).toEqual([...inherited,'tinctoria']);
-  expect(growingCultureChoices(zone)).toEqual([...inherited,'tinctoria']);
+  world.schemaVersion=SCHEMA_VERSION;expect(growingCultureChoices(zone,world)).toEqual(current);
+  expect(growingCultureChoices(zone)).toEqual(current);
   const {root}=render(world,zone);expect(root.textContent).toContain('70 W');expect(root.textContent).not.toContain('Essences indigènes disponibles');
 });
 
