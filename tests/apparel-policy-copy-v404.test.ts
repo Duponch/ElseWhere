@@ -2,12 +2,12 @@ import {expect,test} from 'vitest';
 import {applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld} from '../src/sim/index.ts';
 import {applyApparelPolicyName,normalizeApparelPolicyName,type ApparelPolicyNameCommand} from '../src/sim/apparel-policy-edit.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
-import {secondaryContext,flushSecondaryContext} from '../src/sim/secondary-site-context.ts';
+import {registeredMapId} from '../src/sim/world-map-context.ts';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import {reservedSource} from '../src/sim/materials.ts';
 import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 import {apparelPolicyWorkshopV392} from './scenarios/apparel-policy-v392.ts';
-import {preparedV377LocalCheckpoint} from './scenarios/secondary-site-v377.ts';
+import {preparedCassandraExpedition} from './scenarios/secondary-incidents-v379.ts';
 const until=(w:World,done:()=>boolean,max=1500)=>{for(let n=0;n<max&&!done();n++)stepWorld(w);expect(done(),String(w.tick)).toBe(true);};
 const command=(policyId=1,label='Hiver'):ApparelPolicyNameCommand=>({type:'apparel-policy-copy',policyId,label});
 const expectedCopy=(w:World,label:string)=>{const next=structuredClone(w),source=next.apparelPolicies![0]!;next.apparelPolicies!.push({...source,id:next.nextApparelPolicyId!,label,allowedItems:[...source.allowedItems],allowedMaterials:[...source.allowedMaterials]});next.nextApparelPolicyId=next.nextApparelPolicyId!+1;return next;};
@@ -45,9 +45,11 @@ test('full registry and exhausted/reused allocator refuse without changes; renam
 });
 
 test('second-site commands share one campaign registry and same-tick full/delta confirms copy and rename with literal owners on both maps',()=>{
- const w=preparedV377LocalCheckpoint().initial,local=secondaryContext(w)!;flushSecondaryContext(w);expect(applyCommand(w,{type:'secondary-view',site:'secondary'}).ok).toBe(true);
+ const {w,local}=preparedCassandraExpedition(),mapId=registeredMapId(local)!;
+ const recorded=w.worldMaps!.sites.find(site=>site.id===mapId)!;
+ expect(applyCommand(w,{type:'map-view',mapId}).ok).toBe(true);
  const before=structuredClone(w),id=w.nextApparelPolicyId!,source=w.apparelPolicies![0]!,encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();expect(decoder.adopt(structuredClone(encoder.encode(campaignPresentation(w),0,0))).status).toBe('applied');
- expect(applyCommand(w,command(source.id,'Voyage'))).toEqual({ok:true});expect(local.apparelPolicies).toBe(w.apparelPolicies);expect(Object.hasOwn(w.secondarySite!.map,'apparelPolicies')).toBe(false);
+ expect(applyCommand(w,command(source.id,'Voyage'))).toEqual({ok:true});expect(local.apparelPolicies).toBe(w.apparelPolicies);expect(Object.hasOwn(recorded.map!,'apparelPolicies')).toBe(false);
  const copy=structuredClone(encoder.encode(campaignPresentation(w),0,0)),adopted=decoder.adopt(copy);expect(copy.kind).toBe('delta');expect(adopted.status).toBe('applied');if(adopted.status!=='applied')throw Error('Expected confirmed copy');expect(adopted.world.apparelPolicies!.find(p=>p.id===id)?.label).toBe('Voyage');
  expect(applyCommand(local,{type:'apparel-policy-rename',policyId:id,label:'Voyage laine'})).toEqual({ok:true});expect(w.nextApparelPolicyId).toBe(id+1);const renamed=decoder.adopt(structuredClone(encoder.encode(campaignPresentation(w),0,0)));expect(renamed.status).toBe('applied');if(renamed.status!=='applied')throw Error('Expected confirmed rename');expect(renamed.world.apparelPolicies!.find(p=>p.id===id)?.label).toBe('Voyage laine');
  const expected=structuredClone(before);expected.apparelPolicies=w.apparelPolicies;expected.nextApparelPolicyId=id+1;expect(w).toEqual(expected);expect(deserializeWorld(serializeWorld(w))).toEqual(w);expect(validateWorld(w)).toEqual([]);

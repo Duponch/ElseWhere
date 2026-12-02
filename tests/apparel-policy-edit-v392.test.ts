@@ -4,7 +4,7 @@ import {applyApparelPolicyUpdate,type ApparelPolicyUpdateCommand} from '../src/s
 import {apparelPolicyAllows} from '../src/sim/apparel-policy.ts';
 import {addMaterial,reservedSource} from '../src/sim/materials.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
-import {secondaryContext,flushSecondaryContext} from '../src/sim/secondary-site-context.ts';
+import {flushRegisteredMap,registeredMapId} from '../src/sim/world-map-context.ts';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import {SCHEMA_VERSION,type MaterialPile,type World} from '../src/sim/types.ts';
 import {equipmentCamp} from './scenarios/equipment.ts';
@@ -29,17 +29,20 @@ test('applying copied filters changes only the existing shared policy, with no a
 
 test('invalid ids, shape, sparse/duplicate/unknown filters and reversed quality or HP refuse without changing any world field',()=>{
  const w=ready(1),base=command(w),sparse=new Array(1);const missing={...base} as Partial<ApparelPolicyUpdateCommand>;delete missing.maxQuality;
- const invalid:unknown[]=[{...base,policyId:0},{...base,policyId:1.5},{...base,policyId:9999},{...base,label:'Rename'},{...base,allowedItems:['cloth-tuque','cloth-tuque']},{...base,allowedItems:['missing-apparel']},{...base,allowedItems:sparse},{...base,allowedMaterials:['wood']},{...base,allowedMaterials:['cloth','cloth']},{...base,minQuality:'missing'},{...base,minQuality:'legendary',maxQuality:'awful'},{...base,minHitPointsPercent:-.1},{...base,maxHitPointsPercent:1.1},{...base,minHitPointsPercent:.9,maxHitPointsPercent:.5},{...base,minHitPointsPercent:NaN},{...base,maxHitPointsPercent:Infinity},missing];
+ const invalid:unknown[]=[{...base,policyId:0},{...base,policyId:1.5},{...base,policyId:9999},{...base,label:'Rename'},{...base,allowedItems:['cloth-tuque','cloth-tuque']},{...base,allowedItems:['missing-apparel']},{...base,allowedItems:sparse},{...base,allowedMaterials:['missing-material']},{...base,allowedMaterials:['cloth','cloth']},{...base,minQuality:'missing'},{...base,minQuality:'legendary',maxQuality:'awful'},{...base,minHitPointsPercent:-.1},{...base,maxHitPointsPercent:1.1},{...base,minHitPointsPercent:.9,maxHitPointsPercent:.5},{...base,minHitPointsPercent:NaN},{...base,maxHitPointsPercent:Infinity},missing];
  const throwing={...base};Object.defineProperty(throwing,'allowedItems',{enumerable:true,get(){throw Error('Malformed command');}});invalid.push(throwing);
  for(const c of invalid){const before=JSON.stringify(w);expect(applyCommand(w,c as ApparelPolicyUpdateCommand).ok).toBe(false);expect(JSON.stringify(w)).toBe(before);}
  const old=structuredClone(w);(old as {schemaVersion:number}).schemaVersion=SCHEMA_VERSION-1;Object.defineProperty(old,'apparelPolicies',{get(){throw Error('Historical registry must remain unread');}});expect(applyApparelPolicyUpdate(old,base).ok).toBe(false);
 });
 
 test('editing from the secondary view updates the single campaign registry and same-tick delta while both maps and users stay literal',()=>{
- const {w}=preparedCassandraExpedition(),local=secondaryContext(w)!;for(const map of [w,local])for(const p of map.pawns){p.apparelPolicyId=1;p.apparelAutomation=true;p.nextApparelCheckAt=w.tick+137;}flushSecondaryContext(w);
- expect(applyCommand(w,{type:'secondary-view',site:'secondary'}).ok).toBe(true);const e=new SnapshotEncoder(),d=new SnapshotDecoder(),beforePacket=structuredClone(e.encode(campaignPresentation(w),0,0));expect(d.adopt(beforePacket).status).toBe('applied');
+ const {w,local}=preparedCassandraExpedition(),mapId=registeredMapId(local)!;
+ for(const map of [w,local])for(const p of map.pawns){p.apparelPolicyId=1;p.apparelAutomation=true;p.nextApparelCheckAt=w.tick+137;}
+ flushRegisteredMap(local);
+ const recorded=w.worldMaps!.sites.find(site=>site.id===mapId)!;
+ expect(applyCommand(w,{type:'map-view',mapId}).ok).toBe(true);const e=new SnapshotEncoder(),d=new SnapshotDecoder(),beforePacket=structuredClone(e.encode(campaignPresentation(w),0,0));expect(d.adopt(beforePacket).status).toBe('applied');
  const c={...command(w),allowedItems:['cloth-tuque'] as const,allowedMaterials:['cloth'] as const},expected=expectedUpdate(w,c),old=local.apparelPolicies;
- expect(applyCommand(w,c)).toEqual({ok:true});expect(w).toEqual(expected);expect(local.apparelPolicies).toBe(w.apparelPolicies);expect(local.apparelPolicies).not.toBe(old);expect(Object.hasOwn(w.secondarySite!.map,'apparelPolicies')).toBe(false);
+ expect(applyCommand(w,c)).toEqual({ok:true});expect(w).toEqual(expected);expect(local.apparelPolicies).toBe(w.apparelPolicies);expect(local.apparelPolicies).not.toBe(old);expect(Object.hasOwn(recorded.map!,'apparelPolicies')).toBe(false);
  const packet=structuredClone(e.encode(campaignPresentation(w),0,0));expect(packet.kind).toBe('delta');const result=d.adopt(packet);expect(result.status).toBe('applied');if(result.status!=='applied')throw Error('Expected confirmed same-tick edit');expect(result.world.apparelPolicies).toEqual(w.apparelPolicies);
  expect(deserializeWorld(serializeWorld(w))).toEqual(w);expect(validateWorld(w)).toEqual([]);
 });
