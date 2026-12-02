@@ -22,7 +22,6 @@ import {createGraphicsStyleComparison,type GraphicsStyleComparisonContext,type G
 import {knownPosition256} from '../ui/exploration-readers-256';
 import {PawnJournalBubbles} from './PawnJournalBubbles';
 import {knownCell256,UNDISCOVERED_CELL_LABEL_256} from '../sim/exploration-visibility-256';
-import {roofCoverage} from '../sim/roof-rules';
 import {opaqueGroundExplorationMaterial256} from './ExplorationMask256';
 import {replantTreeReason,isMinifiedTree} from '../sim/tree-transfer';
 import { AllowedAreaLayer } from './AllowedAreaLayer';
@@ -154,7 +153,7 @@ import {GroundSurfaceTint} from './GroundSurfaceTint';
 import {ZONE_FILL_OPACITY,ZONE_TOOLS,areaPreviewColor,zoneBoundaryVertices} from './zone-surface-presentation';
 import {stockpileZoneCells} from '../sim/stockpile-zones';
 import {overlaySurfaceHeightAtCell as surfaceHeightAtCell,SNOW_OVERLAY_LIFT,isWaterTerrain} from './surface-height';
-import { HomePresentationSignature, StoragePresentationSignature, StructurePresentationSignature } from './presentation-signatures';
+import { HomePresentationSignature, RoofDesignationSignature, StoragePresentationSignature, StructurePresentationSignature } from './presentation-signatures';
 import { mapObjectCells,mapObjectsAt,sameMapObject,type MapObjectSelection } from '../ui/map-object-selection';
 import {mapObjectGroupCells} from '../ui/map-object-group-selection';
 import {carpetEyedropper} from '../ui/map-interaction-shortcuts';
@@ -881,6 +880,7 @@ export class SceneRenderCore {
   protected structureKey = '';
   protected jobKey = '';
   private readonly jobSignature=new PhysicalJobSignature();
+  private readonly roofDesignationSignature=new RoofDesignationSignature();
   protected designationKey = '';
   protected storageKey = '';
   protected readonly furniturePresentation = new FurniturePresentation();
@@ -1277,7 +1277,7 @@ export class SceneRenderCore {
     // their small primitive signature at adoption, never in the RAF loop.
     const designationKey=`fog:${this.environmentLighting.exploration.field.revision};`+world.piles.filter(p=>p.kind==='chunk'&&p.haulRequested&&p.owner.type==='ground')
       .map(p=>p.owner.type==='ground'?`${p.id}:${p.owner.x}:${p.owner.z}`:'').join('|')
-      +`;${world.roofing?.build.join(',')};${world.roofing?.remove.join(',')};${application?.roofs.roofKey??roofCoverage(world).join(',')};${world.roofing?.natural?.thin.join(',')};${world.roofing?.natural?.thick.join(',')}`;
+      +';'+this.roofDesignationSignature.read(world,this.immutableWorlds.has(world),application?.roofs.roofKey);
     if(jobsChanged||designationKey!==this.designationKey){this.designationKey=designationKey;if(this.confirmedIntents)this.confirmedDesignationsDirty=true;else this.designations.update(world);}
     if(resetPoses)this.homeSignature.clear();
     // Closed MAIN owns every designation fill through presentConfirmedIntents.

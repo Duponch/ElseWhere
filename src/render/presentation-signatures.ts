@@ -1,6 +1,21 @@
 const roseFlowerSignature441=(plant:unknown):boolean=>!!plant&&typeof plant==='object'&&Object.getOwnPropertyDescriptor(plant,'species')?.value==='rose';
 import type { StockpileCell, Structure, World } from '../sim/types';
 import {readResidentAuxiliaryFrame} from '../bridge/resident-auxiliary-sections';
+import {roofCoverage} from '../sim/roof-rules';
+
+export class RoofDesignationSignature {
+  private token:object|undefined;
+  private text='';
+
+  read(world:World,immutable:boolean,coverageKey?:string):string {
+    const token=immutable?readResidentAuxiliaryFrame(world)?.token('roofing'):undefined;
+    if(token&&token===this.token)return this.text;
+    const roof=world.roofing;
+    this.text=`${roof?.build.join(',')};${roof?.remove.join(',')};${coverageKey??roofCoverage(world).join(',')};${roof?.natural?.thin.join(',')};${roof?.natural?.thick.join(',')}`;
+    this.token=token;
+    return this.text;
+  }
+}
 
 // This owns primitive captures, never a World, source array, building or policy.
 type Scalar = string | number | boolean | bigint | null | undefined;

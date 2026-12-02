@@ -4,7 +4,7 @@ import {ResidentVegetationAssembler} from '../src/bridge/resident-vegetation-ass
 import {WorkerNaturalAppearance} from '../src/bridge/worker-natural-appearance';
 import {residentPublication,readResidentWorkerMessage,type ResidentAuxiliaryEnvelope} from '../src/bridge/resident-protocol';
 import {ResidentAuxiliaryEncoder,ResidentAuxiliaryFrameOwner,readResidentAuxiliaryFrame,RESIDENT_AUXILIARY_KEYS} from '../src/bridge/resident-auxiliary-sections';
-import {StoragePresentationSignature,HomePresentationSignature} from '../src/render/presentation-signatures';
+import {StoragePresentationSignature,HomePresentationSignature,RoofDesignationSignature} from '../src/render/presentation-signatures';
 import {fixture} from './resident-presentation-fixtures-v427';
 import type {World} from '../src/sim/types';
 import {addFilth} from '../src/sim/filth';
@@ -27,6 +27,17 @@ function harness(){
  };
  return{world,reader,strict,encoder,natural,auxiliary,capture,unwrap,send};
 }
+
+test('roof designation text follows the admitted section revision and rereads mutable public inputs',()=>{
+ const h=harness(),reader=new RoofDesignationSignature(),a=h.send();
+ expect(reader.read(a.world,true)).toBe('1,2;;;undefined;undefined');
+ const same=h.send();expect(readResidentAuxiliaryFrame(same.world)!.token('roofing')).toBe(readResidentAuxiliaryFrame(a.world)!.token('roofing'));
+ expect(reader.read(same.world,true)).toBe('1,2;;;undefined;undefined');
+ h.world.roofing!.build=[2,3];
+ expect(reader.read(h.send().world,true)).toBe('2,3;;;undefined;undefined');
+ h.world.roofing!.build=[3];expect(reader.read(h.world,true)).toBe('3;;;undefined;undefined');
+ h.world.roofing!.build.push(4);expect(reader.read(h.world,true)).toBe('3,4;;;undefined;undefined');
+});
 
 test('unchanged same-tick auxiliary fields borrow exact old identities after complete reconstruction and leave public snapshots literal',()=>{
  const h=harness(),a=h.send(),before=structuredClone(a.world),first=readResidentAuxiliaryFrame(a.world)!;
