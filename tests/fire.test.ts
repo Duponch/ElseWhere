@@ -1,6 +1,8 @@
 import { drainBatteryWattDays,batteryQuanta } from '../src/sim/power-battery';
 import { furnitureDelay,navigationCosts } from '../src/sim/furniture-travel';
 import { expect,test } from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import { applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
 import { flameBurst,startFire,attachPawnFire,attachAnimalFire,advanceFires,extinguishFire } from '../src/sim/fire';
 import { adultAgeTicks } from '../src/sim/animal-life';
@@ -12,14 +14,12 @@ import { validateFires,validateThingDamage } from '../src/sim/fire-save';
 import { reconcileTemperature } from '../src/sim/temperature';
 import { addGroundMaterial,refreshStock } from '../src/sim/materials';
 import { fixtureBuilding } from './scenarios/deconstruction';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
 import { fireCamp,woodFire } from './scenarios/fire';
 import { burnPawn } from '../src/sim/fire-damage';
 import { injuryBleed,medicalPain } from '../src/sim/injury-state';
 import { newPowerState } from '../src/sim/power-rules';
 import { newBuildingFuel } from '../src/sim/fuel';
-import { withoutV90 } from './scenarios/legacy-skills';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
-import { stripV120 } from './scenarios/strip-v120';
 import { footprintCells } from '../src/sim/definitions';
 import { BATTERIES_RESEARCH_COST } from '../src/sim/research';
 import { validateMedicalRecord } from '../src/sim/injury-validation';
@@ -40,7 +40,7 @@ test('firefighting is real ranked work, acts on home fires and forced orders rea
   until(w,()=>!w.fires!.items.some(f=>f.id===second));expect(p.firefighting).toBeUndefined();expect(w.fires!.ledger.extinguished).toBe(2);
   // During a sleep slot a rested pawn can work, while after-work recreation
   // may start. A newly selected firefighting task must dispatch before that fallback.
-  const night=fireCamp(),n=night.pawns[0]!;night.tick=1000;night.deterioration!.lastTick=night.tick;n.schedule.fill('sleep');n.recreation.level=10;n.needCooldown=0;n.planCooldown=0;n.priorities.firefight=1;
+  const night=fireCamp(),n=night.pawns[0]!;setDeclaredSubsystemTick297(night,1000);n.schedule.fill('sleep');n.recreation.level=10;n.needCooldown=0;n.planCooldown=0;n.priorities.firefight=1;
   const close={x:n.x+1,z:n.z},near=woodFire(night,close,.6);night.home=[close.z*night.width+close.x];
   stepWorld(night);expect(n.firefighting?.phase).toBe('beat');expect(n.recreation.task).toBeNull();expect(night.fires!.items.find(f=>f.id===near)!.size).toBeCloseTo(.28);expect(validateWorld(night)).toEqual([]);
 });
@@ -189,11 +189,10 @@ test('strict fire/HP migration rejects old burns and malformed phases or duplica
   expect(validateFires(w,86)).not.toEqual([]);
   const record={tick:0,nextInjuryId:2,injuries:[{id:1,part:'torso',kind:'burn',severity:1000,bornAt:0}],missing:[],bloodLoss:0};
   expect(validateMedicalRecord(record,true,true,true,true,false,false,true,true,false)).not.toBeNull();expect(validateMedicalRecord(record,true,true,true,true,false,false,true,true,true)).toBeNull();
-  const old=withoutPredatorFoodPolicies(stripV120(withoutV90(fireCamp()))) as unknown as Record<string,unknown>;delete old.deterioration;old.schemaVersion=86;
-  for(const policy of (old as unknown as World).foodPolicies??[])policy.allowed=policy.allowed.filter(item=>item!=='pemmican');
-  for(const animal of (old as unknown as World).wildlife?.animals??[]){delete (animal as {ageTicks?:number}).ageTicks;delete animal.parents;delete animal.pregnancy;delete animal.mating;}
-  for(const p of (old as unknown as World).pawns)delete (p.priorities as Partial<typeof p.priorities>).clean;for(const p of (old as unknown as World).pawns)delete (p.priorities as Partial<typeof p.priorities>).firefight;
-  const loaded=deserializeWorld(JSON.stringify(old));expect(loaded.fires).toBeUndefined();expect(loaded.pawns[0]!.priorities.firefight).toBe(1);
+  const raw=gunzipSync(readFileSync(new URL('./fixtures/legacy-save-schema86.json.gz',import.meta.url))).toString('utf8');
+  const old=JSON.parse(raw);expect(old.schemaVersion).toBe(86);
+  const loaded=deserializeWorld(raw);expect(loaded.fires).toBeUndefined();expect(loaded.pawns[0]!.priorities.firefight).toBe(1);
+  old.fires=w.fires;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/Invalid version 86 save/);
   const capped=fireCamp(),id=woodFire(capped,{x:10,z:10});addGroundMaterial(capped,'wood',10,{x:12,z:10},'wood');
   capped.fires!.ledger.ignitions=Number.MAX_SAFE_INTEGER;capped.fires!.ledger.extinguished=Number.MAX_SAFE_INTEGER-1;
   expect(validateFires(capped,87)).toEqual([]);const before=JSON.stringify(capped);
@@ -232,8 +231,11 @@ test('fire heats a real enclosed volume and its perceived costs do not change ph
   for(let z=18;z<=22;z++)for(let x=18;x<=22;x++)if(x===18||x===22||z===18||z===22)fixtureBuilding(w,'wall',x,z);
   const cells=[];for(let z=19;z<=21;z++)for(let x=19;x<=21;x++)cells.push(z*w.width+x);w.roofing={constructed:cells,build:[],remove:[],cursor:0};
   const target={x:20,z:20},layout=reconcileTemperature(w),id=layout.indices[target.z*w.width+target.x]!;expect(id).toBeGreaterThanOrEqual(0);
-  const before=w.thermal!.regions[id]!.temperature;woodFire(w,target,1.5);
-  const delay=furnitureDelay(w,{x:19,z:20},target),costs=navigationCosts(w);expect(costs.costs!.get(20*w.width+20)).toBe(33333);expect(costs.floors.get(20*w.width+19)).toBe(5000);
+  const before=w.thermal!.regions[id]!.temperature,walk=navigationCosts(w),center=20*w.width+20,neighbor=center-1;
+  woodFire(w,target,1.5);
+  const delay=furnitureDelay(w,{x:19,z:20},target),costs=navigationCosts(w);
+  expect(costs.costs!.get(center)).toBe((walk.costs?.get(center)??0)+Math.round(1000/30*1000));
+  expect(costs.floors.get(neighbor)).toBe((walk.floors.get(neighbor)??0)+5000);
   for(let i=0;i<15;i++){w.tick++;advanceFires(w,{rainRate:0},layout);}
   expect(w.thermal!.regions[id]!.temperature).toBeGreaterThan(before+20);expect(furnitureDelay(w,{x:19,z:20},target)).toBe(delay);
 });
