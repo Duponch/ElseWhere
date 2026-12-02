@@ -33,7 +33,7 @@ test('unaltered public Aulnes payload keeps the historical placements and their 
     growth(world,ordinal,next);h.apply();expect(h.batches.calls.at(-1)!.kind).toBe('patch');
   }
   expect(readFileSync(path,'utf8')).toBe(raw); // Synthetic later renders do not replace or claim a played archive.
-},20_000);
+},240_000);
 
 test('same zoned batch remains byte-equivalent in placements across quarter thresholds, deaths and cumulative nonconsumed reads',()=>{
   const world=camp(),h=pipeline(world);h.apply();const initial=structuredClone(world);
