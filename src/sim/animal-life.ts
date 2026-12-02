@@ -53,9 +53,11 @@ const event=(world:World,message:string)=>{world.events.push({tick:world.tick,ty
 /** New arrivals remain adults; newborns alone begin at age zero. */
 export function advanceAnimalLife(world:World):void {
   const s=world.wildlife;if(!s)return;
-  const residents=s.animals.slice();
-  const byId=new Map(residents.map(a=>[a.id,a]));
-  const claimed=new Set<number>();
+  // Both birth writers append. The original population prefix is the exact
+  // cohort for this pass; newborns enter the next pass as before.
+  const residents=s.animals,count=residents.length,legacyClaims=world.schemaVersion<407;
+  const mating:WildAnimal[]=[],due:WildAnimal[]=[];
+  const claimed=legacyClaims?new Set<number>():undefined;
   const handled=new Set<number>();
   for(const pawn of world.pawns){
     if(pawn.animalHandling)for(const id of leadingClaimIds(pawn.animalHandling))handled.add(id);
@@ -63,9 +65,12 @@ export function advanceAnimalLife(world:World):void {
     if(pawn.animalFeed)handled.add(pawn.animalFeed.animalId);
     if(pawn.animalRescue)handled.add(pawn.animalRescue.animalId);
   }
-  if(world.schemaVersion<407)for(const male of residents)if(male.mating)claimed.add(male.mating.femaleId);
+  const phase=world.tick%250;
   let routeBudget=1;
-  for(const a of residents){
+  for(let i=0;i<count;i++){
+    const a=residents[i]!;
+    if(a.mating){mating.push(a);claimed?.add(a.mating.femaleId);}
+    if(a.sex==='male'&&phase===a.id%250)due.push(a);
     if(a.state==='dead')continue;
     if(!a.growthTracker&&!isAnimalSpecies256(a.species)&&a.ageTicks<Number.MAX_SAFE_INTEGER)a.ageTicks++;
     if(a.ageTicks===adultAgeTicks(a.species)&&a.domestic&&(a.species==='muffalo'||a.species==='dromedary'&&a.sex==='female'))
@@ -74,8 +79,11 @@ export function advanceAnimalLife(world:World):void {
       if(!checkAnimalMiscarriage407(world,a,s)&&advanceAnimalGestation(a,world.tick,world.schemaVersion))birth(world,a);
     }
   }
-  for(const male of residents){
+  // Only an actual mating continuation needs the identity directory.
+  let byId:Map<number,WildAnimal>|undefined;
+  for(const male of mating){
     if(!male.mating)continue;
+    if(!byId){byId=new Map();for(let i=0;i<count;i++){const animal=residents[i]!;byId.set(animal.id,animal);}}
     const female=byId.get(male.mating.femaleId);
     if(!fertile(male)||male.sex!=='male'||handled.has(male.id)||!female||handled.has(female.id)
       ||!femaleAvailable(female)||male.species!==female.species){
@@ -102,19 +110,19 @@ export function advanceAnimalLife(world:World):void {
     if(path?.length){male.path=path;male.state='moving';male.nextDecision=world.tick;}
     else {delete male.mating;male.path=[];male.nextDecision=world.tick+10;}
   }
-  for(const male of residents){
-    if(male.sex!=='male'||!fertile(male)||handled.has(male.id)||male.mating||male.meal||male.path.length||(male.motion?.end??0)>world.tick)continue;
-    if(world.tick%250!==male.id%250)continue;
+  for(const male of due){
+    if(!fertile(male)||handled.has(male.id)||male.mating||male.meal||male.path.length||(male.motion?.end??0)>world.tick)continue;
     const mtb=isAnimalSpecies256(male.species)?animalCore256(male.species).race.mateMtbHours:male.species==='hare'||male.species==='snow-hare'?8:12;
     if(hash(world.seed,male.id,Math.floor(world.tick/250))>=1-Math.exp(-1/mtb))continue;
     let female:WildAnimal|undefined,nearest=Infinity;
-    for(const candidate of residents){
-      if(!femaleAvailable(candidate)||handled.has(candidate.id)||candidate.species!==male.species||world.schemaVersion<407&&claimed.has(candidate.id))continue;
+    for(let i=0;i<count;i++){
+      const candidate=residents[i]!;
+      if(!femaleAvailable(candidate)||handled.has(candidate.id)||candidate.species!==male.species||claimed?.has(candidate.id))continue;
       const distance=(male.x-candidate.x)**2+(male.z-candidate.z)**2;
       if(distance<=900&&(distance<nearest||distance===nearest&&candidate.id<(female?.id??Infinity))){female=candidate;nearest=distance;}
     }
     if(!female)continue;
-    male.mating={femaleId:female.id,progress:0};if(world.schemaVersion<407)claimed.add(female.id);
+    male.mating={femaleId:female.id,progress:0};claimed?.add(female.id);
   }
 }
 

@@ -23,7 +23,7 @@ import {planAnimalDeathExplosion256,isExplosiveAnimal256,requireAnimalDeathCapac
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
 import {isAnimalSpecies256} from './animal-core-v256.ts';
 import { animalBodyModel } from './body-model.ts';
-import { assessBody,HEALTHY_BODY_INPUT } from './body-capacities.ts';
+import { assessBody,HEALTHY_BODY_INPUT,type BodyAssessment } from './body-capacities.ts';
 import { advanceMedical } from './injury-evolution.ts';
 import { assessMedical,medicalStatus } from './injury-state.ts';
 import { resolveUnarmoredBullet,validateUnarmoredBullet,type UnarmoredBullet } from './bullet-impact.ts';
@@ -45,10 +45,10 @@ export const animalBody=(a:WildAnimal)=>{
   if(a.health)return assessMedical(a.health);
   const model=animalBodyModel(a.species,a.ageTicks,a.growthTracker?.value);let body=HEALTHY_ANIMALS.get(model);if(!body){body=assessBody(HEALTHY_BODY_INPUT,model);HEALTHY_ANIMALS.set(model,body);}return body;
 };
-export function reconcileAnimalHealth(w:World,a:WildAnimal):void {
+export function reconcileAnimalHealth(w:World,a:WildAnimal):BodyAssessment|undefined {
   if(!a.health)return;
   if(a.health.death&&isAnimalSpecies256(a.species))a.ageTicks=a.health.tick-a.health.animalBirthTick!;
-  const status=medicalStatus(a.health);if(status==='dead'){commitToxicDeath256(a.health,()=>healthRandom(w));commitScariaDeath261(a.health,scariaRotChance347(w)??(w.schemaVersion>=421?0:undefined),()=>healthRandom(w));if(a.health.scaria261)a.corpseRot=scariaCorpseRot261(a.health,a.corpseRot??{progress:0,atTick:w.tick});}
+  const body=assessMedical(a.health),status=medicalStatus(a.health,body);if(status==='dead'){commitToxicDeath256(a.health,()=>healthRandom(w));commitScariaDeath261(a.health,scariaRotChance347(w)??(w.schemaVersion>=421?0:undefined),()=>healthRandom(w));if(a.health.scaria261)a.corpseRot=scariaCorpseRot261(a.health,a.corpseRot??{progress:0,atTick:w.tick});}
   if(w.schemaVersion>=256&&status==='dead'){if(a.state!=='dead'){detachHiveInsect256(w,a);const wasSpawned=!animalCarrier(w,a.id);dropAnimalContentsOnDeath256(w,a,wasSpawned);cancelAnimalLocalGroupIntents256(w,a.id);}delete a.mapBed;if(a.domestic)delete a.domestic.bedId;}
   if(status!=='mobile') {
     delete a.animalThermalRefuge288;
@@ -68,9 +68,14 @@ export function reconcileAnimalHealth(w:World,a:WildAnimal):void {
     // Keep a captured edge. Presentation finishes its continuous falling path.
     if(changed){w.events.push({tick:w.tick,type:'need',message:`${animalSpecies(a.species).label} ${a.id} ${status==='dead'?'est mort':'est à terre'}.`});if(w.events.length>80)w.events.splice(0,w.events.length-80);}
     if(changed&&status==='dead')animalDeathLetter352(w,a,animalSpecies(a.species).label);
-  } else if(a.state==='downed'){a.state='idle';a.nextDecision=w.tick;}
+  } else {
+    if(a.state==='downed'){a.state='idle';a.nextDecision=w.tick;}
+    // The mobile branch has left the medical record untouched. The immediate
+    // wildlife decision can use the same literal capacity projection.
+    return body;
+  }
 }
-export function advanceAnimalHealth(w:World,a:WildAnimal,thermal?:AnimalThermalOpportunity466,readCarrier:(id:number)=>ReturnType<typeof animalCarrier>=id=>animalCarrier(w,id)):void {
+export function advanceAnimalHealth(w:World,a:WildAnimal,thermal?:AnimalThermalOpportunity466,readCarrier:(id:number)=>ReturnType<typeof animalCarrier>=id=>animalCarrier(w,id)):BodyAssessment|undefined {
   advanceAnimalScaria261(w,a);if(a.health?.scaria261&&a.health.death){reconcileAnimalHealth(w,a);return;}
   const fallout=toxicFalloutDue294(w)?toxicFalloutExposure294(w,a,!readCarrier(a.id),a.health?medicalCivilTick271(a.health):Math.max(0,w.tick-1)):undefined;
   if(w.schemaVersion>=256&&(a.health?.toxicBuildup||fallout)&&!a.health?.death&&a.state!=='dead'){advanceExplosiveAnimalHealth256(w,a,true,thermal,fallout,readCarrier);return;}
@@ -85,7 +90,7 @@ export function advanceAnimalHealth(w:World,a:WildAnimal,thermal?:AnimalThermalO
   if(a.health)advanceMedical(a.health,medicalElapsedTicks271(a.health,w.tick),{phase:a.id%60,toxicOwner:{id:a.id,spawned:!readCarrier(a.id),awake:a.state!=='sleeping'&&!a.stun},cryptosleepSicknessSpawned:!readCarrier(a.id),posture:bedFurniture?'bed':lying?'ground':'standing',...(bedFurniture?{bedHealPerDay:4 as const,bedImmunityFactor:bedFurniture.kind==='animal-bed'?1.07 as const:1.05 as const}:{}),starving:a.food<=0,malnutritionRate:w.schemaVersion>=84?malnutritionRate(a.id):undefined,
     hunger:a.food/animalNutritionMax(a)*100,rest:a.rest*100,restingBonus:lying&&a.state==='sleeping',schemaVersion:w.schemaVersion,infectionSeed:(w.seed^Math.imul(a.id,0x9e3779b1))>>>0},()=>healthRandom(w),conditionFrontier);
   if(thermal){const record=applyAnimalThermal466(w,a,a.health,thermal);if(record)a.health=record;}
-  conditionFrontier?.commit();reconcileAnimalHealth(w,a);
+  conditionFrontier?.commit();return reconcileAnimalHealth(w,a);
 }
 export function scareAnimal(w:World,a:WildAnimal,danger:Cell,core:number):void {
   if(a.state==='dead'||a.state==='downed'||a.manhunter||a.exitFlight||activeHiveInsect256(a))return;

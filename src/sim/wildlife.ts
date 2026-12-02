@@ -247,7 +247,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     markActorRecordSource297('animal',a);
     const species=animalSpecies(a.species);
     const aliveBefore=a.state!=='dead';
-    advanceAnimalHealth(world,a,readThermal466(a),readCarrier);reconcileAnimalEggLay256(world,a);reconcileHiveMaintenance256(world,a);
+    const reconciledBody=advanceAnimalHealth(world,a,readThermal466(a),readCarrier);reconcileAnimalEggLay256(world,a);reconcileHiveMaintenance256(world,a);
     if(aliveBefore&&a.state==='dead')hauling.invalidate();
     // Revoke future cargo travel before any danger, medical or other owner
     // can take control. The committed edge and actual inventory stay physical.
@@ -256,7 +256,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     }
     if(a.exitFlight&&(a.state==='dead'||a.state==='downed'||a.domestic||a.manhunter))delete a.exitFlight;
     if((a.state==='downed'||!!(a.flee||a.meal||a.eggLay||a.mating)||a.state==='sleeping')&&a.flight)notifyDuckFlightJob256(world,a,'other',()=>wildlifeRandom(s));
-    advanceDuckFlight256(world,a,{walkable:core=>{const occupied=a.motion&&a.motion.end>core/10?a.motion.from:a;return duckTerrainWalkable256(world,{species:a.species},world.tiles[occupied.z*world.width+occupied.x]!.terrain);},retireDowned:()=>{if(!retireDownedDuckLanding256(world,a))return false;retiredDucks.add(a.id);return true;}});
+    if(a.flight)advanceDuckFlight256(world,a,{walkable:core=>{const occupied=a.motion&&a.motion.end>core/10?a.motion.from:a;return duckTerrainWalkable256(world,{species:a.species},world.tiles[occupied.z*world.width+occupied.x]!.terrain);},retireDowned:()=>{if(!retireDownedDuckLanding256(world,a))return false;retiredDucks.add(a.id);return true;}});
     if(retiredDucks.has(a.id))continue;
     // Burning prevents all new attacks; its reaction can begin at the first
     // local boundary after recovery. Other blows expire in the Core substep.
@@ -267,7 +267,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     // Clinical capacities retain their pre-decision snapshot. A healthy
     // animal's model cannot change in the transport/recovery checks below;
     // read it only after an in-progress physical edge has been left alone.
-    const clinicalBody=a.health?animalBody(a):undefined;
+    const clinicalBody=a.health?(reconciledBody??animalBody(a)):undefined;
     // Local ground-rest adaptation: keep the existing food/danger priorities.
     // V277 also retains convalescence after tending, as Core medical rest does.
     const medicalRest=!a.confusion&&!!a.domestic&&a.domestic.care!=='none'&&!a.burning&&!a.flee&&!a.threat&&!a.retaliation&&!a.strike
