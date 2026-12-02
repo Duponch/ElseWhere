@@ -220,14 +220,16 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   if(emits&&!Number.isSafeInteger(world.nextId+1+(plan.salvage?.drops.length??0)))return false;
   const {salvage,drops}=plan;
   const destruction=world.destroyed??{count:0,lost:{}},lost={...destruction.lost};
+  // ActiveTransporter is an Item with no recipe or construction-material loss.
+  const activePod=s.kind==='active-mech-drop-pod';
   const fermentation=fermentationContents265(s);if(fermentation)lost[fermentation.item]=(lost[fermentation.item]??0)+fermentation.quantity;
   for(const cost of constructionRecipe(s).ingredients){const key=cost.item as keyof typeof lost,quantity=cost.quantity-(salvage?.returned.get(cost.item)??0);if(quantity)lost[key]=(lost[key]??0)+quantity;}
   if(serviceLoss)lost.component=(lost.component??0)+serviceLoss;
   const fuelLost=s.fuel?.ticks??0,fuelBurned=s.fuel?.burned??0;
   const energy=s.battery?(s.battery.stored+(s.battery.half?.5:0)):0;
   const totals=state?.ledger??destruction;
-  if(!addSafe(totals.fuelTicksLost??0,fuelLost)||!addSafe(totals.fuelTicksBurned??0,fuelBurned)||!addSafe(destruction.count,1)||!Object.values(lost).every(Number.isSafeInteger)||!Number.isSafeInteger(((totals.batteryEnergyLost??0)+energy)*2)
-    ||state&&(!addSafe(state.ledger.structures,1)||!addSafe(state.ledger.items.component??0,serviceLoss)))return false;
+  if(!addSafe(totals.fuelTicksLost??0,fuelLost)||!addSafe(totals.fuelTicksBurned??0,fuelBurned)||!addSafe(destruction.count,activePod?0:1)||!Object.values(lost).every(Number.isSafeInteger)||!Number.isSafeInteger(((totals.batteryEnergyLost??0)+energy)*2)
+    ||state&&(!addSafe(state.ledger.structures,activePod?0:1)||!addSafe(state.ledger.items.component??0,serviceLoss)))return false;
   const coupleIds=new Set(actors.filter(p=>p.coupleTask285?.bedId===s.id).map(p=>p.id));
   const coupleRelease=coupleIds.size?prepareCoupleRelease285(world,coupleIds):undefined;
   const linked=prepareLinkedShelfRetirement286(world,[s]);if(!linked.ok||!linked.current())return false;
@@ -269,13 +271,13 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
     if(p.need?.kind==='eat'&&p.need.dining?.tableId===s.id)p.need.dining.tableId=null;
   }
   releaseStructureMelee(world,s.id);
-  world.destroyed={...destruction,count:destruction.count+1,lost};
-  if(state){state.ledger.structures++;state.ledger.batteryEnergyLost+=energy;state.ledger.fuelTicksLost+=fuelLost;state.ledger.fuelTicksBurned+=fuelBurned;
+  if(!activePod)world.destroyed={...destruction,count:destruction.count+1,lost};
+  if(state){if(!activePod)state.ledger.structures++;state.ledger.batteryEnergyLost+=energy;state.ledger.fuelTicksLost+=fuelLost;state.ledger.fuelTicksBurned+=fuelBurned;
     if(serviceLoss)state.ledger.items.component=(state.ledger.items.component??0)+serviceLoss;
-  }else {
-    if(fuelLost)world.destroyed.fuelTicksLost=(destruction.fuelTicksLost??0)+fuelLost;
-    if(fuelBurned)world.destroyed.fuelTicksBurned=(destruction.fuelTicksBurned??0)+fuelBurned;
-    if(energy)world.destroyed.batteryEnergyLost=(destruction.batteryEnergyLost??0)+energy;
+  }else if(!activePod){
+    if(fuelLost)world.destroyed!.fuelTicksLost=(destruction.fuelTicksLost??0)+fuelLost;
+    if(fuelBurned)world.destroyed!.fuelTicksBurned=(destruction.fuelTicksBurned??0)+fuelBurned;
+    if(energy)world.destroyed!.batteryEnergyLost=(destruction.batteryEnergyLost??0)+energy;
   }
   if(world.fires)world.fires.batteryWicks=world.fires.batteryWicks.filter(w=>w.structureId!==s.id);
   if(s.kind==='hydroponics-basin')removeHydroponicPlants(world,s);

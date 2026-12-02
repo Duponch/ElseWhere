@@ -13,14 +13,14 @@ export function roadPropPlayerFaction256(w:FactionWorld):number|undefined {
 }
 export function roadPropCanRepair256(w:FactionWorld,s:Structure):boolean {
  if(targetBuilding263(w,s))return targetBuildingPlayerUse263(w,s);
- if(s.kind==='ship-chunk'||s.kind==='insect-hive')return false;
+ if(s.kind==='active-mech-drop-pod'||s.kind==='ship-chunk'||s.kind==='insect-hive')return false;
  if(s.kind==='glow-pod')return w.schemaVersion>=256&&s.factionId===roadPropPlayerFaction256(w);
  if(!(isLocalRoadProp256(s.kind)||Object.hasOwn(s,'factionId')&&isAncientNeutralKind256(s.kind)))return true;
  const player=roadPropPlayerFaction256(w);return player!==undefined&&s.factionId===player;
 }
 export function roadPropCanDeconstruct256(w:FactionWorld,s:Structure):boolean {
  if(targetBuilding263(w,s))return !!w.structures&&!!w.pawns&&targetBuildingCanDeconstruct263({schemaVersion:w.schemaVersion,worldFactions:w.worldFactions,structures:w.structures,pawns:w.pawns},s);
- if(s.kind==='insect-hive')return false;
+ if(s.kind==='active-mech-drop-pod'||s.kind==='insect-hive')return false;
  if(s.kind==='glow-pod')return w.schemaVersion>=256&&(s.factionId===null||s.factionId===roadPropPlayerFaction256(w));
  if(s.kind==='ship-chunk')return w.schemaVersion>=256&&s.factionId===null;
  // Core neutral ClaimableBy permits deconstruction without first claiming.

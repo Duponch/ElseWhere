@@ -17,7 +17,7 @@ const labelOf=(table:object,id:string):string|undefined=>{const entry=own(table,
 
 function nameOf(family:Family,id:string):string|undefined {
  switch(family){
-  case 'items':case 'apparel':case 'weapons':return labelOf(ITEM_DEFINITIONS,id);
+  case 'items':case 'apparel':case 'weapons':return id==='active-mech-drop-pod'?own(buildingLabels,id):labelOf(ITEM_DEFINITIONS,id);
   case 'buildings':return own(buildingLabels,id);
   case 'animals':{const label=labelOf(ANIMAL_SPECIES,id);return label&&capital(label);}
   case 'plants':return labelOf(FLORA_DEFINITIONS,id)??labelOf(ITEM_DEFINITIONS,id);

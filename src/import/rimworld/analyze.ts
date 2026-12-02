@@ -2,7 +2,7 @@
  * can represent (exact), what it adapts (and how), and what it leaves out.
  * No Elsewhere world is built; this runs in a browser worker or in Node. */
 import {readRwsSave,saveCompatibility,decodeDefGrid,readThing,type RwsSave,type RwsThing} from './rws-save.ts';
-import {items as listItems,text,num,at,child} from './xml.ts';
+import {items as listItems,text,num,at,child,isNull} from './xml.ts';
 import {ImportNotes,type Family} from './notes.ts';
 import {lookup,mappingStatus,isDropped,type DefMapping} from './mapping.ts';
 import {TERRAIN_MAP,ROOF_MAP,ROCK_MAP,COMPRESSED_CHUNKS} from './map-terrain.ts';
@@ -129,6 +129,9 @@ export function analyzeRwsSave(save:RwsSave):RwsAnalysis {
     else if(!recipe)tally(notes,'production',t.def,{drop:'Recette de l’ouvrage sans équivalent courant.'},String,1,'model');
     else tally(notes,'production',t.def,{to:recipe,adapt:'Recette compatible ; les matières, le créateur et la progression seront contrôlés avant l’adoption.'},String,1,'unresolved');
     continue;
+   }
+   if(t.def==='ActiveDropPodMechanoid'){
+    tally(notes,'items',t.def,isNull(at(t.node,'contents'))?{to:'active-mech-drop-pod',adapt:'Capsule active sans manifeste. L’âge reste figé et l’ouverture reste inactive.'}:{drop:'Capsule active avec manifeste. Le propriétaire de la livraison reste hors du modèle.'},String,1,'model');continue;
    }
    if(analyzeGear(notes,t))continue;
    tally(notes,'items',t.def,lookup(ITEM_MAP,t.def),String,1,knownItemGapOrigin(t.def));

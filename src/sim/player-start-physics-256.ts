@@ -24,6 +24,7 @@ export const START_STRUCTURE_PHYSICS_256={
  'fueled-smithy':{defId:'FueledSmithy',passability:1,edifice:true,door:false,fence:false,fullFill:false},'electric-smithy':{defId:'ElectricSmithy',passability:1,edifice:true,door:false,fence:false,fullFill:false},
  brewery:{defId:'Brewery',passability:1,edifice:true,door:false,fence:false,fullFill:false},'fermenting-barrel':{defId:'FermentingBarrel',passability:1,edifice:true,door:false,fence:false,fullFill:false},
  'insect-hive':{defId:'Hive',passability:1,edifice:true,door:false,fence:false,fullFill:false},'glow-pod':{defId:'GlowPod',passability:1,edifice:true,door:false,fence:false,fullFill:false},
+ 'active-mech-drop-pod':{defId:'ActiveDropPodMechanoid',passability:0,edifice:false,door:false,fence:false,fullFill:false},
  'ship-chunk':{defId:'ShipChunk',passability:1,edifice:true,door:false,fence:false,fullFill:false},
  'ancient-cryptosleep-casket':{defId:'AncientCryptosleepCasket',passability:1,edifice:true,door:false,fence:false,fullFill:false},
  column:{defId:'Column',passability:1,edifice:true,door:false,fence:false,fullFill:false},urn:{defId:'Urn',passability:1,edifice:true,door:false,fence:false,fullFill:false},

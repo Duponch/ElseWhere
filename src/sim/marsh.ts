@@ -15,6 +15,8 @@ export const MARSH_PATH_COST_CORE=30;
 export const MARSH_PERCEIVED_CORE={ordinary:180,drafted:18} as const;
 export const marshAt=(world:Pick<World,'tiles'|'width'>,cell:Cell):boolean=>isWetTerrain(world.tiles[cell.z*world.width+cell.x]?.terrain);
 function supportsTerrain(tile:Tile,world:TerrainRuntimeMetadata256,kind:string|undefined,need:ReturnType<typeof buildingSupportNeed256>):boolean {
+ // ActiveTransporter is an Item, without a terrainAffordanceNeeded.
+ if(kind==='active-mech-drop-pod')return (world.schemaVersion??0)>=424&&terrainAvailable256(tile.terrain,world.schemaVersion??0);
  if(kind==='watermill-generator')return (world.schemaVersion??0)>=414&&tile.terrain!=='rock';
  if(kind==='lay-floor')return terrainSupportsFloor256(tile,world);
  if(kind&&isCaveHiveKind256(kind))return (world.schemaVersion??255)>=256&&terrainAvailable256(tile.terrain,world.schemaVersion??255);

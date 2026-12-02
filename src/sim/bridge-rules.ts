@@ -21,6 +21,7 @@ export function validBridgeTile(tile:{terrain?:unknown;floor?:unknown;snowDepth?
 /** Core1.6.4871 resolved terrainAffordanceNeeded. Stuff replaces it ONLY for
  * these explicit Stuff rows; furniture does not become Heavy just by stone. */
 export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'Heavy'|'Diggable'|'Stuff'|'None'>>={
+ 'active-mech-drop-pod':'None',
  'firefoam-popper':'Light',
  'tool-cabinet':'Light',
  'egg-box':'Light',

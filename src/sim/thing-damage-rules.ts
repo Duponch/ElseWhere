@@ -39,6 +39,7 @@ import { floraDefinition } from './biome-flora.ts';
 
 /** Only shipped definitions. Missing/non-HP things are deliberately not fuels. */
 const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
+  'active-mech-drop-pod':[500,0,false],
   'firefoam-popper':[50,1,false],
   'tool-cabinet':[100,.5,true],
   // Schema 374 EggBox: 50 HP (stuff factor), Flammability 1, BuildingBase leaves resources.

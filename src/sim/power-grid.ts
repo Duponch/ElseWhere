@@ -26,12 +26,13 @@ const FULL_ATTACHMENT_BLOCKERS_382:ReadonlySet<unknown>=new Set(['wall','door','
 /** Surface readers must retain the floor building over a wall attachment,
  * irrespective of the order in which the two objects are constructed. */
 export function surfacePriority382(kind:unknown,version:number):number {
-  return isConduitKind(kind)?0:version>=382&&isWallAttachment(kind)?1:2;
+  return kind==='active-mech-drop-pod'?-1:isConduitKind(kind)?0:version>=382&&isWallAttachment(kind)?1:2;
 }
 /** True means the two footprints cannot coexist. A conduit can share a cell
  * with a wall, door or consumer, but never with another transmitter. V85 rejects
  * replacing a conduit by a transmitter until that replacement is conservative. */
 export function sharesConstructionLayer(aKind:unknown,bKind:unknown,version=381,aOrientation?:number,bOrientation?:number):boolean {
+  if(version>=424&&(aKind==='active-mech-drop-pod'||bKind==='active-mech-drop-pod'))return false;
   if(aKind==='smooth-floor'||bKind==='smooth-floor')return aKind===bKind;
   if(aKind==='smooth-wall'||bKind==='smooth-wall')return aKind===bKind;
   if(aKind==='build-bridge'||aKind==='remove-bridge'||bKind==='build-bridge'||bKind==='remove-bridge')return true;

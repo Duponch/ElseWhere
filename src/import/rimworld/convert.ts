@@ -40,6 +40,7 @@ import {createBaseWorld} from './base-world.ts';
 import {RwsLocalCoordinates,placeRwsFootprint,orientGeneratedImportBase} from './local-coordinates.ts';
 import {importNaturalGeysers,admitImportedStructureOwner,importBuildingSnapshot,restoreImportedPowerState,importDeferredBuildingState} from './convert-building-state.ts';
 import {importPeople} from './convert-pawns.ts';
+import {importNullActivePod424} from './import-active-pods-424.ts';
 import {importTransportPods410} from './import-transport-pods-410.ts';
 import {placeRwsMaterial,placeRwsPacked,importRwsFilth,importRwsEggBoxContents,importRwsCarried,importRwsGearExtras,importUtilityCharges416} from './convert-items.ts';
 import {importMineableCondition,importPlantCondition,importPottedDaylily,importSnow,importDeepResources,importWeather,importThermalTemperatures} from './convert-environment.ts';
@@ -537,6 +538,7 @@ function importGroundItems(ctx:ImportContext):void {
  const overflow:{thing:RwsThing;cell:Cell}[]=[];
  for(const t of map.things){
   if(!t.pos||t.cls==='Pawn'||t.cls==='Plant'||t.cls==='Filth'||isBuildingClass(t.cls)||Object.hasOwn(BUILDING_MAP,t.def)||t.cls==='Frame'||t.cls.startsWith('Blueprint')||Object.hasOwn(DEAD_PLANT_MAP,t.def)||Object.hasOwn(ROCK_MAP,t.def))continue;
+  if(t.def==='ActiveDropPodMechanoid'){importNullActivePod424(ctx,t);continue;}
   if(t.cls==='Corpse')continue; // The dedicated physical owner importer handled it.
   if(t.cls==='RectTrigger'||t.cls.startsWith('SignalAction'))continue;
   if(t.cls==='UnfinishedThing'||t.def.startsWith('Unfinished'))continue; // Deferred until real bill identities have been rebound.

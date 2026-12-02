@@ -1,3 +1,4 @@
+import {moveNullPodsForSpawn424,spawnMovesNullPods424} from './active-drop-pod-spawn-424.ts';
 import { footprintCells } from './definitions.ts';
 import { isPassageDoor,isRoomDoor } from './door-rules.ts';
 import type { Cell,Structure,World } from './types.ts';
@@ -88,6 +89,14 @@ const nativeStructurePush=Array.prototype.push;
  * Earlier captures remain valid snapshots; mutable door/component objects
  * remain live originals. An unknown array/membership always takes a cold read. */
 export function appendStructureEntries(world:World,...items:Structure[]):number {
+  if(world.schemaVersion>=424&&items.some(spawnMovesNullPods424)){
+    const prior=peekStructureMembershipToken(world) as SharedStructureIndex|undefined;
+    const cells=items.filter(spawnMovesNullPods424).flatMap(s=>footprintCells(s));
+    const keys=new Set(cells.map(c=>c.z*world.width+c.x));
+    const candidates=prior?[...new Set(cells.flatMap(c=>prior.geometry.at(c)))]:world.structures;
+    const pods=candidates.filter(s=>s.kind==='active-mech-drop-pod'&&keys.has(s.z*world.width+s.x));
+    if(pods.length)moveNullPodsForSpawn424(world,pods,items);
+  }
   const source=world.structures,index=peekStructureMembershipToken(world) as SharedStructureIndex|undefined;
   if(!index||source.push!==nativeStructurePush||Object.getPrototypeOf(source)!==Array.prototype)return source.push(...items);
   // Invalidate before native push: a failed/partially completed exotic write

@@ -86,7 +86,7 @@ export function constructionPlantBlocks(job:Job,resource:Resource):boolean {
  * Validate this catalog before adding future structures. */
 const KEEP_PLANTS:ReadonlySet<StructureKind>=new Set([
   'power-conduit','hidden-conduit','sleeping-spot','double-sleeping-spot','animal-sleeping-spot','crafting-spot','butcher-spot',
-  'hydroponics-basin','flower-pot',
+  'hydroponics-basin','flower-pot','active-mech-drop-pod',
 ]);
 export const constructionFinalWipesPlants=(kind:JobKind|StructureKind):boolean=>
   kind==='lay-floor'||kind==='build-bridge'||kind in STRUCTURE_DEFINITIONS&&!KEEP_PLANTS.has(kind as StructureKind);
