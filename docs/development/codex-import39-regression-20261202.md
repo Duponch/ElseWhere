@@ -463,3 +463,29 @@ Le premier passage atteint 896 fichiers et 6116 cas, dont 5826 verts, 241 échec
 ## Groupe 33
 
 Les 188 cas sont verts, dont les producteurs et les pauses historiques des lettres. Le premier passage atteint 924 fichiers et 6 304 cas, dont 6 014 verts, 241 échecs et 49 ignorés. Les reprises ciblées sont comptées séparément.
+
+## Groupe 34
+
+Le premier passage atteint 952 fichiers et 6502 cas, dont 6204 verts, 249 échecs et 49 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `lost-archives-roof-v256` | a real retained human body freezes its original HP/clinical record in a compact256 owner |
+| `main-terminal298` | actual Main frame port elects Worker/credits, excludes unfunded closing intervals and reports guarded game-frame readiness |
+| `main-terminal298` | actual Main terminal initializer, actions and refresh keep dedicated launch, adopted World priority and front/incident precedence |
+| `main-terminal298` | actual Main World/CampaignOnly adoption and real HUD scheduler expose credits only after public delivery and invalidate old epochs |
+| `malaria-geography-v454` | geographic boreal-forest admits a selected malaria only for its positive native weight (0) |
+| `malnutrition` | first injury or thermal exposure cannot consume or duplicate the due hunger pulse |
+| `malnutrition` | a hungry hare shares the phased condition and recovers without a human body |
+| `malnutrition` | genuine V83 save migrates neutrally; new disease and invalid severity cannot hide in old schemas |
+
+## Groupe 35
+
+Le premier passage atteint 980 fichiers et 6671 cas, dont 6369 verts, 253 échecs et 49 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `marsh-v385` | marsh is walkable with30 physical Core and distinct180/18 perceived costs; real hauling preserves captured wet edges and identity |
+| `marsh-v385` | all delivered supports and ordinary conduit/floors refuse atomically, growing is excluded while ground storage remains legal |
+| `marsh-v385` | 245 migration is literal on both maps and refuses future wet cells or malformed local authority before bump246 |
+| `marsh-v385` | wet perception follows the terrain/object maximum and historical pre-farming views have no optional-field crash |
