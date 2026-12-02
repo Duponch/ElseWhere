@@ -126,14 +126,20 @@ export function buildJobMarkers(world:World,group:THREE.Group,cutaway:boolean,ba
 /** Two CPU responsibilities, the same three resident GPU batches/materials. */
 export class ConfirmedJobMarkers {
   private intentions=readJobMarkerParts([],false);
-  private physical=readJobMarkerParts([],false);
+  private frames:Placement[]=[];
+  private progress:Placement[]=[];
   private active=new Set<number>();
   private cutaway=false;
-  updatePhysical(world:World,cutaway:boolean):void {
-    this.physical=readJobMarkerParts(world.jobs,cutaway,world);
-    this.active=new Set(world.jobs.filter(job=>job.status==='active').map(job=>job.id));
+  updatePhysical(world:World,_cutaway:boolean):void {
+    this.frames=[];this.progress=[];this.active.clear();
+    for(const job of world.jobs){
+      if(job.status==='active')this.active.add(job.id);
+      if(job.construction!=='frame'||isRoofJob(job)||!constructsSomething(job))continue;
+      const cells=footprintCells(job);
+      frameMarks(job,cells,frameProgressTileCount(world,job,cells.length),this.frames,this.progress);
+    }
   }
-  clear():void {this.intentions=readJobMarkerParts([],false);this.physical=readJobMarkerParts([],false);this.active.clear();}
+  clear():void {this.intentions=readJobMarkerParts([],false);this.frames=[];this.progress=[];this.active.clear();}
   updateIntentions(jobs:readonly Job[],cutaway:boolean,executed?:World):void {
     this.intentions=readJobMarkerParts(jobs,cutaway,undefined,executed);this.cutaway=cutaway;
   }
@@ -142,7 +148,7 @@ export class ConfirmedJobMarkers {
   present(group:THREE.Group,batches:BoxBatches,ghosts?:ConstructionGhosts):void {
     const plans=this.intentions;
     writeJobMarkers({orders:plans.orders.map(p=>({...p,color:this.active.has(p.targetId!)?0xe7c17a:0x99cfc3})),
-      intentSolids:plans.intentSolids,frames:this.physical.frames,
-      progress:this.physical.progress,ghosts:plans.ghosts},group,batches,ghosts,this.cutaway);
+      intentSolids:plans.intentSolids,frames:this.frames,
+      progress:this.progress,ghosts:plans.ghosts},group,batches,ghosts,this.cutaway);
   }
 }
