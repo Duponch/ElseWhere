@@ -13,7 +13,7 @@ import {coreMoveDuration297} from '../src/sim/human-move-core-297.ts';
 import {animalJogEdgeCore377,createAnimalNavigationReader} from '../src/sim/wildlife-navigation.ts';
 import {animalBody} from '../src/sim/wildlife-health.ts';
 import {ropeBends} from '../src/render/RopeLayer.ts';
-import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
+import {asOldSchemaWithoutGeneratedHistory407,numberOnlyWorld} from './scenarios/old-schema.ts';
 import {assignImportedPens} from '../src/import/rimworld/convert.ts';
 import {SCHEMA_VERSION,type Cell,type Structure,type World} from '../src/sim/types.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
@@ -183,7 +183,15 @@ test('version 376 keeps its lead tasks and loads them by number only; 377 fields
   const current=serializeWorld(run.checkpoint!);
   const raw=JSON.parse(current) as {pawns:{animalHandling?:Record<string,unknown>}[]};
   expect(raw.pawns[0]!.animalHandling?.trail377).toBeDefined();
-  const predecessor=asOldSchema(current,376),old=deserializeWorld(predecessor);
+  // The played current fixture samples408 time counters. They did not exist
+  // in376; retain the actual played task and every captured physical edge.
+  const predecessor=asOldSchemaWithoutGeneratedHistory407(current,376),old=deserializeWorld(predecessor);
+  const before376=JSON.parse(predecessor) as World;
+  expect(old.rng).toBe(before376.rng);expect(old.nextId).toBe(before376.nextId);
+  expect(old.pawns[0]!.motion).toEqual(before376.pawns[0]!.motion);
+  expect(old.pawns[0]!.path).toEqual(before376.pawns[0]!.path);
+  expect(old.wildlife?.animals).toEqual(before376.wildlife?.animals);
+  expect(old.history407).toBeUndefined();
   const relabelled=JSON.parse(predecessor) as typeof raw;
   relabelled.pawns[0]!.animalHandling!.trail377=raw.pawns[0]!.animalHandling!.trail377;
   expect(()=>deserializeWorld(JSON.stringify(relabelled))).toThrow(/Invalid version376 save/);

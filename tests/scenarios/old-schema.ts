@@ -57,6 +57,21 @@ export function asOldSchema(json:string,version:number):string {
   return JSON.stringify(raw);
 }
 
+/** A deliberately played current fixture may have native408 time counters or
+ * graph samples although its test covers an older task. Omit only that later
+ * instrumentation before declaring the fixture historical. A recorded tale,
+ * interaction, quest or imported absolute-history anchor is never discarded.
+ * This is explicit fixture projection, never part of ordinary asOldSchema or
+ * a production migration, and does not touch any actor/task/motion/clock. */
+export function asOldSchemaWithoutGeneratedHistory407(json:string,version:number):string {
+  if(version>=407)throw Error('Generated history projection requires a pre407 fixture');
+  const raw=JSON.parse(json) as World,history=raw.history407;
+  if(history&&(history.startAbsCore!==0||history.tales.length||history.playLog.length||history.quests408?.length))
+    throw Error('Cannot omit recorded historical events from a fixture');
+  delete raw.history407;
+  return asOldSchema(JSON.stringify(raw),version);
+}
+
 /** The pre-237 defaults of a prepared, single-map teaching camp. Keep its
  * plants, buildings, jobs and physical ownership, including test forgeries. */
 export function asPreparedTeachingCamp(json:string,version:9|219|220|221|222|223|224|225|227|228|234|235|236=234):string {
