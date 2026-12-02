@@ -1,4 +1,5 @@
 import {prepareRescueSite447,rescueSiteCandidates447} from './rescue-site-447.ts';
+import {testTradeRequest447} from './trade-request-test-run-447.ts';
 import {questGenerationRandom447} from './quest-generation-random-447.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {sendLetter352} from './letters-352.ts';
@@ -51,7 +52,7 @@ export function advanceWorldSites263(root:CampaignState):void {
   const hasSite=()=>siteEligible??=(typeof homeTile==='number'&&siteTile263(root,homeTile,()=>.5)!==undefined);
   const canRun=(key:NaturalQuest446):boolean=>{
    if(key==='pursued-joiner')return canRunPursuedJoiner446(home);
-   if(key==='trade-request')return prepareTradeRequestBirth284(root).ok;
+   if(key==='trade-request')return root.schemaVersion>=447?testTradeRequest447(root,random):prepareTradeRequestBirth284(root).ok;
    if(key==='peace-talks')return preparePeaceTalksBirth293(root).ok;
    if(key==='bandit-camp')return !!prepareBanditCamp411(root,points,(tile,draw)=>siteTile263(root,tile,draw));
    if(key==='item-stash')return prepareItemStashBirth263(root,points).ok;

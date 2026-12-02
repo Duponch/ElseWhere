@@ -33,7 +33,11 @@ export function tradeRequestQuantity284(baseValue:number,wealth:number,draw:numb
  return amount>200?roundTradeSilver(amount/10)*10:amount>100?roundTradeSilver(amount/5)*5:amount;
 }
 export function tradeRequestRewardBudget284(baseValue:number,quantity:number,wealth:number,draw:number):number {
- return baseValue*quantity*curve([[0,1.15],[50000,1],[300000,.85]],wealth)*(1.5+.6*draw);
+ return tradeRequestRewardBudgetFromFactor284(baseValue,quantity,wealth,1.5+.6*draw);
+}
+/** QuestNode_Set receives a float range result, including during TestRun. */
+export function tradeRequestRewardBudgetFromFactor284(baseValue:number,quantity:number,wealth:number,factor:number):number {
+ return baseValue*quantity*curve([[0,1.15],[50000,1],[300000,.85]],wealth)*factor;
 }
 /** Duration is fixed at offer creation; the active clock starts on acceptance. */
 export function tradeRequestDuration284(travelCore:number,draw:number):number|undefined {
