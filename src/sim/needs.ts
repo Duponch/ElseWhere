@@ -65,7 +65,7 @@ function tryFoodNeed(world:World,pawn:Pawn,context:NeedContext,foodBinge299=fals
  if(!reach)return 'pending';
  const best=selectFoodSource(world,pawn,sources,reach,pawn,topology,foodBinge299);
  if(!held&&!best)return 'unavailable';
- const useHeld=!!held&&(!best||world.foodRules==='legacy'||pileFoodScore(world,held,0)>=best.score);
+ const useHeld=!!held&&(!best||world.foodRules==='legacy'||pileFoodScore(world,held,0,pawn)>=best.score);
  if(!useHeld&&best?.kind==='paste'){
   if(!context.release())return 'pending';
   if(!pasteRequestValid(world,pawn,best.request))return 'unavailable';

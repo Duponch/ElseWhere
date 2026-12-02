@@ -125,7 +125,7 @@ export function estimateGroupTravel(w:World,input:{members:readonly Pawn[];anima
   // Current human maximum1; shared runtime eats below24% and falls160%/day
   // while fed. Need_Food estimates that interval ignoring malnutrition.
   const humanMaximum=1,humanBetween=humanMaximum*(1-.24),humanFallPerCore=(w.foodRules==='legacy'?.015:HUNGER_PER_TICK)/1000;
-  const eaters:Eater[]=people.map(p=>{const allowed=new Set<ItemId>(allowedFoodFromPolicies(w.foodPolicies,p));return {max:humanMaximum,between:humanBetween,fedDays:Math.ceil(humanBetween/humanFallPerCore)/60000,grazer:false,accept:item=>allowed.has(item),score:item=>foodScore(item,0)};});
+  const eaters:Eater[]=people.map(p=>{const allowed=new Set<ItemId>(allowedFoodFromPolicies(w.foodPolicies,p));return {max:humanMaximum,between:humanBetween,fedDays:Math.ceil(humanBetween/humanFallPerCore)/60000,grazer:false,accept:item=>allowed.has(item),score:item=>foodScore(item,0,p)};});
   for(const a of animals){const max=animalNutritionMax(a),between=max*(1-animalFoodWantEat256(a)*.8),perDay=animalFoodPerDay(a);if(!(max>0&&between>0&&perDay>0))throw Error('Besoin alimentaire animal inconnu.');
    eaters.push({max,between,fedDays:Math.ceil(between/perDay*60000)/60000,grazer:animalPlantDiet256(a)??!animalSpecies(a.species).predator,accept:item=>caravanAnimalFoodEver256(a,item),score:item=>caravanAnimalFoodScore256({item})});
   }

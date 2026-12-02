@@ -8,7 +8,7 @@ import {planetHomeCivilCore,tileHour,planetEdgeCost} from '../src/sim/planet-nav
 import {adultAgeTicks} from '../src/sim/animal-life';
 import type {WildAnimal} from '../src/sim/wildlife-state';
 import {TICKS_PER_DAY,type MaterialPile} from '../src/sim/types';
-import {registryCamp} from './helpers/world-maps-v255';
+import {registryCamp,markCaravanSourceAtHome} from './helpers/world-maps-v255';
 import {registeredMap} from '../src/sim/world-map-context';
 /** Prepared owners/stocks/climate, no played collection, ingestion or route.
  * Calculations remain read-only and exercise actual shared food/diet rules. */
@@ -44,6 +44,9 @@ test('actual animal diets and virtual grazing cannot feed a carnivore or duplica
 });
 test('formation projection combines chosen ground quantities and owned inventories exactly once',()=>{
  const w=registryCamp(),map=registeredMap(w,w.worldMaps!.rootMapId!)!,p=map.pawns[0]!,food=map.piles.find(i=>i.owner.type==='ground'&&i.item==='survival-meal'&&i.quantity>=2)!;
+ // New formation sources obey the existing discovered Home/storage rule.
+ // The authored camp has neither a Home area nor a stockpile by default.
+ markCaravanSourceAtHome(w,food);
  const before=JSON.stringify(w),plan=previewGroupFormation(map,[p.id],[{pileId:food.id,quantity:2}],52);expect(plan.ok).toBe(true);if(!plan.ok)throw Error(plan.reason);expect(plan.provisions?.ok).toBe(true);
  const selected=[...map.piles.filter(i=>i.owner.type==='inventory'&&i.owner.pawnId===p.id),{...food,quantity:2}],captured=captureGroupMass([p],map.piles.filter(i=>'pawnId'in i.owner&&i.owner.pawnId===p.id),true,map.schemaVersion)!;
  const direct=estimateGroupTravel(map,{members:[p],animals:[],items:selected,route:plan.route,mass:{...captured,grams:plan.mass.grams,capacityGrams:plan.mass.capacityGrams}});expect(direct.ok&&direct.foodDays).toBe(plan.provisions?.ok&&plan.provisions.foodDays);expect(JSON.stringify(w)).toBe(before);

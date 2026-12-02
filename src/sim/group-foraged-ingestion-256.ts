@@ -4,7 +4,6 @@ import {groupIngestionCore299,commitHumanIngestion299} from './human-ingestion-c
 import {foodPoisonFactor347} from './game-profile.ts';
 import {recordCaravanAnimalConsumption256} from './group-animal-food-256.ts';
 import type {Pawn,World,MaterialPile} from './types.ts';
-import {TICKS_PER_DAY} from './types.ts';
 import type {AwayGroup} from './group-capture.ts';
 import type {GroupReorganization} from './group-reorganization-state.ts';
 import type {GroupForageRevision256,GroupForageUnits256,GroupForagedItem256} from './group-forage-state-256.ts';
@@ -13,7 +12,7 @@ import {groupCaravanUnitMass256} from './group-caravan-mass-256.ts';
 import {freightGroup} from './group-freight.ts';
 import {mixedGroupProvisions} from './group-provisions.ts';
 import {allowedFoodFromPolicies} from './food-policy.ts';
-import {foodScore} from './food-selection.ts';
+import {pileFoodScore} from './food-selection.ts';
 import {ticksUntilRot} from './food-preservation.ts';
 import {ITEM_DEFINITIONS,adultHungerFactor,mealQuantity,rawFoodThought} from './items.ts';
 import {ingestionFoodPoison,exposeFoodPoisoningAtRecord} from './food-poisoning.ts';
@@ -25,7 +24,7 @@ function fruitCounters(g:GroupFoodOwner256):{consumed:GroupForageUnits256;spoile
 function eligible(g:GroupFoodOwner256,w:World,p:Pawn):MaterialPile|undefined {
  const allowed=allowedFoodFromPolicies(w.foodPolicies,p),owners=new Set([...g.members,...g.animalOwners?.members??[]].filter(p=>p.state!=='dead'&&!p.health?.death).map(p=>p.id)),mixed=mixedGroupProvisions(g)||g.reorganization?.revision===1,fruits=!!fruitCounters(g);
  return g.items.filter(pile=>pile.owner.type==='inventory'&&owners.has(pile.owner.pawnId)&&allowed.some(food=>food===pile.item)&&ticksUntilRot(pile,w.tick)>0&&(pile.item==='survival-meal'||mixed&&pile.item==='pemmican'||fruits&&ITEM_DEFINITIONS[pile.item].nutrition>0))
-  .sort((a,b)=>(foodScore(b.item,0)+(ticksUntilRot(b,w.tick)<TICKS_PER_DAY/2?12:0))-(foodScore(a.item,0)+(ticksUntilRot(a,w.tick)<TICKS_PER_DAY/2?12:0))||a.id-b.id)[0];
+  .sort((a,b)=>pileFoodScore(w,b,0,p)-pileFoodScore(w,a,0,p)||a.id-b.id)[0];
 }
 /** One original person in Mono needs order. A received fruit is not recorded
  * as gathered; legacy reorganization gets consumption counters only. */

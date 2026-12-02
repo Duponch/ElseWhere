@@ -2,9 +2,8 @@ import {bionicFoodPoisonFactor383} from './artificial-parts-rules.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {groupIngestionCore299,commitHumanIngestion299} from './human-ingestion-clock299.ts';
 import {mixedGroupProvisions,groupPemmicanCounter,setGroupPemmicanCounter} from './group-provisions.ts';
-import {foodScore} from './food-selection.ts';
+import {pileFoodScore} from './food-selection.ts';
 import {ticksUntilRot} from './food-preservation.ts';
-import {TICKS_PER_DAY} from './types.ts';
 import type { GroupState } from './group-state.ts';
 import type { Pawn } from './types.ts';
 import type { FoodPolicy } from './food-policy.ts';
@@ -33,7 +32,7 @@ export function advanceGroupIngestion(group:ActiveGroup,c:GroupIngestionContext)
     const mixed=mixedGroupProvisions(group),allowed=allowedFoodFromPolicies(c.foodPolicies,person);
     if(!mixed&&!allowed.includes('survival-meal'))continue;
     const validOwner=(p:typeof group.items[number])=>p.owner.type==='inventory'&&group.members.some(owner=>owner.id===('pawnId' in p.owner?p.owner.pawnId:-1)&&owner.state!=='dead');
-    const score=(p:typeof group.items[number])=>foodScore(p.item,0)+(ticksUntilRot(p,c.tick)<TICKS_PER_DAY/2?12:0);
+    const score=(p:typeof group.items[number])=>pileFoodScore(c,p,0,person);
     const pile=mixed?group.items.filter(p=>(p.item==='pemmican'||p.item==='survival-meal')&&validOwner(p)&&allowed.includes(p.item)&&ticksUntilRot(p,c.tick)>0).sort((a,b)=>score(b)-score(a)||a.id-b.id)[0]
       :group.items.find(p=>p.item==='survival-meal'&&validOwner(p));
     if(!pile)continue;

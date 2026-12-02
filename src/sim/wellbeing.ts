@@ -3,6 +3,7 @@ import { isBedKind } from './bed-kinds.ts';
 import { bedSlotCell,pawnBedSlot } from './bed-slots.ts';
 import {coupleBed285} from './couple-bed-285.ts';
 import { updateMood,expireMealMemories } from './mood.ts';
+import {foodTasteThought,humanMeatIngestionThought} from './food-ingestion-thoughts.ts';
 import {isFirstDays343,sampleDarkness343} from './first-days-343.ts';
 import {advanceRoomSize345,isMoodBasics345} from './room-size-need-345.ts';
 import {advanceOutdoors359,isOutdoors359} from './outdoors-need-359.ts';
@@ -110,13 +111,11 @@ export function rememberMeal(world: World, pawn: Pawn, atTable: boolean, raw = f
   rememberRoomUse(world,pawn,'dining');rememberIngestionAt(pawn,world.tick,{atTable,raw,food,humanIngredient422});
 }
 export function rememberIngestionAt(pawn:Pawn,tick:number,{atTable,raw=false,food,humanIngredient422}:{atTable?:boolean;raw?:boolean;food?:ItemId;humanIngredient422?:true}):void {
-  if(food==='human-meat'||humanIngredient422){
-    const cannibal=pawn.traits?.includes('cannibal');
-    gainMoodPoolMemory350(pawn,food==='human-meat'?cannibal?'ate-human-raw-cannibal':'ate-human-raw':cannibal?'ate-human-cooked-cannibal':'ate-human-cooked',tick);
-  }
+  const human=humanMeatIngestionThought(food,humanIngredient422,pawn);
+  if(human)gainMoodPoolMemory350(pawn,human,tick);
   // Fine and lavish tastes replace one another; table/raw thoughts remain independent.
-  const taste=food==='fine-meal'||food==='vegetarian-fine-meal'||food==='carnivore-fine-meal'?'ate-fine-meal' as const:food==='lavish-meal'||food==='vegetarian-lavish-meal'||food==='carnivore-lavish-meal'?'ate-lavish-meal' as const:undefined;
-  const kinds = [...(atTable===false ? ['ate-without-table' as const] : []), ...(raw ? ['ate-raw-food' as const] : []), ...(taste ? [taste] : []),...(food==='nutrient-paste-meal'?['ate-nutrient-paste' as const]:[]),...(food==='kibble'?['ate-kibble' as const]:[])];
+  const flavor=foodTasteThought(food,pawn,raw),taste=flavor==='ate-fine-meal'||flavor==='ate-lavish-meal'?flavor:undefined;
+  const kinds = [...(atTable===false ? ['ate-without-table' as const] : []), ...(flavor ? [flavor] : []),...(food==='nutrient-paste-meal'?['ate-nutrient-paste' as const]:[])];
   pawn.memories = [...pawn.memories.filter(memory => !kinds.includes(memory.kind)&&!(taste&&(memory.kind==='ate-fine-meal'||memory.kind==='ate-lavish-meal'))), ...kinds.map(kind => {
    // A same-def stack-one renewal retains the actual source occurrence's
    // ordinal; a different taste replaces it with a new occurrence.
