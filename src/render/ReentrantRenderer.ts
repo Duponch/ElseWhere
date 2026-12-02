@@ -10,6 +10,12 @@ type CompileContext = { _initialized: boolean; _pipelines?: PipelineRouting };
 type ShadowNodes = { colorNode: Node | null; depthNode: Node | null; positionNode: Node | null };
 type ShadowSource = Material & { colorNode?: Node | null; castShadowNode?: Node | null; maskNode?: Node | null; maskShadowNode?: Node | null; depthNode?: Node | null; castShadowPositionNode?: Node | null; positionNode?: Node | null };
 type ShadowNodeContext = { _getShadowNodes?: (material: ShadowSource) => ShadowNodes };
+type UniformBinding = {isUniformsGroup?:boolean;buffer:Float32Array;updateRanges:readonly {start:number;count:number}[]};
+type UniformBackend = {
+  device: GPUDevice;
+  get(binding: UniformBinding): {buffer:GPUBuffer};
+  bindingUtils?: {updateBinding(binding: UniformBinding):void};
+};
 const isNode = (value: unknown): value is Node => !!value && (value as { isNode?: unknown }).isNode === true;
 
 /** Keep shadow recording separate from the suspended main-pass recording.
@@ -23,6 +29,29 @@ export class ReentrantRenderer extends WebGPURenderer {
       throw new Error('Render-bundle context adapter requires an audit for this Three version.');
     }
     this.installDepthOnlyShadowColor();
+    this.installSmallUniformUploads();
+  }
+
+  /** Three uploads each disjoint range separately. A uniform group owns a
+   * single mirror of its GPU buffer, so lanes between nearby edits already
+   * contain the same bytes. Submit the small enclosing span once. */
+  private installSmallUniformUploads():void {
+    const backend=this.backend as unknown as UniformBackend;
+    const utils=backend.bindingUtils;
+    if(!utils)return;
+    const native=utils.updateBinding;
+    utils.updateBinding=function(binding){
+      const ranges=binding.updateRanges;
+      if(binding.isUniformsGroup&&ranges.length>1){
+        let start=Infinity,end=0;
+        for(const range of ranges){start=Math.min(start,range.start);end=Math.max(end,range.start+range.count);}
+        if(end-start<=64){
+          backend.device.queue.writeBuffer(backend.get(binding).buffer,start*4,binding.buffer,start,end-start);
+          return;
+        }
+      }
+      native.call(this,binding);
+    };
   }
 
   /** Three 0.186 casts a shadow with `vec4(0, 0, 0, alpha)`, where alpha
